@@ -397,13 +397,20 @@ module Emit (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : RegO
     dropSame []             = []
     dropSame ((s , d) ∷ ms) = pairStep s d (dropSame ms)
 
+    -- (the buffer's slot `j` and `Gp j`, pairwise: the fallback's moves, which `movesL` runs one by one)
+    regPairs : ℕ → ℕ → List (Loc × Loc)
+    regPairs j zero    = []
+    regPairs j (suc n) = (lr j , ls j) ∷ regPairs (suc j) n
+
+    bufPairs : ℕ → ℕ → List (Loc × Loc)
+    bufPairs j zero    = []
+    bufPairs j (suc n) = (ls j , lr j) ∷ bufPairs (suc j) n
+
     regsToBuf : ℕ → ℕ → AbstractTrace
-    regsToBuf j zero    = []
-    regsToBuf j (suc n) = instr-store (Gp j) (p-slot j) ∷ regsToBuf (suc j) n
+    regsToBuf j n = movesL (regPairs j n)
 
     bufToRegs : ℕ → ℕ → AbstractTrace
-    bufToRegs j zero    = []
-    bufToRegs j (suc n) = instr-load (s-word (p-slot j)) (Gp j) ∷ bufToRegs (suc j) n
+    bufToRegs j n = movesL (bufPairs j n)
 
     viaQ : List (Loc × Loc) → List (Loc × Loc) → AbstractTrace → AbstractTrace
     viaQ al q fb = if pmOK al q then movesL q else fb

@@ -1,0 +1,691 @@
+-- SPDX-License-Identifier: AGPL-3.0-or-later
+-- Copyright (C) 2025-2026 Jonas Claesson
+
+------------------------------------------------------------------------
+-- Once.LinCore.VCode.Emit.RegPass — plan 0.166 (D778): ★ WORDS PASSED IN REGISTERS, against the flat machine.
+--
+-- A call whose arguments fit passes them in `Gp 0 …` (`namesToRegs`), a return whose results fit returns them
+-- there, and the other side moves them into its names (`regsToNames`). Each is the jump's parallel move over
+-- fixed pairs (`toRegsP`, `fromRegsP`), checked like a jump's (D648); when the check fails, through the buffer
+-- (`toBuf` then `bufPairs`; `regPairs` then `fromBuf`), whose register moves are `movesL` over fixed pairs too,
+-- so `ParallelMove.mvSeq` runs every case.
+--
+-- `toRegs-core`: after `namesToRegs ns`, `Gp j` holds the `j`-th name's word, every colour in a slot keeps its
+-- word. `fromRegs-core`: after `regsToNames rs` from registers holding `ws`, the names are bound (`setsE`), every
+-- other live name kept.
+------------------------------------------------------------------------
+
+{-# OPTIONS --guardedness #-}
+
+open import Data.Nat using (ℕ; zero; suc; _+_; _<_; _≤_; _<ᵇ_; _≡ᵇ_)
+open import Data.Bool using (Bool; true; false; if_then_else_; _∧_; _∨_)
+open import Data.List using (List; []; _∷_; _++_; length)
+open import Data.List.Relation.Unary.All using (All; []; _∷_)
+open import Data.List.Relation.Unary.All.Properties using (++⁺)
+open import Data.Maybe.Base using (Maybe; just; nothing)
+open import Data.Product.Base using (Σ; _×_; _,_; proj₁; proj₂)
+open import Data.Unit.Base using (⊤; tt)
+open import Data.Empty using (⊥; ⊥-elim)
+open import Relation.Nullary using (Dec; yes; no)
+import Data.Bool
+import Data.Sum
+import Data.Nat
+import Data.Nat.Properties
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; _≢_; refl; sym; trans; cong; cong₂; subst)
+open import Once.Spec.Numerics using (TargetNum)
+open import Once.CCC.Label using (EntryId)
+open import Once.CCC.FrameSemantics using (FrameSemantics)
+open import Once.CCC.Machine.SMCore
+open import Once.CCC.Machine.Flat using (module FlatMachine)
+open import Once.CCC.Machine.Locations using (AtStack; AtDynamic)
+open import Once.LinCore.Core.FlatTypes using (Lit)
+
+module Once.LinCore.VCode.Emit.RegPass (fmt : TargetNum) {FS : FrameSemantics} where
+
+open import Once.LinCore.VCode.Syntax fmt using (module Step)
+import Once.LinCore.VCode.Compile.Emit
+open import Once.LinCore.VCode.Emit.Straight {FS} using (runS; runS-++)
+open import Once.LinCore.VCode.Emit.Lit fmt {FS} using (module Rel)
+open import Once.LinCore.VCode.Emit.StraightPost fmt {FS} using (module P)
+open import Once.LinCore.VCode.Emit.Buffer fmt {FS} using (Holds; module BufStep)
+open import Once.LinCore.VCode.Emit.Names fmt using (module Def; module Sets; refl-ᵇ; ≢⇒≡ᵇ; ∨-l; ∧-l; ∧-r; minus-mem; mem-minus)
+open import Once.LinCore.VCode.Emit.ParallelMove fmt {FS} using (module PMove)
+open import Once.LinCore.VCode.Emit.Jump fmt {FS} using (module JumpStep)
+open import Once.LinCore.VCode.Emit.Op fmt {FS} using (module OpStep)
+open import Once.LinCore.VCode.Compile.Alloc fmt using (memN; minusN)
+open import Once.LinCore.VCode.Emit.Frames {FS} using (Free; FreeB)
+open FlatMachine {FS} using (FlatState; module FlatState)
+open FlatState using (floc; falloc)
+open MemOps {FS} using (readLoc)
+
+private
+  tb : ∀ b → Data.Bool.T b → b ≡ true
+  tb true _ = refl
+
+  -- `i < j + suc n` from `i < suc j + n`
+  lt-suc : ∀ i j n → i < suc j + n → i < j + suc n
+  lt-suc i j n lt = subst (i <_) (sym (Data.Nat.Properties.+-suc j n)) lt
+
+  le-suc : ∀ j i → suc j ≤ i → j ≤ i
+  le-suc j i le = Data.Nat.Properties.≤-trans (Data.Nat.Properties.n≤1+n j) le
+
+  lt-head : ∀ j n → j < j + suc n
+  lt-head j n = Data.Nat.Properties.m<m+n j (Data.Nat.s≤s Data.Nat.z≤n)
+
+  -- `j + suc n ≤ N` gives `suc j + n ≤ N`
+  le-tl : ∀ j n N → j + suc n ≤ N → suc j + n ≤ N
+  le-tl j n N le = subst (_≤ N) (Data.Nat.Properties.+-suc j n) le
+
+  -- no `i` with `j ≤ i < j + 0`
+  none-in : ∀ j i → j ≤ i → i < j + zero → ⊥
+  none-in j i le lt = Data.Nat.Properties.<-irrefl refl (Data.Nat.Properties.≤-<-trans le (subst (i <_) (Data.Nat.Properties.+-identityʳ j) lt))
+
+module RegStep (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : RegOps) (B : ℕ) (owner : EntryId) (fb : ℕ) (col : ℕ → ℕ) (us : List ℕ) where
+  open Step {FS} {ℕ} Data.Nat._≟_ ldConst using (Mem)
+  open Rel ldConst using (MemRel; cur; module Names)
+  open Names k B using (rdC)
+  open P ldConst k ro B col using (FitsC)
+  open BufStep ldConst k ro B owner fb col us using (Rd; BufW; module BufW; toBuf-core; fits-al)
+  open OpStep ldConst k ro B owner fb col us using (LSQ; module LSQ; toBuf-all; fromBuf-all; fromBuf-core)
+  open Def {FlatState} {StoredValue FS} rdC col using (NamesAt; keep-step)
+  open Sets {FlatState} {StoredValue FS} rdC col using (setsE; sets-step)
+  module E = Once.LinCore.VCode.Compile.Emit.Emit fmt ldConst k ro
+  open E using (lr; ls; eqLoc; movesL; pmSeq; pmOK; backL; stepB; tgtOf; srcOf; tmpL; allM; inMs; rdOK)
+  open E.InFun owner B fb col us using (toRegsP; fromRegsP; dropSame; bufPairs; regPairs; namesToRegs; regsToNames; locOf; toBuf; fromBuf)
+  module PM = PMove ldConst k ro B
+  open JumpStep ldConst k ro B owner fb col us using (rd-mem; PVal; bindAll)
+
+  W = StoredValue FS
+  gpN = FrameSemantics.fs-gp FS
+
+  -- registers `Gp j …` hold `ws`
+  RegsHold : FlatState → ℕ → List W → Set
+  RegsHold fs j []       = ⊤
+  RegsHold fs j (w ∷ ws) = PM.rdL fs (lr j) ≡ just w × RegsHold fs (suc j) ws
+
+  -- the check's four facts
+  A1 A2 A3 A4 : List (E.Loc × E.Loc) → List (E.Loc × E.Loc) → Bool
+  A1 al q = allM (λ m′ → eqLoc (backL q (proj₂ m′)) (proj₁ m′)) al
+  A2 al q = allM (λ m′ → eqLoc (proj₂ m′) tmpL ∨ tgtOf (proj₂ m′) al) q
+  A3 al q = rdOK (λ y → y) q al
+  A4 al q = allM (λ m′ → inMs al (proj₁ m′) ∧ inMs al (proj₂ m′)) q
+
+  c1 : ∀ al q → pmOK al q ≡ true → A1 al q ≡ true
+  c1 al q ok = ∧-l (A1 al q) ok
+
+  c2 : ∀ al q → pmOK al q ≡ true → A2 al q ≡ true
+  c2 al q ok = ∧-l (A2 al q) (∧-r (A1 al q) ok)
+
+  c3 : ∀ al q → pmOK al q ≡ true → A3 al q ≡ true
+  c3 al q ok = ∧-l (A3 al q) (∧-r (A2 al q) (∧-r (A1 al q) ok))
+
+  c4 : ∀ al q → pmOK al q ≡ true → A4 al q ≡ true
+  c4 al q ok = ∧-r (A3 al q) (∧-r (A2 al q) (∧-r (A1 al q) ok))
+
+  ----------------------------------------------------------------------
+  -- the pairs' sources and targets
+  ----------------------------------------------------------------------
+
+  -- a location `ls i` / `lr i` with `j ≤ i < j + n`
+  InR : ℕ → ℕ → E.Loc → Set
+  InR j n z = Σ ℕ λ i → j ≤ i × i < j + n × z ≡ lr i
+
+  InS : ℕ → ℕ → E.Loc → Set
+  InS j n z = Σ ℕ λ i → j ≤ i × i < j + n × z ≡ ls i
+
+  inR-tl : ∀ j n z → InR (suc j) n z → InR j (suc n) z
+  inR-tl j n z (i , le , lt , e) = i , le-suc j i le , lt-suc i j n lt , e
+
+  inS-tl : ∀ j n z → InS (suc j) n z → InS j (suc n) z
+  inS-tl j n z (i , le , lt , e) = i , le-suc j i le , lt-suc i j n lt , e
+
+  -- a name of the list, at its location
+  InN : List ℕ → E.Loc → Set
+  InN ns z = Σ ℕ λ n → memN n ns ≡ true × z ≡ locOf n
+
+  inN-tl : ∀ n ns z → InN ns z → InN (n ∷ ns) z
+  inN-tl n ns z (n′ , m , e) = n′ , ∨-l (n′ ≡ᵇ n) m , e
+
+  srcTR  : ∀ z j ns → srcOf z (toRegsP j ns) ≡ true → InN ns z
+  srcTRg : ∀ z j n ns c → eqLoc z (locOf n) ≡ c → c ∨ srcOf z (toRegsP (suc j) ns) ≡ true → InN (n ∷ ns) z
+  srcTR z j []       ()
+  srcTR z j (n ∷ ns) e = srcTRg z j n ns (eqLoc z (locOf n)) refl e
+  srcTRg z j n ns true  q e = n , cong (_∨ memN n ns) (refl-ᵇ n) , PM.eqLoc-eq z (locOf n) q
+  srcTRg z j n ns false q e = inN-tl n ns z (srcTR z (suc j) ns e)
+
+  tgtTR  : ∀ z j ns → tgtOf z (toRegsP j ns) ≡ true → InR j (length ns) z
+  tgtTRg : ∀ z j ns c → eqLoc z (lr j) ≡ c → c ∨ tgtOf z (toRegsP (suc j) ns) ≡ true → InR j (suc (length ns)) z
+  tgtTR z j []       ()
+  tgtTR z j (n ∷ ns) e = tgtTRg z j ns (eqLoc z (lr j)) refl e
+  tgtTRg z j ns true  q e = j , Data.Nat.Properties.≤-refl , lt-head j (length ns) , PM.eqLoc-eq z (lr j) q
+  tgtTRg z j ns false q e = inR-tl j (length ns) z (tgtTR z (suc j) ns e)
+
+  tgtTR-ls : ∀ x j ns → tgtOf (ls x) (toRegsP j ns) ≡ false
+  tgtTR-ls x j []       = refl
+  tgtTR-ls x j (n ∷ ns) = tgtTR-ls x (suc j) ns
+
+  srcB  : ∀ z j n → srcOf z (bufPairs j n) ≡ true → InS j n z
+  srcBg : ∀ z j n c → eqLoc z (ls j) ≡ c → c ∨ srcOf z (bufPairs (suc j) n) ≡ true → InS j (suc n) z
+  srcB z j zero    ()
+  srcB z j (suc n) e = srcBg z j n (eqLoc z (ls j)) refl e
+  srcBg z j n true  q e = j , Data.Nat.Properties.≤-refl , lt-head j n , PM.eqLoc-eq z (ls j) q
+  srcBg z j n false q e = inS-tl j n z (srcB z (suc j) n e)
+
+  ----------------------------------------------------------------------
+  -- the fallback's pairs, traced back
+  ----------------------------------------------------------------------
+
+  back-buf-ls : ∀ j n x → backL (bufPairs j n) (ls x) ≡ ls x
+  back-buf-ls j zero    x = refl
+  back-buf-ls j (suc n) x = cong (stepB (ls j) (lr j)) (back-buf-ls (suc j) n x)
+
+  back-buf-lt : ∀ j n i → i < j → backL (bufPairs j n) (lr i) ≡ lr i
+  back-buf-lt j zero    i lt = refl
+  back-buf-lt j (suc n) i lt =
+    trans (cong (stepB (ls j) (lr j)) (back-buf-lt (suc j) n i (Data.Nat.Properties.<-trans lt (Data.Nat.Properties.n<1+n j))))
+          (cong (λ b → if b then ls j else lr i) (≢⇒≡ᵇ (Data.Nat.Properties.<⇒≢ lt)))
+
+  back-buf-in  : ∀ j n i → j ≤ i → i < j + n → backL (bufPairs j n) (lr i) ≡ ls i
+  back-buf-ing : ∀ j n i → j ≤ i → i < j + suc n → Dec (i ≡ j) → backL (bufPairs j (suc n)) (lr i) ≡ ls i
+  back-buf-in j zero    i le lt = ⊥-elim (none-in j i le lt)
+  back-buf-in j (suc n) i le lt = back-buf-ing j n i le lt (i Data.Nat.≟ j)
+  back-buf-ing j n .j le lt (yes refl) =
+    trans (cong (stepB (ls j) (lr j)) (back-buf-lt (suc j) n j (Data.Nat.Properties.n<1+n j)))
+          (cong (λ b → if b then ls j else lr j) (refl-ᵇ j))
+  back-buf-ing j n i le lt (no ne) =
+    cong (stepB (ls j) (lr j))
+         (back-buf-in (suc j) n i (Data.Nat.Properties.≤∧≢⇒< le (λ e → ne (sym e)))
+                      (subst (i <_) (Data.Nat.Properties.+-suc j n) lt))
+
+  -- the moves read only buffer slots, which no move writes
+  rdOK-buf : ∀ (f : E.Loc → E.Loc) j n ms → (∀ i → f (ls i) ≡ ls i) → (∀ i → j ≤ i → i < j + n → srcOf (ls i) ms ≡ true)
+           → rdOK f (bufPairs j n) ms ≡ true
+  rdOK-buf f j zero    ms fl sm = refl
+  rdOK-buf f j (suc n) ms fl sm =
+    cong₂ _∧_ (trans (cong (λ z → srcOf z ms) (fl j)) (sm j Data.Nat.Properties.≤-refl (lt-head j n)))
+              (rdOK-buf (λ y → f (stepB (ls j) (lr j) y)) (suc j) n ms fl
+                        (λ i le lt → sm i (le-suc j i le) (lt-suc i j n lt)))
+
+  allF-buf : ∀ (a : AllocState {FS}) j n → (∀ i → j ≤ i → i < j + n → (i <ᵇ AllocState.frame-slots a) ≡ true)
+           → (∀ i → j ≤ i → i < j + n → (i <ᵇ gpN) ≡ true) → PM.AllF (bufPairs j n) a
+  allF-buf a j zero    S G = tt
+  allF-buf a j (suc n) S G =
+    S j Data.Nat.Properties.≤-refl (lt-head j n) , G j Data.Nat.Properties.≤-refl (lt-head j n)
+    , allF-buf a (suc j) n (λ i le lt → S i (le-suc j i le) (lt-suc i j n lt)) (λ i le lt → G i (le-suc j i le) (lt-suc i j n lt))
+
+  -- a word held at slot `i` of a run of slots
+  holds-at : ∀ s fr j ws i → Holds s fr j ws → j ≤ i → i < j + length ws → Σ W λ w → readLoc s (AtStack fr i) ≡ just w
+  holds-atg : ∀ s fr j w ws i → Holds s fr j (w ∷ ws) → j ≤ i → i < j + suc (length ws) → Dec (i ≡ j)
+            → Σ W λ w′ → readLoc s (AtStack fr i) ≡ just w′
+  holds-at s fr j []       i H le lt = ⊥-elim (none-in j i le lt)
+  holds-at s fr j (w ∷ ws) i H le lt = holds-atg s fr j w ws i H le lt (i Data.Nat.≟ j)
+  holds-atg s fr j w ws .j (h , H) le lt (yes refl) = w , h
+  holds-atg s fr j w ws i (h , H) le lt (no ne) =
+    holds-at s fr (suc j) ws i H (Data.Nat.Properties.≤∧≢⇒< le (λ e → ne (sym e))) (subst (i <_) (Data.Nat.Properties.+-suc j (length ws)) lt)
+
+  ----------------------------------------------------------------------
+  -- ★★ NAMES INTO REGISTERS
+  ----------------------------------------------------------------------
+
+  record ToRegs (m : Mem) (fs fs′ : FlatState) (ws : List W) : Set where
+    field
+      rel   : MemRel B m fs′
+      runs  : LocState.halted (floc fs′) ≡ false
+      alloc : falloc fs′ ≡ falloc fs
+      held  : RegsHold fs′ 0 ws
+      slots : ∀ c → (c <ᵇ k) ≡ false → rdC fs′ c ≡ rdC fs c
+
+  alT qT : List ℕ → List (E.Loc × E.Loc)
+  alT ns = toRegsP 0 ns
+  qT ns = pmSeq (dropSame (toRegsP 0 ns))
+
+  -- (the checked sequence) each register its name's word
+  heldQ : ∀ (fs fs′ : FlatState) q → (∀ y → PM.rdL fs′ y ≡ PM.rdL fs (backL q y)) → ∀ j ns ws → Rd fs ns ws
+        → allM (λ m′ → eqLoc (backL q (proj₂ m′)) (proj₁ m′)) (toRegsP j ns) ≡ true → RegsHold fs′ j ws
+  heldQ fs fs′ q val j []       []       r c = tt
+  heldQ fs fs′ q val j []       (_ ∷ _)  () c
+  heldQ fs fs′ q val j (_ ∷ _)  []       () c
+  heldQ fs fs′ q val j (n ∷ ns) (w ∷ ws) (rn , r) c =
+    trans (val (lr j))
+          (trans (cong (PM.rdL fs) (PM.eqLoc-eq (backL q (lr j)) (locOf n) (∧-l (eqLoc (backL q (lr j)) (locOf n)) c)))
+                 (trans (sym (PM.rdC-L fs (col n))) rn))
+    , heldQ fs fs′ q val (suc j) ns ws r (∧-r (eqLoc (backL q (lr j)) (locOf n)) c)
+
+  -- a colour in a slot: no target, not the breaker
+  slotQ : ∀ (fs fs′ : FlatState) ns q → (∀ y → PM.rdL fs′ y ≡ PM.rdL fs (backL q y)) → A2 (alT ns) q ≡ true
+        → ∀ c → (c <ᵇ k) ≡ false → rdC fs′ c ≡ rdC fs c
+  slotQ fs fs′ ns q val a2 c e =
+    trans (PM.rdC-L fs′ c)
+      (trans (val (PM.locC c))
+        (trans (cong (PM.rdL fs) (PM.back-unw (alT ns) q (PM.locC c) a2 (PM.locC-tmp c)
+                                    (subst (λ b → tgtOf (if b then lr c else ls (suc (B + c))) (alT ns) ≡ false) (sym e)
+                                           (tgtTR-ls (suc (B + c)) 0 ns))))
+               (sym (PM.rdC-L fs c))))
+
+  -- a name's location fits; a register below `n ≤ gpN` fits
+  fitN-at : ∀ (a : AllocState {FS}) ns → (∀ n → ((col n <ᵇ k) ≡ true → (col n <ᵇ gpN) ≡ true)
+                                              × ((col n <ᵇ k) ≡ false → (suc (B + col n) <ᵇ AllocState.frame-slots a) ≡ true))
+          → ∀ z → InN ns z → PM.FitsL z a
+  fitN-at a ns F z (n , mn , e) = subst (λ y → PM.FitsL y a) (sym e) (PM.fitC (col n) a (proj₁ (F n)) (proj₂ (F n)))
+
+  fitR-at : ∀ (a : AllocState {FS}) n → n ≤ gpN → ∀ z → InR 0 n z → PM.FitsL z a
+  fitR-at a n le z (i , _ , lt , e) = subst (λ y → PM.FitsL y a) (sym e) (tb _ (Data.Nat.Properties.<⇒<ᵇ (Data.Nat.Properties.<-≤-trans lt le)))
+
+  -- every location of the checked sequence fits
+  fitTRg : ∀ (fs : FlatState) ns → (∀ n → FitsC (col n) fs) → (0 <ᵇ AllocState.frame-slots (falloc fs)) ≡ true
+         → length ns ≤ k → k ≤ gpN → ∀ z b₁ b₂ b₃ → eqLoc z tmpL ≡ b₁ → srcOf z (alT ns) ≡ b₂ → tgtOf z (alT ns) ≡ b₃
+         → b₁ ∨ (b₂ ∨ b₃) ≡ true → PM.FitsL z (falloc fs)
+  fitTRg fs ns F t0 lk kg z true  b₂ b₃ e₁ e₂ e₃ c =
+    subst (λ y → PM.FitsL y (falloc fs)) (sym (PM.eqLoc-eq z tmpL e₁)) t0
+  fitTRg fs ns F t0 lk kg z false true b₃ e₁ e₂ e₃ c = fitN-at (falloc fs) ns F z (srcTR z 0 ns e₂)
+  fitTRg fs ns F t0 lk kg z false false true e₁ e₂ e₃ c =
+    fitR-at (falloc fs) (length ns) (Data.Nat.Properties.≤-trans lk kg) z (tgtTR z 0 ns e₃)
+  fitTRg fs ns F t0 lk kg z false false false e₁ e₂ e₃ ()
+
+  -- each source of the checked sequence holds its name's word
+  ddTR-at : ∀ (fs : FlatState) ns ws → Rd fs ns ws → ∀ z → InN ns z → Σ W λ x → PM.rdL fs z ≡ just x
+  ddTR-at fs ns ws r z (n , mn , e) =
+    proj₁ (rd-mem ns ws n r mn)
+    , subst (λ y → PM.rdL fs y ≡ just (proj₁ (rd-mem ns ws n r mn))) (sym e)
+            (trans (sym (PM.rdC-L fs (col n))) (proj₂ (rd-mem ns ws n r mn)))
+
+  ddTR : ∀ (fs : FlatState) ns ws → Rd fs ns ws → PM.Defd (PM.rdL fs) (alT ns)
+  ddTR fs ns ws r z sz = ddTR-at fs ns ws r z (srcTR z 0 ns sz)
+
+  toRegs-seqP : ∀ ns ws m fs → Rd fs ns ws → (ok : pmOK (alT ns) (qT ns) ≡ true)
+              → PM.PostS m fs (runS (movesL (qT ns)) fs) (PM.rdL fs) (λ y → backL (qT ns) y)
+              → ToRegs m fs (runS (movesL (qT ns)) fs) ws
+  toRegs-seqP ns ws m fs r ok PS = record
+    { rel = PM.PostS.rel PS ; runs = PM.PostS.runs PS ; alloc = PM.PostS.alloc PS
+    ; held = heldQ fs (runS (movesL (qT ns)) fs) (qT ns) (PM.PostS.val PS) 0 ns ws r (c1 (alT ns) (qT ns) ok)
+    ; slots = slotQ fs (runS (movesL (qT ns)) fs) ns (qT ns) (PM.PostS.val PS) (c2 (alT ns) (qT ns) ok) }
+
+  toRegs-seq : ∀ ns ws m fs → (R : MemRel B m fs) → (h : LocState.halted (floc fs) ≡ false) → (∀ n → FitsC (col n) fs)
+             → (0 <ᵇ AllocState.frame-slots (falloc fs)) ≡ true → length ns ≤ k → k ≤ gpN → Rd fs ns ws
+             → (ok : pmOK (alT ns) (qT ns) ≡ true) → ToRegs m fs (runS (movesL (qT ns)) fs) ws
+  toRegs-seq ns ws m fs R h F t0 lk kg r ok =
+    toRegs-seqP ns ws m fs r ok
+      (PM.mvSeq (qT ns) (alT ns) m fs (PM.rdL fs) (λ y → y) R h
+         (PM.allF (alT ns) (qT ns) (falloc fs)
+            (λ z c → fitTRg fs ns F t0 lk kg z (eqLoc z tmpL) (srcOf z (alT ns)) (tgtOf z (alT ns)) refl refl refl c)
+            (c4 (alT ns) (qT ns) ok))
+         (λ y → refl) (ddTR fs ns ws r) (c3 (alT ns) (qT ns) ok))
+
+  -- (the fallback) the registers from the buffer
+  heldB : ∀ (fs₁ fs₂ : FlatState) Q N → (∀ y → PM.rdL fs₂ y ≡ PM.rdL fs₁ (backL Q y)) → (∀ i → i < N → backL Q (lr i) ≡ ls i)
+        → ∀ j ws → j + length ws ≤ N → Holds (floc fs₁) (cur (falloc fs₁)) j ws → RegsHold fs₂ j ws
+  heldB fs₁ fs₂ Q N val bk j []       le H = tt
+  heldB fs₁ fs₂ Q N val bk j (w ∷ ws) le (hw , H) =
+    trans (val (lr j)) (trans (cong (PM.rdL fs₁) (bk j (Data.Nat.Properties.<-≤-trans (lt-head j (length ws)) le))) hw)
+    , heldB fs₁ fs₂ Q N val bk (suc j) ws (le-tl j (length ws) N le) H
+
+  len-rd : ∀ (fs : FlatState) xs vs → Rd fs xs vs → length xs ≡ length vs
+  len-rd fs []       []       _       = refl
+  len-rd fs []       (_ ∷ _)  ()
+  len-rd fs (_ ∷ _)  []       ()
+  len-rd fs (x ∷ xs) (v ∷ vs) (_ , q) = cong suc (len-rd fs xs vs q)
+
+  src-buf  : ∀ j n i → j ≤ i → i < j + n → srcOf (ls i) (bufPairs j n) ≡ true
+  src-bufg : ∀ j n i → j ≤ i → i < j + suc n → Dec (i ≡ j) → srcOf (ls i) (bufPairs j (suc n)) ≡ true
+  src-buf j zero    i le lt = ⊥-elim (none-in j i le lt)
+  src-buf j (suc n) i le lt = src-bufg j n i le lt (i Data.Nat.≟ j)
+  src-bufg j n .j le lt (yes refl) = cong (_∨ srcOf (ls j) (bufPairs (suc j) n)) (refl-ᵇ j)
+  src-bufg j n i le lt (no ne) =
+    ∨-l (i ≡ᵇ j) (src-buf (suc j) n i (Data.Nat.Properties.≤∧≢⇒< le (λ e → ne (sym e)))
+                          (subst (i <_) (Data.Nat.Properties.+-suc j n) lt))
+
+  -- the run `0 … n-1` lies in the frame and in the registers
+  slotF-at : ∀ (a : AllocState {FS}) n → n ≤ B → (∀ j′ → j′ < suc B → (j′ <ᵇ AllocState.frame-slots a) ≡ true)
+           → ∀ i → 0 ≤ i → i < 0 + n → (i <ᵇ AllocState.frame-slots a) ≡ true
+  slotF-at a n lB bf i _ lt = bf i (Data.Nat.Properties.≤-trans lt (Data.Nat.Properties.≤-trans lB (Data.Nat.Properties.n≤1+n B)))
+
+  regF-at : ∀ n → n ≤ gpN → ∀ i → 0 ≤ i → i < 0 + n → (i <ᵇ gpN) ≡ true
+  regF-at n le i _ lt = tb _ (Data.Nat.Properties.<⇒<ᵇ (Data.Nat.Properties.<-≤-trans lt le))
+
+  slotF-al : ∀ (a a′ : AllocState {FS}) n → a′ ≡ a → (∀ i → 0 ≤ i → i < 0 + n → (i <ᵇ AllocState.frame-slots a) ≡ true)
+           → ∀ i → 0 ≤ i → i < 0 + n → (i <ᵇ AllocState.frame-slots a′) ≡ true
+  slotF-al a a′ n ea S i z lt = subst (λ x → (i <ᵇ AllocState.frame-slots x) ≡ true) (sym ea) (S i z lt)
+
+  ddS-at : ∀ (fs₁ : FlatState) ws n → n ≡ length ws → Holds (floc fs₁) (cur (falloc fs₁)) 0 ws
+         → ∀ z → InS 0 n z → Σ W λ x → PM.rdL fs₁ z ≡ just x
+  ddS-at fs₁ ws n lw H z (i , le , lt , e) =
+    subst (λ y → Σ W λ x → PM.rdL fs₁ y ≡ just x) (sym e) (holds-at (floc fs₁) (cur (falloc fs₁)) 0 ws i H le (subst (i <_) lw lt))
+
+  holds1 : ∀ m fs fs₁ ws → BufW m fs fs₁ 0 ws → Holds (floc fs₁) (cur (falloc fs₁)) 0 ws
+  holds1 m fs fs₁ ws BW = subst (λ a → Holds (floc fs₁) (cur a) 0 ws) (sym (BufW.alloc BW)) (BufW.holds BW)
+
+  -- the buffer's register moves keep every colour in a slot
+  keepB : ∀ (fs fs₁ fs₂ : FlatState) n → (∀ y → PM.rdL fs₂ y ≡ PM.rdL fs₁ (backL (bufPairs 0 n) y)) → (∀ c → rdC fs₁ c ≡ rdC fs c)
+        → ∀ c → (c <ᵇ k) ≡ false → rdC fs₂ c ≡ rdC fs c
+  keepB fs fs₁ fs₂ n val oth c e =
+    trans (PM.rdC-L fs₂ c)
+      (trans (val (PM.locC c))
+        (trans (cong (PM.rdL fs₁) (subst (λ b → backL (bufPairs 0 n) (if b then lr c else ls (suc (B + c))) ≡ (if b then lr c else ls (suc (B + c)))) (sym e)
+                                         (back-buf-ls 0 n (suc (B + c)))))
+               (trans (sym (PM.rdC-L fs₁ c)) (oth c))))
+
+  toRegs-bufP : ∀ ns ws m fs → length ns ≡ length ws → (BW : BufW m fs (runS (toBuf 0 ns) fs) 0 ws)
+              → PM.PostS m (runS (toBuf 0 ns) fs) (runS (movesL (bufPairs 0 (length ns))) (runS (toBuf 0 ns) fs))
+                         (PM.rdL (runS (toBuf 0 ns) fs)) (λ y → backL (bufPairs 0 (length ns)) y)
+              → ToRegs m fs (runS (toBuf 0 ns ++ movesL (bufPairs 0 (length ns))) fs) ws
+  toRegs-bufP ns ws m fs lw BW PS =
+    subst (λ z → ToRegs m fs z ws) (sym (runS-++ (toBuf 0 ns) (movesL (bufPairs 0 (length ns))) fs)) record
+      { rel = PM.PostS.rel PS ; runs = PM.PostS.runs PS ; alloc = trans (PM.PostS.alloc PS) (BufW.alloc BW)
+      ; held = heldB (runS (toBuf 0 ns) fs) _ (bufPairs 0 (length ns)) (length ns) (PM.PostS.val PS)
+                     (λ i lt → back-buf-in 0 (length ns) i Data.Nat.z≤n lt) 0 ws (Data.Nat.Properties.≤-reflexive (sym lw))
+                     (holds1 m fs (runS (toBuf 0 ns) fs) ws BW)
+      ; slots = keepB fs (runS (toBuf 0 ns) fs) _ (length ns) (PM.PostS.val PS) (BufW.others BW) }
+
+  toRegs-bufW : ∀ ns ws m fs → length ns ≤ B → length ns ≤ k → k ≤ gpN
+              → (∀ j′ → j′ < suc B → (j′ <ᵇ AllocState.frame-slots (falloc fs)) ≡ true)
+              → length ns ≡ length ws → BufW m fs (runS (toBuf 0 ns) fs) 0 ws
+              → ToRegs m fs (runS (toBuf 0 ns ++ movesL (bufPairs 0 (length ns))) fs) ws
+  toRegs-bufW ns ws m fs lB lk kg bf lw BW =
+    toRegs-bufP ns ws m fs lw BW
+      (PM.mvSeq (bufPairs 0 (length ns)) (bufPairs 0 (length ns)) m (runS (toBuf 0 ns) fs) (PM.rdL (runS (toBuf 0 ns) fs)) (λ y → y)
+         (BufW.rel BW) (BufW.runs BW)
+         (allF-buf (falloc (runS (toBuf 0 ns) fs)) 0 (length ns)
+            (slotF-al (falloc fs) (falloc (runS (toBuf 0 ns) fs)) (length ns) (BufW.alloc BW) (slotF-at (falloc fs) (length ns) lB bf))
+            (regF-at (length ns) (Data.Nat.Properties.≤-trans lk kg)))
+         (λ y → refl)
+         (λ z sz → ddS-at (runS (toBuf 0 ns) fs) ws (length ns) lw (holds1 m fs (runS (toBuf 0 ns) fs) ws BW) z (srcB z 0 (length ns) sz))
+         (rdOK-buf (λ y → y) 0 (length ns) (bufPairs 0 (length ns)) (λ _ → refl) (src-buf 0 (length ns))))
+
+  toRegs-buf : ∀ ns ws m fs → (R : MemRel B m fs) → (h : LocState.halted (floc fs) ≡ false) → (∀ n → FitsC (col n) fs)
+             → (∀ j′ → j′ < suc B → (j′ <ᵇ AllocState.frame-slots (falloc fs)) ≡ true)
+             → length ns ≤ B → length ns ≤ k → k ≤ gpN → Rd fs ns ws
+             → ToRegs m fs (runS (toBuf 0 ns ++ movesL (bufPairs 0 (length ns))) fs) ws
+  toRegs-buf ns ws m fs R h F bf lB lk kg r =
+    toRegs-bufW ns ws m fs lB lk kg bf (len-rd fs ns ws r) (toBuf-core 0 ns ws m fs R h F bf (Data.Nat.Properties.≤-trans lB (Data.Nat.Properties.n≤1+n B)) r)
+
+  toRegs-case : ∀ ns ws m fs → (R : MemRel B m fs) → (h : LocState.halted (floc fs) ≡ false) → (∀ n → FitsC (col n) fs)
+              → (∀ j′ → j′ < suc B → (j′ <ᵇ AllocState.frame-slots (falloc fs)) ≡ true)
+              → length ns ≤ B → length ns ≤ k → k ≤ gpN → Rd fs ns ws
+              → ∀ c → pmOK (alT ns) (qT ns) ≡ c
+              → ToRegs m fs (runS (if c then movesL (qT ns) else (toBuf 0 ns ++ movesL (bufPairs 0 (length ns)))) fs) ws
+  toRegs-case ns ws m fs R h F bf lB lk kg r true  ok = toRegs-seq ns ws m fs R h F (bf 0 (Data.Nat.s≤s Data.Nat.z≤n)) lk kg r ok
+  toRegs-case ns ws m fs R h F bf lB lk kg r false _  = toRegs-buf ns ws m fs R h F bf lB lk kg r
+
+  -- ★ `namesToRegs`: `Gp j` holds the `j`-th name's word, every colour in a slot kept
+  toRegs-core : ∀ ns ws m fs → MemRel B m fs → LocState.halted (floc fs) ≡ false → (∀ n → FitsC (col n) fs)
+              → (∀ j′ → j′ < suc B → (j′ <ᵇ AllocState.frame-slots (falloc fs)) ≡ true)
+              → length ns ≤ B → length ns ≤ k → k ≤ gpN → Rd fs ns ws
+              → ToRegs m fs (runS (namesToRegs ns) fs) ws
+  toRegs-core ns ws m fs R h F bf lB lk kg r = toRegs-case ns ws m fs R h F bf lB lk kg r (pmOK (alT ns) (qT ns)) refl
+
+  ----------------------------------------------------------------------
+  -- ★★ REGISTERS INTO NAMES
+  ----------------------------------------------------------------------
+
+  regs-at : ∀ (fs : FlatState) j ws i → RegsHold fs j ws → j ≤ i → i < j + length ws → Σ W λ w → PM.rdL fs (lr i) ≡ just w
+  regs-atg : ∀ (fs : FlatState) j w ws i → RegsHold fs j (w ∷ ws) → j ≤ i → i < j + suc (length ws) → Dec (i ≡ j)
+           → Σ W λ w′ → PM.rdL fs (lr i) ≡ just w′
+  regs-at fs j []       i H le lt = ⊥-elim (none-in j i le lt)
+  regs-at fs j (w ∷ ws) i H le lt = regs-atg fs j w ws i H le lt (i Data.Nat.≟ j)
+  regs-atg fs j w ws .j (h , H) le lt (yes refl) = w , h
+  regs-atg fs j w ws i (h , H) le lt (no ne) =
+    regs-at fs (suc j) ws i H (Data.Nat.Properties.≤∧≢⇒< le (λ e → ne (sym e))) (subst (i <_) (Data.Nat.Properties.+-suc j (length ws)) lt)
+
+  srcFR  : ∀ z j rs → srcOf z (fromRegsP j rs) ≡ true → InR j (length rs) z
+  srcFRg : ∀ z j rs c → eqLoc z (lr j) ≡ c → c ∨ srcOf z (fromRegsP (suc j) rs) ≡ true → InR j (suc (length rs)) z
+  srcFR z j []       ()
+  srcFR z j (r ∷ rs) e = srcFRg z j rs (eqLoc z (lr j)) refl e
+  srcFRg z j rs true  q e = j , Data.Nat.Properties.≤-refl , lt-head j (length rs) , PM.eqLoc-eq z (lr j) q
+  srcFRg z j rs false q e = inR-tl j (length rs) z (srcFR z (suc j) rs e)
+
+  tgtFR  : ∀ z j rs → tgtOf z (fromRegsP j rs) ≡ true → InN rs z
+  tgtFRg : ∀ z j r rs c → eqLoc z (locOf r) ≡ c → c ∨ tgtOf z (fromRegsP (suc j) rs) ≡ true → InN (r ∷ rs) z
+  tgtFR z j []       ()
+  tgtFR z j (r ∷ rs) e = tgtFRg z j r rs (eqLoc z (locOf r)) refl e
+  tgtFRg z j r rs true  q e = r , cong (_∨ memN r rs) (refl-ᵇ r) , PM.eqLoc-eq z (locOf r) q
+  tgtFRg z j r rs false q e = inN-tl r rs z (tgtFR z (suc j) rs e)
+
+  srcRg  : ∀ z j n → srcOf z (regPairs j n) ≡ true → InR j n z
+  srcRgg : ∀ z j n c → eqLoc z (lr j) ≡ c → c ∨ srcOf z (regPairs (suc j) n) ≡ true → InR j (suc n) z
+  srcRg z j zero    ()
+  srcRg z j (suc n) e = srcRgg z j n (eqLoc z (lr j)) refl e
+  srcRgg z j n true  q e = j , Data.Nat.Properties.≤-refl , lt-head j n , PM.eqLoc-eq z (lr j) q
+  srcRgg z j n false q e = inR-tl j n z (srcRg z (suc j) n e)
+
+  src-reg  : ∀ j n i → j ≤ i → i < j + n → srcOf (lr i) (regPairs j n) ≡ true
+  src-regg : ∀ j n i → j ≤ i → i < j + suc n → Dec (i ≡ j) → srcOf (lr i) (regPairs j (suc n)) ≡ true
+  src-reg j zero    i le lt = ⊥-elim (none-in j i le lt)
+  src-reg j (suc n) i le lt = src-regg j n i le lt (i Data.Nat.≟ j)
+  src-regg j n .j le lt (yes refl) = cong (_∨ srcOf (lr j) (regPairs (suc j) n)) (refl-ᵇ j)
+  src-regg j n i le lt (no ne) =
+    ∨-l (i ≡ᵇ j) (src-reg (suc j) n i (Data.Nat.Properties.≤∧≢⇒< le (λ e → ne (sym e))) (subst (i <_) (Data.Nat.Properties.+-suc j n) lt))
+
+  back-reg-lr : ∀ j n x → backL (regPairs j n) (lr x) ≡ lr x
+  back-reg-lr j zero    x = refl
+  back-reg-lr j (suc n) x = cong (stepB (lr j) (ls j)) (back-reg-lr (suc j) n x)
+
+  -- a slot outside the run: the fallback's moves leave it
+  out-tl : ∀ j n i → (i < j) Data.Sum.⊎ (j + suc n ≤ i) → (i < suc j) Data.Sum.⊎ (suc j + n ≤ i)
+  out-tl j n i (Data.Sum.inj₁ lt) = Data.Sum.inj₁ (Data.Nat.Properties.<-trans lt (Data.Nat.Properties.n<1+n j))
+  out-tl j n i (Data.Sum.inj₂ le) = Data.Sum.inj₂ (le-tl j n i le)
+
+  out-ne : ∀ j n i → (i < j) Data.Sum.⊎ (j + suc n ≤ i) → i ≢ j
+  out-ne j n i (Data.Sum.inj₁ lt) = Data.Nat.Properties.<⇒≢ lt
+  out-ne j n i (Data.Sum.inj₂ le) e = Data.Nat.Properties.<-irrefl (sym e) (Data.Nat.Properties.<-≤-trans (lt-head j n) le)
+
+  back-reg-out : ∀ j n i → (i < j) Data.Sum.⊎ (j + n ≤ i) → backL (regPairs j n) (ls i) ≡ ls i
+  back-reg-out j zero    i o = refl
+  back-reg-out j (suc n) i o =
+    trans (cong (stepB (lr j) (ls j)) (back-reg-out (suc j) n i (out-tl j n i o)))
+          (cong (λ b → if b then lr j else ls i) (≢⇒≡ᵇ (out-ne j n i o)))
+
+  back-reg-in  : ∀ j n i → j ≤ i → i < j + n → backL (regPairs j n) (ls i) ≡ lr i
+  back-reg-ing : ∀ j n i → j ≤ i → i < j + suc n → Dec (i ≡ j) → backL (regPairs j (suc n)) (ls i) ≡ lr i
+  back-reg-in j zero    i le lt = ⊥-elim (none-in j i le lt)
+  back-reg-in j (suc n) i le lt = back-reg-ing j n i le lt (i Data.Nat.≟ j)
+  back-reg-ing j n .j le lt (yes refl) =
+    trans (cong (stepB (lr j) (ls j)) (back-reg-out (suc j) n j (Data.Sum.inj₁ (Data.Nat.Properties.n<1+n j))))
+          (cong (λ b → if b then lr j else ls j) (refl-ᵇ j))
+  back-reg-ing j n i le lt (no ne) =
+    cong (stepB (lr j) (ls j))
+         (back-reg-in (suc j) n i (Data.Nat.Properties.≤∧≢⇒< le (λ e → ne (sym e))) (subst (i <_) (Data.Nat.Properties.+-suc j n) lt))
+
+  rdOK-reg : ∀ (f : E.Loc → E.Loc) j n ms → (∀ i → f (lr i) ≡ lr i) → (∀ i → j ≤ i → i < j + n → srcOf (lr i) ms ≡ true)
+           → rdOK f (regPairs j n) ms ≡ true
+  rdOK-reg f j zero    ms fl sm = refl
+  rdOK-reg f j (suc n) ms fl sm =
+    cong₂ _∧_ (trans (cong (λ z → srcOf z ms) (fl j)) (sm j Data.Nat.Properties.≤-refl (lt-head j n)))
+              (rdOK-reg (λ y → f (stepB (lr j) (ls j) y)) (suc j) n ms fl (λ i le lt → sm i (le-suc j i le) (lt-suc i j n lt)))
+
+  allF-reg : ∀ (a : AllocState {FS}) j n → (∀ i → j ≤ i → i < j + n → (i <ᵇ AllocState.frame-slots a) ≡ true)
+           → (∀ i → j ≤ i → i < j + n → (i <ᵇ gpN) ≡ true) → PM.AllF (regPairs j n) a
+  allF-reg a j zero    S G = tt
+  allF-reg a j (suc n) S G =
+    G j Data.Nat.Properties.≤-refl (lt-head j n) , S j Data.Nat.Properties.≤-refl (lt-head j n)
+    , allF-reg a (suc j) n (λ i le lt → S i (le-suc j i le) (lt-suc i j n lt)) (λ i le lt → G i (le-suc j i le) (lt-suc i j n lt))
+
+  record FromRegs (m : Mem) (fs fs′ : FlatState) (e : ℕ → Maybe W) (rs : List ℕ) (ws : List W) (out : List ℕ) : Set where
+    field
+      rel   : MemRel B m fs′
+      runs  : LocState.halted (floc fs′) ≡ false
+      alloc : falloc fs′ ≡ falloc fs
+      names : NamesAt (setsE e rs ws) fs′ out
+
+  alF qF : List ℕ → List (E.Loc × E.Loc)
+  alF rs = fromRegsP 0 rs
+  qF rs = pmSeq (dropSame (fromRegsP 0 rs))
+
+  -- (the checked sequence) each name its register's word
+  pvQ : ∀ (fs fs′ : FlatState) q out → (∀ y → PM.rdL fs′ y ≡ PM.rdL fs (backL q y)) → ∀ j rs ws → RegsHold fs j ws
+      → allM (λ m′ → eqLoc (backL q (proj₂ m′)) (proj₁ m′)) (fromRegsP j rs) ≡ true → PVal out fs′ rs ws
+  pvQ fs fs′ q out val j []       ws       H c = tt
+  pvQ fs fs′ q out val j (r ∷ rs) []       H c = tt
+  pvQ fs fs′ q out val j (r ∷ rs) (w ∷ ws) (h , H) c =
+    (λ _ → trans (PM.rdC-L fs′ (col r))
+             (trans (val (locOf r))
+               (trans (cong (PM.rdL fs) (PM.eqLoc-eq (backL q (locOf r)) (lr j) (∧-l (eqLoc (backL q (locOf r)) (lr j)) c))) h)))
+    , pvQ fs fs′ q out val (suc j) rs ws H (∧-r (eqLoc (backL q (locOf r)) (lr j)) c)
+
+  fitFRg : ∀ (fs : FlatState) rs → (∀ n → FitsC (col n) fs) → (0 <ᵇ AllocState.frame-slots (falloc fs)) ≡ true
+         → length rs ≤ k → k ≤ gpN → ∀ z b₁ b₂ b₃ → eqLoc z tmpL ≡ b₁ → srcOf z (alF rs) ≡ b₂ → tgtOf z (alF rs) ≡ b₃
+         → b₁ ∨ (b₂ ∨ b₃) ≡ true → PM.FitsL z (falloc fs)
+  fitFRg fs rs F t0 lk kg z true  b₂ b₃ e₁ e₂ e₃ c = subst (λ y → PM.FitsL y (falloc fs)) (sym (PM.eqLoc-eq z tmpL e₁)) t0
+  fitFRg fs rs F t0 lk kg z false true b₃ e₁ e₂ e₃ c =
+    fitR-at (falloc fs) (length rs) (Data.Nat.Properties.≤-trans lk kg) z (srcFR z 0 rs e₂)
+  fitFRg fs rs F t0 lk kg z false false true e₁ e₂ e₃ c = fitN-at (falloc fs) rs F z (tgtFR z 0 rs e₃)
+  fitFRg fs rs F t0 lk kg z false false false e₁ e₂ e₃ ()
+
+  SepO : List ℕ → List ℕ → Set
+  SepO out rs = ∀ n → memN n out ≡ true → memN n rs ≡ false → ∀ d → memN d rs ≡ true → col n ≢ col d
+
+  LiveR : List ℕ → List ℕ → List ℕ → Set
+  LiveR out rs Lin = ∀ n → memN n out ≡ true → memN n rs ≡ false → memN n Lin ≡ true
+
+  SepD : List ℕ → Set
+  SepD rs = ∀ d d′ → memN d rs ≡ true → memN d′ rs ≡ true → d′ ≢ d → col d′ ≢ col d
+
+  notTgt-by : ∀ rs out n → memN n out ≡ true → memN n rs ≡ false → SepO out rs → InN rs (locOf n) → ⊥
+  notTgt-by rs out n mo nr sepO (d , md , e) = sepO n mo nr d md (PM.locC-inj (col n) (col d) e)
+
+  -- a live name not among the results: of another colour, so no target
+  notTgtF : ∀ rs out n → memN n out ≡ true → memN n rs ≡ false → SepO out rs
+          → ∀ b → tgtOf (locOf n) (alF rs) ≡ b → tgtOf (locOf n) (alF rs) ≡ false
+  notTgtF rs out n mo nr sepO false t = t
+  notTgtF rs out n mo nr sepO true  t = ⊥-elim (notTgt-by rs out n mo nr sepO (tgtFR (locOf n) 0 rs t))
+
+  ddR-at : ∀ (fs : FlatState) ws n → n ≡ length ws → RegsHold fs 0 ws → ∀ z → InR 0 n z → Σ W λ x → PM.rdL fs z ≡ just x
+  ddR-at fs ws n lw H z (i , le , lt , q) = subst (λ y → Σ W λ x → PM.rdL fs y ≡ just x) (sym q) (regs-at fs 0 ws i H le (subst (i <_) lw lt))
+
+  -- a live name not among the results keeps its word through the checked moves
+  nmA-one : ∀ rs out (fs fs′ : FlatState) (e : ℕ → Maybe W) Lin q → (∀ y → PM.rdL fs′ y ≡ PM.rdL fs (backL q y)) → A2 (alF rs) q ≡ true
+          → NamesAt e fs Lin → LiveR out rs Lin → SepO out rs
+          → ∀ n w → e n ≡ just w → memN n out ≡ true → memN n rs ≡ false → rdC fs′ (col n) ≡ just w
+  nmA-one rs out fs fs′ e Lin q val a2 nm live sepO n w en mo nr =
+    trans (PM.rdC-L fs′ (col n))
+      (trans (val (locOf n))
+        (trans (cong (PM.rdL fs) (PM.back-unw (alF rs) q (locOf n) a2 (PM.locC-tmp (col n))
+                                    (notTgtF rs out n mo nr sepO (tgtOf (locOf n) (alF rs)) refl)))
+          (trans (sym (PM.rdC-L fs (col n))) (nm n (live n mo nr) w en))))
+
+  nmA-at : ∀ rs out (fs fs′ : FlatState) (e : ℕ → Maybe W) Lin q → (∀ y → PM.rdL fs′ y ≡ PM.rdL fs (backL q y)) → A2 (alF rs) q ≡ true
+         → NamesAt e fs Lin → LiveR out rs Lin → SepO out rs → NamesAt e fs′ (minusN out rs)
+  nmA-at rs out fs fs′ e Lin q val a2 nm live sepO n mn w en =
+    nmA-one rs out fs fs′ e Lin q val a2 nm live sepO n w en (proj₁ (minus-mem n out rs mn)) (proj₂ (minus-mem n out rs mn))
+
+  fromRegs-seqP : ∀ rs ws m fs (e : ℕ → Maybe W) Lin out → length rs ≡ length ws → RegsHold fs 0 ws → NamesAt e fs Lin
+                → LiveR out rs Lin → SepO out rs → (ok : pmOK (alF rs) (qF rs) ≡ true)
+                → PM.PostS m fs (runS (movesL (qF rs)) fs) (PM.rdL fs) (λ y → backL (qF rs) y)
+                → FromRegs m fs (runS (movesL (qF rs)) fs) e rs ws out
+  fromRegs-seqP rs ws m fs e Lin out lw H nm live sepO ok PS = record
+    { rel = PM.PostS.rel PS ; runs = PM.PostS.runs PS ; alloc = PM.PostS.alloc PS
+    ; names = bindAll out rs ws {e} {runS (movesL (qF rs)) fs} lw
+                (pvQ fs (runS (movesL (qF rs)) fs) (qF rs) out (PM.PostS.val PS) 0 rs ws H (c1 (alF rs) (qF rs) ok))
+                (nmA-at rs out fs (runS (movesL (qF rs)) fs) e Lin (qF rs) (PM.PostS.val PS) (c2 (alF rs) (qF rs) ok) nm live sepO) }
+
+  fromRegs-seq : ∀ rs ws m fs (e : ℕ → Maybe W) Lin out → (R : MemRel B m fs) → (h : LocState.halted (floc fs) ≡ false)
+               → (∀ n → FitsC (col n) fs) → (0 <ᵇ AllocState.frame-slots (falloc fs)) ≡ true → length rs ≤ k → k ≤ gpN
+               → length rs ≡ length ws → RegsHold fs 0 ws → NamesAt e fs Lin → LiveR out rs Lin → SepO out rs
+               → (ok : pmOK (alF rs) (qF rs) ≡ true) → FromRegs m fs (runS (movesL (qF rs)) fs) e rs ws out
+  fromRegs-seq rs ws m fs e Lin out R h F t0 lk kg lw H nm live sepO ok =
+    fromRegs-seqP rs ws m fs e Lin out lw H nm live sepO ok
+      (PM.mvSeq (qF rs) (alF rs) m fs (PM.rdL fs) (λ y → y) R h
+         (PM.allF (alF rs) (qF rs) (falloc fs)
+            (λ z c → fitFRg fs rs F t0 lk kg z (eqLoc z tmpL) (srcOf z (alF rs)) (tgtOf z (alF rs)) refl refl refl c)
+            (c4 (alF rs) (qF rs) ok))
+         (λ y → refl) (λ z sz → ddR-at fs ws (length rs) lw H z (srcFR z 0 rs sz)) (c3 (alF rs) (qF rs) ok))
+
+  -- (the fallback) the registers into the buffer, the buffer into the names
+  holdsR : ∀ (fs fs₁ : FlatState) Q N → (∀ y → PM.rdL fs₁ y ≡ PM.rdL fs (backL Q y)) → (∀ i → i < N → backL Q (ls i) ≡ lr i)
+         → ∀ j ws → j + length ws ≤ N → RegsHold fs j ws → Holds (floc fs₁) (cur (falloc fs₁)) j ws
+  holdsR fs fs₁ Q N val bk j []       le H = tt
+  holdsR fs fs₁ Q N val bk j (w ∷ ws) le (h , H) =
+    trans (val (ls j)) (trans (cong (PM.rdL fs) (bk j (Data.Nat.Properties.<-≤-trans (lt-head j (length ws)) le))) h)
+    , holdsR fs fs₁ Q N val bk (suc j) ws (le-tl j (length ws) N le) H
+
+  keepR-b : ∀ n c → n ≤ B → ∀ b → backL (regPairs 0 n) (if b then lr c else ls (suc (B + c))) ≡ (if b then lr c else ls (suc (B + c)))
+  keepR-b n c lB true  = back-reg-lr 0 n c
+  keepR-b n c lB false = back-reg-out 0 n (suc (B + c))
+    (Data.Sum.inj₂ (Data.Nat.Properties.≤-trans lB (Data.Nat.Properties.≤-trans (Data.Nat.Properties.m≤m+n B c) (Data.Nat.Properties.n≤1+n _))))
+
+  -- every colour kept: the fallback's register moves write only the buffer
+  keepR : ∀ (fs fs₁ : FlatState) n → n ≤ B → (∀ y → PM.rdL fs₁ y ≡ PM.rdL fs (backL (regPairs 0 n) y)) → ∀ c → rdC fs₁ c ≡ rdC fs c
+  keepR fs fs₁ n lB val c =
+    trans (PM.rdC-L fs₁ c) (trans (val (PM.locC c)) (trans (cong (PM.rdL fs) (keepR-b n c lB (c <ᵇ k))) (sym (PM.rdC-L fs c))))
+
+  Fb : List ℕ → FlatState → FlatState
+  Fb rs fs = runS (movesL (regPairs 0 (length rs))) fs
+
+  fromRegs-bufF : ∀ rs ws m fs (e : ℕ → Maybe W) Lin out → NamesAt e fs Lin → LiveR out rs Lin → SepO out rs → SepD rs
+                → (∀ c → rdC (Fb rs fs) c ≡ rdC fs c) → falloc (Fb rs fs) ≡ falloc fs
+                → Sets.Chain {FlatState} {StoredValue FS} rdC col (Fb rs fs) rs ws (runS (fromBuf 0 rs) (Fb rs fs))
+                  × MemRel B m (runS (fromBuf 0 rs) (Fb rs fs))
+                  × LocState.halted (floc (runS (fromBuf 0 rs) (Fb rs fs))) ≡ false × falloc (runS (fromBuf 0 rs) (Fb rs fs)) ≡ falloc (Fb rs fs)
+                → FromRegs m fs (runS (movesL (regPairs 0 (length rs)) ++ fromBuf 0 rs) fs) e rs ws out
+  fromRegs-bufF rs ws m fs e Lin out nm live sepO sepD keepC al₁ (ch , R₂ , h₂ , al₂) =
+    subst (λ z → FromRegs m fs z e rs ws out) (sym (runS-++ (movesL (regPairs 0 (length rs))) (fromBuf 0 rs) fs)) record
+      { rel = R₂ ; runs = h₂ ; alloc = trans al₂ al₁
+      ; names = sets-step rs ws {e} {Fb rs fs} {runS (fromBuf 0 rs) (Fb rs fs)} {Lin} {out} ch
+                          (keep-step {e} {fs} {Fb rs fs} {Lin} {Lin} nm keepC (λ _ m′ → m′)) live sepO sepD }
+
+  fromRegs-bufP : ∀ rs ws m fs (e : ℕ → Maybe W) Lin out → (∀ n → FitsC (col n) fs)
+                → (∀ j′ → j′ < suc B → (j′ <ᵇ AllocState.frame-slots (falloc fs)) ≡ true) → length rs ≤ B
+                → length rs ≡ length ws → RegsHold fs 0 ws → NamesAt e fs Lin → LiveR out rs Lin → SepO out rs → SepD rs
+                → PM.PostS m fs (Fb rs fs) (PM.rdL fs) (λ y → backL (regPairs 0 (length rs)) y)
+                → FromRegs m fs (runS (movesL (regPairs 0 (length rs)) ++ fromBuf 0 rs) fs) e rs ws out
+  fromRegs-bufP rs ws m fs e Lin out F bf lB lw H nm live sepO sepD PS =
+    fromRegs-bufF rs ws m fs e Lin out nm live sepO sepD (keepR fs (Fb rs fs) (length rs) lB (PM.PostS.val PS)) (PM.PostS.alloc PS)
+      (fromBuf-core rs ws 0 m (Fb rs fs) lw (PM.PostS.rel PS) (PM.PostS.runs PS)
+         (λ n → fits-al {fs} {Fb rs fs} (col n) (PM.PostS.alloc PS) (F n))
+         (λ j′ lt → subst (λ a → (j′ <ᵇ AllocState.frame-slots a) ≡ true) (sym (PM.PostS.alloc PS)) (bf j′ lt))
+         (subst (_≤ suc B) lw (Data.Nat.Properties.≤-trans lB (Data.Nat.Properties.n≤1+n B)))
+         (holdsR fs (Fb rs fs) (regPairs 0 (length rs)) (length rs) (PM.PostS.val PS)
+                 (λ i lt → back-reg-in 0 (length rs) i Data.Nat.z≤n lt) 0 ws (Data.Nat.Properties.≤-reflexive (sym lw)) H))
+
+  fromRegs-buf : ∀ rs ws m fs (e : ℕ → Maybe W) Lin out → (R : MemRel B m fs) → (h : LocState.halted (floc fs) ≡ false)
+               → (∀ n → FitsC (col n) fs) → (∀ j′ → j′ < suc B → (j′ <ᵇ AllocState.frame-slots (falloc fs)) ≡ true)
+               → length rs ≤ B → length rs ≤ k → k ≤ gpN
+               → length rs ≡ length ws → RegsHold fs 0 ws → NamesAt e fs Lin → LiveR out rs Lin → SepO out rs → SepD rs
+               → FromRegs m fs (runS (movesL (regPairs 0 (length rs)) ++ fromBuf 0 rs) fs) e rs ws out
+  fromRegs-buf rs ws m fs e Lin out R h F bf lB lk kg lw H nm live sepO sepD =
+    fromRegs-bufP rs ws m fs e Lin out F bf lB lw H nm live sepO sepD
+      (PM.mvSeq (regPairs 0 (length rs)) (regPairs 0 (length rs)) m fs (PM.rdL fs) (λ y → y) R h
+         (allF-reg (falloc fs) 0 (length rs) (slotF-at (falloc fs) (length rs) lB bf) (regF-at (length rs) (Data.Nat.Properties.≤-trans lk kg)))
+         (λ y → refl) (λ z sz → ddR-at fs ws (length rs) lw H z (srcRg z 0 (length rs) sz))
+         (rdOK-reg (λ y → y) 0 (length rs) (regPairs 0 (length rs)) (λ _ → refl) (src-reg 0 (length rs))))
+
+  fromRegs-case : ∀ rs ws m fs (e : ℕ → Maybe W) Lin out → (R : MemRel B m fs) → (h : LocState.halted (floc fs) ≡ false)
+                → (∀ n → FitsC (col n) fs) → (∀ j′ → j′ < suc B → (j′ <ᵇ AllocState.frame-slots (falloc fs)) ≡ true)
+                → length rs ≤ B → length rs ≤ k → k ≤ gpN
+                → length rs ≡ length ws → RegsHold fs 0 ws → NamesAt e fs Lin
+                → (∀ n → memN n out ≡ true → memN n rs ≡ false → memN n Lin ≡ true)
+                → (∀ n → memN n out ≡ true → memN n rs ≡ false → ∀ d → memN d rs ≡ true → col n ≢ col d)
+                → (∀ d d′ → memN d rs ≡ true → memN d′ rs ≡ true → d′ ≢ d → col d′ ≢ col d)
+                → ∀ c → pmOK (alF rs) (qF rs) ≡ c
+                → FromRegs m fs (runS (if c then movesL (qF rs) else (movesL (regPairs 0 (length rs)) ++ fromBuf 0 rs)) fs) e rs ws out
+  fromRegs-case rs ws m fs e Lin out R h F bf lB lk kg lw H nm live sepO sepD true  ok =
+    fromRegs-seq rs ws m fs e Lin out R h F (bf 0 (Data.Nat.s≤s Data.Nat.z≤n)) lk kg lw H nm live sepO ok
+  fromRegs-case rs ws m fs e Lin out R h F bf lB lk kg lw H nm live sepO sepD false _ =
+    fromRegs-buf rs ws m fs e Lin out R h F bf lB lk kg lw H nm live sepO sepD
+
+  -- ★ `regsToNames`: from registers holding `ws`, the names bound, every other live name kept
+  fromRegs-core : ∀ rs ws m fs (e : ℕ → Maybe W) Lin out → MemRel B m fs → LocState.halted (floc fs) ≡ false
+                → (∀ n → FitsC (col n) fs) → (∀ j′ → j′ < suc B → (j′ <ᵇ AllocState.frame-slots (falloc fs)) ≡ true)
+                → length rs ≤ B → length rs ≤ k → k ≤ gpN
+                → length rs ≡ length ws → RegsHold fs 0 ws → NamesAt e fs Lin
+                → (∀ n → memN n out ≡ true → memN n rs ≡ false → memN n Lin ≡ true)
+                → (∀ n → memN n out ≡ true → memN n rs ≡ false → ∀ d → memN d rs ≡ true → col n ≢ col d)
+                → (∀ d d′ → memN d rs ≡ true → memN d′ rs ≡ true → d′ ≢ d → col d′ ≢ col d)
+                → FromRegs m fs (runS (regsToNames rs) fs) e rs ws out
+  fromRegs-core rs ws m fs e Lin out R h F bf lB lk kg lw H nm live sepO sepD =
+    fromRegs-case rs ws m fs e Lin out R h F bf lB lk kg lw H nm live sepO sepD (pmOK (alF rs) (qF rs)) refl
+
+  ----------------------------------------------------------------------
+  -- ★ the forms: loads and stores, into the current frame (never its slot `B`)
+  ----------------------------------------------------------------------
+
+  toRegs-all : ∀ {Q : AbstractInstr → Set} → LSQ Q → ∀ ns → All Q (namesToRegs ns)
+  toRegs-allg : ∀ {Q : AbstractInstr → Set} → LSQ Q → ∀ ns c → All Q (if c then movesL (qT ns) else (toBuf 0 ns ++ movesL (bufPairs 0 (length ns))))
+  toRegs-all L ns = toRegs-allg L ns (pmOK (alT ns) (qT ns))
+  toRegs-allg L ns true  = PM.movesL-all (LSQ.q-ld L) (LSQ.q-st L) (qT ns)
+  toRegs-allg L ns false = ++⁺ (toBuf-all L 0 ns) (PM.movesL-all (LSQ.q-ld L) (LSQ.q-st L) (bufPairs 0 (length ns)))
+
+  fromRegs-all : ∀ {Q : AbstractInstr → Set} → LSQ Q → ∀ rs → All Q (regsToNames rs)
+  fromRegs-allg : ∀ {Q : AbstractInstr → Set} → LSQ Q → ∀ rs c → All Q (if c then movesL (qF rs) else (movesL (regPairs 0 (length rs)) ++ fromBuf 0 rs))
+  fromRegs-all L rs = fromRegs-allg L rs (pmOK (alF rs) (qF rs))
+  fromRegs-allg L rs true  = PM.movesL-all (LSQ.q-ld L) (LSQ.q-st L) (qF rs)
+  fromRegs-allg L rs false = ++⁺ (PM.movesL-all (LSQ.q-ld L) (LSQ.q-st L) (regPairs 0 (length rs))) (fromBuf-all L 0 rs)
