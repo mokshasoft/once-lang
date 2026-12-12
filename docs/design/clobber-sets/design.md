@@ -111,3 +111,31 @@ and in memory only when it does not; it is moved only when it must be, at a call
   register through their memory record (a value in memory while a register is free is what GOAL.md rules out).
 - §5 (arguments and results in registers, callee-saved Once calls) comes before plan 0.159's next T4c rows
   (`list-map`, `ana`): every row pays it.
+
+## 9. Arguments and results in registers (D777 put it first; D778)
+
+Measured first (D777): 57% of frame-slot traffic is the call area. The spike (emitter only, every arch's exit tests
+as the base) cut the `bench/cata` instructions per element by 24.3% (trees −29…−40%, lists −7…−20%).
+
+**The convention** (`VCode/Compile/Emit`, `inRegsN a = a ≤ᵇ k`): a call whose arguments fit in the `k` allocatable
+registers passes them in `Gp 0 … a-1`; a return whose results fit returns them in `Gp 0 … r-1`. Each is decided by
+its own count, which caller and callee agree on (the call's `length as` is the callee's `length params`, the call's
+`length rs` the return's `length xs`: the proofs already carry both equalities). The moves are the jump's parallel
+move (`pmSeq`, checked by `pmOK`, D648) over the pairs `(locOf a_j , lr j)` and `(lr j , locOf r_j)`; when the check
+fails, through the buffer (`toBuf` then `Gp j ← slot j`; `slot j ← Gp j` then `fromBuf`). No name is live in a
+register across the call (the call rule), so the target registers hold nothing the caller needs.
+
+**Stage A (this step):** the caller still passes the area's address in `Input1` and every callee still keeps it in
+its slot `B`, so a return through the area (results that do not fit) finds it, and the frames' invariant
+(`Calls.Top.slot`) is unchanged. Cost: two instructions at each call and two at each entry, which the spike did not
+pay. **Stage B:** drop them where no return needs the area. The return arity becomes a conjunct of the checker's
+defined-before-use walk (`Defd.codeD (ret xs)` also checks `length xs ≡ᵇ R`, `R` the function's result count), so it
+is carried through jumps and branches like `defd` is; `Top.slot` holds when `R` does not fit.
+
+**The proof, stage A.** One lemma module (`Emit.RegPass`) over `ParallelMove.mvSeq` (location-generic):
+`namesToRegs-core` (after it `Gp j` holds `w_j`, every location but `Gp 0 … a-1`, the breaker `ls 0` and, on the
+fallback, the buffer's first `a` slots kept; only the current frame written) and `regsToNames-core` (each name's
+location holds its register's word: the names' chain, as `fromBuf-core` gives it). Then: `Emit.Return` (a register
+case beside the area case; the caller's side reads `Gp j` after `c-ret`, which keeps the registers),
+`Emit.Enter`/`ParamsIn` (the entry's parameters from `Gp j`), the call step (`SavedAt.at` over `callBack rs`), and the
+instruction-form facts (`ImageFacts`, `StepImageFacts`, `Assemble`: every new instruction is a load or a store).
