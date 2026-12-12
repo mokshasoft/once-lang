@@ -128,9 +128,16 @@ register across the call (the call rule), so the target registers hold nothing t
 **Stage A (this step):** the caller still passes the area's address in `Input1` and every callee still keeps it in
 its slot `B`, so a return through the area (results that do not fit) finds it, and the frames' invariant
 (`Calls.Top.slot`) is unchanged. Cost: two instructions at each call and two at each entry, which the spike did not
-pay. **Stage B:** drop them where no return needs the area. The return arity becomes a conjunct of the checker's
-defined-before-use walk (`Defd.codeD (ret xs)` also checks `length xs ≡ᵇ R`, `R` the function's result count), so it
-is carried through jumps and branches like `defd` is; `Top.slot` holds when `R` does not fit.
+pay (stage A measured −14.7% per element, the spike −24.3%; D778). **Stage B:** drop them where no return needs the
+area. A callee saves the area's address when `retsF f`, the LARGEST of its returns' counts (a maximum over its code,
+as `bufOf` is), does not fit; a caller passes it when its call's results (or arguments) do not fit. No checker
+change: at a return through the area, `length xs ≤ retsF fn` (a placement fact, as `Sizes.code-buf`) so the callee
+saved, and the step's `length (Susp.sres sp) ≡ length xs` says the caller passed. `Top.slot` becomes conditional:
+slot `B` holds the area's address when the callee keeps it (`keepsA`) and the call's result count does not fit. A
+callee never keeps an address its caller did not pass: every return of a called function returns the call's count
+(`retF`, D606), so `retsF ≤ length rs` and a callee whose largest return does not fit is called with results that
+do not fit (`Soundness.RetsBound.keeps-rs`, used by `Enter.keeps-call`). (An earlier plan made the return arity a
+conjunct of `Defd`; it would have threaded a parameter through every `Joint*` module.)
 
 **The proof, stage A.** One lemma module (`Emit.RegPass`) over `ParallelMove.mvSeq` (location-generic):
 `namesToRegs-core` (after it `Gp j` holds `w_j`, every location but `Gp 0 … a-1`, the breaker `ls 0` and, on the

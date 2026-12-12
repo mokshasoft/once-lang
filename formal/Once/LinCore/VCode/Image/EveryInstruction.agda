@@ -74,7 +74,7 @@ allF-any p f = allC-any p (VFun.entry f) , Data.List.Relation.Unary.All.tabulate
 
 module Forms (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : RegOps) (free : EntryId → Bool) where
   open Once.LinCore.VCode.Compile.Emit.Emit fmt ldConst k ro
-    using (module InFun; Loc; lr; ls; moveL; movesL; pmSeq; pmOK; regSig; kind; Kind; k-reg; k-mem; k-none; bufOf; colOf; usesF; inRegsN)
+    using (module InFun; Loc; lr; ls; moveL; movesL; pmSeq; pmOK; regSig; kind; Kind; k-reg; k-mem; k-none; bufOf; colOf; usesF; inRegsN; retsF; saveIf)
   open Once.LinCore.VCode.Compile.Emit.Emit.Prog fmt ldConst k ro free using (funC; funsC; progC; frOf)
 
   -- (`progC mainF fs` is its start, then this)
@@ -213,8 +213,12 @@ module Forms (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : Reg
       fromRegsQ rs = iteQ (pmOK (fromRegsP 0 rs) (pmSeq (dropSame (fromRegsP 0 rs)))) (movesLQ (pmSeq (dropSame (fromRegsP 0 rs))))
                           (++⁺ (movesLQ (regPairs 0 (Data.List.length rs))) (fromBufQ 0 rs))
 
-      callPassQ : ∀ as → All Q (callPass as)
-      callPassQ as = iteQ (inRegsN (Data.List.length as)) (++⁺ (toRegsQ as) (q-lads _ _ ∷ q-lreg _ _ ∷ [])) (callAreaQ as)
+      areaQ : ∀ r → All Q (areaIf r)
+      areaQ true  = []
+      areaQ false = q-lads _ _ ∷ q-lreg _ _ ∷ []
+
+      callPassQ : ∀ as rs → All Q (callPass as rs)
+      callPassQ as rs = iteQ (inRegsN (Data.List.length as)) (++⁺ (toRegsQ as) (areaQ (inRegsN (Data.List.length rs)))) (callAreaQ as)
 
       callBackQ : ∀ rs → All Q (callBack rs)
       callBackQ rs = iteQ (inRegsN (Data.List.length rs)) (fromRegsQ rs) (fromBufQ 0 rs)
@@ -278,8 +282,8 @@ module Forms (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : Reg
       insQ (vcode d ℓ)        pi = intoQ d _ (q-lcode d ℓ pi)
       insQ (vop s as rs)      pi = iteQ (regSig s) (vopRegQ s as rs _ pi (opRegsQ noMem spillRegs as)) (vopBufQ s as rs pi)
       insQ (vnz d s)          pi = getQ Output s ∷ q-op _ ∷ putQ d
-      insQ (vcall f as rs)    pi = ++⁺ (callPassQ as) (q-call f as rs pi ∷ callBackQ rs)
-      insQ (vcallc c w as rs) pi = getQ Input1 c ∷ q-lada _ _ _ ∷ q-lreg _ _ ∷ q-sv ∷ ++⁺ (callPassQ as) (q-cc c w as rs pi ∷ callBackQ rs)
+      insQ (vcall f as rs)    pi = ++⁺ (callPassQ as rs) (q-call f as rs pi ∷ callBackQ rs)
+      insQ (vcallc c w as rs) pi = getQ Input1 c ∷ q-lada _ _ _ ∷ q-lreg _ _ ∷ q-sv ∷ ++⁺ (callPassQ as rs) (q-cc c w as rs pi ∷ callBackQ rs)
 
       testQ : ∀ t → All Q (testC t)
       testQ t = iteQ (inReg t) [] (q-lslot _ _ ∷ [])
@@ -323,10 +327,14 @@ module Forms (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : Reg
       bodyQ f (ae , ab) = ++⁺ (codeQ _ 0 _ (VFun.entry f) ae) (blocksQ _ 0 _ (VFun.blocks f) ab)
 
     -- ★★ a function, the functions, the program past its start
+    saveQ : ∀ b B → All Q (saveIf b B)
+    saveQ true  B = []
+    saveQ false B = q-lreg _ _ ∷ q-sslot _ _ ∷ []
+
     funQ : ∀ f → AllF P f → All Q (funC f)
-    funQ f a = q-ent _ _ ∷ q-lreg _ _ ∷ q-sslot _ _
-               ∷ ++⁺ (In.entryQ (VFun.name f) (bufOf f) (frOf f) (colOf f) [] (VFun.params f))
-                     (In.bodyQ (VFun.name f) (bufOf f) (frOf f) (colOf f) (usesF f) f a)
+    funQ f a = q-ent _ _ ∷ ++⁺ (saveQ (inRegsN (retsF f)) (bufOf f))
+               (++⁺ (In.entryQ (VFun.name f) (bufOf f) (frOf f) (colOf f) [] (VFun.params f))
+                     (In.bodyQ (VFun.name f) (bufOf f) (frOf f) (colOf f) (usesF f) f a))
 
     funsQ : ∀ fs → All (AllF P) fs → All Q (funsC fs)
     funsQ []       []       = []

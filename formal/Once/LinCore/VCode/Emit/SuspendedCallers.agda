@@ -25,7 +25,7 @@
 {-# OPTIONS --guardedness #-}
 
 open import Data.Nat using (ℕ; suc; _+_; _<ᵇ_; _<_; _≤_)
-open import Data.Bool.Base using (true; false)
+open import Data.Bool.Base using (Bool; true; false)
 open import Data.List.Base using (List; []; _∷_; _++_; length)
 open import Data.Maybe.Base using (Maybe; just; nothing)
 open import Data.Product.Base using (Σ; _×_; _,_; proj₁; proj₂)
@@ -63,7 +63,7 @@ open FrameSemantics FS using (Frame; _≺_; ≺-trans; ≺-irrefl)
 module Calls (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → ℕ) (VP : List (VFun ℕ)) (k : ℕ) (ro : RegOps) (image : AbstractTrace) where
   open Step {FS} {ℕ} Data.Nat._≟_ ldConst using (Env)
   open Machine {FS} {ℕ} Data.Nat._≟_ ldConst fr using (Susp; susp; module Susp)
-  open Once.LinCore.VCode.Compile.Emit.Emit fmt ldConst k ro using (module InFun; bufOf)
+  open Once.LinCore.VCode.Compile.Emit.Emit fmt ldConst k ro using (module InFun; bufOf; inRegsN; retsF)
 
   W = StoredValue FS
 
@@ -150,19 +150,29 @@ module Calls (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → 
   RetOK : VFun ℕ → List Susp → Set
   RetOK f st = Once.LinCore.VCode.Check.Soundness.retF fmt (arOf st) f ≡ true
 
-  data Chain : Frame → ℕ → List Susp → List (Frame × ℕ) → List ℕ → FlatState → Set where
-    bottom : ∀ g b sv fs → Chain g b [] sv [] fs
-    above  : ∀ {g b sp st f sl sv rpc rets fs} (P : FunP)
+  -- (D778 stage B) the callee's slot `b` holds the caller's area when it kept it (`a`, its returns' largest count
+  -- fits: false) and the call's results go through the area: a return through the area has both
+  SlotAt : Frame → ℕ → Bool → Susp → Frame → FlatState → Set
+  SlotAt g b a sp f fs = a ≡ false → inRegsN (length (Susp.sres sp)) ≡ false → stackMem (floc fs) g b ≡ just (SV-Ptr (AtStack f 0))
+
+  -- (a frame's `a`: its function's returns fit in the registers)
+  keepsA : FunP → Bool
+  keepsA P = inRegsN (retsF (FunP.fn P))
+
+  data Chain : Frame → ℕ → Bool → List Susp → List (Frame × ℕ) → List ℕ → FlatState → Set where
+    bottom : ∀ g b a sv fs → Chain g b a [] sv [] fs
+    above  : ∀ {g b a sp st f sl sv rpc rets fs} (P : FunP)
            → g ≺ f
-           → stackMem (floc fs) g b ≡ just (SV-Ptr (AtStack f 0))
+           → SlotAt g b a sp f fs
            → SavedAt P sp f sl rpc fs
            → RetOK (FunP.fn P) st
-           → Chain f (FunP.B P) st sv rets fs
-           → Chain g b (sp ∷ st) ((f , sl) ∷ sv) (rpc ∷ rets) fs
+           → Chain f (FunP.B P) (keepsA P) st sv rets fs
+           → Chain g b a (sp ∷ st) ((f , sl) ∷ sv) (rpc ∷ rets) fs
 
-  -- ★ the VCode machine's stack against the flat state, from its current frame (slot `b` its own `B`)
-  Frames : ℕ → List Susp → FlatState → Set
-  Frames b st fs = Chain (current-frame (falloc fs)) b st (saved-frames (falloc fs)) (fret fs) fs
+  -- ★ the VCode machine's stack against the flat state, from its current frame (slot `b` its own `B`, `a` whether
+  -- its returns fit)
+  Frames : ℕ → Bool → List Susp → FlatState → Set
+  Frames b a st fs = Chain (current-frame (falloc fs)) b a st (saved-frames (falloc fs)) (fret fs) fs
 
   ----------------------------------------------------------------------
   -- ★ kept by what keeps its cells
@@ -177,13 +187,13 @@ module Calls (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → 
     ; sblk = sblk ; spos = spos ; rbuf = rbuf }
     where open SavedAt S
 
-  chain-keep : ∀ {g b st sv rets fs fs′}
+  chain-keep : ∀ {g b a st sv rets fs fs′}
              → stackMem (floc fs′) g b ≡ stackMem (floc fs) g b
              → (∀ f j → g ≺ f → stackMem (floc fs′) f j ≡ stackMem (floc fs) f j)
-             → Chain g b st sv rets fs → Chain g b st sv rets fs′
-  chain-keep eb ea (bottom g b sv fs) = bottom g b sv _
+             → Chain g b a st sv rets fs → Chain g b a st sv rets fs′
+  chain-keep eb ea (bottom g b a sv fs) = bottom g b a sv _
   chain-keep eb ea (above P lt sb S rk C) =
-    above P lt (trans eb sb) (saved-keep (λ j → ea _ j lt) S) rk
+    above P lt (λ x y → trans eb (sb x y)) (saved-keep (λ j → ea _ j lt) S) rk
          (chain-keep (ea _ _ lt) (λ f′ j lt′ → ea f′ j (≺-trans lt lt′)) C)
 
   private
@@ -192,21 +202,21 @@ module Calls (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → 
 
   -- ★ a body's straight run keeps the frames: the current frame, the saved ones and the returns kept, every
   -- other frame's cells and the current one's slot `b`
-  frames-straight : ∀ {b st fs fs′}
+  frames-straight : ∀ {b a st fs fs′}
                   → current-frame (falloc fs′) ≡ current-frame (falloc fs)
                   → saved-frames (falloc fs′) ≡ saved-frames (falloc fs)
                   → fret fs′ ≡ fret fs
                   → Other (current-frame (falloc fs)) (floc fs) (floc fs′)
                   → SlotKept (current-frame (falloc fs)) b (floc fs) (floc fs′)
-                  → Frames b st fs → Frames b st fs′
-  frames-straight {b} {st} {fs} {fs′} ec es er O K F =
-    subst (λ g → Chain g b st (saved-frames (falloc fs′)) (fret fs′) fs′) (sym ec)
-      (subst (λ sv → Chain (current-frame (falloc fs)) b st sv (fret fs′) fs′) (sym es)
-        (subst (λ rs → Chain (current-frame (falloc fs)) b st (saved-frames (falloc fs)) rs fs′) (sym er)
+                  → Frames b a st fs → Frames b a st fs′
+  frames-straight {b} {a} {st} {fs} {fs′} ec es er O K F =
+    subst (λ g → Chain g b a st (saved-frames (falloc fs′)) (fret fs′) fs′) (sym ec)
+      (subst (λ sv → Chain (current-frame (falloc fs)) b a st sv (fret fs′) fs′) (sym es)
+        (subst (λ rs → Chain (current-frame (falloc fs)) b a st (saved-frames (falloc fs)) rs fs′) (sym er)
           (chain-keep K (λ f j lt → O f j (≺-≢ lt)) F)))
 
   -- ★ a chain above a suspended caller, taken apart (its indices are no constructors in `Frames`)
-  record Top (g : Frame) (b : ℕ) (sp : Susp) (st : List Susp) (sv : List (Frame × ℕ)) (rets : List ℕ) (fs : FlatState) : Set where
+  record Top (g : Frame) (b : ℕ) (a : Bool) (sp : Susp) (st : List Susp) (sv : List (Frame × ℕ)) (rets : List ℕ) (fs : FlatState) : Set where
     field
       P     : FunP
       f     : Frame
@@ -217,11 +227,11 @@ module Calls (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → 
       sv-eq : sv ≡ (f , sl) ∷ sv′
       rt-eq : rets ≡ rpc ∷ rets′
       lt    : g ≺ f
-      slot  : stackMem (floc fs) g b ≡ just (SV-Ptr (AtStack f 0))
+      slot  : SlotAt g b a sp f fs
       saved : SavedAt P sp f sl rpc fs
       rok   : RetOK (FunP.fn P) st
-      rest  : Chain f (FunP.B P) st sv′ rets′ fs
+      rest  : Chain f (FunP.B P) (keepsA P) st sv′ rets′ fs
 
-  chain-inv : ∀ {g b sp st sv rets fs} → Chain g b (sp ∷ st) sv rets fs → Top g b sp st sv rets fs
+  chain-inv : ∀ {g b a sp st sv rets fs} → Chain g b a (sp ∷ st) sv rets fs → Top g b a sp st sv rets fs
   chain-inv (above P lt sb S rk C) = record
     { P = P ; f = _ ; sl = _ ; sv′ = _ ; rpc = _ ; rets′ = _ ; sv-eq = refl ; rt-eq = refl ; lt = lt ; slot = sb ; saved = S ; rok = rk ; rest = C }

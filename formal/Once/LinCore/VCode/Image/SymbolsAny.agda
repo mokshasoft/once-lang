@@ -206,7 +206,7 @@ module CovB (BL : LabelId → Set) where
 ------------------------------------------------------------------------
 
 module F (ldConst : ∀ {b} → Lit b → AbstractInstr) (ld : LdC ldConst) (k : ℕ) (ro : RegOps) (free : EntryId → Bool) where
-  open Once.LinCore.VCode.Compile.Emit.Emit fmt ldConst k ro using (module InFun; bufOf; colOf; usesF; regSig; kind; pmOK; pmSeq; movesL; inRegsN)
+  open Once.LinCore.VCode.Compile.Emit.Emit fmt ldConst k ro using (module InFun; bufOf; colOf; usesF; regSig; kind; pmOK; pmSeq; movesL; inRegsN; retsF; saveIf)
   open Once.LinCore.VCode.Compile.Emit.Emit.Prog fmt ldConst k ro free using (funC; funsC; progC; frOf)
   open Once.LinCore.VCode.Image.EveryInstruction.Forms fmt {FS} ldConst k ro free using (tailOf; progC-tail)
   open E ldConst ld k ro free using (litQ; ldNE)
@@ -301,8 +301,12 @@ module F (ldConst : ∀ {b} → Lit b → AbstractInstr) (ld : LdC ldConst) (k :
     getJ = FF.get-Q {NJ} (λ _ _ → refl) (λ _ _ → refl) (λ _ → refl) (λ _ → refl) refl ldNJ
 
     -- (D778) a call's words: in the registers when they fit, else through the buffer
-    passJ : ∀ as → NoJ (callPass as)
-    passJ as = iteJ (inRegsN (length as)) (++⁺ (CQ.RS.toRegs-all LQJ as) (refl ∷ refl ∷ [])) (++⁺ (O.toBuf-all LQJ 0 as) (refl ∷ refl ∷ []))
+    areaJ : ∀ r → NoJ (areaIf r)
+    areaJ true  = []
+    areaJ false = refl ∷ refl ∷ []
+
+    passJ : ∀ as rs → NoJ (callPass as rs)
+    passJ as rs = iteJ (inRegsN (length as)) (++⁺ (CQ.RS.toRegs-all LQJ as) (areaJ (inRegsN (length rs)))) (++⁺ (O.toBuf-all LQJ 0 as) (refl ∷ refl ∷ []))
 
     backJ : ∀ rs → NoJ (callBack rs)
     backJ rs = iteJ (inRegsN (length rs)) (CQ.RS.fromRegs-all LQJ rs) (O.fromBuf-all LQJ 0 rs)
@@ -359,8 +363,8 @@ module F (ldConst : ∀ {b} → Lit b → AbstractInstr) (ld : LdC ldConst) (k :
                                   (iteJ (inReg s) (refl ∷ []) (refl ∷ refl ∷ []))
     insJ (vfreec f l j)     = getJ Output f ∷ getJ Input1 l ∷ refl ∷ []
     insJ (vop s as rs)      = iteJ (regSig s) (vopRegJ s as rs _ (opRegsJ noMem spillRegs as)) (vopBufJ s as rs)
-    insJ (vcall f as rs)    = ++⁺ (passJ as) (refl ∷ backJ rs)
-    insJ (vcallc c w as rs) = getJ Input1 c ∷ refl ∷ refl ∷ refl ∷ ++⁺ (passJ as) (refl ∷ backJ rs)
+    insJ (vcall f as rs)    = ++⁺ (passJ as rs) (refl ∷ backJ rs)
+    insJ (vcallc c w as rs) = getJ Input1 c ∷ refl ∷ refl ∷ refl ∷ ++⁺ (passJ as rs) (refl ∷ backJ rs)
 
     movesJ : ∀ ps l as → NoJ (movesTo ps l as)
     movesJ ps l as = go (pmOK (pairsA as (ps l)) (pmSeq (pairsL as (ps l))))
@@ -506,23 +510,42 @@ module F (ldConst : ∀ {b} → Lit b → AbstractInstr) (ld : LdC ldConst) (k :
   bodyF : VFun ℕ → AbstractTrace
   bodyF f = InFun.bodyC (VFun.name f) (bufOf f) (frOf f) (colOf f) (usesF f) f
 
+  -- (D778 stage B) the entry's keep of the area's address
+  saveF : VFun ℕ → AbstractTrace
+  saveF f = saveIf (inRegsN (retsF f)) (bufOf f)
+
+  saveOwn : ∀ o b B′ → All (OwnL o) (saveIf b B′)
+  saveOwn o true  B′ = []
+  saveOwn o false B′ = noneO refl ∷ noneO refl ∷ []
+
+  saveNL0 : ∀ b B′ → All NL0 (saveIf b B′)
+  saveNL0 true  B′ = []
+  saveNL0 false B′ = refl ∷ refl ∷ []
+
+  saveJ : ∀ b B′ → NoJ (saveIf b B′)
+  saveJ true  B′ = []
+  saveJ false B′ = refl ∷ refl ∷ []
+
   funOwn : ∀ f → All (OwnL (VFun.name f)) (funC f)
-  funOwn f = noneO refl ∷ noneO refl ∷ noneO refl ∷ ++⁺ (PF.entryOwn f (VFun.params f)) (IF.bodyOwn f f)
+  funOwn f = noneO refl ∷ ++⁺ (saveOwn (VFun.name f) (inRegsN (retsF f)) (bufOf f)) (++⁺ (PF.entryOwn f (VFun.params f)) (IF.bodyOwn f f))
 
   -- a function with no blocks and no branch: no label
   funNoLab : ∀ g → VFun.blocks g ≡ [] → NB (VFun.entry g) → All NL0 (funC g)
   funNoLab (vfun x fr ps e bs w) refl nb =
-    refl ∷ refl ∷ refl ∷ ++⁺ (PF.entryNL (vfun x fr ps e [] w) ps) (++⁺ (IF.codeNL (vfun x fr ps e [] w) _ 0 0 e nb) [])
+    refl ∷ ++⁺ (saveNL0 (inRegsN (retsF (vfun x fr ps e [] w))) (bufOf (vfun x fr ps e [] w)))
+                (++⁺ (PF.entryNL (vfun x fr ps e [] w) ps) (++⁺ (IF.codeNL (vfun x fr ps e [] w) _ 0 0 e nb) []))
 
   funEnts : ∀ f → Ents (funC f) ≡ VFun.name f ∷ []
   funEnts f = cong (VFun.name f ∷_) (ents-ne (Data.List.drop 1 (funC f)) (EN.restNE f))
 
   funCl : ∀ f → targetsF f ≡ true → All (λ L → L ∈ Labs (funC f)) (Jmps (funC f))
   funCl f tg =
-    subst (All (λ L → L ∈ Labs (paramsF f ++ bodyF f)))
-          (sym (trans (Jmps-++ (paramsF f) (bodyF f))
-                      (cong (_++ Jmps (bodyF f)) (Jmps-nj (PF.entryJ f (VFun.params f))))))
-          (Data.List.Relation.Unary.All.map (in-suf (paramsF f) (bodyF f)) (IF.bodyCl f f tg))
+    subst (All (λ L → L ∈ Labs (saveF f ++ (paramsF f ++ bodyF f))))
+          (sym (trans (Jmps-++ (saveF f) (paramsF f ++ bodyF f))
+                 (trans (cong (_++ Jmps (paramsF f ++ bodyF f)) (Jmps-nj (saveJ (inRegsN (retsF f)) (bufOf f))))
+                   (trans (Jmps-++ (paramsF f) (bodyF f))
+                      (cong (_++ Jmps (bodyF f)) (Jmps-nj (PF.entryJ f (VFun.params f))))))))
+          (Data.List.Relation.Unary.All.map (λ x → in-suf (saveF f) (paramsF f ++ bodyF f) (in-suf (paramsF f) (bodyF f) x)) (IF.bodyCl f f tg))
 
   ----------------------------------------------------------------------
   -- ★★ the image

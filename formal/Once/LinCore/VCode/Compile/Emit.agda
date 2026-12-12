@@ -263,10 +263,20 @@ module Emit (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : RegO
   countN x (y ∷ ys) = (if x ≡ᵇ y then 1 else 0) + countN x ys
 
   -- ★ D778: a call passes `a` words in registers when they fit in the `k` allocatable ones
-  -- (stage A: the area's address is still passed and kept by every callee, so a return through the
-  -- area finds it; dropping it where no return needs it is stage B)
   inRegsN : ℕ → Bool
   inRegsN a = a ≤ᵇ k
+
+  -- (D778 stage B) the most words any `ret` of a code returns, and of a function (its entry, its blocks):
+  -- a callee keeps the area's address only when this does not fit, the only case a return goes through it
+  retsC : VCode ℕ → ℕ
+  retsC (i ⨾ c)             = retsC c
+  retsC (jmp l as)          = 0
+  retsC (brt t l₀ a₀ l₁ a₁) = 0
+  retsC (ret xs)            = length xs
+  retsC leave               = 0
+
+  retsF : VFun ℕ → ℕ
+  retsF f = foldr (λ b acc → retsC (VBlock.body b) ⊔ acc) (retsC (VFun.entry f)) (VFun.blocks f)
 
   -- (`us`: the function's uses, `usesF`)
   module InFun (owner : EntryId) (B : ℕ) (fb : ℕ) (col : ℕ → ℕ) (us : List ℕ) where
@@ -380,6 +390,11 @@ module Emit (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : RegO
     outC k-none a rs      = []
 
     -- a call through `Input1`: the buffer
+    -- (D778 stage B) the area's address into `Input1`, unless the results come back in registers
+    areaIf : Bool → AbstractTrace
+    areaIf true  = []
+    areaIf false = lea-slot 0 ∷ mov-to-input ∷ []
+
     callArea : List ℕ → AbstractTrace
     callArea as = toBuf 0 as ++ lea-slot 0 ∷ mov-to-input ∷ []
 
@@ -424,8 +439,9 @@ module Emit (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : RegO
     regsToNames ns = viaQ (fromRegsP 0 ns) (pmSeq (dropSame (fromRegsP 0 ns))) (regsToBuf 0 (length ns) ++ fromBuf 0 ns)
 
     -- a call's code before its control transfer: the arguments in registers or the area, `Input1` at the area
-    callPass : List ℕ → AbstractTrace
-    callPass as = if inRegsN (length as) then namesToRegs as ++ lea-slot 0 ∷ mov-to-input ∷ [] else callArea as
+    -- (stage B: the area's address only when the results go through it)
+    callPass : List ℕ → List ℕ → AbstractTrace
+    callPass as rs = if inRegsN (length as) then namesToRegs as ++ areaIf (inRegsN (length rs)) else callArea as
 
     callBack : List ℕ → AbstractTrace
     callBack rs = if inRegsN (length rs) then regsToNames rs else fromBuf 0 rs
@@ -493,11 +509,11 @@ module Emit (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : RegO
     insC (vcode d ℓ)    = into d (s-code ℓ)
     insC (vop s as rs)  = if regSig s then vopReg s as rs (opRegs noMem spillRegs as) else vopBuf s as rs
     insC (vnz d s)      = get Output s ∷ instr-reg-op out-nz ∷ put d
-    insC (vcall f as rs) = callPass as ++ instr-ctrl (c-call-fn f) ∷ callBack rs
+    insC (vcall f as rs) = callPass as rs ++ instr-ctrl (c-call-fn f) ∷ callBack rs
     -- (the closure register the address of the code word before it: the call goes through `+1`)
     insC (vcallc c w as rs) =
       get Input1 c ∷ addr-at (w ∸ 1) ∷ mov-to-input ∷ instr-save-closure-reg
-      ∷ callPass as ++ instr-call-closure ∷ callBack rs
+      ∷ callPass as rs ++ instr-call-closure ∷ callBack rs
 
     -- (D571) the results out through the caller's area (`Input1`), word `j` on
     retOut : ℕ → List ℕ → AbstractTrace
@@ -606,6 +622,12 @@ module Emit (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : RegO
   colOf : VFun ℕ → ℕ → ℕ
   colOf f = colA (allocV k f)
 
+  -- (D778 stage B) a function keeps the area's address (in its slot `B`) only when a return of it goes through
+  -- the area
+  saveIf : Bool → ℕ → AbstractTrace
+  saveIf true  B = []
+  saveIf false B = mov-to-output ∷ store-at-slot B ∷ []
+
   -- ★ THE PROGRAM, given which functions are FREE (plan 0.111): a free function reaches no external call
   -- (`Compile.FreeFunctions`), so its frame need not keep the stack pointer aligned for one
   module Prog (free : EntryId → Bool) where
@@ -621,11 +643,13 @@ module Emit (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : RegO
     frOf f = Once.LinCore.VCode.Compile.FrameSize.round (alignOf f) (VFun.retw f)
                (suc (bufOf f) + (proj₂ (allocV k f) ⊔ (1 ∸ k)))
 
-    -- ★ a function: its entry (the area saved, the parameters in from registers or the area), its code
+    -- ★ a function: its entry (the area's address kept when a return needs it, the parameters in from registers
+    -- or the area), its code
     funC : VFun ℕ → AbstractTrace
     funC f =
-      instr-ctrl (c-entry (VFun.name f) (frOf f)) ∷ mov-to-output ∷ store-at-slot (bufOf f)
-      ∷ (if inRegsN (length (VFun.params f))
+      instr-ctrl (c-entry (VFun.name f) (frOf f))
+      ∷ saveIf (inRegsN (retsF f)) (bufOf f)
+      ++ (if inRegsN (length (VFun.params f))
           then InFun.regsToNames (VFun.name f) (bufOf f) (frOf f) (colOf f) [] (VFun.params f)
           else InFun.paramsIn (VFun.name f) (bufOf f) (frOf f) (colOf f) [] 0 (VFun.params f))
       ++ InFun.bodyC (VFun.name f) (bufOf f) (frOf f) (colOf f) (usesF f) f

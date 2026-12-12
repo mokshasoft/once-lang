@@ -15,13 +15,13 @@ module Once.LinCore.VCode.Emit.Placed (fmt : TargetNum) where
 open import Data.Nat using (ℕ; zero; suc; _≤_; _<_; _⊔_)
 import Data.Nat.Properties
 import Once.LinCore.VCode.Compile.Emit
-open import Data.Bool using (Bool; true; false; if_then_else_)
+open import Data.Bool using (Bool; true; false; if_then_else_; T)
 open import Data.List.Base using (List; []; _∷_; length)
 open import Data.List.Relation.Unary.All using (All; []; _∷_)
 open import Data.Maybe.Base using (Maybe; just; nothing; maybe′)
 open import Data.Product.Base using (Σ; _×_; _,_; proj₂)
 open import Data.Sum.Base using (_⊎_; inj₁; inj₂)
-open import Data.Unit.Base using (⊤)
+open import Data.Unit.Base using (⊤; tt)
 open import Data.Empty using (⊥)
 open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; subst)
 open import Relation.Binary.Definitions using (DecidableEquality)
@@ -239,7 +239,7 @@ module Placed {FS : FrameSemantics} {N : Set} (_≟_ : DecidableEquality N)
 ------------------------------------------------------------------------
 
 module Sizes (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : RegOps) where
-  open Once.LinCore.VCode.Compile.Emit.Emit fmt ldConst k ro using (sizeC; sizeF; sizeBs; bufI; bufOf)
+  open Once.LinCore.VCode.Compile.Emit.Emit fmt ldConst k ro using (sizeC; sizeF; sizeBs; bufI; bufOf; retsC; retsF; inRegsN)
 
 
   ----------------------------------------------------------------------
@@ -291,3 +291,44 @@ module Sizes (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : Reg
 
   ins-buf : ∀ F {i c} → Pos F (i ⨾ c) → bufI i ≤ bufOf F
   ins-buf F {i} {c} p = Data.Nat.Properties.≤-trans (buf-head i c) (code-buf F p)
+
+  ----------------------------------------------------------------------
+  -- ★ (D778 stage B) a placed return's count: within its function's largest (`retsF`)
+  ----------------------------------------------------------------------
+
+  rets-suffix : ∀ {c c₀} → Suffix c c₀ → retsC c ≤ retsC c₀
+  rets-suffix here       = Data.Nat.Properties.≤-refl
+  rets-suffix (there sfx) = rets-suffix sfx
+
+  rets-acc : ∀ bs (acc : ℕ) → acc ≤ Data.List.Base.foldr (λ b a → retsC (VBlock.body b) ⊔ a) acc bs
+  rets-acc []       acc = Data.Nat.Properties.≤-refl
+  rets-acc (b ∷ bs) acc = Data.Nat.Properties.≤-trans (rets-acc bs acc) (Data.Nat.Properties.m≤n⊔m (retsC (VBlock.body b)) _)
+
+  rets-block : ∀ {b} bs (acc : ℕ) → BlockIn b bs → retsC (VBlock.body b) ≤ Data.List.Base.foldr (λ b′ a → retsC (VBlock.body b′) ⊔ a) acc bs
+  rets-block (b ∷ bs) acc bhere       = Data.Nat.Properties.m≤m⊔n (retsC (VBlock.body b)) _
+  rets-block (b′ ∷ bs) acc (bthere bi) = Data.Nat.Properties.≤-trans (rets-block bs acc bi) (Data.Nat.Properties.m≤n⊔m (retsC (VBlock.body b′)) _)
+
+  code-rets : ∀ F {c} → Pos F c → retsC c ≤ retsF F
+  code-rets F (inj₁ s)            = Data.Nat.Properties.≤-trans (rets-suffix s) (rets-acc (VFun.blocks F) (retsC (VFun.entry F)))
+  code-rets F (inj₂ (b , bi , s)) = Data.Nat.Properties.≤-trans (rets-suffix s) (rets-block (VFun.blocks F) (retsC (VFun.entry F)) bi)
+
+  -- (D778 stage B) `inRegsN` fails upward
+  t-true : ∀ {b} → T b → b ≡ true
+  t-true {true} _ = refl
+
+  tf-elim : ∀ {A : Set} → true ≡ false → A
+  tf-elim ()
+
+  regs-up-go : ∀ m n → m ≤ n → inRegsN m ≡ false → ∀ b → inRegsN n ≡ b → inRegsN n ≡ false
+  regs-up-go m n le f false e = e
+  regs-up-go m n le f true  e = tf-elim (Relation.Binary.PropositionalEquality.Core.trans
+    (Relation.Binary.PropositionalEquality.Core.sym (t-true (Data.Nat.Properties.≤⇒≤ᵇ (Data.Nat.Properties.≤-trans le
+      (Data.Nat.Properties.≤ᵇ⇒≤ n k (subst T (Relation.Binary.PropositionalEquality.Core.sym e) tt))))))
+    f)
+
+  regs-up : ∀ m n → m ≤ n → inRegsN m ≡ false → inRegsN n ≡ false
+  regs-up m n le f = regs-up-go m n le f (inRegsN n) refl
+
+  -- a return that does not fit: the function keeps the area's address
+  rets-keeps : ∀ F {xs} → Pos F (ret xs) → inRegsN (length xs) ≡ false → inRegsN (retsF F) ≡ false
+  rets-keeps F {xs} p f = regs-up (length xs) (retsF F) (code-rets F p) f

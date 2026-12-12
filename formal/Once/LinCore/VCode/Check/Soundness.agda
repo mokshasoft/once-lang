@@ -405,6 +405,45 @@ ret-at mn f {xs} (inj₁ s)            q = ret-ok mn xs (retC-suffix mn s (∧-l
 ret-at mn f {xs} (inj₂ (b , bi , s)) q =
   ret-ok mn xs (retC-suffix mn s (all-in (λ b → retC mn (VBlock.body b)) (VFun.blocks f) bi (∧-r {retC mn (VFun.entry f)} q)))
 
+-- ★ (D778 stage B) a function whose returns all return `n` words: its largest return (`Emit.retsF`) at most `n`;
+-- so a callee that keeps the area's address (its largest does not fit) is called with results that do not fit
+module RetsBound (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : RegOps) where
+  open Once.LinCore.VCode.Compile.Emit.Emit fmt ldConst k ro using (retsC; retsF; inRegsN)
+
+  retsC-le : ∀ n c → retC (just n) c ≡ true → retsC c Data.Nat.≤ n
+  retsC-le n (i ⨾ c)             q = retsC-le n c q
+  retsC-le n (jmp l as)          q = Data.Nat.z≤n
+  retsC-le n (brt t l₀ a₀ l₁ a₁) q = Data.Nat.z≤n
+  retsC-le n (ret xs)            q = Data.Nat.Properties.≤-reflexive (Data.Nat.Properties.≡ᵇ⇒≡ (Data.List.length xs) n (subst T (sym q) tt))
+  retsC-le n leave               q = Data.Nat.z≤n
+
+  retsB-le : ∀ n bs (acc : ℕ) → acc Data.Nat.≤ n → all (λ b → retC (just n) (VBlock.body b)) bs ≡ true
+           → foldr (λ b a → retsC (VBlock.body b) Data.Nat.⊔ a) acc bs Data.Nat.≤ n
+  retsB-le n []       acc la q = la
+  retsB-le n (b ∷ bs) acc la q =
+    Data.Nat.Properties.⊔-lub (retsC-le n (VBlock.body b) (∧-l {retC (just n) (VBlock.body b)} q)) (retsB-le n bs acc la (∧-r {retC (just n) (VBlock.body b)} q))
+
+  retsF-le : ∀ n f → retF (just n) f ≡ true → retsF f Data.Nat.≤ n
+  retsF-le n f q = retsB-le n (VFun.blocks f) (retsC (VFun.entry f)) (retsC-le n (VFun.entry f) (∧-l {retC (just n) (VFun.entry f)} q))
+                     (∧-r {retC (just n) (VFun.entry f)} q)
+
+  t-true : ∀ {b} → T b → b ≡ true
+  t-true {true} _ = refl
+
+  tf-absurd : ∀ {A : Set} → true ≡ false → A
+  tf-absurd ()
+
+  keeps-go : ∀ n f → retF (just n) f ≡ true → inRegsN (retsF f) ≡ false → ∀ b → inRegsN n ≡ b → inRegsN n ≡ false
+  keeps-go n f q kf false e = e
+  keeps-go n f q kf true  e =
+    tf-absurd (Relation.Binary.PropositionalEquality.Core.trans
+                (sym (t-true (Data.Nat.Properties.≤⇒≤ᵇ (Data.Nat.Properties.≤-trans (retsF-le n f q) (Data.Nat.Properties.≤ᵇ⇒≤ n k (subst T (sym e) tt))))))
+                kf)
+
+  -- a callee keeping the address: the call's results do not fit
+  keeps-rs : ∀ n f → retF (just n) f ≡ true → inRegsN (retsF f) ≡ false → inRegsN n ≡ false
+  keeps-rs n f q kf = keeps-go n f q kf (inRegsN n) refl
+
 callOK : List (VFun ℕ) → CanonicalName → List ℕ → List ℕ → Bool
 callOK VP g as rs = Data.Maybe.maybe′ (λ F → (Data.List.length as ≡ᵇ Data.List.length (VFun.params F)) ∧ retF (just (Data.List.length rs)) F) false (lookupF VP (e-fn g))
 

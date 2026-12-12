@@ -30347,6 +30347,32 @@ with a digit, so no emitted symbol changes.
   new: `codegen-freeze --build` over every vcode setting, 9024 builds, compiler before vs after, 0 lines differ.
 - **Checks:** `VCodeCorrect` X86-64 cone per module exit 0 (872 modules), X86-32 and RiscV64 cones exit 0, the three
   roots exit 0; MAlonzo regenerated; exit tests ×3 as the base (x86_32 222/222; x86_64 and riscv64 220/222,
-  fold-long-nat ×2 inherited). Module times were taken beside an AST dump (about 2× inflated); `Emit.Assemble`,
-  `Emit.Step` and `Top.Flat` measured over 60 s there and are re-timed alone before more work lands on them.
+  fold-long-nat ×2 inherited). Module times were taken beside an AST dump, a second Agda process: the median module
+  barely moves (1.08×) but the heavy ones run 4–6× slower under the shared memory and GC pressure, so the figures over
+  60 s there (`Emit.Assemble`, `Emit.Step`, `Top.Flat`) are no measure; they are re-timed alone before more work
+  lands on them.
+- **Not changed:** the Spec.
+
+### D779 — Arguments and results in registers, stage B: the area's address only where a return needs it (2026-12-12; plan 0.166, design §9)
+
+- **The rule** (`VCode/Compile/Emit`): a function keeps the area's address (`saveIf`, two instructions at its entry)
+  only when `retsF f`, the largest of its returns' result counts (a maximum over its code, as `bufOf` is), does not
+  fit; a call passes it (`areaIf`, two instructions before the call) unless its arguments and its results both fit.
+  The checker is unchanged.
+- **Why it is sound:** the frames' invariant keeps slot `B` only where it is read: `SlotAt` (`SuspendedCallers`) holds
+  when the callee kept the address (`keepsA`, a new `Bool` index of `Chain`/`Frames`) and the call's results do not
+  fit. A return through the area reads it: its count does not fit, `length xs ≤ retsF` (`Placed.Sizes.code-rets`, a
+  placement fact, `rets-keeps`), so the function kept it (`Assemble.step-ret`). A callee never keeps an address the
+  caller did not pass: every return of a called function returns the call's count (`retF`, D606), so `retsF ≤ length
+  rs` (`Check.Soundness.RetsBound.keeps-rs`, `Enter.keeps-call`). `Enter.enter-core` runs over `saveIf` through one
+  record of the keep's facts (`SaveE`, built both ways); the pass (`Passed`) carries `AreaIn b r` in place of the
+  address facts, and `pass-regs` is generic in `r` (`tl`). The walkers (`ImageFacts`, `StepImageFacts.calleeOfE`,
+  `Image.EveryInstruction`, `SymbolsAny`) take the entry's prefix as `saveIf …` (one lemma per predicate) where they
+  counted three instructions.
+- **Emitted code** (approval at the master merge): x86_64 `bench/cata`, exact step count, **−24.3%** instructions
+  per element against the base before D778 (stage A −14.7%), equal to the spike on every row
+  (`bench/cata/tools/d779-stageB-instr-per-element.txt`).
+- **Checks:** `VCodeCorrect` X86-64 cone per module exit 0 (872 modules, 108 rechecked), X86-32 and RiscV64 cones
+  exit 0, the three roots exit 0 (55–57 s each); MAlonzo regenerated; exit tests ×3 as the base (x86_32 222/222;
+  x86_64 and riscv64 220/222, fold-long-nat ×2 inherited).
 - **Not changed:** the Spec.

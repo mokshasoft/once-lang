@@ -226,7 +226,7 @@ module Init {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInstr
     -- ★★ ini: the initial `Live`
     live₀ : Live v₀ fs₁
     live₀ = record
-      { P = P ; run = run₀ ; frames = bottom _ _ _ _ ; frm = trans fq (sym eFR)
+      { P = P ; run = run₀ ; frames = bottom _ _ _ _ _ ; frm = trans fq (sym eFR)
       ; place = subst (λ F → PlacedIn F (VFun.blocks mainF) (VFun.entry mainF)) (sym efn) (refl , inj₁ here)
       ; rok = subst (λ F → Once.LinCore.VCode.Check.Soundness.retF fmt nothing F ≡ true) (sym efn) rtM }
 
