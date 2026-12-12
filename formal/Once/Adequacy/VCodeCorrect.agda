@@ -186,7 +186,7 @@ module AtSim {B : Backend} (A : ArchSim entry-owner B) (k : ℕ) (a : Alloc) (in
     EP : Once.LinCore.Bridge.Program.Linked.ExprProgram (fs-numerics (ArchSim.FS A)) m ir
     EP = Once.LinCore.Bridge.Program.Linked.expr-program (fs-numerics (ArchSim.FS A)) m ir mi (table-names-distinct m)
 
-    -- (only the declarations' fact depends on the signatures: moved alone, as `LinCore.Top.Program.bf`)
+    -- (only the declarations' fact depends on the signatures: moved alone, as the slot apex's `bf` was)
     bf : BridgedAt A (Once.LinCore.Bridge.Program.Build.tblOf (fs-numerics (ArchSim.FS A))
                        (Once.LinCore.Inline.Bridged.At.tlᵢ (fs-numerics (ArchSim.FS A)) EP (choose all (Once.LinCore.Bridge.Program.Linked.ExprProgram.srcs EP)))) ir
     bf = record

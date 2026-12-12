@@ -65,7 +65,7 @@ import Once.Adequacy.ArchCorrectness.FlatCore.RunContext
 import Once.CCC.Machine.FlatStoreWF
 
 -- where a run starts: outside every frame, nothing in its heap or log (the
--- state `LinCore.Start.start-fs` and master's `FlatFromObs.start-flat` are)
+-- state master's `FlatFromObs.start-flat` is, and the slot apex's `start-fs` was)
 start-at : ∀ (FS : FrameSemantics) → FrameSemantics.Frame FS → Registers FS → FlatMachine.FlatState {FS}
 start-at FS entry-frame entry-regs =
   FlatMachine.mkFlat {FS} (mkLocState entry-regs (λ _ _ → nothing) (λ _ → nothing) false [] false false (λ _ → false))

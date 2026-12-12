@@ -168,8 +168,8 @@ record CertifiedBuild : Set₁ where
 -- in (0 at an entry, which reserves), and every flat instruction keeps the frames
 -- at `F` or halts (`LinCore.Resources.StackBound`); the emitted image has segments: jumps
 -- stay in their block, nothing falls into an entry, no frame moves
--- (D514 on the slot path: `LinCore.StackImage`, across the room checks `LinCore.StackTag`; D775: the
--- slot lowering is no checked path, so that proof is no longer on the apex.)
+-- (D514 on the slot path: the slot image's proof, across the room checks `LinCore.StackTag`; D775: the
+-- slot lowering is no checked path, so that proof left the apex, and plan 0.159 T4b deleted it.)
 -- Plan 0.159 T4e — ON `--vcode`, PROVED by D514's route: the register path's image is the
 -- start and main's body, then each function under its entry, one static frame per function
 -- (`VCode.Compile.Emit.frOf`); nothing inside a function opens a frame, and whatever a function's code
@@ -242,15 +242,15 @@ once-no-leak = NoLeak
 
 -- Plan 0.157 S2 steps 3–4 (D6, D500, D501) — `NoCopy` UP TO THE WORD LAYER,
 -- PROVED: a program `once check` gives no "not linear (a copy here)" warning has
--- a core table and a `main` that name no copy of cells (`LinCore.NoCopyCore`,
--- by `LinCore.LinearCF.linear-cf` clause for clause the bridge), and along any
+-- a core table and a `main` that name no copy of cells (the slot path's `NoCopyCore`,
+-- by its `linear-cf` clause for clause the bridge, deleted with it in plan 0.159 T4b), and along any
 -- run of its image no step calls a copy at a type with cells or copies a closure
--- or a ν (`LinCore.NoCopyImage`, by `LinCore.CopyRun`'s invariant). Owed: the
+-- or a ν (the slot image's proof of this, by its copy loop's invariant, went with
+-- the slot case: plan 0.159 T4b). Owed: the
 -- flat run's form, `Implementation.NoCopy` beside `NoLeak` (D501 route (3),
 -- plan 0.157 S2 step 8): a named statement, not a premise, as `once-no-leak`;
 -- T4e: at every checked setting, its cases owed (`ResourceObligations.no-copy-vcode`;
 -- D775: no slot case).
-import Once.LinCore.NoCopyImage
 
 once-no-copy : Set₁
 once-no-copy = NoCopy

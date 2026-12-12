@@ -172,7 +172,7 @@ import Once.Adequacy.CPU as CPU
 -- and what the CPU model decodes are the SAME type, so a file's execution,
 -- well-formedness and bytes are read off the arch's own `ArchSemantics`.
 -- `AsmWF-of`, and `run-file` (the environment hands the file's program over at its entry point,
--- and it runs): `Adequacy.FileRun`, shared with the back end's `LinCore.CoreArchG`
+-- and it runs): `Adequacy.FileRun`
 open import Once.Adequacy.CPU.Implementing using (Implementing)
 open import Once.Adequacy.FileRun using (AsmWF-of; run-file)
 
@@ -271,7 +271,7 @@ import Once.Adequacy.FrontEndBridge as FB
 
 module WithCPU (arch-correct : ∀ (ι : Interp) (arch : Arch) (cs : CPU.CalleesOf arch) → Implementing arch ι cs → ArchCorrect arch ι cs)
   -- plan 0.146 (D466): a module with a compilable `main` Builds (`main⇒built`, through the
-  -- compiler's file: `LinCore.CoreFile.Prog.core-built`), injected as `arch-correct` is
+  -- compiler's file), injected as `arch-correct` is
   (core-built : ∀ (arch : Arch) (doOpt : Bool) (m : P.Resolved) (ir : IR ⌊ Unit {0} ⌋ ⌊ Unit {0} ⌋) →
                 AdmissibleM arch (P.Resolved.rmodule m) → moduleToIR m ≡ just ir →
                 Σ-syntax (Emit.FileOf arch) (λ F → E.coreFileAt certified doOpt arch m ≡ inj₂ F)) where

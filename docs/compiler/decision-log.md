@@ -30282,3 +30282,21 @@ with a digit, so no emitted symbol changes.
 - **Decision numbers are ignored on the branch.** At the master merge every entry of the branch is renumbered from
   master's latest, and the references with it (the merge's own step), so collisions on the branch (D489) are not
   fixed here.
+
+### D782 — Plan 0.159 T4b: the dead LinCore modules deleted, read off the AST dumps (2026-12-12)
+
+- **What.** 92 modules (26 321 lines) deleted: every module under `formal/Once/LinCore` none of whose definitions is
+  reachable from the proof (`Once.Certified.once-certified`) or from what the CLI runs (`Once.Extract.Root.runs`,
+  D353), by the AST dumps of 0.146-linear-core-4 at 9b106bb5a (`run-ast-dumps.sh`), less the modules a remaining
+  module imports. Mostly the slot path's former apex (D775 unwired it): `LinCore.Top`, `Start`, `End`, `FlatTop`, the
+  `Global*` dispatch/return/trampoline family, `LowerSim*`, the copy loop's proofs (`Copy*`), `StackImage`,
+  `NoCopyCore`/`NoCopyImage`/`LinearCF`, `CoreFile`, `CoreArchG` (with its clause-for-clause copies of
+  `Adequacy.Compile`'s `run-file`/`AsmWF-of`, an open item of T4b). With them the two `Adequacy` modules that existed
+  only for that apex and that nothing imports: `CoreOwed`, `CoreArch`. `Certified` loses an unused
+  `import Once.LinCore.NoCopyImage`; comments that pointed at a deleted module now say where the fact went.
+- **Kept.** `Image.ProgramPoints` (imported by `LowAt` and `Image.NoCellPart`, in definitions that are themselves
+  unreachable: the definition-level pass is next). The slot lowering the CLI still runs under `--slot` is reachable
+  from RUNS and stays until T5 deletes it.
+- **Cones.** `Once.Certified` 1220 → 1215 modules (the rest were outside it already); the repository's `formal/Once`
+  loses 92 of its files.
+- **Checks:** `make agda MODULE=Once/Certified.agda` exit 0 (5500M); no remaining module imports a deleted one (checked over `formal/Once`, `Spikes`, `tests`); the other edits are comments. Every module the `Everything` target lists still has all its imports.

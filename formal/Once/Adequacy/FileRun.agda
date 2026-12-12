@@ -7,10 +7,8 @@
 -- CPU model decodes are the SAME type, so a file's run and its assembler's
 -- check are read off the arch's own `ArchSemantics`.
 --
--- `Adequacy.Compile` (the verified pipeline, with the front end) and
--- `LinCore.CoreArchG` (the compiler's file on any arch, back end only) both
--- state their theorems over these two definitions; this module loads no
--- front end.
+-- `Adequacy.Compile` (the verified pipeline, with the front end) states its
+-- theorem over these two definitions; this module loads no front end.
 ------------------------------------------------------------------------
 
 module Once.Adequacy.FileRun where

@@ -52,7 +52,7 @@ open import Once.Adequacy.CPU.Implementing using (Implementing; implementing-at)
 
 module Once.Adequacy.SpecApex
   (arch-correct : ∀ (ι : Interp) (arch : Arch) (cs : Once.Adequacy.CPU.CalleesOf arch) → Implementing arch ι cs → Compile.ArchCorrect arch ι cs)
-  -- plan 0.146 (D466): a program Builds (the compiler's file, `LinCore.CoreFile`)
+  -- plan 0.146 (D466): a program Builds (the compiler's file)
   (core-built : ∀ (arch : Arch) (doOpt : Bool) (m : Once.Parser.Module.Core.Resolved)
                   (ir : Once.IR.IR (Once.IRTy.⌊_⌋ (Once.Spec.Type.Unit {0})) (Once.IRTy.⌊_⌋ (Once.Spec.Type.Unit {0}))) →
                 Once.Denotation.Admissible.AdmissibleM arch (Once.Parser.Module.Core.Resolved.rmodule m) →

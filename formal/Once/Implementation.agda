@@ -289,7 +289,7 @@ BoundedStack = ∀ (s : Setting) → BoundedStackAt s
 -- cells. A copy at a type without cells is words (D6's exemption by type), so
 -- the claim is about the copy blocks at types with cells (`ExprImage.cellCopies`):
 -- no run of the image, from an entry state as `NoLeak`'s, enters one.
--- (The image level is proved, `LinCore.NoCopyImage`; the flat run's, owed.)
+-- (The slot image's level was proved, deleted with the slot path in plan 0.159 T4b; the flat run's, owed.)
 -- T4e: the warning is the CLI's, of the sources (one per module, every setting);
 -- the copy blocks are the setting's image's (`Driver.settingCellCopies`: on
 -- `--vcode`, its table's after the inlining and the core passes).
