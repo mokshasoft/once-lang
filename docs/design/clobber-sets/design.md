@@ -43,8 +43,23 @@ record RegClasses : Set where
     clob    : Kind → ℕ → Bool     -- `clob κ i`: an instruction of kind κ may overwrite `Gp i`
 ```
 
-The record lives in `FrameSemantics` beside `fs-gp` and `fs-rsig` (the arch already supplies its numerics, its
-register SigOps and its register count there). Each arch instantiates it in its target directory and proves, per
+The plumbing follows the existing pattern (2026-12-12, read from the tree): `clob` is a field of `RegOps` (the
+arch's register record the compiler already threads as `ro`, which already carries an arch fact beyond SigOps,
+`align-1`), so no module gains a parameter; `FrameSemantics` mirrors it as `fs-clob`, as it mirrors
+`RegOps.inline` as `fs-rsig` and the count as `fs-gp`, and each arch's instantiation proves the two equal (as `kg`
+does for the count). **Refined on reading the code (2026-12-12):**
+- `Kind` holds only the kinds the FLAT machine runs as one step (`k-arith`, `k-rsig`, `k-ext`, `k-alloc`, `k-free`,
+  `k-room`). A Once call and a closure call are the callee's own code, whose writes the flat machine already models;
+  their rule stays the call rule (`Graph.cross`, `≥ k`) until step 6 (callee-saved) changes it.
+- The checker keeps `cross` and gains `xcross : List (ℕ × Kind)`: the names live across an instruction with each of
+  its kinds whose clobber set meets the allocatable registers (`any (clob κ) (upTo k)`), so an arch whose kinds
+  clobber nothing allocatable gets an empty list and today's code.
+- The room checks follow every boundary instruction (`RoomChecks.checks`: entries, labels, after calls), so nearly
+  every live name crosses one: their scratch stays outside the allocatable registers (an interface role in effect),
+  and `k-room`'s clobber set is empty over them.
+- One batch, not two stages: `Kind` and `clob` in `SMCore` are low in the cone, and with today's values alone they
+  change nothing, so they land with the flat machine clearing the bits, the checker's conjunct and the joints'
+  `Kept`, checked as one whole cone; then each arch raises `gp-k` over its caller-saved registers. Each arch instantiates it in its target directory and proves, per
 kind, that the physical code of an instruction of that kind keeps `areg (Gp i)` whenever `clob κ i ≡ false`. These
 facts exist today as disjointness lemmas (`ArithFrame`'s `wr-…`, `RegSigop`'s spare, the room checks' code, the
 convention's preserved set in `Once.Target.<arch>.ABI`); they become per-kind statements.
@@ -52,6 +67,17 @@ convention's preserved set in `Once.Target.<arch>.ABI`); they become per-kind st
 Phase 1 values (per class, not per arch): `k-callfn` and `k-callc` clobber every `Gp` (today's rule, as a case of
 the general one); `k-ext` clobbers the convention's caller-saved class; `k-arith` its working registers; `k-rsig`
 its spare; `k-room` its scratch; `k-alloc`/`k-free` what their routine writes.
+
+**Where `clob` enters the arch side (read from the tree, 2026-12-12).** The per-arch proofs are already generic
+over `RegRoles` (`FlatCore/RegRoles.agda`: `reg-of`, `gp-k`, `Realised (role-gp i) = i < gp-k`), and the facts
+that today say "every allocatable register survives" are a handful of FlatCore joints, each over `Realised`:
+`SigOpFrame.ar-role` (an arith block or register SigOp keeps every realised role but `Output`),
+`ExternalMove.Saved` and `ExternalCaller.role-kept` (an external call: every realised role but `Output`/`Input1`
+has a preserved copy), `PreservesCaller.pv-role`. With `clob` in `RegRoles` (beside `gp-k`, the arch's record),
+each becomes "realised and not clobbered by the kind": `Realised ρ → Kept κ ρ → …` with `Kept κ (role-gp i) =
+clob κ i ≡ false` and `⊤` for the fixed roles. Each arch then proves its joints for its own `clob`; the allocatable
+set grows by raising `gp-k` and extending `reg-of`, and the facts for a new register are its kinds' code leaving it
+alone, or its kind listing it in `clob`.
 
 ## 2. The abstract machine (`SMCore`)
 
@@ -70,6 +96,19 @@ batch this with step 3's arch records and check the whole cone once (memory: bat
 - The allocator (unproved) colours over `0 … gp-1` with the clobber sets as precoloured interference: a name that
   crosses κ is never given a colour `c` with `clob κ c`. The fallback (a slot per name) is unchanged.
 - `Check.Soundness` follows the walk as before; the new conjunct is local.
+
+**Refinement (2026-12-12): every clobber set a prefix.** Each arch lists its allocatable registers caller-saved first,
+then callee-saved (`reg-of (role-gp i)`). Then every kind's clobber set is a prefix `[0, p)` of the colours:
+- an external call clobbers the caller-saved block `[0, c)` (the convention's preserved set is the rest);
+- a Once call clobbers `[0, P)`, `P` the words passed in registers either way (`length as ⊔ length rs`, capped at
+  `k`), once callees save what they write above their own `P` (step 6);
+- a room check, an arith block (its budget registers are roles, not `Gp`s) and an allocation routine (a caller-saved
+  scratch role, the user 2026-12-12) clobber nothing allocatable.
+So `clob κ` is a number, the rule is `p ≤ col n` for each (name, bound) pair, `Graph.cross : List (ℕ × ℕ)`, and the
+allocator forbids `upTo p`. Today's call rule is the case `p = k`. The arguments then sit in caller-saved registers,
+as C passes them, and loop state across an external call takes a callee-saved one. Per arch, with today's roles:
+x86-64 `rcx, rdx, rsi, r8–r11` then `rbx, rbp, r13, r14`; x86-32 `edx` then `edi, ebp`; riscv64 `a1, a2, a6, a7,
+t1–t6` then `s3–s11`. (The step 6 spike, `wt-0166-spike6`, already uses this form: `Alloc.crossP`, `Check.checkG`.)
 
 ## 4. The step lemmas and `Emit.Names`
 
