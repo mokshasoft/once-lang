@@ -182,6 +182,11 @@ private
   headR (minl mone) = refl
   headR (minr mone) = refl
 
+-- (T3b S6b) a layer's run, for the lent fold's (`Arm.Monoid.LentCaseForm`): its algebra's environment any
+caseLayer : ∀ {Γ} {ds : Defs Γ} {E} {alg : Tm Γ E (LF∙ BLIST BOOL) BOOL} {c z} → CaseAlg ds alg c z
+          → ∀ (e : MV E) (h a : MV BOOL) n → Σ _ λ sy → Σ (Out (σC a) ds alg e (minr (mpair h a)) n sy) λ o → tag (Out.w o) ≡ caseOp z (tag h) (tag a)
+caseLayer = layer
+
 -- ★ the case-form fold runs on any list
 caseFoldRun : ∀ {Γ} {ds : Defs Γ} {E} {at} {alg : Tm Γ E (LF∙ BLIST BOOL) BOOL} {c z}
             → CaseAlg ds alg c z → (e : MV E) (v : MV (μt BLIST)) (n : ℕ) → COut ds at alg c z e v n
