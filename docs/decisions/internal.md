@@ -272,6 +272,11 @@ decision-log entry updates the rule it changes here, in the same commit.
   machine values, the evaluator's computations, events) are the
   implementation's, related to the Spec's meaning by proved bridges, not a
   copy of it. (D336, D337 ← D333)
+- **The environment ending a run is the platform's, not the Spec's**: that the
+  environment does not end or block a run at an operation whose answer type is
+  inhabited is a named clause of the trusted platform contract. An external
+  callee's stack window is that operation's own, stated by its interpretation
+  (to be implemented; `Spec.ABI` change at merge). (D776 ← D767)
 - **The two-cell heap build is one shared proof** (`curry`, `Ana`). (D190)
 
 ## 7. Proof engineering
@@ -400,6 +405,8 @@ decision-log entry updates the rule it changes here, in the same commit.
   the three layers are the **Strata** (`Generators`, `Derived`,
   `Interpretations`). (D028, D006, D016)
 - **Source positions ride on literal tokens only.** (D122)
+- **Decision numbers are per branch until the master merge**, which renumbers
+  the branch's entries from master's latest. (D776)
 
 ---
 
