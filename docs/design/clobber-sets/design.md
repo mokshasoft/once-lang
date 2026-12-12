@@ -1,0 +1,113 @@
+# Registers by clobber sets — design (plan 0.166, D774)
+
+Status: draft 1, 2026-12-12, written while the slot path was being unwired (D775). For the user's review before
+step 2 starts. Read with plan 0.166 and `bench/audit/README.md` (this is its lever G3).
+
+## 0. The joint: what the proof reads
+
+The `--vcode` allocation is validated, not proved (D539). The proof reads three things, and only these change:
+
+1. **The checker's verdict** `Check.checkF k f col ≡ true` (`VCode/Compile/Check.agda`). Today one of its
+   conjuncts is the call rule, `all (λ n → k ≤ᵇ col n) (Graph.cross g)`: a name live across a `vcall`/`vcallc`
+   (`Alloc.Walk.atCall`) is coloured `≥ k`, i.e. a frame slot.
+2. **The per-name relation** `Emit.Names` (D543): at a code point every live name holds its word at its colour's
+   location (`InFun.locOf`: colour `< k` is `Gp c`, else a slot). A step keeps it when it writes `d`'s location and
+   no other colour's location.
+3. **The per-instruction step lemmas** (`VCode/Emit/*`, `VCode/Sim/*`): what each emitted flat instruction writes.
+   Today "no other colour's location" holds because every `Gp` below `k` is outside everything any instruction's
+   code touches (the arch's allocatable list is disjoint from the arith budget, the room checks' scratch, the
+   `r-sigop` spare and the roles: D524 (4)), and a `vcall` callee's writes are kept out by the call rule.
+
+The plan replaces the global disjointness by a per-kind statement: each instruction kind has a set of `Gp` indices
+it may overwrite, supplied by the arch, and the checker forbids a live name in that set across it.
+
+## 1. What an arch supplies
+
+Generic over the arch (the user, 2026-12-12: argue over what an arch supplies, never per-arch counts).
+
+```agda
+-- the instruction kinds whose code may write registers outside its defined names
+data Kind : Set where
+  k-arith  : Kind   -- an internal SigOp run as an arith block (`instr-sigop`, internal)
+  k-rsig   : Kind   -- a register SigOp (`instr-reg-op (r-sigop …)`)
+  k-ext    : Kind   -- an external SigOp (`instr-sigop`, external: the convention's callee)
+  k-alloc  : Kind   -- `instr-alloc-heap` (the routine or the inlined sequence)
+  k-free   : Kind   -- `instr-free-heap`, `instr-free-chain`
+  k-room   : Kind   -- a room check (at an entry, and before an allocation)
+  k-callfn : Kind   -- `c-call-fn`: a Once function
+  k-callc  : Kind   -- `instr-call-closure`
+
+record RegClasses : Set where
+  field
+    gp      : ℕ                   -- the allocatable registers `Gp 0 … gp-1` (every register but the roles)
+    clob    : Kind → ℕ → Bool     -- `clob κ i`: an instruction of kind κ may overwrite `Gp i`
+```
+
+The record lives in `FrameSemantics` beside `fs-gp` and `fs-rsig` (the arch already supplies its numerics, its
+register SigOps and its register count there). Each arch instantiates it in its target directory and proves, per
+kind, that the physical code of an instruction of that kind keeps `areg (Gp i)` whenever `clob κ i ≡ false`. These
+facts exist today as disjointness lemmas (`ArithFrame`'s `wr-…`, `RegSigop`'s spare, the room checks' code, the
+convention's preserved set in `Once.Target.<arch>.ABI`); they become per-kind statements.
+
+Phase 1 values (per class, not per arch): `k-callfn` and `k-callc` clobber every `Gp` (today's rule, as a case of
+the general one); `k-ext` clobbers the convention's caller-saved class; `k-arith` its working registers; `k-rsig`
+its spare; `k-room` its scratch; `k-alloc`/`k-free` what their routine writes.
+
+## 2. The abstract machine (`SMCore`)
+
+A step of an instruction of kind κ clears the validity bit of every `Gp i` with `clob κ i` (`gp-ok`, the pattern of
+the unused `clear-gp`). Reading a `Gp` whose bit is clear is what the relation must never need, so the checker's rule
+below is exactly what keeps the names' relation. Everything else in `SMCore` stays. `SMCore` is low in the cone:
+batch this with step 3's arch records and check the whole cone once (memory: batch low-cone edits).
+
+## 3. The checker and the allocator
+
+- `Alloc.Walk.atCall i out` becomes `atKind i out = [ (n , κ) | n ∈ out ∖ defI i, κ ∈ kinds i ]`: each name live
+  across an instruction, with the instruction's kinds (an instruction whose emitted code holds a room check and an
+  allocation has two). `Graph.cross : List (ℕ × Kind)`.
+- The rule: `all (λ (n , κ) → k ≤ᵇ col n ∨ not (clob κ (col n))) cross` — a name in a register crosses only
+  instructions that keep that register. Today's rule is the case `clob k-callfn = λ _ → true`.
+- The allocator (unproved) colours over `0 … gp-1` with the clobber sets as precoloured interference: a name that
+  crosses κ is never given a colour `c` with `clob κ c`. The fallback (a slot per name) is unchanged.
+- `Check.Soundness` follows the walk as before; the new conjunct is local.
+
+## 4. The step lemmas and `Emit.Names`
+
+"The step writes only `d`'s location" becomes "`d`'s location and the `Gp` of `clob (kind i)`": the lemma that keeps
+`Names` takes the checker's new conjunct for the names live across `i`. Each per-instruction lemma states the
+registers its code writes; today it proves them as disjointness from the allocatable list.
+
+## 5. Calls (G3's other half, and D4)
+
+Two further costs the audit charges to G3, done after steps 1–4 and measured separately:
+
+- **Arguments and results in registers.** A call passes its arguments and results through a memory area
+  (`callArea`, `fromBuf`, D571) and every call takes a pointer to it. D524 (5)'s convention (first words in
+  `Gp 0 …`, the rest in the area) becomes the emitted one; the call's argument names are precoloured.
+- **Callee-saved registers between Once functions** (plan 0.166 D4): a function saves, at entry, the preserved
+  registers its allocation uses and restores them at its returns; `clob k-callfn` is then the caller-saved class, so
+  loop state crosses an algebra's call in a register. The saved words are in the callee's frame (`Emit.Frames`).
+
+## 6. Interface roles
+
+`Input1`/`Output` stay roles at a SigOp, a closure call and the allocation/free sequences (`get Input1 p`,
+`put d`): today these move through them. Making them precoloured names (plan 0.166 D3) is a later step; it removes
+the moves into and out of them (and riscv64's `mv a0 t0` before an external call, whose `Input1` is not the
+convention's argument register).
+
+## 7. Measurement and gates
+
+Before step 2: the per-row counts of plan 0.166 step 1 (D774: frame-slot traffic 12–16% of instructions on the list
+rows, 23–27% on the trees; register moves 11–19%), taken with an exact ptrace single-step count (perf sampling is
+clamped on this machine). After each step: the same count, VCodeCorrect ×3, the corpus freeze with every changed
+`.s` measured (plan 0.164), exit tests ×3; the decision entry records the totals.
+
+## 8. Settled (the user, 2026-12-12, by GOAL.md)
+
+GOAL.md "A functional interface, assembly performance": "A value lives in a register while the target has one free,
+and in memory only when it does not; it is moved only when it must be, at a call or where control flow joins."
+
+- The `k-alloc`/`k-free` routines use a scratch `Gp` from the caller-saved class instead of saving the argument
+  register through their memory record (a value in memory while a register is free is what GOAL.md rules out).
+- §5 (arguments and results in registers, callee-saved Once calls) comes before plan 0.159's next T4c rows
+  (`list-map`, `ana`): every row pays it.

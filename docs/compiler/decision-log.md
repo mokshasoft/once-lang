@@ -30282,3 +30282,27 @@ with a digit, so no emitted symbol changes.
 - **Decision numbers are ignored on the branch.** At the master merge every entry of the branch is renumbered from
   master's latest, and the references with it (the merge's own step), so collisions on the branch (D489) are not
   fixed here.
+
+### D774 — Registers by clobber sets: a name lives in any register that nothing clobbers while it is live (the user, 2026-12-12; plan 0.166)
+
+- **Decision (the user, 2026-12-12: "Yes, lets go for path 2. That will buy a lot of performance!!!").** The `--vcode`
+  allocation stops using a fixed allocatable set and the rule "every call clobbers every register" (D524 (5) phase 1,
+  D537). Each instruction kind gets the set of registers it may overwrite; the checker's call rule becomes "a name live
+  across instruction `i` has no register colour in `clobber(i)`", and the allocator colours over every register outside
+  the interface roles. Path 1 (per-function register classes) was the cheaper alternative and is not taken.
+- **Generic over what an arch supplies** (the user, same day: per-arch register counts are not the point, more archs
+  come). An arch supplies its register file and each register's class (interface role; preserved by a callee; clobbered
+  by a call; scratch of an instruction kind); the abstract machine, the clobber sets, the checker, the allocator and the
+  proofs are written once over it.
+- **Why.** First exact count (plan 0.166 §4 step 1, `list-map` owned, `--vcode`, x86_64, N = 2000, a ptrace
+  single-step count): 459 instructions per element, of which 65 are frame-slot spills and reloads, 75 register moves
+  (many shuffles through the few registers), and the allocation routine saves and restores the argument register
+  through its memory record on every call (no free register). Over every `bench/cata` row: frame-slot traffic is
+  12–16% of the instructions on the list rows and 23–27% on the tree rows, register moves 11–19%. (Corrected the same
+  day: allocation and free are VCode instructions, not calls, and their routines keep the allocatable registers; the
+  spills around them come from the few colours. The call rule, `Alloc.Walk.atCall`, is about `vcall`/`vcallc`: a
+  name live across an algebra's call goes to a slot.) The audit's lever G3 (`bench/audit/README.md`: registers across
+  the round) is this plan.
+- **Not changed by it:** the Spec; the interface roles (stack pointer, heap frontier, closure, `Input1`/`Output` at a
+  SigOp or closure call; precoloured names later, plan 0.166 D3); the proof's shape (it reads the checker only, D539).
+- **Codegen changes** are shown by the freeze gate and approved at the master merge (plan 0.164).
