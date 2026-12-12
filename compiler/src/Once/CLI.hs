@@ -140,7 +140,7 @@ data BuildOptions = BuildOptions
   , buildAlloc     :: Bridge.Alloc                -- ^ D470: the cell allocator (`--alloc`, default: slab)
   , buildInlineAlloc :: Bool                      -- ^ D482: inline the allocator at each site (`--inline-alloc`; default: a call)
   , buildUnchecked :: Bool                        -- ^ D489: no room checks (`--unchecked`): OUTSIDE the proof
-  , buildVCode     :: Bool                        -- ^ D524: the register lowering's first stage (`--vcode`): EXPERIMENTAL, OUTSIDE the proof
+  , buildSlot      :: Bool                        -- ^ D775: the slot lowering (`--slot`): OUTSIDE the proof (the default is the register lowering, `--vcode`)
   , buildInlineAll :: Bool                        -- ^ D623/D624: every definition inlined (`--inline`, speed); default: single uses only (size)
   , buildDumpCore  :: Bool                        -- ^ plan 0.159 T1: write the `--vcode` path's linear core to OUTPUT.core (`--dump-core`)
   , buildReport    :: Bool                        -- ^ plan 0.159 T3b (D768): write the `--vcode` image's fold decisions to OUTPUT.report (`--report`)
@@ -353,16 +353,22 @@ emitWarnings requireLinear arch src m = do
     exitFailure
   where notLinearPrefix = T.pack "warning: not linear"
 
--- | The assembly of a resolved module: the verified compiler's file (plan 0.146
--- D466: the linear core's image of a program, `Once.LinCore.Compile.Driver.assemblyCore`;
--- with `--vcode`, the register lowering's, proved by `Once.Adequacy.VCodeCorrect`, D754).
+-- | The assembly of a resolved module: the verified compiler's file (the register lowering,
+-- proved by `Once.Adequacy.VCodeCorrect`, D754; the default since D775). `--slot` builds the
+-- linear core's slot lowering instead (`Once.LinCore.Compile.Driver.assemblyCore`, D466), outside
+-- the proof until plan 0.159 T5 deletes it.
 assemblyOf :: BuildOptions -> Bridge.Arch -> Bridge.Resolved -> IO (Either T.Text T.Text)
 assemblyOf opts arch mod_ = do
-  when (buildUnchecked opts) $
+  when (buildSlot opts) $
+    hPutStrLn stderr ("warning: --slot: the slot lowering is outside the verification (D775); "
+                      ++ "the verified file is the default build.")
+  when (buildUnchecked opts && buildSlot opts) $
     hPutStrLn stderr ("warning: --unchecked: the program has no room checks. Running out of memory (stack or "
                       ++ "cells) is not detected, so the verification does not cover this build: a run that "
                       ++ "runs out writes past its region.")
-  pure (Bridge.assemblyFromModule (buildOptimize opts) (buildAlloc opts) (buildInlineAlloc opts) (buildUnchecked opts) (buildVCode opts) (buildInlineAll opts) arch mod_)
+  when (buildUnchecked opts && not (buildSlot opts)) $
+    hPutStrLn stderr "warning: --unchecked has no effect on the default build yet (plan 0.159 T5); with --slot it drops the room checks."
+  pure (Bridge.assemblyFromModule (buildOptimize opts) (buildAlloc opts) (buildInlineAlloc opts) (buildUnchecked opts) (buildSlot opts) (buildInlineAll opts) arch mod_)
 
 runVerifiedBuild :: BuildOptions -> FilePath -> Bridge.Arch -> T.Text -> Bridge.Resolved
                  -> FilePath -> [[T.Text]] -> IO ()
@@ -376,9 +382,9 @@ runVerifiedBuild opts outputBase arch source mod_ strataDir importPaths = do
   -- plan 0.159 T3b (D768): `--report` writes the `--vcode` image's decided fold blocks to OUTPUT.report
   -- (`Driver.reportᵛ`: the verdicts the lowering chose by, over the image's own keys)
   when (buildReport opts) $
-    if not (buildVCode opts)
+    if buildSlot opts
       then do
-        hPutStrLn stderr "--report: the slot path has no schemas; use --vcode"
+        hPutStrLn stderr "--report: the slot path has no schemas; drop --slot"
         exitFailure
       else case Bridge.reportFromModule (buildInlineAll opts) (buildOptimize opts) arch mod_ of
         Right reportText -> TIO.writeFile (outputBase ++ ".report") reportText

@@ -234,10 +234,11 @@ assemblyCoreᵛ all doOpt a inl arch mod = printResult arch (coreAfterᵛ arch a
 -- new `Path`: the dispatch, the image and the claims' cases each gain a case, so none can bypass them.
 ------------------------------------------------------------------------
 
--- the driver's paths: the slot lowering, or `--vcode`, the register lowering of the sources with
--- their definitions inlined (`all`: `--inline`, every one; otherwise single uses only, D624)
+-- the driver's checked path: `--vcode`, the register lowering of the sources with their definitions
+-- inlined (`all`: `--inline`, every one; otherwise single uses only, D624). D775: the slot lowering is
+-- no checked path (`--slot`, outside the proof as `--unchecked` is: `assemblyFlags`), so no claim is
+-- stated over it and the apex does not build it; its code stays until plan 0.159 T5 deletes it.
 data Path : Set where
-  slot  : Path
   vcode : Bool → Path
 
 -- ★ a CHECKED setting: every flag that changes the emitted code but `--target` (the arch's lowering,
@@ -252,37 +253,31 @@ record Setting : Set where
 
 -- ★ a checked setting's file of a module: master's gates, then a program's image, a library's empty file
 coreFileAt : Setting → Bool → (arch : Arch) → Resolved → String ⊎ FileOf arch
-coreFileAt (setting slot a inl)      doOpt arch mod = coreFileOf arch doOpt a inl mod
 coreFileAt (setting (vcode all) a inl) doOpt arch mod = coreAfterᵛ arch a inl all mod (checkModule Heap doOpt arch mod)
 
 assemblyAt : Setting → Bool → Arch → Resolved → String ⊎ String
 assemblyAt s doOpt arch mod = printResult arch (coreFileAt s doOpt arch mod)
 
--- ★★ WHAT THE CLI RUNS, from its flags (`--vcode`, `--unchecked`, `--inline`, `--alloc`, `--inline-alloc`,
--- `--no-optimize`): `--vcode` the register lowering (`--inline` its choice; off it, `--inline` has no
--- effect); off it, `--unchecked` the file without room checks (OUTSIDE the proof, D489; under `--vcode` it
--- has no effect today: plan 0.159 T5); otherwise the checked setting's file
-assemblyFlags : (vc unchecked all : Bool) → Alloc → (inl doOpt : Bool) → Arch → Resolved → String ⊎ String
-assemblyFlags true  u     all a inl doOpt arch mod = assemblyAt (setting (vcode all) a inl) doOpt arch mod
-assemblyFlags false true  all a inl doOpt arch mod = assemblyCoreᵘ doOpt a inl arch mod
-assemblyFlags false false all a inl doOpt arch mod = assemblyAt (setting slot a inl) doOpt arch mod
+-- ★★ WHAT THE CLI RUNS, from its flags (`--slot`, `--unchecked`, `--inline`, `--alloc`, `--inline-alloc`,
+-- `--no-optimize`). D775: by default the checked setting's file, the register lowering (`--inline` its
+-- choice; `--unchecked` has no effect on it today: plan 0.159 T5). `--slot` the slot lowering, OUTSIDE
+-- the proof (no claim is stated over it); with `--unchecked` also without room checks (D489)
+assemblyFlags : (sl unchecked all : Bool) → Alloc → (inl doOpt : Bool) → Arch → Resolved → String ⊎ String
+assemblyFlags false u     all a inl doOpt arch mod = assemblyAt (setting (vcode all) a inl) doOpt arch mod
+assemblyFlags true  true  all a inl doOpt arch mod = assemblyCoreᵘ doOpt a inl arch mod
+assemblyFlags true  false all a inl doOpt arch mod = assemblyCore doOpt a inl arch mod
 
 -- ★ the sources a setting's image is over, in the table's order (`--vcode`: inlined first)
 settingOrder : Setting → TargetNum → List CompiledSrc → List CompiledSrc
-settingOrder (setting slot a inl)      fmt srcs = Once.LinCore.Bridge.Program.Build.srcOrder fmt srcs []
 settingOrder (setting (vcode all) a inl) fmt srcs = Once.LinCore.Bridge.Program.Build.srcOrder fmt (inlineDefs all srcs) []
 
 -- ★★ THE IMAGE a checked setting's file is built from (before its cells, `--alloc`/`--inline-alloc`, and
 -- its room checks), at numerics `fmt`, the arch's register SigOps `io` and `k` general-purpose registers
 settingImage : Setting → (fmt : TargetNum) → RegOps → ℕ → List CompiledSrc → ∀ {T : Type} → T <: EffUU → AbstractTrace
-settingImage (setting slot a inl)      fmt io k srcs pm =
-  Once.LinCore.Compile.ImageAndFile.imageAt fmt k (Once.LinCore.Bridge.Program.Build.srcOrder fmt srcs []) pm
 settingImage (setting (vcode all) a inl) fmt io k srcs pm =
   Once.LinCore.Compile.ImageAndFile.imageAtV fmt io k (Once.LinCore.Bridge.Program.Build.srcOrder fmt (inlineDefs all srcs) []) pm
 
 -- its copy blocks at a type with cells, by their index in its universe (what `NoCopy` says no run enters)
 settingCellCopies : Setting → (fmt : TargetNum) → List CompiledSrc → ∀ {T : Type} → T <: EffUU → List ℕ
-settingCellCopies (setting slot a inl)      fmt srcs pm =
-  Once.LinCore.Compile.ImageAndFile.cellCopies fmt (Once.LinCore.Bridge.Program.Build.srcOrder fmt srcs []) pm
 settingCellCopies (setting (vcode all) a inl) fmt srcs pm =
   Once.LinCore.Compile.ImageAndFile.cellCopiesV fmt (Once.LinCore.Bridge.Program.Build.srcOrder fmt (inlineDefs all srcs) []) pm

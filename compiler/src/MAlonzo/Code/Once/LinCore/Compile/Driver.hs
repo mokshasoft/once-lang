@@ -947,47 +947,44 @@ d_assemblyCore'7515'_618 v0 v1 v2 v3 v4 v5
             (coe MAlonzo.Code.Once.IR.C_Heap_8) (coe v1) (coe v4) (coe v5)))
 -- Once.LinCore.Compile.Driver.Path
 d_Path_632 = ()
-data T_Path_632 = C_slot_634 | C_vcode_636 Bool
+newtype T_Path_632 = C_vcode_634 Bool
 -- Once.LinCore.Compile.Driver.Setting
-d_Setting_638 = ()
-data T_Setting_638
-  = C_setting_652 T_Path_632
+d_Setting_636 = ()
+data T_Setting_636
+  = C_setting_650 T_Path_632
                   MAlonzo.Code.Once.CCC.Codegen.AllocExpandClasses.T_Alloc_396 Bool
 -- Once.LinCore.Compile.Driver.Setting.path
-d_path_646 :: T_Setting_638 -> T_Path_632
-d_path_646 v0
+d_path_644 :: T_Setting_636 -> T_Path_632
+d_path_644 v0
   = case coe v0 of
-      C_setting_652 v1 v2 v3 -> coe v1
+      C_setting_650 v1 v2 v3 -> coe v1
       _ -> MAlonzo.RTE.mazUnreachableError
 -- Once.LinCore.Compile.Driver.Setting.alloc
-d_alloc_648 ::
-  T_Setting_638 ->
+d_alloc_646 ::
+  T_Setting_636 ->
   MAlonzo.Code.Once.CCC.Codegen.AllocExpandClasses.T_Alloc_396
-d_alloc_648 v0
+d_alloc_646 v0
   = case coe v0 of
-      C_setting_652 v1 v2 v3 -> coe v2
+      C_setting_650 v1 v2 v3 -> coe v2
       _ -> MAlonzo.RTE.mazUnreachableError
 -- Once.LinCore.Compile.Driver.Setting.inlineAlloc
-d_inlineAlloc_650 :: T_Setting_638 -> Bool
-d_inlineAlloc_650 v0
+d_inlineAlloc_648 :: T_Setting_636 -> Bool
+d_inlineAlloc_648 v0
   = case coe v0 of
-      C_setting_652 v1 v2 v3 -> coe v3
+      C_setting_650 v1 v2 v3 -> coe v3
       _ -> MAlonzo.RTE.mazUnreachableError
 -- Once.LinCore.Compile.Driver.coreFileAt
-d_coreFileAt_656 ::
-  T_Setting_638 ->
+d_coreFileAt_654 ::
+  T_Setting_636 ->
   Bool ->
   MAlonzo.Code.Once.Target.Arch.T_Arch_6 ->
   MAlonzo.Code.Once.Parser.Module.Core.T_Resolved_8 ->
   MAlonzo.Code.Data.Sum.Base.T__'8846'__30
-d_coreFileAt_656 v0 v1 v2 v3
+d_coreFileAt_654 v0 v1 v2 v3
   = case coe v0 of
-      C_setting_652 v4 v5 v6
+      C_setting_650 v4 v5 v6
         -> case coe v4 of
-             C_slot_634
-               -> coe
-                    d_coreFileOf_136 (coe v2) (coe v1) (coe v5) (coe v6) (coe v3)
-             C_vcode_636 v7
+             C_vcode_634 v7
                -> coe
                     d_coreAfter'7515'_530 (coe v2) (coe v5) (coe v6) (coe v7) (coe v3)
                     (coe
@@ -996,18 +993,18 @@ d_coreFileAt_656 v0 v1 v2 v3
              _ -> MAlonzo.RTE.mazUnreachableError
       _ -> MAlonzo.RTE.mazUnreachableError
 -- Once.LinCore.Compile.Driver.assemblyAt
-d_assemblyAt_680 ::
-  T_Setting_638 ->
+d_assemblyAt_668 ::
+  T_Setting_636 ->
   Bool ->
   MAlonzo.Code.Once.Target.Arch.T_Arch_6 ->
   MAlonzo.Code.Once.Parser.Module.Core.T_Resolved_8 ->
   MAlonzo.Code.Data.Sum.Base.T__'8846'__30
-d_assemblyAt_680 v0 v1 v2 v3
+d_assemblyAt_668 v0 v1 v2 v3
   = coe
       MAlonzo.Code.Once.Compile.d_printResult_1410 (coe v2)
-      (coe d_coreFileAt_656 (coe v0) (coe v1) (coe v2) (coe v3))
+      (coe d_coreFileAt_654 (coe v0) (coe v1) (coe v2) (coe v3))
 -- Once.LinCore.Compile.Driver.assemblyFlags
-d_assemblyFlags_700 ::
+d_assemblyFlags_688 ::
   Bool ->
   Bool ->
   Bool ->
@@ -1017,40 +1014,34 @@ d_assemblyFlags_700 ::
   MAlonzo.Code.Once.Target.Arch.T_Arch_6 ->
   MAlonzo.Code.Once.Parser.Module.Core.T_Resolved_8 ->
   MAlonzo.Code.Data.Sum.Base.T__'8846'__30
-d_assemblyFlags_700 v0 v1 v2 v3 v4 v5 v6 v7
+d_assemblyFlags_688 v0 v1 v2 v3 v4 v5 v6 v7
   = if coe v0
-      then coe
-             d_assemblyAt_680
-             (coe C_setting_652 (coe C_vcode_636 (coe v2)) (coe v3) (coe v4))
+      then if coe v1
+             then coe
+                    d_assemblyCore'7512'_276 (coe v5) (coe v3) (coe v4) (coe v6)
+                    (coe v7)
+             else coe
+                    d_assemblyCore_148 (coe v5) (coe v3) (coe v4) (coe v6) (coe v7)
+      else coe
+             d_assemblyAt_668
+             (coe C_setting_650 (coe C_vcode_634 (coe v2)) (coe v3) (coe v4))
              (coe v5) (coe v6) (coe v7)
-      else (if coe v1
-              then coe
-                     d_assemblyCore'7512'_276 (coe v5) (coe v3) (coe v4) (coe v6)
-                     (coe v7)
-              else coe
-                     d_assemblyAt_680
-                     (coe C_setting_652 (coe C_slot_634) (coe v3) (coe v4)) (coe v5)
-                     (coe v6) (coe v7))
 -- Once.LinCore.Compile.Driver.settingOrder
-d_settingOrder_740 ::
-  T_Setting_638 ->
+d_settingOrder_728 ::
+  T_Setting_636 ->
   MAlonzo.Code.Once.Spec.Numerics.T_TargetNum_6 ->
   [MAlonzo.Code.Once.Compile.Source.T_CompiledSrc_58] ->
   [MAlonzo.Code.Once.Compile.Source.T_CompiledSrc_58]
-d_settingOrder_740 v0 ~v1 v2 = du_settingOrder_740 v0 v2
-du_settingOrder_740 ::
-  T_Setting_638 ->
+d_settingOrder_728 v0 ~v1 v2 = du_settingOrder_728 v0 v2
+du_settingOrder_728 ::
+  T_Setting_636 ->
   [MAlonzo.Code.Once.Compile.Source.T_CompiledSrc_58] ->
   [MAlonzo.Code.Once.Compile.Source.T_CompiledSrc_58]
-du_settingOrder_740 v0 v1
+du_settingOrder_728 v0 v1
   = case coe v0 of
-      C_setting_652 v2 v3 v4
+      C_setting_650 v2 v3 v4
         -> case coe v2 of
-             C_slot_634
-               -> coe
-                    MAlonzo.Code.Once.LinCore.Bridge.Program.Build.du_srcOrder_1632
-                    (coe v1) (coe MAlonzo.Code.Agda.Builtin.List.C_'91''93'_16)
-             C_vcode_636 v5
+             C_vcode_634 v5
                -> coe
                     MAlonzo.Code.Once.LinCore.Bridge.Program.Build.du_srcOrder_1632
                     (coe
@@ -1060,8 +1051,8 @@ du_settingOrder_740 v0 v1
              _ -> MAlonzo.RTE.mazUnreachableError
       _ -> MAlonzo.RTE.mazUnreachableError
 -- Once.LinCore.Compile.Driver.settingImage
-d_settingImage_764 ::
-  T_Setting_638 ->
+d_settingImage_744 ::
+  T_Setting_636 ->
   MAlonzo.Code.Once.Spec.Numerics.T_TargetNum_6 ->
   MAlonzo.Code.Once.CCC.Machine.SMCore.T_RegOps_750 ->
   Integer ->
@@ -1069,19 +1060,11 @@ d_settingImage_764 ::
   MAlonzo.Code.Once.Spec.Type.T_Ty_8 ->
   MAlonzo.Code.Once.Spec.Sub.T__'60''58'__8 ->
   [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3414]
-d_settingImage_764 v0 v1 v2 v3 v4 v5 v6
+d_settingImage_744 v0 v1 v2 v3 v4 v5 v6
   = case coe v0 of
-      C_setting_652 v7 v8 v9
+      C_setting_650 v7 v8 v9
         -> case coe v7 of
-             C_slot_634
-               -> coe
-                    MAlonzo.Code.Once.LinCore.Compile.ImageAndFile.du_imageAt_12
-                    (coe v1)
-                    (coe
-                       MAlonzo.Code.Once.LinCore.Bridge.Program.Build.du_srcOrder_1632
-                       (coe v4) (coe MAlonzo.Code.Agda.Builtin.List.C_'91''93'_16))
-                    (coe v5) (coe v6)
-             C_vcode_636 v10
+             C_vcode_634 v10
                -> coe
                     MAlonzo.Code.Once.LinCore.Compile.ImageAndFile.d_imageAtV_192
                     (coe v1) (coe v2) (coe v3)
@@ -1095,25 +1078,17 @@ d_settingImage_764 v0 v1 v2 v3 v4 v5 v6
              _ -> MAlonzo.RTE.mazUnreachableError
       _ -> MAlonzo.RTE.mazUnreachableError
 -- Once.LinCore.Compile.Driver.settingCellCopies
-d_settingCellCopies_800 ::
-  T_Setting_638 ->
+d_settingCellCopies_766 ::
+  T_Setting_636 ->
   MAlonzo.Code.Once.Spec.Numerics.T_TargetNum_6 ->
   [MAlonzo.Code.Once.Compile.Source.T_CompiledSrc_58] ->
   MAlonzo.Code.Once.Spec.Type.T_Ty_8 ->
   MAlonzo.Code.Once.Spec.Sub.T__'60''58'__8 -> [Integer]
-d_settingCellCopies_800 v0 v1 v2 v3 v4
+d_settingCellCopies_766 v0 v1 v2 v3 v4
   = case coe v0 of
-      C_setting_652 v5 v6 v7
+      C_setting_650 v5 v6 v7
         -> case coe v5 of
-             C_slot_634
-               -> coe
-                    MAlonzo.Code.Once.LinCore.Compile.ImageAndFile.d_cellCopies_296
-                    (coe v1)
-                    (coe
-                       MAlonzo.Code.Once.LinCore.Bridge.Program.Build.du_srcOrder_1632
-                       (coe v2) (coe MAlonzo.Code.Agda.Builtin.List.C_'91''93'_16))
-                    (coe v3) (coe v4)
-             C_vcode_636 v8
+             C_vcode_634 v8
                -> coe
                     MAlonzo.Code.Once.LinCore.Compile.ImageAndFile.d_cellCopiesV_304
                     (coe v1)
