@@ -244,20 +244,22 @@ du_step_196 v0 v1 v2
   = coe
       MAlonzo.Code.Data.List.Base.du_filter'7495'_674
       (\ v3 ->
-         coe
-           MAlonzo.Code.Data.Bool.ListAction.du_all_18
+         MAlonzo.Code.Data.Bool.Base.d_not_22
            (coe
-              (\ v4 ->
-                 MAlonzo.Code.Data.Bool.Base.d__'8744'__30
-                   (coe
-                      MAlonzo.Code.Data.Bool.Base.d_not_22
-                      (coe
-                         MAlonzo.Code.Once.CCC.Label.d__'8801''7495''7473'__136
-                         (coe MAlonzo.Code.Once.LinCore.VCode.Syntax.d_name_184 (coe v4))
-                         (coe v3)))
-                   (coe du_freeF_170 (coe du_mem_188 (coe v2)) (coe v4))))
-           (coe
-              MAlonzo.Code.Agda.Builtin.List.C__'8759'__22 (coe v0) (coe v1)))
+              du_mem_188
+              (coe
+                 MAlonzo.Code.Data.List.Base.du_map_22
+                 (coe
+                    (\ v4 ->
+                       MAlonzo.Code.Once.LinCore.VCode.Syntax.d_name_184 (coe v4)))
+                 (coe
+                    MAlonzo.Code.Data.List.Base.du_filter'7495'_674
+                    (\ v4 ->
+                       MAlonzo.Code.Data.Bool.Base.d_not_22
+                         (coe du_freeF_170 (coe du_mem_188 (coe v2)) (coe v4)))
+                    (coe
+                       MAlonzo.Code.Agda.Builtin.List.C__'8759'__22 (coe v0) (coe v1))))
+              (coe v3)))
       v2
 -- Once.LinCore.VCode.Compile.FreeFunctions.iter
 d_iter_208 ::
@@ -267,111 +269,111 @@ d_iter_208 ::
   [MAlonzo.Code.Once.LinCore.VCode.Syntax.T_VFun_168] ->
   [MAlonzo.Code.Once.CCC.Label.T_EntryId_22] ->
   [MAlonzo.Code.Once.CCC.Label.T_EntryId_22]
-d_iter_208 ~v0 v1 v2 v3 v4 = du_iter_208 v1 v2 v3 v4
-du_iter_208 ::
+d_iter_208 v0 v1 v2 v3 v4
+  = case coe v1 of
+      0 -> coe v4
+      _ -> let v5 = subInt (coe v1) (coe (1 :: Integer)) in
+           coe
+             (coe
+                d_iterNext_210 (coe v0) (coe v5) (coe v2) (coe v3) (coe v4)
+                (coe du_step_196 (coe v2) (coe v3) (coe v4)))
+-- Once.LinCore.VCode.Compile.FreeFunctions.iterNext
+d_iterNext_210 ::
+  MAlonzo.Code.Once.Spec.Numerics.T_TargetNum_6 ->
   Integer ->
   MAlonzo.Code.Once.LinCore.VCode.Syntax.T_VFun_168 ->
   [MAlonzo.Code.Once.LinCore.VCode.Syntax.T_VFun_168] ->
   [MAlonzo.Code.Once.CCC.Label.T_EntryId_22] ->
+  [MAlonzo.Code.Once.CCC.Label.T_EntryId_22] ->
   [MAlonzo.Code.Once.CCC.Label.T_EntryId_22]
-du_iter_208 v0 v1 v2 v3
-  = case coe v0 of
-      0 -> coe v3
-      _ -> let v4 = subInt (coe v0) (coe (1 :: Integer)) in
-           coe
-             (coe
-                du_iter_208 (coe v4) (coe v1) (coe v2)
-                (coe du_step_196 (coe v1) (coe v2) (coe v3)))
+d_iterNext_210 v0 v1 v2 v3 v4 v5
+  = coe
+      MAlonzo.Code.Data.Bool.Base.du_if_then_else__44
+      (coe
+         eqInt (coe MAlonzo.Code.Data.List.Base.du_length_268 v5)
+         (coe MAlonzo.Code.Data.List.Base.du_length_268 v4))
+      (coe v4)
+      (coe d_iter_208 (coe v0) (coe v1) (coe v2) (coe v3) (coe v5))
 -- Once.LinCore.VCode.Compile.FreeFunctions.candidate
-d_candidate_224 ::
+d_candidate_236 ::
   MAlonzo.Code.Once.Spec.Numerics.T_TargetNum_6 ->
   MAlonzo.Code.Once.LinCore.VCode.Syntax.T_VFun_168 ->
   [MAlonzo.Code.Once.LinCore.VCode.Syntax.T_VFun_168] ->
   MAlonzo.Code.Once.CCC.Label.T_EntryId_22 -> Bool
-d_candidate_224 ~v0 v1 v2 = du_candidate_224 v1 v2
-du_candidate_224 ::
-  MAlonzo.Code.Once.LinCore.VCode.Syntax.T_VFun_168 ->
-  [MAlonzo.Code.Once.LinCore.VCode.Syntax.T_VFun_168] ->
-  MAlonzo.Code.Once.CCC.Label.T_EntryId_22 -> Bool
-du_candidate_224 v0 v1
+d_candidate_236 v0 v1 v2
   = coe
       du_mem_188
       (coe
-         du_iter_208
+         d_iter_208 (coe v0)
          (coe
             addInt (coe (1 :: Integer))
-            (coe MAlonzo.Code.Data.List.Base.du_length_268 v1))
-         (coe v0) (coe v1)
+            (coe MAlonzo.Code.Data.List.Base.du_length_268 v2))
+         (coe v1) (coe v2)
          (coe
             MAlonzo.Code.Data.List.Base.du_filter'7495'_674
-            (\ v2 ->
+            (\ v3 ->
                MAlonzo.Code.Data.Bool.Base.d_not_22
                  (coe
-                    MAlonzo.Code.Once.CCC.Label.d__'8801''7495''7473'__136 (coe v2)
-                    (coe MAlonzo.Code.Once.LinCore.VCode.Syntax.d_name_184 (coe v0))))
+                    MAlonzo.Code.Once.CCC.Label.d__'8801''7495''7473'__136 (coe v3)
+                    (coe MAlonzo.Code.Once.LinCore.VCode.Syntax.d_name_184 (coe v1))))
             (coe
                MAlonzo.Code.Data.List.Base.du_map_22
                (coe
-                  (\ v2 ->
-                     MAlonzo.Code.Once.LinCore.VCode.Syntax.d_name_184 (coe v2)))
-               (coe v1))))
+                  (\ v3 ->
+                     MAlonzo.Code.Once.LinCore.VCode.Syntax.d_name_184 (coe v3)))
+               (coe v2))))
 -- Once.LinCore.VCode.Compile.FreeFunctions.none
-d_none_232 ::
+d_none_244 ::
   MAlonzo.Code.Once.Spec.Numerics.T_TargetNum_6 ->
   MAlonzo.Code.Once.CCC.Label.T_EntryId_22 -> Bool
-d_none_232 ~v0 ~v1 = du_none_232
-du_none_232 :: Bool
-du_none_232 = coe MAlonzo.Code.Agda.Builtin.Bool.C_false_8
+d_none_244 ~v0 ~v1 = du_none_244
+du_none_244 :: Bool
+du_none_244 = coe MAlonzo.Code.Agda.Builtin.Bool.C_false_8
 -- Once.LinCore.VCode.Compile.FreeFunctions.pick
-d_pick_234 ::
+d_pick_246 ::
   MAlonzo.Code.Once.Spec.Numerics.T_TargetNum_6 ->
   Bool ->
   (MAlonzo.Code.Once.CCC.Label.T_EntryId_22 -> Bool) ->
   MAlonzo.Code.Once.CCC.Label.T_EntryId_22 -> Bool
-d_pick_234 ~v0 v1 v2 = du_pick_234 v1 v2
-du_pick_234 ::
+d_pick_246 ~v0 v1 v2 = du_pick_246 v1 v2
+du_pick_246 ::
   Bool ->
   (MAlonzo.Code.Once.CCC.Label.T_EntryId_22 -> Bool) ->
   MAlonzo.Code.Once.CCC.Label.T_EntryId_22 -> Bool
-du_pick_234 v0 v1
-  = if coe v0 then coe v1 else (\ v2 -> coe du_none_232)
+du_pick_246 v0 v1
+  = if coe v0 then coe v1 else (\ v2 -> coe du_none_244)
 -- Once.LinCore.VCode.Compile.FreeFunctions.freeSet
-d_freeSet_240 ::
+d_freeSet_252 ::
   MAlonzo.Code.Once.Spec.Numerics.T_TargetNum_6 ->
   MAlonzo.Code.Once.LinCore.VCode.Syntax.T_VFun_168 ->
   [MAlonzo.Code.Once.LinCore.VCode.Syntax.T_VFun_168] ->
   MAlonzo.Code.Once.CCC.Label.T_EntryId_22 -> Bool
-d_freeSet_240 ~v0 v1 v2 = du_freeSet_240 v1 v2
-du_freeSet_240 ::
-  MAlonzo.Code.Once.LinCore.VCode.Syntax.T_VFun_168 ->
-  [MAlonzo.Code.Once.LinCore.VCode.Syntax.T_VFun_168] ->
-  MAlonzo.Code.Once.CCC.Label.T_EntryId_22 -> Bool
-du_freeSet_240 v0 v1
+d_freeSet_252 v0 v1 v2
   = coe
-      du_pick_234
+      du_pick_246
       (coe
-         du_valid_178 (coe du_candidate_224 (coe v0) (coe v1)) (coe v0)
-         (coe v1))
-      (coe du_candidate_224 (coe v0) (coe v1))
+         du_valid_178 (coe d_candidate_236 (coe v0) (coe v1) (coe v2))
+         (coe v1) (coe v2))
+      (coe d_candidate_236 (coe v0) (coe v1) (coe v2))
 -- Once.LinCore.VCode.Compile.FreeFunctions.none-all
-d_none'45'all_250 ::
+d_none'45'all_262 ::
   MAlonzo.Code.Once.Spec.Numerics.T_TargetNum_6 ->
   [MAlonzo.Code.Once.LinCore.VCode.Syntax.T_VFun_168] ->
   MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12
-d_none'45'all_250 = erased
+d_none'45'all_262 = erased
 -- Once.LinCore.VCode.Compile.FreeFunctions.picked
-d_picked_262 ::
+d_picked_274 ::
   MAlonzo.Code.Once.Spec.Numerics.T_TargetNum_6 ->
   MAlonzo.Code.Once.LinCore.VCode.Syntax.T_VFun_168 ->
   [MAlonzo.Code.Once.LinCore.VCode.Syntax.T_VFun_168] ->
   Bool ->
   MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12 ->
   MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12
-d_picked_262 = erased
+d_picked_274 = erased
 -- Once.LinCore.VCode.Compile.FreeFunctions.valid-freeSet
-d_valid'45'freeSet_280 ::
+d_valid'45'freeSet_292 ::
   MAlonzo.Code.Once.Spec.Numerics.T_TargetNum_6 ->
   MAlonzo.Code.Once.LinCore.VCode.Syntax.T_VFun_168 ->
   [MAlonzo.Code.Once.LinCore.VCode.Syntax.T_VFun_168] ->
   MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12
-d_valid'45'freeSet_280 = erased
+d_valid'45'freeSet_292 = erased

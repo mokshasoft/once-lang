@@ -15229,7 +15229,8 @@ du_freeFns_5350 ::
   MAlonzo.Code.Once.CCC.Label.T_EntryId_22 -> Bool
 du_freeFns_5350 v0 v1 v2 v3 v4 v5
   = coe
-      MAlonzo.Code.Once.LinCore.VCode.Compile.FreeFunctions.du_freeSet_240
+      MAlonzo.Code.Once.LinCore.VCode.Compile.FreeFunctions.d_freeSet_252
+      (coe v0)
       (coe
          du_mainV_5342 (coe v0) (coe v1) (coe v2) (coe v3) (coe v4)
          (coe v5))

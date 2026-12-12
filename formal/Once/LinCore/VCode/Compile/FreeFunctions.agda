@@ -26,6 +26,7 @@ open import Data.Bool.Base using (Bool; true; false; not; _∧_; _∨_; if_then_
 open import Data.List.Base using (List; []; _∷_; filterᵇ; map; length)
 open import Data.Bool.ListAction using (all; any)
 open import Data.Nat.Base using (ℕ; zero; suc)
+import Data.Nat.Base
 open import Data.Sum.Base using (_⊎_; inj₁; inj₂)
 open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl)
 open import Once.CCC.Label using (EntryId; e-fn; _≡ᵇᴱ_)
@@ -75,14 +76,24 @@ valid S mainF fs = not (S (VFun.name mainF)) ∧ all (λ f → not (S (VFun.name
 mem : List EntryId → EntryId → Bool
 mem xs x = any (_≡ᵇᴱ x) xs
 
--- the search: drop the names some function of which does not qualify, as often as there are functions
+-- the search: drop the names some function of which does not qualify, until a round drops none
+-- (at most as often as there are functions). A round names the functions that fail once, then
+-- filters by that list (not a scan of every function per name: the search was cubic in the
+-- function count, 12x the whole compile of `monoid-and`). Only the check is proved
+-- (`valid-freeSet`), so the search's shape is free; a round only drops names, so an unchanged
+-- length is the fixpoint and the set is the one the full count of rounds gives.
 private
   step : VFun ℕ → List (VFun ℕ) → List EntryId → List EntryId
-  step mainF fs L = filterᵇ (λ x → all (λ f → not (VFun.name f ≡ᵇᴱ x) ∨ freeF (mem L) f) (mainF ∷ fs)) L
+  step mainF fs L = filterᵇ (λ x → not (mem (map VFun.name (filterᵇ (λ f → not (freeF (mem L) f)) (mainF ∷ fs))) x)) L
 
   iter : ℕ → VFun ℕ → List (VFun ℕ) → List EntryId → List EntryId
+
+  -- (the round's result, against the list it came from)
+  iterNext : ℕ → VFun ℕ → List (VFun ℕ) → List EntryId → List EntryId → List EntryId
+  iterNext n mainF fs L L′ = if length L′ Data.Nat.Base.≡ᵇ length L then L else iter n mainF fs L′
+
   iter zero    mainF fs L = L
-  iter (suc n) mainF fs L = iter n mainF fs (step mainF fs L)
+  iter (suc n) mainF fs L = iterNext n mainF fs L (step mainF fs L)
 
   candidate : VFun ℕ → List (VFun ℕ) → EntryId → Bool
   candidate mainF fs =
