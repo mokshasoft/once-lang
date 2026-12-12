@@ -2,15 +2,22 @@
 -- Copyright (C) 2025-2026 Jonas Claesson
 
 ------------------------------------------------------------------------
--- Once.LinCore.CoreOpt.Recognise.Monoid — plan 0.159 T3b S5 (D764 (3), D768;
--- docs/design/t3b/design.md §4): ★ THE MONOID RECOGNISER, the op form.
+-- Once.LinCore.CoreOpt.Recognise.Monoid — plan 0.159 T3b S5, S6a (D764 (3), D768;
+-- docs/design/t3b/design.md §4): ★ THE MONOID RECOGNISER, both forms.
 --
--- An owned fold over a list of words, into an `Int`, is a forward loop when its algebra's normal
--- forms (`CoreOpt.Normalise`) are a literal `c` on nil and, on cons, a table op (`Recognise.Table`:
--- today `+`) of the folded tail and of the head or a literal (`Gen`), in either operand order. Its
--- law (T2): `foldr (∙) c (map g xs) = foldl (∙) ε (map g xs) ∙ c`, the op a commutative monoid with
--- unit `ε`, so the block is `VCode.Compile.Lower.monoidFoldFun`. The list's base is any word's: a
--- literal's op never reads the head (count), and only an `Int`'s head is an `Int` (`headOK`).
+-- A fold over a list is a forward loop when its algebra's normal forms (`CoreOpt.Normalise`) are a
+-- monoid's, in one of two forms (`MonoidFold`):
+--   * the OP FORM (`mfold`, S5): into an `Int`, a literal `c` on nil and, on cons, a table op
+--     (`Recognise.Table`: today `+`) of the folded tail and of the head or a literal (`Gen`), in
+--     either operand order. Its law (T2): `foldr (∙) c (map g xs) = foldl (∙) ε (map g xs) ∙ c`, the
+--     op a commutative monoid with unit `ε`. The list's base is any word's: a literal's op never
+--     reads the head (count), and only an `Int`'s head is an `Int` (`headOK`);
+--   * the CASE FORM (`mcase`, S6a): a list of `Unit + Unit` into `Unit + Unit`, nil a constant tag
+--     `c`, the cons a case on the head, one arm the folded tail and the other the head's own tag `z`
+--     (the zero: `and` false, `or` true), checked arm by arm (D764 (3)).
+-- The owned fold's block is `VCode.Compile.Lower.monoidFoldFun`. A borrowed fold's algebra is read by
+-- the same `monoidFold?` through `Recognise.Verdict.lentRead` (S6b, decided on the list `F`); its
+-- block is `lentFoldFun`, the read-only loop.
 --
 -- `monoidFold?` reads it; `CoreOpt.Recognise.MonoidInversion` is what a reading says. `monoidWhy` is
 -- why a fold is not read, the first of §4.3's checks that fails: printed by `--report`, read by no
@@ -217,7 +224,7 @@ data Reason : Set where
   not-op           : Reason         -- … is not an op of the head (or a literal) and the tail
   op-not-monoid    : Sig → Reason   -- … is an op of them, not one of the table
   case-not-arm     : Reason         -- (case form) an arm is neither the tail nor its own head's tag
-  lent-no-arm      : Reason         -- a lent fold: no lent arm yet (S6b)
+  lent-no-arm      : Reason         -- a lent fold `Recognise.Verdict.lentRead` does not read (S6b): no lent arm
 
 private
   -- the result's type is the head's

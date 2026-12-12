@@ -15,8 +15,8 @@
 --     the universe lowers to (`RI`'s `OpK`, through the emission's forms,
 --     `VCode.Image.EveryInstruction.Forms.progQ`, and the room checks, `All-room`), so, the
 --     universe's ops among a program's `Uo` whose ops are canonical (for the
---     compiler: CoreOpt's input, `CoreOpt.OpsKept.ops-opt`, and the bridge's
---     `canon`), it names one of `Uo`'s blocks (`ImageOwned.named-call`), the
+--     compiler: CoreOpt's input, by `CoreOpt.LentOpsKept.ops-core` over `CoreOpt.Pipeline`'s
+--     `optDefs` then `lentDefs`, and the bridge's `canon`), it names one of `Uo`'s blocks (`ImageOwned.named-call`), the
 --     file's table (`Compile.ImageAndFile.blocksAt`).
 ------------------------------------------------------------------------
 

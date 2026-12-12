@@ -16,7 +16,8 @@
 -- `VCode.Compile.Lower.lowC`/`lowI` (as `ImageAll.Low`, but over the builder's state:
 -- every block the run fills has `RI` throughout, `Gd`). Then each key's
 -- function (`blockFun-ok`: the recognised fold's schema with its add an op
--- of the universe, `VCode.Arm.Monoid.AddInUniverse.sum-op`; else the image code's), its
+-- of the universe, `VCode.Arm.Monoid.AddInUniverse.sum-op`; a lent fold's read-only loop
+-- likewise, `lentFold-ok` by `lent-sum-op` (T3b S6b); else the image code's), its
 -- trampolines (`tramp-ok`), and main (`main-ok`, at any code: D700).
 ------------------------------------------------------------------------
 

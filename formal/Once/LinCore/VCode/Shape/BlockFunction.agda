@@ -4,10 +4,11 @@
 ------------------------------------------------------------------------
 -- Once.LinCore.VCode.Shape.BlockFunction (was `VShBF`, T4b) — plan 0.159, D743 item 4 (the lowering's half of
 -- `pv`): ★ A BLOCK'S FUNCTION, BY WHAT `VCode.Compile.Lower.blockFun` CHOSE: the image
--- code's (`lowBlock`), or the monoid fold's schema (`monoidFoldFun`) where
--- `monoidFold?` read one (`bf`, an equation per case). Over these, per key:
--- its `Shape` (the schema's whole by `VCode.Arm.Monoid.Shape`, the image code's owed:
--- `LowSh`) and its widths as a callee (`Callee`: the image code's returns
+-- code's (`lowBlock`), the monoid fold's schema (`monoidFoldFun`, op or case form) where
+-- `monoidFold?` read one, or a lent fold's read-only loop (`lentFoldFun`, T3b S6b) where
+-- `Recognise.Verdict.lentRead` read one (`bf`, an equation per case). Over these, per key:
+-- its `Shape` (the schemas' whole by `VCode.Arm.Monoid.{Shape,ShapeCase,ShapeLent}`, the image
+-- code's owed: `LowSh`) and its widths as a callee (`Callee`: the image code's returns
 -- owed, `LowRet`).
 --
 -- Everything here is over an ABSTRACT universe `U` and program `VP`
