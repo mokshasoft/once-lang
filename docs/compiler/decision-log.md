@@ -30306,3 +30306,20 @@ with a digit, so no emitted symbol changes.
 - **Not changed by it:** the Spec; the interface roles (stack pointer, heap frontier, closure, `Input1`/`Output` at a
   SigOp or closure call; precoloured names later, plan 0.166 D3); the proof's shape (it reads the checker only, D539).
 - **Codegen changes** are shown by the freeze gate and approved at the master merge (plan 0.164).
+
+### D777 — Plan 0.166 step 1: most frame-slot traffic is the call area, so arguments and results in registers come first (2026-12-12; plan 0.166)
+
+- **Measured** (every `bench/cata` row, owned and borrowed, x86_64 `--vcode`, the compiler after 0.111 and T3b; an exact
+  ptrace single-step count per instruction, `bench/cata/tools/` `rows.sh`, `classify.py`, and `slotkind.py` for the
+  split): of the executed frame-slot loads and stores, **57% are the call area** (stores of arguments just before a
+  call that passes `lea b(%rsp)`, loads of results just after it), **16% are names live across a call** (next to a
+  call, outside the area: the call rule, D524 (5)), **26% the rest** (register pressure from the few allocatable
+  colours). Per row: `bench/cata/tools/slotkind-2026-12-12.txt`; the tree rows carry the most area
+  traffic (55–100 accesses per element), the list rows 22–48. "Next to" is a straight-line window of 14 instructions,
+  so the split is a classification by context, not by the allocator's reasons; it is good to a few percent.
+- **Order of the plan (decided by the measurement, as plan 0.166 step 1 says):** arguments and results in registers
+  (design §5, first half) comes first; it is independent of the clobber sets (the argument names are precoloured to
+  allocatable `Gp`, the callee's parameters arrive there). Then the clobber sets (steps 2–5) with callee-saved Once
+  calls (step 6), which take the other 42%. Register moves (11–19% of all instructions) are expected to fall with
+  both, since many are shuffles into and out of the area and through the few colours.
+- **Not changed:** the Spec; any emitted code (measurement only).
