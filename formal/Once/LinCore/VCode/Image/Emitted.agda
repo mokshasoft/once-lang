@@ -33,7 +33,7 @@ open import Once.CCC.FrameSemantics using (fs-numerics)
 open import Once.LinCore.VCode.Syntax (fs-numerics FS) using (VFun)
 open import Once.LinCore.VCode.Check.Soundness (fs-numerics FS) using (targetsF; callsF)
 open import Once.LinCore.VCode.Image.EveryInstruction (fs-numerics FS) {FS} using (AllF)
-open import Once.LinCore.VCode.Image.EmittedFields (fs-numerics FS) {FS} using (LdC; SzI; CodeP; module E)
+open import Once.LinCore.VCode.Image.EmittedFields (fs-numerics FS) {FS} using (LdC; SzI; TgI; CodeP; module E)
 open import Once.LinCore.VCode.Image.Guarded (fs-numerics FS) {FS} using (module G)
 import Once.LinCore.VCode.Compile.Emit
 import Once.Adequacy.ArchCorrectness.FlatCore.RunContext
@@ -49,6 +49,7 @@ module Em (ldConst : ∀ {b} → Lit b → AbstractInstr) (ld : LdC ldConst) (k 
       targets : targetsF f ≡ true
       calls   : callsF VP f ≡ true
       sizes   : AllF SzI f
+      tags    : AllF TgI f      -- D765 continued: every tag a coproduct injection's
       codes   : AllF (CodeP VP) f
 
   private
@@ -58,6 +59,8 @@ module Em (ldConst : ∀ {b} → Lit b → AbstractInstr) (ld : LdC ldConst) (k 
     cl = Data.List.Relation.Unary.All.map VFacts.calls
     sz : ∀ {VP} → All (VFacts VP) VP → All (AllF SzI) VP
     sz = Data.List.Relation.Unary.All.map VFacts.sizes
+    tgs : ∀ {VP} → All (VFacts VP) VP → All (AllF TgI) VP
+    tgs = Data.List.Relation.Unary.All.map VFacts.tags
     cd : ∀ {VP} → All (VFacts VP) VP → All (AllF (CodeP VP)) VP
     cd = Data.List.Relation.Unary.All.map VFacts.codes
 
@@ -70,6 +73,7 @@ module Em (ldConst : ∀ {b} → Lit b → AbstractInstr) (ld : LdC ldConst) (k 
     ; em-start  = EE.em-start mainF VP
     ; em-image  = EE.em-image mainF VP
     ; em-alloc  = EE.em-alloc mainF VP (VFacts.sizes fm) (sz fs)
+    ; em-tags   = EE.em-tags mainF VP (VFacts.tags fm) (tgs fs)
     ; em-calls  = EE.em-calls mainF VP (VFacts.calls fm) (cl fs)
     ; em-code   = EE.em-code mainF VP (VFacts.codes fm) (cd fs)
     ; em-guard  = GG.em-guard mainF VP (VFacts.targets fm) (tg fs) }

@@ -65,7 +65,7 @@ open import Once.LinCore.VCode.Compile.Lower (fs-numerics FS) bw using (module P
 open import Once.LinCore.VCode.Syntax (fs-numerics FS) using (VFun; module VFun; VBlock; module VBlock; VIns; vmov; vld; vst; vaddr; valloc; vfree; vfreec; vlit; vtag; vcode; vop; vnz; vcall; vcallc; _⨾_; jmp; brt; ret; leave)
 open import Once.LinCore.VCode.Check.Soundness (fs-numerics FS) using (lookupF)
 open import Once.LinCore.VCode.Image.EveryInstruction (fs-numerics FS) {FS} using (AllC; AllF; module Forms)
-open import Once.LinCore.VCode.Image.EmittedFields (fs-numerics FS) {FS} using (LdC; SzI; CodeP; module E)
+open import Once.LinCore.VCode.Image.EmittedFields (fs-numerics FS) {FS} using (LdC; SzI; TgI; CodeP; module E)
 open import Once.LinCore.LabelsI (fs-numerics FS) (fs-ffi FS) bw using (nameOf-inj)
 import Once.LinCore.VCode.Image.Refers
 import Once.LinCore.VCode.Image.AtProgram
@@ -237,6 +237,23 @@ module P {Γ} (ds : Defs Γ) (f : LTm Γ One One) (ldConst : ∀ {b} → Lit b �
   sz-of (vcall g as rs)    r = tt
   sz-of (vcallc c w as rs) r = tt
 
+  -- D765 continued: `RI`'s tag is a coproduct injection's
+  tg-of : ∀ i → RI i → TgI i
+  tg-of (vtag d t)         r = r
+  tg-of (valloc d j)       r = tt
+  tg-of (vfree p j)        r = tt
+  tg-of (vfreec f l j)     r = tt
+  tg-of (vmov d s)         r = tt
+  tg-of (vld d p j)        r = tt
+  tg-of (vst p j s)        r = tt
+  tg-of (vaddr d p j)      r = tt
+  tg-of (vlit d v)         r = tt
+  tg-of (vcode d ℓ)        r = tt
+  tg-of (vop s as rs)      r = tt
+  tg-of (vnz d s)          r = tt
+  tg-of (vcall g as rs)    r = tt
+  tg-of (vcallc c w as rs) r = tt
+
   code-of : ∀ i → RI i → CodeP VP i
   code-of (vcode d ℓ) (a , p , e , (g , q)) = g , subst (λ l → lookupF VP (e-thunk l) ≡ just g) (sym e) (find-tr (allK U) es 0 p q)
   code-of (valloc d j)       r = tt
@@ -258,6 +275,8 @@ module P {Γ} (ds : Defs Γ) (f : LTm Γ One One) (ldConst : ∀ {b} → Lit b �
   owed = record
     { sizes-main = allF-map sz-of mainV main-RI
     ; sizes      = Data.List.Relation.Unary.All.map (λ {g} → allF-map sz-of g) all-RI
+    ; tags-main  = allF-map tg-of mainV main-RI
+    ; tags       = Data.List.Relation.Unary.All.map (λ {g} → allF-map tg-of g) all-RI
     ; codes-main = allF-map code-of mainV main-RI
     ; codes      = Data.List.Relation.Unary.All.map (λ {g} → allF-map code-of g) all-RI }
 
@@ -279,7 +298,7 @@ module P {Γ} (ds : Defs Γ) (f : LTm Γ One One) (ldConst : ∀ {b} → Lit b �
   QSig : QR SigIn RI
   QSig = record
     { q-lreg = λ _ _ si () ; q-lslot = λ _ _ si () ; q-lat = λ _ _ _ si () ; q-lads = λ _ _ si ()
-    ; q-lada = λ _ _ _ si () ; q-ltag = λ _ _ si () ; q-lcode = λ _ _ _ _ si ()
+    ; q-lada = λ _ _ _ si () ; q-ltag = λ _ _ _ _ si () ; q-lcode = λ _ _ _ _ si ()
     ; q-sslot = λ _ _ si () ; q-sat = λ _ _ _ si ()
     ; q-alloc = λ _ _ _ si () ; q-free = λ _ _ _ si () ; q-chain = λ _ _ _ _ si ()
     ; q-op = λ _ si () ; q-sig = λ s _ _ r → sig-at s r ; q-lit = λ d v _ → litQ {SigIn} (λ p x si ()) v

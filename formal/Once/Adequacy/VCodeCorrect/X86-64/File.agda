@@ -43,19 +43,18 @@ module Once.Adequacy.VCodeCorrect.X86-64.File where
 
 module At (o : CanonicalName) (tbl₀ : List IRFun) (ι : Interp)
           (r : Once.Adequacy.ArchCorrectness.X86-64.ResourceBounds.RegRange o ι)
-          (l : Once.Adequacy.ArchCorrectness.X86-64.ResourceBounds.LitFits o ι)
           (tbl : List IRFun) (ir : Once.IR.IR Once.IRTy.Unit Once.IRTy.Unit)
-          (bf : Once.LinCore.Bridge.Program.Build.Bridged (fs-numerics (ArchSim.FS (Once.Adequacy.ArchCorrectness.X86-64.Sim.x86-64-sim o tbl₀ ι r l)))
-                  (Interp.sig (FrameSemantics.fs-interp (ArchSim.FS (Once.Adequacy.ArchCorrectness.X86-64.Sim.x86-64-sim o tbl₀ ι r l)))) tbl ir) where
+          (bf : Once.LinCore.Bridge.Program.Build.Bridged (fs-numerics (ArchSim.FS (Once.Adequacy.ArchCorrectness.X86-64.Sim.x86-64-sim o tbl₀ ι r)))
+                  (Interp.sig (FrameSemantics.fs-interp (ArchSim.FS (Once.Adequacy.ArchCorrectness.X86-64.Sim.x86-64-sim o tbl₀ ι r)))) tbl ir) where
 
   -- ★★ the compiler's `--vcode` file (`Emit.fileOfᵛ`, at the image's externs `ex`), either allocator mode,
   -- runs on the CPU with master's meaning of the program (`VTop.FileTr`)…
-  file-tr : Once.LinCore.VCode.Top.File.FileTr (Once.Adequacy.ArchCorrectness.X86-64.Sim.x86-64-sim o tbl₀ ι r l) tbl ir bf (arch-gp x86-64)
-  file-tr = Once.LinCore.VCode.Top.File.file-tr (Once.Adequacy.ArchCorrectness.X86-64.Sim.x86-64-sim o tbl₀ ι r l) tbl ir bf (arch-gp x86-64)
-              (Once.CCC.Target.X86-64.VCode.TopLink.At.rsig o tbl₀ ι r l) (Once.CCC.Target.X86-64.VCode.TopLink.At.I o tbl₀ ι r l) (Once.CCC.Target.X86-64.VCode.TopLink.At.kg o tbl₀ ι r l)
-              (Once.CCC.Target.X86-64.ExtMissArch.At.bes o tbl₀ ι r l)
+  file-tr : Once.LinCore.VCode.Top.File.FileTr (Once.Adequacy.ArchCorrectness.X86-64.Sim.x86-64-sim o tbl₀ ι r) tbl ir bf (arch-gp x86-64)
+  file-tr = Once.LinCore.VCode.Top.File.file-tr (Once.Adequacy.ArchCorrectness.X86-64.Sim.x86-64-sim o tbl₀ ι r) tbl ir bf (arch-gp x86-64)
+              (Once.CCC.Target.X86-64.VCode.TopLink.At.rsig o tbl₀ ι r) (Once.CCC.Target.X86-64.VCode.TopLink.At.I o tbl₀ ι r) (Once.CCC.Target.X86-64.VCode.TopLink.At.kg o tbl₀ ι r)
+              (Once.CCC.Target.X86-64.ExtMissArch.At.bes o tbl₀ ι r)
 
   -- ★★ …and is what the assembler demands (`VTop.FileWf`)
-  file-wf : Once.LinCore.VCode.Top.File.FileWf (Once.Adequacy.ArchCorrectness.X86-64.Sim.x86-64-sim o tbl₀ ι r l) tbl ir bf (arch-gp x86-64)
-  file-wf = Once.LinCore.VCode.Top.File.file-wf (Once.Adequacy.ArchCorrectness.X86-64.Sim.x86-64-sim o tbl₀ ι r l) tbl ir bf (arch-gp x86-64)
-              (Once.CCC.Target.X86-64.VCode.TopLink.At.rsig o tbl₀ ι r l) (Once.CCC.Target.X86-64.VCode.TopLink.At.I o tbl₀ ι r l) (Once.CCC.Target.X86-64.VCode.TopLink.At.kg o tbl₀ ι r l)
+  file-wf : Once.LinCore.VCode.Top.File.FileWf (Once.Adequacy.ArchCorrectness.X86-64.Sim.x86-64-sim o tbl₀ ι r) tbl ir bf (arch-gp x86-64)
+  file-wf = Once.LinCore.VCode.Top.File.file-wf (Once.Adequacy.ArchCorrectness.X86-64.Sim.x86-64-sim o tbl₀ ι r) tbl ir bf (arch-gp x86-64)
+              (Once.CCC.Target.X86-64.VCode.TopLink.At.rsig o tbl₀ ι r) (Once.CCC.Target.X86-64.VCode.TopLink.At.I o tbl₀ ι r) (Once.CCC.Target.X86-64.VCode.TopLink.At.kg o tbl₀ ι r)

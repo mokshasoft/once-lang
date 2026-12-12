@@ -47,7 +47,7 @@ open import Once.CCC.Machine.SMCore
   using (AbstractTrace; instr-load; s-tag; s-const; AbstractReg; instr-reg-op; out-nz; module LocState)
 open import Data.Bool.Base using (false)
 open import Data.Product.Base using (_,_; proj₂)
-open import Data.Nat.Properties using (≤-<-trans)
+open import Data.Nat.Properties using (≤-<-trans; <-≤-trans)
 open import Once.CCC.Target.X86-32.Layout using (module StackSlots)
 open import Once.Memory.RuntimeContract using (module RuntimeContract)
 open import Once.CCC.Target.X86-32.RuntimeParams using (x86-32-runtime)
@@ -138,23 +138,24 @@ lit-fits :
   → Once.CCC.Machine.SMCore.AbstractExec.lit-value {x86-32-frame-semantics} fits-int v < W.modulus
 lit-fits _ _ _ v _ _ _ _ = WL.fromℤ-in-range v
 
--- The tags are still a premise: `Emitted` does not bound a tag
--- (`FrameFree.SrcW (s-tag _) = ⊤`), though every tag the compiler emits is 0 or 1.
-record LitFits : Set₁ where
-  field
-    -- `instr-load-tag-lit n` → `mov eax, imm n`: sum/loop tags.
-    tag-fits :
-      ∀ {hv : FCx.FlatCorrespondence.HeapView x86-32-frame-semantics refl}
-        (prog : AbstractTrace) (fs : FlatMachine.FlatState {x86-32-frame-semantics})
-        (s : X.State) (n : ℕ) (r : AbstractReg)
-      → RLx.RunLow o x86-32-frame-semantics slot-size refl prog fs
-      → FSimx.CompiledCorrespondence.CompiledCorr o x86-32-frame-semantics refl refl hv prog fs s
-      → FlatMachine.fetch {x86-32-frame-semantics} prog
-          (FlatMachine.FlatState.fpc {x86-32-frame-semantics} fs) ≡ just (instr-load (s-tag n) r)
-      → n < W.modulus
+-- …and the TAGS, DISCHARGED too (D765 continued): `instr-load-tag-lit n` →
+-- `mov eax, imm n` (sum/loop tags). A tag the image loads is a coproduct
+-- injection's, 0 or 1 (`Emitted.em-tags`, `TagBound`), read off the run
+-- (`RunLow.low-tag`), and 2 is a word.
+tag-fits :
+  ∀ {hv : FCx.FlatCorrespondence.HeapView x86-32-frame-semantics refl}
+    (prog : AbstractTrace) (fs : FlatMachine.FlatState {x86-32-frame-semantics})
+    (s : X.State) (n : ℕ) (r : AbstractReg)
+  → RLx.RunLow o x86-32-frame-semantics slot-size refl prog fs
+  → FSimx.CompiledCorrespondence.CompiledCorr o x86-32-frame-semantics refl refl hv prog fs s
+  → FlatMachine.fetch {x86-32-frame-semantics} prog
+      (FlatMachine.FlatState.fpc {x86-32-frame-semantics} fs) ≡ just (instr-load (s-tag n) r)
+  → n < W.modulus
+tag-fits prog fs _ n r run _ f =
+  <-≤-trans (RLx.low-tag o x86-32-frame-semantics slot-size refl prog fs n r run f) (WL.2≤modulus 31 refl)
 
-    -- (D488: `room-fits`/`start-fits` went: a need that is no word lowers to the call
-    -- itself, `AbstractToX86-32.fits-or-out`, so no need is assumed to fit.)
+-- (D488: `room-fits`/`start-fits` went: a need that is no word lowers to the call
+-- itself, `AbstractToX86-32.fits-or-out`, so no need is assumed to fit.)
 
 ------------------------------------------------------------------------
 -- …and the float pattern, DISCHARGED (plan 0.72 P3) rather than assumed.

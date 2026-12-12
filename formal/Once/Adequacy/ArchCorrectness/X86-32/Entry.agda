@@ -42,10 +42,10 @@ module Once.Adequacy.ArchCorrectness.X86-32.Entry
   (x86-32-reg-range : RB.RegRange o ι)
   -- (D765: the emitted `add` sites' range obligations, `AddrNoWrap`, stood here;
   -- a return's caller base is a frame base, `RB.frame-range`.)
-  -- …and the LITERAL seam (phase D): an emitted immediate fits in a machine
-  -- word. Not a linker fact like the rooms — D054 makes an elaborated literal
-  -- in range BY CONSTRUCTION; this is the frontend's range, not yet threaded.
-  (x86-32-lit-fits : RB.LitFits o ι) where
+  -- (…and the LITERAL seam, `LitFits`, stood here: D765 and D765 continued
+  -- discharged it — a literal ends in `fromℤ`'s `norm`, a tag is a coproduct
+  -- injection's, `RB.lit-fits`/`RB.tag-fits`.)
+  where
 
 import Once.CCC.Machine.SMCore
 open import Data.Nat.Base using (ℕ; _+_; _<_; z≤n; s≤s; suc; zero)
@@ -180,7 +180,7 @@ open FlatMachine {x86-32-frame-semantics} using (mkFlat)
 open import Once.Adequacy.ArchCorrectness.X86-32.ConcFlatSim o
   x86-32-frame-semantics refl refl refl (λ si → refl)
   (RB.frame-range o ι) x86-32-reg-range
-  (RB.LitFits.tag-fits x86-32-lit-fits) (RB.lit-fits o ι) (RB.float-fits o ι)
+  (RB.tag-fits o ι) (RB.lit-fits o ι) (RB.float-fits o ι)
  
   using (module RunContext′; module FlatSimulation)
 open FlatSimulation.C using ()

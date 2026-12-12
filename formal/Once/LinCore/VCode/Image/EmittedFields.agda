@@ -43,8 +43,9 @@ open import Once.CCC.Machine.SMCore
 open import Once.CCC.Machine.Flat using (module FlatMachine)
 open import Once.CCC.Machine.FrameFree using (EmittableI; ImageI; emittable-image)
 open import Once.CCC.Machine.AllocMin using (AllocMinI)
+open import Once.CCC.Machine.TagBound using (TagW; TagI)
 open import Once.LinCore.Core.FlatTypes using (Lit; int; float)
-open import Once.LinCore.VCode.Syntax fmt using (VFun; module VFun; VBlock; module VBlock; VIns; _⨾_; jmp; brt; ret; leave; valloc; vfree; vfreec; vcode)
+open import Once.LinCore.VCode.Syntax fmt using (VFun; module VFun; VBlock; module VBlock; VIns; _⨾_; jmp; brt; ret; leave; valloc; vfree; vfreec; vcode; vtag)
 open import Once.LinCore.VCode.Check.Soundness fmt using (lookupF; lookupF-eq; callI; callsC; callsF)
 open import Once.LinCore.VCode.Image.EveryInstruction fmt {FS} using (AllC; AllF; allF-any; module Forms)
 import Once.LinCore.Compile.Loader
@@ -86,6 +87,12 @@ SzI (vfree p j)    = 1 ≤ j
 SzI (vfreec f l j) = 1 ≤ j
 {-# CATCHALL #-}
 SzI _              = ⊤
+
+-- D765 continued: a VCode tag, a coproduct injection's (`TagBound`)
+TgI : VIns ℕ → Set
+TgI (vtag d t) = TagW t
+{-# CATCHALL #-}
+TgI _          = ⊤
 
 -- a code word's label: a trampoline of the program `VP`
 CodeP : List (VFun ℕ) → VIns ℕ → Set
@@ -156,7 +163,7 @@ module E (ldConst : ∀ {b} → Lit b → AbstractInstr) (ld : LdC ldConst) (k :
   QS : QR VS (λ _ → ⊤)
   QS = record
     { q-lreg = λ _ _ → tt , tt ; q-lslot = λ _ _ → tt , tt ; q-lat = λ _ _ _ → tt , tt ; q-lads = λ _ _ → tt , tt
-    ; q-lada = λ _ _ _ → tt , tt ; q-ltag = λ _ _ → tt , tt ; q-lcode = λ _ _ _ _ → tt , tt
+    ; q-lada = λ _ _ _ → tt , tt ; q-ltag = λ _ _ _ _ → tt , tt ; q-lcode = λ _ _ _ _ → tt , tt
     ; q-sslot = λ _ _ → tt , tt ; q-sat = λ _ _ _ → tt , tt
     ; q-alloc = λ _ _ _ → tt , tt ; q-free = λ _ _ _ → tt , tt ; q-chain = λ _ _ _ _ → tt , tt
     ; q-op = λ _ → tt , tt ; q-sig = λ _ _ _ _ → tt , tt ; q-lit = λ d v _ → litQ {VS} (λ p x → tt , tt) v
@@ -192,7 +199,7 @@ module E (ldConst : ∀ {b} → Lit b → AbstractInstr) (ld : LdC ldConst) (k :
   QA : QR AllocMinI SzI
   QA = record
     { q-lreg = λ _ _ → tt ; q-lslot = λ _ _ → tt ; q-lat = λ _ _ _ → tt ; q-lads = λ _ _ → tt
-    ; q-lada = λ _ _ _ → tt ; q-ltag = λ _ _ → tt ; q-lcode = λ _ _ _ _ → tt
+    ; q-lada = λ _ _ _ → tt ; q-ltag = λ _ _ _ _ → tt ; q-lcode = λ _ _ _ _ → tt
     ; q-sslot = λ _ _ → tt ; q-sat = λ _ _ _ → tt
     ; q-alloc = λ _ _ s → s ; q-free = λ _ _ s → s ; q-chain = λ _ _ _ s → s
     ; q-op = λ _ → tt ; q-sig = λ _ _ _ _ → tt ; q-lit = λ d v _ → litQ {AllocMinI} (λ p x → tt) v
@@ -202,6 +209,21 @@ module E (ldConst : ∀ {b} → Lit b → AbstractInstr) (ld : LdC ldConst) (k :
 
   em-alloc : ∀ mainF fs → AllF SzI mainF → All (AllF SzI) fs → All AllocMinI (progC mainF fs)
   em-alloc mainF fs am afs = tt ∷ progQ QA mainF fs am afs
+
+  -- D765 continued: a tag the image loads is a `vtag`'s, so a coproduct injection's when the VCode's is
+  QT : QR TagI TgI
+  QT = record
+    { q-lreg = λ _ _ → tt ; q-lslot = λ _ _ → tt ; q-lat = λ _ _ _ → tt ; q-lads = λ _ _ → tt
+    ; q-lada = λ _ _ _ → tt ; q-ltag = λ _ _ w _ → w ; q-lcode = λ _ _ _ _ → tt
+    ; q-sslot = λ _ _ → tt ; q-sat = λ _ _ _ → tt
+    ; q-alloc = λ _ _ _ → tt ; q-free = λ _ _ _ → tt ; q-chain = λ _ _ _ _ → tt
+    ; q-op = λ _ → tt ; q-sig = λ _ _ _ _ → tt ; q-lit = λ d v _ → litQ {TagI} (λ p x → tt) v
+    ; q-call = λ _ _ _ _ → tt ; q-cc = tt ; q-sv = tt
+    ; q-jmp = λ _ → tt ; q-br = λ _ _ _ → tt ; q-lab = λ _ → tt ; q-ret = λ _ → tt
+    ; q-lv = tt ; q-ent = λ _ _ → tt }
+
+  em-tags : ∀ mainF fs → AllF TgI mainF → All (AllF TgI) fs → All TagI (progC mainF fs)
+  em-tags mainF fs tm tfs = tt ∷ progQ QT mainF fs tm tfs
 
   -- the call's scan, by `VCode.Emit.ImageFacts.Entries` (`fr`: any frame, `findFn`'s is not read)
   module EN = Once.LinCore.VCode.Emit.ImageFacts.Entries fmt {FS} ldConst k ro ldNE VFun.frame
@@ -214,7 +236,7 @@ module E (ldConst : ∀ {b} → Lit b → AbstractInstr) (ld : LdC ldConst) (k :
   QC : ∀ mainF VP → QR (CallR (progC mainF VP)) (λ i → callI VP i ≡ true)
   QC mainF VP = record
     { q-lreg = λ _ _ → tt ; q-lslot = λ _ _ → tt ; q-lat = λ _ _ _ → tt ; q-lads = λ _ _ → tt
-    ; q-lada = λ _ _ _ → tt ; q-ltag = λ _ _ → tt ; q-lcode = λ _ _ _ _ → tt
+    ; q-lada = λ _ _ _ → tt ; q-ltag = λ _ _ _ _ → tt ; q-lcode = λ _ _ _ _ → tt
     ; q-sslot = λ _ _ → tt ; q-sat = λ _ _ _ → tt
     ; q-alloc = λ _ _ _ → tt ; q-free = λ _ _ _ → tt ; q-chain = λ _ _ _ _ → tt
     ; q-op = λ _ → tt ; q-sig = λ _ _ _ _ → tt ; q-lit = λ d v _ → litQ {CallR (progC mainF VP)} (λ p x → tt) v
@@ -233,7 +255,7 @@ module E (ldConst : ∀ {b} → Lit b → AbstractInstr) (ld : LdC ldConst) (k :
   QK : ∀ mainF VP → QR (CodeR (progC mainF VP)) (CodeP VP)
   QK mainF VP = record
     { q-lreg = λ _ _ → tt ; q-lslot = λ _ _ → tt ; q-lat = λ _ _ _ → tt ; q-lads = λ _ _ → tt
-    ; q-lada = λ _ _ _ → tt ; q-ltag = λ _ _ → tt ; q-lcode = λ d ℓ c r → found mainF VP (e-thunk ℓ) (proj₂ c)
+    ; q-lada = λ _ _ _ → tt ; q-ltag = λ _ _ _ _ → tt ; q-lcode = λ d ℓ c r → found mainF VP (e-thunk ℓ) (proj₂ c)
     ; q-sslot = λ _ _ → tt ; q-sat = λ _ _ _ → tt
     ; q-alloc = λ _ _ _ → tt ; q-free = λ _ _ _ → tt ; q-chain = λ _ _ _ _ → tt
     ; q-op = λ _ → tt ; q-sig = λ _ _ _ _ → tt ; q-lit = λ d v _ → litQ {CodeR (progC mainF VP)} (λ p x → tt) v

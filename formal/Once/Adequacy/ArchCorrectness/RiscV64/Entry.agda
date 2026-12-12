@@ -42,9 +42,9 @@ module Once.Adequacy.ArchCorrectness.RiscV64.Entry (o : CanonicalName)
   -- until the simulation was whole-cloth nothing below had asked for them, and
   -- three of the twelve were all that had been written down. (The three room
   -- bounds left with plan 0.123 A.4 step 5: the checks and their budget.)
-  (riscv64-reg-range : RBr.RegRange o ι)
-  (riscv64-slot-addr-no-wrap : RBr.SlotAddrNoWrap o ι)
-  (riscv64-lit-fits : RBr.LitFits o ι) where
+  -- (D765: `AddrNoWrap` and `LitFits.lit-fits`, then — continued — `LitFits.tag-fits`
+  -- and `SlotAddrNoWrap` went: theorems of the run and the correspondence.)
+  (riscv64-reg-range : RBr.RegRange o ι) where
 
 import Once.CCC.Machine.SMCore
 open import Data.Nat.Base using (ℕ)
@@ -149,9 +149,9 @@ asR = arch-semantics
 -- with x86-64's application, field for field.
 ------------------------------------------------------------------------
 open import Once.Adequacy.ArchCorrectness.RiscV64.ConcFlatSim o
-  rv64-frame-semantics refl refl refl (λ si → refl) refl riscv64-slot-addr-no-wrap
+  rv64-frame-semantics refl refl refl (λ si → refl) refl
   (RBr.frame-range o ι) riscv64-reg-range
-  (RBr.LitFits.tag-fits riscv64-lit-fits) (RBr.lit-fits o ι)
+  (RBr.tag-fits o ι) (RBr.lit-fits o ι)
   (RBr.float-fits o ι)
   using (module EE; module FlatSimulation)
 open EE.RunContext′ using (EntryLike)
