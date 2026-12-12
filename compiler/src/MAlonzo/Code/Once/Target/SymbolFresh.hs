@@ -201,7 +201,7 @@ du_L_138 v0
   = coe
       MAlonzo.Code.Data.List.Base.du_length_268
       (coe
-         MAlonzo.Code.Once.Target.SymbolInjective.d_zencL_224
+         MAlonzo.Code.Once.Target.SymbolInjective.d_zencL_194
          (coe MAlonzo.Code.Agda.Builtin.String.d_primStringToList_12 v0))
 -- Once.Target.SymbolFresh._._.mangle-shape
 d_mangle'45'shape_140 ::
@@ -257,10 +257,10 @@ du_R_156 v0 v1
   = coe
       MAlonzo.Code.Data.String.Base.d__'43''43'__20
       ("_" :: Data.Text.Text)
-      (MAlonzo.Code.Once.Target.Symbol.d_join'45'us_48
+      (MAlonzo.Code.Once.Target.Symbol.d_join'45'us_64
          (coe
             MAlonzo.Code.Data.List.Base.du_map_22
-            (coe MAlonzo.Code.Once.Target.Symbol.d_mangle'45'component_44)
+            (coe MAlonzo.Code.Once.Target.Symbol.d_mangle'45'component_60)
             (coe
                MAlonzo.Code.Agda.Builtin.List.C__'8759'__22 (coe v0) (coe v1))))
 -- Once.Target.SymbolFresh.host-leave-symbol
