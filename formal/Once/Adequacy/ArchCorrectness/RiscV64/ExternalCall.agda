@@ -190,7 +190,7 @@ external-call : ∀ {hv : HeapView} {prog fs s X} {b : BTy} (si : SigOpInfo X (S
   → let s₁ = pre-at (block-answer (SigOpInfo.conB si)) s in
     RunLow prog fs → LocState.halted (floc fs) ≡ false → fetch prog (fpc fs) ≡ just (instr-sigop si)
   → External (SigOpInfo.sem si) → CompiledCorr hv prog fs s
-  → HeapView.hfront hv + sigop-need si * 8 ≤ X.readReg (X.State.regs s) P.sp
+  → HeapView.hfront hv + sigop-need (FrameSemantics.fs-rooms FS) si * 8 ≤ X.readReg (X.State.regs s) P.sp
   → (∀ x → AbstractExec.decode-at {FS} (SigOpInfo.baseA si) (readReg (LocState.regs (floc fs)) Input1) (floc fs) ≡ just x → Meant (floc fs) s₁ b si reached x)
   → MA.All (CompiledCorr hv prog (flat-exec-instr (instr-sigop si) prog fs)) (called halt-past reached s₁)
 external-call {hv} {prog} {fs} {s} {b = b} si rl run ftq ext cc rm meant =
@@ -201,7 +201,7 @@ external-held : ∀ {hv : HeapView} {prog fs s X} {b : BTy} (si : SigOpInfo X (S
   → let s₁ = pre-at (block-answer (SigOpInfo.conB si)) s in
     RunLow prog fs → LocState.halted (floc fs) ≡ false → fetch prog (fpc fs) ≡ just (instr-sigop si)
   → External (SigOpInfo.sem si) → CompiledCorr hv prog fs s
-  → HeapView.hfront hv + sigop-need si * 8 ≤ X.readReg (X.State.regs s) P.sp
+  → HeapView.hfront hv + sigop-need (FrameSemantics.fs-rooms FS) si * 8 ≤ X.readReg (X.State.regs s) P.sp
   → (∀ x → AbstractExec.decode-at {FS} (SigOpInfo.baseA si) (readReg (LocState.regs (floc fs)) Input1) (floc fs) ≡ just x → Meant (floc fs) s₁ b si reached x)
   → Held fs s₁ si
 external-held {hv} {prog} {fs} {s} {b = b} si rl run ftq ext cc rm meant =

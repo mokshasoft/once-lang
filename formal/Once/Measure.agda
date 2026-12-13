@@ -27,10 +27,11 @@ open import Once.Compile.Source using (CompiledSrc)
 open import Once.Target.Arch using (Arch; arch-numerics; arch-gp)
 open import Once.Target.Backends using (backend)
 open import Once.Target.Backend using (Backend; module Backend)
-open import Once.CCC.Codegen.RoomChecks using (room-checks; checks)
+open import Once.CCC.Codegen.RoomChecks using (checks; module Rooms)
 open import Once.CCC.Codegen.StackDepth
   using (Depths; module Depths; Owner; o-start; o-entry; own; ok-at; kind; Kind; k-call; k-clo; k-sig; k-entry
-        ; k-label; k-jump; k-branch; k-ret; k-start; k-none; consistent?; cost; pastO; extra-k; chk)
+        ; k-label; k-jump; k-branch; k-ret; k-start; k-none; consistent?; cost; pastO; extra-k; chk; default-rooms)
+open Rooms default-rooms using (room-checks)
 open import Once.CCC.Codegen.StackDepthTable using (table)
 open import Once.CCC.Machine.SMCore using (AbstractTrace)
 open import Data.Nat using (ℕ; zero; suc)
@@ -85,7 +86,7 @@ private
       go _             = counts T o′ r u c n
 
   depth-diag : AbstractTrace → String
-  depth-diag t = go (table t)
+  depth-diag t = go (table default-rooms t)
     where
       go : Depths → String
       go T = "depth-table: " Data.String.++ (if consistent? T P then "certified" else "FALLBACK")

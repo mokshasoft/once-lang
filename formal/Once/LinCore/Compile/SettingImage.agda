@@ -41,6 +41,7 @@ open import Once.LinCore.Compile.Driver
         ; coreAfterᵛ; coreAtᵛ; srcsAtᵛ; mainAtᵛ)
 open import Once.LinCore.Inline.Defs using (inlineDefs)
 import Once.LinCore.Compile.ImageAndFile
+import Once.CCC.Codegen.StackDepth
 
 -- a function's value at an equal argument
 private
@@ -50,7 +51,7 @@ private
 -- the backend's file of a setting's image, for an arch
 FileFrom : (s : Setting) (arch : Arch) → List CompiledSrc → ∀ {T : Type} → T <: EffUU → FileOf arch
 FileFrom s arch srcs pm =
-  toFileOf arch (Once.LinCore.Compile.ImageAndFile.fileOfImage (arch-numerics arch) (backend arch) (Setting.alloc s) (Setting.inlineAlloc s)
+  toFileOf arch (Once.LinCore.Compile.ImageAndFile.fileOfImage (arch-numerics arch) Once.CCC.Codegen.StackDepth.default-rooms (backend arch) (Setting.alloc s) (Setting.inlineAlloc s)
     (settingImage s (arch-numerics arch) (Backend.reg-ops (backend arch)) (arch-gp arch) srcs pm)
     (Once.LinCore.Compile.ImageAndFile.blocksAt (arch-numerics arch) (settingOrder s (arch-numerics arch) srcs) pm)
     (image-externs (settingImage s (arch-numerics arch) (Backend.reg-ops (backend arch)) (arch-gp arch) srcs pm)))

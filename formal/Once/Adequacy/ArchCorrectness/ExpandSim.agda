@@ -34,7 +34,7 @@ open import Once.CCC.Machine.SMCore
 open import Once.CCC.Machine.Flat using (module FlatMachine)
 open import Once.CCC.Codegen.AllocExpand
 open Classes
-open import Once.CCC.Codegen.RoomChecks using (room-checks)
+open import Once.CCC.Codegen.RoomChecks using (module Rooms)
 open import Once.Denotation.Program using (IRProgram)
 open import Once.Spec.Trace using (_⊑ᵗ⟨_⟩_)
 open import Once.CCC.FrameSemantics using (fs-numerics; module FrameSemantics)
@@ -120,8 +120,8 @@ module _ (C : Classes) (small : 3 + count C ≤ rec-size)
     -- expansion is emitted, its flat run never faults (from the start, through the
     -- set-up, against the image's own run) and shows what the image's shows, with
     -- at least its control steps
-    sim-exp : ArithTable (room-checks E) env → FlatShows FS P start q
-            → Machine.trace (δ env (compile (room-checks E))) init ⊑ᵗ⟨ _≡_ ⟩ ⟦ just q ⟧IRᵗ (fs-numerics FS) (FrameSemantics.fs-interp FS)
+    sim-exp : ArithTable (Rooms.room-checks (FrameSemantics.fs-rooms FS) E) env → FlatShows FS P start q
+            → Machine.trace (δ env (compile (Rooms.room-checks (FrameSemantics.fs-rooms FS) E))) init ⊑ᵗ⟨ _≡_ ⟩ ⟦ just q ⟧IRᵗ (fs-numerics FS) (FrameSemantics.fs-interp FS)
     sim-exp tb fl = sim q b rsv (setup C ++ expand-from C 1 tail) env
                         (Cd.Em.emitted o slot-size word-eq P em
                           (Once.CCC.Codegen.AllocExpandLeaves.leaves {FS} C small in-range fits (FrameSemantics.frame-align FS) P (Emitted.em-leaves em) (Emitted.em-alloc em)

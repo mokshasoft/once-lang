@@ -42,11 +42,12 @@ open import Once.CCC.Label using (LabelId; EntryId; e-fn; e-thunk)
 open import Once.CCC.Machine.Flat
 open FlatMachine {FS}
 open FlatState using (fpc; floc; falloc; flink; fret; fclosure)
-open import Once.CCC.Codegen.RoomChecks using (room-checks; need; re; rsv-of)
-open import Once.CCC.Codegen.RoomChecksFacts using (φ; module RoomFacts)
+open import Once.CCC.Codegen.RoomChecks using (re; module Rooms)
+open Rooms (FrameSemantics.fs-rooms FS) using (room-checks; need; rsv-of)
+open import Once.CCC.Codegen.RoomChecksFacts (FrameSemantics.fs-rooms FS) using (φ; module RoomFacts)
 open RoomFacts {FS} using (fetch-room; fetch-room-back)
 open import Once.CCC.Codegen.RoomReserve using (module ReserveRun; re-keep; re-inv; start-back; re-boundary?)
-open import Once.CCC.Codegen.RoomChecksSim using (module RoomSim)
+open import Once.CCC.Codegen.RoomChecksSim (FrameSemantics.fs-rooms FS) using (module RoomSim)
 open import Once.CCC.Codegen.FlatStepLemmas using (module FlatStepsAPI)
 open FlatStepsAPI {FS} using (Sound)
 open import Once.Adequacy.ArchCorrectness.FlatCore.RunContext o FS slot-size word-eq
@@ -577,7 +578,7 @@ ret-lands-check : ∀ prog (fs : FlatState) → RunLow prog fs → ∀ rpc rest 
 ret-lands-check .(room-checks src) .(L.lift src fs₀ p) (mkRunLow src fs₀ p refl r refl pc) rpc rest req
   = go (fret fs₀) (saved-frames (falloc fs₀)) (RW.FrameWF.fw-stack (RW.run-frame-wf-at src fs₀ r)) req
   where
-    open import Once.CCC.Codegen.RoomChecksFacts using (module NeedFacts)
+    open import Once.CCC.Codegen.RoomChecksFacts (FrameSemantics.fs-rooms FS) using (module NeedFacts)
     open NeedFacts {FS} using (boundary-next; call-boundary)
     go : ∀ (rs : List ℕ) (frs : List (Frame × ℕ)) → RW.RetMatch src frs rs → map (L.ret-map src) rs ≡ rpc ∷ rest
        → Σ Room (λ k → fetch (room-checks src) rpc ≡ just (instr-room k))
@@ -604,7 +605,7 @@ check-need .(room-checks src) .(L.lift src fs₀ p) (mkRunLow src fs₀ p refl r
     open import Once.CCC.Codegen.RoomChecks using (till-check)
     open import Once.CCC.Codegen.StackDepth using (o-start)
     open import Relation.Binary.PropositionalEquality.Core using (cong₂)
-    open import Once.CCC.Codegen.RoomChecksFacts using (module CheckK; image-noroom; tbl-room; NoRoom)
+    open import Once.CCC.Codegen.RoomChecksFacts (FrameSemantics.fs-rooms FS) using (module CheckK; image-noroom; tbl-room; NoRoom)
     open CheckK {FS} using (check-k; before-suc)
     noroom : NoRoom src
     noroom = image-noroom src (em-image (RunAt.run-em r))
@@ -615,8 +616,8 @@ check-need .(room-checks src) .(L.lift src fs₀ p) (mkRunLow src fs₀ p refl r
 -- into an entry (`em-guard`, across the checks)
 ------------------------------------------------------------------------
 open import Once.CCC.Codegen.StackDepth using (Cert; o-start; kind; entry-k)
-open import Once.CCC.Codegen.RoomChecks using (tbl)
-open import Once.CCC.Codegen.RoomChecksFacts using (module PickCert; module NoFall; image-noroom; tbl-room; NoRoom)
+open Rooms (FrameSemantics.fs-rooms FS) using (tbl)
+open import Once.CCC.Codegen.RoomChecksFacts (FrameSemantics.fs-rooms FS) using (module PickCert; module NoFall; image-noroom; tbl-room; NoRoom)
 open PickCert {FS} using (pick-cert)
 open NoFall {FS} using (FF; FF-room; leaves?)
 

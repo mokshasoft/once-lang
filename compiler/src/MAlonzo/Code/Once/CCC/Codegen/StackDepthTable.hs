@@ -440,175 +440,187 @@ du_maybe_268 v0 v1 v2
       _ -> MAlonzo.RTE.mazUnreachableError
 -- Once.CCC.Codegen.StackDepthTable.toDepths
 d_toDepths_280 ::
+  (MAlonzo.Code.Once.Spec.Name.T_CanonicalName_6 -> Integer) ->
   T_Map_62 ->
   Integer ->
   T_Map_62 ->
   Integer ->
-  T_Map_62 -> MAlonzo.Code.Once.CCC.Codegen.StackDepth.T_Depths_294
-d_toDepths_280 v0 v1 v2 v3 v4
+  T_Map_62 -> MAlonzo.Code.Once.CCC.Codegen.StackDepth.T_Depths_370
+d_toDepths_280 v0 v1 v2 v3 v4 v5
   = coe
-      MAlonzo.Code.Once.CCC.Codegen.StackDepth.C_depths_328
+      MAlonzo.Code.Once.CCC.Codegen.StackDepth.C_depths_408
       (coe
-         (\ v5 ->
+         (\ v6 ->
             coe
               du_maybe_268 (coe MAlonzo.Code.Agda.Builtin.Bool.C_true_10)
-              (coe (\ v6 -> d_r'45'bnd_256 (coe v6)))
-              (coe du_lookup_218 (coe v0) (coe d_enc'45'entry_36 (coe v5)))))
+              (coe (\ v7 -> d_r'45'bnd_256 (coe v7)))
+              (coe du_lookup_218 (coe v1) (coe d_enc'45'entry_36 (coe v6)))))
       (coe
-         (\ v5 ->
+         (\ v6 ->
             coe
               du_maybe_268 (coe (0 :: Integer))
               (coe
-                 (\ v6 ->
+                 (\ v7 ->
                     addInt
-                      (coe d_r'45'frame_260 (coe v6)) (coe d_r'45'past_258 (coe v6))))
-              (coe du_lookup_218 (coe v0) (coe d_enc'45'entry_36 (coe v5)))))
+                      (coe d_r'45'frame_260 (coe v7)) (coe d_r'45'past_258 (coe v7))))
+              (coe du_lookup_218 (coe v1) (coe d_enc'45'entry_36 (coe v6)))))
       (coe
-         (\ v5 ->
+         (\ v6 ->
             coe
               du_maybe_268 (coe (0 :: Integer))
-              (coe (\ v6 -> d_r'45'past_258 (coe v6)))
-              (coe du_lookup_218 (coe v0) (coe d_enc'45'entry_36 (coe v5)))))
-      (coe v1) (coe du_marked_296 (coe v2)) (coe v3)
+              (coe (\ v7 -> d_r'45'past_258 (coe v7)))
+              (coe du_lookup_218 (coe v1) (coe d_enc'45'entry_36 (coe v6)))))
+      (coe v2) (coe du_marked_298 (coe v3)) (coe v4)
       (coe MAlonzo.Code.Agda.Builtin.Bool.C_false_8)
       (coe
-         (\ v5 ->
+         (\ v6 ->
             coe
               du_maybe_268
-              (coe MAlonzo.Code.Once.CCC.Codegen.StackDepth.C_o'45'start_48)
-              (coe (\ v6 -> v6))
-              (coe du_lookup_218 (coe v4) (coe d_enc'45'label_28 (coe v5)))))
+              (coe MAlonzo.Code.Once.CCC.Codegen.StackDepth.C_o'45'start_124)
+              (coe (\ v7 -> v7))
+              (coe du_lookup_218 (coe v5) (coe d_enc'45'label_28 (coe v6)))))
+      (coe v0)
 -- Once.CCC.Codegen.StackDepthTable._.marked
-d_marked_296 ::
+d_marked_298 ::
+  (MAlonzo.Code.Once.Spec.Name.T_CanonicalName_6 -> Integer) ->
   T_Map_62 ->
   Integer ->
   T_Map_62 ->
   Integer ->
   T_Map_62 ->
   T_Map_62 ->
-  MAlonzo.Code.Once.CCC.Codegen.StackDepth.T_Owner_46 -> Bool
-d_marked_296 ~v0 ~v1 ~v2 ~v3 ~v4 v5 v6 = du_marked_296 v5 v6
-du_marked_296 ::
+  MAlonzo.Code.Once.CCC.Codegen.StackDepth.T_Owner_122 -> Bool
+d_marked_298 ~v0 ~v1 ~v2 ~v3 ~v4 ~v5 v6 v7 = du_marked_298 v6 v7
+du_marked_298 ::
   T_Map_62 ->
-  MAlonzo.Code.Once.CCC.Codegen.StackDepth.T_Owner_46 -> Bool
-du_marked_296 v0 v1
+  MAlonzo.Code.Once.CCC.Codegen.StackDepth.T_Owner_122 -> Bool
+du_marked_298 v0 v1
   = case coe v1 of
-      MAlonzo.Code.Once.CCC.Codegen.StackDepth.C_o'45'start_48
+      MAlonzo.Code.Once.CCC.Codegen.StackDepth.C_o'45'start_124
         -> coe MAlonzo.Code.Agda.Builtin.Bool.C_false_8
-      MAlonzo.Code.Once.CCC.Codegen.StackDepth.C_o'45'entry_50 v2
+      MAlonzo.Code.Once.CCC.Codegen.StackDepth.C_o'45'entry_126 v2
         -> coe
              du_maybe_268 (coe MAlonzo.Code.Agda.Builtin.Bool.C_false_8)
              (coe (\ v3 -> v3))
              (coe du_lookup_218 (coe v0) (coe d_enc'45'entry_36 (coe v2)))
       _ -> MAlonzo.RTE.mazUnreachableError
 -- Once.CCC.Codegen.StackDepthTable.Op
-d_Op_318 = ()
-data T_Op_318
-  = C_op'45'call_320 [Integer]
+d_Op_320 = ()
+data T_Op_320
+  = C_op'45'call_322 [Integer]
                      MAlonzo.Code.Once.CCC.Label.T_EntryId_22 |
-    C_op'45'clo_322 | C_op'45'sig_324 Integer
+    C_op'45'clo_324 | C_op'45'sig_326 Integer
 -- Once.CCC.Codegen.StackDepthTable.Seg
-d_Seg_326 = ()
-data T_Seg_326
-  = C_seg_340 MAlonzo.Code.Once.CCC.Codegen.StackDepth.T_Owner_46
-              Integer [T_Op_318]
+d_Seg_328 = ()
+data T_Seg_328
+  = C_seg_342 MAlonzo.Code.Once.CCC.Codegen.StackDepth.T_Owner_122
+              Integer [T_Op_320]
 -- Once.CCC.Codegen.StackDepthTable.Seg.sg-own
-d_sg'45'own_334 ::
-  T_Seg_326 -> MAlonzo.Code.Once.CCC.Codegen.StackDepth.T_Owner_46
-d_sg'45'own_334 v0
+d_sg'45'own_336 ::
+  T_Seg_328 -> MAlonzo.Code.Once.CCC.Codegen.StackDepth.T_Owner_122
+d_sg'45'own_336 v0
   = case coe v0 of
-      C_seg_340 v1 v2 v3 -> coe v1
+      C_seg_342 v1 v2 v3 -> coe v1
       _ -> MAlonzo.RTE.mazUnreachableError
 -- Once.CCC.Codegen.StackDepthTable.Seg.sg-frame
-d_sg'45'frame_336 :: T_Seg_326 -> Integer
-d_sg'45'frame_336 v0
+d_sg'45'frame_338 :: T_Seg_328 -> Integer
+d_sg'45'frame_338 v0
   = case coe v0 of
-      C_seg_340 v1 v2 v3 -> coe v2
+      C_seg_342 v1 v2 v3 -> coe v2
       _ -> MAlonzo.RTE.mazUnreachableError
 -- Once.CCC.Codegen.StackDepthTable.Seg.sg-ops
-d_sg'45'ops_338 :: T_Seg_326 -> [T_Op_318]
-d_sg'45'ops_338 v0
+d_sg'45'ops_340 :: T_Seg_328 -> [T_Op_320]
+d_sg'45'ops_340 v0
   = case coe v0 of
-      C_seg_340 v1 v2 v3 -> coe v3
+      C_seg_342 v1 v2 v3 -> coe v3
       _ -> MAlonzo.RTE.mazUnreachableError
 -- Once.CCC.Codegen.StackDepthTable.op-of
-d_op'45'of_342 ::
-  MAlonzo.Code.Once.CCC.Codegen.StackDepth.T_Kind_70 ->
-  Maybe T_Op_318
-d_op'45'of_342 v0
-  = let v1 = coe MAlonzo.Code.Agda.Builtin.Maybe.C_nothing_18 in
+d_op'45'of_344 ::
+  (MAlonzo.Code.Once.Spec.Name.T_CanonicalName_6 -> Integer) ->
+  MAlonzo.Code.Once.CCC.Codegen.StackDepth.T_Kind_146 ->
+  Maybe T_Op_320
+d_op'45'of_344 v0 v1
+  = let v2 = coe MAlonzo.Code.Agda.Builtin.Maybe.C_nothing_18 in
     coe
-      (case coe v0 of
-         MAlonzo.Code.Once.CCC.Codegen.StackDepth.C_k'45'call_72 v2
+      (case coe v1 of
+         MAlonzo.Code.Once.CCC.Codegen.StackDepth.C_k'45'call_148 v3
            -> coe
                 MAlonzo.Code.Agda.Builtin.Maybe.C_just_16
-                (coe C_op'45'call_320 (coe d_enc'45'entry_36 (coe v2)) (coe v2))
-         MAlonzo.Code.Once.CCC.Codegen.StackDepth.C_k'45'clo_74
+                (coe C_op'45'call_322 (coe d_enc'45'entry_36 (coe v3)) (coe v3))
+         MAlonzo.Code.Once.CCC.Codegen.StackDepth.C_k'45'clo_150
            -> coe
-                MAlonzo.Code.Agda.Builtin.Maybe.C_just_16 (coe C_op'45'clo_322)
-         MAlonzo.Code.Once.CCC.Codegen.StackDepth.C_k'45'sig_76 v2
+                MAlonzo.Code.Agda.Builtin.Maybe.C_just_16 (coe C_op'45'clo_324)
+         MAlonzo.Code.Once.CCC.Codegen.StackDepth.C_k'45'sig_152 v3
            -> coe
                 MAlonzo.Code.Agda.Builtin.Maybe.C_just_16
-                (coe C_op'45'sig_324 (coe v2))
-         _ -> coe v1)
+                (coe
+                   C_op'45'sig_326
+                   (coe
+                      MAlonzo.Code.Once.CCC.Codegen.StackDepth.d_words'45'of_60 (coe v0)
+                      (coe v3)))
+         _ -> coe v2)
 -- Once.CCC.Codegen.StackDepthTable.segments
-d_segments_348 ::
-  [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3462] ->
-  [T_Seg_326]
-d_segments_348 v0
+d_segments_358 ::
+  (MAlonzo.Code.Once.Spec.Name.T_CanonicalName_6 -> Integer) ->
+  [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3468] ->
+  [T_Seg_328]
+d_segments_358 v0 v1
   = coe
-      d_go_356 (coe v0) (coe v0)
-      (coe MAlonzo.Code.Once.CCC.Codegen.StackDepth.C_o'45'start_48)
+      d_go_368 (coe v0) (coe v1) (coe v1)
+      (coe MAlonzo.Code.Once.CCC.Codegen.StackDepth.C_o'45'start_124)
       (coe (0 :: Integer))
       (coe MAlonzo.Code.Agda.Builtin.List.C_'91''93'_16)
       (coe MAlonzo.Code.Agda.Builtin.List.C_'91''93'_16)
 -- Once.CCC.Codegen.StackDepthTable._.go
-d_go_356 ::
-  [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3462] ->
-  [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3462] ->
-  MAlonzo.Code.Once.CCC.Codegen.StackDepth.T_Owner_46 ->
-  Integer -> [T_Op_318] -> [T_Seg_326] -> [T_Seg_326]
-d_go_356 v0 v1 v2 v3 v4 v5
-  = case coe v1 of
+d_go_368 ::
+  (MAlonzo.Code.Once.Spec.Name.T_CanonicalName_6 -> Integer) ->
+  [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3468] ->
+  [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3468] ->
+  MAlonzo.Code.Once.CCC.Codegen.StackDepth.T_Owner_122 ->
+  Integer -> [T_Op_320] -> [T_Seg_328] -> [T_Seg_328]
+d_go_368 v0 v1 v2 v3 v4 v5 v6
+  = case coe v2 of
       []
         -> coe
              MAlonzo.Code.Agda.Builtin.List.C__'8759'__22
-             (coe C_seg_340 (coe v2) (coe v3) (coe v4)) (coe v5)
-      (:) v6 v7
+             (coe C_seg_342 (coe v3) (coe v4) (coe v5)) (coe v6)
+      (:) v7 v8
         -> coe
-             d_at_388 (coe v0) (coe v6) (coe v7) (coe v2) (coe v3) (coe v4)
-             (coe v5)
-             (coe MAlonzo.Code.Once.CCC.Codegen.StackDepth.d_kind_120 (coe v6))
+             d_at_400 (coe v0) (coe v1) (coe v7) (coe v8) (coe v3) (coe v4)
+             (coe v5) (coe v6)
+             (coe MAlonzo.Code.Once.CCC.Codegen.StackDepth.d_kind_196 (coe v7))
       _ -> MAlonzo.RTE.mazUnreachableError
 -- Once.CCC.Codegen.StackDepthTable._._.o′
-d_o'8242'_382 ::
-  [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3462] ->
-  MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3462 ->
-  [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3462] ->
-  MAlonzo.Code.Once.CCC.Codegen.StackDepth.T_Owner_46 ->
+d_o'8242'_394 ::
+  (MAlonzo.Code.Once.Spec.Name.T_CanonicalName_6 -> Integer) ->
+  [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3468] ->
+  MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3468 ->
+  [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3468] ->
+  MAlonzo.Code.Once.CCC.Codegen.StackDepth.T_Owner_122 ->
   Integer ->
-  [T_Op_318] ->
-  [T_Seg_326] -> MAlonzo.Code.Once.CCC.Codegen.StackDepth.T_Owner_46
-d_o'8242'_382 ~v0 v1 ~v2 v3 ~v4 ~v5 ~v6 = du_o'8242'_382 v1 v3
-du_o'8242'_382 ::
-  MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3462 ->
-  MAlonzo.Code.Once.CCC.Codegen.StackDepth.T_Owner_46 ->
-  MAlonzo.Code.Once.CCC.Codegen.StackDepth.T_Owner_46
-du_o'8242'_382 v0 v1
+  [T_Op_320] ->
+  [T_Seg_328] -> MAlonzo.Code.Once.CCC.Codegen.StackDepth.T_Owner_122
+d_o'8242'_394 ~v0 ~v1 v2 ~v3 v4 ~v5 ~v6 ~v7 = du_o'8242'_394 v2 v4
+du_o'8242'_394 ::
+  MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3468 ->
+  MAlonzo.Code.Once.CCC.Codegen.StackDepth.T_Owner_122 ->
+  MAlonzo.Code.Once.CCC.Codegen.StackDepth.T_Owner_122
+du_o'8242'_394 v0 v1
   = coe
-      MAlonzo.Code.Once.CCC.Codegen.StackDepth.d_own_150 (coe v1)
+      MAlonzo.Code.Once.CCC.Codegen.StackDepth.d_own_226 (coe v1)
       (coe v0)
 -- Once.CCC.Codegen.StackDepthTable._._.more
-d_more_384 ::
-  [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3462] ->
-  MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3462 ->
-  [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3462] ->
-  MAlonzo.Code.Once.CCC.Codegen.StackDepth.T_Owner_46 ->
+d_more_396 ::
+  (MAlonzo.Code.Once.Spec.Name.T_CanonicalName_6 -> Integer) ->
+  [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3468] ->
+  MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3468 ->
+  [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3468] ->
+  MAlonzo.Code.Once.CCC.Codegen.StackDepth.T_Owner_122 ->
   Integer ->
-  [T_Op_318] -> [T_Seg_326] -> Maybe T_Op_318 -> [T_Op_318]
-d_more_384 ~v0 ~v1 ~v2 ~v3 ~v4 v5 ~v6 v7 = du_more_384 v5 v7
-du_more_384 :: [T_Op_318] -> Maybe T_Op_318 -> [T_Op_318]
-du_more_384 v0 v1
+  [T_Op_320] -> [T_Seg_328] -> Maybe T_Op_320 -> [T_Op_320]
+d_more_396 ~v0 ~v1 ~v2 ~v3 ~v4 ~v5 v6 ~v7 v8 = du_more_396 v6 v8
+du_more_396 :: [T_Op_320] -> Maybe T_Op_320 -> [T_Op_320]
+du_more_396 v0 v1
   = case coe v1 of
       MAlonzo.Code.Agda.Builtin.Maybe.C_just_16 v2
         -> coe
@@ -616,190 +628,193 @@ du_more_384 v0 v1
       MAlonzo.Code.Agda.Builtin.Maybe.C_nothing_18 -> coe v0
       _ -> MAlonzo.RTE.mazUnreachableError
 -- Once.CCC.Codegen.StackDepthTable._._.at
-d_at_388 ::
-  [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3462] ->
-  MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3462 ->
-  [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3462] ->
-  MAlonzo.Code.Once.CCC.Codegen.StackDepth.T_Owner_46 ->
+d_at_400 ::
+  (MAlonzo.Code.Once.Spec.Name.T_CanonicalName_6 -> Integer) ->
+  [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3468] ->
+  MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3468 ->
+  [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3468] ->
+  MAlonzo.Code.Once.CCC.Codegen.StackDepth.T_Owner_122 ->
   Integer ->
-  [T_Op_318] ->
-  [T_Seg_326] ->
-  MAlonzo.Code.Once.CCC.Codegen.StackDepth.T_Kind_70 -> [T_Seg_326]
-d_at_388 v0 v1 v2 v3 v4 v5 v6 v7
-  = let v8
-          = d_go_356
-              (coe v0) (coe v2) (coe v3) (coe v4)
-              (coe du_more_384 (coe v5) (coe d_op'45'of_342 (coe v7)))
-              (coe v6) in
+  [T_Op_320] ->
+  [T_Seg_328] ->
+  MAlonzo.Code.Once.CCC.Codegen.StackDepth.T_Kind_146 -> [T_Seg_328]
+d_at_400 v0 v1 v2 v3 v4 v5 v6 v7 v8
+  = let v9
+          = d_go_368
+              (coe v0) (coe v1) (coe v3) (coe v4) (coe v5)
+              (coe du_more_396 (coe v6) (coe d_op'45'of_344 (coe v0) (coe v8)))
+              (coe v7) in
     coe
-      (case coe v7 of
-         MAlonzo.Code.Once.CCC.Codegen.StackDepth.C_k'45'entry_78 v9 v10
+      (case coe v8 of
+         MAlonzo.Code.Once.CCC.Codegen.StackDepth.C_k'45'entry_154 v10 v11
            -> coe
-                d_go_356 (coe v0) (coe v2) (coe du_o'8242'_382 (coe v1) (coe v3))
-                (coe v10) (coe MAlonzo.Code.Agda.Builtin.List.C_'91''93'_16)
+                d_go_368 (coe v0) (coe v1) (coe v3)
+                (coe du_o'8242'_394 (coe v2) (coe v4)) (coe v11)
+                (coe MAlonzo.Code.Agda.Builtin.List.C_'91''93'_16)
                 (coe
                    MAlonzo.Code.Agda.Builtin.List.C__'8759'__22
-                   (coe C_seg_340 (coe v3) (coe v4) (coe v5)) (coe v6))
-         MAlonzo.Code.Once.CCC.Codegen.StackDepth.C_k'45'label_80 v9
+                   (coe C_seg_342 (coe v4) (coe v5) (coe v6)) (coe v7))
+         MAlonzo.Code.Once.CCC.Codegen.StackDepth.C_k'45'label_156 v10
            -> coe
                 MAlonzo.Code.Data.Bool.Base.du_if_then_else__44
                 (coe
-                   MAlonzo.Code.Once.CCC.Label.d__'8801''7495''7477'__58 (coe v9)
+                   MAlonzo.Code.Once.CCC.Label.d__'8801''7495''7477'__58 (coe v10)
                    (coe
                       MAlonzo.Code.Once.CCC.Codegen.AllocExpand.d_skip'45'label_188))
                 (coe
-                   d_go_356 (coe v0) (coe v2)
-                   (coe MAlonzo.Code.Once.CCC.Codegen.StackDepth.C_o'45'start_48)
+                   d_go_368 (coe v0) (coe v1) (coe v3)
+                   (coe MAlonzo.Code.Once.CCC.Codegen.StackDepth.C_o'45'start_124)
                    (coe (0 :: Integer))
                    (coe MAlonzo.Code.Agda.Builtin.List.C_'91''93'_16)
                    (coe
                       MAlonzo.Code.Agda.Builtin.List.C__'8759'__22
-                      (coe C_seg_340 (coe v3) (coe v4) (coe v5)) (coe v6)))
+                      (coe C_seg_342 (coe v4) (coe v5) (coe v6)) (coe v7)))
                 (coe
-                   d_go_356 (coe v0) (coe v2) (coe v3) (coe v4) (coe v5) (coe v6))
-         _ -> coe v8)
+                   d_go_368 (coe v0) (coe v1) (coe v3) (coe v4) (coe v5) (coe v6)
+                   (coe v7))
+         _ -> coe v9)
 -- Once.CCC.Codegen.StackDepthTable.seg-map
-d_seg'45'map_398 :: [T_Seg_326] -> T_Map_62
-d_seg'45'map_398 v0
+d_seg'45'map_410 :: [T_Seg_328] -> T_Map_62
+d_seg'45'map_410 v0
   = case coe v0 of
       [] -> coe C_tip_66
       (:) v1 v2
         -> case coe v1 of
-             C_seg_340 v3 v4 v5
+             C_seg_342 v3 v4 v5
                -> case coe v3 of
-                    MAlonzo.Code.Once.CCC.Codegen.StackDepth.C_o'45'start_48
-                      -> coe d_seg'45'map_398 (coe v2)
-                    MAlonzo.Code.Once.CCC.Codegen.StackDepth.C_o'45'entry_50 v6
+                    MAlonzo.Code.Once.CCC.Codegen.StackDepth.C_o'45'start_124
+                      -> coe d_seg'45'map_410 (coe v2)
+                    MAlonzo.Code.Once.CCC.Codegen.StackDepth.C_o'45'entry_126 v6
                       -> coe
                            du_insert_192 (coe d_enc'45'entry_36 (coe v6)) (coe v1)
-                           (coe d_seg'45'map_398 (coe v2))
+                           (coe d_seg'45'map_410 (coe v2))
                     _ -> MAlonzo.RTE.mazUnreachableError
              _ -> MAlonzo.RTE.mazUnreachableError
       _ -> MAlonzo.RTE.mazUnreachableError
 -- Once.CCC.Codegen.StackDepthTable.mark
-d_mark_416 ::
+d_mark_428 ::
   Integer -> T_Map_62 -> [Integer] -> T_Map_62 -> T_Map_62
-d_mark_416 v0 v1 v2 v3
+d_mark_428 v0 v1 v2 v3
   = case coe v0 of
       0 -> coe v3
       _ -> let v4 = subInt (coe v0) (coe (1 :: Integer)) in
            coe
              (coe
-                d_by_446 (coe v4) (coe v1) (coe v2) (coe v3)
+                d_by_458 (coe v4) (coe v1) (coe v2) (coe v3)
                 (coe du_lookup_218 (coe v3) (coe v2)))
 -- Once.CCC.Codegen.StackDepthTable.mark-ops
-d_mark'45'ops_418 ::
-  Integer -> T_Map_62 -> [T_Op_318] -> T_Map_62 -> T_Map_62
-d_mark'45'ops_418 v0 v1 v2 v3
+d_mark'45'ops_430 ::
+  Integer -> T_Map_62 -> [T_Op_320] -> T_Map_62 -> T_Map_62
+d_mark'45'ops_430 v0 v1 v2 v3
   = case coe v2 of
       [] -> coe v3
       (:) v4 v5
         -> case coe v4 of
-             C_op'45'call_320 v6 v7
+             C_op'45'call_322 v6 v7
                -> coe
-                    d_mark'45'ops_418 (coe v0) (coe v1) (coe v5)
-                    (coe d_mark_416 (coe v0) (coe v1) (coe v6) (coe v3))
-             C_op'45'clo_322
-               -> coe d_mark'45'ops_418 (coe v0) (coe v1) (coe v5) (coe v3)
-             C_op'45'sig_324 v6
-               -> coe d_mark'45'ops_418 (coe v0) (coe v1) (coe v5) (coe v3)
+                    d_mark'45'ops_430 (coe v0) (coe v1) (coe v5)
+                    (coe d_mark_428 (coe v0) (coe v1) (coe v6) (coe v3))
+             C_op'45'clo_324
+               -> coe d_mark'45'ops_430 (coe v0) (coe v1) (coe v5) (coe v3)
+             C_op'45'sig_326 v6
+               -> coe d_mark'45'ops_430 (coe v0) (coe v1) (coe v5) (coe v3)
              _ -> MAlonzo.RTE.mazUnreachableError
       _ -> MAlonzo.RTE.mazUnreachableError
 -- Once.CCC.Codegen.StackDepthTable._.from
-d_from_438 ::
+d_from_450 ::
   Integer ->
   T_Map_62 ->
-  [Integer] -> T_Map_62 -> Maybe T_Seg_326 -> T_Map_62 -> T_Map_62
-d_from_438 v0 v1 ~v2 ~v3 v4 v5 = du_from_438 v0 v1 v4 v5
-du_from_438 ::
-  Integer -> T_Map_62 -> Maybe T_Seg_326 -> T_Map_62 -> T_Map_62
-du_from_438 v0 v1 v2 v3
+  [Integer] -> T_Map_62 -> Maybe T_Seg_328 -> T_Map_62 -> T_Map_62
+d_from_450 v0 v1 ~v2 ~v3 v4 v5 = du_from_450 v0 v1 v4 v5
+du_from_450 ::
+  Integer -> T_Map_62 -> Maybe T_Seg_328 -> T_Map_62 -> T_Map_62
+du_from_450 v0 v1 v2 v3
   = case coe v2 of
       MAlonzo.Code.Agda.Builtin.Maybe.C_just_16 v4
         -> case coe v4 of
-             C_seg_340 v5 v6 v7
-               -> coe d_mark'45'ops_418 (coe v0) (coe v1) (coe v7) (coe v3)
+             C_seg_342 v5 v6 v7
+               -> coe d_mark'45'ops_430 (coe v0) (coe v1) (coe v7) (coe v3)
              _ -> MAlonzo.RTE.mazUnreachableError
       MAlonzo.Code.Agda.Builtin.Maybe.C_nothing_18 -> coe v3
       _ -> MAlonzo.RTE.mazUnreachableError
 -- Once.CCC.Codegen.StackDepthTable._.by
-d_by_446 ::
+d_by_458 ::
   Integer ->
   T_Map_62 -> [Integer] -> T_Map_62 -> Maybe Bool -> T_Map_62
-d_by_446 v0 v1 v2 v3 v4
+d_by_458 v0 v1 v2 v3 v4
   = case coe v4 of
       MAlonzo.Code.Agda.Builtin.Maybe.C_just_16 v5 -> coe v3
       MAlonzo.Code.Agda.Builtin.Maybe.C_nothing_18
         -> coe
-             du_from_438 (coe v0) (coe v1) (coe du_lookup_218 (coe v1) (coe v2))
+             du_from_450 (coe v0) (coe v1) (coe du_lookup_218 (coe v1) (coe v2))
              (coe
                 du_insert_192 (coe v2)
                 (coe MAlonzo.Code.Agda.Builtin.Bool.C_true_10) (coe v3))
       _ -> MAlonzo.RTE.mazUnreachableError
 -- Once.CCC.Codegen.StackDepthTable.marks
-d_marks_480 ::
-  Integer -> T_Map_62 -> [T_Seg_326] -> T_Map_62 -> T_Map_62
-d_marks_480 v0 v1 v2 v3
+d_marks_492 ::
+  Integer -> T_Map_62 -> [T_Seg_328] -> T_Map_62 -> T_Map_62
+d_marks_492 v0 v1 v2 v3
   = case coe v2 of
       [] -> coe v3
       (:) v4 v5
         -> case coe v4 of
-             C_seg_340 v6 v7 v8
-               -> let v9 = d_marks_480 (coe v0) (coe v1) (coe v5) (coe v3) in
+             C_seg_342 v6 v7 v8
+               -> let v9 = d_marks_492 (coe v0) (coe v1) (coe v5) (coe v3) in
                   coe
                     (case coe v6 of
-                       MAlonzo.Code.Once.CCC.Codegen.StackDepth.C_o'45'entry_50 v10
+                       MAlonzo.Code.Once.CCC.Codegen.StackDepth.C_o'45'entry_126 v10
                          -> case coe v10 of
                               MAlonzo.Code.Once.CCC.Label.C_e'45'thunk_24 v11
                                 -> coe
-                                     d_marks_480 (coe v0) (coe v1) (coe v5)
+                                     d_marks_492 (coe v0) (coe v1) (coe v5)
                                      (coe
-                                        d_mark_416 (coe v0) (coe v1)
+                                        d_mark_428 (coe v0) (coe v1)
                                         (coe d_enc'45'entry_36 (coe v10)) (coe v3))
                               _ -> coe v9
                        _ -> coe v9)
              _ -> MAlonzo.RTE.mazUnreachableError
       _ -> MAlonzo.RTE.mazUnreachableError
 -- Once.CCC.Codegen.StackDepthTable.d-max
-d_d'45'max_506 :: Integer
-d_d'45'max_506 = coe (4096 :: Integer)
+d_d'45'max_518 :: Integer
+d_d'45'max_518 = coe (4096 :: Integer)
 -- Once.CCC.Codegen.StackDepthTable.DSt
-d_DSt_508 = ()
-data T_DSt_508 = C_d'45'busy_510 Bool | C_d'45'fin_512 T_Row_248
+d_DSt_520 = ()
+data T_DSt_520 = C_d'45'busy_522 Bool | C_d'45'fin_524 T_Row_248
 -- Once.CCC.Codegen.StackDepthTable.Ctx
-d_Ctx_514 = ()
-data T_Ctx_514 = C_ctx_528 T_Map_62 Integer T_Map_62
+d_Ctx_526 = ()
+data T_Ctx_526 = C_ctx_540 T_Map_62 Integer T_Map_62
 -- Once.CCC.Codegen.StackDepthTable.Ctx.c-cr
-d_c'45'cr_522 :: T_Ctx_514 -> T_Map_62
-d_c'45'cr_522 v0
+d_c'45'cr_534 :: T_Ctx_526 -> T_Map_62
+d_c'45'cr_534 v0
   = case coe v0 of
-      C_ctx_528 v1 v2 v3 -> coe v1
+      C_ctx_540 v1 v2 v3 -> coe v1
       _ -> MAlonzo.RTE.mazUnreachableError
 -- Once.CCC.Codegen.StackDepthTable.Ctx.c-cd
-d_c'45'cd_524 :: T_Ctx_514 -> Integer
-d_c'45'cd_524 v0
+d_c'45'cd_536 :: T_Ctx_526 -> Integer
+d_c'45'cd_536 v0
   = case coe v0 of
-      C_ctx_528 v1 v2 v3 -> coe v2
+      C_ctx_540 v1 v2 v3 -> coe v2
       _ -> MAlonzo.RTE.mazUnreachableError
 -- Once.CCC.Codegen.StackDepthTable.Ctx.c-sm
-d_c'45'sm_526 :: T_Ctx_514 -> T_Map_62
-d_c'45'sm_526 v0
+d_c'45'sm_538 :: T_Ctx_526 -> T_Map_62
+d_c'45'sm_538 v0
   = case coe v0 of
-      C_ctx_528 v1 v2 v3 -> coe v3
+      C_ctx_540 v1 v2 v3 -> coe v3
       _ -> MAlonzo.RTE.mazUnreachableError
 -- Once.CCC.Codegen.StackDepthTable.clo-at
-d_clo'45'at_530 :: T_Ctx_514 -> [Integer] -> Bool
-d_clo'45'at_530 v0 v1
+d_clo'45'at_542 :: T_Ctx_526 -> [Integer] -> Bool
+d_clo'45'at_542 v0 v1
   = coe
       du_maybe_268 (coe MAlonzo.Code.Agda.Builtin.Bool.C_false_8)
       (coe (\ v2 -> v2))
-      (coe du_lookup_218 (coe d_c'45'cr_522 (coe v0)) (coe v1))
+      (coe du_lookup_218 (coe d_c'45'cr_534 (coe v0)) (coe v1))
 -- Once.CCC.Codegen.StackDepthTable.depth
-d_depth_538 ::
+d_depth_550 ::
   Integer ->
-  T_Ctx_514 ->
+  T_Ctx_526 ->
   [Integer] -> T_Map_62 -> MAlonzo.Code.Agda.Builtin.Sigma.T_Σ_14
-d_depth_538 v0 v1 v2 v3
+d_depth_550 v0 v1 v2 v3
   = case coe v0 of
       0 -> coe
              MAlonzo.Code.Agda.Builtin.Sigma.C__'44'__32
@@ -807,32 +822,32 @@ d_depth_538 v0 v1 v2 v3
       _ -> let v4 = subInt (coe v0) (coe (1 :: Integer)) in
            coe
              (coe
-                d_by_562 (coe v4) (coe v1) (coe v2) (coe v3)
+                d_by_574 (coe v4) (coe v1) (coe v2) (coe v3)
                 (coe du_lookup_218 (coe v3) (coe v2)))
 -- Once.CCC.Codegen.StackDepthTable.depth-seg
-d_depth'45'seg_540 ::
+d_depth'45'seg_552 ::
   Integer ->
-  T_Ctx_514 ->
+  T_Ctx_526 ->
   [Integer] ->
   MAlonzo.Code.Once.CCC.Label.T_EntryId_22 ->
-  T_Seg_326 -> T_Map_62 -> MAlonzo.Code.Agda.Builtin.Sigma.T_Σ_14
-d_depth'45'seg_540 v0 v1 v2 v3 v4 v5
+  T_Seg_328 -> T_Map_62 -> MAlonzo.Code.Agda.Builtin.Sigma.T_Σ_14
+d_depth'45'seg_552 v0 v1 v2 v3 v4 v5
   = case coe v4 of
-      C_seg_340 v6 v7 v8
+      C_seg_342 v6 v7 v8
         -> coe
-             du_fin_598 (coe v2) (coe v7)
+             du_fin_610 (coe v2) (coe v7)
              (coe
-                d_depth'45'ops_542 (coe v0) (coe v1)
-                (coe d_clo'45'at_530 (coe v1) (coe v2)) (coe v3) (coe v8) (coe v5))
+                d_depth'45'ops_554 (coe v0) (coe v1)
+                (coe d_clo'45'at_542 (coe v1) (coe v2)) (coe v3) (coe v8) (coe v5))
       _ -> MAlonzo.RTE.mazUnreachableError
 -- Once.CCC.Codegen.StackDepthTable.depth-ops
-d_depth'45'ops_542 ::
+d_depth'45'ops_554 ::
   Integer ->
-  T_Ctx_514 ->
+  T_Ctx_526 ->
   Bool ->
   MAlonzo.Code.Once.CCC.Label.T_EntryId_22 ->
-  [T_Op_318] -> T_Map_62 -> MAlonzo.Code.Agda.Builtin.Sigma.T_Σ_14
-d_depth'45'ops_542 v0 v1 v2 v3 v4 v5
+  [T_Op_320] -> T_Map_62 -> MAlonzo.Code.Agda.Builtin.Sigma.T_Σ_14
+d_depth'45'ops_554 v0 v1 v2 v3 v4 v5
   = case coe v4 of
       []
         -> coe
@@ -840,30 +855,30 @@ d_depth'45'ops_542 v0 v1 v2 v3 v4 v5
              (coe v5)
       (:) v6 v7
         -> coe
-             du_one_664 (coe v0) (coe v1) (coe v2) (coe v3) (coe v7) (coe v5)
+             du_one_676 (coe v0) (coe v1) (coe v2) (coe v3) (coe v7) (coe v5)
              (coe v6)
       _ -> MAlonzo.RTE.mazUnreachableError
 -- Once.CCC.Codegen.StackDepthTable._.by
-d_by_562 ::
+d_by_574 ::
   Integer ->
-  T_Ctx_514 ->
+  T_Ctx_526 ->
   [Integer] ->
   T_Map_62 ->
-  Maybe T_DSt_508 -> MAlonzo.Code.Agda.Builtin.Sigma.T_Σ_14
-d_by_562 v0 v1 v2 v3 v4
+  Maybe T_DSt_520 -> MAlonzo.Code.Agda.Builtin.Sigma.T_Σ_14
+d_by_574 v0 v1 v2 v3 v4
   = case coe v4 of
       MAlonzo.Code.Agda.Builtin.Maybe.C_just_16 v5
         -> case coe v5 of
-             C_d'45'busy_510 v6
+             C_d'45'busy_522 v6
                -> coe
                     MAlonzo.Code.Agda.Builtin.Sigma.C__'44'__32
                     (coe MAlonzo.Code.Agda.Builtin.Maybe.C_nothing_18)
                     (coe
                        du_insert_192 (coe v2)
                        (coe
-                          C_d'45'busy_510 (coe MAlonzo.Code.Agda.Builtin.Bool.C_true_10))
+                          C_d'45'busy_522 (coe MAlonzo.Code.Agda.Builtin.Bool.C_true_10))
                        (coe v3))
-             C_d'45'fin_512 v6
+             C_d'45'fin_524 v6
                -> case coe v6 of
                     C_row_262 v7 v8 v9
                       -> coe
@@ -879,35 +894,35 @@ d_by_562 v0 v1 v2 v3 v4
              _ -> MAlonzo.RTE.mazUnreachableError
       MAlonzo.Code.Agda.Builtin.Maybe.C_nothing_18
         -> coe
-             d_from_574 (coe v0) (coe v1) (coe v2) (coe v3)
-             (coe du_lookup_218 (coe d_c'45'sm_526 (coe v1)) (coe v2))
+             d_from_586 (coe v0) (coe v1) (coe v2) (coe v3)
+             (coe du_lookup_218 (coe d_c'45'sm_538 (coe v1)) (coe v2))
       _ -> MAlonzo.RTE.mazUnreachableError
 -- Once.CCC.Codegen.StackDepthTable._._.from
-d_from_574 ::
+d_from_586 ::
   Integer ->
-  T_Ctx_514 ->
+  T_Ctx_526 ->
   [Integer] ->
   T_Map_62 ->
-  Maybe T_Seg_326 -> MAlonzo.Code.Agda.Builtin.Sigma.T_Σ_14
-d_from_574 v0 v1 v2 v3 v4
+  Maybe T_Seg_328 -> MAlonzo.Code.Agda.Builtin.Sigma.T_Σ_14
+d_from_586 v0 v1 v2 v3 v4
   = case coe v4 of
       MAlonzo.Code.Agda.Builtin.Maybe.C_just_16 v5
         -> case coe v5 of
-             C_seg_340 v6 v7 v8
+             C_seg_342 v6 v7 v8
                -> case coe v6 of
-                    MAlonzo.Code.Once.CCC.Codegen.StackDepth.C_o'45'start_48
+                    MAlonzo.Code.Once.CCC.Codegen.StackDepth.C_o'45'start_124
                       -> coe
                            MAlonzo.Code.Agda.Builtin.Sigma.C__'44'__32
                            (coe
                               MAlonzo.Code.Agda.Builtin.Maybe.C_just_16 (coe (0 :: Integer)))
                            (coe v3)
-                    MAlonzo.Code.Once.CCC.Codegen.StackDepth.C_o'45'entry_50 v9
+                    MAlonzo.Code.Once.CCC.Codegen.StackDepth.C_o'45'entry_126 v9
                       -> coe
-                           d_depth'45'seg_540 (coe v0) (coe v1) (coe v2) (coe v9) (coe v5)
+                           d_depth'45'seg_552 (coe v0) (coe v1) (coe v2) (coe v9) (coe v5)
                            (coe
                               du_insert_192 (coe v2)
                               (coe
-                                 C_d'45'busy_510 (coe MAlonzo.Code.Agda.Builtin.Bool.C_false_8))
+                                 C_d'45'busy_522 (coe MAlonzo.Code.Agda.Builtin.Bool.C_false_8))
                               (coe v3))
                     _ -> MAlonzo.RTE.mazUnreachableError
              _ -> MAlonzo.RTE.mazUnreachableError
@@ -919,74 +934,74 @@ d_from_574 v0 v1 v2 v3 v4
              (coe v3)
       _ -> MAlonzo.RTE.mazUnreachableError
 -- Once.CCC.Codegen.StackDepthTable._.fin
-d_fin_598 ::
+d_fin_610 ::
   Integer ->
-  T_Ctx_514 ->
+  T_Ctx_526 ->
   [Integer] ->
   MAlonzo.Code.Once.CCC.Label.T_EntryId_22 ->
-  MAlonzo.Code.Once.CCC.Codegen.StackDepth.T_Owner_46 ->
+  MAlonzo.Code.Once.CCC.Codegen.StackDepth.T_Owner_122 ->
   Integer ->
-  [T_Op_318] ->
+  [T_Op_320] ->
   T_Map_62 ->
   MAlonzo.Code.Agda.Builtin.Sigma.T_Σ_14 ->
   MAlonzo.Code.Agda.Builtin.Sigma.T_Σ_14
-d_fin_598 ~v0 ~v1 v2 ~v3 ~v4 v5 ~v6 ~v7 v8 = du_fin_598 v2 v5 v8
-du_fin_598 ::
+d_fin_610 ~v0 ~v1 v2 ~v3 ~v4 v5 ~v6 ~v7 v8 = du_fin_610 v2 v5 v8
+du_fin_610 ::
   [Integer] ->
   Integer ->
   MAlonzo.Code.Agda.Builtin.Sigma.T_Σ_14 ->
   MAlonzo.Code.Agda.Builtin.Sigma.T_Σ_14
-du_fin_598 v0 v1 v2
+du_fin_610 v0 v1 v2
   = case coe v2 of
       MAlonzo.Code.Agda.Builtin.Sigma.C__'44'__32 v3 v4
         -> coe
-             du_done_612 (coe v0) (coe v1) (coe v3) (coe v4)
+             du_done_624 (coe v0) (coe v1) (coe v3) (coe v4)
              (coe du_lookup_218 (coe v4) (coe v0))
       _ -> MAlonzo.RTE.mazUnreachableError
 -- Once.CCC.Codegen.StackDepthTable._._.cut
-d_cut_608 ::
+d_cut_620 ::
   Integer ->
-  T_Ctx_514 ->
+  T_Ctx_526 ->
   [Integer] ->
   MAlonzo.Code.Once.CCC.Label.T_EntryId_22 ->
-  MAlonzo.Code.Once.CCC.Codegen.StackDepth.T_Owner_46 ->
+  MAlonzo.Code.Once.CCC.Codegen.StackDepth.T_Owner_122 ->
   Integer ->
-  [T_Op_318] ->
-  T_Map_62 -> Integer -> T_Map_62 -> Maybe T_DSt_508 -> Bool
-d_cut_608 ~v0 ~v1 ~v2 ~v3 ~v4 ~v5 ~v6 ~v7 ~v8 ~v9 v10
-  = du_cut_608 v10
-du_cut_608 :: Maybe T_DSt_508 -> Bool
-du_cut_608 v0
+  [T_Op_320] ->
+  T_Map_62 -> Integer -> T_Map_62 -> Maybe T_DSt_520 -> Bool
+d_cut_620 ~v0 ~v1 ~v2 ~v3 ~v4 ~v5 ~v6 ~v7 ~v8 ~v9 v10
+  = du_cut_620 v10
+du_cut_620 :: Maybe T_DSt_520 -> Bool
+du_cut_620 v0
   = let v1 = coe MAlonzo.Code.Agda.Builtin.Bool.C_false_8 in
     coe
       (case coe v0 of
          MAlonzo.Code.Agda.Builtin.Maybe.C_just_16 v2
            -> case coe v2 of
-                C_d'45'busy_510 v3 -> coe v3
+                C_d'45'busy_522 v3 -> coe v3
                 _ -> coe v1
          _ -> coe v1)
 -- Once.CCC.Codegen.StackDepthTable._._.done
-d_done_612 ::
+d_done_624 ::
   Integer ->
-  T_Ctx_514 ->
+  T_Ctx_526 ->
   [Integer] ->
   MAlonzo.Code.Once.CCC.Label.T_EntryId_22 ->
-  MAlonzo.Code.Once.CCC.Codegen.StackDepth.T_Owner_46 ->
+  MAlonzo.Code.Once.CCC.Codegen.StackDepth.T_Owner_122 ->
   Integer ->
-  [T_Op_318] ->
+  [T_Op_320] ->
   T_Map_62 ->
   Integer ->
   T_Map_62 ->
-  Maybe T_DSt_508 -> MAlonzo.Code.Agda.Builtin.Sigma.T_Σ_14
-d_done_612 ~v0 ~v1 v2 ~v3 ~v4 v5 ~v6 ~v7 v8 v9 v10
-  = du_done_612 v2 v5 v8 v9 v10
-du_done_612 ::
+  Maybe T_DSt_520 -> MAlonzo.Code.Agda.Builtin.Sigma.T_Σ_14
+d_done_624 ~v0 ~v1 v2 ~v3 ~v4 v5 ~v6 ~v7 v8 v9 v10
+  = du_done_624 v2 v5 v8 v9 v10
+du_done_624 ::
   [Integer] ->
   Integer ->
   Integer ->
   T_Map_62 ->
-  Maybe T_DSt_508 -> MAlonzo.Code.Agda.Builtin.Sigma.T_Σ_14
-du_done_612 v0 v1 v2 v3 v4
+  Maybe T_DSt_520 -> MAlonzo.Code.Agda.Builtin.Sigma.T_Σ_14
+du_done_624 v0 v1 v2 v3 v4
   = coe
       MAlonzo.Code.Agda.Builtin.Sigma.C__'44'__32
       (coe
@@ -994,10 +1009,10 @@ du_done_612 v0 v1 v2 v3 v4
          (coe
             MAlonzo.Code.Data.Bool.Base.d__'8743'__24
             (coe
-               MAlonzo.Code.Data.Bool.Base.d_not_22 (coe du_cut_608 (coe v4)))
+               MAlonzo.Code.Data.Bool.Base.d_not_22 (coe du_cut_620 (coe v4)))
             (coe
                MAlonzo.Code.Data.Nat.Base.d__'8804''7495'__14
-               (coe addInt (coe v1) (coe v2)) (coe d_d'45'max_506)))
+               (coe addInt (coe v1) (coe v2)) (coe d_d'45'max_518)))
          (coe
             MAlonzo.Code.Agda.Builtin.Maybe.C_just_16
             (coe addInt (coe v1) (coe v2)))
@@ -1005,64 +1020,64 @@ du_done_612 v0 v1 v2 v3 v4
       (coe
          du_insert_192 (coe v0)
          (coe
-            C_d'45'fin_512
+            C_d'45'fin_524
             (coe
                C_row_262
                (coe
                   MAlonzo.Code.Data.Bool.Base.d__'8743'__24
                   (coe
-                     MAlonzo.Code.Data.Bool.Base.d_not_22 (coe du_cut_608 (coe v4)))
+                     MAlonzo.Code.Data.Bool.Base.d_not_22 (coe du_cut_620 (coe v4)))
                   (coe
                      MAlonzo.Code.Data.Nat.Base.d__'8804''7495'__14
-                     (coe addInt (coe v1) (coe v2)) (coe d_d'45'max_506)))
+                     (coe addInt (coe v1) (coe v2)) (coe d_d'45'max_518)))
                (coe v2) (coe v1)))
          (coe v3))
 -- Once.CCC.Codegen.StackDepthTable._.rest
-d_rest_646 ::
+d_rest_658 ::
   Integer ->
-  T_Ctx_514 ->
+  T_Ctx_526 ->
   Bool ->
   MAlonzo.Code.Once.CCC.Label.T_EntryId_22 ->
-  T_Op_318 ->
-  [T_Op_318] ->
+  T_Op_320 ->
+  [T_Op_320] ->
   T_Map_62 ->
   Integer -> T_Map_62 -> MAlonzo.Code.Agda.Builtin.Sigma.T_Σ_14
-d_rest_646 v0 v1 v2 v3 ~v4 v5 ~v6 v7 v8
-  = du_rest_646 v0 v1 v2 v3 v5 v7 v8
-du_rest_646 ::
+d_rest_658 v0 v1 v2 v3 ~v4 v5 ~v6 v7 v8
+  = du_rest_658 v0 v1 v2 v3 v5 v7 v8
+du_rest_658 ::
   Integer ->
-  T_Ctx_514 ->
+  T_Ctx_526 ->
   Bool ->
   MAlonzo.Code.Once.CCC.Label.T_EntryId_22 ->
-  [T_Op_318] ->
+  [T_Op_320] ->
   Integer -> T_Map_62 -> MAlonzo.Code.Agda.Builtin.Sigma.T_Σ_14
-du_rest_646 v0 v1 v2 v3 v4 v5 v6
+du_rest_658 v0 v1 v2 v3 v4 v5 v6
   = coe
-      du_add_656 (coe v5)
+      du_add_668 (coe v5)
       (coe
-         d_depth'45'ops_542 (coe v0) (coe v1) (coe v2) (coe v3) (coe v4)
+         d_depth'45'ops_554 (coe v0) (coe v1) (coe v2) (coe v3) (coe v4)
          (coe v6))
 -- Once.CCC.Codegen.StackDepthTable._._.add
-d_add_656 ::
+d_add_668 ::
   Integer ->
-  T_Ctx_514 ->
+  T_Ctx_526 ->
   Bool ->
   MAlonzo.Code.Once.CCC.Label.T_EntryId_22 ->
-  T_Op_318 ->
-  [T_Op_318] ->
+  T_Op_320 ->
+  [T_Op_320] ->
   T_Map_62 ->
   Integer ->
   T_Map_62 ->
   Integer ->
   MAlonzo.Code.Agda.Builtin.Sigma.T_Σ_14 ->
   MAlonzo.Code.Agda.Builtin.Sigma.T_Σ_14
-d_add_656 ~v0 ~v1 ~v2 ~v3 ~v4 ~v5 ~v6 ~v7 ~v8 v9 v10
-  = du_add_656 v9 v10
-du_add_656 ::
+d_add_668 ~v0 ~v1 ~v2 ~v3 ~v4 ~v5 ~v6 ~v7 ~v8 v9 v10
+  = du_add_668 v9 v10
+du_add_668 ::
   Integer ->
   MAlonzo.Code.Agda.Builtin.Sigma.T_Σ_14 ->
   MAlonzo.Code.Agda.Builtin.Sigma.T_Σ_14
-du_add_656 v0 v1
+du_add_668 v0 v1
   = case coe v1 of
       MAlonzo.Code.Agda.Builtin.Sigma.C__'44'__32 v2 v3
         -> coe
@@ -1071,93 +1086,93 @@ du_add_656 v0 v1
              (coe v3)
       _ -> MAlonzo.RTE.mazUnreachableError
 -- Once.CCC.Codegen.StackDepthTable._.one
-d_one_664 ::
+d_one_676 ::
   Integer ->
-  T_Ctx_514 ->
+  T_Ctx_526 ->
   Bool ->
   MAlonzo.Code.Once.CCC.Label.T_EntryId_22 ->
-  T_Op_318 ->
-  [T_Op_318] ->
-  T_Map_62 -> T_Op_318 -> MAlonzo.Code.Agda.Builtin.Sigma.T_Σ_14
-d_one_664 v0 v1 v2 v3 ~v4 v5 v6 v7
-  = du_one_664 v0 v1 v2 v3 v5 v6 v7
-du_one_664 ::
+  T_Op_320 ->
+  [T_Op_320] ->
+  T_Map_62 -> T_Op_320 -> MAlonzo.Code.Agda.Builtin.Sigma.T_Σ_14
+d_one_676 v0 v1 v2 v3 ~v4 v5 v6 v7
+  = du_one_676 v0 v1 v2 v3 v5 v6 v7
+du_one_676 ::
   Integer ->
-  T_Ctx_514 ->
+  T_Ctx_526 ->
   Bool ->
   MAlonzo.Code.Once.CCC.Label.T_EntryId_22 ->
-  [T_Op_318] ->
-  T_Map_62 -> T_Op_318 -> MAlonzo.Code.Agda.Builtin.Sigma.T_Σ_14
-du_one_664 v0 v1 v2 v3 v4 v5 v6
+  [T_Op_320] ->
+  T_Map_62 -> T_Op_320 -> MAlonzo.Code.Agda.Builtin.Sigma.T_Σ_14
+du_one_676 v0 v1 v2 v3 v4 v5 v6
   = case coe v6 of
-      C_op'45'call_320 v7 v8
+      C_op'45'call_322 v7 v8
         -> coe
              MAlonzo.Code.Data.Bool.Base.du_if_then_else__44
              (coe
                 MAlonzo.Code.Once.CCC.Label.d__'8801''7495''7473'__136 (coe v8)
                 (coe v3))
              (coe
-                du_rest_646 (coe v0) (coe v1) (coe v2) (coe v3) (coe v4)
+                du_rest_658 (coe v0) (coe v1) (coe v2) (coe v3) (coe v4)
                 (coe (0 :: Integer)) (coe v5))
              (coe
-                du_call_676 (coe v0) (coe v1) (coe v2) (coe v3) (coe v4)
-                (coe d_depth_538 (coe v0) (coe v1) (coe v7) (coe v5)))
-      C_op'45'clo_322
+                du_call_688 (coe v0) (coe v1) (coe v2) (coe v3) (coe v4)
+                (coe d_depth_550 (coe v0) (coe v1) (coe v7) (coe v5)))
+      C_op'45'clo_324
         -> coe
-             du_rest_646 (coe v0) (coe v1) (coe v2) (coe v3) (coe v4)
+             du_rest_658 (coe v0) (coe v1) (coe v2) (coe v3) (coe v4)
              (coe
                 MAlonzo.Code.Data.Bool.Base.du_if_then_else__44 (coe v2)
                 (coe (0 :: Integer))
-                (coe addInt (coe (1 :: Integer)) (coe d_c'45'cd_524 (coe v1))))
+                (coe addInt (coe (1 :: Integer)) (coe d_c'45'cd_536 (coe v1))))
              (coe v5)
-      C_op'45'sig_324 v7
+      C_op'45'sig_326 v7
         -> coe
-             du_rest_646 (coe v0) (coe v1) (coe v2) (coe v3) (coe v4) (coe v7)
+             du_rest_658 (coe v0) (coe v1) (coe v2) (coe v3) (coe v4) (coe v7)
              (coe v5)
       _ -> MAlonzo.RTE.mazUnreachableError
 -- Once.CCC.Codegen.StackDepthTable._._.call
-d_call_676 ::
+d_call_688 ::
   Integer ->
-  T_Ctx_514 ->
+  T_Ctx_526 ->
   Bool ->
   MAlonzo.Code.Once.CCC.Label.T_EntryId_22 ->
-  T_Op_318 ->
-  [T_Op_318] ->
+  T_Op_320 ->
+  [T_Op_320] ->
   T_Map_62 ->
   [Integer] ->
   MAlonzo.Code.Once.CCC.Label.T_EntryId_22 ->
   MAlonzo.Code.Agda.Builtin.Sigma.T_Σ_14 ->
   MAlonzo.Code.Agda.Builtin.Sigma.T_Σ_14
-d_call_676 v0 v1 v2 v3 ~v4 v5 ~v6 ~v7 ~v8 v9
-  = du_call_676 v0 v1 v2 v3 v5 v9
-du_call_676 ::
+d_call_688 v0 v1 v2 v3 ~v4 v5 ~v6 ~v7 ~v8 v9
+  = du_call_688 v0 v1 v2 v3 v5 v9
+du_call_688 ::
   Integer ->
-  T_Ctx_514 ->
+  T_Ctx_526 ->
   Bool ->
   MAlonzo.Code.Once.CCC.Label.T_EntryId_22 ->
-  [T_Op_318] ->
+  [T_Op_320] ->
   MAlonzo.Code.Agda.Builtin.Sigma.T_Σ_14 ->
   MAlonzo.Code.Agda.Builtin.Sigma.T_Σ_14
-du_call_676 v0 v1 v2 v3 v4 v5
+du_call_688 v0 v1 v2 v3 v4 v5
   = case coe v5 of
       MAlonzo.Code.Agda.Builtin.Sigma.C__'44'__32 v6 v7
         -> case coe v6 of
              MAlonzo.Code.Agda.Builtin.Maybe.C_just_16 v8
                -> coe
-                    du_rest_646 (coe v0) (coe v1) (coe v2) (coe v3) (coe v4)
+                    du_rest_658 (coe v0) (coe v1) (coe v2) (coe v3) (coe v4)
                     (coe addInt (coe (1 :: Integer)) (coe v8)) (coe v7)
              MAlonzo.Code.Agda.Builtin.Maybe.C_nothing_18
                -> coe
-                    du_rest_646 (coe v0) (coe v1) (coe v2) (coe v3) (coe v4)
+                    du_rest_658 (coe v0) (coe v1) (coe v2) (coe v3) (coe v4)
                     (coe (0 :: Integer)) (coe v7)
              _ -> MAlonzo.RTE.mazUnreachableError
       _ -> MAlonzo.RTE.mazUnreachableError
 -- Once.CCC.Codegen.StackDepthTable.start-ops
-d_start'45'ops_684 ::
+d_start'45'ops_696 ::
   Integer ->
-  T_Ctx_514 ->
-  [T_Seg_326] -> T_Map_62 -> MAlonzo.Code.Agda.Builtin.Sigma.T_Σ_14
-d_start'45'ops_684 v0 v1 v2 v3
+  T_Ctx_526 ->
+  [T_Seg_328] -> T_Map_62 -> MAlonzo.Code.Agda.Builtin.Sigma.T_Σ_14
+d_start'45'ops_696 v0 v1 v2 v3
   = case coe v2 of
       []
         -> coe
@@ -1165,16 +1180,16 @@ d_start'45'ops_684 v0 v1 v2 v3
              (coe v3)
       (:) v4 v5
         -> case coe v4 of
-             C_seg_340 v6 v7 v8
+             C_seg_342 v6 v7 v8
                -> let v9
-                        = d_start'45'ops_684 (coe v0) (coe v1) (coe v5) (coe v3) in
+                        = d_start'45'ops_696 (coe v0) (coe v1) (coe v5) (coe v3) in
                   coe
                     (case coe v6 of
-                       MAlonzo.Code.Once.CCC.Codegen.StackDepth.C_o'45'start_48
+                       MAlonzo.Code.Once.CCC.Codegen.StackDepth.C_o'45'start_124
                          -> coe
-                              du_both_706 (coe v0) (coe v1) (coe v5)
+                              du_both_718 (coe v0) (coe v1) (coe v5)
                               (coe
-                                 d_depth'45'ops_542 (coe v0) (coe v1)
+                                 d_depth'45'ops_554 (coe v0) (coe v1)
                                  (coe MAlonzo.Code.Agda.Builtin.Bool.C_false_8)
                                  (coe
                                     MAlonzo.Code.Once.CCC.Label.C_e'45'fn_26
@@ -1186,47 +1201,47 @@ d_start'45'ops_684 v0 v1 v2 v3
              _ -> MAlonzo.RTE.mazUnreachableError
       _ -> MAlonzo.RTE.mazUnreachableError
 -- Once.CCC.Codegen.StackDepthTable._.both
-d_both_706 ::
+d_both_718 ::
   Integer ->
-  T_Ctx_514 ->
+  T_Ctx_526 ->
   Integer ->
-  [T_Op_318] ->
-  [T_Seg_326] ->
+  [T_Op_320] ->
+  [T_Seg_328] ->
   T_Map_62 ->
   MAlonzo.Code.Agda.Builtin.Sigma.T_Σ_14 ->
   MAlonzo.Code.Agda.Builtin.Sigma.T_Σ_14
-d_both_706 v0 v1 ~v2 ~v3 v4 ~v5 v6 = du_both_706 v0 v1 v4 v6
-du_both_706 ::
+d_both_718 v0 v1 ~v2 ~v3 v4 ~v5 v6 = du_both_718 v0 v1 v4 v6
+du_both_718 ::
   Integer ->
-  T_Ctx_514 ->
-  [T_Seg_326] ->
+  T_Ctx_526 ->
+  [T_Seg_328] ->
   MAlonzo.Code.Agda.Builtin.Sigma.T_Σ_14 ->
   MAlonzo.Code.Agda.Builtin.Sigma.T_Σ_14
-du_both_706 v0 v1 v2 v3
+du_both_718 v0 v1 v2 v3
   = case coe v3 of
       MAlonzo.Code.Agda.Builtin.Sigma.C__'44'__32 v4 v5
         -> coe
-             du_more_716 (coe v4)
-             (coe d_start'45'ops_684 (coe v0) (coe v1) (coe v2) (coe v5))
+             du_more_728 (coe v4)
+             (coe d_start'45'ops_696 (coe v0) (coe v1) (coe v2) (coe v5))
       _ -> MAlonzo.RTE.mazUnreachableError
 -- Once.CCC.Codegen.StackDepthTable._._.more
-d_more_716 ::
+d_more_728 ::
   Integer ->
-  T_Ctx_514 ->
+  T_Ctx_526 ->
   Integer ->
-  [T_Op_318] ->
-  [T_Seg_326] ->
+  [T_Op_320] ->
+  [T_Seg_328] ->
   T_Map_62 ->
   Integer ->
   T_Map_62 ->
   MAlonzo.Code.Agda.Builtin.Sigma.T_Σ_14 ->
   MAlonzo.Code.Agda.Builtin.Sigma.T_Σ_14
-d_more_716 ~v0 ~v1 ~v2 ~v3 ~v4 ~v5 v6 ~v7 v8 = du_more_716 v6 v8
-du_more_716 ::
+d_more_728 ~v0 ~v1 ~v2 ~v3 ~v4 ~v5 v6 ~v7 v8 = du_more_728 v6 v8
+du_more_728 ::
   Integer ->
   MAlonzo.Code.Agda.Builtin.Sigma.T_Σ_14 ->
   MAlonzo.Code.Agda.Builtin.Sigma.T_Σ_14
-du_more_716 v0 v1
+du_more_728 v0 v1
   = case coe v1 of
       MAlonzo.Code.Agda.Builtin.Sigma.C__'44'__32 v2 v3
         -> coe
@@ -1235,308 +1250,323 @@ du_more_716 v0 v1
              (coe v3)
       _ -> MAlonzo.RTE.mazUnreachableError
 -- Once.CCC.Codegen.StackDepthTable.all-entries
-d_all'45'entries_730 ::
-  Integer -> T_Ctx_514 -> Bool -> [T_Seg_326] -> T_Map_62 -> T_Map_62
-d_all'45'entries_730 v0 v1 v2 v3 v4
+d_all'45'entries_742 ::
+  Integer -> T_Ctx_526 -> Bool -> [T_Seg_328] -> T_Map_62 -> T_Map_62
+d_all'45'entries_742 v0 v1 v2 v3 v4
   = case coe v3 of
       [] -> coe v4
       (:) v5 v6
         -> coe
-             du_one_764 (coe v0) (coe v1) (coe v2) (coe v6) (coe v4)
-             (coe d_sg'45'own_334 (coe v5))
+             du_one_776 (coe v0) (coe v1) (coe v2) (coe v6) (coe v4)
+             (coe d_sg'45'own_336 (coe v5))
       _ -> MAlonzo.RTE.mazUnreachableError
 -- Once.CCC.Codegen.StackDepthTable._.visit
-d_visit_756 ::
+d_visit_768 ::
   Integer ->
-  T_Ctx_514 ->
+  T_Ctx_526 ->
   Bool ->
-  T_Seg_326 ->
-  [T_Seg_326] ->
+  T_Seg_328 ->
+  [T_Seg_328] ->
   T_Map_62 -> MAlonzo.Code.Once.CCC.Label.T_EntryId_22 -> T_Map_62
-d_visit_756 v0 v1 v2 ~v3 v4 v5 v6 = du_visit_756 v0 v1 v2 v4 v5 v6
-du_visit_756 ::
+d_visit_768 v0 v1 v2 ~v3 v4 v5 v6 = du_visit_768 v0 v1 v2 v4 v5 v6
+du_visit_768 ::
   Integer ->
-  T_Ctx_514 ->
+  T_Ctx_526 ->
   Bool ->
-  [T_Seg_326] ->
+  [T_Seg_328] ->
   T_Map_62 -> MAlonzo.Code.Once.CCC.Label.T_EntryId_22 -> T_Map_62
-du_visit_756 v0 v1 v2 v3 v4 v5
+du_visit_768 v0 v1 v2 v3 v4 v5
   = coe
-      d_all'45'entries_730 (coe v0) (coe v1) (coe v2) (coe v3)
+      d_all'45'entries_742 (coe v0) (coe v1) (coe v2) (coe v3)
       (coe
          MAlonzo.Code.Agda.Builtin.Sigma.d_snd_30
          (coe
-            d_depth_538 (coe addInt (coe (1 :: Integer)) (coe v0)) (coe v1)
+            d_depth_550 (coe addInt (coe (1 :: Integer)) (coe v0)) (coe v1)
             (coe d_enc'45'entry_36 (coe v5)) (coe v4)))
 -- Once.CCC.Codegen.StackDepthTable._.one
-d_one_764 ::
+d_one_776 ::
   Integer ->
-  T_Ctx_514 ->
+  T_Ctx_526 ->
   Bool ->
-  T_Seg_326 ->
-  [T_Seg_326] ->
+  T_Seg_328 ->
+  [T_Seg_328] ->
   T_Map_62 ->
-  MAlonzo.Code.Once.CCC.Codegen.StackDepth.T_Owner_46 -> T_Map_62
-d_one_764 v0 v1 v2 ~v3 v4 v5 v6 = du_one_764 v0 v1 v2 v4 v5 v6
-du_one_764 ::
+  MAlonzo.Code.Once.CCC.Codegen.StackDepth.T_Owner_122 -> T_Map_62
+d_one_776 v0 v1 v2 ~v3 v4 v5 v6 = du_one_776 v0 v1 v2 v4 v5 v6
+du_one_776 ::
   Integer ->
-  T_Ctx_514 ->
+  T_Ctx_526 ->
   Bool ->
-  [T_Seg_326] ->
+  [T_Seg_328] ->
   T_Map_62 ->
-  MAlonzo.Code.Once.CCC.Codegen.StackDepth.T_Owner_46 -> T_Map_62
-du_one_764 v0 v1 v2 v3 v4 v5
+  MAlonzo.Code.Once.CCC.Codegen.StackDepth.T_Owner_122 -> T_Map_62
+du_one_776 v0 v1 v2 v3 v4 v5
   = case coe v5 of
-      MAlonzo.Code.Once.CCC.Codegen.StackDepth.C_o'45'start_48
+      MAlonzo.Code.Once.CCC.Codegen.StackDepth.C_o'45'start_124
         -> coe
-             d_all'45'entries_730 (coe v0) (coe v1) (coe v2) (coe v3) (coe v4)
-      MAlonzo.Code.Once.CCC.Codegen.StackDepth.C_o'45'entry_50 v6
+             d_all'45'entries_742 (coe v0) (coe v1) (coe v2) (coe v3) (coe v4)
+      MAlonzo.Code.Once.CCC.Codegen.StackDepth.C_o'45'entry_126 v6
         -> case coe v6 of
              MAlonzo.Code.Once.CCC.Label.C_e'45'thunk_24 v7
                -> coe
-                    du_visit_756 (coe v0) (coe v1) (coe v2) (coe v3) (coe v4) (coe v6)
+                    du_visit_768 (coe v0) (coe v1) (coe v2) (coe v3) (coe v4) (coe v6)
              MAlonzo.Code.Once.CCC.Label.C_e'45'fn_26 v7
                -> coe
                     MAlonzo.Code.Data.Bool.Base.du_if_then_else__44 (coe v2)
                     (coe
-                       d_all'45'entries_730 (coe v0) (coe v1) (coe v2) (coe v3) (coe v4))
+                       d_all'45'entries_742 (coe v0) (coe v1) (coe v2) (coe v3) (coe v4))
                     (coe
-                       du_visit_756 (coe v0) (coe v1) (coe v2) (coe v3) (coe v4) (coe v6))
+                       du_visit_768 (coe v0) (coe v1) (coe v2) (coe v3) (coe v4) (coe v6))
              _ -> MAlonzo.RTE.mazUnreachableError
       _ -> MAlonzo.RTE.mazUnreachableError
 -- Once.CCC.Codegen.StackDepthTable.clo-max
-d_clo'45'max_770 :: [T_Seg_326] -> T_Map_62 -> Integer
-d_clo'45'max_770 v0 v1
+d_clo'45'max_782 :: [T_Seg_328] -> T_Map_62 -> Integer
+d_clo'45'max_782 v0 v1
   = case coe v0 of
       [] -> coe (0 :: Integer)
       (:) v2 v3
         -> case coe v2 of
-             C_seg_340 v4 v5 v6
-               -> let v7 = d_clo'45'max_770 (coe v3) (coe v1) in
+             C_seg_342 v4 v5 v6
+               -> let v7 = d_clo'45'max_782 (coe v3) (coe v1) in
                   coe
                     (case coe v4 of
-                       MAlonzo.Code.Once.CCC.Codegen.StackDepth.C_o'45'entry_50 v8
+                       MAlonzo.Code.Once.CCC.Codegen.StackDepth.C_o'45'entry_126 v8
                          -> case coe v8 of
                               MAlonzo.Code.Once.CCC.Label.C_e'45'thunk_24 v9
                                 -> coe
                                      MAlonzo.Code.Data.Nat.Base.d__'8852'__208
                                      (coe
-                                        du_at_784
+                                        du_at_796
                                         (coe
                                            du_lookup_218 (coe v1) (coe d_enc'45'entry_36 (coe v8))))
-                                     (coe d_clo'45'max_770 (coe v3) (coe v1))
+                                     (coe d_clo'45'max_782 (coe v3) (coe v1))
                               _ -> coe v7
                        _ -> coe v7)
              _ -> MAlonzo.RTE.mazUnreachableError
       _ -> MAlonzo.RTE.mazUnreachableError
 -- Once.CCC.Codegen.StackDepthTable._.at
-d_at_784 ::
+d_at_796 ::
   MAlonzo.Code.Once.CCC.Label.T_LabelId_6 ->
   Integer ->
-  [T_Op_318] -> [T_Seg_326] -> T_Map_62 -> Maybe T_DSt_508 -> Integer
-d_at_784 ~v0 ~v1 ~v2 ~v3 ~v4 v5 = du_at_784 v5
-du_at_784 :: Maybe T_DSt_508 -> Integer
-du_at_784 v0
+  [T_Op_320] -> [T_Seg_328] -> T_Map_62 -> Maybe T_DSt_520 -> Integer
+d_at_796 ~v0 ~v1 ~v2 ~v3 ~v4 v5 = du_at_796 v5
+du_at_796 :: Maybe T_DSt_520 -> Integer
+du_at_796 v0
   = let v1 = 0 :: Integer in
     coe
       (case coe v0 of
          MAlonzo.Code.Agda.Builtin.Maybe.C_just_16 v2
            -> case coe v2 of
-                C_d'45'fin_512 v3
+                C_d'45'fin_524 v3
                   -> case coe v3 of
                        C_row_262 v4 v5 v6 -> coe addInt (coe v5) (coe v6)
                        _ -> MAlonzo.RTE.mazUnreachableError
                 _ -> coe v1
          _ -> coe v1)
 -- Once.CCC.Codegen.StackDepthTable.rows-of
-d_rows'45'of_794 :: [T_Seg_326] -> T_Map_62 -> T_Map_62
-d_rows'45'of_794 v0 v1
+d_rows'45'of_806 :: [T_Seg_328] -> T_Map_62 -> T_Map_62
+d_rows'45'of_806 v0 v1
   = case coe v0 of
       [] -> coe C_tip_66
       (:) v2 v3
         -> case coe v2 of
-             C_seg_340 v4 v5 v6
+             C_seg_342 v4 v5 v6
                -> case coe v4 of
-                    MAlonzo.Code.Once.CCC.Codegen.StackDepth.C_o'45'start_48
-                      -> coe d_rows'45'of_794 (coe v3) (coe v1)
-                    MAlonzo.Code.Once.CCC.Codegen.StackDepth.C_o'45'entry_50 v7
+                    MAlonzo.Code.Once.CCC.Codegen.StackDepth.C_o'45'start_124
+                      -> coe d_rows'45'of_806 (coe v3) (coe v1)
+                    MAlonzo.Code.Once.CCC.Codegen.StackDepth.C_o'45'entry_126 v7
                       -> coe
-                           du_at_808 (coe v7) (coe v3) (coe v1)
+                           du_at_820 (coe v7) (coe v3) (coe v1)
                            (coe du_lookup_218 (coe v1) (coe d_enc'45'entry_36 (coe v7)))
                     _ -> MAlonzo.RTE.mazUnreachableError
              _ -> MAlonzo.RTE.mazUnreachableError
       _ -> MAlonzo.RTE.mazUnreachableError
 -- Once.CCC.Codegen.StackDepthTable._.at
-d_at_808 ::
+d_at_820 ::
   MAlonzo.Code.Once.CCC.Label.T_EntryId_22 ->
   Integer ->
-  [T_Op_318] ->
-  [T_Seg_326] -> T_Map_62 -> Maybe T_DSt_508 -> T_Map_62
-d_at_808 v0 ~v1 ~v2 v3 v4 v5 = du_at_808 v0 v3 v4 v5
-du_at_808 ::
+  [T_Op_320] ->
+  [T_Seg_328] -> T_Map_62 -> Maybe T_DSt_520 -> T_Map_62
+d_at_820 v0 ~v1 ~v2 v3 v4 v5 = du_at_820 v0 v3 v4 v5
+du_at_820 ::
   MAlonzo.Code.Once.CCC.Label.T_EntryId_22 ->
-  [T_Seg_326] -> T_Map_62 -> Maybe T_DSt_508 -> T_Map_62
-du_at_808 v0 v1 v2 v3
-  = let v4 = d_rows'45'of_794 (coe v1) (coe v2) in
+  [T_Seg_328] -> T_Map_62 -> Maybe T_DSt_520 -> T_Map_62
+du_at_820 v0 v1 v2 v3
+  = let v4 = d_rows'45'of_806 (coe v1) (coe v2) in
     coe
       (case coe v3 of
          MAlonzo.Code.Agda.Builtin.Maybe.C_just_16 v5
            -> case coe v5 of
-                C_d'45'fin_512 v6
+                C_d'45'fin_524 v6
                   -> coe
                        du_insert_192 (coe d_enc'45'entry_36 (coe v0)) (coe v6)
-                       (coe d_rows'45'of_794 (coe v1) (coe v2))
+                       (coe d_rows'45'of_806 (coe v1) (coe v2))
                 _ -> coe v4
          _ -> coe v4)
 -- Once.CCC.Codegen.StackDepthTable.labels
-d_labels_816 ::
-  [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3462] ->
+d_labels_828 ::
+  [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3468] ->
   T_Map_62
-d_labels_816 v0
+d_labels_828 v0
   = coe
-      du_go_824
-      (coe MAlonzo.Code.Once.CCC.Codegen.StackDepth.C_o'45'start_48)
+      du_go_836
+      (coe MAlonzo.Code.Once.CCC.Codegen.StackDepth.C_o'45'start_124)
       (coe v0) (coe C_tip_66)
 -- Once.CCC.Codegen.StackDepthTable._.go
-d_go_824 ::
-  [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3462] ->
-  MAlonzo.Code.Once.CCC.Codegen.StackDepth.T_Owner_46 ->
-  [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3462] ->
+d_go_836 ::
+  [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3468] ->
+  MAlonzo.Code.Once.CCC.Codegen.StackDepth.T_Owner_122 ->
+  [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3468] ->
   T_Map_62 -> T_Map_62
-d_go_824 ~v0 v1 v2 v3 = du_go_824 v1 v2 v3
-du_go_824 ::
-  MAlonzo.Code.Once.CCC.Codegen.StackDepth.T_Owner_46 ->
-  [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3462] ->
+d_go_836 ~v0 v1 v2 v3 = du_go_836 v1 v2 v3
+du_go_836 ::
+  MAlonzo.Code.Once.CCC.Codegen.StackDepth.T_Owner_122 ->
+  [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3468] ->
   T_Map_62 -> T_Map_62
-du_go_824 v0 v1 v2
+du_go_836 v0 v1 v2
   = case coe v1 of
       [] -> coe v2
       (:) v3 v4
         -> coe
-             du_go_824
+             du_go_836
              (coe
-                MAlonzo.Code.Once.CCC.Codegen.StackDepth.d_own_150 (coe v0)
+                MAlonzo.Code.Once.CCC.Codegen.StackDepth.d_own_226 (coe v0)
                 (coe v3))
              (coe v4)
              (coe
-                du_add_842 (coe v0) (coe v3) (coe v2)
-                (coe MAlonzo.Code.Once.CCC.Codegen.StackDepth.d_kind_120 (coe v3)))
+                du_add_854 (coe v0) (coe v3) (coe v2)
+                (coe MAlonzo.Code.Once.CCC.Codegen.StackDepth.d_kind_196 (coe v3)))
       _ -> MAlonzo.RTE.mazUnreachableError
 -- Once.CCC.Codegen.StackDepthTable._._.add
-d_add_842 ::
-  [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3462] ->
-  MAlonzo.Code.Once.CCC.Codegen.StackDepth.T_Owner_46 ->
-  MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3462 ->
-  [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3462] ->
+d_add_854 ::
+  [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3468] ->
+  MAlonzo.Code.Once.CCC.Codegen.StackDepth.T_Owner_122 ->
+  MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3468 ->
+  [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3468] ->
   T_Map_62 ->
-  MAlonzo.Code.Once.CCC.Codegen.StackDepth.T_Kind_70 -> T_Map_62
-d_add_842 ~v0 v1 v2 ~v3 v4 v5 = du_add_842 v1 v2 v4 v5
-du_add_842 ::
-  MAlonzo.Code.Once.CCC.Codegen.StackDepth.T_Owner_46 ->
-  MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3462 ->
+  MAlonzo.Code.Once.CCC.Codegen.StackDepth.T_Kind_146 -> T_Map_62
+d_add_854 ~v0 v1 v2 ~v3 v4 v5 = du_add_854 v1 v2 v4 v5
+du_add_854 ::
+  MAlonzo.Code.Once.CCC.Codegen.StackDepth.T_Owner_122 ->
+  MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3468 ->
   T_Map_62 ->
-  MAlonzo.Code.Once.CCC.Codegen.StackDepth.T_Kind_70 -> T_Map_62
-du_add_842 v0 v1 v2 v3
+  MAlonzo.Code.Once.CCC.Codegen.StackDepth.T_Kind_146 -> T_Map_62
+du_add_854 v0 v1 v2 v3
   = case coe v3 of
-      MAlonzo.Code.Once.CCC.Codegen.StackDepth.C_k'45'label_80 v4
+      MAlonzo.Code.Once.CCC.Codegen.StackDepth.C_k'45'label_156 v4
         -> coe
              du_insert_192 (coe d_enc'45'label_28 (coe v4))
              (coe
-                MAlonzo.Code.Once.CCC.Codegen.StackDepth.d_own_150 (coe v0)
+                MAlonzo.Code.Once.CCC.Codegen.StackDepth.d_own_226 (coe v0)
                 (coe v1))
              (coe v2)
       _ -> coe v2
 -- Once.CCC.Codegen.StackDepthTable.table
-d_table_846 ::
-  [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3462] ->
-  MAlonzo.Code.Once.CCC.Codegen.StackDepth.T_Depths_294
-d_table_846 v0
+d_table_858 ::
+  (MAlonzo.Code.Once.Spec.Name.T_CanonicalName_6 -> Integer) ->
+  [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3468] ->
+  MAlonzo.Code.Once.CCC.Codegen.StackDepth.T_Depths_370
+d_table_858 v0 v1
   = coe
-      d_finish_866 (coe v0)
+      d_finish_880 (coe v0) (coe v1)
       (coe
-         d_all'45'entries_730 (coe d_fuel_858 (coe v0))
+         d_all'45'entries_742 (coe d_fuel_872 (coe v0) (coe v1))
          (coe
-            C_ctx_528 (coe d_cr_860 (coe v0)) (coe d_cd_864 (coe v0))
-            (coe d_sm_856 (coe v0)))
+            C_ctx_540 (coe d_cr_874 (coe v0) (coe v1))
+            (coe d_cd_878 (coe v0) (coe v1)) (coe d_sm_870 (coe v0) (coe v1)))
          (coe MAlonzo.Code.Agda.Builtin.Bool.C_false_8)
-         (coe d_ss_854 (coe v0)) (coe d_m'8321'_862 (coe v0)))
+         (coe d_ss_868 (coe v0) (coe v1))
+         (coe d_m'8321'_876 (coe v0) (coe v1)))
 -- Once.CCC.Codegen.StackDepthTable._.ss
-d_ss_854 ::
-  [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3462] ->
-  [T_Seg_326]
-d_ss_854 v0 = coe d_segments_348 (coe v0)
+d_ss_868 ::
+  (MAlonzo.Code.Once.Spec.Name.T_CanonicalName_6 -> Integer) ->
+  [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3468] ->
+  [T_Seg_328]
+d_ss_868 v0 v1 = coe d_segments_358 (coe v0) (coe v1)
 -- Once.CCC.Codegen.StackDepthTable._.sm
-d_sm_856 ::
-  [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3462] ->
+d_sm_870 ::
+  (MAlonzo.Code.Once.Spec.Name.T_CanonicalName_6 -> Integer) ->
+  [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3468] ->
   T_Map_62
-d_sm_856 v0 = coe d_seg'45'map_398 (coe d_ss_854 (coe v0))
+d_sm_870 v0 v1
+  = coe d_seg'45'map_410 (coe d_ss_868 (coe v0) (coe v1))
 -- Once.CCC.Codegen.StackDepthTable._.fuel
-d_fuel_858 ::
-  [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3462] ->
+d_fuel_872 ::
+  (MAlonzo.Code.Once.Spec.Name.T_CanonicalName_6 -> Integer) ->
+  [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3468] ->
   Integer
-d_fuel_858 v0
+d_fuel_872 v0 v1
   = coe
       addInt (coe (1 :: Integer))
-      (coe MAlonzo.Code.Data.List.Base.du_length_268 (d_ss_854 (coe v0)))
+      (coe
+         MAlonzo.Code.Data.List.Base.du_length_268
+         (d_ss_868 (coe v0) (coe v1)))
 -- Once.CCC.Codegen.StackDepthTable._.cr
-d_cr_860 ::
-  [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3462] ->
+d_cr_874 ::
+  (MAlonzo.Code.Once.Spec.Name.T_CanonicalName_6 -> Integer) ->
+  [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3468] ->
   T_Map_62
-d_cr_860 v0
+d_cr_874 v0 v1
   = coe
-      d_marks_480 (coe d_fuel_858 (coe v0)) (coe d_sm_856 (coe v0))
-      (coe d_ss_854 (coe v0)) (coe C_tip_66)
+      d_marks_492 (coe d_fuel_872 (coe v0) (coe v1))
+      (coe d_sm_870 (coe v0) (coe v1)) (coe d_ss_868 (coe v0) (coe v1))
+      (coe C_tip_66)
 -- Once.CCC.Codegen.StackDepthTable._.m₁
-d_m'8321'_862 ::
-  [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3462] ->
+d_m'8321'_876 ::
+  (MAlonzo.Code.Once.Spec.Name.T_CanonicalName_6 -> Integer) ->
+  [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3468] ->
   T_Map_62
-d_m'8321'_862 v0
+d_m'8321'_876 v0 v1
   = coe
-      d_all'45'entries_730 (coe d_fuel_858 (coe v0))
+      d_all'45'entries_742 (coe d_fuel_872 (coe v0) (coe v1))
       (coe
-         C_ctx_528 (coe d_cr_860 (coe v0)) (coe (0 :: Integer))
-         (coe d_sm_856 (coe v0)))
+         C_ctx_540 (coe d_cr_874 (coe v0) (coe v1)) (coe (0 :: Integer))
+         (coe d_sm_870 (coe v0) (coe v1)))
       (coe MAlonzo.Code.Agda.Builtin.Bool.C_true_10)
-      (coe d_ss_854 (coe v0)) (coe C_tip_66)
+      (coe d_ss_868 (coe v0) (coe v1)) (coe C_tip_66)
 -- Once.CCC.Codegen.StackDepthTable._.cd
-d_cd_864 ::
-  [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3462] ->
+d_cd_878 ::
+  (MAlonzo.Code.Once.Spec.Name.T_CanonicalName_6 -> Integer) ->
+  [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3468] ->
   Integer
-d_cd_864 v0
+d_cd_878 v0 v1
   = coe
-      d_clo'45'max_770 (coe d_ss_854 (coe v0))
-      (coe d_m'8321'_862 (coe v0))
+      d_clo'45'max_782 (coe d_ss_868 (coe v0) (coe v1))
+      (coe d_m'8321'_876 (coe v0) (coe v1))
 -- Once.CCC.Codegen.StackDepthTable._.finish
-d_finish_866 ::
-  [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3462] ->
-  T_Map_62 -> MAlonzo.Code.Once.CCC.Codegen.StackDepth.T_Depths_294
-d_finish_866 v0 v1
+d_finish_880 ::
+  (MAlonzo.Code.Once.Spec.Name.T_CanonicalName_6 -> Integer) ->
+  [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3468] ->
+  T_Map_62 -> MAlonzo.Code.Once.CCC.Codegen.StackDepth.T_Depths_370
+d_finish_880 v0 v1 v2
   = coe
-      du_from_874 (coe v0)
+      du_from_888 (coe v0) (coe v1)
       (coe
-         d_start'45'ops_684 (coe d_fuel_858 (coe v0))
+         d_start'45'ops_696 (coe d_fuel_872 (coe v0) (coe v1))
          (coe
-            C_ctx_528 (coe d_cr_860 (coe v0)) (coe d_cd_864 (coe v0))
-            (coe d_sm_856 (coe v0)))
-         (coe d_ss_854 (coe v0)) (coe v1))
+            C_ctx_540 (coe d_cr_874 (coe v0) (coe v1))
+            (coe d_cd_878 (coe v0) (coe v1)) (coe d_sm_870 (coe v0) (coe v1)))
+         (coe d_ss_868 (coe v0) (coe v1)) (coe v2))
 -- Once.CCC.Codegen.StackDepthTable._._.from
-d_from_874 ::
-  [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3462] ->
+d_from_888 ::
+  (MAlonzo.Code.Once.Spec.Name.T_CanonicalName_6 -> Integer) ->
+  [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3468] ->
   T_Map_62 ->
   MAlonzo.Code.Agda.Builtin.Sigma.T_Σ_14 ->
-  MAlonzo.Code.Once.CCC.Codegen.StackDepth.T_Depths_294
-d_from_874 v0 ~v1 v2 = du_from_874 v0 v2
-du_from_874 ::
-  [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3462] ->
+  MAlonzo.Code.Once.CCC.Codegen.StackDepth.T_Depths_370
+d_from_888 v0 v1 ~v2 v3 = du_from_888 v0 v1 v3
+du_from_888 ::
+  (MAlonzo.Code.Once.Spec.Name.T_CanonicalName_6 -> Integer) ->
+  [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3468] ->
   MAlonzo.Code.Agda.Builtin.Sigma.T_Σ_14 ->
-  MAlonzo.Code.Once.CCC.Codegen.StackDepth.T_Depths_294
-du_from_874 v0 v1
-  = case coe v1 of
-      MAlonzo.Code.Agda.Builtin.Sigma.C__'44'__32 v2 v3
+  MAlonzo.Code.Once.CCC.Codegen.StackDepth.T_Depths_370
+du_from_888 v0 v1 v2
+  = case coe v2 of
+      MAlonzo.Code.Agda.Builtin.Sigma.C__'44'__32 v3 v4
         -> coe
-             d_toDepths_280
-             (coe d_rows'45'of_794 (coe d_ss_854 (coe v0)) (coe v3)) (coe v2)
-             (coe d_cr_860 (coe v0))
-             (coe d_clo'45'max_770 (coe d_ss_854 (coe v0)) (coe v3))
-             (coe d_labels_816 (coe v0))
+             d_toDepths_280 (coe v0)
+             (coe d_rows'45'of_806 (coe d_ss_868 (coe v0) (coe v1)) (coe v4))
+             (coe v3) (coe d_cr_874 (coe v0) (coe v1))
+             (coe d_clo'45'max_782 (coe d_ss_868 (coe v0) (coe v1)) (coe v4))
+             (coe d_labels_828 (coe v1))
       _ -> MAlonzo.RTE.mazUnreachableError

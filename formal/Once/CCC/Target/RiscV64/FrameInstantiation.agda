@@ -24,6 +24,7 @@ module Once.CCC.Target.RiscV64.FrameInstantiation where
 
 import Once.Target.RiscV64.PhysReg
 import Once.Target.GpOrder
+import Once.CCC.Codegen.StackDepth
 open import Data.Nat using (ℕ; zero; suc; _<_; _≤_; _≥_; _+_; _*_; s≤s; z≤n; _∸_)
 open import Data.Nat.Properties using (<⇒≢; <-trans; <-≤-trans; *-monoˡ-<; +-monoʳ-<; _≟_; <-irrefl; <-cmp; m≤n+m)
 open import Data.Product.Base using (_×_; _,_; proj₁; proj₂)
@@ -262,6 +263,7 @@ rv64-shift-below {_ , d′} (suc n) (inj₂ (refl , _))  = inj₁ (s≤s (m≤n+
 rv64-frame-semantics : Interp → FrameSemantics
 rv64-frame-semantics ι = record
   { fs-interp = ι
+  ; fs-rooms = Once.CCC.Codegen.StackDepth.default-rooms
   ; Frame = RV64Frame
   ; _≟F_ = _rv64-≟F_
   ; frame-base = rv64-frame-base

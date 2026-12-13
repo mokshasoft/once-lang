@@ -28,15 +28,16 @@ open import Data.Empty using (⊥; ⊥-elim)
 open import Data.List.Relation.Binary.Pointwise using (Pointwise; []; _∷_)
 open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; trans; cong; subst)
 open import Once.CCC.Label using (EntryId; e-fn; e-thunk)
-open import Once.CCC.FrameSemantics using (FrameSemantics)
+open import Once.CCC.FrameSemantics using (FrameSemantics; module FrameSemantics)
 open import Once.Type using (fits-int; fits-float)
 open import Once.CCC.Machine.SMCore
 open import Once.CCC.Machine.Footprint using (ctrl-of; FpView; fpView; fv-ctrl; fv-alloc; fv-free; fv-chain; fv-room; fv-other)
 open import Once.CCC.Machine.Flat using (module FlatMachine)
 open import Once.CCC.Machine.SMPrimitives using (module InstrPrimitives)
-open import Once.CCC.Codegen.RoomChecksFacts using (module NoFall)
 
 module Once.LinCore.Resources.StackBound {FS : FrameSemantics} where
+
+open import Once.CCC.Codegen.RoomChecksFacts (FrameSemantics.fs-rooms FS) using (module NoFall)
 
 open FlatMachine {FS}
 open FlatState using (floc; falloc; fpc; fret)

@@ -41,7 +41,6 @@ open import Once.IR using (Heap)
 open import Once.Parser.Module.Core using (Resolved)
 open import Once.Denotation.Program using (IRProgram; irProgram)
 open import Once.CCC.Machine.SMCore using (AbstractTrace; AbstractInstr; instr-load-const; RegOps)
-open import Once.CCC.Codegen.RoomChecks using (room-checks)
 open import Once.LinCore.Core.FlatTypes using (Base; int; float; Lit)
 open import Once.LinCore.Compile.Loader using (bw; ldConst)
 open import Once.Compile
@@ -57,6 +56,7 @@ open import Once.Compile.Source using (CompiledSrc; module CompiledSrc)
 open CompiledSrc using (csName; csType)
 import Once.LinCore.Bridge.Program.Build
 import Once.LinCore.Compile.ImageAndFile
+import Once.CCC.Codegen.StackDepth
 import Once.LinCore.Lower
 import Once.LinCore.Image.ArithBlocks
 import Once.LinCore.Image.Universe
@@ -72,7 +72,7 @@ import Once.LinCore.CoreOpt.Pipeline
 -- (`k`: the arch's general-purpose registers, D534)
 fileOf : (B : Backend) (a : Alloc) (inl : Bool) (fmt : TargetNum) (k : ℕ) → List CompiledSrc → ∀ {T : Type} → T <: EffUU → Backend.File B
 fileOf B a inl fmt k srcs pm =
-  Once.LinCore.Compile.ImageAndFile.fileAt fmt B a inl k (Once.LinCore.Bridge.Program.Build.srcOrder fmt srcs []) pm
+  Once.LinCore.Compile.ImageAndFile.fileAt fmt Once.CCC.Codegen.StackDepth.default-rooms B a inl k (Once.LinCore.Bridge.Program.Build.srcOrder fmt srcs []) pm
     (image-externs (Once.LinCore.Compile.ImageAndFile.imageAt fmt k (Once.LinCore.Bridge.Program.Build.srcOrder fmt srcs []) pm))
 
 -- the backend's file is the arch's (`Compile.FileOf`, what the CPU model decodes)
@@ -144,7 +144,7 @@ fileOfᵛ B a inl fmt k srcs pm = fileOfᵛ₁ B a inl fmt k (Once.LinCore.Bridg
   where
     -- (the sources' order, then the image, each computed once: B8)
     fileOfᵛ₂ : (B : Backend) (a : Alloc) (inl : Bool) (fmt : TargetNum) → List CompiledSrc → ∀ {T : Type} → T <: EffUU → AbstractTrace → Backend.File B
-    fileOfᵛ₂ B a inl fmt tl pm im = Once.LinCore.Compile.ImageAndFile.fileAtᵛ fmt B a inl tl pm im (image-externs im)
+    fileOfᵛ₂ B a inl fmt tl pm im = Once.LinCore.Compile.ImageAndFile.fileAtᵛ fmt Once.CCC.Codegen.StackDepth.default-rooms B a inl tl pm im (image-externs im)
 
     fileOfᵛ₁ : (B : Backend) (a : Alloc) (inl : Bool) (fmt : TargetNum) → ℕ → List CompiledSrc → ∀ {T : Type} → T <: EffUU → Backend.File B
     fileOfᵛ₁ B a inl fmt k tl pm = fileOfᵛ₂ B a inl fmt tl pm (Once.LinCore.Compile.ImageAndFile.imageAtV fmt (Backend.reg-ops B) k tl pm)

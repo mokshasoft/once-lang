@@ -374,7 +374,8 @@ module Code (C : Classes) (small : 3 + count C ≤ rec-size) (in-range : ∀ k �
 -- The room checks add checks only
 ------------------------------------------------------------------------
 
-open import Once.CCC.Codegen.RoomChecks using (room-checks; room-checks-def; checks; boundary?; stretch; pick; rsv-of)
+open import Once.CCC.Codegen.RoomChecks using (checks; boundary?; stretch; module Rooms)
+open import Once.Spec.Name using (CanonicalName)
 open import Once.CCC.Codegen.RoomReserve using (∈-reserve; ∈-reserve-back)
 open import Once.CCC.Codegen.StackDepth using (own; o-start)
 open import Data.List.Membership.Propositional using (_∈_)
@@ -394,10 +395,10 @@ checks-sig T o (i ∷ t) si (there m) = there (by (boundary? i) m)
     by false m′ = checks-sig T (own o i) t si m′
 
 -- (D491 stage 4: the pass also sets the start's reserve; a SigOp is no start)
-room-sig : ∀ t {A B} (si : SigOpInfo A B) → instr-sigop si ∈ room-checks t → instr-sigop si ∈ t
-room-sig t si m =
-  checks-sig (pick t) o-start t si
-    (∈-reserve-back (rsv-of t) (checks (pick t) o-start t) (λ _ _ ()) (subst (instr-sigop si ∈_) (room-checks-def t) m))
+room-sig : ∀ rooms t {A B} (si : SigOpInfo A B) → instr-sigop si ∈ Rooms.room-checks rooms t → instr-sigop si ∈ t
+room-sig rooms t si m =
+  checks-sig (Rooms.pick rooms t) o-start t si
+    (∈-reserve-back (Rooms.rsv-of rooms t) (checks (Rooms.pick rooms t) o-start t) (λ _ _ ()) (subst (instr-sigop si ∈_) (Rooms.room-checks-def rooms t) m))
 
 ∈-checks : ∀ T o t {i} → i ∈ t → i ∈ checks T o t
 ∈-checks T o (x ∷ t) (here e) = here e
@@ -407,5 +408,7 @@ room-sig t si m =
     by true  = there (∈-checks T (own o x) t m)
     by false = ∈-checks T (own o x) t m
 
-∈-room : ∀ t {i} → i ∈ t → (∀ b r → i ≡ instr-ctrl (c-start b r) → Data.Empty.⊥) → i ∈ room-checks t
-∈-room t m ns = subst (_ ∈_) (sym (room-checks-def t)) (∈-reserve (rsv-of t) (checks (pick t) o-start t) ns (∈-checks (pick t) o-start t m))
+∈-room : ∀ rooms t {i} → i ∈ t → (∀ b r → i ≡ instr-ctrl (c-start b r) → Data.Empty.⊥) → i ∈ Rooms.room-checks rooms t
+∈-room rooms t m ns =
+  subst (_ ∈_) (sym (Rooms.room-checks-def rooms t))
+    (∈-reserve (Rooms.rsv-of rooms t) (checks (Rooms.pick rooms t) o-start t) ns (∈-checks (Rooms.pick rooms t) o-start t m))

@@ -24,6 +24,7 @@ module Once.CCC.Target.X86-32.FrameInstantiation where
 
 import Once.Target.X86-32.PhysReg
 import Once.Target.GpOrder
+import Once.CCC.Codegen.StackDepth
 open import Data.Nat using (ℕ; zero; suc; _<_; _≤_; _≥_; _+_; _*_; s≤s; z≤n; _∸_)
 open import Data.Nat.Properties using (<⇒≢; <-trans; <-≤-trans; *-monoˡ-<; +-monoʳ-<; _≟_; <-irrefl; <-cmp; m≤n+m)
 open import Data.Product.Base using (_×_; _,_; proj₁; proj₂)
@@ -262,6 +263,7 @@ x86-32-shift-below {_ , d′} (suc n) (inj₂ (refl , _))  = inj₁ (s≤s (m≤
 x86-32-frame-semantics : Interp → FrameSemantics
 x86-32-frame-semantics ι = record
   { fs-interp = ι
+  ; fs-rooms = Once.CCC.Codegen.StackDepth.default-rooms
   ; Frame = X86-32Frame
   ; _≟F_ = _x86-32-≟F_
   ; frame-base = x86-32-frame-base

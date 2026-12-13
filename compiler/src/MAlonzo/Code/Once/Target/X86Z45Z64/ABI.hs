@@ -49,4 +49,4 @@ d_sysv'45'x86'45'64_8
                         MAlonzo.Code.Agda.Builtin.List.C__'8759'__22
                         (coe MAlonzo.Code.Once.Target.X86Z45Z64.PhysReg.C_r15_40)
                         (coe MAlonzo.Code.Agda.Builtin.List.C_'91''93'_16)))))))
-      (coe (64 :: Integer)) (coe (2 :: Integer))
+      (coe (1 :: Integer)) (coe (2 :: Integer))

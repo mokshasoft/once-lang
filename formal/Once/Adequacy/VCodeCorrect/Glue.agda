@@ -60,7 +60,7 @@ module _ {o} {B : Backend} (A : ArchSim o B) where
   FileTrᵛ : ∀ tbl ir → BridgedAt tbl ir → ℕ → Set
   FileTrᵛ tbl ir bf k =
     (a : Alloc) (inl : Bool) (ex : List String)
-    → ArchSim.run-file A (Once.LinCore.Compile.ImageAndFile.fileAtᵛ (fs-numerics (ArchSim.FS A)) B a inl (Once.LinCore.Bridge.Program.Build.Bridged.tl bf) (Once.LinCore.Bridge.Program.Build.Bridged.mpm bf)
+    → ArchSim.run-file A (Once.LinCore.Compile.ImageAndFile.fileAtᵛ (fs-numerics (ArchSim.FS A)) (FrameSemantics.fs-rooms (ArchSim.FS A)) B a inl (Once.LinCore.Bridge.Program.Build.Bridged.tl bf) (Once.LinCore.Bridge.Program.Build.Bridged.mpm bf)
                            (Once.LinCore.VCode.Apex.Image.imageV A tbl ir bf k) ex)
       ⊑ᵗ⟨ _≡_ ⟩ ⟦ just (irProgram tbl ir) ⟧IRᵗ (fs-numerics (ArchSim.FS A)) (FrameSemantics.fs-interp (ArchSim.FS A))
 
@@ -68,7 +68,7 @@ module _ {o} {B : Backend} (A : ArchSim o B) where
   FileWfᵛ : ∀ tbl ir → BridgedAt tbl ir → ℕ → Set
   FileWfᵛ tbl ir bf k =
     (a : Alloc) (inl : Bool)
-    → Backend.AsmWF B (Once.LinCore.Compile.ImageAndFile.fileAtᵛ (fs-numerics (ArchSim.FS A)) B a inl (Once.LinCore.Bridge.Program.Build.Bridged.tl bf) (Once.LinCore.Bridge.Program.Build.Bridged.mpm bf)
+    → Backend.AsmWF B (Once.LinCore.Compile.ImageAndFile.fileAtᵛ (fs-numerics (ArchSim.FS A)) (FrameSemantics.fs-rooms (ArchSim.FS A)) B a inl (Once.LinCore.Bridge.Program.Build.Bridged.tl bf) (Once.LinCore.Bridge.Program.Build.Bridged.mpm bf)
                         (Once.LinCore.VCode.Apex.Image.imageV A tbl ir bf k)
                         (image-externs (Once.LinCore.VCode.Apex.Image.imageV A tbl ir bf k)))
 

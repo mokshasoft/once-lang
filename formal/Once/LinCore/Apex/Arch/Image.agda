@@ -42,7 +42,7 @@ open import Once.Denotation.ProgramTrace using (⟦_⟧IRᵗ)
 open import Once.Denotation.Program using (IRFun; irProgram)
 open import Once.IR.Semantics.Trace using (module Interp)
 open import Once.CCC.FrameSemantics using (fs-numerics; fs-ffi; module FrameSemantics)
-open import Once.CCC.Codegen.RoomChecks using (room-checks; room-rest; room-checks-∷; rsv-of)
+open import Once.CCC.Codegen.RoomChecks using (module Rooms)
 open import Once.CCC.Machine.SMCore
   using (AbstractTrace; AbstractInstr; instr-ctrl; c-ret; c-start; start-stack-words; instr-call-closure; instr-sigop; instr-alloc-heap; instr-free-heap; SV-Ptr; SV-Code; module LocState; module AllocState)
 open import Once.CCC.Machine.Flat using (module FlatMachine)
@@ -70,11 +70,11 @@ module ML = Once.LinCore.Machine.Literals FS bw
 
 -- (`file-wf` at a room-checked image: the pass keeps its start first)
 wf-room : ∀ b rsv (t : AbstractTrace) (bs : List ArithBlock) (ex : List String)
-        → ImageWF (room-checks (instr-ctrl (c-start b rsv) ∷ t)) bs ex
-        → Backend.AsmWF B (Backend.file B (room-checks (instr-ctrl (c-start b rsv) ∷ t)) (file-table (Backend.payload B) bs) ex)
+        → ImageWF (Rooms.room-checks (FrameSemantics.fs-rooms FS) (instr-ctrl (c-start b rsv) ∷ t)) bs ex
+        → Backend.AsmWF B (Backend.file B (Rooms.room-checks (FrameSemantics.fs-rooms FS) (instr-ctrl (c-start b rsv) ∷ t)) (file-table (Backend.payload B) bs) ex)
 wf-room b rsv t bs ex w =
-  subst (λ p → Backend.AsmWF B (Backend.file B p (file-table (Backend.payload B) bs) ex)) (sym (room-checks-∷ _ t))
-        (file-wf b (rsv-of (instr-ctrl (c-start b rsv) ∷ t)) (room-rest _ t) bs ex (subst (λ p → ImageWF p bs ex) (room-checks-∷ _ t) w))
+  subst (λ p → Backend.AsmWF B (Backend.file B p (file-table (Backend.payload B) bs) ex)) (sym (Rooms.room-checks-∷ (FrameSemantics.fs-rooms FS) _ t))
+        (file-wf b (Rooms.rsv-of (FrameSemantics.fs-rooms FS) (instr-ctrl (c-start b rsv) ∷ t)) (Rooms.room-rest (FrameSemantics.fs-rooms FS) _ t) bs ex (subst (λ p → ImageWF p bs ex) (Rooms.room-checks-∷ (FrameSemantics.fs-rooms FS) _ t) w))
 
 -- a fetched instruction is a member, a member is fetched somewhere (both modes' tables: `Apex.Arch.Expansion`, `Apex.Arch.CallMode`)
 fetch-∈ : ∀ (xs : AbstractTrace) k {i} → fetch xs k ≡ just i → i ∈ xs
@@ -103,7 +103,7 @@ module Core (tbl : List IRFun) (ir : Once.IR.IR Once.IRTy.Unit Once.IRTy.Unit)
   image = LI.image
 
   P′ : AbstractTrace
-  P′ = room-checks image
+  P′ = Rooms.room-checks (FrameSemantics.fs-rooms FS) image
 
   -- ★ the file's table: the program's blocks (D464: `Image.ArithBlocks.imageBlocks`, as `Emit.blocksOf`)
   bs = Once.LinCore.Compile.ImageAndFile.blocksAt (fs-numerics FS) BF.tl BF.mpm

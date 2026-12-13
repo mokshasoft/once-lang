@@ -24,7 +24,6 @@ import Once.Spec.ABI.Conform as Conform
 open import Data.Nat.Base using (ℕ; _+_; _≤_)
 import Data.Nat.Properties
 open import Once.Spec.Name using (CanonicalName)
-open import Once.CCC.Codegen.StackDepth using (callee-window-words)
 import Once.Spec.Observation as Obs
 open import Once.Adequacy.SpecInterp using (toInterp)
 
@@ -37,7 +36,7 @@ module Once.Adequacy.ArchCorrectness.FlatCore.ExternalDeclared
   (cs : Conform.Callees Sg M κ tn) (conforms : Conform.Conforms Sg M κ tn J cs)
   -- each callee keeps within the words declared for its name, which the room the code keeps holds
   (needs : CanonicalName → ℕ) (within : Conform.Within Sg M κ tn cs needs)
-  (reserved : ∀ n → Convention.call-words κ + needs n ≤ callee-window-words)
+  (reserved : ∀ n → Convention.call-words κ + needs n ≤ FrameSemantics.fs-rooms FS n)
   where
 
 open import Data.Empty using (⊥-elim)
@@ -93,8 +92,8 @@ open Model model using (constantᵐ; valueᵐ)
 open Machine M using (State)
 open Call M κ tn using (Asks; F; Callee; module Callee)
 
--- ★ every declaration's callee fits the room the code keeps
-fits-of : ∀ h d (p : d ∈ Sg) → Convention.call-words κ + Callee.stack (callee-of cs h d p) ≤ callee-window-words
+-- ★ every declaration's callee fits the room the code keeps for its name
+fits-of : ∀ h d (p : d ∈ Sg) → Convention.call-words κ + Callee.stack (callee-of cs h d p) ≤ FrameSemantics.fs-rooms FS (Decl.name d)
 fits-of h (c ∶ S.constant b)    p = Data.Nat.Properties.≤-trans (Data.Nat.Properties.+-monoʳ-≤ (Convention.call-words κ) (Conform.Within.consts within p)) (reserved c)
 fits-of h (c ∶ S.value a q b)   p = Data.Nat.Properties.≤-trans (Data.Nat.Properties.+-monoʳ-≤ (Convention.call-words κ) (Conform.Within.funs within p)) (reserved c)
 fits-of h (c ∶ operation a q b) p = Data.Nat.Properties.≤-trans (Data.Nat.Properties.+-monoʳ-≤ (Convention.call-words κ) (Conform.Within.ops within h (op p))) (reserved c)
@@ -199,7 +198,7 @@ module _ {ls : LocState FS} {s₁ : State} where
                → Tr.pureHalf R.ι c X (ty b) x ≡ returns (fromB tn b v)
                → reached c ≡ just callee
                → (Asks _ b (Callee.stack callee) s₁ _ → Call.Post M κ tn b (Callee.stack callee) s₁ (λ _ → v) (Callee.run callee s₁))
-               → Convention.call-words κ + Callee.stack callee ≤ callee-window-words
+               → Convention.call-words κ + Callee.stack callee ≤ FrameSemantics.fs-rooms FS c
                → Meant ls s₁ b (mk-info' c ffiV bA cB) (reached c) x
     pure-meant {c} {X} {b} {bA} {cB} {x} {v} dec ne val found tr fit = record
       { meaning = λ _ → v

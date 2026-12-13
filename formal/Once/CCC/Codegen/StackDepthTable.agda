@@ -36,7 +36,7 @@ open import Once.CCC.Codegen.AllocExpand using (skip-label)
 open import Once.Spec.Name using (CanonicalName; canonical)
 open import Once.CCC.Codegen.StackDepth
   using (Owner; o-start; o-entry; own; Kind; kind; k-call; k-clo; k-sig; k-entry; k-label; k-jump; k-none
-        ; Depths; depths; cost; _≡ᵇᴼ_)
+        ; Depths; depths; cost; _≡ᵇᴼ_; words-of)
 
 ------------------------------------------------------------------------
 -- KEYS
@@ -144,13 +144,14 @@ maybe d f (just x) = f x
 
 -- the table a map of rows (and the start's depth, the closure bound, the labels) stands for
 -- (`cr`: the functions a closure body reaches)
-toDepths : Map Row → ℕ → Map Bool → ℕ → Map Owner → Depths
-toDepths m p₀ cr clo-d lm = depths
+toDepths : (CanonicalName → ℕ) → Map Row → ℕ → Map Bool → ℕ → Map Owner → Depths
+toDepths rooms m p₀ cr clo-d lm = depths
   (λ e → maybe true Row.r-bnd (lookup m (enc-entry e)))
   (λ e → maybe 0 (λ r → Row.r-frame r + Row.r-past r) (lookup m (enc-entry e)))
   (λ e → maybe 0 Row.r-past (lookup m (enc-entry e)))
   p₀ (marked cr) clo-d false
   (λ ℓ → maybe o-start (λ o → o) (lookup lm (enc-label ℓ)))
+  rooms
   where
     marked : Map Bool → Owner → Bool
     marked cr o-start     = false
@@ -172,15 +173,15 @@ record Seg : Set where
     sg-frame : ℕ
     sg-ops   : List Op
 
-op-of : Kind → Maybe Op
-op-of (k-call g) = just (op-call (enc-entry g) g)
-op-of k-clo      = just op-clo
-op-of (k-sig w)  = just (op-sig w)
+op-of : (CanonicalName → ℕ) → Kind → Maybe Op
+op-of rooms (k-call g) = just (op-call (enc-entry g) g)
+op-of rooms k-clo      = just op-clo
+op-of rooms (k-sig w)  = just (op-sig (words-of rooms w))
 {-# CATCHALL #-}
-op-of _          = nothing
+op-of rooms _          = nothing
 
-segments : AbstractTrace → List Seg
-segments t = go t o-start 0 [] []
+segments : (CanonicalName → ℕ) → AbstractTrace → List Seg
+segments rooms t = go t o-start 0 [] []
   where
     go : AbstractTrace → Owner → ℕ → List Op → List Seg → List Seg
     go []      o f ops done = seg o f ops ∷ done
@@ -196,7 +197,7 @@ segments t = go t o-start 0 [] []
         at (k-entry e fr) = go r o′ fr [] (seg o f ops ∷ done)
         at (k-label ℓ)    = if ℓ ≡ᵇᴵ skip-label then go r o-start 0 [] (seg o f ops ∷ done) else go r o f ops done
         {-# CATCHALL #-}
-        at k = go r o f (more (op-of k)) done
+        at k = go r o f (more (op-of rooms k)) done
 
 -- the entries' segments, by key
 seg-map : List Seg → Map Seg
@@ -359,10 +360,10 @@ labels t = go o-start t tip
         add _           = m
 
 -- THE CANDIDATE
-table : AbstractTrace → Depths
-table t = finish (all-entries fuel (ctx cr cd sm) false ss m₁)
+table : (CanonicalName → ℕ) → AbstractTrace → Depths
+table rooms t = finish (all-entries fuel (ctx cr cd sm) false ss m₁)
   where
-    ss   = segments t
+    ss   = segments rooms t
     sm   = seg-map ss
     fuel = suc (length ss)
     cr   = marks fuel sm ss tip
@@ -373,4 +374,4 @@ table t = finish (all-entries fuel (ctx cr cd sm) false ss m₁)
     finish : Map DSt → Depths
     finish m = from (start-ops fuel (ctx cr cd sm) ss m)
       where from : ℕ × Map DSt → Depths
-            from (p₀ , m′) = toDepths (rows-of ss m′) p₀ cr (clo-max ss m′) (labels t)
+            from (p₀ , m′) = toDepths rooms (rows-of ss m′) p₀ cr (clo-max ss m′) (labels t)

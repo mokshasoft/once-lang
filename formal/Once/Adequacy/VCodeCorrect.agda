@@ -79,6 +79,8 @@ import Once.IR
 import Once.IRTy
 import Once.LinCore.Bridge.Program.Build
 import Once.LinCore.Compile.ImageAndFile
+import Once.CCC.Codegen.StackDepth
+open import Once.Spec.Name using (CanonicalName)
 import Once.LinCore.Bridge.Program.Linked
 import Once.LinCore.Inline.Bridged
 open import Once.Adequacy.VCodeCorrect.Glue using (BridgedAt; FileTrᵛ; FileWfᵛ; ArchTr; ArchWf)
@@ -123,18 +125,25 @@ VCodeWf arch ι =
 module AtSim {B : Backend} (A : ArchSim entry-owner B) (k : ℕ) (a : Alloc) (inl all : Bool) where
 
   -- the arch's file at a bridge and an order of sources (the bridge's main), and its assembler's check
-  FileAt : ∀ {tbl ir} → BridgedAt A tbl ir → List CompiledSrc → Set
-  FileAt {tbl} {ir} bf tl =
-    ArchSim.run-file A (Once.LinCore.Compile.ImageAndFile.fileAtᵛ (fs-numerics (ArchSim.FS A)) B a inl tl (Once.LinCore.Bridge.Program.Build.Bridged.mpm bf)
+  -- (at rooms `r`: the arch's theorem is at its machine's, the driver's at the compiler's, `ArchSim.rooms-eq`)
+  FileAtR : (CanonicalName → ℕ) → ∀ {tbl ir} → BridgedAt A tbl ir → List CompiledSrc → Set
+  FileAtR r {tbl} {ir} bf tl =
+    ArchSim.run-file A (Once.LinCore.Compile.ImageAndFile.fileAtᵛ (fs-numerics (ArchSim.FS A)) r B a inl tl (Once.LinCore.Bridge.Program.Build.Bridged.mpm bf)
                           (Once.LinCore.Compile.ImageAndFile.imageAtV (fs-numerics (ArchSim.FS A)) (Backend.reg-ops B) k tl (Once.LinCore.Bridge.Program.Build.Bridged.mpm bf))
                           (image-externs (Once.LinCore.Compile.ImageAndFile.imageAtV (fs-numerics (ArchSim.FS A)) (Backend.reg-ops B) k tl (Once.LinCore.Bridge.Program.Build.Bridged.mpm bf))))
     ⊑ᵗ⟨ _≡_ ⟩ ⟦ just (irProgram tbl ir) ⟧IRᵗ (fs-numerics (ArchSim.FS A)) (FrameSemantics.fs-interp (ArchSim.FS A))
 
-  WfAt : ∀ {tbl ir} → BridgedAt A tbl ir → List CompiledSrc → Set
-  WfAt bf tl =
-    Backend.AsmWF B (Once.LinCore.Compile.ImageAndFile.fileAtᵛ (fs-numerics (ArchSim.FS A)) B a inl tl (Once.LinCore.Bridge.Program.Build.Bridged.mpm bf)
+  FileAt : ∀ {tbl ir} → BridgedAt A tbl ir → List CompiledSrc → Set
+  FileAt = FileAtR Once.CCC.Codegen.StackDepth.default-rooms
+
+  WfAtR : (CanonicalName → ℕ) → ∀ {tbl ir} → BridgedAt A tbl ir → List CompiledSrc → Set
+  WfAtR r bf tl =
+    Backend.AsmWF B (Once.LinCore.Compile.ImageAndFile.fileAtᵛ (fs-numerics (ArchSim.FS A)) r B a inl tl (Once.LinCore.Bridge.Program.Build.Bridged.mpm bf)
                        (Once.LinCore.Compile.ImageAndFile.imageAtV (fs-numerics (ArchSim.FS A)) (Backend.reg-ops B) k tl (Once.LinCore.Bridge.Program.Build.Bridged.mpm bf))
                        (image-externs (Once.LinCore.Compile.ImageAndFile.imageAtV (fs-numerics (ArchSim.FS A)) (Backend.reg-ops B) k tl (Once.LinCore.Bridge.Program.Build.Bridged.mpm bf))))
+
+  WfAt : ∀ {tbl ir} → BridgedAt A tbl ir → List CompiledSrc → Set
+  WfAt = WfAtR Once.CCC.Codegen.StackDepth.default-rooms
 
   -- (moved along an equal order, its ends given: never inferred by comparing two images, D700)
   moveAt : ∀ {tbl ir} (bf : BridgedAt A tbl ir) {u v : List CompiledSrc} → u ≡ v → FileAt bf u → FileAt bf v
@@ -152,7 +161,8 @@ module AtSim {B : Backend} (A : ArchSim entry-owner B) (k : ℕ) (a : Alloc) (in
         ⊑ᵗ⟨ _≡_ ⟩ ⟦ just (irProgram tbl ir) ⟧IRᵗ (fs-numerics (ArchSim.FS A)) (FrameSemantics.fs-interp (ArchSim.FS A))
   via bf srcs e t =
     moveAt bf {u = Once.LinCore.Bridge.Program.Build.Bridged.tl bf} {v = Once.LinCore.Bridge.Program.Build.srcOrder (fs-numerics (ArchSim.FS A)) (inlineDefs all srcs) []} e
-      (t a inl (image-externs (Once.LinCore.Compile.ImageAndFile.imageAtV (fs-numerics (ArchSim.FS A)) (Backend.reg-ops B) k (Once.LinCore.Bridge.Program.Build.Bridged.tl bf) (Once.LinCore.Bridge.Program.Build.Bridged.mpm bf))))
+      (subst (λ r → FileAtR r bf (Once.LinCore.Bridge.Program.Build.Bridged.tl bf)) (ArchSim.rooms-eq A)
+        (t a inl (image-externs (Once.LinCore.Compile.ImageAndFile.imageAtV (fs-numerics (ArchSim.FS A)) (Backend.reg-ops B) k (Once.LinCore.Bridge.Program.Build.Bridged.tl bf) (Once.LinCore.Bridge.Program.Build.Bridged.mpm bf)))))
 
   -- …and so is its assembler's check
   viaW : ∀ {tbl ir} (bf : BridgedAt A tbl ir) (srcs : List CompiledSrc)
@@ -160,7 +170,8 @@ module AtSim {B : Backend} (A : ArchSim entry-owner B) (k : ℕ) (a : Alloc) (in
        → FileWfᵛ A tbl ir bf k
        → Backend.AsmWF B (fileOfᵛ B a inl (fs-numerics (ArchSim.FS A)) k (inlineDefs all srcs) (Once.LinCore.Bridge.Program.Build.Bridged.mpm bf))
   viaW bf srcs e w =
-    moveWfAt bf {u = Once.LinCore.Bridge.Program.Build.Bridged.tl bf} {v = Once.LinCore.Bridge.Program.Build.srcOrder (fs-numerics (ArchSim.FS A)) (inlineDefs all srcs) []} e (w a inl)
+    moveWfAt bf {u = Once.LinCore.Bridge.Program.Build.Bridged.tl bf} {v = Once.LinCore.Bridge.Program.Build.srcOrder (fs-numerics (ArchSim.FS A)) (inlineDefs all srcs) []} e
+      (subst (λ r → WfAtR r bf (Once.LinCore.Bridge.Program.Build.Bridged.tl bf)) (ArchSim.rooms-eq A) (w a inl))
 
   -- the driver's file of sources at a main, against master's meaning of a program
   FileTrS : Resolved → Once.IR.IR Once.IRTy.Unit Once.IRTy.Unit → List CompiledSrc → (T : Type) → T <: EffUU → Set

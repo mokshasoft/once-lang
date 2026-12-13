@@ -85,18 +85,18 @@ module NewImageV (tbl : List IRFun) (ir : Once.IR.IR Once.IRTy.Unit Once.IRTy.Un
     -- ★★ THE FILE THE COMPILER WRITES FOR `--vcode` (`Emit.fileOfᵛ`: `Compile.ImageAndFile.fileAtᵛ` of its image),
     -- in either mode (`--inline-alloc`: `true`), runs with the program's trace
     file-atᵛ : (inl : Bool) (ex : List String) → N.Owed
-             → ArchSim.run-file A (Once.LinCore.Compile.ImageAndFile.fileAtᵛ (fs-numerics FS) B a inl N.BF.tl N.BF.mpm (imageV A tbl ir bf k) ex)
+             → ArchSim.run-file A (Once.LinCore.Compile.ImageAndFile.fileAtᵛ (fs-numerics FS) (FrameSemantics.fs-rooms FS) B a inl N.BF.tl N.BF.mpm (imageV A tbl ir bf k) ex)
                ⊑ᵗ⟨ _≡_ ⟩ ⟦ just (irProgram tbl ir) ⟧IRᵗ (fs-numerics FS) (FrameSemantics.fs-interp FS)
     file-atᵛ inl ex O =
       file-route A tbl ir bf k L a inl ex (λ F → ArchSim.run-file A F ⊑ᵗ⟨ _≡_ ⟩ ⟦ just (irProgram tbl ir) ⟧IRᵗ (fs-numerics FS) (FrameSemantics.fs-interp FS))
-        (subst (λ im → ArchSim.run-file A (Once.LinCore.Compile.ImageAndFile.fileOfImage (fs-numerics FS) B a inl im N.bs ex) ⊑ᵗ⟨ _≡_ ⟩ ⟦ just (irProgram tbl ir) ⟧IRᵗ (fs-numerics FS) (FrameSemantics.fs-interp FS))
+        (subst (λ im → ArchSim.run-file A (Once.LinCore.Compile.ImageAndFile.fileOfImage (fs-numerics FS) (FrameSemantics.fs-rooms FS) B a inl im N.bs ex) ⊑ᵗ⟨ _≡_ ⟩ ⟦ just (irProgram tbl ir) ⟧IRᵗ (fs-numerics FS) (FrameSemantics.fs-interp FS))
                (coreV-image tbl ir bf L) (NF.file-img a inl ex O))
 
     -- ★★ …and is what the assembler demands (its externs the image's)
     file-wf-atᵛ : (inl : Bool)
-                → Backend.AsmWF B (Once.LinCore.Compile.ImageAndFile.fileAtᵛ (fs-numerics FS) B a inl N.BF.tl N.BF.mpm (imageV A tbl ir bf k)
+                → Backend.AsmWF B (Once.LinCore.Compile.ImageAndFile.fileAtᵛ (fs-numerics FS) (FrameSemantics.fs-rooms FS) B a inl N.BF.tl N.BF.mpm (imageV A tbl ir bf k)
                                      (image-externs (imageV A tbl ir bf k)))
     file-wf-atᵛ inl =
       file-route-ex A tbl ir bf k L a inl image-externs (Backend.AsmWF B)
-        (subst (λ im → Backend.AsmWF B (Once.LinCore.Compile.ImageAndFile.fileOfImage (fs-numerics FS) B a inl im N.bs (image-externs im)))
+        (subst (λ im → Backend.AsmWF B (Once.LinCore.Compile.ImageAndFile.fileOfImage (fs-numerics FS) (FrameSemantics.fs-rooms FS) B a inl im N.bs (image-externs im)))
                (coreV-image tbl ir bf L) (NF.file-wf-img a inl))

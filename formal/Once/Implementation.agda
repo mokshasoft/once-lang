@@ -96,7 +96,7 @@ open import Once.IR using (Heap)
 open import Once.Spec.Type using (Type)
 open import Once.Spec.Sub using (_<:_)
 open import Once.CCC.FrameSemantics using (fs-numerics)
-open import Once.CCC.Codegen.RoomChecks using (room-checks)
+open import Once.CCC.Codegen.RoomChecks using (module Rooms)
 open import Once.Parser.Module.Core using (Resolved)
 open import Once.CompileSrc using (srcModule; mainOf)
 open import Once.LinCore.Compile.Driver using (Setting; setting; vcode; settingImage; settingCellCopies)
@@ -229,7 +229,7 @@ module Run (FS : FrameSemantics) (prog : AbstractTrace) where
 -- (`Backend.reg-ops`; the slot path reads none)
 EmittedImage : FrameSemantics → RegOps → Setting → (srcs : List CompiledSrc) → ∀ {T : Type} → T <: EffUU → AbstractTrace
 EmittedImage FS io s srcs pm =
-  room-checks (settingImage s (fs-numerics FS) io (FrameSemantics.fs-gp FS) srcs pm)
+  Rooms.room-checks (FrameSemantics.fs-rooms FS) (settingImage s (fs-numerics FS) io (FrameSemantics.fs-gp FS) srcs pm)
 
 -- ★ T4e: a claim over every setting is its cases, one field per path (a new path, a new field).
 -- D775: the slot lowering is no checked path (outside the proof, `Driver.assemblyFlags`), so no case

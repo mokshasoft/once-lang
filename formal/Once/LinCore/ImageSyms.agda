@@ -51,12 +51,12 @@ open import Once.LinCore.Core.FlatTypes using (Base)
 open import Once.Type using (FitsInReg)
 open import Once.Semantics.Machine using (LitPayload)
 open import Once.SigOp.Info using (SigOpInfo; sigop-owner; module SigOpInfo)
-open import Once.CCC.FrameSemantics using (FrameSemantics)
+open import Once.CCC.FrameSemantics using (FrameSemantics; module FrameSemantics)
 open import Once.CCC.Machine.SMCore
 open import Once.CCC.Machine.Flat using (module FlatMachine)
 open import Once.CCC.Label using (Label; once; callee; LabelId; EntryId; e-thunk; e-fn; labelSym)
-open import Once.CCC.Codegen.RoomChecks using (room-checks)
-open import Once.CCC.Codegen.RoomChecksFacts using (fold-room; All-fold-room)
+open import Once.CCC.Codegen.RoomChecks using (module Rooms)
+import Once.CCC.Codegen.RoomChecksFacts
 open import Once.CCC.Codegen.ImageSymbols using (instr-defs; instr-refs; adefs; arefs; entry-symbol; part-refs; stack-refs)
 open import Once.CCC.Codegen.ImageExterns using (image-externs; ext-in; ImageWF; image-externs-valid)
 open import Once.CCC.Codegen.LabelSeg using (once-label-of)
@@ -404,7 +404,7 @@ module Inv {FS : FrameSemantics} (bs : List ArithBlock) (b : ℕ) (t : AbstractT
 
     -- the file's parts: the room-checked image, its blocks, its externs
     P′ : AbstractTrace
-    P′ = room-checks image
+    P′ = Rooms.room-checks (FrameSemantics.fs-rooms FS) image
 
     D : List String
     D = entry-symbol ∷ alloc-record-symbol ∷ adefs P′ ++ block-syms bs
@@ -425,7 +425,7 @@ module Inv {FS : FrameSemantics} (bs : List ArithBlock) (b : ℕ) (t : AbstractT
     ----------------------------------------------------------------------
 
     adefs-eq : adefs P′ ≡ adefs image
-    adefs-eq = fold-room adefs (λ i xs → instr-defs i ++ xs) (λ _ _ → refl) (λ _ _ → refl) (λ _ _ _ _ → refl) image
+    adefs-eq = Once.CCC.Codegen.RoomChecksFacts.fold-room (FrameSemantics.fs-rooms FS) adefs (λ i xs → instr-defs i ++ xs) (λ _ _ → refl) (λ _ _ → refl) (λ _ _ _ _ → refl) image
 
     adefs-dst : AllPairs _≢_ (adefs image)
     adefs-dst = subst (AllPairs _≢_) (sym (adefs-labs image))
@@ -699,7 +699,7 @@ module Inv {FS : FrameSemantics} (bs : List ArithBlock) (b : ℕ) (t : AbstractT
     -- ★★ the file's references resolve
     resolved : All G (arefs P′)
     resolved =
-      All-fold-room arefs instr-refs (λ _ _ → refl) (room-refs-G (inj₁ (there (here refl))) (inj₂ (there (here refl)))) (λ _ _ _ → refl) image
+      Once.CCC.Codegen.RoomChecksFacts.All-fold-room (FrameSemantics.fs-rooms FS) arefs instr-refs (λ _ _ → refl) (room-refs-G (inj₁ (there (here refl))) (inj₂ (there (here refl)))) (λ _ _ _ → refl) image
         (arefs-of image (refs-ok _ tt (λ l ()) (here refl)
           ∷ Data.List.Relation.Unary.All.tabulate (λ {i} m →
               refs-ok i (Data.List.Relation.Unary.All.lookup (SymInv.refs S) m)
@@ -729,13 +729,13 @@ module Inv {FS : FrameSemantics} (bs : List ArithBlock) (b : ℕ) (t : AbstractT
       imageˣ = Once.CCC.Codegen.AllocExpand.expand C image
 
       P″ : AbstractTrace
-      P″ = room-checks imageˣ
+      P″ = Rooms.room-checks (FrameSemantics.fs-rooms FS) imageˣ
 
       Dˣ : List String
       Dˣ = entry-symbol ∷ alloc-record-symbol ∷ adefs P″ ++ block-syms bs
 
       adefs-eqˣ : adefs P″ ≡ adefs imageˣ
-      adefs-eqˣ = fold-room adefs (λ i xs → instr-defs i ++ xs) (λ _ _ → refl) (λ _ _ → refl) (λ _ _ _ _ → refl) imageˣ
+      adefs-eqˣ = Once.CCC.Codegen.RoomChecksFacts.fold-room (FrameSemantics.fs-rooms FS) adefs (λ i xs → instr-defs i ++ xs) (λ _ _ → refl) (λ _ _ → refl) (λ _ _ _ _ → refl) imageˣ
 
       -- what the expansion defines: the image's labels and entries, and the sites' labels
       data ShapeX : Label → Set where
@@ -877,7 +877,7 @@ module Inv {FS : FrameSemantics} (bs : List ArithBlock) (b : ℕ) (t : AbstractT
 
       resolvedˣ : All Gˣ (arefs P″)
       resolvedˣ =
-        All-fold-room arefs instr-refs (λ _ _ → refl) (room-refs-G (inj₁ (there (here refl))) (inj₂ (there (here refl)))) (λ _ _ _ → refl) imageˣ
+        Once.CCC.Codegen.RoomChecksFacts.All-fold-room (FrameSemantics.fs-rooms FS) arefs instr-refs (λ _ _ → refl) (room-refs-G (inj₁ (there (here refl))) (inj₂ (there (here refl)))) (λ _ _ _ → refl) imageˣ
           (arefs-of imageˣ (Data.List.Relation.Unary.All.tabulate (λ {i} m → refs-x i m)))
 
       -- ★★ THE EXPANSION'S FILE IS WELL-FORMED, as symbols
@@ -906,13 +906,13 @@ module Inv {FS : FrameSemantics} (bs : List ArithBlock) (b : ℕ) (t : AbstractT
       imageᶜ = Once.CCC.Codegen.AllocExpand.expand C imageᵒ
 
       Pᶜ : AbstractTrace
-      Pᶜ = room-checks imageᶜ
+      Pᶜ = Rooms.room-checks (FrameSemantics.fs-rooms FS) imageᶜ
 
       Dᶜ : List String
       Dᶜ = entry-symbol ∷ alloc-record-symbol ∷ adefs Pᶜ ++ block-syms bs
 
       adefs-eqᶜ : adefs Pᶜ ≡ adefs imageᶜ
-      adefs-eqᶜ = fold-room adefs (λ i xs → instr-defs i ++ xs) (λ _ _ → refl) (λ _ _ → refl) (λ _ _ _ _ → refl) imageᶜ
+      adefs-eqᶜ = Once.CCC.Codegen.RoomChecksFacts.fold-room (FrameSemantics.fs-rooms FS) adefs (λ i xs → instr-defs i ++ xs) (λ _ _ → refl) (λ _ _ → refl) (λ _ _ _ _ → refl) imageᶜ
 
       data ShapeC : Label → Set where
         cx : ∀ {y} → ShapeL y → ShapeC y
@@ -1136,7 +1136,7 @@ module Inv {FS : FrameSemantics} (bs : List ArithBlock) (b : ℕ) (t : AbstractT
 
       resolvedᶜ : All Gᶜ (arefs Pᶜ)
       resolvedᶜ =
-        All-fold-room arefs instr-refs (λ _ _ → refl) (room-refs-G (inj₁ (there (here refl))) (inj₂ (there (here refl)))) (λ _ _ _ → refl) imageᶜ
+        Once.CCC.Codegen.RoomChecksFacts.All-fold-room (FrameSemantics.fs-rooms FS) arefs instr-refs (λ _ _ → refl) (room-refs-G (inj₁ (there (here refl))) (inj₂ (there (here refl)))) (λ _ _ _ → refl) imageᶜ
           (arefs-of imageᶜ (Data.List.Relation.Unary.All.tabulate (λ {i} m → refs-c i m)))
 
       -- ★★ THE CALL MODE'S FILE IS WELL-FORMED, as symbols

@@ -24,7 +24,6 @@ open import Once.Adequacy.SpecInterp using (toInterp)
 
 open import Data.Nat.Base using (ℕ; _+_; _≤_)
 open import Once.Spec.Name using (CanonicalName)
-open import Once.CCC.Codegen.StackDepth using (callee-window-words)
 
 module Once.Adequacy.ArchCorrectness.FlatCore.ExternalEvent
   (FS : FrameSemantics) {Reg : Set} (M : Machine Reg) (κ : Convention Reg) (tn : TargetNum)
@@ -34,7 +33,7 @@ module Once.Adequacy.ArchCorrectness.FlatCore.ExternalEvent
   (at-meaning : FrameSemantics.fs-interp FS ≡ toInterp tn Sg wf J)
   (cs : Conform.Callees Sg M κ tn) (conforms : Conform.Conforms Sg M κ tn J cs)
   (needs : CanonicalName → ℕ) (within : Conform.Within Sg M κ tn cs needs)
-  (reserved : ∀ n → Convention.call-words κ + needs n ≤ callee-window-words)
+  (reserved : ∀ n → Convention.call-words κ + needs n ≤ FrameSemantics.fs-rooms FS n)
   where
 
 open import Data.Bool.Base using (true)

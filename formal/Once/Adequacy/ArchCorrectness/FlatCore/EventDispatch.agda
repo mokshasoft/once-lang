@@ -126,9 +126,10 @@ open import Once.Adequacy.ArchCorrectness.FlatCore.Budget o FS slot-size word-eq
         ; bg-call; bg-room; bg-entry; bg-label; bg-ret; bg-start; floor-by; room-h; fresh-of; entry-room; entry-front
         ; call-fn-room; call-clo-room; call-slot; call-front; sigop-room; module Budget)
 -- D490: the depth table the checks were placed by, and its certificate
-open import Once.CCC.Codegen.RoomChecks using (tbl)
+open import Once.CCC.Codegen.RoomChecks using (module Rooms)
+open Rooms (FrameSemantics.fs-rooms FS) using (tbl)
 open import Once.CCC.Codegen.StackDepth using (module Depths; module Cert)
-open import Once.CCC.Codegen.RoomChecksFacts using (module PickCert)
+open import Once.CCC.Codegen.RoomChecksFacts (FrameSemantics.fs-rooms FS) using (module PickCert)
 open PickCert {FS} using (at-fetch)
 
 ------------------------------------------------------------------------

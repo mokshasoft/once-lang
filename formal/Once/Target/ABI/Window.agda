@@ -19,7 +19,8 @@ open import Once.Spec.Name using (CanonicalName)
 open import Once.Spec.ABI using (module Convention)
 open import Once.Target.Arch using (Arch; x86-64; x86-32; riscv64)
 open import Once.Target.ABI using (convention)
-open import Once.CCC.Codegen.StackDepth using (callee-window-words)
+open import Once.CCC.Codegen.StackDepth using (callee-window-words; default-rooms)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl)
 
 call-fits : ∀ arch → Convention.call-words (convention arch) ≤ callee-window-words
 call-fits x86-64  = s≤s z≤n
@@ -34,3 +35,8 @@ window-needs arch _ = callee-window-words ∸ Convention.call-words (convention 
 -- the room holds what the call writes and the name's need
 reserved : ∀ arch n → Convention.call-words (convention arch) + window-needs arch n ≤ callee-window-words
 reserved arch _ = ≤-reflexive (m+[n∸m]≡n (call-fits arch))
+
+-- …at any rooms that are the compiler's
+reserved-at : ∀ arch (rooms : CanonicalName → ℕ) → rooms ≡ default-rooms
+            → ∀ n → Convention.call-words (convention arch) + window-needs arch n ≤ rooms n
+reserved-at arch _ refl = reserved arch

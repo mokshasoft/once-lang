@@ -35,7 +35,7 @@ open import Once.Compile.Main using (EffUU)
 open import Once.Compile.Source using (CompiledSrc)
 open import Once.CCC.Machine.SMCore using (AbstractTrace; RegOps; LocState; AllocState)
 open import Once.CCC.Machine.Flat using (module FlatMachine)
-open import Once.CCC.Codegen.RoomChecks using (room-checks)
+open import Once.CCC.Codegen.RoomChecks using (module Rooms)
 open import Once.CCC.Codegen.AllocExpandClasses using (Alloc)
 open import Once.LinCore.Compile.Loader using (bw; ldConst)
 open import Once.LinCore.Compile.Driver using (setting; vcode; settingImage)
@@ -75,10 +75,10 @@ module G {Γ} (ds : Once.LinCore.Core.Syntax.Defs (fs-numerics FS) Γ)
                 ldConst (Once.LinCore.VCode.Image.EmittedFields.ld-loader (fs-numerics FS) {FS}) k ro EQ.IP.free
 
   -- ★ the room-checked image of `imageV` has segments
-  seg : Seg (room-checks (Once.LinCore.Compile.ImageAndFile.imageV (fs-numerics FS) ro k ds f))
-  seg = subst (λ im → Seg (room-checks im)) EQ.image≡ segE
+  seg : Seg (Rooms.room-checks (FrameSemantics.fs-rooms FS) (Once.LinCore.Compile.ImageAndFile.imageV (fs-numerics FS) ro k ds f))
+  seg = subst (λ im → Seg (Rooms.room-checks (FrameSemantics.fs-rooms FS) im)) EQ.image≡ segE
     where
-      segE : Seg (room-checks EQ.IP.image)
+      segE : Seg (Rooms.room-checks (FrameSemantics.fs-rooms FS) EQ.IP.image)
       segE = SS.At.seg EQ.IP.mainV EQ.IP.VP SP.nu (proj₁ (proj₂ (proj₂ OB.sm)))
                (Data.List.Relation.Unary.All.map (λ sh → proj₁ (proj₂ (proj₂ sh))) (SP.SG.all-shape-of OB.ls OB.lr))
 
@@ -90,7 +90,7 @@ module At (io : RegOps) (all : Bool) (a : Alloc) (inl : Bool) (srcs : List Compi
 
   -- the program the claim is about (`Implementation.EmittedImage` at the setting)
   P : AbstractTrace
-  P = room-checks (settingImage (setting (vcode all) a inl) (fs-numerics FS) io (FrameSemantics.fs-gp FS) srcs pm)
+  P = Rooms.room-checks (FrameSemantics.fs-rooms FS) (settingImage (setting (vcode all) a inl) (fs-numerics FS) io (FrameSemantics.fs-gp FS) srcs pm)
 
   -- (the optimised core of the sources inlined, in order, spelled in place as `imageAtV` unfolds to it:
   -- a named alias is compared by unfolding into the lowering, D700)

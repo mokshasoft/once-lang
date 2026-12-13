@@ -271,7 +271,7 @@ d_runs_70
       (coe MAlonzo.Code.Once.Inspect.d_signatures_40)
       (coe MAlonzo.Code.Once.Inspect.d_check_48)
       (coe MAlonzo.Code.Once.Inspect.d_dumpIR_68)
-      (\ v0 v1 v2 -> coe MAlonzo.Code.Once.Measure.du_statsOf_124 v1 v2)
+      (\ v0 v1 v2 -> coe MAlonzo.Code.Once.Measure.du_statsOf_128 v1 v2)
       (coe MAlonzo.Code.Once.Format.d_formatSource_14)
       (coe MAlonzo.Code.Once.LinCore.Compile.Driver.d_dumpCore'7515'_740)
       (coe MAlonzo.Code.Once.LinCore.Compile.Driver.d_report'7515'_472)

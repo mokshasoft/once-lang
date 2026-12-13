@@ -30730,3 +30730,25 @@ with a digit, so no emitted symbol changes.
 - **Checks:** `make agda` exit 0 on `Spec.ABI.Conform`, `Target.ABI.Window`, `FlatCore.ExternalEvent`,
   `FlatCore.ExternalOwed`, `CPU.Implementing`, `SpecApex` and the three `VCodeCorrect` roots (through the arch
   `ConcFlatSim`s and `ExternalCall`s). No MAlonzo, freeze or tests: no codegen change.
+
+### D796 — Plan 0.111 W2: an external call's room is its name's (`rooms`), threaded from the driver to the room checks (no emitted code changes) (2026-12-13)
+
+- **The codegen.** A SigOp's kind carries what it needs (`StackDepth.Need`: `n-own w`, Once's own code's words, or
+  `n-ext name`, a callee's), not a number; the depth table carries the rooms (`Depths.room : CanonicalName → ℕ`),
+  and a word count is read off it only where one is spent (`cost-k`, `RoomChecks.stack-k`, the table's `op-of`).
+  The table (`StackDepthTable.table rooms`) and the fallback (`T₀ rooms`) take the rooms; the pass's
+  room-dependent part is a module `RoomChecks.Rooms (rooms)` (`pick`, `rsv-of`, `room-checks`, `tbl`, `need`, and
+  `pick-room`/`tbl-rooms`: the picked table is at the rooms). Owners, entries and kinds do not read them.
+  `ImageAndFile.fileOfImage`/`fileAt`/`fileAtᵛ` take them; the driver passes `StackDepth.default-rooms`
+  (`callee-window-words`, 64, for every name) until the CLI reads the stub files' (W3). Rather than the plan's
+  `needs` with `call-words κ + needs name` in the codegen, the codegen takes the whole room per name, so it stays
+  arch-free; the arch's `call-words` is the proofs' business (`Target.ABI.Window.reserved`).
+- **The proofs.** `FrameSemantics.fs-rooms`: the rooms the image's checks ran at, beside the interpretation
+  (`fs-interp`); each arch's instance sets `default-rooms`. The arch's theorem is at its machine's rooms and
+  the driver's file at the compiler's: `ArchSim.rooms-eq` (and `ConcFlatSim`'s `rooms-eq`, which gives
+  `Window.reserved-at`) joins them, `refl` at each instance, and `VCodeCorrect.AtSim` transports along it. `RoomChecksFacts` and `RoomChecksSim` are modules over the rooms; the machine-level proofs
+  (`Budget`, `RunLow`, `EventDispatch`, `EventEngine`, `StackTag`, `RoomChecksEvents`, the image modules) read
+  `fs-rooms FS`. `StackDepth.external-need`: an external SigOp needs its name's room; `ExternalCaller` keeps
+  `fs-rooms FS (name si)` words for the callee (was the flat 64), `Meant.fits`, `ExternalDeclared.reserved` and
+  `fits-of` are against it.
+- **Emitted code:** none changed (a refactor of the room computation: every external call's room is still 64).

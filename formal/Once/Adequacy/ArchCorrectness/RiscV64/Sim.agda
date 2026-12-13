@@ -46,7 +46,8 @@ open import Once.Compile.Emit using (entry-owner)
 open import Once.Adequacy.CPU.Interface using (module ArchSemantics)
 open import Once.Adequacy.MachineTrace using (module Machine)
 open import Once.Target.Backend using (file-table; module Backend)
-open import Once.CCC.Codegen.RoomChecks using (room-checks; room-checks-∷)
+open import Once.CCC.Codegen.RoomChecks using (module Rooms)
+import Once.CCC.Codegen.StackDepth
 open import Once.CCC.Machine.SMCore using (instr-ctrl; c-start)
 open import Once.Adequacy.RoomChecksEvents using (module RoomEvents)
 open import Once.CCC.Machine.Flat using (module FlatMachine)
@@ -58,7 +59,7 @@ import Once.Target.RiscV64.Backend
 open import Once.Adequacy.ArchCorrectness.RiscV64.Entry o ι callees implements
   using (rv64-frame-semantics; entry-frame-riscv64; entry-regs; start-flat; entry-corr; entry-wf; entry-like)
 open import Once.Adequacy.ArchCorrectness.RiscV64.ConcFlatSim o
-  rv64-frame-semantics refl refl refl refl (λ si → refl) refl
+  rv64-frame-semantics refl refl refl refl refl (λ si → refl) refl
   (RB.frame-range o ι) (RB.in-stack o ι) refl refl
   (RB.tag-fits o ι) (RB.lit-fits o ι) (RB.float-fits o ι) callees implements
   using (module Dispatch′; riscv64-arith-table)
@@ -76,7 +77,7 @@ private
 -- ★ riscv64
 riscv64-sim : ArchSim o Once.Target.RiscV64.Backend.backend
 riscv64-sim = record
-  { FS = rv64-frame-semantics ; slot-size = slot-size ; word-eq = refl ; align-eq = refl
+  { FS = rv64-frame-semantics ; slot-size = slot-size ; word-eq = refl ; align-eq = refl ; rooms-eq = refl
   ; entry-frame = entry-frame-riscv64 ; entry-regs = entry-regs
   ; block-env = block-env
   ; ArithTable = riscv64-arith-table
@@ -96,10 +97,10 @@ riscv64-sim = record
   where
     sim : _
     sim q b rsv tail env em tb snd fl =
-      budget-apex-⊑ (run-of env (compile-trace (room-checks (instr-ctrl (c-start b rsv) ∷ tail)))) ([] , X.initState) ι (runIR (arch-numerics riscv64) (pureHalf ι) q) fact
+      budget-apex-⊑ (run-of env (compile-trace (Rooms.room-checks Once.CCC.Codegen.StackDepth.default-rooms (instr-ctrl (c-start b rsv) ∷ tail)))) ([] , X.initState) ι (runIR (arch-numerics riscv64) (pureHalf ι) q) fact
       where
         image = instr-ctrl (c-start b rsv) ∷ tail
-        P′ = room-checks image
+        P′ = Rooms.room-checks Once.CCC.Codegen.StackDepth.default-rooms image
         run₀ : RunLow P′ start-flat
         run₀ = low-start image start-flat (mkRunAt em (reach-start start-flat (entry-like 0) refl snd)) refl
         fact = λ k → case fl k of λ where
@@ -107,7 +108,7 @@ riscv64-sim = record
             let open RoomEvents {rv64-frame-semantics} image using (ev-start)
                 boot = ev-start N start-flat
                 agree₀ = events-agree-start (proj₁ boot) (ev-riscv64 callees) env P′ start-flat X.initState _ _ (entry-corr P′)
-                           (entry-wf 0) tt refl tb run₀ refl (cong (λ p → FlatMachine.fetch {rv64-frame-semantics} p 0) (room-checks-∷ _ tail)) refl refl refl refl refl
+                           (entry-wf 0) tt refl tb run₀ refl (cong (λ p → FlatMachine.fetch {rv64-frame-semantics} p 0) (Rooms.room-checks-∷ Once.CCC.Codegen.StackDepth.default-rooms _ tail)) refl refl refl refl refl
                 agree = retarget (proj₁ (proj₂ boot)) (proj₂ (proj₂ boot)) agree₀
             in budget-fact-of (run-of env (compile-trace P′)) ([] , X.initState) ι (runIR (arch-numerics riscv64) (pureHalf ι) q) k (proj₁ agree) _
                  -- (the run's events named, so they are matched, not computed)

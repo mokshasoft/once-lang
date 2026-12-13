@@ -29,16 +29,18 @@ open import Data.Bool using (Bool; true; false; if_then_else_)
 open import Data.Empty using (⊥; ⊥-elim)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong; subst)
 open import Once.CCC.Label using (LabelId; EntryId)
-open import Once.CCC.FrameSemantics using (FrameSemantics)
+open import Once.CCC.FrameSemantics using (FrameSemantics; module FrameSemantics)
 open import Once.CCC.Machine.SMCore
 open import Once.CCC.Machine.Flat using (module FlatMachine)
 open import Once.CCC.Machine.Footprint using (ctrl-of; FpView; fpView; fv-ctrl; fv-alloc; fv-free; fv-room; fv-other)
 open import Once.CCC.Codegen.StackDepth using (kind; entry-k; entry-other; Depths; Owner; own; o-start)
-open import Once.CCC.Codegen.RoomChecks using (room-checks; room-checks-def; re; reserve; room?; checks; boundary?; stretch; rsv-of; pick)
-open import Once.CCC.Codegen.RoomChecksFacts using (ψ; φ; bump; module NoFall)
+open import Once.CCC.Codegen.RoomChecks using (re; reserve; room?; checks; boundary?; stretch; module Rooms)
 open import Once.CCC.Codegen.RoomReserve using (StartAt; re-same; re-inv; re-keep; start-back; module ReserveRun)
 
 module Once.LinCore.StackTag {FS : FrameSemantics} where
+
+open Rooms (FrameSemantics.fs-rooms FS) using (room-checks; room-checks-def; rsv-of; pick)
+open import Once.CCC.Codegen.RoomChecksFacts (FrameSemantics.fs-rooms FS) using (ψ; φ; bump; module NoFall)
 
 open FlatMachine {FS}
 open import Once.LinCore.Resources.StackBound {FS}

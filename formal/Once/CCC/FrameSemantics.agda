@@ -52,6 +52,7 @@ open import Once.IR.Semantics.Trace using (FFIAnswers)
 open import Once.IR.Semantics.Trace using (Interp; pureHalf)
 open import Once.SigOp.Info using (SigOpInfo)
 open import Data.Bool using (Bool)
+open import Once.Spec.Name using (CanonicalName)
 
 ------------------------------------------------------------------------
 -- FrameSemantics Interface (Adjacency-Based)
@@ -196,6 +197,11 @@ record FrameSemantics : Set₁ where
     --------------------------------------------------------------------
 
     fs-interp : Interp
+
+    -- …and so is an external call's room, by the callee's name (what the call
+    -- writes and the stack the stub declares: plan 0.111 W, D796), which the
+    -- image's room checks ran at (`RoomChecks.Rooms`)
+    fs-rooms : CanonicalName → ℕ
 
 
     --------------------------------------------------------------------

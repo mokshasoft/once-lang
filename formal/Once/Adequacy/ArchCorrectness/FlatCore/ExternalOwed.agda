@@ -29,7 +29,7 @@ open import Once.Adequacy.ArchCorrectness.FlatCore.RegRoles using (RegRoles; mod
 open import Data.List.Membership.Propositional using (_∈_)
 open import Relation.Nullary.Negation.Core using (¬_)
 open import Relation.Nullary.Decidable.Core using (yes)
-open import Once.CCC.Codegen.StackDepth using (callee-window-words; sigop-need)
+open import Once.CCC.Codegen.StackDepth using (sigop-need)
 
 import Once.Adequacy.ArchCorrectness.FlatCore.ExternalMove
 
@@ -168,7 +168,7 @@ Held {X} fs s₁ si = (range-ok (live-frames (falloc fs)) (arg-words (baseA si))
 
 module _ {hv : HeapView} {prog fs} {s s₁ : State} {X} {b : BTy} (si : SigOpInfo X (ty b)) {halt : State → State} {reached : Maybe Callee}
   (rl  : RLo.RunLow prog fs) (run : LocState.halted (floc fs) ≡ false) (ftq : fetch prog (fpc fs) ≡ just (instr-sigop si))
-  (ext : External (sem si)) (cc : CompiledCorr hv prog fs s) (roomy : CFC.HeapView.hfront hv + sigop-need si * word-bytes ≤ xreg s (RegRoles.sp-reg roles))
+  (ext : External (sem si)) (cc : CompiledCorr hv prog fs s) (roomy : CFC.HeapView.hfront hv + sigop-need (FrameSemantics.fs-rooms FS) si * word-bytes ≤ xreg s (RegRoles.sp-reg roles))
   (mv : Moved b s s₁) (st : Steps prog (fpc fs) s₁ halt)
   (meant : ∀ x → decode-at (baseA si) (readReg (regs (floc fs)) Input1) (floc fs) ≡ just x → Meant (floc fs) s₁ b si reached x) where
 

@@ -29,7 +29,7 @@ open import Once.Adequacy.ArchCorrectness.FlatCore.RegRoles using (role-out; rol
 open import Once.Spec.Numerics using (TargetNum)
 open import Once.Adequacy.ArchCorrectness.FlatCore.RegRoles using (RegRoles; module RegRoles)
 
-open import Once.CCC.Codegen.StackDepth using (callee-window-words; sigop-need; call-words; sigop-scratch)
+open import Once.CCC.Codegen.StackDepth using (sigop-need; external-need)
 
 import Once.Adequacy.ArchCorrectness.FlatCore.ExternalMove
 
@@ -155,7 +155,7 @@ private
 ------------------------------------------------------------------------
 module Caller {hv : HeapView} {prog fs} {s s₁ : State} {X} {b : BTy} (si : SigOpInfo X (ty b))
   (rl  : RLo.RunLow prog fs) (run : LocState.halted (floc fs) ≡ false) (ftq : fetch prog (fpc fs) ≡ just (instr-sigop si))
-  (ext : External (sem si)) (corr : FlatCorr hv fs s) (roomy : hfront hv + sigop-need si * word-bytes ≤ xreg s sp-reg) (mv : Moved b s s₁) where
+  (ext : External (sem si)) (corr : FlatCorr hv fs s) (roomy : hfront hv + sigop-need (FrameSemantics.fs-rooms FS) si * word-bytes ≤ xreg s sp-reg) (mv : Moved b s s₁) where
 
   module G = GE FS M κ tn (enc-sv hv) (λ _ → refl) (λ _ → refl) (λ _ → refl) using (words-tsize)
   module N = NE FS M κ tn (enc-sv hv) (λ _ → refl) (λ _ → refl) (λ _ → refl) using (words-tsize; stored)
@@ -205,34 +205,31 @@ module Caller {hv : HeapView} {prog fs} {s s₁ : State} {X} {b : BTy} (si : Sig
     sp-at : reg s₁ sp ≡ reg s sp
     sp-at = mo-reg mv (here refl)
 
-  private
-    -- an external call's room is the callee's window
-    need-ext : ∀ {A B} (c : SigOpSem A B) → External c → call-words (sigop-owner c) + sigop-scratch c ≡ callee-window-words
-    need-ext _ ext-ffi   = refl
-    need-ext _ ext-calls = refl
-    need-ext _ ext-emits = refl
-    need-ext _ ext-halts = refl
+  -- the room the code keeps for the callee: its name's (`FrameSemantics.fs-rooms`)
+  callee-words : ℕ
+  callee-words = FrameSemantics.fs-rooms FS (SigOpInfo.name si)
 
+  private
     Below : ℕ → Set
     Below n = hfront hv + n * word-bytes ≤ xreg s sp-reg
 
   -- the room the code keeps for a callee is below the caller's stack pointer, above its heap
-  callee-room : hfront hv + callee-window-words * word-bytes ≤ reg s₁ sp
-  callee-room = subst (hfront hv + callee-window-words * word-bytes ≤_) (trans (sp-is s) (sym sp-at))
-                  (subst Below (need-ext (sem si) ext) roomy)
+  callee-room : hfront hv + callee-words * word-bytes ≤ reg s₁ sp
+  callee-room = subst (hfront hv + callee-words * word-bytes ≤_) (trans (sp-is s) (sym sp-at))
+                  (subst Below (external-need (FrameSemantics.fs-rooms FS) si ext) roomy)
 
   private
     sp-top : reg s₁ sp ≤ T
     sp-top = subst (_≤ T) (trans (sym sp-s) (sym sp-at)) (head frames)
       where
         pos : 0 < frame-base (AllocState.current-frame (falloc fs))
-        pos = subst (0 <_) (trans sp-at sp-s) (<-≤-trans (front-pos hv) (≤-trans (m≤m+n (hfront hv) (callee-window-words * word-bytes)) callee-room))
+        pos = subst (0 <_) (trans sp-at sp-s) (<-≤-trans (front-pos hv) (≤-trans (m≤m+n (hfront hv) (callee-words * word-bytes)) callee-room))
         head : All (In T) fr → frame-base (AllocState.current-frame (falloc fs)) ≤ T
         head ((_ , inj₁ z) ∷ _) = ⊥-elim (<-irrefl refl (subst (0 <_) z pos))
         head ((_ , inj₂ l) ∷ _) = ≤-trans (m≤m+n _ _) l
 
     sp-pos : 0 < reg s₁ sp
-    sp-pos = <-≤-trans (front-pos hv) (≤-trans (m≤m+n (hfront hv) (callee-window-words * word-bytes)) callee-room)
+    sp-pos = <-≤-trans (front-pos hv) (≤-trans (m≤m+n (hfront hv) (callee-words * word-bytes)) callee-room)
 
     T-owned : ∀ {x} → x ≤ T → Owned x
     T-owned le = owned (≤-trans le (below top))
@@ -367,14 +364,14 @@ module Caller {hv : HeapView} {prog fs} {s s₁ : State} {X} {b : BTy} (si : Sig
         S = same (Words.frame A ≟F Words.frame D) checked
 
     -- the room for a callee whose words fit the room the code keeps
-    room-at : ∀ {n} → Convention.call-words κ + n ≤ callee-window-words → hfront hv + (Convention.call-words κ + n) * word-bytes ≤ reg s₁ sp
+    room-at : ∀ {n} → Convention.call-words κ + n ≤ callee-words → hfront hv + (Convention.call-words κ + n) * word-bytes ≤ reg s₁ sp
     room-at fit = ≤-trans (+-monoʳ-≤ (hfront hv) (*-monoˡ-≤ word-bytes fit)) callee-room
 
-    stack-under : ∀ {x n} → Convention.call-words κ + n ≤ callee-window-words → x ∈ʷ stack-window n s₁ → x < reg s₁ sp
+    stack-under : ∀ {x n} → Convention.call-words κ + n ≤ callee-words → x ∈ʷ stack-window n s₁ → x < reg s₁ sp
     stack-under {x} fit (_ , hi) = subst (x <_) (m∸n+n≡m (m+n≤o⇒n≤o (hfront hv) (room-at fit))) hi
 
   -- ★ THE CALLEE IS ASKED, when its words fit the room the code keeps
-  asks : ∀ {n} {v : ⟦ a ⟧ᵇ} → Convention.call-words κ + n ≤ callee-window-words → s₁ ⊩ᵃ a ∋ v → Asks a b n s₁ v
+  asks : ∀ {n} {v : ⟦ a ⟧ᵇ} → Convention.call-words κ + n ≤ callee-words → s₁ ⊩ᵃ a ∋ v → Asks a b n s₁ v
   asks fit (ws , lay , at) = record
     { argument    = ws , lay , at
     ; sp-aligned  = let (k , e) = FAo.low-sigop-aligned rl si ext ftq in
@@ -390,7 +387,7 @@ module Caller {hv : HeapView} {prog fs} {s s₁ : State} {X} {b : BTy} (si : Sig
                     , (λ st → <-irrefl refl (<-≤-trans (stack-under fit st) (Spot.above w (proj₁ i)))) }
 
   -- ★ what the callee keeps, the caller keeps
-  kept : ∀ {n s′} → Convention.call-words κ + n ≤ callee-window-words → C.Frame b n s₁ s′ → PreservesCaller (hfront hv) T (λ x → x ∈ʷ dst-window b s₁) s s′
+  kept : ∀ {n s′} → Convention.call-words κ + n ≤ callee-words → C.Frame b n s₁ s′ → PreservesCaller (hfront hv) T (λ x → x ∈ʷ dst-window b s₁) s s′
   kept {s′ = s′} fit f = record
     { pv-role = λ ρ {re} no ni nc → trans (PreservesCaller.pv-role pv ρ {re} no ni nc) (role-kept ρ re no ni nc)
     ; pv-mem  = λ x c nd → trans (PreservesCaller.pv-mem pv x (subst (λ q → CallerWord (hfront hv) q T x) (sym role-sp₁) c) nd) (mo-mem mv x) }

@@ -30,7 +30,7 @@ open import Data.Product.Base using (proj₁; proj₂)
 open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; trans; subst)
 open import Once.CCC.FrameSemantics using (FrameSemantics; fs-numerics; module FrameSemantics)
 open import Once.CCC.Machine.SMCore using (instr-sigop)
-open import Once.CCC.Codegen.RoomChecks using (room-checks)
+open import Once.CCC.Codegen.RoomChecks using (module Rooms)
 open import Once.IR.Semantics.Trace using (module Interp)
 open import Once.Denotation.Program using (IRFun)
 open import Once.SigOp.Info using (SigOpInfo)
@@ -73,7 +73,7 @@ private
   opSig-ext s (just (flt-c c)) h ()
 
   -- ★ every op call of the room-checked image: an external one is named no block's symbol
-  calls-ok : ∀ {X Y} (si : SigOpInfo X Y) → instr-sigop si ∈ room-checks IP.image → ExtOK (Interp.sig (FrameSemantics.fs-interp (ArchSim.FS A))) si
+  calls-ok : ∀ {X Y} (si : SigOpInfo X Y) → instr-sigop si ∈ Rooms.room-checks (FrameSemantics.fs-rooms (ArchSim.FS A)) IP.image → ExtOK (Interp.sig (FrameSemantics.fs-interp (ArchSim.FS A))) si
   calls-ok si m =
     subst (λ t → ExtOK (Interp.sig (FrameSemantics.fs-interp (ArchSim.FS A))) (Once.LinCore.Core.Syntax.Sig.info t)) (sym (proj₂ (proj₂ (IO.sigops si m))))
       (opSig-ext (proj₁ (IO.sigops si m)) (Once.LinCore.Lower.cmpOf (fs-numerics (ArchSim.FS A)) bw (proj₁ (IO.sigops si m)))
@@ -92,8 +92,8 @@ private
 -- ★★ THE `--vcode` IMAGE'S EXTERNAL OPS MISS ITS FILE'S ARITH TABLE (`VCode.Top.Route.ExtMissV A tbl ir bf k`, unfolded)
 ext-missV : BlockEnvSound A
           → ExtMiss (ArchSim.FS A) (ArchSim.block-env A (file-table (Backend.payload B) (Once.LinCore.VCode.Apex.Image.bsV A tbl ir bf)))
-                    (room-checks (Once.LinCore.VCode.Apex.Image.imageV A tbl ir bf k))
+                    (Rooms.room-checks (FrameSemantics.fs-rooms (ArchSim.FS A)) (Once.LinCore.VCode.Apex.Image.imageV A tbl ir bf k))
 ext-missV bes =
-  subst (λ im → ExtMiss (ArchSim.FS A) (ArchSim.block-env A (file-table (Backend.payload B) (Once.LinCore.VCode.Apex.Image.bsV A tbl ir bf))) (room-checks im))
+  subst (λ im → ExtMiss (ArchSim.FS A) (ArchSim.block-env A (file-table (Backend.payload B) (Once.LinCore.VCode.Apex.Image.bsV A tbl ir bf))) (Rooms.room-checks (FrameSemantics.fs-rooms (ArchSim.FS A)) im))
         {IP.image} {Once.LinCore.VCode.Apex.Image.imageV A tbl ir bf k} img≡
-        (ext-miss A bes (Once.LinCore.VCode.Apex.Image.bsV A tbl ir bf) (room-checks IP.image) calls-ok)
+        (ext-miss A bes (Once.LinCore.VCode.Apex.Image.bsV A tbl ir bf) (Rooms.room-checks (FrameSemantics.fs-rooms (ArchSim.FS A)) IP.image) calls-ok)

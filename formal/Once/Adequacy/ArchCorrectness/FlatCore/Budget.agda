@@ -74,8 +74,9 @@ open import Once.CCC.Machine.Flat using (module FlatMachine)
 open FlatMachine {FS} using (FlatState; fetch; find-label; find-label-sound; flat-step-straight; straight-keeps; straight-go; module FlatState)
 open FlatState using (falloc; floc; fpc; fret)
 open FrameSemantics FS using (Frame; frame-base; shift-frame; shift-base)
-open import Once.CCC.Codegen.RoomChecks using (need; spend; room?; boundary?; r0; _⊕ʳ_; tbl)
-open import Once.CCC.Codegen.RoomChecksFacts using (module CheckK; module NeedFacts; module PickCert; module NoFall)
+open import Once.CCC.Codegen.RoomChecks using (spend; room?; boundary?; r0; _⊕ʳ_; module Rooms)
+open Rooms (FrameSemantics.fs-rooms FS) using (need; tbl; tbl-rooms)
+open import Once.CCC.Codegen.RoomChecksFacts (FrameSemantics.fs-rooms FS) using (module CheckK; module NeedFacts; module PickCert; module NoFall)
 open CheckK {FS} using (till-step; till-room; own-before; before-suc)
 open NeedFacts {FS} using (boundary-next; entry-le)
 open PickCert {FS} using (at-fetch)
@@ -414,10 +415,11 @@ call-clo-room {hv} {prog} {fs} bg f =
 ------------------------------------------------------------------------
 sigop-room : ∀ {hv : HeapView} {prog : AbstractTrace} {fs : FlatState} {s : State} {A B} {si : SigOpInfo A B}
            → Budget hv prog fs → FlatCorr hv fs s → fetch prog (fpc fs) ≡ just (instr-sigop si)
-           → hfront hv + slots (sigop-need si) ≤ rreg s sp-reg
-sigop-room {hv} {prog} {fs} {s} {si = si} bg corr f = by (Depths.sig-chk (tbl prog)) refl
+           → hfront hv + slots (sigop-need (FrameSemantics.fs-rooms FS) si) ≤ rreg s sp-reg
+sigop-room {hv} {prog} {fs} {s} {si = si} bg corr f =
+  subst (λ r → hfront hv + slots (sigop-need r si) ≤ rreg s sp-reg) (tbl-rooms prog) (by (Depths.sig-chk (tbl prog)) refl)
   where
-    w = sigop-need si
+    w = sigop-need (Depths.room (tbl prog)) si
     by : ∀ b → Depths.sig-chk (tbl prog) ≡ b → hfront hv + slots w ≤ rreg s sp-reg
     by true  e = ≤-trans (+-monoˡ-≤ (slots w) (front-lim′ bg))
                    (subst (λ x → hlim hv + slots x ≤ rreg s sp-reg) (cong (λ c → if c then w else 0) e) (room-s bg corr f refl))
