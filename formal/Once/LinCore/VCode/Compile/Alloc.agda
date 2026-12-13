@@ -18,7 +18,7 @@
 
 {-# OPTIONS --guardedness #-}
 
-open import Data.Nat using (ℕ; zero; suc; _+_; _⊔_; _≡ᵇ_; _≤ᵇ_)
+open import Data.Nat using (ℕ; zero; suc; _+_; _⊔_; _⊓_; _≡ᵇ_; _≤ᵇ_)
 open import Data.Bool using (Bool; true; false; not; if_then_else_; _∧_)
 open import Data.Bool.ListAction using (any)
 open import Data.List using (List; []; _∷_; _++_; length; filterᵇ; foldr; map; concatMap; upTo)
@@ -108,30 +108,42 @@ module Walk (LI : ℕ → List ℕ) (P : ℕ → List ℕ) where
   {-# CATCHALL #-}
   atCall j                  out = []
 
+  -- ★ plan 0.166 (D785): the names live across a SigOp (live after it, not its results). A SigOp's code (an
+  -- arith block, an external call, an inline op) may write the arch's caller-saved block, so these stay above it
+  -- (`Check.checkG`'s bound)
+  atSig : VIns ℕ → List ℕ → List ℕ
+  atSig (vop s as rs) out = minusN out rs
+  {-# CATCHALL #-}
+  atSig j             out = []
+
   -- (one backward pass: the live-in names, the conflicts, the names live across a call. The rest's
   -- result is a function's ARGUMENT, so it is computed once: an Agda `let` is substituted, and
   -- MAlonzo then evaluates the walk of the rest at each use, exponential in the code's length)
-  walkI : VIns ℕ → List ℕ × Edges × List ℕ → List ℕ × Edges × List ℕ
-  walkI i (out , es , cr) =
+  walkI : VIns ℕ → List ℕ × Edges × List ℕ × List ℕ → List ℕ × Edges × List ℕ × List ℕ
+  walkI i (out , es , cr , xr) =
     unionN (useI i) (minusN out (defI i))
     , pairs (defI i) (minusN out (copyOf i)) ++ pairs (defI i) (defI i) ++ es
     , unionN (atCall i out) cr
+    , unionN (atSig i out) xr
 
-  walk3 : VCode ℕ → List ℕ × Edges × List ℕ
+  walk3 : VCode ℕ → List ℕ × Edges × List ℕ × List ℕ
   walk3 (i ⨾ c)             = walkI i (walk3 c)
-  walk3 (jmp l as)          = jlive l as , [] , []
-  walk3 (brt t l₀ a₀ l₁ a₁) = unionN (t ∷ []) (unionN (jlive l₀ a₀) (jlive l₁ a₁)) , [] , []
-  walk3 (ret xs)            = xs , [] , []
-  walk3 leave               = [] , [] , []
+  walk3 (jmp l as)          = jlive l as , [] , [] , []
+  walk3 (brt t l₀ a₀ l₁ a₁) = unionN (t ∷ []) (unionN (jlive l₀ a₀) (jlive l₁ a₁)) , [] , [] , []
+  walk3 (ret xs)            = xs , [] , [] , []
+  walk3 leave               = [] , [] , [] , []
 
   walk : VCode ℕ → List ℕ × Edges
   walk c = liveOf (walk3 c)
     where
-      liveOf : List ℕ × Edges × List ℕ → List ℕ × Edges
+      liveOf : List ℕ × Edges × List ℕ × List ℕ → List ℕ × Edges
       liveOf (lv , es , _) = lv , es
 
   cross : VCode ℕ → List ℕ
-  cross c = proj₂ (proj₂ (walk3 c))
+  cross c = proj₁ (proj₂ (proj₂ (walk3 c)))
+
+  xcross : VCode ℕ → List ℕ
+  xcross c = proj₂ (proj₂ (proj₂ (walk3 c)))
 
 -- a block by index
 blockAt : List (VBlock ℕ) → ℕ → Maybe (VBlock ℕ)
@@ -207,6 +219,7 @@ record Graph : Set where
     confl : Edges
     moves : Edges
     cross : List ℕ     -- D537: live across a call
+    xcross : List ℕ    -- plan 0.166 (D785): live across a SigOp
 
 -- the blocks' conflicts (a block's parameters with what is live at its head), moves, names
 blkG : (ℕ → List ℕ) → (ℕ → List ℕ) → ℕ → List (VBlock ℕ) → Edges × Edges × List ℕ
@@ -237,6 +250,7 @@ graphOf f = graphL f (livesF f)
             (pairs (VFun.params f) lE ++ pairs (VFun.params f) (VFun.params f) ++ eE ++ cs)
             (movesC P (VFun.entry f) ++ ms)
             (foldr (λ b acc → unionN (Walk.cross LI P (VBlock.body b)) acc) (Walk.cross LI P (VFun.entry f)) (VFun.blocks f))
+            (foldr (λ b acc → unionN (Walk.xcross LI P (VBlock.body b)) acc) (Walk.xcross LI P (VFun.entry f)) (VFun.blocks f))
 
     graphP : VFun ℕ → (ℕ → List ℕ) → (ℕ → List ℕ) → Graph
     graphP f LI P = graphW f LI P (Walk.walk LI P (VFun.entry f)) (blkG LI P 0 (VFun.blocks f))
@@ -274,13 +288,15 @@ pick : List ℕ → List ℕ → ℕ
 pick forb []       = leastFree forb
 pick forb (c ∷ cs) = if memN c forb then pick forb cs else c
 
--- (D537: a name live across a call is not given a register's colour, `< k`)
-colourAll : ℕ → Graph → List ℕ → Col → Col
-colourAll k g []       cs = cs
-colourAll k g (n ∷ ns) cs =
+-- (D537: a name live across a call is not given a register's colour, `< k`; plan 0.166 step 4 (D791): one live
+-- across a SigOp not the caller-saved block's, `< sc ⊓ k`, so it takes a kept register, else a slot)
+colourAll : ℕ → ℕ → Graph → List ℕ → Col → Col
+colourAll k sc g []       cs = cs
+colourAll k sc g (n ∷ ns) cs =
   let forb = colours cs (ends (Graph.confl g) n) ++ (if memN n (Graph.cross g) then upTo k else [])
+             ++ (if memN n (Graph.xcross g) then upTo (sc ⊓ k) else [])
       pref = colours cs (ends (Graph.moves g) n)
-  in colourAll k g ns ((n , pick forb pref) ∷ cs)
+  in colourAll k sc g ns ((n , pick forb pref) ∷ cs)
 
 -- ★ D634: the names a loop's BACK EDGE passes (a jump from block `l` to a block `l′ ≤ l`), coloured
 -- first: a loop's carried value takes its parameter's location before a copy can take it, since a
@@ -310,14 +326,14 @@ backFirst (bp , ba) ns =
   filterᵇ (λ n → memN n bp) ns ++ filterᵇ (λ n → not (memN n bp) ∧ memN n ba) ns
   ++ filterᵇ (λ n → not (memN n bp) ∧ not (memN n ba)) ns
 
--- ★ a function's allocation on a target with `k` registers: each name's location number (`< k` a
--- register), and how many there are
-allocF : ℕ → VFun ℕ → (ℕ → ℕ) × ℕ
-allocF k f = allocG (backF (paramsOf (VFun.blocks f)) 0 (VFun.blocks f)) (graphOf f)
+-- ★ a function's allocation on a target with `k` registers, the first `sc` of them caller-saved
+-- (`RegOps.sig-clob`): each name's location number (`< k` a register), and how many there are
+allocF : ℕ → ℕ → VFun ℕ → (ℕ → ℕ) × ℕ
+allocF k sc f = allocG (backF (paramsOf (VFun.blocks f)) 0 (VFun.blocks f)) (graphOf f)
   where
     -- (the graph and the colouring as arguments: computed once, not per name looked up)
     allocC : Col → (ℕ → ℕ) × ℕ
     allocC cs = (λ n → maybe′ (λ c → c) 0 (colOf cs n)) , foldr (λ p m → suc (proj₂ p) ⊔ m) 0 cs
 
     allocG : List ℕ × List ℕ → Graph → (ℕ → ℕ) × ℕ
-    allocG bk g = allocC (colourAll k g (backFirst bk (Graph.names g)) [])
+    allocG bk g = allocC (colourAll k sc g (backFirst bk (Graph.names g)) [])

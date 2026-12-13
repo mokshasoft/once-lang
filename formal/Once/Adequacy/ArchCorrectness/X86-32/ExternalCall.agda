@@ -34,6 +34,10 @@ open import Data.Bool.Base using (Bool; true; false)
 open import Data.Empty using (⊥; ⊥-elim)
 open import Data.List.Base using (length; []; _∷_; _++_)
 open import Data.List.Membership.Propositional using (_∈_)
+open import Data.List.Relation.Unary.All using (All; []; _∷_)
+open import Once.Target.GpOrder using (Kept; kept-by)
+import Once.Target.GpOrder
+import Once.Target.X86-32.PhysReg
 open import Data.List.Relation.Unary.Any using (here; there)
 open import Data.Maybe.Base using (Maybe; just)
 import Data.Maybe.Relation.Unary.All as MA
@@ -42,6 +46,7 @@ open import Data.Nat.Properties using (+-comm; +-assoc; ≤-trans)
 open import Data.Product.Base using (_,_)
 open import Data.String.Base using (String)
 open import Data.Sum.Base using (inj₁)
+open import Data.Unit.Base using (tt)
 open import Relation.Binary.PropositionalEquality.Core using (refl; sym; trans; cong; cong₂)
 open import Relation.Nullary.Negation.Core using (¬_)
 open import Once.Type using (fits-int)
@@ -66,6 +71,9 @@ open import Once.Adequacy.CPU.Callees using (called)
 open import Once.Adequacy.CPU.X86-32.ABIMachine using (machine)
 open import Once.Adequacy.ArchCorrectness.FlatCore.RegRoles using (role-sp; role-clos; role-heap; role-out; role-in1; role-gp)
 open import Once.Adequacy.ArchCorrectness.X86-32.RegRoles using (x86-32-roles)
+open import Once.Adequacy.ArchCorrectness.X86-32.RegFacts using (regIx; fromIx; facts; module RF)
+open RF.RegFacts facts using (write-outside)
+open import Once.Target.RegIndex regIx fromIx (RF.RegFacts.ix-from facts) using (∈-by; ∉-by; all-∈-by)
 open import Once.Adequacy.ArchCorrectness.X86-32.FlatComposition FS using (module FlatComposition)
 open FlatComposition using (blk-off; blk-len; blk-off-suc)
 import Once.Adequacy.ArchCorrectness.X86-32.FlatSimulation as FSim
@@ -80,29 +88,28 @@ import Once.Adequacy.ArchCorrectness.FlatCore.RunLow as RL
 private
   xreg : X.State → Reg → ℕ
   xreg s r = X.readReg (X.State.regs s) r
-open import Once.Adequacy.ArchCorrectness.FlatCore.ExternalMove machine fastcall-i386 x86-32-roles xreg using (Moved; Saved)
+open import Once.Adequacy.ArchCorrectness.FlatCore.ExternalMove machine fastcall-i386 x86-32-roles xreg using (Moved; Saved; SavedReg)
 open RL o FS slot-size word-eq using (RunLow)
 open FlatMachine {FS} using (FlatState; fetch; flat-exec-instr; module FlatState)
 open FlatState using (floc; fpc)
 
 private
-  preserved-not-dst : ∀ {r : Reg} → r ∈ Once.Spec.ABI.Convention.preserved fastcall-i386 → ¬ (r ≡ edx)
-  preserved-not-dst (here ()) refl
-  preserved-not-dst (there (here ())) refl
-  preserved-not-dst (there (there (here ()))) refl
-  preserved-not-dst (there (there (there (here ())))) refl
-  preserved-not-dst (there (there (there (there (here ()))))) refl
-  preserved-not-dst (there (there (there (there (there ()))))) refl
+  -- a register the convention preserves holds what it held (the machine reads the register file)
+  saved-reg : ∀ q → q ∈ Once.Spec.ABI.Convention.preserved fastcall-i386 → SavedReg q
+  saved-reg q m = q , m , λ _ → refl
+
+  -- the kept allocatable registers are callee-saved (computed over `PhysReg.gp-order`, D791)
+  kept-saved : Kept SavedReg Once.Target.X86-32.PhysReg.gp-order
+  kept-saved = Once.Target.GpOrder.kept-map (λ {q} → saved-reg q) (kept-by (∈-by tt) (all-∈-by tt))
 
   -- the roles a call keeps are callee-saved registers
-  saved : Saved
-  saved role-sp   _ _ _ = esp , here refl , λ _ → refl
-  saved role-clos _ _ _ = ebx , there (here refl) , λ _ → refl
-  saved role-heap _ _ _ = esi , there (there (here refl)) , λ _ → refl
-  saved role-out  _ n _ = ⊥-elim (n refl)
-  saved role-in1  _ _ n = ⊥-elim (n refl)
-  saved (role-gp zero) _ _ _    = edi , there (there (there (here refl))) , λ _ → refl
-  saved (role-gp (suc k)) _ _ _ = ebp , there (there (there (there (here refl)))) , λ _ → refl
+  saved : Saved (FrameSemantics.fs-sclob FS)
+  saved role-sp   _ _ _ _ = saved-reg esp (∈-by tt)
+  saved role-clos _ _ _ _ = saved-reg ebx (∈-by tt)
+  saved role-heap _ _ _ _ = saved-reg esi (∈-by tt)
+  saved role-out  _ n _ _ = ⊥-elim (n refl)
+  saved role-in1  _ _ n _ = ⊥-elim (n refl)
+  saved (role-gp i) _ _ _ _ = Once.Target.GpOrder.kept-at Once.Target.X86-32.PhysReg.gp-order kept-saved i z≤n
 
 module Owed32 = EO o FS machine fastcall-i386 (arch-numerics x86-32) x86-32-roles xreg word-eq X.State.halted X.heap-base FS32.x86-32-link-claim
   X.State.pc XS.Program compile-trace X.find-label blk-off blk-len X.exec X.W.modulus
@@ -123,24 +130,13 @@ halt-past : X.State → X.State
 halt-past s = record s { pc = suc (X.State.pc s) ; halted = true }
 
 private
-  -- `edx` alone changes
-  edx-only : ∀ rf v r → ¬ (r ≡ edx) → X.readReg (X.writeReg rf edx v) r ≡ X.readReg rf r
-  edx-only rf v eax n = refl
-  edx-only rf v ebx n = refl
-  edx-only rf v ecx n = refl
-  edx-only rf v edx n = ⊥-elim (n refl)
-  edx-only rf v esi n = refl
-  edx-only rf v edi n = refl
-  edx-only rf v ebp n = refl
-  edx-only rf v esp n = refl
-
   -- the call is the last instruction of its block
   one-past : ∀ d sym (s : X.State) → suc (X.State.pc (pre-at d s)) ≡ X.State.pc s + length (ext-move d ++ XS.call-sym sym ∷ [])
   one-past true  sym s = trans (cong suc (+-comm (X.State.pc s) 1)) (+-comm 2 (X.State.pc s))
   one-past false sym s = +-comm 1 (X.State.pc s)
 
   moved-at : ∀ d {b s} → (place b ≡ by-ref → d ≡ true) → Moved b s (pre-at d s)
-  moved-at true  {s = s} r = record { mo-reg = λ {r} m → edx-only (X.State.regs s) _ r (preserved-not-dst m) ; mo-arg = refl ; mo-mem = λ _ → refl ; mo-dst = λ _ → refl }
+  moved-at true  {s = s} r = record { mo-reg = write-outside (X.State.regs s) edx _ (∉-by tt) ; mo-arg = refl ; mo-mem = λ _ → refl ; mo-dst = λ _ → refl }
   moved-at false         r = record { mo-reg = λ _ → refl ; mo-arg = refl ; mo-mem = λ _ → refl ; mo-dst = λ ref → ⊥-elim (no (r ref)) }
     where no : false ≡ true → ⊥
           no ()

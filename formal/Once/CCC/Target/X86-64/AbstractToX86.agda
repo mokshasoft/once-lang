@@ -31,7 +31,8 @@ open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; cong)
 open import Data.Bool.Base using (Bool; true; false)
 open import Once.CCC.Target.X86-64.Syntax
   using (Operand; base; base+disp; rip+label; rip+sym; reg; mem; imm; mov; lea; add; sub; sbb; cmp; push; pop; call; call-l; call-sym; ret; jmp; je; jne; test; label; jbe-fwd; local-1; jbe-fwd2; local-2; Program; slot-size; slots)
-open import Once.Target.X86-64.PhysReg using (Reg; rax; rdi; rsi; rsp; r15; rbp; rbx; r12; r11; r13; r14)
+open import Once.Target.X86-64.PhysReg using (Reg; rax; rdi; rsi; rsp; r15; rbp; rbx; r12; r11; r13; r14; gp-order)
+import Once.Target.GpOrder
 
 -- Import AbstractInstr from SMCore
 open import Once.CCC.Machine.SMCore
@@ -116,13 +117,8 @@ room-code h s@(suc _)   = lower-code h s ++ heap-code h
 reg-for : AbstractReg → Reg
 reg-for Input1 = rdi
 reg-for Output = rax
--- D530: the allocatable registers
-reg-for (Gp zero)    = r13
-reg-for (Gp (suc zero)) = r14
--- (D626: rbx and rbp too — callee-saved for C, preserved by every arith block (`ArithFrame.block-ccc`),
--- untouched by the room checks and the allocator's code)
-reg-for (Gp (suc (suc zero))) = rbx
-reg-for (Gp (suc (suc (suc _)))) = rbp
+-- Plan 0.166 step 5 (D791): `Gp i` is the i-th of the arch's allocation order (`PhysReg.gp-order`)
+reg-for (Gp i) = Once.Target.GpOrder.at gp-order i
 
 -- plan 0.111 S2.4 (D769): the moves into the convention's registers before an
 -- external call (`Once.Target.X86-64.ABI`, D767): the argument is already in

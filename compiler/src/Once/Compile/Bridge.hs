@@ -27,6 +27,7 @@ module Once.Compile.Bridge
   , dumpCoreFromModule
   , reportFromModule
   , Alloc (..)
+  , toMArch
   ) where
 
 import Data.Maybe (isJust)

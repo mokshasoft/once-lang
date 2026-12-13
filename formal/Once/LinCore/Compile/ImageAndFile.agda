@@ -158,6 +158,13 @@ fileAtᵛ : (B : Backend) → Once.CCC.Codegen.AllocExpandClasses.Alloc → Bool
         → AbstractTrace → List String → Backend.File B
 fileAtᵛ B a inl tl pm im ex = Backend.file B (room-checks (expandV inl a im)) (file-table (Backend.payload B) (blocksAt tl pm)) ex
 
+-- ★ D489 on the register lowering (`--unchecked`, plan 0.159 T5): the same file WITHOUT its room checks. OUTSIDE
+-- the proof, as `fileAtᵘ` is: no theorem is about this file, and running out of memory (stack or cells) is not
+-- detected; the compiler says so when it writes one.
+fileAtᵛᵘ : (B : Backend) → Once.CCC.Codegen.AllocExpandClasses.Alloc → Bool → List CompiledSrc → ∀ {T : Type} → T <: EffUU
+         → AbstractTrace → List String → Backend.File B
+fileAtᵛᵘ B a inl tl pm im ex = Backend.file B (expandV inl a im) (file-table (Backend.payload B) (blocksAt tl pm)) ex
+
 -- ★ D500: where the program is not linear (`Linearity.Linear.sites`), by definition, at the program's
 -- lent-called closure types (D498: its universe's)
 import Once.LinCore.Linearity.Linear

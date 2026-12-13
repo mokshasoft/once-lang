@@ -32,6 +32,8 @@ open import Once.CCC.Machine.Flat using (module FlatMachine)
 open import Once.LinCore.Core.FlatTypes using (Lit)
 open import Once.Memory.HeapAddress using (offsetHL; HeapLocation; _≟HL_)
 
+open import Once.LinCore.VCode.Compile.Slot using (slot)
+
 module Once.LinCore.VCode.Emit.Store (fmt : TargetNum) {FS : FrameSemantics} where
 
 open import Once.LinCore.VCode.Syntax fmt using (module Step; vst)
@@ -195,7 +197,7 @@ module StoreStep (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro :
   -- the store's code after the base `r`: `s`'s register, or its slot loaded into `Output`
   Ts : ℕ → ℕ → AbstractReg → AbstractTrace
   Ts s j r = if col s <ᵇ k then instr-store (Gp (col s)) (p-at r j) ∷ []
-             else load-from-slot (suc (B + col s)) ∷ instr-store Output (p-at r j) ∷ []
+             else load-from-slot (slot k B (col s)) ∷ instr-store Output (p-at r j) ∷ []
 
   -- ★★ from a state whose register `r` (not `Output`) holds the pointer, `s`'s colour the word
   s-core : ∀ x y j s r m fsB → NS x → MemRel B m fsB → LocState.halted (floc fsB) ≡ false → FitsC (col s) fsB → r ≢ Output
@@ -207,7 +209,7 @@ module StoreStep (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro :
       rgB = LocState.regs sB
       al  = falloc fsB
       cs  = col s
-      js  = suc (B + cs)
+      js  = slot k B cs
       T : AbstractTrace
       T = instr-store Output (p-at r j) ∷ []
       rd : ∀ b → (cs <ᵇ k) ≡ b → (if b then (if Registers.gp-ok rgB cs then just (Registers.gp rgB cs) else nothing)
@@ -244,7 +246,7 @@ module StoreStep (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro :
       rg = LocState.regs s₀
       al = falloc fs
       cp = col p
-      jp = suc (B + cp)
+      jp = slot k B cp
       bse : Bool → AbstractTrace × AbstractReg
       bse b = if b then ([] , Gp cp) else (restore-input jp ∷ [] , Input1)
       rd : ∀ b → (cp <ᵇ k) ≡ b → (if b then (if Registers.gp-ok rg cp then just (Registers.gp rg cp) else nothing)

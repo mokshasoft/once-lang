@@ -50,6 +50,8 @@ open import Once.SigOp.Info using (SigOpInfo; module SigOpInfo; effect)
 open import Once.CCC.Codegen.FlatStepLemmas using (module FlatStepsAPI)
 open import Once.Adequacy.FlatEvents using (module FlatEventTrace)
 
+open import Once.LinCore.VCode.Compile.Slot using (slot)
+
 module Once.LinCore.VCode.Emit.FusedLoad (fmt : TargetNum) {FS : FrameSemantics} where
 
 open import Once.LinCore.VCode.Syntax fmt using (module Step; module Machine; VFun; VCode; _⨾_; vld; vop)
@@ -95,7 +97,7 @@ module JointFuse (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ 
                  (k : ℕ) (ro : RegOps) (B : ℕ) (owner : EntryId) (fb : ℕ) (col : ℕ → ℕ) (us : List ℕ) (LI Pm ps : ℕ → List ℕ) (nb : ℕ)
                  (image : AbstractTrace) (FR : ℕ)
                  (gpfit : ∀ n → (col n <ᵇ k) ≡ true → (col n <ᵇ FrameSemantics.fs-gp FS) ≡ true)
-                 (slfit : ∀ n → (col n <ᵇ k) ≡ false → (suc (B + col n) <ᵇ FR) ≡ true) where
+                 (slfit : ∀ n → (col n <ᵇ k) ≡ false → (slot k B (col n) <ᵇ FR) ≡ true) where
   open Step {FS} {ℕ} Data.Nat._≟_ ldConst using (Mem; mem; module Mem; Env; gets; opRun; stepI; set; outOf; faultM)
   open Machine {FS} {ℕ} Data.Nat._≟_ ldConst fr using (VState; vstate; module VState; stepS)
   open Joint ldConst fr VP k ro B owner fb col us LI Pm ps nb image FR gpfit slfit
@@ -246,7 +248,7 @@ module JointFuse (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ 
       rp = Run.names Rn p (mem-unionˡ p (p ∷ []) (minusN (proj₁ (walk c₁)) (h ∷ [])) (one-in p)) x ep
       ov = okval (Registers.gp-ok rg cp) (Registers.gp rg cp) x
              (subst (λ b → (if b then (if Registers.gp-ok rg cp then just (Registers.gp rg cp) else nothing)
-                            else readLoc (floc fs) (AtStack (cur (falloc fs)) (suc (B + cp)))) ≡ just x) inR rp)
+                            else readLoc (floc fs) (AtStack (cur (falloc fs)) (slot k B cp))) ≡ just x) inR rp)
       MW : MemW fs cp j w
       MW = hl , trans (proj₂ ov) (proj₁ (proj₂ hp)) , ∧-t (proj₁ (fits fs (Run.slots Rn) p) inR) (proj₁ ov)
               , trans (sym (MemRel.pub (Run.rel Rn) (AtDynamic (offsetHL hl j)) tt)) (proj₂ (proj₂ hp))

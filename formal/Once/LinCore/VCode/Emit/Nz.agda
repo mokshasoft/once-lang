@@ -32,6 +32,8 @@ open import Once.CCC.Machine.Flat using (module FlatMachine)
 open import Once.LinCore.Core.FlatTypes using (Lit)
 open import Once.Type using (fits-int; fits-float)
 
+open import Once.LinCore.VCode.Compile.Slot using (slot)
+
 module Once.LinCore.VCode.Emit.Nz (fmt : TargetNum) {FS : FrameSemantics} where
 
 open import Once.LinCore.VCode.Syntax fmt using (module Step; vnz)
@@ -148,7 +150,7 @@ module NzStep (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : Re
       rg = LocState.regs s₀
       al = falloc fs
       cs = col s
-      js = suc (B + cs)
+      js = slot k B cs
       Q : FlatState → FlatState
       Q f = runS (put d) (nzF f)
       rd : ∀ b → (cs <ᵇ k) ≡ b → (if b then (if Registers.gp-ok rg cs then just (Registers.gp rg cs) else nothing)

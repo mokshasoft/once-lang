@@ -52,7 +52,7 @@ module Once.Adequacy.ArchCorrectness.FlatCore.ExternalOwed
   (modulus : ℕ)
   (out-is  : ∀ s → xreg s (RegRoles.out-reg roles) ≡ Machine.reg M s (Convention.ret κ))
   (sp-is   : ∀ s → xreg s (RegRoles.sp-reg roles) ≡ Machine.reg M s (Convention.sp κ))
-  (saved   : Once.Adequacy.ArchCorrectness.FlatCore.ExternalMove.Saved M κ roles xreg)
+  (saved   : Once.Adequacy.ArchCorrectness.FlatCore.ExternalMove.Saved M κ roles xreg (FrameSemantics.fs-sclob FS))
   (window  : Convention.stack-words κ ≡ callee-window-words)
   (align   : suc (FrameSemantics.frame-align FS) ≡ Convention.sp-align-words κ)
   (limit   : ℕ)
@@ -235,7 +235,7 @@ module _ {hv : HeapView} {prog fs} {s s₁ : State} {X} {b : BTy} (si : SigOpInf
     ; stops   = λ n → let (v , h) = halts n in
         E.external-returned prog fs s (halt s₁) si {top = C.top} ext
           (sigop-store-id si (floc fs) (cong (λ c → in-memory? (ty c)) v)) cc C.frames C.no-link
-          (record { pv-role = λ ρ {re} no ni → let (r , m , e) = saved ρ re no ni in trans (e (halt s₁)) (trans (halt-reg r) (trans (Moved.mo-reg mv m) (sym (e s))))
+          (record { pv-role = λ ρ {re} no ni nc → let (r , m , e) = saved ρ re no ni nc in trans (e (halt s₁)) (trans (halt-reg r) (trans (Moved.mo-reg mv m) (sym (e s))))
                   ; pv-mem  = λ a _ _ → trans (halt-mem a) (Moved.mo-mem mv a) })
           (λ e → ⊥-elim (false≢true (trans (sym (cong (λ c → ans-word (ty c)) v)) e)))
           (trans halt-set (sym (trans gated h))) halt-pc }

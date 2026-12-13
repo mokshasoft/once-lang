@@ -25,8 +25,8 @@ open import Once.Spec.Numerics using (TargetNum)
 
 module Once.LinCore.VCode.Check.Valid (fmt : TargetNum) where
 
-open import Data.Nat.Base using (ℕ; zero; suc; _+_; _<_; _≤_; _≡ᵇ_; _<ᵇ_; _≤ᵇ_)
-open import Data.Nat.Properties using (<⇒<ᵇ; <ᵇ⇒<; ≤⇒≤ᵇ; ≡ᵇ⇒≡; m≤m+n; m<n⇒m<1+n; n<1+n; ≮⇒≥; <-≤-trans; m≤n⇒m≤1+n; +-monoʳ-<)
+open import Data.Nat.Base using (ℕ; zero; suc; _+_; _<_; _≤_; _⊓_; _≡ᵇ_; _<ᵇ_; _≤ᵇ_)
+open import Data.Nat.Properties using (<⇒<ᵇ; <ᵇ⇒<; ≤⇒≤ᵇ; ≡ᵇ⇒≡; m≤m+n; m<n⇒m<1+n; n<1+n; ≮⇒≥; <-≤-trans; m≤n⇒m≤1+n; +-monoʳ-<; ≤-trans; m⊓n≤n)
 open import Data.Bool using (Bool; true; false; not; _∧_; _∨_; if_then_else_; T)
 open import Data.Bool.ListAction using (all)
 open import Data.List.Base using (List; []; _∷_; _++_; foldr; map; length; concatMap)
@@ -235,7 +235,7 @@ module Names (f : VFun ℕ) where
   ----------------------------------------------------------------------
 
   module W (LI′ : ℕ → List ℕ) (inLI : ∀ l → In (LI′ l)) where
-    open Walk LI′ P using (walk3; jlive; atCall)
+    open Walk LI′ P using (walk3; jlive; atCall; atSig)
 
     atCall-in : ∀ i out → In out → In (atCall i out)
     atCall-in (vmov d s) out io = in-[]
@@ -253,34 +253,52 @@ module Names (f : VFun ℕ) where
     atCall-in (vcall g as rs) out io = in-minus out rs io
     atCall-in (vcallc x w as rs) out io = in-minus out rs io
 
+    atSig-in : ∀ i out → In out → In (atSig i out)
+    atSig-in (vmov d s) out io = in-[]
+    atSig-in (vld d p j) out io = in-[]
+    atSig-in (vst p j s) out io = in-[]
+    atSig-in (vaddr d p j) out io = in-[]
+    atSig-in (valloc d j) out io = in-[]
+    atSig-in (vfree p j) out io = in-[]
+    atSig-in (vfreec g l j) out io = in-[]
+    atSig-in (vlit d v) out io = in-[]
+    atSig-in (vtag d t) out io = in-[]
+    atSig-in (vcode d ℓ) out io = in-[]
+    atSig-in (vop s as rs) out io = in-minus out rs io
+    atSig-in (vnz d s) out io = in-[]
+    atSig-in (vcall g as rs) out io = in-[]
+    atSig-in (vcallc x w as rs) out io = in-[]
+
     in-jl : ∀ l as → In as → In (jlive l as)
     in-jl l as ia = in-union as (minusN (LI′ l) (P l)) ia (in-minus (LI′ l) (P l) (inLI l))
 
     walk-ok : ∀ c → In (namesC c)
-            → In (proj₁ (walk3 c)) × (all ok (proj₁ (proj₂ (walk3 c))) ≡ true) × In (proj₂ (proj₂ (walk3 c)))
+            → In (proj₁ (walk3 c)) × (all ok (proj₁ (proj₂ (walk3 c))) ≡ true) × In (proj₁ (proj₂ (proj₂ (walk3 c))))
+              × In (proj₂ (proj₂ (proj₂ (walk3 c))))
     walk-ok (i ⨾ c) q =
       in-union (useI i) (minusN (proj₁ (walk3 c)) (defI i)) iU (in-minus (proj₁ (walk3 c)) (defI i) (proj₁ r))
       , trans (all-++ ok (pairs (defI i) (minusN (proj₁ (walk3 c)) (copyOf i))) (pairs (defI i) (defI i) ++ proj₁ (proj₂ (walk3 c))))
           (∧-i (pairs-ok (defI i) (minusN (proj₁ (walk3 c)) (copyOf i)) iD (in-minus (proj₁ (walk3 c)) (copyOf i) (proj₁ r)))
                (trans (all-++ ok (pairs (defI i) (defI i)) (proj₁ (proj₂ (walk3 c)))) (∧-i (pairs-ok (defI i) (defI i) iD iD) (proj₁ (proj₂ r)))))
-      , in-union (atCall i (proj₁ (walk3 c))) (proj₂ (proj₂ (walk3 c))) (atCall-in i (proj₁ (walk3 c)) (proj₁ r)) (proj₂ (proj₂ r))
+      , in-union (atCall i (proj₁ (walk3 c))) (proj₁ (proj₂ (proj₂ (walk3 c)))) (atCall-in i (proj₁ (walk3 c)) (proj₁ r)) (proj₁ (proj₂ (proj₂ r)))
+      , in-union (atSig i (proj₁ (walk3 c))) (proj₂ (proj₂ (proj₂ (walk3 c)))) (atSig-in i (proj₁ (walk3 c)) (proj₁ r)) (proj₂ (proj₂ (proj₂ r)))
       where
         iU : In (useI i)
         iU n m = q n (mem-unionˡ n (useI i) (unionN (defI i) (namesC c)) m)
         iD : In (defI i)
         iD n m = q n (mem-unionʳ n (useI i) (unionN (defI i) (namesC c)) (mem-unionˡ n (defI i) (namesC c) m))
         r = walk-ok c (λ n m → q n (mem-unionʳ n (useI i) (unionN (defI i) (namesC c)) (mem-unionʳ n (defI i) (namesC c) m)))
-    walk-ok (jmp l as) q = in-jl l as q , refl , in-[]
+    walk-ok (jmp l as) q = in-jl l as q , refl , in-[] , in-[]
     walk-ok (brt t l₀ a₀ l₁ a₁) q =
       in-union (t ∷ []) (unionN (jlive l₀ a₀) (jlive l₁ a₁)) (in-one t (q t (here-mem t (a₀ ++ a₁))))
-        (in-union (jlive l₀ a₀) (jlive l₁ a₁) (in-jl l₀ a₀ ia₀) (in-jl l₁ a₁ ia₁)) , refl , in-[]
+        (in-union (jlive l₀ a₀) (jlive l₁ a₁) (in-jl l₀ a₀ ia₀) (in-jl l₁ a₁ ia₁)) , refl , in-[] , in-[]
       where
         ia₀ : In a₀
         ia₀ n m = q n (∨-r (n ≡ᵇ t) (mem-++ˡ n a₀ a₁ m))
         ia₁ : In a₁
         ia₁ n m = q n (∨-r (n ≡ᵇ t) (mem-++ʳ n a₀ a₁ m))
-    walk-ok (ret xs) q = q , refl , in-[]
-    walk-ok leave    q = in-[] , refl , in-[]
+    walk-ok (ret xs) q = q , refl , in-[] , in-[]
+    walk-ok leave    q = in-[] , refl , in-[] , in-[]
 
   -- ★ the rounds keep the live-in names among the names
   InL : List (List ℕ) → Set
@@ -331,9 +349,19 @@ module Names (f : VFun ℕ) where
     where
       crs : ∀ bs′ → (∀ {b} → BlockIn b bs′ → BlockIn b bs)
           → In (foldr (λ b acc → unionN (Walk.cross LI P (VBlock.body b)) acc) (Walk.cross LI P (VFun.entry f)) bs′)
-      crs []        inj = proj₂ (proj₂ (W.walk-ok LI LI-in (VFun.entry f) in-entry))
+      crs []        inj = proj₁ (proj₂ (proj₂ (W.walk-ok LI LI-in (VFun.entry f) in-entry)))
       crs (b ∷ bs′) inj = in-union (Walk.cross LI P (VBlock.body b)) (foldr (λ b acc → unionN (Walk.cross LI P (VBlock.body b)) acc) (Walk.cross LI P (VFun.entry f)) bs′)
-                            (proj₂ (proj₂ (W.walk-ok LI LI-in (VBlock.body b) (in-body (inj bhere))))) (crs bs′ (λ bi → inj (bthere bi)))
+                            (proj₁ (proj₂ (proj₂ (W.walk-ok LI LI-in (VBlock.body b) (in-body (inj bhere)))))) (crs bs′ (λ bi → inj (bthere bi)))
+
+  -- ★ plan 0.166 (D785): the names live across a SigOp: names
+  xcross-in : In (Graph.xcross (graphOf f))
+  xcross-in = xcrs bs (λ bi → bi)
+    where
+      xcrs : ∀ bs′ → (∀ {b} → BlockIn b bs′ → BlockIn b bs)
+           → In (foldr (λ b acc → unionN (Walk.xcross LI P (VBlock.body b)) acc) (Walk.xcross LI P (VFun.entry f)) bs′)
+      xcrs []        inj = proj₂ (proj₂ (proj₂ (W.walk-ok LI LI-in (VFun.entry f) in-entry)))
+      xcrs (b ∷ bs′) inj = in-union (Walk.xcross LI P (VBlock.body b)) (foldr (λ b acc → unionN (Walk.xcross LI P (VBlock.body b)) acc) (Walk.xcross LI P (VFun.entry f)) bs′)
+                             (proj₂ (proj₂ (proj₂ (W.walk-ok LI LI-in (VBlock.body b) (in-body (inj bhere)))))) (xcrs bs′ (λ bi → inj (bthere bi)))
 
 ----------------------------------------------------------------------
 -- ★★ THE VALIDATION, of any function with the four structural facts
@@ -350,6 +378,13 @@ module Col (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : RegOp
       go : ∀ b → (proj₁ a n <ᵇ proj₂ a) ≡ b → ((if b then proj₁ a n else 0) <ᵇ suc (proj₂ a)) ≡ true
       go true  e = tb (<⇒<ᵇ (m<n⇒m<1+n (<ᵇ⇒< (proj₁ a n) (proj₂ a) (bt e))))
       go false _ = refl
+
+  -- the fallback's slot colours (`k + n`) are above the SigOps' block: it is inside the registers
+  cs : ℕ
+  cs = RegOps.sig-clob ro
+
+  sig-le-k : cs ⊓ k ≤ k
+  sig-le-k = m⊓n≤n cs k
 
   clamp-in : ∀ (a : (ℕ → ℕ) × ℕ) n → (proj₁ a n <ᵇ proj₂ a) ≡ true → colA a n ≡ proj₁ a n
   clamp-in a n e = cong (λ b → if b then proj₁ a n else 0) e
@@ -377,22 +412,26 @@ module Col (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : RegOp
           (apart-plus es (∧-r {ok e} o))
 
     private
-      a₀ = allocF k f
+      a₀ = allocF k cs f
       fb = fallback k f
 
     -- (the conflicts apart and the calls' names out of the registers, at the colouring used)
     Good : (ℕ → ℕ) × ℕ → Set
     Good a = (apart (colA a) (Graph.confl (graphOf f)) ≡ true) × (all (λ n → k ≤ᵇ colA a n) (Graph.cross (graphOf f)) ≡ true)
+             × (all (λ n → (cs ⊓ k) ≤ᵇ colA a n) (Graph.xcross (graphOf f)) ≡ true)
 
     private
-      goodA : checkF k f (proj₁ a₀) (proj₂ a₀) ≡ true → Good a₀
+      goodA : checkF k cs f (proj₁ a₀) (proj₂ a₀) ≡ true → Good a₀
       goodA e =
         apart-tr (proj₁ a₀) (colA a₀) eqc (Graph.confl (graphOf f)) confl-ok S.apart-ok
         , all-in (λ n → k ≤ᵇ colA a₀ n) (Graph.cross (graphOf f))
             (λ n m → subst (λ z → (k ≤ᵇ z) ≡ true) (sym (eqc n (cross-in n m)))
                        (all-mem (λ x → k ≤ᵇ proj₁ a₀ x) (Graph.cross (graphOf f)) n S.cross-ok m))
+        , all-in (λ n → (cs ⊓ k) ≤ᵇ colA a₀ n) (Graph.xcross (graphOf f))
+            (λ n m → subst (λ z → ((cs ⊓ k) ≤ᵇ z) ≡ true) (sym (eqc n (xcross-in n m)))
+                       (all-mem (λ x → (cs ⊓ k) ≤ᵇ proj₁ a₀ x) (Graph.xcross (graphOf f)) n S.xcross-ok m))
         where
-          module S = Sound k f (proj₁ a₀) (proj₂ a₀) e
+          module S = Sound k cs f (proj₁ a₀) (proj₂ a₀) e
           eqc : ∀ n → memN n NS ≡ true → colA a₀ n ≡ proj₁ a₀ n
           eqc n m = clamp-in a₀ n (all-mem (λ x → proj₁ a₀ x <ᵇ proj₂ a₀) NS n S.names-ok m)
 
@@ -404,15 +443,18 @@ module Col (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : RegOp
         apart-tr (λ n → k + n) (colA fb) eqf (Graph.confl (graphOf f)) confl-ok (apart-plus (Graph.confl (graphOf f)) confl-ok)
         , all-in (λ n → k ≤ᵇ colA fb n) (Graph.cross (graphOf f))
             (λ n m → subst (λ z → (k ≤ᵇ z) ≡ true) (sym (eqf n (cross-in n m))) (tb (≤⇒≤ᵇ (m≤m+n k n))))
+        , all-in (λ n → (cs ⊓ k) ≤ᵇ colA fb n) (Graph.xcross (graphOf f))
+            (λ n m → subst (λ z → ((cs ⊓ k) ≤ᵇ z) ≡ true) (sym (eqf n (xcross-in n m)))
+                       (tb (≤⇒≤ᵇ (≤-trans sig-le-k (m≤m+n k n)))))
 
     -- ★ the colouring used passes: the allocator's where it checks, the fallback where not
-    good : Good (allocV k f)
-    good = if-dep Good (checkF k f (proj₁ a₀) (proj₂ a₀)) goodA (λ _ → goodF)
+    good : Good (allocV k cs f)
+    good = if-dep Good (checkF k cs f (proj₁ a₀) (proj₂ a₀)) goodA (λ _ → goodF)
 
     -- ★★ `validF` from the four structural facts
     validF-of : fixB LI P 0 bs ≡ true → Closed LI f → all (λ b → uniqB (VBlock.params b)) bs ≡ true → targetsF f ≡ true
               → validF f ≡ true
     validF-of fx cl uq tg =
-      ∧-i (∧-i fx (∧-i (proj₁ good) (∧-i (proj₂ good)
-            (∧-i (all-in (λ n → colOf f n <ᵇ mOf f) NS (λ n _ → clamp-lt (allocV k f) n)) (definedL-of f LI fx cl)))))
+      ∧-i (∧-i fx (∧-i (proj₁ good) (∧-i (proj₁ (proj₂ good)) (∧-i (proj₂ (proj₂ good))
+            (∧-i (all-in (λ n → colOf f n <ᵇ mOf f) NS (λ n _ → clamp-lt (allocV k cs f) n)) (definedL-of f LI fx cl))))))
           (∧-i uq tg)

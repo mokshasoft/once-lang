@@ -13,11 +13,13 @@
 open import Data.Nat.Base using (ℕ; _*_; _<_; _≤_)
 open import Data.Bool.Base using (Bool)
 open import Data.Maybe.Base using (Maybe)
-open import Once.Adequacy.ArchCorrectness.FlatCore.RegRoles using (RegRoles; module RegRoles; role-out; role-in1)
+open import Once.Adequacy.ArchCorrectness.FlatCore.RegRoles using (RegRoles; module RegRoles; role-out; role-in1; Clob)
 
 module Once.Adequacy.ArchCorrectness.FlatCore.PreservesCaller
   (slot-size : ℕ) (Reg : Set) (roles : RegRoles Reg)
-  (State : Set) (rreg : State → Reg → ℕ) (memory : State → (ℕ → Maybe ℕ)) (xhalted : State → Bool) where
+  (State : Set) (rreg : State → Reg → ℕ) (memory : State → (ℕ → Maybe ℕ)) (xhalted : State → Bool)
+  (sclob : ℕ)   -- the caller-saved block: its `Gp` need not be kept (D790)
+  where
 
 open import Data.Product.Base using (Σ; _×_)
 open import Data.Sum.Base using (_⊎_)
@@ -33,5 +35,5 @@ CallerWord front sp top a = Σ ℕ (λ k → a ≡ k * slot-size) × ((a < front
 -- `D`: the words the call may write besides its own window (a block answer's)
 record PreservesCaller (front top : ℕ) (D : ℕ → Set) (s s′ : State) : Set where
   field
-    pv-role : ∀ ρ → {Realised ρ} → ¬ (ρ ≡ role-out) → ¬ (ρ ≡ role-in1) → rreg s′ (reg-of ρ) ≡ rreg s (reg-of ρ)
+    pv-role : ∀ ρ → {Realised ρ} → ¬ (ρ ≡ role-out) → ¬ (ρ ≡ role-in1) → ¬ Clob sclob ρ → rreg s′ (reg-of ρ) ≡ rreg s (reg-of ρ)
     pv-mem  : ∀ a → CallerWord front (rreg s sp-reg) top a → ¬ D a → memory s′ a ≡ memory s a

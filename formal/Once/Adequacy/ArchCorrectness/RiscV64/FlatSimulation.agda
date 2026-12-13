@@ -84,6 +84,7 @@ open import Once.CCC.Label using (once; thunk; callee; e-thunk; e-fn)
 
 import Once.CCC.Target.RiscV64.Semantics as R
 import Once.Adequacy.ArchCorrectness.RiscV64.FlatCorrespondence as FC
+import Once.Adequacy.ArchCorrectness.RiscV64.RegFacts as RF
 module C = FC FS word-eq
   using (keeps-t1-riscv64; keeps-t1-t2-riscv64; keeps-t2-riscv64; role-off-ra; role-off-t1; sets-2roles-riscv64; sets-mem-riscv64; sets-role-riscv64; sets-role-at; sets-out-t1-at; t1-miss; reg-for-areg; sets-out-t1-riscv64; sets-mem-t1-riscv64; module FlatCorrespondence)
 open C using ()
@@ -264,10 +265,9 @@ reg-at {s = s} dc (Gp i) {v} = trans (cong (R.readReg (R.State.regs s)) (C.reg-f
 
 -- …and it is not the return-address register
 ra-miss : ∀ rs (r : AbstractReg) v → R.readReg (R.writeReg rs (reg-for r) v) ra ≡ R.readReg rs ra
-ra-miss rs Output v = refl
-ra-miss rs Input1 v = refl
-ra-miss rs (Gp zero) v = refl
-ra-miss rs (Gp (suc _)) v = refl
+ra-miss rs r v =
+  subst (λ q → R.readReg (R.writeReg rs q v) ra ≡ R.readReg rs ra) (sym (C.reg-for-areg r))
+        (RF.keep-scratch ra RF.no-ra (role-of r) rs v)
 
 -- D527: a register's value into another — riscv64 spells it `mv`.
 block-step-load-reg : ∀ {hv : HeapView} prog fs s r′ r → CompiledCorr hv prog fs s → halted (floc fs) ≡ false

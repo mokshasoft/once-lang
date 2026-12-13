@@ -28,7 +28,8 @@ open import Data.Sum.Base using (_⊎_; inj₁; inj₂; [_,_]′)
 open import Relation.Binary.PropositionalEquality.Core using (_≡_; _≢_; refl; sym; trans; cong; subst)
 
 open import Once.Arith.Backend.XInstr.Syntax as XI using (XInstr; XR0; XR1; XScratch)
-open import Once.Target.RiscV64.PhysReg using (Reg; zero; ra; sp; fp; a0; a1; a2; a3; a4; a5; a6; a7; s1; s2; s3; s4; t0; t1; t2; t3; t4)
+open import Once.Target.GpOrder using (Kept; kept-by)
+open import Once.Target.RiscV64.PhysReg using (gp-order; Reg; zero; ra; sp; fp; a0; a1; a2; a3; a4; a5; a6; a7; s1; s2; s3; s4; t0; t1; t2; t3; t4)
 open import Once.CCC.Target.RiscV64.Semantics using (State; readReg; writeReg; readMem; Word)
 open State
 open import Once.Arith.Backend.RiscV64.Emit using (arith-reg)
@@ -40,75 +41,64 @@ open import Once.Arith.Backend.RiscV64.MemPreserve using (readMem-writeMem-other
 import Once.Arith.Backend.RiscV64.ExecArith as EA
 open import Once.Arith.Backend.RiscV64.Dispatch using (dispatch-arith; call-frame)
 open import Once.Arith.Backend.XInstr.SpillBound using (SpillOK; SpillsWF)
+open import Once.Adequacy.ArchCorrectness.RiscV64.RegFacts using (regIx; fromIx; ix-from; facts; module RF)
+open RF.RegFacts facts using (write-miss)
+open import Once.Target.RegIndex regIx fromIx ix-from using (∈-by; ∉-by)
+open import Data.List.Membership.Propositional using (_∈_)
+open import Data.Unit.Base using (tt)
+open import Relation.Nullary.Negation.Core using (¬_)
 
 ------------------------------------------------------------------------
--- No arith instruction writes `t0`.
+-- The working set (the two arith registers, and the `a0` a walk, a power-of-two
+-- division, a float compare or the output uses): every instruction writes only
+-- these, so every register outside it is kept — `t0` (decided, D793).
 ------------------------------------------------------------------------
+
+work : List Reg
+work = a3 ∷ a4 ∷ a0 ∷ []
 
 private
-  ar≢t0 : ∀ x → arith-reg x ≢ t0
-  ar≢t0 XR0 ()
-  ar≢t0 XR1 ()
+  ar-in : ∀ x → arith-reg x ∈ work
+  ar-in XR0 = ∈-by tt
+  ar-in XR1 = ∈-by tt
 
-  writes-t0 : ∀ i → All (_≢ t0) (writes i)
-  writes-t0 (XI.Xmov-imm d _)         = ar≢t0 d ∷ []
-  writes-t0 (XI.Xmov-rr d _)          = ar≢t0 d ∷ []
-  writes-t0 (XI.Xmov-r-m _ _)         = []
-  writes-t0 (XI.Xmov-m-r d _)         = ar≢t0 d ∷ []
-  writes-t0 (XI.Xmov-arg d _ _)       = ar≢t0 d ∷ (λ ()) ∷ []
-  writes-t0 (XI.Xadd-rr d _)          = ar≢t0 d ∷ []
-  writes-t0 (XI.Xsub-rr d _)          = ar≢t0 d ∷ []
-  writes-t0 (XI.Ximul-rr d _)         = ar≢t0 d ∷ []
-  writes-t0 (XI.Xneg-r d)             = ar≢t0 d ∷ []
-  writes-t0 (XI.Xdiv-rrr d _ _)       = ar≢t0 d ∷ []
-  writes-t0 (XI.Xrem-rrr d _ _)       = ar≢t0 d ∷ []
-  writes-t0 (XI.Xdiv-safe-rrr d _ _)  = ar≢t0 d ∷ []
-  writes-t0 (XI.Xrem-safe-rrr d _ _)  = ar≢t0 d ∷ []
-  writes-t0 (XI.Xcmp-rrr _ d _ _)     = ar≢t0 d ∷ []
-  writes-t0 (XI.Xshl-rri d _ _)       = ar≢t0 d ∷ []
-  writes-t0 (XI.Xsdiv-pow2-rri d _ _) = ar≢t0 d ∷ (λ ()) ∷ []
-  writes-t0 (XI.Xfadd-rr d _)         = ar≢t0 d ∷ []
-  writes-t0 (XI.Xfsub-rr d _)         = ar≢t0 d ∷ []
-  writes-t0 (XI.Xfmul-rr d _)         = ar≢t0 d ∷ []
-  writes-t0 (XI.Xfdiv-rrr d _ _)      = ar≢t0 d ∷ []
-  writes-t0 (XI.Xfcmp-rrr _ d _ _)    = ar≢t0 d ∷ (λ ()) ∷ []
-  writes-t0 (XI.Xfsubr-rr d _)        = ar≢t0 d ∷ []
-  writes-t0 (XI.Xfneg-r d)            = ar≢t0 d ∷ []
-  writes-t0 (XI.Xi2f-r d _)           = ar≢t0 d ∷ []
-  writes-t0 (XI.Xmov-fimm d _)        = ar≢t0 d ∷ []
-  writes-t0 (XI.Xmov-farg d _ _)      = ar≢t0 d ∷ []
-  writes-t0 (XI.Xmov-out _)           = (λ ()) ∷ []
+  writes-in : ∀ i → All (_∈ work) (writes i)
+  writes-in (XI.Xmov-imm d _)         = ar-in d ∷ []
+  writes-in (XI.Xmov-rr d _)          = ar-in d ∷ []
+  writes-in (XI.Xmov-r-m _ _)         = []
+  writes-in (XI.Xmov-m-r d _)         = ar-in d ∷ []
+  writes-in (XI.Xmov-arg d _ _)       = ar-in d ∷ ∈-by tt ∷ []
+  writes-in (XI.Xadd-rr d _)          = ar-in d ∷ []
+  writes-in (XI.Xsub-rr d _)          = ar-in d ∷ []
+  writes-in (XI.Ximul-rr d _)         = ar-in d ∷ []
+  writes-in (XI.Xneg-r d)             = ar-in d ∷ []
+  writes-in (XI.Xdiv-rrr d _ _)       = ar-in d ∷ []
+  writes-in (XI.Xrem-rrr d _ _)       = ar-in d ∷ []
+  writes-in (XI.Xdiv-safe-rrr d _ _)  = ar-in d ∷ []
+  writes-in (XI.Xrem-safe-rrr d _ _)  = ar-in d ∷ []
+  writes-in (XI.Xcmp-rrr _ d _ _)     = ar-in d ∷ []
+  writes-in (XI.Xshl-rri d _ _)       = ar-in d ∷ []
+  writes-in (XI.Xsdiv-pow2-rri d _ _) = ar-in d ∷ ∈-by tt ∷ []
+  writes-in (XI.Xfadd-rr d _)         = ar-in d ∷ []
+  writes-in (XI.Xfsub-rr d _)         = ar-in d ∷ []
+  writes-in (XI.Xfmul-rr d _)         = ar-in d ∷ []
+  writes-in (XI.Xfdiv-rrr d _ _)      = ar-in d ∷ []
+  writes-in (XI.Xfcmp-rrr _ d _ _)    = ar-in d ∷ ∈-by tt ∷ []
+  writes-in (XI.Xfsubr-rr d _)        = ar-in d ∷ []
+  writes-in (XI.Xfneg-r d)            = ar-in d ∷ []
+  writes-in (XI.Xi2f-r d _)           = ar-in d ∷ []
+  writes-in (XI.Xmov-fimm d _)        = ar-in d ∷ []
+  writes-in (XI.Xmov-farg d _ _)      = ar-in d ∷ []
+  writes-in (XI.Xmov-out _)           = ∈-by tt ∷ []
 
-  wr-t0 : ∀ rf w v → w ≢ t0 → readReg (writeReg rf w v) t0 ≡ readReg rf t0
-  wr-t0 rf zero v _ = refl
-  wr-t0 rf ra v _ = refl
-  wr-t0 rf sp v _ = refl
-  wr-t0 rf fp v _ = refl
-  wr-t0 rf a0 v _ = refl
-  wr-t0 rf a1 v _ = refl
-  wr-t0 rf a2 v _ = refl
-  wr-t0 rf a3 v _ = refl
-  wr-t0 rf a4 v _ = refl
-  wr-t0 rf a5 v _ = refl
-  wr-t0 rf a6 v _ = refl
-  wr-t0 rf a7 v _ = refl
-  wr-t0 rf s1 v _ = refl
-  wr-t0 rf s2 v _ = refl
-  wr-t0 rf s3 v _ = refl
-  wr-t0 rf s4 v _ = refl
-  wr-t0 rf t0 v n = ⊥-elim (n refl)
-  wr-t0 rf t1 v _ = refl
-  wr-t0 rf t2 v _ = refl
-  wr-t0 rf t3 v _ = refl
-  wr-t0 rf t4 v _ = refl
+  regs-keep : ∀ {r} → ¬ (r ∈ work) → ∀ (ps : List (Reg × Word)) rf → All (λ p → proj₁ p ∈ work) ps
+            → readReg (write-regs ps rf) r ≡ readReg rf r
+  regs-keep nr []             rf _        = refl
+  regs-keep nr ((w , v) ∷ ps) rf (m ∷ ms) =
+    trans (regs-keep nr ps (writeReg rf w v) ms) (write-miss rf w _ v (λ e → nr (subst (_∈ work) (sym e) m)))
 
-  regs-t0 : ∀ (ps : List (Reg × Word)) rf → All (λ p → proj₁ p ≢ t0) ps
-           → readReg (write-regs ps rf) t0 ≡ readReg rf t0
-  regs-t0 []             rf _          = refl
-  regs-t0 ((w , v) ∷ ps) rf (n ∷ ns) = trans (regs-t0 ps (writeReg rf w v) ns) (wr-t0 rf w v n)
-
-step-t0 : ∀ i (f : Reg → Word) rf → readReg (step-of i f rf) t0 ≡ readReg rf t0
-step-t0 i f rf = regs-t0 (map (λ r → r , f r) (writes i)) rf (map⁺ (writes-t0 i))
+step-keep : ∀ {r} → ¬ (r ∈ work) → ∀ i (f : Reg → Word) rf → readReg (step-of i f rf) r ≡ readReg rf r
+step-keep nr i f rf = regs-keep nr (map (λ r → r , f r) (writes i)) rf (map⁺ (writes-in i))
 
 ------------------------------------------------------------------------
 -- A spill, or memory untouched.
@@ -157,9 +147,9 @@ module _ (val : XInstr → State → Reg → Word) (N : ℕ) where
   block-ccc []       s = Once.Arith.Backend.RiscV64.Preserve.agree-refl-ccc (regs s)
   block-ccc (i ∷ is) s = AgreeCCC-trans (step-of-preserves i (val i s) (regs s)) (block-ccc is (EA.exec1 val N i s))
 
-  block-t0 : ∀ blk s → readReg (regs (EA.ExecArithCore.exec-arith-block val N blk s)) t0 ≡ readReg (regs s) t0
-  block-t0 []       s = refl
-  block-t0 (i ∷ is) s = trans (block-t0 is (EA.exec1 val N i s)) (step-t0 i (val i s) (regs s))
+  block-keep : ∀ {r} → ¬ (r ∈ work) → ∀ blk s → readReg (regs (EA.ExecArithCore.exec-arith-block val N blk s)) r ≡ readReg (regs s) r
+  block-keep nr []       s = refl
+  block-keep nr (i ∷ is) s = trans (block-keep nr is (EA.exec1 val N i s)) (step-keep nr i (val i s) (regs s))
 
   block-halt : ∀ blk s → halted (EA.ExecArithCore.exec-arith-block val N blk s) ≡ halted s
   block-halt []       s = refl
@@ -203,7 +193,7 @@ module _ (val : XInstr → State → Reg → Word) where
     sub-sp = refl
 
     sub-t0 : readReg (regs s′) t0 ≡ readReg (regs s) t0
-    sub-t0 = block-t0 val (8 * n) blk s₁
+    sub-t0 = block-keep val (8 * n) {t0} (∉-by tt) blk s₁
 
     sub-s1 : readReg (regs s′) s1 ≡ readReg (regs s) s1
     sub-s1 = sym (a-s1 (block-ccc val (8 * n) blk s₁))
@@ -217,6 +207,14 @@ module _ (val : XInstr → State → Reg → Word) where
 
     sub-s4 : readReg (regs s′) s4 ≡ readReg (regs s) s4
     sub-s4 = sym (a-s4 (block-ccc val (8 * n) blk s₁))
+
+    -- plan 0.166 step 5 (D791): `fp` (s0) is the last allocatable register, callee-saved, kept by the block
+    sub-fp : readReg (regs s′) fp ≡ readReg (regs s) fp
+    sub-fp = sym (a-fp (block-ccc val (8 * n) blk s₁))
+
+    -- the kept allocatable registers, in `PhysReg.gp-order`'s order (D791)
+    sub-kept : Kept (λ r → readReg (regs s′) r ≡ readReg (regs s) r) gp-order
+    sub-kept = kept-by sub-s3 (sub-s4 ∷ sub-fp ∷ [])
 
     sub-halt : halted s′ ≡ halted s
     sub-halt = block-halt val (8 * n) blk s₁

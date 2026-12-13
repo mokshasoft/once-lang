@@ -51,11 +51,12 @@ import Once.LinCore.VCode.Compile.Emit
 open import Once.LinCore.VCode.Emit.Straight {FS} using (runS; runS-++; runS-halted)
 open import Once.LinCore.VCode.Emit.Output fmt {FS} using (module OutStep)
 open import Once.LinCore.VCode.Emit.Lit fmt {FS} using (module Rel; stack-other)
+open import Once.LinCore.VCode.Compile.Slot using (slot; slot-past; slot-apart; slot-above)
 open import Once.LinCore.VCode.Emit.StraightPost fmt {FS} using (okval; ∧-t; module P)
 open import Once.LinCore.VCode.Emit.Store fmt {FS} using (module StoreStep)
-open import Once.LinCore.VCode.Emit.Buffer fmt {FS} using (module BufStep; module VBufRun; buf-apart; Holds)
-open import Once.LinCore.VCode.Emit.Names fmt using (module Sets; module Def; ∨-l; refl-ᵇ)
-open import Once.LinCore.VCode.Compile.Alloc fmt using (memN)
+open import Once.LinCore.VCode.Emit.Buffer fmt {FS} using (module BufStep; module VBufRun; Holds)
+open import Once.LinCore.VCode.Emit.Names fmt using (module Sets; module Def; ∨-l; refl-ᵇ; minus-mem; mem-minus)
+open import Once.LinCore.VCode.Compile.Alloc fmt using (memN; minusN)
 open import Once.LinCore.VCode.Emit.Stop fmt {FS} using (NS; ns-lit; ns-tag; ns-code; ns-heap; module Words; HeapNS; module Stopped; lw-hns)
 open import Once.LinCore.Machine.ReadLocal {FS} using (Win; module SigStep; Hi; store-hi; store-fill; Plain; typed-plain)
 open import Once.SigOp.Info using (SigOpInfo; module SigOpInfo; effect; SigOpSem; Internal; External; sigop-owner)
@@ -195,7 +196,7 @@ module OpStep (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : Re
   mid-regs {m} {fs₀} {fs} {a} M rgV rgF p eg eo = record
     { rel    = rel-flat (rel-regs rgV (Mid.rel M)) rgF p
     ; win    = λ i lt → trans (rd-regs (Mem.loc m) rgV (AtStack (cur (falloc fs₀)) i)) (trans (Mid.win M i lt) (sym (rd-regs (floc fs) rgF (AtStack (cur (falloc fs₀)) i))))
-    ; others = λ c → trans (rdC-eq fs′ c refl (cong (λ f → f c) eo) (cong (λ f → f c) eg) (rd-regs (floc fs) rgF (AtStack (cur (falloc fs)) (suc (B + c))))) (Mid.others M c)
+    ; others = λ c → trans (rdC-eq fs′ c refl (cong (λ f → f c) eo) (cong (λ f → f c) eg) (λ _ → rd-regs (floc fs) rgF (AtStack (cur (falloc fs)) (slot k B c)))) (Mid.others M c)
     ; alloc  = Mid.alloc M
     ; runs   = Mid.runs M }
     where
@@ -225,7 +226,7 @@ module OpStep (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : Re
       rg = LocState.regs s₀
       al = falloc fs
       cn = col n
-      jn = suc (B + cn)
+      jn = slot k B cn
       h = Mid.runs M
       iR : AbstractInstr
       iR = instr-load (s-reg (Gp cn)) Input1
@@ -372,10 +373,14 @@ module OpStep (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : Re
   ----------------------------------------------------------------------
 
   -- after it: related, the names as at `fs₀`, the allocator kept
+  -- plan 0.166 (D788): a colour a buffer SigOp keeps — a slot, or a register at or above the block it clears
+  KeptC : ℕ → Set
+  KeptC c = (c <ᵇ k) ≡ true → (FrameSemantics.fs-sclob FS Data.Nat.≤ᵇ c) ≡ true
+
   record PostS (mT : Mem) (fs₀ fsT : FlatState) : Set where
     field
       rel    : MemRel B mT fsT
-      others : ∀ c → rdC fsT c ≡ rdC fs₀ c
+      others : ∀ c → KeptC c → rdC fsT c ≡ rdC fs₀ c
       alloc  : falloc fsT ≡ falloc fs₀
 
   -- where a structured answer goes: a buffer slot `q` of the frame, its words below the names'
@@ -427,13 +432,19 @@ module OpStep (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : Re
     post = record
       { rel    = record { al-eq = refl ; hlt-eq = SS.halted ; flt-eq = SS.faulted ; lft-eq = MemRel.lft-eq R
                         ; log-eq = SS.log ; pub = SS.mem (MemRel.pub R) }
-      ; others = λ c → trans (nm c) (Mid.others M c)
+      ; others = λ c kc → trans (nm c kc) (Mid.others M c)
       ; alloc  = Mid.alloc M }
       where
-        nm : ∀ c → rdC fsT c ≡ rdC fs c
-        nm c = cong (λ x → if c <ᵇ k then (if reg-ok (LocState.regs s₂) (Gp c) then just (readReg (LocState.regs s₂) (Gp c)) else nothing) else x)
-                    (keep (AtStack (cur al) (suc (B + c)))
-                          (λ q le → Data.Nat.Properties.≤-trans le (Data.Nat.s≤s (Data.Nat.Properties.m≤m+n B c))))
+        ite : ∀ {X : Set} b {x x′ y y′ : X} → (b ≡ true → x ≡ x′) → y ≡ y′ → (if b then x else y) ≡ (if b then x′ else y′)
+        ite true  f _ = f refl
+        ite false _ g = g
+        -- a register the SigOp keeps: its bit as it was (`sigop-regs` clears only below `fs-sclob`)
+        nm : ∀ c → KeptC c → rdC fsT c ≡ rdC fs c
+        nm c kc = ite (c <ᵇ k)
+                    (λ e → cong (λ b → if b then just (readReg (LocState.regs s₂) (Gp c)) else nothing)
+                                (cong (λ x → x ∧ Registers.gp-ok (LocState.regs s₂) c) (kc e)))
+                    (keep (AtStack (cur al) (slot k B c))
+                          (λ q le → Data.Nat.Properties.≤-trans le (slot-above k B c)))
 
     -- ★ a register answer (or none), alike
     reg-out : (fits-in-reg? Bt ≡ nothing → in-memory? Bt ≡ true) → RegEq mT fsT Output
@@ -537,7 +548,7 @@ module OpStep (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : Re
       rg = LocState.regs s₀
       al = falloc fs
       cn = col n
-      jn = suc (B + cn)
+      jn = slot k B cn
       open At m fs R h n x using (postGp; postSl)
       iR : AbstractInstr
       iR = instr-load (s-word (p-slot j)) (Gp cn)
@@ -562,7 +573,7 @@ module OpStep (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : Re
               (subst (λ b′ → FromW m fs (if b′ then fs₁ else flat-step-straight iO fs₁) n x) (sym h)
                 (subst (λ G → FromW m fs (straight-at G iO fs₁) n x) (sym (proj₂ Fn en))
                   (record { post = postSl (writeReg rg Output x) refl refl x refl en (suc (suc (fpc fs)))
-                          ; buf = λ j′ lt → trans (stack-other sB (cur al) jn x (cur al) j′ (λ e → buf-apart B j′ cn lt (sym e)))
+                          ; buf = λ j′ lt → trans (stack-other sB (cur al) jn x (cur al) j′ (λ e → slot-past k B cn lt (sym e)))
                                                   (rd-regs s₀ (writeReg rg Output x) (AtStack (cur al) j′))
                           ; alloc = refl })))))
         where
@@ -620,7 +631,7 @@ module OpStep (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : Re
     toBuf-all j []       = []
     toBuf-all j (n ∷ ns) = ++⁺ (go (col n <ᵇ k)) (toBuf-all (suc j) ns)
       where
-        go : ∀ b → All Q (if b then instr-store (Gp (col n)) (p-slot j) ∷ [] else load-from-slot (suc (B + col n)) ∷ store-at-slot j ∷ [])
+        go : ∀ b → All Q (if b then instr-store (Gp (col n)) (p-slot j) ∷ [] else load-from-slot (slot k B (col n)) ∷ store-at-slot j ∷ [])
         go true  = q-st _ _ ∷ []
         go false = q-ld _ _ ∷ q-st _ _ ∷ []
 
@@ -629,21 +640,21 @@ module OpStep (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : Re
     fromBuf-all j (n ∷ ns) = ++⁺ (go (col n <ᵇ k)) (fromBuf-all (suc j) ns)
       where
         go : ∀ b → All Q (if b then instr-load (s-word (p-slot j)) (Gp (col n)) ∷ []
-                          else instr-load (s-word (p-slot j)) Output ∷ store-at-slot (suc (B + col n)) ∷ [])
+                          else instr-load (s-word (p-slot j)) Output ∷ store-at-slot (slot k B (col n)) ∷ [])
         go true  = q-ld _ _ ∷ []
         go false = q-ld _ _ ∷ q-st _ _ ∷ []
 
     get-one : ∀ r n → Q (get r n)
     get-one r n = go (col n <ᵇ k)
       where
-        go : ∀ b → Q (if b then instr-load (s-reg (Gp (col n))) r else instr-load (s-word (p-slot (suc (B + col n)))) r)
+        go : ∀ b → Q (if b then instr-load (s-reg (Gp (col n))) r else instr-load (s-word (p-slot (slot k B (col n)))) r)
         go true  = q-ld _ _
         go false = q-ld _ _
 
     put-all′ : ∀ n → All Q (put n)
     put-all′ n = go (col n <ᵇ k)
       where
-        go : ∀ b → All Q (if b then instr-load (s-reg Output) (Gp (col n)) ∷ [] else store-at-slot (suc (B + col n)) ∷ [])
+        go : ∀ b → All Q (if b then instr-load (s-reg Output) (Gp (col n)) ∷ [] else store-at-slot (slot k B (col n)) ∷ [])
         go true  = q-ld _ _ ∷ []
         go false = q-st _ _ ∷ []
 
@@ -972,7 +983,7 @@ module OpStep (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : Re
 
   open Stopped ldConst using (Stop)
   open OutStep ldConst k ro B owner fb col us using (put-core)
-  open Def {FlatState} {StoredValue FS} rdC col using (keep-step)
+  open Def {FlatState} {StoredValue FS} rdC col using (keep-step; keep-on)
   open Sets {FlatState} {StoredValue FS} rdC col using (sets-step)
 
   Done : Mem → FlatState → Env → List ℕ → Set
@@ -984,6 +995,8 @@ module OpStep (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : Re
       live : ∀ n → memN n out ≡ true → memN n ds ≡ false → memN n Lin ≡ true
       sepO : ∀ n → memN n out ≡ true → memN n ds ≡ false → ∀ d → memN d ds ≡ true → col n ≢ col d
       sepD : ∀ d d′ → memN d ds ≡ true → memN d′ ds ≡ true → d′ ≢ d → col d′ ≢ col d
+      -- plan 0.166 (D788): a name live across, at a colour the SigOp keeps (the checker's `cross-sig`)
+      kept : ∀ n → memN n out ≡ true → memN n ds ≡ false → KeptC (col n)
 
   -- both machines stopped after the sigop: how they end agrees
   stop-T : ∀ {m′ fs′} → MemRel B m′ fs′ → LocState.halted (floc fs′) ≡ true → Stop m′ fs′
@@ -1019,11 +1032,15 @@ module OpStep (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : Re
           fsE = runS (put r) fsT
           oT : outOf mT ≡ readReg (LocState.regs (floc fsT)) Output
           oT = reg-out (λ f → ⊥-elim (nf f))
-          nmT : NamesAt e fsT Lin
-          nmT = keep-step {e} {fs} {fsT} {Lin = Lin} {out = Lin} nm (PostS.others PT) (λ n m → m)
-          nmE = sets-step (r ∷ []) (outOf mT ∷ []) {e} {fsT} {fsE} {Lin = Lin} {out = out}
+          -- (D788) the names live across the SigOp, at colours it keeps
+          Lx = minusN out (r ∷ [])
+          nmT : NamesAt e fsT Lx
+          nmT = keep-on {e} {fs} {fsT} {Lin = Lin} {out = Lx} KeptC nm (PostS.others PT)
+                  (λ n m → let p = minus-mem n out (r ∷ []) m in Seps.live S n (proj₁ p) (proj₂ p))
+                  (λ n m → let p = minus-mem n out (r ∷ []) m in Seps.kept S n (proj₁ p) (proj₂ p))
+          nmE = sets-step (r ∷ []) (outOf mT ∷ []) {e} {fsT} {fsE} {Lin = Lx} {out = out}
                   (fsE , (trans (Post.at-d Q) (cong just (sym oT)) , Post.others Q) , (λ c → refl))
-                  nmT (Seps.live S) (Seps.sepO S) (Seps.sepD S)
+                  nmT (λ n m nd → mem-minus n out (r ∷ []) m nd) (Seps.sepO S) (Seps.sepD S)
 
   -- ★ no answer, no names
   out-none : ∀ {At Bt : ST.Ty 0} (si : SigOpInfo At Bt) {fs mR fsR a} → Ready si fs mR fsR a
@@ -1038,7 +1055,8 @@ module OpStep (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : Re
       PT = post
       go : ∀ b → LocState.halted T₂ ≡ b → Done mT fsT e out
       go true  hT = inj₂ (stop-T (PostS.rel PT) hT)
-      go false hT = inj₁ (PostS.rel PT , keep-step {e} {fs} {fsT} {Lin = Lin} {out = out} nm (PostS.others PT) (λ n m → Seps.live S n m refl) , hT)
+      go false hT = inj₁ (PostS.rel PT , keep-on {e} {fs} {fsT} {Lin = Lin} {out = out} KeptC nm (PostS.others PT)
+                                           (λ n m → Seps.live S n m refl) (λ n m → Seps.kept S n m refl) , hT)
 
   -- ★ a register answer is NS
   ns-reg : ∀ {At Bt : ST.Ty 0} (si : SigOpInfo At Bt) {fs mR fsR a} → Ready si fs mR fsR a → (fits-in-reg? Bt ≡ nothing → ⊥)
@@ -1117,14 +1135,18 @@ module OpStep (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : Re
           HV : Holds (Mem.loc mT) (cur (Mem.alloc mT)) a xs
           HV = subst (λ q → Holds T₁ (cur q) a xs) (sym (Mid.alloc M)) HV₀
           BO = bufOut-core a xs mT HV (Frame.bf (frame-al {fs} {fsR} (Mid.alloc M) Fr)) le
-          nmT : NamesAt e fsT Lin
-          nmT = keep-step {e} {fs} {fsT} {Lin = Lin} {out = Lin} nm (PostS.others PT) (λ n m → m)
+          -- (D788) the names live across the SigOp, at colours it keeps
+          Lx = minusN out rs
+          nmT : NamesAt e fsT Lx
+          nmT = keep-on {e} {fs} {fsT} {Lin = Lin} {out = Lx} KeptC nm (PostS.others PT)
+                  (λ n m → let p = minus-mem n out rs m in Seps.live S n (proj₁ p) (proj₂ p))
+                  (λ n m → let p = minus-mem n out rs m in Seps.kept S n (proj₁ p) (proj₂ p))
           relE : MemRel B (proj₂ (bufOut a (length xs) mT)) fsE
           relE = subst (λ z → MemRel B z fsE) (sym (proj₂ (proj₂ BO))) (rel-regs (proj₁ (proj₂ BO)) (proj₁ (proj₂ FB)))
           namesE : NamesAt (sets e rs (proj₁ (bufOut a (length xs) mT))) fsE out
           namesE = subst (λ ws → NamesAt (sets e rs ws) fsE out) (sym (proj₁ BO))
                      (subst (λ e′ → NamesAt e′ fsE out) (sym (sets-eq e rs xs))
-                       (sets-step rs xs {e} {fsT} {fsE} {Lin = Lin} {out = out} (proj₁ FB) nmT (Seps.live S) (Seps.sepO S) (Seps.sepD S)))
+                       (sets-step rs xs {e} {fsT} {fsE} {Lin = Lx} {out = out} (proj₁ FB) nmT (λ n m nd → mem-minus n out rs m nd) (Seps.sepO S) (Seps.sepD S)))
           H : ℕ → Set
           H n = Done (proj₂ (bufOut a n mT)) fsE (sets e rs (proj₁ (bufOut a n mT))) out
                 × (LocState.halted (Mem.loc (proj₂ (bufOut a n mT))) ≡ false → All NS (proj₁ (bufOut a n mT)))

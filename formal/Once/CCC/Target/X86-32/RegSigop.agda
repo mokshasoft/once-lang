@@ -10,6 +10,8 @@
 
 module Once.CCC.Target.X86-32.RegSigop where
 
+import Once.Target.X86-32.PhysReg
+import Once.Target.GpOrder
 open import Data.Nat.Base using (pred)
 open import Once.Spec.ABI using (module Convention)
 open import Once.Target.X86-32.ABI using (fastcall-i386)
@@ -58,7 +60,7 @@ arch = record
 
 -- ★ x86-32's register SigOps: the chains, an operand in a register or in memory
 reg-ops : RegOps
-reg-ops = record { inline = TwoAddr.inline? arch ; mem-opnd = true ; align-1 = pred (Convention.sp-align-words fastcall-i386) }
+reg-ops = record { inline = TwoAddr.inline? arch ; mem-opnd = true ; align-1 = pred (Convention.sp-align-words fastcall-i386) ; sig-clob = Once.Target.GpOrder.sclob Once.Target.X86-32.PhysReg.gp-order }
 
 -- ★ the lowering
 rsigop-x86-32 : ∀ {A B} → SigOpInfo A B → List Operand → Reg → Program

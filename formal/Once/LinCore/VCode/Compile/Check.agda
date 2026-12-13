@@ -27,7 +27,7 @@
 
 {-# OPTIONS --guardedness #-}
 
-open import Data.Nat using (ℕ; zero; suc; _+_; _≡ᵇ_; _<ᵇ_; _≤ᵇ_)
+open import Data.Nat using (ℕ; zero; suc; _+_; _⊓_; _≡ᵇ_; _<ᵇ_; _≤ᵇ_)
 open import Data.Bool using (Bool; true; false; not; _∧_; if_then_else_)
 open import Data.Bool.ListAction using (all)
 open import Data.List using (List; []; _∷_)
@@ -80,17 +80,21 @@ definedL f LI = Defd.codeD LI (paramsOf (VFun.blocks f)) (VFun.params f) (VFun.e
 definedF : VFun ℕ → Bool
 definedF f = definedL f (lookupL (livesF f))
 
-checkG : ℕ → VFun ℕ → (ℕ → ℕ) → ℕ → (ℕ → List ℕ) → Graph → Bool
-checkG k f col m LI g =
+-- ★ plan 0.166 (D786, D787): `cs`, the colours a SigOp's code may write (`RegOps.sig-clob`, the arch's caller-saved
+-- block `[0, cs)`): a name live across a SigOp sits at or above it, or in a slot (`cs ⊓ k`: past the registers a
+-- colour is a slot, which no code but the name's own writes)
+checkG : ℕ → ℕ → VFun ℕ → (ℕ → ℕ) → ℕ → (ℕ → List ℕ) → Graph → Bool
+checkG k cs f col m LI g =
   fixB LI (paramsOf (VFun.blocks f)) 0 (VFun.blocks f)
   ∧ apart col (Graph.confl g)
   ∧ all (λ n → k ≤ᵇ col n) (Graph.cross g)
+  ∧ all (λ n → (cs ⊓ k) ≤ᵇ col n) (Graph.xcross g)
   ∧ all (λ n → col n <ᵇ m) (Graph.names g)
   ∧ definedL f LI
 
 -- ★ THE CHECK: a function's allocation `col` (of `m` colours) on a target with `k` registers
-checkF : ℕ → VFun ℕ → (ℕ → ℕ) → ℕ → Bool
-checkF k f col m = checkG k f col m (lookupL (livesF f)) (graphOf f)
+checkF : ℕ → ℕ → VFun ℕ → (ℕ → ℕ) → ℕ → Bool
+checkF k cs f col m = checkG k cs f col m (lookupL (livesF f)) (graphOf f)
 
 -- the fallback: each name its own location, past the registers
 maxN : List ℕ → ℕ
@@ -104,8 +108,8 @@ fallback : ℕ → VFun ℕ → (ℕ → ℕ) × ℕ
 fallback k f = (λ n → k + n) , k + maxN (Graph.names (graphOf f))
 
 -- ★ the allocation used: the allocator's where it checks, the fallback where not
-allocV : ℕ → VFun ℕ → (ℕ → ℕ) × ℕ
-allocV k f = allocA k f (allocF k f)
+allocV : ℕ → ℕ → VFun ℕ → (ℕ → ℕ) × ℕ
+allocV k cs f = allocA k cs f (allocF k cs f)
   where
-    allocA : ℕ → VFun ℕ → (ℕ → ℕ) × ℕ → (ℕ → ℕ) × ℕ
-    allocA k f a = if checkF k f (proj₁ a) (proj₂ a) then a else fallback k f
+    allocA : ℕ → ℕ → VFun ℕ → (ℕ → ℕ) × ℕ → (ℕ → ℕ) × ℕ
+    allocA k cs f a = if checkF k cs f (proj₁ a) (proj₂ a) then a else fallback k f

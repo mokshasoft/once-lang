@@ -25,7 +25,7 @@ open import Data.Maybe.Base using (Maybe)
 open import Relation.Binary.PropositionalEquality.Core using (_≡_)
 open import Once.CCC.FrameSemantics using (FrameSemantics; module FrameSemantics)
 open FrameSemantics using (frame-word)
-open import Once.Adequacy.ArchCorrectness.FlatCore.RegRoles using (RegRoles; role-sp; role-clos; role-heap; role-out; role-in1; role-gp)
+open import Once.Adequacy.ArchCorrectness.FlatCore.RegRoles using (RegRoles; Clob; above-block; role-sp; role-clos; role-heap; role-out; role-in1; role-gp)
 open import Once.CCC.Machine.SMCore
 open import Once.CCC.Label using (Label)
 open import Once.Spec.Name using (CanonicalName)
@@ -97,10 +97,13 @@ open CCC.CompiledCorr using (ret-eq; code-eq; dataCorr)
 -- The concrete run, as seen from the correspondence. `W` is the frame's size
 -- in BYTES below the caller's stack pointer.
 ------------------------------------------------------------------------
+-- Plan 0.166 step 5 B (D790): the run keeps every realised role but `Output` and the caller-saved block's
+-- `Gp` (`RegRoles.Clob`), whose bits the SigOp clears (D788).
 record ArithRun (s s′ : State) (W : ℕ) (v : ℕ) : Set where
   field
     ar-out  : rreg s′ out-reg ≡ v
-    ar-role : ∀ ρ → {Realised ρ} → ¬ (ρ ≡ role-out) → rreg s′ (reg-of ρ) ≡ rreg s (reg-of ρ)
+    ar-role : ∀ ρ → {Realised ρ} → ¬ (ρ ≡ role-out) → ¬ Clob (FrameSemantics.fs-sclob FS) ρ
+            → rreg s′ (reg-of ρ) ≡ rreg s (reg-of ρ)
     ar-mem  : ∀ a → (a < rreg s sp-reg ∸ W) ⊎ (rreg s sp-reg ≤ a)
             → readMem (memory s′) a ≡ readMem (memory s) a
     ar-halt : xhalted s′ ≡ xhalted s
@@ -136,7 +139,8 @@ private
   sigop-at : ∀ (fs : FlatState) {A B} (si : SigOpInfo A B) → LocState FS → Bool → FlatState
   sigop-at fs si x ob = record fs
     { floc   = record (floc fs)
-        { regs     = record (writeReg (regs (floc fs)) Output (exec-sigop-output si (floc fs))) { out-ok = ob }
+        { regs     = record (writeReg (regs (floc fs)) Output (exec-sigop-output si (floc fs)))
+                       { out-ok = ob ; gp-ok = sclob-ok {FS} (Registers.gp-ok (regs (floc fs))) }
         ; stackMem = stackMem x
         ; heapMem  = heapMem x
         ; halted   = exec-sigop-halts si (floc fs) Data.Bool.∨ Data.Bool.not (sigop-gate (falloc fs) si (floc fs))
@@ -157,18 +161,20 @@ sigop-arith-corr₀ : ∀ {hv : HeapView} (prog : AbstractTrace) (fs : FlatState
                  → CompiledCorr hv prog (sigop-at fs si (floc fs) ob) s′
 sigop-arith-corr₀ {hv} prog fs s s′ si {W} {v} ob cc rm lk ar val hl pc′ = record
   { dataCorr = record
-      { in1-eq      = λ ok → trans (ar-role ar role-in1 (λ ())) (CFC.FlatCorr.in1-eq corr ok)
-      ; gp-eq       = λ i re ok → trans (ar-role ar (role-gp i) {re} (λ ())) (CFC.FlatCorr.gp-eq corr i re ok)
+      { in1-eq      = λ ok → trans (ar-role ar role-in1 (λ ()) (λ ())) (CFC.FlatCorr.in1-eq corr ok)
+      -- a bit still set after the SigOp is above the block (`sclob-ok`), so the run kept its register
+      ; gp-eq       = λ i re ok → trans (ar-role ar (role-gp i) {re} (λ ()) (above-block {FS} (Registers.gp-ok (regs (floc fs))) i ok))
+                                        (CFC.FlatCorr.gp-eq corr i re (sclob-le {FS} (Registers.gp-ok (regs (floc fs))) i ok))
       ; out-eq      = λ _ → trans (ar-out ar) val
-      ; clos-eq     = trans (ar-role ar role-clos (λ ())) (CFC.FlatCorr.clos-eq corr)
+      ; clos-eq     = trans (ar-role ar role-clos (λ ()) (λ ())) (CFC.FlatCorr.clos-eq corr)
       ; halt-eq     = trans (ar-halt ar) (trans (CFC.FlatCorr.halt-eq corr) (sym hl))
-      ; sp-eq       = trans (ar-role ar role-sp (λ ())) (CFC.FlatCorr.sp-eq corr)
-      ; frontier-eq = trans (ar-role ar role-heap (λ ())) (CFC.FlatCorr.frontier-eq corr)
+      ; sp-eq       = trans (ar-role ar role-sp (λ ()) (λ ())) (CFC.FlatCorr.sp-eq corr)
+      ; frontier-eq = trans (ar-role ar role-heap (λ ()) (λ ())) (CFC.FlatCorr.frontier-eq corr)
       ; dom-fresh   = CFC.FlatCorr.dom-fresh corr
       ; dom-written = CFC.FlatCorr.dom-written corr
       ; dom-sized   = CFC.FlatCorr.dom-sized corr
       ; heap-eq     = λ hl′ d → trans (ar-mem ar (haddr hv hl′) (inj₁ (below hl′ d))) (CFC.FlatCorr.heap-eq corr hl′ d)
-      ; lo-le       = subst (lo hv ≤_) (sym (ar-role ar role-sp (λ ()))) (CFC.FlatCorr.lo-le corr)
+      ; lo-le       = subst (lo hv ≤_) (sym (ar-role ar role-sp (λ ()) (λ ()))) (CFC.FlatCorr.lo-le corr)
       ; stack-eq    = stack′
       -- D488: the limit's word is below the block's frame, as the heap is
       ; lim-eq      = λ e → trans (ar-mem ar heap-base (inj₁ (<-≤-trans (base-front hv) (m+n≤o⇒m≤o∸n (hfront hv) rm))))

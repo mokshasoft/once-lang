@@ -77,7 +77,7 @@ record Runs : Set₁ where
     signatures      : Resolved → String ⊎ String
     check           : Resolved → String ⊎ ⊤
     dump-ir         : Bool → Resolved → String ⊎ String
-    stats           : Bool → Resolved → String ⊎ String
+    stats           : Bool → Arch → Resolved → String ⊎ String
     format          : String → String ⊎ String
     -- plan 0.159 T1: the `--vcode` path's linear core printed (`--dump-core`; a debug print)
     dump-core-vcode : Bool → Bool → Arch → Resolved → String ⊎ String

@@ -193,6 +193,36 @@ coreAfterᵛ : (arch : Arch) → Alloc → Bool → Bool → Resolved → String
 coreAfterᵛ arch a inl all mod (inj₁ e) = inj₁ e
 coreAfterᵛ arch a inl all mod (inj₂ _) = coreAtᵛ arch a inl all mod (moduleToIR mod)
 
+-- ★ D489 on the register lowering (`--unchecked`, plan 0.159 T5): the same pipeline, its file without room checks
+-- (`Compile.ImageAndFile.fileAtᵛᵘ`). OUTSIDE the proof: no theorem is about its file.
+fileOfᵛᵘ : (B : Backend) (a : Alloc) (inl : Bool) (fmt : TargetNum) → ℕ → List CompiledSrc → ∀ {T : Type} → T <: EffUU → Backend.File B
+fileOfᵛᵘ B a inl fmt k srcs pm = fileOfᵛᵘ₁ (Once.LinCore.Bridge.Program.Build.srcOrder fmt srcs [])
+  where
+    fileOfᵛᵘ₂ : List CompiledSrc → AbstractTrace → Backend.File B
+    fileOfᵛᵘ₂ tl im = Once.LinCore.Compile.ImageAndFile.fileAtᵛᵘ fmt B a inl tl pm im (image-externs im)
+
+    fileOfᵛᵘ₁ : List CompiledSrc → Backend.File B
+    fileOfᵛᵘ₁ tl = fileOfᵛᵘ₂ tl (Once.LinCore.Compile.ImageAndFile.imageAtV fmt (Backend.reg-ops B) k tl pm)
+
+mainAtᵛᵘ : (arch : Arch) → Alloc → Bool → List CompiledSrc → Maybe (Σ Type (λ T → T <: EffUU)) → String ⊎ FileOf arch
+mainAtᵛᵘ arch a inl srcs (just (T , pm)) = inj₂ (toFileOf arch (fileOfᵛᵘ (backend arch) a inl (arch-numerics arch) (arch-gp arch) srcs pm))
+mainAtᵛᵘ arch a inl srcs nothing         = inj₁ "internal error: the sources have no main the program has"
+
+srcsAtᵛᵘ : (arch : Arch) → Alloc → Bool → Bool → String ⊎ List CompiledSrc → String ⊎ FileOf arch
+srcsAtᵛᵘ arch a inl all (inj₁ e)    = inj₁ e
+srcsAtᵛᵘ arch a inl all (inj₂ srcs) = mainAtᵛᵘ arch a inl (vcodeSrcs all srcs) (mainOf srcs)
+
+coreAtᵛᵘ : (arch : Arch) → Alloc → Bool → Bool → Resolved → Maybe (IR ⌊ Once.Spec.Type.Unit {0} ⌋ ⌊ Once.Spec.Type.Unit {0} ⌋) → String ⊎ FileOf arch
+coreAtᵛᵘ arch a inl all mod nothing  = inj₂ (toFileOf arch (Backend.empty (backend arch)))
+coreAtᵛᵘ arch a inl all mod (just _) = srcsAtᵛᵘ arch a inl all (srcModule Heap false mod)
+
+coreAfterᵛᵘ : (arch : Arch) → Alloc → Bool → Bool → Resolved → String ⊎ List CompiledFun → String ⊎ FileOf arch
+coreAfterᵛᵘ arch a inl all mod (inj₁ e) = inj₁ e
+coreAfterᵛᵘ arch a inl all mod (inj₂ _) = coreAtᵛᵘ arch a inl all mod (moduleToIR mod)
+
+assemblyᵛᵘ : Bool → Alloc → Bool → Bool → Arch → Resolved → String ⊎ String
+assemblyᵛᵘ doOpt a inl all arch mod = printResult arch (coreAfterᵛᵘ arch a inl all mod (checkModule Heap doOpt arch mod))
+
 -- ★ plan 0.159 T1: the core of the `--vcode` path printed (`--dump-core`): the table, then main
 coreTextMain : Arch → List CompiledSrc → Maybe (Σ Type (λ T → T <: EffUU)) → String ⊎ String
 coreTextMain arch srcs (just (T , pm)) =
@@ -252,10 +282,11 @@ assemblyAt s doOpt arch mod = printResult arch (coreFileAt s doOpt arch mod)
 
 -- ★★ WHAT THE CLI RUNS, from its flags (`--slot`, `--unchecked`, `--inline`, `--alloc`, `--inline-alloc`,
 -- `--no-optimize`). D775: by default the checked setting's file, the register lowering (`--inline` its
--- choice; `--unchecked` has no effect on it today: plan 0.159 T5). `--slot` the slot lowering, OUTSIDE
--- the proof (no claim is stated over it); with `--unchecked` also without room checks (D489)
+-- choice); with `--unchecked` that file without room checks (D489, plan 0.159 T5), OUTSIDE the proof. `--slot`
+-- the slot lowering, OUTSIDE the proof (no claim is stated over it); with `--unchecked` also without room checks
 assemblyFlags : (sl unchecked all : Bool) → Alloc → (inl doOpt : Bool) → Arch → Resolved → String ⊎ String
-assemblyFlags false u     all a inl doOpt arch mod = assemblyAt (setting (vcode all) a inl) doOpt arch mod
+assemblyFlags false false all a inl doOpt arch mod = assemblyAt (setting (vcode all) a inl) doOpt arch mod
+assemblyFlags false true  all a inl doOpt arch mod = assemblyᵛᵘ doOpt a inl all arch mod
 assemblyFlags true  true  all a inl doOpt arch mod = assemblyCoreᵘ doOpt a inl arch mod
 assemblyFlags true  false all a inl doOpt arch mod = assemblyCore doOpt a inl arch mod
 

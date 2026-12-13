@@ -34,6 +34,8 @@ open import Once.CCC.Machine.Locations using (AtStack; AtDynamic)
 open import Once.CCC.Machine.Flat using (module FlatMachine)
 open import Once.LinCore.Core.FlatTypes using (Lit)
 
+open import Once.LinCore.VCode.Compile.Slot using (slot; slot-inj; slot-past; slot-nz)
+
 module Once.LinCore.VCode.Emit.ParallelMove (fmt : TargetNum) {FS : FrameSemantics} where
 
 open import Once.LinCore.VCode.Syntax fmt using (module Step)
@@ -71,14 +73,14 @@ module PMove (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : Reg
   rdL fs (ls j) = readLoc (floc fs) (AtStack (cur (falloc fs)) j)
 
   locC : ℕ → E.Loc
-  locC c = if c <ᵇ k then lr c else ls (suc (B + c))
+  locC c = if c <ᵇ k then lr c else ls (slot k B c)
 
   rdL-if : ∀ fs b i j → rdL fs (if b then lr i else ls j) ≡ (if b then rdL fs (lr i) else rdL fs (ls j))
   rdL-if fs true  i j = refl
   rdL-if fs false i j = refl
 
   rdC-L : ∀ fs c → rdC fs c ≡ rdL fs (locC c)
-  rdC-L fs c = sym (rdL-if fs (c <ᵇ k) c (suc (B + c)))
+  rdC-L fs c = sym (rdL-if fs (c <ᵇ k) c (slot k B c))
 
   -- a location fits the frame: a register of the target, a slot inside the reservation
   FitsL : E.Loc → AllocState {FS} → Set
@@ -293,31 +295,31 @@ module PMove (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : Reg
   locC-tmp : ∀ c → eqLoc (locC c) E.tmpL ≡ false
   locC-tmp c = go (c <ᵇ k)
     where
-      go : ∀ b → eqLoc (if b then lr c else ls (suc (B + c))) (ls 0) ≡ false
+      go : ∀ b → eqLoc (if b then lr c else ls (slot k B c)) (ls 0) ≡ false
       go true  = refl
-      go false = refl
+      go false = slot-nz k B c
 
   locC-inj : ∀ c c′ → locC c ≡ locC c′ → c ≡ c′
   locC-inj c c′ e = go (c <ᵇ k) refl (c′ <ᵇ k) refl
     where
       L : ℕ → Bool → E.Loc
-      L x b = if b then lr x else ls (suc (B + x))
+      L x b = if b then lr x else ls (slot k B x)
       e′ : ∀ b b′ → (c <ᵇ k) ≡ b → (c′ <ᵇ k) ≡ b′ → L c b ≡ L c′ b′
       e′ b b′ x y = trans (cong (L c) (sym x)) (trans e (cong (L c′) y))
       go : ∀ b → (c <ᵇ k) ≡ b → ∀ b′ → (c′ <ᵇ k) ≡ b′ → c ≡ c′
       go true  x true  y = lr-inj (e′ true true x y)
-      go false x false y = Data.Nat.Properties.+-cancelˡ-≡ B c c′ (Data.Nat.Properties.suc-injective (ls-inj (e′ false false x y)))
+      go false x false y = slot-inj k B x y (ls-inj (e′ false false x y))
       go true  x false y = ⊥-elim (lr≢ls (e′ true false x y))
       go false x true  y = ⊥-elim (lr≢ls (sym (e′ false true x y)))
 
   -- a colour that fits the frame: its location fits
   fitC : ∀ c (a : AllocState {FS}) → ((c <ᵇ k) ≡ true → (c <ᵇ gpN) ≡ true)
-       → ((c <ᵇ k) ≡ false → (suc (B + c) <ᵇ AllocState.frame-slots a) ≡ true) → FitsL (locC c) a
+       → ((c <ᵇ k) ≡ false → (slot k B c <ᵇ AllocState.frame-slots a) ≡ true) → FitsL (locC c) a
   fitC c a fr fs′ = go (c <ᵇ k) refl
     where
       go : ∀ b → (c <ᵇ k) ≡ b → FitsL (locC c) a
-      go true  e = subst (λ b → FitsL (if b then lr c else ls (suc (B + c))) a) (sym e) (fr e)
-      go false e = subst (λ b → FitsL (if b then lr c else ls (suc (B + c))) a) (sym e) (fs′ e)
+      go true  e = subst (λ b → FitsL (if b then lr c else ls (slot k B c)) a) (sym e) (fr e)
+      go false e = subst (λ b → FitsL (if b then lr c else ls (slot k B c)) a) (sym e) (fs′ e)
 
   -- every location of the sequence one that fits
   allF : ∀ al q (a : AllocState {FS}) → (∀ z → E.inMs al z ≡ true → FitsL z a)
@@ -370,9 +372,9 @@ module PMove (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : Reg
   locC-notB : ∀ c → locC c ≢ ls B
   locC-notB c = go (c <ᵇ k)
     where
-      go : ∀ b → (if b then lr c else ls (suc (B + c))) ≢ ls B
+      go : ∀ b → (if b then lr c else ls (slot k B c)) ≢ ls B
       go true  ()
-      go false e = Data.Nat.Properties.<-irrefl (sym (ls-inj e)) (Data.Nat.s≤s (Data.Nat.Properties.m≤m+n B c))
+      go false e = slot-past k B c (Data.Nat.Properties.n<1+n B) (sym (ls-inj e))
 
   -- the breaker and the targets: not slot `B`
   tgt-notB : Data.Nat._<_ 0 B → ∀ al q → E.allM (λ m → eqLoc (proj₂ m) E.tmpL ∨ E.tgtOf (proj₂ m) al) q ≡ true

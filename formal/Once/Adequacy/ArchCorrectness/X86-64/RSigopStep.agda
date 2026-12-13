@@ -33,9 +33,8 @@ module Once.Adequacy.ArchCorrectness.X86-64.RSigopStep
   where
 
 open import Data.Nat.Base using (ℕ; zero; suc; _+_; _*_)
-open import Data.Nat.Properties using (+-identityʳ; +-assoc; 1+n≢n)
-open import Data.Bool using (true; false; _∧_; if_then_else_)
-open import Data.Empty using (⊥-elim)
+open import Data.Nat.Properties using (+-identityʳ; +-assoc)
+open import Data.Bool using (true; false; _∧_)
 open import Data.List.Base using (List; []; _∷_; _++_; drop; length; map)
 open import Data.Maybe.Base using (Maybe; just; nothing)
 open import Data.Product.Base using (Σ; _×_; _,_; proj₁; proj₂)
@@ -59,7 +58,8 @@ open import Once.Adequacy.ArchCorrectness.FlatCore.RegRoles
 open import Once.Adequacy.ArchCorrectness.X86-64.RegRoles using (x86-64-roles)
 open RegRoles x86-64-roles using (reg-of; Realised)
 import Once.Adequacy.ArchCorrectness.X86-64.RSigopRun as RR
-open RR using (AtPC; rw; Stable)
+open RR using (AtPC; Stable)
+import Once.Adequacy.ArchCorrectness.X86-64.RegFacts as XF
 import Once.Adequacy.ArchCorrectness.X86-64.StepLemmas as SL
 open import Once.Adequacy.ArchCorrectness.X86-64.FlatComposition FS using (module FlatComposition)
 open FlatComposition using (blk-off; blk-off-suc; fetch-block-nth)
@@ -95,41 +95,34 @@ private
   nth-map (q ∷ qs) zero    refl = refl
   nth-map (q ∷ qs) (suc i) e    = nth-map qs i e
 
-  -- no register of the flat machine's, and no role's, is `r8` (the spare)
-  no-r8 : ∀ r → eqR (reg-for r) r8 ≡ false
-  no-r8 Input1                   = refl
-  no-r8 Output                   = refl
-  no-r8 (Gp zero)                = refl
-  no-r8 (Gp (suc zero))          = refl
-  no-r8 (Gp (suc (suc zero)))    = refl
-  no-r8 (Gp (suc (suc (suc _)))) = refl
+  -- no realised role's register is `r8` (the spare): computed (`RegFacts.no-r8`), not enumerated
+  role-r8 : ∀ ρ → Realised ρ → eqR (reg-of ρ) r8 ≡ false
+  role-r8 ρ re = RR.eqR-false (reg-of ρ) r8 (XF.no-role r8 XF.no-r8 ρ re)
 
-  reads-r8 : ∀ q → readsO (ropnd-of q) r8 ≡ false
-  reads-r8 (ro-reg r)  = no-r8 r
-  reads-r8 (ro-at r k) = no-r8 r
+  -- nor is a realised register of the flat machine's
+  no-r8 : ∀ r → Realised (role-of r) → eqR (reg-for r) r8 ≡ false
+  no-r8 r re = trans (cong (λ x → eqR x r8) (C.reg-for-areg r)) (role-r8 (role-of r) re)
 
-  role-r8 : ∀ ρ → eqR (reg-of ρ) r8 ≡ false
-  role-r8 role-sp                       = refl
-  role-r8 role-clos                     = refl
-  role-r8 role-heap                     = refl
-  role-r8 role-out                      = refl
-  role-r8 role-in1                      = refl
-  role-r8 (role-gp zero)                = refl
-  role-r8 (role-gp (suc zero))          = refl
-  role-r8 (role-gp (suc (suc zero)))    = refl
-  role-r8 (role-gp (suc (suc (suc _)))) = refl
+  opnd-reg : ROpnd → AbstractReg
+  opnd-reg (ro-reg r)  = r
+  opnd-reg (ro-at r k) = r
 
-  -- two realised roles apart are two registers apart: a write to one would show in the other
-  off-eqR : ∀ (s : X.State) ρ′ ρ → Realised ρ′ → Realised ρ → ¬ (ρ′ ≡ ρ) → eqR (reg-of ρ′) (reg-of ρ) ≡ false
-  off-eqR s ρ′ ρ re′ re ne = go (eqR (reg-of ρ′) (reg-of ρ)) refl
-    where
-      x = X.readReg (xregs s) (reg-of ρ′)
-      E : (if eqR (reg-of ρ′) (reg-of ρ) then suc x else x) ≡ x
-      E = trans (sym (rw (xregs s) (reg-of ρ) (suc x) (reg-of ρ′)))
-                (SetsRole.off-role (C.sets-role-x86 s ρ (suc x) (X.State.flags s) 0 {re}) ρ′ {re′} ne)
-      go : ∀ b → eqR (reg-of ρ′) (reg-of ρ) ≡ b → eqR (reg-of ρ′) (reg-of ρ) ≡ false
-      go false e = e
-      go true  e = ⊥-elim (1+n≢n (subst (λ b → (if b then suc x else x) ≡ x) e E))
+  reads-r8 : ∀ q → Realised (role-of (opnd-reg q)) → readsO (ropnd-of q) r8 ≡ false
+  reads-r8 (ro-reg r)  re = no-r8 r re
+  reads-r8 (ro-at r k) re = no-r8 r re
+
+  -- an operand with a word passed the register check (`regRd`)
+  rd-in : ∀ b c {X : Set} {m : Maybe X} {w} → ifRd (b ∧ c) m ≡ just w → b ≡ true
+  rd-in true  c e = refl
+  rd-in false c ()
+
+  opnd-in : ∀ (loc : LocState FS) q {w} → opndWord loc q ≡ just w → regIn FS (opnd-reg q) ≡ true
+  opnd-in loc (ro-reg r)  e = rd-in (regIn FS r) (reg-ok (regs loc) r) e
+  opnd-in loc (ro-at r k) e = rd-in (regIn FS r) (reg-ok (regs loc) r) e
+
+  -- two realised roles apart are two registers apart (`RegFacts.reg-of-inj`)
+  off-eqR : ∀ ρ′ ρ → Realised ρ′ → Realised ρ → ¬ (ρ′ ≡ ρ) → eqR (reg-of ρ′) (reg-of ρ) ≡ false
+  off-eqR ρ′ ρ re′ re ne = RR.eqR-false (reg-of ρ′) (reg-of ρ) (λ e → ne (XF.O.reg-of-inj ρ′ ρ re′ re e))
 
   -- an operand's literal word, as x86-64 reads the operand
   opnd-lv : ∀ {hv} s q x → RC.OpndAt hv s q (SV-Lit fits-int x) → Stable (ropnd-of q) × (X.readOperand s (ropnd-of q) ≡ just x)
@@ -203,7 +196,7 @@ block-step-r-sigop {hv} prog fs s {A} {B} si as d cc h ft rr gk = go
         (opnd-lv s (proj₁ w) (lv j) (RC.opnd-at dc rr as j (proj₁ w) _ gT (proj₁ (proj₂ w)) (proj₂ (proj₂ w))))
       where w = words-at (floc fs) as j ew L
     nsOK : ∀ j → LitAt ws j → K.NoSpare rs j
-    nsOK j L = trans (cong (λ q → readsO q r8) (nth-map as j (proj₁ (proj₂ w)))) (reads-r8 (proj₁ w))
+    nsOK j L = trans (cong (λ q → readsO q r8) (nth-map as j (proj₁ (proj₂ w)))) (reads-r8 (proj₁ w) (rr (opnd-reg (proj₁ w)) (opnd-in (floc fs) (proj₁ w) (proj₂ (proj₂ w)))))
       where w = words-at (floc fs) as j ew L
     run = K.chain-run rs lv s d′ c (chainOK-map lvOK c leaves) (chainOK-map nsOK c leaves)
     s′ = proj₁ run
@@ -223,8 +216,8 @@ block-step-r-sigop {hv} prog fs s {A} {B} si as d cc h ft rr gk = go
     sr = record
       { at-role = trans (cong (X.readReg (xregs s′)) (sym (C.reg-for-areg d))) got
       ; off-role = λ ρ′ {re′} ne → kept (reg-of ρ′)
-          (subst (λ q → eqR (reg-of ρ′) q ≡ false) (sym (C.reg-for-areg d)) (off-eqR s ρ′ (role-of d) re′ reD ne))
-          (role-r8 ρ′)
+          (subst (λ q → eqR (reg-of ρ′) q ≡ false) (sym (C.reg-for-areg d)) (off-eqR ρ′ (role-of d) re′ reD ne))
+          (role-r8 ρ′ re′)
       ; keeps-mem = same
       ; keeps-halt = trans (proj₂ (proj₂ st)) (sym halt-s) }
     len-eq : length (compile-abstract i) ≡ length (TwoAddr.chainCode arch rs d′ c)

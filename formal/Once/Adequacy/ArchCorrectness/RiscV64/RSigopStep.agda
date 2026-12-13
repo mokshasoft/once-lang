@@ -18,7 +18,7 @@ open FrameSemantics using (frame-word)
 open import Once.CCC.Target.RiscV64.Syntax using (slot-size)
 open import Once.Spec.Float.Dyadic using (binary64)
 open import Once.Spec.Name using (CanonicalName)
-open import Data.Bool using (true; false; _∧_; if_then_else_)
+open import Data.Bool using (true; false; _∧_)
 open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; cong; sym; trans; subst; subst₂)
 open import Once.SigOp.Info using (SigOpInfo; effect)
 open import Once.Arith.Machine.ThreeAddr using (module ThreeAddr)
@@ -34,8 +34,7 @@ module Once.Adequacy.ArchCorrectness.RiscV64.RSigopStep
   where
 
 open import Data.Nat.Base using (ℕ; zero; suc; _+_; _*_)
-open import Data.Nat.Properties using (+-identityʳ; +-assoc; 1+n≢n)
-open import Data.Empty using (⊥-elim)
+open import Data.Nat.Properties using (+-identityʳ; +-assoc)
 open import Data.List.Base using (List; []; _∷_; _++_; drop; length)
 import Data.Maybe
 open import Data.Maybe using (Maybe; just; nothing)
@@ -61,7 +60,8 @@ open import Once.Adequacy.ArchCorrectness.FlatCore.RegRoles
 open import Once.Adequacy.ArchCorrectness.RiscV64.RegRoles using (riscv64-roles)
 open RegRoles riscv64-roles using (reg-of; Realised)
 import Once.Adequacy.ArchCorrectness.RiscV64.RSigopRun as RR
-open RR using (AtPC; rw; Steps; []; _∷_)
+open RR using (AtPC; Steps; []; _∷_)
+import Once.Adequacy.ArchCorrectness.RiscV64.RegFacts as RF
 import Once.Adequacy.ArchCorrectness.RiscV64.StepLemmas as SL
 open import Once.Adequacy.ArchCorrectness.RiscV64.FlatComposition FS using (module FlatComposition)
 open FlatComposition using (blk-off; blk-off-suc; fetch-block-nth)
@@ -111,69 +111,32 @@ private
   nth-rlist (ro-at r k ∷ os) i       () e
 
   -- no register of the flat machine's, and no role's, is `t2` (the spare), `zero` or `ra`
+  -- (plan 0.166 step 5: `RegFacts`'s computed facts, not one clause per `Gp`)
+  for-apart : ∀ s → RF.RF.Roles.NoRole riscv64-roles RF.regIx s → ∀ r → ¬ (reg-for r ≡ s)
+  for-apart s nr r e = RF.apart s nr (role-of r) (trans (sym (C.reg-for-areg r)) e)
+
   no-t2 : ∀ r → eqR (reg-for r) t2 ≡ false
-  no-t2 Input1       = refl
-  no-t2 Output       = refl
-  no-t2 (Gp zero)    = refl
-  no-t2 (Gp (suc _)) = refl
+  no-t2 r = RR.eqR-false (for-apart t2 RF.no-t2 r)
 
   -- D762: nor `t3`, the literal register
   no-t3 : ∀ r → eqR (reg-for r) t3 ≡ false
-  no-t3 Input1       = refl
-  no-t3 Output       = refl
-  no-t3 (Gp zero)    = refl
-  no-t3 (Gp (suc _)) = refl
+  no-t3 r = RR.eqR-false (for-apart t3 RF.no-t3 r)
 
   no-zero : ∀ r → eqR (reg-for r) PR.zero ≡ false
-  no-zero Input1       = refl
-  no-zero Output       = refl
-  no-zero (Gp zero)    = refl
-  no-zero (Gp (suc _)) = refl
+  no-zero r = RR.eqR-false (for-apart PR.zero RF.no-zero r)
 
   no-ra : ∀ r → eqR ra (reg-for r) ≡ false
-  no-ra Input1       = refl
-  no-ra Output       = refl
-  no-ra (Gp zero)    = refl
-  no-ra (Gp (suc _)) = refl
+  no-ra r = RR.eqR-false (λ e → for-apart ra RF.no-ra r (sym e))
 
   role-t2 : ∀ ρ → eqR (reg-of ρ) t2 ≡ false
-  role-t2 role-sp            = refl
-  role-t2 role-clos          = refl
-  role-t2 role-heap          = refl
-  role-t2 role-out           = refl
-  role-t2 role-in1           = refl
-  role-t2 (role-gp zero)     = refl
-  role-t2 (role-gp (suc _))  = refl
+  role-t2 ρ = RR.eqR-false (RF.apart t2 RF.no-t2 ρ)
 
   role-t3 : ∀ ρ → eqR (reg-of ρ) t3 ≡ false
-  role-t3 role-sp            = refl
-  role-t3 role-clos          = refl
-  role-t3 role-heap          = refl
-  role-t3 role-out           = refl
-  role-t3 role-in1           = refl
-  role-t3 (role-gp zero)     = refl
-  role-t3 (role-gp (suc _))  = refl
+  role-t3 ρ = RR.eqR-false (RF.apart t3 RF.no-t3 ρ)
 
-  role-zero : ∀ ρ → eqR (reg-of ρ) PR.zero ≡ false
-  role-zero role-sp            = refl
-  role-zero role-clos          = refl
-  role-zero role-heap          = refl
-  role-zero role-out           = refl
-  role-zero role-in1           = refl
-  role-zero (role-gp zero)     = refl
-  role-zero (role-gp (suc _))  = refl
-
-  -- two realised roles apart are two registers apart: a write to one would show in the other
-  off-eqR : ∀ (s : R.State) ρ′ ρ → Realised ρ′ → Realised ρ → ¬ (ρ′ ≡ ρ) → eqR (reg-of ρ′) (reg-of ρ) ≡ false
-  off-eqR s ρ′ ρ re′ re ne = go (eqR (reg-of ρ′) (reg-of ρ)) refl
-    where
-      x = R.readReg (rregs s) (reg-of ρ′)
-      E : (if eqR (reg-of ρ′) (reg-of ρ) then suc x else x) ≡ x
-      E = trans (sym (rw (rregs s) (reg-of ρ) (suc x) (reg-of ρ′) (role-zero ρ)))
-                (SetsRole.off-role (C.sets-role-riscv64 s ρ (suc x) 0 {re}) ρ′ {re′} ne)
-      go : ∀ b → eqR (reg-of ρ′) (reg-of ρ) ≡ b → eqR (reg-of ρ′) (reg-of ρ) ≡ false
-      go false e = e
-      go true  e = ⊥-elim (1+n≢n (subst (λ b → (if b then suc x else x) ≡ x) e E))
+  -- two realised roles apart are two registers apart
+  off-eqR : ∀ ρ′ ρ → Realised ρ′ → Realised ρ → ¬ (ρ′ ≡ ρ) → eqR (reg-of ρ′) (reg-of ρ) ≡ false
+  off-eqR ρ′ ρ re′ re ne = RR.eqR-false (λ e → ne (RF.reg-of-inj ρ′ ρ re′ re e))
 
   -- an operand register's literal word
   lv-reg : ∀ {hv} s q x → RC.OpndAt hv s q (SV-Lit fits-int x) → ∀ r → q ≡ ro-reg r → R.readReg (rregs s) (reg-for r) ≡ x
@@ -285,7 +248,7 @@ block-step-r-sigop {hv} prog fs s {A} {B} si as d cc h ft rr gk = go
     sr = record
       { at-role = trans (cong (R.readReg (rregs s′)) (sym (C.reg-for-areg d))) got
       ; off-role = λ ρ′ {re′} ne → kept (reg-of ρ′)
-          (subst (λ q → eqR (reg-of ρ′) q ≡ false) (sym (C.reg-for-areg d)) (off-eqR s ρ′ (role-of d) re′ reD ne))
+          (subst (λ q → eqR (reg-of ρ′) q ≡ false) (sym (C.reg-for-areg d)) (off-eqR ρ′ (role-of d) re′ reD ne))
           (role-t2 ρ′) (role-t3 ρ′)
       ; keeps-mem = same
       ; keeps-halt = trans (proj₂ (proj₂ st)) (sym halt-s) }

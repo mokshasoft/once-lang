@@ -86,6 +86,7 @@ owner t4 = ccc
 ------------------------------------------------------------------------
 
 open import Data.List using (List; []; _∷_)
+open import Once.Target.GpOrder using (GpOrder)
 import Data.List.Relation.Unary.All as All
 open import Relation.Binary.PropositionalEquality using (refl)
 
@@ -96,3 +97,12 @@ convention : RegConvention
 convention = record
   { Reg = Reg ; showReg = showReg ; owner = owner ; arith-budget = arith-budget
   ; budget-owned = refl All.∷ refl All.∷ refl All.∷ All.[] }
+
+------------------------------------------------------------------------
+-- The register lowering's allocatable registers, in allocation order (plan 0.166 step 5, D791;
+-- `Once.Target.GpOrder`): the caller-saved block a buffer SigOp may write, then the kept ones.
+-- The block: `a3 a4 a5` (the arith blocks write `a3 a4`) and `a1 a2 a6 a7 t4` (an external call's).
+-- Kept: `s3 s4` (D637) and `fp` (`s0`, which no code uses as a frame pointer), callee-saved for C.
+-- `t1 t2 t3` (the room checks', the closure call's and the inline SigOps' scratch) are not allocatable.
+gp-order : GpOrder Reg
+gp-order = record { block = a3 ∷ a4 ∷ a5 ∷ a1 ∷ a2 ∷ a6 ∷ a7 ∷ t4 ∷ [] ; kept₀ = s3 ; kept = s4 ∷ fp ∷ [] }

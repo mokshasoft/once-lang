@@ -26,6 +26,7 @@ import qualified MAlonzo.Code.Once.CCC.Machine.SMCore
 import qualified MAlonzo.Code.Once.CCC.Target.X86Z45Z64.Syntax
 import qualified MAlonzo.Code.Once.SigOp.Info
 import qualified MAlonzo.Code.Once.Spec.Type
+import qualified MAlonzo.Code.Once.Target.GpOrder
 import qualified MAlonzo.Code.Once.Target.X86Z45Z64.PhysReg
 
 -- Once.CCC.Target.X86-64.RegSigop.imm32-bound
@@ -99,16 +100,19 @@ d_arch_48
       d_imm32'45'bound_10
 -- Once.CCC.Target.X86-64.RegSigop.reg-ops
 d_reg'45'ops_50 ::
-  MAlonzo.Code.Once.CCC.Machine.SMCore.T_RegOps_750
+  MAlonzo.Code.Once.CCC.Machine.SMCore.T_RegOps_788
 d_reg'45'ops_50
   = coe
-      MAlonzo.Code.Once.CCC.Machine.SMCore.C_constructor_772
+      MAlonzo.Code.Once.CCC.Machine.SMCore.C_constructor_814
       (\ v0 v1 v2 ->
          coe
            MAlonzo.Code.Once.Arith.Machine.TwoAddr.du_inline'63'_280
            (coe d_arch_48) v2)
       (coe MAlonzo.Code.Agda.Builtin.Bool.C_true_10)
       (coe MAlonzo.Code.Data.Nat.Base.d_pred_196 (coe (2 :: Integer)))
+      (coe
+         MAlonzo.Code.Once.Target.GpOrder.du_sclob_94
+         (coe MAlonzo.Code.Once.Target.X86Z45Z64.PhysReg.d_gp'45'order_50))
 -- Once.CCC.Target.X86-64.RegSigop.rsigop-x86
 d_rsigop'45'x86_56 ::
   MAlonzo.Code.Once.Spec.Type.T_Ty_8 ->

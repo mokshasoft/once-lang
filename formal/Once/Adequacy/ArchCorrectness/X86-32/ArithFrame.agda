@@ -17,7 +17,10 @@ module Once.Adequacy.ArchCorrectness.X86-32.ArithFrame where
 
 open import Data.Empty using (⊥-elim)
 open import Data.List.Base using (List; []; _∷_; map)
-open import Data.List.Relation.Unary.All using (All; []; _∷_) renaming (map to All-map)
+open import Data.List.Relation.Unary.All using (All; []; _∷_)
+open import Data.List.Membership.Propositional using (_∈_)
+open import Data.Unit.Base using (tt)
+open import Relation.Nullary.Negation.Core using (¬_)
 open import Data.List.Relation.Unary.All.Properties using (map⁺)
 open import Data.Nat using (ℕ; suc; _+_; _*_; _∸_; _≤_; _<_; s≤s; z≤n)
 open import Data.Nat.Properties
@@ -27,7 +30,9 @@ open import Data.Sum.Base using (_⊎_; inj₁; inj₂; [_,_]′)
 open import Relation.Binary.PropositionalEquality.Core using (_≡_; _≢_; refl; sym; trans; cong; subst)
 
 open import Once.Arith.Backend.XInstr.Syntax as XI using (XInstr; XR0; XR1; XScratch)
-open import Once.Target.X86-32.PhysReg using (Reg; eax; ebx; ecx; edx; esi; edi; ebp; esp)
+open import Once.Target.GpOrder using (kept-by)
+import Once.Target.GpOrder
+open import Once.Target.X86-32.PhysReg using (gp-order; Reg; eax; ebx; ecx; edx; esi; edi; ebp; esp)
 open import Once.CCC.Target.X86-32.Semantics using (State; readReg; writeReg; readMem; writeMem; Word)
 open State
 open import Once.Arith.Backend.X86-32.Emit using (arith-reg)
@@ -36,33 +41,32 @@ open EA using (writes)
 open import Once.Arith.Backend.X86-32.Dispatch using (dispatch-arith; call-frame)
 open import Once.Arith.Backend.XInstr.SpillBound using (SpillOK; SpillsWF)
 open import Once.Adequacy.ArchCorrectness.ArithSimX86-32 using (readMem-writeMem-other)
+open import Once.Adequacy.ArchCorrectness.X86-32.RegFacts using (regIx; fromIx; facts; module RF)
+open RF.RegFacts facts using (write-miss)
+open import Once.Target.RegIndex regIx fromIx (RF.RegFacts.ix-from facts) using (∈-by; ∉-by)
 
 ------------------------------------------------------------------------
--- The registers the body keeps: the roles' (`%esp %ebx %esi %ecx`).
+-- The body's working set (`%edx %edi` and `%eax`): every instruction writes
+-- only these, so every register outside it is kept (decided, D793).
 ------------------------------------------------------------------------
 
-data Kept : Reg → Set where
-  k-esp : Kept esp
-  k-ebx : Kept ebx
-  k-esi : Kept esi
-  k-ecx : Kept ecx
-  -- D636: the second allocatable register (no block writes it)
-  k-ebp : Kept ebp
+work : List Reg
+work = edx ∷ edi ∷ eax ∷ []
 
 private
   Work : Reg → Set
-  Work w = w ≡ edx ⊎ (w ≡ edi ⊎ w ≡ eax)
+  Work w = w ∈ work
 
   ar-in : ∀ x → Work (arith-reg x)
-  ar-in XR0 = inj₁ refl
-  ar-in XR1 = inj₂ (inj₁ refl)
+  ar-in XR0 = ∈-by tt
+  ar-in XR1 = ∈-by tt
 
   writes-in : ∀ i → All Work (writes i)
   writes-in (XI.Xmov-imm d _) = ar-in d ∷ []
   writes-in (XI.Xmov-rr d _) = ar-in d ∷ []
   writes-in (XI.Xmov-r-m _ _) = []
   writes-in (XI.Xmov-m-r d _) = ar-in d ∷ []
-  writes-in (XI.Xmov-arg d _ _) = ar-in d ∷ inj₂ (inj₂ refl) ∷ []
+  writes-in (XI.Xmov-arg d _ _) = ar-in d ∷ ∈-by tt ∷ []
   writes-in (XI.Xadd-rr d _) = ar-in d ∷ []
   writes-in (XI.Xsub-rr d _) = ar-in d ∷ []
   writes-in (XI.Ximul-rr d _) = ar-in d ∷ []
@@ -76,79 +80,21 @@ private
   writes-in (XI.Xmov-fimm d _) = ar-in d ∷ []
   writes-in (XI.Xmov-farg d _ _) = ar-in d ∷ []
   writes-in (XI.Xneg-r d) = ar-in d ∷ []
-  writes-in (XI.Xdiv-rrr d _ _) = ar-in d ∷ inj₂ (inj₂ refl) ∷ []
-  writes-in (XI.Xrem-rrr d _ _) = ar-in d ∷ inj₂ (inj₂ refl) ∷ []
-  writes-in (XI.Xcmp-rrr _ d _ _) = ar-in d ∷ inj₂ (inj₂ refl) ∷ []
-  writes-in (XI.Xfcmp-rrr _ d _ _) = ar-in d ∷ inj₂ (inj₂ refl) ∷ []
-  writes-in (XI.Xdiv-safe-rrr d _ _) = ar-in d ∷ inj₂ (inj₂ refl) ∷ []
-  writes-in (XI.Xrem-safe-rrr d _ _) = ar-in d ∷ inj₂ (inj₂ refl) ∷ []
+  writes-in (XI.Xdiv-rrr d _ _) = ar-in d ∷ ∈-by tt ∷ []
+  writes-in (XI.Xrem-rrr d _ _) = ar-in d ∷ ∈-by tt ∷ []
+  writes-in (XI.Xcmp-rrr _ d _ _) = ar-in d ∷ ∈-by tt ∷ []
+  writes-in (XI.Xfcmp-rrr _ d _ _) = ar-in d ∷ ∈-by tt ∷ []
+  writes-in (XI.Xdiv-safe-rrr d _ _) = ar-in d ∷ ∈-by tt ∷ []
+  writes-in (XI.Xrem-safe-rrr d _ _) = ar-in d ∷ ∈-by tt ∷ []
   writes-in (XI.Xshl-rri d _ _) = ar-in d ∷ []
-  writes-in (XI.Xsdiv-pow2-rri d _ _) = ar-in d ∷ inj₂ (inj₂ refl) ∷ []
-  writes-in (XI.Xmov-out _) = inj₂ (inj₂ refl) ∷ []
+  writes-in (XI.Xsdiv-pow2-rri d _ _) = ar-in d ∷ ∈-by tt ∷ []
+  writes-in (XI.Xmov-out _) = ∈-by tt ∷ []
 
-  work≢ : ∀ {r w} → Kept r → Work w → w ≢ r
-  work≢ k-esp (inj₁ refl) ()
-  work≢ k-esp (inj₂ (inj₁ refl)) ()
-  work≢ k-esp (inj₂ (inj₂ refl)) ()
-  work≢ k-ebx (inj₁ refl) ()
-  work≢ k-ebx (inj₂ (inj₁ refl)) ()
-  work≢ k-ebx (inj₂ (inj₂ refl)) ()
-  work≢ k-esi (inj₁ refl) ()
-  work≢ k-esi (inj₂ (inj₁ refl)) ()
-  work≢ k-esi (inj₂ (inj₂ refl)) ()
-  work≢ k-ecx (inj₁ refl) ()
-  work≢ k-ecx (inj₂ (inj₁ refl)) ()
-  work≢ k-ecx (inj₂ (inj₂ refl)) ()
-  work≢ k-ebp (inj₁ refl) ()
-  work≢ k-ebp (inj₂ (inj₁ refl)) ()
-  work≢ k-ebp (inj₂ (inj₂ refl)) ()
-
-  wr-keep : ∀ rf w v {r} → Kept r → w ≢ r → readReg (writeReg rf w v) r ≡ readReg rf r
-  wr-keep rf eax v k-esp _ = refl
-  wr-keep rf ebx v k-esp _ = refl
-  wr-keep rf ecx v k-esp _ = refl
-  wr-keep rf edx v k-esp _ = refl
-  wr-keep rf esi v k-esp _ = refl
-  wr-keep rf edi v k-esp _ = refl
-  wr-keep rf ebp v k-esp _ = refl
-  wr-keep rf esp v k-esp n = ⊥-elim (n refl)
-  wr-keep rf eax v k-ebx _ = refl
-  wr-keep rf ebx v k-ebx n = ⊥-elim (n refl)
-  wr-keep rf ecx v k-ebx _ = refl
-  wr-keep rf edx v k-ebx _ = refl
-  wr-keep rf esi v k-ebx _ = refl
-  wr-keep rf edi v k-ebx _ = refl
-  wr-keep rf ebp v k-ebx _ = refl
-  wr-keep rf esp v k-ebx _ = refl
-  wr-keep rf eax v k-esi _ = refl
-  wr-keep rf ebx v k-esi _ = refl
-  wr-keep rf ecx v k-esi _ = refl
-  wr-keep rf edx v k-esi _ = refl
-  wr-keep rf esi v k-esi n = ⊥-elim (n refl)
-  wr-keep rf edi v k-esi _ = refl
-  wr-keep rf ebp v k-esi _ = refl
-  wr-keep rf esp v k-esi _ = refl
-  wr-keep rf eax v k-ecx _ = refl
-  wr-keep rf ebx v k-ecx _ = refl
-  wr-keep rf ecx v k-ecx n = ⊥-elim (n refl)
-  wr-keep rf edx v k-ecx _ = refl
-  wr-keep rf esi v k-ecx _ = refl
-  wr-keep rf edi v k-ecx _ = refl
-  wr-keep rf ebp v k-ecx _ = refl
-  wr-keep rf esp v k-ecx _ = refl
-  wr-keep rf eax v k-ebp _ = refl
-  wr-keep rf ebx v k-ebp _ = refl
-  wr-keep rf ecx v k-ebp _ = refl
-  wr-keep rf edx v k-ebp _ = refl
-  wr-keep rf esi v k-ebp _ = refl
-  wr-keep rf edi v k-ebp _ = refl
-  wr-keep rf ebp v k-ebp n = ⊥-elim (n refl)
-  wr-keep rf esp v k-ebp _ = refl
-
-  regs-keep : ∀ val {r} (k : Kept r) (ps : List (Reg × Word)) rf → All (λ p → proj₁ p ≢ r) ps
+  regs-keep : ∀ val {r} → ¬ (r ∈ work) → ∀ (ps : List (Reg × Word)) rf → All (λ p → proj₁ p ∈ work) ps
             → readReg (EA.write-regs val ps rf) r ≡ readReg rf r
-  regs-keep val k []             rf _        = refl
-  regs-keep val k ((w , v) ∷ ps) rf (n ∷ ns) = trans (regs-keep val k ps (writeReg rf w v) ns) (wr-keep rf w v k n)
+  regs-keep val nr []             rf _        = refl
+  regs-keep val nr ((w , v) ∷ ps) rf (m ∷ ms) =
+    trans (regs-keep val nr ps (writeReg rf w v) ms) (write-miss rf w _ v (λ e → nr (subst (_∈ work) (sym e) m)))
 
 data SpillView : XInstr → Set where
   sv-spill : ∀ sc src → SpillView (XI.Xmov-r-m sc src)
@@ -190,11 +136,11 @@ spill? (XI.Xmov-out _) = sv-other (λ _ _ → refl)
 
 module _ (val : XInstr → State → Reg → Word) where
 
-  block-keep : ∀ {r} → Kept r → ∀ blk s → readReg (regs (EA.exec-arith-block val blk s)) r ≡ readReg (regs s) r
-  block-keep k []       s = refl
-  block-keep k (i ∷ is) s =
-    trans (block-keep k is (EA.exec1 val i s))
-          (regs-keep val k (map (λ r → (r , val i s r)) (writes i)) (regs s) (map⁺ (All-map (work≢ k) (writes-in i))))
+  block-keep : ∀ {r} → ¬ (r ∈ work) → ∀ blk s → readReg (regs (EA.exec-arith-block val blk s)) r ≡ readReg (regs s) r
+  block-keep nr []       s = refl
+  block-keep nr (i ∷ is) s =
+    trans (block-keep nr is (EA.exec1 val i s))
+          (regs-keep val nr (map (λ r → (r , val i s r)) (writes i)) (regs s) (map⁺ (writes-in i)))
 
   block-halt : ∀ blk s → halted (EA.exec-arith-block val blk s) ≡ halted s
   block-halt []       s = refl
@@ -206,7 +152,7 @@ module _ (val : XInstr → State → Reg → Word) where
   block-mem n []       s _          a out = refl
   block-mem n (i ∷ is) s (ok , oks) a out =
     trans (block-mem n is (EA.exec1 val i s) oks a
-             (subst (λ r → (a < r) ⊎ (r + 4 * n ≤ a)) (sym (block-keep k-esp (i ∷ []) s)) out))
+             (subst (λ r → (a < r) ⊎ (r + 4 * n ≤ a)) (sym (block-keep {esp} (∉-by tt) (i ∷ []) s)) out))
           (one (spill? i) ok)
     where
       sp = readReg (regs s) esp
@@ -245,12 +191,16 @@ module _ (val : XInstr → State → Reg → Word) where
     sub-esi : readReg (regs s′) esi ≡ readReg (regs s) esi
     sub-esi = refl
     sub-ecx : readReg (regs s′) ecx ≡ readReg (regs s) ecx
-    sub-ecx = block-keep val k-ecx blk s₁
+    sub-ecx = block-keep val {ecx} (∉-by tt) blk s₁
     -- D636: the allocatable registers: edi the epilogue restores, ebp no block writes
     sub-edi : readReg (regs s′) edi ≡ readReg (regs s) edi
     sub-edi = refl
     sub-ebp : readReg (regs s′) ebp ≡ readReg (regs s) ebp
-    sub-ebp = block-keep val k-ebp blk s₁
+    sub-ebp = block-keep val {ebp} (∉-by tt) blk s₁
+    -- the kept allocatable registers, in `PhysReg.gp-order`'s order (D791)
+    sub-kept : Once.Target.GpOrder.Kept (λ r → readReg (regs s′) r ≡ readReg (regs s) r) gp-order
+    sub-kept = kept-by sub-edi (sub-ebp ∷ [])
+
     sub-halt : halted s′ ≡ halted s
     sub-halt = block-halt val blk s₁
 

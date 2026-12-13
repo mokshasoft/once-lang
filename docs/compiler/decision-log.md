@@ -30283,6 +30283,139 @@ with a digit, so no emitted symbol changes.
   master's latest, and the references with it (the merge's own step), so collisions on the branch (D489) are not
   fixed here.
 
+### D774 — Registers by clobber sets: a name lives in any register that nothing clobbers while it is live (the user, 2026-12-12; plan 0.166)
+
+- **Decision (the user, 2026-12-12: "Yes, lets go for path 2. That will buy a lot of performance!!!").** The `--vcode`
+  allocation stops using a fixed allocatable set and the rule "every call clobbers every register" (D524 (5) phase 1,
+  D537). Each instruction kind gets the set of registers it may overwrite; the checker's call rule becomes "a name live
+  across instruction `i` has no register colour in `clobber(i)`", and the allocator colours over every register outside
+  the interface roles. Path 1 (per-function register classes) was the cheaper alternative and is not taken.
+- **Generic over what an arch supplies** (the user, same day: per-arch register counts are not the point, more archs
+  come). An arch supplies its register file and each register's class (interface role; preserved by a callee; clobbered
+  by a call; scratch of an instruction kind); the abstract machine, the clobber sets, the checker, the allocator and the
+  proofs are written once over it.
+- **Why.** First exact count (plan 0.166 §4 step 1, `list-map` owned, `--vcode`, x86_64, N = 2000, a ptrace
+  single-step count): 459 instructions per element, of which 65 are frame-slot spills and reloads, 75 register moves
+  (many shuffles through the few registers), and the allocation routine saves and restores the argument register
+  through its memory record on every call (no free register). Over every `bench/cata` row: frame-slot traffic is
+  12–16% of the instructions on the list rows and 23–27% on the tree rows, register moves 11–19%. (Corrected the same
+  day: allocation and free are VCode instructions, not calls, and their routines keep the allocatable registers; the
+  spills around them come from the few colours. The call rule, `Alloc.Walk.atCall`, is about `vcall`/`vcallc`: a
+  name live across an algebra's call goes to a slot.) The audit's lever G3 (`bench/audit/README.md`: registers across
+  the round) is this plan.
+- **Not changed by it:** the Spec; the interface roles (stack pointer, heap frontier, closure, `Input1`/`Output` at a
+  SigOp or closure call; precoloured names later, plan 0.166 D3); the proof's shape (it reads the checker only, D539).
+- **Codegen changes** are shown by the freeze gate and approved at the master merge (plan 0.164).
+
+### D777 — Plan 0.166 step 1: most frame-slot traffic is the call area, so arguments and results in registers come first (2026-12-12; plan 0.166)
+
+- **Measured** (every `bench/cata` row, owned and borrowed, x86_64 `--vcode`, the compiler after 0.111 and T3b; an exact
+  ptrace single-step count per instruction, `bench/cata/tools/` `rows.sh`, `classify.py`, and `slotkind.py` for the
+  split): of the executed frame-slot loads and stores, **57% are the call area** (stores of arguments just before a
+  call that passes `lea b(%rsp)`, loads of results just after it), **16% are names live across a call** (next to a
+  call, outside the area: the call rule, D524 (5)), **26% the rest** (register pressure from the few allocatable
+  colours). Per row: `bench/cata/tools/slotkind-2026-12-12.txt`; the tree rows carry the most area
+  traffic (55–100 accesses per element), the list rows 22–48. "Next to" is a straight-line window of 14 instructions,
+  so the split is a classification by context, not by the allocator's reasons; it is good to a few percent.
+- **Order of the plan (decided by the measurement, as plan 0.166 step 1 says):** arguments and results in registers
+  (design §5, first half) comes first; it is independent of the clobber sets (the argument names are precoloured to
+  allocatable `Gp`, the callee's parameters arrive there). Then the clobber sets (steps 2–5) with callee-saved Once
+  calls (step 6), which take the other 42%. Register moves (11–19% of all instructions) are expected to fall with
+  both, since many are shuffles into and out of the area and through the few colours.
+- **Not changed:** the Spec; any emitted code (measurement only).
+
+### D778 — Arguments and results in registers, stage A: verified; the area's address still passed and kept (2026-12-12; plan 0.166, design §9)
+
+- **The convention** (`VCode/Compile/Emit`, `inRegsN a = a ≤ᵇ k`, the arch's allocatable count): a call whose
+  arguments fit passes them in `Gp 0 … a-1`, a return whose results fit returns them in `Gp 0 … r-1`, each decided by
+  its own count (caller and callee agree: the call's `length as` is the callee's `length params`, its `length rs` the
+  return's `length xs`). The moves are the jump's checked parallel move (`pmSeq`/`pmOK`, D648), the buffer the fallback.
+  **Stage A:** the caller still passes the area's address and every callee still keeps it in slot `B`, so a return
+  through the area finds it and `Calls.Top.slot` is unchanged.
+- **Proved** to `VCodeCorrect` on all three arches (so `Certified`'s theorem covers the new code; no postulate, no new
+  trusted clause): `Emit.RegPass` (`toRegs-core`/`fromRegs-core` over `ParallelMove.mvSeq`, the frames' facts;
+  `RegForms` holds the per-instruction form lemmas apart so the image walkers do not apply all of `RegStep`),
+  `Emit.Return` (`joint-ret` dispatches on `inRegsN`: `joint-ret-area`, the old proof, and `joint-ret-reg`),
+  `Emit.Enter` (the entry's parameters, `EnterIn`; the call's pass, `Passed`; `call-tail` over the pass),
+  `SuspendedCallers.SavedAt` over `callBack`, `FunP.kgp` (`k ≤ fs-gp`, an arch fact the arch supplies), and every
+  walker over the instruction forms (`ImageFacts`, `StepImageFacts`, `Image.EveryInstruction`, `SymbolsAny`, `Guarded`).
+- **Emitted code** (approval at the master merge, plan 0.164): x86_64 `bench/cata`, exact step count, **−14.7%**
+  instructions per element against the base before D778 (trees −17…−25%, lists −4…−12%;
+  `bench/cata/tools/d778-stageA-instr-per-element.txt`). The spike, which also dropped the area's address, reached
+  −24.3%: stage B (drop it where no return needs the area, design §9) is worth about ten points more. The fallback's
+  refactor (`regsToBuf`/`bufToRegs` as `movesL` over `regPairs`/`bufPairs`, so the proof reuses `mvSeq`) emits nothing
+  new: `codegen-freeze --build` over every vcode setting, 9024 builds, compiler before vs after, 0 lines differ.
+- **Checks:** `VCodeCorrect` X86-64 cone per module exit 0 (872 modules), X86-32 and RiscV64 cones exit 0, the three
+  roots exit 0; MAlonzo regenerated; exit tests ×3 as the base (x86_32 222/222; x86_64 and riscv64 220/222,
+  fold-long-nat ×2 inherited). Module times were taken beside an AST dump, a second Agda process: the median module
+  barely moves (1.08×) but the heavy ones run 4–6× slower under the shared memory and GC pressure, so the figures over
+  60 s there (`Emit.Assemble`, `Emit.Step`, `Top.Flat`) are no measure; they are re-timed alone before more work
+  lands on them.
+- **Not changed:** the Spec.
+
+### D779 — Arguments and results in registers, stage B: the area's address only where a return needs it (2026-12-12; plan 0.166, design §9)
+
+- **The rule** (`VCode/Compile/Emit`): a function keeps the area's address (`saveIf`, two instructions at its entry)
+  only when `retsF f`, the largest of its returns' result counts (a maximum over its code, as `bufOf` is), does not
+  fit; a call passes it (`areaIf`, two instructions before the call) unless its arguments and its results both fit.
+  The checker is unchanged.
+- **Why it is sound:** the frames' invariant keeps slot `B` only where it is read: `SlotAt` (`SuspendedCallers`) holds
+  when the callee kept the address (`keepsA`, a new `Bool` index of `Chain`/`Frames`) and the call's results do not
+  fit. A return through the area reads it: its count does not fit, `length xs ≤ retsF` (`Placed.Sizes.code-rets`, a
+  placement fact, `rets-keeps`), so the function kept it (`Assemble.step-ret`). A callee never keeps an address the
+  caller did not pass: every return of a called function returns the call's count (`retF`, D606), so `retsF ≤ length
+  rs` (`Check.Soundness.RetsBound.keeps-rs`, `Enter.keeps-call`). `Enter.enter-core` runs over `saveIf` through one
+  record of the keep's facts (`SaveE`, built both ways); the pass (`Passed`) carries `AreaIn b r` in place of the
+  address facts, and `pass-regs` is generic in `r` (`tl`). The walkers (`ImageFacts`, `StepImageFacts.calleeOfE`,
+  `Image.EveryInstruction`, `SymbolsAny`) take the entry's prefix as `saveIf …` (one lemma per predicate) where they
+  counted three instructions.
+- **Emitted code** (approval at the master merge): x86_64 `bench/cata`, exact step count, **−24.3%** instructions
+  per element against the base before D778 (stage A −14.7%), equal to the spike on every row
+  (`bench/cata/tools/d779-stageB-instr-per-element.txt`).
+- **Checks:** `VCodeCorrect` X86-64 cone per module exit 0 (872 modules, 108 rechecked), X86-32 and RiscV64 cones
+  exit 0, the three roots exit 0 (55–57 s each); MAlonzo regenerated; exit tests ×3 as the base (x86_32 222/222;
+  x86_64 and riscv64 220/222, fold-long-nat ×2 inherited).
+- **Not changed:** the Spec.
+
+### D780 — `--unchecked` on the default build: the register lowering's file without room checks (2026-12-12; plan 0.159 T5)
+
+- **What:** `--unchecked` (D489) had no effect on the default build since D775 (the CLI said so); the slot path was the
+  only one it reached. Now it drops the room checks from the `--vcode` file too: `ImageAndFile.fileAtᵛᵘ` is
+  `fileAtᵛ` without `room-checks` (the same cells, `--alloc`/`--inline-alloc`, outliner and table), reached by
+  `Driver.assemblyFlags false true` through its own chain (`fileOfᵛᵘ` … `assemblyᵛᵘ`), so the proved `fileAtᵛ` and
+  every statement over it are untouched.
+- **Why:** plan 0.159 T5 lists it among the slot features to migrate before the slot path is deleted: the flag exists
+  for comparison with master and for trusted inputs (D489), and after the deletion the default build is the only one
+  left. OUTSIDE the proof as before: no theorem is about this file, running out of memory is not detected, and the
+  CLI warns on every such build.
+- **Emitted code** (approval at the master merge): only the `--unchecked` settings of the default build change (the
+  codegen freeze's 8 `vcode × u` settings per target, which until now repeated the checked hashes). Every checked
+  setting is unchanged: the default chain is not edited.
+- **Checks:** `Driver` and `Extract.Root` exit 0, MAlonzo regenerated, cabal build. The asm diff (`codegen-freeze.sh --build`,
+  every `--vcode` setting, the D779 compiler against this one): 9024 builds, none differs outside the `.u` settings; 4296 of
+  the 4512 `.u` builds differ (the other 216 had no room check), `.text` over them 7 527 052 → 6 264 188 bytes (−16.8%), no
+  `.u` build larger than its checked one. The `--unchecked` x86_64 exit suite 110/111: `fold-long-nat` segfaults (139, no
+  room check) where the checked build stops with 134, as expected.
+- **Not changed:** the Spec, the proofs.
+
+### D781 — `once stats` counts the default build's image, per arch (2026-12-12; plan 0.159 T5)
+
+- **What:** `once stats` counted the slot image (`imageAt`, at x86-64's numerics as an arch-neutral reference), which
+  the default build no longer emits since D775. It now counts `Driver.settingImage` at the default setting (`--vcode`
+  without `--inline`, the slab allocator) at an arch: `stats [--target ARCH]`, default the host's, as `check`. The image
+  depends on the arch (its allocatable registers and register SigOps), so frames and instructions are per arch.
+  The depth table's diagnostics run over the same image, its "(built)" line over its expansion (`expandV`, pool);
+  the copy, closure-site and linearity lines are about the source program and unchanged.
+- **The harness:** `tests/codegen-measure.sh` writes the stats columns per arch (`frames-x86_64` …). On a compiler
+  whose `stats` takes no `--target` (master's), it falls back to the one image, repeated per arch, so `measure` still
+  runs on both sides of a merge.
+- **Why:** plan 0.159 T5 lists `once stats` over the `--vcode` image among the slot features to migrate: plan 0.164's
+  measurement and MERGE.md §1's static memory figures read it, and they must describe the code the compiler emits.
+- **Checks:** `Measure` and `Extract.Root` exit 0, MAlonzo regenerated, cabal build; `once stats --target` on each arch
+  (copy-long-list's frame-max: x86_64 10, x86_32 11, riscv64 9; the depth table certified); `tests/codegen-measure.sh`
+  reads the per-arch columns.
+- **Not changed:** the Spec, the proofs, the emitted code (`stats` is a tool beside the compiler).
+
 ### D782 — Plan 0.159 T4b: the dead LinCore modules deleted, read off the AST dumps (2026-12-12)
 
 - **What.** 92 modules (26 321 lines) deleted: every module under `formal/Once/LinCore` none of whose definitions is
@@ -30309,3 +30442,270 @@ with a digit, so no emitted symbol changes.
   Checks: the per-module cone over `Once.Certified`, `Once.Extract.Root` and the 34 changed modules exit 0 (472
   rechecked, 149 min; one process over the whole cone needs more than 4.9 GB); MAlonzo regenerated (39 extracted
   modules lose definitions), cabal build; asm diff over every `--vcode` setting against the compiler at 9b106bb5a: 9024 builds, 0 differ.
+
+### D783 — What the CLI runs without a theorem, declared: the branch's 75 gaps (MERGE.md §6, 2026-12-12)
+
+- **Found.** The AST dumps (0.146-linear-core-4 at 9b106bb5a against master b96cddee0, `ast-compare.py`) list 75
+  declarations of RUNS ∖ PROVED that no line of `runs-unproved.allow` covered (master: 0). None is a lowering the
+  proof should cover; each is one of:
+  - the fold report's printer (`--report`, D768): `Compile.Report`, `Recognise.Verdict`'s `show*` and parts,
+    `SourcePath.show*`, `Driver.report*`, `ImageAndFile.reportAtV`. The choice it prints is `verdictOf`, the value the
+    lowering cases on, so the proof reads it; the printing is a report, as the warnings (D123);
+  - the core dump's printer (`--dump-core`): `Core.Show`, `Driver.coreText*`, `dumpCoreᵛ`: a diagnosis, it writes
+    no file;
+  - the slot file (`--slot`) and its unchecked form: outside the proof since D775, until T5 deletes it;
+  - `--unchecked` on the default build (D780): the register lowering's file without room checks;
+  - `Driver.assemblyFlags`, the CLI's flag dispatch: structural, as the root (D353); its checked arm is
+    `assemblyAt`, which the theorem is about.
+- **Declared** by exact name (prefixes only for whole printer modules), so a later definition beside them is a gap
+  until a decision says otherwise. The census against the dump: 75 gaps, 0 undeclared. The trust base in the same
+  comparison: 49 → 24 (added: the three `Entry.host` Host contracts, D769, for approval at the master merge).
+
+### D784 — Plan 0.166 D4 measured: callee-saved registers between Once functions come after the register set grows (steps 2–5 first) (2026-12-12)
+
+- **The spike** (emitter and allocator only, worktree `wt-0166-spike6` on D779, not landed). A function saves at entry,
+  in its frame's unused slots `suc B + c`, the registers `[P, w)`: `P` = the words its callers pass in registers either
+  way (`length params ⊔ retsF`, capped at `k`), `w` = the prefix it writes (its colours, its calls' words). It restores
+  them at each return. A name live across a call may take any colour at or above that call's `P` (`Alloc.crossP`,
+  `Check.checkG`), not only `≥ k`.
+- **Measured** (`bench/cata/tools/d784-step6-spike.txt`, x86_64 `--vcode`, exact step count): every row slower, total
+  17 595 → 18 726 instructions per element (+6.4%); the trees worst (tree-map owned 471.6 → 528.5, its slot traffic
+  50 → 92). Exit tests ×3 as the base (x86_32 222/222; x86_64 and riscv64 220/222, `fold-long-nat` ×2 inherited), so the
+  rule is sound in practice; it is the cost that is wrong.
+- **Why.** With today's four allocatable registers (x86-64; two on the others) a callee writes nearly all of them, so it
+  saves at entry the very registers its caller would have spilled around the call, plus those the caller never
+  needed: the traffic moves into the callee and grows. Callee-saved pays only when a callee can work in registers
+  its caller does not keep, the caller-saved class, which the allocatable set does not have yet.
+- **Decision.** Steps 2–5 first: the set grows per arch, caller-saved first (the design's prefix form), so a leaf
+  callee works in `[0, c)` and saves nothing, and a name across a call sits above `c`. Step 6 is then measured again
+  with `P` raised to `c` (a callee saves only the callee-saved registers it writes), against the hand rows. The
+  checker's (name, bound) form the spike used is the form steps 4 and 6 both need (design §3).
+
+### D785 — Plan 0.166: the register set grown is worth it, callee saves are not; steps 2–5 target spike 2b's layout, step 6 dropped (2026-12-12)
+
+- **Audit** (126 programs of `compiler/test`, x86_64): outside the roles, `r11` is the room checks' and allocation
+  sequences' scratch (thousands of uses), `rdx`/`r8`/`r9` the arith blocks', `r8` also the inline register SigOps'
+  spare (`RegSigop.arch`), and `rcx`, `rsi`, `r10` are never written (`rsi` only just before an external call, D769).
+- **Spike 2** (`wt-0166-spike7`, emitter and allocator only): ten registers, caller-saved first, a SigOp clobbering
+  `[0, 6)`. It broke every tree row (exit 1 after ~1000 instructions): an operand allocated to `r8` was overwritten by
+  the inline op's spare. The cross bound protects only names live ACROSS an instruction; a register an instruction's
+  own code uses as scratch is a role, never allocatable. **The exit tests did not see it** (220/222 as the base): only
+  the bench rows' exit codes did. So every later spike compares every bench row's exit code with the base's, and
+  the step that grows the set adds a test whose loop keeps more names live than the old set held.
+- **Spike 2b**: nine registers, `rdx r9 r10 | rcx rsi | rbx rbp r13 r14` (arith blocks clobber `[0, 3)`, external
+  calls `[0, 5)`, a Once call every register). Every row's exit code as the base, exit tests ×3 as the base.
+  `bench/cata` (`bench/cata/tools/d785-register-set-spikes.txt`): instructions 17 595 → 17 175 (−2.4%), executed
+  slot words 1707 → 1146 (−33%); the list rows −5…−7% (list-map owned slots 42 → 8), the trees about even.
+- **Spike 3**: 2b plus callee saves above `P = 5 ⊔ words passed` (a leaf works in the caller-saved block, saves nothing).
+  Total +1.8% against the base, every tree row worse than 2b. The trees' folds are recursive: a name live across the
+  recursive call is saved at the callee's entry and restored at its exit, the same two words the caller's spill cost,
+  plus the saves on paths that did not need them. So it is not the register file but the recursion that costs the
+  trees; their gain is T4d's worklist loops (plan 0.159), after which a tree's state crosses no call.
+- **Decision.** Plan 0.166's steps 2–5 build spike 2b's form, proved: per arch the allocatable registers caller-saved
+  first, every clobber set a prefix (design §3), x86-64 nine (`r8` and `r11` stay roles), x86-32 and riscv64 by the
+  same audit. Step 6 (callee saves, D4) is dropped; it is reopened only if a hand row after T4d needs a name across a
+  Once call in a register.
+
+### D786 — Plan 0.166 stage 1: a SigOp is a crossing beside a call, with its bound from the arch (no emitted change) (2026-12-13)
+
+- **What.** The allocator's walk also collects the names live across a SigOp (`Alloc.atSig`: live after it, not its
+  results; `Walk.xcross`, `Graph.xcross`), in the same backward pass as the call crossings. The checker gains
+  `all (λ n → sigClob ≤ᵇ col n) (Graph.xcross g)`: a name live across a SigOp sits above the colours a SigOp's code may
+  write. `Check.sigClob` is `0` here (no allocatable register is caller-saved yet), so every colouring passes it and
+  the allocator is unchanged; the step that grows the set takes it from the arch's `RegOps`.
+- **Proved.** `Check.Soundness.Sound.cross-sig` (a SigOp at a position of the function: each name live across it at or
+  above `sigClob`), by `UnionFold` over `xcross` as `cross-call` over `cross`; `Check.Valid`: `walk-ok` carries
+  `xcross`'s names among the graph's (`atSig-in`), `xcross-in`, and `Good`'s third part, from the checker for the
+  allocator's colouring and from `sig-le-k : sigClob ≤ k` for the fallback's slots. `validF-of` takes it.
+- **Why this form** (design §3–4): only two kinds clobber allocatable registers, a Once call (every register, D785)
+  and a buffer SigOp (the arch's caller-saved block), so one list per kind keeps the walk, the union lemmas and
+  `memN` as they are; a pair list would have rebuilt them for no gain.
+- **Checks:** `Check`, `Soundness`, `Valid`, `LivenessConverges` exit 0; VCodeCorrect cones X86-64 (84 min, per module), X86-32
+  and RiscV64 exit 0; MAlonzo regenerated, cabal build; the asm diff over every `--vcode` setting against the D780 compiler:
+  9024 builds, 0 differ.
+
+### D787 — Plan 0.166 stage 2: the SigOps' clobber bound is the arch's (`RegOps.sig-clob`), checked as `sig-clob ⊓ k` (no emitted change) (2026-12-13)
+
+- **What.** `RegOps` (`CCC.Machine.SMCore`, the arch's register record, beside `align-1`) gains `sig-clob`: the
+  allocatable colours a buffer SigOp's code may write, the caller-saved block `[0, sig-clob)` of the arch's register
+  order (D785). Every arch says `0` here. `Check.sigClob` is gone: `checkG`/`checkF`/`allocV` take `cs` beside `k`, and
+  the bound is `cs ⊓ k` (past the registers a colour is a slot, which only the name's own code writes), so the
+  fallback's slots meet it by `m⊓n≤n` and no arch fact `sig-clob ≤ k` is needed. Emit, `Soundness.Sound`/`Valid`
+  and `StepImageFacts` pass `RegOps.sig-clob ro`, as they pass `k`.
+- **Checks:** `Check`, `Soundness`, `Valid`, `Emit` exit 0; VCodeCorrect cones X86-64 (145 min, per module: `SMCore`
+  changed), X86-32 and RiscV64 exit 0; MAlonzo regenerated, cabal build; asm diff over every `--vcode` setting against
+  D786: 9024 builds, 0 differ.
+
+### D788 — Plan 0.166 step 3: the flat machine clears the caller-saved block at a buffer SigOp; the names live across keep their colours by the checker's `cross-sig` (no emitted change) (2026-12-13)
+
+- **What.** `FrameSemantics` gains `fs-sclob`, the arch's caller-saved block; every arch's `FrameInstantiation` sets it
+  to its own `RegOps.sig-clob` (0 here). `SMCore.sigop-regs` (a buffer SigOp: an arith block or an external call) also
+  clears `gp-ok i` for `i < fs-sclob` (`sclob-ok`); an inline register SigOp clears nothing. The values stay; a cleared
+  bit is what makes a read a fault.
+- **The arch side.** `FlatCorr.gp-eq` relates a `Gp` only while its bit is set, so clearing bits weakens the relation
+  at the same machine: `FlatCorrespondence.sim-sclob`, `CompiledCorrespondence.compiled-sclob`, used by
+  `ExternalCall.external-returned`, `ExternalAnswer.external-answered` and `SigOpFrame.sigop-arith-corr`
+  (`sigop-regs-ext`/`sigop-regs-int` state the cleared bits).
+- **The VCode side.** `RegisterResidue.Inst` (the record that already ties the frame semantics to `ro`) gains
+  `sclob : fs-sclob ≤ RegOps.sig-clob ro`, each arch's by `refl` (`inst-of`). `FunP.crossS`: at each vop, a name live
+  across in a register is at or above `fs-sclob` (from `Sound.cross-sig`'s `cs ⊓ k ≤ col n` and `Inst.sclob`,
+  `StepImageFacts.sclob-at`). `Joint.DefsFacts` gains a predicate `Xc` beside `Sp` that `steps-core` proves for the
+  names live across (a one-name step: `⊤`); `Op.Seps.kept` carries it, `PostS.others` holds for the colours the SigOp
+  keeps (`KeptC`), and `out-reg`/`out-none`/`out-mem` keep the relation for the names live across only
+  (`Names.Def.keep-on`), no longer for the SigOp's arguments.
+- **Time.** `Image.SymbolsAny` (untouched, but over these interfaces) exhausted the per-module heap (2.7 GB; 73 s and
+  3.6 GB with a larger cap). The profile put 24 s in `funCl`, mostly the occurs check of its `trans` chain's
+  implicit endpoints: stated as a lemma at the pieces' names (`jmpsF`) the module checks in 25 s at 1.7 GB. Its
+  module applications (`O`, `CQ`, `FF`, `PM`) now name only what it uses.
+- **Correction (D778/D779's −24.3%).** It is a whole-program sum per element, not the loops'. The list rows' share
+  is mostly the build loop every list row shares (`list-drop`: −43 per element); above `list-drop`, list-sum and
+  list-count were already ≈ 0 before and after, the trees (the general cata) gained −210…−350 per element, and the
+  rows not yet specialised (list-map …) stay ≈ 196 above. From here bench results are given per element minus
+  `list-drop`/`tree-drop`, beside the loop against `bench/cata/hand/*.s`.
+- **Infrastructure.** `scripts/check-cone.py` checks a module that exhausts the heap once more at
+  `CHECK_CONE_RETRY_MEM` (4500M): the apex files `VCodeCorrect.<arch>.File` peak at 3.3 GB loading their cone.
+- **Also recorded here (docs only):** design §10, step 5 and the sizes: per arch a linear `RegFacts` instance in place
+  of the role-pair enumerations, the two runs (`ArithRun.ar-role`, `ExternalCall.Saved`) stating the block, and the
+  per-arch audit of 2026-12-13 (x86-64 nine, `sig-clob` 5; x86-32 unchanged; riscv64 eleven, `sig-clob` 8).
+- **Checks:** every changed module `make agda` exit 0; VCodeCorrect cones and roots ×3 exit 0 (the `File` modules
+  at the retry cap, 46–96 s, 3.3 GB); MAlonzo regenerated, `cabal build`; asm diff vs D787 over every `--vcode`
+  setting: 9024 builds, 0 differ.
+
+### D789 — Plan 0.166 step 5 A: register facts linear per arch, role distinctness computed; the role-pair enumerations gone (no emitted change) (2026-12-13)
+
+- **What.** `FlatCore.RegFacts` (design §10 A): an arch supplies per register an index (`regIx`, `fromIx`,
+  `ix-from`), its register file through a function (`fromF`, `write-as`, `read-from`: one `refl` clause per
+  register) and which registers are hard-wired (`wired`, `read-wired`; riscv64's `zero` reads 0). Generic:
+  `write-miss` (every pair), `write-hit` (unwired), and over a role table `reg-of-inj`, `off`, `at`, `keep-other`
+  from three COMPUTED facts the arch proves by `tt`: `Distinct` (the realised roles' registers pairwise distinct),
+  `Unwired`, `NoRole s` (a scratch register no realised role holds).
+- **Per arch** (`<Arch>/RegFacts.agda`, the instance; written by a per-arch workflow, D789's review merged the
+  riscv64 writer's local copy into the generic record through `wired`): `sets-role-*`'s role-pair `off`, `at`,
+  `keeps-r11`/`keeps-t1…`, `RSigopStep`'s scratch-absence lemmas (`no-r8`, `role-r8`, `no-edx`, `no-t2`…) and
+  `RSigopRun`'s `rw` tables (16×16 on x86-64, 21×21 on riscv64) are one generic clause each. About 1260 lines out,
+  230 in (plus 920 in the four `RegFacts` modules, linear in the registers). Kept: each arch's size tables
+  (`RegRoles.reg-of`, `reg-for-areg`: one clause per `Gp`) and riscv64's `role-cover` (unrealised `Gp` map to the
+  last). Nothing in a statement depends on how many `Gp` there are beyond those tables, so the sizes can grow.
+- **Test** (design §10 E): `compiler/test/many-live-names.once`, a fold whose six-component state is live across
+  every `%` (an arith block): exit 163 on x86_64, x86_32, riscv64 today; the witness for the growth.
+- **`check-cone.py`** reports the modules it actually checked (the rechecks above a changed module included).
+- **Checks:** every changed module `make agda` exit 0; VCodeCorrect cones and roots ×3 exit 0 (the `File` modules at
+  the retry cap). Proof only: no extracted module changed.
+
+### D790 — Plan 0.166 step 5 B: the arith block's and the external call's runs keep every role but the caller-saved block (no emitted change) (2026-12-13)
+
+- **What.** `RegRoles.Clob n ρ` (`Gp i` with `i < n`) and `above-block` (a bit set after a buffer SigOp, `sclob-ok`,
+  is above the block). `SigOpFrame.ArithRun.ar-role` and `ExternalMove.Saved n` / `PreservesCaller.pv-role` (module
+  parameter `sclob`, `CalleeFrame` too) ask `¬ Clob (fs-sclob FS) ρ`: a run need not keep the block's registers.
+  Their consumers read `gp-eq` at a set bit from the bit itself: `sigop-at` (arith) and `ext-regs` (external) carry
+  `sclob-ok`, `gp-eq i` uses `above-block` for the run and `sclob-le` for the old relation. So D788's wrappers
+  (`FlatCorrespondence.sim-sclob`, `CompiledCorrespondence.compiled-sclob`) are gone, and `sigop-regs-ext`'s
+  statement is `ext-regs` itself.
+- **Per arch:** `ConcFlatSim.frame-run`'s `ar-role` and `ExternalCall.saved` take the premise and ignore it (the block
+  is 0 and every `Gp` callee-saved today); at the growth they discharge `Gp` below the block by it (`fs-sclob FS ≡ 5`
+  on x86-64, `8` on riscv64, beside `ConcFlatSim`'s `gp-eq`).
+- **Not a workflow:** the growth step's size edits touch `Target/Arch.agda` (63 importers, `LinCore/Compile` among
+  them), so per-arch agents would recheck one shared stale cone in one `_build` at once; it is done inline.
+- **Checks:** VCodeCorrect cones and roots ×3 exit 0 (the `File` modules at the retry cap). Proof only.
+
+### D791 — Plan 0.166 step 5 D: the register set grown, caller-saved first (x86-64 nine, riscv64 eleven; emitted code changes, for approval at the master merge) (2026-12-13)
+
+- **What.** x86-64 `Gp` = `rdx rcx rsi r9 r10 | rbx rbp r13 r14` (`gp-k`, `arch-gp`, `fs-gp` 9; `sig-clob` 5),
+  spike 2b's set (D785) with the block's registers that need no REX prefix first (the totals did not move). riscv64 `Gp` = `a3 a4 a5 | a1 a2 a6 a7 t4 | s3 s4 fp` (11; `sig-clob` 8), from the
+  step-5 audit (design §10 D). x86-32 unchanged (2, block 0): `edx` is four kinds' scratch.
+- **One list per arch** (the user, 2026-12-13: proofs as a proof engineer writes them). `Once.Target.GpOrder`:
+  an order is the caller-saved `block`, then the `kept` registers; `Gp i` is `at o i`, the i-th, the last past the
+  end. Each arch writes it once (`PhysReg.gp-order`); `reg-for`, `RegRoles.reg-of` and `reg-for-areg` are one
+  clause each, and `gp-k`, `arch-gp`, `fs-gp` (`size`) and `sig-clob` (`sclob`) are read off it. The proofs are
+  list lemmas: `kept-at` (a fact of every kept register, `Kept P o`, holds at every `Gp` outside the block),
+  `at-all`, `cover` (riscv64's `gp-cover`). An arch owes one `Kept` per run: `ArithFrame.Sub.sub-kept` (riscv64
+  gains `sub-fp` from `AgreeCCC.a-fp`) and `ExternalCall.kept-saved` (`ExternalMove.SavedReg`); the block's
+  registers owe nothing (`RegRoles.outside-block` from `¬ Clob`, with `sclob-eq : fs-sclob FS ≡ sclob gp-order`,
+  `refl` at the instantiation). Growing the set is a list entry plus, for a kept register, its two facts.
+- **The allocator knows the block** (plan step 4's last part, found by the first freeze): `Alloc.colourAll`
+  forbids a name live across a SigOp the colours `< sig-clob ⊓ k`, as it forbids one live across a call `< k`
+  (`allocF k sc f`). Without it the colouring put such names in the block, `checkF` refused it and the function
+  fell back to a slot per name: x86-64 `.text` +23.5%, riscv64 frames past the 12-bit offset (40 builds of
+  `list-filter` and `mul-wrap` at `--inline` failed to assemble). At block 0 the forbidden list is empty: no change.
+- **Emitted code vs D788** (freeze, `--vcode`, 9072 builds = 9024 + 48 of the new test `many-live-names`):
+  riscv64 2864 differ, `.text` 24 842 056 → 22 568 072 (−9.2%), instructions −10.6%, none larger; x86-32 none
+  differ; x86-64 `.text` 16 644 324 → 16 314 672 (−2.0%), instructions −2.2%, 1136 smaller and 660 larger
+  (worst `monoid-or`/`monoid-and` at `--inline`, +1324 bytes: frame displacements grow past imm8 because a slot is
+  `suc (B + col n)` and so leaves k unused words in every frame that has one — D792). No exit code changes.
+  bench/cata rows: exit codes the same; list rows −1% to −14% net per element (`list-map` owned 416.3 → 393.3,
+  slots 42 → 8), tree rows 0 to −6% raw.
+- **Checks:** VCodeCorrect cones ×3 exit 0 (x86-64 256 modules in 96.6 min, x86-32, riscv64; each root at
+  4500M); MAlonzo regenerated, cabal build; exit tests x86-64 222/224, riscv64 222/224 (`fold-long-nat` ×2,
+  inherited, D775), x86-32 224/224, seL4 all three; `many-live-names` exit 163 on all three.
+
+### D792 — Plan 0.166: a frame word per slot colour only (the register colours take none; emitted code changes, for approval at the master merge) (2026-12-13)
+
+- **What.** A name's slot was `suc (B + col n)`: a frame with any slot reserved a word for every register colour
+  below `k` too, so D791's larger `k` grew frames (x86-64 by 4–6 words, `monoid-or` at `--inline` +1324 bytes of
+  32-bit displacements). Now `Compile.Slot.slot k B c = suc (B + (c ∸ k))` and the frame's name words are
+  `N ∸ k` (`N` the colours, at least one when `k = 0`, D584), `Compile.Emit.InFun.sl` and `Prog.frOf` read it.
+- **The facts once** (the user, 2026-12-13: proofs as a proof engineer writes them). `slot` is opaque, so its
+  readers use its facts, never its digits: `slot-inj`/`slot-apart` (on slot colours), `slot-above`/`slot-past`
+  (past the buffer and the save slot `B`), `slot-fit` (inside `suc B + (N ∸ k)`: `StepImageFacts.slfit`),
+  `slot-nz` (not the parallel move's breaker). The proofs spelt `suc (B + col n)` in ~25 `Emit` modules and
+  did their own arithmetic (`buf-apart`, `Lit.slot-apart`, five `ne-B`, `+-cancelˡ`/`suc-injective` chains in
+  `Mov`, `Jump`, `ParallelMove`); they now name `slot` and read the facts. Two register colours now share a
+  slot number, so a colour's slot matters only for a slot colour: `Emit.Lit.Names.rdC-same` takes the slot's
+  equality under `(c <ᵇ k) ≡ false`, and the local `rdC-eq` copies (`Lit`, `StraightPost`) are it.
+- **Emitted code vs D791** (freeze, `--vcode`, 9072 builds): instructions identical on all three; only frame
+  sizes and displacements change. x86-64 `.text` 16 453 924 → 16 254 200 (−1.2%, 1056 smaller, none larger),
+  x86-32 −0.1% (128 smaller), riscv64 2880 differ at equal size (fixed-width). Against D788 the x86-64 builds
+  that were larger drop from 660 (worst +1324 bytes) to 148 (worst +8: REX prefixes of the new registers),
+  x86-64 `.text` −3.1%. No exit code changes. bench/cata rows: exit codes the same, per element unchanged
+  (within 0.1%; the step counts count instructions, and only frame displacements moved), slots the same.
+- **Checks:** VCodeCorrect cones ×3 exit 0 (x86-64 167 modules in 65.3 min, x86-32 and riscv64 1.8 min each, roots at 4500M); MAlonzo regenerated, cabal build; exit tests ×3 as the base (x86-64 and riscv64 222/224, fold-long-nat ×2 inherited from D775; x86-32 224/224; seL4 passes on all three); freeze 9072 builds compared against D791 and D788 (above).
+
+### D793 — Plan 0.166: an arch's register facts computed, not enumerated (proofs only; no emitted code changes) (2026-12-13)
+
+- **What.** The arch proofs still listed registers one by one where a fact is about a concrete list: the
+  convention's preserved registers (`ExternalCall.kept-saved`, `saved`: a chain of `there`s per register;
+  `preserved-not-dst`: a clause per position), a write leaving the others (`rsi-only`, `edx-only`: a clause per
+  register; riscv64's `kept-mv`: 30 clauses, one per preserved register and move), and an arith block keeping
+  a register (x86-64 `ArithFrame`: three copies of a per-instruction table, a 16-clause write lemma and a block
+  lemma, for `rdi`, `r13`, `r14`; riscv64 one for `t0`; x86-32 a 40-clause `wr-keep` and a 15-clause `work≢`).
+  Growing a list (D791's registers, a convention's) grew each.
+- **The data once, the facts by decision.** `Once.Target.RegIndex`: from an arch's index and its left inverse
+  (`regIx`/`fromIx`/`ix-from`, already written for `RegFacts`), equality decided by `ℕ`'s, and so membership
+  (`∈-by`, `∉-by`, `all-∈-by`, `all-∈-via`): a fact about a concrete list is `tt`. riscv64's convention is over
+  the whole integer file (`GPR`), so `Target.RiscV64.ABI` gets its index too (`gprIx`), and the model's
+  registers are decided through `fromPhys`. `RegFacts.write-outside`: a write to a register outside a list
+  leaves every register in it. `GpOrder.kept-map`: a fact following from another at every kept register.
+- **The arch proofs.** `kept-saved = kept-map saved-reg (kept-by (∈-by tt) (all-∈-by tt))` on all three; the
+  roles' `saved` clauses are `saved-reg r (∈-by tt)`; x86 `moved-at`'s register clause is `write-outside … (∉-by
+  tt)` (`preserved-not-dst`, `rsi-only`, `edx-only` gone); riscv64's `kept-mv` is two `write-off`s over
+  `unmoved a` ("no preserved register is `a` in the model", `Maybe.All`, computed). Each `ArithFrame` states
+  its working set (`work`: x86-64 `r8 r9 rax rdx`, x86-32 `edx edi eax`, riscv64 `a3 a4 a0`) and one
+  `writes-in` table; `block-keep` keeps any register `∉ work` (`write-miss`), and `rdi`, `r13`, `r14`, `t0`,
+  `esp`, `ecx`, `ebp` are each `∉-by tt`. x86-32's `reg-dec` and RegFacts' `regIx-inj` are RegIndex's;
+  riscv64's unused `regIx-inj` is deleted. 11 files, −467/+305 lines (+54 RegIndex).
+- **Not here.** `RSigopRun.eqR-refl` (a clause per register) reads the codegen's `eqR`, string equality on
+  `showReg`; making it generic means deciding `eqR` by the index on the codegen side — later.
+- **Emitted code:** none changed (proof modules only; `GpOrder` and `RiscV64.ABI` gain definitions the compiler
+  does not call).
+- **Checks:** `make agda` exit 0 on each edited module (`FlatCore.RegFacts`, the three `ExternalCall`s and
+  `ArithFrame`s, `Target.RiscV64.ABI`; `RegIndex`, `GpOrder` and the arch `RegFacts` through them); the deleted
+  definitions have no users left (grep). No MAlonzo, freeze or tests: no codegen change (the user, 2026-12-13).
+
+### D794 — Plan 0.166: D3 (`Input1`/`Output` as precoloured names) closed, not built; the plan complete (2026-12-13)
+
+- **What D3 would buy.** The fixed `Input1`/`Output` roles cost a move only at an external call: the block
+  answer's destination into the convention's `dst` (x86-64 `mov %rax, %rsi`, x86-32 `mov %eax, %edx`, riscv64
+  `mv a1, a0`) and, on riscv64 alone, the argument into `a0` (`mv a0, t0`, `Input1` being `t0`). At most two
+  register moves per external call site; an external call is the I/O boundary, so no `bench/cata` loop has one.
+- **What it would cost.** The roles become names of the allocation: `RegRoles`, the arch's
+  `FlatCorrespondence`, the three `ExternalCall` proofs and the allocator's precolouring all change, and the
+  emitted code with them — out of proportion to ≤2 moves at a call site (GOAL: runtime, size and memory weighed
+  together; the I/O boundary is none of their hot paths). Closed; reopen if a target's convention makes the
+  boundary hot.
+- **Plan 0.166 complete.** Every register outside an arch's interface roles is allocatable (D791: x86-64 nine,
+  riscv64 eleven, x86-32 two), the checker's call rule is the clobber-set rule (D786–D788), the facts are stated
+  once (D789, D790, D792, D793). The `bench/cata` loops: the list rows are within 2 slot accesses per element of
+  `list-drop`, except `list-filter` (+13.7) and `list-foldl` (+8), whose extra traffic is names live across a Once
+  call (D785: no callee saves for now), not the register set; the trees' is their recursion (T4d). The next lever
+  measured: live-range splitting (a slot only around a call; 641 of the 1144 per-element accesses are not next to
+  a call, `bench/cata/tools/slotkind-d792.txt`).

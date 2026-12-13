@@ -6,8 +6,8 @@
 -- (MERGE.md §1 "Emitted code and its cost"; run-time counts are plan 0.130).
 --
 -- A tool beside the compiler, as `Once.Format` is: it reads the program image
--- the build emits (the linear core's, D467; a library has none) and counts it
--- (`Measure.Image`). The compiler does not import it.
+-- the build emits (the register lowering's at the default setting, per arch, plan 0.159 T5; a library has
+-- none) and counts it (`Measure.Image`). The compiler does not import it.
 ------------------------------------------------------------------------
 
 module Once.Measure where
@@ -24,7 +24,9 @@ open import Once.Spec.Sub using (_<:_)
 open import Once.Compile.Main using (EffUU)
 open import Once.CompileSrc using (srcModule; mainOf)
 open import Once.Compile.Source using (CompiledSrc)
-open import Once.Target.Arch using (x86-64; arch-numerics; arch-gp)
+open import Once.Target.Arch using (Arch; arch-numerics; arch-gp)
+open import Once.Target.Backends using (backend)
+open import Once.Target.Backend using (Backend; module Backend)
 open import Once.CCC.Codegen.RoomChecks using (room-checks; checks)
 open import Once.CCC.Codegen.StackDepth
   using (Depths; module Depths; Owner; o-start; o-entry; own; ok-at; kind; Kind; k-call; k-clo; k-sig; k-entry
@@ -41,9 +43,10 @@ import Once.LinCore.Bridge.Program.Build
 import Once.LinCore.Compile.ImageAndFile
 import Once.CCC.Codegen.AllocExpandClasses
 import Once.Measure.Copies
+import Once.LinCore.Compile.Driver
 
--- plan 0.146 (D467): the image the compiler emits (the linear core's, room-checked, at x86-64's
--- numerics as the arch-neutral reference); a library has none
+-- plan 0.159 T5: the image the compiler emits at the arch (the register lowering's at the default setting,
+-- `Driver.settingImage`, room-checked); a library has none
 private
   -- D490: the depth table's certificate on this image — held, or the first instruction it fails at
   kind-name : Kind → String
@@ -91,28 +94,26 @@ private
              Data.String.++ " first-fail=" Data.String.++ first-fail T o-start 0 P
         where P = checks T o-start t
 
-  at : List CompiledSrc → Maybe (Σ Type (λ T → T <: EffUU)) → String ⊎ String
-  at srcs nothing         = inj₂ (show-stats (image-stats []))
-  at srcs (just (T , pm)) =
+  at : Arch → List CompiledSrc → Maybe (Σ Type (λ T → T <: EffUU)) → String ⊎ String
+  at arch srcs nothing         = inj₂ (show-stats (image-stats []))
+  at arch srcs (just (T , pm)) =
     inj₂ (show-stats (image-stats (room-checks im)) Data.String.++ "\n" Data.String.++ depth-diag im
           Data.String.++ "\n(built) " Data.String.++ depth-diag imc
-          Data.String.++ "\n" Data.String.++ Once.Measure.Copies.show-copies (arch-numerics x86-64)
-               (Once.Measure.Copies.defs (arch-numerics x86-64) tbl)
-          Data.String.++ "\n" Data.String.++ Once.Measure.Copies.show-sites (arch-numerics x86-64)
-               (Once.Measure.Copies.clo-sites (arch-numerics x86-64) tbl)
-          Data.String.++ "\n" Data.String.++ Once.Measure.Copies.lent-reach (arch-numerics x86-64) tbl
+          Data.String.++ "\n" Data.String.++ Once.Measure.Copies.show-copies fmt (Once.Measure.Copies.defs fmt tbl)
+          Data.String.++ "\n" Data.String.++ Once.Measure.Copies.show-sites fmt (Once.Measure.Copies.clo-sites fmt tbl)
+          Data.String.++ "\n" Data.String.++ Once.Measure.Copies.lent-reach fmt tbl
           Data.String.++ Data.List.foldr (λ s acc → "\nnot linear: " Data.String.++ s Data.String.++ acc) ""
-               (Once.LinCore.Compile.ImageAndFile.linearSites (arch-numerics x86-64) (Once.LinCore.Bridge.Program.Build.srcOrder (arch-numerics x86-64) srcs []) pm))
-    where tbl = Once.LinCore.Bridge.Program.Build.ETProg.defs (Once.LinCore.Bridge.Program.Build.exprTable (arch-numerics x86-64)
-                  (Once.LinCore.Bridge.Program.Build.srcOrder (arch-numerics x86-64) srcs []))
-          im = Once.LinCore.Compile.ImageAndFile.imageAt (arch-numerics x86-64) (arch-gp x86-64)
-                 (Once.LinCore.Bridge.Program.Build.srcOrder (arch-numerics x86-64) srcs []) pm
-          imc = Once.LinCore.Compile.ImageAndFile.imageAtₘ (arch-numerics x86-64) false (arch-gp x86-64) Once.CCC.Codegen.AllocExpandClasses.alloc-pool
-                 (Once.LinCore.Bridge.Program.Build.srcOrder (arch-numerics x86-64) srcs []) pm
+               (Once.LinCore.Compile.ImageAndFile.linearSites fmt (Once.LinCore.Bridge.Program.Build.srcOrder fmt srcs []) pm))
+    where fmt = arch-numerics arch
+          dflt = Once.LinCore.Compile.Driver.setting (Once.LinCore.Compile.Driver.vcode false) Once.CCC.Codegen.AllocExpandClasses.alloc-slab false
+          tbl = Once.LinCore.Bridge.Program.Build.ETProg.defs (Once.LinCore.Bridge.Program.Build.exprTable fmt
+                  (Once.LinCore.Bridge.Program.Build.srcOrder fmt srcs []))
+          im = Once.LinCore.Compile.Driver.settingImage dflt fmt (Backend.reg-ops (backend arch)) (arch-gp arch) srcs pm
+          imc = Once.LinCore.Compile.ImageAndFile.expandV fmt false Once.CCC.Codegen.AllocExpandClasses.alloc-pool im
 
-  stats-src : String ⊎ List CompiledSrc → String ⊎ String
-  stats-src (inj₁ err)  = inj₁ err
-  stats-src (inj₂ srcs) = at srcs (mainOf srcs)
+  stats-src : Arch → String ⊎ List CompiledSrc → String ⊎ String
+  stats-src arch (inj₁ err)  = inj₁ err
+  stats-src arch (inj₂ srcs) = at arch srcs (mainOf srcs)
 
-statsOf : Bool → Resolved → String ⊎ String
-statsOf doOpt mod = stats-src (srcModule Heap false mod)
+statsOf : Bool → Arch → Resolved → String ⊎ String
+statsOf doOpt arch mod = stats-src arch (srcModule Heap false mod)

@@ -38,7 +38,8 @@ open import Once.Target.Symbol using (once-symbol-path)
 open import Once.CCC.Target.X86-32.Syntax
   using (Operand; base; base+disp; abs-sym; reg; mem; imm; mov; lea; add; sub; sbb; cmp; push; pop; call; call-sym; ret; je; jbe-fwd; local-1; jbe-fwd2; local-2; label; call-l; mov-code; jmp-l; ud2; test; jne; Program; slot-size; slots)
 open import Once.CCC.Label using (once; callee; e-fn)
-open import Once.Target.X86-32.PhysReg using (Reg; eax; ecx; edx; esp; esi; ebp; ebx; edi)
+open import Once.Target.X86-32.PhysReg using (Reg; eax; ecx; edx; esp; esi; ebp; ebx; edi; gp-order)
+import Once.Target.GpOrder
 open import Once.CCC.Target.X86-32.RegSigop using (rsigop-x86-32)
 import Data.List
 open import Once.Spec.Name using (CanonicalName)
@@ -196,11 +197,9 @@ start-tail b rsv =
 reg-for : AbstractReg → Reg
 reg-for Input1 = ecx
 reg-for Output = eax
--- D636: the allocatable registers, edi and ebp: callee-saved for C, every arith block saves edi and
--- leaves ebp, no role and no room check names them (not edx: the arith blocks' and the room checks'
--- scratch, the chains' spare)
-reg-for (Gp zero)    = edi
-reg-for (Gp (suc _)) = ebp
+-- D636/D791: `Gp i` is the i-th of the arch's allocation order (`PhysReg.gp-order`: edi and ebp,
+-- callee-saved for C; not edx, the arith blocks' and the room checks' scratch, the chains' spare)
+reg-for (Gp i) = Once.Target.GpOrder.at gp-order i
 
 -- plan 0.111 S2.4 (D769): the moves into the convention's registers before an
 -- external call (`Once.Target.X86-32.ABI`, D767): the argument is already in

@@ -20,6 +20,7 @@ import qualified Data.Text
 import qualified MAlonzo.Code.Agda.Builtin.List
 import qualified MAlonzo.Code.Agda.Builtin.String
 import qualified MAlonzo.Code.Data.List.Relation.Unary.All
+import qualified MAlonzo.Code.Once.Target.GpOrder
 import qualified MAlonzo.Code.Once.Target.RegConvention
 
 -- Once.Target.X86-32.PhysReg.Reg
@@ -67,3 +68,12 @@ d_convention_32
       MAlonzo.Code.Once.Target.RegConvention.C_constructor_42
       d_showReg_26 d_owner_28 d_arith'45'budget_30
       (coe MAlonzo.Code.Data.List.Relation.Unary.All.C_'91''93'_50)
+-- Once.Target.X86-32.PhysReg.gp-order
+d_gp'45'order_34 :: MAlonzo.Code.Once.Target.GpOrder.T_GpOrder_8
+d_gp'45'order_34
+  = coe
+      MAlonzo.Code.Once.Target.GpOrder.C_gp'45'order_24
+      (coe MAlonzo.Code.Agda.Builtin.List.C_'91''93'_16) (coe C_edi_20)
+      (coe
+         MAlonzo.Code.Agda.Builtin.List.C__'8759'__22 (coe C_ebp_22)
+         (coe MAlonzo.Code.Agda.Builtin.List.C_'91''93'_16))

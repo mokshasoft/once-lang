@@ -33,6 +33,8 @@ open import Once.CCC.Machine.SMCore
 open import Once.CCC.Machine.Flat using (module FlatMachine)
 open import Once.LinCore.Core.FlatTypes using (Lit)
 
+open import Once.LinCore.VCode.Compile.Slot using (slot; slot-inj)
+
 module Once.LinCore.VCode.Emit.Jump (fmt : TargetNum) {FS : FrameSemantics} where
 
 import Once.LinCore.VCode.Compile.Emit
@@ -82,14 +84,14 @@ module JumpStep (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : 
     t≢f : true ≡ false → ⊥
     t≢f ()
 
-    loc-is : ∀ n b → (col n <ᵇ k) ≡ b → locN n ≡ (if b then col n else k + suc (B + col n))
-    loc-is n b e = cong (λ z → if z then col n else k + suc (B + col n)) e
+    loc-is : ∀ n b → (col n <ᵇ k) ≡ b → locN n ≡ (if b then col n else k + slot k B (col n))
+    loc-is n b e = cong (λ z → if z then col n else k + slot k B (col n)) e
 
     -- a register's colour is below `k`, a slot's location past it
-    reg-slot : ∀ x y → (x <ᵇ k) ≡ true → x ≡ k + suc (B + y) → ⊥
+    reg-slot : ∀ x y → (x <ᵇ k) ≡ true → x ≡ k + slot k B y → ⊥
     reg-slot x y lt eq =
       Data.Nat.Properties.<⇒≱ (Data.Nat.Properties.<ᵇ⇒< x k (subst Data.Bool.T (sym lt) tt))
-        (subst (k Data.Nat.≤_) (sym eq) (Data.Nat.Properties.m≤m+n k (suc (B + y))))
+        (subst (k Data.Nat.≤_) (sym eq) (Data.Nat.Properties.m≤m+n k (slot k B y)))
 
   same-col : ∀ a p → same a p ≡ true → col a ≡ col p
   same-col a p q = go (col a <ᵇ k) (col p <ᵇ k) refl refl
@@ -99,10 +101,9 @@ module JumpStep (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : 
       go : ∀ x y → (col a <ᵇ k) ≡ x → (col p <ᵇ k) ≡ y → col a ≡ col p
       go true  true  ea ep = trans (sym (loc-is a true ea)) (trans eq (loc-is p true ep))
       go false false ea ep =
-        Data.Nat.Properties.+-cancelˡ-≡ B (col a) (col p)
-          (Data.Nat.Properties.suc-injective
-            (Data.Nat.Properties.+-cancelˡ-≡ k (suc (B + col a)) (suc (B + col p))
-              (trans (sym (loc-is a false ea)) (trans eq (loc-is p false ep)))))
+        slot-inj k B ea ep
+          (Data.Nat.Properties.+-cancelˡ-≡ k (slot k B (col a)) (slot k B (col p))
+            (trans (sym (loc-is a false ea)) (trans eq (loc-is p false ep))))
       go true  false ea ep = ⊥-elim (reg-slot (col a) (col p) ea (trans (sym (loc-is a true ea)) (trans eq (loc-is p false ep))))
       go false true  ea ep = ⊥-elim (reg-slot (col p) (col a) ep (trans (sym (loc-is p true ep)) (trans (sym eq) (loc-is a false ea))))
 
@@ -360,7 +361,7 @@ module JointJmp (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ �
                 (k : ℕ) (ro : RegOps) (B : ℕ) (owner : EntryId) (fb : ℕ) (col : ℕ → ℕ) (us : List ℕ) (LI Pm ps : ℕ → List ℕ) (nb : ℕ)
                 (image : AbstractTrace) (FR : ℕ)
                 (gpfit : ∀ n → (col n <ᵇ k) ≡ true → (col n <ᵇ FrameSemantics.fs-gp FS) ≡ true)
-                (slfit : ∀ n → (col n <ᵇ k) ≡ false → (suc (B + col n) <ᵇ FR) ≡ true)
+                (slfit : ∀ n → (col n <ᵇ k) ≡ false → (slot k B (col n) <ᵇ FR) ≡ true)
                 (bufit : ∀ j′ → j′ < suc B → (j′ <ᵇ FR) ≡ true) where
   open Step {FS} {ℕ} Data.Nat._≟_ ldConst using (Mem; module Mem; Env; gets; sets)
   open Machine {FS} {ℕ} Data.Nat._≟_ ldConst fr using (VState; vstate; stepS; blockAt; jumpS; faultS)

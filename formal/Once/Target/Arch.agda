@@ -43,6 +43,10 @@ open import Once.Spec.Numerics using (TargetNum; mkTargetNum; module TargetNum)
 open import Once.Spec.Float.Dyadic using (FloatFormat; binary32; binary64)
 import Once.Spec.Word as OnceWord
 import Once.Word as OnceWordL
+import Once.Target.GpOrder
+import Once.Target.X86-64.PhysReg
+import Once.Target.X86-32.PhysReg
+import Once.Target.RiscV64.PhysReg
 
 -- The target's numeric facts are `Spec.Numerics.TargetNum`; each `Arch` gives one.
 open TargetNum
@@ -96,11 +100,11 @@ arch-numerics x86-32  = mkTargetNum 32 binary32 (s≤s z≤n)
 arch-numerics riscv64 = mkTargetNum 64 binary64 (s≤s z≤n)
 
 -- ★ D534: the arch's general-purpose registers the register lowering may use (each arch's
--- `FrameInstantiation.fs-gp`: x86-64 r13/r14/rbx/rbp, not rdx, which division uses; D636 x86-32 edi/ebp; D637 riscv64 s3/s4)
+-- `FrameInstantiation.fs-gp`): the length of its allocation order, `PhysReg.gp-order` (plan 0.166 D791)
 arch-gp : Arch → ℕ
-arch-gp x86-64  = 4
-arch-gp x86-32  = 2
-arch-gp riscv64 = 2
+arch-gp x86-64  = Once.Target.GpOrder.size Once.Target.X86-64.PhysReg.gp-order
+arch-gp x86-32  = Once.Target.GpOrder.size Once.Target.X86-32.PhysReg.gp-order
+arch-gp riscv64 = Once.Target.GpOrder.size Once.Target.RiscV64.PhysReg.gp-order
 
 -- | Derived, so existing callers are unchanged.
 arch-int-bits : Arch → ℕ

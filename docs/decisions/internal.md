@@ -67,6 +67,12 @@ decision-log entry updates the rule it changes here, in the same commit.
 - **The build is the register lowering (`--vcode`)**, the one path the apex covers: the driver's checked settings
   are `--vcode`'s, and the slot lowering is built only by `--slot`, outside the proof, until plan 0.159 T5
   deletes it. (D775 ← D770, D524)
+- **Arguments and results in registers**: a call whose arguments fit in the arch's allocatable registers passes
+  them in `Gp 0…`, a return whose results fit returns them there, each by its own count; the moves are the checked
+  parallel move, the caller's buffer the fallback. The buffer's address is passed only when the arguments or the
+  results do not fit, and a function keeps it only when its largest return does not fit. (D779 ← D778, D777)
+- **`--unchecked`** drops the room checks from the default build's file: outside the proof, for comparison and
+  trusted inputs; the CLI warns. (D780 ← D489)
 - **Named definitions compile to direct calls** (`once_f(a)`); a closure is
   built only where a function is used as data. (D064)
 - **Closure convention**: a closure is `[env, code-addr]`; a call loads it into

@@ -20,6 +20,7 @@ import qualified Data.Text
 import qualified MAlonzo.Code.Agda.Builtin.List
 import qualified MAlonzo.Code.Agda.Builtin.String
 import qualified MAlonzo.Code.Data.List.Relation.Unary.All
+import qualified MAlonzo.Code.Once.Target.GpOrder
 import qualified MAlonzo.Code.Once.Target.RegConvention
 
 -- Once.Target.RiscV64.PhysReg.Reg
@@ -107,3 +108,31 @@ d_convention_58
             (coe
                MAlonzo.Code.Data.List.Relation.Unary.All.C__'8759'__60 erased
                (coe MAlonzo.Code.Data.List.Relation.Unary.All.C_'91''93'_50))))
+-- Once.Target.RiscV64.PhysReg.gp-order
+d_gp'45'order_60 :: MAlonzo.Code.Once.Target.GpOrder.T_GpOrder_8
+d_gp'45'order_60
+  = coe
+      MAlonzo.Code.Once.Target.GpOrder.C_gp'45'order_24
+      (coe
+         MAlonzo.Code.Agda.Builtin.List.C__'8759'__22 (coe C_a3_24)
+         (coe
+            MAlonzo.Code.Agda.Builtin.List.C__'8759'__22 (coe C_a4_26)
+            (coe
+               MAlonzo.Code.Agda.Builtin.List.C__'8759'__22 (coe C_a5_28)
+               (coe
+                  MAlonzo.Code.Agda.Builtin.List.C__'8759'__22 (coe C_a1_20)
+                  (coe
+                     MAlonzo.Code.Agda.Builtin.List.C__'8759'__22 (coe C_a2_22)
+                     (coe
+                        MAlonzo.Code.Agda.Builtin.List.C__'8759'__22 (coe C_a6_30)
+                        (coe
+                           MAlonzo.Code.Agda.Builtin.List.C__'8759'__22 (coe C_a7_32)
+                           (coe
+                              MAlonzo.Code.Agda.Builtin.List.C__'8759'__22 (coe C_t4_50)
+                              (coe MAlonzo.Code.Agda.Builtin.List.C_'91''93'_16)))))))))
+      (coe C_s3_38)
+      (coe
+         MAlonzo.Code.Agda.Builtin.List.C__'8759'__22 (coe C_s4_40)
+         (coe
+            MAlonzo.Code.Agda.Builtin.List.C__'8759'__22 (coe C_fp_16)
+            (coe MAlonzo.Code.Agda.Builtin.List.C_'91''93'_16)))

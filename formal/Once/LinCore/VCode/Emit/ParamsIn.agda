@@ -39,6 +39,8 @@ open import Once.CCC.Machine.Flat using (module FlatMachine)
 open import Once.CCC.Machine.Locations using (AtStack; AtDynamic)
 open import Once.LinCore.Core.FlatTypes using (Lit)
 
+open import Once.LinCore.VCode.Compile.Slot using (slot; slot-past)
+
 module Once.LinCore.VCode.Emit.ParamsIn (fmt : TargetNum) {FS : FrameSemantics} where
 
 open import Once.LinCore.VCode.Syntax fmt using (module Step)
@@ -101,7 +103,7 @@ module EnterStep (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro :
       rg = LocState.regs s₀
       al = falloc fs
       cn = col n
-      jn = suc (B + cn)
+      jn = slot k B cn
       open At m fs R h n x using (postGp; postSl)
       rx′ : readLoc s₀ (AtStack f (j + 0)) ≡ just x
       rx′ = subst (λ q → readLoc s₀ (AtStack f q) ≡ just x) (sym (Data.Nat.Properties.+-identityʳ j)) rx
@@ -185,7 +187,7 @@ module EnterStep (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro :
     paramsIn-all j (n ∷ ns) = ++⁺ (go (col n <ᵇ k)) (paramsIn-all (suc j) ns)
       where
         go : ∀ b → All Q (if b then instr-load (s-word (p-at Input1 j)) (Gp (col n)) ∷ []
-                          else instr-load (s-word (p-at Input1 j)) Output ∷ instr-store Output (p-slot (suc (B + col n))) ∷ [])
+                          else instr-load (s-word (p-at Input1 j)) Output ∷ instr-store Output (p-slot (slot k B (col n))) ∷ [])
         go true  = q-ld _ _ ∷ []
         go false = q-ld _ _ ∷ q-st _ _ ∷ []
 
@@ -194,7 +196,7 @@ module EnterStep (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro :
   paramsIn-free j (n ∷ ns) = ++⁺ (go (col n <ᵇ k)) (paramsIn-free (suc j) ns)
     where
       go : ∀ b → All Free (if b then instr-load (s-word (p-at Input1 j)) (Gp (col n)) ∷ []
-                           else instr-load (s-word (p-at Input1 j)) Output ∷ instr-store Output (p-slot (suc (B + col n))) ∷ [])
+                           else instr-load (s-word (p-at Input1 j)) Output ∷ instr-store Output (p-slot (slot k B (col n))) ∷ [])
       go true  = (λ _ _ → tt) ∷ []
       go false = (λ _ _ → tt) ∷ (λ _ _ → tt) ∷ []
 
@@ -202,10 +204,10 @@ module EnterStep (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro :
   paramsIn-freeB j []       = []
   paramsIn-freeB j (n ∷ ns) = ++⁺ (go (col n <ᵇ k)) (paramsIn-freeB (suc j) ns)
     where
-      ne-B : ¬ suc (B + col n) ≡ B
-      ne-B e = Data.Nat.Properties.<-irrefl (sym e) (Data.Nat.s≤s (Data.Nat.Properties.m≤m+n B (col n)))
+      ne-B : ¬ slot k B (col n) ≡ B
+      ne-B e = slot-past k B (col n) (Data.Nat.Properties.n<1+n B) (sym e)
       go : ∀ b → All (FreeB B) (if b then instr-load (s-word (p-at Input1 j)) (Gp (col n)) ∷ []
-                                else instr-load (s-word (p-at Input1 j)) Output ∷ instr-store Output (p-slot (suc (B + col n))) ∷ [])
+                                else instr-load (s-word (p-at Input1 j)) Output ∷ instr-store Output (p-slot (slot k B (col n))) ∷ [])
       go true  = (λ _ _ → tt) ∷ []
       go false = (λ _ _ → tt) ∷ (λ _ _ → ne-B) ∷ []
 
@@ -219,7 +221,7 @@ module ToBufFrames (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro
   toBuf-free j (n ∷ ns) = ++⁺ (go (col n <ᵇ k)) (toBuf-free (suc j) ns)
     where
       go : ∀ b → All Free (if b then instr-store (Gp (col n)) (p-slot j) ∷ []
-                           else instr-load (s-word (p-slot (suc (B + col n)))) Output ∷ instr-store Output (p-slot j) ∷ [])
+                           else instr-load (s-word (p-slot (slot k B (col n)))) Output ∷ instr-store Output (p-slot j) ∷ [])
       go true  = (λ _ _ → tt) ∷ []
       go false = (λ _ _ → tt) ∷ (λ _ _ → tt) ∷ []
 
@@ -232,6 +234,6 @@ module ToBufFrames (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro
       ne-B : ¬ j ≡ B
       ne-B e = Data.Nat.Properties.<-irrefl e (Data.Nat.Properties.<-≤-trans (Data.Nat.s≤s (Data.Nat.Properties.m≤m+n j (length ns))) le′)
       go : ∀ b → All (FreeB B) (if b then instr-store (Gp (col n)) (p-slot j) ∷ []
-                                else instr-load (s-word (p-slot (suc (B + col n)))) Output ∷ instr-store Output (p-slot j) ∷ [])
+                                else instr-load (s-word (p-slot (slot k B (col n)))) Output ∷ instr-store Output (p-slot j) ∷ [])
       go true  = (λ _ _ → ne-B) ∷ []
       go false = (λ _ _ → tt) ∷ (λ _ _ → ne-B) ∷ []

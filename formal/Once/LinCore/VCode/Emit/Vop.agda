@@ -38,6 +38,8 @@ open import Once.CCC.Machine.Flat using (module FlatMachine)
 open import Once.LinCore.Core.FlatTypes using (Lit)
 import Once.Spec.Type as ST
 
+open import Once.LinCore.VCode.Compile.Slot using (slot)
+
 module Once.LinCore.VCode.Emit.Vop (fmt : TargetNum) {FS : FrameSemantics} where
 
 open import Once.LinCore.VCode.Syntax fmt using (module Step; module Machine; VFun; VIns; vop; _⨾_)
@@ -47,7 +49,7 @@ open import Once.LinCore.VCode.Emit.Straight {FS} using (runS; runS-++)
 open import Once.LinCore.VCode.Emit.Lit fmt {FS} using (module Rel)
 open import Once.LinCore.VCode.Emit.Op fmt {FS} using (module OpStep; module Kinds)
 open import Once.LinCore.VCode.Emit.Buffer fmt {FS} using (module BufStep)
-open import Once.LinCore.VCode.Emit.Names fmt using (module Def; module OnWalk; mem-unionˡ)
+open import Once.LinCore.VCode.Emit.Names fmt using (module Def; module OnWalk; mem-unionˡ; mem-minus)
 open import Once.LinCore.VCode.Compile.Alloc fmt using (memN; minusN; module Walk)
 open import Once.LinCore.VCode.Emit.Joint fmt {FS} using (module Joint)
 open import Once.LinCore.VCode.Emit.Straight {FS} using (Straight; st-load; st-store; st-sigop)
@@ -309,7 +311,7 @@ module JointVop (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ �
                 (k : ℕ) (ro : RegOps) (B : ℕ) (owner : EntryId) (fb : ℕ) (col : ℕ → ℕ) (us : List ℕ) (LI Pm ps : ℕ → List ℕ) (nb : ℕ)
                 (image : AbstractTrace) (FR : ℕ)
                 (gpfit : ∀ n → (col n <ᵇ k) ≡ true → (col n <ᵇ FrameSemantics.fs-gp FS) ≡ true)
-                (slfit : ∀ n → (col n <ᵇ k) ≡ false → (suc (B + col n) <ᵇ FR) ≡ true)
+                (slfit : ∀ n → (col n <ᵇ k) ≡ false → (slot k B (col n) <ᵇ FR) ≡ true)
                 (bufit : ∀ j′ → j′ < suc B → (j′ <ᵇ FR) ≡ true) where
   open Step {FS} {ℕ} Data.Nat._≟_ ldConst using (Mem; Env; gets)
   open Machine {FS} {ℕ} Data.Nat._≟_ ldConst fr using (VState; vstate; stepS)
@@ -317,7 +319,11 @@ module JointVop (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ �
     using (Run; module Run; fits; steps-core; DefsFacts; straight-flat; step-eq; vm-runs; Ends)
   open VopStep ldConst k ro B owner fb col us using (ArgOK; AnsOK; AnsEx; vop-step; vop-env; vop-dn; vop-hns)
   module VV = Step {FS} {ℕ} Data.Nat._≟_ ldConst
-  open OpStep ldConst k ro B owner fb col us using (Frame; LSQ; toBuf-all; argC-all; ansC-all; outC-all)
+  open OpStep ldConst k ro B owner fb col us using (Frame; LSQ; toBuf-all; argC-all; ansC-all; outC-all; KeptC)
+
+  -- (D788) a name at a colour a buffer SigOp keeps
+  KC : ℕ → Set
+  KC n = KeptC (col n)
   open Once.LinCore.VCode.Compile.Emit.Emit fmt ldConst k ro using (module InFun)
   open InFun owner B fb col us using (insC)
   module E = Once.LinCore.VCode.Compile.Emit.Emit fmt ldConst k ro
@@ -344,28 +350,32 @@ module JointVop (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ �
             → ArgOK (Sig.sA s) (VV.kind (SigOpInfo.baseA (Sig.info s))) as
             → AnsOK (Sig.sB s) (VV.kind (SigOpInfo.conB (Sig.info s))) (length ws) rs
             → AnsEx s ws m
+            -- (plan 0.166, D788) the names live across, in registers, above the block the SigOp clears (`FunP.crossS`)
+            → (∀ n → memN n (minusN (proj₁ (walk c)) rs) ≡ true → KC n)
             → Σ ℕ λ M → Σ (FlatSteps image M fs (runS (insC (vop s as rs)) fs)) λ ch
               → chain-ctrls ch ≡ 0 × Ends (stepS VP (vstate frm bl (vop s as rs ⨾ c) e m st)) (runS (insC (vop s as rs)) fs)
-  joint-vop s as rs c frm bl e m st fs {ws} rg g Rn le aok nok ex =
-    steps-core (vop s as rs) rs {λ _ → ⊤} c frm bl e m st fs (runS (insC (vop s as rs)) fs) Rn refl
+  joint-vop s as rs c frm bl e m st fs {ws} rg g Rn le aok nok ex xk =
+    steps-core (vop s as rs) rs {λ _ → ⊤} {KC} c frm bl e m st fs (runS (insC (vop s as rs)) fs) Rn refl
       (λ a → straight-flat (insC (vop s as rs)) fs (λ _ → a) (vop-all LS s as rs rg) (vop-all LK s as rs rg))
-      facts ((λ n o nd _ d md → proj₁ D n o nd d md) , proj₁ (proj₂ D) , proj₂ (proj₂ D)) (step-eq refl (vm-runs Rn))
+      facts ((λ n o nd _ d md → proj₁ D n o nd d md) , proj₁ (proj₂ D) , proj₂ (proj₂ D)) xc (step-eq refl (vm-runs Rn))
     where
+      xc : ∀ n → memN n (proj₁ (walk c)) ≡ true → memN n rs ≡ false → KC n
+      xc n m nd = xk n (mem-minus n (proj₁ (walk c)) rs m nd)
       i = vop s as rs
       D = defs-sep i c rs refl refl (Run.apartC Rn)
       Fr : Frame fs
       Fr = record { fit = fits fs (Run.slots Rn) ; bf = λ j′ lt → subst (λ z → (j′ <ᵇ z) ≡ true) (sym (Run.slots Rn)) (bufit j′ lt) }
       uses : ∀ n → memN n as ≡ true → memN n (proj₁ (walk (i ⨾ c))) ≡ true
       uses n mn = mem-unionˡ n as (minusN (proj₁ (walk c)) rs) mn
-      facts : DefsFacts i rs (λ _ → ⊤) e m fs (runS (insC i) fs)
+      facts : DefsFacts i rs (λ _ → ⊤) KC e m fs (runS (insC i) fs)
       facts = record
         { h-def  = refl
-        ; h-step = λ {Lin} {out} nsE us nm live sep sepD →
+        ; h-step = λ {Lin} {out} nsE us nm live sep sepD kp →
                      proj₁ (vop-step s as rs e m fs {ws} {Lin} {out} rg g (Run.rel Rn) (Run.runs Rn) Fr nsE us le aok nok ex nm
-                              (record { live = live ; sepO = λ n o nd d md → sep n o nd tt d md ; sepD = sepD }))
+                              (record { live = live ; sepO = λ n o nd d md → sep n o nd tt d md ; sepD = sepD ; kept = kp }))
         ; h-env  = vop-env s as rs e m g
         ; h-dn   = λ hv → vop-dn s as rs e m g nok
         ; h-ns   = λ nsE H hv →
                      proj₂ (vop-step s as rs e m fs {ws} {proj₁ (walk (i ⨾ c))} {proj₁ (walk c)} rg g (Run.rel Rn) (Run.runs Rn) Fr nsE uses le aok nok ex
-                              (Run.names Rn) (record { live = defs-live i c rs refl ; sepO = proj₁ D ; sepD = proj₁ (proj₂ D) })) hv
+                              (Run.names Rn) (record { live = defs-live i c rs refl ; sepO = proj₁ D ; sepD = proj₁ (proj₂ D) ; kept = xc })) hv
         ; h-hns  = λ nsE H → vop-hns s as rs e m g H }

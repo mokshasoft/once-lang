@@ -52,7 +52,8 @@ module IntW = OnceWord.Width 64
   using (fromℤ; modulus)
 open import Once.CCC.Target.RiscV64.Syntax
   using (ld; sd; sub; sltu; addi; li; lla; lla-sym; mv; beq; bne; jal; jalr; j; ret; call-sym; bgeu-fwd; local-1; bgeu-fwd2; local-2; label; unimp; Program; slot-size; slots)
-open import Once.Target.RiscV64.PhysReg using (Reg; a0; a1; t0; sp; s2; fp; t1; s1; ra; t2; zero; s3; s4)
+open import Once.Target.RiscV64.PhysReg using (Reg; a0; a1; t0; sp; s2; fp; t1; s1; ra; t2; zero; s3; s4; gp-order)
+import Once.Target.GpOrder
 open import Once.CCC.Target.RiscV64.RegSigop using (rsigop-riscv)
 open import Data.Maybe using (Maybe; just; nothing)
 open import Once.CCC.Label using (once; callee; e-fn)
@@ -202,10 +203,8 @@ start-tail b rsv =
 reg-for : AbstractReg → Reg
 reg-for Input1 = t0
 reg-for Output = a0
--- D637: the allocatable registers, s3 and s4: callee-saved for C, every arith block keeps them
--- (`ArithFrame.block-ccc`), no role, room check or the allocator's code names them
-reg-for (Gp zero)    = s3
-reg-for (Gp (suc _)) = s4
+-- Plan 0.166 step 5 (D791): `Gp i` is the i-th of the arch's allocation order (`PhysReg.gp-order`)
+reg-for (Gp i) = Once.Target.GpOrder.at gp-order i
 
 -- plan 0.111 S2.1 (D769): the moves into the convention's registers before an
 -- external call: the destination (`a1`, from Output's `a0`) when the answer is

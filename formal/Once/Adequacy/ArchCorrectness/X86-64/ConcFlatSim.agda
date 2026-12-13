@@ -27,6 +27,8 @@ open import Once.CCC.Label using (once)
 open import Once.CCC.Target.X86-64.Syntax using
   (slot-size; slots; reg; imm; mem; base+disp; mov; lea; add; sub; sbb; imul; cmp; test; jmp; je; jne; call; call-sym; ret; push; pop; nop; ud2; syscall; label; call-l; jbe-fwd; local-1; jbe-fwd2; local-2)
 open import Once.Target.X86-64.PhysReg using (Reg; rsp; rdi; rax; rsi)
+import Once.Target.GpOrder
+import Once.Target.X86-64.PhysReg
 open import Data.Nat using (ℕ; zero; suc; _+_; _<_; _≤_; _≡ᵇ_)
 open import Relation.Binary.PropositionalEquality.Core using (_≡_)
 -- …and the pieces the RESOURCE parameter's type needs. Imported UNAPPLIED, so
@@ -83,7 +85,9 @@ module Once.Adequacy.ArchCorrectness.X86-64.ConcFlatSim (o : CanonicalName)
   (fmt-eq : FrameSemantics.float-format FS ≡ binary64)
   -- …and its register count (plan 0.159 R4, D530): `fs-gp FS` is the `gp-k` of this
   -- target's roles, so every register the flat machine admits is one it has
-  (gp-eq : FrameSemantics.fs-gp FS ≡ 4)
+  (gp-eq : FrameSemantics.fs-gp FS ≡ Once.Target.GpOrder.size Once.Target.X86-64.PhysReg.gp-order)
+  -- …and its caller-saved block (plan 0.166 step 5, D791): a buffer SigOp may write the order's block
+  (sclob-eq : FrameSemantics.fs-sclob FS ≡ Once.Target.GpOrder.sclob Once.Target.X86-64.PhysReg.gp-order)
   -- D643: the frame semantics computes inline the SigOps this arch does (`refl` at x86-64's)
   (rsig-eq : ∀ {A B} (si : Once.SigOp.Info.SigOpInfo A B)
            → FrameSemantics.fs-rsig FS si ≡ Once.Arith.Machine.TwoAddr.TwoAddr.inline? Once.CCC.Target.X86-64.RegSigop.arch si)
@@ -194,7 +198,7 @@ open import Once.Adequacy.CPU.X86-64.ABIMachine using (machine)
 open import Once.Target.X86-64.ABI using (sysv-x86-64)
 open import Once.Adequacy.CPU.Callees using (module ImplCallees)
 open import Once.Adequacy.ArchCorrectness.FlatCore.ExternalMeant FS machine sysv-x86-64 (arch-numerics x86-64) using (Meant)
-module XC = XCall o FS word-eq fmt-eq align-eq in-stack using (pre-at; external-call; external-held)
+module XC = XCall o FS word-eq fmt-eq align-eq in-stack sclob-eq using (pre-at; external-call; external-held)
 import Once.Adequacy.ArchCorrectness.FlatCore.ExternalCodomain as Codomain
 import Once.Spec.Signature as S
 open import Once.Adequacy.CPU.Callees using (callee-at)
@@ -206,7 +210,7 @@ open import Once.Arith.Machine.Compile using (compile-abs; required-scratch; nor
 open import Once.Arith.Machine.IR using (mk-block)
 open import Once.Arith.Type using (NInt; NFloat)
 open import Once.CCC.Codegen.StackDepth using (sigop-scratch; sigop-need; call-words)
-open import Once.Adequacy.ArchCorrectness.FlatCore.RegRoles using (role-sp; role-clos; role-heap; role-in1; role-out; role-gp)
+open import Once.Adequacy.ArchCorrectness.FlatCore.RegRoles using (role-sp; role-clos; role-heap; role-in1; role-out; role-gp; outside-block)
 open import Data.Nat.Properties using (*-distribʳ-+; *-comm; +-monoˡ-≤; m≤m+n; m+n≤o⇒n≤o; ≤-trans; +-monoʳ-≤)
 open import Data.Nat using (_*_)
 open import Data.Empty using (⊥-elim)
@@ -771,10 +775,9 @@ private
             → ArithRun s (dispatch-arith val-x86-64 blk n s) W v
   frame-run s n blk W v ok fits rm out = record
     { ar-out  = out
-    ; ar-role = λ { role-sp _ → Sub.sub-rsp ; role-clos _ → Sub.sub-r12 ; role-heap _ → Sub.sub-r15
-                  ; role-in1 _ → Sub.sub-rdi ; role-out ne → ⊥-elim (ne refl)
-                  ; (role-gp zero) _ → Sub.sub-r13 ; (role-gp (suc zero)) _ → Sub.sub-r14
-                  ; (role-gp (suc (suc zero))) _ → Sub.sub-rbx ; (role-gp (suc (suc (suc _)))) _ → Sub.sub-rbp }
+    ; ar-role = λ { role-sp _ _ → Sub.sub-rsp ; role-clos _ _ → Sub.sub-r12 ; role-heap _ _ → Sub.sub-r15
+                  ; role-in1 _ _ → Sub.sub-rdi ; role-out ne _ → ⊥-elim (ne refl)
+                  ; (role-gp i) _ nc → Once.Target.GpOrder.kept-at Once.Target.X86-64.PhysReg.gp-order Sub.sub-kept i (outside-block sclob-eq i nc) }
     ; ar-mem  = Sub.sub-mem
     ; ar-halt = Sub.sub-halt }
     where module Sub = AF.Sub val-x86-64 n blk s W ok fits rm
@@ -923,7 +926,7 @@ x86-64-supply = record
   ; tag-fits = tag-fits ; lit-fits = lit-fits ; float-fits = float-fits
   ; arith-sigop-contract = arith-sigop-contract
   ; regs-real = λ { Input1 _ → Data.Unit.tt ; Output _ → Data.Unit.tt
-                ; (Gp i) e → Data.Nat.Properties.<ᵇ⇒< i 4 (subst Data.Bool.T (sym (trans (cong (i Data.Nat.<ᵇ_) (sym gp-eq)) e)) Data.Unit.tt) }
+                ; (Gp i) e → Data.Nat.Properties.<ᵇ⇒< i (Once.Target.GpOrder.size Once.Target.X86-64.PhysReg.gp-order) (subst Data.Bool.T (sym (trans (cong (i Data.Nat.<ᵇ_) (sym gp-eq)) e)) Data.Unit.tt) }
   ; external-sigop-contract = external-sigop-contract
   }
 

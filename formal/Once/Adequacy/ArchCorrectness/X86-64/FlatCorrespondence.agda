@@ -33,10 +33,9 @@ module Once.Adequacy.ArchCorrectness.X86-64.FlatCorrespondence
   (word-eq : frame-word FS ≡ slot-size)
   where
 
-open import Data.Nat.Base using (ℕ; zero; suc; s≤s)
-open import Relation.Binary.PropositionalEquality.Core using (refl; trans)
+open import Data.Nat.Base using (ℕ; zero; suc)
+open import Relation.Binary.PropositionalEquality.Core using (refl; trans; sym; subst)
 open import Relation.Nullary.Negation.Core using (¬_)
-open import Data.Empty using (⊥-elim)
 
 import Once.CCC.Target.X86-64.Semantics as X
 -- NOT `writeMem`: the core defines it (same definition, no register file in
@@ -45,8 +44,8 @@ open X using (mkstate) renaming (writeReg to xwriteReg)
 open X.State using (memory) renaming (regs to xregs; halted to xhalted)
 open import Once.Target.X86-64.PhysReg using (Reg; r11)
 open import Once.Adequacy.ArchCorrectness.X86-64.RegRoles using (x86-64-roles)
-open import Once.Adequacy.ArchCorrectness.FlatCore.RegRoles
-  using (RegRoles; Role; role-sp; role-clos; role-heap; role-out; role-in1; role-gp; role-of)
+import Once.Adequacy.ArchCorrectness.X86-64.RegFacts as XF
+open import Once.Adequacy.ArchCorrectness.FlatCore.RegRoles using (RegRoles; Role; role-of)
 open import Once.CCC.Machine.SMCore using (AbstractReg; Output; Input1; Gp)
 open import Once.CCC.Target.X86-64.AbstractToX86 using (reg-for)
 open RegRoles x86-64-roles using (reg-of; Realised)
@@ -67,32 +66,21 @@ open SetsRole using (at-role; off-role)
 -- flags; every role's register, memory and the halt flag are as they were.
 keeps-r11-x86 : ∀ (s : X.State) (v : Word) (fl : X.Flags) (p : ℕ)
   → KeepsRoles s (mkstate (xwriteReg (xregs s) r11 v) (memory s) fl p (xhalted s))
-keeps-r11-x86 s v fl p = record { kr-role = kr ; kr-mem = refl ; kr-halt = refl }
-  where
-    kr : ∀ ρ → {Realised ρ} → X.readReg (xwriteReg (xregs s) r11 v) (reg-of ρ) ≡ rreg s (reg-of ρ)
-    kr role-sp      = refl
-    kr role-clos    = refl
-    kr role-heap    = refl
-    kr role-out     = refl
-    kr role-in1     = refl
-    kr (role-gp zero)    = refl
-    kr (role-gp (suc zero)) = refl
-    kr (role-gp (suc (suc zero))) = refl
-    kr (role-gp (suc (suc (suc _)))) = refl
+keeps-r11-x86 s v fl p = record
+  { kr-role = λ ρ {re} → XF.O.keep-other r11 XF.no-r11 ρ re (xregs s) v ; kr-mem = refl ; kr-halt = refl }
 
 ------------------------------------------------------------------------
 -- x86-64 REALISES `SetsRole`: the state that writes one role's register and
 -- leaves memory, the halt flag and the other four roles alone.
 --
--- THE 25 CLAUSES ARE THE POINT, not an accident. While the post-state was a
--- concrete `mkstate` literal, "writing rax leaves rdi alone" was free —
--- `readReg (writeReg rf rax v) rdi` reduces because `rax` and `rdi` are
--- distinct constructors of a record's fields. Making the post-state abstract
--- is exactly what withdraws that, so the evidence has to be produced
--- somewhere, and here is where it belongs: next to the register file, in the
--- arch layer, written once. Same shape as `FlatComposition.skip-law` — an ISA
--- fact that cannot be generalised away, only relocated out of the
--- correspondence.
+-- While the post-state was a concrete `mkstate` literal, "writing rax leaves
+-- rdi alone" was free — `readReg (writeReg rf rax v) rdi` reduces because
+-- `rax` and `rdi` are distinct constructors of a record's fields. Making the
+-- post-state abstract withdrew that, so the evidence is produced here, next
+-- to the register file. Plan 0.166 step 5 A (design §10 A): not by listing
+-- role pairs (quadratic in the roles) but from `RegFacts` — `write-hit`, and
+-- `off` out of `write-miss` and the realised roles' computed distinctness —
+-- so the proof does not depend on how many `Gp` the arch realises.
 ------------------------------------------------------------------------
 -- FLAGS-PARAMETRIC, and that is the point rather than an inconvenience: `add
 -- r14, 1` really does set flags, so a realiser that fixed `flags s` would only
@@ -101,114 +89,15 @@ keeps-r11-x86 s v fl p = record { kr-role = kr ; kr-mem = refl ; kr-halt = refl 
 sets-role-x86 : ∀ (s : X.State) (ρ : Role) (v : Word) (fl : X.Flags) (p : ℕ) → {Realised ρ}
   → SetsRole s (mkstate (xwriteReg (xregs s) (reg-of ρ) v) (memory s) fl p (xhalted s)) ρ v
 sets-role-x86 s ρ v fl p {re} = record
-  { at-role = at ρ ; off-role = off ρ re ; keeps-mem = refl ; keeps-halt = refl }
-  where
-    at : ∀ ρ₀ → X.readReg (xwriteReg (xregs s) (reg-of ρ₀) v) (reg-of ρ₀) ≡ v
-    at role-sp = refl
-    at role-clos = refl
-    at role-heap = refl
-    at role-out = refl
-    at role-in1 = refl
-    at (role-gp zero)    = refl
-    at (role-gp (suc zero)) = refl
-    at (role-gp (suc (suc zero))) = refl
-    at (role-gp (suc (suc (suc _)))) = refl
-
-    off : ∀ ρ₀ → Realised ρ₀ → ∀ ρ' → {Realised ρ'} → ¬ (ρ' ≡ ρ₀)
-        → X.readReg (xwriteReg (xregs s) (reg-of ρ₀) v) (reg-of ρ')
-          ≡ rreg s (reg-of ρ')
-    off role-sp _      role-sp      ne = ⊥-elim (ne refl)
-    off role-sp _      role-clos    _  = refl
-    off role-sp _      role-heap    _  = refl
-    off role-sp _      role-out     _  = refl
-    off role-sp _      role-in1     _  = refl
-    off role-clos _    role-sp      _  = refl
-    off role-clos _    role-clos    ne = ⊥-elim (ne refl)
-    off role-clos _    role-heap    _  = refl
-    off role-clos _    role-out     _  = refl
-    off role-clos _    role-in1     _  = refl
-    off role-heap _    role-sp      _  = refl
-    off role-heap _    role-clos    _  = refl
-    off role-heap _    role-heap    ne = ⊥-elim (ne refl)
-    off role-heap _    role-out     _  = refl
-    off role-heap _    role-in1     _  = refl
-    off role-out _     role-sp      _  = refl
-    off role-out _     role-clos    _  = refl
-    off role-out _     role-heap    _  = refl
-    off role-out _     role-out     ne = ⊥-elim (ne refl)
-    off role-out _     role-in1     _  = refl
-    off role-in1 _     role-sp      _  = refl
-    off role-in1 _     role-clos    _  = refl
-    off role-in1 _     role-heap    _  = refl
-    off role-in1 _     role-out     _  = refl
-    off role-in1 _     role-in1     ne = ⊥-elim (ne refl)
-    off role-sp _ (role-gp zero) _ = refl
-    off (role-gp zero) _ role-sp _ = refl
-    off role-sp _ (role-gp (suc zero)) _ = refl
-    off (role-gp (suc zero)) _ role-sp _ = refl
-    off role-sp _ (role-gp (suc (suc zero))) _ = refl
-    off (role-gp (suc (suc zero))) _ role-sp _ = refl
-    off role-sp _ (role-gp (suc (suc (suc _)))) _ = refl
-    off (role-gp (suc (suc (suc zero)))) _ role-sp _ = refl
-    off role-clos _ (role-gp zero) _ = refl
-    off (role-gp zero) _ role-clos _ = refl
-    off role-clos _ (role-gp (suc zero)) _ = refl
-    off (role-gp (suc zero)) _ role-clos _ = refl
-    off role-clos _ (role-gp (suc (suc zero))) _ = refl
-    off (role-gp (suc (suc zero))) _ role-clos _ = refl
-    off role-clos _ (role-gp (suc (suc (suc _)))) _ = refl
-    off (role-gp (suc (suc (suc zero)))) _ role-clos _ = refl
-    off role-heap _ (role-gp zero) _ = refl
-    off (role-gp zero) _ role-heap _ = refl
-    off role-heap _ (role-gp (suc zero)) _ = refl
-    off (role-gp (suc zero)) _ role-heap _ = refl
-    off role-heap _ (role-gp (suc (suc zero))) _ = refl
-    off (role-gp (suc (suc zero))) _ role-heap _ = refl
-    off role-heap _ (role-gp (suc (suc (suc _)))) _ = refl
-    off (role-gp (suc (suc (suc zero)))) _ role-heap _ = refl
-    off role-out _ (role-gp zero) _ = refl
-    off (role-gp zero) _ role-out _ = refl
-    off role-out _ (role-gp (suc zero)) _ = refl
-    off (role-gp (suc zero)) _ role-out _ = refl
-    off role-out _ (role-gp (suc (suc zero))) _ = refl
-    off (role-gp (suc (suc zero))) _ role-out _ = refl
-    off role-out _ (role-gp (suc (suc (suc _)))) _ = refl
-    off (role-gp (suc (suc (suc zero)))) _ role-out _ = refl
-    off role-in1 _ (role-gp zero) _ = refl
-    off (role-gp zero) _ role-in1 _ = refl
-    off role-in1 _ (role-gp (suc zero)) _ = refl
-    off (role-gp (suc zero)) _ role-in1 _ = refl
-    off role-in1 _ (role-gp (suc (suc zero))) _ = refl
-    off (role-gp (suc (suc zero))) _ role-in1 _ = refl
-    off role-in1 _ (role-gp (suc (suc (suc _)))) _ = refl
-    off (role-gp (suc (suc (suc zero)))) _ role-in1 _ = refl
-    off (role-gp zero) _ (role-gp zero) ne = ⊥-elim (ne refl)
-    off (role-gp zero) _ (role-gp (suc zero)) _ = refl
-    off (role-gp zero) _ (role-gp (suc (suc zero))) _ = refl
-    off (role-gp zero) _ (role-gp (suc (suc (suc zero)))) _ = refl
-    off (role-gp zero) _ (role-gp (suc (suc (suc (suc _))))) {s≤s (s≤s (s≤s (s≤s ())))} _
-    off (role-gp (suc zero)) _ (role-gp zero) _ = refl
-    off (role-gp (suc zero)) _ (role-gp (suc zero)) ne = ⊥-elim (ne refl)
-    off (role-gp (suc zero)) _ (role-gp (suc (suc zero))) _ = refl
-    off (role-gp (suc zero)) _ (role-gp (suc (suc (suc zero)))) _ = refl
-    off (role-gp (suc zero)) _ (role-gp (suc (suc (suc (suc _))))) {s≤s (s≤s (s≤s (s≤s ())))} _
-    off (role-gp (suc (suc zero))) _ (role-gp zero) _ = refl
-    off (role-gp (suc (suc zero))) _ (role-gp (suc zero)) _ = refl
-    off (role-gp (suc (suc zero))) _ (role-gp (suc (suc zero))) ne = ⊥-elim (ne refl)
-    off (role-gp (suc (suc zero))) _ (role-gp (suc (suc (suc zero)))) _ = refl
-    off (role-gp (suc (suc zero))) _ (role-gp (suc (suc (suc (suc _))))) {s≤s (s≤s (s≤s (s≤s ())))} _
-    off (role-gp (suc (suc (suc zero)))) _ (role-gp zero) _ = refl
-    off (role-gp (suc (suc (suc zero)))) _ (role-gp (suc zero)) _ = refl
-    off (role-gp (suc (suc (suc zero)))) _ (role-gp (suc (suc zero))) _ = refl
-    off (role-gp (suc (suc (suc zero)))) _ (role-gp (suc (suc (suc zero)))) ne = ⊥-elim (ne refl)
-    off (role-gp (suc (suc (suc zero)))) _ (role-gp (suc (suc (suc (suc _))))) {s≤s (s≤s (s≤s (s≤s ())))} _
-    off (role-gp (suc (suc (suc (suc _))))) (s≤s (s≤s (s≤s (s≤s ())))) _ _
+  { at-role    = XF.F.write-hit (xregs s) (reg-of ρ) v refl
+  ; off-role   = λ ρ′ {re′} ne → XF.O.off ρ ρ′ re re′ ne (xregs s) v
+  ; keeps-mem  = refl
+  ; keeps-halt = refl }
 
 
 -- …and x86-64 realises `SetsMem` the same way, out of `writeMem`'s two
--- equations. Only two clauses here rather than 25: a memory write is indexed
--- by an ADDRESS, and addresses already have a decidable equality — it is
--- registers, a five-way enum with no `≟`, that needed the enumeration.
+-- equations: a memory write is indexed by an ADDRESS, and addresses have a
+-- decidable equality (registers get theirs through `RegFacts.regIx`).
 sets-mem-x86 : ∀ (s : X.State) (a : ℕ) (v : Word) (fl : X.Flags) (p : ℕ)
   → SetsMem s (mkstate (xregs s) (writeMem (memory s) a v) fl p (xhalted s)) a v
 sets-mem-x86 s a v fl p = record
@@ -225,24 +114,17 @@ sets-mem-x86 s a v fl p = record
 reg-for-areg : ∀ r → reg-for r ≡ RegRoles.areg x86-64-roles r
 reg-for-areg Output = refl
 reg-for-areg Input1 = refl
-reg-for-areg (Gp zero)    = refl
-reg-for-areg (Gp (suc zero)) = refl
-reg-for-areg (Gp (suc (suc zero))) = refl
-reg-for-areg (Gp (suc (suc (suc _)))) = refl
+reg-for-areg (Gp _) = refl
 
 sets-role-at : ∀ (s : X.State) (r : AbstractReg) (v : Word) (fl : X.Flags) (p : ℕ) → {Realised (role-of r)}
   → SetsRole s (mkstate (xwriteReg (xregs s) (reg-for r) v) (memory s) fl p (xhalted s)) (role-of r) v
-sets-role-at s Output v fl p = sets-role-x86 s role-out v fl p
-sets-role-at s Input1 v fl p = sets-role-x86 s role-in1 v fl p
-sets-role-at s (Gp zero) v fl p {re} = sets-role-x86 s (role-gp zero) v fl p {re}
-sets-role-at s (Gp (suc zero)) v fl p {re} = sets-role-x86 s (role-gp (suc zero)) v fl p {re}
-sets-role-at s (Gp (suc (suc zero))) v fl p {re} = sets-role-x86 s (role-gp (suc (suc zero))) v fl p {re}
-sets-role-at s (Gp (suc (suc (suc i)))) v fl p {re} = sets-role-x86 s (role-gp (suc (suc (suc i)))) v fl p {re}
+sets-role-at s r v fl p {re} =
+  subst (λ x → SetsRole s (mkstate (xwriteReg (xregs s) x v) (memory s) fl p (xhalted s)) (role-of r) v)
+        (sym (reg-for-areg r)) (sets-role-x86 s (role-of r) v fl p {re})
 
 
 -- The two combined shapes, realised the same way. `off-roles` reuses
--- `sets-role-x86`'s enumeration twice rather than repeating 25 clauses: a
--- double register write is two single writes, and the state it lands in is the
+-- `sets-role-x86` twice: a double register write is two single writes, and the state it lands in is the
 -- one the inner write's realiser already describes.
 sets-role-mem-x86 : ∀ (s : X.State) (ρ : Role) (v : Word) (a : ℕ) (mv : Word) (fl : X.Flags) (p : ℕ) → {Realised ρ}
   → SetsRoleMem s (mkstate (xwriteReg (xregs s) (reg-of ρ) v)

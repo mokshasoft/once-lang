@@ -6,7 +6,7 @@ import System.Exit (exitFailure)
 import qualified Data.Text.IO as TIO
 
 import Data.List (isPrefixOf, stripPrefix)
-import Once.CLI (run, Command (..), BuildOptions (..), CheckOptions (..), StageOptions (..), OutputMode (..), Target (..), InterpType (..), FmtOptions (..), FmtMode (..), parseTarget, hostTarget, parseInterpType)
+import Once.CLI (run, Command (..), BuildOptions (..), CheckOptions (..), StatsOptions (..), StageOptions (..), OutputMode (..), Target (..), InterpType (..), FmtOptions (..), FmtMode (..), parseTarget, hostTarget, parseInterpType)
 
 main :: IO ()
 main = do
@@ -23,7 +23,7 @@ parseArgs ("parse"      : rest) = Parse      <$> parseStageOpts rest
 parseArgs ("elaborate"  : rest) = Elaborate  <$> parseStageOpts rest
 parseArgs ("optimize"   : rest) = Optimize   <$> parseStageOpts rest
 parseArgs ("fmt"        : rest) = parseFmt rest
-parseArgs ("stats"      : rest) = Stats      <$> parseStageOpts rest
+parseArgs ("stats"      : rest) = parseStats rest
 parseArgs _                     = Nothing
 
 -- | `check [--target ARCH] [-o FILE] FILE`: the warnings are the target's
@@ -36,6 +36,15 @@ parseCheck = go False hostTarget []
     go r t acc (x : rest)              = go r t (acc ++ [x]) rest
     go r t acc []                      = parseStageArgs acc >>= \(i, o) ->
       Just $ Check CheckOptions { checkInput = i, checkOutput = o, checkTarget = t, checkRequireLinear = r }
+
+-- | `stats [--target ARCH] [-o FILE] FILE`: the costs of the image at the target (default: the host's).
+parseStats :: [String] -> Maybe Command
+parseStats = go hostTarget []
+  where
+    go _ acc ("--target" : a : rest) = parseTarget a >>= \t' -> go (Just t') acc rest
+    go t acc (x : rest)              = go t (acc ++ [x]) rest
+    go t acc []                      = parseStageArgs acc >>= \(i, o) ->
+      Just $ Stats StatsOptions { statsInput = i, statsOutput = o, statsTarget = t }
 
 -- | `fmt [--check | --stdout] FILE...` (`--stdout` takes one file).
 parseFmt :: [String] -> Maybe Command
@@ -190,7 +199,7 @@ usage = do
   TIO.putStrLn "  fmt --stdout <file.once>      Print the formatted file"
   TIO.putStrLn ""
   TIO.putStrLn "Measuring ([-o FILE] <file.once>):"
-  TIO.putStrLn "  stats <file.once>             Static costs of the program image (heap sites/cells, frames)"
+  TIO.putStrLn "  stats [--target ARCH] <file.once>  Static costs of the program image at the target (heap sites/cells, frames)"
   TIO.putStrLn ""
   TIO.putStrLn "Full compile:"
   TIO.putStrLn "  build [options] <file.once>   Full compile → assembly, optionally to executable"
@@ -209,7 +218,7 @@ usage = do
   TIO.putStrLn "  --dump-core         Write the program's linear core to OUTPUT.core (debug)"
   TIO.putStrLn "  --report            Write each fold block's decision to OUTPUT.report"
   TIO.putStrLn "  --slot              The old slot lowering: NOT covered by the verification (until it is removed)"
-  TIO.putStrLn "  --unchecked         With --slot: no room checks: running out of memory is NOT detected and the"
+  TIO.putStrLn "  --unchecked         No room checks: running out of memory is NOT detected and the"
   TIO.putStrLn "                      verification does not cover the build (for comparison, trusted inputs)"
   TIO.putStrLn "  --vcode             Accepted for old scripts: the register lowering is the default"
   TIO.putStrLn "  --require-linear    Refuse a program that is not linear (a value with cells copied; D500)"

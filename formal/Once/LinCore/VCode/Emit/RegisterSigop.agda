@@ -44,6 +44,8 @@ open import Once.Type using (fits-in-reg?)
 open import Once.SigOp.Info using (SigOpInfo; module SigOpInfo; effect; Pure; Emits; Halts; Answers)
 open import Once.Res using (stopped; returns)
 
+open import Once.LinCore.VCode.Compile.Slot using (slot)
+
 module Once.LinCore.VCode.Emit.RegisterSigop (fmt : TargetNum) {FS : FrameSemantics} where
 
 open import Once.LinCore.VCode.Syntax fmt using (module Step; vop)
@@ -308,7 +310,7 @@ module RSigStep (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : 
           ow : inReg a ≡ true → opndWord {FS} (floc fs) (ro-reg (gp a)) ≡ just w
           ow e = let ov = okval (Registers.gp-ok rg ca) (Registers.gp rg ca) w
                                 (subst (λ b → (if b then (if Registers.gp-ok rg ca then just (Registers.gp rg ca) else nothing)
-                                               else readLoc (floc fs) (AtStack (cur (falloc fs)) (suc (B + ca)))) ≡ just w) e ra′) in
+                                               else readLoc (floc fs) (AtStack (cur (falloc fs)) (slot k B ca))) ≡ just w) e ra′) in
                  subst (λ Y → ifRd Y (just (Registers.gp rg ca)) ≡ just w) (sym (∧-t (proj₁ (Fi a) e) (proj₁ ov))) (cong just (proj₂ ov))
           go : ∀ b → inReg a ≡ b
              → LdOK F fs (w ∷ ws) (if b then consR (ro-reg (gp a)) [] (opRegs mf fr as) else opLd mf src fr as)
@@ -348,7 +350,7 @@ module RSigStep (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : 
       rg = LocState.regs s₀
       al = falloc fsL
       cr = col r
-      jr = suc (B + cr)
+      jr = slot k B cr
       x′ = rSigopVal si (effect si) (fits-in-reg? Bt) (decodeM (SigOpInfo.baseA si) (opndWords s₀ ars))
       xe : x′ ≡ v
       xe = cong (λ o → rSigopVal si (effect si) (fits-in-reg? Bt) (decodeM (SigOpInfo.baseA si) o)) wd
@@ -524,7 +526,7 @@ module JointRSig (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ 
                  (k : ℕ) (ro : RegOps) (B : ℕ) (owner : EntryId) (fb : ℕ) (col : ℕ → ℕ) (us : List ℕ) (LI Pm ps : ℕ → List ℕ) (nb : ℕ)
                  (image : AbstractTrace) (FR : ℕ)
                  (gpfit : ∀ n → (col n <ᵇ k) ≡ true → (col n <ᵇ FrameSemantics.fs-gp FS) ≡ true)
-                 (slfit : ∀ n → (col n <ᵇ k) ≡ false → (suc (B + col n) <ᵇ FR) ≡ true) where
+                 (slfit : ∀ n → (col n <ᵇ k) ≡ false → (slot k B (col n) <ᵇ FR) ≡ true) where
   open Step {FS} {ℕ} Data.Nat._≟_ ldConst using (Mem; module Mem; Env; gets; opRun; stepI; set)
   open Machine {FS} {ℕ} Data.Nat._≟_ ldConst fr using (VState; vstate; stepS)
   open Joint ldConst fr VP k ro B owner fb col us LI Pm ps nb image FR gpfit slfit

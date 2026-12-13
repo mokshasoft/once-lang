@@ -94,7 +94,7 @@ open CFC using (HeapView; enc-sv; frames-of)
 open CFC.HeapView using (hfront)
 open CCC using (CompiledCorr)
 open FBo using (In)
-open import Once.Adequacy.ArchCorrectness.FlatCore.PreservesCaller word-bytes P roles State xreg (Machine.load M) xhalted
+open import Once.Adequacy.ArchCorrectness.FlatCore.PreservesCaller word-bytes P roles State xreg (Machine.load M) xhalted (FrameSemantics.fs-sclob FS)
   using (PreservesCaller)
 
 ------------------------------------------------------------------------
@@ -184,7 +184,8 @@ module _ {hv : HeapView} where
       ls        = floc fs
       wrote     = writeTyped (ty b) (stored b v) (AtStack g j) ls
       stored-ls = sigop-store si ls
-      R         = record (writeReg (regs ls) Output (exec-sigop-output si ls)) { in1-ok = Data.Bool.false ; out-ok = ans-word (ty b) }
+      R         = record (writeReg (regs ls) Output (exec-sigop-output si ls)) { in1-ok = Data.Bool.false ; out-ok = ans-word (ty b)
+                                                                                ; gp-ok = sclob-ok {FS} (Registers.gp-ok (regs ls)) }
       stepped : Registers FS → StackMem FS → HeapMem FS → FlatState
       stepped r stk h = record fs
         { floc = record ls
