@@ -30632,3 +30632,34 @@ with a digit, so no emitted symbol changes.
   x86-64 `.text` −3.1%. No exit code changes. bench/cata rows: exit codes the same, per element unchanged
   (within 0.1%; the step counts count instructions, and only frame displacements moved), slots the same.
 - **Checks:** VCodeCorrect cones ×3 exit 0 (x86-64 167 modules in 65.3 min, x86-32 and riscv64 1.8 min each, roots at 4500M); MAlonzo regenerated, cabal build; exit tests ×3 as the base (x86-64 and riscv64 222/224, fold-long-nat ×2 inherited from D775; x86-32 224/224; seL4 passes on all three); freeze 9072 builds compared against D791 and D788 (above).
+
+### D793 — Plan 0.166: an arch's register facts computed, not enumerated (proofs only; no emitted code changes) (2026-12-13)
+
+- **What.** The arch proofs still listed registers one by one where a fact is about a concrete list: the
+  convention's preserved registers (`ExternalCall.kept-saved`, `saved`: a chain of `there`s per register;
+  `preserved-not-dst`: a clause per position), a write leaving the others (`rsi-only`, `edx-only`: a clause per
+  register; riscv64's `kept-mv`: 30 clauses, one per preserved register and move), and an arith block keeping
+  a register (x86-64 `ArithFrame`: three copies of a per-instruction table, a 16-clause write lemma and a block
+  lemma, for `rdi`, `r13`, `r14`; riscv64 one for `t0`; x86-32 a 40-clause `wr-keep` and a 15-clause `work≢`).
+  Growing a list (D791's registers, a convention's) grew each.
+- **The data once, the facts by decision.** `Once.Target.RegIndex`: from an arch's index and its left inverse
+  (`regIx`/`fromIx`/`ix-from`, already written for `RegFacts`), equality decided by `ℕ`'s, and so membership
+  (`∈-by`, `∉-by`, `all-∈-by`, `all-∈-via`): a fact about a concrete list is `tt`. riscv64's convention is over
+  the whole integer file (`GPR`), so `Target.RiscV64.ABI` gets its index too (`gprIx`), and the model's
+  registers are decided through `fromPhys`. `RegFacts.write-outside`: a write to a register outside a list
+  leaves every register in it. `GpOrder.kept-map`: a fact following from another at every kept register.
+- **The arch proofs.** `kept-saved = kept-map saved-reg (kept-by (∈-by tt) (all-∈-by tt))` on all three; the
+  roles' `saved` clauses are `saved-reg r (∈-by tt)`; x86 `moved-at`'s register clause is `write-outside … (∉-by
+  tt)` (`preserved-not-dst`, `rsi-only`, `edx-only` gone); riscv64's `kept-mv` is two `write-off`s over
+  `unmoved a` ("no preserved register is `a` in the model", `Maybe.All`, computed). Each `ArithFrame` states
+  its working set (`work`: x86-64 `r8 r9 rax rdx`, x86-32 `edx edi eax`, riscv64 `a3 a4 a0`) and one
+  `writes-in` table; `block-keep` keeps any register `∉ work` (`write-miss`), and `rdi`, `r13`, `r14`, `t0`,
+  `esp`, `ecx`, `ebp` are each `∉-by tt`. x86-32's `reg-dec` and RegFacts' `regIx-inj` are RegIndex's;
+  riscv64's unused `regIx-inj` is deleted. 11 files, −467/+305 lines (+54 RegIndex).
+- **Not here.** `RSigopRun.eqR-refl` (a clause per register) reads the codegen's `eqR`, string equality on
+  `showReg`; making it generic means deciding `eqR` by the index on the codegen side — later.
+- **Emitted code:** none changed (proof modules only; `GpOrder` and `RiscV64.ABI` gain definitions the compiler
+  does not call).
+- **Checks:** `make agda` exit 0 on each edited module (`FlatCore.RegFacts`, the three `ExternalCall`s and
+  `ArithFrame`s, `Target.RiscV64.ABI`; `RegIndex`, `GpOrder` and the arch `RegFacts` through them); the deleted
+  definitions have no users left (grep). No MAlonzo, freeze or tests: no codegen change (the user, 2026-12-13).

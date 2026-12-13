@@ -17,18 +17,19 @@ module Once.Adequacy.ArchCorrectness.X86-32.RegFacts where
 
 open import Data.Bool.Base using (not)
 open import Data.Nat.Base using (ℕ; _≡ᵇ_)
-open import Data.Nat.Properties using (_≟_; ≡⇒≡ᵇ)
+open import Data.Nat.Properties using (≡⇒≡ᵇ)
 open import Data.Maybe.Base using (Maybe; nothing)
 open import Data.Unit.Base using (tt)
 open import Data.List.Base using ([]; _∷_; drop; head)
 open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; trans; cong)
-open import Relation.Nullary.Decidable.Core using (Dec; yes; no; map′)
+open import Relation.Nullary.Decidable.Core using (Dec; yes; no)
 open import Relation.Nullary.Negation.Core using (¬_)
 open import Once.Target.X86-32.PhysReg using (Reg; eax; ebx; ecx; edx; esi; edi; ebp; esp)
 import Once.CCC.Target.X86-32.Semantics as X
 open import Once.Adequacy.ArchCorrectness.FlatCore.RegRoles using (RegRoles)
 open import Once.Adequacy.ArchCorrectness.X86-32.RegRoles using (x86-32-roles)
 import Once.Adequacy.ArchCorrectness.FlatCore.RegFacts
+import Once.Target.RegIndex
 module RF = Once.Adequacy.ArchCorrectness.FlatCore.RegFacts Reg X.RegFile X.Word X.readReg X.writeReg
 
 regIx : Reg → ℕ
@@ -66,7 +67,7 @@ no-role-edx : RF.Roles.NoRole x86-32-roles regIx edx
 no-role-edx = tt
 
 module RX = RF.RegFacts facts
-open RX using (regIx-inj; write-hit; write-miss)
+open RX using (write-hit; write-miss)
 module OR = RF.RegFacts.OnRoles facts x86-32-roles distinct tt
 open RegRoles x86-32-roles using (reg-of; Realised)
 
@@ -76,7 +77,7 @@ open RegRoles x86-32-roles using (reg-of; Realised)
 ------------------------------------------------------------------------
 
 reg-dec : ∀ a b → Dec (a ≡ b)
-reg-dec a b = map′ (regIx-inj a b) (cong regIx) (regIx a ≟ regIx b)
+reg-dec = Once.Target.RegIndex._≟_ regIx fromIx (RX.ix-from)
 
 read-ww-d : ∀ rf r v w r′ → Dec (r′ ≡ r)
           → X.readReg (X.writeReg (X.writeReg rf r v) r w) r′ ≡ X.readReg (X.writeReg rf r w) r′

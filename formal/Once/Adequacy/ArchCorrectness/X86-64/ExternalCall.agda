@@ -48,6 +48,7 @@ open import Data.Nat.Properties using (+-comm; +-assoc; ≤-trans)
 open import Data.Product.Base using (_,_)
 open import Data.String.Base using (String)
 open import Data.Sum.Base using (inj₁)
+open import Data.Unit.Base using (tt)
 open import Relation.Binary.PropositionalEquality.Core using (refl; sym; trans; cong; cong₂)
 open import Relation.Nullary.Negation.Core using (¬_)
 open import Once.Type using (fits-int)
@@ -72,6 +73,9 @@ open import Once.Adequacy.CPU.Callees using (called)
 open import Once.Adequacy.CPU.X86-64.ABIMachine using (machine)
 open import Once.Adequacy.ArchCorrectness.FlatCore.RegRoles using (role-sp; role-clos; role-heap; role-out; role-in1; role-gp; outside-block)
 open import Once.Adequacy.ArchCorrectness.X86-64.RegRoles using (x86-64-roles)
+open import Once.Adequacy.ArchCorrectness.X86-64.RegFacts using (regIx; fromIx; facts; module RF)
+open RF.RegFacts facts using (write-outside)
+open import Once.Target.RegIndex regIx fromIx (RF.RegFacts.ix-from facts) using (∈-by; ∉-by; all-∈-by)
 open import Once.Adequacy.ArchCorrectness.X86-64.FlatComposition FS using (module FlatComposition)
 open FlatComposition using (blk-off; blk-len; blk-off-suc)
 import Once.Adequacy.ArchCorrectness.X86-64.FlatSimulation as FSim
@@ -92,27 +96,19 @@ open FlatMachine {FS} using (FlatState; fetch; flat-exec-instr; module FlatState
 open FlatState using (floc; fpc)
 
 private
-  preserved-not-dst : ∀ {r : Reg} → r ∈ Once.Spec.ABI.Convention.preserved sysv-x86-64 → ¬ (r ≡ rsi)
-  preserved-not-dst (here ())                                                      refl
-  preserved-not-dst (there (here ()))                                              refl
-  preserved-not-dst (there (there (here ())))                                      refl
-  preserved-not-dst (there (there (there (here ()))))                              refl
-  preserved-not-dst (there (there (there (there (here ())))))                      refl
-  preserved-not-dst (there (there (there (there (there (here ()))))))              refl
-  preserved-not-dst (there (there (there (there (there (there (here ())))))))      refl
-  preserved-not-dst (there (there (there (there (there (there (there ())))))))     refl
+  -- a register the convention preserves holds what it held (the machine reads the register file)
+  saved-reg : ∀ q → q ∈ Once.Spec.ABI.Convention.preserved sysv-x86-64 → SavedReg q
+  saved-reg q m = q , m , λ _ → refl
 
-  -- the kept allocatable registers are callee-saved (in `PhysReg.gp-order`'s order, D791)
+  -- the kept allocatable registers are callee-saved (computed over `PhysReg.gp-order`, D791)
   kept-saved : Kept SavedReg Once.Target.X86-64.PhysReg.gp-order
-  kept-saved = kept-by (rbx , there (here refl) , λ _ → refl)
-               ((rbp , there (there (here refl)) , λ _ → refl) ∷ (r13 , there (there (there (there (here refl)))) , λ _ → refl)
-                ∷ (r14 , there (there (there (there (there (here refl))))) , λ _ → refl) ∷ [])
+  kept-saved = Once.Target.GpOrder.kept-map (λ {q} → saved-reg q) (kept-by (∈-by tt) (all-∈-by tt))
 
   -- the roles a call keeps are callee-saved registers
   saved : Saved (FrameSemantics.fs-sclob FS)
-  saved role-sp   _ _ _ _ = rsp , here refl , λ _ → refl
-  saved role-clos _ _ _ _ = r12 , there (there (there (here refl))) , λ _ → refl
-  saved role-heap _ _ _ _ = r15 , there (there (there (there (there (there (here refl)))))) , λ _ → refl
+  saved role-sp   _ _ _ _ = saved-reg rsp (∈-by tt)
+  saved role-clos _ _ _ _ = saved-reg r12 (∈-by tt)
+  saved role-heap _ _ _ _ = saved-reg r15 (∈-by tt)
   saved role-out  _ n _ _ = ⊥-elim (n refl)
   saved role-in1  _ _ n _ = ⊥-elim (n refl)
   saved (role-gp i) _ _ _ nc = Once.Target.GpOrder.kept-at Once.Target.X86-64.PhysReg.gp-order kept-saved i (outside-block sclob-eq i nc)
@@ -136,32 +132,13 @@ halt-past : X.State → X.State
 halt-past s = record s { pc = suc (X.State.pc s) ; halted = true }
 
 private
-  -- `rsi` alone changes
-  rsi-only : ∀ rf v r → ¬ (r ≡ rsi) → X.readReg (X.writeReg rf rsi v) r ≡ X.readReg rf r
-  rsi-only rf v rax n = refl
-  rsi-only rf v rbx n = refl
-  rsi-only rf v rcx n = refl
-  rsi-only rf v rdx n = refl
-  rsi-only rf v rsi n = ⊥-elim (n refl)
-  rsi-only rf v rdi n = refl
-  rsi-only rf v rbp n = refl
-  rsi-only rf v rsp n = refl
-  rsi-only rf v r8  n = refl
-  rsi-only rf v r9  n = refl
-  rsi-only rf v r10 n = refl
-  rsi-only rf v r11 n = refl
-  rsi-only rf v r12 n = refl
-  rsi-only rf v r13 n = refl
-  rsi-only rf v r14 n = refl
-  rsi-only rf v r15 n = refl
-
   -- the call is the last instruction of its block
   one-past : ∀ d sym (s : X.State) → suc (X.State.pc (pre-at d s)) ≡ X.State.pc s + length (ext-move d ++ XS.call-sym sym ∷ [])
   one-past true  sym s = trans (cong suc (+-comm (X.State.pc s) 1)) (+-comm 2 (X.State.pc s))
   one-past false sym s = +-comm 1 (X.State.pc s)
 
   moved-at : ∀ d {b s} → (place b ≡ by-ref → d ≡ true) → Moved b s (pre-at d s)
-  moved-at true  {s = s} r = record { mo-reg = λ {r} m → rsi-only (X.State.regs s) _ r (preserved-not-dst m) ; mo-arg = refl ; mo-mem = λ _ → refl ; mo-dst = λ _ → refl }
+  moved-at true  {s = s} r = record { mo-reg = write-outside (X.State.regs s) rsi _ (∉-by tt) ; mo-arg = refl ; mo-mem = λ _ → refl ; mo-dst = λ _ → refl }
   moved-at false         r = record { mo-reg = λ _ → refl ; mo-arg = refl ; mo-mem = λ _ → refl ; mo-dst = λ ref → ⊥-elim (no (r ref)) }
     where no : false ≡ true → ⊥
           no ()

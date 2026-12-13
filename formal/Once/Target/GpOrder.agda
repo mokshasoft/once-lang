@@ -77,6 +77,10 @@ record Kept {Reg : Set} (P : Reg → Set) (o : GpOrder Reg) : Set where
     has₀ : P (GpOrder.kept₀ o)
     has  : All P (GpOrder.kept o)
 
+-- a fact that follows from another, at every kept register
+kept-map : ∀ {Reg : Set} {P Q : Reg → Set} {o : GpOrder Reg} → (∀ {r} → Q r → P r) → Kept Q o → Kept P o
+kept-map f (kept-by q qs) = kept-by (f q) (Data.List.Relation.Unary.All.map f qs)
+
 module _ {Reg : Set} {P : Reg → Set} (o : GpOrder Reg) where
   open GpOrder o
 

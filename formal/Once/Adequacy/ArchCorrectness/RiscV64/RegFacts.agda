@@ -23,7 +23,6 @@ open import Data.Bool.Base using (Bool; true; false; not; if_then_else_)
 open import Data.Empty using (⊥; ⊥-elim)
 open import Data.List.Base using ([]; _∷_; drop; head)
 open import Data.Maybe.Base using (Maybe; just; nothing; fromMaybe)
-open import Data.Maybe.Properties using (just-injective)
 open import Data.Nat.Base using (ℕ; zero; suc; _≡ᵇ_; z≤n; s≤s)
 open import Data.Nat.Properties using (≡ᵇ⇒≡; ≡⇒≡ᵇ)
 open import Data.Product.Base using (Σ; _×_; _,_; proj₁; proj₂)
@@ -92,9 +91,6 @@ ix-from t1 = refl
 ix-from t2 = refl
 ix-from t3 = refl
 ix-from t4 = refl
-
-regIx-inj : ∀ a b → regIx a ≡ regIx b → a ≡ b
-regIx-inj a b e = just-injective (trans (sym (ix-from a)) (trans (cong fromIx e) (ix-from b)))
 
 ------------------------------------------------------------------------
 -- the register file read through a function; `zero` is hard-wired (reads 0): the generic record's `wired`

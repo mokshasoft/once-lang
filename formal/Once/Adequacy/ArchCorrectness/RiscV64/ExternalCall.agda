@@ -38,18 +38,20 @@ open import Data.Bool.Base using (Bool; true; false)
 open import Data.Empty using (⊥; ⊥-elim)
 open import Data.List.Base using (length; []; _∷_; _++_)
 open import Data.List.Membership.Propositional using (_∈_)
-open import Data.List.Relation.Unary.All using (All; []; _∷_)
+open import Data.List.Relation.Unary.All using (All; []; _∷_; all?; lookup)
 open import Once.Target.GpOrder using (Kept; kept-by)
 open import Data.List.Relation.Unary.Any using (here; there)
-open import Data.Maybe.Base using (Maybe; just)
+open import Data.Maybe.Base using (Maybe; just; maybe)
 import Data.Maybe.Relation.Unary.All as MA
 open import Data.Nat.Base using (zero; _+_; _*_; s≤s; z≤n)
 open import Data.Nat.Properties using (+-assoc; +-suc)
 open import Data.Product.Base using (_,_)
 open import Data.String.Base using (String)
 open import Data.Sum.Base using (inj₁)
+open import Data.Unit.Base using (tt)
 open import Relation.Binary.PropositionalEquality.Core using (refl; sym; trans; cong; cong₂)
 open import Relation.Nullary.Negation.Core using (¬_)
+open import Relation.Nullary.Decidable.Core using (True; toWitness; ¬?)
 open import Once.Type using (fits-int)
 open import Once.CCC.Codegen.SigOpCall using (block-answer)
 open import Once.CCC.Codegen.StackDepth using (sigop-need)
@@ -69,9 +71,12 @@ open import Once.Target.RiscV64.ABI using (lp64-riscv64)
 import Once.Target.RiscV64.PhysReg as P
 import Once.Target.RiscV64.ABI as G
 open import Once.Adequacy.CPU.Callees using (called)
-open import Once.Adequacy.CPU.RiscV64.ABIMachine using (machine)
+open import Once.Adequacy.CPU.RiscV64.ABIMachine using (machine; toPhys; reg-fromPhys)
 open import Once.Adequacy.ArchCorrectness.FlatCore.RegRoles using (role-sp; role-clos; role-heap; role-out; role-in1; role-gp; outside-block)
 open import Once.Adequacy.ArchCorrectness.RiscV64.RegRoles using (riscv64-roles)
+open import Once.Adequacy.ArchCorrectness.RiscV64.RegFacts using (regIx; fromIx; ix-from; facts; module RF)
+open RF.RegFacts facts using (write-miss)
+import Once.Target.RegIndex
 open import Once.Adequacy.ArchCorrectness.RiscV64.FlatComposition FS using (module FlatComposition)
 open FlatComposition using (blk-off; blk-len; blk-off-suc)
 import Once.Adequacy.ArchCorrectness.RiscV64.FlatSimulation as FSim
@@ -91,18 +96,24 @@ open RL o FS slot-size word-eq using (RunLow)
 open FlatMachine {FS} using (FlatState; fetch; flat-exec-instr; module FlatState)
 open FlatState using (floc; fpc)
 
+-- equality decided by an index: of the model's registers, and of the convention's
+module PI = Once.Target.RegIndex regIx fromIx ix-from
+module GI = Once.Target.RegIndex G.gprIx G.fromGprIx G.gprIx-from
+
 private
-  -- the kept allocatable registers are callee-saved (in `PhysReg.gp-order`'s order, D791)
+  -- a model register the convention preserves holds what it held
+  saved-reg : ∀ q → G.fromPhys q ∈ Once.Spec.ABI.Convention.preserved lp64-riscv64 → SavedReg q
+  saved-reg q m = G.fromPhys q , m , λ s → sym (reg-fromPhys s q)
+
+  -- the kept allocatable registers are callee-saved (computed over `PhysReg.gp-order`, D791)
   kept-saved : Kept SavedReg Once.Target.RiscV64.PhysReg.gp-order
-  kept-saved = kept-by (G.s3 , there (there (there (there (there (there (here refl)))))) , λ _ → refl)
-               ((G.s4 , there (there (there (there (there (there (there (here refl))))))) , λ _ → refl)
-                ∷ (G.s0 , there (there (there (here refl))) , λ _ → refl) ∷ [])
+  kept-saved = Once.Target.GpOrder.kept-map (λ {q} → saved-reg q) (kept-by (GI.∈-by tt) (GI.all-∈-via G.fromPhys tt))
 
   -- the roles a call keeps are callee-saved registers
   saved : Saved (FrameSemantics.fs-sclob FS)
-  saved role-sp   _ _ _ _ = G.sp , here refl , λ _ → refl
-  saved role-clos _ _ _ _ = G.s1 , there (there (there (there (here refl)))) , λ _ → refl
-  saved role-heap _ _ _ _ = G.s2 , there (there (there (there (there (here refl))))) , λ _ → refl
+  saved role-sp   _ _ _ _ = saved-reg P.sp (GI.∈-by tt)
+  saved role-clos _ _ _ _ = saved-reg P.s1 (GI.∈-by tt)
+  saved role-heap _ _ _ _ = saved-reg P.s2 (GI.∈-by tt)
   saved role-out  _ n _ _ = ⊥-elim (n refl)
   saved role-in1  _ _ n _ = ⊥-elim (n refl)
   saved (role-gp i) _ _ _ nc = Once.Target.GpOrder.kept-at Once.Target.RiscV64.PhysReg.gp-order kept-saved i (outside-block sclob-eq i nc)
@@ -131,38 +142,20 @@ halt-past : X.State → X.State
 halt-past s = record s { pc = suc (X.State.pc s) ; halted = true }
 
 private
+  -- a write to `a` leaves a convention register whose model register is another, or that the model lacks
+  write-off : ∀ rf a v {w} {m : Maybe P.Reg} → MA.All (λ p → ¬ (p ≡ a)) m → maybe {B = λ _ → ℕ} (X.readReg (X.writeReg rf a v)) w m ≡ maybe (X.readReg rf) w m
+  write-off rf a v MA.nothing   = refl
+  write-off rf a v (MA.just ne) = write-miss rf a _ v ne
+
+  -- no register the convention preserves is `a` in the model (computed, `tt` at a move's register)
+  unmoved : ∀ a → True (all? (λ g → MA.dec (λ p → ¬? (p PI.≟ a)) (toPhys g)) (Once.Spec.ABI.Convention.preserved lp64-riscv64))
+          → All (λ g → MA.All (λ p → ¬ (p ≡ a)) (toPhys g)) (Once.Spec.ABI.Convention.preserved lp64-riscv64)
+  unmoved a = toWitness
+
   -- the moves write no register a callee saves
   kept-mv : ∀ d (s : X.State) {r} → r ∈ Once.Spec.ABI.Convention.preserved lp64-riscv64 → Once.Spec.ABI.Machine.reg machine (pre-at d s) r ≡ Once.Spec.ABI.Machine.reg machine s r
-  kept-mv true  s (here refl) = refl
-  kept-mv true  s (there (here refl)) = refl
-  kept-mv true  s (there (there (here refl))) = refl
-  kept-mv true  s (there (there (there (here refl)))) = refl
-  kept-mv true  s (there (there (there (there (here refl))))) = refl
-  kept-mv true  s (there (there (there (there (there (here refl)))))) = refl
-  kept-mv true  s (there (there (there (there (there (there (here refl))))))) = refl
-  kept-mv true  s (there (there (there (there (there (there (there (here refl)))))))) = refl
-  kept-mv true  s (there (there (there (there (there (there (there (there (here refl))))))))) = refl
-  kept-mv true  s (there (there (there (there (there (there (there (there (there (here refl)))))))))) = refl
-  kept-mv true  s (there (there (there (there (there (there (there (there (there (there (here refl))))))))))) = refl
-  kept-mv true  s (there (there (there (there (there (there (there (there (there (there (there (here refl)))))))))))) = refl
-  kept-mv true  s (there (there (there (there (there (there (there (there (there (there (there (there (here refl))))))))))))) = refl
-  kept-mv true  s (there (there (there (there (there (there (there (there (there (there (there (there (there (here refl)))))))))))))) = refl
-  kept-mv true  s (there (there (there (there (there (there (there (there (there (there (there (there (there (there (here refl))))))))))))))) = refl
-  kept-mv false s (here refl) = refl
-  kept-mv false s (there (here refl)) = refl
-  kept-mv false s (there (there (here refl))) = refl
-  kept-mv false s (there (there (there (here refl)))) = refl
-  kept-mv false s (there (there (there (there (here refl))))) = refl
-  kept-mv false s (there (there (there (there (there (here refl)))))) = refl
-  kept-mv false s (there (there (there (there (there (there (here refl))))))) = refl
-  kept-mv false s (there (there (there (there (there (there (there (here refl)))))))) = refl
-  kept-mv false s (there (there (there (there (there (there (there (there (here refl))))))))) = refl
-  kept-mv false s (there (there (there (there (there (there (there (there (there (here refl)))))))))) = refl
-  kept-mv false s (there (there (there (there (there (there (there (there (there (there (here refl))))))))))) = refl
-  kept-mv false s (there (there (there (there (there (there (there (there (there (there (there (here refl)))))))))))) = refl
-  kept-mv false s (there (there (there (there (there (there (there (there (there (there (there (there (here refl))))))))))))) = refl
-  kept-mv false s (there (there (there (there (there (there (there (there (there (there (there (there (there (here refl)))))))))))))) = refl
-  kept-mv false s (there (there (there (there (there (there (there (there (there (there (there (there (there (there (here refl))))))))))))))) = refl
+  kept-mv true  s m = trans (write-off _ P.a0 _ (lookup (unmoved P.a0 tt) m)) (write-off _ P.a1 _ (lookup (unmoved P.a1 tt) m))
+  kept-mv false s m = write-off _ P.a0 _ (lookup (unmoved P.a0 tt) m)
 
   -- the call is the last instruction of its block
   one-past : ∀ d sym (s : X.State) → suc (X.State.pc (pre-at d s)) ≡ X.State.pc s + length (ext-move d ++ XS.call-sym sym ∷ [])

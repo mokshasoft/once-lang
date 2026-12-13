@@ -35,14 +35,14 @@ open import Data.List.Base using (List; []; _∷_)
 open import Data.List.Membership.Propositional using (_∈_)
 open import Data.List.Relation.Unary.Any using (here; there)
 open import Data.Maybe.Base using (Maybe; just; nothing; fromMaybe; is-nothing)
-open import Data.Maybe.Properties using (just-injective)
 open import Data.Nat.Base using (ℕ; zero; suc; _<_; _≡ᵇ_)
 open import Data.Nat.Properties using (≡ᵇ⇒≡; ≡⇒≡ᵇ; m<1+n⇒m<n∨m≡n)
 open import Data.Sum.Base using (_⊎_; inj₁; inj₂)
 open import Data.Unit.Base using (tt)
-open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; trans; cong)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; trans; cong; subst)
 open import Relation.Nullary.Negation.Core using (¬_)
 
+import Once.Target.RegIndex
 open import Once.Adequacy.ArchCorrectness.FlatCore.RegRoles
   using (Role; role-sp; role-clos; role-heap; role-out; role-in1; role-gp; RegRoles)
 
@@ -180,7 +180,7 @@ record RegFacts : Set where
     read-from  : ∀ f r → readReg (fromF f) r ≡ fromMaybe (f r) (wired r)
 
   regIx-inj : ∀ a b → regIx a ≡ regIx b → a ≡ b
-  regIx-inj a b e = just-injective (trans (sym (ix-from a)) (trans (cong fromIx e) (ix-from b)))
+  regIx-inj = Once.Target.RegIndex.ix-inj regIx fromIx ix-from
 
   write-hit : ∀ rf r v → wired r ≡ nothing → readReg (writeReg rf r v) r ≡ v
   write-hit rf r v nw =
@@ -198,6 +198,10 @@ record RegFacts : Set where
       (trans (read-from _ r′)
         (trans (cong (λ b → fromMaybe (if b then v else readReg rf r′) (wired r′)) (miss-b r r′ ne))
           (sym (read-wired rf r′))))
+
+  -- a write to a register outside a list leaves every register in it
+  write-outside : ∀ rf r v {xs} → ¬ (r ∈ xs) → ∀ {r′} → r′ ∈ xs → readReg (writeReg rf r v) r′ ≡ readReg rf r′
+  write-outside rf r v {xs} nr {r′} m = write-miss rf r r′ v (λ e → nr (subst (_∈ xs) e m))
 
   module OnRoles (R : RegRoles Reg) (distinct : Roles.Distinct R regIx) (unwired : Roles.Unwired R wired) where
     open RegRoles R using (reg-of; Realised)
