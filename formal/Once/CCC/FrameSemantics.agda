@@ -140,6 +140,10 @@ record FrameSemantics : Set₁ where
     -- `RegRoles.gp-k`), and an image names no other `Gp`.
     fs-gp : ℕ
 
+    -- | Plan 0.166 (D788): the registers a BUFFER SigOp's code may write (an arith block, an external call): the
+    -- arch's caller-saved block `Gp i` for `i < fs-sclob` (`RegOps.sig-clob`), whose bits `sigop-regs` clears.
+    fs-sclob : ℕ
+
     -- | D643: the register SigOps the target computes inline (its chain lowering,
     -- `RegOps.inline`); a register SigOp of any other body faults, where the arch
     -- would emit its trap.

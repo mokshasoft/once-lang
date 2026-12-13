@@ -96,6 +96,14 @@ module Def {S W : Set} (rdC : S → ℕ → Maybe W) (col : ℕ → ℕ) where
             → NamesAt e s′ out
   keep-step nm fr live n m w en = trans (fr _) (nm n (live n m) w en)
 
+  -- (plan 0.166, D788) a step keeping the colours of `P` (a buffer SigOp: those off its clobbered block) keeps the
+  -- relation for the names live after it whose colours are in `P`
+  keep-on : ∀ {e s s′} {Lin out : List ℕ} (P : ℕ → Set)
+          → NamesAt e s Lin → (∀ c → P c → rdC s′ c ≡ rdC s c) → (∀ n → memN n out ≡ true → memN n Lin ≡ true)
+          → (∀ n → memN n out ≡ true → P (col n))
+          → NamesAt e s′ out
+  keep-on P nm fr live pk n m w en = trans (fr _ (pk n m)) (nm n (live n m) w en)
+
 ------------------------------------------------------------------------
 -- ★ name sets as lists: the membership lemmas the walk's sets need
 ------------------------------------------------------------------------

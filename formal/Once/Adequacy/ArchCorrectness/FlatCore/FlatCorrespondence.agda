@@ -2754,6 +2754,15 @@ sim-drop {hv} fs s s' n (Gp i) corr st = record
           trans (off-role st (role-gp j) {re} (λ { refl → ne refl }))
                 (gp-eq corr j re (trans (sym (gp-upd-other i j false (Registers.gp-ok rg) ne)) ok))
 
+-- Plan 0.166 (D788): a buffer SigOp clears the caller-saved block's bits
+-- (`SMCore.sigop-regs`); the relation asks less of fewer set bits, at the same machine
+sim-sclob : {hv : HeapView} (fs : FlatState) (s : State) → FlatCorr hv fs s
+  → FlatCorr hv (record fs { floc = record (floc fs) { regs = record (regs (floc fs)) { gp-ok = sclob-ok {FS} (Registers.gp-ok (regs (floc fs))) } } }) s
+sim-sclob {hv} fs s corr = record
+  { in1-eq = in1-eq corr ; out-eq = out-eq corr
+  ; gp-eq = λ j re ok → gp-eq corr j re (sclob-le {FS} (Registers.gp-ok (regs (floc fs))) j ok)
+  ; clos-eq = clos-eq corr ; halt-eq = halt-eq corr ; sp-eq = sp-eq corr ; frontier-eq = frontier-eq corr ; dom-fresh = dom-fresh corr ; dom-written = dom-written corr ; dom-sized = dom-sized corr ; heap-eq = heap-eq corr ; lo-le = lo-le corr ; stack-eq = stack-eq corr ; lim-eq = lim-eq corr ; rdead-def = rdead-def corr }
+
 -- the constants: a tag, an int and a float literal (their encoding is the word
 -- itself, D079/D113), a code address (D096: the resolved body index)
 sim-load-tag : {hv : HeapView} (r : AbstractReg) (n : ℕ) (fs : FlatState) (s s' : State) → FlatCorr hv fs s

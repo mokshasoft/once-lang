@@ -8,7 +8,8 @@
 -- `fs-memop` is `RegOps.mem-opnd ro` (every arch's `FrameInstantiation`,
 -- by definition). `inl` then holds of every SigOp the emission inlines, not
 -- only of a recognised add (`VCode.Arm.Monoid.RegisterOp`); `memop` likewise. Each arch
--- supplies the two equations (`Target.<arch>.VInst`, by `refl`).
+-- supplies the equations (`Target.<arch>.VInst`, by `refl`); D788 adds the third, the
+-- SigOps' clobbered block (`fs-sclob` is `RegOps.sig-clob ro`).
 ------------------------------------------------------------------------
 
 {-# OPTIONS --guardedness #-}
@@ -19,6 +20,7 @@ open import Once.SigOp.Info using (SigOpInfo)
 open import Once.CCC.FrameSemantics using (FrameSemantics)
 open import Once.CCC.Machine.SMCore using (RegOps)
 import Once.LinCore.VCode.Emit.RegisterResidue
+import Data.Nat.Properties
 
 module Once.LinCore.VCode.Apex.Instantiation (fmt : TargetNum) {FS : FrameSemantics} where
 
@@ -26,5 +28,6 @@ module Once.LinCore.VCode.Apex.Instantiation (fmt : TargetNum) {FS : FrameSemant
 inst-of : ∀ (ro : RegOps)
         → (∀ {A B} (si : SigOpInfo A B) → FrameSemantics.fs-rsig FS si ≡ RegOps.inline ro si)
         → FrameSemantics.fs-memop FS ≡ RegOps.mem-opnd ro
+        → FrameSemantics.fs-sclob FS ≡ RegOps.sig-clob ro
         → Once.LinCore.VCode.Emit.RegisterResidue.Inst fmt {FS} ro
-inst-of ro rs mo = record { inl = λ si h → trans (rs si) h ; memop = λ h → trans mo h }
+inst-of ro rs mo sc = record { inl = λ si h → trans (rs si) h ; memop = λ h → trans mo h ; sclob = Data.Nat.Properties.≤-reflexive sc }

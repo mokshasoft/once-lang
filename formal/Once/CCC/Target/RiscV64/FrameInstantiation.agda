@@ -267,6 +267,7 @@ rv64-frame-semantics ι = record
   ; shift-frame = rv64-shift-frame
   ; frame-word = word-size
   ; fs-gp = 2
+  ; fs-sclob = Once.CCC.Machine.SMCore.RegOps.sig-clob Once.CCC.Target.RiscV64.RegSigop.reg-ops
   ; fs-rsig = λ si → Once.CCC.Machine.SMCore.RegOps.inline Once.CCC.Target.RiscV64.RegSigop.reg-ops si
   ; frame-align = Once.CCC.Machine.SMCore.RegOps.align-1 Once.CCC.Target.RiscV64.RegSigop.reg-ops
   ; fs-memop = Once.CCC.Machine.SMCore.RegOps.mem-opnd Once.CCC.Target.RiscV64.RegSigop.reg-ops

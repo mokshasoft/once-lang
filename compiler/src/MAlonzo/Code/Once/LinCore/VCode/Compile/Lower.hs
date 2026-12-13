@@ -925,7 +925,7 @@ d_cellLink_2110 ::
 d_cellLink_2110 ~v0 ~v1 = du_cellLink_2110
 du_cellLink_2110 :: Integer
 du_cellLink_2110
-  = coe MAlonzo.Code.Once.CCC.Machine.SMCore.d_free'45'link_3446
+  = coe MAlonzo.Code.Once.CCC.Machine.SMCore.d_free'45'link_3490
 -- Once.LinCore.VCode.Compile.Lower.tagN
 d_tagN_2112 ::
   MAlonzo.Code.Once.Spec.Numerics.T_TargetNum_6 ->

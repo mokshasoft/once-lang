@@ -722,6 +722,7 @@ module AssembleOp (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ
       J = CV.joint-vop P s as rs c frm bl e m st fs bv (proj₂ G) Rn
             (subst (_≤ suc (FunP.B P)) ln (Data.Nat.Properties.m≤n⇒m≤1+n la)) aok
             (subst (λ a → CVS.AnsOK P (Sig.sB s) (kind (SigOpInfo.conB (Sig.info s))) a rs) ln nok) (ex (proj₂ G))
+            (FunP.crossS P (proj₂ (Live.place L)))
       K : All Keeps t
       K = CV.vop-all P (CV.LK P) s as rs bv
       gt : (length as <ᵇ AllocState.frame-slots (FlatMachine.FlatState.falloc fs)) ≡ true

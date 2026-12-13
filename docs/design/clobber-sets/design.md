@@ -124,13 +124,14 @@ registers its code writes; today it proves them as disjointness from the allocat
   `gp-ok i` for `i < fs-sclob FS`; `setReg (r-sigop …)` (inline ops: their destination and the spare role) clears
   nothing. Today `gp-ok` passes `sigop-regs` definitionally; the lemmas that use that (`VCode.Emit.Op` and its
   consumers keeping `Names`) take `cross-sig` instead. `sigClob` becomes `RegOps.sig-clob ro`, threaded as `k` is
-  (`allocV k cs f`), and each arch proves `fs-sclob ≡ sig-clob` as it proves the count (`kg`).
+  (`allocV k cs f`), and each arch proves `fs-sclob ≡ sig-clob` as it proves the count (`kg`). **Landed: D787 (the
+  bound), D788 (the clearing; `Inst.sclob`, `FunP.crossS`, `Op.Seps.kept`, the arch side's `compiled-sclob`).**
 - *The arch (step 5):* `FlatCorrespondence.gp-eq` already relates a `Gp` only while its bit is set. So after a buffer
   SigOp only `Gp i` with `i ≥ sig-clob` must be kept, on x86-64 `[5, 9)` = `rbx, rbp, r13, r14`, today's set, whose
   keeping the arith frame and the external call already prove. The new obligations are the other kinds' code
   leaving the new registers (`rdx, r9, r10, rcx, rsi`) alone: moves and loads/stores write only their destination,
   the room checks and allocation sequences only `r11` (a role), a call clears every bit (`clear-gp`). Each is a
-  disjointness of a concrete instruction list's writes from `reg-of (role-gp i)`, per arch.
+  disjointness of a concrete instruction list's writes from `reg-of (role-gp i)`, per arch. Worked out in §10.
 - *The sizes:* x86-64 `gp-k` 4 → 9 (spike 2b's order), x86-32 and riscv64 by the same audit (riscv64's `a1, a2, a6,
   a7, t1–t6` and `s5–s11` unused today; x86-32 has `edx` only); `arch-gp`, `reg-for` and `RegRoles` change together.
 
@@ -172,7 +173,8 @@ and in memory only when it does not; it is moved only when it must be, at a call
 ## 9. Arguments and results in registers (D777 put it first; D778)
 
 Measured first (D777): 57% of frame-slot traffic is the call area. The spike (emitter only, every arch's exit tests
-as the base) cut the `bench/cata` instructions per element by 24.3% (trees −29…−40%, lists −7…−20%).
+as the base) cut the `bench/cata` instructions per element by 24.3% (trees −29…−40%, lists −7…−20%), whole programs: the lists' share is mostly the shared build loop
+(`list-drop`, −43 per element); above it list-sum and list-count were ≈ 0 and the trees gained −210…−350 (D788).
 
 **The convention** (`VCode/Compile/Emit`, `inRegsN a = a ≤ᵇ k`): a call whose arguments fit in the `k` allocatable
 registers passes them in `Gp 0 … a-1`; a return whose results fit returns them in `Gp 0 … r-1`. Each is decided by
@@ -203,3 +205,71 @@ location holds its register's word: the names' chain, as `fromBuf-core` gives it
 case beside the area case; the caller's side reads `Gp j` after `c-ret`, which keeps the registers),
 `Emit.Enter`/`ParamsIn` (the entry's parameters from `Gp j`), the call step (`SavedAt.at` over `callBack rs`), and the
 instruction-form facts (`ImageFacts`, `StepImageFacts`, `Assemble`: every new instruction is a load or a store).
+
+## 10. Growing the set (step 5 and the sizes; after D788)
+
+D788 put the clearing in the flat machine and its consequence in the VCode proofs, with every block size 0. Growing
+x86-64 to spike 2b's nine (`rdx r9 r10 | rcx rsi | rbx rbp r13 r14`, `sig-clob` 5, D785) leaves the generic layers
+alone (`gp-eq` relates a `Gp` only while its bit is set; `Realised` follows `gp-k`) and moves every new obligation into
+the arch's directories. Read from the tree (2026-12-13):
+
+**A. Distinctness by decision, not enumeration (do first; it is what makes nine cheap).** Each arch's
+`FlatCorrespondence` proves "a write to one role's register leaves every other realised role's" by listing role pairs
+(`sets-role-x86.off`: 25 clauses for five fixed roles, four `Gp` cases times the fixed roles again; `keeps-r11-x86.kr`,
+`reg-for-areg`, `sets-role-at`, `ExternalCall.saved` likewise list the `Gp` one by one). The reason is written there:
+`Reg` has no decidable equality. With 14 realised roles the pairs grow quadratically. Instead, per arch, once:
+- `regIx : Reg → ℕ` and `fromIx : ℕ → Maybe Reg` with `fromIx (regIx r) ≡ just r` (one `refl` clause per register; `fromIx n = head (drop n regs)`, since
+  a catch-all clause breaks exact splitting),
+  so `regIx` is injective and register equality is decided by `ℕ`'s;
+- `write-miss : r′ ≢ r → readReg (writeReg rf r v) r′ ≡ readReg rf r′` LINEARLY, not by pairs (pairs would be 256
+  clauses on x86-64, 441 on riscv64): the arch supplies `fromF : (Reg → Word) → RegFile` (its constructor applied to
+  `f` at each register), `write-as : writeReg rf r v ≡ fromF (λ r′ → if regIx r ≡ᵇ regIx r′ then v else readReg rf r′)`
+  (one clause per `r`, `refl`: the record update is the constructor by eta, and `≡ᵇ` on two literals reduces) and
+  `read-from : readReg (fromF f) r ≡ f r` (one clause per `r`, `refl`); `write-miss` and `write-hit` are generic;
+- the realised roles' registers as a list (`map (reg-of ∘ role-gp) (upTo gp-k) ++ fixed`), their distinctness and a
+  scratch register's absence (`r11`, the inline spare `r8`) as COMPUTED facts (`AllPairs _≢_` / `∉` by `T`-evidence
+  from a decision on the concrete list, `refl`-checked), from which `reg-of-inj` on realised roles follows.
+Then `off`, `kr`, `sets-role-at` are each one generic clause, in `FlatCore` over a record the arch fills
+(`RegFacts`: `regIx`, `write-miss`, `reg-of-inj`, the scratch list's absence), and the per-arch files lose their
+enumerations (arch instantiates specifics; generic code over what it supplies).
+
+**B. The two runs that write caller-saved registers state the block.**
+- `SigOpFrame.ArithRun.ar-role` (every realised role but `Output` kept) gains the premise `¬ Clob ρ`,
+  `Clob (role-gp i) = i < fs-sclob`: the arith block may write `rdx`, `r9` (today scratch, then `Gp 0`, `Gp 1`).
+  `sigop-arith-corr₀` uses `ar-role` for `gp-eq` only at set bits, which after D788 are the `Gp i` with `fs-sclob ≤ i`.
+- `ExternalCall.Saved` (each kept role a callee-saved register of the convention) gains the same premise: `Gp 5…8` are
+  `rbx rbp r13 r14`, callee-saved under SysV.
+Each arch's arith-block proof (`<arch>.ArithBlockValue`) and external-call proof then show only what they show today
+for the roles above the block.
+
+**C. What does not change.** Moves, loads, stores, `lea`, constants: one role written (`sets-role-at`, via A). Room
+checks and allocation sequences: `r11` only (`keeps-r11`, via A; `r11` stays a role-less scratch, never allocatable).
+Inline register SigOps: destination and the spare `r8` (stays outside the set, D785's spike 2 lesson). Once calls and
+closure calls: `clear-gp`, the names live across in slots (`crossC`), as today.
+
+**D. The sizes, together.** `Target.Arch.arch-gp`, `AbstractTo<arch>.reg-for`, `<arch>.RegRoles` (`reg-of`, `gp-k`),
+`FrameInstantiation.fs-gp`, `ConcFlatSim`'s `gp-eq` premise, `RegSigop.reg-ops.sig-clob`; `Inst.sclob` stays `refl`.
+**The audit (2026-12-13; per arch every `compiler/test` program compiled, writes counted per register, an
+independent verifier each; `step5-audit` in the session scratchpad):**
+- *x86-64:* D785 holds on today's compiler (`rcx`, `rsi`, `r10` never written; `rdx`, `r9` only inside arith blocks;
+  `r8` the arith block's and the inline spare, `r11` the room checks', both stay roles). Order spike 2b's, as measured:
+  `rdx r9 r10 | rcx rsi | rbx rbp r13 r14`, `gp-k` 9, `sig-clob` 5. With one bound, the arith frame's existing
+  `sub-rbx/rbp/r13/r14` cover `Gp 5…8`; nothing new for `rcx`/`rsi`.
+- *x86-32:* nothing to add. Of eight registers five are roles and two `Gp` (`edi ebp`); `edx` is the scratch of
+  every room check, the inline SigOps' spare and the external call's answer register. `gp-k` 2, `sig-clob` 0; only A
+  (the enumerations go) and B's premise (vacuous at 0) touch it.
+- *riscv64:* the model has 21 registers (no `gp tp s5–s11 t5 t6`). Free: `a5 a2 a6 a7 t4` and `fp` (callee-saved,
+  modelled, never emitted); `a3 a4` only inside arith blocks, `a1` only the external call's move; `t1 t2 t3` are the
+  room checks', closure call's and inline spares' scratch (roles). Order `a3 a4 a5 | a1 a2 a6 a7 t4 | s3 s4 fp`,
+  `gp-k` 2 → 11, `sig-clob` 8 (arith blocks write `[0, 3)`, external calls `[0, 8)`; one bound, so 8).
+  `s5–s11` need the model grown (PhysReg, Semantics, `AgreeCCC`, `ABIMachine.toPhys`): later, cheap after A.
+- *Later, not now:* a per-kind bound (arith 3 beside external 5/8) would let names cross an arith block in the
+  caller-saved registers the block keeps; one bound is today's form (D787).
+
+**E. Tests.** A program whose loop keeps more names live than the old set held, with an arith SigOp and an external
+call inside the loop (names across both); every `bench/cata` row's exit code against the base (D785: the exit tests
+alone missed spike 2's breakage).
+
+**Parallel work.** A is one generic module plus three arch instances; B and D are per arch. After A's generic record
+is fixed (one person), the three arches are independent: each its own target directory, checked through the shared
+Agda slots (at most two at once).

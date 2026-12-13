@@ -86,7 +86,7 @@ private
     using (AddrMap; HeapView; Memory; RetAddrs; StackWindows; amap; enc-sv; frames-of; readMem; slots; windows-above; windows-lower; windows-reanchor; RecDef; rec-cell-addr; module FlatCorr; module HeapView)
   module CCC = CC o FS slot-size word-eq Reg roles State rreg memory xhalted heap-base link-claim
                  xpc Program compile-trace find-label blk-off blk-len exec modulus
-    using (CompiledCorr; module CompiledCorr)
+    using (CompiledCorr; compiled-sclob; module CompiledCorr)
 open CFC using (HeapView; Memory; readMem; StackWindows; RetAddrs; frames-of; amap; enc-sv; slots
                ; windows-above; windows-reanchor; windows-lower)
 open CFC.HeapView using (hfront; haddr; lo; dom-below; base-front; rec-dom)
@@ -229,8 +229,9 @@ sigop-arith-corr : ∀ {hv : HeapView} (prog : AbstractTrace) (fs : FlatState) (
 sigop-arith-corr {hv} prog fs s s′ {B = B} si int nm cc rm lk ar val hl pc′ =
   subst (λ R → CompiledCorr hv prog (sigop-on R) s′)
         (sym (sigop-regs-int si int b₀ (writeReg (regs (floc fs)) Output (exec-sigop-output si (floc fs)))))
-    (subst (λ x → CompiledCorr hv prog (sigop-at fs si x (ans-word B Data.Bool.∨ b₀)) s′) (sym (AbstractExec.sigop-store-id {FS} si (floc fs) nm))
-      (sigop-arith-corr₀ prog fs s s′ si (ans-word B Data.Bool.∨ b₀) cc rm lk ar val hl pc′))
+    (CCC.compiled-sclob prog _ s′
+      (subst (λ x → CompiledCorr hv prog (sigop-at fs si x (ans-word B Data.Bool.∨ b₀)) s′) (sym (AbstractExec.sigop-store-id {FS} si (floc fs) nm))
+        (sigop-arith-corr₀ prog fs s s′ si (ans-word B Data.Bool.∨ b₀) cc rm lk ar val hl pc′)))
   where
     b₀ = Registers.out-ok (regs (floc fs))
     sigop-on : Registers FS → FlatState

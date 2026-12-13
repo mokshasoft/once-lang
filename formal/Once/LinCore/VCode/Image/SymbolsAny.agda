@@ -228,9 +228,13 @@ module F (ldConst : ∀ {b} → Lit b → AbstractInstr) (ld : LdC ldConst) (k :
   module C (owner : EntryId) (B fb : ℕ) (col : ℕ → ℕ) (us : List ℕ) where
     open InFun owner B fb col us
     module CQ = Once.LinCore.VCode.Emit.ImageFacts.CodeQ fmt {FS} ldConst k ro owner B fb col us
+                  using (codeQ; codeV; CodeV; insQ; iteQ; jumpQ; LQ; opRegsQ; QI; retOutQ; module RS; v-fuse; vopRegQ; v-seq)
     module FF = Once.LinCore.VCode.Emit.Assemble.Forms fmt {FS} ldConst k ro B owner fb col us
+                  using (base-Q; get-Q; into-Q; s-addr; s-alloc; s-code; s-free; s-ld; s-lit; s-mov; s-nz; s-tag; SynI; synQ)
+    -- (D788) only the names used: a module application copies what it names, at every `IF f`/`PF f`
     module O  = Once.LinCore.VCode.Emit.Op.OpStep fmt {FS} ldConst k ro B owner fb col us
-    module PM = Once.LinCore.VCode.Emit.ParallelMove.PMove fmt {FS} ldConst k ro B
+                  using (LSQ; toBuf-all; fromBuf-all; argC-all; ansC-all; outC-all)
+    module PM = Once.LinCore.VCode.Emit.ParallelMove.PMove fmt {FS} ldConst k ro B using (movesL-all)
 
     -- (labels) the owner's own
     own-lab : ∀ t → OwnL owner (instr-ctrl (c-label (lab t)))
@@ -538,14 +542,18 @@ module F (ldConst : ∀ {b} → Lit b → AbstractInstr) (ld : LdC ldConst) (k :
   funEnts : ∀ f → Ents (funC f) ≡ VFun.name f ∷ []
   funEnts f = cong (VFun.name f ∷_) (ents-ne (Data.List.drop 1 (funC f)) (EN.restNE f))
 
+  -- (D788, the module's time) a function's jumps are its body's, stated at the three pieces' names so the
+  -- chain's implicit endpoints stay small
+  jmpsF : ∀ f → Jmps (saveF f ++ (paramsF f ++ bodyF f)) ≡ Jmps (bodyF f)
+  jmpsF f = trans (Jmps-++ (saveF f) (paramsF f ++ bodyF f))
+              (trans (cong (_++ Jmps (paramsF f ++ bodyF f)) (Jmps-nj (saveJ (inRegsN (retsF f)) (bufOf f))))
+                (trans (Jmps-++ (paramsF f) (bodyF f))
+                   (cong (_++ Jmps (bodyF f)) (Jmps-nj (PF.entryJ f (VFun.params f))))))
+
   funCl : ∀ f → targetsF f ≡ true → All (λ L → L ∈ Labs (funC f)) (Jmps (funC f))
   funCl f tg =
-    subst (All (λ L → L ∈ Labs (saveF f ++ (paramsF f ++ bodyF f))))
-          (sym (trans (Jmps-++ (saveF f) (paramsF f ++ bodyF f))
-                 (trans (cong (_++ Jmps (paramsF f ++ bodyF f)) (Jmps-nj (saveJ (inRegsN (retsF f)) (bufOf f))))
-                   (trans (Jmps-++ (paramsF f) (bodyF f))
-                      (cong (_++ Jmps (bodyF f)) (Jmps-nj (PF.entryJ f (VFun.params f))))))))
-          (Data.List.Relation.Unary.All.map (λ x → in-suf (saveF f) (paramsF f ++ bodyF f) (in-suf (paramsF f) (bodyF f) x)) (IF.bodyCl f f tg))
+    subst (All (λ L → L ∈ Labs (saveF f ++ (paramsF f ++ bodyF f)))) (sym (jmpsF f))
+          (Data.List.Relation.Unary.All.map (λ {L} x → in-suf (saveF f) (paramsF f ++ bodyF f) {L} (in-suf (paramsF f) (bodyF f) {L} x)) (IF.bodyCl f f tg))
 
   ----------------------------------------------------------------------
   -- ★★ the image

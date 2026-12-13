@@ -21,6 +21,10 @@ Usage:  check-cone.py [--dir DIR] ROOT.agda... -- AGDA-COMMAND...
 """
 import glob, os, re, subprocess, sys, time
 
+# A module whose check exhausts the heap is checked once more at this cap (empty: no retry). 4500M is what the
+# apex files need (VCodeCorrect.<arch>.File peaks at 3.3 GB, 2026-12-13) and what the cones ran at before.
+RETRY_MEM = os.environ.get('CHECK_CONE_RETRY_MEM', '4500M')
+
 IMP = re.compile(r'^\s*(?:open\s+)?import\s+([A-Za-z][^\s;()]*)', re.M)
 COMMENT = re.compile(r'\{-.*?-\}', re.S)
 
@@ -90,6 +94,12 @@ def main(argv):
             continue
         t = time.time()
         r = subprocess.run(cmd + [path(m)], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+        if r.returncode != 0 and 'Heap exhausted' in r.stdout and RETRY_MEM:
+            # a module over the default cap (an apex file loading its whole cone's interfaces): once more at the
+            # larger cap, and said, so a module that grows is still seen
+            print(f'check-cone: {m} heap exhausted, again at AGDA_SAFE_MEM_MAX={RETRY_MEM}', flush=True)
+            r = subprocess.run(cmd + [path(m)], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
+                               env=dict(os.environ, AGDA_SAFE_MEM_MAX=RETRY_MEM))
         if r.returncode != 0:
             print(f'check-cone: {m} FAILED (rc={r.returncode}):')
             print('\n'.join(l for l in r.stdout.splitlines() if not l.lstrip().startswith('Checking'))[-4000:])

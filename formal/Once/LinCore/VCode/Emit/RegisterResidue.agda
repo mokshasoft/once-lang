@@ -134,6 +134,8 @@ record Inst (ro : RegOps) : Set where
   field
     inl   : ∀ {A B} (si : SigOpInfo A B) → RegOps.inline ro si ≡ true → FrameSemantics.fs-rsig FS si ≡ true
     memop : RegOps.mem-opnd ro ≡ true → FrameSemantics.fs-memop FS ≡ true
+    -- plan 0.166 (D788): the machine clears at a buffer SigOp no more of the block than the checker keeps names out of
+    sclob : FrameSemantics.fs-sclob FS ≤ RegOps.sig-clob ro
 
 ------------------------------------------------------------------------
 -- ★★ THE VCODE MACHINE'S SIGOP RUN, AT A REGISTER SIGOP

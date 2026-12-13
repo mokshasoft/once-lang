@@ -85,7 +85,7 @@ private
     using (HeapView; module HeapView; enc-sv; frames-of)
   module CCC = CC o FS word-bytes word-eq P roles State xreg (Machine.load M) xhalted heap-base link-claim
                  xpc Program compile-trace find-label blk-off blk-len exec modulus
-    using (CompiledCorr)
+    using (CompiledCorr; compiled-sclob)
   module FBo = FB o FS word-bytes word-eq using (In)
   module E = EC o FS word-bytes word-eq P roles State xreg (Machine.load M) xhalted heap-base link-claim
                xpc Program compile-trace find-label blk-off blk-len exec modulus
@@ -175,16 +175,18 @@ module _ {hv : HeapView} where
           (sym (E.sigop-regs-ext si x (Registers.out-ok (regs ls)) (regs ls) (exec-sigop-output si ls)))
       (subst (λ t → CompiledCorr hv prog (stepped R (stackMem t) (heapMem t)) s′) (sym store-is)
         (subst (λ h → CompiledCorr hv prog (stepped R (stackMem wrote) h) s′) (sym (typed-heap b (stored b v) g j ls))
+          (CCC.compiled-sclob prog _ s′
           (E.answered-corr prog fs s s′ (exec-sigop-output si ls) (stackMem wrote) (ans-word (ty b)) _ _ _ {top} g j m cc ins lk win pv
             (λ f k ne → typed-far b (stored b v) g j ls f k ne)
             (λ k lt → typed-lo (ty b) (stored b v) g j ls (AtStack g k) lt)
             (λ k le → typed-hi (ty b) (stored b v) g j ls (AtStack g k) (subst (λ t → t + j ≤ k) (sym sz) le))
-            new val hl pc′)))
+            new val hl pc′))))
     where
       ls        = floc fs
       wrote     = writeTyped (ty b) (stored b v) (AtStack g j) ls
       stored-ls = sigop-store si ls
-      R         = record (writeReg (regs ls) Output (exec-sigop-output si ls)) { in1-ok = Data.Bool.false ; out-ok = ans-word (ty b) }
+      R         = record (writeReg (regs ls) Output (exec-sigop-output si ls)) { in1-ok = Data.Bool.false ; out-ok = ans-word (ty b)
+                                                                                ; gp-ok = sclob-ok {FS} (Registers.gp-ok (regs ls)) }
       stepped : Registers FS → StackMem FS → HeapMem FS → FlatState
       stepped r stk h = record fs
         { floc = record ls

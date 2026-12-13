@@ -181,6 +181,20 @@ module Steps {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInst
     need-≤ : ∀ f → suc (bufOf f) Data.Nat.+ (proj₂ (allocV k (RegOps.sig-clob ro) f) ⊔ (1 ∸ k)) Data.Nat.≤ frOf f
     need-≤ f = Once.LinCore.VCode.Compile.FrameSize.round-≥ (Once.LinCore.VCode.Compile.Emit.Emit.Prog.alignOf fmt ldConst k ro free f) (VFun.retw f) _
 
+    -- plan 0.166 (D788): a colour the checker keeps at or above `cs ⊓ k` (`cross-sig`), when a register, is at or
+    -- above the block the machine's buffer SigOp clears (`fs-sclob ≤ cs`, the arch's `Inst.sclob`)
+    sclob-at : ∀ c → ((RegOps.sig-clob ro Data.Nat.⊓ k) Data.Nat.≤ᵇ c) ≡ true → (c Data.Nat.<ᵇ k) ≡ true
+             → (FrameSemantics.fs-sclob FS Data.Nat.≤ᵇ c) ≡ true
+    sclob-at c le lt =
+      t-true (Data.Nat.Properties.≤⇒≤ᵇ (Data.Nat.Properties.≤-trans (Once.LinCore.VCode.Emit.RegisterResidue.Inst.sclob I)
+                                         (cs≤ (Data.Nat.Properties.≤-total (RegOps.sig-clob ro) k))))
+      where
+        m≤c : RegOps.sig-clob ro Data.Nat.⊓ k ≤ c
+        m≤c = Data.Nat.Properties.≤ᵇ⇒≤ (RegOps.sig-clob ro Data.Nat.⊓ k) c (subst Data.Bool.T (sym le) tt)
+        cs≤ : (RegOps.sig-clob ro ≤ k) ⊎ (k ≤ RegOps.sig-clob ro) → RegOps.sig-clob ro ≤ c
+        cs≤ (inj₁ a) = subst (_≤ c) (Data.Nat.Properties.m≤n⇒m⊓n≡m a) m≤c
+        cs≤ (inj₂ b) = Data.Empty.⊥-elim (Data.Nat.Properties.<⇒≱ (ltb lt) (subst (_≤ c) (Data.Nat.Properties.m≥n⇒m⊓n≡n b) m≤c))
+
     -- ★ the running function's parameters, from its layout (the target's registers no more than its own), its blocks
     -- placed and checked (D598)
     funP : ∀ f → validF f ≡ true → Home f → Once.LinCore.VCode.Check.Soundness.callsF fmt VP f ≡ true
@@ -198,6 +212,7 @@ module Steps {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInst
       ; blk = blockAtOf f ok h ; tgts = OfValid.targetsOK f ok
       ; labU = cntOf f
       ; crossC = OfValid.S.cross-call f ok ; crossCc = OfValid.S.cross-callc f ok
+      ; crossS = λ p n q → sclob-at (colOf f n) (OfValid.S.cross-sig f ok p n q)
       ; callT = λ p → let r = Once.LinCore.VCode.Check.Soundness.call-at fmt VP f p cf
                       in proj₁ r , trans (Once.LinCore.VCode.Check.Soundness.lookupF-eq fmt {FS} Data.Nat._≟_ ldConst fr VP _) (proj₁ (proj₂ r)) , proj₂ (proj₂ r)
       ; vopT = vf ; fzT = zf }

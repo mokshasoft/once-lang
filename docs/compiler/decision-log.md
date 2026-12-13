@@ -30508,3 +30508,38 @@ with a digit, so no emitted symbol changes.
 - **Checks:** `Check`, `Soundness`, `Valid`, `Emit` exit 0; VCodeCorrect cones X86-64 (145 min, per module: `SMCore`
   changed), X86-32 and RiscV64 exit 0; MAlonzo regenerated, cabal build; asm diff over every `--vcode` setting against
   D786: 9024 builds, 0 differ.
+
+### D788 — Plan 0.166 step 3: the flat machine clears the caller-saved block at a buffer SigOp; the names live across keep their colours by the checker's `cross-sig` (no emitted change) (2026-12-13)
+
+- **What.** `FrameSemantics` gains `fs-sclob`, the arch's caller-saved block; every arch's `FrameInstantiation` sets it
+  to its own `RegOps.sig-clob` (0 here). `SMCore.sigop-regs` (a buffer SigOp: an arith block or an external call) also
+  clears `gp-ok i` for `i < fs-sclob` (`sclob-ok`); an inline register SigOp clears nothing. The values stay; a cleared
+  bit is what makes a read a fault.
+- **The arch side.** `FlatCorr.gp-eq` relates a `Gp` only while its bit is set, so clearing bits weakens the relation
+  at the same machine: `FlatCorrespondence.sim-sclob`, `CompiledCorrespondence.compiled-sclob`, used by
+  `ExternalCall.external-returned`, `ExternalAnswer.external-answered` and `SigOpFrame.sigop-arith-corr`
+  (`sigop-regs-ext`/`sigop-regs-int` state the cleared bits).
+- **The VCode side.** `RegisterResidue.Inst` (the record that already ties the frame semantics to `ro`) gains
+  `sclob : fs-sclob ≤ RegOps.sig-clob ro`, each arch's by `refl` (`inst-of`). `FunP.crossS`: at each vop, a name live
+  across in a register is at or above `fs-sclob` (from `Sound.cross-sig`'s `cs ⊓ k ≤ col n` and `Inst.sclob`,
+  `StepImageFacts.sclob-at`). `Joint.DefsFacts` gains a predicate `Xc` beside `Sp` that `steps-core` proves for the
+  names live across (a one-name step: `⊤`); `Op.Seps.kept` carries it, `PostS.others` holds for the colours the SigOp
+  keeps (`KeptC`), and `out-reg`/`out-none`/`out-mem` keep the relation for the names live across only
+  (`Names.Def.keep-on`), no longer for the SigOp's arguments.
+- **Time.** `Image.SymbolsAny` (untouched, but over these interfaces) exhausted the per-module heap (2.7 GB; 73 s and
+  3.6 GB with a larger cap). The profile put 24 s in `funCl`, mostly the occurs check of its `trans` chain's
+  implicit endpoints: stated as a lemma at the pieces' names (`jmpsF`) the module checks in 25 s at 1.7 GB. Its
+  module applications (`O`, `CQ`, `FF`, `PM`) now name only what it uses.
+- **Correction (D778/D779's −24.3%).** It is a whole-program sum per element, not the loops'. The list rows' share
+  is mostly the build loop every list row shares (`list-drop`: −43 per element); above `list-drop`, list-sum and
+  list-count were already ≈ 0 before and after, the trees (the general cata) gained −210…−350 per element, and the
+  rows not yet specialised (list-map …) stay ≈ 196 above. From here bench results are given per element minus
+  `list-drop`/`tree-drop`, beside the loop against `bench/cata/hand/*.s`.
+- **Infrastructure.** `scripts/check-cone.py` checks a module that exhausts the heap once more at
+  `CHECK_CONE_RETRY_MEM` (4500M): the apex files `VCodeCorrect.<arch>.File` peak at 3.3 GB loading their cone.
+- **Also recorded here (docs only):** design §10, step 5 and the sizes: per arch a linear `RegFacts` instance in place
+  of the role-pair enumerations, the two runs (`ArithRun.ar-role`, `ExternalCall.Saved`) stating the block, and the
+  per-arch audit of 2026-12-13 (x86-64 nine, `sig-clob` 5; x86-32 unchanged; riscv64 eleven, `sig-clob` 8).
+- **Checks:** every changed module `make agda` exit 0; VCodeCorrect cones and roots ×3 exit 0 (the `File` modules
+  at the retry cap, 46–96 s, 3.3 GB); MAlonzo regenerated, `cabal build`; asm diff vs D787 over every `--vcode`
+  setting: 9024 builds, 0 differ.

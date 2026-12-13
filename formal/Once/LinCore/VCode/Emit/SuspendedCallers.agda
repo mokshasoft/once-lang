@@ -47,7 +47,7 @@ import Once.LinCore.VCode.Check.Soundness
 import Once.LinCore.Machine.LabelCount
 import Once.LinCore.VCode.Emit.Vop
 import Once.LinCore.VCode.Emit.Joint
-open import Once.LinCore.VCode.Syntax fmt using (module Step; module Machine; VFun; module VFun; _⨾_; vcall; vcallc)
+open import Once.LinCore.VCode.Syntax fmt using (module Step; module Machine; VFun; module VFun; _⨾_; vcall; vcallc; vop)
 open import Once.LinCore.VCode.Emit.Placed fmt using (Pos)
 open import Once.LinCore.VCode.Compile.Check fmt using (apart; module Defd)
 open import Once.LinCore.VCode.Compile.Alloc fmt using (memN; minusN; unionN; module Walk)
@@ -105,6 +105,10 @@ module Calls (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → 
       -- (D608) its vops' shapes checked
       vopT     : Once.LinCore.VCode.Check.Soundness.allIF fmt (Once.LinCore.VCode.Emit.Vop.VopShape.vopI fmt {FS} ldConst) fn ≡ true
       crossCc  : ∀ {x w as rs c} → Pos fn (vcallc x w as rs ⨾ c) → ∀ n → memN n (minusN (proj₁ (Walk.walk LI Pm c)) rs) ≡ true → (col n <ᵇ k) ≡ false
+      -- plan 0.166 (D788) at each of its vops, a name live across in a register keeps it: above the block the
+      -- machine's buffer SigOp clears (the checker's `cross-sig` and the arch's `Inst.sclob`)
+      crossS   : ∀ {s as rs c} → Pos fn (vop s as rs ⨾ c) → ∀ n → memN n (minusN (proj₁ (Walk.walk LI Pm c)) rs) ≡ true
+               → (col n <ᵇ k) ≡ true → (FrameSemantics.fs-sclob FS Data.Nat.≤ᵇ col n) ≡ true
       -- (D653) a fused load's name dead after its SigOp
       fzT      : Once.LinCore.VCode.Check.Soundness.allSF fmt (Once.LinCore.VCode.Emit.Joint.FuseCheck.fzDeadI fmt {FS} ldConst k ro owner B fb col us LI Pm) fn ≡ true
 

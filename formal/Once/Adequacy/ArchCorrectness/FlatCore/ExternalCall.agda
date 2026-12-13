@@ -90,7 +90,7 @@ private
     using (AddrMap; enc-sv-at; Window; GapNext; window-floor; HeapView; Memory; RetAddrs; StackWindows; amap; enc-sv; frames-of; readMem; slots; windows-lower; windows-reanchor; RecDef; rec-cell-addr; Slotted; slotted-+; module FlatCorr; module HeapView)
   module CCC = CC o FS slot-size word-eq Reg roles State rreg memory xhalted heap-base link-claim
                  xpc Program compile-trace find-label blk-off blk-len exec modulus
-    using (CompiledCorr; module CompiledCorr)
+    using (CompiledCorr; compiled-sclob; module CompiledCorr)
   module FBo = FB o FS slot-size word-eq using (In; FramesIn)
 open CFC using (HeapView; Memory; readMem; StackWindows; RetAddrs; frames-of; amap; enc-sv; slots; Slotted; slotted-+
                ; windows-reanchor; windows-lower)
@@ -401,13 +401,16 @@ answered-corr {hv} prog fs s s′ v stk′ ob hb fb lg {top} g j m cc ins lk win
     front-buf = ≤-trans (≤-trans (front-lo hv) (CFC.FlatCorr.lo-le (dataCorr cc)))
                   (≤-trans (CFC.window-floor sp (frames-of (falloc fs)) g (m + j) win (at-sp cc)) (m≤m+n (frame-base g) (j * slot-size)))
 
--- an external SigOp's registers: its answer in `Output`, `Input1` unreadable
+-- an external SigOp's registers: its answer in `Output`, `Input1` unreadable, the caller-saved block's bits
+-- cleared (D788)
 sigop-regs-ext : ∀ {A B : Type} (si : SigOpInfo A B) → External (sem si) → ∀ b₀ (r : Registers FS) (v : StoredValue FS)
-               → sigop-regs si b₀ (writeReg r Output v) ≡ ext-regs r v (ans-word B)
+               → sigop-regs si b₀ (writeReg r Output v) ≡ record (ext-regs r v (ans-word B)) { gp-ok = sclob-ok {FS} (Registers.gp-ok r) }
 sigop-regs-ext {B = B} si x b₀ r v = go (sem si) x
   where go : ∀ (c : SigOpSem _ B) → External c
            → record (writeReg r Output v) { in1-ok = bit-after (sigop-owner c) (in1-ok (writeReg r Output v)) false
-                                          ; out-ok = bit-after (sigop-owner c) (ans-word B Data.Bool.∨ b₀) (ans-word B) } ≡ ext-regs r v (ans-word B)
+                                          ; out-ok = bit-after (sigop-owner c) (ans-word B Data.Bool.∨ b₀) (ans-word B)
+                                          ; gp-ok = sclob-ok {FS} (Registers.gp-ok r) }
+             ≡ record (ext-regs r v (ans-word B)) { gp-ok = sclob-ok {FS} (Registers.gp-ok r) }
         go _ ext-ffi   = refl
         go _ ext-calls = refl
         go _ ext-emits = refl
@@ -427,9 +430,11 @@ external-returned : ∀ {hv : HeapView} (prog : AbstractTrace) (fs : FlatState) 
 external-returned {hv} prog fs s s′ {B = B} si {top} x unwritten cc ins lk pv val hl pc′ =
   subst (λ r → CompiledCorr hv prog (stepped r (AbstractExec.sigop-store {FS} si (floc fs))) s′)
         (sym (sigop-regs-ext si x (Registers.out-ok (regs (floc fs))) (regs (floc fs)) (exec-sigop-output si (floc fs))))
-    (subst (λ m → CompiledCorr hv prog (stepped (ext-regs (regs (floc fs)) (exec-sigop-output si (floc fs)) (ans-word B)) m) s′)
+    (subst (λ m → CompiledCorr hv prog (stepped (record (ext-regs (regs (floc fs)) (exec-sigop-output si (floc fs)) (ans-word B))
+                                                        { gp-ok = sclob-ok {FS} (Registers.gp-ok (regs (floc fs))) }) m) s′)
            (sym unwritten)
-      (returned-corr prog fs s s′ (exec-sigop-output si (floc fs)) (ans-word B) _ _ _ {top} cc ins lk pv val hl pc′))
+      (CCC.compiled-sclob prog (stepped (ext-regs (regs (floc fs)) (exec-sigop-output si (floc fs)) (ans-word B)) (floc fs)) s′
+        (returned-corr prog fs s s′ (exec-sigop-output si (floc fs)) (ans-word B) _ _ _ {top} cc ins lk pv val hl pc′)))
   where
     stepped : Registers FS → LocState FS → FlatState
     stepped r m = record fs

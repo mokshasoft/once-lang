@@ -25,7 +25,7 @@ module Once.CCC.Machine.SMCore where
 open import Relation.Binary.Definitions using (DecidableEquality)
 open import Once.Spec.Type using (Base; b-Float; b-Int; b-Unit; b-*; b-+; ∅ₖ)
 
-open import Data.Nat using (ℕ; zero; suc; _+_; _<_; _>_; _≥_; _<ᵇ_; _≡ᵇ_)
+open import Data.Nat using (ℕ; zero; suc; _+_; _<_; _>_; _≥_; _<ᵇ_; _≡ᵇ_; _≤ᵇ_)
 open import Data.Nat.Properties using (_≟_)
 open import Data.Maybe using (Maybe; just; nothing)
 open import Data.Bool using (Bool; true; false; if_then_else_; _∨_; _∧_; not)
@@ -395,18 +395,35 @@ ans-word (A Ty.+ B) = true
 {-# CATCHALL #-}
 ans-word _          = false
 
-sigop-regs : ∀ {FS} {A B : Type} → SigOpInfo A B → Bool → Registers FS → Registers FS
-sigop-regs {B = B} si b₀ r =
-  record r { in1-ok = bit-after (sigop-owner (SigOpInfo.sem si)) (in1-ok r) false
-           ; out-ok = bit-after (sigop-owner (SigOpInfo.sem si)) (ans-word B ∨ b₀) (ans-word B) }
+-- Plan 0.166 (D788): THE CALLER-SAVED BLOCK. A buffer SigOp's code, Once's arith block or someone else's callee,
+-- may write the allocatable registers `Gp i` for `i < fs-sclob` (the arch's caller-saved block, `RegOps.sig-clob`),
+-- so their bits are cleared, whoever owns it; the registers above are kept (the arith frame's and the convention's
+-- preserved registers). The values stay as they were: a cleared bit is what makes a read of them a fault.
+sclob-ok : ∀ {FS} → (ℕ → Bool) → ℕ → Bool
+sclob-ok {FS} g i = (FrameSemantics.fs-sclob FS ≤ᵇ i) ∧ g i
 
--- an internal SigOp's registers are its write alone, `Output`'s bit set when the answer has a word there
+-- a bit the block keeps was set before
+sclob-le : ∀ {FS} (g : ℕ → Bool) i → sclob-ok {FS} g i ≡ true → g i ≡ true
+sclob-le {FS} g i = go (FrameSemantics.fs-sclob FS ≤ᵇ i)
+  where go : ∀ b → b ∧ g i ≡ true → g i ≡ true
+        go true  e = e
+        go false ()
+
+sigop-regs : ∀ {FS} {A B : Type} → SigOpInfo A B → Bool → Registers FS → Registers FS
+sigop-regs {FS} {B = B} si b₀ r =
+  record r { in1-ok = bit-after (sigop-owner (SigOpInfo.sem si)) (in1-ok r) false
+           ; out-ok = bit-after (sigop-owner (SigOpInfo.sem si)) (ans-word B ∨ b₀) (ans-word B)
+           ; gp-ok  = sclob-ok {FS} (gp-ok r) }
+
+-- an internal SigOp's registers are its write alone, `Output`'s bit set when the answer has a word there, and the
+-- caller-saved block's bits cleared
 sigop-regs-int : ∀ {FS} {A B : Type} (si : SigOpInfo A B) → Internal (SigOpInfo.sem si)
-               → ∀ b₀ (r : Registers FS) → sigop-regs si b₀ r ≡ record r { out-ok = ans-word B ∨ b₀ }
-sigop-regs-int {B = B} si i b₀ r = go (SigOpInfo.sem si) i
+               → ∀ b₀ (r : Registers FS) → sigop-regs si b₀ r ≡ record r { out-ok = ans-word B ∨ b₀ ; gp-ok = sclob-ok {FS} (gp-ok r) }
+sigop-regs-int {FS} {B = B} si i b₀ r = go (SigOpInfo.sem si) i
   where go : ∀ (s : SigOpSem _ B) → Internal s
            → record r { in1-ok = bit-after (sigop-owner s) (in1-ok r) false
-                      ; out-ok = bit-after (sigop-owner s) (ans-word B ∨ b₀) (ans-word B) } ≡ record r { out-ok = ans-word B ∨ b₀ }
+                      ; out-ok = bit-after (sigop-owner s) (ans-word B ∨ b₀) (ans-word B)
+                      ; gp-ok  = sclob-ok {FS} (gp-ok r) } ≡ record r { out-ok = ans-word B ∨ b₀ ; gp-ok = sclob-ok {FS} (gp-ok r) }
         go .(blockV _ _ _) int-block = refl
         go .(primV _)      int-prim  = refl
 

@@ -545,7 +545,7 @@ module Sig (ρ : ℕ → ℕ) (Lv : ℕ → Set) (inj : ∀ r r′ → Lv r → 
     step-rel = record
       { l-regs = λ { Input1 _ → L.LRel.l-regs R Input1 io
                    ; Output ok → output-eq (pre ok) (effect si)
-                   ; (Gp i) ok → L.LRel.l-regs R (Gp i) ok }
+                   ; (Gp i) ok → L.LRel.l-regs R (Gp i) (sclob-le {FS} (Registers.gp-ok (LocState.regs s)) i ok) }
       ; l-stack = L.LRel.l-stack st-rel
       ; l-heap = L.LRel.l-heap st-rel
       ; l-live = L.LRel.l-live st-rel
@@ -556,7 +556,7 @@ module Sig (ρ : ℕ → ℕ) (Lv : ℕ → Set) (inj : ∀ r r′ → Lv r → 
       -- D769: an external call drops `Input1`, on both sides alike
       ; l-ok = λ { Input1 → cong (λ b → bit-after (Once.SigOp.Info.sigop-owner (SigOpInfo.sem si)) b false) (L.LRel.l-ok R Input1)
                  ; Output → cong (λ b′ → bit-after (Once.SigOp.Info.sigop-owner (SigOpInfo.sem si)) (ans-word B ∨ b′) (ans-word B)) (L.LRel.l-ok R Output)
-                 ; (Gp i) → L.LRel.l-ok R (Gp i) } }
+                 ; (Gp i) → cong (λ b → (FrameSemantics.fs-sclob FS Data.Nat.≤ᵇ i) ∧ b) (L.LRel.l-ok R (Gp i)) } }
       where
         -- an answer with no register word: Output kept, its bit with it
         pre : bit-after (Once.SigOp.Info.sigop-owner (SigOpInfo.sem si)) (ans-word B ∨ Registers.out-ok (LocState.regs s)) (ans-word B) ≡ true
