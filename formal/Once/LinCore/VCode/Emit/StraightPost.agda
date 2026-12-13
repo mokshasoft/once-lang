@@ -6,7 +6,7 @@
 -- STEP LEAVES, SHARED BY THE INSTRUCTIONS.
 --
 -- Every straight-line instruction's code ends writing its defined name's
--- location: the register `Gp (col d)` (`postGp`) or the slot `suc (B + col d)`
+-- location: the register `Gp (col d)` (`postGp`) or the slot `slot k B (col d)`
 -- (`postSl`), from a state whose registers and memory are the step's start's
 -- but for `Output`. Both leave the relation (`MemRel`), `d`'s colour holding
 -- its word, every other colour as it was (`Post`) — `VCode.Emit.Names`' step lemmas'
@@ -31,7 +31,8 @@ open import Once.LinCore.Core.FlatTypes using (Lit)
 module Once.LinCore.VCode.Emit.StraightPost (fmt : TargetNum) {FS : FrameSemantics} where
 
 open import Once.LinCore.VCode.Syntax fmt using (module Step)
-open import Once.LinCore.VCode.Emit.Lit fmt {FS} using (Pub; module Rel; stack-other; stack-same; slot-apart)
+open import Once.LinCore.VCode.Emit.Lit fmt {FS} using (Pub; module Rel; stack-other; stack-same)
+open import Once.LinCore.VCode.Compile.Slot using (slot; slot-apart)
 open FlatMachine {FS} using (FlatState; module FlatState; flat-step-straight; straight-at)
 open FlatState using (floc; falloc; fpc)
 open MemOps {FS} using (readLoc; writeLocToStack)
@@ -49,7 +50,7 @@ okval false v x ()
 module P (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : RegOps) (B : ℕ) (col : ℕ → ℕ) where
   open Step {FS} {ℕ} Data.Nat._≟_ ldConst using (Mem; mem)
   open Rel ldConst using (MemRel; module MemRel; cur; module Names)
-  open Names k B using (rdC)
+  open Names k B using (rdC; rdC-same)
 
   gpN = FrameSemantics.fs-gp FS
 
@@ -63,7 +64,7 @@ module P (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : RegOps)
   -- the layout at a colour: a register of the target, or a slot inside the reservation
   FitsC : ℕ → FlatState → Set
   FitsC c fs = ((c <ᵇ k) ≡ true → (c <ᵇ gpN) ≡ true)
-             × ((c <ᵇ k) ≡ false → (suc (B + c) <ᵇ AllocState.frame-slots (falloc fs)) ≡ true)
+             × ((c <ᵇ k) ≡ false → (slot k B c <ᵇ AllocState.frame-slots (falloc fs)) ≡ true)
 
   -- registers rewritten: memory as it was
   rd-regs : ∀ (s′ : LocState FS) rg′ l → readLoc (record s′ { regs = rg′ }) l ≡ readLoc s′ l
@@ -81,7 +82,7 @@ module P (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : RegOps)
     rg = LocState.regs s₀
     al = falloc fs
     cd = col d
-    jd = suc (B + cd)
+    jd = slot k B cd
 
     rel-keep : ∀ (fs′ : FlatState) → falloc fs′ ≡ al
              → LocState.halted (floc fs′) ≡ LocState.halted s₀ → LocState.faulted (floc fs′) ≡ LocState.faulted s₀
@@ -99,15 +100,9 @@ module P (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : RegOps)
     rdC-eq : ∀ (fs′ : FlatState) c′ → falloc fs′ ≡ al
            → reg-ok (LocState.regs (floc fs′)) (Gp c′) ≡ reg-ok rg (Gp c′)
            → readReg (LocState.regs (floc fs′)) (Gp c′) ≡ readReg rg (Gp c′)
-           → readLoc (floc fs′) (AtStack (cur al) (suc (B + c′))) ≡ readLoc s₀ (AtStack (cur al) (suc (B + c′)))
+           → ((c′ <ᵇ k) ≡ false → readLoc (floc fs′) (AtStack (cur al) (slot k B c′)) ≡ readLoc s₀ (AtStack (cur al) (slot k B c′)))
            → rdC fs′ c′ ≡ rdC fs c′
-    rdC-eq fs′ c′ ea eo er el =
-      trans (cong (λ a → if c′ <ᵇ k then (if reg-ok (LocState.regs (floc fs′)) (Gp c′) then just (readReg (LocState.regs (floc fs′)) (Gp c′)) else nothing)
-                           else readLoc (floc fs′) (AtStack (cur a) (suc (B + c′)))) ea)
-            (cong₃ (λ o r l → if c′ <ᵇ k then (if o then just r else nothing) else l) eo er el)
-      where
-        cong₃ : ∀ {X Y Z Q : Set} (f : X → Y → Z → Q) {x x′ y y′ z z′} → x ≡ x′ → y ≡ y′ → z ≡ z′ → f x y z ≡ f x′ y′ z′
-        cong₃ f refl refl refl = refl
+    rdC-eq fs′ c′ = rdC-same fs fs′ c′
 
     -- ★ `d` a register: `Gp cd` written
     postGp : ∀ x′ → x′ ≡ x → (cd <ᵇ k) ≡ true → ∀ n → Post m fs (record fs { floc = record s₀ { regs = writeReg rg (Gp cd) x′ } ; fpc = n }) d x
@@ -117,7 +112,7 @@ module P (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : RegOps)
                                 else readLoc (record s₀ { regs = writeReg rg (Gp cd) x′ }) (AtStack (cur al) jd)) ≡ just x) (sym ed)
                    (trans (cong (λ b → if b then just (readReg (writeReg rg (Gp cd) x′) (Gp cd)) else nothing) (gp-upd-same cd true (Registers.gp-ok rg)))
                           (cong just (trans (gp-upd-same cd x′ (Registers.gp rg)) xe)))
-      ; others = λ c′ ne → rdC-eq fG c′ refl (gp-upd-other cd c′ true (Registers.gp-ok rg) ne) (gp-upd-other cd c′ x′ (Registers.gp rg) ne) refl
+      ; others = λ c′ ne → rdC-eq fG c′ refl (gp-upd-other cd c′ true (Registers.gp-ok rg) ne) (gp-upd-other cd c′ x′ (Registers.gp rg) ne) (λ _ → refl)
       ; runs   = h }
       where
         fG : FlatState
@@ -133,7 +128,7 @@ module P (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : RegOps)
                                 else readLoc (writeLocToStack sB (cur al) jd x′) (AtStack (cur al) jd)) ≡ just x) (sym ed)
                    (trans (stack-same sB (cur al) jd x′) (cong just xe))
       ; others = λ c′ ne → rdC-eq fS c′ refl (cong (λ f → f c′) eo) (cong (λ f → f c′) eg)
-                             (trans (stack-other sB (cur al) jd x′ (cur al) (suc (B + c′)) (slot-apart B cd c′ ne)) (rd-regs s₀ rgB (AtStack (cur al) (suc (B + c′)))))
+                             (λ e′ → trans (stack-other sB (cur al) jd x′ (cur al) (slot k B c′) (slot-apart k B ed e′ ne)) (rd-regs s₀ rgB (AtStack (cur al) (slot k B c′))))
       ; runs   = h }
       where
         sB = record s₀ { regs = rgB }

@@ -11,9 +11,10 @@
 --
 -- A function's frame: the buffer (slots 0…: a sigop's argument and answer,
 -- a call's arguments and results, a jump's parallel move), the area save
--- slot, then a slot per colour. A call passes, in `Input1`, the caller's
--- buffer, which holds the arguments and receives the results; a jump moves
--- its arguments through the buffer (a parallel move).
+-- slot, then a slot per slot colour (none for a register colour, D792). A
+-- call passes, in `Input1`, the caller's buffer, which holds the arguments
+-- and receives the results; a jump moves its arguments through the buffer
+-- (a parallel move).
 ------------------------------------------------------------------------
 
 {-# OPTIONS --guardedness #-}
@@ -29,6 +30,7 @@ open import Once.CCC.Label using (LabelId; mkLabelId; EntryId; e-fn; e-thunk)
 import Once.Spec.Type as ST
 open import Once.SigOp.Info using (SigOpInfo; module SigOpInfo; effect; EffectShape; Pure)
 import Once.LinCore.VCode.Compile.FrameSize
+open import Once.LinCore.VCode.Compile.Slot using (slot)
 open import Once.CCC.Machine.SMCore
   using ( AbstractInstr; AbstractTrace; instr-ctrl; c-label; c-jmp; c-branch-tag-zero; c-branch-reg; c-entry; c-ret; c-call-fn
         ; c-start; c-leave; load-from-slot; store-at-slot; lea-slot; restore-input; mov-to-input; mov-to-output; load-at; store-at
@@ -244,7 +246,7 @@ module Emit (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : RegO
   sizeF f = sizeBs (VFun.blocks f) (let r = sizeC (VFun.entry f) in maxN (VFun.params f) ⊔ proj₁ r , length (VFun.params f) ⊔ proj₂ r)
 
   ----------------------------------------------------------------------
-  -- ★ the code, in a function's frame `B` (the buffer's size; the save slot `B`, name `n` at `suc B + n`)
+  -- ★ the code, in a function's frame `B` (the buffer's size; the save slot `B`, a slot colour's name past it)
   ----------------------------------------------------------------------
 
   -- ★ D635: the names a code uses, a name once per use
@@ -280,9 +282,10 @@ module Emit (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : RegO
 
   -- (`us`: the function's uses, `usesF`)
   module InFun (owner : EntryId) (B : ℕ) (fb : ℕ) (col : ℕ → ℕ) (us : List ℕ) where
-    -- a name's slot: its location number's (`VCode.Compile.Check.allocV`), past the buffer and the save slot
+    -- a name's slot: its colour's (`VCode.Compile.Check.allocV`), past the buffer and the save slot, the
+    -- slot colours from `k` on (`Compile.Slot`, D792)
     sl : ℕ → ℕ
-    sl n = suc (B + col n)
+    sl n = slot k B (col n)
 
     -- ★ D537: a colour `< k` is a register, `Gp` of it
     inReg : ℕ → Bool
@@ -634,14 +637,14 @@ module Emit (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : RegO
 
     -- the words a function's frame holds: what it needs (D584: on a target with no registers, `k = 0`, at
     -- least one name slot, so the clamped colour below has one: a word, only in a function with no names;
-    -- with registers the clamped colour is a register), rounded unless it is free (plan 0.111 S2.4b), so
-    -- that the stack pointer is aligned at an external call
+    -- with registers the clamped colour is a register; the register colours take no word, D792), rounded
+    -- unless it is free (plan 0.111 S2.4b), so that the stack pointer is aligned at an external call
     alignOf : VFun ℕ → ℕ
     alignOf f = if free (VFun.name f) then 0 else RegOps.align-1 ro
 
     frOf : VFun ℕ → ℕ
     frOf f = Once.LinCore.VCode.Compile.FrameSize.round (alignOf f) (VFun.retw f)
-               (suc (bufOf f) + (proj₂ (allocV k (RegOps.sig-clob ro) f) ⊔ (1 ∸ k)))
+               (suc (bufOf f) + ((proj₂ (allocV k (RegOps.sig-clob ro) f) ⊔ (1 ∸ k)) ∸ k))
 
     -- ★ a function: its entry (the area's address kept when a return needs it, the parameters in from registers
     -- or the area), its code

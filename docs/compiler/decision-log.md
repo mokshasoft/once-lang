@@ -30610,3 +30610,25 @@ with a digit, so no emitted symbol changes.
 - **Checks:** VCodeCorrect cones ×3 exit 0 (x86-64 256 modules in 96.6 min, x86-32, riscv64; each root at
   4500M); MAlonzo regenerated, cabal build; exit tests x86-64 222/224, riscv64 222/224 (`fold-long-nat` ×2,
   inherited, D775), x86-32 224/224, seL4 all three; `many-live-names` exit 163 on all three.
+
+### D792 — Plan 0.166: a frame word per slot colour only (the register colours take none; emitted code changes, for approval at the master merge) (2026-12-13)
+
+- **What.** A name's slot was `suc (B + col n)`: a frame with any slot reserved a word for every register colour
+  below `k` too, so D791's larger `k` grew frames (x86-64 by 4–6 words, `monoid-or` at `--inline` +1324 bytes of
+  32-bit displacements). Now `Compile.Slot.slot k B c = suc (B + (c ∸ k))` and the frame's name words are
+  `N ∸ k` (`N` the colours, at least one when `k = 0`, D584), `Compile.Emit.InFun.sl` and `Prog.frOf` read it.
+- **The facts once** (the user, 2026-12-13: proofs as a proof engineer writes them). `slot` is opaque, so its
+  readers use its facts, never its digits: `slot-inj`/`slot-apart` (on slot colours), `slot-above`/`slot-past`
+  (past the buffer and the save slot `B`), `slot-fit` (inside `suc B + (N ∸ k)`: `StepImageFacts.slfit`),
+  `slot-nz` (not the parallel move's breaker). The proofs spelt `suc (B + col n)` in ~25 `Emit` modules and
+  did their own arithmetic (`buf-apart`, `Lit.slot-apart`, five `ne-B`, `+-cancelˡ`/`suc-injective` chains in
+  `Mov`, `Jump`, `ParallelMove`); they now name `slot` and read the facts. Two register colours now share a
+  slot number, so a colour's slot matters only for a slot colour: `Emit.Lit.Names.rdC-same` takes the slot's
+  equality under `(c <ᵇ k) ≡ false`, and the local `rdC-eq` copies (`Lit`, `StraightPost`) are it.
+- **Emitted code vs D791** (freeze, `--vcode`, 9072 builds): instructions identical on all three; only frame
+  sizes and displacements change. x86-64 `.text` 16 453 924 → 16 254 200 (−1.2%, 1056 smaller, none larger),
+  x86-32 −0.1% (128 smaller), riscv64 2880 differ at equal size (fixed-width). Against D788 the x86-64 builds
+  that were larger drop from 660 (worst +1324 bytes) to 148 (worst +8: REX prefixes of the new registers),
+  x86-64 `.text` −3.1%. No exit code changes. bench/cata rows: exit codes the same, per element unchanged
+  (within 0.1%; the step counts count instructions, and only frame displacements moved), slots the same.
+- **Checks:** VCodeCorrect cones ×3 exit 0 (x86-64 167 modules in 65.3 min, x86-32 and riscv64 1.8 min each, roots at 4500M); MAlonzo regenerated, cabal build; exit tests ×3 as the base (x86-64 and riscv64 222/224, fold-long-nat ×2 inherited from D775; x86-32 224/224; seL4 passes on all three); freeze 9072 builds compared against D791 and D788 (above).

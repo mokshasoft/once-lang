@@ -32,6 +32,8 @@ open import Once.CCC.Machine.Flat using (module FlatMachine)
 open import Once.CCC.Machine.Locations using (AtStack; AtDynamic)
 open import Once.LinCore.Core.FlatTypes using (Lit)
 
+import Once.LinCore.VCode.Compile.Slot
+
 module Once.LinCore.VCode.Emit.Enter (fmt : TargetNum) {FS : FrameSemantics} where
 
 open import Once.LinCore.VCode.Syntax fmt using (module Step)
@@ -811,11 +813,11 @@ module JointCall (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ 
       live : ∀ n → memN n (minusN (proj₁ (walk c)) rs) ≡ true → memN n (proj₁ (walk (i ⨾ c))) ≡ true
       live n mn = mem-unionʳ n (useI i) (minusN (proj₁ (walk c)) (defI i)) (subst (λ d → memN n (minusN (proj₁ (walk c)) d) ≡ true) (sym dI) mn)
       nmS : ∀ n → memN n (minusN (proj₁ (walk c)) rs) ≡ true → ∀ w → e n ≡ just w
-          → LocState.stackMem (floc fsP) fB (suc (B + col n)) ≡ just w
+          → LocState.stackMem (floc fsP) fB (Once.LinCore.VCode.Compile.Slot.slot k B (col n)) ≡ just w
       nmS n mn w en =
-        trans (EnterKeep.other K fB (suc (B + col n)) (neB fB (inj₁ refl)))
+        trans (EnterKeep.other K fB (Once.LinCore.VCode.Compile.Slot.slot k B (col n)) (neB fB (inj₁ refl)))
               (trans (sym (cong (λ b′ → if b′ then (if reg-ok (LocState.regs (floc fsB)) (Gp (col n)) then just (readReg (LocState.regs (floc fsB)) (Gp (col n))) else nothing)
-                                         else readLoc (floc fsB) (AtStack fB (suc (B + col n)))) (xc n mn)))
+                                         else readLoc (floc fsB) (AtStack fB (Once.LinCore.VCode.Compile.Slot.slot k B (col n)))) (xc n mn)))
                      (trans (Passed.cols PS (col n) (xc n mn)) (trans (rdE (col n)) (Run.names Rn n (live n mn) w en))))
       saved : SavedAt Pc sp fB (AllocState.frame-slots alB) (suc (fpc fsB)) fsP
       saved = record
@@ -918,10 +920,10 @@ module JointCall (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ 
           at true  = guard-st (AbstractExec.load-ok? {FS} src Input1 s) s (load-src src Input1 s al) f j (e s)
           at false = refl
       gt : ∀ b → LocState.stackMem (floc (flat-step-straight (if b then instr-load (s-reg (Gp (col x))) Input1
-                                                               else instr-load (s-word (p-slot (suc (B + col x)))) Input1) fs)) f j
+                                                               else instr-load (s-word (p-slot (Once.LinCore.VCode.Compile.Slot.slot k B (col x)))) Input1) fs)) f j
                  ≡ LocState.stackMem s f j
       gt true  = ld (s-reg (Gp (col x))) (λ _ → refl)
-      gt false = ld (s-word (p-slot (suc (B + col x)))) (λ s′ → elwv-st Input1 (LocState.stackMem s′ (AllocState.current-frame al) (suc (B + col x))) s′ f j)
+      gt false = ld (s-word (p-slot (Once.LinCore.VCode.Compile.Slot.slot k B (col x)))) (λ s′ → elwv-st Input1 (LocState.stackMem s′ (AllocState.current-frame al) (Once.LinCore.VCode.Compile.Slot.slot k B (col x))) s′ f j)
       go : ∀ b → LocState.stackMem (floc (if b then fs else flat-step-straight (get Input1 x) fs)) f j ≡ LocState.stackMem s f j
       go true  = refl
       go false = gt (col x <ᵇ k)
@@ -930,7 +932,7 @@ module JointCall (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ 
   getQ : ∀ {Q : AbstractInstr → Set} → (∀ src r → Q (instr-load src r)) → ∀ r n → Q (get r n)
   getQ {Q} q r n = go (col n <ᵇ k)
     where
-      go : ∀ b → Q (if b then instr-load (s-reg (Gp (col n))) r else instr-load (s-word (p-slot (suc (B + col n)))) r)
+      go : ∀ b → Q (if b then instr-load (s-reg (Gp (col n))) r else instr-load (s-word (p-slot (Once.LinCore.VCode.Compile.Slot.slot k B (col n)))) r)
       go true  = q _ _
       go false = q _ _
 

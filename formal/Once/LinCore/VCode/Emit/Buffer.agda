@@ -5,7 +5,7 @@
 -- Once.LinCore.VCode.Emit.Buffer (was `EmitBuf`, T4b) — plan 0.159 R4 (g) (D560): ★ THE BUFFER.
 --
 -- A sigop's operands, a jump's arguments and a call's pass through the
--- frame's buffer, slots `0 … B` (the names' slots are `suc (B + c)`, past
+-- frame's buffer, slots `0 … B` (the names' slots are `slot k B c`, past
 -- it). The emission writes a name's word to a buffer slot (`toSlot`: its
 -- register stored, or its slot loaded into `Output` and stored); the VCode
 -- machine stores the word there itself (`bufIn`). Both write their own
@@ -41,16 +41,12 @@ open import Once.LinCore.VCode.Syntax fmt using (module Step)
 import Once.LinCore.VCode.Compile.Emit
 open import Once.LinCore.VCode.Emit.Straight {FS} using (runS; runS-++)
 open import Once.LinCore.VCode.Emit.Lit fmt {FS} using (Pub; module Rel; stack-same; stack-other)
+open import Once.LinCore.VCode.Compile.Slot using (slot; slot-past)
 open import Once.LinCore.VCode.Emit.StraightPost fmt {FS} using (okval; ∧-t; module P)
 open FlatMachine {FS} using (FlatState; module FlatState; flat-step-straight; straight-at)
 open FlatState using (floc; falloc; fpc)
 open MemOps {FS} using (readLoc; writeLocToStack)
 open AbstractExec {FS} using (reg-guard)
-
--- ★ a buffer slot lies below every name's slot
-buf-apart : ∀ B j c → j < suc B → j ≢ suc (B + c)
-buf-apart B j c lt refl =
-  Data.Nat.Properties.<-irrefl refl (Data.Nat.Properties.≤-trans (Data.Nat.Properties.≤-pred lt) (Data.Nat.Properties.m≤m+n B c))
 
 -- ★ slots `j …` of frame `f` hold the words `ws`
 Holds : LocState FS → FrameSemantics.Frame FS → ℕ → List (StoredValue FS) → Set
@@ -207,7 +203,7 @@ module BufStep (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : R
       rg = LocState.regs s₀
       al = falloc fs
       cn = col n
-      jn = suc (B + cn)
+      jn = slot k B cn
       open At m fs R h n x using (rel-keep; rdC-eq)
 
       -- the slot written from registers `rgB` (as `rg` but for `Output`)
@@ -218,7 +214,7 @@ module BufStep (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : R
         ; at-j   = trans (stack-same sB (cur al) j x′) (cong just xe)
         ; keep   = λ j′ ne → trans (stack-other sB (cur al) j x′ (cur al) j′ (λ e → ne (sym e))) (rd-regs s₀ rgB (AtStack (cur al) j′))
         ; others = λ c → rdC-eq fS c refl (cong (λ f → f c) eo) (cong (λ f → f c) eg)
-                           (trans (stack-other sB (cur al) j x′ (cur al) (suc (B + c)) (buf-apart B j c lt)) (rd-regs s₀ rgB (AtStack (cur al) (suc (B + c)))))
+                           (λ _ → trans (stack-other sB (cur al) j x′ (cur al) (slot k B c) (slot-past k B c lt)) (rd-regs s₀ rgB (AtStack (cur al) (slot k B c))))
         ; alloc  = refl
         ; runs   = h }
         where
@@ -290,7 +286,7 @@ module BufStep (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : R
 
   -- the layout's facts move with the allocator
   fits-al : ∀ {fs fs′} c → falloc fs′ ≡ falloc fs → FitsC c fs → FitsC c fs′
-  fits-al c ea F = proj₁ F , λ q → subst (λ a → (suc (B + c) <ᵇ AllocState.frame-slots a) ≡ true) (sym ea) (proj₂ F q)
+  fits-al c ea F = proj₁ F , λ q → subst (λ a → (slot k B c <ᵇ AllocState.frame-slots a) ≡ true) (sym ea) (proj₂ F q)
 
   -- ★★ `toBuf j ns`, from a related running state with the names holding `ws`
   toBuf-core : ∀ j ns ws m fs → MemRel B m fs → LocState.halted (floc fs) ≡ false → (∀ n → FitsC (col n) fs)

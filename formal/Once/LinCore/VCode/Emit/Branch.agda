@@ -37,6 +37,8 @@ open import Once.CCC.Machine.Flat using (module FlatMachine)
 open import Once.LinCore.Core.FlatTypes using (Lit)
 open import Once.CCC.Machine.Locations using (AtStack)
 
+open import Once.LinCore.VCode.Compile.Slot using (slot)
+
 module Once.LinCore.VCode.Emit.Branch (fmt : TargetNum) {FS : FrameSemantics} where
 
 import Once.LinCore.VCode.Compile.Emit
@@ -70,7 +72,7 @@ module JointBrt (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ �
                 (k : ℕ) (ro : RegOps) (B : ℕ) (owner : EntryId) (fb : ℕ) (col : ℕ → ℕ) (us : List ℕ) (LI Pm ps : ℕ → List ℕ) (nb : ℕ)
                 (image : AbstractTrace) (FR : ℕ)
                 (gpfit : ∀ n → (col n <ᵇ k) ≡ true → (col n <ᵇ FrameSemantics.fs-gp FS) ≡ true)
-                (slfit : ∀ n → (col n <ᵇ k) ≡ false → (suc (B + col n) <ᵇ FR) ≡ true)
+                (slfit : ∀ n → (col n <ᵇ k) ≡ false → (slot k B (col n) <ᵇ FR) ≡ true)
                 (bufit : ∀ j′ → j′ < suc B → (j′ <ᵇ FR) ≡ true) where
   open Step {FS} {ℕ} Data.Nat._≟_ ldConst using (Mem; module Mem; Env; gets; sets; use; faultM)
   open Machine {FS} {ℕ} Data.Nat._≟_ ldConst fr using (VState; vstate; module VState; stepS; blockAt; jumpS; faultS; Susp)
@@ -142,7 +144,7 @@ module JointBrt (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ �
       rg = LocState.regs s₀
       al = falloc fs
       c = col t
-      jn = suc (B + c)
+      jn = slot k B c
       iS = instr-load (s-word (p-slot jn)) Output
       rd : ∀ b → (c <ᵇ k) ≡ b → (if b then (if Registers.gp-ok rg c then just (Registers.gp rg c) else nothing)
                                  else readLoc s₀ (AtStack (cur al) jn)) ≡ just x
@@ -151,7 +153,7 @@ module JointBrt (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ �
       fsO = record fs { floc = record s₀ { regs = writeReg rg Output x } ; fpc = suc (fpc fs) }
       oth : ∀ c′ → rdC fsO c′ ≡ rdC fs c′
       oth c′ = cong (λ v → if c′ <ᵇ k then (if Registers.gp-ok rg c′ then just (Registers.gp rg c′) else nothing) else v)
-                    (rd-regs s₀ (writeReg rg Output x) (AtStack (cur al) (suc (B + c′))))
+                    (rd-regs s₀ (writeReg rg Output x) (AtStack (cur al) (slot k B c′)))
       TO : TagR m fs fsO x Output
       TO = record { rel = rel-flat R (writeReg rg Output x) (suc (fpc fs)) ; runs = h ; others = oth ; alloc = refl ; test = refl }
       go : ∀ b → (c <ᵇ k) ≡ b → TagR m fs (runS (if b then [] else iS ∷ []) fs) x (if b then Gp c else Output)

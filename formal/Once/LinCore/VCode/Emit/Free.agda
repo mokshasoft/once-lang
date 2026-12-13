@@ -33,6 +33,8 @@ open import Once.LinCore.Core.FlatTypes using (Lit)
 open import Once.Memory.HeapAddress using (module HeapRef; module HeapLocation; offsetHL)
 open import Data.Unit.Base using (tt)
 
+open import Once.LinCore.VCode.Compile.Slot using (slot)
+
 module Once.LinCore.VCode.Emit.Free (fmt : TargetNum) {FS : FrameSemantics} where
 
 open import Once.LinCore.VCode.Syntax fmt using (module Step; vfree; vfreec)
@@ -185,7 +187,7 @@ module FreeStep (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : 
       rg = LocState.regs s₀
       al = falloc fs
       cp = col p
-      jp = suc (B + cp)
+      jp = slot k B cp
       F : AbstractTrace
       F = instr-free-heap j ∷ []
       rd : ∀ b → (cp <ᵇ k) ≡ b → (if b then (if Registers.gp-ok rg cp then just (Registers.gp rg cp) else nothing)
@@ -266,7 +268,7 @@ module FreeStep (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : 
       rg = LocState.regs s₀
       al = falloc fs
       cn = col n
-      jn = suc (B + cn)
+      jn = slot k B cn
       fsX = record fs { floc = record s₀ { regs = writeReg rg r x } ; fpc = suc (fpc fs) }
       rd : ∀ b → (cn <ᵇ k) ≡ b → (if b then (if Registers.gp-ok rg cn then just (Registers.gp rg cn) else nothing)
                                     else readLoc s₀ (AtStack (cur al) jn)) ≡ just x
@@ -296,9 +298,9 @@ module FreeStep (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : 
            → ∀ c → rdC fs₁ c ≡ rdC fs₂ c
     rdC-by fs₁ fs₂ er es ef c =
       trans (cong (λ rg′ → if c <ᵇ k then (if reg-ok rg′ (Gp c) then just (readReg rg′ (Gp c)) else nothing)
-                           else LocState.stackMem (floc fs₁) (cur (falloc fs₁)) (suc (B + c))) er)
+                           else LocState.stackMem (floc fs₁) (cur (falloc fs₁)) (slot k B c)) er)
             (cong₂ (λ sm f′ → if c <ᵇ k then (if reg-ok (LocState.regs (floc fs₂)) (Gp c) then just (readReg (LocState.regs (floc fs₂)) (Gp c)) else nothing)
-                              else sm f′ (suc (B + c))) es ef)
+                              else sm f′ (slot k B c)) es ef)
 
   -- ★★ from a state whose `Output` and `Input1` hold the chain's ends: the chain free
   fc-core : ∀ j m fsB → MemRel B m fsB → LocState.halted (floc fsB) ≡ false

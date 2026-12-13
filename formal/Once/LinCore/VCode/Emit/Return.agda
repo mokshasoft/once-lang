@@ -42,6 +42,8 @@ open import Once.CCC.Machine.Flat using (module FlatMachine)
 open import Once.CCC.Machine.Locations using (AtStack; AtDynamic)
 open import Once.LinCore.Core.FlatTypes using (Lit)
 
+open import Once.LinCore.VCode.Compile.Slot using (slot; slot-past; slot-above)
+
 module Once.LinCore.VCode.Emit.Return (fmt : TargetNum) {FS : FrameSemantics} where
 
 open import Once.LinCore.VCode.Syntax fmt using (module Step)
@@ -91,7 +93,7 @@ module RetStep (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : R
   retOut-all {Q} L j (n ∷ ns) = ++⁺ (go (col n <ᵇ k)) (retOut-all L (suc j) ns)
     where
       go : ∀ b → All Q (if b then instr-store (Gp (col n)) (p-at Input1 j) ∷ []
-                        else instr-load (s-word (p-slot (suc (B + col n)))) Output ∷ instr-store Output (p-at Input1 j) ∷ [])
+                        else instr-load (s-word (p-slot (slot k B (col n)))) Output ∷ instr-store Output (p-at Input1 j) ∷ [])
       go true  = LSQ.q-st L _ _ ∷ []
       go false = LSQ.q-ld L _ _ ∷ LSQ.q-st L _ _ ∷ []
 
@@ -113,7 +115,7 @@ module RetStep (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : R
                 → let fs′ = record fs { floc = record (floc fs) { regs = writeReg (LocState.regs (floc fs)) Input1 v } ; fpc = suc (fpc fs) } in
                   MemRel B m fs′ × (∀ c → rdC fs′ c ≡ rdC fs c)
   restore-keeps m fs v R h =
-    rel-keep fs′ refl refl refl refl refl (λ l _ → rd-regs (floc fs) (writeReg (LocState.regs (floc fs)) Input1 v) l) , λ c → rdC-eq fs′ c refl refl refl (rd-regs (floc fs) (writeReg (LocState.regs (floc fs)) Input1 v) (AtStack (cur (falloc fs)) (suc (B + c))))
+    rel-keep fs′ refl refl refl refl refl (λ l _ → rd-regs (floc fs) (writeReg (LocState.regs (floc fs)) Input1 v) l) , λ c → rdC-eq fs′ c refl refl refl (λ _ → rd-regs (floc fs) (writeReg (LocState.regs (floc fs)) Input1 v) (AtStack (cur (falloc fs)) (slot k B c)))
     where
       open At m fs R h 0 v using (rel-keep; rdC-eq)
       fs′ = record fs { floc = record (floc fs) { regs = writeReg (LocState.regs (floc fs)) Input1 v } ; fpc = suc (fpc fs) }
@@ -124,7 +126,7 @@ module RetStep (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : R
   -- one result's code (`retOut`'s step)
   outOne : ℕ → ℕ → AbstractTrace
   outOne n j = if col n <ᵇ k then instr-store (Gp (col n)) (p-at Input1 j) ∷ []
-               else instr-load (s-word (p-slot (suc (B + col n)))) Output ∷ instr-store Output (p-at Input1 j) ∷ []
+               else instr-load (s-word (p-slot (slot k B (col n)))) Output ∷ instr-store Output (p-at Input1 j) ∷ []
 
   -- ★ one result out: word `j` of the frame `f`
   record OutW (m : Mem) (fs fs′ : FlatState) (f : Frame) (j : ℕ) (x : W) : Set where
@@ -151,7 +153,7 @@ module RetStep (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : R
       rg = LocState.regs s₀
       al = falloc fs
       cn = col n
-      jn = suc (B + cn)
+      jn = slot k B cn
       open At m fs R h n x using (rel-keep; rdC-eq)
       open ExecFinal {FS} using (exec-store-at-resolved; frame-gate; stack-gate)
       open AbstractExec {FS} using (reg-guard; store-ok?)
@@ -170,7 +172,7 @@ module RetStep (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : R
                                    (rd-regs s₀ rgB (AtStack f j′))
         ; other  = λ g j′ ng → store-frame sB f (j + 0) x′ g j′ ng
         ; others = λ c → rdC-eq fS c refl (cong (λ o → o c) eo) (cong (λ g → g c) eg)
-                           (trans (store-frame sB f (j + 0) x′ (cur al) (suc (B + c)) ne) (rd-regs s₀ rgB (AtStack (cur al) (suc (B + c)))))
+                           (λ _ → trans (store-frame sB f (j + 0) x′ (cur al) (slot k B c) ne) (rd-regs s₀ rgB (AtStack (cur al) (slot k B c))))
         ; in1    = ei
         ; in1ok  = eb
         ; alloc  = refl
@@ -317,15 +319,15 @@ module FromBufFrames (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (
   open InFun owner B fb col us using (fromBuf)
 
   private
-    ne-B : ∀ c → ¬ suc (B + c) ≡ B
-    ne-B c e = Data.Nat.Properties.<-irrefl (sym e) (Data.Nat.s≤s (Data.Nat.Properties.m≤m+n B c))
+    ne-B : ∀ c → ¬ slot k B c ≡ B
+    ne-B c e = slot-past k B c (Data.Nat.Properties.n<1+n B) (sym e)
 
   fromBuf-free : ∀ j ns → All Free (fromBuf j ns)
   fromBuf-free j []       = []
   fromBuf-free j (n ∷ ns) = ++⁺ (go (col n <ᵇ k)) (fromBuf-free (suc j) ns)
     where
       go : ∀ b → All Free (if b then instr-load (s-word (p-slot j)) (Gp (col n)) ∷ []
-                          else instr-load (s-word (p-slot j)) Output ∷ instr-store Output (p-slot (suc (B + col n))) ∷ [])
+                          else instr-load (s-word (p-slot j)) Output ∷ instr-store Output (p-slot (slot k B (col n))) ∷ [])
       go true  = (λ _ _ → tt) ∷ []
       go false = (λ _ _ → tt) ∷ (λ _ _ → tt) ∷ []
 
@@ -334,7 +336,7 @@ module FromBufFrames (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (
   fromBuf-freeB j (n ∷ ns) = ++⁺ (go (col n <ᵇ k)) (fromBuf-freeB (suc j) ns)
     where
       go : ∀ b → All (FreeB B) (if b then instr-load (s-word (p-slot j)) (Gp (col n)) ∷ []
-                               else instr-load (s-word (p-slot j)) Output ∷ instr-store Output (p-slot (suc (B + col n))) ∷ [])
+                               else instr-load (s-word (p-slot j)) Output ∷ instr-store Output (p-slot (slot k B (col n))) ∷ [])
       go true  = (λ _ _ → tt) ∷ []
       go false = (λ _ _ → tt) ∷ (λ _ _ → ne-B (col n)) ∷ []
 
@@ -347,7 +349,7 @@ module JointRet (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ �
                 (k : ℕ) (ro : RegOps) (B : ℕ) (owner : EntryId) (fb : ℕ) (col : ℕ → ℕ) (us : List ℕ) (LI Pm ps : ℕ → List ℕ) (nb : ℕ)
                 (image : AbstractTrace) (FR : ℕ)
                 (gpfit : ∀ n → (col n <ᵇ k) ≡ true → (col n <ᵇ FrameSemantics.fs-gp FS) ≡ true)
-                (slfit : ∀ n → (col n <ᵇ k) ≡ false → (suc (B + col n) <ᵇ FR) ≡ true)
+                (slfit : ∀ n → (col n <ᵇ k) ≡ false → (slot k B (col n) <ᵇ FR) ≡ true)
                 (bufit : ∀ j′ → j′ < suc B → (j′ <ᵇ FR) ≡ true) where
   open Step {FS} {ℕ} Data.Nat._≟_ ldConst using (Mem; mem; module Mem; Env; gets; sets)
   open Machine {FS} {ℕ} Data.Nat._≟_ ldConst fr using (VState; vstate; module VState; stepS; retS; Susp; module Susp; leaveM)
@@ -549,9 +551,9 @@ module JointRet (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ �
       nmC : ∀ n → memN n (minusN (proj₁ (CW.walk P c)) rs) ≡ true → ∀ w → e′ n ≡ just w → CN.rdC P fs₃ (FunP.col P n) ≡ just w
       nmC n mn w en =
         trans (cong (λ b′ → if b′ then (if reg-ok (LocState.regs (floc fs₃)) (Gp (FunP.col P n)) then just (readReg (LocState.regs (floc fs₃)) (Gp (FunP.col P n))) else nothing)
-                             else readLoc (floc fs₃) (AtStack (cur (falloc fs₃)) (suc (BP + FunP.col P n)))) (SavedAt.cross S n mn))
-              (trans (cong (λ q → readLoc (floc fs₃) (AtStack q (suc (BP + FunP.col P n)))) cur₃)
-                     (trans (wkf (suc (BP + FunP.col P n))) (SavedAt.names S n mn w en)))
+                             else readLoc (floc fs₃) (AtStack (cur (falloc fs₃)) (slot k BP (FunP.col P n)))) (SavedAt.cross S n mn))
+              (trans (cong (λ q → readLoc (floc fs₃) (AtStack q (slot k BP (FunP.col P n)))) cur₃)
+                     (trans (wkf (slot k BP (FunP.col P n))) (SavedAt.names S n mn w en)))
       FR′ = RegStep.fromRegs-core ldConst k ro (FunP.B P) (FunP.owner P) (FunP.fb P) (FunP.col P) (FunP.us P) rs ws m″ fs₃ e′ (minusN (proj₁ (CW.walk P c)) rs) (proj₁ (CW.walk P c)) R₃ h₂ (CJ.fits P fs₃ slt₃) bf₃
               lrB (subst (_≤ k) (sym lrw) (≤ᵇ-≤ (length xs) k rq)) (FunP.kgp P) lr (regs-hold fs₂ fs₃ refl 0 ws (RegStep.ToRegs.held TR)) nmC
               (λ n m₁ nd → mem-minus n (proj₁ (CW.walk P c)) rs m₁ nd) (SavedAt.rsep S) (SavedAt.rdist S)
@@ -714,9 +716,9 @@ module JointRet (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ �
       nmC : ∀ n → memN n (minusN (proj₁ (CW.walk P c)) rs) ≡ true → ∀ w → e′ n ≡ just w → CN.rdC P fs₃ (FunP.col P n) ≡ just w
       nmC n mn w en =
         trans (cong (λ b′ → if b′ then (if reg-ok (LocState.regs (floc fs₃)) (Gp (FunP.col P n)) then just (readReg (LocState.regs (floc fs₃)) (Gp (FunP.col P n))) else nothing)
-                             else readLoc (floc fs₃) (AtStack (cur (falloc fs₃)) (suc (BP + FunP.col P n)))) (SavedAt.cross S n mn))
-              (trans (cong (λ q → readLoc (floc fs₃) (AtStack q (suc (BP + FunP.col P n)))) cur₃)
-                     (trans (wk (suc (BP + FunP.col P n)) (Data.Nat.Properties.≤-trans lB (Data.Nat.Properties.≤-trans (Data.Nat.Properties.m≤m+n BP (FunP.col P n)) (Data.Nat.Properties.n≤1+n _))))
+                             else readLoc (floc fs₃) (AtStack (cur (falloc fs₃)) (slot k BP (FunP.col P n)))) (SavedAt.cross S n mn))
+              (trans (cong (λ q → readLoc (floc fs₃) (AtStack q (slot k BP (FunP.col P n)))) cur₃)
+                     (trans (wk (slot k BP (FunP.col P n)) (Data.Nat.Properties.≤-trans lB (Data.Nat.Properties.≤-trans (Data.Nat.Properties.n≤1+n BP) (slot-above k BP (FunP.col P n)))))
                             (SavedAt.names S n mn w en)))
       NE = CS.sets-step P rs ws {e′} {fs₃} {fs₄} {minusN (proj₁ (CW.walk P c)) rs} {proj₁ (CW.walk P c)} (proj₁ FB) nmC
              (λ n m₁ nd → mem-minus n (proj₁ (CW.walk P c)) rs m₁ nd) (SavedAt.rsep S) (SavedAt.rdist S)

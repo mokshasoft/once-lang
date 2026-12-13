@@ -51,9 +51,10 @@ import Once.LinCore.VCode.Compile.Emit
 open import Once.LinCore.VCode.Emit.Straight {FS} using (runS; runS-++; runS-halted)
 open import Once.LinCore.VCode.Emit.Output fmt {FS} using (module OutStep)
 open import Once.LinCore.VCode.Emit.Lit fmt {FS} using (module Rel; stack-other)
+open import Once.LinCore.VCode.Compile.Slot using (slot; slot-past; slot-apart; slot-above)
 open import Once.LinCore.VCode.Emit.StraightPost fmt {FS} using (okval; ∧-t; module P)
 open import Once.LinCore.VCode.Emit.Store fmt {FS} using (module StoreStep)
-open import Once.LinCore.VCode.Emit.Buffer fmt {FS} using (module BufStep; module VBufRun; buf-apart; Holds)
+open import Once.LinCore.VCode.Emit.Buffer fmt {FS} using (module BufStep; module VBufRun; Holds)
 open import Once.LinCore.VCode.Emit.Names fmt using (module Sets; module Def; ∨-l; refl-ᵇ; minus-mem; mem-minus)
 open import Once.LinCore.VCode.Compile.Alloc fmt using (memN; minusN)
 open import Once.LinCore.VCode.Emit.Stop fmt {FS} using (NS; ns-lit; ns-tag; ns-code; ns-heap; module Words; HeapNS; module Stopped; lw-hns)
@@ -195,7 +196,7 @@ module OpStep (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : Re
   mid-regs {m} {fs₀} {fs} {a} M rgV rgF p eg eo = record
     { rel    = rel-flat (rel-regs rgV (Mid.rel M)) rgF p
     ; win    = λ i lt → trans (rd-regs (Mem.loc m) rgV (AtStack (cur (falloc fs₀)) i)) (trans (Mid.win M i lt) (sym (rd-regs (floc fs) rgF (AtStack (cur (falloc fs₀)) i))))
-    ; others = λ c → trans (rdC-eq fs′ c refl (cong (λ f → f c) eo) (cong (λ f → f c) eg) (rd-regs (floc fs) rgF (AtStack (cur (falloc fs)) (suc (B + c))))) (Mid.others M c)
+    ; others = λ c → trans (rdC-eq fs′ c refl (cong (λ f → f c) eo) (cong (λ f → f c) eg) (λ _ → rd-regs (floc fs) rgF (AtStack (cur (falloc fs)) (slot k B c)))) (Mid.others M c)
     ; alloc  = Mid.alloc M
     ; runs   = Mid.runs M }
     where
@@ -225,7 +226,7 @@ module OpStep (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : Re
       rg = LocState.regs s₀
       al = falloc fs
       cn = col n
-      jn = suc (B + cn)
+      jn = slot k B cn
       h = Mid.runs M
       iR : AbstractInstr
       iR = instr-load (s-reg (Gp cn)) Input1
@@ -442,8 +443,8 @@ module OpStep (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : Re
         nm c kc = ite (c <ᵇ k)
                     (λ e → cong (λ b → if b then just (readReg (LocState.regs s₂) (Gp c)) else nothing)
                                 (cong (λ x → x ∧ Registers.gp-ok (LocState.regs s₂) c) (kc e)))
-                    (keep (AtStack (cur al) (suc (B + c)))
-                          (λ q le → Data.Nat.Properties.≤-trans le (Data.Nat.s≤s (Data.Nat.Properties.m≤m+n B c))))
+                    (keep (AtStack (cur al) (slot k B c))
+                          (λ q le → Data.Nat.Properties.≤-trans le (slot-above k B c)))
 
     -- ★ a register answer (or none), alike
     reg-out : (fits-in-reg? Bt ≡ nothing → in-memory? Bt ≡ true) → RegEq mT fsT Output
@@ -547,7 +548,7 @@ module OpStep (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : Re
       rg = LocState.regs s₀
       al = falloc fs
       cn = col n
-      jn = suc (B + cn)
+      jn = slot k B cn
       open At m fs R h n x using (postGp; postSl)
       iR : AbstractInstr
       iR = instr-load (s-word (p-slot j)) (Gp cn)
@@ -572,7 +573,7 @@ module OpStep (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : Re
               (subst (λ b′ → FromW m fs (if b′ then fs₁ else flat-step-straight iO fs₁) n x) (sym h)
                 (subst (λ G → FromW m fs (straight-at G iO fs₁) n x) (sym (proj₂ Fn en))
                   (record { post = postSl (writeReg rg Output x) refl refl x refl en (suc (suc (fpc fs)))
-                          ; buf = λ j′ lt → trans (stack-other sB (cur al) jn x (cur al) j′ (λ e → buf-apart B j′ cn lt (sym e)))
+                          ; buf = λ j′ lt → trans (stack-other sB (cur al) jn x (cur al) j′ (λ e → slot-past k B cn lt (sym e)))
                                                   (rd-regs s₀ (writeReg rg Output x) (AtStack (cur al) j′))
                           ; alloc = refl })))))
         where
@@ -630,7 +631,7 @@ module OpStep (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : Re
     toBuf-all j []       = []
     toBuf-all j (n ∷ ns) = ++⁺ (go (col n <ᵇ k)) (toBuf-all (suc j) ns)
       where
-        go : ∀ b → All Q (if b then instr-store (Gp (col n)) (p-slot j) ∷ [] else load-from-slot (suc (B + col n)) ∷ store-at-slot j ∷ [])
+        go : ∀ b → All Q (if b then instr-store (Gp (col n)) (p-slot j) ∷ [] else load-from-slot (slot k B (col n)) ∷ store-at-slot j ∷ [])
         go true  = q-st _ _ ∷ []
         go false = q-ld _ _ ∷ q-st _ _ ∷ []
 
@@ -639,21 +640,21 @@ module OpStep (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : Re
     fromBuf-all j (n ∷ ns) = ++⁺ (go (col n <ᵇ k)) (fromBuf-all (suc j) ns)
       where
         go : ∀ b → All Q (if b then instr-load (s-word (p-slot j)) (Gp (col n)) ∷ []
-                          else instr-load (s-word (p-slot j)) Output ∷ store-at-slot (suc (B + col n)) ∷ [])
+                          else instr-load (s-word (p-slot j)) Output ∷ store-at-slot (slot k B (col n)) ∷ [])
         go true  = q-ld _ _ ∷ []
         go false = q-ld _ _ ∷ q-st _ _ ∷ []
 
     get-one : ∀ r n → Q (get r n)
     get-one r n = go (col n <ᵇ k)
       where
-        go : ∀ b → Q (if b then instr-load (s-reg (Gp (col n))) r else instr-load (s-word (p-slot (suc (B + col n)))) r)
+        go : ∀ b → Q (if b then instr-load (s-reg (Gp (col n))) r else instr-load (s-word (p-slot (slot k B (col n)))) r)
         go true  = q-ld _ _
         go false = q-ld _ _
 
     put-all′ : ∀ n → All Q (put n)
     put-all′ n = go (col n <ᵇ k)
       where
-        go : ∀ b → All Q (if b then instr-load (s-reg Output) (Gp (col n)) ∷ [] else store-at-slot (suc (B + col n)) ∷ [])
+        go : ∀ b → All Q (if b then instr-load (s-reg Output) (Gp (col n)) ∷ [] else store-at-slot (slot k B (col n)) ∷ [])
         go true  = q-ld _ _ ∷ []
         go false = q-st _ _ ∷ []
 

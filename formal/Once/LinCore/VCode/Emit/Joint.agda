@@ -41,6 +41,8 @@ open import Once.LinCore.Core.FlatTypes using (Lit)
 open import Once.CCC.Codegen.FlatStepLemmas using (module FlatStepsAPI)
 open import Once.Adequacy.FlatEvents using (module FlatEventTrace)
 
+open import Once.LinCore.VCode.Compile.Slot using (slot)
+
 module Once.LinCore.VCode.Emit.Joint (fmt : TargetNum) {FS : FrameSemantics} where
 
 open FlatMachine {FS} using (FlatState; module FlatState; flat-step-straight; straight-at; gate-ok; fetch; do-nz)
@@ -244,7 +246,7 @@ module Joint (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → 
              (k : ℕ) (ro : RegOps) (B : ℕ) (owner : EntryId) (fb : ℕ) (col : ℕ → ℕ) (us : List ℕ) (LI Pm ps : ℕ → List ℕ) (nb : ℕ)
              (image : AbstractTrace) (FR : ℕ)
              (gpfit : ∀ n → (col n <ᵇ k) ≡ true → (col n <ᵇ FrameSemantics.fs-gp FS) ≡ true)
-             (slfit : ∀ n → (col n <ᵇ k) ≡ false → (suc (B + col n) <ᵇ FR) ≡ true) where
+             (slfit : ∀ n → (col n <ᵇ k) ≡ false → (slot k B (col n) <ᵇ FR) ≡ true) where
   open Step {FS} {ℕ} Data.Nat._≟_ ldConst using (Mem; module Mem; Env; stepI)
   open Machine {FS} {ℕ} Data.Nat._≟_ ldConst fr using (VState; vstate; module VState; stepS)
   open Rel ldConst using (MemRel; module MemRel; module Names)
@@ -363,7 +365,7 @@ module Joint (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → 
       fall   : FallAt (fpc fs) nx (proj₁ (codeC ps nx lab (VState.code σ)))
 
   fits : ∀ fs → AllocState.frame-slots (falloc fs) ≡ FR → ∀ n → FitsC (col n) fs
-  fits fs e n = gpfit n , λ q → subst (λ z → (suc (B + col n) <ᵇ z) ≡ true) (sym e) (slfit n q)
+  fits fs e n = gpfit n , λ q → subst (λ z → (slot k B (col n) <ᵇ z) ≡ true) (sym e) (slfit n q)
 
   -- ★ what a straight-line instruction defining one name (not a move) brings
   record InsFacts (i : VIns ℕ) (d : ℕ) (e : Env) (m : Mem) (fs : FlatState) : Set where
@@ -584,10 +586,10 @@ module Joint (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → 
   open import Once.LinCore.VCode.Emit.Straight {FS} using (st-load; st-store; st-free; st-free-chain)
 
   -- `put d`'s one instruction
-  put-all : ∀ {Q : AbstractInstr → Set} d → Q (instr-load (s-reg Output) (Gp (col d))) → Q (store-at-slot (suc (B + col d))) → All Q (put d)
+  put-all : ∀ {Q : AbstractInstr → Set} d → Q (instr-load (s-reg Output) (Gp (col d))) → Q (store-at-slot (slot k B (col d))) → All Q (put d)
   put-all {Q} d q₁ q₂ = go (col d <ᵇ k)
     where
-      go : ∀ b → All Q (if b then instr-load (s-reg Output) (Gp (col d)) ∷ [] else store-at-slot (suc (B + col d)) ∷ [])
+      go : ∀ b → All Q (if b then instr-load (s-reg Output) (Gp (col d)) ∷ [] else store-at-slot (slot k B (col d)) ∷ [])
       go true  = q₁ ∷ []
       go false = q₂ ∷ []
 
@@ -631,8 +633,8 @@ module Joint (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → 
       facts = record
         { f-def  = refl
         ; f-copy = refl
-        ; f-str  = subst Straight (sym eq) (st-load (s-const p x) Output) ∷ put-all d (st-load (s-reg Output) (Gp (col d))) (st-store Output (p-slot (suc (B + col d))))
-        ; f-keep = subst Keeps (sym eq) (kp-load (s-const p x) Output) ∷ put-all d (kp-load (s-reg Output) (Gp (col d))) (kp-store Output (p-slot (suc (B + col d))))
+        ; f-str  = subst Straight (sym eq) (st-load (s-const p x) Output) ∷ put-all d (st-load (s-reg Output) (Gp (col d))) (st-store Output (p-slot (slot k B (col d))))
+        ; f-keep = subst Keeps (sym eq) (kp-load (s-const p x) Output) ∷ put-all d (kp-load (s-reg Output) (Gp (col d))) (kp-store Output (p-slot (slot k B (col d))))
         ; f-step = λ {Lin} {out} _ _ nm live sep → inj₁ (vlit-step v eq d e m fs {Lin} {out} (Run.rel Rn) (Run.runs Rn) (fits fs (Run.slots Rn) d) nm live sep)
         ; f-env  = λ n ne → set-other e d (outOf (run (ldConst v) m)) n ne
         ; f-dn   = outOf (run (ldConst v) m) , set-same e d (outOf (run (ldConst v) m))
@@ -641,11 +643,11 @@ module Joint (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → 
 
   -- `into d src`'s instructions
   open InFun owner B fb col us using (into)
-  into-all : ∀ {Q : AbstractInstr → Set} d src → Q (instr-load src (Gp (col d))) → Q (instr-load src Output) → Q (store-at-slot (suc (B + col d)))
+  into-all : ∀ {Q : AbstractInstr → Set} d src → Q (instr-load src (Gp (col d))) → Q (instr-load src Output) → Q (store-at-slot (slot k B (col d)))
            → All Q (into d src)
   into-all {Q} d src q₁ q₂ q₃ = go (col d <ᵇ k)
     where
-      go : ∀ b → All Q (if b then instr-load src (Gp (col d)) ∷ [] else instr-load src Output ∷ store-at-slot (suc (B + col d)) ∷ [])
+      go : ∀ b → All Q (if b then instr-load src (Gp (col d)) ∷ [] else instr-load src Output ∷ store-at-slot (slot k B (col d)) ∷ [])
       go true  = q₁ ∷ []
       go false = q₂ ∷ q₃ ∷ []
 
@@ -665,8 +667,8 @@ module Joint (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → 
       facts = record
         { f-def  = refl
         ; f-copy = refl
-        ; f-str  = into-all d (s-tag t) (st-load (s-tag t) (Gp (col d))) (st-load (s-tag t) Output) (st-store Output (p-slot (suc (B + col d))))
-        ; f-keep = into-all d (s-tag t) (kp-load (s-tag t) (Gp (col d))) (kp-load (s-tag t) Output) (kp-store Output (p-slot (suc (B + col d))))
+        ; f-str  = into-all d (s-tag t) (st-load (s-tag t) (Gp (col d))) (st-load (s-tag t) Output) (st-store Output (p-slot (slot k B (col d))))
+        ; f-keep = into-all d (s-tag t) (kp-load (s-tag t) (Gp (col d))) (kp-load (s-tag t) Output) (kp-store Output (p-slot (slot k B (col d))))
         ; f-step = λ {Lin} {out} _ _ nm live sep → inj₁ (vtag-step d t e m fs {Lin} {out} (Run.rel Rn) (Run.runs Rn) (fits fs (Run.slots Rn) d) nm live sep)
         ; f-env  = λ n ne → set-other e d w n ne
         ; f-dn   = w , set-same e d w
@@ -685,8 +687,8 @@ module Joint (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → 
       facts = record
         { f-def  = refl
         ; f-copy = refl
-        ; f-str  = into-all d (s-code ℓ) (st-load (s-code ℓ) (Gp (col d))) (st-load (s-code ℓ) Output) (st-store Output (p-slot (suc (B + col d))))
-        ; f-keep = into-all d (s-code ℓ) (kp-load (s-code ℓ) (Gp (col d))) (kp-load (s-code ℓ) Output) (kp-store Output (p-slot (suc (B + col d))))
+        ; f-str  = into-all d (s-code ℓ) (st-load (s-code ℓ) (Gp (col d))) (st-load (s-code ℓ) Output) (st-store Output (p-slot (slot k B (col d))))
+        ; f-keep = into-all d (s-code ℓ) (kp-load (s-code ℓ) (Gp (col d))) (kp-load (s-code ℓ) Output) (kp-store Output (p-slot (slot k B (col d))))
         ; f-step = λ {Lin} {out} _ _ nm live sep → inj₁ (vcode-step d ℓ e m fs {Lin} {out} (Run.rel Rn) (Run.runs Rn) (fits fs (Run.slots Rn) d) nm live sep)
         ; f-env  = λ n ne → set-other e d w n ne
         ; f-dn   = w , set-same e d w
@@ -710,8 +712,8 @@ module Joint (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → 
       facts = record
         { f-def  = refl
         ; f-copy = refl
-        ; f-str  = st-alloc j ∷ put-all d (st-load (s-reg Output) (Gp (col d))) (st-store Output (p-slot (suc (B + col d))))
-        ; f-keep = kp-alloc j ∷ put-all d (kp-load (s-reg Output) (Gp (col d))) (kp-store Output (p-slot (suc (B + col d))))
+        ; f-str  = st-alloc j ∷ put-all d (st-load (s-reg Output) (Gp (col d))) (st-store Output (p-slot (slot k B (col d))))
+        ; f-keep = kp-alloc j ∷ put-all d (kp-load (s-reg Output) (Gp (col d))) (kp-store Output (p-slot (slot k B (col d))))
         ; f-step = λ {Lin} {out} _ _ nm live sep → inj₁ (valloc-step d j e m fs {Lin} {out} (Run.rel Rn) (Run.runs Rn) (fits fs (Run.slots Rn) d) nm live sep)
         ; f-env  = λ n ne → set-other e d w n ne
         ; f-dn   = w , set-same e d w
@@ -731,12 +733,12 @@ module Joint (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → 
   -- the pointer's base, then the rest of the code on the register that holds it
   open InFun owner B fb col us using (base)
   base-all : ∀ {Q : AbstractInstr → Set} p (rest : AbstractReg → AbstractTrace) → (∀ r → All Q (rest r))
-           → Q (instr-load (s-word (p-slot (suc (B + col p)))) Input1)
+           → Q (instr-load (s-word (p-slot (slot k B (col p)))) Input1)
            → All Q (proj₁ (base p) ++ rest (proj₂ (base p)))
   base-all {Q} p rest qr q = go (col p <ᵇ k)
     where
       bs : Bool → AbstractTrace × AbstractReg
-      bs b = if b then ([] , Gp (col p)) else (instr-load (s-word (p-slot (suc (B + col p)))) Input1 ∷ [] , Input1)
+      bs b = if b then ([] , Gp (col p)) else (instr-load (s-word (p-slot (slot k B (col p)))) Input1 ∷ [] , Input1)
       go : ∀ b → All Q (proj₁ (bs b) ++ rest (proj₂ (bs b)))
       go true  = qr (Gp (col p))
       go false = q ∷ qr Input1
@@ -760,9 +762,9 @@ module Joint (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → 
       facts = record
         { f-def  = refl
         ; f-copy = refl
-        ; f-str  = base-all p T (λ r → into-all d (s-word (p-at r j)) (st-load _ _) (st-load _ _) (st-store Output (p-slot (suc (B + col d)))))
+        ; f-str  = base-all p T (λ r → into-all d (s-word (p-at r j)) (st-load _ _) (st-load _ _) (st-store Output (p-slot (slot k B (col d)))))
                      (st-load _ _)
-        ; f-keep = base-all p T (λ r → into-all d (s-word (p-at r j)) (kp-load _ _) (kp-load _ _) (kp-store Output (p-slot (suc (B + col d)))))
+        ; f-keep = base-all p T (λ r → into-all d (s-word (p-at r j)) (kp-load _ _) (kp-load _ _) (kp-store Output (p-slot (slot k B (col d)))))
                      (kp-load _ _)
         ; f-step = λ {Lin} {out} nsE us nm live sep →
                      vld-step d p j e m fs {Lin} {out} {x} ep (us p (self-mem p)) (nsE p x ep) (Run.rel Rn) (Run.runs Rn)
@@ -787,9 +789,9 @@ module Joint (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → 
       facts = record
         { f-def  = refl
         ; f-copy = refl
-        ; f-str  = base-all p T (λ r → into-all d (s-addr-at r j) (st-load _ _) (st-load _ _) (st-store Output (p-slot (suc (B + col d)))))
+        ; f-str  = base-all p T (λ r → into-all d (s-addr-at r j) (st-load _ _) (st-load _ _) (st-store Output (p-slot (slot k B (col d)))))
                      (st-load _ _)
-        ; f-keep = base-all p T (λ r → into-all d (s-addr-at r j) (kp-load _ _) (kp-load _ _) (kp-store Output (p-slot (suc (B + col d)))))
+        ; f-keep = base-all p T (λ r → into-all d (s-addr-at r j) (kp-load _ _) (kp-load _ _) (kp-store Output (p-slot (slot k B (col d)))))
                      (kp-load _ _)
         ; f-step = λ {Lin} {out} nsE us nm live sep →
                      vaddr-step d p j e m fs {Lin} {out} {x} ep (us p (self-mem p)) (Run.rel Rn) (Run.runs Rn)
@@ -897,13 +899,13 @@ module Joint (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → 
                     (cong (Data.Maybe.maybe′ (λ y′ → e , vstM x y′ j m) (e , faultM m)) es)
       Tv : AbstractReg → AbstractTrace
       Tv r = if col s <ᵇ k then instr-store (Gp (col s)) (p-at r j) ∷ []
-             else instr-load (s-word (p-slot (suc (B + col s)))) Output ∷ instr-store Output (p-at r j) ∷ []
-      tv-all : ∀ {Q : AbstractInstr → Set} → (∀ r′ r → Q (instr-store r′ (p-at r j))) → Q (instr-load (s-word (p-slot (suc (B + col s)))) Output)
+             else instr-load (s-word (p-slot (slot k B (col s)))) Output ∷ instr-store Output (p-at r j) ∷ []
+      tv-all : ∀ {Q : AbstractInstr → Set} → (∀ r′ r → Q (instr-store r′ (p-at r j))) → Q (instr-load (s-word (p-slot (slot k B (col s)))) Output)
              → ∀ r → All Q (Tv r)
       tv-all {Q} qs ql r = go (col s <ᵇ k)
         where
           go : ∀ b → All Q (if b then instr-store (Gp (col s)) (p-at r j) ∷ []
-                            else instr-load (s-word (p-slot (suc (B + col s)))) Output ∷ instr-store Output (p-at r j) ∷ [])
+                            else instr-load (s-word (p-slot (slot k B (col s)))) Output ∷ instr-store Output (p-at r j) ∷ [])
           go true  = qs (Gp (col s)) r ∷ []
           go false = ql ∷ qs Output r ∷ []
       facts : KeepFacts (vst p j s) e m fs
@@ -930,7 +932,7 @@ module Joint (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → 
       gq : ∀ {Q : AbstractInstr → Set} → (∀ src r → Q (instr-load src r)) → ∀ r n → Q (get r n)
       gq {Q} ql r n = go (col n <ᵇ k)
         where
-          go : ∀ b → Q (if b then instr-load (s-reg (Gp (col n))) r else instr-load (s-word (p-slot (suc (B + col n)))) r)
+          go : ∀ b → Q (if b then instr-load (s-reg (Gp (col n))) r else instr-load (s-word (p-slot (slot k B (col n)))) r)
           go true  = ql _ _
           go false = ql _ _
       facts : KeepFacts (vfreec f l j) e m fs
@@ -952,11 +954,11 @@ module Joint (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → 
     where
       st-eq : stepI (vfree p j) e m ≡ (e , vfrM x j m)
       st-eq = cong (Data.Maybe.maybe′ (λ x′ → e , vfrM x′ j m) (e , faultM m)) ep
-      get-q : ∀ {Q : AbstractInstr → Set} → Q (instr-load (s-reg (Gp (col p))) Input1) → Q (instr-load (s-word (p-slot (suc (B + col p)))) Input1)
+      get-q : ∀ {Q : AbstractInstr → Set} → Q (instr-load (s-reg (Gp (col p))) Input1) → Q (instr-load (s-word (p-slot (slot k B (col p)))) Input1)
             → Q (get Input1 p)
       get-q {Q} q₁ q₂ = go (col p <ᵇ k)
         where
-          go : ∀ b → Q (if b then instr-load (s-reg (Gp (col p))) Input1 else instr-load (s-word (p-slot (suc (B + col p)))) Input1)
+          go : ∀ b → Q (if b then instr-load (s-reg (Gp (col p))) Input1 else instr-load (s-word (p-slot (slot k B (col p)))) Input1)
           go true  = q₁
           go false = q₂
       facts : KeepFacts (vfree p j) e m fs
@@ -1005,11 +1007,11 @@ module Joint (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → 
       g₁ = get Output s
       P = put d
       fs₁ = runS (g₁ ∷ []) fs
-      get-o : ∀ {Q : AbstractInstr → Set} → Q (instr-load (s-reg (Gp (col s))) Output) → Q (instr-load (s-word (p-slot (suc (B + col s)))) Output)
+      get-o : ∀ {Q : AbstractInstr → Set} → Q (instr-load (s-reg (Gp (col s))) Output) → Q (instr-load (s-word (p-slot (slot k B (col s)))) Output)
             → Q g₁
       get-o {Q} q₁ q₂ = go (col s <ᵇ k)
         where
-          go : ∀ b → Q (if b then instr-load (s-reg (Gp (col s))) Output else instr-load (s-word (p-slot (suc (B + col s)))) Output)
+          go : ∀ b → Q (if b then instr-load (s-reg (Gp (col s))) Output else instr-load (s-word (p-slot (slot k B (col s)))) Output)
           go true  = q₁
           go false = q₂
       FL : At image (fpc fs) (insC (vnz d s)) → Flat fs (vnzF d s fs) (length (insC (vnz d s)))
@@ -1030,8 +1032,8 @@ module Joint (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → 
           F₃ : Flat (nzF fs₁) (vnzF d s fs) (length P)
           F₃ = straight-flat P (nzF fs₁)
                  (λ h → subst (λ p → At image p P) (sym (trans (Flat.e-pc F₁₂ h) (sym (+-assoc (fpc fs) 1 1)))) a₂)
-                 (put-all d (st-load (s-reg Output) (Gp (col d))) (st-store Output (p-slot (suc (B + col d)))))
-                 (put-all d (kp-load (s-reg Output) (Gp (col d))) (kp-store Output (p-slot (suc (B + col d)))))
+                 (put-all d (st-load (s-reg Output) (Gp (col d))) (st-store Output (p-slot (slot k B (col d)))))
+                 (put-all d (kp-load (s-reg Output) (Gp (col d))) (kp-store Output (p-slot (slot k B (col d)))))
       facts : DefFacts (vnz d s) d (λ _ → ⊤) e m fs (vnzF d s fs)
       facts = record
         { g-def  = refl

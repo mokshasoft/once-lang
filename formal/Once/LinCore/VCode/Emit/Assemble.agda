@@ -12,7 +12,7 @@
 -- other frame's cells (`OkRun`: a store through a register only into the
 -- current frame or the heap) and the current frame's slot `B` (`OkBRun`).
 -- `frames-run` is that, for any straight trace. Most instructions' code
--- stores only into names' slots (`suc (B + c)`) — `Free`/`FreeB` by their
+-- stores only into names' slots (`slot k B c`) — `Free`/`FreeB` by their
 -- forms (`SynI`, `synQ`); a store through a pointer (`vst`) and a sigop
 -- (`vop`) need the registers' words at the step (left to their joints).
 ------------------------------------------------------------------------
@@ -41,6 +41,8 @@ open import Once.CCC.Label using (EntryId)
 open import Once.CCC.FrameSemantics using (FrameSemantics)
 open import Once.CCC.Machine.SMCore
 open import Once.LinCore.Core.FlatTypes using (Lit)
+
+open import Once.LinCore.VCode.Compile.Slot using (slot; slot-past)
 
 module Once.LinCore.VCode.Emit.Assemble (fmt : TargetNum) {FS : FrameSemantics} where
 
@@ -81,7 +83,7 @@ module Forms (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : Reg
 
   module _ {Q : AbstractInstr → Set}
            (q-ld    : ∀ src r → Q (instr-load src r))
-           (q-sl    : ∀ r c → Q (instr-store r (p-slot (suc (B + c)))))
+           (q-sl    : ∀ r c → Q (instr-store r (p-slot (slot k B c))))
            (q-alloc : ∀ j → Q (instr-alloc-heap j))
            (q-free  : ∀ j → Q (instr-free-heap j))
            (q-nz    : Q (instr-reg-op out-nz))
@@ -149,8 +151,8 @@ module Forms (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : Reg
     synQ (s-nz d s)      = get-Q Output s ∷ q-nz ∷ put-Q d
 
   private
-    ne-B : ∀ c → ¬ suc (B + c) ≡ B
-    ne-B c e = Data.Nat.Properties.<-irrefl (sym e) (Data.Nat.s≤s (Data.Nat.Properties.m≤m+n B c))
+    ne-B : ∀ c → ¬ slot k B c ≡ B
+    ne-B c e = slot-past k B c (Data.Nat.Properties.n<1+n B) (sym e)
 
   -- ★ their code keeps the other frames and the slot `B`, whatever the state (a constant's load assumed a load)
   syn-free : (∀ {b} (v : Lit b) → Free (ldConst v)) → ∀ {i} → SynI i → All Free (insC i)
@@ -458,7 +460,7 @@ module StoreOk (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : R
 
   Ts : ℕ → ℕ → AbstractReg → AbstractTrace
   Ts s j r = if col s <ᵇ k then instr-store (Gp (col s)) (p-at r j) ∷ []
-             else load-from-slot (suc (B + col s)) ∷ instr-store Output (p-at r j) ∷ []
+             else load-from-slot (slot k B (col s)) ∷ instr-store Output (p-at r j) ∷ []
 
   -- from a state whose register `r` (not `Output`) holds the pointer
   ts-both : ∀ x y j s r fsB → NS x → FitsC (col s) fsB → ¬ r ≡ Output
@@ -469,7 +471,7 @@ module StoreOk (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : R
       rgB = LocState.regs sB
       al  = FlatMachine.FlatState.falloc fsB
       cs  = col s
-      js  = suc (B + cs)
+      js  = slot k B cs
       T = instr-store Output (p-at r j) ∷ []
       rd : ∀ b → (cs <ᵇ k) ≡ b → (if b then (if Registers.gp-ok rgB cs then just (Registers.gp rgB cs) else nothing)
                                     else readLoc sB (AtStack (cur al) js)) ≡ just y
@@ -494,7 +496,7 @@ module StoreOk (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : R
       rg = LocState.regs s₀
       al = FlatMachine.FlatState.falloc fs
       cp = col p
-      jp = suc (B + cp)
+      jp = slot k B cp
       bse : Bool → AbstractTrace × AbstractReg
       bse b = if b then ([] , Gp cp) else (restore-input jp ∷ [] , Input1)
       rd : ∀ b → (cp <ᵇ k) ≡ b → (if b then (if Registers.gp-ok rg cp then just (Registers.gp rg cp) else nothing)
@@ -594,8 +596,8 @@ module VopOk (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : Reg
   open FromBufFrames ldConst k ro B owner fb col us using (fromBuf-free; fromBuf-freeB)
 
   private
-    ne-B : ∀ c → ¬ suc (B + c) ≡ B
-    ne-B c e = Data.Nat.Properties.<-irrefl (sym e) (Data.Nat.s≤s (Data.Nat.Properties.m≤m+n B c))
+    ne-B : ∀ c → ¬ slot k B c ≡ B
+    ne-B c e = slot-past k B c (Data.Nat.Properties.n<1+n B) (sym e)
 
   get-all : ∀ {Q : AbstractInstr → Set} → (∀ src r → Q (instr-load src r)) → ∀ r n → Q (get r n)
   get-all {Q} ql r n = go (inReg n)
@@ -604,7 +606,7 @@ module VopOk (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : Reg
       go true  = ql _ _
       go false = ql _ _
 
-  put-all : ∀ {Q : AbstractInstr → Set} → (∀ src r → Q (instr-load src r)) → (∀ c → Q (store-at-slot (suc (B + c)))) → ∀ n → All Q (put n)
+  put-all : ∀ {Q : AbstractInstr → Set} → (∀ src r → Q (instr-load src r)) → (∀ c → Q (store-at-slot (slot k B c))) → ∀ n → All Q (put n)
   put-all {Q} ql qs n = go (inReg n)
     where
       go : ∀ b → All Q (if b then instr-load (s-reg Output) (gp n) ∷ [] else store-at-slot (sl n) ∷ [])
@@ -759,8 +761,8 @@ module AssembleOp (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ
       le = subst (_≤ suc (FunP.B P)) (COp.gets-len P e′ as g) (Data.Nat.Properties.m≤n⇒m≤1+n la)
 
   private
-    ne-B : ∀ b c → ¬ suc (b + c) ≡ b
-    ne-B b c e = Data.Nat.Properties.<-irrefl (sym e) (Data.Nat.s≤s (Data.Nat.Properties.m≤m+n b c))
+    ne-B : ∀ b c → ¬ slot k b c ≡ b
+    ne-B b c e = slot-past k b c (Data.Nat.Properties.n<1+n b) (sym e)
 
   step-vopR : ∀ {s as r c₀ ars c frm bl e m st fs} (L : Live (vstate frm bl (vop s as (r ∷ []) ⨾ c) e m st) fs)
             → CRS.E.regSig (Live.P L) s ≡ true → CE.opRegs (Live.P L) (CE.noMem (Live.P L)) (CE.spillRegs (Live.P L)) as ≡ just (c₀ , ars)

@@ -42,6 +42,7 @@ open import Once.CCC.Machine.Flat using (module FlatMachine)
 open import Once.LinCore.Core.FlatTypes using (Lit)
 open import Once.Type using (FitsInReg)
 open import Once.Semantics.Machine using (LitPayload)
+open import Once.LinCore.VCode.Compile.Slot using (slot; slot-apart)
 
 module Once.LinCore.VCode.Emit.Lit (fmt : TargetNum) {FS : FrameSemantics} where
 
@@ -75,14 +76,34 @@ module Rel (ldConst : ∀ {b} → Lit b → AbstractInstr) where
       pub    : ∀ l → Pub l → readLoc (Mem.loc m) l ≡ readLoc (floc fs) l
 
   ----------------------------------------------------------------------
-  -- ★ the names' locations: colour `c` a register below `k`, else slot `suc (B + c)` of the frame
+  -- ★ the names' locations: colour `c` a register below `k`, else slot `slot k B c` of the frame
   ----------------------------------------------------------------------
+
+  -- a conditional's two branches, each equal under its own test
+  if-eq : ∀ {X : Set} b {r r′ s s′ : X} → (b ≡ true → r ≡ r′) → (b ≡ false → s ≡ s′)
+        → (if b then r else s) ≡ (if b then r′ else s′)
+  if-eq true  t f = t refl
+  if-eq false t f = f refl
 
   module Names (k B : ℕ) where
     rdC : FlatState → ℕ → Maybe (StoredValue FS)
     rdC fs c = if c <ᵇ k
                then (if reg-ok (LocState.regs (floc fs)) (Gp c) then just (readReg (LocState.regs (floc fs)) (Gp c)) else nothing)
-               else readLoc (floc fs) (AtStack (cur (falloc fs)) (suc (B + c)))
+               else readLoc (floc fs) (AtStack (cur (falloc fs)) (slot k B c))
+
+    -- ★ a colour reads as it did where its register and, for a slot colour, its slot are as they were
+    rdC-same : ∀ (fs fs′ : FlatState) c → falloc fs′ ≡ falloc fs
+             → reg-ok (LocState.regs (floc fs′)) (Gp c) ≡ reg-ok (LocState.regs (floc fs)) (Gp c)
+             → readReg (LocState.regs (floc fs′)) (Gp c) ≡ readReg (LocState.regs (floc fs)) (Gp c)
+             → ((c <ᵇ k) ≡ false → readLoc (floc fs′) (AtStack (cur (falloc fs)) (slot k B c))
+                                  ≡ readLoc (floc fs) (AtStack (cur (falloc fs)) (slot k B c)))
+             → rdC fs′ c ≡ rdC fs c
+    rdC-same fs fs′ c ea eo er el =
+      trans (cong (λ a → if c <ᵇ k then (if reg-ok (LocState.regs (floc fs′)) (Gp c) then just (readReg (LocState.regs (floc fs′)) (Gp c)) else nothing)
+                         else readLoc (floc fs′) (AtStack (cur a) (slot k B c))) ea)
+            (if-eq (c <ᵇ k) (λ _ → trans (cong (λ o → if o then just (readReg (LocState.regs (floc fs′)) (Gp c)) else nothing) eo)
+                                         (cong (λ r → if reg-ok (LocState.regs (floc fs)) (Gp c) then just r else nothing) er))
+                            el)
 
 ------------------------------------------------------------------------
 -- stack writes: the slot written reads the word, every other slot as it was
@@ -107,11 +128,6 @@ stack-same s f j w = aux (FrameSemantics._≟F_ FS f f) (Data.Nat._≟_ j j)
     aux (yes _) (no ¬e)  = ⊥-elim (¬e refl)
     aux (no ¬e) _        = ⊥-elim (¬e refl)
 
--- two colours' slots are apart
-slot-apart : ∀ B c c′ → c′ ≢ c → suc (B + c) ≢ suc (B + c′)
-slot-apart B c c′ ne e = ne (sym (Data.Nat.Properties.+-cancelˡ-≡ B c c′ (Data.Nat.Properties.suc-injective e)))
-  where import Data.Nat.Properties
-
 ------------------------------------------------------------------------
 -- ★★ THE STEP OF `vlit d v`
 ------------------------------------------------------------------------
@@ -124,7 +140,7 @@ open import Once.LinCore.VCode.Emit.Straight {FS} using (runS)
 module LitStep (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : RegOps) (B : ℕ) (owner : EntryId) (fb : ℕ) (col : ℕ → ℕ) (us : List ℕ) where
   open Step {FS} {ℕ} Data.Nat._≟_ ldConst using (Mem; mem; module Mem; run; outOf)
   open Rel ldConst using (MemRel; module MemRel; cur; module Names)
-  open Names k B using (rdC)
+  open Names k B using (rdC; rdC-same)
   open Once.LinCore.VCode.Compile.Emit.Emit fmt ldConst k ro using (module InFun)
   open InFun owner B fb col us using (put; insC)
 
@@ -139,7 +155,7 @@ module LitStep (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : R
   -- the layout's side conditions at `d`
   Fits : ℕ → FlatState → Set
   Fits d fs = ((col d <ᵇ k) ≡ true → (col d <ᵇ FrameSemantics.fs-gp FS) ≡ true)
-            × ((col d <ᵇ k) ≡ false → (suc (B + col d) <ᵇ AllocState.frame-slots (falloc fs)) ≡ true)
+            × ((col d <ᵇ k) ≡ false → (slot k B (col d) <ᵇ AllocState.frame-slots (falloc fs)) ≡ true)
 
   -- ★ the literal's load, then `put d`
   core : ∀ {A} (p : FitsInReg A) (x : LitPayload p) d m fs → MemRel B m fs → LocState.halted (floc fs) ≡ false → Fits d fs
@@ -156,7 +172,7 @@ module LitStep (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : R
       fs₁ = flat-step-straight (instr-load-const p x) fs
       RL SL : AbstractTrace
       RL = instr-load (s-reg Output) (Gp c) ∷ []
-      SL = store-at-slot (suc (B + c)) ∷ []
+      SL = store-at-slot (slot k B c) ∷ []
 
       -- registers rewritten: memory as it was
       rd-regs : ∀ (s : LocState FS) rg l → readLoc (record s { regs = rg }) l ≡ readLoc s l
@@ -180,21 +196,15 @@ module LitStep (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : R
 
       s₁ = floc fs₁
       al = falloc fs
-      j = suc (B + c)
+      j = slot k B c
 
-      -- rdC unchanged where the register and the slot are
+      -- rdC unchanged where the register and, for a slot colour, the slot are
       rdC-eq : ∀ (fs′ : FlatState) c′ → falloc fs′ ≡ al
              → reg-ok (LocState.regs (floc fs′)) (Gp c′) ≡ reg-ok (LocState.regs s₀) (Gp c′)
              → readReg (LocState.regs (floc fs′)) (Gp c′) ≡ readReg (LocState.regs s₀) (Gp c′)
-             → readLoc (floc fs′) (AtStack (cur al) (suc (B + c′))) ≡ readLoc s₀ (AtStack (cur al) (suc (B + c′)))
+             → ((c′ <ᵇ k) ≡ false → readLoc (floc fs′) (AtStack (cur al) (slot k B c′)) ≡ readLoc s₀ (AtStack (cur al) (slot k B c′)))
              → rdC fs′ c′ ≡ rdC fs c′
-      rdC-eq fs′ c′ ea eo er el =
-        trans (cong (λ a → if c′ <ᵇ k then (if reg-ok (LocState.regs (floc fs′)) (Gp c′) then just (readReg (LocState.regs (floc fs′)) (Gp c′)) else nothing)
-                             else readLoc (floc fs′) (AtStack (cur a) (suc (B + c′)))) ea)
-              (cong₃ (λ o r l → if c′ <ᵇ k then (if o then just r else nothing) else l) eo er el)
-        where
-          cong₃ : ∀ {X Y Z R : Set} (f : X → Y → Z → R) {x x′ y y′ z z′} → x ≡ x′ → y ≡ y′ → z ≡ z′ → f x y z ≡ f x′ y′ z′
-          cong₃ f refl refl refl = refl
+      rdC-eq fs′ c′ = rdC-same fs fs′ c′
 
       -- ★ a register colour
       L = load-src (s-reg Output) (Gp c) s₁ al
@@ -208,7 +218,7 @@ module LitStep (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : R
                                   else readLoc L (AtStack (cur al) j)) ≡ just W) (sym e)
                      (trans (cong (λ b → if b then just (readReg rg₂ (Gp c)) else nothing) (gp-upd-same c true (Registers.gp-ok rg₁)))
                             (cong just (gp-upd-same c W (Registers.gp rg₁))))
-        ; others = λ c′ ne → rdC-eq fsR c′ refl (gp-upd-other c c′ true (Registers.gp-ok rg₁) ne) (gp-upd-other c c′ W (Registers.gp rg₁) ne) refl
+        ; others = λ c′ ne → rdC-eq fsR c′ refl (gp-upd-other c c′ true (Registers.gp-ok rg₁) ne) (gp-upd-other c c′ W (Registers.gp rg₁) ne) (λ _ → refl)
         ; runs   = h }
 
       -- ★ a slot colour
@@ -224,7 +234,7 @@ module LitStep (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : R
         ; at-d   = subst (λ b → (if b then (if reg-ok rg₁ (Gp c) then just (readReg rg₁ (Gp c)) else nothing)
                                   else readLoc (writeLocToStack s₁ (cur al) j W) (AtStack (cur al) j)) ≡ just W) (sym e)
                      (stack-same s₁ (cur al) j W)
-        ; others = λ c′ ne → rdC-eq fsS c′ refl refl refl (stack-other s₁ (cur al) j W (cur al) (suc (B + c′)) (slot-apart B c c′ ne))
+        ; others = λ c′ ne → rdC-eq fsS c′ refl refl refl (λ e′ → stack-other s₁ (cur al) j W (cur al) (slot k B c′) (slot-apart k B e e′ ne))
         ; runs   = h }
 
       go : ∀ b → (c <ᵇ k) ≡ b → Post m′ fs (runS (if b then RL else SL) fs₁) d

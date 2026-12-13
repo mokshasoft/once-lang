@@ -40,6 +40,8 @@ open import Once.CCC.Machine.Flat using (module FlatMachine)
 open import Once.CCC.Machine.Locations using (AtStack; AtDynamic)
 open import Once.LinCore.Core.FlatTypes using (Lit)
 
+open import Once.LinCore.VCode.Compile.Slot using (slot; slot-above)
+
 module Once.LinCore.VCode.Emit.RegPass (fmt : TargetNum) {FS : FrameSemantics} where
 
 open import Once.LinCore.VCode.Syntax fmt using (module Step)
@@ -300,13 +302,13 @@ module RegStep (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : R
     trans (PM.rdC-L fs′ c)
       (trans (val (PM.locC c))
         (trans (cong (PM.rdL fs) (PM.back-unw (alT ns) q (PM.locC c) a2 (PM.locC-tmp c)
-                                    (subst (λ b → tgtOf (if b then lr c else ls (suc (B + c))) (alT ns) ≡ false) (sym e)
-                                           (tgtTR-ls (suc (B + c)) 0 ns))))
+                                    (subst (λ b → tgtOf (if b then lr c else ls (slot k B c)) (alT ns) ≡ false) (sym e)
+                                           (tgtTR-ls (slot k B c) 0 ns))))
                (sym (PM.rdC-L fs c))))
 
   -- a name's location fits; a register below `n ≤ gpN` fits
   fitN-at : ∀ (a : AllocState {FS}) ns → (∀ n → ((col n <ᵇ k) ≡ true → (col n <ᵇ gpN) ≡ true)
-                                              × ((col n <ᵇ k) ≡ false → (suc (B + col n) <ᵇ AllocState.frame-slots a) ≡ true))
+                                              × ((col n <ᵇ k) ≡ false → (slot k B (col n) <ᵇ AllocState.frame-slots a) ≡ true))
           → ∀ z → InN ns z → PM.FitsL z a
   fitN-at a ns F z (n , mn , e) = subst (λ y → PM.FitsL y a) (sym e) (PM.fitC (col n) a (proj₁ (F n)) (proj₂ (F n)))
 
@@ -402,8 +404,8 @@ module RegStep (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : R
   keepB fs fs₁ fs₂ n val oth c e =
     trans (PM.rdC-L fs₂ c)
       (trans (val (PM.locC c))
-        (trans (cong (PM.rdL fs₁) (subst (λ b → backL (bufPairs 0 n) (if b then lr c else ls (suc (B + c))) ≡ (if b then lr c else ls (suc (B + c)))) (sym e)
-                                         (back-buf-ls 0 n (suc (B + c)))))
+        (trans (cong (PM.rdL fs₁) (subst (λ b → backL (bufPairs 0 n) (if b then lr c else ls (slot k B c)) ≡ (if b then lr c else ls (slot k B c))) (sym e)
+                                         (back-buf-ls 0 n (slot k B c))))
                (trans (sym (PM.rdC-L fs₁ c)) (oth c))))
 
   toRegs-bufP : ∀ ns ws m fs → length ns ≡ length ws → (BW : BufW m fs (runS (toBuf 0 ns) fs) 0 ws)
@@ -639,10 +641,10 @@ module RegStep (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : R
     trans (val (ls j)) (trans (cong (PM.rdL fs) (bk j (Data.Nat.Properties.<-≤-trans (lt-head j (length ws)) le))) h)
     , holdsR fs fs₁ Q N val bk (suc j) ws (le-tl j (length ws) N le) H
 
-  keepR-b : ∀ n c → n ≤ B → ∀ b → backL (regPairs 0 n) (if b then lr c else ls (suc (B + c))) ≡ (if b then lr c else ls (suc (B + c)))
+  keepR-b : ∀ n c → n ≤ B → ∀ b → backL (regPairs 0 n) (if b then lr c else ls (slot k B c)) ≡ (if b then lr c else ls (slot k B c))
   keepR-b n c lB true  = back-reg-lr 0 n c
-  keepR-b n c lB false = back-reg-out 0 n (suc (B + c))
-    (Data.Sum.inj₂ (Data.Nat.Properties.≤-trans lB (Data.Nat.Properties.≤-trans (Data.Nat.Properties.m≤m+n B c) (Data.Nat.Properties.n≤1+n _))))
+  keepR-b n c lB false = back-reg-out 0 n (slot k B c)
+    (Data.Sum.inj₂ (Data.Nat.Properties.≤-trans lB (Data.Nat.Properties.≤-trans (Data.Nat.Properties.n≤1+n B) (slot-above k B c))))
 
   -- every colour kept: the fallback's register moves write only the buffer
   keepR : ∀ (fs fs₁ : FlatState) n → n ≤ B → (∀ y → PM.rdL fs₁ y ≡ PM.rdL fs (backL (regPairs 0 n) y)) → ∀ c → rdC fs₁ c ≡ rdC fs c

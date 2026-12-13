@@ -31,6 +31,8 @@ open import Once.CCC.Machine.Locations using (ValueLocation; AtStack; AtDynamic)
 open import Once.CCC.Machine.Flat using (module FlatMachine)
 open import Once.LinCore.Core.FlatTypes using (Lit)
 
+open import Once.LinCore.VCode.Compile.Slot using (slot)
+
 module Once.LinCore.VCode.Emit.Addr (fmt : TargetNum) {FS : FrameSemantics} where
 
 open import Once.LinCore.VCode.Syntax fmt using (module Step; vaddr)
@@ -142,7 +144,7 @@ module AddrStep (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : 
       rg = LocState.regs s₀
       al = falloc fs
       cp = col p
-      jp = suc (B + cp)
+      jp = slot k B cp
       T : AbstractReg → AbstractTrace
       T r = InFun.into owner B fb col us d (s-addr-at r j)
       bse : Bool → AbstractTrace × AbstractReg

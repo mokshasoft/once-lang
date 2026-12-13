@@ -28,6 +28,8 @@ open import Once.CCC.Machine.SMCore
 open import Once.CCC.Machine.Flat using (module FlatMachine)
 open import Once.LinCore.Core.FlatTypes using (Lit)
 
+open import Once.LinCore.VCode.Compile.Slot using (slot)
+
 module Once.LinCore.VCode.Emit.LoadSameWord (fmt : TargetNum) {FS : FrameSemantics} where
 
 import Once.LinCore.VCode.Syntax
@@ -67,7 +69,7 @@ module ValStep (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : R
       sB  = floc fsB
       rgB = LocState.regs sB
       cd  = col d
-      jd  = suc (B + cd)
+      jd  = slot k B cd
       lm  = Mem.loc m
       alm = Mem.alloc m
       s′  = record lm { regs = rg′ }

@@ -34,6 +34,8 @@ open import Once.CCC.Machine.Locations using (AtStack)
 open import Once.CCC.Machine.Flat using (module FlatMachine)
 open import Once.LinCore.Core.FlatTypes using (Lit)
 
+open import Once.LinCore.VCode.Compile.Slot using (slot; slot-inj)
+
 module Once.LinCore.VCode.Emit.Mov (fmt : TargetNum) {FS : FrameSemantics} where
 
 open import Once.LinCore.VCode.Syntax fmt using (module Step; vmov)
@@ -64,17 +66,17 @@ module MovStep (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : R
       eqN {a} {b} q = Data.Nat.Properties.≡ᵇ⇒≡ a b (subst Data.Bool.T (sym q) _)
         where import Data.Bool
       L : ℕ → Bool → ℕ
-      L n b = if b then col n else k + suc (B + col n)
+      L n b = if b then col n else k + slot k B (col n)
       lt : ∀ {a} → (a <ᵇ k) ≡ true → a < k
       lt {a} q = Data.Nat.Properties.<ᵇ⇒< a k (subst Data.Bool.T (sym q) _)
         where import Data.Bool
-      no-mix : ∀ a b → (a <ᵇ k) ≡ true → a ≢ k + suc (B + b)
+      no-mix : ∀ a b → (a <ᵇ k) ≡ true → a ≢ k + slot k B b
       no-mix a b q r = Data.Nat.Properties.<-irrefl refl
                          (Data.Nat.Properties.<-≤-trans (lt q) (subst (k Data.Nat.≤_) (sym r) (Data.Nat.Properties.m≤m+n k _)))
       go : ∀ bs → (col s <ᵇ k) ≡ bs → ∀ bd → (col d <ᵇ k) ≡ bd → col s ≡ col d
       go true  es true  ed = eqN (subst (λ z → z ≡ true) (cong₂ (λ u v → L s u ≡ᵇ L d v) es ed) e)
-      go false es false ed = Data.Nat.Properties.+-cancelˡ-≡ B _ _ (Data.Nat.Properties.suc-injective
-                               (Data.Nat.Properties.+-cancelˡ-≡ k _ _ (eqN (subst (λ z → z ≡ true) (cong₂ (λ u v → L s u ≡ᵇ L d v) es ed) e))))
+      go false es false ed = slot-inj k B es ed
+                               (Data.Nat.Properties.+-cancelˡ-≡ k _ _ (eqN (subst (λ z → z ≡ true) (cong₂ (λ u v → L s u ≡ᵇ L d v) es ed) e)))
       go true  es false ed = ⊥-elim (no-mix (col s) (col d) es (eqN (subst (λ z → z ≡ true) (cong₂ (λ u v → L s u ≡ᵇ L d v) es ed) e)))
       go false es true  ed = ⊥-elim (no-mix (col d) (col s) ed (sym (eqN (subst (λ z → z ≡ true) (cong₂ (λ u v → L s u ≡ᵇ L d v) es ed) e))))
 
@@ -91,8 +93,8 @@ module MovStep (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : R
       al = falloc fs
       cs = col s
       cd = col d
-      js = suc (B + cs)
-      jd = suc (B + cd)
+      js = slot k B cs
+      jd = slot k B cd
 
       open At m fs R h d x using (postGp; postSl)
 

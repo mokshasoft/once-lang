@@ -31,6 +31,8 @@ open import Once.CCC.Machine.Locations using (AtStack)
 open import Once.CCC.Machine.Flat using (module FlatMachine)
 open import Once.LinCore.Core.FlatTypes using (Lit)
 
+open import Once.LinCore.VCode.Compile.Slot using (slot)
+
 module Once.LinCore.VCode.Emit.Load (fmt : TargetNum) {FS : FrameSemantics} where
 
 open import Once.LinCore.VCode.Syntax fmt using (module Step; vld)
@@ -97,7 +99,7 @@ module LoadStep (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : 
       rgB = LocState.regs sB
       al  = falloc fsB
       cd  = col d
-      jd  = suc (B + cd)
+      jd  = slot k B cd
       lm  = Mem.loc m
       alm = Mem.alloc m
       s′  = record lm { regs = writeReg (LocState.regs lm) Input1 x }
@@ -123,7 +125,7 @@ module LoadStep (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : 
       rg = LocState.regs s₀
       al = falloc fs
       cp = col p
-      jp = suc (B + cp)
+      jp = slot k B cp
       T : AbstractReg → AbstractTrace
       T r = into d (s-word (p-at r j))
       fsB : FlatState

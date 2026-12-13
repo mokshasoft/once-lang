@@ -30,6 +30,8 @@ open import Once.CCC.Machine.Locations using (AtStack; AtDynamic)
 open import Once.CCC.Machine.Flat using (module FlatMachine)
 open import Once.LinCore.Core.FlatTypes using (Lit)
 
+open import Once.LinCore.VCode.Compile.Slot using (slot)
+
 module Once.LinCore.VCode.Emit.Output (fmt : TargetNum) {FS : FrameSemantics} where
 
 open import Once.LinCore.VCode.Syntax fmt using (module Step; valloc)
@@ -83,7 +85,7 @@ module OutStep (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : R
       w = readReg rg Output
       al = falloc fs
       cd = col d
-      jd = suc (B + cd)
+      jd = slot k B cd
       open At m fs R h d w using (postGp; postSl)
       go : ∀ b → (cd <ᵇ k) ≡ b → Post m fs (runS (if b then instr-load (s-reg Output) (Gp cd) ∷ [] else store-at-slot jd ∷ []) fs) d w
       go true ed =
@@ -132,11 +134,11 @@ module OutStep (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : R
         ; pub    = λ l pl → trans (rd-regs (Mem.loc m) _ l)
                               (trans (MemRel.pub R l pl) (sym (rd-regs s₀ _ l))) }
       F₁ : FitsC (col d) fs₁
-      F₁ = fr , λ e → trans (cong (λ n → suc (B + col d) <ᵇ n) (OutI.o-slots O al)) (fsl e)
+      F₁ = fr , λ e → trans (cong (λ n → slot k B (col d) <ᵇ n) (OutI.o-slots O al)) (fsl e)
       P₁ = put-core d m₁ fs₁ R₁ h F₁ refl
       same : ∀ c → rdC fs₁ c ≡ rdC fs c
       same c = cong (λ f → if c <ᵇ k then (if reg-ok rg (Gp c) then just (readReg rg (Gp c)) else nothing)
-                           else readLoc s₀ (AtStack f (suc (B + c)))) cur-eq
+                           else readLoc s₀ (AtStack f (slot k B c))) cur-eq
       post : Post m₁ fs (runS (put d) fs₁) d (outOf m₁)
       post = record
         { rel    = Post.rel P₁

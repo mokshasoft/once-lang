@@ -39,6 +39,8 @@ open import Once.CCC.Machine.Flat using (module FlatMachine)
 open import Once.CCC.Machine.Locations using (AtStack)
 open import Once.LinCore.Core.FlatTypes using (Lit)
 
+import Once.LinCore.VCode.Compile.Slot
+
 module Once.LinCore.VCode.Emit.SuspendedCallers (fmt : TargetNum) {FS : FrameSemantics} where
 
 import Once.LinCore.VCode.Compile.Emit
@@ -80,7 +82,7 @@ module Calls (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → 
       nb       : ℕ
       -- the layout: a register colour is the target's, a slot inside the reservation, the buffer too
       gpfit    : ∀ n → (col n <ᵇ k) ≡ true → (col n <ᵇ FrameSemantics.fs-gp FS) ≡ true
-      slfit    : ∀ n → (col n <ᵇ k) ≡ false → (suc (B + col n) <ᵇ FR) ≡ true
+      slfit    : ∀ n → (col n <ᵇ k) ≡ false → (Once.LinCore.VCode.Compile.Slot.slot k B (col n) <ᵇ FR) ≡ true
       bufit    : ∀ j′ → j′ < suc B → (j′ <ᵇ FR) ≡ true
       -- (D778) the words passed in registers: `Gp j` for `j < k`, a register of the target
       kgp      : k ≤ FrameSemantics.fs-gp FS
@@ -131,7 +133,7 @@ module Calls (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → 
       -- the names live after the call, but its results: in slots, their words in the saved frame
       cross  : ∀ n → memN n (minusN (proj₁ (walk scode)) sres) ≡ true → (col n <ᵇ k) ≡ false
       names  : ∀ n → memN n (minusN (proj₁ (walk scode)) sres) ≡ true → ∀ w → senv n ≡ just w
-             → stackMem (floc fs) f (suc (B + col n)) ≡ just w
+             → stackMem (floc fs) f (Once.LinCore.VCode.Compile.Slot.slot k B (col n)) ≡ just w
       apartC : apart col (proj₂ (walk scode)) ≡ true
       -- the results' colours: off every name live after the call, and apart (the call's edges)
       rsep   : ∀ n → memN n (proj₁ (walk scode)) ≡ true → memN n sres ≡ false → ∀ d → memN d sres ≡ true → col n ≢ col d
@@ -186,7 +188,7 @@ module Calls (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → 
              → SavedAt P sp f sl rpc fs → SavedAt P sp f sl rpc fs′
   saved-keep {P} {sp} {f} e S = record
     { fr-eq = fr-eq ; sl-eq = sl-eq ; nx = nx ; lab = lab ; at = at ; fall = fall ; cross = cross
-    ; names = λ n m w q → trans (e (suc (FunP.B P + FunP.col P n))) (names n m w q)
+    ; names = λ n m w q → trans (e (Once.LinCore.VCode.Compile.Slot.slot k (FunP.B P) (FunP.col P n))) (names n m w q)
     ; apartC = apartC ; rsep = rsep ; rdist = rdist ; D = D ; defd = defd ; dfn = dfn ; ns = ns
     ; sblk = sblk ; spos = spos ; rbuf = rbuf }
     where open SavedAt S
