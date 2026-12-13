@@ -40,10 +40,10 @@
 
 module Once.Adequacy.ArchCorrectness.FlatCore.RegRoles where
 
-open import Data.Nat.Base using (ℕ; _<_)
+open import Data.Nat.Base using (ℕ; _<_; _≤_)
 open import Data.Unit.Base using (⊤; tt)
 open import Data.Bool.Base using (Bool; true; T; _∧_)
-open import Data.Nat.Properties using (<⇒≱; ≤ᵇ⇒≤)
+open import Data.Nat.Properties using (<⇒≱; ≤ᵇ⇒≤; ≮⇒≥)
 open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; subst)
 open import Relation.Nullary.Negation.Core using (¬_)
 open import Once.CCC.FrameSemantics using (FrameSemantics; module FrameSemantics)
@@ -85,6 +85,11 @@ and-true-l true _ _ = refl
 above-block : ∀ {FS} (g : ℕ → Bool) i → sclob-ok {FS} g i ≡ true → ¬ Clob (FrameSemantics.fs-sclob FS) (role-gp i)
 above-block {FS} g i ok lt =
   <⇒≱ lt (≤ᵇ⇒≤ (FrameSemantics.fs-sclob FS) i (subst T (sym (and-true-l _ (g i) ok)) tt))
+
+-- a `Gp` a run must keep is at or above the block (`fs-sclob FS ≡ m`, the arch's `GpOrder.sclob`),
+-- so it is one of the kept registers (`GpOrder.kept-at`)
+outside-block : ∀ {n m} → n ≡ m → ∀ i → ¬ Clob n (role-gp i) → m ≤ i
+outside-block e i nc = ≮⇒≥ (λ lt → nc (subst (i <_) (sym e) lt))
 
 record RegRoles (Reg : Set) : Set where
   field

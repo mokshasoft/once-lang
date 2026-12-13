@@ -20,6 +20,8 @@ open import Once.Memory.RuntimeContract using (module RuntimeContract)
 open import Once.Spec.Float.Dyadic using (binary64)
 open import Once.Spec.Name using (CanonicalName)
 
+import Once.Target.GpOrder
+import Once.Target.RiscV64.PhysReg
 module Once.Adequacy.ArchCorrectness.RiscV64.ExternalCall
   (o : CanonicalName)
   (FS : FrameSemantics)
@@ -28,12 +30,16 @@ module Once.Adequacy.ArchCorrectness.RiscV64.ExternalCall
   (align-eq : suc (FrameSemantics.frame-align FS) ≡ 2)
   -- a frame is in the stack's region
   (in-stack : ∀ f → FrameSemantics.frame-base FS f ≤ RuntimeContract.stack-upper rv64-runtime)
+  -- the caller-saved block (plan 0.166 step 5, D791): an external call may write the order's block
+  (sclob-eq : FrameSemantics.fs-sclob FS ≡ Once.Target.GpOrder.sclob Once.Target.RiscV64.PhysReg.gp-order)
   where
 
 open import Data.Bool.Base using (Bool; true; false)
 open import Data.Empty using (⊥; ⊥-elim)
 open import Data.List.Base using (length; []; _∷_; _++_)
 open import Data.List.Membership.Propositional using (_∈_)
+open import Data.List.Relation.Unary.All using (All; []; _∷_)
+open import Once.Target.GpOrder using (Kept; kept-by)
 open import Data.List.Relation.Unary.Any using (here; there)
 open import Data.Maybe.Base using (Maybe; just)
 import Data.Maybe.Relation.Unary.All as MA
@@ -64,7 +70,7 @@ import Once.Target.RiscV64.PhysReg as P
 import Once.Target.RiscV64.ABI as G
 open import Once.Adequacy.CPU.Callees using (called)
 open import Once.Adequacy.CPU.RiscV64.ABIMachine using (machine)
-open import Once.Adequacy.ArchCorrectness.FlatCore.RegRoles using (role-sp; role-clos; role-heap; role-out; role-in1; role-gp)
+open import Once.Adequacy.ArchCorrectness.FlatCore.RegRoles using (role-sp; role-clos; role-heap; role-out; role-in1; role-gp; outside-block)
 open import Once.Adequacy.ArchCorrectness.RiscV64.RegRoles using (riscv64-roles)
 open import Once.Adequacy.ArchCorrectness.RiscV64.FlatComposition FS using (module FlatComposition)
 open FlatComposition using (blk-off; blk-len; blk-off-suc)
@@ -80,12 +86,18 @@ import Once.Adequacy.ArchCorrectness.FlatCore.RunLow as RL
 private
   xreg : X.State → P.Reg → ℕ
   xreg s r = X.readReg (X.State.regs s) r
-open import Once.Adequacy.ArchCorrectness.FlatCore.ExternalMove machine lp64-riscv64 riscv64-roles xreg using (Moved; Saved)
+open import Once.Adequacy.ArchCorrectness.FlatCore.ExternalMove machine lp64-riscv64 riscv64-roles xreg using (Moved; Saved; SavedReg)
 open RL o FS slot-size word-eq using (RunLow)
 open FlatMachine {FS} using (FlatState; fetch; flat-exec-instr; module FlatState)
 open FlatState using (floc; fpc)
 
 private
+  -- the kept allocatable registers are callee-saved (in `PhysReg.gp-order`'s order, D791)
+  kept-saved : Kept SavedReg Once.Target.RiscV64.PhysReg.gp-order
+  kept-saved = kept-by (G.s3 , there (there (there (there (there (there (here refl)))))) , λ _ → refl)
+               ((G.s4 , there (there (there (there (there (there (there (here refl))))))) , λ _ → refl)
+                ∷ (G.s0 , there (there (there (here refl))) , λ _ → refl) ∷ [])
+
   -- the roles a call keeps are callee-saved registers
   saved : Saved (FrameSemantics.fs-sclob FS)
   saved role-sp   _ _ _ _ = G.sp , here refl , λ _ → refl
@@ -93,8 +105,7 @@ private
   saved role-heap _ _ _ _ = G.s2 , there (there (there (there (there (here refl))))) , λ _ → refl
   saved role-out  _ n _ _ = ⊥-elim (n refl)
   saved role-in1  _ _ n _ = ⊥-elim (n refl)
-  saved (role-gp zero) _ _ _ _    = G.s3 , there (there (there (there (there (there (here refl)))))) , λ _ → refl
-  saved (role-gp (suc k)) _ _ _ _ = G.s4 , there (there (there (there (there (there (there (here refl))))))) , λ _ → refl
+  saved (role-gp i) _ _ _ nc = Once.Target.GpOrder.kept-at Once.Target.RiscV64.PhysReg.gp-order kept-saved i (outside-block sclob-eq i nc)
 
 module Owedr = EO o FS machine lp64-riscv64 (arch-numerics riscv64) riscv64-roles xreg word-eq X.State.halted X.heap-base FSr.riscv64-link-claim
   X.State.pc XS.Program compile-trace X.find-label blk-off blk-len X.exec X.W.modulus

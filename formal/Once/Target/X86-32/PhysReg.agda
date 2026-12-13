@@ -57,7 +57,8 @@ owner esp = ccc
 -- registers, so k = 0 ⇒ the save/restore fallback (0.55's arith-borrows).
 ------------------------------------------------------------------------
 
-open import Data.List.Base using (List; [])
+open import Data.List.Base using (List; []; _∷_)
+open import Once.Target.GpOrder using (GpOrder)
 import Data.List.Relation.Unary.All as All
 
 arith-budget : List Reg
@@ -69,3 +70,11 @@ convention : RegConvention
 convention = record
   { Reg = Reg ; showReg = showReg ; owner = owner ; arith-budget = arith-budget
   ; budget-owned = All.[] }
+
+------------------------------------------------------------------------
+-- The register lowering's allocatable registers, in allocation order (plan 0.166 step 5, D791;
+-- `Once.Target.GpOrder`): the caller-saved block a buffer SigOp may write, then the kept ones.
+-- No block: `edx` is four kinds' scratch, and the other caller-saved registers are roles. Kept: `edi
+-- ebp` (D636), callee-saved for C.
+gp-order : GpOrder Reg
+gp-order = record { block = [] ; kept₀ = edi ; kept = ebp ∷ [] }

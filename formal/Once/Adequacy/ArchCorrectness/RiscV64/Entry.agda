@@ -156,7 +156,7 @@ asR = arch-semantics
 -- with x86-64's application, field for field.
 ------------------------------------------------------------------------
 open import Once.Adequacy.ArchCorrectness.RiscV64.ConcFlatSim o
-  rv64-frame-semantics refl refl refl (λ si → refl) refl
+  rv64-frame-semantics refl refl refl refl (λ si → refl) refl
   (RBr.frame-range o ι) (RBr.in-stack o ι) refl refl
   (RBr.tag-fits o ι) (RBr.lit-fits o ι)
   (RBr.float-fits o ι) callees implements

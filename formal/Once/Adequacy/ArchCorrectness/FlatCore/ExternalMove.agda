@@ -28,8 +28,12 @@ open Convention κ using (arg; dst; preserved)
 open RegRoles roles using (reg-of; Realised; in1-reg; out-reg)
 
 -- the roles a call keeps are read off registers a callee saves; not the caller-saved block's `Gp` (`Clob n`, D790)
+-- a register of the lowering's is one of the convention's preserved registers
+SavedReg : P → Set
+SavedReg q = Σ Reg λ r → (r ∈ preserved) × (∀ s → xreg s q ≡ reg s r)
+
 Saved : ℕ → Set
-Saved n = ∀ ρ → Realised ρ → ¬ (ρ ≡ role-out) → ¬ (ρ ≡ role-in1) → ¬ Clob n ρ → Σ Reg λ r → (r ∈ preserved) × (∀ s → xreg s (reg-of ρ) ≡ reg s r)
+Saved n = ∀ ρ → Realised ρ → ¬ (ρ ≡ role-out) → ¬ (ρ ≡ role-in1) → ¬ Clob n ρ → SavedReg (reg-of ρ)
 
 record Moved (b : BTy) (s s₁ : State) : Set where
   field

@@ -32,6 +32,7 @@ open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; 
 open import Relation.Nullary.Negation.Core using (¬_)
 open import Once.Target.RiscV64.PhysReg using (Reg; ra; sp; fp; a0; a1; a2; a3; a4; a5; a6; a7; s1; s2; s3; s4; t0; t1; t2; t3; t4)
 import Once.Target.RiscV64.PhysReg as PR
+import Once.Target.GpOrder
 import Once.CCC.Target.RiscV64.Semantics as R
 open import Once.Adequacy.ArchCorrectness.FlatCore.RegRoles
   using (Role; role-sp; role-clos; role-heap; role-out; role-in1; role-gp; RegRoles)
@@ -231,8 +232,7 @@ at = O.at
 
 -- every role holds a realised role's register (riscv64's: the `Gp` past `gp-k` map to the last)
 gp-cover : ∀ i → Σ ℕ (λ j → Realised (role-gp j) × (reg-of (role-gp i) ≡ reg-of (role-gp j)))
-gp-cover zero    = 0 , s≤s z≤n , refl
-gp-cover (suc _) = 1 , s≤s (s≤s z≤n) , refl
+gp-cover = Once.Target.GpOrder.cover PR.gp-order
 
 Cover : Role → Set
 Cover ρ = Σ Role (λ ρ′ → Realised ρ′ × (reg-of ρ ≡ reg-of ρ′))

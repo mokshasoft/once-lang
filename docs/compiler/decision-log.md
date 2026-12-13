@@ -30580,3 +30580,33 @@ with a digit, so no emitted symbol changes.
 - **Not a workflow:** the growth step's size edits touch `Target/Arch.agda` (63 importers, `LinCore/Compile` among
   them), so per-arch agents would recheck one shared stale cone in one `_build` at once; it is done inline.
 - **Checks:** VCodeCorrect cones and roots ×3 exit 0 (the `File` modules at the retry cap). Proof only.
+
+### D791 — Plan 0.166 step 5 D: the register set grown, caller-saved first (x86-64 nine, riscv64 eleven; emitted code changes, for approval at the master merge) (2026-12-13)
+
+- **What.** x86-64 `Gp` = `rdx rcx rsi r9 r10 | rbx rbp r13 r14` (`gp-k`, `arch-gp`, `fs-gp` 9; `sig-clob` 5),
+  spike 2b's set (D785) with the block's registers that need no REX prefix first (the totals did not move). riscv64 `Gp` = `a3 a4 a5 | a1 a2 a6 a7 t4 | s3 s4 fp` (11; `sig-clob` 8), from the
+  step-5 audit (design §10 D). x86-32 unchanged (2, block 0): `edx` is four kinds' scratch.
+- **One list per arch** (the user, 2026-12-13: proofs as a proof engineer writes them). `Once.Target.GpOrder`:
+  an order is the caller-saved `block`, then the `kept` registers; `Gp i` is `at o i`, the i-th, the last past the
+  end. Each arch writes it once (`PhysReg.gp-order`); `reg-for`, `RegRoles.reg-of` and `reg-for-areg` are one
+  clause each, and `gp-k`, `arch-gp`, `fs-gp` (`size`) and `sig-clob` (`sclob`) are read off it. The proofs are
+  list lemmas: `kept-at` (a fact of every kept register, `Kept P o`, holds at every `Gp` outside the block),
+  `at-all`, `cover` (riscv64's `gp-cover`). An arch owes one `Kept` per run: `ArithFrame.Sub.sub-kept` (riscv64
+  gains `sub-fp` from `AgreeCCC.a-fp`) and `ExternalCall.kept-saved` (`ExternalMove.SavedReg`); the block's
+  registers owe nothing (`RegRoles.outside-block` from `¬ Clob`, with `sclob-eq : fs-sclob FS ≡ sclob gp-order`,
+  `refl` at the instantiation). Growing the set is a list entry plus, for a kept register, its two facts.
+- **The allocator knows the block** (plan step 4's last part, found by the first freeze): `Alloc.colourAll`
+  forbids a name live across a SigOp the colours `< sig-clob ⊓ k`, as it forbids one live across a call `< k`
+  (`allocF k sc f`). Without it the colouring put such names in the block, `checkF` refused it and the function
+  fell back to a slot per name: x86-64 `.text` +23.5%, riscv64 frames past the 12-bit offset (40 builds of
+  `list-filter` and `mul-wrap` at `--inline` failed to assemble). At block 0 the forbidden list is empty: no change.
+- **Emitted code vs D788** (freeze, `--vcode`, 9072 builds = 9024 + 48 of the new test `many-live-names`):
+  riscv64 2864 differ, `.text` 24 842 056 → 22 568 072 (−9.2%), instructions −10.6%, none larger; x86-32 none
+  differ; x86-64 `.text` 16 644 324 → 16 314 672 (−2.0%), instructions −2.2%, 1136 smaller and 660 larger
+  (worst `monoid-or`/`monoid-and` at `--inline`, +1324 bytes: frame displacements grow past imm8 because a slot is
+  `suc (B + col n)` and so leaves k unused words in every frame that has one — D792). No exit code changes.
+  bench/cata rows: exit codes the same; list rows −1% to −14% net per element (`list-map` owned 416.3 → 393.3,
+  slots 42 → 8), tree rows 0 to −6% raw.
+- **Checks:** VCodeCorrect cones ×3 exit 0 (x86-64 256 modules in 96.6 min, x86-32, riscv64; each root at
+  4500M); MAlonzo regenerated, cabal build; exit tests x86-64 222/224, riscv64 222/224 (`fold-long-nat` ×2,
+  inherited, D775), x86-32 224/224, seL4 all three; `many-live-names` exit 163 on all three.

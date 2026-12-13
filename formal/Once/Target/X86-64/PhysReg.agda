@@ -108,6 +108,7 @@ owner r14 = free
 ------------------------------------------------------------------------
 
 open import Data.List.Base using (List; []; _∷_)
+open import Once.Target.GpOrder using (GpOrder)
 import Data.List.Relation.Unary.All as All
 open import Relation.Binary.PropositionalEquality.Core using (refl)
 
@@ -120,3 +121,14 @@ convention : RegConvention
 convention = record
   { Reg = Reg ; showReg = showReg ; owner = owner ; arith-budget = arith-budget
   ; budget-owned = refl All.∷ refl All.∷ refl All.∷ refl All.∷ All.[] }
+
+------------------------------------------------------------------------
+-- The register lowering's allocatable registers, in allocation order (plan 0.166 step 5, D791;
+-- `Once.Target.GpOrder`): the caller-saved block a buffer SigOp may write, then the kept ones.
+-- The block: `rdx r9 r10` (the arith blocks write them) and `rcx rsi` (an external call's), spike 2b
+-- (D785). Kept: `rbx rbp r13 r14`, callee-saved for C. Within each part the registers an instruction
+-- names without a REX prefix come first (`rdx rcx rsi`, `rbx rbp`): the low colours are the most used
+-- (the freeze: `rbx` -> `r10` cost `monoid-or` 1.3 KB). `r8` (the inline SigOps' spare) and `r11`
+-- (the room checks') are not allocatable.
+gp-order : GpOrder Reg
+gp-order = record { block = rdx ∷ rcx ∷ rsi ∷ r9 ∷ r10 ∷ [] ; kept₀ = rbx ; kept = rbp ∷ r13 ∷ r14 ∷ [] }

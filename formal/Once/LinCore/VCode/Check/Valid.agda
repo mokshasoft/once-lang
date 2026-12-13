@@ -412,7 +412,7 @@ module Col (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : RegOp
           (apart-plus es (∧-r {ok e} o))
 
     private
-      a₀ = allocF k f
+      a₀ = allocF k cs f
       fb = fallback k f
 
     -- (the conflicts apart and the calls' names out of the registers, at the colouring used)

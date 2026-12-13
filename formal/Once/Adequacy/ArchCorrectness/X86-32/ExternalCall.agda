@@ -34,6 +34,10 @@ open import Data.Bool.Base using (Bool; true; false)
 open import Data.Empty using (⊥; ⊥-elim)
 open import Data.List.Base using (length; []; _∷_; _++_)
 open import Data.List.Membership.Propositional using (_∈_)
+open import Data.List.Relation.Unary.All using (All; []; _∷_)
+open import Once.Target.GpOrder using (Kept; kept-by)
+import Once.Target.GpOrder
+import Once.Target.X86-32.PhysReg
 open import Data.List.Relation.Unary.Any using (here; there)
 open import Data.Maybe.Base using (Maybe; just)
 import Data.Maybe.Relation.Unary.All as MA
@@ -80,7 +84,7 @@ import Once.Adequacy.ArchCorrectness.FlatCore.RunLow as RL
 private
   xreg : X.State → Reg → ℕ
   xreg s r = X.readReg (X.State.regs s) r
-open import Once.Adequacy.ArchCorrectness.FlatCore.ExternalMove machine fastcall-i386 x86-32-roles xreg using (Moved; Saved)
+open import Once.Adequacy.ArchCorrectness.FlatCore.ExternalMove machine fastcall-i386 x86-32-roles xreg using (Moved; Saved; SavedReg)
 open RL o FS slot-size word-eq using (RunLow)
 open FlatMachine {FS} using (FlatState; fetch; flat-exec-instr; module FlatState)
 open FlatState using (floc; fpc)
@@ -94,6 +98,10 @@ private
   preserved-not-dst (there (there (there (there (here ()))))) refl
   preserved-not-dst (there (there (there (there (there ()))))) refl
 
+  -- the kept allocatable registers are callee-saved (in `PhysReg.gp-order`'s order, D791)
+  kept-saved : Kept SavedReg Once.Target.X86-32.PhysReg.gp-order
+  kept-saved = kept-by (edi , there (there (there (here refl))) , λ _ → refl) ((ebp , there (there (there (there (here refl)))) , λ _ → refl) ∷ [])
+
   -- the roles a call keeps are callee-saved registers
   saved : Saved (FrameSemantics.fs-sclob FS)
   saved role-sp   _ _ _ _ = esp , here refl , λ _ → refl
@@ -101,8 +109,7 @@ private
   saved role-heap _ _ _ _ = esi , there (there (here refl)) , λ _ → refl
   saved role-out  _ n _ _ = ⊥-elim (n refl)
   saved role-in1  _ _ n _ = ⊥-elim (n refl)
-  saved (role-gp zero) _ _ _ _    = edi , there (there (there (here refl))) , λ _ → refl
-  saved (role-gp (suc k)) _ _ _ _ = ebp , there (there (there (there (here refl)))) , λ _ → refl
+  saved (role-gp i) _ _ _ _ = Once.Target.GpOrder.kept-at Once.Target.X86-32.PhysReg.gp-order kept-saved i z≤n
 
 module Owed32 = EO o FS machine fastcall-i386 (arch-numerics x86-32) x86-32-roles xreg word-eq X.State.halted X.heap-base FS32.x86-32-link-claim
   X.State.pc XS.Program compile-trace X.find-label blk-off blk-len X.exec X.W.modulus

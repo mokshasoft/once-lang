@@ -28,7 +28,8 @@ open import Data.Sum.Base using (_⊎_; inj₁; inj₂; [_,_]′)
 open import Relation.Binary.PropositionalEquality.Core using (_≡_; _≢_; refl; sym; trans; cong; subst)
 
 open import Once.Arith.Backend.XInstr.Syntax as XI using (XInstr; XR0; XR1; XScratch)
-open import Once.Target.X86-64.PhysReg using (Reg; rax; rbx; rcx; rdx; rsi; rdi; rbp; rsp; r8; r9; r10; r11; r12; r13; r14; r15)
+open import Once.Target.GpOrder using (Kept; kept-by)
+open import Once.Target.X86-64.PhysReg using (gp-order; Reg; rax; rbx; rcx; rdx; rsi; rdi; rbp; rsp; r8; r9; r10; r11; r12; r13; r14; r15)
 open import Once.CCC.Target.X86-64.Semantics using (State; readReg; writeReg; readMem; Word)
 open State
 open import Once.Arith.Backend.X86-64.Emit using (arith-reg)
@@ -358,6 +359,10 @@ module _ (val : XInstr → State → Reg → Word) where
 
     sub-r15 : readReg (regs s′) r15 ≡ readReg (regs s) r15
     sub-r15 = sym (a-r15 (block-ccc val (8 * n) blk (s₁ n s)))
+
+    -- the kept allocatable registers, in `PhysReg.gp-order`'s order (D791)
+    sub-kept : Kept (λ r → readReg (regs s′) r ≡ readReg (regs s) r) gp-order
+    sub-kept = kept-by sub-rbx (sub-rbp ∷ sub-r13 ∷ sub-r14 ∷ [])
 
     sub-halt : halted s′ ≡ halted s
     sub-halt = block-halt val (8 * n) blk (s₁ n s)

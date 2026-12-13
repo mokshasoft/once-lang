@@ -27,6 +27,8 @@ open import Once.CCC.Label using (once)
 open import Once.CCC.Target.X86-32.Syntax using
   (slot-size; slots; reg; imm; mem; base; mov; lea; add; sub; sbb; imul; cmp; test; jmp; je; jne; call; call-sym; ret; push; pop; nop; ud2; label; mov-code; jmp-l; call-l; jbe-fwd; local-1; jbe-fwd2; local-2)
 open import Once.Target.X86-32.PhysReg using (Reg; esp; ecx; eax; edx)
+import Once.Target.GpOrder
+import Once.Target.X86-32.PhysReg
 import Once.Target.X86-32.PhysReg as PhysReg
 open import Data.Nat using (ℕ; suc; _+_; _<_; _≤_; _≡ᵇ_)
 open import Data.Nat.Properties using (+-identityʳ)
@@ -85,7 +87,7 @@ module Once.Adequacy.ArchCorrectness.X86-32.ConcFlatSim (o : CanonicalName)
   (fmt-eq : FrameSemantics.float-format FS ≡ binary32)
   -- …and its register count (plan 0.159 R4, D530): `fs-gp FS` is the `gp-k` of this
   -- target's roles, so every register the flat machine admits is one it has
-  (gp-eq : FrameSemantics.fs-gp FS ≡ 2)
+  (gp-eq : FrameSemantics.fs-gp FS ≡ Once.Target.GpOrder.size Once.Target.X86-32.PhysReg.gp-order)
   -- D643: the frame semantics computes inline the SigOps this arch does (`refl` at x86-32's)
   (rsig-eq : ∀ {A B} (si : Once.SigOp.Info.SigOpInfo A B)
            → FrameSemantics.fs-rsig FS si ≡ Once.Arith.Machine.TwoAddr.TwoAddr.inline? Once.CCC.Target.X86-32.RegSigop.arch si)
@@ -795,7 +797,7 @@ private
     { ar-out  = out
     ; ar-role = λ { role-sp _ _ → Sub.sub-esp ; role-clos _ _ → Sub.sub-ebx ; role-heap _ _ → Sub.sub-esi
                   ; role-in1 _ _ → Sub.sub-ecx ; role-out ne _ → ⊥-elim (ne refl)
-                  ; (role-gp Data.Nat.zero) _ _ → Sub.sub-edi ; (role-gp (suc _)) _ _ → Sub.sub-ebp }
+                  ; (role-gp i) _ _ → Once.Target.GpOrder.kept-at Once.Target.X86-32.PhysReg.gp-order Sub.sub-kept i z≤n }
     ; ar-mem  = Sub.sub-mem
     ; ar-halt = Sub.sub-halt }
     where module Sub = AF.Sub val-x86-32 n blk s W ok fits rm
@@ -945,7 +947,7 @@ x86-32-supply = record
   ; tag-fits = tag-fits ; lit-fits = lit-fits ; float-fits = float-fits
   ; arith-sigop-contract = arith-sigop-contract
   ; regs-real = λ { Input1 _ → Data.Unit.tt ; Output _ → Data.Unit.tt
-                ; (Gp i) e → Data.Nat.Properties.<ᵇ⇒< i 2 (subst Data.Bool.T (sym (trans (cong (i Data.Nat.<ᵇ_) (sym gp-eq)) e)) Data.Unit.tt) }
+                ; (Gp i) e → Data.Nat.Properties.<ᵇ⇒< i (Once.Target.GpOrder.size Once.Target.X86-32.PhysReg.gp-order) (subst Data.Bool.T (sym (trans (cong (i Data.Nat.<ᵇ_) (sym gp-eq)) e)) Data.Unit.tt) }
   ; external-sigop-contract = external-sigop-contract
   }
 

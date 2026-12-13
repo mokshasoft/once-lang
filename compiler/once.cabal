@@ -287,6 +287,7 @@ library
       MAlonzo.Code.Once.Target.AsmSymbol
       MAlonzo.Code.Once.Target.Backend
       MAlonzo.Code.Once.Target.Backends
+      MAlonzo.Code.Once.Target.GpOrder
       MAlonzo.Code.Once.Target.RegConvention
       MAlonzo.Code.Once.Target.RiscV64.Backend
       MAlonzo.Code.Once.Target.RiscV64.PhysReg

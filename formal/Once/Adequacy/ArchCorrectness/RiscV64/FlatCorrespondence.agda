@@ -144,8 +144,7 @@ sets-role-riscv64 s ρ v p {re} = record
 reg-for-areg : ∀ r → reg-for r ≡ RegRoles.areg riscv64-roles r
 reg-for-areg Output = refl
 reg-for-areg Input1 = refl
-reg-for-areg (Gp zero)    = refl
-reg-for-areg (Gp (suc _)) = refl
+reg-for-areg (Gp _) = refl
 
 sets-role-at : ∀ (s : R.State) (r : AbstractReg) (v : Word) (p : ℕ) → {Realised (role-of r)}
   → SetsRole s (mkstate (rwriteReg (rregs s) (reg-for r) v) (memory s) p (rhalted s)) (role-of r) v

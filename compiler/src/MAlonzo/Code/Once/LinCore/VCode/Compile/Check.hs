@@ -455,8 +455,8 @@ d_allocV_282 v0 v1 v2 v3
   = coe
       du_allocA_294 (coe v0) (coe v1) (coe v2) (coe v3)
       (coe
-         MAlonzo.Code.Once.LinCore.VCode.Compile.Alloc.d_allocF_1018
-         (coe v0) (coe v1) (coe v3))
+         MAlonzo.Code.Once.LinCore.VCode.Compile.Alloc.d_allocF_1022
+         (coe v0) (coe v1) (coe v2) (coe v3))
 -- Once.LinCore.VCode.Compile.Check._.allocA
 d_allocA_294 ::
   MAlonzo.Code.Once.Spec.Numerics.T_TargetNum_6 ->

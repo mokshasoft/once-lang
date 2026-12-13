@@ -26,6 +26,7 @@ import qualified MAlonzo.Code.Once.CCC.Machine.SMCore
 import qualified MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax
 import qualified MAlonzo.Code.Once.SigOp.Info
 import qualified MAlonzo.Code.Once.Spec.Type
+import qualified MAlonzo.Code.Once.Target.GpOrder
 import qualified MAlonzo.Code.Once.Target.RiscV64.PhysReg
 
 -- Once.CCC.Target.RiscV64.RegSigop.imm12-bound
@@ -80,7 +81,9 @@ d_reg'45'ops_36
            (coe d_arch_18) v2)
       (coe MAlonzo.Code.Agda.Builtin.Bool.C_false_8)
       (coe MAlonzo.Code.Data.Nat.Base.d_pred_196 (coe (2 :: Integer)))
-      (coe (0 :: Integer))
+      (coe
+         MAlonzo.Code.Once.Target.GpOrder.du_sclob_94
+         (coe MAlonzo.Code.Once.Target.RiscV64.PhysReg.d_gp'45'order_60))
 -- Once.CCC.Target.RiscV64.RegSigop.rsigop-riscv
 d_rsigop'45'riscv_42 ::
   MAlonzo.Code.Once.Spec.Type.T_Ty_8 ->

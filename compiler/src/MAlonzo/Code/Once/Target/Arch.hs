@@ -24,6 +24,10 @@ import qualified MAlonzo.Code.Data.Nat.Base
 import qualified MAlonzo.Code.Once.Spec.Float.Dyadic
 import qualified MAlonzo.Code.Once.Spec.Numerics
 import qualified MAlonzo.Code.Once.Spec.Word
+import qualified MAlonzo.Code.Once.Target.GpOrder
+import qualified MAlonzo.Code.Once.Target.RiscV64.PhysReg
+import qualified MAlonzo.Code.Once.Target.X86Z45Z32.PhysReg
+import qualified MAlonzo.Code.Once.Target.X86Z45Z64.PhysReg
 
 -- Once.Target.Arch.Arch
 d_Arch_6 = ()
@@ -93,9 +97,18 @@ d_arch'45'numerics_62 v0
 d_arch'45'gp_64 :: T_Arch_6 -> Integer
 d_arch'45'gp_64 v0
   = case coe v0 of
-      C_x86'45'64_8 -> coe (4 :: Integer)
-      C_x86'45'32_10 -> coe (2 :: Integer)
-      C_riscv64_12 -> coe (2 :: Integer)
+      C_x86'45'64_8
+        -> coe
+             MAlonzo.Code.Once.Target.GpOrder.du_size_92
+             (coe MAlonzo.Code.Once.Target.X86Z45Z64.PhysReg.d_gp'45'order_50)
+      C_x86'45'32_10
+        -> coe
+             MAlonzo.Code.Once.Target.GpOrder.du_size_92
+             (coe MAlonzo.Code.Once.Target.X86Z45Z32.PhysReg.d_gp'45'order_34)
+      C_riscv64_12
+        -> coe
+             MAlonzo.Code.Once.Target.GpOrder.du_size_92
+             (coe MAlonzo.Code.Once.Target.RiscV64.PhysReg.d_gp'45'order_60)
       _ -> MAlonzo.RTE.mazUnreachableError
 -- Once.Target.Arch.arch-int-bits
 d_arch'45'int'45'bits_66 :: T_Arch_6 -> Integer

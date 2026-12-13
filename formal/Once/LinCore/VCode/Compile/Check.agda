@@ -109,7 +109,7 @@ fallback k f = (λ n → k + n) , k + maxN (Graph.names (graphOf f))
 
 -- ★ the allocation used: the allocator's where it checks, the fallback where not
 allocV : ℕ → ℕ → VFun ℕ → (ℕ → ℕ) × ℕ
-allocV k cs f = allocA k cs f (allocF k f)
+allocV k cs f = allocA k cs f (allocF k cs f)
   where
     allocA : ℕ → ℕ → VFun ℕ → (ℕ → ℕ) × ℕ → (ℕ → ℕ) × ℕ
     allocA k cs f a = if checkF k cs f (proj₁ a) (proj₂ a) then a else fallback k f

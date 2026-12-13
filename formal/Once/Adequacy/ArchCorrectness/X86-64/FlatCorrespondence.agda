@@ -114,10 +114,7 @@ sets-mem-x86 s a v fl p = record
 reg-for-areg : ∀ r → reg-for r ≡ RegRoles.areg x86-64-roles r
 reg-for-areg Output = refl
 reg-for-areg Input1 = refl
-reg-for-areg (Gp zero)    = refl
-reg-for-areg (Gp (suc zero)) = refl
-reg-for-areg (Gp (suc (suc zero))) = refl
-reg-for-areg (Gp (suc (suc (suc _)))) = refl
+reg-for-areg (Gp _) = refl
 
 sets-role-at : ∀ (s : X.State) (r : AbstractReg) (v : Word) (fl : X.Flags) (p : ℕ) → {Realised (role-of r)}
   → SetsRole s (mkstate (xwriteReg (xregs s) (reg-for r) v) (memory s) fl p (xhalted s)) (role-of r) v

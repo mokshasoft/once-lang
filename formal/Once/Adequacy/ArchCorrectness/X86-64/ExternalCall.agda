@@ -20,6 +20,8 @@ open import Once.Memory.RuntimeContract using (module RuntimeContract)
 open import Once.Spec.Float.Dyadic using (binary64)
 open import Once.Spec.Name using (CanonicalName)
 
+import Once.Target.GpOrder
+import Once.Target.X86-64.PhysReg
 module Once.Adequacy.ArchCorrectness.X86-64.ExternalCall
   (o : CanonicalName)
   (FS : FrameSemantics)
@@ -28,12 +30,16 @@ module Once.Adequacy.ArchCorrectness.X86-64.ExternalCall
   (align-eq : suc (FrameSemantics.frame-align FS) ≡ 2)
   -- a frame is in the stack's region
   (in-stack : ∀ f → FrameSemantics.frame-base FS f ≤ RuntimeContract.stack-upper x86-64-runtime)
+  -- the caller-saved block (plan 0.166 step 5, D791): an external call may write the order's block
+  (sclob-eq : FrameSemantics.fs-sclob FS ≡ Once.Target.GpOrder.sclob Once.Target.X86-64.PhysReg.gp-order)
   where
 
 open import Data.Bool.Base using (Bool; true; false)
 open import Data.Empty using (⊥; ⊥-elim)
 open import Data.List.Base using (length; []; _∷_; _++_)
 open import Data.List.Membership.Propositional using (_∈_)
+open import Data.List.Relation.Unary.All using (All; []; _∷_)
+open import Once.Target.GpOrder using (Kept; kept-by)
 open import Data.List.Relation.Unary.Any using (here; there)
 open import Data.Maybe.Base using (Maybe; just)
 import Data.Maybe.Relation.Unary.All as MA
@@ -64,7 +70,7 @@ open import Once.Target.X86-64.ABI using (sysv-x86-64)
 open import Once.Target.X86-64.PhysReg using (Reg; rax; rbx; rcx; rdx; rsi; rdi; rbp; rsp; r8; r9; r10; r11; r12; r13; r14; r15)
 open import Once.Adequacy.CPU.Callees using (called)
 open import Once.Adequacy.CPU.X86-64.ABIMachine using (machine)
-open import Once.Adequacy.ArchCorrectness.FlatCore.RegRoles using (role-sp; role-clos; role-heap; role-out; role-in1; role-gp)
+open import Once.Adequacy.ArchCorrectness.FlatCore.RegRoles using (role-sp; role-clos; role-heap; role-out; role-in1; role-gp; outside-block)
 open import Once.Adequacy.ArchCorrectness.X86-64.RegRoles using (x86-64-roles)
 open import Once.Adequacy.ArchCorrectness.X86-64.FlatComposition FS using (module FlatComposition)
 open FlatComposition using (blk-off; blk-len; blk-off-suc)
@@ -80,7 +86,7 @@ import Once.Adequacy.ArchCorrectness.FlatCore.RunLow as RL
 private
   xreg : X.State → Reg → ℕ
   xreg s r = X.readReg (X.State.regs s) r
-open import Once.Adequacy.ArchCorrectness.FlatCore.ExternalMove machine sysv-x86-64 x86-64-roles xreg using (Moved; Saved)
+open import Once.Adequacy.ArchCorrectness.FlatCore.ExternalMove machine sysv-x86-64 x86-64-roles xreg using (Moved; Saved; SavedReg)
 open RL o FS slot-size word-eq using (RunLow)
 open FlatMachine {FS} using (FlatState; fetch; flat-exec-instr; module FlatState)
 open FlatState using (floc; fpc)
@@ -96,6 +102,12 @@ private
   preserved-not-dst (there (there (there (there (there (there (here ())))))))      refl
   preserved-not-dst (there (there (there (there (there (there (there ())))))))     refl
 
+  -- the kept allocatable registers are callee-saved (in `PhysReg.gp-order`'s order, D791)
+  kept-saved : Kept SavedReg Once.Target.X86-64.PhysReg.gp-order
+  kept-saved = kept-by (rbx , there (here refl) , λ _ → refl)
+               ((rbp , there (there (here refl)) , λ _ → refl) ∷ (r13 , there (there (there (there (here refl)))) , λ _ → refl)
+                ∷ (r14 , there (there (there (there (there (here refl))))) , λ _ → refl) ∷ [])
+
   -- the roles a call keeps are callee-saved registers
   saved : Saved (FrameSemantics.fs-sclob FS)
   saved role-sp   _ _ _ _ = rsp , here refl , λ _ → refl
@@ -103,10 +115,7 @@ private
   saved role-heap _ _ _ _ = r15 , there (there (there (there (there (there (here refl)))))) , λ _ → refl
   saved role-out  _ n _ _ = ⊥-elim (n refl)
   saved role-in1  _ _ n _ = ⊥-elim (n refl)
-  saved (role-gp zero) _ _ _ _                   = r13 , there (there (there (there (here refl)))) , λ _ → refl
-  saved (role-gp (suc zero)) _ _ _ _             = r14 , there (there (there (there (there (here refl))))) , λ _ → refl
-  saved (role-gp (suc (suc zero))) _ _ _ _       = rbx , there (here refl) , λ _ → refl
-  saved (role-gp (suc (suc (suc k)))) _ _ _ _    = rbp , there (there (here refl)) , λ _ → refl
+  saved (role-gp i) _ _ _ nc = Once.Target.GpOrder.kept-at Once.Target.X86-64.PhysReg.gp-order kept-saved i (outside-block sclob-eq i nc)
 
 module Owed64 = EO o FS machine sysv-x86-64 (arch-numerics x86-64) x86-64-roles xreg word-eq X.State.halted X.heap-base FS64.x86-64-link-claim
   X.State.pc XS.Program compile-trace X.find-label blk-off blk-len X.exec X.W.modulus

@@ -57,7 +57,7 @@ import Once.Target.X86-64.Backend
 open import Once.Adequacy.ArchCorrectness.X86-64.Entry o ι callees implements
   using (x86-64-frame-semantics; entry-frame-x86-64; entry-regs; start-flat; entry-corr; entry-wf; entry-like)
 open import Once.Adequacy.ArchCorrectness.X86-64.ConcFlatSim o
-  x86-64-frame-semantics refl refl refl (λ si → refl)
+  x86-64-frame-semantics refl refl refl refl (λ si → refl)
   (RB.frame-range o ι) (RB.in-stack o ι) refl refl
   (RB.tag-fits o ι) (RB.lit-fits o ι) (RB.float-fits o ι) callees implements
   using (module Dispatch′; x86-64-arith-table)

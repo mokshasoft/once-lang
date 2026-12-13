@@ -28,7 +28,8 @@ open import Data.Sum.Base using (_⊎_; inj₁; inj₂; [_,_]′)
 open import Relation.Binary.PropositionalEquality.Core using (_≡_; _≢_; refl; sym; trans; cong; subst)
 
 open import Once.Arith.Backend.XInstr.Syntax as XI using (XInstr; XR0; XR1; XScratch)
-open import Once.Target.RiscV64.PhysReg using (Reg; zero; ra; sp; fp; a0; a1; a2; a3; a4; a5; a6; a7; s1; s2; s3; s4; t0; t1; t2; t3; t4)
+open import Once.Target.GpOrder using (Kept; kept-by)
+open import Once.Target.RiscV64.PhysReg using (gp-order; Reg; zero; ra; sp; fp; a0; a1; a2; a3; a4; a5; a6; a7; s1; s2; s3; s4; t0; t1; t2; t3; t4)
 open import Once.CCC.Target.RiscV64.Semantics using (State; readReg; writeReg; readMem; Word)
 open State
 open import Once.Arith.Backend.RiscV64.Emit using (arith-reg)
@@ -217,6 +218,14 @@ module _ (val : XInstr → State → Reg → Word) where
 
     sub-s4 : readReg (regs s′) s4 ≡ readReg (regs s) s4
     sub-s4 = sym (a-s4 (block-ccc val (8 * n) blk s₁))
+
+    -- plan 0.166 step 5 (D791): `fp` (s0) is the last allocatable register, callee-saved, kept by the block
+    sub-fp : readReg (regs s′) fp ≡ readReg (regs s) fp
+    sub-fp = sym (a-fp (block-ccc val (8 * n) blk s₁))
+
+    -- the kept allocatable registers, in `PhysReg.gp-order`'s order (D791)
+    sub-kept : Kept (λ r → readReg (regs s′) r ≡ readReg (regs s) r) gp-order
+    sub-kept = kept-by sub-s3 (sub-s4 ∷ sub-fp ∷ [])
 
     sub-halt : halted s′ ≡ halted s
     sub-halt = block-halt val (8 * n) blk s₁

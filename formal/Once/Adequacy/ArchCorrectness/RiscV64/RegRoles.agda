@@ -24,8 +24,8 @@
 
 module Once.Adequacy.ArchCorrectness.RiscV64.RegRoles where
 
-open import Once.Target.RiscV64.PhysReg using (Reg; sp; s1; s2; a0; t0; s3; s4)
-open import Data.Nat.Base using (zero; suc)
+open import Once.Target.RiscV64.PhysReg using (Reg; sp; s1; s2; a0; t0; gp-order)
+import Once.Target.GpOrder
 open import Once.Adequacy.ArchCorrectness.FlatCore.RegRoles
   using (RegRoles; Role; role-sp; role-clos; role-heap; role-out; role-in1; role-gp)
 
@@ -35,12 +35,10 @@ riscv64-reg-of role-clos    = s1
 riscv64-reg-of role-heap    = s2
 riscv64-reg-of role-out     = a0
 riscv64-reg-of role-in1     = t0
--- D637: the allocatable registers, `s3` and `s4` (callee-saved for C, kept by every arith block:
--- `ArithFrame.Sub.sub-s3/sub-s4`; no role's, nor the room checks' or the allocator's)
-riscv64-reg-of (role-gp zero)    = s3
-riscv64-reg-of (role-gp (suc _)) = s4
+-- the allocatable registers: `Gp i` is the i-th of the allocation order (`PhysReg.gp-order`, D791)
+riscv64-reg-of (role-gp i) = Once.Target.GpOrder.at gp-order i
 
 riscv64-roles : RegRoles Reg
-riscv64-roles = record { reg-of = riscv64-reg-of ; gp-k = 2 }
+riscv64-roles = record { reg-of = riscv64-reg-of ; gp-k = Once.Target.GpOrder.size gp-order }
 
 module RegRoles′ = RegRoles riscv64-roles

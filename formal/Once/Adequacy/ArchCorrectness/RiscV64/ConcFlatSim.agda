@@ -41,6 +41,8 @@ open import Once.CCC.Machine.SMCore using
 open import Once.CCC.Machine.Flat using (module FlatMachine)
 open import Once.CCC.Target.RiscV64.Syntax using (slots)
 open import Once.Target.RiscV64.PhysReg using (sp; a0; a1; t0)
+import Once.Target.GpOrder
+import Once.Target.RiscV64.PhysReg
 open import Once.Target.RiscV64.PhysReg using (Reg)
 open import Once.CCC.Target.RiscV64.AbstractToRiscV using (slot-to-disp)
 open import Data.Nat using (ℕ; suc; _+_; _<_; _≤_)
@@ -78,7 +80,9 @@ module Once.Adequacy.ArchCorrectness.RiscV64.ConcFlatSim
   (fmt-eq : FrameSemantics.float-format FS ≡ binary64)
   -- …and its register count (plan 0.159 R4, D530): `fs-gp FS` is the `gp-k` of this
   -- target's roles, so every register the flat machine admits is one it has
-  (gp-eq : FrameSemantics.fs-gp FS ≡ 2)
+  (gp-eq : FrameSemantics.fs-gp FS ≡ Once.Target.GpOrder.size Once.Target.RiscV64.PhysReg.gp-order)
+  -- …and its caller-saved block (plan 0.166 step 5, D791): a buffer SigOp may write the order's block
+  (sclob-eq : FrameSemantics.fs-sclob FS ≡ Once.Target.GpOrder.sclob Once.Target.RiscV64.PhysReg.gp-order)
   -- D643/D646: the frame semantics computes inline the SigOps this arch does, and reads no
   -- operand from memory (`refl` at riscv64's)
   (rsig-eq : ∀ {A B} (si : Once.SigOp.Info.SigOpInfo A B)
@@ -174,7 +178,7 @@ open import Once.Adequacy.CPU.RiscV64.ABIMachine using (machine)
 open import Once.Target.RiscV64.ABI using (lp64-riscv64)
 open import Once.Adequacy.CPU.Callees using (module ImplCallees; callee-at)
 open import Once.Adequacy.ArchCorrectness.FlatCore.ExternalMeant FS machine lp64-riscv64 (arch-numerics riscv64) using (Meant)
-module XC = XCall o FS word-eq fmt-eq align-eq in-stack using (pre-at; external-call; external-held)
+module XC = XCall o FS word-eq fmt-eq align-eq in-stack sclob-eq using (pre-at; external-call; external-held)
 import Once.Adequacy.ArchCorrectness.FlatCore.ExternalCodomain as Codomain
 import Once.Spec.Signature as S
 open import Once.IR.Semantics.Event using (toEvent)
@@ -185,7 +189,7 @@ open import Once.Arith.Machine.Compile using (compile-abs; required-scratch; nor
 open import Once.Arith.Machine.IR using (mk-block)
 open import Once.Arith.Type using (NInt; NFloat)
 open import Once.CCC.Codegen.StackDepth using (sigop-scratch; sigop-need; call-words)
-open import Once.Adequacy.ArchCorrectness.FlatCore.RegRoles using (role-sp; role-clos; role-heap; role-in1; role-out; role-gp)
+open import Once.Adequacy.ArchCorrectness.FlatCore.RegRoles using (role-sp; role-clos; role-heap; role-in1; role-out; role-gp; outside-block)
 open import Data.Nat.Properties using (*-distribʳ-+; *-comm; m≤n+m; m+n≤o⇒n≤o; ≤-trans; +-monoʳ-≤; +-comm)
 open import Data.Nat using (_*_)
 open import Data.Empty using (⊥-elim)
@@ -773,7 +777,7 @@ private
     { ar-out  = out
     ; ar-role = λ { role-sp _ _ → Sub.sub-sp ; role-clos _ _ → Sub.sub-s1 ; role-heap _ _ → Sub.sub-s2
                   ; role-in1 _ _ → Sub.sub-t0 ; role-out ne _ → ⊥-elim (ne refl)
-                  ; (role-gp Data.Nat.zero) _ _ → Sub.sub-s3 ; (role-gp (suc _)) _ _ → Sub.sub-s4 }
+                  ; (role-gp i) _ nc → Once.Target.GpOrder.kept-at Once.Target.RiscV64.PhysReg.gp-order Sub.sub-kept i (outside-block sclob-eq i nc) }
     ; ar-mem  = Sub.sub-mem
     ; ar-halt = Sub.sub-halt }
     where module Sub = AF.Sub val-riscv64 n blk s W ok fits rm
@@ -886,7 +890,7 @@ riscv64-supply = record
   ; tag-fits = tag-fits ; lit-fits = lit-fits ; float-fits = float-fits
   ; arith-sigop-contract = arith-sigop-contract
   ; regs-real = λ { Input1 _ → Data.Unit.tt ; Output _ → Data.Unit.tt
-                ; (Gp i) e → Data.Nat.Properties.<ᵇ⇒< i 2 (subst Data.Bool.T (sym (trans (cong (i Data.Nat.<ᵇ_) (sym gp-eq)) e)) Data.Unit.tt) }
+                ; (Gp i) e → Data.Nat.Properties.<ᵇ⇒< i (Once.Target.GpOrder.size Once.Target.RiscV64.PhysReg.gp-order) (subst Data.Bool.T (sym (trans (cong (i Data.Nat.<ᵇ_) (sym gp-eq)) e)) Data.Unit.tt) }
   ; external-sigop-contract = external-sigop-contract
   }
 

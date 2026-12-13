@@ -42,7 +42,9 @@ open import Data.Product.Base using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.Unit.Base using (tt)
 open import Relation.Nullary.Negation.Core using (¬_)
 open import Once.Type using (fits-int; fits-in-reg?)
-open import Once.Target.X86-32.PhysReg using (Reg; edx)
+open import Once.Target.X86-32.PhysReg using (Reg; edx; gp-order)
+open import Once.Target.GpOrder using (at-all; kept-by)
+open import Data.List.Relation.Unary.All using ([]; _∷_)
 import Once.CCC.Target.X86-32.Semantics as X
 open X.State using (memory; pc) renaming (regs to xregs; halted to xhalted)
 open import Once.CCC.Target.X86-32.Syntax using (Program)
@@ -100,8 +102,7 @@ private
   no-edx : ∀ r → eqR (reg-for r) edx ≡ false
   no-edx Input1         = refl
   no-edx Output         = refl
-  no-edx (Gp zero)      = refl
-  no-edx (Gp (suc _))   = refl
+  no-edx (Gp i)         = at-all {P = λ q → eqR q edx ≡ false} gp-order [] (kept-by refl (refl ∷ [])) i
 
   reads-edx : ∀ q → readsO (ropnd-of q) edx ≡ false
   reads-edx (ro-reg r)  = no-edx r
