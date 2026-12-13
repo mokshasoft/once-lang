@@ -30663,3 +30663,22 @@ with a digit, so no emitted symbol changes.
 - **Checks:** `make agda` exit 0 on each edited module (`FlatCore.RegFacts`, the three `ExternalCall`s and
   `ArithFrame`s, `Target.RiscV64.ABI`; `RegIndex`, `GpOrder` and the arch `RegFacts` through them); the deleted
   definitions have no users left (grep). No MAlonzo, freeze or tests: no codegen change (the user, 2026-12-13).
+
+### D794 — Plan 0.166: D3 (`Input1`/`Output` as precoloured names) closed, not built; the plan complete (2026-12-13)
+
+- **What D3 would buy.** The fixed `Input1`/`Output` roles cost a move only at an external call: the block
+  answer's destination into the convention's `dst` (x86-64 `mov %rax, %rsi`, x86-32 `mov %eax, %edx`, riscv64
+  `mv a1, a0`) and, on riscv64 alone, the argument into `a0` (`mv a0, t0`, `Input1` being `t0`). At most two
+  register moves per external call site; an external call is the I/O boundary, so no `bench/cata` loop has one.
+- **What it would cost.** The roles become names of the allocation: `RegRoles`, the arch's
+  `FlatCorrespondence`, the three `ExternalCall` proofs and the allocator's precolouring all change, and the
+  emitted code with them — out of proportion to ≤2 moves at a call site (GOAL: runtime, size and memory weighed
+  together; the I/O boundary is none of their hot paths). Closed; reopen if a target's convention makes the
+  boundary hot.
+- **Plan 0.166 complete.** Every register outside an arch's interface roles is allocatable (D791: x86-64 nine,
+  riscv64 eleven, x86-32 two), the checker's call rule is the clobber-set rule (D786–D788), the facts are stated
+  once (D789, D790, D792, D793). The `bench/cata` loops: the list rows are within 2 slot accesses per element of
+  `list-drop`, except `list-filter` (+13.7) and `list-foldl` (+8), whose extra traffic is names live across a Once
+  call (D785: no callee saves for now), not the register set; the trees' is their recursion (T4d). The next lever
+  measured: live-range splitting (a slot only around a call; 641 of the 1144 per-element accesses are not next to
+  a call, `bench/cata/tools/slotkind-d792.txt`).
