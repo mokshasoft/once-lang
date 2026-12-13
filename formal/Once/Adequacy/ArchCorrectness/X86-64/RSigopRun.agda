@@ -14,9 +14,10 @@ module Once.Adequacy.ArchCorrectness.X86-64.RSigopRun where
 
 open import Data.Nat.Base using (ℕ; _+_)
 open import Data.Nat.Properties using (+-assoc; +-identityʳ)
-open import Data.Bool using (true; false; if_then_else_; T)
+open import Data.Bool using (Bool; true; false; T)
 open import Data.Unit.Base using (⊤; tt)
-open import Data.Empty using (⊥)
+open import Data.Empty using (⊥; ⊥-elim)
+open import Relation.Nullary.Negation.Core using (¬_)
 open import Data.List.Base using (List; []; _∷_; _++_; length)
 open import Data.List.Properties using (length-++)
 open import Data.Maybe.Base using (Maybe; just; nothing)
@@ -32,6 +33,7 @@ open State
 open import Once.Adequacy.ArchCorrectness.X86-64.StepLemmas using (Steps; []; _∷_; fetch-exec; exec-mov; exec-add; exec-sub)
 open import Once.CCC.Target.X86-64.RegSigop using (eqR; arch; readsO; regOf)
 open import Once.Arith.Machine.TwoAddrRun using (TwoAddrSem; module Run)
+import Once.Adequacy.ArchCorrectness.X86-64.RegFacts as XF
 
 ------------------------------------------------------------------------
 -- the registers
@@ -54,280 +56,19 @@ eqR-refl r13 = refl
 eqR-refl r14 = refl
 eqR-refl r15 = refl
 
--- a register read after a write
-rw : ∀ rf t v r → readReg (writeReg rf t v) r ≡ (if eqR r t then v else readReg rf r)
-rw rf rax v rax = refl
-rw rf rax v rbx = refl
-rw rf rax v rcx = refl
-rw rf rax v rdx = refl
-rw rf rax v rsi = refl
-rw rf rax v rdi = refl
-rw rf rax v rbp = refl
-rw rf rax v rsp = refl
-rw rf rax v r8 = refl
-rw rf rax v r9 = refl
-rw rf rax v r10 = refl
-rw rf rax v r11 = refl
-rw rf rax v r12 = refl
-rw rf rax v r13 = refl
-rw rf rax v r14 = refl
-rw rf rax v r15 = refl
-rw rf rbx v rax = refl
-rw rf rbx v rbx = refl
-rw rf rbx v rcx = refl
-rw rf rbx v rdx = refl
-rw rf rbx v rsi = refl
-rw rf rbx v rdi = refl
-rw rf rbx v rbp = refl
-rw rf rbx v rsp = refl
-rw rf rbx v r8 = refl
-rw rf rbx v r9 = refl
-rw rf rbx v r10 = refl
-rw rf rbx v r11 = refl
-rw rf rbx v r12 = refl
-rw rf rbx v r13 = refl
-rw rf rbx v r14 = refl
-rw rf rbx v r15 = refl
-rw rf rcx v rax = refl
-rw rf rcx v rbx = refl
-rw rf rcx v rcx = refl
-rw rf rcx v rdx = refl
-rw rf rcx v rsi = refl
-rw rf rcx v rdi = refl
-rw rf rcx v rbp = refl
-rw rf rcx v rsp = refl
-rw rf rcx v r8 = refl
-rw rf rcx v r9 = refl
-rw rf rcx v r10 = refl
-rw rf rcx v r11 = refl
-rw rf rcx v r12 = refl
-rw rf rcx v r13 = refl
-rw rf rcx v r14 = refl
-rw rf rcx v r15 = refl
-rw rf rdx v rax = refl
-rw rf rdx v rbx = refl
-rw rf rdx v rcx = refl
-rw rf rdx v rdx = refl
-rw rf rdx v rsi = refl
-rw rf rdx v rdi = refl
-rw rf rdx v rbp = refl
-rw rf rdx v rsp = refl
-rw rf rdx v r8 = refl
-rw rf rdx v r9 = refl
-rw rf rdx v r10 = refl
-rw rf rdx v r11 = refl
-rw rf rdx v r12 = refl
-rw rf rdx v r13 = refl
-rw rf rdx v r14 = refl
-rw rf rdx v r15 = refl
-rw rf rsi v rax = refl
-rw rf rsi v rbx = refl
-rw rf rsi v rcx = refl
-rw rf rsi v rdx = refl
-rw rf rsi v rsi = refl
-rw rf rsi v rdi = refl
-rw rf rsi v rbp = refl
-rw rf rsi v rsp = refl
-rw rf rsi v r8 = refl
-rw rf rsi v r9 = refl
-rw rf rsi v r10 = refl
-rw rf rsi v r11 = refl
-rw rf rsi v r12 = refl
-rw rf rsi v r13 = refl
-rw rf rsi v r14 = refl
-rw rf rsi v r15 = refl
-rw rf rdi v rax = refl
-rw rf rdi v rbx = refl
-rw rf rdi v rcx = refl
-rw rf rdi v rdx = refl
-rw rf rdi v rsi = refl
-rw rf rdi v rdi = refl
-rw rf rdi v rbp = refl
-rw rf rdi v rsp = refl
-rw rf rdi v r8 = refl
-rw rf rdi v r9 = refl
-rw rf rdi v r10 = refl
-rw rf rdi v r11 = refl
-rw rf rdi v r12 = refl
-rw rf rdi v r13 = refl
-rw rf rdi v r14 = refl
-rw rf rdi v r15 = refl
-rw rf rbp v rax = refl
-rw rf rbp v rbx = refl
-rw rf rbp v rcx = refl
-rw rf rbp v rdx = refl
-rw rf rbp v rsi = refl
-rw rf rbp v rdi = refl
-rw rf rbp v rbp = refl
-rw rf rbp v rsp = refl
-rw rf rbp v r8 = refl
-rw rf rbp v r9 = refl
-rw rf rbp v r10 = refl
-rw rf rbp v r11 = refl
-rw rf rbp v r12 = refl
-rw rf rbp v r13 = refl
-rw rf rbp v r14 = refl
-rw rf rbp v r15 = refl
-rw rf rsp v rax = refl
-rw rf rsp v rbx = refl
-rw rf rsp v rcx = refl
-rw rf rsp v rdx = refl
-rw rf rsp v rsi = refl
-rw rf rsp v rdi = refl
-rw rf rsp v rbp = refl
-rw rf rsp v rsp = refl
-rw rf rsp v r8 = refl
-rw rf rsp v r9 = refl
-rw rf rsp v r10 = refl
-rw rf rsp v r11 = refl
-rw rf rsp v r12 = refl
-rw rf rsp v r13 = refl
-rw rf rsp v r14 = refl
-rw rf rsp v r15 = refl
-rw rf r8 v rax = refl
-rw rf r8 v rbx = refl
-rw rf r8 v rcx = refl
-rw rf r8 v rdx = refl
-rw rf r8 v rsi = refl
-rw rf r8 v rdi = refl
-rw rf r8 v rbp = refl
-rw rf r8 v rsp = refl
-rw rf r8 v r8 = refl
-rw rf r8 v r9 = refl
-rw rf r8 v r10 = refl
-rw rf r8 v r11 = refl
-rw rf r8 v r12 = refl
-rw rf r8 v r13 = refl
-rw rf r8 v r14 = refl
-rw rf r8 v r15 = refl
-rw rf r9 v rax = refl
-rw rf r9 v rbx = refl
-rw rf r9 v rcx = refl
-rw rf r9 v rdx = refl
-rw rf r9 v rsi = refl
-rw rf r9 v rdi = refl
-rw rf r9 v rbp = refl
-rw rf r9 v rsp = refl
-rw rf r9 v r8 = refl
-rw rf r9 v r9 = refl
-rw rf r9 v r10 = refl
-rw rf r9 v r11 = refl
-rw rf r9 v r12 = refl
-rw rf r9 v r13 = refl
-rw rf r9 v r14 = refl
-rw rf r9 v r15 = refl
-rw rf r10 v rax = refl
-rw rf r10 v rbx = refl
-rw rf r10 v rcx = refl
-rw rf r10 v rdx = refl
-rw rf r10 v rsi = refl
-rw rf r10 v rdi = refl
-rw rf r10 v rbp = refl
-rw rf r10 v rsp = refl
-rw rf r10 v r8 = refl
-rw rf r10 v r9 = refl
-rw rf r10 v r10 = refl
-rw rf r10 v r11 = refl
-rw rf r10 v r12 = refl
-rw rf r10 v r13 = refl
-rw rf r10 v r14 = refl
-rw rf r10 v r15 = refl
-rw rf r11 v rax = refl
-rw rf r11 v rbx = refl
-rw rf r11 v rcx = refl
-rw rf r11 v rdx = refl
-rw rf r11 v rsi = refl
-rw rf r11 v rdi = refl
-rw rf r11 v rbp = refl
-rw rf r11 v rsp = refl
-rw rf r11 v r8 = refl
-rw rf r11 v r9 = refl
-rw rf r11 v r10 = refl
-rw rf r11 v r11 = refl
-rw rf r11 v r12 = refl
-rw rf r11 v r13 = refl
-rw rf r11 v r14 = refl
-rw rf r11 v r15 = refl
-rw rf r12 v rax = refl
-rw rf r12 v rbx = refl
-rw rf r12 v rcx = refl
-rw rf r12 v rdx = refl
-rw rf r12 v rsi = refl
-rw rf r12 v rdi = refl
-rw rf r12 v rbp = refl
-rw rf r12 v rsp = refl
-rw rf r12 v r8 = refl
-rw rf r12 v r9 = refl
-rw rf r12 v r10 = refl
-rw rf r12 v r11 = refl
-rw rf r12 v r12 = refl
-rw rf r12 v r13 = refl
-rw rf r12 v r14 = refl
-rw rf r12 v r15 = refl
-rw rf r13 v rax = refl
-rw rf r13 v rbx = refl
-rw rf r13 v rcx = refl
-rw rf r13 v rdx = refl
-rw rf r13 v rsi = refl
-rw rf r13 v rdi = refl
-rw rf r13 v rbp = refl
-rw rf r13 v rsp = refl
-rw rf r13 v r8 = refl
-rw rf r13 v r9 = refl
-rw rf r13 v r10 = refl
-rw rf r13 v r11 = refl
-rw rf r13 v r12 = refl
-rw rf r13 v r13 = refl
-rw rf r13 v r14 = refl
-rw rf r13 v r15 = refl
-rw rf r14 v rax = refl
-rw rf r14 v rbx = refl
-rw rf r14 v rcx = refl
-rw rf r14 v rdx = refl
-rw rf r14 v rsi = refl
-rw rf r14 v rdi = refl
-rw rf r14 v rbp = refl
-rw rf r14 v rsp = refl
-rw rf r14 v r8 = refl
-rw rf r14 v r9 = refl
-rw rf r14 v r10 = refl
-rw rf r14 v r11 = refl
-rw rf r14 v r12 = refl
-rw rf r14 v r13 = refl
-rw rf r14 v r14 = refl
-rw rf r14 v r15 = refl
-rw rf r15 v rax = refl
-rw rf r15 v rbx = refl
-rw rf r15 v rcx = refl
-rw rf r15 v rdx = refl
-rw rf r15 v rsi = refl
-rw rf r15 v rdi = refl
-rw rf r15 v rbp = refl
-rw rf r15 v rsp = refl
-rw rf r15 v r8 = refl
-rw rf r15 v r9 = refl
-rw rf r15 v r10 = refl
-rw rf r15 v r11 = refl
-rw rf r15 v r12 = refl
-rw rf r15 v r13 = refl
-rw rf r15 v r14 = refl
-rw rf r15 v r15 = refl
-
 private
-  if-t : ∀ {A : Set} {b} {x y : A} → b ≡ true → (if b then x else y) ≡ x
-  if-t refl = refl
-
-  if-f : ∀ {A : Set} {b} {x y : A} → b ≡ false → (if b then x else y) ≡ y
-  if-f refl = refl
+  true≢false : true ≡ false → ⊥
+  true≢false ()
 
   just-inj : ∀ {A : Set} {a b : A} → just a ≡ just b → a ≡ b
   just-inj refl = refl
 
+-- a register read after a write (plan 0.166 step 5 A: `RegFacts`, linear, not a 16 × 16 table)
 wr-same : ∀ rf t v → readReg (writeReg rf t v) t ≡ v
-wr-same rf t v = trans (rw rf t v t) (if-t (eqR-refl t))
+wr-same rf t v = XF.F.write-hit rf t v refl
 
 wr-other : ∀ rf t v r → eqR r t ≡ false → readReg (writeReg rf t v) r ≡ readReg rf r
-wr-other rf t v r e = trans (rw rf t v r) (if-f e)
+wr-other rf t v r e = XF.F.write-miss rf t r v (λ q → true≢false (trans (sym (eqR-refl r)) (trans (cong (eqR r) q) e)))
 
 parseReg : String → Maybe Reg
 parseReg "%rax" = just rax
@@ -372,6 +113,14 @@ eqR-true {a} {b} e =
   where
     shows : showReg a ≡ showReg b
     shows = Relation.Nullary.Decidable.toWitness {a? = showReg a Data.String.≟ showReg b} (subst T (sym e) tt)
+
+eqR-false′ : ∀ a b (x : Bool) → eqR a b ≡ x → ¬ (a ≡ b) → eqR a b ≡ false
+eqR-false′ a b false e ne = e
+eqR-false′ a b true  e ne = ⊥-elim (ne (eqR-true e))
+
+-- two registers apart compare false
+eqR-false : ∀ a b → ¬ (a ≡ b) → eqR a b ≡ false
+eqR-false a b ne = eqR-false′ a b (eqR a b) refl ne
 
 ------------------------------------------------------------------------
 -- a run of a list of instructions at the pc

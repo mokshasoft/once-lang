@@ -88,7 +88,7 @@ def main(argv):
     todo = [m for m in cone if not fresh(m)]
     print(f'check-cone: {len(cone)} modules below {", ".join(roots)}, '
           f'{len(cone) - len(todo)} up to date', flush=True)
-    t0 = time.time()
+    t0, checked = time.time(), 0
     for k, m in enumerate(cone, 1):
         if fresh(m):
             continue
@@ -106,8 +106,9 @@ def main(argv):
             sys.exit(1)
         if mtime(iface(m)) is not None:
             os.utime(iface(m))
+        checked += 1
         print(f'check-cone: [{k}/{len(cone)}] {m} {time.time() - t:.0f}s', flush=True)
-    print(f'check-cone: done, {len(todo)} checked in {(time.time() - t0) / 60:.1f} min', flush=True)
+    print(f'check-cone: done, {checked} checked in {(time.time() - t0) / 60:.1f} min', flush=True)
 
 
 if __name__ == '__main__':

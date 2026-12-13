@@ -4,7 +4,8 @@
 ------------------------------------------------------------------------
 -- Once.Adequacy.ArchCorrectness.RiscV64.RSigopRun — D643 (plan 0.159): riscv64's machine as the
 -- three-address run proof reads it (`ThreeAddrRun.ThreeAddrSem`). This module gives the registers
--- (`readReg` after `writeReg`, a write to a register other than `zero`: `Dst`), a run of a list of
+-- (`readReg` after `writeReg`, a write to a register other than `zero`: `Dst`; from `RegFacts`'s
+-- `write-hit`/`write-miss`, plan 0.166 step 5, no longer a table over register pairs), a run of a list of
 -- instructions at the pc (`StepsAt`), and `add`/`sub`/`mul` (D762)/`addi`/`li`/`mv`. `subN` is `addi` of the
 -- negated literal, which is `⊖` (`sub-imm`). ★ `riscv64-chain`: `ThreeAddrRun.Run`'s `chain-run` at
 -- riscv64.
@@ -17,8 +18,10 @@ open import Data.Nat using (ℕ; suc; _+_; _∸_)
 open import Data.Nat.Properties using (+-assoc; +-identityʳ)
 import Data.Nat.DivMod
 open import Data.Integer.Base using (+_; -_)
-open import Data.Bool using (true; false; if_then_else_; T)
+open import Data.Bool using (Bool; true; false; T)
+open import Data.Empty using (⊥; ⊥-elim)
 open import Data.Unit.Base using (⊤; tt)
+open import Relation.Nullary.Negation.Core using (¬_)
 open import Data.List.Base using (List; []; _∷_; _++_; length)
 open import Data.List.Properties using (length-++)
 open import Data.Maybe.Base using (Maybe; just; nothing)
@@ -35,6 +38,7 @@ open import Once.CCC.Target.RiscV64.Semantics
 open State
 open import Once.Adequacy.ArchCorrectness.RiscV64.StepLemmas using (fetch-exec)
 open import Once.CCC.Target.RiscV64.RegSigop using (eqR; arch)
+import Once.Adequacy.ArchCorrectness.RiscV64.RegFacts as RF
 open import Once.Arith.Machine.ThreeAddrRun using (ThreeAddrSem; module Run)
 
 module W64 = OnceWord.Width 64
@@ -65,445 +69,24 @@ eqR-refl t2 = refl
 eqR-refl t3 = refl
 eqR-refl t4 = refl
 
--- a register read after a write to one but `zero`
-rw : ∀ rf t v r → eqR t zero ≡ false → readReg (writeReg rf t v) r ≡ (if eqR r t then v else readReg rf r)
-rw rf zero v r ()
-rw rf ra v zero _ = refl
-rw rf ra v ra _ = refl
-rw rf ra v sp _ = refl
-rw rf ra v fp _ = refl
-rw rf ra v a0 _ = refl
-rw rf ra v a1 _ = refl
-rw rf ra v a2 _ = refl
-rw rf ra v a3 _ = refl
-rw rf ra v a4 _ = refl
-rw rf ra v a5 _ = refl
-rw rf ra v a6 _ = refl
-rw rf ra v a7 _ = refl
-rw rf ra v s1 _ = refl
-rw rf ra v s2 _ = refl
-rw rf ra v s3 _ = refl
-rw rf ra v s4 _ = refl
-rw rf ra v t0 _ = refl
-rw rf ra v t1 _ = refl
-rw rf ra v t2 _ = refl
-rw rf ra v t3 _ = refl
-rw rf ra v t4 _ = refl
-rw rf sp v zero _ = refl
-rw rf sp v ra _ = refl
-rw rf sp v sp _ = refl
-rw rf sp v fp _ = refl
-rw rf sp v a0 _ = refl
-rw rf sp v a1 _ = refl
-rw rf sp v a2 _ = refl
-rw rf sp v a3 _ = refl
-rw rf sp v a4 _ = refl
-rw rf sp v a5 _ = refl
-rw rf sp v a6 _ = refl
-rw rf sp v a7 _ = refl
-rw rf sp v s1 _ = refl
-rw rf sp v s2 _ = refl
-rw rf sp v s3 _ = refl
-rw rf sp v s4 _ = refl
-rw rf sp v t0 _ = refl
-rw rf sp v t1 _ = refl
-rw rf sp v t2 _ = refl
-rw rf sp v t3 _ = refl
-rw rf sp v t4 _ = refl
-rw rf fp v zero _ = refl
-rw rf fp v ra _ = refl
-rw rf fp v sp _ = refl
-rw rf fp v fp _ = refl
-rw rf fp v a0 _ = refl
-rw rf fp v a1 _ = refl
-rw rf fp v a2 _ = refl
-rw rf fp v a3 _ = refl
-rw rf fp v a4 _ = refl
-rw rf fp v a5 _ = refl
-rw rf fp v a6 _ = refl
-rw rf fp v a7 _ = refl
-rw rf fp v s1 _ = refl
-rw rf fp v s2 _ = refl
-rw rf fp v s3 _ = refl
-rw rf fp v s4 _ = refl
-rw rf fp v t0 _ = refl
-rw rf fp v t1 _ = refl
-rw rf fp v t2 _ = refl
-rw rf fp v t3 _ = refl
-rw rf fp v t4 _ = refl
-rw rf a0 v zero _ = refl
-rw rf a0 v ra _ = refl
-rw rf a0 v sp _ = refl
-rw rf a0 v fp _ = refl
-rw rf a0 v a0 _ = refl
-rw rf a0 v a1 _ = refl
-rw rf a0 v a2 _ = refl
-rw rf a0 v a3 _ = refl
-rw rf a0 v a4 _ = refl
-rw rf a0 v a5 _ = refl
-rw rf a0 v a6 _ = refl
-rw rf a0 v a7 _ = refl
-rw rf a0 v s1 _ = refl
-rw rf a0 v s2 _ = refl
-rw rf a0 v s3 _ = refl
-rw rf a0 v s4 _ = refl
-rw rf a0 v t0 _ = refl
-rw rf a0 v t1 _ = refl
-rw rf a0 v t2 _ = refl
-rw rf a0 v t3 _ = refl
-rw rf a0 v t4 _ = refl
-rw rf a1 v zero _ = refl
-rw rf a1 v ra _ = refl
-rw rf a1 v sp _ = refl
-rw rf a1 v fp _ = refl
-rw rf a1 v a0 _ = refl
-rw rf a1 v a1 _ = refl
-rw rf a1 v a2 _ = refl
-rw rf a1 v a3 _ = refl
-rw rf a1 v a4 _ = refl
-rw rf a1 v a5 _ = refl
-rw rf a1 v a6 _ = refl
-rw rf a1 v a7 _ = refl
-rw rf a1 v s1 _ = refl
-rw rf a1 v s2 _ = refl
-rw rf a1 v s3 _ = refl
-rw rf a1 v s4 _ = refl
-rw rf a1 v t0 _ = refl
-rw rf a1 v t1 _ = refl
-rw rf a1 v t2 _ = refl
-rw rf a1 v t3 _ = refl
-rw rf a1 v t4 _ = refl
-rw rf a2 v zero _ = refl
-rw rf a2 v ra _ = refl
-rw rf a2 v sp _ = refl
-rw rf a2 v fp _ = refl
-rw rf a2 v a0 _ = refl
-rw rf a2 v a1 _ = refl
-rw rf a2 v a2 _ = refl
-rw rf a2 v a3 _ = refl
-rw rf a2 v a4 _ = refl
-rw rf a2 v a5 _ = refl
-rw rf a2 v a6 _ = refl
-rw rf a2 v a7 _ = refl
-rw rf a2 v s1 _ = refl
-rw rf a2 v s2 _ = refl
-rw rf a2 v s3 _ = refl
-rw rf a2 v s4 _ = refl
-rw rf a2 v t0 _ = refl
-rw rf a2 v t1 _ = refl
-rw rf a2 v t2 _ = refl
-rw rf a2 v t3 _ = refl
-rw rf a2 v t4 _ = refl
-rw rf a3 v zero _ = refl
-rw rf a3 v ra _ = refl
-rw rf a3 v sp _ = refl
-rw rf a3 v fp _ = refl
-rw rf a3 v a0 _ = refl
-rw rf a3 v a1 _ = refl
-rw rf a3 v a2 _ = refl
-rw rf a3 v a3 _ = refl
-rw rf a3 v a4 _ = refl
-rw rf a3 v a5 _ = refl
-rw rf a3 v a6 _ = refl
-rw rf a3 v a7 _ = refl
-rw rf a3 v s1 _ = refl
-rw rf a3 v s2 _ = refl
-rw rf a3 v s3 _ = refl
-rw rf a3 v s4 _ = refl
-rw rf a3 v t0 _ = refl
-rw rf a3 v t1 _ = refl
-rw rf a3 v t2 _ = refl
-rw rf a3 v t3 _ = refl
-rw rf a3 v t4 _ = refl
-rw rf a4 v zero _ = refl
-rw rf a4 v ra _ = refl
-rw rf a4 v sp _ = refl
-rw rf a4 v fp _ = refl
-rw rf a4 v a0 _ = refl
-rw rf a4 v a1 _ = refl
-rw rf a4 v a2 _ = refl
-rw rf a4 v a3 _ = refl
-rw rf a4 v a4 _ = refl
-rw rf a4 v a5 _ = refl
-rw rf a4 v a6 _ = refl
-rw rf a4 v a7 _ = refl
-rw rf a4 v s1 _ = refl
-rw rf a4 v s2 _ = refl
-rw rf a4 v s3 _ = refl
-rw rf a4 v s4 _ = refl
-rw rf a4 v t0 _ = refl
-rw rf a4 v t1 _ = refl
-rw rf a4 v t2 _ = refl
-rw rf a4 v t3 _ = refl
-rw rf a4 v t4 _ = refl
-rw rf a5 v zero _ = refl
-rw rf a5 v ra _ = refl
-rw rf a5 v sp _ = refl
-rw rf a5 v fp _ = refl
-rw rf a5 v a0 _ = refl
-rw rf a5 v a1 _ = refl
-rw rf a5 v a2 _ = refl
-rw rf a5 v a3 _ = refl
-rw rf a5 v a4 _ = refl
-rw rf a5 v a5 _ = refl
-rw rf a5 v a6 _ = refl
-rw rf a5 v a7 _ = refl
-rw rf a5 v s1 _ = refl
-rw rf a5 v s2 _ = refl
-rw rf a5 v s3 _ = refl
-rw rf a5 v s4 _ = refl
-rw rf a5 v t0 _ = refl
-rw rf a5 v t1 _ = refl
-rw rf a5 v t2 _ = refl
-rw rf a5 v t3 _ = refl
-rw rf a5 v t4 _ = refl
-rw rf a6 v zero _ = refl
-rw rf a6 v ra _ = refl
-rw rf a6 v sp _ = refl
-rw rf a6 v fp _ = refl
-rw rf a6 v a0 _ = refl
-rw rf a6 v a1 _ = refl
-rw rf a6 v a2 _ = refl
-rw rf a6 v a3 _ = refl
-rw rf a6 v a4 _ = refl
-rw rf a6 v a5 _ = refl
-rw rf a6 v a6 _ = refl
-rw rf a6 v a7 _ = refl
-rw rf a6 v s1 _ = refl
-rw rf a6 v s2 _ = refl
-rw rf a6 v s3 _ = refl
-rw rf a6 v s4 _ = refl
-rw rf a6 v t0 _ = refl
-rw rf a6 v t1 _ = refl
-rw rf a6 v t2 _ = refl
-rw rf a6 v t3 _ = refl
-rw rf a6 v t4 _ = refl
-rw rf a7 v zero _ = refl
-rw rf a7 v ra _ = refl
-rw rf a7 v sp _ = refl
-rw rf a7 v fp _ = refl
-rw rf a7 v a0 _ = refl
-rw rf a7 v a1 _ = refl
-rw rf a7 v a2 _ = refl
-rw rf a7 v a3 _ = refl
-rw rf a7 v a4 _ = refl
-rw rf a7 v a5 _ = refl
-rw rf a7 v a6 _ = refl
-rw rf a7 v a7 _ = refl
-rw rf a7 v s1 _ = refl
-rw rf a7 v s2 _ = refl
-rw rf a7 v s3 _ = refl
-rw rf a7 v s4 _ = refl
-rw rf a7 v t0 _ = refl
-rw rf a7 v t1 _ = refl
-rw rf a7 v t2 _ = refl
-rw rf a7 v t3 _ = refl
-rw rf a7 v t4 _ = refl
-rw rf s1 v zero _ = refl
-rw rf s1 v ra _ = refl
-rw rf s1 v sp _ = refl
-rw rf s1 v fp _ = refl
-rw rf s1 v a0 _ = refl
-rw rf s1 v a1 _ = refl
-rw rf s1 v a2 _ = refl
-rw rf s1 v a3 _ = refl
-rw rf s1 v a4 _ = refl
-rw rf s1 v a5 _ = refl
-rw rf s1 v a6 _ = refl
-rw rf s1 v a7 _ = refl
-rw rf s1 v s1 _ = refl
-rw rf s1 v s2 _ = refl
-rw rf s1 v s3 _ = refl
-rw rf s1 v s4 _ = refl
-rw rf s1 v t0 _ = refl
-rw rf s1 v t1 _ = refl
-rw rf s1 v t2 _ = refl
-rw rf s1 v t3 _ = refl
-rw rf s1 v t4 _ = refl
-rw rf s2 v zero _ = refl
-rw rf s2 v ra _ = refl
-rw rf s2 v sp _ = refl
-rw rf s2 v fp _ = refl
-rw rf s2 v a0 _ = refl
-rw rf s2 v a1 _ = refl
-rw rf s2 v a2 _ = refl
-rw rf s2 v a3 _ = refl
-rw rf s2 v a4 _ = refl
-rw rf s2 v a5 _ = refl
-rw rf s2 v a6 _ = refl
-rw rf s2 v a7 _ = refl
-rw rf s2 v s1 _ = refl
-rw rf s2 v s2 _ = refl
-rw rf s2 v s3 _ = refl
-rw rf s2 v s4 _ = refl
-rw rf s2 v t0 _ = refl
-rw rf s2 v t1 _ = refl
-rw rf s2 v t2 _ = refl
-rw rf s2 v t3 _ = refl
-rw rf s2 v t4 _ = refl
-rw rf s3 v zero _ = refl
-rw rf s3 v ra _ = refl
-rw rf s3 v sp _ = refl
-rw rf s3 v fp _ = refl
-rw rf s3 v a0 _ = refl
-rw rf s3 v a1 _ = refl
-rw rf s3 v a2 _ = refl
-rw rf s3 v a3 _ = refl
-rw rf s3 v a4 _ = refl
-rw rf s3 v a5 _ = refl
-rw rf s3 v a6 _ = refl
-rw rf s3 v a7 _ = refl
-rw rf s3 v s1 _ = refl
-rw rf s3 v s2 _ = refl
-rw rf s3 v s3 _ = refl
-rw rf s3 v s4 _ = refl
-rw rf s3 v t0 _ = refl
-rw rf s3 v t1 _ = refl
-rw rf s3 v t2 _ = refl
-rw rf s3 v t3 _ = refl
-rw rf s3 v t4 _ = refl
-rw rf s4 v zero _ = refl
-rw rf s4 v ra _ = refl
-rw rf s4 v sp _ = refl
-rw rf s4 v fp _ = refl
-rw rf s4 v a0 _ = refl
-rw rf s4 v a1 _ = refl
-rw rf s4 v a2 _ = refl
-rw rf s4 v a3 _ = refl
-rw rf s4 v a4 _ = refl
-rw rf s4 v a5 _ = refl
-rw rf s4 v a6 _ = refl
-rw rf s4 v a7 _ = refl
-rw rf s4 v s1 _ = refl
-rw rf s4 v s2 _ = refl
-rw rf s4 v s3 _ = refl
-rw rf s4 v s4 _ = refl
-rw rf s4 v t0 _ = refl
-rw rf s4 v t1 _ = refl
-rw rf s4 v t2 _ = refl
-rw rf s4 v t3 _ = refl
-rw rf s4 v t4 _ = refl
-rw rf t0 v zero _ = refl
-rw rf t0 v ra _ = refl
-rw rf t0 v sp _ = refl
-rw rf t0 v fp _ = refl
-rw rf t0 v a0 _ = refl
-rw rf t0 v a1 _ = refl
-rw rf t0 v a2 _ = refl
-rw rf t0 v a3 _ = refl
-rw rf t0 v a4 _ = refl
-rw rf t0 v a5 _ = refl
-rw rf t0 v a6 _ = refl
-rw rf t0 v a7 _ = refl
-rw rf t0 v s1 _ = refl
-rw rf t0 v s2 _ = refl
-rw rf t0 v s3 _ = refl
-rw rf t0 v s4 _ = refl
-rw rf t0 v t0 _ = refl
-rw rf t0 v t1 _ = refl
-rw rf t0 v t2 _ = refl
-rw rf t0 v t3 _ = refl
-rw rf t0 v t4 _ = refl
-rw rf t1 v zero _ = refl
-rw rf t1 v ra _ = refl
-rw rf t1 v sp _ = refl
-rw rf t1 v fp _ = refl
-rw rf t1 v a0 _ = refl
-rw rf t1 v a1 _ = refl
-rw rf t1 v a2 _ = refl
-rw rf t1 v a3 _ = refl
-rw rf t1 v a4 _ = refl
-rw rf t1 v a5 _ = refl
-rw rf t1 v a6 _ = refl
-rw rf t1 v a7 _ = refl
-rw rf t1 v s1 _ = refl
-rw rf t1 v s2 _ = refl
-rw rf t1 v s3 _ = refl
-rw rf t1 v s4 _ = refl
-rw rf t1 v t0 _ = refl
-rw rf t1 v t1 _ = refl
-rw rf t1 v t2 _ = refl
-rw rf t1 v t3 _ = refl
-rw rf t1 v t4 _ = refl
-rw rf t2 v zero _ = refl
-rw rf t2 v ra _ = refl
-rw rf t2 v sp _ = refl
-rw rf t2 v fp _ = refl
-rw rf t2 v a0 _ = refl
-rw rf t2 v a1 _ = refl
-rw rf t2 v a2 _ = refl
-rw rf t2 v a3 _ = refl
-rw rf t2 v a4 _ = refl
-rw rf t2 v a5 _ = refl
-rw rf t2 v a6 _ = refl
-rw rf t2 v a7 _ = refl
-rw rf t2 v s1 _ = refl
-rw rf t2 v s2 _ = refl
-rw rf t2 v s3 _ = refl
-rw rf t2 v s4 _ = refl
-rw rf t2 v t0 _ = refl
-rw rf t2 v t1 _ = refl
-rw rf t2 v t2 _ = refl
-rw rf t2 v t3 _ = refl
-rw rf t2 v t4 _ = refl
-rw rf t3 v zero _ = refl
-rw rf t3 v ra _ = refl
-rw rf t3 v sp _ = refl
-rw rf t3 v fp _ = refl
-rw rf t3 v a0 _ = refl
-rw rf t3 v a1 _ = refl
-rw rf t3 v a2 _ = refl
-rw rf t3 v a3 _ = refl
-rw rf t3 v a4 _ = refl
-rw rf t3 v a5 _ = refl
-rw rf t3 v a6 _ = refl
-rw rf t3 v a7 _ = refl
-rw rf t3 v s1 _ = refl
-rw rf t3 v s2 _ = refl
-rw rf t3 v s3 _ = refl
-rw rf t3 v s4 _ = refl
-rw rf t3 v t0 _ = refl
-rw rf t3 v t1 _ = refl
-rw rf t3 v t2 _ = refl
-rw rf t3 v t3 _ = refl
-rw rf t3 v t4 _ = refl
-rw rf t4 v zero _ = refl
-rw rf t4 v ra _ = refl
-rw rf t4 v sp _ = refl
-rw rf t4 v fp _ = refl
-rw rf t4 v a0 _ = refl
-rw rf t4 v a1 _ = refl
-rw rf t4 v a2 _ = refl
-rw rf t4 v a3 _ = refl
-rw rf t4 v a4 _ = refl
-rw rf t4 v a5 _ = refl
-rw rf t4 v a6 _ = refl
-rw rf t4 v a7 _ = refl
-rw rf t4 v s1 _ = refl
-rw rf t4 v s2 _ = refl
-rw rf t4 v s3 _ = refl
-rw rf t4 v s4 _ = refl
-rw rf t4 v t0 _ = refl
-rw rf t4 v t1 _ = refl
-rw rf t4 v t2 _ = refl
-rw rf t4 v t3 _ = refl
-rw rf t4 v t4 _ = refl
-
 private
-  if-t : ∀ {A : Set} {b} {x y : A} → b ≡ true → (if b then x else y) ≡ x
-  if-t refl = refl
-
-  if-f : ∀ {A : Set} {b} {x y : A} → b ≡ false → (if b then x else y) ≡ y
-  if-f refl = refl
-
   just-inj : ∀ {A : Set} {a b : A} → just a ≡ just b → a ≡ b
   just-inj refl = refl
 
+  t≢f : true ≡ false → ⊥
+  t≢f ()
+
+-- `eqR` apart is registers apart (the other way: `eqR-true`, below)
+eqR-apart : ∀ {r t} → eqR r t ≡ false → ¬ (r ≡ t)
+eqR-apart {r} e refl = t≢f (trans (sym (eqR-refl r)) e)
+
+-- a register read after a write (plan 0.166 step 5, design §10 A: `RegFacts`'s linear facts, not a
+-- table over register pairs)
 wr-same : ∀ rf t v → eqR t zero ≡ false → readReg (writeReg rf t v) t ≡ v
-wr-same rf t v dt = trans (rw rf t v t dt) (if-t (eqR-refl t))
+wr-same rf t v dt = RF.write-hit rf t v (eqR-apart dt)
 
 wr-other : ∀ rf t v r → eqR t zero ≡ false → eqR r t ≡ false → readReg (writeReg rf t v) r ≡ readReg rf r
-wr-other rf t v r dt e = trans (rw rf t v r dt) (if-f e)
+wr-other rf t v r dt e = RF.write-miss rf t r v (eqR-apart e)
 
 parseReg : String → Maybe Reg
 parseReg "zero" = just zero
@@ -558,6 +141,14 @@ eqR-true {a} {b} e =
   where
     shows : showReg a ≡ showReg b
     shows = Relation.Nullary.Decidable.toWitness {a? = showReg a Data.String.≟ showReg b} (subst T (sym e) tt)
+
+-- registers apart are `eqR` apart
+eqR-false′ : ∀ a b (x : Bool) → eqR a b ≡ x → ¬ (a ≡ b) → eqR a b ≡ false
+eqR-false′ a b false e ne = e
+eqR-false′ a b true  e ne = ⊥-elim (ne (eqR-true e))
+
+eqR-false : ∀ {a b} → ¬ (a ≡ b) → eqR a b ≡ false
+eqR-false {a} {b} ne = eqR-false′ a b (eqR a b) refl ne
 
 -- `addi` of the negated literal subtracts it
 sub-imm : ∀ x n → x W64.⊕ W64.fromℤ (- (+ n)) ≡ x W64.⊖ W64.fromℤ (+ n)

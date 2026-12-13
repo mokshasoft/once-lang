@@ -30543,3 +30543,24 @@ with a digit, so no emitted symbol changes.
 - **Checks:** every changed module `make agda` exit 0; VCodeCorrect cones and roots ×3 exit 0 (the `File` modules
   at the retry cap, 46–96 s, 3.3 GB); MAlonzo regenerated, `cabal build`; asm diff vs D787 over every `--vcode`
   setting: 9024 builds, 0 differ.
+
+### D789 — Plan 0.166 step 5 A: register facts linear per arch, role distinctness computed; the role-pair enumerations gone (no emitted change) (2026-12-13)
+
+- **What.** `FlatCore.RegFacts` (design §10 A): an arch supplies per register an index (`regIx`, `fromIx`,
+  `ix-from`), its register file through a function (`fromF`, `write-as`, `read-from`: one `refl` clause per
+  register) and which registers are hard-wired (`wired`, `read-wired`; riscv64's `zero` reads 0). Generic:
+  `write-miss` (every pair), `write-hit` (unwired), and over a role table `reg-of-inj`, `off`, `at`, `keep-other`
+  from three COMPUTED facts the arch proves by `tt`: `Distinct` (the realised roles' registers pairwise distinct),
+  `Unwired`, `NoRole s` (a scratch register no realised role holds).
+- **Per arch** (`<Arch>/RegFacts.agda`, the instance; written by a per-arch workflow, D789's review merged the
+  riscv64 writer's local copy into the generic record through `wired`): `sets-role-*`'s role-pair `off`, `at`,
+  `keeps-r11`/`keeps-t1…`, `RSigopStep`'s scratch-absence lemmas (`no-r8`, `role-r8`, `no-edx`, `no-t2`…) and
+  `RSigopRun`'s `rw` tables (16×16 on x86-64, 21×21 on riscv64) are one generic clause each. About 1260 lines out,
+  230 in (plus 920 in the four `RegFacts` modules, linear in the registers). Kept: each arch's size tables
+  (`RegRoles.reg-of`, `reg-for-areg`: one clause per `Gp`) and riscv64's `role-cover` (unrealised `Gp` map to the
+  last). Nothing in a statement depends on how many `Gp` there are beyond those tables, so the sizes can grow.
+- **Test** (design §10 E): `compiler/test/many-live-names.once`, a fold whose six-component state is live across
+  every `%` (an arith block): exit 163 on x86_64, x86_32, riscv64 today; the witness for the growth.
+- **`check-cone.py`** reports the modules it actually checked (the rechecks above a changed module included).
+- **Checks:** every changed module `make agda` exit 0; VCodeCorrect cones and roots ×3 exit 0 (the `File` modules at
+  the retry cap). Proof only: no extracted module changed.

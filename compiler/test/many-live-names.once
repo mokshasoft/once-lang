@@ -1,0 +1,47 @@
+-- SPDX-License-Identifier: AGPL-3.0-or-later
+-- Copyright (C) 2025-2026 Jonas Claesson
+
+-- Plan 0.166 step 5 (design §10 E): MORE NAMES LIVE ACROSS A SIGOP THAN THE OLD
+-- REGISTER SET HELD. The fold's state has six components; each step computes all
+-- six new ones from the six old ones, with a `%` (an arith block, a buffer SigOp)
+-- in each, so while one `%` runs the other old components and the new ones
+-- already computed are live across it. A name allocated to a register the block
+-- writes (the caller-saved prefix, `sig-clob`) would be lost: D785's spike 2 broke
+-- the tree rows that way while the exit tests passed. The checker keeps every name
+-- live across a SigOp at or above `sig-clob`; this test is the run-time witness.
+--
+-- Expected: exit code 163 (python: the same fold over 1000 .. 1).
+
+import I.Linux.Syscalls as S
+
+base : Unit -> Int * (Int * (Int * (Int * (Int * Int))))
+base _ = (1, (2, (3, (4, (5, 6)))))
+
+stepS : Int * (Int * (Int * (Int * (Int * (Int * Int))))) -> Int * (Int * (Int * (Int * (Int * Int))))
+stepS p = ( (fst (snd p) + fst p) % 251
+          , ( (fst (snd (snd p)) + fst (snd p) * fst p) % 241
+            , ( (fst (snd (snd (snd p))) + fst (snd (snd p)) + fst p) % 239
+              , ( (fst (snd (snd (snd (snd p)))) * 3 + fst (snd (snd (snd p)))) % 233
+                , ( (fst (snd (snd (snd (snd (snd p))))) + fst (snd (snd (snd (snd p)))) + 1) % 229
+                  , (snd (snd (snd (snd (snd (snd p))))) + fst (snd (snd (snd (snd (snd p))))) * fst p) % 227 )))))
+
+sum6 : Int * (Int * (Int * (Int * (Int * Int)))) -> Int
+sum6 t = (fst t + fst (snd t) + fst (snd (snd t)) + fst (snd (snd (snd t))) + fst (snd (snd (snd (snd t)))) + snd (snd (snd (snd (snd t))))) % 256
+
+foldList : Mu (K Unit + K Int * Id) -> Int * (Int * (Int * (Int * (Int * Int))))
+foldList = cata (case base stepS)
+
+stop : Int * Mu (K Unit + K Int * Id) -> Unit -> Int + Void
+stop p _ = inl (sum6 (foldList (snd p)))
+
+next : Int * Mu (K Unit + K Int * Id) -> Unit -> Void + Int * Mu (K Unit + K Int * Id)
+next p _ = inr (fst p - 1, In (inr (fst p, snd p)))
+
+step : Int * Mu (K Unit + K Int * Id) -> Int + Int * Mu (K Unit + K Int * Id)
+step p = case (next p) (stop p) (fst p == 0)
+
+build : Eff (Int * Mu (K Unit + K Int * Id)) Int
+build = ana step
+
+main : Eff Unit Void
+main = exit@S . (build . (\_ -> (1000, In (inl unit))))

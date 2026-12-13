@@ -58,6 +58,7 @@ open import Once.CCC.Machine.RSigopChain using (litOf; LitAt; rsig-leaves; rsig-
 open import Once.Adequacy.ArchCorrectness.FlatCore.RegRoles
 open import Once.Adequacy.ArchCorrectness.X86-32.RegRoles using (x86-32-roles)
 open RegRoles x86-32-roles using (reg-of; Realised)
+open import Once.Adequacy.ArchCorrectness.X86-32.RegFacts using (module OR; module RX; no-role-edx; no-role-≢)
 import Once.Adequacy.ArchCorrectness.X86-32.RSigopRun as RR
 open RR using (AtPC; rw; Stable)
 import Once.Adequacy.ArchCorrectness.X86-32.StepLemmas as SL
@@ -106,26 +107,24 @@ private
   reads-edx (ro-reg r)  = no-edx r
   reads-edx (ro-at r k) = no-edx r
 
-  role-edx : ∀ ρ → eqR (reg-of ρ) edx ≡ false
-  role-edx role-sp                       = refl
-  role-edx role-clos                     = refl
-  role-edx role-heap                     = refl
-  role-edx role-out                      = refl
-  role-edx role-in1                      = refl
-  role-edx (role-gp zero)    = refl
-  role-edx (role-gp (suc _)) = refl
+  -- two registers apart are `eqR`-apart: a write to one would show in the other (`RegFacts.write-miss`)
+  ne-eqR-go : ∀ a b → ¬ (a ≡ b) → ∀ c → eqR a b ≡ c → eqR a b ≡ false
+  ne-eqR-go a b ne false e = e
+  ne-eqR-go a b ne true  e =
+    ⊥-elim (1+n≢n (subst (λ c → (if c then suc (X.readReg X.emptyRegFile a) else X.readReg X.emptyRegFile a) ≡ X.readReg X.emptyRegFile a) e
+      (trans (sym (rw X.emptyRegFile b (suc (X.readReg X.emptyRegFile a)) a))
+             (RX.write-miss X.emptyRegFile b a (suc (X.readReg X.emptyRegFile a)) ne))))
 
-  -- two realised roles apart are two registers apart: a write to one would show in the other
-  off-eqR : ∀ (s : X.State) ρ′ ρ → Realised ρ′ → Realised ρ → ¬ (ρ′ ≡ ρ) → eqR (reg-of ρ′) (reg-of ρ) ≡ false
-  off-eqR s ρ′ ρ re′ re ne = go (eqR (reg-of ρ′) (reg-of ρ)) refl
-    where
-      x = X.readReg (xregs s) (reg-of ρ′)
-      E : (if eqR (reg-of ρ′) (reg-of ρ) then suc x else x) ≡ x
-      E = trans (sym (rw (xregs s) (reg-of ρ) (suc x) (reg-of ρ′)))
-                (SetsRole.off-role (C.sets-role-x86 s ρ (suc x) (X.State.flags s) 0 {re}) ρ′ {re′} ne)
-      go : ∀ b → eqR (reg-of ρ′) (reg-of ρ) ≡ b → eqR (reg-of ρ′) (reg-of ρ) ≡ false
-      go false e = e
-      go true  e = ⊥-elim (1+n≢n (subst (λ b → (if b then suc x else x) ≡ x) e E))
+  ne-eqR : ∀ a b → ¬ (a ≡ b) → eqR a b ≡ false
+  ne-eqR a b ne = ne-eqR-go a b ne (eqR a b) refl
+
+  -- no realised role is `edx` (`RegFacts.no-role-edx`)
+  role-edx : ∀ ρ → Realised ρ → eqR (reg-of ρ) edx ≡ false
+  role-edx ρ re = ne-eqR (reg-of ρ) edx (no-role-≢ edx no-role-edx ρ re)
+
+  -- two realised roles apart are two registers apart (`RegFacts.OnRoles.reg-of-inj`)
+  off-eqR : ∀ ρ′ ρ → Realised ρ′ → Realised ρ → ¬ (ρ′ ≡ ρ) → eqR (reg-of ρ′) (reg-of ρ) ≡ false
+  off-eqR ρ′ ρ re′ re ne = ne-eqR (reg-of ρ′) (reg-of ρ) (λ e → ne (OR.reg-of-inj ρ′ ρ re′ re e))
 
   -- an operand's literal word, as x86-32 reads the operand
   opnd-lv : ∀ {hv} s q x → RC.OpndAt hv s q (SV-Lit fits-int x) → Stable (ropnd-of q) × (X.readOperand s (ropnd-of q) ≡ just x)
@@ -219,8 +218,8 @@ block-step-r-sigop {hv} prog fs s {A} {B} si as d cc h ft rr gk = go
     sr = record
       { at-role = trans (cong (X.readReg (xregs s′)) (sym (C.reg-for-areg d))) got
       ; off-role = λ ρ′ {re′} ne → kept (reg-of ρ′)
-          (subst (λ q → eqR (reg-of ρ′) q ≡ false) (sym (C.reg-for-areg d)) (off-eqR s ρ′ (role-of d) re′ reD ne))
-          (role-edx ρ′)
+          (subst (λ q → eqR (reg-of ρ′) q ≡ false) (sym (C.reg-for-areg d)) (off-eqR ρ′ (role-of d) re′ reD ne))
+          (role-edx ρ′ re′)
       ; keeps-mem = same
       ; keeps-halt = trans (proj₂ (proj₂ st)) (sym halt-s) }
     len-eq : length (compile-abstract i) ≡ length (TwoAddr.chainCode arch rs d′ c)
