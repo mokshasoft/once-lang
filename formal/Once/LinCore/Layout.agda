@@ -115,10 +115,6 @@ budget φ = EP φ + OP φ
 frameOf : ∀ {sh T} → Codeᴵ sh T → Frame
 frameOf c = frame (proj₁ (peakC c)) (proj₂ (peakC c))
 
--- the top environment slot's first word: the words of the slots below it
-envAt : List LTy → ℕ
-envAt Es = ws Es
-
 -- the top operand's first word: the region's top, less the stack's words
 opAt : Frame → List LTy → ℕ
 opAt φ S = budget φ ∸ ws S

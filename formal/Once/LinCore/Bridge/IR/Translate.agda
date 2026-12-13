@@ -272,10 +272,6 @@ entry-at P rs e b nothing  = trProg (P P.▹ b ∣ tt) (extend eff rs e)
 entry : ∀ {Γ} → P.Prog Γ → Resolver Γ → (e : IRFun) → P.IR Γ ⟪ fdom e ⟫ ⟪ fcod e ⟫ → TrProg
 entry P rs e b = entry-at P rs e b (blk? b)
 
-trTable : List IRFun → Maybe TrProg
-trTable []       = just (trProg P.ε (λ _ _ _ → nothing))
-trTable (e ∷ es) = trTable es >>= λ t → trI (rs t) (fbody e) >>= λ b → just (entry (prog t) (rs t) e b)
-
 ------------------------------------------------------------------------
 -- 7. THE TRANSLATION AS A RELATION: `Tr rs ir c`, `c` translates `ir`
 -- (what `trI` gives, `trI-Tr`), for the proof by induction on it.

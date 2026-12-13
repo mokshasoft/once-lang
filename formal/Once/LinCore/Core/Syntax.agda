@@ -720,15 +720,6 @@ cohc F S c s = fmapT (coh F S) (c s)
 -- that layer (A15).
 -- ★ The Spec's `⊢unfold`: a coalgebra is a finite block (grade `act`), so a
 -- ν's layer is computed in finite time.
-lana : ∀ {Γ l S C E} → Γ ∋[ l ] sg once act S One C → Tm Γ E S (Ct l S)
-lana p = lclo Idf p
-
-lobs : ∀ F {Γ l S E} → Γ ∋[ l ] sg once act S One (LF∙ F S) → Tm Γ E (Ct l S) (LF∙ F (Ct l S))
-lobs F p = lclo F p ∘l lapp p ∘l ρl⁻
-
--- observing a ν is a finite block
-k-obs : ∀ F {Γ l S E} {p : Γ ∋[ l ] sg once act S One (LF∙ F S)} → Blk (lobs F {E = E} p)
-k-obs F = k-∘ k-clo (k-∘ k-app k-ρ⁻)
 
 Gd act t = Blk t
 Gd eff t = ⊤

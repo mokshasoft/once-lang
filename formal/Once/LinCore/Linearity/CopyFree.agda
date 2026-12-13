@@ -93,9 +93,6 @@ module _ (lc : LTy → Bool) where
 -- The Booleans the conditions come in.
 ------------------------------------------------------------------------
 
-nc-∨ : ∀ {a b : Bool} → T (not a) → T (not b) → T (not (a ∨ b))
-nc-∨ {false} {false} _ _ = tt
-
 T-∧ : ∀ {a b : Bool} → T (a ∧ b) → T a × T b
 T-∧ {true} {true} _ = tt , tt
 
@@ -104,9 +101,6 @@ not-∨ʳ {false} {false} _ = tt
 
 not-∨ˡ : ∀ {a b : Bool} → T (not (a ∨ b)) → T (not a)
 not-∨ˡ {false} {false} _ = tt
-
-notnot : ∀ {a : Bool} → T (not (not a)) → T a
-notnot {true} _ = tt
 
 ------------------------------------------------------------------------
 -- The entries the lowering adds copy nothing more than the body names

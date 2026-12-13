@@ -68,11 +68,6 @@ lc : ∀ {b} (v : Lit b) → Σ _ λ A → Σ (FitsInReg A) λ p → Σ (LitPayl
 lc {int}   z = _ , fits-int , z , refl
 lc {float} d = _ , fits-float , d , refl
 
--- (at named parameters: `LitC` itself)
-lcAt : ∀ (fr : VFun ℕ → ℕ) (VP : List (VFun ℕ)) (k : ℕ) (ro : RegOps) (image : AbstractTrace)
-     → Once.LinCore.VCode.Emit.Assemble.Assemble.LitC (fs-numerics Mach) {Mach} ldConst fr VP k ro image
-lcAt fr VP k ro image = lc
-
 ------------------------------------------------------------------------
 -- ★ names: an entry's index (a block's function or its trampoline)
 ------------------------------------------------------------------------

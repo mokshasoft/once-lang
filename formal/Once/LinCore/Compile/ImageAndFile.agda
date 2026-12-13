@@ -191,11 +191,6 @@ private
   {-# CATCHALL #-}
   cellCopyIdx (_ L.∷ ks)                            j = cellCopyIdx ks (Data.Nat.suc j)
 
-cellCopies : List CompiledSrc → ∀ {T : Type} → T <: EffUU → List Data.Nat.ℕ
-cellCopies tl pm =
-  cellCopyIdx (Once.LinCore.Image.Universe.allK fmt bw (Once.LinCore.Image.Universe.univ fmt bw (Once.LinCore.Bridge.Program.Build.ETProg.defs (Once.LinCore.Bridge.Program.Build.exprTable fmt tl))
-    (Once.LinCore.Bridge.Program.Build.mainCore fmt (Once.LinCore.Bridge.Program.Build.ETProg.rs (Once.LinCore.Bridge.Program.Build.exprTable fmt tl)) pm))) 0
-
 -- ★ T4e: the same, of the `--vcode` image's universe (`imageT`: its table after the core passes,
 -- `CoreOpt.Pipeline`), whose blocks the register lowering names by the same `Lower.nameOf j`/`tl j`
 cellCopiesV : List CompiledSrc → ∀ {T : Type} → T <: EffUU → List Data.Nat.ℕ

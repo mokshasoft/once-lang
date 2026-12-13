@@ -17,7 +17,6 @@ import MAlonzo.RTE (coe, erased, AgdaAny, addInt, subInt, mulInt,
                     rem64, lt64, eq64, word64FromNat, word64ToNat)
 import qualified MAlonzo.RTE
 import qualified Data.Text
-import qualified MAlonzo.Code.Agda.Builtin.Equality
 import qualified MAlonzo.Code.Agda.Builtin.List
 import qualified MAlonzo.Code.Agda.Builtin.Nat
 import qualified MAlonzo.Code.Data.List.Base
@@ -334,20 +333,14 @@ d_cat_68 v0 v1
              MAlonzo.Code.Data.List.Base.du__'43''43'__32 (coe v2)
              (coe d_cat_68 (coe v3) (coe v1))
       _ -> MAlonzo.RTE.mazUnreachableError
--- Once.LinCore.CopyLoop.cat-++
-d_cat'45''43''43'_82 ::
-  [[MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3414]] ->
-  [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3414] ->
-  MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12
-d_cat'45''43''43'_82 = erased
 -- Once.LinCore.CopyLoop.copyPieces
-d_copyPieces_100 ::
+d_copyPieces_84 ::
   (Integer -> MAlonzo.Code.Once.CCC.Label.T_LabelId_6) ->
   Integer ->
   Integer ->
   Integer ->
   [[MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3414]]
-d_copyPieces_100 v0 v1 v2 v3
+d_copyPieces_84 v0 v1 v2 v3
   = coe
       MAlonzo.Code.Agda.Builtin.List.C__'8759'__22
       (coe
@@ -484,57 +477,57 @@ d_copyPieces_100 v0 v1 v2 v3
                                                                         (coe
                                                                            MAlonzo.Code.Agda.Builtin.List.C_'91''93'_16)))))))))))))))))))))))
 -- Once.LinCore.CopyLoop._._.a
-d_a_116 ::
+d_a_100 ::
   (Integer -> MAlonzo.Code.Once.CCC.Label.T_LabelId_6) ->
   Integer -> Integer -> Integer -> Integer
-d_a_116 ~v0 ~v1 v2 v3 = du_a_116 v2 v3
-du_a_116 :: Integer -> Integer -> Integer
-du_a_116 v0 v1 = coe d_a_18 (coe v0) (coe v1)
+d_a_100 ~v0 ~v1 v2 v3 = du_a_100 v2 v3
+du_a_100 :: Integer -> Integer -> Integer
+du_a_100 v0 v1 = coe d_a_18 (coe v0) (coe v1)
 -- Once.LinCore.CopyLoop._._.c
-d_c_118 ::
+d_c_102 ::
   (Integer -> MAlonzo.Code.Once.CCC.Label.T_LabelId_6) ->
   Integer -> Integer -> Integer -> Integer
-d_c_118 ~v0 ~v1 v2 v3 = du_c_118 v2 v3
-du_c_118 :: Integer -> Integer -> Integer
-du_c_118 v0 v1 = coe d_c_16 (coe v0) (coe v1)
+d_c_102 ~v0 ~v1 v2 v3 = du_c_102 v2 v3
+du_c_102 :: Integer -> Integer -> Integer
+du_c_102 v0 v1 = coe d_c_16 (coe v0) (coe v1)
 -- Once.LinCore.CopyLoop._._.p
-d_p_120 ::
+d_p_104 ::
   (Integer -> MAlonzo.Code.Once.CCC.Label.T_LabelId_6) ->
   Integer -> Integer -> Integer -> Integer
-d_p_120 ~v0 ~v1 v2 v3 = du_p_120 v2 v3
-du_p_120 :: Integer -> Integer -> Integer
-du_p_120 v0 v1 = coe d_p_14 (coe v0) (coe v1)
+d_p_104 ~v0 ~v1 v2 v3 = du_p_104 v2 v3
+du_p_104 :: Integer -> Integer -> Integer
+du_p_104 v0 v1 = coe d_p_14 (coe v0) (coe v1)
 -- Once.LinCore.CopyLoop._._.q
-d_q_122 ::
+d_q_106 ::
   (Integer -> MAlonzo.Code.Once.CCC.Label.T_LabelId_6) ->
   Integer -> Integer -> Integer -> Integer
-d_q_122 ~v0 ~v1 v2 v3 = du_q_122 v2 v3
-du_q_122 :: Integer -> Integer -> Integer
-du_q_122 v0 v1 = coe d_q_20 (coe v0) (coe v1)
+d_q_106 ~v0 ~v1 v2 v3 = du_q_106 v2 v3
+du_q_106 :: Integer -> Integer -> Integer
+du_q_106 v0 v1 = coe d_q_20 (coe v0) (coe v1)
 -- Once.LinCore.CopyLoop._._.t
-d_t_124 ::
+d_t_108 ::
   (Integer -> MAlonzo.Code.Once.CCC.Label.T_LabelId_6) ->
   Integer -> Integer -> Integer -> Integer
-d_t_124 ~v0 ~v1 v2 v3 = du_t_124 v2 v3
-du_t_124 :: Integer -> Integer -> Integer
-du_t_124 v0 v1 = coe d_t_12 (coe v0) (coe v1)
+d_t_108 ~v0 ~v1 v2 v3 = du_t_108 v2 v3
+du_t_108 :: Integer -> Integer -> Integer
+du_t_108 v0 v1 = coe d_t_12 (coe v0) (coe v1)
 -- Once.LinCore.CopyLoop._._.backB
-d_backB_128 ::
+d_backB_112 ::
   (Integer -> MAlonzo.Code.Once.CCC.Label.T_LabelId_6) ->
   Integer ->
   Integer ->
   Integer ->
   (Integer -> MAlonzo.Code.Once.CCC.Label.T_LabelId_6) ->
   [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3414]
-d_backB_128 ~v0 ~v1 v2 v3 = du_backB_128 v2 v3
-du_backB_128 ::
+d_backB_112 ~v0 ~v1 v2 v3 = du_backB_112 v2 v3
+du_backB_112 ::
   Integer ->
   Integer ->
   (Integer -> MAlonzo.Code.Once.CCC.Label.T_LabelId_6) ->
   [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3414]
-du_backB_128 v0 v1 = coe d_backB_64 (coe v0) (coe v1)
+du_backB_112 v0 v1 = coe d_backB_64 (coe v0) (coe v1)
 -- Once.LinCore.CopyLoop._._.br
-d_br_130 ::
+d_br_114 ::
   (Integer -> MAlonzo.Code.Once.CCC.Label.T_LabelId_6) ->
   Integer ->
   Integer ->
@@ -542,95 +535,95 @@ d_br_130 ::
   Integer ->
   MAlonzo.Code.Once.CCC.Label.T_LabelId_6 ->
   [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3414]
-d_br_130 ~v0 ~v1 ~v2 ~v3 = du_br_130
-du_br_130 ::
+d_br_114 ~v0 ~v1 ~v2 ~v3 = du_br_114
+du_br_114 ::
   Integer ->
   MAlonzo.Code.Once.CCC.Label.T_LabelId_6 ->
   [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3414]
-du_br_130 = coe du_br_54
+du_br_114 = coe du_br_54
 -- Once.LinCore.CopyLoop._._.downB
-d_downB_132 ::
+d_downB_116 ::
   (Integer -> MAlonzo.Code.Once.CCC.Label.T_LabelId_6) ->
   Integer ->
   Integer ->
   Integer ->
   (Integer -> MAlonzo.Code.Once.CCC.Label.T_LabelId_6) ->
   [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3414]
-d_downB_132 ~v0 ~v1 v2 v3 = du_downB_132 v2 v3
-du_downB_132 ::
+d_downB_116 ~v0 ~v1 v2 v3 = du_downB_116 v2 v3
+du_downB_116 ::
   Integer ->
   Integer ->
   (Integer -> MAlonzo.Code.Once.CCC.Label.T_LabelId_6) ->
   [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3414]
-du_downB_132 v0 v1 = coe d_downB_60 (coe v0) (coe v1)
+du_downB_116 v0 v1 = coe d_downB_60 (coe v0) (coe v1)
 -- Once.LinCore.CopyLoop._._.new
-d_new_134 ::
+d_new_118 ::
   (Integer -> MAlonzo.Code.Once.CCC.Label.T_LabelId_6) ->
   Integer ->
   Integer ->
   Integer ->
   [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3414]
-d_new_134 ~v0 ~v1 v2 v3 = du_new_134 v2 v3
-du_new_134 ::
+d_new_118 ~v0 ~v1 v2 v3 = du_new_118 v2 v3
+du_new_118 ::
   Integer ->
   Integer ->
   [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3414]
-du_new_134 v0 v1 = coe d_new_48 (coe v0) (coe v1)
+du_new_118 v0 v1 = coe d_new_48 (coe v0) (coe v1)
 -- Once.LinCore.CopyLoop._._.rd
-d_rd_136 ::
+d_rd_120 ::
   (Integer -> MAlonzo.Code.Once.CCC.Label.T_LabelId_6) ->
   Integer ->
   Integer ->
   Integer ->
   Integer ->
   [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3414]
-d_rd_136 ~v0 ~v1 v2 v3 = du_rd_136 v2 v3
-du_rd_136 ::
+d_rd_120 ~v0 ~v1 v2 v3 = du_rd_120 v2 v3
+du_rd_120 ::
   Integer ->
   Integer ->
   Integer ->
   [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3414]
-du_rd_136 v0 v1 = coe d_rd_40 (coe v0) (coe v1)
+du_rd_120 v0 v1 = coe d_rd_40 (coe v0) (coe v1)
 -- Once.LinCore.CopyLoop._._.tag
-d_tag_138 ::
+d_tag_122 ::
   (Integer -> MAlonzo.Code.Once.CCC.Label.T_LabelId_6) ->
   Integer ->
   Integer ->
   Integer ->
   Integer ->
   [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3414]
-d_tag_138 ~v0 ~v1 v2 ~v3 = du_tag_138 v2
-du_tag_138 ::
+d_tag_122 ~v0 ~v1 v2 ~v3 = du_tag_122 v2
+du_tag_122 ::
   Integer ->
   Integer ->
   [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3414]
-du_tag_138 v0 = coe du_tag_50 (coe v0)
+du_tag_122 v0 = coe du_tag_50 (coe v0)
 -- Once.LinCore.CopyLoop._._.wr
-d_wr_140 ::
+d_wr_124 ::
   (Integer -> MAlonzo.Code.Once.CCC.Label.T_LabelId_6) ->
   Integer ->
   Integer ->
   Integer ->
   Integer ->
   [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3414]
-d_wr_140 ~v0 ~v1 v2 v3 = du_wr_140 v2 v3
-du_wr_140 ::
+d_wr_124 ~v0 ~v1 v2 v3 = du_wr_124 v2 v3
+du_wr_124 ::
   Integer ->
   Integer ->
   Integer ->
   [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3414]
-du_wr_140 v0 v1 = coe d_wr_42 (coe v0) (coe v1)
+du_wr_124 v0 v1 = coe d_wr_42 (coe v0) (coe v1)
 -- Once.LinCore.CopyLoop.copyLoop
-d_copyLoop_148 ::
+d_copyLoop_132 ::
   (Integer -> MAlonzo.Code.Once.CCC.Label.T_LabelId_6) ->
   Integer ->
   Integer ->
   Integer ->
   [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3414]
-d_copyLoop_148 v0 v1 v2 v3
+d_copyLoop_132 v0 v1 v2 v3
   = coe
-      d_cat_68 (coe d_copyPieces_100 (coe v0) (coe v1) (coe v2) (coe v3))
+      d_cat_68 (coe d_copyPieces_84 (coe v0) (coe v1) (coe v2) (coe v3))
       (coe MAlonzo.Code.Agda.Builtin.List.C_'91''93'_16)
 -- Once.LinCore.CopyLoop.copyLabels
-d_copyLabels_158 :: Integer
-d_copyLabels_158 = coe (6 :: Integer)
+d_copyLabels_142 :: Integer
+d_copyLabels_142 = coe (6 :: Integer)

@@ -260,13 +260,6 @@ start-room t st k b r e =
       (r′ , ys) = start-back (rsv-of t) y b r ry
   in trans pe (trans (cong (φ t) (st i b r′ (trans fy (cong just ys)))) (φ-zero t))
 
--- what is neither a check nor a start, the image had
-keep-room : ∀ t k {x} → fetch (room-checks t) k ≡ just x → room? x ≡ false → (∀ b r → x ≡ instr-ctrl (c-start b r) → ⊥)
-          → Σ ℕ (λ i → fetch t i ≡ just x)
-keep-room t k e r ns =
-  let (i , pe , y , fy , ry) = back-room t k e r
-  in i , trans fy (cong just (re-keep (rsv-of t) y _ ry ns))
-
 -- the tags cross the pass
 module TagsRoom (Lab : LabelId → ℕ → Set) (Bud : ℕ → ℕ) where
   open Tags Lab Bud

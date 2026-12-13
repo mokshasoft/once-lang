@@ -80,11 +80,6 @@ isJust : ∀ {X : Set} → Maybe X → Bool
 isJust (just _) = true
 isJust nothing  = false
 
-isMany : G.Quantity → Bool
-isMany G.Many = true
-isMany G.One  = false
-isMany G.Zero = false
-
 ------------------------------------------------------------------------
 -- 2. A FORK'S ARMS: overlapping parts of the argument (`Bridge.Expr.Translate.splitP`).
 ------------------------------------------------------------------------

@@ -95,25 +95,9 @@ private
   there-line (just x) ls p = there p
   there-line nothing  ls p = p
 
-linesOf-∈ : ∀ {k l} ks → k ∈ ks → foldLine k ≡ just l → l ∈ linesOf ks
-linesOf-∈ (k ∷ ks) (here refl) q = here-line (foldLine k) (linesOf ks) q
-linesOf-∈ (k ∷ ks) (there p)   q = there-line (foldLine k) (linesOf ks) (linesOf-∈ ks p q)
-
 -- ★ a key of the image gives its line (for a fold key `foldLine` is `just`, by `refl`)
-line-of-key : ∀ (U : Univ) {k l} → k ∈ allK U → foldLine k ≡ just l → l ∈ foldLines U
-line-of-key U = linesOf-∈ (allK U)
-
-linesOf-∋ : ∀ {l} ks → l ∈ linesOf ks → ∃ λ k → k ∈ ks × foldLine k ≡ just l
-linesOf-∋ {l} (k ∷ ks) p = go (foldLine k) refl p
-  where
-    go : ∀ m → foldLine k ≡ m → l ∈ consM m (linesOf ks) → ∃ λ k′ → k′ ∈ (k ∷ ks) × foldLine k′ ≡ just l
-    go (just x) q (here refl) = k , here refl , q
-    go (just x) q (there p′)  = let (k′ , m , e) = linesOf-∋ ks p′ in k′ , there m , e
-    go nothing  q p′          = let (k′ , m , e) = linesOf-∋ ks p′ in k′ , there m , e
 
 -- ★ and each line is the line of a key of the image
-key-of-line : ∀ (U : Univ) {l} → l ∈ foldLines U → ∃ λ k → k ∈ allK U × foldLine k ≡ just l
-key-of-line U = linesOf-∋ (allK U)
 
 ------------------------------------------------------------------------
 -- 3. The text (design §2.3)

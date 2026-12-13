@@ -360,11 +360,6 @@ called : ∀ {T σ Es S U sh′ U′} {κ : Key σ} {k : Codeᴵ (top σ ⊳ Es 
        → OutI (call κ ⨾ k) r (es ∥ a ∷ˢ os) n t c′ r′ m′ n′ (j₁ + j₂)
 called = called′ i-call
 
-calledP : ∀ {T σ Es S U} {κ : Key σ} {k : Codeᴵ (top σ ⊳ Es ∣ cod σ ∷ S) U} {r : Ret U T}
-            {es : Slots (top σ ⊳ Es)} {a os n t j}
-        → PausedI (blockᴵ κ) (frm {t = top σ} k es os r) (topv (top σ) es ∥ a ∷ˢ []ˢ) n t j → PausedI (call κ ⨾ k) r (es ∥ a ∷ˢ os) n t j
-calledP = calledP′ i-call
-
 -- a stretch whose trace gains `++ []`
 P-[] : ∀ {T sh U} {c : Codeᴵ sh U} {r : Ret U T} {m n t j} → PausedI c r m n t j → PausedI c r m n (t ++ []) j
 P-[] {t = t} (paused c′ r′ m′ n′ ts mt t₀ st w p cl l lp) =

@@ -921,9 +921,6 @@ mvF-sized (a f* b) (x , y)  = (mvF-sized a x , mvF-sized b y)
 mvF-sized (a f+ b) (inj₁ x) = mvF-sized a x
 mvF-sized (a f+ b) (inj₂ y) = mvF-sized b y
 
-tag-sized : ∀ {l X} F (x : MV (LF∙ F X)) → Sized x → Sized (tag {l} F x)
-tag-sized = pw-tag sizedAt
-
 sized-map : ∀ {E A F} {alg : Tm Γ E (LF∙ F A) A} {e : MV E} {G x n y n′ t}
           → RunMap ds F alg e G x n (gives y n′) t → Sized e → Sized x → Sized y
 sized-mapB : ∀ {E A F p} {alg : Tm Γ (LF∙ F (μt F) ⊗t E) (LF∙ (shapeF F) A) A} {e : MV E} {G x n y n′ t}
@@ -1086,18 +1083,11 @@ private
 δd-no ne (yes p) = ⊥-elim (ne p)
 δd-no ne (no _)  = refl
 
-δd≤1 : ∀ {P : Set} (d : Dec P) → δd d ≤ 1
-δd≤1 (yes _) = s≤s z≤n
-δd≤1 (no _)  = z≤n
-
 δ-same : ∀ i → δ i i ≡ 1
 δ-same i = δd-yes refl (i ≟ᵢ i)
 
 δ-≢ : ∀ {i j} → i ≢ j → δ i j ≡ 0
 δ-≢ {i} {j} ne = δd-no ne (i ≟ᵢ j)
-
-δ≤1 : ∀ i j → δ i j ≤ 1
-δ≤1 i j = δd≤1 (i ≟ᵢ j)
 
 -- a cell allocated at serial `n` is no block with a serial from `suc n` on
 δ-fresh : ∀ {k n i} → suc n ≤ serial i → δ (k , n) i ≡ 0
@@ -1201,16 +1191,6 @@ OK-le1 (stp _ _ ∷ t)  h (_ , ok) le = OK-le1 t _ ok le
 OK-le1 (tmp _ ∷ t)    h (_ , ok) le = OK-le1 t _ ok le
 
 -- ★ D471: the serials a trace frees (its blocks the image may free)
-evFree : Ev → List ℕ
-evFree (alloc _)  = []
-evFree (free i)   = serial i ∷ []
-evFree (peek _)   = []
-evFree (io _ _ _) = []
-evFree (stp _ _)  = []
-evFree (tmp _)    = []
-
-freesOf : Trace → List ℕ
-freesOf = concatMap evFree
 
 -- ★ D470: one live cell per serial — the image's blocks are by serial, so a
 -- free's framing needs that no other held cell shares the freed one's
@@ -1253,33 +1233,6 @@ OK-ser (tmp _ ∷ t)    h (_ , ok) u = OK-ser t _ ok u
 
 -- ★ D471: a cell live after a legal trace was allocated in it, or was live
 -- before and its block is none the trace frees (one live cell per serial)
-held-after : ∀ t h i → OK t h → SerU h → 1 ≤ play t h i
-           → (alloc i ∈ t) ⊎ (1 ≤ h i × ¬ (serial i ∈ freesOf t))
-held-after []             h i ok        u p = inj₂ (p , λ ())
-held-after (alloc a ∷ t)  h i (q , ok) u p =
-  [ (λ m → inj₁ (there m)) , old ]′ (held-after t _ i ok (ser-alloc a h q u) p)
-  where
-    old : 1 ≤ step (alloc a) h i × ¬ (serial i ∈ freesOf t) → (alloc i ∈ alloc a ∷ t) ⊎ (1 ≤ h i × ¬ (serial i ∈ freesOf t))
-    old (l , nf) = [ (λ e → inj₁ (here (cong alloc (sym e)))) , (λ l′ → inj₂ (l′ , nf)) ]′ (born-or a h i l)
-held-after (free a ∷ t)   h i (q , ok) u p =
-  [ (λ m → inj₁ (there m)) , old ]′ (held-after t _ i ok (λ x y px py → u x y (≤-trans px (m∸n≤m (h x) (δ a x))) (≤-trans py (m∸n≤m (h y) (δ a y)))) p)
-  where
-    old : 1 ≤ step (free a) h i × ¬ (serial i ∈ freesOf t) → (alloc i ∈ free a ∷ t) ⊎ (1 ≤ h i × ¬ (serial i ∈ serial a ∷ freesOf t))
-    old (l , nf) = inj₂ (hi , nf′)
-      where
-        hi : 1 ≤ h i
-        hi = ≤-trans l (m∸n≤m (h i) (δ a i))
-        gone : i ≡ a → ⊥
-        gone refl = no1 (subst (λ z → 1 ≤ z ∸ 1) q (subst (λ d → 1 ≤ h i ∸ d) (δ-same i) l))
-          where no1 : 1 ≤ 1 ∸ 1 → ⊥
-                no1 ()
-        nf′ : ¬ (serial i ∈ serial a ∷ freesOf t)
-        nf′ (here e) = gone (u i a hi (subst (1 ≤_) (sym q) (s≤s z≤n)) e)
-        nf′ (there m) = nf m
-held-after (peek _ ∷ t)   h i (_ , ok) u p = [ (λ m → inj₁ (there m)) , inj₂ ]′ (held-after t h i ok u p)
-held-after (io _ _ _ ∷ t) h i (_ , ok) u p = [ (λ m → inj₁ (there m)) , inj₂ ]′ (held-after t h i ok u p)
-held-after (stp _ _ ∷ t)  h i (_ , ok) u p = [ (λ m → inj₁ (there m)) , inj₂ ]′ (held-after t h i ok u p)
-held-after (tmp _ ∷ t)    h i (_ , ok) u p = [ (λ m → inj₁ (there m)) , inj₂ ]′ (held-after t h i ok u p)
 
 record Pre (h : Heap) (n : ℕ) {A} (v : MV A) (r : Heap) : Set where
   field

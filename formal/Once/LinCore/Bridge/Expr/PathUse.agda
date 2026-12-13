@@ -128,19 +128,10 @@ zeroP : ∀ {m n} {Γ : Ctx m n} → PUse Γ
 zeroP {Γ = ∅}     = []
 zeroP {Γ = Γ ▸ A} = nothing ∷ zeroP
 
--- one variable, whole
-singleP : ∀ {m n} {Γ : Ctx m n} → Fin n → PUse Γ
-singleP {Γ = Γ ▸ A} zero    = just whole ∷ zeroP
-singleP {Γ = Γ ▸ A} (suc i) = nothing ∷ singleP i
-
 -- one variable, at a path usage of its type (a path read: `fst (snd x)`)
 data AtP {m} : ∀ {n} → Ctx m n → Fin n → Ty m → Set where
   here  : ∀ {n} {Γ : Ctx m n} {A} → AtP (Γ ▸ A) zero A
   there : ∀ {n} {Γ : Ctx m n} {A B i} → AtP Γ i A → AtP (Γ ▸ B) (suc i) A
-
-pathP : ∀ {m n} {Γ : Ctx m n} {i : Fin n} {A : Ty m} → AtP Γ i A → LU A → PUse Γ
-pathP here      u = just u ∷ zeroP
-pathP (there a) u = nothing ∷ pathP a u
 
 -- two uses together, variable by variable
 _∪ₘ_ : ∀ {m} {A : Ty m} → Maybe (LU A) → Maybe (LU A) → Maybe (LU A)
@@ -245,12 +236,6 @@ plug : ∀ {m} {A B : Ty m} → PC A B → LU A
 plug here      = whole
 plug (inL pc)  = onlyL (plug pc)
 plug (inR pc)  = onlyR (plug pc)
-
--- the parts reached are the path's end
-rt-plug : ∀ {m} {A B : Ty m} (pc : PC A B) → rt (plug pc) ≡ B
-rt-plug here     = refl
-rt-plug (inL pc) = rt-plug pc
-rt-plug (inR pc) = rt-plug pc
 
 -- one variable, at a use of its type
 pathAt : ∀ {m n} {Γ : Ctx m n} (i : Fin n) → LU (lookup Γ i) → PUse Γ

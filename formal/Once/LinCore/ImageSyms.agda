@@ -170,14 +170,6 @@ shape-good s-sk       = refl
 shape-good (s-ra k)   = tt
 shape-good (s-rf k)   = tt
 
-shape-def : ∀ {y} → ShapeL y → DefL y
-shape-def (s-jl j k) = Once.Adequacy.LabelSymbols.d-once
-shape-def (s-fn j)   = Once.Adequacy.LabelSymbols.d-callee
-shape-def (s-tl j)   = Once.Adequacy.LabelSymbols.d-callee
-shape-def s-sk       = Once.Adequacy.LabelSymbols.d-once
-shape-def (s-ra k)   = Once.Adequacy.LabelSymbols.d-callee
-shape-def (s-rf k)   = Once.Adequacy.LabelSymbols.d-callee
-
 private
   head≢ : ∀ {s t : String} → head-of (toList s) ≡ '.' → head-of (toList t) ≡ 'o' → s ≢ t
   head≢ hs ht e = case trans (sym hs) (trans (cong (λ z → head-of (toList z)) e) ht) of λ ()
