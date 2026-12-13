@@ -75,11 +75,27 @@ record CaseAlg {Γ E} (ds : Defs Γ) (alg : Tm Γ E (LF∙ BLIST BOOL) BOOL) (c 
     zeroS : consAt ds BLIST alg z ≡ just (tagSV z)
     unitS : consAt ds BLIST alg (not z) ≡ just (sv-var 1)
 
+-- (D798) the counter's layer
+NAT : LF
+NAT = Kone ⊕f Idf
+
+-- ★ what the counter's reader read off the algebra: nil the literal `c`, the cons the table op `s` of the
+-- literal `k` and the folded tail
+record NatAlg {Γ E} (ds : Defs Γ) (alg : Tm Γ E (LF∙ NAT (Bt int)) (Bt int)) (c k : ℤ) (s : Sig) (hf : Bool) : Set where
+  field
+    nilS  : nilNF ds NAT alg ≡ just (sv-lit {int} c)
+    consS : natNF ds NAT alg ≡ just (sv-op s (opArg (g-lit k) hf))
+    addS  : isAdd s ≡ true
+
 -- ★ what a reading says: the op form's algebra over a list of words, or the case form's over a list of
 -- `Unit + Unit`
 data MonoidInv {Γ E} (ds : Defs Γ) : ∀ F {A} → Tm Γ E (LF∙ F A) A → MonoidFold → Set where
   monoid-inv : ∀ {b alg c g s hf} → MonoidAlg ds {b} alg c g s hf → MonoidInv ds (LIST b) {Bt int} alg (mfold c g s hf)
   monoid-case : ∀ {alg c z} → CaseAlg ds alg c z → MonoidInv ds BLIST {BOOL} alg (mcase c z)
+
+-- ★ (D798) what the counter's reading says: the op form's algebra over a counter
+data NatInv {Γ E} (ds : Defs Γ) : ∀ F {A} → Tm Γ E (LF∙ F A) A → MonoidFold → Set where
+  nat-inv : ∀ {alg c k s hf} → NatAlg ds alg c k s hf → NatInv ds NAT {Bt int} alg (mfold c (g-lit k) s hf)
 
 ------------------------------------------------------------------------
 -- 2. The recogniser's pieces, inverted
@@ -445,6 +461,58 @@ caseFold-inv {A = A} ds F alg q =
   where
     go : ∀ {c z} → F ≡ BLIST → A ≡ BOOL → caseOf (nilNF ds F alg) (consAt ds F alg false) (consAt ds F alg true) ≡ just (c , z) → CaseInv ds F alg c z
     go refl refl q′ = case-inv (caseOf-inv alg q′)
+
+------------------------------------------------------------------------
+-- 3b. ★ THE COUNTER (D798): `natFold? ds F alg ≡ just m` says `F` is a counter's layer, the result an
+-- `Int`, and the algebra's normal forms the literal `c` on nil and the table op of a literal and the tail
+-- on cons (`NatAlg`)
+------------------------------------------------------------------------
+
+private
+  isNat-inv : ∀ F → isNat F ≡ true → F ≡ NAT
+  isNat-inv (Kone ⊕f Idf) q = refl
+  isNat-inv Idf ()
+  isNat-inv Kone ()
+  isNat-inv Kzero ()
+  isNat-inv (Kb b) ()
+  isNat-inv (Kμ F) ()
+  isNat-inv (F ⊗f G) ()
+  isNat-inv (Idf ⊕f G) ()
+  isNat-inv (Kzero ⊕f G) ()
+  isNat-inv (Kb b ⊕f G) ()
+  isNat-inv (Kμ F ⊕f G) ()
+  isNat-inv ((F ⊕f H) ⊕f G) ()
+  isNat-inv ((F ⊗f H) ⊕f G) ()
+  isNat-inv (Kone ⊕f Kone) ()
+  isNat-inv (Kone ⊕f Kzero) ()
+  isNat-inv (Kone ⊕f Kb b) ()
+  isNat-inv (Kone ⊕f Kμ G) ()
+  isNat-inv (Kone ⊕f (G ⊕f H)) ()
+  isNat-inv (Kone ⊕f (G ⊗f H)) ()
+
+  litOnly-inv : ∀ s g h {r} → litOnly (s , g , h) ≡ just r → Σ ℤ λ k → g ≡ g-lit k × r ≡ (s , g , h) × isAdd s ≡ true
+  litOnly-inv s g-head    h ()
+  litOnly-inv s (g-lit k) h q = case whenB-inv (isAdd s) q of λ where
+    (e , refl) → k , refl , refl , e
+
+  natRead-inv : ∀ {Γ E} {ds : Defs Γ} (alg : Tm Γ E (LF∙ NAT (Bt int)) (Bt int)) {m}
+              → m2 mk (constOf (nilNF ds NAT alg)) (consOf (natNF ds NAT alg) >>= litOnly) ≡ just m → NatInv ds NAT alg m
+  natRead-inv {ds = ds} alg q =
+    case m2-inv (constOf (nilNF ds NAT alg)) (consOf (natNF ds NAT alg) >>= litOnly) q of λ where
+      (c , r , qc , qr , refl) →
+        case bind-inv (consOf (natNF ds NAT alg)) qr of λ where
+          ((s , g , h) , qo , qt) →
+            case litOnly-inv s g h qt of λ where
+              (k , refl , refl , qa) → nat-inv (record { nilS = constOf-inv _ qc ; consS = consOf-inv _ qo ; addS = qa })
+
+-- ★ what `natFold?` accepts: a counter folded into an `Int`, by the op form over a literal
+natFold-inv : ∀ {Γ E A} (ds : Defs Γ) F (alg : Tm Γ E (LF∙ F A) A) {m} → natFold? ds F alg ≡ just m → NatInv ds F alg m
+natFold-inv {A = A} ds F alg q =
+  case whenB-inv (isNat F ∧ isInt A) q of λ where
+    (e , q′) → go (isNat-inv F (proj₁ (∧-inv (isNat F) e))) (isInt-true A (proj₂ (∧-inv (isNat F) e))) q′
+  where
+    go : ∀ {m} → F ≡ NAT → A ≡ Bt int → m2 mk (constOf (nilNF ds F alg)) (consOf (natNF ds F alg) >>= litOnly) ≡ just m → NatInv ds F alg m
+    go refl refl q′ = natRead-inv alg q′
 
 ------------------------------------------------------------------------
 -- 4. ★ WHAT `monoidFold?` ACCEPTS: the op form's reading, or the case form's

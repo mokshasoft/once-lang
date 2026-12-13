@@ -107,6 +107,40 @@ module L {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ
   lseg-stable e []       (_ ∷ _)  ()
   lseg-stable e (_ ∷ _)  []       ()
 
+  -- ★ (D798) WHAT THE OPERAND READS OF A CELL: its head (`g-head`), or nothing (a literal). The segment as
+  -- the loop reads it states that, and each cell's link: a list's segment is one for every operand
+  -- (`lseg-g`), and a counter's cells, which have no head, make one for a literal.
+  HeadAt : Gen → (HeapLocation → Maybe W) → Id → W → Set
+  HeadAt g-head    rd i h = rd (cellLoc i consHead) ≡ just h
+  HeadAt (g-lit _) rd i h = ⊤
+
+  head-at : ∀ g {rd i h} → rd (cellLoc i consHead) ≡ just h → HeadAt g rd i h
+  head-at g-head    hh = hh
+  head-at (g-lit _) hh = tt
+
+  head-stable : ∀ g {rd rd′ : HeapLocation → Maybe W} → (∀ l → rd′ l ≡ rd l) → ∀ {i h} → HeadAt g rd i h → HeadAt g rd′ i h
+  head-stable g-head    e hh = trans (e _) hh
+  head-stable (g-lit _) e hh = tt
+
+  LSegG : Gen → (HeapLocation → Maybe W) → W → List W → List Id → Set
+  LSegG g rd x []       []       = x ≡ nilW
+  LSegG g rd x (h ∷ hs) (i ∷ is) = x ≡ cellPtr i × HeadAt g rd i h
+                                   × Σ W λ n → rd (cellLoc i cellLink) ≡ just n × LSegG g rd n hs is
+  LSegG g rd x []       (_ ∷ _)  = ⊥
+  LSegG g rd x (_ ∷ _)  []       = ⊥
+
+  lseg-g : ∀ g {rd x} hs is → LSeg rd x hs is → LSegG g rd x hs is
+  lseg-g g []       []       s = s
+  lseg-g g (h ∷ hs) (i ∷ is) (px , hh , n , hn , s) = px , head-at g hh , n , hn , lseg-g g hs is s
+  lseg-g g []       (_ ∷ _)  ()
+  lseg-g g (_ ∷ _)  []       ()
+
+  lsegG-stable : ∀ g {rd rd′ : HeapLocation → Maybe W} → (∀ l → rd′ l ≡ rd l) → ∀ {x} hs is → LSegG g rd x hs is → LSegG g rd′ x hs is
+  lsegG-stable g e []       []       s = s
+  lsegG-stable g e (h ∷ hs) (i ∷ is) (px , hh , n , hn , s) = px , head-stable g e hh , n , trans (e _) hn , lsegG-stable g e hs is s
+  lsegG-stable g e []       (_ ∷ _)  ()
+  lsegG-stable g e (_ ∷ _)  []       ()
+
   ----------------------------------------------------------------------
   -- 2. ONE STEP PER INSTRUCTION, its state explicit
   ----------------------------------------------------------------------
@@ -245,7 +279,7 @@ module L {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ
       old  : ∀ n → ¬ n ≡ w + 7 → e′ n ≡ e n
 
   gen-make : ∀ g w kW k frm bl st (e : Env) m {i h} → GenIn g w kW e → e (w + 5) ≡ just (cellPtr i)
-           → LocState.heapMem (Mem.loc m) (cellLoc i consHead) ≡ just h → LocState.halted (Mem.loc m) ≡ false
+           → HeadAt g (LocState.heapMem (Mem.loc m)) i h → LocState.halted (Mem.loc m) ≡ false
            → GenMade g w kW k frm bl st e m h
   gen-make g-head w kW k frm bl st e m {i} {h} gi ecl hh hm = record
     { e′ = set e (w + 7) h ; m′ = ldM m (cellPtr i) h ; runs = ld-step frm bl k st (w + 7) (w + 5) consHead i e m ecl hh hm
@@ -376,7 +410,7 @@ module L {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ
            → LocState.halted (Mem.loc m) ≡ false → AllocState.frame-slots (Mem.alloc m) ≡ fsF
            → Round frm bl st e m i h a f n
     round frm bl st e m {i} {h} {a} {f} {n} ia ih gi ea ecl ef hh hn hm al =
-      round-from frm bl st e m {i} {h} {a} {f} {n} (gen-make g wE kW c₁ frm bl st e m {i} {h} gi ecl hh hm) ia ih gi ea ecl ef hh hn hm al
+      round-from frm bl st e m {i} {h} {a} {f} {n} (gen-make g wE kW c₁ frm bl st e m {i} {h} gi ecl (head-at g hh) hm) ia ih gi ea ecl ef hh hn hm al
 
     module Loop (frm : ℕ) (bl : List (VBlock ℕ)) (st : List (Machine.Susp {FS} {ℕ} Data.Nat._≟_ ldConst fr)) (eb : VCode ℕ)
                 (bc : blockAt bl consL ≡ just (vblock (a₁ ∷ cl₁ ∷ f₁ ∷ []) consBody))

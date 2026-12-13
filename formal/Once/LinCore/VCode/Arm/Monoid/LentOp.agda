@@ -4,7 +4,9 @@
 ------------------------------------------------------------------------
 -- Once.LinCore.VCode.Arm.Monoid.LentOp — plan 0.159 T3b S6b (D768; docs/design/t3b/design.md §5,
 -- bench/cata/hand/monoid-target.md §2a): ★ THE BORROWED OP FORM'S LOOP, on the VCode machine: the read-only
--- forward loop over a list segment (D632's shape, `Arm.Monoid.Loop.LSeg`), no frees, no exit.
+-- forward loop over a list segment (D632's shape, `Arm.Monoid.Loop.LSeg`), no frees, no exit. (D798) The segment
+-- states the heads only where the operand reads them (`Loop.LSegG`): a list's for any operand, a counter's for a
+-- literal.
 --
 -- `VCode.Compile.Lower.LentOpCode`'s blocks: the head tests the list's word (nil to the nil block with the
 -- unit, a cell to the cons block); the cons block makes the operand (`genRound`: the head's load, or the
@@ -116,7 +118,7 @@ module LO {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
 
     round : ∀ frm bl st (e : Env) m {i h a n} → IntW a → IntW (gen h) → GenIn g wE kW e
           → e a₁ ≡ just a → e cl₁ ≡ just (cellPtr i)
-          → LocState.heapMem (Mem.loc m) (cellLoc i consHead) ≡ just h → LocState.heapMem (Mem.loc m) (cellLoc i cellLink) ≡ just n
+          → HeadAt g (LocState.heapMem (Mem.loc m)) i h → LocState.heapMem (Mem.loc m) (cellLoc i cellLink) ≡ just n
           → LocState.halted (Mem.loc m) ≡ false → AllocState.frame-slots (Mem.alloc m) ≡ fsF
           → Round frm bl st e m i h a n
     round frm bl st e m {i} {h} {a} {n} ia ih gi ea ecl hh hn hm al = record
@@ -155,7 +157,7 @@ module LO {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
     -- ★ the round's trace: the operand's making, the op (its residue), the link's load
     round-tr : ∀ frm bl st (e : Env) m {i h a} → in-memory? (Sig.sB s) ≡ false → IntW a → IntW (gen h) → GenIn g wE kW e
              → e a₁ ≡ just a → e cl₁ ≡ just (cellPtr i)
-             → LocState.heapMem (Mem.loc m) (cellLoc i consHead) ≡ just h
+             → HeadAt g (LocState.heapMem (Mem.loc m)) i h
              → LocState.halted (Mem.loc m) ≡ false → AllocState.frame-slots (Mem.alloc m) ≡ fsF
              → Tr roundN (vstate frm bl consBody e m st)
     round-tr frm bl st e m {i} {h} {a} nim ia ih gi ea ecl hh hm al =
@@ -188,7 +190,7 @@ module LO {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
       -- ★ THE LOOP: from a cell of the segment to the nil block, the accumulator the op over the heads' operands
       loop : ∀ hs is {i h a} (e : Env) m → IntW a → IntW (gen h) → All IntW (map gen hs) → GenIn g wE kW e
            → e a₁ ≡ just a → e cl₁ ≡ just (cellPtr i)
-           → LSeg (LocState.heapMem (Mem.loc m)) (cellPtr i) (h ∷ hs) (i ∷ is)
+           → LSegG g (LocState.heapMem (Mem.loc m)) (cellPtr i) (h ∷ hs) (i ∷ is)
            → LocState.halted (Mem.loc m) ≡ false → AllocState.frame-slots (Mem.alloc m) ≡ fsF
            → Out e m hs h a
       -- the link is nil: the nil block with the accumulator
@@ -228,13 +230,13 @@ module LO {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
                 (gset (set e₄ a₁ a′) 5 (cellPtr i′) (λ ()) (gset e₄ 4 a′ (λ ()) (Round.g-e R)))
                 (trans (set-miss (set e₄ a₁ a′) cl₁ (cellPtr i′) a₁ (ne (λ ()))) (set-hit e₄ a₁ a′))
                 (set-hit (set e₄ a₁ a′) cl₁ (cellPtr i′))
-                (lseg-stable (Kept.k-heap K₄) (h′ ∷ hs′) (i′ ∷ is′) (refl , rest′))
+                (lsegG-stable g (Kept.k-heap K₄) (h′ ∷ hs′) (i′ ∷ is′) (refl , rest′))
                 (Kept.k-hlt K₄) (trans (cong AllocState.frame-slots (Kept.k-al K₄)) al)
 
       -- ★ the loop's trace: a round, the branch, the next round (its count `loop`'s, `loopN`)
       loop-tr : ∀ hs is {i h a} (e : Env) m → in-memory? (Sig.sB s) ≡ false → IntW a → IntW (gen h) → All IntW (map gen hs) → GenIn g wE kW e
               → e a₁ ≡ just a → e cl₁ ≡ just (cellPtr i)
-              → LSeg (LocState.heapMem (Mem.loc m)) (cellPtr i) (h ∷ hs) (i ∷ is)
+              → LSegG g (LocState.heapMem (Mem.loc m)) (cellPtr i) (h ∷ hs) (i ∷ is)
               → LocState.halted (Mem.loc m) ≡ false → AllocState.frame-slots (Mem.alloc m) ≡ fsF
               → Tr (loopN hs) (vstate frm bl consBody e m st)
       loop-tr [] [] {i} {h} {a} e m nim ia ih [] gi ea ecl (_ , hh , n , hn , refl) hm al =
@@ -252,7 +254,7 @@ module LO {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
                     (gset (set e₄ a₁ a′) 5 (cellPtr i′) (λ ()) (gset e₄ 4 a′ (λ ()) (Round.g-e R)))
                     (trans (set-miss (set e₄ a₁ a′) cl₁ (cellPtr i′) a₁ (ne (λ ()))) (set-hit e₄ a₁ a′))
                     (set-hit (set e₄ a₁ a′) cl₁ (cellPtr i′))
-                    (lseg-stable (Kept.k-heap K₄) (h′ ∷ hs′) (i′ ∷ is′) (refl , rest′))
+                    (lsegG-stable g (Kept.k-heap K₄) (h′ ∷ hs′) (i′ ∷ is′) (refl , rest′))
                     (Kept.k-hlt K₄) (trans (cong AllocState.frame-slots (Kept.k-al K₄)) al)))
         where
           R  = round frm bl st e m {i} {h} {a} {n} ia ih gi ea ecl hh hn hm al
@@ -272,7 +274,7 @@ module LO {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
                        × e′ a₂ ≡ just (accOf z (map gen hs)) × Kept m m′
 
       toNil : ∀ hs is (e : Env) m {x z} → e a₀ ≡ just z → e cl₀ ≡ just x → IntW z → All IntW (map gen hs) → GenIn g wE kW e
-            → LSeg (LocState.heapMem (Mem.loc m)) x hs is
+            → LSegG g (LocState.heapMem (Mem.loc m)) x hs is
             → LocState.halted (Mem.loc m) ≡ false → AllocState.frame-slots (Mem.alloc m) ≡ fsF
             → ToNil e m z hs
       toNil [] [] e m {x} {z} ez ex iz [] gi refl hm al =
@@ -302,7 +304,7 @@ module LO {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
 
       -- ★ its trace: the head's branch, then the loop's
       toNil-tr : ∀ hs is (e : Env) m {x z} (ez : e a₀ ≡ just z) (ex : e cl₀ ≡ just x) (iz : IntW z) (ihs : All IntW (map gen hs)) (gi : GenIn g wE kW e)
-                 (sg : LSeg (LocState.heapMem (Mem.loc m)) x hs is)
+                 (sg : LSegG g (LocState.heapMem (Mem.loc m)) x hs is)
                  (hm : LocState.halted (Mem.loc m) ≡ false) (al : AllocState.frame-slots (Mem.alloc m) ≡ fsF)
                → in-memory? (Sig.sB s) ≡ false
                → Tr (proj₁ (toNil hs is e m ez ex iz ihs gi sg hm al)) (vstate frm bl headBody e m st)

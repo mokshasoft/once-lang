@@ -34,7 +34,7 @@ open import Once.LinCore.Core.Syntax fmt
 open import Once.SourcePath using (SrcPath)
 open import Once.LinCore.CoreOpt.Normalise fmt using (sv-lit; sv-op; envOf)
 open import Once.LinCore.CoreOpt.Recognise.Entry using (Gen)
-open import Once.LinCore.CoreOpt.Recognise.MonoidInversion fmt using (LIST; GenAt; at-head; at-lit; opArg; MonoidAlg; module MonoidAlg)
+open import Once.LinCore.CoreOpt.Recognise.MonoidInversion fmt using (LIST; NAT; GenAt; at-head; at-lit; opArg; MonoidAlg; module MonoidAlg)
 open import Once.LinCore.CoreOpt.NormaliseSound fmt ans bw using (Asg; Mt; m-unit; m-pair; m-inl; m-inr; m-var; m-lit; Out; normal-sound; nio-++)
 open import Once.LinCore.Core.Values fmt bw using (MV; mone; mpair; minl; minr; mbase; mmu; Trace)
 open import Once.LinCore.Events.Semantics fmt ans bw using (Run; gives; go-on; fm-gives; er; ios; ios-late; late;
@@ -50,6 +50,11 @@ open import Once.LinCore.Events.Spends fmt ans bw using (rounds)
 elems : ∀ {b} → MV (μt (LIST b)) → List ⟦ b ⟧b
 elems (mmu i (minl x))                      = []
 elems (mmu i (minr (mpair (mbase h) tl)))   = h ∷ elems tl
+
+-- ★ (D798) a counter as the list of its operands: the literal `k` once per successor
+nels : ℤ → MV (μt NAT) → List ⟦ int ⟧b
+nels k (mmu i (minl mone)) = []
+nels k (mmu i (minr t))    = lit {int} k ∷ nels k t
 
 -- an element's operand: itself, or the literal
 genV : ∀ {g b} → GenAt g b → ⟦ b ⟧b → ⟦ int ⟧b

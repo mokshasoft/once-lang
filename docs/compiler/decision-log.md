@@ -30783,3 +30783,45 @@ with a digit, so no emitted symbol changes.
   their conformance is. `CertifiedBuild.correctness` is that family.
 - **Emitted code:** changes. Every external call's room check asks `call-words + needs` (x86: 1 + the stub's words,
   riscv64: the stub's words) instead of 64. For approval at the master merge.
+
+### D798 — Plan 0.159 T5 (migration): a counter's lent fold by a monoid is the list's forward loop without a head (2026-12-13)
+
+- **Why.** `fold-long-nat` aborts on every arch (T5 step 3's list). Its fold `cata (case zeroI inc)` over the
+  counter layer `K Unit + Id` is lent, and the recogniser reads list layers only, so its block is the general
+  code, one call per node, and 200000 nodes exhaust the stack. A counter is the list of `Unit`, and its fold by a
+  monoid op over a literal is the list's count.
+- **The form read.** `Recognise.Monoid.natFold?`: the op form (`mfold c (g-lit k) s hf`) over `NAT = Kone ⊕f Idf`
+  into an `Int`, its operand a literal (`litOnly`: a counter has no head). The reader is the list's op reader at
+  the counter's cons layer `sv-inr (sv-var 1)`, with the folded tail still `v1`, so `consOf`, `constOf` and the
+  table are shared. `MonoidInversion.NatAlg`/`NatInv`/`natFold-inv` say what a reading is. **Lent only, for now.**
+  `Verdict.LentV` gains `is-nat` (`lentRead` reads a counter by `natFold?`), and `LentInv` gains `lent-nat`. The
+  owned reading (`monoidFold?`) is unchanged. Its arm frees the cells, and its proofs (the cells, the chain free)
+  are the next step.
+- **The code.** No new code shape. A counter's cell is `lay-null` with the payload's one word, its link at
+  `free-link` (D621/D633) where a list cell keeps its link, and the arm with a literal operand never loads a head
+  (`genRound (g-lit _)`). So a counter's block is the list arm's `VFun`: `lentFoldFun j wE (mfold c (g-lit k) s hf)`.
+  Measured (x86-64, `fold-long-nat`): the loop is `addq %rbp,%rdx; movq 0(%rbx),%rbx; testq; jne`, 4 instructions
+  per element, as `bench/cata/hand/list-count.s`'s `cntB` (`incq; movq; testq; jnz`). `fold-long-nat` exits 64
+  on all three arches, and the exit tests pass 224/224 on x86-64, x86-32 and riscv64 (before: 222/2, 224/0,
+  222/2), and seL4 passes ×3. **Emitted code:** changes for lent counter folds by a monoid only (the general code
+  becomes the loop). Freeze vs D797: 24 of 4536 builds differ per arch, all smaller (instructions and text −0.1%
+  on each arch), with no exit code changes. For approval at the master merge.
+- **The proofs, data once.**
+  1. **The loop's segment states what the operand reads** (`Arm.Monoid.Loop`): `HeadAt g` is the head's word for
+     `g-head` and nothing for a literal. `LSegG g` is each cell's link plus `HeadAt g`. `lseg-g : LSeg ⇒ LSegG g`
+     and `head-at` weaken a list's facts. `gen-make`/`gen-tr` take `HeadAt g`, and the lent loop (`LentOp`,
+     `LentOpCall`'s `fnRun`/`callRun`) runs over `LSegG g`. The owned loop is unchanged up to `head-at`.
+  2. **The image side** (`LentOpForm`): `LOOut`/`LentOpPath` at any layer, over the elements `FoldR` reads
+     (`xs`). A list's are its heads (`elems`). A counter is the list of its operands, the literal once per
+     successor (`ImageRun.nels`), and its fold runs to that list's `FoldR` (`lentNatRun`). `lentPath` is the path
+     of any such run.
+  3. **The value side** (`Segment.vv-nseg`): a counter's words head an `LSegG (g-lit k)` through its successor
+     cells (`nids`), its operand sources the words of `nels k v`.
+  4. **The call and the step**, each a core over what it reads plus two instances. `Sim.Step.LentOpCall.lent-call`
+     is over `Chain`: the first word heading a segment, the operands' `Int` facts, the operands the fold's
+     elements (`srcs-int`/`srcs-lit` for any element list). Its instances are `lent-op-call` (list) and
+     `lent-nat-call` (counter). `Arm.Monoid.StepLentOp.lent-step` is over the image path and the call; its
+     instances are `lent-op-step` and `lent-nat-step`.
+  5. **The dispatch.** `SumKey` gains `ln`, `FoldCall` gains `land-lnat`, and `Owed.Function`, `Refers`
+     (`AddInUniverse.lent-nat-op` over `nf-opAt`: the op lemma at any input) and `BlockFunction` gain the counter's
+     case. The callee's shape is the list's `VFun` (`lop-callee′`).

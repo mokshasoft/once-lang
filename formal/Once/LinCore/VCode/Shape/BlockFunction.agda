@@ -37,8 +37,8 @@ import Data.List.Properties
 import Data.Nat.Properties
 open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; trans; cong; cong₂)
 open import Once.CCC.Machine.SMCore using (AbstractInstr; RegOps)
-open import Once.LinCore.Core.FlatTypes using (Lit)
-open import Once.LinCore.Core.Syntax fmt using (Defs; Tm; LF∙; μt; Sig; One; _⊗t_; shapeF; lentOn)
+open import Once.LinCore.Core.FlatTypes using (Lit; int)
+open import Once.LinCore.Core.Syntax fmt using (Defs; Tm; LF∙; μt; Sig; One; _⊗t_; shapeF; lentOn; Bt)
 open import Once.LinCore.Core.Values fmt bw using (wsz)
 open import Once.LinCore.Image.Machine fmt bw
 open import Once.SourcePath using (SrcPath)
@@ -49,9 +49,9 @@ open import Once.LinCore.CoreOpt.Rewrite fmt using (isAdd)
 open import Once.LinCore.CoreOpt.Recognise.Entry using (Gen; g-head; g-lit)
 open import Once.LinCore.CoreOpt.Recognise.Monoid fmt using (monoidFold?; mfold; mcase)
 open import Once.LinCore.VCode.Check.Soundness fmt using (retF)
-open import Once.LinCore.CoreOpt.Recognise.MonoidInversion fmt using (monoidFold-inv; MonoidInv; monoid-inv; monoid-case; module MonoidAlg)
+open import Once.LinCore.CoreOpt.Recognise.MonoidInversion fmt using (monoidFold-inv; MonoidInv; monoid-inv; monoid-case; module MonoidAlg; module NatAlg)
 open import Once.LinCore.CoreOpt.Recognise.Verdict fmt using (lentRead)
-open import Once.LinCore.CoreOpt.Recognise.LentInversion fmt using (LentInv; lent-case; lent-op; lentRead-inv)
+open import Once.LinCore.CoreOpt.Recognise.LentInversion fmt using (LentInv; lent-case; lent-op; lent-nat; lentRead-inv)
 import Once.LinCore.VCode.Check.FromShape
 import Once.LinCore.VCode.Check.LivenessConverges
 import Once.LinCore.VCode.Arm.Monoid.Shape
@@ -191,10 +191,9 @@ module BFv (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , 
       ret1 true  false = refl
       ret1 true  true  = refl
 
-  -- (S6b) the lent op form's: the lent pair's words, an `Int` out, one word
-  lop-callee : ∀ {Γ′} (ds′ : Defs Γ′) F {E A} (alg : Tm Γ′ (LF∙ F (μt F) ⊗t E) (LF∙ (shapeF F) A) A) j c g s hf → LentInv ds′ F alg (mfold c g s hf)
-             → CalleeF (bsig (just (μt F ⊗t E)) One A) (lentFoldFun j (wsz E) (mfold c g s hf))
-  lop-callee ds′ F {E} alg j c g s hf (lent-op _ _) =
+  -- (the callee shape depends on the block function alone)
+  lop-callee′ : ∀ {F} E j c g s hf → CalleeF (bsig (just (μt F ⊗t E)) One (Bt int)) (lentFoldFun j (wsz E) (mfold c g s hf))
+  lop-callee′ E j c g s hf =
     trans (cong suc (Data.List.Properties.length-upTo (wsz E))) (sym (Data.Nat.Properties.+-identityʳ (suc (wsz E))))
     , ret1 c g hf
     where
@@ -205,6 +204,12 @@ module BFv (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , 
       ret1 (+_ (suc n)) (g-lit _) hf = refl
       ret1 -[1+ n ]     g-head    hf = refl
       ret1 -[1+ n ]     (g-lit _) hf = refl
+
+  -- (S6b) the lent op form's: the lent pair's words, an `Int` out, one word
+  lop-callee : ∀ {Γ′} (ds′ : Defs Γ′) F {E A} (alg : Tm Γ′ (LF∙ F (μt F) ⊗t E) (LF∙ (shapeF F) A) A) j c g s hf → LentInv ds′ F alg (mfold c g s hf)
+             → CalleeF (bsig (just (μt F ⊗t E)) One A) (lentFoldFun j (wsz E) (mfold c g s hf))
+  lop-callee ds′ F {E} alg j c g s hf (lent-op _ _) = lop-callee′ {F} E j c g s hf
+  lop-callee ds′ F {E} alg j c g s hf (lent-nat _ _) = lop-callee′ {F} E j c g s hf
 
   calleeF-eq : ∀ σ {g h : VFun ℕ} → g ≡ h → CalleeF σ h → CalleeF σ g
   calleeF-eq σ refl x = x
@@ -275,6 +280,7 @@ module BFv (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , 
         module At = SO.At j (wsz E) s
         addS : ∀ {F′ A′} {alg′ : Tm Γ′ (LF∙ F′ (μt F′) ⊗t E) (LF∙ (shapeF F′) A′) A′} → LentInv ds′ F′ alg′ (mfold c g s hf) → isAdd s ≡ true
         addS (lent-op _ sa) = MonoidAlg.addS sa
+        addS (lent-nat _ na) = NatAlg.addS na
 
     -- ★ what the image code owes, per key
     LowSh : Set

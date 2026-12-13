@@ -205,7 +205,33 @@ caseM : Maybe (Bool × Bool) → Maybe MonoidFold
 caseM nothing        = nothing
 caseM (just (c , z)) = just (mcase c z)
 
--- ★ the recogniser: the op form (a list of words), else the case form (a list of `Unit + Unit`)
+------------------------------------------------------------------------
+-- 2c. ★ THE COUNTER (D798): a counter's layer `1 + X` folded into an `Int` by the op form with a literal
+-- operand. A counter is the list of `Unit`: no head, so the operand is a literal (`litOnly`). Its cons
+-- layer is the folded tail alone, named `v1` as the list's, so `consOf` and the table are the list's.
+------------------------------------------------------------------------
+
+-- the counter's layer
+isNat : LF → Bool
+isNat (Kone ⊕f Idf) = true
+{-# CATCHALL #-}
+isNat _ = false
+
+-- the counter's cons layer: the folded tail (`v1`)
+natNF : ∀ {Γ E A} (ds : Defs Γ) (F : LF) → Tm Γ E (LF∙ F A) A → Maybe SV
+natNF {E = E} ds F alg = normal ds alg (envOf E) (sv-inr (sv-var 1))
+
+-- the table's op of a literal and the tail (a counter has no head to read)
+litOnly : Sig × Gen × Bool → Maybe (Sig × Gen × Bool)
+litOnly (s , g-head  , h) = nothing
+litOnly (s , g-lit k , h) = whenB (isAdd s) (just (s , g-lit k , h))
+
+-- ★ the counter's reader
+natFold? : ∀ {Γ E A} (ds : Defs Γ) (F : LF) → Tm Γ E (LF∙ F A) A → Maybe MonoidFold
+natFold? {A = A} ds F alg = whenB (isNat F ∧ isInt A) (m2 mk (constOf (nilNF ds F alg)) (consOf (natNF ds F alg) >>= litOnly))
+
+-- ★ the recogniser: the op form (a list of words), else the case form (a list of `Unit + Unit`). (D798: a
+-- counter's fold is read by `natFold?`, lent through `Recognise.Verdict.lentRead`; owned next.)
 monoidFold? : ∀ {Γ E A} (ds : Defs Γ) (F : LF) → Tm Γ E (LF∙ F A) A → Maybe MonoidFold
 monoidFold? ds F alg = opFold? ds F alg <∣> caseM (caseFold? ds F alg)
 

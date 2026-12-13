@@ -112,7 +112,7 @@ module T {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ
 
   -- the operand's making: the head's load, fused into the op after it, reads the cell's word; or nothing
   gen-tr : ∀ g w kW s as rs k frm bl st (e : Env) m {i h} → GenIn g w kW e → e (w + 5) ≡ just (cellPtr i)
-         → LocState.heapMem (Mem.loc m) (cellLoc i consHead) ≡ just h → LocState.halted (Mem.loc m) ≡ false
+         → HeadAt g (LocState.heapMem (Mem.loc m)) i h → LocState.halted (Mem.loc m) ≡ false
          → Tr (genSteps g) (vstate frm bl (genRound w g (vop s as rs ⨾ k)) e m st)
   gen-tr g-head w kW s as rs k frm bl st e m {i} gi ecl hh hm = tr-1 (λ _ {_} ex → load-ok e m (w + 5) i consHead ecl hh ex)
   gen-tr (g-lit _) w kW s as rs k frm bl st e m gi ecl hh hm = tr-0
@@ -131,11 +131,11 @@ module T {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ
              → LocState.halted (Mem.loc m) ≡ false → AllocState.frame-slots (Mem.alloc m) ≡ fsF
              → Tr roundN (vstate frm bl consBody e m st)
     round-tr frm bl st e m {i} {h} {a} ia ih gi ea ecl hh hm al =
-      tr-then (genSteps g) (vstate frm bl consBody e m st) (vstate frm bl c₁ e₁ m₁ st) (GenMade.runs M) (gen-tr g wE kW s (argsOf hFirst h₁ a₁) (r₁ ∷ []) c₂ frm bl st e m {i} {h} gi ecl hh hm)
+      tr-then (genSteps g) (vstate frm bl consBody e m st) (vstate frm bl c₁ e₁ m₁ st) (GenMade.runs M) (gen-tr g wE kW s (argsOf hFirst h₁ a₁) (r₁ ∷ []) c₂ frm bl st e m {i} {h} gi ecl (head-at g hh) hm)
         (tr-at (vstate frm bl c₁ e₁ m₁ st) (vstate frm bl c₂ e₂ m₂ st) (op-step frm bl c₂ st s (argsOf hFirst h₁ a₁) r₁ ws e₁ m₁ gs h₁m X) (λ _ {_} g′ → op-res s (argsOf hFirst h₁ a₁) e₁ m₁ nim gs X g′)
           (tr-straight (vmov p₁ cl₁ ∷ vld n₁ cl₁ cellLink ∷ []) brtC (vstate frm bl c₂ e₂ m₂ st) refl (tt , tt , tt)))
       where
-        M  = gen-make g wE kW c₁ frm bl st e m {i} {h} gi ecl hh hm
+        M  = gen-make g wE kW c₁ frm bl st e m {i} {h} gi ecl (head-at g hh) hm
         ws = argsOf hFirst (gen h) a
         e₁ = GenMade.e′ M
         m₁ = GenMade.m′ M

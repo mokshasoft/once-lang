@@ -11,7 +11,7 @@
 -- prints it, so the report is the codegen's own choice, not a second recogniser beside it.
 --
 -- An owned fold's verdict is the monoid recogniser's (S5: `CoreOpt.Recognise.Monoid.monoidFold?`,
--- its reason `monoidWhy`); a lent fold's is `lentRead`'s (S6b: a list of `Unit + Unit` or of a base read
+-- its reason `monoidWhy`); a lent fold's is `lentRead`'s (S6b: a list of `Unit + Unit` or of a base, or (D798) a counter, read
 -- as the owned one; otherwise `general`, reason `lent-no-arm`). No arch argument: the verdict, and so the report, is
 -- the same on every arch (§4.2).
 ------------------------------------------------------------------------
@@ -34,7 +34,7 @@ open import Once.Arith.Machine.IR using (MArithIR; alit; aflit; ainput; aadd; as
 open import Once.Arith.Type using (NumType; NInt; NFloat)
 open import Once.LinCore.Core.Syntax fmt
 open import Once.LinCore.CoreOpt.Recognise.Entry using (Gen; g-head; g-lit)
-open import Once.LinCore.CoreOpt.Recognise.Monoid fmt using (MonoidFold; mfold; mcase; monoidFold?; monoidWhy; Reason; not-word-list; result-not-head;
+open import Once.LinCore.CoreOpt.Recognise.Monoid fmt using (MonoidFold; mfold; mcase; monoidFold?; natFold?; monoidWhy; Reason; not-word-list; result-not-head;
   alg-unreadable; nil-not-constant; tail-unused; tail-twice; not-op; op-not-monoid; case-not-arm; lent-no-arm)
 
 ------------------------------------------------------------------------
@@ -58,16 +58,19 @@ monoidVerdict nothing  why = general why
 data LentV : LF → Set where
   is-blist : LentV (Kone ⊕f ((Kone ⊕f Kone) ⊗f Idf))
   is-list  : ∀ b → LentV (Kone ⊕f (Kb b ⊗f Idf))
+  is-nat   : LentV (Kone ⊕f Idf)                      -- (D798) a counter
 
 lent? : (F : LF) → Maybe (LentV F)
 lent? (Kone ⊕f ((Kone ⊕f Kone) ⊗f Idf)) = just is-blist
 lent? (Kone ⊕f (Kb b ⊗f Idf))           = just (is-list b)
+lent? (Kone ⊕f Idf)                     = just is-nat
 {-# CATCHALL #-}
 lent? _ = nothing
 
 lentVia : ∀ {Γ E A} (ds : Defs Γ) {F} → Maybe (LentV F) → Tm Γ E (LF∙ (shapeF F) A) A → Maybe MonoidFold
 lentVia ds (just is-blist)     alg = monoidFold? ds (Kone ⊕f ((Kone ⊕f Kone) ⊗f Idf)) alg
 lentVia ds (just (is-list b))  alg = monoidFold? ds (Kone ⊕f (Kb b ⊗f Idf)) alg
+lentVia ds (just is-nat)       alg = natFold? ds (Kone ⊕f Idf) alg
 lentVia ds nothing             alg = nothing
 
 lentRead : ∀ {Γ E A} (ds : Defs Γ) (F : LF) → Tm Γ E (LF∙ (shapeF F) A) A → Maybe MonoidFold

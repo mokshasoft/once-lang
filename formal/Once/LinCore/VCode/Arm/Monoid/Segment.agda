@@ -21,7 +21,7 @@ open import Relation.Nullary.Negation.Core using (¬_)
 open import Data.Bool.Base using (false)
 open import Once.Spec.Numerics using (TargetNum)
 open import Once.IR.Semantics.Trace using (FFIAnswers)
-open import Once.LinCore.Core.FlatTypes using (Base; ⟦_⟧b; Lit)
+open import Once.LinCore.Core.FlatTypes using (Base; ⟦_⟧b; Lit; int)
 open import Once.CCC.FrameSemantics using (FrameSemantics)
 open import Once.CCC.Machine.SMCore
 open import Data.List.Membership.Propositional using (_∈_)
@@ -48,7 +48,10 @@ open import Data.List.Relation.Unary.Any using (here; there)
 import Data.List.Relation.Unary.All
 open import Data.Nat.Properties using (≤-trans; ≤-reflexive; m≤m+n; m≤n+m)
 open import Data.Empty using (⊥)
+open import Data.Unit.Base using (tt)
 open import Relation.Binary.PropositionalEquality using (sym)
+open import Once.LinCore.CoreOpt.Recognise.Entry using (g-lit)
+open import Once.LinCore.VCode.Arm.Monoid.ImageRun fmt ans bw using (nels)
 
 -- the core's list type (D621: `lay-null`)
 IL : Base → LTy
@@ -59,11 +62,19 @@ ids : ∀ {b} → MV (IL b) → List Id
 ids (mmu i (minl mone))                 = []
 ids (mmu i (minr (mpair (mbase h) t)))  = i ∷ ids t
 
+-- (D798) the core's counter type, and its successor nodes, first to last
+NV : LTy
+NV = μt (Kone ⊕f Idf)
+
+nids : MV NV → List Id
+nids (mmu i (minl mone)) = []
+nids (mmu i (minr t))    = i ∷ nids t
+
 module S {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S) ∈ Univ.cts U) (wordOf : ∀ {b} → ⟦ b ⟧b → StoredValue FS)
          (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → ℕ) (P : List (VFun ℕ)) where
   open Rel {FS} U wordOf using (W; At; cellPtr)
   open VRelW {FS} U wordOf
-  open L {FS} U ncty wordOf ldConst fr P using (LSeg; Cells; serials; Freed; module Freed)
+  open L {FS} U ncty wordOf ldConst fr P using (LSeg; LSegG; Cells; serials; Freed; module Freed)
   open Once.LinCore.VCode.Sim.FreeKeepsWords.F fmt ans bw {FS} U wordOf using (Frm)
   open Step {FS} {ℕ} Data.Nat._≟_ ldConst using (Mem; module Mem)
 
@@ -82,6 +93,20 @@ module S {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ
       go : ∀ {wt} → Σ W (λ x → wt ≡ x ∷ [] × LSeg rd x (heads _) (Data.List.map (place θ) (ids _))) → At rd (place θ i) 0 (ordW (wordOf h ∷ wt))
          → Σ W λ x → cellPtr (place θ i) ∷ [] ≡ x ∷ [] × LSeg rd x (wordOf h ∷ heads _) (place θ i ∷ Data.List.map (place θ) (ids _))
       go (x′ , refl , ls) (rl , rh , _) = cellPtr (place θ i) , refl , refl , rh , x′ , rl , ls
+
+  -- ★ (D798) A COUNTER'S WORDS: one word, heading the segment of its operands' words through its successor
+  -- cells, as a literal operand reads it (`LSegG (g-lit k)`: the links; a counter cell has no head)
+  vv-nseg : ∀ {θ rd al k} {v : MV NV} {ws} → VV (θ , rd , al) v ws
+          → Σ W λ x → ws ≡ x ∷ [] × LSegG (g-lit k) rd x (Data.List.map (wordOf {int}) (nels k v)) (Data.List.map (place θ) (nids v))
+  vv-nseg (vmuC () _ _ _)
+  vv-nseg (vnil _) = _ , refl , refl
+  vv-nseg {θ} {rd} {k = k} (vcons {i = i} pt at _) = go (vv-nseg pt) at
+    where
+      go : ∀ {wt} → Σ W (λ x → wt ≡ x ∷ [] × LSegG (g-lit k) rd x (Data.List.map (wordOf {int}) (nels k _)) (Data.List.map (place θ) (nids _)))
+         → At rd (place θ i) 0 (ordW wt)
+         → Σ W λ x → cellPtr (place θ i) ∷ [] ≡ x ∷ []
+             × LSegG (g-lit k) rd x (wordOf {int} (lit {int} k) ∷ Data.List.map (wordOf {int}) (nels k _)) (place θ i ∷ Data.List.map (place θ) (nids _))
+      go (x′ , refl , ls) (rl , _) = cellPtr (place θ i) , refl , refl , tt , x′ , rl , ls
 
   -- ★ D690: a list's cons cells are live blocks of the cons width (the null nil has none)
   vv-live : ∀ {θ rd al b} {v : MV (IL b)} {ws} → VV (θ , rd , al) v ws
