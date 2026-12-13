@@ -82,7 +82,7 @@ module _ {Reg : Set} {M : Machine Reg} {κ : Convention Reg} {tn : TargetNum} wh
     left s Once.Spec.ABI.Call.exhausts     = nothing
 
     called : Maybe Callee → Machine.State M → Maybe (Machine.State M)
-    called (just c) s = left s (c s)
+    called (just c) s = left s (Once.Spec.ABI.Call.Callee.run c s)
     called nothing  s = just (halt s)
 
     call-by : ImplCallees M κ tn → List SigOpEvent → String → Machine.State M → Maybe (Machine.State M)

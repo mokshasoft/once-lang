@@ -53,7 +53,6 @@ module Once.Adequacy.ArchCorrectness.FlatCore.ExternalOwed
   (out-is  : ∀ s → xreg s (RegRoles.out-reg roles) ≡ Machine.reg M s (Convention.ret κ))
   (sp-is   : ∀ s → xreg s (RegRoles.sp-reg roles) ≡ Machine.reg M s (Convention.sp κ))
   (saved   : Once.Adequacy.ArchCorrectness.FlatCore.ExternalMove.Saved M κ roles xreg (FrameSemantics.fs-sclob FS))
-  (window  : Convention.stack-words κ ≡ callee-window-words)
   (align   : suc (FrameSemantics.frame-align FS) ≡ Convention.sp-align-words κ)
   (limit   : ℕ)
   (owned   : ∀ {a} → a ≤ limit → Machine.Owned M a)
@@ -120,7 +119,7 @@ private
     using (external-returned)
   module J = EJ o FS M κ tn roles xreg word-eq xhalted heap-base link-claim xpc Program compile-trace find-label blk-off blk-len exec modulus out-is
     using (Owed; joint)
-  module X = EX o FS M κ tn roles xreg word-eq xhalted heap-base sp-is saved window align limit owned below
+  module X = EX o FS M κ tn roles xreg word-eq xhalted heap-base sp-is saved align limit owned below
     using (module Caller)
   module AAo = AA FS M κ tn roles xreg word-eq xhalted heap-base using (argument-asked; argument-read)
   module RLo = RL o FS word-bytes word-eq using (RunLow; sigop-gated; sigop-decodes)
@@ -220,12 +219,12 @@ module _ {hv : HeapView} {prog fs} {s s₁ : State} {X} {b : BTy} (si : SigOpInf
     ; callee  = callee
     ; found   = found
     ; tracked = tracked
-    ; asks    = C.asks (AAo.argument-asked (CCC.CompiledCorr.dataCorr cc) C.in-ok (Moved.mo-arg mv) (Moved.mo-mem mv) (baseA si) C.arg-range (proj₂ D))
+    ; asks    = C.asks fits (AAo.argument-asked (CCC.CompiledCorr.dataCorr cc) C.in-ok (Moved.mo-arg mv) (Moved.mo-mem mv) (baseA si) C.arg-range (proj₂ D))
     ; top     = C.top
     ; corr    = cc
     ; frames  = C.frames
     ; no-link = C.no-link
-    ; kept    = C.kept
+    ; kept    = C.kept fits
     ; next    = next
     ; goes    = λ p → trans gated (runs p)
     ; scalar  = λ p yp r l → word-of b (meaning p) (exec-sigop-output si (floc fs)) (scalar p yp) r l

@@ -75,6 +75,7 @@ import Once.Memory.RuntimeContract
 import Once.CCC.Target.X86-32.RuntimeParams
 import Once.Adequacy.ArchCorrectness.FlatCore.ExternalDeclared
 import Once.Adequacy.ArchCorrectness.FlatCore.ExternalEvent
+import Once.Target.ABI.Window
 open import Once.CCC.FrameSemantics using (fs-numerics)
 open import Once.Target.Arch using (x86-32; arch-numerics)
 module Once.Adequacy.ArchCorrectness.X86-32.ConcFlatSim (o : CanonicalName)
@@ -695,12 +696,14 @@ x86-32-stuck-steps = record
 -- one, and the abstract machine's answer is what it is declared to give
 -- (`ExternalDeclared`, from `Implements`). The caller's half: `ExternalCaller`.
 private
-  module I = Once.Adequacy.CPU.Implements.Implements implements using (well-formed; meaning; distinct; words; at-meaning; conforms)
+  module I = Once.Adequacy.CPU.Implements.Implements implements using (well-formed; meaning; distinct; words; at-meaning; conforms; within)
   module Decl32 = Once.Adequacy.ArchCorrectness.FlatCore.ExternalDeclared FS machine fastcall-i386 (arch-numerics x86-32) num-eq
     (ImplCallees.signature callees) I.well-formed I.meaning I.distinct I.words I.at-meaning (ImplCallees.callees callees) I.conforms
+    _ I.within (Once.Target.ABI.Window.reserved x86-32)
     using (Declared; declared; declared-meant)
   module Event = Once.Adequacy.ArchCorrectness.FlatCore.ExternalEvent FS machine fastcall-i386 (arch-numerics x86-32) num-eq
     (ImplCallees.signature callees) I.well-formed I.meaning I.distinct I.words I.at-meaning (ImplCallees.callees callees) I.conforms
+    _ I.within (Once.Target.ABI.Window.reserved x86-32)
     using (declared-event)
 
 private

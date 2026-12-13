@@ -83,7 +83,7 @@ record Convention (Reg : Set) : Set where
     arg dst ret    : Reg      -- the argument; the answer's destination; the answer
     sp             : Reg      -- the stack pointer
     others         : List Reg -- the callee-saved registers besides sp
-    stack-words    : ℕ        -- the callee's window, in words, below the pre-call sp
+    call-words     : ℕ        -- the words the call instruction itself writes below the pre-call sp
     sp-align-words : ℕ        -- sp at the call is a multiple of this many words
 
   -- what the callee keeps: sp first
@@ -153,8 +153,10 @@ module Call {Reg : Set} (M : Machine Reg) (κ : Convention Reg) (tn : TargetNum)
   _∈ʷ_ : Carrier → Window → Set
   x ∈ʷ (base , n) = base ≤ x × x < base + n * word-bytes
 
-  stack-window : State → Window
-  stack-window s = (reg s sp ∸ stack-words * word-bytes , stack-words)
+  -- the window of a callee that uses n words of stack: below the pre-call sp, after
+  -- what the call instruction writes (the window is the callee's, not the convention's)
+  stack-window : ℕ → State → Window
+  stack-window n s = (reg s sp ∸ (call-words + n) * word-bytes , call-words + n)
 
   arg-window : BTy → State → Window
   arg-window a s = (reg s arg , inMemory (place a) (words a))
@@ -162,25 +164,25 @@ module Call {Reg : Set} (M : Machine Reg) (κ : Convention Reg) (tn : TargetNum)
   dst-window : BTy → State → Window
   dst-window b s = (reg s dst , inMemory (place b) (words b))
 
-  -- THE PRECONDITION, at the call: argument type a, answer type b
-  record Asks (a b : BTy) (s : State) (v : ⟦ a ⟧ᵇ) : Set where
+  -- THE PRECONDITION, at the call: argument type a, answer type b, a callee using n words of stack
+  record Asks (a b : BTy) (n : ℕ) (s : State) (v : ⟦ a ⟧ᵇ) : Set where
     field
       argument    : s ⊩ᵃ a ∋ v
       sp-aligned  : Σ[ k ∈ ℕ ] reg s sp ≡ k * (sp-align-words * word-bytes)
       arg-aligned : ∀ {x} → x ∈ʷ arg-window a s → Aligned (reg s arg)
       dst-aligned : ∀ {x} → x ∈ʷ dst-window b s → Aligned (reg s dst)
-      stack-own   : ∀ {x} → x ∈ʷ stack-window s → Owned x
+      stack-own   : ∀ {x} → x ∈ʷ stack-window n s → Owned x
       arg-own     : ∀ {x} → x ∈ʷ arg-window a s → Owned x
       dst-own     : ∀ {x} → x ∈ʷ dst-window b s → Owned x
-      arg-apart   : ∀ {x} → x ∈ʷ arg-window a s → ¬ (x ∈ʷ stack-window s)
-      dst-apart   : ∀ {x} → x ∈ʷ dst-window b s → ¬ (x ∈ʷ arg-window a s) × ¬ (x ∈ʷ stack-window s)
+      arg-apart   : ∀ {x} → x ∈ʷ arg-window a s → ¬ (x ∈ʷ stack-window n s)
+      dst-apart   : ∀ {x} → x ∈ʷ dst-window b s → ¬ (x ∈ʷ arg-window a s) × ¬ (x ∈ʷ stack-window n s)
 
-  -- THE FRAME: what the callee keeps
-  record Frame (b : BTy) (s s' : State) : Set where
+  -- THE FRAME: what a callee using n words of stack keeps
+  record Frame (b : BTy) (n : ℕ) (s s' : State) : Set where
     field
       resumes : Resumes s s'
       regs    : ∀ r → r ∈ preserved → reg s' r ≡ reg s r
-      memory  : ∀ x → Aligned x → Owned x → ¬ (x ∈ʷ stack-window s) → ¬ (x ∈ʷ dst-window b s)
+      memory  : ∀ x → Aligned x → Owned x → ¬ (x ∈ʷ stack-window n s) → ¬ (x ∈ʷ dst-window b s)
               → load s' x ≡ load s x
 
   -- A CALLEE, from the call: it returns, or the run ends (no answer exists),
@@ -190,21 +192,26 @@ module Call {Reg : Set} (M : Machine Reg) (κ : Convention Reg) (tn : TargetNum)
     halts    : Outcome
     exhausts : Outcome
 
-  Callee : Set
-  Callee = State → Outcome
+  -- A CALLEE: its code, from the call, and the words of stack it uses below what
+  -- the call writes (its window: every declaration's own, D776)
+  record Callee : Set where
+    constructor callee
+    field
+      stack : ℕ
+      run   : State → Outcome
 
   -- THE POSTCONDITION, for the meaning f at the call s
-  data Post (b : BTy) (s : State) (f : NotEmpty b → ⟦ b ⟧ᵇ) : Outcome → Set where
+  data Post (b : BTy) (n : ℕ) (s : State) (f : NotEmpty b → ⟦ b ⟧ᵇ) : Outcome → Set where
     -- at the inhabitant the trace asks the world at (`Observation.after`): a sum
     -- type may have two, and an answer may differ between them
-    answered : ∀ {s'} (p : NotEmpty b) → notEmpty? b ≡ yes p → s ⨾ s' ⊩ʳ b ∋ readAt tn b (f p) → Frame b s s'
-             → Post b s f (returns s')
-    no-answer : ¬ NotEmpty b → Post b s f halts
-    ran-out   : Post b s f exhausts
+    answered : ∀ {s'} (p : NotEmpty b) → notEmpty? b ≡ yes p → s ⨾ s' ⊩ʳ b ∋ readAt tn b (f p) → Frame b n s s'
+             → Post b n s f (returns s')
+    no-answer : ¬ NotEmpty b → Post b n s f halts
+    ran-out   : Post b n s f exhausts
 
   -- THE CALLEE MEETS f: from every state that asks, the outcome is allowed
   Tracks : (a b : BTy) → (⟦ a ⟧ᵇ → NotEmpty b → ⟦ b ⟧ᵇ) → Callee → Set
-  Tracks a b f c = ∀ s v → Asks a b s v → Post b s (f v) (c s)
+  Tracks a b f c = ∀ s v → Asks a b (Callee.stack c) s v → Post b (Callee.stack c) s (f v) (Callee.run c s)
 
   -- THE OBSERVATION of an argument (D383): the machine reads it at the call;
   -- the callee does not choose it

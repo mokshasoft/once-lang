@@ -30709,3 +30709,24 @@ with a digit, so no emitted symbol changes.
   call (D785: no callee saves for now), not the register set; the trees' is their recursion (T4d). The next lever
   measured: live-range splitting (a slot only around a call; 641 of the 1144 per-element accesses are not next to
   a call, `bench/cata/tools/slotkind-d792.txt`).
+
+### D795 — Plan 0.111 W1: the callee's stack window is the callee's (a `Spec.ABI` change, for approval at the master merge; proofs only, no emitted code changes) (2026-12-13)
+
+- **The Spec.** `Call.Callee` is a record `{ stack : ℕ ; run : State → Outcome }` (the field is `stack`, not the
+  plan's `words`: `Spec.ABI.Layout` has a `words`). `stack-window n s`, `Asks a b n`, `Frame b n`, `Post b n` take
+  the callee's words; `Tracks a b f c` reads `Callee.stack c`. `Convention.stack-words` (64 everywhere) is gone;
+  `Convention.call-words` is what the call instruction writes below `sp` (x86-64 and x86-32 1, the return address;
+  riscv64 0, the link is `ra`), so a callee's window is `call-words + stack`.
+- **The premise.** `Spec.ABI.Conform.Within cs needs`: every declaration's callee keeps within `needs` of its
+  name — declared data (D061), the author's premise as `Conforms` is. `SpecApex.Implementation` and
+  `CPU.Implements` carry it at `Target.ABI.Window.window-needs arch = λ _ → 64 ∸ call-words`, one need for every
+  name until the stub files declare theirs (W3).
+- **The proofs.** `Target.ABI.Window` restated: `call-fits` (what each target's call writes fits the room the
+  code keeps, `StackDepth.callee-window-words`) and `reserved` (`call-words + window-needs n ≤` the room).
+  `ExternalDeclared.fits-of`: every declaration's callee fits the room (from `Within` and `reserved`); `Meant`
+  carries it (`fits`), `ExternalCaller.asks`/`kept` and `CalleeFrame.apart`/`frame-preserves` take the callee's
+  words and the fit instead of the flat window; `ExternalCaller`/`ExternalOwed` lose the `window` parameter.
+- **Emitted code:** none changed (the codegen reads neither `stack-words` nor `Callee`).
+- **Checks:** `make agda` exit 0 on `Spec.ABI.Conform`, `Target.ABI.Window`, `FlatCore.ExternalEvent`,
+  `FlatCore.ExternalOwed`, `CPU.Implementing`, `SpecApex` and the three `VCodeCorrect` roots (through the arch
+  `ConcFlatSim`s and `ExternalCall`s). No MAlonzo, freeze or tests: no codegen change.

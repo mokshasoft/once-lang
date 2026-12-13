@@ -33,9 +33,11 @@ import Once.Spec.Signature as S
 open import Once.Spec.Numerics using (TargetNum)
 open import Once.Spec.Observation Σ using (History; Interp; World; Model)
 open import Once.Spec.ABI using (Machine; Convention; module Call)
+open import Once.Spec.Name using (CanonicalName)
+open import Data.Nat.Base using (ℕ; _≤_)
 
 module _ {Reg : Set} (M : Machine Reg) (κ : Convention Reg) (tn : TargetNum) where
-  open Call M κ tn using (Callee; Tracks)
+  open Call M κ tn using (Callee; module Callee; Tracks)
 
   -- one callee per declaration
   record Callees : Set where
@@ -53,3 +55,13 @@ module _ {Reg : Set} (M : Machine Reg) (κ : Convention Reg) (tn : TargetNum) wh
                Tracks (argAt q a) b (λ v _ → Model.valueᵐ (Interp.model I) d v) (Callees.fun cs d)
       consts : ∀ {c b} (d : (c ∶ constant b) ∈ Σ) →
                Tracks unit b (λ _ _ → Model.constantᵐ (Interp.model I) d) (Callees.const cs d)
+
+  -- THE STACK EACH CALLEE IS GIVEN (D776): the words its declaration's name is
+  -- declared to need on this target (`needs`, data the compiler reads: D061),
+  -- which its window holds. That a callee keeps to them is its author's premise,
+  -- as conformance is.
+  record Within (cs : Callees) (needs : CanonicalName → ℕ) : Set where
+    field
+      ops    : ∀ h (o : Op Σ) → Callee.stack (Callees.op cs h o) ≤ needs (S.Op.opName o)
+      funs   : ∀ {c a q b} (d : (c ∶ value a q b) ∈ Σ) → Callee.stack (Callees.fun cs d) ≤ needs c
+      consts : ∀ {c b} (d : (c ∶ constant b) ∈ Σ) → Callee.stack (Callees.const cs d) ≤ needs c

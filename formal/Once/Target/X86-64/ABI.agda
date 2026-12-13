@@ -28,6 +28,6 @@ sysv-x86-64 = record
   ; ret            = rax
   ; sp             = rsp
   ; others         = rbx ∷ rbp ∷ r12 ∷ r13 ∷ r14 ∷ r15 ∷ []
-  ; stack-words    = 64
+  ; call-words     = 1
   ; sp-align-words = 2
   }

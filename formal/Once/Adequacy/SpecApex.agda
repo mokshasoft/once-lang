@@ -49,6 +49,7 @@ import Once.LinCore.Compile.Driver
 import Once.Adequacy.CertifiedFile
 import Once.Adequacy.CPU
 open import Once.Adequacy.CPU.Implementing using (Implementing; implementing-at)
+open import Once.Target.ABI.Window using (window-needs)
 
 module Once.Adequacy.SpecApex
   (arch-correct : ∀ (ι : Interp) (arch : Arch) (cs : Once.Adequacy.CPU.CalleesOf arch) → Implementing arch ι cs → Compile.ArchCorrect arch ι cs)
@@ -139,6 +140,8 @@ record Implementation (Σ : Signature) : Set where
     interp   : Obs.Interp Σ
     callees  : ∀ arch → Conform.Callees Σ (abi-machine arch) (convention arch) (arch-numerics arch)
     conforms : ∀ arch → Conform.Conforms Σ (abi-machine arch) (convention arch) (arch-numerics arch) interp (callees arch)
+    -- …and keeps within the stack its name is given (D776)
+    within   : ∀ arch → Conform.Within Σ (abi-machine arch) (convention arch) (arch-numerics arch) (callees arch) (window-needs arch)
 
 -- the callees, as each arch's run takes them
 calleesOf : ∀ {Σ} → Implementation Σ → (arch : Arch) → CalleesOf arch
@@ -228,7 +231,7 @@ module _ (br : Bridges) where
                  J          = Implementation.interp I
              in subst (λ x → x ⊑ behaviour (arch-numerics arch) tp′ J) (sym eqE)
                       (⊑≈-trans trans (runs (signature tp′) u wf J (calleesOf I)
-                         (implementing-at arch (signature tp′) wf (VC.SigOf.uniq u) (VC.SigOf.words u) J (Implementation.callees I arch) (Implementation.conforms I arch))) (means J))
+                         (implementing-at arch (signature tp′) wf (VC.SigOf.uniq u) (VC.SigOf.words u) J (Implementation.callees I arch) (Implementation.conforms I arch) (Implementation.within I arch))) (means J))
 
       completeness : ∀ tp → src ⊢ tp → Admissible (arch-numerics arch) tp →
           Σ[ bytes ∈ List Byte ] (compile arch doOpt src ≡ just bytes)

@@ -120,7 +120,7 @@ private
 
 module Owedr = EO o FS machine lp64-riscv64 (arch-numerics riscv64) riscv64-roles xreg word-eq X.State.halted X.heap-base FSr.riscv64-link-claim
   X.State.pc XS.Program compile-trace X.find-label blk-off blk-len X.exec X.W.modulus
-  (λ _ → refl) (λ _ → refl) saved refl align-eq
+  (λ _ → refl) (λ _ → refl) saved align-eq
   (RuntimeContract.stack-upper rv64-runtime) (λ le → inj₁ (z≤n , le)) in-stack
   using (Steps; module Steps; external; Held; held)
 open Owedr using (Steps; external; Held; held)

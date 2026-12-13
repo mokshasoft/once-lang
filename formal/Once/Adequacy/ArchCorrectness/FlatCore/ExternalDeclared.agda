@@ -21,6 +21,10 @@ open import Once.Spec.ABI using (Machine; Convention; module Machine; module Cal
 open import Once.Spec.Numerics using (TargetNum; module TargetNum)
 open import Once.Spec.Signature using (Signature; WellFormed; module Decl)
 import Once.Spec.ABI.Conform as Conform
+open import Data.Nat.Base using (ℕ; _+_; _≤_)
+import Data.Nat.Properties
+open import Once.Spec.Name using (CanonicalName)
+open import Once.CCC.Codegen.StackDepth using (callee-window-words)
 import Once.Spec.Observation as Obs
 open import Once.Adequacy.SpecInterp using (toInterp)
 
@@ -31,6 +35,9 @@ module Once.Adequacy.ArchCorrectness.FlatCore.ExternalDeclared
   (uniq : Unique (map (λ d → showCanonical (Decl.name d)) Sg)) (words : All (λ d → WordName (Decl.name d)) Sg)
   (at-meaning : FrameSemantics.fs-interp FS ≡ toInterp tn Sg wf J)
   (cs : Conform.Callees Sg M κ tn) (conforms : Conform.Conforms Sg M κ tn J cs)
+  -- each callee keeps within the words declared for its name, which the room the code keeps holds
+  (needs : CanonicalName → ℕ) (within : Conform.Within Sg M κ tn cs needs)
+  (reserved : ∀ n → Convention.call-words κ + needs n ≤ callee-window-words)
   where
 
 open import Data.Empty using (⊥-elim)
@@ -74,7 +81,7 @@ open import Once.CCC.Machine.SMCore using (LocState; module LocState; StoredValu
 open LocState using (regs; ev-log)
 open AbstractExec {FS} using (decode-at; unread?; pure-sigop-out-aux; pure-sigop-out-val; res-sv; res-just; pure-ans-at; call-ans-at; call-sigop-val; call-sigop-ans; call-sigop-ans-at; call-sigop-dec)
 open import Once.Target.Symbol using (once-symbol-path)
-open import Once.Adequacy.CPU.Callees using (callee-at; implCallees)
+open import Once.Adequacy.CPU.Callees using (callee-at; implCallees; callee-of)
 open import Once.Adequacy.CPU.CalleeFound using (callee-found)
 import Once.Adequacy.CPU.DeclaredReads
 import Once.Adequacy.SpecInterp.Reading
@@ -84,7 +91,13 @@ open Obs Sg using (module Model; module World)
 open Obs.Interp J using (model; world)
 open Model model using (constantᵐ; valueᵐ)
 open Machine M using (State)
-open Call M κ tn using (Asks; F)
+open Call M κ tn using (Asks; F; Callee; module Callee)
+
+-- ★ every declaration's callee fits the room the code keeps
+fits-of : ∀ h d (p : d ∈ Sg) → Convention.call-words κ + Callee.stack (callee-of cs h d p) ≤ callee-window-words
+fits-of h (c ∶ S.constant b)    p = Data.Nat.Properties.≤-trans (Data.Nat.Properties.+-monoʳ-≤ (Convention.call-words κ) (Conform.Within.consts within p)) (reserved c)
+fits-of h (c ∶ S.value a q b)   p = Data.Nat.Properties.≤-trans (Data.Nat.Properties.+-monoʳ-≤ (Convention.call-words κ) (Conform.Within.funs within p)) (reserved c)
+fits-of h (c ∶ operation a q b) p = Data.Nat.Properties.≤-trans (Data.Nat.Properties.+-monoʳ-≤ (Convention.call-words κ) (Conform.Within.ops within h (op p))) (reserved c)
 private
   module R = Once.Adequacy.CPU.DeclaredReads Sg wf J uniq tn using (ι; constant-read; value-read; operation-call; operation-read)
   module G = Once.Adequacy.SpecInterp.Reading Sg wf J uniq tn using (ev-val; mem-view; wf-at; ⌞⌟-void; ⌞⌟-unit)
@@ -185,13 +198,15 @@ module _ {ls : LocState FS} {s₁ : State} where
                → decode-at bA I ls ≡ just x → NotEmpty b
                → Tr.pureHalf R.ι c X (ty b) x ≡ returns (fromB tn b v)
                → reached c ≡ just callee
-               → (Asks _ b s₁ _ → Call.Post M κ tn b s₁ (λ _ → v) (callee s₁))
+               → (Asks _ b (Callee.stack callee) s₁ _ → Call.Post M κ tn b (Callee.stack callee) s₁ (λ _ → v) (Callee.run callee s₁))
+               → Convention.call-words κ + Callee.stack callee ≤ callee-window-words
                → Meant ls s₁ b (mk-info' c ffiV bA cB) (reached c) x
-    pure-meant {c} {X} {b} {bA} {cB} {x} {v} dec ne val found tr = record
+    pure-meant {c} {X} {b} {bA} {cB} {x} {v} dec ne val found tr fit = record
       { meaning = λ _ → v
       ; callee  = _
       ; found   = found
       ; tracked = tr
+      ; fits    = fit
       ; scalar  = λ _ _ f → trans (cong (λ m → pure-sigop-out-aux si ls m (sv-as-loc I)) (fits-yes f))
                               (trans (pure-out si bA f ls I refl dec) (cong (res-sv f) res))
       ; answer  = λ _ _ _ → trans (cong (pure-ans-at si) dec) (cong res-just res)
@@ -203,8 +218,8 @@ module _ {ls : LocState FS} {s₁ : State} where
         res = ffi {c} {X} {b} {v} {x} val
 
     -- an argument, as its declaration's
-    asked : ∀ {a b} .(bA : Base ∅ₖ (ty a)) (x : ⟦ ty a ⟧) → Asks _ b s₁ _ → Asks a b s₁ (toB tn a x)
-    asked {a} {b} bA x = subst (λ q → Asks (proj₁ q) b s₁ (proj₂ q)) (G.ev-val a bA x)
+    asked : ∀ {a b n} .(bA : Base ∅ₖ (ty a)) (x : ⟦ ty a ⟧) → Asks _ b n s₁ _ → Asks a b n s₁ (toB tn a x)
+    asked {a} {b} {n} bA x = subst (λ q → Asks (proj₁ q) b n s₁ (proj₂ q)) (G.ev-val a bA x)
 
     -- an operation's callee, and what it tracks
     module Op {c a q b} (m : (c ∶ operation a q b) ∈ Sg) (x : ⟦ ty (argAt q a) ⟧) where
@@ -212,28 +227,29 @@ module _ {ls : LocState FS} {s₁ : State} where
       p  = proj₁ F′
       V : NotEmpty b → S.⟦ b ⟧ᵇ
       V = World.answer world (op p) h (toB tn (argAt q a) x)
-      tracks : ∀ .(bA : Base ∅ₖ (ty (argAt q a))) → Asks _ b s₁ _ → Call.Post M κ tn b s₁ V _
+      tracks : ∀ .(bA : Base ∅ₖ (ty (argAt q a))) → Asks _ b _ s₁ _ → Call.Post M κ tn b _ s₁ V _
       tracks bA ask = Conform.Conforms.ops conforms h (op p) s₁ (toB tn (argAt q a) x) (asked {argAt q a} {b} bA x ask)
+      fit = fits-of h _ p
 
     void-meant : ∀ {c a q b} {bA : Base ∅ₖ (ty (argAt q a))} {cB : Base ∅ₖ (ty b)} {x} → (c ∶ operation a q b) ∈ Sg
                → b ≡ S.void → (v : ty b ≡ T.Void) (du : Dec (ty b ≡ T.Unit))
                → Meant ls s₁ b (mk-info' c (arrow-sem-eff (yes v) du) bA cB) (reached c) x
     void-meant {bA = bA} {x = x} m refl refl du = record
-      { meaning = Op.V m x ; callee = _ ; found = proj₂ (Op.F′ m x) ; tracked = Op.tracks m x bA
+      { meaning = Op.V m x ; callee = _ ; found = proj₂ (Op.F′ m x) ; tracked = Op.tracks m x bA ; fits = Op.fit m x
       ; scalar = λ () ; answer = λ () ; runs = λ () ; halts = λ _ → refl , refl }
 
     unit-meant : ∀ {c a q b} {bA : Base ∅ₖ (ty (argAt q a))} {cB : Base ∅ₖ (ty b)} {x} → (c ∶ operation a q b) ∈ Sg
                → decode-at bA I ls ≡ just x → b ≡ S.unit → (¬v : ty b ≢ T.Void) (u : ty b ≡ T.Unit)
                → Meant ls s₁ b (mk-info' c (arrow-sem-eff (no ¬v) (yes u)) bA cB) (reached c) x
     unit-meant {bA = bA} {x = x} m dec refl ¬v refl = record
-      { meaning = Op.V m x ; callee = _ ; found = proj₂ (Op.F′ m x) ; tracked = Op.tracks m x bA
+      { meaning = Op.V m x ; callee = _ ; found = proj₂ (Op.F′ m x) ; tracked = Op.tracks m x bA ; fits = Op.fit m x
       ; scalar = λ _ _ () ; answer = λ _ _ () ; runs = λ _ → cong unread? dec ; halts = λ n → ⊥-elim (n tt) }
 
     data-meant : ∀ {c a q b} {bA : Base ∅ₖ (ty (argAt q a))} {cB : Base ∅ₖ (ty b)} {x} → (c ∶ operation a q b) ∈ Sg
                → decode-at bA I ls ≡ just x → (¬v : ty b ≢ T.Void) (¬u : ty b ≢ T.Unit)
                → Meant ls s₁ b (mk-info' c callsV bA cB) (reached c) x
     data-meant {c} {a} {q} {b} {bA} {cB} {x} m dec ¬v ¬u = record
-      { meaning = Op.V m x ; callee = _ ; found = proj₂ (Op.F′ m x) ; tracked = Op.tracks m x bA
+      { meaning = Op.V m x ; callee = _ ; found = proj₂ (Op.F′ m x) ; tracked = Op.tracks m x bA ; fits = Op.fit m x
       ; scalar  = λ ne yp f → trans (cong (call-sigop-val si ls) (fits-yes f)) (out ne yp f (call-sigop-dec si))
       ; answer  = λ ne yp _ → val ne yp (call-sigop-dec si)
       ; runs    = λ _ → cong unread? dec
@@ -279,14 +295,14 @@ module _ {ls : LocState FS} {s₁ : State} where
     constant-case {bA = bA} {cB} {x} refl m dec =
       let (p , found) = callee-found cs h one-name m in
       pure-meant {cB = cB} dec (proj₁ (G.wf-at wf m)) (R.constant-read p) found
-        (λ ask → Conform.Conforms.consts conforms p s₁ x (asked {S.unit} bA x ask))
+        (λ ask → Conform.Conforms.consts conforms p s₁ x (asked {S.unit} bA x ask)) (fits-of h _ p)
 
     value-case : ∀ {c a q b b′} {bA : Base ∅ₖ (ty (argAt q a))} {cB : Base ∅ₖ (ty b)} {x} → b ≡ b′ → (c ∶ S.value a q b′) ∈ Sg
                → decode-at bA I ls ≡ just x → Meant ls s₁ b (mk-info' c ffiV bA cB) (reached c) x
     value-case {a = a} {q} {bA = bA} {cB} {x} refl m dec =
       let (p , found) = callee-found cs h one-name m in
       pure-meant {cB = cB} dec (proj₁ (G.wf-at wf m)) (R.value-read p x) found
-        (λ ask → Conform.Conforms.funs conforms p s₁ (toB tn (argAt q a) x) (asked {argAt q a} bA x ask))
+        (λ ask → Conform.Conforms.funs conforms p s₁ (toB tn (argAt q a) x) (asked {argAt q a} bA x ask)) (fits-of h _ p)
 
     operation-case : ∀ {c a q b b′} {bA : Base ∅ₖ (ty (argAt q a))} {cB : Base ∅ₖ (ty b)} {x} → b ≡ b′ → (c ∶ operation a q b′) ∈ Sg
                    → decode-at bA I ls ≡ just x

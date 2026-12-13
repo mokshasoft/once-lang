@@ -67,6 +67,7 @@ import Once.Memory.RuntimeContract
 import Once.CCC.Target.RiscV64.RuntimeParams
 import Once.Adequacy.ArchCorrectness.FlatCore.ExternalDeclared
 import Once.Adequacy.ArchCorrectness.FlatCore.ExternalEvent
+import Once.Target.ABI.Window
 open import Once.CCC.FrameSemantics using (fs-numerics)
 open import Once.Target.Arch using (riscv64; arch-numerics)
 module Once.Adequacy.ArchCorrectness.RiscV64.ConcFlatSim
@@ -673,12 +674,14 @@ riscv64-block-steps = record
 -- one, and the abstract machine's answer is what it is declared to give
 -- (`ExternalDeclared`, from `Implements`). The caller's half: `ExternalCaller`.
 private
-  module I = Once.Adequacy.CPU.Implements.Implements implements using (well-formed; meaning; distinct; words; at-meaning; conforms)
+  module I = Once.Adequacy.CPU.Implements.Implements implements using (well-formed; meaning; distinct; words; at-meaning; conforms; within)
   module DeclR = Once.Adequacy.ArchCorrectness.FlatCore.ExternalDeclared FS machine lp64-riscv64 (arch-numerics riscv64) num-eq
     (ImplCallees.signature callees) I.well-formed I.meaning I.distinct I.words I.at-meaning (ImplCallees.callees callees) I.conforms
+    _ I.within (Once.Target.ABI.Window.reserved riscv64)
     using (Declared; declared; declared-meant)
   module Event = Once.Adequacy.ArchCorrectness.FlatCore.ExternalEvent FS machine lp64-riscv64 (arch-numerics riscv64) num-eq
     (ImplCallees.signature callees) I.well-formed I.meaning I.distinct I.words I.at-meaning (ImplCallees.callees callees) I.conforms
+    _ I.within (Once.Target.ABI.Window.reserved riscv64)
     using (declared-event)
 
 private

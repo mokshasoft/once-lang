@@ -113,7 +113,7 @@ private
 
 module Owed32 = EO o FS machine fastcall-i386 (arch-numerics x86-32) x86-32-roles xreg word-eq X.State.halted X.heap-base FS32.x86-32-link-claim
   X.State.pc XS.Program compile-trace X.find-label blk-off blk-len X.exec X.W.modulus
-  (λ _ → refl) (λ _ → refl) saved refl align-eq
+  (λ _ → refl) (λ _ → refl) saved align-eq
   (RuntimeContract.stack-upper x86-32-runtime) (λ le → inj₁ (z≤n , le)) in-stack
   using (Steps; module Steps; external; Held; held)
 open Owed32 using (Steps; external; Held; held)

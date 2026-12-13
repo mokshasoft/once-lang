@@ -44,7 +44,6 @@ module Once.Adequacy.ArchCorrectness.FlatCore.ExternalCaller
   -- the correspondence's registers are the convention's
   (sp-is   : ∀ s → xreg s (RegRoles.sp-reg roles) ≡ Machine.reg M s (Convention.sp κ))
   (saved   : Once.Adequacy.ArchCorrectness.FlatCore.ExternalMove.Saved M κ roles xreg (FrameSemantics.fs-sclob FS))
-  (window  : Convention.stack-words κ ≡ callee-window-words)
   (align   : suc (FrameSemantics.frame-align FS) ≡ Convention.sp-align-words κ)
   -- the program's memory reaches from 0 to `limit` (the stack's region)
   (limit   : ℕ)
@@ -80,7 +79,7 @@ open LocState using (regs)
 open FrameSemantics FS using (Frame; frame-base; _≟F_; slot-addr-linear)
 open AbstractExec {FS} using (sigop-gate; sigop-regs-ok; arg-words; ans-words; tsize)
 open ExecFinal {FS} using (in-window; range-ok; ans-ok; after-arg; same-frame)
-open Convention κ using (word-bytes; arg; dst; sp; stack-words; sp-align-words; preserved)
+open Convention κ using (word-bytes; arg; dst; sp; sp-align-words; preserved)
 open Machine M using (State; reg; Owned)
 open Call M κ tn using (Asks; _∈ʷ_; Aligned; WordsAt; []; _∷_; At; at-none; at-reg; at-mem; _⊩ᵃ_∋_; stack-window; arg-window; dst-window)
 module C = Call M κ tn using (Frame)
@@ -206,32 +205,34 @@ module Caller {hv : HeapView} {prog fs} {s s₁ : State} {X} {b : BTy} (si : Sig
     sp-at : reg s₁ sp ≡ reg s sp
     sp-at = mo-reg mv (here refl)
 
-  -- the callee's window is below the caller's stack pointer, above its heap
-  callee-room : hfront hv + stack-words * word-bytes ≤ reg s₁ sp
-  callee-room = subst (hfront hv + stack-words * word-bytes ≤_) (trans (sp-is s) (sym sp-at))
-           (subst (λ n → hfront hv + n * word-bytes ≤ xreg s sp-reg) (trans (need ext) (sym window)) roomy)
-    where
-      need : External (sem si) → sigop-need si ≡ callee-window-words
-      need = go (sem si)
-        where
-          go : ∀ {A B} (c : SigOpSem A B) → External c → call-words (sigop-owner c) + sigop-scratch c ≡ callee-window-words
-          go _ ext-ffi   = refl
-          go _ ext-calls = refl
-          go _ ext-emits = refl
-          go _ ext-halts = refl
+  private
+    -- an external call's room is the callee's window
+    need-ext : ∀ {A B} (c : SigOpSem A B) → External c → call-words (sigop-owner c) + sigop-scratch c ≡ callee-window-words
+    need-ext _ ext-ffi   = refl
+    need-ext _ ext-calls = refl
+    need-ext _ ext-emits = refl
+    need-ext _ ext-halts = refl
+
+    Below : ℕ → Set
+    Below n = hfront hv + n * word-bytes ≤ xreg s sp-reg
+
+  -- the room the code keeps for a callee is below the caller's stack pointer, above its heap
+  callee-room : hfront hv + callee-window-words * word-bytes ≤ reg s₁ sp
+  callee-room = subst (hfront hv + callee-window-words * word-bytes ≤_) (trans (sp-is s) (sym sp-at))
+                  (subst Below (need-ext (sem si) ext) roomy)
 
   private
     sp-top : reg s₁ sp ≤ T
     sp-top = subst (_≤ T) (trans (sym sp-s) (sym sp-at)) (head frames)
       where
         pos : 0 < frame-base (AllocState.current-frame (falloc fs))
-        pos = subst (0 <_) (trans sp-at sp-s) (<-≤-trans (front-pos hv) (≤-trans (m≤m+n (hfront hv) (stack-words * word-bytes)) callee-room))
+        pos = subst (0 <_) (trans sp-at sp-s) (<-≤-trans (front-pos hv) (≤-trans (m≤m+n (hfront hv) (callee-window-words * word-bytes)) callee-room))
         head : All (In T) fr → frame-base (AllocState.current-frame (falloc fs)) ≤ T
         head ((_ , inj₁ z) ∷ _) = ⊥-elim (<-irrefl refl (subst (0 <_) z pos))
         head ((_ , inj₂ l) ∷ _) = ≤-trans (m≤m+n _ _) l
 
     sp-pos : 0 < reg s₁ sp
-    sp-pos = <-≤-trans (front-pos hv) (≤-trans (m≤m+n (hfront hv) (stack-words * word-bytes)) callee-room)
+    sp-pos = <-≤-trans (front-pos hv) (≤-trans (m≤m+n (hfront hv) (callee-window-words * word-bytes)) callee-room)
 
     T-owned : ∀ {x} → x ≤ T → Owned x
     T-owned le = owned (≤-trans le (below top))
@@ -365,28 +366,32 @@ module Caller {hv : HeapView} {prog fs} {s s₁ : State} {X} {b : BTy} (si : Sig
                       (subst (λ q → (Data.Bool.not q Data.Bool.∨ after-arg (arg-words (baseA si)) I O) ≡ true) (ref-mem b (dst-ref b ed)) after))
         S = same (Words.frame A ≟F Words.frame D) checked
 
-    stack-under : ∀ {x} → x ∈ʷ stack-window s₁ → x < reg s₁ sp
-    stack-under {x} (_ , hi) = subst (x <_) (m∸n+n≡m (m+n≤o⇒n≤o (hfront hv) callee-room)) hi
+    -- the room for a callee whose words fit the room the code keeps
+    room-at : ∀ {n} → Convention.call-words κ + n ≤ callee-window-words → hfront hv + (Convention.call-words κ + n) * word-bytes ≤ reg s₁ sp
+    room-at fit = ≤-trans (+-monoʳ-≤ (hfront hv) (*-monoˡ-≤ word-bytes fit)) callee-room
 
-  -- ★ THE CALLEE IS ASKED
-  asks : ∀ {v : ⟦ a ⟧ᵇ} → s₁ ⊩ᵃ a ∋ v → Asks a b s₁ v
-  asks (ws , lay , at) = record
+    stack-under : ∀ {x n} → Convention.call-words κ + n ≤ callee-window-words → x ∈ʷ stack-window n s₁ → x < reg s₁ sp
+    stack-under {x} fit (_ , hi) = subst (x <_) (m∸n+n≡m (m+n≤o⇒n≤o (hfront hv) (room-at fit))) hi
+
+  -- ★ THE CALLEE IS ASKED, when its words fit the room the code keeps
+  asks : ∀ {n} {v : ⟦ a ⟧ᵇ} → Convention.call-words κ + n ≤ callee-window-words → s₁ ⊩ᵃ a ∋ v → Asks a b n s₁ v
+  asks fit (ws , lay , at) = record
     { argument    = ws , lay , at
     ; sp-aligned  = let (k , e) = FAo.low-sigop-aligned rl si ext ftq in
                     k , trans sp-at (trans sp-s (trans e (cong (λ w → k * (w * word-bytes)) align)))
     ; arg-aligned = λ i → Spot.whole (proj₁ (proj₂ (proj₂ (arg-spot i))))
     ; dst-aligned = λ i → Spot.whole (proj₁ (proj₂ (proj₂ (dst-spot i))))
-    ; stack-own   = λ i → T-owned (≤-trans (<⇒≤ (stack-under i)) sp-top)
+    ; stack-own   = λ i → T-owned (≤-trans (<⇒≤ (stack-under fit i)) sp-top)
     ; arg-own     = λ i → let (n , _ , w , lt) = arg-spot i in T-owned (≤-trans (<⇒≤ lt) (Spot.under w))
     ; dst-own     = λ i → let (n , _ , w , lt) = dst-spot i in T-owned (≤-trans (<⇒≤ lt) (Spot.under w))
-    ; arg-apart   = λ i st → let (n , _ , w , _) = arg-spot i in <-irrefl refl (<-≤-trans (stack-under st) (Spot.above w (proj₁ i)))
+    ; arg-apart   = λ i st → let (n , _ , w , _) = arg-spot i in <-irrefl refl (<-≤-trans (stack-under fit st) (Spot.above w (proj₁ i)))
     ; dst-apart   = λ i → let (m , em , w , _) = dst-spot i in
                       (λ ia → let (n , en , u , lt) = arg-spot ia in <-irrefl refl (<-≤-trans lt (≤-trans (past en em u w) (proj₁ i))))
-                    , (λ st → <-irrefl refl (<-≤-trans (stack-under st) (Spot.above w (proj₁ i)))) }
+                    , (λ st → <-irrefl refl (<-≤-trans (stack-under fit st) (Spot.above w (proj₁ i)))) }
 
   -- ★ what the callee keeps, the caller keeps
-  kept : ∀ {s′} → C.Frame b s₁ s′ → PreservesCaller (hfront hv) T (λ x → x ∈ʷ dst-window b s₁) s s′
-  kept {s′} f = record
+  kept : ∀ {n s′} → Convention.call-words κ + n ≤ callee-window-words → C.Frame b n s₁ s′ → PreservesCaller (hfront hv) T (λ x → x ∈ʷ dst-window b s₁) s s′
+  kept {s′ = s′} fit f = record
     { pv-role = λ ρ {re} no ni nc → trans (PreservesCaller.pv-role pv ρ {re} no ni nc) (role-kept ρ re no ni nc)
     ; pv-mem  = λ x c nd → trans (PreservesCaller.pv-mem pv x (subst (λ q → CallerWord (hfront hv) q T x) (sym role-sp₁) c) nd) (mo-mem mv x) }
     where
@@ -394,7 +399,7 @@ module Caller {hv : HeapView} {prog fs} {s s₁ : State} {X} {b : BTy} (si : Sig
       role-sp₁ = trans (sp-is s₁) (trans sp-at (sym (sp-is s)))
       role-kept : ∀ ρ → RegRoles.Realised roles ρ → ¬ (ρ ≡ role-out) → ¬ (ρ ≡ role-in1) → ¬ Clob (FrameSemantics.fs-sclob FS) ρ → xreg s₁ (RegRoles.reg-of roles ρ) ≡ xreg s (RegRoles.reg-of roles ρ)
       role-kept ρ re nt ni nc = let (r , m , e) = saved ρ re nt ni nc in trans (e s₁) (trans (mo-reg mv m) (sym (e s)))
-      pv = CFo.frame-preserves s₁ s′ f callee-room sp-top (below top)
+      pv = CFo.frame-preserves s₁ s′ f (room-at fit) sp-top (below top)
 
   -- ★ the answer's buffer, when it is in memory
   buffer-at : ∀ {m} → place b ≡ by-ref → tsize (ty b) ≡ suc m

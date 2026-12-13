@@ -28,6 +28,6 @@ fastcall-i386 = record
   ; ret            = eax
   ; sp             = esp
   ; others         = ebx ∷ esi ∷ edi ∷ ebp ∷ []
-  ; stack-words    = 64
+  ; call-words     = 1
   ; sp-align-words = 4
   }

@@ -115,7 +115,7 @@ private
 
 module Owed64 = EO o FS machine sysv-x86-64 (arch-numerics x86-64) x86-64-roles xreg word-eq X.State.halted X.heap-base FS64.x86-64-link-claim
   X.State.pc XS.Program compile-trace X.find-label blk-off blk-len X.exec X.W.modulus
-  (λ _ → refl) (λ _ → refl) saved refl align-eq
+  (λ _ → refl) (λ _ → refl) saved align-eq
   (RuntimeContract.stack-upper x86-64-runtime) (λ le → inj₁ (z≤n , le)) in-stack
   using (Steps; module Steps; external; Held; held)
 open Owed64 using (Steps; external; Held; held)
