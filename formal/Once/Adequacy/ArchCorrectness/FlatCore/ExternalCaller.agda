@@ -25,7 +25,7 @@ open import Once.Spec.Name using (CanonicalName)
 open import Once.Spec.ABI using (Machine; Convention; module Machine; module Convention; module Call)
 open import Data.List.Membership.Propositional using (_∈_)
 open import Relation.Nullary.Negation.Core using (¬_)
-open import Once.Adequacy.ArchCorrectness.FlatCore.RegRoles using (role-out; role-in1; role-sp)
+open import Once.Adequacy.ArchCorrectness.FlatCore.RegRoles using (role-out; role-in1; role-sp; Clob)
 open import Once.Spec.Numerics using (TargetNum)
 open import Once.Adequacy.ArchCorrectness.FlatCore.RegRoles using (RegRoles; module RegRoles)
 
@@ -43,7 +43,7 @@ module Once.Adequacy.ArchCorrectness.FlatCore.ExternalCaller
   (heap-base : ℕ)
   -- the correspondence's registers are the convention's
   (sp-is   : ∀ s → xreg s (RegRoles.sp-reg roles) ≡ Machine.reg M s (Convention.sp κ))
-  (saved   : Once.Adequacy.ArchCorrectness.FlatCore.ExternalMove.Saved M κ roles xreg)
+  (saved   : Once.Adequacy.ArchCorrectness.FlatCore.ExternalMove.Saved M κ roles xreg (FrameSemantics.fs-sclob FS))
   (window  : Convention.stack-words κ ≡ callee-window-words)
   (align   : suc (FrameSemantics.frame-align FS) ≡ Convention.sp-align-words κ)
   -- the program's memory reaches from 0 to `limit` (the stack's region)
@@ -93,7 +93,7 @@ import Once.Adequacy.ArchCorrectness.FlatCore.RunLow as RL
 import Once.Adequacy.ArchCorrectness.FlatCore.ArgumentEncoded as GE
 import Once.Adequacy.ArchCorrectness.FlatCore.AnswerEncoded as NE
 import Once.Adequacy.ArchCorrectness.FlatCore.CalleeFrame as CF
-open import Once.Adequacy.ArchCorrectness.FlatCore.PreservesCaller word-bytes P roles State xreg (Machine.load M) xhalted
+open import Once.Adequacy.ArchCorrectness.FlatCore.PreservesCaller word-bytes P roles State xreg (Machine.load M) xhalted (FrameSemantics.fs-sclob FS)
   using (PreservesCaller; module PreservesCaller; CallerWord)
 private
   module CFC = FC FS word-bytes word-eq P roles State xreg (Machine.load M) xhalted heap-base
@@ -101,7 +101,7 @@ private
   module FBo = FB o FS word-bytes word-eq using (In; run-frames)
   module FAo = FA o FS word-bytes word-eq using (low-sigop-aligned)
   module RLo = RL o FS word-bytes word-eq using (RunLow; run-link-nothing; sigop-gated)
-  module CFo = CF M κ tn roles xreg xhalted sp-is saved limit owned using (frame-preserves)
+  module CFo = CF M κ tn roles xreg xhalted sp-is (FrameSemantics.fs-sclob FS) saved limit owned using (frame-preserves)
 open import Once.Adequacy.ArchCorrectness.FlatCore.ExternalMove M κ roles xreg using (Moved; module Moved)
 open Moved
 open CFC using (HeapView; FlatCorr; enc-sv; frames-of; StackWindows; amap)
@@ -387,13 +387,13 @@ module Caller {hv : HeapView} {prog fs} {s s₁ : State} {X} {b : BTy} (si : Sig
   -- ★ what the callee keeps, the caller keeps
   kept : ∀ {s′} → C.Frame b s₁ s′ → PreservesCaller (hfront hv) T (λ x → x ∈ʷ dst-window b s₁) s s′
   kept {s′} f = record
-    { pv-role = λ ρ {re} no ni → trans (PreservesCaller.pv-role pv ρ {re} no ni) (role-kept ρ re no ni)
+    { pv-role = λ ρ {re} no ni nc → trans (PreservesCaller.pv-role pv ρ {re} no ni nc) (role-kept ρ re no ni nc)
     ; pv-mem  = λ x c nd → trans (PreservesCaller.pv-mem pv x (subst (λ q → CallerWord (hfront hv) q T x) (sym role-sp₁) c) nd) (mo-mem mv x) }
     where
       role-sp₁ : xreg s₁ sp-reg ≡ xreg s sp-reg
       role-sp₁ = trans (sp-is s₁) (trans sp-at (sym (sp-is s)))
-      role-kept : ∀ ρ → RegRoles.Realised roles ρ → ¬ (ρ ≡ role-out) → ¬ (ρ ≡ role-in1) → xreg s₁ (RegRoles.reg-of roles ρ) ≡ xreg s (RegRoles.reg-of roles ρ)
-      role-kept ρ re nt ni = let (r , m , e) = saved ρ re nt ni in trans (e s₁) (trans (mo-reg mv m) (sym (e s)))
+      role-kept : ∀ ρ → RegRoles.Realised roles ρ → ¬ (ρ ≡ role-out) → ¬ (ρ ≡ role-in1) → ¬ Clob (FrameSemantics.fs-sclob FS) ρ → xreg s₁ (RegRoles.reg-of roles ρ) ≡ xreg s (RegRoles.reg-of roles ρ)
+      role-kept ρ re nt ni nc = let (r , m , e) = saved ρ re nt ni nc in trans (e s₁) (trans (mo-reg mv m) (sym (e s)))
       pv = CFo.frame-preserves s₁ s′ f callee-room sp-top (below top)
 
   -- ★ the answer's buffer, when it is in memory

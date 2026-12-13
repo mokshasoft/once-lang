@@ -771,9 +771,9 @@ private
             → ArithRun s (dispatch-arith val-riscv64 blk n s) W v
   frame-run s n blk W v ok fits rm out = record
     { ar-out  = out
-    ; ar-role = λ { role-sp _ → Sub.sub-sp ; role-clos _ → Sub.sub-s1 ; role-heap _ → Sub.sub-s2
-                  ; role-in1 _ → Sub.sub-t0 ; role-out ne → ⊥-elim (ne refl)
-                  ; (role-gp Data.Nat.zero) _ → Sub.sub-s3 ; (role-gp (suc _)) _ → Sub.sub-s4 }
+    ; ar-role = λ { role-sp _ _ → Sub.sub-sp ; role-clos _ _ → Sub.sub-s1 ; role-heap _ _ → Sub.sub-s2
+                  ; role-in1 _ _ → Sub.sub-t0 ; role-out ne _ → ⊥-elim (ne refl)
+                  ; (role-gp Data.Nat.zero) _ _ → Sub.sub-s3 ; (role-gp (suc _)) _ _ → Sub.sub-s4 }
     ; ar-mem  = Sub.sub-mem
     ; ar-halt = Sub.sub-halt }
     where module Sub = AF.Sub val-riscv64 n blk s W ok fits rm

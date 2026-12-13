@@ -138,7 +138,7 @@ import Once.Adequacy.ArchCorrectness.FlatCore.RunLow as RL
 -- application is by alias), so the two `RunAt`s are one type.
 private
   module CFC = FC FS slot-size word-eq Reg roles State rreg memory xhalted heap-base
-    using (chain-corr; sim-sclob; FlatCorr; HeapView; RetAddrs; descend-view; Floor; Fresh; extend-view; frames-of; sep; slots; RegsReal; StackWindows; amap; module FlatCorr; module HeapView)
+    using (chain-corr; FlatCorr; HeapView; RetAddrs; descend-view; Floor; Fresh; extend-view; frames-of; sep; slots; RegsReal; StackWindows; amap; module FlatCorr; module HeapView)
   module CRC = RC o FS slot-size word-eq
   module CRL = RL o FS slot-size word-eq
     using (RunLow)
@@ -178,13 +178,6 @@ chain-compiled {hv} prog fs s n cc nf pc′ = record
                        (readReg (regs (floc fs)) Output) (readReg (regs (floc fs)) Input1) (floc fs) (falloc fs))))
                (ret-eq cc)
   ; code-eq = code-eq cc }
-
--- Plan 0.166 (D788): the caller-saved block's bits cleared by a buffer SigOp
--- (`SMCore.sigop-regs`) keep the correspondence at the same machine state
-compiled-sclob : ∀ {hv : HeapView} prog fs s → CompiledCorr hv prog fs s
-               → CompiledCorr hv prog (record fs { floc = record (floc fs) { regs = record (regs (floc fs)) { gp-ok = sclob-ok {FS} (Registers.gp-ok (regs (floc fs))) } } }) s
-compiled-sclob {hv} prog fs s cc = record
-  { dataCorr = CFC.sim-sclob fs s (dataCorr cc) ; pc-off = pc-off cc ; ret-eq = ret-eq cc ; code-eq = code-eq cc }
 
 ------------------------------------------------------------------------
 -- THE ARCH-FREE HELPERS from `ConcFlatSim` (plan 0.65 G2 item 4, slice 1).

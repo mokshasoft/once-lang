@@ -25,7 +25,8 @@ module Once.Adequacy.ArchCorrectness.FlatCore.CalleeFrame
   {Reg P : Set} (M : Machine Reg) (κ : Convention Reg) (tn : TargetNum) (roles : RegRoles P) (xreg : Machine.State M → P → ℕ)
   (xhalted : Machine.State M → Bool)
   (sp-is    : ∀ s → xreg s (RegRoles.sp-reg roles) ≡ Machine.reg M s (Convention.sp κ))
-  (saved    : Once.Adequacy.ArchCorrectness.FlatCore.ExternalMove.Saved M κ roles xreg)
+  (sclob    : ℕ)   -- the caller-saved block (D790)
+  (saved    : Once.Adequacy.ArchCorrectness.FlatCore.ExternalMove.Saved M κ roles xreg sclob)
   -- the program's memory reaches from 0 to `limit` (the stack's region)
   (limit    : ℕ)
   (owned    : ∀ {a} → a ≤ limit → Machine.Owned M a)
@@ -40,7 +41,7 @@ open import Relation.Binary.PropositionalEquality.Core using (refl; sym; trans; 
 open Machine M
 open Convention κ
 open Call M κ tn using (Frame; module Frame; _∈ʷ_; stack-window; dst-window)
-open import Once.Adequacy.ArchCorrectness.FlatCore.PreservesCaller word-bytes P roles State xreg load xhalted
+open import Once.Adequacy.ArchCorrectness.FlatCore.PreservesCaller word-bytes P roles State xreg load xhalted sclob
   using (PreservesCaller; CallerWord)
 
 -- a caller's word is not in the callee's stack window
@@ -55,7 +56,7 @@ frame-preserves : ∀ {b} {front top} s s′ → Frame b s s′
                 → front + stack-words * word-bytes ≤ reg s sp → reg s sp ≤ top → top ≤ limit
                 → PreservesCaller front top (λ a → a ∈ʷ dst-window b s) s s′
 frame-preserves {b} {front} {top} s s′ fr rm st tl = record
-  { pv-role = λ ρ {re} no ni → let (r , m , e) = saved ρ re no ni in trans (e s′) (trans (Frame.regs fr r m) (sym (e s)))
+  { pv-role = λ ρ {re} no ni nc → let (r , m , e) = saved ρ re no ni nc in trans (e s′) (trans (Frame.regs fr r m) (sym (e s)))
   ; pv-mem  = λ a cw nd → Frame.memory fr a (proj₁ cw) (owned (≤-trans (in-top a (proj₂ cw)) tl)) (apart s rm (cw′ cw)) nd
   }
   where

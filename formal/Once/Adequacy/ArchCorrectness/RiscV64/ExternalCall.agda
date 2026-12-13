@@ -87,14 +87,14 @@ open FlatState using (floc; fpc)
 
 private
   -- the roles a call keeps are callee-saved registers
-  saved : Saved
-  saved role-sp   _ _ _ = G.sp , here refl , λ _ → refl
-  saved role-clos _ _ _ = G.s1 , there (there (there (there (here refl)))) , λ _ → refl
-  saved role-heap _ _ _ = G.s2 , there (there (there (there (there (here refl))))) , λ _ → refl
-  saved role-out  _ n _ = ⊥-elim (n refl)
-  saved role-in1  _ _ n = ⊥-elim (n refl)
-  saved (role-gp zero) _ _ _    = G.s3 , there (there (there (there (there (there (here refl)))))) , λ _ → refl
-  saved (role-gp (suc k)) _ _ _ = G.s4 , there (there (there (there (there (there (there (here refl))))))) , λ _ → refl
+  saved : Saved (FrameSemantics.fs-sclob FS)
+  saved role-sp   _ _ _ _ = G.sp , here refl , λ _ → refl
+  saved role-clos _ _ _ _ = G.s1 , there (there (there (there (here refl)))) , λ _ → refl
+  saved role-heap _ _ _ _ = G.s2 , there (there (there (there (there (here refl))))) , λ _ → refl
+  saved role-out  _ n _ _ = ⊥-elim (n refl)
+  saved role-in1  _ _ n _ = ⊥-elim (n refl)
+  saved (role-gp zero) _ _ _ _    = G.s3 , there (there (there (there (there (there (here refl)))))) , λ _ → refl
+  saved (role-gp (suc k)) _ _ _ _ = G.s4 , there (there (there (there (there (there (there (here refl))))))) , λ _ → refl
 
 module Owedr = EO o FS machine lp64-riscv64 (arch-numerics riscv64) riscv64-roles xreg word-eq X.State.halted X.heap-base FSr.riscv64-link-claim
   X.State.pc XS.Program compile-trace X.find-label blk-off blk-len X.exec X.W.modulus

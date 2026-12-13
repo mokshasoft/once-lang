@@ -85,7 +85,7 @@ private
     using (HeapView; module HeapView; enc-sv; frames-of)
   module CCC = CC o FS word-bytes word-eq P roles State xreg (Machine.load M) xhalted heap-base link-claim
                  xpc Program compile-trace find-label blk-off blk-len exec modulus
-    using (CompiledCorr; compiled-sclob)
+    using (CompiledCorr)
   module FBo = FB o FS word-bytes word-eq using (In)
   module E = EC o FS word-bytes word-eq P roles State xreg (Machine.load M) xhalted heap-base link-claim
                xpc Program compile-trace find-label blk-off blk-len exec modulus
@@ -94,7 +94,7 @@ open CFC using (HeapView; enc-sv; frames-of)
 open CFC.HeapView using (hfront)
 open CCC using (CompiledCorr)
 open FBo using (In)
-open import Once.Adequacy.ArchCorrectness.FlatCore.PreservesCaller word-bytes P roles State xreg (Machine.load M) xhalted
+open import Once.Adequacy.ArchCorrectness.FlatCore.PreservesCaller word-bytes P roles State xreg (Machine.load M) xhalted (FrameSemantics.fs-sclob FS)
   using (PreservesCaller)
 
 ------------------------------------------------------------------------
@@ -175,12 +175,11 @@ module _ {hv : HeapView} where
           (sym (E.sigop-regs-ext si x (Registers.out-ok (regs ls)) (regs ls) (exec-sigop-output si ls)))
       (subst (λ t → CompiledCorr hv prog (stepped R (stackMem t) (heapMem t)) s′) (sym store-is)
         (subst (λ h → CompiledCorr hv prog (stepped R (stackMem wrote) h) s′) (sym (typed-heap b (stored b v) g j ls))
-          (CCC.compiled-sclob prog _ s′
           (E.answered-corr prog fs s s′ (exec-sigop-output si ls) (stackMem wrote) (ans-word (ty b)) _ _ _ {top} g j m cc ins lk win pv
             (λ f k ne → typed-far b (stored b v) g j ls f k ne)
             (λ k lt → typed-lo (ty b) (stored b v) g j ls (AtStack g k) lt)
             (λ k le → typed-hi (ty b) (stored b v) g j ls (AtStack g k) (subst (λ t → t + j ≤ k) (sym sz) le))
-            new val hl pc′))))
+            new val hl pc′)))
     where
       ls        = floc fs
       wrote     = writeTyped (ty b) (stored b v) (AtStack g j) ls

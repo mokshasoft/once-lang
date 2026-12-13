@@ -20,7 +20,7 @@ open import Data.Maybe.Base using (Maybe)
 open import Relation.Binary.PropositionalEquality.Core using (_≡_)
 open import Once.CCC.FrameSemantics using (FrameSemantics; module FrameSemantics)
 open FrameSemantics using (frame-word)
-open import Once.Adequacy.ArchCorrectness.FlatCore.RegRoles using (RegRoles; role-sp; role-clos; role-heap; role-out; role-in1; role-gp)
+open import Once.Adequacy.ArchCorrectness.FlatCore.RegRoles using (RegRoles; role-sp; role-clos; role-heap; role-out; role-in1; role-gp; above-block)
 open import Once.CCC.Machine.SMCore
 open import Once.CCC.Label using (Label)
 open import Once.Spec.Name using (CanonicalName)
@@ -90,7 +90,7 @@ private
     using (AddrMap; enc-sv-at; Window; GapNext; window-floor; HeapView; Memory; RetAddrs; StackWindows; amap; enc-sv; frames-of; readMem; slots; windows-lower; windows-reanchor; RecDef; rec-cell-addr; Slotted; slotted-+; module FlatCorr; module HeapView)
   module CCC = CC o FS slot-size word-eq Reg roles State rreg memory xhalted heap-base link-claim
                  xpc Program compile-trace find-label blk-off blk-len exec modulus
-    using (CompiledCorr; compiled-sclob; module CompiledCorr)
+    using (CompiledCorr; module CompiledCorr)
   module FBo = FB o FS slot-size word-eq using (In; FramesIn)
 open CFC using (HeapView; Memory; readMem; StackWindows; RetAddrs; frames-of; amap; enc-sv; slots; Slotted; slotted-+
                ; windows-reanchor; windows-lower)
@@ -99,7 +99,7 @@ open CCC using (CompiledCorr)
 open CCC.CompiledCorr using (ret-eq; code-eq; dataCorr)
 open FBo using (In; FramesIn)
 
-open import Once.Adequacy.ArchCorrectness.FlatCore.PreservesCaller slot-size Reg roles State rreg memory xhalted
+open import Once.Adequacy.ArchCorrectness.FlatCore.PreservesCaller slot-size Reg roles State rreg memory xhalted (FrameSemantics.fs-sclob FS)
   using (PreservesCaller; module PreservesCaller; CallerWord)
 open PreservesCaller
 
@@ -281,7 +281,7 @@ private
     { floc = record (floc fs) { regs = R ; stackMem = stk ; halted = hb ; faulted = fb ; ev-log = lg } ; fpc = suc (fpc fs) }
 
   ext-regs : Registers FS → StoredValue FS → Bool → Registers FS
-  ext-regs r v ob = record (writeReg r Output v) { in1-ok = false ; out-ok = ob }
+  ext-regs r v ob = record (writeReg r Output v) { in1-ok = false ; out-ok = ob ; gp-ok = sclob-ok {FS} (Registers.gp-ok r) }
 
 carried-corr : ∀ {hv : HeapView} (prog : AbstractTrace) (fs : FlatState) (s s′ : State) (v : StoredValue FS) (stk′ : StackMem FS) (ob hb fb : Bool) lg
                  {top : Frame} {D : ℕ → Set}
@@ -298,12 +298,13 @@ carried-corr : ∀ {hv : HeapView} (prog : AbstractTrace) (fs : FlatState) (s s�
 carried-corr {hv} prog fs s s′ v stk′ ob hb fb lg {top} cc lk pv off sw′ ra′ val hl pc′ = record
   { dataCorr = record
       { in1-eq      = λ ()
-      ; gp-eq       = λ i re ok → trans (pv-role pv (role-gp i) {re} (λ ()) (λ ())) (CFC.FlatCorr.gp-eq corr i re ok)
+      ; gp-eq       = λ i re ok → trans (pv-role pv (role-gp i) {re} (λ ()) (λ ()) (above-block {FS} (Registers.gp-ok (regs (floc fs))) i ok))
+                                        (CFC.FlatCorr.gp-eq corr i re (sclob-le {FS} (Registers.gp-ok (regs (floc fs))) i ok))
       ; out-eq      = val
-      ; clos-eq     = trans (pv-role pv role-clos (λ ()) (λ ())) (CFC.FlatCorr.clos-eq corr)
+      ; clos-eq     = trans (pv-role pv role-clos (λ ()) (λ ()) (λ ())) (CFC.FlatCorr.clos-eq corr)
       ; halt-eq     = hl
       ; sp-eq       = trans spk (CFC.FlatCorr.sp-eq corr)
-      ; frontier-eq = trans (pv-role pv role-heap (λ ()) (λ ())) (CFC.FlatCorr.frontier-eq corr)
+      ; frontier-eq = trans (pv-role pv role-heap (λ ()) (λ ()) (λ ())) (CFC.FlatCorr.frontier-eq corr)
       ; dom-fresh   = CFC.FlatCorr.dom-fresh corr
       ; dom-written = CFC.FlatCorr.dom-written corr
       ; dom-sized   = CFC.FlatCorr.dom-sized corr
@@ -322,7 +323,7 @@ carried-corr {hv} prog fs s s′ v stk′ ob hb fb lg {top} cc lk pv off sw′ r
   where
     corr = dataCorr cc
     sp   = rreg s sp-reg
-    spk  = pv-role pv role-sp (λ ()) (λ ())
+    spk  = pv-role pv role-sp (λ ()) (λ ()) (λ ())
     wr : ∀ hl′ {w} → heapMem (floc fs) hl′ ≡ just w → _
     wr hl′ d = CFC.FlatCorr.dom-written corr hl′ d
     cell : ∀ {a} → Slotted a → a < hfront hv → readMem (memory s′) a ≡ readMem (memory s) a
@@ -404,13 +405,13 @@ answered-corr {hv} prog fs s s′ v stk′ ob hb fb lg {top} g j m cc ins lk win
 -- an external SigOp's registers: its answer in `Output`, `Input1` unreadable, the caller-saved block's bits
 -- cleared (D788)
 sigop-regs-ext : ∀ {A B : Type} (si : SigOpInfo A B) → External (sem si) → ∀ b₀ (r : Registers FS) (v : StoredValue FS)
-               → sigop-regs si b₀ (writeReg r Output v) ≡ record (ext-regs r v (ans-word B)) { gp-ok = sclob-ok {FS} (Registers.gp-ok r) }
+               → sigop-regs si b₀ (writeReg r Output v) ≡ ext-regs r v (ans-word B)
 sigop-regs-ext {B = B} si x b₀ r v = go (sem si) x
   where go : ∀ (c : SigOpSem _ B) → External c
            → record (writeReg r Output v) { in1-ok = bit-after (sigop-owner c) (in1-ok (writeReg r Output v)) false
                                           ; out-ok = bit-after (sigop-owner c) (ans-word B Data.Bool.∨ b₀) (ans-word B)
                                           ; gp-ok = sclob-ok {FS} (Registers.gp-ok r) }
-             ≡ record (ext-regs r v (ans-word B)) { gp-ok = sclob-ok {FS} (Registers.gp-ok r) }
+             ≡ ext-regs r v (ans-word B)
         go _ ext-ffi   = refl
         go _ ext-calls = refl
         go _ ext-emits = refl
@@ -430,11 +431,9 @@ external-returned : ∀ {hv : HeapView} (prog : AbstractTrace) (fs : FlatState) 
 external-returned {hv} prog fs s s′ {B = B} si {top} x unwritten cc ins lk pv val hl pc′ =
   subst (λ r → CompiledCorr hv prog (stepped r (AbstractExec.sigop-store {FS} si (floc fs))) s′)
         (sym (sigop-regs-ext si x (Registers.out-ok (regs (floc fs))) (regs (floc fs)) (exec-sigop-output si (floc fs))))
-    (subst (λ m → CompiledCorr hv prog (stepped (record (ext-regs (regs (floc fs)) (exec-sigop-output si (floc fs)) (ans-word B))
-                                                        { gp-ok = sclob-ok {FS} (Registers.gp-ok (regs (floc fs))) }) m) s′)
+    (subst (λ m → CompiledCorr hv prog (stepped (ext-regs (regs (floc fs)) (exec-sigop-output si (floc fs)) (ans-word B)) m) s′)
            (sym unwritten)
-      (CCC.compiled-sclob prog (stepped (ext-regs (regs (floc fs)) (exec-sigop-output si (floc fs)) (ans-word B)) (floc fs)) s′
-        (returned-corr prog fs s s′ (exec-sigop-output si (floc fs)) (ans-word B) _ _ _ {top} cc ins lk pv val hl pc′)))
+      (returned-corr prog fs s s′ (exec-sigop-output si (floc fs)) (ans-word B) _ _ _ {top} cc ins lk pv val hl pc′))
   where
     stepped : Registers FS → LocState FS → FlatState
     stepped r m = record fs

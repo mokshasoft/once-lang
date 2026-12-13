@@ -12,7 +12,7 @@
 
 open import Data.Nat.Base using (ℕ)
 open import Once.Spec.ABI using (Machine; Convention; module Machine; module Convention)
-open import Once.Adequacy.ArchCorrectness.FlatCore.RegRoles using (RegRoles; module RegRoles; role-out; role-in1)
+open import Once.Adequacy.ArchCorrectness.FlatCore.RegRoles using (RegRoles; module RegRoles; role-out; role-in1; Clob)
 
 module Once.Adequacy.ArchCorrectness.FlatCore.ExternalMove
   {Reg P : Set} (M : Machine Reg) (κ : Convention Reg) (roles : RegRoles P) (xreg : Machine.State M → P → ℕ) where
@@ -27,9 +27,9 @@ open Machine M using (State; reg; load)
 open Convention κ using (arg; dst; preserved)
 open RegRoles roles using (reg-of; Realised; in1-reg; out-reg)
 
--- the roles a call keeps are read off registers a callee saves
-Saved : Set
-Saved = ∀ ρ → Realised ρ → ¬ (ρ ≡ role-out) → ¬ (ρ ≡ role-in1) → Σ Reg λ r → (r ∈ preserved) × (∀ s → xreg s (reg-of ρ) ≡ reg s r)
+-- the roles a call keeps are read off registers a callee saves; not the caller-saved block's `Gp` (`Clob n`, D790)
+Saved : ℕ → Set
+Saved n = ∀ ρ → Realised ρ → ¬ (ρ ≡ role-out) → ¬ (ρ ≡ role-in1) → ¬ Clob n ρ → Σ Reg λ r → (r ∈ preserved) × (∀ s → xreg s (reg-of ρ) ≡ reg s r)
 
 record Moved (b : BTy) (s s₁ : State) : Set where
   field

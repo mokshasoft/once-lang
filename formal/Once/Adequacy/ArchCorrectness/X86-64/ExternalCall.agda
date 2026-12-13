@@ -97,16 +97,16 @@ private
   preserved-not-dst (there (there (there (there (there (there (there ())))))))     refl
 
   -- the roles a call keeps are callee-saved registers
-  saved : Saved
-  saved role-sp   _ _ _ = rsp , here refl , λ _ → refl
-  saved role-clos _ _ _ = r12 , there (there (there (here refl))) , λ _ → refl
-  saved role-heap _ _ _ = r15 , there (there (there (there (there (there (here refl)))))) , λ _ → refl
-  saved role-out  _ n _ = ⊥-elim (n refl)
-  saved role-in1  _ _ n = ⊥-elim (n refl)
-  saved (role-gp zero) _ _ _                   = r13 , there (there (there (there (here refl)))) , λ _ → refl
-  saved (role-gp (suc zero)) _ _ _             = r14 , there (there (there (there (there (here refl))))) , λ _ → refl
-  saved (role-gp (suc (suc zero))) _ _ _       = rbx , there (here refl) , λ _ → refl
-  saved (role-gp (suc (suc (suc k)))) _ _ _    = rbp , there (there (here refl)) , λ _ → refl
+  saved : Saved (FrameSemantics.fs-sclob FS)
+  saved role-sp   _ _ _ _ = rsp , here refl , λ _ → refl
+  saved role-clos _ _ _ _ = r12 , there (there (there (here refl))) , λ _ → refl
+  saved role-heap _ _ _ _ = r15 , there (there (there (there (there (there (here refl)))))) , λ _ → refl
+  saved role-out  _ n _ _ = ⊥-elim (n refl)
+  saved role-in1  _ _ n _ = ⊥-elim (n refl)
+  saved (role-gp zero) _ _ _ _                   = r13 , there (there (there (there (here refl)))) , λ _ → refl
+  saved (role-gp (suc zero)) _ _ _ _             = r14 , there (there (there (there (there (here refl))))) , λ _ → refl
+  saved (role-gp (suc (suc zero))) _ _ _ _       = rbx , there (here refl) , λ _ → refl
+  saved (role-gp (suc (suc (suc k)))) _ _ _ _    = rbp , there (there (here refl)) , λ _ → refl
 
 module Owed64 = EO o FS machine sysv-x86-64 (arch-numerics x86-64) x86-64-roles xreg word-eq X.State.halted X.heap-base FS64.x86-64-link-claim
   X.State.pc XS.Program compile-trace X.find-label blk-off blk-len X.exec X.W.modulus

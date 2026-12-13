@@ -30564,3 +30564,19 @@ with a digit, so no emitted symbol changes.
 - **`check-cone.py`** reports the modules it actually checked (the rechecks above a changed module included).
 - **Checks:** every changed module `make agda` exit 0; VCodeCorrect cones and roots ×3 exit 0 (the `File` modules at
   the retry cap). Proof only: no extracted module changed.
+
+### D790 — Plan 0.166 step 5 B: the arith block's and the external call's runs keep every role but the caller-saved block (no emitted change) (2026-12-13)
+
+- **What.** `RegRoles.Clob n ρ` (`Gp i` with `i < n`) and `above-block` (a bit set after a buffer SigOp, `sclob-ok`,
+  is above the block). `SigOpFrame.ArithRun.ar-role` and `ExternalMove.Saved n` / `PreservesCaller.pv-role` (module
+  parameter `sclob`, `CalleeFrame` too) ask `¬ Clob (fs-sclob FS) ρ`: a run need not keep the block's registers.
+  Their consumers read `gp-eq` at a set bit from the bit itself: `sigop-at` (arith) and `ext-regs` (external) carry
+  `sclob-ok`, `gp-eq i` uses `above-block` for the run and `sclob-le` for the old relation. So D788's wrappers
+  (`FlatCorrespondence.sim-sclob`, `CompiledCorrespondence.compiled-sclob`) are gone, and `sigop-regs-ext`'s
+  statement is `ext-regs` itself.
+- **Per arch:** `ConcFlatSim.frame-run`'s `ar-role` and `ExternalCall.saved` take the premise and ignore it (the block
+  is 0 and every `Gp` callee-saved today); at the growth they discharge `Gp` below the block by it (`fs-sclob FS ≡ 5`
+  on x86-64, `8` on riscv64, beside `ConcFlatSim`'s `gp-eq`).
+- **Not a workflow:** the growth step's size edits touch `Target/Arch.agda` (63 importers, `LinCore/Compile` among
+  them), so per-arch agents would recheck one shared stale cone in one `_build` at once; it is done inline.
+- **Checks:** VCodeCorrect cones and roots ×3 exit 0 (the `File` modules at the retry cap). Proof only.

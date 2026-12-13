@@ -41,8 +41,14 @@
 module Once.Adequacy.ArchCorrectness.FlatCore.RegRoles where
 
 open import Data.Nat.Base using (ℕ; _<_)
-open import Data.Unit.Base using (⊤)
-open import Once.CCC.Machine.SMCore using (AbstractReg; Output; Input1; Gp)
+open import Data.Unit.Base using (⊤; tt)
+open import Data.Bool.Base using (Bool; true; T; _∧_)
+open import Data.Nat.Properties using (<⇒≱; ≤ᵇ⇒≤)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; subst)
+open import Relation.Nullary.Negation.Core using (¬_)
+open import Once.CCC.FrameSemantics using (FrameSemantics; module FrameSemantics)
+open import Data.Empty using (⊥)
+open import Once.CCC.Machine.SMCore using (AbstractReg; Output; Input1; Gp; sclob-ok)
 
 data Role : Set where
   -- the flat machine's own three
@@ -60,6 +66,25 @@ role-of : AbstractReg → Role
 role-of Output = role-out
 role-of Input1 = role-in1
 role-of (Gp i) = role-gp i
+
+-- Plan 0.166 step 5 B (D790): the roles a buffer SigOp's code may write besides `Output`, for a caller-saved
+-- block of `n` registers (the arch's `sig-clob`, the frame semantics' `fs-sclob`): `Gp i` below `n`. Their bits
+-- are cleared after the SigOp (D788), so its run (`SigOpFrame.ArithRun`, `ExternalMove.Saved`) keeps the rest only.
+Clob : ℕ → Role → Set
+Clob n (role-gp i) = i < n
+Clob n role-sp     = ⊥
+Clob n role-clos   = ⊥
+Clob n role-heap   = ⊥
+Clob n role-out    = ⊥
+Clob n role-in1    = ⊥
+
+-- a bit still set after a buffer SigOp is above the block (`SMCore.sclob-ok`), so its role is not clobbered
+and-true-l : ∀ a b → (a ∧ b) ≡ true → a ≡ true
+and-true-l true _ _ = refl
+
+above-block : ∀ {FS} (g : ℕ → Bool) i → sclob-ok {FS} g i ≡ true → ¬ Clob (FrameSemantics.fs-sclob FS) (role-gp i)
+above-block {FS} g i ok lt =
+  <⇒≱ lt (≤ᵇ⇒≤ (FrameSemantics.fs-sclob FS) i (subst T (sym (and-true-l _ (g i) ok)) tt))
 
 record RegRoles (Reg : Set) : Set where
   field

@@ -105,7 +105,7 @@ open CFC using (HeapView; enc-sv; frames-of)
 open CFC.HeapView using (hfront)
 open CCC using (CompiledCorr)
 open FBo using (In)
-open import Once.Adequacy.ArchCorrectness.FlatCore.PreservesCaller word-bytes P roles State xreg (Machine.load M) xhalted
+open import Once.Adequacy.ArchCorrectness.FlatCore.PreservesCaller word-bytes P roles State xreg (Machine.load M) xhalted (FrameSemantics.fs-sclob FS)
   using (PreservesCaller; module PreservesCaller)
 
 ty : BTy → _

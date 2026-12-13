@@ -793,9 +793,9 @@ private
             → ArithRun s (dispatch-arith val-x86-32 blk n s) W v
   frame-run s n blk W v ok fits rm out = record
     { ar-out  = out
-    ; ar-role = λ { role-sp _ → Sub.sub-esp ; role-clos _ → Sub.sub-ebx ; role-heap _ → Sub.sub-esi
-                  ; role-in1 _ → Sub.sub-ecx ; role-out ne → ⊥-elim (ne refl)
-                  ; (role-gp Data.Nat.zero) _ → Sub.sub-edi ; (role-gp (suc _)) _ → Sub.sub-ebp }
+    ; ar-role = λ { role-sp _ _ → Sub.sub-esp ; role-clos _ _ → Sub.sub-ebx ; role-heap _ _ → Sub.sub-esi
+                  ; role-in1 _ _ → Sub.sub-ecx ; role-out ne _ → ⊥-elim (ne refl)
+                  ; (role-gp Data.Nat.zero) _ _ → Sub.sub-edi ; (role-gp (suc _)) _ _ → Sub.sub-ebp }
     ; ar-mem  = Sub.sub-mem
     ; ar-halt = Sub.sub-halt }
     where module Sub = AF.Sub val-x86-32 n blk s W ok fits rm

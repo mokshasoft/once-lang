@@ -771,10 +771,10 @@ private
             → ArithRun s (dispatch-arith val-x86-64 blk n s) W v
   frame-run s n blk W v ok fits rm out = record
     { ar-out  = out
-    ; ar-role = λ { role-sp _ → Sub.sub-rsp ; role-clos _ → Sub.sub-r12 ; role-heap _ → Sub.sub-r15
-                  ; role-in1 _ → Sub.sub-rdi ; role-out ne → ⊥-elim (ne refl)
-                  ; (role-gp zero) _ → Sub.sub-r13 ; (role-gp (suc zero)) _ → Sub.sub-r14
-                  ; (role-gp (suc (suc zero))) _ → Sub.sub-rbx ; (role-gp (suc (suc (suc _)))) _ → Sub.sub-rbp }
+    ; ar-role = λ { role-sp _ _ → Sub.sub-rsp ; role-clos _ _ → Sub.sub-r12 ; role-heap _ _ → Sub.sub-r15
+                  ; role-in1 _ _ → Sub.sub-rdi ; role-out ne _ → ⊥-elim (ne refl)
+                  ; (role-gp zero) _ _ → Sub.sub-r13 ; (role-gp (suc zero)) _ _ → Sub.sub-r14
+                  ; (role-gp (suc (suc zero))) _ _ → Sub.sub-rbx ; (role-gp (suc (suc (suc _)))) _ _ → Sub.sub-rbp }
     ; ar-mem  = Sub.sub-mem
     ; ar-halt = Sub.sub-halt }
     where module Sub = AF.Sub val-x86-64 n blk s W ok fits rm

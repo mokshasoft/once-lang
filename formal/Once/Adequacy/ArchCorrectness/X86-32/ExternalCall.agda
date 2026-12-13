@@ -95,14 +95,14 @@ private
   preserved-not-dst (there (there (there (there (there ()))))) refl
 
   -- the roles a call keeps are callee-saved registers
-  saved : Saved
-  saved role-sp   _ _ _ = esp , here refl , λ _ → refl
-  saved role-clos _ _ _ = ebx , there (here refl) , λ _ → refl
-  saved role-heap _ _ _ = esi , there (there (here refl)) , λ _ → refl
-  saved role-out  _ n _ = ⊥-elim (n refl)
-  saved role-in1  _ _ n = ⊥-elim (n refl)
-  saved (role-gp zero) _ _ _    = edi , there (there (there (here refl))) , λ _ → refl
-  saved (role-gp (suc k)) _ _ _ = ebp , there (there (there (there (here refl)))) , λ _ → refl
+  saved : Saved (FrameSemantics.fs-sclob FS)
+  saved role-sp   _ _ _ _ = esp , here refl , λ _ → refl
+  saved role-clos _ _ _ _ = ebx , there (here refl) , λ _ → refl
+  saved role-heap _ _ _ _ = esi , there (there (here refl)) , λ _ → refl
+  saved role-out  _ n _ _ = ⊥-elim (n refl)
+  saved role-in1  _ _ n _ = ⊥-elim (n refl)
+  saved (role-gp zero) _ _ _ _    = edi , there (there (there (here refl))) , λ _ → refl
+  saved (role-gp (suc k)) _ _ _ _ = ebp , there (there (there (there (here refl)))) , λ _ → refl
 
 module Owed32 = EO o FS machine fastcall-i386 (arch-numerics x86-32) x86-32-roles xreg word-eq X.State.halted X.heap-base FS32.x86-32-link-claim
   X.State.pc XS.Program compile-trace X.find-label blk-off blk-len X.exec X.W.modulus
