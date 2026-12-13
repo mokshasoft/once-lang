@@ -44,6 +44,7 @@
 
 .text
 .align 16
+#once stack emit 7
 .global emit
 .type emit, @function
 emit:
@@ -81,6 +82,7 @@ emit:
 # Returns Unit (0) in %rax and, like `emit`, leaves the caller-saved registers
 # holding markers (WORST_CASE_CALLEE).
 .align 16
+#once stack emitF 7
 .global emitF
 .type emitF, @function
 emitF:

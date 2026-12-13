@@ -28,7 +28,8 @@ open import Once.CCC.FrameSemantics using (FrameSemantics; module FrameSemantics
 
 -- Plan 0.105: the machine runs against an interpretation, so these facts about
 -- its states are stated at one.
-module Once.Adequacy.ArchCorrectness.X86-32.ResourceBounds (o : CanonicalName) (ι : Interp) where
+import Data.Nat.Base
+module Once.Adequacy.ArchCorrectness.X86-32.ResourceBounds (o : CanonicalName) (ι : Interp) (rooms : CanonicalName → Data.Nat.Base.ℕ) where
 
 open import Data.Nat.Base using (ℕ; suc; _+_; _<_; _≤_)
 open import Data.Maybe.Base using (just)
@@ -63,7 +64,7 @@ open import Once.CCC.Machine.Flat using (module FlatMachine)
 open import Once.CCC.Target.X86-32.FrameInstantiation using () renaming (x86-32-frame-semantics to x86-32-frame-semantics-at)
 
 x86-32-frame-semantics : FrameSemantics
-x86-32-frame-semantics = x86-32-frame-semantics-at ι
+x86-32-frame-semantics = x86-32-frame-semantics-at ι rooms
 
 ------------------------------------------------------------------------
 -- (HEAP EXHAUSTION, STACK EXHAUSTION and CALL DEPTH — `HeapRoom`, `StackRoom`,

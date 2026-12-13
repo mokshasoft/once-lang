@@ -26,6 +26,7 @@
 .text
 .align 16
 
+#once stack putChar 8
 .global putChar
 .type putChar, @function
 putChar:

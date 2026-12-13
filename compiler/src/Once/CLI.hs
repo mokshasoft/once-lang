@@ -26,7 +26,7 @@ module Once.CLI
 
 import Control.Exception (try, SomeException)
 import Control.Monad (foldM, forM, forM_, unless, when)
-import Data.Char (isSpace)
+import Data.Char (isAlphaNum, isDigit, isSpace)
 import Data.List (isPrefixOf, intercalate, nub)
 import qualified Data.Text as T
 import qualified Data.Text.IO as TIO
@@ -370,8 +370,8 @@ emitWarnings requireLinear arch src m = do
 -- proved by `Once.Adequacy.VCodeCorrect`, D754; the default since D775). `--slot` builds the
 -- linear core's slot lowering instead (`Once.LinCore.Compile.Driver.assemblyCore`, D466), outside
 -- the proof until plan 0.159 T5 deletes it.
-assemblyOf :: BuildOptions -> Bridge.Arch -> Bridge.Resolved -> IO (Either T.Text T.Text)
-assemblyOf opts arch mod_ = do
+assemblyOf :: BuildOptions -> Bridge.Arch -> [([T.Text], Integer)] -> Bridge.Resolved -> IO (Either T.Text T.Text)
+assemblyOf opts arch needs mod_ = do
   when (buildSlot opts) $
     hPutStrLn stderr ("warning: --slot: the slot lowering is outside the verification (D775); "
                       ++ "the verified file is the default build.")
@@ -379,7 +379,7 @@ assemblyOf opts arch mod_ = do
     hPutStrLn stderr ("warning: --unchecked: the program has no room checks. Running out of memory (stack or "
                       ++ "cells) is not detected, so the verification does not cover this build: a run that "
                       ++ "runs out writes past its region.")
-  pure (Bridge.assemblyFromModule (buildOptimize opts) (buildAlloc opts) (buildInlineAlloc opts) (buildUnchecked opts) (buildSlot opts) (buildInlineAll opts) arch mod_)
+  pure (Bridge.assemblyFromModule (buildOptimize opts) (buildAlloc opts) (buildInlineAlloc opts) (buildUnchecked opts) (buildSlot opts) (buildInlineAll opts) arch needs mod_)
 
 runVerifiedBuild :: BuildOptions -> FilePath -> Bridge.Arch -> T.Text -> Bridge.Resolved
                  -> FilePath -> [[T.Text]] -> IO ()
@@ -400,7 +400,9 @@ runVerifiedBuild opts outputBase arch source mod_ strataDir importPaths = do
       else case Bridge.reportFromModule (buildInlineAll opts) (buildOptimize opts) arch mod_ of
         Right reportText -> TIO.writeFile (outputBase ++ ".report") reportText
         Left err         -> hPutStrLn stderr ("--report: " ++ T.unpack err)
-  asm <- assemblyOf opts arch mod_
+  -- plan 0.111 W3 (D797): the callees' declared stack words, read off the stub files the link uses
+  needs <- orDie "Error" =<< stackNeeds strataDir arch importPaths
+  asm <- assemblyOf opts arch needs mod_
   case asm of
     Right asmText -> do
       let asmPath = outputBase ++ ".s"
@@ -500,7 +502,8 @@ runImageBuild opts = do
     unless (Bridge.isProgram mod_) $
       orDie "Error" (Left (input ++ " defines no `main`, so it cannot be a program of an image"))
     emitWarnings (buildRequireLinear opts) arch source mod_
-    asm <- assemblyOf opts arch mod_
+    needs <- orDie "Error" =<< stackNeeds strataDir arch importPaths
+    asm <- assemblyOf opts arch needs mod_
     asmText <- orDie "Compilation error" (either (Left . T.unpack) Right asm)
     let base    = outputBase ++ ".p" ++ show n
         asmPath = base ++ ".s"
@@ -584,13 +587,48 @@ assembleImplFiles strataDir outputBase arch paths = go paths []
                 Left err -> pure (Left ("Failed to alias symbols in " ++ implPath ++ ": " ++ err))
                 Right _  -> go rest (objPath : acc)
 
-    -- The canonical name segments for an interpretation module: the import
-    -- path with the `I` → `Interpretations` rule applied (matching
-    -- importPathToImplPath and what the codegen mangles).
-    canonicalParts :: [T.Text] -> [String]
-    canonicalParts pathParts = case map T.unpack pathParts of
-      ("I" : rest) -> "Interpretations" : rest
-      other        -> other
+    canonicalParts = interpCanonicalParts
+
+-- | The canonical name segments for an interpretation module: the import
+-- path with the `I` → `Interpretations` rule applied (matching
+-- importPathToImplPath and what the codegen mangles).
+interpCanonicalParts :: [T.Text] -> [String]
+interpCanonicalParts pathParts = case map T.unpack pathParts of
+  ("I" : rest) -> "Interpretations" : rest
+  other        -> other
+
+-- | Plan 0.111 W3 (D797): each callee's declared stack words, the lines `#once stack <name> <words>`
+-- of the imported interpretations' stub files for this arch, by the operation's canonical name (the
+-- module's path, then the name). That the stub keeps within them is its author's premise
+-- (`CPU.Implements.within`); `formal/scripts/stub-abi-sweep.py` measures the shipped stubs against
+-- them. There is no default: a declared operation the stub file defines (one the program can link)
+-- without its line is refused, naming it.
+stackNeeds :: FilePath -> Bridge.Arch -> [[T.Text]] -> IO (Either String [([T.Text], Integer)])
+stackNeeds strataDir arch paths = fmap (fmap concat . sequence) (mapM one paths)
+  where
+    one p = do
+      let implPath = importPathToImplPath strataDir arch p
+      exists <- doesFileExist implPath
+      if not exists
+        then pure (Right [])
+        else do
+          -- char8: a stub's comments need not be in the locale's encoding (as the Host's)
+          src <- withFile implPath ReadMode (\h -> hSetEncoding h char8 >> TIO.hGetContents h)
+          ops <- map (T.dropWhileEnd (== ':')) <$> interpOpNames (importPathToFilePath strataDir p)
+          let ls       = T.lines src
+              declared = [ (n, read (T.unpack w) :: Integer)
+                         | l <- ls, [h, k, n, w] <- [T.words l]
+                         , h == T.pack "#once", k == T.pack "stack", not (T.null w), T.all isDigit w ]
+              code     = [ l | l <- ls, not (T.pack "#" `T.isPrefixOf` T.stripStart l) ]
+              ident c  = isAlphaNum c || c == '_'
+              defines op = any (\l -> op `elem` T.split (not . ident) l) code
+              missing  = [ op | op <- ops, defines op, op `notElem` map fst declared ]
+              parts    = map T.pack (interpCanonicalParts p)
+          pure $ case missing of
+            [] -> Right [ (parts ++ [n], w) | (n, w) <- declared ]
+            ms -> Left (implPath ++ ": no `#once stack <name> <words>` line for "
+                        ++ intercalate ", " (map T.unpack ms)
+                        ++ " (a callee's stack words are declared beside its code; plan 0.111 W3)")
 
 -- | Extract an interpretation module's operation names — the `signature <name>`
 -- declarations in its `.once` file. These are the external SigOps whose symbols

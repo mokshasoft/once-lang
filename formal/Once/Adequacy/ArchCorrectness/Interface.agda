@@ -45,7 +45,6 @@ open import Once.Spec.Trace using (Tr; _⊑ᵗ⟨_⟩_)
 open import Once.CCC.FrameSemantics using (FrameSemantics; fs-numerics; fs-ffi; module FrameSemantics)
 open import Once.CCC.Machine.SMCore
 open import Once.CCC.Machine.Flat using (module FlatMachine)
-import Once.CCC.Codegen.StackDepth
 open import Once.CCC.Codegen.RoomChecks using (module Rooms)
 open import Once.CCC.Codegen.FlatStepLemmas using (module FlatStepsAPI)
 open import Once.Adequacy.FlatEvents using (module FlatEventTrace)
@@ -96,8 +95,6 @@ record ArchSim (o : CanonicalName) (B : Backend) : Set₁ where
     word-eq     : FrameSemantics.frame-word FS ≡ slot-size
     -- the backend's frames are rounded for the machine's stack alignment (D772)
     align-eq    : RegOps.align-1 (Backend.reg-ops B) ≡ FrameSemantics.frame-align FS
-    -- …and its rooms are the ones the compiler checks at (plan 0.111 W, D796)
-    rooms-eq    : FrameSemantics.fs-rooms FS ≡ Once.CCC.Codegen.StackDepth.default-rooms
     entry-frame : FrameSemantics.Frame FS
     entry-regs  : Registers FS
 

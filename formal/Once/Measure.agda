@@ -30,8 +30,16 @@ open import Once.Target.Backend using (Backend; module Backend)
 open import Once.CCC.Codegen.RoomChecks using (checks; module Rooms)
 open import Once.CCC.Codegen.StackDepth
   using (Depths; module Depths; Owner; o-start; o-entry; own; ok-at; kind; Kind; k-call; k-clo; k-sig; k-entry
-        ; k-label; k-jump; k-branch; k-ret; k-start; k-none; consistent?; cost; pastO; extra-k; chk; default-rooms)
-open Rooms default-rooms using (room-checks)
+        ; k-label; k-jump; k-branch; k-ret; k-start; k-none; consistent?; cost; pastO; extra-k; chk)
+open import Once.Spec.Name using (CanonicalName)
+import Data.Nat.Base
+
+-- the report's room at an external call: a fixed 64 words for every name (the former window, D776). A
+-- report, not a build: a build's rooms are its callees' declared words (`Driver`, D797)
+report-rooms : CanonicalName → Data.Nat.Base.ℕ
+report-rooms _ = 64
+
+open Rooms report-rooms using (room-checks)
 open import Once.CCC.Codegen.StackDepthTable using (table)
 open import Once.CCC.Machine.SMCore using (AbstractTrace)
 open import Data.Nat using (ℕ; zero; suc)
@@ -86,7 +94,7 @@ private
       go _             = counts T o′ r u c n
 
   depth-diag : AbstractTrace → String
-  depth-diag t = go (table default-rooms t)
+  depth-diag t = go (table report-rooms t)
     where
       go : Depths → String
       go T = "depth-table: " Data.String.++ (if consistent? T P then "certified" else "FALLBACK")

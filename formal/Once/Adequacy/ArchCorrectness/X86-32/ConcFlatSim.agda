@@ -81,8 +81,6 @@ open import Once.CCC.FrameSemantics using (fs-numerics)
 open import Once.Target.Arch using (x86-32; arch-numerics)
 module Once.Adequacy.ArchCorrectness.X86-32.ConcFlatSim (o : CanonicalName)
   (FS : FrameSemantics)
-  -- …its rooms the compiler's (plan 0.111 W, D796: `refl` at the arch's instance)
-  (rooms-eq : FrameSemantics.fs-rooms FS ≡ Once.CCC.Codegen.StackDepth.default-rooms)
   (word-eq : frame-word FS ≡ slot-size)
   -- …and the float format pinned to this target's, the companion of `word-eq`
   -- (plan 0.73, D113). Passed straight through to `FlatSimulation`, which is
@@ -141,6 +139,8 @@ module Once.Adequacy.ArchCorrectness.X86-32.ConcFlatSim (o : CanonicalName)
   -- the world this frame semantics runs in: an external call is the callee's.
   (callees : Once.Adequacy.CPU.X86-32.ABIMachine.Callees)
   (implements : Once.Adequacy.CPU.Implements.Implements (FrameSemantics.fs-interp FS) callees)
+  -- …and the room checks ran at its callees' declared words (D797: `refl` at the arch's instance)
+  (rooms-eq : FrameSemantics.fs-rooms FS ≡ Once.Target.ABI.Window.rooms-of x86-32 (Once.Adequacy.CPU.Implements.Implements.needs implements))
   where
 
 open import Data.Maybe using (Maybe; just; nothing)
@@ -702,11 +702,11 @@ private
   module I = Once.Adequacy.CPU.Implements.Implements implements using (well-formed; meaning; distinct; words; at-meaning; conforms; within)
   module Decl32 = Once.Adequacy.ArchCorrectness.FlatCore.ExternalDeclared FS machine fastcall-i386 (arch-numerics x86-32) num-eq
     (ImplCallees.signature callees) I.well-formed I.meaning I.distinct I.words I.at-meaning (ImplCallees.callees callees) I.conforms
-    _ I.within (Once.Target.ABI.Window.reserved-at x86-32 (FrameSemantics.fs-rooms FS) rooms-eq)
+    _ I.within (Once.Target.ABI.Window.reserved-at x86-32 (Once.Adequacy.CPU.Implements.Implements.needs implements) (FrameSemantics.fs-rooms FS) rooms-eq)
     using (Declared; declared; declared-meant)
   module Event = Once.Adequacy.ArchCorrectness.FlatCore.ExternalEvent FS machine fastcall-i386 (arch-numerics x86-32) num-eq
     (ImplCallees.signature callees) I.well-formed I.meaning I.distinct I.words I.at-meaning (ImplCallees.callees callees) I.conforms
-    _ I.within (Once.Target.ABI.Window.reserved-at x86-32 (FrameSemantics.fs-rooms FS) rooms-eq)
+    _ I.within (Once.Target.ABI.Window.reserved-at x86-32 (Once.Adequacy.CPU.Implements.Implements.needs implements) (FrameSemantics.fs-rooms FS) rooms-eq)
     using (declared-event)
 
 private

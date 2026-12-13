@@ -105,6 +105,7 @@
 #----------------------------------------------------------------------
 #Input: Unit (ignored)
 #Output: Does not return
+#once stack exit0 0
 .global exit0
 .type exit0, @function
 exit0:
@@ -119,6 +120,7 @@ exit0:
 #----------------------------------------------------------------------
 #Input: Int (exit code)
 #Output: Does not return
+#once stack exit 0
 .global exit
 .type exit, @function
 exit:
@@ -133,6 +135,7 @@ exit:
 #----------------------------------------------------------------------
 #Input: Unit (ignored)
 #Output: Int (pid)
+#once stack getpid 0
 .global getpid
 .type getpid, @function
 getpid:
@@ -144,6 +147,7 @@ getpid:
 #----------------------------------------------------------------------
 #getppid - Get parent process ID
 #----------------------------------------------------------------------
+#once stack getppid 0
 .global getppid
 .type getppid, @function
 getppid:
@@ -155,6 +159,7 @@ getppid:
 #----------------------------------------------------------------------
 #getuid - Get user ID
 #----------------------------------------------------------------------
+#once stack getuid 0
 .global getuid
 .type getuid, @function
 getuid:
@@ -166,6 +171,7 @@ getuid:
 #----------------------------------------------------------------------
 #geteuid - Get effective user ID
 #----------------------------------------------------------------------
+#once stack geteuid 0
 .global geteuid
 .type geteuid, @function
 geteuid:
@@ -177,6 +183,7 @@ geteuid:
 #----------------------------------------------------------------------
 #getgid - Get group ID
 #----------------------------------------------------------------------
+#once stack getgid 0
 .global getgid
 .type getgid, @function
 getgid:
@@ -188,6 +195,7 @@ getgid:
 #----------------------------------------------------------------------
 #getegid - Get effective group ID
 #----------------------------------------------------------------------
+#once stack getegid 0
 .global getegid
 .type getegid, @function
 getegid:
@@ -268,6 +276,7 @@ fd_write:
 #----------------------------------------------------------------------
 #Input: Int (fd)
 #Output: Int (0 or -errno)
+#once stack fd_close 0
 .global fd_close
 .type fd_close, @function
 fd_close:
@@ -282,6 +291,7 @@ fd_close:
 #----------------------------------------------------------------------
 #Input: Int (fd)
 #Output: Int (new fd or -errno)
+#once stack fd_dup 0
 .global fd_dup
 .type fd_dup, @function
 fd_dup:
@@ -296,6 +306,7 @@ fd_dup:
 #----------------------------------------------------------------------
 #Input: (oldfd, newfd)
 #Output: Int (new fd or -errno)
+#once stack fd_dup2 0
 .global fd_dup2
 .type fd_dup2, @function
 fd_dup2:
@@ -521,6 +532,7 @@ chmod:
 #----------------------------------------------------------------------
 #Input: (fd, mode)
 #Output: Int (0 or -errno)
+#once stack fchmod 0
 .global fchmod
 .type fchmod, @function
 fchmod:
@@ -575,6 +587,7 @@ truncate:
 #----------------------------------------------------------------------
 #Input: (fd, length)
 #Output: Int (0 or -errno)
+#once stack ftruncate 0
 .global ftruncate
 .type ftruncate, @function
 ftruncate:
@@ -679,6 +692,7 @@ chroot:
 #----------------------------------------------------------------------
 #Input: (fd, offset, whence), the flat block [fd, offset, whence] at rdi
 #Output: Int (new position or -errno)
+#once stack lseek 0
 .global lseek
 .type lseek, @function
 lseek:
@@ -700,6 +714,7 @@ lseek:
 #----------------------------------------------------------------------
 #Input: Unit (ignored)
 #Output: Int (seconds since epoch)
+#once stack time 0
 .global time
 .type time, @function
 time:
@@ -733,6 +748,7 @@ clock_gettime:
 #----------------------------------------------------------------------
 #Input: Int (seconds)
 #Output: Int (remaining seconds)
+#once stack sleep 5
 .global sleep
 .type sleep, @function
 sleep:
@@ -763,6 +779,7 @@ sleep:
 #----------------------------------------------------------------------
 #Input: Int (microseconds)
 #Output: Int (0 or -errno)
+#once stack usleep 5
 .global usleep
 .type usleep, @function
 usleep:
@@ -959,6 +976,7 @@ mprotect:
 #----------------------------------------------------------------------
 #Input: (pid, sig)
 #Output: Int (0 or -errno)
+#once stack kill 0
 .global kill
 .type kill, @function
 kill:
@@ -976,6 +994,7 @@ kill:
 #----------------------------------------------------------------------
 #Input: Int (sig)
 #Output: Int (0 or -errno)
+#once stack raise 0
 .global raise
 .type raise, @function
 raise:
@@ -996,6 +1015,7 @@ raise:
 #----------------------------------------------------------------------
 #Input: Unit (ignored)
 #Output: Int (-errno, always -EINTR)
+#once stack pause 0
 .global pause
 .type pause, @function
 pause:
@@ -1032,6 +1052,7 @@ pipe:
 #----------------------------------------------------------------------
 #Input: (domain, type, protocol), the flat block [domain, type, protocol] at rdi
 #Output: Int (fd or -errno)
+#once stack socket 0
 .global socket
 .type socket, @function
 socket:
@@ -1072,6 +1093,7 @@ bind:
 #----------------------------------------------------------------------
 #Input: (sockfd, backlog)
 #Output: Int (0 or -errno)
+#once stack listen 0
 .global listen
 .type listen, @function
 listen:
@@ -1198,6 +1220,7 @@ recv:
 #----------------------------------------------------------------------
 #Input: (sockfd, how)
 #Output: Int (0 or -errno)
+#once stack shutdown 0
 .global shutdown
 .type shutdown, @function
 shutdown:
@@ -1396,6 +1419,7 @@ futex:
 #----------------------------------------------------------------------
 #Input: Unit (ignored)
 #Output: Int (tid)
+#once stack gettid 0
 .global gettid
 .type gettid, @function
 gettid:

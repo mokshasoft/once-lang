@@ -74,8 +74,6 @@ open import Once.Target.Arch using (riscv64; arch-numerics)
 module Once.Adequacy.ArchCorrectness.RiscV64.ConcFlatSim
   (o : CanonicalName)
   (FS : FrameSemantics)
-  -- …its rooms the compiler's (plan 0.111 W, D796: `refl` at the arch's instance)
-  (rooms-eq : FrameSemantics.fs-rooms FS ≡ Once.CCC.Codegen.StackDepth.default-rooms)
   (word-eq : frame-word FS ≡ slot-size)
   -- …and the float format pinned to this target's, the companion of `word-eq`
   -- (plan 0.73, D113). Passed straight through to `FlatSimulation`, which is
@@ -143,6 +141,8 @@ module Once.Adequacy.ArchCorrectness.RiscV64.ConcFlatSim
   -- the world this frame semantics runs in: an external call is the callee's.
   (callees : Once.Adequacy.CPU.RiscV64.ABIMachine.Callees)
   (implements : Once.Adequacy.CPU.Implements.Implements (FrameSemantics.fs-interp FS) callees)
+  -- …and the room checks ran at its callees' declared words (D797: `refl` at the arch's instance)
+  (rooms-eq : FrameSemantics.fs-rooms FS ≡ Once.Target.ABI.Window.rooms-of riscv64 (Once.Adequacy.CPU.Implements.Implements.needs implements))
   where
 
 open import Data.Nat using (ℕ; suc; _+_)
@@ -680,11 +680,11 @@ private
   module I = Once.Adequacy.CPU.Implements.Implements implements using (well-formed; meaning; distinct; words; at-meaning; conforms; within)
   module DeclR = Once.Adequacy.ArchCorrectness.FlatCore.ExternalDeclared FS machine lp64-riscv64 (arch-numerics riscv64) num-eq
     (ImplCallees.signature callees) I.well-formed I.meaning I.distinct I.words I.at-meaning (ImplCallees.callees callees) I.conforms
-    _ I.within (Once.Target.ABI.Window.reserved-at riscv64 (FrameSemantics.fs-rooms FS) rooms-eq)
+    _ I.within (Once.Target.ABI.Window.reserved-at riscv64 (Once.Adequacy.CPU.Implements.Implements.needs implements) (FrameSemantics.fs-rooms FS) rooms-eq)
     using (Declared; declared; declared-meant)
   module Event = Once.Adequacy.ArchCorrectness.FlatCore.ExternalEvent FS machine lp64-riscv64 (arch-numerics riscv64) num-eq
     (ImplCallees.signature callees) I.well-formed I.meaning I.distinct I.words I.at-meaning (ImplCallees.callees callees) I.conforms
-    _ I.within (Once.Target.ABI.Window.reserved-at riscv64 (FrameSemantics.fs-rooms FS) rooms-eq)
+    _ I.within (Once.Target.ABI.Window.reserved-at riscv64 (Once.Adequacy.CPU.Implements.Implements.needs implements) (FrameSemantics.fs-rooms FS) rooms-eq)
     using (declared-event)
 
 private

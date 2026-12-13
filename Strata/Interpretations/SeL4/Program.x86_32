@@ -27,6 +27,7 @@
 .align 16
 
 # start : ((tcb, program), arg) -> seL4_Error
+#once stack start 14
 .global start
 .type start, @function
 start:
@@ -59,6 +60,7 @@ start:
 .size start, .-start
 
 # arg : Unit -> Int
+#once stack arg 1
 .global arg
 .type arg, @function
 arg:

@@ -34,7 +34,8 @@ open import Once.CCC.FrameSemantics using (FrameSemantics; module FrameSemantics
 
 -- Plan 0.105: the machine runs against an interpretation, so these facts about
 -- its states are stated at one.
-module Once.Adequacy.ArchCorrectness.RiscV64.ResourceBounds (o : CanonicalName) (ι : Interp) where
+import Data.Nat.Base
+module Once.Adequacy.ArchCorrectness.RiscV64.ResourceBounds (o : CanonicalName) (ι : Interp) (rooms : CanonicalName → Data.Nat.Base.ℕ) where
 
 open import Data.Nat.Base using (ℕ; suc; _+_)
 open import Data.Maybe.Base using (just)
@@ -61,7 +62,7 @@ open import Once.CCC.Machine.Flat using (module FlatMachine)
 open import Once.CCC.Target.RiscV64.FrameInstantiation using () renaming (rv64-frame-semantics to rv64-frame-semantics-at)
 
 rv64-frame-semantics : FrameSemantics
-rv64-frame-semantics = rv64-frame-semantics-at ι
+rv64-frame-semantics = rv64-frame-semantics-at ι rooms
 open import Once.Type using (fits-int; fits-float)
 open import Once.Spec.Float.Dyadic using (binary64)
 open import Once.Spec.Float.Decimal using (Decimal)

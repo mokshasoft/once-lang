@@ -48,17 +48,22 @@ import Once.Compile.Emit
 import Once.LinCore.Compile.Driver
 import Once.Adequacy.CertifiedFile
 import Once.Adequacy.CPU
-open import Once.Adequacy.CPU.Implementing using (Implementing; implementing-at)
-open import Once.Target.ABI.Window using (window-needs)
+open import Once.Adequacy.CPU.Implementing using (ImplementingAt; implementing-at)
+open import Once.Spec.Name using (CanonicalName)
+open import Data.Nat.Base using (ℕ)
 
 module Once.Adequacy.SpecApex
-  (arch-correct : ∀ (ι : Interp) (arch : Arch) (cs : Once.Adequacy.CPU.CalleesOf arch) → Implementing arch ι cs → Compile.ArchCorrect arch ι cs)
+  -- plan 0.111 W3 (D797): the callees' declared stack words on each arch, the words the compiler's room
+  -- checks run at (the CLI reads them off the stub files); the claim is over the implementations
+  -- whose callees keep within them (`Implementation.within`)
+  (needs : Arch → CanonicalName → ℕ)
+  (arch-correct : ∀ (ι : Interp) (arch : Arch) (cs : Once.Adequacy.CPU.CalleesOf arch) (nd : CanonicalName → ℕ) → ImplementingAt arch ι cs nd → Compile.ArchCorrect arch ι cs nd)
   -- plan 0.146 (D466): a program Builds (the compiler's file)
   (core-built : ∀ (arch : Arch) (doOpt : Bool) (m : Once.Parser.Module.Core.Resolved)
                   (ir : Once.IR.IR (Once.IRTy.⌊_⌋ (Once.Spec.Type.Unit {0})) (Once.IRTy.⌊_⌋ (Once.Spec.Type.Unit {0}))) →
                 Once.Denotation.Admissible.AdmissibleM arch (Once.Parser.Module.Core.Resolved.rmodule m) →
                 Once.Compile.moduleToIR m ≡ Data.Maybe.just ir →
-                Data.Product.Σ (Once.Compile.Emit.FileOf arch) (λ F → Once.LinCore.Compile.Driver.coreFileAt Once.Adequacy.CertifiedFile.certified doOpt arch m ≡ Data.Sum.inj₂ F)) where
+                Data.Product.Σ (Once.Compile.Emit.FileOf arch) (λ F → Once.LinCore.Compile.Driver.coreFileAt Once.Adequacy.CertifiedFile.certified doOpt arch (needs arch) m ≡ Data.Sum.inj₂ F)) where
 
 open import Data.Bool using (Bool)
 open import Data.List using (List; map)
@@ -112,7 +117,7 @@ open Words using (KeysW)
 import Once.Adequacy.SpecGrammar.Written as Written
 import Once.Adequacy.SpecFront.TypedBack
 
-module VC = Compile.WithCPU arch-correct core-built
+module VC = Compile.WithCPU needs arch-correct core-built
   using (Admissible; SigOf; compile; correctᵈ; exec; ⟦_⟧ᵈᴵ)
 
 ------------------------------------------------------------------------
@@ -140,8 +145,8 @@ record Implementation (Σ : Signature) : Set where
     interp   : Obs.Interp Σ
     callees  : ∀ arch → Conform.Callees Σ (abi-machine arch) (convention arch) (arch-numerics arch)
     conforms : ∀ arch → Conform.Conforms Σ (abi-machine arch) (convention arch) (arch-numerics arch) interp (callees arch)
-    -- …and keeps within the stack its name is given (D776)
-    within   : ∀ arch → Conform.Within Σ (abi-machine arch) (convention arch) (arch-numerics arch) (callees arch) (window-needs arch)
+    -- …and keeps within the declared words on each arch (D776, D797: its stub's `#once stack` lines)
+    within   : ∀ arch → Conform.Within Σ (abi-machine arch) (convention arch) (arch-numerics arch) (callees arch) (needs arch)
 
 -- the callees, as each arch's run takes them
 calleesOf : ∀ {Σ} → Implementation Σ → (arch : Arch) → CalleesOf arch
@@ -231,7 +236,7 @@ module _ (br : Bridges) where
                  J          = Implementation.interp I
              in subst (λ x → x ⊑ behaviour (arch-numerics arch) tp′ J) (sym eqE)
                       (⊑≈-trans trans (runs (signature tp′) u wf J (calleesOf I)
-                         (implementing-at arch (signature tp′) wf (VC.SigOf.uniq u) (VC.SigOf.words u) J (Implementation.callees I arch) (Implementation.conforms I arch) (Implementation.within I arch))) (means J))
+                         (implementing-at arch (signature tp′) wf (VC.SigOf.uniq u) (VC.SigOf.words u) J (Implementation.callees I arch) (Implementation.conforms I arch) (needs arch) (Implementation.within I arch))) (means J))
 
       completeness : ∀ tp → src ⊢ tp → Admissible (arch-numerics arch) tp →
           Σ[ bytes ∈ List Byte ] (compile arch doOpt src ≡ just bytes)

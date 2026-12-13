@@ -41,7 +41,9 @@ open import Once.LinCore.Compile.Driver
         ; coreAfterᵛ; coreAtᵛ; srcsAtᵛ; mainAtᵛ)
 open import Once.LinCore.Inline.Defs using (inlineDefs)
 import Once.LinCore.Compile.ImageAndFile
-import Once.CCC.Codegen.StackDepth
+open import Once.Spec.Name using (CanonicalName)
+open import Data.Nat.Base using (ℕ)
+open import Once.Target.ABI.Window using (rooms-of)
 
 -- a function's value at an equal argument
 private
@@ -49,9 +51,9 @@ private
   via f refl p = p
 
 -- the backend's file of a setting's image, for an arch
-FileFrom : (s : Setting) (arch : Arch) → List CompiledSrc → ∀ {T : Type} → T <: EffUU → FileOf arch
-FileFrom s arch srcs pm =
-  toFileOf arch (Once.LinCore.Compile.ImageAndFile.fileOfImage (arch-numerics arch) Once.CCC.Codegen.StackDepth.default-rooms (backend arch) (Setting.alloc s) (Setting.inlineAlloc s)
+FileFrom : (s : Setting) (arch : Arch) → (CanonicalName → ℕ) → List CompiledSrc → ∀ {T : Type} → T <: EffUU → FileOf arch
+FileFrom s arch needs srcs pm =
+  toFileOf arch (Once.LinCore.Compile.ImageAndFile.fileOfImage (arch-numerics arch) (rooms-of arch needs) (backend arch) (Setting.alloc s) (Setting.inlineAlloc s)
     (settingImage s (arch-numerics arch) (Backend.reg-ops (backend arch)) (arch-gp arch) srcs pm)
     (Once.LinCore.Compile.ImageAndFile.blocksAt (arch-numerics arch) (settingOrder s (arch-numerics arch) srcs) pm)
     (image-externs (settingImage s (arch-numerics arch) (Backend.reg-ops (backend arch)) (arch-gp arch) srcs pm)))
@@ -59,16 +61,16 @@ FileFrom s arch srcs pm =
 -- ★ the claim: at every checked setting, a program's file is the one built from `settingImage`
 FileAtSetting : Set
 FileAtSetting =
-  ∀ (s : Setting) (doOpt : Bool) (arch : Arch) (m : Resolved) (c : List CompiledFun) ir (srcs : List CompiledSrc) {T : Type} (pm : T <: EffUU)
+  ∀ (s : Setting) (doOpt : Bool) (arch : Arch) (needs : CanonicalName → ℕ) (m : Resolved) (c : List CompiledFun) ir (srcs : List CompiledSrc) {T : Type} (pm : T <: EffUU)
   → checkModule Heap doOpt arch m ≡ inj₂ c → moduleToIR m ≡ just ir → srcModule Heap false m ≡ inj₂ srcs → mainOf srcs ≡ just (T , pm)
-  → coreFileAt s doOpt arch m ≡ inj₂ (FileFrom s arch srcs pm)
+  → coreFileAt s doOpt arch needs m ≡ inj₂ (FileFrom s arch needs srcs pm)
 
 -- ★ proved, a case per path (and per allocator mode on `--vcode`, whose expansion is spelled apart;
 -- D775: the slot lowering is no checked path)
 file-at : FileAtSetting
-file-at (setting (vcode all) a true) doOpt arch m c ir srcs pm ec mi es em =
-  via (coreAfterᵛ arch a true all m) ec (via (coreAtᵛ arch a true all m) mi
-    (via (srcsAtᵛ arch a true all) es (via (mainAtᵛ arch a true (inlineDefs all srcs)) em refl)))
-file-at (setting (vcode all) a false) doOpt arch m c ir srcs pm ec mi es em =
-  via (coreAfterᵛ arch a false all m) ec (via (coreAtᵛ arch a false all m) mi
-    (via (srcsAtᵛ arch a false all) es (via (mainAtᵛ arch a false (inlineDefs all srcs)) em refl)))
+file-at (setting (vcode all) a true) doOpt arch needs m c ir srcs pm ec mi es em =
+  via (coreAfterᵛ arch needs a true all m) ec (via (coreAtᵛ arch needs a true all m) mi
+    (via (srcsAtᵛ arch needs a true all) es (via (mainAtᵛ arch needs a true (inlineDefs all srcs)) em refl)))
+file-at (setting (vcode all) a false) doOpt arch needs m c ir srcs pm ec mi es em =
+  via (coreAfterᵛ arch needs a false all m) ec (via (coreAtᵛ arch needs a false all m) mi
+    (via (srcsAtᵛ arch needs a false all) es (via (mainAtᵛ arch needs a false (inlineDefs all srcs)) em refl)))

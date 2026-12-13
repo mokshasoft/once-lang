@@ -19,10 +19,12 @@ import Once.LinCore.VCode.Arm.Monoid.RegisterOp
 import Once.LinCore.Core.Syntax
 import Once.LinCore.CoreOpt.Recognise.Table
 
+open import Once.Spec.Name using (CanonicalName)
+open import Data.Nat.Base using (ℕ)
 module Once.CCC.Target.RiscV64.VCode.RegisterAdd where
 
-rsig-riscv64 : ∀ (ι : Interp) e (s : Once.LinCore.Core.Syntax.Sig (fs-numerics (rv64-frame-semantics ι)))
-             → Once.LinCore.CoreOpt.Recognise.Table.isOp (fs-numerics (rv64-frame-semantics ι)) e s ≡ true
-             → FrameSemantics.fs-rsig (rv64-frame-semantics ι) (Once.LinCore.Core.Syntax.Sig.info s) ≡ true
-rsig-riscv64 ι = Once.LinCore.VCode.Arm.Monoid.RegisterOp.rsig-three (fs-numerics (rv64-frame-semantics ι)) (rv64-frame-semantics ι)
+rsig-riscv64 : ∀ (ι : Interp) (rooms : CanonicalName → ℕ) e (s : Once.LinCore.Core.Syntax.Sig (fs-numerics (rv64-frame-semantics ι rooms)))
+             → Once.LinCore.CoreOpt.Recognise.Table.isOp (fs-numerics (rv64-frame-semantics ι rooms)) e s ≡ true
+             → FrameSemantics.fs-rsig (rv64-frame-semantics ι rooms) (Once.LinCore.Core.Syntax.Sig.info s) ≡ true
+rsig-riscv64 ι rooms = Once.LinCore.VCode.Arm.Monoid.RegisterOp.rsig-three (fs-numerics (rv64-frame-semantics ι rooms)) (rv64-frame-semantics ι rooms)
                    Once.CCC.Target.RiscV64.RegSigop.arch (λ si → refl)

@@ -230,7 +230,7 @@ the value the caller asked at. The callee tracks the world's *answer*. What the 
 | D2 | **Placement by kind** (D447 kept): scalar in the register, no-word value not passed, any other value by reference. One `At` for arguments and answers; a block answer's address is returned in `ret` (sret). Argument = 1st integer-argument register, destination = 2nd, answer = integer return register. **[replaces D382's class rules]** | One rule, stated once (§2.3); every op has a C prototype; no FP register file; no change to the abstract machine's classification. |
 | D3 | **The totality condition in one place** (`Post`): answer iff an answer exists; plus `ran-out` (D374). `Unit` = no words, so its answer leaves `ret` unspecified. | Matches `Spec.Observation` and `Spec.Trace`'s `⊑` exactly; no special case. |
 | D4 | **Block answers are written at `dst`**, its own register, its window disjoint from the argument's and the stack's; `ret = dst` on return. **[amends D451: `dst` is not the return register on entry; no overlap]** | Destination passing (D451, D147), with the domain A ⊗ Dst_b (§2.4). `ret = dst` is the C sret rule and is what today's stubs do (S0). |
-| D5 | **One stack window per target**: 64 words below the pre-call `sp` (return address included). Replaces `sigop-call-words = 5`. | The callee's resources are part of its interface. Measured: riscv64 ≤ 34 words, x86-64 seL4 CNode/TCB 34, x86-32 about 28, Linux ≤ 20. A per-op grade is a later refinement. |
+| D5 | **One stack window per target**: 64 words below the pre-call `sp` (return address included). Replaces `sigop-call-words = 5`. | The callee's resources are part of its interface. Measured: riscv64 ≤ 34 words, x86-64 seL4 CNode/TCB 34, x86-32 about 28, Linux ≤ 20. A per-op grade is a later refinement. (Superseded by D797: each stub declares its words, `#once stack`.) |
 | D6 | **Preserved = sp ∷ the platform's callee-saved set** (riscv64 with `gp`, `tp`); everything else, flags included, unspecified. | Assume what the boundary really guarantees (plan 0.110's shape). |
 | D7 | **`sp` 16-aligned at the call** on all three targets. | The platform C value. Codegen: frames containing an external call round to 16 (approved at merge). |
 | D8 | **Memory**: the callee may write the stack window, the destination window and memory that is not `Owned`; `Owned` = the calling program's region and own image, not the Host's mutable state (§2.6); word-granular frame (§2.5). | The frame rule, honest about seL4's Host. |
@@ -248,7 +248,7 @@ The concrete conventions (`Once/Target/<arch>/ABI.agda`):
 | destination | `rsi` | `edx` | `a1` |
 | answer | `rax` | `eax` | `a0` |
 | preserved | `rsp rbx rbp r12 r13 r14 r15` | `esp ebx esi edi ebp` | `sp gp tp s0`–`s11` |
-| stack window | 64 words | 64 words | 64 words |
+| stack window | call-words (1) + the stub's declared words | call-words (1) + the stub's declared words | the stub's declared words (D797) |
 | `sp` alignment | 2 words (16 B) | 4 words (16 B) | 2 words (16 B) |
 
 - The argument registers are today's `Input1` on x86-64 (`rdi`) and x86-32 (`ecx`). riscv64 moves from `t0` to `a0`,

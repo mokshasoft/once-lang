@@ -56,6 +56,7 @@
 .text
 .balign 4
 
+#once stack putChar 16
 .global putChar
 .type putChar, @function
 putChar:

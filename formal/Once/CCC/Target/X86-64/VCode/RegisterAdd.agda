@@ -19,10 +19,12 @@ import Once.LinCore.VCode.Arm.Monoid.RegisterOp
 import Once.LinCore.Core.Syntax
 import Once.LinCore.CoreOpt.Recognise.Table
 
+open import Once.Spec.Name using (CanonicalName)
+open import Data.Nat.Base using (ℕ)
 module Once.CCC.Target.X86-64.VCode.RegisterAdd where
 
-rsig-x86-64 : ∀ (ι : Interp) e (s : Once.LinCore.Core.Syntax.Sig (fs-numerics (x86-64-frame-semantics ι)))
-            → Once.LinCore.CoreOpt.Recognise.Table.isOp (fs-numerics (x86-64-frame-semantics ι)) e s ≡ true
-            → FrameSemantics.fs-rsig (x86-64-frame-semantics ι) (Once.LinCore.Core.Syntax.Sig.info s) ≡ true
-rsig-x86-64 ι = Once.LinCore.VCode.Arm.Monoid.RegisterOp.rsig-two (fs-numerics (x86-64-frame-semantics ι)) (x86-64-frame-semantics ι)
+rsig-x86-64 : ∀ (ι : Interp) (rooms : CanonicalName → ℕ) e (s : Once.LinCore.Core.Syntax.Sig (fs-numerics (x86-64-frame-semantics ι rooms)))
+            → Once.LinCore.CoreOpt.Recognise.Table.isOp (fs-numerics (x86-64-frame-semantics ι rooms)) e s ≡ true
+            → FrameSemantics.fs-rsig (x86-64-frame-semantics ι rooms) (Once.LinCore.Core.Syntax.Sig.info s) ≡ true
+rsig-x86-64 ι rooms = Once.LinCore.VCode.Arm.Monoid.RegisterOp.rsig-two (fs-numerics (x86-64-frame-semantics ι rooms)) (x86-64-frame-semantics ι rooms)
                   Once.CCC.Target.X86-64.RegSigop.arch (λ si → refl)

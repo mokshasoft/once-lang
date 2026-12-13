@@ -40,6 +40,7 @@
 # ----------------------------------------------------------------------
 # wordBits : Unit -> Int
 # ----------------------------------------------------------------------
+#once stack wordBits 0
 .global wordBits
 .type wordBits, @function
 wordBits:
@@ -50,6 +51,7 @@ wordBits:
 # ----------------------------------------------------------------------
 # getBootInfo : Unit -> Int
 # ----------------------------------------------------------------------
+#once stack getBootInfo 0
 .global getBootInfo
 .type getBootInfo, @function
 getBootInfo:
@@ -60,6 +62,7 @@ getBootInfo:
 # ----------------------------------------------------------------------
 # getIPCBuffer : Unit -> Int  (the root task's IPC buffer)
 # ----------------------------------------------------------------------
+#once stack getIPCBuffer 0
 .global getIPCBuffer
 .type getIPCBuffer, @function
 getIPCBuffer:
@@ -71,6 +74,7 @@ getIPCBuffer:
 # ----------------------------------------------------------------------
 # bootinfo_emptyStart / bootinfo_emptyEnd : Int -> Int
 # ----------------------------------------------------------------------
+#once stack bootinfo_emptyStart 0
 .global bootinfo_emptyStart
 .type bootinfo_emptyStart, @function
 bootinfo_emptyStart:
@@ -78,6 +82,7 @@ bootinfo_emptyStart:
     ret
 .size bootinfo_emptyStart, .-bootinfo_emptyStart
 
+#once stack bootinfo_emptyEnd 0
 .global bootinfo_emptyEnd
 .type bootinfo_emptyEnd, @function
 bootinfo_emptyEnd:
@@ -88,6 +93,7 @@ bootinfo_emptyEnd:
 # ----------------------------------------------------------------------
 # bootinfo_untypedCount : Int -> Int  (untyped.end - untyped.start)
 # ----------------------------------------------------------------------
+#once stack bootinfo_untypedCount 0
 .global bootinfo_untypedCount
 .type bootinfo_untypedCount, @function
 bootinfo_untypedCount:
@@ -99,6 +105,7 @@ bootinfo_untypedCount:
 # ----------------------------------------------------------------------
 # bootinfo_untypedStart : Int -> Int
 # ----------------------------------------------------------------------
+#once stack bootinfo_untypedStart 0
 .global bootinfo_untypedStart
 .type bootinfo_untypedStart, @function
 bootinfo_untypedStart:
@@ -109,6 +116,7 @@ bootinfo_untypedStart:
 # ----------------------------------------------------------------------
 # bootinfo_initThreadTCB / CNode / VSpace : Int -> Int  (fixed slots)
 # ----------------------------------------------------------------------
+#once stack bootinfo_initThreadTCB 0
 .global bootinfo_initThreadTCB
 .type bootinfo_initThreadTCB, @function
 bootinfo_initThreadTCB:
@@ -116,6 +124,7 @@ bootinfo_initThreadTCB:
     ret
 .size bootinfo_initThreadTCB, .-bootinfo_initThreadTCB
 
+#once stack bootinfo_initThreadCNode 0
 .global bootinfo_initThreadCNode
 .type bootinfo_initThreadCNode, @function
 bootinfo_initThreadCNode:
@@ -123,6 +132,7 @@ bootinfo_initThreadCNode:
     ret
 .size bootinfo_initThreadCNode, .-bootinfo_initThreadCNode
 
+#once stack bootinfo_initThreadVSpace 0
 .global bootinfo_initThreadVSpace
 .type bootinfo_initThreadVSpace, @function
 bootinfo_initThreadVSpace:
@@ -133,6 +143,7 @@ bootinfo_initThreadVSpace:
 # ----------------------------------------------------------------------
 # bootinfo_userImageFrames : Int -> Int  (end - start)
 # ----------------------------------------------------------------------
+#once stack bootinfo_userImageFrames 0
 .global bootinfo_userImageFrames
 .type bootinfo_userImageFrames, @function
 bootinfo_userImageFrames:
@@ -144,6 +155,7 @@ bootinfo_userImageFrames:
 # ----------------------------------------------------------------------
 # bootinfo_domainInfo : Int -> Int  (initThreadDomain)
 # ----------------------------------------------------------------------
+#once stack bootinfo_domainInfo 0
 .global bootinfo_domainInfo
 .type bootinfo_domainInfo, @function
 bootinfo_domainInfo:
@@ -155,6 +167,7 @@ bootinfo_domainInfo:
 # bootinfo_getUntyped : (Int * Int) -> (Int * Int * Int)
 #   (bootinfo, index) -> ((paddr, sizeBits), isDevice)
 # ----------------------------------------------------------------------
+#once stack bootinfo_getUntyped 2
 .global bootinfo_getUntyped
 .type bootinfo_getUntyped, @function
 bootinfo_getUntyped:

@@ -18,6 +18,7 @@
 # Basic Arithmetic
 #=======================================================================
 
+#once stack add 0
 .globl add
 .type add, @function
 add:
@@ -27,6 +28,7 @@ add:
     ret
 .size add, .-add
 
+#once stack sub 0
 .globl sub
 .type sub, @function
 sub:
@@ -36,6 +38,7 @@ sub:
     ret
 .size sub, .-sub
 
+#once stack mul 0
 .globl mul
 .type mul, @function
 mul:
@@ -45,6 +48,7 @@ mul:
     ret
 .size mul, .-mul
 
+#once stack div 0
 .globl div
 .type div, @function
 div:
@@ -58,6 +62,7 @@ div:
     ret
 .size div, .-div
 
+#once stack mod 0
 .globl mod
 .type mod, @function
 mod:
@@ -71,6 +76,7 @@ mod:
     ret
 .size mod, .-mod
 
+#once stack neg 0
 .globl neg
 .type neg, @function
 neg:
@@ -78,6 +84,7 @@ neg:
     ret
 .size neg, .-neg
 
+#once stack abs 0
 .globl abs
 .type abs, @function
 abs:
@@ -91,6 +98,7 @@ abs:
 # Comparisons (return 0 or 1)
 #=======================================================================
 
+#once stack eq 0
 .globl eq
 .type eq, @function
 eq:
@@ -101,6 +109,7 @@ eq:
     ret
 .size eq, .-eq
 
+#once stack neq 0
 .globl neq
 .type neq, @function
 neq:
@@ -111,6 +120,7 @@ neq:
     ret
 .size neq, .-neq
 
+#once stack lt 0
 .globl lt
 .type lt, @function
 lt:
@@ -120,6 +130,7 @@ lt:
     ret
 .size lt, .-lt
 
+#once stack le 0
 .globl le
 .type le, @function
 le:
@@ -130,6 +141,7 @@ le:
     ret
 .size le, .-le
 
+#once stack gt 0
 .globl gt
 .type gt, @function
 gt:
@@ -139,6 +151,7 @@ gt:
     ret
 .size gt, .-gt
 
+#once stack ge 0
 .globl ge
 .type ge, @function
 ge:
@@ -153,6 +166,7 @@ ge:
 # Bitwise Operations
 #=======================================================================
 
+#once stack band 0
 .globl band
 .type band, @function
 band:
@@ -162,6 +176,7 @@ band:
     ret
 .size band, .-band
 
+#once stack bor 0
 .globl bor
 .type bor, @function
 bor:
@@ -171,6 +186,7 @@ bor:
     ret
 .size bor, .-bor
 
+#once stack bxor 0
 .globl bxor
 .type bxor, @function
 bxor:
@@ -180,6 +196,7 @@ bxor:
     ret
 .size bxor, .-bxor
 
+#once stack bnot 0
 .globl bnot
 .type bnot, @function
 bnot:
@@ -187,6 +204,7 @@ bnot:
     ret
 .size bnot, .-bnot
 
+#once stack shl 0
 .globl shl
 .type shl, @function
 shl:
@@ -196,6 +214,7 @@ shl:
     ret
 .size shl, .-shl
 
+#once stack shr 0
 .globl shr
 .type shr, @function
 shr:
@@ -209,6 +228,7 @@ shr:
 # Min/Max
 #=======================================================================
 
+#once stack min 0
 .globl min
 .type min, @function
 min:
@@ -220,6 +240,7 @@ min:
     ret
 .size min, .-min
 
+#once stack max 0
 .globl max
 .type max, @function
 max:

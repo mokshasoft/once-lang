@@ -23,6 +23,7 @@
 # ----------------------------------------------------------------------
 # exit0 - Exit with code 0. Input: Unit (ignored). Does not return.
 # ----------------------------------------------------------------------
+#once stack exit0 1
 .global exit0
 .type exit0, @function
 exit0:
@@ -34,6 +35,7 @@ exit0:
 # ----------------------------------------------------------------------
 # exit - Exit with given code. Input: Int (exit code) in %ecx. No return.
 # ----------------------------------------------------------------------
+#once stack exit 1
 .global exit
 .type exit, @function
 exit:
@@ -46,6 +48,7 @@ exit:
 # fd_dup - Duplicate file descriptor. Input: Int (fd) in %ecx.
 # Output: Int (new fd or -errno) in %eax. Returns, so %ebx is preserved.
 # ----------------------------------------------------------------------
+#once stack fd_dup 1
 .global fd_dup
 .type fd_dup, @function
 fd_dup:

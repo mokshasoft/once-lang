@@ -115,6 +115,7 @@ fneg:
 # ----------------------------------------------------------------------
 # Input: a0 = x
 # Output: a0 = |x| (sign bit cleared)
+#once stack fabs 0
 .global fabs
 .type fabs, @function
 fabs:
@@ -133,6 +134,7 @@ fabs:
 # ----------------------------------------------------------------------
 # Input: a0 = x
 # Output: a0 = sqrt x
+#once stack fsqrt 0
 .global fsqrt
 .type fsqrt, @function
 fsqrt:
@@ -253,6 +255,7 @@ intToFloat:
 # ----------------------------------------------------------------------
 # Input: a0 = x (Float)
 # Output: a0 = trunc x (Int)
+#once stack floatToInt 0
 .global floatToInt
 .type floatToInt, @function
 floatToInt:
@@ -270,6 +273,7 @@ floatToInt:
 # ----------------------------------------------------------------------
 # Input: Unit (absent, not read)
 # Output: a0 = pi
+#once stack pi 0
 .global pi
 .type pi, @function
 pi:
@@ -294,6 +298,7 @@ pi:
 # ----------------------------------------------------------------------
 # Input: a0 = &[fst][snd]
 # Output: a0 = fmin.d fst snd
+#once stack fmin 0
 .global fmin
 .type fmin, @function
 fmin:
@@ -309,6 +314,7 @@ fmin:
 # ----------------------------------------------------------------------
 # Input: a0 = &[fst][snd]
 # Output: a0 = fmax.d fst snd
+#once stack fmax 0
 .global fmax
 .type fmax, @function
 fmax:

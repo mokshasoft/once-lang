@@ -59,19 +59,11 @@ block-scratch {n = NFloat} e = required-scratch e
 sigop-call-words : ℕ
 sigop-call-words = 5
 
--- plan 0.111 W (D776, D796): an EXTERNAL callee's room is its name's (`rooms`, what
--- the call writes and the stack its stub declares: `Spec.ABI.Conform.Within`), read
--- by the table (`Depths.room`) the pass runs on. Until the stub files declare theirs
--- (W3) every name's is `callee-window-words`, 64 words below the pre-call stack
--- pointer (return address included; `Once.Target.ABI.Window`), which replaced the 5
--- words D393 sized for arith blocks (S0: emit 8, seL4 34). An internal SigOp is
--- Once's own code and keeps its measured need.
-callee-window-words : ℕ
-callee-window-words = 64
-
--- every name's room, until the stub files declare theirs (W3)
-default-rooms : CanonicalName → ℕ
-default-rooms _ = callee-window-words
+-- plan 0.111 W (D776, D796, D797): an EXTERNAL callee's room is its name's (`rooms`, what
+-- the call writes and the words its stub declares, `Target.ABI.Window.rooms-of`: the
+-- callee keeps within them, `Spec.ABI.Conform.Within`), read by the table (`Depths.room`)
+-- the pass runs on. There is no default: the driver takes the rooms. An internal SigOp
+-- is Once's own code and keeps its measured need.
 
 sigop-scratch : ∀ {A B} → SigOpSem A B → ℕ
 sigop-scratch (blockV e _ _) = block-scratch e

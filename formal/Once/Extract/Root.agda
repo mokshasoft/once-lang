@@ -30,6 +30,8 @@ open import Once.Spec.Surface.Syntax using (Module)
 open import Once.Parser.Module.Core using (Resolved)
 open import Once.Parser.Module.Resolve using (ModuleMap)
 import Once.CCC.Codegen.AllocExpandClasses
+import Once.Target.ABI.Window
+open import Data.Nat.Base using (ℕ)
 import Once.Compile as Compile
 import Once.Parser as Parser
 import Once.Parser.Module.Resolve as Resolve
@@ -72,7 +74,8 @@ record Runs : Set₁ where
     -- (T4e: the driver's dispatch from the flags `--vcode`, `--unchecked`, `--inline`, `--alloc`,
     -- `--inline-alloc` and the optimizer's, `Driver.assemblyFlags`: the only assembly the CLI runs, so
     -- every file it writes is a checked setting's, which the resource claims cover, or `--unchecked`'s)
-    assembly        : Bool → Bool → Bool → Once.CCC.Codegen.AllocExpandClasses.Alloc → Bool → Bool → Arch → Resolved → String ⊎ String
+    -- (plan 0.111 W3, D797: at the callees' declared words, the linked stub files' `#once stack` lines, read by the CLI)
+    assembly        : Bool → Bool → Bool → Once.CCC.Codegen.AllocExpandClasses.Alloc → Bool → Bool → Arch → List (List String × ℕ) → Resolved → String ⊎ String
     -- the tools beside it (D352)
     signatures      : Resolved → String ⊎ String
     check           : Resolved → String ⊎ ⊤
@@ -94,7 +97,7 @@ runs = record
   ; main-ir         = Compile.moduleToIR
   ; resolve-imports = Resolve.resolveImports
   ; warnings        = Warnings.warningsFor
-  ; assembly        = Emit.assemblyFlags
+  ; assembly        = λ sl u all a inl doOpt arch ls → Emit.assemblyFlags sl u all a inl doOpt arch (Once.Target.ABI.Window.needs-of ls)
   ; signatures      = Inspect.signatures
   ; check           = Inspect.check
   ; dump-ir         = Inspect.dumpIR

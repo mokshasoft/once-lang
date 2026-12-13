@@ -46,7 +46,6 @@ open import Once.Adequacy.CPU.Interface using (module ArchSemantics)
 open import Once.Adequacy.MachineTrace using (module Machine)
 open import Once.Target.Backend using (file-table; module Backend)
 open import Once.CCC.Codegen.RoomChecks using (module Rooms)
-import Once.CCC.Codegen.StackDepth
 open import Once.CCC.Machine.SMCore using (instr-ctrl; c-start)
 open import Once.Adequacy.RoomChecksEvents using (module RoomEvents)
 open import Once.CCC.Machine.Flat using (module FlatMachine)
@@ -56,11 +55,11 @@ import Once.Target.X86-64.Backend
 
 -- the arch's entry (D467: moved out of master's apex), its arch simulation
 open import Once.Adequacy.ArchCorrectness.X86-64.Entry o ι callees implements
-  using (x86-64-frame-semantics; entry-frame-x86-64; entry-regs; start-flat; entry-corr; entry-wf; entry-like)
+  using (rooms; x86-64-frame-semantics; entry-frame-x86-64; entry-regs; start-flat; entry-corr; entry-wf; entry-like)
 open import Once.Adequacy.ArchCorrectness.X86-64.ConcFlatSim o
-  x86-64-frame-semantics refl refl refl refl refl (λ si → refl)
-  (RB.frame-range o ι) (RB.in-stack o ι) refl refl
-  (RB.tag-fits o ι) (RB.lit-fits o ι) (RB.float-fits o ι) callees implements
+  x86-64-frame-semantics refl refl refl refl (λ si → refl)
+  (RB.frame-range o ι rooms) (RB.in-stack o ι rooms) refl refl
+  (RB.tag-fits o ι rooms) (RB.lit-fits o ι rooms) (RB.float-fits o ι rooms) callees implements refl
   using (module Dispatch′; x86-64-arith-table)
 open Dispatch′ using (events-agree-start; AgreeAt)
 open import Once.Adequacy.ArchCorrectness.FlatCore.RunLow o x86-64-frame-semantics slot-size refl using (RunLow; low-start)
@@ -76,7 +75,7 @@ private
 -- ★ x86-64
 x86-64-sim : ArchSim o Once.Target.X86-64.Backend.backend
 x86-64-sim = record
-  { FS = x86-64-frame-semantics ; slot-size = slot-size ; word-eq = refl ; align-eq = refl ; rooms-eq = refl
+  { FS = x86-64-frame-semantics ; slot-size = slot-size ; word-eq = refl ; align-eq = refl
   ; entry-frame = entry-frame-x86-64 ; entry-regs = entry-regs
   ; block-env = block-env
   ; ArithTable = x86-64-arith-table
@@ -96,10 +95,10 @@ x86-64-sim = record
   where
     sim : _
     sim q b rsv tail env em tb snd fl =
-      budget-apex-⊑ (run-of env (compile-trace (Rooms.room-checks Once.CCC.Codegen.StackDepth.default-rooms (instr-ctrl (c-start b rsv) ∷ tail)))) ([] , X.initState) ι (runIR (arch-numerics x86-64) (pureHalf ι) q) fact
+      budget-apex-⊑ (run-of env (compile-trace (Rooms.room-checks rooms (instr-ctrl (c-start b rsv) ∷ tail)))) ([] , X.initState) ι (runIR (arch-numerics x86-64) (pureHalf ι) q) fact
       where
         image = instr-ctrl (c-start b rsv) ∷ tail
-        P′ = Rooms.room-checks Once.CCC.Codegen.StackDepth.default-rooms image
+        P′ = Rooms.room-checks rooms image
         run₀ : RunLow P′ start-flat
         run₀ = low-start image start-flat (mkRunAt em (reach-start start-flat (entry-like 0) refl snd)) refl
         fact = λ k → case fl k of λ where
@@ -107,7 +106,7 @@ x86-64-sim = record
             let open RoomEvents {x86-64-frame-semantics} image using (ev-start)
                 boot = ev-start N start-flat
                 agree₀ = events-agree-start (proj₁ boot) (ev-x86-64 callees) env P′ start-flat X.initState _ _ (entry-corr P′)
-                           (entry-wf 0) tt refl tb run₀ refl (cong (λ p → FlatMachine.fetch {x86-64-frame-semantics} p 0) (Rooms.room-checks-∷ Once.CCC.Codegen.StackDepth.default-rooms _ tail)) refl refl refl refl refl
+                           (entry-wf 0) tt refl tb run₀ refl (cong (λ p → FlatMachine.fetch {x86-64-frame-semantics} p 0) (Rooms.room-checks-∷ rooms _ tail)) refl refl refl refl refl
                 agree = retarget (proj₁ (proj₂ boot)) (proj₂ (proj₂ boot)) agree₀
             in budget-fact-of (run-of env (compile-trace P′)) ([] , X.initState) ι (runIR (arch-numerics x86-64) (pureHalf ι) q) k (proj₁ agree) _
                  -- (the run's events named, so they are matched, not computed)
