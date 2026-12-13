@@ -116,6 +116,24 @@ t1–t6` then `s3–s11`. (The step 6 spike, `wt-0166-spike6`, already uses this
 `Names` takes the checker's new conjunct for the names live across `i`. Each per-instruction lemma states the
 registers its code writes; today it proves them as disjointness from the allocatable list.
 
+**Where the work is (read from the tree, 2026-12-12, after D785).**
+- *Stage 1, landed with no emitted change:* `Alloc.atSig`/`Walk.xcross`/`Graph.xcross`, the checker's conjunct
+  `sigClob ≤ col n` (`Check.sigClob = 0`), `Soundness.Sound.cross-sig`, `Valid`'s `xcross-in` and `Good`'s third part
+  (the fallback's slots above the block by `sig-le-k : sigClob ≤ k`).
+- *The flat machine (step 3):* `SMCore.sigop-regs` (the buffer SigOps: arith blocks, external calls) also clears
+  `gp-ok i` for `i < fs-sclob FS`; `setReg (r-sigop …)` (inline ops: their destination and the spare role) clears
+  nothing. Today `gp-ok` passes `sigop-regs` definitionally; the lemmas that use that (`VCode.Emit.Op` and its
+  consumers keeping `Names`) take `cross-sig` instead. `sigClob` becomes `RegOps.sig-clob ro`, threaded as `k` is
+  (`allocV k cs f`), and each arch proves `fs-sclob ≡ sig-clob` as it proves the count (`kg`).
+- *The arch (step 5):* `FlatCorrespondence.gp-eq` already relates a `Gp` only while its bit is set. So after a buffer
+  SigOp only `Gp i` with `i ≥ sig-clob` must be kept, on x86-64 `[5, 9)` = `rbx, rbp, r13, r14`, today's set, whose
+  keeping the arith frame and the external call already prove. The new obligations are the other kinds' code
+  leaving the new registers (`rdx, r9, r10, rcx, rsi`) alone: moves and loads/stores write only their destination,
+  the room checks and allocation sequences only `r11` (a role), a call clears every bit (`clear-gp`). Each is a
+  disjointness of a concrete instruction list's writes from `reg-of (role-gp i)`, per arch.
+- *The sizes:* x86-64 `gp-k` 4 → 9 (spike 2b's order), x86-32 and riscv64 by the same audit (riscv64's `a1, a2, a6,
+  a7, t1–t6` and `s5–s11` unused today; x86-32 has `edx` only); `arch-gp`, `reg-for` and `RegRoles` change together.
+
 ## 5. Calls (G3's other half, and D4)
 
 Two further costs the audit charges to G3, done after steps 1–4 and measured separately:

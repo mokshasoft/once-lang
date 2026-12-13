@@ -30478,3 +30478,21 @@ with a digit, so no emitted symbol changes.
   first, every clobber set a prefix (design §3), x86-64 nine (`r8` and `r11` stay roles), x86-32 and riscv64 by the
   same audit. Step 6 (callee saves, D4) is dropped; it is reopened only if a hand row after T4d needs a name across a
   Once call in a register.
+
+### D786 — Plan 0.166 stage 1: a SigOp is a crossing beside a call, with its bound from the arch (no emitted change) (2026-12-13)
+
+- **What.** The allocator's walk also collects the names live across a SigOp (`Alloc.atSig`: live after it, not its
+  results; `Walk.xcross`, `Graph.xcross`), in the same backward pass as the call crossings. The checker gains
+  `all (λ n → sigClob ≤ᵇ col n) (Graph.xcross g)`: a name live across a SigOp sits above the colours a SigOp's code may
+  write. `Check.sigClob` is `0` here (no allocatable register is caller-saved yet), so every colouring passes it and
+  the allocator is unchanged; the step that grows the set takes it from the arch's `RegOps`.
+- **Proved.** `Check.Soundness.Sound.cross-sig` (a SigOp at a position of the function: each name live across it at or
+  above `sigClob`), by `UnionFold` over `xcross` as `cross-call` over `cross`; `Check.Valid`: `walk-ok` carries
+  `xcross`'s names among the graph's (`atSig-in`), `xcross-in`, and `Good`'s third part, from the checker for the
+  allocator's colouring and from `sig-le-k : sigClob ≤ k` for the fallback's slots. `validF-of` takes it.
+- **Why this form** (design §3–4): only two kinds clobber allocatable registers, a Once call (every register, D785)
+  and a buffer SigOp (the arch's caller-saved block), so one list per kind keeps the walk, the union lemmas and
+  `memN` as they are; a pair list would have rebuilt them for no gain.
+- **Checks:** `Check`, `Soundness`, `Valid`, `LivenessConverges` exit 0; VCodeCorrect cones X86-64 (84 min, per module), X86-32
+  and RiscV64 exit 0; MAlonzo regenerated, cabal build; the asm diff over every `--vcode` setting against the D780 compiler:
+  9024 builds, 0 differ.

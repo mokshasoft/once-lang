@@ -4330,7 +4330,7 @@ du_colOf_1614 v0 v1 v2
   = coe
       du_colA_1608
       (coe
-         MAlonzo.Code.Once.LinCore.VCode.Compile.Check.d_allocV_270 (coe v0)
+         MAlonzo.Code.Once.LinCore.VCode.Compile.Check.d_allocV_280 (coe v0)
          (coe v1) (coe v2))
 -- Once.LinCore.VCode.Compile.Emit.Emit.saveIf
 d_saveIf_1618 ::
@@ -4420,7 +4420,7 @@ du_frOf_1632 v0 v1 v2 v3 v4
             (coe
                MAlonzo.Code.Agda.Builtin.Sigma.d_snd_30
                (coe
-                  MAlonzo.Code.Once.LinCore.VCode.Compile.Check.d_allocV_270 (coe v0)
+                  MAlonzo.Code.Once.LinCore.VCode.Compile.Check.d_allocV_280 (coe v0)
                   (coe v1) (coe v4)))
             (coe MAlonzo.Code.Agda.Builtin.Nat.d__'45'__22 (1 :: Integer) v1)))
 -- Once.LinCore.VCode.Compile.Emit.Emit.Prog.funC

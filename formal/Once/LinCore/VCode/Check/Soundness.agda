@@ -42,7 +42,7 @@ open import Relation.Binary.PropositionalEquality.Core using (_≡_; _≢_; refl
 open import Once.LinCore.VCode.Syntax fmt using (VFun; module VFun; VBlock; module VBlock; VCode; VIns; _⨾_; jmp; brt; ret; leave;
   vmov; vld; vst; vaddr; valloc; vfree; vfreec; vlit; vtag; vcode; vop; vnz; vcall; vcallc)
 open import Once.LinCore.VCode.Compile.Alloc fmt using (memN; unionN; minusN; pairs; module Walk; lookupL; paramsOf; livesF; blkG; blockAt; graphOf; module Graph)
-open import Once.LinCore.VCode.Compile.Check fmt using (apart; checkF; definedF; fixB; subN; module Defd)
+open import Once.LinCore.VCode.Compile.Check fmt using (apart; checkF; definedF; fixB; subN; module Defd; sigClob)
 open import Once.LinCore.VCode.Emit.Names fmt using (mem-unionʳ; mem-unionˡ)
 open import Once.LinCore.VCode.Emit.Placed fmt using (Suffix; here; there; BlockIn; bhere; bthere; Pos)
 
@@ -159,13 +159,14 @@ module Sound (k : ℕ) (f : VFun ℕ) (col : ℕ → ℕ) (m : ℕ) (ok : checkF
   LI = lookupL (livesF f)
   Pm : ℕ → List ℕ
   Pm = paramsOf bs
-  open Walk LI Pm using (walk; cross)
+  open Walk LI Pm using (walk; cross; xcross)
 
   -- the check's parts
   private
     A₁ = fixB LI Pm 0 bs
     A₂ = apart col (Graph.confl (graphOf f))
     A₃ = all (λ n → k ≤ᵇ col n) (Graph.cross (graphOf f))
+    A₃ˣ = all (λ n → sigClob ≤ᵇ col n) (Graph.xcross (graphOf f))
     A₄ = all (λ n → col n <ᵇ m) (Graph.names (graphOf f))
 
   fix-ok : A₁ ≡ true
@@ -174,10 +175,12 @@ module Sound (k : ℕ) (f : VFun ℕ) (col : ℕ → ℕ) (m : ℕ) (ok : checkF
   apart-ok = ∧-l {A₂} (∧-r {A₁} ok)
   cross-ok : A₃ ≡ true
   cross-ok = ∧-l {A₃} (∧-r {A₂} (∧-r {A₁} ok))
+  xcross-ok : A₃ˣ ≡ true
+  xcross-ok = ∧-l {A₃ˣ} (∧-r {A₃} (∧-r {A₂} (∧-r {A₁} ok)))
   names-ok : A₄ ≡ true
-  names-ok = ∧-l {A₄} (∧-r {A₃} (∧-r {A₂} (∧-r {A₁} ok)))
+  names-ok = ∧-l {A₄} (∧-r {A₃ˣ} (∧-r {A₃} (∧-r {A₂} (∧-r {A₁} ok))))
   def-ok : definedF f ≡ true
-  def-ok = ∧-r {A₄} (∧-r {A₃} (∧-r {A₂} (∧-r {A₁} ok)))
+  def-ok = ∧-r {A₄} (∧-r {A₃ˣ} (∧-r {A₃} (∧-r {A₂} (∧-r {A₁} ok))))
 
   private
     ap = λ (e : ℕ × ℕ) → not (col (proj₁ e) ≡ᵇ col (proj₂ e))
@@ -234,6 +237,40 @@ module Sound (k : ℕ) (f : VFun ℕ) (col : ℕ → ℕ) (m : ℕ) (ok : checkF
   cross-callc : ∀ {x w as rs c} → Pos f (vcallc x w as rs ⨾ c)
               → ∀ n → memN n (minusN (proj₁ (walk c)) rs) ≡ true → (col n <ᵇ k) ≡ false
   cross-callc {x} {w} {as} {rs} {c} p n q = slot n (in-graph n p (mem-unionˡ n (minusN (proj₁ (walk c)) rs) (cross c) q))
+
+  -- ★ plan 0.166 (D785): a SigOp in the function: the names live across it above the caller-saved block
+  private
+    module UX = UnionFold (λ b → xcross (VBlock.body b))
+
+    xcross-tail : ∀ n i c → memN n (xcross c) ≡ true → memN n (xcross (i ⨾ c)) ≡ true
+    xcross-tail n (vop s′ as rs) c q        = mem-unionʳ n (minusN (proj₁ (walk c)) rs) (xcross c) q
+    xcross-tail n (vcall g as rs) c q       = mem-unionʳ n [] (xcross c) q
+    xcross-tail n (vcallc x w as rs) c q    = mem-unionʳ n [] (xcross c) q
+    xcross-tail n (vmov d s) c q            = mem-unionʳ n [] (xcross c) q
+    xcross-tail n (vld d p j) c q           = mem-unionʳ n [] (xcross c) q
+    xcross-tail n (vst p j s) c q           = mem-unionʳ n [] (xcross c) q
+    xcross-tail n (vaddr d p j) c q         = mem-unionʳ n [] (xcross c) q
+    xcross-tail n (valloc d j) c q          = mem-unionʳ n [] (xcross c) q
+    xcross-tail n (vfree p j) c q           = mem-unionʳ n [] (xcross c) q
+    xcross-tail n (vfreec f′ l j) c q       = mem-unionʳ n [] (xcross c) q
+    xcross-tail n (vlit d v) c q            = mem-unionʳ n [] (xcross c) q
+    xcross-tail n (vtag d t) c q            = mem-unionʳ n [] (xcross c) q
+    xcross-tail n (vcode d ℓ) c q           = mem-unionʳ n [] (xcross c) q
+    xcross-tail n (vnz d s) c q             = mem-unionʳ n [] (xcross c) q
+
+    xcross-suffix : ∀ {c c₀} n → Suffix c c₀ → memN n (xcross c) ≡ true → memN n (xcross c₀) ≡ true
+    xcross-suffix n here             q = q
+    xcross-suffix n (there {i} {c} s) q = xcross-suffix n s (xcross-tail n i c q)
+
+    in-graphˣ : ∀ {c} n → Pos f c → memN n (xcross c) ≡ true → memN n (Graph.xcross (graphOf f)) ≡ true
+    in-graphˣ n (inj₁ s)            q = UX.u-base n (xcross (VFun.entry f)) bs (xcross-suffix n s q)
+    in-graphˣ n (inj₂ (b , bi , s)) q = UX.u-elem n (xcross (VFun.entry f)) bs bi (xcross-suffix n s q)
+
+  cross-sig : ∀ {s′ as rs c} → Pos f (vop s′ as rs ⨾ c)
+            → ∀ n → memN n (minusN (proj₁ (walk c)) rs) ≡ true → (sigClob ≤ᵇ col n) ≡ true
+  cross-sig {s′} {as} {rs} {c} p n q =
+    all-mem (λ x → sigClob ≤ᵇ col x) (Graph.xcross (graphOf f)) n xcross-ok
+      (in-graphˣ n p (mem-unionˡ n (minusN (proj₁ (walk c)) rs) (xcross c) q))
 
   ----------------------------------------------------------------------
   -- ★ (D589) a block's facts: block `l` of the function, `b`

@@ -80,11 +80,18 @@ definedL f LI = Defd.codeD LI (paramsOf (VFun.blocks f)) (VFun.params f) (VFun.e
 definedF : VFun ℕ → Bool
 definedF f = definedL f (lookupL (livesF f))
 
+-- ★ plan 0.166 (D785): the colours a SigOp's code may write, the arch's caller-saved block `[0, sigClob)`. No
+-- allocatable register is caller-saved yet, so it is `0` and the conjunct below holds of every colouring; the
+-- step that grows the set (plan 0.166 steps 2–5) takes it from the arch's `RegOps`
+sigClob : ℕ
+sigClob = 0
+
 checkG : ℕ → VFun ℕ → (ℕ → ℕ) → ℕ → (ℕ → List ℕ) → Graph → Bool
 checkG k f col m LI g =
   fixB LI (paramsOf (VFun.blocks f)) 0 (VFun.blocks f)
   ∧ apart col (Graph.confl g)
   ∧ all (λ n → k ≤ᵇ col n) (Graph.cross g)
+  ∧ all (λ n → sigClob ≤ᵇ col n) (Graph.xcross g)
   ∧ all (λ n → col n <ᵇ m) (Graph.names g)
   ∧ definedL f LI
 
