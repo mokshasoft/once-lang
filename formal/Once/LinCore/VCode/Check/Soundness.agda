@@ -15,7 +15,7 @@ open import Once.Spec.Numerics using (TargetNum)
 
 module Once.LinCore.VCode.Check.Soundness (fmt : TargetNum) where
 
-open import Data.Nat using (ℕ; zero; suc; _+_; _≡ᵇ_; _<ᵇ_; _≤ᵇ_)
+open import Data.Nat using (ℕ; zero; suc; _+_; _⊓_; _≡ᵇ_; _<ᵇ_; _≤ᵇ_)
 open import Data.Maybe using (Maybe; just; nothing)
 import Data.Nat.Properties
 import Data.Maybe
@@ -42,7 +42,7 @@ open import Relation.Binary.PropositionalEquality.Core using (_≡_; _≢_; refl
 open import Once.LinCore.VCode.Syntax fmt using (VFun; module VFun; VBlock; module VBlock; VCode; VIns; _⨾_; jmp; brt; ret; leave;
   vmov; vld; vst; vaddr; valloc; vfree; vfreec; vlit; vtag; vcode; vop; vnz; vcall; vcallc)
 open import Once.LinCore.VCode.Compile.Alloc fmt using (memN; unionN; minusN; pairs; module Walk; lookupL; paramsOf; livesF; blkG; blockAt; graphOf; module Graph)
-open import Once.LinCore.VCode.Compile.Check fmt using (apart; checkF; definedF; fixB; subN; module Defd; sigClob)
+open import Once.LinCore.VCode.Compile.Check fmt using (apart; checkF; definedF; fixB; subN; module Defd)
 open import Once.LinCore.VCode.Emit.Names fmt using (mem-unionʳ; mem-unionˡ)
 open import Once.LinCore.VCode.Emit.Placed fmt using (Suffix; here; there; BlockIn; bhere; bthere; Pos)
 
@@ -151,7 +151,7 @@ module UnionFold (X : VBlock ℕ → List ℕ) where
 -- ★★ THE CHECK'S CONSEQUENCES, for one function
 ----------------------------------------------------------------------
 
-module Sound (k : ℕ) (f : VFun ℕ) (col : ℕ → ℕ) (m : ℕ) (ok : checkF k f col m ≡ true) where
+module Sound (k cs : ℕ) (f : VFun ℕ) (col : ℕ → ℕ) (m : ℕ) (ok : checkF k cs f col m ≡ true) where
   private
     bs = VFun.blocks f
     ps = VFun.params f
@@ -166,7 +166,7 @@ module Sound (k : ℕ) (f : VFun ℕ) (col : ℕ → ℕ) (m : ℕ) (ok : checkF
     A₁ = fixB LI Pm 0 bs
     A₂ = apart col (Graph.confl (graphOf f))
     A₃ = all (λ n → k ≤ᵇ col n) (Graph.cross (graphOf f))
-    A₃ˣ = all (λ n → sigClob ≤ᵇ col n) (Graph.xcross (graphOf f))
+    A₃ˣ = all (λ n → (cs ⊓ k) ≤ᵇ col n) (Graph.xcross (graphOf f))
     A₄ = all (λ n → col n <ᵇ m) (Graph.names (graphOf f))
 
   fix-ok : A₁ ≡ true
@@ -267,9 +267,9 @@ module Sound (k : ℕ) (f : VFun ℕ) (col : ℕ → ℕ) (m : ℕ) (ok : checkF
     in-graphˣ n (inj₂ (b , bi , s)) q = UX.u-elem n (xcross (VFun.entry f)) bs bi (xcross-suffix n s q)
 
   cross-sig : ∀ {s′ as rs c} → Pos f (vop s′ as rs ⨾ c)
-            → ∀ n → memN n (minusN (proj₁ (walk c)) rs) ≡ true → (sigClob ≤ᵇ col n) ≡ true
+            → ∀ n → memN n (minusN (proj₁ (walk c)) rs) ≡ true → ((cs ⊓ k) ≤ᵇ col n) ≡ true
   cross-sig {s′} {as} {rs} {c} p n q =
-    all-mem (λ x → sigClob ≤ᵇ col x) (Graph.xcross (graphOf f)) n xcross-ok
+    all-mem (λ x → (cs ⊓ k) ≤ᵇ col x) (Graph.xcross (graphOf f)) n xcross-ok
       (in-graphˣ n p (mem-unionˡ n (minusN (proj₁ (walk c)) rs) (xcross c) q))
 
   ----------------------------------------------------------------------
@@ -575,18 +575,18 @@ module Valid (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : Reg
 
   -- the colours the check counts to: every clamped colour below it
   mOf : VFun ℕ → ℕ
-  mOf f = suc (proj₂ (Once.LinCore.VCode.Compile.Check.allocV fmt k f))
+  mOf f = suc (proj₂ (Once.LinCore.VCode.Compile.Check.allocV fmt k (RegOps.sig-clob ro) f))
 
   validF : VFun ℕ → Bool
-  validF f = checkF k f (colOf f) (mOf f) ∧ (all (λ b → uniqB (VBlock.params b)) (VFun.blocks f) ∧ targetsF f)
+  validF f = checkF k (RegOps.sig-clob ro) f (colOf f) (mOf f) ∧ (all (λ b → uniqB (VBlock.params b)) (VFun.blocks f) ∧ targetsF f)
 
   module OfValid (f : VFun ℕ) (ok : validF f ≡ true) where
     -- the check's facts at this function, as one named instance (plan 0.152 A(2b)): importers use `OfValid.S`
-    module S = Sound k f (colOf f) (mOf f) (∧-l {checkF k f (colOf f) (mOf f)} ok)
+    module S = Sound k (RegOps.sig-clob ro) f (colOf f) (mOf f) (∧-l {checkF k (RegOps.sig-clob ro) f (colOf f) (mOf f)} ok)
 
     uniqAt : ∀ {l b} → blockAt (VFun.blocks f) l ≡ just b → uniqB (VBlock.params b) ≡ true
     uniqAt {l} e = all-at (λ b → uniqB (VBlock.params b)) (VFun.blocks f) l
-                     (∧-l {all (λ b → uniqB (VBlock.params b)) (VFun.blocks f)} (∧-r {checkF k f (colOf f) (mOf f)} ok)) e
+                     (∧-l {all (λ b → uniqB (VBlock.params b)) (VFun.blocks f)} (∧-r {checkF k (RegOps.sig-clob ro) f (colOf f) (mOf f)} ok)) e
 
     targetsOK : targetsF f ≡ true
-    targetsOK = ∧-r {all (λ b → uniqB (VBlock.params b)) (VFun.blocks f)} (∧-r {checkF k f (colOf f) (mOf f)} ok)
+    targetsOK = ∧-r {all (λ b → uniqB (VBlock.params b)) (VFun.blocks f)} (∧-r {checkF k (RegOps.sig-clob ro) f (colOf f) (mOf f)} ok)

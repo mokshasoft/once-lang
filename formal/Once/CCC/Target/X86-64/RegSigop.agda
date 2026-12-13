@@ -60,7 +60,7 @@ arch = record
 
 -- ★ D635: x86-64's register SigOps: the chains, an operand in a register or in memory
 reg-ops : RegOps
-reg-ops = record { inline = TwoAddr.inline? arch ; mem-opnd = true ; align-1 = pred (Convention.sp-align-words sysv-x86-64) }
+reg-ops = record { inline = TwoAddr.inline? arch ; mem-opnd = true ; align-1 = pred (Convention.sp-align-words sysv-x86-64) ; sig-clob = 0 }
 
 -- ★ the lowering
 rsigop-x86 : ∀ {A B} → SigOpInfo A B → List Operand → Reg → Program

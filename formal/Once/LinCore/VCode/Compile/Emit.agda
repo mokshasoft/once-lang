@@ -620,7 +620,7 @@ module Emit (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : RegO
   colA a n = if proj₁ a n <ᵇ proj₂ a then proj₁ a n else 0
 
   colOf : VFun ℕ → ℕ → ℕ
-  colOf f = colA (allocV k f)
+  colOf f = colA (allocV k (RegOps.sig-clob ro) f)
 
   -- (D778 stage B) a function keeps the area's address (in its slot `B`) only when a return of it goes through
   -- the area
@@ -641,7 +641,7 @@ module Emit (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : RegO
 
     frOf : VFun ℕ → ℕ
     frOf f = Once.LinCore.VCode.Compile.FrameSize.round (alignOf f) (VFun.retw f)
-               (suc (bufOf f) + (proj₂ (allocV k f) ⊔ (1 ∸ k)))
+               (suc (bufOf f) + (proj₂ (allocV k (RegOps.sig-clob ro) f) ⊔ (1 ∸ k)))
 
     -- ★ a function: its entry (the area's address kept when a return needs it, the parameters in from registers
     -- or the area), its code

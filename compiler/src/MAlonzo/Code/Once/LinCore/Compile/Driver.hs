@@ -368,7 +368,7 @@ d_fileOf'7515''8322'_328 ::
   [MAlonzo.Code.Once.Compile.Source.T_CompiledSrc_58] ->
   MAlonzo.Code.Once.Spec.Type.T_Ty_8 ->
   MAlonzo.Code.Once.Spec.Sub.T__'60''58'__8 ->
-  [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3414] ->
+  [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3418] ->
   AgdaAny
 d_fileOf'7515''8322'_328 ~v0 ~v1 ~v2 ~v3 ~v4 ~v5 ~v6 ~v7 v8 v9 v10
                          v11 v12 v13 v14 v15
@@ -381,7 +381,7 @@ du_fileOf'7515''8322'_328 ::
   [MAlonzo.Code.Once.Compile.Source.T_CompiledSrc_58] ->
   MAlonzo.Code.Once.Spec.Type.T_Ty_8 ->
   MAlonzo.Code.Once.Spec.Sub.T__'60''58'__8 ->
-  [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3414] ->
+  [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3418] ->
   AgdaAny
 du_fileOf'7515''8322'_328 v0 v1 v2 v3 v4 v5 v6 v7
   = coe
@@ -644,7 +644,7 @@ d_fileOf'7515''7512''8322'_584 ::
   MAlonzo.Code.Once.Spec.Type.T_Ty_8 ->
   MAlonzo.Code.Once.Spec.Sub.T__'60''58'__8 ->
   [MAlonzo.Code.Once.Compile.Source.T_CompiledSrc_58] ->
-  [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3414] ->
+  [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3418] ->
   AgdaAny
 d_fileOf'7515''7512''8322'_584 v0 v1 v2 v3 ~v4 ~v5 v6 v7 v8 v9
   = du_fileOf'7515''7512''8322'_584 v0 v1 v2 v3 v6 v7 v8 v9
@@ -656,7 +656,7 @@ du_fileOf'7515''7512''8322'_584 ::
   MAlonzo.Code.Once.Spec.Type.T_Ty_8 ->
   MAlonzo.Code.Once.Spec.Sub.T__'60''58'__8 ->
   [MAlonzo.Code.Once.Compile.Source.T_CompiledSrc_58] ->
-  [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3414] ->
+  [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3418] ->
   AgdaAny
 du_fileOf'7515''7512''8322'_584 v0 v1 v2 v3 v4 v5 v6 v7
   = coe
@@ -1256,7 +1256,7 @@ d_settingImage_908 ::
   [MAlonzo.Code.Once.Compile.Source.T_CompiledSrc_58] ->
   MAlonzo.Code.Once.Spec.Type.T_Ty_8 ->
   MAlonzo.Code.Once.Spec.Sub.T__'60''58'__8 ->
-  [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3414]
+  [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3418]
 d_settingImage_908 v0 v1 v2 v3 v4 v5 v6
   = case coe v0 of
       C_setting_804 v7 v8 v9

@@ -30496,3 +30496,15 @@ with a digit, so no emitted symbol changes.
 - **Checks:** `Check`, `Soundness`, `Valid`, `LivenessConverges` exit 0; VCodeCorrect cones X86-64 (84 min, per module), X86-32
   and RiscV64 exit 0; MAlonzo regenerated, cabal build; the asm diff over every `--vcode` setting against the D780 compiler:
   9024 builds, 0 differ.
+
+### D787 — Plan 0.166 stage 2: the SigOps' clobber bound is the arch's (`RegOps.sig-clob`), checked as `sig-clob ⊓ k` (no emitted change) (2026-12-13)
+
+- **What.** `RegOps` (`CCC.Machine.SMCore`, the arch's register record, beside `align-1`) gains `sig-clob`: the
+  allocatable colours a buffer SigOp's code may write, the caller-saved block `[0, sig-clob)` of the arch's register
+  order (D785). Every arch says `0` here. `Check.sigClob` is gone: `checkG`/`checkF`/`allocV` take `cs` beside `k`, and
+  the bound is `cs ⊓ k` (past the registers a colour is a slot, which only the name's own code writes), so the
+  fallback's slots meet it by `m⊓n≤n` and no arch fact `sig-clob ≤ k` is needed. Emit, `Soundness.Sound`/`Valid`
+  and `StepImageFacts` pass `RegOps.sig-clob ro`, as they pass `k`.
+- **Checks:** `Check`, `Soundness`, `Valid`, `Emit` exit 0; VCodeCorrect cones X86-64 (145 min, per module: `SMCore`
+  changed), X86-32 and RiscV64 exit 0; MAlonzo regenerated, cabal build; asm diff over every `--vcode` setting against
+  D786: 9024 builds, 0 differ.

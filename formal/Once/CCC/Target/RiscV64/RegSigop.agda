@@ -42,7 +42,7 @@ arch = record
 
 -- ★ riscv64's register SigOps: the chains, every operand in a register
 reg-ops : RegOps
-reg-ops = record { inline = ThreeAddr.inline? arch ; mem-opnd = false ; align-1 = pred (Convention.sp-align-words lp64-riscv64) }
+reg-ops = record { inline = ThreeAddr.inline? arch ; mem-opnd = false ; align-1 = pred (Convention.sp-align-words lp64-riscv64) ; sig-clob = 0 }
 
 -- ★ the lowering
 rsigop-riscv : ∀ {A B} → SigOpInfo A B → List Reg → Reg → Program

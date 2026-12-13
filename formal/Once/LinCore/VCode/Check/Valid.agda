@@ -25,8 +25,8 @@ open import Once.Spec.Numerics using (TargetNum)
 
 module Once.LinCore.VCode.Check.Valid (fmt : TargetNum) where
 
-open import Data.Nat.Base using (ℕ; zero; suc; _+_; _<_; _≤_; z≤n; _≡ᵇ_; _<ᵇ_; _≤ᵇ_)
-open import Data.Nat.Properties using (<⇒<ᵇ; <ᵇ⇒<; ≤⇒≤ᵇ; ≡ᵇ⇒≡; m≤m+n; m<n⇒m<1+n; n<1+n; ≮⇒≥; <-≤-trans; m≤n⇒m≤1+n; +-monoʳ-<; ≤-trans)
+open import Data.Nat.Base using (ℕ; zero; suc; _+_; _<_; _≤_; _⊓_; _≡ᵇ_; _<ᵇ_; _≤ᵇ_)
+open import Data.Nat.Properties using (<⇒<ᵇ; <ᵇ⇒<; ≤⇒≤ᵇ; ≡ᵇ⇒≡; m≤m+n; m<n⇒m<1+n; n<1+n; ≮⇒≥; <-≤-trans; m≤n⇒m≤1+n; +-monoʳ-<; ≤-trans; m⊓n≤n)
 open import Data.Bool using (Bool; true; false; not; _∧_; _∨_; if_then_else_; T)
 open import Data.Bool.ListAction using (all)
 open import Data.List.Base using (List; []; _∷_; _++_; foldr; map; length; concatMap)
@@ -38,7 +38,7 @@ open import Once.CCC.Machine.SMCore using (AbstractInstr; RegOps)
 open import Once.LinCore.Core.FlatTypes using (Lit)
 open import Once.LinCore.VCode.Syntax fmt using (VFun; module VFun; VBlock; module VBlock; _⨾_; jmp; brt; ret; leave; vmov; vld; vst; vaddr; valloc; vfree; vfreec; vlit; vtag; vcode; vop; vnz; vcall; vcallc)
 open import Once.LinCore.VCode.Compile.Alloc fmt using (memN; unionN; minusN; useI; defI; copyOf; pairs; module Walk; lookupL; paramsOf; livesF; blkG; namesC; graphOf; module Graph; allocF)
-open import Once.LinCore.VCode.Compile.Check fmt using (apart; checkF; fixB; maxN; fallback; allocV; sigClob)
+open import Once.LinCore.VCode.Compile.Check fmt using (apart; checkF; fixB; maxN; fallback; allocV)
 open import Once.LinCore.VCode.Check.Soundness fmt using (all-mem; uniqB; targetsF; module Sound; module Valid)
 open import Once.LinCore.VCode.Emit.Names fmt using (mem-unionˡ; mem-unionʳ; minus-mem; refl-ᵇ; all-++)
 open import Once.LinCore.VCode.Emit.Placed fmt using (BlockIn; bhere; bthere)
@@ -380,8 +380,11 @@ module Col (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : RegOp
       go false _ = refl
 
   -- the fallback's slot colours (`k + n`) are above the SigOps' block: it is inside the registers
-  sig-le-k : sigClob ≤ k
-  sig-le-k = z≤n
+  cs : ℕ
+  cs = RegOps.sig-clob ro
+
+  sig-le-k : cs ⊓ k ≤ k
+  sig-le-k = m⊓n≤n cs k
 
   clamp-in : ∀ (a : (ℕ → ℕ) × ℕ) n → (proj₁ a n <ᵇ proj₂ a) ≡ true → colA a n ≡ proj₁ a n
   clamp-in a n e = cong (λ b → if b then proj₁ a n else 0) e
@@ -415,20 +418,20 @@ module Col (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : RegOp
     -- (the conflicts apart and the calls' names out of the registers, at the colouring used)
     Good : (ℕ → ℕ) × ℕ → Set
     Good a = (apart (colA a) (Graph.confl (graphOf f)) ≡ true) × (all (λ n → k ≤ᵇ colA a n) (Graph.cross (graphOf f)) ≡ true)
-             × (all (λ n → sigClob ≤ᵇ colA a n) (Graph.xcross (graphOf f)) ≡ true)
+             × (all (λ n → (cs ⊓ k) ≤ᵇ colA a n) (Graph.xcross (graphOf f)) ≡ true)
 
     private
-      goodA : checkF k f (proj₁ a₀) (proj₂ a₀) ≡ true → Good a₀
+      goodA : checkF k cs f (proj₁ a₀) (proj₂ a₀) ≡ true → Good a₀
       goodA e =
         apart-tr (proj₁ a₀) (colA a₀) eqc (Graph.confl (graphOf f)) confl-ok S.apart-ok
         , all-in (λ n → k ≤ᵇ colA a₀ n) (Graph.cross (graphOf f))
             (λ n m → subst (λ z → (k ≤ᵇ z) ≡ true) (sym (eqc n (cross-in n m)))
                        (all-mem (λ x → k ≤ᵇ proj₁ a₀ x) (Graph.cross (graphOf f)) n S.cross-ok m))
-        , all-in (λ n → sigClob ≤ᵇ colA a₀ n) (Graph.xcross (graphOf f))
-            (λ n m → subst (λ z → (sigClob ≤ᵇ z) ≡ true) (sym (eqc n (xcross-in n m)))
-                       (all-mem (λ x → sigClob ≤ᵇ proj₁ a₀ x) (Graph.xcross (graphOf f)) n S.xcross-ok m))
+        , all-in (λ n → (cs ⊓ k) ≤ᵇ colA a₀ n) (Graph.xcross (graphOf f))
+            (λ n m → subst (λ z → ((cs ⊓ k) ≤ᵇ z) ≡ true) (sym (eqc n (xcross-in n m)))
+                       (all-mem (λ x → (cs ⊓ k) ≤ᵇ proj₁ a₀ x) (Graph.xcross (graphOf f)) n S.xcross-ok m))
         where
-          module S = Sound k f (proj₁ a₀) (proj₂ a₀) e
+          module S = Sound k cs f (proj₁ a₀) (proj₂ a₀) e
           eqc : ∀ n → memN n NS ≡ true → colA a₀ n ≡ proj₁ a₀ n
           eqc n m = clamp-in a₀ n (all-mem (λ x → proj₁ a₀ x <ᵇ proj₂ a₀) NS n S.names-ok m)
 
@@ -440,18 +443,18 @@ module Col (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : RegOp
         apart-tr (λ n → k + n) (colA fb) eqf (Graph.confl (graphOf f)) confl-ok (apart-plus (Graph.confl (graphOf f)) confl-ok)
         , all-in (λ n → k ≤ᵇ colA fb n) (Graph.cross (graphOf f))
             (λ n m → subst (λ z → (k ≤ᵇ z) ≡ true) (sym (eqf n (cross-in n m))) (tb (≤⇒≤ᵇ (m≤m+n k n))))
-        , all-in (λ n → sigClob ≤ᵇ colA fb n) (Graph.xcross (graphOf f))
-            (λ n m → subst (λ z → (sigClob ≤ᵇ z) ≡ true) (sym (eqf n (xcross-in n m)))
+        , all-in (λ n → (cs ⊓ k) ≤ᵇ colA fb n) (Graph.xcross (graphOf f))
+            (λ n m → subst (λ z → ((cs ⊓ k) ≤ᵇ z) ≡ true) (sym (eqf n (xcross-in n m)))
                        (tb (≤⇒≤ᵇ (≤-trans sig-le-k (m≤m+n k n)))))
 
     -- ★ the colouring used passes: the allocator's where it checks, the fallback where not
-    good : Good (allocV k f)
-    good = if-dep Good (checkF k f (proj₁ a₀) (proj₂ a₀)) goodA (λ _ → goodF)
+    good : Good (allocV k cs f)
+    good = if-dep Good (checkF k cs f (proj₁ a₀) (proj₂ a₀)) goodA (λ _ → goodF)
 
     -- ★★ `validF` from the four structural facts
     validF-of : fixB LI P 0 bs ≡ true → Closed LI f → all (λ b → uniqB (VBlock.params b)) bs ≡ true → targetsF f ≡ true
               → validF f ≡ true
     validF-of fx cl uq tg =
       ∧-i (∧-i fx (∧-i (proj₁ good) (∧-i (proj₁ (proj₂ good)) (∧-i (proj₂ (proj₂ good))
-            (∧-i (all-in (λ n → colOf f n <ᵇ mOf f) NS (λ n _ → clamp-lt (allocV k f) n)) (definedL-of f LI fx cl))))))
+            (∧-i (all-in (λ n → colOf f n <ᵇ mOf f) NS (λ n _ → clamp-lt (allocV k cs f) n)) (definedL-of f LI fx cl))))))
           (∧-i uq tg)

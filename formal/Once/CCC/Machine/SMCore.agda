@@ -545,6 +545,9 @@ record RegOps : Set₁ where
     -- the stack alignment an external call needs, in words, less one (`Convention.sp-align-words`,
     -- plan 0.111 S2.4b): what a frame's size is rounded to
     align-1  : ℕ
+    -- plan 0.166 (D786, D787): the allocatable colours a buffer SigOp's code may write (an arith block, an external
+    -- call), the caller-saved block `[0, sig-clob)` of the arch's register order; a name live across a SigOp sits above it
+    sig-clob : ℕ
 
 -- plan 0.108: a word's truth as a tag — 0 is false (inl), anything else true
 -- (inr). Defined on the two value shapes a register word can be; `out-nz`
