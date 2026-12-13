@@ -51,12 +51,6 @@ Owned (es ∥ os) i = own es i + held os i
 Within : Heap → Heap → Set
 Within V W = ∀ i → 1 ≤ V i → 1 ≤ W i
 
--- a slot sees only cells owned below it
-Sees : ∀ {Es} → Slots Es → Set
-Sees []ᵉ         = ⊤
-Sees (vw e es)   = Within (cnt e) (own es) × Sees es
-Sees (ln e x es) = Within (cnt e) (own es) × Sees es
-
 private
   split : ∀ a {b c} → (1 ≤ a → 1 ≤ c) → 1 ≤ a + b → 1 ≤ b + c
   split zero    {b} {c} f l = ≤-trans l (m≤m+n b c)
@@ -68,8 +62,3 @@ private
 
   cancelʳ : ∀ c {a b} → a + c ≡ b + c → a ≡ b
   cancelʳ c {a} {b} e = cancelˡ c (trans (+-comm c a) (trans e (+-comm b c)))
-
--- the top slot's view is owned below or by it
-see-own : ∀ {E Es} (es : Slots (E ∷ Es)) → Sees es → Within (cnt (see es)) (own es)
-see-own (vw e es)   (w , _) = w
-see-own (ln e x es) (w , _) i p = split (cnt e i) (w i) p

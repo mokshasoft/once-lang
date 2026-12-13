@@ -79,15 +79,6 @@ foldVerdict : ∀ {Γ E E′ I A} → Defs Γ → (F : LF) → (w : Hold F E E�
 foldVerdict ds F owns        alg = monoidVerdict (monoidFold? ds F alg) (monoidWhy ds F alg)
 foldVerdict ds F (borrows p) alg = monoidVerdict (lentRead ds F alg) lent-no-arm
 
--- the verdict is an arm exactly when `monoidFold?` read one (what the arm proofs are stated over)
-verdict-monoid : ∀ {Γ E A} (ds : Defs Γ) F (alg : Tm Γ E (LF∙ F A) A) {m}
-               → foldVerdict ds F owns alg ≡ forward-monoid m → monoidFold? ds F alg ≡ just m
-verdict-monoid ds F alg q = go (monoidFold? ds F alg) q
-  where
-    go : ∀ r {m} → monoidVerdict r (monoidWhy ds F alg) ≡ forward-monoid m → r ≡ just m
-    go (just m) refl = refl
-    go nothing  ()
-
 -- a lent fold's verdict is an arm exactly when `lentRead` read one
 verdict-lent : ∀ {Γ E A} (ds : Defs Γ) F (p : lentOn ≡ true) (alg : Tm Γ (LF∙ F (μt F) ⊗t E) (LF∙ (shapeF F) A) A) {m}
              → foldVerdict ds F (borrows p) alg ≡ forward-monoid m → lentRead ds F alg ≡ just m

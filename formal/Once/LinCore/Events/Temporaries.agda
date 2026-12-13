@@ -304,15 +304,6 @@ tstep-≤ (stp _ _)      le k = le k
 tstep-≤ (tmp (tnew j)) le k = +-monoˡ-≤ (δn j k) (le k)
 tstep-≤ (tmp (tdel j)) le k = ∸-monoˡ-≤ (δn j k) (le k)
 
-tpre-≗ : ∀ x {L L′} → L ≗ L′ → tpre x L → tpre x L′
-tpre-≗ (alloc _)      e p = p
-tpre-≗ (free _)       e p = p
-tpre-≗ (peek _)       e p = p
-tpre-≗ (io _ _ _)     e p = p
-tpre-≗ (stp _ _)      e p = p
-tpre-≗ (tmp (tnew j)) e p = p
-tpre-≗ (tmp (tdel j)) e p = subst (1 ≤_) (e j) p
-
 tpre-≤ : ∀ x {L L′} → L ≤̇ L′ → tpre x L → tpre x L′
 tpre-≤ (alloc _)      le p = p
 tpre-≤ (free _)       le p = p
@@ -343,9 +334,6 @@ tplay-++ t₁ t₂ L = foldl-++ (λ M x → tstep x M) L t₁ t₂
 
 tplay-ext : ∀ t {L L′ : TL} → L ≗ L′ → tplay t L ≗ tplay t L′
 tplay-ext = foldl-pres _≗_ (λ M x → tstep x M) tstep-≗
-
-TOK-ext : ∀ t {L L′ : TL} → L ≗ L′ → TOK t L → TOK t L′
-TOK-ext = Along-pres _≗_ tpre-≗ tstep-≗
 
 -- more live temporaries never make a free illegal
 TOK-mono : ∀ t {L L′ : TL} → L ≤̇ L′ → TOK t L → TOK t L′

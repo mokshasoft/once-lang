@@ -176,10 +176,6 @@ reportAtᵛ arch all (inj₁ e)    = inj₁ e
 reportAtᵛ arch all (inj₂ srcs) = reportMain arch (vcodeSrcs all srcs) (mainOf srcs)
 
 -- ★ the report and the file are of one program: both of `vcodeSrcs all srcs` at its `main`
-report-core : ∀ arch a inl all srcs
-            → srcsAtᵛ arch a inl all (inj₂ srcs) ≡ mainAtᵛ arch a inl (vcodeSrcs all srcs) (mainOf srcs)
-            × reportAtᵛ arch all (inj₂ srcs) ≡ reportMain arch (vcodeSrcs all srcs) (mainOf srcs)
-report-core arch a inl all srcs = refl , refl
 
 reportAfter : Arch → Bool → Resolved → String ⊎ List CompiledFun → String ⊎ String
 reportAfter arch all mod (inj₁ e) = inj₁ e
@@ -221,10 +217,6 @@ coreAfterText arch all mod (inj₂ _) = coreTextᵛ arch all (srcModule Heap fal
 
 dumpCoreᵛ : Bool → Bool → Arch → Resolved → String ⊎ String
 dumpCoreᵛ all doOpt arch mod = coreAfterText arch all mod (checkModule Heap doOpt arch mod)
-
--- `all`: `--inline` (every definition inlined, the speed choice); otherwise single uses only
-assemblyCoreᵛ : Bool → Bool → Alloc → Bool → Arch → Resolved → String ⊎ String
-assemblyCoreᵛ all doOpt a inl arch mod = printResult arch (coreAfterᵛ arch a inl all mod (checkModule Heap doOpt arch mod))
 
 ------------------------------------------------------------------------
 -- ★★ T4e (plan 0.159): THE DISPATCH. The CLI writes a module's file at a setting through

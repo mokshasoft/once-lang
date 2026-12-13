@@ -52,10 +52,6 @@ rfold-F : ∀ hf k hs → rfold hf k hs ≈ F.rfold k hs
 rfold-F hf k []       = refl
 rfold-F hf k (h ∷ hs) = trans (addO-∙ hf h (rfold hf k hs)) (∙-congˡ (rfold-F hf k hs))
 
--- the order the fold is written in does not change it
-rfold-hf : ∀ hf hf′ k hs → rfold hf k hs ≈ rfold hf′ k hs
-rfold-hf hf hf′ k hs = trans (rfold-F hf k hs) (sym (rfold-F hf′ k hs))
-
 -- ★★ THE REASSOCIATION: the loop from the unit, then the constant, is the image's fold
 reassoc : ∀ hf k hs → addO hf k (lfold hf ε hs) ≈ rfold hf k hs
 reassoc hf k hs = begin

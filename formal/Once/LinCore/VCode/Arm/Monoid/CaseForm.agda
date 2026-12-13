@@ -62,15 +62,6 @@ caseOp : Bool → Bool → Bool → Bool
 caseOp false = _∧_
 caseOp true  = _∨_
 
--- the zero is a left zero (`∧-zeroˡ`, `∨-zeroˡ`), the other tag a left unit (`∧-identityˡ`, `∨-identityˡ`)
-zero-op : ∀ z y → caseOp z z y ≡ z
-zero-op false y = refl
-zero-op true  y = refl
-
-unit-op : ∀ z y → caseOp z (not z) y ≡ y
-unit-op false y = refl
-unit-op true  y = refl
-
 ------------------------------------------------------------------------
 -- 2. Tags
 ------------------------------------------------------------------------

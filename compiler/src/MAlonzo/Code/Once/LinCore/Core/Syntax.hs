@@ -1423,64 +1423,13 @@ du_cohc_1946 ::
   AgdaAny -> MAlonzo.Code.Once.IR.Semantics.Trace.T_T_112
 du_cohc_1946 v0 v1 v2
   = coe du_fmapT_104 (coe du_coh_430 (coe v0)) (coe v1 v2)
--- Once.LinCore.Core.Syntax.lana
-d_lana_1966 ::
-  MAlonzo.Code.Once.Spec.Numerics.T_TargetNum_6 ->
-  T_Cx_730 ->
-  Integer ->
-  T_LTy_180 ->
-  T_LTy_180 -> T_LTy_180 -> T__'8715''91'_'93'__740 -> T_Tm_818
-d_lana_1966 ~v0 ~v1 v2 v3 v4 ~v5 v6 = du_lana_1966 v2 v3 v4 v6
-du_lana_1966 ::
-  Integer ->
-  T_LTy_180 -> T_LTy_180 -> T__'8715''91'_'93'__740 -> T_Tm_818
-du_lana_1966 v0 v1 v2 v3
-  = coe
-      C_lclo_1020 (coe C_Idf_138) v0 (coe C_once_154) (coe C_act_160) v1
-      (coe C_One_182) v2 v3
--- Once.LinCore.Core.Syntax.lobs
-d_lobs_1980 ::
-  MAlonzo.Code.Once.Spec.Numerics.T_TargetNum_6 ->
-  T_LF_136 ->
-  T_Cx_730 ->
-  Integer ->
-  T_LTy_180 -> T_LTy_180 -> T__'8715''91'_'93'__740 -> T_Tm_818
-d_lobs_1980 ~v0 v1 ~v2 v3 v4 ~v5 v6 = du_lobs_1980 v1 v3 v4 v6
-du_lobs_1980 ::
-  T_LF_136 ->
-  Integer -> T_LTy_180 -> T__'8715''91'_'93'__740 -> T_Tm_818
-du_lobs_1980 v0 v1 v2 v3
-  = coe
-      C__'8728'l__856 (coe du_LF'8729'_200 (coe v0) (coe v2))
-      (coe
-         C_lclo_1020 v0 v1 (coe C_once_154) (coe C_act_160) v2
-         (coe C_One_182) (coe du_LF'8729'_200 (coe v0) (coe v2)) v3)
-      (coe
-         C__'8728'l__856
-         (coe
-            C__'8855't__186 (coe C_Ct_190 (coe v1) (coe v2)) (coe C_One_182))
-         (coe C_lapp_1034 (coe C_act_160) v3) (coe C_ρl'8315'_880))
--- Once.LinCore.Core.Syntax.k-obs
-d_k'45'obs_1998 ::
-  MAlonzo.Code.Once.Spec.Numerics.T_TargetNum_6 ->
-  T_LF_136 ->
-  T_Cx_730 ->
-  Integer ->
-  T_LTy_180 -> T_LTy_180 -> T__'8715''91'_'93'__740 -> T_Blk_828
-d_k'45'obs_1998 ~v0 ~v1 ~v2 ~v3 ~v4 ~v5 ~v6 = du_k'45'obs_1998
-du_k'45'obs_1998 :: T_Blk_828
-du_k'45'obs_1998
-  = coe
-      C_k'45''8728'_1234 (coe C_k'45'clo_1410)
-      (coe
-         C_k'45''8728'_1234 (coe C_k'45'app_1424) (coe C_k'45'ρ'8315'_1262))
 -- Once.LinCore.Core.Syntax.cin
-d_cin_2014 ::
+d_cin_1968 ::
   T_Cx_730 ->
   T_LTy_180 -> T_LTy_180 -> T_LTy_180 -> T_Tm_818 -> T_Tm_818
-d_cin_2014 ~v0 v1 v2 ~v3 v4 = du_cin_2014 v1 v2 v4
-du_cin_2014 :: T_LTy_180 -> T_LTy_180 -> T_Tm_818 -> T_Tm_818
-du_cin_2014 v0 v1 v2
+d_cin_1968 ~v0 v1 v2 ~v3 v4 = du_cin_1968 v1 v2 v4
+du_cin_1968 :: T_LTy_180 -> T_LTy_180 -> T_Tm_818 -> T_Tm_818
+du_cin_1968 v0 v1 v2
   = coe
       C__'8728'l__856 (coe C__'8855't__186 (coe v0) (coe v1))
       (coe C_blift_1052 v2)
@@ -1489,13 +1438,13 @@ du_cin_2014 v0 v1 v2
          (coe C__'8855'l__868 (coe C_bcopy_1094) (coe C_lid_846))
          (coe C_lul'8315'_892))
 -- Once.LinCore.Core.Syntax.k-cin
-d_k'45'cin_2028 ::
+d_k'45'cin_1982 ::
   T_Cx_730 ->
   T_LTy_180 ->
   T_LTy_180 -> T_LTy_180 -> T_Tm_818 -> T_Blk_828 -> T_Blk_828
-d_k'45'cin_2028 ~v0 ~v1 ~v2 ~v3 ~v4 v5 = du_k'45'cin_2028 v5
-du_k'45'cin_2028 :: T_Blk_828 -> T_Blk_828
-du_k'45'cin_2028 v0
+d_k'45'cin_1982 ~v0 ~v1 ~v2 ~v3 ~v4 v5 = du_k'45'cin_1982 v5
+du_k'45'cin_1982 :: T_Blk_828 -> T_Blk_828
+du_k'45'cin_1982 v0
   = coe
       C_k'45''8728'_1234 (coe C_k'45'lift_1446 v0)
       (coe
@@ -1504,12 +1453,12 @@ du_k'45'cin_2028 v0
             C_k'45''8855'_1250 (coe C_k'45'copy_1498) (coe C_k'45'id_1220))
          (coe C_k'45'lul'8315'_1274))
 -- Once.LinCore.Core.Syntax.ownBg
-d_ownBg_2040 ::
+d_ownBg_1994 ::
   T_Cx_730 ->
   T_LTy_180 -> T_LTy_180 -> T_LTy_180 -> T_Tm_818 -> T_Tm_818
-d_ownBg_2040 ~v0 v1 ~v2 v3 v4 = du_ownBg_2040 v1 v3 v4
-du_ownBg_2040 :: T_LTy_180 -> T_LTy_180 -> T_Tm_818 -> T_Tm_818
-du_ownBg_2040 v0 v1 v2
+d_ownBg_1994 ~v0 v1 ~v2 v3 v4 = du_ownBg_1994 v1 v3 v4
+du_ownBg_1994 :: T_LTy_180 -> T_LTy_180 -> T_Tm_818 -> T_Tm_818
+du_ownBg_1994 v0 v1 v2
   = coe
       C__'8728'l__856 (coe C__'8855't__186 (coe v0) (coe v1))
       (coe
@@ -1518,16 +1467,16 @@ du_ownBg_2040 v0 v1 v2
          (coe C__'8855'l__868 (coe C_drop_932) (coe C_lid_846)))
       (coe C_lend_1044 (coe C_bsnd_1072 v2))
 -- Once.LinCore.Core.Syntax.ownBg-gd
-d_ownBg'45'gd_2056 ::
+d_ownBg'45'gd_2010 ::
   MAlonzo.Code.Once.Spec.Numerics.T_TargetNum_6 ->
   T_Cx_730 ->
   T_Gr_158 ->
   T_LTy_180 ->
   T_LTy_180 -> T_LTy_180 -> T_Tm_818 -> AgdaAny -> AgdaAny
-d_ownBg'45'gd_2056 ~v0 ~v1 v2 ~v3 ~v4 ~v5 ~v6 v7
-  = du_ownBg'45'gd_2056 v2 v7
-du_ownBg'45'gd_2056 :: T_Gr_158 -> AgdaAny -> AgdaAny
-du_ownBg'45'gd_2056 v0 v1
+d_ownBg'45'gd_2010 ~v0 ~v1 v2 ~v3 ~v4 ~v5 ~v6 v7
+  = du_ownBg'45'gd_2010 v2 v7
+du_ownBg'45'gd_2010 :: T_Gr_158 -> AgdaAny -> AgdaAny
+du_ownBg'45'gd_2010 v0 v1
   = case coe v0 of
       C_act_160
         -> coe
@@ -1540,22 +1489,22 @@ du_ownBg'45'gd_2056 v0 v1
       C_eff_162 -> coe MAlonzo.Code.Agda.Builtin.Unit.C_tt_8
       _ -> MAlonzo.RTE.mazUnreachableError
 -- Once.LinCore.Core.Syntax.Own
-d_Own_2074 a0 a1 a2 a3 a4 a5 = ()
-data T_Own_2074
-  = C_o'45'bg_2086 | C_o'45'ev_2094 | C_o'45'fst_2106 T_Own_2074 |
-    C_o'45'snd_2118 T_Own_2074 |
-    C_o'45'split_2134 T_Own_2074 T_Own_2074 |
-    C_o'45'case_2148 T_Own_2074 T_Own_2074 |
-    C_o'45'fork_2170 T_Own_2074 T_Own_2074 |
-    C_o'45'lift_2184 T_Own_2074 | C_o'45'pre_2198 T_Own_2074
+d_Own_2028 a0 a1 a2 a3 a4 a5 = ()
+data T_Own_2028
+  = C_o'45'bg_2040 | C_o'45'ev_2048 | C_o'45'fst_2060 T_Own_2028 |
+    C_o'45'snd_2072 T_Own_2028 |
+    C_o'45'split_2088 T_Own_2028 T_Own_2028 |
+    C_o'45'case_2102 T_Own_2028 T_Own_2028 |
+    C_o'45'fork_2124 T_Own_2028 T_Own_2028 |
+    C_o'45'lift_2138 T_Own_2028 | C_o'45'pre_2152 T_Own_2028
 -- Once.LinCore.Core.Syntax.mixO
-d_mixO_2210 ::
+d_mixO_2164 ::
   T_Cx_730 ->
   T_LTy_180 -> T_LTy_180 -> T_LTy_180 -> T_LTy_180 -> T_Tm_818
-d_mixO_2210 ~v0 v1 v2 v3 v4 = du_mixO_2210 v1 v2 v3 v4
-du_mixO_2210 ::
+d_mixO_2164 ~v0 v1 v2 v3 v4 = du_mixO_2164 v1 v2 v3 v4
+du_mixO_2164 ::
   T_LTy_180 -> T_LTy_180 -> T_LTy_180 -> T_LTy_180 -> T_Tm_818
-du_mixO_2210 v0 v1 v2 v3
+du_mixO_2164 v0 v1 v2 v3
   = coe
       C__'8728'l__856
       (coe
@@ -1584,12 +1533,12 @@ du_mixO_2210 v0 v1 v2 v3
                   (coe C_lassoc'8315'_912))))
          (coe C_lassoc_902))
 -- Once.LinCore.Core.Syntax.k-mixO
-d_k'45'mixO_2222 ::
+d_k'45'mixO_2176 ::
   T_Cx_730 ->
   T_LTy_180 -> T_LTy_180 -> T_LTy_180 -> T_LTy_180 -> T_Blk_828
-d_k'45'mixO_2222 ~v0 ~v1 ~v2 ~v3 ~v4 = du_k'45'mixO_2222
-du_k'45'mixO_2222 :: T_Blk_828
-du_k'45'mixO_2222
+d_k'45'mixO_2176 ~v0 ~v1 ~v2 ~v3 ~v4 = du_k'45'mixO_2176
+du_k'45'mixO_2176 :: T_Blk_828
+du_k'45'mixO_2176
   = coe
       C_k'45''8728'_1234 (coe C_k'45'assoc'8315'_1294)
       (coe
@@ -1605,18 +1554,18 @@ du_k'45'mixO_2222
                   (coe C_k'45'assoc'8315'_1294))))
          (coe C_k'45'assoc_1284))
 -- Once.LinCore.Core.Syntax.ownT
-d_ownT_2234 ::
+d_ownT_2188 ::
   MAlonzo.Code.Once.Spec.Numerics.T_TargetNum_6 ->
   T_Cx_730 ->
   T_LTy_180 ->
-  T_LTy_180 -> T_LTy_180 -> T_Tm_818 -> T_Own_2074 -> T_Tm_818
-d_ownT_2234 ~v0 ~v1 v2 v3 v4 v5 v6 = du_ownT_2234 v2 v3 v4 v5 v6
-du_ownT_2234 ::
+  T_LTy_180 -> T_LTy_180 -> T_Tm_818 -> T_Own_2028 -> T_Tm_818
+d_ownT_2188 ~v0 ~v1 v2 v3 v4 v5 v6 = du_ownT_2188 v2 v3 v4 v5 v6
+du_ownT_2188 ::
   T_LTy_180 ->
-  T_LTy_180 -> T_LTy_180 -> T_Tm_818 -> T_Own_2074 -> T_Tm_818
-du_ownT_2234 v0 v1 v2 v3 v4
+  T_LTy_180 -> T_LTy_180 -> T_Tm_818 -> T_Own_2028 -> T_Tm_818
+du_ownT_2188 v0 v1 v2 v3 v4
   = case coe v4 of
-      C_o'45'bg_2086
+      C_o'45'bg_2040
         -> coe
              C__'8728'l__856 (coe C__'8855't__186 (coe v0) (coe v2))
              (coe
@@ -1624,15 +1573,15 @@ du_ownT_2234 v0 v1 v2 v3 v4
                 (coe C_lul_886)
                 (coe C__'8855'l__868 (coe C_drop_932) (coe C_lid_846)))
              (coe C_lend_1044 (coe C_bsnd_1072 v3))
-      C_o'45'ev_2094 -> coe C_levω_1176
-      C_o'45'fst_2106 v10
+      C_o'45'ev_2048 -> coe C_levω_1176
+      C_o'45'fst_2060 v10
         -> case coe v0 of
              C__'8855't__186 v11 v12
                -> case coe v3 of
                     C_bfst_1062 v17
                       -> coe
                            C__'8728'l__856 (coe C__'8855't__186 (coe v11) (coe v1))
-                           (coe du_ownT_2234 (coe v11) (coe v1) (coe v2) (coe v17) (coe v10))
+                           (coe du_ownT_2188 (coe v11) (coe v1) (coe v2) (coe v17) (coe v10))
                            (coe
                               C__'8855'l__868
                               (coe
@@ -1642,14 +1591,14 @@ du_ownT_2234 v0 v1 v2 v3 v4
                               (coe C_lid_846))
                     _ -> MAlonzo.RTE.mazUnreachableError
              _ -> MAlonzo.RTE.mazUnreachableError
-      C_o'45'snd_2118 v10
+      C_o'45'snd_2072 v10
         -> case coe v0 of
              C__'8855't__186 v11 v12
                -> case coe v3 of
                     C_bsnd_1072 v17
                       -> coe
                            C__'8728'l__856 (coe C__'8855't__186 (coe v12) (coe v1))
-                           (coe du_ownT_2234 (coe v12) (coe v1) (coe v2) (coe v17) (coe v10))
+                           (coe du_ownT_2188 (coe v12) (coe v1) (coe v2) (coe v17) (coe v10))
                            (coe
                               C__'8855'l__868
                               (coe
@@ -1659,7 +1608,7 @@ du_ownT_2234 v0 v1 v2 v3 v4
                               (coe C_lid_846))
                     _ -> MAlonzo.RTE.mazUnreachableError
              _ -> MAlonzo.RTE.mazUnreachableError
-      C_o'45'split_2134 v12 v13
+      C_o'45'split_2088 v12 v13
         -> case coe v0 of
              C__'8855't__186 v14 v15
                -> case coe v3 of
@@ -1671,7 +1620,7 @@ du_ownT_2234 v0 v1 v2 v3 v4
                                     -> coe
                                          C__'8728'l__856 (coe C__'8855't__186 (coe v14) (coe v17))
                                          (coe
-                                            du_ownT_2234 (coe v14) (coe v17) (coe v2) (coe v26)
+                                            du_ownT_2188 (coe v14) (coe v17) (coe v2) (coe v26)
                                             (coe v12))
                                          (coe
                                             C__'8728'l__856
@@ -1681,14 +1630,14 @@ du_ownT_2234 v0 v1 v2 v3 v4
                                             (coe
                                                C__'8855'l__868 (coe C_lid_846)
                                                (coe
-                                                  du_ownT_2234 (coe v15) (coe v1) (coe v17)
+                                                  du_ownT_2188 (coe v15) (coe v1) (coe v17)
                                                   (coe v31) (coe v13)))
                                             (coe C_lassoc_902))
                                   _ -> MAlonzo.RTE.mazUnreachableError
                            _ -> MAlonzo.RTE.mazUnreachableError
                     _ -> MAlonzo.RTE.mazUnreachableError
              _ -> MAlonzo.RTE.mazUnreachableError
-      C_o'45'case_2148 v11 v12
+      C_o'45'case_2102 v11 v12
         -> case coe v1 of
              C__'8853't__188 v13 v14
                -> case coe v3 of
@@ -1700,12 +1649,12 @@ du_ownT_2234 v0 v1 v2 v3 v4
                               (coe C__'8855't__186 (coe v0) (coe v14)))
                            (coe
                               C_lcase_958
-                              (coe du_ownT_2234 (coe v0) (coe v13) (coe v2) (coe v19) (coe v11))
-                              (coe du_ownT_2234 (coe v0) (coe v14) (coe v2) (coe v20) (coe v12)))
+                              (coe du_ownT_2188 (coe v0) (coe v13) (coe v2) (coe v19) (coe v11))
+                              (coe du_ownT_2188 (coe v0) (coe v14) (coe v2) (coe v20) (coe v12)))
                            (coe C_ldist_974)
                     _ -> MAlonzo.RTE.mazUnreachableError
              _ -> MAlonzo.RTE.mazUnreachableError
-      C_o'45'fork_2170 v15 v16
+      C_o'45'fork_2124 v15 v16
         -> case coe v0 of
              C__'8855't__186 v17 v18
                -> case coe v2 of
@@ -1733,10 +1682,10 @@ du_ownT_2234 v0 v1 v2 v3 v4
                                                               (coe
                                                                  C__'8855'l__868
                                                                  (coe
-                                                                    du_ownT_2234 (coe v17) (coe v27)
+                                                                    du_ownT_2188 (coe v17) (coe v27)
                                                                     (coe v19) (coe v40) (coe v15))
                                                                  (coe
-                                                                    du_ownT_2234 (coe v18) (coe v28)
+                                                                    du_ownT_2188 (coe v18) (coe v28)
                                                                     (coe v20) (coe v45) (coe v16)))
                                                               (coe
                                                                  C__'8728'l__856
@@ -1799,46 +1748,46 @@ du_ownT_2234 v0 v1 v2 v3 v4
                            _ -> MAlonzo.RTE.mazUnreachableError
                     _ -> MAlonzo.RTE.mazUnreachableError
              _ -> MAlonzo.RTE.mazUnreachableError
-      C_o'45'lift_2184 v11
+      C_o'45'lift_2138 v11
         -> case coe v3 of
              C__'8728'l__856 v13 v16 v17
                -> case coe v16 of
                     C_blift_1052 v21
                       -> coe
                            C__'8728'l__856 v13 (coe C_blift_1052 v21)
-                           (coe du_ownT_2234 (coe v0) (coe v1) (coe v13) (coe v17) (coe v11))
+                           (coe du_ownT_2188 (coe v0) (coe v1) (coe v13) (coe v17) (coe v11))
                     _ -> MAlonzo.RTE.mazUnreachableError
              _ -> MAlonzo.RTE.mazUnreachableError
-      C_o'45'pre_2198 v11
+      C_o'45'pre_2152 v11
         -> case coe v3 of
              C__'8728'l__856 v13 v16 v17
                -> case coe v17 of
                     C_blift_1052 v21
                       -> coe
                            C__'8728'l__856 (coe C__'8855't__186 (coe v0) (coe v13))
-                           (coe du_ownT_2234 (coe v0) (coe v13) (coe v2) (coe v16) (coe v11))
+                           (coe du_ownT_2188 (coe v0) (coe v13) (coe v2) (coe v16) (coe v11))
                            (coe C__'8855'l__868 (coe C_lid_846) (coe C_blift_1052 v21))
                     _ -> MAlonzo.RTE.mazUnreachableError
              _ -> MAlonzo.RTE.mazUnreachableError
       _ -> MAlonzo.RTE.mazUnreachableError
 -- Once.LinCore.Core.Syntax.own-blk
-d_own'45'blk_2276 ::
+d_own'45'blk_2230 ::
   MAlonzo.Code.Once.Spec.Numerics.T_TargetNum_6 ->
   T_Cx_730 ->
   T_LTy_180 ->
   T_LTy_180 ->
-  T_LTy_180 -> T_Tm_818 -> T_Own_2074 -> T_Blk_828 -> T_Blk_828
-d_own'45'blk_2276 ~v0 ~v1 v2 v3 v4 v5 v6 v7
-  = du_own'45'blk_2276 v2 v3 v4 v5 v6 v7
-du_own'45'blk_2276 ::
+  T_LTy_180 -> T_Tm_818 -> T_Own_2028 -> T_Blk_828 -> T_Blk_828
+d_own'45'blk_2230 ~v0 ~v1 v2 v3 v4 v5 v6 v7
+  = du_own'45'blk_2230 v2 v3 v4 v5 v6 v7
+du_own'45'blk_2230 ::
   T_LTy_180 ->
   T_LTy_180 ->
-  T_LTy_180 -> T_Tm_818 -> T_Own_2074 -> T_Blk_828 -> T_Blk_828
-du_own'45'blk_2276 v0 v1 v2 v3 v4 v5
+  T_LTy_180 -> T_Tm_818 -> T_Own_2028 -> T_Blk_828 -> T_Blk_828
+du_own'45'blk_2230 v0 v1 v2 v3 v4 v5
   = case coe v4 of
-      C_o'45'bg_2086 -> coe du_ownBg'45'gd_2056 (coe C_act_160) (coe v5)
-      C_o'45'ev_2094 -> coe seq (coe v5) (coe C_k'45'evω_1580)
-      C_o'45'fst_2106 v11
+      C_o'45'bg_2040 -> coe du_ownBg'45'gd_2010 (coe C_act_160) (coe v5)
+      C_o'45'ev_2048 -> coe seq (coe v5) (coe C_k'45'evω_1580)
+      C_o'45'fst_2060 v11
         -> case coe v0 of
              C__'8855't__186 v12 v13
                -> case coe v3 of
@@ -1848,7 +1797,7 @@ du_own'45'blk_2276 v0 v1 v2 v3 v4 v5
                              -> coe
                                   C_k'45''8728'_1234
                                   (coe
-                                     du_own'45'blk_2276 (coe v12) (coe v1) (coe v2) (coe v18)
+                                     du_own'45'blk_2230 (coe v12) (coe v1) (coe v2) (coe v18)
                                      (coe v11) (coe v24))
                                   (coe
                                      C_k'45''8855'_1250
@@ -1861,7 +1810,7 @@ du_own'45'blk_2276 v0 v1 v2 v3 v4 v5
                            _ -> MAlonzo.RTE.mazUnreachableError
                     _ -> MAlonzo.RTE.mazUnreachableError
              _ -> MAlonzo.RTE.mazUnreachableError
-      C_o'45'snd_2118 v11
+      C_o'45'snd_2072 v11
         -> case coe v0 of
              C__'8855't__186 v12 v13
                -> case coe v3 of
@@ -1871,7 +1820,7 @@ du_own'45'blk_2276 v0 v1 v2 v3 v4 v5
                              -> coe
                                   C_k'45''8728'_1234
                                   (coe
-                                     du_own'45'blk_2276 (coe v13) (coe v1) (coe v2) (coe v18)
+                                     du_own'45'blk_2230 (coe v13) (coe v1) (coe v2) (coe v18)
                                      (coe v11) (coe v24))
                                   (coe
                                      C_k'45''8855'_1250
@@ -1884,7 +1833,7 @@ du_own'45'blk_2276 v0 v1 v2 v3 v4 v5
                            _ -> MAlonzo.RTE.mazUnreachableError
                     _ -> MAlonzo.RTE.mazUnreachableError
              _ -> MAlonzo.RTE.mazUnreachableError
-      C_o'45'split_2134 v13 v14
+      C_o'45'split_2088 v13 v14
         -> case coe v0 of
              C__'8855't__186 v15 v16
                -> case coe v3 of
@@ -1902,7 +1851,7 @@ du_own'45'blk_2276 v0 v1 v2 v3 v4 v5
                                                          -> coe
                                                               C_k'45''8728'_1234
                                                               (coe
-                                                                 du_own'45'blk_2276 (coe v15)
+                                                                 du_own'45'blk_2230 (coe v15)
                                                                  (coe v18) (coe v2) (coe v27)
                                                                  (coe v13) (coe v46))
                                                               (coe
@@ -1911,7 +1860,7 @@ du_own'45'blk_2276 v0 v1 v2 v3 v4 v5
                                                                     C_k'45''8855'_1250
                                                                     (coe C_k'45'id_1220)
                                                                     (coe
-                                                                       du_own'45'blk_2276 (coe v16)
+                                                                       du_own'45'blk_2230 (coe v16)
                                                                        (coe v1) (coe v18) (coe v32)
                                                                        (coe v14) (coe v52)))
                                                                  (coe C_k'45'assoc_1284))
@@ -1922,7 +1871,7 @@ du_own'45'blk_2276 v0 v1 v2 v3 v4 v5
                            _ -> MAlonzo.RTE.mazUnreachableError
                     _ -> MAlonzo.RTE.mazUnreachableError
              _ -> MAlonzo.RTE.mazUnreachableError
-      C_o'45'case_2148 v12 v13
+      C_o'45'case_2102 v12 v13
         -> case coe v1 of
              C__'8853't__188 v14 v15
                -> case coe v3 of
@@ -1934,16 +1883,16 @@ du_own'45'blk_2276 v0 v1 v2 v3 v4 v5
                                   (coe
                                      C_k'45'case_1344
                                      (coe
-                                        du_own'45'blk_2276 (coe v0) (coe v14) (coe v2) (coe v20)
+                                        du_own'45'blk_2230 (coe v0) (coe v14) (coe v2) (coe v20)
                                         (coe v12) (coe v28))
                                      (coe
-                                        du_own'45'blk_2276 (coe v0) (coe v15) (coe v2) (coe v21)
+                                        du_own'45'blk_2230 (coe v0) (coe v15) (coe v2) (coe v21)
                                         (coe v13) (coe v29)))
                                   (coe C_k'45'dist_1360)
                            _ -> MAlonzo.RTE.mazUnreachableError
                     _ -> MAlonzo.RTE.mazUnreachableError
              _ -> MAlonzo.RTE.mazUnreachableError
-      C_o'45'fork_2170 v16 v17
+      C_o'45'fork_2124 v16 v17
         -> case coe v0 of
              C__'8855't__186 v18 v19
                -> case coe v2 of
@@ -1971,7 +1920,7 @@ du_own'45'blk_2276 v0 v1 v2 v3 v4 v5
                                                                                           (coe
                                                                                              C_k'45''8855'_1250
                                                                                              (coe
-                                                                                                du_own'45'blk_2276
+                                                                                                du_own'45'blk_2230
                                                                                                 (coe
                                                                                                    v18)
                                                                                                 (coe
@@ -1985,7 +1934,7 @@ du_own'45'blk_2276 v0 v1 v2 v3 v4 v5
                                                                                                 (coe
                                                                                                    v69))
                                                                                              (coe
-                                                                                                du_own'45'blk_2276
+                                                                                                du_own'45'blk_2230
                                                                                                 (coe
                                                                                                    v19)
                                                                                                 (coe
@@ -2042,7 +1991,7 @@ du_own'45'blk_2276 v0 v1 v2 v3 v4 v5
                            _ -> MAlonzo.RTE.mazUnreachableError
                     _ -> MAlonzo.RTE.mazUnreachableError
              _ -> MAlonzo.RTE.mazUnreachableError
-      C_o'45'lift_2184 v12
+      C_o'45'lift_2138 v12
         -> case coe v3 of
              C__'8728'l__856 v14 v17 v18
                -> case coe v5 of
@@ -2052,12 +2001,12 @@ du_own'45'blk_2276 v0 v1 v2 v3 v4 v5
                              -> coe
                                   C_k'45''8728'_1234 (coe C_k'45'lift_1446 v31)
                                   (coe
-                                     du_own'45'blk_2276 (coe v0) (coe v1) (coe v14) (coe v18)
+                                     du_own'45'blk_2230 (coe v0) (coe v1) (coe v14) (coe v18)
                                      (coe v12) (coe v26))
                            _ -> MAlonzo.RTE.mazUnreachableError
                     _ -> MAlonzo.RTE.mazUnreachableError
              _ -> MAlonzo.RTE.mazUnreachableError
-      C_o'45'pre_2198 v12
+      C_o'45'pre_2152 v12
         -> case coe v3 of
              C__'8728'l__856 v14 v17 v18
                -> case coe v5 of
@@ -2067,7 +2016,7 @@ du_own'45'blk_2276 v0 v1 v2 v3 v4 v5
                              -> coe
                                   C_k'45''8728'_1234
                                   (coe
-                                     du_own'45'blk_2276 (coe v0) (coe v14) (coe v2) (coe v17)
+                                     du_own'45'blk_2230 (coe v0) (coe v14) (coe v2) (coe v17)
                                      (coe v12) (coe v25))
                                   (coe
                                      C_k'45''8855'_1250 (coe C_k'45'id_1220)
@@ -2077,59 +2026,59 @@ du_own'45'blk_2276 v0 v1 v2 v3 v4 v5
              _ -> MAlonzo.RTE.mazUnreachableError
       _ -> MAlonzo.RTE.mazUnreachableError
 -- Once.LinCore.Core.Syntax.own-gd
-d_own'45'gd_2342 ::
+d_own'45'gd_2296 ::
   MAlonzo.Code.Once.Spec.Numerics.T_TargetNum_6 ->
   T_Cx_730 ->
   T_Gr_158 ->
   T_LTy_180 ->
   T_LTy_180 ->
-  T_LTy_180 -> T_Tm_818 -> T_Own_2074 -> AgdaAny -> AgdaAny
-d_own'45'gd_2342 ~v0 ~v1 v2 v3 v4 v5 v6 v7 v8
-  = du_own'45'gd_2342 v2 v3 v4 v5 v6 v7 v8
-du_own'45'gd_2342 ::
+  T_LTy_180 -> T_Tm_818 -> T_Own_2028 -> AgdaAny -> AgdaAny
+d_own'45'gd_2296 ~v0 ~v1 v2 v3 v4 v5 v6 v7 v8
+  = du_own'45'gd_2296 v2 v3 v4 v5 v6 v7 v8
+du_own'45'gd_2296 ::
   T_Gr_158 ->
   T_LTy_180 ->
   T_LTy_180 ->
-  T_LTy_180 -> T_Tm_818 -> T_Own_2074 -> AgdaAny -> AgdaAny
-du_own'45'gd_2342 v0 v1 v2 v3 v4 v5 v6
+  T_LTy_180 -> T_Tm_818 -> T_Own_2028 -> AgdaAny -> AgdaAny
+du_own'45'gd_2296 v0 v1 v2 v3 v4 v5 v6
   = case coe v0 of
       C_act_160
         -> coe
-             du_own'45'blk_2276 (coe v1) (coe v2) (coe v3) (coe v4) (coe v5)
+             du_own'45'blk_2230 (coe v1) (coe v2) (coe v3) (coe v4) (coe v5)
              (coe v6)
       C_eff_162 -> coe MAlonzo.Code.Agda.Builtin.Unit.C_tt_8
       _ -> MAlonzo.RTE.mazUnreachableError
 -- Once.LinCore.Core.Syntax.LiftV
-d_LiftV_2360 a0 a1 a2 a3 a4 a5 = ()
-data T_LiftV_2360 = C_lv'45'lift_2372 | C_lv'45'other_2382
+d_LiftV_2314 a0 a1 a2 a3 a4 a5 = ()
+data T_LiftV_2314 = C_lv'45'lift_2326 | C_lv'45'other_2336
 -- Once.LinCore.Core.Syntax.liftView
-d_liftView_2394 ::
+d_liftView_2348 ::
   MAlonzo.Code.Once.Spec.Numerics.T_TargetNum_6 ->
   T_Cx_730 ->
-  T_LTy_180 -> T_LTy_180 -> T_LTy_180 -> T_Tm_818 -> T_LiftV_2360
-d_liftView_2394 ~v0 ~v1 ~v2 ~v3 ~v4 v5 = du_liftView_2394 v5
-du_liftView_2394 :: T_Tm_818 -> T_LiftV_2360
-du_liftView_2394 v0
-  = let v1 = coe C_lv'45'other_2382 in
+  T_LTy_180 -> T_LTy_180 -> T_LTy_180 -> T_Tm_818 -> T_LiftV_2314
+d_liftView_2348 ~v0 ~v1 ~v2 ~v3 ~v4 v5 = du_liftView_2348 v5
+du_liftView_2348 :: T_Tm_818 -> T_LiftV_2314
+du_liftView_2348 v0
+  = let v1 = coe C_lv'45'other_2336 in
     coe
       (case coe v0 of
-         C_blift_1052 v5 -> coe C_lv'45'lift_2372
+         C_blift_1052 v5 -> coe C_lv'45'lift_2326
          _ -> coe v1)
 -- Once.LinCore.Core.Syntax.ownOf
-d_ownOf_2410 ::
+d_ownOf_2364 ::
   MAlonzo.Code.Once.Spec.Numerics.T_TargetNum_6 ->
   T_Cx_730 ->
-  T_LTy_180 -> T_LTy_180 -> T_LTy_180 -> T_Tm_818 -> T_Own_2074
-d_ownOf_2410 v0 v1 v2 v3 v4 v5
-  = let v6 = coe C_o'45'bg_2086 in
+  T_LTy_180 -> T_LTy_180 -> T_LTy_180 -> T_Tm_818 -> T_Own_2028
+d_ownOf_2364 v0 v1 v2 v3 v4 v5
+  = let v6 = coe C_o'45'bg_2040 in
     coe
       (case coe v5 of
          C__'8728'l__856 v8 v11 v12
            -> let v13
-                    = d_ownSeq_2426
+                    = d_ownSeq_2380
                         (coe v0) (coe v1) (coe v2) (coe v3) (coe v8) (coe v4) (coe v11)
-                        (coe v12) (coe du_liftView_2394 (coe v11))
-                        (coe du_liftView_2394 (coe v12)) in
+                        (coe v12) (coe du_liftView_2348 (coe v11))
+                        (coe du_liftView_2348 (coe v12)) in
               coe
                 (case coe v11 of
                    C__'8855'l__868 v19 v20
@@ -2144,11 +2093,11 @@ d_ownOf_2410 v0 v1 v2 v3 v4 v5
                                                  -> case coe v20 of
                                                       C_bsnd_1072 v36
                                                         -> coe
-                                                             C_o'45'fork_2170
-                                                             (d_ownOf_2410
+                                                             C_o'45'fork_2124
+                                                             (d_ownOf_2364
                                                                 (coe v0) (coe v1) (coe v30)
                                                                 (coe v23) (coe v21) (coe v29))
-                                                             (d_ownOf_2410
+                                                             (d_ownOf_2364
                                                                 (coe v0) (coe v1) (coe v31)
                                                                 (coe v24) (coe v22) (coe v36))
                                                       _ -> coe v13
@@ -2162,10 +2111,10 @@ d_ownOf_2410 v0 v1 v2 v3 v4 v5
                             -> case coe v12 of
                                  C_bsnd_1072 v25
                                    -> coe
-                                        C_o'45'split_2134
-                                        (d_ownOf_2410
+                                        C_o'45'split_2088
+                                        (d_ownOf_2364
                                            (coe v0) (coe v1) (coe v19) (coe v8) (coe v4) (coe v18))
-                                        (d_ownOf_2410
+                                        (d_ownOf_2364
                                            (coe v0) (coe v1) (coe v20) (coe v3) (coe v8) (coe v25))
                                  _ -> coe v13
                           _ -> coe v13
@@ -2174,102 +2123,102 @@ d_ownOf_2410 v0 v1 v2 v3 v4 v5
            -> case coe v3 of
                 C__'8853't__188 v13 v14
                   -> coe
-                       C_o'45'case_2148
-                       (d_ownOf_2410
+                       C_o'45'case_2102
+                       (d_ownOf_2364
                           (coe v0) (coe v1) (coe v2) (coe v13) (coe v4) (coe v11))
-                       (d_ownOf_2410
+                       (d_ownOf_2364
                           (coe v0) (coe v1) (coe v2) (coe v14) (coe v4) (coe v12))
                 _ -> coe v6
          C_bfst_1062 v11
            -> case coe v2 of
                 C__'8855't__186 v12 v13
                   -> coe
-                       C_o'45'fst_2106
-                       (d_ownOf_2410
+                       C_o'45'fst_2060
+                       (d_ownOf_2364
                           (coe v0) (coe v1) (coe v12) (coe v3) (coe v4) (coe v11))
                 _ -> coe v6
          C_bsnd_1072 v11
            -> case coe v2 of
                 C__'8855't__186 v12 v13
                   -> coe
-                       C_o'45'snd_2118
-                       (d_ownOf_2410
+                       C_o'45'snd_2072
+                       (d_ownOf_2364
                           (coe v0) (coe v1) (coe v13) (coe v3) (coe v4) (coe v11))
                 _ -> coe v6
          C_bev_1152
            -> case coe v2 of
-                C_Fn_192 v10 v11 v12 v13 -> coe C_o'45'ev_2094
+                C_Fn_192 v10 v11 v12 v13 -> coe C_o'45'ev_2048
                 _ -> coe v6
          _ -> coe v6)
 -- Once.LinCore.Core.Syntax.ownSeq
-d_ownSeq_2426 ::
+d_ownSeq_2380 ::
   MAlonzo.Code.Once.Spec.Numerics.T_TargetNum_6 ->
   T_Cx_730 ->
   T_LTy_180 ->
   T_LTy_180 ->
   T_LTy_180 ->
   T_LTy_180 ->
-  T_Tm_818 -> T_Tm_818 -> T_LiftV_2360 -> T_LiftV_2360 -> T_Own_2074
-d_ownSeq_2426 v0 v1 v2 v3 v4 v5 v6 v7 v8 v9
+  T_Tm_818 -> T_Tm_818 -> T_LiftV_2314 -> T_LiftV_2314 -> T_Own_2028
+d_ownSeq_2380 v0 v1 v2 v3 v4 v5 v6 v7 v8 v9
   = case coe v8 of
-      C_lv'45'lift_2372
+      C_lv'45'lift_2326
         -> coe
-             C_o'45'lift_2184
-             (d_ownOf_2410
+             C_o'45'lift_2138
+             (d_ownOf_2364
                 (coe v0) (coe v1) (coe v2) (coe v3) (coe v4) (coe v7))
-      C_lv'45'other_2382
+      C_lv'45'other_2336
         -> case coe v9 of
-             C_lv'45'lift_2372
+             C_lv'45'lift_2326
                -> coe
-                    C_o'45'pre_2198
-                    (d_ownOf_2410
+                    C_o'45'pre_2152
+                    (d_ownOf_2364
                        (coe v0) (coe v1) (coe v2) (coe v4) (coe v5) (coe v6))
-             C_lv'45'other_2382 -> coe C_o'45'bg_2086
+             C_lv'45'other_2336 -> coe C_o'45'bg_2040
              _ -> MAlonzo.RTE.mazUnreachableError
       _ -> MAlonzo.RTE.mazUnreachableError
 -- Once.LinCore.Core.Syntax.ownω
-d_ownω_2468 ::
+d_ownω_2422 ::
   MAlonzo.Code.Once.Spec.Numerics.T_TargetNum_6 ->
   T_Cx_730 ->
   T_LTy_180 -> T_LTy_180 -> T_LTy_180 -> T_Tm_818 -> T_Tm_818
-d_ownω_2468 v0 v1 v2 v3 v4 v5
+d_ownω_2422 v0 v1 v2 v3 v4 v5
   = coe
-      du_ownT_2234 (coe v2) (coe v3) (coe v4) (coe v5)
+      du_ownT_2188 (coe v2) (coe v3) (coe v4) (coe v5)
       (coe
-         d_ownOf_2410 (coe v0) (coe v1) (coe v2) (coe v3) (coe v4) (coe v5))
+         d_ownOf_2364 (coe v0) (coe v1) (coe v2) (coe v3) (coe v4) (coe v5))
 -- Once.LinCore.Core.Syntax.ownω-≡
-d_ownω'45''8801'_2482 ::
+d_ownω'45''8801'_2436 ::
   MAlonzo.Code.Once.Spec.Numerics.T_TargetNum_6 ->
   T_Cx_730 ->
   T_LTy_180 ->
   T_LTy_180 ->
   T_LTy_180 ->
   T_Tm_818 -> MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12
-d_ownω'45''8801'_2482 = erased
+d_ownω'45''8801'_2436 = erased
 -- Once.LinCore.Core.Syntax.own-gdb
-d_own'45'gdb_2498 ::
+d_own'45'gdb_2452 ::
   MAlonzo.Code.Once.Spec.Numerics.T_TargetNum_6 ->
   T_Cx_730 ->
   T_Gr_158 ->
   T_LTy_180 ->
   T_LTy_180 -> T_LTy_180 -> T_Tm_818 -> AgdaAny -> AgdaAny
-d_own'45'gdb_2498 v0 v1 v2 v3 v4 v5 v6 v7
+d_own'45'gdb_2452 v0 v1 v2 v3 v4 v5 v6 v7
   = coe
-      du_own'45'gd_2342 (coe v2) (coe v3) (coe v4) (coe v5) (coe v6)
+      du_own'45'gd_2296 (coe v2) (coe v3) (coe v4) (coe v5) (coe v6)
       (coe
-         d_ownOf_2410 (coe v0) (coe v1) (coe v3) (coe v4) (coe v5) (coe v6))
+         d_ownOf_2364 (coe v0) (coe v1) (coe v3) (coe v4) (coe v5) (coe v6))
       (coe v7)
 -- Once.LinCore.Core.Syntax.cin-gd
-d_cin'45'gd_2516 ::
+d_cin'45'gd_2470 ::
   MAlonzo.Code.Once.Spec.Numerics.T_TargetNum_6 ->
   T_Cx_730 ->
   T_Gr_158 ->
   T_LTy_180 ->
   T_LTy_180 -> T_LTy_180 -> T_Tm_818 -> AgdaAny -> AgdaAny
-d_cin'45'gd_2516 ~v0 ~v1 v2 ~v3 ~v4 ~v5 ~v6 v7
-  = du_cin'45'gd_2516 v2 v7
-du_cin'45'gd_2516 :: T_Gr_158 -> AgdaAny -> AgdaAny
-du_cin'45'gd_2516 v0 v1
+d_cin'45'gd_2470 ~v0 ~v1 v2 ~v3 ~v4 ~v5 ~v6 v7
+  = du_cin'45'gd_2470 v2 v7
+du_cin'45'gd_2470 :: T_Gr_158 -> AgdaAny -> AgdaAny
+du_cin'45'gd_2470 v0 v1
   = case coe v0 of
       C_act_160
         -> coe
@@ -2282,44 +2231,44 @@ du_cin'45'gd_2516 v0 v1
       C_eff_162 -> coe MAlonzo.Code.Agda.Builtin.Unit.C_tt_8
       _ -> MAlonzo.RTE.mazUnreachableError
 -- Once.LinCore.Core.Syntax.Body
-d_Body_2528 a0 a1 a2 = ()
-data T_Body_2528
-  = C_b1_2542 T_Tm_818 AgdaAny | C_bω_2554 T_Tm_818 AgdaAny
+d_Body_2482 a0 a1 a2 = ()
+data T_Body_2482
+  = C_b1_2496 T_Tm_818 AgdaAny | C_bω_2508 T_Tm_818 AgdaAny
 -- Once.LinCore.Core.Syntax.Defs
-d_Defs_2556 a0 a1 = ()
-data T_Defs_2556
-  = C_ε_2558 | C__'9656'__2564 T_Defs_2556 T_Body_2528
+d_Defs_2510 a0 a1 = ()
+data T_Defs_2510
+  = C_ε_2512 | C__'9656'__2518 T_Defs_2510 T_Body_2482
 -- Once.LinCore.Core.Syntax.Look
-d_Look_2574 a0 a1 a2 a3 a4 a5 a6 a7 a8 = ()
-data T_Look_2574
-  = C_lk'45'here_2584 | C_lk'45'there_2606 T_Look_2574
+d_Look_2528 a0 a1 a2 a3 a4 a5 a6 a7 a8 = ()
+data T_Look_2528
+  = C_lk'45'here_2538 | C_lk'45'there_2560 T_Look_2528
 -- Once.LinCore.Core.Syntax.Env
-d_Env_2608 a0 a1 = ()
-data T_Env_2608
-  = C_ε_2610 |
-    C__'9656'__2616 T_Env_2608 (AgdaAny -> AgdaAny -> AgdaAny)
+d_Env_2562 a0 a1 = ()
+data T_Env_2562
+  = C_ε_2564 |
+    C__'9656'__2570 T_Env_2562 (AgdaAny -> AgdaAny -> AgdaAny)
 -- Once.LinCore.Core.Syntax.lookup
-d_lookup_2624 ::
+d_lookup_2578 ::
   MAlonzo.Code.Once.Spec.Numerics.T_TargetNum_6 ->
   T_Cx_730 ->
   Integer ->
   T_Sg_706 ->
-  T_Env_2608 ->
+  T_Env_2562 ->
   T__'8715''91'_'93'__740 -> AgdaAny -> AgdaAny -> AgdaAny
-d_lookup_2624 ~v0 v1 ~v2 ~v3 v4 v5 = du_lookup_2624 v1 v4 v5
-du_lookup_2624 ::
+d_lookup_2578 ~v0 v1 ~v2 ~v3 v4 v5 = du_lookup_2578 v1 v4 v5
+du_lookup_2578 ::
   T_Cx_730 ->
-  T_Env_2608 ->
+  T_Env_2562 ->
   T__'8715''91'_'93'__740 -> AgdaAny -> AgdaAny -> AgdaAny
-du_lookup_2624 v0 v1 v2
+du_lookup_2578 v0 v1 v2
   = case coe v1 of
-      C_ε_2610 -> coe (\ v3 v4 -> MAlonzo.RTE.mazUnreachableError)
-      C__'9656'__2616 v5 v6
+      C_ε_2564 -> coe (\ v3 v4 -> MAlonzo.RTE.mazUnreachableError)
+      C__'9656'__2570 v5 v6
         -> case coe v0 of
              C__'9656'__734 v7 v8
                -> case coe v2 of
                     C_here_746 -> coe v6
-                    C_there_756 v13 -> coe du_lookup_2624 (coe v7) (coe v5) (coe v13)
+                    C_there_756 v13 -> coe du_lookup_2578 (coe v7) (coe v5) (coe v13)
                     _ -> MAlonzo.RTE.mazUnreachableError
              _ -> MAlonzo.RTE.mazUnreachableError
       _ -> MAlonzo.RTE.mazUnreachableError

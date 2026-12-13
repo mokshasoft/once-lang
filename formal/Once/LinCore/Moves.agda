@@ -57,14 +57,6 @@ Seg : AbstractTrace → ℕ → AbstractTrace → Set
 Seg prog pc []       = ⊤
 Seg prog pc (i ∷ is) = fetch prog pc ≡ just i × Seg prog (suc pc) is
 
-Seg-++ˡ : ∀ prog pc xs ys → Seg prog pc (xs ++ ys) → Seg prog pc xs
-Seg-++ˡ prog pc []       ys s       = tt
-Seg-++ˡ prog pc (x ∷ xs) ys (f , s) = f , Seg-++ˡ prog (suc pc) xs ys s
-
-Seg-++ʳ : ∀ prog pc xs ys → Seg prog pc (xs ++ ys) → Seg prog (pc + length xs) ys
-Seg-++ʳ prog pc []       ys s       = subst (λ z → Seg prog z ys) (sym (+-identityʳ pc)) s
-Seg-++ʳ prog pc (x ∷ xs) ys (f , s) = subst (λ z → Seg prog z ys) (sym (+-suc pc (length xs))) (Seg-++ʳ prog (suc pc) xs ys s)
-
 ------------------------------------------------------------------------
 -- 2. ONE LOAD, ONE STORE of the current frame.
 ------------------------------------------------------------------------
@@ -198,25 +190,8 @@ record InFrD (fs : FlatState) (a n : ℕ) : Set where
   field in-frD : ∀ k → k < n → a + k < Fr fs
 open InFrD
 
--- …a range ending by a bound inside the frame is in it
-infr : ∀ {fs hi a n} → hi ≤ Fr fs → a + n ≤ hi → InFr fs a n
-infr {a = a} {n} B le = mkInFr (λ k lt →
-  <-≤-trans (+-monoˡ-< a lt) (≤-trans (≤-reflexive (+-comm n a)) (≤-trans le B)))
-
-infrD : ∀ {fs hi a n} → hi ≤ Fr fs → a + n ≤ hi → InFrD fs a n
-infrD {a = a} B le = mkInFrD (λ k lt → <-≤-trans (+-monoʳ-< a lt) (≤-trans le B))
-
--- the regions' ends: `w` words below `b ∸ s`, `a` words at `b ∸ (a + s)`, `y` at `b ∸ x`
-top-in : ∀ b s w → w + s ≤ b → ((b ∸ s) ∸ w) + w ≤ b
-top-in b s w le =
-  ≤-trans (≤-reflexive (cong (_+ w) (∸-+-assoc b s w)))
-    (≤-trans (+-monoʳ-≤ (b ∸ (s + w)) (m≤n+m w s)) (≤-reflexive (m∸n+n≡m (≤-trans (≤-reflexive (+-comm s w)) le))))
-
 sub-le : ∀ b x y → y ≤ x → x ≤ b → (b ∸ x) + y ≤ b
 sub-le b x y yx xb = ≤-trans (+-monoʳ-≤ (b ∸ x) yx) (≤-reflexive (m∸n+n≡m xb))
-
-sub-in : ∀ b a s → a + s ≤ b → (b ∸ (a + s)) + a ≤ b
-sub-in b a s le = ≤-trans (+-monoʳ-≤ (b ∸ (a + s)) (m≤m+n a s)) (≤-reflexive (m∸n+n≡m le))
 
 -- ★ a move whose stores never clobber a word still to be read
 mvSS-run′ : ∀ prog (fs : FlatState) a b n → Seg prog (fpc fs) (mvSS a b n) → halted (floc fs) ≡ false
@@ -450,40 +425,6 @@ offset-inj (AtDynamic (heap-loc r o)) e = Data.Nat.Properties.+-cancelʳ-≡ o _
         at : ValueLocation FS → ℕ
         at (AtStack _ _)  = 0
         at (AtDynamic (heap-loc _ off)) = off
-
--- D454: a slot inside a live frame's window passes the frame gate
-ltᵇ : ∀ {m n} → m < n → (m <ᵇ n) ≡ true
-ltᵇ {zero}  {suc n} _        = refl
-ltᵇ {suc m} {suc n} (s≤s lt) = ltᵇ lt
-
-win-here-at : ∀ (f : Frame) b fr j → j < b → (d : Dec (f ≡ f)) → win-pick d (j <ᵇ b) (ExecFinal.in-window {FS} fr f j) ≡ true
-win-here-at f b fr j lt (yes _) = cong (λ z → z Data.Bool.∨ ExecFinal.in-window {FS} fr f j) (ltᵇ lt)
-win-here-at f b fr j lt (no ne) = ⊥-elim (ne refl)
-
-win-here : ∀ (f : Frame) b fr j → j < b → ExecFinal.in-window {FS} ((f , b) ∷ fr) f j ≡ true
-win-here f b fr j lt = win-here-at f b fr j lt (f ≟F f)
-
-win-there-at : ∀ (g f : Frame) b fr j → ExecFinal.in-window {FS} fr f j ≡ true → (d : Dec (g ≡ f))
-             → win-pick d (j <ᵇ b) (ExecFinal.in-window {FS} fr f j) ≡ true
-win-there-at g f b fr j w (yes _) = trans (cong (λ z → (j <ᵇ b) Data.Bool.∨ z) w) (Data.Bool.Properties.∨-zeroʳ (j <ᵇ b))
-  where import Data.Bool.Properties
-win-there-at g f b fr j w (no _)  = w
-
-win-there : ∀ (g f : Frame) b fr j → ExecFinal.in-window {FS} fr f j ≡ true → ExecFinal.in-window {FS} ((g , b) ∷ fr) f j ≡ true
-win-there g f b fr j w = win-there-at g f b fr j w (g ≟F f)
-
--- …and stays inside one when a call pushes a frame over it
-win-push : ∀ (al al′ : AllocState {FS}) (f : Frame) j
-         → AllocState.saved-frames al′ ≡ (AllocState.current-frame al , AllocState.frame-slots al) ∷ AllocState.saved-frames al
-         → ExecFinal.in-window {FS} (ExecFinal.live-frames {FS} al) f j ≡ true
-         → ExecFinal.in-window {FS} (ExecFinal.live-frames {FS} al′) f j ≡ true
-win-push al al′ f j sv w =
-  win-there (AllocState.current-frame al′) f (AllocState.frame-slots al′) (AllocState.saved-frames al′) j
-    (subst (λ L → ExecFinal.in-window {FS} L f j ≡ true) (sym sv) w)
-
-gate-stack : ∀ (al : AllocState {FS}) k (f : Frame) j → ExecFinal.in-window {FS} (ExecFinal.live-frames {FS} al) f (k + j) ≡ true
-           → frame-gate al k (just (AtStack f j)) ≡ just (AtStack f j)
-gate-stack al k f j w = cong (λ b → ExecFinal.stack-gate {FS} b (AtStack f j)) w
 
 -- what a move to a pointer leaves
 record MovedW (fs fs′ : FlatState) (loc : ValueLocation FS) (a o n : ℕ) : Set where
@@ -741,39 +682,6 @@ opaque
 open import Once.Memory.HeapAddress using (mkHeapRef)
 open import Once.CCC.Label using (LabelId)
 
--- `Input1` from a defined slot
-restore-step : ∀ (fs : FlatState) a {v} → a < AllocState.frame-slots (falloc fs) → slot fs a ≡ just v
-             → flat-step-straight (restore-input a) fs
-               ≡ record fs { floc = record (floc fs) { regs = writeReg (regs (floc fs)) Input1 v } ; fpc = suc (fpc fs) }
-restore-step fs a lt e =
-  trans (gate (restore-input a) fs refl lt)
-    (cong (λ m → record fs { floc   = Data.Product.proj₁ (exec-restore-input-with-value m (floc fs) (falloc fs))
-                           ; falloc = Data.Product.proj₂ (exec-restore-input-with-value m (floc fs) (falloc fs))
-                           ; fpc    = suc (fpc fs) }) e)
-  where import Data.Product
-        open AbstractExec {FS} using (exec-restore-input-with-value)
-
--- the register moves (D769: the bit moves with the word, `mv-reg`; from a
--- written register, the plain write)
-mov-in-step : ∀ (fs : FlatState) → Registers.out-ok (regs (floc fs)) ≡ true
-            → flat-step-straight mov-to-input fs
-              ≡ record fs { floc = record (floc fs) { regs = writeReg (regs (floc fs)) Input1 (readReg (regs (floc fs)) Output) }
-                          ; fpc = suc (fpc fs) }
-mov-in-step fs oo = cong (λ b → record fs { floc = record (floc fs) { regs = record (regs (floc fs)) { input1 = readReg (regs (floc fs)) Output ; in1-ok = b } } ; fpc = suc (fpc fs) }) oo
-
-mov-out-step : ∀ (fs : FlatState) → Registers.in1-ok (regs (floc fs)) ≡ true
-             → flat-step-straight mov-to-output fs
-               ≡ record fs { floc = record (floc fs) { regs = writeReg (regs (floc fs)) Output (readReg (regs (floc fs)) Input1) }
-                           ; fpc = suc (fpc fs) }
-mov-out-step fs io = cong (λ b → record fs { floc = record (floc fs) { regs = record (regs (floc fs)) { output = readReg (regs (floc fs)) Input1 ; out-ok = b } } ; fpc = suc (fpc fs) }) io
-
--- a slot's address
-lea-step : ∀ (fs : FlatState) a → a < AllocState.frame-slots (falloc fs)
-         → flat-step-straight (lea-slot a) fs
-           ≡ record fs { floc = record (floc fs) { regs = writeReg (regs (floc fs)) Output (SV-Ptr (AtStack (current-frame (falloc fs)) a)) }
-                       ; fpc = suc (fpc fs) }
-lea-step fs a lt = gate (lea-slot a) fs refl lt
-
 -- a code address
 code-step : ∀ (fs : FlatState) (ℓ : LabelId)
           → flat-step-straight (instr-load-code-addr ℓ) fs
@@ -808,19 +716,6 @@ alloc-step fs n = refl
 
 open ExecFinal {FS} using (exec-addr-at-resolved; exec-addr-in-block)
 
--- an address at an offset from `Input1`'s pointer, inside its block
-addr-step : ∀ (fs : FlatState) o {loc} → readReg (regs (floc fs)) Input1 ≡ SV-Ptr loc
-          → heap-gate (just loc) ≡ just loc
-          → in-block? (block-size (falloc fs)) (offsetLoc loc o) ≡ true
-          → Registers.in1-ok (regs (floc fs)) ≡ true
-          → flat-step-straight (addr-at o) fs
-            ≡ record fs { floc = record (floc fs) { regs = writeReg (regs (floc fs)) Output (SV-Ptr (offsetLoc loc o)) }
-                        ; fpc = suc (fpc fs) }
-addr-step fs o {loc} e₁ g e₂ io =
-  trans (load-go (s-addr-at Input1 o) Output fs (cong (λ x → x Data.Bool.∧ true) io)) (trans (cong (λ r → record fs { floc = exec-addr-at-resolved Output (block-size (falloc fs)) o (heap-gate (sv-as-loc r)) (floc fs) ; fpc = suc (fpc fs) }) e₁)
-    (trans (cong (λ m → record fs { floc = exec-addr-at-resolved Output (block-size (falloc fs)) o m (floc fs) ; fpc = suc (fpc fs) }) g)
-        (cong (λ q → record fs { floc = exec-addr-in-block Output q (offsetLoc loc o) (floc fs) ; fpc = suc (fpc fs) }) e₂)))
-
 -- ★ D443: every written heap word lies in its block, below the counter
 -- (so an address inside a cell the relation knows the words of is in it)
 InBlk : FlatState → Set
@@ -834,17 +729,6 @@ inb-same {fs} {fs′} eh ea I hl e =
   subst (λ al → HeapRef.ref-id (HeapLocation.heap-ref hl) Data.Nat.< AllocState.next-heap-ref al
               × in-block? (AllocState.block-size al) (AtDynamic hl) ≡ true)
         (sym ea) (I hl (trans (cong (λ h → h hl) (sym eh)) e))
-
--- the same heap words, counter and block sizes (a call, a return: frames only)
-inb-pt : ∀ {fs fs′ : FlatState} → (∀ hl → heapMem (floc fs′) hl ≡ heapMem (floc fs) hl)
-       → AllocState.next-heap-ref (falloc fs′) ≡ AllocState.next-heap-ref (falloc fs)
-       → AllocState.block-size (falloc fs′) ≡ AllocState.block-size (falloc fs)
-       → InBlk fs → InBlk fs′
-inb-pt {fs} {fs′} eh en eb I hl e =
-  subst (λ n → HeapRef.ref-id (HeapLocation.heap-ref hl) Data.Nat.< n × in-block? (AllocState.block-size (falloc fs′)) (AtDynamic hl) ≡ true)
-        (sym en)
-        (subst (λ bs → HeapRef.ref-id (HeapLocation.heap-ref hl) Data.Nat.< AllocState.next-heap-ref (falloc fs) × in-block? bs (AtDynamic hl) ≡ true)
-               (sym eb) (I hl (trans (sym (eh hl)) e)))
 
 -- an allocation leaves every other block's size
 sw-old : ∀ n st (bs : ℕ → ℕ) r → ¬ r ≡ st → size-with n st bs r ≡ bs r
@@ -878,54 +762,12 @@ inb-alloc fs n I hl e = after (I hl e)
       trans (cong (HeapLocation.heap-offset hl <ᵇ_) (sw-old n nx (AllocState.block-size (falloc fs)) r (λ eq → Data.Nat.Properties.<-irrefl eq lt))) ib
 
 -- ★ words written into a block below the counter, each inside it
-inb-write : ∀ {fs fs′ : FlatState} {a o n} (r : ℕ) → MovedW fs fs′ (AtDynamic (heap-loc (mkHeapRef r) 0)) a o n
-          → r Data.Nat.< AllocState.next-heap-ref (falloc fs)
-          → (∀ k → k Data.Nat.< n → (k + o) Data.Nat.< AllocState.block-size (falloc fs) r)
-          → InBlk fs → InBlk fs′
-inb-write {fs} {fs′} {a} {o} {n} r M lt bnd I hl e =
-  subst (λ al → HeapRef.ref-id (HeapLocation.heap-ref hl) Data.Nat.< AllocState.next-heap-ref al
-              × in-block? (AllocState.block-size al) (AtDynamic hl) ≡ true)
-        (sym (w-alloc M)) (by-ref (HeapRef.ref-id (HeapLocation.heap-ref hl) ≟ r))
-  where
-    import Data.Nat.Properties
-    off = HeapLocation.heap-offset hl
-    Goal = HeapRef.ref-id (HeapLocation.heap-ref hl) Data.Nat.< AllocState.next-heap-ref (falloc fs)
-         × in-block? (AllocState.block-size (falloc fs)) (AtDynamic hl) ≡ true
-    -- a word not written: as before
-    old : (∀ k → k Data.Nat.< n → ¬ AtDynamic hl ≡ offsetLoc (AtDynamic (heap-loc (mkHeapRef r) 0)) (k + o)) → Goal
-    old nw = I hl (trans (sym (w-rest M (AtDynamic hl) nw)) e)
-    -- a written word: in the block, by the bound
-    written : HeapRef.ref-id (HeapLocation.heap-ref hl) ≡ r → o Data.Nat.≤ off → off Data.Nat.< o + n → Goal
-    written refl le lt′ =
-      lt , T-true (Data.Nat.Properties.<⇒<ᵇ (subst (Data.Nat._< AllocState.block-size (falloc fs) r) (Data.Nat.Properties.m∸n+n≡m le)
-                                               (bnd (off Data.Nat.∸ o) (subst (off Data.Nat.∸ o Data.Nat.<_) (Data.Nat.Properties.m+n∸m≡n o n) (Data.Nat.Properties.∸-monoˡ-< lt′ le′)))))
-      where
-        le′ : o Data.Nat.≤ off
-        le′ = le
-    by-off : HeapRef.ref-id (HeapLocation.heap-ref hl) ≡ r → Dec (o Data.Nat.≤ off) → Dec (off Data.Nat.< o + n) → Goal
-    by-off er (yes le) (yes lt′) = written er le lt′
-    by-off er (no nle) _ = old (λ k k< eq → nle (subst (o Data.Nat.≤_) (sym (trans (cong offOf eq) (+-identityʳ (k + o))))
-                                                     (Data.Nat.Properties.m≤n+m o k)))
-    by-off er (yes le) (no nlt) = old (λ k k< eq → nlt (subst (Data.Nat._< o + n) (sym (trans (cong offOf eq) (+-identityʳ (k + o))))
-                                                            (subst (Data.Nat._< o + n) (Data.Nat.Properties.+-comm o k)
-                                                              (Data.Nat.Properties.+-monoʳ-< o k<))))
-    by-ref : Dec (HeapRef.ref-id (HeapLocation.heap-ref hl) ≡ r) → Goal
-    by-ref (yes er) = by-off er (o ≤? off) (off <? o + n)
-    by-ref (no ne)  = old (λ k k< eq → ne (cong refOf eq))
 
 ------------------------------------------------------------------------
 -- ★ WHAT A RUN LEAVES ALONE (D437): the frame, its slots' count, the saved
 -- frames, the return pcs, and every other frame's slots. A move says so in
 -- its record; a run of moves composes them.
 ------------------------------------------------------------------------
-
--- the blocks a run freed, by its free's input (a free names one block)
-freeList : Maybe ℕ → List ℕ
-freeList (just r) = r ∷ []
-freeList nothing  = []
-
-freedList : StoredValue FS → List ℕ
-freedList v = freeList (heapRefOf v)
 
 -- (D471: `fl` the blocks the run freed)
 record Keep (fl : List ℕ) (fs fs′ : FlatState) : Set where
@@ -986,33 +828,6 @@ keepS {fs} {fs′} M = keep-alloc (m-alloc M) (m-ret M) (m-frame M) (m-halt M) (
 keepP : ∀ {fs fs′ loc o b n} → MovedP fs fs′ loc o b n → Keep [] fs fs′
 keepP {fs} {fs′} M = keep-alloc (p-alloc M) (p-ret M) (p-frame M) (p-halt M) (p-log M) (inb-same {fs} {fs′} (p-heap M) (p-alloc M))
 
-keepD : ∀ {fs fs′ a b n} → MovedD fs fs′ a b n → Keep [] fs fs′
-keepD {fs} {fs′} M = keep-alloc (d-alloc M) (d-ret M) (d-frame M) (d-halt M) (d-log M) (inb-same {fs} {fs′} (d-heap M) (d-alloc M))
-
--- a move into a block: no other frame's slot is written when none is the target
-keepW : ∀ {fs fs′ loc a o n} → MovedW fs fs′ loc a o n
-      → (∀ f x → ¬ f ≡ current-frame (falloc fs) → ∀ k → k Data.Nat.< n → ¬ AtStack f x ≡ offsetLoc loc (k + o))
-      → (InBlk fs → InBlk fs′)
-      → Keep [] fs fs′
-keepW M h ib = keep-alloc (w-alloc M) (w-ret M) (λ f x ne → w-rest M (AtStack f x) (h f x ne)) (w-halt M) (w-log M) ib
-
-keepF : ∀ {fs fs′ b n} → Filled fs fs′ b n → Keep [] fs fs′
-keepF {fs} {fs′} F = keep-alloc (f-alloc F) (f-ret F) (f-frame F) (f-halt F) (f-log F) (inb-same {fs} {fs′} (f-heap F) (f-alloc F))
-
--- a step on the registers alone
-keep-regs : ∀ {fs} rs pc → Keep [] fs (record fs { floc = record (floc fs) { regs = rs } ; fpc = pc })
-keep-regs rs pc = keep-alloc refl refl (λ _ _ _ → refl) refl refl (λ I → I)
-
--- a store to the current frame
-keep-store : ∀ fs b v → Keep [] fs (record fs { floc = writeLoc (floc fs) (AtStack (current-frame (falloc fs)) b) v ; fpc = suc (fpc fs) })
-keep-store fs b v = keep-alloc refl refl (λ f x ne → store-frame (floc fs) (current-frame (falloc fs)) b v f x (λ e → ne (sym e)))
-                      (writeLoc-halted (floc fs) (AtStack (current-frame (falloc fs)) b) v)
-                      (LogPres.writeLoc-log {FS} (floc fs) (AtStack (current-frame (falloc fs)) b) v) (λ I → I)
-
--- a step on the pc alone (a free: the heap's blocks are the allocator's)
-keep-pc : ∀ {fs} pc → Keep [] fs (record fs { fpc = pc })
-keep-pc pc = keep-alloc refl refl (λ _ _ _ → refl) refl refl (λ I → I)
-
 -- an allocation: the counter and the blocks' sizes move, the frames do not
 keep-heap : ∀ fs n → Keep [] fs (flat-step-straight (instr-alloc-heap n) fs)
 keep-heap fs n = record { k-frame = refl ; k-slots = refl ; k-saved = refl ; k-ret = refl ; k-other = λ _ _ _ → refl ; k-halt = refl ; k-log = refl
@@ -1027,23 +842,6 @@ keep-heap fs n = record { k-frame = refl ; k-slots = refl ; k-saved = refl ; k-r
 -- past where it began. Composed as `FlatSteps-++` composes the steps, so a
 -- lemma's `Ran` count is its `FlatSteps` count.
 ------------------------------------------------------------------------
-
--- a wider list of what may have been freed
-keep-widen : ∀ {fl fl′ fs fs′} → (∀ {q} → q ∈ fl → q ∈ fl′) → Keep fl fs fs′ → Keep fl′ fs fs′
-keep-widen sub K = record
-  { k-frame = k-frame K ; k-slots = k-slots K ; k-saved = k-saved K ; k-ret = k-ret K ; k-other = k-other K
-  ; k-halt = k-halt K ; k-log = k-log K ; k-inb = k-inb K ; k-freed = k-freed K ; k-next = k-next K ; k-size = k-size K
-  ; k-unfr = λ r e → [ inj₁ , (λ m → inj₂ (sub m)) ]′ (k-unfr K r e) }
-
--- unfreed after, unfreed before (a freed block stays freed)
-unfreed-back : ∀ {fl fs fs′ r} → Keep fl fs fs′ → AllocState.freed (falloc fs′) r ≡ false → AllocState.freed (falloc fs) r ≡ false
-unfreed-back {fs = fs} {r = r} K f = at (AllocState.freed (falloc fs) r) refl
-  where
-    at : ∀ b → AllocState.freed (falloc fs) r ≡ b → AllocState.freed (falloc fs) r ≡ false
-    at false e = e
-    at true  e = ⊥-elim (true≢false (trans (sym (k-freed K r e)) f))
-      where true≢false : true ≡ false → ⊥
-            true≢false ()
 
 -- the heap's blocks below `lo` as they were, unless freed since (D470: a free
 -- clears its block; a held value's blocks are never freed)
@@ -1082,67 +880,6 @@ Ran n bl fl = RanW n bl fl []
 
 module Ran = RanW
 
--- D471: a block freed by the run is one of `fl`
-r-unfr : ∀ {n bl fl lo hi fs fs′} → Ran n bl fl lo hi fs fs′ → ∀ r → AllocState.freed (falloc fs′) r ≡ true → AllocState.freed (falloc fs) r ≡ true ⊎ r ∈ fl
-r-unfr R = k-unfr (r-keep R)
-
--- a free (`free-step`) keeps the frames, and every block it did not free
-keep-free : ∀ fs → Keep (freedList (readReg (regs (floc fs)) Input1)) fs (freed-st fs)
-keep-free fs = record { k-frame = refl ; k-slots = refl ; k-saved = refl ; k-ret = refl ; k-other = λ _ _ _ → refl
-                      ; k-halt = refl ; k-log = refl
-                      ; k-inb = λ I hl e → I hl (freeMem-just (readReg (regs (floc fs)) Input1) (heapMem (floc fs)) hl e)
-                      ; k-freed = λ r e → freeMark-mono (readReg (regs (floc fs)) Input1) (freed (falloc fs)) r e
-                      ; k-next = ≤-reflexive refl ; k-size = λ _ _ → refl
-                      ; k-unfr = λ r e → marked (heapRefOf (readReg (regs (floc fs)) Input1)) r e }
-  where
-    marked : ∀ (m : Maybe ℕ) r → freeAtMark m (freed (falloc fs)) r ≡ true
-           → freed (falloc fs) r ≡ true ⊎ r ∈ freeList m
-    marked (just q) r e = by (r ≡ᵇ q) refl e
-      where
-        by : ∀ b → (r ≡ᵇ q) ≡ b → b ∨ freed (falloc fs) r ≡ true → freed (falloc fs) r ≡ true ⊎ r ∈ q ∷ []
-        by true  eq _ = inj₂ (here (≡ᵇ⇒≡ r q (subst T (sym eq) tt)))
-        by false eq e′ = inj₁ e′
-    marked nothing r e = inj₁ e
-
--- a run that freed nothing: freed exactly as before
-keep-freed-eq : ∀ {fs fs′} → Keep [] fs fs′ → ∀ q → AllocState.freed (falloc fs′) q ≡ AllocState.freed (falloc fs) q
-keep-freed-eq {fs} {fs′} K q = by (AllocState.freed (falloc fs) q) refl
-  where
-    by : ∀ b → AllocState.freed (falloc fs) q ≡ b → AllocState.freed (falloc fs′) q ≡ AllocState.freed (falloc fs) q
-    by true  e = trans (k-freed K q e) (sym e)
-    by false e = by′ (AllocState.freed (falloc fs′) q) refl
-      where
-        by′ : ∀ b′ → AllocState.freed (falloc fs′) q ≡ b′ → AllocState.freed (falloc fs′) q ≡ AllocState.freed (falloc fs) q
-        by′ false e′ = trans e′ (sym e)
-        by′ true  e′ = [ (λ e″ → trans e′ (sym e″)) , (λ ()) ]′ (k-unfr K q e′)
-
--- a longer list of what may have been freed
-old-widen : ∀ {lo fl fl′ fs fs′} → (∀ {q} → q ∈ fl → q ∈ fl′) → Old lo fl fs fs′ → Old lo fl′ fs fs′
-old-widen sub o hl lt nf = o hl lt (λ m → nf (sub m))
-
--- a block not freed is not marked
-unmarked : ∀ (m : Maybe ℕ) r → ¬ (r ∈ freeList m) → freeAtMark m (λ _ → false) r ≡ false
-unmarked (just q) r nf = by (r ≡ᵇ q) refl
-  where
-    by : ∀ b → (r ≡ᵇ q) ≡ b → b ∨ false ≡ false
-    by true  e = ⊥-elim (nf (here (≡ᵇ⇒≡ r q (subst T (sym e) tt))))
-    by false e = refl
-unmarked nothing r nf = refl
-
-ran-free : ∀ {lo hi} fs → Ran 1 [] (freedList (readReg (regs (floc fs)) Input1)) lo hi fs (freed-st fs)
-ran-free fs = record { r-keep = keep-free fs ; r-pc = refl ; r-next = refl
-                     ; r-old = λ hl _ nf → freeMem-unmarked (readReg (regs (floc fs)) Input1) (heapMem (floc fs)) (λ _ → false) hl
-                                              (unmarked (heapRefOf (readReg (regs (floc fs)) Input1)) _ nf)
-                     ; r-top = λ _ _ → refl }
-
--- a free whose input is known
-ran-free-at : ∀ {lo hi} fs {w} → readReg (regs (floc fs)) Input1 ≡ w → Ran 1 [] (freedList w) lo hi fs (freed-st fs)
-ran-free-at fs refl = ran-free fs
-
--- a run keeps every word in its block (D443; by its `Keep`)
-r-inb : ∀ {n bl fl lo hi fs fs′} → Ran n bl fl lo hi fs fs′ → InBlk fs → InBlk fs′
-r-inb R = k-inb (r-keep R)
-
 private
   add-trans : ∀ {u v w} a b → v ≡ a + u → w ≡ b + v → w ≡ (a + b) + u
   add-trans {u} a b e₁ e₂ =
@@ -1162,138 +899,8 @@ private
   not-in′ {b = b} {k = k} bnd le k< e = not-in bnd le k< (trans e (Data.Nat.Properties.+-comm b k))
     where import Data.Nat.Properties
 
--- a fresh block's size is the allocation's
-sw-new : ∀ n st (bs : ℕ → ℕ) → size-with n st bs st ≡ n
-sw-new n st bs = aux (st ≟ st)
-  where
-    aux : (d : Dec (st ≡ st)) → size-with-aux n {st} {st} bs d ≡ n
-    aux (yes _) = refl
-    aux (no ne) = ⊥-elim (ne refl)
-
--- the blocks of two runs, the first's kept by the second
-born-++ : ∀ bl₁ bl₂ s {bs₂ bs₃ : ℕ → ℕ} → BornAt bl₁ s bs₂ → (∀ r → r < length bl₁ + s → bs₃ r ≡ bs₂ r)
-        → BornAt bl₂ (length bl₁ + s) bs₃ → BornAt (bl₁ ++ bl₂) s bs₃
-born-++ []        bl₂ s b₁ kp b₂ = b₂
-born-++ (k ∷ bl₁) bl₂ s {bs₂} {bs₃} (e , b₁) kp b₂ =
-  trans (kp s (s≤s (m≤n+m s (length bl₁)))) e ,
-  born-++ bl₁ bl₂ (suc s) b₁ (λ r lt → kp r (subst (r <_) (+-suc (length bl₁) s) lt))
-    (subst (λ z → BornAt bl₂ z bs₃) (sym (+-suc (length bl₁) s)) b₂)
-  where open import Data.Nat using (s≤s)
-
-ran-refl : ∀ {lo hi fs} → Ran 0 [] [] lo hi fs fs
-ran-refl = record { r-keep = keep-refl ; r-pc = refl ; r-next = refl ; r-born = tt ; r-old = λ _ _ _ → refl ; r-top = λ _ _ → refl }
-
--- D506: the exempt blocks of each part are exempt in the whole
-wl-fl₁ : ∀ {A : Set} (wl₁ wl₂ fl₁ fl₂ : List A) {x} → x ∈ wl₁ ++ fl₁ → x ∈ (wl₁ ++ wl₂) ++ (fl₁ ++ fl₂)
-wl-fl₁ wl₁ wl₂ fl₁ fl₂ m = [ (λ w → ∈-++⁺ˡ (∈-++⁺ˡ w)) , (λ f → ∈-++⁺ʳ (wl₁ ++ wl₂) (∈-++⁺ˡ f)) ]′ (∈-++⁻ wl₁ m)
-
-wl-fl₂ : ∀ {A : Set} (wl₁ wl₂ fl₁ fl₂ : List A) {x} → x ∈ wl₂ ++ fl₂ → x ∈ (wl₁ ++ wl₂) ++ (fl₁ ++ fl₂)
-wl-fl₂ wl₁ wl₂ fl₁ fl₂ m = [ (λ w → ∈-++⁺ˡ (∈-++⁺ʳ wl₁ w)) , (λ f → ∈-++⁺ʳ (wl₁ ++ wl₂) (∈-++⁺ʳ fl₁ f)) ]′ (∈-++⁻ wl₂ m)
-
-ranW-trans : ∀ {n₁ n₂ bl₁ bl₂ fl₁ fl₂ wl₁ wl₂ lo hi fs₁ fs₂ fs₃} → RanW n₁ bl₁ fl₁ wl₁ lo hi fs₁ fs₂ → RanW n₂ bl₂ fl₂ wl₂ lo hi fs₂ fs₃
-           → RanW (n₁ + n₂) (bl₁ ++ bl₂) (fl₁ ++ fl₂) (wl₁ ++ wl₂) lo hi fs₁ fs₃
-ranW-trans {n₁} {n₂} {bl₁} {bl₂} {fl₁} {fl₂} {wl₁} {wl₂} {fs₁ = fs₁} {fs₂} {fs₃} R₁ R₂ = record
-  { r-keep = keep-trans (r-keep R₁) (r-keep R₂)
-  ; r-pc   = add-trans n₁ n₂ (r-pc R₁) (r-pc R₂)
-  ; r-next = trans (add-trans (length bl₁) (length bl₂) (r-next R₁) (r-next R₂))
-                   (cong (_+ AllocState.next-heap-ref (falloc fs₁)) (sym (length-++ bl₁)))
-  ; r-born = born-++ bl₁ bl₂ (AllocState.next-heap-ref (falloc fs₁)) (r-born R₁)
-               (λ r lt → k-size (r-keep R₂) r (subst (r <_) (sym (r-next R₁)) lt))
-               (subst (λ s → BornAt bl₂ s (AllocState.block-size (falloc fs₃))) (r-next R₁) (r-born R₂))
-  ; r-old  = λ hl lt nf → trans (r-old R₂ hl lt (λ m → nf (wl-fl₂ wl₁ wl₂ fl₁ fl₂ m))) (r-old R₁ hl lt (λ m → nf (wl-fl₁ wl₁ wl₂ fl₁ fl₂ m)))
-  ; r-top  = λ x le → trans (r-top R₂ x le) (r-top R₁ x le)
-  }
-
-ran-trans : ∀ {n₁ n₂ bl₁ bl₂ fl₁ fl₂ lo hi fs₁ fs₂ fs₃} → Ran n₁ bl₁ fl₁ lo hi fs₁ fs₂ → Ran n₂ bl₂ fl₂ lo hi fs₂ fs₃
-          → Ran (n₁ + n₂) (bl₁ ++ bl₂) (fl₁ ++ fl₂) lo hi fs₁ fs₃
-ran-trans {n₁} {n₂} {bl₁} {bl₂} {fl₁} {fl₂} {fs₁ = fs₁} {fs₂} {fs₃} R₁ R₂ = record
-  { r-keep = keep-trans (r-keep R₁) (r-keep R₂)
-  ; r-pc   = add-trans n₁ n₂ (r-pc R₁) (r-pc R₂)
-  ; r-next = trans (add-trans (length bl₁) (length bl₂) (r-next R₁) (r-next R₂))
-                   (cong (_+ AllocState.next-heap-ref (falloc fs₁)) (sym (length-++ bl₁)))
-  ; r-born = born-++ bl₁ bl₂ (AllocState.next-heap-ref (falloc fs₁)) (r-born R₁)
-               (λ r lt → k-size (r-keep R₂) r (subst (r <_) (sym (r-next R₁)) lt))
-               (subst (λ s → BornAt bl₂ s (AllocState.block-size (falloc fs₃))) (r-next R₁) (r-born R₂))
-  ; r-old  = λ hl lt nf → trans (r-old R₂ hl lt (λ m → nf (∈-++⁺ʳ fl₁ m))) (r-old R₁ hl lt (λ m → nf (∈-++⁺ˡ m)))
-  ; r-top  = λ x le → trans (r-top R₂ x le) (r-top R₁ x le)
-  }
-
-ranS : ∀ {lo hi fs fs′ a b n} → MovedS fs fs′ a b n → b + n Data.Nat.≤ hi → Ran (ln n) [] [] lo hi fs fs′
-ranS {fs = fs} {fs′} M bnd = record { r-keep = keepS M ; r-pc = m-pc M ; r-next = cong AllocState.next-heap-ref (m-alloc M) ; r-born = tt
-                    ; r-old = λ hl _ _ → cong (λ h → h hl) (m-heap M) ; r-top = λ x le → m-rest M x (λ k k< → not-in bnd le k<)                    }
-
-ranP : ∀ {lo hi fs fs′ loc o b n} → MovedP fs fs′ loc o b n → b + n Data.Nat.≤ hi → Ran (ln n) [] [] lo hi fs fs′
-ranP {fs = fs} {fs′} M bnd = record { r-keep = keepP M ; r-pc = p-pc M ; r-next = cong AllocState.next-heap-ref (p-alloc M) ; r-born = tt
-                    ; r-old = λ hl _ _ → cong (λ h → h hl) (p-heap M) ; r-top = λ x le → p-rest M x (λ k k< → not-in bnd le k<)                    }
-
-ranD : ∀ {lo hi fs fs′ a b n} → MovedD fs fs′ a b n → b + n Data.Nat.≤ hi → Ran (ln n) [] [] lo hi fs fs′
-ranD {fs = fs} {fs′} M bnd = record { r-keep = keepD M ; r-pc = d-pc M ; r-next = cong AllocState.next-heap-ref (d-alloc M) ; r-born = tt
-                    ; r-old = λ hl _ _ → cong (λ h → h hl) (d-heap M) ; r-top = λ x le → d-rest M x (λ k k< → not-in′ bnd le k<)                    }
-
--- a move into a block at or past `lo` (no slot of the frame written)
-ranW : ∀ {lo hi fs fs′ loc a o n} → MovedW fs fs′ loc a o n
-     → (∀ f x → ¬ f ≡ current-frame (falloc fs) → ∀ k → k Data.Nat.< n → ¬ AtStack f x ≡ offsetLoc loc (k + o))
-     → (∀ x → ∀ k → k Data.Nat.< n → ¬ AtStack (current-frame (falloc fs)) x ≡ offsetLoc loc (k + o))
-     → (∀ hl → Once.Memory.HeapAddress.HeapRef.ref-id (Once.Memory.HeapAddress.HeapLocation.heap-ref hl) Data.Nat.< lo
-           → ∀ k → k Data.Nat.< n → ¬ AtDynamic hl ≡ offsetLoc loc (k + o))
-     → (InBlk fs → InBlk fs′)
-     → Ran (ln n) [] [] lo hi fs fs′
-ranW {fs = fs} {fs′} M h hc d ib = record
-  { r-keep = keepW M h ib ; r-pc = w-pc M ; r-next = cong AllocState.next-heap-ref (w-alloc M) ; r-born = tt
-  ; r-old = λ hl lt _ → w-rest M (AtDynamic hl) (d hl lt)
-  ; r-top = λ x _ → trans (cong (λ g → stackMem (floc fs′) g x) (cong current-frame (w-alloc M)))
-                          (w-rest M (AtStack (current-frame (falloc fs)) x) (hc x))
-  }
-
 -- ★ D506: a move into the old block `q` (a cell the step owns): every other
 -- block below `lo` as it was; `q` is the run's written list
-ranWO : ∀ {lo hi fs fs′ a o n} (q : ℕ) → MovedW fs fs′ (AtDynamic (heap-loc (mkHeapRef q) 0)) a o n
-      → (InBlk fs → InBlk fs′)
-      → RanW (ln n) [] [] (q ∷ []) lo hi fs fs′
-ranWO {fs = fs} {fs′} q M ib = record
-  { r-keep = keepW M (λ f x _ k _ ()) ib ; r-pc = w-pc M ; r-next = cong AllocState.next-heap-ref (w-alloc M) ; r-born = tt
-  ; r-old = λ hl lt nf → w-rest M (AtDynamic hl) (λ k _ e → nf (here (cong (λ l → ref-of l) e)))
-  ; r-top = λ x _ → trans (cong (λ g → stackMem (floc fs′) g x) (cong current-frame (w-alloc M)))
-                          (w-rest M (AtStack (current-frame (falloc fs)) x) (λ k _ ()))
-  }
-  where
-    ref-of : ValueLocation FS → ℕ
-    ref-of (AtDynamic hl′) = Once.Memory.HeapAddress.HeapRef.ref-id (Once.Memory.HeapAddress.HeapLocation.heap-ref hl′)
-    ref-of (AtStack _ _) = q
-
--- a block's words are not below its own reference
-fresh-block : ∀ r hl o → Once.Memory.HeapAddress.HeapRef.ref-id (Once.Memory.HeapAddress.HeapLocation.heap-ref hl) Data.Nat.< r
-            → ¬ AtDynamic {FS} hl ≡ offsetLoc (AtDynamic (heap-loc (mkHeapRef r) 0)) o
-fresh-block r hl o lt refl = Data.Nat.Properties.<-irrefl refl lt
-  where import Data.Nat.Properties
-
-ranF : ∀ {lo hi fs fs′ b n} → Filled fs fs′ b n → b + n Data.Nat.≤ hi → Ran n [] [] lo hi fs fs′
-ranF {fs = fs} {fs′} F bnd = record { r-keep = keepF F ; r-pc = f-pc F ; r-next = cong AllocState.next-heap-ref (f-alloc F) ; r-born = tt
-                    ; r-old = λ hl _ _ → cong (λ h → h hl) (f-heap F) ; r-top = λ x le → f-rest F x (λ k k< → not-in bnd le k<)                    }
-
-ran-regs : ∀ {lo hi fs} rs → Ran 1 [] [] lo hi fs (record fs { floc = record (floc fs) { regs = rs } ; fpc = suc (fpc fs) })
-ran-regs rs = record { r-keep = keep-regs rs _ ; r-pc = refl ; r-next = refl ; r-born = tt ; r-old = λ _ _ _ → refl ; r-top = λ _ _ → refl }
-
-ran-store : ∀ {lo hi} fs b v → b Data.Nat.< hi
-          → Ran 1 [] [] lo hi fs (record fs { floc = writeLoc (floc fs) (AtStack (current-frame (falloc fs)) b) v ; fpc = suc (fpc fs) })
-ran-store fs b v b< = record
-  { r-keep = keep-store fs b v ; r-pc = refl ; r-next = refl ; r-born = tt ; r-old = λ _ _ _ → refl
-  ; r-top = λ x le → store-other (floc fs) (current-frame (falloc fs)) b v x
-                       (λ e → Data.Nat.Properties.<-irrefl e (Data.Nat.Properties.<-≤-trans b< le))
-  }
-  where import Data.Nat.Properties
-
-ran-pc : ∀ {lo hi fs} → Ran 1 [] [] lo hi fs (record fs { fpc = suc (fpc fs) })
-ran-pc = record { r-keep = keep-pc _ ; r-pc = refl ; r-next = refl ; r-born = tt ; r-old = λ _ _ _ → refl ; r-top = λ _ _ → refl }
-
-ran-heap : ∀ {lo hi} fs n → Ran 1 (n ∷ []) [] lo hi fs (flat-step-straight (instr-alloc-heap n) fs)
-ran-heap fs n = record { r-keep = keep-heap fs n ; r-pc = refl ; r-next = refl ; r-born = sw-new n (AllocState.next-heap-ref (falloc fs)) (AllocState.block-size (falloc fs)) , tt ; r-old = λ _ _ _ → refl ; r-top = λ _ _ → refl }
-
--- a bound further up
-ran-hi : ∀ {n bl fl lo hi hi′ fs fs′} → hi Data.Nat.≤ hi′ → Ran n bl fl lo hi fs fs′ → Ran n bl fl lo hi′ fs fs′
-ran-hi le R = record { r-keep = r-keep R ; r-pc = r-pc R ; r-next = r-next R ; r-born = r-born R ; r-old = r-old R
-                     ; r-top = λ x le′ → r-top R x (Data.Nat.Properties.≤-trans le le′) }
-  where import Data.Nat.Properties
 
 -- the slot below a nonzero bound
 pred< : ∀ {b} → 1 Data.Nat.≤ b → b Data.Nat.∸ 1 Data.Nat.< b

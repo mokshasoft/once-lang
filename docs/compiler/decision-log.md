@@ -30300,3 +30300,12 @@ with a digit, so no emitted symbol changes.
 - **Cones.** `Once.Certified` 1220 → 1215 modules (the rest were outside it already); the repository's `formal/Once`
   loses 92 of its files.
 - **Checks:** `make agda MODULE=Once/Certified.agda` exit 0 (5500M); no remaining module imports a deleted one (checked over `formal/Once`, `Spikes`, `tests`); the other edits are comments. Every module the `Everything` target lists still has all its imports.
+- **The definition pass** (2026-12-13). 123 top-level definitions (772 lines, 34 files) under `formal/Once/LinCore`
+  deleted: unreachable from both roots by the same dumps, and not named by any line that stays. The second test
+  matters: a first pass on the dumps alone deleted 228 and broke `Bridge.IR.PassSyntax` (`tr`, reachable, uses
+  `copyIn`/`tr-gd`, which the dump names under a module-qualified name the match missed); so the candidate set is
+  closed under "a token of a kept line names it" (three rounds, 105 dropped), a conservative test that may keep a few
+  dead names but deletes no live one. `Image.ProgramPoints` stays (its users' definitions are not all dead).
+  Checks: the per-module cone over `Once.Certified`, `Once.Extract.Root` and the 34 changed modules exit 0 (472
+  rechecked, 149 min; one process over the whole cone needs more than 4.9 GB); MAlonzo regenerated (39 extracted
+  modules lose definitions), cabal build; asm diff over every `--vcode` setting against the compiler at 9b106bb5a: 9024 builds, 0 differ.

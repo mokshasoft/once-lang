@@ -408,15 +408,6 @@ inv-stepH (i-fopenν {es = es} {i = j} {p} {os}) inv =
   where r : ∀ O D P H → O + ((D + P) + H) ≡ D + (O + (P + H))
         r = solve-∀
 
--- along a stretch of steps
-inv-stepsH : ∀ {T sh U sh′ U′} {c : Codeᴵ sh U} {r : Ret U T} {c′ : Codeᴵ sh′ U′} {r′ : Ret U′ T} {m m′ n n′ t h}
-           → StepsI c r m n t c′ r′ m′ n′ → InvH m r n h → OK t h × InvH m′ r′ n′ (play t h)
-inv-stepsH done inv = (tt , inv)
-inv-stepsH {r′ = r′} {m′ = m′} {n′ = n′} {h = h} (_⟫_ {t₁ = t₁} {t₂} x st) inv =
-  let (ok₁ , inv₁) = inv-stepH x inv
-      (ok₂ , inv₂) = inv-stepsH st inv₁
-  in (OK-++ t₁ t₂ h ok₁ ok₂ , subst (InvH m′ r′ n′) (sym (play-++ t₁ t₂ h)) inv₂)
-
 start-invH : ∀ {T n} → InvH start ([]ʳ {T = T}) n (λ _ → 0)
 start-invH = record { i-le1 = λ _ → z≤n ; i-above = λ _ _ → refl ; i-ser = λ _ _ () ; i-exact = λ _ → refl
                     ; i-sees = ((λ i ()) , tt) ; i-seesR = tt }
@@ -437,21 +428,9 @@ inv-stepI : ∀ {T sh U sh′ U′} {c : Codeᴵ sh U} {r : Ret U T} {c′ : Cod
           → StepI c r m n t c′ r′ m′ n′ → InvI m r n h → OK t h × InvI m′ r′ n′ (play t h)
 inv-stepI st (inv &ws w) = fst (inv-stepH st inv) , (snd (inv-stepH st inv) &ws ws-stepI st (fst w) (snd w))
 
-inv-stepsI : ∀ {T sh U sh′ U′} {c : Codeᴵ sh U} {r : Ret U T} {c′ : Codeᴵ sh′ U′} {r′ : Ret U′ T} {m m′ n n′ t h}
-           → StepsI c r m n t c′ r′ m′ n′ → InvI m r n h → OK t h × InvI m′ r′ n′ (play t h)
-inv-stepsI done inv = (tt , inv)
-inv-stepsI {r′ = r′} {m′ = m′} {n′ = n′} {h = h} (_⟫_ {t₁ = t₁} {t₂} x st) inv =
-  let (ok₁ , inv₁) = inv-stepI x inv
-      (ok₂ , inv₂) = inv-stepsI st inv₁
-  in (OK-++ t₁ t₂ h ok₁ ok₂ , subst (InvI m′ r′ n′) (sym (play-++ t₁ t₂ h)) inv₂)
-
 start-invI : ∀ {T n} → InvI start ([]ʳ {T = T}) n (λ _ → 0)
 start-invI = start-invH &ws (ws-start , tt)
 
 -- ★ D429 amended, on the image: at every configuration a closed program's
 -- image reaches, whatever its code, every event so far was legal and the
 -- live cells are exactly the cells of the values it holds, in every frame
-held-alwaysI : ∀ {T sh U} {c : Codeᴵ (One ∷ [] ∣ One ∷ []) T} {c′ : Codeᴵ sh U} {r′ : Ret U T} {m′ n′ mt}
-             → StepsI c []ʳ start 0 mt c′ r′ m′ n′
-             → OK mt (λ _ → 0) × (∀ i → play mt (λ _ → 0) i ≡ Owned m′ i + OwnR r′ i)
-held-alwaysI st = let (ok , inv) = inv-stepsI st start-invI in (ok , i-exact (i-h inv))

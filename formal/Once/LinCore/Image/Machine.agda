@@ -117,9 +117,6 @@ okey (cω ds b γ)   = _ , kbody1 ds (ownω b) (own-gdb b γ)
 okey (cωᶜ ds b₀ γ) = _ , kbody1 ds b₀ γ
 
 -- ★ D480: a many-use closure's owned body's block (its owned entry calls it)
-key1-of : ∀ {g X A B} → Lam many g X A B → Σ BSig Key
-key1-of (cω ds b γ) = _ , kbody1 ds (ownω b) (own-gdb b γ)
-key1-of (cωᶜ ds b₀ γ) = _ , kbody1 ds b₀ γ
 
 -- the trampoline a closure's code word enters
 tr1 : ∀ {g X A B} → Lam once g X A B → Key (bsig nothing (Fn once g A B ⊗t A) B)

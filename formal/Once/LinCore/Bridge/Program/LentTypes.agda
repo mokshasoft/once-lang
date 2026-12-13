@@ -45,10 +45,6 @@ open import Once.LinCore.Core.TypeEquality fmt using (eqT; eqT-refl)
 Fact : Set
 Fact = Maybe LTy × LTy
 
-uncond : List LTy → List Fact
-uncond []       = []
-uncond (t ∷ ts) = (nothing , t) ∷ uncond ts
-
 under : LTy → List LTy → List Fact
 under C []       = []
 under C (t ∷ ts) = (just C , t) ∷ under C ts

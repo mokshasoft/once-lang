@@ -51,8 +51,3 @@ private
 lentRead-inv : ∀ {Γ E A} (ds : Defs Γ) F (alg : Tm Γ (LF∙ F (μt F) ⊗t E) (LF∙ (shapeF F) A) A) {m}
              → lentRead ds F alg ≡ just m → LentInv ds F alg m
 lentRead-inv ds F alg q = viaInv ds (lent? F) q
-
--- and the verdict that reads it
-verdict-lent-inv : ∀ {Γ E A} (ds : Defs Γ) F (p : lentOn ≡ true) (alg : Tm Γ (LF∙ F (μt F) ⊗t E) (LF∙ (shapeF F) A) A) {m}
-                 → foldVerdict ds F (borrows p) alg ≡ forward-monoid m → LentInv ds F alg m
-verdict-lent-inv ds F p alg q = lentRead-inv ds F alg (verdict-lent ds F p alg q)

@@ -170,19 +170,6 @@ record Finite {X : Set} (m : T∞ X) : Set where
   field unfin : Fin (block m)
 open Finite
 
-fin-embB : ∀ {X} (b : T X) → Fin (embB b)
-fin-embB (ret x)      = f-ret
-fin-embB (call s a k) = f-call (λ y → fin-embB (k y))
-fin-embB (halt s a)   = f-halt
-
-Fin-Bl : ∀ {X} {b b′ : T (X ⊎ T∞ X)} → Bl b b′ → Fin b′ → Fin b
-Fin-Bl ≈ret      f-ret      = f-ret
-Fin-Bl (≈call f) (f-call φ) = f-call (λ y → Fin-Bl (f y) (φ y))
-Fin-Bl ≈halt     f-halt     = f-halt
-
-blk-finite : ∀ {Γ} (ρ : Env Γ) {E A B} {t : Tm Γ E A B} → Blk t → ∀ e x → Finite (Lᶜ ρ t e x)
-blk-finite ρ φ e x = fin (Fin-Bl (block≈ (blk-coh ρ φ e x)) (fin-embB (Lᴮ ρ φ e x)))
-
 ------------------------------------------------------------------------
 -- 4. ★ THE LOOP IS THE SPEC'S: the unfold of a round in `T`.
 ------------------------------------------------------------------------
@@ -193,9 +180,6 @@ loop : ∀ {A B : Set} → (A → T (B ⊎ A)) → A → T∞ B
 loop c = iter∞ (λ a → emb (c a))
 
 -- ★ a loop of the core means the Spec's loop of its round's block
-liter-loop : ∀ {Γ} (ρ : Env Γ) {E A B} {f : Tm Γ E A (B ⊕t A)} (φ : Blk f) e a
-           → Lᶜ ρ (liter f φ) e a ≈ loop (Lᴮ ρ φ e) a
-liter-loop ρ φ e a = iter-cong (blk-coh ρ φ e) (blk-coh ρ φ e a)
 
 ------------------------------------------------------------------------
 -- 5. ★ OBSERVING A ν IS RUNNING `obsT` on its coalgebra and seed: the

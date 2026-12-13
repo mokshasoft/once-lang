@@ -396,10 +396,6 @@ open import Data.Nat using (_≤_)
 
 open import Once.LinCore.Machine.LabelCount {FS} using (NL; nl; module NL; bit; cnt; cnt-++; cnt-NL; cntI; cntI-split; cntI-≤1)
 
-iteL : ∀ {L} (b : Bool) {xs ys : AbstractTrace} → All (NL L) xs → All (NL L) ys → All (NL L) (if b then xs else ys)
-iteL true  p q = p
-iteL false p q = q
-
 module Labels (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : RegOps)
               (ldNL : ∀ {b} (v : Lit b) → label-of? (ldConst v) ≡ nothing)
               (owner : EntryId) (B fb : ℕ) (col : ℕ → ℕ) (us : List ℕ) (L : LabelId) where

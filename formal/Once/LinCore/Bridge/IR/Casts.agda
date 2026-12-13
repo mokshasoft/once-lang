@@ -505,16 +505,6 @@ WLA A (G ⊗ᴵ H)  (x , y) (x′ , y′) = WLA A G x x′ × WLA A H y y′
 ≈R-blkʳ : ∀ {X Y} {R : X → Y → Set} {m : T∞ X} {m₁ m₂ : T∞ Y} → block m₂ ≡ block m₁ → m ≈[ R ] m₁ → m ≈[ R ] m₂
 _≈[_]_.blockR (≈R-blkʳ {R = R} {m} e p) = subst (BlR R (block m)) (sym e) (_≈[_]_.blockR p)
 
--- a base constant, base to full
-K-full : ∀ {B} (b : IsBaseTypeI B) {X} {y y′} → WK B {X} y y′ → WKf B y (Val.coerce-base-to-full (base-⌈⌉ b) y′)
-K-full base-Unit  w = tt
-K-full base-Void  {y = ()}
-K-full base-Int   w = w
-K-full base-Float w = w
-K-full (base-Prod a b) {y = _ , _} {y′ = _ , _} (w₁ , w₂) = K-full a w₁ , K-full b w₂
-K-full (base-Sum a b) {y = inj₁ _} {y′ = inj₁ _} (⊎₁ w) = ⊎₁ (K-full a w)
-K-full (base-Sum a b) {y = inj₂ _} {y′ = inj₂ _} (⊎₂ w) = ⊎₂ (K-full b w)
-
 -- a base constant of a fold's layer, back into the relation by type
 K-back : ∀ {B} (b : IsBaseTypeI B) (X : LTy) {w w′} → WKf B {⟦ X ⟧} w w′
        → W B (subst ⟦_⟧ (⟪⟫-K b X) (coh⁻¹ (lfK B) X w)) (injectᵇ (base-⌈⌉ b) w′)

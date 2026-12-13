@@ -351,11 +351,6 @@ lentCalls-move c₁ c₂ (G ⊹ H) m =
   , (λ p → [ (λ { (e , q) → inj₁ (e , ∈-++⁺ʳ (lentCalls c₂ G) q) }) , (λ q → inj₂ (∈-++⁺ʳ (lentCalls c₂ G) q)) ]′ (lentCalls-move c₁ c₂ H p))
   ]′ (∈-++⁻ (lentCalls c₁ G) m)
 
--- the owned entry's own lent calls, as a collection
-blist : List LTy → Got
-blist []       = ∅
-blist (T ∷ ts) = b! T ⊹ blist ts
-
 -- the program's lent-called types: the least set closed under its facts (`Lent`)
 -- (every ν's observation applies its coalgebra lent: its type is lent-called)
 obsFacts : List NS → List Fact

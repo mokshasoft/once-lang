@@ -275,14 +275,6 @@ PrimOK (prim ds g ⨾ k) (es ∥ (v ∷ˢ os)) = PrimG g × OpOK g v
 PrimOK _ _ = ⊤
 
 -- ★ the compiler's own SigOp (D676): its contract's tree is a value, calling nothing
-pure-nc : ∀ {A B X} (si : SigOpInfo A B) (z : SigOpSem A B) (f : _ → X) a
-        → internalSem z ≡ true → NotCall (fmapT f (sigOpSemT fmt ans si z a))
-pure-nc si (blockV e refl refl) f a pu = tt
-pure-nc si (primV p) f a pu = tt
-pure-nc si (emitsV e) f a ()
-pure-nc si (haltsV e) f a ()
-pure-nc si ffiV f a ()
-pure-nc si callsV f a ()
 
 private
   opStep-F : ∀ {X Z Es B S U} {f : X → MV B} {tr t y} {k : Codeᴵ (Es ∣ B ∷ S) U} {r : Ret U Z} {es os n}

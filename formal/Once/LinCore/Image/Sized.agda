@@ -40,9 +40,6 @@ open import Once.LinCore.Image.Pointwise fmt ans bw using (PwE; PwS; PwC; PwR; p
 WSE : ∀ {Es} → Slots Es → Set
 WSE = PwE sizedAt
 
-WSS : ∀ {S} → Stk S → Set
-WSS = PwS sizedAt
-
 WSC : ∀ {sh} → Cfg sh → Set
 WSC = PwC sizedAt
 

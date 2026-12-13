@@ -73,10 +73,6 @@ cat : List AbstractTrace → AbstractTrace → AbstractTrace
 cat []       K = K
 cat (P ∷ Ps) K = P ++ cat Ps K
 
-cat-++ : ∀ Ps K → cat Ps [] ++ K ≡ cat Ps K
-cat-++ []       K = refl
-cat-++ (P ∷ Ps) K = trans (++-assoc P (cat Ps []) K) (cong (P ++_) (cat-++ Ps K))
-
 -- ★ the pieces: the entry (the head marked by tag 0), the round down (label 0), the bottom (1),
 -- the round back (2), the last (3), the empty list (4), the end (5)
 copyPieces : (ℕ → LabelId) → (e b wL : ℕ) → List AbstractTrace

@@ -336,19 +336,19 @@ d_at_82 v0 v1
                                                MAlonzo.Code.Data.String.Base.d__'43''43'__20
                                                (coe
                                                   MAlonzo.Code.Data.Nat.Show.d_show_56
-                                                  (MAlonzo.Code.Once.Measure.Copies.d_dups_780
+                                                  (MAlonzo.Code.Once.Measure.Copies.d_dups_774
                                                      (coe
-                                                        MAlonzo.Code.Once.Measure.Copies.du_defs_884
+                                                        MAlonzo.Code.Once.Measure.Copies.du_defs_878
                                                         (coe
-                                                           MAlonzo.Code.Once.LinCore.Bridge.Program.Build.d_L_1344
+                                                           MAlonzo.Code.Once.LinCore.Bridge.Program.Build.d_L_1338
                                                            (coe
-                                                              MAlonzo.Code.Once.LinCore.Bridge.Program.Build.d_exprTable_1352
+                                                              MAlonzo.Code.Once.LinCore.Bridge.Program.Build.d_exprTable_1346
                                                               (coe
                                                                  MAlonzo.Code.Once.Target.Arch.d_arch'45'numerics_62
                                                                  (coe
                                                                     MAlonzo.Code.Once.Target.Arch.C_x86'45'64_8))
                                                               (coe
-                                                                 MAlonzo.Code.Once.LinCore.Bridge.Program.Build.du_srcOrder_1632
+                                                                 MAlonzo.Code.Once.LinCore.Bridge.Program.Build.du_srcOrder_1626
                                                                  (coe v0)
                                                                  (coe
                                                                     MAlonzo.Code.Agda.Builtin.List.C_'91''93'_16))))
@@ -360,19 +360,19 @@ d_at_82 v0 v1
                                                      MAlonzo.Code.Data.String.Base.d__'43''43'__20
                                                      (coe
                                                         MAlonzo.Code.Data.Nat.Show.d_show_56
-                                                        (MAlonzo.Code.Once.Measure.Copies.d_dup'45'cells_782
+                                                        (MAlonzo.Code.Once.Measure.Copies.d_dup'45'cells_776
                                                            (coe
-                                                              MAlonzo.Code.Once.Measure.Copies.du_defs_884
+                                                              MAlonzo.Code.Once.Measure.Copies.du_defs_878
                                                               (coe
-                                                                 MAlonzo.Code.Once.LinCore.Bridge.Program.Build.d_L_1344
+                                                                 MAlonzo.Code.Once.LinCore.Bridge.Program.Build.d_L_1338
                                                                  (coe
-                                                                    MAlonzo.Code.Once.LinCore.Bridge.Program.Build.d_exprTable_1352
+                                                                    MAlonzo.Code.Once.LinCore.Bridge.Program.Build.d_exprTable_1346
                                                                     (coe
                                                                        MAlonzo.Code.Once.Target.Arch.d_arch'45'numerics_62
                                                                        (coe
                                                                           MAlonzo.Code.Once.Target.Arch.C_x86'45'64_8))
                                                                     (coe
-                                                                       MAlonzo.Code.Once.LinCore.Bridge.Program.Build.du_srcOrder_1632
+                                                                       MAlonzo.Code.Once.LinCore.Bridge.Program.Build.du_srcOrder_1626
                                                                        (coe v0)
                                                                        (coe
                                                                           MAlonzo.Code.Agda.Builtin.List.C_'91''93'_16))))
@@ -384,19 +384,19 @@ d_at_82 v0 v1
                                                            MAlonzo.Code.Data.String.Base.d__'43''43'__20
                                                            (coe
                                                               MAlonzo.Code.Data.Nat.Show.d_show_56
-                                                              (MAlonzo.Code.Once.Measure.Copies.d_bcopy'45'cells_784
+                                                              (MAlonzo.Code.Once.Measure.Copies.d_bcopy'45'cells_778
                                                                  (coe
-                                                                    MAlonzo.Code.Once.Measure.Copies.du_defs_884
+                                                                    MAlonzo.Code.Once.Measure.Copies.du_defs_878
                                                                     (coe
-                                                                       MAlonzo.Code.Once.LinCore.Bridge.Program.Build.d_L_1344
+                                                                       MAlonzo.Code.Once.LinCore.Bridge.Program.Build.d_L_1338
                                                                        (coe
-                                                                          MAlonzo.Code.Once.LinCore.Bridge.Program.Build.d_exprTable_1352
+                                                                          MAlonzo.Code.Once.LinCore.Bridge.Program.Build.d_exprTable_1346
                                                                           (coe
                                                                              MAlonzo.Code.Once.Target.Arch.d_arch'45'numerics_62
                                                                              (coe
                                                                                 MAlonzo.Code.Once.Target.Arch.C_x86'45'64_8))
                                                                           (coe
-                                                                             MAlonzo.Code.Once.LinCore.Bridge.Program.Build.du_srcOrder_1632
+                                                                             MAlonzo.Code.Once.LinCore.Bridge.Program.Build.du_srcOrder_1626
                                                                              (coe v0)
                                                                              (coe
                                                                                 MAlonzo.Code.Agda.Builtin.List.C_'91''93'_16))))
@@ -406,19 +406,19 @@ d_at_82 v0 v1
                                                               (" clo-cells=" :: Data.Text.Text)
                                                               (coe
                                                                  MAlonzo.Code.Data.Nat.Show.d_show_56
-                                                                 (MAlonzo.Code.Once.Measure.Copies.d_clo'45'cells_786
+                                                                 (MAlonzo.Code.Once.Measure.Copies.d_clo'45'cells_780
                                                                     (coe
-                                                                       MAlonzo.Code.Once.Measure.Copies.du_defs_884
+                                                                       MAlonzo.Code.Once.Measure.Copies.du_defs_878
                                                                        (coe
-                                                                          MAlonzo.Code.Once.LinCore.Bridge.Program.Build.d_L_1344
+                                                                          MAlonzo.Code.Once.LinCore.Bridge.Program.Build.d_L_1338
                                                                           (coe
-                                                                             MAlonzo.Code.Once.LinCore.Bridge.Program.Build.d_exprTable_1352
+                                                                             MAlonzo.Code.Once.LinCore.Bridge.Program.Build.d_exprTable_1346
                                                                              (coe
                                                                                 MAlonzo.Code.Once.Target.Arch.d_arch'45'numerics_62
                                                                                 (coe
                                                                                    MAlonzo.Code.Once.Target.Arch.C_x86'45'64_8))
                                                                              (coe
-                                                                                MAlonzo.Code.Once.LinCore.Bridge.Program.Build.du_srcOrder_1632
+                                                                                MAlonzo.Code.Once.LinCore.Bridge.Program.Build.du_srcOrder_1626
                                                                                 (coe v0)
                                                                                 (coe
                                                                                    MAlonzo.Code.Agda.Builtin.List.C_'91''93'_16))))
@@ -431,19 +431,19 @@ d_at_82 v0 v1
                                             (coe
                                                MAlonzo.Code.Data.String.Base.d__'43''43'__20
                                                (coe
-                                                  MAlonzo.Code.Once.Measure.Copies.du_show'45'sites_990
+                                                  MAlonzo.Code.Once.Measure.Copies.du_show'45'sites_984
                                                   (coe
-                                                     MAlonzo.Code.Once.Measure.Copies.du_clo'45'sites_984
+                                                     MAlonzo.Code.Once.Measure.Copies.du_clo'45'sites_978
                                                      (coe
-                                                        MAlonzo.Code.Once.LinCore.Bridge.Program.Build.d_L_1344
+                                                        MAlonzo.Code.Once.LinCore.Bridge.Program.Build.d_L_1338
                                                         (coe
-                                                           MAlonzo.Code.Once.LinCore.Bridge.Program.Build.d_exprTable_1352
+                                                           MAlonzo.Code.Once.LinCore.Bridge.Program.Build.d_exprTable_1346
                                                            (coe
                                                               MAlonzo.Code.Once.Target.Arch.d_arch'45'numerics_62
                                                               (coe
                                                                  MAlonzo.Code.Once.Target.Arch.C_x86'45'64_8))
                                                            (coe
-                                                              MAlonzo.Code.Once.LinCore.Bridge.Program.Build.du_srcOrder_1632
+                                                              MAlonzo.Code.Once.LinCore.Bridge.Program.Build.du_srcOrder_1626
                                                               (coe v0)
                                                               (coe
                                                                  MAlonzo.Code.Agda.Builtin.List.C_'91''93'_16))))
@@ -453,21 +453,21 @@ d_at_82 v0 v1
                                                   ("\n" :: Data.Text.Text)
                                                   (coe
                                                      MAlonzo.Code.Data.String.Base.d__'43''43'__20
-                                                     (MAlonzo.Code.Once.Measure.Copies.d_lent'45'reach_1280
+                                                     (MAlonzo.Code.Once.Measure.Copies.d_lent'45'reach_1274
                                                         (coe
                                                            MAlonzo.Code.Once.Target.Arch.d_arch'45'numerics_62
                                                            (coe
                                                               MAlonzo.Code.Once.Target.Arch.C_x86'45'64_8))
                                                         (coe
-                                                           MAlonzo.Code.Once.LinCore.Bridge.Program.Build.d_L_1344
+                                                           MAlonzo.Code.Once.LinCore.Bridge.Program.Build.d_L_1338
                                                            (coe
-                                                              MAlonzo.Code.Once.LinCore.Bridge.Program.Build.d_exprTable_1352
+                                                              MAlonzo.Code.Once.LinCore.Bridge.Program.Build.d_exprTable_1346
                                                               (coe
                                                                  MAlonzo.Code.Once.Target.Arch.d_arch'45'numerics_62
                                                                  (coe
                                                                     MAlonzo.Code.Once.Target.Arch.C_x86'45'64_8))
                                                               (coe
-                                                                 MAlonzo.Code.Once.LinCore.Bridge.Program.Build.du_srcOrder_1632
+                                                                 MAlonzo.Code.Once.LinCore.Bridge.Program.Build.du_srcOrder_1626
                                                                  (coe v0)
                                                                  (coe
                                                                     MAlonzo.Code.Agda.Builtin.List.C_'91''93'_16))))
@@ -490,7 +490,7 @@ d_at_82 v0 v1
                                                               (coe
                                                                  MAlonzo.Code.Once.Target.Arch.C_x86'45'64_8))
                                                            (coe
-                                                              MAlonzo.Code.Once.LinCore.Bridge.Program.Build.du_srcOrder_1632
+                                                              MAlonzo.Code.Once.LinCore.Bridge.Program.Build.du_srcOrder_1626
                                                               (coe v0)
                                                               (coe
                                                                  MAlonzo.Code.Agda.Builtin.List.C_'91''93'_16))
@@ -510,21 +510,21 @@ d_tbl_96 ::
   [MAlonzo.Code.Once.Compile.Source.T_CompiledSrc_58] ->
   MAlonzo.Code.Once.Spec.Type.T_Ty_8 ->
   MAlonzo.Code.Once.Spec.Sub.T__'60''58'__8 ->
-  MAlonzo.Code.Once.LinCore.Core.Syntax.T_Defs_2556
+  MAlonzo.Code.Once.LinCore.Core.Syntax.T_Defs_2510
 d_tbl_96 v0 ~v1 ~v2 = du_tbl_96 v0
 du_tbl_96 ::
   [MAlonzo.Code.Once.Compile.Source.T_CompiledSrc_58] ->
-  MAlonzo.Code.Once.LinCore.Core.Syntax.T_Defs_2556
+  MAlonzo.Code.Once.LinCore.Core.Syntax.T_Defs_2510
 du_tbl_96 v0
   = coe
-      MAlonzo.Code.Once.LinCore.Bridge.Program.Build.d_defs_1346
+      MAlonzo.Code.Once.LinCore.Bridge.Program.Build.d_defs_1340
       (coe
-         MAlonzo.Code.Once.LinCore.Bridge.Program.Build.d_exprTable_1352
+         MAlonzo.Code.Once.LinCore.Bridge.Program.Build.d_exprTable_1346
          (coe
             MAlonzo.Code.Once.Target.Arch.d_arch'45'numerics_62
             (coe MAlonzo.Code.Once.Target.Arch.C_x86'45'64_8))
          (coe
-            MAlonzo.Code.Once.LinCore.Bridge.Program.Build.du_srcOrder_1632
+            MAlonzo.Code.Once.LinCore.Bridge.Program.Build.du_srcOrder_1626
             (coe v0) (coe MAlonzo.Code.Agda.Builtin.List.C_'91''93'_16)))
 -- Once.Measure._.im
 d_im_98 ::
@@ -539,7 +539,7 @@ d_im_98 v0 v1 v2
          MAlonzo.Code.Once.Target.Arch.d_arch'45'numerics_62
          (coe MAlonzo.Code.Once.Target.Arch.C_x86'45'64_8))
       (coe
-         MAlonzo.Code.Once.LinCore.Bridge.Program.Build.du_srcOrder_1632
+         MAlonzo.Code.Once.LinCore.Bridge.Program.Build.du_srcOrder_1626
          (coe v0) (coe MAlonzo.Code.Agda.Builtin.List.C_'91''93'_16))
       (coe v1) (coe v2)
 -- Once.Measure._.imc
@@ -559,7 +559,7 @@ d_imc_100 v0 v1 v2
       (coe
          MAlonzo.Code.Once.CCC.Codegen.AllocExpandClasses.C_alloc'45'pool_400)
       (coe
-         MAlonzo.Code.Once.LinCore.Bridge.Program.Build.du_srcOrder_1632
+         MAlonzo.Code.Once.LinCore.Bridge.Program.Build.du_srcOrder_1626
          (coe v0) (coe MAlonzo.Code.Agda.Builtin.List.C_'91''93'_16))
       v1 v2
 -- Once.Measure.stats-src
