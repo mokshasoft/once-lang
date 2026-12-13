@@ -168,9 +168,15 @@ resolveImports modMap (Module userMod) =
 -- running out of memory undetected; on the default build it has no effect yet (plan 0.159 T5).
 -- D624: `inlineAll` (`--inline`, on the register lowering) inlines every definition (D623's speed
 -- choice); without it a definition referenced once is inlined, the others stay direct calls.
-assemblyFromModule :: Bool -> Alloc -> Bool -> Bool -> Bool -> Bool -> Arch -> Resolved -> Either Text Text
-assemblyFromModule doOpt alloc inlineAlloc unchecked slot inlineAll arch (Resolved mod_) =
-  eitherText (MR.d_assembly_52 runs slot unchecked inlineAll (toMAlloc alloc) inlineAlloc doOpt (toMArch arch) (unsafeCoerce mod_))
+-- (plan 0.111 W3, D797: `needs`, each callee's declared stack words by its canonical name, the
+-- linked stub files' `#once stack` lines; `Extract.Root.assembly` builds `Window.needs-of` of them)
+assemblyFromModule :: Bool -> Alloc -> Bool -> Bool -> Bool -> Bool -> Arch -> [([Text], Integer)] -> Resolved -> Either Text Text
+assemblyFromModule doOpt alloc inlineAlloc unchecked slot inlineAll arch needs (Resolved mod_) =
+  eitherText (MR.d_assembly_52 runs slot unchecked inlineAll (toMAlloc alloc) inlineAlloc doOpt (toMArch arch)
+                (unsafeCoerce (map needEntry needs)) (unsafeCoerce mod_))
+  where
+    needEntry :: ([Text], Integer) -> MSigma.T_Σ_14
+    needEntry (parts, w) = MSigma.C__'44'__32 (unsafeCoerce (map textToAgda parts :: [Text])) (unsafeCoerce w)
 
 -- | plan 0.159 T1: the `--vcode` path's linear core, printed (`--dump-core`; `Emit.dumpCoreᵛ`)
 dumpCoreFromModule :: Bool -> Bool -> Arch -> Resolved -> Either Text Text

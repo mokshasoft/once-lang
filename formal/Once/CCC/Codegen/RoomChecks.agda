@@ -43,7 +43,8 @@ open import Once.CCC.Machine.Footprint using (room-of)
 open import Data.Maybe using (Maybe; just; nothing)
 open import Once.CCC.Codegen.StackDepth
   using (Depths; module Depths; Owner; o-start; own; before-from; Kind; kind; k-call; k-clo; k-sig; k-entry
-        ; k-label; k-jump; k-branch; k-ret; k-start; k-none; chk; consistent?; T₀)
+        ; k-label; k-jump; k-branch; k-ret; k-start; k-none; chk; consistent?; T₀; words-of)
+open import Once.Spec.Name using (CanonicalName)
 open import Once.CCC.Codegen.StackDepthTable using (table)
 
 -- the frame an entry reserves (0 for anything that is not one)
@@ -82,7 +83,7 @@ cells _                    = 0
 stack-k : Depths → Owner → Kind → ℕ
 stack-k T o (k-call g)    = if chk T o g then suc (Depths.dep T g) else 0
 stack-k T o k-clo         = if Depths.clo-chk T o then suc (Depths.clo-dep T) else 0
-stack-k T o (k-sig w)     = if Depths.sig-chk T then w else 0
+stack-k T o (k-sig w)     = if Depths.sig-chk T then words-of (Depths.room T) w else 0
 stack-k T o (k-entry _ _) = 0
 stack-k T o (k-label _)   = 0
 stack-k T o (k-jump _)    = 0
@@ -131,7 +132,7 @@ checks T o (i ∷ t) =
 -- (the computed table an argument, so it is computed once)
 pick-by : AbstractTrace → Depths → Bool → Depths
 pick-by t T true  = T
-pick-by t T false = T₀ (max-entry t)
+pick-by t T false = T₀ (Depths.room T) (max-entry t)
 
 -- D491 stage 4: the start reserves exactly its segment's depth, `past₀` of the
 -- table the pass runs on. The pass sets the start's reserve (`reserve`), so the
@@ -148,37 +149,13 @@ reserve n (i ∷ t) = re n i ∷ reserve n t
 pick-of : AbstractTrace → Depths → Depths
 pick-of t T = pick-by t T (consistent? T (reserve (Depths.past₀ T) (checks T o-start t)))
 
--- (opaque: no proof needs more of it than its certificate, `RoomChecksFacts.pick-cert`,
--- and unfolded it is the whole table computation)
--- (the table is computed with the reserve cleared, so it never reads it:
--- `pick (reserve n t) ≡ pick t`, and the pass's own output gives back its table)
-opaque
-  pick : AbstractTrace → Depths
-  pick t = pick-of t (table (reserve 0 t))
+-- (either way the table keeps the candidate's rooms)
+room-by : ∀ t T b → Depths.room (pick-by t T b) ≡ Depths.room T
+room-by t T true  = refl
+room-by t T false = refl
 
--- the start's reserve the pass sets
-rsv-of : AbstractTrace → ℕ
-rsv-of t = Depths.past₀ (pick t)
-
--- (opaque too: a proof that compares two spellings of the checked image then
--- compares the images, not their checked forms instruction by instruction; the
--- body is `room-checks-def`)
-opaque
-  room-checks : AbstractTrace → AbstractTrace
-  room-checks t = reserve (rsv-of t) (checks (pick t) o-start t)
-
-opaque
-  unfolding room-checks
-  room-checks-def : ∀ t → room-checks t ≡ reserve (rsv-of t) (checks (pick t) o-start t)
-  room-checks-def t = refl
-
-  -- (the pass keeps the image's first instruction first: the rest of it, after)
-  room-rest : AbstractInstr → AbstractTrace → AbstractTrace
-  room-rest i t = Data.List.drop 1 (room-checks (i ∷ t))
-    where import Data.List
-
-  room-checks-∷ : ∀ i t → room-checks (i ∷ t) ≡ re (rsv-of (i ∷ t)) i ∷ room-rest i t
-  room-checks-∷ i t = refl
+pick-of-room : ∀ t T → Depths.room (pick-of t T) ≡ Depths.room T
+pick-of-room t T = room-by t T (consistent? T (reserve (Depths.past₀ T) (checks T o-start t)))
 
 ------------------------------------------------------------------------
 -- THE BUDGET'S MEASURE: what the code spends from here up to the next check.
@@ -203,11 +180,55 @@ strip : AbstractTrace → AbstractTrace
 strip []      = []
 strip (i ∷ t) = if room? i then strip t else i ∷ strip t
 
--- the table a program's checks were placed by
-tbl : AbstractTrace → Depths
-tbl prog = pick (strip prog)
+-- ★ THE PASS AT THE ROOMS `rooms` (an external call's room, by the callee's name:
+-- plan 0.111 W, D796): the table it computes reads them (`Depths.room`)
+module Rooms (rooms : CanonicalName → ℕ) where
+  -- (opaque: no proof needs more of it than its certificate, `RoomChecksFacts.pick-cert`,
+  -- and unfolded it is the whole table computation)
+  -- (the table is computed with the reserve cleared, so it never reads it:
+  -- `pick (reserve n t) ≡ pick t`, and the pass's own output gives back its table)
+  opaque
+    pick : AbstractTrace → Depths
+    pick t = pick-of t (table rooms (reserve 0 t))
 
--- …from the instruction at `pc` on
-need : AbstractTrace → ℕ → Room
-need prog pc = till-check (tbl prog) (before-from o-start prog pc) (Data.List.drop pc prog)
-  where import Data.List
+  -- the table it picks is at the rooms
+  opaque
+    unfolding pick
+    pick-room : ∀ t → Depths.room (pick t) ≡ rooms
+    pick-room t = pick-of-room t (table rooms (reserve 0 t))
+
+  -- the start's reserve the pass sets
+  rsv-of : AbstractTrace → ℕ
+  rsv-of t = Depths.past₀ (pick t)
+
+  -- (opaque too: a proof that compares two spellings of the checked image then
+  -- compares the images, not their checked forms instruction by instruction; the
+  -- body is `room-checks-def`)
+  opaque
+    room-checks : AbstractTrace → AbstractTrace
+    room-checks t = reserve (rsv-of t) (checks (pick t) o-start t)
+
+  opaque
+    unfolding room-checks
+    room-checks-def : ∀ t → room-checks t ≡ reserve (rsv-of t) (checks (pick t) o-start t)
+    room-checks-def t = refl
+
+    -- (the pass keeps the image's first instruction first: the rest of it, after)
+    room-rest : AbstractInstr → AbstractTrace → AbstractTrace
+    room-rest i t = Data.List.drop 1 (room-checks (i ∷ t))
+      where import Data.List
+
+    room-checks-∷ : ∀ i t → room-checks (i ∷ t) ≡ re (rsv-of (i ∷ t)) i ∷ room-rest i t
+    room-checks-∷ i t = refl
+
+  -- the table a program's checks were placed by
+  tbl : AbstractTrace → Depths
+  tbl prog = pick (strip prog)
+
+  tbl-rooms : ∀ prog → Depths.room (tbl prog) ≡ rooms
+  tbl-rooms prog = pick-room (strip prog)
+
+  -- …from the instruction at `pc` on
+  need : AbstractTrace → ℕ → Room
+  need prog pc = till-check (tbl prog) (before-from o-start prog pc) (Data.List.drop pc prog)
+    where import Data.List

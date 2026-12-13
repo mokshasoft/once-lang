@@ -58,7 +58,11 @@ open import Once.Adequacy.Compile using (ArchCorrect)
 import Data.Bool
 import Once.CCC.Codegen.AllocExpandClasses as AC
 open import Once.Adequacy.CPU using (CalleesOf)
-open import Once.Adequacy.CPU.Implementing using (Implementing)
+open import Once.Adequacy.CPU.Implementing using (ImplementingAt)
+open import Once.Spec.Name using (CanonicalName)
+open import Data.Nat.Base using (ℕ)
+open import Data.Product.Base using (_,_)
+open import Relation.Binary.PropositionalEquality.Core using (refl)
 import Once.Adequacy.VCodeCorrect.X86-64
 import Once.Adequacy.VCodeCorrect.X86-32
 import Once.Adequacy.VCodeCorrect.RiscV64
@@ -68,28 +72,28 @@ import Once.Adequacy.VCodeCorrect.RiscV64
 -- and running it has the trace of the program it was emitted from (D320), up to running out
 -- (D374): `Adequacy.VCodeCorrect`, over each arch's `ArchSim` (`ArchCorrectness.<Arch>.Sim`).
 
-x86-64-correct : ∀ (ι : Interp) (cs : CalleesOf x86-64) → Implementing x86-64 ι cs → ArchCorrect x86-64 ι cs
-x86-64-correct ι cs im = record
+x86-64-correct : ∀ (ι : Interp) (cs : CalleesOf x86-64) (nd : CanonicalName → ℕ) → ImplementingAt x86-64 ι cs nd → ArchCorrect x86-64 ι cs nd
+x86-64-correct ι cs _ (im , refl) = record
   { file-wf = λ doOpt → Once.Adequacy.VCodeCorrect.X86-64.At.vcode-wf ι cs im doOpt Data.Bool.false AC.alloc-slab Data.Bool.false
   ; file-tr = λ doOpt → Once.Adequacy.VCodeCorrect.X86-64.At.vcode-tr ι cs im doOpt Data.Bool.false AC.alloc-slab Data.Bool.false
   }
 
-x86-32-correct : ∀ (ι : Interp) (cs : CalleesOf x86-32) → Implementing x86-32 ι cs → ArchCorrect x86-32 ι cs
-x86-32-correct ι cs im = record
+x86-32-correct : ∀ (ι : Interp) (cs : CalleesOf x86-32) (nd : CanonicalName → ℕ) → ImplementingAt x86-32 ι cs nd → ArchCorrect x86-32 ι cs nd
+x86-32-correct ι cs _ (im , refl) = record
   { file-wf = λ doOpt → Once.Adequacy.VCodeCorrect.X86-32.At.vcode-wf ι cs im doOpt Data.Bool.false AC.alloc-slab Data.Bool.false
   ; file-tr = λ doOpt → Once.Adequacy.VCodeCorrect.X86-32.At.vcode-tr ι cs im doOpt Data.Bool.false AC.alloc-slab Data.Bool.false
   }
 
-riscv64-correct : ∀ (ι : Interp) (cs : CalleesOf riscv64) → Implementing riscv64 ι cs → ArchCorrect riscv64 ι cs
-riscv64-correct ι cs im = record
+riscv64-correct : ∀ (ι : Interp) (cs : CalleesOf riscv64) (nd : CanonicalName → ℕ) → ImplementingAt riscv64 ι cs nd → ArchCorrect riscv64 ι cs nd
+riscv64-correct ι cs _ (im , refl) = record
   { file-wf = λ doOpt → Once.Adequacy.VCodeCorrect.RiscV64.At.vcode-wf ι cs im doOpt Data.Bool.false AC.alloc-slab Data.Bool.false
   ; file-tr = λ doOpt → Once.Adequacy.VCodeCorrect.RiscV64.At.vcode-tr ι cs im doOpt Data.Bool.false AC.alloc-slab Data.Bool.false
   }
 
-arch-correctness : ∀ (ι : Interp) (arch : Arch) (cs : CalleesOf arch) → Implementing arch ι cs → ArchCorrect arch ι cs
-arch-correctness ι x86-64 cs im  = x86-64-correct ι cs im
-arch-correctness ι x86-32 cs im  = x86-32-correct ι cs im
-arch-correctness ι riscv64 cs im = riscv64-correct ι cs im
+arch-correctness : ∀ (ι : Interp) (arch : Arch) (cs : CalleesOf arch) (nd : CanonicalName → ℕ) → ImplementingAt arch ι cs nd → ArchCorrect arch ι cs nd
+arch-correctness ι x86-64 cs  = x86-64-correct ι cs
+arch-correctness ι x86-32 cs  = x86-32-correct ι cs
+arch-correctness ι riscv64 cs = riscv64-correct ι cs
 
 -- ★ a module with a compilable `main` Builds: master's gates pass it (`main⇒built`), and the
 -- compiler's file of it is its new image's (`CertifiedFile.certified-built`)
@@ -106,7 +110,7 @@ open import Once.Denotation.Admissible using (AdmissibleM)
 import Once.LinCore.Compile.Driver
 open import Once.Adequacy.CertifiedFile using (certified; certified-built)
 
-core-built : ∀ (arch : Arch) (doOpt : Bool) (m : Resolved) (ir : IR ⌊ Unit {0} ⌋ ⌊ Unit {0} ⌋) →
+core-built : ∀ (needs : Arch → CanonicalName → ℕ) (arch : Arch) (doOpt : Bool) (m : Resolved) (ir : IR ⌊ Unit {0} ⌋ ⌊ Unit {0} ⌋) →
              AdmissibleM arch (Resolved.rmodule m) → Co.moduleToIR m ≡ just ir →
-             Σ (Emit.FileOf arch) (λ F → Once.LinCore.Compile.Driver.coreFileAt certified doOpt arch m ≡ inj₂ F)
-core-built = certified-built
+             Σ (Emit.FileOf arch) (λ F → Once.LinCore.Compile.Driver.coreFileAt certified doOpt arch (needs arch) m ≡ inj₂ F)
+core-built needs arch = certified-built arch (needs arch)

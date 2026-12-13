@@ -25,6 +25,7 @@ module Once.CCC.Target.RiscV64.FrameInstantiation where
 import Once.Target.RiscV64.PhysReg
 import Once.Target.GpOrder
 open import Data.Nat using (ℕ; zero; suc; _<_; _≤_; _≥_; _+_; _*_; s≤s; z≤n; _∸_)
+open import Once.Spec.Name using (CanonicalName)
 open import Data.Nat.Properties using (<⇒≢; <-trans; <-≤-trans; *-monoˡ-<; +-monoʳ-<; _≟_; <-irrefl; <-cmp; m≤n+m)
 open import Data.Product.Base using (_×_; _,_; proj₁; proj₂)
 open import Data.Sum.Base using (_⊎_; inj₁; inj₂)
@@ -259,9 +260,11 @@ rv64-shift-below {_ , d′} (suc n) (inj₂ (refl , _))  = inj₁ (s≤s (m≤n+
 
 -- Plan 0.105: the machine is a function of the program's interpretation (what
 -- an FFI SigOp gives back), as the meaning is.
-rv64-frame-semantics : Interp → FrameSemantics
-rv64-frame-semantics ι = record
+-- (at the rooms the image's checks ran at, D797: `Target.ABI.Window.rooms-of` of the callees' needs)
+rv64-frame-semantics : Interp → (CanonicalName → ℕ) → FrameSemantics
+rv64-frame-semantics ι rooms = record
   { fs-interp = ι
+  ; fs-rooms = rooms
   ; Frame = RV64Frame
   ; _≟F_ = _rv64-≟F_
   ; frame-base = rv64-frame-base

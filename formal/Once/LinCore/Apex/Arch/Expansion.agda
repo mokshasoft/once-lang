@@ -33,7 +33,7 @@ open import Once.Denotation.ProgramTrace using (⟦_⟧IRᵗ)
 open import Once.Denotation.Program using (IRFun; irProgram)
 open import Once.IR.Semantics.Trace using (module Interp)
 open import Once.CCC.FrameSemantics using (fs-numerics; module FrameSemantics)
-open import Once.CCC.Codegen.RoomChecks using (room-checks)
+open import Once.CCC.Codegen.RoomChecks using (module Rooms)
 open import Once.CCC.Machine.SMCore
   using (AbstractTrace; AbstractInstr; instr-ctrl; c-ret; c-start; start-stack-words; instr-call-closure; instr-sigop; instr-alloc-heap; instr-free-heap; SV-Ptr; SV-Code; module LocState; module AllocState)
 open import Data.Bool.Base using (true)
@@ -86,12 +86,12 @@ module NewImageX (tbl : List IRFun) (ir : Once.IR.IR Once.IRTy.Unit Once.IRTy.Un
     imageˣ = Once.CCC.Codegen.AllocExpand.expand PL.C image
 
     P″ : AbstractTrace
-    P″ = room-checks imageˣ
+    P″ = Rooms.room-checks (FrameSemantics.fs-rooms FS) imageˣ
 
     private
       -- an op the room-checked expansion calls is one the room-checked image calls
       sig-back : ∀ {A B} (si : Once.SigOp.Info.SigOpInfo A B) → instr-sigop si ∈ P″ → instr-sigop si ∈ P′
-      sig-back si m = EM.∈-room image (CD.exp-sig 0 image (Emitted.em-alloc emitted) si (EM.room-sig imageˣ si m)) (λ _ _ ())
+      sig-back si m = EM.∈-room (FrameSemantics.fs-rooms FS) image (CD.exp-sig 0 image (Emitted.em-alloc emitted) si (EM.room-sig (FrameSemantics.fs-rooms FS) imageˣ si m)) (λ _ _ ())
 
     namedˣ : Data.List.Relation.Unary.All.All (BT.SigNamed bs) P″
     namedˣ = Data.List.Relation.Unary.All.tabulate λ {i} m {A} {B} si e →
@@ -119,13 +119,13 @@ module NewImageX (tbl : List IRFun) (ir : Once.IR.IR Once.IRTy.Unit Once.IRTy.Un
     -- (the same, as the file of the record's image: `Compile.ImageAndFile.fileOfImage`; the compiler's is it
     -- along the image's equation, `Apex.Arch.File`/`VCode.Apex.FileRoute`)
     file-imgˣ : (ex : List String) → Owed
-              → run-file (Once.LinCore.Compile.ImageAndFile.fileOfImage (fs-numerics FS) B a true image bs ex) ⊑ᵗ⟨ _≡_ ⟩ ⟦ just (irProgram tbl ir) ⟧IRᵗ (fs-numerics FS) (FrameSemantics.fs-interp FS)
+              → run-file (Once.LinCore.Compile.ImageAndFile.fileOfImage (fs-numerics FS) (FrameSemantics.fs-rooms FS) B a true image bs ex) ⊑ᵗ⟨ _≡_ ⟩ ⟦ just (irProgram tbl ir) ⟧IRᵗ (fs-numerics FS) (FrameSemantics.fs-interp FS)
     file-imgˣ = file-trˣ
 
     -- (in the image's own names: the file's shape is the room-checked expansion's)
     file-wfˣ : Backend.AsmWF B (Backend.file B P″ (file-table (Backend.payload B) bs) (image-externs image))
     file-wfˣ = wf-room _ _ _ bs (image-externs image) (SW.Xp.image-wfˣ PL.C)
-    file-wf-imgˣ : Backend.AsmWF B (Once.LinCore.Compile.ImageAndFile.fileOfImage (fs-numerics FS) B a true image bs (image-externs image))
+    file-wf-imgˣ : Backend.AsmWF B (Once.LinCore.Compile.ImageAndFile.fileOfImage (fs-numerics FS) (FrameSemantics.fs-rooms FS) B a true image bs (image-externs image))
     file-wf-imgˣ = file-wfˣ
 
 

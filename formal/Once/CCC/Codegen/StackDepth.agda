@@ -41,11 +41,12 @@ open import Once.CCC.Machine.SMCore
 open import Once.CCC.Machine.Footprint using (ctrl-of)
 open import Once.CCC.Label using (EntryId; e-fn; e-thunk; _≡ᵇᴱ_; ≡ᵇᴱ-true; LabelId; _≡ᵇᴵ_)
 open import Once.CCC.Codegen.AllocExpand using (skip-label)
-open import Once.SigOp.Info using (SigOpSem; blockV; SigOpInfo; module SigOpInfo; Internal; External; sigop-owner)
+open import Once.SigOp.Info using (SigOpSem; blockV; SigOpInfo; module SigOpInfo; Internal; External; sigop-owner; ext-ffi; ext-calls; ext-emits; ext-halts)
 open import Data.Sum using (_⊎_; inj₁; inj₂)
 open import Once.Arith.Machine.IR using (MArithIR)
 open import Once.Arith.Machine.Compile using (required-scratch; normalize)
 open import Once.Arith.Type using (NInt; NFloat)
+open import Once.Spec.Name using (CanonicalName)
 
 ------------------------------------------------------------------------
 -- D393: what a SigOp's block pushes, on the arch that pushes most: the call
@@ -58,26 +59,45 @@ block-scratch {n = NFloat} e = required-scratch e
 sigop-call-words : ℕ
 sigop-call-words = 5
 
--- plan 0.111 S2.4 (D769, D767 D5): an EXTERNAL callee is given the convention's
--- stack window, 64 words below the pre-call stack pointer (return address
--- included), on every target (`Once.Target.<arch>.ABI`'s `stack-words`;
--- `Once.Target.ABI.Window.window-agrees`). It replaces the 5 words D393 sized for
--- arith blocks, which an external callee exceeds (S0: emit 8, seL4 34). An
--- internal SigOp is Once's own code and keeps its measured need.
-callee-window-words : ℕ
-callee-window-words = 64
-
-call-words : ∀ {A B} {σ : SigOpSem A B} → Internal σ ⊎ External σ → ℕ
-call-words (inj₁ _) = sigop-call-words
-call-words (inj₂ _) = callee-window-words
+-- plan 0.111 W (D776, D796, D797): an EXTERNAL callee's room is its name's (`rooms`, what
+-- the call writes and the words its stub declares, `Target.ABI.Window.rooms-of`: the
+-- callee keeps within them, `Spec.ABI.Conform.Within`), read by the table (`Depths.room`)
+-- the pass runs on. There is no default: the driver takes the rooms. An internal SigOp
+-- is Once's own code and keeps its measured need.
 
 sigop-scratch : ∀ {A B} → SigOpSem A B → ℕ
 sigop-scratch (blockV e _ _) = block-scratch e
 {-# CATCHALL #-}
 sigop-scratch _              = 0
 
-sigop-need : ∀ {A B} → SigOpInfo A B → ℕ
-sigop-need si = call-words (sigop-owner (SigOpInfo.sem si)) + sigop-scratch (SigOpInfo.sem si)
+-- WHAT A SIGOP NEEDS: its words (Once's own code), or its name's room (a callee's)
+data Need : Set where
+  n-own : ℕ → Need
+  n-ext : CanonicalName → Need
+
+owner-need : ∀ {A B} {σ : SigOpSem A B} → CanonicalName → Internal σ ⊎ External σ → Need
+owner-need {σ = σ} c (inj₁ _) = n-own (sigop-call-words + sigop-scratch σ)
+owner-need         c (inj₂ _) = n-ext c
+
+need-of : ∀ {A B} → SigOpInfo A B → Need
+need-of si = owner-need (SigOpInfo.name si) (sigop-owner (SigOpInfo.sem si))
+
+words-of : (CanonicalName → ℕ) → Need → ℕ
+words-of rooms (n-own w) = w
+words-of rooms (n-ext c) = rooms c
+
+sigop-need : ∀ {A B} → (CanonicalName → ℕ) → SigOpInfo A B → ℕ
+sigop-need rooms si = words-of rooms (need-of si)
+
+-- an external SigOp needs its name's room
+external-need-at : ∀ rooms c {A B} (σ : SigOpSem A B) → External σ → words-of rooms (owner-need c (sigop-owner σ)) ≡ rooms c
+external-need-at rooms c _ ext-ffi   = refl
+external-need-at rooms c _ ext-calls = refl
+external-need-at rooms c _ ext-emits = refl
+external-need-at rooms c _ ext-halts = refl
+
+external-need : ∀ rooms {A B} (si : SigOpInfo A B) → External (SigOpInfo.sem si) → sigop-need rooms si ≡ rooms (SigOpInfo.name si)
+external-need rooms si = external-need-at rooms (SigOpInfo.name si) (SigOpInfo.sem si)
 
 ------------------------------------------------------------------------
 -- Who owns an instruction: the start's segment, or the entry last met
@@ -102,7 +122,7 @@ o-entry _ ≡ᵇᴼ o-start   = false
 data Kind : Set where
   k-call  : EntryId → Kind          -- a direct call (its callee's entry)
   k-clo   : Kind                    -- an indirect call (some closure body)
-  k-sig   : ℕ → Kind                -- a SigOp: what its block pushes
+  k-sig   : Need → Kind             -- a SigOp: what it needs
   k-entry : EntryId → ℕ → Kind      -- an entry: its frame
   k-label : LabelId → Kind
   k-jump  : LabelId → Kind          -- a jump to a label (control does not fall through)
@@ -126,7 +146,7 @@ kindC (c-start _ r)         = k-start r
 
 kind-plain : AbstractInstr → Kind
 kind-plain instr-call-closure = k-clo
-kind-plain (instr-sigop si)   = k-sig (sigop-need si)
+kind-plain (instr-sigop si)   = k-sig (need-of si)
 {-# CATCHALL #-}
 kind-plain _                  = k-none
 
@@ -267,6 +287,7 @@ record Depths : Set where
     clo-dep : ℕ                 -- every closure body's whole depth is at most this
     sig-chk : Bool              -- a SigOp is checked (its words in the stretch)
     lown    : LabelId → Owner   -- whose a label is
+    room    : CanonicalName → ℕ -- an external call's room, by the callee's name
 open Depths
 
 pastO : Depths → Owner → ℕ
@@ -281,7 +302,7 @@ chk T o g = not (bnd T g) ∨ (o ≡ᵇᴼ o-entry g)
 cost-k : Depths → Owner → Kind → ℕ
 cost-k T o (k-call g)    = if chk T o g then 0 else suc (dep T g)
 cost-k T o k-clo         = if clo-chk T o then 0 else suc (clo-dep T)
-cost-k T o (k-sig w)     = if sig-chk T then 0 else w
+cost-k T o (k-sig w)     = if sig-chk T then 0 else words-of (room T) w
 cost-k T o (k-entry _ _) = 0
 cost-k T o (k-label _)   = 0
 cost-k T o (k-jump _)    = 0
@@ -439,33 +460,33 @@ cert-of T prog c = record
 -- THE FALLBACK: every call and SigOp checked, nothing deeper than its frame
 ------------------------------------------------------------------------
 -- (`E`: the largest entry frame)
-T₀ : ℕ → Depths
-T₀ E = depths (λ _ → false) (λ _ → E) (λ _ → 0) 0 (λ _ → true) E true (λ _ → o-start)
+T₀ : (CanonicalName → ℕ) → ℕ → Depths
+T₀ rooms E = depths (λ _ → false) (λ _ → E) (λ _ → 0) 0 (λ _ → true) E true (λ _ → o-start) rooms
 
 private
-  cost₀-k : ∀ E o (k : Kind) → cost-k (T₀ E) o k ≡ 0
-  cost₀-k E o (k-call g)    = refl
-  cost₀-k E o k-clo         = refl
-  cost₀-k E o (k-sig w)     = refl
-  cost₀-k E o (k-entry _ _) = refl
-  cost₀-k E o (k-label _)   = refl
-  cost₀-k E o (k-jump _)    = refl
-  cost₀-k E o (k-branch _)  = refl
-  cost₀-k E o k-ret         = refl
-  cost₀-k E o (k-start _)   = refl
-  cost₀-k E o k-none        = refl
+  cost₀-k : ∀ rooms E o (k : Kind) → cost-k (T₀ rooms E) o k ≡ 0
+  cost₀-k rooms E o (k-call g)    = refl
+  cost₀-k rooms E o k-clo         = refl
+  cost₀-k rooms E o (k-sig w)     = refl
+  cost₀-k rooms E o (k-entry _ _) = refl
+  cost₀-k rooms E o (k-label _)   = refl
+  cost₀-k rooms E o (k-jump _)    = refl
+  cost₀-k rooms E o (k-branch _)  = refl
+  cost₀-k rooms E o k-ret         = refl
+  cost₀-k rooms E o (k-start _)   = refl
+  cost₀-k rooms E o k-none        = refl
 
-  pastO₀ : ∀ E o → pastO (T₀ E) o ≡ 0
-  pastO₀ E o-start     = refl
-  pastO₀ E (o-entry _) = refl
+  pastO₀ : ∀ rooms E o → pastO (T₀ rooms E) o ≡ 0
+  pastO₀ rooms E o-start     = refl
+  pastO₀ rooms E (o-entry _) = refl
 
 -- consistent whenever every entry's frame is at most `E`
-cert₀ : ∀ E prog → (∀ pc e b → at prog pc ≡ just (instr-ctrl (c-entry e b)) → b ≤ E) → Cert (T₀ E) prog
-cert₀ E prog le = record
-  { cost-le  = λ pc i f → subst (_≤ pastO (T₀ E) (owner prog pc)) (sym (cost₀-k E (owner prog pc) (kind i))) z≤n
+cert₀ : ∀ rooms E prog → (∀ pc e b → at prog pc ≡ just (instr-ctrl (c-entry e b)) → b ≤ E) → Cert (T₀ rooms E) prog
+cert₀ rooms E prog le = record
+  { cost-le  = λ pc i f → subst (_≤ pastO (T₀ rooms E) (owner prog pc)) (sym (cost₀-k rooms E (owner prog pc) (kind i))) z≤n
   ; dep-le   = λ pc e b f → subst (_≤ E) (sym (+-identityʳ b)) (le pc e b f)
   ; clo-le   = λ pc ℓ b f → Data.Nat.Properties.≤-refl
-  ; jump-le  = λ pc j ℓ jt fl → subst (_≤ pastO (T₀ E) (owner prog pc)) (sym (pastO₀ E (owner prog j))) z≤n
-  ; start-le = λ pc b r f → subst (_≤ r) (sym (pastO₀ E (owner prog pc))) z≤n
-  ; fall-le  = λ pc i x f fx fi → subst (_≤ pastO (T₀ E) (owner prog pc)) (sym (pastO₀ E (owner prog (suc pc)))) z≤n }
+  ; jump-le  = λ pc j ℓ jt fl → subst (_≤ pastO (T₀ rooms E) (owner prog pc)) (sym (pastO₀ rooms E (owner prog j))) z≤n
+  ; start-le = λ pc b r f → subst (_≤ r) (sym (pastO₀ rooms E (owner prog pc))) z≤n
+  ; fall-le  = λ pc i x f fx fi → subst (_≤ pastO (T₀ rooms E) (owner prog pc)) (sym (pastO₀ rooms E (owner prog (suc pc)))) z≤n }
   where import Data.Nat.Properties

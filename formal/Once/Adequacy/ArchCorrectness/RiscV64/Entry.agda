@@ -36,6 +36,9 @@ open import Once.IR.Semantics.Trace using (Interp; module Interp)
 open Interp using (sig)
 import Once.Adequacy.CPU.RiscV64.ABIMachine
 import Once.Adequacy.CPU.Implements
+import Data.Nat.Base
+import Once.Target.Arch
+import Once.Target.ABI.Window
 module Once.Adequacy.ArchCorrectness.RiscV64.Entry (o : CanonicalName)
   -- Plan 0.105: the interpretation the program runs against.
   (ι : Interp)
@@ -70,8 +73,12 @@ open import Once.Target.Arch using (arch-numerics)
 open import Once.CCC.Target.RiscV64.FrameInstantiation using () renaming (rv64-frame-semantics to rv64-frame-semantics-at)
 open import Once.CCC.FrameSemantics using (FrameSemantics)
 
+-- the rooms the image's checks run at: the callees' declared words (D797)
+rooms : CanonicalName → Data.Nat.Base.ℕ
+rooms = Once.Target.ABI.Window.rooms-of Once.Target.Arch.riscv64 (Once.Adequacy.CPU.Implements.Implements.needs implements)
+
 rv64-frame-semantics : FrameSemantics
-rv64-frame-semantics = rv64-frame-semantics-at ι
+rv64-frame-semantics = rv64-frame-semantics-at ι rooms
 open import Once.CCC.Target.RiscV64.AbstractToRiscV using (compile-trace; slot-to-disp)
 open import Once.CCC.Target.RiscV64.Syntax using (slot-size) renaming (Program to RVProgram)
 open import Once.Memory.HeapAddress using (HeapLocation; heap-loc; mkHeapRef; sucHL; module HeapLocation; module HeapRef)
@@ -157,9 +164,9 @@ asR = arch-semantics
 ------------------------------------------------------------------------
 open import Once.Adequacy.ArchCorrectness.RiscV64.ConcFlatSim o
   rv64-frame-semantics refl refl refl refl (λ si → refl) refl
-  (RBr.frame-range o ι) (RBr.in-stack o ι) refl refl
-  (RBr.tag-fits o ι) (RBr.lit-fits o ι)
-  (RBr.float-fits o ι) callees implements
+  (RBr.frame-range o ι rooms) (RBr.in-stack o ι rooms) refl refl
+  (RBr.tag-fits o ι rooms) (RBr.lit-fits o ι rooms)
+  (RBr.float-fits o ι rooms) callees implements refl
   using (module EE; module FlatSimulation)
 open EE.RunContext′ using (EntryLike)
 open FlatSimulation using ()

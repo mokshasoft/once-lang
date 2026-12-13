@@ -73,6 +73,8 @@ import Once.CCC.Target.X86-64.RuntimeParams
 import Once.Adequacy.CPU.Implements
 import Once.Adequacy.ArchCorrectness.FlatCore.ExternalDeclared
 import Once.Adequacy.ArchCorrectness.FlatCore.ExternalEvent
+import Once.Target.ABI.Window
+import Once.CCC.Codegen.StackDepth
 open import Once.CCC.FrameSemantics using (fs-numerics)
 open import Once.Target.Arch using (x86-64; arch-numerics)
 module Once.Adequacy.ArchCorrectness.X86-64.ConcFlatSim (o : CanonicalName)
@@ -135,6 +137,8 @@ module Once.Adequacy.ArchCorrectness.X86-64.ConcFlatSim (o : CanonicalName)
   -- the world this frame semantics runs in: an external call is the callee's.
   (callees : Once.Adequacy.CPU.X86-64.ABIMachine.Callees)
   (implements : Once.Adequacy.CPU.Implements.Implements (FrameSemantics.fs-interp FS) callees)
+  -- …and the room checks ran at its callees' declared words (D797: `refl` at the arch's instance)
+  (rooms-eq : FrameSemantics.fs-rooms FS ≡ Once.Target.ABI.Window.rooms-of x86-64 (Once.Adequacy.CPU.Implements.Implements.needs implements))
   where
 
 open import Data.Maybe using (Maybe; just; nothing)
@@ -209,7 +213,7 @@ open import Once.Arith.Backend.XInstr.CodeGen using (emit-program)
 open import Once.Arith.Machine.Compile using (compile-abs; required-scratch; normalize)
 open import Once.Arith.Machine.IR using (mk-block)
 open import Once.Arith.Type using (NInt; NFloat)
-open import Once.CCC.Codegen.StackDepth using (sigop-scratch; sigop-need; call-words)
+open import Once.CCC.Codegen.StackDepth using (sigop-need; words-of; owner-need)
 open import Once.Adequacy.ArchCorrectness.FlatCore.RegRoles using (role-sp; role-clos; role-heap; role-in1; role-out; role-gp; outside-block)
 open import Data.Nat.Properties using (*-distribʳ-+; *-comm; +-monoˡ-≤; m≤m+n; m+n≤o⇒n≤o; ≤-trans; +-monoʳ-≤)
 open import Data.Nat using (_*_)
@@ -674,12 +678,14 @@ x86-64-stuck-steps = record
 -- one, and the abstract machine's answer is what it is declared to give
 -- (`ExternalDeclared`, from `Implements`). The caller's half: `ExternalCaller`.
 private
-  module I = Once.Adequacy.CPU.Implements.Implements implements using (well-formed; meaning; distinct; words; at-meaning; conforms)
+  module I = Once.Adequacy.CPU.Implements.Implements implements using (well-formed; meaning; distinct; words; at-meaning; conforms; within)
   module Decl64 = Once.Adequacy.ArchCorrectness.FlatCore.ExternalDeclared FS machine sysv-x86-64 (arch-numerics x86-64) num-eq
     (ImplCallees.signature callees) I.well-formed I.meaning I.distinct I.words I.at-meaning (ImplCallees.callees callees) I.conforms
+    _ I.within (Once.Target.ABI.Window.reserved-at x86-64 (Once.Adequacy.CPU.Implements.Implements.needs implements) (FrameSemantics.fs-rooms FS) rooms-eq)
     using (Declared; declared; declared-meant)
   module Event = Once.Adequacy.ArchCorrectness.FlatCore.ExternalEvent FS machine sysv-x86-64 (arch-numerics x86-64) num-eq
     (ImplCallees.signature callees) I.well-formed I.meaning I.distinct I.words I.at-meaning (ImplCallees.callees callees) I.conforms
+    _ I.within (Once.Target.ABI.Window.reserved-at x86-64 (Once.Adequacy.CPU.Implements.Implements.needs implements) (FrameSemantics.fs-rooms FS) rooms-eq)
     using (declared-event)
 
 private
@@ -707,7 +713,7 @@ external-sigop-contract : ∀ {hv : HeapView} (ev : RTx.RunTrace.EvExtractor val
                         → External (sem si)
                         → CompiledCorr hv prog fs s
                         → fetch prog (fpc fs) ≡ just (instr-sigop si)
-                        → hfront hv + C.FlatCorrespondence.slots (sigop-need si) ≤ xrreg s rsp
+                        → hfront hv + C.FlatCorrespondence.slots (sigop-need (FrameSemantics.fs-rooms FS) si) ≤ xrreg s rsp
                         → LocState.halted (floc fs) ≡ false
                         → (env (once-symbol-path (SigOpInfo.name si)) ≡ nothing)
                           × (ev (once-symbol-path (SigOpInfo.name si)) (ext-pre-x86-64 si s) ≡ event-of (instr-sigop si) fs)
@@ -720,13 +726,13 @@ external-sigop-contract {hv} ev env prog fs s si rl e tab@(_ , _ , _ , miss) ext
   , after-call si (Codomain.typed (SigOpInfo.conB si)) ext ftq rm
   where
     event : ∀ {A B} (si : SigOpInfo A B) → Σ S.BTy (λ b → S.⌜_⌝ {0} b ≡ B) → External (sem si) → fetch prog (fpc fs) ≡ just (instr-sigop si)
-          → hfront hv + C.FlatCorrespondence.slots (sigop-need si) ≤ xrreg s rsp
+          → hfront hv + C.FlatCorrespondence.slots (sigop-need (FrameSemantics.fs-rooms FS) si) ≤ xrreg s rsp
           → ev-x86-64 callees (once-symbol-path (SigOpInfo.name si)) (ext-pre-x86-64 si s) ≡ event-of (instr-sigop si) fs
     event si (b , refl) ext ftq rm =
       let (g , (x , d) , held) = XC.external-held si rl run ftq ext cc rm (external-sigop-declared env prog fs s si tab ext ftq)
       in Event.declared-event held si (op-declared env prog fs si tab ext ftq) g d
     after-call : ∀ {A B} (si : SigOpInfo A B) → Σ S.BTy (λ b → S.⌜_⌝ {0} b ≡ B) → External (sem si) → fetch prog (fpc fs) ≡ just (instr-sigop si)
-       → hfront hv + C.FlatCorrespondence.slots (sigop-need si) ≤ xrreg s rsp
+       → hfront hv + C.FlatCorrespondence.slots (sigop-need (FrameSemantics.fs-rooms FS) si) ≤ xrreg s rsp
        → Data.Maybe.Relation.Unary.All.All (CompiledCorr hv prog (flat-exec-instr (instr-sigop si) prog fs))
            (RTx.ret-call-by callees (LocState.ev-log (floc fs)) (once-symbol-path (SigOpInfo.name si)) (ext-pre-x86-64 si s))
     after-call si (b , refl) ext ftq rm = XC.external-call si rl run ftq ext cc rm (external-sigop-declared env prog fs s si tab ext ftq)
@@ -789,7 +795,7 @@ private
 arith-block-value  : ∀ {hv : HeapView} prog fs s {A B} (si : SigOpInfo A B)
                    → RunLow prog fs
                    → Internal (sem si) → CompiledCorr hv prog fs s → fetch prog (fpc fs) ≡ just (instr-sigop si)
-                   → hfront hv + C.FlatCorrespondence.slots (sigop-need si) ≤ xrreg s rsp
+                   → hfront hv + C.FlatCorrespondence.slots (sigop-need (FrameSemantics.fs-rooms FS) si) ≤ xrreg s rsp
                    → LocState.halted (floc fs) ≡ false
                    -- plan 0.123 α′ (f1): the block run is the SigOp's own (`arith-sigop-block`)
                    → ∀ (b : ArithBlock) → BlockOf si b
@@ -798,36 +804,36 @@ arith-block-value  : ∀ {hv : HeapView} prog fs s {A B} (si : SigOpInfo A B)
 arith-block-value {hv} prog fs s si r int cc ftq rm h .(mk-block _ NInt e) (is-block {n = NInt} e refl refl eq) =
   ABV.value-int prog fs s si e eq r int cc ftq h
     (≤-trans (+-monoʳ-≤ (hfront hv)
-               (subst (8 + 8 * required-scratch (normalize e) ≤_) (sym (cong (λ x → (call-words (Once.SigOp.Info.sigop-owner x) + sigop-scratch x) * 8) eq))
+               (subst (8 + 8 * required-scratch (normalize e) ≤_) (sym (cong (λ x → words-of (FrameSemantics.fs-rooms FS) (owner-need (Once.SigOp.Info.SigOpInfo.name si) (Once.SigOp.Info.sigop-owner x)) * 8) eq))
                       (fits-W (required-scratch (normalize e)))))
              rm)
 arith-block-value {hv} prog fs s si r int cc ftq rm h .(mk-block _ NFloat e) (is-block {n = NFloat} e refl refl eq) =
   ABV.value-flt prog fs s si e eq r int cc ftq h
     (≤-trans (+-monoʳ-≤ (hfront hv)
-               (subst (8 + 8 * required-scratch e ≤_) (sym (cong (λ x → (call-words (Once.SigOp.Info.sigop-owner x) + sigop-scratch x) * 8) eq))
+               (subst (8 + 8 * required-scratch e ≤_) (sym (cong (λ x → words-of (FrameSemantics.fs-rooms FS) (owner-need (Once.SigOp.Info.SigOpInfo.name si) (Once.SigOp.Info.sigop-owner x)) * 8) eq))
                       (fits-W (required-scratch e))))
              rm)
 
 arith-dispatch-run : ∀ {hv : HeapView} prog fs s {A B} (si : SigOpInfo A B)
                    → RunLow prog fs
                    → Internal (sem si) → CompiledCorr hv prog fs s → fetch prog (fpc fs) ≡ just (instr-sigop si)
-                   → hfront hv + C.FlatCorrespondence.slots (sigop-need si) ≤ xrreg s rsp
+                   → hfront hv + C.FlatCorrespondence.slots (sigop-need (FrameSemantics.fs-rooms FS) si) ≤ xrreg s rsp
                    → LocState.halted (floc fs) ≡ false
                    -- plan 0.123 α′ (f1): the block run is the SigOp's own (`arith-sigop-block`)
                    → ∀ (b : ArithBlock) → BlockOf si b
                    → ArithRun s (uncurry (dispatch-arith val-x86-64) (AE.block-payload b) s)
-                              (C.FlatCorrespondence.slots (sigop-need si))
+                              (C.FlatCorrespondence.slots (sigop-need (FrameSemantics.fs-rooms FS) si))
                               (C.FlatCorrespondence.enc-sv hv (AbstractExec.exec-sigop-output {FS} si (floc fs)))
 arith-dispatch-run {hv} prog fs s si r int cc ftq rm h .(mk-block _ NInt e) bo@(is-block {n = NInt} e eA eB eq) =
   frame-run s (required-scratch (normalize e)) (emit-program (compile-abs (normalize e))) _ _
     (block-spills (normalize e))
-    (subst (8 + 8 * required-scratch (normalize e) ≤_) (sym (cong (λ x → (call-words (Once.SigOp.Info.sigop-owner x) + sigop-scratch x) * 8) eq)) (fits-W (required-scratch (normalize e))))
+    (subst (8 + 8 * required-scratch (normalize e) ≤_) (sym (cong (λ x → words-of (FrameSemantics.fs-rooms FS) (owner-need (Once.SigOp.Info.SigOpInfo.name si) (Once.SigOp.Info.sigop-owner x)) * 8) eq)) (fits-W (required-scratch (normalize e))))
     (m+n≤o⇒n≤o (hfront hv) rm)
     (arith-block-value {hv} prog fs s si r int cc ftq rm h _ bo)
 arith-dispatch-run {hv} prog fs s si r int cc ftq rm h .(mk-block _ NFloat e) bo@(is-block {n = NFloat} e eA eB eq) =
   frame-run s (required-scratch e) (emit-program (compile-abs e)) _ _
     (block-spills e)
-    (subst (8 + 8 * required-scratch e ≤_) (sym (cong (λ x → (call-words (Once.SigOp.Info.sigop-owner x) + sigop-scratch x) * 8) eq)) (fits-W (required-scratch e)))
+    (subst (8 + 8 * required-scratch e ≤_) (sym (cong (λ x → words-of (FrameSemantics.fs-rooms FS) (owner-need (Once.SigOp.Info.SigOpInfo.name si) (Once.SigOp.Info.sigop-owner x)) * 8) eq)) (fits-W (required-scratch e)))
     (m+n≤o⇒n≤o (hfront hv) rm)
     (arith-block-value {hv} prog fs s si r int cc ftq rm h _ bo)
 
@@ -839,7 +845,7 @@ private
   arith-block-run : ∀ {hv : HeapView} prog fs s {A B} (si : SigOpInfo A B)
                   → RunLow prog fs
                   → Internal (sem si) → CompiledCorr hv prog fs s → fetch prog (fpc fs) ≡ just (instr-sigop si)
-                  → hfront hv + C.FlatCorrespondence.slots (sigop-need si) ≤ xrreg s rsp
+                  → hfront hv + C.FlatCorrespondence.slots (sigop-need (FrameSemantics.fs-rooms FS) si) ≤ xrreg s rsp
                   → LocState.halted (floc fs) ≡ false
                   → ∀ (b : ArithBlock) → BlockOf si b → ∀ {pl : List XInstr × ℕ} → pl ≡ AE.block-payload b
                   → CompiledCorr hv prog (flat-exec-instr (instr-sigop si) prog fs) (uncurry (dispatch-arith val-x86-64) pl s)
@@ -857,7 +863,7 @@ arith-sigop-run : ∀ {hv : HeapView} (env : RTx.RunTrace.ArithEnv val-x86-64 (R
                 → RunLow prog fs
                 → x86-64-arith-table prog env
                 → Internal (sem si) → CompiledCorr hv prog fs s → fetch prog (fpc fs) ≡ just (instr-sigop si)
-                → hfront hv + C.FlatCorrespondence.slots (sigop-need si) ≤ xrreg s rsp
+                → hfront hv + C.FlatCorrespondence.slots (sigop-need (FrameSemantics.fs-rooms FS) si) ≤ xrreg s rsp
                 → LocState.halted (floc fs) ≡ false
                 → ∀ (pl : List XInstr × ℕ) → env (once-symbol-path (SigOpInfo.name si)) ≡ just pl
                 → CompiledCorr hv prog (flat-exec-instr (instr-sigop si) prog fs) (uncurry (dispatch-arith val-x86-64) pl s)
@@ -869,7 +875,7 @@ arith-sigop-contract : ∀ {hv : HeapView} (env : RTx.RunTrace.ArithEnv val-x86-
                      → RunLow prog fs
                      → x86-64-arith-table prog env
                      → Internal (sem si) → CompiledCorr hv prog fs s → fetch prog (fpc fs) ≡ just (instr-sigop si)
-                     → hfront hv + C.FlatCorrespondence.slots (sigop-need si) ≤ xrreg s rsp
+                     → hfront hv + C.FlatCorrespondence.slots (sigop-need (FrameSemantics.fs-rooms FS) si) ≤ xrreg s rsp
                      → LocState.halted (floc fs) ≡ false
                      → Σ (List XInstr × ℕ) (λ pl → env (once-symbol-path (SigOpInfo.name si)) ≡ just pl
                          × CompiledCorr hv prog (flat-exec-instr (instr-sigop si) prog fs) (uncurry (dispatch-arith val-x86-64) pl s))

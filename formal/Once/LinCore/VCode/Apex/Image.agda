@@ -35,7 +35,7 @@ open import Once.CCC.FrameSemantics using (FrameSemantics; fs-numerics; fs-ffi; 
 open import Once.CCC.Machine.SMCore using (AbstractTrace; instr-load; instr-store; s-word; p-rec; instr-sigop)
 open import Once.CCC.Machine.Flat using (module FlatMachine)
 open import Once.CCC.Codegen.FlatStepLemmas using (module FlatStepsAPI)
-open import Once.CCC.Codegen.RoomChecks using (room-checks)
+open import Once.CCC.Codegen.RoomChecks using (module Rooms)
 open import Once.IR.Semantics.Trace using (module Interp)
 open import Once.Denotation.Program using (IRFun; irProgram)
 open import Once.SigOp.Info using (SigOpInfo)
@@ -88,7 +88,7 @@ module _ {o : CanonicalName} {B : Backend} (A : ArchSim o B) (tbl : List IRFun) 
       -- ★ what the arch layer reads of it
       emitted  : Emitted (shaped budget tail)
       -- ★ every op call, room-checked, names one of the file's blocks
-      named-op : ∀ {X Y} (si : SigOpInfo X Y) → instr-sigop si ∈ room-checks (shaped budget tail) → Named bsV si
+      named-op : ∀ {X Y} (si : SigOpInfo X Y) → instr-sigop si ∈ Rooms.room-checks (FrameSemantics.fs-rooms FS) (shaped budget tail) → Named bsV si
       -- ★ no record word moves (`ExpandSim`)
       no-lrec  : ∀ p w r → fetch (shaped budget tail) p ≡ just (instr-load (s-word (p-rec w)) r) → ⊥
       no-srec  : ∀ p w r → fetch (shaped budget tail) p ≡ just (instr-store r (p-rec w)) → ⊥
@@ -111,19 +111,19 @@ module _ {o : CanonicalName} {B : Backend} (A : ArchSim o B) (tbl : List IRFun) 
   -- ★★ THE FILE: a fact of the default path's file of the record's image is one of the compiler's `--vcode` file
   file-route : (k : ℕ) (L : ApexImageV (imageV k)) (a : Once.CCC.Codegen.AllocExpandClasses.Alloc) (inl : Bool) (ex : List String)
                (Q : Backend.File B → Set)
-             → Q (Once.LinCore.Compile.ImageAndFile.fileOfImage (fs-numerics FS) B a inl (ApexImageV.image L) bsV ex)
-             → Q (Once.LinCore.Compile.ImageAndFile.fileAtᵛ (fs-numerics FS) B a inl BF.tl BF.mpm (imageV k) ex)
+             → Q (Once.LinCore.Compile.ImageAndFile.fileOfImage (fs-numerics FS) (FrameSemantics.fs-rooms FS) B a inl (ApexImageV.image L) bsV ex)
+             → Q (Once.LinCore.Compile.ImageAndFile.fileAtᵛ (fs-numerics FS) (FrameSemantics.fs-rooms FS) B a inl BF.tl BF.mpm (imageV k) ex)
   file-route k L a inl ex Q q =
-    subst Q (sym (Once.LinCore.VCode.Apex.FileWrapper.file-eqᵛ (fs-numerics FS) B a inl BF.tl BF.mpm (imageV k) ex))
-      (subst (λ im → Q (Once.LinCore.Compile.ImageAndFile.fileOfImage (fs-numerics FS) B a inl im bsV ex))
+    subst Q (sym (Once.LinCore.VCode.Apex.FileWrapper.file-eqᵛ (fs-numerics FS) (FrameSemantics.fs-rooms FS) B a inl BF.tl BF.mpm (imageV k) ex))
+      (subst (λ im → Q (Once.LinCore.Compile.ImageAndFile.fileOfImage (fs-numerics FS) (FrameSemantics.fs-rooms FS) B a inl im bsV ex))
              {ApexImageV.image L} {imageV k} (ImgFactsV.image-eq (ApexImageV.facts L)) q)
 
   -- (the externs a function of the image: the compiler's, `image-externs` of the image it writes)
   file-route-ex : (k : ℕ) (L : ApexImageV (imageV k)) (a : Once.CCC.Codegen.AllocExpandClasses.Alloc) (inl : Bool)
                   (ex : AbstractTrace → List String) (Q : Backend.File B → Set)
-                → Q (Once.LinCore.Compile.ImageAndFile.fileOfImage (fs-numerics FS) B a inl (ApexImageV.image L) bsV (ex (ApexImageV.image L)))
-                → Q (Once.LinCore.Compile.ImageAndFile.fileAtᵛ (fs-numerics FS) B a inl BF.tl BF.mpm (imageV k) (ex (imageV k)))
+                → Q (Once.LinCore.Compile.ImageAndFile.fileOfImage (fs-numerics FS) (FrameSemantics.fs-rooms FS) B a inl (ApexImageV.image L) bsV (ex (ApexImageV.image L)))
+                → Q (Once.LinCore.Compile.ImageAndFile.fileAtᵛ (fs-numerics FS) (FrameSemantics.fs-rooms FS) B a inl BF.tl BF.mpm (imageV k) (ex (imageV k)))
   file-route-ex k L a inl ex Q q =
-    subst Q (sym (Once.LinCore.VCode.Apex.FileWrapper.file-eqᵛ (fs-numerics FS) B a inl BF.tl BF.mpm (imageV k) (ex (imageV k))))
-      (subst (λ im → Q (Once.LinCore.Compile.ImageAndFile.fileOfImage (fs-numerics FS) B a inl im bsV (ex im)))
+    subst Q (sym (Once.LinCore.VCode.Apex.FileWrapper.file-eqᵛ (fs-numerics FS) (FrameSemantics.fs-rooms FS) B a inl BF.tl BF.mpm (imageV k) (ex (imageV k))))
+      (subst (λ im → Q (Once.LinCore.Compile.ImageAndFile.fileOfImage (fs-numerics FS) (FrameSemantics.fs-rooms FS) B a inl im bsV (ex im)))
              {ApexImageV.image L} {imageV k} (ImgFactsV.image-eq (ApexImageV.facts L)) q)

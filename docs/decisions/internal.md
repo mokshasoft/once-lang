@@ -281,8 +281,11 @@ decision-log entry updates the rule it changes here, in the same commit.
 - **The environment ending a run is the platform's, not the Spec's**: that the
   environment does not end or block a run at an operation whose answer type is
   inhabited is a named clause of the trusted platform contract. An external
-  callee's stack window is that operation's own, stated by its interpretation
-  (to be implemented; `Spec.ABI` change at merge). (D776 ← D767)
+  callee's stack window is that operation's own: its stub declares its words
+  (`#once stack <name> <words>`), the CLI reads them, the room checks run at
+  `call-words + words`, and the apex is at every declaration of them, over
+  the implementations whose callees keep within them (`Spec.ABI` change at
+  merge; `Spec.Correct` unchanged). (D797 ← D776, D767)
 - **The two-cell heap build is one shared proof** (`curry`, `Ana`). (D190)
 
 ## 7. Proof engineering

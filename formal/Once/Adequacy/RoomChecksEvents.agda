@@ -22,18 +22,19 @@ open import Data.Nat.Base using (ℕ; zero; suc; _+_)
 open import Data.Product.Base using (Σ; _×_; _,_)
 open import Data.Sum.Base using (inj₁; inj₂)
 open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; trans; cong)
-open import Once.CCC.FrameSemantics using (FrameSemantics)
+open import Once.CCC.FrameSemantics using (FrameSemantics; module FrameSemantics)
 open import Once.CCC.Machine.Flat using (module FlatMachine)
 open import Once.CCC.Machine.SMCore using (AbstractInstr; AbstractTrace; instr-room; Room; module LocState)
-open import Once.CCC.Codegen.RoomChecksFacts using (φ; module RoomFacts)
-open import Once.CCC.Codegen.RoomChecksSim using (module RoomSim)
-open import Once.CCC.Codegen.RoomChecks using (re; rsv-of)
+open import Once.CCC.Codegen.RoomChecks using (re; module Rooms)
 open import Once.CCC.Codegen.RoomReserve using (re-inv)
 import Data.Maybe
 open import Once.Adequacy.FlatEvents using (module FlatEventTrace)
 open import Once.IR.Semantics.Out using (_▹_)
 
 module RoomEvents {FS : FrameSemantics} (t : AbstractTrace) where
+  open Rooms (FrameSemantics.fs-rooms FS) using (rsv-of)
+  open import Once.CCC.Codegen.RoomChecksFacts (FrameSemantics.fs-rooms FS) using (φ; module RoomFacts)
+  open import Once.CCC.Codegen.RoomChecksSim (FrameSemantics.fs-rooms FS) using (module RoomSim)
   open FlatMachine {FS}
   open FlatState using (fpc; floc)
   open RoomFacts {FS} using (fetch-room)

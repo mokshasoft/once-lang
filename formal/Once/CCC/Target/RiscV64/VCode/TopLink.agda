@@ -48,6 +48,8 @@ import Once.CCC.Target.RiscV64.VCode.Instantiation
 import Once.Adequacy.ArchCorrectness.RiscV64.ResourceBounds
 import Once.Adequacy.ArchCorrectness.RiscV64.Sim
 
+import Data.Nat.Base
+import Once.Target.ABI.Window
 module Once.CCC.Target.RiscV64.VCode.TopLink where
 
 import Once.Adequacy.CPU.RiscV64.ABIMachine
@@ -56,21 +58,25 @@ import Once.Adequacy.CPU.Implements
 module At (o : CanonicalName) (tbl₀ : List IRFun) (ι : Interp)
           (callees : Once.Adequacy.CPU.RiscV64.ABIMachine.Callees) (implements : Once.Adequacy.CPU.Implements.Implements ι callees) where
 
+  -- the rooms the image's checks run at (D797: the sim's, `RiscV64.Entry.rooms`)
+  rooms : CanonicalName → Data.Nat.Base.ℕ
+  rooms = Once.Target.ABI.Window.rooms-of riscv64 (Once.Adequacy.CPU.Implements.Implements.needs implements)
+
   -- ★ the arch's register facts, at the simulation's machine and the backend's register SigOps
   rsig : ∀ e (σ : Once.LinCore.Core.Syntax.Sig (fs-numerics (ArchSim.FS (Once.Adequacy.ArchCorrectness.RiscV64.Sim.riscv64-sim o tbl₀ ι callees implements))))
        → Once.LinCore.CoreOpt.Recognise.Table.isOp (fs-numerics (ArchSim.FS (Once.Adequacy.ArchCorrectness.RiscV64.Sim.riscv64-sim o tbl₀ ι callees implements))) e σ ≡ true
        → FrameSemantics.fs-rsig (ArchSim.FS (Once.Adequacy.ArchCorrectness.RiscV64.Sim.riscv64-sim o tbl₀ ι callees implements)) (Once.LinCore.Core.Syntax.Sig.info σ) ≡ true
-  rsig = Once.CCC.Target.RiscV64.VCode.RegisterAdd.rsig-riscv64 ι
+  rsig = Once.CCC.Target.RiscV64.VCode.RegisterAdd.rsig-riscv64 ι rooms
 
   I : Once.LinCore.VCode.Emit.RegisterResidue.Inst (fs-numerics (ArchSim.FS (Once.Adequacy.ArchCorrectness.RiscV64.Sim.riscv64-sim o tbl₀ ι callees implements)))
         {ArchSim.FS (Once.Adequacy.ArchCorrectness.RiscV64.Sim.riscv64-sim o tbl₀ ι callees implements)} (Backend.reg-ops Once.Target.RiscV64.Backend.backend)
-  I = Once.CCC.Target.RiscV64.VCode.Instantiation.inst-riscv64 ι
+  I = Once.CCC.Target.RiscV64.VCode.Instantiation.inst-riscv64 ι rooms
 
   kg : arch-gp riscv64 ≤ FrameSemantics.fs-gp (ArchSim.FS (Once.Adequacy.ArchCorrectness.RiscV64.Sim.riscv64-sim o tbl₀ ι callees implements))
-  kg = Once.CCC.Target.RiscV64.VCode.Instantiation.kg-riscv64 ι
+  kg = Once.CCC.Target.RiscV64.VCode.Instantiation.kg-riscv64 ι rooms
 
   -- ★ the simulation's start is `VFlat`'s, at the sim's entry
   start≡ : ArchSim.start (Once.Adequacy.ArchCorrectness.RiscV64.Sim.riscv64-sim o tbl₀ ι callees implements)
-         ≡ start-at (rv64-frame-semantics ι) (ArchSim.entry-frame (Once.Adequacy.ArchCorrectness.RiscV64.Sim.riscv64-sim o tbl₀ ι callees implements))
+         ≡ start-at (rv64-frame-semantics ι rooms) (ArchSim.entry-frame (Once.Adequacy.ArchCorrectness.RiscV64.Sim.riscv64-sim o tbl₀ ι callees implements))
                     (ArchSim.entry-regs (Once.Adequacy.ArchCorrectness.RiscV64.Sim.riscv64-sim o tbl₀ ι callees implements))
   start≡ = refl

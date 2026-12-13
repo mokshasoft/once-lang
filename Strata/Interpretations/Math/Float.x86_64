@@ -110,6 +110,7 @@ fneg:
 # ----------------------------------------------------------------------
 # Input: rdi = x
 # Output: rax = |x| (sign bit cleared)
+#once stack fabs 0
 .global fabs
 .type fabs, @function
 fabs:
@@ -127,6 +128,7 @@ fabs:
 # ----------------------------------------------------------------------
 # Input: rdi = x
 # Output: rax = sqrt x
+#once stack fsqrt 0
 .global fsqrt
 .type fsqrt, @function
 fsqrt:
@@ -258,6 +260,7 @@ intToFloat:
 # ----------------------------------------------------------------------
 # Input: rdi = x (Float)
 # Output: rax = trunc x (Int)
+#once stack floatToInt 0
 .global floatToInt
 .type floatToInt, @function
 floatToInt:
@@ -275,6 +278,7 @@ floatToInt:
 # ----------------------------------------------------------------------
 # Input: Unit (absent, not read)
 # Output: rax = pi
+#once stack pi 0
 .global pi
 .type pi, @function
 pi:
@@ -298,6 +302,7 @@ pi:
 # ----------------------------------------------------------------------
 # Input: rdi = &[fst][snd]
 # Output: rax = minsd fst snd
+#once stack fmin 0
 .global fmin
 .type fmin, @function
 fmin:
@@ -312,6 +317,7 @@ fmin:
 # ----------------------------------------------------------------------
 # Input: rdi = &[fst][snd]
 # Output: rax = maxsd fst snd
+#once stack fmax 0
 .global fmax
 .type fmax, @function
 fmax:

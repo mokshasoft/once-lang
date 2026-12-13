@@ -21,6 +21,9 @@ open import Once.IR.Semantics.Trace using (Interp)
 
 import Once.Adequacy.CPU.X86-64.ABIMachine
 import Once.Adequacy.CPU.Implements
+import Data.Nat.Base
+import Once.Target.Arch
+import Once.Target.ABI.Window
 module Once.Adequacy.ArchCorrectness.X86-64.Entry
   (o : CanonicalName) (ι : Interp)
   (callees : Once.Adequacy.CPU.X86-64.ABIMachine.Callees) (implements : Once.Adequacy.CPU.Implements.Implements ι callees) where
@@ -55,8 +58,12 @@ open Regions using (InStack)
 open import Once.CCC.Target.X86-64.FrameInstantiation using (X86Frame)
 import Once.CCC.Target.X86-64.FrameInstantiation
 
+-- the rooms the image's checks run at: the callees' declared words (D797)
+rooms : CanonicalName → Data.Nat.Base.ℕ
+rooms = Once.Target.ABI.Window.rooms-of Once.Target.Arch.x86-64 (Once.Adequacy.CPU.Implements.Implements.needs implements)
+
 x86-64-frame-semantics : FrameSemantics
-x86-64-frame-semantics = Once.CCC.Target.X86-64.FrameInstantiation.x86-64-frame-semantics ι
+x86-64-frame-semantics = Once.CCC.Target.X86-64.FrameInstantiation.x86-64-frame-semantics ι rooms
 
 postulate
   host : HostContract InStack (Convention.sp-align-words sysv-x86-64 * Convention.word-bytes sysv-x86-64) X.stack-top
@@ -95,8 +102,8 @@ open FlatMachine {x86-64-frame-semantics} using (mkFlat)
 
 open import Once.Adequacy.ArchCorrectness.X86-64.ConcFlatSim o
   x86-64-frame-semantics refl refl refl refl (λ si → refl)
-  (RB.frame-range o ι) (RB.in-stack o ι) refl refl
-  (RB.tag-fits o ι) (RB.lit-fits o ι) (RB.float-fits o ι) callees implements
+  (RB.frame-range o ι rooms) (RB.in-stack o ι rooms) refl refl
+  (RB.tag-fits o ι rooms) (RB.lit-fits o ι rooms) (RB.float-fits o ι rooms) callees implements refl
   using (module RunContext′; module FlatSimulation)
 open FlatSimulation.C using ()
 open FlatSimulation.C.FlatCorrespondence using (HeapView)

@@ -22,6 +22,9 @@ import Once.Spec.ABI.Conform as Conform
 import Once.Spec.Observation as Obs
 open import Once.Adequacy.SpecInterp using (toInterp)
 
+open import Data.Nat.Base using (ℕ; _+_; _≤_)
+open import Once.Spec.Name using (CanonicalName)
+
 module Once.Adequacy.ArchCorrectness.FlatCore.ExternalEvent
   (FS : FrameSemantics) {Reg : Set} (M : Machine Reg) (κ : Convention Reg) (tn : TargetNum)
   (num-eq : fs-numerics FS ≡ tn)
@@ -29,6 +32,8 @@ module Once.Adequacy.ArchCorrectness.FlatCore.ExternalEvent
   (uniq : Unique (map (λ d → showCanonical (Decl.name d)) Sg)) (words : All (λ d → WordName (Decl.name d)) Sg)
   (at-meaning : FrameSemantics.fs-interp FS ≡ toInterp tn Sg wf J)
   (cs : Conform.Callees Sg M κ tn) (conforms : Conform.Conforms Sg M κ tn J cs)
+  (needs : CanonicalName → ℕ) (within : Conform.Within Sg M κ tn cs needs)
+  (reserved : ∀ n → Convention.call-words κ + needs n ≤ FrameSemantics.fs-rooms FS n)
   where
 
 open import Data.Bool.Base using (true)
@@ -55,7 +60,7 @@ open import Once.Target.SymbolInjective using (once-symbol-path-injective)
 open import Once.Type.Core using (isVoid?; isUnit?)
 open import Once.Adequacy.CPU.Callees using (implCallees)
 open import Once.Adequacy.CPU.Observed M κ using (ty; argument; call-of; decl-events; observe; named; observed)
-open import Once.Adequacy.ArchCorrectness.FlatCore.ExternalDeclared FS M κ tn num-eq Sg wf J uniq words at-meaning cs conforms
+open import Once.Adequacy.ArchCorrectness.FlatCore.ExternalDeclared FS M κ tn num-eq Sg wf J uniq words at-meaning cs conforms needs within reserved
   using (Declared; d-constant; d-value; d-operation)
 open LocState using (regs)
 open AbstractExec {FS} using (decode-at; arg-words; sigop-events; events-at-arg)

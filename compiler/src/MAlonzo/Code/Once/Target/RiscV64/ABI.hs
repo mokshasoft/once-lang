@@ -238,4 +238,4 @@ d_lp64'45'riscv64_86
                                                 (coe C_s11_64)
                                                 (coe
                                                    MAlonzo.Code.Agda.Builtin.List.C_'91''93'_16)))))))))))))))
-      (coe (64 :: Integer)) (coe (2 :: Integer))
+      (coe (0 :: Integer)) (coe (2 :: Integer))

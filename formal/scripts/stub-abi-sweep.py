@@ -11,10 +11,14 @@ sweep checks, for every file of every arch, what can be read off the code:
 
   assemble   every file assembles with the plain assembler `CLI.hs` runs
              (x86_64 `as --64`, x86_32 `as --32`, riscv64 `riscv64-…-as`);
-  window     the deepest the stack goes below the pre-call stack pointer,
-             return address and helpers included (a walk of the control-flow
-             graph, calls charged with the callee's depth), is within the
-             convention's 64 words (D5);
+  stack      the deepest the stack goes below the pre-call stack pointer,
+             helpers included (a walk of the control-flow graph, calls charged
+             with the callee's depth), less what the call itself writes (the
+             convention's `call-words`: x86's return address), is within the
+             stub's declared words: a line `#once stack <name> <words>` in its
+             file (plan 0.111 W3, D797; the CLI reads it, the room checks run
+             at it). `--write-stack` writes the measured words where a line is
+             missing or below them (never lowering one);
   preserved  every callee-saved register the code writes is saved to and
              restored from the stack (x86_64 rbx rbp r12-r15; x86_32 ebx esi
              edi ebp; riscv64 s0-s11), and riscv64's gp and tp, which the CPU
@@ -26,7 +30,7 @@ Reported, not gated (no static check decides it): the stores whose base is not
 the stack pointer (a block answer's `dst`, a heap stub's own memory, a Host's
 state), for review against "no Owned memory outside the windows" (design §2.6).
 
-Usage: formal/scripts/stub-abi-sweep.py [--arch A ...] [--verbose]
+Usage: formal/scripts/stub-abi-sweep.py [--arch A ...] [--verbose] [--write-stack]
 Exit 0 iff every gated check holds on every arch.
 """
 
@@ -38,7 +42,7 @@ import tempfile
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..'))
 STRATA = os.path.join(ROOT, 'Strata')
-WINDOW_WORDS = 64   # CCC.Codegen.StackDepth.callee-window-words = each convention's stack-words
+STACK_LINE = re.compile(r'^\s*#once\s+stack\s+([A-Za-z_][A-Za-z0-9_]*)\s+(\d+)\s*$')
 
 ARCHS = {
     'x86_64': dict(
@@ -536,7 +540,48 @@ def signatures(once_file):
     return names
 
 
-def sweep(arch, tmp, verbose):
+def stack_lines(src):
+    """the file's declared words, by name (`#once stack <name> <words>`)"""
+    out = {}
+    for line in open(src):
+        m = STACK_LINE.match(line)
+        if m:
+            out.setdefault(m.group(1), int(m.group(2)))
+    return out
+
+
+def write_stack(src, name, words):
+    """set the name's line to `words`: replace a lower one, else insert it above the stub
+    (before its `.global`/`.globl`, else its label)"""
+    lines = open(src).read().split('\n')
+    for i, line in enumerate(lines):
+        m = STACK_LINE.match(line)
+        if m and m.group(1) == name:
+            lines[i] = '#once stack %s %d' % (name, words)
+            open(src, 'w').write('\n'.join(lines))
+            return
+    at = None
+    for i, line in enumerate(lines):
+        if re.match(r'^\s*\.glob(a)?l\s+%s\s*$' % re.escape(name), line):
+            at = i
+            break
+    if at is None:
+        for i, line in enumerate(lines):
+            if re.match(r'^%s:' % re.escape(name), line):
+                at = i
+                break
+    if at is None:   # a macro's invocation defines it (the seL4 stubs' `SEL4_INVOCATION name, …`)
+        for i, line in enumerate(lines):
+            if not line.lstrip().startswith('#') and re.search(r'(?<![\w.])%s(?![\w])' % re.escape(name), line):
+                at = i
+                break
+    if at is None:
+        raise SystemExit('write-stack: no label for %s in %s' % (name, src))
+    lines.insert(at, '#once stack %s %d' % (name, words))
+    open(src, 'w').write('\n'.join(lines))
+
+
+def sweep(arch, tmp, verbose, write=False):
     files = []
     for sub in ('Interpretations', 'Hosts'):
         d = os.path.join(STRATA, sub)
@@ -560,6 +605,7 @@ def sweep(arch, tmp, verbose):
         if '/Interpretations/' not in o.src:
             continue
         sigs = signatures(o.src.rsplit('.', 1)[0] + '.once')
+        declared = stack_lines(o.src)
         for name in sorted(sigs):
             if name not in world.where:
                 rows.append((os.path.relpath(o.src, ROOT), name, 'absent', '', '', ''))
@@ -573,8 +619,16 @@ def sweep(arch, tmp, verbose):
                 print('  note: %s %s not bounded: %s' % (arch, name, KNOWN[(arch, name)]))
             elif d is None:
                 fails.append('window %s %s: depth not determined' % (arch, name))
-            elif d > WINDOW_WORDS:
-                fails.append('window %s %s: %d words > %d' % (arch, name, d, WINDOW_WORDS))
+            elif world.where[name][0] is o:
+                need = d - world.cfg['ret_words']
+                if declared.get(name, -1) < need:
+                    if write:
+                        write_stack(o.src, name, need)
+                        print('  wrote: %s #once stack %s %d' % (os.path.relpath(o.src, ROOT), name, need))
+                    elif name not in declared:
+                        fails.append('stack %s %s: no `#once stack` line in %s (measured %d)' % (arch, name, os.path.relpath(o.src, ROOT), need))
+                    else:
+                        fails.append('stack %s %s: declares %d words, measured %d' % (arch, name, declared[name], need))
             if bad:
                 fails.append('preserved %s %s: writes %s without save/restore' % (arch, name, ','.join(bad)))
             if rd:
@@ -590,11 +644,11 @@ def sweep(arch, tmp, verbose):
                     print('  note: host %s %s writes %s (entry/runtime code, not a callee)' % (arch, name, ','.join(bad)))
     print('== %s: %d files assembled, %d signature stubs' % (arch, len(objs), sum(1 for r in rows if r[2] != 'absent')))
     for f, n, d, bad, rd, st in rows:
-        if verbose or d is None or d == 'absent' or (isinstance(d, int) and d > WINDOW_WORDS) or bad or rd:
+        if verbose or d is None or d == 'absent' or bad or rd:
             print('  %-44s %-22s depth=%s preserved-bad=%s reads=%s stores=%s'
                   % (f, n, d, bad or '-', rd or '-', ('%d' % len(st)) if isinstance(st, list) else st))
     deep = max((r[2] for r in rows if isinstance(r[2], int)), default=0)
-    print('  deepest stub: %d words (window %d)' % (deep, WINDOW_WORDS))
+    print('  deepest stub: %d words below the pre-call stack pointer' % deep)
     absent = [r[1] for r in rows if r[2] == 'absent']
     if absent:
         print('  declared without assembly on %s (link fails if used): %s' % (arch, ' '.join(absent)))
@@ -604,6 +658,7 @@ def sweep(arch, tmp, verbose):
 def main():
     archs = []
     verbose = False
+    write = False
     args = sys.argv[1:]
     while args:
         a = args.pop(0)
@@ -611,6 +666,8 @@ def main():
             archs.append(args.pop(0))
         elif a == '--verbose':
             verbose = True
+        elif a == '--write-stack':
+            write = True
         else:
             print(__doc__)
             return 2
@@ -618,7 +675,7 @@ def main():
     fails = []
     with tempfile.TemporaryDirectory(prefix='stub-abi-sweep-') as tmp:
         for arch in archs:
-            fails += sweep(arch, tmp, verbose)
+            fails += sweep(arch, tmp, verbose, write)
     for f in fails:
         print('FAIL ' + f)
     print('stub-abi-sweep: %s' % ('OK' if not fails else '%d failure(s)' % len(fails)))

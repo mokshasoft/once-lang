@@ -79,6 +79,8 @@ import Once.IR
 import Once.IRTy
 import Once.LinCore.Bridge.Program.Build
 import Once.LinCore.Compile.ImageAndFile
+open import Once.Target.ABI.Window using (rooms-of)
+open import Once.Spec.Name using (CanonicalName)
 import Once.LinCore.Bridge.Program.Linked
 import Once.LinCore.Inline.Bridged
 open import Once.Adequacy.VCodeCorrect.Glue using (BridgedAt; FileTrᵛ; FileWfᵛ; ArchTr; ArchWf)
@@ -99,18 +101,19 @@ import Once.LinCore.VCode.Arm.Monoid.ForwardFold
 -- gates, then `coreAfterᵛ`), every allocator mode and size/speed setting.
 ------------------------------------------------------------------------
 
-VCodeTr : (arch : Arch) → Interp → CalleesOf arch → Set
-VCodeTr arch ι cs =
+VCodeTr : (arch : Arch) → Interp → CalleesOf arch → (CanonicalName → ℕ) → Set
+VCodeTr arch ι cs needs =
+  -- (plan 0.111 W3, D797: the room checks at the callees' declared words `needs`)
   -- (plan 0.111 S3c, D769: at an implementation's callees `cs`)
   ∀ (doOpt all : Bool) (a : Alloc) (inl : Bool) (m : Resolved) (F : FileOf arch)
-  → coreAfterᵛ arch a inl all m (checkModule Heap doOpt arch m) ≡ inj₂ F
+  → coreAfterᵛ arch needs a inl all m (checkModule Heap doOpt arch m) ≡ inj₂ F
   → ∀ (ir : Once.IR.IR Once.IRTy.Unit Once.IRTy.Unit) → moduleToIR m ≡ just ir → moduleSig m ≡ Interp.sig ι
   → run-file arch ι cs F ⊑ᵗ⟨ _≡_ ⟩ ⟦ just (irProgram (moduleTable m) ir) ⟧IRᵗ (arch-numerics arch) ι
 
-VCodeWf : Arch → Interp → Set
-VCodeWf arch ι =
+VCodeWf : Arch → Interp → (CanonicalName → ℕ) → Set
+VCodeWf arch ι needs =
   ∀ (doOpt all : Bool) (a : Alloc) (inl : Bool) (m : Resolved) (F : FileOf arch)
-  → coreAfterᵛ arch a inl all m (checkModule Heap doOpt arch m) ≡ inj₂ F
+  → coreAfterᵛ arch needs a inl all m (checkModule Heap doOpt arch m) ≡ inj₂ F
   → moduleSig m ≡ Interp.sig ι → AsmWF-of arch F
 
 ------------------------------------------------------------------------
@@ -120,21 +123,30 @@ VCodeWf arch ι =
 -- only ever compared in one spelling, D700.)
 ------------------------------------------------------------------------
 
-module AtSim {B : Backend} (A : ArchSim entry-owner B) (k : ℕ) (a : Alloc) (inl all : Bool) where
+-- (at rooms `rooms`, the driver's, which are the arch machine's: `rooms-eq`)
+module AtSim {B : Backend} (A : ArchSim entry-owner B) (rooms : CanonicalName → ℕ) (rooms-eq : FrameSemantics.fs-rooms (ArchSim.FS A) ≡ rooms)
+             (k : ℕ) (a : Alloc) (inl all : Bool) where
 
   -- the arch's file at a bridge and an order of sources (the bridge's main), and its assembler's check
-  FileAt : ∀ {tbl ir} → BridgedAt A tbl ir → List CompiledSrc → Set
-  FileAt {tbl} {ir} bf tl =
-    ArchSim.run-file A (Once.LinCore.Compile.ImageAndFile.fileAtᵛ (fs-numerics (ArchSim.FS A)) B a inl tl (Once.LinCore.Bridge.Program.Build.Bridged.mpm bf)
+  -- (at rooms `r`: the arch's theorem is at its machine's, the driver's at `rooms`)
+  FileAtR : (CanonicalName → ℕ) → ∀ {tbl ir} → BridgedAt A tbl ir → List CompiledSrc → Set
+  FileAtR r {tbl} {ir} bf tl =
+    ArchSim.run-file A (Once.LinCore.Compile.ImageAndFile.fileAtᵛ (fs-numerics (ArchSim.FS A)) r B a inl tl (Once.LinCore.Bridge.Program.Build.Bridged.mpm bf)
                           (Once.LinCore.Compile.ImageAndFile.imageAtV (fs-numerics (ArchSim.FS A)) (Backend.reg-ops B) k tl (Once.LinCore.Bridge.Program.Build.Bridged.mpm bf))
                           (image-externs (Once.LinCore.Compile.ImageAndFile.imageAtV (fs-numerics (ArchSim.FS A)) (Backend.reg-ops B) k tl (Once.LinCore.Bridge.Program.Build.Bridged.mpm bf))))
     ⊑ᵗ⟨ _≡_ ⟩ ⟦ just (irProgram tbl ir) ⟧IRᵗ (fs-numerics (ArchSim.FS A)) (FrameSemantics.fs-interp (ArchSim.FS A))
 
-  WfAt : ∀ {tbl ir} → BridgedAt A tbl ir → List CompiledSrc → Set
-  WfAt bf tl =
-    Backend.AsmWF B (Once.LinCore.Compile.ImageAndFile.fileAtᵛ (fs-numerics (ArchSim.FS A)) B a inl tl (Once.LinCore.Bridge.Program.Build.Bridged.mpm bf)
+  FileAt : ∀ {tbl ir} → BridgedAt A tbl ir → List CompiledSrc → Set
+  FileAt = FileAtR rooms
+
+  WfAtR : (CanonicalName → ℕ) → ∀ {tbl ir} → BridgedAt A tbl ir → List CompiledSrc → Set
+  WfAtR r bf tl =
+    Backend.AsmWF B (Once.LinCore.Compile.ImageAndFile.fileAtᵛ (fs-numerics (ArchSim.FS A)) r B a inl tl (Once.LinCore.Bridge.Program.Build.Bridged.mpm bf)
                        (Once.LinCore.Compile.ImageAndFile.imageAtV (fs-numerics (ArchSim.FS A)) (Backend.reg-ops B) k tl (Once.LinCore.Bridge.Program.Build.Bridged.mpm bf))
                        (image-externs (Once.LinCore.Compile.ImageAndFile.imageAtV (fs-numerics (ArchSim.FS A)) (Backend.reg-ops B) k tl (Once.LinCore.Bridge.Program.Build.Bridged.mpm bf))))
+
+  WfAt : ∀ {tbl ir} → BridgedAt A tbl ir → List CompiledSrc → Set
+  WfAt = WfAtR rooms
 
   -- (moved along an equal order, its ends given: never inferred by comparing two images, D700)
   moveAt : ∀ {tbl ir} (bf : BridgedAt A tbl ir) {u v : List CompiledSrc} → u ≡ v → FileAt bf u → FileAt bf v
@@ -148,27 +160,29 @@ module AtSim {B : Backend} (A : ArchSim entry-owner B) (k : ℕ) (a : Alloc) (in
   via : ∀ {tbl ir} (bf : BridgedAt A tbl ir) (srcs : List CompiledSrc)
       → Once.LinCore.Bridge.Program.Build.Bridged.tl bf ≡ Once.LinCore.Bridge.Program.Build.srcOrder (fs-numerics (ArchSim.FS A)) (inlineDefs all srcs) []
       → FileTrᵛ A tbl ir bf k
-      → ArchSim.run-file A (fileOfᵛ B a inl (fs-numerics (ArchSim.FS A)) k (inlineDefs all srcs) (Once.LinCore.Bridge.Program.Build.Bridged.mpm bf))
+      → ArchSim.run-file A (fileOfᵛ rooms B a inl (fs-numerics (ArchSim.FS A)) k (inlineDefs all srcs) (Once.LinCore.Bridge.Program.Build.Bridged.mpm bf))
         ⊑ᵗ⟨ _≡_ ⟩ ⟦ just (irProgram tbl ir) ⟧IRᵗ (fs-numerics (ArchSim.FS A)) (FrameSemantics.fs-interp (ArchSim.FS A))
   via bf srcs e t =
     moveAt bf {u = Once.LinCore.Bridge.Program.Build.Bridged.tl bf} {v = Once.LinCore.Bridge.Program.Build.srcOrder (fs-numerics (ArchSim.FS A)) (inlineDefs all srcs) []} e
-      (t a inl (image-externs (Once.LinCore.Compile.ImageAndFile.imageAtV (fs-numerics (ArchSim.FS A)) (Backend.reg-ops B) k (Once.LinCore.Bridge.Program.Build.Bridged.tl bf) (Once.LinCore.Bridge.Program.Build.Bridged.mpm bf))))
+      (subst (λ r → FileAtR r bf (Once.LinCore.Bridge.Program.Build.Bridged.tl bf)) rooms-eq
+        (t a inl (image-externs (Once.LinCore.Compile.ImageAndFile.imageAtV (fs-numerics (ArchSim.FS A)) (Backend.reg-ops B) k (Once.LinCore.Bridge.Program.Build.Bridged.tl bf) (Once.LinCore.Bridge.Program.Build.Bridged.mpm bf)))))
 
   -- …and so is its assembler's check
   viaW : ∀ {tbl ir} (bf : BridgedAt A tbl ir) (srcs : List CompiledSrc)
        → Once.LinCore.Bridge.Program.Build.Bridged.tl bf ≡ Once.LinCore.Bridge.Program.Build.srcOrder (fs-numerics (ArchSim.FS A)) (inlineDefs all srcs) []
        → FileWfᵛ A tbl ir bf k
-       → Backend.AsmWF B (fileOfᵛ B a inl (fs-numerics (ArchSim.FS A)) k (inlineDefs all srcs) (Once.LinCore.Bridge.Program.Build.Bridged.mpm bf))
+       → Backend.AsmWF B (fileOfᵛ rooms B a inl (fs-numerics (ArchSim.FS A)) k (inlineDefs all srcs) (Once.LinCore.Bridge.Program.Build.Bridged.mpm bf))
   viaW bf srcs e w =
-    moveWfAt bf {u = Once.LinCore.Bridge.Program.Build.Bridged.tl bf} {v = Once.LinCore.Bridge.Program.Build.srcOrder (fs-numerics (ArchSim.FS A)) (inlineDefs all srcs) []} e (w a inl)
+    moveWfAt bf {u = Once.LinCore.Bridge.Program.Build.Bridged.tl bf} {v = Once.LinCore.Bridge.Program.Build.srcOrder (fs-numerics (ArchSim.FS A)) (inlineDefs all srcs) []} e
+      (subst (λ r → WfAtR r bf (Once.LinCore.Bridge.Program.Build.Bridged.tl bf)) rooms-eq (w a inl))
 
   -- the driver's file of sources at a main, against master's meaning of a program
   FileTrS : Resolved → Once.IR.IR Once.IRTy.Unit Once.IRTy.Unit → List CompiledSrc → (T : Type) → T <: EffUU → Set
-  FileTrS m ir s T pm = ArchSim.run-file A (fileOfᵛ B a inl (fs-numerics (ArchSim.FS A)) k (inlineDefs all s) pm)
+  FileTrS m ir s T pm = ArchSim.run-file A (fileOfᵛ rooms B a inl (fs-numerics (ArchSim.FS A)) k (inlineDefs all s) pm)
                         ⊑ᵗ⟨ _≡_ ⟩ ⟦ just (irProgram (moduleTable m) ir) ⟧IRᵗ (fs-numerics (ArchSim.FS A)) (FrameSemantics.fs-interp (ArchSim.FS A))
 
   FileWfS : List CompiledSrc → (T : Type) → T <: EffUU → Set
-  FileWfS s T pm = Backend.AsmWF B (fileOfᵛ B a inl (fs-numerics (ArchSim.FS A)) k (inlineDefs all s) pm)
+  FileWfS s T pm = Backend.AsmWF B (fileOfᵛ rooms B a inl (fs-numerics (ArchSim.FS A)) k (inlineDefs all s) pm)
 
   moveT : ∀ {m ir s s′} → s ≡ s′ → ∀ {T T′} {pm : T <: EffUU} {pm′ : T′ <: EffUU} → _≡_ {A = Σ Type (λ U → U <: EffUU)} (T , pm) (T′ , pm′)
         → FileTrS m ir s T pm → FileTrS m ir s′ T′ pm′
@@ -228,50 +242,51 @@ module AtSim {B : Backend} (A : ArchSim entry-owner B) (k : ℕ) (a : Alloc) (in
 -- 5. ★★ THE `--vcode` FILE ON ANY ARCH, over its simulation and theorem (`VCodeCorrect.Glue`)
 ------------------------------------------------------------------------
 
-module _ {arch : Arch} {ι : Interp} {cs : CalleesOf arch}
+module _ {arch : Arch} {ι : Interp} {cs : CalleesOf arch} {needs : CanonicalName → ℕ}
          -- the arch's simulation at a table, its numerics, world, run of a file and assembler's check the arch's
          (A   : List IRFun → ArchSim entry-owner (backend arch))
          (num : ∀ tbl → fs-numerics (ArchSim.FS (A tbl)) ≡ arch-numerics arch)
          (int : ∀ tbl → FrameSemantics.fs-interp (ArchSim.FS (A tbl)) ≡ ι)
+         (rms : ∀ tbl → FrameSemantics.fs-rooms (ArchSim.FS (A tbl)) ≡ rooms-of arch needs)
          (run : ∀ tbl F → ArchSim.run-file (A tbl) F ≡ run-file arch ι cs (toFileOf arch F))
          (wf  : ∀ F → Backend.AsmWF (backend arch) F → AsmWF-of arch (toFileOf arch F))
          -- …and its first cata's theorem (`VCodeCorrect.<arch>.File.At`)
          (tr  : ∀ tbl₀ → ArchTr arch (A tbl₀))
          (fwf : ∀ tbl₀ → ArchWf arch (A tbl₀)) where
 
-  vcode-tr : VCodeTr arch ι cs
+  vcode-tr : VCodeTr arch ι cs needs
   vcode-tr doOpt all a inl m F e ir mi ls =
     subst (λ H → run-file arch ι cs H ⊑ᵗ⟨ _≡_ ⟩ ⟦ just (irProgram (moduleTable m) ir) ⟧IRᵗ (arch-numerics arch) ι)
-          (sym (ProgV.core-is arch a inl all m ir mi doOpt F e))
+          (sym (ProgV.core-is arch needs a inl all m ir mi doOpt F e))
       (subst (λ R → R ⊑ᵗ⟨ _≡_ ⟩ ⟦ just (irProgram (moduleTable m) ir) ⟧IRᵗ (arch-numerics arch) ι) (run (moduleTable m) _)
         (subst₂ (λ fmt ι′ → ArchSim.run-file (A (moduleTable m))
-                               (fileOfᵛ (backend arch) a inl fmt (arch-gp arch) (inlineDefs all (ProgV.EPm.srcs arch a inl all m ir mi)) (ProgV.EPm.mpm arch a inl all m ir mi))
+                               (fileOfᵛ (rooms-of arch needs) (backend arch) a inl fmt (arch-gp arch) (inlineDefs all (ProgV.EPm.srcs arch needs a inl all m ir mi)) (ProgV.EPm.mpm arch needs a inl all m ir mi))
                              ⊑ᵗ⟨ _≡_ ⟩ ⟦ just (irProgram (moduleTable m) ir) ⟧IRᵗ fmt ι′)
                 (num (moduleTable m)) (int (moduleTable m))
-                (AtSim.Program.file★ (A (moduleTable m)) (arch-gp arch) a inl all m ir mi ls′
-                   (tr (moduleTable m) _ ir (AtSim.Program.bf (A (moduleTable m)) (arch-gp arch) a inl all m ir mi ls′))
-                   (ProgV.EPm.srcs arch a inl all m ir mi) (ProgV.EPm.src-eq arch a inl all m ir mi)
-                   (ProgV.EPm.mpm arch a inl all m ir mi) (ProgV.EPm.main-eq arch a inl all m ir mi))))
+                (AtSim.Program.file★ (A (moduleTable m)) (rooms-of arch needs) (rms (moduleTable m)) (arch-gp arch) a inl all m ir mi ls′
+                   (tr (moduleTable m) _ ir (AtSim.Program.bf (A (moduleTable m)) (rooms-of arch needs) (rms (moduleTable m)) (arch-gp arch) a inl all m ir mi ls′))
+                   (ProgV.EPm.srcs arch needs a inl all m ir mi) (ProgV.EPm.src-eq arch needs a inl all m ir mi)
+                   (ProgV.EPm.mpm arch needs a inl all m ir mi) (ProgV.EPm.main-eq arch needs a inl all m ir mi))))
     where
       ls′ : moduleSig m ≡ Interp.sig (FrameSemantics.fs-interp (ArchSim.FS (A (moduleTable m))))
       ls′ = trans ls (cong Interp.sig (sym (int (moduleTable m))))
 
-  vcode-wf : VCodeWf arch ι
+  vcode-wf : VCodeWf arch ι needs
   vcode-wf doOpt all a inl m F e ls = by (moduleToIR m) refl
     where
       ls′ : moduleSig m ≡ Interp.sig (FrameSemantics.fs-interp (ArchSim.FS (A (moduleTable m))))
       ls′ = trans ls (cong Interp.sig (sym (int (moduleTable m))))
       by : ∀ mir → moduleToIR m ≡ mir → AsmWF-of arch F
       by nothing mi =
-        let (c , x) = gatedᵛ arch doOpt all a inl m e
-        in subst (AsmWF-of arch) (inj₂-injective (trans (sym (trans (cong (coreAfterᵛ arch a inl all m) x) (libᵛ arch a inl all m mi c))) e))
+        let (c , x) = gatedᵛ arch needs doOpt all a inl m e
+        in subst (AsmWF-of arch) (inj₂-injective (trans (sym (trans (cong (coreAfterᵛ arch needs a inl all m) x) (libᵛ arch needs a inl all m mi c))) e))
                  (wf _ (ArchSim.empty-wf (A (moduleTable m))))
       by (just ir) mi =
-        subst (AsmWF-of arch) (sym (ProgV.core-is arch a inl all m ir mi doOpt F e))
+        subst (AsmWF-of arch) (sym (ProgV.core-is arch needs a inl all m ir mi doOpt F e))
           (wf _ (subst (λ fmt → Backend.AsmWF (backend arch)
-                                  (fileOfᵛ (backend arch) a inl fmt (arch-gp arch) (inlineDefs all (ProgV.EPm.srcs arch a inl all m ir mi)) (ProgV.EPm.mpm arch a inl all m ir mi)))
+                                  (fileOfᵛ (rooms-of arch needs) (backend arch) a inl fmt (arch-gp arch) (inlineDefs all (ProgV.EPm.srcs arch needs a inl all m ir mi)) (ProgV.EPm.mpm arch needs a inl all m ir mi)))
                        (num (moduleTable m))
-                       (AtSim.Program.wf★ (A (moduleTable m)) (arch-gp arch) a inl all m ir mi ls′
-                          (fwf (moduleTable m) _ ir (AtSim.Program.bf (A (moduleTable m)) (arch-gp arch) a inl all m ir mi ls′))
-                          (ProgV.EPm.srcs arch a inl all m ir mi) (ProgV.EPm.src-eq arch a inl all m ir mi)
-                          (ProgV.EPm.mpm arch a inl all m ir mi) (ProgV.EPm.main-eq arch a inl all m ir mi))))
+                       (AtSim.Program.wf★ (A (moduleTable m)) (rooms-of arch needs) (rms (moduleTable m)) (arch-gp arch) a inl all m ir mi ls′
+                          (fwf (moduleTable m) _ ir (AtSim.Program.bf (A (moduleTable m)) (rooms-of arch needs) (rms (moduleTable m)) (arch-gp arch) a inl all m ir mi ls′))
+                          (ProgV.EPm.srcs arch needs a inl all m ir mi) (ProgV.EPm.src-eq arch needs a inl all m ir mi)
+                          (ProgV.EPm.mpm arch needs a inl all m ir mi) (ProgV.EPm.main-eq arch needs a inl all m ir mi))))

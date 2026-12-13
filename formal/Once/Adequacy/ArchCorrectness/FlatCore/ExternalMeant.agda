@@ -37,7 +37,9 @@ open S using (BTy; ⟦_⟧ᵇ; NotEmpty; notEmpty?)
 open import Once.Type using (FitsInReg)
 open AbstractExec {FS} using (exec-sigop-output; exec-sigop-halts; sigop-answer)
 open Machine M using (State)
-open Call M κ tn using (F; Asks; Post; Callee)
+open Call M κ tn using (F; Asks; Post; Callee; module Callee)
+open import Data.Nat.Base using (_+_; _≤_)
+open import Once.CCC.FrameSemantics using (module FrameSemantics)
 
 -- at the SigOp `si`, its argument `x`, the CPU at `s₁` reaching the callee `reached`
 record Meant (ls : LocState FS) (s₁ : State) {X} (b : BTy) (si : SigOpInfo X (S.⌜_⌝ {0} b)) (reached : Maybe Callee) (x : ⟦ X ⟧) : Set₁ where
@@ -46,7 +48,9 @@ record Meant (ls : LocState FS) (s₁ : State) {X} (b : BTy) (si : SigOpInfo X (
     meaning : NotEmpty b → ⟦ b ⟧ᵇ
     callee  : Callee
     found   : reached ≡ just callee
-    tracked : Asks (baseOf X (baseA si)) b s₁ (valOf F X (baseA si) x) → Post b s₁ meaning (callee s₁)
+    tracked : Asks (baseOf X (baseA si)) b (Callee.stack callee) s₁ (valOf F X (baseA si) x) → Post b (Callee.stack callee) s₁ meaning (Callee.run callee s₁)
+    -- …within the room the code keeps for it (its name's)
+    fits    : Convention.call-words κ + Callee.stack callee ≤ FrameSemantics.fs-rooms FS (SigOpInfo.name si)
     -- the abstract machine answers that meaning, as the target reads it
     scalar  : ∀ p → notEmpty? b ≡ yes p → (f : FitsInReg (S.⌜_⌝ {0} b)) → exec-sigop-output si ls ≡ SV-Lit f (fromB tn b (readAt tn b (meaning p)))
     answer  : ∀ p → notEmpty? b ≡ yes p → place b ≡ by-ref → sigop-answer si ls ≡ just (fromB tn b (readAt tn b (meaning p)))

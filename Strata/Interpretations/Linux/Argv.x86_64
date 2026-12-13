@@ -168,6 +168,7 @@ once_argv_init:
 # ----------------------------------------------------------------------
 # Input: Unit (ignored) in rdi
 # Output: int64 in rax
+#once stack argc 6
 .global argc
 .type argc, @function
 argc:
@@ -244,6 +245,7 @@ argv:
 # Output: int64 in rax
 #
 # Parses argv[1] as integer, returns 0 if not available or invalid.
+#once stack argn 6
 .global argn
 .type argn, @function
 argn:

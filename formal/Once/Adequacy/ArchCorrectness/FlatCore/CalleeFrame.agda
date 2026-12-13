@@ -44,18 +44,18 @@ open Call M κ tn using (Frame; module Frame; _∈ʷ_; stack-window; dst-window)
 open import Once.Adequacy.ArchCorrectness.FlatCore.PreservesCaller word-bytes P roles State xreg load xhalted sclob
   using (PreservesCaller; CallerWord)
 
--- a caller's word is not in the callee's stack window
-apart : ∀ {front top a} s → front + stack-words * word-bytes ≤ reg s sp
-      → CallerWord front (reg s sp) top a → a ∈ʷ stack-window s → ⊥
+-- a caller's word is not in the stack window of a callee using n words
+apart : ∀ {front top a n} s → front + (call-words + n) * word-bytes ≤ reg s sp
+      → CallerWord front (reg s sp) top a → a ∈ʷ stack-window n s → ⊥
 apart {front} s rm (_ , inj₁ lt) (lo , _) =
   <-irrefl refl (<-≤-trans lt (≤-trans (m+n≤o⇒m≤o∸n front rm) lo))
 apart {front} {top} {a} s rm (_ , inj₂ (le , _)) (_ , hi) =
   <-irrefl refl (<-≤-trans (subst (a <_) (m∸n+n≡m (m+n≤o⇒n≤o front rm)) hi) le)
 
-frame-preserves : ∀ {b} {front top} s s′ → Frame b s s′
-                → front + stack-words * word-bytes ≤ reg s sp → reg s sp ≤ top → top ≤ limit
+frame-preserves : ∀ {b n} {front top} s s′ → Frame b n s s′
+                → front + (call-words + n) * word-bytes ≤ reg s sp → reg s sp ≤ top → top ≤ limit
                 → PreservesCaller front top (λ a → a ∈ʷ dst-window b s) s s′
-frame-preserves {b} {front} {top} s s′ fr rm st tl = record
+frame-preserves {b} {n} {front} {top} s s′ fr rm st tl = record
   { pv-role = λ ρ {re} no ni nc → let (r , m , e) = saved ρ re no ni nc in trans (e s′) (trans (Frame.regs fr r m) (sym (e s)))
   ; pv-mem  = λ a cw nd → Frame.memory fr a (proj₁ cw) (owned (≤-trans (in-top a (proj₂ cw)) tl)) (apart s rm (cw′ cw)) nd
   }

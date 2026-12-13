@@ -29,6 +29,7 @@
 # `emit 298` indistinguishable, so an argument-corrupting bug would pass every
 # trace test.
 .align 16
+#once stack emit 7
 .global emit
 .type emit, @function
 emit:
@@ -59,6 +60,7 @@ emit:
 # little-endian. That word is `binary32` on this target. The world reads it at
 # its format (`canonB`), so a NaN is written as THE NaN, `0x7fc00000`.
 .align 16
+#once stack emitF 7
 .global emitF
 .type emitF, @function
 emitF:

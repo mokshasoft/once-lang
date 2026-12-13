@@ -32,6 +32,9 @@ open import Once.IR.Semantics.Trace using (Interp; module Interp)
 open Interp using (sig)
 import Once.Adequacy.CPU.X86-32.ABIMachine
 import Once.Adequacy.CPU.Implements
+import Data.Nat.Base
+import Once.Target.Arch
+import Once.Target.ABI.Window
 module Once.Adequacy.ArchCorrectness.X86-32.Entry
   (o : CanonicalName)
   -- Plan 0.105: the interpretation the program runs against.
@@ -97,8 +100,12 @@ open import Once.CCC.Target.X86-32.FrameInstantiation using (X86-32Frame)
 open import Once.CCC.Target.X86-32.FrameInstantiation using () renaming (x86-32-frame-semantics to x86-32-frame-semantics-at)
 open import Once.CCC.FrameSemantics using (FrameSemantics)
 
+-- the rooms the image's checks run at: the callees' declared words (D797)
+rooms : CanonicalName → Data.Nat.Base.ℕ
+rooms = Once.Target.ABI.Window.rooms-of Once.Target.Arch.x86-32 (Once.Adequacy.CPU.Implements.Implements.needs implements)
+
 x86-32-frame-semantics : FrameSemantics
-x86-32-frame-semantics = x86-32-frame-semantics-at ι
+x86-32-frame-semantics = x86-32-frame-semantics-at ι rooms
 open import Once.CCC.Target.X86-32.AbstractToX86-32
   using (compile-trace; compile-trace-cnt; compile-trace-cnt-agrees)
 -- D100: the assembler's precondition (distinct emitted local labels), threaded
@@ -187,8 +194,8 @@ open FlatMachine {x86-32-frame-semantics} using (mkFlat)
 
 open import Once.Adequacy.ArchCorrectness.X86-32.ConcFlatSim o
   x86-32-frame-semantics refl refl refl (λ si → refl)
-  (RB.frame-range o ι) (RB.in-stack o ι) refl refl
-  (RB.tag-fits o ι) (RB.lit-fits o ι) (RB.float-fits o ι) callees implements
+  (RB.frame-range o ι rooms) (RB.in-stack o ι rooms) refl refl
+  (RB.tag-fits o ι rooms) (RB.lit-fits o ι rooms) (RB.float-fits o ι rooms) callees implements refl
  
   using (module RunContext′; module FlatSimulation)
 open FlatSimulation.C using ()

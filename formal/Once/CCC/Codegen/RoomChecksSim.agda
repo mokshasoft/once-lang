@@ -17,12 +17,16 @@
 --   * `PcRel i p`: `p` is `φ t i`, or the check just before it.
 ------------------------------------------------------------------------
 
-module Once.CCC.Codegen.RoomChecksSim where
+open import Data.Nat.Base using (ℕ)
+open import Once.Spec.Name using (CanonicalName)
+
+-- (at the rooms the pass runs at: `RoomChecks.Rooms`)
+module Once.CCC.Codegen.RoomChecksSim (rooms : CanonicalName → ℕ) where
 
 open import Data.Bool.Base using (Bool; true; false)
 open import Data.List using (List; []; _∷_; map)
 open import Data.Maybe using (Maybe; just; nothing) renaming (map to mmap)
-open import Data.Nat.Base using (ℕ; zero; suc; _≡ᵇ_)
+open import Data.Nat.Base using (zero; suc; _≡ᵇ_)
 open import Data.Product.Base using (Σ; _×_; _,_)
 open import Data.Sum.Base using (_⊎_; inj₁; inj₂)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong)
@@ -30,11 +34,12 @@ open import Once.CCC.FrameSemantics using (FrameSemantics)
 open import Once.CCC.Machine.Flat using (module FlatMachine)
 open import Once.CCC.Machine.SMCore using (AbstractInstr; AbstractTrace; instr-room; Room; module AllocState)
 open import Once.CCC.Machine.InstrSlot using (slot-of)
-open import Once.CCC.Codegen.RoomChecks using (boundary?; stretch; checks; room-checks; room-checks-def; pick; re; rsv-of)
+open import Once.CCC.Codegen.RoomChecks using (boundary?; stretch; checks; re; module Rooms)
+open Rooms rooms using (room-checks; room-checks-def; pick; rsv-of)
 open import Once.CCC.Codegen.RoomReserve using (module ReserveRun)
 import Relation.Binary.PropositionalEquality
 open import Once.CCC.Codegen.StackDepth using (o-start; owner-from)
-open import Once.CCC.Codegen.RoomChecksFacts using (ψ; φ; bump; module RoomFacts)
+open import Once.CCC.Codegen.RoomChecksFacts rooms using (ψ; φ; bump; module RoomFacts)
 
 module RoomSim {FS : FrameSemantics} (t : AbstractTrace) where
   open FlatMachine {FS}

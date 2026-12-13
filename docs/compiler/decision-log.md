@@ -30709,3 +30709,77 @@ with a digit, so no emitted symbol changes.
   call (D785: no callee saves for now), not the register set; the trees' is their recursion (T4d). The next lever
   measured: live-range splitting (a slot only around a call; 641 of the 1144 per-element accesses are not next to
   a call, `bench/cata/tools/slotkind-d792.txt`).
+
+### D795 — Plan 0.111 W1: the callee's stack window is the callee's (a `Spec.ABI` change, for approval at the master merge; proofs only, no emitted code changes) (2026-12-13)
+
+- **The Spec.** `Call.Callee` is a record `{ stack : ℕ ; run : State → Outcome }` (the field is `stack`, not the
+  plan's `words`: `Spec.ABI.Layout` has a `words`). `stack-window n s`, `Asks a b n`, `Frame b n`, `Post b n` take
+  the callee's words; `Tracks a b f c` reads `Callee.stack c`. `Convention.stack-words` (64 everywhere) is gone;
+  `Convention.call-words` is what the call instruction writes below `sp` (x86-64 and x86-32 1, the return address;
+  riscv64 0, the link is `ra`), so a callee's window is `call-words + stack`.
+- **The premise.** `Spec.ABI.Conform.Within cs needs`: every declaration's callee keeps within `needs` of its
+  name — declared data (D061), the author's premise as `Conforms` is. `SpecApex.Implementation` and
+  `CPU.Implements` carry it at `Target.ABI.Window.window-needs arch = λ _ → 64 ∸ call-words`, one need for every
+  name until the stub files declare theirs (W3).
+- **The proofs.** `Target.ABI.Window` restated: `call-fits` (what each target's call writes fits the room the
+  code keeps, `StackDepth.callee-window-words`) and `reserved` (`call-words + window-needs n ≤` the room).
+  `ExternalDeclared.fits-of`: every declaration's callee fits the room (from `Within` and `reserved`); `Meant`
+  carries it (`fits`), `ExternalCaller.asks`/`kept` and `CalleeFrame.apart`/`frame-preserves` take the callee's
+  words and the fit instead of the flat window; `ExternalCaller`/`ExternalOwed` lose the `window` parameter.
+- **Emitted code:** none changed (the codegen reads neither `stack-words` nor `Callee`).
+- **Checks:** `make agda` exit 0 on `Spec.ABI.Conform`, `Target.ABI.Window`, `FlatCore.ExternalEvent`,
+  `FlatCore.ExternalOwed`, `CPU.Implementing`, `SpecApex` and the three `VCodeCorrect` roots (through the arch
+  `ConcFlatSim`s and `ExternalCall`s). No MAlonzo, freeze or tests: no codegen change.
+
+### D796 — Plan 0.111 W2: an external call's room is its name's (`rooms`), threaded from the driver to the room checks (no emitted code changes) (2026-12-13)
+
+- **The codegen.** A SigOp's kind carries what it needs (`StackDepth.Need`: `n-own w`, Once's own code's words, or
+  `n-ext name`, a callee's), not a number; the depth table carries the rooms (`Depths.room : CanonicalName → ℕ`),
+  and a word count is read off it only where one is spent (`cost-k`, `RoomChecks.stack-k`, the table's `op-of`).
+  The table (`StackDepthTable.table rooms`) and the fallback (`T₀ rooms`) take the rooms; the pass's
+  room-dependent part is a module `RoomChecks.Rooms (rooms)` (`pick`, `rsv-of`, `room-checks`, `tbl`, `need`, and
+  `pick-room`/`tbl-rooms`: the picked table is at the rooms). Owners, entries and kinds do not read them.
+  `ImageAndFile.fileOfImage`/`fileAt`/`fileAtᵛ` take them; the driver passes `StackDepth.default-rooms`
+  (`callee-window-words`, 64, for every name) until the CLI reads the stub files' (W3). Rather than the plan's
+  `needs` with `call-words κ + needs name` in the codegen, the codegen takes the whole room per name, so it stays
+  arch-free; the arch's `call-words` is the proofs' business (`Target.ABI.Window.reserved`).
+- **The proofs.** `FrameSemantics.fs-rooms`: the rooms the image's checks ran at, beside the interpretation
+  (`fs-interp`); each arch's instance sets `default-rooms`. The arch's theorem is at its machine's rooms and
+  the driver's file at the compiler's: `ArchSim.rooms-eq` (and `ConcFlatSim`'s `rooms-eq`, which gives
+  `Window.reserved-at`) joins them, `refl` at each instance, and `VCodeCorrect.AtSim` transports along it. `RoomChecksFacts` and `RoomChecksSim` are modules over the rooms; the machine-level proofs
+  (`Budget`, `RunLow`, `EventDispatch`, `EventEngine`, `StackTag`, `RoomChecksEvents`, the image modules) read
+  `fs-rooms FS`. `StackDepth.external-need`: an external SigOp needs its name's room; `ExternalCaller` keeps
+  `fs-rooms FS (name si)` words for the callee (was the flat 64), `Meant.fits`, `ExternalDeclared.reserved` and
+  `fits-of` are against it.
+- **Emitted code:** none changed (a refactor of the room computation: every external call's room is still 64).
+
+### D797 — Plan 0.111 W3: a callee's stack words are declared in its stub file (`#once stack <name> <words>`), the CLI reads them, the room checks run at them; the apex is at every declaration of them (2026-12-13)
+
+- **The declaration (D061: data beside the code it bounds).** Each signature stub in `Strata/Interpretations/
+  <Group>/<File>.<arch>` carries a line `#once stack <name> <words>` (a comment to the assembler): the words the
+  stub uses below the pre-call stack pointer, less what the call writes (`Spec.ABI.Convention.call-words`: x86's
+  return address). All 259 shipped stubs have theirs, measured (`formal/scripts/stub-abi-sweep.py --write-stack`;
+  the deepest is 34 words, seL4's invocations; most syscalls 0). The sweep now gates each line against its stub's
+  measured depth (the flat 64-word check is gone); `--write-stack` writes a missing or low line, never lowering one.
+- **The CLI** (`CLI.stackNeeds`) reads the lines of the imported interpretations' stub files for the target, by
+  canonical name (the module's path, then the name), and passes them to `Extract.Root.assembly`, which builds
+  `Target.ABI.Window.needs-of`. There is no default: a declared operation that the stub file defines (one the program
+  can link) but that has no line is refused, naming the stub and the operation. A name with no line gets 0 in `needs-of`. That only
+  happens when it has no code, and then the link fails.
+- **The driver** takes the needs (`Driver.assemblyFlags … arch needs`, through `coreAfterᵛ`, `fileOfᵛ`, the slot
+  path's `coreFileOf`); the room-checked file is at `Window.rooms-of arch needs n = call-words κ + needs n`. The
+  codegen (`StackDepth`, `RoomChecks.Rooms`) stays arch-free and keeps no default (`callee-window-words` and
+  `default-rooms` are gone; `Measure`'s report keeps a fixed 64 as `report-rooms`, a report, not a build).
+- **The proofs.** Each arch's frame semantics takes the rooms (`x86-64-frame-semantics ι rooms`; `Entry.rooms` and
+  `TopLink.At.rooms` are `rooms-of arch (Implements.needs implements)`), so `ConcFlatSim`'s `rooms-eq` and
+  `VCodeCorrect`'s `rms` are `refl` at the instances; `Window.reserved-at` is `≤-refl`. `CPU.Implements` carries the
+  callees' `needs` and `within` at them; `CPU.Implementing.ImplementingAt arch ι cs nd` is an implementation at
+  declared words `nd`. `VCodeTr`/`VCodeWf` and `ArchCorrect` are at the needs, `Adequacy.Compile.WithCPU needs`,
+  `SpecApex needs`; `SpecApex.Implementation` keeps within `needs arch` (its field `within`).
+- **No Spec change.** `Spec.Correct.CorrectCompiler` is unchanged: the apex is a family,
+  `Certified.once-compiler needs : CorrectCompiler` for every `needs : Arch → CanonicalName → ℕ`, each at the
+  implementations whose callees keep within those words (the instance chooses `Implementation`). The CLI's run is
+  the member at the stub files' lines, and that the stubs keep within their lines is their author's premise, as
+  their conformance is. `CertifiedBuild.correctness` is that family.
+- **Emitted code:** changes. Every external call's room check asks `call-words + needs` (x86: 1 + the stub's words,
+  riscv64: the stub's words) instead of 64. For approval at the master merge.

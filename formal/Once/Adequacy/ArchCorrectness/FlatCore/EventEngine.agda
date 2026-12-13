@@ -667,7 +667,7 @@ record Supply : Set₁ where
                         → fetch prog (fpc fs) ≡ just (instr-sigop si)
                         -- D393: the room the check before it left for the
                         -- block's frame, and the run has not stopped
-                        → CFC.HeapView.hfront hv + slots (sigop-need si) ≤ rreg s sp-reg
+                        → CFC.HeapView.hfront hv + slots (sigop-need (FrameSemantics.fs-rooms FS) si) ≤ rreg s sp-reg
                         → LocState.halted (floc fs) ≡ false
                         → Σ Payload (λ pl → env (once-symbol-path (SigOpInfo.name si)) ≡ just pl
                             × CompiledCorr hv prog (flat-exec-instr (instr-sigop si) prog fs)
@@ -684,7 +684,7 @@ record Supply : Set₁ where
                            → fetch prog (fpc fs) ≡ just (instr-sigop si)
                            -- plan 0.111 S4 (c): the room the check left for the callee's
                            -- window, and the run has not stopped
-                           → CFC.HeapView.hfront hv + slots (sigop-need si) ≤ rreg s sp-reg
+                           → CFC.HeapView.hfront hv + slots (sigop-need (FrameSemantics.fs-rooms FS) si) ≤ rreg s sp-reg
                            → LocState.halted (floc fs) ≡ false
                            -- plan 0.111 S2.1 (D769): read at the call, past the
                            -- moves into the convention's registers (`ext-pre`)

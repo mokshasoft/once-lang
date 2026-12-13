@@ -57,14 +57,14 @@ module Once.LinCore.VCode.Top.File {o : CanonicalName} {B : Backend} (A : ArchSi
 -- `ex`), either allocator mode, runs on the simulation's machine with master's meaning of the program…
 FileTr : Set
 FileTr = (a : Once.CCC.Codegen.AllocExpandClasses.Alloc) (inl : Bool) (ex : List String)
-       → ArchSim.run-file A (Once.LinCore.Compile.ImageAndFile.fileAtᵛ (fs-numerics (ArchSim.FS A)) B a inl (Once.LinCore.Bridge.Program.Build.Bridged.tl bf) (Once.LinCore.Bridge.Program.Build.Bridged.mpm bf)
+       → ArchSim.run-file A (Once.LinCore.Compile.ImageAndFile.fileAtᵛ (fs-numerics (ArchSim.FS A)) (FrameSemantics.fs-rooms (ArchSim.FS A)) B a inl (Once.LinCore.Bridge.Program.Build.Bridged.tl bf) (Once.LinCore.Bridge.Program.Build.Bridged.mpm bf)
                                (Once.LinCore.VCode.Apex.Image.imageV A tbl ir bf k) ex)
          ⊑ᵗ⟨ _≡_ ⟩ ⟦ just (irProgram tbl ir) ⟧IRᵗ (fs-numerics (ArchSim.FS A)) (FrameSemantics.fs-interp (ArchSim.FS A))
 
 -- …and is what the assembler demands
 FileWf : Set
 FileWf = (a : Once.CCC.Codegen.AllocExpandClasses.Alloc) (inl : Bool)
-       → Backend.AsmWF B (Once.LinCore.Compile.ImageAndFile.fileAtᵛ (fs-numerics (ArchSim.FS A)) B a inl (Once.LinCore.Bridge.Program.Build.Bridged.tl bf) (Once.LinCore.Bridge.Program.Build.Bridged.mpm bf)
+       → Backend.AsmWF B (Once.LinCore.Compile.ImageAndFile.fileAtᵛ (fs-numerics (ArchSim.FS A)) (FrameSemantics.fs-rooms (ArchSim.FS A)) B a inl (Once.LinCore.Bridge.Program.Build.Bridged.tl bf) (Once.LinCore.Bridge.Program.Build.Bridged.mpm bf)
                             (Once.LinCore.VCode.Apex.Image.imageV A tbl ir bf k) (image-externs (Once.LinCore.VCode.Apex.Image.imageV A tbl ir bf k)))
 
 -- the arch's register facts at the simulation (`Target/<arch>/VTopLink`)

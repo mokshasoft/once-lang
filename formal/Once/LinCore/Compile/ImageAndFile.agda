@@ -25,7 +25,8 @@ import Once.Compile.Source
 import Once.Spec.Name
 import Data.Nat
 open import Once.CCC.Machine.SMCore using (AbstractTrace)
-open import Once.CCC.Codegen.RoomChecks using (room-checks)
+open import Once.CCC.Codegen.RoomChecks using (module Rooms)
+open import Once.Spec.Name using (CanonicalName)
 open import Once.Arith.Machine.IR using (ArithBlock)
 open import Once.Target.Backend using (Backend; module Backend; file-table)
 open import Once.LinCore.Compile.Loader using (bw; ldConst)
@@ -89,11 +90,12 @@ ofImageₘ false a im =
   let o = Once.CCC.Codegen.AllocExpand.outline (Once.CCC.Codegen.AllocExpandClasses.dsizes im) im
   in Once.CCC.Codegen.AllocExpand.expand (Once.CCC.Codegen.AllocExpandClasses.classes a o) o
 
-fileOfImage : (B : Backend) → Once.CCC.Codegen.AllocExpandClasses.Alloc → Bool → AbstractTrace → List ArithBlock → List String → Backend.File B
-fileOfImage B a inl im bs ex = Backend.file B (room-checks (ofImageₘ inl a im)) (file-table (Backend.payload B) bs) ex
+-- (`rooms`: an external call's room, by the callee's name, which the room checks run at)
+fileOfImage : (CanonicalName → ℕ) → (B : Backend) → Once.CCC.Codegen.AllocExpandClasses.Alloc → Bool → AbstractTrace → List ArithBlock → List String → Backend.File B
+fileOfImage rooms B a inl im bs ex = Backend.file B (Rooms.room-checks rooms (ofImageₘ inl a im)) (file-table (Backend.payload B) bs) ex
 
-fileAt : (B : Backend) → Once.CCC.Codegen.AllocExpandClasses.Alloc → Bool → ℕ → List CompiledSrc → ∀ {T : Type} → T <: EffUU → List String → Backend.File B
-fileAt B a inl k tl pm ex = fileOfImage B a inl (imageAt k tl pm) (blocksAt tl pm) ex
+fileAt : (CanonicalName → ℕ) → (B : Backend) → Once.CCC.Codegen.AllocExpandClasses.Alloc → Bool → ℕ → List CompiledSrc → ∀ {T : Type} → T <: EffUU → List String → Backend.File B
+fileAt rooms B a inl k tl pm ex = fileOfImage rooms B a inl (imageAt k tl pm) (blocksAt tl pm) ex
 
 -- ★ D489: the same file WITHOUT its room checks (`--unchecked`, plan 0.157 S1). OUTSIDE the proof: no
 -- theorem is about this file, and running out of memory (stack or cells) is not detected; the
@@ -154,9 +156,9 @@ expandV true  a im = expandO a im
 expandV false a im = expandO a (Once.CCC.Codegen.AllocExpand.outline (Once.CCC.Codegen.AllocExpandClasses.dsizes im) im)
 
 -- ★ the file of an image `im` (`imageAtV`), its externs `ex`
-fileAtᵛ : (B : Backend) → Once.CCC.Codegen.AllocExpandClasses.Alloc → Bool → List CompiledSrc → ∀ {T : Type} → T <: EffUU
+fileAtᵛ : (CanonicalName → ℕ) → (B : Backend) → Once.CCC.Codegen.AllocExpandClasses.Alloc → Bool → List CompiledSrc → ∀ {T : Type} → T <: EffUU
         → AbstractTrace → List String → Backend.File B
-fileAtᵛ B a inl tl pm im ex = Backend.file B (room-checks (expandV inl a im)) (file-table (Backend.payload B) (blocksAt tl pm)) ex
+fileAtᵛ rooms B a inl tl pm im ex = Backend.file B (Rooms.room-checks rooms (expandV inl a im)) (file-table (Backend.payload B) (blocksAt tl pm)) ex
 
 -- ★ D489 on the register lowering (`--unchecked`, plan 0.159 T5): the same file WITHOUT its room checks. OUTSIDE
 -- the proof, as `fileAtᵘ` is: no theorem is about this file, and running out of memory (stack or cells) is not

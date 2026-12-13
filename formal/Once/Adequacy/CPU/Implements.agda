@@ -19,7 +19,9 @@ open import Data.List.Base using (map)
 open import Data.List.Relation.Unary.All using (All)
 open import Data.List.Relation.Unary.Unique.Propositional using (Unique)
 open import Relation.Binary.PropositionalEquality.Core using (_≡_)
-open import Once.Spec.ABI using (Machine; Convention)
+open import Once.Spec.ABI using (Machine; Convention; module Convention)
+open import Data.Nat.Base using (ℕ)
+open import Once.Spec.Name using (CanonicalName)
 open import Once.Spec.Numerics using (TargetNum)
 open import Once.Spec.Signature using (Signature; module Decl)
 open import Once.Name using (showCanonical; WordName)
@@ -39,3 +41,8 @@ record Implements {Reg : Set} {M : Machine Reg} {κ : Convention Reg} {tn : Targ
     meaning     : Once.Spec.Observation.Interp (ImplCallees.signature cs)
     at-meaning  : ι ≡ toInterp tn (ImplCallees.signature cs) well-formed meaning
     conforms    : Once.Spec.ABI.Conform.Conforms (ImplCallees.signature cs) M κ tn meaning (ImplCallees.callees cs)
+    -- each callee's declared words (its stub's `#once stack` line, D797: the CLI reads them and the
+    -- room checks run at them, `Target.ABI.Window.rooms-of`)…
+    needs       : CanonicalName → ℕ
+    -- …and each callee keeps within them (D776: the author's premise, as conformance is)
+    within      : Once.Spec.ABI.Conform.Within (ImplCallees.signature cs) M κ tn (ImplCallees.callees cs) needs

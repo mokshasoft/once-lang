@@ -22,12 +22,14 @@ import Once.CCC.Target.RiscV64.RegSigop
 import Once.LinCore.VCode.Emit.RegisterResidue
 import Once.LinCore.VCode.Apex.Instantiation
 
+open import Once.Spec.Name using (CanonicalName)
+open import Data.Nat.Base using (ℕ)
 module Once.CCC.Target.RiscV64.VCode.Instantiation where
 
 -- ★ the instantiation at the arch's register SigOps
-inst-riscv64 : ∀ (ι : Interp) → Once.LinCore.VCode.Emit.RegisterResidue.Inst (fs-numerics (rv64-frame-semantics ι)) {rv64-frame-semantics ι} Once.CCC.Target.RiscV64.RegSigop.reg-ops
-inst-riscv64 ι = Once.LinCore.VCode.Apex.Instantiation.inst-of (fs-numerics (rv64-frame-semantics ι)) {rv64-frame-semantics ι} Once.CCC.Target.RiscV64.RegSigop.reg-ops (λ si → refl) refl refl
+inst-riscv64 : ∀ (ι : Interp) (rooms : CanonicalName → ℕ) → Once.LinCore.VCode.Emit.RegisterResidue.Inst (fs-numerics (rv64-frame-semantics ι rooms)) {rv64-frame-semantics ι rooms} Once.CCC.Target.RiscV64.RegSigop.reg-ops
+inst-riscv64 ι rooms = Once.LinCore.VCode.Apex.Instantiation.inst-of (fs-numerics (rv64-frame-semantics ι rooms)) {rv64-frame-semantics ι rooms} Once.CCC.Target.RiscV64.RegSigop.reg-ops (λ si → refl) refl refl
 
 -- ★ the emission's register count (`arch-gp`) within the frame semantics'
-kg-riscv64 : ∀ (ι : Interp) → arch-gp riscv64 ≤ FrameSemantics.fs-gp (rv64-frame-semantics ι)
-kg-riscv64 ι = ≤-refl
+kg-riscv64 : ∀ (ι : Interp) (rooms : CanonicalName → ℕ) → arch-gp riscv64 ≤ FrameSemantics.fs-gp (rv64-frame-semantics ι rooms)
+kg-riscv64 ι rooms = ≤-refl

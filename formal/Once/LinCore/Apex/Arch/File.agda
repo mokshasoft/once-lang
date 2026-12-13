@@ -71,11 +71,11 @@ module CoreF (tbl : List IRFun) (ir : Once.IR.IR Once.IRTy.Unit Once.IRTy.Unit)
 
   module _ (a : Once.CCC.Codegen.AllocExpandClasses.Alloc) where
     file-img : (inl : Bool) (ex : List String) → Owed
-             → run-file (Once.LinCore.Compile.ImageAndFile.fileOfImage (fs-numerics FS) B a inl image bs ex) ⊑ᵗ⟨ _≡_ ⟩ ⟦ just (irProgram tbl ir) ⟧IRᵗ (fs-numerics FS) (FrameSemantics.fs-interp FS)
+             → run-file (Once.LinCore.Compile.ImageAndFile.fileOfImage (fs-numerics FS) (FrameSemantics.fs-rooms FS) B a inl image bs ex) ⊑ᵗ⟨ _≡_ ⟩ ⟦ just (irProgram tbl ir) ⟧IRᵗ (fs-numerics FS) (FrameSemantics.fs-interp FS)
     file-img true  = file-imgˣ a
     file-img false = file-imgᶜ a
 
-    file-wf-img : (inl : Bool) → Backend.AsmWF B (Once.LinCore.Compile.ImageAndFile.fileOfImage (fs-numerics FS) B a inl image bs (image-externs image))
+    file-wf-img : (inl : Bool) → Backend.AsmWF B (Once.LinCore.Compile.ImageAndFile.fileOfImage (fs-numerics FS) (FrameSemantics.fs-rooms FS) B a inl image bs (image-externs image))
     file-wf-img true  = file-wf-imgˣ a
     file-wf-img false = file-wf-imgᶜ a
 
@@ -95,12 +95,12 @@ module NewImageF (tbl : List IRFun) (ir : Once.IR.IR Once.IRTy.Unit Once.IRTy.Un
   module _ (a : Once.CCC.Codegen.AllocExpandClasses.Alloc) where
     -- ★★ THE FILE THE COMPILER WRITES, in either mode (`--inline-alloc`: `true`)
     file-at : (inl : Bool) (ex : List String) → Owed
-            → run-file (Once.LinCore.Compile.ImageAndFile.fileAt (fs-numerics FS) B a inl (FrameSemantics.fs-gp FS) BF.tl BF.mpm ex) ⊑ᵗ⟨ _≡_ ⟩ ⟦ just (irProgram tbl ir) ⟧IRᵗ (fs-numerics FS) (FrameSemantics.fs-interp FS)
-    file-at inl ex O = subst (λ im → run-file (Once.LinCore.Compile.ImageAndFile.fileOfImage (fs-numerics FS) B a inl im bs ex)
+            → run-file (Once.LinCore.Compile.ImageAndFile.fileAt (fs-numerics FS) (FrameSemantics.fs-rooms FS) B a inl (FrameSemantics.fs-gp FS) BF.tl BF.mpm ex) ⊑ᵗ⟨ _≡_ ⟩ ⟦ just (irProgram tbl ir) ⟧IRᵗ (fs-numerics FS) (FrameSemantics.fs-interp FS)
+    file-at inl ex O = subst (λ im → run-file (Once.LinCore.Compile.ImageAndFile.fileOfImage (fs-numerics FS) (FrameSemantics.fs-rooms FS) B a inl im bs ex)
                                      ⊑ᵗ⟨ _≡_ ⟩ ⟦ just (irProgram tbl ir) ⟧IRᵗ (fs-numerics FS) (FrameSemantics.fs-interp FS))
                              img-eq (file-img a inl ex O)
 
-    file-wf-at : (inl : Bool) → Backend.AsmWF B (Once.LinCore.Compile.ImageAndFile.fileAt (fs-numerics FS) B a inl (FrameSemantics.fs-gp FS) BF.tl BF.mpm
+    file-wf-at : (inl : Bool) → Backend.AsmWF B (Once.LinCore.Compile.ImageAndFile.fileAt (fs-numerics FS) (FrameSemantics.fs-rooms FS) B a inl (FrameSemantics.fs-gp FS) BF.tl BF.mpm
                                      (image-externs (Once.LinCore.Compile.ImageAndFile.imageAt (fs-numerics FS) (FrameSemantics.fs-gp FS) BF.tl BF.mpm)))
-    file-wf-at inl = subst (λ im → Backend.AsmWF B (Once.LinCore.Compile.ImageAndFile.fileOfImage (fs-numerics FS) B a inl im bs (image-externs im)))
+    file-wf-at inl = subst (λ im → Backend.AsmWF B (Once.LinCore.Compile.ImageAndFile.fileOfImage (fs-numerics FS) (FrameSemantics.fs-rooms FS) B a inl im bs (image-externs im)))
                            img-eq (file-wf-img a inl)

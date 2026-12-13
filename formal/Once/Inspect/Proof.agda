@@ -45,6 +45,8 @@ open import Once.Module using (ModTele; MainsEffUU)
 open import Once.Adequacy.AcceptSound using (ce-sound; scopeOf)
 open import Once.Adequacy.ModuleComplete using (ce-complete; ce-mains)
 import Once.Compile as C
+open import Once.Spec.Name using (CanonicalName)
+open import Data.Nat.Base using (ℕ)
 
 -- | A built program's file is the one the certified driver writes of its sources (`WrittenFrom`: at
 -- their `main`), and those are the functions `dumpIR`
@@ -52,17 +54,17 @@ import Once.Compile as C
 -- the optimizer (D461), so `once optimize` shows an IR the file is not built from.
 ShowsWhatBuilds : Set
 ShowsWhatBuilds =
-  ∀ (doOpt : Bool) (arch : Arch) (mod : Resolved) (F : FileOf arch)
-  → coreFileAt certified doOpt arch mod ≡ inj₂ F
+  ∀ (doOpt : Bool) (arch : Arch) (needs : CanonicalName → ℕ) (mod : Resolved) (F : FileOf arch)
+  → coreFileAt certified doOpt arch needs mod ≡ inj₂ F
   → ∀ ir → moduleToIR mod ≡ just ir
   → Σ[ srcs ∈ List CompiledSrc ]
       ( srcModule Heap false mod ≡ inj₂ srcs
       × dumpIR false mod ≡ inj₂ (showCompiledFuns (map toCF srcs))
-      × WrittenFrom arch srcs F )
+      × WrittenFrom arch needs srcs F )
 
 build-factors : ShowsWhatBuilds
-build-factors doOpt arch mod F e ir mi =
-  let (srcs , se , w) = certified-from arch doOpt mod F e ir mi
+build-factors doOpt arch needs mod F e ir mi =
+  let (srcs , se , w) = certified-from arch needs doOpt mod F e ir mi
   in srcs , se
      , trans (cong showCompiled (module-src Heap false mod)) (cong (λ r → showCompiled (mapCF r)) se)
      , w

@@ -46,7 +46,7 @@ open import Once.Compile.Emit using (entry-owner)
 open import Once.Adequacy.CPU.Interface using (module ArchSemantics)
 open import Once.Adequacy.MachineTrace using (module Machine)
 open import Once.Target.Backend using (file-table; module Backend)
-open import Once.CCC.Codegen.RoomChecks using (room-checks; room-checks-∷)
+open import Once.CCC.Codegen.RoomChecks using (module Rooms)
 open import Once.CCC.Machine.SMCore using (instr-ctrl; c-start)
 open import Once.Adequacy.RoomChecksEvents using (module RoomEvents)
 open import Once.CCC.Machine.Flat using (module FlatMachine)
@@ -56,11 +56,11 @@ import Once.Target.X86-32.Backend
 
 -- master's x86-32 apex: its machine, its entry, its arch simulation
 open import Once.Adequacy.ArchCorrectness.X86-32.Entry o ι callees implements
-  using (x86-32-frame-semantics; entry-frame-x86-32; entry-regs; start-flat; entry-corr; entry-wf; entry-like)
+  using (rooms; x86-32-frame-semantics; entry-frame-x86-32; entry-regs; start-flat; entry-corr; entry-wf; entry-like)
 open import Once.Adequacy.ArchCorrectness.X86-32.ConcFlatSim o
   x86-32-frame-semantics refl refl refl (λ si → refl)
-  (RB.frame-range o ι) (RB.in-stack o ι) refl refl
-  (RB.tag-fits o ι) (RB.lit-fits o ι) (RB.float-fits o ι) callees implements
+  (RB.frame-range o ι rooms) (RB.in-stack o ι rooms) refl refl
+  (RB.tag-fits o ι rooms) (RB.lit-fits o ι rooms) (RB.float-fits o ι rooms) callees implements refl
  
   using (module Dispatch′; x86-32-arith-table)
 open Dispatch′ using (events-agree-start; AgreeAt)
@@ -97,10 +97,10 @@ x86-32-sim = record
   where
     sim : _
     sim q b rsv tail env em tb snd fl =
-      budget-apex-⊑ (run-of env (compile-trace (room-checks (instr-ctrl (c-start b rsv) ∷ tail)))) ([] , X.initState) ι (runIR (arch-numerics x86-32) (pureHalf ι) q) fact
+      budget-apex-⊑ (run-of env (compile-trace (Rooms.room-checks rooms (instr-ctrl (c-start b rsv) ∷ tail)))) ([] , X.initState) ι (runIR (arch-numerics x86-32) (pureHalf ι) q) fact
       where
         image = instr-ctrl (c-start b rsv) ∷ tail
-        P′ = room-checks image
+        P′ = Rooms.room-checks rooms image
         run₀ : RunLow P′ start-flat
         run₀ = low-start image start-flat (mkRunAt em (reach-start start-flat (entry-like 0) refl snd)) refl
         fact = λ k → case fl k of λ where
@@ -108,7 +108,7 @@ x86-32-sim = record
             let open RoomEvents {x86-32-frame-semantics} image using (ev-start)
                 boot = ev-start N start-flat
                 agree₀ = events-agree-start (proj₁ boot) (ev-x86-32 callees) env P′ start-flat X.initState _ _ (entry-corr P′)
-                           (entry-wf 0) tt refl tb run₀ refl (cong (λ p → FlatMachine.fetch {x86-32-frame-semantics} p 0) (room-checks-∷ _ tail)) refl refl refl refl refl
+                           (entry-wf 0) tt refl tb run₀ refl (cong (λ p → FlatMachine.fetch {x86-32-frame-semantics} p 0) (Rooms.room-checks-∷ rooms _ tail)) refl refl refl refl refl
                 agree = retarget (proj₁ (proj₂ boot)) (proj₂ (proj₂ boot)) agree₀
             in budget-fact-of (run-of env (compile-trace P′)) ([] , X.initState) ι (runIR (arch-numerics x86-32) (pureHalf ι) q) k (proj₁ agree) _
                  -- (the run's events named, so they are matched, not computed)

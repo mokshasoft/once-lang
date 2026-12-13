@@ -78,7 +78,7 @@ open AbstractExec {FS} using (exec-sigop-output; exec-sigop-halts; sigop-gate; s
 open ExecFinal {FS} using (in-window)
 open Convention κ using (word-bytes; dst; ret)
 open Machine M using (State; reg)
-open Call M κ tn using (F; WordsAt; At; at-reg; at-mem; Asks; Post; answered; no-answer; ran-out; Outcome; returns; halts; exhausts; Callee; _∈ʷ_; dst-window; _⨾_⊩ʳ_∋_)
+open Call M κ tn using (F; WordsAt; At; at-reg; at-mem; Asks; Post; answered; no-answer; ran-out; Outcome; returns; halts; exhausts; Callee; module Callee; _∈ʷ_; dst-window; _⨾_⊩ʳ_∋_)
 module C = Call M κ tn using (Frame; module Frame)
 open RegRoles roles using (out-reg)
 open import Once.Adequacy.CPU.Callees using (called; left)
@@ -137,8 +137,8 @@ module _ {hv : HeapView} where
       -- …it reaches its declaration's code (the boundary, 4)
       found   : reached ≡ just callee
       -- …which behaves as declared (the Spec: `Conforms`) when asked
-      tracked : Asks a b s₁ v → Post b s₁ meaning (callee s₁)
-      asks    : Asks a b s₁ v
+      tracked : Asks a b (Callee.stack callee) s₁ v → Post b (Callee.stack callee) s₁ meaning (Callee.run callee s₁)
+      asks    : Asks a b (Callee.stack callee) s₁ v
 
       -- where the caller stands
       top     : Frame
@@ -146,7 +146,7 @@ module _ {hv : HeapView} where
       frames  : All (In (frame-base top)) (frames-of (falloc fs))
       no-link : flink fs ≡ nothing
       -- what the callee keeps, the caller keeps
-      kept    : ∀ {s′} → C.Frame b s₁ s′ → PreservesCaller (hfront hv) (frame-base top) (λ x → x ∈ʷ dst-window b s₁) s s′
+      kept    : ∀ {s′} → C.Frame b (Callee.stack callee) s₁ s′ → PreservesCaller (hfront hv) (frame-base top) (λ x → x ∈ʷ dst-window b s₁) s s′
       next    : ∀ {s′} → Machine.Resumes M s₁ s′ → (xpc s′ ≡ blk-off prog (suc (fpc fs))) × (xhalted s′ ≡ false)
 
       -- what the abstract machine's step is, when an answer exists
@@ -211,7 +211,7 @@ module _ {hv : HeapView} where
       -- an answer not in memory: no word of the caller's is the callee's to write
       in-register : ∀ {s′} (p : NotEmpty b) → sigop-store si (floc fs) ≡ floc fs → inMemory (place b) (words b) ≡ 0
                   → (ans-word (ty b) ≡ true → xreg s′ out-reg ≡ enc-sv hv (exec-sigop-output si (floc fs)))
-                  → C.Frame b s₁ s′ → Done s′
+                  → C.Frame b (Callee.stack callee) s₁ s′ → Done s′
       in-register p unwritten z val fr =
         E.external-returned prog fs s _ si {top = top} ext unwritten corr frames no-link
           (keeps (λ { {x} (lo , hi) → <-irrefl refl (<-≤-trans (subst (x <_) (trans (cong (λ n → reg s₁ dst + n * word-bytes) z) (+-identityʳ (reg s₁ dst))) hi) lo) }) (kept fr))
@@ -219,7 +219,7 @@ module _ {hv : HeapView} where
 
       -- an answer in memory, of `m` words
       in-block : ∀ {s′} (p : NotEmpty b) → notEmpty? b ≡ yes p → place b ≡ by-ref → in-memory? (ty b) ≡ true
-               → s₁ ⨾ s′ ⊩ʳ b ∋ readAt tn b (meaning p) → C.Frame b s₁ s′ → Done s′
+               → s₁ ⨾ s′ ⊩ʳ b ∋ readAt tn b (meaning p) → C.Frame b (Callee.stack callee) s₁ s′ → Done s′
       in-block {s′} p yp ref mem (ws , lay , at) fr = by (tsize (ty b)) refl (subst (λ q → At s′ ret (reg s₁ dst) q ws) ref at)
         where
           by : ∀ m → tsize (ty b) ≡ m → At s′ ret (reg s₁ dst) by-ref ws → Done s′
@@ -235,7 +235,7 @@ module _ {hv : HeapView} where
             where open Buffer (buffer p yp ref e)
 
       -- where the callee's answer leaves the machine
-      back : ∀ {s′} (p : NotEmpty b) → notEmpty? b ≡ yes p → s₁ ⨾ s′ ⊩ʳ b ∋ readAt tn b (meaning p) → C.Frame b s₁ s′ → Done s′
+      back : ∀ {s′} (p : NotEmpty b) → notEmpty? b ≡ yes p → s₁ ⨾ s′ ⊩ʳ b ∋ readAt tn b (meaning p) → C.Frame b (Callee.stack callee) s₁ s′ → Done s′
       back {s′} p yp r@(ws , lay , at) fr = by (kind b)
         where
           by : Kind b → Done s′
@@ -246,11 +246,11 @@ module _ {hv : HeapView} where
                   held (at-reg e) l = trans e (scalar p yp a l)
           by (blocked a m) = in-block p yp a m r fr
 
-      outcome : ∀ o → Post b s₁ meaning o → MA.All Done (left halt s₁ o)
+      outcome : ∀ o → Post b (Callee.stack callee) s₁ meaning o → MA.All Done (left halt s₁ o)
       outcome _ (answered p yp r fr) = MA.just (back p yp r fr)
       outcome _ (no-answer n)     = MA.just (stops n)
       outcome _ ran-out           = MA.nothing
 
     -- ★ the machine, after the call
     joint : MA.All Done (called halt reached s₁)
-    joint = subst (λ c → MA.All Done (called halt c s₁)) (sym found) (outcome (callee s₁) (tracked asks))
+    joint = subst (λ c → MA.All Done (called halt c s₁)) (sym found) (outcome (Callee.run callee s₁) (tracked asks))

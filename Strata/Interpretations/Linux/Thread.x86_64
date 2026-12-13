@@ -631,6 +631,7 @@ atomic_add:
 # ----------------------------------------------------------------------
 # Input: Unit (ignored)
 # Output: Unit (NULL)
+#once stack memory_barrier 0
 .global memory_barrier
 .type memory_barrier, @function
 memory_barrier:

@@ -125,6 +125,7 @@
 # ----------------------------------------------------------------------
 # seL4_Yield : Unit -> Unit
 # ----------------------------------------------------------------------
+#once stack seL4_Yield 15
 .global seL4_Yield
 .type seL4_Yield, @function
 seL4_Yield:
@@ -158,7 +159,9 @@ seL4_Yield:
 .size \name, .-\name
 .endm
 
+#once stack seL4_Send 30
 SEND_OP seL4_Send, SysSend
+#once stack seL4_NBSend 30
 SEND_OP seL4_NBSend, SysNBSend
 
 # ----------------------------------------------------------------------
@@ -184,12 +187,15 @@ SEND_OP seL4_NBSend, SysNBSend
 .size \name, .-\name
 .endm
 
+#once stack seL4_Recv 30
 RECV_OP seL4_Recv, SysRecv
+#once stack seL4_NBRecv 30
 RECV_OP seL4_NBRecv, SysNBRecv
 
 # ----------------------------------------------------------------------
 # seL4_Call : (cap, msgInfo, mr0, mr1, mr2, mr3) -> (msgInfo, mr0..mr3)
 # ----------------------------------------------------------------------
+#once stack seL4_Call 30
 .global seL4_Call
 .type seL4_Call, @function
 seL4_Call:
@@ -211,6 +217,7 @@ seL4_Call:
 # ----------------------------------------------------------------------
 # seL4_Reply : (msgInfo, mr0, mr1, mr2, mr3) -> Unit
 # ----------------------------------------------------------------------
+#once stack seL4_Reply 30
 .global seL4_Reply
 .type seL4_Reply, @function
 seL4_Reply:
@@ -231,6 +238,7 @@ seL4_Reply:
 # seL4_ReplyRecv : (src, msgInfo, mr0, mr1, mr2, mr3, reply)
 #                  -> (badge, msgInfo, mr0..mr3)
 # ----------------------------------------------------------------------
+#once stack seL4_ReplyRecv 30
 .global seL4_ReplyRecv
 .type seL4_ReplyRecv, @function
 seL4_ReplyRecv:
@@ -251,6 +259,7 @@ seL4_ReplyRecv:
 .size seL4_ReplyRecv, .-seL4_ReplyRecv
 
 # msgLabel : msgInfo -> its label (for a fault, the fault's type)
+#once stack msgLabel 0
 .global msgLabel
 .type msgLabel, @function
 msgLabel:

@@ -156,6 +156,7 @@ errln:
 # ----------------------------------------------------------------------
 # Input: Int (character code)
 # Output: Unit (NULL)
+#once stack putc 2
 .global putc
 .type putc, @function
 putc:
@@ -187,6 +188,7 @@ putc:
 #
 # Note: With raw syscalls there's no buffering to flush.
 # We call fsync anyway for completeness.
+#once stack flush 0
 .global flush
 .type flush, @function
 flush:
@@ -207,6 +209,7 @@ flush:
 # ----------------------------------------------------------------------
 # Input: Unit (ignored)
 # Output: Int (character code, or -1 on EOF)
+#once stack getc 2
 .global getc
 .type getc, @function
 getc:

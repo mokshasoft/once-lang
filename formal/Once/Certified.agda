@@ -73,6 +73,9 @@ open import Once.Compiler
        using (module ArchCorrectness)
 open ArchCorrectness using (arch-correctness; core-built)
 import Once.Adequacy.SpecApex as SpecApex
+open import Once.Target.Arch using (Arch)
+open import Once.Spec.Name using (CanonicalName)
+open import Data.Nat.Base using (ℕ)
 open import Once.TypeCheck.Verified using (VerifiedTypeChecker; verifiedTypeChecker)
 -- Plan 0.102 phase B (D276, D304): the language's own metatheory, stated in the
 -- Spec (`Once.Spec.Metatheory`), proved under `Once.Metatheory`.
@@ -93,10 +96,12 @@ open import Data.Product using (_,_; proj₁; proj₂)
 -- The correctness theorem, on the Spec (plan 0.121, D332): the compiler's own
 -- (`Compile.correctᵈ`, over its working language) carried to the Spec's source,
 -- typing and behaviour by the two bridges, both proved (`SpecApex.bridges`).
-once-compiler : CorrectCompiler
-once-compiler = SA.spec-compiler SA.bridges
+-- (plan 0.111 W3, D797: at every declaration of the callees' stack words, `needs`: the compiler's room
+-- checks run at them, and the claim is over the implementations whose callees keep within them)
+once-compiler : (needs : Arch → CanonicalName → ℕ) → CorrectCompiler
+once-compiler needs = SA.spec-compiler SA.bridges
   where
-    module SA = SpecApex arch-correctness core-built
+    module SA = SpecApex needs arch-correctness (core-built needs)
 
 -- ★★ Plan 0.159 T4e (the user, 2026-12-09: "NoLeak should be stated over the entire compiler")
 -- — THE RESOURCE CLAIMS OVER THE WHOLE COMPILER, TOP-DOWN. Each claim is stated at every checked
@@ -133,7 +138,7 @@ from-cases c (setting (vcode all) a inl) = Cases.vcode-cases c all a inl
 
 record CertifiedBuild : Set₁ where
   field
-    correctness : CorrectCompiler       -- soundness + completeness (the minimal claim)
+    correctness : (needs : Arch → CanonicalName → ℕ) → CorrectCompiler   -- soundness + completeness (the minimal claim), at the callees' declared stack words
     typechecker : ∀ {m} → VerifiedTypeChecker {m}   -- determinism ∧ totality ∧ errors ∧ identities, at every kind context
     -- what the language promises about itself (the Spec's metatheory): the term
     -- model is a graded category, ⟦_⟧ a functor out of it — substitution of terms

@@ -43,4 +43,4 @@ d_fastcall'45'i386_8
                   MAlonzo.Code.Agda.Builtin.List.C__'8759'__22
                   (coe MAlonzo.Code.Once.Target.X86Z45Z32.PhysReg.C_ebp_22)
                   (coe MAlonzo.Code.Agda.Builtin.List.C_'91''93'_16)))))
-      (coe (64 :: Integer)) (coe (4 :: Integer))
+      (coe (1 :: Integer)) (coe (4 :: Integer))

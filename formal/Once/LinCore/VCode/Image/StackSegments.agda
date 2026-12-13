@@ -27,7 +27,7 @@
 open import Once.Spec.Numerics using (TargetNum)
 open import Once.IR.Semantics.Trace using (FFIAnswers)
 open import Once.LinCore.Core.FlatTypes using (Base)
-open import Once.CCC.FrameSemantics using (FrameSemantics)
+open import Once.CCC.FrameSemantics using (FrameSemantics; module FrameSemantics)
 open import Data.Nat using (ℕ)
 
 module Once.LinCore.VCode.Image.StackSegments (fmt : TargetNum) (ans : FFIAnswers) (bw : Base → ℕ) {FS : FrameSemantics} where
@@ -52,7 +52,7 @@ open import Once.CCC.Machine.SMCore
 open import Once.CCC.Machine.Flat using (module FlatMachine)
 open import Once.CCC.Machine.FrameFree using (EmittableI)
 open import Once.CCC.Machine.Footprint using (FpView; fpView; fv-ctrl; fv-alloc; fv-free; fv-chain; fv-room; fv-other)
-open import Once.CCC.Codegen.RoomChecks using (room-checks)
+open import Once.CCC.Codegen.RoomChecks using (module Rooms)
 open import Once.LinCore.Core.FlatTypes using (Lit)
 open import Once.LinCore.VCode.Syntax fmt using (VFun; module VFun)
 open import Once.LinCore.VCode.Check.Soundness fmt using (targetsF)
@@ -269,12 +269,12 @@ module F (ldConst : ∀ {b} → Lit b → AbstractInstr) (ld : LdC ldConst) (k :
            (mainTag vm) (funsTag VP 1 (λ i e → e) ts vf _)
 
     -- ★★ the room-checked image has segments
-    seg : Seg (room-checks (progC mainF VP))
+    seg : Seg (Rooms.room-checks (FrameSemantics.fs-rooms FS) (progC mainF VP))
     seg = SegRoom.seg Lab Bud uniq (progC mainF VP) (EE.em-start mainF VP) (GD.em-guard mainF VP tm ts) image-tag
 
     -- ★★ its stack is bounded: at every step a run from a start state has not halted at, the frames
     -- in use are `F` of where it is
     bounded : ∀ fs₀ → fpc fs₀ ≡ 0 → frame-slots (falloc fs₀) ≡ 0 → saved-frames (falloc fs₀) ≡ [] → fret fs₀ ≡ []
-            → ∀ n → LocState.halted (floc (exec-flat n (room-checks (progC mainF VP)) fs₀)) ≡ false
-            → Inv (room-checks (progC mainF VP)) (exec-flat n (room-checks (progC mainF VP)) fs₀)
-    bounded = Steps.bounded (room-checks (progC mainF VP)) seg
+            → ∀ n → LocState.halted (floc (exec-flat n (Rooms.room-checks (FrameSemantics.fs-rooms FS) (progC mainF VP)) fs₀)) ≡ false
+            → Inv (Rooms.room-checks (FrameSemantics.fs-rooms FS) (progC mainF VP)) (exec-flat n (Rooms.room-checks (FrameSemantics.fs-rooms FS) (progC mainF VP)) fs₀)
+    bounded = Steps.bounded (Rooms.room-checks (FrameSemantics.fs-rooms FS) (progC mainF VP)) seg

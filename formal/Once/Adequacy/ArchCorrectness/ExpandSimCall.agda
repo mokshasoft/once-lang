@@ -36,7 +36,7 @@ open import Once.CCC.Machine.Flat using (module FlatMachine)
 open import Once.CCC.Label using (LabelId; module LabelId; e-fn)
 open import Once.CCC.Codegen.AllocExpand
 open Classes
-open import Once.CCC.Codegen.RoomChecks using (room-checks)
+open import Once.CCC.Codegen.RoomChecks using (module Rooms)
 open import Once.Denotation.Program using (IRProgram)
 open import Once.Spec.Trace using (_⊑ᵗ⟨_⟩_)
 open import Once.CCC.FrameSemantics using (fs-numerics; module FrameSemantics)
@@ -256,8 +256,8 @@ module _ (C : Classes) (small : 3 + count C ≤ rec-size)
     -- ★★ THE ARCH RUNS THE CALL MODE, room-checked, with the program's trace: the
     -- outlined image's expansion, by the expansion's own theorem, from the outlined
     -- run that shows what the image's shows
-    sim-call : ArithTable (room-checks (expand C P′)) env → FlatShows FS P start q
-             → Machine.trace (δ env (compile (room-checks (expand C P′)))) init ⊑ᵗ⟨ _≡_ ⟩ ⟦ just q ⟧IRᵗ (fs-numerics FS) (FrameSemantics.fs-interp FS)
+    sim-call : ArithTable (Rooms.room-checks (FrameSemantics.fs-rooms FS) (expand C P′)) env → FlatShows FS P start q
+             → Machine.trace (δ env (compile (Rooms.room-checks (FrameSemantics.fs-rooms FS) (expand C P′)))) init ⊑ᵗ⟨ _≡_ ⟩ ⟦ just q ⟧IRᵗ (fs-numerics FS) (FrameSemantics.fs-interp FS)
     sim-call tb fl =
       ES.sim-exp C small in-range fits q b rsv (skip ks ++ map site-call T) env Sz uniform
         sz-alloc′ sz-free′ sz-chain′ (lab′ ImgL skip-img img) (jmp′ ImgL skip-img jmp-lbl) br′ brr′ no-lrec′ no-srec′ em′ snd′ tb shows′

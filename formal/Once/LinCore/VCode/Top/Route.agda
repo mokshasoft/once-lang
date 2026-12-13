@@ -37,7 +37,7 @@ open import Once.IR.Semantics.Trace using (module Interp)
 open import Once.CCC.FrameSemantics using (FrameSemantics; fs-numerics; module FrameSemantics)
 open import Once.CCC.Machine.SMCore using (AbstractTrace)
 open import Once.CCC.Codegen.FlatStepLemmas using (module FlatStepsAPI)
-open import Once.CCC.Codegen.RoomChecks using (room-checks)
+open import Once.CCC.Codegen.RoomChecks using (module Rooms)
 open import Once.CCC.Codegen.ImageExterns using (image-externs)
 open import Once.Adequacy.ArchCorrectness.Interface using (ArchSim; module ArchSim; FlatShows; start-at; ExtMiss)
 open import Once.Target.Backend using (Backend; module Backend; file-table)
@@ -58,7 +58,7 @@ module Once.LinCore.VCode.Top.Route {o : CanonicalName} {B : Backend} (A : ArchS
 -- ★ WHAT THE COMPILER'S IMAGE OWES THE ARCH LAYER: its external ops miss its file's arith table (the
 -- slot path's `CoreOwed.ext-miss`, here of the `--vcode` image)
 ExtMissV : Set
-ExtMissV = ExtMiss (ArchSim.FS A) (ArchSim.block-env A (file-table (Backend.payload B) (bsV A tbl ir bf))) (room-checks (imageV A tbl ir bf k))
+ExtMissV = ExtMiss (ArchSim.FS A) (ArchSim.block-env A (file-table (Backend.payload B) (bsV A tbl ir bf))) (Rooms.room-checks (FrameSemantics.fs-rooms (ArchSim.FS A)) (imageV A tbl ir bf k))
 
 module _ (budget : ℕ) (tail : AbstractTrace)
          -- the flat theorem at the compiler's image, from the simulation's start (`VCode.Top.Flat`)
@@ -91,18 +91,18 @@ module _ (budget : ℕ) (tail : AbstractTrace)
 
   -- ★ the route's owed record, from the compiler's image's
   owed : ExtMissV → Once.LinCore.VCode.Apex.FileRoute.NewImageV.N.Owed o A tbl ir bf k apexV
-  owed h = record { o-ext-miss = subst (λ im → ExtMiss (ArchSim.FS A) (ArchSim.block-env A (file-table (Backend.payload B) (bsV A tbl ir bf))) (room-checks im)) (sym core≡) h }
+  owed h = record { o-ext-miss = subst (λ im → ExtMiss (ArchSim.FS A) (ArchSim.block-env A (file-table (Backend.payload B) (bsV A tbl ir bf))) (Rooms.room-checks (FrameSemantics.fs-rooms (ArchSim.FS A)) im)) (sym core≡) h }
 
   module _ (a : Once.CCC.Codegen.AllocExpandClasses.Alloc) where
     -- ★★ THE FILE THE COMPILER WRITES FOR `--vcode` (`Emit.fileOfᵛ` is `fileAtᵛ … (imageV k) (image-externs (imageV k))`),
     -- either allocator mode, runs on the simulation's machine with master's meaning of the program…
     file-tr : (inl : Bool) (ex : List String) → ExtMissV
-            → ArchSim.run-file A (Once.LinCore.Compile.ImageAndFile.fileAtᵛ (fs-numerics (ArchSim.FS A)) B a inl (Once.LinCore.Bridge.Program.Build.Bridged.tl bf) (Once.LinCore.Bridge.Program.Build.Bridged.mpm bf) (imageV A tbl ir bf k) ex)
+            → ArchSim.run-file A (Once.LinCore.Compile.ImageAndFile.fileAtᵛ (fs-numerics (ArchSim.FS A)) (FrameSemantics.fs-rooms (ArchSim.FS A)) B a inl (Once.LinCore.Bridge.Program.Build.Bridged.tl bf) (Once.LinCore.Bridge.Program.Build.Bridged.mpm bf) (imageV A tbl ir bf k) ex)
               ⊑ᵗ⟨ _≡_ ⟩ ⟦ just (irProgram tbl ir) ⟧IRᵗ (fs-numerics (ArchSim.FS A)) (FrameSemantics.fs-interp (ArchSim.FS A))
     file-tr inl ex h = Once.LinCore.VCode.Apex.FileRoute.NewImageV.file-atᵛ o A tbl ir bf k apexV a inl ex (owed h)
 
     -- ★★ …and is what the assembler demands
     file-wf : (inl : Bool)
-            → Backend.AsmWF B (Once.LinCore.Compile.ImageAndFile.fileAtᵛ (fs-numerics (ArchSim.FS A)) B a inl (Once.LinCore.Bridge.Program.Build.Bridged.tl bf) (Once.LinCore.Bridge.Program.Build.Bridged.mpm bf) (imageV A tbl ir bf k)
+            → Backend.AsmWF B (Once.LinCore.Compile.ImageAndFile.fileAtᵛ (fs-numerics (ArchSim.FS A)) (FrameSemantics.fs-rooms (ArchSim.FS A)) B a inl (Once.LinCore.Bridge.Program.Build.Bridged.tl bf) (Once.LinCore.Bridge.Program.Build.Bridged.mpm bf) (imageV A tbl ir bf k)
                                  (image-externs (imageV A tbl ir bf k)))
     file-wf inl = Once.LinCore.VCode.Apex.FileRoute.NewImageV.file-wf-atᵛ o A tbl ir bf k apexV a inl

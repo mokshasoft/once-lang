@@ -13,7 +13,7 @@
 --     block functions are named `e-fn`, another index's trampolines miss).
 --   * `named-op`: every op call of the room-checked image is what an op of
 --     the universe lowers to (`RI`'s `OpK`, through the emission's forms,
---     `VCode.Image.EveryInstruction.Forms.progQ`, and the room checks, `All-room`), so, the
+--     `VCode.Image.EveryInstruction.Forms.progQ`, and the room checks, `Once.CCC.Codegen.RoomChecksFacts.All-room (FrameSemantics.fs-rooms FS)`), so, the
 --     universe's ops among a program's `Uo` whose ops are canonical (for the
 --     compiler: CoreOpt's input, by `CoreOpt.LentOpsKept.ops-core` over `CoreOpt.Pipeline`'s
 --     `optDefs` then `lentDefs`, and the bridge's `canon`), it names one of `Uo`'s blocks (`ImageOwned.named-call`), the
@@ -49,8 +49,8 @@ open import Relation.Nullary.Decidable using (dec-true; dec-false)
 open import Relation.Binary.PropositionalEquality.Core using (sym; trans; cong; subst)
 open import Once.CCC.Label using (EntryId; e-fn; e-thunk; _≟ᴱ_)
 open import Once.CCC.Machine.SMCore using (AbstractInstr; RegOps; instr-sigop)
-open import Once.CCC.Codegen.RoomChecks using (room-checks)
-open import Once.CCC.Codegen.RoomChecksFacts using (All-room)
+open import Once.CCC.Codegen.RoomChecks using (module Rooms)
+import Once.CCC.Codegen.RoomChecksFacts
 import Once.CCC.Codegen.RoomChecks
 import Once.CCC.Codegen.RoomReserve
 open import Once.SigOp.Info using (SigOpInfo)
@@ -314,13 +314,13 @@ module P {Γ} (ds : Defs Γ) (f : LTm Γ One One) (ldConst : ∀ {b} → Lit b �
     image-sig = (λ si ()) ∷ progQ QSig mainV VP main-RI all-RI
 
   -- ★ every op call of the room-checked image: an op of the universe, lowered
-  sigops : ∀ {A B} (si : SigOpInfo A B) → instr-sigop si ∈ room-checks image → Σ Sig λ s → s ∈ Univ.ops U × sig si ≡ opSig s (cmpOf s)
+  sigops : ∀ {A B} (si : SigOpInfo A B) → instr-sigop si ∈ Rooms.room-checks (FrameSemantics.fs-rooms FS) image → Σ Sig λ s → s ∈ Univ.ops U × sig si ≡ opSig s (cmpOf s)
   sigops {A} {B} si m =
-    Data.List.Relation.Unary.All.lookup {P = SigIn} (All-room {P = SigIn} image (λ _ si ()) sig-re image-sig) m {A} {B} si refl
+    Data.List.Relation.Unary.All.lookup {P = SigIn} (Once.CCC.Codegen.RoomChecksFacts.All-room (FrameSemantics.fs-rooms FS) {P = SigIn} image (λ _ si ()) sig-re image-sig) m {A} {B} si refl
 
   -- ★★ `named-op`: the universe's ops among `Uo`'s, `Uo`'s canonical, so each call names one of `Uo`'s blocks
   named-op : (Uo : Univ) → (∀ {s} → s ∈ Univ.ops U → s ∈ Univ.ops Uo) → (∀ {s} → s ∈ Univ.ops Uo → Canonical (Sig.info s))
-           → ∀ {A B} (si : SigOpInfo A B) → instr-sigop si ∈ room-checks image
+           → ∀ {A B} (si : SigOpInfo A B) → instr-sigop si ∈ Rooms.room-checks (FrameSemantics.fs-rooms FS) image
            → Named (Once.LinCore.Image.ArithBlocks.imageBlocks (fs-numerics FS) bw Uo) si
   named-op Uo incl canon si m =
     Once.LinCore.ImageOwned.named-call (fs-numerics FS) bw Uo canon si

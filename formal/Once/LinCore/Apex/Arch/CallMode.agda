@@ -83,12 +83,12 @@ module NewImageC (tbl : List IRFun) (ir : Once.IR.IR Once.IRTy.Unit Once.IRTy.Un
     -- (as the file of the record's image: `Compile.ImageAndFile.fileOfImage`; the compiler's is it along the
     -- image's equation, `Apex.Arch.File`/`VCode.Apex.FileRoute`)
     file-imgᶜ : (ex : List String) → Owed
-              → run-file (Once.LinCore.Compile.ImageAndFile.fileOfImage (fs-numerics FS) B a false image bs ex) ⊑ᵗ⟨ _≡_ ⟩ ⟦ just (irProgram tbl ir) ⟧IRᵗ (fs-numerics FS) (FrameSemantics.fs-interp FS)
+              → run-file (Once.LinCore.Compile.ImageAndFile.fileOfImage (fs-numerics FS) (FrameSemantics.fs-rooms FS) B a false image bs ex) ⊑ᵗ⟨ _≡_ ⟩ ⟦ just (irProgram tbl ir) ⟧IRᵗ (fs-numerics FS) (FrameSemantics.fs-interp FS)
     file-imgᶜ ex O =
       subst (λ T → T ⊑ᵗ⟨ _≡_ ⟩ ⟦ just (irProgram tbl ir) ⟧IRᵗ (fs-numerics FS) (FrameSemantics.fs-interp FS)) (sym (file-runs P‴ bs ex)) (conc-trᶜ O)
 
     file-wfᶜ : Backend.AsmWF B (Backend.file B P‴ (file-table (Backend.payload B) bs) (image-externs image))
     file-wfᶜ = wf-room _ _ _ bs (image-externs image) (SW.Xc.image-wfᶜ PLC.C)
-    file-wf-imgᶜ : Backend.AsmWF B (Once.LinCore.Compile.ImageAndFile.fileOfImage (fs-numerics FS) B a false image bs (image-externs image))
+    file-wf-imgᶜ : Backend.AsmWF B (Once.LinCore.Compile.ImageAndFile.fileOfImage (fs-numerics FS) (FrameSemantics.fs-rooms FS) B a false image bs (image-externs image))
     file-wf-imgᶜ = file-wfᶜ
 

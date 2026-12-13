@@ -17,18 +17,23 @@
 -- so the proofs follow `checks`' own recursion and need no arithmetic.
 ------------------------------------------------------------------------
 
-module Once.CCC.Codegen.RoomChecksFacts where
+open import Data.Nat.Base using (ℕ)
+open import Once.Spec.Name using (CanonicalName)
+
+-- (at the rooms the pass runs at: `RoomChecks.Rooms`)
+module Once.CCC.Codegen.RoomChecksFacts (rooms : CanonicalName → ℕ) where
 
 open import Data.Bool using (Bool; true; false; if_then_else_)
 open import Data.List using (List; []; _∷_)
 open import Data.Maybe using (Maybe; just; nothing)
-open import Data.Nat.Base using (ℕ; zero; suc)
+open import Data.Nat.Base using (zero; suc)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; trans; cong)
 import Relation.Binary.PropositionalEquality
 open import Once.CCC.FrameSemantics using (FrameSemantics)
 open import Once.CCC.Machine.Flat using (module FlatMachine)
 open import Once.CCC.Machine.SMCore using (AbstractInstr; AbstractTrace; instr-room; Room; instr-ctrl; c-start)
-open import Once.CCC.Codegen.RoomChecks using (boundary?; stretch; checks; room-checks; room-checks-def; max-entry; pick; re; reserve; rsv-of)
+open import Once.CCC.Codegen.RoomChecks using (boundary?; stretch; checks; max-entry; re; reserve; module Rooms)
+open Rooms rooms using (room-checks; room-checks-def; pick; rsv-of)
 open import Once.CCC.Codegen.RoomReserve using (module ReserveRun; re-inv; reserve-twice; reserve-drop; max-entry-reserve; owner-from-reserve; till-reserve; checks-reserve; strip-reserve; All-reserve)
 open import Once.CCC.Codegen.StackDepth using (Depths; Owner; o-start; own; owner-from; before-from)
 
@@ -369,7 +374,8 @@ module _ {X : Set} {P : X → Set} (F : AbstractTrace → List X) (f : AbstractI
 -- code spends after it up to the next check, and an ordinary instruction's
 -- measure is its own spend plus its successor's.
 ------------------------------------------------------------------------
-open import Once.CCC.Codegen.RoomChecks using (room?; till-check; spend; entry-frame; r0; _⊕ʳ_; strip; tbl)
+open import Once.CCC.Codegen.RoomChecks using (room?; till-check; spend; entry-frame; r0; _⊕ʳ_; strip)
+open Rooms rooms using (tbl)
 
 open import Data.List using (drop)
 open import Data.Nat.Base using (_⊔_; _+_)
@@ -405,7 +411,7 @@ module _ where
   private
     pick-by-me : ∀ (u v : AbstractTrace) (T : Depths) (b : Bool) → max-entry u ≡ max-entry v → pick-by u T b ≡ pick-by v T b
     pick-by-me u v T true  e = refl
-    pick-by-me u v T false e = cong T₀ e
+    pick-by-me u v T false e = cong (T₀ (Depths.room T)) e
 
   pick-of-reserve : ∀ (n : ℕ) (t : AbstractTrace) (T : Depths) → pick-of (reserve n t) T ≡ pick-of t T
   pick-of-reserve n t T =
@@ -416,7 +422,7 @@ module _ where
   opaque
     unfolding pick
     pick-reserve : ∀ (n : ℕ) (t : AbstractTrace) → pick (reserve n t) ≡ pick t
-    pick-reserve n t = trans (cong (λ u → pick-of (reserve n t) (table u)) (reserve-twice 0 n t)) (pick-of-reserve n t (table (reserve 0 t)))
+    pick-reserve n t = trans (cong (λ u → pick-of (reserve n t) (table rooms u)) (reserve-twice 0 n t)) (pick-of-reserve n t (table rooms (reserve 0 t)))
 
   tbl-room : ∀ (t : AbstractTrace) → NoRoom t → tbl (room-checks t) ≡ pick t
   tbl-room t a = Relation.Binary.PropositionalEquality.subst (λ p → tbl p ≡ pick t) (sym (room-checks-def t))
@@ -668,7 +674,7 @@ module PickCert {FS : FrameSemantics} where
     pick-cert t = by T (consistent? T (reserve (Depths.past₀ T) (checks T o-start t))) refl
       where
         T : Depths
-        T = table (reserve 0 t)
+        T = table rooms (reserve 0 t)
         -- (an entry is not the start: the reserve leaves it where it was)
         entries-le′ : ∀ (T′ : Depths) (m : ℕ) → ∀ pc e b → at (reserve m (checks T′ o-start t)) pc ≡ just (instr-ctrl (c-entry e b)) → b ≤ max-entry t
         entries-le′ T′ m pc e b f =
@@ -679,8 +685,8 @@ module PickCert {FS : FrameSemantics} where
            → Cert (pick-by t T′ b) (reserve (Depths.past₀ (pick-by t T′ b)) (checks (pick-by t T′ b) o-start t))
         by T′ true  c = cert-of T′ (reserve (Depths.past₀ T′) (checks T′ o-start t)) c
         by T′ false _ =
-          cert₀ (max-entry t) (reserve (Depths.past₀ (T₀ (max-entry t))) (checks (T₀ (max-entry t)) o-start t))
-                (entries-le′ (T₀ (max-entry t)) (Depths.past₀ (T₀ (max-entry t))))
+          cert₀ (Depths.room T′) (max-entry t) (reserve (Depths.past₀ (T₀ (Depths.room T′) (max-entry t))) (checks (T₀ (Depths.room T′) (max-entry t)) o-start t))
+                (entries-le′ (T₀ (Depths.room T′) (max-entry t)) (Depths.past₀ (T₀ (Depths.room T′) (max-entry t))))
 
 ------------------------------------------------------------------------
 -- D490: NOTHING FALLS INTO AN ENTRY — an entry follows a jump, a return or the

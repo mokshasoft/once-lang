@@ -33,7 +33,7 @@ open import Once.Adequacy.MachineTrace using (module Machine)
 open import Once.Denotation.Program using (IRFun)
 open import Once.IR.Semantics.Trace using (module Interp)
 open import Once.CCC.FrameSemantics using (fs-numerics; module FrameSemantics)
-open import Once.CCC.Codegen.RoomChecks using (room-checks)
+open import Once.CCC.Codegen.RoomChecks using (module Rooms)
 open import Once.CCC.Machine.SMCore
   using (AbstractTrace; AbstractInstr; instr-ctrl; c-ret; c-start; start-stack-words; instr-call-closure; instr-sigop; instr-alloc-heap; instr-free-heap; SV-Ptr; SV-Code; module LocState; module AllocState)
 open import Data.Sum.Base using (_⊎_)
@@ -105,7 +105,7 @@ module NewImageCH (tbl : List IRFun) (ir : Once.IR.IR Once.IRTy.Unit Once.IRTy.U
     imageᶜ = Once.CCC.Codegen.AllocExpand.expand PLC.C imageᵒ
 
     P‴ : AbstractTrace
-    P‴ = room-checks imageᶜ
+    P‴ = Rooms.room-checks (FrameSemantics.fs-rooms FS) imageᶜ
 
     module _ where
       ks-pos : ∀ k → k ∈ ksᶜ → 1 Data.Nat.≤ k
@@ -119,8 +119,8 @@ module NewImageCH (tbl : List IRFun) (ir : Once.IR.IR Once.IRTy.Unit Once.IRTy.U
 
       -- an op the room-checked call image calls is one the room-checked image calls
       sig-backᶜ : ∀ {A B} (si : Once.SigOp.Info.SigOpInfo A B) → instr-sigop si ∈ P‴ → instr-sigop si ∈ P′
-      sig-backᶜ si m = EM.∈-room image (Once.CCC.Codegen.AllocOutline.sig-out {FS} si ksᶜ LI.budget start-stack-words LI.tail
-                         (CDC.exp-sig 0 imageᵒ (Emitted.em-alloc emᵒ) si (EM.room-sig imageᶜ si m))) (λ _ _ ())
+      sig-backᶜ si m = EM.∈-room (FrameSemantics.fs-rooms FS) image (Once.CCC.Codegen.AllocOutline.sig-out {FS} si ksᶜ LI.budget start-stack-words LI.tail
+                         (CDC.exp-sig 0 imageᵒ (Emitted.em-alloc emᵒ) si (EM.room-sig (FrameSemantics.fs-rooms FS) imageᶜ si m))) (λ _ _ ())
 
     namedᶜ : Data.List.Relation.Unary.All.All (BT.SigNamed bs) P‴
     namedᶜ = Data.List.Relation.Unary.All.tabulate λ {i} m {A} {B} si e →

@@ -32,6 +32,7 @@ import qualified MAlonzo.Code.Once.Parser
 import qualified MAlonzo.Code.Once.Parser.Module.Core
 import qualified MAlonzo.Code.Once.Parser.Module.Resolve
 import qualified MAlonzo.Code.Once.Spec.Surface.Syntax
+import qualified MAlonzo.Code.Once.Target.ABI.Window
 import qualified MAlonzo.Code.Once.Target.Arch
 import qualified MAlonzo.Code.Once.Warnings
 
@@ -62,6 +63,7 @@ data T_Runs_6
                       Bool ->
                       Bool ->
                       MAlonzo.Code.Once.Target.Arch.T_Arch_6 ->
+                      [MAlonzo.Code.Agda.Builtin.Sigma.T_Σ_14] ->
                       MAlonzo.Code.Once.Parser.Module.Core.T_Resolved_8 ->
                       MAlonzo.Code.Data.Sum.Base.T__'8846'__30)
                      (MAlonzo.Code.Once.Parser.Module.Core.T_Resolved_8 ->
@@ -170,6 +172,7 @@ d_assembly_52 ::
   Bool ->
   Bool ->
   MAlonzo.Code.Once.Target.Arch.T_Arch_6 ->
+  [MAlonzo.Code.Agda.Builtin.Sigma.T_Σ_14] ->
   MAlonzo.Code.Once.Parser.Module.Core.T_Resolved_8 ->
   MAlonzo.Code.Data.Sum.Base.T__'8846'__30
 d_assembly_52 v0
@@ -267,11 +270,16 @@ d_runs_70
       (coe MAlonzo.Code.Once.Compile.d_moduleToIR_1282)
       (coe MAlonzo.Code.Once.Parser.Module.Resolve.d_resolveImports_884)
       (coe MAlonzo.Code.Once.Warnings.d_warningsFor_410)
-      (coe MAlonzo.Code.Once.LinCore.Compile.Driver.d_assemblyFlags_806)
+      (coe
+         (\ v0 v1 v2 v3 v4 v5 v6 v7 ->
+            MAlonzo.Code.Once.LinCore.Compile.Driver.d_assemblyFlags_858
+              (coe v0) (coe v1) (coe v2) (coe v3) (coe v4) (coe v5) (coe v6)
+              (coe
+                 MAlonzo.Code.Once.Target.ABI.Window.d_needs'45'of_8 (coe v7))))
       (coe MAlonzo.Code.Once.Inspect.d_signatures_40)
       (coe MAlonzo.Code.Once.Inspect.d_check_48)
       (coe MAlonzo.Code.Once.Inspect.d_dumpIR_68)
-      (\ v0 v1 v2 -> coe MAlonzo.Code.Once.Measure.du_statsOf_124 v1 v2)
+      (\ v0 v1 v2 -> coe MAlonzo.Code.Once.Measure.du_statsOf_130 v1 v2)
       (coe MAlonzo.Code.Once.Format.d_formatSource_14)
-      (coe MAlonzo.Code.Once.LinCore.Compile.Driver.d_dumpCore'7515'_740)
-      (coe MAlonzo.Code.Once.LinCore.Compile.Driver.d_report'7515'_472)
+      (coe MAlonzo.Code.Once.LinCore.Compile.Driver.d_dumpCore'7515'_786)
+      (coe MAlonzo.Code.Once.LinCore.Compile.Driver.d_report'7515'_510)

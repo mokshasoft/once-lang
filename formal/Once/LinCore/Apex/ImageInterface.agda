@@ -35,7 +35,7 @@ open import Once.CCC.Machine.SMCore
         ; instr-load; instr-store; s-word; p-rec; instr-sigop; module LocState; module AllocState )
 open import Once.CCC.Machine.Flat using (module FlatMachine)
 open import Once.CCC.Codegen.FlatStepLemmas using (module FlatStepsAPI)
-open import Once.CCC.Codegen.RoomChecks using (room-checks)
+open import Once.CCC.Codegen.RoomChecks using (module Rooms)
 open import Once.IR.Semantics.Trace using (module Interp)
 open import Once.Denotation.Program using (IRFun; irProgram)
 open import Once.SigOp.Info using (SigOpInfo)
@@ -79,7 +79,7 @@ module _ (FS : FrameSemantics) where
       image    : AbstractTrace
       -- the compiler's image (`Compile.ImageAndFile.imageAt`, of the sources in the bridge's order)
       image-eq : image ≡ Once.LinCore.Compile.ImageAndFile.imageAt (fs-numerics FS) (FrameSemantics.fs-gp FS) (Once.LinCore.Bridge.Program.Build.srcOrder (fs-numerics FS) srcs []) pm
-      bounded  : StackOK (room-checks image)
+      bounded  : StackOK (Rooms.room-checks (FrameSemantics.fs-rooms FS) image)
 
 ------------------------------------------------------------------------
 -- ★ THE APEX'S IMAGE, for a bridged program on an arch
@@ -105,7 +105,7 @@ module _ {o : CanonicalName} {B : Backend} (A : ArchSim o B) (tbl : List IRFun) 
       flat-sound : FlatStepsAPI.Sound {FS} (shaped budget tail) (ArchSim.start A)
       flat-ir    : FlatShows FS (shaped budget tail) (ArchSim.start A) (irProgram tbl ir)
       emitted : Emitted (shaped budget tail)
-      named-op : ∀ {X Y} (si : SigOpInfo X Y) → instr-sigop si ∈ room-checks (shaped budget tail)
+      named-op : ∀ {X Y} (si : SigOpInfo X Y) → instr-sigop si ∈ Rooms.room-checks (FrameSemantics.fs-rooms FS) (shaped budget tail)
                → Named (Once.LinCore.Compile.ImageAndFile.blocksAt (fs-numerics FS) BF.tl BF.mpm) si
       no-lrec  : ∀ k w r → fetch (shaped budget tail) k ≡ just (instr-load (s-word (p-rec w)) r) → ⊥
       no-srec  : ∀ k w r → fetch (shaped budget tail) k ≡ just (instr-store r (p-rec w)) → ⊥
@@ -131,7 +131,7 @@ module _ {o : CanonicalName} {B : Backend} (A : ArchSim o B) (tbl : List IRFun) 
       emitted : Emitted (shaped budget tail)
 
       -- ★ every op call, room-checked, names one of the program's blocks (the arith table)
-      named-op : ∀ {X Y} (si : SigOpInfo X Y) → instr-sigop si ∈ room-checks (shaped budget tail)
+      named-op : ∀ {X Y} (si : SigOpInfo X Y) → instr-sigop si ∈ Rooms.room-checks (FrameSemantics.fs-rooms FS) (shaped budget tail)
                → Named (Once.LinCore.Compile.ImageAndFile.blocksAt (fs-numerics FS) BF.tl BF.mpm) si
 
       -- ★ what the allocator's expansion reads (`ExpandSim`): no record word moves
