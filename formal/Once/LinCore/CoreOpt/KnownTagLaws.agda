@@ -22,7 +22,6 @@ open import Once.IR.Semantics.Trace using (FFIAnswers)
 
 module Once.LinCore.CoreOpt.KnownTagLaws (fmt : TargetNum) (ans : FFIAnswers) where
 
-import Data.Bool
 open import Data.Maybe.Base using (Maybe; just; nothing)
 open import Data.Product.Base using (_,_)
 open import Data.Sum.Base using (inj₁; inj₂)
@@ -35,7 +34,7 @@ open import Once.LinCore.Events.Bisimilarity fmt ans using (_≈_; ≈-refl; ≈
 open import Once.LinCore.CoreOpt.Rewrite fmt using (blk?)
 open import Once.LinCore.CoreOpt.Laws fmt ans using (cata-cong)
 open import Once.LinCore.CoreOpt.KnownTag fmt
-open import Once.LinCore.CoreOpt.KnownClosure fmt using (Ev; lv-id; evAt)
+open import Once.LinCore.CoreOpt.KnownClosure fmt using (Ev; lv-id; evAt; at-call)
 open import Once.LinCore.CoreOpt.KnownClosureLaws fmt ans using (ev-sound)
 
 module _ {Γ : Cx} (ρ : Env Γ) where
@@ -307,7 +306,7 @@ module _ {Γ : Cx} (ρ : Env Γ) where
   ktE-sound f q v nothing  = ktT-sound f q v
 
   ktC-sound : ∀ {E A B C} (f : Tm Γ E B C) (q : Tm Γ E A B) (v : CompV f) → ∀ e x → Lᶜ ρ (f ∘l q) e x ≈ Lᶜ ρ (ktC f q v) e x
-  ktC-sound f q v = ktE-sound f q v (evAt Data.Bool.false lv-id f q)
+  ktC-sound f q v = ktE-sound f q v (evAt at-call lv-id f q)
 
   private
     ktIter-s : ∀ {E A B} (f : Tm Γ E A (B ⊕t A)) (β : Blk f) (n : Tm Γ E A (B ⊕t A)) m

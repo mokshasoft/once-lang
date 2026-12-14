@@ -34,8 +34,9 @@ open import Relation.Binary.PropositionalEquality.Core using (_≡_; sym)
 open import Once.IR.Semantics.Event using (SigOpEvent)
 open import Once.IR.Semantics.Trace using (T; ret; Interp; run)
 open import Data.Sum.Base using (_⊎_; inj₁; inj₂)
-import Data.Bool
-open import Once.LinCore.CoreOpt.KnownClosure fmt using (Ev; lv-id; evAt)
+open import Once.LinCore.CoreOpt.KnownClosure fmt using (Ev; lv-id; evAt; at-tail; at-fuse; Fd; here; fd?; fdRest; fdOne; enTm)
+open import Once.LinCore.CoreOpt.ExpMap fmt using (Mp; MpV; mpv; mp?; mpSub; expG; expMap)
+open import Once.LinCore.CoreOpt.ExpMapLaws fmt ans using (fd-K; exp-call)
 open import Once.LinCore.CoreOpt.KnownClosureLaws fmt ans using (ev-sound)
 open import Once.IR.Semantics.Iterative using (T∞; return∞)
 open import Once.Denotation.Approx using (approx)
@@ -46,7 +47,7 @@ open import Once.LinCore.Events.Bisimilarity fmt ans
   using (_≈_; ≈-refl; >>=-cong; ≈-trans; ≈-sym; _≈[_]_; module _≈[_]_; BlR; ≈retR; >>=-congR; ≈R-∘; ≈-≈R; ≈R-≈)
 open import Once.LinCore.Events.RunBisimilar fmt ans using (run-≈)
 open import Once.LinCore.Bridge.IR.PassMeaning fmt ans using (V; VEnv; ε; _▸_)
-open import Once.LinCore.CoreOpt.Rewrite fmt using (gd?; blk?; KEnv; sub)
+open import Once.LinCore.CoreOpt.Rewrite fmt using (gd?; blk?; KEnv; kωᶜ; sub)
 open import Once.LinCore.CoreOpt.Lifted fmt
 open import Once.LinCore.CoreOpt.Laws fmt ans using (lg-coh; KT; SubQ; KnownS; known-sound; sub-sound)
 open import Once.LinCore.CoreOpt.KnownTag fmt using (CompV; cv-lamω; cv-case; cv-lift; cv-other; compV; ktC; kt)
@@ -79,7 +80,7 @@ module _ {Γ : Cx} (ρ : Env Γ) where
   rootC-sound f g nothing e x  = >>=-cong ≈-refl (λ y → root-sound f e y)
 
   rootBy-sound : ∀ {E A B} (t : Tm Γ E A B) (v : RootV t) e x → Lᶜ ρ t e x ≈ Lᶜ ρ (rootBy t v) e x
-  rootBy-sound _ (rv-∘ f g) e x           = rootC-sound f g (evAt Data.Bool.true lv-id f g) e x
+  rootBy-sound _ (rv-∘ f g) e x           = rootC-sound f g (evAt at-tail lv-id f g) e x
   rootBy-sound _ (rv-case f g) e (inj₁ a) = root-sound f e a
   rootBy-sound _ (rv-case f g) e (inj₂ b) = root-sound g e b
   rootBy-sound t rv-other e x             = ≈-refl
@@ -128,11 +129,37 @@ module OptAt {Γ : Cx} {ρ ρ′ : Env Γ} (vρ : VEnv ρ ρ′) where
       relamG-R t γ q k p (kt t′) (gd? g (kt t′)) rf rq ks (λ {y} {z} ky a → ≈-trans (ss ky a) (kt-sound ρ′ t′ z a))
     relamS-R t γ q k p nothing   ss rf rq ks = comp-R rf rq
 
+    -- ★ (the `ana` lever) the fused closure's continuation: the converting closure over the found one's
+    -- value, against the fused closure over what is left of the operand (`ExpMapLaws.exp-call`)
+    exp-k : ∀ {E g g₀ A₀ B₀ A B Z} {f₀ : Tm Γ E (Fn many g₀ A₀ B₀) (Fn many g A B)} (t : Tm Γ (Fn many g₀ A₀ B₀) A B) (γ : Gd g t)
+            {o : Own t} (m : Mp g₀ A₀ B₀ o) (b₀ : LTm Γ (Z ⊗t A₀) B₀) (γ′ : Gd g (kt (mpSub m b₀))) → Rel f₀ (llamω t γ)
+          → ∀ {e e′} → V E e e′ → ∀ {y z} → Σ ⟦ Fn many g₀ A₀ B₀ ⟧ (λ y′ → V (Fn many g₀ A₀ B₀) y y′ × KT ρ′ (kωᶜ {g = g₀} b₀) y′ z)
+          → Lᶜ ρ f₀ e y ≈[ V (Fn many g A B) ] Lᶜ ρ′ (llamωᶜ {E = E} (kt (mpSub m b₀)) γ′) e′ z
+    exp-k t γ m b₀ γ′ rf re (y′ , vy , kc) =
+      retR-swap (Rel.app rf re vy) (λ r {a} {a′} ra → ≈R-≈ (r ra) (exp-call ρ′ t γ m b₀ γ′ kc a′))
+
+    expG-R : ∀ {E S g g₀ A₀ B₀ A B Z} {f₀ : Tm Γ E (Fn many g₀ A₀ B₀) (Fn many g A B)} {g₀′ : Tm Γ E S (Fn many g₀ A₀ B₀)}
+             (t : Tm Γ (Fn many g₀ A₀ B₀) A B) (γ : Gd g t) {o : Own t} (m : Mp g₀ A₀ B₀ o) (q : Tm Γ E S (Fn many g₀ A₀ B₀))
+             (p : Tm Γ E S Z) (b₀ : LTm Γ (Z ⊗t A₀) B₀) mγ
+           → Rel f₀ (llamω t γ) → Rel g₀′ q → (∀ e x → Lᶜ ρ′ q e x ≈[ KT ρ′ (kωᶜ {g = g₀} b₀) ] Lᶜ ρ′ p e x)
+           → Rel (f₀ ∘l g₀′) (expG t γ q p (kt (mpSub m b₀)) mγ)
+    expG-R t γ m q p b₀ (just γ′) rf rq ks =
+      rel λ {e} {e′} {x} {x′} re rx → >>=-congR (≈R-∘ (Rel.app rq re rx) (ks e′ x′)) (exp-k t γ m b₀ γ′ rf re)
+    expG-R t γ m q p b₀ nothing   rf rq ks = comp-R rf rq
+
+    expMap-R : ∀ {E S g Y A B} {f₀ : Tm Γ E Y (Fn many g A B)} {g₀ : Tm Γ E S Y} (t : Tm Γ Y A B) (γ : Gd g t) (q : Tm Γ E S Y)
+               {o : Own t} (mv : Maybe (MpV o)) (md : Maybe (Fd q here))
+             → Rel f₀ (llamω t γ) → Rel g₀ q → Rel (f₀ ∘l g₀) (expMap t γ q mv md)
+    expMap-R {g = g} t γ q (just (mpv m)) (just d) rf rq =
+      expG-R t γ m q (enTm (fdRest d)) (fdOne d) (gd? g (kt (mpSub m (fdOne d)))) rf rq (fd-K ρ′ d)
+    expMap-R t γ q (just (mpv m)) nothing rf rq = comp-R rf rq
+    expMap-R t γ q nothing        md      rf rq = comp-R rf rq
+
     relamω-R : ∀ {E S g Y A B} {f₀ : Tm Γ E Y (Fn many g A B)} {g₀ : Tm Γ E S Y}
                (t : Tm Γ Y A B) (γ : Gd g t) (q : Tm Γ E S Y) m → KnownS ρ′ q m
              → Rel f₀ (llamω t γ) → Rel g₀ q → Rel (f₀ ∘l g₀) (relamω t γ q m)
     relamω-R t γ q (just (X , k , p)) ks rf rq = relamS-R t γ q k p (sub k t) (sub-sound ρ′ k t) rf rq ks
-    relamω-R t γ q nothing            ks rf rq = comp-R rf rq
+    relamω-R t γ q nothing            ks rf rq = expMap-R t γ q (mp? (ownOf t)) (fd? at-fuse q here) rf rq
 
   -- ★ G4: a composite whose head is not a many-use closure: the known-tag rules (`CoreOpt.KnownTag.ktC`),
   -- by their law at the optimised side's labels (`KnownTagLaws.ktC-sound`)

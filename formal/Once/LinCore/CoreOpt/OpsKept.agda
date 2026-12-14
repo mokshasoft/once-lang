@@ -34,7 +34,8 @@ open import Once.LinCore.Core.Syntax fmt
 open import Once.LinCore.CoreOpt.Rewrite fmt using (m1; blk?; gd?; wordsOnly; KEnv; kid; kω; kωᶜ; k⊗; sub; go; subBev; subFst; subSnd; onlyId)
 open import Once.LinCore.CoreOpt.Lifted fmt
 open import Once.LinCore.CoreOpt.KnownTag fmt using (Arm; al; ar; Sd; sk; ss; Pd; pd; afterA; afterSd; afterP; liftA; liftS; combA; combS; distA; fromP; DistV; dv; nv; distV; sd?; pd?; sdComp; pick; foldTm; caseK; CaseV; cv; ncv; caseV; liftCaseK; liftK; CompV; cv-lamω; cv-case; cv-lift; cv-other; compV; ktT; ktE; ktC; ktIter; kt)
-open import Once.LinCore.CoreOpt.KnownClosure fmt using (Kc; kc-c; kc-l; bodyTm; En; en-id; en-tm; enTm; enAfter; enB; Pos; Pl; pl-id; pl-∘; pl-⊗l; pl-⊗r; pl-a₁; pl-a₂; pl-a₃; pl-a⁻₁; pl-a⁻₂; pl-a⁻₃; pl-sl; pl-sr; pl-ρ; pl-ρ⁻; pl-λ; pl-λ⁻; pl-b; plTm; Fd; fd-k; fd-f; fd-g; fd-l; fd-r; fd-b; fdX; fdRest; fdBody; Lv; lv-id; lv-one; atLv; Ev; ev-0; ev-∘; ev-b; betaE; evAt)
+open import Once.LinCore.CoreOpt.KnownClosure fmt using (Kc; kc-c; kc-l; bodyTm; En; en-id; en-tm; enTm; enAfter; enB; Pos; Pl; pl-id; pl-∘; pl-⊗l; pl-⊗r; pl-a₁; pl-a₂; pl-a₃; pl-a⁻₁; pl-a⁻₂; pl-a⁻₃; pl-sl; pl-sr; pl-ρ; pl-ρ⁻; pl-λ; pl-λ⁻; pl-b; plTm; Fd; fd-k; fd-f; fd-g; fd-l; fd-r; fd-b; fdX; fdRest; fdBody; Lv; lv-id; lv-one; atLv; Ev; ev-0; ev-∘; ev-b; betaE; evAt; at-call; at-tail; at-fuse; here; fd?; kcOne; fdOne)
+open import Once.LinCore.CoreOpt.ExpMap fmt using (Mp; mp-ev; mp-lift; mp-pre; MpV; mpv; mp?; mpSub; expG; expMap)
 import Data.Bool
 open import Once.LinCore.CoreOpt.MaybeLaws fmt using (OkM; okTriv; m1-ok; m2-ok; bind-ok)
 open import Once.LinCore.Image.Universe fmt bw using (ps; tmGot; defsGot; module Program; module Univ)
@@ -511,7 +512,7 @@ module _ {Γ} (ds : Defs Γ) {Z : List Sig} where
     ktE-ok f q v nothing hf hq  = ktT-ok f q v hf hq
 
   ktC-ok : ∀ {E A B C} (f : Tm Γ E B C) (q : Tm Γ E A B) (v : CompV f) → P ds f ⊆ Z → P ds q ⊆ Z → P ds (ktC f q v) ⊆ Z
-  ktC-ok f q v hf hq = ktE-ok f q v (evAt Data.Bool.false lv-id f q) hf hq
+  ktC-ok f q v hf hq = ktE-ok f q v (evAt at-call lv-id f q) hf hq
 
   private
     ktIter-ok : ∀ {E A B} (f : Tm Γ E A (B ⊕t A)) (β : Blk f) (n : Tm Γ E A (B ⊕t A)) m → P ds f ⊆ Z → P ds n ⊆ Z
@@ -563,6 +564,42 @@ module _ {Γ} (ds : Defs Γ) {Z : List Sig} where
   kt-ok (lop s) h = h
   kt-ok (lcata F (borrows p) alg) h = h
 
+  private
+    -- (the `ana` lever) the fused closure's body: the found closure's body, the conversions' terms
+    kcOne-ok : ∀ {E X g A B} {c : Tm Γ E X (Fn many g A B)} (k : Kc c) → P ds c ⊆ Z → P ds (kcOne k) ⊆ Z
+    kcOne-ok (kc-c b₀ γ) h = l⊆ {xs = P ds b₀} h
+    kcOne-ok (kc-l t γ) h  = ⊆++ {xs = []} ⊆[] (⊆++ {xs = [] ++ []} (⊆++ {xs = []} ⊆[] ⊆[]) (l⊆ {xs = P ds t} h))
+
+    fdOne-ok : ∀ {E S T g A B} {q : Tm Γ E S T} {π : Pos T (Fn many g A B)} (d : Fd q π) → P ds q ⊆ Z → P ds (fdOne d) ⊆ Z
+    fdOne-ok (fd-k k) h           = kcOne-ok k h
+    fdOne-ok (fd-f {f = f} d g) h = fdOne-ok d (l⊆ {xs = P ds f} h)
+    fdOne-ok (fd-g {f = f} p d) h = fdOne-ok d (r⊆ {xs = P ds f} h)
+    fdOne-ok (fd-l {f = f} d g) h = fdOne-ok d (l⊆ {xs = P ds f} h)
+    fdOne-ok (fd-r f d) h         = fdOne-ok d (r⊆ {xs = P ds f} h)
+    fdOne-ok (fd-b d) h           = fdOne-ok d h
+
+    mpSub-ok : ∀ {g A₀ B₀ A B Y} {t : Tm Γ (Fn many g A₀ B₀) A B} {o : Own t} (m : Mp g A₀ B₀ o) (b₀ : LTm Γ (Y ⊗t A₀) B₀)
+             → P ds t ⊆ Z → P ds b₀ ⊆ Z → P ds (mpSub m b₀) ⊆ Z
+    mpSub-ok mp-ev b₀ ht hb = hb
+    mpSub-ok (mp-lift {h = h} m) b₀ ht hb =
+      ⊆++ {xs = P ds h} (l⊆ {xs = P ds h} ht) (mpSub-ok m b₀ (r⊆ {xs = P ds h} ht) hb)
+    mpSub-ok (mp-pre {t = t} m) b₀ ht hb =
+      ⊆++ {xs = P ds (mpSub m b₀)} (mpSub-ok m b₀ (l⊆ {xs = P ds t} ht) hb) (⊆++ {xs = []} ⊆[] (r⊆ {xs = P ds t} ht))
+
+    expG-ok : ∀ {E S g Y X A B} (t : Tm Γ Y A B) (γ : Gd g t) (q : Tm Γ E S Y) (p : Tm Γ E S X) (b : LTm Γ (X ⊗t A) B) m
+            → P ds (llamω {E = E} t γ) ⊆ Z → P ds q ⊆ Z → P ds p ⊆ Z → P ds b ⊆ Z → P ds (expG t γ q p b m) ⊆ Z
+    expG-ok t γ q p b (just γ′) hf hq hp hb = ⊆++ (⊆++ hb ⊆[]) hp
+    expG-ok t γ q p b nothing   hf hq hp hb = ⊆++ hf hq
+
+  -- ★ (the `ana` lever) the fused closure keeps the converting closure's ops and the operand's
+  expMap-ok : ∀ {E S g Y A B} (t : Tm Γ Y A B) (γ : Gd g t) (q : Tm Γ E S Y) {o : Own t} (mv : Maybe (MpV o)) (md : Maybe (Fd q here))
+            → P ds (llamω {E = E} t γ) ⊆ Z → P ds q ⊆ Z → P ds (expMap t γ q mv md) ⊆ Z
+  expMap-ok {g = g} t γ q (just (mpv m)) (just d) hf hq =
+    expG-ok t γ q (enTm (fdRest d)) (kt (mpSub m (fdOne d))) (gd? g (kt (mpSub m (fdOne d)))) hf hq (rest-ok d hq)
+      (kt-ok (mpSub m (fdOne d)) (mpSub-ok m (fdOne d) (l⊆ {xs = P ds t} hf) (fdOne-ok d hq)))
+  expMap-ok t γ q (just (mpv m)) nothing hf hq = ⊆++ hf hq
+  expMap-ok t γ q nothing        md      hf hq = ⊆++ hf hq
+
 ------------------------------------------------------------------------
 -- The pass: the optimised term's ops among the original's
 ------------------------------------------------------------------------
@@ -584,7 +621,7 @@ module _ {Γ} (ds : Defs Γ) {Z : List Sig} where
               → P ds (llamω {E = E} t γ) ⊆ Z → P ds q ⊆ Z → P ds (relamω t γ q m) ⊆ Z
     relamω-ok t γ q (just (X , k , p)) (kq , pq) hf hq =
       relamS-ok t γ q p (sub k t) hf hq (λ m → hq (pq m)) (go-ok ds t k (l⊆ hf) (λ m → hq (kq m)))
-    relamω-ok t γ q nothing _ hf hq = ⊆++ hf hq
+    relamω-ok t γ q nothing _ hf hq = expMap-ok ds t γ q (mp? (ownOf t)) (fd? at-fuse q here) hf hq
 
   -- a composite, at its optimised parts (by the head's view, `CoreOpt.KnownTag.compV`)
   optV-ok : ∀ {E A B C} (f : Tm Γ E B C) (q : Tm Γ E A B) (v : CompV f) → P ds f ⊆ Z → P ds q ⊆ Z → P ds (optV f q v) ⊆ Z
@@ -603,7 +640,7 @@ module _ {Γ} (ds : Defs Γ) {Z : List Sig} where
   rootC-ok f g nothing hf hg  = ⊆++ {xs = P ds (root f)} (root-ok f hf) hg
 
   rootBy-ok : ∀ {E A B} (t : Tm Γ E A B) (v : RootV t) → P ds t ⊆ Z → P ds (rootBy t v) ⊆ Z
-  rootBy-ok _ (rv-∘ f g) h    = rootC-ok f g (evAt Data.Bool.true lv-id f g) (l⊆ {xs = P ds f} h) (r⊆ {xs = P ds f} h)
+  rootBy-ok _ (rv-∘ f g) h    = rootC-ok f g (evAt at-tail lv-id f g) (l⊆ {xs = P ds f} h) (r⊆ {xs = P ds f} h)
   rootBy-ok _ (rv-case f g) h = ⊆++ {xs = P ds (root f)} (root-ok f (l⊆ {xs = P ds f} h)) (root-ok g (r⊆ {xs = P ds f} h))
   rootBy-ok t rv-other h      = h
 

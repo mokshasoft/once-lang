@@ -83,10 +83,17 @@ tailBranchFree (lcase f g) = tailBranchFree f ∧ tailBranchFree g
 {-# CATCHALL #-}
 tailBranchFree t           = branchFree t
 
--- the body's branches allowed: at a tail, on its own tail; elsewhere none
-branchOk : ∀ {Γ E A B} → Bool → Tm Γ E A B → Bool
-branchOk true  t = tailBranchFree t
-branchOk false t = branchFree t
+-- ★ where the closure's body goes: in place of a call (what follows the call copied into its branches), at
+-- a definition's tail (what follows is a return), or fused into another closure's body (`CoreOpt.ExpMap`:
+-- the body appears once, as it did, and nothing follows it but that closure's own return)
+data At : Set where
+  at-call at-tail at-fuse : At
+
+-- the body's branches allowed: at a tail, on its own tail; fused, all; elsewhere none
+branchOk : ∀ {Γ E A B} → At → Tm Γ E A B → Bool
+branchOk at-call t = branchFree t
+branchOk at-tail t = tailBranchFree t
+branchOk at-fuse t = true
 
 private
   kcC : ∀ {Γ E X g A B} → Bool → (b₀ : Tm Γ One (X ⊗t A) B) (γ : Gd g b₀) → Maybe (Kc (llamωᶜ {E = E} b₀ γ))
@@ -105,11 +112,13 @@ private
 -- the call, so its body's own calls and copies of it are its last uses; lent to the body instead
 -- (`bodyTm`), each copy is a copy (D799: a list in the environment was copied every round,
 -- `fold-long-list` quadratic). At a flat environment a copy is free.
--- (3) At a tail (`tl`: what follows the call is a return, `CoreOpt.Lifted.root`), a body whose branches are
+-- (3) At a tail (`at-tail`: what follows the call is a return, `CoreOpt.Lifted.root`), a body whose branches are
 -- on its own tail is taken too: each arm gets one copy of the return. A branch inside the body (not on its
 -- tail) would copy the rest of the body and the return into its arms, where the closure kept them apart
 -- (D799: `mul-wrap`/`monoid-and` under `--inline` grew up to 78% with every branch allowed at a tail).
-kcAt : ∀ {Γ E X Y} → Bool → (c : Tm Γ E X Y) → Maybe (Kc c)
+-- (4) Fused into another closure (`at-fuse`), the body is not copied, so any branch is taken; the borrowing
+-- kind still only at a flat environment (its lent body's copies are copies, as at (2)).
+kcAt : ∀ {Γ E X Y} → At → (c : Tm Γ E X Y) → Maybe (Kc c)
 kcAt tl (llamωᶜ b₀ γ)        = kcC (branchOk tl b₀) b₀ γ
 kcAt tl (llamω {X = X} t γ)  = kcL (flatL X ∧ branchOk tl t) t γ
 {-# CATCHALL #-}
@@ -285,6 +294,20 @@ fdBody (fd-l d g) = fdBody d
 fdBody (fd-r f d) = fdBody d
 fdBody (fd-b d)   = blift (fdBody d)
 
+-- ★ the same call as a closure's own body, at no environment (`CoreOpt.ExpMap` fuses it into another
+-- closure): the owning kind's body itself; the borrowing kind's environment lent to its body, then dropped
+kcOne : ∀ {Γ E X g A B} {c : Tm Γ E X (Fn many g A B)} → Kc c → LTm Γ (X ⊗t A) B
+kcOne (kc-c b₀ γ) = b₀
+kcOne (kc-l t γ)  = lul ∘l ((drop ⊗l lid) ∘l lend (bsnd t))
+
+fdOne : ∀ {Γ E S T g A B} {q : Tm Γ E S T} {π : Pos T (Fn many g A B)} (d : Fd q π) → LTm Γ (fdX d ⊗t A) B
+fdOne (fd-k k)   = kcOne k
+fdOne (fd-f d g) = fdOne d
+fdOne (fd-g p d) = fdOne d
+fdOne (fd-l d g) = fdOne d
+fdOne (fd-r f d) = fdOne d
+fdOne (fd-b d)   = fdOne d
+
 private
   fdK : ∀ {Γ E X Y} {c : Tm Γ E X Y} → Maybe (Kc c) → Maybe (Fd c here)
   fdK (just k) = just (fd-k k)
@@ -318,9 +341,9 @@ private
 
 -- the closure at a leaf, decided (`tl` as `kcAt`'s): built there, else in a composite's head, else moved
 -- there by its head from its tail
-fd? : ∀ {Γ E S T Y} → Bool → (q : Tm Γ E S T) (π : Pos T Y) → Maybe (Fd q π)
-fdS : ∀ {Γ E S T Y} → Bool → (q : Tm Γ E S T) (π : Pos T Y) → Maybe (Fd q π)
-fdM : ∀ {Γ E S U T Y} → Bool → {f : Tm Γ E U T} (g : Tm Γ E S U) {π : Pos T Y} → Maybe (PlAt f π) → Maybe (Fd (f ∘l g) π)
+fd? : ∀ {Γ E S T Y} → At → (q : Tm Γ E S T) (π : Pos T Y) → Maybe (Fd q π)
+fdS : ∀ {Γ E S T Y} → At → (q : Tm Γ E S T) (π : Pos T Y) → Maybe (Fd q π)
+fdM : ∀ {Γ E S U T Y} → At → {f : Tm Γ E U T} (g : Tm Γ E S U) {π : Pos T Y} → Maybe (PlAt f π) → Maybe (Fd (f ∘l g) π)
 fdM tl g (just (π₀ , p)) = fdG p (fd? tl g π₀)
 fdM tl g nothing         = nothing
 fd? tl q here    = orM (fdK (kcAt tl q)) (fdS tl q here)
@@ -376,8 +399,8 @@ private
   evB (just v) = just (ev-b v)
   evB nothing  = nothing
 
--- the call's shape, decided (`tl`: at a definition's tail, `CoreOpt.Lifted.root`)
-evAt : ∀ {Γ E E′ S B C} → Bool → (lv : Lv E′ E) (f : Tm Γ E′ B C) (q : Tm Γ E S B) → Maybe (Ev lv f q)
+-- the call's shape, decided (`tl`: `at-call`, or `at-tail` at a definition's tail, `CoreOpt.Lifted.root`)
+evAt : ∀ {Γ E E′ S B C} → At → (lv : Lv E′ E) (f : Tm Γ E′ B C) (q : Tm Γ E S B) → Maybe (Ev lv f q)
 evAt tl lv levω q       = ev0 (fd? tl q (pl here))
 evAt tl lv (f ∘l w) q   = ev∘ (evAt tl lv f (atLv lv w ∘l q))
 evAt tl lv (blift f) q  = evB (evAt tl lv-one f q)
