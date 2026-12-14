@@ -182,15 +182,15 @@ du_imageU_58 v0 v1 v2 v3 v4 v5 v6
       (coe MAlonzo.Code.Once.LinCore.Compile.Loader.d_ldConst_12)
       (coe v2) (coe v1)
       (coe
-         MAlonzo.Code.Once.LinCore.VCode.Compile.Lower.du_freeFns_5340
+         MAlonzo.Code.Once.LinCore.VCode.Compile.Lower.du_freeFns_5440
          (coe v0) (coe MAlonzo.Code.Once.LinCore.Compile.Loader.d_bw_8)
          (coe v3) (coe v4) (coe v5) (coe v6))
       (coe
-         MAlonzo.Code.Once.LinCore.VCode.Compile.Lower.du_mainV_5332
+         MAlonzo.Code.Once.LinCore.VCode.Compile.Lower.du_mainV_5432
          (coe v0) (coe MAlonzo.Code.Once.LinCore.Compile.Loader.d_bw_8)
          (coe v3) (coe v4) (coe v5) (coe v6))
       (coe
-         MAlonzo.Code.Once.LinCore.VCode.Compile.Lower.du_vprog_5338
+         MAlonzo.Code.Once.LinCore.VCode.Compile.Lower.du_vprog_5438
          (coe v0) (coe MAlonzo.Code.Once.LinCore.Compile.Loader.d_bw_8)
          (coe v3) (coe v4) (coe v5) (coe v6))
 -- Once.LinCore.Compile.ImageAndFile.imageV

@@ -482,6 +482,26 @@ module Lowering (U : Univ)
       consOut J (r , σ′) =
         seqI (vtag (hd r) consTag ∷ ldN p 0 (cellOrd (Data.List.drop 1 r)) ++ freeIf fr p (cellW lay-null w)) (jmp J r) , σ′
 
+  -- D803's null-nil exchange, its arms: the old node null (`xnNil`: the old layer the tag 0, the new
+  -- node built), or a cell (`xnCons`: its layer loaded, then on the new tag `hd l`, `xnArms`)
+  xnNil : ℕ → Nm → ℕ → Nm × St → VCode ℕ × St
+  xnNil w l J (o , σ₂) = pre (Data.List.map (λ n → vtag n nullTag) o) (muIn lay-null w l (λ r σ₃ → jmp J (r Data.List.++ o) , σ₃) σ₂)
+
+  xnArms : ℕ → ℕ → Nm → ℕ → Nm → ℕ → ℕ → Nm × St → VCode ℕ × St
+  xnArms w p l J o Ln Lc (r , σ₅) =
+    brt (hd l) Ln [] Lc [] ,
+    fill Lc (vblock [] (seqI (stN p 0 (cellOrd (Data.List.take (w ∸ 1) (Data.List.drop 1 l)))) (jmp J (p ∷ o))))
+      (fill Ln (vblock [] (seqI (vfree p (cellW lay-null w) ∷ vtag (hd r) nullTag ∷ []) (jmp J (r Data.List.++ o)))) σ₅)
+
+  xnLc : ℕ → ℕ → Nm → ℕ → Nm → ℕ → ℕ × St → VCode ℕ × St
+  xnLc w p l J o Ln (Lc , σ₄) = xnArms w p l J o Ln Lc (freshN 1 σ₄)
+
+  xnLn : ℕ → ℕ → Nm → ℕ → Nm → ℕ × St → VCode ℕ × St
+  xnLn w p l J o (Ln , σ₃) = xnLc w p l J o Ln (reserve σ₃)
+
+  xnCons : ℕ → ℕ → Nm → ℕ → Nm × St → VCode ℕ × St
+  xnCons w p l J (o , σ₂) = pre (vtag (hd o) consTag ∷ ldN p 0 (cellOrd (Data.List.drop 1 o))) (xnLn w p l J o (reserve σ₂))
+
   -- ★ D505's exchange: the node `p`'s old layer out, the new layer `l` in (a cell in place; null-nil:
   -- the old cell freed, the new node built)
   xchgL : MuLay → ℕ → Nm → Nm → (Nm → Nm → St → VCode ℕ × St) → St → VCode ℕ × St
@@ -489,7 +509,13 @@ module Lowering (U : Univ)
     where
       cellX : Nm × St → VCode ℕ × St
       cellX (r , σ′) = pre (ldN (hd p) 0 r ++ stN (hd p) 0 l) (k p r σ′)
-  xchgL lay-null w p l k σ = muOut lay-null w true (hd p) (λ old σ₁ → muIn lay-null w l (λ p′ σ₂ → k p′ old σ₂) σ₁) σ
+  -- (null-nil, D803: on the old node's tag. The null node: its layer the tag 0, the new node built as
+  -- `muIn` builds it. A cell: its layer loaded, then on the new tag — the tag 0 frees the cell (the
+  -- null node); any other writes the new payload over the old IN PLACE, the node the same cell. The
+  -- join over the node and the old layer; each step's result a function's argument, B8)
+  xchgL lay-null w p l k σ =
+    branchJ (hd p) (suc w) (λ J σ₁ → xnNil w l J (freshN w σ₁)) (λ J σ₁ → xnCons w (hd p) l J (freshN w σ₁))
+            (λ js σ′ → k (Data.List.take 1 js) (Data.List.drop 1 js) σ′) σ
 
   -- a list's copy (`lcopy`: a list's or a counter's layer, its link the payload's last word)
   copyL : MuLay → ℕ → ℕ → (Nm → St → VCode ℕ × St) → St → VCode ℕ × St
