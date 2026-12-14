@@ -561,19 +561,31 @@ module Emit (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : RegO
     fuse? : ℕ → ℕ → Sig → List ℕ → Bool
     fuse? h p s as = regSig s ∧ inReg p ∧ once h ∧ memN h as
 
+    -- the arm a tag picks (`tag-test`: 0 the first, any other the second)
+    pickL : ∀ {A : Set} → ℕ → A → A → A
+    pickL zero    x y = x
+    pickL (suc _) x y = y
+
     -- ★ a code; `ps` the blocks' parameters, `nx` the block laid out next, `m` the next stub label (past the blocks')
     codeC : (ℕ → List ℕ) → ℕ → ℕ → VCode ℕ → AbstractTrace × ℕ
+    litC  : (ℕ → List ℕ) → ℕ → ℕ → ℕ → ℕ → ℕ → List ℕ → AbstractTrace × ℕ
     seqC  : (ℕ → List ℕ) → ℕ → ℕ → VIns ℕ → VCode ℕ → AbstractTrace × ℕ
     fuseC : (ℕ → List ℕ) → ℕ → ℕ → VIns ℕ → Sig → List ℕ → List ℕ → VCode ℕ → VCode ℕ
           → Maybe (AbstractTrace × List ROpnd) → AbstractTrace × ℕ
     seqC ps nx m (vld h p j) c₀@(vop s as rs ⨾ c) =
       if fuse? h p s as then fuseC ps nx m (vld h p j) s as rs c c₀ (opRegs (atH h (gp p , j)) spillRegs as)
       else consT (insC (vld h p j)) (codeC ps nx m c₀)
+    -- ★ D802: a branch on the tag just written is a jump to the arm the tag picks (the machine's
+    -- `tag-test`: 0 the first); the tag is not written when that arm's arguments do not pass it
+    seqC ps nx m (vtag t c) (brt t′ l₀ a₀ l₁ a₁) =
+      if t ≡ᵇ t′ then litC ps nx m t c (pickL c l₀ l₁) (pickL c a₀ a₁)
+      else consT (insC (vtag t c)) (codeC ps nx m (brt t′ l₀ a₀ l₁ a₁))
     {-# CATCHALL #-}
     seqC ps nx m i c = consT (insC i) (codeC ps nx m c)
     fuseC ps nx m i s as (r ∷ []) c c₀ (just oc) = consT (vopReg s as (r ∷ []) (just oc)) (codeC ps nx m c)
     {-# CATCHALL #-}
     fuseC ps nx m i s as rs c c₀ _ = consT (insC i) (codeC ps nx m c₀)
+    litC ps nx m t c l a = (if memN t a then insC (vtag t c) else []) ++ jumpTo ps nx l a , m
     codeC ps nx m (i ⨾ c) = seqC ps nx m i c
     codeC ps nx m (jmp l as) = jumpTo ps nx l as , m
     codeC ps nx m (brt t l₀ a₀ l₁ a₁) = brtC nx m t l₀ l₁ (movesTo ps l₀ a₀) (movesTo ps l₁ a₁)
