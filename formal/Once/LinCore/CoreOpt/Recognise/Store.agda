@@ -19,6 +19,7 @@ module Once.LinCore.CoreOpt.Recognise.Store (fmt : TargetNum) where
 open import Data.Bool using (Bool; true; false; _∧_)
 open import Data.Maybe using (Maybe; just; nothing; _<∣>_; _>>=_)
 open import Data.Nat using (ℕ; zero; suc)
+open import Data.List using (List; []; _∷_)
 open import Once.LinCore.Core.Syntax fmt
 open import Once.LinCore.CoreOpt.Normalise fmt using (normal; envOf; SV; sv-unit; sv-pair; sv-inl; sv-inr; sv-var; sv-lit; sv-op; sv-in; sv-cond; pureSig)
 
@@ -28,6 +29,8 @@ data StoreMap : Set where
   -- (stage 2) a FILTER: the test (a normal form of the head; its inl side first), whether its inr side keeps
   -- the cell (else its inl side), and the kept cell's new head
   sfilter : SV → Bool → SV → StoreMap
+  -- (stage 3) an EXPAND: the heads of the k ≥ 2 cells each element becomes, first first
+  sexpand : List SV → StoreMap
 
 -- a list of one word per cell
 wordList : LF → Bool
@@ -67,6 +70,24 @@ isTailV (sv-var (suc zero)) = true
 {-# CATCHALL #-}
 isTailV _ = false
 
+-- a chain of cons nodes ending in the folded tail: their heads
+chainOf : SV → Maybe (List SV)
+chainT : SV → Bool → SV → Maybe (List SV)
+chainOf (sv-in (sv-inr (sv-pair h t))) = chainT h (isTailV t) t
+{-# CATCHALL #-}
+chainOf _ = nothing
+
+chainT h true  t = just (h ∷ [])
+chainT h false t = chainOf t >>= λ hs → just (h ∷ hs)
+
+allHead : List SV → Bool
+allHead []       = true
+allHead (h ∷ hs) = headOnly h ∧ allHead hs
+
+expIf : Bool → List SV → Maybe StoreMap
+expIf true  hs = just (sexpand hs)
+expIf false hs = nothing
+
 mapIf : Bool → SV → Maybe StoreMap
 mapIf true  h = just (smap h)
 mapIf false h = nothing
@@ -85,7 +106,7 @@ filtIf false c k m        = nothing
 consOf : SV → Maybe StoreMap
 consOf (sv-cond c a b) = filtIf (headOnly c ∧ isTailV a) c true (keptOf b) <∣> filtIf (headOnly c ∧ isTailV b) c false (keptOf a)
 {-# CATCHALL #-}
-consOf v = keptOf v >>= λ h → mapIf (headOnly h) h
+consOf v = (keptOf v >>= λ h → mapIf (headOnly h) h) <∣> (chainOf v >>= λ hs → expIf (allHead hs) hs)
 
 readStore : Bool → Maybe SV → Maybe StoreMap
 readStore true  (just v) = consOf v

@@ -56,7 +56,7 @@ open import Once.LinCore.CoreOpt.Rewrite fmt using (wordsOnly)
 open import Once.LinCore.CoreOpt.Recognise.Entry using (Gen; g-head; g-lit)
 open import Once.LinCore.CoreOpt.Recognise.Monoid fmt using (MonoidFold; mfold; mcase; monoidFold?; monoidWhy; lent-no-arm)
 open import Once.LinCore.CoreOpt.Normalise fmt using (SV; sv-var; sv-lit; sv-unit; sv-pair; sv-op)
-open import Once.LinCore.CoreOpt.Recognise.Store fmt using (smap; sfilter)
+open import Once.LinCore.CoreOpt.Recognise.Store fmt using (smap; sfilter; sexpand)
 open import Once.LinCore.CoreOpt.Recognise.Verdict fmt using (Verdict; forward-monoid; general; store-map; foldVerdict; monoidVerdict)
 open import Once.SourcePath using (SrcPath)
 import Data.Bool
@@ -960,6 +960,35 @@ module Lowering (U : Univ)
   {-# CATCHALL #-}
   filtCode j wE wC k m h dflt = dflt
 
+  -- ★ (prototype, SA stage 3) an EXPAND's arm: each element's k heads (`svAll`, one word each), the first
+  -- stored in its own cell, the others in fresh cells linked after it, before the next element's cell
+  svAll : List SV → ℕ → ℕ → Maybe (List (VIns ℕ) × List ℕ × ℕ)
+  svAllK : Maybe (List (VIns ℕ) × List ℕ × ℕ) → List SV → ℕ → Maybe (List (VIns ℕ) × List ℕ × ℕ)
+  svAll []       hd fr = just ([] , [] , fr)
+  svAll (h ∷ hs) hd fr = svAllK (svC h hd fr) hs hd
+  svAllK (just (is , (r ∷ []) , fr)) hs hd = svCat is (r ∷ []) (svAll hs hd fr)
+  {-# CATCHALL #-}
+  svAllK m hs hd = nothing
+
+  -- the extra cells: each allocated, its head stored, linked from the one before; the last linked to `n`
+  linksX : ℕ → ℕ → ℕ → ℕ → List ℕ → VCode ℕ → VCode ℕ
+  linksX wC n prev fr []       k = vst prev cellLink n ⨾ k
+  linksX wC n prev fr (r ∷ rs) k = valloc fr wC ⨾ vst fr consHead r ⨾ vst prev cellLink fr ⨾ linksX wC n fr (suc fr) rs k
+
+  expFun : ℕ → ℕ → ℕ → List (VIns ℕ) → List ℕ → ℕ → VFun ℕ
+  expFun j wE wC is []        fr = expFun j wE wC is (wE + 3 ∷ []) fr
+  expFun j wE wC is (r₁ ∷ rs) fr =
+    let x = wE ; c₀ = wE + 1 ; c₁ = wE + 2 ; hd = wE + 3 ; n = wE + 4
+        head = vblock (c₀ ∷ []) (brt c₀ 2 [] 1 (c₀ ∷ []))
+        cons = vblock (c₁ ∷ []) (vld hd c₁ consHead ⨾ seqI is (vst c₁ consHead r₁ ⨾ vld n c₁ cellLink
+                 ⨾ linksX wC n c₁ fr rs (brt n 2 [] 1 (n ∷ []))))
+        end  = vblock [] (ret (x ∷ []))
+    in mkFun (e-fn (nameOf j)) (Data.List.upTo wE ++ x ∷ []) (jmp 0 (x ∷ []) , st (fr + length rs) (head ∷ cons ∷ end ∷ []))
+
+  expCode : ℕ → ℕ → ℕ → Maybe (List (VIns ℕ) × List ℕ × ℕ) → VFun ℕ → VFun ℕ
+  expCode j wE wC (just (is , rs , fr)) dflt = expFun j wE wC is rs fr
+  expCode j wE wC nothing dflt = dflt
+
   storeCode : ℕ → ℕ → Maybe (List (VIns ℕ) × List ℕ × ℕ) → VFun ℕ → VFun ℕ
   storeCode j wE (just (is , (r ∷ []) , fr)) dflt = storeMapFun j wE is r fr
   {-# CATCHALL #-}
@@ -1045,6 +1074,8 @@ module Lowering (U : Univ)
   armOr ds j F {pa = pa} alg ev (just (general _))  = lowBlock j (kfold {at = pa} ds F alg) ev
   armOr ds j F {E} {pa = pa} alg ev (just (store-map (smap h))) =
     storeCode j (wsz E) (svC h (wsz E + 3) (wsz E + 10)) (lowBlock j (kfold {at = pa} ds F alg) ev)
+  armOr ds j F {E} {pa = pa} alg ev (just (store-map (sexpand hs))) =
+    expCode j (wsz E) (cellW (muLay F) (wsz (LF∙ F (μt F)))) (svAll hs (wsz E + 3) (wsz E + 10)) (lowBlock j (kfold {at = pa} ds F alg) ev)
   armOr ds j F {E} {pa = pa} alg ev (just (store-map (sfilter c k h))) =
     filtCode j (wsz E) (cellW (muLay F) (wsz (LF∙ F (μt F)))) k (svC c (wsz E + 30) (wsz E + 40)) h (lowBlock j (kfold {at = pa} ds F alg) ev)
   armOr ds j F {pa = pa} alg ev nothing             = lowBlock j (kfold {at = pa} ds F alg) ev
