@@ -42,6 +42,7 @@ open import Once.LinCore.Core.Syntax fmt
 open import Once.LinCore.CoreOpt.Rewrite fmt using (blk?)
 open import Once.LinCore.CoreOpt.KnownClosure fmt using (Ev; lv-id; betaE; at-call)
 open import Once.LinCore.CoreOpt.AccLoop fmt using (accAt)
+open import Once.LinCore.CoreOpt.KnownSelect fmt using (selC; selV)
 
 ------------------------------------------------------------------------
 -- 1. A producer of a known tag
@@ -173,7 +174,7 @@ foldTm f g (ss a₁ a₂ r)  = lcase (pick f g a₁) (pick f g a₂) ∘l r
 caseK : ∀ {Γ E S A B C} (f : Tm Γ E A C) (g : Tm Γ E B C) (q : Tm Γ E S (A ⊕t B))
       → Maybe (Sd {Γ} {E} S (A ⊕t B)) → Tm Γ E S C
 caseK f g q (just s) = foldTm f g s
-caseK f g q nothing  = lcase f g ∘l q
+caseK f g q nothing  = selC f g q (selV q)
 
 -- whether a lifted term is a case (a view)
 data CaseV {Γ : Cx} {E : LTy} : ∀ {A C} → Tm Γ E A C → Set where

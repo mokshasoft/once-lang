@@ -362,13 +362,13 @@ du_relamS_1046 v0 v1 v2 v3 v4 v5 v6 v7 v8 v9 v10 v11
              du_relamG_998 (coe v3) (coe v4) (coe v7) (coe v8) (coe v9)
              (coe v10)
              (coe
-                MAlonzo.Code.Once.LinCore.CoreOpt.KnownTag.d_kt_1630 (coe v0)
+                MAlonzo.Code.Once.LinCore.CoreOpt.KnownTag.d_kt_1636 (coe v0)
                 (coe v1) (coe v3) (coe v5) (coe v6) (coe v12))
              (coe
                 MAlonzo.Code.Once.LinCore.CoreOpt.Rewrite.du_gd'63'_996 (coe v3)
                 (coe v5) (coe v6) (coe v2)
                 (coe
-                   MAlonzo.Code.Once.LinCore.CoreOpt.KnownTag.d_kt_1630 (coe v0)
+                   MAlonzo.Code.Once.LinCore.CoreOpt.KnownTag.d_kt_1636 (coe v0)
                    (coe v1) (coe v3) (coe v5) (coe v6) (coe v12)))
       MAlonzo.Code.Agda.Builtin.Maybe.C_nothing_18
         -> coe
@@ -847,7 +847,7 @@ d_optComp_1342 v0 v1 v2 v3 v4 v5 v6 v7
       d_optV_1356 (coe v0) (coe v1) (coe v2) (coe v3) (coe v4) (coe v5)
       (coe v6) (coe v7)
       (coe
-         MAlonzo.Code.Once.LinCore.CoreOpt.KnownTag.du_compV_1490 (coe v4)
+         MAlonzo.Code.Once.LinCore.CoreOpt.KnownTag.du_compV_1496 (coe v4)
          (coe v5) (coe v6))
 -- Once.LinCore.CoreOpt.Lifted.optV
 d_optV_1356 ::
@@ -859,16 +859,16 @@ d_optV_1356 ::
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_LTy_180 ->
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_Tm_818 ->
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_Tm_818 ->
-  MAlonzo.Code.Once.LinCore.CoreOpt.KnownTag.T_CompV_1432 ->
+  MAlonzo.Code.Once.LinCore.CoreOpt.KnownTag.T_CompV_1438 ->
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_Tm_818
 d_optV_1356 v0 v1 v2 v3 v4 v5 v6 v7 v8
   = let v9
-          = MAlonzo.Code.Once.LinCore.CoreOpt.KnownTag.d_ktC_1586
+          = MAlonzo.Code.Once.LinCore.CoreOpt.KnownTag.d_ktC_1592
               (coe v0) (coe v1) (coe v2) (coe v3) (coe v4) (coe v5) (coe v6)
               (coe v7) (coe v8) in
     coe
       (case coe v8 of
-         MAlonzo.Code.Once.LinCore.CoreOpt.KnownTag.C_cv'45'lamω_1450
+         MAlonzo.Code.Once.LinCore.CoreOpt.KnownTag.C_cv'45'lamω_1456
            -> case coe v5 of
                 MAlonzo.Code.Once.LinCore.Core.Syntax.C_Fn_192 v16 v17 v18 v19
                   -> case coe v6 of
