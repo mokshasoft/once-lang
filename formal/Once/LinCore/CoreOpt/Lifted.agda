@@ -30,8 +30,8 @@ import Data.Bool
 open import Data.Product using (Σ; _,_)
 open import Once.LinCore.Core.Syntax fmt
 open import Once.LinCore.CoreOpt.Rewrite fmt using (blk?; gd?; wordsOnly; KEnv; kωᶜ; kω; k⊗; sub)
-open import Once.LinCore.CoreOpt.KnownTag fmt using (CompV; cv-lamω; cv-evω; compV; ktC; kt)
-open import Once.LinCore.CoreOpt.KnownClosure fmt using (evK; bqAt)
+open import Once.LinCore.CoreOpt.KnownTag fmt using (CompV; cv-lamω; compV; ktC; kt)
+open import Once.LinCore.CoreOpt.KnownClosure fmt using (Ev; lv-id; betaE; evAt)
 
 ------------------------------------------------------------------------
 -- A producer of a known environment (`CoreOpt.Rewrite.known?`)
@@ -165,12 +165,11 @@ rootV t           = rv-other
 
 root : ∀ {Γ E A B} → Tm Γ E A B → Tm Γ E A B
 rootBy : ∀ {Γ E A B} (t : Tm Γ E A B) → RootV t → Tm Γ E A B
-rootC : ∀ {Γ E A B C} (f : Tm Γ E B C) (g : Tm Γ E A B) → CompV f → Tm Γ E A C
-rootC _ g cv-evω = evK g (bqAt Data.Bool.true g)
-{-# CATCHALL #-}
-rootC f g v      = root f ∘l g
+rootC : ∀ {Γ E A B C} (f : Tm Γ E B C) (g : Tm Γ E A B) → Maybe (Ev lv-id f g) → Tm Γ E A C
+rootC f g (just e) = betaE e
+rootC f g nothing  = root f ∘l g
 
-rootBy _ (rv-∘ f g)    = rootC f g (compV f)
+rootBy _ (rv-∘ f g)    = rootC f g (evAt Data.Bool.true lv-id f g)
 rootBy _ (rv-case f g) = lcase (root f) (root g)
 rootBy t rv-other      = t
 

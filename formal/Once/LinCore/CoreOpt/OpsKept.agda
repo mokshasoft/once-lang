@@ -33,8 +33,8 @@ open import Data.Unit.Base using (⊤; tt)
 open import Once.LinCore.Core.Syntax fmt
 open import Once.LinCore.CoreOpt.Rewrite fmt using (m1; blk?; gd?; wordsOnly; KEnv; kid; kω; kωᶜ; k⊗; sub; go; subBev; subFst; subSnd; onlyId)
 open import Once.LinCore.CoreOpt.Lifted fmt
-open import Once.LinCore.CoreOpt.KnownTag fmt using (Arm; al; ar; Sd; sk; ss; Pd; pd; afterA; afterSd; afterP; liftA; liftS; combA; combS; distA; fromP; DistV; dv; nv; distV; sd?; pd?; sdComp; pick; foldTm; caseK; CaseV; cv; ncv; caseV; liftCaseK; liftK; CompV; cv-lamω; cv-case; cv-lift; cv-evω; cv-other; compV; ktC; ktIter; kt)
-open import Once.LinCore.CoreOpt.KnownClosure fmt using (Kc; kc-c; kc-l; kc-b; bodyTm; Cs; cs-0; cs-∘; En; en-id; en-tm; enTm; enAfter; bodyAt; Bq; bq-c; bq-s; bq?; bqAt; betaTm; evK)
+open import Once.LinCore.CoreOpt.KnownTag fmt using (Arm; al; ar; Sd; sk; ss; Pd; pd; afterA; afterSd; afterP; liftA; liftS; combA; combS; distA; fromP; DistV; dv; nv; distV; sd?; pd?; sdComp; pick; foldTm; caseK; CaseV; cv; ncv; caseV; liftCaseK; liftK; CompV; cv-lamω; cv-case; cv-lift; cv-other; compV; ktT; ktE; ktC; ktIter; kt)
+open import Once.LinCore.CoreOpt.KnownClosure fmt using (Kc; kc-c; kc-l; bodyTm; En; en-id; en-tm; enTm; enAfter; enB; Pos; Pl; pl-id; pl-∘; pl-⊗l; pl-⊗r; pl-a₁; pl-a₂; pl-a₃; pl-a⁻₁; pl-a⁻₂; pl-a⁻₃; pl-sl; pl-sr; pl-ρ; pl-ρ⁻; pl-λ; pl-λ⁻; pl-b; plTm; Fd; fd-k; fd-f; fd-g; fd-l; fd-r; fd-b; fdX; fdRest; fdBody; Lv; lv-id; lv-one; atLv; Ev; ev-0; ev-∘; ev-b; betaE; evAt)
 import Data.Bool
 open import Once.LinCore.CoreOpt.MaybeLaws fmt using (OkM; okTriv; m1-ok; m2-ok; bind-ok)
 open import Once.LinCore.Image.Universe fmt bw using (ps; tmGot; defsGot; module Program; module Univ)
@@ -440,40 +440,78 @@ module _ {Γ} (ds : Defs Γ) {Z : List Sig} where
     liftK-ok t q ncv ht hq      = ⊆++ ht hq
 
   private
-    -- (G5, D799) the β rule keeps the closure body's ops and the operand's others
+    -- (G5/A2, D799/D800) the β rule keeps the closure body's ops and the operand's others
     body-ok : ∀ {E X g A B} {c : Tm Γ E X (Fn many g A B)} (k : Kc c) → P ds c ⊆ Z → P ds (bodyTm k) ⊆ Z
     body-ok (kc-c b₀ γ) h = l⊆ {xs = P ds b₀} h
     body-ok (kc-l t γ) h  = ⊆++ {xs = []} ⊆[] (⊆++ {xs = [] ++ []} (⊆++ {xs = []} ⊆[] ⊆[]) (l⊆ {xs = P ds t} h))
-    body-ok (kc-b k) h    = body-ok k h
 
-    enAfter-ok : ∀ {E S₀ S S′} (p : Tm Γ E S S′) (en : En {Γ} {E} S₀ S) → P ds p ⊆ Z → P ds (enTm en) ⊆ Z → P ds (enTm (enAfter p en)) ⊆ Z
-    enAfter-ok p en-id hp he     = hp
-    enAfter-ok p (en-tm t) hp he = ⊆++ {xs = P ds p} hp he
+    pl-ok : ∀ {E T U Y} {w : Tm Γ E T U} {π : Pos U Y} {π₀ : Pos T Y} (p : Pl w π π₀) X → P ds w ⊆ Z → P ds (plTm p X) ⊆ Z
+    pl-ok pl-id X h               = h
+    pl-ok (pl-∘ {f = f} p p′) X h = ⊆++ {xs = P ds (plTm p X)} (pl-ok p X (l⊆ {xs = P ds f} h)) (pl-ok p′ X (r⊆ {xs = P ds f} h))
+    pl-ok (pl-⊗l {f = f} p g) X h = ⊆++ {xs = P ds (plTm p X)} (pl-ok p X (l⊆ {xs = P ds f} h)) (r⊆ {xs = P ds f} h)
+    pl-ok (pl-⊗r f p) X h         = ⊆++ {xs = P ds f} (l⊆ {xs = P ds f} h) (pl-ok p X (r⊆ {xs = P ds f} h))
+    pl-ok pl-a₁ X h               = h
+    pl-ok pl-a₂ X h               = h
+    pl-ok pl-a₃ X h               = h
+    pl-ok pl-a⁻₁ X h              = h
+    pl-ok pl-a⁻₂ X h              = h
+    pl-ok pl-a⁻₃ X h              = h
+    pl-ok pl-sl X h               = h
+    pl-ok pl-sr X h               = h
+    pl-ok pl-ρ X h                = h
+    pl-ok pl-ρ⁻ X h               = h
+    pl-ok pl-λ X h                = h
+    pl-ok pl-λ⁻ X h               = h
+    pl-ok (pl-b p) X h            = pl-ok p X h
 
-    bodyAt-ok : ∀ {E S₀ S S₂ g A B} {f : Tm Γ E S (Fn many g A B)} (cs : Cs f) (en : En {Γ} {E} S₀ S) (r : Tm Γ E S₂ A)
-              → P ds f ⊆ Z → P ds (enTm en) ⊆ Z → P ds r ⊆ Z → P ds (bodyAt cs en r) ⊆ Z
-    bodyAt-ok (cs-0 k) en r hf he hr = ⊆++ {xs = P ds (bodyTm k)} (body-ok k hf) (⊆++ {xs = P ds (enTm en)} he hr)
-    bodyAt-ok (cs-∘ {f = f} cs p) en r hf he hr =
-      bodyAt-ok cs (enAfter p en) r (l⊆ {xs = P ds f} hf) (enAfter-ok p en (r⊆ {xs = P ds f} hf) he) hr
+    en-after-ok : ∀ {E S₀ S S′} (p : Tm Γ E S₀ S) (r : En {Γ} {E} S S′) → P ds p ⊆ Z → P ds (enTm r) ⊆ Z → P ds (enTm (enAfter p r)) ⊆ Z
+    en-after-ok p en-id hp hr     = hp
+    en-after-ok p (en-tm t) hp hr = ⊆++ {xs = P ds t} hr hp
 
-    beta-ok : ∀ {E S g A B} {q : Tm Γ E S (Fn many g A B ⊗t A)} (b : Bq q) → P ds q ⊆ Z → P ds (betaTm b) ⊆ Z
-    beta-ok (bq-c {f = f} cs r) h = bodyAt-ok cs en-id r (l⊆ {xs = P ds f} h) ⊆[] (r⊆ {xs = P ds f} h)
-    beta-ok (bq-s {q = q} b s) h = ⊆++ {xs = P ds (betaTm b)} (beta-ok b (l⊆ {xs = P ds q} h)) (r⊆ {xs = P ds q} h)
+    en-b-ok : ∀ {E S X} (r : En {Γ} {One} S X) → P ds (enTm r) ⊆ Z → P ds (enTm (enB {E = E} r)) ⊆ Z
+    en-b-ok en-id h     = h
+    en-b-ok (en-tm t) h = h
 
-    evK-ok : ∀ {E S g A B} (q : Tm Γ E S (Fn many g A B ⊗t A)) m → P ds q ⊆ Z → P ds (evK q m) ⊆ Z
-    evK-ok q (just b) h = beta-ok b h
-    evK-ok q nothing h  = ⊆++ {xs = []} ⊆[] h
+    rest-ok : ∀ {E S T Y} {q : Tm Γ E S T} {π : Pos T Y} (d : Fd q π) → P ds q ⊆ Z → P ds (enTm (fdRest d)) ⊆ Z
+    rest-ok (fd-k k) h           = ⊆[]
+    rest-ok (fd-f {f = f} d g) h = en-after-ok g (fdRest d) (r⊆ {xs = P ds f} h) (rest-ok d (l⊆ {xs = P ds f} h))
+    rest-ok (fd-g {f = f} p d) h = ⊆++ {xs = P ds (plTm p (fdX d))} (pl-ok p (fdX d) (l⊆ {xs = P ds f} h)) (rest-ok d (r⊆ {xs = P ds f} h))
+    rest-ok (fd-l {f = f} d g) h = ⊆++ {xs = P ds (enTm (fdRest d))} (rest-ok d (l⊆ {xs = P ds f} h)) (r⊆ {xs = P ds f} h)
+    rest-ok (fd-r f d) h         = ⊆++ {xs = P ds f} (l⊆ {xs = P ds f} h) (rest-ok d (r⊆ {xs = P ds f} h))
+    rest-ok (fd-b d) h           = en-b-ok (fdRest d) (rest-ok d h)
+
+    fdBody-ok : ∀ {E S T g A B} {q : Tm Γ E S T} {π : Pos T (Fn many g A B)} (d : Fd q π) → P ds q ⊆ Z → P ds (fdBody d) ⊆ Z
+    fdBody-ok (fd-k k) h           = body-ok k h
+    fdBody-ok (fd-f {f = f} d g) h = fdBody-ok d (l⊆ {xs = P ds f} h)
+    fdBody-ok (fd-g {f = f} p d) h = fdBody-ok d (r⊆ {xs = P ds f} h)
+    fdBody-ok (fd-l {f = f} d g) h = fdBody-ok d (l⊆ {xs = P ds f} h)
+    fdBody-ok (fd-r f d) h         = fdBody-ok d (r⊆ {xs = P ds f} h)
+    fdBody-ok (fd-b d) h           = fdBody-ok d h
+
+    lv-ok : ∀ {E E′ A B} (lv : Lv E′ E) (t : Tm Γ E′ A B) → P ds t ⊆ Z → P ds (atLv lv t) ⊆ Z
+    lv-ok lv-id t h  = h
+    lv-ok lv-one t h = h
+
+  ev-ok : ∀ {E E′ S B C} {lv : Lv E′ E} {f : Tm Γ E′ B C} {q : Tm Γ E S B} (v : Ev lv f q) → P ds f ⊆ Z → P ds q ⊆ Z
+        → P ds (betaE v) ⊆ Z
+  ev-ok (ev-0 d) hf hq = ⊆++ {xs = P ds (fdBody d)} (fdBody-ok d hq) (rest-ok d hq)
+  ev-ok {lv = lv} (ev-∘ {f = f} {w} v) hf hq =
+    ev-ok v (l⊆ {xs = P ds f} hf) (⊆++ {xs = P ds (atLv lv w)} (lv-ok lv w (r⊆ {xs = P ds f} hf)) hq)
+  ev-ok (ev-b v) hf hq = ev-ok v hf hq
+
+  private
+    ktT-ok : ∀ {E A B C} (f : Tm Γ E B C) (q : Tm Γ E A B) (v : CompV f) → P ds f ⊆ Z → P ds q ⊆ Z → P ds (ktT f q v) ⊆ Z
+    ktT-ok _ q (cv-case f g) hf hq = caseK-ok f g q (sd? q) (sd-ok q hq) (l⊆ hf) (r⊆ {xs = P ds f} hf) hq
+    ktT-ok _ q (cv-lift t) hf hq   = liftK-ok t q (caseV t) hf hq
+    ktT-ok f q (cv-lamω t γ) hf hq = ⊆++ hf hq
+    ktT-ok f q cv-other hf hq      = ⊆++ hf hq
+
+    ktE-ok : ∀ {E A B C} (f : Tm Γ E B C) (q : Tm Γ E A B) (v : CompV f) m → P ds f ⊆ Z → P ds q ⊆ Z → P ds (ktE f q v m) ⊆ Z
+    ktE-ok f q v (just w) hf hq = ev-ok w hf hq
+    ktE-ok f q v nothing hf hq  = ktT-ok f q v hf hq
 
   ktC-ok : ∀ {E A B C} (f : Tm Γ E B C) (q : Tm Γ E A B) (v : CompV f) → P ds f ⊆ Z → P ds q ⊆ Z → P ds (ktC f q v) ⊆ Z
-  ktC-ok _ q (cv-case f g) hf hq = caseK-ok f g q (sd? q) (sd-ok q hq) (l⊆ hf) (r⊆ {xs = P ds f} hf) hq
-  ktC-ok _ q (cv-lift t) hf hq   = liftK-ok t q (caseV t) hf hq
-  ktC-ok _ q cv-evω hf hq        = evK-ok q (bq? q) hq
-  ktC-ok f q (cv-lamω t γ) hf hq = ⊆++ hf hq
-  ktC-ok f q cv-other hf hq      = ⊆++ hf hq
-
-  -- (G5, D799) the β rule at a definition's tail
-  tailEv-ok : ∀ {E S g A B} (q : Tm Γ E S (Fn many g A B ⊗t A)) → P ds q ⊆ Z → P ds (evK q (bqAt Data.Bool.true q)) ⊆ Z
-  tailEv-ok q hq = evK-ok q (bqAt Data.Bool.true q) hq
+  ktC-ok f q v hf hq = ktE-ok f q v (evAt Data.Bool.false lv-id f q) hf hq
 
   private
     ktIter-ok : ∀ {E A B} (f : Tm Γ E A (B ⊕t A)) (β : Blk f) (n : Tm Γ E A (B ⊕t A)) m → P ds f ⊆ Z → P ds n ⊆ Z
@@ -554,22 +592,18 @@ module _ {Γ} (ds : Defs Γ) {Z : List Sig} where
   optV-ok f q (cv-case g h) hf hq = ktC-ok ds f q (cv-case g h) hf hq
   optV-ok f q (cv-lift t) hf hq   = ktC-ok ds f q (cv-lift t) hf hq
   optV-ok f q cv-other hf hq      = ktC-ok ds f q cv-other hf hq
-  optV-ok f q cv-evω hf hq        = ktC-ok ds f q cv-evω hf hq
 
   comp-ok : ∀ {E A B C} (f : Tm Γ E B C) (q : Tm Γ E A B) → P ds f ⊆ Z → P ds q ⊆ Z → P ds (optComp f q) ⊆ Z
   comp-ok f q hf hq = optV-ok f q (compV f) hf hq
 
   -- (G5, D799) a body's tail rule keeps its ops among the body's
   root-ok : ∀ {E A B} (t : Tm Γ E A B) → P ds t ⊆ Z → P ds (root t) ⊆ Z
-  rootC-ok : ∀ {E A B C} (f : Tm Γ E B C) (g : Tm Γ E A B) (v : CompV f) → P ds f ⊆ Z → P ds g ⊆ Z → P ds (rootC f g v) ⊆ Z
-  rootC-ok _ g cv-evω hf hg          = tailEv-ok ds g hg
-  rootC-ok f g (cv-lamω t γ) hf hg   = ⊆++ {xs = P ds (root f)} (root-ok f hf) hg
-  rootC-ok f g (cv-case f′ g′) hf hg = ⊆++ {xs = P ds (root f)} (root-ok f hf) hg
-  rootC-ok f g (cv-lift t) hf hg     = ⊆++ {xs = P ds (root f)} (root-ok f hf) hg
-  rootC-ok f g cv-other hf hg        = ⊆++ {xs = P ds (root f)} (root-ok f hf) hg
+  rootC-ok : ∀ {E A B C} (f : Tm Γ E B C) (g : Tm Γ E A B) m → P ds f ⊆ Z → P ds g ⊆ Z → P ds (rootC f g m) ⊆ Z
+  rootC-ok f g (just w) hf hg = ev-ok ds w hf hg
+  rootC-ok f g nothing hf hg  = ⊆++ {xs = P ds (root f)} (root-ok f hf) hg
 
   rootBy-ok : ∀ {E A B} (t : Tm Γ E A B) (v : RootV t) → P ds t ⊆ Z → P ds (rootBy t v) ⊆ Z
-  rootBy-ok _ (rv-∘ f g) h    = rootC-ok f g (compV f) (l⊆ {xs = P ds f} h) (r⊆ {xs = P ds f} h)
+  rootBy-ok _ (rv-∘ f g) h    = rootC-ok f g (evAt Data.Bool.true lv-id f g) (l⊆ {xs = P ds f} h) (r⊆ {xs = P ds f} h)
   rootBy-ok _ (rv-case f g) h = ⊆++ {xs = P ds (root f)} (root-ok f (l⊆ {xs = P ds f} h)) (root-ok g (r⊆ {xs = P ds f} h))
   rootBy-ok t rv-other h      = h
 

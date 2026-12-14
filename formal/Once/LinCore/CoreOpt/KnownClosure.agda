@@ -8,9 +8,7 @@
 --
 --   levω ∘ ((c ∘ p) ⊗ r)  ↦  body c ∘ (p ⊗ r)        levω ∘ (c ⊗ r)  ↦  body c ∘ (lid ⊗ r)
 --
--- with `c ∘ p` any chain `(c ∘ p₁) ∘ p₂ …` (`Cs`, the environment `p₁ ∘ p₂ …`, `bodyAt`), and the same
--- after any plumbing `s` (`(… ⊗ r) ∘ s`), where `c` is a closure built just now (`Kc`) and
--- `body c` its call as a term (`bodyTm`):
+-- where `c` is a closure built just now (`Kc`) and `body c` its call as a term (`bodyTm`):
 --   * `llamωᶜ b₀ γ` (its body owns the environment and the argument, D480): `blift b₀`;
 --   * `llamω t γ` (its body borrows the environment): the environment lent to `t`, then dropped, as the
 --     call, the closure's last use, drops it: `λu ∘ (drop ⊗ id) ∘ lend (bsnd t)`.
@@ -21,9 +19,18 @@
 -- thunk (bench/audit `call`: 147 instructions a round over `iter`). With the redex taken the label's
 -- body is its lambda's body, and a call of it is D522's direct call (D424, D623).
 --
--- Nothing is copied and nothing is added: the closure's body appears once, as it did. The law is
--- `CoreOpt.KnownClosureLaws`; the rule is applied at a composite whose head is `levω`
--- (`CoreOpt.KnownTag.ktC`, its view `cv-evω`).
+-- ★ A2 (D800): the closure reaches its call through the SMC's structural maps. The operand is a tree of
+-- pairs and the closure one of its leaves (`Pos`); the maps (associator, braiding, unitors, ⊗ beside
+-- anything, composites, lifted) move a leaf whatever its type (their naturality, `Pl`), so the closure is
+-- found at the leaf the call reads (`Fd`: built there, in a composite's head, or moved there from its
+-- tail), and the operand rebuilt with the closure's environment at that leaf (`fdRest`), the maps
+-- retyped and nothing else changed. The call's head may itself be maps before `levω`, composites and
+-- lifts (`Ev`): `blift (blift (levω ∘ assoc))`, the `curry` of a curried call. The G5 forms above are the
+-- leaf at the call's own argument pair.
+--
+-- Nothing is copied and nothing is added: the closure's body appears once, as it did, and the maps once.
+-- The law is `CoreOpt.KnownClosureLaws`; the rule is applied at every composite (`CoreOpt.KnownTag.ktC`,
+-- before the known-tag rules) and at a definition's tail (`CoreOpt.Lifted.root`).
 ------------------------------------------------------------------------
 
 open import Once.Spec.Numerics using (TargetNum)
@@ -32,6 +39,7 @@ module Once.LinCore.CoreOpt.KnownClosure (fmt : TargetNum) where
 
 open import Data.Bool.Base using (Bool; true; false; _∧_)
 open import Data.Maybe using (Maybe; just; nothing)
+open import Data.Product.Base using (Σ; _,_)
 open import Once.LinCore.Core.Syntax fmt
 
 -- ★ a closure built just now, of either kind. (At any type: `bodyTm` matches it at the call's, where its
@@ -39,8 +47,6 @@ open import Once.LinCore.Core.Syntax fmt
 data Kc {Γ : Cx} {E : LTy} : ∀ {X Y} → Tm Γ E X Y → Set where
   kc-c : ∀ {X g A B} (b₀ : Tm Γ One (X ⊗t A) B) (γ : Gd g b₀) → Kc (llamωᶜ {E = E} b₀ γ)
   kc-l : ∀ {X g A B} (t : Tm Γ X A B) (γ : Gd g t) → Kc (llamω {E = E} t γ)
-  -- one built with no lent value, lifted (`curry`'s closure, `blift (lamωᶜ …)`)
-  kc-b : ∀ {X Y} {c : Tm Γ One X Y} → Kc {Γ} {One} c → Kc (blift {E = E} c)
 
 -- ★ a flat type: no cell, closure or arrow, so a copy of its value and its drop cost nothing
 flatL : LTy → Bool
@@ -91,10 +97,6 @@ private
   kcL true  t γ = just (kc-l t γ)
   kcL false t γ = nothing
 
-  kcB : ∀ {Γ E X Y} {c : Tm Γ One X Y} → Maybe (Kc {Γ} {One} c) → Maybe (Kc (blift {E = E} c))
-  kcB (just k) = just (kc-b k)
-  kcB nothing  = nothing
-
 -- the closures the rule takes, by cost (the laws hold for every one): never more code or work than the
 -- call. (1) A body with a branch is not put in place (`branchFree`): the copies of what follows would
 -- double the code at each branch (D799: `float-cmp-order` under `--inline` grew to 8400 lines at six
@@ -110,7 +112,6 @@ private
 kcAt : ∀ {Γ E X Y} → Bool → (c : Tm Γ E X Y) → Maybe (Kc c)
 kcAt tl (llamωᶜ b₀ γ)        = kcC (branchOk tl b₀) b₀ γ
 kcAt tl (llamω {X = X} t γ)  = kcL (flatL X ∧ branchOk tl t) t γ
-kcAt tl (blift c)            = kcB (kcAt tl c)
 {-# CATCHALL #-}
 kcAt tl c                    = nothing
 
@@ -118,13 +119,6 @@ kcAt tl c                    = nothing
 bodyTm : ∀ {Γ E X g A B} {c : Tm Γ E X (Fn many g A B)} → Kc c → Tm Γ E (X ⊗t A) B
 bodyTm (kc-c b₀ γ) = blift b₀
 bodyTm (kc-l t γ)  = lul ∘l ((drop ⊗l lid) ∘l lend (bsnd t))
-bodyTm (kc-b k)    = blift (bodyTm k)
-
--- the closure side of the operand: a closure built just now, maybe after a chain of composites
--- (`(c ∘ p₁) ∘ p₂ …`, its environment built by `p₂` then `p₁`)
-data Cs {Γ : Cx} {E : LTy} : ∀ {S Y} → Tm Γ E S Y → Set where
-  cs-0 : ∀ {X Y} {c : Tm Γ E X Y} → Kc c → Cs c
-  cs-∘ : ∀ {S S′ Y} {f : Tm Γ E S′ Y} → Cs f → (p : Tm Γ E S S′) → Cs (f ∘l p)
 
 -- the environment's term, so far: the input itself, or a term
 data En {Γ : Cx} {E : LTy} : LTy → LTy → Set where
@@ -135,61 +129,257 @@ enTm : ∀ {Γ E S X} → En {Γ} {E} S X → Tm Γ E S X
 enTm en-id      = lid
 enTm (en-tm t)  = t
 
--- `p` after the environment so far
-enAfter : ∀ {Γ E S₀ S S′} → Tm Γ E S S′ → En {Γ} {E} S₀ S → En {Γ} {E} S₀ S′
+-- `p` before the environment so far
+enAfter : ∀ {Γ E S₀ S S′} → Tm Γ E S₀ S → En {Γ} {E} S S′ → En {Γ} {E} S₀ S′
 enAfter p en-id     = en-tm p
-enAfter p (en-tm t) = en-tm (p ∘l t)
+enAfter p (en-tm t) = en-tm (t ∘l p)
 
--- ★ the call of the closure side, its environment built by `en` from the first input, its argument by `r`
-bodyAt : ∀ {Γ E S₀ S S₂ g A B} {f : Tm Γ E S (Fn many g A B)} → Cs f → En {Γ} {E} S₀ S → Tm Γ E S₂ A → Tm Γ E (S₀ ⊗t S₂) B
-bodyAt (cs-0 k) en r    = bodyTm k ∘l (enTm en ⊗l r)
-bodyAt (cs-∘ c p) en r  = bodyAt c (enAfter p en) r
+-- lifted
+enB : ∀ {Γ E S X} → En {Γ} {One} S X → En {Γ} {E} S X
+enB en-id     = en-id
+enB (en-tm t) = en-tm (blift t)
 
--- the operand of an owned call: a closure side beside an argument `r`, maybe after plumbing
-data Bq {Γ : Cx} {E : LTy} : ∀ {S Y} → Tm Γ E S Y → Set where
-  bq-c : ∀ {S₁ S₂ Y A′} {f : Tm Γ E S₁ Y} → Cs f → (r : Tm Γ E S₂ A′) → Bq (f ⊗l r)
-  bq-s : ∀ {S S′ Y} {q : Tm Γ E S′ Y} → Bq q → (s : Tm Γ E S S′) → Bq (q ∘l s)
+------------------------------------------------------------------------
+-- ★ A2: where the closure is. The operand of a call is a tree of pairs; the closure is a leaf of it
+-- (`Pos`), moved there by the SMC's structural maps, which move a leaf whatever its type (their
+-- naturality: `Pl`). So the closure is found at its leaf (`Fd`) and the operand rebuilt with its
+-- environment there instead (`put`): the structural maps at the new type, nothing else changed.
+------------------------------------------------------------------------
+
+-- a leaf of a tree of pairs: a `Y` inside `T`
+data Pos : LTy → LTy → Set where
+  here : ∀ {Y} → Pos Y Y
+  pl   : ∀ {A B Y} → Pos A Y → Pos (A ⊗t B) Y
+  pr   : ∀ {A B Y} → Pos B Y → Pos (A ⊗t B) Y
+
+-- `T` with the leaf's type replaced by `X`
+put : ∀ {T Y} → Pos T Y → LTy → LTy
+put here X           = X
+put (pl {B = B} π) X = put π X ⊗t B
+put (pr {A = A} π) X = A ⊗t put π X
+
+-- ★ a structural map moves a leaf, whatever its type: the leaf at `π` of `w`'s output is the one at
+-- `π₀` of its input. The SMC's maps, ⊗ beside anything, composites, lifted.
+data Pl {Γ : Cx} {E : LTy} : ∀ {T U Y} → Tm Γ E T U → Pos U Y → Pos T Y → Set where
+  pl-id  : ∀ {T Y} {π : Pos T Y} → Pl (lid {A = T}) π π
+  pl-∘   : ∀ {T U V Y} {f : Tm Γ E U V} {g : Tm Γ E T U} {π : Pos V Y} {π₁ : Pos U Y} {π₀ : Pos T Y}
+         → Pl f π π₁ → Pl g π₁ π₀ → Pl (f ∘l g) π π₀
+  pl-⊗l  : ∀ {A B C D Y} {f : Tm Γ E A B} {π : Pos B Y} {π₀ : Pos A Y} → Pl f π π₀ → (g : Tm Γ E C D)
+         → Pl (f ⊗l g) (pl π) (pl π₀)
+  pl-⊗r  : ∀ {A B C D Y} {g : Tm Γ E C D} {π : Pos D Y} {π₀ : Pos C Y} (f : Tm Γ E A B) → Pl g π π₀
+         → Pl (f ⊗l g) (pr π) (pr π₀)
+  pl-a₁  : ∀ {A B C Y} {π : Pos A Y} → Pl (lassoc {A = A} {B} {C}) (pl π) (pl (pl π))
+  pl-a₂  : ∀ {A B C Y} {π : Pos B Y} → Pl (lassoc {A = A} {B} {C}) (pr (pl π)) (pl (pr π))
+  pl-a₃  : ∀ {A B C Y} {π : Pos C Y} → Pl (lassoc {A = A} {B} {C}) (pr (pr π)) (pr π)
+  pl-a⁻₁ : ∀ {A B C Y} {π : Pos A Y} → Pl (lassoc⁻ {A = A} {B} {C}) (pl (pl π)) (pl π)
+  pl-a⁻₂ : ∀ {A B C Y} {π : Pos B Y} → Pl (lassoc⁻ {A = A} {B} {C}) (pl (pr π)) (pr (pl π))
+  pl-a⁻₃ : ∀ {A B C Y} {π : Pos C Y} → Pl (lassoc⁻ {A = A} {B} {C}) (pr π) (pr (pr π))
+  pl-sl  : ∀ {A B Y} {π : Pos B Y} → Pl (lswap {A = A} {B}) (pl π) (pr π)
+  pl-sr  : ∀ {A B Y} {π : Pos A Y} → Pl (lswap {A = A} {B}) (pr π) (pl π)
+  pl-ρ   : ∀ {A Y} {π : Pos A Y} → Pl (ρl {A = A}) π (pl π)
+  pl-ρ⁻  : ∀ {A Y} {π : Pos A Y} → Pl (ρl⁻ {A = A}) (pl π) π
+  pl-λ   : ∀ {A Y} {π : Pos A Y} → Pl (lul {A = A}) π (pr π)
+  pl-λ⁻  : ∀ {A Y} {π : Pos A Y} → Pl (lul⁻ {A = A}) (pr π) π
+  pl-b   : ∀ {T U Y} {f : Tm Γ One T U} {π : Pos U Y} {π₀ : Pos T Y} → Pl {Γ} {One} f π π₀ → Pl (blift {E = E} f) π π₀
+
+-- the map at the leaf's new type
+plTm : ∀ {Γ E T U Y} {w : Tm Γ E T U} {π : Pos U Y} {π₀ : Pos T Y} → Pl w π π₀ → (X : LTy) → Tm Γ E (put π₀ X) (put π X)
+plTm pl-id X        = lid
+plTm (pl-∘ p p′) X  = plTm p X ∘l plTm p′ X
+plTm (pl-⊗l p g) X  = plTm p X ⊗l g
+plTm (pl-⊗r f p) X  = f ⊗l plTm p X
+plTm pl-a₁ X        = lassoc
+plTm pl-a₂ X        = lassoc
+plTm pl-a₃ X        = lassoc
+plTm pl-a⁻₁ X       = lassoc⁻
+plTm pl-a⁻₂ X       = lassoc⁻
+plTm pl-a⁻₃ X       = lassoc⁻
+plTm pl-sl X        = lswap
+plTm pl-sr X        = lswap
+plTm pl-ρ X         = ρl
+plTm pl-ρ⁻ X        = ρl⁻
+plTm pl-λ X         = lul
+plTm pl-λ⁻ X        = lul⁻
+plTm (pl-b p) X     = blift (plTm p X)
+
+-- a leaf moved back through a structural map, decided
+PlAt : ∀ {Γ E T U Y} → Tm Γ E T U → Pos U Y → Set
+PlAt {T = T} {Y = Y} w π = Σ (Pos T Y) (Pl w π)
 
 private
-  cs0 : ∀ {Γ E X Y} {c : Tm Γ E X Y} → Maybe (Kc c) → Maybe (Cs c)
-  cs0 (just k) = just (cs-0 k)
-  cs0 nothing  = nothing
+  plC : ∀ {Γ E T U V Y} {f : Tm Γ E U V} {π : Pos V Y} {π₁ : Pos U Y} → Pl f π π₁ → (g : Tm Γ E T U)
+      → Maybe (PlAt g π₁) → Maybe (PlAt (f ∘l g) π)
+  plC p g (just (π₀ , p′)) = just (π₀ , pl-∘ p p′)
+  plC p g nothing          = nothing
 
-  csAfter : ∀ {Γ E S S′ Y} {f : Tm Γ E S′ Y} → Maybe (Cs f) → (p : Tm Γ E S S′) → Maybe (Cs (f ∘l p))
-  csAfter (just c) p = just (cs-∘ c p)
-  csAfter nothing  p = nothing
+  plL : ∀ {Γ E A B C D Y} {f : Tm Γ E A B} {π : Pos B Y} → Maybe (PlAt f π) → (g : Tm Γ E C D) → Maybe (PlAt (f ⊗l g) (pl π))
+  plL (just (π₀ , p)) g = just (pl π₀ , pl-⊗l p g)
+  plL nothing         g = nothing
 
-  withC : ∀ {Γ E S₁ S₂ Y A′} {f : Tm Γ E S₁ Y} → Maybe (Cs f) → (r : Tm Γ E S₂ A′) → Maybe (Bq (f ⊗l r))
-  withC (just c) r = just (bq-c c r)
-  withC nothing  r = nothing
+  plR : ∀ {Γ E A B C D Y} {g : Tm Γ E C D} {π : Pos D Y} (f : Tm Γ E A B) → Maybe (PlAt g π) → Maybe (PlAt (f ⊗l g) (pr π))
+  plR f (just (π₀ , p)) = just (pr π₀ , pl-⊗r f p)
+  plR f nothing         = nothing
 
-  after : ∀ {Γ E S S′ Y} {q : Tm Γ E S′ Y} → Maybe (Bq q) → (s : Tm Γ E S S′) → Maybe (Bq (q ∘l s))
-  after (just b) s = just (bq-s b s)
-  after nothing  s = nothing
+  plB : ∀ {Γ E T U Y} {f : Tm Γ One T U} {π : Pos U Y} → Maybe (PlAt {Γ} {One} f π) → Maybe (PlAt (blift {E = E} f) π)
+  plB (just (π₀ , p)) = just (π₀ , pl-b p)
+  plB nothing         = nothing
 
--- the closure side's shape, decided
-csAt : ∀ {Γ E S Y} → Bool → (f : Tm Γ E S Y) → Maybe (Cs f)
-csAt tl (f ∘l p) = csAfter (csAt tl f) p
+pl? : ∀ {Γ E T U Y} (w : Tm Γ E T U) (π : Pos U Y) → Maybe (PlAt w π)
+plComp : ∀ {Γ E T U V Y} (f : Tm Γ E U V) (g : Tm Γ E T U) {π : Pos V Y} → Maybe (PlAt f π) → Maybe (PlAt (f ∘l g) π)
+plComp f g (just (π₁ , p)) = plC p g (pl? g π₁)
+plComp f g nothing         = nothing
+pl? lid π                  = just (π , pl-id)
+pl? (f ∘l g) π             = plComp f g (pl? f π)
+pl? (f ⊗l g) (pl π)        = plL (pl? f π) g
+pl? (f ⊗l g) (pr π)        = plR f (pl? g π)
+pl? lassoc (pl π)          = just (pl (pl π) , pl-a₁)
+pl? lassoc (pr (pl π))     = just (pl (pr π) , pl-a₂)
+pl? lassoc (pr (pr π))     = just (pr π , pl-a₃)
+pl? lassoc⁻ (pl (pl π))    = just (pl π , pl-a⁻₁)
+pl? lassoc⁻ (pl (pr π))    = just (pr (pl π) , pl-a⁻₂)
+pl? lassoc⁻ (pr π)         = just (pr (pr π) , pl-a⁻₃)
+pl? lswap (pl π)           = just (pr π , pl-sl)
+pl? lswap (pr π)           = just (pl π , pl-sr)
+pl? ρl π                   = just (pl π , pl-ρ)
+pl? ρl⁻ (pl π)             = just (π , pl-ρ⁻)
+pl? lul π                  = just (pr π , pl-λ)
+pl? lul⁻ (pr π)            = just (π , pl-λ⁻)
+pl? (blift f) π            = plB (pl? f π)
 {-# CATCHALL #-}
-csAt tl c        = cs0 (kcAt tl c)
+pl? w π                    = nothing
 
--- the operand's shape, decided
-bqAt : ∀ {Γ E S Y} → Bool → (q : Tm Γ E S Y) → Maybe (Bq q)
-bqAt tl (f ⊗l r) = withC (csAt tl f) r
-bqAt tl (q ∘l s) = after (bqAt tl q) s
+-- ★ the closure at a leaf of the operand: built just now there, maybe after composites, moved by
+-- structural maps, beside anything, lifted
+data Fd {Γ : Cx} {E : LTy} : ∀ {S T Y} → Tm Γ E S T → Pos T Y → Set where
+  fd-k : ∀ {X Y} {c : Tm Γ E X Y} → Kc c → Fd c here
+  fd-f : ∀ {S U T Y} {f : Tm Γ E U T} {π : Pos T Y} → Fd f π → (g : Tm Γ E S U) → Fd (f ∘l g) π
+  fd-g : ∀ {S U T Y} {f : Tm Γ E U T} {g : Tm Γ E S U} {π : Pos T Y} {π₀ : Pos U Y} → Pl f π π₀ → Fd g π₀ → Fd (f ∘l g) π
+  fd-l : ∀ {A B C D Y} {f : Tm Γ E A B} {π : Pos B Y} → Fd f π → (g : Tm Γ E C D) → Fd (f ⊗l g) (pl π)
+  fd-r : ∀ {A B C D Y} {g : Tm Γ E C D} {π : Pos D Y} (f : Tm Γ E A B) → Fd g π → Fd (f ⊗l g) (pr π)
+  fd-b : ∀ {S T Y} {q : Tm Γ One S T} {π : Pos T Y} → Fd {Γ} {One} q π → Fd (blift {E = E} q) π
+
+-- the closure's environment type
+fdX : ∀ {Γ E S T Y} {q : Tm Γ E S T} {π : Pos T Y} → Fd q π → LTy
+fdX (fd-k {X = X} k) = X
+fdX (fd-f d g)       = fdX d
+fdX (fd-g p d)       = fdX d
+fdX (fd-l d g)       = fdX d
+fdX (fd-r f d)       = fdX d
+fdX (fd-b d)         = fdX d
+
+-- ★ what is left of the operand: the closure's environment at its leaf
+fdRest : ∀ {Γ E S T Y} {q : Tm Γ E S T} {π : Pos T Y} (d : Fd q π) → En {Γ} {E} S (put π (fdX d))
+fdRest (fd-k k)   = en-id
+fdRest (fd-f d g) = enAfter g (fdRest d)
+fdRest (fd-g p d) = en-tm (plTm p (fdX d) ∘l enTm (fdRest d))
+fdRest (fd-l d g) = en-tm (enTm (fdRest d) ⊗l g)
+fdRest (fd-r f d) = en-tm (f ⊗l enTm (fdRest d))
+fdRest (fd-b d)   = enB (fdRest d)
+
+-- ★ the closure's call, on its environment and the argument
+fdBody : ∀ {Γ E S T g A B} {q : Tm Γ E S T} {π : Pos T (Fn many g A B)} (d : Fd q π) → Tm Γ E (fdX d ⊗t A) B
+fdBody (fd-k k)   = bodyTm k
+fdBody (fd-f d g) = fdBody d
+fdBody (fd-g p d) = fdBody d
+fdBody (fd-l d g) = fdBody d
+fdBody (fd-r f d) = fdBody d
+fdBody (fd-b d)   = blift (fdBody d)
+
+private
+  fdK : ∀ {Γ E X Y} {c : Tm Γ E X Y} → Maybe (Kc c) → Maybe (Fd c here)
+  fdK (just k) = just (fd-k k)
+  fdK nothing  = nothing
+
+  fdF : ∀ {Γ E S U T Y} {f : Tm Γ E U T} {π : Pos T Y} → Maybe (Fd f π) → (g : Tm Γ E S U) → Maybe (Fd (f ∘l g) π)
+  fdF (just d) g = just (fd-f d g)
+  fdF nothing  g = nothing
+
+  fdG : ∀ {Γ E S U T Y} {f : Tm Γ E U T} {g : Tm Γ E S U} {π : Pos T Y} {π₀ : Pos U Y} → Pl f π π₀ → Maybe (Fd g π₀)
+      → Maybe (Fd (f ∘l g) π)
+  fdG p (just d) = just (fd-g p d)
+  fdG p nothing  = nothing
+
+  fdL : ∀ {Γ E A B C D Y} {f : Tm Γ E A B} {π : Pos B Y} → Maybe (Fd f π) → (g : Tm Γ E C D) → Maybe (Fd (f ⊗l g) (pl π))
+  fdL (just d) g = just (fd-l d g)
+  fdL nothing  g = nothing
+
+  fdR : ∀ {Γ E A B C D Y} {g : Tm Γ E C D} {π : Pos D Y} (f : Tm Γ E A B) → Maybe (Fd g π) → Maybe (Fd (f ⊗l g) (pr π))
+  fdR f (just d) = just (fd-r f d)
+  fdR f nothing  = nothing
+
+  fdB : ∀ {Γ E S T Y} {q : Tm Γ One S T} {π : Pos T Y} → Maybe (Fd {Γ} {One} q π) → Maybe (Fd (blift {E = E} q) π)
+  fdB (just d) = just (fd-b d)
+  fdB nothing  = nothing
+
+  -- the first found
+  orM : ∀ {A : Set} → Maybe A → Maybe A → Maybe A
+  orM (just a) m = just a
+  orM nothing  m = m
+
+-- the closure at a leaf, decided (`tl` as `kcAt`'s): built there, else in a composite's head, else moved
+-- there by its head from its tail
+fd? : ∀ {Γ E S T Y} → Bool → (q : Tm Γ E S T) (π : Pos T Y) → Maybe (Fd q π)
+fdS : ∀ {Γ E S T Y} → Bool → (q : Tm Γ E S T) (π : Pos T Y) → Maybe (Fd q π)
+fdM : ∀ {Γ E S U T Y} → Bool → {f : Tm Γ E U T} (g : Tm Γ E S U) {π : Pos T Y} → Maybe (PlAt f π) → Maybe (Fd (f ∘l g) π)
+fdM tl g (just (π₀ , p)) = fdG p (fd? tl g π₀)
+fdM tl g nothing         = nothing
+fd? tl q here    = orM (fdK (kcAt tl q)) (fdS tl q here)
+fd? tl q (pl π)  = fdS tl q (pl π)
+fd? tl q (pr π)  = fdS tl q (pr π)
+fdS tl (f ∘l g) π       = orM (fdF (fd? tl f π) g) (fdM tl g (pl? f π))
+fdS tl (f ⊗l g) (pl π)  = fdL (fd? tl f π) g
+fdS tl (f ⊗l g) (pr π)  = fdR f (fd? tl g π)
+fdS tl (blift q) π      = fdB (fd? tl q π)
 {-# CATCHALL #-}
-bqAt tl q        = nothing
+fdS tl q π              = nothing
 
--- inside a term (not known to be a tail)
-bq? : ∀ {Γ E S Y} (q : Tm Γ E S Y) → Maybe (Bq q)
-bq? = bqAt false
+------------------------------------------------------------------------
+-- ★ The call: an owned call at a composite's head, maybe after structural maps and composites, maybe
+-- lifted; its operand's closure found at the function's leaf
+------------------------------------------------------------------------
 
--- ★ the call replaced by the body, on the environment and the argument
-betaTm : ∀ {Γ E S g A B} {q : Tm Γ E S (Fn many g A B ⊗t A)} → Bq q → Tm Γ E S B
-betaTm (bq-c c r) = bodyAt c en-id r
-betaTm (bq-s b s) = betaTm b ∘l s
+-- the level a head is at: the composite's own, or lifted from none
+data Lv : LTy → LTy → Set where
+  lv-id  : ∀ {E} → Lv E E
+  lv-one : ∀ {E} → Lv One E
 
--- the rule at an owned call: the body where the operand is a closure built just now, else the call
-evK : ∀ {Γ E S g A B} (q : Tm Γ E S (Fn many g A B ⊗t A)) → Maybe (Bq q) → Tm Γ E S B
-evK q (just b) = betaTm b
-evK q nothing  = levω ∘l q
+atLv : ∀ {Γ E′ E A B} → Lv E′ E → Tm Γ E′ A B → Tm Γ E A B
+atLv lv-id t  = t
+atLv lv-one t = blift t
+
+data Ev {Γ : Cx} {E : LTy} : ∀ {E′ S B C} → Lv E′ E → Tm Γ E′ B C → Tm Γ E S B → Set where
+  ev-0 : ∀ {E′ S g A B} {lv : Lv E′ E} {q : Tm Γ E S (Fn many g A B ⊗t A)} → Fd q (pl here)
+       → Ev lv (levω {g = g} {A} {B} {E′}) q
+  ev-∘ : ∀ {E′ S U B C} {lv : Lv E′ E} {f : Tm Γ E′ U C} {w : Tm Γ E′ B U} {q : Tm Γ E S B}
+       → Ev lv f (atLv lv w ∘l q) → Ev lv (f ∘l w) q
+  ev-b : ∀ {E′ S B C} {lv : Lv E′ E} {f : Tm Γ One B C} {q : Tm Γ E S B} → Ev lv-one f q → Ev lv (blift {E = E′} f) q
+
+-- ★ the call replaced by the closure's body, on its environment and the argument
+betaE : ∀ {Γ E E′ S B C} {lv : Lv E′ E} {f : Tm Γ E′ B C} {q : Tm Γ E S B} → Ev lv f q → Tm Γ E S C
+betaE (ev-0 d) = fdBody d ∘l enTm (fdRest d)
+betaE (ev-∘ v) = betaE v
+betaE (ev-b v) = betaE v
+
+private
+  ev0 : ∀ {Γ E E′ S g A B} {lv : Lv E′ E} {q : Tm Γ E S (Fn many g A B ⊗t A)} → Maybe (Fd q (pl here))
+      → Maybe (Ev lv (levω {g = g} {A} {B} {E′}) q)
+  ev0 (just d) = just (ev-0 d)
+  ev0 nothing  = nothing
+
+  ev∘ : ∀ {Γ E E′ S U B C} {lv : Lv E′ E} {f : Tm Γ E′ U C} {w : Tm Γ E′ B U} {q : Tm Γ E S B}
+      → Maybe (Ev lv f (atLv lv w ∘l q)) → Maybe (Ev lv (f ∘l w) q)
+  ev∘ (just v) = just (ev-∘ v)
+  ev∘ nothing  = nothing
+
+  evB : ∀ {Γ E E′ S B C} {lv : Lv E′ E} {f : Tm Γ One B C} {q : Tm Γ E S B} → Maybe (Ev lv-one f q)
+      → Maybe (Ev lv (blift {E = E′} f) q)
+  evB (just v) = just (ev-b v)
+  evB nothing  = nothing
+
+-- the call's shape, decided (`tl`: at a definition's tail, `CoreOpt.Lifted.root`)
+evAt : ∀ {Γ E E′ S B C} → Bool → (lv : Lv E′ E) (f : Tm Γ E′ B C) (q : Tm Γ E S B) → Maybe (Ev lv f q)
+evAt tl lv levω q       = ev0 (fd? tl q (pl here))
+evAt tl lv (f ∘l w) q   = ev∘ (evAt tl lv f (atLv lv w ∘l q))
+evAt tl lv (blift f) q  = evB (evAt tl lv-one f q)
+{-# CATCHALL #-}
+evAt tl lv f q          = nothing

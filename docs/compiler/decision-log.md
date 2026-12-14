@@ -30927,3 +30927,41 @@ with a digit, so no emitted symbol changes.
   copies is copied per arm, where before only the call was. A handful of other builds grow by under 1%
   (`fold-long-nat`, `cmp-all` without `--inline`). **Emitted code changes everywhere, for approval at the
   master merge.** No Spec change.
+
+### D800 — Plan 0.159 T4d A2: a known closure reaches its call through the SMC's structural maps (2026-12-14)
+
+- **Why.** After D799 the audit's `closure` row still cost 136 instructions a round over `iter`, and
+  `curry-apply` 62. `--dump-core` shows both closures built just now, but reaching their `evω` through
+  plumbing that D799's operand shape (`(c ⊗ r) ∘ s`) does not read. In `closure` the inlined `app1 (adder a, x)`
+  takes its pair apart with `assoc`, `swap`, `ρ⁻`, `λu` and `drop`-of-unit around the closure. In `curry-apply`
+  the head is `blift (blift (evω ∘ assoc))` after `((c ⊗ x) ⊗ y)`: `curry`'s call reassociates its arguments.
+- **The rule, generalised** (`CoreOpt.KnownClosure`). The operand of a call is a tree of pairs, and the closure
+  is one of its leaves (`Pos T Y`). The SMC's structural maps move a leaf whatever its type: that is their
+  naturality (`Pl w π π₀`: the leaf at `π` of `w`'s output is the one at `π₀` of its input). This holds for the
+  associator, braiding, unitors, ⊗ with anything beside the leaf, composites and lifts, and each map
+  retypes to the leaf's new type (`plTm`). So the closure is found at the leaf the call reads (`Fd q π`: built
+  there, in a composite's head, or moved there by the head from its tail). The operand is then rebuilt with
+  the closure's environment at that leaf (`fdRest`, the type `put π X`), the maps retyped and nothing else
+  changed. The head may itself be maps before `levω`, composites and lifts (`Ev`, at a level `Lv`: the
+  composite's own, or lifted from none). The result is `fdBody d ∘ fdRest d`. D799's `Cs`/`En`/`Bq` and
+  `Kc.kc-b` are now cases of these views (the leaf at the call's own pair, a composite's head, `fd-b`) and
+  are gone. Data once: one view for where the closure is, one for the maps, one for the head. The guards are
+  D799's, at the leaf (`kcAt tl`).
+- **Where it applies.** At every composite, before the known-tag rules (`KnownTag.ktC = ktE … (evAt false lv-id
+  f q)`, the old rules `ktT`; `CompV.cv-evω` is gone), and at a definition's tail (`Lifted.rootC … (evAt true
+  lv-id f g)`).
+- **Proofs** (`CoreOpt.KnownClosureLaws`). `putF X π h` maps a value's leaf. `pl-sound`: a structural map
+  commutes with any function at its leaf (each map by `ret-bind`; composites and pairs by two shared lemmas,
+  `∘-nat` and `⊗l-nat`/`⊗r-nat`). `fd-sound`: the operand means its rest with the closure's function at the
+  leaf (`fnD`), by the same lemmas, so the closure's `return∞` moves past every other effect: it is pure.
+  `fd-call`: the found closure's call is its body (D799's `kc-call`). `ev-sound`: the rule's law.
+  `OpsKept.ev-ok`: the result's ops are among the original's (the body's among the closure's, the rest's among
+  the operand's). `Sound.root-sound`, `KnownTagLaws.ktC-sound` and `OpsKept.ktC-ok`/`root-ok` decide on the
+  `Maybe`, with no view cases.
+- **Measured** (bench/audit, x86-64 `--vcode`, per round over `iter`): `closure` 136 → 2, `curry-apply` 62 → 0.
+  Every other row is unchanged, `.text` included.
+- **Checks.** `make agda` on the edited modules (KnownClosure, KnownClosureLaws, KnownTag, KnownTagLaws,
+  Lifted, OpsKept, Sound, PipelineSound, LentPassSound); VCodeCorrect ×3 exit 0; MAlonzo regenerated, cabal
+  build; exit tests 224/224 ×3, seL4 ×3. Freeze vs D799: 192 of 4536 builds differ per arch, **all smaller,
+  none larger**, no exit code changes (instructions −0.8% x86-64, −1.0% x86-32, −0.8% riscv64). Emitted code
+  changes, for approval at the master merge; no Spec change.

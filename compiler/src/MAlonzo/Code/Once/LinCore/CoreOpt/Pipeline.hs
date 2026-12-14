@@ -45,7 +45,7 @@ d_coreDefs_46 v0 v1 v2
       MAlonzo.Code.Once.LinCore.CoreOpt.LentPass.d_lentDefs_1590 (coe v0)
       (coe v1)
       (coe
-         MAlonzo.Code.Once.LinCore.CoreOpt.Lifted.d_optDefs_1602 (coe v0)
+         MAlonzo.Code.Once.LinCore.CoreOpt.Lifted.d_optDefs_1612 (coe v0)
          (coe v1) (coe v2))
 -- Once.LinCore.CoreOpt.Pipeline.coreTm
 d_coreTm_52 ::
@@ -64,10 +64,10 @@ d_coreTm_52 v0 v1 v2 v3
          MAlonzo.Code.Once.LinCore.CoreOpt.LentPass.d_lentDefs_1590 (coe v0)
          (coe v1)
          (coe
-            MAlonzo.Code.Once.LinCore.CoreOpt.Lifted.d_optDefs_1602 (coe v0)
+            MAlonzo.Code.Once.LinCore.CoreOpt.Lifted.d_optDefs_1612 (coe v0)
             (coe v1) (coe v2)))
       (coe
-         MAlonzo.Code.Once.LinCore.CoreOpt.Lifted.d_opt_1288 (coe v0)
+         MAlonzo.Code.Once.LinCore.CoreOpt.Lifted.d_opt_1296 (coe v0)
          (coe v1) (coe MAlonzo.Code.Once.LinCore.Core.Syntax.C_One_182)
          (coe MAlonzo.Code.Once.LinCore.Core.Syntax.C_One_182)
          (coe MAlonzo.Code.Once.LinCore.Core.Syntax.C_One_182) (coe v3))
