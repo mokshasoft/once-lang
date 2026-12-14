@@ -219,9 +219,168 @@ roundRs M e bs r rs = roundU M e bs r rs (usesK e ++ concatMap (λ b → usesK (
 roundR : ℕ → VCode ℕ → List (VBlock ℕ) → List ℕ → VCode ℕ × List (VBlock ℕ)
 roundR M e bs r = roundRs M e bs r (refsAll e bs r)
 
+
+------------------------------------------------------------------------
+-- 2b. Known tags threaded (PROTOTYPE, cata roadmap step 3, M-Tag): a name's zero-ness known from a
+-- `vtag` or a move of a known name, or from the edge a branch took (its first label: the tag 0), carried
+-- into a block with ONE reference (the edge's facts, its parameters bound to the edge's arguments); a
+-- branch on a known name is a jump to the arm it picks. (A jump keeps the environment, so a fact on a name
+-- holds in the target until the name is written.)
+------------------------------------------------------------------------
+
+Facts : Set
+Facts = List (ℕ × Bool)
+
+lookF : ℕ → Facts → Maybe Bool
+lookF n []             = nothing
+lookF n ((m , z) ∷ fs) = if n ≡ᵇ m then just z else lookF n fs
+
+killF : ℕ → Facts → Facts
+killF n []             = []
+killF n ((m , z) ∷ fs) = if n ≡ᵇ m then killF n fs else (m , z) ∷ killF n fs
+
+killsF : List ℕ → Facts → Facts
+killsF []       fs = fs
+killsF (d ∷ ds) fs = killsF ds (killF d fs)
+
+setF : ℕ → Maybe Bool → Facts → Facts
+setF d (just z) fs = (d , z) ∷ killF d fs
+setF d nothing  fs = killF d fs
+
+stepF : VIns ℕ → Facts → Facts
+stepF (vtag d t) fs = setF d (just (t ≡ᵇ 0)) fs
+stepF (vmov d s) fs = setF d (lookF s fs) fs
+{-# CATCHALL #-}
+stepF i          fs = killsF (defI i) fs
+
+-- the parameters bound to the arguments (all at once: the facts read before any is written)
+bindF : List ℕ → List ℕ → Facts → Facts → Facts
+bindF (p ∷ ps) (a ∷ as) fs0 fs = bindF ps as fs0 (setF p (lookF a fs0) fs)
+bindF []       as       fs0 fs = fs
+bindF (p ∷ ps) []       fs0 fs = fs
+
+bindAll : List ℕ → List ℕ → Facts → Facts
+bindAll ps as fs = bindF ps as fs (killsF ps fs)
+
+-- the facts a code passes along its edge to `l` (whose parameters are `ps`)
+edgeF : ℕ → List ℕ → VCode ℕ → Facts → Facts
+edgeF l ps (i ⨾ c)             fs = edgeF l ps c (stepF i fs)
+edgeF l ps (jmp l′ as)         fs = if l ≡ᵇ l′ then bindAll ps as fs else []
+edgeF l ps (brt t l₀ a₀ l₁ a₁) fs =
+  if l ≡ᵇ l₀ then bindAll ps a₀ (setF t (just true) fs) else (if l ≡ᵇ l₁ then bindAll ps a₁ (setF t (just false) fs) else [])
+edgeF l ps (ret xs)            fs = []
+edgeF l ps leave               fs = []
+
+-- the block that refers to `l` (its index), if one does
+predIx : ℕ → ℕ → List (VBlock ℕ) → Maybe ℕ
+predIx l a []       = nothing
+predIx l a (b ∷ bs) = if memN l (refsK (VBlock.body b)) then just a else predIx l (suc a) bs
+
+-- the facts at block `l`'s start (`rs`: every reference from the reached code; by `n` steps back)
+factsIn  : ℕ → VCode ℕ → List (VBlock ℕ) → List ℕ → ℕ → Facts
+factsAt  : ℕ → VCode ℕ → List (VBlock ℕ) → List ℕ → ℕ → List ℕ → Facts
+factsPre : ℕ → VCode ℕ → List (VBlock ℕ) → List ℕ → ℕ → List ℕ → Maybe ℕ → Facts
+factsIn zero    e bs rs l = []
+factsIn (suc n) e bs rs l =
+  if countN l rs ≡ᵇ 1 then factsAt n e bs rs l (maybe′ VBlock.params [] (bodyAt bs l)) else []
+factsAt n e bs rs l ps =
+  if memN l (refsK e) then edgeF l ps e [] else factsPre n e bs rs l ps (predIx l 0 bs)
+factsPre n e bs rs l ps (just a) = maybe′ (λ b → edgeF l ps (VBlock.body b) (factsIn n e bs rs a)) [] (bodyAt bs a)
+factsPre n e bs rs l ps nothing  = []
+
+-- a code, its branches on known names jumps
+thrK : Facts → VCode ℕ → VCode ℕ
+thrB : Maybe Bool → ℕ → ℕ → List ℕ → ℕ → List ℕ → VCode ℕ
+thrK fs (i ⨾ c)             = i ⨾ thrK (stepF i fs) c
+thrK fs (jmp l as)          = jmp l as
+thrK fs (brt t l₀ a₀ l₁ a₁) = thrB (lookF t fs) t l₀ a₀ l₁ a₁
+thrK fs (ret xs)            = ret xs
+thrK fs leave               = leave
+thrB (just true)  t l₀ a₀ l₁ a₁ = jmp l₀ a₀
+thrB (just false) t l₀ a₀ l₁ a₁ = jmp l₁ a₁
+thrB nothing      t l₀ a₀ l₁ a₁ = brt t l₀ a₀ l₁ a₁
+
+thrBs : VCode ℕ → List (VBlock ℕ) → List ℕ → List ℕ → ℕ → List (VBlock ℕ) → List (VBlock ℕ)
+thrBs e bs rs r l []       = []
+thrBs e bs rs r l (b ∷ cs) =
+  (if memN l r then vblock (VBlock.params b) (thrK (factsIn 4 e bs rs l) (VBlock.body b)) else b) ∷ thrBs e bs rs r (suc l) cs
+
+thrR : VCode ℕ → List (VBlock ℕ) → List ℕ → VCode ℕ × List (VBlock ℕ)
+thrR e bs r = thrK [] e , thrBs e bs (refsAll e bs r) r 0 bs
+
+thrEB : VCode ℕ × List (VBlock ℕ) → VCode ℕ × List (VBlock ℕ)
+thrEB eb = thrR (proj₁ eb) (proj₂ eb) (reach (proj₁ eb) (proj₂ eb))
+
+-- the rounds: inlining, then threading (each opens the other's chances)
 rounds : ℕ → ℕ → VCode ℕ × List (VBlock ℕ) → VCode ℕ × List (VBlock ℕ)
 rounds M zero    eb = eb
-rounds M (suc n) eb = rounds M n (roundR M (proj₁ eb) (proj₂ eb) (reach (proj₁ eb) (proj₂ eb)))
+rounds M (suc n) eb = rounds M n (thrEB (roundR M (proj₁ eb) (proj₂ eb) (reach (proj₁ eb) (proj₂ eb))))
+
+------------------------------------------------------------------------
+-- 2c. Copies coalesced (PROTOTYPE): an instruction's one result `d`, read once, by a move `x := d` with
+-- `x` neither read nor written between: the instruction writes `x`, the move goes (an op reads its
+-- operands before it writes, so `x := op(x, …)` is the in-place form)
+------------------------------------------------------------------------
+
+mentionsI : ℕ → VIns ℕ → Bool
+mentionsI n i = memN n (useI i) ∨ memN n (defI i)
+
+-- the first instruction reading `d`, if it is a move `x := d` and the code before it leaves `x` alone: `x`
+firstMv  : ℕ → VCode ℕ → Maybe ℕ
+firstMvI : ℕ → VIns ℕ → VCode ℕ → Maybe ℕ
+firstMv d (i ⨾ c) = firstMvI d i c
+{-# CATCHALL #-}
+firstMv d c       = nothing
+firstMvI d (vmov x s) c = if s ≡ᵇ d then just x else (if memN d (useI (vmov x s)) then nothing else firstMv d c)
+{-# CATCHALL #-}
+firstMvI d i c          = if memN d (useI i) then nothing else firstMv d c
+
+-- `x` untouched before the move from `d`
+cleanTo  : ℕ → ℕ → VCode ℕ → Bool
+cleanToI : ℕ → ℕ → VIns ℕ → VCode ℕ → Bool
+cleanTo x d (i ⨾ c) = cleanToI x d i c
+{-# CATCHALL #-}
+cleanTo x d c       = false
+cleanToI x d (vmov y s) c = if s ≡ᵇ d then true else (not (mentionsI x (vmov y s)) ∧ cleanTo x d c)
+{-# CATCHALL #-}
+cleanToI x d i c          = not (mentionsI x i) ∧ cleanTo x d c
+
+-- the move from `d` taken out
+rmMv  : ℕ → VCode ℕ → VCode ℕ
+rmMvI : ℕ → VIns ℕ → VCode ℕ → VCode ℕ
+rmMv d (i ⨾ c) = rmMvI d i c
+{-# CATCHALL #-}
+rmMv d c       = c
+rmMvI d (vmov x s) c = if s ≡ᵇ d then c else vmov x s ⨾ rmMv d c
+{-# CATCHALL #-}
+rmMvI d i c          = i ⨾ rmMv d c
+
+oneDef : VIns ℕ → Maybe ℕ
+oneDef (vop s as (r ∷ [])) = just r
+oneDef (vld d p k)         = just d
+oneDef (vnz d s)           = just d
+{-# CATCHALL #-}
+oneDef i                   = nothing
+
+coalK  : List ℕ → VCode ℕ → VCode ℕ
+coalI  : List ℕ → VIns ℕ → VCode ℕ → VCode ℕ
+coalD  : List ℕ → VIns ℕ → VCode ℕ → Maybe ℕ → VCode ℕ
+coalX  : ℕ → VIns ℕ → VCode ℕ → Maybe ℕ → VCode ℕ
+coalK us (i ⨾ c) = coalI us i (coalK us c)
+{-# CATCHALL #-}
+coalK us c       = c
+coalI us i c = coalD us i c (oneDef i)
+coalD us i c (just d) = if countN d us ≡ᵇ 1 then coalX d i c (firstMv d c) else i ⨾ c
+coalD us i c nothing  = i ⨾ c
+coalX d i c (just x) = if cleanTo x d c then renI (λ n → if n ≡ᵇ d then x else n) i ⨾ rmMv d c else i ⨾ c
+coalX d i c nothing  = i ⨾ c
+
+coalU : VFun ℕ → List ℕ → VFun ℕ
+coalU f us = vfun (VFun.name f) (VFun.frame f) (VFun.params f) (coalK us (VFun.entry f))
+                  (map (λ b → vblock (VBlock.params b) (coalK us (VBlock.body b))) (VFun.blocks f)) (VFun.retw f)
+
+coalF : VFun ℕ → VFun ℕ
+coalF f = coalU f (usesK (VFun.entry f) ++ concatMap (λ b → usesK (VBlock.body b)) (VFun.blocks f))
 
 ------------------------------------------------------------------------
 -- 3. The unreached blocks dropped, the labels renumbered

@@ -35,6 +35,9 @@ import Once.LinCore.VCode.Compile.Lower
 import Once.LinCore.VCode.Compile.Emit
 import Once.LinCore.VCode.Compile.Sink
 import Once.LinCore.VCode.Compile.Simplify
+import Once.LinCore.VCode.Show
+import Data.String
+import Data.List
 import Once.LinCore.CoreOpt.Pipeline
 import Once.LinCore.Core.Syntax
 import Once.SigOp.Info
@@ -84,7 +87,7 @@ InlineOp = Once.CCC.Machine.SMCore.RegOps
 imageU : InlineOp → ℕ → ∀ {Γ} (ds : Once.LinCore.Core.Syntax.Defs fmt Γ) (f : Once.LinCore.Core.Syntax.LTm fmt Γ Once.LinCore.Core.Syntax.One Once.LinCore.Core.Syntax.One)
        → (U : Once.LinCore.Image.Universe.Univ fmt bw) → Once.LinCore.Image.Universe.univ fmt bw ds f ≡ U → AbstractTrace
 imageU io k ds f U e =
-  Once.LinCore.VCode.Compile.Emit.Emit.Prog.progC fmt ldConst k io (Once.LinCore.VCode.Compile.Lower.ProgramV.freeFns fmt bw ds f U e) (Once.LinCore.VCode.Compile.Sink.sinkF fmt (Once.LinCore.VCode.Compile.Simplify.simpF fmt (Once.LinCore.VCode.Compile.Lower.ProgramV.mainV fmt bw ds f U e))) (Data.List.map (λ g → Once.LinCore.VCode.Compile.Sink.sinkF fmt (Once.LinCore.VCode.Compile.Simplify.simpF fmt g)) (Once.LinCore.VCode.Compile.Lower.ProgramV.vprog fmt bw ds f U e))
+  Once.LinCore.VCode.Compile.Emit.Emit.Prog.progC fmt ldConst k io (Once.LinCore.VCode.Compile.Lower.ProgramV.freeFns fmt bw ds f U e) (Once.LinCore.VCode.Compile.Simplify.coalF fmt (Once.LinCore.VCode.Compile.Sink.sinkF fmt (Once.LinCore.VCode.Compile.Simplify.simpF fmt (Once.LinCore.VCode.Compile.Lower.ProgramV.mainV fmt bw ds f U e)))) (Data.List.map (λ g → Once.LinCore.VCode.Compile.Simplify.coalF fmt (Once.LinCore.VCode.Compile.Sink.sinkF fmt (Once.LinCore.VCode.Compile.Simplify.simpF fmt g))) (Once.LinCore.VCode.Compile.Lower.ProgramV.vprog fmt bw ds f U e))
 
 imageV : InlineOp → ℕ → ∀ {Γ} → Once.LinCore.Core.Syntax.Defs fmt Γ → Once.LinCore.Core.Syntax.LTm fmt Γ Once.LinCore.Core.Syntax.One Once.LinCore.Core.Syntax.One → AbstractTrace
 imageV io k ds f = imageU io k ds f (Once.LinCore.Image.Universe.univ fmt bw ds f) refl
@@ -108,8 +111,23 @@ univT et pm =
 
 -- ★ the `--report` text of the `--vcode` image over the sources `tl` (`Compile.Report.reportText` of
 -- `univT`, the universe `imageAtV`'s image is lowered from)
+
+-- PROTOTYPE (plan 0.159, debug): the simplified VCode of each function, after the report
+vcodeV : ∀ {Γ} → Once.LinCore.Core.Syntax.Defs fmt Γ → Once.LinCore.Core.Syntax.LTm fmt Γ Once.LinCore.Core.Syntax.One Once.LinCore.Core.Syntax.One → String
+vcodeV ds f =
+  let U = Once.LinCore.Image.Universe.univ fmt bw ds f
+      sh = λ g → Once.LinCore.VCode.Show.showF fmt (Once.LinCore.VCode.Compile.Simplify.coalF fmt (Once.LinCore.VCode.Compile.Sink.sinkF fmt (Once.LinCore.VCode.Compile.Simplify.simpF fmt g)))
+  in "\n-- VCode (simplified, sunk)\n" Data.String.++ sh (Once.LinCore.VCode.Compile.Lower.ProgramV.mainV fmt bw ds f U refl)
+     Data.String.++ Data.String.concat (Data.List.map sh (Once.LinCore.VCode.Compile.Lower.ProgramV.vprog fmt bw ds f U refl))
+
+vcodeT : Once.LinCore.Bridge.Program.Build.ETProg fmt → ∀ {T : Type} → T <: EffUU → String
+vcodeT et pm =
+  vcodeV (Once.LinCore.CoreOpt.Pipeline.coreDefs fmt (Once.LinCore.Bridge.Program.Build.ETProg.defs et))
+         (Once.LinCore.CoreOpt.Pipeline.coreTm fmt (Once.LinCore.Bridge.Program.Build.ETProg.defs et) (Once.LinCore.Bridge.Program.Build.mainCore fmt (Once.LinCore.Bridge.Program.Build.ETProg.rs et) pm))
+
 reportAtV : List CompiledSrc → ∀ {T : Type} → T <: EffUU → String
 reportAtV tl pm = Once.LinCore.Compile.Report.reportText fmt bw (univT (Once.LinCore.Bridge.Program.Build.exprTable fmt tl) pm)
+  Data.String.++ vcodeT (Once.LinCore.Bridge.Program.Build.exprTable fmt tl) pm
 
 imageAtV : InlineOp → ℕ → List CompiledSrc → ∀ {T : Type} → T <: EffUU → AbstractTrace
 imageAtV io k tl pm = imageT io k (Once.LinCore.Bridge.Program.Build.exprTable fmt tl) pm
