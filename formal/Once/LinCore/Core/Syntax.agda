@@ -585,6 +585,9 @@ data Blk {Γ} where
   k-nout   : ∀ {F E} → Blk (lout {F = F} {E})
   k-const  : ∀ {b E} {v : Lit b} → Blk (lconst {E = E} v)
   k-op     : ∀ {s E} → Blk (lop s {E})
+  -- (plan 0.159 M-Acc PROTOTYPE, unsound in general: a loop counted finite; only `CoreOpt.AccLoop` builds
+  -- one in a finite block, a list's left fold, finite by the list. To be replaced by a bounded-loop form.)
+  k-loopP  : ∀ {A B E} {f : Tm Γ E A (B ⊕t A)} {β : Blk f} → Blk (liter f β)
 
 -- a term with nothing lent
 LTm : Cx → LTy → LTy → Set

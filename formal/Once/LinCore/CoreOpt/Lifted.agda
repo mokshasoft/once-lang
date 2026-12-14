@@ -31,7 +31,8 @@ open import Data.Product using (Σ; _,_)
 open import Once.LinCore.Core.Syntax fmt
 open import Once.LinCore.CoreOpt.Rewrite fmt using (blk?; gd?; wordsOnly; KEnv; kωᶜ; kω; k⊗; sub)
 open import Once.LinCore.CoreOpt.KnownTag fmt using (CompV; cv-lamω; compV; ktC; kt)
-open import Once.LinCore.CoreOpt.KnownClosure fmt using (Ev; lv-id; betaE; evAt; at-tail; at-fuse; fd?; here)
+open import Once.LinCore.CoreOpt.KnownClosure fmt using (Ev; lv-id; betaE; at-tail; at-fuse; fd?; here)
+open import Once.LinCore.CoreOpt.AccLoop fmt using (accAt)
 open import Once.LinCore.CoreOpt.ExpMap fmt using (mp?; expMap)
 
 ------------------------------------------------------------------------
@@ -171,7 +172,7 @@ rootC : ∀ {Γ E A B C} (f : Tm Γ E B C) (g : Tm Γ E A B) → Maybe (Ev lv-id
 rootC f g (just e) = betaE e
 rootC f g nothing  = root f ∘l g
 
-rootBy _ (rv-∘ f g)    = rootC f g (evAt at-tail lv-id f g)
+rootBy _ (rv-∘ f g)    = rootC f g (accAt at-tail lv-id f g)
 rootBy _ (rv-case f g) = lcase (root f) (root g)
 rootBy t rv-other      = t
 

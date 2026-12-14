@@ -94,7 +94,7 @@ blk? lunf             = just k-unf
 blk? lout             = just k-nout
 blk? (lconst v)       = just k-const
 blk? (lop s)          = just k-op
-blk? (liter f β)      = nothing
+blk? (liter f β)      = just k-loopP
 
 -- a grade's evidence for a term, decided
 gd? : ∀ {Γ E A B} (g : Gr) (t : Tm Γ E A B) → Maybe (Gd g t)
@@ -124,6 +124,8 @@ data KEnv {Γ : Cx} : LTy → LTy → Set where
   kω  : ∀ {g X A B} → Tm Γ X A B → KEnv (Fn many g A B) X
   kωᶜ : ∀ {g X A B} → LTm Γ (X ⊗t A) B → KEnv (Fn many g A B) X
   k⊗  : ∀ {Y₁ Y₂ X₁ X₂} → KEnv {Γ} Y₁ X₁ → KEnv {Γ} Y₂ X₂ → KEnv (Y₁ ⊗t Y₂) (X₁ ⊗t X₂)
+  -- (plan 0.159 M-Acc prototype, `CoreOpt.AccLoop`) a part the term must not read: gone
+  kno : ∀ {Y} → KEnv Y One
 
 -- every lent call of a known closure replaced by its body; `nothing` where the environment is used
 -- otherwise (copied whole, cased on, applied as a label)
@@ -180,14 +182,17 @@ mutual
   subBev kid      = just bev
   subBev (kω b)   = just b
   subBev (kωᶜ b₀) = just (blift b₀ ∘l (bcopy ⊗l lid) ∘l lul⁻)
+  subBev kno      = nothing
 
   subFst : ∀ {Γ E₁ E₂ A B X} → KEnv {Γ} (E₁ ⊗t E₂) X → Tm Γ E₁ A B → Maybe (Tm Γ X A B)
   subFst kid f          = just (bfst f)
   subFst (k⊗ k₁ k₂) f   = m1 bfst (go f k₁)
+  subFst kno f          = nothing
 
   subSnd : ∀ {Γ E₁ E₂ A B X} → KEnv {Γ} (E₁ ⊗t E₂) X → Tm Γ E₂ A B → Maybe (Tm Γ X A B)
   subSnd kid f          = just (bsnd f)
   subSnd (k⊗ k₁ k₂) f   = m1 bsnd (go f k₂)
+  subSnd kno f          = nothing
 
   -- a use of the environment the substitution does not see through: only unchanged
   onlyId : ∀ {Γ Y X A B} → KEnv {Γ} Y X → Tm Γ Y A B → Maybe (Tm Γ X A B)

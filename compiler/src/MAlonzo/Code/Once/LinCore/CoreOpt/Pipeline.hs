@@ -38,36 +38,36 @@ d_LTm_16 = erased
 d_coreDefs_46 ::
   MAlonzo.Code.Once.Spec.Numerics.T_TargetNum_6 ->
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_Cx_730 ->
-  MAlonzo.Code.Once.LinCore.Core.Syntax.T_Defs_2510 ->
-  MAlonzo.Code.Once.LinCore.Core.Syntax.T_Defs_2510
+  MAlonzo.Code.Once.LinCore.Core.Syntax.T_Defs_2522 ->
+  MAlonzo.Code.Once.LinCore.Core.Syntax.T_Defs_2522
 d_coreDefs_46 v0 v1 v2
   = coe
-      MAlonzo.Code.Once.LinCore.CoreOpt.LentPass.d_lentDefs_1590 (coe v0)
+      MAlonzo.Code.Once.LinCore.CoreOpt.LentPass.d_lentDefs_1594 (coe v0)
       (coe v1)
       (coe
-         MAlonzo.Code.Once.LinCore.CoreOpt.Lifted.d_optDefs_1626 (coe v0)
+         MAlonzo.Code.Once.LinCore.CoreOpt.Lifted.d_optDefs_1634 (coe v0)
          (coe v1) (coe v2))
 -- Once.LinCore.CoreOpt.Pipeline.coreTm
 d_coreTm_52 ::
   MAlonzo.Code.Once.Spec.Numerics.T_TargetNum_6 ->
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_Cx_730 ->
-  MAlonzo.Code.Once.LinCore.Core.Syntax.T_Defs_2510 ->
+  MAlonzo.Code.Once.LinCore.Core.Syntax.T_Defs_2522 ->
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_Tm_818 ->
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_Tm_818
 d_coreTm_52 v0 v1 v2 v3
   = coe
-      MAlonzo.Code.Once.LinCore.CoreOpt.LentPass.d_lentTm_1482 (coe v0)
+      MAlonzo.Code.Once.LinCore.CoreOpt.LentPass.d_lentTm_1486 (coe v0)
       (coe v1) (coe MAlonzo.Code.Once.LinCore.Core.Syntax.C_One_182)
       (coe MAlonzo.Code.Once.LinCore.Core.Syntax.C_One_182)
       (coe MAlonzo.Code.Once.LinCore.Core.Syntax.C_One_182)
       (coe
-         MAlonzo.Code.Once.LinCore.CoreOpt.LentPass.d_lentDefs_1590 (coe v0)
+         MAlonzo.Code.Once.LinCore.CoreOpt.LentPass.d_lentDefs_1594 (coe v0)
          (coe v1)
          (coe
-            MAlonzo.Code.Once.LinCore.CoreOpt.Lifted.d_optDefs_1626 (coe v0)
+            MAlonzo.Code.Once.LinCore.CoreOpt.Lifted.d_optDefs_1634 (coe v0)
             (coe v1) (coe v2)))
       (coe
-         MAlonzo.Code.Once.LinCore.CoreOpt.Lifted.d_opt_1310 (coe v0)
+         MAlonzo.Code.Once.LinCore.CoreOpt.Lifted.d_opt_1318 (coe v0)
          (coe v1) (coe MAlonzo.Code.Once.LinCore.Core.Syntax.C_One_182)
          (coe MAlonzo.Code.Once.LinCore.Core.Syntax.C_One_182)
          (coe MAlonzo.Code.Once.LinCore.Core.Syntax.C_One_182) (coe v3))

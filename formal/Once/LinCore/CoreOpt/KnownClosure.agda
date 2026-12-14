@@ -47,6 +47,9 @@ open import Once.LinCore.Core.Syntax fmt
 data Kc {Γ : Cx} {E : LTy} : ∀ {X Y} → Tm Γ E X Y → Set where
   kc-c : ∀ {X g A B} (b₀ : Tm Γ One (X ⊗t A) B) (γ : Gd g b₀) → Kc (llamωᶜ {E = E} b₀ γ)
   kc-l : ∀ {X g A B} (t : Tm Γ X A B) (γ : Gd g t) → Kc (llamω {E = E} t γ)
+  -- (plan 0.159 M-Acc prototype, `CoreOpt.AccLoop`: a term whose value is a closure, with its call as an
+  -- owned body: a fold into an exponential, its call a loop)
+  kc-loop : ∀ {X g A B} (c : Tm Γ E X (Fn many g A B)) (b : LTm Γ (X ⊗t A) B) → Kc c
 
 -- ★ a flat type: no cell, closure or arrow, so a copy of its value and its drop cost nothing
 flatL : LTy → Bool
@@ -87,13 +90,22 @@ tailBranchFree t           = branchFree t
 -- a definition's tail (what follows is a return), or fused into another closure's body (`CoreOpt.ExpMap`:
 -- the body appears once, as it did, and nothing follows it but that closure's own return)
 data At : Set where
-  at-call at-tail at-fuse : At
+  at-call at-tail at-fuse at-acc : At
 
 -- the body's branches allowed: at a tail, on its own tail; fused, all; elsewhere none
 branchOk : ∀ {Γ E A B} → At → Tm Γ E A B → Bool
 branchOk at-call t = branchFree t
 branchOk at-tail t = tailBranchFree t
 branchOk at-fuse t = true
+branchOk at-acc t  = true
+
+-- the borrowing kind's environment: flat, but for an arm of an accumulator loop (`CoreOpt.AccLoop`), whose
+-- lent body is the arm's own call
+flatOk : At → LTy → Bool
+flatOk at-call X = flatL X
+flatOk at-tail X = flatL X
+flatOk at-fuse X = flatL X
+flatOk at-acc X  = true
 
 private
   kcC : ∀ {Γ E X g A B} → Bool → (b₀ : Tm Γ One (X ⊗t A) B) (γ : Gd g b₀) → Maybe (Kc (llamωᶜ {E = E} b₀ γ))
@@ -120,7 +132,7 @@ private
 -- kind still only at a flat environment (its lent body's copies are copies, as at (2)).
 kcAt : ∀ {Γ E X Y} → At → (c : Tm Γ E X Y) → Maybe (Kc c)
 kcAt tl (llamωᶜ b₀ γ)        = kcC (branchOk tl b₀) b₀ γ
-kcAt tl (llamω {X = X} t γ)  = kcL (flatL X ∧ branchOk tl t) t γ
+kcAt tl (llamω {X = X} t γ)  = kcL (flatOk tl X ∧ branchOk tl t) t γ
 {-# CATCHALL #-}
 kcAt tl c                    = nothing
 
@@ -128,6 +140,7 @@ kcAt tl c                    = nothing
 bodyTm : ∀ {Γ E X g A B} {c : Tm Γ E X (Fn many g A B)} → Kc c → Tm Γ E (X ⊗t A) B
 bodyTm (kc-c b₀ γ) = blift b₀
 bodyTm (kc-l t γ)  = lul ∘l ((drop ⊗l lid) ∘l lend (bsnd t))
+bodyTm (kc-loop c b) = blift b
 
 -- the environment's term, so far: the input itself, or a term
 data En {Γ : Cx} {E : LTy} : LTy → LTy → Set where
@@ -299,6 +312,7 @@ fdBody (fd-b d)   = blift (fdBody d)
 kcOne : ∀ {Γ E X g A B} {c : Tm Γ E X (Fn many g A B)} → Kc c → LTm Γ (X ⊗t A) B
 kcOne (kc-c b₀ γ) = b₀
 kcOne (kc-l t γ)  = lul ∘l ((drop ⊗l lid) ∘l lend (bsnd t))
+kcOne (kc-loop c b) = b
 
 fdOne : ∀ {Γ E S T g A B} {q : Tm Γ E S T} {π : Pos T (Fn many g A B)} (d : Fd q π) → LTm Γ (fdX d ⊗t A) B
 fdOne (fd-k k)   = kcOne k
@@ -339,22 +353,30 @@ private
   orM (just a) m = just a
   orM nothing  m = m
 
--- the closure at a leaf, decided (`tl` as `kcAt`'s): built there, else in a composite's head, else moved
--- there by its head from its tail
-fd? : ∀ {Γ E S T Y} → At → (q : Tm Γ E S T) (π : Pos T Y) → Maybe (Fd q π)
-fdS : ∀ {Γ E S T Y} → At → (q : Tm Γ E S T) (π : Pos T Y) → Maybe (Fd q π)
-fdM : ∀ {Γ E S U T Y} → At → {f : Tm Γ E U T} (g : Tm Γ E S U) {π : Pos T Y} → Maybe (PlAt f π) → Maybe (Fd (f ∘l g) π)
-fdM tl g (just (π₀ , p)) = fdG p (fd? tl g π₀)
-fdM tl g nothing         = nothing
-fd? tl q here    = orM (fdK (kcAt tl q)) (fdS tl q here)
-fd? tl q (pl π)  = fdS tl q (pl π)
-fd? tl q (pr π)  = fdS tl q (pr π)
-fdS tl (f ∘l g) π       = orM (fdF (fd? tl f π) g) (fdM tl g (pl? f π))
-fdS tl (f ⊗l g) (pl π)  = fdL (fd? tl f π) g
-fdS tl (f ⊗l g) (pr π)  = fdR f (fd? tl g π)
-fdS tl (blift q) π      = fdB (fd? tl q π)
+-- the closures a search takes at a leaf (`kcAt tl`, or more: `CoreOpt.AccLoop`)
+Leaf : Cx → Set
+Leaf Γ = ∀ {E X Y} (c : Tm Γ E X Y) → Maybe (Kc c)
+
+-- the closure at a leaf, decided (`lf` the leaves taken): built there, else in a composite's head, else
+-- moved there by its head from its tail
+fdW? : ∀ {Γ E S T Y} → Leaf Γ → (q : Tm Γ E S T) (π : Pos T Y) → Maybe (Fd q π)
+fdS : ∀ {Γ E S T Y} → Leaf Γ → (q : Tm Γ E S T) (π : Pos T Y) → Maybe (Fd q π)
+fdM : ∀ {Γ E S U T Y} → Leaf Γ → {f : Tm Γ E U T} (g : Tm Γ E S U) {π : Pos T Y} → Maybe (PlAt f π) → Maybe (Fd (f ∘l g) π)
+fdM lf g (just (π₀ , p)) = fdG p (fdW? lf g π₀)
+fdM lf g nothing         = nothing
+fdW? lf q here    = orM (fdK (lf q)) (fdS lf q here)
+fdW? lf q (pl π)  = fdS lf q (pl π)
+fdW? lf q (pr π)  = fdS lf q (pr π)
+fdS lf (f ∘l g) π       = orM (fdF (fdW? lf f π) g) (fdM lf g (pl? f π))
+fdS lf (f ⊗l g) (pl π)  = fdL (fdW? lf f π) g
+fdS lf (f ⊗l g) (pr π)  = fdR f (fdW? lf g π)
+fdS lf (blift q) π      = fdB (fdW? lf q π)
 {-# CATCHALL #-}
-fdS tl q π              = nothing
+fdS lf q π              = nothing
+
+-- (`tl` as `kcAt`'s)
+fd? : ∀ {Γ E S T Y} → At → (q : Tm Γ E S T) (π : Pos T Y) → Maybe (Fd q π)
+fd? tl q π = fdW? (λ c → kcAt tl c) q π
 
 ------------------------------------------------------------------------
 -- ★ The call: an owned call at a composite's head, maybe after structural maps and composites, maybe
@@ -399,10 +421,14 @@ private
   evB (just v) = just (ev-b v)
   evB nothing  = nothing
 
--- the call's shape, decided (`tl`: `at-call`, or `at-tail` at a definition's tail, `CoreOpt.Lifted.root`)
-evAt : ∀ {Γ E E′ S B C} → At → (lv : Lv E′ E) (f : Tm Γ E′ B C) (q : Tm Γ E S B) → Maybe (Ev lv f q)
-evAt tl lv levω q       = ev0 (fd? tl q (pl here))
-evAt tl lv (f ∘l w) q   = ev∘ (evAt tl lv f (atLv lv w ∘l q))
-evAt tl lv (blift f) q  = evB (evAt tl lv-one f q)
+-- the call's shape, decided (`lf` the leaves taken)
+evW : ∀ {Γ E E′ S B C} → Leaf Γ → (lv : Lv E′ E) (f : Tm Γ E′ B C) (q : Tm Γ E S B) → Maybe (Ev lv f q)
+evW lf lv levω q       = ev0 (fdW? lf q (pl here))
+evW lf lv (f ∘l w) q   = ev∘ (evW lf lv f (atLv lv w ∘l q))
+evW lf lv (blift f) q  = evB (evW lf lv-one f q)
 {-# CATCHALL #-}
-evAt tl lv f q          = nothing
+evW lf lv f q          = nothing
+
+-- (`tl`: `at-call`, or `at-tail` at a definition's tail, `CoreOpt.Lifted.root`)
+evAt : ∀ {Γ E E′ S B C} → At → (lv : Lv E′ E) (f : Tm Γ E′ B C) (q : Tm Γ E S B) → Maybe (Ev lv f q)
+evAt tl lv f q = evW (λ c → kcAt tl c) lv f q
