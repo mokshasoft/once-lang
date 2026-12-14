@@ -536,6 +536,8 @@ writeReg-read regs dst r v = by (r ≟R dst)
 data ROpnd : Set where
   ro-reg : AbstractReg → ROpnd
   ro-at  : AbstractReg → ℕ → ROpnd
+  -- (plan 0.159 build-loop prototype) a literal `Int` word, the instruction's immediate (x86 `$n`)
+  ro-lit : ℕ → ROpnd
 
 -- ★ (plan 0.165 C1) A BRANCH'S CONDITION: a register's word as a tag (D629: the tag 0 or not), or a
 -- comparison of two words, signed at the target's width (`CmpOp.cmp-word`) — a compare whose `Bool` is
@@ -569,6 +571,8 @@ record RegOps : Set₁ where
   field
     inline   : ∀ {A B} → SigOpInfo A B → Bool
     mem-opnd : Bool
+    -- (plan 0.159 build-loop prototype) an operand may be an immediate (`ro-lit`)
+    imm-opnd : Bool
     -- the stack alignment an external call needs, in words, less one (`Convention.sp-align-words`,
     -- plan 0.111 S2.4b): what a frame's size is rounded to
     align-1  : ℕ
@@ -720,6 +724,7 @@ ifRd false m = nothing
 opndWord : ∀ {FS} → LocState FS → ROpnd → Maybe (StoredValue FS)
 opndWord s (ro-reg r)  = ifRd (regRd s r) (just (readReg (regs s) r))
 opndWord s (ro-at r k) = ifRd (regRd s r) (atWord s k (readReg (regs s) r))
+opndWord s (ro-lit n)  = just (SV-Lit fits-int n)
 
 -- ★ (plan 0.165 C1) a COMPARISON'S TEST (`cd-cmp`): both words `Int`s, the comparison at the target's
 -- width FALSE (the branch's "tag 0", as `Cond` says); a word of another shape, or one not read, no

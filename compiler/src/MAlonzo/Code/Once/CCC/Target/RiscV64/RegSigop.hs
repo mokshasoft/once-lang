@@ -71,14 +71,15 @@ d_arch_18
       d_imm12'45'bound_10
 -- Once.CCC.Target.RiscV64.RegSigop.reg-ops
 d_reg'45'ops_36 ::
-  MAlonzo.Code.Once.CCC.Machine.SMCore.T_RegOps_794
+  MAlonzo.Code.Once.CCC.Machine.SMCore.T_RegOps_796
 d_reg'45'ops_36
   = coe
-      MAlonzo.Code.Once.CCC.Machine.SMCore.C_constructor_820
+      MAlonzo.Code.Once.CCC.Machine.SMCore.C_constructor_826
       (\ v0 v1 v2 ->
          coe
            MAlonzo.Code.Once.Arith.Machine.ThreeAddr.du_inline'63'_294
            (coe d_arch_18) v2)
+      (coe MAlonzo.Code.Agda.Builtin.Bool.C_false_8)
       (coe MAlonzo.Code.Agda.Builtin.Bool.C_false_8)
       (coe MAlonzo.Code.Data.Nat.Base.d_pred_196 (coe (2 :: Integer)))
       (coe

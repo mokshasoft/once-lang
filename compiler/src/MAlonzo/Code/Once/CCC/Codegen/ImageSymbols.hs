@@ -31,73 +31,73 @@ d_entry'45'symbol_8 :: MAlonzo.Code.Agda.Builtin.String.T_String_6
 d_entry'45'symbol_8 = coe ("once_main" :: Data.Text.Text)
 -- Once.CCC.Codegen.ImageSymbols.ctrl-defs
 d_ctrl'45'defs_10 ::
-  MAlonzo.Code.Once.CCC.Machine.SMCore.T_FlatCtrl_3414 ->
+  MAlonzo.Code.Once.CCC.Machine.SMCore.T_FlatCtrl_3424 ->
   [MAlonzo.Code.Agda.Builtin.String.T_String_6]
 d_ctrl'45'defs_10 v0
   = case coe v0 of
-      MAlonzo.Code.Once.CCC.Machine.SMCore.C_c'45'label_3416 v1
+      MAlonzo.Code.Once.CCC.Machine.SMCore.C_c'45'label_3426 v1
         -> coe
              MAlonzo.Code.Agda.Builtin.List.C__'8759'__22
              (coe
                 MAlonzo.Code.Once.CCC.Label.d_labelSym_198
                 (coe MAlonzo.Code.Once.CCC.Label.C_once_30 (coe v1)))
              (coe MAlonzo.Code.Agda.Builtin.List.C_'91''93'_16)
-      MAlonzo.Code.Once.CCC.Machine.SMCore.C_c'45'jmp_3418 v1
+      MAlonzo.Code.Once.CCC.Machine.SMCore.C_c'45'jmp_3428 v1
         -> coe MAlonzo.Code.Agda.Builtin.List.C_'91''93'_16
-      MAlonzo.Code.Once.CCC.Machine.SMCore.C_c'45'branch'45'tag'45'zero_3420 v1
+      MAlonzo.Code.Once.CCC.Machine.SMCore.C_c'45'branch'45'tag'45'zero_3430 v1
         -> coe MAlonzo.Code.Agda.Builtin.List.C_'91''93'_16
-      MAlonzo.Code.Once.CCC.Machine.SMCore.C_c'45'branch'45'reg_3422 v1 v2 v3
+      MAlonzo.Code.Once.CCC.Machine.SMCore.C_c'45'branch'45'reg_3432 v1 v2 v3
         -> coe MAlonzo.Code.Agda.Builtin.List.C_'91''93'_16
-      MAlonzo.Code.Once.CCC.Machine.SMCore.C_c'45'entry_3424 v1 v2
+      MAlonzo.Code.Once.CCC.Machine.SMCore.C_c'45'entry_3434 v1 v2
         -> coe
              MAlonzo.Code.Agda.Builtin.List.C__'8759'__22
              (coe
                 MAlonzo.Code.Once.CCC.Label.d_labelSym_198
                 (coe MAlonzo.Code.Once.CCC.Label.C_callee_34 (coe v1)))
              (coe MAlonzo.Code.Agda.Builtin.List.C_'91''93'_16)
-      MAlonzo.Code.Once.CCC.Machine.SMCore.C_c'45'ret_3426 v1
+      MAlonzo.Code.Once.CCC.Machine.SMCore.C_c'45'ret_3436 v1
         -> coe MAlonzo.Code.Agda.Builtin.List.C_'91''93'_16
-      MAlonzo.Code.Once.CCC.Machine.SMCore.C_c'45'call'45'fn_3428 v1
+      MAlonzo.Code.Once.CCC.Machine.SMCore.C_c'45'call'45'fn_3438 v1
         -> coe MAlonzo.Code.Agda.Builtin.List.C_'91''93'_16
-      MAlonzo.Code.Once.CCC.Machine.SMCore.C_c'45'start_3430 v1 v2
+      MAlonzo.Code.Once.CCC.Machine.SMCore.C_c'45'start_3440 v1 v2
         -> coe MAlonzo.Code.Agda.Builtin.List.C_'91''93'_16
-      MAlonzo.Code.Once.CCC.Machine.SMCore.C_c'45'leave_3432
+      MAlonzo.Code.Once.CCC.Machine.SMCore.C_c'45'leave_3442
         -> coe MAlonzo.Code.Agda.Builtin.List.C_'91''93'_16
       _ -> MAlonzo.RTE.mazUnreachableError
 -- Once.CCC.Codegen.ImageSymbols.ctrl-refs
 d_ctrl'45'refs_16 ::
-  MAlonzo.Code.Once.CCC.Machine.SMCore.T_FlatCtrl_3414 ->
+  MAlonzo.Code.Once.CCC.Machine.SMCore.T_FlatCtrl_3424 ->
   [MAlonzo.Code.Agda.Builtin.String.T_String_6]
 d_ctrl'45'refs_16 v0
   = case coe v0 of
-      MAlonzo.Code.Once.CCC.Machine.SMCore.C_c'45'label_3416 v1
+      MAlonzo.Code.Once.CCC.Machine.SMCore.C_c'45'label_3426 v1
         -> coe MAlonzo.Code.Agda.Builtin.List.C_'91''93'_16
-      MAlonzo.Code.Once.CCC.Machine.SMCore.C_c'45'jmp_3418 v1
+      MAlonzo.Code.Once.CCC.Machine.SMCore.C_c'45'jmp_3428 v1
         -> coe
              MAlonzo.Code.Agda.Builtin.List.C__'8759'__22
              (coe
                 MAlonzo.Code.Once.CCC.Label.d_labelSym_198
                 (coe MAlonzo.Code.Once.CCC.Label.C_once_30 (coe v1)))
              (coe MAlonzo.Code.Agda.Builtin.List.C_'91''93'_16)
-      MAlonzo.Code.Once.CCC.Machine.SMCore.C_c'45'branch'45'tag'45'zero_3420 v1
+      MAlonzo.Code.Once.CCC.Machine.SMCore.C_c'45'branch'45'tag'45'zero_3430 v1
         -> coe
              MAlonzo.Code.Agda.Builtin.List.C__'8759'__22
              (coe
                 MAlonzo.Code.Once.CCC.Label.d_labelSym_198
                 (coe MAlonzo.Code.Once.CCC.Label.C_once_30 (coe v1)))
              (coe MAlonzo.Code.Agda.Builtin.List.C_'91''93'_16)
-      MAlonzo.Code.Once.CCC.Machine.SMCore.C_c'45'branch'45'reg_3422 v1 v2 v3
+      MAlonzo.Code.Once.CCC.Machine.SMCore.C_c'45'branch'45'reg_3432 v1 v2 v3
         -> coe
              MAlonzo.Code.Agda.Builtin.List.C__'8759'__22
              (coe
                 MAlonzo.Code.Once.CCC.Label.d_labelSym_198
                 (coe MAlonzo.Code.Once.CCC.Label.C_once_30 (coe v3)))
              (coe MAlonzo.Code.Agda.Builtin.List.C_'91''93'_16)
-      MAlonzo.Code.Once.CCC.Machine.SMCore.C_c'45'entry_3424 v1 v2
+      MAlonzo.Code.Once.CCC.Machine.SMCore.C_c'45'entry_3434 v1 v2
         -> coe MAlonzo.Code.Agda.Builtin.List.C_'91''93'_16
-      MAlonzo.Code.Once.CCC.Machine.SMCore.C_c'45'ret_3426 v1
+      MAlonzo.Code.Once.CCC.Machine.SMCore.C_c'45'ret_3436 v1
         -> coe MAlonzo.Code.Agda.Builtin.List.C_'91''93'_16
-      MAlonzo.Code.Once.CCC.Machine.SMCore.C_c'45'call'45'fn_3428 v1
+      MAlonzo.Code.Once.CCC.Machine.SMCore.C_c'45'call'45'fn_3438 v1
         -> coe
              MAlonzo.Code.Agda.Builtin.List.C__'8759'__22
              (coe
@@ -106,7 +106,7 @@ d_ctrl'45'refs_16 v0
                    MAlonzo.Code.Once.CCC.Label.C_callee_34
                    (coe MAlonzo.Code.Once.CCC.Label.C_e'45'fn_26 (coe v1))))
              (coe MAlonzo.Code.Agda.Builtin.List.C_'91''93'_16)
-      MAlonzo.Code.Once.CCC.Machine.SMCore.C_c'45'start_3430 v1 v2
+      MAlonzo.Code.Once.CCC.Machine.SMCore.C_c'45'start_3440 v1 v2
         -> coe
              MAlonzo.Code.Agda.Builtin.List.C__'8759'__22
              (coe
@@ -116,7 +116,7 @@ d_ctrl'45'refs_16 v0
                 (coe
                    MAlonzo.Code.Once.Target.SymbolFresh.d_alloc'45'record'45'symbol_178)
                 (coe MAlonzo.Code.Agda.Builtin.List.C_'91''93'_16))
-      MAlonzo.Code.Once.CCC.Machine.SMCore.C_c'45'leave_3432
+      MAlonzo.Code.Once.CCC.Machine.SMCore.C_c'45'leave_3442
         -> coe
              MAlonzo.Code.Agda.Builtin.List.C__'8759'__22
              (coe
@@ -125,13 +125,13 @@ d_ctrl'45'refs_16 v0
       _ -> MAlonzo.RTE.mazUnreachableError
 -- Once.CCC.Codegen.ImageSymbols.instr-defs
 d_instr'45'defs_26 ::
-  MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3496 ->
+  MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3506 ->
   [MAlonzo.Code.Agda.Builtin.String.T_String_6]
 d_instr'45'defs_26 v0
   = let v1 = coe MAlonzo.Code.Agda.Builtin.List.C_'91''93'_16 in
     coe
       (case coe v0 of
-         MAlonzo.Code.Once.CCC.Machine.SMCore.C_instr'45'ctrl_3516 v2
+         MAlonzo.Code.Once.CCC.Machine.SMCore.C_instr'45'ctrl_3526 v2
            -> coe d_ctrl'45'defs_10 (coe v2)
          _ -> coe v1)
 -- Once.CCC.Codegen.ImageSymbols.part-refs
@@ -170,15 +170,15 @@ d_stack'45'refs_32 v0
                    (coe MAlonzo.Code.Agda.Builtin.List.C_'91''93'_16)))
 -- Once.CCC.Codegen.ImageSymbols.place-refs
 d_place'45'refs_34 ::
-  MAlonzo.Code.Once.CCC.Machine.SMCore.T_Place_3468 ->
+  MAlonzo.Code.Once.CCC.Machine.SMCore.T_Place_3478 ->
   [MAlonzo.Code.Agda.Builtin.String.T_String_6]
 d_place'45'refs_34 v0
   = case coe v0 of
-      MAlonzo.Code.Once.CCC.Machine.SMCore.C_p'45'slot_3470 v1
+      MAlonzo.Code.Once.CCC.Machine.SMCore.C_p'45'slot_3480 v1
         -> coe MAlonzo.Code.Agda.Builtin.List.C_'91''93'_16
-      MAlonzo.Code.Once.CCC.Machine.SMCore.C_p'45'at_3472 v1 v2
+      MAlonzo.Code.Once.CCC.Machine.SMCore.C_p'45'at_3482 v1 v2
         -> coe MAlonzo.Code.Agda.Builtin.List.C_'91''93'_16
-      MAlonzo.Code.Once.CCC.Machine.SMCore.C_p'45'rec_3474 v1
+      MAlonzo.Code.Once.CCC.Machine.SMCore.C_p'45'rec_3484 v1
         -> coe
              MAlonzo.Code.Agda.Builtin.List.C__'8759'__22
              (coe
@@ -187,23 +187,23 @@ d_place'45'refs_34 v0
       _ -> MAlonzo.RTE.mazUnreachableError
 -- Once.CCC.Codegen.ImageSymbols.src-refs
 d_src'45'refs_36 ::
-  MAlonzo.Code.Once.CCC.Machine.SMCore.T_Src_3476 ->
+  MAlonzo.Code.Once.CCC.Machine.SMCore.T_Src_3486 ->
   [MAlonzo.Code.Agda.Builtin.String.T_String_6]
 d_src'45'refs_36 v0
   = case coe v0 of
-      MAlonzo.Code.Once.CCC.Machine.SMCore.C_s'45'reg_3478 v1
+      MAlonzo.Code.Once.CCC.Machine.SMCore.C_s'45'reg_3488 v1
         -> coe MAlonzo.Code.Agda.Builtin.List.C_'91''93'_16
-      MAlonzo.Code.Once.CCC.Machine.SMCore.C_s'45'word_3480 v1
+      MAlonzo.Code.Once.CCC.Machine.SMCore.C_s'45'word_3490 v1
         -> coe d_place'45'refs_34 (coe v1)
-      MAlonzo.Code.Once.CCC.Machine.SMCore.C_s'45'addr'45'slot_3482 v1
+      MAlonzo.Code.Once.CCC.Machine.SMCore.C_s'45'addr'45'slot_3492 v1
         -> coe MAlonzo.Code.Agda.Builtin.List.C_'91''93'_16
-      MAlonzo.Code.Once.CCC.Machine.SMCore.C_s'45'addr'45'at_3484 v1 v2
+      MAlonzo.Code.Once.CCC.Machine.SMCore.C_s'45'addr'45'at_3494 v1 v2
         -> coe MAlonzo.Code.Agda.Builtin.List.C_'91''93'_16
-      MAlonzo.Code.Once.CCC.Machine.SMCore.C_s'45'tag_3486 v1
+      MAlonzo.Code.Once.CCC.Machine.SMCore.C_s'45'tag_3496 v1
         -> coe MAlonzo.Code.Agda.Builtin.List.C_'91''93'_16
-      MAlonzo.Code.Once.CCC.Machine.SMCore.C_s'45'const_3492 v1 v2 v3
+      MAlonzo.Code.Once.CCC.Machine.SMCore.C_s'45'const_3502 v1 v2 v3
         -> coe MAlonzo.Code.Agda.Builtin.List.C_'91''93'_16
-      MAlonzo.Code.Once.CCC.Machine.SMCore.C_s'45'code_3494 v1
+      MAlonzo.Code.Once.CCC.Machine.SMCore.C_s'45'code_3504 v1
         -> coe
              MAlonzo.Code.Agda.Builtin.List.C__'8759'__22
              (coe MAlonzo.Code.Once.CCC.Label.d_thunkSym_188 (coe v1))
@@ -211,40 +211,40 @@ d_src'45'refs_36 v0
       _ -> MAlonzo.RTE.mazUnreachableError
 -- Once.CCC.Codegen.ImageSymbols.instr-refs
 d_instr'45'refs_42 ::
-  MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3496 ->
+  MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3506 ->
   [MAlonzo.Code.Agda.Builtin.String.T_String_6]
 d_instr'45'refs_42 v0
   = let v1 = coe MAlonzo.Code.Agda.Builtin.List.C_'91''93'_16 in
     coe
       (case coe v0 of
-         MAlonzo.Code.Once.CCC.Machine.SMCore.C_instr'45'load_3498 v2 v3
+         MAlonzo.Code.Once.CCC.Machine.SMCore.C_instr'45'load_3508 v2 v3
            -> coe d_src'45'refs_36 (coe v2)
-         MAlonzo.Code.Once.CCC.Machine.SMCore.C_instr'45'store_3500 v2 v3
+         MAlonzo.Code.Once.CCC.Machine.SMCore.C_instr'45'store_3510 v2 v3
            -> coe d_place'45'refs_34 (coe v3)
-         MAlonzo.Code.Once.CCC.Machine.SMCore.C_instr'45'sigop_3508 v2 v3 v4
+         MAlonzo.Code.Once.CCC.Machine.SMCore.C_instr'45'sigop_3518 v2 v3 v4
            -> coe
                 MAlonzo.Code.Agda.Builtin.List.C__'8759'__22
                 (coe
                    MAlonzo.Code.Once.Target.Symbol.d_once'45'symbol'45'path_74
                    (coe MAlonzo.Code.Once.SigOp.Info.d_name_116 (coe v4)))
                 (coe MAlonzo.Code.Agda.Builtin.List.C_'91''93'_16)
-         MAlonzo.Code.Once.CCC.Machine.SMCore.C_instr'45'ctrl_3516 v2
+         MAlonzo.Code.Once.CCC.Machine.SMCore.C_instr'45'ctrl_3526 v2
            -> coe d_ctrl'45'refs_16 (coe v2)
-         MAlonzo.Code.Once.CCC.Machine.SMCore.C_instr'45'room_3520 v2
+         MAlonzo.Code.Once.CCC.Machine.SMCore.C_instr'45'room_3530 v2
            -> coe
                 MAlonzo.Code.Data.List.Base.du__'43''43'__32
                 (coe
                    d_stack'45'refs_32
                    (coe
-                      MAlonzo.Code.Once.CCC.Machine.SMCore.d_room'45's_3464 (coe v2)))
+                      MAlonzo.Code.Once.CCC.Machine.SMCore.d_room'45's_3474 (coe v2)))
                 (coe
                    d_part'45'refs_30
                    (coe
-                      MAlonzo.Code.Once.CCC.Machine.SMCore.d_room'45'h_3462 (coe v2)))
+                      MAlonzo.Code.Once.CCC.Machine.SMCore.d_room'45'h_3472 (coe v2)))
          _ -> coe v1)
 -- Once.CCC.Codegen.ImageSymbols.adefs
 d_adefs_54 ::
-  [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3496] ->
+  [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3506] ->
   [MAlonzo.Code.Agda.Builtin.String.T_String_6]
 d_adefs_54 v0
   = case coe v0 of
@@ -256,7 +256,7 @@ d_adefs_54 v0
       _ -> MAlonzo.RTE.mazUnreachableError
 -- Once.CCC.Codegen.ImageSymbols.arefs
 d_arefs_60 ::
-  [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3496] ->
+  [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3506] ->
   [MAlonzo.Code.Agda.Builtin.String.T_String_6]
 d_arefs_60 v0
   = case coe v0 of

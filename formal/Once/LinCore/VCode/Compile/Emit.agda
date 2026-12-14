@@ -32,15 +32,17 @@ open import Once.SigOp.Info using (SigOpInfo; module SigOpInfo; effect; EffectSh
 open import Once.Arith.Machine.IR using (MArithIR; acmp; ainput)
 open import Once.Arith.Machine.Shape using (go-fst; go-snd; here-int)
 open import Once.Arith.CmpOp using (CmpOp)
+import Data.Integer
+open import Once.Type using (fits-int)
 import Once.LinCore.VCode.Compile.FrameSize
 open import Once.LinCore.VCode.Compile.Slot using (slot)
 open import Once.CCC.Machine.SMCore
   using ( AbstractInstr; AbstractTrace; instr-ctrl; c-label; c-jmp; c-branch-tag-zero; c-branch-reg; cd-tag; cd-cmp; c-entry; c-ret; c-call-fn
         ; c-start; c-leave; load-from-slot; store-at-slot; lea-slot; restore-input; mov-to-input; mov-to-output; load-at; store-at
         ; addr-at; instr-alloc-heap; instr-free-heap; instr-free-chain; instr-load-tag-lit; instr-load-code-addr; instr-save-closure-reg
-        ; instr-call-closure; instr-sigop; instr-reg-op; out-nz; r-sigop; start-stack-words; RegOps; ROpnd; ro-reg; ro-at
-        ; AbstractReg; Gp; Input1; Output; Src; s-reg; s-word; s-addr-at; s-tag; s-code; p-slot; p-at; instr-load; instr-store )
-open import Once.LinCore.Core.FlatTypes using (Lit)
+        ; instr-call-closure; instr-sigop; instr-reg-op; out-nz; r-sigop; start-stack-words; RegOps; ROpnd; ro-reg; ro-at; ro-lit
+        ; AbstractReg; Gp; Input1; Output; Src; s-const; s-reg; s-word; s-addr-at; s-tag; s-code; p-slot; p-at; instr-load; instr-store )
+open import Once.LinCore.Core.FlatTypes using (Lit; int)
 
 module Once.LinCore.VCode.Compile.Emit (fmt : TargetNum) where
 
@@ -471,20 +473,32 @@ module Emit (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : RegO
     -- (`mf`: an operand whose word is in memory, at word `k` of the block register `r` points at:
     -- D635/D637's fused load. On an arch whose operands may be in memory the operand itself, else
     -- loaded into a free register, as a name in a slot is)
+    -- (prototype: a KNOWN operand, a word in memory or a literal (`ro-lit`), the arch's flag saying whether
+    -- it may stand as the operand itself)
     Mem′ : Set
-    Mem′ = Maybe (AbstractReg × ℕ)
+    Mem′ = Maybe ROpnd
+
+    okO : ROpnd → Bool
+    okO (ro-reg _)  = true
+    okO (ro-at _ _) = RegOps.mem-opnd ro
+    okO (ro-lit _)  = RegOps.imm-opnd ro
+
+    srcO : ROpnd → Src
+    srcO (ro-reg r)  = s-reg r
+    srcO (ro-at r k) = s-word (p-at r k)
+    srcO (ro-lit n)  = s-const fits-int (Data.Integer.+ n)
 
     opRegs : (ℕ → Mem′) → List AbstractReg → List ℕ → Maybe (AbstractTrace × List ROpnd)
     opAt   : (ℕ → Mem′) → Mem′ → ℕ → List AbstractReg → List ℕ → Maybe (AbstractTrace × List ROpnd)
-    opMem  : (ℕ → Mem′) → Bool → AbstractReg → ℕ → List AbstractReg → List ℕ → Maybe (AbstractTrace × List ROpnd)
+    opKn   : (ℕ → Mem′) → Bool → ROpnd → List AbstractReg → List ℕ → Maybe (AbstractTrace × List ROpnd)
     opLd   : (ℕ → Mem′) → Src → List AbstractReg → List ℕ → Maybe (AbstractTrace × List ROpnd)
     opRegs mf free []       = just ([] , [])
     opRegs mf free (a ∷ as) = opAt mf (mf a) a free as
-    opAt mf (just (r , k)) a free as = opMem mf (RegOps.mem-opnd ro) r k free as
+    opAt mf (just o) a free as = opKn mf (okO o) o free as
     opAt mf nothing        a free as =
       if inReg a then consR (ro-reg (gp a)) [] (opRegs mf free as) else opLd mf (s-word (p-slot (sl a))) free as
-    opMem mf true  r k free as = consR (ro-at r k) [] (opRegs mf free as)
-    opMem mf false r k free as = opLd mf (s-word (p-at r k)) free as
+    opKn mf true  o free as = consR o [] (opRegs mf free as)
+    opKn mf false o free as = opLd mf (srcO o) free as
     opLd mf src []       as = nothing
     opLd mf src (f ∷ fs) as = consR (ro-reg f) (instr-load src f ∷ []) (opRegs mf fs as)
 
@@ -562,6 +576,10 @@ module Emit (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : RegO
     brc : CmpOp → AbstractReg → ROpnd → Bool → LabelId → AbstractInstr
     brc o r x z ℓ = instr-ctrl (c-branch-reg (cd-cmp o r x) z ℓ)
 
+    orC : Maybe (AbstractTrace × ℕ) → AbstractTrace × ℕ → AbstractTrace × ℕ
+    orC (just r) d = r
+    orC nothing  d = d
+
     consT : AbstractTrace → AbstractTrace × ℕ → AbstractTrace × ℕ
     consT t (r , m) = t ++ r , m
 
@@ -573,7 +591,7 @@ module Emit (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : RegO
     once : ℕ → Bool
     once h = countN h us ≡ᵇ 1
 
-    atH : ℕ → AbstractReg × ℕ → ℕ → Mem′
+    atH : ℕ → ROpnd → ℕ → Mem′
     atH h o a = if h ≡ᵇ a then just o else nothing
 
     fuse? : ℕ → ℕ → Sig → List ℕ → Bool
@@ -588,12 +606,15 @@ module Emit (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : RegO
     codeC : (ℕ → List ℕ) → ℕ → ℕ → VCode ℕ → AbstractTrace × ℕ
     litC  : (ℕ → List ℕ) → ℕ → ℕ → ℕ → ℕ → ℕ → List ℕ → AbstractTrace × ℕ
     seqC  : (ℕ → List ℕ) → ℕ → ℕ → VIns ℕ → VCode ℕ → AbstractTrace × ℕ
-    cmpC  : (ℕ → List ℕ) → ℕ → ℕ → Sig → List ℕ → ℕ → VCode ℕ → Maybe CmpOp → Maybe (AbstractTrace × List ROpnd)
-          → ℕ → List ℕ → ℕ → List ℕ → AbstractTrace × ℕ
+    cmpM  : (ℕ → List ℕ) → ℕ → ℕ → (ℕ → Mem′) → Sig → List ℕ → ℕ → ℕ → ℕ → ℕ → ℕ → List ℕ → ℕ → List ℕ → Maybe (AbstractTrace × ℕ)
+    cmpC  : (ℕ → List ℕ) → ℕ → ℕ → Maybe CmpOp → Maybe (AbstractTrace × List ROpnd)
+          → ℕ → List ℕ → ℕ → List ℕ → Maybe (AbstractTrace × ℕ)
+    litM  : (ℕ → List ℕ) → ℕ → ℕ → (ℕ → Mem′) → Sig → List ℕ → List ℕ → VCode ℕ → Maybe (AbstractTrace × ℕ)
+    regM  : (ℕ → List ℕ) → ℕ → ℕ → Sig → List ℕ → List ℕ → VCode ℕ → Maybe (AbstractTrace × List ROpnd) → Maybe (AbstractTrace × ℕ)
     fuseC : (ℕ → List ℕ) → ℕ → ℕ → VIns ℕ → Sig → List ℕ → List ℕ → VCode ℕ → VCode ℕ
           → Maybe (AbstractTrace × List ROpnd) → AbstractTrace × ℕ
     seqC ps nx m (vld h p j) c₀@(vop s as rs ⨾ c) =
-      if fuse? h p s as then fuseC ps nx m (vld h p j) s as rs c c₀ (opRegs (atH h (gp p , j)) spillRegs as)
+      if fuse? h p s as then fuseC ps nx m (vld h p j) s as rs c c₀ (opRegs (atH h (ro-at (gp p) j)) spillRegs as)
       else consT (insC (vld h p j)) (codeC ps nx m c₀)
     -- ★ D802: a branch on the tag just written is a jump to the arm the tag picks (the machine's
     -- `tag-test`: 0 the first); the tag is not written when the branch is its only use (`once`: a jump
@@ -602,14 +623,26 @@ module Emit (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : RegO
       if t ≡ᵇ t′ then litC ps nx m t c (pickL c l₀ l₁) (pickL c a₀ a₁)
       else consT (insC (vtag t c)) (codeC ps nx m (brt t′ l₀ a₀ l₁ a₁))
     seqC ps nx m (vop s as (a ∷ [])) c₀@(vnz t a′ ⨾ brt t′ l₀ a₀ l₁ a₁) =
-      cmpC ps nx m s as a c₀ (if (a ≡ᵇ a′) ∧ (t ≡ᵇ t′) ∧ once a ∧ once t then cmpOfE (SigOpInfo.sem (Sig.info s)) else nothing)
-        (opRegs noMem spillRegs as) l₀ a₀ l₁ a₁
+      orC (cmpM ps nx m noMem s as a t a′ t′ l₀ a₀ l₁ a₁) (consT (insC (vop s as (a ∷ []))) (codeC ps nx m c₀))
+    -- (prototype) a literal whose one use is the register sigop next: the sigop's immediate, no load
+    seqC ps nx m (vlit {int} d (Data.Integer.+ n)) c₀@(vop s as rs ⨾ c) =
+      orC (if once d ∧ memN d as ∧ (n <ᵇ 2147483648) then litM ps nx m (atH d (ro-lit n)) s as rs c else nothing)
+          (consT (insC (vlit d (Data.Integer.+ n))) (codeC ps nx m c₀))
     {-# CATCHALL #-}
     seqC ps nx m i c = consT (insC i) (codeC ps nx m c)
-    cmpC ps nx m s as a c₀ (just o) (just (pre , ro-reg r ∷ x ∷ [])) l₀ a₀ l₁ a₁ =
-      brtK nx m pre (brc o r x) l₀ l₁ (movesTo ps l₀ a₀) (movesTo ps l₁ a₁)
+    cmpM ps nx m mf s as a t a′ t′ l₀ a₀ l₁ a₁ =
+      cmpC ps nx m (if (a ≡ᵇ a′) ∧ (t ≡ᵇ t′) ∧ once a ∧ once t then cmpOfE (SigOpInfo.sem (Sig.info s)) else nothing)
+        (opRegs mf spillRegs as) l₀ a₀ l₁ a₁
+    cmpC ps nx m (just o) (just (pre , ro-reg r ∷ x ∷ [])) l₀ a₀ l₁ a₁ =
+      just (brtK nx m pre (brc o r x) l₀ l₁ (movesTo ps l₀ a₀) (movesTo ps l₁ a₁))
     {-# CATCHALL #-}
-    cmpC ps nx m s as a c₀ _ _ l₀ a₀ l₁ a₁ = consT (insC (vop s as (a ∷ []))) (codeC ps nx m c₀)
+    cmpC ps nx m _ _ l₀ a₀ l₁ a₁ = nothing
+    litM ps nx m mf s as (a ∷ []) (vnz t a′ ⨾ brt t′ l₀ a₀ l₁ a₁) = cmpM ps nx m mf s as a t a′ t′ l₀ a₀ l₁ a₁
+    {-# CATCHALL #-}
+    litM ps nx m mf s as rs c = regM ps nx m s as rs c (if regSig s then opRegs mf spillRegs as else nothing)
+    regM ps nx m s as (r ∷ []) c (just oc) = just (consT (vopReg s as (r ∷ []) (just oc)) (codeC ps nx m c))
+    {-# CATCHALL #-}
+    regM ps nx m s as rs c _ = nothing
     fuseC ps nx m i s as (r ∷ []) c c₀ (just oc) = consT (vopReg s as (r ∷ []) (just oc)) (codeC ps nx m c)
     {-# CATCHALL #-}
     fuseC ps nx m i s as rs c c₀ _ = consT (insC i) (codeC ps nx m c₀)

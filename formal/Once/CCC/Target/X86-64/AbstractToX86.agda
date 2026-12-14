@@ -156,6 +156,7 @@ place-of (p-rec k)   = mem (rip+sym alloc-record-symbol (slot-to-disp k))
 ropnd-of : ROpnd → Operand
 ropnd-of (ro-reg r)  = reg (reg-for r)
 ropnd-of (ro-at r k) = place-of (p-at r k)
+ropnd-of (ro-lit n)  = imm n
 
 -- (plan 0.165 C1) a comparison's condition code, or its negation's (`true`: the jump when it is false)
 ccOf : CmpOp → Bool → Cc

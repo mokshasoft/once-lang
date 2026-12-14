@@ -87,7 +87,7 @@ d_fileOf'7515''8322'_62 ::
   [MAlonzo.Code.Once.Compile.Source.T_CompiledSrc_58] ->
   MAlonzo.Code.Once.Spec.Type.T_Ty_8 ->
   MAlonzo.Code.Once.Spec.Sub.T__'60''58'__8 ->
-  [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3496] ->
+  [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3506] ->
   AgdaAny
 d_fileOf'7515''8322'_62 v0 ~v1 ~v2 ~v3 ~v4 ~v5 ~v6 ~v7 ~v8 v9 v10
                         v11 v12 v13 v14 v15 v16
@@ -101,7 +101,7 @@ du_fileOf'7515''8322'_62 ::
   [MAlonzo.Code.Once.Compile.Source.T_CompiledSrc_58] ->
   MAlonzo.Code.Once.Spec.Type.T_Ty_8 ->
   MAlonzo.Code.Once.Spec.Sub.T__'60''58'__8 ->
-  [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3496] ->
+  [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3506] ->
   AgdaAny
 du_fileOf'7515''8322'_62 v0 v1 v2 v3 v4 v5 v6 v7 v8
   = coe
@@ -361,7 +361,7 @@ d_fileOf'7515''7512''8322'_312 ::
   MAlonzo.Code.Once.Spec.Type.T_Ty_8 ->
   MAlonzo.Code.Once.Spec.Sub.T__'60''58'__8 ->
   [MAlonzo.Code.Once.Compile.Source.T_CompiledSrc_58] ->
-  [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3496] ->
+  [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3506] ->
   AgdaAny
 d_fileOf'7515''7512''8322'_312 v0 v1 v2 v3 ~v4 ~v5 v6 v7 v8 v9
   = du_fileOf'7515''7512''8322'_312 v0 v1 v2 v3 v6 v7 v8 v9
@@ -373,7 +373,7 @@ du_fileOf'7515''7512''8322'_312 ::
   MAlonzo.Code.Once.Spec.Type.T_Ty_8 ->
   MAlonzo.Code.Once.Spec.Sub.T__'60''58'__8 ->
   [MAlonzo.Code.Once.Compile.Source.T_CompiledSrc_58] ->
-  [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3496] ->
+  [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3506] ->
   AgdaAny
 du_fileOf'7515''7512''8322'_312 v0 v1 v2 v3 v4 v5 v6 v7
   = coe
@@ -947,12 +947,12 @@ du_settingOrder_590 v0 v1
 d_settingImage_606 ::
   T_Setting_504 ->
   MAlonzo.Code.Once.Spec.Numerics.T_TargetNum_6 ->
-  MAlonzo.Code.Once.CCC.Machine.SMCore.T_RegOps_794 ->
+  MAlonzo.Code.Once.CCC.Machine.SMCore.T_RegOps_796 ->
   Integer ->
   [MAlonzo.Code.Once.Compile.Source.T_CompiledSrc_58] ->
   MAlonzo.Code.Once.Spec.Type.T_Ty_8 ->
   MAlonzo.Code.Once.Spec.Sub.T__'60''58'__8 ->
-  [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3496]
+  [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3506]
 d_settingImage_606 v0 v1 v2 v3 v4 v5 v6
   = case coe v0 of
       C_setting_518 v7 v8 v9
