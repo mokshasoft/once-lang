@@ -27,6 +27,7 @@ open Sem using (Lᶜ; Lg)
 open import Once.LinCore.Events.Bisimilarity fmt ans using (_≈_; ≈-refl; ≈-trans; ≈-sym; >>=-cong; ret-bind; bind-assoc; bind-return)
 open import Once.LinCore.CoreOpt.Laws fmt ans using (lg-coh)
 open import Once.LinCore.CoreOpt.KnownClosure fmt
+open import Once.LinCore.CoreOpt.MonadLaws fmt ans using (fmap-bind; bind-fmap; fmap-ret)
 
 module _ {Γ : Cx} (ρ : Env Γ) where
 
@@ -55,17 +56,6 @@ module _ {Γ : Cx} (ρ : Env Γ) where
           → Lᶜ ρ (levω {g = g} {A = A} {B = B} {E = E}) e (fn k e z , a) ≈ Lᶜ ρ (bodyTm k) e (z , a)
   kc-call {g = g} (kc-c b₀ γ) e z a = lg-coh ρ g b₀ γ tt (z , a)
   kc-call {E} {X} {g} {A} {B} (kc-l t γ) e z a = ≈-trans (lg-coh ρ g t γ z a) (≈-sym (dropL {E} {X} {B} e z (Lᶜ ρ t z a)))
-
-  -- the monad's laws, as the proofs below use them
-  private
-    fmap-bind : ∀ {X Y Z : Set} (h : X → Y) (m : T∞ X) (k : Y → T∞ Z) → (fmap∞ h m >>=∞ k) ≈ (m >>=∞ λ x → k (h x))
-    fmap-bind h m k = ≈-trans (bind-assoc m (λ x → return∞ (h x)) k) (>>=-cong ≈-refl (λ x → ret-bind))
-
-    bind-fmap : ∀ {X Y Z : Set} (m : T∞ X) (k : X → T∞ Y) (h : Y → Z) → (m >>=∞ λ x → fmap∞ h (k x)) ≈ fmap∞ h (m >>=∞ k)
-    bind-fmap m k h = ≈-sym (bind-assoc m k (λ y → return∞ (h y)))
-
-    fmap-ret : ∀ {X Y : Set} (h : X → Y) (x : X) → return∞ (h x) ≈ fmap∞ h (return∞ x)
-    fmap-ret h x = ≈-sym ret-bind
 
   -- a value with its leaf's value mapped
   putF : ∀ {T Y} (X : LTy) (π : Pos T Y) → (⟦ X ⟧ → ⟦ Y ⟧) → ⟦ put π X ⟧ → ⟦ T ⟧

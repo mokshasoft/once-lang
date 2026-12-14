@@ -31,7 +31,8 @@ open import Data.Product using (Σ; _,_)
 open import Once.LinCore.Core.Syntax fmt
 open import Once.LinCore.CoreOpt.Rewrite fmt using (blk?; gd?; wordsOnly; KEnv; kωᶜ; kω; k⊗; sub)
 open import Once.LinCore.CoreOpt.KnownTag fmt using (CompV; cv-lamω; compV; ktC; kt)
-open import Once.LinCore.CoreOpt.KnownClosure fmt using (Ev; lv-id; betaE; evAt)
+open import Once.LinCore.CoreOpt.KnownClosure fmt using (Ev; lv-id; betaE; evAt; at-tail; at-fuse; fd?; here)
+open import Once.LinCore.CoreOpt.ExpMap fmt using (mp?; expMap)
 
 ------------------------------------------------------------------------
 -- A producer of a known environment (`CoreOpt.Rewrite.known?`)
@@ -81,11 +82,12 @@ relamS : ∀ {Γ E S g X Y A B} (t : Tm Γ Y A B) (γ : Gd g t) (q : Tm Γ E S Y
 relamS {g = g} t γ q p (just t′) = relamG t γ q p (kt t′) (gd? g (kt t′))
 relamS t γ q p nothing = llamω t γ ∘l q
 
--- a many-use closure over a known environment (`CoreOpt.Rewrite.relamω`)
+-- a many-use closure over a known environment (`CoreOpt.Rewrite.relamω`); ★ (the `ana` lever) else, a
+-- converting closure over a closure built just now, the two fused (`CoreOpt.ExpMap`)
 relamω : ∀ {Γ E S g Y A B} (t : Tm Γ Y A B) (γ : Gd g t) (q : Tm Γ E S Y)
        → Maybe (Known Γ E S Y) → Tm Γ E S (Fn many g A B)
 relamω t γ q (just (X , k , p)) = relamS t γ q p (sub k t)
-relamω t γ q nothing = llamω t γ ∘l q
+relamω t γ q nothing = expMap t γ q (mp? (ownOf t)) (fd? at-fuse q here)
 
 -- a closure rebuilt over its optimised body (`CoreOpt.Rewrite.lamω′`, …)
 lamωP : ∀ {Γ E g X A B} (old : Tm Γ X A B) → Gd g old → (new : Tm Γ X A B) → Maybe (Gd g new)
@@ -169,7 +171,7 @@ rootC : ∀ {Γ E A B C} (f : Tm Γ E B C) (g : Tm Γ E A B) → Maybe (Ev lv-id
 rootC f g (just e) = betaE e
 rootC f g nothing  = root f ∘l g
 
-rootBy _ (rv-∘ f g)    = rootC f g (evAt Data.Bool.true lv-id f g)
+rootBy _ (rv-∘ f g)    = rootC f g (evAt at-tail lv-id f g)
 rootBy _ (rv-case f g) = lcase (root f) (root g)
 rootBy t rv-other      = t
 

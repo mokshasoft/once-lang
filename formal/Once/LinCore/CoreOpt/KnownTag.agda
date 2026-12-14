@@ -38,10 +38,9 @@ open import Once.Spec.Numerics using (TargetNum)
 module Once.LinCore.CoreOpt.KnownTag (fmt : TargetNum) where
 
 open import Data.Maybe using (Maybe; just; nothing)
-import Data.Bool
 open import Once.LinCore.Core.Syntax fmt
 open import Once.LinCore.CoreOpt.Rewrite fmt using (blk?)
-open import Once.LinCore.CoreOpt.KnownClosure fmt using (Ev; lv-id; betaE; evAt)
+open import Once.LinCore.CoreOpt.KnownClosure fmt using (Ev; lv-id; betaE; evAt; at-call)
 
 ------------------------------------------------------------------------
 -- 1. A producer of a known tag
@@ -229,7 +228,7 @@ ktE f q v nothing  = ktT f q v
 
 -- ★ `f ∘ q` with the rules applied at `f`
 ktC : ∀ {Γ E A B C} (f : Tm Γ E B C) (q : Tm Γ E A B) → CompV f → Tm Γ E A C
-ktC f q v = ktE f q v (evAt Data.Bool.false lv-id f q)
+ktC f q v = ktE f q v (evAt at-call lv-id f q)
 
 ------------------------------------------------------------------------
 -- 5. ★ The rules over a whole term, bottom-up, outside closures (`CoreOpt.Lifted` runs it on a
