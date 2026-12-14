@@ -169,64 +169,42 @@ module Gen (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : RegOp
   suf-le h (there {i} {c} s) =
     ≤-trans (m≤n+m (countN h (usesC c)) (countN h (useI i))) (≤-trans (≤-reflexive (sym (countN-++ h (useI i) (usesC c)))) (suf-le h s))
 
+  -- the names a code's head uses (its first instruction's, or its end's)
+  hdU : VCode ℕ → List ℕ
+  hdU (i ⨾ c)             = useI i
+  hdU (jmp l as)          = as
+  hdU (brt t l₀ a₀ l₁ a₁) = t ∷ a₀ ++ a₁
+  hdU (ret xs)            = xs
+  hdU leave               = []
+
   ----------------------------------------------------------------------
-  -- ★ one name `h`: a fused spot (its load, then a sigop using it), and the count bound
+  -- ★ one name `h`: a spot (an instruction defining it, then a head using it: a fused load's sigop, an
+  -- unwritten tag's branch), and the count bound
   ----------------------------------------------------------------------
 
   module H (h : ℕ) where
-    ldH : VIns ℕ → Bool
-    ldH (vld d p j) = d ≡ᵇ h
-    {-# CATCHALL #-}
-    ldH i           = false
+    defH : VIns ℕ → Bool
+    defH i = memN h (defI i)
 
-    opH : VCode ℕ → Bool
-    opH (vop s as rs ⨾ c) = memN h as
-    {-# CATCHALL #-}
-    opH c                 = false
+    useH : VCode ℕ → Bool
+    useH c = memN h (hdU c)
 
     spotC : VCode ℕ → Bool
-    spotC (i ⨾ c)             = (ldH i ∧ opH c) ∨ spotC c
+    spotC (i ⨾ c)             = (defH i ∧ useH c) ∨ spotC c
     spotC (jmp l as)          = false
     spotC (brt t l₀ a₀ l₁ a₁) = false
     spotC (ret xs)            = false
     spotC leave               = false
 
-    ldH-def : ∀ i → ldH i ≡ true → memN h (defI i) ≡ true
-    ldH-def (vmov d s) ()
-    ldH-def (vld d p j) e = subst (λ x → memN h (x ∷ []) ≡ true) (sym (eqb e)) (∨-i false (refl-ᵇ h))
-    ldH-def (vst p j s) ()
-    ldH-def (vaddr d p j) ()
-    ldH-def (valloc d j) ()
-    ldH-def (vfree p j) ()
-    ldH-def (vfreec g l j) ()
-    ldH-def (vlit d v) ()
-    ldH-def (vtag d t) ()
-    ldH-def (vcode d ℓ) ()
-    ldH-def (vop s as rs) ()
-    ldH-def (vnz d s) ()
-    ldH-def (vcall g as rs) ()
-    ldH-def (vcallc x w as rs) ()
+    hd-le : ∀ c → countN h (hdU c) ≤ countN h (usesC c)
+    hd-le (i ⨾ c)             = ≤-trans (m≤m+n (countN h (useI i)) (countN h (usesC c))) (≤-reflexive (sym (countN-++ h (useI i) (usesC c))))
+    hd-le (jmp l as)          = ≤-refl
+    hd-le (brt t l₀ a₀ l₁ a₁) = ≤-refl
+    hd-le (ret xs)            = ≤-refl
+    hd-le leave               = ≤-refl
 
-    opH-use : ∀ c → opH c ≡ true → 1 ≤ countN h (usesC c)
-    opH-use (vop s as rs ⨾ c) e =
-      ≤-trans (1≤ind e) (≤-trans (ind-mem h as) (≤-trans (m≤m+n (countN h as) (countN h (usesC c))) (≤-reflexive (sym (countN-++ h as (usesC c))))))
-    opH-use (vmov d s ⨾ c) ()
-    opH-use (vld d p j ⨾ c) ()
-    opH-use (vst p j s ⨾ c) ()
-    opH-use (vaddr d p j ⨾ c) ()
-    opH-use (valloc d j ⨾ c) ()
-    opH-use (vfree p j ⨾ c) ()
-    opH-use (vfreec g l j ⨾ c) ()
-    opH-use (vlit d v ⨾ c) ()
-    opH-use (vtag d t ⨾ c) ()
-    opH-use (vcode d ℓ ⨾ c) ()
-    opH-use (vnz d s ⨾ c) ()
-    opH-use (vcall g as rs ⨾ c) ()
-    opH-use (vcallc x w as rs ⨾ c) ()
-    opH-use (jmp l as) ()
-    opH-use (brt t l₀ a₀ l₁ a₁) ()
-    opH-use (ret xs) ()
-    opH-use leave ()
+    useH-use : ∀ c → useH c ≡ true → 1 ≤ countN h (usesC c)
+    useH-use c e = ≤-trans (1≤ind e) (≤-trans (ind-mem h (hdU c)) (hd-le c))
 
     -- the spots and the uses over a list of blocks
     sN sS : List (VBlock ℕ) → ℕ
@@ -252,7 +230,7 @@ module Gen (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : RegOp
 
     spot-suf : ∀ {c X} → Suffix c X → spotC c ≡ true → spotC X ≡ true
     spot-suf here              q = q
-    spot-suf (there {i} {c} s) q = spot-suf s (∨-r (ldH i ∧ opH c) q)
+    spot-suf (there {i} {c} s) q = spot-suf s (∨-r (defH i ∧ useH c) q)
 
     -- ★ the bound, at live-in names `LI` that never hold `h`
     module HL (LI P : ℕ → List ℕ) (free : ∀ l → memN h (LI l) ≡ false) where
@@ -266,12 +244,12 @@ module Gen (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : RegOp
             (≤-trans (≤-reflexive (+-identityʳ (ind (memN h as)))) (ind-mem h as)))
 
       Wseq : ∀ i c → ind (spotC c) + ind (memN h (live c)) ≤ countN h (usesC c)
-           → ind ((ldH i ∧ opH c) ∨ spotC c) + ind (memN h (live (i ⨾ c))) ≤ countN h (usesC (i ⨾ c))
-      Wseq i c ih = go (ldH i ∧ opH c) refl
+           → ind ((defH i ∧ useH c) ∨ spotC c) + ind (memN h (live (i ⨾ c))) ≤ countN h (usesC (i ⨾ c))
+      Wseq i c ih = go (defH i ∧ useH c) refl
         where
           tot : countN h (useI i) + countN h (usesC c) ≡ countN h (usesC (i ⨾ c))
           tot = sym (countN-++ h (useI i) (usesC c))
-          go : ∀ b → (ldH i ∧ opH c) ≡ b → ind (b ∨ spotC c) + ind (memN h (live (i ⨾ c))) ≤ countN h (usesC (i ⨾ c))
+          go : ∀ b → (defH i ∧ useH c) ≡ b → ind (b ∨ spotC c) + ind (memN h (live (i ⨾ c))) ≤ countN h (usesC (i ⨾ c))
           go false _ =
             ≤-trans (+-monoʳ-≤ (ind (spotC c)) (≤-trans (ind-union h (useI i) (minusN (live c) (defI i)))
                                                    (+-monoʳ-≤ (ind (memN h (useI i))) (ind-minus h (live c) (defI i)))))
@@ -279,11 +257,11 @@ module Gen (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : RegOp
                 (≤-trans (+-mono-≤ (ind-mem h (useI i)) ih) (≤-reflexive tot)))
           go true  e =
             ≤-trans (≤-reflexive (+-comm 1 (ind (memN h (live (i ⨾ c))))))
-              (≤-trans (+-mono-≤ bU (opH-use c (∧-r {ldH i} e))) (≤-reflexive tot))
+              (≤-trans (+-mono-≤ bU (useH-use c (∧-r {defH i} e))) (≤-reflexive tot))
             where
               bU : ind (memN h (live (i ⨾ c))) ≤ countN h (useI i)
               bU = ≤-trans (ind-union h (useI i) (minusN (live c) (defI i)))
-                     (≤-trans (≤-reflexive (cong (ind (memN h (useI i)) +_) (ind-0 (minus-out h (live c) (defI i) (ldH-def i (∧-l {ldH i} e))))))
+                     (≤-trans (≤-reflexive (cong (ind (memN h (useI i)) +_) (ind-0 (minus-out h (live c) (defI i) (∧-l {defH i} e)))))
                        (≤-trans (≤-reflexive (+-identityʳ (ind (memN h (useI i))))) (ind-mem h (useI i))))
 
       W : ∀ c → ind (spotC c) + ind (memN h (live c)) ≤ countN h (usesC c)
@@ -341,42 +319,75 @@ module Gen (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : RegOp
       start : Free (map (λ _ → []) bs)
       start = free-map (λ _ → []) bs (λ _ → refl)
 
+    -- ★ a spot of `f`, its name used once in `f`: no block has `h` live at its head, and the spot's code holds
+    -- the one use
+    module Spot (f : VFun ℕ) {X : VCode ℕ} (pos : Pos f X) (sx : spotC X ≡ true) (once : countN h (usesF f) ≡ 1) where
+      bs = VFun.blocks f
+      E  = VFun.entry f
+
+      one : sN bs + countN h (usesC E) ≡ 1
+      one = trans (sym (total bs (usesC E))) once
+
+      spPos : Pos f X → 1 ≤ sS bs + ind (spotC E)
+      spPos (inj₁ x)            = ≤-trans (1≤ind (spot-suf x sx)) (m≤n+m (ind (spotC E)) (sS bs))
+      spPos (inj₂ (b , bi , x)) = ≤-trans (1≤ind (spot-suf x sx)) (≤-trans (sS-in bs bi) (m≤m+n (sS bs) (ind (spotC E))))
+
+      sp : 1 ≤ sS bs + ind (spotC E)
+      sp = spPos pos
+
+      fr : Free (livesF f)
+      fr = rounds-ind bs Free (Rounds.keep E bs one sp) (suc (suc (length bs + length bs))) (map (λ _ → []) bs) (Rounds.start E bs one sp)
+
+      module L = HL (lookupL (livesF f)) (paramsOf bs) fr
+
+      posN : Pos f X → countN h (usesC X) ≤ sN bs + countN h (usesC E)
+      posN (inj₁ x)            = ≤-trans (suf-le h x) (m≤n+m (countN h (usesC E)) (sN bs))
+      posN (inj₂ (b , bi , x)) = ≤-trans (suf-le h x) (≤-trans (sN-in bs bi) (m≤m+n (sN bs) (countN h (usesC E))))
+
+      atMost : countN h (usesC X) ≤ 1
+      atMost = ≤-trans (posN pos) (≤-reflexive one)
+
+    private
+      m+n≤o⇒n≤o′ : ∀ {a b o} → a + b ≤ o → b ≤ o
+      m+n≤o⇒n≤o′ {a} {b} {o} q = ≤-trans (m≤n+m b a) q
+
+      self : memN h (h ∷ []) ≡ true
+      self = ∨-i false (refl-ᵇ h)
+
+    module Dead (f : VFun ℕ) {p j s as rs c₁} (pos : Pos f (vld h p j ⨾ vop s as rs ⨾ c₁)) (once : countN h (usesF f) ≡ 1) (m : memN h as ≡ true) where
+      module S = Spot f pos (∨-i (spotC (vop s as rs ⨾ c₁)) (∧-i self m)) once
+      atLeast : suc (countN h (usesC c₁)) ≤ countN h (usesC (vld h p j ⨾ vop s as rs ⨾ c₁))
+      atLeast =
+        ≤-trans (+-monoˡ-≤ (countN h (usesC c₁)) (≤-trans (1≤ind m) (ind-mem h as)))
+          (≤-trans (m≤n+m (countN h as + countN h (usesC c₁)) (countN h (p ∷ [])))
+            (≤-reflexive (sym (trans (countN-++ h (p ∷ []) (as ++ usesC c₁)) (cong (countN h (p ∷ []) +_) (countN-++ h as (usesC c₁)))))))
+      n0 : countN h (usesC c₁) ≤ 0
+      n0 = pred≤ (≤-trans atLeast S.atMost)
+
+      out : memN h (proj₁ (Walk.walk (lookupL (livesF f)) (paramsOf (VFun.blocks f)) c₁)) ≡ false
+      out = ind≤0 _ (≤-trans (m+n≤o⇒n≤o′ (S.L.W c₁)) n0)
+
+    module ArmsDead (f : VFun ℕ) {v l₀ a₀ l₁ a₁ t} (pos : Pos f (vtag h v ⨾ brt t l₀ a₀ l₁ a₁)) (once : countN h (usesF f) ≡ 1) (ht : (h ≡ᵇ t) ≡ true) where
+      module S = Spot f pos (∨-i false (∧-i self (∨-i (memN h (a₀ ++ a₁)) ht))) once
+      jl = Walk.jlive (lookupL (livesF f)) (paramsOf (VFun.blocks f))
+      arms : ind (memN h (unionN (jl l₀ a₀) (jl l₁ a₁))) ≤ countN h (a₀ ++ a₁)
+      arms = ≤-trans (ind-union h (jl l₀ a₀) (jl l₁ a₁))
+               (≤-trans (+-mono-≤ (S.L.ind-jl l₀ a₀) (S.L.ind-jl l₁ a₁)) (≤-reflexive (sym (countN-++ h a₀ a₁))))
+      n0 : countN h (a₀ ++ a₁) ≤ 0
+      n0 = pred≤ (subst (λ x → x + countN h (a₀ ++ a₁) ≤ 1) (cong (λ b → if b then 1 else 0) ht) S.atMost)
+      out : memN h (unionN (jl l₀ a₀) (jl l₁ a₁)) ≡ false
+      out = ind≤0 _ (≤-trans arms n0)
+
     -- ★ at a fused spot of `f` (its name used once): `h` dead after the sigop
     dead : ∀ (f : VFun ℕ) {p j s as rs c₁} → Pos f (vld h p j ⨾ vop s as rs ⨾ c₁) → countN h (usesF f) ≡ 1 → memN h as ≡ true
          → memN h (proj₁ (Walk.walk (lookupL (livesF f)) (paramsOf (VFun.blocks f)) c₁)) ≡ false
-    dead f {p} {j} {s} {as} {rs} {c₁} pos once m = ind≤0 _ (≤-trans (m+n≤o⇒n≤o′ (L.W c₁)) n0)
-      where
-        bs = VFun.blocks f
-        E  = VFun.entry f
-        one : sN bs + countN h (usesC E) ≡ 1
-        one = trans (sym (total bs (usesC E))) once
-        here′ : spotC (vld h p j ⨾ vop s as rs ⨾ c₁) ≡ true
-        here′ = ∨-i (spotC (vop s as rs ⨾ c₁)) (∧-i (refl-ᵇ h) m)
-        sp : 1 ≤ sS bs + ind (spotC E)
-        sp = spPos pos
-          where
-            spPos : Pos f (vld h p j ⨾ vop s as rs ⨾ c₁) → 1 ≤ sS bs + ind (spotC E)
-            spPos (inj₁ x)            = ≤-trans (1≤ind (spot-suf x here′)) (m≤n+m (ind (spotC E)) (sS bs))
-            spPos (inj₂ (b , bi , x)) = ≤-trans (1≤ind (spot-suf x here′)) (≤-trans (sS-in bs bi) (m≤m+n (sS bs) (ind (spotC E))))
-        fr : Free (livesF f)
-        fr = rounds-ind bs Free (Rounds.keep E bs one sp) (suc (suc (length bs + length bs))) (map (λ _ → []) bs) (Rounds.start E bs one sp)
-        module L = HL (lookupL (livesF f)) (paramsOf bs) fr
-        m+n≤o⇒n≤o′ : ∀ {a b o} → a + b ≤ o → b ≤ o
-        m+n≤o⇒n≤o′ {a} {b} {o} q = ≤-trans (m≤n+m b a) q
-        -- the spot's code holds at most the function's one use
-        atMost : countN h (usesC (vld h p j ⨾ vop s as rs ⨾ c₁)) ≤ 1
-        atMost = ≤-trans (posN pos) (≤-reflexive one)
-          where
-            posN : Pos f (vld h p j ⨾ vop s as rs ⨾ c₁) → countN h (usesC (vld h p j ⨾ vop s as rs ⨾ c₁)) ≤ sN bs + countN h (usesC E)
-            posN (inj₁ x)            = ≤-trans (suf-le h x) (m≤n+m (countN h (usesC E)) (sN bs))
-            posN (inj₂ (b , bi , x)) = ≤-trans (suf-le h x) (≤-trans (sN-in bs bi) (m≤m+n (sN bs) (countN h (usesC E))))
-        atLeast : suc (countN h (usesC c₁)) ≤ countN h (usesC (vld h p j ⨾ vop s as rs ⨾ c₁))
-        atLeast =
-          ≤-trans (+-monoˡ-≤ (countN h (usesC c₁)) (≤-trans (1≤ind m) (ind-mem h as)))
-            (≤-trans (m≤n+m (countN h as + countN h (usesC c₁)) (countN h (p ∷ [])))
-              (≤-reflexive (sym (trans (countN-++ h (p ∷ []) (as ++ usesC c₁)) (cong (countN h (p ∷ []) +_) (countN-++ h as (usesC c₁)))))))
-        n0 : countN h (usesC c₁) ≤ 0
-        n0 = pred≤ (≤-trans atLeast atMost)
+    dead f pos once m = Dead.out f pos once m
+
+    -- ★ (L1) at a tag of `f` branched on just after, the branch its one use: `h` live into neither arm
+    armsDead : ∀ (f : VFun ℕ) {v l₀ a₀ l₁ a₁ t} → Pos f (vtag h v ⨾ brt t l₀ a₀ l₁ a₁) → countN h (usesF f) ≡ 1 → (h ≡ᵇ t) ≡ true
+             → memN h (unionN (Walk.jlive (lookupL (livesF f)) (paramsOf (VFun.blocks f)) l₀ a₀)
+                              (Walk.jlive (lookupL (livesF f)) (paramsOf (VFun.blocks f)) l₁ a₁)) ≡ false
+    armsDead f pos once ht = ArmsDead.out f pos once ht
 
   ----------------------------------------------------------------------
   -- ★★ THE CHECK, of every function: `allSF (FzD f) f ≡ true` for any emission parameters
@@ -405,6 +416,33 @@ module Gen (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : RegOp
               e₃ : IF.once h ∧ memN h as ≡ true
               e₃ = ∧-r {IF.inReg p} (∧-r {regSig s} e₀)
 
+      -- (L1) a tag branched on just after: where the emission folds them (the branch on the tag, its one use), the
+      -- tag live into neither arm
+      tagGo : ∀ t v t′ l₀ a₀ l₁ a₁ → Pos f (vtag t v ⨾ brt t′ l₀ a₀ l₁ a₁) → ∀ b → ((t ≡ᵇ t′) ∧ IF.once t) ≡ b
+            → not b ∨ FC.armsDead t (brt t′ l₀ a₀ l₁ a₁) ≡ true
+      tagGo t v t′ l₀ a₀ l₁ a₁ pos false _ = refl
+      tagGo t v t′ l₀ a₀ l₁ a₁ pos true  e = cong not (H.armsDead t f pos (eqb (∧-r {t ≡ᵇ t′} e)) (∧-l {t ≡ᵇ t′} e))
+
+      tagAt : ∀ t v c → Pos f (vtag t v ⨾ c) → FC.fzDeadI (vtag t v) c ≡ true
+      tagAt t v (brt t′ l₀ a₀ l₁ a₁) pos = tagGo t v t′ l₀ a₀ l₁ a₁ pos ((t ≡ᵇ t′) ∧ IF.once t) refl
+      tagAt t v (vmov d s ⨾ c) _ = refl
+      tagAt t v (vld d q i ⨾ c) _ = refl
+      tagAt t v (vst q i s ⨾ c) _ = refl
+      tagAt t v (vaddr d q i ⨾ c) _ = refl
+      tagAt t v (valloc d i ⨾ c) _ = refl
+      tagAt t v (vfree q i ⨾ c) _ = refl
+      tagAt t v (vfreec g l i ⨾ c) _ = refl
+      tagAt t v (vlit d w ⨾ c) _ = refl
+      tagAt t v (vtag d w ⨾ c) _ = refl
+      tagAt t v (vcode d ℓ ⨾ c) _ = refl
+      tagAt t v (vop s as rs ⨾ c) _ = refl
+      tagAt t v (vnz d s ⨾ c) _ = refl
+      tagAt t v (vcall g as rs ⨾ c) _ = refl
+      tagAt t v (vcallc x w as rs ⨾ c) _ = refl
+      tagAt t v (jmp l as) _ = refl
+      tagAt t v (ret xs) _ = refl
+      tagAt t v leave _ = refl
+
     fzAt : ∀ {i c} → Pos f (i ⨾ c) → FC.fzDeadI i c ≡ true
     fzAt {vmov d s} _ = refl
     fzAt {vld h p j} {vop s as rs ⨾ c₁} pos = vldAt h p j s as rs c₁ pos
@@ -431,7 +469,7 @@ module Gen (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : RegOp
     fzAt {vfree p j} _ = refl
     fzAt {vfreec g l j} _ = refl
     fzAt {vlit d v} _ = refl
-    fzAt {vtag d t} _ = refl
+    fzAt {vtag d t} {c} pos = tagAt d t c pos
     fzAt {vcode d ℓ} _ = refl
     fzAt {vop s as rs} _ = refl
     fzAt {vnz d s} _ = refl

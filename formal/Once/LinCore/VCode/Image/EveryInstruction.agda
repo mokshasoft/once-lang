@@ -40,6 +40,7 @@ open import Once.LinCore.Core.Syntax fmt using (Sig; module Sig)
 open import Once.LinCore.VCode.Syntax fmt using (VFun; module VFun; VBlock; module VBlock; VCode; VIns; _⨾_; jmp; brt; ret; leave;
   vmov; vld; vst; vaddr; valloc; vfree; vfreec; vlit; vtag; vcode; vop; vnz; vcall; vcallc)
 import Once.LinCore.VCode.Compile.Emit
+open import Once.LinCore.VCode.Compile.Emit fmt using (pickL)
 import Once.SigOp.Info
 import Once.LinCore.VCode.Emit.ImageFacts
 
@@ -310,6 +311,9 @@ module Forms (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : Reg
       viewQ ps nx m .(vld h p j ⨾ (vop s as (r ∷ []) ⨾ c)) (pi , (po , a)) (CQ.v-fuse h p j s as r c cc ars eo e) =
         subst (λ r′ → All Q (proj₁ r′)) (sym e)
               (++⁺ (vopRegJ s as r cc ars (opRegsQ _ _ as eo)) (codeQ ps nx m c a))
+      viewQ ps nx m .(vtag t v ⨾ brt t′ l₀ a₀ l₁ a₁) (pi , a) (CQ.v-lit t v t′ l₀ a₀ l₁ a₁ e) =
+        subst (λ r′ → All Q (proj₁ r′)) (sym e)
+              (++⁺ (iteQ (once t) [] (insQ (vtag t v) pi)) (jumpQ ps nx (pickL v l₀ l₁) (pickL v a₀ a₁)))
 
       -- ★ the blocks, the parameters' copy-in, a body
       blocksQ : ∀ ps l m bs → All (λ b → AllC P (VBlock.body b)) bs → All Q (blocksC ps l m bs)

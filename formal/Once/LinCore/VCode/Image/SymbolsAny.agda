@@ -59,7 +59,8 @@ open import Once.LinCore.Core.Syntax fmt using (Sig; module Sig)
 open import Once.LinCore.VCode.Syntax fmt using (VFun; vfun; module VFun; VBlock; module VBlock; VCode; _⨾_; jmp; brt; ret; leave; vmov; vld; vst; vaddr; valloc; vfree; vfreec; vlit; vtag; vcode; vop; vnz; vcall; vcallc)
 open import Once.LinCore.VCode.Check.Soundness fmt using (tgtOK; tgt-at; codeT; targetsF)
 open import Once.LinCore.VCode.Image.EmittedFields fmt {FS} using (LdC; module E)
-open import Once.LinCore.VCode.Compile.Emit fmt using (labOf)
+open import Once.LinCore.VCode.Compile.Emit fmt using (labOf; pickL)
+open import Once.LinCore.VCode.Emit.LiteralBranch fmt {FS} using (pick-∧)
 open import Once.LinCore.Lower fmt bw using (nameOf; jl)
 open import Once.LinCore.LabelsC fmt ans bw using (module LabsC)
 open import Once.LinCore.Jumps fmt ans bw using (jump-of; Jmps; Jmps-++; NoJ; Jmps-nj; module Closed)
@@ -228,7 +229,7 @@ module F (ldConst : ∀ {b} → Lit b → AbstractInstr) (ld : LdC ldConst) (k :
   module C (owner : EntryId) (B fb : ℕ) (col : ℕ → ℕ) (us : List ℕ) where
     open InFun owner B fb col us
     module CQ = Once.LinCore.VCode.Emit.ImageFacts.CodeQ fmt {FS} ldConst k ro owner B fb col us
-                  using (codeQ; codeV; CodeV; insQ; iteQ; jumpQ; LQ; opRegsQ; QI; retOutQ; module RS; v-fuse; vopRegQ; v-seq)
+                  using (codeQ; codeV; CodeV; insQ; iteQ; jumpQ; LQ; opRegsQ; QI; retOutQ; module RS; v-fuse; v-lit; vopRegQ; v-seq)
     module FF = Once.LinCore.VCode.Emit.Assemble.Forms fmt {FS} ldConst k ro B owner fb col us
                   using (base-Q; get-Q; into-Q; s-addr; s-alloc; s-code; s-free; s-ld; s-lit; s-mov; s-nz; s-tag; SynI; synQ)
     -- (D788) only the names used: a module application copies what it names, at every `IF f`/`PF f`
@@ -285,6 +286,7 @@ module F (ldConst : ∀ {b} → Lit b → AbstractInstr) (ld : LdC ldConst) (k :
     viewNL ps nx m .(vld h p j ⨾ (vop s as (r ∷ []) ⨾ c)) nb (CQ.v-fuse h p j s as r c cc ars eo e) =
       subst (λ r′ → All NL0 (proj₁ r′)) (sym e)
             (++⁺ (CQ.vopRegQ QN s as (r ∷ []) (just (cc , ars)) (λ { refl → CQ.opRegsQ QN _ _ as eo })) (codeNL ps nx m c nb))
+    viewNL ps nx m .(vtag t v ⨾ brt t′ l₀ a₀ l₁ a₁) () (CQ.v-lit t v t′ l₀ a₀ l₁ a₁ e)
 
     paramsNL : ∀ j ns → All NL0 (paramsIn j ns)
     paramsNL j []       = []
@@ -460,6 +462,11 @@ module F (ldConst : ∀ {b} → Lit b → AbstractInstr) (ld : LdC ldConst) (k :
               (cov++ (vopReg s as (r ∷ []) (just (cc , ars))) (proj₁ (codeC ps nx m c))
                      (cov-nj {vopReg s as (r ∷ []) (just (cc , ars))} (vopRegJ s as (r ∷ []) (just (cc , ars)) (λ { refl → opRegsJ _ _ as eo })))
                      (codeCv ps nx m c q))
+      viewCv ps nx m .(vtag t v ⨾ brt t′ l₀ a₀ l₁ a₁) q (CQ.v-lit t v t′ l₀ a₀ l₁ a₁ e) =
+        subst (λ r′ → CovP (proj₁ r′)) (sym e)
+              (cov++ (if once t then [] else insC (vtag t v)) (jumpTo ps nx (pickL v l₀ l₁) (pickL v a₀ a₁))
+                     (cov-nj {if once t then [] else insC (vtag t v)} (iteJ (once t) [] (insJ (vtag t v))))
+                     (codeCv ps nx m (jmp (pickL v l₀ l₁) (pickL v a₀ a₁)) (pick-∧ (tgtOK bs) v q)))
 
       blocksCv : ∀ ps l m bs′ → All (λ b → codeT bs (VBlock.body b) ≡ true) bs′ → CovP (blocksC ps l m bs′)
       blocksCv ps l m []        []       = []

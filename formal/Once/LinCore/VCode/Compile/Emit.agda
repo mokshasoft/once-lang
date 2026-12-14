@@ -53,6 +53,11 @@ labOf : EntryId → ℕ → LabelId
 labOf (e-fn f)    l = mkLabelId f [] (suc l)
 labOf (e-thunk ℓ) l = mkLabelId (LabelId.owner ℓ) (LabelId.path ℓ ++ LabelId.idx ℓ ∷ []) (suc l)
 
+-- (L1) the arm a tag picks (the flat machine's `tag-test`: 0 the first, any other the second)
+pickL : ∀ {A : Set} → ℕ → A → A → A
+pickL zero    x y = x
+pickL (suc _) x y = y
+
 -- `ro`: the arch's register SigOps (`Target.Backend.reg-ops`): those it computes inline on register
 -- words (D628), and whether an operand may be a word in memory (D635)
 module Emit (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : RegOps) where
@@ -561,11 +566,6 @@ module Emit (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : RegO
     fuse? : ℕ → ℕ → Sig → List ℕ → Bool
     fuse? h p s as = regSig s ∧ inReg p ∧ once h ∧ memN h as
 
-    -- the arm a tag picks (`tag-test`: 0 the first, any other the second)
-    pickL : ∀ {A : Set} → ℕ → A → A → A
-    pickL zero    x y = x
-    pickL (suc _) x y = y
-
     -- ★ a code; `ps` the blocks' parameters, `nx` the block laid out next, `m` the next stub label (past the blocks')
     codeC : (ℕ → List ℕ) → ℕ → ℕ → VCode ℕ → AbstractTrace × ℕ
     litC  : (ℕ → List ℕ) → ℕ → ℕ → ℕ → ℕ → ℕ → List ℕ → AbstractTrace × ℕ
@@ -576,7 +576,8 @@ module Emit (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : RegO
       if fuse? h p s as then fuseC ps nx m (vld h p j) s as rs c c₀ (opRegs (atH h (gp p , j)) spillRegs as)
       else consT (insC (vld h p j)) (codeC ps nx m c₀)
     -- ★ D802: a branch on the tag just written is a jump to the arm the tag picks (the machine's
-    -- `tag-test`: 0 the first); the tag is not written when that arm's arguments do not pass it
+    -- `tag-test`: 0 the first); the tag is not written when the branch is its one use (`once`: then it
+    -- is no argument and live at no block's head, the arm's included)
     seqC ps nx m (vtag t c) (brt t′ l₀ a₀ l₁ a₁) =
       if t ≡ᵇ t′ then litC ps nx m t c (pickL c l₀ l₁) (pickL c a₀ a₁)
       else consT (insC (vtag t c)) (codeC ps nx m (brt t′ l₀ a₀ l₁ a₁))
@@ -585,7 +586,7 @@ module Emit (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : RegO
     fuseC ps nx m i s as (r ∷ []) c c₀ (just oc) = consT (vopReg s as (r ∷ []) (just oc)) (codeC ps nx m c)
     {-# CATCHALL #-}
     fuseC ps nx m i s as rs c c₀ _ = consT (insC i) (codeC ps nx m c₀)
-    litC ps nx m t c l a = (if memN t a then insC (vtag t c) else []) ++ jumpTo ps nx l a , m
+    litC ps nx m t c l a = (if once t then [] else insC (vtag t c)) ++ jumpTo ps nx l a , m
     codeC ps nx m (i ⨾ c) = seqC ps nx m i c
     codeC ps nx m (jmp l as) = jumpTo ps nx l as , m
     codeC ps nx m (brt t l₀ a₀ l₁ a₁) = brtC nx m t l₀ l₁ (movesTo ps l₀ a₀) (movesTo ps l₁ a₁)

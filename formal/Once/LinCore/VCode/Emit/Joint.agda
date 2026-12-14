@@ -187,11 +187,18 @@ open import Data.Nat using (_<ᵇ_)
 open import Once.LinCore.VCode.Syntax fmt using (VFun; VIns; VCode; _⨾_; module Step; module Machine; vmov; vld; vst; vaddr; valloc; vfree; vfreec; vlit; vtag; vcode; vop; vnz; vcall; vcallc; jmp; brt; ret; leave)
 open import Once.LinCore.VCode.Compile.Check fmt using (apart; module Defd)
 import Once.LinCore.VCode.Compile.Emit
+open import Once.LinCore.VCode.Compile.Emit fmt using (pickL)
 open import Once.LinCore.VCode.Emit.Lit fmt {FS} using (module Rel)
 open import Once.LinCore.VCode.Emit.StraightPost fmt {FS} using (module P)
 open import Once.LinCore.VCode.Emit.Names fmt using (module Def; module OnWalk; not-one; ∧-r; mem-unionˡ; mem-unionʳ; mem-minus; refl-ᵇ; ≡ᵇ⇒≡′)
 open import Once.LinCore.VCode.Emit.Stop fmt {FS} using (NS; ns-lit; ns-tag; ns-code; ns-heap; HeapNS; module Stopped; module Words)
 open import Data.Maybe.Properties using (just-injective)
+
+-- ★ (L1) a branch on the tag `t` (the code after a `vtag t c`): the emission folds the two into a jump
+brtOn : ℕ → VCode ℕ → Bool
+brtOn t (brt t′ l₀ a₀ l₁ a₁) = t Data.Nat.≡ᵇ t′
+{-# CATCHALL #-}
+brtOn t c                    = false
 
 -- ★ (D652) where the emission fuses a load into the register SigOp after it (D635's `fuse?`, its operands
 -- placed, one answer): the load's code is not its own there
@@ -215,32 +222,49 @@ module Fusion (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : Re
 
   -- an instruction whose code is its own, then the rest's
   seqI : VIns ℕ → VCode ℕ → Bool
-  seqI (vld h p j) c = Data.Bool.not (fusedAt h p j c)
+  seqI (vld h p j)  c = Data.Bool.not (fusedAt h p j c)
+  seqI (vtag t c′)  c = Data.Bool.not (brtOn t c)
   {-# CATCHALL #-}
-  seqI i c           = true
+  seqI i c            = true
 
 -- ★ (D653) THE PROGRAM CHECK at a fused load: its name dead after the SigOp (its word has no location)
 module FuseCheck (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : RegOps) (owner : EntryId) (B fb : ℕ) (col : ℕ → ℕ) (us : List ℕ)
                  (LI Pm : ℕ → List ℕ) where
   open Fusion ldConst k ro owner B fb col us using (fusedAt)
-  open Walk LI Pm using (walk)
+  open Walk LI Pm using (walk; jlive)
+  private
+    module IF = Once.LinCore.VCode.Compile.Emit.Emit.InFun fmt ldConst k ro owner B fb col us
+
+    nt : ∀ b → Data.Bool.not b ≡ true → b ≡ false
+    nt false _ = refl
 
   restDead : ℕ → VCode ℕ → Bool
   restDead h (i ⨾ c) = Data.Bool.not (memN h (proj₁ (walk c)))
   {-# CATCHALL #-}
   restDead h c       = true
 
+  -- (L1) the tag dead past the branch: live into neither arm
+  armsDead : ℕ → VCode ℕ → Bool
+  armsDead t (brt t′ l₀ a₀ l₁ a₁) = Data.Bool.not (memN t (unionN (jlive l₀ a₀) (jlive l₁ a₁)))
+  {-# CATCHALL #-}
+  armsDead t c                    = true
+
+  -- (D653) a fused load's name dead after its SigOp; (L1) an unwritten tag (the branch its one use) dead
+  -- past the branch
   fzDeadI : VIns ℕ → VCode ℕ → Bool
   fzDeadI (vld h p j) c = Data.Bool.not (fusedAt h p j c) ∨ restDead h c
+  fzDeadI (vtag t v)  c = Data.Bool.not (brtOn t c ∧ IF.once t) ∨ armsDead t c
   {-# CATCHALL #-}
   fzDeadI i c           = true
 
   fz-dead : ∀ h p j s as rs c → fzDeadI (vld h p j) (vop s as rs ⨾ c) ≡ true → fusedAt h p j (vop s as rs ⨾ c) ≡ true
           → memN h (proj₁ (walk c)) ≡ false
   fz-dead h p j s as rs c q f = nt (memN h (proj₁ (walk c))) (subst (λ b → Data.Bool.not b ∨ Data.Bool.not (memN h (proj₁ (walk c))) ≡ true) f q)
-    where
-      nt : ∀ b → Data.Bool.not b ≡ true → b ≡ false
-      nt false _ = refl
+
+  lit-dead : ∀ t v t′ l₀ a₀ l₁ a₁ → fzDeadI (vtag t v) (brt t′ l₀ a₀ l₁ a₁) ≡ true → (t Data.Nat.≡ᵇ t′) ∧ IF.once t ≡ true
+           → memN t (unionN (jlive l₀ a₀) (jlive l₁ a₁)) ≡ false
+  lit-dead t v t′ l₀ a₀ l₁ a₁ q f = nt (memN t (unionN (jlive l₀ a₀) (jlive l₁ a₁)))
+    (subst (λ b → Data.Bool.not b ∨ Data.Bool.not (memN t (unionN (jlive l₀ a₀) (jlive l₁ a₁))) ≡ true) f q)
 
 module Joint (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → ℕ) (VP : List (VFun ℕ))
              (k : ℕ) (ro : RegOps) (B : ℕ) (owner : EntryId) (fb : ℕ) (col : ℕ → ℕ) (us : List ℕ) (LI Pm ps : ℕ → List ℕ) (nb : ℕ)
@@ -306,6 +330,34 @@ module Joint (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → 
     vld-seq nx m h p j (ret xs) q              = refl
     vld-seq nx m h p j leave q                 = refl
 
+    -- (L1) a tag not branched on just after
+    litSeq : ∀ nx m t v t′ l₀ a₀ l₁ a₁ b → Data.Bool.not b ≡ true
+           → proj₁ (if b then IF.litC ps nx m t v (pickL v l₀ l₁) (pickL v a₀ a₁)
+                    else IF.consT (insC (vtag t v)) (codeC ps nx m (brt t′ l₀ a₀ l₁ a₁)))
+             ≡ insC (vtag t v) ++ proj₁ (codeC ps nx m (brt t′ l₀ a₀ l₁ a₁))
+    litSeq nx m t v t′ l₀ a₀ l₁ a₁ false _ = refl
+
+    vtag-seq : ∀ nx m t v c → Data.Bool.not (brtOn t c) ≡ true
+             → proj₁ (codeC ps nx m (vtag t v ⨾ c)) ≡ insC (vtag t v) ++ proj₁ (codeC ps nx m c)
+    vtag-seq nx m t v (brt t′ l₀ a₀ l₁ a₁) q = litSeq nx m t v t′ l₀ a₀ l₁ a₁ (t Data.Nat.≡ᵇ t′) q
+    vtag-seq nx m t v (vmov d s ⨾ c) q        = refl
+    vtag-seq nx m t v (vld d p′ j′ ⨾ c) q     = refl
+    vtag-seq nx m t v (vst p′ j′ s ⨾ c) q     = refl
+    vtag-seq nx m t v (vaddr d p′ j′ ⨾ c) q   = refl
+    vtag-seq nx m t v (valloc d j′ ⨾ c) q     = refl
+    vtag-seq nx m t v (vfree p′ j′ ⨾ c) q     = refl
+    vtag-seq nx m t v (vfreec f l j′ ⨾ c) q   = refl
+    vtag-seq nx m t v (vlit d w ⨾ c) q        = refl
+    vtag-seq nx m t v (vtag d w ⨾ c) q        = refl
+    vtag-seq nx m t v (vcode d ℓ ⨾ c) q       = refl
+    vtag-seq nx m t v (vop s as rs ⨾ c) q     = refl
+    vtag-seq nx m t v (vnz d s ⨾ c) q         = refl
+    vtag-seq nx m t v (vcall g as rs ⨾ c) q   = refl
+    vtag-seq nx m t v (vcallc x w as rs ⨾ c) q = refl
+    vtag-seq nx m t v (jmp l as) q            = refl
+    vtag-seq nx m t v (ret xs) q              = refl
+    vtag-seq nx m t v leave q                 = refl
+
   seq-code : ∀ nx m i c → seqI i c ≡ true → proj₁ (codeC ps nx m (i ⨾ c)) ≡ insC i ++ proj₁ (codeC ps nx m c)
   seq-code nx m (vld h p j) c q        = vld-seq nx m h p j c q
   seq-code nx m (vmov d s) c q         = refl
@@ -315,7 +367,7 @@ module Joint (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → 
   seq-code nx m (vfree p j) c q        = refl
   seq-code nx m (vfreec f l j) c q     = refl
   seq-code nx m (vlit d v) c q         = refl
-  seq-code nx m (vtag d t) c q         = refl
+  seq-code nx m (vtag d t) c q         = vtag-seq nx m d t c q
   seq-code nx m (vcode d ℓ) c q        = refl
   seq-code nx m (vop s as rs) c q      = refl
   seq-code nx m (vnz d s) c q          = refl
@@ -655,11 +707,18 @@ module Joint (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → 
   open import Once.LinCore.VCode.Emit.Into fmt {FS} using (module IntoStep)
   open IntoStep ldConst k ro B owner fb col us using (vtag-step; vcode-step)
 
-  joint-vtag : ∀ d t c frm bl e m st fs → Run (vstate frm bl (vtag d t ⨾ c) e m st) fs
+  -- a tag's code: straight, keeping the frame
+  vtag-str : ∀ d t → All Straight (insC (vtag d t))
+  vtag-str d t = into-all d (s-tag t) (st-load (s-tag t) (Gp (col d))) (st-load (s-tag t) Output) (st-store Output (p-slot (slot k B (col d))))
+
+  vtag-keep : ∀ d t → All Keeps (insC (vtag d t))
+  vtag-keep d t = into-all d (s-tag t) (kp-load (s-tag t) (Gp (col d))) (kp-load (s-tag t) Output) (kp-store Output (p-slot (slot k B (col d))))
+
+  joint-vtag : ∀ d t c frm bl e m st fs → Run (vstate frm bl (vtag d t ⨾ c) e m st) fs → seqI (vtag d t) c ≡ true
              → Σ ℕ λ M → Σ (FlatSteps image M fs (runS (insC (vtag d t)) fs)) λ ch
                → chain-ctrls ch ≡ 0 × Ends (stepS VP (vstate frm bl (vtag d t ⨾ c) e m st)) (runS (insC (vtag d t)) fs)
-  joint-vtag d t c frm bl e m st fs Rn =
-    straight (vtag d t) d c frm bl e m st fs Rn refl facts (step-eq refl (vm-runs Rn))
+  joint-vtag d t c frm bl e m st fs Rn sq =
+    straight (vtag d t) d c frm bl e m st fs Rn sq facts (step-eq refl (vm-runs Rn))
     where
       I = instr-load (s-tag t) Output
       w = outOf (run I m)
@@ -667,8 +726,8 @@ module Joint (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → 
       facts = record
         { f-def  = refl
         ; f-copy = refl
-        ; f-str  = into-all d (s-tag t) (st-load (s-tag t) (Gp (col d))) (st-load (s-tag t) Output) (st-store Output (p-slot (slot k B (col d))))
-        ; f-keep = into-all d (s-tag t) (kp-load (s-tag t) (Gp (col d))) (kp-load (s-tag t) Output) (kp-store Output (p-slot (slot k B (col d))))
+        ; f-str  = vtag-str d t
+        ; f-keep = vtag-keep d t
         ; f-step = λ {Lin} {out} _ _ nm live sep → inj₁ (vtag-step d t e m fs {Lin} {out} (Run.rel Rn) (Run.runs Rn) (fits fs (Run.slots Rn) d) nm live sep)
         ; f-env  = λ n ne → set-other e d w n ne
         ; f-dn   = w , set-same e d w

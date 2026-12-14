@@ -35,6 +35,7 @@ open import Once.CCC.Machine.Flat using (module FlatMachine)
 open import Once.LinCore.Core.FlatTypes using (Lit)
 open import Once.LinCore.VCode.Syntax fmt using (module Machine; VFun; module VFun; VBlock; module VBlock; VCode; _⨾_; jmp; brt; ret; leave; vmov; vld; vst; vaddr; valloc; vfree; vfreec; vlit; vtag; vcode; vop; vnz; vcall; vcallc)
 import Once.LinCore.VCode.Compile.Emit
+open import Once.LinCore.VCode.Compile.Emit fmt using (pickL)
 import Once.LinCore.VCode.Compile.Alloc
 import Once.LinCore.VCode.Emit.Assemble
 import Once.LinCore.VCode.Emit.Op
@@ -79,6 +80,10 @@ module CodeQ (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : Reg
     v-fuse : ∀ h p j s as r c cc ars → opRegs (atH h (gp p , j)) spillRegs as ≡ just (cc , ars)
            → codeC ps nx m (vld h p j ⨾ (vop s as (r ∷ []) ⨾ c)) ≡ consT (vopReg s as (r ∷ []) (just (cc , ars))) (codeC ps nx m c)
            → CodeV ps nx m (vld h p j ⨾ (vop s as (r ∷ []) ⨾ c))
+    -- (L1) a tag, then a branch on it: the jump to the arm the tag picks
+    v-lit  : ∀ t v t′ l₀ a₀ l₁ a₁
+           → codeC ps nx m (vtag t v ⨾ brt t′ l₀ a₀ l₁ a₁) ≡ litC ps nx m t v (pickL v l₀ l₁) (pickL v a₀ a₁)
+           → CodeV ps nx m (vtag t v ⨾ brt t′ l₀ a₀ l₁ a₁)
 
   private
     fuseV : ∀ ps nx m h p j s as rs c mo → opRegs (atH h (gp p , j)) spillRegs as ≡ mo
@@ -117,6 +122,33 @@ module CodeQ (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : Reg
     vldV ps nx m h p j (ret xs)               = v-seq _ _ refl
     vldV ps nx m h p j leave                  = v-seq _ _ refl
 
+    litV : ∀ ps nx m t v t′ l₀ a₀ l₁ a₁ b
+         → codeC ps nx m (vtag t v ⨾ brt t′ l₀ a₀ l₁ a₁)
+           ≡ (if b then litC ps nx m t v (pickL v l₀ l₁) (pickL v a₀ a₁) else consT (insC (vtag t v)) (codeC ps nx m (brt t′ l₀ a₀ l₁ a₁)))
+         → CodeV ps nx m (vtag t v ⨾ brt t′ l₀ a₀ l₁ a₁)
+    litV ps nx m t v t′ l₀ a₀ l₁ a₁ true  e = v-lit t v t′ l₀ a₀ l₁ a₁ e
+    litV ps nx m t v t′ l₀ a₀ l₁ a₁ false e = v-seq _ _ e
+
+    vtagV : ∀ ps nx m t v c → CodeV ps nx m (vtag t v ⨾ c)
+    vtagV ps nx m t v (brt t′ l₀ a₀ l₁ a₁) = litV ps nx m t v t′ l₀ a₀ l₁ a₁ (t ≡ᵇ t′) refl
+    vtagV ps nx m t v (vmov d s ⨾ c)         = v-seq _ _ refl
+    vtagV ps nx m t v (vld d p′ j′ ⨾ c)      = v-seq _ _ refl
+    vtagV ps nx m t v (vst p′ j′ s ⨾ c)      = v-seq _ _ refl
+    vtagV ps nx m t v (vaddr d p′ j′ ⨾ c)    = v-seq _ _ refl
+    vtagV ps nx m t v (valloc d j′ ⨾ c)      = v-seq _ _ refl
+    vtagV ps nx m t v (vfree p′ j′ ⨾ c)      = v-seq _ _ refl
+    vtagV ps nx m t v (vfreec f l j′ ⨾ c)    = v-seq _ _ refl
+    vtagV ps nx m t v (vlit d w ⨾ c)         = v-seq _ _ refl
+    vtagV ps nx m t v (vtag d w ⨾ c)         = v-seq _ _ refl
+    vtagV ps nx m t v (vcode d ℓ ⨾ c)        = v-seq _ _ refl
+    vtagV ps nx m t v (vop s as rs ⨾ c)      = v-seq _ _ refl
+    vtagV ps nx m t v (vnz d s ⨾ c)          = v-seq _ _ refl
+    vtagV ps nx m t v (vcall g as rs ⨾ c)    = v-seq _ _ refl
+    vtagV ps nx m t v (vcallc x w as rs ⨾ c) = v-seq _ _ refl
+    vtagV ps nx m t v (jmp l as)             = v-seq _ _ refl
+    vtagV ps nx m t v (ret xs)               = v-seq _ _ refl
+    vtagV ps nx m t v leave                  = v-seq _ _ refl
+
   codeV : ∀ ps nx m i c → CodeV ps nx m (i ⨾ c)
   codeV ps nx m (vld h p j)        c = vldV ps nx m h p j c
   codeV ps nx m (vmov d s)         c = v-seq _ _ refl
@@ -126,7 +158,7 @@ module CodeQ (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : Reg
   codeV ps nx m (vfree p j)        c = v-seq _ _ refl
   codeV ps nx m (vfreec f l j)     c = v-seq _ _ refl
   codeV ps nx m (vlit d v)         c = v-seq _ _ refl
-  codeV ps nx m (vtag d t)         c = v-seq _ _ refl
+  codeV ps nx m (vtag d t)         c = vtagV ps nx m d t c
   codeV ps nx m (vcode d ℓ)        c = v-seq _ _ refl
   codeV ps nx m (vop s as rs)      c = v-seq _ _ refl
   codeV ps nx m (vnz d s)          c = v-seq _ _ refl
@@ -150,6 +182,8 @@ module CodeQ (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : Reg
   viewM ps nx m .(i ⨾ c) (v-seq i c e) = subst (λ r → m ≤ proj₂ r) (sym e) (codeM ps nx m c)
   viewM ps nx m .(vld h p j ⨾ (vop s as (r ∷ []) ⨾ c)) (v-fuse h p j s as r c cc ars eo e) =
     subst (λ r′ → m ≤ proj₂ r′) (sym e) (codeM ps nx m c)
+  viewM ps nx m .(vtag t v ⨾ brt t′ l₀ a₀ l₁ a₁) (v-lit t v t′ l₀ a₀ l₁ a₁ e) =
+    subst (λ r′ → m ≤ proj₂ r′) (sym e) Data.Nat.Properties.≤-refl
 
   -- ★ the instruction forms
   record QI (Q : AbstractInstr → Set) : Set₁ where
@@ -301,6 +335,8 @@ module CodeQ (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : Reg
     viewQ ps nx m .(vld h p j ⨾ (vop s as (r ∷ []) ⨾ c)) qs (v-fuse h p j s as r c cc ars eo e) =
       subst (λ r′ → All Q (proj₁ r′)) (sym e)
             (++⁺ (vopRegQ s as (r ∷ []) (just (cc , ars)) (λ { refl → opRegsQ _ _ as eo })) (codeQ ps nx m c qs))
+    viewQ ps nx m .(vtag t v ⨾ brt t′ l₀ a₀ l₁ a₁) qs (v-lit t v t′ l₀ a₀ l₁ a₁ e) =
+      subst (λ r′ → All Q (proj₁ r′)) (sym e) (++⁺ (iteQ (once t) [] (insQ (vtag t v))) (jumpQ ps nx (pickL v l₀ l₁) (pickL v a₀ a₁)))
 
 module Body (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : RegOps) (ldNE : ∀ {b} (v : Lit b) → NE (ldConst v))
             (owner : EntryId) (B fb : ℕ) (col : ℕ → ℕ) (us : List ℕ) where
@@ -878,6 +914,11 @@ module Counts (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : Re
           (seqCnt m (vopReg s as (r ∷ []) (just (cc , ars))) (codeC ps nx m c)
                   (CQ.vopRegQ LB.QNL s as (r ∷ []) (just (cc , ars)) (λ { refl → CQ.opRegsQ LB.QNL _ _ as eo }))
                   (codeCnt ps nx m c))
+  viewCnt ps nx m .(vtag x v ⨾ brt x′ l₀ a₀ l₁ a₁) (CQ.v-lit x v x′ l₀ a₀ l₁ a₁ e) =
+    subst (λ r′ → CntG r′ m) (sym e)
+          (0 , sym (Data.Nat.Properties.+-identityʳ m)
+           , Data.Nat.Properties.≤-reflexive (cnt-NL L _ (++⁺ (CQ.iteQ LB.QNL (once x) [] (LB.insNL (vtag x v)))
+                                                              (LB.jumpNL ps nx (pickL v l₀ l₁) (pickL v a₀ a₁)))))
 
   private
     swap4 : ∀ a b c d → a + (b + (c + d)) ≡ (a + c) + (b + d)

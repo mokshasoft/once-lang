@@ -36,11 +36,13 @@ open import Once.CCC.Label using (LabelId; EntryId)
 open import Once.CCC.Machine.SMCore
 open import Once.CCC.Machine.Flat using (module FlatMachine)
 open import Once.LinCore.Core.FlatTypes using (Lit)
-open import Once.LinCore.VCode.Syntax fmt using (VFun; vfun; module VFun; VBlock; module VBlock; _⨾_; jmp; brt; ret; leave; vld; vop)
+open import Once.LinCore.VCode.Syntax fmt using (VFun; vfun; module VFun; VBlock; module VBlock; _⨾_; jmp; brt; ret; leave; vld; vop; vtag)
 open import Once.LinCore.VCode.Compile.Alloc fmt using (blockAt)
 open import Once.LinCore.VCode.Check.Soundness fmt using (tgtOK; tgt-at; codeT; targetsF)
 open import Once.LinCore.VCode.Image.EmittedFields fmt {FS} using (LdC; module E)
 import Once.LinCore.VCode.Compile.Emit
+open import Once.LinCore.VCode.Compile.Emit fmt using (pickL)
+open import Once.LinCore.VCode.Emit.LiteralBranch fmt {FS} using (pick-∧)
 import Once.LinCore.VCode.Emit.ImageFacts
 
 open FlatMachine {FS} using (fetch; entry-of?)
@@ -207,6 +209,9 @@ module G (ldConst : ∀ {b} → Lit b → AbstractInstr) (ld : LdC ldConst) (k :
       subst (λ r → EndsG (proj₁ r)) (sym q) (ends-++ (insC i) _ (codeE bs ps nx m c ct e))
     viewE bs ps nx m .(vld h p j ⨾ (vop s as (r ∷ []) ⨾ c)) ct e (CQ.v-fuse h p j s as r c cc ars eo q) =
       subst (λ r′ → EndsG (proj₁ r′)) (sym q) (ends-++ (vopReg s as (r ∷ []) (just (cc , ars))) _ (codeE bs ps nx m c ct e))
+    viewE bs ps nx m .(vtag t v ⨾ brt t′ l₀ a₀ l₁ a₁) ct e (CQ.v-lit t v t′ l₀ a₀ l₁ a₁ q) =
+      subst (λ r′ → EndsG (proj₁ r′)) (sym q)
+            (ends-++ (if once t then [] else insC (vtag t v)) _ (codeE bs ps nx m (jmp (pickL v l₀ l₁) (pickL v a₀ a₁)) (pick-∧ (tgtOK bs) v ct) e))
 
     -- the blocks from `l` on, the last at `length bs - 1`
     blocksE : ∀ bs ps l m b bs′ → All (λ b → codeT bs (VBlock.body b) ≡ true) (b ∷ bs′) → l + length (b ∷ bs′) ≡ length bs
