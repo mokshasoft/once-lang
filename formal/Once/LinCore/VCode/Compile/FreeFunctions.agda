@@ -29,7 +29,9 @@ open import Data.Nat.Base using (ℕ; zero; suc)
 import Data.Nat.Base
 open import Data.Sum.Base using (_⊎_; inj₁; inj₂)
 open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl)
-open import Once.CCC.Label using (EntryId; e-fn; _≡ᵇᴱ_)
+open import Once.CCC.Label using (EntryId; e-fn; e-thunk; _≡ᵇᴱ_)
+open import Once.Spec.Name using (CanonicalName; canonical)
+open import Agda.Builtin.String using (String; primStringEquality)
 open import Once.SigOp.Info using (SigOpInfo; module SigOpInfo; SigOpSem; sigop-owner; External; ext-ffi; ext-calls; ext-emits; ext-halts)
 open import Once.LinCore.Core.Syntax fmt using (Sig; module Sig)
 open import Once.LinCore.VCode.Syntax fmt
@@ -72,9 +74,24 @@ freeF S f = freeC S (VFun.entry f) ∧ all (λ b → freeC S (VBlock.body b)) (V
 valid : (EntryId → Bool) → VFun ℕ → List (VFun ℕ) → Bool
 valid S mainF fs = not (S (VFun.name mainF)) ∧ all (λ f → not (S (VFun.name f)) ∨ freeF S f) (mainF ∷ fs)
 
+-- (names compared by the strings' primitive equality, a Bool: the search and the set need no proof of it,
+-- only `valid`'s result is proved, by computation. The decided `_≡ᵇᴱ_` built a proof per character: the
+-- search was 52% of the seL4 caps image's compile, 2026-12-14)
+eqStrs : List String → List String → Bool
+eqStrs []       []       = true
+eqStrs (p ∷ ps) (q ∷ qs) = primStringEquality p q ∧ eqStrs ps qs
+eqStrs []       (q ∷ qs) = false
+eqStrs (p ∷ ps) []       = false
+
+eqName : EntryId → EntryId → Bool
+eqName (e-fn (canonical ps)) (e-fn (canonical qs)) = eqStrs ps qs
+eqName (e-thunk a)           (e-thunk b)           = e-thunk a ≡ᵇᴱ e-thunk b
+eqName (e-fn f)              (e-thunk b)           = false
+eqName (e-thunk a)           (e-fn g)              = false
+
 -- a name in a list
 mem : List EntryId → EntryId → Bool
-mem xs x = any (_≡ᵇᴱ x) xs
+mem xs x = any (eqName x) xs
 
 -- the search: drop the names some function of which does not qualify, until a round drops none
 -- (at most as often as there are functions). A round names the functions that fail once, then
@@ -95,9 +112,12 @@ private
   iter zero    mainF fs L = L
   iter (suc n) mainF fs L = iterNext n mainF fs L (step mainF fs L)
 
+  -- (the search's names: a function's argument where used, so computed once)
+  candidateL : VFun ℕ → List (VFun ℕ) → List EntryId
+  candidateL mainF fs = iter (suc (length fs)) mainF fs (filterᵇ (λ x → not (eqName x (VFun.name mainF))) (map VFun.name fs))
+
   candidate : VFun ℕ → List (VFun ℕ) → EntryId → Bool
-  candidate mainF fs =
-    mem (iter (suc (length fs)) mainF fs (filterᵇ (λ x → not (x ≡ᵇᴱ VFun.name mainF)) (map VFun.name fs)))
+  candidate mainF fs = mem (candidateL mainF fs)
 
   none : EntryId → Bool
   none _ = false
@@ -106,9 +126,12 @@ private
   pick true  S = S
   pick false S = none
 
+  freeOf : VFun ℕ → List (VFun ℕ) → (EntryId → Bool) → EntryId → Bool
+  freeOf mainF fs S = pick (valid S mainF fs) S
+
 -- ★ the free names: the search's, if they check
 freeSet : VFun ℕ → List (VFun ℕ) → EntryId → Bool
-freeSet mainF fs = pick (valid (candidate mainF fs) mainF fs) (candidate mainF fs)
+freeSet mainF fs = freeOf mainF fs (mem (candidateL mainF fs))
 
 private
   -- no name free: every function qualifies vacuously
@@ -116,10 +139,10 @@ private
   none-all []       = refl
   none-all (f ∷ fs) = none-all fs
 
-  picked : ∀ mainF fs b → valid (candidate mainF fs) mainF fs ≡ b → valid (pick b (candidate mainF fs)) mainF fs ≡ true
-  picked mainF fs true  e = e
-  picked mainF fs false e = none-all fs
+  picked : ∀ mainF fs (S : EntryId → Bool) b → valid S mainF fs ≡ b → valid (pick b S) mainF fs ≡ true
+  picked mainF fs S true  e = e
+  picked mainF fs S false e = none-all fs
 
 -- ★★ the set checks
 valid-freeSet : ∀ mainF fs → valid (freeSet mainF fs) mainF fs ≡ true
-valid-freeSet mainF fs = picked mainF fs (valid (candidate mainF fs) mainF fs) refl
+valid-freeSet mainF fs = picked mainF fs (mem (candidateL mainF fs)) (valid (mem (candidateL mainF fs)) mainF fs) refl
