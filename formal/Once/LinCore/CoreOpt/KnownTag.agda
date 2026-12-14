@@ -38,9 +38,10 @@ open import Once.Spec.Numerics using (TargetNum)
 module Once.LinCore.CoreOpt.KnownTag (fmt : TargetNum) where
 
 open import Data.Maybe using (Maybe; just; nothing)
+import Data.Bool
 open import Once.LinCore.Core.Syntax fmt
 open import Once.LinCore.CoreOpt.Rewrite fmt using (blk?)
-open import Once.LinCore.CoreOpt.KnownClosure fmt using (bq?; evK)
+open import Once.LinCore.CoreOpt.KnownClosure fmt using (Ev; lv-id; betaE; evAt)
 
 ------------------------------------------------------------------------
 -- 1. A producer of a known tag
@@ -204,25 +205,31 @@ data CompV {Γ : Cx} {E : LTy} : ∀ {B C} → Tm Γ E B C → Set where
   cv-lamω : ∀ {X g A B} (t : Tm Γ X A B) (γ : Gd g t) → CompV (llamω {E = E} t γ)
   cv-case : ∀ {A B C} (f : Tm Γ E A C) (g : Tm Γ E B C) → CompV (lcase f g)
   cv-lift : ∀ {A C} (t : Tm Γ One A C) → CompV (blift {E = E} t)
-  -- (G5, D799) an owned call of a many-use closure: the exponential's β (`CoreOpt.KnownClosure`)
-  cv-evω  : ∀ {g A B} → CompV (levω {g = g} {A} {B} {E})
   cv-other : ∀ {B C} {f : Tm Γ E B C} → CompV f
 
 compV : ∀ {Γ E B C} (f : Tm Γ E B C) → CompV f
 compV (llamω t γ) = cv-lamω t γ
 compV (lcase f g) = cv-case f g
 compV (blift t)   = cv-lift t
-compV levω        = cv-evω
 {-# CATCHALL #-}
 compV f           = cv-other
 
--- ★ `f ∘ q` with the known-tag rules applied at `f` (a closure is left as it is)
+-- the known-tag rules at `f` (a closure is left as it is)
+ktT : ∀ {Γ E A B C} (f : Tm Γ E B C) (q : Tm Γ E A B) → CompV f → Tm Γ E A C
+ktT _ q (cv-case f g) = caseK f g q (sd? q)
+ktT _ q (cv-lift t)   = liftK t q (caseV t)
+ktT f q (cv-lamω t γ) = f ∘l q
+ktT f q cv-other      = f ∘l q
+
+-- (G5/A2, D799/D800) an owned call of a closure built just now runs its body (`CoreOpt.KnownClosure`),
+-- else the known-tag rules
+ktE : ∀ {Γ E A B C} (f : Tm Γ E B C) (q : Tm Γ E A B) → CompV f → Maybe (Ev lv-id f q) → Tm Γ E A C
+ktE f q v (just e) = betaE e
+ktE f q v nothing  = ktT f q v
+
+-- ★ `f ∘ q` with the rules applied at `f`
 ktC : ∀ {Γ E A B C} (f : Tm Γ E B C) (q : Tm Γ E A B) → CompV f → Tm Γ E A C
-ktC _ q (cv-case f g) = caseK f g q (sd? q)
-ktC _ q (cv-lift t)   = liftK t q (caseV t)
-ktC _ q cv-evω        = evK q (bq? q)
-ktC f q (cv-lamω t γ) = f ∘l q
-ktC f q cv-other      = f ∘l q
+ktC f q v = ktE f q v (evAt Data.Bool.false lv-id f q)
 
 ------------------------------------------------------------------------
 -- 5. ★ The rules over a whole term, bottom-up, outside closures (`CoreOpt.Lifted` runs it on a
