@@ -107,6 +107,7 @@ library
       MAlonzo.Code.Once.LinCore.VCode.Compile.Sink
       MAlonzo.Code.Once.LinCore.VCode.Compile.Simplify
       MAlonzo.Code.Once.LinCore.VCode.Compile.Dead
+      MAlonzo.Code.Once.LinCore.VCode.Compile.Order
       MAlonzo.Code.Once.LinCore.VCode.Show
       MAlonzo.Code.Once.LinCore.VCode.Compile.FrameSize
       MAlonzo.Code.Once.LinCore.VCode.Compile.Slot

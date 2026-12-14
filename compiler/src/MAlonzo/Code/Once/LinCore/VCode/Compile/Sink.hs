@@ -372,7 +372,12 @@ d_place_478 v0 v1 v2 v3
                 (coe
                    MAlonzo.Code.Data.Bool.Base.d__'8743'__24
                    (coe du_passK_392 (coe du_kindI_304 (coe v2)) (coe v2) (coe v5))
-                   (coe du_keeps_428 (coe v1) (coe v2) (coe v5) (coe v6)))
+                   (coe
+                      MAlonzo.Code.Data.Bool.Base.d__'8743'__24
+                      (coe du_keeps_428 (coe v1) (coe v2) (coe v5) (coe v6))
+                      (coe
+                         MAlonzo.Code.Data.List.Base.du_null_262
+                         (coe du_constI_440 (coe v5)))))
                 (coe v2) (coe v5) (coe v6)
          _ -> coe v4)
 -- Once.LinCore.VCode.Compile.Sink.placeIf

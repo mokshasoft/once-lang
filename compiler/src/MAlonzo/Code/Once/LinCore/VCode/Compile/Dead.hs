@@ -27,6 +27,7 @@ import qualified MAlonzo.Code.Once.CCC.Label
 import qualified MAlonzo.Code.Once.LinCore.Core.FlatTypes
 import qualified MAlonzo.Code.Once.LinCore.Core.Syntax
 import qualified MAlonzo.Code.Once.LinCore.VCode.Compile.Alloc
+import qualified MAlonzo.Code.Once.LinCore.VCode.Compile.Order
 import qualified MAlonzo.Code.Once.LinCore.VCode.Compile.Simplify
 import qualified MAlonzo.Code.Once.LinCore.VCode.Syntax
 import qualified MAlonzo.Code.Once.Spec.Name
@@ -292,7 +293,9 @@ d_deadC_382 ::
   MAlonzo.Code.Once.LinCore.VCode.Syntax.T_VFun_168
 d_deadC_382 v0 v1
   = coe
-      d_deadF_378 (coe v0)
+      MAlonzo.Code.Once.LinCore.VCode.Compile.Order.du_orderF_376
       (coe
-         MAlonzo.Code.Once.LinCore.VCode.Compile.Simplify.d_coalF_1476
-         (coe v0) (coe v1))
+         d_deadF_378 (coe v0)
+         (coe
+            MAlonzo.Code.Once.LinCore.VCode.Compile.Simplify.d_coalF_1774
+            (coe v0) (coe v1)))

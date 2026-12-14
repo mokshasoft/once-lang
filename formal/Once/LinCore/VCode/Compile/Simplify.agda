@@ -317,6 +317,97 @@ rounds M zero    eb = eb
 rounds M (suc n) eb = rounds M n (thrEB (roundR M (proj₁ eb) (proj₂ eb) (reach (proj₁ eb) (proj₂ eb))))
 
 ------------------------------------------------------------------------
+-- 2b′. Edges specialised (PROTOTYPE, M-Tag across a join): an edge whose facts decide the test that ends
+-- its target (a block of a few pure instructions, loads and moves, then a branch) goes to a copy of the
+-- target whose branch is the jump it picks. The copy keeps the target's names (a jump keeps the
+-- environment: a name is a variable, its successors read it by name), so the copy is the target on that
+-- edge. Once, before the rounds (a copy's own jump is not specialised again).
+------------------------------------------------------------------------
+
+specT : VIns ℕ → Bool
+specT (vld d p k) = true
+specT (vmov d s)  = true
+{-# CATCHALL #-}
+specT i           = pureT i
+
+specOK : ℕ → VCode ℕ → Bool
+specOK n (brt t l₀ a₀ l₁ a₁)     = true
+specOK zero    (i ⨾ c)          = false
+specOK (suc n) (i ⨾ c)          = specT i ∧ specOK n c
+{-# CATCHALL #-}
+specOK n c                      = false
+
+-- the target's code with its branch decided by the facts, if they decide it
+resolveT : Maybe Bool → ℕ → List ℕ → ℕ → List ℕ → Maybe (VCode ℕ)
+resolveT (just true)  l₀ a₀ l₁ a₁ = just (jmp l₀ a₀)
+resolveT (just false) l₀ a₀ l₁ a₁ = just (jmp l₁ a₁)
+resolveT nothing      l₀ a₀ l₁ a₁ = nothing
+
+resolveB : VIns ℕ → Maybe (VCode ℕ) → Maybe (VCode ℕ)
+resolveB i (just c) = just (i ⨾ c)
+resolveB i nothing  = nothing
+
+resolveK : Facts → VCode ℕ → Maybe (VCode ℕ)
+resolveK fs (i ⨾ c)             = resolveB i (resolveK (stepF i fs) c)
+resolveK fs (brt t l₀ a₀ l₁ a₁) = resolveT (lookF t fs) l₀ a₀ l₁ a₁
+{-# CATCHALL #-}
+resolveK fs c = nothing
+
+specIf : Bool → List ℕ → Maybe (VCode ℕ) → Maybe (VBlock ℕ)
+specIf true  ps (just c) = just (vblock ps c)
+specIf true  ps nothing  = nothing
+specIf false ps m        = nothing
+
+-- the copy of the target `b` on an edge with facts `fs` and arguments `as`, if the facts decide its test
+specBlk : Facts → List ℕ → Maybe (VBlock ℕ) → Maybe (VBlock ℕ)
+specBlk fs as (just b) = specIf (specOK 6 (VBlock.body b)) (VBlock.params b) (resolveK (bindAll (VBlock.params b) as fs) (VBlock.body b))
+specBlk fs as nothing  = nothing
+
+-- an edge to `l`: to the next new label `nl` with the copy appended, or unchanged
+SpecS : Set
+SpecS = List (VBlock ℕ) × ℕ
+
+specE : Maybe (VBlock ℕ) → ℕ → SpecS → ℕ × SpecS
+specE (just b) l (nbs , nl) = nl , (nbs ++ b ∷ [] , suc nl)
+specE nothing  l st         = l , st
+
+specI : VIns ℕ → VCode ℕ × SpecS → VCode ℕ × SpecS
+specI i (c′ , st′) = (i ⨾ c′) , st′
+
+-- a code's edges specialised (`bs`: the blocks; its facts stepped along)
+specK : List (VBlock ℕ) → Facts → VCode ℕ → SpecS → VCode ℕ × SpecS
+specBr : List (VBlock ℕ) → ℕ → ℕ × SpecS → List ℕ → Facts → ℕ → List ℕ → VCode ℕ × SpecS
+specBr2 : ℕ → ℕ → List ℕ → ℕ × SpecS → List ℕ → VCode ℕ × SpecS
+specJ : ℕ × SpecS → List ℕ → VCode ℕ × SpecS
+specJ (l′ , st) as = jmp l′ as , st
+specK bs fs (i ⨾ c) st = specI i (specK bs (stepF i fs) c st)
+specK bs fs (brt t l₀ a₀ l₁ a₁) st =
+  specBr bs t (specE (specBlk (setF t (just true) fs) a₀ (bodyAt bs l₀)) l₀ st) a₀ (setF t (just false) fs) l₁ a₁
+specK bs fs (jmp l as) st = specJ (specE (specBlk fs as (bodyAt bs l)) l st) as
+specK bs fs (ret xs) st = ret xs , st
+specK bs fs leave st = leave , st
+specBr bs t (l₀′ , st) a₀ fs₁ l₁ a₁ = specBr2 t l₀′ a₀ (specE (specBlk fs₁ a₁ (bodyAt bs l₁)) l₁ st) a₁
+specBr2 t l₀′ a₀ (l₁′ , st) a₁ = brt t l₀′ a₀ l₁′ a₁ , st
+
+consB : VBlock ℕ → List (VBlock ℕ) × SpecS → List (VBlock ℕ) × SpecS
+consB b (bs′ , st) = (b ∷ bs′) , st
+
+-- every block's edges (the new blocks appended after them, in order)
+specBs : List (VBlock ℕ) → List (VBlock ℕ) → SpecS → List (VBlock ℕ) × SpecS
+specB1 : List (VBlock ℕ) → List (VBlock ℕ) → List ℕ → VCode ℕ × SpecS → List (VBlock ℕ) × SpecS
+specBs bs []       st = [] , st
+specBs bs (b ∷ cs) st = specB1 bs cs (VBlock.params b) (specK bs [] (VBlock.body b) st)
+specB1 bs cs ps (c , st) = consB (vblock ps c) (specBs bs cs st)
+
+specEB2 : VCode ℕ × SpecS → List (VBlock ℕ) → VCode ℕ × List (VBlock ℕ)
+specEB3 : VCode ℕ → List (VBlock ℕ) × SpecS → VCode ℕ × List (VBlock ℕ)
+specEB2 (e′ , st) bs = specEB3 e′ (specBs bs bs st)
+specEB3 e′ (bs′ , (nbs , nl)) = e′ , (bs′ ++ nbs)
+
+specEB : VCode ℕ × List (VBlock ℕ) → VCode ℕ × List (VBlock ℕ)
+specEB (e , bs) = specEB2 (specK bs [] e ([] , length bs)) bs
+
+------------------------------------------------------------------------
 -- 2c. Copies coalesced (PROTOTYPE): an instruction's one result `d`, read once, by a move `x := d` with
 -- `x` neither read nor written between: the instruction writes `x`, the move goes (an op reads its
 -- operands before it writes, so `x := op(x, …)` is the in-place form)
@@ -435,7 +526,8 @@ maxF f = maxL (VFun.params f) ⊔ maxK (VFun.entry f)
          ⊔ foldr (λ b m → maxL (VBlock.params b) ⊔ maxK (VBlock.body b) ⊔ m) 0 (VFun.blocks f)
 
 simpG : VFun ℕ → VFun ℕ
-simpG f = simpH f (simpEB (rounds (suc (maxF f)) (suc (length (VFun.blocks f))) (VFun.entry f , VFun.blocks f)))
+simpG f = simpH f (simpEB (rounds (suc (maxF f)) (suc (length (VFun.blocks f)))
+            (specEB (simpEB (rounds (suc (maxF f)) (suc (length (VFun.blocks f))) (VFun.entry f , VFun.blocks f))))))
 
 simpF : VFun ℕ → VFun ℕ
 simpF f = simpG (litF f)

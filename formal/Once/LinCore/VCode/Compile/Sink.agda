@@ -107,7 +107,9 @@ constK leave               = []
 -- `i` placed down `c`, before the first instruction it may not pass (or the jump)
 place   : List ℕ → VIns ℕ → VCode ℕ → VCode ℕ
 placeIf : List ℕ → Bool → VIns ℕ → VIns ℕ → VCode ℕ → VCode ℕ
-place ks i (j ⨾ c) = placeIf ks (passK (kindI i) i j ∧ keeps ks i j c) i j c
+-- (prototype) a constant (`constI`) already sits at its use, placed so by the walk: nothing sinks between
+-- them (the literal stays the next sigop's immediate, the tag the next branch's)
+place ks i (j ⨾ c) = placeIf ks (passK (kindI i) i j ∧ keeps ks i j c ∧ Data.List.null (constI j)) i j c
 {-# CATCHALL #-}
 place ks i c       = i ⨾ c
 placeIf ks true  i j c = j ⨾ place ks i c
