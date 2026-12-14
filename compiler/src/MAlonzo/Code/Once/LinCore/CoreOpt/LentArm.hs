@@ -325,21 +325,21 @@ d_pickL_992 ::
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_LTy_180 ->
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_LTy_180 ->
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_LTy_180 ->
-  MAlonzo.Code.Once.LinCore.CoreOpt.Recognise.Verdict.T_Verdict_822 ->
+  MAlonzo.Code.Once.LinCore.CoreOpt.Recognise.Verdict.T_Verdict_824 ->
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_Tm_818 ->
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_Tm_818 ->
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_Tm_818
 d_pickL_992 ~v0 ~v1 ~v2 ~v3 ~v4 v5 v6 v7 = du_pickL_992 v5 v6 v7
 du_pickL_992 ::
-  MAlonzo.Code.Once.LinCore.CoreOpt.Recognise.Verdict.T_Verdict_822 ->
+  MAlonzo.Code.Once.LinCore.CoreOpt.Recognise.Verdict.T_Verdict_824 ->
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_Tm_818 ->
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_Tm_818 ->
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_Tm_818
 du_pickL_992 v0 v1 v2
   = case coe v0 of
-      MAlonzo.Code.Once.LinCore.CoreOpt.Recognise.Verdict.C_forward'45'monoid_824 v3
+      MAlonzo.Code.Once.LinCore.CoreOpt.Recognise.Verdict.C_forward'45'monoid_826 v3
         -> coe v2
-      MAlonzo.Code.Once.LinCore.CoreOpt.Recognise.Verdict.C_general_826 v3
+      MAlonzo.Code.Once.LinCore.CoreOpt.Recognise.Verdict.C_general_828 v3
         -> coe v1
       _ -> MAlonzo.RTE.mazUnreachableError
 -- Once.LinCore.CoreOpt.LentArm.candVerdict
@@ -352,7 +352,7 @@ d_candVerdict_1018 ::
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_Defs_2510 ->
   MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12 ->
   T_Cand_848 ->
-  MAlonzo.Code.Once.LinCore.CoreOpt.Recognise.Verdict.T_Verdict_822
+  MAlonzo.Code.Once.LinCore.CoreOpt.Recognise.Verdict.T_Verdict_824
 d_candVerdict_1018 v0 v1 v2 ~v3 v4 v5 ~v6 v7
   = du_candVerdict_1018 v0 v1 v2 v4 v5 v7
 du_candVerdict_1018 ::
@@ -362,12 +362,12 @@ du_candVerdict_1018 ::
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_LTy_180 ->
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_Defs_2510 ->
   T_Cand_848 ->
-  MAlonzo.Code.Once.LinCore.CoreOpt.Recognise.Verdict.T_Verdict_822
+  MAlonzo.Code.Once.LinCore.CoreOpt.Recognise.Verdict.T_Verdict_824
 du_candVerdict_1018 v0 v1 v2 v3 v4 v5
   = case coe v5 of
       C_cand_870 v6 v7 v8
         -> coe
-             MAlonzo.Code.Once.LinCore.CoreOpt.Recognise.Verdict.du_foldVerdict_908
+             MAlonzo.Code.Once.LinCore.CoreOpt.Recognise.Verdict.du_foldVerdict_916
              (coe v0) (coe v1) (coe v6) (coe v3) (coe v4) (coe v2)
              (coe MAlonzo.Code.Once.LinCore.Core.Syntax.C_borrows_784) (coe v7)
       _ -> MAlonzo.RTE.mazUnreachableError

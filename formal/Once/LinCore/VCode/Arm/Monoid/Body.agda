@@ -86,7 +86,7 @@ module B {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ
 
       -- ★ the head's test, then the loop and the end block, or straight to the nil
       toNil : ∀ hs is (e : Env) m {x z} → e a₀ ≡ just z → e cl₀ ≡ just x → IntW z → All IntW (map gen hs) → GenIn g wE kW e
-            → LSeg (LocState.heapMem (Mem.loc m)) x hs is → Cells wC (Mem.alloc m) is
+            → LSegG g (LocState.heapMem (Mem.loc m)) x hs is → Cells wC (Mem.alloc m) is
             → LocState.halted (Mem.loc m) ≡ false → AllocState.frame-slots (Mem.alloc m) ≡ fsF
             → ToNil e m z hs is
       toNil [] [] e m {x} {z} ez ex iz [] gi refl C hm al =
@@ -122,9 +122,9 @@ module B {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ
           mL = proj₁ (proj₂ LO)
           KL : Kept m mL
           KL = proj₂ (proj₂ (proj₂ (proj₂ (proj₂ (proj₂ LO)))))
-          ER = endRun eL mL i hs is h (proj₁ (proj₂ (proj₂ (proj₂ LO)))) (proj₁ (proj₂ (proj₂ (proj₂ (proj₂ LO)))))
+          ER = endRun g eL mL i hs is h (proj₁ (proj₂ (proj₂ (proj₂ LO)))) (proj₁ (proj₂ (proj₂ (proj₂ (proj₂ LO)))))
                  (trans (proj₁ (proj₂ (proj₂ (proj₂ (proj₂ (proj₂ LO)))))) (cong (λ j → just (cellPtr j)) (last-eq i is)))
-                 (lseg-stable (Kept.k-heap KL) (h ∷ hs) (i ∷ is) sg)
+                 (lsegG-stable g (Kept.k-heap KL) (h ∷ hs) (i ∷ is) sg)
                  (cells-eq (Kept.k-al KL) C) (Kept.k-hlt KL)
           ER′ : Σ Env λ e′ → e′ ≡ set eL a₂ (accOf z (map gen (h ∷ hs)))
           ER′ = set eL a₂ (accOf z (map gen (h ∷ hs))) , refl

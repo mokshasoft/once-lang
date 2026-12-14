@@ -44,6 +44,7 @@ open import Once.LinCore.Words fmt ans bw using (module Rel)
 open import Once.LinCore.VCode.Syntax fmt using (VFun; VBlock; vblock; VCode; vld; vmov; vfreec; vtag; brt; jmp; ret; _⨾_; module Step; module Machine)
 open import Once.LinCore.VCode.Compile.Lower fmt bw using (cellLink; tagN; module Lowering)
 open import Once.LinCore.VCode.Arm.Monoid.Loop fmt ans bw using (module L; nm-ne)
+open import Once.LinCore.CoreOpt.Recognise.Entry using (g-head)
 open import Once.LinCore.VCode.Arm.Monoid.CaseForm fmt ans bw using (caseOp)
 open import Data.List.Membership.Propositional using (_∈_)
 import Once.LinCore.VCode.Sim.Names
@@ -78,7 +79,7 @@ module D {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ
   open Once.LinCore.VCode.Sim.Names.N fmt ans bw {FS} ldConst using (set-miss; set-hit)
   open Once.LinCore.VCode.Machine.LoadCell.L fmt ans bw {FS} U ncty wordOf ldConst fr P using (ldM; ld-step; tag-step; tagM; steps-+)
   open Once.LinCore.VCode.Trace.Residue.VR fmt {FS} ldConst fr P using (Tr; VResR; tr-0; tr-step; tr-+)
-  open L {FS} U ncty wordOf ldConst fr P using (LSeg; lseg-stable; Kept; kept-trans; kept-refl; kept-ld; mov-step; jump-eq; brt-step;
+  open L {FS} U ncty wordOf ldConst fr P using (LSeg; lseg-stable; lseg-g; Kept; kept-trans; kept-refl; kept-ld; mov-step; jump-eq; brt-step;
     gets2; lastI; Cells; Freed; freeRun; jmp-step; freed-nil; kept-freed; cells-eq; nilW)
   open Lowering U ncty using (module CaseCode; consHead)
 
@@ -437,7 +438,7 @@ module D {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ
         ; out = set-hit e r₆ (tagW c)
         ; fd = freed-kept (proj₂ (proj₂ FR)) (kept-tag m₁ (tagN c) hf) }
         where
-          FR = freeRun frm bl st wC f₄ l₄ (jmp nilL []) e m i hs is h ef el sg C hm
+          FR = freeRun g-head frm bl st wC f₄ l₄ (jmp nilL []) e m i hs is h ef el (lseg-g g-head (h ∷ hs) (i ∷ is) sg) C hm
           m₁ = proj₁ FR
           hf = Freed.f-hlt (proj₂ (proj₂ FR))
           NF = nilFin e m₁ hf
@@ -455,6 +456,6 @@ module D {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ
         ; out = set-hit e r₅ (tagW z)
         ; fd = freed-kept (proj₂ (proj₂ FR)) (kept-tag m₁ (tagN z) hf) }
         where
-          FR = freeRun frm bl st wC f₅ l₅ (vtag r₅ (tagN z) ⨾ ret (r₅ ∷ [])) e m i hs is h ef el sg C hm
+          FR = freeRun g-head frm bl st wC f₅ l₅ (vtag r₅ (tagN z) ⨾ ret (r₅ ∷ [])) e m i hs is h ef el (lseg-g g-head (h ∷ hs) (i ∷ is) sg) C hm
           m₁ = proj₁ FR
           hf = Freed.f-hlt (proj₂ (proj₂ FR))

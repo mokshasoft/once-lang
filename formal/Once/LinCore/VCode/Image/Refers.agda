@@ -65,9 +65,9 @@ open import Once.LinCore.VCode.Compile.Lower fmt bw
 open import Once.LinCore.CoreOpt.Rewrite fmt using (isAddSem)
 open import Once.LinCore.CoreOpt.Recognise.Entry using (g-head; g-lit)
 open import Once.LinCore.CoreOpt.Recognise.Monoid fmt using (MonoidFold; mfold; mcase; monoidFold?)
-open import Once.LinCore.CoreOpt.Recognise.MonoidInversion fmt using (LIST; BLIST; monoidFold-inv; MonoidInv; monoid-inv; monoid-case; module MonoidAlg)
+open import Once.LinCore.CoreOpt.Recognise.MonoidInversion fmt using (LIST; BLIST; NAT; monoidFold-inv; MonoidInv; monoid-inv; monoid-case; monoid-nat; module MonoidAlg; module NatAlg)
 open import Once.LinCore.CoreOpt.Recognise.Verdict fmt using (lentRead)
-open import Once.LinCore.CoreOpt.Recognise.LentInversion fmt using (LentInv; lentRead-inv; lent-case; lent-op)
+open import Once.LinCore.CoreOpt.Recognise.LentInversion fmt using (LentInv; lentRead-inv; lent-case; lent-op; lent-nat)
 open import Once.LinCore.VCode.Image.EveryInstruction fmt {FSm} using (AllC; AllF)
 import Once.LinCore.VCode.Arm.Monoid.AddInUniverse
 
@@ -95,7 +95,7 @@ module R (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S)
          (kin : ∀ {κ} → κ ∈ allK U → In.BIn U κ) where   -- every block inside (`Image.Universe.ProgramW.blocks-in`)
   open Lowering U ncty
   open In U using (BIn; CIn; IIn; PrimIn; inCc; inFc; inO)
-  open Once.LinCore.VCode.Arm.Monoid.AddInUniverse.S fmt bw U kin using (sum-op; lent-sum-op)
+  open Once.LinCore.VCode.Arm.Monoid.AddInUniverse.S fmt bw U kin using (sum-op; nat-op; lent-sum-op; lent-nat-op)
 
   ----------------------------------------------------------------------
   -- ★ the property
@@ -661,6 +661,8 @@ module R (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S)
     sum-opK ds′ .(LIST _) {pa = pa} alg ev {mfold c g s hf} (monoid-inv sa) =
       s , sum-op ds′ {pa = pa} alg ev (MonoidAlg.consS sa) , sym (cong (opSig s) (add-cmp (SigOpInfo.sem (Sig.info s)) (MonoidAlg.addS sa)))
     sum-opK ds′ .BLIST alg ev {mcase c z} (monoid-case ca) = tt
+    sum-opK ds′ .NAT {pa = pa} alg ev {mfold c _ s hf} (monoid-nat na) =
+      s , nat-op ds′ {pa = pa} alg ev (NatAlg.consS na) , sym (cong (opSig s) (add-cmp (SigOpInfo.sem (Sig.info s)) (NatAlg.addS na)))
 
   -- (T3b S6b) the lent arms' schemas: no free; the op form's ops its add, the case form's nothing a block needs
   lentFold-ok : ∀ j wE (r : MonoidFold) → FoldOK r → AllF RI (lentFoldFun j wE r)
@@ -687,6 +689,8 @@ module R (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S)
     lent-opK ds′ .(LIST _) {pa = pa} {p = p} alg ev {mfold c g s hf} (lent-op _ sa) =
       s , lent-sum-op ds′ {pa = pa} {p = p} alg ev (MonoidAlg.consS sa) , sym (cong (opSig s) (add-cmp (SigOpInfo.sem (Sig.info s)) (MonoidAlg.addS sa)))
     lent-opK ds′ .BLIST alg ev {mcase c z} (lent-case _ _) = tt
+    lent-opK ds′ .NAT {pa = pa} {p = p} alg ev {mfold c _ s hf} (lent-nat _ na) =
+      s , lent-nat-op ds′ {pa = pa} {p = p} alg ev (NatAlg.consS na) , sym (cong (opSig s) (add-cmp (SigOpInfo.sem (Sig.info s)) (NatAlg.addS na)))
 
   -- ★ a key's function
   blockFun-ok : ∀ {σ} j (κ : Key σ) ev → AllF RI (blockFun j κ ev)

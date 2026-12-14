@@ -72,7 +72,7 @@ module SB {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
   open Rel {FS} U wordOf using (W; At; cellPtr)
   open VRelW {FS} U wordOf
   open L {FS} U ncty wordOf ldConst fr P using (LSeg; Cells; serials)
-  open S {FS} U ncty wordOf ldConst fr P using (map-uniq)
+  open S {FS} U ncty wordOf ldConst fr P using (occ; occ-in; cells-at)
   open D {FS} U ncty wordOf ldConst fr P using (tagW)
 
   -- ★ a tag's value is its one word
@@ -102,55 +102,18 @@ module SB {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
   vv-live (vnil _) = []
   vv-live (vcons (vpair _ pt) _ lb) = lb ∷ vv-live pt
 
-  private
-    no2 : 1 Data.Nat.≤ 0 → ⊥
-    no2 ()
+  -- each node of the list occurs as often as the list holds it, at most (the cells' argument: `Segment.cells-at`)
+  occ-idsB : ∀ (v : MV BL) i → occ i (idsB v) Data.Nat.≤ cnt v i
+  occ-idsB (mmu j (minl mone))                 x = Data.Nat.z≤n
+  occ-idsB (mmu j (minr (mpair (minl mone) t))) x = Data.Nat.Properties.+-monoʳ-≤ (δ j x) (occ-idsB t x)
+  occ-idsB (mmu j (minr (mpair (minr mone) t))) x = Data.Nat.Properties.+-monoʳ-≤ (δ j x) (occ-idsB t x)
 
   -- each cons node's id is counted in the list
   ids-cnt : ∀ (v : MV BL) {i} → i ∈ idsB v → 1 Data.Nat.≤ cnt v i
-  ids-cnt (mmu i (minl mone)) ()
-  ids-cnt (mmu j (minr (mpair (minl mone) t))) (here refl) = ≤-trans (≤-reflexive (sym (δ-same j))) (m≤m+n (δ j j) (cnt t j))
-  ids-cnt (mmu j (minr (mpair (minr mone) t))) (here refl) = ≤-trans (≤-reflexive (sym (δ-same j))) (m≤m+n (δ j j) (cnt t j))
-  ids-cnt (mmu j (minr (mpair (minl mone) t))) {i} (there m) = ≤-trans (ids-cnt t m) (m≤n+m (cnt t i) (δ j i))
-  ids-cnt (mmu j (minr (mpair (minr mone) t))) {i} (there m) = ≤-trans (ids-cnt t m) (m≤n+m (cnt t i) (δ j i))
-
-  -- the tail's counts are at most the list's
-  cnt-tail : ∀ j (h : MV BOOL) (t : MV BL) i → cnt t i Data.Nat.≤ cnt (consB j h t) i
-  cnt-tail j (minl mone) t i = m≤n+m (cnt t i) (δ j i)
-  cnt-tail j (minr mone) t i = m≤n+m (cnt t i) (δ j i)
-
-  -- the node's own count, in the list's
-  cnt-here : ∀ j (h : MV BOOL) (t : MV BL) → Data.Nat.suc (cnt t j) ≡ cnt (consB j h t) j
-  cnt-here j (minl mone) t = Relation.Binary.PropositionalEquality.cong (Data.Nat._+ cnt t j) (sym (δ-same j))
-  cnt-here j (minr mone) t = Relation.Binary.PropositionalEquality.cong (Data.Nat._+ cnt t j) (sym (δ-same j))
-
-  -- a list held at most once has distinct nodes
-  ids-uniq : ∀ (v : MV BL) → (∀ i → cnt v i Data.Nat.≤ 1) → Unique (idsB v)
-  ids-uniq (mmu i (minl mone)) le = []
-  ids-uniq (mmu j (minr (mpair h t))) le =
-    Data.List.Relation.Unary.All.tabulate (λ {x} m → two x m) ∷ ids-uniq t (λ i → ≤-trans (cnt-tail j h t i) (le i))
-    where
-      two : ∀ x → x ∈ idsB t → j ≡ x → ⊥
-      two x m refl = no2 (≤-trans (ids-cnt t m) (Data.Nat.Properties.≤-pred (subst (Data.Nat._≤ 1) (sym (cnt-here j h t)) (le j))))
+  ids-cnt v {i} m = ≤-trans (occ-in (idsB v) m) (occ-idsB v i)
 
   -- ★★ the list's cells, as the arm's call takes them
   cells-of : ∀ {θ rd al} {v : MV BL} {ws} (Lv : Id → ℕ) → (∀ i j → 1 Data.Nat.≤ Lv i → 1 Data.Nat.≤ Lv j → 1 Data.Nat.≤ θ i → θ i ≡ θ j → i ≡ j)
            → (∀ i → cnt v i Data.Nat.≤ Lv i) → (∀ i → Lv i Data.Nat.≤ 1) → VV (θ , rd , al) v ws
            → Cells wB al (map (place θ) (idsB v))
-  cells-of {θ} {al = al} {v} Lv inj cv l1 vv = record
-    { c-live  = lv (idsB v) (vv-live vv)
-    ; c-pos   = Data.Nat.s≤s Data.Nat.z≤n
-    ; c-uniq  = map-uniq θ Lv inj (idsB v) (Data.List.Relation.Unary.All.tabulate (λ {x} m → ≤-trans (ids-cnt v m) (cv x)))
-                  (ps (idsB v) (vv-live vv)) (ids-uniq v (λ i → ≤-trans (cv i) (l1 i)))
-    ; c-below = bl (idsB v) (vv-live vv) }
-    where
-      lv : ∀ is → All (λ i → LiveB al (θ i) wB) is
-         → All (λ x → (AllocState.block-size al x ≡ wB) × (AllocState.freed al x ≡ false)) (serials (map (place θ) is))
-      lv [] [] = []
-      lv (i ∷ is) ((f , sz , _) ∷ a) = (sz , f) ∷ lv is a
-      bl : ∀ is → All (λ i → LiveB al (θ i) wB) is → All (λ x → x Data.Nat.< AllocState.next-heap-ref al) (serials (map (place θ) is))
-      bl [] [] = []
-      bl (i ∷ is) ((_ , _ , b′ , _) ∷ a) = b′ ∷ bl is a
-      ps : ∀ is → All (λ i → LiveB al (θ i) wB) is → All (λ i → 1 Data.Nat.≤ θ i) is
-      ps [] [] = []
-      ps (i ∷ is) ((_ , _ , _ , o) ∷ a) = o ∷ ps is a
+  cells-of {v = v} Lv inj cv l1 vv = cells-at wB (Data.Nat.s≤s Data.Nat.z≤n) Lv inj (idsB v) (vv-live vv) (λ i → ≤-trans (occ-idsB v i) (cv i)) l1

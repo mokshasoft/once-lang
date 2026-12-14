@@ -35,7 +35,7 @@ open import Once.LinCore.Core.FlatTypes using (int; Lit)
 open import Once.LinCore.Core.Syntax fmt
 open import Once.LinCore.CoreOpt.Normalise fmt using (SV; sv-unit; sv-pair; sv-inl; sv-inr; sv-var; sv-lit; sv-op; sv-lam1; sv-lamω; sv-lamωᶜ; sv-ct;
   envOf; pureSig; Found; found; findBody; Fuelled; give; unread; nf; step; label1; labelω; cap; normal)
-open import Once.LinCore.CoreOpt.Recognise.MonoidInversion fmt using (LIST)
+open import Once.LinCore.CoreOpt.Recognise.MonoidInversion fmt using (LIST; NAT)
 open import Once.LinCore.Image.Machine fmt bw
 open import Once.SourcePath using (SrcPath)
 open import Once.LinCore.Image.Universe fmt bw using (Univ; allK; module In; module Univ)
@@ -307,17 +307,27 @@ module S (U : Univ) (kin : ∀ {κ} → κ ∈ allK U → In.BIn U κ) where
     op-go (just (_ , .(sv-op _ _))) refl o = op-in o
     op-go nothing ()
 
+  -- (D798) at any input the normaliser reads
+  nf-opAt : ∀ {Γ} (ds : Defs Γ) {E X} (alg : Tm Γ E X (Bt int)) {Es S T} {k : Codeᴵ (E ∷ Es ∣ Bt int ∷ S) T}
+          → CIn (compᴵ ds alg k)
+          → ∀ {v} → OkV v X → ∀ {s a} → normal ds alg (envOf E) v ≡ just (sv-op s a) → s ∈ ops
+  nf-opAt ds {E} alg c {v} ov q = op-go (nf cap ds alg (envOf E) v cap) q (nf-ops cap ds alg c cap (envOf-ok E) ov)
+
   nf-op : ∀ {Γ} (ds : Defs Γ) {E b} (alg : Tm Γ E (LF∙ (LIST b) (Bt int)) (Bt int)) {Es S T} {k : Codeᴵ (E ∷ Es ∣ Bt int ∷ S) T}
         → CIn (compᴵ ds alg k)
         → ∀ {s a} → normal ds alg (envOf E) (sv-inr (sv-pair (sv-var 0) (sv-var 1))) ≡ just (sv-op s a) → s ∈ ops
-  nf-op ds {E} alg c q =
-    op-go (nf cap ds alg (envOf E) (sv-inr (sv-pair (sv-var 0) (sv-var 1))) cap) q
-          (nf-ops cap ds alg c cap (envOf-ok E) (ok-inr (ok-pair ok-var ok-var)))
+  nf-op ds alg c q = nf-opAt ds alg c (ok-inr (ok-pair ok-var ok-var)) q
 
   -- ★★ an op the algebra's normal form gives (`CoreOpt.Recognise.MonoidInversion.MonoidAlg.consS`) is the universe's
   sum-op : ∀ {Γ} (ds : Defs Γ) {E b} {pa : SrcPath} (alg : Tm Γ E (LF∙ (LIST b) (Bt int)) (Bt int)) → CIn (blockᴵ (kfold {at = pa} ds (LIST b) alg))
          → ∀ {s a} → normal ds alg (envOf E) (sv-inr (sv-pair (sv-var 0) (sv-var 1))) ≡ just (sv-op s a) → s ∈ ops
   sum-op ds {pa = pa} alg ev q = nf-op ds alg (proj₂ (alg-in ds {pa = pa} alg ev)) q
+
+  -- ★★ (D798) the owned counter's: its block holds its algebra's code, its cons layer's normal form
+  -- (`MonoidInversion.NatAlg.consS`) the universe's op
+  nat-op : ∀ {Γ} (ds : Defs Γ) {E} {pa : SrcPath} (alg : Tm Γ E (LF∙ NAT (Bt int)) (Bt int)) → CIn (blockᴵ (kfold {at = pa} ds NAT alg))
+         → ∀ {s a} → normal ds alg (envOf E) (sv-inr (sv-var 1)) ≡ just (sv-op s a) → s ∈ ops
+  nat-op ds alg (_ , _ , _ , _ , _ , _ , _ , c) q = nf-opAt ds alg c (ok-inr ok-var) q
 
   -- ★★ (T3b S6b) the lent fold's: its block holds its algebra's code (the nil side's, `Image.Machine.bfoldᴵ`)
   lent-sum-op : ∀ {Γ} (ds : Defs Γ) {E b} {pa : SrcPath} {p : lentOn ≡ true}
@@ -325,3 +335,10 @@ module S (U : Univ) (kin : ∀ {κ} → κ ∈ allK U → In.BIn U κ) where
               → CIn (blockᴵ (kbfold {at = pa} ds (LIST b) p alg))
               → ∀ {s a} → normal ds alg (envOf (LF∙ (LIST b) (μt (LIST b)) ⊗t E)) (sv-inr (sv-pair (sv-var 0) (sv-var 1))) ≡ just (sv-op s a) → s ∈ ops
   lent-sum-op ds alg (_ , _ , (_ , _ , _ , _ , c) , _) q = nf-op ds alg c q
+
+  -- ★★ (D798) the lent counter's: its cons layer's normal form (`MonoidInversion.NatAlg.consS`)
+  lent-nat-op : ∀ {Γ} (ds : Defs Γ) {E} {pa : SrcPath} {p : lentOn ≡ true}
+                (alg : Tm Γ (LF∙ NAT (μt NAT) ⊗t E) (LF∙ NAT (Bt int)) (Bt int))
+              → CIn (blockᴵ (kbfold {at = pa} ds NAT p alg))
+              → ∀ {s a} → normal ds alg (envOf (LF∙ NAT (μt NAT) ⊗t E)) (sv-inr (sv-var 1)) ≡ just (sv-op s a) → s ∈ ops
+  lent-nat-op ds alg (_ , _ , (_ , _ , _ , _ , c) , _) q = nf-opAt ds alg c (ok-inr ok-var) q

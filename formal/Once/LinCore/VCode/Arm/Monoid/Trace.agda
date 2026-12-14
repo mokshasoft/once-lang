@@ -112,7 +112,7 @@ module T {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ
 
   -- the operand's making: the head's load, fused into the op after it, reads the cell's word; or nothing
   gen-tr : ∀ g w kW s as rs k frm bl st (e : Env) m {i h} → GenIn g w kW e → e (w + 5) ≡ just (cellPtr i)
-         → LocState.heapMem (Mem.loc m) (cellLoc i consHead) ≡ just h → LocState.halted (Mem.loc m) ≡ false
+         → HeadAt g (LocState.heapMem (Mem.loc m)) i h → LocState.halted (Mem.loc m) ≡ false
          → Tr (genSteps g) (vstate frm bl (genRound w g (vop s as rs ⨾ k)) e m st)
   gen-tr g-head w kW s as rs k frm bl st e m {i} gi ecl hh hm = tr-1 (λ _ {_} ex → load-ok e m (w + 5) i consHead ecl hh ex)
   gen-tr (g-lit _) w kW s as rs k frm bl st e m gi ecl hh hm = tr-0
@@ -127,7 +127,7 @@ module T {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ
     -- the round to its branch: the operand made, the op, the move, the link's load
     round-tr : ∀ frm bl st (e : Env) m {i h a} → IntW a → IntW (gen h) → GenIn g wE kW e
              → e a₁ ≡ just a → e cl₁ ≡ just (cellPtr i)
-             → LocState.heapMem (Mem.loc m) (cellLoc i consHead) ≡ just h
+             → HeadAt g (LocState.heapMem (Mem.loc m)) i h
              → LocState.halted (Mem.loc m) ≡ false → AllocState.frame-slots (Mem.alloc m) ≡ fsF
              → Tr roundN (vstate frm bl consBody e m st)
     round-tr frm bl st e m {i} {h} {a} ia ih gi ea ecl hh hm al =
@@ -155,7 +155,7 @@ module T {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ
       -- ★ THE LOOP'S TRACE: a round, the branch, the next round (its count `loop`'s, `loopN`)
       loop-tr : ∀ hs is {i h a f} (e : Env) m → IntW a → IntW (gen h) → All IntW (map gen hs) → GenIn g wE kW e
               → e a₁ ≡ just a → e cl₁ ≡ just (cellPtr i) → e f₁ ≡ just f
-              → LSeg (LocState.heapMem (Mem.loc m)) (cellPtr i) (h ∷ hs) (i ∷ is)
+              → LSegG g (LocState.heapMem (Mem.loc m)) (cellPtr i) (h ∷ hs) (i ∷ is)
               → LocState.halted (Mem.loc m) ≡ false → AllocState.frame-slots (Mem.alloc m) ≡ fsF
               → Tr (loopN hs) (vstate frm bl consBody e m st)
       loop-tr [] [] {i} {h} {a} {f} e m ia ih [] gi ea ecl ef (_ , hh , n , hn , refl) hm al =
@@ -174,7 +174,7 @@ module T {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ
                        (trans (set-miss (set e₄ a₁ a′) cl₁ (cellPtr i′) a₁ (ne (λ ()))) (set-hit e₄ a₁ a′)))
                     (trans (set-miss (set (set e₄ a₁ a′) cl₁ (cellPtr i′)) f₁ f cl₁ (ne (λ ()))) (set-hit (set e₄ a₁ a′) cl₁ (cellPtr i′)))
                     (set-hit (set (set e₄ a₁ a′) cl₁ (cellPtr i′)) f₁ f)
-                    (lseg-stable (Kept.k-heap K₄) (h′ ∷ hs′) (i′ ∷ is′) (refl , rest′))
+                    (lsegG-stable g (Kept.k-heap K₄) (h′ ∷ hs′) (i′ ∷ is′) (refl , rest′))
                     (Kept.k-hlt K₄) (trans (cong AllocState.frame-slots (Kept.k-al K₄)) al)))
         where
           R  = round frm bl st e m {i} {h} {a} {f} {n} ia ih gi ea ecl ef hh hn hm al
@@ -208,7 +208,7 @@ module T {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ
 
       -- ★ the head's branch, then the loop and the end block (the chain free, the jump), or the nil
       toNil-tr : ∀ hs is (e : Env) m {x z} (ez : e a₀ ≡ just z) (ex : e cl₀ ≡ just x) (iz : IntW z) (ihs : All IntW (map gen hs)) (gi : GenIn g wE kW e)
-               (sg : LSeg (LocState.heapMem (Mem.loc m)) x hs is) (C : Cells wC (Mem.alloc m) is)
+               (sg : LSegG g (LocState.heapMem (Mem.loc m)) x hs is) (C : Cells wC (Mem.alloc m) is)
                (hm : LocState.halted (Mem.loc m) ≡ false) (al : AllocState.frame-slots (Mem.alloc m) ≡ fsF)
                → Tr (proj₁ (toNil hs is e m ez ex iz ihs gi sg C hm al)) (vstate frm bl headBody e m st)
       toNil-tr [] [] e m {x} {z} ez ex iz [] gi refl C hm al = tr-1 (λ _ → tt)

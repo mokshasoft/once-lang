@@ -107,6 +107,40 @@ module L {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ
   lseg-stable e []       (_ ∷ _)  ()
   lseg-stable e (_ ∷ _)  []       ()
 
+  -- ★ (D798) WHAT THE OPERAND READS OF A CELL: its head (`g-head`), or nothing (a literal). The segment as
+  -- the loop reads it states that, and each cell's link: a list's segment is one for every operand
+  -- (`lseg-g`), and a counter's cells, which have no head, make one for a literal.
+  HeadAt : Gen → (HeapLocation → Maybe W) → Id → W → Set
+  HeadAt g-head    rd i h = rd (cellLoc i consHead) ≡ just h
+  HeadAt (g-lit _) rd i h = ⊤
+
+  head-at : ∀ g {rd i h} → rd (cellLoc i consHead) ≡ just h → HeadAt g rd i h
+  head-at g-head    hh = hh
+  head-at (g-lit _) hh = tt
+
+  head-stable : ∀ g {rd rd′ : HeapLocation → Maybe W} → (∀ l → rd′ l ≡ rd l) → ∀ {i h} → HeadAt g rd i h → HeadAt g rd′ i h
+  head-stable g-head    e hh = trans (e _) hh
+  head-stable (g-lit _) e hh = tt
+
+  LSegG : Gen → (HeapLocation → Maybe W) → W → List W → List Id → Set
+  LSegG g rd x []       []       = x ≡ nilW
+  LSegG g rd x (h ∷ hs) (i ∷ is) = x ≡ cellPtr i × HeadAt g rd i h
+                                   × Σ W λ n → rd (cellLoc i cellLink) ≡ just n × LSegG g rd n hs is
+  LSegG g rd x []       (_ ∷ _)  = ⊥
+  LSegG g rd x (_ ∷ _)  []       = ⊥
+
+  lseg-g : ∀ g {rd x} hs is → LSeg rd x hs is → LSegG g rd x hs is
+  lseg-g g []       []       s = s
+  lseg-g g (h ∷ hs) (i ∷ is) (px , hh , n , hn , s) = px , head-at g hh , n , hn , lseg-g g hs is s
+  lseg-g g []       (_ ∷ _)  ()
+  lseg-g g (_ ∷ _)  []       ()
+
+  lsegG-stable : ∀ g {rd rd′ : HeapLocation → Maybe W} → (∀ l → rd′ l ≡ rd l) → ∀ {x} hs is → LSegG g rd x hs is → LSegG g rd′ x hs is
+  lsegG-stable g e []       []       s = s
+  lsegG-stable g e (h ∷ hs) (i ∷ is) (px , hh , n , hn , s) = px , head-stable g e hh , n , trans (e _) hn , lsegG-stable g e hs is s
+  lsegG-stable g e []       (_ ∷ _)  ()
+  lsegG-stable g e (_ ∷ _)  []       ()
+
   ----------------------------------------------------------------------
   -- 2. ONE STEP PER INSTRUCTION, its state explicit
   ----------------------------------------------------------------------
@@ -245,7 +279,7 @@ module L {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ
       old  : ∀ n → ¬ n ≡ w + 7 → e′ n ≡ e n
 
   gen-make : ∀ g w kW k frm bl st (e : Env) m {i h} → GenIn g w kW e → e (w + 5) ≡ just (cellPtr i)
-           → LocState.heapMem (Mem.loc m) (cellLoc i consHead) ≡ just h → LocState.halted (Mem.loc m) ≡ false
+           → HeadAt g (LocState.heapMem (Mem.loc m)) i h → LocState.halted (Mem.loc m) ≡ false
            → GenMade g w kW k frm bl st e m h
   gen-make g-head w kW k frm bl st e m {i} {h} gi ecl hh hm = record
     { e′ = set e (w + 7) h ; m′ = ldM m (cellPtr i) h ; runs = ld-step frm bl k st (w + 7) (w + 5) consHead i e m ecl hh hm
@@ -328,7 +362,7 @@ module L {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ
     -- the operand's run is a variable: the round after it reads its record only
     round-from : ∀ frm bl st (e : Env) m {i h a f n} → GenMade g wE kW c₁ frm bl st e m h → IntW a → IntW (gen h) → GenIn g wE kW e
            → e a₁ ≡ just a → e cl₁ ≡ just (cellPtr i) → e f₁ ≡ just f
-           → LocState.heapMem (Mem.loc m) (cellLoc i consHead) ≡ just h → LocState.heapMem (Mem.loc m) (cellLoc i cellLink) ≡ just n
+           → HeadAt g (LocState.heapMem (Mem.loc m)) i h → LocState.heapMem (Mem.loc m) (cellLoc i cellLink) ≡ just n
            → LocState.halted (Mem.loc m) ≡ false → AllocState.frame-slots (Mem.alloc m) ≡ fsF
            → Round frm bl st e m i h a f n
     round-from frm bl st e m {i} {h} {a} {f} {n} M ia ih gi ea ecl ef hh hn hm al = record
@@ -372,7 +406,7 @@ module L {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ
 
     round : ∀ frm bl st (e : Env) m {i h a f n} → IntW a → IntW (gen h) → GenIn g wE kW e
            → e a₁ ≡ just a → e cl₁ ≡ just (cellPtr i) → e f₁ ≡ just f
-           → LocState.heapMem (Mem.loc m) (cellLoc i consHead) ≡ just h → LocState.heapMem (Mem.loc m) (cellLoc i cellLink) ≡ just n
+           → HeadAt g (LocState.heapMem (Mem.loc m)) i h → LocState.heapMem (Mem.loc m) (cellLoc i cellLink) ≡ just n
            → LocState.halted (Mem.loc m) ≡ false → AllocState.frame-slots (Mem.alloc m) ≡ fsF
            → Round frm bl st e m i h a f n
     round frm bl st e m {i} {h} {a} {f} {n} ia ih gi ea ecl ef hh hn hm al =
@@ -389,7 +423,7 @@ module L {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ
       -- ★ THE LOOP: from a cell of the segment to the end block, the accumulator the op over the heads' operands
       loop : ∀ hs is {i h a f} (e : Env) m → IntW a → IntW (gen h) → Data.List.Relation.Unary.All.All IntW (map gen hs) → GenIn g wE kW e
            → e a₁ ≡ just a → e cl₁ ≡ just (cellPtr i) → e f₁ ≡ just f
-           → LSeg (LocState.heapMem (Mem.loc m)) (cellPtr i) (h ∷ hs) (i ∷ is)
+           → LSegG g (LocState.heapMem (Mem.loc m)) (cellPtr i) (h ∷ hs) (i ∷ is)
            → LocState.halted (Mem.loc m) ≡ false → AllocState.frame-slots (Mem.alloc m) ≡ fsF
            → Out e m hs is i h a f
       -- the link is nil: the end block, the accumulator, the first cell, this the last
@@ -436,7 +470,7 @@ module L {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ
                    (trans (set-miss (set e₄ a₁ a′) cl₁ (cellPtr i′) a₁ (ne (λ ()))) (set-hit e₄ a₁ a′)))
                 (trans (set-miss (set (set e₄ a₁ a′) cl₁ (cellPtr i′)) f₁ f cl₁ (ne (λ ()))) (set-hit (set e₄ a₁ a′) cl₁ (cellPtr i′)))
                 (set-hit (set (set e₄ a₁ a′) cl₁ (cellPtr i′)) f₁ f)
-                (lseg-stable (Kept.k-heap K₄) (h′ ∷ hs′) (i′ ∷ is′) (refl , rest′))
+                (lsegG-stable g (Kept.k-heap K₄) (h′ ∷ hs′) (i′ ∷ is′) (refl , rest′))
                 (Kept.k-hlt K₄) (trans (cong AllocState.frame-slots (Kept.k-al K₄)) al)
 
   ----------------------------------------------------------------------
@@ -457,9 +491,9 @@ module L {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ
   lastI i (j ∷ js) = lastI j js
 
   -- the segment's links are the chain's
-  lseg-lnk : ∀ {rd} i h hs is → LSeg rd (cellPtr i) (h ∷ hs) (i ∷ is) → Lnk rd (serial i) (serials is) (serial (lastI i is))
-  lseg-lnk i h []         []         (_ , _ , _ , _ , _)               = refl
-  lseg-lnk i h (h′ ∷ hs)  (i′ ∷ is)  (_ , _ , n , hn , (refl , rest)) = hn , lseg-lnk i′ h′ hs is (refl , rest)
+  lseg-lnk : ∀ g {rd} i h hs is → LSegG g rd (cellPtr i) (h ∷ hs) (i ∷ is) → Lnk rd (serial i) (serials is) (serial (lastI i is))
+  lseg-lnk g i h []         []         (_ , _ , _ , _ , _)               = refl
+  lseg-lnk g i h (h′ ∷ hs)  (i′ ∷ is)  (_ , _ , n , hn , (refl , rest)) = hn , lseg-lnk g i′ h′ hs is (refl , rest)
 
   -- ★ the chain free's step
   freec-step : ∀ frm bl c st f l k (e : Env) m {x y} → e f ≡ just x → e l ≡ just y → LocState.halted (Mem.loc m) ≡ false
@@ -519,11 +553,11 @@ module L {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ
   jmp-step frm bl st l as e m eb eg h = trans (step-run refl h) (jump-eq (vstate frm bl (jmp l as) e m st) l as eb eg)
 
   -- ★ the chain free of a segment (`vfreec f l wC`), one step, whatever code follows: its cells freed
-  freeRun : ∀ frm bl st (wC f l : ℕ) (k : VCode ℕ) (e : Env) m i hs is h → e f ≡ just (cellPtr i) → e l ≡ just (cellPtr (lastI i is))
-          → LSeg (LocState.heapMem (Mem.loc m)) (cellPtr i) (h ∷ hs) (i ∷ is) → Cells wC (Mem.alloc m) (i ∷ is)
+  freeRun : ∀ g frm bl st (wC f l : ℕ) (k : VCode ℕ) (e : Env) m i hs is h → e f ≡ just (cellPtr i) → e l ≡ just (cellPtr (lastI i is))
+          → LSegG g (LocState.heapMem (Mem.loc m)) (cellPtr i) (h ∷ hs) (i ∷ is) → Cells wC (Mem.alloc m) (i ∷ is)
           → LocState.halted (Mem.loc m) ≡ false
           → Σ Mem λ m′ → stepS P (vstate frm bl (vfreec f l wC ⨾ k) e m st) ≡ vstate frm bl k e m′ st × Freed m m′ (i ∷ is)
-  freeRun frm bl st wC f l k e m i hs is h ef el sg C hm =
+  freeRun g frm bl st wC f l k e m i hs is h ef el sg C hm =
     m₁
     , trans (freec-step frm bl k st f l wC e m ef el hm) (cong (λ q → vstate frm bl k e q st) cr)
     , record { f-miss = λ hl nes → freeAll-miss (b ∷ serials is) s′ (Mem.alloc m) hl nes
@@ -540,7 +574,7 @@ module L {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ
       FA = freeAll (b ∷ serials is) s′ (Mem.alloc m)
       m₁ = mem (proj₁ FA) (proj₂ FA)
       cr : run (instr-free-chain wC) (withI (cellPtr (lastI i is)) (withO (cellPtr i) m)) ≡ m₁
-      cr = chain-run wC m b (serials is) t (lseg-lnk i h hs is sg) (Cells.c-live C) (Cells.c-pos C) (Cells.c-uniq C) (Cells.c-below C)
+      cr = chain-run wC m b (serials is) t (lseg-lnk g i h hs is sg) (Cells.c-live C) (Cells.c-pos C) (Cells.c-uniq C) (Cells.c-below C)
       HL = freeAll-loc (b ∷ serials is) s′ (Mem.alloc m)
       AL = freeAll-al (b ∷ serials is) s′ (Mem.alloc m)
 
@@ -548,12 +582,12 @@ module L {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ
   module End (frm : ℕ) (bl : List (VBlock ℕ)) (st : List (Machine.Susp {FS} {ℕ} Data.Nat._≟_ ldConst fr))
              (wC a₃ f₃ l₃ a₂ nilL : ℕ) (nb : VCode ℕ) (bn : blockAt bl nilL ≡ just (vblock (a₂ ∷ []) nb)) where
 
-    endRun : ∀ (e : Env) m {acc} i hs is h → e a₃ ≡ just acc → e f₃ ≡ just (cellPtr i) → e l₃ ≡ just (cellPtr (lastI i is))
-           → LSeg (LocState.heapMem (Mem.loc m)) (cellPtr i) (h ∷ hs) (i ∷ is) → Cells wC (Mem.alloc m) (i ∷ is)
+    endRun : ∀ g (e : Env) m {acc} i hs is h → e a₃ ≡ just acc → e f₃ ≡ just (cellPtr i) → e l₃ ≡ just (cellPtr (lastI i is))
+           → LSegG g (LocState.heapMem (Mem.loc m)) (cellPtr i) (h ∷ hs) (i ∷ is) → Cells wC (Mem.alloc m) (i ∷ is)
            → LocState.halted (Mem.loc m) ≡ false
            → Σ Mem λ m′ → stepsS P 2 (vstate frm bl (vfreec f₃ l₃ wC ⨾ jmp nilL (a₃ ∷ [])) e m st) ≡ vstate frm bl nb (set e a₂ acc) m′ st
                × Freed m m′ (i ∷ is)
-    endRun e m {acc} i hs is h ea ef el sg C hm =
+    endRun g e m {acc} i hs is h ea ef el sg C hm =
       proj₁ FR
       , step+ 1 (vstate frm bl (vfreec f₃ l₃ wC ⨾ jmp nilL (a₃ ∷ [])) e m st) (vstate frm bl (jmp nilL (a₃ ∷ [])) e (proj₁ FR) st)
           (proj₁ (proj₂ FR))
@@ -563,7 +597,7 @@ module L {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ
              refl)
       , proj₂ (proj₂ FR)
       where
-        FR = freeRun frm bl st wC f₃ l₃ (jmp nilL (a₃ ∷ [])) e m i hs is h ef el sg C hm
+        FR = freeRun g frm bl st wC f₃ l₃ (jmp nilL (a₃ ∷ [])) e m i hs is h ef el sg C hm
 
   -- nothing freed: kept
   freed-nil : ∀ {m₀ m₁} → Kept m₀ m₁ → Freed m₀ m₁ []

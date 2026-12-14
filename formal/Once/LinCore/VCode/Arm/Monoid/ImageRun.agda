@@ -33,8 +33,8 @@ module Once.LinCore.VCode.Arm.Monoid.ImageRun
 open import Once.LinCore.Core.Syntax fmt
 open import Once.SourcePath using (SrcPath)
 open import Once.LinCore.CoreOpt.Normalise fmt using (sv-lit; sv-op; envOf)
-open import Once.LinCore.CoreOpt.Recognise.Entry using (Gen)
-open import Once.LinCore.CoreOpt.Recognise.MonoidInversion fmt using (LIST; GenAt; at-head; at-lit; opArg; MonoidAlg; module MonoidAlg)
+open import Once.LinCore.CoreOpt.Recognise.Entry using (Gen; g-lit)
+open import Once.LinCore.CoreOpt.Recognise.MonoidInversion fmt using (LIST; NAT; GenAt; at-head; at-lit; opArg; MonoidAlg; module MonoidAlg; NatAlg; module NatAlg)
 open import Once.LinCore.CoreOpt.NormaliseSound fmt ans bw using (Asg; Mt; m-unit; m-pair; m-inl; m-inr; m-var; m-lit; Out; normal-sound; nio-++)
 open import Once.LinCore.Core.Values fmt bw using (MV; mone; mpair; minl; minr; mbase; mmu; Trace)
 open import Once.LinCore.Events.Semantics fmt ans bw using (Run; gives; go-on; fm-gives; er; ios; ios-late; late;
@@ -50,6 +50,11 @@ open import Once.LinCore.Events.Spends fmt ans bw using (rounds)
 elems : ∀ {b} → MV (μt (LIST b)) → List ⟦ b ⟧b
 elems (mmu i (minl x))                      = []
 elems (mmu i (minr (mpair (mbase h) tl)))   = h ∷ elems tl
+
+-- ★ (D798) a counter as the list of its operands: the literal `k` once per successor
+nels : ℤ → MV (μt NAT) → List ⟦ int ⟧b
+nels k (mmu i (minl mone)) = []
+nels k (mmu i (minr t))    = lit {int} k ∷ nels k t
 
 -- an element's operand: itself, or the literal
 genV : ∀ {g b} → GenAt g b → ⟦ b ⟧b → ⟦ int ⟧b
@@ -94,23 +99,24 @@ private
   nilR : ∀ {σ b g s hf c} {w : MV (Bt int)} → Mt σ (sv-lit {int} c) (Bt int) w → FoldR {b} g s hf c [] (er w)
   nilR m-lit = f-nil
 
--- the fold's run on a list, its value, nothing shown, plain
-record FOut {Γ} (ds : Defs Γ) {E b} (at : SrcPath) (alg : Tm Γ E (LF∙ (LIST b) (Bt int)) (Bt int)) (g : Gen) (s : Sig) (hf : Bool) (c : ℤ)
-            (e : MV E) (v : MV (μt (LIST b))) (n : ℕ) : Set where
+-- the fold's run on a value of the layer `F`, its value `FoldR`'s over the elements `xs`, nothing shown,
+-- plain (D798: a list's elements are its heads, a counter's its operands)
+record FOut {Γ} (ds : Defs Γ) {E F} (at : SrcPath) (alg : Tm Γ E (LF∙ F (Bt int)) (Bt int)) (g : Gen) (s : Sig) (hf : Bool) (c : ℤ)
+            {b} (xs : List ⟦ b ⟧b) (e : MV E) (v : MV (μt F)) (n : ℕ) : Set where
   constructor fout
   field
     {w}  : MV (Bt int)
     {n′} : ℕ
     {t}  : Trace
-    run  : Run ds (lcata (LIST b) {at = at} owns alg) e v n (gives w n′) t
-    fr   : FoldR g s hf c (elems v) (er w)
+    run  : Run ds (lcata F {at = at} owns alg) e v n (gives w n′) t
+    fr   : FoldR g s hf c xs (er w)
     nio  : ios t ≡ []
     pl   : Plain run
     r0   : rounds run ≡ 0     -- ★ D704: it enters no loop
 
 -- ★ the recognised fold runs on any list
 foldRun : ∀ {Γ} {ds : Defs Γ} {E b} {at} {alg : Tm Γ E (LF∙ (LIST b) (Bt int)) (Bt int)} {c g s hf}
-       → MonoidAlg ds alg c g s hf → (e : MV E) (v : MV (μt (LIST b))) (n : ℕ) → FOut ds at alg g s hf c e v n
+       → MonoidAlg ds alg c g s hf → (e : MV E) (v : MV (μt (LIST b))) (n : ℕ) → FOut ds at alg g s hf c {b} (elems v) e v n
 foldRun {ds = ds} {alg = alg} sa e (mmu i (minl mone)) n =
   let o = normal-sound {σ = σT} {ds = ds} alg {e = e} {v = minl mone} n (MonoidAlg.nilS sa) (env-mt (λ _ _ → tt) e) (m-inl m-unit)
   in fout (r-cata late (m-inl (fm-gives m-one)) (go-on (Out.run o))) (nilR (Out.mt o))
@@ -123,3 +129,19 @@ foldRun {ds = ds} {at = a₀} {alg = alg} sa e (mmu i (minr (mpair (mbase h) tl)
           (f-cons (FOut.fr r) (Out.mt o))
           (trans (ios-late (FOut.t r ++ Out.t o) i (gives (Out.w o) (Out.n′ o))) (nio-++ (FOut.t r) (Out.t o) (FOut.nio r) (Out.nio o)))
           ((_ , refl) , ((tt , FOut.pl r) , Out.pl o)) (cong₂ _+_ (FOut.r0 r) (Out.r0 o))
+
+-- ★ (D798) the counter's op-form fold runs on any counter, its value the fold over the counter's operands
+foldNatRun : ∀ {Γ} {ds : Defs Γ} {E} {at} {alg : Tm Γ E (LF∙ NAT (Bt int)) (Bt int)} {c k s hf}
+           → NatAlg ds alg c k s hf → (e : MV E) (v : MV (μt NAT)) (n : ℕ) → FOut ds at alg (g-lit k) s hf c {int} (nels k v) e v n
+foldNatRun {ds = ds} {alg = alg} na e (mmu i (minl mone)) n =
+  let o = normal-sound {σ = σT} {ds = ds} alg {e = e} {v = minl mone} n (NatAlg.nilS na) (env-mt (λ _ _ → tt) e) (m-inl m-unit)
+  in fout (r-cata late (m-inl (fm-gives m-one)) (go-on (Out.run o))) (nilR (Out.mt o))
+          (trans (ios-late (Out.t o) i (gives (Out.w o) (Out.n′ o))) (Out.nio o)) ((_ , refl) , (tt , Out.pl o)) (Out.r0 o)
+foldNatRun {ds = ds} {at = a₀} {alg = alg} {k = k} na e (mmu i (minr tl)) n =
+  let r = foldNatRun {at = a₀} na e tl n
+      o = normal-sound {σ = σL (lit {int} k) (er (FOut.w r))} {ds = ds} alg {e = e} {v = minr (FOut.w r)} (FOut.n′ r) (NatAlg.consS na) (env-mt (λ _ _ → tt) e)
+                (m-inr (m-var refl))
+  in fout (r-cata late (m-inr (fm-gives (m-id (FOut.run r)))) (go-on (Out.run o)))
+          (f-cons (FOut.fr r) (Out.mt o))
+          (trans (ios-late (FOut.t r ++ Out.t o) i (gives (Out.w o) (Out.n′ o))) (nio-++ (FOut.t r) (Out.t o) (FOut.nio r) (Out.nio o)))
+          ((_ , refl) , (FOut.pl r , Out.pl o)) (cong₂ _+_ (FOut.r0 r) (Out.r0 o))
