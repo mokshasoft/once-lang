@@ -37,7 +37,7 @@ open import Data.Nat using (ℕ; zero; suc; _+_; _≤_)
 open import Once.CCC.Machine.SMCore
   using (AbstractInstr; AbstractTrace; instr-ctrl; instr-alloc-heap; instr-free-heap; instr-free-chain; free-link; instr-load-tag-lit
         ; load-rec; store-rec; load-at; store-at; mov-to-input; mov-to-output
-        ; c-label; c-jmp; c-branch-tag-zero; c-start; c-call-fn; c-entry; c-ret)
+        ; c-label; c-jmp; c-branch-tag-zero; c-start; c-call-fn; c-entry; c-ret; instr-load; s-word; p-rec; Input1)
 open import Once.CCC.Label using (LabelId; mkLabelId; module LabelId; e-fn)
 open import Data.Bool using (Bool; true; false)
 open import Data.String using () renaming (_++_ to _++ˢ_)
@@ -107,7 +107,7 @@ module _ (C : Classes) where
   -- so no save and restore through the record's scratch words)
   alloc-code : ℕ → ℕ → AbstractTrace
   alloc-code site k =
-      load-rec h ∷ mov-to-input                              -- Input1 := the head
+      instr-load (s-word (p-rec h)) Input1                   -- Input1 := the head
     ∷ instr-ctrl (c-branch-tag-zero (lb-bump site))          -- the sentinel: the list is empty
     ∷ load-at 0 ∷ store-rec h                                -- head := the block's link
     ∷ mov-to-output                                          -- Output := the block

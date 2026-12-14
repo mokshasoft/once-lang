@@ -105,7 +105,7 @@ du_fileOf'7515''8322'_62 ::
   AgdaAny
 du_fileOf'7515''8322'_62 v0 v1 v2 v3 v4 v5 v6 v7 v8
   = coe
-      MAlonzo.Code.Once.LinCore.Compile.ImageAndFile.d_fileAt'7515'_144
+      MAlonzo.Code.Once.LinCore.Compile.ImageAndFile.d_fileAt'7515'_146
       (coe v4) (coe v0) (coe v1) (coe v2) (coe v3) (coe v5) (coe v6)
       (coe v7) (coe v8)
       (coe
@@ -148,7 +148,7 @@ du_fileOf'7515''8321'_88 v0 v1 v2 v3 v4 v5 v6 v7 v8
       du_fileOf'7515''8322'_62 (coe v0) (coe v1) (coe v2) (coe v3)
       (coe v4) (coe v6) (coe v7) (coe v8)
       (coe
-         MAlonzo.Code.Once.LinCore.Compile.ImageAndFile.d_imageAtV_114
+         MAlonzo.Code.Once.LinCore.Compile.ImageAndFile.d_imageAtV_116
          (coe v4)
          (coe MAlonzo.Code.Once.Target.Backend.d_reg'45'ops_38 (coe v1))
          (coe v5) (coe v6) (coe v7) (coe v8))
@@ -230,7 +230,7 @@ d_reportMain_170 v0 v1 v2
                -> coe
                     MAlonzo.Code.Data.Sum.Base.C_inj'8322'_42
                     (coe
-                       MAlonzo.Code.Once.LinCore.Compile.ImageAndFile.d_reportAtV_106
+                       MAlonzo.Code.Once.LinCore.Compile.ImageAndFile.d_reportAtV_108
                        (coe MAlonzo.Code.Once.Target.Arch.d_arch'45'numerics_62 (coe v0))
                        (coe
                           MAlonzo.Code.Once.LinCore.Bridge.Program.Build.du_srcOrder_1626
@@ -377,7 +377,7 @@ du_fileOf'7515''7512''8322'_312 ::
   AgdaAny
 du_fileOf'7515''7512''8322'_312 v0 v1 v2 v3 v4 v5 v6 v7
   = coe
-      MAlonzo.Code.Once.LinCore.Compile.ImageAndFile.d_fileAt'7515''7512'_166
+      MAlonzo.Code.Once.LinCore.Compile.ImageAndFile.d_fileAt'7515''7512'_168
       (coe v3) (coe v0) (coe v1) (coe v2) (coe v6) (coe v4) (coe v5)
       (coe v7)
       (coe
@@ -410,7 +410,7 @@ du_fileOf'7515''7512''8321'_318 v0 v1 v2 v3 v4 v5 v6 v7
       du_fileOf'7515''7512''8322'_312 (coe v0) (coe v1) (coe v2) (coe v3)
       (coe v5) (coe v6) (coe v7)
       (coe
-         MAlonzo.Code.Once.LinCore.Compile.ImageAndFile.d_imageAtV_114
+         MAlonzo.Code.Once.LinCore.Compile.ImageAndFile.d_imageAtV_116
          (coe v3)
          (coe MAlonzo.Code.Once.Target.Backend.d_reg'45'ops_38 (coe v0))
          (coe v4) (coe v7) (coe v5) (coe v6))
@@ -959,7 +959,7 @@ d_settingImage_606 v0 v1 v2 v3 v4 v5 v6
         -> case coe v7 of
              C_vcode_502 v10
                -> coe
-                    MAlonzo.Code.Once.LinCore.Compile.ImageAndFile.d_imageAtV_114
+                    MAlonzo.Code.Once.LinCore.Compile.ImageAndFile.d_imageAtV_116
                     (coe v1) (coe v2) (coe v3)
                     (coe
                        MAlonzo.Code.Once.LinCore.Bridge.Program.Build.du_srcOrder_1626
@@ -983,7 +983,7 @@ d_settingCellCopies_628 v0 v1 v2 v3 v4
         -> case coe v5 of
              C_vcode_502 v8
                -> coe
-                    MAlonzo.Code.Once.LinCore.Compile.ImageAndFile.d_cellCopiesV_240
+                    MAlonzo.Code.Once.LinCore.Compile.ImageAndFile.d_cellCopiesV_242
                     (coe v1)
                     (coe
                        MAlonzo.Code.Once.LinCore.Bridge.Program.Build.du_srcOrder_1626
