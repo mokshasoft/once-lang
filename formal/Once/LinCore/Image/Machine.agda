@@ -46,6 +46,7 @@ module Once.LinCore.Image.Machine
   where
 
 open import Once.LinCore.Core.Syntax fmt
+open import Once.LinCore.Core.BoolSwap fmt using (SwapV; sw; nsw; swapV; bswap)
 open import Once.LinCore.Core.FlatTypes using (Base)
 open import Once.IR.Semantics.Trace using (T; call)
 open Sg using (dom; cod)
@@ -245,7 +246,7 @@ mutual
  compᴵ ds lid k            = k
  compᴵ ds (f ∘l g) k       = compᴵ ds g (compᴵ ds f k)
  compᴵ ds (f ⊗l g) k       = unpair ⨾ compᴵ ds f (rightᴵ ds g (isLid? g) (pair ⨾ k))
- compᴵ ds (lcase f g) k    = case (compᴵ ds f k) (compᴵ ds g k)
+ compᴵ ds (lcase f g) k    = caseᴵ ds f g k (swapV f g)
  compᴵ ds (lcata F {at = a} owns alg) k  = call (kfold {at = a} ds F alg) ⨾ k
  compᴵ ds (lcata F {at = a} (borrows p) alg) k = call (kbfold {at = a} ds F p alg) ⨾ k
  compᴵ ds (liter f φ) k    = iloop (compᴵ ds f end) ⨾ k
@@ -284,6 +285,13 @@ mutual
  compᴵ ds levω k           = oncify ⨾ icall ⨾ k
  compᴵ ds lunf k           = prim ds lunf ⨾ k
  compᴵ ds lout k           = iobs ds ⨾ k
+
+ -- (plan 0.159 bool L1 PROTOTYPE) a case: the braiding of `Bool` one step (`Core.BoolSwap`), else its
+ -- continuation in each arm
+ caseᴵ : ∀ {Γ} (ds : Defs Γ) {E A B C} (f : Tm Γ E A C) (g : Tm Γ E B C) → ∀ {Es S T}
+       → Codeᴵ (E ∷ Es ∣ C ∷ S) T → SwapV f g → Codeᴵ (E ∷ Es ∣ (A ⊕t B) ∷ S) T
+ caseᴵ ds _ _ k sw  = prim ds bswap ⨾ k
+ caseᴵ ds f g k nsw = case (compᴵ ds f k) (compᴵ ds g k)
 
  -- the right factor of a `⊗l`, on the second element: under two swaps, or (the identity) nothing
  rightᴵ : ∀ {Γ} (ds : Defs Γ) {E B B′} (g : Tm Γ E B B′) → Maybe (IsLid g) → ∀ {Es A S T}

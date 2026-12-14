@@ -49,6 +49,7 @@ kindI (vlit d v)     = k-pure
 kindI (vtag d t)     = k-pure
 kindI (vcode d ℓ)    = k-pure
 kindI (vnz d s)      = k-pure
+kindI (vz d s)       = k-pure
 kindI (vaddr d p k)  = k-pure
 kindI (vld d p k)    = k-load
 {-# CATCHALL #-}

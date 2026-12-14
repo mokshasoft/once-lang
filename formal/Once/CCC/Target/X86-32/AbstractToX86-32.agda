@@ -36,7 +36,7 @@ open import Once.Target.Symbol using (once-symbol-path)
 
 -- Import x86-32 syntax
 open import Once.CCC.Target.X86-32.Syntax
-  using (Operand; base; base+disp; abs-sym; reg; mem; imm; mov; lea; add; sub; sbb; cmp; push; pop; call; call-sym; ret; je; jbe-fwd; local-1; jbe-fwd2; local-2; label; call-l; mov-code; jmp-l; ud2; test; jne; jcc; Cc; cc-e; cc-ne; cc-l; cc-ge; cc-g; cc-le; Program; slot-size; slots)
+  using (Operand; base; base+disp; abs-sym; reg; mem; imm; mov; lea; add; sub; sbb; imul; cmp; push; pop; call; call-sym; ret; je; jbe-fwd; local-1; jbe-fwd2; local-2; label; call-l; mov-code; jmp-l; ud2; test; jne; jcc; Cc; cc-e; cc-ne; cc-l; cc-ge; cc-g; cc-le; Program; slot-size; slots)
 open import Once.CCC.Label using (once; callee; e-fn)
 open import Once.Target.X86-32.PhysReg using (Reg; eax; ecx; edx; esp; esi; ebp; ebx; edi; gp-order)
 import Once.Target.GpOrder
@@ -58,7 +58,7 @@ module IntW = OnceWord.Width 32
 -- Import AbstractInstr from SMCore
 open import Once.Arith.CmpOp using (CmpOp; c-lt; c-le; c-gt; c-ge; c-eq; c-ne)
 open import Once.CCC.Machine.SMCore
-  using (start-stack-words; module Room; AbstractInstr; AbstractTrace; AbstractReg; Input1; Output; Gp; Place; p-slot; p-at; p-rec; Src; s-reg; s-word; s-addr-slot; s-addr-at; s-tag; s-const; s-code; instr-load; instr-store; instr-alloc-heap; instr-call-closure; instr-sigop; instr-save-closure-reg; instr-reg-op; instr-free-heap; instr-free-chain; instr-room; instr-ctrl; out-nz; r-sigop; ROpnd; ro-reg; ro-at; ro-lit; c-label; c-jmp; c-branch-tag-zero; c-branch-reg; cd-tag; cd-cmp; c-ret; c-entry; c-call-fn; c-start; c-leave)
+  using (start-stack-words; module Room; AbstractInstr; AbstractTrace; AbstractReg; Input1; Output; Gp; Place; p-slot; p-at; p-rec; Src; s-reg; s-word; s-addr-slot; s-addr-at; s-tag; s-const; s-code; instr-load; instr-store; instr-alloc-heap; instr-call-closure; instr-sigop; instr-save-closure-reg; instr-reg-op; instr-free-heap; instr-free-chain; instr-room; instr-ctrl; out-nz; out-z; r-sigop; ROpnd; ro-reg; ro-at; ro-lit; c-label; c-jmp; c-branch-tag-zero; c-branch-reg; cd-tag; cd-cmp; c-ret; c-entry; c-call-fn; c-start; c-leave)
 open import Once.CCC.Machine.Locations using (Slot)
 
 ------------------------------------------------------------------------
@@ -361,6 +361,7 @@ compile-abstract instr-save-closure-reg =
 -- ebp = frame).
 -- plan 0.108: `out-nz`, branch-free (see the x86-64 lowering).
 compile-abstract (instr-reg-op out-nz)             = cmp (reg eax) (imm 1) ∷ sbb (reg eax) (reg eax) ∷ add (reg eax) (imm 1) ∷ []
+compile-abstract (instr-reg-op out-z)              = cmp (reg eax) (imm 1) ∷ sbb (reg eax) (reg eax) ∷ imul eax (reg eax) ∷ []
 -- D636: a register-operand SigOp: the two-address chain (`RegSigop`)
 compile-abstract (instr-reg-op (r-sigop si as d)) = rsigop-x86-32 si (Data.List.map ropnd-of as) (reg-for d)
 -- Plan 0.53 (mirror x86-64 M3/0.34): flat control. Input1 ptr = ecx (tag at

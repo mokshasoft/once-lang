@@ -61,6 +61,7 @@ renI σ (vtag d t)         = vtag (σ d) t
 renI σ (vcode d ℓ)        = vcode (σ d) ℓ
 renI σ (vop s as rs)      = vop s (map σ as) (map σ rs)
 renI σ (vnz d s)          = vnz (σ d) (σ s)
+renI σ (vz d s)           = vz (σ d) (σ s)
 renI σ (vcall f as rs)    = vcall f (map σ as) (map σ rs)
 renI σ (vcallc c w as rs) = vcallc (σ c) w (map σ as) (map σ rs)
 renI σ (vfreec f l k)     = vfreec (σ f) (σ l) k
@@ -147,6 +148,7 @@ pureT : VIns ℕ → Bool
 pureT (vlit d v)    = true
 pureT (vtag d t)    = true
 pureT (vnz d s)     = true
+pureT (vz d s)      = true
 pureT (vop s as rs) = Once.LinCore.VCode.Compile.Sink.pureE fmt (effect (Sig.info s))
 {-# CATCHALL #-}
 pureT i             = false
@@ -450,6 +452,7 @@ oneDef : VIns ℕ → Maybe ℕ
 oneDef (vop s as (r ∷ [])) = just r
 oneDef (vld d p k)         = just d
 oneDef (vnz d s)           = just d
+oneDef (vz d s)            = just d
 {-# CATCHALL #-}
 oneDef i                   = nothing
 

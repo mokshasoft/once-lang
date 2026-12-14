@@ -85,6 +85,7 @@ library
       MAlonzo.Code.Once.LinCore.CoreOpt.ExpMap
       MAlonzo.Code.Once.LinCore.CoreOpt.KnownTag
       MAlonzo.Code.Once.LinCore.CoreOpt.KnownSelect
+      MAlonzo.Code.Once.LinCore.Core.BoolSwap
       MAlonzo.Code.Once.LinCore.CoreOpt.Lifted
       MAlonzo.Code.Once.LinCore.CoreOpt.LentArm
       MAlonzo.Code.Once.LinCore.CoreOpt.LentPass

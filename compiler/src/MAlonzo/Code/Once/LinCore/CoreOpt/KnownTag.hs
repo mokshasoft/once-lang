@@ -666,7 +666,7 @@ du_caseK_1302 v0 v1 v2 v3 v4 v5 v6 v7
         -> coe du_foldTm_1266 (coe v1) (coe v2) (coe v4) (coe v5) (coe v8)
       MAlonzo.Code.Agda.Builtin.Maybe.C_nothing_18
         -> coe
-             MAlonzo.Code.Once.LinCore.CoreOpt.KnownSelect.du_selC_958 (coe v0)
+             MAlonzo.Code.Once.LinCore.CoreOpt.KnownSelect.du_selC_960 (coe v0)
              (coe v1) (coe v2) (coe v3) (coe v4) (coe v5) (coe v6)
              (coe
                 MAlonzo.Code.Once.LinCore.CoreOpt.KnownSelect.du_selV_868
@@ -872,16 +872,16 @@ d_ktE_1562 ::
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_Tm_818 ->
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_Tm_818 ->
   T_CompV_1438 ->
-  Maybe MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.T_Ev_2314 ->
+  Maybe MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.T_Ev_2320 ->
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_Tm_818
 d_ktE_1562 v0 v1 v2 v3 v4 v5 v6 v7 v8 v9
   = case coe v9 of
       MAlonzo.Code.Agda.Builtin.Maybe.C_just_16 v10
         -> coe
-             MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.du_betaE_2390
+             MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.du_betaE_2396
              (coe v3) (coe v4) (coe v5)
              (coe
-                MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.C_lv'45'id_2280)
+                MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.C_lv'45'id_2286)
              (coe v6) (coe v7) (coe v10)
       MAlonzo.Code.Agda.Builtin.Maybe.C_nothing_18
         -> coe
@@ -907,9 +907,9 @@ d_ktC_1592 v0 v1 v2 v3 v4 v5 v6 v7 v8
          MAlonzo.Code.Once.LinCore.CoreOpt.AccLoop.du_accAt_2754 (coe v0)
          (coe v1) (coe v2) (coe v3) (coe v4) (coe v5)
          (coe
-            MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.C_at'45'call_904)
+            MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.C_at'45'call_910)
          (coe
-            MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.C_lv'45'id_2280)
+            MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.C_lv'45'id_2286)
          (coe v6) (coe v7))
 -- Once.LinCore.CoreOpt.KnownTag._.At
 d_At_1601 a0 = ()

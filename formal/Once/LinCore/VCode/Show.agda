@@ -39,6 +39,7 @@ showI (vtag d t)         = nm d ++ " := tag " ++ show t
 showI (vcode d ℓ)        = nm d ++ " := code"
 showI (vop s as rs)      = nms rs ++ " := " ++ opName s ++ nms as
 showI (vnz d s)          = nm d ++ " := nz " ++ nm s
+showI (vz d s)           = nm d ++ " := z " ++ nm s
 showI (vcall f as rs)    = nms rs ++ " := call" ++ nms as
 showI (vcallc c w as rs) = nms rs ++ " := callc " ++ nm c ++ nms as
 showI (vfreec f l k)     = "freec " ++ nm f ++ " " ++ nm l ++ " " ++ show k

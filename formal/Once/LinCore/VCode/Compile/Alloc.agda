@@ -60,6 +60,7 @@ useI (vtag d t)         = []
 useI (vcode d ℓ)        = []
 useI (vop s as rs)      = as
 useI (vnz d s)          = s ∷ []
+useI (vz d s)           = s ∷ []
 useI (vcall f as rs)    = as
 useI (vcallc c w as rs) = c ∷ as
 
@@ -75,6 +76,7 @@ defI (vtag d t)         = d ∷ []
 defI (vcode d ℓ)        = d ∷ []
 defI (vop s as rs)      = rs
 defI (vnz d s)          = d ∷ []
+defI (vz d s)           = d ∷ []
 defI (vcall f as rs)    = rs
 defI (vcallc c w as rs) = rs
 

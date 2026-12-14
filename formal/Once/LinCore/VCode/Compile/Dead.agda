@@ -38,6 +38,7 @@ pure? (vlit d v)    = true
 pure? (vtag d t)    = true
 pure? (vcode d ℓ)   = true
 pure? (vnz d s)     = true
+pure? (vz d s)      = true
 {-# CATCHALL #-}
 pure? i             = false
 

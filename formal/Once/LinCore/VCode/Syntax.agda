@@ -40,7 +40,7 @@ open import Once.CCC.FrameSemantics using (FrameSemantics; module FrameSemantics
 open import Once.CCC.Machine.SMCore
   using ( StoredValue; LocState; AllocState; AbstractInstr; Input1; Output; readReg; writeReg
         ; load-at; store-at; addr-at; instr-alloc-heap; instr-free-heap; instr-free-chain; instr-load-tag-lit; instr-load-code-addr
-        ; store-at-slot; load-from-slot; lea-slot; mov-to-input; instr-sigop; instr-reg-op; out-nz; SV-Lit; SV-Code
+        ; store-at-slot; load-from-slot; lea-slot; mov-to-input; instr-sigop; instr-reg-op; out-nz; out-z; SV-Lit; SV-Code
         ; module AllocState; module AbstractExec; module MemOps )
 open import Once.LinCore.Core.FlatTypes using (Lit)
 
@@ -74,6 +74,8 @@ data VIns (N : Set) : Set where
   vop    : (s : Sig) (as rs : List N) → VIns N
   -- d := an `Int` word's truth as a tag (a compare's answer: the flat machine's `out-nz`)
   vnz    : (d s : N) → VIns N
+  -- (plan 0.159 bool L1 PROTOTYPE) d := a tag flipped (`out-z`: the braiding of `Bool`)
+  vz     : (d s : N) → VIns N
   -- a call of a block by name, or through a cell's code word `w`: argument words in, result words out
   vcall  : CanonicalName → (as rs : List N) → VIns N
   vcallc : (c : N) (w : ℕ) (as rs : List N) → VIns N
@@ -237,6 +239,10 @@ module Step {FS : FrameSemantics} {N : Set} (_≟_ : DecidableEquality N)
   {-# CATCHALL #-}
   nzRun w                   m = faultM m
 
+  -- `out-z`: a tag flipped
+  zRun : W → Mem → Mem
+  zRun x m = run (instr-reg-op out-z) (withO x m)
+
   -- ★ ONE STRAIGHT-LINE INSTRUCTION (the calls are control: `Machine`, below): each the flat
   -- instructions the emission uses for it, on the operands' words
   stepI : VIns N → Env → Mem → Env × Mem
@@ -252,6 +258,7 @@ module Step {FS : FrameSemantics} {N : Set} (_≟_ : DecidableEquality N)
   stepI (vcode d ℓ)    e m = named d e (run (instr-load-code-addr ℓ) m)
   stepI (vop s as rs)  e m = maybe′ (λ ws → let r = opRun s ws (length rs) m in sets e rs (proj₁ r) , proj₂ r) (e , faultM m) (gets e as)
   stepI (vnz d s)      e m = use e s m (λ x → named d e (nzRun x m)) (e ,_)
+  stepI (vz d s)       e m = use e s m (λ x → named d e (zRun x m)) (e ,_)
   -- (a call is a control step: here it only faults)
   stepI (vcall f as rs)    e m = e , faultM m
   stepI (vcallc c w as rs) e m = e , faultM m

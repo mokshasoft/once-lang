@@ -44,6 +44,7 @@ module Once.LinCore.VCode.Compile.Lower
   where
 
 open import Once.LinCore.Core.Syntax fmt
+open import Once.LinCore.Core.BoolSwap fmt using (SwapV; sw; nsw; swapV)
 open import Once.LinCore.Image.Configurations fmt bw using (Sh; _∣_)
 open import Once.LinCore.Image.Machine fmt bw
 open import Once.LinCore.Core.Values fmt bw using (wsz; hdr)
@@ -314,6 +315,11 @@ module Lowering (U : Univ)
   opCode s ns σ (just o) = let r = freshV 2 σ ; a = hd (proj₁ r) ; t = hd (Data.List.drop 1 (proj₁ r))
                            in vop (opSig s (just o)) ns (a ∷ []) ∷ vnz t a ∷ [] , t ∷ [] , proj₂ r
 
+  -- (plan 0.159 bool L1 PROTOTYPE) the braiding of `Bool`: its tag flipped (`Core.BoolSwap`)
+  swapL : ∀ {Γ A B C} (f : LTm Γ A C) (g : LTm Γ B C) → Nm → ℕ → SwapV f g → List (VIns ℕ) × Nm × ℕ
+  swapL _ _ ns σ sw  = let r = freshV 1 σ ; t = hd (proj₁ r) in vz t (hd ns) ∷ [] , t ∷ [] , proj₂ r
+  swapL f g ns σ nsw = [] , ns , σ
+
   -- ★ a prim that emits code, at its argument's names: its instructions, its result's names
   -- (D611: over the name counter alone, so by its type it changes no block)
   lowP : ∀ {Γ} (ds : Defs Γ) {A B} (g : LTm Γ A B) → PrimIn ds g → Nm → ℕ → List (VIns ℕ) × Nm × ℕ
@@ -330,6 +336,7 @@ module Lowering (U : Univ)
   lowP ds (lconst v) p ns σ =
     let r = freshV 1 σ ; d = hd (proj₁ r) in vlit d v ∷ [] , d ∷ [] , proj₂ r
   lowP ds (lop s) p ns σ = opCode s ns σ (cmpOf s)
+  lowP ds (lcase f g) p ns σ = swapL f g ns σ (swapV f g)
   lowP ds (llam {X = X} b γ) (kb , x) ns σ =
     let r = freshV 1 σ ; c = hd (proj₁ r)
         h = header c (wsz X) (idx kb) (idx (inCc x)) (idx (inFc x)) (idx kb) ns (proj₂ r)

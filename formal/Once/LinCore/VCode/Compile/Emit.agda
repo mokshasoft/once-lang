@@ -40,7 +40,7 @@ open import Once.CCC.Machine.SMCore
   using ( AbstractInstr; AbstractTrace; instr-ctrl; c-label; c-jmp; c-branch-tag-zero; c-branch-reg; cd-tag; cd-cmp; c-entry; c-ret; c-call-fn
         ; c-start; c-leave; load-from-slot; store-at-slot; lea-slot; restore-input; mov-to-input; mov-to-output; load-at; store-at
         ; addr-at; instr-alloc-heap; instr-free-heap; instr-free-chain; instr-load-tag-lit; instr-load-code-addr; instr-save-closure-reg
-        ; instr-call-closure; instr-sigop; instr-reg-op; out-nz; r-sigop; start-stack-words; RegOps; ROpnd; ro-reg; ro-at; ro-lit
+        ; instr-call-closure; instr-sigop; instr-reg-op; out-nz; out-z; r-sigop; start-stack-words; RegOps; ROpnd; ro-reg; ro-at; ro-lit
         ; AbstractReg; Gp; Input1; Output; Src; s-const; s-reg; s-word; s-addr-at; s-tag; s-code; p-slot; p-at; instr-load; instr-store )
 open import Once.LinCore.Core.FlatTypes using (Lit; int)
 
@@ -229,6 +229,7 @@ module Emit (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : RegO
   namesI (vcode d ℓ)        = d ∷ []
   namesI (vop s as rs)      = as ++ rs
   namesI (vnz d s)          = d ∷ s ∷ []
+  namesI (vz d s)           = d ∷ s ∷ []
   namesI (vcall f as rs)    = as ++ rs
   namesI (vcallc c w as rs) = c ∷ as ++ rs
 
@@ -545,6 +546,7 @@ module Emit (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : RegO
     insC (vcode d ℓ)    = into d (s-code ℓ)
     insC (vop s as rs)  = if regSig s then vopReg s as rs (opRegs noMem spillRegs as) else vopBuf s as rs
     insC (vnz d s)      = get Output s ∷ instr-reg-op out-nz ∷ put d
+    insC (vz d s)       = get Output s ∷ instr-reg-op out-z ∷ put d
     insC (vcall f as rs) = callPass as rs ++ instr-ctrl (c-call-fn f) ∷ callBack rs
     -- (the closure register the address of the code word before it: the call goes through `+1`)
     insC (vcallc c w as rs) =

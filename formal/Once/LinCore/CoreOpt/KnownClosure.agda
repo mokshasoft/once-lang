@@ -41,6 +41,7 @@ open import Data.Bool.Base using (Bool; true; false; _∧_)
 open import Data.Maybe using (Maybe; just; nothing)
 open import Data.Product.Base using (Σ; _,_)
 open import Once.LinCore.Core.Syntax fmt
+open import Once.LinCore.Core.BoolSwap fmt using (swapV; isSwap)
 
 -- ★ a closure built just now, of either kind. (At any type: `bodyTm` matches it at the call's, where its
 -- index is a function type; a view at that type would have to rule out every constructor's index.)
@@ -66,7 +67,7 @@ flatL A          = false
 -- the call into each of its branches. A closure's, fold's or loop's own body is compiled apart (its
 -- continuation is its return), so the branches in it do not count.
 branchFree : ∀ {Γ E A B} → Tm Γ E A B → Bool
-branchFree (lcase f g)   = false
+branchFree (lcase f g)   = isSwap (swapV f g)
 branchFree (bcaseE f g)  = false
 branchFree (f ∘l g)      = branchFree f ∧ branchFree g
 branchFree (f ⊗l g)      = branchFree f ∧ branchFree g

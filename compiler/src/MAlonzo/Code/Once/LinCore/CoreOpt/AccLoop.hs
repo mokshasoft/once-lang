@@ -91,8 +91,8 @@ d_fdX_842 ::
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_LTy_180 ->
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_LTy_180 ->
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_Tm_818 ->
-  MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.T_Pos_1112 ->
-  MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.T_Fd_1688 ->
+  MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.T_Pos_1118 ->
+  MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.T_Fd_1694 ->
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_LTy_180
 d_fdX_842 ~v0 = du_fdX_842
 du_fdX_842 ::
@@ -102,31 +102,31 @@ du_fdX_842 ::
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_LTy_180 ->
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_LTy_180 ->
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_Tm_818 ->
-  MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.T_Pos_1112 ->
-  MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.T_Fd_1688 ->
+  MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.T_Pos_1118 ->
+  MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.T_Fd_1694 ->
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_LTy_180
 du_fdX_842 v0 v1 v2 v3 v4 v5 v6 v7
   = coe
-      MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.du_fdX_1798 v2 v3 v5
+      MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.du_fdX_1804 v2 v3 v5
       v6 v7
 -- Once.LinCore.CoreOpt.AccLoop._.put
 d_put_896 ::
   MAlonzo.Code.Once.Spec.Numerics.T_TargetNum_6 ->
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_LTy_180 ->
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_LTy_180 ->
-  MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.T_Pos_1112 ->
+  MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.T_Pos_1118 ->
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_LTy_180 ->
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_LTy_180
 d_put_896 ~v0 = du_put_896
 du_put_896 ::
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_LTy_180 ->
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_LTy_180 ->
-  MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.T_Pos_1112 ->
+  MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.T_Pos_1118 ->
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_LTy_180 ->
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_LTy_180
 du_put_896 v0 v1 v2 v3
   = coe
-      MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.du_put_1138 v0 v2 v3
+      MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.du_put_1144 v0 v2 v3
 -- Once.LinCore.CoreOpt.AccLoop.m1
 d_m1_992 ::
   MAlonzo.Code.Once.Spec.Numerics.T_TargetNum_6 ->
@@ -181,7 +181,7 @@ d_PlTo_1040 ::
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_LTy_180 ->
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_LTy_180 ->
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_Tm_818 ->
-  MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.T_Pos_1112 -> ()
+  MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.T_Pos_1118 -> ()
 d_PlTo_1040 = erased
 -- Once.LinCore.CoreOpt.AccLoop.fwC
 d_fwC_1072 ::
@@ -193,17 +193,17 @@ d_fwC_1072 ::
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_LTy_180 ->
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_LTy_180 ->
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_Tm_818 ->
-  MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.T_Pos_1112 ->
-  MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.T_Pos_1112 ->
-  MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.T_Pl_1164 ->
+  MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.T_Pos_1118 ->
+  MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.T_Pos_1118 ->
+  MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.T_Pl_1170 ->
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_Tm_818 ->
   Maybe MAlonzo.Code.Agda.Builtin.Sigma.T_Σ_14 ->
   Maybe MAlonzo.Code.Agda.Builtin.Sigma.T_Σ_14
 d_fwC_1072 ~v0 ~v1 ~v2 ~v3 ~v4 ~v5 ~v6 ~v7 ~v8 v9 v10 ~v11 v12
   = du_fwC_1072 v9 v10 v12
 du_fwC_1072 ::
-  MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.T_Pos_1112 ->
-  MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.T_Pl_1164 ->
+  MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.T_Pos_1118 ->
+  MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.T_Pl_1170 ->
   Maybe MAlonzo.Code.Agda.Builtin.Sigma.T_Σ_14 ->
   Maybe MAlonzo.Code.Agda.Builtin.Sigma.T_Σ_14
 du_fwC_1072 v0 v1 v2
@@ -216,7 +216,7 @@ du_fwC_1072 v0 v1 v2
                     (coe
                        MAlonzo.Code.Agda.Builtin.Sigma.C__'44'__32 (coe v4)
                        (coe
-                          MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.C_pl'45''8728'_1196
+                          MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.C_pl'45''8728'_1202
                           v0 v5 v1))
              _ -> MAlonzo.RTE.mazUnreachableError
       MAlonzo.Code.Agda.Builtin.Maybe.C_nothing_18 -> coe v2
@@ -232,7 +232,7 @@ d_fwL_1106 ::
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_LTy_180 ->
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_LTy_180 ->
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_Tm_818 ->
-  MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.T_Pos_1112 ->
+  MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.T_Pos_1118 ->
   Maybe MAlonzo.Code.Agda.Builtin.Sigma.T_Σ_14 ->
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_Tm_818 ->
   Maybe MAlonzo.Code.Agda.Builtin.Sigma.T_Σ_14
@@ -250,9 +250,9 @@ du_fwL_1106 v0
                     MAlonzo.Code.Agda.Builtin.Maybe.C_just_16
                     (coe
                        MAlonzo.Code.Agda.Builtin.Sigma.C__'44'__32
-                       (coe MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.C_pl_1124 v2)
+                       (coe MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.C_pl_1130 v2)
                        (coe
-                          MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.C_pl'45''8855'l_1216
+                          MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.C_pl'45''8855'l_1222
                           v3))
              _ -> MAlonzo.RTE.mazUnreachableError
       MAlonzo.Code.Agda.Builtin.Maybe.C_nothing_18 -> coe v0
@@ -268,7 +268,7 @@ d_fwR_1136 ::
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_LTy_180 ->
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_LTy_180 ->
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_Tm_818 ->
-  MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.T_Pos_1112 ->
+  MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.T_Pos_1118 ->
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_Tm_818 ->
   Maybe MAlonzo.Code.Agda.Builtin.Sigma.T_Σ_14 ->
   Maybe MAlonzo.Code.Agda.Builtin.Sigma.T_Σ_14
@@ -286,9 +286,9 @@ du_fwR_1136 v0
                     MAlonzo.Code.Agda.Builtin.Maybe.C_just_16
                     (coe
                        MAlonzo.Code.Agda.Builtin.Sigma.C__'44'__32
-                       (coe MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.C_pr_1132 v2)
+                       (coe MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.C_pr_1138 v2)
                        (coe
-                          MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.C_pl'45''8855'r_1236
+                          MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.C_pl'45''8855'r_1242
                           v3))
              _ -> MAlonzo.RTE.mazUnreachableError
       MAlonzo.Code.Agda.Builtin.Maybe.C_nothing_18 -> coe v0
@@ -302,7 +302,7 @@ d_fwB_1160 ::
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_LTy_180 ->
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_LTy_180 ->
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_Tm_818 ->
-  MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.T_Pos_1112 ->
+  MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.T_Pos_1118 ->
   Maybe MAlonzo.Code.Agda.Builtin.Sigma.T_Σ_14 ->
   Maybe MAlonzo.Code.Agda.Builtin.Sigma.T_Σ_14
 d_fwB_1160 ~v0 ~v1 ~v2 ~v3 ~v4 ~v5 ~v6 ~v7 v8 = du_fwB_1160 v8
@@ -319,7 +319,7 @@ du_fwB_1160 v0
                     (coe
                        MAlonzo.Code.Agda.Builtin.Sigma.C__'44'__32 (coe v2)
                        (coe
-                          MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.C_pl'45'b_1374 v3))
+                          MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.C_pl'45'b_1380 v3))
              _ -> MAlonzo.RTE.mazUnreachableError
       MAlonzo.Code.Agda.Builtin.Maybe.C_nothing_18 -> coe v0
       _ -> MAlonzo.RTE.mazUnreachableError
@@ -332,7 +332,7 @@ d_plF'63'_1180 ::
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_LTy_180 ->
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_LTy_180 ->
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_Tm_818 ->
-  MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.T_Pos_1112 ->
+  MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.T_Pos_1118 ->
   Maybe MAlonzo.Code.Agda.Builtin.Sigma.T_Σ_14
 d_plF'63'_1180 v0 v1 v2 v3 v4 v5 v6 v7
   = let v8 = coe MAlonzo.Code.Agda.Builtin.Maybe.C_nothing_18 in
@@ -344,7 +344,7 @@ d_plF'63'_1180 v0 v1 v2 v3 v4 v5 v6 v7
                 (coe
                    MAlonzo.Code.Agda.Builtin.Sigma.C__'44'__32 (coe v7)
                    (coe
-                      MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.C_pl'45'id_1176))
+                      MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.C_pl'45'id_1182))
          MAlonzo.Code.Once.LinCore.Core.Syntax.C__'8728'l__856 v10 v13 v14
            -> coe
                 du_fwComp_1200 (coe v0) (coe v1) (coe v2) (coe v10) (coe v4)
@@ -358,13 +358,13 @@ d_plF'63'_1180 v0 v1 v2 v3 v4 v5 v6 v7
                   -> case coe v4 of
                        MAlonzo.Code.Once.LinCore.Core.Syntax.C__'8855't__186 v18 v19
                          -> case coe v7 of
-                              MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.C_pl_1124 v23
+                              MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.C_pl_1130 v23
                                 -> coe
                                      du_fwL_1106
                                      (coe
                                         d_plF'63'_1180 (coe v0) (coe v1) (coe v2) (coe v16)
                                         (coe v18) (coe v5) (coe v14) (coe v23))
-                              MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.C_pr_1132 v23
+                              MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.C_pr_1138 v23
                                 -> coe
                                      du_fwR_1136
                                      (coe
@@ -375,13 +375,13 @@ d_plF'63'_1180 v0 v1 v2 v3 v4 v5 v6 v7
                 _ -> coe v8
          MAlonzo.Code.Once.LinCore.Core.Syntax.C_ρl_874
            -> case coe v7 of
-                MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.C_pl_1124 v14
+                MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.C_pl_1130 v14
                   -> coe
                        MAlonzo.Code.Agda.Builtin.Maybe.C_just_16
                        (coe
                           MAlonzo.Code.Agda.Builtin.Sigma.C__'44'__32 (coe v14)
                           (coe
-                             MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.C_pl'45'ρ_1336))
+                             MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.C_pl'45'ρ_1342))
                 _ -> coe v8
          MAlonzo.Code.Once.LinCore.Core.Syntax.C_ρl'8315'_880
            -> case coe v4 of
@@ -390,19 +390,19 @@ d_plF'63'_1180 v0 v1 v2 v3 v4 v5 v6 v7
                        MAlonzo.Code.Agda.Builtin.Maybe.C_just_16
                        (coe
                           MAlonzo.Code.Agda.Builtin.Sigma.C__'44'__32
-                          (coe MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.C_pl_1124 v7)
+                          (coe MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.C_pl_1130 v7)
                           (coe
-                             MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.C_pl'45'ρ'8315'_1344))
+                             MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.C_pl'45'ρ'8315'_1350))
                 _ -> coe v8
          MAlonzo.Code.Once.LinCore.Core.Syntax.C_lul_886
            -> case coe v7 of
-                MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.C_pr_1132 v14
+                MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.C_pr_1138 v14
                   -> coe
                        MAlonzo.Code.Agda.Builtin.Maybe.C_just_16
                        (coe
                           MAlonzo.Code.Agda.Builtin.Sigma.C__'44'__32 (coe v14)
                           (coe
-                             MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.C_pl'45'λ_1352))
+                             MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.C_pl'45'λ_1358))
                 _ -> coe v8
          MAlonzo.Code.Once.LinCore.Core.Syntax.C_lul'8315'_892
            -> case coe v4 of
@@ -411,9 +411,9 @@ d_plF'63'_1180 v0 v1 v2 v3 v4 v5 v6 v7
                        MAlonzo.Code.Agda.Builtin.Maybe.C_just_16
                        (coe
                           MAlonzo.Code.Agda.Builtin.Sigma.C__'44'__32
-                          (coe MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.C_pr_1132 v7)
+                          (coe MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.C_pr_1138 v7)
                           (coe
-                             MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.C_pl'45'λ'8315'_1360))
+                             MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.C_pl'45'λ'8315'_1366))
                 _ -> coe v8
          MAlonzo.Code.Once.LinCore.Core.Syntax.C_lassoc_902
            -> case coe v3 of
@@ -425,43 +425,43 @@ d_plF'63'_1180 v0 v1 v2 v3 v4 v5 v6 v7
                                 -> case coe v18 of
                                      MAlonzo.Code.Once.LinCore.Core.Syntax.C__'8855't__186 v19 v20
                                        -> case coe v7 of
-                                            MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.C_pl_1124 v24
+                                            MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.C_pl_1130 v24
                                               -> case coe v24 of
-                                                   MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.C_pl_1124 v28
+                                                   MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.C_pl_1130 v28
                                                      -> coe
                                                           MAlonzo.Code.Agda.Builtin.Maybe.C_just_16
                                                           (coe
                                                              MAlonzo.Code.Agda.Builtin.Sigma.C__'44'__32
                                                              (coe
-                                                                MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.C_pl_1124
+                                                                MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.C_pl_1130
                                                                 v28)
                                                              (coe
-                                                                MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.C_pl'45'a'8321'_1248))
-                                                   MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.C_pr_1132 v28
+                                                                MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.C_pl'45'a'8321'_1254))
+                                                   MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.C_pr_1138 v28
                                                      -> coe
                                                           MAlonzo.Code.Agda.Builtin.Maybe.C_just_16
                                                           (coe
                                                              MAlonzo.Code.Agda.Builtin.Sigma.C__'44'__32
                                                              (coe
-                                                                MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.C_pr_1132
+                                                                MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.C_pr_1138
                                                                 (coe
-                                                                   MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.C_pl_1124
+                                                                   MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.C_pl_1130
                                                                    v28))
                                                              (coe
-                                                                MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.C_pl'45'a'8322'_1260))
+                                                                MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.C_pl'45'a'8322'_1266))
                                                    _ -> coe v8
-                                            MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.C_pr_1132 v24
+                                            MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.C_pr_1138 v24
                                               -> coe
                                                    MAlonzo.Code.Agda.Builtin.Maybe.C_just_16
                                                    (coe
                                                       MAlonzo.Code.Agda.Builtin.Sigma.C__'44'__32
                                                       (coe
-                                                         MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.C_pr_1132
+                                                         MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.C_pr_1138
                                                          (coe
-                                                            MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.C_pr_1132
+                                                            MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.C_pr_1138
                                                             v24))
                                                       (coe
-                                                         MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.C_pl'45'a'8323'_1272))
+                                                         MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.C_pl'45'a'8323'_1278))
                                             _ -> coe v8
                                      _ -> coe v8
                               _ -> coe v8
@@ -477,42 +477,42 @@ d_plF'63'_1180 v0 v1 v2 v3 v4 v5 v6 v7
                                 -> case coe v17 of
                                      MAlonzo.Code.Once.LinCore.Core.Syntax.C__'8855't__186 v19 v20
                                        -> case coe v7 of
-                                            MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.C_pl_1124 v24
+                                            MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.C_pl_1130 v24
                                               -> coe
                                                    MAlonzo.Code.Agda.Builtin.Maybe.C_just_16
                                                    (coe
                                                       MAlonzo.Code.Agda.Builtin.Sigma.C__'44'__32
                                                       (coe
-                                                         MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.C_pl_1124
+                                                         MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.C_pl_1130
                                                          (coe
-                                                            MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.C_pl_1124
+                                                            MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.C_pl_1130
                                                             v24))
                                                       (coe
-                                                         MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.C_pl'45'a'8315''8321'_1284))
-                                            MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.C_pr_1132 v24
+                                                         MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.C_pl'45'a'8315''8321'_1290))
+                                            MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.C_pr_1138 v24
                                               -> case coe v24 of
-                                                   MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.C_pl_1124 v28
+                                                   MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.C_pl_1130 v28
                                                      -> coe
                                                           MAlonzo.Code.Agda.Builtin.Maybe.C_just_16
                                                           (coe
                                                              MAlonzo.Code.Agda.Builtin.Sigma.C__'44'__32
                                                              (coe
-                                                                MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.C_pl_1124
+                                                                MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.C_pl_1130
                                                                 (coe
-                                                                   MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.C_pr_1132
+                                                                   MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.C_pr_1138
                                                                    v28))
                                                              (coe
-                                                                MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.C_pl'45'a'8315''8322'_1296))
-                                                   MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.C_pr_1132 v28
+                                                                MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.C_pl'45'a'8315''8322'_1302))
+                                                   MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.C_pr_1138 v28
                                                      -> coe
                                                           MAlonzo.Code.Agda.Builtin.Maybe.C_just_16
                                                           (coe
                                                              MAlonzo.Code.Agda.Builtin.Sigma.C__'44'__32
                                                              (coe
-                                                                MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.C_pr_1132
+                                                                MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.C_pr_1138
                                                                 v28)
                                                              (coe
-                                                                MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.C_pl'45'a'8315''8323'_1308))
+                                                                MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.C_pl'45'a'8315''8323'_1314))
                                                    _ -> coe v8
                                             _ -> coe v8
                                      _ -> coe v8
@@ -525,26 +525,26 @@ d_plF'63'_1180 v0 v1 v2 v3 v4 v5 v6 v7
                   -> case coe v4 of
                        MAlonzo.Code.Once.LinCore.Core.Syntax.C__'8855't__186 v14 v15
                          -> case coe v7 of
-                              MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.C_pl_1124 v19
+                              MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.C_pl_1130 v19
                                 -> coe
                                      MAlonzo.Code.Agda.Builtin.Maybe.C_just_16
                                      (coe
                                         MAlonzo.Code.Agda.Builtin.Sigma.C__'44'__32
                                         (coe
-                                           MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.C_pr_1132
+                                           MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.C_pr_1138
                                            v19)
                                         (coe
-                                           MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.C_pl'45'sr_1328))
-                              MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.C_pr_1132 v19
+                                           MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.C_pl'45'sr_1334))
+                              MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.C_pr_1138 v19
                                 -> coe
                                      MAlonzo.Code.Agda.Builtin.Maybe.C_just_16
                                      (coe
                                         MAlonzo.Code.Agda.Builtin.Sigma.C__'44'__32
                                         (coe
-                                           MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.C_pl_1124
+                                           MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.C_pl_1130
                                            v19)
                                         (coe
-                                           MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.C_pl'45'sl_1318))
+                                           MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.C_pl'45'sl_1324))
                               _ -> coe v8
                        _ -> coe v8
                 _ -> coe v8
@@ -567,7 +567,7 @@ d_fwComp_1200 ::
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_LTy_180 ->
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_Tm_818 ->
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_Tm_818 ->
-  MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.T_Pos_1112 ->
+  MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.T_Pos_1118 ->
   Maybe MAlonzo.Code.Agda.Builtin.Sigma.T_Σ_14 ->
   Maybe MAlonzo.Code.Agda.Builtin.Sigma.T_Σ_14
 d_fwComp_1200 v0 v1 v2 ~v3 v4 v5 v6 v7 ~v8 ~v9 v10
@@ -601,18 +601,18 @@ d_kNo_1274 ::
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_Cx_730 ->
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_LTy_180 ->
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_LTy_180 ->
-  MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.T_Pos_1112 ->
+  MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.T_Pos_1118 ->
   MAlonzo.Code.Once.LinCore.CoreOpt.Rewrite.T_KEnv_1036
 d_kNo_1274 ~v0 ~v1 v2 ~v3 v4 = du_kNo_1274 v2 v4
 du_kNo_1274 ::
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_LTy_180 ->
-  MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.T_Pos_1112 ->
+  MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.T_Pos_1118 ->
   MAlonzo.Code.Once.LinCore.CoreOpt.Rewrite.T_KEnv_1036
 du_kNo_1274 v0 v1
   = case coe v1 of
-      MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.C_here_1116
+      MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.C_here_1122
         -> coe MAlonzo.Code.Once.LinCore.CoreOpt.Rewrite.C_kno_1076
-      MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.C_pl_1124 v5
+      MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.C_pl_1130 v5
         -> case coe v0 of
              MAlonzo.Code.Once.LinCore.Core.Syntax.C__'8855't__186 v6 v7
                -> coe
@@ -620,7 +620,7 @@ du_kNo_1274 v0 v1
                     (coe du_kNo_1274 (coe v6) (coe v5))
                     (coe MAlonzo.Code.Once.LinCore.CoreOpt.Rewrite.C_kid_1042)
              _ -> MAlonzo.RTE.mazUnreachableError
-      MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.C_pr_1132 v5
+      MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.C_pr_1138 v5
         -> case coe v0 of
              MAlonzo.Code.Once.LinCore.Core.Syntax.C__'8855't__186 v6 v7
                -> coe
@@ -640,8 +640,8 @@ d_tailE_1300 ::
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_LTy_180 ->
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_LTy_180 ->
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_Tm_818 ->
-  MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.T_Pos_1112 ->
-  MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.T_Pos_1112 ->
+  MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.T_Pos_1118 ->
+  MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.T_Pos_1118 ->
   Maybe MAlonzo.Code.Once.LinCore.Core.Syntax.T_Tm_818
 d_tailE_1300 v0 v1 v2 v3 v4 v5 v6 v7 v8 v9 v10
   = let v11 = coe MAlonzo.Code.Agda.Builtin.Maybe.C_nothing_18 in
@@ -654,7 +654,7 @@ d_tailE_1300 v0 v1 v2 v3 v4 v5 v6 v7 v8 v9 v10
                    d_postE_1464 (coe v0) (coe v1) (coe v2) (coe v3) (coe v13) (coe v4)
                    (coe v5) (coe v6) (coe v7) (coe v16) (coe v17) (coe v9) (coe v10)
                    (coe
-                      MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.d_pl'63'_1592
+                      MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.d_pl'63'_1598
                       (coe v0) (coe v1) (coe v2) (coe v13) (coe v4) (coe v7) (coe v16)
                       (coe v10)))
                 (coe
@@ -664,7 +664,7 @@ d_tailE_1300 v0 v1 v2 v3 v4 v5 v6 v7 v8 v9 v10
                       MAlonzo.Code.Once.LinCore.CoreOpt.Rewrite.d_sub_1088 (coe v0)
                       (coe v1) (coe v2)
                       (coe
-                         MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.du_put_1138 (coe v2)
+                         MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.du_put_1144 (coe v2)
                          (coe v9) (coe MAlonzo.Code.Once.LinCore.Core.Syntax.C_One_182))
                       (coe v3) (coe v13) (coe du_kNo_1274 (coe v2) (coe v9)) (coe v17)))
          MAlonzo.Code.Once.LinCore.Core.Syntax.C_lend_1044 v16
@@ -707,26 +707,26 @@ d_tailBev_1320 ::
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_Gr_158 ->
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_LTy_180 ->
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_LTy_180 ->
-  MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.T_Pos_1112 ->
-  MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.T_Pos_1112 ->
+  MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.T_Pos_1118 ->
+  MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.T_Pos_1118 ->
   Maybe MAlonzo.Code.Once.LinCore.Core.Syntax.T_Tm_818
 d_tailBev_1320 ~v0 ~v1 ~v2 ~v3 ~v4 ~v5 ~v6 ~v7 v8 v9
   = du_tailBev_1320 v8 v9
 du_tailBev_1320 ::
-  MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.T_Pos_1112 ->
-  MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.T_Pos_1112 ->
+  MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.T_Pos_1118 ->
+  MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.T_Pos_1118 ->
   Maybe MAlonzo.Code.Once.LinCore.Core.Syntax.T_Tm_818
 du_tailBev_1320 v0 v1
   = coe
       seq (coe v0)
       (case coe v1 of
-         MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.C_here_1116
+         MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.C_here_1122
            -> coe
                 MAlonzo.Code.Agda.Builtin.Maybe.C_just_16
                 (coe MAlonzo.Code.Once.LinCore.Core.Syntax.C_lid_846)
-         MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.C_pl_1124 v5
+         MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.C_pl_1130 v5
            -> coe MAlonzo.Code.Agda.Builtin.Maybe.C_nothing_18
-         MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.C_pr_1132 v5
+         MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.C_pr_1138 v5
            -> coe MAlonzo.Code.Agda.Builtin.Maybe.C_nothing_18
          _ -> MAlonzo.RTE.mazUnreachableError)
 -- Once.LinCore.CoreOpt.AccLoop.tailFst
@@ -740,9 +740,9 @@ d_tailFst_1348 ::
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_Gr_158 ->
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_LTy_180 ->
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_LTy_180 ->
-  MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.T_Pos_1112 ->
+  MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.T_Pos_1118 ->
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_Tm_818 ->
-  MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.T_Pos_1112 ->
+  MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.T_Pos_1118 ->
   Maybe MAlonzo.Code.Once.LinCore.Core.Syntax.T_Tm_818
 d_tailFst_1348 v0 v1 v2 ~v3 v4 v5 v6 v7 v8 v9 v10 v11
   = du_tailFst_1348 v0 v1 v2 v4 v5 v6 v7 v8 v9 v10 v11
@@ -755,19 +755,19 @@ du_tailFst_1348 ::
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_Gr_158 ->
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_LTy_180 ->
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_LTy_180 ->
-  MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.T_Pos_1112 ->
+  MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.T_Pos_1118 ->
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_Tm_818 ->
-  MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.T_Pos_1112 ->
+  MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.T_Pos_1118 ->
   Maybe MAlonzo.Code.Once.LinCore.Core.Syntax.T_Tm_818
 du_tailFst_1348 v0 v1 v2 v3 v4 v5 v6 v7 v8 v9 v10
   = case coe v8 of
-      MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.C_pl_1124 v14
+      MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.C_pl_1130 v14
         -> coe
              du_m1_992 (coe MAlonzo.Code.Once.LinCore.Core.Syntax.C_bfst_1062)
              (coe
                 d_tailE_1300 (coe v0) (coe v1) (coe v2) (coe v3) (coe v4) (coe v5)
                 (coe v6) (coe v7) (coe v9) (coe v14) (coe v10))
-      MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.C_pr_1132 v14
+      MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.C_pr_1138 v14
         -> coe MAlonzo.Code.Agda.Builtin.Maybe.C_nothing_18
       _ -> MAlonzo.RTE.mazUnreachableError
 -- Once.LinCore.CoreOpt.AccLoop.tailSnd
@@ -781,9 +781,9 @@ d_tailSnd_1384 ::
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_Gr_158 ->
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_LTy_180 ->
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_LTy_180 ->
-  MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.T_Pos_1112 ->
+  MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.T_Pos_1118 ->
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_Tm_818 ->
-  MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.T_Pos_1112 ->
+  MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.T_Pos_1118 ->
   Maybe MAlonzo.Code.Once.LinCore.Core.Syntax.T_Tm_818
 d_tailSnd_1384 v0 v1 ~v2 v3 v4 v5 v6 v7 v8 v9 v10 v11
   = du_tailSnd_1384 v0 v1 v3 v4 v5 v6 v7 v8 v9 v10 v11
@@ -796,15 +796,15 @@ du_tailSnd_1384 ::
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_Gr_158 ->
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_LTy_180 ->
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_LTy_180 ->
-  MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.T_Pos_1112 ->
+  MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.T_Pos_1118 ->
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_Tm_818 ->
-  MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.T_Pos_1112 ->
+  MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.T_Pos_1118 ->
   Maybe MAlonzo.Code.Once.LinCore.Core.Syntax.T_Tm_818
 du_tailSnd_1384 v0 v1 v2 v3 v4 v5 v6 v7 v8 v9 v10
   = case coe v8 of
-      MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.C_pl_1124 v14
+      MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.C_pl_1130 v14
         -> coe MAlonzo.Code.Agda.Builtin.Maybe.C_nothing_18
-      MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.C_pr_1132 v14
+      MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.C_pr_1138 v14
         -> coe
              du_m1_992 (coe MAlonzo.Code.Once.LinCore.Core.Syntax.C_bsnd_1072)
              (coe
@@ -823,16 +823,16 @@ d_tailLend_1420 ::
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_LTy_180 ->
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_LTy_180 ->
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_Tm_818 ->
-  MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.T_Pos_1112 ->
-  MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.T_Pos_1112 ->
+  MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.T_Pos_1118 ->
+  MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.T_Pos_1118 ->
   Maybe MAlonzo.Code.Once.LinCore.Core.Syntax.T_Tm_818
 d_tailLend_1420 v0 v1 v2 v3 v4 v5 v6 v7 v8 v9 v10 v11
   = case coe v11 of
-      MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.C_here_1116
+      MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.C_here_1122
         -> coe MAlonzo.Code.Agda.Builtin.Maybe.C_nothing_18
-      MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.C_pl_1124 v15
+      MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.C_pl_1130 v15
         -> coe MAlonzo.Code.Agda.Builtin.Maybe.C_nothing_18
-      MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.C_pr_1132 v15
+      MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.C_pr_1138 v15
         -> coe
              du_m1_992 (coe MAlonzo.Code.Once.LinCore.Core.Syntax.C_lend_1044)
              (coe
@@ -841,7 +841,7 @@ d_tailLend_1420 v0 v1 v2 v3 v4 v5 v6 v7 v8 v9 v10 v11
                    MAlonzo.Code.Once.LinCore.Core.Syntax.C__'8855't__186 (coe v2)
                    (coe v3))
                 (coe v4) (coe v5) (coe v6) (coe v7) (coe v8) (coe v9)
-                (coe MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.C_pl_1124 v10)
+                (coe MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.C_pl_1130 v10)
                 (coe v15))
       _ -> MAlonzo.RTE.mazUnreachableError
 -- Once.LinCore.CoreOpt.AccLoop.postE
@@ -857,8 +857,8 @@ d_postE_1464 ::
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_LTy_180 ->
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_Tm_818 ->
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_Tm_818 ->
-  MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.T_Pos_1112 ->
-  MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.T_Pos_1112 ->
+  MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.T_Pos_1118 ->
+  MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.T_Pos_1118 ->
   Maybe MAlonzo.Code.Agda.Builtin.Sigma.T_Σ_14 ->
   Maybe MAlonzo.Code.Once.LinCore.Core.Syntax.T_Tm_818
 d_postE_1464 v0 v1 v2 v3 v4 v5 v6 v7 v8 v9 v10 v11 v12 v13
@@ -871,23 +871,23 @@ d_postE_1464 v0 v1 v2 v3 v4 v5 v6 v7 v8 v9 v10 v11 v12 v13
                     (coe
                        MAlonzo.Code.Once.LinCore.Core.Syntax.C__'8728'l__856
                        (coe
-                          MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.du_put_1138 (coe v4)
+                          MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.du_put_1144 (coe v4)
                           (coe v15) (coe v7)))
                     (coe
                        MAlonzo.Code.Once.LinCore.CoreOpt.Rewrite.d_sub_1088 (coe v0)
                        (coe v1) (coe v2)
                        (coe
-                          MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.du_put_1138 (coe v2)
+                          MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.du_put_1144 (coe v2)
                           (coe v11) (coe MAlonzo.Code.Once.LinCore.Core.Syntax.C_One_182))
                        (coe
-                          MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.du_put_1138 (coe v4)
+                          MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.du_put_1144 (coe v4)
                           (coe v15) (coe v7))
                        (coe
-                          MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.du_put_1138 (coe v5)
+                          MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.du_put_1144 (coe v5)
                           (coe v12) (coe v7))
                        (coe du_kNo_1274 (coe v2) (coe v11))
                        (coe
-                          MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.du_plTm_1394
+                          MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.du_plTm_1400
                           (coe v4) (coe v5) (coe v9) (coe v12) (coe v15) (coe v16) (coe v7)))
                     (coe
                        d_tailE_1300 (coe v0) (coe v1) (coe v2) (coe v3) (coe v4) (coe v6)
@@ -907,8 +907,8 @@ d_preE_1510 ::
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_LTy_180 ->
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_LTy_180 ->
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_Tm_818 ->
-  MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.T_Pos_1112 ->
-  MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.T_Pos_1112 ->
+  MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.T_Pos_1118 ->
+  MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.T_Pos_1118 ->
   Maybe MAlonzo.Code.Once.LinCore.Core.Syntax.T_Tm_818 ->
   Maybe MAlonzo.Code.Once.LinCore.Core.Syntax.T_Tm_818
 d_preE_1510 v0 v1 v2 ~v3 v4 v5 v6 v7 v8 v9 v10 v11 v12
@@ -923,8 +923,8 @@ du_preE_1510 ::
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_LTy_180 ->
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_LTy_180 ->
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_Tm_818 ->
-  MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.T_Pos_1112 ->
-  MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.T_Pos_1112 ->
+  MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.T_Pos_1118 ->
+  MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.T_Pos_1118 ->
   Maybe MAlonzo.Code.Once.LinCore.Core.Syntax.T_Tm_818 ->
   Maybe MAlonzo.Code.Once.LinCore.Core.Syntax.T_Tm_818
 du_preE_1510 v0 v1 v2 v3 v4 v5 v6 v7 v8 v9 v10 v11
@@ -952,8 +952,8 @@ d_tailO_1584 ::
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_LTy_180 ->
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_LTy_180 ->
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_Tm_818 ->
-  MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.T_Pos_1112 ->
-  MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.T_Pos_1112 ->
+  MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.T_Pos_1118 ->
+  MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.T_Pos_1118 ->
   Maybe MAlonzo.Code.Once.LinCore.Core.Syntax.T_Tm_818
 d_tailO_1584 v0 v1 v2 v3 v4 v5 v6 v7 v8 v9 v10
   = let v11 = coe MAlonzo.Code.Agda.Builtin.Maybe.C_nothing_18 in
@@ -976,7 +976,7 @@ d_tailO_1584 v0 v1 v2 v3 v4 v5 v6 v7 v8 v9 v10
                    d_postO_1690 (coe v0) (coe v1) (coe v2) (coe v3) (coe v13) (coe v4)
                    (coe v5) (coe v6) (coe v7) (coe v16) (coe v17) (coe v9) (coe v10)
                    (coe
-                      MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.d_pl'63'_1592
+                      MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.d_pl'63'_1598
                       (coe v0) (coe v1) (coe v2) (coe v13) (coe v4) (coe v7) (coe v16)
                       (coe v10)))
          MAlonzo.Code.Once.LinCore.Core.Syntax.C_blift_1052 v15
@@ -1006,31 +1006,31 @@ d_tailEv_1606 ::
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_Gr_158 ->
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_LTy_180 ->
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_LTy_180 ->
-  MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.T_Pos_1112 ->
-  MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.T_Pos_1112 ->
+  MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.T_Pos_1118 ->
+  MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.T_Pos_1118 ->
   Maybe MAlonzo.Code.Once.LinCore.Core.Syntax.T_Tm_818
 d_tailEv_1606 ~v0 ~v1 ~v2 ~v3 ~v4 ~v5 ~v6 ~v7 ~v8 v9 v10
   = du_tailEv_1606 v9 v10
 du_tailEv_1606 ::
-  MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.T_Pos_1112 ->
-  MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.T_Pos_1112 ->
+  MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.T_Pos_1118 ->
+  MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.T_Pos_1118 ->
   Maybe MAlonzo.Code.Once.LinCore.Core.Syntax.T_Tm_818
 du_tailEv_1606 v0 v1
   = case coe v0 of
-      MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.C_pl_1124 v5
+      MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.C_pl_1130 v5
         -> coe
              seq (coe v5)
              (case coe v1 of
-                MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.C_here_1116
+                MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.C_here_1122
                   -> coe
                        MAlonzo.Code.Agda.Builtin.Maybe.C_just_16
                        (coe MAlonzo.Code.Once.LinCore.Core.Syntax.C_lul_886)
-                MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.C_pl_1124 v9
+                MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.C_pl_1130 v9
                   -> coe MAlonzo.Code.Agda.Builtin.Maybe.C_nothing_18
-                MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.C_pr_1132 v9
+                MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.C_pr_1138 v9
                   -> coe MAlonzo.Code.Agda.Builtin.Maybe.C_nothing_18
                 _ -> MAlonzo.RTE.mazUnreachableError)
-      MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.C_pr_1132 v5
+      MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.C_pr_1138 v5
         -> coe MAlonzo.Code.Agda.Builtin.Maybe.C_nothing_18
       _ -> MAlonzo.RTE.mazUnreachableError
 -- Once.LinCore.CoreOpt.AccLoop.moveO
@@ -1046,8 +1046,8 @@ d_moveO_1640 ::
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_LTy_180 ->
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_Tm_818 ->
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_Tm_818 ->
-  MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.T_Pos_1112 ->
-  MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.T_Pos_1112 ->
+  MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.T_Pos_1118 ->
+  MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.T_Pos_1118 ->
   Maybe MAlonzo.Code.Agda.Builtin.Sigma.T_Σ_14 ->
   Maybe MAlonzo.Code.Once.LinCore.Core.Syntax.T_Tm_818
 d_moveO_1640 v0 v1 v2 v3 v4 v5 v6 v7 v8 v9 v10 v11 v12 v13
@@ -1062,11 +1062,11 @@ d_moveO_1640 v0 v1 v2 v3 v4 v5 v6 v7 v8 v9 v10 v11 v12 v13
                           coe
                             MAlonzo.Code.Once.LinCore.Core.Syntax.C__'8728'l__856
                             (coe
-                               MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.du_put_1138 (coe v4)
+                               MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.du_put_1144 (coe v4)
                                (coe v15) (coe MAlonzo.Code.Once.LinCore.Core.Syntax.C_One_182))
                             v17
                             (coe
-                               MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.du_plTm_1394
+                               MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.du_plTm_1400
                                (coe v3) (coe v4) (coe v10) (coe v15) (coe v11) (coe v16)
                                (coe MAlonzo.Code.Once.LinCore.Core.Syntax.C_One_182))))
                     (coe
@@ -1088,8 +1088,8 @@ d_postO_1690 ::
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_LTy_180 ->
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_Tm_818 ->
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_Tm_818 ->
-  MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.T_Pos_1112 ->
-  MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.T_Pos_1112 ->
+  MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.T_Pos_1118 ->
+  MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.T_Pos_1118 ->
   Maybe MAlonzo.Code.Agda.Builtin.Sigma.T_Σ_14 ->
   Maybe MAlonzo.Code.Once.LinCore.Core.Syntax.T_Tm_818
 d_postO_1690 v0 v1 v2 v3 v4 v5 v6 v7 v8 v9 v10 v11 v12 v13
@@ -1102,10 +1102,10 @@ d_postO_1690 v0 v1 v2 v3 v4 v5 v6 v7 v8 v9 v10 v11 v12 v13
                     (coe
                        MAlonzo.Code.Once.LinCore.Core.Syntax.C__'8728'l__856
                        (coe
-                          MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.du_put_1138 (coe v4)
+                          MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.du_put_1144 (coe v4)
                           (coe v15) (coe v7))
                        (coe
-                          MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.du_plTm_1394
+                          MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.du_plTm_1400
                           (coe v4) (coe v5) (coe v9) (coe v12) (coe v15) (coe v16) (coe v7)))
                     (coe
                        d_tailO_1584 (coe v0) (coe v1) (coe v2) (coe v3) (coe v4) (coe v6)
@@ -1123,9 +1123,9 @@ d_kcTail_1758 ::
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_LTy_180 ->
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_LTy_180 ->
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_Tm_818 ->
-  MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.T_Kc_782 ->
+  MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.T_Kc_788 ->
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_Gr_158 ->
-  MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.T_Pos_1112 ->
+  MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.T_Pos_1118 ->
   Maybe MAlonzo.Code.Once.LinCore.Core.Syntax.T_Tm_818
 d_kcTail_1758 v0 v1 ~v2 v3 ~v4 v5 v6 v7 v8 v9 v10
   = du_kcTail_1758 v0 v1 v3 v5 v6 v7 v8 v9 v10
@@ -1136,13 +1136,13 @@ du_kcTail_1758 ::
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_LTy_180 ->
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_LTy_180 ->
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_Tm_818 ->
-  MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.T_Kc_782 ->
+  MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.T_Kc_788 ->
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_Gr_158 ->
-  MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.T_Pos_1112 ->
+  MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.T_Pos_1118 ->
   Maybe MAlonzo.Code.Once.LinCore.Core.Syntax.T_Tm_818
 du_kcTail_1758 v0 v1 v2 v3 v4 v5 v6 v7 v8
   = case coe v6 of
-      MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.C_kc'45'c_800
+      MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.C_kc'45'c_806
         -> case coe v5 of
              MAlonzo.Code.Once.LinCore.Core.Syntax.C_llamω'7580'_1166 v20 v21
                -> coe
@@ -1154,10 +1154,10 @@ du_kcTail_1758 v0 v1 v2 v3 v4 v5 v6 v7 v8
                           MAlonzo.Code.Once.LinCore.Core.Syntax.C__'8855't__186 (coe v2)
                           (coe v3))
                        (coe v4) (coe v7) (coe v3) (coe v4) (coe v20)
-                       (coe MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.C_pl_1124 v8)
-                       (coe MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.C_here_1116))
+                       (coe MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.C_pl_1130 v8)
+                       (coe MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.C_here_1122))
              _ -> MAlonzo.RTE.mazUnreachableError
-      MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.C_kc'45'l_814
+      MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.C_kc'45'l_820
         -> case coe v5 of
              MAlonzo.Code.Once.LinCore.Core.Syntax.C_llamω_1134 v20 v21
                -> coe
@@ -1175,7 +1175,7 @@ du_kcTail_1758 v0 v1 v2 v3 v4 v5 v6 v7 v8
                                (coe
                                   MAlonzo.Code.Once.LinCore.Core.Syntax.C__'8855't__186
                                   (coe
-                                     MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.du_put_1138
+                                     MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.du_put_1144
                                      (coe v2) (coe v8)
                                      (coe MAlonzo.Code.Once.LinCore.Core.Syntax.C_One_182))
                                   (coe v3))
@@ -1189,9 +1189,9 @@ du_kcTail_1758 v0 v1 v2 v3 v4 v5 v6 v7 v8
                     (coe
                        d_tailE_1300 (coe v0) (coe v1) (coe v2) (coe v3) (coe v4) (coe v7)
                        (coe v3) (coe v4) (coe v20) (coe v8)
-                       (coe MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.C_here_1116))
+                       (coe MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.C_here_1122))
              _ -> MAlonzo.RTE.mazUnreachableError
-      MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.C_kc'45'loop_828 v14
+      MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.C_kc'45'loop_834 v14
         -> coe MAlonzo.Code.Agda.Builtin.Maybe.C_nothing_18
       _ -> MAlonzo.RTE.mazUnreachableError
 -- Once.LinCore.CoreOpt.AccLoop.fdTail
@@ -1205,10 +1205,10 @@ d_fdTail_1804 ::
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_LTy_180 ->
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_LTy_180 ->
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_Tm_818 ->
-  MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.T_Pos_1112 ->
-  MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.T_Fd_1688 ->
+  MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.T_Pos_1118 ->
+  MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.T_Fd_1694 ->
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_Gr_158 ->
-  MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.T_Pos_1112 ->
+  MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.T_Pos_1118 ->
   Maybe MAlonzo.Code.Once.LinCore.Core.Syntax.T_Tm_818
 d_fdTail_1804 v0 v1 ~v2 v3 v4 ~v5 v6 v7 v8 v9 v10 v11 v12
   = du_fdTail_1804 v0 v1 v3 v4 v6 v7 v8 v9 v10 v11 v12
@@ -1220,32 +1220,32 @@ du_fdTail_1804 ::
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_LTy_180 ->
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_LTy_180 ->
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_Tm_818 ->
-  MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.T_Pos_1112 ->
-  MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.T_Fd_1688 ->
+  MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.T_Pos_1118 ->
+  MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.T_Fd_1694 ->
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_Gr_158 ->
-  MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.T_Pos_1112 ->
+  MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.T_Pos_1118 ->
   Maybe MAlonzo.Code.Once.LinCore.Core.Syntax.T_Tm_818
 du_fdTail_1804 v0 v1 v2 v3 v4 v5 v6 v7 v8 v9 v10
   = case coe v8 of
-      MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.C_fd'45'k_1700 v14
+      MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.C_fd'45'k_1706 v14
         -> coe
              du_kcTail_1758 (coe v0) (coe v1) (coe v2) (coe v4) (coe v5)
              (coe v6) (coe v14) (coe v9) (coe v10)
-      MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.C_fd'45'f_1716 v17
+      MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.C_fd'45'f_1722 v17
         -> case coe v6 of
              MAlonzo.Code.Once.LinCore.Core.Syntax.C__'8728'l__856 v20 v23 v24
                -> coe
                     du_fdTail_1804 (coe v0) (coe v1) (coe v20) (coe v3) (coe v4)
                     (coe v5) (coe v23) (coe v7) (coe v17) (coe v9) (coe v10)
              _ -> MAlonzo.RTE.mazUnreachableError
-      MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.C_fd'45'g_1734 v18 v19 v20
+      MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.C_fd'45'g_1740 v18 v19 v20
         -> case coe v6 of
              MAlonzo.Code.Once.LinCore.Core.Syntax.C__'8728'l__856 v22 v25 v26
                -> coe
                     du_fdTail_1804 (coe v0) (coe v1) (coe v2) (coe v22) (coe v4)
                     (coe v5) (coe v26) (coe v18) (coe v20) (coe v9) (coe v10)
              _ -> MAlonzo.RTE.mazUnreachableError
-      MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.C_fd'45'l_1752 v18
+      MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.C_fd'45'l_1758 v18
         -> case coe v2 of
              MAlonzo.Code.Once.LinCore.Core.Syntax.C__'8855't__186 v20 v21
                -> case coe v3 of
@@ -1253,7 +1253,7 @@ du_fdTail_1804 v0 v1 v2 v3 v4 v5 v6 v7 v8 v9 v10
                       -> case coe v6 of
                            MAlonzo.Code.Once.LinCore.Core.Syntax.C__'8855'l__868 v29 v30
                              -> case coe v7 of
-                                  MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.C_pl_1124 v34
+                                  MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.C_pl_1130 v34
                                     -> coe
                                          du_fdTail_1804 (coe v0) (coe v1) (coe v20) (coe v22)
                                          (coe v4) (coe v5) (coe v29) (coe v34) (coe v18) (coe v9)
@@ -1262,7 +1262,7 @@ du_fdTail_1804 v0 v1 v2 v3 v4 v5 v6 v7 v8 v9 v10
                            _ -> MAlonzo.RTE.mazUnreachableError
                     _ -> MAlonzo.RTE.mazUnreachableError
              _ -> MAlonzo.RTE.mazUnreachableError
-      MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.C_fd'45'r_1770 v19
+      MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.C_fd'45'r_1776 v19
         -> case coe v2 of
              MAlonzo.Code.Once.LinCore.Core.Syntax.C__'8855't__186 v20 v21
                -> case coe v3 of
@@ -1270,7 +1270,7 @@ du_fdTail_1804 v0 v1 v2 v3 v4 v5 v6 v7 v8 v9 v10
                       -> case coe v6 of
                            MAlonzo.Code.Once.LinCore.Core.Syntax.C__'8855'l__868 v29 v30
                              -> case coe v7 of
-                                  MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.C_pr_1132 v34
+                                  MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.C_pr_1138 v34
                                     -> coe
                                          du_fdTail_1804 (coe v0) (coe v1) (coe v21) (coe v23)
                                          (coe v4) (coe v5) (coe v30) (coe v34) (coe v19) (coe v9)
@@ -1279,7 +1279,7 @@ du_fdTail_1804 v0 v1 v2 v3 v4 v5 v6 v7 v8 v9 v10
                            _ -> MAlonzo.RTE.mazUnreachableError
                     _ -> MAlonzo.RTE.mazUnreachableError
              _ -> MAlonzo.RTE.mazUnreachableError
-      MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.C_fd'45'b_1782 v16
+      MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.C_fd'45'b_1788 v16
         -> case coe v6 of
              MAlonzo.Code.Once.LinCore.Core.Syntax.C_blift_1052 v20
                -> coe
@@ -1345,7 +1345,7 @@ d_callFd_1930 ::
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_LTy_180 ->
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_LTy_180 ->
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_Tm_818 ->
-  Maybe MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.T_Fd_1688 ->
+  Maybe MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.T_Fd_1694 ->
   Maybe MAlonzo.Code.Once.LinCore.Core.Syntax.T_Tm_818
 d_callFd_1930 ~v0 ~v1 ~v2 v3 v4 v5 v6 v7 v8
   = du_callFd_1930 v3 v4 v5 v6 v7 v8
@@ -1355,7 +1355,7 @@ du_callFd_1930 ::
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_LTy_180 ->
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_LTy_180 ->
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_Tm_818 ->
-  Maybe MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.T_Fd_1688 ->
+  Maybe MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.T_Fd_1694 ->
   Maybe MAlonzo.Code.Once.LinCore.Core.Syntax.T_Tm_818
 du_callFd_1930 v0 v1 v2 v3 v4 v5
   = case coe v5 of
@@ -1367,38 +1367,38 @@ du_callFd_1930 v0 v1 v2 v3 v4 v5
                 (coe
                    MAlonzo.Code.Once.LinCore.Core.Syntax.C__'8855't__186
                    (coe
-                      MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.du_fdX_1798 (coe v0)
+                      MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.du_fdX_1804 (coe v0)
                       (coe
                          MAlonzo.Code.Once.LinCore.Core.Syntax.C_Fn_192
                          (coe MAlonzo.Code.Once.LinCore.Core.Syntax.C_many_156) (coe v1)
                          (coe v2) (coe v3))
                       (coe v4)
-                      (coe MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.C_here_1116)
+                      (coe MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.C_here_1122)
                       (coe v6))
                    (coe v2))
                 (coe
-                   MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.du_fdBody_1880
+                   MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.du_fdBody_1886
                    (coe v0)
                    (coe
                       MAlonzo.Code.Once.LinCore.Core.Syntax.C_Fn_192
                       (coe MAlonzo.Code.Once.LinCore.Core.Syntax.C_many_156) (coe v1)
                       (coe v2) (coe v3))
                    (coe v1) (coe v2) (coe v3) (coe v4)
-                   (coe MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.C_here_1116)
+                   (coe MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.C_here_1122)
                    (coe v6))
                 (coe
                    MAlonzo.Code.Once.LinCore.Core.Syntax.C__'8855'l__868
                    (coe
-                      MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.du_enTm_1078
+                      MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.du_enTm_1084
                       (coe
-                         MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.du_fdRest_1838
+                         MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.du_fdRest_1844
                          (coe v0)
                          (coe
                             MAlonzo.Code.Once.LinCore.Core.Syntax.C_Fn_192
                             (coe MAlonzo.Code.Once.LinCore.Core.Syntax.C_many_156) (coe v1)
                             (coe v2) (coe v3))
                          (coe v4)
-                         (coe MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.C_here_1116)
+                         (coe MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.C_here_1122)
                          (coe v6)))
                    (coe MAlonzo.Code.Once.LinCore.Core.Syntax.C_lid_846)))
       MAlonzo.Code.Agda.Builtin.Maybe.C_nothing_18 -> coe v5
@@ -1444,7 +1444,7 @@ d_armBy_1948 v0 v1 v2 v3 v4 v5 v6 v7 v8
         -> coe
              du_callFd_1930 (coe v3) (coe v4) (coe v5) (coe v6) (coe v7)
              (coe
-                MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.d_fd'63'_2266
+                MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.d_fd'63'_2272
                 (coe v0) (coe v1) (coe v2) (coe v3)
                 (coe
                    MAlonzo.Code.Once.LinCore.Core.Syntax.C_Fn_192
@@ -1455,9 +1455,9 @@ d_armBy_1948 v0 v1 v2 v3 v4 v5 v6 v7 v8
                    (coe MAlonzo.Code.Once.LinCore.Core.Syntax.C_many_156) (coe v4)
                    (coe v5) (coe v6))
                 (coe
-                   MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.C_at'45'acc_910)
+                   MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.C_at'45'acc_916)
                 (coe v7)
-                (coe MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.C_here_1116))
+                (coe MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.C_here_1122))
       _ -> MAlonzo.RTE.mazUnreachableError
 -- Once.LinCore.CoreOpt.AccLoop.armStep
 d_armStep_1972 ::
@@ -1468,7 +1468,7 @@ d_armStep_1972 ::
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_Gr_158 ->
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_LTy_180 ->
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_LTy_180 ->
-  MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.T_Pos_1112 ->
+  MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.T_Pos_1118 ->
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_Tm_818 ->
   Maybe MAlonzo.Code.Once.LinCore.Core.Syntax.T_Tm_818
 d_armStep_1972 v0 v1 v2 v3 v4 v5 v6 v7 v8
@@ -1486,10 +1486,10 @@ d_stepMv_1998 ::
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_LTy_180 ->
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_LTy_180 ->
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_Tm_818 ->
-  MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.T_Pos_1112 ->
-  MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.T_Fd_1688 ->
+  MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.T_Pos_1118 ->
+  MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.T_Fd_1694 ->
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_Tm_818 ->
-  MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.T_Pos_1112 ->
+  MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.T_Pos_1118 ->
   Maybe MAlonzo.Code.Agda.Builtin.Sigma.T_Σ_14 ->
   Maybe MAlonzo.Code.Once.LinCore.Core.Syntax.T_Tm_818
 d_stepMv_1998 v0 v1 ~v2 v3 v4 v5 v6 v7 v8 v9 v10 v11 v12 v13
@@ -1503,10 +1503,10 @@ du_stepMv_1998 ::
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_LTy_180 ->
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_LTy_180 ->
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_Tm_818 ->
-  MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.T_Pos_1112 ->
-  MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.T_Fd_1688 ->
+  MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.T_Pos_1118 ->
+  MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.T_Fd_1694 ->
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_Tm_818 ->
-  MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.T_Pos_1112 ->
+  MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.T_Pos_1118 ->
   Maybe MAlonzo.Code.Agda.Builtin.Sigma.T_Σ_14 ->
   Maybe MAlonzo.Code.Once.LinCore.Core.Syntax.T_Tm_818
 du_stepMv_1998 v0 v1 v2 v3 v4 v5 v6 v7 v8 v9 v10 v11 v12
@@ -1523,9 +1523,9 @@ du_stepMv_1998 v0 v1 v2 v3 v4 v5 v6 v7 v8 v9 v10 v11 v12
                             (coe
                                MAlonzo.Code.Once.LinCore.Core.Syntax.C__'8855't__186
                                (coe
-                                  MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.du_put_1138
+                                  MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.du_put_1144
                                   (coe
-                                     MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.du_fdX_1798
+                                     MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.du_fdX_1804
                                      (coe v2) (coe v3) (coe v7) (coe v8) (coe v9))
                                   (coe v14) (coe MAlonzo.Code.Once.LinCore.Core.Syntax.C_One_182))
                                (coe v5))
@@ -1533,10 +1533,10 @@ du_stepMv_1998 v0 v1 v2 v3 v4 v5 v6 v7 v8 v9 v10 v11 v12
                             (coe
                                MAlonzo.Code.Once.LinCore.Core.Syntax.C__'8855'l__868
                                (coe
-                                  MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.du_plTm_1394
+                                  MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.du_plTm_1400
                                   (coe v2)
                                   (coe
-                                     MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.du_fdX_1798
+                                     MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.du_fdX_1804
                                      (coe v2) (coe v3) (coe v7) (coe v8) (coe v9))
                                   (coe v10) (coe v14) (coe v11) (coe v15)
                                   (coe MAlonzo.Code.Once.LinCore.Core.Syntax.C_One_182))
@@ -1557,8 +1557,8 @@ d_stepFd_2030 ::
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_LTy_180 ->
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_LTy_180 ->
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_Tm_818 ->
-  MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.T_Pos_1112 ->
-  Maybe MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.T_Fd_1688 ->
+  MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.T_Pos_1118 ->
+  Maybe MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.T_Fd_1694 ->
   Maybe MAlonzo.Code.Once.LinCore.Core.Syntax.T_Tm_818
 d_stepFd_2030 v0 v1 v2 v3 v4 v5 v6 v7 v8 v9
   = case coe v9 of
@@ -1570,54 +1570,54 @@ d_stepFd_2030 v0 v1 v2 v3 v4 v5 v6 v7 v8 v9
                 (coe MAlonzo.Code.Once.LinCore.Core.Syntax.C_many_156) (coe v4)
                 (coe v5) (coe v6))
              (coe v4) (coe v5) (coe v6) (coe v7)
-             (coe MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.C_here_1116)
+             (coe MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.C_here_1122)
              (coe v10)
              (coe
-                MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.du_enTm_1078
+                MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.du_enTm_1084
                 (coe
-                   MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.du_fdRest_1838
+                   MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.du_fdRest_1844
                    (coe v3)
                    (coe
                       MAlonzo.Code.Once.LinCore.Core.Syntax.C_Fn_192
                       (coe MAlonzo.Code.Once.LinCore.Core.Syntax.C_many_156) (coe v4)
                       (coe v5) (coe v6))
                    (coe v7)
-                   (coe MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.C_here_1116)
+                   (coe MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.C_here_1122)
                    (coe v10)))
              (coe v8)
              (coe
                 d_plF'63'_1180 (coe v0) (coe v1) (coe v2) (coe v3)
                 (coe
-                   MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.du_put_1138
+                   MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.du_put_1144
                    (coe
                       MAlonzo.Code.Once.LinCore.Core.Syntax.C_Fn_192
                       (coe MAlonzo.Code.Once.LinCore.Core.Syntax.C_many_156) (coe v4)
                       (coe v5) (coe v6))
-                   (coe MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.C_here_1116)
+                   (coe MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.C_here_1122)
                    (coe
-                      MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.du_fdX_1798 (coe v3)
+                      MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.du_fdX_1804 (coe v3)
                       (coe
                          MAlonzo.Code.Once.LinCore.Core.Syntax.C_Fn_192
                          (coe MAlonzo.Code.Once.LinCore.Core.Syntax.C_many_156) (coe v4)
                          (coe v5) (coe v6))
                       (coe v7)
-                      (coe MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.C_here_1116)
+                      (coe MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.C_here_1122)
                       (coe v10)))
                 (coe
                    MAlonzo.Code.Once.LinCore.Core.Syntax.C_Fn_192
                    (coe MAlonzo.Code.Once.LinCore.Core.Syntax.C_many_156) (coe v4)
                    (coe v5) (coe v6))
                 (coe
-                   MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.du_enTm_1078
+                   MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.du_enTm_1084
                    (coe
-                      MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.du_fdRest_1838
+                      MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.du_fdRest_1844
                       (coe v3)
                       (coe
                          MAlonzo.Code.Once.LinCore.Core.Syntax.C_Fn_192
                          (coe MAlonzo.Code.Once.LinCore.Core.Syntax.C_many_156) (coe v4)
                          (coe v5) (coe v6))
                       (coe v7)
-                      (coe MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.C_here_1116)
+                      (coe MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.C_here_1122)
                       (coe v10)))
                 (coe v8))
       MAlonzo.Code.Agda.Builtin.Maybe.C_nothing_18 -> coe v9
@@ -1631,7 +1631,7 @@ d_stepBy_2054 ::
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_Gr_158 ->
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_LTy_180 ->
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_LTy_180 ->
-  MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.T_Pos_1112 ->
+  MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.T_Pos_1118 ->
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_Tm_818 ->
   T_RdV_1846 -> Maybe MAlonzo.Code.Once.LinCore.Core.Syntax.T_Tm_818
 d_stepBy_2054 v0 v1 v2 v3 v4 v5 v6 v7 v8 v9
@@ -1665,7 +1665,7 @@ d_stepBy_2054 v0 v1 v2 v3 v4 v5 v6 v7 v8 v9
              d_stepFd_2030 (coe v0) (coe v1) (coe v2) (coe v3) (coe v4) (coe v5)
              (coe v6) (coe v8) (coe v7)
              (coe
-                MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.d_fd'63'_2266
+                MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.d_fd'63'_2272
                 (coe v0) (coe v1) (coe v2) (coe v3)
                 (coe
                    MAlonzo.Code.Once.LinCore.Core.Syntax.C_Fn_192
@@ -1676,9 +1676,9 @@ d_stepBy_2054 v0 v1 v2 v3 v4 v5 v6 v7 v8 v9
                    (coe MAlonzo.Code.Once.LinCore.Core.Syntax.C_many_156) (coe v4)
                    (coe v5) (coe v6))
                 (coe
-                   MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.C_at'45'acc_910)
+                   MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.C_at'45'acc_916)
                 (coe v8)
-                (coe MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.C_here_1116))
+                (coe MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.C_here_1122))
       _ -> MAlonzo.RTE.mazUnreachableError
 -- Once.LinCore.CoreOpt.AccLoop.consT
 d_consT_2074 ::
@@ -1717,19 +1717,19 @@ d_consP_2088 ::
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_LF_136 ->
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_LoopL_1794 ->
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_LTy_180 ->
-  MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.T_Pos_1112
+  MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.T_Pos_1118
 d_consP_2088 ~v0 ~v1 v2 ~v3 = du_consP_2088 v2
 du_consP_2088 ::
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_LoopL_1794 ->
-  MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.T_Pos_1112
+  MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.T_Pos_1118
 du_consP_2088 v0
   = case coe v0 of
       MAlonzo.Code.Once.LinCore.Core.Syntax.C_l'45'list_1798
         -> coe
-             MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.C_pr_1132
-             (coe MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.C_here_1116)
+             MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.C_pr_1138
+             (coe MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.C_here_1122)
       MAlonzo.Code.Once.LinCore.Core.Syntax.C_l'45'nat_1800
-        -> coe MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.C_here_1116
+        -> coe MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.C_here_1122
       _ -> MAlonzo.RTE.mazUnreachableError
 -- Once.LinCore.CoreOpt.AccLoop.layer
 d_layer_2106 ::
@@ -1791,19 +1791,19 @@ d_ext_2162 ::
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_LTy_180 ->
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_LTy_180 ->
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_LTy_180 ->
-  MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.T_Pos_1112 ->
+  MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.T_Pos_1118 ->
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_Tm_818
 d_ext_2162 ~v0 ~v1 ~v2 v3 v4 v5 = du_ext_2162 v3 v4 v5
 du_ext_2162 ::
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_LTy_180 ->
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_LTy_180 ->
-  MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.T_Pos_1112 ->
+  MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.T_Pos_1118 ->
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_Tm_818
 du_ext_2162 v0 v1 v2
   = case coe v2 of
-      MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.C_here_1116
+      MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.C_here_1122
         -> coe MAlonzo.Code.Once.LinCore.Core.Syntax.C_lul'8315'_892
-      MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.C_pl_1124 v6
+      MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.C_pl_1130 v6
         -> case coe v0 of
              MAlonzo.Code.Once.LinCore.Core.Syntax.C__'8855't__186 v7 v8
                -> coe
@@ -1811,7 +1811,7 @@ du_ext_2162 v0 v1 v2
                     (coe
                        MAlonzo.Code.Once.LinCore.Core.Syntax.C__'8855't__186
                        (coe
-                          MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.du_put_1138 (coe v7)
+                          MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.du_put_1144 (coe v7)
                           (coe v6) (coe MAlonzo.Code.Once.LinCore.Core.Syntax.C_One_182))
                        (coe
                           MAlonzo.Code.Once.LinCore.Core.Syntax.C__'8855't__186 (coe v8)
@@ -1822,7 +1822,7 @@ du_ext_2162 v0 v1 v2
                        (coe
                           MAlonzo.Code.Once.LinCore.Core.Syntax.C__'8855't__186
                           (coe
-                             MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.du_put_1138 (coe v7)
+                             MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.du_put_1144 (coe v7)
                              (coe v6) (coe MAlonzo.Code.Once.LinCore.Core.Syntax.C_One_182))
                           (coe
                              MAlonzo.Code.Once.LinCore.Core.Syntax.C__'8855't__186 (coe v1)
@@ -1838,7 +1838,7 @@ du_ext_2162 v0 v1 v2
                              (coe
                                 MAlonzo.Code.Once.LinCore.Core.Syntax.C__'8855't__186
                                 (coe
-                                   MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.du_put_1138
+                                   MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.du_put_1144
                                    (coe v7) (coe v6)
                                    (coe MAlonzo.Code.Once.LinCore.Core.Syntax.C_One_182))
                                 (coe v1))
@@ -1849,7 +1849,7 @@ du_ext_2162 v0 v1 v2
                              (coe du_ext_2162 (coe v7) (coe v1) (coe v6))
                              (coe MAlonzo.Code.Once.LinCore.Core.Syntax.C_lid_846))))
              _ -> MAlonzo.RTE.mazUnreachableError
-      MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.C_pr_1132 v6
+      MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.C_pr_1138 v6
         -> case coe v0 of
              MAlonzo.Code.Once.LinCore.Core.Syntax.C__'8855't__186 v7 v8
                -> coe
@@ -1859,7 +1859,7 @@ du_ext_2162 v0 v1 v2
                        (coe
                           MAlonzo.Code.Once.LinCore.Core.Syntax.C__'8855't__186
                           (coe
-                             MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.du_put_1138 (coe v8)
+                             MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.du_put_1144 (coe v8)
                              (coe v6) (coe MAlonzo.Code.Once.LinCore.Core.Syntax.C_One_182))
                           (coe v1)))
                     (coe MAlonzo.Code.Once.LinCore.Core.Syntax.C_lassoc'8315'_912)
@@ -1930,7 +1930,7 @@ du_roundX_2180 v0 v1 v2 v3 v4 v5
                   (coe
                      MAlonzo.Code.Once.LinCore.Core.Syntax.C__'8855't__186 (coe v1)
                      (coe
-                        MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.du_put_1138
+                        MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.du_put_1144
                         (coe
                            du_consT_2074 (coe v0) (coe v3)
                            (coe MAlonzo.Code.Once.LinCore.Core.Syntax.C_μt_196 (coe v0)))
@@ -1944,7 +1944,7 @@ du_roundX_2180 v0 v1 v2 v3 v4 v5
                      (coe
                         MAlonzo.Code.Once.LinCore.Core.Syntax.C__'8855't__186
                         (coe
-                           MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.du_put_1138
+                           MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.du_put_1144
                            (coe
                               du_consT_2074 (coe v0) (coe v3)
                               (coe MAlonzo.Code.Once.LinCore.Core.Syntax.C_μt_196 (coe v0)))
@@ -1959,7 +1959,7 @@ du_roundX_2180 v0 v1 v2 v3 v4 v5
                      (coe
                         MAlonzo.Code.Once.LinCore.Core.Syntax.C__'8855't__186 (coe v1)
                         (coe
-                           MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.du_put_1138
+                           MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.du_put_1144
                            (coe
                               du_consT_2074 (coe v0) (coe v3)
                               (coe MAlonzo.Code.Once.LinCore.Core.Syntax.C_μt_196 (coe v0)))
@@ -1974,7 +1974,7 @@ du_roundX_2180 v0 v1 v2 v3 v4 v5
                         (coe
                            MAlonzo.Code.Once.LinCore.Core.Syntax.C__'8855't__186
                            (coe
-                              MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.du_put_1138
+                              MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.du_put_1144
                               (coe
                                  du_consT_2074 (coe v0) (coe v3)
                                  (coe MAlonzo.Code.Once.LinCore.Core.Syntax.C_μt_196 (coe v0)))
@@ -2172,7 +2172,7 @@ du_loopR_2276 v0 v1 v2 v3 v4 v5 v6
                           (coe
                              MAlonzo.Code.Once.LinCore.Core.Syntax.C__'8855't__186
                              (coe
-                                MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.du_put_1138
+                                MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.du_put_1144
                                 (coe
                                    du_consT_2074 (coe v1) (coe v4)
                                    (coe MAlonzo.Code.Once.LinCore.Core.Syntax.C_μt_196 (coe v1)))
@@ -2508,7 +2508,7 @@ d_acFn_2682 ::
   MAlonzo.Code.Once.SourcePath.T_SrcPath_60 ->
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_Tm_818 ->
   T_FnV_2642 ->
-  Maybe MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.T_Kc_782
+  Maybe MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.T_Kc_788
 d_acFn_2682 v0 v1 ~v2 v3 v4 v5 ~v6 v7 v8
   = du_acFn_2682 v0 v1 v3 v4 v5 v7 v8
 du_acFn_2682 ::
@@ -2519,7 +2519,7 @@ du_acFn_2682 ::
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_LTy_180 ->
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_Tm_818 ->
   T_FnV_2642 ->
-  Maybe MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.T_Kc_782
+  Maybe MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.T_Kc_788
 du_acFn_2682 v0 v1 v2 v3 v4 v5 v6
   = case coe v6 of
       C_fv_2650
@@ -2528,7 +2528,7 @@ du_acFn_2682 v0 v1 v2 v3 v4 v5 v6
                -> coe
                     du_m1_992
                     (coe
-                       MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.C_kc'45'loop_828)
+                       MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.C_kc'45'loop_834)
                     (coe
                        d_loopF_2390 (coe v0) (coe v1) (coe v2) (coe v3) (coe v11)
                        (coe v12) (coe v13)
@@ -2548,7 +2548,7 @@ d_acBy_2706 ::
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_LTy_180 ->
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_Tm_818 ->
   T_AcV_2406 ->
-  Maybe MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.T_Kc_782
+  Maybe MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.T_Kc_788
 d_acBy_2706 v0 v1 ~v2 ~v3 v4 v5 v6 = du_acBy_2706 v0 v1 v4 v5 v6
 du_acBy_2706 ::
   MAlonzo.Code.Once.Spec.Numerics.T_TargetNum_6 ->
@@ -2556,7 +2556,7 @@ du_acBy_2706 ::
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_LTy_180 ->
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_Tm_818 ->
   T_AcV_2406 ->
-  Maybe MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.T_Kc_782
+  Maybe MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.T_Kc_788
 du_acBy_2706 v0 v1 v2 v3 v4
   = case coe v4 of
       C_av_2422
@@ -2593,7 +2593,7 @@ d_ac'63'_2724 ::
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_LTy_180 ->
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_LTy_180 ->
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_Tm_818 ->
-  Maybe MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.T_Kc_782
+  Maybe MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.T_Kc_788
 d_ac'63'_2724 v0 v1 ~v2 v3 v4 v5 = du_ac'63'_2724 v0 v1 v3 v4 v5
 du_ac'63'_2724 ::
   MAlonzo.Code.Once.Spec.Numerics.T_TargetNum_6 ->
@@ -2601,7 +2601,7 @@ du_ac'63'_2724 ::
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_LTy_180 ->
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_LTy_180 ->
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_Tm_818 ->
-  Maybe MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.T_Kc_782
+  Maybe MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.T_Kc_788
 du_ac'63'_2724 v0 v1 v2 v3 v4
   = coe
       du_acBy_2706 (coe v0) (coe v1) (coe v3) (coe v4)
@@ -2610,27 +2610,27 @@ du_ac'63'_2724 v0 v1 v2 v3 v4
 d_accLeaf_2730 ::
   MAlonzo.Code.Once.Spec.Numerics.T_TargetNum_6 ->
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_Cx_730 ->
-  MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.T_At_902 ->
+  MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.T_At_908 ->
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_LTy_180 ->
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_LTy_180 ->
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_LTy_180 ->
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_Tm_818 ->
-  Maybe MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.T_Kc_782
+  Maybe MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.T_Kc_788
 d_accLeaf_2730 v0 v1 v2 ~v3 v4 v5 v6
   = du_accLeaf_2730 v0 v1 v2 v4 v5 v6
 du_accLeaf_2730 ::
   MAlonzo.Code.Once.Spec.Numerics.T_TargetNum_6 ->
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_Cx_730 ->
-  MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.T_At_902 ->
+  MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.T_At_908 ->
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_LTy_180 ->
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_LTy_180 ->
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_Tm_818 ->
-  Maybe MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.T_Kc_782
+  Maybe MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.T_Kc_788
 du_accLeaf_2730 v0 v1 v2 v3 v4 v5
   = coe
       du_orM_1022
       (coe
-         MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.du_kcAt_1002
+         MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.du_kcAt_1008
          (coe v3) (coe v4) (coe v2) (coe v5))
       (coe du_ac'63'_2724 (coe v0) (coe v1) (coe v3) (coe v4) (coe v5))
 -- Once.LinCore.CoreOpt.AccLoop.accAt
@@ -2642,11 +2642,11 @@ d_accAt_2754 ::
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_LTy_180 ->
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_LTy_180 ->
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_LTy_180 ->
-  MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.T_At_902 ->
-  MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.T_Lv_2276 ->
+  MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.T_At_908 ->
+  MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.T_Lv_2282 ->
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_Tm_818 ->
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_Tm_818 ->
-  Maybe MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.T_Ev_2314
+  Maybe MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.T_Ev_2320
 d_accAt_2754 v0 v1 v2 ~v3 v4 v5 v6 v7 v8 v9 v10
   = du_accAt_2754 v0 v1 v2 v4 v5 v6 v7 v8 v9 v10
 du_accAt_2754 ::
@@ -2656,14 +2656,14 @@ du_accAt_2754 ::
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_LTy_180 ->
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_LTy_180 ->
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_LTy_180 ->
-  MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.T_At_902 ->
-  MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.T_Lv_2276 ->
+  MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.T_At_908 ->
+  MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.T_Lv_2282 ->
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_Tm_818 ->
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_Tm_818 ->
-  Maybe MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.T_Ev_2314
+  Maybe MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.T_Ev_2320
 du_accAt_2754 v0 v1 v2 v3 v4 v5 v6 v7 v8 v9
   = coe
-      MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.du_evW_2486 (coe v0)
+      MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.du_evW_2492 (coe v0)
       (coe v1) (coe v2) (coe v3) (coe v4) (coe v5)
       (\ v10 v11 v12 v13 ->
          coe du_accLeaf_2730 (coe v0) (coe v1) (coe v6) v11 v12 v13)

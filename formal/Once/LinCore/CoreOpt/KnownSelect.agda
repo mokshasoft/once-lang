@@ -3,24 +3,24 @@
 
 ------------------------------------------------------------------------
 -- Once.LinCore.CoreOpt.KnownSelect — plan 0.159 bool L1, PROTOTYPE (unproved): A CASE WHOSE ARMS ARE
--- CONSTANT TAGS IS ITS TEST (the coproduct's η).
+-- CONSTANT TAGS IS ITS TEST (the coproduct's η), OR ITS NEGATION (its braiding).
 --
 -- On `Bool = One ⊕ One`, after the distributive law (the bridge's `case` of a test, its context paired
 -- with it), arms that only drop their context and inject:
 --
 --   [inl ∘ k₁ , inr ∘ k₂] ∘ dist ∘ r  =  λ ∘ (drop ⊗ id) ∘ r                   (η: the test itself)
+--   [inr ∘ k₁ , inl ∘ k₂] ∘ dist ∘ r  =  [inr , inl] ∘ λ ∘ (drop ⊗ id) ∘ r     (σ: the test negated)
 --   [inj ∘ k₁ , inj ∘ k₂] ∘ dist ∘ r  =  inj ∘ drop ∘ r                       (one constant)
 --
 -- `k₁`, `k₂` are structural (no op, no loop, no copy: `pureK`), and the context `X` is flat (`flatL`), so
--- each is the one map `X ⊗ One → One` and its drop has no event. The result has no branch, so a closure
+-- each is the one map `X ⊗ One → One` and its drop has no event. The result has no branch: σ's braiding
+-- `[inr , inl]` (`Core.BoolSwap`) is a tag flipped, one step in the image (`vz`, `out-z`), so a closure
 -- whose body this was is entered in place (`CoreOpt.KnownClosure`'s `branchFree`). No op is added
 -- (`CoreOpt.OpsKept` as it is).
 --
--- NOT here: σ, `[inr ∘ k₁ , inl ∘ k₂]`, the test negated. Negating the comparison (`eq` ↦ `ne`) calls an
--- op the term did not, and the image's arith blocks are those of the core BEFORE CoreOpt
--- (`Compile.ImageAndFile.blocksAt`, sound by OpsKept): tried, the `ne` block was missing at the link.
--- The braiding `[inr , inl]` is the principled form; it needs a branch-free lowering (a tag flip, a
--- register op beside `out-nz`), recorded in the plan.
+-- (Tried first for σ: negating the comparison, `eq` ↦ `ne`. It calls an op the term did not, and the
+-- image's arith blocks are those of the core BEFORE CoreOpt (`Compile.ImageAndFile.blocksAt`, sound by
+-- OpsKept): the `ne` block was missing at the link.)
 ------------------------------------------------------------------------
 
 open import Once.Spec.Numerics using (TargetNum)
@@ -32,6 +32,7 @@ open import Data.Maybe using (Maybe; just; nothing)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl)
 open import Once.LinCore.Core.Syntax fmt
 open import Once.LinCore.CoreOpt.KnownClosure fmt using (flatL)
+open import Once.LinCore.Core.BoolSwap fmt using (bswap; isBool)
 
 ------------------------------------------------------------------------
 -- 1. The arms
@@ -68,11 +69,6 @@ injOf (blift t) = injOf t
 {-# CATCHALL #-}
 injOf t         = nothing
 
-isBool : (C : LTy) → Maybe (C ≡ (One ⊕t One))
-isBool (One ⊕t One) = just refl
-{-# CATCHALL #-}
-isBool C            = nothing
-
 ------------------------------------------------------------------------
 -- 2. ★ The rule
 ------------------------------------------------------------------------
@@ -89,6 +85,7 @@ selV t                            = nsv
 
 selS : ∀ {Γ E S X} → Maybe Bool → Maybe Bool → Tm Γ E S (X ⊗t (One ⊕t One)) → Maybe (Tm Γ E S (One ⊕t One))
 selS (just false) (just true)  r = just (lul ∘l ((drop ⊗l lid) ∘l r))
+selS (just true)  (just false) r = just (bswap ∘l (lul ∘l ((drop ⊗l lid) ∘l r)))
 selS (just false) (just false) r = just (linl ∘l (drop ∘l r))
 selS (just true)  (just true)  r = just (linr ∘l (drop ∘l r))
 {-# CATCHALL #-}

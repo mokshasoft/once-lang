@@ -558,6 +558,9 @@ data RegOp : Set where
   -- the block itself just wrote — so the word is never behind a pointer.
   -- Lowered as real instructions (x86 `cmp; sbb; add`, riscv `snez`).
   out-nz             : RegOp
+  -- (plan 0.159 bool L1 PROTOTYPE) A TAG FLIPPED: `Output := SV-Tag (Output = 0)`, the coproduct's braiding
+  -- on `Bool = Unit + Unit` (inl ↔ inr) branch-free (x86 `cmp; sbb; imul`, riscv `addi -1; sltu`: on a tag)
+  out-z              : RegOp
   -- ★ D628 (plan 0.159): a PURE SigOp on register words — its argument's words, in order, are the
   -- registers `as`, its answer is written to `d`. A sigop's code at the site, its operands where the
   -- register allocator put them (`VEmit`): an arith block is its body inline, `addq %rbp, %rbx` for
@@ -591,6 +594,14 @@ sv-nz (SV-Tag n)          = SV-Tag (if n ℕ.≡ᵇ 0 then 0 else 1)
 sv-nz (SV-Lit fits-float _) = SV-Tag 1
 sv-nz (SV-Ptr _)          = SV-Tag 1
 sv-nz (SV-Code _)         = SV-Tag 1
+
+-- (plan 0.159 bool L1 PROTOTYPE) a tag flipped: 0 (inl) ↦ 1 (inr), anything else ↦ 0
+sv-z : ∀ {FS} → StoredValue FS → StoredValue FS
+sv-z (SV-Lit fits-int w) = SV-Tag (if w ℕ.≡ᵇ 0 then 1 else 0)
+sv-z (SV-Tag n)          = SV-Tag (if n ℕ.≡ᵇ 0 then 1 else 0)
+sv-z (SV-Lit fits-float _) = SV-Tag 0
+sv-z (SV-Ptr _)          = SV-Tag 0
+sv-z (SV-Code _)         = SV-Tag 0
 
 -- plan 0.111 (D773): WHAT `out-nz` MAY TEST: the register was written since the last external
 -- call, and an `Int` in it is a word of the target (a wider number is in no register).
@@ -759,6 +770,7 @@ decodeM b nothing   = nothing
 
 setReg : ∀ {FS} → RegOp → LocState FS → Registers FS
 setReg out-nz             s = writeReg (regs s) Output (sv-nz (readReg (regs s) Output))
+setReg out-z              s = writeReg (regs s) Output (sv-z (readReg (regs s) Output))
 setReg (r-sigop {B = B} si as d) s =
   writeReg (regs s) d (rSigopVal si (effect si) (fits-in-reg? B) (decodeM (baseA si) (opndWords s as)))
 
