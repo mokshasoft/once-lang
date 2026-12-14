@@ -865,9 +865,21 @@ module In (U : Univ) where
     tt , inF (tys-cl U m (here refl)) , tt , tt , peel-in H t (tys-cl U m (there (here refl))) ck
   peel-in (G ⊕f H) (t-sum a b)  m ck = peel-in G a (tys-cl U m (here refl)) ck , peel-in H b (tys-cl U m (there (here refl))) ck
 
+  -- (prototype, tree T2) an inlined free is inside when the frees it still calls are
+  frK-in : ∀ A {Es S T} {k : Codeᴵ (Es ∣ One ∷ S) T} → A ∈ tys U → CIn k → CIn (frK A k)
+  frK-in One          m ck = ck
+  frK-in Zero         m ck = tt , ck
+  frK-in (A ⊗t B)     m ck = tt , frK-in A (tys-cl U m (here refl)) (tt , frK-in B (tys-cl U m (there (here refl))) (tt , tt , ck))
+  frK-in (A ⊕t B)     m ck = frK-in A (tys-cl U m (here refl)) ck , frK-in B (tys-cl U m (there (here refl))) ck
+  frK-in (Bt b)       m ck = tt , ck
+  frK-in (μt F)       m ck = inF m , ck
+  frK-in (Ct l X)     m ck = inF m , ck
+  frK-in (Fn k g A B) m ck = tt , ck
+  frK-in (Nu F)       m ck = tt , ck
+
   freeμ-in : ∀ F (t : Maybe (Tail F)) → LF∙ F (μt F) ∈ tys U → CIn (freeμ F t)
   freeμ-in F (just t) m = tt , (tt , peel-in F t m tt) , tt , tt
-  freeμ-in F nothing  m = tt , inF m , tt
+  freeμ-in F nothing  m = tt , frK-in (LF∙ F (μt F)) m tt
 
   free-in : ∀ T → comps T ⊆ tys U → BIn (kf T)
   free-in One          h = tt

@@ -403,10 +403,23 @@ peel {F} (G ⊗f H) (t-pair n t) k =
   unpair ⨾ call (kfree (LF∙ G (μt F))) ⨾ pair ⨾ prim ε lul ⨾ peel H t k
 peel (G ⊕f H) (t-sum a b) k = case (peel G a k) (peel H b k)
 
+-- (prototype, plan 0.159 tree T2) the free of the top operand, then `k`: its layers inlined, structural
+-- on the type, in `freeᴵ`'s order; a call only where the free recurses (a μ) or goes through a tag
+frK : ∀ A {Es S T} → Codeᴵ (Es ∣ One ∷ S) T → Codeᴵ (Es ∣ A ∷ S) T
+frK One          k = k
+frK Zero         k = stuck ⨾ k
+frK (A ⊗t B)     k = unpair ⨾ frK A (swap ⨾ frK B (pair ⨾ prim ε lul ⨾ k))
+frK (A ⊕t B)     k = case (frK A k) (frK B k)
+frK (Bt b)       k = prim ε drop ⨾ k
+frK (μt F)       k = call (kfree (μt F)) ⨾ k
+frK (Ct l X)     k = call (kfree (Ct l X)) ⨾ k
+frK (Fn k′ g A B) k = cfree ⨾ k
+frK (Nu F)       k = nfree ⨾ k
+
 -- a μ's free: a loop over its layers where they are `Tail`, else a call per cell
 freeμ : ∀ F → Maybe (Tail F) → Block (bsig nothing (μt F) One)
 freeμ F (just t) = elift ⨾ floop (prim ε lOutμ ⨾ peel F t end) ⨾ epop ⨾ end
-freeμ F nothing  = prim ε lOutμ ⨾ call (kfree (LF∙ F (μt F))) ⨾ end
+freeμ F nothing  = prim ε lOutμ ⨾ frK (LF∙ F (μt F)) end
 
 -- a FREE of every cell of the operand, by its type: a cell, then what it
 -- held (`Events.Semantics.freeAll`)
