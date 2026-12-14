@@ -287,7 +287,7 @@ module WithCPU (needs : Arch → CanonicalName → ℕ)
   -- has no runnable behaviour, so `compile ≡ nothing`. PLAN 0.107: the bytes are
   -- `as` on the PRINT of the emitted FILE — the same file the obligations below
   -- are about. Explicit-argument helpers, no `with`.
-  -- D353: the text assembled is `E.assemblyCore`'s (plan 0.146 D466; was master's
+  -- D353: the text assembled is the driver's (plan 0.146 D466; was master's
   -- `C.assemblyFromModule`), the very function the CLI's `build` calls
   -- (`Extract.Root.runs.assembly`), so the CLI's compiler is the one this theorem is
   -- about, not a wrapper around it.

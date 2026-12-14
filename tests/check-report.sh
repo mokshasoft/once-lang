@@ -6,8 +6,7 @@
 #
 # A test lists the lines it expects with `--  report: <line>` directives, written with two blanks
 # after `--` so `once fmt` keeps each one whole (a comment line indented past `-- ` is kept as
-# written, Format.Comment; one blank would let it wrap a long line). When the build params
-# are not `--slot` (D775: the register lowering is the default; the slot path has no report), the test is built once more with `--report` (and
+# written, Format.Comment; one blank would let it wrap a long line). The test is built once more with `--report` (and
 # its `-- report-params:` flags, e.g. `--inline`), and each listed line must be in OUTBASE.report
 # verbatim; a line whose path is `?` fails it too (every fold is placed). The lines are
 # arch-independent, so the three runners share one directive list. Tests never read assembly.
@@ -16,7 +15,6 @@
 # Exit 0: nothing to check, or every line found; 1: a line missing (printed), or no report written.
 set -u
 ONCE="$1"; TARGET="$2"; STRATA="$3"; TEST="$4"; PARAMS="$5"; OUT="$6"; shift 6
-case " $PARAMS " in *" --slot "*) exit 0 ;; esac   # D775: every build but `--slot` is the register lowering
 grep -qE '^-- *report:' "$TEST" || exit 0
 extra="$(grep -oiE '^-- *report-params:.*' "$TEST" | sed -E 's/^-- *report-params: *//I' | head -1)"
 rm -f "$OUT.report"   # a failed build leaves none

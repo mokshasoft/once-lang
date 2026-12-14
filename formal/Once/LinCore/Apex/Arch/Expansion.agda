@@ -110,7 +110,7 @@ module NewImageX (tbl : List IRFun) (ir : Once.IR.IR Once.IRTy.Unit Once.IRTy.Un
                    LI.flat-sound
                    (table P″ bs namedˣ (ext-missˣ O)) LI.flat-ir
 
-    -- ★★ THE FILE OF THE EXPANSION (what the compiler writes: `Compile.ImageAndFile.fileAt`) runs with the
+    -- ★★ THE FILE OF THE EXPANSION (`Compile.ImageAndFile.fileOfImage`) runs with the
     -- program's trace, and is what the assembler demands
     file-trˣ : (ex : List String) → Owed
              → run-file (Backend.file B P″ (file-table (Backend.payload B) bs) ex) ⊑ᵗ⟨ _≡_ ⟩ ⟦ just (irProgram tbl ir) ⟧IRᵗ (fs-numerics FS) (FrameSemantics.fs-interp FS)

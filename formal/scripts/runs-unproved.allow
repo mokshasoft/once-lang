@@ -61,26 +61,8 @@ Once.LinCore.Compile.Driver.coreTextMain           D783  the `--dump-core` print
 Once.LinCore.Compile.Driver.coreTextᵛ              D783  the `--dump-core` printer
 Once.LinCore.Compile.Driver.dumpCoreᵛ              D783  the `--dump-core` printer
 
-# The slot file (`--slot`): outside the proof since D775, built only on request, until T5 deletes it.
-Once.LinCore.Compile.Driver.assemblyCore           D775  the `--slot` file, outside the proof
-Once.LinCore.Compile.Driver.assemblyCoreᵘ          D775  the `--slot` file unchecked, outside the proof
-Once.LinCore.Compile.Driver.coreAt                 D775  the `--slot` file, outside the proof
-Once.LinCore.Compile.Driver.coreAtᵘ                D775  the `--slot` file unchecked, outside the proof
-Once.LinCore.Compile.Driver.coreAfter              D775  the `--slot` file, outside the proof
-Once.LinCore.Compile.Driver.coreAfterᵘ             D775  the `--slot` file unchecked, outside the proof
-Once.LinCore.Compile.Driver.coreFileOf             D775  the `--slot` file, outside the proof
-Once.LinCore.Compile.Driver.mainAt                 D775  the `--slot` file, outside the proof
-Once.LinCore.Compile.Driver.mainAtᵘ                D775  the `--slot` file unchecked, outside the proof
-Once.LinCore.Compile.Driver.srcsAt                 D775  the `--slot` file, outside the proof
-Once.LinCore.Compile.Driver.srcsAtᵘ                D775  the `--slot` file unchecked, outside the proof
-Once.LinCore.Compile.Driver.fileOf                 D775  the `--slot` file, outside the proof
-Once.LinCore.Compile.Driver.fileOfᵘ                D775  the `--slot` file unchecked, outside the proof
-Once.LinCore.Compile.ImageAndFile.fileAt           D775  the `--slot` file, outside the proof
-Once.LinCore.Compile.ImageAndFile.fileAtᵘ          D775  the `--slot` file unchecked, outside the proof
-Once.LinCore.Compile.ImageAndFile.imageAtˣ         D775  the `--slot` image, outside the proof
-Once.LinCore.Compile.ImageAndFile.imageAtᶜ         D775  the `--slot` image, outside the proof
-Once.LinCore.Compile.ImageAndFile.imageAtₘ         D775  the `--slot` image, outside the proof
-Once.LinCore.Compile.ImageAndFile.univT            D775  the `--slot` image's table, outside the proof
+# The `--report` printer's universe table (D783): no file is built from it.
+Once.LinCore.Compile.ImageAndFile.univT            D783  the `--report` printer's table
 
 # `--unchecked` on the default build (D780): the register lowering's file without room checks, outside the proof.
 Once.LinCore.Compile.Driver.fileOfᵛᵘ               D780  `--unchecked`, outside the proof

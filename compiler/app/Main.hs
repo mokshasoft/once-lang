@@ -85,7 +85,6 @@ data BuildConfig = BuildConfig
   , bcAlloc     :: Bridge.Alloc
   , bcInlineAlloc :: Bool
   , bcUnchecked :: Bool
-  , bcSlot :: Bool
   , bcInlineAll :: Bool
   , bcDumpCore :: Bool
   , bcReport :: Bool
@@ -107,7 +106,6 @@ defaultBuildConfig = BuildConfig
   , bcOptimize  = True
   , bcAlloc     = Bridge.AllocSlab
   , bcInlineAlloc = False  -- D482: the allocator is a call; `--inline-alloc` inlines it
-  , bcSlot = False         -- D775: `--slot`, the slot lowering, outside the proof (the default is the register lowering)
   , bcInlineAll = False    -- D623/D624: `--inline` inlines every definition (speed); default single uses only
   , bcDumpCore = False     -- plan 0.159 T1: `--dump-core` writes the vcode path's core to OUTPUT.core
   , bcReport = False       -- plan 0.159 T3b (D768): `--report` writes the vcode image's fold decisions to OUTPUT.report
@@ -139,7 +137,6 @@ parseBuild args = go args defaultBuildConfig
         , buildAlloc     = bcAlloc cfg
         , buildInlineAlloc = bcInlineAlloc cfg
         , buildUnchecked = bcUnchecked cfg
-        , buildSlot = bcSlot cfg
         , buildInlineAll = bcInlineAll cfg
         , buildDumpCore = bcDumpCore cfg
         , buildReport = bcReport cfg
@@ -162,7 +159,6 @@ parseBuild args = go args defaultBuildConfig
     go ("--inline-alloc" : rest) cfg = go rest cfg { bcInlineAlloc = True }
     go ("--unchecked" : rest) cfg = go rest cfg { bcUnchecked = True }
     go ("--vcode" : rest) cfg = go rest cfg   -- D775: the default; kept so existing scripts run
-    go ("--slot" : rest) cfg = go rest cfg { bcSlot = True }
     go ("--inline" : rest) cfg = go rest cfg { bcInlineAll = True }
     go ("--dump-core" : rest) cfg = go rest cfg { bcDumpCore = True }
     go ("--report" : rest) cfg = go rest cfg { bcReport = True }
@@ -217,7 +213,6 @@ usage = do
   TIO.putStrLn "  --inline            Inline every definition (speed; default: only those used once)"
   TIO.putStrLn "  --dump-core         Write the program's linear core to OUTPUT.core (debug)"
   TIO.putStrLn "  --report            Write each fold block's decision to OUTPUT.report"
-  TIO.putStrLn "  --slot              The old slot lowering: NOT covered by the verification (until it is removed)"
   TIO.putStrLn "  --unchecked         No room checks: running out of memory is NOT detected and the"
   TIO.putStrLn "                      verification does not cover the build (for comparison, trusted inputs)"
   TIO.putStrLn "  --vcode             Accepted for old scripts: the register lowering is the default"

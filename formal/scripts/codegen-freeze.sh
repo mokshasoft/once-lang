@@ -17,13 +17,13 @@
 #               shows here; 124 is the 60 s cap)
 #
 # The settings (plan 0.159 T5 inventory; plan 0.164 D1: the full product):
-#   path      slot | vcode                      (`--vcode`)
+#   path      vcode                             (`--vcode`; the slot path is gone, plan 0.159 T5;
+#             master's `slot.*` rows compare with the branch's `vcode.*` at the master merge)
 #   alloc     slab | pool                       (`--alloc=`)
 #   ia        the allocator inlined             (`--inline-alloc`)
 #   u         no room checks                    (`--unchecked`)
-#   inl       every definition inlined          (`--inline`; only with `--vcode`, it is
-#             ignored on the slot path)
-# so 8 slot + 16 vcode = 24 settings per target, 72 per program. `--target` is the
+#   inl       every definition inlined          (`--inline`)
+# so 16 settings per target, 48 per program. `--target` is the
 # second column. `--no-optimize`, `--lib`/`--exe`, `--dump-core`, `--report` (T3b, D768), `--require-linear`
 # change no emitted byte (T5 inventory; `--no-optimize` re-checked 2026-12-10: 0 of 344
 # x86_64 builds differ, slot and vcode) and are not enumerated. `--unchecked` under `--vcode`
@@ -65,8 +65,8 @@ die() { echo "codegen-freeze: $*" >&2; exit 2; }
 
 settings() {
   local p a ia u inl
-  for p in slot vcode; do for a in slab pool; do for ia in 0 1; do for u in 0 1; do
-    for inl in 0 $([ $p = vcode ] && echo 1); do
+  for p in vcode; do for a in slab pool; do for ia in 0 1; do for u in 0 1; do
+    for inl in 0 1; do
       local s="$p.$a"; [ $ia = 1 ] && s+=.ia; [ $u = 1 ] && s+=.u; [ $inl = 1 ] && s+=.inl
       echo "$s"
     done; done; done; done; done
@@ -78,7 +78,7 @@ flags() {
   IFS=. read -ra parts <<< "$1"
   for x in "${parts[@]}"; do
     case $x in
-      vcode) f+=(--vcode);; slot) ;;
+      vcode) f+=(--vcode);;
       slab|pool) f+=("--alloc=$x");;
       ia) f+=(--inline-alloc);; u) f+=(--unchecked);; inl) f+=(--inline);;
     esac

@@ -43,7 +43,7 @@ import Once.LinCore.Bridge.Program.Build
 import Once.LinCore.Compile.ImageAndFile
 import Once.CCC.Codegen.AllocExpandClasses
 open import Once.CCC.Codegen.ImageExterns using (image-externs)
-open import Once.LinCore.Apex.ImageInterface using (ApexImage; ImageCore; apexCore; apexCore-image)
+open import Once.LinCore.Apex.ImageInterface using (ImageCore)
 
 open ArchSim A
 open FlatMachine {FS} using (fetch; find-thunk; module FlatState)
@@ -61,7 +61,7 @@ open import Once.LinCore.Apex.Arch.CallMode o A
 -- ★★ THE FILE OF ANY IMAGE THE ROUTE READS (`ImageCore`): the backend's file of the record's image
 -- (`Compile.ImageAndFile.fileOfImage`, the compiler's of it in either mode, `--inline-alloc`: `true`) runs with
 -- the program's trace, and is what the assembler demands. Each image's equation to the compiler's
--- moves it there: the slot path's (`NewImageF`), the register path's (`VCode.Apex.FileRoute`).
+-- moves it there (`VCode.Apex.FileRoute`).
 module CoreF (tbl : List IRFun) (ir : Once.IR.IR Once.IRTy.Unit Once.IRTy.Unit)
   (bf : Once.LinCore.Bridge.Program.Build.Bridged (fs-numerics FS) (Interp.sig (FrameSemantics.fs-interp FS)) tbl ir)
   (L : ImageCore A tbl ir bf) where
@@ -78,29 +78,3 @@ module CoreF (tbl : List IRFun) (ir : Once.IR.IR Once.IRTy.Unit Once.IRTy.Unit)
     file-wf-img : (inl : Bool) → Backend.AsmWF B (Once.LinCore.Compile.ImageAndFile.fileOfImage (fs-numerics FS) (FrameSemantics.fs-rooms FS) B a inl image bs (image-externs image))
     file-wf-img true  = file-wf-imgˣ a
     file-wf-img false = file-wf-imgᶜ a
-
--- ★ the slot path's: at the lowering's `Apex.ImageInterface`, along its image equation (to `imageAt`)
-module NewImageF (tbl : List IRFun) (ir : Once.IR.IR Once.IRTy.Unit Once.IRTy.Unit)
-  (bf : Once.LinCore.Bridge.Program.Build.Bridged (fs-numerics FS) (Interp.sig (FrameSemantics.fs-interp FS)) tbl ir)
-  (L : ApexImage A tbl ir bf) where
-  open NewImage tbl ir bf L
-  open CoreF tbl ir bf (apexCore A tbl ir bf L)
-
-  -- (the route's image is the record's, which is the compiler's)
-  private
-    img-eq : image ≡ Once.LinCore.Compile.ImageAndFile.imageAt (fs-numerics FS) (FrameSemantics.fs-gp FS) BF.tl BF.mpm
-    img-eq = trans {i = image} {j = ApexImage.image L} {k = Once.LinCore.Compile.ImageAndFile.imageAt (fs-numerics FS) (FrameSemantics.fs-gp FS) BF.tl BF.mpm}
-                   (apexCore-image A tbl ir bf L) (ApexImage.image-eq L)
-
-  module _ (a : Once.CCC.Codegen.AllocExpandClasses.Alloc) where
-    -- ★★ THE FILE THE COMPILER WRITES, in either mode (`--inline-alloc`: `true`)
-    file-at : (inl : Bool) (ex : List String) → Owed
-            → run-file (Once.LinCore.Compile.ImageAndFile.fileAt (fs-numerics FS) (FrameSemantics.fs-rooms FS) B a inl (FrameSemantics.fs-gp FS) BF.tl BF.mpm ex) ⊑ᵗ⟨ _≡_ ⟩ ⟦ just (irProgram tbl ir) ⟧IRᵗ (fs-numerics FS) (FrameSemantics.fs-interp FS)
-    file-at inl ex O = subst (λ im → run-file (Once.LinCore.Compile.ImageAndFile.fileOfImage (fs-numerics FS) (FrameSemantics.fs-rooms FS) B a inl im bs ex)
-                                     ⊑ᵗ⟨ _≡_ ⟩ ⟦ just (irProgram tbl ir) ⟧IRᵗ (fs-numerics FS) (FrameSemantics.fs-interp FS))
-                             img-eq (file-img a inl ex O)
-
-    file-wf-at : (inl : Bool) → Backend.AsmWF B (Once.LinCore.Compile.ImageAndFile.fileAt (fs-numerics FS) (FrameSemantics.fs-rooms FS) B a inl (FrameSemantics.fs-gp FS) BF.tl BF.mpm
-                                     (image-externs (Once.LinCore.Compile.ImageAndFile.imageAt (fs-numerics FS) (FrameSemantics.fs-gp FS) BF.tl BF.mpm)))
-    file-wf-at inl = subst (λ im → Backend.AsmWF B (Once.LinCore.Compile.ImageAndFile.fileOfImage (fs-numerics FS) (FrameSemantics.fs-rooms FS) B a inl im bs (image-externs im)))
-                           img-eq (file-wf-img a inl)

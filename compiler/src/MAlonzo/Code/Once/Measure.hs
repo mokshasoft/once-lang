@@ -490,7 +490,7 @@ d_at_88 v0 v1 v2
                                                                    v6 v7)))
                                                         (coe ("" :: Data.Text.Text))
                                                         (coe
-                                                           MAlonzo.Code.Once.LinCore.Compile.ImageAndFile.d_linearSites_266
+                                                           MAlonzo.Code.Once.LinCore.Compile.ImageAndFile.d_linearSites_184
                                                            (coe du_fmt_106 (coe v0))
                                                            (coe
                                                               MAlonzo.Code.Once.LinCore.Bridge.Program.Build.du_srcOrder_1626
@@ -527,15 +527,15 @@ d_dflt_108 ::
   [MAlonzo.Code.Once.Compile.Source.T_CompiledSrc_58] ->
   MAlonzo.Code.Once.Spec.Type.T_Ty_8 ->
   MAlonzo.Code.Once.Spec.Sub.T__'60''58'__8 ->
-  MAlonzo.Code.Once.LinCore.Compile.Driver.T_Setting_800
+  MAlonzo.Code.Once.LinCore.Compile.Driver.T_Setting_504
 d_dflt_108 ~v0 ~v1 ~v2 ~v3 = du_dflt_108
 du_dflt_108 ::
-  MAlonzo.Code.Once.LinCore.Compile.Driver.T_Setting_800
+  MAlonzo.Code.Once.LinCore.Compile.Driver.T_Setting_504
 du_dflt_108
   = coe
-      MAlonzo.Code.Once.LinCore.Compile.Driver.C_setting_814
+      MAlonzo.Code.Once.LinCore.Compile.Driver.C_setting_518
       (coe
-         MAlonzo.Code.Once.LinCore.Compile.Driver.C_vcode_798
+         MAlonzo.Code.Once.LinCore.Compile.Driver.C_vcode_502
          (coe MAlonzo.Code.Agda.Builtin.Bool.C_false_8))
       (coe
          MAlonzo.Code.Once.CCC.Codegen.AllocExpandClasses.C_alloc'45'slab_398)
@@ -570,7 +570,7 @@ d_im_112 ::
   [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3468]
 d_im_112 v0 v1 v2 v3
   = coe
-      MAlonzo.Code.Once.LinCore.Compile.Driver.d_settingImage_932
+      MAlonzo.Code.Once.LinCore.Compile.Driver.d_settingImage_606
       (coe du_dflt_108) (coe du_fmt_106 (coe v0))
       (coe
          MAlonzo.Code.Once.Target.Backend.d_reg'45'ops_38
@@ -586,7 +586,7 @@ d_imc_114 ::
   [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3468]
 d_imc_114 v0 v1 v2 v3
   = coe
-      MAlonzo.Code.Once.LinCore.Compile.ImageAndFile.du_expandV_212
+      MAlonzo.Code.Once.LinCore.Compile.ImageAndFile.du_expandV_130
       (coe MAlonzo.Code.Agda.Builtin.Bool.C_false_8)
       (coe
          MAlonzo.Code.Once.CCC.Codegen.AllocExpandClasses.C_alloc'45'pool_400)

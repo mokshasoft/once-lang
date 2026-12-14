@@ -83,18 +83,9 @@ open Sig using (info)
 open import Once.LinCore.Image.Machine fmt bw
 open import Once.LinCore.Image.Universe fmt bw
 open Univ using (ops)
-open import Once.LinCore.Layout fmt bw
-open import Once.LinCore.Core.Values fmt bw using (wsz)
 open import Once.LinCore.Lower fmt bw
-open import Once.LinCore.MoveCode using (mvPS; mvSP)
-open import Once.LinCore.Labels fmt ans bw using (module NoLabels)
 open import Once.LinCore.LabelsC fmt ans bw using (module LabsC)
-import Once.LinCore.LabelsI
-import Once.LinCore.EntriesI
-import Once.LinCore.ImageAll
-import Once.LinCore.ImageOwned
-import Once.LinCore.Image.ArithBlocks
-open import Once.LinCore.Jumps fmt ans bw using (jump-of; jmp; Jmps; Jmps-nj; mvPS-nj; mvSP-nj; module Closed; module Free)
+open import Once.LinCore.Jumps fmt ans bw using (jump-of; jmp; Jmps)
 import Once.CCC.Codegen.AllocOutline
 
 import Once.CCC.Codegen.AllocExpand
@@ -113,9 +104,6 @@ room-refs-G {G} rg eg k = ++⁺ (sr (Room.room-s k)) (pr (Room.room-h k))
     sr zero    = []
     sr (suc _) = rg ∷ eg ∷ rg ∷ []
 
-module LI = Once.LinCore.LabelsI fmt ans bw
-module EI = Once.LinCore.EntriesI fmt ans bw
-module IAll = Once.LinCore.ImageAll fmt ans bw
 
 ------------------------------------------------------------------------
 -- 1. ★ A BLOCK'S NAME is no arith block's.
@@ -365,7 +353,7 @@ private
 -- references (`RefI`) — a call names a block's entry the image has, a code word
 -- a thunk the image has, an op a block of `bs` (or an extern), no record word.
 -- The image's file, its expansion's and its outlining's are well-formed from
--- these alone (`With`); `Img` gives them for the slot lowering's image.
+-- these alone (`With`); `VCode.Image.Symbols` gives them for the register lowering's image.
 ------------------------------------------------------------------------
 
 module Inv {FS : FrameSemantics} (bs : List ArithBlock) (b : ℕ) (t : AbstractTrace) where
@@ -1142,136 +1130,3 @@ module Inv {FS : FrameSemantics} (bs : List ArithBlock) (b : ℕ) (t : AbstractT
       -- ★★ THE CALL MODE'S FILE IS WELL-FORMED, as symbols
       image-wfᶜ : ImageWF Pᶜ bs ex
       image-wfᶜ = defined-onceᶜ , resolvedᶜ , image-externs-valid image
-
-
-module Img (nm : CanonicalName) {Γ} (ds : Defs Γ) (f : LTm Γ One One)
-           (ldConst : ∀ {b} → Lit b → AbstractInstr) (ld-is : IAll.LoadConst ldConst)
-           (canon : ∀ {s} → s ∈ ops (Program.U ds f) → Canonical (info s))
-           {FS : FrameSemantics} where
-  open Program ds f using (U; blocks-in; start-in; ncty)
-  open In U
-  open _⊑[_] using (go)
-  open Program′ ds f ldConst
-  open Lowering U ncty ldConst
-  open FlatMachine {FS} using (fetch; find-entry-sound; find-thunk-sound)
-  open LabsC {FS} using (Labs; Labs-++; Ents; Ents-++; module C; module Ok)
-  open DL {FS}
-  open Closed {FS} using (Cov; cov-nj; cov-++)
-  module IA = IAll.Img nm ds f ldConst ld-is
-  module IOk = IAll.Ok nm U ncty ldConst
-  ld-nl = IA.ld-nl {FS}
-  module LIm = LI.Img {FS} ds f ldConst ld-nl
-  module EIm = EI.ImgE {FS} ds f ldConst ld-nl
-
-  ld-nj : ∀ {b} (v : Lit b) → jump-of (ldConst v) ≡ nothing
-  ld-nj v = nj-go (ld-is v)
-    where nj-go : (Σ _ λ A → Σ (FitsInReg A) λ p → Σ (LitPayload p) λ x → ldConst v ≡ instr-load-const p x)
-             → jump-of (ldConst v) ≡ nothing
-          nj-go (_ , p , x , e) = subst (λ i → jump-of i ≡ nothing) (sym e) refl
-
-  module JC = Closed.C {FS} U ncty ldConst ld-nj
-  open Free U ncty ldConst ld-nj using (tramp-nj; view-nj)
-
-  bs : List ArithBlock
-  bs = Once.LinCore.Image.ArithBlocks.imageBlocks fmt bw U
-
-  ----------------------------------------------------------------------
-  -- the image's labels and entries: each a block's
-  ----------------------------------------------------------------------
-
-  private
-    main₀ = compᴵ ds f {[]} {[]} end
-    φ₀ = frameOf main₀
-    code₀ = proj₁ (lowC φ₀ j₀ 0 (instr-ctrl c-leave ∷ []) main₀ (start-in {[]} {[]} tt))
-    bl = blocksOf (allK U) blocks-in 0
-
-    o₀ = proj₂ (C.lowC-ok U ncty ldConst ld-nl φ₀ j₀ 0 (instr-ctrl c-leave ∷ []) (refl ∷ []) main₀ (start-in {[]} {[]} tt))
-
-  labs-shape : All (λ l → Σ ℕ λ j → Σ ℕ λ k → l ≡ jl j k) (Labs image)
-  labs-shape =
-    subst (All (λ l → Σ ℕ λ j → Σ ℕ λ k → l ≡ jl j k)) (sym (Labs-++ code₀ bl))
-      (++⁺ (subst (All (λ l → Σ ℕ λ j → Σ ℕ λ k → l ≡ jl j k)) (sym (Ok.eq o₀))
-             (Data.List.Relation.Unary.All.Properties.map⁺ (Data.List.Relation.Unary.All.tabulate (λ {k} _ → j₀ , k , refl))))
-           (Data.List.Relation.Unary.All.map (λ { (j , k , _ , _ , e) → j , k , e }) (proj₂ (LIm.blocks-lab (allK U) blocks-in 0))))
-    where import Data.List.Relation.Unary.All.Properties
-
-  ents-shape : All (λ e → Σ ℕ λ j → e ≡ e-fn (nameOf j) ⊎ e ≡ e-thunk (tl j)) (Ents image)
-  ents-shape =
-    subst (All (λ e → Σ ℕ λ j → e ≡ e-fn (nameOf j) ⊎ e ≡ e-thunk (tl j))) (sym (trans (Ents-++ code₀ bl) (cong (_++ Ents bl) EIm.code₀-ne)))
-      (Data.List.Relation.Unary.All.map (λ { (j , _ , _ , o) → j , o }) (proj₂ (EIm.blocks-ent (allK U) blocks-in 0)))
-
-  -- ★ the image's code jumps only to labels it defines
-  private
-    block-cov : ∀ {σ} j (κ : Key σ) (ev : CIn (blockᴵ κ)) → Cov (Labs (lowBlock j κ ev)) [] (lowBlock j κ ev)
-    block-cov {bsig t A B} j κ ev =
-      let φ = frameOf (blockᴵ κ) ; M = wsz A ⊔ wsz B ; b = fbudget φ
-          fin = restore-input (sv₁ φ) ∷ mvSP (Tp φ (B ∷ [])) (M ∸ wsz B) (wsz B) ++ instr-ctrl (c-ret b) ∷ []
-          code = proj₁ (lowC φ j 0 fin (blockᴵ κ) ev)
-          pre = instr-ctrl (c-entry (e-fn (nameOf j)) b) ∷ store-at-slot (sv₂ φ) ∷ mov-to-output ∷ store-at-slot (sv₁ φ)
-                ∷ mvPS (M ∸ wsz A) (Tp φ (A ∷ [])) (wsz A)
-      in cov-++ pre (view-in t φ ++ code)
-           (cov-nj {xs = pre} (refl ∷ refl ∷ refl ∷ refl ∷ mvPS-nj (M ∸ wsz A) (Tp φ (A ∷ [])) (wsz A)))
-           (cov-++ (view-in t φ) code (cov-nj (view-nj t φ))
-             (subst (λ E → Cov (Labs code) E code)
-                    (Jmps-nj {fin} (refl ∷ ++⁺ (mvSP-nj (Tp φ (B ∷ [])) (M ∸ wsz B) (wsz B)) (refl ∷ [])))
-                    (JC.lowC-cov φ j 0 fin (blockᴵ κ) ev)))
-
-    blocks-cov : ∀ (ks : List AKey) (ev : ∀ {κ} → κ ∈ ks → BIn κ) j → Cov (Labs (blocksOf ks ev j)) [] (blocksOf ks ev j)
-    blocks-cov []             ev j = []
-    blocks-cov ((σ , κ) ∷ ks) ev j =
-      cov-++ (lowBlock j κ (ev (here refl))) (tramp j κ ++ blocksOf ks (λ q → ev (there q)) (suc j))
-        (block-cov j κ (ev (here refl)))
-        (cov-++ (tramp j κ) (blocksOf ks (λ q → ev (there q)) (suc j)) (cov-nj (tramp-nj j κ)) (blocks-cov ks (λ q → ev (there q)) (suc j)))
-
-  jumps-in : All (λ l → l ∈ Labs image) (Jmps image)
-  jumps-in = Data.List.Relation.Unary.All.map (λ { (inj₁ p) → p ; (inj₂ ()) })
-               (cov-++ code₀ bl (JC.lowC-cov φ₀ j₀ 0 (instr-ctrl c-leave ∷ []) main₀ (start-in {[]} {[]} tt)) (blocks-cov (allK U) blocks-in 0))
-
-  ----------------------------------------------------------------------
-  -- ★ D535: the invariants (`Inv.SymInv`), of the slot lowering's image
-  ----------------------------------------------------------------------
-
-  module II = Inv {FS} bs IA.em-budget IA.tail
-
-  private
-    toRef : ∀ i → IOk.Ref i → II.RefI i
-    toRef (instr-load (s-reg _) _) r = tt
-    toRef (instr-load (s-word (p-slot _)) _) r = tt
-    toRef (instr-load (s-word (p-at _ _)) _) r = tt
-    toRef (instr-load (s-word (p-rec _)) _) ()
-    toRef (instr-load (s-addr-slot _) _) r = tt
-    toRef (instr-load (s-addr-at _ _) _) r = tt
-    toRef (instr-load (s-tag _) _) r = tt
-    toRef (instr-load (s-const _ _) _) r = tt
-    toRef (instr-load (s-code _) _) ((σ , κ) , p , refl , (b , r , te)) = _ , EIm.image-tramp p te
-    toRef (instr-store _ (p-slot _)) r = tt
-    toRef (instr-store _ (p-at _ _)) r = tt
-    toRef (instr-store _ (p-rec _)) ()
-    toRef (instr-ctrl (c-label _)) r = tt
-    toRef (instr-ctrl (c-entry (e-thunk _) _)) r = tt
-    toRef (instr-ctrl (c-entry (e-fn _) _)) r = tt
-    toRef (instr-ctrl (c-jmp n)) r = tt
-    toRef (instr-ctrl (c-branch-tag-zero n)) r = tt
-    toRef (instr-ctrl (c-ret _)) r = tt
-    toRef (instr-ctrl (c-call-fn _)) ((σ , κ) , p , refl) = (idx p , refl) , (_ , EIm.image-fn p)
-    toRef (instr-ctrl (c-start _ _)) r = tt
-    toRef (instr-ctrl c-leave) r = tt
-    toRef (instr-free-heap _) r = tt
-    toRef (instr-room q) r = tt
-    toRef instr-call-closure r = tt
-    toRef (instr-sigop si) r = Once.LinCore.ImageOwned.named-call fmt bw U canon si r
-    toRef instr-save-closure-reg r = tt
-    toRef (instr-alloc-heap _) r = tt
-    toRef (instr-reg-op _) r = tt
-    toRef (instr-ctrl (c-branch-reg _ _ _)) r = tt
-    toRef (instr-free-chain _) r = tt
-
-  sym-inv : II.SymInv
-  sym-inv = record
-    { labs-shape = labs-shape ; ents-shape = ents-shape
-    ; labs-dst = LIm.image-dst ; ents-dst = EIm.image-edst ; jumps-in = jumps-in
-    ; refs = Data.List.Relation.Unary.All.map (λ {i} o → toRef i (proj₂ (proj₂ o))) IA.tail-ok }
-
-  -- …and so its symbol facts (`Inv.With`)
-  module IW = II.With sym-inv
-

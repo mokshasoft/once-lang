@@ -5,9 +5,9 @@
 -- Once.LinCore.Compile.Driver (was `Emit`, T4b) — plan 0.146 B1.7 step 2d (D460–D463): THE COMPILER'S
 -- NEW IMAGE, from the definitions' sources.
 --
--- The image the apex proves (`LinCore.Apex.Arch.Image.NewImage`): the bridge's program
--- (`Bridge.Program.Build`: the sources' table, `main`'s call at its grade), lowered
--- (`Lower.Program′.image`, the literal loader), with its room checks; its
+-- The image the apex proves (`VCode.Apex.Image`): the bridge's program
+-- (`Bridge.Program.Build`: the sources' table, `main`'s call at its grade), lowered by the
+-- register lowering (`Compile.ImageAndFile.imageAtV`), with its room checks; its
 -- arith blocks its ops' (`Image.ArithBlocks`, D464), its externs read off it (D466);
 -- written by the arch's backend (`Target.Backends.backend`, D465: nothing
 -- here names an arch). Master's gates run first (type
@@ -58,84 +58,17 @@ import Once.LinCore.Bridge.Program.Build
 import Once.LinCore.Compile.ImageAndFile
 open import Once.Spec.Name using (CanonicalName)
 open import Once.Target.ABI.Window using (rooms-of)
-import Once.LinCore.Lower
-import Once.LinCore.Image.ArithBlocks
-import Once.LinCore.Image.Universe
 open import Once.Arith.Machine.IR using (ArithBlock)
 open import Once.CCC.Codegen.AllocExpandClasses using (Alloc)
 open import Once.LinCore.Inline.Defs using (inlineDefs)
 import Once.LinCore.Core.Show
 import Once.LinCore.CoreOpt.Pipeline
 
--- ★ the new image's file, by a backend at its numerics (`Compile.ImageAndFile.fileAt`: the image the
--- proof is about, over the sources in the table's order; its externs, the image's: D466)
--- (`inl`: the allocator inlined, `--inline-alloc`; otherwise a call, D482)
--- (`k`: the arch's general-purpose registers, D534)
-fileOf : (rooms : CanonicalName → ℕ) (B : Backend) (a : Alloc) (inl : Bool) (fmt : TargetNum) (k : ℕ) → List CompiledSrc → ∀ {T : Type} → T <: EffUU → Backend.File B
-fileOf rooms B a inl fmt k srcs pm =
-  Once.LinCore.Compile.ImageAndFile.fileAt fmt rooms B a inl k (Once.LinCore.Bridge.Program.Build.srcOrder fmt srcs []) pm
-    (image-externs (Once.LinCore.Compile.ImageAndFile.imageAt fmt k (Once.LinCore.Bridge.Program.Build.srcOrder fmt srcs []) pm))
-
 -- the backend's file is the arch's (`Compile.FileOf`, what the CPU model decodes)
 toFileOf : (arch : Arch) → Backend.File (backend arch) → FileOf arch
 toFileOf x86-64  F = F
 toFileOf x86-32  F = F
 toFileOf riscv64 F = F
-
--- ★ a program's file: the new image of its sources, at their main
-mainAt : (arch : Arch) → (CanonicalName → ℕ) → Alloc → Bool → List CompiledSrc → Maybe (Σ Type (λ T → T <: EffUU)) → String ⊎ FileOf arch
-mainAt arch needs a inl srcs (just (T , pm)) = inj₂ (toFileOf arch (fileOf (rooms-of arch needs) (backend arch) a inl (arch-numerics arch) (arch-gp arch) srcs pm))
-mainAt arch needs a inl srcs nothing         = inj₁ "internal error: the sources have no main the program has"
-
-srcsAt : (arch : Arch) → (CanonicalName → ℕ) → Alloc → Bool → String ⊎ List CompiledSrc → String ⊎ FileOf arch
-srcsAt arch needs a inl (inj₁ e)    = inj₁ e
-srcsAt arch needs a inl (inj₂ srcs) = mainAt arch needs a inl srcs (mainOf srcs)
-
--- a library (no `main`) is the empty file (D467: nothing links a Once library; its gates ran)
-coreAt : (arch : Arch) → (CanonicalName → ℕ) → Alloc → Bool → Resolved → Maybe (IR ⌊ Once.Spec.Type.Unit {0} ⌋ ⌊ Once.Spec.Type.Unit {0} ⌋) → String ⊎ FileOf arch
-coreAt arch needs a inl mod nothing  = inj₂ (toFileOf arch (Backend.empty (backend arch)))
-coreAt arch needs a inl mod (just _) = srcsAt arch needs a inl (srcModule Heap false mod)
-
-coreAfter : (arch : Arch) → (CanonicalName → ℕ) → Alloc → Bool → Resolved → String ⊎ List CompiledFun → String ⊎ FileOf arch
-coreAfter arch needs a inl mod (inj₁ e) = inj₁ e
-coreAfter arch needs a inl mod (inj₂ _) = coreAt arch needs a inl mod (moduleToIR mod)
-
--- ★★ THE COMPILER'S FILE (D466, D467): master's gates (type errors, literal ranges, `main`'s type:
--- `Compile.checkModule`), then a program's new image, a library's empty file. The optimizer does
--- not run on the new image (it takes the sources, D461): `doOpt` reaches only the gates.
-coreFileOf : (arch : Arch) → (CanonicalName → ℕ) → Bool → Alloc → Bool → Resolved → String ⊎ FileOf arch
-coreFileOf arch needs doOpt a inl mod = coreAfter arch needs a inl mod (checkModule Heap doOpt arch mod)
-
--- the assembly text the CLI writes
-assemblyCore : Bool → Alloc → Bool → (arch : Arch) → (CanonicalName → ℕ) → Resolved → String ⊎ String
-assemblyCore doOpt a inl arch needs mod = printResult arch (coreFileOf arch needs doOpt a inl mod)
-
--- ★ D489: `--unchecked` — the same pipeline (the gates, a program's image, a library's empty file), its
--- file without room checks (`Compile.ImageAndFile.fileAtᵘ`). OUTSIDE the proof: the certified chain above is not
--- this one, and no theorem is about its file.
-fileOfᵘ : (B : Backend) (a : Alloc) (inl : Bool) (fmt : TargetNum) (k : ℕ) → List CompiledSrc → ∀ {T : Type} → T <: EffUU → Backend.File B
-fileOfᵘ B a inl fmt k srcs pm =
-  Once.LinCore.Compile.ImageAndFile.fileAtᵘ fmt B a inl k (Once.LinCore.Bridge.Program.Build.srcOrder fmt srcs []) pm
-    (image-externs (Once.LinCore.Compile.ImageAndFile.imageAt fmt k (Once.LinCore.Bridge.Program.Build.srcOrder fmt srcs []) pm))
-
-mainAtᵘ : (arch : Arch) → Alloc → Bool → List CompiledSrc → Maybe (Σ Type (λ T → T <: EffUU)) → String ⊎ FileOf arch
-mainAtᵘ arch a inl srcs (just (T , pm)) = inj₂ (toFileOf arch (fileOfᵘ (backend arch) a inl (arch-numerics arch) (arch-gp arch) srcs pm))
-mainAtᵘ arch a inl srcs nothing         = inj₁ "internal error: the sources have no main the program has"
-
-srcsAtᵘ : (arch : Arch) → Alloc → Bool → String ⊎ List CompiledSrc → String ⊎ FileOf arch
-srcsAtᵘ arch a inl (inj₁ e)    = inj₁ e
-srcsAtᵘ arch a inl (inj₂ srcs) = mainAtᵘ arch a inl srcs (mainOf srcs)
-
-coreAtᵘ : (arch : Arch) → Alloc → Bool → Resolved → Maybe (IR ⌊ Once.Spec.Type.Unit {0} ⌋ ⌊ Once.Spec.Type.Unit {0} ⌋) → String ⊎ FileOf arch
-coreAtᵘ arch a inl mod nothing  = inj₂ (toFileOf arch (Backend.empty (backend arch)))
-coreAtᵘ arch a inl mod (just _) = srcsAtᵘ arch a inl (srcModule Heap false mod)
-
-coreAfterᵘ : (arch : Arch) → Alloc → Bool → Resolved → String ⊎ List CompiledFun → String ⊎ FileOf arch
-coreAfterᵘ arch a inl mod (inj₁ e) = inj₁ e
-coreAfterᵘ arch a inl mod (inj₂ _) = coreAtᵘ arch a inl mod (moduleToIR mod)
-
-assemblyCoreᵘ : Bool → Alloc → Bool → Arch → Resolved → String ⊎ String
-assemblyCoreᵘ doOpt a inl arch mod = printResult arch (coreAfterᵘ arch a inl mod (checkModule Heap doOpt arch mod))
 
 -- ★ D524: `--vcode` — the same pipeline, the image through the register lowering
 -- (`Compile.ImageAndFile.fileAtᵛ`: plumbing as renaming; D537: colours `< arch-gp` in registers).
@@ -258,9 +191,8 @@ dumpCoreᵛ all doOpt arch mod = coreAfterText arch all mod (checkModule Heap do
 ------------------------------------------------------------------------
 
 -- the driver's checked path: `--vcode`, the register lowering of the sources with their definitions
--- inlined (`all`: `--inline`, every one; otherwise single uses only, D624). D775: the slot lowering is
--- no checked path (`--slot`, outside the proof as `--unchecked` is: `assemblyFlags`), so no claim is
--- stated over it and the apex does not build it; its code stays until plan 0.159 T5 deletes it.
+-- inlined (`all`: `--inline`, every one; otherwise single uses only, D624). (D775 took the slot lowering
+-- off the checked paths; plan 0.159 T5 deleted it.)
 data Path : Set where
   vcode : Bool → Path
 
@@ -281,15 +213,13 @@ coreFileAt (setting (vcode all) a inl) doOpt arch needs mod = coreAfterᵛ arch 
 assemblyAt : Setting → Bool → (arch : Arch) → (CanonicalName → ℕ) → Resolved → String ⊎ String
 assemblyAt s doOpt arch needs mod = printResult arch (coreFileAt s doOpt arch needs mod)
 
--- ★★ WHAT THE CLI RUNS, from its flags (`--slot`, `--unchecked`, `--inline`, `--alloc`, `--inline-alloc`,
+-- ★★ WHAT THE CLI RUNS, from its flags (`--unchecked`, `--inline`, `--alloc`, `--inline-alloc`,
 -- `--no-optimize`). D775: by default the checked setting's file, the register lowering (`--inline` its
--- choice); with `--unchecked` that file without room checks (D489, plan 0.159 T5), OUTSIDE the proof. `--slot`
--- the slot lowering, OUTSIDE the proof (no claim is stated over it); with `--unchecked` also without room checks
-assemblyFlags : (sl unchecked all : Bool) → Alloc → (inl doOpt : Bool) → Arch → (CanonicalName → ℕ) → Resolved → String ⊎ String
-assemblyFlags false false all a inl doOpt arch needs mod = assemblyAt (setting (vcode all) a inl) doOpt arch needs mod
-assemblyFlags false true  all a inl doOpt arch needs mod = assemblyᵛᵘ doOpt a inl all arch mod
-assemblyFlags true  true  all a inl doOpt arch needs mod = assemblyCoreᵘ doOpt a inl arch mod
-assemblyFlags true  false all a inl doOpt arch needs mod = assemblyCore doOpt a inl arch needs mod
+-- choice); with `--unchecked` that file without room checks (D489), OUTSIDE the proof. (The slot
+-- lowering, `--slot`, is gone: plan 0.159 T5.)
+assemblyFlags : (unchecked all : Bool) → Alloc → (inl doOpt : Bool) → Arch → (CanonicalName → ℕ) → Resolved → String ⊎ String
+assemblyFlags false all a inl doOpt arch needs mod = assemblyAt (setting (vcode all) a inl) doOpt arch needs mod
+assemblyFlags true  all a inl doOpt arch needs mod = assemblyᵛᵘ doOpt a inl all arch mod
 
 -- ★ the sources a setting's image is over, in the table's order (`--vcode`: inlined first)
 settingOrder : Setting → TargetNum → List CompiledSrc → List CompiledSrc

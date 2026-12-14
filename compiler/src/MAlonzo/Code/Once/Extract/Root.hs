@@ -58,7 +58,6 @@ data T_Runs_6
                       [MAlonzo.Code.Agda.Builtin.String.T_String_6])
                      (Bool ->
                       Bool ->
-                      Bool ->
                       MAlonzo.Code.Once.CCC.Codegen.AllocExpandClasses.T_Alloc_396 ->
                       Bool ->
                       Bool ->
@@ -167,7 +166,6 @@ d_assembly_52 ::
   T_Runs_6 ->
   Bool ->
   Bool ->
-  Bool ->
   MAlonzo.Code.Once.CCC.Codegen.AllocExpandClasses.T_Alloc_396 ->
   Bool ->
   Bool ->
@@ -271,15 +269,15 @@ d_runs_70
       (coe MAlonzo.Code.Once.Parser.Module.Resolve.d_resolveImports_884)
       (coe MAlonzo.Code.Once.Warnings.d_warningsFor_410)
       (coe
-         (\ v0 v1 v2 v3 v4 v5 v6 v7 ->
-            MAlonzo.Code.Once.LinCore.Compile.Driver.d_assemblyFlags_858
-              (coe v0) (coe v1) (coe v2) (coe v3) (coe v4) (coe v5) (coe v6)
+         (\ v0 v1 v2 v3 v4 v5 v6 ->
+            MAlonzo.Code.Once.LinCore.Compile.Driver.d_assemblyFlags_560
+              (coe v0) (coe v1) (coe v2) (coe v3) (coe v4) (coe v5)
               (coe
-                 MAlonzo.Code.Once.Target.ABI.Window.d_needs'45'of_8 (coe v7))))
+                 MAlonzo.Code.Once.Target.ABI.Window.d_needs'45'of_8 (coe v6))))
       (coe MAlonzo.Code.Once.Inspect.d_signatures_40)
       (coe MAlonzo.Code.Once.Inspect.d_check_48)
       (coe MAlonzo.Code.Once.Inspect.d_dumpIR_68)
       (\ v0 v1 v2 -> coe MAlonzo.Code.Once.Measure.du_statsOf_130 v1 v2)
       (coe MAlonzo.Code.Once.Format.d_formatSource_14)
-      (coe MAlonzo.Code.Once.LinCore.Compile.Driver.d_dumpCore'7515'_786)
-      (coe MAlonzo.Code.Once.LinCore.Compile.Driver.d_report'7515'_510)
+      (coe MAlonzo.Code.Once.LinCore.Compile.Driver.d_dumpCore'7515'_490)
+      (coe MAlonzo.Code.Once.LinCore.Compile.Driver.d_report'7515'_214)

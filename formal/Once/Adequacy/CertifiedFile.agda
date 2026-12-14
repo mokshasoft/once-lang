@@ -45,7 +45,7 @@ import Once.LinCore.Bridge.Program.Linked
 
 -- THE CERTIFIED SETTING (the user, 2026-12-11): the theorem is about the `--vcode` file (single uses
 -- inlined, the slab allocator, called), at what the driver writes for it (`Driver.coreFileAt`). Was the
--- slot lowering's (`coreFileOf`), which stays in the tree until plan 0.159 T5 and is no longer certified.
+-- slot lowering's (`coreFileOf`), no longer certified since D775 and deleted in plan 0.159 T5.
 certified : Setting
 certified = setting (vcode false) alloc-slab false
 

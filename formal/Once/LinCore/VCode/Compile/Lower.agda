@@ -1014,7 +1014,7 @@ module ProgramV {Γ} (ds : Defs Γ) (f : LTm Γ One One) (V : Univ) (eV : univ d
   funsOf []             []       j = []
   funsOf ((σ , κ) ∷ ks) (e ∷ es) j = blockFun j κ e ∷ tramp j κ ++ funsOf ks es (suc j)
 
-  -- main, under a name no block has (`Lower.Program′W.j₀`)
+  -- main, under a name no block has
   mainV : VFun ℕ
   -- (the Host starts it: no return word)
   mainV = mkFunW 0 (e-fn (nameOf (length (allK U)))) []

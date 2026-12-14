@@ -75,7 +75,7 @@ record Runs : Set₁ where
     -- `--inline-alloc` and the optimizer's, `Driver.assemblyFlags`: the only assembly the CLI runs, so
     -- every file it writes is a checked setting's, which the resource claims cover, or `--unchecked`'s)
     -- (plan 0.111 W3, D797: at the callees' declared words, the linked stub files' `#once stack` lines, read by the CLI)
-    assembly        : Bool → Bool → Bool → Once.CCC.Codegen.AllocExpandClasses.Alloc → Bool → Bool → Arch → List (List String × ℕ) → Resolved → String ⊎ String
+    assembly        : Bool → Bool → Once.CCC.Codegen.AllocExpandClasses.Alloc → Bool → Bool → Arch → List (List String × ℕ) → Resolved → String ⊎ String
     -- the tools beside it (D352)
     signatures      : Resolved → String ⊎ String
     check           : Resolved → String ⊎ ⊤
@@ -97,7 +97,7 @@ runs = record
   ; main-ir         = Compile.moduleToIR
   ; resolve-imports = Resolve.resolveImports
   ; warnings        = Warnings.warningsFor
-  ; assembly        = λ sl u all a inl doOpt arch ls → Emit.assemblyFlags sl u all a inl doOpt arch (Once.Target.ABI.Window.needs-of ls)
+  ; assembly        = λ u all a inl doOpt arch ls → Emit.assemblyFlags u all a inl doOpt arch (Once.Target.ABI.Window.needs-of ls)
   ; signatures      = Inspect.signatures
   ; check           = Inspect.check
   ; dump-ir         = Inspect.dumpIR
