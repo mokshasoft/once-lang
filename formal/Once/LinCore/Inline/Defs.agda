@@ -28,6 +28,7 @@ open import Data.Bool using (Bool; true; false; _∨_; if_then_else_)
 open import Data.List using (List; []; _∷_)
 open import Data.Maybe using (Maybe; just; nothing)
 open import Data.Nat using (ℕ; zero; suc; _+_; _≡ᵇ_)
+import Data.Nat
 open import Data.Product using (Σ; _×_; _,_)
 open import Data.String using (String; _==_)
 open import Relation.Nullary using (Dec; yes; no)
@@ -81,6 +82,46 @@ uses f (SS.morph-app m a)      = uses f a
 uses f (SS.cata w alg)         = uses f alg
 uses f (SS.ana w coalg)        = uses f coalg
 uses f (SS.loop round)         = uses f round
+
+-- PROTOTYPE (0.159, bool L2): a body's size, a call or an operation counted past any small bound
+-- (a body no bigger than a call: literals, injections, the structural maps)
+big : ℕ
+big = 100
+
+weight : ∀ {m n Γ Ψ} {A : Ty m} → SS.Expr {m} {n} Γ Ψ A → ℕ
+weight (SS.var i)              = 1
+weight (SS.lam q prf b)        = weight b
+weight (SS.app g a)            = big
+weight (SS.effApp g a)         = big
+weight (SS.pair a b)           = suc (weight a + weight b)
+weight (SS.comp' g h)          = weight g + weight h
+weight (SS.copair' g h)        = suc (weight g + weight h)
+weight (SS.fork' g h)          = suc (weight g + weight h)
+weight (SS.curry' g)           = weight g
+weight (SS.fst' p)             = suc (weight p)
+weight (SS.snd' p)             = suc (weight p)
+weight (SS.inl' e)             = suc (weight e)
+weight (SS.inr' e)             = suc (weight e)
+weight (SS.case' s l r)        = big
+weight (SS.closed e)           = weight e
+weight SS.unit                 = 1
+weight (SS.absurd e)           = suc (weight e)
+weight (SS.let' e₁ e₂)         = weight e₁ + weight e₂
+weight (SS.int z)              = 1
+weight (SS.float d)            = 1
+weight (SS.num h o e)          = big
+weight (SS.coerce p e)         = weight e
+weight (SS.sigOp s c)          = big
+weight (SS.closure s)          = big
+weight (SS.poly x T)           = big
+weight (SS.lift-morphism m)    = 1
+weight (SS.morph-app m a)      = suc (weight a)
+weight (SS.cata w alg)         = big
+weight (SS.ana w coalg)        = big
+weight (SS.loop round)         = big
+
+small : CompiledSrc → Bool
+small c = weight (Src.expr (csSrc c)) Data.Nat.≤ᵇ 4
 
 srcUses : String → CompiledSrc → ℕ
 srcUses f c = uses f (Src.expr (csSrc c))
@@ -192,7 +233,7 @@ pass d bs (c ∷ cs) = inlCs bs c ∷ pass d (addBody (d c) (nameOf c) (csType c
 
 -- the compiler's decider: single uses always, every definition when `all` (D623's speed choice)
 choose : Bool → List CompiledSrc → Decider
-choose all whole c = (usesIn (nameOf c) whole ≡ᵇ 1) ∨ all
+choose all whole c = (usesIn (nameOf c) whole ≡ᵇ 1) ∨ small c ∨ all
 
 -- ★ the pass: `all` the speed choice (every definition inlined), otherwise single uses only
 inlineDefs : Bool → List CompiledSrc → List CompiledSrc

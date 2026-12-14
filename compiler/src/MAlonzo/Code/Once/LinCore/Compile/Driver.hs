@@ -196,7 +196,7 @@ d_vcodeSrcs_134 ::
   [MAlonzo.Code.Once.Compile.Source.T_CompiledSrc_58]
 d_vcodeSrcs_134 v0 v1
   = coe
-      MAlonzo.Code.Once.LinCore.Inline.Defs.d_inlineDefs_578 (coe v0)
+      MAlonzo.Code.Once.LinCore.Inline.Defs.d_inlineDefs_692 (coe v0)
       (coe v1)
 -- Once.LinCore.Compile.Driver.srcsAtᵛ
 d_srcsAt'7515'_142 ::
@@ -803,7 +803,7 @@ d_coreText'7515'_460 v0 v1 v2
         -> coe
              d_coreTextMain_438 (coe v0)
              (coe
-                MAlonzo.Code.Once.LinCore.Inline.Defs.d_inlineDefs_578 (coe v1)
+                MAlonzo.Code.Once.LinCore.Inline.Defs.d_inlineDefs_692 (coe v1)
                 (coe v3))
              (coe MAlonzo.Code.Once.CompileSrc.d_mainOf_1742 (coe v3))
       _ -> MAlonzo.RTE.mazUnreachableError
@@ -938,7 +938,7 @@ du_settingOrder_590 v0 v1
                -> coe
                     MAlonzo.Code.Once.LinCore.Bridge.Program.Build.du_srcOrder_1626
                     (coe
-                       MAlonzo.Code.Once.LinCore.Inline.Defs.d_inlineDefs_578 (coe v5)
+                       MAlonzo.Code.Once.LinCore.Inline.Defs.d_inlineDefs_692 (coe v5)
                        (coe v1))
                     (coe MAlonzo.Code.Agda.Builtin.List.C_'91''93'_16)
              _ -> MAlonzo.RTE.mazUnreachableError
@@ -964,7 +964,7 @@ d_settingImage_606 v0 v1 v2 v3 v4 v5 v6
                     (coe
                        MAlonzo.Code.Once.LinCore.Bridge.Program.Build.du_srcOrder_1626
                        (coe
-                          MAlonzo.Code.Once.LinCore.Inline.Defs.d_inlineDefs_578 (coe v10)
+                          MAlonzo.Code.Once.LinCore.Inline.Defs.d_inlineDefs_692 (coe v10)
                           (coe v4))
                        (coe MAlonzo.Code.Agda.Builtin.List.C_'91''93'_16))
                     (coe v5) (coe v6)
@@ -988,7 +988,7 @@ d_settingCellCopies_628 v0 v1 v2 v3 v4
                     (coe
                        MAlonzo.Code.Once.LinCore.Bridge.Program.Build.du_srcOrder_1626
                        (coe
-                          MAlonzo.Code.Once.LinCore.Inline.Defs.d_inlineDefs_578 (coe v8)
+                          MAlonzo.Code.Once.LinCore.Inline.Defs.d_inlineDefs_692 (coe v8)
                           (coe v2))
                        (coe MAlonzo.Code.Agda.Builtin.List.C_'91''93'_16))
                     (coe v3) (coe v4)
