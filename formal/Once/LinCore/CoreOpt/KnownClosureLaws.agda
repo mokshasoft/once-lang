@@ -35,12 +35,14 @@ module _ {Γ : Cx} (ρ : Env Γ) where
   fn : ∀ {E X g A B} {c : Tm Γ E X (Fn many g A B)} → Kc c → ⟦ E ⟧ → ⟦ X ⟧ → ⟦ Fn many g A B ⟧
   fn {g = g} (kc-c b₀ γ) e z = λ a → Lg ρ g b₀ γ tt (z , a)
   fn {g = g} (kc-l t γ) e z  = λ a → Lg ρ g t γ z a
+  fn (kc-b k) e z            = fn k tt z
 
   -- building it is returning that function
   kc-bind : ∀ {E X g A B Y} {c : Tm Γ E X (Fn many g A B)} (k : Kc c) e z (K : ⟦ Fn many g A B ⟧ → T∞ Y)
           → (Lᶜ ρ c e z >>=∞ K) ≈ K (fn k e z)
   kc-bind (kc-c b₀ γ) e z K = ret-bind
   kc-bind (kc-l t γ) e z K  = ret-bind
+  kc-bind (kc-b k) e z K    = kc-bind k tt z K
 
   -- a value lent to a run, then dropped, leaves the run
   dropL : ∀ {E X B} e (z : ⟦ X ⟧) (M : T∞ ⟦ B ⟧)
@@ -56,6 +58,7 @@ module _ {Γ : Cx} (ρ : Env Γ) where
           → Lᶜ ρ (levω {g = g} {A = A} {B = B} {E = E}) e (fn k e z , a) ≈ Lᶜ ρ (bodyTm k) e (z , a)
   kc-call {g = g} (kc-c b₀ γ) e z a = lg-coh ρ g b₀ γ tt (z , a)
   kc-call {E} {X} {g} {A} {B} (kc-l t γ) e z a = ≈-trans (lg-coh ρ g t γ z a) (≈-sym (dropL {E} {X} {B} e z (Lᶜ ρ t z a)))
+  kc-call (kc-b k) e z a = kc-call k tt z a
 
   private
     -- the call, after the argument's run

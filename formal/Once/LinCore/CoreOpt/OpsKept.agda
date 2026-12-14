@@ -34,7 +34,8 @@ open import Once.LinCore.Core.Syntax fmt
 open import Once.LinCore.CoreOpt.Rewrite fmt using (m1; blk?; gd?; wordsOnly; KEnv; kid; kω; kωᶜ; k⊗; sub; go; subBev; subFst; subSnd; onlyId)
 open import Once.LinCore.CoreOpt.Lifted fmt
 open import Once.LinCore.CoreOpt.KnownTag fmt using (Arm; al; ar; Sd; sk; ss; Pd; pd; afterA; afterSd; afterP; liftA; liftS; combA; combS; distA; fromP; DistV; dv; nv; distV; sd?; pd?; sdComp; pick; foldTm; caseK; CaseV; cv; ncv; caseV; liftCaseK; liftK; CompV; cv-lamω; cv-case; cv-lift; cv-evω; cv-other; compV; ktC; ktIter; kt)
-open import Once.LinCore.CoreOpt.KnownClosure fmt using (Kc; kc-c; kc-l; bodyTm; Cs; cs-0; cs-∘; En; en-id; en-tm; enTm; enAfter; bodyAt; Bq; bq-c; bq-s; bq?; betaTm; evK)
+open import Once.LinCore.CoreOpt.KnownClosure fmt using (Kc; kc-c; kc-l; kc-b; bodyTm; Cs; cs-0; cs-∘; En; en-id; en-tm; enTm; enAfter; bodyAt; Bq; bq-c; bq-s; bq?; bqAt; betaTm; evK)
+import Data.Bool
 open import Once.LinCore.CoreOpt.MaybeLaws fmt using (OkM; okTriv; m1-ok; m2-ok; bind-ok)
 open import Once.LinCore.Image.Universe fmt bw using (ps; tmGot; defsGot; module Program; module Univ)
 
@@ -443,6 +444,7 @@ module _ {Γ} (ds : Defs Γ) {Z : List Sig} where
     body-ok : ∀ {E X g A B} {c : Tm Γ E X (Fn many g A B)} (k : Kc c) → P ds c ⊆ Z → P ds (bodyTm k) ⊆ Z
     body-ok (kc-c b₀ γ) h = l⊆ {xs = P ds b₀} h
     body-ok (kc-l t γ) h  = ⊆++ {xs = []} ⊆[] (⊆++ {xs = [] ++ []} (⊆++ {xs = []} ⊆[] ⊆[]) (l⊆ {xs = P ds t} h))
+    body-ok (kc-b k) h    = body-ok k h
 
     enAfter-ok : ∀ {E S₀ S S′} (p : Tm Γ E S S′) (en : En {Γ} {E} S₀ S) → P ds p ⊆ Z → P ds (enTm en) ⊆ Z → P ds (enTm (enAfter p en)) ⊆ Z
     enAfter-ok p en-id hp he     = hp
@@ -468,6 +470,10 @@ module _ {Γ} (ds : Defs Γ) {Z : List Sig} where
   ktC-ok _ q cv-evω hf hq        = evK-ok q (bq? q) hq
   ktC-ok f q (cv-lamω t γ) hf hq = ⊆++ hf hq
   ktC-ok f q cv-other hf hq      = ⊆++ hf hq
+
+  -- (G5, D799) the β rule at a definition's tail
+  tailEv-ok : ∀ {E S g A B} (q : Tm Γ E S (Fn many g A B ⊗t A)) → P ds q ⊆ Z → P ds (evK q (bqAt Data.Bool.true q)) ⊆ Z
+  tailEv-ok q hq = evK-ok q (bqAt Data.Bool.true q) hq
 
   private
     ktIter-ok : ∀ {E A B} (f : Tm Γ E A (B ⊕t A)) (β : Blk f) (n : Tm Γ E A (B ⊕t A)) m → P ds f ⊆ Z → P ds n ⊆ Z
@@ -552,6 +558,22 @@ module _ {Γ} (ds : Defs Γ) {Z : List Sig} where
 
   comp-ok : ∀ {E A B C} (f : Tm Γ E B C) (q : Tm Γ E A B) → P ds f ⊆ Z → P ds q ⊆ Z → P ds (optComp f q) ⊆ Z
   comp-ok f q hf hq = optV-ok f q (compV f) hf hq
+
+  -- (G5, D799) a body's tail rule keeps its ops among the body's
+  root-ok : ∀ {E A B} (t : Tm Γ E A B) → P ds t ⊆ Z → P ds (root t) ⊆ Z
+  rootC-ok : ∀ {E A B C} (f : Tm Γ E B C) (g : Tm Γ E A B) (v : CompV f) → P ds f ⊆ Z → P ds g ⊆ Z → P ds (rootC f g v) ⊆ Z
+  rootC-ok _ g cv-evω hf hg          = tailEv-ok ds g hg
+  rootC-ok f g (cv-lamω t γ) hf hg   = ⊆++ {xs = P ds (root f)} (root-ok f hf) hg
+  rootC-ok f g (cv-case f′ g′) hf hg = ⊆++ {xs = P ds (root f)} (root-ok f hf) hg
+  rootC-ok f g (cv-lift t) hf hg     = ⊆++ {xs = P ds (root f)} (root-ok f hf) hg
+  rootC-ok f g cv-other hf hg        = ⊆++ {xs = P ds (root f)} (root-ok f hf) hg
+
+  rootBy-ok : ∀ {E A B} (t : Tm Γ E A B) (v : RootV t) → P ds t ⊆ Z → P ds (rootBy t v) ⊆ Z
+  rootBy-ok _ (rv-∘ f g) h    = rootC-ok f g (compV f) (l⊆ {xs = P ds f} h) (r⊆ {xs = P ds f} h)
+  rootBy-ok _ (rv-case f g) h = ⊆++ {xs = P ds (root f)} (root-ok f (l⊆ {xs = P ds f} h)) (root-ok g (r⊆ {xs = P ds f} h))
+  rootBy-ok t rv-other h      = h
+
+  root-ok t h = rootBy-ok t (rootV t) h
 
 -- ★ the optimised term's ops (at any table) among the original's
 module _ {Γ} (ds ds′ : Defs Γ) where
@@ -638,11 +660,11 @@ private
 defs-ok : ∀ {Γ} (ds : Defs Γ) {Z} → ps (defsGot ds) ⊆ Z → ps (defsGot (optDefs ds)) ⊆ Z
 defs-ok ε h = h
 defs-ok (ds ▸ b1 {g = g} b γ) h =
-  body1P-ok (optDefs ds) b γ (opt b) (gd? g (opt b)) (defs-ok ds (l⊆ h)) (ps-ds ds (optDefs ds) b (r⊆ {xs = ps (defsGot ds)} h))
-            (opt-ok ds (optDefs ds) b (r⊆ {xs = ps (defsGot ds)} h))
+  body1P-ok (optDefs ds) b γ (optR b) (gd? g (optR b)) (defs-ok ds (l⊆ h)) (ps-ds ds (optDefs ds) b (r⊆ {xs = ps (defsGot ds)} h))
+            (root-ok (optDefs ds) (opt b) (opt-ok ds (optDefs ds) b (r⊆ {xs = ps (defsGot ds)} h)))
 defs-ok (ds ▸ bω {g = g} b γ) h =
-  bodyωP-ok (optDefs ds) b γ (opt b) (gd? g (opt b)) (defs-ok ds (l⊆ h)) (ps-ds ds (optDefs ds) b (r⊆ {xs = ps (defsGot ds)} h))
-            (opt-ok ds (optDefs ds) b (r⊆ {xs = ps (defsGot ds)} h))
+  bodyωP-ok (optDefs ds) b γ (optR b) (gd? g (optR b)) (defs-ok ds (l⊆ h)) (ps-ds ds (optDefs ds) b (r⊆ {xs = ps (defsGot ds)} h))
+            (root-ok (optDefs ds) (opt b) (opt-ok ds (optDefs ds) b (r⊆ {xs = ps (defsGot ds)} h)))
 
 -- ★ D745 item 1: the optimised program's ops are among the original's
 ops-opt : ∀ {Γ} (ds : Defs Γ) (f : LTm Γ One One)

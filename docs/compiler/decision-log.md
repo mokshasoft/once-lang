@@ -30873,9 +30873,29 @@ with a digit, so no emitted symbol changes.
   `--inline` timing out on all three arches: at six terms the code was 8400 lines (1770 before), doubling
   with each inlined case, and the compile went exponential (eight terms: 0.18 s → 15 s). A closure whose body
   branches is its own join point, and the rule leaves it. The branches inside a closure's, fold's or loop's
-  own body are compiled apart and do not count. A definition's own redex at its root is the tail of its body,
-  where the continuation is the return, so a root rule could take branching bodies there too (next). Join
-  points in the image itself would lift the guard (not attempted: it changes the image every proof is over).
+  own body are compiled apart and do not count. Join points in the image itself would lift the guard (not
+  attempted: it changes the image every proof is over).
+- **A definition's tail (second step, same entry).** What follows a definition body's last step is its return,
+  so there a body with branches is taken too. `Lifted.root` walks the body's left spine of composites and both
+  arms of a case on it (the view `RootV`). At a `levω` head it applies the rule with the decision's tail flag
+  (`KnownClosure.kcAt true`). There a body may branch on its own tail (`tailBranchFree`), so each arm gets
+  one copy of the return; the flat guard stays. A first version lifted the branch guard entirely at a tail,
+  and the freeze found `mul-wrap`, `monoid-and`/`-or` and `monoid-not-case-*` under `--inline` larger by up
+  to 78%. Their bodies keep cases in the middle (inlined `check` copies), each case copies the rest of the
+  body into its arms, and that rest now ended in the definition's epilogue instead of the closure's small
+  return. Checked by an A/B build without the root rule: with `tailBranchFree` every one of them is smaller
+  with the root rule, with and without `--inline` (e.g. `cmp-all` 983 → 762 lines, `--inline` 1249 → 1205).
+  `optBody` uses `optR b = root (opt b)`. Proofs: `Sound.root-sound` (each step by `evK-sound`, the rest by
+  congruence), `root-R`, and `OpsKept.root-ok`, at `defs-V`/`defs-ok`; `root` goes through the view so that
+  its proofs split.
+- **A closure lifted** (`Kc.kc-b`: `blift c` with `c` a closure built with no lent value, `curry`'s
+  `blift (lamωᶜ …)`). Its call is its closure's, lifted (`bodyTm (kc-b k) = blift (bodyTm k)`); the laws are
+  its closure's at `tt` (`fn`, `kc-bind`, `kc-call`). `curry-apply`: 124 → 62 per round (D798: 190).
+- **Checks for the tail and lifted steps.** `make agda` on the edited modules; VCodeCorrect ×3 exit 0;
+  MAlonzo, cabal build; exit tests 224/224 ×3, seL4 ×3. Freeze vs the first step: 552 of 4536 builds differ
+  per arch, **all smaller, none larger**, no exit code changes (instructions −2.5% x86-64, −2.4% x86-32, −2.7%
+  riscv64). Against D798: instructions −30.2%, −28.9%, −32.2%; text −31.0%, −28.8%, −33.2%. The builds larger
+  than at D798 are the first step's `--inline` compare tests listed above.
 - **The borrowing kind at a flat environment only** (`flatL`: unit, void, base words, their products and sums).
   Called through `levω`, a closure's environment moves into the call, so the body's own calls and copies of it
   are its last uses. Lent to the body instead, each copy (`bev` of a closure in it, `bcopy`) is a real copy. A

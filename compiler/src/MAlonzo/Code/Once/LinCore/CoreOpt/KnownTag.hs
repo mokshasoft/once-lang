@@ -861,11 +861,10 @@ d_ktC_1494 v0 v1 v2 v3 v4 v5 v6 v7 v8
                -> case coe v12 of
                     MAlonzo.Code.Once.LinCore.Core.Syntax.C_Fn_192 v14 v15 v16 v17
                       -> coe
-                           MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.du_evK_1270 (coe v3)
+                           MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.du_evK_1360 (coe v3)
                            (coe v15) (coe v16) (coe v5) (coe v7)
                            (coe
-                              MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.du_bq'63'_1220
-                              (coe v3)
+                              MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure.du_bq'63'_1320 v3
                               (coe
                                  MAlonzo.Code.Once.LinCore.Core.Syntax.C__'8855't__186
                                  (coe
@@ -873,7 +872,7 @@ d_ktC_1494 v0 v1 v2 v3 v4 v5 v6 v7 v8
                                     (coe MAlonzo.Code.Once.LinCore.Core.Syntax.C_many_156) (coe v15)
                                     (coe v16) (coe v5))
                                  (coe v16))
-                              (coe v7))
+                              v7)
                     _ -> MAlonzo.RTE.mazUnreachableError
              _ -> MAlonzo.RTE.mazUnreachableError
       C_cv'45'other_1454

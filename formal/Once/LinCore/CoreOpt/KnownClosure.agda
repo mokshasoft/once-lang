@@ -39,6 +39,8 @@ open import Once.LinCore.Core.Syntax fmt
 data Kc {Γ : Cx} {E : LTy} : ∀ {X Y} → Tm Γ E X Y → Set where
   kc-c : ∀ {X g A B} (b₀ : Tm Γ One (X ⊗t A) B) (γ : Gd g b₀) → Kc (llamωᶜ {E = E} b₀ γ)
   kc-l : ∀ {X g A B} (t : Tm Γ X A B) (γ : Gd g t) → Kc (llamω {E = E} t γ)
+  -- one built with no lent value, lifted (`curry`'s closure, `blift (lamωᶜ …)`)
+  kc-b : ∀ {X Y} {c : Tm Γ One X Y} → Kc {Γ} {One} c → Kc (blift {E = E} c)
 
 -- ★ a flat type: no cell, closure or arrow, so a copy of its value and its drop cost nothing
 flatL : LTy → Bool
@@ -67,6 +69,19 @@ branchFree (bout f)      = branchFree f
 {-# CATCHALL #-}
 branchFree t             = true
 
+-- a body whose branches are all on its own tail (its left spine of composites, and both arms of a case on
+-- it): put at a tail, each arm gets one copy of the return, and nothing else is copied
+tailBranchFree : ∀ {Γ E A B} → Tm Γ E A B → Bool
+tailBranchFree (f ∘l g)    = tailBranchFree f ∧ branchFree g
+tailBranchFree (lcase f g) = tailBranchFree f ∧ tailBranchFree g
+{-# CATCHALL #-}
+tailBranchFree t           = branchFree t
+
+-- the body's branches allowed: at a tail, on its own tail; elsewhere none
+branchOk : ∀ {Γ E A B} → Bool → Tm Γ E A B → Bool
+branchOk true  t = tailBranchFree t
+branchOk false t = branchFree t
+
 private
   kcC : ∀ {Γ E X g A B} → Bool → (b₀ : Tm Γ One (X ⊗t A) B) (γ : Gd g b₀) → Maybe (Kc (llamωᶜ {E = E} b₀ γ))
   kcC true  b₀ γ = just (kc-c b₀ γ)
@@ -76,6 +91,10 @@ private
   kcL true  t γ = just (kc-l t γ)
   kcL false t γ = nothing
 
+  kcB : ∀ {Γ E X Y} {c : Tm Γ One X Y} → Maybe (Kc {Γ} {One} c) → Maybe (Kc (blift {E = E} c))
+  kcB (just k) = just (kc-b k)
+  kcB nothing  = nothing
+
 -- the closures the rule takes, by cost (the laws hold for every one): never more code or work than the
 -- call. (1) A body with a branch is not put in place (`branchFree`): the copies of what follows would
 -- double the code at each branch (D799: `float-cmp-order` under `--inline` grew to 8400 lines at six
@@ -84,16 +103,22 @@ private
 -- the call, so its body's own calls and copies of it are its last uses; lent to the body instead
 -- (`bodyTm`), each copy is a copy (D799: a list in the environment was copied every round,
 -- `fold-long-list` quadratic). At a flat environment a copy is free.
-kc? : ∀ {Γ E X Y} (c : Tm Γ E X Y) → Maybe (Kc c)
-kc? (llamωᶜ b₀ γ)        = kcC (branchFree b₀) b₀ γ
-kc? (llamω {X = X} t γ)  = kcL (flatL X ∧ branchFree t) t γ
+-- (3) At a tail (`tl`: what follows the call is a return, `CoreOpt.Lifted.root`), a body whose branches are
+-- on its own tail is taken too: each arm gets one copy of the return. A branch inside the body (not on its
+-- tail) would copy the rest of the body and the return into its arms, where the closure kept them apart
+-- (D799: `mul-wrap`/`monoid-and` under `--inline` grew up to 78% with every branch allowed at a tail).
+kcAt : ∀ {Γ E X Y} → Bool → (c : Tm Γ E X Y) → Maybe (Kc c)
+kcAt tl (llamωᶜ b₀ γ)        = kcC (branchOk tl b₀) b₀ γ
+kcAt tl (llamω {X = X} t γ)  = kcL (flatL X ∧ branchOk tl t) t γ
+kcAt tl (blift c)            = kcB (kcAt tl c)
 {-# CATCHALL #-}
-kc? c                    = nothing
+kcAt tl c                    = nothing
 
 -- ★ the call of a closure built just now, on its environment and the argument
 bodyTm : ∀ {Γ E X g A B} {c : Tm Γ E X (Fn many g A B)} → Kc c → Tm Γ E (X ⊗t A) B
 bodyTm (kc-c b₀ γ) = blift b₀
 bodyTm (kc-l t γ)  = lul ∘l ((drop ⊗l lid) ∘l lend (bsnd t))
+bodyTm (kc-b k)    = blift (bodyTm k)
 
 -- the closure side of the operand: a closure built just now, maybe after a chain of composites
 -- (`(c ∘ p₁) ∘ p₂ …`, its environment built by `p₂` then `p₁`)
@@ -143,17 +168,21 @@ private
   after nothing  s = nothing
 
 -- the closure side's shape, decided
-cs? : ∀ {Γ E S Y} (f : Tm Γ E S Y) → Maybe (Cs f)
-cs? (f ∘l p) = csAfter (cs? f) p
+csAt : ∀ {Γ E S Y} → Bool → (f : Tm Γ E S Y) → Maybe (Cs f)
+csAt tl (f ∘l p) = csAfter (csAt tl f) p
 {-# CATCHALL #-}
-cs? c        = cs0 (kc? c)
+csAt tl c        = cs0 (kcAt tl c)
 
 -- the operand's shape, decided
-bq? : ∀ {Γ E S Y} (q : Tm Γ E S Y) → Maybe (Bq q)
-bq? (f ⊗l r) = withC (cs? f) r
-bq? (q ∘l s) = after (bq? q) s
+bqAt : ∀ {Γ E S Y} → Bool → (q : Tm Γ E S Y) → Maybe (Bq q)
+bqAt tl (f ⊗l r) = withC (csAt tl f) r
+bqAt tl (q ∘l s) = after (bqAt tl q) s
 {-# CATCHALL #-}
-bq? q        = nothing
+bqAt tl q        = nothing
+
+-- inside a term (not known to be a tail)
+bq? : ∀ {Γ E S Y} (q : Tm Γ E S Y) → Maybe (Bq q)
+bq? = bqAt false
 
 -- ★ the call replaced by the body, on the environment and the argument
 betaTm : ∀ {Γ E S g A B} {q : Tm Γ E S (Fn many g A B ⊗t A)} → Bq q → Tm Γ E S B
