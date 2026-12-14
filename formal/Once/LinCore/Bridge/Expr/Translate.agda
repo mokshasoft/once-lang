@@ -618,6 +618,17 @@ data FA {m n} {Γ : Ctx m n} : ∀ {Ψ : Usage n} {A : Ty m} → Expr Γ Ψ A �
   fa-path : ∀ {Ψ A} {x : Expr Γ Ψ A} → Pth x → FA x
   fa-coe  : ∀ {Ψ A} {x : Expr Γ Ψ A} (c : A <: A) (vf : VoidFree c) → voidFree? c ≡ yes vf → Pth x → FA (coerce c x)
 
+-- ★ D522: a definition named in function position: called directly, no closure built
+data CL {m n} {Γ : Ctx m n} : ∀ {Ψ : Usage n} {A : Ty m} → Expr Γ Ψ A → Set where
+  cl-def  : ∀ {A} name → CL (closure {Γ = Γ} {A = A} name)
+  cl-poly : ∀ name T → CL (poly {Γ = Γ} name T)
+  -- (a reference at its use: coerced along the subtyping the checker inserts, which erases
+  -- to the identity where no `Void` is converted, `VoidFree`)
+  cl-coe  : ∀ name {A′ B′ π′ U} (p : (A′ ⇒[ G.mk-kind G.Many π′ ] B′) <: U) (vf : VoidFree p) → voidFree? p ≡ yes vf
+          → CL (coerce p (poly {Γ = Γ} name (A′ ⇒[ G.mk-kind G.Many π′ ] B′)))
+  cl-coeC : ∀ name {A′ B′ π′ U} (p : (A′ ⇒[ G.mk-kind G.Many π′ ] B′) <: U) (vf : VoidFree p) → voidFree? p ≡ yes vf
+          → CL (coerce p (closure {Γ = Γ} {A = A′ ⇒[ G.mk-kind G.Many π′ ] B′} name))
+
 -- what reads in place
 data Rd {m n} {Γ : Ctx m n} : ∀ {Ψ : Usage n} {A : Ty m} → Expr Γ Ψ A → Set where
   rd-path  : ∀ {Ψ A} {e : Expr Γ Ψ A} → Pth e → Rd e
@@ -635,21 +646,14 @@ data Rd {m n} {Γ : Ctx m n} : ∀ {Ψ : Usage n} {A : Ty m} → Expr Γ Ψ A �
   -- end, nothing copied out
   rd-fold  : ∀ {Ψ₁ Ψ₂ A B} {f : Expr Γ Ψ₁ (A ⇒[ G.mk-kind G.Many G.pure ] B)} {x : Expr Γ Ψ₂ A}
            → FDC f → FA x → Rd (app {q = G.Many} f x)
+  -- (prototype, plan 0.159 M-Bridge (a)) a named definition applied to a read: rd-app with the
+  -- definition's label in place of the path's closure (its share is empty: nothing lent to it)
+  rd-call  : ∀ {Ψ₁ Ψ₂ A B} {f : Expr Γ Ψ₁ (A ⇒[ G.mk-kind G.Many G.pure ] B)} {x : Expr Γ Ψ₂ A}
+           → CL f → Rd x → Rd (app {q = G.Many} f x)
 
 -- a morphism application's argument share (`Lq`'s `morph-app` clause restricts by it)
 mq : ∀ {n} (Ψ : Usage n) → Ψ ⊑ᵘ (zeroUsage +ᵘ (G.Many *ᵘ Ψ))
 mq Ψ = ⊑ᵘ-trans (⊑ᵘ-*Many Ψ) (⊑ᵘ-+ʳ zeroUsage (G.Many *ᵘ Ψ))
-
--- ★ D522: a definition named in function position: called directly, no closure built
-data CL {m n} {Γ : Ctx m n} : ∀ {Ψ : Usage n} {A : Ty m} → Expr Γ Ψ A → Set where
-  cl-def  : ∀ {A} name → CL (closure {Γ = Γ} {A = A} name)
-  cl-poly : ∀ name T → CL (poly {Γ = Γ} name T)
-  -- (a reference at its use: coerced along the subtyping the checker inserts, which erases
-  -- to the identity where no `Void` is converted, `VoidFree`)
-  cl-coe  : ∀ name {A′ B′ π′ U} (p : (A′ ⇒[ G.mk-kind G.Many π′ ] B′) <: U) (vf : VoidFree p) → voidFree? p ≡ yes vf
-          → CL (coerce p (poly {Γ = Γ} name (A′ ⇒[ G.mk-kind G.Many π′ ] B′)))
-  cl-coeC : ∀ name {A′ B′ π′ U} (p : (A′ ⇒[ G.mk-kind G.Many π′ ] B′) <: U) (vf : VoidFree p) → voidFree? p ≡ yes vf
-          → CL (coerce p (closure {Γ = Γ} {A = A′ ⇒[ G.mk-kind G.Many π′ ] B′} name))
 
 -- ★ D522: a lambda applied at once (an inlined call): run as its body on the captures and the
 -- argument, no closure built (β)
@@ -754,10 +758,14 @@ rd? (pair a b)  = rdPair (rd? a) (rd? b)
     rdPair _ _ = nothing
 rd? (app {q = G.Many} f x) = rdApp (fdc? f) (fa? x) (pth? f) (rd? x)
   where
+    rdC : Maybe (CL f) → Maybe (Rd x) → Maybe (Rd (app f x))
+    rdC (just c) (just y) = just (rd-call c y)
+    {-# CATCHALL #-}
+    rdC _ _ = nothing
     rdA : Maybe (Pth f) → Maybe (Rd x) → Maybe (Rd (app f x))
     rdA (just p) (just y) = just (rd-app p y)
-    {-# CATCHALL #-}
-    rdA _ _ = nothing
+    rdA (just p) nothing  = nothing
+    rdA nothing  my       = rdC (cl? f) my
     rdApp : Maybe (FDC f) → Maybe (FA x) → Maybe (Pth f) → Maybe (Rd x) → Maybe (Rd (app f x))
     rdApp (just c) (just px) mp my = just (rd-fold c px)
     rdApp (just c) nothing   mp my = rdA mp my
@@ -788,6 +796,7 @@ flatRd (rd-num h o d)  = flatRd d
 flatRd (rd-pair da db) = flatRd da ∧ flatRd db
 flatRd (rd-coe c d)    = flatRd d
 flatRd (rd-app p d)    = flatRd d
+flatRd (rd-call c d)   = flatRd d
 flatRd (rd-fold c p)   = true
 
 -- a read that calls a closure
@@ -799,6 +808,8 @@ appRd (rd-num h o d)  = appRd d
 appRd (rd-pair da db) = appRd da ∨ appRd db
 appRd (rd-coe c d)    = appRd d
 appRd (rd-app p d)    = true
+-- (a definition's label is no closure: no environment for a lent call to copy, D495's gate does not apply)
+appRd (rd-call c d)   = appRd d
 -- (D522: the fold lends its algebra as the owned fold does: no cost to gate)
 appRd (rd-fold c p)   = false
 
@@ -1032,6 +1043,9 @@ mutual
                → {f : Expr Γ Ψ X} → ImF f → ImF (coerce c f)
     imf-copair : ∀ {n} {Γ : Ctx m n} {Ψ₁ Ψ₂ : Usage n} {A B C π} {f : Expr Γ Ψ₁ (A ⇒[ G.mk-kind G.Many π ] C)}
                    {g : Expr Γ Ψ₂ (B ⇒[ G.mk-kind G.Many π ] C)} → ImF f → ImF g → ImF (copair' f g)
+    -- (prototype, M-Bridge (a)) a named definition at a pure arrow: its purity is its type's, so its
+    -- call commutes with any computation (D250) as a lambda's does; no closure built (D522)
+    imf-cl     : ∀ {n} {Γ : Ctx m n} {Ψ : Usage n} {A B} {f : Expr Γ Ψ (A ⇒[ G.mk-kind G.Many G.pure ] B)} → CL f → ImF f
 
 both : ∀ {X Y Z : Set} → (X → Y → Z) → Maybe X → Maybe Y → Maybe Z
 both h (just x) (just y) = just (h x y)
@@ -1066,7 +1080,12 @@ mutual
   imf? (coerce c f) = imfCoe c (voidFree? c) refl f
   imf? (copair' f g) = both imf-copair (imf? f) (imf? g)
   {-# CATCHALL #-}
-  imf? _           = nothing
+  imf? f           = imfCl f
+
+  imfCl : ∀ {m n} {Γ : Ctx m n} {Ψ : Usage n} {T : Ty m} (f : Expr Γ Ψ T) → Maybe (ImF f)
+  imfCl {T = A ⇒[ G.mk-kind G.Many (G.fin G.pureᶠ) ] B} f = Data.Maybe.map imf-cl (cl? f)
+  {-# CATCHALL #-}
+  imfCl f = nothing
 
   imfCoe : ∀ {m n} {Γ : Ctx m n} {Ψ : Usage n} {X Y : Ty m} (c : X <: Y) (d : Relation.Nullary.Dec (VoidFree c)) → voidFree? c ≡ d
          → (f : Expr Γ Ψ X) → Maybe (ImF (coerce c f))
@@ -1107,6 +1126,7 @@ prd? (rd-num h o d)  = Data.Maybe.map pr-num (prd? d)
 prd? (rd-pair da db) = both pr-pair (prd? da) (prd? db)
 prd? (rd-coe c d)    = Data.Maybe.map pr-coe (prd? d)
 prd? (rd-app p d)    = nothing
+prd? (rd-call c d)   = nothing
 prd? (rd-fold c a)   = Data.Maybe.map pr-fold (algIm? c)
 
 -- which component of a pair is read in place: the first (D477), else the second when its read is pure
@@ -1401,6 +1421,19 @@ module _ {L : Cx} (rs : Rs L) where
       (k-∘ (k-lend (k-cata (k-snd (k-cast (sym (shapeL n (ty A))) refl (k-cast (layerEq F wf A) refl k-bev)))))
            (k-∘ k-ρ⁻ (k-lift (k-atEmpty (pu alg) (Lq-blk alg))))))
 
+  -- (prototype, M-Bridge (a)) a named definition's call, as `appC` makes it, on its argument
+  callL : ∀ {m n} {Γ : Ctx m n} {Ψ : Usage n} {A B : Ty m} {f : Expr Γ Ψ (A ⇒[ G.mk-kind G.Many G.pure ] B)} → CL f → LTm L (ty A) (ty B)
+  callL {A = A} {B} (cl-def name) = callM (rs (bare name) ⌊ A ⌋ ⌊ B ⌋ (grade G.pure))
+  callL {A = A} {B} (cl-poly name _) = callM (rs (bare name) ⌊ A ⌋ ⌊ B ⌋ (grade G.pure))
+  callL (cl-coe name {A′} {B′} {π′} p vf _) = fnCast (cong ⟪_⟫ (erase-eq p vf)) (callM (rs (bare name) ⌊ A′ ⌋ ⌊ B′ ⌋ (grade π′)))
+  callL (cl-coeC name {A′} {B′} {π′} p vf _) = fnCast (cong ⟪_⟫ (erase-eq p vf)) (callM (rs (bare name) ⌊ A′ ⌋ ⌊ B′ ⌋ (grade π′)))
+
+  k-callL : ∀ {m n} {Γ : Ctx m n} {Ψ : Usage n} {A B : Ty m} {f : Expr Γ Ψ (A ⇒[ G.mk-kind G.Many G.pure ] B)} (c : CL f) → Blk (callL c)
+  k-callL {A = A} {B} (cl-def name) = k-callM (rs (bare name) ⌊ A ⌋ ⌊ B ⌋ (grade G.pure))
+  k-callL {A = A} {B} (cl-poly name _) = k-callM (rs (bare name) ⌊ A ⌋ ⌊ B ⌋ (grade G.pure))
+  k-callL (cl-coe name {A′} {B′} {π′} p vf _) = k-fnCallM π′ (cong ⟪_⟫ (erase-eq p vf)) (rs (bare name) ⌊ A′ ⌋ ⌊ B′ ⌋ (grade π′))
+  k-callL (cl-coeC name {A′} {B′} {π′} p vf _) = k-fnCallM π′ (cong ⟪_⟫ (erase-eq p vf)) (rs (bare name) ⌊ A′ ⌋ ⌊ B′ ⌋ (grade π′))
+
   -- either form of the linked fold
   foldOf : ∀ {m n} {Γ : Ctx m n} {Ψ : Usage n} {A B : Ty m} {f : Expr Γ Ψ (A ⇒[ G.mk-kind G.Many G.pure ] B)} → FDC f → Tm L (ty A) One (ty B)
   foldOf (fdc c)            = foldRd c
@@ -1422,6 +1455,7 @@ module _ {L : Cx} (rs : Rs L) where
     (Rt da (⊑ᵖ-trans (⊑ᵖ-+ˡ (pu a) (pu b)) q) ⊗l Rt db (⊑ᵖ-trans (⊑ᵖ-+ʳ (pu a) (pu b)) q)) ∘l lul⁻
   Rt {Γ = Γ} (rd-app {f = f} {x = x} p d) q =
     Rp {Γ = Γ} p (pthS {L = L} p (⊑ᵖ-trans (⊑ᵖ-+ˡ (pu f) (pu x)) q)) bev ∘l Rt d (⊑ᵖ-trans (⊑ᵖ-+ʳ (pu f) (pu x)) q)
+  Rt {Γ = Γ} (rd-call {f = f} {x = x} c d) q = blift (callL c) ∘l Rt d (⊑ᵖ-trans (⊑ᵖ-+ʳ (pu f) (pu x)) q)
   Rt {Γ = Γ} (rd-fold {f = f} {x = x} c (fa-path px)) q = Rp {Γ = Γ} px (pthS {L = L} px (⊑ᵖ-trans (⊑ᵖ-+ʳ (pu f) (pu x)) q)) (foldOf c)
   Rt {Γ = Γ} (rd-fold {f = f} {x = x} c (fa-coe k vf h px)) q = Rp {Γ = Γ} px (pthS {L = L} px (⊑ᵖ-trans (⊑ᵖ-+ʳ (pu f) (pu x)) q)) (foldOf c)
 
@@ -1436,6 +1470,7 @@ module _ {L : Cx} (rs : Rs L) where
     k-∘ (k-⊗ (k-Rt da (⊑ᵖ-trans (⊑ᵖ-+ˡ (pu a) (pu b)) q)) (k-Rt db (⊑ᵖ-trans (⊑ᵖ-+ʳ (pu a) (pu b)) q))) k-lul⁻
   k-Rt {Γ = Γ} (rd-app {f = f} {x = x} p d) q =
     k-∘ (k-Rp {Γ = Γ} p (pthS {L = L} p (⊑ᵖ-trans (⊑ᵖ-+ˡ (pu f) (pu x)) q)) k-bev) (k-Rt d (⊑ᵖ-trans (⊑ᵖ-+ʳ (pu f) (pu x)) q))
+  k-Rt {Γ = Γ} (rd-call {f = f} {x = x} c d) q = k-∘ (k-lift (k-callL c)) (k-Rt d (⊑ᵖ-trans (⊑ᵖ-+ʳ (pu f) (pu x)) q))
   k-Rt {Γ = Γ} (rd-fold {f = f} {x = x} c (fa-path px)) q = k-Rp {Γ = Γ} px (pthS {L = L} px (⊑ᵖ-trans (⊑ᵖ-+ʳ (pu f) (pu x)) q)) (k-foldOf c)
   k-Rt {Γ = Γ} (rd-fold {f = f} {x = x} c (fa-coe k vf h px)) q = k-Rp {Γ = Γ} px (pthS {L = L} px (⊑ᵖ-trans (⊑ᵖ-+ʳ (pu f) (pu x)) q)) (k-foldOf c)
 
