@@ -216,7 +216,9 @@ Run this after the rebase, as one extraction after all Agda edits:
 rm -rf formal/_build/malonzo/MAlonzo && make -C formal malonzo   # syncs compiler/src/
 ```
 
-Register new modules and drop deleted ones in `compiler/once.cabal`. Then run `cabal build all`
+Make `compiler/once.cabal` list exactly the extracted modules the program imports, no more:
+`formal/scripts/check-extraction-sync.sh` lists what to add and what to drop. Agda extracts proof
+modules too, but erasure leaves them unimported, and compiling them only costs build time. Then run `cabal build all`
 and `cabal test` (memory-capped, like agda), and the exit tests on all three arches:
 `tests/run-exit-tests.sh`, `tests/run-exit-tests-x86_32.sh`, `tests/run-exit-tests-riscv64.sh`.
 A green apex says nothing about the extracted pipeline.
