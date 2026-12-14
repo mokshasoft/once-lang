@@ -298,4 +298,7 @@ d_deadC_382 v0 v1
          d_deadF_378 (coe v0)
          (coe
             MAlonzo.Code.Once.LinCore.VCode.Compile.Simplify.d_coalF_1774
-            (coe v0) (coe v1)))
+            (coe v0)
+            (coe
+               MAlonzo.Code.Once.LinCore.VCode.Compile.Simplify.d_reuseF_2050
+               (coe v0) (coe v1))))

@@ -529,6 +529,64 @@ simpG : VFun ℕ → VFun ℕ
 simpG f = simpH f (simpEB (rounds (suc (maxF f)) (suc (length (VFun.blocks f)))
             (specEB (simpEB (rounds (suc (maxF f)) (suc (length (VFun.blocks f))) (VFun.entry f , VFun.blocks f))))))
 
+------------------------------------------------------------------------
+-- ★ (prototype, M-Reuse) A FREED CELL REUSED: `vfree p k` and, later in the same code, `valloc d k` of the
+-- same size become `d := p` (no free, no allocation). Only plain instructions that do not name `p` lie
+-- between (loads, stores, literals, moves, pure ops); anything else, a call, another heap event, a branch,
+-- keeps both. Run after Sink (`Dead.deadC`), which brings a free and an allocation together. The heap's events change (a free and an allocation become nothing): a user decision before
+-- the proof (plan 0.159, reuse in place).
+------------------------------------------------------------------------
+
+plainR : VIns ℕ → Bool
+plainR (vld d q k)  = true
+plainR (vst q k s)  = true
+plainR (vmov d s)   = true
+{-# CATCHALL #-}
+plainR i            = pureT i
+
+skipR : ℕ → VIns ℕ → Bool
+skipR p i = plainR i ∧ not (memN p (useI i)) ∧ not (memN p (defI i))
+
+consR : VIns ℕ → Maybe (VCode ℕ) → Maybe (VCode ℕ)
+consR i (just c) = just (i ⨾ c)
+consR i nothing  = nothing
+
+-- the allocation of size `k` after the free of `p`, its result `p`'s cell; `nothing` if a barrier comes first
+allocR : ℕ → ℕ → VCode ℕ → Maybe (VCode ℕ)
+allocR p k (valloc d k′ ⨾ c)       = if k ≡ᵇ k′ then just (vmov d p ⨾ c) else nothing
+{-# CATCHALL #-}
+allocR p k (i ⨾ c)                 = if skipR p i then consR i (allocR p k c) else nothing
+allocR p k (jmp l as)              = nothing
+allocR p k (brt t l₀ a₀ l₁ a₁)     = nothing
+allocR p k (ret xs)                = nothing
+allocR p k leave                   = nothing
+
+-- (fuel: the code's length; a rewrite keeps it, so one per instruction is enough)
+lenK : VCode ℕ → ℕ
+lenK (i ⨾ c) = suc (lenK c)
+{-# CATCHALL #-}
+lenK c       = zero
+
+reuseN : ℕ → VCode ℕ → VCode ℕ
+reuseF1 : ℕ → ℕ → ℕ → VCode ℕ → Maybe (VCode ℕ) → VCode ℕ
+reuseN zero    c                 = c
+reuseN (suc n) (vfree p k ⨾ c)   = reuseF1 n p k c (allocR p k c)
+{-# CATCHALL #-}
+reuseN (suc n) (i ⨾ c)           = i ⨾ reuseN n c
+reuseN (suc n) (jmp l as)          = jmp l as
+reuseN (suc n) (brt t l₀ a₀ l₁ a₁) = brt t l₀ a₀ l₁ a₁
+reuseN (suc n) (ret xs)            = ret xs
+reuseN (suc n) leave               = leave
+reuseF1 n p k c (just c′) = reuseN n c′
+reuseF1 n p k c nothing   = vfree p k ⨾ reuseN n c
+
+reuseK : VCode ℕ → VCode ℕ
+reuseK c = reuseN (suc (lenK c)) c
+
+reuseF : VFun ℕ → VFun ℕ
+reuseF f = vfun (VFun.name f) (VFun.frame f) (VFun.params f) (reuseK (VFun.entry f))
+                (map (λ b → vblock (VBlock.params b) (reuseK (VBlock.body b))) (VFun.blocks f)) (VFun.retw f)
+
 simpF : VFun ℕ → VFun ℕ
 simpF f = simpG (litF f)
 
