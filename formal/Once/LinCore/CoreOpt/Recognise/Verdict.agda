@@ -34,7 +34,7 @@ open import Once.Arith.Machine.IR using (MArithIR; alit; aflit; ainput; aadd; as
 open import Once.Arith.Type using (NumType; NInt; NFloat)
 open import Once.LinCore.Core.Syntax fmt
 open import Once.LinCore.CoreOpt.Recognise.Entry using (Gen; g-head; g-lit)
-open import Once.LinCore.CoreOpt.Recognise.Store fmt using (StoreMap; storeFold?)
+open import Once.LinCore.CoreOpt.Recognise.Store fmt using (StoreMap; storeFold?; smap; sfilter; sexpand; srfold)
 open import Once.LinCore.CoreOpt.Recognise.Monoid fmt using (MonoidFold; mfold; mcase; monoidFold?; natFold?; monoidWhy; Reason; not-word-list; result-not-head;
   alg-unreadable; nil-not-constant; tail-unused; tail-twice; not-op; op-not-monoid; case-not-arm; lent-no-arm)
 
@@ -178,4 +178,7 @@ showVerdict (forward-monoid (mcase c z)) = "forward-monoid(" ++ opName z ++ nilT
     nilT false false = ", nil=false"
     nilT true  true  = ", nil=true"
 showVerdict (general r) = "general(" ++ showReason r ++ ")"
-showVerdict (store-map m) = "store-map(in place)"
+showVerdict (store-map (smap h))        = "store-map(in place)"
+showVerdict (store-map (sfilter c k h)) = "store-filter(in place)"
+showVerdict (store-map (sexpand hs))    = "store-expand(in place)"
+showVerdict (store-map (srfold n c))    = "right-fold(reversed in place)"

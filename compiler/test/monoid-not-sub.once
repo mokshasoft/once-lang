@@ -2,10 +2,10 @@
 -- Copyright (C) 2025-2026 Jonas Claesson
 
 -- plan 0.159 T3b S5 (D768; docs/design/t3b/design.md §6): `-` is no monoid's op, so its
--- fold is the general one (`10 - (20 - (12 - 0))`, right to left).
+-- fold is no forward monoid loop: the right fold, reversed in place (`10 - (20 - (12 - 0))`, right to left).
 --
 -- Expected: exit 2 (10 - (20 - 12))
---  report: fold main/effApp.1/app.0 owned general(op not a monoid: Int -)
+--  report: fold main/effApp.1/app.0 owned right-fold(reversed in place)
 
 import I.Linux.Syscalls as S
 
