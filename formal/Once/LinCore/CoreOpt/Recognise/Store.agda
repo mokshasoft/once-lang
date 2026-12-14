@@ -34,6 +34,10 @@ data StoreMap : Set where
   -- (prototype, the general consumer) a RIGHT FOLD into a word: nil's constant, the cons's expression of the head
   -- (`v0`) and the folded tail (`v1`, read once): reversed in place, then folded forward, freed whole
   srfold : SV → SV → StoreMap
+  -- (prototype) a SCAN: a right fold into a word and the list, the list's cells kept: nil's constant, the cons's
+  -- word and its cell's new head, both of the head (`v0`) and the folded tail's word (`v1`); reversed in place,
+  -- then walked back writing each head and pointing each link forward again
+  srscan : SV → SV → SV → StoreMap
 
 -- a list of one word per cell
 wordList : LF → Bool
@@ -158,10 +162,33 @@ rfOf : Bool → Maybe SV → Maybe SV → Maybe StoreMap
 rfOf true  n c = readRF n c
 rfOf false n c = nothing
 
+-- (a scan's carrier: a word beside a list of words)
+scanT : LTy → Bool
+scanT (Bt b ⊗t μt G) = wordList G
+{-# CATCHALL #-}
+scanT _ = false
+
+scIf : Bool → SV → SV → SV → Maybe StoreMap
+scIf true  n e h = just (srscan n e h)
+scIf false n e h = nothing
+
+-- nil's normal form `(n , nil)`; the cons's `(e , In (inr (h , v2)))`, the tail's list (`v2`) its cell's link
+readScan : Maybe SV → Maybe SV → Maybe StoreMap
+readScan (just (sv-pair n (sv-in (sv-inl sv-unit)))) (just (sv-pair e (sv-in (sv-inr (sv-pair h (sv-var (suc (suc zero)))))))) =
+  scIf (isConst n ∧ pureHT e ∧ pureHT h) n e h
+{-# CATCHALL #-}
+readScan n c = nothing
+
+scanOf : Bool → Maybe SV → Maybe SV → Maybe StoreMap
+scanOf true  n c = readScan n c
+scanOf false n c = nothing
+
 -- ★ the reader
 storeFold? : ∀ {Γ E A} (ds : Defs Γ) (F : LF) → Tm Γ E (LF∙ F A) A → Maybe StoreMap
 storeFold? {E = E} {A = A} ds F alg =
   readStore (wordList F ∧ wordListT A ∧ isNilN (normal ds alg (envOf E) (sv-inl sv-unit)))
             (normal ds alg (envOf E) (sv-inr (sv-pair (sv-var 0) (sv-var 1))))
   <∣> rfOf (wordList F ∧ isWordT A) (normal ds alg (envOf E) (sv-inl sv-unit)) (normal ds alg (envOf E) (sv-inr (sv-pair (sv-var 0) (sv-var 1))))
+  <∣> scanOf (wordList F ∧ scanT A) (normal ds alg (envOf E) (sv-inl sv-unit))
+             (normal ds alg (envOf E) (sv-inr (sv-pair (sv-var 0) (sv-pair (sv-var 1) (sv-var 2)))))
 

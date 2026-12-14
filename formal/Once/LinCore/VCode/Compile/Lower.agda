@@ -56,7 +56,7 @@ open import Once.LinCore.CoreOpt.Rewrite fmt using (wordsOnly)
 open import Once.LinCore.CoreOpt.Recognise.Entry using (Gen; g-head; g-lit)
 open import Once.LinCore.CoreOpt.Recognise.Monoid fmt using (MonoidFold; mfold; mcase; monoidFold?; monoidWhy; lent-no-arm)
 open import Once.LinCore.CoreOpt.Normalise fmt using (SV; sv-var; sv-lit; sv-unit; sv-pair; sv-op)
-open import Once.LinCore.CoreOpt.Recognise.Store fmt using (smap; sfilter; sexpand; srfold)
+open import Once.LinCore.CoreOpt.Recognise.Store fmt using (smap; sfilter; sexpand; srfold; srscan)
 open import Once.LinCore.CoreOpt.Recognise.Verdict fmt using (Verdict; forward-monoid; general; store-map; foldVerdict; monoidVerdict)
 open import Once.SourcePath using (SrcPath)
 import Data.Bool
@@ -1018,6 +1018,45 @@ module Lowering (U : Univ)
     in mkFun (e-fn (nameOf j)) (Data.List.upTo wE ++ x ∷ [])
              (vlit {b = int} z (+_ zero) ⨾ jmp revL (x ∷ z ∷ []) , st fr (rev ∷ revc ∷ up0 ∷ up ∷ done ∷ nil ∷ []))
 
+  -- ★ (prototype) a SCAN in place: as `rfFun`, but walking back each cell's head is written (`hi`/`hr`) and its
+  -- link pointed forward again (to the cell walked before, `q`), so the list comes back in order, nothing freed
+  -- (the head first, written at once, then the word: nothing is live across the second's SigOp, so no slot)
+  scanFun : ℕ → ℕ → List (VIns ℕ) → ℕ → List (VIns ℕ) → ℕ → List (VIns ℕ) → ℕ → ℕ → VFun ℕ
+  scanFun j wE ni na ci cr hi hr fr =
+    let x = wE ; z = wE + 1
+        c₀ = wE + 2 ; p₀ = wE + 3
+        c₁ = wE + 4 ; p₁ = wE + 5 ; n₁ = wE + 6
+        p₂ = wE + 7 ; q₂ = wE + 15
+        c₃ = wE + 8 ; q₃ = wE + 9 ; n₃ = wE + 10
+        r₄ = wE + 11 ; l₄ = wE + 12
+        a₅ = wE + 14 ; e₅ = wE + 13
+        h = wE + 20 ; a = wE + 21
+        revL = 0 ; revcL = 1 ; up0L = 2 ; upL = 3 ; doneL = 4 ; nilL = 5
+        rev  = vblock (c₀ ∷ p₀ ∷ []) (brt c₀ up0L (p₀ ∷ []) revcL (c₀ ∷ p₀ ∷ []))
+        revc = vblock (c₁ ∷ p₁ ∷ []) (vld n₁ c₁ cellLink ⨾ vst c₁ cellLink p₁ ⨾ jmp revL (n₁ ∷ c₁ ∷ []))
+        up0  = vblock (p₂ ∷ []) (seqI ni (vlit {b = int} q₂ (+_ zero) ⨾ brt p₂ nilL (na ∷ p₂ ∷ []) upL (p₂ ∷ na ∷ q₂ ∷ [])))
+        up   = vblock (c₃ ∷ a ∷ q₃ ∷ []) (vld h c₃ consHead ⨾ seqI hi (vst c₃ consHead hr ⨾ seqI ci (vld n₃ c₃ cellLink
+                 ⨾ vst c₃ cellLink q₃ ⨾ brt n₃ doneL (cr ∷ c₃ ∷ []) upL (n₃ ∷ cr ∷ c₃ ∷ []))))
+        done = vblock (r₄ ∷ l₄ ∷ []) (ret (r₄ ∷ l₄ ∷ []))
+        nil  = vblock (a₅ ∷ e₅ ∷ []) (ret (a₅ ∷ e₅ ∷ []))
+    in mkFun (e-fn (nameOf j)) (Data.List.upTo wE ++ x ∷ [])
+             (vlit {b = int} z (+_ zero) ⨾ jmp revL (x ∷ z ∷ []) , st fr (rev ∷ revc ∷ up0 ∷ up ∷ done ∷ nil ∷ []))
+
+  scCode3 : ℕ → ℕ → List (VIns ℕ) → ℕ → List (VIns ℕ) → ℕ → Maybe (List (VIns ℕ) × List ℕ × ℕ) → VFun ℕ → VFun ℕ
+  scCode3 j wE ni na ci cr (just (hi , (hr ∷ []) , fr)) dflt = scanFun j wE ni na ci cr hi hr fr
+  {-# CATCHALL #-}
+  scCode3 j wE ni na ci cr m dflt = dflt
+
+  scCode2 : ℕ → ℕ → List (VIns ℕ) → ℕ → SV → Maybe (List (VIns ℕ) × List ℕ × ℕ) → VFun ℕ → VFun ℕ
+  scCode2 j wE ni na h (just (ci , (cr ∷ []) , fr)) dflt = scCode3 j wE ni na ci cr (svCA h (wE + 20) (just (wE + 21)) fr) dflt
+  {-# CATCHALL #-}
+  scCode2 j wE ni na h m dflt = dflt
+
+  scCode : ℕ → ℕ → Maybe (List (VIns ℕ) × List ℕ × ℕ) → SV → SV → VFun ℕ → VFun ℕ
+  scCode j wE (just (ni , (na ∷ []) , fr)) e h dflt = scCode2 j wE ni na h (svCA e (wE + 20) (just (wE + 21)) fr) dflt
+  {-# CATCHALL #-}
+  scCode j wE m e h dflt = dflt
+
   rfCode2 : ℕ → ℕ → ℕ → List (VIns ℕ) → ℕ → Maybe (List (VIns ℕ) × List ℕ × ℕ) → VFun ℕ → VFun ℕ
   rfCode2 j wE wC ni na (just (ci , (cr ∷ []) , fr)) dflt = rfFun j wE wC ni na ci cr fr
   {-# CATCHALL #-}
@@ -1113,6 +1152,8 @@ module Lowering (U : Univ)
   armOr ds j F {pa = pa} alg ev (just (general _))  = lowBlock j (kfold {at = pa} ds F alg) ev
   armOr ds j F {E} {pa = pa} alg ev (just (store-map (smap h))) =
     storeCode j (wsz E) (svC h (wsz E + 3) (wsz E + 10)) (lowBlock j (kfold {at = pa} ds F alg) ev)
+  armOr ds j F {E} {pa = pa} alg ev (just (store-map (srscan n e h))) =
+    scCode j (wsz E) (svC n (wsz E + 20) (wsz E + 30)) e h (lowBlock j (kfold {at = pa} ds F alg) ev)
   armOr ds j F {E} {pa = pa} alg ev (just (store-map (srfold n c))) =
     rfCode j (wsz E) (cellW (muLay F) (wsz (LF∙ F (μt F)))) (svC n (wsz E + 20) (wsz E + 30)) c (lowBlock j (kfold {at = pa} ds F alg) ev)
   armOr ds j F {E} {pa = pa} alg ev (just (store-map (sexpand hs))) =
