@@ -84,6 +84,7 @@ library
       MAlonzo.Code.Once.LinCore.CoreOpt.Recognise.Monoid
       MAlonzo.Code.Once.LinCore.CoreOpt.Recognise.Verdict
       MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure
+      MAlonzo.Code.Once.LinCore.CoreOpt.ExpMap
       MAlonzo.Code.Once.LinCore.CoreOpt.KnownTag
       MAlonzo.Code.Once.LinCore.CoreOpt.Lifted
       MAlonzo.Code.Once.LinCore.CoreOpt.LentArm
