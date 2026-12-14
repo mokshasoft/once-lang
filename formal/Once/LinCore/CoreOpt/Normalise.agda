@@ -57,8 +57,25 @@ data SV : Set where
   sv-lamωᶜ : ∀ {Γ X A B} → Defs Γ → LTm Γ (X ⊗t A) B → SV → SV     -- `llamωᶜ`: many-use, its body owned (D480)
   sv-ct    : SV → SV                                               -- a label's (`lclo Idf`)
   sv-in    : SV → SV                                               -- (prototype, SA) a node built (`lIn`)
+  sv-cond  : SV → SV → SV → SV                                     -- (prototype, SA) a case on a test `c`: its inl's, its inr's
 
--- a lent environment's symbolic value from its type: its structure, opaque below it
+-- a lent environment's symbolic value from its type: its structure, hidden below it
+-- (prototype, SA) a distribution over a sum's value: its sides, a conditional's each
+distV : SV → SV → Maybe SV
+distM : SV → Maybe SV → Maybe SV → Maybe SV
+distV x (sv-inl a)      = just (sv-inl (sv-pair x a))
+distV x (sv-inr b)      = just (sv-inr (sv-pair x b))
+distV x (sv-cond c a b) = distM c (distV x a) (distV x b)
+{-# CATCHALL #-}
+distV x v               = nothing
+distM c (just a) (just b) = just (sv-cond c a b)
+{-# CATCHALL #-}
+distM c a b = nothing
+
+-- (prototype, SA) a test's payload: read by no recogniser
+hidden : SV
+hidden = sv-var 2000
+
 envOf : LTy → SV
 envOf One      = sv-unit
 envOf (A ⊗t B) = sv-pair (envOf A) (envOf B)
@@ -110,6 +127,10 @@ bindF : ∀ {X Y} → Fuelled X → (X → Fuelled Y) → Fuelled Y
 bindF m k n = m n >>= λ r → k (proj₂ r) (proj₁ r)
 
 -- one step spent
+maybeF : ∀ {X} → Maybe X → Fuelled X
+maybeF (just x) = give x
+maybeF nothing  = unread
+
 tick : ∀ {X} → Fuelled X → Fuelled X
 tick m zero    = nothing
 tick m (suc n) = m n
@@ -122,7 +143,13 @@ mutual
   -- ★ the run of a term: `nf d ds t e x`, reading the lent `e`, on the input `x`
   nf : ℕ → ∀ {Γ E A B} → Defs Γ → Tm Γ E A B → SV → SV → Fuelled SV
   nf zero    ds t e x = unread
-  nf (suc d) ds t e x = tick (step d ds t e x)
+  nf (suc d) ds t e x = tick (stepC d ds t e x)
+
+  -- (prototype, SA) a term on a conditional value: the conditional of the term on each side
+  stepC : ℕ → ∀ {Γ E A B} → Defs Γ → Tm Γ E A B → SV → SV → Fuelled SV
+  stepC d ds t e (sv-cond c a b) = bindF (nf d ds t e a) λ a′ → bindF (nf d ds t e b) λ b′ → give (sv-cond c a′ b′)
+  {-# CATCHALL #-}
+  stepC d ds t e x = step d ds t e x
 
   -- by the term's generator
   step : ℕ → ∀ {Γ E A B} → Defs Γ → Tm Γ E A B → SV → SV → Fuelled SV
@@ -145,6 +172,11 @@ mutual
   step d ds (lcase f g) e (sv-inr b) = nf d ds g e b
   step d ds ldist e (sv-pair x (sv-inl a)) = give (sv-inl (sv-pair x a))
   step d ds ldist e (sv-pair x (sv-inr b)) = give (sv-inr (sv-pair x b))
+  -- (prototype, SA) a test's sides, its payload hidden; a conditional's sides distributed each
+  step d ds ldist e (sv-pair x (sv-op s v)) = give (sv-cond (sv-op s v) (sv-inl (sv-pair x hidden)) (sv-inr (sv-pair x hidden)))
+  step d ds ldist e (sv-pair x (sv-cond c a b)) = maybeF (distV x (sv-cond c a b))
+  step d ds (lcase f g) e (sv-op s v) =
+    bindF (nf d ds f e hidden) λ a′ → bindF (nf d ds g e hidden) λ b′ → give (sv-cond (sv-op s v) a′ b′)
   step d ds (lend b) e (sv-pair x a) = bindF (nf d ds b (sv-pair e x) a) λ y → give (sv-pair x y)
   step d ds (blift f) e x      = nf d ds f sv-unit x
   step d ds (bfst f) (sv-pair e₁ _) x = nf d ds f e₁ x

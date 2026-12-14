@@ -56,7 +56,7 @@ open import Once.LinCore.CoreOpt.Rewrite fmt using (wordsOnly)
 open import Once.LinCore.CoreOpt.Recognise.Entry using (Gen; g-head; g-lit)
 open import Once.LinCore.CoreOpt.Recognise.Monoid fmt using (MonoidFold; mfold; mcase; monoidFold?; monoidWhy; lent-no-arm)
 open import Once.LinCore.CoreOpt.Normalise fmt using (SV; sv-var; sv-lit; sv-unit; sv-pair; sv-op)
-open import Once.LinCore.CoreOpt.Recognise.Store fmt using (smap)
+open import Once.LinCore.CoreOpt.Recognise.Store fmt using (smap; sfilter)
 open import Once.LinCore.CoreOpt.Recognise.Verdict fmt using (Verdict; forward-monoid; general; store-map; foldVerdict; monoidVerdict)
 open import Once.SourcePath using (SrcPath)
 import Data.Bool
@@ -877,6 +877,8 @@ module Lowering (U : Univ)
 
   -- ★ (prototype, plan 0.159 SA stage 1) a MAP's arm, in place: each cell's head rewritten (`h x`), its link
   -- kept, the list itself the answer. A normal form's code: the head's name `hd`, fresh names from `fr`
+  svOpC : List (VIns ℕ) × Nm × ℕ → List (VIns ℕ) → Maybe (List (VIns ℕ) × List ℕ × ℕ)
+  svOpC (js , rs , fr) is = just (is ++ js , rs , fr)
   svC  : SV → ℕ → ℕ → Maybe (List (VIns ℕ) × List ℕ × ℕ)
   svC2 : Maybe (List (VIns ℕ) × List ℕ × ℕ) → SV → ℕ → Maybe (List (VIns ℕ) × List ℕ × ℕ)
   svCat : List (VIns ℕ) → List ℕ → Maybe (List (VIns ℕ) × List ℕ × ℕ) → Maybe (List (VIns ℕ) × List ℕ × ℕ)
@@ -892,8 +894,7 @@ module Lowering (U : Univ)
   svC2 nothing b hd = nothing
   svCat is as (just (js , bs , fr″)) = just (is ++ js , as ++ bs , fr″)
   svCat is as nothing = nothing
-  svOp s (just (is , as , fr)) = just (is ++ vop s as (Data.List.map (_+_ fr) (Data.List.upTo (wsz ⌜ scod s ⌝))) ∷ []
-                                      , Data.List.map (_+_ fr) (Data.List.upTo (wsz ⌜ scod s ⌝)) , fr + wsz ⌜ scod s ⌝)
+  svOp s (just (is , as , fr)) = svOpC (opCode s as fr (cmpOf s)) is
   svOp s nothing = nothing
 
   -- the loop: 0 the head (the node tested), 1 the cons (the head loaded, rewritten, stored; the link loaded and
@@ -905,6 +906,59 @@ module Lowering (U : Univ)
         cons = vblock (c₁ ∷ []) (vld hd c₁ consHead ⨾ seqI is (vst c₁ consHead r ⨾ vld n c₁ cellLink ⨾ brt n 2 [] 1 (n ∷ [])))
         end  = vblock [] (ret (x ∷ []))
     in mkFun (e-fn (nameOf j)) (Data.List.upTo wE ++ x ∷ []) (jmp 0 (x ∷ []) , st fr (head ∷ cons ∷ end ∷ []))
+
+  -- the kept cell's new head stored (none when it is the head itself, the head's name `wE + 30`)
+  newHead : Maybe (List (VIns ℕ) × ℕ) → ℕ → VCode ℕ → VCode ℕ
+  newHead (just (is , r)) c k = seqI is (vst c consHead r ⨾ k)
+  newHead nothing         c k = k
+
+  -- ★ (prototype, SA stage 2) a FILTER's arm, in place: each cell tested (`ti`, its tag `tr`), a kept one linked
+  -- from the last kept (or the first), its head rewritten (`hi`, `hr`; none when it is the head itself), a dropped one
+  -- freed; at the end the last kept cell's link cleared, the first kept the answer. Its parameters the environment's
+  -- words (unread), then the list. (`kInr`: the test's inr side keeps the cell)
+  filtFun : ℕ → ℕ → ℕ → Bool → List (VIns ℕ) → ℕ → Maybe (List (VIns ℕ) × ℕ) → ℕ → VFun ℕ
+  filtFun j wE wC kInr ti tr hm fr =
+    let x = wE ; z = wE + 1
+        c₀ = wE + 2 ; f₀ = wE + 3 ; l₀ = wE + 4
+        c₁ = wE + 5 ; f₁ = wE + 6 ; l₁ = wE + 7
+        c₂ = wE + 8 ; f₂ = wE + 9 ; l₂ = wE + 10 ; n₂ = wE + 11
+        c₃ = wE + 12 ; n₃ = wE + 13
+        c₄ = wE + 14 ; n₄ = wE + 15 ; f₄ = wE + 16 ; l₄ = wE + 17
+        c₅ = wE + 18 ; f₅ = wE + 19 ; l₅ = wE + 20 ; n₅ = wE + 21
+        f₆ = wE + 22 ; l₆ = wE + 23
+        f₇ = wE + 24 ; l₇ = wE + 25 ; z₇ = wE + 26
+        f₈ = wE + 27
+        headL = 0 ; consL = 1 ; keepL = 2 ; kfL = 3 ; klL = 4 ; dropL = 5 ; endL = 6 ; fixL = 7 ; rnL = 8
+        inlL = if kInr then dropL else keepL
+        inrL = if kInr then keepL else dropL
+        head = vblock (c₀ ∷ f₀ ∷ l₀ ∷ []) (brt c₀ endL (f₀ ∷ l₀ ∷ []) consL (c₀ ∷ f₀ ∷ l₀ ∷ []))
+        cons = vblock (c₁ ∷ f₁ ∷ l₁ ∷ []) (vld (wE + 30) c₁ consHead ⨾ seqI ti (brt tr inlL (c₁ ∷ f₁ ∷ l₁ ∷ []) inrL (c₁ ∷ f₁ ∷ l₁ ∷ [])))
+        keep = vblock (c₂ ∷ f₂ ∷ l₂ ∷ []) (newHead hm c₂ (vld n₂ c₂ cellLink ⨾ brt l₂ kfL (c₂ ∷ n₂ ∷ []) klL (c₂ ∷ n₂ ∷ f₂ ∷ l₂ ∷ [])))
+        kf   = vblock (c₃ ∷ n₃ ∷ []) (jmp headL (n₃ ∷ c₃ ∷ c₃ ∷ []))
+        kl   = vblock (c₄ ∷ n₄ ∷ f₄ ∷ l₄ ∷ []) (vst l₄ cellLink c₄ ⨾ jmp headL (n₄ ∷ f₄ ∷ c₄ ∷ []))
+        drop = vblock (c₅ ∷ f₅ ∷ l₅ ∷ []) (vld n₅ c₅ cellLink ⨾ vfree c₅ wC ⨾ jmp headL (n₅ ∷ f₅ ∷ l₅ ∷ []))
+        end  = vblock (f₆ ∷ l₆ ∷ []) (brt l₆ rnL (f₆ ∷ []) fixL (f₆ ∷ l₆ ∷ []))
+        fix  = vblock (f₇ ∷ l₇ ∷ []) (vlit {b = int} z₇ (+_ zero) ⨾ vst l₇ cellLink z₇ ⨾ ret (f₇ ∷ []))
+        rn   = vblock (f₈ ∷ []) (ret (f₈ ∷ []))
+    in mkFun (e-fn (nameOf j)) (Data.List.upTo wE ++ x ∷ [])
+             (vlit {b = int} z (+_ zero) ⨾ jmp headL (x ∷ z ∷ z ∷ []) , st fr (head ∷ cons ∷ keep ∷ kf ∷ kl ∷ drop ∷ end ∷ fix ∷ rn ∷ []))
+
+  -- the filter's code from its test's and new head's: the head itself, none; a one-word expression, its code
+  isHd : SV → Bool
+  isHd (sv-var zero) = true
+  {-# CATCHALL #-}
+  isHd v = false
+
+  filtH2 : ℕ → ℕ → ℕ → Bool → List (VIns ℕ) → ℕ → Bool → Maybe (List (VIns ℕ) × List ℕ × ℕ) → ℕ → VFun ℕ → VFun ℕ
+  filtH2 j wE wC k ti tr true  m                       fr dflt = filtFun j wE wC k ti tr nothing fr
+  filtH2 j wE wC k ti tr false (just (hi , (hr ∷ []) , fr′)) fr dflt = filtFun j wE wC k ti tr (just (hi , hr)) fr′
+  {-# CATCHALL #-}
+  filtH2 j wE wC k ti tr false m fr dflt = dflt
+
+  filtCode : ℕ → ℕ → ℕ → Bool → Maybe (List (VIns ℕ) × List ℕ × ℕ) → SV → VFun ℕ → VFun ℕ
+  filtCode j wE wC k (just (ti , (tr ∷ []) , fr)) h dflt = filtH2 j wE wC k ti tr (isHd h) (svC h (wE + 30) fr) fr dflt
+  {-# CATCHALL #-}
+  filtCode j wE wC k m h dflt = dflt
 
   storeCode : ℕ → ℕ → Maybe (List (VIns ℕ) × List ℕ × ℕ) → VFun ℕ → VFun ℕ
   storeCode j wE (just (is , (r ∷ []) , fr)) dflt = storeMapFun j wE is r fr
@@ -991,6 +1045,8 @@ module Lowering (U : Univ)
   armOr ds j F {pa = pa} alg ev (just (general _))  = lowBlock j (kfold {at = pa} ds F alg) ev
   armOr ds j F {E} {pa = pa} alg ev (just (store-map (smap h))) =
     storeCode j (wsz E) (svC h (wsz E + 3) (wsz E + 10)) (lowBlock j (kfold {at = pa} ds F alg) ev)
+  armOr ds j F {E} {pa = pa} alg ev (just (store-map (sfilter c k h))) =
+    filtCode j (wsz E) (cellW (muLay F) (wsz (LF∙ F (μt F)))) k (svC c (wsz E + 30) (wsz E + 40)) h (lowBlock j (kfold {at = pa} ds F alg) ev)
   armOr ds j F {pa = pa} alg ev nothing             = lowBlock j (kfold {at = pa} ds F alg) ev
 
   -- the same, by what `CoreOpt.Recognise.Monoid.monoidFold?` read (the verdict it gives, `Recognise.Verdict.foldVerdict`):

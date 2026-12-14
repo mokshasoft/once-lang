@@ -17,14 +17,17 @@ open import Once.Spec.Numerics using (TargetNum)
 module Once.LinCore.CoreOpt.Recognise.Store (fmt : TargetNum) where
 
 open import Data.Bool using (Bool; true; false; _∧_)
-open import Data.Maybe using (Maybe; just; nothing)
+open import Data.Maybe using (Maybe; just; nothing; _<∣>_; _>>=_)
 open import Data.Nat using (ℕ; zero; suc)
 open import Once.LinCore.Core.Syntax fmt
-open import Once.LinCore.CoreOpt.Normalise fmt using (normal; envOf; SV; sv-unit; sv-pair; sv-inl; sv-inr; sv-var; sv-lit; sv-op; sv-in; pureSig)
+open import Once.LinCore.CoreOpt.Normalise fmt using (normal; envOf; SV; sv-unit; sv-pair; sv-inl; sv-inr; sv-var; sv-lit; sv-op; sv-in; sv-cond; pureSig)
 
 -- ★ what a map is read as: the new head, a normal form of the head `v0`
 data StoreMap : Set where
   smap : SV → StoreMap
+  -- (stage 2) a FILTER: the test (a normal form of the head; its inl side first), whether its inr side keeps
+  -- the cell (else its inl side), and the kept cell's new head
+  sfilter : SV → Bool → SV → StoreMap
 
 -- a list of one word per cell
 wordList : LF → Bool
@@ -53,22 +56,44 @@ isNilN (just (sv-in (sv-inl sv-unit))) = true
 {-# CATCHALL #-}
 isNilN _ = false
 
-consHeadOf : Maybe SV → Maybe SV
-consHeadOf (just (sv-in (sv-inr (sv-pair h (sv-var (suc zero)))))) = just h
+-- a cons node of a new head and the folded tail: its head
+keptOf : SV → Maybe SV
+keptOf (sv-in (sv-inr (sv-pair h (sv-var (suc zero))))) = just h
 {-# CATCHALL #-}
-consHeadOf _ = nothing
+keptOf _ = nothing
+
+isTailV : SV → Bool
+isTailV (sv-var (suc zero)) = true
+{-# CATCHALL #-}
+isTailV _ = false
 
 mapIf : Bool → SV → Maybe StoreMap
 mapIf true  h = just (smap h)
 mapIf false h = nothing
 
-readMap : Bool → Maybe SV → Maybe StoreMap
-readMap true  (just h) = mapIf (headOnly h) h
-readMap true  nothing  = nothing
-readMap false m        = nothing
+filtH : Bool → SV → Bool → SV → Maybe StoreMap
+filtH true  c k h = just (sfilter c k h)
+filtH false c k h = nothing
+
+-- a filter: the test and the kept cell's head pure expressions of the head
+filtIf : Bool → SV → Bool → Maybe SV → Maybe StoreMap
+filtIf true  c k (just h) = filtH (headOnly h) c k h
+filtIf true  c k nothing  = nothing
+filtIf false c k m        = nothing
+
+-- the cons layer's normal form: a node (a map), or a test whose one side keeps the cell, the other the tail
+consOf : SV → Maybe StoreMap
+consOf (sv-cond c a b) = filtIf (headOnly c ∧ isTailV a) c true (keptOf b) <∣> filtIf (headOnly c ∧ isTailV b) c false (keptOf a)
+{-# CATCHALL #-}
+consOf v = keptOf v >>= λ h → mapIf (headOnly h) h
+
+readStore : Bool → Maybe SV → Maybe StoreMap
+readStore true  (just v) = consOf v
+readStore true  nothing  = nothing
+readStore false m        = nothing
 
 -- ★ the reader
 storeFold? : ∀ {Γ E A} (ds : Defs Γ) (F : LF) → Tm Γ E (LF∙ F A) A → Maybe StoreMap
 storeFold? {E = E} {A = A} ds F alg =
-  readMap (wordList F ∧ wordListT A ∧ isNilN (normal ds alg (envOf E) (sv-inl sv-unit)))
-          (consHeadOf (normal ds alg (envOf E) (sv-inr (sv-pair (sv-var 0) (sv-var 1)))))
+  readStore (wordList F ∧ wordListT A ∧ isNilN (normal ds alg (envOf E) (sv-inl sv-unit)))
+            (normal ds alg (envOf E) (sv-inr (sv-pair (sv-var 0) (sv-var 1))))
