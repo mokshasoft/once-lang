@@ -52,26 +52,27 @@ data T_Instr_42
     C_sbb_56 T_Operand_34 T_Operand_34 |
     C_imul_58 MAlonzo.Code.Once.Target.X86Z45Z32.PhysReg.T_Reg_8
               T_Operand_34 |
-    C_cmp_60 T_Operand_34 T_Operand_34 |
-    C_test_62 T_Operand_34 T_Operand_34 | C_jmp_64 T_Operand_34 |
-    C_jne_66 MAlonzo.Code.Once.CCC.Label.T_Label_28 |
-    C_jcc_68 T_Cc_20 MAlonzo.Code.Once.CCC.Label.T_Label_28 |
-    C_je_70 MAlonzo.Code.Once.CCC.Label.T_Label_28 |
-    C_call_72 T_Operand_34 |
-    C_call'45'sym_74 MAlonzo.Code.Agda.Builtin.String.T_String_6 |
-    C_call'45'l_76 MAlonzo.Code.Once.CCC.Label.T_Label_28 | C_ret_78 |
-    C_nop_80 | C_ud2_82 | C_jbe'45'fwd_84 | C_local'45'1_86 |
-    C_jbe'45'fwd2_88 | C_local'45'2_90 |
-    C_label_92 MAlonzo.Code.Once.CCC.Label.T_Label_28 |
-    C_mov'45'code_94 MAlonzo.Code.Once.Target.X86Z45Z32.PhysReg.T_Reg_8
+    C_cltd_60 | C_idiv_62 T_Operand_34 |
+    C_cmp_64 T_Operand_34 T_Operand_34 |
+    C_test_66 T_Operand_34 T_Operand_34 | C_jmp_68 T_Operand_34 |
+    C_jne_70 MAlonzo.Code.Once.CCC.Label.T_Label_28 |
+    C_jcc_72 T_Cc_20 MAlonzo.Code.Once.CCC.Label.T_Label_28 |
+    C_je_74 MAlonzo.Code.Once.CCC.Label.T_Label_28 |
+    C_call_76 T_Operand_34 |
+    C_call'45'sym_78 MAlonzo.Code.Agda.Builtin.String.T_String_6 |
+    C_call'45'l_80 MAlonzo.Code.Once.CCC.Label.T_Label_28 | C_ret_82 |
+    C_nop_84 | C_ud2_86 | C_jbe'45'fwd_88 | C_local'45'1_90 |
+    C_jbe'45'fwd2_92 | C_local'45'2_94 |
+    C_label_96 MAlonzo.Code.Once.CCC.Label.T_Label_28 |
+    C_mov'45'code_98 MAlonzo.Code.Once.Target.X86Z45Z32.PhysReg.T_Reg_8
                      MAlonzo.Code.Once.CCC.Label.T_LabelId_6 |
-    C_jmp'45'l_96 MAlonzo.Code.Once.CCC.Label.T_Label_28
+    C_jmp'45'l_100 MAlonzo.Code.Once.CCC.Label.T_Label_28
 -- Once.CCC.Target.X86-32.Syntax.Program
-d_Program_98 :: ()
-d_Program_98 = erased
+d_Program_102 :: ()
+d_Program_102 = erased
 -- Once.CCC.Target.X86-32.Syntax.slot-size
-d_slot'45'size_100 :: Integer
-d_slot'45'size_100 = coe (4 :: Integer)
+d_slot'45'size_104 :: Integer
+d_slot'45'size_104 = coe (4 :: Integer)
 -- Once.CCC.Target.X86-32.Syntax.slots
-d_slots_102 :: Integer -> Integer
-d_slots_102 v0 = coe mulInt (coe v0) (coe d_slot'45'size_100)
+d_slots_106 :: Integer -> Integer
+d_slots_106 v0 = coe mulInt (coe v0) (coe d_slot'45'size_104)

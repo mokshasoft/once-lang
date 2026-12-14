@@ -151,7 +151,43 @@ d_showInstr_18 v0
                          (", " :: Data.Text.Text)
                          (MAlonzo.Code.Once.Target.RiscV64.PhysReg.d_showReg_52
                             (coe v3))))))
-      MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.C_sltu_22 v1 v2 v3
+      MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.C_divr_22 v1 v2 v3
+        -> coe
+             MAlonzo.Code.Data.String.Base.d__'43''43'__20
+             ("    div " :: Data.Text.Text)
+             (coe
+                MAlonzo.Code.Data.String.Base.d__'43''43'__20
+                (MAlonzo.Code.Once.Target.RiscV64.PhysReg.d_showReg_52 (coe v1))
+                (coe
+                   MAlonzo.Code.Data.String.Base.d__'43''43'__20
+                   (", " :: Data.Text.Text)
+                   (coe
+                      MAlonzo.Code.Data.String.Base.d__'43''43'__20
+                      (MAlonzo.Code.Once.Target.RiscV64.PhysReg.d_showReg_52 (coe v2))
+                      (coe
+                         MAlonzo.Code.Data.String.Base.d__'43''43'__20
+                         (", " :: Data.Text.Text)
+                         (MAlonzo.Code.Once.Target.RiscV64.PhysReg.d_showReg_52
+                            (coe v3))))))
+      MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.C_remr_24 v1 v2 v3
+        -> coe
+             MAlonzo.Code.Data.String.Base.d__'43''43'__20
+             ("    rem " :: Data.Text.Text)
+             (coe
+                MAlonzo.Code.Data.String.Base.d__'43''43'__20
+                (MAlonzo.Code.Once.Target.RiscV64.PhysReg.d_showReg_52 (coe v1))
+                (coe
+                   MAlonzo.Code.Data.String.Base.d__'43''43'__20
+                   (", " :: Data.Text.Text)
+                   (coe
+                      MAlonzo.Code.Data.String.Base.d__'43''43'__20
+                      (MAlonzo.Code.Once.Target.RiscV64.PhysReg.d_showReg_52 (coe v2))
+                      (coe
+                         MAlonzo.Code.Data.String.Base.d__'43''43'__20
+                         (", " :: Data.Text.Text)
+                         (MAlonzo.Code.Once.Target.RiscV64.PhysReg.d_showReg_52
+                            (coe v3))))))
+      MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.C_sltu_26 v1 v2 v3
         -> coe
              MAlonzo.Code.Data.String.Base.d__'43''43'__20
              ("    sltu " :: Data.Text.Text)
@@ -169,7 +205,7 @@ d_showInstr_18 v0
                          (", " :: Data.Text.Text)
                          (MAlonzo.Code.Once.Target.RiscV64.PhysReg.d_showReg_52
                             (coe v3))))))
-      MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.C_addi_24 v1 v2 v3
+      MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.C_addi_28 v1 v2 v3
         -> coe
              MAlonzo.Code.Data.String.Base.d__'43''43'__20
              ("    addi " :: Data.Text.Text)
@@ -186,7 +222,7 @@ d_showInstr_18 v0
                          MAlonzo.Code.Data.String.Base.d__'43''43'__20
                          (", " :: Data.Text.Text)
                          (MAlonzo.Code.Data.Integer.Show.d_show_6 (coe v3))))))
-      MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.C_li_26 v1 v2
+      MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.C_li_30 v1 v2
         -> coe
              MAlonzo.Code.Data.String.Base.d__'43''43'__20
              ("    li " :: Data.Text.Text)
@@ -197,7 +233,7 @@ d_showInstr_18 v0
                    MAlonzo.Code.Data.String.Base.d__'43''43'__20
                    (", " :: Data.Text.Text)
                    (MAlonzo.Code.Data.Integer.Show.d_show_6 (coe v2))))
-      MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.C_auipc_28 v1 v2
+      MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.C_auipc_32 v1 v2
         -> coe
              MAlonzo.Code.Data.String.Base.d__'43''43'__20
              ("    auipc " :: Data.Text.Text)
@@ -208,7 +244,7 @@ d_showInstr_18 v0
                    MAlonzo.Code.Data.String.Base.d__'43''43'__20
                    (", " :: Data.Text.Text)
                    (coe MAlonzo.Code.Data.Nat.Show.d_show_56 v2)))
-      MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.C_lla_30 v1 v2
+      MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.C_lla_34 v1 v2
         -> coe
              MAlonzo.Code.Data.String.Base.d__'43''43'__20
              ("    lla " :: Data.Text.Text)
@@ -219,7 +255,7 @@ d_showInstr_18 v0
                    MAlonzo.Code.Data.String.Base.d__'43''43'__20
                    (", " :: Data.Text.Text)
                    (MAlonzo.Code.Once.CCC.Label.d_thunkSym_188 (coe v2))))
-      MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.C_lla'45'sym_32 v1 v2
+      MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.C_lla'45'sym_36 v1 v2
         -> coe
              MAlonzo.Code.Data.String.Base.d__'43''43'__20
              ("    lla " :: Data.Text.Text)
@@ -229,7 +265,7 @@ d_showInstr_18 v0
                 (coe
                    MAlonzo.Code.Data.String.Base.d__'43''43'__20
                    (", " :: Data.Text.Text) v2))
-      MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.C_mv_34 v1 v2
+      MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.C_mv_38 v1 v2
         -> coe
              MAlonzo.Code.Data.String.Base.d__'43''43'__20
              ("    mv " :: Data.Text.Text)
@@ -240,7 +276,7 @@ d_showInstr_18 v0
                    MAlonzo.Code.Data.String.Base.d__'43''43'__20
                    (", " :: Data.Text.Text)
                    (MAlonzo.Code.Once.Target.RiscV64.PhysReg.d_showReg_52 (coe v2))))
-      MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.C_beq_36 v1 v2 v3
+      MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.C_beq_40 v1 v2 v3
         -> coe
              MAlonzo.Code.Data.String.Base.d__'43''43'__20
              ("    beq " :: Data.Text.Text)
@@ -257,7 +293,7 @@ d_showInstr_18 v0
                          MAlonzo.Code.Data.String.Base.d__'43''43'__20
                          (", " :: Data.Text.Text)
                          (MAlonzo.Code.Once.CCC.Label.d_labelSym_198 (coe v3))))))
-      MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.C_bne_38 v1 v2 v3
+      MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.C_bne_42 v1 v2 v3
         -> coe
              MAlonzo.Code.Data.String.Base.d__'43''43'__20
              ("    bne " :: Data.Text.Text)
@@ -274,7 +310,7 @@ d_showInstr_18 v0
                          MAlonzo.Code.Data.String.Base.d__'43''43'__20
                          (", " :: Data.Text.Text)
                          (MAlonzo.Code.Once.CCC.Label.d_labelSym_198 (coe v3))))))
-      MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.C_blt_40 v1 v2 v3
+      MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.C_blt_44 v1 v2 v3
         -> coe
              MAlonzo.Code.Data.String.Base.d__'43''43'__20
              ("    blt " :: Data.Text.Text)
@@ -291,7 +327,7 @@ d_showInstr_18 v0
                          MAlonzo.Code.Data.String.Base.d__'43''43'__20
                          (", " :: Data.Text.Text)
                          (MAlonzo.Code.Once.CCC.Label.d_labelSym_198 (coe v3))))))
-      MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.C_bge_42 v1 v2 v3
+      MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.C_bge_46 v1 v2 v3
         -> coe
              MAlonzo.Code.Data.String.Base.d__'43''43'__20
              ("    bge " :: Data.Text.Text)
@@ -308,7 +344,7 @@ d_showInstr_18 v0
                          MAlonzo.Code.Data.String.Base.d__'43''43'__20
                          (", " :: Data.Text.Text)
                          (MAlonzo.Code.Once.CCC.Label.d_labelSym_198 (coe v3))))))
-      MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.C_bgeu'45'fwd_44 v1 v2
+      MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.C_bgeu'45'fwd_48 v1 v2
         -> coe
              MAlonzo.Code.Data.String.Base.d__'43''43'__20
              ("    bgeu " :: Data.Text.Text)
@@ -322,9 +358,9 @@ d_showInstr_18 v0
                       MAlonzo.Code.Data.String.Base.d__'43''43'__20
                       (MAlonzo.Code.Once.Target.RiscV64.PhysReg.d_showReg_52 (coe v2))
                       (", 1f" :: Data.Text.Text))))
-      MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.C_local'45'1_46
+      MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.C_local'45'1_50
         -> coe ("1:" :: Data.Text.Text)
-      MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.C_bgeu'45'fwd2_48 v1 v2
+      MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.C_bgeu'45'fwd2_52 v1 v2
         -> coe
              MAlonzo.Code.Data.String.Base.d__'43''43'__20
              ("    bgeu " :: Data.Text.Text)
@@ -338,11 +374,11 @@ d_showInstr_18 v0
                       MAlonzo.Code.Data.String.Base.d__'43''43'__20
                       (MAlonzo.Code.Once.Target.RiscV64.PhysReg.d_showReg_52 (coe v2))
                       (", 2f" :: Data.Text.Text))))
-      MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.C_local'45'2_50
+      MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.C_local'45'2_54
         -> coe ("2:" :: Data.Text.Text)
-      MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.C_jal_52 v1 v2
+      MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.C_jal_56 v1 v2
         -> coe d_showJal_10 (coe v1) (coe v2)
-      MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.C_jalr_54 v1 v2 v3
+      MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.C_jalr_58 v1 v2 v3
         -> coe
              MAlonzo.Code.Data.String.Base.d__'43''43'__20
              ("    jalr " :: Data.Text.Text)
@@ -359,50 +395,50 @@ d_showInstr_18 v0
                          MAlonzo.Code.Data.String.Base.d__'43''43'__20
                          (", " :: Data.Text.Text)
                          (coe MAlonzo.Code.Data.Nat.Show.d_show_56 v3)))))
-      MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.C_j_56 v1
+      MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.C_j_60 v1
         -> coe
              MAlonzo.Code.Data.String.Base.d__'43''43'__20
              ("    j " :: Data.Text.Text)
              (MAlonzo.Code.Once.CCC.Label.d_labelSym_198 (coe v1))
-      MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.C_ret_58
+      MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.C_ret_62
         -> coe ("    ret" :: Data.Text.Text)
-      MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.C_call_60 v1
+      MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.C_call_64 v1
         -> coe
              MAlonzo.Code.Data.String.Base.d__'43''43'__20
              ("    call " :: Data.Text.Text)
              (coe MAlonzo.Code.Data.Nat.Show.d_show_56 v1)
-      MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.C_call'45'sym_62 v1
+      MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.C_call'45'sym_66 v1
         -> coe
              MAlonzo.Code.Data.String.Base.d__'43''43'__20
              ("    call " :: Data.Text.Text) v1
-      MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.C_nop_64
+      MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.C_nop_68
         -> coe ("    nop" :: Data.Text.Text)
-      MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.C_unimp_66
+      MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.C_unimp_70
         -> coe ("    unimp" :: Data.Text.Text)
-      MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.C_label_68 v1
+      MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.C_label_72 v1
         -> coe
              MAlonzo.Code.Data.String.Base.d__'43''43'__20
              (MAlonzo.Code.Once.CCC.Label.d_labelSym_198 (coe v1))
              (":" :: Data.Text.Text)
       _ -> MAlonzo.RTE.mazUnreachableError
 -- Once.CCC.Target.RiscV64.Emit.instrToLine
-d_instrToLine_132 ::
+d_instrToLine_144 ::
   MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.T_Instr_10 ->
   MAlonzo.Code.Agda.Builtin.String.T_String_6
-d_instrToLine_132 v0
+d_instrToLine_144 v0
   = coe
       MAlonzo.Code.Data.String.Base.d__'43''43'__20
       (d_showInstr_18 (coe v0)) ("\n" :: Data.Text.Text)
 -- Once.CCC.Target.RiscV64.Emit.programToText
-d_programToText_136 ::
+d_programToText_148 ::
   [MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.T_Instr_10] ->
   MAlonzo.Code.Agda.Builtin.String.T_String_6
-d_programToText_136
+d_programToText_148
   = coe
       MAlonzo.Code.Data.List.Base.du_foldr_216
       (coe
          (\ v0 ->
             coe
               MAlonzo.Code.Data.String.Base.d__'43''43'__20
-              (d_instrToLine_132 (coe v0))))
+              (d_instrToLine_144 (coe v0))))
       (coe ("" :: Data.Text.Text))
