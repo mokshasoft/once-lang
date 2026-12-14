@@ -41,6 +41,8 @@ import Relation.Nullary.Decidable
 
 -- Import FrameSemantics for Frame type
 open import Once.Spec.Numerics using (module TargetNum)
+open import Once.Arith.CmpOp using (CmpOp; cmp-word)
+import Data.Maybe
 open import Once.CCC.FrameSemantics using (FrameSemantics; fs-numerics; fs-ffi; module FrameSemantics)
 open FrameSemantics using (fs-interp)
 open import Once.IR.Semantics.Event using (SigOpEvent; mk-event)
@@ -535,6 +537,14 @@ data ROpnd : Set where
   ro-reg : AbstractReg → ROpnd
   ro-at  : AbstractReg → ℕ → ROpnd
 
+-- ★ (plan 0.165 C1) A BRANCH'S CONDITION: a register's word as a tag (D629: the tag 0 or not), or a
+-- comparison of two words, signed at the target's width (`CmpOp.cmp-word`) — a compare whose `Bool` is
+-- cased at once, `cmp; jcc` (x86), `beq`/`blt` (riscv), no 0/1 word and no tag. Its "tag 0" is the
+-- comparison false (`Bool`'s `inl`, D263), so a branch's polarity reads the same over both.
+data Cond : Set where
+  cd-tag : AbstractReg → Cond
+  cd-cmp : CmpOp → AbstractReg → ROpnd → Cond
+
 -- Plan 0.29 (M5): register pokes for recursion-scheme loop bodies.
 data RegOp : Set where
   -- plan 0.135: the loop pokes (`scratch-one`/`-zero`/`-dec`/`-load-count`,
@@ -710,6 +720,22 @@ ifRd false m = nothing
 opndWord : ∀ {FS} → LocState FS → ROpnd → Maybe (StoredValue FS)
 opndWord s (ro-reg r)  = ifRd (regRd s r) (just (readReg (regs s) r))
 opndWord s (ro-at r k) = ifRd (regRd s r) (atWord s k (readReg (regs s) r))
+
+-- ★ (plan 0.165 C1) a COMPARISON'S TEST (`cd-cmp`): both words `Int`s, the comparison at the target's
+-- width FALSE (the branch's "tag 0", as `Cond` says); a word of another shape, or one not read, no
+-- answer (the gate faults it, as the tag test's does)
+intOf : ∀ {FS} → StoredValue FS → Maybe ℕ
+intOf (SV-Lit fits-int w)   = just w
+intOf (SV-Lit fits-float _) = nothing
+intOf (SV-Ptr _)            = nothing
+intOf (SV-Tag _)            = nothing
+intOf (SV-Code _)           = nothing
+
+cmpTest : ∀ {FS} → CmpOp → Maybe (StoredValue FS) → Maybe (StoredValue FS) → Maybe Bool
+cmpTest {FS} o a b =
+  Data.Maybe.maybe′ (λ x → Data.Maybe.maybe′ (λ y → just (not (cmp-word (TargetNum.int-bits (fs-numerics FS)) o x y))) nothing
+                             (Data.Maybe.maybe′ intOf nothing b))
+                    nothing (Data.Maybe.maybe′ intOf nothing a)
 
 consW : ∀ {FS} → Maybe (StoredValue FS) → Maybe (List (StoredValue FS)) → Maybe (List (StoredValue FS))
 consW (just w) (just ws) = just (w ∷ ws)
@@ -1505,7 +1531,7 @@ data FlatCtrl : Set where
   -- ★ D629 (plan 0.159): a branch on a REGISTER's word — jump when its being the tag 0 is `z` (as
   -- `c-branch-tag-zero`'s test: a tag, or a heap pointer (not 0); else a fault). x86 `test r, r; je/jne`.
   -- Either polarity, so the emitter falls into whichever side is laid out next.
-  c-branch-reg          : AbstractReg → Bool → LabelId → FlatCtrl
+  c-branch-reg          : Cond → Bool → LabelId → FlatCtrl
   -- Plan 0.63: the call/return half of flat control. A RETURN is pure
   -- control flow, so it belongs here rather than as a top-level
   -- AbstractInstr (which would force a clause at the 13 sites that treat

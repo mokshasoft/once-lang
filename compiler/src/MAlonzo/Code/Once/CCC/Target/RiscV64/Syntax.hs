@@ -58,55 +58,61 @@ data T_Instr_10
     C_bne_38 MAlonzo.Code.Once.Target.RiscV64.PhysReg.T_Reg_8
              MAlonzo.Code.Once.Target.RiscV64.PhysReg.T_Reg_8
              MAlonzo.Code.Once.CCC.Label.T_Label_28 |
-    C_bgeu'45'fwd_40 MAlonzo.Code.Once.Target.RiscV64.PhysReg.T_Reg_8
-                     MAlonzo.Code.Once.Target.RiscV64.PhysReg.T_Reg_8 |
-    C_local'45'1_42 |
-    C_bgeu'45'fwd2_44 MAlonzo.Code.Once.Target.RiscV64.PhysReg.T_Reg_8
-                      MAlonzo.Code.Once.Target.RiscV64.PhysReg.T_Reg_8 |
-    C_local'45'2_46 |
-    C_jal_48 MAlonzo.Code.Once.Target.RiscV64.PhysReg.T_Reg_8
+    C_blt_40 MAlonzo.Code.Once.Target.RiscV64.PhysReg.T_Reg_8
+             MAlonzo.Code.Once.Target.RiscV64.PhysReg.T_Reg_8
              MAlonzo.Code.Once.CCC.Label.T_Label_28 |
-    C_jalr_50 MAlonzo.Code.Once.Target.RiscV64.PhysReg.T_Reg_8
+    C_bge_42 MAlonzo.Code.Once.Target.RiscV64.PhysReg.T_Reg_8
+             MAlonzo.Code.Once.Target.RiscV64.PhysReg.T_Reg_8
+             MAlonzo.Code.Once.CCC.Label.T_Label_28 |
+    C_bgeu'45'fwd_44 MAlonzo.Code.Once.Target.RiscV64.PhysReg.T_Reg_8
+                     MAlonzo.Code.Once.Target.RiscV64.PhysReg.T_Reg_8 |
+    C_local'45'1_46 |
+    C_bgeu'45'fwd2_48 MAlonzo.Code.Once.Target.RiscV64.PhysReg.T_Reg_8
+                      MAlonzo.Code.Once.Target.RiscV64.PhysReg.T_Reg_8 |
+    C_local'45'2_50 |
+    C_jal_52 MAlonzo.Code.Once.Target.RiscV64.PhysReg.T_Reg_8
+             MAlonzo.Code.Once.CCC.Label.T_Label_28 |
+    C_jalr_54 MAlonzo.Code.Once.Target.RiscV64.PhysReg.T_Reg_8
               MAlonzo.Code.Once.Target.RiscV64.PhysReg.T_Reg_8 Integer |
-    C_j_52 MAlonzo.Code.Once.CCC.Label.T_Label_28 | C_ret_54 |
-    C_call_56 Integer |
-    C_call'45'sym_58 MAlonzo.Code.Agda.Builtin.String.T_String_6 |
-    C_nop_60 | C_unimp_62 |
-    C_label_64 MAlonzo.Code.Once.CCC.Label.T_Label_28
+    C_j_56 MAlonzo.Code.Once.CCC.Label.T_Label_28 | C_ret_58 |
+    C_call_60 Integer |
+    C_call'45'sym_62 MAlonzo.Code.Agda.Builtin.String.T_String_6 |
+    C_nop_64 | C_unimp_66 |
+    C_label_68 MAlonzo.Code.Once.CCC.Label.T_Label_28
 -- Once.CCC.Target.RiscV64.Syntax.Program
-d_Program_66 :: ()
-d_Program_66 = erased
+d_Program_70 :: ()
+d_Program_70 = erased
 -- Once.CCC.Target.RiscV64.Syntax.Function
-d_Function_68 = ()
-data T_Function_68 = C_mkfun_78 Integer [T_Instr_10]
+d_Function_72 = ()
+data T_Function_72 = C_mkfun_82 Integer [T_Instr_10]
 -- Once.CCC.Target.RiscV64.Syntax.Function.name
-d_name_74 :: T_Function_68 -> Integer
-d_name_74 v0
+d_name_78 :: T_Function_72 -> Integer
+d_name_78 v0
   = case coe v0 of
-      C_mkfun_78 v1 v2 -> coe v1
+      C_mkfun_82 v1 v2 -> coe v1
       _ -> MAlonzo.RTE.mazUnreachableError
 -- Once.CCC.Target.RiscV64.Syntax.Function.body
-d_body_76 :: T_Function_68 -> [T_Instr_10]
-d_body_76 v0
+d_body_80 :: T_Function_72 -> [T_Instr_10]
+d_body_80 v0
   = case coe v0 of
-      C_mkfun_78 v1 v2 -> coe v2
+      C_mkfun_82 v1 v2 -> coe v2
       _ -> MAlonzo.RTE.mazUnreachableError
 -- Once.CCC.Target.RiscV64.Syntax.slot-size
-d_slot'45'size_80 :: Integer
-d_slot'45'size_80 = coe (8 :: Integer)
+d_slot'45'size_84 :: Integer
+d_slot'45'size_84 = coe (8 :: Integer)
 -- Once.CCC.Target.RiscV64.Syntax.slots
-d_slots_82 :: Integer -> Integer
-d_slots_82 v0 = coe mulInt (coe v0) (coe d_slot'45'size_80)
+d_slots_86 :: Integer -> Integer
+d_slots_86 v0 = coe mulInt (coe v0) (coe d_slot'45'size_84)
 -- Once.CCC.Target.RiscV64.Syntax.instr-consumed-slots
-d_instr'45'consumed'45'slots_86 :: T_Instr_10 -> Integer
-d_instr'45'consumed'45'slots_86 v0
+d_instr'45'consumed'45'slots_90 :: T_Instr_10 -> Integer
+d_instr'45'consumed'45'slots_90 v0
   = coe seq (coe v0) (coe (0 :: Integer))
 -- Once.CCC.Target.RiscV64.Syntax.program-consumed-slots
-d_program'45'consumed'45'slots_88 :: [T_Instr_10] -> Integer
-d_program'45'consumed'45'slots_88 v0
+d_program'45'consumed'45'slots_92 :: [T_Instr_10] -> Integer
+d_program'45'consumed'45'slots_92 v0
   = coe
       MAlonzo.Code.Data.List.Base.du_foldr_216 (coe addInt)
       (coe (0 :: Integer))
       (coe
          MAlonzo.Code.Data.List.Base.du_map_22
-         (coe d_instr'45'consumed'45'slots_86) (coe v0))
+         (coe d_instr'45'consumed'45'slots_90) (coe v0))

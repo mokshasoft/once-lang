@@ -68,6 +68,10 @@ data Mem : Set where
 ------------------------------------------------------------------------
 
 -- | Instruction operands
+-- (plan 0.165 C1) the signed conditions a comparison jumps on (`cmpl b, a` then `j<cc>`: a <cc> b)
+data Cc : Set where
+  cc-e cc-ne cc-l cc-ge cc-g cc-le : Cc
+
 data Operand : Set where
   reg : Reg → Operand                -- Register operand
   mem : Mem → Operand                -- Memory operand
@@ -117,6 +121,8 @@ data Instr : Set where
   -- Control flow
   jmp   : Operand → Instr             -- jmp target
   jne   : Label → Instr               -- jne label
+  -- (plan 0.165 C1) a conditional jump on a `cmp`'s flags, the condition its code (`Cc`)
+  jcc   : Cc → Label → Instr          -- j<cc> label
   je    : Label → Instr               -- je label
   call  : Operand → Instr             -- call target
   -- Plan 0.11: SigOp call by symbolic name. Linker resolves the name.

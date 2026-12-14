@@ -109,6 +109,9 @@ data Instr : Set where
   -- not a relative offset — mirrors x86-64's `je`/`jne`)
   beq    : Reg → Reg → Label → Instr  -- beq rs1, rs2, label
   bne    : Reg → Reg → Label → Instr  -- bne rs1, rs2, label
+  -- (plan 0.165 C1) the signed compare-and-branches
+  blt    : Reg → Reg → Label → Instr  -- blt rs1, rs2, label (rs1 < rs2, signed)
+  bge    : Reg → Reg → Label → Instr  -- bge rs1, rs2, label (rs1 ≥ rs2, signed)
 
   -- Plan 0.123 A.4 (D374): the room check's skip over its call of the Host's
   -- `exhausted`, by GNU `as`'s local numeric label: `bgeu rs1, rs2, 1f` jumps
@@ -218,6 +221,8 @@ instr-consumed-slots (lla-sym _ _)   = 0
 instr-consumed-slots (mv _ _)        = 0
 instr-consumed-slots (beq _ _ _)     = 0
 instr-consumed-slots (bne _ _ _)     = 0
+instr-consumed-slots (blt _ _ _)     = 0
+instr-consumed-slots (bge _ _ _)     = 0
 instr-consumed-slots (bgeu-fwd _ _)  = 0
 instr-consumed-slots local-1         = 0
 instr-consumed-slots (bgeu-fwd2 _ _) = 0

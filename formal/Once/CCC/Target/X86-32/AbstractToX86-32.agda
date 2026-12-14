@@ -36,7 +36,7 @@ open import Once.Target.Symbol using (once-symbol-path)
 
 -- Import x86-32 syntax
 open import Once.CCC.Target.X86-32.Syntax
-  using (Operand; base; base+disp; abs-sym; reg; mem; imm; mov; lea; add; sub; sbb; cmp; push; pop; call; call-sym; ret; je; jbe-fwd; local-1; jbe-fwd2; local-2; label; call-l; mov-code; jmp-l; ud2; test; jne; Program; slot-size; slots)
+  using (Operand; base; base+disp; abs-sym; reg; mem; imm; mov; lea; add; sub; sbb; cmp; push; pop; call; call-sym; ret; je; jbe-fwd; local-1; jbe-fwd2; local-2; label; call-l; mov-code; jmp-l; ud2; test; jne; jcc; Cc; cc-e; cc-ne; cc-l; cc-ge; cc-g; cc-le; Program; slot-size; slots)
 open import Once.CCC.Label using (once; callee; e-fn)
 open import Once.Target.X86-32.PhysReg using (Reg; eax; ecx; edx; esp; esi; ebp; ebx; edi; gp-order)
 import Once.Target.GpOrder
@@ -56,8 +56,9 @@ module IntW = OnceWord.Width 32
   using (fromℤ; modulus)
 
 -- Import AbstractInstr from SMCore
+open import Once.Arith.CmpOp using (CmpOp; c-lt; c-le; c-gt; c-ge; c-eq; c-ne)
 open import Once.CCC.Machine.SMCore
-  using (start-stack-words; module Room; AbstractInstr; AbstractTrace; AbstractReg; Input1; Output; Gp; Place; p-slot; p-at; p-rec; Src; s-reg; s-word; s-addr-slot; s-addr-at; s-tag; s-const; s-code; instr-load; instr-store; instr-alloc-heap; instr-call-closure; instr-sigop; instr-save-closure-reg; instr-reg-op; instr-free-heap; instr-free-chain; instr-room; instr-ctrl; out-nz; r-sigop; ROpnd; ro-reg; ro-at; c-label; c-jmp; c-branch-tag-zero; c-branch-reg; c-ret; c-entry; c-call-fn; c-start; c-leave)
+  using (start-stack-words; module Room; AbstractInstr; AbstractTrace; AbstractReg; Input1; Output; Gp; Place; p-slot; p-at; p-rec; Src; s-reg; s-word; s-addr-slot; s-addr-at; s-tag; s-const; s-code; instr-load; instr-store; instr-alloc-heap; instr-call-closure; instr-sigop; instr-save-closure-reg; instr-reg-op; instr-free-heap; instr-free-chain; instr-room; instr-ctrl; out-nz; r-sigop; ROpnd; ro-reg; ro-at; c-label; c-jmp; c-branch-tag-zero; c-branch-reg; cd-tag; cd-cmp; c-ret; c-entry; c-call-fn; c-start; c-leave)
 open import Once.CCC.Machine.Locations using (Slot)
 
 ------------------------------------------------------------------------
@@ -237,6 +238,21 @@ ropnd-of : ROpnd → Operand
 ropnd-of (ro-reg r)  = reg (reg-for r)
 ropnd-of (ro-at r k) = place-of (p-at r k)
 
+-- (plan 0.165 C1) a comparison's condition code, or its negation's (`true`: the jump when it is false)
+ccOf : CmpOp → Bool → Cc
+ccOf c-eq false = cc-e
+ccOf c-ne false = cc-ne
+ccOf c-lt false = cc-l
+ccOf c-ge false = cc-ge
+ccOf c-gt false = cc-g
+ccOf c-le false = cc-le
+ccOf c-eq true  = cc-ne
+ccOf c-ne true  = cc-e
+ccOf c-lt true  = cc-ge
+ccOf c-ge true  = cc-l
+ccOf c-gt true  = cc-le
+ccOf c-le true  = cc-g
+
 compile-abstract : AbstractInstr → Program
 
 -- D527: a load is one `mov` or `lea` into the register, a store one `mov` from
@@ -376,8 +392,11 @@ compile-abstract (instr-ctrl (c-call-fn f))             = call-l (callee (e-fn f
 compile-abstract (instr-ctrl (c-ret b))                 = add (reg esp) (imm (slots b)) ∷ ret ∷ []
 compile-abstract (instr-ctrl (c-branch-tag-zero n))     = cmp (mem (base ecx)) (imm 0) ∷ je (once n) ∷ []
 -- D629: a register's word tested
-compile-abstract (instr-ctrl (c-branch-reg r true n))  = test (reg (reg-for r)) (reg (reg-for r)) ∷ je (once n) ∷ []
-compile-abstract (instr-ctrl (c-branch-reg r false n)) = test (reg (reg-for r)) (reg (reg-for r)) ∷ jne (once n) ∷ []
+compile-abstract (instr-ctrl (c-branch-reg (cd-tag r) true n))  = test (reg (reg-for r)) (reg (reg-for r)) ∷ je (once n) ∷ []
+compile-abstract (instr-ctrl (c-branch-reg (cd-tag r) false n)) = test (reg (reg-for r)) (reg (reg-for r)) ∷ jne (once n) ∷ []
+-- (plan 0.165 C1) a comparison's branch: `cmpl x, r` then the jump on its condition (`true`: when the
+-- comparison is false)
+compile-abstract (instr-ctrl (c-branch-reg (cd-cmp o r x) z n)) = cmp (reg (reg-for r)) (ropnd-of x) ∷ jcc (ccOf o z) (once n) ∷ []
 
 ------------------------------------------------------------------------
 -- Trace compilation: compile a whole trace to x86-32

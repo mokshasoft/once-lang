@@ -102,19 +102,17 @@ SiteL L s = Σ ℕ λ b → (b ≤ 1) × (L ≡ alloc-label s b)
 
 module _ (C : Classes) where
 
-  -- alloc of size `k` at `site` (Output := the block; Input1 kept)
+  -- alloc of size `k` at `site` (Output := the block; PROTOTYPE (plan 0.159 build loop): Input1 not
+  -- kept — the primitive's contract to become "Output written, Input1 unwritten" (D641's read check),
+  -- so no save and restore through the record's scratch words)
   alloc-code : ℕ → ℕ → AbstractTrace
   alloc-code site k =
-      mov-to-output ∷ store-rec w-s1                         -- save Input1
-    ∷ load-rec h ∷ mov-to-input                              -- Input1 := the head
+      load-rec h ∷ mov-to-input                              -- Input1 := the head
     ∷ instr-ctrl (c-branch-tag-zero (lb-bump site))          -- the sentinel: the list is empty
     ∷ load-at 0 ∷ store-rec h                                -- head := the block's link
-    ∷ mov-to-output ∷ store-rec w-s2                         -- the block, aside
-    ∷ load-rec w-s1 ∷ mov-to-input                           -- Input1 back
-    ∷ load-rec w-s2                                          -- Output := the block
+    ∷ mov-to-output                                          -- Output := the block
     ∷ instr-ctrl (c-jmp (lb-done site))
     ∷ instr-ctrl (c-label (lb-bump site))
-    ∷ load-rec w-s1 ∷ mov-to-input                           -- Input1 back
     ∷ instr-alloc-heap (bsz C k)                             -- the frontier's next block
     ∷ instr-ctrl (c-label (lb-done site))
     ∷ []

@@ -111,6 +111,8 @@ label-defs (_ ∷ is)        = label-defs is
 ref-syms : Instr → List String
 ref-syms (beq _ _ l)   = labelSym l ∷ []
 ref-syms (bne _ _ l)   = labelSym l ∷ []
+ref-syms (blt _ _ l)   = labelSym l ∷ []
+ref-syms (bge _ _ l)   = labelSym l ∷ []
 ref-syms (jal _ l)     = labelSym l ∷ []
 ref-syms (j l)         = labelSym l ∷ []
 ref-syms (lla _ n)     = thunkSym n ∷ []

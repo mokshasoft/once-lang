@@ -36,12 +36,12 @@ d_fromℤ_14
 -- Once.CCC.Target.X86-64.CodeGen.Primitives.compile-sigOp
 d_compile'45'sigOp_16 ::
   MAlonzo.Code.Once.Spec.Name.T_CanonicalName_6 ->
-  [MAlonzo.Code.Once.CCC.Target.X86Z45Z64.Syntax.T_Instr_30]
+  [MAlonzo.Code.Once.CCC.Target.X86Z45Z64.Syntax.T_Instr_44]
 d_compile'45'sigOp_16 v0
   = coe
       MAlonzo.Code.Agda.Builtin.List.C__'8759'__22
       (coe
-         MAlonzo.Code.Once.CCC.Target.X86Z45Z64.Syntax.C_call'45'sym_56
+         MAlonzo.Code.Once.CCC.Target.X86Z45Z64.Syntax.C_call'45'sym_72
          (coe
             MAlonzo.Code.Once.Target.Symbol.d_once'45'symbol'45'path_74
             (coe v0)))
@@ -63,25 +63,25 @@ d_compile'45'const_30 ::
   MAlonzo.Code.Once.Target.X86Z45Z64.PhysReg.T_Reg_8 ->
   MAlonzo.Code.Once.Type.T_FitsInReg_24 ->
   AgdaAny ->
-  [MAlonzo.Code.Once.CCC.Target.X86Z45Z64.Syntax.T_Instr_30]
+  [MAlonzo.Code.Once.CCC.Target.X86Z45Z64.Syntax.T_Instr_44]
 d_compile'45'const_30 ~v0 v1 v2 v3
   = du_compile'45'const_30 v1 v2 v3
 du_compile'45'const_30 ::
   MAlonzo.Code.Once.Target.X86Z45Z64.PhysReg.T_Reg_8 ->
   MAlonzo.Code.Once.Type.T_FitsInReg_24 ->
   AgdaAny ->
-  [MAlonzo.Code.Once.CCC.Target.X86Z45Z64.Syntax.T_Instr_30]
+  [MAlonzo.Code.Once.CCC.Target.X86Z45Z64.Syntax.T_Instr_44]
 du_compile'45'const_30 v0 v1 v2
   = case coe v1 of
       MAlonzo.Code.Once.Type.C_fits'45'int_26
         -> coe
              MAlonzo.Code.Agda.Builtin.List.C__'8759'__22
              (coe
-                MAlonzo.Code.Once.CCC.Target.X86Z45Z64.Syntax.C_mov_32
+                MAlonzo.Code.Once.CCC.Target.X86Z45Z64.Syntax.C_mov_46
                 (coe
-                   MAlonzo.Code.Once.CCC.Target.X86Z45Z64.Syntax.C_reg_24 (coe v0))
+                   MAlonzo.Code.Once.CCC.Target.X86Z45Z64.Syntax.C_reg_38 (coe v0))
                 (coe
-                   MAlonzo.Code.Once.CCC.Target.X86Z45Z64.Syntax.C_imm_28
+                   MAlonzo.Code.Once.CCC.Target.X86Z45Z64.Syntax.C_imm_42
                    (coe
                       MAlonzo.Code.Once.Spec.Word.d_fromℤ_22 (coe (64 :: Integer))
                       (coe v2))))
@@ -90,11 +90,11 @@ du_compile'45'const_30 v0 v1 v2
         -> coe
              MAlonzo.Code.Agda.Builtin.List.C__'8759'__22
              (coe
-                MAlonzo.Code.Once.CCC.Target.X86Z45Z64.Syntax.C_mov_32
+                MAlonzo.Code.Once.CCC.Target.X86Z45Z64.Syntax.C_mov_46
                 (coe
-                   MAlonzo.Code.Once.CCC.Target.X86Z45Z64.Syntax.C_reg_24 (coe v0))
+                   MAlonzo.Code.Once.CCC.Target.X86Z45Z64.Syntax.C_reg_38 (coe v0))
                 (coe
-                   MAlonzo.Code.Once.CCC.Target.X86Z45Z64.Syntax.C_imm_28
+                   MAlonzo.Code.Once.CCC.Target.X86Z45Z64.Syntax.C_imm_42
                    (coe
                       MAlonzo.Code.Once.Float.Word.d_round_58
                       (coe MAlonzo.Code.Once.Spec.Float.Dyadic.d_binary64_52) (coe v2))))

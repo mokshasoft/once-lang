@@ -19,7 +19,7 @@ open import Once.CCC.Target.X86-32.Syntax
 open import Once.Target.X86-32.PhysReg using (Reg; eax; ebx; ecx; edx; esi; edi; ebp; esp)
 
 open import Data.Nat.Base using (ℕ; zero; suc; _+_; _*_; _∸_; _≡ᵇ_)
-open import Data.Bool using (Bool; true; false; if_then_else_; _∨_)
+open import Data.Bool using (Bool; true; false; if_then_else_; _∨_; not)
 open import Data.List.Base using ([]; _∷_; drop)
 open import Data.Maybe.Base using (Maybe; just; nothing)
 open import Function.Base using (case_of_)
@@ -32,7 +32,7 @@ open import Once.CCC.Label using (_≡ᵇᴸ_; Label; thunk)
 import Once.Spec.Word as W32
 import Once.Word as W32L
 module W = W32.Width 32
-  using (_⊕_; _⊖_; _⊗_; modulus; norm)
+  using (_⊕_; _⊖_; _⊗_; modulus; norm; _<ˢ_)
 module WL = W32L.WidthLaws 32
   using (1<modulus; norm-id; norm-range; room-word; sbb-pos; sbb-zero; ⊕-normʳ; ⊕≡+; ⊖-normʳ; ⊖≡∸
         ; ⊖⊕-cancel)
@@ -353,7 +353,7 @@ execInstr prog s (cmp op1 op2) =
       nothing   → nothing
       (just v2) →
         just (record s { pc    = pc s + 1
-                       ; flags = mkflags (v1 ≡ᵇ v2) (v1 <ᵇ v2) false })
+                       ; flags = mkflags (v1 ≡ᵇ v2) (v1 <ᵇ v2) (v1 W.<ˢ v2) })
 
 execInstr prog s (test op1 op2) =
   case readOperand s op1 of λ where
@@ -379,6 +379,17 @@ execInstr prog s (je target) with zf (flags s)
                 (just pc') → just (record s { pc = pc' })
                 nothing    → just (record s { halted = true })
 ... | false = just (record s { pc = pc s + 1 })
+
+-- (plan 0.165 C1) a conditional jump on a `cmp`'s flags (`sf`: the signed less, SF ≠ OF)
+ccHolds : Cc → Flags → Bool
+ccHolds cc-e  f = zf f
+ccHolds cc-ne f = not (zf f)
+ccHolds cc-l  f = sf f
+ccHolds cc-ge f = not (sf f)
+ccHolds cc-g  f = not (sf f ∨ zf f)
+ccHolds cc-le f = sf f ∨ zf f
+
+execInstr prog s (jcc c target) = jump-fwd s (ccHolds c (flags s)) (find-label prog target)
 
 execInstr prog s (jne target) with zf (flags s)
 ... | true  = just (record s { pc = pc s + 1 })

@@ -57,6 +57,14 @@ showOperand (imm n) = "$" ++ showNat n
 -- Instructions (AT&T syntax: src, dst order; `l` = 32-bit operand size)
 ------------------------------------------------------------------------
 
+showCc : Cc → String
+showCc cc-e  = "e"
+showCc cc-ne = "ne"
+showCc cc-l  = "l"
+showCc cc-ge = "ge"
+showCc cc-g  = "g"
+showCc cc-le = "le"
+
 showInstr : Instr → String
 showInstr (mov dst src)  = "    movl " ++ showOperand src ++ ", " ++ showOperand dst
 showInstr (lea r m)      = "    leal " ++ showMem m ++ ", " ++ showReg r
@@ -71,6 +79,7 @@ showInstr (jmp (reg r))  = "    jmp *" ++ showReg r
 showInstr (jmp (mem m))  = "    jmp *" ++ showMem m
 showInstr (jmp (imm n))  = "    jmp " ++ showNat n
 showInstr (jne n)        = "    jne " ++ labelSym n
+showInstr (jcc c n)      = "    j" ++ showCc c ++ " " ++ labelSym n
 showInstr (je n)         = "    je "  ++ labelSym n
 showInstr (call (reg r)) = "    call *" ++ showReg r
 showInstr (call (mem m)) = "    call *" ++ showMem m

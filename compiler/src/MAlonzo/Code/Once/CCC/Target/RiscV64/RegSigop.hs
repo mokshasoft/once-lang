@@ -65,16 +65,16 @@ d_arch_18
            MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.C_li_26 (coe v0)
            (coe v1))
       (coe MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.C_mv_34)
-      (coe MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.C_unimp_62)
+      (coe MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.C_unimp_66)
       (coe MAlonzo.Code.Once.Target.RiscV64.PhysReg.C_t2_46)
       (coe MAlonzo.Code.Once.Target.RiscV64.PhysReg.C_t3_48)
       d_imm12'45'bound_10
 -- Once.CCC.Target.RiscV64.RegSigop.reg-ops
 d_reg'45'ops_36 ::
-  MAlonzo.Code.Once.CCC.Machine.SMCore.T_RegOps_788
+  MAlonzo.Code.Once.CCC.Machine.SMCore.T_RegOps_794
 d_reg'45'ops_36
   = coe
-      MAlonzo.Code.Once.CCC.Machine.SMCore.C_constructor_814
+      MAlonzo.Code.Once.CCC.Machine.SMCore.C_constructor_820
       (\ v0 v1 v2 ->
          coe
            MAlonzo.Code.Once.Arith.Machine.ThreeAddr.du_inline'63'_294

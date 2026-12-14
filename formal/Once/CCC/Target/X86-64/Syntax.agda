@@ -68,6 +68,11 @@ data Mem : Set where
 ------------------------------------------------------------------------
 
 -- | Instruction operands
+-- (plan 0.165 C1) the signed conditions a comparison jumps on: equal, not equal, less, greater or
+-- equal, greater, less or equal (`cmpq b, a` then `j<cc>`: a <cc> b)
+data Cc : Set where
+  cc-e cc-ne cc-l cc-ge cc-g cc-le : Cc
+
 data Operand : Set where
   reg : Reg → Operand           -- Register operand
   mem : Mem → Operand           -- Memory operand
@@ -119,6 +124,8 @@ data Instr : Set where
   jmp    : Label → Instr                -- jmp label (unconditional)
   je     : Label → Instr                -- je label (jump if equal/zero)
   jne    : Label → Instr                -- jne label (jump if not equal/not zero)
+  -- (plan 0.165 C1) a conditional jump on a `cmp`'s flags, the condition its code (`Cc`)
+  jcc    : Cc → Label → Instr           -- j<cc> label
   call   : Operand → Instr              -- call target (direct or indirect)
   -- Plan 0.11: SigOp call by symbolic name. The argument is a
   -- relocation symbol resolved by the linker — typically the SigOpInfo's
@@ -265,6 +272,7 @@ instr-consumed-slots (test _ _)       = 0
 instr-consumed-slots (jmp _)          = 0
 instr-consumed-slots (je _)           = 0
 instr-consumed-slots (jne _)          = 0
+instr-consumed-slots (jcc _ _)        = 0
 instr-consumed-slots ret              = 0   -- pop, but only counted as allocation
 instr-consumed-slots (pop _)          = 0   -- pop deallocates, not counted
 instr-consumed-slots nop              = 0

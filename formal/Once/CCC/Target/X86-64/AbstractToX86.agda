@@ -30,12 +30,13 @@ open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; cong)
 -- Import X86 syntax
 open import Data.Bool.Base using (Bool; true; false)
 open import Once.CCC.Target.X86-64.Syntax
-  using (Operand; base; base+disp; rip+label; rip+sym; reg; mem; imm; mov; lea; add; sub; sbb; cmp; push; pop; call; call-l; call-sym; ret; jmp; je; jne; test; label; jbe-fwd; local-1; jbe-fwd2; local-2; Program; slot-size; slots)
+  using (Operand; base; base+disp; rip+label; rip+sym; reg; mem; imm; mov; lea; add; sub; sbb; cmp; push; pop; call; call-l; call-sym; ret; jmp; je; jne; jcc; Cc; cc-e; cc-ne; cc-l; cc-ge; cc-g; cc-le; test; label; jbe-fwd; local-1; jbe-fwd2; local-2; Program; slot-size; slots)
 open import Once.Target.X86-64.PhysReg using (Reg; rax; rdi; rsi; rsp; r15; rbp; rbx; r12; r11; r13; r14; gp-order)
 import Once.Target.GpOrder
 
 -- Import AbstractInstr from SMCore
 open import Once.CCC.Machine.SMCore
+open import Once.Arith.CmpOp using (CmpOp; c-lt; c-le; c-gt; c-ge; c-eq; c-ne)
 open import Once.CCC.Machine.Locations using (Slot)
 open import Data.List.Relation.Unary.All using ([]; _∷_)
 open import Once.Spec.Name using (CanonicalName)
@@ -155,6 +156,21 @@ place-of (p-rec k)   = mem (rip+sym alloc-record-symbol (slot-to-disp k))
 ropnd-of : ROpnd → Operand
 ropnd-of (ro-reg r)  = reg (reg-for r)
 ropnd-of (ro-at r k) = place-of (p-at r k)
+
+-- (plan 0.165 C1) a comparison's condition code, or its negation's (`true`: the jump when it is false)
+ccOf : CmpOp → Bool → Cc
+ccOf c-eq false = cc-e
+ccOf c-ne false = cc-ne
+ccOf c-lt false = cc-l
+ccOf c-ge false = cc-ge
+ccOf c-gt false = cc-g
+ccOf c-le false = cc-le
+ccOf c-eq true  = cc-ne
+ccOf c-ne true  = cc-e
+ccOf c-lt true  = cc-ge
+ccOf c-ge true  = cc-l
+ccOf c-gt true  = cc-le
+ccOf c-le true  = cc-g
 
 compile-abstract : AbstractInstr → Program
 
@@ -291,8 +307,11 @@ compile-abstract (instr-ctrl (c-ret b))            = add (reg rsp) (imm (slots b
 compile-abstract (instr-ctrl (c-branch-tag-zero n)) =
   cmp (mem (base+disp rdi 0)) (imm 0) ∷ je (once n) ∷ []
 -- ★ D629: a register's word tested (a tag 0 is the word 0; a heap pointer is not)
-compile-abstract (instr-ctrl (c-branch-reg r true n))  = test (reg (reg-for r)) (reg (reg-for r)) ∷ je (once n) ∷ []
-compile-abstract (instr-ctrl (c-branch-reg r false n)) = test (reg (reg-for r)) (reg (reg-for r)) ∷ jne (once n) ∷ []
+compile-abstract (instr-ctrl (c-branch-reg (cd-tag r) true n))  = test (reg (reg-for r)) (reg (reg-for r)) ∷ je (once n) ∷ []
+compile-abstract (instr-ctrl (c-branch-reg (cd-tag r) false n)) = test (reg (reg-for r)) (reg (reg-for r)) ∷ jne (once n) ∷ []
+-- (plan 0.165 C1) a comparison's branch: `cmpq x, r` then the jump on its condition (`true`: when the
+-- comparison is false)
+compile-abstract (instr-ctrl (c-branch-reg (cd-cmp o r x) z n)) = cmp (reg (reg-for r)) (ropnd-of x) ∷ jcc (ccOf o z) (once n) ∷ []
 
 ------------------------------------------------------------------------
 -- Trace compilation: compile a whole trace to x86

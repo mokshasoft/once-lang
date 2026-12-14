@@ -53,6 +53,14 @@ showOperand (imm n) = "$" ++ showNat n
 -- Plan 0.33: render provenance into the assembly symbol so compiler
 -- (`once`) and SigOp (`sigop`) labels never collide in the object file.
 
+showCc : Cc → String
+showCc cc-e  = "e"
+showCc cc-ne = "ne"
+showCc cc-l  = "l"
+showCc cc-ge = "ge"
+showCc cc-g  = "g"
+showCc cc-le = "le"
+
 showInstr : Instr → String
 showInstr (mov dst src) =
   "    movq " ++ showOperand src ++ ", " ++ showOperand dst
@@ -77,6 +85,8 @@ showInstr (je n) =
   "    je " ++ labelSym n
 showInstr (jne n) =
   "    jne " ++ labelSym n
+showInstr (jcc c n) =
+  "    j" ++ showCc c ++ " " ++ labelSym n
 showInstr (call (reg r)) =
   "    call *" ++ showReg r
 showInstr (call (mem m)) =

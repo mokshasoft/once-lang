@@ -565,8 +565,10 @@ module FlatMachine {FS : FrameSemantics} where
   polar false nothing     = nothing
 
   -- D641: the register branch's test: a register that passes the check, its word as a tag
-  reg-test : LocState FS → AbstractReg → Maybe Bool
-  reg-test s r = ifRd (regRd s r) (tag-test (just (readReg (regs s) r)))
+  -- (plan 0.165 C1: or a comparison of a register's word and an operand's, `cmpTest`)
+  reg-test : LocState FS → Cond → Maybe Bool
+  reg-test s (cd-tag r)     = ifRd (regRd s r) (tag-test (just (readReg (regs s) r)))
+  reg-test s (cd-cmp o r x) = cmpTest o (ifRd (regRd s r) (just (readReg (regs s) r))) (opndWord s x)
 
   -- D367: the tag branch, halting where `tag-test` has no answer.
   do-branch-test : Maybe Bool → LabelId → AbstractTrace → FlatState → FlatState

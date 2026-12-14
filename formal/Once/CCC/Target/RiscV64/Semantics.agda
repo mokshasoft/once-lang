@@ -36,7 +36,7 @@ open import Once.CCC.Label using (_≡ᵇᴸ_; Label; thunk)
 import Once.Spec.Word as W64R
 import Once.Word as W64RL
 module W = W64R.Width 64
-  using (_⊕_; _⊖_; _⊗_; fromℤ; modulus)
+  using (_⊕_; _⊖_; _⊗_; fromℤ; modulus; _<ˢ_)
 module WL = W64RL.WidthLaws 64
   using (norm-id; ⊕-neg; ⊕-normʳ; ⊕≡+; ⊖≡∸)
 
@@ -494,6 +494,13 @@ execInstr prog s (bne rs1 rs2 target) =
   in if v1 ≡ᵇ v2
      then just (record s { pc = pc s + 1 })
      else jump-to prog s target
+
+-- (plan 0.165 C1) the signed compare-and-branches
+execInstr prog s (blt rs1 rs2 target) =
+  if readReg (regs s) rs1 W.<ˢ readReg (regs s) rs2 then jump-to prog s target else just (record s { pc = pc s + 1 })
+
+execInstr prog s (bge rs1 rs2 target) =
+  if readReg (regs s) rs1 W.<ˢ readReg (regs s) rs2 then just (record s { pc = pc s + 1 }) else jump-to prog s target
 
 -- Plan 0.123 A.4: unsigned greater-or-equal jumps forward to the next `1:`.
 execInstr prog s (bgeu-fwd rs1 rs2) =
