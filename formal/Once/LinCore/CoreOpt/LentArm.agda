@@ -35,7 +35,7 @@ open import Once.LinCore.Core.Syntax fmt
 open import Once.LinCore.CoreOpt.Rewrite fmt using (KEnv; kid; k⊗; sub)
 open import Once.LinCore.CoreOpt.Lifted fmt using (Known; known?)
 open import Once.LinCore.CoreOpt.Normalise fmt using (cap)
-open import Once.LinCore.CoreOpt.Recognise.Verdict fmt using (Verdict; forward-monoid; general; foldVerdict)
+open import Once.LinCore.CoreOpt.Recognise.Verdict fmt using (Verdict; forward-monoid; general; store-map; foldVerdict)
 
 -- a lent fold's algebra, over an environment `X` lent beside the node's layer
 LAlg : Cx → LF → LTy → LTy → Set
@@ -85,6 +85,7 @@ candC a p (cand alg q) = lentC a p alg q
 pickL : ∀ {Γ E A B} → Verdict → Tm Γ E A B → Tm Γ E A B → Tm Γ E A B
 pickL (forward-monoid m) old new = new
 pickL (general r)        old new = old
+pickL (store-map m)      old new = old
 
 -- the final candidate's verdict, as `blockFun` asks it of the candidate's key
 candVerdict : ∀ {Γ F S R} (ds : Defs Γ) (p : lentOn ≡ Data.Bool.true) → Cand Γ F S R → Verdict

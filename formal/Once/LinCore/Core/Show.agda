@@ -21,7 +21,7 @@ open import Once.Spec.Name using (CanonicalName)
 open import Once.SigOp.Info using (module SigOpInfo)
 open import Once.LinCore.Core.Syntax fmt
 open import Once.SourcePath using (showPath)
-open import Once.LinCore.CoreOpt.Normalise fmt using (SV; sv-unit; sv-pair; sv-inl; sv-inr; sv-var; sv-lit; sv-op; sv-lam1; sv-lamω; sv-lamωᶜ; sv-ct; envOf; nf; cap)
+open import Once.LinCore.CoreOpt.Normalise fmt using (SV; sv-unit; sv-pair; sv-inl; sv-inr; sv-var; sv-lit; sv-op; sv-lam1; sv-lamω; sv-lamωᶜ; sv-ct; sv-in; envOf; nf; cap)
 open import Once.LinCore.CoreOpt.Rewrite fmt using (isAdd)
 import Data.Bool
 open import Once.LinCore.Core.FlatTypes using (int; float)
@@ -60,6 +60,7 @@ showSV (sv-lam1 _ _ a)  = p1 "lam" (showSV a)
 showSV (sv-lamω _ _ a)  = p1 "lamω" (showSV a)
 showSV (sv-lamωᶜ _ _ a) = p1 "lamωᶜ" (showSV a)
 showSV (sv-ct a)     = p1 "clo" (showSV a)
+showSV (sv-in a)     = p1 "in" (showSV a)
 showSV (sv-op s a)   = p1 (sigS s ++ addTag (isAdd s)) (showSV a)
   where
     addTag : Data.Bool.Bool → String

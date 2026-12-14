@@ -34,6 +34,7 @@ open import Once.Arith.Machine.IR using (MArithIR; alit; aflit; ainput; aadd; as
 open import Once.Arith.Type using (NumType; NInt; NFloat)
 open import Once.LinCore.Core.Syntax fmt
 open import Once.LinCore.CoreOpt.Recognise.Entry using (Gen; g-head; g-lit)
+open import Once.LinCore.CoreOpt.Recognise.Store fmt using (StoreMap; storeFold?)
 open import Once.LinCore.CoreOpt.Recognise.Monoid fmt using (MonoidFold; mfold; mcase; monoidFold?; natFold?; monoidWhy; Reason; not-word-list; result-not-head;
   alg-unreadable; nil-not-constant; tail-unused; tail-twice; not-op; op-not-monoid; case-not-arm; lent-no-arm)
 
@@ -45,6 +46,14 @@ open import Once.LinCore.CoreOpt.Recognise.Monoid fmt using (MonoidFold; mfold; 
 data Verdict : Set where
   forward-monoid : MonoidFold → Verdict
   general        : Reason → Verdict
+  -- (prototype, plan 0.159 SA stage 1) a map of a list of words into one of the same shape: in place
+  store-map      : StoreMap → Verdict
+
+-- (prototype) the monoid arm first; a store arm where no monoid arm was read
+storeOr : Maybe StoreMap → Verdict → Verdict
+storeOr (just m) (general r) = store-map m
+{-# CATCHALL #-}
+storeOr m v = v
 
 -- what `monoidFold?` read, as a verdict (its reason when it read nothing)
 monoidVerdict : Maybe MonoidFold → Reason → Verdict
@@ -79,7 +88,7 @@ lentRead ds F alg = lentVia ds (lent? F) alg
 -- ★★ THE CHOICE: an owned fold by `monoidFold?`, a lent fold by `lentRead`. (`ds`: the table the
 -- normaliser finds a label's body in)
 foldVerdict : ∀ {Γ E E′ I A} → Defs Γ → (F : LF) → (w : Hold F E E′ I) → Tm Γ (algE w) (LF∙ (algF w) A) A → Verdict
-foldVerdict ds F owns        alg = monoidVerdict (monoidFold? ds F alg) (monoidWhy ds F alg)
+foldVerdict ds F owns        alg = storeOr (storeFold? ds F alg) (monoidVerdict (monoidFold? ds F alg) (monoidWhy ds F alg))
 foldVerdict ds F (borrows p) alg = monoidVerdict (lentRead ds F alg) lent-no-arm
 
 -- a lent fold's verdict is an arm exactly when `lentRead` read one
@@ -169,3 +178,4 @@ showVerdict (forward-monoid (mcase c z)) = "forward-monoid(" ++ opName z ++ nilT
     nilT false false = ", nil=false"
     nilT true  true  = ", nil=true"
 showVerdict (general r) = "general(" ++ showReason r ++ ")"
+showVerdict (store-map m) = "store-map(in place)"

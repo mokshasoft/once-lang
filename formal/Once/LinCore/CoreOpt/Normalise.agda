@@ -56,6 +56,7 @@ data SV : Set where
   sv-lamω  : ∀ {Γ X A B} → Defs Γ → Tm Γ X A B → SV → SV           -- `llamω`: many-use, its body lent
   sv-lamωᶜ : ∀ {Γ X A B} → Defs Γ → LTm Γ (X ⊗t A) B → SV → SV     -- `llamωᶜ`: many-use, its body owned (D480)
   sv-ct    : SV → SV                                               -- a label's (`lclo Idf`)
+  sv-in    : SV → SV                                               -- (prototype, SA) a node built (`lIn`)
 
 -- a lent environment's symbolic value from its type: its structure, opaque below it
 envOf : LTy → SV
@@ -152,6 +153,7 @@ mutual
   step d ds (bcaseE f g) (sv-inr e₂) x = nf d ds g e₂ x
   step d ds bcopy e x          = give e
   step d ds (lconst v) e x     = give (sv-lit v)
+  step d ds lIn e x            = give (sv-in x)
   step d ds (lop s) e x        = if pureSig s then give (sv-op s x) else unread
   -- closures built
   step d ds (llam b γ) e x     = give (sv-lam1 ds b x)

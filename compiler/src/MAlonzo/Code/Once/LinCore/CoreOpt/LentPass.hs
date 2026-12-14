@@ -448,7 +448,7 @@ du_lentComp_1456 v0 v1 v2 v3 v4 v5 v6 v7
                                                   -> case coe v44 of
                                                        MAlonzo.Code.Once.LinCore.Core.Syntax.C_blift_1052 v48
                                                          -> coe
-                                                              MAlonzo.Code.Once.LinCore.CoreOpt.LentArm.du_lentAt_1046
+                                                              MAlonzo.Code.Once.LinCore.CoreOpt.LentArm.du_lentAt_1056
                                                               (coe v0) (coe v1) (coe v31) (coe v2)
                                                               (coe v24) (coe v17) (coe v4) (coe v36)
                                                               (coe v38) (coe v48)

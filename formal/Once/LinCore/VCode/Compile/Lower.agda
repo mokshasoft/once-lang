@@ -55,7 +55,9 @@ import Once.LinCore.VCode.Compile.FreeFunctions
 open import Once.LinCore.CoreOpt.Rewrite fmt using (wordsOnly)
 open import Once.LinCore.CoreOpt.Recognise.Entry using (Gen; g-head; g-lit)
 open import Once.LinCore.CoreOpt.Recognise.Monoid fmt using (MonoidFold; mfold; mcase; monoidFold?; monoidWhy; lent-no-arm)
-open import Once.LinCore.CoreOpt.Recognise.Verdict fmt using (Verdict; forward-monoid; general; foldVerdict; monoidVerdict)
+open import Once.LinCore.CoreOpt.Normalise fmt using (SV; sv-var; sv-lit; sv-unit; sv-pair; sv-op)
+open import Once.LinCore.CoreOpt.Recognise.Store fmt using (smap)
+open import Once.LinCore.CoreOpt.Recognise.Verdict fmt using (Verdict; forward-monoid; general; store-map; foldVerdict; monoidVerdict)
 open import Once.SourcePath using (SrcPath)
 import Data.Bool
 open import Once.SigOp.Info using (module SigOpInfo)
@@ -873,6 +875,42 @@ module Lowering (U : Univ)
   -- (T3b S6a) the case form: the drain loop
   monoidFoldFun j wE wC (mcase c z) = caseFoldFun j wE wC c z
 
+  -- ★ (prototype, plan 0.159 SA stage 1) a MAP's arm, in place: each cell's head rewritten (`h x`), its link
+  -- kept, the list itself the answer. A normal form's code: the head's name `hd`, fresh names from `fr`
+  svC  : SV → ℕ → ℕ → Maybe (List (VIns ℕ) × List ℕ × ℕ)
+  svC2 : Maybe (List (VIns ℕ) × List ℕ × ℕ) → SV → ℕ → Maybe (List (VIns ℕ) × List ℕ × ℕ)
+  svCat : List (VIns ℕ) → List ℕ → Maybe (List (VIns ℕ) × List ℕ × ℕ) → Maybe (List (VIns ℕ) × List ℕ × ℕ)
+  svOp : Sig → Maybe (List (VIns ℕ) × List ℕ × ℕ) → Maybe (List (VIns ℕ) × List ℕ × ℕ)
+  svC (sv-var zero) hd fr = just ([] , hd ∷ [] , fr)
+  svC (sv-lit {b} v) hd fr = just (vlit {b = b} fr v ∷ [] , fr ∷ [] , suc fr)
+  svC sv-unit hd fr = just ([] , [] , fr)
+  svC (sv-pair a b) hd fr = svC2 (svC a hd fr) b hd
+  svC (sv-op s a) hd fr = svOp s (svC a hd fr)
+  {-# CATCHALL #-}
+  svC v hd fr = nothing
+  svC2 (just (is , as , fr′)) b hd = svCat is as (svC b hd fr′)
+  svC2 nothing b hd = nothing
+  svCat is as (just (js , bs , fr″)) = just (is ++ js , as ++ bs , fr″)
+  svCat is as nothing = nothing
+  svOp s (just (is , as , fr)) = just (is ++ vop s as (Data.List.map (_+_ fr) (Data.List.upTo (wsz ⌜ scod s ⌝))) ∷ []
+                                      , Data.List.map (_+_ fr) (Data.List.upTo (wsz ⌜ scod s ⌝)) , fr + wsz ⌜ scod s ⌝)
+  svOp s nothing = nothing
+
+  -- the loop: 0 the head (the node tested), 1 the cons (the head loaded, rewritten, stored; the link loaded and
+  -- tested: rotated), 2 the end (the list). Its parameters the environment's words (unread), then the list
+  storeMapFun : ℕ → ℕ → List (VIns ℕ) → ℕ → ℕ → VFun ℕ
+  storeMapFun j wE is r fr =
+    let x = wE ; c₀ = wE + 1 ; c₁ = wE + 2 ; hd = wE + 3 ; n = wE + 4
+        head = vblock (c₀ ∷ []) (brt c₀ 2 [] 1 (c₀ ∷ []))
+        cons = vblock (c₁ ∷ []) (vld hd c₁ consHead ⨾ seqI is (vst c₁ consHead r ⨾ vld n c₁ cellLink ⨾ brt n 2 [] 1 (n ∷ [])))
+        end  = vblock [] (ret (x ∷ []))
+    in mkFun (e-fn (nameOf j)) (Data.List.upTo wE ++ x ∷ []) (jmp 0 (x ∷ []) , st fr (head ∷ cons ∷ end ∷ []))
+
+  storeCode : ℕ → ℕ → Maybe (List (VIns ℕ) × List ℕ × ℕ) → VFun ℕ → VFun ℕ
+  storeCode j wE (just (is , (r ∷ []) , fr)) dflt = storeMapFun j wE is r fr
+  {-# CATCHALL #-}
+  storeCode j wE m dflt = dflt
+
   -- ★ plan 0.159 T3b S6b (D768; design §5, bench/cata/hand/monoid-target.md §2a): a BORROWED (lent) fold's
   -- arms. Nothing is freed: the list stays the lender's. The function's parameters are the lent value's words
   -- (`Image.Machine.kbfold`: the list, then the environment's words, unread), named `wE` and `0 … wE - 1`, so
@@ -951,6 +989,8 @@ module Lowering (U : Univ)
         → Maybe Verdict → VFun ℕ
   armOr ds j F {E} alg ev (just (forward-monoid r)) = monoidFoldFun j (wsz E) (cellW (muLay F) (wsz (LF∙ F (μt F)))) r
   armOr ds j F {pa = pa} alg ev (just (general _))  = lowBlock j (kfold {at = pa} ds F alg) ev
+  armOr ds j F {E} {pa = pa} alg ev (just (store-map (smap h))) =
+    storeCode j (wsz E) (svC h (wsz E + 3) (wsz E + 10)) (lowBlock j (kfold {at = pa} ds F alg) ev)
   armOr ds j F {pa = pa} alg ev nothing             = lowBlock j (kfold {at = pa} ds F alg) ev
 
   -- the same, by what `CoreOpt.Recognise.Monoid.monoidFold?` read (the verdict it gives, `Recognise.Verdict.foldVerdict`):
@@ -965,6 +1005,7 @@ module Lowering (U : Univ)
             → Maybe Verdict → VFun ℕ
   lentArmOr ds j F {E} p alg ev (just (forward-monoid r)) = lentFoldFun j (wsz E) r
   lentArmOr ds j F {pa = pa} p alg ev (just (general _))  = lowBlock j (kbfold {at = pa} ds F p alg) ev
+  lentArmOr ds j F {pa = pa} p alg ev (just (store-map _)) = lowBlock j (kbfold {at = pa} ds F p alg) ev
   lentArmOr ds j F {pa = pa} p alg ev nothing             = lowBlock j (kbfold {at = pa} ds F p alg) ev
 
   -- the same, by what `Recognise.Verdict.lentRead` read: the proofs case on `lentRead`, and `blockFun` of a lent
