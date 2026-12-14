@@ -216,6 +216,10 @@ open Univ using (nus; cts)
 data MuLay : Set where
   lay-cell lay-null : MuLay
 
+nullL : MuLay → Data.Bool.Bool
+nullL lay-null = Data.Bool.true
+nullL lay-cell = Data.Bool.false
+
 muLay : LF → MuLay
 muLay (Kone ⊕f G) = lay-null
 {-# CATCHALL #-}
@@ -381,6 +385,10 @@ module Lowering (U : Univ)
   seqI (i ∷ is) c = i ⨾ seqI is c
 
   -- a call's result: fresh names, the call, the continuation on them
+  -- (the join block filled with what follows; the code's state an argument: computed once)
+  joinK : ℕ → Nm → VCode ℕ → VCode ℕ × St → VCode ℕ × St
+  joinK K ys c (a , σ) = c , fill K (vblock ys a) σ
+
   callK : (Nm → VIns ℕ) → ℕ → (Nm → St → VCode ℕ × St) → St → VCode ℕ × St
   callK i w k σ = let r = freshN w σ in pre (i (proj₁ r) ∷ []) (k (proj₁ r) (proj₂ r))
 
@@ -585,15 +593,35 @@ module Lowering (U : Univ)
   -- ★ G1: a direct call of block `j` by its key's flatness (`flatK?`): a flat free is no names, a flat copy the
   -- view's names; else the call, by name (the top view's words, then the argument's). (Top level, so a proof
   -- names it.)
+  -- (prototype, plan 0.159 tree T4) a null-nil μ's copy or free tested at its call: a null child's
+  -- copy is itself (the null word), its free nothing; else the call; both arms join at a block
+  nullK : ∀ {σ′} → Key σ′ → Bool
+  nullK (kcopy (μt F)) = nullL (muLay F)
+  nullK (kfree (μt F)) = nullL (muLay F)
+  {-# CATCHALL #-}
+  nullK κ = false
+
+  nullC : ℕ → Nm → (Nm → VIns ℕ) → ℕ → (Nm → St → VCode ℕ × St) → St → VCode ℕ × St
+  nullC x nullRes mk w k σ =
+    let r₀ = reserve σ ; L0 = proj₁ r₀ ; r₁ = reserve (proj₂ r₀) ; L1 = proj₁ r₁ ; r₂ = reserve (proj₂ r₁) ; K = proj₁ r₂
+        rk = freshN w (proj₂ r₂) ; ys = proj₁ rk ; rc = freshN w (proj₂ rk) ; rs = proj₁ rc
+        σ₁ = fill L0 (vblock [] (jmp K nullRes)) (proj₂ rc)
+        σ₂ = fill L1 (vblock [] (mk rs ⨾ jmp K rs)) σ₁
+    in joinK K ys (brt x L0 [] L1 []) (k ys σ₂)
+
   callN : ∀ {Es A B S} → Nms (Es ∣ A ∷ S) → (κ : Key (bsig nothing A B)) → ℕ → Kont (Es ∣ B ∷ S) → St
         → Maybe (FlatK κ) → VCode ℕ × St
   callN nm κ j k σ (just (ffree w)) = k (withTop nm []) σ
-  callN {B = B} nm κ j k σ nothing  = callK (vcall (nameOf j) (topO nm)) (wsz B) (λ rs → k (withTop nm rs)) σ
+  callN {B = B} nm κ j k σ nothing  =
+    if nullK κ then nullC (hd (topO nm)) [] (vcall (nameOf j) (topO nm)) (wsz B) (λ rs → k (withTop nm rs)) σ
+    else callK (vcall (nameOf j) (topO nm)) (wsz B) (λ rs → k (withTop nm rs)) σ
 
   callJ : ∀ {E Es A B S} → Nms (E ∷ Es ∣ A ∷ S) → (κ : Key (bsig (just E) A B)) → ℕ → Kont (E ∷ Es ∣ B ∷ S) → St
         → Maybe (FlatK κ) → VCode ℕ × St
   callJ nm κ j k σ (just (fcopy w)) = k (withTop nm (topE nm)) σ
-  callJ {B = B} nm κ j k σ nothing  = callK (vcall (nameOf j) (topE nm ++ topO nm)) (wsz B) (λ rs → k (withTop nm rs)) σ
+  callJ {B = B} nm κ j k σ nothing  =
+    if nullK κ then nullC (hd (topE nm)) (topE nm) (vcall (nameOf j) (topE nm ++ topO nm)) (wsz B) (λ rs → k (withTop nm rs)) σ
+    else callK (vcall (nameOf j) (topE nm ++ topO nm)) (wsz B) (λ rs → k (withTop nm rs)) σ
 
   -- ★ a prim at its argument's names `a`, `kk` what follows on its result's: a renaming, or its code
   -- (D611: top level, so a proof names it)
