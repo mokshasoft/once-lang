@@ -34,6 +34,8 @@ open import Once.LinCore.Events.Bisimilarity fmt ans using (_≈_; ≈-refl; ≈
 open import Once.LinCore.CoreOpt.Rewrite fmt using (blk?)
 open import Once.LinCore.CoreOpt.Laws fmt ans using (cata-cong)
 open import Once.LinCore.CoreOpt.KnownTag fmt
+open import Once.LinCore.CoreOpt.KnownClosure fmt using (bq?)
+open import Once.LinCore.CoreOpt.KnownClosureLaws fmt ans using (evK-sound)
 
 module _ {Γ : Cx} (ρ : Env Γ) where
 
@@ -295,6 +297,7 @@ module _ {Γ : Cx} (ρ : Env Γ) where
   ktC-sound : ∀ {E A B C} (f : Tm Γ E B C) (q : Tm Γ E A B) (v : CompV f) → ∀ e x → Lᶜ ρ (f ∘l q) e x ≈ Lᶜ ρ (ktC f q v) e x
   ktC-sound _ q (cv-case f g)  = caseK-s f g q (sd? q) (sd-sound q)
   ktC-sound _ q (cv-lift t)    = liftK-s t q (caseV t)
+  ktC-sound _ q cv-evω         = evK-sound ρ q (bq? q)
   ktC-sound f q (cv-lamω t γ)  = λ e x → ≈-refl
   ktC-sound f q cv-other       = λ e x → ≈-refl
 

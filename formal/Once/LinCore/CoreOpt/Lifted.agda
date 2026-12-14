@@ -30,7 +30,8 @@ import Data.Bool
 open import Data.Product using (Σ; _,_)
 open import Once.LinCore.Core.Syntax fmt
 open import Once.LinCore.CoreOpt.Rewrite fmt using (blk?; gd?; wordsOnly; KEnv; kωᶜ; kω; k⊗; sub)
-open import Once.LinCore.CoreOpt.KnownTag fmt using (CompV; cv-lamω; compV; ktC; kt)
+open import Once.LinCore.CoreOpt.KnownTag fmt using (CompV; cv-lamω; cv-evω; compV; ktC; kt)
+open import Once.LinCore.CoreOpt.KnownClosure fmt using (evK; bqAt)
 
 ------------------------------------------------------------------------
 -- A producer of a known environment (`CoreOpt.Rewrite.known?`)
@@ -147,6 +148,38 @@ opt (liter f β)    = iter′ f β (opt f)
 {-# CATCHALL #-}
 opt t              = t
 
+-- ★ (G5, D799) A DEFINITION'S TAIL. What follows a definition body's last step is its return, so there
+-- the β rule takes a closure whose body branches too (`KnownClosure.kcAt true`): the copies of a return
+-- into a case's arms cost nothing. The tail is the body's left spine of composites, and both arms of a case
+-- on it.
+data RootV {Γ : Cx} {E : LTy} : ∀ {A B} → Tm Γ E A B → Set where
+  rv-∘    : ∀ {A B C} (f : Tm Γ E B C) (g : Tm Γ E A B) → RootV (f ∘l g)
+  rv-case : ∀ {A B C} (f : Tm Γ E A C) (g : Tm Γ E B C) → RootV (lcase f g)
+  rv-other : ∀ {A B} {t : Tm Γ E A B} → RootV t
+
+rootV : ∀ {Γ E A B} (t : Tm Γ E A B) → RootV t
+rootV (f ∘l g)    = rv-∘ f g
+rootV (lcase f g) = rv-case f g
+{-# CATCHALL #-}
+rootV t           = rv-other
+
+root : ∀ {Γ E A B} → Tm Γ E A B → Tm Γ E A B
+rootBy : ∀ {Γ E A B} (t : Tm Γ E A B) → RootV t → Tm Γ E A B
+rootC : ∀ {Γ E A B C} (f : Tm Γ E B C) (g : Tm Γ E A B) → CompV f → Tm Γ E A C
+rootC _ g cv-evω = evK g (bqAt Data.Bool.true g)
+{-# CATCHALL #-}
+rootC f g v      = root f ∘l g
+
+rootBy _ (rv-∘ f g)    = rootC f g (compV f)
+rootBy _ (rv-case f g) = lcase (root f) (root g)
+rootBy t rv-other      = t
+
+root t = rootBy t (rootV t)
+
+-- a body's optimised term: the pass, then its tail
+optR : ∀ {Γ E A B} → Tm Γ E A B → Tm Γ E A B
+optR b = root (opt b)
+
 -- a body over its optimised term (its evidence decided again, else the old body)
 body1P : ∀ {Γ g X A B} (b : LTm Γ (X ⊗t A) B) → Gd g b → (n : LTm Γ (X ⊗t A) B) → Maybe (Gd g n)
        → Body Γ (sg once g X A B)
@@ -159,8 +192,8 @@ bodyωP b γ n (just γ′) = bω n γ′
 bodyωP b γ n nothing   = bω b γ
 
 optBody : ∀ {Γ σ} → Body Γ σ → Body Γ σ
-optBody {σ = sg _ g _ _ _} (b1 b γ) = body1P b γ (opt b) (gd? g (opt b))
-optBody {σ = sg _ g _ _ _} (bω b γ) = bodyωP b γ (opt b) (gd? g (opt b))
+optBody {σ = sg _ g _ _ _} (b1 b γ) = body1P b γ (optR b) (gd? g (optR b))
+optBody {σ = sg _ g _ _ _} (bω b γ) = bodyωP b γ (optR b) (gd? g (optR b))
 
 optDefs : ∀ {Γ} → Defs Γ → Defs Γ
 optDefs ε        = ε

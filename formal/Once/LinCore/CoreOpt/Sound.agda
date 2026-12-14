@@ -33,20 +33,23 @@ open import Data.Unit.Base using (tt)
 open import Relation.Binary.PropositionalEquality.Core using (_≡_; sym)
 open import Once.IR.Semantics.Event using (SigOpEvent)
 open import Once.IR.Semantics.Trace using (T; ret; Interp; run)
-open import Data.Sum.Base using (_⊎_; inj₁)
+open import Data.Sum.Base using (_⊎_; inj₁; inj₂)
+import Data.Bool
+open import Once.LinCore.CoreOpt.KnownClosure fmt using (bqAt)
+open import Once.LinCore.CoreOpt.KnownClosureLaws fmt ans using (evK-sound)
 open import Once.IR.Semantics.Iterative using (T∞; return∞)
 open import Once.Denotation.Approx using (approx)
 open import Once.LinCore.Core.Syntax fmt
 open import Once.LinCore.Core.Meaning fmt ans
 open Sem using (Lᶜ; Lg)
 open import Once.LinCore.Events.Bisimilarity fmt ans
-  using (_≈_; ≈-trans; ≈-sym; _≈[_]_; module _≈[_]_; BlR; ≈retR; >>=-congR; ≈R-∘; ≈-≈R; ≈R-≈)
+  using (_≈_; ≈-refl; >>=-cong; ≈-trans; ≈-sym; _≈[_]_; module _≈[_]_; BlR; ≈retR; >>=-congR; ≈R-∘; ≈-≈R; ≈R-≈)
 open import Once.LinCore.Events.RunBisimilar fmt ans using (run-≈)
 open import Once.LinCore.Bridge.IR.PassMeaning fmt ans using (V; VEnv; ε; _▸_)
 open import Once.LinCore.CoreOpt.Rewrite fmt using (gd?; blk?; KEnv; sub)
 open import Once.LinCore.CoreOpt.Lifted fmt
 open import Once.LinCore.CoreOpt.Laws fmt ans using (lg-coh; KT; SubQ; KnownS; known-sound; sub-sound)
-open import Once.LinCore.CoreOpt.KnownTag fmt using (CompV; cv-lamω; cv-case; cv-lift; cv-other; compV; ktC; kt)
+open import Once.LinCore.CoreOpt.KnownTag fmt using (CompV; cv-lamω; cv-case; cv-lift; cv-evω; cv-other; compV; ktC; kt)
 open import Once.LinCore.CoreOpt.KnownTagLaws fmt ans using (ktC-sound; kt-sound)
 open import Once.LinCore.CoreOpt.MaybeLaws fmt using (OkM)
 open import Once.LinCore.CoreOpt.Parametric fmt ans using (module RelAt)
@@ -64,6 +67,27 @@ private
 retR-swap : ∀ {X Y : Set} {R S : X → Y → Set} {m : T∞ X} {v w : Y}
           → m ≈[ R ] return∞ v → (∀ {u} → R u v → S u w) → m ≈[ S ] return∞ w
 blockR (retR-swap p h) = swapB (blockR p) h
+
+------------------------------------------------------------------------
+-- (G5, D799) a body's tail rule keeps its meaning
+------------------------------------------------------------------------
+
+module _ {Γ : Cx} (ρ : Env Γ) where
+  root-sound : ∀ {E A B} (t : Tm Γ E A B) e x → Lᶜ ρ t e x ≈ Lᶜ ρ (root t) e x
+  rootC-sound : ∀ {E A B C} (f : Tm Γ E B C) (g : Tm Γ E A B) (v : CompV f) e x → Lᶜ ρ (f ∘l g) e x ≈ Lᶜ ρ (rootC f g v) e x
+  rootC-sound _ g cv-evω e x          = evK-sound ρ g (bqAt Data.Bool.true g) e x
+  rootC-sound f g (cv-lamω t γ) e x   = >>=-cong ≈-refl (λ y → root-sound f e y)
+  rootC-sound f g (cv-case f′ g′) e x = >>=-cong ≈-refl (λ y → root-sound f e y)
+  rootC-sound f g (cv-lift t) e x     = >>=-cong ≈-refl (λ y → root-sound f e y)
+  rootC-sound f g cv-other e x        = >>=-cong ≈-refl (λ y → root-sound f e y)
+
+  rootBy-sound : ∀ {E A B} (t : Tm Γ E A B) (v : RootV t) e x → Lᶜ ρ t e x ≈ Lᶜ ρ (rootBy t v) e x
+  rootBy-sound _ (rv-∘ f g) e x           = rootC-sound f g (compV f) e x
+  rootBy-sound _ (rv-case f g) e (inj₁ a) = root-sound f e a
+  rootBy-sound _ (rv-case f g) e (inj₂ b) = root-sound g e b
+  rootBy-sound t rv-other e x             = ≈-refl
+
+  root-sound t = rootBy-sound t (rootV t)
 
 ------------------------------------------------------------------------
 -- ★ THE PASS, at two related meanings of the labels
@@ -125,6 +149,7 @@ module OptAt {Γ : Cx} {ρ ρ′ : Env Γ} (vρ : VEnv ρ ρ′) where
   optV-R _ q (cv-lamω t γ) rf rq = relamω-R t γ q (known? q) (known-sound ρ′ q) rf rq
   optV-R f q (cv-case g h) rf rq = kt-R f q (cv-case g h) rf rq
   optV-R f q (cv-lift t) rf rq   = kt-R f q (cv-lift t) rf rq
+  optV-R f q cv-evω rf rq        = kt-R f q cv-evω rf rq
   optV-R f q cv-other rf rq      = kt-R f q cv-other rf rq
 
   comp-opt : ∀ {E A B C} {f₀ : Tm Γ E B C} {g₀ : Tm Γ E A B} (f : Tm Γ E B C) (q : Tm Γ E A B)
@@ -208,6 +233,10 @@ module OptAt {Γ : Cx} {ρ ρ′ : Env Γ} (vρ : VEnv ρ ρ′) where
   body1-V b γ n (just γ′) rn rx ra = lg-R b n γ γ′ rn tt (rx , ra)
   body1-V b γ n nothing   rn rx ra = lg-R b b γ γ (fund b) tt (rx , ra)
 
+  -- a term related to another, related to that one's tail form
+  root-R : ∀ {E A B} {t₀ : Tm Γ E A B} (n : Tm Γ E A B) → Rel t₀ n → Rel t₀ (root n)
+  root-R n r = rel λ {e} {e′} {x} {x′} re rx → ≈R-≈ (Rel.app r re rx) (root-sound ρ′ n e′ x′)
+
   bodyω-V : ∀ {g X A B} (b : Tm Γ X A B) (γ : Gd g b) (n : Tm Γ X A B) m → Rel b n
           → ∀ {x x′ a a′} → V X x x′ → V A a a′
           → up g (⟦ bω b γ ⟧Bd ρ x a) ≈[ V B ] up g (⟦ bodyωP b γ n m ⟧Bd ρ′ x′ a′)
@@ -222,9 +251,9 @@ module OptAt {Γ : Cx} {ρ ρ′ : Env Γ} (vρ : VEnv ρ ρ′) where
 defs-V : ∀ {Γ} (ds : Defs Γ) → VEnv ⟦ ds ⟧D ⟦ optDefs ds ⟧D
 defs-V ε = ε
 defs-V (ds ▸ b1 {g = g} b γ) =
-  defs-V ds ▸ OptAt.body1-V (defs-V ds) b γ (opt b) (gd? g (opt b)) (OptAt.opt-ok (defs-V ds) b)
+  defs-V ds ▸ OptAt.body1-V (defs-V ds) b γ (optR b) (gd? g (optR b)) (OptAt.root-R (defs-V ds) (opt b) (OptAt.opt-ok (defs-V ds) b))
 defs-V (ds ▸ bω {g = g} b γ) =
-  defs-V ds ▸ OptAt.bodyω-V (defs-V ds) b γ (opt b) (gd? g (opt b)) (OptAt.opt-ok (defs-V ds) b)
+  defs-V ds ▸ OptAt.bodyω-V (defs-V ds) b γ (optR b) (gd? g (optR b)) (OptAt.root-R (defs-V ds) (opt b) (OptAt.opt-ok (defs-V ds) b))
 
 -- ★ D745 item 2: the optimised program's computation is the original's, up to bisimilarity
 opt-sound : ∀ {Γ} (ds : Defs Γ) (f₀ : LTm Γ One One)

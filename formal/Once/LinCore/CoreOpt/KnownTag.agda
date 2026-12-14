@@ -40,6 +40,7 @@ module Once.LinCore.CoreOpt.KnownTag (fmt : TargetNum) where
 open import Data.Maybe using (Maybe; just; nothing)
 open import Once.LinCore.Core.Syntax fmt
 open import Once.LinCore.CoreOpt.Rewrite fmt using (blk?)
+open import Once.LinCore.CoreOpt.KnownClosure fmt using (bq?; evK)
 
 ------------------------------------------------------------------------
 -- 1. A producer of a known tag
@@ -203,12 +204,15 @@ data CompV {Γ : Cx} {E : LTy} : ∀ {B C} → Tm Γ E B C → Set where
   cv-lamω : ∀ {X g A B} (t : Tm Γ X A B) (γ : Gd g t) → CompV (llamω {E = E} t γ)
   cv-case : ∀ {A B C} (f : Tm Γ E A C) (g : Tm Γ E B C) → CompV (lcase f g)
   cv-lift : ∀ {A C} (t : Tm Γ One A C) → CompV (blift {E = E} t)
+  -- (G5, D799) an owned call of a many-use closure: the exponential's β (`CoreOpt.KnownClosure`)
+  cv-evω  : ∀ {g A B} → CompV (levω {g = g} {A} {B} {E})
   cv-other : ∀ {B C} {f : Tm Γ E B C} → CompV f
 
 compV : ∀ {Γ E B C} (f : Tm Γ E B C) → CompV f
 compV (llamω t γ) = cv-lamω t γ
 compV (lcase f g) = cv-case f g
 compV (blift t)   = cv-lift t
+compV levω        = cv-evω
 {-# CATCHALL #-}
 compV f           = cv-other
 
@@ -216,6 +220,7 @@ compV f           = cv-other
 ktC : ∀ {Γ E A B C} (f : Tm Γ E B C) (q : Tm Γ E A B) → CompV f → Tm Γ E A C
 ktC _ q (cv-case f g) = caseK f g q (sd? q)
 ktC _ q (cv-lift t)   = liftK t q (caseV t)
+ktC _ q cv-evω        = evK q (bq? q)
 ktC f q (cv-lamω t γ) = f ∘l q
 ktC f q cv-other      = f ∘l q
 
