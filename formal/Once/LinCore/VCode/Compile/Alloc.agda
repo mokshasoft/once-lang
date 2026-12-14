@@ -18,7 +18,7 @@
 
 {-# OPTIONS --guardedness #-}
 
-open import Data.Nat using (ℕ; zero; suc; _+_; _⊔_; _⊓_; _≡ᵇ_; _≤ᵇ_)
+open import Data.Nat using (ℕ; zero; suc; _+_; _⊔_; _⊓_; _≡ᵇ_; _≤ᵇ_; _<ᵇ_)
 open import Data.Bool using (Bool; true; false; not; if_then_else_; _∧_)
 open import Data.Bool.ListAction using (any)
 open import Data.List using (List; []; _∷_; _++_; length; filterᵇ; foldr; map; concatMap; upTo)
@@ -284,19 +284,34 @@ leastFree forb = go 0 (suc (length forb))
     go k zero    = k
     go k (suc f) = if memN k forb then go (suc k) f else k
 
-pick : List ℕ → List ℕ → ℕ
-pick forb []       = leastFree forb
-pick forb (c ∷ cs) = if memN c forb then pick forb cs else c
+-- (with no partner's colour to take, a name takes the least register (`< k`) that its conflicts' still-uncoloured
+-- move partners do not want, `avoid`, so the register stays free for them; only if every register is avoided or
+-- forbidden the least free colour. A loop's next cell, coloured before the loop's sum, no longer takes the register
+-- the sum's back-edge partner holds)
+pickFree : ℕ → List ℕ → List ℕ → ℕ
+pickFree k forb avoid = if leastFree (forb ++ avoid) <ᵇ k then leastFree (forb ++ avoid) else leastFree forb
+
+pick : ℕ → List ℕ → List ℕ → List ℕ → ℕ
+pick k forb avoid []       = pickFree k forb avoid
+pick k forb avoid (c ∷ cs) = if memN c forb then pick k forb avoid cs else c
+
+-- the colours that a name's uncoloured conflicts among the back edges' arguments (`ba`, D634) want: their move
+-- partners' colours (a move left on a back edge costs the loop a jump as well; elsewhere the greedy order stands)
+wantM : Col → Graph → List ℕ → ℕ → List ℕ
+wantM cs g ba m = if memN m ba then maybe′ (λ _ → []) (colours cs (ends (Graph.moves g) m)) (colOf cs m) else []
+
+wanted : Col → Graph → List ℕ → ℕ → List ℕ
+wanted cs g ba n = concatMap (wantM cs g ba) (ends (Graph.confl g) n)
 
 -- (D537: a name live across a call is not given a register's colour, `< k`; plan 0.166 step 4 (D791): one live
 -- across a SigOp not the caller-saved block's, `< sc ⊓ k`, so it takes a kept register, else a slot)
-colourAll : ℕ → ℕ → Graph → List ℕ → Col → Col
-colourAll k sc g []       cs = cs
-colourAll k sc g (n ∷ ns) cs =
+colourAll : ℕ → ℕ → Graph → List ℕ → List ℕ → Col → Col
+colourAll k sc g ba []       cs = cs
+colourAll k sc g ba (n ∷ ns) cs =
   let forb = colours cs (ends (Graph.confl g) n) ++ (if memN n (Graph.cross g) then upTo k else [])
              ++ (if memN n (Graph.xcross g) then upTo (sc ⊓ k) else [])
       pref = colours cs (ends (Graph.moves g) n)
-  in colourAll k sc g ns ((n , pick forb pref) ∷ cs)
+  in colourAll k sc g ba ns ((n , pick k forb (wanted cs g ba n) pref) ∷ cs)
 
 -- ★ D634: the names a loop's BACK EDGE passes (a jump from block `l` to a block `l′ ≤ l`), coloured
 -- first: a loop's carried value takes its parameter's location before a copy can take it, since a
@@ -336,4 +351,4 @@ allocF k sc f = allocG (backF (paramsOf (VFun.blocks f)) 0 (VFun.blocks f)) (gra
     allocC cs = (λ n → maybe′ (λ c → c) 0 (colOf cs n)) , foldr (λ p m → suc (proj₂ p) ⊔ m) 0 cs
 
     allocG : List ℕ × List ℕ → Graph → (ℕ → ℕ) × ℕ
-    allocG bk g = allocC (colourAll k sc g (backFirst bk (Graph.names g)) [])
+    allocG bk g = allocC (colourAll k sc g (proj₂ bk) (backFirst bk (Graph.names g)) [])
