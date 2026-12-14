@@ -822,6 +822,19 @@ module In (U : Univ) where
            → CIn (bfoldᴵ ds F pa p alg)
   bfold-in F mk ca = tt , tt , travB-in F _ mk (tt , ca (tt , tt , tt , tt , tt , tt))
 
+  -- (prototype, tree T1) an inlined copy is inside when the copies it still calls are
+  cpyK-in : ∀ A {Es S T} {k : Codeᴵ (A ∷ Es ∣ A ∷ S) T} → A ∈ tys U → CIn k → CIn (cpyK A k)
+  cpyK-in One          m ck = ck
+  cpyK-in Zero         m ck = tt , ck
+  cpyK-in (A ⊗t B)     m ck =
+    tt , cpyK-in A (tys-cl U m (here refl)) (tt , tt , tt , cpyK-in B (tys-cl U m (there (here refl))) (tt , tt , tt , ck))
+  cpyK-in (A ⊕t B)     m ck = cpyK-in A (tys-cl U m (here refl)) (tt , tt , ck) , cpyK-in B (tys-cl U m (there (here refl))) (tt , tt , ck)
+  cpyK-in (Bt b)       m ck = tt , ck
+  cpyK-in (μt F)       m ck = inC m , ck
+  cpyK-in (Ct l X)     m ck = inC m , ck
+  cpyK-in (Fn k g A B) m ck = inC m , ck
+  cpyK-in (Nu F)       m ck = inC m , ck
+
   -- a copy or a free of a type is inside when the copies or frees of its parts are
   copy-in : ∀ T → comps T ⊆ tys U → BIn (kc T)
   copy-in One          h = tt
@@ -834,7 +847,7 @@ module In (U : Univ) where
       -- (D513: a list's one step, inside by the switch's own evidence)
       copyμ-in : ∀ mp → copyPick F ≡ mp → CIn (copyμ F (copyPick F))
       copyμ-in (just l) eq = subst (λ z → CIn (copyμ F z)) (sym eq) (eq , tt)
-      copyμ-in nothing  eq = subst (λ z → CIn (copyμ F z)) (sym eq) (tt , inC (h (here refl)) , tt , tt , tt)
+      copyμ-in nothing  eq = subst (λ z → CIn (copyμ F z)) (sym eq) (tt , cpyK-in (LF∙ F (μt F)) (h (here refl)) (tt , tt , tt))
   copy-in (Ct l X)     h = tt , inC (h (here refl)) , tt , tt , tt
   copy-in (Fn k g A B) h = tt , tt
   copy-in (Nu F)       h = tt , tt

@@ -329,9 +329,22 @@ bfoldᴵ ds F pa p alg =
 -- the cell (`Events.Semantics.copy`, post-order)
 -- ★ D513: a μ's copy: a list's one step where the switch picks it (`Core.Syntax.copyPick`), else
 -- the node's layer copied (a call) and a fresh node built
+-- (prototype, plan 0.159 tree T1) the copy of the top view, then `k`: its layers inlined, structural
+-- on the type; a call only where the copy recurses (a μ) or goes through a cell (a closure, a ν, a tag)
+cpyK : ∀ A {Es S T} → Codeᴵ (A ∷ Es ∣ A ∷ S) T → Codeᴵ (A ∷ Es ∣ One ∷ S) T
+cpyK One          k = k
+cpyK Zero         k = stuck {sh′ = Zero ∷ _ ∣ Zero ∷ _} ⨾ k
+cpyK (A ⊗t B)     k = efst ⨾ cpyK A (epop ⨾ unit ⨾ esnd ⨾ cpyK B (epop ⨾ swap ⨾ pair ⨾ k))
+cpyK (A ⊕t B)     k = ecase (cpyK A (epop ⨾ prim ε linl ⨾ k)) (cpyK B (epop ⨾ prim ε linr ⨾ k))
+cpyK (Bt b)       k = eword ⨾ k
+cpyK (μt F)       k = call (kcopy (μt F)) ⨾ k
+cpyK (Ct l X)     k = call (kcopy (Ct l X)) ⨾ k
+cpyK (Fn k′ g A B) k = call (kcopy (Fn k′ g A B)) ⨾ k
+cpyK (Nu F)       k = call (kcopy (Nu F)) ⨾ k
+
 copyμ : ∀ F → Maybe (LoopL F) → Block (bsig (just (μt F)) One (μt F))
 copyμ F (just l) = lcopy l ⨾ end
-copyμ F nothing  = eoutq ⨾ call (kcopy (LF∙ F (μt F))) ⨾ epop ⨾ prim ε lIn ⨾ end
+copyμ F nothing  = eoutq ⨾ cpyK (LF∙ F (μt F)) (epop ⨾ prim ε lIn ⨾ end)
 
 copyᴵ : ∀ A → Block (bsig (just A) One A)
 copyᴵ One          = end
