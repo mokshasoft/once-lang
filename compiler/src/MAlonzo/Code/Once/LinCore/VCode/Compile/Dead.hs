@@ -306,4 +306,7 @@ d_deadC_392 v0 v1
                (coe v0)
                (coe
                   MAlonzo.Code.Once.LinCore.VCode.Compile.Simplify.d_reuseF_2070
-                  (coe v0) (coe v1)))))
+                  (coe v0)
+                  (coe
+                     MAlonzo.Code.Once.LinCore.VCode.Compile.Simplify.du_zfuseF_2122
+                     (coe v1))))))

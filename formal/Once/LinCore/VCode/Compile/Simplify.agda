@@ -590,6 +590,28 @@ reuseF : VFun ℕ → VFun ℕ
 reuseF f = vfun (VFun.name f) (VFun.frame f) (VFun.params f) (reuseK (VFun.entry f))
                 (map (λ b → vblock (VBlock.params b) (reuseK (VBlock.body b))) (VFun.blocks f)) (VFun.retw f)
 
+------------------------------------------------------------------------
+-- (plan 0.159 bool L1 PROTOTYPE) A FLIPPED TAG READ THROUGH: `z (nz a) = z a` (a word's truth flipped is
+-- its zero test), and a branch on a flipped tag is the branch on the tag with its targets swapped. The
+-- flip itself stays (`Dead` drops it when nothing else reads it).
+------------------------------------------------------------------------
+
+zfuseK : VCode ℕ → VCode ℕ
+zfuseK (vnz t a ⨾ (vz u t′ ⨾ c)) =
+  if t ≡ᵇ t′ then vnz t a ⨾ (vz u a ⨾ zfuseK c) else vnz t a ⨾ zfuseK (vz u t′ ⨾ c)
+zfuseK (vz u t ⨾ brt u′ l₀ a₀ l₁ a₁) =
+  if u ≡ᵇ u′ then vz u t ⨾ brt t l₁ a₁ l₀ a₀ else vz u t ⨾ brt u′ l₀ a₀ l₁ a₁
+{-# CATCHALL #-}
+zfuseK (i ⨾ c)             = i ⨾ zfuseK c
+zfuseK (jmp l as)          = jmp l as
+zfuseK (brt t l₀ a₀ l₁ a₁) = brt t l₀ a₀ l₁ a₁
+zfuseK (ret xs)            = ret xs
+zfuseK leave               = leave
+
+zfuseF : VFun ℕ → VFun ℕ
+zfuseF f = vfun (VFun.name f) (VFun.frame f) (VFun.params f) (zfuseK (VFun.entry f))
+                (map (λ b → vblock (VBlock.params b) (zfuseK (VBlock.body b))) (VFun.blocks f)) (VFun.retw f)
+
 simpF : VFun ℕ → VFun ℕ
 simpF f = simpG (litF f)
 
