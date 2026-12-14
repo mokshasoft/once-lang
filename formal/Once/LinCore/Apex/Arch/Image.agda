@@ -58,15 +58,13 @@ import Once.LinCore.ImageSyms
 import Data.Nat
 import Data.List.Relation.Unary.Any
 open import Once.CCC.Codegen.ImageExterns using (image-externs; ImageWF)
-open import Once.LinCore.Apex.ImageInterface using (ApexImage; ImageCore; apexCore)
+open import Once.LinCore.Apex.ImageInterface using (ImageCore)
 
 open ArchSim A
 open FlatMachine {FS} using (fetch; find-thunk; module FlatState)
 open FlatState using (fpc; floc; fclosure; fret; falloc)
 open Once.Adequacy.ArchCorrectness.FlatCore.RunContext o FS slot-size word-eq using (Emitted)
 
-
-module ML = Once.LinCore.Machine.Literals FS bw
 
 -- (`file-wf` at a room-checked image: the pass keeps its start first)
 wf-room : ∀ b rsv (t : AbstractTrace) (bs : List ArithBlock) (ex : List String)
@@ -88,8 +86,8 @@ fetch-∈ (x ∷ xs) (Data.Nat.suc k) e    = Data.List.Relation.Unary.Any.there 
 -- ★ the compiled program (D460–D462): the bridge's facts of `ir` over `tbl`
 -- (`Bridge.Program.Build.Bridged`; the compile pipeline's: `Bridge.Program.Linked.bridged`), and its
 -- lowering's image with everything the route reads of it (`Apex.ImageInterface.ImageCore`, any
--- image's: the slot path's `Apex.ImageInterface.apexCore`, the register path's `VCode.Apex.FileRoute.coreV`); the
--- equation to the compiler's image is the files' last step (`Apex.Arch.File`, `VCode.Apex.FileRoute`)
+-- image's: the register path's `VCode.Apex.FileRoute.coreV`); the equation to the compiler's image is the
+-- files' last step (`VCode.Apex.FileRoute`)
 module Core (tbl : List IRFun) (ir : Once.IR.IR Once.IRTy.Unit Once.IRTy.Unit)
   (bf : Once.LinCore.Bridge.Program.Build.Bridged (fs-numerics FS) (Interp.sig (FrameSemantics.fs-interp FS)) tbl ir)
   (L : ImageCore A tbl ir bf) where
@@ -147,7 +145,7 @@ module Core (tbl : List IRFun) (ir : Once.IR.IR Once.IRTy.Unit Once.IRTy.Unit)
   blocks-eq : bs ≡ Once.LinCore.Compile.ImageAndFile.blocksAt (fs-numerics FS) BF.tl BF.mpm
   blocks-eq = refl
 
-  -- ★★ THE FILE THE COMPILER WRITES (`Compile.ImageAndFile.fileAt`) runs with the program's trace
+  -- ★★ THE FILE OF THE IMAGE (`Compile.ImageAndFile.fileOfImage`) runs with the program's trace
 
   -- ★★ THE FILE IS WHAT THE ASSEMBLER DEMANDS (D466): the image's symbols are well-formed
   -- (`Apex.ImageInterface.image-wf`), so the backend's file of it is (`ArchSim.file-wf`)
@@ -155,11 +153,4 @@ module Core (tbl : List IRFun) (ir : Once.IR.IR Once.IRTy.Unit Once.IRTy.Unit)
   file-wfᴺ : Backend.AsmWF B (Backend.file B P′ (file-table (Backend.payload B) bs) (image-externs image))
   file-wfᴺ = wf-room _ _ _ bs (image-externs image) SW.image-wf
 
-  -- …the file the compiler writes (`Compile.ImageAndFile.fileAt`, its externs the image's): `Apex.Arch.File`
-
--- ★ the slot path's: the route at the lowering's `Apex.ImageInterface` (its image equation, to `imageAt`:
--- `Apex.Arch.File.NewImageF`)
-module NewImage (tbl : List IRFun) (ir : Once.IR.IR Once.IRTy.Unit Once.IRTy.Unit)
-  (bf : Once.LinCore.Bridge.Program.Build.Bridged (fs-numerics FS) (Interp.sig (FrameSemantics.fs-interp FS)) tbl ir)
-  (L : ApexImage A tbl ir bf) = Core tbl ir bf (apexCore A tbl ir bf L)
-
+  -- …the file of the image (`Compile.ImageAndFile.fileOfImage`, its externs the image's): `Apex.Arch.File`

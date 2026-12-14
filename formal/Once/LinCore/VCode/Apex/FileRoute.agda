@@ -12,7 +12,6 @@
 -- image (`Compile.ImageAndFile.fileOfImage`, either allocator mode), is the compiler's
 -- `--vcode` file (`Compile.ImageAndFile.fileAtᵛ … (imageV k)`, its externs the image's)
 -- along the image equation (`VCode.Apex.Image.file-route`, `file-route-ex`).
--- One route for both paths: the slot path's last step is `Apex.Arch.File.NewImageF`.
 --
 -- What it reads beyond the record: the image's `Owed` (`Apex.Arch.Image.Core.Owed`: its
 -- externals miss its table, as the slot path's `Top.file★` takes it).

@@ -31,7 +31,6 @@ open import Once.Arith.Machine.IR using (ArithBlock)
 open import Once.Target.Backend using (Backend; module Backend; file-table)
 open import Once.LinCore.Compile.Loader using (bw; ldConst)
 import Once.LinCore.Bridge.Program.Build
-import Once.LinCore.Lower
 import Once.LinCore.VCode.Compile.Lower
 import Once.LinCore.VCode.Compile.Emit
 import Once.LinCore.CoreOpt.Pipeline
@@ -49,14 +48,6 @@ import Data.Product
 import Once.CCC.Codegen.AllocExpand
 import Once.CCC.Codegen.AllocExpandClasses
 
--- the image of the bridge's program over the sources `tl`, main at `pm` (before its room checks), for
--- an arch with `k` general-purpose registers (D534: `Target.Arch.arch-gp`, the proof's `fs-gp`; the
--- slot lowering uses none)
-imageAt : ℕ → List CompiledSrc → ∀ {T : Type} → T <: EffUU → AbstractTrace
-imageAt k tl pm =
-  Once.LinCore.Lower.Program′.image fmt bw (Once.LinCore.Bridge.Program.Build.ETProg.defs (Once.LinCore.Bridge.Program.Build.exprTable fmt tl))
-    (Once.LinCore.Bridge.Program.Build.mainCore fmt (Once.LinCore.Bridge.Program.Build.ETProg.rs (Once.LinCore.Bridge.Program.Build.exprTable fmt tl)) pm) ldConst
-
 -- its arith blocks: its ops' own and their comparisons' (D464)
 blocksAt : List CompiledSrc → ∀ {T : Type} → T <: EffUU → List ArithBlock
 blocksAt tl pm =
@@ -64,45 +55,19 @@ blocksAt tl pm =
     (Once.LinCore.Image.Universe.univ fmt bw (Once.LinCore.Bridge.Program.Build.ETProg.defs (Once.LinCore.Bridge.Program.Build.exprTable fmt tl))
       (Once.LinCore.Bridge.Program.Build.mainCore fmt (Once.LinCore.Bridge.Program.Build.ETProg.rs (Once.LinCore.Bridge.Program.Build.exprTable fmt tl)) pm))
 
--- ★ its file, by a backend: the room-checked image, its blocks' table, the externs
--- D470: the image with its cells through the allocator's free lists (the
--- compiler's choice, `--alloc`: `AllocExpandClasses.classes`), what it emits
-imageAtˣ : ℕ → Once.CCC.Codegen.AllocExpandClasses.Alloc → List CompiledSrc → ∀ {T : Type} → T <: EffUU → AbstractTrace
-imageAtˣ k a tl pm = Once.CCC.Codegen.AllocExpand.expand (Once.CCC.Codegen.AllocExpandClasses.classes a (imageAt k tl pm)) (imageAt k tl pm)
-
--- D482: the call mode — the allocator a call, one routine per size of the image's: the expansion
--- of the OUTLINED image (`AllocExpand.outline`, its sizes `dsizes`)
-imageAtᶜ : ℕ → Once.CCC.Codegen.AllocExpandClasses.Alloc → List CompiledSrc → ∀ {T : Type} → T <: EffUU → AbstractTrace
-imageAtᶜ k a tl pm =
-  let o = Once.CCC.Codegen.AllocExpand.outline (Once.CCC.Codegen.AllocExpandClasses.dsizes (imageAt k tl pm)) (imageAt k tl pm)
-  in Once.CCC.Codegen.AllocExpand.expand (Once.CCC.Codegen.AllocExpandClasses.classes a o) o
-
--- the mode: `true` inlines the allocator (`--inline-alloc`), `false` calls it (the default)
-imageAtₘ : Bool → ℕ → Once.CCC.Codegen.AllocExpandClasses.Alloc → List CompiledSrc → ∀ {T : Type} → T <: EffUU → AbstractTrace
-imageAtₘ true  = imageAtˣ
-imageAtₘ false = imageAtᶜ
-
--- ★ D533: the same, of ANY image (the apex states its theorems over the lowering's image, and
--- `Apex.ImageInterface.image-eq` moves them to the compiler's: `fileAt` is this at `imageAt`)
+-- ★ D533: an image with its cells: inlined (`true`, `--inline-alloc`; D470: through the allocator's
+-- free lists, `--alloc`: `AllocExpandClasses.classes`) or the allocator a call, one routine per size
+-- (`false`, the default, D482: the expansion of the OUTLINED image, `AllocExpand.outline`, `dsizes`)
 ofImageₘ : Bool → Once.CCC.Codegen.AllocExpandClasses.Alloc → AbstractTrace → AbstractTrace
 ofImageₘ true  a im = Once.CCC.Codegen.AllocExpand.expand (Once.CCC.Codegen.AllocExpandClasses.classes a im) im
 ofImageₘ false a im =
   let o = Once.CCC.Codegen.AllocExpand.outline (Once.CCC.Codegen.AllocExpandClasses.dsizes im) im
   in Once.CCC.Codegen.AllocExpand.expand (Once.CCC.Codegen.AllocExpandClasses.classes a o) o
 
+-- ★ its file, by a backend: the room-checked image, its blocks' table, the externs
 -- (`rooms`: an external call's room, by the callee's name, which the room checks run at)
 fileOfImage : (CanonicalName → ℕ) → (B : Backend) → Once.CCC.Codegen.AllocExpandClasses.Alloc → Bool → AbstractTrace → List ArithBlock → List String → Backend.File B
 fileOfImage rooms B a inl im bs ex = Backend.file B (Rooms.room-checks rooms (ofImageₘ inl a im)) (file-table (Backend.payload B) bs) ex
-
-fileAt : (CanonicalName → ℕ) → (B : Backend) → Once.CCC.Codegen.AllocExpandClasses.Alloc → Bool → ℕ → List CompiledSrc → ∀ {T : Type} → T <: EffUU → List String → Backend.File B
-fileAt rooms B a inl k tl pm ex = fileOfImage rooms B a inl (imageAt k tl pm) (blocksAt tl pm) ex
-
--- ★ D489: the same file WITHOUT its room checks (`--unchecked`, plan 0.157 S1). OUTSIDE the proof: no
--- theorem is about this file, and running out of memory (stack or cells) is not detected; the
--- compiler says so when it writes one. For comparing with master and for trusted inputs, until the
--- verified bound (D488) removes the checks a bounded program does not need.
-fileAtᵘ : (B : Backend) → Once.CCC.Codegen.AllocExpandClasses.Alloc → Bool → ℕ → List CompiledSrc → ∀ {T : Type} → T <: EffUU → List String → Backend.File B
-fileAtᵘ B a inl k tl pm ex = Backend.file B (imageAtₘ inl k a tl pm) (file-table (Backend.payload B) (blocksAt tl pm)) ex
 
 -- ★ D524 (`--vcode`, plan 0.159): the image through the register lowering (`VCode.Compile.Lower`:
 -- plumbing as renaming; `VCode.Compile.Emit`: each name at its colour's location, D537), its cells
@@ -161,7 +126,7 @@ fileAtᵛ : (CanonicalName → ℕ) → (B : Backend) → Once.CCC.Codegen.Alloc
 fileAtᵛ rooms B a inl tl pm im ex = Backend.file B (Rooms.room-checks rooms (expandV inl a im)) (file-table (Backend.payload B) (blocksAt tl pm)) ex
 
 -- ★ D489 on the register lowering (`--unchecked`, plan 0.159 T5): the same file WITHOUT its room checks. OUTSIDE
--- the proof, as `fileAtᵘ` is: no theorem is about this file, and running out of memory (stack or cells) is not
+-- the proof: no theorem is about this file, and running out of memory (stack or cells) is not
 -- detected; the compiler says so when it writes one.
 fileAtᵛᵘ : (B : Backend) → Once.CCC.Codegen.AllocExpandClasses.Alloc → Bool → List CompiledSrc → ∀ {T : Type} → T <: EffUU
          → AbstractTrace → List String → Backend.File B

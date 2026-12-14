@@ -162,17 +162,16 @@ resolveImports modMap (Module userMod) =
 -- dispatch (`Once.LinCore.Compile.Driver.assemblyFlags`), so every file written
 -- is a checked setting's (`Driver.Setting`, which the resource claims cover) or
 -- `--unchecked`'s; nothing is chosen here.
--- D775: by default the register lowering (`Driver.assemblyCoreᵛ`, proved: D754); `slot` (`--slot`)
--- the slot lowering (`Driver.assemblyCore`), OUTSIDE the proof. D489: `unchecked` (`--unchecked`,
--- with `--slot`) builds the slot file without room checks (`Driver.assemblyCoreᵘ`): OUTSIDE the proof,
--- running out of memory undetected; on the default build it has no effect yet (plan 0.159 T5).
+-- The register lowering (proved: D754; the slot lowering is gone, plan 0.159 T5). D489: `unchecked`
+-- (`--unchecked`) builds the file without room checks (`Driver.assemblyᵛᵘ`): OUTSIDE the proof,
+-- running out of memory undetected.
 -- D624: `inlineAll` (`--inline`, on the register lowering) inlines every definition (D623's speed
 -- choice); without it a definition referenced once is inlined, the others stay direct calls.
 -- (plan 0.111 W3, D797: `needs`, each callee's declared stack words by its canonical name, the
 -- linked stub files' `#once stack` lines; `Extract.Root.assembly` builds `Window.needs-of` of them)
-assemblyFromModule :: Bool -> Alloc -> Bool -> Bool -> Bool -> Bool -> Arch -> [([Text], Integer)] -> Resolved -> Either Text Text
-assemblyFromModule doOpt alloc inlineAlloc unchecked slot inlineAll arch needs (Resolved mod_) =
-  eitherText (MR.d_assembly_52 runs slot unchecked inlineAll (toMAlloc alloc) inlineAlloc doOpt (toMArch arch)
+assemblyFromModule :: Bool -> Alloc -> Bool -> Bool -> Bool -> Arch -> [([Text], Integer)] -> Resolved -> Either Text Text
+assemblyFromModule doOpt alloc inlineAlloc unchecked inlineAll arch needs (Resolved mod_) =
+  eitherText (MR.d_assembly_52 runs unchecked inlineAll (toMAlloc alloc) inlineAlloc doOpt (toMArch arch)
                 (unsafeCoerce (map needEntry needs)) (unsafeCoerce mod_))
   where
     needEntry :: ([Text], Integer) -> MSigma.T_Σ_14

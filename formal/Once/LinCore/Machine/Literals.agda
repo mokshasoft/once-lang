@@ -30,7 +30,6 @@ private
 open import Once.LinCore.Core.Syntax fmt
 open import Once.LinCore.Core.FlatTypes using (Base; int; float; ⟦_⟧b; Lit)
 open import Once.LinCore.Core.Meaning fmt ans
-open import Once.LinCore.Labels fmt ans bw using (module NoLabels)
 open FlatMachine {Mach} using (FlatState; flat-exec-instr; module FlatState)
 open FlatState using (floc; fpc)
 
@@ -38,10 +37,6 @@ open FlatState using (floc; fpc)
 -- (the compiler's: `Loader`)
 ldConst : ∀ {b} → Lit b → AbstractInstr
 ldConst = Once.LinCore.Compile.Loader.ldConst
-
-ld-nl : ∀ {b} (v : Lit b) → NoLabels.mark {Mach} (ldConst v) ≡ nothing
-ld-nl {int}   z = refl
-ld-nl {float} d = refl
 
 -- a base value's word: its literal
 wordOf : ∀ {b} → ⟦ b ⟧b → StoredValue Mach

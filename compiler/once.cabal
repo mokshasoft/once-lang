@@ -90,14 +90,12 @@ library
       MAlonzo.Code.Once.LinCore.CoreOpt.LentPass
       MAlonzo.Code.Once.LinCore.CoreOpt.Pipeline
       MAlonzo.Code.Once.LinCore.Image.Universe
-      MAlonzo.Code.Once.LinCore.Layout
       MAlonzo.Code.Once.LinCore.Core.LentFold.Layer
       MAlonzo.Code.Once.LinCore.Bridge.Program.LentTypes
       MAlonzo.Code.Once.LinCore.Linearity.Linear
       MAlonzo.Code.Once.LinCore.Bridge.Expr.PathUse
       MAlonzo.Code.Once.LinCore.Bridge.Expr.Routing
       MAlonzo.Code.Once.LinCore.Linearity.CopyFree
-      MAlonzo.Code.Once.LinCore.CopyLoop
       MAlonzo.Code.Once.LinCore.Compile.Loader
       MAlonzo.Code.Once.LinCore.Lower
       MAlonzo.Code.Once.LinCore.VCode.Compile.Alloc
@@ -109,7 +107,6 @@ library
       MAlonzo.Code.Once.LinCore.VCode.Compile.FreeFunctions
       MAlonzo.Code.Once.LinCore.VCode.Compile.Lower
       MAlonzo.Code.Once.LinCore.Core.TypeEquality
-      MAlonzo.Code.Once.LinCore.MoveCode
       MAlonzo.Code.Once.LinCore.Bridge.IR.PassSyntax
       MAlonzo.Code.Once.LinCore.Core.Values
       MAlonzo.Code.Once.Surface.Map

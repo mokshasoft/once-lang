@@ -30965,3 +30965,41 @@ with a digit, so no emitted symbol changes.
   build; exit tests 224/224 ×3, seL4 ×3. Freeze vs D799: 192 of 4536 builds differ per arch, **all smaller,
   none larger**, no exit code changes (instructions −0.8% x86-64, −1.0% x86-32, −0.8% riscv64). Emitted code
   changes, for approval at the master merge; no Spec change.
+
+### D801 — Plan 0.159 T5 step 4: the slot lowering, its `--slot` flag and its proofs deleted (2026-12-14)
+- **Why.** The slot lowering has been off the checked paths since D775. `Certified.Owed` names only
+  `no-leak-vcode`/`no-copy-vcode`, so nothing waits on the slot path. Keeping it cost cones, a third of every
+  freeze (its `slot.*` settings passed no flag and built the default `--vcode` file), and edits to modules
+  that only it used. The user's condition for the merge (2026-12-09) is that the slot path is retired.
+- **What went.** An import-graph reachability check from Certified, Extract.Root and VCodeCorrect ×3 found
+  that the plan's step-1 counts (90 slot-only modules, 12 shared) were stale after D775/D782.
+  - **Whole modules (5, 1158 lines):** CopyLoop, EntriesI, ImageAll, LowAt, MoveCode.
+  - **Parts of shared modules.** Each sat at the end of its module, behind the shared helpers, so nothing
+    had to move:
+    - `formal/Once/LinCore/Lower.agda`: `contentsAddr`, `Lowering`, `Program′W`/`Program′`. 96 of its 560
+      lines are left: `cmpOf`, `opSig`, `inMem`, `flatB`, `nameOf`, `jl`, `tl`, `idx`, `lentW`. This is the
+      slot module, not `VCode/Compile/Lower.agda`.
+    - `ImageSyms.Img`, `LabelsI.Find`/`Img`, `Jumps` §2/`Free`/`Closed.C`, `LabelsC.C`, `Labels.Free` and
+      the moves' `-nl` lemmas, `Machine/Literals.ld-nl`.
+    - `Moves` §3–8, `Layout`'s frame (`peak`, `Frame`, `frameOf`, `opAt`), `Words`' `EnvW`/`StkW`/`CfgW`.
+    - The apex's `ApexImage`, `StackOK`/`StackFacts`, `apexCore`, `NewImage`, `NewImageF`.
+    - `Driver`'s and `ImageAndFile`'s slot functions (`fileOf`…`assemblyCore`, the `ᵘ` copies,
+      `imageAt`…`fileAtᵘ`).
+  - **The flag.** `assemblyFlags` takes no `sl` (two clauses), and `Extract.Root.assembly` loses its first
+    `Bool`. `Bridge.assemblyFromModule`, `CLI.hs` and `Main.hs` drop `--slot`, which now falls to the
+    unknown-flag error. `--vcode` stays an accepted no-op.
+  - **The extraction.** MAlonzo was regenerated; the Layout, CopyLoop and MoveCode `.hs` files are gone.
+  - **Tooling.** `codegen-freeze.sh` enumerates the 16 `--vcode` settings per target (was 24).
+    `runs-unproved.allow` loses the 19 slot lines; `univT` is relabelled as the `--report` printer's table.
+    `check-report.sh` and the exit-test runners lose their `--slot` cases.
+  - **Size.** About −3,900 Agda lines; −7,360 MAlonzo lines.
+- **Emitted code unchanged.** The freeze with the new compiler matches D800's, 0 differences over all
+  9,072 `--vcode` rows. 15 rows first timed out (exit 124) under machine load; rebuilt alone, they match.
+- **At the master merge.** Master's `codegen.sha256` has `slot.*` rows; master's default is the slot path.
+  Either the gate maps master's `slot.S` row to the branch's `vcode.S` row (default against default), or
+  the MISSING lines are approved as they are. This is a user decision at the merge.
+- **No Spec change**, no trusted-base change. `Implementation`'s statements are untouched; the trusted file's
+  cone is touched only through `ImageAndFile` (`linearSites` stays).
+- **Checks.** `make agda` on the edited modules; VCodeCorrect ×3 exit 0; MAlonzo regenerated, cabal build;
+  exit tests 224/224 ×3, seL4 ×3 (x86-32's seL4 image timed out once under load and passed on rerun);
+  the freeze as above.

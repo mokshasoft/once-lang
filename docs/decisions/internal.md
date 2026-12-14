@@ -65,8 +65,8 @@ decision-log entry updates the rule it changes here, in the same commit.
 ## 3. Code generation
 
 - **The build is the register lowering (`--vcode`)**, the one path the apex covers: the driver's checked settings
-  are `--vcode`'s, and the slot lowering is built only by `--slot`, outside the proof, until plan 0.159 T5
-  deletes it. (D775 ← D770, D524)
+  are `--vcode`'s, and it is the only lowering: the slot lowering, its `--slot` flag and its proofs are deleted.
+  (D801 ← D775 ← D770, D524)
 - **Arguments and results in registers**: a call whose arguments fit in the arch's allocatable registers passes
   them in `Gp 0…`, a return whose results fit returns them there, each by its own count; the moves are the checked
   parallel move, the caller's buffer the fallback. The buffer's address is passed only when the arguments or the
