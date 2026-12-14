@@ -25,6 +25,7 @@ open import Data.Product using (_×_; _,_; proj₁; proj₂)
 
 open import Once.LinCore.VCode.Syntax fmt
 import Once.LinCore.VCode.Compile.Simplify
+import Once.LinCore.VCode.Compile.ChainFree
 import Once.LinCore.VCode.Compile.Order
 open import Once.LinCore.VCode.Compile.Alloc fmt using (memN; unionN; minusN; useI; defI; livesF; lookupL; paramsOf)
 
@@ -72,4 +73,4 @@ deadF f = deadOnce (deadOnce (deadOnce f))
 
 -- the copies coalesced, then the dead definitions dropped (the pipeline's last VCode pass)
 deadC : VFun ℕ → VFun ℕ
-deadC f = Once.LinCore.VCode.Compile.Order.orderF fmt (deadF (Once.LinCore.VCode.Compile.Simplify.coalF fmt (Once.LinCore.VCode.Compile.Simplify.reuseF fmt f)))
+deadC f = Once.LinCore.VCode.Compile.Order.orderF fmt (deadF (Once.LinCore.VCode.Compile.ChainFree.chainF fmt (Once.LinCore.VCode.Compile.Simplify.coalF fmt (Once.LinCore.VCode.Compile.Simplify.reuseF fmt f))))
