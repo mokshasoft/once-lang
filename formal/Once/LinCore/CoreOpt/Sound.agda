@@ -46,7 +46,7 @@ open import Once.LinCore.Bridge.IR.PassMeaning fmt ans using (V; VEnv; ε; _▸_
 open import Once.LinCore.CoreOpt.Rewrite fmt using (gd?; blk?; KEnv; sub)
 open import Once.LinCore.CoreOpt.Lifted fmt
 open import Once.LinCore.CoreOpt.Laws fmt ans using (lg-coh; KT; SubQ; KnownS; known-sound; sub-sound)
-open import Once.LinCore.CoreOpt.KnownTag fmt using (CompV; cv-lamω; cv-case; cv-lift; cv-other; compV; ktC; kt)
+open import Once.LinCore.CoreOpt.KnownTag fmt using (CompV; cv-lamω; cv-case; cv-lift; cv-evω; cv-other; compV; ktC; kt)
 open import Once.LinCore.CoreOpt.KnownTagLaws fmt ans using (ktC-sound; kt-sound)
 open import Once.LinCore.CoreOpt.MaybeLaws fmt using (OkM)
 open import Once.LinCore.CoreOpt.Parametric fmt ans using (module RelAt)
@@ -125,6 +125,7 @@ module OptAt {Γ : Cx} {ρ ρ′ : Env Γ} (vρ : VEnv ρ ρ′) where
   optV-R _ q (cv-lamω t γ) rf rq = relamω-R t γ q (known? q) (known-sound ρ′ q) rf rq
   optV-R f q (cv-case g h) rf rq = kt-R f q (cv-case g h) rf rq
   optV-R f q (cv-lift t) rf rq   = kt-R f q (cv-lift t) rf rq
+  optV-R f q cv-evω rf rq        = kt-R f q cv-evω rf rq
   optV-R f q cv-other rf rq      = kt-R f q cv-other rf rq
 
   comp-opt : ∀ {E A B C} {f₀ : Tm Γ E B C} {g₀ : Tm Γ E A B} (f : Tm Γ E B C) (q : Tm Γ E A B)

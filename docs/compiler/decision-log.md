@@ -30848,3 +30848,62 @@ with a digit, so no emitted symbol changes.
   free. Exit tests 224/224 ×3 and seL4 ×3 pass. Freeze vs the lent step: 48 of 4536 builds differ per arch, all
   smaller (instructions −0.2%, text −0.2%/−0.3%), with no exit code changes. Emitted code changes for owned
   counter folds by a monoid, for approval at the master merge.
+
+### D799 — Plan 0.159 T4d G5: an owned call of a closure built just now runs its body (CoreOpt's β rule) (2026-12-14)
+
+- **Why.** The audit's `call` row cost 147 instructions a round over `iter`, `compose` 63. `--dump-core` shows why:
+  the bridge gives every definition's body as its lambda applied at once (`evω ∘ ((lamωᶜ b ∘ id) ⊗ id) ∘ λu⁻`), and
+  a point-free composition as a lent-environment closure applied at once (`evω ∘ ((lamω T ∘ p) ⊗ id)`). The image
+  calls definitions directly (D522: `lapp` is `call`, `lclo` no instructions), but each of these redexes built a
+  closure cell (a 5-word header, its code words, a stack-room check), entered it through a thunk
+  (`call *8(%r12)`), and freed it. That is the exponential's β redex `ev ∘ (curry b ∘ p ⊗ r)`, and D424/D623
+  already say a known callee is called directly.
+- **The rule** (`CoreOpt.KnownClosure`). At an owned call (`levω`) whose operand is a closure built just now
+  (`Kc`: `llamωᶜ b₀ γ` or `llamω t γ`) beside an argument `r`, maybe after plumbing `s`:
+  `levω ∘ ((c ∘ p) ⊗ r) ↦ bodyTm c ∘ (p ⊗ r)` and `levω ∘ (c ⊗ r) ↦ bodyTm c ∘ (lid ⊗ r)`. Here `c ∘ p` is any
+  chain `(c ∘ p₁) ∘ p₂ …` (`Cs`), whose environment is `p₁ ∘ p₂ …` (`En`, `bodyAt`); `compose`'s closure sits
+  under two composites. `bodyTm` is the call
+  as a term: `blift b₀` for the owning kind (D480), and for the borrowing kind the environment lent to the body
+  and then dropped, as the call (the closure's last use) drops it: `λu ∘ (drop ⊗ id) ∘ lend (bsnd t)`. The body
+  appears once, as it did.
+- **A body with a branch is not put in place** (`branchFree`). The image compiles a case's continuation into
+  both arms (`Image.Machine.compᴵ`'s `lcase`, `bcaseE`), so a body inlined in place of its call copies what
+  follows the call into each of its branches. Inside a closure the continuation is its return. A version
+  without the guard passed the exit tests, but the freeze found `float-cmp-order`/`float-cmp-rest` under
+  `--inline` timing out on all three arches: at six terms the code was 8400 lines (1770 before), doubling
+  with each inlined case, and the compile went exponential (eight terms: 0.18 s → 15 s). A closure whose body
+  branches is its own join point, and the rule leaves it. The branches inside a closure's, fold's or loop's
+  own body are compiled apart and do not count. A definition's own redex at its root is the tail of its body,
+  where the continuation is the return, so a root rule could take branching bodies there too (next). Join
+  points in the image itself would lift the guard (not attempted: it changes the image every proof is over).
+- **The borrowing kind at a flat environment only** (`flatL`: unit, void, base words, their products and sums).
+  Called through `levω`, a closure's environment moves into the call, so the body's own calls and copies of it
+  are its last uses. Lent to the body instead, each copy (`bev` of a closure in it, `bcopy`) is a real copy. A
+  first version took every borrowing closure: the rule stayed sound, but `fold-long-list`'s build loop (a
+  borrowing closure over an owned closure that holds the list, called through `bev`) then copied the list every
+  round. The run went quadratic (16000 elements 0.96 s; the 200000-element tests timed out on all three
+  arches). At a flat environment a copy costs nothing, so the rule never costs more than the call. Both guards
+  are cost choices inside the decision (`kc?`); the laws hold for every closure. The rule runs at a composite's head through the known-tag
+  view (`KnownTag.compV`'s `cv-evω`, `ktC`). So `Lifted.opt` applies it inside every definition's body, and a
+  definition becomes its lambda's body.
+- **The proofs, data once.** `CoreOpt.KnownClosureLaws`: each kind's meaning is a function (`fn`, `kc-bind`),
+  and its call is its `bodyTm` (`kc-call`: the grade's coherence `lg-coh`, and for the borrowing kind
+  `dropL`: a value lent to a run and then dropped leaves the run). The rule's law is the monad's laws, once
+  over both kinds (`base`); one more composite of the chain is one more step of the environment
+  (`en-after`), and `go` walks the chain. `KnownTagLaws.ktC-sound`, `Sound.optV-R` and `OpsKept` gain the case (`body-ok`,
+  `beta-ok`: the body's ops are the closure's, and the rest are the operand's). No Spec change.
+- **Measured** (x86-64, `bench/audit/run.sh loop`, `v` column, instructions per round over `iter`, before →
+  after): `call` 147 → 23, `compose` 63 → 0, `terminal` 65 → 3, `iter-caseclo` 74 → 4, `in-cata-sum`
+  115 → 57, `curry-apply` 190 → 124, `in-cata-gen` 226 → 168; `closure` stays at 136 (its closures reach
+  the call through plumbing: lever A2). `.text` is 0.2–1.7 KB smaller in every row (`iter` 3962 → 3450
+  bytes). Definitions are plain blocks that their callers `call` directly. What remains in `call` is the two
+  calls' frames and moves.
+- **Checks.** On the branch: `make agda` on the edited modules; VCodeCorrect ×3 exit 0; MAlonzo regenerated,
+  cabal build; exit tests 224/224 on x86-64, x86-32 and riscv64, and seL4 ×3. Freeze vs D798: 4296 of 4536
+  builds differ per arch, with no exit code changes. Instructions −28.4% (x86-64), −27.2% (x86-32), −30.3%
+  (riscv64); text −29.1%, −27.0%, −31.2%. 28/48/16 builds are larger: `cmp-all`, `float-cmp-order` and
+  `float-cmp-rest` under `--inline`, up to 17% (x86-32 `cmp-all` 1164 → 1359 instructions). The reason is the
+  same missing join point: a straight-line body inlined into a continuation that an earlier case already
+  copies is copied per arm, where before only the call was. A handful of other builds grow by under 1%
+  (`fold-long-nat`, `cmp-all` without `--inline`). **Emitted code changes everywhere, for approval at the
+  master merge.** No Spec change.

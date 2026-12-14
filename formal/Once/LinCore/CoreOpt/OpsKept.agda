@@ -33,7 +33,8 @@ open import Data.Unit.Base using (⊤; tt)
 open import Once.LinCore.Core.Syntax fmt
 open import Once.LinCore.CoreOpt.Rewrite fmt using (m1; blk?; gd?; wordsOnly; KEnv; kid; kω; kωᶜ; k⊗; sub; go; subBev; subFst; subSnd; onlyId)
 open import Once.LinCore.CoreOpt.Lifted fmt
-open import Once.LinCore.CoreOpt.KnownTag fmt using (Arm; al; ar; Sd; sk; ss; Pd; pd; afterA; afterSd; afterP; liftA; liftS; combA; combS; distA; fromP; DistV; dv; nv; distV; sd?; pd?; sdComp; pick; foldTm; caseK; CaseV; cv; ncv; caseV; liftCaseK; liftK; CompV; cv-lamω; cv-case; cv-lift; cv-other; compV; ktC; ktIter; kt)
+open import Once.LinCore.CoreOpt.KnownTag fmt using (Arm; al; ar; Sd; sk; ss; Pd; pd; afterA; afterSd; afterP; liftA; liftS; combA; combS; distA; fromP; DistV; dv; nv; distV; sd?; pd?; sdComp; pick; foldTm; caseK; CaseV; cv; ncv; caseV; liftCaseK; liftK; CompV; cv-lamω; cv-case; cv-lift; cv-evω; cv-other; compV; ktC; ktIter; kt)
+open import Once.LinCore.CoreOpt.KnownClosure fmt using (Kc; kc-c; kc-l; bodyTm; Cs; cs-0; cs-∘; En; en-id; en-tm; enTm; enAfter; bodyAt; Bq; bq-c; bq-s; bq?; betaTm; evK)
 open import Once.LinCore.CoreOpt.MaybeLaws fmt using (OkM; okTriv; m1-ok; m2-ok; bind-ok)
 open import Once.LinCore.Image.Universe fmt bw using (ps; tmGot; defsGot; module Program; module Univ)
 
@@ -437,9 +438,34 @@ module _ {Γ} (ds : Defs Γ) {Z : List Sig} where
     liftK-ok _ q (cv f g) ht hq = liftCaseK-ok f g q (sd? q) (sd-ok q hq) (l⊆ ht) (r⊆ {xs = P ds f} ht) hq
     liftK-ok t q ncv ht hq      = ⊆++ ht hq
 
+  private
+    -- (G5, D799) the β rule keeps the closure body's ops and the operand's others
+    body-ok : ∀ {E X g A B} {c : Tm Γ E X (Fn many g A B)} (k : Kc c) → P ds c ⊆ Z → P ds (bodyTm k) ⊆ Z
+    body-ok (kc-c b₀ γ) h = l⊆ {xs = P ds b₀} h
+    body-ok (kc-l t γ) h  = ⊆++ {xs = []} ⊆[] (⊆++ {xs = [] ++ []} (⊆++ {xs = []} ⊆[] ⊆[]) (l⊆ {xs = P ds t} h))
+
+    enAfter-ok : ∀ {E S₀ S S′} (p : Tm Γ E S S′) (en : En {Γ} {E} S₀ S) → P ds p ⊆ Z → P ds (enTm en) ⊆ Z → P ds (enTm (enAfter p en)) ⊆ Z
+    enAfter-ok p en-id hp he     = hp
+    enAfter-ok p (en-tm t) hp he = ⊆++ {xs = P ds p} hp he
+
+    bodyAt-ok : ∀ {E S₀ S S₂ g A B} {f : Tm Γ E S (Fn many g A B)} (cs : Cs f) (en : En {Γ} {E} S₀ S) (r : Tm Γ E S₂ A)
+              → P ds f ⊆ Z → P ds (enTm en) ⊆ Z → P ds r ⊆ Z → P ds (bodyAt cs en r) ⊆ Z
+    bodyAt-ok (cs-0 k) en r hf he hr = ⊆++ {xs = P ds (bodyTm k)} (body-ok k hf) (⊆++ {xs = P ds (enTm en)} he hr)
+    bodyAt-ok (cs-∘ {f = f} cs p) en r hf he hr =
+      bodyAt-ok cs (enAfter p en) r (l⊆ {xs = P ds f} hf) (enAfter-ok p en (r⊆ {xs = P ds f} hf) he) hr
+
+    beta-ok : ∀ {E S g A B} {q : Tm Γ E S (Fn many g A B ⊗t A)} (b : Bq q) → P ds q ⊆ Z → P ds (betaTm b) ⊆ Z
+    beta-ok (bq-c {f = f} cs r) h = bodyAt-ok cs en-id r (l⊆ {xs = P ds f} h) ⊆[] (r⊆ {xs = P ds f} h)
+    beta-ok (bq-s {q = q} b s) h = ⊆++ {xs = P ds (betaTm b)} (beta-ok b (l⊆ {xs = P ds q} h)) (r⊆ {xs = P ds q} h)
+
+    evK-ok : ∀ {E S g A B} (q : Tm Γ E S (Fn many g A B ⊗t A)) m → P ds q ⊆ Z → P ds (evK q m) ⊆ Z
+    evK-ok q (just b) h = beta-ok b h
+    evK-ok q nothing h  = ⊆++ {xs = []} ⊆[] h
+
   ktC-ok : ∀ {E A B C} (f : Tm Γ E B C) (q : Tm Γ E A B) (v : CompV f) → P ds f ⊆ Z → P ds q ⊆ Z → P ds (ktC f q v) ⊆ Z
   ktC-ok _ q (cv-case f g) hf hq = caseK-ok f g q (sd? q) (sd-ok q hq) (l⊆ hf) (r⊆ {xs = P ds f} hf) hq
   ktC-ok _ q (cv-lift t) hf hq   = liftK-ok t q (caseV t) hf hq
+  ktC-ok _ q cv-evω hf hq        = evK-ok q (bq? q) hq
   ktC-ok f q (cv-lamω t γ) hf hq = ⊆++ hf hq
   ktC-ok f q cv-other hf hq      = ⊆++ hf hq
 
@@ -522,6 +548,7 @@ module _ {Γ} (ds : Defs Γ) {Z : List Sig} where
   optV-ok f q (cv-case g h) hf hq = ktC-ok ds f q (cv-case g h) hf hq
   optV-ok f q (cv-lift t) hf hq   = ktC-ok ds f q (cv-lift t) hf hq
   optV-ok f q cv-other hf hq      = ktC-ok ds f q cv-other hf hq
+  optV-ok f q cv-evω hf hq        = ktC-ok ds f q cv-evω hf hq
 
   comp-ok : ∀ {E A B C} (f : Tm Γ E B C) (q : Tm Γ E A B) → P ds f ⊆ Z → P ds q ⊆ Z → P ds (optComp f q) ⊆ Z
   comp-ok f q hf hq = optV-ok f q (compV f) hf hq
