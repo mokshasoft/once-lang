@@ -92,6 +92,8 @@ record NatAlg {Γ E} (ds : Defs Γ) (alg : Tm Γ E (LF∙ NAT (Bt int)) (Bt int)
 data MonoidInv {Γ E} (ds : Defs Γ) : ∀ F {A} → Tm Γ E (LF∙ F A) A → MonoidFold → Set where
   monoid-inv : ∀ {b alg c g s hf} → MonoidAlg ds {b} alg c g s hf → MonoidInv ds (LIST b) {Bt int} alg (mfold c g s hf)
   monoid-case : ∀ {alg c z} → CaseAlg ds alg c z → MonoidInv ds BLIST {BOOL} alg (mcase c z)
+  -- (D798) a counter's op form
+  monoid-nat : ∀ {alg c k s hf} → NatAlg ds alg c k s hf → MonoidInv ds NAT {Bt int} alg (mfold c (g-lit k) s hf)
 
 -- ★ (D798) what the counter's reading says: the op form's algebra over a counter
 data NatInv {Γ E} (ds : Defs Γ) : ∀ F {A} → Tm Γ E (LF∙ F A) A → MonoidFold → Set where
@@ -525,6 +527,10 @@ monoidFold-inv ds F alg q = go (opFold? ds F alg) refl q
     goC (just (c , z)) e refl = case caseFold-inv ds F alg e of λ where
       (case-inv ca) → monoid-case ca
     goC nothing        e ()
-    go : ∀ mo {m} → opFold? ds F alg ≡ mo → (mo <∣> caseM (caseFold? ds F alg)) ≡ just m → MonoidInv ds F alg m
+    goN : ∀ mn {m} → natFold? ds F alg ≡ mn → (mn <∣> caseM (caseFold? ds F alg)) ≡ just m → MonoidInv ds F alg m
+    goN (just m′) e refl = case natFold-inv ds F alg e of λ where
+      (nat-inv na) → monoid-nat na
+    goN nothing   e q′   = goC (caseFold? ds F alg) refl q′
+    go : ∀ mo {m} → opFold? ds F alg ≡ mo → (mo <∣> (natFold? ds F alg <∣> caseM (caseFold? ds F alg))) ≡ just m → MonoidInv ds F alg m
     go (just m′) e refl = opFold-inv ds F alg e
-    go nothing   e q′   = goC (caseFold? ds F alg) refl q′
+    go nothing   e q′   = goN (natFold? ds F alg) refl q′

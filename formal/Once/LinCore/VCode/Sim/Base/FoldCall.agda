@@ -39,7 +39,7 @@ open import Once.LinCore.CoreOpt.Recognise.Monoid fmt using (monoidFold?; mfold;
 open import Once.LinCore.Image.Machine fmt bw using (Codeᴵ; _⨾_; call; kfold; kbfold; bsig; Key; BSig; _⊳_)
 open import Once.SourcePath using (SrcPath)
 open BSig using (top; dom; cod)
-open import Once.LinCore.VCode.Sim.Base.WhichCall fmt ans bw using (SumKey; NotSum; sk; ck; lk; lo; ln; sum?)
+open import Once.LinCore.VCode.Sim.Base.WhichCall fmt ans bw using (SumKey; NotSum; sk; ck; sn; lk; lo; ln; sum?)
 open import Once.LinCore.CoreOpt.Recognise.Verdict fmt using (lentRead)
 open import Once.LinCore.Image.Run fmt ans bw using (Ret; StepI)
 open import Once.LinCore.Image.Simulation fmt ans bw using (loops)
@@ -86,7 +86,7 @@ module SM {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   open Once.LinCore.VCode.Sim.Base.Relation.BR fmt ans bw {FS} ds f ldConst fr wordOf using (BaseR; base; module L)
   open L Pv using (Land; land)
   open Once.LinCore.VCode.Sim.Step.FoldCall.SS fmt ans bw {FS} ds f ldConst fr wordOf Pv fP using (MonoidArch)
-  open Once.LinCore.VCode.Arm.Monoid.Step.ST fmt ans bw {FS} ds f ldConst fr wordOf Pv fP using (module SumStep; sum-step)
+  open Once.LinCore.VCode.Arm.Monoid.Step.ST fmt ans bw {FS} ds f ldConst fr wordOf Pv fP using (module SumStep; sum-step; nat-step)
   open Once.LinCore.VCode.Arm.Monoid.StepCase.STC fmt ans bw {FS} ds f ldConst fr wordOf Pv fP using (module CaseStep; case-step)
   open Once.LinCore.VCode.Arm.Monoid.StepLentCase.STL fmt ans bw {FS} ds f ldConst fr wordOf Pv fP fL using (lent-step)
   open Once.LinCore.VCode.Arm.Monoid.StepLentOp.STO fmt ans bw {FS} ds f ldConst fr wordOf Pv fP fL using (lent-op-step; lent-nat-step)
@@ -103,6 +103,24 @@ module SM {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
              → Land st σ k₀
     land-sum {σ = σ} {k₀ = k₀} {t = t} sf st inv C (base V (_ , hfk) inj hfr fok) =
       case sum-step A V (InvI.i-h inv) (inj (InvI.i-h inv)) sf C (hf-nh hfk) st of λ where
+        S → land (SumStep.N S) (loops (SumStep.rest S) + 0) (SumStep.rest S) (SumStep.nio S)
+                 (base (SumStep.base S) hfk (SumStep.inj′ S) hfr (frame-keep {σ = σ} {τ = Machine.stepsS {FS} {ℕ} Data.Nat._≟_ ldConst fr Pv (SumStep.N S) σ} (SumStep.keep S) fok)) refl
+                 (trans (SumStep.log S) (sym (trans (cong (λ z → LocState.ev-log (locOf {FS} ldConst fr σ) ++ map ioEvent z) (SumStep.iot S)) (++-identityʳ _))))
+                 (subst (λ z → z + 0 ≤ _) (sym (SumStep.zl S)) z≤n)
+                 (SumStep.tr S)
+
+    -- (D798) a counter's: the forward loop, its successor cells freed
+    land-snat : ∀ {Γ′} {ds′ : Defs Γ′} {E Es S U′} {pa : SrcPath} {alg : Tm Γ′ E (LF∙ NAT (Bt int)) (Bt int)}
+                  {k : Codeᴵ (E ∷ Es ∣ Bt int ∷ S) U′} {r : Ret U′ T₀}
+                  {es : Slots (E ∷ Es)} {v : MV (μt NAT)} {os : Stk S} {n σ h k₀} {c g s hf}
+                  {sh′ U″} {c′ : Codeᴵ sh′ U″} {r′ : Ret U″ T₀} {m′ n′ t}
+              → monoidFold? ds′ NAT alg ≡ just (mfold c g s hf)
+              → (st : StepI (call (kfold {at = pa} ds′ NAT alg) ⨾ k) r (es ∥ v ∷ˢ os) n t c′ r′ m′ n′)
+              → InvI (es ∥ v ∷ˢ os) r n h → CIn (call (kfold {at = pa} ds′ NAT alg) ⨾ k)
+              → BaseR (call (kfold {at = pa} ds′ NAT alg) ⨾ k) r (es ∥ v ∷ˢ os) n σ k₀
+              → Land st σ k₀
+    land-snat {σ = σ} {k₀ = k₀} {t = t} sf st inv C (base V (_ , hfk) inj hfr fok) =
+      case nat-step A V (InvI.i-h inv) (inj (InvI.i-h inv)) sf C (hf-nh hfk) st of λ where
         S → land (SumStep.N S) (loops (SumStep.rest S) + 0) (SumStep.rest S) (SumStep.nio S)
                  (base (SumStep.base S) hfk (SumStep.inj′ S) hfr (frame-keep {σ = σ} {τ = Machine.stepsS {FS} {ℕ} Data.Nat._≟_ ldConst fr Pv (SumStep.N S) σ} (SumStep.keep S) fok)) refl
                  (trans (SumStep.log S) (sym (trans (cong (λ z → LocState.ev-log (locOf {FS} ldConst fr σ) ++ map ioEvent z) (SumStep.iot S)) (++-identityʳ _))))
@@ -193,6 +211,7 @@ module SM {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
                → Land (StepI.i-call {κ = κ} {k = k} {r = r} {es = es} {a = a} {os = os} {n = n}) σ k₀
       call-dec (inj₁ (sk q)) owe inv C b = land-sum q StepI.i-call inv C b
       call-dec (inj₁ (ck q)) owe inv C b = land-case q StepI.i-call inv C b
+      call-dec (inj₁ (sn q)) owe inv C b = land-snat q StepI.i-call inv C b
       call-dec (inj₁ (lk q)) owe inv C b = land-lent q StepI.i-call inv C b
       call-dec (inj₁ (lo q)) owe inv C b = land-lop q StepI.i-call inv C b
       call-dec (inj₁ (ln q)) owe inv C b = land-lnat q StepI.i-call inv C b

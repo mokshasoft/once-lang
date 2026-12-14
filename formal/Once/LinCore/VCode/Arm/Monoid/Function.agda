@@ -295,7 +295,7 @@ module C {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ
 
       -- ★★ THE ARM'S FUNCTION: entry to `ret`, the answer the op folded over the heads' operands, then the constant
       fnRun : ∀ hs is (e : Env) m {xw} → e x ≡ just xw → All IntW (map gen hs)
-            → LSeg (LocState.heapMem (Mem.loc m)) xw hs is → Cells wC (Mem.alloc m) is
+            → LSegG g (LocState.heapMem (Mem.loc m)) xw hs is → Cells wC (Mem.alloc m) is
             → LocState.halted (Mem.loc m) ≡ false → AllocState.frame-slots (Mem.alloc m) ≡ fsF
             → Σ ℕ λ N → Σ Env λ e′ → Σ Mem λ m′ → stepsS P N (vstate frm bl entryC e m st) ≡ vstate frm bl (ret (nilRes c ∷ [])) e′ m′ st
                 × e′ (nilRes c) ≡ just (nilAns c (accOf z0 (map gen hs))) × Freed m m′ is
@@ -318,7 +318,7 @@ module C {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ
                   (nilTr (isU c) c e₂ m₂ nim a₂e ia₂ hF al₂))))
         where
           open Ent e m ex hm
-          sg′ = lseg-stable (Kept.k-heap K₁) hs is sg
+          sg′ = lsegG-stable g (Kept.k-heap K₁) hs is sg
           C′ = cells-eq (Kept.k-al K₁) C
           al′ = trans (cong AllocState.frame-slots (Kept.k-al K₁)) al
           TN = toNil hs is eH m₁ {xw} {z0} ez ex′ (ilit u) ihs gi sg′ C′ h₁ al′
@@ -410,7 +410,7 @@ module C {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ
     callRun : ∀ frm₀ bl₀ cK st₀ (e₀ : Env) m₀ as r ws hs is {xw}
             → in-memory? (Sig.sB s) ≡ false
             → gets e₀ as ≡ just ws → sets ∅ (VFun.params F) ws wE ≡ just xw
-            → All IntW (map gen hs) → LSeg (LocState.heapMem (Mem.loc m₀)) xw hs is → Cells wC (Mem.alloc m₀) is
+            → All IntW (map gen hs) → LSegG g (LocState.heapMem (Mem.loc m₀)) xw hs is → Cells wC (Mem.alloc m₀) is
             → LocState.halted (Mem.loc m₀) ≡ false
             → Σ ℕ λ N → Σ Mem λ m′ → stepsS P N (vstate frm₀ bl₀ (vcall f as (r ∷ []) ⨾ cK) e₀ m₀ st₀)
                 ≡ vstate frm₀ bl₀ cK (set e₀ r (Answer (map gen hs))) m′ st₀

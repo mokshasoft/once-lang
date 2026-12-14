@@ -120,7 +120,7 @@ module LOK {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   open Once.LinCore.VCode.Sim.FreeKeepsReturnStack.K fmt ans bw {FS} ds f ldConst fr wordOf using (offE[]; offS[]; offR[])
   open Once.LinCore.VCode.Sim.Words.VRelW fmt ans bw {FS} U wordOf using (VV; vpair; place; vbase)
   open Once.LinCore.VCode.Trace.Residue.VR fmt {FS} ldConst fr Pv using (Tr)
-  open SS {FS} ds f ldConst fr wordOf Pv fP using (MonoidArch; module MonoidArch; IntW; rint; heads-int; heads-lit; gen-int; gen-lit)
+  open SS {FS} ds f ldConst fr wordOf Pv fP using (MonoidArch; module MonoidArch; IntW; rint; heads-int; heads-lit; srcs-int; srcs-lit)
   open LK {FS} ds f ldConst fr wordOf Pv fL using (first-param)
 
   -- ★ a lent pair's words: the list's word first, heading the segment of its heads
@@ -144,14 +144,6 @@ module LOK {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   module _ (A : MonoidArch) where
     open MonoidArch A
 
-    -- the operand words of elements' words: `Int` words, the elements' operands
-    srcs-int : ∀ {g b} → GenAt g b → ∀ (xs : List ⟦ b ⟧b) → All IntW (map (genW g (litOf litW g)) (map (wordOf {b}) xs))
-    srcs-int G []       = []
-    srcs-int G (h ∷ xs) = gen-int A G h ∷ srcs-int G xs
-
-    srcs-lit : ∀ {g b} (G : GenAt g b) (xs : List ⟦ b ⟧b) → map (genW g (litOf litW g)) (map (wordOf {b}) xs) ≡ map lit (map (genV G) xs)
-    srcs-lit G []       = refl
-    srcs-lit G (h ∷ xs) = cong₂ _∷_ (gen-lit A G h) (srcs-lit G xs)
 
     -- ★ (D798) WHAT THE CALL READS of the lent pair's words `ws`: the first word heading a segment of operand
     -- sources `hs` through the cells `is` as the operand reads it, the operands `Int` words, and the image
@@ -275,4 +267,4 @@ module LOK {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
         ch : ∀ {θ rd al ws} → VV (θ , rd , al) (see es) ws → Chain rd ws (g-lit kl) (at-lit {kl} {int}) (nels kl (natL (see es)))
         ch {θ} vv = let (xw , wb , e , ls) = vv-natL {k = kl} vv in record
           { xw = xw ; wb = wb ; hs = map (wordOf {int}) (nels kl (natL (see es))) ; is = map (place θ) (nids (natL (see es))) ; split = e
-          ; seg = ls ; ints = srcs-int at-lit (nels kl (natL (see es))) ; lits = srcs-lit at-lit (nels kl (natL (see es))) }
+          ; seg = ls ; ints = srcs-int A at-lit (nels kl (natL (see es))) ; lits = srcs-lit A at-lit (nels kl (natL (see es))) }

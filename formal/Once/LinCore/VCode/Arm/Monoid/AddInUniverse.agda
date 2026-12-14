@@ -323,6 +323,12 @@ module S (U : Univ) (kin : ∀ {κ} → κ ∈ allK U → In.BIn U κ) where
          → ∀ {s a} → normal ds alg (envOf E) (sv-inr (sv-pair (sv-var 0) (sv-var 1))) ≡ just (sv-op s a) → s ∈ ops
   sum-op ds {pa = pa} alg ev q = nf-op ds alg (proj₂ (alg-in ds {pa = pa} alg ev)) q
 
+  -- ★★ (D798) the owned counter's: its block holds its algebra's code, its cons layer's normal form
+  -- (`MonoidInversion.NatAlg.consS`) the universe's op
+  nat-op : ∀ {Γ} (ds : Defs Γ) {E} {pa : SrcPath} (alg : Tm Γ E (LF∙ NAT (Bt int)) (Bt int)) → CIn (blockᴵ (kfold {at = pa} ds NAT alg))
+         → ∀ {s a} → normal ds alg (envOf E) (sv-inr (sv-var 1)) ≡ just (sv-op s a) → s ∈ ops
+  nat-op ds alg (_ , _ , _ , _ , _ , _ , _ , c) q = nf-opAt ds alg c (ok-inr ok-var) q
+
   -- ★★ (T3b S6b) the lent fold's: its block holds its algebra's code (the nil side's, `Image.Machine.bfoldᴵ`)
   lent-sum-op : ∀ {Γ} (ds : Defs Γ) {E b} {pa : SrcPath} {p : lentOn ≡ true}
                 (alg : Tm Γ (LF∙ (LIST b) (μt (LIST b)) ⊗t E) (LF∙ (LIST b) (Bt int)) (Bt int))

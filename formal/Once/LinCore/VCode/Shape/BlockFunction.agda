@@ -49,7 +49,7 @@ open import Once.LinCore.CoreOpt.Rewrite fmt using (isAdd)
 open import Once.LinCore.CoreOpt.Recognise.Entry using (Gen; g-head; g-lit)
 open import Once.LinCore.CoreOpt.Recognise.Monoid fmt using (monoidFold?; mfold; mcase)
 open import Once.LinCore.VCode.Check.Soundness fmt using (retF)
-open import Once.LinCore.CoreOpt.Recognise.MonoidInversion fmt using (monoidFold-inv; MonoidInv; monoid-inv; monoid-case; module MonoidAlg; module NatAlg)
+open import Once.LinCore.CoreOpt.Recognise.MonoidInversion fmt using (monoidFold-inv; MonoidInv; monoid-inv; monoid-case; monoid-nat; module MonoidAlg; module NatAlg)
 open import Once.LinCore.CoreOpt.Recognise.Verdict fmt using (lentRead)
 open import Once.LinCore.CoreOpt.Recognise.LentInversion fmt using (LentInv; lent-case; lent-op; lent-nat; lentRead-inv)
 import Once.LinCore.VCode.Check.FromShape
@@ -151,9 +151,9 @@ module BFv (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , 
 
   -- (`monoidFold?` read a list of words into an `Int`: the schema's widths are the key's; over the
   -- cell's width a variable, so each user's spelling of it is substituted, never compared)
-  sum-callee : ∀ {Γ′} (ds′ : Defs Γ′) F {E A} (alg : Tm Γ′ E (LF∙ F A) A) j wC c g s hf → MonoidInv ds′ F alg (mfold c g s hf)
-             → CalleeF (bsig (just E) (μt F) A) (monoidFoldFun j (wsz E) wC (mfold c g s hf))
-  sum-callee ds′ F {E} alg j wC c g s hf (monoid-inv sa) =
+  -- (the callee shape depends on the block function alone)
+  sum-callee′ : ∀ {F} E j wC c g s hf → CalleeF (bsig (just E) (μt F) (Bt int)) (monoidFoldFun j (wsz E) wC (mfold c g s hf))
+  sum-callee′ E j wC c g s hf =
     trans (Data.List.Properties.length-++ (Data.List.upTo (wsz E))) (cong (_+ 1) (Data.List.Properties.length-upTo (wsz E)))
     , ret1 c g hf
     where
@@ -164,6 +164,11 @@ module BFv (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , 
       ret1 (+_ (suc n)) (g-lit _) hf = refl
       ret1 -[1+ n ]     g-head    hf = refl
       ret1 -[1+ n ]     (g-lit _) hf = refl
+
+  sum-callee : ∀ {Γ′} (ds′ : Defs Γ′) F {E A} (alg : Tm Γ′ E (LF∙ F A) A) j wC c g s hf → MonoidInv ds′ F alg (mfold c g s hf)
+             → CalleeF (bsig (just E) (μt F) A) (monoidFoldFun j (wsz E) wC (mfold c g s hf))
+  sum-callee ds′ F {E} alg j wC c g s hf (monoid-inv _) = sum-callee′ {F} E j wC c g s hf
+  sum-callee ds′ F {E} alg j wC c g s hf (monoid-nat _) = sum-callee′ {F} E j wC c g s hf
 
   -- (S6a) the case form's: a list of `Unit + Unit` into `Unit + Unit`, one word
   case-callee : ∀ {Γ′} (ds′ : Defs Γ′) F {E A} (alg : Tm Γ′ E (LF∙ F A) A) j wC c z → MonoidInv ds′ F alg (mcase c z)
@@ -257,6 +262,7 @@ module BFv (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , 
         module At = SS.At j (wsz E) wC s
         addS : ∀ {F′ A′} {alg′ : Tm Γ′ E (LF∙ F′ A′) A′} → MonoidInv ds′ F′ alg′ (mfold c g s hf) → isAdd s ≡ true
         addS (monoid-inv sa) = MonoidAlg.addS sa
+        addS (monoid-nat na) = NatAlg.addS na
 
     -- (S6a) the case form's, whole
     case-shape : ∀ j wE wC c z → ShR (monoidFoldFun j wE wC (mcase c z))

@@ -30825,3 +30825,26 @@ with a digit, so no emitted symbol changes.
   5. **The dispatch.** `SumKey` gains `ln`, `FoldCall` gains `land-lnat`, and `Owed.Function`, `Refers`
      (`AddInUniverse.lent-nat-op` over `nf-opAt`: the op lemma at any input) and `BlockFunction` gain the counter's
      case. The callee's shape is the list's `VFun` (`lop-callee′`).
+- **The owned counter (second step, same entry).** `monoidFold?` reads a counter as well:
+  `opFold? <∣> (natFold? <∣> caseM caseFold?)`, and `MonoidInv` gains `monoid-nat`. The block is the list arm's
+  `monoidFoldFun` with `g-lit k` and the counter's cell width. The loop never loads a head, and the chain free
+  releases the successor cells. The proofs are the list's, stated over what differs:
+  1. `ImageRun.FOut` and `ImagePath.FoldPath` at any layer over `FoldR`'s elements (`foldNatRun`, `pathOf`,
+     `foldNatPath`).
+  2. **The cells once** (`Segment.cells-at`): any value whose nodes `is` are live blocks of one width, each
+     occurring (`occ`) at most as often as the value holds it, gives `Cells`. Each shape owes `occ-le` and its
+     liveness: the list (`cells-of`), the counter (`ncells-of`), and the case form's list (`SegmentB.cells-of`,
+     its own copy of the argument gone).
+  3. **The call** (`Sim.Step.FoldCall.own-call`) is over `OChain`: the segment, the operands, the nodes counted
+     (`off-top`), and their cells. Its instances are `sum-call` and `nat-call`. `srcs-int`/`srcs-lit` moved here
+     from `LentOpCall`, so the lent and owned calls share them.
+  4. **The step** (`Arm.Monoid.Step.own-step`) has the instances `sum-step` and `nat-step`.
+  5. **The owned loop over `LSegG`** (`Loop.loop`/`freeRun`/`endRun`/`lseg-lnk`, `Body.toNil`, `Function.fnRun`/
+     `callRun`). `Drain` and `sum-call` weaken a list's `LSeg` by `lseg-g`.
+  6. **The dispatch.** `SumKey.sn`, `FoldCall.land-snat`, `Owed.Function`, `BlockFunction` (`sum-callee′`) and
+     `Refers` (`AddInUniverse.nat-op`).
+  Measured (x86-64, `layer5-cata-nat`): reported `owned forward-monoid(+, g=const 1)`. The loop is
+  `addq; movq; movq 0(%rbx); testq; jne`, the owned list arm's loop without the head load, and then one chain
+  free. Exit tests 224/224 ×3 and seL4 ×3 pass. Freeze vs the lent step: 48 of 4536 builds differ per arch, all
+  smaller (instructions −0.2%, text −0.2%/−0.3%), with no exit code changes. Emitted code changes for owned
+  counter folds by a monoid, for approval at the master merge.

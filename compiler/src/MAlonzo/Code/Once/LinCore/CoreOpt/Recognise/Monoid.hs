@@ -855,10 +855,15 @@ d_monoidFold'63'_1156 v0 v1 v2 v3 v4 v5 v6
          d_opFold'63'_974 (coe v0) (coe v1) (coe v2) (coe v3) (coe v4)
          (coe v5) (coe v6))
       (coe
-         du_caseM_1086
+         MAlonzo.Code.Data.Maybe.Base.du__'60''8739''62'__80
          (coe
-            d_caseFold'63'_1076 (coe v0) (coe v1) (coe v2) (coe v3) (coe v4)
-            (coe v5) (coe v6)))
+            d_natFold'63'_1136 (coe v0) (coe v1) (coe v2) (coe v3) (coe v4)
+            (coe v5) (coe v6))
+         (coe
+            du_caseM_1086
+            (coe
+               d_caseFold'63'_1076 (coe v0) (coe v1) (coe v2) (coe v3) (coe v4)
+               (coe v5) (coe v6))))
 -- Once.LinCore.CoreOpt.Recognise.Monoid.Reason
 d_Reason_1164 a0 = ()
 data T_Reason_1164

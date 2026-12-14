@@ -230,10 +230,10 @@ litOnly (s , g-lit k , h) = whenB (isAdd s) (just (s , g-lit k , h))
 natFold? : ∀ {Γ E A} (ds : Defs Γ) (F : LF) → Tm Γ E (LF∙ F A) A → Maybe MonoidFold
 natFold? {A = A} ds F alg = whenB (isNat F ∧ isInt A) (m2 mk (constOf (nilNF ds F alg)) (consOf (natNF ds F alg) >>= litOnly))
 
--- ★ the recogniser: the op form (a list of words), else the case form (a list of `Unit + Unit`). (D798: a
--- counter's fold is read by `natFold?`, lent through `Recognise.Verdict.lentRead`; owned next.)
+-- ★ the recogniser: the op form (a list of words), else (D798) a counter's op form, else the case form
+-- (a list of `Unit + Unit`)
 monoidFold? : ∀ {Γ E A} (ds : Defs Γ) (F : LF) → Tm Γ E (LF∙ F A) A → Maybe MonoidFold
-monoidFold? ds F alg = opFold? ds F alg <∣> caseM (caseFold? ds F alg)
+monoidFold? ds F alg = opFold? ds F alg <∣> (natFold? ds F alg <∣> caseM (caseFold? ds F alg))
 
 ------------------------------------------------------------------------
 -- 3. Why a fold is not read (design §4.3)

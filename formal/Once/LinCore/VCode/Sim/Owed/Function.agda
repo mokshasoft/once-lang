@@ -44,8 +44,8 @@ open import Once.LinCore.Lower fmt bw using (nameOf; idx)
 open import Once.LinCore.VCode.Syntax fmt using (VFun; module Machine)
 open import Once.LinCore.VCode.Compile.Lower fmt bw using (module Lowering; module ProgramV; cellW; muLay)
 open import Once.LinCore.Core.Values fmt bw using (wsz)
-open import Once.LinCore.CoreOpt.Recognise.MonoidInversion fmt using (MonoidInv; monoid-inv; monoid-case; monoidFold-inv)
-open import Once.LinCore.VCode.Sim.Base.WhichCall fmt ans bw using (SumKey; NotSum; sk; ck; lk; lo; ln)
+open import Once.LinCore.CoreOpt.Recognise.MonoidInversion fmt using (MonoidInv; monoid-inv; monoid-case; monoid-nat; monoidFold-inv)
+open import Once.LinCore.VCode.Sim.Base.WhichCall fmt ans bw using (SumKey; NotSum; sk; ck; sn; lk; lo; ln)
 open import Once.LinCore.CoreOpt.Recognise.Verdict fmt using (lentRead)
 open import Once.LinCore.CoreOpt.Recognise.LentInversion fmt using (LentInv; lent-case; lent-op; lent-nat; lentRead-inv)
 open import Once.LinCore.LabelsI fmt ans bw using (nameOf-inj)
@@ -77,6 +77,7 @@ module F {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
     sumKey : ∀ {Γ′} (ds′ : Defs Γ′) F {E A} {pa : SrcPath} (alg : Tm Γ′ E (LF∙ F A) A) {c g s hf}
            → monoidFold? ds′ F alg ≡ just (mfold c g s hf) → MonoidInv ds′ F alg (mfold c g s hf) → SumKey (kfold {at = pa} ds′ F alg)
     sumKey ds′ F alg q (monoid-inv _) = sk q
+    sumKey ds′ F alg q (monoid-nat _) = sn q
 
     -- (S6a) a fold read as the case form is one too
     caseKey : ∀ {Γ′} (ds′ : Defs Γ′) F {E A} {pa : SrcPath} (alg : Tm Γ′ E (LF∙ F A) A) {c z}

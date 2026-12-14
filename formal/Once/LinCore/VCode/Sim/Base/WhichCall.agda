@@ -39,7 +39,7 @@ open import Once.LinCore.CoreOpt.Recognise.Monoid fmt using (MonoidFold; mfold; 
 open import Once.LinCore.Image.Machine fmt bw using (Key; BSig; kbody1; kbodyω; kfold; kbfold; kobs; kcopy; kfree; ktr1; ktrω; ktro; ktrc; ktrf)
 open import Once.SourcePath using (SrcPath)
 open import Once.LinCore.CoreOpt.Recognise.Entry using (Gen)
-open import Once.LinCore.CoreOpt.Recognise.MonoidInversion fmt using (LIST; BLIST; BOOL; NAT; monoidFold-inv; monoid-inv; monoid-case)
+open import Once.LinCore.CoreOpt.Recognise.MonoidInversion fmt using (LIST; BLIST; BOOL; NAT; monoidFold-inv; monoid-inv; monoid-case; monoid-nat)
 open import Once.LinCore.CoreOpt.Recognise.Verdict fmt using (lentRead)
 open import Once.LinCore.CoreOpt.Recognise.LentInversion fmt using (lentRead-inv; lent-case; lent-op; lent-nat)
 
@@ -49,6 +49,9 @@ data SumKey : ∀ {σ : BSig} → Key σ → Set where
      → monoidFold? ds′ (LIST b) alg ≡ just (mfold c g s hf) → SumKey (kfold {at = pa} ds′ (LIST b) alg)
   ck : ∀ {Γ′} {ds′ : Defs Γ′} {E} {alg : Tm Γ′ E (LF∙ BLIST BOOL) BOOL} {c z : Bool} {pa : SrcPath}
      → monoidFold? ds′ BLIST alg ≡ just (mcase c z) → SumKey (kfold {at = pa} ds′ BLIST alg)
+  -- (D798) an owned fold of a counter that `monoidFold?` reads (the op form over a literal)
+  sn : ∀ {Γ′} {ds′ : Defs Γ′} {E} {alg : Tm Γ′ E (LF∙ NAT (Bt int)) (Bt int)} {c : ℤ} {g : Gen} {s : Sig} {hf : Bool} {pa : SrcPath}
+     → monoidFold? ds′ NAT alg ≡ just (mfold c g s hf) → SumKey (kfold {at = pa} ds′ NAT alg)
   -- (T3b S6b) a lent fold of `BLIST` that `Recognise.Verdict.lentRead` reads (the case form)
   lk : ∀ {Γ′} {ds′ : Defs Γ′} {E} {p : lentOn ≡ Data.Bool.Base.true} {alg : Tm Γ′ (LF∙ BLIST (μt BLIST) ⊗t E) (LF∙ BLIST BOOL) BOOL} {c z : Bool} {pa : SrcPath}
      → lentRead ds′ BLIST alg ≡ just (mcase c z) → SumKey (kbfold {at = pa} ds′ BLIST p alg)
@@ -73,11 +76,13 @@ private
         → monoidFold? ds′ F alg ≡ m → SumKey (kfold {at = pa} ds′ F alg) ⊎ NotSum (kfold {at = pa} ds′ F alg)
   fold? ds′ F alg (just (mfold c g s hf)) q = case monoidFold-inv ds′ F alg q of λ where
     (monoid-inv _) → inj₁ (sk q)
+    (monoid-nat _) → inj₁ (sn q)
   fold? ds′ F alg (just (mcase c z)) q = case monoidFold-inv ds′ F alg q of λ where
     (monoid-case _) → inj₁ (ck q)
   fold? ds′ F alg nothing q = inj₂ λ where
     (sk q′) → just≢nothing (trans (sym q′) q)
     (ck q′) → just≢nothing (trans (sym q′) q)
+    (sn q′) → just≢nothing (trans (sym q′) q)
 
   -- the lent fold's reading, with its equation
   lfold? : ∀ {Γ′} (ds′ : Defs Γ′) F {E A} {pa : SrcPath} (p : lentOn ≡ Data.Bool.Base.true) (alg : Tm Γ′ (LF∙ F (μt F) ⊗t E) (LF∙ (shapeF F) A) A)
