@@ -4,11 +4,12 @@
 ------------------------------------------------------------------------
 -- Once.LinCore.VCode.Sim.Exchange.BuildNode (was `VXchgIn`, T4b) — plan 0.159 R2b (D505, D621, D726): the machine
 -- runs building the new node of `VCode.Sim.Exchange.NullNil`'s exchange OF A NULL-NIL NODE (`StepI.i-xchg`, `muLay F ≡ lay-null`). The lowering
--- (`VCode.Compile.Lower.xchgL lay-null`) reads the node's old layer out (`muOut … true`:
--- a join; a cons node's cell freed), then builds the new node from the
--- carried layer (`muIn`: a join; a cons layer a fresh cell). The image keeps
+-- (`VCode.Compile.Lower.xchgL lay-null`, D803) is one join over the old node: a null node's
+-- layer is the tag 0 and the new node is built as `muIn` builds it; a cons node's layer is
+-- loaded, then the new tag decides: 0 frees the cell (the null node), a cons stores the new
+-- payload over the old one and keeps the cell (the exchange in place). The image keeps
 -- the node's id `i` (`Xchg`: no event); its place moves to the new node's
--- (`ext θ i 0`: no cell, `ext θ i nx`: the counter's block). Every other
+-- (`ext θ i 0`: no cell, `ext θ i nx`: the counter's block, `θ i`: the cell kept). Every other
 -- value of the configuration and of the frames is held off `i` (the image
 -- counts `i` once, at the top: `Oth i ≡ 0`), so off the old cell, at its
 -- old place, and below the counter.

@@ -51,7 +51,7 @@ open import Once.LinCore.Core.Values fmt bw using (wsz; hdr)
 open import Once.LinCore.Image.Machine fmt bw
 open import Once.LinCore.Image.Universe fmt bw using (Univ; cty; allK; univ; module In; module Program; module ProgramW)
 open import Once.LinCore.Lower fmt bw using (nameOf; idx; opSig; lentW; cmpOf)
-open import Once.LinCore.VCode.Syntax fmt using (VFun; VBlock; vblock; module VBlock; VIns; VCode; _⨾_; leave; vtag; jmp; brt; valloc; vlit; vop; vnz; vst; vcall; vcallc; module VFun; ret)
+open import Once.LinCore.VCode.Syntax fmt using (VFun; VBlock; vblock; module VBlock; VIns; VCode; _⨾_; leave; vtag; jmp; brt; valloc; vlit; vop; vnz; vst; vfree; vcall; vcallc; module VFun; ret)
 open import Once.LinCore.VCode.Compile.Alloc fmt using (memN; useI; defI; blockAt)
 open import Once.LinCore.VCode.Check.Soundness fmt using (codeT; tgtOK; callI; callsC; callOK; allI; retC; uniqB; retF)
 open import Once.LinCore.VCode.Check.DefinedBeforeUse fmt using (Sub)
@@ -850,6 +850,60 @@ module Mu (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S
                  (agS-sub (D ∷ D ∷ D ∷ (Sz ++ Snz)) Sk [] aS (cong (λ x → D ∷ D ∷ D ∷ ((Sz ++ Snz) ++ x)) (sym (Data.List.Properties.++-identityʳ Sk)))
                    (trans (len-fr {σ₆} {B} {b0 ∷ b1 ∷ ph ∷ (Rz ++ Rnz)} e₆) (cong (λ n → length B + suc (suc (suc n))) (sym (len3 Sz Snz Rz Rnz (Run.ln Hz) (Run.ln Hnz))))))
 
+  -- ★ two arms, each a block of its own, after a branch on `t` (`arms`; a case's, D803's exchange)
+  arms-ok : ∀ {Ω D} t (f₁ f₂ : St → VCode ℕ × St) σ → memN t D ≡ true
+          → (∀ σ′ → Run Ω (St.blks σ′) D (f₁ σ′)) → (∀ σ′ → Run Ω (St.blks σ′) D (f₂ σ′))
+          → Run Ω (St.blks σ) D (arms t f₁ f₂ σ)
+  arms-ok {Ω} {D} t f₁ f₂ σ mt h₁ h₂ = run R Ss lnR efin ok
+    where
+      B = St.blks σ
+      l₁ = length B
+      σ₁ = proj₂ (reserve σ)
+      l₂ = proj₁ (reserve σ₁)
+      σ₂ = proj₂ (reserve σ₁)
+      a₁ = f₁ σ₂
+      H₁ = h₁ σ₂
+      b₁ = vblock [] (proj₁ a₁)
+      σ₃ = fill l₁ b₁ (proj₂ a₁)
+      a₂ = f₂ σ₃
+      H₂ = h₂ σ₃
+      b₂ = vblock [] (proj₁ a₂)
+      R₁ = Run.R H₁
+      R₂ = Run.R H₂
+      R = b₁ ∷ b₂ ∷ (R₁ ++ R₂)
+      Ss = D ∷ D ∷ (Run.Ss H₁ ++ Run.Ss H₂)
+      lnR : length Ss ≡ length R
+      lnR = cong (λ n → suc (suc n)) (trans (Data.List.Properties.length-++ (Run.Ss H₁))
+              (trans (cong₂ _+_ (Run.ln H₁) (Run.ln H₂)) (sym (Data.List.Properties.length-++ R₁))))
+      e₁ : St.blks σ₁ ≡ B ++ (ph ∷ [])
+      e₁ = res-fr {σ} {B} {[]} (fr-0 σ)
+      e₂ : St.blks σ₂ ≡ B ++ (ph ∷ ph ∷ [])
+      e₂ = res-fr {σ₁} {B} {ph ∷ []} e₁
+      ea₁ : St.blks (proj₂ a₁) ≡ B ++ (ph ∷ ph ∷ R₁)
+      ea₁ = fr-then {σ₂} {proj₂ a₁} {B} {ph ∷ ph ∷ []} {R₁} e₂ (Run.fr H₁)
+      e₃ : St.blks σ₃ ≡ B ++ (b₁ ∷ ph ∷ R₁)
+      e₃ = fill-at {proj₂ a₁} {B} {ph ∷ ph ∷ R₁} 0 b₁ l₁ ea₁ (+0 l₁)
+      ea₂ : St.blks (proj₂ a₂) ≡ B ++ (b₁ ∷ ph ∷ (R₁ ++ R₂))
+      ea₂ = fr-then {σ₃} {proj₂ a₂} {B} {b₁ ∷ ph ∷ R₁} {R₂} e₃ (Run.fr H₂)
+      efin : St.blks (fill l₂ b₂ (proj₂ a₂)) ≡ B ++ R
+      efin = fill-at {proj₂ a₂} {B} {b₁ ∷ ph ∷ (R₁ ++ R₂)} 1 b₂ l₂ ea₂ (len-fr {σ₁} {B} {ph ∷ []} e₁)
+      ll₂ : l₂ ≡ suc l₁
+      ll₂ = trans (len-fr {σ₁} {B} {ph ∷ []} e₁) (+1 l₁)
+      ok : ∀ bs S → Ω bs S → AgB bs l₁ R → AgS S l₁ Ss → GoodC bs S D (brt t l₁ [] l₂ []) × GoodR bs S R Ss
+      ok bs S w (eb₁ , eb₂ , aR) (s₁ , s₂ , sR) =
+        gc (mt , (⊆-[] , sc-of {S = S} s₁) , (⊆-[] , sc-of {S = S} (scp-at {S = S} ll₂ s₂)))
+           (∧-i (tgt-of bs l₁ [] eb₁ refl) (tgt-of bs l₂ [] (blk-at {bs = bs} ll₂ eb₂) refl)) (λ _ → refl) refl refl
+        , ((refl , proj₁ G₁) ∷ (refl , proj₁ G₂) ∷ goodR-++ (proj₂ G₁) (proj₂ G₂))
+        where
+          G₁ = Run.ok H₁ bs S w
+                 (agB-sub (b₁ ∷ b₂ ∷ []) R₁ R₂ (eb₁ , eb₂ , aR) refl (len-fr {σ₂} {B} {ph ∷ ph ∷ []} e₂))
+                 (agS-sub (D ∷ D ∷ []) (Run.Ss H₁) (Run.Ss H₂) (s₁ , s₂ , sR) refl (len-fr {σ₂} {B} {ph ∷ ph ∷ []} e₂))
+          G₂ = Run.ok H₂ bs S w
+                 (agB-sub (b₁ ∷ b₂ ∷ R₁) R₂ [] (eb₁ , eb₂ , aR) (cong (λ z → b₁ ∷ b₂ ∷ (R₁ ++ z)) (sym (Data.List.Properties.++-identityʳ R₂)))
+                    (len-fr {σ₃} {B} {b₁ ∷ ph ∷ R₁} e₃))
+                 (agS-sub (D ∷ D ∷ Run.Ss H₁) (Run.Ss H₂) [] (s₁ , s₂ , sR) (cong (λ z → D ∷ D ∷ (Run.Ss H₁ ++ z)) (sym (Data.List.Properties.++-identityʳ (Run.Ss H₂))))
+                    (trans (len-fr {σ₃} {B} {b₁ ∷ ph ∷ R₁} e₃) (cong (λ n → l₁ + suc (suc n)) (sym (Run.ln H₁)))))
+
   ----------------------------------------------------------------------
   -- ★ a node's layer read (`fr`: its cell freed)
   ----------------------------------------------------------------------
@@ -1023,6 +1077,62 @@ module Pr (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S
     mem-after : ∀ D is x → memN x D ≡ true → memN x (afterL D is) ≡ true
     mem-after D is x m = _⊆_.get (after-⊇ D is) x m
 
+  -- ★ (D803) the null-nil exchange's sides: the old node null (its layer the tag 0, the new node built, a
+  -- jump to the join on the new node's and the old layer's names) ...
+  xnNil-sh : ∀ {Ω D} w′ l J σ₁ → length l ≡ suc w′ → l ⊆ D
+           → Run (ΩJ Ω J (suc (suc w′)) D) (St.blks σ₁) D (xnNil (suc w′) l J (freshN (suc w′) σ₁))
+  xnNil-sh {Ω} {D} w′ l J σ₁ ll sl =
+    let o = proj₁ (freshN (suc w′) σ₁) ; σ₂ = proj₂ (freshN (suc w′) σ₁)
+        is = map (λ n → vtag n nullTag) o
+    in run-pre is (muIn lay-null (suc w′) l (λ r σ₃ → jmp J (r ++ o) , σ₃) σ₂) (tags-ok D nullTag o)
+         (muIn-null w′ l (λ r σ₃ → jmp J (r ++ o) , σ₃) σ₂ ll (⊆-tr sl (after-⊇ D is)) (⊆-app (tags-def D nullTag o) (after-⊇ D is))
+            (λ r σ₃ D₂ lr sr d₂ → run-none σ₃ refl (λ bs S wJ →
+               jmpJ-ok {Ω = Ω} J (suc (suc w′)) D D₂ (r ++ o) wJ
+                 (trans (Data.List.Properties.length-++ r) (cong₂ _+_ lr (len-freshV (suc w′) (St.fresh σ₁)))) (⊆-app sr (⊆-l o d₂)) (⊆-r o d₂))))
+
+  -- ... or a cell (its layer loaded, then on the new tag: the cell freed and the null node, or the new
+  -- payload stored over the old, the node the same cell)
+  xnCons-sh : ∀ {Ω D} w′ P l J σ₁ → memN P D ≡ true → length l ≡ suc w′ → l ⊆ D
+            → Run (ΩJ Ω J (suc (suc w′)) D) (St.blks σ₁) D (xnCons (suc w′) P l J (freshN (suc w′) σ₁))
+  xnCons-sh {Ω} {D} w′ P l J σ₁ mp ll sl =
+    let w = suc w′
+        o = proj₁ (freshN w σ₁) ; σ₂ = proj₂ (freshN w σ₁)
+        xs = cellOrd (Data.List.drop 1 o) ; D₁ = hd o ∷ D
+        is = vtag (hd o) consTag ∷ ldN P 0 xs
+        D′ = afterL D is
+        dD′ = after-⊇ D is
+        mp′ = mem-after D is P mp
+        oin : o ⊆ D′
+        oin = ⊆-tr (hd-drop o) (⊆-∷ (mem-after D₁ (ldN P 0 xs) (hd o) (here-m (hd o) D)) (⊆-tr (cellOrd-⊇ (Data.List.drop 1 o)) (ldN-def D₁ P 0 xs)))
+        lo : length (P ∷ o) ≡ suc w
+        lo = cong suc (len-freshV w (St.fresh σ₁))
+        ys = cellOrd (take (w ∸ 1) (Data.List.drop 1 l))
+        ysin : ys ⊆ D′
+        ysin = ⊆-tr (cellOrd-⊆ (take (w ∸ 1) (Data.List.drop 1 l))) (⊆-take (w ∸ 1) (⊆-drop 1 (⊆-tr sl dD′)))
+    in run-pre is (arms (hd l) (λ σ₃ → xnFree w P J o (freshN 1 σ₃)) (xnKeep w P l J o) σ₂)
+         ((⊆-[] , (λ _ → refl) , refl) , ldN-ok D₁ P 0 xs (∨-r (P ≡ᵇ hd o) mp))
+         (arms-ok (hd l) (λ σ₃ → xnFree w P J o (freshN 1 σ₃)) (xnKeep w P l J o) σ₂ (mem-after D is (hd l) (hd-in ll sl))
+            (λ σ′ → run-none (proj₂ (freshN 1 σ′)) refl (λ bs S wJ →
+               good-seqI D′ (vfree P (cellW lay-null w) ∷ vtag (hd (proj₁ (freshN 1 σ′))) nullTag ∷ [])
+                 (jmp J (proj₁ (freshN 1 σ′) ++ o))
+                 ((⊆-∷ mp′ ⊆-[] , (λ _ → refl) , refl) , ((⊆-[] , (λ _ → refl) , refl) , tt))
+                 (jmpJ-ok {Ω = Ω} J (suc w) D (hd (proj₁ (freshN 1 σ′)) ∷ D′) (proj₁ (freshN 1 σ′) ++ o) wJ lo
+                    (⊆-∷ (here-m (hd (proj₁ (freshN 1 σ′))) D′) (⊆-pre (hd (proj₁ (freshN 1 σ′)) ∷ []) oin))
+                    (⊆-pre (hd (proj₁ (freshN 1 σ′)) ∷ []) dD′))))
+            (λ σ′ → run-none σ′ refl (λ bs S wJ →
+               good-seqI D′ (stN P 0 ys) (jmp J (P ∷ o)) (stN-ok D′ P 0 ys mp′ ysin)
+                 (subst (λ X → GoodC bs S X (jmp J (P ∷ o))) (sym (stN-after D′ P 0 ys))
+                    (jmpJ-ok {Ω = Ω} J (suc w) D D′ (P ∷ o) wJ lo (⊆-∷ mp′ oin) dD′)))))
+
+  -- ★ the null-nil exchange: a join over the node and the old layer (the continuation on them)
+  xchgL-null : ∀ {Ω Dk D} w′ p l k σ → length p ≡ 1 → p ⊆ D → length l ≡ suc w′ → l ⊆ D → Dk ⊆ D
+             → KN2 Ω Dk 1 (suc w′) k → Run Ω (St.blks σ) D (xchgL lay-null (suc w′) p l k σ)
+  xchgL-null {Ω} {Dk} {D} w′ p l k σ lp sp ll sl dk kn =
+    branchJ-ok (hd p) (suc (suc w′)) (λ J σ₁ → xnNil (suc w′) l J (freshN (suc w′) σ₁)) (λ J σ₁ → xnCons (suc w′) (hd p) l J (freshN (suc w′) σ₁))
+      (λ js σ′ → k (take 1 js) (Data.List.drop 1 js) σ′) σ (hd-in lp sp) dk
+      (λ J σ₁ → xnNil-sh w′ l J σ₁ ll sl) (λ J σ₁ → xnCons-sh w′ (hd p) l J σ₁ (hd-in lp sp) ll sl)
+      (λ r σ′ D′ lr sr d → kn (take 1 r) (Data.List.drop 1 r) σ′ D′ (len-take 1 (suc w′) r lr) (len-drop 1 (suc w′) r lr) (⊆-take 1 sr) (⊆-drop 1 sr) d)
+
   -- ★ D505's exchange, at the layer's layout
   xchgL-ok : ∀ {Ω Dk D} F p l k σ → length p ≡ 1 → p ⊆ D → length l ≡ wsz (LF∙ F (μt F)) → l ⊆ D → Dk ⊆ D
            → KN2 Ω Dk 1 (wsz (LF∙ F (μt F))) k → Run Ω (St.blks σ) D (xchgL (muLay F) (wsz (LF∙ F (μt F))) p l k σ)
@@ -1046,15 +1156,7 @@ module Pr (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S
                  (stN-ok (afterL D ld) (hd p) 0 l (mem-after D ld (hd p) mp) (⊆-tr sl (after-⊇ D ld)))
           rin : r ⊆ D′
           rin = subst (r ⊆_) (sym (trans (after-++ D ld (stN (hd p) 0 l)) (stN-after (afterL D ld) (hd p) 0 l))) (ldN-def D (hd p) 0 r)
-      go _ _ (v-null G) l′ kn′ =
-        muOut-null w true (hd p) (λ old σ₁ → muIn lay-null w l (λ p′ σ₂ → k p′ old σ₂) σ₁) σ mp (⊆-app sl dk) outer
-        where
-          w′ = wsz (LF∙ G (μt (Kone ⊕f G)))
-          w = suc w′
-          outer : KN Ω (l ++ Dk) w (λ old σ₁ → muIn lay-null w l (λ p′ σ₂ → k p′ old σ₂) σ₁)
-          outer old σ₁ D₁ lo so d₁ =
-            muIn-null w′ l (λ p′ σ₂ → k p′ old σ₂) σ₁ l′ (⊆-l l d₁) (⊆-app so (⊆-r l d₁))
-              (λ p′ σ₂ D₂ lp′ sp′ d₂ → kn′ p′ old σ₂ D₂ lp′ lo sp′ (⊆-l old d₂) (⊆-r old d₂))
+      go _ _ (v-null G) l′ kn′ = xchgL-null (wsz (LF∙ G (μt (Kone ⊕f G)))) p l k σ lp sp l′ sl dk kn′
 
   ----------------------------------------------------------------------
   -- ★ code before the continuation
@@ -1640,64 +1742,8 @@ module Cs (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S
   open K U ncty ldConst VP mr
   open Lowering U ncty
   open Lp U ncty ldConst VP mr using (payload-len; payload-len′; payload-⊆)
+  open Mu U ncty ldConst VP mr using (arms-ok)
   open In U using (CIn)
-
-  -- ★ two arms, each a block of its own, after a branch on `t`
-  arms-ok : ∀ {Ω D} t (f₁ f₂ : St → VCode ℕ × St) σ → memN t D ≡ true
-          → (∀ σ′ → Run Ω (St.blks σ′) D (f₁ σ′)) → (∀ σ′ → Run Ω (St.blks σ′) D (f₂ σ′))
-          → Run Ω (St.blks σ) D (brt t (proj₁ (reserve σ)) [] (proj₁ (reserve (proj₂ (reserve σ)))) []
-                                , fill (proj₁ (reserve (proj₂ (reserve σ))))
-                                       (vblock [] (proj₁ (f₂ (fill (proj₁ (reserve σ)) (vblock [] (proj₁ (f₁ (proj₂ (reserve (proj₂ (reserve σ))))))) (proj₂ (f₁ (proj₂ (reserve (proj₂ (reserve σ))))))))))
-                                       (proj₂ (f₂ (fill (proj₁ (reserve σ)) (vblock [] (proj₁ (f₁ (proj₂ (reserve (proj₂ (reserve σ))))))) (proj₂ (f₁ (proj₂ (reserve (proj₂ (reserve σ))))))))))
-  arms-ok {Ω} {D} t f₁ f₂ σ mt h₁ h₂ = run R Ss lnR efin ok
-    where
-      B = St.blks σ
-      l₁ = length B
-      σ₁ = proj₂ (reserve σ)
-      l₂ = proj₁ (reserve σ₁)
-      σ₂ = proj₂ (reserve σ₁)
-      a₁ = f₁ σ₂
-      H₁ = h₁ σ₂
-      b₁ = vblock [] (proj₁ a₁)
-      σ₃ = fill l₁ b₁ (proj₂ a₁)
-      a₂ = f₂ σ₃
-      H₂ = h₂ σ₃
-      b₂ = vblock [] (proj₁ a₂)
-      R₁ = Run.R H₁
-      R₂ = Run.R H₂
-      R = b₁ ∷ b₂ ∷ (R₁ ++ R₂)
-      Ss = D ∷ D ∷ (Run.Ss H₁ ++ Run.Ss H₂)
-      lnR : length Ss ≡ length R
-      lnR = cong (λ n → suc (suc n)) (trans (Data.List.Properties.length-++ (Run.Ss H₁))
-              (trans (cong₂ _+_ (Run.ln H₁) (Run.ln H₂)) (sym (Data.List.Properties.length-++ R₁))))
-      e₁ : St.blks σ₁ ≡ B ++ (ph ∷ [])
-      e₁ = res-fr {σ} {B} {[]} (fr-0 σ)
-      e₂ : St.blks σ₂ ≡ B ++ (ph ∷ ph ∷ [])
-      e₂ = res-fr {σ₁} {B} {ph ∷ []} e₁
-      ea₁ : St.blks (proj₂ a₁) ≡ B ++ (ph ∷ ph ∷ R₁)
-      ea₁ = fr-then {σ₂} {proj₂ a₁} {B} {ph ∷ ph ∷ []} {R₁} e₂ (Run.fr H₁)
-      e₃ : St.blks σ₃ ≡ B ++ (b₁ ∷ ph ∷ R₁)
-      e₃ = fill-at {proj₂ a₁} {B} {ph ∷ ph ∷ R₁} 0 b₁ l₁ ea₁ (+0 l₁)
-      ea₂ : St.blks (proj₂ a₂) ≡ B ++ (b₁ ∷ ph ∷ (R₁ ++ R₂))
-      ea₂ = fr-then {σ₃} {proj₂ a₂} {B} {b₁ ∷ ph ∷ R₁} {R₂} e₃ (Run.fr H₂)
-      efin : St.blks (fill l₂ b₂ (proj₂ a₂)) ≡ B ++ R
-      efin = fill-at {proj₂ a₂} {B} {b₁ ∷ ph ∷ (R₁ ++ R₂)} 1 b₂ l₂ ea₂ (len-fr {σ₁} {B} {ph ∷ []} e₁)
-      ll₂ : l₂ ≡ suc l₁
-      ll₂ = trans (len-fr {σ₁} {B} {ph ∷ []} e₁) (+1 l₁)
-      ok : ∀ bs S → Ω bs S → AgB bs l₁ R → AgS S l₁ Ss → GoodC bs S D (brt t l₁ [] l₂ []) × GoodR bs S R Ss
-      ok bs S w (eb₁ , eb₂ , aR) (s₁ , s₂ , sR) =
-        gc (mt , (⊆-[] , sc-of {S = S} s₁) , (⊆-[] , sc-of {S = S} (scp-at {S = S} ll₂ s₂)))
-           (∧-i (tgt-of bs l₁ [] eb₁ refl) (tgt-of bs l₂ [] (blk-at {bs = bs} ll₂ eb₂) refl)) (λ _ → refl) refl refl
-        , ((refl , proj₁ G₁) ∷ (refl , proj₁ G₂) ∷ goodR-++ (proj₂ G₁) (proj₂ G₂))
-        where
-          G₁ = Run.ok H₁ bs S w
-                 (agB-sub (b₁ ∷ b₂ ∷ []) R₁ R₂ (eb₁ , eb₂ , aR) refl (len-fr {σ₂} {B} {ph ∷ ph ∷ []} e₂))
-                 (agS-sub (D ∷ D ∷ []) (Run.Ss H₁) (Run.Ss H₂) (s₁ , s₂ , sR) refl (len-fr {σ₂} {B} {ph ∷ ph ∷ []} e₂))
-          G₂ = Run.ok H₂ bs S w
-                 (agB-sub (b₁ ∷ b₂ ∷ R₁) R₂ [] (eb₁ , eb₂ , aR) (cong (λ z → b₁ ∷ b₂ ∷ (R₁ ++ z)) (sym (Data.List.Properties.++-identityʳ R₂)))
-                    (len-fr {σ₃} {B} {b₁ ∷ ph ∷ R₁} e₃))
-                 (agS-sub (D ∷ D ∷ Run.Ss H₁) (Run.Ss H₂) [] (s₁ , s₂ , sR) (cong (λ z → D ∷ D ∷ (Run.Ss H₁ ++ z)) (sym (Data.List.Properties.++-identityʳ (Run.Ss H₂))))
-                    (trans (len-fr {σ₃} {B} {b₁ ∷ ph ∷ R₁} e₃) (cong (λ n → l₁ + suc (suc n)) (sym (Run.ln H₁)))))
 
   ----------------------------------------------------------------------
   -- ★★ the operand's case, the environment's

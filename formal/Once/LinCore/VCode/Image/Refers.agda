@@ -325,6 +325,17 @@ module R (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S)
         oK = kn js σf (fill-ok L1 (vblock [] (proj₁ N)) (proj₂ N) (proj₂ oN) (proj₁ oN))
     in tt , fill-ok J (vblock js (proj₁ K)) (proj₂ K) (proj₂ oK) (proj₁ oK)
 
+  -- (D803) a branch to two blocks of their own
+  arms-ok : ∀ t (f₀ f₁ : St → VCode ℕ × St) σ → (∀ σ → Gs σ → Ok (f₀ σ)) → (∀ σ → Gs σ → Ok (f₁ σ)) → Gs σ → Ok (arms t f₀ f₁ σ)
+  arms-ok t f₀ f₁ σ o₀ o₁ g =
+    let σa = proj₂ (reserve σ) ; σb = proj₂ (reserve σa)
+        A = f₀ σb
+        oA = o₀ σb (res-ok σa (res-ok σ g))
+        σc = fill (length (St.blks σ)) (vblock [] (proj₁ A)) (proj₂ A)
+        B = f₁ σc
+        oB = o₁ σc (fill-ok (length (St.blks σ)) (vblock [] (proj₁ A)) (proj₂ A) (proj₂ oA) (proj₁ oA))
+    in tt , fill-ok (length (St.blks σa)) (vblock [] (proj₁ B)) (proj₂ B) (proj₂ oB) (proj₁ oB)
+
   muIn-ok : ∀ lay w ns kk σ → KN kk → Gs σ → Ok (muIn lay w ns kk σ)
   muIn-ok lay-cell w ns kk σ kn g =
     pre-ok (valloc (hd (proj₁ (freshN 1 σ))) (cellW lay-cell w) ∷ stN (hd (proj₁ (freshN 1 σ))) 0 ns)
@@ -367,8 +378,24 @@ module R (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S)
     pre-ok (ldN (hd p) 0 (proj₁ (freshN w σ)) ++ stN (hd p) 0 l) (k p (proj₁ (freshN w σ)) (proj₂ (freshN w σ)))
            (++⁺ (ldN-ok (hd p) 0 _) (stN-ok (hd p) 0 l)) (kn _ _ _ g)
   xchgL-ok lay-null w p l k σ kn g =
-    muOut-ok lay-null w true (hd p) (λ old σ₁ → muIn lay-null w l (λ p′ σ₂ → k p′ old σ₂) σ₁) σ
-      (λ old σ₁ g₁ → muIn-ok lay-null w l (λ p′ σ₂ → k p′ old σ₂) σ₁ (λ p′ σ₂ g₂ → kn p′ old σ₂ g₂) g₁) g
+    branchJ-ok (hd p) (suc w) (λ J σ₁ → xnNil w l J (freshN w σ₁)) (λ J σ₁ → xnCons w (hd p) l J (freshN w σ₁))
+      (λ js σ′ → k (Data.List.take 1 js) (Data.List.drop 1 js) σ′) σ
+      (λ J σ₁ g₁ → pre-ok (Data.List.map (λ n → vtag n nullTag) (proj₁ (freshN w σ₁)))
+                          (muIn lay-null w l (λ r σ₃ → jmp J (r ++ proj₁ (freshN w σ₁)) , σ₃) (proj₂ (freshN w σ₁)))
+                          (tags-ok nullTag tt _)
+                          (muIn-ok lay-null w l (λ r σ₃ → jmp J (r ++ proj₁ (freshN w σ₁)) , σ₃) (proj₂ (freshN w σ₁)) (λ r σ₃ g₃ → tt , g₃) g₁))
+      (λ J σ₁ g₁ → pre-ok (vtag (hd (proj₁ (freshN w σ₁))) consTag ∷ ldN (hd p) 0 (cellOrd (Data.List.drop 1 (proj₁ (freshN w σ₁)))))
+                          (arms (hd l) (λ σ₃ → xnFree w (hd p) J (proj₁ (freshN w σ₁)) (freshN 1 σ₃)) (xnKeep w (hd p) l J (proj₁ (freshN w σ₁)))
+                                (proj₂ (freshN w σ₁)))
+                          (tt ∷ ldN-ok (hd p) 0 _)
+                          (arms-ok (hd l) (λ σ₃ → xnFree w (hd p) J (proj₁ (freshN w σ₁)) (freshN 1 σ₃)) (xnKeep w (hd p) l J (proj₁ (freshN w σ₁)))
+                                   (proj₂ (freshN w σ₁))
+                                   (λ σ₃ g₃ → seqI-ok (vfree (hd p) (cellW lay-null w) ∷ vtag (hd (proj₁ (freshN 1 σ₃))) nullTag ∷ [])
+                                                      (jmp J (proj₁ (freshN 1 σ₃) ++ proj₁ (freshN w σ₁))) (one≤⊔ (w ∸ 1) ∷ tt ∷ []) tt , g₃)
+                                   (λ σ₃ g₃ → seqI-ok (stN (hd p) 0 (cellOrd (Data.List.take (w ∸ 1) (Data.List.drop 1 l))))
+                                                      (jmp J (hd p ∷ proj₁ (freshN w σ₁))) (stN-ok (hd p) 0 _) tt , g₃)
+                                   g₁))
+      (λ js σ′ g′ → kn (Data.List.take 1 js) (Data.List.drop 1 js) σ′ g′) g
 
   copyV-ok : ∀ e wL kk σ₀ → KN kk → Gs σ₀ → Ok (copyV e wL kk σ₀)
   copyV-ok e wL kk σ₀ kn g₀ =
