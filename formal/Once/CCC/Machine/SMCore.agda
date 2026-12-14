@@ -570,6 +570,8 @@ data RegOp : Set where
 record RegOps : Set₁ where
   field
     inline   : ∀ {A B} → SigOpInfo A B → Bool
+    -- PROTOTYPE (plan 0.165 step 3): inline at the operands known to be literals (by input word)
+    inlineL  : ∀ {A B} → SigOpInfo A B → (ℕ → Maybe ℕ) → Bool
     mem-opnd : Bool
     -- (plan 0.159 build-loop prototype) an operand may be an immediate (`ro-lit`)
     imm-opnd : Bool

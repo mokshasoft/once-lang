@@ -20,6 +20,7 @@ open import Once.Target.X86-32.PhysReg using (Reg; eax; ebx; ecx; edx; esi; edi;
 
 open import Data.Nat.Base using (ℕ; zero; suc; _+_; _*_; _∸_; _≡ᵇ_)
 open import Data.Bool using (Bool; true; false; if_then_else_; _∨_; not)
+import Data.Bool
 open import Data.List.Base using ([]; _∷_; drop)
 open import Data.Maybe.Base using (Maybe; just; nothing)
 open import Function.Base using (case_of_)
@@ -32,7 +33,7 @@ open import Once.CCC.Label using (_≡ᵇᴸ_; Label; thunk)
 import Once.Spec.Word as W32
 import Once.Word as W32L
 module W = W32.Width 32
-  using (_⊕_; _⊖_; _⊗_; modulus; norm; _<ˢ_)
+  using (_⊕_; _⊖_; _⊗_; modulus; norm; _<ˢ_; _/ˢ_; _%ˢ_; negOne; intMin)
 module WL = W32L.WidthLaws 32
   using (1<modulus; norm-id; norm-range; room-word; sbb-pos; sbb-zero; ⊕-normʳ; ⊕≡+; ⊖-normʳ; ⊖≡∸
         ; ⊖⊕-cancel)
@@ -276,6 +277,27 @@ imul-on s r (just v) =
   in just (record s { regs = writeReg (regs s) r result
                     ; pc = pc s + 1 ; flags = updateFlags result })
 
+-- PROTOTYPE (plan 0.165 step 3): the dividend's sign into edx; the signed divide of eax (sign-extended into edx)
+-- by a word, a zero divisor or `intMin / −1` a fault
+sign-on : State → State
+sign-on s = record s { regs = writeReg (regs s) edx (if readReg (regs s) eax W.<ˢ 0 then W.negOne else 0) ; pc = pc s + 1 }
+
+idiv-on : State → Maybe Word → Maybe State
+idiv-on s nothing  = nothing
+idiv-on s (just v) =
+  let a = readReg (regs s) eax
+  in if (v ≡ᵇ 0) ∨ ((a ≡ᵇ W.intMin) Data.Bool.∧ (v ≡ᵇ W.negOne)) then nothing
+     else just (record s { regs = writeReg (writeReg (regs s) eax (a W./ˢ v)) edx (a W.%ˢ v) ; pc = pc s + 1 })
+
+-- (plan 0.165 C1) a conditional jump on a `cmp`'s flags (`sf`: the signed less, SF ≠ OF)
+ccHolds : Cc → Flags → Bool
+ccHolds cc-e  f = zf f
+ccHolds cc-ne f = not (zf f)
+ccHolds cc-l  f = sf f
+ccHolds cc-ge f = not (sf f)
+ccHolds cc-g  f = not (sf f ∨ zf f)
+ccHolds cc-le f = sf f ∨ zf f
+
 execInstr : Program → State → Instr → Maybe State
 
 execInstr prog s (mov dst src) =
@@ -344,6 +366,8 @@ execInstr prog s (sbb dst src) =
 -- undefined and sets CF = OF = signed overflow; the model sets them as `add`'s, the same
 -- approximation `add`/`sub` make: nothing branches on an arithmetic instruction's flags.
 -- (`imul-on`: the clause on the source's word, read or not.)
+execInstr prog s cltd = just (sign-on s)
+execInstr prog s (idiv src) = idiv-on s (readOperand s src)
 execInstr prog s (imul r src) = imul-on s r (readOperand s src)
 
 execInstr prog s (cmp op1 op2) =
@@ -379,15 +403,6 @@ execInstr prog s (je target) with zf (flags s)
                 (just pc') → just (record s { pc = pc' })
                 nothing    → just (record s { halted = true })
 ... | false = just (record s { pc = pc s + 1 })
-
--- (plan 0.165 C1) a conditional jump on a `cmp`'s flags (`sf`: the signed less, SF ≠ OF)
-ccHolds : Cc → Flags → Bool
-ccHolds cc-e  f = zf f
-ccHolds cc-ne f = not (zf f)
-ccHolds cc-l  f = sf f
-ccHolds cc-ge f = not (sf f)
-ccHolds cc-g  f = not (sf f ∨ zf f)
-ccHolds cc-le f = sf f ∨ zf f
 
 execInstr prog s (jcc c target) = jump-fwd s (ccHolds c (flags s)) (find-label prog target)
 

@@ -101,6 +101,11 @@ module Emit (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : RegO
   regSig : Sig → Bool
   regSig s = inlOp (Sig.info s) ∧ pureE (effect (Sig.info s)) ∧ wordsB (SigOpInfo.baseA (Sig.info s)) ∧ regK (kind (SigOpInfo.conB (Sig.info s)))
 
+  -- (prototype, plan 0.165 step 3) at the operands known to be literals (by input word): a divide by one is inline
+  regSigL : Sig → (ℕ → Maybe ℕ) → Bool
+  regSigL s ls = (inlOp (Sig.info s) Data.Bool.∨ RegOps.inlineL ro (Sig.info s) ls) ∧ pureE (effect (Sig.info s))
+                 ∧ wordsB (SigOpInfo.baseA (Sig.info s)) ∧ regK (kind (SigOpInfo.conB (Sig.info s)))
+
   ----------------------------------------------------------------------
   -- ★ D627: a jump's parallel move, location to location (no buffer round trip)
   ----------------------------------------------------------------------
@@ -478,6 +483,17 @@ module Emit (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : RegO
     Mem′ : Set
     Mem′ = Maybe ROpnd
 
+    -- the operands known to be literals, by position
+    litO : Mem′ → Maybe ℕ
+    litO (just (ro-lit n)) = just n
+    {-# CATCHALL #-}
+    litO o                 = nothing
+
+    litsM : (ℕ → Mem′) → List ℕ → ℕ → Maybe ℕ
+    litsM mf []       i       = nothing
+    litsM mf (a ∷ as) zero    = litO (mf a)
+    litsM mf (a ∷ as) (suc i) = litsM mf as i
+
     okO : ROpnd → Bool
     okO (ro-reg _)  = true
     okO (ro-at _ _) = RegOps.mem-opnd ro
@@ -639,7 +655,7 @@ module Emit (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : RegO
     cmpC ps nx m _ _ l₀ a₀ l₁ a₁ = nothing
     litM ps nx m mf s as (a ∷ []) (vnz t a′ ⨾ brt t′ l₀ a₀ l₁ a₁) = cmpM ps nx m mf s as a t a′ t′ l₀ a₀ l₁ a₁
     {-# CATCHALL #-}
-    litM ps nx m mf s as rs c = regM ps nx m s as rs c (if regSig s then opRegs mf spillRegs as else nothing)
+    litM ps nx m mf s as rs c = regM ps nx m s as rs c (if regSigL s (litsM mf as) then opRegs mf spillRegs as else nothing)
     regM ps nx m s as (r ∷ []) c (just oc) = just (consT (vopReg s as (r ∷ []) (just oc)) (codeC ps nx m c))
     {-# CATCHALL #-}
     regM ps nx m s as rs c _ = nothing

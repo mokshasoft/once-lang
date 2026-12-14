@@ -36,7 +36,7 @@ open import Once.CCC.Label using (_≡ᵇᴸ_; Label; thunk)
 import Once.Spec.Word as W64R
 import Once.Word as W64RL
 module W = W64R.Width 64
-  using (_⊕_; _⊖_; _⊗_; fromℤ; modulus; _<ˢ_)
+  using (_⊕_; _⊖_; _⊗_; fromℤ; modulus; _<ˢ_; _/ˢ_; _%ˢ_)
 module WL = W64RL.WidthLaws 64
   using (norm-id; ⊕-neg; ⊕-normʳ; ⊕≡+; ⊖≡∸)
 
@@ -387,6 +387,13 @@ execInstr prog s (mul rd rs1 rs2) =
       result = v1 W.⊗ v2
   in just (record s { regs = writeReg (regs s) rd result
                     ; pc = pc s + 1 })
+
+-- PROTOTYPE (plan 0.165 step 3): RV64M `div`/`rem` (signed): a zero divisor gives −1 and the dividend, the
+-- overflow `intMin / −1` gives intMin and 0 — D055's `/ˢ`, `%ˢ` exactly
+execInstr prog s (divr rd rs1 rs2) =
+  just (record s { regs = writeReg (regs s) rd (readReg (regs s) rs1 W./ˢ readReg (regs s) rs2) ; pc = pc s + 1 })
+execInstr prog s (remr rd rs1 rs2) =
+  just (record s { regs = writeReg (regs s) rd (readReg (regs s) rs1 W.%ˢ readReg (regs s) rs2) ; pc = pc s + 1 })
 
 execInstr prog s (sltu rd rs1 rs2) =
   let v1 = readReg (regs s) rs1

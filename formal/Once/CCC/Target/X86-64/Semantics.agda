@@ -30,12 +30,13 @@ open LabelId using (idx)
 import Once.Spec.Word as W64
 import Once.Word as W64L
 module W = W64.Width 64
-  using (_⊕_; _⊖_; _⊗_; modulus; norm; _<ˢ_)
+  using (_⊕_; _⊖_; _⊗_; modulus; norm; _<ˢ_; _/ˢ_; _%ˢ_; negOne; intMin)
 module WL = W64L.WidthLaws 64
   using (1<modulus; norm-id; sbb-pos; sbb-zero; ⊕-normʳ; ⊕≡+; ⊖-normʳ; ⊖≡∸)
 
 open import Data.Nat.Base using (ℕ; zero; suc; _+_; _*_; _∸_; _≡ᵇ_)
 open import Data.Bool using (Bool; true; false; if_then_else_; _∨_; not)
+import Data.Bool
 open import Data.List.Base using ([]; _∷_; drop)
 open import Data.Maybe.Base using (Maybe; just; nothing)
 open import Function.Base using (case_of_)
@@ -329,6 +330,27 @@ imul-on s r (just v) =
                     ; pc    = pc s + 1
                     ; flags = updateFlags result d })
 
+-- PROTOTYPE (plan 0.165 step 3): the dividend's sign into rdx; the signed divide of rax (sign-extended into rdx)
+-- by a word, a zero divisor or `intMin / −1` a fault
+sign-on : State → State
+sign-on s = record s { regs = writeReg (regs s) rdx (if readReg (regs s) rax W.<ˢ 0 then W.negOne else 0) ; pc = pc s + 1 }
+
+idiv-on : State → Maybe Word → Maybe State
+idiv-on s nothing  = nothing
+idiv-on s (just v) =
+  let a = readReg (regs s) rax
+  in if (v ≡ᵇ 0) ∨ ((a ≡ᵇ W.intMin) Data.Bool.∧ (v ≡ᵇ W.negOne)) then nothing
+     else just (record s { regs = writeReg (writeReg (regs s) rax (a W./ˢ v)) rdx (a W.%ˢ v) ; pc = pc s + 1 })
+
+-- (plan 0.165 C1) a conditional jump on a `cmp`'s flags (`sf`: the signed less, SF ≠ OF)
+ccHolds : Cc → Flags → Bool
+ccHolds cc-e  f = zf f
+ccHolds cc-ne f = not (zf f)
+ccHolds cc-l  f = sf f
+ccHolds cc-ge f = not (sf f)
+ccHolds cc-g  f = not (sf f ∨ zf f)
+ccHolds cc-le f = sf f ∨ zf f
+
 execInstr : Program → State → Instr → Maybe State
 
 execInstr prog s (mov dst src) =
@@ -406,6 +428,8 @@ execInstr prog s (sbb dst src) =
 -- result, CF and SF clear), the same approximation `add`/`sub` make: nothing branches on
 -- the flags of an arithmetic instruction (a branch follows its own `cmp`/`test`).
 -- (`imul-on`: the clause on the source's word, read or not.)
+execInstr prog s cqto = just (sign-on s)
+execInstr prog s (idiv src) = idiv-on s (readOperand s src)
 execInstr prog s (imul r src) = imul-on s r (readOperand s src)
 
 execInstr prog s (cmp op1 op2) =
@@ -445,15 +469,6 @@ execInstr prog s (jne target) with zf (flags s)
 ... | false = case find-label prog target of λ where
                 (just pc') → just (record s { pc = pc' })
                 nothing    → just (record s { halted = true })
-
--- (plan 0.165 C1) a conditional jump on a `cmp`'s flags (`sf`: the signed less, SF ≠ OF)
-ccHolds : Cc → Flags → Bool
-ccHolds cc-e  f = zf f
-ccHolds cc-ne f = not (zf f)
-ccHolds cc-l  f = sf f
-ccHolds cc-ge f = not (sf f)
-ccHolds cc-g  f = not (sf f ∨ zf f)
-ccHolds cc-le f = sf f ∨ zf f
 
 execInstr prog s (jcc c target) = jump-fwd s (ccHolds c (flags s)) (find-label prog target)
 

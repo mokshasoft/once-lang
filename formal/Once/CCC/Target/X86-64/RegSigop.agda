@@ -18,15 +18,15 @@ open import Data.Nat.Base using (pred)
 open import Once.Spec.ABI using (module Convention)
 open import Once.Target.X86-64.ABI using (sysv-x86-64)
 open import Data.Nat.Base using (ℕ)
-open import Data.Bool.Base using (Bool; true; false)
-open import Data.List.Base using (List)
+open import Data.Bool.Base using (Bool; true; false; if_then_else_)
+open import Data.List.Base using (List; []; _∷_; _++_)
 open import Data.Maybe.Base using (Maybe; just; nothing)
 import Data.String
 open import Once.SigOp.Info using (SigOpInfo)
 open import Once.CCC.Machine.SMCore using (RegOps)
 open import Once.Arith.Machine.TwoAddr using (TwoAddrArch; module TwoAddr)
 open import Once.CCC.Target.X86-64.Syntax
-open import Once.Target.X86-64.PhysReg using (Reg; r8; showReg)
+open import Once.Target.X86-64.PhysReg using (Reg; r8; rax; rdx; rdi; r11; showReg)
 
 -- the literals an x86-64 ALU instruction holds as its operand: a 32-bit immediate, sign-extended, so
 -- the non-negative ones below 2^31
@@ -41,6 +41,11 @@ regOf (reg r) = just r
 regOf (mem _) = nothing
 regOf (imm _) = nothing
 
+immOf : Operand → Maybe ℕ
+immOf (imm n) = just n
+{-# CATCHALL #-}
+immOf o       = nothing
+
 -- does an operand read register `d` (a word in memory, through its base)
 readsM : Mem → Reg → Bool
 readsM (base r)        d = eqR r d
@@ -53,16 +58,28 @@ readsO (reg r) d = eqR r d
 readsO (mem m) d = readsM m d
 readsO (imm _) d = false
 
+-- PROTOTYPE (plan 0.165 step 3): `t := t / n` or `t % n` (`n ≥ 1`): the dividend in rax, sign-extended into rdx
+-- (an allocated register: saved in rdi, Input1's, free inside an op, unless `t` is it), the divisor in r11
+mvR : Reg → Reg → Program
+mvR d s = if eqR d s then [] else mov (reg d) (reg s) ∷ []
+
+divI : Reg → ℕ → Bool → Program
+divI t n rem =
+  if eqR t rdx
+  then mvR rax rdx ++ cqto ∷ mov (reg r11) (imm n) ∷ idiv (reg r11) ∷ mvR rdx (if rem then rdx else rax)
+  else mvR rax t ++ mov (reg rdi) (reg rdx) ∷ cqto ∷ mov (reg r11) (imm n) ∷ idiv (reg r11)
+       ∷ mvR t (if rem then rdx else rax) ++ mov (reg rdx) (reg rdi) ∷ []
+
 arch : TwoAddrArch
 arch = record
   { Reg = Reg ; Opnd = Operand ; Ins = Instr
-  ; eqR = eqR ; regO = reg ; immO = imm ; regOf = regOf ; readsO = readsO
-  ; movI = mov ; addI = add ; subI = sub ; mulI = imul ; trapI = ud2
+  ; eqR = eqR ; regO = reg ; immO = imm ; regOf = regOf ; immOf = immOf ; readsO = readsO
+  ; movI = mov ; addI = add ; subI = sub ; mulI = imul ; divI = divI ; trapI = ud2
   ; spare = r8 ; imm-bound = imm32-bound }
 
 -- ★ D635: x86-64's register SigOps: the chains, an operand in a register or in memory
 reg-ops : RegOps
-reg-ops = record { inline = TwoAddr.inline? arch ; mem-opnd = true ; imm-opnd = true ; align-1 = pred (Convention.sp-align-words sysv-x86-64) ; sig-clob = Once.Target.GpOrder.sclob Once.Target.X86-64.PhysReg.gp-order }
+reg-ops = record { inline = TwoAddr.inline? arch ; inlineL = TwoAddr.inlineL arch ; mem-opnd = true ; imm-opnd = true ; align-1 = pred (Convention.sp-align-words sysv-x86-64) ; sig-clob = Once.Target.GpOrder.sclob Once.Target.X86-64.PhysReg.gp-order }
 
 -- ★ the lowering
 rsigop-x86 : ∀ {A B} → SigOpInfo A B → List Operand → Reg → Program

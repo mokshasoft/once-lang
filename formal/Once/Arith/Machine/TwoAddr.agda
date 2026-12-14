@@ -21,7 +21,7 @@ open import Data.Product using (_×_; _,_)
 open import Data.List.Relation.Unary.All using (All; []; _∷_)
 open import Data.List.Relation.Unary.All.Properties using (++⁺)
 open import Once.SigOp.Info using (SigOpInfo; module SigOpInfo)
-open import Once.Arith.Machine.Chain using (Chain; chain; COp; cadd; csub; cmul; Leaf; lword; limm; chainSem)
+open import Once.Arith.Machine.Chain using (Chain; chain; COp; cadd; csub; cmul; cdiv; crem; Leaf; lword; limm; chainSem; chainSemL; safeDiv)
 
 record TwoAddrArch : Set₁ where
   field
@@ -31,12 +31,17 @@ record TwoAddrArch : Set₁ where
     immO      : ℕ → Opnd
     -- an operand's register, if it is one; does it read register `d` (a word in memory: its base)
     regOf     : Opnd → Maybe Reg
+    -- an operand's literal, if it is one (prototype: a literal operand a literal leaf)
+    immOf     : Opnd → Maybe ℕ
     readsO    : Opnd → Reg → Bool
     -- `ins dst src`
     movI addI subI : Opnd → Opnd → Ins
     -- D762: `imul dst, src`, the low word of the product; its destination is a register (x86's
     -- two-operand `imul r, r/m` and `imul r, r/m, imm`)
     mulI      : Reg → Opnd → Ins
+    -- PROTOTYPE (plan 0.165 step 3): `t := t / n` (`false`) or `t % n` (`true`), `n ≥ 1` a literal: the arch's
+    -- sequence (x86: its fixed dividend registers, saved where an allocated register is one)
+    divI      : Reg → ℕ → Bool → List Ins
     -- no code: the emitter gives no other body (`inline?`)
     trapI     : Ins
     -- the register a chain is formed in when its answer's register is read by a later operand (no
@@ -88,6 +93,10 @@ module TwoAddr (A : TwoAddrArch) where
   opsCode rs t ((cadd , l) ∷ os) = addI (regO t) (opnd rs l) ∷ opsCode rs t os
   opsCode rs t ((csub , l) ∷ os) = subI (regO t) (opnd rs l) ∷ opsCode rs t os
   opsCode rs t ((cmul , l) ∷ os) = mulI t (opnd rs l) ∷ opsCode rs t os
+  opsCode rs t ((cdiv , limm n) ∷ os) = divI t n false ++ opsCode rs t os
+  opsCode rs t ((crem , limm n) ∷ os) = divI t n true ++ opsCode rs t os
+  opsCode rs t ((cdiv , lword i) ∷ os) = trapI ∷ opsCode rs t os
+  opsCode rs t ((crem , lword i) ∷ os) = trapI ∷ opsCode rs t os
 
   -- the chain into `t`, then `t` into `d`
   chainInto : List Opnd → Reg → Reg → Chain → List Ins
@@ -105,7 +114,16 @@ module TwoAddr (A : TwoAddrArch) where
   isChain nothing  = false
 
   inline? : ∀ {A B} → SigOpInfo A B → Bool
-  inline? si = isChain (chainSem imm-bound (SigOpInfo.sem si))
+  inline? si = safeDiv (chainSem imm-bound (SigOpInfo.sem si))
+
+  -- (prototype) at the operands known to be literals
+  inlineL : ∀ {A B} → SigOpInfo A B → (ℕ → Maybe ℕ) → Bool
+  inlineL si ls = safeDiv (chainSemL imm-bound ls (SigOpInfo.sem si))
+
+  litsOf : List Opnd → ℕ → Maybe ℕ
+  litsOf []       i       = nothing
+  litsOf (o ∷ os) zero    = immOf o
+  litsOf (o ∷ os) (suc i) = litsOf os i
 
   codeOr : List Opnd → Reg → Maybe Chain → List Ins
   codeOr rs d (just c) = chainCode rs d c
@@ -113,7 +131,7 @@ module TwoAddr (A : TwoAddrArch) where
 
   -- ★ the lowering
   rsigop : ∀ {A B} → SigOpInfo A B → List Opnd → Reg → List Ins
-  rsigop si rs d = codeOr rs d (chainSem imm-bound (SigOpInfo.sem si))
+  rsigop si rs d = codeOr rs d (chainSemL imm-bound (litsOf rs) (SigOpInfo.sem si))
 
   -- ★ D636: every instruction of the lowering is a `mov`, an `add`, a `sub`, an `imul` or the trap, over its
   -- operands, its registers and its immediates (for a property of the arch's instructions, as "no
@@ -121,7 +139,8 @@ module TwoAddr (A : TwoAddrArch) where
   -- given satisfy (a register's and an immediate do)
   module Only (Q : Opnd → Set) (qr : ∀ r → Q (regO r)) (qi : ∀ n → Q (immO n))
               (P : Ins → Set) (pm : ∀ a b → Q a → Q b → P (movI a b)) (pa : ∀ a b → Q a → Q b → P (addI a b))
-              (ps : ∀ a b → Q a → Q b → P (subI a b)) (pml : ∀ t b → Q b → P (mulI t b)) (pt : P trapI) where
+              (ps : ∀ a b → Q a → Q b → P (subI a b)) (pml : ∀ t b → Q b → P (mulI t b)) (pt : P trapI)
+              (pdv : ∀ t n b → All P (divI t n b)) where
 
     nthQ : ∀ {rs} → All Q rs → ∀ i → Q (nth rs i)
     nthQ []       i       = qr spare
@@ -145,6 +164,10 @@ module TwoAddr (A : TwoAddrArch) where
     opsCode-all qs t ((cadd , l) ∷ os) = pa _ _ (qr t) (opndQ qs l) ∷ opsCode-all qs t os
     opsCode-all qs t ((csub , l) ∷ os) = ps _ _ (qr t) (opndQ qs l) ∷ opsCode-all qs t os
     opsCode-all qs t ((cmul , l) ∷ os) = pml _ _ (opndQ qs l) ∷ opsCode-all qs t os
+    opsCode-all qs t ((cdiv , limm n) ∷ os) = ++⁺ (pdv t n false) (opsCode-all qs t os)
+    opsCode-all qs t ((crem , limm n) ∷ os) = ++⁺ (pdv t n true) (opsCode-all qs t os)
+    opsCode-all qs t ((cdiv , lword i) ∷ os) = pt ∷ opsCode-all qs t os
+    opsCode-all qs t ((crem , lword i) ∷ os) = pt ∷ opsCode-all qs t os
 
     chainSwapped-all : ∀ {rs} → All Q rs → ∀ d c → All P (chainSwapped rs d c)
     chainSwapped-all {rs} qs d (chain f os) =
@@ -157,4 +180,4 @@ module TwoAddr (A : TwoAddrArch) where
     codeOr-all qs d nothing  = pt ∷ []
 
     rsigop-all : ∀ {A B} (si : SigOpInfo A B) rs d → All Q rs → All P (rsigop si rs d)
-    rsigop-all si rs d qs = codeOr-all qs d (chainSem imm-bound (SigOpInfo.sem si))
+    rsigop-all si rs d qs = codeOr-all qs d (chainSemL imm-bound (litsOf rs) (SigOpInfo.sem si))

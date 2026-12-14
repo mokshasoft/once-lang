@@ -37,14 +37,14 @@ eqR a b = Data.String._==_ (showReg a) (showReg b)
 arch : ThreeAddrArch
 arch = record
   { Reg = Reg ; Ins = Instr ; eqR = eqR
-  ; addR = add ; subR = sub ; mulR = mul
+  ; addR = add ; subR = sub ; mulR = mul ; divR = divr ; remR = remr
   ; addN = λ d a n → addi d a (+ n) ; subN = λ d a n → addi d a (- (+ n))
   ; liN = λ d n → li d (+ n) ; mvR = mv ; trapI = unimp
   ; spare = t2 ; spareL = t3 ; imm-bound = imm12-bound }
 
 -- ★ riscv64's register SigOps: the chains, every operand in a register
 reg-ops : RegOps
-reg-ops = record { inline = ThreeAddr.inline? arch ; mem-opnd = false ; imm-opnd = false ; align-1 = pred (Convention.sp-align-words lp64-riscv64) ; sig-clob = Once.Target.GpOrder.sclob Once.Target.RiscV64.PhysReg.gp-order }
+reg-ops = record { inline = ThreeAddr.inline? arch ; inlineL = λ si ls → ThreeAddr.inline? arch si ; mem-opnd = false ; imm-opnd = false ; align-1 = pred (Convention.sp-align-words lp64-riscv64) ; sig-clob = Once.Target.GpOrder.sclob Once.Target.RiscV64.PhysReg.gp-order }
 
 -- ★ the lowering
 rsigop-riscv : ∀ {A B} → SigOpInfo A B → List Reg → Reg → Program

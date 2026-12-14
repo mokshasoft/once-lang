@@ -73,6 +73,8 @@ showInstr (sub dst src) =
 showInstr (sbb dst src) =
   "    sbbq " ++ showOperand src ++ ", " ++ showOperand dst
 -- D762: `imulq src, dst` (an immediate source: GNU as's `imul $n, r` = `imul $n, r, r`)
+showInstr cqto = "    cqto"
+showInstr (idiv src) = "    idivq " ++ showOperand src
 showInstr (imul r src) =
   "    imulq " ++ showOperand src ++ ", " ++ showReg r
 showInstr (cmp op1 op2) =
