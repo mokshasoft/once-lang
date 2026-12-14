@@ -25,7 +25,7 @@ import Once.Compile.Source
 import Once.Spec.Name
 import Data.Nat
 open import Once.CCC.Machine.SMCore using (AbstractTrace)
-open import Once.CCC.Codegen.RoomChecks using (module Rooms)
+open import Once.CCC.Codegen.RoomChecks using (module Rooms; dom)
 open import Once.Spec.Name using (CanonicalName)
 open import Once.Arith.Machine.IR using (ArithBlock)
 open import Once.Target.Backend using (Backend; module Backend; file-table)
@@ -72,7 +72,7 @@ ofImageₘ false a im =
 -- ★ its file, by a backend: the room-checked image, its blocks' table, the externs
 -- (`rooms`: an external call's room, by the callee's name, which the room checks run at)
 fileOfImage : (CanonicalName → ℕ) → (B : Backend) → Once.CCC.Codegen.AllocExpandClasses.Alloc → Bool → AbstractTrace → List ArithBlock → List String → Backend.File B
-fileOfImage rooms B a inl im bs ex = Backend.file B (Rooms.room-checks rooms (ofImageₘ inl a im)) (file-table (Backend.payload B) bs) ex
+fileOfImage rooms B a inl im bs ex = Backend.file B (dom 0 (Rooms.room-checks rooms (ofImageₘ inl a im))) (file-table (Backend.payload B) bs) ex
 
 -- ★ D524 (`--vcode`, plan 0.159): the image through the register lowering (`VCode.Compile.Lower`:
 -- plumbing as renaming; `VCode.Compile.Emit`: each name at its colour's location, D537), its cells
@@ -143,7 +143,7 @@ expandV false a im = expandO a (Once.CCC.Codegen.AllocExpand.outline (Once.CCC.C
 -- ★ the file of an image `im` (`imageAtV`), its externs `ex`
 fileAtᵛ : (CanonicalName → ℕ) → (B : Backend) → Once.CCC.Codegen.AllocExpandClasses.Alloc → Bool → List CompiledSrc → ∀ {T : Type} → T <: EffUU
         → AbstractTrace → List String → Backend.File B
-fileAtᵛ rooms B a inl tl pm im ex = Backend.file B (Rooms.room-checks rooms (expandV inl a im)) (file-table (Backend.payload B) (blocksAt tl pm)) ex
+fileAtᵛ rooms B a inl tl pm im ex = Backend.file B (dom 0 (Rooms.room-checks rooms (expandV inl a im))) (file-table (Backend.payload B) (blocksAt tl pm)) ex
 
 -- ★ D489 on the register lowering (`--unchecked`, plan 0.159 T5): the same file WITHOUT its room checks. OUTSIDE
 -- the proof: no theorem is about this file, and running out of memory (stack or cells) is not
