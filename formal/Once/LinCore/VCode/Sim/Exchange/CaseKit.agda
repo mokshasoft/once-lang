@@ -4,11 +4,12 @@
 ------------------------------------------------------------------------
 -- Once.LinCore.VCode.Sim.Exchange.CaseKit (was `VXchgCase`, T4b) — plan 0.159 R2b (D505, D621, D726): the cases of
 -- `VCode.Sim.Exchange.NullNil`'s EXCHANGE OF A NULL-NIL NODE (`StepI.i-xchg`, `muLay F ≡ lay-null`). The lowering
--- (`VCode.Compile.Lower.xchgL lay-null`) reads the node's old layer out (`muOut … true`:
--- a join; a cons node's cell freed), then builds the new node from the
--- carried layer (`muIn`: a join; a cons layer a fresh cell). The image keeps
+-- (`VCode.Compile.Lower.xchgL lay-null`, D803) is one join over the old node: a null node's
+-- layer is the tag 0 and the new node is built as `muIn` builds it; a cons node's layer is
+-- loaded, then the new tag decides: 0 frees the cell (the null node), a cons stores the new
+-- payload over the old one and keeps the cell (the exchange in place). The image keeps
 -- the node's id `i` (`Xchg`: no event); its place moves to the new node's
--- (`ext θ i 0`: no cell, `ext θ i nx`: the counter's block). Every other
+-- (`ext θ i 0`: no cell, `ext θ i nx`: the counter's block, `θ i`: the cell kept). Every other
 -- value of the configuration and of the frames is held off `i` (the image
 -- counts `i` once, at the top: `Oth i ≡ 0`), so off the old cell, at its
 -- old place, and below the counter.
@@ -63,7 +64,7 @@ open import Once.LinCore.Words fmt ans bw using (module Rel)
 open import Once.LinCore.VCode.Sim.Words fmt ans bw using (module VRelW; ordW)
 open import Once.LinCore.VCode.Syntax fmt using (VFun; VCode; module Machine; module Step)
 open import Once.LinCore.VCode.Compile.Lower fmt bw
-open import Once.LinCore.VCode.Lowering.BlocksGrow fmt bw using (Fin; module G)
+open import Once.LinCore.VCode.Lowering.BlocksGrow fmt bw using (Fin; Grows; module G)
 open import Once.LinCore.VCode.Lowering.PointLowering fmt bw
 open import Once.LinCore.VCode.Sim.TopOperandOwned fmt ans bw using (Inj)
 open import Once.LinCore.VCode.Sim.Base.Relation fmt ans bw using (inj-less; inj-keep)
@@ -104,7 +105,7 @@ module XK {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   open In U using (CIn)
   open Once.LinCore.VCode.Sim.Relation.R fmt ans bw {FS} ds f ldConst fr wordOf
   open At U ncty using (VLow; vlow; module VLow; codeOf; JoinAt; module JoinAt; joinAt; bjJ; outZ; outNZ)
-  open Lowering U ncty using (seqI; muIn; muOut; lowC; branchJ)
+  open Lowering U ncty using (seqI; muIn; muOut; lowC; branchJ; xchgL)
   open G U ncty using (KG; KGN; lowC-g; muIn-g)
   open Rel {FS} U wordOf using (W; At; cellPtr)
   open VRelW {FS} U wordOf using (VV; vone; vinl; vinr; vv-len; place; vmuC; vnil; vcons; LiveB)
@@ -133,7 +134,7 @@ module XK {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   logOf σ = LocState.ev-log (Mem.loc (VState.vmem σ))
 
   open Once.LinCore.VCode.Sim.Exchange.Runs.XR fmt ans bw {FS} ds f ldConst fr wordOf P
-    using (module H; Agr; agr-trans; agr-down; gets-agr; envN-agr; stkN-agr; outNil; outCons)
+    using (module H; Agr; agr-sets; agr-trans; agr-down; gets-agr; envN-agr; stkN-agr; module XS)
   open Once.LinCore.VCode.Sim.Exchange.BuildNode.XI fmt ans bw {FS} ds f ldConst fr wordOf P using (inNil; inCons)
   open H using (up-fresh; hd-word; one-name)
   open Once.LinCore.VCode.Trace.Residue.VR fmt {FS} ldConst fr P using (Tr)
@@ -237,10 +238,8 @@ module XK {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   module XC {G : LF} {Es S U′} {c : Codeᴵ (Es ∣ μt (Kone ⊕f G) ∷ LF∙ (Kone ⊕f G) (μt (Kone ⊕f G)) ∷ S) U′} {r : Ret U′ T₀}
             {es : Slots Es} {os : Stk S} {i : Id} {n : ℕ} {σ : VState} {θ : Id → ℕ} {F : St} {h : (Id → ℕ)}
             (ρ : Root F) (en : All (λ _ → Nm) Es) (np nl : Nm) (nr : All (λ _ → Nm) S) (ec : CIn c) {kk : Kont U′} (kg : KG kk) (σL : St)
-            (fi : Fin σL (proj₂ (muOut lay-null (wsz (LF∙ (Kone ⊕f G) (μt (Kone ⊕f G)))) true (hd np)
-                     (λ old σ₁ → muIn lay-null (wsz (LF∙ (Kone ⊕f G) (μt (Kone ⊕f G)))) nl (λ p′ σ₂ → lowC (en ∥ₙ (p′ ∷ old ∷ nr)) c ec kk σ₂) σ₁) σL)) F)
-            (hc : VState.code σ ≡ proj₁ (muOut lay-null (wsz (LF∙ (Kone ⊕f G) (μt (Kone ⊕f G)))) true (hd np)
-                     (λ old σ₁ → muIn lay-null (wsz (LF∙ (Kone ⊕f G) (μt (Kone ⊕f G)))) nl (λ p′ σ₂ → lowC (en ∥ₙ (p′ ∷ old ∷ nr)) c ec kk σ₂) σ₁) σL))
+            (fi : Fin σL (proj₂ (xchgL lay-null (wsz (LF∙ (Kone ⊕f G) (μt (Kone ⊕f G)))) np nl (λ p′ old σ₂ → lowC (en ∥ₙ (p′ ∷ old ∷ nr)) c ec kk σ₂) σL)) F)
+            (hc : VState.code σ ≡ proj₁ (xchgL lay-null (wsz (LF∙ (Kone ⊕f G) (μt (Kone ⊕f G)))) np nl (λ p′ old σ₂ → lowC (en ∥ₙ (p′ ∷ old ∷ nr)) c ec kk σ₂) σL))
             (hb : VState.blocks σ ≡ St.blks F) (hf : VState.frame σ ≡ fr (rootFun ρ))
             (pe : EnvN (rdOf θ σ) (VState.env σ) en es) (pr : StkN (rdOf θ σ) (VState.env σ) nr os)
             (be : BelowA (St.fresh σL) en) (bp : Below (St.fresh σL) np) (bl : Below (St.fresh σL) nl) (br : BelowA (St.fresh σL) nr)
@@ -266,23 +265,17 @@ module XK {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
     H = LocState.heapMem (Mem.loc m)
     al = Mem.alloc m
 
-    kI : Nm → Nm → St → VCode ℕ × St
-    kI old p′ σ₂ = lowC (en ∥ₙ (p′ ∷ old ∷ nr)) c ec kk σ₂
+    -- the exchange's continuation (what follows, on the new node's and the old layer's names), its runs
+    kX : Nm → Nm → St → VCode ℕ × St
+    kX p′ old σ₂ = lowC (en ∥ₙ (p′ ∷ old ∷ nr)) c ec kk σ₂
 
-    kO : Nm → St → VCode ℕ × St
-    kO old σ₁ = muIn lay-null w nl (kI old) σ₁
+    kXg : ∀ a b σ′ → Grows σ′ (proj₂ (kX a b σ′))
+    kXg a b σ′ = lowC-g (en ∥ₙ (a ∷ b ∷ nr)) c ec kg σ′
 
-    kIg : ∀ old → KGN (kI old)
-    kIg old p′ σ₂ = lowC-g (en ∥ₙ (p′ ∷ old ∷ nr)) c ec kg σ₂
-
-    kOg : KGN kO
-    kOg old σ₁ = muIn-g lay-null w nl {kk = kI old} (kIg old) σ₁
-
-    js : Nm
-    js = proj₁ (freshV w cL)
+    module X = XS {F} w′ np nl kX kXg σL fi
 
     σ₀ : VState
-    σ₀ = vstate frm bl₀ (proj₁ (muOut lay-null w true (hd np) kO σL)) e m sk
+    σ₀ = vstate frm bl₀ X.cX e m sk
 
     eqσ : σ ≡ σ₀
     eqσ = cong (λ cd → record σ { code = cd }) hc
@@ -294,57 +287,44 @@ module XK {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
     FOKa : AllocState {FS} → Set
     FOKa a = Ctr a × AllocState.frame-slots a ≡ frm × SavedOK (AllocState.saved-frames a) sk
 
-    -- ★ the exchange's end: the new node at the inner join's name, the old layer at the outer's
-    finish : ∀ {a v : MV (LF∙ (Kone ⊕f G) (μt (Kone ⊕f G)))} (σJ : St) → proj₂ (freshV w cL) ≤ St.fresh σJ
-           → ∀ N₁ e₁ m₁ → stepsS P N₁ σ₀ ≡ vstate frm bl₀ (proj₁ (kO js σJ)) e₁ m₁ sk → Agr e₁ e cL
-           → (σJ′ : St) → (fJ′ : Fin σJ′ (proj₂ (kI js (proj₁ (freshV 1 (St.fresh σJ))) σJ′)) F) → suc (St.fresh σJ) ≤ St.fresh σJ′
-           → ∀ N₂ e₂ m₂ → stepsS P N₂ (vstate frm bl₀ (proj₁ (kO js σJ)) e₁ m₁ sk)
-                           ≡ vstate frm bl₀ (proj₁ (kI js (proj₁ (freshV 1 (St.fresh σJ))) σJ′)) e₂ m₂ sk
-           → Agr e₂ e₁ (St.fresh σJ)
-           → (θ′ : Id → ℕ) → ∀ {wsN wsO}
-           → gets e₂ (proj₁ (freshV 1 (St.fresh σJ))) ≡ just wsN → VV (θ′ , LocState.heapMem (Mem.loc m₂) , Mem.alloc m₂) (mmu i a) wsN
-           → gets e₁ js ≡ just wsO → VV (θ′ , LocState.heapMem (Mem.loc m₂) , Mem.alloc m₂) v wsO
-           → (∀ {e′} → EnvN (θ , H , al) e′ en es → EnvN (θ′ , LocState.heapMem (Mem.loc m₂) , Mem.alloc m₂) e′ en es)
-           → (∀ {e′} → StkN (θ , H , al) e′ nr os → StkN (θ′ , LocState.heapMem (Mem.loc m₂) , Mem.alloc m₂) e′ nr os)
-           → KR (θ′ , LocState.heapMem (Mem.loc m₂) , Mem.alloc m₂) (F , ρ) kk r sk
-           → Inj θ′ h → LocState.halted (Mem.loc m₂) ≡ false
-           → LocState.ev-log (Mem.loc m₂) ≡ LocState.ev-log (Mem.loc m)
-           → FOKa (Mem.alloc m₂)
-           → Tr N₁ σ₀ → Tr N₂ (vstate frm bl₀ (proj₁ (kO js σJ)) e₁ m₁ sk)
+    -- ★ the exchange's end: the join reached, the new node at its first name, the old layer at the rest
+    finish : ∀ {a v : MV (LF∙ (Kone ⊕f G) (μt (Kone ⊕f G)))} {wN : W} {wsO : List W} {mX : Mem}
+           → X.Lands σ₀ (wN ∷ wsO) mX → (θ′ : Id → ℕ)
+           → VV (θ′ , LocState.heapMem (Mem.loc mX) , Mem.alloc mX) (mmu i a) (wN ∷ [])
+           → VV (θ′ , LocState.heapMem (Mem.loc mX) , Mem.alloc mX) v wsO
+           → (∀ {e′} → EnvN (θ , H , al) e′ en es → EnvN (θ′ , LocState.heapMem (Mem.loc mX) , Mem.alloc mX) e′ en es)
+           → (∀ {e′} → StkN (θ , H , al) e′ nr os → StkN (θ′ , LocState.heapMem (Mem.loc mX) , Mem.alloc mX) e′ nr os)
+           → KR (θ′ , LocState.heapMem (Mem.loc mX) , Mem.alloc mX) (F , ρ) kk r sk
+           → Inj θ′ h → LocState.halted (Mem.loc mX) ≡ false
+           → LocState.ev-log (Mem.loc mX) ≡ LocState.ev-log (Mem.loc m)
+           → FOKa (Mem.alloc mX)
            → XRes c r (es ∥ mmu i a ∷ˢ v ∷ˢ os) n σ h
-    finish {a} {v} σJ bJ N₁ e₁ m₁ EQ₁ A₁ σJ′ fJ′ bJ′ N₂ e₂ m₂ EQ₂ A₂ θ′ {wsN} {wsO} gN vN gO vO envX stkX kr′ IJ h₂ lg FO T₁ T₂ =
-      N₁ + N₂ , σ′ , EQ , (Wf , IJ) , lg , FO , tr-plus {N₁} {N₂} (trans (cong (stepsS P N₁) eqσ) EQ₁) (subst (Tr N₁) (sym eqσ) T₁) T₂
-      where
-        c₀ = St.fresh σJ
-        js′ = proj₁ (freshV 1 c₀)
-        L′ : VLow F c
-        L′ = vlow (en ∥ₙ (js′ ∷ js ∷ nr)) ec kk kg σJ′ fJ′
-        σ′ = vstate frm bl₀ (codeOf F L′) e₂ m₂ sk
-        EQ : stepsS P (N₁ + N₂) σ ≡ σ′
-        EQ = trans (cong (stepsS P (N₁ + N₂)) eqσ) (trans (steps-+ N₁ N₂ σ₀) (trans (cong (stepsS P N₂) EQ₁) EQ₂))
-        cJ : cL ≤ c₀
-        cJ = Data.Nat.Properties.≤-trans (up-fresh w cL) bJ
-        c₀≤ : c₀ ≤ St.fresh σJ′
-        c₀≤ = Data.Nat.Properties.≤-trans (Data.Nat.Properties.n≤1+n c₀) bJ′
-        cL≤ : cL ≤ St.fresh σJ′
-        cL≤ = Data.Nat.Properties.≤-trans cJ c₀≤
-        A : Agr e₂ e cL
-        A = agr-trans (agr-down A₂ cJ) A₁
-        bjs : Below c₀ js
-        bjs = below-up js (freshV-below w cL) bJ
-        gO₂ : gets e₂ js ≡ just wsO
-        gO₂ = trans (gets-agr js A₂ bjs) gO
-        cfgR : CfgN (θ′ , LocState.heapMem (Mem.loc m₂) , Mem.alloc m₂) e₂ (en ∥ₙ (js′ ∷ js ∷ nr)) (es ∥ mmu i a ∷ˢ v ∷ˢ os)
-        cfgR = envX (envN-agr en es A be pe) , ((wsN , gN , vN) , ((wsO , gO₂ , vO) , stkX (stkN-agr nr os A br pr)))
-        Wf : VRelated c r (es ∥ mmu i a ∷ˢ v ∷ˢ os) n σ′
-        Wf = record
-          { v-θ    = θ′
-          ; v-pt   = vp-low ρ L′
-          ; v-here = refl , hb , hf , cfgR
-                   , ( belowA-up en be cL≤
-                     , (below-up js′ (freshV-below 1 c₀) bJ′ , (below-up js bjs c₀≤ , belowA-up nr br cL≤)) )
-          ; v-kr   = kr′
-          ; v-run  = h₂ }
+    finish {a} {v} {wN} {wsO} {mX} (X.lands N e′ EQ gj ag tr) θ′ vN vO envX stkX kr′ IJ h₂ lg FO =
+      let cJ≤ : cL ≤ St.fresh X.σJ
+          cJ≤ = Data.Nat.Properties.≤-trans (up-fresh (suc w) cL) (JoinAt.frJ X.JA)
+          bjs : Below (proj₂ (freshV (suc w) cL)) X.js
+          bjs = freshV-below (suc w) cL
+          nm′ = en ∥ₙ (Data.List.take 1 X.js ∷ Data.List.drop 1 X.js ∷ nr)
+          rd′ = (θ′ , LocState.heapMem (Mem.loc mX) , Mem.alloc mX)
+          cfgR : CfgN rd′ e′ nm′ (es ∥ mmu i a ∷ˢ v ∷ˢ os)
+          cfgR = envX (envN-agr en es ag be pe)
+               , ((wN ∷ [] , gets-take e′ 1 X.js gj , vN) , ((wsO , gets-drop e′ 1 X.js gj , vO) , stkX (stkN-agr nr os ag br pr)))
+          Wf : VRelated c r (es ∥ mmu i a ∷ˢ v ∷ˢ os) n (vstate frm bl₀ X.cJ e′ mX sk)
+          Wf = record
+            { v-θ    = θ′
+            ; v-pt   = vp-low ρ (vlow nm′ ec kk kg X.σJ (JoinAt.finJ X.JA))
+            ; v-here = refl , hb , hf , cfgR
+                     , ( belowA-up en be cJ≤
+                       , ( below-up (Data.List.take 1 X.js) (Data.List.Relation.Unary.All.head bjs ∷ []) (JoinAt.frJ X.JA)
+                         , (below-up (Data.List.drop 1 X.js) (Data.List.Relation.Unary.All.tail bjs) (JoinAt.frJ X.JA) , belowA-up nr br cJ≤)) )
+            ; v-kr   = kr′
+            ; v-run  = h₂ }
+      in N , vstate frm bl₀ X.cJ e′ mX sk , trans (cong (stepsS P N) eqσ) EQ , (Wf , IJ) , lg , FO , subst (Tr N) (sym eqσ) tr
+
+    -- a free's frame after a heap and an allocator as they were
+    frmPre : ∀ {H₁ H₂ : HeapLocation → Maybe W} {al₁ al₂ : AllocState {FS}} {L : List ℕ}
+           → H₁ ≡ H → al₁ ≡ al → Frm H₁ H₂ al₁ al₂ L → Frm H H₂ al al₂ L
+    frmPre refl refl fm = fm
 
     -- kept by an allocator as it was
     eqOK : ∀ {a a′ : AllocState {FS}} → a′ ≡ a → FOKa a → FOKa a′

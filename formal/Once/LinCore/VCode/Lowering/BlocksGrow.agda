@@ -275,12 +275,38 @@ module G (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S)
                        ++ freeIf fr p (cellW lay-null w)) (jmp J (proj₁ (freshN w σ₁))) , proj₂ (freshN w σ₁)}
       {kk} (λ J σ₁ → grows-same refl (freshN-≤ w σ₁)) (λ J σ₁ → grows-same refl (freshN-≤ w σ₁)) kg σ
 
+  -- two blocks of their own: two reserved, the first side, its fill, the second, its fill
+  arms-g : ∀ t {f₀ f₁ : St → VCode ℕ × St} → (∀ σ → Grows σ (proj₂ (f₀ σ))) → (∀ σ → Grows σ (proj₂ (f₁ σ)))
+         → ∀ σ → Grows σ (proj₂ (arms t f₀ f₁ σ))
+  arms-g t {f₀} {f₁} g₀ g₁ σ =
+    let s₁ = proj₂ (reserve σ) ; s₂ = proj₂ (reserve s₁)
+        a₀ = f₀ s₂
+        h₂ : Grows σ s₂
+        h₂ = grows-trans (grows-reserve {σ}) (grows-reserve {s₁})
+        f₃ = grows-fill {s = σ} (vblock [] (proj₁ a₀)) (grows-refl {σ}) (grows-trans h₂ (g₀ s₂))
+        a₁ = f₁ (fill (length (St.blks σ)) (vblock [] (proj₁ a₀)) (proj₂ a₀))
+    in grows-fill {s = s₁} (vblock [] (proj₁ a₁)) (grows-reserve {σ}) (grows-trans f₃ (g₁ _))
+
+  -- (D803) the null-nil exchange's sides: the old node null, a cell
+  xnNil-g : ∀ w l J σ → Grows σ (proj₂ (xnNil w l J (freshN w σ)))
+  xnNil-g w l J σ =
+    pre-g (Data.List.map (λ n → vtag n nullTag) (proj₁ (freshN w σ)))
+          (muIn lay-null w l (λ r σ₃ → jmp J (r ++ proj₁ (freshN w σ)) , σ₃) (proj₂ (freshN w σ)))
+          (grows-from refl (freshN-≤ w σ) (muIn-g lay-null w l {λ r σ₃ → jmp J (r ++ proj₁ (freshN w σ)) , σ₃} (λ r σ₃ → grows-refl) (proj₂ (freshN w σ))))
+
+  xnCons-g : ∀ w p l J σ → Grows σ (proj₂ (xnCons w p l J (freshN w σ)))
+  xnCons-g w p l J σ =
+    pre-g (vtag (hd (proj₁ (freshN w σ))) consTag ∷ ldN p 0 (cellOrd (Data.List.drop 1 (proj₁ (freshN w σ)))))
+          (arms (hd l) (λ σ₃ → xnFree w p J (proj₁ (freshN w σ)) (freshN 1 σ₃)) (xnKeep w p l J (proj₁ (freshN w σ))) (proj₂ (freshN w σ)))
+          (grows-from refl (freshN-≤ w σ) (arms-g (hd l) {λ σ₃ → xnFree w p J (proj₁ (freshN w σ)) (freshN 1 σ₃)} {xnKeep w p l J (proj₁ (freshN w σ))} (λ σ₃ → grows-same refl (freshN-≤ 1 σ₃)) (λ σ₃ → grows-refl) (proj₂ (freshN w σ))))
+
   xchgL-g : ∀ lay w p l {k : Nm → Nm → St → VCode ℕ × St} → (∀ a b σ → Grows σ (proj₂ (k a b σ)))
           → ∀ σ → Grows σ (proj₂ (xchgL lay w p l k σ))
   xchgL-g lay-cell w p l {k} kg σ = let r = freshN w σ in pre-g (ldN (hd p) 0 (proj₁ r) ++ stN (hd p) 0 l) (k p (proj₁ r) (proj₂ r)) (grows-from refl (freshN-≤ w σ) (kg _ _ _))
   xchgL-g lay-null w p l {k} kg σ =
-    muOut-g lay-null w true (hd p) {λ old σ₁ → muIn lay-null w l (λ p′ σ₂ → k p′ old σ₂) σ₁}
-      (λ old σ₁ → muIn-g lay-null w l {λ p′ σ₂ → k p′ old σ₂} (λ p′ σ₂ → kg p′ old σ₂) σ₁) σ
+    branchJ-g (hd p) (suc w) {λ J σ₁ → xnNil w l J (freshN w σ₁)} {λ J σ₁ → xnCons w (hd p) l J (freshN w σ₁)}
+      {λ js σ′ → k (Data.List.take 1 js) (Data.List.drop 1 js) σ′}
+      (λ J σ₁ → xnNil-g w l J σ₁) (λ J σ₁ → xnCons-g w (hd p) l J σ₁) (λ js σ′ → kg (Data.List.take 1 js) (Data.List.drop 1 js) σ′) σ
 
   -- the null-nil copy: six blocks reserved, five filled, the continuation, the exit filled
   copyL-g : ∀ lay e w {kk} → KGN kk → ∀ σ → Grows σ (proj₂ (copyL lay e w kk σ))
