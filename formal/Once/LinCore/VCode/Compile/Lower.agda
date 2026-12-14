@@ -56,7 +56,7 @@ open import Once.LinCore.CoreOpt.Rewrite fmt using (wordsOnly)
 open import Once.LinCore.CoreOpt.Recognise.Entry using (Gen; g-head; g-lit)
 open import Once.LinCore.CoreOpt.Recognise.Monoid fmt using (MonoidFold; mfold; mcase; monoidFold?; monoidWhy; lent-no-arm)
 open import Once.LinCore.CoreOpt.Normalise fmt using (SV; sv-var; sv-lit; sv-unit; sv-pair; sv-op)
-open import Once.LinCore.CoreOpt.Recognise.Store fmt using (smap; sfilter; sexpand)
+open import Once.LinCore.CoreOpt.Recognise.Store fmt using (smap; sfilter; sexpand; srfold)
 open import Once.LinCore.CoreOpt.Recognise.Verdict fmt using (Verdict; forward-monoid; general; store-map; foldVerdict; monoidVerdict)
 open import Once.SourcePath using (SrcPath)
 import Data.Bool
@@ -879,21 +879,26 @@ module Lowering (U : Univ)
   -- kept, the list itself the answer. A normal form's code: the head's name `hd`, fresh names from `fr`
   svOpC : List (VIns ℕ) × Nm × ℕ → List (VIns ℕ) → Maybe (List (VIns ℕ) × List ℕ × ℕ)
   svOpC (js , rs , fr) is = just (is ++ js , rs , fr)
-  svC  : SV → ℕ → ℕ → Maybe (List (VIns ℕ) × List ℕ × ℕ)
-  svC2 : Maybe (List (VIns ℕ) × List ℕ × ℕ) → SV → ℕ → Maybe (List (VIns ℕ) × List ℕ × ℕ)
-  svCat : List (VIns ℕ) → List ℕ → Maybe (List (VIns ℕ) × List ℕ × ℕ) → Maybe (List (VIns ℕ) × List ℕ × ℕ)
+  -- (the head's name `hd`; the folded tail's `ac`, when there is one)
+  svCA : SV → ℕ → Maybe ℕ → ℕ → Maybe (List (VIns ℕ) × List ℕ × ℕ)
   svOp : Sig → Maybe (List (VIns ℕ) × List ℕ × ℕ) → Maybe (List (VIns ℕ) × List ℕ × ℕ)
-  svC (sv-var zero) hd fr = just ([] , hd ∷ [] , fr)
-  svC (sv-lit {b} v) hd fr = just (vlit {b = b} fr v ∷ [] , fr ∷ [] , suc fr)
-  svC sv-unit hd fr = just ([] , [] , fr)
-  svC (sv-pair a b) hd fr = svC2 (svC a hd fr) b hd
-  svC (sv-op s a) hd fr = svOp s (svC a hd fr)
+  svC2 : Maybe (List (VIns ℕ) × List ℕ × ℕ) → SV → ℕ → Maybe ℕ → Maybe (List (VIns ℕ) × List ℕ × ℕ)
+  svCat : List (VIns ℕ) → List ℕ → Maybe (List (VIns ℕ) × List ℕ × ℕ) → Maybe (List (VIns ℕ) × List ℕ × ℕ)
+  svCA (sv-var zero) hd ac fr = just ([] , hd ∷ [] , fr)
+  svCA (sv-var (suc zero)) hd (just a) fr = just ([] , a ∷ [] , fr)
+  svCA (sv-lit {b} v) hd ac fr = just (vlit {b = b} fr v ∷ [] , fr ∷ [] , suc fr)
+  svCA sv-unit hd ac fr = just ([] , [] , fr)
+  svCA (sv-pair a b) hd ac fr = svC2 (svCA a hd ac fr) b hd ac
+  svCA (sv-op s a) hd ac fr = svOp s (svCA a hd ac fr)
   {-# CATCHALL #-}
-  svC v hd fr = nothing
-  svC2 (just (is , as , fr′)) b hd = svCat is as (svC b hd fr′)
-  svC2 nothing b hd = nothing
+  svCA v hd ac fr = nothing
+  svC2 (just (is , as , fr′)) b hd ac = svCat is as (svCA b hd ac fr′)
+  svC2 nothing b hd ac = nothing
   svCat is as (just (js , bs , fr″)) = just (is ++ js , as ++ bs , fr″)
   svCat is as nothing = nothing
+
+  svC : SV → ℕ → ℕ → Maybe (List (VIns ℕ) × List ℕ × ℕ)
+  svC v hd fr = svCA v hd nothing fr
   svOp s (just (is , as , fr)) = svOpC (opCode s as fr (cmpOf s)) is
   svOp s nothing = nothing
 
@@ -989,6 +994,40 @@ module Lowering (U : Univ)
   expCode j wE wC (just (is , rs , fr)) dflt = expFun j wE wC is rs fr
   expCode j wE wC nothing dflt = dflt
 
+  -- ★ (prototype, the general consumer) a RIGHT FOLD into a word: the list reversed in place (each link pointed
+  -- back), then walked from its last cell, the accumulator (nil's constant, `ni`/`na`) stepped by the cons's
+  -- expression (`ci`/`cr`, the head `wE + 20`, the accumulator `wE + 21`), the chain freed whole at the end (D633)
+  rfFun : ℕ → ℕ → ℕ → List (VIns ℕ) → ℕ → List (VIns ℕ) → ℕ → ℕ → VFun ℕ
+  rfFun j wE wC ni na ci cr fr =
+    let x = wE ; z = wE + 1
+        c₀ = wE + 2 ; p₀ = wE + 3
+        c₁ = wE + 4 ; p₁ = wE + 5 ; n₁ = wE + 6
+        p₂ = wE + 7
+        c₃ = wE + 8 ; f₃ = wE + 9 ; n₃ = wE + 10
+        r₄ = wE + 11 ; f₄ = wE + 12 ; l₄ = wE + 13
+        a₅ = wE + 14
+        h = wE + 20 ; a = wE + 21
+        revL = 0 ; revcL = 1 ; up0L = 2 ; upL = 3 ; doneL = 4 ; nilL = 5
+        rev  = vblock (c₀ ∷ p₀ ∷ []) (brt c₀ up0L (p₀ ∷ []) revcL (c₀ ∷ p₀ ∷ []))
+        revc = vblock (c₁ ∷ p₁ ∷ []) (vld n₁ c₁ cellLink ⨾ vst c₁ cellLink p₁ ⨾ jmp revL (n₁ ∷ c₁ ∷ []))
+        up0  = vblock (p₂ ∷ []) (seqI ni (brt p₂ nilL (na ∷ []) upL (p₂ ∷ na ∷ p₂ ∷ [])))
+        up   = vblock (c₃ ∷ a ∷ f₃ ∷ []) (vld h c₃ consHead ⨾ seqI ci (vld n₃ c₃ cellLink
+                 ⨾ brt n₃ doneL (cr ∷ f₃ ∷ c₃ ∷ []) upL (n₃ ∷ cr ∷ f₃ ∷ [])))
+        done = vblock (r₄ ∷ f₄ ∷ l₄ ∷ []) (vfreec f₄ l₄ wC ⨾ ret (r₄ ∷ []))
+        nil  = vblock (a₅ ∷ []) (ret (a₅ ∷ []))
+    in mkFun (e-fn (nameOf j)) (Data.List.upTo wE ++ x ∷ [])
+             (vlit {b = int} z (+_ zero) ⨾ jmp revL (x ∷ z ∷ []) , st fr (rev ∷ revc ∷ up0 ∷ up ∷ done ∷ nil ∷ []))
+
+  rfCode2 : ℕ → ℕ → ℕ → List (VIns ℕ) → ℕ → Maybe (List (VIns ℕ) × List ℕ × ℕ) → VFun ℕ → VFun ℕ
+  rfCode2 j wE wC ni na (just (ci , (cr ∷ []) , fr)) dflt = rfFun j wE wC ni na ci cr fr
+  {-# CATCHALL #-}
+  rfCode2 j wE wC ni na m dflt = dflt
+
+  rfCode : ℕ → ℕ → ℕ → Maybe (List (VIns ℕ) × List ℕ × ℕ) → SV → VFun ℕ → VFun ℕ
+  rfCode j wE wC (just (ni , (na ∷ []) , fr)) c dflt = rfCode2 j wE wC ni na (svCA c (wE + 20) (just (wE + 21)) fr) dflt
+  {-# CATCHALL #-}
+  rfCode j wE wC m c dflt = dflt
+
   storeCode : ℕ → ℕ → Maybe (List (VIns ℕ) × List ℕ × ℕ) → VFun ℕ → VFun ℕ
   storeCode j wE (just (is , (r ∷ []) , fr)) dflt = storeMapFun j wE is r fr
   {-# CATCHALL #-}
@@ -1074,6 +1113,8 @@ module Lowering (U : Univ)
   armOr ds j F {pa = pa} alg ev (just (general _))  = lowBlock j (kfold {at = pa} ds F alg) ev
   armOr ds j F {E} {pa = pa} alg ev (just (store-map (smap h))) =
     storeCode j (wsz E) (svC h (wsz E + 3) (wsz E + 10)) (lowBlock j (kfold {at = pa} ds F alg) ev)
+  armOr ds j F {E} {pa = pa} alg ev (just (store-map (srfold n c))) =
+    rfCode j (wsz E) (cellW (muLay F) (wsz (LF∙ F (μt F)))) (svC n (wsz E + 20) (wsz E + 30)) c (lowBlock j (kfold {at = pa} ds F alg) ev)
   armOr ds j F {E} {pa = pa} alg ev (just (store-map (sexpand hs))) =
     expCode j (wsz E) (cellW (muLay F) (wsz (LF∙ F (μt F)))) (svAll hs (wsz E + 3) (wsz E + 10)) (lowBlock j (kfold {at = pa} ds F alg) ev)
   armOr ds j F {E} {pa = pa} alg ev (just (store-map (sfilter c k h))) =

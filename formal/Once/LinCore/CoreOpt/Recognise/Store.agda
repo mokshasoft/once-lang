@@ -18,7 +18,7 @@ module Once.LinCore.CoreOpt.Recognise.Store (fmt : TargetNum) where
 
 open import Data.Bool using (Bool; true; false; _∧_)
 open import Data.Maybe using (Maybe; just; nothing; _<∣>_; _>>=_)
-open import Data.Nat using (ℕ; zero; suc)
+open import Data.Nat using (ℕ; zero; suc; _+_; _≡ᵇ_)
 open import Data.List using (List; []; _∷_)
 open import Once.LinCore.Core.Syntax fmt
 open import Once.LinCore.CoreOpt.Normalise fmt using (normal; envOf; SV; sv-unit; sv-pair; sv-inl; sv-inr; sv-var; sv-lit; sv-op; sv-in; sv-cond; pureSig)
@@ -31,6 +31,9 @@ data StoreMap : Set where
   sfilter : SV → Bool → SV → StoreMap
   -- (stage 3) an EXPAND: the heads of the k ≥ 2 cells each element becomes, first first
   sexpand : List SV → StoreMap
+  -- (prototype, the general consumer) a RIGHT FOLD into a word: nil's constant, the cons's expression of the head
+  -- (`v0`) and the folded tail (`v1`, read once): reversed in place, then folded forward, freed whole
+  srfold : SV → SV → StoreMap
 
 -- a list of one word per cell
 wordList : LF → Bool
@@ -113,8 +116,52 @@ readStore true  (just v) = consOf v
 readStore true  nothing  = nothing
 readStore false m        = nothing
 
+-- a pure expression of the head and the tail; how often it reads the tail
+pureHT : SV → Bool
+pureHT (sv-var zero)       = true
+pureHT (sv-var (suc zero)) = true
+pureHT (sv-lit v)          = true
+pureHT sv-unit             = true
+pureHT (sv-pair a b)       = pureHT a ∧ pureHT b
+pureHT (sv-op s a)         = pureSig s ∧ pureHT a
+{-# CATCHALL #-}
+pureHT _                   = false
+
+tails : SV → ℕ
+tails (sv-var (suc zero)) = 1
+tails (sv-pair a b)       = tails a + tails b
+tails (sv-op s a)         = tails a
+{-# CATCHALL #-}
+tails _                   = 0
+
+-- a constant: a literal
+isConst : SV → Bool
+isConst (sv-lit v) = true
+{-# CATCHALL #-}
+isConst _ = false
+
+isWordT : LTy → Bool
+isWordT (Bt b) = true
+{-# CATCHALL #-}
+isWordT _ = false
+
+rfIf : Bool → SV → SV → Maybe StoreMap
+rfIf true  n c = just (srfold n c)
+rfIf false n c = nothing
+
+readRF : Maybe SV → Maybe SV → Maybe StoreMap
+readRF (just n) (just c) = rfIf (isConst n ∧ pureHT c ∧ (tails c ≡ᵇ 1)) n c
+{-# CATCHALL #-}
+readRF n c = nothing
+
+rfOf : Bool → Maybe SV → Maybe SV → Maybe StoreMap
+rfOf true  n c = readRF n c
+rfOf false n c = nothing
+
 -- ★ the reader
 storeFold? : ∀ {Γ E A} (ds : Defs Γ) (F : LF) → Tm Γ E (LF∙ F A) A → Maybe StoreMap
 storeFold? {E = E} {A = A} ds F alg =
   readStore (wordList F ∧ wordListT A ∧ isNilN (normal ds alg (envOf E) (sv-inl sv-unit)))
             (normal ds alg (envOf E) (sv-inr (sv-pair (sv-var 0) (sv-var 1))))
+  <∣> rfOf (wordList F ∧ isWordT A) (normal ds alg (envOf E) (sv-inl sv-unit)) (normal ds alg (envOf E) (sv-inr (sv-pair (sv-var 0) (sv-var 1))))
+
