@@ -188,7 +188,7 @@ du_imageU_58 v0 v1 v2 v3 v4 v5 v6
          (coe v0) (coe MAlonzo.Code.Once.LinCore.Compile.Loader.d_bw_8)
          (coe v3) (coe v4) (coe v5) (coe v6))
       (coe
-         MAlonzo.Code.Once.LinCore.VCode.Compile.Sink.d_sinkF_458 (coe v0)
+         MAlonzo.Code.Once.LinCore.VCode.Compile.Sink.d_sinkF_556 (coe v0)
          (coe
             MAlonzo.Code.Once.LinCore.VCode.Compile.Simplify.d_simpF_1072
             (coe v0)
@@ -200,7 +200,7 @@ du_imageU_58 v0 v1 v2 v3 v4 v5 v6
          MAlonzo.Code.Data.List.Base.du_map_22
          (coe
             (\ v7 ->
-               MAlonzo.Code.Once.LinCore.VCode.Compile.Sink.d_sinkF_458
+               MAlonzo.Code.Once.LinCore.VCode.Compile.Sink.d_sinkF_556
                  (coe v0)
                  (coe
                     MAlonzo.Code.Once.LinCore.VCode.Compile.Simplify.d_simpF_1072

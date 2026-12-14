@@ -172,6 +172,7 @@ library
       MAlonzo.Code.Once.CCC.Target.X86Z45Z32.File
       MAlonzo.Code.Once.CCC.Target.X86Z45Z32.Syntax
       MAlonzo.Code.Once.CCC.Target.X86Z45Z64.AbstractToX86
+      MAlonzo.Code.Once.CCC.Target.X86Z45Z64.Peephole
       MAlonzo.Code.Once.CCC.Target.X86Z45Z64.RegSigop
       MAlonzo.Code.Once.CCC.Target.X86Z45Z32.RegSigop
       MAlonzo.Code.Once.CCC.Target.RiscV64.RegSigop

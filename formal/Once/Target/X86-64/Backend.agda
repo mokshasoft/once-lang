@@ -17,6 +17,7 @@ open import Once.Target.Backend using (Backend)
 open import Once.Compile.Emit using (entry-owner)
 import Once.CCC.Target.X86-64.File as F
 import Once.CCC.Target.X86-64.AbstractToX86 as L
+import Once.CCC.Target.X86-64.Peephole as P
 import Once.Arith.Backend.X86-64.Emit as A
 import Once.CCC.Target.X86-64.RegSigop as R
 
@@ -24,7 +25,7 @@ backend : Backend
 backend = record
   { File = F.Image ; print = F.print
   ; Payload = F.Payload ; payload = A.block-payload
-  ; file = λ t bs ex → F.mkImage (proj₂ (L.compile-trace-cnt entry-owner 0 t)) (just 0) bs ex
+  ; file = λ t bs ex → F.mkImage (P.peep (proj₂ (L.compile-trace-cnt entry-owner 0 t))) (just 0) bs ex
   ; empty = F.mkImage [] nothing [] []
   ; AsmWF = F.AsmWF
   ; reg-ops = R.reg-ops

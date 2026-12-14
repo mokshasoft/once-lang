@@ -21,7 +21,9 @@ module Once.LinCore.VCode.Compile.Sink (fmt : TargetNum) where
 
 open import Data.Nat using (ℕ)
 open import Data.Bool using (Bool; true; false; not; _∧_; _∨_)
-open import Data.List using (List; []; _∷_; map)
+open import Data.List using (List; []; _∷_; _++_; map)
+import Data.List
+import Data.Bool.ListAction
 open import Data.Bool.ListAction using (any)
 open import Once.SigOp.Info using (effect; EffectShape; Pure)
 open import Once.LinCore.Core.Syntax fmt using (Sig; module Sig)
@@ -75,24 +77,54 @@ passK k-pure i j = not (anyIn (defI i) (useI j)) ∧ not (anyIn (defI j) (useI i
 passK k-load i j = passK k-pure i j ∧ not (memW j)
 passK k-no   i j = false
 
--- `i` placed down `c`, before the first instruction it may not pass (or the jump)
-place   : VIns ℕ → VCode ℕ → VCode ℕ
-placeIf : Bool → VIns ℕ → VIns ℕ → VCode ℕ → VCode ℕ
-place i (j ⨾ c) = placeIf (passK (kindI i) i j) i j c
+-- the names a code reads
+usesK : VCode ℕ → List ℕ
+usesK (i ⨾ c)             = useI i ++ usesK c
+usesK (jmp l as)          = as
+usesK (brt t l₀ a₀ l₁ a₁) = t ∷ a₀ ++ a₁
+usesK (ret xs)            = xs
+usesK leave               = []
+
+-- (sinking `i` past `j` extends no live range: each of `i`'s operands is read again at `j` or after)
+-- (a constant's name — a literal, a tag, a code word, `ks` — is free to keep: an immediate, or made again)
+keeps : List ℕ → VIns ℕ → VIns ℕ → VCode ℕ → Bool
+keeps ks i j c = Data.Bool.ListAction.all (λ a → memN a ks ∨ memN a (useI j) ∨ memN a (usesK c)) (useI i)
+
+constI : VIns ℕ → List ℕ
+constI (vlit d v)  = d ∷ []
+constI (vtag d t)  = d ∷ []
+constI (vcode d ℓ) = d ∷ []
 {-# CATCHALL #-}
-place i c       = i ⨾ c
-placeIf true  i j c = j ⨾ place i c
-placeIf false i j c = i ⨾ j ⨾ c
+constI i           = []
 
-sinkC : VCode ℕ → VCode ℕ
-sinkC (i ⨾ c)               = place i (sinkC c)
-sinkC (jmp l as)            = jmp l as
-sinkC (brt t l₀ a₀ l₁ a₁)   = brt t l₀ a₀ l₁ a₁
-sinkC (ret xs)              = ret xs
-sinkC leave                 = leave
+constK : VCode ℕ → List ℕ
+constK (i ⨾ c)             = constI i ++ constK c
+constK (jmp l as)          = []
+constK (brt t l₀ a₀ l₁ a₁) = []
+constK (ret xs)            = []
+constK leave               = []
 
-sinkB : VBlock ℕ → VBlock ℕ
-sinkB b = vblock (VBlock.params b) (sinkC (VBlock.body b))
+-- `i` placed down `c`, before the first instruction it may not pass (or the jump)
+place   : List ℕ → VIns ℕ → VCode ℕ → VCode ℕ
+placeIf : List ℕ → Bool → VIns ℕ → VIns ℕ → VCode ℕ → VCode ℕ
+place ks i (j ⨾ c) = placeIf ks (passK (kindI i) i j ∧ keeps ks i j c) i j c
+{-# CATCHALL #-}
+place ks i c       = i ⨾ c
+placeIf ks true  i j c = j ⨾ place ks i c
+placeIf ks false i j c = i ⨾ j ⨾ c
+
+sinkC : List ℕ → VCode ℕ → VCode ℕ
+sinkC ks (i ⨾ c)               = place ks i (sinkC ks c)
+sinkC ks (jmp l as)            = jmp l as
+sinkC ks (brt t l₀ a₀ l₁ a₁)   = brt t l₀ a₀ l₁ a₁
+sinkC ks (ret xs)              = ret xs
+sinkC ks leave                 = leave
+
+sinkB : List ℕ → VBlock ℕ → VBlock ℕ
+sinkB ks b = vblock (VBlock.params b) (sinkC ks (VBlock.body b))
+
+sinkG : VFun ℕ → List ℕ → VFun ℕ
+sinkG f ks = vfun (VFun.name f) (VFun.frame f) (VFun.params f) (sinkC ks (VFun.entry f)) (map (sinkB ks) (VFun.blocks f)) (VFun.retw f)
 
 sinkF : VFun ℕ → VFun ℕ
-sinkF f = vfun (VFun.name f) (VFun.frame f) (VFun.params f) (sinkC (VFun.entry f)) (map sinkB (VFun.blocks f)) (VFun.retw f)
+sinkF f = sinkG f (constK (VFun.entry f) ++ Data.List.concatMap (λ b → constK (VBlock.body b)) (VFun.blocks f))
