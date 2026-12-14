@@ -276,8 +276,8 @@ compile-abstract (instr-store r p)                      = mov (place-of p) (reg 
 -- esi = heap top (set by the Host's `enter` to the region's bottom, C.5):
 --   mov eax, esi       ; Output := current heap top
 --   add esi, n*4       ; bump by n words (4-byte i386 words)
-compile-abstract (instr-alloc-heap n) =
-  mov (reg eax) (reg esi) ∷
+compile-abstract (instr-alloc-heap r n) =
+  mov (reg (reg-for r)) (reg esi) ∷
   add (reg esi) (imm (slots n)) ∷ []
 
 -- instr-dealloc-stack: deallocate N slots from stack

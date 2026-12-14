@@ -1091,7 +1091,7 @@ du_stepI_456 v0 v1 v2 v3 v4 v5
                 du_run_284 (coe v0)
                 (coe
                    MAlonzo.Code.Once.CCC.Machine.SMCore.C_instr'45'alloc'45'heap_3522
-                   (coe v7))
+                   (coe MAlonzo.Code.Once.CCC.Machine.SMCore.C_Output_58) (coe v7))
                 (coe v5))
       C_vfree_70 v6 v7
         -> coe

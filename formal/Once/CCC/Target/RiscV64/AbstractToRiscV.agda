@@ -296,8 +296,8 @@ compile-abstract (instr-store r p)                      = place-setup p ++ sd (r
 --   mv   a0, s2       ; Output := current heap top
 --   addi s2, s2, n*8  ; bump heap top by n words
 -- The freshly-allocated block lives at the OLD s2 value (now in a0).
-compile-abstract (instr-alloc-heap n) =
-  mv a0 s2 ∷
+compile-abstract (instr-alloc-heap r n) =
+  mv (reg-for r) s2 ∷
   addi s2 s2 (+ (slots n)) ∷ []
 
 -- instr-dealloc-stack: deallocate N slots from stack

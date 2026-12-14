@@ -76,7 +76,7 @@ tot r = Room.room-h r + Room.room-s r
 -- call or SigOp, and an entry, spend nothing here: their stack is in their
 -- function's static depth (`StackDepth.past`), which the budget carries.
 cells : AbstractInstr → ℕ
-cells (instr-alloc-heap n) = n
+cells (instr-alloc-heap _ n) = n
 {-# CATCHALL #-}
 cells _                    = 0
 

@@ -35,7 +35,7 @@ open Classes
 ------------------------------------------------------------------------
 
 size-of : AbstractInstr → List ℕ
-size-of (instr-alloc-heap k) = k ∷ []
+size-of (instr-alloc-heap _ k) = k ∷ []
 size-of (instr-free-heap k)  = k ∷ []
 -- (D640: a chain free's blocks are its size's)
 size-of (instr-free-chain k) = k ∷ []
@@ -57,8 +57,8 @@ module Fetch {FS : FrameSemantics} where
   sz-at (x ∷ P) zero    i k refl e = ∈-++⁺ˡ (subst (k ∈_) (sym e) (here refl))
   sz-at (x ∷ P) (suc n) i k f e = ∈-++⁺ʳ (size-of x) (sz-at P n i k f e)
 
-  sz-alloc : ∀ P n k → fetch P n ≡ just (instr-alloc-heap k) → Sz P k
-  sz-alloc P n k f = sz-at P n _ k f refl
+  sz-alloc : ∀ P n r k → fetch P n ≡ just (instr-alloc-heap r k) → Sz P k
+  sz-alloc P n r k f = sz-at P n _ k f refl
 
   sz-free : ∀ P n k → fetch P n ≡ just (instr-free-heap k) → Sz P k
   sz-free P n k f = sz-at P n _ k f refl

@@ -195,8 +195,8 @@ compile-abstract (instr-store r p)               = mov (place-of p) (reg (reg-fo
 -- The freshly-allocated block lives at the OLD r15 value (now in rax).
 -- This is a single-threaded bump allocator; no GC, no recycling. Heap
 -- size is bounded by the initial allocation (see runtime).
-compile-abstract (instr-alloc-heap n) =
-  mov (reg rax) (reg r15) ∷
+compile-abstract (instr-alloc-heap r n) =
+  mov (reg (reg-for r)) (reg r15) ∷
   add (reg r15) (imm (slots n)) ∷ []
 
 -- instr-dealloc-stack: deallocate N slots from stack

@@ -91,35 +91,35 @@ d_blocksAt_12 v0 v1 v2 v3
 d_ofImage'8344'_18 ::
   MAlonzo.Code.Once.Spec.Numerics.T_TargetNum_6 ->
   Bool ->
-  MAlonzo.Code.Once.CCC.Codegen.AllocExpandClasses.T_Alloc_396 ->
+  MAlonzo.Code.Once.CCC.Codegen.AllocExpandClasses.T_Alloc_400 ->
   [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3506] ->
   [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3506]
 d_ofImage'8344'_18 ~v0 v1 v2 v3 = du_ofImage'8344'_18 v1 v2 v3
 du_ofImage'8344'_18 ::
   Bool ->
-  MAlonzo.Code.Once.CCC.Codegen.AllocExpandClasses.T_Alloc_396 ->
+  MAlonzo.Code.Once.CCC.Codegen.AllocExpandClasses.T_Alloc_400 ->
   [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3506] ->
   [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3506]
 du_ofImage'8344'_18 v0 v1 v2
   = if coe v0
       then coe
-             MAlonzo.Code.Once.CCC.Codegen.AllocExpand.d_expand_142
-             (MAlonzo.Code.Once.CCC.Codegen.AllocExpandClasses.d_classes_402
+             MAlonzo.Code.Once.CCC.Codegen.AllocExpand.d_expand_146
+             (MAlonzo.Code.Once.CCC.Codegen.AllocExpandClasses.d_classes_406
                 (coe v1) (coe v2))
              v2
       else coe
-             MAlonzo.Code.Once.CCC.Codegen.AllocExpand.d_expand_142
-             (MAlonzo.Code.Once.CCC.Codegen.AllocExpandClasses.d_classes_402
+             MAlonzo.Code.Once.CCC.Codegen.AllocExpand.d_expand_146
+             (MAlonzo.Code.Once.CCC.Codegen.AllocExpandClasses.d_classes_406
                 (coe v1)
                 (coe
-                   MAlonzo.Code.Once.CCC.Codegen.AllocExpand.d_outline_194
+                   MAlonzo.Code.Once.CCC.Codegen.AllocExpand.d_outline_210
                    (coe
-                      MAlonzo.Code.Once.CCC.Codegen.AllocExpandClasses.d_dsizes_286
+                      MAlonzo.Code.Once.CCC.Codegen.AllocExpandClasses.d_dsizes_290
                       (coe v2))
                    (coe v2)))
-             (MAlonzo.Code.Once.CCC.Codegen.AllocExpand.d_outline_194
+             (MAlonzo.Code.Once.CCC.Codegen.AllocExpand.d_outline_210
                 (coe
-                   MAlonzo.Code.Once.CCC.Codegen.AllocExpandClasses.d_dsizes_286
+                   MAlonzo.Code.Once.CCC.Codegen.AllocExpandClasses.d_dsizes_290
                    (coe v2))
                 (coe v2))
 -- Once.LinCore.Compile.ImageAndFile.fileOfImage
@@ -127,7 +127,7 @@ d_fileOfImage_32 ::
   MAlonzo.Code.Once.Spec.Numerics.T_TargetNum_6 ->
   (MAlonzo.Code.Once.Spec.Name.T_CanonicalName_6 -> Integer) ->
   MAlonzo.Code.Once.Target.Backend.T_Backend_6 ->
-  MAlonzo.Code.Once.CCC.Codegen.AllocExpandClasses.T_Alloc_396 ->
+  MAlonzo.Code.Once.CCC.Codegen.AllocExpandClasses.T_Alloc_400 ->
   Bool ->
   [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3506] ->
   [MAlonzo.Code.Once.Arith.Machine.IR.T_ArithBlock_58] ->
@@ -137,7 +137,7 @@ d_fileOfImage_32 ~v0 v1 v2 v3 v4 v5 v6 v7
 du_fileOfImage_32 ::
   (MAlonzo.Code.Once.Spec.Name.T_CanonicalName_6 -> Integer) ->
   MAlonzo.Code.Once.Target.Backend.T_Backend_6 ->
-  MAlonzo.Code.Once.CCC.Codegen.AllocExpandClasses.T_Alloc_396 ->
+  MAlonzo.Code.Once.CCC.Codegen.AllocExpandClasses.T_Alloc_400 ->
   Bool ->
   [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3506] ->
   [MAlonzo.Code.Once.Arith.Machine.IR.T_ArithBlock_58] ->
@@ -332,31 +332,31 @@ d_imageAtV_116 v0 v1 v2 v3 v4 v5
 -- Once.LinCore.Compile.ImageAndFile.expandO
 d_expandO_126 ::
   MAlonzo.Code.Once.Spec.Numerics.T_TargetNum_6 ->
-  MAlonzo.Code.Once.CCC.Codegen.AllocExpandClasses.T_Alloc_396 ->
+  MAlonzo.Code.Once.CCC.Codegen.AllocExpandClasses.T_Alloc_400 ->
   [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3506] ->
   [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3506]
 d_expandO_126 ~v0 v1 v2 = du_expandO_126 v1 v2
 du_expandO_126 ::
-  MAlonzo.Code.Once.CCC.Codegen.AllocExpandClasses.T_Alloc_396 ->
+  MAlonzo.Code.Once.CCC.Codegen.AllocExpandClasses.T_Alloc_400 ->
   [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3506] ->
   [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3506]
 du_expandO_126 v0 v1
   = coe
-      MAlonzo.Code.Once.CCC.Codegen.AllocExpand.d_expand_142
-      (MAlonzo.Code.Once.CCC.Codegen.AllocExpandClasses.d_classes_402
+      MAlonzo.Code.Once.CCC.Codegen.AllocExpand.d_expand_146
+      (MAlonzo.Code.Once.CCC.Codegen.AllocExpandClasses.d_classes_406
          (coe v0) (coe v1))
       v1
 -- Once.LinCore.Compile.ImageAndFile.expandV
 d_expandV_132 ::
   MAlonzo.Code.Once.Spec.Numerics.T_TargetNum_6 ->
   Bool ->
-  MAlonzo.Code.Once.CCC.Codegen.AllocExpandClasses.T_Alloc_396 ->
+  MAlonzo.Code.Once.CCC.Codegen.AllocExpandClasses.T_Alloc_400 ->
   [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3506] ->
   [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3506]
 d_expandV_132 ~v0 v1 v2 v3 = du_expandV_132 v1 v2 v3
 du_expandV_132 ::
   Bool ->
-  MAlonzo.Code.Once.CCC.Codegen.AllocExpandClasses.T_Alloc_396 ->
+  MAlonzo.Code.Once.CCC.Codegen.AllocExpandClasses.T_Alloc_400 ->
   [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3506] ->
   [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3506]
 du_expandV_132 v0 v1 v2
@@ -365,9 +365,9 @@ du_expandV_132 v0 v1 v2
       else coe
              du_expandO_126 (coe v1)
              (coe
-                MAlonzo.Code.Once.CCC.Codegen.AllocExpand.d_outline_194
+                MAlonzo.Code.Once.CCC.Codegen.AllocExpand.d_outline_210
                 (coe
-                   MAlonzo.Code.Once.CCC.Codegen.AllocExpandClasses.d_dsizes_286
+                   MAlonzo.Code.Once.CCC.Codegen.AllocExpandClasses.d_dsizes_290
                    (coe v2))
                 (coe v2))
 -- Once.LinCore.Compile.ImageAndFile.fileAtᵛ
@@ -375,7 +375,7 @@ d_fileAt'7515'_146 ::
   MAlonzo.Code.Once.Spec.Numerics.T_TargetNum_6 ->
   (MAlonzo.Code.Once.Spec.Name.T_CanonicalName_6 -> Integer) ->
   MAlonzo.Code.Once.Target.Backend.T_Backend_6 ->
-  MAlonzo.Code.Once.CCC.Codegen.AllocExpandClasses.T_Alloc_396 ->
+  MAlonzo.Code.Once.CCC.Codegen.AllocExpandClasses.T_Alloc_400 ->
   Bool ->
   [MAlonzo.Code.Once.Compile.Source.T_CompiledSrc_58] ->
   MAlonzo.Code.Once.Spec.Type.T_Ty_8 ->
@@ -396,7 +396,7 @@ d_fileAt'7515'_146 v0 v1 v2 v3 v4 v5 v6 v7 v8 v9
 d_fileAt'7515''7512'_168 ::
   MAlonzo.Code.Once.Spec.Numerics.T_TargetNum_6 ->
   MAlonzo.Code.Once.Target.Backend.T_Backend_6 ->
-  MAlonzo.Code.Once.CCC.Codegen.AllocExpandClasses.T_Alloc_396 ->
+  MAlonzo.Code.Once.CCC.Codegen.AllocExpandClasses.T_Alloc_400 ->
   Bool ->
   [MAlonzo.Code.Once.Compile.Source.T_CompiledSrc_58] ->
   MAlonzo.Code.Once.Spec.Type.T_Ty_8 ->

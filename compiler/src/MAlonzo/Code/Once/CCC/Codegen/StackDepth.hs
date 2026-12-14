@@ -275,7 +275,7 @@ d_own'45'k_196 v0 v1
              (coe
                 MAlonzo.Code.Once.CCC.Label.d__'8801''7495''7477'__58 (coe v2)
                 (coe
-                   MAlonzo.Code.Once.CCC.Codegen.AllocExpand.d_skip'45'label_188))
+                   MAlonzo.Code.Once.CCC.Codegen.AllocExpand.d_skip'45'label_204))
              (coe C_o'45'start_120) (coe v0)
       C_k'45'jump_154 v2 -> coe v0
       C_k'45'branch_156 v2 -> coe v0

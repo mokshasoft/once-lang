@@ -115,7 +115,7 @@ private
   ext-sym-asm instr-call-closure = []
   ext-sym-asm (instr-sigop si) = ext-at-asm (SigOpInfo.sem si) _ (once-symbol-path-asm (SigOpInfo.name si))
   ext-sym-asm instr-save-closure-reg = []
-  ext-sym-asm (instr-alloc-heap _) = []
+  ext-sym-asm (instr-alloc-heap _ _) = []
   ext-sym-asm (instr-reg-op _) = []
 
 -- ★ an image's externs are symbols `as` reads

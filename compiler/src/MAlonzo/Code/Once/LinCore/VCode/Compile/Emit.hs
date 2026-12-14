@@ -3329,11 +3329,20 @@ d_insC_1210 v0 v1 v2 v3 v4 v5 v6 v7 v8 v9
                    (coe v12)))
       MAlonzo.Code.Once.LinCore.VCode.Syntax.C_valloc_64 v10 v11
         -> coe
-             MAlonzo.Code.Agda.Builtin.List.C__'8759'__22
+             MAlonzo.Code.Data.Bool.Base.du_if_then_else__44
+             (coe du_inReg_796 (coe v2) (coe v7) (coe v10))
              (coe
-                MAlonzo.Code.Once.CCC.Machine.SMCore.C_instr'45'alloc'45'heap_3522
-                (coe v11))
-             (coe du_put_814 (coe v2) (coe v5) (coe v7) (coe v10))
+                MAlonzo.Code.Agda.Builtin.List.C__'8759'__22
+                (coe
+                   MAlonzo.Code.Once.CCC.Machine.SMCore.C_instr'45'alloc'45'heap_3522
+                   (coe du_gp_800 (coe v7) (coe v10)) (coe v11))
+                (coe MAlonzo.Code.Agda.Builtin.List.C_'91''93'_16))
+             (coe
+                MAlonzo.Code.Agda.Builtin.List.C__'8759'__22
+                (coe
+                   MAlonzo.Code.Once.CCC.Machine.SMCore.C_instr'45'alloc'45'heap_3522
+                   (coe MAlonzo.Code.Once.CCC.Machine.SMCore.C_Output_58) (coe v11))
+                (coe du_put_814 (coe v2) (coe v5) (coe v7) (coe v10)))
       MAlonzo.Code.Once.LinCore.VCode.Syntax.C_vfree_70 v10 v11
         -> coe
              MAlonzo.Code.Agda.Builtin.List.C__'8759'__22

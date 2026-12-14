@@ -1688,7 +1688,7 @@ data AbstractInstr : Set where
   -- the abstract semantics treats every `instr-alloc-heap _` as a single
   -- fresh `AtDynamic` whose `sucLoc` chains give access to all n cells
   -- (HeapLocation already supports this).
-  instr-alloc-heap : ℕ → AbstractInstr
+  instr-alloc-heap : AbstractReg → ℕ → AbstractInstr   -- PROTOTYPE (0.159 build loop): the block into the register given
 
   -- Plan 0.29 (M5): register-only ops (plan 0.135: just `out-nz` now).
   -- No heap, no slot, frame-preserving — its whole cascade mirrors
@@ -2898,11 +2898,11 @@ module AbstractExec {FS : FrameSemantics} where
   -- the allocation call returns a fresh HeapLocation and an updated
   -- counter. Disjointness is then a consequence of the interface's
   -- `blocks-disjoint`, not a parallel inline derivation.
-  exec-abstract (instr-alloc-heap n) s alloc =
+  exec-abstract (instr-alloc-heap r n) s alloc =
     let result = AI.alloc-impl n (next-heap-ref alloc)
         addr = proj₁ result
         new-state = proj₁ (proj₂ result)
-    in record s { regs = writeReg (regs s) Output (SV-Ptr (AtDynamic addr)) } ,
+    in record s { regs = writeReg (regs s) r (SV-Ptr (AtDynamic addr)) } ,
        record alloc { next-heap-ref = new-state
                     -- the fresh block gets `n` slots; older refs keep theirs
                     ; block-size = size-with n (next-heap-ref alloc) (block-size alloc) }

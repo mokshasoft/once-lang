@@ -33,10 +33,11 @@
 module Once.CCC.Codegen.AllocExpand where
 
 open import Data.List using (List; []; _∷_; _++_; map; length)
+import Data.List
 open import Data.Nat using (ℕ; zero; suc; _+_; _≤_)
 open import Once.CCC.Machine.SMCore
   using (AbstractInstr; AbstractTrace; instr-ctrl; instr-alloc-heap; instr-free-heap; instr-free-chain; free-link; instr-load-tag-lit
-        ; load-rec; store-rec; load-at; store-at; mov-to-input; mov-to-output
+        ; load-rec; store-rec; load-at; store-at; mov-to-input; mov-to-output; AbstractReg; Output; s-reg
         ; c-label; c-jmp; c-branch-tag-zero; c-start; c-call-fn; c-entry; c-ret; instr-load; s-word; p-rec; Input1)
 open import Once.CCC.Label using (LabelId; mkLabelId; module LabelId; e-fn)
 open import Data.Bool using (Bool; true; false)
@@ -105,15 +106,16 @@ module _ (C : Classes) where
   -- alloc of size `k` at `site` (Output := the block; PROTOTYPE (plan 0.159 build loop): Input1 not
   -- kept — the primitive's contract to become "Output written, Input1 unwritten" (D641's read check),
   -- so no save and restore through the record's scratch words)
-  alloc-code : ℕ → ℕ → AbstractTrace
-  alloc-code site k =
+  -- (and the block into `d`: the pop's last move, the bump's own write — the hand's `BUMP2 dst`)
+  alloc-code : ℕ → AbstractReg → ℕ → AbstractTrace
+  alloc-code site d k =
       instr-load (s-word (p-rec h)) Input1                   -- Input1 := the head
     ∷ instr-ctrl (c-branch-tag-zero (lb-bump site))          -- the sentinel: the list is empty
     ∷ load-at 0 ∷ store-rec h                                -- head := the block's link
-    ∷ mov-to-output                                          -- Output := the block
+    ∷ instr-load (s-reg Input1) d                            -- d := the block
     ∷ instr-ctrl (c-jmp (lb-done site))
     ∷ instr-ctrl (c-label (lb-bump site))
-    ∷ instr-alloc-heap (bsz C k)                             -- the frontier's next block
+    ∷ instr-alloc-heap d (bsz C k)                           -- the frontier's next block
     ∷ instr-ctrl (c-label (lb-done site))
     ∷ []
     where h = head-word (cls C k)
@@ -147,7 +149,7 @@ module _ (C : Classes) where
   setup : AbstractTrace
   setup =
       store-rec w-s1 ∷ mov-to-output ∷ store-rec w-s2        -- save Output, Input1
-    ∷ instr-alloc-heap 1                                     -- the sentinel
+    ∷ instr-alloc-heap Output 1                              -- the sentinel
     ∷ heads (count C)
     ++ mov-to-input ∷ instr-load-tag-lit 0 ∷ store-at 0      -- its word: the tag 0
     ∷ load-rec w-s2 ∷ mov-to-input                           -- Input1 back
@@ -156,7 +158,7 @@ module _ (C : Classes) where
 
   -- one instruction at its site (its index in the program)
   expand-at : ℕ → AbstractInstr → AbstractTrace
-  expand-at site (instr-alloc-heap k)     = alloc-code site k
+  expand-at site (instr-alloc-heap d k)   = alloc-code site d k
   expand-at site (instr-free-heap k)      = free-code k
   expand-at site (instr-free-chain k)     = chain-code k
   expand-at site (instr-ctrl (c-start b rsv)) = instr-ctrl (c-start b rsv) ∷ setup
@@ -197,6 +199,18 @@ site-at nothing            i = i
 site-call : AbstractInstr → AbstractInstr
 site-call i = site-at (heap-of i) i
 
+-- PROTOTYPE (0.159 build loop): an allocation into a register other than Output: the call answers
+-- in Output, moved to it after
+moveTo : AbstractReg → AbstractTrace
+moveTo Output = []
+{-# CATCHALL #-}
+moveTo d      = instr-load (s-reg Output) d ∷ []
+
+site-calls : AbstractInstr → AbstractTrace
+site-calls (instr-alloc-heap d k) = site-call (instr-alloc-heap d k) ∷ moveTo d
+{-# CATCHALL #-}
+site-calls i                      = site-call i ∷ []
+
 -- an instruction with no heap op is its own site
 site-none : ∀ {i} → heap-of i ≡ nothing → site-call i ≡ i
 site-none {i} h = cong (λ m → site-at m i) h
@@ -204,7 +218,7 @@ site-none {i} h = cong (λ m → site-at m i) h
 -- a size's two primitive routines
 prim-routine : ℕ → AbstractTrace
 prim-routine k =
-    instr-ctrl (c-entry (e-fn (alloc-fn k)) 0) ∷ instr-alloc-heap k ∷ instr-ctrl (c-ret 0)
+    instr-ctrl (c-entry (e-fn (alloc-fn k)) 0) ∷ instr-alloc-heap Output k ∷ instr-ctrl (c-ret 0)
   ∷ instr-ctrl (c-entry (e-fn (free-fn k)) 0)  ∷ instr-free-heap k  ∷ instr-ctrl (c-ret 0) ∷ []
 
 prim-routines : List ℕ → AbstractTrace
@@ -221,7 +235,7 @@ skip ks = instr-ctrl (c-jmp skip-label) ∷ prim-routines ks ++ instr-ctrl (c-la
 -- the start, the routines, then the program's own code with its sites called
 outline : List ℕ → AbstractTrace → AbstractTrace
 outline ks []      = []
-outline ks (i ∷ T) = i ∷ skip ks ++ map site-call T
+outline ks (i ∷ T) = i ∷ skip ks ++ Data.List.concatMap site-calls T
 
 -- the mode: inline (`--inline-alloc`) or by call (the default), over the program's sizes `ks`
 expandₘ : Bool → Classes → List ℕ → AbstractTrace → AbstractTrace

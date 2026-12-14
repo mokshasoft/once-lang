@@ -277,7 +277,7 @@ d_ext'45'sym'45'asm_146 v0
                 (coe MAlonzo.Code.Once.SigOp.Info.d_name_116 (coe v3)))
       MAlonzo.Code.Once.CCC.Machine.SMCore.C_instr'45'save'45'closure'45'reg_3520
         -> coe MAlonzo.Code.Data.List.Relation.Unary.All.C_'91''93'_50
-      MAlonzo.Code.Once.CCC.Machine.SMCore.C_instr'45'alloc'45'heap_3522 v1
+      MAlonzo.Code.Once.CCC.Machine.SMCore.C_instr'45'alloc'45'heap_3522 v1 v2
         -> coe MAlonzo.Code.Data.List.Relation.Unary.All.C_'91''93'_50
       MAlonzo.Code.Once.CCC.Machine.SMCore.C_instr'45'reg'45'op_3524 v1
         -> coe MAlonzo.Code.Data.List.Relation.Unary.All.C_'91''93'_50

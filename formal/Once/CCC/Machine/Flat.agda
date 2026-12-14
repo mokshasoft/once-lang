@@ -368,7 +368,7 @@ module FlatMachine {FS : FrameSemantics} where
   thunk-of?-sound instr-call-closure                     _ ()
   thunk-of?-sound (instr-sigop _)                        _ ()
   thunk-of?-sound instr-save-closure-reg                 _ ()
-  thunk-of?-sound (instr-alloc-heap _)                   _ ()
+  thunk-of?-sound (instr-alloc-heap _ _)                   _ ()
   thunk-of?-sound (instr-reg-op _)                       _ ()
   thunk-of?-sound (instr-free-heap _)                    _ ()
   thunk-of?-sound (instr-free-chain _)                   _ ()
@@ -387,7 +387,7 @@ module FlatMachine {FS : FrameSemantics} where
   entry-of?-sound instr-call-closure                     _ ()
   entry-of?-sound (instr-sigop _)                        _ ()
   entry-of?-sound instr-save-closure-reg                 _ ()
-  entry-of?-sound (instr-alloc-heap _)                   _ ()
+  entry-of?-sound (instr-alloc-heap _ _)                   _ ()
   entry-of?-sound (instr-reg-op _)                       _ ()
   entry-of?-sound (instr-free-heap _)                    _ ()
   entry-of?-sound (instr-free-chain _)                   _ ()
@@ -460,7 +460,7 @@ module FlatMachine {FS : FrameSemantics} where
   label-of?-sound instr-call-closure                     _ ()
   label-of?-sound (instr-sigop _)                        _ ()
   label-of?-sound instr-save-closure-reg                 _ ()
-  label-of?-sound (instr-alloc-heap _)                   _ ()
+  label-of?-sound (instr-alloc-heap _ _)                   _ ()
   label-of?-sound (instr-reg-op _)                       _ ()
   label-of?-sound (instr-free-heap _)                    _ ()
   label-of?-sound (instr-free-chain _)                   _ ()
@@ -1463,7 +1463,7 @@ module FlatMachine {FS : FrameSemantics} where
     subst (λ b → Shifted d (save-closure-at b fs) (save-closure-at (regRd (floc fs') Input1) fs'))
           (sym (cong (λ L → regRd L Input1) lo))
           (shifted-save-at d (regRd (floc fs') Input1) fs fs' sh)
-  shifted-instr d (instr-alloc-heap k)                   t₁ t₂ fs fs' _  _  sh = shifted-straight d (instr-alloc-heap k) fs fs' sh
+  shifted-instr d (instr-alloc-heap r k)                   t₁ t₂ fs fs' _  _  sh = shifted-straight d (instr-alloc-heap r k) fs fs' sh
   shifted-instr d (instr-reg-op out-nz)                  t₁ t₂ fs fs' _  _  sh@(lo , _) =
     subst (λ v → Shifted d (do-nz v fs) (do-nz (readReg (regs (floc fs')) Output) fs'))
           (sym (cong (λ L → readReg (regs L) Output) lo))
@@ -1497,7 +1497,7 @@ module FlatMachine {FS : FrameSemantics} where
   flat-exec-instr-prog-irrelevant (instr-store _ _) t t' fs _ = refl
   flat-exec-instr-prog-irrelevant (instr-sigop _)                        t t' fs _  = refl
   flat-exec-instr-prog-irrelevant instr-save-closure-reg                 t t' fs _  = refl
-  flat-exec-instr-prog-irrelevant (instr-alloc-heap _)                   t t' fs _  = refl
+  flat-exec-instr-prog-irrelevant (instr-alloc-heap _ _)                   t t' fs _  = refl
   flat-exec-instr-prog-irrelevant (instr-reg-op out-nz)                  t t' fs _  = refl
   flat-exec-instr-prog-irrelevant (instr-reg-op (r-sigop _ _ _))         t t' fs _  = refl
   flat-exec-instr-prog-irrelevant (instr-free-heap _)                    t t' fs _  = refl
@@ -1567,7 +1567,7 @@ module FlatMachine {FS : FrameSemantics} where
   flat-exec-instr-prefix (instr-store _ _) t₁ t₂ fs _ _ = refl
   flat-exec-instr-prefix (instr-sigop _)            t₁ t₂ fs _  _  = refl
   flat-exec-instr-prefix instr-save-closure-reg     t₁ t₂ fs _  _  = refl
-  flat-exec-instr-prefix (instr-alloc-heap _)       t₁ t₂ fs _  _  = refl
+  flat-exec-instr-prefix (instr-alloc-heap _ _)       t₁ t₂ fs _  _  = refl
   flat-exec-instr-prefix (instr-reg-op out-nz)      t₁ t₂ fs _  _  = refl
   flat-exec-instr-prefix (instr-reg-op (r-sigop _ _ _)) t₁ t₂ fs _  _  = refl
   flat-exec-instr-prefix (instr-free-heap _)        t₁ t₂ fs _  _  = refl
@@ -1679,7 +1679,7 @@ module FlatMachine {FS : FrameSemantics} where
     fv-pres (λ prog fs → flink-do-branch-test (polar z (reg-test (floc fs) r)) n prog fs)
   flinkView instr-call-closure                     = fv-call refl
   flinkView instr-save-closure-reg                 = fv-pres (λ _ fs → save-keeps (λ t → flink t ≡ flink fs) (regRd (floc fs) Input1) fs refl refl)
-  flinkView (instr-alloc-heap _)                   = fv-pres (λ _ _ → refl)
+  flinkView (instr-alloc-heap _ _)                   = fv-pres (λ _ _ → refl)
   flinkView (instr-sigop _)                        = fv-pres (λ _ _ → refl)
   flinkView (instr-reg-op out-nz)                  = fv-pres (λ _ fs → flink-do-nz (readReg (regs (floc fs)) Output) fs)
   flinkView (instr-reg-op (r-sigop si as d))      = fv-pres (λ _ fs → flink-straight (instr-reg-op (r-sigop si as d)) fs)
@@ -1696,7 +1696,7 @@ module FlatMachine {FS : FrameSemantics} where
   slot-straight instr-call-closure prog fs ()
   slot-straight (instr-sigop _) prog fs ()
   slot-straight instr-save-closure-reg prog fs ()
-  slot-straight (instr-alloc-heap _) prog fs ()
+  slot-straight (instr-alloc-heap _ _) prog fs ()
   slot-straight (instr-reg-op _) prog fs ()
   slot-straight (instr-free-heap _) prog fs ()
   slot-straight (instr-free-chain _) prog fs ()

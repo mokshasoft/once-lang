@@ -87,13 +87,13 @@ d_step_52 ::
   T_ImageStats_6 -> T_ImageStats_6
 d_step_52 v0 v1
   = case coe v0 of
-      MAlonzo.Code.Once.CCC.Machine.SMCore.C_instr'45'alloc'45'heap_3522 v2
+      MAlonzo.Code.Once.CCC.Machine.SMCore.C_instr'45'alloc'45'heap_3522 v2 v3
         -> case coe v1 of
-             C_mk'45'stats_32 v3 v4 v5 v6 v7 v8
+             C_mk'45'stats_32 v4 v5 v6 v7 v8 v9
                -> coe
-                    C_mk'45'stats_32 (coe v3)
-                    (coe addInt (coe (1 :: Integer)) (coe v4))
-                    (coe addInt (coe v2) (coe v5)) (coe v6) (coe v7) (coe v8)
+                    C_mk'45'stats_32 (coe v4)
+                    (coe addInt (coe (1 :: Integer)) (coe v5))
+                    (coe addInt (coe v3) (coe v6)) (coe v7) (coe v8) (coe v9)
              _ -> MAlonzo.RTE.mazUnreachableError
       MAlonzo.Code.Once.CCC.Machine.SMCore.C_instr'45'ctrl_3526 v2
         -> case coe v2 of
