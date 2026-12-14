@@ -64,3 +64,14 @@ Data once: one helper per shape, its lemmas shared with the existing users.
   it (`offOld` from `Inj` and `Good i h`), so the frame `Frm H H′ al al [θ i]` carries them
   all (`XT` with `Agree θ θ` trivially); the new node is `vcons` at the same place, its
   payload `At` the cell from `xKeep`, its block live as before (allocator unchanged).
+
+## Checks
+
+make agda on every edited module (exit 0; slowest edited module Shape.Lowering ~40 s,
+OldCons 40 s, OldNil 32 s); VCodeCorrect X86-64, X86-32, RiscV64 exit 0; MAlonzo
+regenerated, cabal build exe:once exit 0. Emitted code: identical to the prototype
+5aa875108 (freeze --build with both compilers, 9,072 of 9,072 rows the same); against
+D801/D802 it carries the prototype's change (list-general -29, list-map -58 instructions per
+element on x86-64), for approval at the master merge. Exit tests and the full freeze gate
+were not rerun on this branch (the emitted code is the prototype's, which passed exit tests
+224/224 + seL4 on x86-64).
