@@ -935,28 +935,23 @@ module Lowering (U : Univ)
   -- words (unread), then the list. (`kInr`: the test's inr side keeps the cell)
   filtFun : ℕ → ℕ → ℕ → Bool → List (VIns ℕ) → ℕ → Maybe (List (VIns ℕ) × ℕ) → ℕ → VFun ℕ
   filtFun j wE wC kInr ti tr hm fr =
+    -- (one set of variables, `c f l` and the next cell `n`, for every block: each jump passes the target's own
+    -- parameters, so no edge moves anything)
     let x = wE ; z = wE + 1
-        c₀ = wE + 2 ; f₀ = wE + 3 ; l₀ = wE + 4
-        c₁ = wE + 5 ; f₁ = wE + 6 ; l₁ = wE + 7
-        c₂ = wE + 8 ; f₂ = wE + 9 ; l₂ = wE + 10 ; n₂ = wE + 11
-        c₃ = wE + 12 ; n₃ = wE + 13
-        c₄ = wE + 14 ; n₄ = wE + 15 ; f₄ = wE + 16 ; l₄ = wE + 17
-        c₅ = wE + 18 ; f₅ = wE + 19 ; l₅ = wE + 20 ; n₅ = wE + 21
-        f₆ = wE + 22 ; l₆ = wE + 23
-        f₇ = wE + 24 ; l₇ = wE + 25 ; z₇ = wE + 26
-        f₈ = wE + 27
+        c = wE + 2 ; f = wE + 3 ; l = wE + 4 ; n = wE + 5
         headL = 0 ; consL = 1 ; keepL = 2 ; kfL = 3 ; klL = 4 ; dropL = 5 ; endL = 6 ; fixL = 7 ; rnL = 8
         inlL = if kInr then dropL else keepL
         inrL = if kInr then keepL else dropL
-        head = vblock (c₀ ∷ f₀ ∷ l₀ ∷ []) (brt c₀ endL (f₀ ∷ l₀ ∷ []) consL (c₀ ∷ f₀ ∷ l₀ ∷ []))
-        cons = vblock (c₁ ∷ f₁ ∷ l₁ ∷ []) (vld (wE + 30) c₁ consHead ⨾ seqI ti (brt tr inlL (c₁ ∷ f₁ ∷ l₁ ∷ []) inrL (c₁ ∷ f₁ ∷ l₁ ∷ [])))
-        keep = vblock (c₂ ∷ f₂ ∷ l₂ ∷ []) (newHead hm c₂ (vld n₂ c₂ cellLink ⨾ brt l₂ kfL (c₂ ∷ n₂ ∷ []) klL (c₂ ∷ n₂ ∷ f₂ ∷ l₂ ∷ [])))
-        kf   = vblock (c₃ ∷ n₃ ∷ []) (jmp headL (n₃ ∷ c₃ ∷ c₃ ∷ []))
-        kl   = vblock (c₄ ∷ n₄ ∷ f₄ ∷ l₄ ∷ []) (vst l₄ cellLink c₄ ⨾ jmp headL (n₄ ∷ f₄ ∷ c₄ ∷ []))
-        drop = vblock (c₅ ∷ f₅ ∷ l₅ ∷ []) (vld n₅ c₅ cellLink ⨾ vfree c₅ wC ⨾ jmp headL (n₅ ∷ f₅ ∷ l₅ ∷ []))
-        end  = vblock (f₆ ∷ l₆ ∷ []) (brt l₆ rnL (f₆ ∷ []) fixL (f₆ ∷ l₆ ∷ []))
-        fix  = vblock (f₇ ∷ l₇ ∷ []) (vlit {b = int} z₇ (+_ zero) ⨾ vst l₇ cellLink z₇ ⨾ ret (f₇ ∷ []))
-        rn   = vblock (f₈ ∷ []) (ret (f₈ ∷ []))
+        cfl  = c ∷ f ∷ l ∷ []
+        head = vblock cfl (brt c endL (f ∷ l ∷ []) consL cfl)
+        cons = vblock cfl (vld (wE + 30) c consHead ⨾ seqI ti (brt tr inlL cfl inrL cfl))
+        keep = vblock cfl (newHead hm c (vld n c cellLink ⨾ brt l kfL (c ∷ n ∷ []) klL (c ∷ n ∷ f ∷ l ∷ [])))
+        kf   = vblock (c ∷ n ∷ []) (vmov f c ⨾ vmov l c ⨾ vmov c n ⨾ jmp headL cfl)
+        kl   = vblock (c ∷ n ∷ f ∷ l ∷ []) (vst l cellLink c ⨾ vmov l c ⨾ vmov c n ⨾ jmp headL cfl)
+        drop = vblock cfl (vld n c cellLink ⨾ vfree c wC ⨾ vmov c n ⨾ jmp headL cfl)
+        end  = vblock (f ∷ l ∷ []) (brt l rnL (f ∷ []) fixL (f ∷ l ∷ []))
+        fix  = vblock (f ∷ l ∷ []) (vlit {b = int} z (+_ zero) ⨾ vst l cellLink z ⨾ ret (f ∷ []))
+        rn   = vblock (f ∷ []) (ret (f ∷ []))
     in mkFun (e-fn (nameOf j)) (Data.List.upTo wE ++ x ∷ [])
              (vlit {b = int} z (+_ zero) ⨾ jmp headL (x ∷ z ∷ z ∷ []) , st fr (head ∷ cons ∷ keep ∷ kf ∷ kl ∷ drop ∷ end ∷ fix ∷ rn ∷ []))
 
@@ -1016,48 +1011,49 @@ module Lowering (U : Univ)
 
   rfFun : ℕ → ℕ → ℕ → List ℕ → List (VIns ℕ) → ℕ → List (VIns ℕ) → ℕ → ℕ → VFun ℕ
   rfFun j wE wC hs ni na ci cr fr =
+    -- (names are variables, D: a loop block reassigns its own parameters and jumps back with them, so its back
+    -- edge moves nothing and its test branches straight back; the pointer reloaded in place, `c := [c]`)
     let x = wE ; z = wE + 1
-        c₀ = wE + 2 ; p₀ = wE + 3
         c₁ = wE + 4 ; p₁ = wE + 5 ; n₁ = wE + 6
         p₂ = wE + 7
-        c₃ = wE + 8 ; f₃ = wE + 9 ; n₃ = wE + 10
+        c₃ = wE + 8 ; f₃ = wE + 9 ; l₃ = wE + 10
         r₄ = wE + 11 ; f₄ = wE + 12 ; l₄ = wE + 13
         a₅ = wE + 14
-        h = wE + 20 ; a = wE + 21
-        revL = 0 ; revcL = 1 ; up0L = 2 ; upL = 3 ; doneL = 4 ; nilL = 5
-        rev  = vblock (c₀ ∷ p₀ ∷ []) (brt c₀ up0L (p₀ ∷ []) revcL (c₀ ∷ p₀ ∷ []))
-        revc = vblock (c₁ ∷ p₁ ∷ []) (vld n₁ c₁ cellLink ⨾ vst c₁ cellLink p₁ ⨾ jmp revL (n₁ ∷ c₁ ∷ []))
+        a = wE + 21
+        revcL = 0 ; up0L = 1 ; upL = 2 ; doneL = 3 ; nilL = 4
+        revc = vblock (c₁ ∷ p₁ ∷ []) (vld n₁ c₁ cellLink ⨾ vst c₁ cellLink p₁ ⨾ vmov p₁ c₁ ⨾ vmov c₁ n₁
+                 ⨾ brt c₁ up0L (p₁ ∷ []) revcL (c₁ ∷ p₁ ∷ []))
         up0  = vblock (p₂ ∷ []) (seqI ni (brt p₂ nilL (na ∷ []) upL (p₂ ∷ na ∷ p₂ ∷ [])))
-        up   = vblock (c₃ ∷ a ∷ f₃ ∷ []) (seqI (loadsH c₃ 0 hs) (seqI ci (vld n₃ c₃ cellLink
-                 ⨾ brt n₃ doneL (cr ∷ f₃ ∷ c₃ ∷ []) upL (n₃ ∷ cr ∷ f₃ ∷ []))))
+        up   = vblock (c₃ ∷ a ∷ f₃ ∷ []) (seqI (loadsH c₃ 0 hs) (seqI ci (vmov a cr ⨾ vmov l₃ c₃ ⨾ vld c₃ c₃ cellLink
+                 ⨾ brt c₃ doneL (a ∷ f₃ ∷ l₃ ∷ []) upL (c₃ ∷ a ∷ f₃ ∷ []))))
         done = vblock (r₄ ∷ f₄ ∷ l₄ ∷ []) (vfreec f₄ l₄ wC ⨾ ret (r₄ ∷ []))
         nil  = vblock (a₅ ∷ []) (ret (a₅ ∷ []))
     in mkFun (e-fn (nameOf j)) (Data.List.upTo wE ++ x ∷ [])
-             (vlit {b = int} z (+_ zero) ⨾ jmp revL (x ∷ z ∷ []) , st fr (rev ∷ revc ∷ up0 ∷ up ∷ done ∷ nil ∷ []))
+             (vlit {b = int} z (+_ zero) ⨾ brt x up0L (z ∷ []) revcL (x ∷ z ∷ []) , st fr (revc ∷ up0 ∷ up ∷ done ∷ nil ∷ []))
 
   -- ★ (prototype) a SCAN in place: as `rfFun`, but walking back each cell's head is written (`hi`/`hr`) and its
   -- link pointed forward again (to the cell walked before, `q`), so the list comes back in order, nothing freed
   -- (the head first, written at once, then the word: nothing is live across the second's SigOp, so no slot)
   scanFun : ℕ → ℕ → List (VIns ℕ) → ℕ → List (VIns ℕ) → ℕ → List (VIns ℕ) → ℕ → ℕ → VFun ℕ
   scanFun j wE ni na ci cr hi hr fr =
+    -- (as `rfFun`: loop blocks reassign their parameters, so back edges move nothing)
     let x = wE ; z = wE + 1
-        c₀ = wE + 2 ; p₀ = wE + 3
         c₁ = wE + 4 ; p₁ = wE + 5 ; n₁ = wE + 6
         p₂ = wE + 7 ; q₂ = wE + 15
         c₃ = wE + 8 ; q₃ = wE + 9 ; n₃ = wE + 10
         r₄ = wE + 11 ; l₄ = wE + 12
         a₅ = wE + 14 ; e₅ = wE + 13
         h = wE + 20 ; a = wE + 21
-        revL = 0 ; revcL = 1 ; up0L = 2 ; upL = 3 ; doneL = 4 ; nilL = 5
-        rev  = vblock (c₀ ∷ p₀ ∷ []) (brt c₀ up0L (p₀ ∷ []) revcL (c₀ ∷ p₀ ∷ []))
-        revc = vblock (c₁ ∷ p₁ ∷ []) (vld n₁ c₁ cellLink ⨾ vst c₁ cellLink p₁ ⨾ jmp revL (n₁ ∷ c₁ ∷ []))
+        revcL = 0 ; up0L = 1 ; upL = 2 ; doneL = 3 ; nilL = 4
+        revc = vblock (c₁ ∷ p₁ ∷ []) (vld n₁ c₁ cellLink ⨾ vst c₁ cellLink p₁ ⨾ vmov p₁ c₁ ⨾ vmov c₁ n₁
+                 ⨾ brt c₁ up0L (p₁ ∷ []) revcL (c₁ ∷ p₁ ∷ []))
         up0  = vblock (p₂ ∷ []) (seqI ni (vlit {b = int} q₂ (+_ zero) ⨾ brt p₂ nilL (na ∷ p₂ ∷ []) upL (p₂ ∷ na ∷ q₂ ∷ [])))
         up   = vblock (c₃ ∷ a ∷ q₃ ∷ []) (vld h c₃ consHead ⨾ seqI hi (vst c₃ consHead hr ⨾ seqI ci (vld n₃ c₃ cellLink
-                 ⨾ vst c₃ cellLink q₃ ⨾ brt n₃ doneL (cr ∷ c₃ ∷ []) upL (n₃ ∷ cr ∷ c₃ ∷ []))))
+                 ⨾ vst c₃ cellLink q₃ ⨾ vmov a cr ⨾ vmov q₃ c₃ ⨾ vmov c₃ n₃ ⨾ brt c₃ doneL (a ∷ q₃ ∷ []) upL (c₃ ∷ a ∷ q₃ ∷ []))))
         done = vblock (r₄ ∷ l₄ ∷ []) (ret (r₄ ∷ l₄ ∷ []))
         nil  = vblock (a₅ ∷ e₅ ∷ []) (ret (a₅ ∷ e₅ ∷ []))
     in mkFun (e-fn (nameOf j)) (Data.List.upTo wE ++ x ∷ [])
-             (vlit {b = int} z (+_ zero) ⨾ jmp revL (x ∷ z ∷ []) , st fr (rev ∷ revc ∷ up0 ∷ up ∷ done ∷ nil ∷ []))
+             (vlit {b = int} z (+_ zero) ⨾ brt x up0L (z ∷ []) revcL (x ∷ z ∷ []) , st fr (revc ∷ up0 ∷ up ∷ done ∷ nil ∷ []))
 
   scCode3 : ℕ → ℕ → List (VIns ℕ) → ℕ → List (VIns ℕ) → ℕ → Maybe (List (VIns ℕ) × List ℕ × ℕ) → VFun ℕ → VFun ℕ
   scCode3 j wE ni na ci cr (just (hi , (hr ∷ []) , fr)) dflt = scanFun j wE ni na ci cr hi hr fr
