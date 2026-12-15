@@ -89,7 +89,7 @@ module Apex {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   record Rest : Set₁ where
     field
       -- the arch computes a recognised add on registers (`Target.<arch>.VRSig`)
-      rsig : ∀ e (s : Sig) → isOp e s ≡ true → FrameSemantics.fs-rsig Mach (Sig.info s) ≡ true
+      rsig : ∀ e (s : Sig) → isOp e s ≡ true → ∀ ls → FrameSemantics.fs-rsig Mach (Sig.info s) ls ≡ true
 
   -- ★★ `BB.Owed` at the instance: the proved apex facts (`VCode.Apex.Instance`), and `Rest`
   owed : Rest → Once.LinCore.VCode.Sim.Base.Assembly.BB.Owed (fs-numerics Mach) (fs-ffi Mach) bw {Mach} ds f ldConst (Once.LinCore.VCode.Apex.Instance.I.fr Mach bw ds f k ro entry-frame entry-regs image) wordOf ι

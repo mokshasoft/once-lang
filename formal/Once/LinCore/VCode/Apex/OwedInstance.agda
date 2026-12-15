@@ -273,7 +273,7 @@ module Rx {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
 
     -- the add, by its two forms, either operand order
     rx-add : ∀ {A B} n (e : SigOpSem A B) bA cB → IsAdd e
-           → FrameSemantics.fs-rsig FS (mk-info' n e bA cB) ≡ true
+           → (∀ ls → FrameSemantics.fs-rsig FS (mk-info' n e bA cB) ls ≡ true)
            → ∀ (hf : Bool) x y (m : Mem) → LocState.halted (Mem.loc m) ≡ false
            → (∀ j′ → j′ < 2 → (j′ <ᵇ AllocState.frame-slots (Mem.alloc m)) ≡ true)
            → RegEx (sig (mk-info' n e bA cB)) (argsOf hf (SV-Lit fits-int x) (SV-Lit fits-int y)) m
@@ -283,7 +283,7 @@ module Rx {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
     rx-add n _ (ST.b-* ST.b-Int ST.b-Int) cB add-10 rs false x y m hm bf = regEx _ _ m refl (kind-int cB) refl rs hm bf ≤-refl
 
   -- ★ `MonoidArch.rx` with the frame's two slots assumed (the arch's fact: it computes the add inline)
-  rx2 : (rsig : ∀ e (s : Sig) → isOp e s ≡ true → FrameSemantics.fs-rsig FS (Sig.info s) ≡ true)
+  rx2 : (rsig : ∀ e (s : Sig) → isOp e s ≡ true → ∀ ls → FrameSemantics.fs-rsig FS (Sig.info s) ls ≡ true)
       → ∀ e (s : Sig) (hf : Bool) (fsF : ℕ) (h a : StoredValue FS) (m : Mem) → 2 ≤ fsF → isOp e s ≡ true → IntW h → IntW a
       → LocState.halted (Mem.loc m) ≡ false → AllocState.frame-slots (Mem.alloc m) ≡ fsF → RegEx s (argsOf hf h a) m
   rx2 rsig plus (sig (mk-info' n e bA cB)) hf fsF h a m le iso (x , refl) (y , refl) hm fs =

@@ -36,7 +36,7 @@ module L {Γ} (ds : Defs Γ) (f : LTm Γ One One)
          (entry-frame : FrameSemantics.Frame Mach) (entry-regs : Registers Mach)
          (decl : ∀ {s} → s ∈ Univ.ops (Program.U ds f)
                → Declared-at (Once.IR.Semantics.Trace.Interp.sig (FrameSemantics.fs-interp Mach)) (Sig.info s) (SigOpInfo.sem (Sig.info s)))
-         (rsig : ∀ e (s : Sig) → isOp e s ≡ true → FrameSemantics.fs-rsig Mach (Sig.info s) ≡ true)
+         (rsig : ∀ e (s : Sig) → isOp e s ≡ true → ∀ ls → FrameSemantics.fs-rsig Mach (Sig.info s) ls ≡ true)
          (I : Once.LinCore.VCode.Emit.RegisterResidue.Inst (fs-numerics Mach) {Mach} ro)
          (kg : k ≤ FrameSemantics.fs-gp Mach) where
 

@@ -15,6 +15,7 @@ open import Once.IR.Semantics.Trace using (Interp)
 open import Once.CCC.FrameSemantics using (FrameSemantics; fs-numerics)
 open import Once.CCC.Target.X86-64.FrameInstantiation using (x86-64-frame-semantics)
 import Once.CCC.Target.X86-64.RegSigop
+import Once.CCC.Machine.SMCore
 import Once.LinCore.VCode.Arm.Monoid.RegisterOp
 import Once.LinCore.Core.Syntax
 import Once.LinCore.CoreOpt.Recognise.Table
@@ -25,6 +26,6 @@ module Once.CCC.Target.X86-64.VCode.RegisterAdd where
 
 rsig-x86-64 : ∀ (ι : Interp) (rooms : CanonicalName → ℕ) e (s : Once.LinCore.Core.Syntax.Sig (fs-numerics (x86-64-frame-semantics ι rooms)))
             → Once.LinCore.CoreOpt.Recognise.Table.isOp (fs-numerics (x86-64-frame-semantics ι rooms)) e s ≡ true
-            → FrameSemantics.fs-rsig (x86-64-frame-semantics ι rooms) (Once.LinCore.Core.Syntax.Sig.info s) ≡ true
+            → ∀ ls → FrameSemantics.fs-rsig (x86-64-frame-semantics ι rooms) (Once.LinCore.Core.Syntax.Sig.info s) ls ≡ true
 rsig-x86-64 ι rooms = Once.LinCore.VCode.Arm.Monoid.RegisterOp.rsig-two (fs-numerics (x86-64-frame-semantics ι rooms)) (x86-64-frame-semantics ι rooms)
-                  Once.CCC.Target.X86-64.RegSigop.arch (λ si → refl)
+                  Once.CCC.Target.X86-64.RegSigop.arch (Once.CCC.Machine.SMCore.RegOps.inlineL Once.CCC.Target.X86-64.RegSigop.reg-ops) (λ si ls → refl)

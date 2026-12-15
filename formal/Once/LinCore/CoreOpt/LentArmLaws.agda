@@ -39,7 +39,7 @@ open import Once.LinCore.CoreOpt.Rewrite fmt using (KEnv; kid; k⊗; sub)
 open import Once.LinCore.CoreOpt.Lifted fmt using (Known; known?)
 open import Once.LinCore.CoreOpt.MaybeLaws fmt using (OkM)
 open import Once.LinCore.CoreOpt.Laws fmt ans using (KT; SubQ; sub-sound; KnownS; known-sound)
-open import Once.LinCore.CoreOpt.Recognise.Verdict fmt using (Verdict; forward-monoid; general)
+open import Once.LinCore.CoreOpt.Recognise.Verdict fmt using (Verdict; forward-monoid; general; store-map)
 open import Once.LinCore.CoreOpt.LentArm fmt
   using (LAlg; lentC; Cand; cand; stepS; stepK; step; steps; again; candC; pickL; candVerdict; lentAt)
 open import Once.LinCore.CoreOpt.Normalise fmt using (cap)
@@ -129,6 +129,7 @@ module _ {Γ : Cx} (ρ : Env Γ) where
               → (∀ e x → Lᶜ ρ old e x ≈ Lᶜ ρ new e x) → ∀ e x → Lᶜ ρ (pickL v old new) e x ≈ Lᶜ ρ old e x
   pickL-sound (forward-monoid m) old new same e x = ≈-sym (same e x)
   pickL-sound (general r)        old new same e x = ≈-sym (same e x)
+  pickL-sound (store-map m)      old new same e x = ≈-refl
 
   -- ★★ THE REWRITE AT ONE COMPOSITE RUNS AS THE COMPOSITE
   lentAt-sound : ∀ {F S X R} (ds : Defs Γ) (a : SrcPath) (p : lentOn ≡ Data.Bool.true) (alg : LAlg Γ F X R) (q : Tm Γ One S X)

@@ -67,7 +67,7 @@ module W {Γ} (ds : Defs Γ) (f : LTm Γ One One)
            entry-frame entry-regs (Once.LinCore.VCode.Apex.EmissionFacts.At.image₀ Mach bw ds f k ro entry-frame entry-regs)
 
   -- `Rest` from the arch's `rsig` (`Target.<arch>.VRSig.rsig-<arch>`)
-  rest : (∀ e (s : Sig) → isOp e s ≡ true → FrameSemantics.fs-rsig Mach (Sig.info s) ≡ true) → Rest
+  rest : (∀ e (s : Sig) → isOp e s ≡ true → ∀ ls → FrameSemantics.fs-rsig Mach (Sig.info s) ls ≡ true) → Rest
   rest r = record { rsig = r }
 
   -- ★★ the lowering's run as LayerSim takes it, in the machine's world

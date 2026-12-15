@@ -65,7 +65,7 @@ module At (o : CanonicalName) (tbl₀ : List IRFun) (ι : Interp)
   -- ★ the arch's register facts, at the simulation's machine and the backend's register SigOps
   rsig : ∀ e (σ : Once.LinCore.Core.Syntax.Sig (fs-numerics (ArchSim.FS (Once.Adequacy.ArchCorrectness.RiscV64.Sim.riscv64-sim o tbl₀ ι callees implements))))
        → Once.LinCore.CoreOpt.Recognise.Table.isOp (fs-numerics (ArchSim.FS (Once.Adequacy.ArchCorrectness.RiscV64.Sim.riscv64-sim o tbl₀ ι callees implements))) e σ ≡ true
-       → FrameSemantics.fs-rsig (ArchSim.FS (Once.Adequacy.ArchCorrectness.RiscV64.Sim.riscv64-sim o tbl₀ ι callees implements)) (Once.LinCore.Core.Syntax.Sig.info σ) ≡ true
+       → ∀ ls → FrameSemantics.fs-rsig (ArchSim.FS (Once.Adequacy.ArchCorrectness.RiscV64.Sim.riscv64-sim o tbl₀ ι callees implements)) (Once.LinCore.Core.Syntax.Sig.info σ) ls ≡ true
   rsig = Once.CCC.Target.RiscV64.VCode.RegisterAdd.rsig-riscv64 ι rooms
 
   I : Once.LinCore.VCode.Emit.RegisterResidue.Inst (fs-numerics (ArchSim.FS (Once.Adequacy.ArchCorrectness.RiscV64.Sim.riscv64-sim o tbl₀ ι callees implements)))

@@ -111,7 +111,7 @@ module I {Γ} (ds : Defs Γ) (f : LTm Γ One One)
     unfolding fr Pv m₀ fP
 
     -- (`rsig`: the arch computes a recognised add on registers, `Target.<arch>.VRSig`)
-    arch : (∀ e (s : Sig) → isOp e s ≡ true → FrameSemantics.fs-rsig Mach (Sig.info s) ≡ true) → MonoidArch
+    arch : (∀ e (s : Sig) → isOp e s ≡ true → ∀ ls → FrameSemantics.fs-rsig Mach (Sig.info s) ls ≡ true) → MonoidArch
     arch rsig = record
       { rx       = Once.LinCore.VCode.Apex.OwedInstance.Rx.rx2 (fs-numerics Mach) (fs-ffi Mach) bw {Mach} (univ ds f) (ProgramW.ncty ds f (univ ds f) refl)
                      wordOf ldConst fr Pv k ro rsig

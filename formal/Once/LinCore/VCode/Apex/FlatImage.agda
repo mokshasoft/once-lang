@@ -52,7 +52,7 @@ module F {Γ} (ds : Once.LinCore.Core.Syntax.Defs (fs-numerics Mach) Γ) (f : On
          (decl : ∀ {s} → s ∈ Once.LinCore.Image.Universe.Univ.ops (Once.LinCore.Image.Universe.Program.U (fs-numerics Mach) bw ds f)
                → Declared-at (Once.IR.Semantics.Trace.Interp.sig (FrameSemantics.fs-interp Mach)) (Once.LinCore.Core.Syntax.Sig.info s) (SigOpInfo.sem (Once.LinCore.Core.Syntax.Sig.info s)))
          (rsig : ∀ e (s : Once.LinCore.Core.Syntax.Sig (fs-numerics Mach)) → Once.LinCore.CoreOpt.Recognise.Table.isOp (fs-numerics Mach) e s ≡ true
-               → FrameSemantics.fs-rsig Mach (Once.LinCore.Core.Syntax.Sig.info s) ≡ true)
+               → ∀ ls → FrameSemantics.fs-rsig Mach (Once.LinCore.Core.Syntax.Sig.info s) ls ≡ true)
          (I : Once.LinCore.VCode.Emit.RegisterResidue.Inst (fs-numerics Mach) {Mach} ro)
          (kg : k ≤ FrameSemantics.fs-gp Mach) where
 

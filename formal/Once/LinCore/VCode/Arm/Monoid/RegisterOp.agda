@@ -12,8 +12,10 @@
 
 {-# OPTIONS --guardedness #-}
 
-open import Data.Bool.Base using (true)
-open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; trans)
+open import Data.Bool.Base using (Bool; true; _∨_)
+open import Data.Maybe.Base using (Maybe)
+open import Data.Nat.Base using (ℕ)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; trans; cong)
 open import Once.Spec.Numerics using (TargetNum)
 open import Once.LinCore.CoreOpt.Recognise.Entry using (Entry; plus)
 open import Once.SigOp.Info using (SigOpInfo; SigOpSem; mk-info')
@@ -45,13 +47,14 @@ three-op : ∀ (A : ThreeAddrArch) o (s : Sig) → isOp o s ≡ true → ThreeAd
 three-op A plus (sig (mk-info' n e bA cB)) h = three-e A e (isOp-inv plus (sig (mk-info' n e bA cB)) h) n bA cB
 
 -- ★★ `Rx.rx2`'s `rsig`, for a frame semantics whose register SigOps are a two-address arch's chains
-rsig-two : ∀ (FS : FrameSemantics) (A : TwoAddrArch)
-         → (∀ {X Y} (si : SigOpInfo X Y) → FrameSemantics.fs-rsig FS si ≡ TwoAddr.inline? A si)
-         → ∀ o (s : Sig) → isOp o s ≡ true → FrameSemantics.fs-rsig FS (Sig.info s) ≡ true
-rsig-two FS A eq o s h = trans (eq (Sig.info s)) (two-op A o s h)
+-- (`L`: the arch's decision at known literal operands, `RegOps.inlineL`; a chain inline at any operands is inline at these)
+rsig-two : ∀ (FS : FrameSemantics) (A : TwoAddrArch) (L : ∀ {X Y} → SigOpInfo X Y → (ℕ → Maybe ℕ) → Bool)
+         → (∀ {X Y} (si : SigOpInfo X Y) ls → FrameSemantics.fs-rsig FS si ls ≡ (TwoAddr.inline? A si ∨ L si ls))
+         → ∀ o (s : Sig) → isOp o s ≡ true → ∀ ls → FrameSemantics.fs-rsig FS (Sig.info s) ls ≡ true
+rsig-two FS A L eq o s h ls = trans (eq (Sig.info s) ls) (cong (λ b → b ∨ L (Sig.info s) ls) (two-op A o s h))
 
 -- ★★ … or a three-address arch's
-rsig-three : ∀ (FS : FrameSemantics) (A : ThreeAddrArch)
-           → (∀ {X Y} (si : SigOpInfo X Y) → FrameSemantics.fs-rsig FS si ≡ ThreeAddr.inline? A si)
-           → ∀ o (s : Sig) → isOp o s ≡ true → FrameSemantics.fs-rsig FS (Sig.info s) ≡ true
-rsig-three FS A eq o s h = trans (eq (Sig.info s)) (three-op A o s h)
+rsig-three : ∀ (FS : FrameSemantics) (A : ThreeAddrArch) (L : ∀ {X Y} → SigOpInfo X Y → (ℕ → Maybe ℕ) → Bool)
+           → (∀ {X Y} (si : SigOpInfo X Y) ls → FrameSemantics.fs-rsig FS si ls ≡ (ThreeAddr.inline? A si ∨ L si ls))
+           → ∀ o (s : Sig) → isOp o s ≡ true → ∀ ls → FrameSemantics.fs-rsig FS (Sig.info s) ls ≡ true
+rsig-three FS A L eq o s h ls = trans (eq (Sig.info s) ls) (cong (λ b → b ∨ L (Sig.info s) ls) (three-op A o s h))
