@@ -830,6 +830,10 @@ module Dispatch (sup : Supply) where
   ∧-l {true}  e = refl
   ∧-l {false} ()
 
+  ∧-r : ∀ {a b} → (a Data.Bool.Base.∧ b) ≡ true → b ≡ true
+  ∧-r {true}  e = e
+  ∧-r {false} ()
+
   -- a comparison of two `Int` words, abstract
   cmp-abs : ∀ o g b (v : StoredValue FS) w a y → g ≡ true → b ≡ true → v ≡ SV-Lit fits-int a → w ≡ just (SV-Lit fits-int y)
           → SMC.ifRd g (SMC.cmpTest o (SMC.ifRd b (just v)) w) ≡ just (not (cmp-word (TargetNum.int-bits (Once.CCC.FrameSemantics.fs-numerics FS)) o a y))
@@ -901,6 +905,7 @@ module Dispatch (sup : Supply) where
         yB = subst (svm-below (next-heap-ref (falloc fs))) oy (opnd-below (floc fs) x fw)
     in subst (_< Once.SigOp.Words.IM (Once.CCC.FrameSemantics.fs-numerics FS)) (sym ra) aB
      , (λ w e → subst (_< Once.SigOp.Words.IM (Once.CCC.FrameSemantics.fs-numerics FS)) (Data.Maybe.Properties.just-injective (trans (sym oM) e)) yB)
+     , ∧-r (proj₁ W)
 
   -- D641: THE REGISTER BRANCH. Its register passed the check and holds a tag
   -- cell (`branch-reg-wf`); the machine's register is its encoding (`reg-eq`),

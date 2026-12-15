@@ -173,12 +173,14 @@ condM s (cd-cmp o r x) =
                       (opndM s x)
 
 -- (decision 3) a comparison's two machine words are words of the target (the run's store invariant, D397):
--- what makes its flags' order total
+-- what makes its flags' order total; and its operand one the target reads (`opnds-fit`, D646: on a
+-- target that reads no word in memory, a register — the run's check)
 CondW : State → Cond → Set
 CondW s (cd-tag r)     = ⊤
 CondW s (cd-cmp o r x) =
   (rreg s (RegRoles.areg roles r) < Once.SigOp.Words.IM (Once.CCC.FrameSemantics.fs-numerics FS))
   × (∀ w → opndM s x ≡ just w → w < Once.SigOp.Words.IM (Once.CCC.FrameSemantics.fs-numerics FS))
+  × (FlatMachine.opnds-fit {FS} (FrameSemantics.fs-memop FS) (x ∷ []) ≡ true)
 
 ------------------------------------------------------------------------
 -- THE COMPILED CORRESPONDENCE.

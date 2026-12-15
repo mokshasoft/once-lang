@@ -2116,7 +2116,7 @@ private
                                 (sym (C.reg-for-areg r))
                                 (cc-cmp o z (xreadReg (xregs s) (Once.Adequacy.ArchCorrectness.FlatCore.RegRoles.RegRoles.areg x86-32-roles r)) v
                                    (subst (λ B → xreadReg (xregs s) (Once.Adequacy.ArchCorrectness.FlatCore.RegRoles.RegRoles.areg x86-32-roles r) < 2 ℕ.^ B) bits-32 (proj₁ cw))
-                                   (subst (λ B → v < 2 ℕ.^ B) bits-32 (proj₂ cw v ov)) _)))
+                                   (subst (λ B → v < 2 ℕ.^ B) bits-32 (proj₁ (proj₂ cw) v ov)) _)))
                     (subst (λ q → FlatMachine.polar {FS} z (just (not (Once.Arith.CmpOp.cmp-word 32 o (xreadReg (xregs s) q) v))) ≡ just t)
                            (sym (C.reg-for-areg r))
                     (subst (λ B → FlatMachine.polar {FS} z (just (not (Once.Arith.CmpOp.cmp-word B o (xreadReg (xregs s) (Once.Adequacy.ArchCorrectness.FlatCore.RegRoles.RegRoles.areg x86-32-roles r)) v))) ≡ just t)
