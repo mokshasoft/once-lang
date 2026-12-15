@@ -39,7 +39,7 @@ module Once.LinCore.CoreOpt.KnownTag (fmt : TargetNum) where
 
 open import Data.Maybe using (Maybe; just; nothing)
 open import Once.LinCore.Core.Syntax fmt
-open import Once.LinCore.CoreOpt.Rewrite fmt using (blk?)
+open import Once.LinCore.CoreOpt.Rewrite fmt using (blk?; WalkV; wv-L; wv-N; wv-no; walkV; reroundL; reroundN; keepL; keepN)
 open import Once.LinCore.CoreOpt.KnownClosure fmt using (Ev; lv-id; betaE; at-call)
 open import Once.LinCore.CoreOpt.AccLoop fmt using (accAt)
 open import Once.LinCore.CoreOpt.KnownSelect fmt using (selC; selV)
@@ -244,7 +244,11 @@ ktIter f β n (just β′) = liter n β′
 ktIter f β n nothing   = liter f β
 
 kt : ∀ {Γ E A B} → Tm Γ E A B → Tm Γ E A B
-kt (f ∘l g)           = ktC (kt f) (kt g) (compV (kt f))
+-- a loop: a list walk over its rewritten parts, the walk kept (`Rewrite.reroundL`); any other loop over its
+-- rewritten round. (The skeleton's glue is not rewritten: a β redex `kt` leaves at `nc ∘l lswap` stays.)
+ktIt : ∀ {Γ E A B} (f : Tm Γ E A (B ⊕t A)) (β : Blk f) → WalkV β → Tm Γ E A B
+
+kt (f ∘l g)          = ktC (kt f) (kt g) (compV (kt f))
 kt (f ⊗l g)           = kt f ⊗l kt g
 kt (lcase f g)        = lcase (kt f) (kt g)
 kt (lcata F {at = a} owns alg) = lcata F {at = a} owns (kt alg)
@@ -254,6 +258,10 @@ kt (bfst f)           = bfst (kt f)
 kt (bsnd f)           = bsnd (kt f)
 kt (bcaseE f g)       = bcaseE (kt f) (kt g)
 kt (bout f)           = bout (kt f)
-kt (liter f β)        = ktIter f β (kt f) (blk? (kt f))
+kt (liter f β)        = ktIt f β (walkV β)
 {-# CATCHALL #-}
 kt t                  = t
+
+ktIt _ _ (wv-L {nc = nc} {st = st} βn βs) = keepL βn βs (reroundL (kt nc) (kt st))
+ktIt _ _ (wv-N {nc = nc} {st = st} βn βs) = keepN βn βs (reroundN (kt nc) (kt st))
+ktIt f β wv-no                            = ktIter f β (kt f) (blk? (kt f))

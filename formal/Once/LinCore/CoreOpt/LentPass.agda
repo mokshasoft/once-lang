@@ -20,7 +20,7 @@ open import Relation.Binary.PropositionalEquality.Core using (_≡_)
 import Data.Bool
 open import Once.SourcePath using (SrcPath)
 open import Once.LinCore.Core.Syntax fmt
-open import Once.LinCore.CoreOpt.Rewrite fmt using (gd?)
+open import Once.LinCore.CoreOpt.Rewrite fmt using (gd?; WalkV; wv-L; wv-N; wv-no; walkV; reroundL; reroundN; keepL; keepN)
 open import Once.LinCore.CoreOpt.Lifted fmt using (lam′; lamω′; lamωᶜ′; iter′; body1P; bodyωP)
 open import Once.LinCore.CoreOpt.LentArm fmt using (LAlg; lentAt)
 
@@ -155,7 +155,11 @@ lentComp ds f g lv-other          = f ∘l g
 
 -- ★ THE PASS over a term, at the definitions before it
 lentTm : ∀ {Γ E A B} → Defs Γ → Tm Γ E A B → Tm Γ E A B
-lentTm ds (f ∘l g)       = lentComp ds (lentTm ds f) (lentTm ds g) (lentV (lentTm ds f) (lentTm ds g))
+-- a loop: a list walk over its rewritten parts, the walk kept (`Rewrite.reroundL`); any other loop over its
+-- rewritten round
+lentIt : ∀ {Γ E A B} → Defs Γ → (f : Tm Γ E A (B ⊕t A)) (β : Blk f) → WalkV β → Tm Γ E A B
+
+lentTm ds (f ∘l g)      = lentComp ds (lentTm ds f) (lentTm ds g) (lentV (lentTm ds f) (lentTm ds g))
 lentTm ds (f ⊗l g)       = lentTm ds f ⊗l lentTm ds g
 lentTm ds (lcase f g)    = lcase (lentTm ds f) (lentTm ds g)
 lentTm ds (lcata F {at = a} w alg) = lcata F {at = a} w (lentTm ds alg)
@@ -168,9 +172,13 @@ lentTm ds (bout f)       = bout (lentTm ds f)
 lentTm ds (llam b γ)     = lam′ b γ (lentTm ds b)
 lentTm ds (llamω b γ)    = lamω′ b γ (lentTm ds b)
 lentTm ds (llamωᶜ b₀ γ)  = lamωᶜ′ b₀ γ (lentTm ds b₀)
-lentTm ds (liter f β)    = iter′ f β (lentTm ds f)
+lentTm ds (liter f β)    = lentIt ds f β (walkV β)
 {-# CATCHALL #-}
 lentTm ds t              = t
+
+lentIt ds _ _ (wv-L {nc = nc} {st = st} βn βs) = keepL βn βs (reroundL (lentTm ds nc) (lentTm ds st))
+lentIt ds _ _ (wv-N {nc = nc} {st = st} βn βs) = keepN βn βs (reroundN (lentTm ds nc) (lentTm ds st))
+lentIt ds f β wv-no                            = iter′ f β (lentTm ds f)
 
 -- a body over its rewritten term
 lentBody : ∀ {Γ σ} → Defs Γ → Body Γ σ → Body Γ σ

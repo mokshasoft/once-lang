@@ -37,7 +37,7 @@ open import Data.Maybe using (Maybe; just; nothing)
 open import Data.Product.Base using (Σ; _,_)
 open import Once.SourcePath using (SrcPath)
 open import Once.LinCore.Core.Syntax fmt
-open import Once.LinCore.CoreOpt.Rewrite fmt using (KEnv; kid; k⊗; kno; sub; blk?)
+open import Once.LinCore.CoreOpt.Rewrite fmt using (KEnv; kid; k⊗; kno; sub; reroundL; reroundN)
 open import Once.LinCore.CoreOpt.KnownClosure fmt
   using (Kc; kc-c; kc-l; kc-loop; kcAt; At; at-acc; Leaf; Pos; here; pl; pr; put; Pl; pl-id; pl-∘; pl-⊗l; pl-⊗r;
          pl-a₁; pl-a₂; pl-a₃; pl-a⁻₁; pl-a⁻₂; pl-a⁻₃; pl-sl; pl-sr; pl-ρ; pl-ρ⁻; pl-λ; pl-λ⁻; pl-b; plTm; pl?;
@@ -250,47 +250,27 @@ layer : ∀ {Γ E F X C} (l : LoopL F) → Tm Γ E (LF∙ F X) C → Tm Γ E (On
 layer l-list t = t
 layer l-nat t  = t
 
-outL : ∀ {Γ E F} (l : LoopL F) → Tm Γ E (μt F) (One ⊕t consT l (μt F))
-outL l-list = lOutμ
-outL l-nat  = lOutμ
-
 -- (the node's other parts, whatever the tail's type)
 castP : ∀ {Γ E F S B} (l : LoopL F) (X Y : LTy) → Tm Γ E (put (consP l X) One ⊗t S) B → Tm Γ E (put (consP l Y) One ⊗t S) B
 castP l-list X Y t = t
 castP l-nat X Y t  = t
 
--- a leaf taken out of a tree of pairs
-ext : ∀ {Γ E T Y} (π : Pos T Y) → Tm Γ E T (put π One ⊗t Y)
-ext here   = lul⁻
-ext (pl π) = lassoc⁻ ∘l ((lid ⊗l lswap) ∘l (lassoc ∘l (ext π ⊗l lid)))
-ext (pr π) = lassoc⁻ ∘l (lid ⊗l ext π)
+-- ★ one round's loop: the list walk over its parts (`Rewrite.reroundL`/`reroundN`; the round, `Syntax.k-roundL`'s
+-- index: the next layer; nil, the nil arm's call (`inl`); a node, the tail and the stepped accumulator), a finite
+-- block when the parts are
+roundW : ∀ {Γ X F A B} (l : LoopL F) → Tm Γ X (One ⊗t A) B → Tm Γ X (put (consP l (μt F)) One ⊗t A) A
+       → Maybe (Tm Γ X (μt F ⊗t A) B)
+roundW l-list nc st = reroundL nc st
+roundW l-nat  nc st = reroundN nc st
 
--- ★ one round: the next layer; nil, the nil arm's call (`inl`); a node, the tail and the stepped accumulator
-roundX : ∀ {Γ X F A B} (l : LoopL F) → Tm Γ X (One ⊗t A) B → Tm Γ X (put (consP l (μt F)) One ⊗t A) A
-       → Tm Γ X (μt F ⊗t A) (B ⊕t (μt F ⊗t A))
-roundX {F = F} l nc st =
-  lcase (linl ∘l (nc ∘l lswap))
-        (linr ∘l ((lid ⊗l (st ∘l lswap)) ∘l (lswap ∘l (lassoc⁻ ∘l (lid ⊗l ext (consP l (μt F)))))))
-  ∘l (ldist ∘l (lswap ∘l (outL l ⊗l lid)))
-
--- the loop over the lent algebra environment, its round's grade decided
-loopB : ∀ {Γ X F A B} (r : Tm Γ X (μt F ⊗t A) (B ⊕t (μt F ⊗t A))) → Maybe (Blk r) → Maybe (LTm Γ ((X ⊗t μt F) ⊗t A) B)
-loopB r (just β) = just (lul ∘l ((drop ⊗l lid) ∘l (lend (bsnd (liter r β)) ∘l lassoc)))
-loopB r nothing  = nothing
-
--- the round's evidence: the list walk's (`Syntax.k-roundL`/`k-roundN`), so the loop is a finite block
-roundB : ∀ {Γ X F A B} (l : LoopL F) (nc : Tm Γ X (One ⊗t A) B) (st : Tm Γ X (put (consP l (μt F)) One ⊗t A) A)
-       → Maybe (Blk nc) → Maybe (Blk st) → Maybe (Blk (roundX l nc st))
-roundB l-list nc st (just βn) (just βs) = just (k-roundL βn βs)
-roundB l-list nc st (just βn) nothing   = nothing
-roundB l-list nc st nothing   _         = nothing
-roundB l-nat  nc st (just βn) (just βs) = just (k-roundN βn βs)
-roundB l-nat  nc st (just βn) nothing   = nothing
-roundB l-nat  nc st nothing   _         = nothing
+-- the loop over the lent algebra environment
+loopB : ∀ {Γ X F A B} → Maybe (Tm Γ X (μt F ⊗t A) B) → Maybe (LTm Γ ((X ⊗t μt F) ⊗t A) B)
+loopB (just w) = just (lul ∘l ((drop ⊗l lid) ∘l (lend (bsnd w) ∘l lassoc)))
+loopB nothing  = nothing
 
 loopR : ∀ {Γ X F A B} (l : LoopL F) → Maybe (Tm Γ X (One ⊗t A) B) → Maybe (Tm Γ X (put (consP l (μt F)) One ⊗t A) A)
       → Maybe (LTm Γ ((X ⊗t μt F) ⊗t A) B)
-loopR l (just nc) (just st) = loopB (roundX l nc st) (roundB l nc st (blk? nc) (blk? st))
+loopR l (just nc) (just st) = loopB (roundW l nc st)
 loopR l (just nc) nothing   = nothing
 loopR l nothing   _         = nothing
 
