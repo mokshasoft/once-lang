@@ -185,7 +185,7 @@ module LOK {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
                             , subst (λ cd → Tr N (vstate (VState.frame σ) (VState.blocks σ) cd (VState.env σ) (VState.vmem σ) (VState.stack σ))) (sym at-code) T
       where
         θ = VRelated.v-θ V
-        AC = at-call ow-int refl V
+        AC = at-call ow-int refl refl V
         open AtCall AC using (g; κ∈; g-at; aE; aV; cK; at-code; argE; argV; after; after-θ)
         cc = AtCall.c AC
         wE = wsz E
