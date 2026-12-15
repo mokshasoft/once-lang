@@ -144,7 +144,7 @@ import Once.Adequacy.ArchCorrectness.FlatCore.RunLow as RL
 -- application is by alias), so the two `RunAt`s are one type.
 private
   module CFC = FC FS slot-size word-eq Reg roles State rreg memory xhalted heap-base
-    using (chain-corr; FlatCorr; HeapView; RetAddrs; descend-view; Floor; Fresh; extend-view; frames-of; sep; slots; RegsReal; StackWindows; amap; readMem; slot-to-disp; module FlatCorr; module HeapView)
+    using (chain-corr; FlatCorr; HeapView; RetAddrs; descend-view; Floor; Fresh; extend-view; frames-of; sep; slots; RegsReal; StackWindows; amap; readMem; slot-to-disp; sim-dead; module FlatCorr; module HeapView)
   module CRC = RC o FS slot-size word-eq
   module CRL = RL o FS slot-size word-eq
     using (RunLow)
@@ -199,6 +199,17 @@ chain-compiled {hv} prog fs s n cc nf pc′ = record
                (sym (Data.Product.proj₂ (AbstractExec.chain-alloc {FS} n (next-heap-ref (falloc fs))
                        (readReg (regs (floc fs)) Output) (readReg (regs (floc fs)) Input1) (floc fs) (falloc fs))))
                (ret-eq cc)
+  ; code-eq = code-eq cc }
+
+-- (plan 0.159) the scratch drop: no code; the correspondence at the same machine state (`sim-dead`), its pc
+-- the next block's
+dead-compiled : ∀ {hv : HeapView} prog fs s d → CompiledCorr hv prog fs s
+              → xpc s ≡ blk-off prog (suc (fpc fs))
+              → CompiledCorr hv prog (FlatMachine.straight-go {FS} (instr-reg-op (r-dead d)) fs) s
+dead-compiled {hv} prog fs s d cc pc′ = record
+  { dataCorr = CFC.sim-dead fs s (suc (fpc fs)) d (dataCorr cc)
+  ; pc-off = pc′
+  ; ret-eq = ret-eq cc
   ; code-eq = code-eq cc }
 
 ------------------------------------------------------------------------
@@ -617,6 +628,19 @@ record BlockSteps : Set₁ where
       → nz-gate (regs (floc fs)) ≡ true
       → rreg s out-reg < modulus
       → BlockStep hv prog fs s (instr-reg-op out-nz)
+    -- (plan 0.159 bool L1) `out-z`: a tag flipped, past its gate (Output written, a tag or an `Int` word)
+    bs-out-z :
+      ∀ {hv : HeapView} prog fs s → CompiledCorr hv prog fs s
+      → halted (floc fs) ≡ false
+      → fetch prog (fpc fs) ≡ just (instr-reg-op out-z)
+      → FlatMachine.gate-ok {FS} (instr-reg-op out-z) (floc fs) (falloc fs) ≡ true
+      → BlockStep hv prog fs s (instr-reg-op out-z)
+    -- (plan 0.159) the scratch registers other than `d` dropped: a ghost, no code (`dead-compiled`)
+    bs-r-dead :
+      ∀ {hv : HeapView} prog fs s d → CompiledCorr hv prog fs s
+      → halted (floc fs) ≡ false
+      → fetch prog (fpc fs) ≡ just (instr-reg-op (r-dead d))
+      → BlockStep hv prog fs s (instr-reg-op (r-dead d))
     -- …AND THE TWO FRAME MARKERS, the band's top end.
     --
     -- `c-thunk` is the first field whose RESULT is not the diagonal: it

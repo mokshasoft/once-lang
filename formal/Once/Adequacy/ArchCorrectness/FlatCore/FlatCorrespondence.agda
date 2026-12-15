@@ -1100,6 +1100,18 @@ sim-out-nz {hv} w fs s s' corr ok eq st =
   ; clos-eq = keep-clos corr st (λ ()) ; halt-eq = keep-halt corr st ; sp-eq = keep-sp corr st (λ ()) ; frontier-eq = keep-heap-reg corr st (λ ()) ; dom-fresh = dom-fresh corr ; dom-written = dom-written corr ; dom-sized = dom-sized corr ; heap-eq = keep-heap corr st ; lo-le = keep-lo-le corr st (λ ()) ; stack-eq = keep-stack corr st ; lim-eq = keep-lim corr st ; rdead-def = keep-dead corr st })
 
 
+-- (plan 0.159 bool L1) `out-z`: Output := its tag flipped (`sv-z`), past its gate (a tag or an `Int` word)
+sim-out-z : {hv : HeapView} (fs : FlatState) (s s' : State) → FlatCorr hv fs s
+  → FlatMachine.gate-ok {FS} (instr-reg-op out-z) (floc fs) (falloc fs) ≡ true
+  → SetsRole s s' role-out (enc-sv hv (sv-z (readReg (regs (floc fs)) Output)))
+  → FlatCorr hv (flat-step-straight (instr-reg-op out-z) fs) s'
+sim-out-z {hv} fs s s' corr ok st =
+  subst (λ t → FlatCorr hv t s') (sym (straight-pass (instr-reg-op out-z) fs ok)) (record
+  { gp-eq = keep-gp corr st (λ _ ()) ; in1-eq = keep-in1 corr st (λ ())
+  ; out-eq = λ _ → at-role st
+  ; clos-eq = keep-clos corr st (λ ()) ; halt-eq = keep-halt corr st ; sp-eq = keep-sp corr st (λ ()) ; frontier-eq = keep-heap-reg corr st (λ ()) ; dom-fresh = dom-fresh corr ; dom-written = dom-written corr ; dom-sized = dom-sized corr ; heap-eq = keep-heap corr st ; lo-le = keep-lo-le corr st (λ ()) ; stack-eq = keep-stack corr st ; lim-eq = keep-lim corr st ; rdead-def = keep-dead corr st })
+
+
 ------------------------------------------------------------------------
 -- Boolean bridge for the conditional-branch correspondence (Plan 0.34):
 -- the typed `sv-is-zero (SV-Tag n)` and the untyped `n ≡ᵇ 0` agree.
@@ -2791,6 +2803,20 @@ sim-drop {hv} fs s s' n (Gp i) corr st = record
         by (no ne) =
           trans (off-role st (role-gp j) {re} (λ { refl → ne refl }))
                 (gp-eq corr j re (trans (sym (gp-upd-other i j false (Registers.gp-ok rg) ne)) ok))
+
+-- (a role "written" with the word it holds: no machine step)
+same-role : ∀ (s : State) ρ → SetsRole s s ρ (rreg s (reg-of ρ))
+same-role s ρ = record { at-role = refl ; off-role = λ _ _ → refl ; keeps-mem = refl ; keeps-halt = refl }
+
+-- (plan 0.159) THE SCRATCH REGISTERS OTHER THAN `d` DROPPED (`dropScratch`, a ghost: no machine code):
+-- the correspondence at the same machine state, each dropped bit by `sim-drop`
+sim-dead : {hv : HeapView} (fs : FlatState) (s : State) (n : ℕ) (d : AbstractReg) → FlatCorr hv fs s
+  → FlatCorr hv (record fs { floc = record (floc fs) { regs = dropScratch d (regs (floc fs)) } ; fpc = n }) s
+sim-dead fs s n Input1 corr = sim-drop fs s s n Output corr (same-role s (role-of Output))
+sim-dead fs s n Output corr = sim-drop fs s s n Input1 corr (same-role s (role-of Input1))
+sim-dead fs s n (Gp i) corr =
+  sim-drop (record fs { floc = record (floc fs) { regs = drop-bit (regs (floc fs)) Input1 } ; fpc = n }) s s n Output
+    (sim-drop fs s s n Input1 corr (same-role s (role-of Input1))) (same-role s (role-of Output))
 
 -- the constants: a tag, an int and a float literal (their encoding is the word
 -- itself, D079/D113), a code address (D096: the resolved body index)
