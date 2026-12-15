@@ -24,12 +24,12 @@ open import Once.IR.Semantics.Trace using (FFIAnswers)
 
 module Once.LinCore.CoreOpt.Laws (fmt : TargetNum) (ans : FFIAnswers) where
 
-open import Data.Maybe.Base using (Maybe; just; nothing)
+open import Data.Maybe.Base using (Maybe; just; nothing; _>>=_)
 import Data.Bool
 open import Data.Product.Base using (_×_; _,_; proj₁; proj₂)
 open import Data.Sum.Base using (inj₁; inj₂)
 open import Data.Unit.Base using (⊤; tt)
-open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; subst)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; subst; cong; sym)
 open import Once.IR.Semantics.Iterative using (T∞; _>>=∞_)
 open import Once.LinCore.Core.Syntax fmt
 open import Once.LinCore.Core.Meaning fmt ans
@@ -37,7 +37,8 @@ open Sem using (Lᶜ; Lg; cataC; travC)
 open import Once.LinCore.Events.Bisimilarity fmt ans
   using (_≈_; ≈-refl; ≈-trans; ≈-sym; >>=-cong; iter-cong; _≈[_]_; ret≈R; >>=-congR; fmap-congR; ≈→≈R)
 open import Once.LinCore.Core.GradeMeaning fmt ans using (same; blk-coh)
-open import Once.LinCore.CoreOpt.Rewrite fmt using (m1; blk?; wordsOnly; KEnv; kid; kω; kωᶜ; k⊗; kno; sub; go; subBev; subFst; subSnd; onlyId)
+open import Once.LinCore.CoreOpt.Rewrite fmt using (m1; blk?; wordsOnly; KEnv; kid; kω; kωᶜ; k⊗; kno; sub; go; goIt; subBev; subFst; subSnd; onlyId; WalkV; wv-L; wv-N; wv-no; walkV; evL; evN; reroundL; reroundN)
+open import Once.LinCore.CoreOpt.WalkLaws fmt ans using (walkL-≈; walkN-≈; loopNo; NoRound; blkNo)
 open import Once.LinCore.CoreOpt.Lifted fmt using (Known; known?; wordsKnown; known⊗; knownAfter)
 open import Once.LinCore.CoreOpt.MaybeLaws fmt using (OkM; okTriv; m1-ok; m2-ok; bind-ok)
 
@@ -124,9 +125,29 @@ module _ {Γ : Cx} (ρ : Env Γ) where
            → SubQ (k⊗ k kid) b b′ → SubQ k (lend b) (lend b′)
     lend-s k b b′ q kt (x , a) = >>=-cong (q (kt , refl) a) (λ _ → ≈-refl)
 
+    -- a loop that is no walk, over a substituted round whose evidence `blk?` decided (no walk either)
     iter-s : ∀ {Y X A B} (k : KEnv {Γ} Y X) (f : Tm Γ Y A (B ⊕t A)) (β : Blk f) f′ (β′ : Blk f′)
-           → SubQ k f f′ → SubQ k (liter f β) (liter f′ β′)
-    iter-s k f β f′ β′ q kt a = iter-cong (λ s → q kt s) (q kt a)
+           → walkV β ≡ wv-no → NoRound β′ → SubQ k f f′ → SubQ k (liter f β) (liter f′ β′)
+    iter-s k f β f′ β′ w w′ q {y} {z} kt a =
+      ≈-trans (same (cong block (loopNo ρ w y a)))
+        (≈-trans (iter-cong (λ s → q kt s) (q kt a)) (same (cong block (sym (loopNo ρ w′ z a)))))
+
+    -- a walk over substituted parts
+    evL-s : ∀ {Y X b A B} {nc : Tm Γ Y (One ⊗t A) B} {st : Tm Γ Y ((Bt b ⊗t One) ⊗t A) A} (k : KEnv {Γ} Y X)
+            (βn : Blk nc) (βs : Blk st) {nc′ : Tm Γ X (One ⊗t A) B} {st′ : Tm Γ X ((Bt b ⊗t One) ⊗t A) A}
+            (mn : Maybe (Blk nc′)) (ms : Maybe (Blk st′))
+          → SubQ k nc nc′ → SubQ k st st′ → OkM (SubQ k (liter _ (k-roundL βn βs))) (evL mn ms)
+    evL-s k βn βs (just βn′) (just βs′) qn qs kt = walkL-≈ ρ βn βs βn′ βs′ (qn kt) (qs kt)
+    evL-s k βn βs (just βn′) nothing    qn qs = tt
+    evL-s k βn βs nothing    ms         qn qs = tt
+
+    evN-s : ∀ {Y X A B} {nc : Tm Γ Y (One ⊗t A) B} {st : Tm Γ Y (One ⊗t A) A} (k : KEnv {Γ} Y X)
+            (βn : Blk nc) (βs : Blk st) {nc′ : Tm Γ X (One ⊗t A) B} {st′ : Tm Γ X (One ⊗t A) A}
+            (mn : Maybe (Blk nc′)) (ms : Maybe (Blk st′))
+          → SubQ k nc nc′ → SubQ k st st′ → OkM (SubQ k (liter _ (k-roundN βn βs))) (evN mn ms)
+    evN-s k βn βs (just βn′) (just βs′) qn qs kt = walkN-≈ ρ βn βs βn′ βs′ (qn kt) (qs kt)
+    evN-s k βn βs (just βn′) nothing    qn qs = tt
+    evN-s k βn βs nothing    ms         qn qs = tt
 
   mutual
     go-sound : ∀ {Y X A B} (t : Tm Γ Y A B) (k : KEnv {Γ} Y X) → OkM (SubQ k t) (go t k)
@@ -171,9 +192,22 @@ module _ {Γ : Cx} (ρ : Env Γ) where
     go-sound lout k         = λ kt a → ≈-refl
     go-sound (lconst v) k   = λ kt a → ≈-refl
     go-sound (lop s) k      = λ kt a → ≈-refl
-    go-sound (liter f β) k  =
+    go-sound (liter f β) k  = goIt-s f β (walkV β) refl k
+
+    -- the loop at its view (`v` is `walkV β`)
+    goIt-s : ∀ {Y X A B} (f : Tm Γ Y A (B ⊕t A)) (β : Blk f) (v : WalkV β) → walkV β ≡ v → (k : KEnv {Γ} Y X)
+           → OkM (SubQ k (liter f β)) (goIt f β v k)
+    goIt-s _ _ (wv-L {nc = nc} {st = st} βn βs) w k =
+      bind-ok {Q₁ = SubQ k nc} {Q = SubQ k (liter _ (k-roundL βn βs))} (go nc k) (λ nc′ → go st k >>= λ st′ → reroundL nc′ st′) (go-sound nc k)
+        (λ nc′ qn → bind-ok {Q₁ = SubQ k st} {Q = SubQ k (liter _ (k-roundL βn βs))} (go st k) (λ st′ → reroundL nc′ st′) (go-sound st k)
+          (λ st′ qs → evL-s k βn βs (blk? nc′) (blk? st′) qn qs))
+    goIt-s _ _ (wv-N {nc = nc} {st = st} βn βs) w k =
+      bind-ok {Q₁ = SubQ k nc} {Q = SubQ k (liter _ (k-roundN βn βs))} (go nc k) (λ nc′ → go st k >>= λ st′ → reroundN nc′ st′) (go-sound nc k)
+        (λ nc′ qn → bind-ok {Q₁ = SubQ k st} {Q = SubQ k (liter _ (k-roundN βn βs))} (go st k) (λ st′ → reroundN nc′ st′) (go-sound st k)
+          (λ st′ qs → evN-s k βn βs (blk? nc′) (blk? st′) qn qs))
+    goIt-s f β wv-no w k =
       bind-ok {Q₁ = SubQ k f} {Q = SubQ k (liter f β)} (go f k) (λ f′ → m1 (liter f′) (blk? f′)) (go-sound f k)
-              (λ f′ q → m1-ok {Q = SubQ k (liter f β)} (blk? f′) (okTriv (blk? f′)) (λ β′ _ → iter-s k f β f′ β′ q))
+              (λ f′ q → m1-ok {Q₁ = NoRound} {Q = SubQ k (liter f β)} (blk? f′) (blkNo f′) (λ β′ w′ → iter-s k f β f′ β′ w w′ q))
 
     subFst-s : ∀ {E₁ E₂ A B X} (k : KEnv {Γ} (E₁ ⊗t E₂) X) (f : Tm Γ E₁ A B) → OkM (SubQ k (bfst f)) (subFst k f)
     subFst-s kid f        = λ { refl a → ≈-refl }
