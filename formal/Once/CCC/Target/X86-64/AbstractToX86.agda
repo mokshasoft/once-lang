@@ -159,6 +159,11 @@ ropnd-of (ro-at r k) = place-of (p-at r k)
 ropnd-of (ro-lit n)  = imm n
 
 
+-- (cata roadmap PROTOTYPE) a frame of no words adjusts nothing: `sub/add $0` elided (the allocator's routines)
+spAdj : (ℕ → Once.CCC.Target.X86-64.Syntax.Instr) → ℕ → Program
+spAdj f zero    = []
+spAdj f (suc n) = f (suc n) ∷ []
+
 compile-abstract : AbstractInstr → Program
 
 -- D527: a load is one `mov` or `lea` into the register, a store one `mov` from it.
@@ -268,7 +273,7 @@ compile-abstract (instr-ctrl (c-jmp n))            = jmp (once n) ∷ []
 -- every jump target by `_≡ᵇᴸ_`'s catch-all — FOLLOWED BY the body's frame
 -- reservation, and a return RELEASES that frame before returning. Both
 -- blocks are byte-for-byte what `emit-thunk-body` emits as text today.
-compile-abstract (instr-ctrl (c-entry e b))        = label (callee e) ∷ sub (reg rsp) (imm (slots b)) ∷ []
+compile-abstract (instr-ctrl (c-entry e b))        = label (callee e) ∷ spAdj (λ n → sub (reg rsp) (imm n)) (slots b)
 -- plan 0.107: the start (`once_main`) — the outermost frame (nothing called the
 -- program, so no return to spill). The Host set the heap register (C.5).
 -- D488: the start checks that `main`'s frame and the stack it reserves fit
@@ -289,7 +294,7 @@ compile-abstract (instr-ctrl (c-start b rsv))          =
 compile-abstract (instr-ctrl c-leave)                   = call-sym host-leave-symbol ∷ []
 -- D245: a direct call of a program function is `call once_<f>`.
 compile-abstract (instr-ctrl (c-call-fn f))        = call-l (callee (e-fn f)) ∷ []
-compile-abstract (instr-ctrl (c-ret b))            = add (reg rsp) (imm (slots b)) ∷ ret ∷ []
+compile-abstract (instr-ctrl (c-ret b))            = spAdj (λ n → add (reg rsp) (imm n)) (slots b) ++ ret ∷ []
 -- Plan 0.34: a conditional branch lowers to cmp+je (2 instrs). On a
 -- flag-less target (RISC-V) this is a single compare-and-branch.
 compile-abstract (instr-ctrl (c-branch-tag-zero n)) =

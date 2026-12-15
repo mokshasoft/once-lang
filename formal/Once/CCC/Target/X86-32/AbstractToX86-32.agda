@@ -36,7 +36,7 @@ open import Once.Target.Symbol using (once-symbol-path)
 
 -- Import x86-32 syntax
 open import Once.CCC.Target.X86-32.Syntax
-  using (Operand; base; base+disp; abs-sym; reg; mem; imm; mov; lea; add; sub; sbb; imul; cmp; push; pop; call; call-sym; ret; je; jbe-fwd; local-1; jbe-fwd2; local-2; label; call-l; mov-code; jmp-l; ud2; test; jne; jcc; Cc; cc-e; cc-ne; cc-l; cc-ge; cc-g; cc-le; Program; slot-size; slots)
+  using (Operand; Instr; base; base+disp; abs-sym; reg; mem; imm; mov; lea; add; sub; sbb; imul; cmp; push; pop; call; call-sym; ret; je; jbe-fwd; local-1; jbe-fwd2; local-2; label; call-l; mov-code; jmp-l; ud2; test; jne; jcc; Cc; cc-e; cc-ne; cc-l; cc-ge; cc-g; cc-le; Program; slot-size; slots)
 open import Once.CCC.Label using (once; callee; e-fn)
 open import Once.Target.X86-32.PhysReg using (Reg; eax; ecx; edx; esp; esi; ebp; ebx; edi; gp-order)
 import Once.Target.GpOrder
@@ -240,6 +240,11 @@ ropnd-of (ro-at r k) = place-of (p-at r k)
 ropnd-of (ro-lit n)  = imm n
 
 
+-- (cata roadmap PROTOTYPE) a frame of no words adjusts nothing: `sub/add $0` elided (the allocator's routines)
+spAdj : (ℕ → Instr) → ℕ → Program
+spAdj f zero    = []
+spAdj f (suc n) = f (suc n) ∷ []
+
 compile-abstract : AbstractInstr → Program
 
 -- D527: a load is one `mov` or `lea` into the register, a store one `mov` from
@@ -364,7 +369,7 @@ compile-abstract (instr-ctrl (c-jmp n))                 = jmp-l (once n) ∷ []
 -- `emit-thunk-body` defined `.L_thunk_<n>` as separate TEXT. With the bodies
 -- inline that text is gone, so the reference had no definition — an undefined
 -- symbol at link, caught by the exit tests, invisible to the proofs.
-compile-abstract (instr-ctrl (c-entry e b))             = label (callee e) ∷ sub (reg esp) (imm (slots b)) ∷ []
+compile-abstract (instr-ctrl (c-entry e b))             = label (callee e) ∷ spAdj (λ n → sub (reg esp) (imm n)) (slots b)
 -- plan 0.107: the start (`once_main`) — the outermost frame. The Host set the
 -- heap register (plan 0.123 C.5).
 -- D488: the start checks that `main`'s frame and the stack it reserves fit
@@ -377,7 +382,7 @@ compile-abstract (instr-ctrl (c-start b rsv))               =
 compile-abstract (instr-ctrl c-leave)                   = call-sym host-leave-symbol ∷ []
 -- D245: a direct call of a program function is `call once_<f>`.
 compile-abstract (instr-ctrl (c-call-fn f))             = call-l (callee (e-fn f)) ∷ []
-compile-abstract (instr-ctrl (c-ret b))                 = add (reg esp) (imm (slots b)) ∷ ret ∷ []
+compile-abstract (instr-ctrl (c-ret b))                 = spAdj (λ n → add (reg esp) (imm n)) (slots b) ++ ret ∷ []
 compile-abstract (instr-ctrl (c-branch-tag-zero n))     = cmp (mem (base ecx)) (imm 0) ∷ je (once n) ∷ []
 -- D629: a register's word tested
 compile-abstract (instr-ctrl (c-branch-reg (cd-tag r) true n))  = test (reg (reg-for r)) (reg (reg-for r)) ∷ je (once n) ∷ []
