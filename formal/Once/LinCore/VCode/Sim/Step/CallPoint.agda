@@ -103,9 +103,9 @@ module SC {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
 
   at-call : ∀ {E Es S U′ A B} {κ : Key (bsig (just E) A B)} {k : Codeᴵ (E ∷ Es ∣ B ∷ S) U′} {r : Ret U′ T₀}
               {es : Slots (E ∷ Es)} {v : MV A} {os : Stk S} {n σ}
-          → OneW B → flatK? κ ≡ nothing
+          → OneW B → flatK? κ ≡ nothing → nullK κ ≡ false
           → (V : VRelated (call κ ⨾ k) r (es ∥ v ∷ˢ os) n σ) → AtCall κ k r es v os σ (VRelated.v-θ V)
-  at-call {E = E} {Es = Es} {κ = κ} {k = k} {es = es} {v} {os} {σ = σ} ow-int nf
+  at-call {E = E} {Es = Es} {κ = κ} {k = k} {es = es} {v} {os} {σ = σ} ow-int nf nk
     record { v-θ = θ ; v-pt = vp-low {F} ρ L@(vlow ((nE ∷ nEs) ∥ₙ (nV ∷ nOs)) (ei , ec) kk kg σL fi)
            ; v-here = (hc , hb , hf , (pe , (pV , pOs)) , ((bE , bEs) , (bV , bOs))) ; v-kr = kr ; v-run = ru } =
     record
@@ -131,10 +131,10 @@ module SC {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
       nm = (nE ∷ nEs) ∥ₙ (nV ∷ nOs)
       K = λ nm′ σ′ → lowC nm′ k ec kk σ′
       -- (G1) not a flat copy: the call's code (over variables, D700)
-      Nx = callJNext F nm κ (idx ei) ec kg σL nothing (subst (λ q → Fin σL (proj₂ (callJ nm κ (idx ei) K σL q)) F) nf fi)
+      Nx = callJNext F nm κ (idx ei) ec kg σL nothing nk (subst (λ q → Fin σL (proj₂ (callJ nm κ (idx ei) K σL q)) F) nf fi)
       up : c₀ ≤ suc c₀
       up = Data.Nat.Properties.n≤1+n c₀
-  at-call {E = E} {Es = Es} {κ = κ} {k = k} {es = es} {v} {os} {σ = σ} ow-bool nf
+  at-call {E = E} {Es = Es} {κ = κ} {k = k} {es = es} {v} {os} {σ = σ} ow-bool nf nk
     record { v-θ = θ ; v-pt = vp-low {F} ρ L@(vlow ((nE ∷ nEs) ∥ₙ (nV ∷ nOs)) (ei , ec) kk kg σL fi)
            ; v-here = (hc , hb , hf , (pe , (pV , pOs)) , ((bE , bEs) , (bV , bOs))) ; v-kr = kr ; v-run = ru } =
     record
@@ -160,6 +160,6 @@ module SC {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
       nm = (nE ∷ nEs) ∥ₙ (nV ∷ nOs)
       K = λ nm′ σ′ → lowC nm′ k ec kk σ′
       -- (G1) not a flat copy: the call's code (over variables, D700)
-      Nx = callJNext F nm κ (idx ei) ec kg σL nothing (subst (λ q → Fin σL (proj₂ (callJ nm κ (idx ei) K σL q)) F) nf fi)
+      Nx = callJNext F nm κ (idx ei) ec kg σL nothing nk (subst (λ q → Fin σL (proj₂ (callJ nm κ (idx ei) K σL q)) F) nf fi)
       up : c₀ ≤ suc c₀
       up = Data.Nat.Properties.n≤1+n c₀

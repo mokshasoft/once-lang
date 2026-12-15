@@ -22,6 +22,7 @@ open import Data.List using (List; []; _∷_; _++_; length)
 import Data.List
 open import Data.List.Relation.Unary.All using ([]; _∷_)
 open import Data.Maybe.Base using (just; nothing)
+import Data.Maybe.Base
 open import Data.Product.Base using (_×_; _,_; proj₁; proj₂)
 open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; trans; cong; subst)
 open import Data.List.Membership.Propositional using (_∈_)
@@ -284,6 +285,15 @@ module At (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S
   {-# CATCHALL #-}
   Straight _           = Data.Unit.⊤
 
+  -- (plan 0.159 tree T4) a call that is not a flat copy or free is not tested at the call
+  NK : ∀ {σ′} (κ : Key σ′) → Data.Maybe.Base.Maybe (FlatK κ) → Set
+  NK κ (just _) = Data.Unit.⊤
+  NK κ nothing  = nullK κ ≡ false
+
+  nk-of : ∀ {σ′} {κ : Key σ′} m → nullK κ ≡ false → NK κ m
+  nk-of (just _) _ = Data.Unit.tt
+  nk-of nothing  e = e
+
   -- a test decided
   if-false : ∀ {X : Set} b {x y : X} → b ≡ false → (if b then x else y) ≡ y
   if-false b refl = refl
@@ -328,7 +338,7 @@ module At (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S
   -- names only, at the same state
   callNNext : ∀ {Es A B S T} {c : Codeᴵ (Es ∣ B ∷ S) T} (nm : Nms (Es ∣ A ∷ S)) (κ : Key (bsig nothing A B)) j (ec : CIn c)
                 {k : Kont T} (kg : KG k) σ m
-            → nullK κ ≡ false → Fin σ (proj₂ (callN nm κ j (λ nm′ σ′ → lowC nm′ c ec k σ′) σ m)) F
+            → NK κ m → Fin σ (proj₂ (callN nm κ j (λ nm′ σ′ → lowC nm′ c ec k σ′) σ m)) F
             → Next (callN nm κ j (λ nm′ σ′ → lowC nm′ c ec k σ′) σ m) c k
   callNNext nm κ j ec {k} kg σ (just (ffree w)) nk fi = record { L′ = vlow (withTop nm []) ec k kg σ fi ; ins = [] ; at = refl ; kk = refl }
   callNNext {B = B} nm κ j ec {k} kg σ nothing nk fi =
@@ -338,7 +348,7 @@ module At (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S
 
   callJNext : ∀ {E Es A B S T} {c : Codeᴵ (E ∷ Es ∣ B ∷ S) T} (nm : Nms (E ∷ Es ∣ A ∷ S)) (κ : Key (bsig (just E) A B)) j (ec : CIn c)
                 {k : Kont T} (kg : KG k) σ m
-            → nullK κ ≡ false → Fin σ (proj₂ (callJ nm κ j (λ nm′ σ′ → lowC nm′ c ec k σ′) σ m)) F
+            → NK κ m → Fin σ (proj₂ (callJ nm κ j (λ nm′ σ′ → lowC nm′ c ec k σ′) σ m)) F
             → Next (callJ nm κ j (λ nm′ σ′ → lowC nm′ c ec k σ′) σ m) c k
   callJNext nm κ j ec {k} kg σ (just (fcopy w)) nk fi = record { L′ = vlow (withTop nm (topE nm)) ec k kg σ fi ; ins = [] ; at = refl ; kk = refl }
   callJNext {B = B} nm κ j ec {k} kg σ nothing nk fi =
@@ -456,8 +466,8 @@ module At (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S
         preNextEq kg (ldN (hd p) 0 (proj₁ r) ++ stN (hd p) 0 l) (Nms.envN nm ∥ₙ (p ∷ proj₁ r ∷ tlA (tlA o))) ec (proj₂ r)
           (xchgL-cell lay (wsz L₁) p l kk σ e) refl f
   -- a call: the call, its results' fresh names; (G1) a flat copy or free: the names only
-  nextAt {i = call {bsig nothing A B} κ} {c = c} (vlow nm (ei , ec) k kg σ fi) nk = callNNext nm κ (idx ei) ec kg σ (flatK? κ) nk fi
-  nextAt {i = call {bsig (just E) A B} κ} {c = c} (vlow nm (ei , ec) k kg σ fi) nk = callJNext nm κ (idx ei) ec kg σ (flatK? κ) nk fi
+  nextAt {i = call {bsig nothing A B} κ} {c = c} (vlow nm (ei , ec) k kg σ fi) nk = callNNext nm κ (idx ei) ec kg σ (flatK? κ) (nk-of (flatK? κ) nk) fi
+  nextAt {i = call {bsig (just E) A B} κ} {c = c} (vlow nm (ei , ec) k kg σ fi) nk = callJNext nm κ (idx ei) ec kg σ (flatK? κ) (nk-of (flatK? κ) nk) fi
   nextAt {i = icall {B = B}} {c = c} (vlow nm (ei , ec) k kg σ fi) _ =
     let r = freshN (wsz B) σ in record { L′ = vlow (withTop nm (proj₁ r)) ec k kg (proj₂ r) (fin-from refl fi) ; ins = _ ∷ [] ; at = refl ; kk = refl }
   nextAt {i = icallω {B = B}} {c = c} (vlow nm (ei , ec) k kg σ fi) _ =

@@ -245,29 +245,29 @@ preR (gives _ _) x s = pre x s
 preR (stop y)    x s = preH y x s
 
 -- ★ a loop entered: a round started (D449), counted where it spends the budget (D657: the core's `iter`)
-roundL : Data.Bool.Bool → ℕ → ℕ
-roundL c j = if c then suc j else j
+roundCount : Data.Bool.Bool → ℕ → ℕ
+roundCount c j = if c then suc j else j
 
-roundL-≤ : ∀ c {j x} → x ≡ j → (if c then 1 else 0) + x ≡ roundL c j
-roundL-≤ Data.Bool.true  lp = cong suc lp
-roundL-≤ Data.Bool.false lp = lp
+roundCount-≤ : ∀ c {j x} → x ≡ j → (if c then 1 else 0) + x ≡ roundCount c j
+roundCount-≤ Data.Bool.true  lp = cong suc lp
+roundCount-≤ Data.Bool.false lp = lp
 
 module _ {T E Es A B S V} {c : Data.Bool.Bool} {body : Codeᴵ (E ∷ Es ∣ A ∷ S) (E ∷ Es ∣ (B ⊕t A) ∷ S)} {k : Codeᴵ (E ∷ Es ∣ B ∷ S) V}
          {r : Ret V T} {m n} where
   preL : ∀ {sh″ U″} {c″ : Codeᴵ sh″ U″} {r″ : Ret U″ T} {m″ n″ t j}
-       → OutI body (case k (loop {cnt = c} body ⨾ k) ∷ⁱ r) m n t c″ r″ m″ n″ j → OutI (loop {cnt = c} body ⨾ k) r m n t c″ r″ m″ n″ (roundL c j)
-  preL (out ts mt st w b lp) = out ts mt (i-loop ⟫ st) w b (roundL-≤ c lp)
+       → OutI body (case k (loop {cnt = c} body ⨾ k) ∷ⁱ r) m n t c″ r″ m″ n″ j → OutI (loop {cnt = c} body ⨾ k) r m n t c″ r″ m″ n″ (roundCount c j)
+  preL (out ts mt st w b lp) = out ts mt (i-loop ⟫ st) w b (roundCount-≤ c lp)
 
-  preLP : ∀ {t j} → PausedI body (case k (loop {cnt = c} body ⨾ k) ∷ⁱ r) m n t j → PausedI (loop {cnt = c} body ⨾ k) r m n t (roundL c j)
-  preLP (paused c′ r′ m′ n′ ts mt t₀ st w p cl l lp) = paused c′ r′ m′ n′ ts mt t₀ (i-loop ⟫ st) w p cl l (roundL-≤ c lp)
+  preLP : ∀ {t j} → PausedI body (case k (loop {cnt = c} body ⨾ k) ∷ⁱ r) m n t j → PausedI (loop {cnt = c} body ⨾ k) r m n t (roundCount c j)
+  preLP (paused c′ r′ m′ n′ ts mt t₀ st w p cl l lp) = paused c′ r′ m′ n′ ts mt t₀ (i-loop ⟫ st) w p cl l (roundCount-≤ c lp)
 
   preLH : ∀ (y : Why) {t j} → Σ (PausedI body (case k (loop {cnt = c} body ⨾ k) ∷ⁱ r) m n t j) (HaltIf y)
-        → Σ (PausedI (loop {cnt = c} body ⨾ k) r m n t (roundL c j)) (HaltIf y)
+        → Σ (PausedI (loop {cnt = c} body ⨾ k) r m n t (roundCount c j)) (HaltIf y)
   preLH halted    (p , h) = preLP p , h
   preLH exhausted (p , h) = preLP p , h
 
   preLR : ∀ {Es′ B′ S′ V′} (o : Outcome B′) {t j} {k′ : Codeᴵ (Es′ ∣ B′ ∷ S′) V′} {ρ : Ret V′ T} {es os}
-        → SimRI o body (case k (loop {cnt = c} body ⨾ k) ∷ⁱ r) m n t k′ ρ es os j → SimRI o (loop {cnt = c} body ⨾ k) r m n t k′ ρ es os (roundL c j)
+        → SimRI o body (case k (loop {cnt = c} body ⨾ k) ∷ⁱ r) m n t k′ ρ es os j → SimRI o (loop {cnt = c} body ⨾ k) r m n t k′ ρ es os (roundCount c j)
   preLR (gives _ _) s = preL s
   preLR (stop y)    s = preLH y s
 

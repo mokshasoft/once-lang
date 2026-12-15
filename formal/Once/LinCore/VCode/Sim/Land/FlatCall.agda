@@ -167,7 +167,7 @@ module LF {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
       K = λ nm′ σ′ → lowC nm′ k ec kk σ′
       fi′ : Fin σL (proj₂ (callJ nm (kcopy A) (idx p) K σL (just (fcopy w)))) F
       fi′ = subst (λ q → Fin σL (proj₂ (callJ nm (kcopy A) (idx p) K σL q)) F) e fi
-      L′ = Next.L′ (callJNext F nm (kcopy A) (idx p) ec kg σL (just (fcopy w)) fi′)
+      L′ = Next.L′ (callJNext F nm (kcopy A) (idx p) ec kg σL (just (fcopy w)) tt fi′)
       V′ : VRelated k r (es ∥ v ∷ˢ os) n σ
       V′ = record
         { v-θ = θ ; v-pt = vp-low ρ L′
@@ -202,7 +202,7 @@ module LF {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
       K = λ nm′ σ′ → lowC nm′ k ec kk σ′
       fi′ : Fin σL (proj₂ (callN nm (kfree A) (idx p) K σL (just (ffree w)))) F
       fi′ = subst (λ q → Fin σL (proj₂ (callN nm (kfree A) (idx p) K σL q)) F) e fi
-      L′ = Next.L′ (callNNext F nm (kfree A) (idx p) ec kg σL (just (ffree w)) fi′)
+      L′ = Next.L′ (callNNext F nm (kfree A) (idx p) ec kg σL (just (ffree w)) tt fi′)
       V′ : VRelated k r (es ∥ mone ∷ˢ os) n σ
       V′ = record
         { v-θ = θ ; v-pt = vp-low ρ L′
