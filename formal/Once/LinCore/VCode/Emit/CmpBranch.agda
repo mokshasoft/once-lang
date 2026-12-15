@@ -115,7 +115,7 @@ module JointCmpJ (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ 
   open NzStep ldConst k ro B owner fb col us using (nz-hns)
   open CmpInv ldConst k ro owner B fb col us using (cmp-inv)
   open Once.LinCore.VCode.Compile.Emit.Emit fmt ldConst k ro using (module InFun)
-  open InFun owner B fb col us using (codeC; insC; consT; orC; cmpC; once; noMem; spillRegs; opRegs; cmpOfE; movesTo; brc)
+  open InFun owner B fb col us using (codeC; insC; consT; orC; cmpC; once; noMem; spillRegs; opRegs; cmpOfE; movesTo; brc; brtK; lab)
   open Def {FlatState} {StoredValue FS} rdC col using (NamesAt)
   open Defd LI Pm using (codeD; jumpD)
   open Walk LI Pm using (walk; jlive)
@@ -290,3 +290,29 @@ module JointCmpJ (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ 
     ns n w en = nsD n w en (n Data.Nat.≟ t) (n Data.Nat.≟ a)
     hns : HeapNS (Mem.loc m₂)
     hns = nz-hns v m₁ (op-hns s ws 1 m (Run.hns Rn))
+
+    -- the code: the loads, the compare-and-branch, the arms (`cmpM`'s, the emission's choice)
+    O-eq : (if (a ≡ᵇ a′) ∧ (t ≡ᵇ t′) ∧ once a ∧ once t then cmpOfE (SigOpInfo.sem si) else nothing) ≡ just o
+    O-eq = trans (cong (λ b → if b then cmpOfE (SigOpInfo.sem si) else nothing) oq) co
+    J₀ = movesTo ps l₀ a₀
+    J₁ = movesTo ps l₁ a₁
+    code-eq : proj₁ (codeC ps nx mL (vop s as (a ∷ []) ⨾ c₁)) ≡ proj₁ (brtK nx mL pre (brc o r x) l₀ l₁ J₀ J₁)
+    code-eq = cong₂ (λ O′ M′ → proj₁ (orC (cmpC ps nx mL O′ M′ l₀ a₀ l₁ a₁) (consT (insC (vop s as (a ∷ []))) (codeC ps nx mL c₁)))) O-eq oe
+
+    -- ★ the arms, the segment
+    module Arms (A₀ : Arm bl e₂ l₀ a₀) (A₁ : Arm bl e₂ l₁ a₁) where
+      jumpArm : ∀ b → K₂ b ≡ tgtOf frm st m₂ A₀ A₁ b
+      jumpArm true  = jump-eq σ₂ l₀ a₀ (Arm.bq A₀) (Arm.g A₀)
+      jumpArm false = jump-eq σ₂ l₁ a₁ (Arm.bq A₁) (Arm.g A₁)
+      vJ : ∀ b → just (not cw) ≡ just b → stepS VP σ₂ ≡ tgtOf frm st m₂ A₀ A₁ b
+      vJ b q = trans s₃ (trans (cong K₂ (just-injective q)) (jumpArm b))
+
+      Goal : (Q : FlatState → Set) → Set
+      Goal Q = Σ ℕ λ M → Σ FlatState λ fs′ → Σ (FlatSteps image M fs fs′) λ ch → Ends (stepS VP σ₂) fs′ × 1 ≤ chain-ctrls ch × Q fs′
+
+      seg : (flU : ∀ p → fetch image p ≡ just (instr-ctrl (c-label (lab mL))) → find-label image (lab mL) ≡ just p)
+          → ∀ {Q} → Kept Q → Q fs → 0 < B → Goal Q
+      seg flU {Q} KQ q₀ bp =
+        BrK.shape pre (cd-cmp o r x) (just (not cw)) l₀ a₀ l₁ a₁ frm bl e₂ m₂ st fs (stepS VP σ₂) nx mL D₂ jd₀ jd₁ dfn ns hns (Run.slots Rn)
+          (allP st-load) (allP kp-load) (allP (λ _ _ _ _ → tt)) (allP (λ _ _ _ _ → tt)) rl hT al A₀ A₁ nms tst vJ (λ ()) flU KQ q₀ bp
+          J₀ J₁ refl refl (subst (At image (fpc fs)) code-eq (Run.at Rn)) (subst (FallAt (fpc fs) nx) code-eq (Run.fall Rn)) (just (not cw)) refl
