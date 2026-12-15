@@ -33,6 +33,9 @@ open import Once.Arith.Machine.Chain
 open import Once.Arith.CmpOp using (cmp-bit)
 open import Once.Arith.SigOp.BlockSem using (block-semM; readLeafM)
 import Once.Spec.Word as OnceWord
+import Once.Word as OnceWordL
+import Data.Nat.DivMod
+import Once.Arith.CmpOp
 open import Once.Spec.Numerics using (TargetNum)
 import Once.IR.Semantics.Value OnceWord.Carrier OnceWord.Carrier as M
 
@@ -178,6 +181,31 @@ module _ (bits : ℕ) where
   restW-snoc : ∀ lv acc os o l → restW lv acc (os ++ (o , l) ∷ []) ≡ opW o (restW lv acc os) (leafW lv l)
   restW-snoc lv acc []              o l = refl
   restW-snoc lv acc ((o′ , l′) ∷ os) o l = restW-snoc lv (opW o′ acc (leafW lv l′)) os o l
+
+-- ★ (0.159 build-proto, decision 3) the chain's words are WORDS (D397): every op's answer is below the modulus
+-- when its operands are (the ring ops reduce by `norm`, a quotient and a remainder are in range, a compare is
+-- a bit); so are a literal's. Needs a width ≥ 1 (`bits ≡ suc b`)
+module _ (bits b : ℕ) (eqb : bits ≡ Data.Nat.Base.suc b) where
+  private
+    module WL = OnceWordL.WidthLaws bits
+
+    bit-below : ∀ x → (if x then 1 else 0) Data.Nat.Base.< OnceWord.Width.modulus bits
+    bit-below true  = WL.2≤modulus b eqb
+    bit-below false = WL.0<modulus
+
+  leafW-below : ∀ lv l → LeafOK (λ i → lv i Data.Nat.Base.< OnceWord.Width.modulus bits) l
+              → leafW bits lv l Data.Nat.Base.< OnceWord.Width.modulus bits
+  leafW-below lv (lword i) h = h
+  leafW-below lv (limm n)  h = WL.fromℤ-in-range (+ n)
+
+  opW-below : ∀ o x y → x Data.Nat.Base.< OnceWord.Width.modulus bits → y Data.Nat.Base.< OnceWord.Width.modulus bits
+            → opW bits o x y Data.Nat.Base.< OnceWord.Width.modulus bits
+  opW-below cadd     x y hx hy = Data.Nat.DivMod.m%n<n _ (OnceWord.Width.modulus bits) {{OnceWord.Width.modulus≢0 bits}}
+  opW-below csub     x y hx hy = Data.Nat.DivMod.m%n<n _ (OnceWord.Width.modulus bits) {{OnceWord.Width.modulus≢0 bits}}
+  opW-below cmul     x y hx hy = Data.Nat.DivMod.m%n<n _ (OnceWord.Width.modulus bits) {{OnceWord.Width.modulus≢0 bits}}
+  opW-below cdiv     x y hx hy = WL./ˢ-in-range b eqb x y
+  opW-below crem     x y hx hy = WL.%ˢ-in-range b eqb x y hx
+  opW-below (ccmp o) x y hx hy = bit-below (Once.Arith.CmpOp.cmp-word bits o x y)
 
 module _ (tn : TargetNum) where
   private

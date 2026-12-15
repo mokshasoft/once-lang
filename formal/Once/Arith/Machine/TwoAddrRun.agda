@@ -24,10 +24,10 @@ open import Data.Unit.Base using (⊤; tt)
 open import Data.List.Base using (List; []; _∷_; _++_)
 open import Data.Maybe.Base using (Maybe; just; nothing)
 open import Data.Product.Base using (Σ; _×_; _,_; proj₁; proj₂)
-open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; cong; cong₂; sym; trans)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; cong; cong₂; sym; trans; subst)
 import Once.Spec.Word as OnceWord
 open import Once.Arith.Machine.Chain using (Chain; chain; COp; cadd; csub; cmul; cdiv; crem; ccmp; Leaf; lword; limm; safeL)
-open import Once.Arith.Machine.ChainSem using (leafW; opW; restW; chainW; LeafOK; RestOK; ChainOK; LeafP; RestP; ChainP; Below)
+open import Once.Arith.Machine.ChainSem using (leafW; opW; restW; chainW; LeafOK; RestOK; ChainOK; LeafP; RestP; ChainP; Below; leafW-below; opW-below)
 open import Once.Arith.CmpOp using (cmp-bit)
 open import Once.Arith.Machine.TwoAddr using (TwoAddrArch; module TwoAddr)
 
@@ -58,6 +58,8 @@ record TwoAddrSem (A : TwoAddrArch) : Set₁ where
   open Regs A
   field
     bits  : ℕ
+    -- (decision 3) the width is at least a bit, so a chain's words stay words (`ChainSem.opW-below`)
+    bits-wide : Σ ℕ (λ b → bits ≡ suc b)
     S     : Set
     get   : S → Reg → ℕ
     val   : S → Opnd → Maybe ℕ
@@ -95,7 +97,8 @@ record TwoAddrSem (A : TwoAddrArch) : Set₁ where
              → Σ S (λ s′ → Steps s (divI t (suc k) b) s′ × (get s′ t ≡ opW bits (divOp b) (get s t) (OnceWord.Width.fromℤ bits (+ suc k)))
                          × (∀ r → eqR r t ≡ false → inR r (clob (divOp b) t) ≡ false → get s′ r ≡ get s r) × Same s s′)
     -- (prototype) `t := (t o src)` as a 0/1 word
-    cmp-step : ∀ s t o src v → val s src ≡ just v
+    -- (decision 3) on words (D397): a signed compare reads them at the width
+    cmp-step : ∀ s t o src v → val s src ≡ just v → get s t < OnceWord.Width.modulus bits → v < OnceWord.Width.modulus bits
              → Σ S (λ s′ → Steps s (cmpI o t src) s′ × (get s′ t ≡ cmp-bit bits o (get s t) v)
                          × (∀ r → eqR r t ≡ false → inR r (clob (ccmp o) t) ≡ false → get s′ r ≡ get s r) × Same s s′)
 
@@ -125,9 +128,14 @@ module Run {A : TwoAddrArch} (M : TwoAddrSem A) where
     same : Same s₀ post
     same = proj₂ (proj₂ (proj₂ (proj₂ x)))
 
-  -- operand `i` is stable and holds the word `lv i`
+  -- operand `i` is stable and holds the word `lv i`, a word (D397: below the modulus)
   LV : S → List Opnd → (ℕ → ℕ) → ℕ → Set
-  LV s rs lv i = Stable (nth rs i) × (val s (nth rs i) ≡ just (lv i))
+  LV s rs lv i = Stable (nth rs i) × (val s (nth rs i) ≡ just (lv i)) × (lv i < OnceWord.Width.modulus bits)
+
+  -- a leaf's word is a word
+  leafB : ∀ s rs lv l → LeafOK (LV s rs lv) l → leafW bits lv l < OnceWord.Width.modulus bits
+  leafB s rs lv (lword i) h = leafW-below bits (proj₁ bits-wide) (proj₂ bits-wide) lv (lword i) (proj₂ (proj₂ h))
+  leafB s rs lv (limm n)  h = leafW-below bits (proj₁ bits-wide) (proj₂ bits-wide) lv (limm n) tt
 
   -- operand `i` does not read the spare
   NoSpare : List Opnd → ℕ → Set
@@ -185,7 +193,7 @@ module Run {A : TwoAddrArch} (M : TwoAddrSem A) where
   movIn-run s t K o v ve = movReg-run s t K (regOf o) o v refl ve
 
   opnd-val : ∀ s rs lv l → LeafOK (LV s rs lv) l → val s (opnd rs l) ≡ just (leafW bits lv l)
-  opnd-val s rs lv (lword i) h = proj₂ h
+  opnd-val s rs lv (lword i) h = proj₁ (proj₂ h)
   opnd-val s rs lv (limm n)  _ = val-imm s n
 
   -- an operand that reads neither `t` nor `K`, after a run that wrote only those
@@ -194,7 +202,7 @@ module Run {A : TwoAddrArch} (M : TwoAddrSem A) where
   opnd-kept rs lv s₀ s t K (lword i) sm kp rl nc h =
     trans (val-keep (nth rs i) (t ∷ K) (proj₁ h) (cong₂ _∨_ rl nc) sm
              (λ r′ e → kp r′ (proj₁ (∨-false (eqR r′ t) (inR r′ K) e)) (proj₂ (∨-false (eqR r′ t) (inR r′ K) e))))
-          (proj₂ h)
+          (proj₁ (proj₂ h))
   opnd-kept rs lv s₀ s t K (limm n)  sm kp rl nc h = val-imm s n
 
   -- a first part from `s`, then the rest from where it left
@@ -206,50 +214,53 @@ module Run {A : TwoAddrArch} (M : TwoAddrSem A) where
     in I.post K y , steps-++ (I.run K x) (I.run K y) , I.wrote K y , I.kept K y , I.same K y
 
   mutual
-    opsCode-run : ∀ rs lv s₀ s t K os acc → Same s₀ s → Kept s₀ s t K → get s t ≡ acc
+    opsCode-run : ∀ rs lv s₀ s t K os acc → Same s₀ s → Kept s₀ s t K → get s t ≡ acc → acc < OnceWord.Width.modulus bits
                 → RestOK (LV s₀ rs lv) os → RestOK (NoClob rs K) os → readsR rs t os ≡ false → safeL os ≡ true
                 → RestP (λ _ → ⊤) (Below imm-bound) os → Cov K t os
                 → Into s₀ s (opsCode rs t os) t K (restW bits lv acc os)
-    opsCode-run rs lv s₀ s t K [] acc sm kp g _ _ _ _ _ _ = s , steps-[] , g , kp , sm
-    opsCode-run rs lv s₀ s t K ((cadd , l) ∷ os) acc sm kp g (hl , hos) (nl , nos) rd sf (_ , bos) cv =
-      opsCode-tail rs lv s₀ s t K cadd l os acc sm kp g
+    opsCode-run rs lv s₀ s t K [] acc sm kp g ab _ _ _ _ _ _ = s , steps-[] , g , kp , sm
+    opsCode-run rs lv s₀ s t K ((cadd , l) ∷ os) acc sm kp g ab (hl , hos) (nl , nos) rd sf (_ , bos) cv =
+      opsCode-tail rs lv s₀ s t K cadd l os acc sm kp g ab (leafB s₀ rs lv l hl)
         (wide K (add-step s t (opnd rs l) (leafW bits lv l) (opnd-kept rs lv s₀ s t K l sm kp (proj₁ (∨-false (readsL rs t l) (readsR rs t os) rd)) nl hl)))
         hos nos (proj₂ (∨-false (readsL rs t l) (readsR rs t os) rd)) sf bos (λ r c → proj₂ (inR-++ r (clob cadd t) (clobs t os) (cv r c)))
-    opsCode-run rs lv s₀ s t K ((csub , l) ∷ os) acc sm kp g (hl , hos) (nl , nos) rd sf (_ , bos) cv =
-      opsCode-tail rs lv s₀ s t K csub l os acc sm kp g
+    opsCode-run rs lv s₀ s t K ((csub , l) ∷ os) acc sm kp g ab (hl , hos) (nl , nos) rd sf (_ , bos) cv =
+      opsCode-tail rs lv s₀ s t K csub l os acc sm kp g ab (leafB s₀ rs lv l hl)
         (wide K (sub-step s t (opnd rs l) (leafW bits lv l) (opnd-kept rs lv s₀ s t K l sm kp (proj₁ (∨-false (readsL rs t l) (readsR rs t os) rd)) nl hl)))
         hos nos (proj₂ (∨-false (readsL rs t l) (readsR rs t os) rd)) sf bos (λ r c → proj₂ (inR-++ r (clob csub t) (clobs t os) (cv r c)))
-    opsCode-run rs lv s₀ s t K ((cmul , l) ∷ os) acc sm kp g (hl , hos) (nl , nos) rd sf (_ , bos) cv =
-      opsCode-tail rs lv s₀ s t K cmul l os acc sm kp g
+    opsCode-run rs lv s₀ s t K ((cmul , l) ∷ os) acc sm kp g ab (hl , hos) (nl , nos) rd sf (_ , bos) cv =
+      opsCode-tail rs lv s₀ s t K cmul l os acc sm kp g ab (leafB s₀ rs lv l hl)
         (wide K (mul-step s t (opnd rs l) (leafW bits lv l) (opnd-kept rs lv s₀ s t K l sm kp (proj₁ (∨-false (readsL rs t l) (readsR rs t os) rd)) nl hl)))
         hos nos (proj₂ (∨-false (readsL rs t l) (readsR rs t os) rd)) sf bos (λ r c → proj₂ (inR-++ r (clob cmul t) (clobs t os) (cv r c)))
-    opsCode-run rs lv s₀ s t K ((cdiv , limm zero) ∷ os) acc sm kp g hos nos rd () bos cv
-    opsCode-run rs lv s₀ s t K ((crem , limm zero) ∷ os) acc sm kp g hos nos rd () bos cv
-    opsCode-run rs lv s₀ s t K ((cdiv , lword i) ∷ os) acc sm kp g hos nos rd () bos cv
-    opsCode-run rs lv s₀ s t K ((crem , lword i) ∷ os) acc sm kp g hos nos rd () bos cv
-    opsCode-run rs lv s₀ s t K ((cdiv , limm (suc k)) ∷ os) acc sm kp g (_ , hos) (_ , nos) rd sf (bk , bos) cv =
-      opsCode-tail rs lv s₀ s t K cdiv (limm (suc k)) os acc sm kp g
+    opsCode-run rs lv s₀ s t K ((cdiv , limm zero) ∷ os) acc sm kp g ab hos nos rd () bos cv
+    opsCode-run rs lv s₀ s t K ((crem , limm zero) ∷ os) acc sm kp g ab hos nos rd () bos cv
+    opsCode-run rs lv s₀ s t K ((cdiv , lword i) ∷ os) acc sm kp g ab hos nos rd () bos cv
+    opsCode-run rs lv s₀ s t K ((crem , lword i) ∷ os) acc sm kp g ab hos nos rd () bos cv
+    opsCode-run rs lv s₀ s t K ((cdiv , limm (suc k)) ∷ os) acc sm kp g ab (hl , hos) (_ , nos) rd sf (bk , bos) cv =
+      opsCode-tail rs lv s₀ s t K cdiv (limm (suc k)) os acc sm kp g ab (leafB s₀ rs lv (limm (suc k)) hl)
         (clobW K (clob cdiv t) (λ r c → proj₁ (inR-++ r (clob cdiv t) (clobs t os) (cv r c))) (div-step s t k false bk))
         hos nos rd sf bos (λ r c → proj₂ (inR-++ r (clob cdiv t) (clobs t os) (cv r c)))
-    opsCode-run rs lv s₀ s t K ((crem , limm (suc k)) ∷ os) acc sm kp g (_ , hos) (_ , nos) rd sf (bk , bos) cv =
-      opsCode-tail rs lv s₀ s t K crem (limm (suc k)) os acc sm kp g
+    opsCode-run rs lv s₀ s t K ((crem , limm (suc k)) ∷ os) acc sm kp g ab (hl , hos) (_ , nos) rd sf (bk , bos) cv =
+      opsCode-tail rs lv s₀ s t K crem (limm (suc k)) os acc sm kp g ab (leafB s₀ rs lv (limm (suc k)) hl)
         (clobW K (clob crem t) (λ r c → proj₁ (inR-++ r (clob crem t) (clobs t os) (cv r c))) (div-step s t k true bk))
         hos nos rd sf bos (λ r c → proj₂ (inR-++ r (clob crem t) (clobs t os) (cv r c)))
-    opsCode-run rs lv s₀ s t K ((ccmp o , l) ∷ os) acc sm kp g (hl , hos) (nl , nos) rd sf (_ , bos) cv =
-      opsCode-tail rs lv s₀ s t K (ccmp o) l os acc sm kp g
+    opsCode-run rs lv s₀ s t K ((ccmp o , l) ∷ os) acc sm kp g ab (hl , hos) (nl , nos) rd sf (_ , bos) cv =
+      opsCode-tail rs lv s₀ s t K (ccmp o) l os acc sm kp g ab (leafB s₀ rs lv l hl)
         (clobW K (clob (ccmp o) t) (λ r c → proj₁ (inR-++ r (clob (ccmp o) t) (clobs t os) (cv r c)))
-          (cmp-step s t o (opnd rs l) (leafW bits lv l) (opnd-kept rs lv s₀ s t K l sm kp (proj₁ (∨-false (readsL rs t l) (readsR rs t os) rd)) nl hl)))
+          (cmp-step s t o (opnd rs l) (leafW bits lv l) (opnd-kept rs lv s₀ s t K l sm kp (proj₁ (∨-false (readsL rs t l) (readsR rs t os) rd)) nl hl)
+            (subst (λ x → x < OnceWord.Width.modulus bits) (sym g) ab) (leafB s₀ rs lv l hl)))
         hos nos (proj₂ (∨-false (readsL rs t l) (readsR rs t os) rd)) sf bos (λ r c → proj₂ (inR-++ r (clob (ccmp o) t) (clobs t os) (cv r c)))
 
     -- the head op's code, then the rest's
     opsCode-tail : ∀ rs lv s₀ s t K o l os acc {is} → Same s₀ s → Kept s₀ s t K → get s t ≡ acc
+                 → acc < OnceWord.Width.modulus bits → leafW bits lv l < OnceWord.Width.modulus bits
                  → Into s s is t K (opW bits o (get s t) (leafW bits lv l))
                  → RestOK (LV s₀ rs lv) os → RestOK (NoClob rs K) os → readsR rs t os ≡ false → safeL os ≡ true
                  → RestP (λ _ → ⊤) (Below imm-bound) os → Cov K t os
                  → Into s₀ s (is ++ opsCode rs t os) t K (restW bits lv (opW bits o acc (leafW bits lv l)) os)
-    opsCode-tail rs lv s₀ s t K o l os acc sm kp g x hos nos rd sf bos cv =
+    opsCode-tail rs lv s₀ s t K o l os acc sm kp g ab lb x hos nos rd sf bos cv =
       then {K = K} sm kp x (λ sm′ kp′ g′ → opsCode-run rs lv s₀ (I.post K x) t K os (opW bits o acc (leafW bits lv l)) sm′ kp′
-                                     (trans g′ (cong (λ y → opW bits o y (leafW bits lv l)) g)) hos nos rd sf bos cv)
+                                     (trans g′ (cong (λ y → opW bits o y (leafW bits lv l)) g))
+                                     (opW-below bits (proj₁ bits-wide) (proj₂ bits-wide) o acc (leafW bits lv l) ab lb) hos nos rd sf bos cv)
 
   -- the chain into `t`, then `t` into `d`: the registers but `d`, `t` and the ops' clobbers kept
   chainInto-run : ∀ rs lv s d t f os → LeafOK (LV s rs lv) f → RestOK (LV s rs lv) os → readsR rs t os ≡ false
@@ -262,7 +273,7 @@ module Run {A : TwoAddrArch} (M : TwoAddrSem A) where
     where
       K = clobs t os
       m₁ = movIn-run s t K (opnd rs f) (leafW bits lv f) (opnd-val s rs lv f hf)
-      m₂ = opsCode-run rs lv s (I.post K m₁) t K os (leafW bits lv f) (I.same K m₁) (I.kept K m₁) (I.wrote K m₁) hos nos rd sf bos (λ r c → c)
+      m₂ = opsCode-run rs lv s (I.post K m₁) t K os (leafW bits lv f) (I.same K m₁) (I.kept K m₁) (I.wrote K m₁) (leafB s rs lv f hf) hos nos rd sf bos (λ r c → c)
       m₃ = movIn-run (I.post K m₂) d K (regO t) (get (I.post K m₂) t) (val-reg (I.post K m₂) t)
 
   private
