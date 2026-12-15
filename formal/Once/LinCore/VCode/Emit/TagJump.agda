@@ -192,6 +192,10 @@ module JointTagJ (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ 
     Goal : (Q : FlatState → Set) → Set
     Goal Q = Σ ℕ λ M → Σ FlatState λ fs′ → Σ (FlatSteps image M fs fs′) λ ch → Ends (stepS VP σ₁) fs′ × 1 ≤ chain-ctrls ch × Q fs′
 
+    -- the branch's step: the arm's block, its parameters bound
+    s₂ : (Ar : Arm bl e′ l a) → stepS VP σ₁ ≡ vstate frm bl (VBlock.body (Arm.blk Ar)) (sets e′ (VBlock.params (Arm.blk Ar)) (Arm.wds Ar)) m′ st
+    s₂ Ar = trans s₂J (jump-eq σ₁ l a (Arm.bq Ar) (Arm.g Ar))
+
     -- ★ the arm, from the flat state past the tag's code
     viaJump : (Ar : Arm bl e′ l a) → ∀ {Q} → Kept Q → 0 < B → ∀ fs₁ {M₁} → FlatSteps image M₁ fs fs₁ → JumpAt e′ m′ fs₁ l a → Q fs₁ → Goal Q
     viaJump Ar {Q} KQ bp fs₁ {M₁} c₁ JA q₁ =
@@ -199,7 +203,7 @@ module JointTagJ (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ 
                 (Data.Nat.Properties.m≤n⇒m≤1+n (Arm.lb Ar))
           c₂ = proj₁ (proj₂ (proj₂ T))
       in M₁ + proj₁ T , proj₁ (proj₂ T) , FlatSteps-++ c₁ c₂
-         , inj₁ (subst (λ σ₀ → Run σ₀ (proj₁ (proj₂ T))) (sym (trans s₂J (jump-eq σ₁ l a (Arm.bq Ar) (Arm.g Ar))))
+         , inj₁ (subst (λ σ₀ → Run σ₀ (proj₁ (proj₂ T))) (sym (s₂ Ar))
                        (proj₁ (proj₂ (proj₂ (proj₂ T)))))
          , subst (1 ≤_) (sym (chain-ctrls-++ c₁ c₂)) (one-≤ (chain-ctrls c₁) _ (proj₁ (proj₂ (proj₂ (proj₂ (proj₂ T))))))
          , subst Q (sym (proj₂ (proj₂ (proj₂ (proj₂ (proj₂ T))))))

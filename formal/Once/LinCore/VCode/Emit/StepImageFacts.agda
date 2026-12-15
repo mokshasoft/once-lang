@@ -216,7 +216,7 @@ module Steps {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInst
       ; crossS = λ p n q → sclob-at (colOf f n) (OfValid.S.cross-sig f ok p n q)
       ; callT = λ p → let r = Once.LinCore.VCode.Check.Soundness.call-at fmt VP f p cf
                       in proj₁ r , trans (Once.LinCore.VCode.Check.Soundness.lookupF-eq fmt {FS} Data.Nat._≟_ ldConst fr VP _) (proj₁ (proj₂ r)) , proj₂ (proj₂ r)
-      ; vopT = vf ; fzT = zf }
+      ; vopT = vf ; fzT = zf ; usE = refl ; liE = refl ; pmE = refl }
 
     ----------------------------------------------------------------------
     -- ★★ (D605) THE CALLEE of a direct call, from the program: found by `findFn`, its code where the call's scan lands

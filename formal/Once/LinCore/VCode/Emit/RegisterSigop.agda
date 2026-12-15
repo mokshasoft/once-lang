@@ -143,10 +143,13 @@ module RSigStep (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : 
 
   -- an operand's word: its name's location, or (D635) the memory word `mf` gives it, the target reading it
   -- where the emission does
-  -- (prototype) or a literal `n`: its word as the target reads the immediate, and as a load of the
-  -- literal makes it (`LitW`)
+  -- (prototype) or a literal `n`: its word as a load of the literal makes it (`LitW`), the word the
+  -- target reads as the immediate (`lit-agree`: both the literal at the target's width)
+  lit-agree : ∀ n → atTarget (fs-numerics FS) {0} Int n ≡ lit-value fits-int (Data.Integer.+ n)
+  lit-agree n = refl
+
   LitW : ℕ → StoredValue FS → Set
-  LitW n w = (w ≡ SV-Lit fits-int (atTarget (fs-numerics FS) {0} Int n)) × (w ≡ SV-Lit fits-int (lit-value fits-int (Data.Integer.+ n)))
+  LitW n w = w ≡ SV-Lit fits-int (lit-value fits-int (Data.Integer.+ n))
 
   OpRd : Mem′ → FlatState → ℕ → StoredValue FS → Set
   OpRd nothing                    fs a w = rdC fs (col a) ≡ just w
@@ -224,7 +227,7 @@ module RSigStep (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : 
         sF = floc (fsW fs (Loaded.i₁ L) (Loaded.bi L) (Loaded.o₁ L) (Loaded.bo L) (Loaded.pc L))
 
     -- (prototype) a literal operand, the target reading the immediate
-    cons-lit : ∀ {fr} (F : FreeL fr) fs n w ws → w ≡ SV-Lit fits-int (atTarget (fs-numerics FS) {0} Int n) → FrameSemantics.fs-memop FS ≡ true
+    cons-lit : ∀ {fr} (F : FreeL fr) fs n w ws → LitW n w → FrameSemantics.fs-memop FS ≡ true
              → ∀ M → LdOK F fs ws M → LdOK F fs (w ∷ ws) (consR (ro-lit n) [] M)
     cons-lit F fs n w ws ew mo nothing          L = tt
     cons-lit F fs n w ws ew mo (just (c , ars)) L = record
@@ -363,8 +366,8 @@ module RSigStep (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : 
       at (just (ro-lit n)) (lw , io) = lop (RegOps.imm-opnd ro) refl
         where
           lop : ∀ b → RegOps.imm-opnd ro ≡ b → LdOK F fs (w ∷ ws) (opKn mf b (ro-lit n) fr as)
-          lop true  e = cons-lit F fs n w ws (proj₁ lw) (io e) (opRegs mf fr as) (ld-go F mf as ws fs h Fi rd)
-          lop false e = spill (s-const fits-int (Data.Integer.+ n)) (λ r ri c′ → ldc-eq r n w fs c′ ri h (proj₂ lw)) F
+          lop true  e = cons-lit F fs n w ws lw (io e) (opRegs mf fr as) (ld-go F mf as ws fs h Fi rd)
+          lop false e = spill (s-const fits-int (Data.Integer.+ n)) (λ r ri c′ → ldc-eq r n w fs c′ ri h lw) F
       at (just (ro-reg r)) ()
 
   ----------------------------------------------------------------------

@@ -52,7 +52,7 @@ import Once.LinCore.VCode.Emit.Joint
 open import Once.LinCore.VCode.Syntax fmt using (module Step; module Machine; VFun; module VFun; _⨾_; vcall; vcallc; vop)
 open import Once.LinCore.VCode.Emit.Placed fmt using (Pos)
 open import Once.LinCore.VCode.Compile.Check fmt using (apart; module Defd)
-open import Once.LinCore.VCode.Compile.Alloc fmt using (memN; minusN; unionN; module Walk)
+open import Once.LinCore.VCode.Compile.Alloc fmt using (memN; minusN; unionN; module Walk; lookupL; livesF; paramsOf)
 open import Once.LinCore.VCode.Emit.Stop fmt {FS} using (NS)
 open import Once.LinCore.VCode.Emit.Straight {FS} using (At)
 open import Once.LinCore.VCode.Emit.Frames {FS} using (Other; SlotKept)
@@ -65,7 +65,7 @@ open FrameSemantics FS using (Frame; _≺_; ≺-trans; ≺-irrefl)
 module Calls (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → ℕ) (VP : List (VFun ℕ)) (k : ℕ) (ro : RegOps) (image : AbstractTrace) where
   open Step {FS} {ℕ} Data.Nat._≟_ ldConst using (Env)
   open Machine {FS} {ℕ} Data.Nat._≟_ ldConst fr using (Susp; susp; module Susp)
-  open Once.LinCore.VCode.Compile.Emit.Emit fmt ldConst k ro using (module InFun; bufOf; inRegsN; retsF)
+  open Once.LinCore.VCode.Compile.Emit.Emit fmt ldConst k ro using (module InFun; bufOf; inRegsN; retsF; usesF)
 
   W = StoredValue FS
 
@@ -113,6 +113,11 @@ module Calls (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → 
                → (col n <ᵇ k) ≡ true → (FrameSemantics.fs-sclob FS Data.Nat.≤ᵇ col n) ≡ true
       -- (D653) a fused load's name dead after its SigOp
       fzT      : Once.LinCore.VCode.Check.Soundness.allSF fmt (Once.LinCore.VCode.Emit.Joint.FuseCheck.fzDeadI fmt {FS} ldConst k ro owner B fb col us LI Pm) fn ≡ true
+      -- (plan 0.159) the uses, the live-in names and the parameters are the function's own: what
+      -- `VCode.Check.UsedOnce` counts and walks (a name used once, right after its definition, dead past it)
+      usE      : us ≡ usesF fn
+      liE      : LI ≡ lookupL (livesF fn)
+      pmE      : Pm ≡ paramsOf (VFun.blocks fn)
 
   -- ★ a suspended caller, at a saved frame `f` (its reservation `sl`) and a return address `rpc`
   record SavedAt (P : FunP) (sp : Susp) (f : Frame) (sl rpc : ℕ) (fs : FlatState) : Set where

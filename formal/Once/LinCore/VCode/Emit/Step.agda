@@ -35,7 +35,7 @@ open import Data.Sum.Base using (inj₁; inj₂)
 open import Data.Unit.Base using (⊤; tt)
 import Data.Empty
 open import Data.Maybe.Base using (Maybe; just; nothing)
-open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; trans; cong; cong₂; subst)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; trans; cong; cong₂; subst; subst₂)
 open import Relation.Nullary.Negation.Core using (¬_)
 open import Once.Spec.Numerics using (TargetNum)
 open import Once.IR.Semantics.Trace using (FFIAnswers)
@@ -68,6 +68,9 @@ open import Once.LinCore.VCode.Emit.Assemble fmt using (gets-total; module Assem
 open import Once.LinCore.VCode.Emit.SuspendedCallers fmt using (module Calls)
 open import Once.LinCore.VCode.Emit.Stop fmt using (module Stopped)
 open import Once.LinCore.VCode.Emit.RegisterSigop fmt using (module RegAns)
+open import Once.LinCore.VCode.Emit.AssembleTag fmt using (module AssembleTagJ)
+import Once.LinCore.VCode.Check.UsedOnce
+import Once.LinCore.VCode.Emit.Names
 
 module Steps {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → ℕ) (VP : List (VFun ℕ))
              (k : ℕ) (ro : RegOps) (free : EntryId → Bool) (image : AbstractTrace)
@@ -86,6 +89,7 @@ module Steps {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInst
   open AssembleOp {FS} ldConst fr VP k ro image using (step-vop; step-vopR; step-fused; regX; module CVS; module CFz; module CL; module CRX)
   open AssembleJmp {FS} ldConst fr VP k ro image using (step-jmp; module CJm)
   open AssembleBrt {FS} ldConst fr VP k ro image using (step-brt; step-leave; module CB)
+  open AssembleTagJ {FS} ldConst fr VP k ro image using (step-tagJ; module CT)
   open AssembleRet {FS} ldConst fr VP k ro image using (step-ret)
   open AssembleCall {FS} ldConst fr VP k ro image using (step-vcall; step-vcallc; Cross; module CC)
 
@@ -168,23 +172,29 @@ module Steps {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInst
       (trans (Once.LinCore.VCode.Check.Soundness.blockAt-eq fmt {FS} Data.Nat._≟_ ldConst fr (VFun.blocks (FunP.fn (Live.P L))) l)
         (proj₁ (proj₂ (Once.LinCore.VCode.Check.Soundness.tgt-at fmt (VFun.blocks (FunP.fn (Live.P L))) l as tq))))
 
-  armOf : ∀ {t l₀ a₀ l₁ a₁ frm bl e m st fs} (L : Live (vstate frm bl (brt t l₀ a₀ l₁ a₁) e m st) fs) l as
-        → (tq : Once.LinCore.VCode.Check.Soundness.tgtOK fmt (VFun.blocks (FunP.fn (Live.P L))) l as ≡ true)
-        → Once.LinCore.VCode.Compile.Check.Defd.jumpD fmt (FunP.LI (Live.P L)) (FunP.Pm (Live.P L)) (CJ.Run.D {Live.P L} (Live.run L)) l as ≡ true
-        → length as Data.Nat.≤ FunP.B (Live.P L) → CB.Arm (Live.P L) bl e l as
-  armOf {bl = bl} {e = e} L l as tq jq lb =
+  -- (plan 0.159) an arm under any environment whose names `D` are defined (the branch's own; past a tag, D802)
+  armEnv : ∀ {frm bl c e m st fs} (L : Live (vstate frm bl c e m st) fs) (e′ : Env) (D : List ℕ) → CJ.Defined (Live.P L) e′ D → ∀ l as
+         → (tq : Once.LinCore.VCode.Check.Soundness.tgtOK fmt (VFun.blocks (FunP.fn (Live.P L))) l as ≡ true)
+         → Once.LinCore.VCode.Compile.Check.Defd.jumpD fmt (FunP.LI (Live.P L)) (FunP.Pm (Live.P L)) D l as ≡ true
+         → length as Data.Nat.≤ FunP.B (Live.P L) → CB.Arm (Live.P L) bl e′ l as
+  armEnv {bl = bl} L e′ D dfn l as tq jq lb =
     let P  = Live.P L
-        Rn = Live.run L
         bF = proj₁ (Live.place L)
         t  = Once.LinCore.VCode.Check.Soundness.tgt-at fmt (VFun.blocks (FunP.fn P)) l as tq
         b  = proj₁ t
         bq : blockAt bl l ≡ just b
         bq = tgtQ L l as tq
-        G  = gets-total e as (λ n mn → CJ.Run.dfn {P} Rn n
-               (Once.LinCore.VCode.Emit.Jump.subN-mem fmt {FS} n as (CJ.Run.D {P} Rn)
-                 (Once.LinCore.VCode.Check.Soundness.∧-l fmt {Once.LinCore.VCode.Compile.Check.subN fmt as (CJ.Run.D {P} Rn)} jq) mn))
+        G  = gets-total e′ as (λ n mn → dfn n
+               (Once.LinCore.VCode.Emit.Jump.subN-mem fmt {FS} n as D
+                 (Once.LinCore.VCode.Check.Soundness.∧-l fmt {Once.LinCore.VCode.Compile.Check.subN fmt as D} jq) mn))
     in record { blk = b ; wds = proj₁ G ; bq = bq ; g = proj₂ G
               ; BA = FunP.blk P l (subst (λ bs → blockAt bs l ≡ just b) bF bq) ; lp = proj₂ (proj₂ t) ; lb = lb }
+
+  armOf : ∀ {t l₀ a₀ l₁ a₁ frm bl e m st fs} (L : Live (vstate frm bl (brt t l₀ a₀ l₁ a₁) e m st) fs) l as
+        → (tq : Once.LinCore.VCode.Check.Soundness.tgtOK fmt (VFun.blocks (FunP.fn (Live.P L))) l as ≡ true)
+        → Once.LinCore.VCode.Compile.Check.Defd.jumpD fmt (FunP.LI (Live.P L)) (FunP.Pm (Live.P L)) (CJ.Run.D {Live.P L} (Live.run L)) l as ≡ true
+        → length as Data.Nat.≤ FunP.B (Live.P L) → CB.Arm (Live.P L) bl e l as
+  armOf {e = e} L l as tq jq lb = armEnv L e (CJ.Run.D {Live.P L} (Live.run L)) (CJ.Run.dfn {Live.P L} (Live.run L)) l as tq jq lb
 
   private
     fetch-++ : ∀ (xs ys : AbstractTrace) j → FlatMachine.fetch {FS} (xs ++ ys) (length xs + j) ≡ FlatMachine.fetch {FS} ys j
@@ -380,6 +390,65 @@ module Steps {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInst
       fusedSeg {c = ret xs} L () Z
       fusedSeg {c = leave} L () Z
 
+      -- ★ (D802) the tag and the branch on it, one jump: two VCode steps (K = 1), the name dead in the arm
+      -- when not written (`VCode.Check.UsedOnce.dead-brt`)
+      module TgAt {d t d′ l₀ a₀ l₁ a₁ frm bl e m st fs} (L : Live (vstate frm bl (vtag d t ⨾ brt d′ l₀ a₀ l₁ a₁) e m st) fs)
+                  (dd : (d Data.Nat.≡ᵇ d′) ≡ true) where
+        σ  = vstate frm bl (vtag d t ⨾ brt d′ l₀ a₀ l₁ a₁) e m st
+        P  = Live.P L
+        Rn = Live.run L
+        fn = FunP.fn P
+        bls = VFun.blocks fn
+        module TA = CT.TagAt P d t d′ l₀ a₀ l₁ a₁ frm bl e m st fs Rn dd
+        pos = proj₂ (Live.place L)
+        tg : Once.LinCore.VCode.Check.Soundness.codeT fmt bls (brt d′ l₀ a₀ l₁ a₁) ≡ true
+        tg = Once.LinCore.VCode.Check.Soundness.codeT-pos fmt fn pos (FunP.tgts P)
+        tqBy : ∀ t′ → Once.LinCore.VCode.Check.Soundness.tgtOK fmt bls (CE.pickL P t′ l₀ l₁) (CE.pickL P t′ a₀ a₁) ≡ true
+        tqBy zero    = Once.LinCore.VCode.Check.Soundness.∧-l fmt {Once.LinCore.VCode.Check.Soundness.tgtOK fmt bls l₀ a₀} tg
+        tqBy (suc _) = Once.LinCore.VCode.Check.Soundness.∧-r fmt {Once.LinCore.VCode.Check.Soundness.tgtOK fmt bls l₀ a₀} tg
+        lbBy : ∀ t′ → length (CE.pickL P t′ a₀ a₁) Data.Nat.≤ FunP.B P
+        lbBy zero    = Data.Nat.Properties.≤-trans (Data.Nat.Properties.m≤m⊔n (length a₀) (length a₁)) (codeB L)
+        lbBy (suc _) = Data.Nat.Properties.≤-trans (Data.Nat.Properties.m≤n⊔m (length a₀) (length a₁)) (codeB L)
+        Ar = armEnv L TA.e′ TA.D′ TA.dfn TA.l TA.a (tqBy t) (TA.jdBy t) (lbBy t)
+        -- the name's one use the branch: dead in both arms
+        JL : (ℕ → List ℕ) → (ℕ → List ℕ) → ℕ → List ℕ → List ℕ
+        JL = Once.LinCore.VCode.Compile.Alloc.Walk.jlive fmt
+        module UO = Once.LinCore.VCode.Check.UsedOnce.Gen fmt {FS} ldConst k ro
+        posD : Pos fn (vtag d t ⨾ brt d l₀ a₀ l₁ a₁)
+        posD = subst (λ z → Pos fn (vtag d t ⨾ brt z l₀ a₀ l₁ a₁)) (sym TA.dq) pos
+        dfD : Once.LinCore.VCode.Compile.Alloc.memN fmt d (d ∷ []) ≡ true
+        dfD = cong (λ b → b Data.Bool.∨ false) (Once.LinCore.VCode.Emit.Names.refl-ᵇ fmt d)
+        tr : ∀ l′ a′ → Once.LinCore.VCode.Compile.Alloc.memN fmt d (JL (Once.LinCore.VCode.Compile.Alloc.lookupL fmt (Once.LinCore.VCode.Compile.Alloc.livesF fmt fn)) (Once.LinCore.VCode.Compile.Alloc.paramsOf fmt bls) l′ a′) ≡ false
+           → Once.LinCore.VCode.Compile.Alloc.memN fmt d (JL (FunP.LI P) (FunP.Pm P) l′ a′) ≡ false
+        tr l′ a′ q = subst₂ (λ LI′ Pm′ → Once.LinCore.VCode.Compile.Alloc.memN fmt d (JL LI′ Pm′ l′ a′) ≡ false) (sym (FunP.liE P)) (sym (FunP.pmE P)) q
+        deadBy : ∀ t′ → (Once.LinCore.VCode.Compile.Alloc.memN fmt d (JL (Once.LinCore.VCode.Compile.Alloc.lookupL fmt (Once.LinCore.VCode.Compile.Alloc.livesF fmt fn)) (Once.LinCore.VCode.Compile.Alloc.paramsOf fmt bls) l₀ a₀) ≡ false)
+                      × (Once.LinCore.VCode.Compile.Alloc.memN fmt d (JL (Once.LinCore.VCode.Compile.Alloc.lookupL fmt (Once.LinCore.VCode.Compile.Alloc.livesF fmt fn)) (Once.LinCore.VCode.Compile.Alloc.paramsOf fmt bls) l₁ a₁) ≡ false)
+               → Once.LinCore.VCode.Compile.Alloc.memN fmt d (JL (FunP.LI P) (FunP.Pm P) (CE.pickL P t′ l₀ l₁) (CE.pickL P t′ a₀ a₁)) ≡ false
+        deadBy zero    q = tr l₀ a₀ (proj₁ q)
+        deadBy (suc _) q = tr l₁ a₁ (proj₂ q)
+        dead : CE.once P d ≡ true → Once.LinCore.VCode.Compile.Alloc.memN fmt d (JL (FunP.LI P) (FunP.Pm P) TA.l TA.a) ≡ false
+        dead od = deadBy t (UO.H.dead-brt d fn posD (subst (λ u → UO.countN d u ≡ 1) (FunP.usE P) (Once.LinCore.VCode.Emit.Names.≡ᵇ⇒≡′ fmt od)) dfD)
+        S = step-tagJ L dd dead Ar (posB L)
+        le-h : ∀ b → 0 + ((if b then 0 else 1) + 0) ≤ 1
+        le-h true  = z≤n
+        le-h false = s≤s z≤n
+        le1 : vctrls {FS} ldConst fr VP 2 σ ≤ 1
+        le1 = subst (_≤ 1) (sym (cong₂ _+_ (ite0 (LocState.halted (Mem.loc m))) (cong (λ z → vctrl {FS} ldConst fr z + 0) TA.s₁)))
+                (le-h (LocState.halted (Mem.loc TA.m′)))
+        seg : ArmSeg σ fs
+        seg = record { K = 1 ; M = proj₁ S ; fs′ = proj₁ (proj₂ S) ; ch = proj₁ (proj₂ (proj₂ S)) ; rel = proj₁ (proj₂ (proj₂ (proj₂ S)))
+                     ; ctl = Data.Nat.Properties.≤-trans le1 (proj₂ (proj₂ (proj₂ (proj₂ S))))
+                     ; qt = qt2 {σ} TA.s₁ (TA.s₂ Ar) refl }
+
+      -- the emission's decision taken apart: a branch after the tag, on its name
+      tagSeg : ∀ {d t c frm bl e m st fs} (L : Live (vstate frm bl (vtag d t ⨾ c) e m st) fs)
+             → CFu.seqI (Live.P L) (vtag d t) c ≡ false → ArmSeg (vstate frm bl (vtag d t ⨾ c) e m st) fs
+      tagSeg {c = brt d′ l₀ a₀ l₁ a₁} L q = TgAt.seg L (not-f q)
+      tagSeg {c = i ⨾ c′} L ()
+      tagSeg {c = jmp l as} L ()
+      tagSeg {c = ret xs} L ()
+      tagSeg {c = leave} L ()
+
       -- (D652) an instruction whose code is not its own: a load fused into the SigOp after it
       unseq : ∀ i {c frm bl e m st fs} (L : Live (vstate frm bl (i ⨾ c) e m st) fs) → HypI (Live.P L) i c e m fs
             → CFu.seqI (Live.P L) i c ≡ false → ArmSeg (vstate frm bl (i ⨾ c) e m st) fs
@@ -391,7 +460,7 @@ module Steps {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInst
       unseq (vfree p j) L H ()
       unseq (vfreec f l j) L H ()
       unseq (vlit d v) L H ()
-      unseq (vtag d t) L H ()
+      unseq (vtag d t) L H q = tagSeg L q
       unseq (vcode d ℓ) L H ()
       unseq (vop s as rs) L H ()
       unseq (vnz d s) L H ()
