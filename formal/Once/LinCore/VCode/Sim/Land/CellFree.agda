@@ -71,6 +71,7 @@ import Once.LinCore.VCode.Sim.Trampoline
 import Once.LinCore.VCode.Machine.CellCall
 import Once.LinCore.VCode.Machine.CellOpen
 import Once.LinCore.VCode.Trace.CellCall
+import Once.LinCore.VCode.Sim.Land.CellKit
 
 
 module LF {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
@@ -98,34 +99,8 @@ module LF {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   open Once.LinCore.VCode.Machine.CellCall.CC fmt ans bw {FS} U ncty wordOf ldConst fr P using (cell-call; callM; frm-call)
   open Once.LinCore.VCode.Machine.CellOpen.CO fmt ans bw {FS} U ncty wordOf ldConst fr P using (open-free; Kept; module Kept; off-in)
   open L P using (Land; land)
+  open Once.LinCore.VCode.Sim.Land.CellKit.CK fmt ans bw {FS} ds f ldConst fr wordOf P using (OTfn; frm-∘; hd-get; up-fresh; steps-join; nd-lem; rebase)
   open Once.LinCore.VCode.Trace.CellCall.CT fmt ans bw {FS} U ncty wordOf ldConst fr P using (tr-cell; tr-ldN-free; callOK-cell)
-
-  -- ★ (D740) the trampoline table's fact (`VCode.Sim.Base.Assembly.BB.Owed.o-tfn`'s form)
-  OTfn : Set
-  OTfn = ∀ {σ′ : BSig} {κ : Key σ′} (p : (σ′ , κ) ∈ allK U) {g : VFun ℕ}
-       → tramp (idx p) κ ≡ g ∷ [] → findFn P (e-thunk (tl (idx p))) ≡ just g
-
-  private
-    frm-∘ : ∀ {H H₁ H₂ : HeapLocation → Maybe W} {al al₁ al₂ : AllocState {FS}} {L}
-          → Frm H H₁ al al₁ [] → Frm H₁ H₂ al₁ al₂ L → Frm H H₂ al al₂ L
-    frm-∘ f₁ f₂ = record
-      { h-miss = λ hl q → trans (Frm.h-miss f₂ hl q) (Frm.h-miss f₁ hl [])
-      ; a-size = λ x → trans (Frm.a-size f₂ x) (Frm.a-size f₁ x)
-      ; a-next = trans (Frm.a-next f₂) (Frm.a-next f₁)
-      ; a-free = λ x q → trans (Frm.a-free f₂ x q) (Frm.a-free f₁ x []) }
-
-    hd-get : ∀ (e : Env) ns {w ws} → gets e ns ≡ just (w ∷ ws) → e (hd ns) ≡ just w
-    hd-get e []       ()
-    hd-get e (n ∷ ns) g =
-      let (w′ , ws′ , eq , en , _) = gets-∷ e n ns g
-      in trans en (cong just (sym (Data.List.Properties.∷-injectiveˡ eq)))
-
-    up-fresh : ∀ w c → c ≤ proj₂ (freshV w c)
-    up-fresh w c = subst (c ≤_) (sym (freshV-end w c)) (m≤n+m c w)
-
-    -- (no two spellings of a run compared: the count and the states as given)
-    steps-join : ∀ (σ₀ : VState) {σ₁ σ₂ : VState} M → stepS P σ₀ ≡ σ₁ → stepsS P M σ₁ ≡ σ₂ → stepsS P (suc M) σ₀ ≡ σ₂
-    steps-join σ₀ M e₁ e₂ = trans (cong (stepsS P M) e₁) e₂
 
   -- ★★ step₀'s case: a closure's free
   land-cfree : ∀ {Es kd g X A B S U′} {c : Codeᴵ (Es ∣ One ∷ S) U′} {r : Ret U′ T₀} {es : Slots Es} {i}
@@ -140,19 +115,15 @@ module LF {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
                  ; v-kr = kr ; v-run = ru }
           (_ , hfk) inj hfr (nx , fsl , so)) =
     land (suc (length xs + 1)) k₀
-         (StepI.i-fopen {k = call (kfree X) ⨾ end} {r = frm c es os r} {es = []ᵉ} {i = i} {lam = lam} {x = x} {os = []ˢ} {n = n} ⟫ done) refl
-         (base (subst (VRelated (call (kfree X) ⨾ end) (frm c es os r) ([]ᵉ ∥ x ∷ˢ []ˢ) n) (sym EQ) W′)
-               (tt , tt)
-               (λ {h′} inv′ → subst (λ θ′ → Inj θ′ h′) (sym (θ-of (sym EQ) W′))
-                  (inj-keep (StepI.i-fopen {k = call (kfree X) ⨾ end} {r = frm c es os r} {es = []ᵉ} {i = i} {lam = lam} {x = x} {os = []ˢ} {n = n})
-                            inv₁ (tt ∷ []) inj₁ inv′))
-               (hfk , hfr)
-               (subst FrameOK (sym EQ) FOK))
+         (STO ⟫ done) refl
+         (rebase EQ W′ (tt , tt) (λ inv′ → inj-keep STO inv₁ (tt ∷ []) inj₁ inv′) (hfk , hfr) FOK)
          refl
          (trans (cong (λ τ → LocState.ev-log (locOf {FS} ldConst fr τ)) EQ) (trans (Kept.k-log KP) (sym (++-identityʳ _))))
          (m≤n+m k₀ (vctrls {FS} ldConst fr P (suc (length xs + 1)) σ))
          TR
     where
+      -- the image's second step: the trampoline's cell part
+      STO = StepI.i-fopen {k = call (kfree X) ⨾ end} {r = frm c es os r} {es = []ᵉ} {i = i} {lam = lam} {x = x} {os = []ˢ} {n = n}
       H = LocState.heapMem s
       wX = wsz X
       j = idx (inFc xm)
@@ -178,7 +149,7 @@ module LF {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
       e₀ = set ∅ 0 ptr
       S1 = cell-call fb₀ bl₀ cK sk e (mem s al) (hd np) 3 np [] ι (tl j) (ptr ∷ []) gT ep hw gV fg ru
       nd : All (λ d → ¬ 0 ≡ d) xs
-      nd = Data.List.Relation.Unary.All.map (λ le → <⇒≢ le) (freshV-ge wX 1)
+      nd = nd-lem wX
       len : length xs ≡ length wx
       len = trans (freshV-len wX 1) (sym (vv-len vx))
       OF = open-free (fr gT) (VFun.blocks gT) (codeTF X j mF) st₁ 0 ι xs wx wX e₀ m₁ (set-hit ∅ 0 ptr) nd at5 len
@@ -224,9 +195,6 @@ module LF {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
                      c₀ refl be bOs (be , ([] , bOs))
                      (kr-frame fmT (proj₂ (proj₂ OFF)) kr)
         ; v-run  = trans (Kept.k-halted KP) ru }
-      θ-of : ∀ {σ₁ σ₃ : VState} (q : σ₁ ≡ σ₃) (V : VRelated (call (kfree X) ⨾ end) (frm c es os r) ([]ᵉ ∥ x ∷ˢ []ˢ) n σ₁)
-           → VRelated.v-θ (subst (VRelated (call (kfree X) ⨾ end) (frm c es os r) ([]ᵉ ∥ x ∷ˢ []ˢ) n) q V) ≡ VRelated.v-θ V
-      θ-of refl V = refl
       anext : AllocState.next-heap-ref (Mem.alloc m₂) ≡ AllocState.next-heap-ref al
       anext = Frm.a-next fmT
       FOK : FrameOK σ₂

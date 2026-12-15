@@ -71,8 +71,8 @@ import Once.LinCore.VCode.Sim.FreeKeepsReturnStack
 import Once.LinCore.VCode.Sim.Trampoline
 import Once.LinCore.VCode.Machine.CellCall
 import Once.LinCore.VCode.Machine.CellOpen
-import Once.LinCore.VCode.Sim.Land.OneShotCall
 import Once.LinCore.VCode.Trace.CellCall
+import Once.LinCore.VCode.Sim.Land.CellKit
 
 module LW {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
           (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → ℕ)
@@ -95,32 +95,17 @@ module LW {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   open Once.LinCore.VCode.Sim.Trampoline.ManyUse fmt ans bw {FS} ds f ldConst fr wordOf using (gω; trampω; entryω; codeTω; Fω; nmω; Ltω; belowω; paramsω; blocksω)
   open Once.LinCore.VCode.Machine.CellCall.CC fmt ans bw {FS} U ncty wordOf ldConst fr P using (cell-call; callM; frm-call)
   open Once.LinCore.VCode.Machine.CellOpen.CO fmt ans bw {FS} U ncty wordOf ldConst fr P using (open-keep)
-  open Once.LinCore.VCode.Sim.Land.OneShotCall.LI fmt ans bw {FS} ds f ldConst fr wordOf P using (OTfn)
   open L P using (Land; land)
+  open Once.LinCore.VCode.Sim.Land.CellKit.CK fmt ans bw {FS} ds f ldConst fr wordOf P using (OTfn; hd-get; up-fresh; rebase)
   open Once.LinCore.VCode.Trace.CellCall.CT fmt ans bw {FS} U ncty wordOf ldConst fr P using (tr-cell; tr-ldN; callOK-cell; retF-of; retC-seqI; ≡ᵇ-eq)
 
   private
-    up-fresh : ∀ w c → c ≤ proj₂ (freshV w c)
-    up-fresh w c = subst (c ≤_) (sym (freshV-end w c)) (m≤n+m c w)
-
-    -- the base, moved back along the machine's run (the run an opaque equation: no whnf of it)
-    rebase : ∀ {sh U′} {c : Codeᴵ sh U′} {r : Ret U′ T₀} {m n} {σ₁ σ₂ : VState} {k₀}
-           → σ₁ ≡ σ₂ → (V : VRelated c r m n σ₂) → HFree c
-           → (∀ {h} → InvH m r n h → Inj (VRelated.v-θ V) h) → HFreeR r → FrameOK σ₂ → BaseR c r m n σ₁ k₀
-    rebase refl V hf ij hfr fok = base V hf ij hfr fok
-
     -- the prologue's facts, over the widths only (not elaborated in the landing's context)
     nd-lem : ∀ wA wX → All (λ d → ¬ 0 ≡ d) (xs₁ wA wX)
     nd-lem wA wX = Data.List.Relation.Unary.All.map (λ le → <⇒≢ (≤-trans (up-fresh wA 1) le)) (freshV-ge wX (c₁ wA))
 
     ep-lem : ∀ wA (ptr : W) wa → sets (set ∅ 0 ptr) (as₁ wA) wa 0 ≡ just ptr
     ep-lem wA ptr wa = trans (sets-miss (set ∅ 0 ptr) (as₁ wA) wa 0 (Data.List.Relation.Unary.All.map (λ le → <⇒≢ le) (freshV-ge wA 1))) (set-hit ∅ 0 ptr)
-
-    hd-get : ∀ (e : Env) ns {w ws} → gets e ns ≡ just (w ∷ ws) → e (hd ns) ≡ just w
-    hd-get e []       ()
-    hd-get e (n ∷ ns) g =
-      let (w′ , ws′ , eq , en , _) = gets-∷ e n ns g
-      in trans en (cong just (sym (Data.List.Properties.∷-injectiveˡ eq)))
 
   -- ★★ the landing, for any many-use closure whose lent body is `kbodyω dz b γ` (word 1 names it)
   land-icallω-at : ∀ {Δ Es g X A B S U′} (dz : Defs Δ) (b : Tm Δ X A B) (γ : Gd g b)
