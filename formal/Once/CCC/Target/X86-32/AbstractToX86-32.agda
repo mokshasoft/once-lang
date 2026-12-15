@@ -36,7 +36,7 @@ open import Once.Target.Symbol using (once-symbol-path)
 
 -- Import x86-32 syntax
 open import Once.CCC.Target.X86-32.Syntax
-  using (Operand; Instr; base; base+disp; abs-sym; reg; mem; imm; mov; lea; add; sub; sbb; imul; cmp; push; pop; call; call-sym; ret; je; jbe-fwd; local-1; jbe-fwd2; local-2; label; call-l; mov-code; jmp-l; ud2; test; jne; jcc; Cc; cc-e; cc-ne; cc-l; cc-ge; cc-g; cc-le; Program; slot-size; slots)
+  using (Operand; Instr; base; base+disp; abs-sym; reg; mem; imm; mov; lea; add; sub; sbb; imul; cmp; push; pop; call; call-sym; ret; je; jbe-fwd; local-1; jbe-fwd2; local-2; label; call-l; mov-code; jmp-l; ud2; test; jne; jcc; Cc; cc-e; cc-ne; cc-l; cc-ge; cc-g; cc-le; setcc; movzb; Program; slot-size; slots)
 open import Once.CCC.Label using (once; callee; e-fn)
 open import Once.Target.X86-32.PhysReg using (Reg; eax; ecx; edx; esp; esi; ebp; ebx; edi; gp-order)
 import Once.Target.GpOrder
@@ -352,7 +352,7 @@ compile-abstract instr-save-closure-reg =
 -- ebp = frame).
 -- plan 0.108: `out-nz`, branch-free (see the x86-64 lowering).
 compile-abstract (instr-reg-op out-nz)             = cmp (reg eax) (imm 1) ∷ sbb (reg eax) (reg eax) ∷ add (reg eax) (imm 1) ∷ []
-compile-abstract (instr-reg-op out-z)              = cmp (reg eax) (imm 1) ∷ sbb (reg eax) (reg eax) ∷ imul eax (reg eax) ∷ []
+compile-abstract (instr-reg-op out-z)              = test (reg eax) (reg eax) ∷ setcc cc-e eax ∷ movzb eax eax ∷ []
 compile-abstract (instr-reg-op (r-dead _))         = []
 -- D636: a register-operand SigOp: the two-address chain (`RegSigop`)
 compile-abstract (instr-reg-op (r-sigop si as d)) = rsigop-x86-32 si (Data.List.map ropnd-of as) (reg-for d)

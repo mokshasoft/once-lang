@@ -30,7 +30,7 @@ open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; cong)
 -- Import X86 syntax
 open import Data.Bool.Base using (Bool; true; false)
 open import Once.CCC.Target.X86-64.Syntax
-  using (Operand; base; base+disp; rip+label; rip+sym; reg; mem; imm; mov; lea; add; sub; sbb; imul; cmp; push; pop; call; call-l; call-sym; ret; jmp; je; jne; jcc; Cc; cc-e; cc-ne; cc-l; cc-ge; cc-g; cc-le; test; label; jbe-fwd; local-1; jbe-fwd2; local-2; Program; slot-size; slots)
+  using (Operand; base; base+disp; rip+label; rip+sym; reg; mem; imm; mov; lea; add; sub; sbb; imul; cmp; push; pop; call; call-l; call-sym; ret; jmp; je; jne; jcc; Cc; cc-e; cc-ne; cc-l; cc-ge; cc-g; cc-le; test; setcc; movzb; label; jbe-fwd; local-1; jbe-fwd2; local-2; Program; slot-size; slots)
 open import Once.Target.X86-64.PhysReg using (Reg; rax; rdi; rsi; rsp; r15; rbp; rbx; r12; r11; r13; r14; gp-order)
 import Once.Target.GpOrder
 
@@ -261,7 +261,7 @@ compile-abstract instr-save-closure-reg =
 -- plan 0.108: `out-nz` (Output := Output ≠ 0), branch-free: CF := (rax <u 1),
 -- rax := −CF, rax := 1 − CF.
 compile-abstract (instr-reg-op out-nz)             = cmp (reg rax) (imm 1) ∷ sbb (reg rax) (reg rax) ∷ add (reg rax) (imm 1) ∷ []
-compile-abstract (instr-reg-op out-z)              = cmp (reg rax) (imm 1) ∷ sbb (reg rax) (reg rax) ∷ imul rax (reg rax) ∷ []
+compile-abstract (instr-reg-op out-z)              = test (reg rax) (reg rax) ∷ setcc cc-e rax ∷ movzb rax rax ∷ []
 compile-abstract (instr-reg-op (r-dead _))         = []
 -- ★ D628: a register-operand SigOp (`RegSigop`: a chain body inline, any other the block's call)
 compile-abstract (instr-reg-op (r-sigop si as d)) = rsigop-x86 si (Data.List.map ropnd-of as) (reg-for d)
