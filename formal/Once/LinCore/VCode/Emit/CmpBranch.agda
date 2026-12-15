@@ -134,7 +134,7 @@ module JointCmpJ (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ 
     si = Sig.info s
     c₂ = brt t′ l₀ a₀ l₁ a₁
     c₁ = vnz t a′ ⨾ c₂
-    σ  = vstate frm bl (vop s as (a ∷ []) ⨾ c₁) e m st
+    σ  = vstate frm bl (vop s as (a ∷ []) ⨾ vnz t a′ ⨾ brt t′ l₀ a₀ l₁ a₁) e m st
     nx = Run.nx Rn
     mL = Run.lab Rn
     D  = Run.D Rn
