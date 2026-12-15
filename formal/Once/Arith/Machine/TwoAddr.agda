@@ -21,7 +21,8 @@ open import Data.Product using (_×_; _,_)
 open import Data.List.Relation.Unary.All using (All; []; _∷_)
 open import Data.List.Relation.Unary.All.Properties using (++⁺)
 open import Once.SigOp.Info using (SigOpInfo; module SigOpInfo)
-open import Once.Arith.Machine.Chain using (Chain; chain; COp; cadd; csub; cmul; cdiv; crem; Leaf; lword; limm; chainSem; chainSemL; safeDiv)
+open import Once.Arith.CmpOp using (CmpOp)
+open import Once.Arith.Machine.Chain using (Chain; chain; COp; cadd; csub; cmul; cdiv; crem; ccmp; Leaf; lword; limm; chainSem; chainSemL; safeDiv)
 
 record TwoAddrArch : Set₁ where
   field
@@ -42,6 +43,9 @@ record TwoAddrArch : Set₁ where
     -- PROTOTYPE (plan 0.165 step 3): `t := t / n` (`false`) or `t % n` (`true`), `n ≥ 1` a literal: the arch's
     -- sequence (x86: its fixed dividend registers, saved where an allocated register is one)
     divI      : Reg → ℕ → Bool → List Ins
+    -- PROTOTYPE (plan 0.165 step 1): `t := (t o src)` as a 0/1 word (x86: `cmp; setcc` into the spare's low
+    -- byte, `movzx`)
+    cmpI      : CmpOp → Reg → Opnd → List Ins
     -- no code: the emitter gives no other body (`inline?`)
     trapI     : Ins
     -- the register a chain is formed in when its answer's register is read by a later operand (no
@@ -97,6 +101,7 @@ module TwoAddr (A : TwoAddrArch) where
   opsCode rs t ((crem , limm n) ∷ os) = divI t n true ++ opsCode rs t os
   opsCode rs t ((cdiv , lword i) ∷ os) = trapI ∷ opsCode rs t os
   opsCode rs t ((crem , lword i) ∷ os) = trapI ∷ opsCode rs t os
+  opsCode rs t ((ccmp o , l) ∷ os) = cmpI o t (opnd rs l) ++ opsCode rs t os
 
   -- the chain into `t`, then `t` into `d`
   chainInto : List Opnd → Reg → Reg → Chain → List Ins
@@ -140,7 +145,7 @@ module TwoAddr (A : TwoAddrArch) where
   module Only (Q : Opnd → Set) (qr : ∀ r → Q (regO r)) (qi : ∀ n → Q (immO n))
               (P : Ins → Set) (pm : ∀ a b → Q a → Q b → P (movI a b)) (pa : ∀ a b → Q a → Q b → P (addI a b))
               (ps : ∀ a b → Q a → Q b → P (subI a b)) (pml : ∀ t b → Q b → P (mulI t b)) (pt : P trapI)
-              (pdv : ∀ t n b → All P (divI t n b)) where
+              (pdv : ∀ t n b → All P (divI t n b)) (pcm : ∀ o t b → Q b → All P (cmpI o t b)) where
 
     nthQ : ∀ {rs} → All Q rs → ∀ i → Q (nth rs i)
     nthQ []       i       = qr spare
@@ -168,6 +173,7 @@ module TwoAddr (A : TwoAddrArch) where
     opsCode-all qs t ((crem , limm n) ∷ os) = ++⁺ (pdv t n true) (opsCode-all qs t os)
     opsCode-all qs t ((cdiv , lword i) ∷ os) = pt ∷ opsCode-all qs t os
     opsCode-all qs t ((crem , lword i) ∷ os) = pt ∷ opsCode-all qs t os
+    opsCode-all qs t ((ccmp o , l) ∷ os) = ++⁺ (pcm o t _ (opndQ qs l)) (opsCode-all qs t os)
 
     chainSwapped-all : ∀ {rs} → All Q rs → ∀ d c → All P (chainSwapped rs d c)
     chainSwapped-all {rs} qs d (chain f os) =

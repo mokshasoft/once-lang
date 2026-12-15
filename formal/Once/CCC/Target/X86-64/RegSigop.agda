@@ -27,6 +27,7 @@ open import Once.CCC.Machine.SMCore using (RegOps)
 open import Once.Arith.Machine.TwoAddr using (TwoAddrArch; module TwoAddr)
 open import Once.CCC.Target.X86-64.Syntax
 open import Once.Target.X86-64.PhysReg using (Reg; r8; rax; rdx; rdi; r11; showReg)
+open import Once.Arith.CmpOp using (CmpOp; c-lt; c-le; c-gt; c-ge; c-eq; c-ne)
 
 -- the literals an x86-64 ALU instruction holds as its operand: a 32-bit immediate, sign-extended, so
 -- the non-negative ones below 2^31
@@ -70,11 +71,30 @@ divI t n rem =
   else mvR rax t ++ mov (reg rdi) (reg rdx) ∷ cqto ∷ mov (reg r11) (imm n) ∷ idiv (reg r11)
        ∷ mvR t (if rem then rdx else rax) ++ mov (reg rdx) (reg rdi) ∷ []
 
+-- (plan 0.165 C1) a comparison's condition code, or its negation's (`true`: the jump when it is false)
+ccOf : CmpOp → Bool → Cc
+ccOf c-eq false = cc-e
+ccOf c-ne false = cc-ne
+ccOf c-lt false = cc-l
+ccOf c-ge false = cc-ge
+ccOf c-gt false = cc-g
+ccOf c-le false = cc-le
+ccOf c-eq true  = cc-ne
+ccOf c-ne true  = cc-e
+ccOf c-lt true  = cc-ge
+ccOf c-ge true  = cc-l
+ccOf c-gt true  = cc-le
+ccOf c-le true  = cc-g
+
+-- PROTOTYPE (plan 0.165 step 1): `t := (t o src)` as a 0/1 word, the condition set in the spare's low byte
+cmpI : CmpOp → Reg → Operand → Program
+cmpI o t src = cmp (reg t) src ∷ setcc (ccOf o false) r8 ∷ movzb t r8 ∷ []
+
 arch : TwoAddrArch
 arch = record
   { Reg = Reg ; Opnd = Operand ; Ins = Instr
   ; eqR = eqR ; regO = reg ; immO = imm ; regOf = regOf ; immOf = immOf ; readsO = readsO
-  ; movI = mov ; addI = add ; subI = sub ; mulI = imul ; divI = divI ; trapI = ud2
+  ; movI = mov ; addI = add ; subI = sub ; mulI = imul ; divI = divI ; cmpI = cmpI ; trapI = ud2
   ; spare = r8 ; imm-bound = imm32-bound }
 
 -- ★ D635: x86-64's register SigOps: the chains, an operand in a register or in memory

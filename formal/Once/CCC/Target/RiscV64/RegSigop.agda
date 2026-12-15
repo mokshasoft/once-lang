@@ -19,13 +19,14 @@ open import Once.Target.RiscV64.ABI using (lp64-riscv64)
 open import Data.Nat using (ℕ)
 open import Data.Bool using (Bool; false)
 open import Data.Integer using (+_; -_)
-open import Data.List using (List; [])
+open import Data.List using (List; []; _∷_)
+open import Once.Arith.CmpOp using (CmpOp; c-lt; c-le; c-gt; c-ge; c-eq; c-ne)
 import Data.String
 open import Once.SigOp.Info using (SigOpInfo)
 open import Once.CCC.Machine.SMCore using (RegOps)
 open import Once.Arith.Machine.ThreeAddr using (ThreeAddrArch; module ThreeAddr)
 open import Once.CCC.Target.RiscV64.Syntax
-open import Once.Target.RiscV64.PhysReg using (Reg; t2; t3; showReg)
+open import Once.Target.RiscV64.PhysReg using (Reg; t2; t3; zero; showReg)
 
 -- the literals `addi` holds: a signed 12-bit immediate, so (`n` added or subtracted) those below 2^11
 imm12-bound : ℕ
@@ -34,12 +35,21 @@ imm12-bound = 2048
 eqR : Reg → Reg → Bool
 eqR a b = Data.String._==_ (showReg a) (showReg b)
 
+-- PROTOTYPE (plan 0.165 step 1): `t := (a o b)` as a 0/1 word
+cmpR : CmpOp → Reg → Reg → Reg → List Instr
+cmpR c-lt t a b = slt t a b ∷ []
+cmpR c-gt t a b = slt t b a ∷ []
+cmpR c-ge t a b = slt t a b ∷ xori1 t t ∷ []
+cmpR c-le t a b = slt t b a ∷ xori1 t t ∷ []
+cmpR c-eq t a b = sub t a b ∷ seqz t t ∷ []
+cmpR c-ne t a b = sub t a b ∷ sltu t zero t ∷ []
+
 arch : ThreeAddrArch
 arch = record
   { Reg = Reg ; Ins = Instr ; eqR = eqR
   ; addR = add ; subR = sub ; mulR = mul ; divR = divr ; remR = remr
   ; addN = λ d a n → addi d a (+ n) ; subN = λ d a n → addi d a (- (+ n))
-  ; liN = λ d n → li d (+ n) ; mvR = mv ; trapI = unimp
+  ; liN = λ d n → li d (+ n) ; mvR = mv ; cmpR = cmpR ; trapI = unimp
   ; spare = t2 ; spareL = t3 ; imm-bound = imm12-bound }
 
 -- ★ riscv64's register SigOps: the chains, every operand in a register

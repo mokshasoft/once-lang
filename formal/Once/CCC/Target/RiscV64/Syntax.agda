@@ -91,6 +91,10 @@ data Instr : Set where
   remr   : Reg → Reg → Reg → Instr    -- rem rd, rs1, rs2
   -- plan 0.108: set-less-than-unsigned; `sltu rd, zero, rs` is `snez rd, rs`.
   sltu   : Reg → Reg → Reg → Instr    -- sltu rd, rs1, rs2
+  -- PROTOTYPE (plan 0.165 step 1): signed set-less-than, `sltiu rd, rs, 1` (`seqz`), `xori rd, rs, 1`
+  slt    : Reg → Reg → Reg → Instr    -- slt rd, rs1, rs2
+  seqz   : Reg → Reg → Instr          -- sltiu rd, rs, 1
+  xori1  : Reg → Reg → Instr          -- xori rd, rs, 1
 
   -- Arithmetic (register-immediate)
   addi   : Reg → Reg → ℤ → Instr      -- addi rd, rs, imm
@@ -218,6 +222,9 @@ instr-consumed-slots (mul _ _ _)     = 0
 instr-consumed-slots (divr _ _ _)    = 0
 instr-consumed-slots (remr _ _ _)    = 0
 instr-consumed-slots (sltu _ _ _)     = 0
+instr-consumed-slots (slt _ _ _)      = 0
+instr-consumed-slots (seqz _ _)       = 0
+instr-consumed-slots (xori1 _ _)      = 0
 instr-consumed-slots (addi _ _ _)    = 0   -- sp adjustment handled separately
 instr-consumed-slots (li _ _)        = 0
 instr-consumed-slots (auipc _ _)     = 0

@@ -23,7 +23,8 @@ open import Data.Product using (_×_; _,_)
 open import Data.List.Relation.Unary.All using (All; []; _∷_)
 open import Data.List.Relation.Unary.All.Properties using (++⁺)
 open import Once.SigOp.Info using (SigOpInfo; module SigOpInfo)
-open import Once.Arith.Machine.Chain using (Chain; chain; COp; cadd; csub; cmul; cdiv; crem; Leaf; lword; limm; chainSem)
+open import Once.Arith.CmpOp using (CmpOp)
+open import Once.Arith.Machine.Chain using (Chain; chain; COp; cadd; csub; cmul; cdiv; crem; ccmp; Leaf; lword; limm; chainSem)
 
 record ThreeAddrArch : Set₁ where
   field
@@ -37,6 +38,8 @@ record ThreeAddrArch : Set₁ where
     -- PROTOTYPE (plan 0.165 step 3): `div d a b`, `rem d a b` (riscv's: total, D055's results)
     divR remR : Reg → Reg → Reg → Ins
     liN       : Reg → ℕ → Ins
+    -- PROTOTYPE (plan 0.165 step 1): `t := (a o b)` as a 0/1 word (riscv: `slt`, `sltiu`, `xori`, `sub`)
+    cmpR      : CmpOp → Reg → Reg → Reg → List Ins
     mvR       : Reg → Reg → Ins
     -- no code: the emitter gives no other body (`inline?`)
     trapI     : Ins
@@ -77,6 +80,8 @@ module ThreeAddr (A : ThreeAddrArch) where
   opOn rs t a (crem , limm n)  = liN spareL n ∷ remR t a spareL ∷ []
   opOn rs t a (cdiv , lword i) = divR t a (nth rs i) ∷ []
   opOn rs t a (crem , lword i) = remR t a (nth rs i) ∷ []
+  opOn rs t a (ccmp o , lword i) = cmpR o t a (nth rs i)
+  opOn rs t a (ccmp o , limm n)  = liN spareL n ∷ cmpR o t a spareL
 
   opsOn : List Reg → Reg → List (COp × Leaf) → List Ins
   opsOn rs t []       = []
@@ -124,7 +129,7 @@ module ThreeAddr (A : ThreeAddrArch) where
   module Only (P : Ins → Set) (par : ∀ d a b → P (addR d a b)) (psr : ∀ d a b → P (subR d a b))
               (pan : ∀ d a n → P (addN d a n)) (psn : ∀ d a n → P (subN d a n)) (pmr : ∀ d a b → P (mulR d a b))
               (pli : ∀ d n → P (liN d n)) (pmv : ∀ d a → P (mvR d a)) (pt : P trapI)
-              (pdr : ∀ d a b → P (divR d a b)) (prr : ∀ d a b → P (remR d a b)) where
+              (pdr : ∀ d a b → P (divR d a b)) (prr : ∀ d a b → P (remR d a b)) (pcm : ∀ o d a b → All P (cmpR o d a b)) where
 
     mvIn-all : ∀ t a → All P (mvIn t a)
     mvIn-all t a = ifAll (eqR a t)
@@ -144,6 +149,8 @@ module ThreeAddr (A : ThreeAddrArch) where
     opOn-all rs t a (crem , limm n)  = pli _ _ ∷ prr _ _ _ ∷ []
     opOn-all rs t a (cdiv , lword i) = pdr _ _ _ ∷ []
     opOn-all rs t a (crem , lword i) = prr _ _ _ ∷ []
+    opOn-all rs t a (ccmp o , lword i) = pcm _ _ _ _
+    opOn-all rs t a (ccmp o , limm n)  = pli _ _ ∷ pcm _ _ _ _
 
     opsOn-all : ∀ rs t os → All P (opsOn rs t os)
     opsOn-all rs t []       = []

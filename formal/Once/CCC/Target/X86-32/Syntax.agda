@@ -117,6 +117,9 @@ data Instr : Set where
   -- remainder; a zero divisor or an overflowing quotient faults)
   cltd  : Instr
   idiv  : Operand → Instr
+  -- PROTOTYPE (plan 0.165 step 1): `set<cc> r8` (the low byte of `r`, one of eax–edx) and `movzbl r8, d`
+  setcc : Cc → Reg → Instr
+  movzb : Reg → Reg → Instr
 
   -- Comparison
   cmp   : Operand → Operand → Instr   -- cmp dst, src

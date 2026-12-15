@@ -23,7 +23,7 @@ open import Once.CCC.Target.X86-32.Syntax
 ------------------------------------------------------------------------
 
 -- Register rendering is shared with the arith backend (Plan 0.55).
-open import Once.Target.X86-32.PhysReg using (showReg)
+open import Once.Target.X86-32.PhysReg using (showReg; showReg8)
 
 ------------------------------------------------------------------------
 -- Memory operands (AT&T syntax)
@@ -73,6 +73,8 @@ showInstr (sub dst src)  = "    subl " ++ showOperand src ++ ", " ++ showOperand
 showInstr (sbb dst src)  = "    sbbl " ++ showOperand src ++ ", " ++ showOperand dst
 -- D762: `imull src, dst` (an immediate source: GNU as's `imul $n, r` = `imul $n, r, r`)
 showInstr cltd           = "    cltd"
+showInstr (setcc c r)    = "    set" ++ showCc c ++ " " ++ showReg8 r
+showInstr (movzb d s)    = "    movzbl " ++ showReg8 s ++ ", " ++ showReg d
 showInstr (idiv src)     = "    idivl " ++ showOperand src
 showInstr (imul r src)   = "    imull " ++ showOperand src ++ ", " ++ showReg r
 showInstr (cmp op1 op2)  = "    cmpl " ++ showOperand op2 ++ ", " ++ showOperand op1

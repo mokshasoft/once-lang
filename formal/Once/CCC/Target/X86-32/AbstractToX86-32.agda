@@ -40,7 +40,7 @@ open import Once.CCC.Target.X86-32.Syntax
 open import Once.CCC.Label using (once; callee; e-fn)
 open import Once.Target.X86-32.PhysReg using (Reg; eax; ecx; edx; esp; esi; ebp; ebx; edi; gp-order)
 import Once.Target.GpOrder
-open import Once.CCC.Target.X86-32.RegSigop using (rsigop-x86-32)
+open import Once.CCC.Target.X86-32.RegSigop using (rsigop-x86-32; ccOf)
 import Data.List
 open import Once.Spec.Name using (CanonicalName)
 open import Once.SigOp.Info using (SigOpInfo; SigOpSem; Internal; External; sigop-owner)
@@ -239,20 +239,6 @@ ropnd-of (ro-reg r)  = reg (reg-for r)
 ropnd-of (ro-at r k) = place-of (p-at r k)
 ropnd-of (ro-lit n)  = imm n
 
--- (plan 0.165 C1) a comparison's condition code, or its negation's (`true`: the jump when it is false)
-ccOf : CmpOp → Bool → Cc
-ccOf c-eq false = cc-e
-ccOf c-ne false = cc-ne
-ccOf c-lt false = cc-l
-ccOf c-ge false = cc-ge
-ccOf c-gt false = cc-g
-ccOf c-le false = cc-le
-ccOf c-eq true  = cc-ne
-ccOf c-ne true  = cc-e
-ccOf c-lt true  = cc-ge
-ccOf c-ge true  = cc-l
-ccOf c-gt true  = cc-le
-ccOf c-le true  = cc-g
 
 compile-abstract : AbstractInstr → Program
 

@@ -50,4 +50,4 @@ d_backend_8
          (coe MAlonzo.Code.Agda.Builtin.Maybe.C_nothing_18)
          (coe MAlonzo.Code.Agda.Builtin.List.C_'91''93'_16)
          (coe MAlonzo.Code.Agda.Builtin.List.C_'91''93'_16))
-      MAlonzo.Code.Once.CCC.Target.RiscV64.RegSigop.d_reg'45'ops_36
+      MAlonzo.Code.Once.CCC.Target.RiscV64.RegSigop.d_reg'45'ops_74

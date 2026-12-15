@@ -21,7 +21,7 @@ open import Data.List using ([]; _∷_; _++_)
 -- (decoupled from the dead compile-ir in CodeGen.Compile).
 import Once.CCC.Target.X86-64.CodeGen.Primitives as CompileX86-64
 
-open import Once.CCC.Target.X86-64.RegSigop using (rsigop-x86)
+open import Once.CCC.Target.X86-64.RegSigop using (rsigop-x86; ccOf)
 import Data.List
 
 open import Data.Product.Base using (_×_; _,_; proj₁; proj₂)
@@ -158,20 +158,6 @@ ropnd-of (ro-reg r)  = reg (reg-for r)
 ropnd-of (ro-at r k) = place-of (p-at r k)
 ropnd-of (ro-lit n)  = imm n
 
--- (plan 0.165 C1) a comparison's condition code, or its negation's (`true`: the jump when it is false)
-ccOf : CmpOp → Bool → Cc
-ccOf c-eq false = cc-e
-ccOf c-ne false = cc-ne
-ccOf c-lt false = cc-l
-ccOf c-ge false = cc-ge
-ccOf c-gt false = cc-g
-ccOf c-le false = cc-le
-ccOf c-eq true  = cc-ne
-ccOf c-ne true  = cc-e
-ccOf c-lt true  = cc-ge
-ccOf c-ge true  = cc-l
-ccOf c-gt true  = cc-le
-ccOf c-le true  = cc-g
 
 compile-abstract : AbstractInstr → Program
 

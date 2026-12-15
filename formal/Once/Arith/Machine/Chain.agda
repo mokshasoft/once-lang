@@ -20,7 +20,8 @@ open import Data.Maybe using (Maybe; just; nothing)
 open import Data.Product using (_×_; _,_)
 open import Once.Arith.Type using (NInt)
 open import Once.Arith.Machine.Shape using (flat-off)
-open import Once.Arith.Machine.IR using (MArithIR; alit; ainput; aadd; asub; amul; adiv; amod)
+open import Once.Arith.Machine.IR using (MArithIR; alit; ainput; aadd; asub; amul; adiv; amod; acmp)
+open import Once.Arith.CmpOp using (CmpOp)
 open import Once.SigOp.Info using (SigOpSem; blockV)
 
 -- D762: `*` (the low word of the product, wrapping as `Once.Spec.Word`'s `⊗`)
@@ -29,6 +30,9 @@ data COp : Set where
   -- PROTOTYPE (cata roadmap step 4, plan 0.165 step 3): `/`, `%` by a literal divisor ≥ 1 (D055's guard cases,
   -- 0 and −1, cannot arise: the arch's sequence is a bare divide)
   cdiv crem : COp
+  -- PROTOTYPE (cata roadmap step 4, plan 0.165 step 1): the compare's 0/1 word (`acmp`), in registers (x86
+  -- `cmp; setcc; movzx`, riscv `slt`/`sltiu`/`xori`)
+  ccmp : CmpOp → COp
 
 -- an operand: input word `i`, or the literal `n` (below the arch's immediate bound `lim`: what one of
 -- its instructions holds as an operand; x86-64 `RegSigop.imm32-bound`)
@@ -70,6 +74,7 @@ safeL ((crem , l) ∷ os) = safeLf l ∧ safeL os
 safeL ((cadd , _) ∷ os) = safeL os
 safeL ((csub , _) ∷ os) = safeL os
 safeL ((cmul , _) ∷ os) = safeL os
+safeL ((ccmp _ , _) ∷ os) = safeL os
 
 safeDiv : Maybe Chain → Bool
 safeDiv (just (chain f os)) = safeL os
@@ -85,6 +90,7 @@ chainOf lim ls (asub x y) = snoc csub (chainOf lim ls x) (leafOf lim ls y)
 chainOf lim ls (amul x y) = snoc cmul (chainOf lim ls x) (leafOf lim ls y)
 chainOf lim ls (adiv x y) = snoc cdiv (chainOf lim ls x) (leafOf lim ls y)
 chainOf lim ls (amod x y) = snoc crem (chainOf lim ls x) (leafOf lim ls y)
+chainOf lim ls (acmp o x y) = snoc (ccmp o) (chainOf lim ls x) (leafOf lim ls y)
 {-# CATCHALL #-}
 chainOf lim ls e          = leafChain (leafOf lim ls e)
 

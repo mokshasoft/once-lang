@@ -77,6 +77,25 @@ showReg r13 = "%r13"
 showReg r14 = "%r14"
 showReg r15 = "%r15"
 
+-- (plan 0.165 step 1 PROTOTYPE) a register's low byte (`setcc`'s destination)
+showReg8 : Reg → String
+showReg8 rax = "%al"
+showReg8 rbx = "%bl"
+showReg8 rcx = "%cl"
+showReg8 rdx = "%dl"
+showReg8 rsi = "%sil"
+showReg8 rdi = "%dil"
+showReg8 rbp = "%bpl"
+showReg8 rsp = "%spl"
+showReg8 r8  = "%r8b"
+showReg8 r9  = "%r9b"
+showReg8 r10 = "%r10b"
+showReg8 r11 = "%r11b"
+showReg8 r12 = "%r12b"
+showReg8 r13 = "%r13b"
+showReg8 r14 = "%r14b"
+showReg8 r15 = "%r15b"
+
 ------------------------------------------------------------------------
 -- Ownership partition — makes CCC/arith disjointness definitional
 ------------------------------------------------------------------------

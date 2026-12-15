@@ -119,6 +119,9 @@ data Instr : Set where
   -- remainder; a zero divisor or an overflowing quotient faults)
   cqto   : Instr
   idiv   : Operand → Instr
+  -- PROTOTYPE (plan 0.165 step 1): `set<cc> r8` (the low byte of `r` := the flags' condition) and `movzbq r8, d`
+  setcc  : Cc → Reg → Instr
+  movzb  : Reg → Reg → Instr
 
   -- Comparison
   cmp    : Operand → Operand → Instr    -- cmp op1, op2 (sets flags)
@@ -273,6 +276,8 @@ instr-consumed-slots (sbb _ _)        = 0
 instr-consumed-slots (imul _ _)       = 0
 instr-consumed-slots cqto             = 0
 instr-consumed-slots (idiv _)         = 0
+instr-consumed-slots (setcc _ _)      = 0
+instr-consumed-slots (movzb _ _)      = 0
 instr-consumed-slots (cmp _ _)        = 0
 instr-consumed-slots (test _ _)       = 0
 instr-consumed-slots (jmp _)          = 0

@@ -39,6 +39,18 @@ showReg edi = "%edi"
 showReg ebp = "%ebp"
 showReg esp = "%esp"
 
+-- (plan 0.165 step 1 PROTOTYPE) a register's low byte (`setcc`'s destination: only eax–edx have one; the
+-- emitter sets the spare, `edx`)
+showReg8 : Reg → String
+showReg8 eax = "%al"
+showReg8 ebx = "%bl"
+showReg8 ecx = "%cl"
+showReg8 edx = "%dl"
+showReg8 esi = "%no-low-byte-esi"
+showReg8 edi = "%no-low-byte-edi"
+showReg8 ebp = "%no-low-byte-ebp"
+showReg8 esp = "%no-low-byte-esp"
+
 open import Once.Target.RegConvention
   using (RegClass; io; ccc; RegConvention)
 
