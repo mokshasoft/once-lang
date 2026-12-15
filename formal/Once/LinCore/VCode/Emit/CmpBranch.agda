@@ -15,6 +15,11 @@
 -- `not (cmp-word …)` — the VCode side's 0/1 word (`CmpShape.cmp-val`), its
 -- tag (`sv-nz`), the tag's test. Neither `a` nor `t` is written: no name the
 -- arms read (`dead`, `VCode.Check.UsedOnce`).
+--
+-- The segment is stated over what it reads of the state (`CmpIn`): the operands' words where the emission
+-- reads them, the arms' names, the definedness, the emitted stretch at the pc. Two states give it: the run
+-- at the SigOp (`ofRun`), and the run at a literal folded into the comparison as its immediate
+-- (`VCode.Emit.CmpLit`).
 ------------------------------------------------------------------------
 
 open import Data.Nat using (ℕ; zero; suc; _+_; _<_; _≤_; _<ᵇ_; _≡ᵇ_; _^_)
@@ -109,35 +114,98 @@ module JointCmpJ (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ 
   open Names k B using (rdC)
   open P ldConst k ro B col using (rel-regs)
   open StoreStep ldConst k ro B owner fb col us using (rel-flat)
-  open RSigStep ldConst k ro B owner fb col us using (st-reg; rel-res; ld-go; Loaded; module Loaded; LdOK; f2; fsW; rd-noMem; AllM; ld-allM)
+  open RSigStep ldConst k ro B owner fb col us using (st-reg; rel-res; ld-go; Loaded; module Loaded; LdOK; f2; fsW; RdM; rd-noMem; AllM; ld-allM)
   open RegAns ldConst using (RegEx; module RegEx; rAns)
   open OpStep ldConst k ro B owner fb col us using (gets-rd; op-hns)
   open NzStep ldConst k ro B owner fb col us using (nz-hns)
   open CmpInv ldConst k ro owner B fb col us using (cmp-inv)
   open Once.LinCore.VCode.Compile.Emit.Emit fmt ldConst k ro using (module InFun)
-  open InFun owner B fb col us using (codeC; insC; consT; orC; cmpC; once; noMem; spillRegs; opRegs; cmpOfE; movesTo; brc; brtK; lab)
+  open InFun owner B fb col us using (codeC; insC; consT; orC; cmpC; once; Mem′; noMem; spillRegs; opRegs; cmpOfE; movesTo; brc; brtK; lab)
   open Def {FlatState} {StoredValue FS} rdC col using (NamesAt)
   open Defd LI Pm using (codeD; jumpD)
   open Walk LI Pm using (walk; jlive)
 
+  -- the arms: their labels and arguments by the test's answer, their names live before the SigOp
+  module ArmNames (as : List ℕ) (a t a′ t′ l₀ : ℕ) (a₀ : List ℕ) (l₁ : ℕ) (a₁ : List ℕ) where
+    lB : Bool → ℕ
+    lB b = if b then l₀ else l₁
+    aB : Bool → List ℕ
+    aB b = if b then a₀ else a₁
+    armL : Bool → List ℕ
+    armL b = jlive (lB b) (aB b)
+    W₂ = unionN (t′ ∷ []) (unionN (jlive l₀ a₀) (jlive l₁ a₁))
+    W₁ = unionN (a′ ∷ []) (minusN W₂ (t ∷ []))
+    -- the names live before the SigOp
+    Lσ = unionN as (minusN W₁ (a ∷ []))
+    side : ∀ b n → memN n (armL b) ≡ true → memN n (unionN (jlive l₀ a₀) (jlive l₁ a₁)) ≡ true
+    side true  n q = mem-unionˡ n (jlive l₀ a₀) (jlive l₁ a₁) q
+    side false n q = mem-unionʳ n (jlive l₀ a₀) (jlive l₁ a₁) q
+    lσ : ∀ b n → memN n (armL b) ≡ true → n ≢ t → n ≢ a → memN n Lσ ≡ true
+    lσ b n mn nt na = live-def as W₁ a n (live-def (a′ ∷ []) W₂ t n (mem-unionʳ n (t′ ∷ []) (unionN (jlive l₀ a₀) (jlive l₁ a₁)) (side b n mn)) nt) na
+
+  -- ★ what the segment reads of the state at the SigOp, its operands found by `mf`
+  record CmpIn (mf : ℕ → Mem′) (s : Sig) (as : List ℕ) (a t a′ t′ l₀ : ℕ) (a₀ : List ℕ) (l₁ : ℕ) (a₁ : List ℕ)
+               (e : Env) (m : Mem) (fs : FlatState) (ws : List (StoredValue FS))
+               (o : CmpOp) (pre : AbstractTrace) (r : AbstractReg) (x : ROpnd) : Set where
+    field
+      vruns : LocState.halted (Mem.loc m) ≡ false
+      rel   : MemRel B m fs
+      runs  : LocState.halted (floc fs) ≡ false
+      slots : AllocState.frame-slots (falloc fs) ≡ FR
+      rd    : RdM mf fs as ws
+      names : ∀ b n → memN n (ArmNames.armL as a t a′ t′ l₀ a₀ l₁ a₁ b) ≡ true → n ≢ t → n ≢ a → ∀ w → e n ≡ just w → rdC fs (col n) ≡ just w
+      D     : List ℕ
+      defd  : codeD D (vop s as (a ∷ []) ⨾ vnz t a′ ⨾ brt t′ l₀ a₀ l₁ a₁) ≡ true
+      dfn   : Defined e D
+      ns    : ∀ n w → e n ≡ just w → NS w
+      hns   : HeapNS (Mem.loc m)
+      nx lb : ℕ
+      at    : At image (fpc fs) (proj₁ (brtK nx lb pre (brc o r x) l₀ l₁ (movesTo ps l₀ a₀) (movesTo ps l₁ a₁)))
+      fall  : FallAt (fpc fs) nx (proj₁ (brtK nx lb pre (brc o r x) l₀ l₁ (movesTo ps l₀ a₀) (movesTo ps l₁ a₁)))
+
+  -- ★ the run at the SigOp gives it: the operands at their locations, the code `cmpM`'s (the emission's choice)
+  ofRun : ∀ {s as a t a′ t′ l₀ a₀ l₁ a₁ frm bl e m st fs}
+        → (Rn : Run (vstate frm bl (vop s as (a ∷ []) ⨾ vnz t a′ ⨾ brt t′ l₀ a₀ l₁ a₁) e m st) fs)
+        → ∀ {o pre r x ws} → ((a ≡ᵇ a′) ∧ (t ≡ᵇ t′) ∧ once a ∧ once t) ≡ true → cmpOfE (SigOpInfo.sem (Sig.info s)) ≡ just o
+        → opRegs noMem spillRegs as ≡ just (pre , ro-reg r ∷ x ∷ []) → gets e as ≡ just ws
+        → CmpIn noMem s as a t a′ t′ l₀ a₀ l₁ a₁ e m fs ws o pre r x
+  ofRun {s} {as} {a} {t} {a′} {t′} {l₀} {a₀} {l₁} {a₁} {frm} {bl} {e} {m} {st} {fs} Rn {o} {pre} {r} {x} {ws} oq co oe g = record
+    { vruns = vm-runs Rn ; rel = Run.rel Rn ; runs = Run.runs Rn ; slots = Run.slots Rn
+    ; rd    = rd-noMem fs as ws (gets-rd e as {ws} {fs} {AN.Lσ} g (λ n mn → mem-unionˡ n as (minusN AN.W₁ (a ∷ [])) mn) (Run.names Rn))
+    ; names = λ b n mn nt na → Run.names Rn n (AN.lσ b n mn nt na)
+    ; D = Run.D Rn ; defd = Run.defd Rn ; dfn = Run.dfn Rn ; ns = Run.ns Rn ; hns = Run.hns Rn
+    ; nx = Run.nx Rn ; lb = Run.lab Rn
+    ; at   = subst (At image (fpc fs)) code-eq (Run.at Rn)
+    ; fall = subst (FallAt (fpc fs) (Run.nx Rn)) code-eq (Run.fall Rn) }
+    where
+      module AN = ArmNames as a t a′ t′ l₀ a₀ l₁ a₁
+      c₁ = vnz t a′ ⨾ brt t′ l₀ a₀ l₁ a₁
+      O-eq : (if (a ≡ᵇ a′) ∧ (t ≡ᵇ t′) ∧ once a ∧ once t then cmpOfE (SigOpInfo.sem (Sig.info s)) else nothing) ≡ just o
+      O-eq = trans (cong (λ b → if b then cmpOfE (SigOpInfo.sem (Sig.info s)) else nothing) oq) co
+      code-eq : proj₁ (codeC ps (Run.nx Rn) (Run.lab Rn) (vop s as (a ∷ []) ⨾ c₁))
+                ≡ proj₁ (brtK (Run.nx Rn) (Run.lab Rn) pre (brc o r x) l₀ l₁ (movesTo ps l₀ a₀) (movesTo ps l₁ a₁))
+      code-eq = cong₂ (λ O′ M′ → proj₁ (orC (cmpC ps (Run.nx Rn) (Run.lab Rn) O′ M′ l₀ a₀ l₁ a₁)
+                                             (consT (insC (vop s as (a ∷ []))) (codeC ps (Run.nx Rn) (Run.lab Rn) c₁)))) O-eq oe
+
   -- ★ the three steps, the loads, the compare-and-branch, an arm
   module CmpAt (s : Sig) (as : List ℕ) (a t a′ t′ l₀ : ℕ) (a₀ : List ℕ) (l₁ : ℕ) (a₁ : List ℕ)
                (frm : ℕ) (bl : List (VBlock ℕ)) (e : Env) (m : Mem) (st : List Susp) (fs : FlatState)
-               (Rn : Run (vstate frm bl (vop s as (a ∷ []) ⨾ vnz t a′ ⨾ brt t′ l₀ a₀ l₁ a₁) e m st) fs)
-               (o : CmpOp) (pre : AbstractTrace) (r : AbstractReg) (x : ROpnd)
+               (mf : ℕ → Mem′) {ws : List (StoredValue FS)} (o : CmpOp) (pre : AbstractTrace) (r : AbstractReg) (x : ROpnd)
+               (Rn : CmpIn mf s as a t a′ t′ l₀ a₀ l₁ a₁ e m fs ws o pre r x)
                (oq : ((a ≡ᵇ a′) ∧ (t ≡ᵇ t′) ∧ once a ∧ once t) ≡ true)
                (co : cmpOfE (SigOpInfo.sem (Sig.info s)) ≡ just o)
-               (oe : opRegs noMem spillRegs as ≡ just (pre , ro-reg r ∷ x ∷ []))
-               {ws : List (StoredValue FS)} (g : gets e as ≡ just ws) (X : RegEx s ws m)
+               (oe : opRegs mf spillRegs as ≡ just (pre , ro-reg r ∷ x ∷ []))
+               (g : gets e as ≡ just ws) (X : RegEx s ws m)
                (deadA : ∀ b → memN a (jlive (if b then l₀ else l₁) (if b then a₀ else a₁)) ≡ false)
                (deadT : ∀ b → memN t (jlive (if b then l₀ else l₁) (if b then a₀ else a₁)) ≡ false) where
     si = Sig.info s
     c₂ = brt t′ l₀ a₀ l₁ a₁
     c₁ = vnz t a′ ⨾ c₂
     σ  = vstate frm bl (vop s as (a ∷ []) ⨾ vnz t a′ ⨾ brt t′ l₀ a₀ l₁ a₁) e m st
-    nx = Run.nx Rn
-    mL = Run.lab Rn
-    D  = Run.D Rn
+    nx = CmpIn.nx Rn
+    mL = CmpIn.lb Rn
+    D  = CmpIn.D Rn
+    open ArmNames as a t a′ t′ l₀ a₀ l₁ a₁
     aq : a ≡ a′
     aq = ≡ᵇ⇒≡′ (∧-l (a ≡ᵇ a′) oq)
     tq : t ≡ t′
@@ -165,9 +233,9 @@ module JointCmpJ (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ 
     σ₁ = vstate frm bl c₁ e₁ m₁ st
     σ₂ = vstate frm bl c₂ e₂ m₂ st
     h₁ : LocState.halted (Mem.loc m₁) ≡ false
-    h₁ = trans (RegEx.r-hlt X) (vm-runs Rn)
+    h₁ = trans (RegEx.r-hlt X) (CmpIn.vruns Rn)
     s₁ : stepS VP σ ≡ σ₁
-    s₁ = trans (step-eq {σ} {vstate frm bl c₁ (proj₁ (stepI (vop s as (a ∷ [])) e m)) (proj₂ (stepI (vop s as (a ∷ [])) e m)) st} refl (vm-runs Rn))
+    s₁ = trans (step-eq {σ} {vstate frm bl c₁ (proj₁ (stepI (vop s as (a ∷ [])) e m)) (proj₂ (stepI (vop s as (a ∷ [])) e m)) st} refl (CmpIn.vruns Rn))
                (cong (λ q → vstate frm bl c₁ (proj₁ q) (proj₂ q) st) (st-reg s as a e m g X))
     e₁a : e₁ a′ ≡ just v
     e₁a = subst (λ y → e₁ y ≡ just v) aq (set-same e a v)
@@ -197,14 +265,8 @@ module JointCmpJ (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ 
                          (cong (Data.Maybe.maybe′ K₂ (faultS σ₂)) (bit-tag cw))))
 
     -- the flat machine: the loads
-    Lσ = proj₁ (walk (vop s as (a ∷ []) ⨾ c₁))
-    W₂ = unionN (t′ ∷ []) (unionN (jlive l₀ a₀) (jlive l₁ a₁))
-    W₁ = unionN (a′ ∷ []) (minusN W₂ (t ∷ []))
-    uz : ∀ n → memN n as ≡ true → memN n Lσ ≡ true
-    uz n mn = mem-unionˡ n as (minusN W₁ (a ∷ [])) mn
     Ld : Loaded f2 fs pre (ro-reg r ∷ x ∷ []) ws
-    Ld = subst (LdOK f2 fs ws) oe (ld-go f2 noMem as ws fs (Run.runs Rn) (fits fs (Run.slots Rn))
-                                         (rd-noMem fs as ws (gets-rd e as {ws} {fs} {Lσ} g uz (Run.names Rn))))
+    Ld = subst (LdOK f2 fs ws) oe (ld-go f2 mf as ws fs (CmpIn.runs Rn) (fits fs (CmpIn.slots Rn)) (CmpIn.rd Rn))
     fsL = fsW fs (Loaded.i₁ Ld) (Loaded.bi Ld) (Loaded.o₁ Ld) (Loaded.bo Ld) (Loaded.pc Ld)
     fsP = runS pre fs
     pq : fsP ≡ fsL
@@ -226,40 +288,31 @@ module JointCmpJ (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ 
     rl : MemRel B m₂ fsP
     rl = subst (MemRel B m₂) (sym pq)
            (subst (λ q → MemRel B q fsL) (sym m₂q)
-                  (rel-regs _ (rel-res X (rel-flat (Run.rel Rn) _ (Loaded.pc Ld)))))
+                  (rel-regs _ (rel-res X (rel-flat (CmpIn.rel Rn) _ (Loaded.pc Ld)))))
     hT : LocState.halted (floc fsP) ≡ false
-    hT = trans (cong (λ f → LocState.halted (floc f)) pq) (Run.runs Rn)
+    hT = trans (cong (λ f → LocState.halted (floc f)) pq) (CmpIn.runs Rn)
     al : falloc fsP ≡ falloc fs
     al = cong falloc pq
     allP : ∀ {Q : AbstractInstr → Set} → (∀ src r′ → Q (instr-load src r′)) → All Q pre
-    allP {Q} ql = subst (AllM Q) oe (ld-allM ql noMem spillRegs as)
+    allP {Q} ql = subst (AllM Q) oe (ld-allM ql mf spillRegs as)
 
     -- the arms' names: neither `a` nor `t`, live before the SigOp, their words where they were
-    lB : Bool → ℕ
-    lB b = if b then l₀ else l₁
-    aB : Bool → List ℕ
-    aB b = if b then a₀ else a₁
-    side : ∀ b n → memN n (jlive (lB b) (aB b)) ≡ true → memN n (unionN (jlive l₀ a₀) (jlive l₁ a₁)) ≡ true
-    side true  n q = mem-unionˡ n (jlive l₀ a₀) (jlive l₁ a₁) q
-    side false n q = mem-unionʳ n (jlive l₀ a₀) (jlive l₁ a₁) q
     t≢f : true ≡ false → ⊥
     t≢f ()
     nA : ∀ b n → memN n (jlive (lB b) (aB b)) ≡ true → n ≢ a
     nA b n mn p = t≢f (trans (sym (subst (λ y → memN y (jlive (lB b) (aB b)) ≡ true) p mn)) (deadA b))
     nT : ∀ b n → memN n (jlive (lB b) (aB b)) ≡ true → n ≢ t
     nT b n mn p = t≢f (trans (sym (subst (λ y → memN y (jlive (lB b) (aB b)) ≡ true) p mn)) (deadT b))
-    lσ : ∀ b n → memN n (jlive (lB b) (aB b)) ≡ true → memN n Lσ ≡ true
-    lσ b n mn = live-def as W₁ a n (live-def (a′ ∷ []) W₂ t n (mem-unionʳ n (t′ ∷ []) (unionN (jlive l₀ a₀) (jlive l₁ a₁)) (side b n mn)) (nT b n mn)) (nA b n mn)
     env₂ : ∀ n → n ≢ t → n ≢ a → e₂ n ≡ e n
     env₂ n nt na = trans (set-other e₁ t tg n nt) (set-other e a v n na)
     nms : ∀ b → NamesAt e₂ fsP (jlive (lB b) (aB b))
     nms b n mn w en = trans (cong (λ f → rdC f (col n)) pq)
-                            (Run.names Rn n (lσ b n mn) w (trans (sym (env₂ n (nT b n mn) (nA b n mn))) en))
+                            (CmpIn.names Rn b n mn (nT b n mn) (nA b n mn) w (trans (sym (env₂ n (nT b n mn) (nA b n mn))) en))
 
     -- definedness past the flag
     D₂ = unionN (t ∷ []) (unionN (a ∷ []) D)
     dd₂ : codeD D₂ c₂ ≡ true
-    dd₂ = ∧-r (subN (a′ ∷ []) (unionN (a ∷ []) D)) (∧-r (subN as D) (Run.defd Rn))
+    dd₂ = ∧-r (subN (a′ ∷ []) (unionN (a ∷ []) D)) (∧-r (subN as D) (CmpIn.defd Rn))
     jd₀ : jumpD D₂ l₀ a₀ ≡ true
     jd₀ = ∧-l (jumpD D₂ l₀ a₀) (∧-r (memN t′ D₂) dd₂)
     jd₁ : jumpD D₂ l₁ a₁ ≡ true
@@ -269,7 +322,7 @@ module JointCmpJ (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ 
 
     dfnR′ : ∀ n → n ≢ t → n ≢ a → (memN n (a ∷ []) ≡ true) ⊎ (memN n D ≡ true) → Σ _ λ w → e₂ n ≡ just w
     dfnR′ n nt na (inj₁ q′) = ⊥-elim (one-ne n a na q′)
-    dfnR′ n nt na (inj₂ q′) = proj₁ (Run.dfn Rn n q′) , trans (env₂ n nt na) (proj₂ (Run.dfn Rn n q′))
+    dfnR′ n nt na (inj₂ q′) = proj₁ (CmpIn.dfn Rn n q′) , trans (env₂ n nt na) (proj₂ (CmpIn.dfn Rn n q′))
     dfnR : ∀ n → n ≢ t → n ≢ a → (memN n (t ∷ []) ≡ true) ⊎ (memN n (unionN (a ∷ []) D) ≡ true) → Σ _ λ w → e₂ n ≡ just w
     dfnR n nt na (inj₁ q) = ⊥-elim (one-ne n t nt q)
     dfnR n nt na (inj₂ q) = dfnR′ n nt na (mem-union n (a ∷ []) D q)
@@ -285,19 +338,14 @@ module JointCmpJ (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ 
                                    (subst NS (sym tgq) ns-tag)
     nsD n w en (no nt) (yes p) = subst NS (just-injective (trans (sym (trans (set-other e₁ t tg n nt) (subst (λ y → e₁ y ≡ just v) (sym p) (set-same e a v)))) en))
                                    (subst NS (sym vq) ns-lit)
-    nsD n w en (no nt) (no na) = Run.ns Rn n w (trans (sym (env₂ n nt na)) en)
+    nsD n w en (no nt) (no na) = CmpIn.ns Rn n w (trans (sym (env₂ n nt na)) en)
     ns : ∀ n w → e₂ n ≡ just w → NS w
     ns n w en = nsD n w en (n Data.Nat.≟ t) (n Data.Nat.≟ a)
     hns : HeapNS (Mem.loc m₂)
-    hns = nz-hns v m₁ (op-hns s ws 1 m (Run.hns Rn))
+    hns = nz-hns v m₁ (op-hns s ws 1 m (CmpIn.hns Rn))
 
-    -- the code: the loads, the compare-and-branch, the arms (`cmpM`'s, the emission's choice)
-    O-eq : (if (a ≡ᵇ a′) ∧ (t ≡ᵇ t′) ∧ once a ∧ once t then cmpOfE (SigOpInfo.sem si) else nothing) ≡ just o
-    O-eq = trans (cong (λ b → if b then cmpOfE (SigOpInfo.sem si) else nothing) oq) co
     J₀ = movesTo ps l₀ a₀
     J₁ = movesTo ps l₁ a₁
-    code-eq : proj₁ (codeC ps nx mL (vop s as (a ∷ []) ⨾ c₁)) ≡ proj₁ (brtK nx mL pre (brc o r x) l₀ l₁ J₀ J₁)
-    code-eq = cong₂ (λ O′ M′ → proj₁ (orC (cmpC ps nx mL O′ M′ l₀ a₀ l₁ a₁) (consT (insC (vop s as (a ∷ []))) (codeC ps nx mL c₁)))) O-eq oe
 
     -- ★ the arms, the segment
     module Arms (A₀ : Arm bl e₂ l₀ a₀) (A₁ : Arm bl e₂ l₁ a₁) where
@@ -313,6 +361,6 @@ module JointCmpJ (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ 
       seg : (flU : ∀ p → fetch image p ≡ just (instr-ctrl (c-label (lab mL))) → find-label image (lab mL) ≡ just p)
           → ∀ {Q} → Kept Q → Q fs → 0 < B → Goal Q
       seg flU {Q} KQ q₀ bp =
-        BrK.shape pre (cd-cmp o r x) (just (not cw)) l₀ a₀ l₁ a₁ frm bl e₂ m₂ st fs (stepS VP σ₂) nx mL D₂ jd₀ jd₁ dfn ns hns (Run.slots Rn)
+        BrK.shape pre (cd-cmp o r x) (just (not cw)) l₀ a₀ l₁ a₁ frm bl e₂ m₂ st fs (stepS VP σ₂) nx mL D₂ jd₀ jd₁ dfn ns hns (CmpIn.slots Rn)
           (allP st-load) (allP kp-load) (allP (λ _ _ _ _ → tt)) (allP (λ _ _ _ _ → tt)) rl hT al A₀ A₁ nms tst vJ (λ ()) flU KQ q₀ bp
-          J₀ J₁ refl refl (subst (At image (fpc fs)) code-eq (Run.at Rn)) (subst (FallAt (fpc fs) nx) code-eq (Run.fall Rn)) (just (not cw)) refl
+          J₀ J₁ refl refl (CmpIn.at Rn) (CmpIn.fall Rn) (just (not cw)) refl

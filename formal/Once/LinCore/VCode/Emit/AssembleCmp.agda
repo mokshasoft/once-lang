@@ -10,6 +10,8 @@
 -- stack and placement kept (the SigOp's and the flag's steps, then the branch's jump).
 -- The state crosses from CmpAt.σ to the literal once, by refl at the VState level (σq): comparing the two
 -- spellings under three stepS forces their reduction (D700).
+-- The running state `L` is any of the same frame and stack: the SigOp's own, or the state at a literal folded
+-- into the comparison (`VCode.Emit.CmpLit`), the flat machine there not yet moved.
 ------------------------------------------------------------------------
 
 open import Data.Nat using (ℕ; suc; _<ᵇ_; _≤_; _<_; _≡ᵇ_)
@@ -19,7 +21,7 @@ open import Data.Maybe using (Maybe; just; nothing)
 open import Data.Product.Base using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.Unit.Base using (tt)
 import Data.Nat
-open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; trans; subst; cong)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; trans; subst; cong; cong₂)
 open import Once.Spec.Numerics using (TargetNum)
 open import Once.CCC.FrameSemantics using (FrameSemantics)
 open import Once.CCC.Machine.SMCore
@@ -31,6 +33,7 @@ open import Once.LinCore.Core.FlatTypes using (Lit)
 module Once.LinCore.VCode.Emit.AssembleCmp (fmt : TargetNum) {FS : FrameSemantics} where
 
 import Once.LinCore.VCode.Emit.Placed
+import Once.LinCore.VCode.Compile.Check
 open import Once.LinCore.Core.Syntax fmt using (Sig; module Sig)
 open import Once.LinCore.VCode.Syntax fmt using (module Step; module Machine; VFun; VBlock; vop; vnz; brt; _⨾_)
 open import Once.LinCore.VCode.Compile.Alloc fmt using (memN; module Walk)
@@ -50,34 +53,63 @@ module AssembleCmpJ (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun �
   open Assemble ldConst fr VP k ro image using (Live; module Live; Rel; lift; module CE; module CJ)
   open AssembleJmp ldConst fr VP k ro image using (frames-kept)
   open AssembleBrt ldConst fr VP k ro image using (SF; jump-SF)
-  open Step {FS} {ℕ} Data.Nat._≟_ ldConst using (Mem; Env; gets)
+  open Step {FS} {ℕ} Data.Nat._≟_ ldConst using (Mem; module Mem; Env; gets)
   open Machine {FS} {ℕ} Data.Nat._≟_ ldConst fr using (VState; vstate; module VState; stepS; Susp)
   open Calls ldConst fr VP k ro image using (FunP; module FunP; Frames; keepsA)
-  open RegAns ldConst using (RegEx)
+  open RegAns ldConst using (RegEx; module RegEx)
   open Once.LinCore.VCode.Emit.Placed.Placed fmt {FS} {ℕ} Data.Nat._≟_ ldConst fr VP using (At; AtS; stayS)
   module CC (P : FunP) = JointCmpJ ldConst fr VP k ro (FunP.B P) (FunP.owner P) (FunP.fb P) (FunP.col P) (FunP.us P) (FunP.LI P) (FunP.Pm P) (FunP.ps P) (FunP.nb P) image (FunP.FR P) (FunP.gpfit P) (FunP.slfit P) (FunP.bufit P)
   module CBK (P : FunP) = JointBrK ldConst fr VP k ro (FunP.B P) (FunP.owner P) (FunP.fb P) (FunP.col P) (FunP.us P) (FunP.LI P) (FunP.Pm P) (FunP.ps P) (FunP.nb P) image (FunP.FR P) (FunP.gpfit P) (FunP.slfit P) (FunP.bufit P)
   module CW (P : FunP) = Walk (FunP.LI P) (FunP.Pm P)
 
+  -- ★ what the step reads of the segment: the VCode machine's three states (the comparison's word and the flag
+  -- in names the arms do not read, the memory's registers alone changed), the arms' definedness, the flat
+  -- stretch against them. A record: the step applies no module at its concrete state (`CmpSeg` then exceeded the heap cap).
+  record CmpOut (P : FunP) (σ : VState) (frm : ℕ) (bl : List (VBlock ℕ)) (st : List Susp) (fs : FlatState)
+                (t a′ t′ l₀ : ℕ) (a₀ : List ℕ) (l₁ : ℕ) (a₁ : List ℕ) (mL : ℕ) : Set where
+    field
+      e₁ e₂ : Env
+      m₁ m₂ : Mem
+      ρ     : Registers FS
+      D₂    : List ℕ
+      s₁    : stepS VP σ ≡ vstate frm bl (vnz t a′ ⨾ brt t′ l₀ a₀ l₁ a₁) e₁ m₁ st
+      s₂    : stepS VP (stepS VP σ) ≡ vstate frm bl (brt t′ l₀ a₀ l₁ a₁) e₂ m₂ st
+      m₂q   : Mem.loc m₂ ≡ record (Mem.loc m₁) { regs = ρ }
+      -- the SigOp's step keeps what is observed
+      quiet : LocState.halted (Mem.loc m₁) ≡ LocState.halted (Mem.loc (VState.vmem σ)) × ending (Mem.loc m₁) ≡ ending (Mem.loc (VState.vmem σ))
+              × LocState.ev-log (Mem.loc m₁) ≡ LocState.ev-log (Mem.loc (VState.vmem σ))
+      dfn   : CJ.Defined P e₂ D₂
+      jd₀   : Once.LinCore.VCode.Compile.Check.Defd.jumpD fmt (FunP.LI P) (FunP.Pm P) D₂ l₀ a₀ ≡ true
+      jd₁   : Once.LinCore.VCode.Compile.Check.Defd.jumpD fmt (FunP.LI P) (FunP.Pm P) D₂ l₁ a₁ ≡ true
+      -- the jump keeps the memory
+      jumpM : CBK.Arm P bl e₂ l₀ a₀ → CBK.Arm P bl e₂ l₁ a₁ → VState.vmem (stepS VP (vstate frm bl (brt t′ l₀ a₀ l₁ a₁) e₂ m₂ st)) ≡ m₂
+      result : (∀ p → FlatMachine.fetch {FS} image p ≡ just (instr-ctrl (c-label (CE.lab P mL)))
+                → FlatMachine.find-label {FS} image (CE.lab P mL) ≡ just p)
+             → CBK.Arm P bl e₂ l₀ a₀ → CBK.Arm P bl e₂ l₁ a₁ → 0 < FunP.B P
+             → Σ ℕ λ M → Σ FlatState λ fs′ → Σ (FlatSteps image M fs fs′) λ ch
+               → Rel (stepS VP (stepS VP (stepS VP σ))) fs′ × 1 ≤ chain-ctrls ch
+
   -- ★ the comparison cased at once, as one compare-and-branch: three VCode steps, the frames and the placement kept
-  module StepCmp {s as a t a′ t′ l₀ a₀ l₁ a₁ frm bl e m st fs}
-                 (L : Live (vstate frm bl (vop s as (a ∷ []) ⨾ vnz t a′ ⨾ brt t′ l₀ a₀ l₁ a₁) e m st) fs)
-                 (o : CmpOp) (pre : AbstractTrace) (r : AbstractReg) (x : ROpnd)
+  module StepCmp {s as a t a′ t′ l₀ a₀ l₁ a₁ frm bl c₀ e₀ m₀ e m st fs}
+                 (L : Live (vstate frm bl c₀ e₀ m₀ st) fs)
+                 (pl : At (FunP.fn (Live.P L)) (vstate frm bl (vop s as (a ∷ []) ⨾ vnz t a′ ⨾ brt t′ l₀ a₀ l₁ a₁) e m st))
+                 (mf : ℕ → CE.Mem′ (Live.P L)) {ws : List (StoredValue FS)} (o : CmpOp) (pre : AbstractTrace) (r : AbstractReg) (x : ROpnd)
+                 (Rn : CC.CmpIn (Live.P L) mf s as a t a′ t′ l₀ a₀ l₁ a₁ e m fs ws o pre r x)
                  (oq : ((a ≡ᵇ a′) ∧ (t ≡ᵇ t′) ∧ CE.once (Live.P L) a ∧ CE.once (Live.P L) t) ≡ true)
                  (co : CE.cmpOfE (Live.P L) (SigOpInfo.sem (Sig.info s)) ≡ just o)
-                 (oe : CE.opRegs (Live.P L) (CE.noMem (Live.P L)) (CE.spillRegs (Live.P L)) as ≡ just (pre , ro-reg r ∷ x ∷ []))
-                 {ws : List (StoredValue FS)} (g : gets e as ≡ just ws) (X : RegEx s ws m)
+                 (oe : CE.opRegs (Live.P L) mf (CE.spillRegs (Live.P L)) as ≡ just (pre , ro-reg r ∷ x ∷ []))
+                 (g : gets e as ≡ just ws) (X : RegEx s ws m)
                  (deadA : ∀ b → memN a (CW.jlive (Live.P L) (if b then l₀ else l₁) (if b then a₀ else a₁)) ≡ false)
                  (deadT : ∀ b → memN t (CW.jlive (Live.P L) (if b then l₀ else l₁) (if b then a₀ else a₁)) ≡ false) where
     P  = Live.P L
-    module C = CC.CmpAt P s as a t a′ t′ l₀ a₀ l₁ a₁ frm bl e m st fs (Live.run L) o pre r x oq co oe g X deadA deadT
+    module C = CC.CmpAt P s as a t a′ t′ l₀ a₀ l₁ a₁ frm bl e m st fs mf o pre r x Rn oq co oe g X deadA deadT
     σ = vstate frm bl (vop s as (a ∷ []) ⨾ vnz t a′ ⨾ brt t′ l₀ a₀ l₁ a₁) e m st
 
     fn = FunP.fn P
 
     -- the placement: two straight steps, then the jump
     a₁′ : AtS fn st C.σ₁
-    a₁′ = subst (AtS fn st) C.s₁ (stayS fn σ (Live.place L) tt)
+    a₁′ = subst (AtS fn st) C.s₁ (stayS fn σ pl tt)
     a₂′ : AtS fn st C.σ₂
     a₂′ = subst (λ z → AtS fn z C.σ₂) (proj₂ a₁′) (subst (AtS fn (VState.stack C.σ₁)) C.s₂ (stayS fn C.σ₁ (proj₁ a₁′) tt))
     a₃′ : AtS fn st (stepS VP C.σ₂)
@@ -123,7 +155,7 @@ module AssembleCmpJ (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun �
       FQ′ : Frames (FunP.B P) (keepsA P) (VState.stack (stepS VP C.σ₂)) fs′
       FQ′ = subst (λ st₀ → Frames (FunP.B P) (keepsA P) st₀ fs′) (sym (proj₂ sf)) FQ
       R : Rel (stepS VP C.σ₂) fs′
-      R = lift {σ} {stepS VP C.σ₂} {fs} {fs′} L E FQ′ (proj₁ sf) a₃′
+      R = lift {vstate frm bl c₀ e₀ m₀ st} {stepS VP C.σ₂} {fs} {fs′} L E FQ′ (proj₁ sf) a₃′
       R₂ : Rel (stepS VP (stepS VP C.σ₁)) fs′
       R₂ = subst (λ σ′ → Rel (stepS VP σ′) fs′) (sym C.s₂) R
       R₃ : Rel (stepS VP (stepS VP (stepS VP C.σ))) fs′
@@ -139,3 +171,9 @@ module AssembleCmpJ (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun �
            → Σ ℕ λ M → Σ FlatState λ fs′ → Σ (FlatSteps image M fs fs′) λ ch
              → Rel (stepS VP (stepS VP (stepS VP (vstate frm bl (vop s as (a ∷ []) ⨾ vnz t a′ ⨾ brt t′ l₀ a₀ l₁ a₁) e m st)))) fs′ × 1 ≤ chain-ctrls ch
     result flU A₀ A₁ bp = Res.M flU A₀ A₁ bp , Res.fs′ flU A₀ A₁ bp , Res.ch flU A₀ A₁ bp , Res.R₄ flU A₀ A₁ bp , Res.cc flU A₀ A₁ bp
+
+    out : CmpOut P (vstate frm bl (vop s as (a ∷ []) ⨾ vnz t a′ ⨾ brt t′ l₀ a₀ l₁ a₁) e m st) frm bl st fs t a′ t′ l₀ a₀ l₁ a₁ C.mL
+    out = record
+      { e₁ = C.e₁ ; e₂ = C.e₂ ; m₁ = C.m₁ ; m₂ = C.m₂ ; ρ = LocState.regs (Mem.loc C.M₂) ; D₂ = C.D₂ ; s₁ = s₁L ; s₂ = s₁₂
+      ; m₂q = cong Mem.loc C.m₂q
+      ; quiet = RegEx.r-hlt X , cong₂ _,_ (RegEx.r-lft X) (RegEx.r-flt X) , RegEx.r-log X ; dfn = C.dfn ; jd₀ = C.jd₀ ; jd₁ = C.jd₁ ; jumpM = jumpM ; result = result }

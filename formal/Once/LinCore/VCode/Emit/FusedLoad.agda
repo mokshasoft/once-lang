@@ -218,6 +218,29 @@ module JointFuse (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ 
       k-hns  : HeapNS (Mem.loc m₁)
       k-defd : codeD (unionN (h ∷ []) D) c₁ ≡ true
 
+  -- ★ the operands past a known definition: `h` the known operand, the rest at their locations
+  module KnownRd (i₀ : VIns ℕ) (h : ℕ) (c₁ : VCode ℕ) (frm : ℕ) (bl : List (VBlock ℕ)) (e : Env) (m : Mem) (st : List Susp) (fs : FlatState)
+                 (Rn : Run (vstate frm bl (i₀ ⨾ c₁) e m st) fs) (K : Known i₀ h c₁ e m fs (Run.D Rn))
+                 (as : List ℕ) (uz : ∀ n → memN n as ≡ true → memN n (proj₁ (walk c₁)) ≡ true) where
+    open Known K
+    e₁ = set e h w
+    in-c₁ : ∀ n → memN n (proj₁ (walk c₁)) ≡ true → n ≢ h → memN n (proj₁ (walk (i₀ ⨾ c₁))) ≡ true
+    in-c₁ n mn ne = def-live i₀ c₁ h k-def n mn ne
+    -- a name live after the definition, not `h`: its word at its location
+    rd-c₁ : ∀ n → memN n (proj₁ (walk c₁)) ≡ true → n ≢ h → ∀ w′ → e₁ n ≡ just w′ → rdC fs (col n) ≡ just w′
+    rd-c₁ n mn ne w′ en = Run.names Rn n (in-c₁ n mn ne) w′ (trans (sym (set-other e h w n ne)) en)
+    oneBy : ∀ a wa → e₁ a ≡ just wa → memN a as ≡ true → Dec (a ≡ h) → OpRd (atH h o a) fs a wa
+    oneBy a wa ea ma (yes refl) = subst (λ b → OpRd (if b then just o else nothing) fs a wa) (sym (refl-ᵇ a))
+                                    (subst (OpRd (just o) fs a) (just-injective (trans (sym (set-same e a w)) ea)) k-rd)
+    oneBy a wa ea ma (no ne)    = subst (λ b → OpRd (if b then just o else nothing) fs a wa) (sym (≢⇒≡ᵇ (λ q → ne (sym q))))
+                                    (rd-c₁ a (uz a ma) ne wa ea)
+    rdm : ∀ bs {ws′} → gets e₁ bs ≡ just ws′ → (∀ a → memN a bs ≡ true → memN a as ≡ true) → RdM (atH h o) fs bs ws′
+    rdm []       refl sub = tt
+    rdm (a ∷ bs) {ws′} g′ sub =
+      let (wa , ws″ , ea , eg , ew) = gets-cons e₁ a bs g′ in
+      subst (RdM (atH h o) fs (a ∷ bs)) (sym ew)
+            (oneBy a wa ea (sub a (hd-mem a bs)) (a Data.Nat.≟ h) , rdm bs eg (λ y my → sub y (tl-mem y a bs my)))
+
   -- ★★ THE FOLDED PAIR: the definition and the SigOp, against one flat run of the SigOp's code
   module KnownAt (i₀ : VIns ℕ) (h : ℕ) (s : Sig) (as : List ℕ) (r : ℕ) (c′ : VCode ℕ) (c₀ : AbstractTrace) (ars : List ROpnd)
                  (frm : ℕ) (bl : List (VBlock ℕ)) (e : Env) (m : Mem) (st : List Susp) (fs : FlatState) {ws : List (StoredValue FS)}
@@ -232,7 +255,7 @@ module JointFuse (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ 
     open Known K
     i₁ = vop s as (r ∷ [])
     c₁ = i₁ ⨾ c′
-    e₁ = set e h w
+    open KnownRd i₀ h c₁ frm bl e m st fs Rn K as (λ a ma → mem-unionˡ a as _ ma)
     v  = rAns s ws
     m₂ = proj₂ (opRun s ws 1 m₁)
     t  = c₀ ++ tailR s ars r
@@ -244,8 +267,6 @@ module JointFuse (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ 
                 (cong (λ z → vstate frm bl c′ (proj₁ z) (proj₂ z) st) (st-reg s as r e₁ m₁ g X))
     -- ★ the names: live after the pair, live before it (not `h`: dead), apart from `r`
     out = proj₁ (walk c′)
-    in-c₁ : ∀ n → memN n (proj₁ (walk c₁)) ≡ true → n ≢ h → memN n (proj₁ (walk (i₀ ⨾ c₁))) ≡ true
-    in-c₁ n mn ne = def-live i₀ c₁ h k-def n mn ne
     not-h : ∀ n → memN n out ≡ true → n ≢ h
     not-h n mn q = true≢false (trans (sym (subst (λ z → memN z out ≡ true) q mn)) dead)
     Lin₁ = minusN out (r ∷ [])
@@ -258,18 +279,6 @@ module JointFuse (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ 
     live n mn nr = mem-minus n out (r ∷ []) mn (not-one nr)
     ap₁ = def-sep i₀ c₁ h k-def k-copy (Run.apartC Rn)
     ap₂ = def-sep i₁ c′ r refl refl (proj₂ ap₁)
-    -- ★ the operands: `h` the known operand, the rest at their locations
-    oneBy : ∀ a wa → e₁ a ≡ just wa → memN a as ≡ true → Dec (a ≡ h) → OpRd (atH h o a) fs a wa
-    oneBy a wa ea ma (yes refl) = subst (λ b → OpRd (if b then just o else nothing) fs a wa) (sym (refl-ᵇ a))
-                                    (subst (OpRd (just o) fs a) (just-injective (trans (sym (set-same e a w)) ea)) k-rd)
-    oneBy a wa ea ma (no ne)    = subst (λ b → OpRd (if b then just o else nothing) fs a wa) (sym (≢⇒≡ᵇ (λ q → ne (sym q))))
-                                    (Run.names Rn a (in-c₁ a (mem-unionˡ a as _ ma) ne) wa (trans (sym (set-other e h w a ne)) ea))
-    rdm : ∀ bs {ws′} → gets e₁ bs ≡ just ws′ → (∀ a → memN a bs ≡ true → memN a as ≡ true) → RdM (atH h o) fs bs ws′
-    rdm []       refl sub = tt
-    rdm (a ∷ bs) {ws′} g′ sub =
-      let (wa , ws″ , ea , eg , ew) = gets-cons e₁ a bs g′ in
-      subst (RdM (atH h o) fs (a ∷ bs)) (sym ew)
-            (oneBy a wa ea (sub a (hd-mem a bs)) (a Data.Nat.≟ h) , rdm bs eg (λ y my → sub y (tl-mem y a bs my)))
     PO = rsig-run (atH h o) s as r c₀ ars e₁ m₁ fs {ws} {Lin₁} {out} oe (rdm as g (λ a ma → ma)) X rs rk k-rel (Run.runs Rn)
                   (fits fs (Run.slots Rn)) nm₁ live (proj₁ ap₂)
     -- ★ the flat run: the folded code at the pc, the rest after it

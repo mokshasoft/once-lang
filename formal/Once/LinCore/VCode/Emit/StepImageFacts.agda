@@ -50,13 +50,14 @@ import Data.Nat
 import Data.Nat.Properties
 
 import Once.LinCore.VCode.Emit.Step
+import Once.LinCore.VCode.Emit.Segment
 
 module Once.LinCore.VCode.Emit.StepImageFacts (fmt : TargetNum) (ans : FFIAnswers) (bw : Base → ℕ) where
 
 open Once.LinCore.VCode.Emit.Placed fmt using (Suffix; here; there; BlockIn; bhere; bthere; Pos)
 
 open import Once.LinCore.VCode.Syntax fmt using (module VFun; VFun; VIns; VCode; VBlock; module VBlock; module Step; module Machine; _⨾_; jmp; brt; ret; leave;
-                                          vmov; vld; vaddr; valloc; vfree; vfreec; vlit; vtag; vcode; vnz; vst; vop; vcall; vcallc)
+                                          vmov; vld; vaddr; valloc; vfree; vfreec; vlit; vtag; vcode; vnz; vz; vst; vop; vcall; vcallc)
 open import Once.LinCore.VCode.Layers fmt ans bw using (vctrl; vctrls; ctrlC; Obs; locOf)
 open import Once.LinCore.VCode.Emit.Lit fmt using (module Rel)
 open import Once.LinCore.VCode.Emit.StepSimulation fmt ans bw using (StepSim; one; Seg; module Seg)
@@ -73,21 +74,16 @@ module Steps {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInst
              (k : ℕ) (ro : RegOps) (free : EntryId → Bool) (image : AbstractTrace)
              -- (D656) the instantiation: what the emission inlines and where it reads, the arch computes and reads
              (I : Once.LinCore.VCode.Emit.RegisterResidue.Inst fmt {FS} ro) where
-  open Once.LinCore.VCode.Emit.Step.Steps fmt ans bw {FS} ldConst fr VP k ro free image I
+  open Once.LinCore.VCode.Emit.Step.Steps fmt ans bw {FS} ldConst fr VP k ro free image I using (FzD; stepLive; btl; clamp-<; ltb; obsRel; stepSim; stepStop; t-true)
+  open Once.LinCore.VCode.Emit.Segment.Segments fmt ans bw {FS} ldConst fr VP k ro image I using (HypI; Hyp; ArmSeg)
   open FlatMachine {FS} using (FlatState; module FlatState)
   open FlatStepsAPI {FS} using (FlatSteps; [])
   open FlatEventTrace {FS} using (chain-ctrls)
   open Step {FS} {ℕ} Data.Nat._≟_ ldConst using (Mem; module Mem; Env; gets; kind)
   open Machine {FS} {ℕ} Data.Nat._≟_ ldConst fr using (VState; vstate; module VState; stepS; stepsS; blockAt; Susp; module Susp)
   open Calls {FS} ldConst fr VP k ro image using (FunP; module FunP; module Top; chain-inv)
-  open Stopped {FS} ldConst using (Stop; module Stop)
   open Rel {FS} ldConst using (module MemRel)
-  open Assemble {FS} ldConst fr VP k ro image
-  open AssembleSt {FS} ldConst fr VP k ro image using (step-vst)
-  open AssembleOp {FS} ldConst fr VP k ro image using (step-vop; step-vopR; step-fused; regX; module CVS; module CFz; module CL; module CRX)
-  open AssembleJmp {FS} ldConst fr VP k ro image using (step-jmp; module CJm)
-  open AssembleBrt {FS} ldConst fr VP k ro image using (step-brt; step-leave; module CB)
-  open AssembleRet {FS} ldConst fr VP k ro image using (step-ret)
+  open Assemble {FS} ldConst fr VP k ro image using (LitC; Live; module Live; Rel; lcEx; module CJ)
   open AssembleCall {FS} ldConst fr VP k ro image using (step-vcall; step-vcallc; Cross; module CC)
   open Once.LinCore.VCode.Emit.Placed.Sizes fmt ldConst k ro using (buf-suffix; buf-head; entry-buf; block-buf; buf-pos; code-buf; ins-buf)
   open Once.LinCore.VCode.Compile.Emit.Emit fmt ldConst k ro using (sizeC; bufI)
@@ -344,6 +340,7 @@ module Steps {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInst
     hypOf {vstate frm bl (vtag d t ⨾ c) e m st} L h = h
     hypOf {vstate frm bl (vcode d ℓ ⨾ c) e m st} L h = h
     hypOf {vstate frm bl (vnz d s ⨾ c) e m st} L h = h
+    hypOf {vstate frm bl (vz d s ⨾ c) e m st} L h = h
     hypOf {vstate frm bl (vst p j s ⨾ c) e m st} L h = h
     hypOf {vstate frm bl (vop s as rs ⨾ c) e m st} L h = h
     hypOf {vstate frm bl (vcallc x w as rs ⨾ c) e m st} L h = h

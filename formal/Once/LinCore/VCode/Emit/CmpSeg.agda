@@ -13,6 +13,8 @@
 -- `CmpShape.cmp-reg`, and the words' decoding the step's hypothesis gives at that shape), and the
 -- names `a`, `t` dead in both arms (`UsedOnce.dead-seq`, `dead-brt`: each used once). With them,
 -- `AssembleCmp.StepCmp`. Step adds the arms and the segment's record (`Layers`' counts).
+-- What only the program gives (the decision, the shape, the deadness) is `CmpFacts`, over the operands' places
+-- `mf`: shared with the literal folded into the comparison (`VCode.Emit.CmpSegLit`).
 ------------------------------------------------------------------------
 
 open import Data.Nat using (ℕ; _≤_; _≡ᵇ_)
@@ -79,7 +81,7 @@ ite-inv false X ()
 module CmpSegJ (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → ℕ) (VP : List (VFun ℕ)) (k : ℕ) (ro : RegOps) (image : AbstractTrace) where
   open Assemble ldConst fr VP k ro image using (Live; module Live; module CE; module CJ; module CFu)
   open AssembleOp ldConst fr VP k ro image using (regXby; module CRX)
-  open AssembleCmpJ ldConst fr VP k ro image using (module StepCmp)
+  open AssembleCmpJ ldConst fr VP k ro image using (module StepCmp; module CC; CmpOut)
   open Calls ldConst fr VP k ro image using (FunP; module FunP)
   open Step {FS} {ℕ} Data.Nat._≟_ ldConst using (Mem; Env; gets)
   open Machine {FS} {ℕ} Data.Nat._≟_ ldConst fr using (VState; vstate)
@@ -104,25 +106,21 @@ module CmpSegJ (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ �
   cmpK-inv P (just o) (just (pre , ro-at r j ∷ xs)) ()
   cmpK-inv P (just o) (just (pre , ro-lit n ∷ xs)) ()
 
-  -- ★ the segment's facts at a related state
-  module CmpSeg {s as a t a′ t′ l₀ a₀ l₁ a₁ frm bl e m st fs}
-                (L : Live (vstate frm bl (vop s as (a ∷ []) ⨾ vnz t a′ ⨾ brt t′ l₀ a₀ l₁ a₁) e m st) fs)
-                (cq : CFu.cmpD (Live.P L) (CE.noMem (Live.P L)) s as a t a′ t′ ≡ true)
-                (RI : RShape s ≡ true → ∀ {ws} → gets e as ≡ just ws → CRX.RegIn (Live.P L) s ws) where
-    P   = Live.P L
-    Rn  = Live.run L
+  -- ★ the segment's facts of the program: the operands found by `mf`
+  module CmpFacts (P : FunP) {s : Sig} {as : List ℕ} {a t a′ t′ l₀ : ℕ} {a₀ : List ℕ} {l₁ : ℕ} {a₁ : List ℕ}
+                  (mf : ℕ → CE.Mem′ P) (cq : CFu.cmpD P mf s as a t a′ t′ ≡ true)
+                  (pos : Once.LinCore.VCode.Emit.Placed.Pos fmt (FunP.fn P) (vop s as (a ∷ []) ⨾ vnz t a′ ⨾ brt t′ l₀ a₀ l₁ a₁)) where
     fn  = FunP.fn P
     bls = VFun.blocks fn
-    pos = proj₂ (Live.place L)
     si  = Sig.info s
 
     cnd = (a ≡ᵇ a′) ∧ (t ≡ᵇ t′) ∧ CE.once P a ∧ CE.once P t
-    K   = cmpK-inv P (if cnd then CE.cmpOfE P (SigOpInfo.sem si) else nothing) (CE.opRegs P (CE.noMem P) (CE.spillRegs P) as) cq
+    K   = cmpK-inv P (if cnd then CE.cmpOfE P (SigOpInfo.sem si) else nothing) (CE.opRegs P mf (CE.spillRegs P) as) cq
     o   = proj₁ K
     pre = proj₁ (proj₂ K)
     r   = proj₁ (proj₂ (proj₂ K))
     x   = proj₁ (proj₂ (proj₂ (proj₂ K)))
-    oe : CE.opRegs P (CE.noMem P) (CE.spillRegs P) as ≡ just (pre , ro-reg r ∷ x ∷ [])
+    oe : CE.opRegs P mf (CE.spillRegs P) as ≡ just (pre , ro-reg r ∷ x ∷ [])
     oe = proj₂ (proj₂ (proj₂ (proj₂ (proj₂ K))))
     IT  = ite-inv cnd (CE.cmpOfE P (SigOpInfo.sem si)) (proj₁ (proj₂ (proj₂ (proj₂ (proj₂ K)))))
     oq : cnd ≡ true
@@ -130,21 +128,14 @@ module CmpSegJ (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ �
     co : CE.cmpOfE P (SigOpInfo.sem si) ≡ just o
     co = proj₂ IT
 
-    -- the residue: the register shape, the words decoding there
+    -- the register shape
     shp : RShape s ≡ true
     shp = CI.cmp-reg P (SigOpInfo.name si) (SigOpInfo.sem si) (SigOpInfo.baseA si) (SigOpInfo.conB si) o
             (CI.cmp-inv P (SigOpInfo.sem si) o co)
-    G   = gets-total {ldConst = ldConst} e as (λ n mn → CJ.Run.dfn {P} Rn n
-            (subN-mem n as (CJ.Run.D {P} Rn) (∧-l {subN as (CJ.Run.D {P} Rn)} (CJ.Run.defd {P} Rn)) mn))
-    ws  = proj₁ G
-    g : gets e as ≡ just ws
-    g   = proj₂ G
     la : length as ≤ FunP.B P
     la = Data.Nat.Properties.≤-trans (Data.Nat.Properties.m≤m+n (length as) 1)
            (Data.Nat.Properties.≤-trans (Data.Nat.Properties.m≤m⊔n (bufI (vop s as (a ∷ []))) (proj₂ (sizeC (vnz t a′ ⨾ brt t′ l₀ a₀ l₁ a₁))))
              (Data.Nat.Properties.≤-trans (Once.LinCore.VCode.Emit.Placed.Sizes.code-buf fmt ldConst k ro fn pos) (FunP.fnbuf P)))
-    X : RegAns.RegEx ldConst s ws m
-    X = regXby L s as ws e m shp g (RI shp g) (CJ.vm-runs P Rn) refl la
 
     -- a and t used once: dead in both arms
     aa′ : a ≡ a′
@@ -180,5 +171,24 @@ module CmpSegJ (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ �
     deadT true  = trN t l₀ a₀ (proj₁ DT)
     deadT false = trN t l₁ a₁ (proj₂ DT)
 
+  -- ★ the segment's facts at a related state
+  module CmpSeg {s as a t a′ t′ l₀ a₀ l₁ a₁ frm bl e m st fs}
+                (L : Live (vstate frm bl (vop s as (a ∷ []) ⨾ vnz t a′ ⨾ brt t′ l₀ a₀ l₁ a₁) e m st) fs)
+                (cq : CFu.cmpD (Live.P L) (CE.noMem (Live.P L)) s as a t a′ t′ ≡ true)
+                (RI : RShape s ≡ true → ∀ {ws} → gets e as ≡ just ws → CRX.RegIn (Live.P L) s ws) where
+    P   = Live.P L
+    Rn  = Live.run L
+    open CmpFacts P {s} {as} {a} {t} {a′} {t′} {l₀} {a₀} {l₁} {a₁} (CE.noMem P) cq (proj₂ (Live.place L))
+
+    -- the residue: the words decode at the register shape
+    G   = gets-total {ldConst = ldConst} e as (λ n mn → CJ.Run.dfn {P} Rn n
+            (subN-mem n as (CJ.Run.D {P} Rn) (∧-l {subN as (CJ.Run.D {P} Rn)} (CJ.Run.defd {P} Rn)) mn))
+    ws  = proj₁ G
+    g : gets e as ≡ just ws
+    g   = proj₂ G
+    X : RegAns.RegEx ldConst s ws m
+    X = regXby L s as ws e m shp g (RI shp g) (CJ.vm-runs P Rn) refl la
+
     -- ★ the segment at the relation
-    module SC = StepCmp L o pre r x oq co oe g X deadA deadT
+    out : CmpOut P (vstate frm bl (vop s as (a ∷ []) ⨾ vnz t a′ ⨾ brt t′ l₀ a₀ l₁ a₁) e m st) frm bl st fs t a′ t′ l₀ a₀ l₁ a₁ (CJ.Run.lab {P} Rn)
+    out = StepCmp.out L (Live.place L) (CE.noMem P) o pre r x (CC.ofRun P Rn oq co oe g) oq co oe g X deadA deadT
