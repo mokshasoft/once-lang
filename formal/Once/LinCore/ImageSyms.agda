@@ -230,7 +230,7 @@ module DL {FS : FrameSemantics} where
   ilab-sv instr-call-closure = refl
   ilab-sv (instr-sigop _) = refl
   ilab-sv instr-save-closure-reg = refl
-  ilab-sv (instr-alloc-heap ar _) = refl
+  ilab-sv (instr-alloc-heap _ _) = refl
   ilab-sv (instr-reg-op _) = refl
   ilab-sv (instr-ctrl (c-branch-reg _ _ _)) = refl
   ilab-sv (instr-free-chain _) = refl
@@ -680,7 +680,7 @@ module Inv {FS : FrameSemantics} (bs : List ArithBlock) (b : ℕ) (t : AbstractT
       refs-ok instr-call-closure r jin m = []
       refs-ok (instr-sigop si) r jin m = sig-G si r m ∷ []
       refs-ok instr-save-closure-reg r jin m = []
-      refs-ok (instr-alloc-heap ar _) r jin m = []
+      refs-ok (instr-alloc-heap _ _) r jin m = []
       refs-ok (instr-reg-op _) r jin m = []
       refs-ok (instr-ctrl (c-branch-reg _ _ n)) r jin m = lab-G (jin n refl) ∷ []
       refs-ok (instr-free-chain _) r jin m = []
@@ -814,7 +814,7 @@ module Inv {FS : FrameSemantics} (bs : List ArithBlock) (b : ℕ) (t : AbstractT
             from-dl ym = pick (dl-in image ym)
               where
                 pick : ∀ {y} → (Σ LabelId λ l → y ≡ once l × l ∈ Labs image) ⊎ (Σ EntryId λ e → y ≡ callee e × e ∈ Ents image) → Gˣ (labelSym y)
-                pick (inj₁ (l , refl , ml)) = lab-Gˣ (XX.kept-in 0 image (XX.lab-mem image ml) (λ k ()) (λ k ()) (λ k ()))
+                pick (inj₁ (l , refl , ml)) = lab-Gˣ (XX.kept-in 0 image (XX.lab-mem image ml) (λ r k ()) (λ k ()) (λ k ()))
                 pick (inj₂ (e , refl , me)) = inj₁ (inDˣ (ent-dl imageˣ (subst (e ∈_) (sym (XX.ents-exp 0 image)) me)))
             by : (s ∈ adefs P′) ⊎ (s ∈ block-syms bs) → Gˣ s
             by (inj₂ b) = inj₁ (there (there (∈-++⁺ʳ (adefs P″) b)))
@@ -830,13 +830,12 @@ module Inv {FS : FrameSemantics} (bs : List ArithBlock) (b : ℕ) (t : AbstractT
         AllR : AbstractInstr → Set
         AllR i = All Gˣ (instr-refs i)
 
-        alloc-refs : ∀ n k → fetch image n ≡ just (instr-alloc-heap ar k) → All AllR (Once.CCC.Codegen.AllocExpand.alloc-code C (n + 0) k)
-        alloc-refs n k f =
-            [] ∷ (rec-G ∷ []) ∷ (rec-G ∷ []) ∷ [] ∷ (bump ∷ []) ∷ [] ∷ (rec-G ∷ []) ∷ [] ∷ (rec-G ∷ []) ∷ (rec-G ∷ []) ∷ []
-          ∷ (rec-G ∷ []) ∷ (done ∷ []) ∷ [] ∷ (rec-G ∷ []) ∷ [] ∷ [] ∷ [] ∷ []
+        alloc-refs : ∀ n r k → fetch image n ≡ just (instr-alloc-heap r k) → All AllR (Once.CCC.Codegen.AllocExpand.alloc-code C (n + 0) r k)
+        alloc-refs n r k f =
+            (rec-G ∷ []) ∷ (bump ∷ []) ∷ [] ∷ (rec-G ∷ []) ∷ [] ∷ [] ∷ (done ∷ []) ∷ [] ∷ [] ∷ [] ∷ []
           where
-            bump = lab-Gˣ (XX.alloc-in 0 image n k f (there (there (there (there (there (there (there (there (there (there (there (there (there (here refl)))))))))))))))
-            done = lab-Gˣ (XX.alloc-in 0 image n k f (there (there (there (there (there (there (there (there (there (there (there (there (there (there (there (there (there (here refl)))))))))))))))))))
+            bump = lab-Gˣ (XX.alloc-in 0 image n r k f (there (there (there (there (there (there (there (here refl)))))))))
+            done = lab-Gˣ (XX.alloc-in 0 image n r k f (there (there (there (there (there (there (there (there (there (here refl)))))))))))
 
         free-refs : ∀ k → All AllR (Once.CCC.Codegen.AllocExpand.free-code C k)
         free-refs k = (rec-G ∷ []) ∷ (rec-G ∷ []) ∷ [] ∷ [] ∷ (rec-G ∷ []) ∷ (rec-G ∷ []) ∷ []
@@ -858,7 +857,7 @@ module Inv {FS : FrameSemantics} (bs : List ArithBlock) (b : ℕ) (t : AbstractT
           where
             by : XX.InExp 0 image i → AllR i
             by (XX.in-kept q _ _ _) = Data.List.Relation.Unary.All.map toˣ (refs-ok i (ref-of q) (Data.List.Relation.Unary.All.lookup (jmp-pt image jumps-in) q) q)
-            by (XX.in-alloc n k f q) = Data.List.Relation.Unary.All.lookup (alloc-refs n k f) q
+            by (XX.in-alloc n r k f q) = Data.List.Relation.Unary.All.lookup (alloc-refs n r k f) q
             by (XX.in-free k q) = Data.List.Relation.Unary.All.lookup (free-refs k) q
             by (XX.in-chain k q) = Data.List.Relation.Unary.All.lookup (chain-refs k) q
             by (XX.in-setup q) = Data.List.Relation.Unary.All.lookup setup-refs q
@@ -998,7 +997,7 @@ module Inv {FS : FrameSemantics} (bs : List ArithBlock) (b : ℕ) (t : AbstractT
 
         -- a label of the outlined image's, kept
         labᵒ-Gᶜ : ∀ {l} → l ∈ Labs imageᵒ → Gᶜ (labelSym (once l))
-        labᵒ-Gᶜ ml = lab-Gᶜ (XX.kept-in 0 imageᵒ (XX.lab-mem imageᵒ ml) (λ k ()) (λ k ()) (λ k ()))
+        labᵒ-Gᶜ ml = lab-Gᶜ (XX.kept-in 0 imageᵒ (XX.lab-mem imageᵒ ml) (λ r k ()) (λ k ()) (λ k ()))
 
         -- an entry of the outlined image's
         entᵒ-Gᶜ : ∀ {e} → e ∈ Ents imageᵒ → Gᶜ (labelSym (callee e))
@@ -1034,13 +1033,12 @@ module Inv {FS : FrameSemantics} (bs : List ArithBlock) (b : ℕ) (t : AbstractT
         AllR : AbstractInstr → Set
         AllR i = All Gᶜ (instr-refs i)
 
-        alloc-refs : ∀ n k → fetch imageᵒ n ≡ just (instr-alloc-heap ar k) → All AllR (Once.CCC.Codegen.AllocExpand.alloc-code C (n + 0) k)
-        alloc-refs n k f =
-            [] ∷ (rec-G ∷ []) ∷ (rec-G ∷ []) ∷ [] ∷ (bump ∷ []) ∷ [] ∷ (rec-G ∷ []) ∷ [] ∷ (rec-G ∷ []) ∷ (rec-G ∷ []) ∷ []
-          ∷ (rec-G ∷ []) ∷ (done ∷ []) ∷ [] ∷ (rec-G ∷ []) ∷ [] ∷ [] ∷ [] ∷ []
+        alloc-refs : ∀ n r k → fetch imageᵒ n ≡ just (instr-alloc-heap r k) → All AllR (Once.CCC.Codegen.AllocExpand.alloc-code C (n + 0) r k)
+        alloc-refs n r k f =
+            (rec-G ∷ []) ∷ (bump ∷ []) ∷ [] ∷ (rec-G ∷ []) ∷ [] ∷ [] ∷ (done ∷ []) ∷ [] ∷ [] ∷ [] ∷ []
           where
-            bump = lab-Gᶜ (XX.alloc-in 0 imageᵒ n k f (there (there (there (there (there (there (there (there (there (there (there (there (there (here refl)))))))))))))))
-            done = lab-Gᶜ (XX.alloc-in 0 imageᵒ n k f (there (there (there (there (there (there (there (there (there (there (there (there (there (there (there (there (there (here refl)))))))))))))))))))
+            bump = lab-Gᶜ (XX.alloc-in 0 imageᵒ n r k f (there (there (there (there (there (there (there (here refl)))))))))
+            done = lab-Gᶜ (XX.alloc-in 0 imageᵒ n r k f (there (there (there (there (there (there (there (there (there (here refl)))))))))))
 
         free-refs : ∀ k → All AllR (Once.CCC.Codegen.AllocExpand.free-code C k)
         free-refs k = (rec-G ∷ []) ∷ (rec-G ∷ []) ∷ [] ∷ [] ∷ (rec-G ∷ []) ∷ (rec-G ∷ []) ∷ []
@@ -1069,13 +1067,13 @@ module Inv {FS : FrameSemantics} (bs : List ArithBlock) (b : ℕ) (t : AbstractT
             rf (k′ ∷ ks) (there q)   = there (there (rf ks q))
 
         -- what a kept instruction of the outlined image references
-        kept-refs : ∀ i → i ∈ imageᵒ → (∀ k → i ≡ instr-alloc-heap k → ⊥) → (∀ k → i ≡ instr-free-heap k → ⊥) → AllR i
+        kept-refs : ∀ i → i ∈ imageᵒ → (∀ r k → i ≡ instr-alloc-heap r k → ⊥) → (∀ k → i ≡ instr-free-heap k → ⊥) → AllR i
         kept-refs i (here refl) _ _ = inj₂ (there (here refl)) ∷ rec-G ∷ []
         kept-refs i (there q) nA nF = by (∈-++⁻ (skip ksᵒ) q)
           where
-            rou-refs : ∀ {j} → RouI ksᵒ j → (∀ k → j ≡ instr-alloc-heap k → ⊥) → (∀ k → j ≡ instr-free-heap k → ⊥) → AllR j
+            rou-refs : ∀ {j} → RouI ksᵒ j → (∀ r k → j ≡ instr-alloc-heap r k → ⊥) → (∀ k → j ≡ instr-free-heap k → ⊥) → AllR j
             rou-refs (ri-ae k _) _ _ = []
-            rou-refs (ri-a k _) nA′ _ = ⊥-elim (nA′ k refl)
+            rou-refs (ri-a k _) nA′ _ = ⊥-elim (nA′ Output k refl)
             rou-refs ri-r _ _ = []
             rou-refs (ri-fe k _) _ _ = []
             rou-refs (ri-f k _) _ nF′ = ⊥-elim (nF′ k refl)
@@ -1094,20 +1092,20 @@ module Inv {FS : FrameSemantics} (bs : List ArithBlock) (b : ℕ) (t : AbstractT
                     in-skip (inj₂ (there ()))
             by (inj₂ r) = let (x , mx , e) = ∈-map⁻ site-call r in subst AllR (sym e) (site (heapOpView x) mx)
               where
-                sz-of : ∀ {x k} → x ∈ t → (x ≡ instr-alloc-heap k) ⊎ (x ≡ instr-free-heap k) → k ∈ ksᵒ
+                sz-of : ∀ {x k} → x ∈ t → (Σ AbstractReg λ r → x ≡ instr-alloc-heap r k) ⊎ (x ≡ instr-free-heap k) → k ∈ ksᵒ
                 sz-of {x} {k} mx e = let (n , f) = ∈-fetchᵗ t mx in
                   Once.CCC.Codegen.AllocOutlineSizes.in-dsizes {FS} image (suc n) k (cases e f)
                   where
                     ∈-fetchᵗ : ∀ (xs : AbstractTrace) {y} → y ∈ xs → Σ ℕ λ n → fetch xs n ≡ just y
                     ∈-fetchᵗ (y ∷ xs) (here refl) = 0 , refl
                     ∈-fetchᵗ (y ∷ xs) (there m′)  = let (n , f′) = ∈-fetchᵗ xs m′ in suc n , f′
-                    cases : ∀ {n} → (x ≡ instr-alloc-heap k) ⊎ (x ≡ instr-free-heap k) → fetch t n ≡ just x
-                          → (fetch image (suc n) ≡ just (instr-alloc-heap ar k)) ⊎ (fetch image (suc n) ≡ just (instr-free-heap k))
-                    cases (inj₁ refl) f′ = inj₁ f′
+                    cases : ∀ {n} → (Σ AbstractReg λ r → x ≡ instr-alloc-heap r k) ⊎ (x ≡ instr-free-heap k) → fetch t n ≡ just x
+                          → (Σ AbstractReg λ r → fetch image (suc n) ≡ just (instr-alloc-heap r k)) ⊎ (fetch image (suc n) ≡ just (instr-free-heap k))
+                    cases (inj₁ (r , refl)) f′ = inj₁ (r , f′)
                     cases (inj₂ refl) f′ = inj₂ f′
 
                 site : ∀ {x} → HeapOpView x → x ∈ t → AllR (site-call x)
-                site (ho-alloc k) mx = entᵒ-Gᶜ (proj₁ (rents-in k (sz-of mx (inj₁ refl)))) ∷ []
+                site (ho-alloc r k) mx = entᵒ-Gᶜ (proj₁ (rents-in k (sz-of mx (inj₁ (r , refl))))) ∷ []
                 site (ho-free k) mx  = entᵒ-Gᶜ (proj₂ (rents-in k (sz-of mx (inj₂ refl)))) ∷ []
                 site {x} (ho-chain k) mx = Data.List.Relation.Unary.All.map toᶜ (refs-ok x (ref-of (there mx)) (Data.List.Relation.Unary.All.lookup (jmp-pt image jumps-in) (there mx)) (there mx))
                 site {x} (ho-none h) mx = subst AllR (sym (site-none h))
@@ -1117,7 +1115,7 @@ module Inv {FS : FrameSemantics} (bs : List ArithBlock) (b : ℕ) (t : AbstractT
           where
             by : XX.InExp 0 imageᵒ i → AllR i
             by (XX.in-kept q nA nF _) = kept-refs i q nA nF
-            by (XX.in-alloc n k f q) = Data.List.Relation.Unary.All.lookup (alloc-refs n k f) q
+            by (XX.in-alloc n r k f q) = Data.List.Relation.Unary.All.lookup (alloc-refs n r k f) q
             by (XX.in-free k q) = Data.List.Relation.Unary.All.lookup (free-refs k) q
             by (XX.in-chain k q) = Data.List.Relation.Unary.All.lookup (chain-refs k) q
             by (XX.in-setup q) = Data.List.Relation.Unary.All.lookup setup-refs q

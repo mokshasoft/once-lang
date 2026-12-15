@@ -30,7 +30,7 @@ open import Once.LinCore.Core.FlatTypes using (Base; Lit)
 
 module Once.LinCore.VCode.Trace.StraightCopy (fmt : TargetNum) (bw : Base → ℕ) where
 
-open import Once.LinCore.VCode.Syntax fmt using (VFun; module Machine; module Step; _⨾_; vmov; vld; vaddr; valloc; vfree; vlit; vtag; vcode; vnz; vst; vop; vcall; vcallc; vfreec)
+open import Once.LinCore.VCode.Syntax fmt using (VFun; module Machine; module Step; _⨾_; vmov; vld; vaddr; valloc; vfree; vlit; vtag; vcode; vnz; vz; vst; vop; vcall; vcallc; vfreec)
 open import Once.LinCore.VCode.Compile.Lower fmt bw using (Nm; ldN; stN)
 import Once.LinCore.VCode.Trace.Residue
 
@@ -108,6 +108,7 @@ module TS {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInstr) 
     pl-code (vtag _ _) c _ h = cong VState.code (step-if refl h)
     pl-code (vcode _ _) c _ h = cong VState.code (step-if refl h)
     pl-code (vnz _ _) c _ h = cong VState.code (step-if refl h)
+    pl-code (vz _ _) c _ h = cong VState.code (step-if refl h)
     pl-code (vfreec _ _ _) c _ h = cong VState.code (step-if refl h)
 
     t≢f : true ≡ false → ⊥
