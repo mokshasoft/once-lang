@@ -152,7 +152,7 @@ emittable-image (instr-store _ _) e = e
 emittable-image instr-call-closure e = e
 emittable-image instr-save-closure-reg e = e
 emittable-image (instr-sigop _) e = e
-emittable-image (instr-alloc-heap _) e = e
+emittable-image (instr-alloc-heap ar _) e = e
 emittable-image (instr-reg-op _) e = e
 emittable-image (instr-ctrl (c-label _)) e = e
 emittable-image (instr-ctrl (c-jmp _)) e = e
@@ -186,7 +186,7 @@ frame-free-emittable (instr-ctrl (c-branch-tag-zero _))  _ = tt
 frame-free-emittable instr-call-closure        _ = tt
 frame-free-emittable (instr-sigop _)           _ = tt
 frame-free-emittable instr-save-closure-reg    _ = tt
-frame-free-emittable (instr-alloc-heap _)      _ = tt
+frame-free-emittable (instr-alloc-heap ar _)      _ = tt
 frame-free-emittable (instr-reg-op _)          _ = tt
 frame-free-emittable (instr-ctrl (c-branch-reg _ _ _)) _ = tt
 frame-free-emittable (instr-free-chain _)      _ = tt
@@ -260,7 +260,7 @@ module _ {FS : FrameSemantics} where
   exec-abstract-preserves-next-slot instr-call-closure       s alloc _ = refl
   exec-abstract-preserves-next-slot (instr-sigop _)          s alloc _ = refl
   exec-abstract-preserves-next-slot instr-save-closure-reg   s alloc _ = refl
-  exec-abstract-preserves-next-slot (instr-alloc-heap _)     s alloc _ = refl
+  exec-abstract-preserves-next-slot (instr-alloc-heap ar _)     s alloc _ = refl
   exec-abstract-preserves-next-slot (instr-reg-op _)         s alloc _ = refl
   exec-abstract-preserves-next-slot (instr-ctrl _)           s alloc _ = refl
   -- D633: the chain free marks blocks freed, nothing else of the allocator
@@ -360,7 +360,7 @@ module _ {FS : FrameSemantics} where
   exec-abstract-state-nsi instr-call-closure       s alloc k _ = refl
   exec-abstract-state-nsi (instr-sigop _)          s alloc k _ = refl
   exec-abstract-state-nsi instr-save-closure-reg   s alloc k _ = refl
-  exec-abstract-state-nsi (instr-alloc-heap _)     s alloc k _ = refl
+  exec-abstract-state-nsi (instr-alloc-heap ar _)     s alloc k _ = refl
   exec-abstract-state-nsi (instr-reg-op _)         s alloc k _ = refl
   exec-abstract-state-nsi (instr-ctrl _)           s alloc k _ = refl
   exec-abstract-state-nsi (instr-free-chain _)     s alloc k _ =
@@ -383,7 +383,7 @@ module _ {FS : FrameSemantics} where
   exec-abstract-alloc-nsi instr-call-closure       s alloc k _ = refl
   exec-abstract-alloc-nsi (instr-sigop _)          s alloc k _ = refl
   exec-abstract-alloc-nsi instr-save-closure-reg   s alloc k _ = refl
-  exec-abstract-alloc-nsi (instr-alloc-heap _)     s alloc k _ = refl
+  exec-abstract-alloc-nsi (instr-alloc-heap ar _)     s alloc k _ = refl
   exec-abstract-alloc-nsi (instr-reg-op _)         s alloc k _ = refl
   exec-abstract-alloc-nsi (instr-ctrl _)           s alloc k _ = refl
   exec-abstract-alloc-nsi (instr-free-chain _)     s alloc k _ =

@@ -94,7 +94,7 @@ idefs (instr-room _) = refl
 idefs instr-call-closure = refl
 idefs (instr-sigop _) = refl
 idefs instr-save-closure-reg = refl
-idefs (instr-alloc-heap _) = refl
+idefs (instr-alloc-heap ar _) = refl
 idefs (instr-reg-op _) = refl
 
 -- …its labels are definitions…
@@ -117,7 +117,7 @@ idefl (instr-room _) = []
 idefl instr-call-closure = []
 idefl (instr-sigop _) = []
 idefl instr-save-closure-reg = []
-idefl (instr-alloc-heap _) = []
+idefl (instr-alloc-heap ar _) = []
 idefl (instr-reg-op _) = []
 
 -- …its counter labels are `clab-of`'s, its function entries `fdef-of`'s.
@@ -140,7 +140,7 @@ ileft (instr-room _) = refl
 ileft instr-call-closure = refl
 ileft (instr-sigop _) = refl
 ileft instr-save-closure-reg = refl
-ileft (instr-alloc-heap _) = refl
+ileft (instr-alloc-heap ar _) = refl
 ileft (instr-reg-op _) = refl
 
 iright : ∀ (i : AbstractInstr) → rights (map key (ilab i)) ≡ map once-symbol-path (fdef-of i)
@@ -162,7 +162,7 @@ iright (instr-room _) = refl
 iright instr-call-closure = refl
 iright (instr-sigop _) = refl
 iright instr-save-closure-reg = refl
-iright (instr-alloc-heap _) = refl
+iright (instr-alloc-heap ar _) = refl
 iright (instr-reg-op _) = refl
 
 adefs-labs : ∀ (t : AbstractTrace) → adefs t ≡ map labelSym (dlabs t)

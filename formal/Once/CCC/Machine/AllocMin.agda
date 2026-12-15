@@ -22,7 +22,7 @@ open import Once.CCC.Machine.SMCore using (AbstractInstr; AbstractTrace; instr-a
 -- D482: a free's size too (the call mode gives each size of the program an
 -- allocation routine, so a size only ever freed must be a cell's as well)
 AllocMinI : AbstractInstr → Set
-AllocMinI (instr-alloc-heap n) = 1 ≤ n
+AllocMinI (instr-alloc-heap ar n) = 1 ≤ n
 AllocMinI (instr-free-heap n)  = 1 ≤ n
 -- (D640: a chain free's too: it is that many frees)
 AllocMinI (instr-free-chain n) = 1 ≤ n

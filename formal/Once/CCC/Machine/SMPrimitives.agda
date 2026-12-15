@@ -387,7 +387,7 @@ module InstrPrimitives {FS : FrameSemantics} where
   -- OCP-0003: Worklist instructions
   exec-abstract-preserves-frame (instr-sigop _)       s alloc = refl
   exec-abstract-preserves-frame instr-save-closure-reg   s alloc = refl
-  exec-abstract-preserves-frame (instr-alloc-heap _)     s alloc = refl
+  exec-abstract-preserves-frame (instr-alloc-heap ar _)     s alloc = refl
 
   -- Plan 0.30: trace-level frame preservation (mutual with the per-instr
   -- and dispatch versions). Folds the per-instruction guarantee along the
@@ -423,7 +423,7 @@ module InstrPrimitives {FS : FrameSemantics} where
   exec-abstract-preserves-saved instr-call-closure s alloc = refl
   exec-abstract-preserves-saved (instr-sigop _)       s alloc = refl
   exec-abstract-preserves-saved instr-save-closure-reg   s alloc = refl
-  exec-abstract-preserves-saved (instr-alloc-heap _)     s alloc = refl
+  exec-abstract-preserves-saved (instr-alloc-heap ar _)     s alloc = refl
   exec-abstract-preserves-saved (instr-free-heap _)      s alloc = refl
   exec-abstract-preserves-saved (instr-room _)           s alloc = refl
   exec-abstract-preserves-saved (instr-free-chain _)     s alloc =

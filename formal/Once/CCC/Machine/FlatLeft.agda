@@ -143,7 +143,7 @@ module LeftPres {FS : FrameSemantics} where
   abs-left instr-call-closure s alloc = refl
   abs-left (instr-sigop si) s alloc = refl
   abs-left instr-save-closure-reg s alloc = refl
-  abs-left (instr-alloc-heap n) s alloc = refl
+  abs-left (instr-alloc-heap ar n) s alloc = refl
   abs-left (instr-reg-op op) s alloc = refl
   abs-left (instr-free-heap n) s alloc = refl
   abs-left (instr-room n) s alloc = refl
@@ -217,8 +217,9 @@ module LeftPres {FS : FrameSemantics} where
   flat-exec-instr-left instr-call-closure                     _ prog fs = do-call-sv-left prog (fclosure fs) fs
   flat-exec-instr-left instr-save-closure-reg                 _ prog fs = save-keeps (λ t → flft t ≡ flft fs) (regRd (floc fs) Input1) fs refl refl
   flat-exec-instr-left (instr-sigop si)         lf prog fs = exec-abstract-left (instr-sigop si) lf (floc fs) (falloc fs)
-  flat-exec-instr-left (instr-alloc-heap n)     lf prog fs = exec-abstract-left (instr-alloc-heap n) lf (floc fs) (falloc fs)
+  flat-exec-instr-left (instr-alloc-heap ar n)     lf prog fs = exec-abstract-left (instr-alloc-heap ar n) lf (floc fs) (falloc fs)
   flat-exec-instr-left (instr-reg-op out-nz)    lf prog fs = do-nz-left (readReg (regs (floc fs)) Output) fs
+  flat-exec-instr-left (instr-reg-op out-z)     lf prog fs = straight-keeps (λ t → flft t ≡ flft fs) (instr-reg-op out-z) fs refl refl
   flat-exec-instr-left (instr-free-heap n)      lf prog fs =
     straight-keeps (λ t → flft t ≡ flft fs) (instr-free-heap n) fs
       (exec-abstract-left (instr-free-heap n) lf (floc fs) (falloc fs))
@@ -368,7 +369,7 @@ module FaultPres {FS : FrameSemantics} where
   abs-fault instr-call-closure s alloc _ = refl
   abs-fault (instr-sigop si) s alloc h = sigop-fault si s (sigop-gate alloc si s) h
   abs-fault instr-save-closure-reg s alloc _ = refl
-  abs-fault (instr-alloc-heap n) s alloc _ = refl
+  abs-fault (instr-alloc-heap ar n) s alloc _ = refl
   abs-fault (instr-free-heap n) s alloc _ = refl
   abs-fault (instr-room n) s alloc _ = refl
   abs-fault (instr-free-chain n) s alloc h =
@@ -440,8 +441,9 @@ module FaultPres {FS : FrameSemantics} where
   flat-exec-instr-fault instr-call-closure                 prog fs h = do-call-sv-fault prog (fclosure fs) fs h
   flat-exec-instr-fault instr-save-closure-reg             prog fs h = save-keeps (λ t → fhlt t ≡ false → fflt t ≡ fflt fs) (regRd (floc fs) Input1) fs (λ _ → refl) (λ ()) h
   flat-exec-instr-fault (instr-sigop si)         prog fs h = abs-fault (instr-sigop si) (floc fs) (falloc fs) h
-  flat-exec-instr-fault (instr-alloc-heap n)     prog fs h = abs-fault (instr-alloc-heap n) (floc fs) (falloc fs) h
+  flat-exec-instr-fault (instr-alloc-heap ar n)     prog fs h = abs-fault (instr-alloc-heap ar n) (floc fs) (falloc fs) h
   flat-exec-instr-fault (instr-reg-op out-nz)    prog fs h = do-nz-fault (readReg (regs (floc fs)) Output) fs h
+  flat-exec-instr-fault (instr-reg-op out-z)     prog fs h = straight-keeps (λ t → fhlt t ≡ false → fflt t ≡ fflt fs) (instr-reg-op out-z) fs (λ _ → refl) (λ ()) h
   flat-exec-instr-fault (instr-free-heap n)      prog fs h = straight-keeps (λ t → fhlt t ≡ false → fflt t ≡ fflt fs) (instr-free-heap n) fs (abs-fault (instr-free-heap n) (floc fs) (falloc fs)) (λ ()) h
   flat-exec-instr-fault (instr-room n)           prog fs h = abs-fault (instr-room n) (floc fs) (falloc fs) h
   flat-exec-instr-fault (instr-ctrl (c-branch-reg r z n)) prog fs h =
