@@ -184,7 +184,7 @@ mem-union n (x ∷ xs) ys m = go (memN x (unionN xs ys)) refl
         byX false eb = lift (mem-union n xs ys (Once.LinCore.VCode.Emit.Names.∨-r fmt (n Data.Nat.≡ᵇ x) m′ eb))
 
 open import Data.Nat using (_<ᵇ_)
-open import Once.LinCore.VCode.Syntax fmt using (VFun; VIns; VCode; _⨾_; module Step; module Machine; vmov; vld; vst; vaddr; valloc; vfree; vfreec; vlit; vtag; vcode; vop; vnz; vcall; vcallc; jmp; brt; ret; leave)
+open import Once.LinCore.VCode.Syntax fmt using (VFun; VIns; VCode; _⨾_; module Step; module Machine; vmov; vld; vst; vaddr; valloc; vfree; vfreec; vlit; vtag; vcode; vop; vnz; vz; vcall; vcallc; jmp; brt; ret; leave)
 open import Once.LinCore.VCode.Compile.Check fmt using (apart; module Defd)
 import Once.LinCore.VCode.Compile.Emit
 open import Once.LinCore.VCode.Emit.Lit fmt {FS} using (module Rel)
@@ -209,7 +209,7 @@ module Fusion (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : Re
   fz rs       b M = false
 
   fusedAt : ℕ → ℕ → ℕ → VCode ℕ → Bool
-  fusedAt h p j (vop s as rs ⨾ c) = fz rs (IF.fuse? h p s as) (IF.opRegs (IF.atH h (IF.gp p , j)) IF.spillRegs as)
+  fusedAt h p j (vop s as rs ⨾ c) = fz rs (IF.fuse? h p s as) (IF.opRegs (IF.atH h (ro-at (IF.gp p) j)) IF.spillRegs as)
   {-# CATCHALL #-}
   fusedAt h p j c                 = false
 
@@ -277,7 +277,7 @@ module Joint (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → 
   private
     vld-seq : ∀ nx m h p j c → Data.Bool.not (fusedAt h p j c) ≡ true
             → proj₁ (codeC ps nx m (vld h p j ⨾ c)) ≡ insC (vld h p j) ++ proj₁ (codeC ps nx m c)
-    vld-seq nx m h p j (vop s as rs ⨾ c) q = fq rs (IF.fuse? h p s as) (IF.opRegs (IF.atH h (IF.gp p , j)) IF.spillRegs as) q
+    vld-seq nx m h p j (vop s as rs ⨾ c) q = fq rs (IF.fuse? h p s as) (IF.opRegs (IF.atH h (ro-at (IF.gp p) j)) IF.spillRegs as) q
       where
         c₀ = vop s as rs ⨾ c
         fq : ∀ rs′ b M → Data.Bool.not (fz rs′ b M) ≡ true
@@ -299,6 +299,7 @@ module Joint (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → 
     vld-seq nx m h p j (vtag d t ⨾ c) q        = refl
     vld-seq nx m h p j (vcode d ℓ ⨾ c) q       = refl
     vld-seq nx m h p j (vnz d s ⨾ c) q         = refl
+    vld-seq nx m h p j (vz d s ⨾ c) q          = refl
     vld-seq nx m h p j (vcall g as rs ⨾ c) q   = refl
     vld-seq nx m h p j (vcallc x w as rs ⨾ c) q = refl
     vld-seq nx m h p j (jmp l as) q            = refl

@@ -129,10 +129,10 @@ module JointFuse (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ 
   FzEx e m h p j c = ⊤
 
   -- the fused code: the SigOp's (its `h` operand read from memory), then the rest's
-  fz-code : ∀ nx lb h p j s as r c′ c₀ ars → fuse? h p s as ≡ true → opRegs (atH h (gp p , j)) spillRegs as ≡ just (c₀ , ars)
+  fz-code : ∀ nx lb h p j s as r c′ c₀ ars → fuse? h p s as ≡ true → opRegs (atH h (ro-at (gp p) j)) spillRegs as ≡ just (c₀ , ars)
           → proj₁ (codeC ps nx lb (vld h p j ⨾ vop s as (r ∷ []) ⨾ c′)) ≡ (c₀ ++ tailR s ars r) ++ proj₁ (codeC ps nx lb c′)
   fz-code nx lb h p j s as r c′ c₀ ars fq oe =
-    trans (cong (λ b → proj₁ (if b then fuseC ps nx lb (vld h p j) s as (r ∷ []) c′ (vop s as (r ∷ []) ⨾ c′) (opRegs (atH h (gp p , j)) spillRegs as)
+    trans (cong (λ b → proj₁ (if b then fuseC ps nx lb (vld h p j) s as (r ∷ []) c′ (vop s as (r ∷ []) ⨾ c′) (opRegs (atH h (ro-at (gp p) j)) spillRegs as)
                              else consT (insC (vld h p j)) (codeC ps nx lb (vop s as (r ∷ []) ⨾ c′)))) fq)
           (cong (λ M → proj₁ (fuseC ps nx lb (vld h p j) s as (r ∷ []) c′ (vop s as (r ∷ []) ⨾ c′) M)) oe)
 
@@ -173,7 +173,7 @@ module JointFuse (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ 
   -- ★★ THE FUSED PAIR: the load and the SigOp, against one flat run of the SigOp's code
   fused-core : ∀ h p j s as r c′ c₀ ars frm bl e m st fs {x w ws}
              → Run (vstate frm bl (vld h p j ⨾ vop s as (r ∷ []) ⨾ c′) e m st) fs
-             → fuse? h p s as ≡ true → opRegs (atH h (gp p , j)) spillRegs as ≡ just (c₀ , ars)
+             → fuse? h p s as ≡ true → opRegs (atH h (ro-at (gp p) j)) spillRegs as ≡ just (c₀ , ars)
              → memN h (proj₁ (walk c′)) ≡ false
              → e p ≡ just x → ldOut j (heapOf x) (Mem.loc m) ≡ just w → (RegOps.mem-opnd ro ≡ true → FrameSemantics.fs-memop FS ≡ true)
              → gets (set e h w) as ≡ just ws → RegEx s ws (vldM x j m)

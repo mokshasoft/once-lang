@@ -16,12 +16,12 @@
 {-# OPTIONS --guardedness #-}
 
 open import Data.Nat using (ℕ; suc; _+_; _<ᵇ_)
-open import Data.Bool using (true; false; if_then_else_)
+open import Data.Bool using (Bool; true; false; if_then_else_; _∧_)
 open import Data.List.Base using (List; []; _∷_)
 open import Data.Maybe.Base using (Maybe; just; nothing)
 open import Data.Product.Base using (_×_; _,_; proj₁; proj₂)
 import Data.Nat
-open import Relation.Binary.PropositionalEquality.Core using (_≡_; _≢_; refl; sym; trans; cong; subst)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; _≢_; refl; sym; trans; cong; cong₂; subst)
 open import Once.Spec.Numerics using (TargetNum)
 open import Once.CCC.Label using (EntryId)
 open import Once.CCC.FrameSemantics using (FrameSemantics)
@@ -47,22 +47,27 @@ open AbstractExec {FS} using (load-src; reg-guard; src-rd; store-place)
 open ExecFinal {FS} using (exec-load-with-value)
 
 -- ★ an instruction into `Output` alone: its word and allocator read off the allocator
+-- (plan 0.159: scratch bits it drops first, `o-drop`, the general registers kept)
 record OutI (i : AbstractInstr) : Set where
   field
     o-gate  : ∀ s al → FlatMachine.gate-ok {FS} i s al ≡ true
     o-word  : AllocState {FS} → StoredValue FS
     o-al    : AllocState {FS} → AllocState {FS}
-    o-exec  : ∀ s al → AbstractExec.exec-abstract {FS} i s al ≡ (record s { regs = writeReg (LocState.regs s) Output (o-word al) } , o-al al)
+    o-drop  : Registers FS → Registers FS
+    o-gp    : ∀ rg → Registers.gp (o-drop rg) ≡ Registers.gp rg
+    o-gpok  : ∀ rg → Registers.gp-ok (o-drop rg) ≡ Registers.gp-ok rg
+    o-exec  : ∀ s al → AbstractExec.exec-abstract {FS} i s al ≡ (record s { regs = writeReg (o-drop (LocState.regs s)) Output (o-word al) } , o-al al)
     o-cur   : ∀ al → AllocState.current-frame (o-al al) ≡ AllocState.current-frame al
     o-slots : ∀ al → AllocState.frame-slots (o-al al) ≡ AllocState.frame-slots al
 
 -- the heap allocation
-o-alloc : ∀ j → OutI (instr-alloc-heap j)
+o-alloc : ∀ j → OutI (instr-alloc-heap Output j)
 o-alloc j = record
   { o-gate = λ _ _ → refl
   ; o-word = λ al → SV-Ptr (AtDynamic (proj₁ (Once.Allocator.AbstractInstance.alloc-impl j (AllocState.next-heap-ref al))))
   ; o-al = λ al → record al { next-heap-ref = proj₁ (proj₂ (Once.Allocator.AbstractInstance.alloc-impl j (AllocState.next-heap-ref al)))
                             ; block-size = size-with j (AllocState.next-heap-ref al) (AllocState.block-size al) }
+  ; o-drop = dropScratch Output ; o-gp = λ _ → refl ; o-gpok = λ _ → refl
   ; o-exec = λ _ _ → refl ; o-cur = λ _ → refl ; o-slots = λ _ → refl }
 
 module OutStep (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : RegOps) (B : ℕ) (owner : EntryId) (fb : ℕ) (col : ℕ → ℕ) (us : List ℕ) where
@@ -100,7 +105,7 @@ module OutStep (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : R
                         (sym oo) (postSl rg refl refl w refl ed (suc (fpc fs)))))
 
   -- ★ the VCode machine's `Output` instruction
-  run-out : ∀ {i} (O : OutI i) m → run i m ≡ mem (record (Mem.loc m) { regs = writeReg (LocState.regs (Mem.loc m)) Output (OutI.o-word O (Mem.alloc m)) }) (OutI.o-al O (Mem.alloc m))
+  run-out : ∀ {i} (O : OutI i) m → run i m ≡ mem (record (Mem.loc m) { regs = writeReg (OutI.o-drop O (LocState.regs (Mem.loc m))) Output (OutI.o-word O (Mem.alloc m)) }) (OutI.o-al O (Mem.alloc m))
   run-out {i} O m =
     trans (cong (λ G → if G then (let r = AbstractExec.exec-abstract {FS} i (Mem.loc m) (Mem.alloc m) in mem (proj₁ r) (proj₂ r))
                        else Step.faultM {FS} {ℕ} Data.Nat._≟_ ldConst m) (OutI.o-gate O (Mem.loc m) (Mem.alloc m)))
@@ -117,9 +122,9 @@ module OutStep (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : R
       s₀ = floc fs
       rg = LocState.regs s₀
       al = falloc fs
-      m₁ = mem (record (Mem.loc m) { regs = writeReg (LocState.regs (Mem.loc m)) Output (OutI.o-word O (Mem.alloc m)) }) (OutI.o-al O (Mem.alloc m))
+      m₁ = mem (record (Mem.loc m) { regs = writeReg (OutI.o-drop O (LocState.regs (Mem.loc m))) Output (OutI.o-word O (Mem.alloc m)) }) (OutI.o-al O (Mem.alloc m))
       fs₁ : FlatState
-      fs₁ = record fs { floc = record s₀ { regs = writeReg rg Output (OutI.o-word O al) } ; falloc = OutI.o-al O al ; fpc = suc (fpc fs) }
+      fs₁ = record fs { floc = record s₀ { regs = writeReg (OutI.o-drop O rg) Output (OutI.o-word O al) } ; falloc = OutI.o-al O al ; fpc = suc (fpc fs) }
       fs₁-eq : flat-step-straight i fs ≡ fs₁
       fs₁-eq = trans (cong (λ G → straight-at G i fs) (OutI.o-gate O s₀ al))
                      (cong (λ r → record fs { floc = proj₁ r ; falloc = proj₂ r ; fpc = suc (fpc fs) }) (OutI.o-exec O s₀ al))
@@ -137,8 +142,10 @@ module OutStep (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : R
       F₁ = fr , λ e → trans (cong (λ n → slot k B (col d) <ᵇ n) (OutI.o-slots O al)) (fsl e)
       P₁ = put-core d m₁ fs₁ R₁ h F₁ refl
       same : ∀ c → rdC fs₁ c ≡ rdC fs c
-      same c = cong (λ f → if c <ᵇ k then (if reg-ok rg (Gp c) then just (readReg rg (Gp c)) else nothing)
-                           else readLoc s₀ (AtStack f (slot k B c))) cur-eq
+      same c = trans (cong₂ (λ g o → if c <ᵇ k then (if o c then just (g c) else nothing)
+                                     else readLoc s₀ (AtStack (cur (OutI.o-al O al)) (slot k B c))) (OutI.o-gp O rg) (OutI.o-gpok O rg))
+                     (cong (λ f → if c <ᵇ k then (if reg-ok rg (Gp c) then just (readReg rg (Gp c)) else nothing)
+                                  else readLoc s₀ (AtStack f (slot k B c))) cur-eq)
       post : Post m₁ fs (runS (put d) fs₁) d (outOf m₁)
       post = record
         { rel    = Post.rel P₁
@@ -154,18 +161,68 @@ module OutStep (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : R
   open Def {FlatState} {StoredValue FS} rdC col using (NamesAt; def-step)
   open import Once.LinCore.VCode.Compile.Alloc fmt using (memN)
 
+  -- a step's `Post`, with the names
+  post-names : ∀ {m′ fs fs′ d x} (e : Env) {Lin out : List ℕ} → Post m′ fs fs′ d x → NamesAt e fs Lin
+             → (∀ n → memN n out ≡ true → n ≢ d → memN n Lin ≡ true) → (∀ n → memN n out ≡ true → n ≢ d → col n ≢ col d)
+             → MemRel B m′ fs′ × NamesAt (set e d x) fs′ out × LocState.halted (floc fs′) ≡ false
+  post-names {m′} {fs} {fs′} {d} {x} e {Lin} {out} P nm live sep =
+    Post.rel P , def-step {e} {fs} {fs′} {d} {x} {Lin} {out} nm (Post.at-d P) (Post.others P) live sep , Post.runs P
+
   out-step : ∀ {i} (O : OutI i) d (e : Env) m fs {Lin out : List ℕ}
            → MemRel B m fs → LocState.halted (floc fs) ≡ false → FitsC (col d) fs → NamesAt e fs Lin
            → (∀ n → memN n out ≡ true → n ≢ d → memN n Lin ≡ true) → (∀ n → memN n out ≡ true → n ≢ d → col n ≢ col d)
            → let m′ = run i m ; fs′ = runS (i ∷ put d) fs in
              MemRel B m′ fs′ × NamesAt (set e d (outOf m′)) fs′ out × LocState.halted (floc fs′) ≡ false
-  out-step {i} O d e m fs {Lin} {out} R h Fd nm live sep =
-    Post.rel P , def-step {e} {fs} {runS (i ∷ put d) fs} {d} {outOf (run i m)} {Lin} {out} nm (Post.at-d P) (Post.others P) live sep , Post.runs P
-    where P = out-core O d m fs R h Fd
+  out-step {i} O d e m fs {Lin} {out} R h Fd nm live sep = post-names e {Lin} {out} (out-core O d m fs R h Fd) nm live sep
+
+  -- ★ (plan 0.159) the allocation into `d`'s register itself (`RegOps.alloc-any`): the block's base
+  -- there, the scratch registers dropped; the VCode machine's into `Output`, its scratch bits dropped too
+  direct-core : ∀ d j m fs → MemRel B m fs → LocState.halted (floc fs) ≡ false → FitsC (col d) fs → (col d <ᵇ k) ≡ true
+              → Post (run (instr-alloc-heap Output j) m) fs (runS (instr-alloc-heap (Gp (col d)) j ∷ []) fs) d (outOf (run (instr-alloc-heap Output j) m))
+  direct-core d j m fs R h (fr , fsl) ed =
+    let O = o-alloc j
+        s₀ = floc fs
+        rg = LocState.regs s₀
+        al = falloc fs
+        I = instr-alloc-heap (Gp (col d)) j
+        m₁ = mem (record (Mem.loc m) { regs = writeReg (dropScratch Output (LocState.regs (Mem.loc m))) Output (OutI.o-word O (Mem.alloc m)) }) (OutI.o-al O (Mem.alloc m))
+        fs₁ : FlatState
+        fs₁ = record fs { floc = record s₀ { regs = dropScratch (Gp (col d)) rg } ; falloc = OutI.o-al O al }
+        ea = MemRel.al-eq R
+        R₁ : MemRel B m₁ fs₁
+        R₁ = record
+          { al-eq  = cong (OutI.o-al O) ea
+          ; hlt-eq = MemRel.hlt-eq R ; flt-eq = MemRel.flt-eq R ; lft-eq = MemRel.lft-eq R ; log-eq = MemRel.log-eq R
+          ; pub    = λ l pl → trans (rd-regs (Mem.loc m) _ l) (trans (MemRel.pub R l pl) (sym (rd-regs s₀ _ l))) }
+        P₁ = At.postGp m₁ fs₁ R₁ h d (outOf m₁) (OutI.o-word O al) (cong (OutI.o-word O) (sym ea)) ed (suc (fpc fs))
+        post : Post m₁ fs (record fs₁ { floc = record (floc fs₁) { regs = writeReg (dropScratch (Gp (col d)) rg) (Gp (col d)) (OutI.o-word O al) } ; fpc = suc (fpc fs) }) d (outOf m₁)
+        post = record
+          { rel    = Post.rel P₁
+          ; at-d   = Post.at-d P₁
+          ; others = λ c ne → trans (Post.others P₁ c ne)
+                                (cong (λ f → if c <ᵇ k then (if reg-ok rg (Gp c) then just (readReg rg (Gp c)) else nothing)
+                                             else readLoc s₀ (AtStack f (slot k B c))) (OutI.o-cur O al))
+          ; runs   = Post.runs P₁ }
+    in subst (λ b′ → Post (run (instr-alloc-heap Output j) m) fs (if b′ then fs else flat-step-straight I fs) d (outOf (run (instr-alloc-heap Output j) m))) (sym h)
+         (subst (λ G → Post (run (instr-alloc-heap Output j) m) fs (straight-at G I fs) d (outOf (run (instr-alloc-heap Output j) m))) (sym (fr ed))
+           (subst (λ z → Post z fs (FlatMachine.straight-go {FS} I fs) d (outOf z)) (sym (run-out O m)) post))
+
+  and-r : ∀ a b → (a ∧ b) ≡ true → b ≡ true
+  and-r true  b e = e
+  and-r false b ()
+
+  valloc-by : ∀ d j (e : Env) m fs {Lin out : List ℕ} b → (RegOps.alloc-any ro ∧ (col d <ᵇ k)) ≡ b
+            → MemRel B m fs → LocState.halted (floc fs) ≡ false → FitsC (col d) fs → NamesAt e fs Lin
+            → (∀ n → memN n out ≡ true → n ≢ d → memN n Lin ≡ true) → (∀ n → memN n out ≡ true → n ≢ d → col n ≢ col d)
+            → let r = stepI (valloc d j) e m
+                  fs′ = runS (if b then instr-alloc-heap (Gp (col d)) j ∷ [] else instr-alloc-heap Output j ∷ put d) fs in
+              MemRel B (proj₂ r) fs′ × NamesAt (proj₁ r) fs′ out × LocState.halted (floc fs′) ≡ false
+  valloc-by d j e m fs {Lin} {out} true  eb R h Fd nm live sep = post-names e {Lin} {out} (direct-core d j m fs R h Fd (and-r (RegOps.alloc-any ro) _ eb)) nm live sep
+  valloc-by d j e m fs {Lin} {out} false eb R h Fd nm live sep = post-names e {Lin} {out} (out-core (o-alloc j) d m fs R h Fd) nm live sep
 
   valloc-step : ∀ d j (e : Env) m fs {Lin out : List ℕ}
               → MemRel B m fs → LocState.halted (floc fs) ≡ false → FitsC (col d) fs → NamesAt e fs Lin
               → (∀ n → memN n out ≡ true → n ≢ d → memN n Lin ≡ true) → (∀ n → memN n out ≡ true → n ≢ d → col n ≢ col d)
               → let r = stepI (valloc d j) e m ; fs′ = runS (insC (valloc d j)) fs in
                 MemRel B (proj₂ r) fs′ × NamesAt (proj₁ r) fs′ out × LocState.halted (floc fs′) ≡ false
-  valloc-step d j = out-step (o-alloc j) d
+  valloc-step d j e m fs {Lin} {out} = valloc-by d j e m fs {Lin} {out} (RegOps.alloc-any ro ∧ (col d <ᵇ k)) refl
