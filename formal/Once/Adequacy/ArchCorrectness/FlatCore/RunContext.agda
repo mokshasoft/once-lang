@@ -186,6 +186,9 @@ record Emitted (prog : AbstractTrace) : Set where
     em-guard  : GuardAt prog
     -- every frame rounded, so that the stack pointer is aligned at an external call (D772)
     em-leaves : Leaves (FrameSemantics.frame-align FS) prog
+    -- (decision B) each compare with 0 as a condition right after its writer (`VCode.Compile.ZfJoin`
+    -- places them so): the flags fact the x86 lowering reads
+    em-zf     : ZfGuard prog
     -- (B1.7b, D458: a slot in the frame, a closure call's cell, a return owed and its budget
     -- were run fields here; they are the machine's gates now, read off a sound run:
     -- `RunWF.slot-read-in-frame`, `call-site-shape`, `ret-site-owes`, `ret-budget-matches`)

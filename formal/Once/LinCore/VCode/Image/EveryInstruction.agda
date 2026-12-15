@@ -74,6 +74,12 @@ allF-any p f = allC-any p (VFun.entry f) , Data.List.Relation.Unary.All.tabulate
 -- ★ the forms the emission writes
 ------------------------------------------------------------------------
 
+-- the conditions the emission writes: a tag's or a compare's (decision B: never the compare with 0, which
+-- `VCode.Compile.ZfJoin` writes in the file's image)
+data EmitCond : Cond → Set where
+  ec-tag : ∀ r → EmitCond (cd-tag r)
+  ec-cmp : ∀ o r x → EmitCond (cd-cmp o r x)
+
 module Forms (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : RegOps) (free : EntryId → Bool) where
   open Once.LinCore.VCode.Compile.Emit.Emit fmt ldConst k ro
     using (module InFun; Loc; lr; ls; moveL; movesL; pmSeq; pmOK; regSig; kind; Kind; k-reg; k-mem; k-none; bufOf; colOf; usesF; inRegsN; retsF; saveIf)
@@ -108,7 +114,7 @@ module Forms (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : Reg
       q-cc    : ∀ c w as rs → P (vcallc c w as rs) → Q instr-call-closure
       q-sv    : Q instr-save-closure-reg
       q-jmp   : ∀ ℓ → Q (instr-ctrl (c-jmp ℓ))
-      q-br    : ∀ r z ℓ → Q (instr-ctrl (c-branch-reg r z ℓ))
+      q-br    : ∀ r z ℓ {c : EmitCond r} → Q (instr-ctrl (c-branch-reg r z ℓ))
       q-lab   : ∀ ℓ → Q (instr-ctrl (c-label ℓ))
       q-ret   : ∀ n → Q (instr-ctrl (c-ret n))
       q-lv    : Q (instr-ctrl c-leave)
@@ -307,7 +313,7 @@ module Forms (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : Reg
       brtKQ nx m pre bj l₀ l₁ (i ∷ is) (j ∷ js) qp qb Q₀ Q₁ = ++⁺ qp (qb _ _ ∷ ++⁺ Q₁ (q-jmp _ ∷ q-lab _ ∷ ++⁺ Q₀ (gotoQ nx l₀)))
 
       brtQ : ∀ nx m t l₀ l₁ J₀ J₁ → All Q J₀ → All Q J₁ → All Q (proj₁ (brtC nx m t l₀ l₁ J₀ J₁))
-      brtQ nx m t l₀ l₁ J₀ J₁ = brtKQ nx m (testC t) (br t) l₀ l₁ J₀ J₁ (testQ t) (λ z ℓ → q-br _ z ℓ)
+      brtQ nx m t l₀ l₁ J₀ J₁ = brtKQ nx m (testC t) (br t) l₀ l₁ J₀ J₁ (testQ t) (λ z ℓ → q-br _ z ℓ {ec-tag _})
 
       retOutQ : ∀ j xs → All Q (retOut j xs)
       retOutQ j []       = []
@@ -329,7 +335,7 @@ module Forms (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : Reg
         subst (λ r′ → All Q (proj₁ r′)) (sym e) (++⁺ (iteQ b [] (insQ i pi)) (jumpQ ps nx l as))
       viewQ ps nx m .(i ⨾ c) (pi , a) (CQ.v-brk i c mf as pre o r x l₀ a₀ l₁ a₁ eo eb e) =
         subst (λ r′ → All Q (proj₁ r′)) (sym e)
-              (brtKQ nx m pre (brc o r x) l₀ l₁ (movesTo ps l₀ a₀) (movesTo ps l₁ a₁) (opRegsQ mf spillRegs as eo) (λ z ℓ → q-br _ z ℓ)
+              (brtKQ nx m pre (brc o r x) l₀ l₁ (movesTo ps l₀ a₀) (movesTo ps l₁ a₁) (opRegsQ mf spillRegs as eo) (λ z ℓ → q-br _ z ℓ {ec-cmp _ _ _})
                      (movesQ ps l₀ a₀) (movesQ ps l₁ a₁))
 
       -- ★ the blocks, the parameters' copy-in, a body

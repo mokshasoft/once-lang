@@ -80,4 +80,5 @@ module Em (ldConst : ∀ {b} → Lit b → AbstractInstr) (ld : LdC ldConst) (k 
     ; em-calls  = EE.em-calls mainF VP (VFacts.calls fm) (cl fs)
     ; em-code   = EE.em-code mainF VP (VFacts.codes fm) (cd fs)
     ; em-guard  = GG.em-guard mainF VP (VFacts.targets fm) (tg fs)
-    ; em-leaves = lv }
+    ; em-leaves = lv
+    ; em-zf     = EE.em-zf mainF VP }

@@ -29,7 +29,7 @@ import Data.Maybe
 open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; trans; cong; subst)
 open import Once.CCC.Machine.SMCore
 open import Once.CCC.Machine.Flat using (module FlatMachine)
-open FlatMachine {FS} using (fetch)
+open FlatMachine {FS} using (fetch; ZfGuard)
 open import Once.CCC.Codegen.AllocExpand
 open Classes
 open import Once.CCC.Codegen.AllocExpandPc {FS} using (off; exp-view; ExpView; ev-alloc; ev-free; ev-chain; ev-start; ev-same)
@@ -294,6 +294,29 @@ module Code (C : Classes) (small : 3 + count C ≤ rec-size) (in-range : ∀ k �
       found : ∀ (e : EntryId) j → find-entry P e ≡ just j → find-entry E e ≡ just (0 + off C 0 P j)
       found e j f = trans (ft-exp C 0 P e 0) (cong (Data.Maybe.map (λ p → 0 + off C 0 P p)) f)
 
+      -- (decision B) a compare with 0 as a condition is the program's own (the expansion generates none),
+      -- its writer before it there; the writer is kept as one instruction, so nothing lands between
+      private
+        ZfBefore : ℕ → AbstractReg → Set
+        ZfBefore p r = Σ ℕ (λ q → (p ≡ suc q) × Σ AbstractInstr (λ w → (fetch E q ≡ just w) × ZfWriter w r))
+
+        zf-gen : ∀ {r z ℓ} → Gen (instr-ctrl (c-branch-reg (cd-zf r) z ℓ)) → Data.Empty.⊥
+        zf-gen (g-ctrl _ ())
+
+        zf-writer : ∀ n r → Σ ℕ (λ q → (n ≡ suc q) × Σ AbstractInstr (λ w → (fetch P q ≡ just w) × ZfWriter w r))
+                  → ZfBefore (off C 0 P n) r
+        zf-writer .(suc q) r (q , refl , .(instr-reg-op (r-sigop si as (Gp g))) , fw , zw si as g e) =
+          off C 0 P q
+          , trans (off-suc C 0 P q _ fw) (Data.Nat.Properties.+-comm (off C 0 P q) 1)
+          , _ , kept-at q _ fw refl , zw si as g e
+
+        zf-by : ∀ p r z ℓ → Cls p (instr-ctrl (c-branch-reg (cd-zf r) z ℓ)) ⊎ Gen (instr-ctrl (c-branch-reg (cd-zf r) z ℓ)) → ZfBefore p r
+        zf-by p r z ℓ (inj₂ g) = Data.Empty.⊥-elim (zf-gen g)
+        zf-by p r z ℓ (inj₁ (n , fP , refl , _)) = zf-writer n r (em-zf n r z ℓ fP)
+
+      zf : ZfGuard E
+      zf p r z ℓ e = zf-by p r z ℓ (classify p e)
+
       -- (its leaf points: `AllocExpandLeaves`)
       emitted : Leaves (FrameSemantics.frame-align FS) E → Emitted E
       emitted lv = record
@@ -307,6 +330,7 @@ module Code (C : Classes) (small : 3 + count C ≤ rec-size) (in-range : ∀ k �
         ; em-code = code
         ; em-guard = guard
         ; em-leaves = lv
+        ; em-zf = zf
         }
         where
           no-gen-start : ∀ {b r} → Gen (instr-ctrl (c-start b r)) → Data.Empty.⊥

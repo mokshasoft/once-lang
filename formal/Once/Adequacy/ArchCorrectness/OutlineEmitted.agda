@@ -43,7 +43,7 @@ open import Once.CCC.Machine.FrameFree using (ImageI)
 open import Once.CCC.Machine.AllocMin using (AllocMinI)
 open import Once.CCC.Machine.TagBound using (TagI)
 open import Once.CCC.Machine.Flat using (module FlatMachine)
-open FlatMachine {FS} using (fetch; find-fn; find-thunk; find-entry)
+open FlatMachine {FS} using (fetch; find-fn; find-thunk; find-entry; ZfGuard)
 open import Once.Adequacy.ArchCorrectness.FlatCore.RunContext o FS slot-size word-eq using (Emitted; module Emitted; GuardAt)
 open import Once.CCC.Codegen.AllocExpand using (site-call; site-none; prim-routines; skip; skip-label)
 open import Once.CCC.Machine.Footprint using (HeapOpView; heapOpView; ho-alloc; ho-free; ho-chain; ho-none)
@@ -128,6 +128,32 @@ module _ (ks : List ℕ) (b rsv : ℕ) (T : AbstractTrace) where
                → All Q (skip ks)
       skip-all qj qr ql = qj ∷ Data.List.Relation.Unary.All.Properties.++⁺ qr (ql ∷ [])
 
+    -- (decision B) a compare with 0 as a condition is the program's own, its writer before it there and so here
+    -- (the outlining inserts nothing between two of the program's instructions)
+    private
+      ZfBefore : ℕ → AbstractReg → Set
+      ZfBefore p r = Σ ℕ (λ q → (p ≡ suc q) × Σ AbstractInstr (λ w → (fetch P′ q ≡ just w) × ZfWriter w r))
+
+      zf-own : ∀ p q r → p ≡ d + suc q
+             → Σ ℕ (λ q₀ → (suc q ≡ suc q₀) × Σ AbstractInstr (λ w → (fetch P q₀ ≡ just w) × ZfWriter w r)) → ZfBefore p r
+      zf-own p q r pq (zero , refl , w , refl , ())
+      zf-own p (suc q₁) r pq (suc q₁ , refl , w , fw , zw si as g e) =
+        d + suc q₁ , trans pq (Data.Nat.Properties.+-suc d (suc q₁)) , w
+        , trans (fetch-out q₁) (cong (Data.Maybe.map site-call) fw) , zw si as g e
+
+      zf-no-rou : ∀ {r z ℓ} → RouI ks (instr-ctrl (c-branch-reg (cd-zf r) z ℓ)) → ⊥
+      zf-no-rou ()
+
+      zf-at : ∀ p r z ℓ → WhereP′ p (instr-ctrl (c-branch-reg (cd-zf r) z ℓ)) → ZfBefore p r
+      zf-at p r z ℓ (w-start _ ())
+      zf-at p r z ℓ (w-jmp _ ())
+      zf-at p r z ℓ (w-rou j _ rj) = ⊥-elim (zf-no-rou (rou ks j _ rj))
+      zf-at p r z ℓ (w-lab _ ())
+      zf-at p r z ℓ (w-own q i′ pq ft ei) = zf-own p q r pq (E.em-zf (suc q) r z ℓ (trans ft (cong just (site-same ei (λ f ())))))
+
+      zf : ZfGuard P′
+      zf p r z ℓ fe = zf-at p r z ℓ (where-P′ p _ fe)
+
     -- ★ the outlined program is emitted
     emitted : Emitted P′
     emitted = record
@@ -141,6 +167,7 @@ module _ (ks : List ℕ) (b rsv : ℕ) (T : AbstractTrace) where
       ; em-code   = code
       ; em-guard  = guard
       ; em-leaves = Once.CCC.Codegen.AllocOutlineLeaves.leaves {FS} ks b rsv T E.em-leaves sz nl nc
+      ; em-zf     = zf
       }
       where
         start : ∀ k b′ rsv → fetch P′ k ≡ just (instr-ctrl (c-start b′ rsv)) → k ≡ 0

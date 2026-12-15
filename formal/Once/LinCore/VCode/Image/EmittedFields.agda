@@ -48,12 +48,12 @@ open import Once.CCC.Machine.TagBound using (TagW; TagI)
 open import Once.LinCore.Core.FlatTypes using (Lit; int; float)
 open import Once.LinCore.VCode.Syntax fmt using (VFun; module VFun; VBlock; module VBlock; VIns; _⨾_; jmp; brt; ret; leave; valloc; vfree; vfreec; vcode; vtag)
 open import Once.LinCore.VCode.Check.Soundness fmt using (lookupF; lookupF-eq; callI; callsC; callsF)
-open import Once.LinCore.VCode.Image.EveryInstruction fmt {FS} using (AllC; AllF; allF-any; module Forms)
+open import Once.LinCore.VCode.Image.EveryInstruction fmt {FS} using (AllC; AllF; allF-any; module Forms; EmitCond; ec-tag; ec-cmp)
 import Once.LinCore.Compile.Loader
 import Once.LinCore.VCode.Compile.Emit
 import Once.LinCore.VCode.Emit.ImageFacts
 
-open FlatMachine {FS} using (fetch; fetch-All; find-fn; find-thunk; find-entry; entry-of?)
+open FlatMachine {FS} using (fetch; fetch-All; find-fn; find-thunk; find-entry; entry-of?; ZfGuard)
 
 ------------------------------------------------------------------------
 -- ★ the literal loader's form (as `ImageAll.LoadConst`), the compiler's
@@ -192,6 +192,34 @@ module E (ldConst : ∀ {b} → Lit b → AbstractInstr) (ld : LdC ldConst) (k :
   no-srec : ∀ mainF fs → ∀ p w r → fetch (progC mainF fs) p ≡ just (instr-store r (p-rec w)) → ⊥
   no-srec mainF fs zero    w r ()
   no-srec mainF fs (suc p) w r e = proj₂ (fetch-All {VS} {tailOf mainF fs} {p} (tailS mainF fs) e)
+
+  -- (decision B) no compare with 0 as a condition: the emission writes a tag's or a compare's
+  -- (`VCode.Compile.ZfJoin` writes them, in the file's image), so the guard holds vacuously
+  NotZfI : AbstractInstr → Set
+  NotZfI (instr-ctrl (c-branch-reg (cd-zf _) _ _)) = ⊥
+  {-# CATCHALL #-}
+  NotZfI _                                        = ⊤
+
+  notZf-br : ∀ {r} → EmitCond r → ∀ z ℓ → NotZfI (instr-ctrl (c-branch-reg r z ℓ))
+  notZf-br (ec-tag _)     z ℓ = tt
+  notZf-br (ec-cmp _ _ _) z ℓ = tt
+
+  QZ : QR NotZfI (λ _ → ⊤)
+  QZ = record
+    { q-lreg = λ _ _ → tt ; q-lconst = λ _ _ → tt ; q-lslot = λ _ _ → tt ; q-lat = λ _ _ _ → tt ; q-lads = λ _ _ → tt
+    ; q-lada = λ _ _ _ → tt ; q-ltag = λ _ _ _ _ → tt ; q-lcode = λ _ _ _ _ → tt
+    ; q-sslot = λ _ _ → tt ; q-sat = λ _ _ _ → tt
+    ; q-alloc = λ _ _ _ _ → tt ; q-free = λ _ _ _ → tt ; q-chain = λ _ _ _ _ → tt
+    ; q-op = λ _ → tt ; q-sig = λ _ _ _ _ → tt ; q-lit = λ d v _ → litQ {NotZfI} (λ p x → tt) v
+    ; q-call = λ _ _ _ _ → tt ; q-cc = λ _ _ _ _ _ → tt ; q-sv = tt
+    ; q-jmp = λ _ → tt ; q-br = λ r z ℓ {c} → notZf-br c z ℓ ; q-lab = λ _ → tt ; q-ret = λ _ → tt
+    ; q-lv = tt ; q-ent = λ _ _ → tt }
+
+  em-zf : ∀ mainF fs → ZfGuard (progC mainF fs)
+  em-zf mainF fs zero    r z ℓ ()
+  em-zf mainF fs (suc p) r z ℓ e =
+    ⊥-elim (fetch-All {NotZfI} {tailOf mainF fs} {p}
+              (progQ QZ mainF fs (allF-any (λ _ → tt) mainF) (Data.List.Relation.Unary.All.tabulate (λ {f} _ → allF-any (λ _ → tt) f))) e)
 
   ----------------------------------------------------------------------
   -- from the VCode's facts
