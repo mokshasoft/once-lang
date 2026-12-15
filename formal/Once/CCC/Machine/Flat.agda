@@ -45,6 +45,18 @@ open AllocState using (current-frame; frame-slots; saved-frames; next-slot; next
 open LocState using (regs; stackMem; heapMem; halted)
 open import Once.CCC.Machine.Locations using (ValueLocation; AtDynamic; AtStack)
 
+-- (0.159 build-proto, task 2b) a register SigOp's operands' literals: the literal at each operand position
+-- (`ro-lit n` ↦ `just n`), what the target's inline decision reads (`FrameSemantics.fs-rsig`)
+litOf : ROpnd → Maybe ℕ
+litOf (ro-reg r)  = nothing
+litOf (ro-at r k) = nothing
+litOf (ro-lit n)  = just n
+
+litsOf : List ROpnd → ℕ → Maybe ℕ
+litsOf []       i       = nothing
+litsOf (o ∷ os) zero    = litOf o
+litsOf (o ∷ os) (suc i) = litsOf os i
+
 module FlatMachine {FS : FrameSemantics} where
   open MemOps {FS}
   open FrameSemantics FS using (Frame; shift-frame)
@@ -637,7 +649,7 @@ module FlatMachine {FS : FrameSemantics} where
   -- emit its trap; D646: and it reads the operands where they are)
   free-ok (instr-reg-op (r-sigop si as d)) loc al =
     opnds-gated al loc as ∧ present (decodeM (Once.SigOp.Info.SigOpInfo.baseA si) (opndWords loc as)) ∧ regIn FS d
-    ∧ (FrameSemantics.fs-rsig FS si ∧ opnds-fit (FrameSemantics.fs-memop FS) as)
+    ∧ (FrameSemantics.fs-rsig FS si (litsOf as) ∧ opnds-fit (FrameSemantics.fs-memop FS) as)
   -- D769 (plan 0.111 S3a): `out-nz` reads `Output`, which must be written (D641), and a word (D773)
   free-ok (instr-reg-op out-nz) loc al = nz-gate (regs loc)
   free-ok (instr-reg-op out-z) loc al = nz-gate (regs loc)

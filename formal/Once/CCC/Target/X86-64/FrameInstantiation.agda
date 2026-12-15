@@ -49,6 +49,7 @@ open StackSlots using (StackPointer; _≟SP_; slot-addr; offset-distinct; stack-
 open StackSlots.StackAddr using (in-stack)
 open import Once.CCC.Target.X86-64.StackGrowth using (word-size)
 open import Once.CCC.Target.X86-64.Layout using (stack-sub-preserves')
+import Data.Bool
 open StackSlots using (stack-addr)
 open StackSlots.StackAddr using () renaming (addr to sp-addr)
 
@@ -273,7 +274,7 @@ x86-64-frame-semantics ι rooms = record
   ; frame-word = word-size
   ; fs-gp = Once.Target.GpOrder.size Once.Target.X86-64.PhysReg.gp-order
   ; fs-sclob = Once.CCC.Machine.SMCore.RegOps.sig-clob Once.CCC.Target.X86-64.RegSigop.reg-ops
-  ; fs-rsig = λ si → Once.CCC.Machine.SMCore.RegOps.inline Once.CCC.Target.X86-64.RegSigop.reg-ops si
+  ; fs-rsig = λ si ls → Data.Bool._∨_ (Once.CCC.Machine.SMCore.RegOps.inline Once.CCC.Target.X86-64.RegSigop.reg-ops si) (Once.CCC.Machine.SMCore.RegOps.inlineL Once.CCC.Target.X86-64.RegSigop.reg-ops si ls)
   ; frame-align = Once.CCC.Machine.SMCore.RegOps.align-1 Once.CCC.Target.X86-64.RegSigop.reg-ops
   ; fs-memop = Once.CCC.Machine.SMCore.RegOps.mem-opnd Once.CCC.Target.X86-64.RegSigop.reg-ops
   -- plan 0.74 J6: the word is at least one byte, so the target's Int width
