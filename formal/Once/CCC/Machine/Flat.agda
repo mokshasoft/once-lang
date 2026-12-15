@@ -266,6 +266,12 @@ module FlatMachine {FS : FrameSemantics} where
   fetch (i ∷ _)  zero    = just i
   fetch (_ ∷ is) (suc n) = fetch is n
 
+  -- (decision B) every compare with 0 as a condition right after its writer (`SMCore.ZfWriter`): what the
+  -- lowering's flags fact reads (`VCode.Compile.ZfJoin` places them so)
+  ZfGuard : AbstractTrace → Set
+  ZfGuard prog = ∀ p r z ℓ → fetch prog p ≡ just (instr-ctrl (c-branch-reg (cd-zf r) z ℓ))
+               → Σ ℕ (λ q → (p ≡ suc q) × Σ AbstractInstr (λ w → (fetch prog q ≡ just w) × ZfWriter w r))
+
   ------------------------------------------------------------------------
   -- D152 / plan 0.88 A1: RELOCATION, the fetch half.
   --
@@ -1577,72 +1583,75 @@ module FlatMachine {FS : FrameSemantics} where
   -- the whole program — stated as AGREEMENT of the two scans, which is the
   -- form a caller can actually produce (`LabelScope`'s window lemmas).
   ------------------------------------------------------------------------
-  do-call-code-prefix : ∀ (t₁ t₂ : AbstractTrace) (mv : Maybe (StoredValue FS))
-                          (fs : FlatState)
-    → (∀ tg → find-thunk (t₁ ++ t₂) tg ≡ find-thunk t₁ tg)
-    → do-call-code (t₁ ++ t₂) mv fs ≡ do-call-code t₁ mv fs
-  do-call-code-prefix t₁ t₂ (just (SV-Code ℓ))  fs ft = cong (λ mj → do-call-at mj fs) (ft ℓ)
-  do-call-code-prefix t₁ t₂ (just (SV-Tag _))   fs _  = refl
-  do-call-code-prefix t₁ t₂ (just (SV-Lit _ _)) fs _  = refl
-  do-call-code-prefix t₁ t₂ (just (SV-Ptr _))   fs _  = refl
-  do-call-code-prefix t₁ t₂ nothing             fs _  = refl
+  -- (decision B: two programs whose scans agree, any two — `VCode.Compile.ZfJoin`'s rewrite keeps every
+  -- label and entry where it was — run every instruction alike; the prefix is the case `t₁ ++ t₂`, `t₁`)
+  do-call-code-agree : ∀ (t t′ : AbstractTrace) (mv : Maybe (StoredValue FS)) (fs : FlatState)
+    → (∀ tg → find-thunk t tg ≡ find-thunk t′ tg)
+    → do-call-code t mv fs ≡ do-call-code t′ mv fs
+  do-call-code-agree t t′ (just (SV-Code ℓ))  fs ft = cong (λ mj → do-call-at mj fs) (ft ℓ)
+  do-call-code-agree t t′ (just (SV-Tag _))   fs _  = refl
+  do-call-code-agree t t′ (just (SV-Lit _ _)) fs _  = refl
+  do-call-code-agree t t′ (just (SV-Ptr _))   fs _  = refl
+  do-call-code-agree t t′ nothing             fs _  = refl
 
-  do-call-sv-prefix : ∀ (t₁ t₂ : AbstractTrace) (sv : StoredValue FS) (fs : FlatState)
-    → (∀ tg → find-thunk (t₁ ++ t₂) tg ≡ find-thunk t₁ tg)
-    → do-call-sv (t₁ ++ t₂) sv fs ≡ do-call-sv t₁ sv fs
-  do-call-sv-prefix t₁ t₂ (SV-Ptr (AtDynamic hl)) fs ft =
-    do-call-code-prefix t₁ t₂ (heapMem (floc fs) (sucHL hl)) fs ft
-  do-call-sv-prefix t₁ t₂ (SV-Ptr (AtStack _ _))  fs _  = refl
-  do-call-sv-prefix t₁ t₂ (SV-Tag _)              fs _  = refl
-  do-call-sv-prefix t₁ t₂ (SV-Lit _ _)            fs _  = refl
-  do-call-sv-prefix t₁ t₂ (SV-Code _)             fs _  = refl
-
-  do-call-prefix : ∀ (t₁ t₂ : AbstractTrace) (fs : FlatState)
-    → (∀ tg → find-thunk (t₁ ++ t₂) tg ≡ find-thunk t₁ tg)
-    → do-call (t₁ ++ t₂) fs ≡ do-call t₁ fs
-  do-call-prefix t₁ t₂ fs ft = do-call-sv-prefix t₁ t₂ (fclosure fs) fs ft
+  do-call-sv-agree : ∀ (t t′ : AbstractTrace) (sv : StoredValue FS) (fs : FlatState)
+    → (∀ tg → find-thunk t tg ≡ find-thunk t′ tg)
+    → do-call-sv t sv fs ≡ do-call-sv t′ sv fs
+  do-call-sv-agree t t′ (SV-Ptr (AtDynamic hl)) fs ft =
+    do-call-code-agree t t′ (heapMem (floc fs) (sucHL hl)) fs ft
+  do-call-sv-agree t t′ (SV-Ptr (AtStack _ _))  fs _  = refl
+  do-call-sv-agree t t′ (SV-Tag _)              fs _  = refl
+  do-call-sv-agree t t′ (SV-Lit _ _)            fs _  = refl
+  do-call-sv-agree t t′ (SV-Code _)             fs _  = refl
 
   -- Enumerated, like every other dispatch in this module: `flat-exec-instr`'s
   -- catch-all does not reduce on a variable instruction, and `ProgFree` is a
   -- catch-all too, so there is no way to route the easy 32 through one clause.
-  test-prefix : ∀ (mb : Maybe Bool) (m : LabelId) (t₁ t₂ : AbstractTrace) (fs : FlatState)
-              → find-label (t₁ ++ t₂) m ≡ find-label t₁ m
-              → do-branch-test mb m (t₁ ++ t₂) fs ≡ do-branch-test mb m t₁ fs
-  test-prefix (just b) m t₁ t₂ fs e = cong (λ mj → do-branch-at b mj fs) e
-  test-prefix nothing  m t₁ t₂ fs e = refl
+  test-agree : ∀ (mb : Maybe Bool) (m : LabelId) (t t′ : AbstractTrace) (fs : FlatState)
+             → find-label t m ≡ find-label t′ m
+             → do-branch-test mb m t fs ≡ do-branch-test mb m t′ fs
+  test-agree (just b) m t t′ fs e = cong (λ mj → do-branch-at b mj fs) e
+  test-agree nothing  m t t′ fs e = refl
+
+  flat-exec-instr-agree :
+    ∀ (i : AbstractInstr) (t t′ : AbstractTrace) (fs : FlatState)
+    → (∀ tg → find-label t tg ≡ find-label t′ tg)
+    → (∀ tg → find-entry t tg ≡ find-entry t′ tg)
+    → flat-exec-instr i t fs ≡ flat-exec-instr i t′ fs
+  flat-exec-instr-agree (instr-load _ _) t t′ fs _ _ = refl
+  flat-exec-instr-agree (instr-store _ _) t t′ fs _ _ = refl
+  flat-exec-instr-agree (instr-sigop _)            t t′ fs _  _  = refl
+  flat-exec-instr-agree instr-save-closure-reg     t t′ fs _  _  = refl
+  flat-exec-instr-agree (instr-alloc-heap _ _)       t t′ fs _  _  = refl
+  flat-exec-instr-agree (instr-reg-op out-nz)      t t′ fs _  _  = refl
+  flat-exec-instr-agree (instr-reg-op out-z)       t t′ fs _  _  = refl
+  flat-exec-instr-agree (instr-reg-op (r-dead d₀))       t t′ fs _  _  = refl
+  flat-exec-instr-agree (instr-reg-op (r-sigop _ _ _)) t t′ fs _  _  = refl
+  flat-exec-instr-agree (instr-free-heap _)        t t′ fs _  _  = refl
+  flat-exec-instr-agree (instr-free-chain _)       t t′ fs _  _  = refl
+  flat-exec-instr-agree (instr-room _)             t t′ fs _  _  = refl
+  flat-exec-instr-agree (instr-ctrl (c-label _))   t t′ fs _  _  = refl
+  flat-exec-instr-agree (instr-ctrl (c-entry _ _)) t t′ fs _  _  = refl
+  flat-exec-instr-agree (instr-ctrl (c-start _ _))   t t′ fs _  _  = refl
+  flat-exec-instr-agree (instr-ctrl c-leave)     t t′ fs _  _  = refl
+  flat-exec-instr-agree (instr-ctrl (c-call-fn f)) t t′ fs _  fe =
+    cong (λ mj → do-call-at mj fs) (fe (e-fn f))
+  flat-exec-instr-agree (instr-ctrl (c-ret _))     t t′ fs _  _  = refl
+  flat-exec-instr-agree (instr-ctrl (c-jmp m))                 t t′ fs fl _  =
+    cong (λ mj → do-jump mj fs) (fl m)
+  flat-exec-instr-agree (instr-ctrl (c-branch-tag-zero m))     t t′ fs fl _  =
+    test-agree (tag-test (flat-read-tag (falloc fs) (floc fs))) m t t′ fs (fl m)
+  flat-exec-instr-agree (instr-ctrl (c-branch-reg r z m))     t t′ fs fl _  =
+    test-agree (polar z (reg-test (falloc fs) (floc fs) r)) m t t′ fs (fl m)
+  flat-exec-instr-agree instr-call-closure                     t t′ fs _  fe =
+    do-call-sv-agree t t′ (fclosure fs) fs (λ tg → fe (e-thunk tg))
 
   flat-exec-instr-prefix :
     ∀ (i : AbstractInstr) (t₁ t₂ : AbstractTrace) (fs : FlatState)
     → (∀ tg → find-label (t₁ ++ t₂) tg ≡ find-label t₁ tg)
     → (∀ tg → find-entry (t₁ ++ t₂) tg ≡ find-entry t₁ tg)
     → flat-exec-instr i (t₁ ++ t₂) fs ≡ flat-exec-instr i t₁ fs
-  flat-exec-instr-prefix (instr-load _ _) t₁ t₂ fs _ _ = refl
-  flat-exec-instr-prefix (instr-store _ _) t₁ t₂ fs _ _ = refl
-  flat-exec-instr-prefix (instr-sigop _)            t₁ t₂ fs _  _  = refl
-  flat-exec-instr-prefix instr-save-closure-reg     t₁ t₂ fs _  _  = refl
-  flat-exec-instr-prefix (instr-alloc-heap _ _)       t₁ t₂ fs _  _  = refl
-  flat-exec-instr-prefix (instr-reg-op out-nz)      t₁ t₂ fs _  _  = refl
-  flat-exec-instr-prefix (instr-reg-op out-z)       t₁ t₂ fs _  _  = refl
-  flat-exec-instr-prefix (instr-reg-op (r-dead d₀))       t₁ t₂ fs _  _  = refl
-  flat-exec-instr-prefix (instr-reg-op (r-sigop _ _ _)) t₁ t₂ fs _  _  = refl
-  flat-exec-instr-prefix (instr-free-heap _)        t₁ t₂ fs _  _  = refl
-  flat-exec-instr-prefix (instr-free-chain _)       t₁ t₂ fs _  _  = refl
-  flat-exec-instr-prefix (instr-room _)             t₁ t₂ fs _  _  = refl
-  flat-exec-instr-prefix (instr-ctrl (c-label _))   t₁ t₂ fs _  _  = refl
-  flat-exec-instr-prefix (instr-ctrl (c-entry _ _)) t₁ t₂ fs _  _  = refl
-  flat-exec-instr-prefix (instr-ctrl (c-start _ _))   t₁ t₂ fs _  _  = refl
-  flat-exec-instr-prefix (instr-ctrl c-leave)     t₁ t₂ fs _  _  = refl
-  flat-exec-instr-prefix (instr-ctrl (c-call-fn f)) t₁ t₂ fs _  fe =
-    cong (λ mj → do-call-at mj fs) (fe (e-fn f))
-  flat-exec-instr-prefix (instr-ctrl (c-ret _))     t₁ t₂ fs _  _  = refl
-  flat-exec-instr-prefix (instr-ctrl (c-jmp m))                 t₁ t₂ fs fl _  =
-    cong (λ mj → do-jump mj fs) (fl m)
-  flat-exec-instr-prefix (instr-ctrl (c-branch-tag-zero m))     t₁ t₂ fs fl _  =
-    test-prefix (tag-test (flat-read-tag (falloc fs) (floc fs))) m t₁ t₂ fs (fl m)
-  flat-exec-instr-prefix (instr-ctrl (c-branch-reg r z m))     t₁ t₂ fs fl _  =
-    test-prefix (polar z (reg-test (falloc fs) (floc fs) r)) m t₁ t₂ fs (fl m)
-  flat-exec-instr-prefix instr-call-closure                     t₁ t₂ fs _  fe =
-    do-call-prefix t₁ t₂ fs (λ tg → fe (e-thunk tg))
+  flat-exec-instr-prefix i t₁ t₂ = flat-exec-instr-agree i (t₁ ++ t₂) t₁
 
   ------------------------------------------------------------------------
   -- `Shifted` IS AN EQUATION (D155). The relation names one equation per
