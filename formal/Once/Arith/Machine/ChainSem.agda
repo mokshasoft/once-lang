@@ -20,12 +20,14 @@ open import Data.Maybe.Base using (Maybe; just; nothing)
 open import Data.Product.Base using (_×_; _,_; proj₁; proj₂)
 open import Data.Unit.Base using (⊤; tt)
 open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; cong₂; trans)
+import Relation.Binary.PropositionalEquality
 open import Once.Arith.Type using (NInt)
 open import Once.Arith.Machine.Shape using (Path; flat-off)
 open import Once.Arith.Machine.IR
   using (MArithIR; alit; ainput; aadd; asub; amul; adiv; amod; aneg; acmp; afcmp; shape-as-type)
 open import Once.Arith.Machine.Chain
-  using (Chain; chain; COp; cadd; csub; cmul; Leaf; lword; limm; leafOf; snoc; leafChain; chainOf)
+  using (Chain; chain; COp; cadd; csub; cmul; cdiv; crem; ccmp; Leaf; lword; limm; leafOf; leafIn; snoc; leafChain; chainOf)
+open import Once.Arith.CmpOp using (cmp-bit)
 open import Once.Arith.SigOp.BlockSem using (block-semM; readLeafM)
 import Once.Spec.Word as OnceWord
 open import Once.Spec.Numerics using (TargetNum)
@@ -52,19 +54,28 @@ private
   lit-ok P true  n refl = tt
   lit-ok P false n ()
 
-leafOf-ok : ∀ {sh} (P : ℕ → Set) lim (e : MArithIR sh NInt) → (∀ (p : Path sh NInt) → P (flat-off p))
-          → ∀ {l} → leafOf lim e ≡ just l → LeafOK P l
-leafOf-ok P lim (ainput p)      H refl = H p
-leafOf-ok P lim (alit (+ n))    H eq   = lit-ok P (n <ᵇ lim) n eq
-leafOf-ok P lim (alit -[1+ n ]) H ()
-leafOf-ok P lim (aadd x y)      H ()
-leafOf-ok P lim (asub x y)      H ()
-leafOf-ok P lim (amul x y)      H ()
-leafOf-ok P lim (adiv x y)      H ()
-leafOf-ok P lim (amod x y)      H ()
-leafOf-ok P lim (aneg x)        H ()
-leafOf-ok P lim (acmp o x y)    H ()
-leafOf-ok P lim (afcmp o x y)   H ()
+  -- (prototype) an input word known to be a literal: the literal leaf, or the word's
+  in-ok : ∀ P b n i → P i → ∀ {l} → (if b then just (limm n) else just (lword i)) ≡ just l → LeafOK P l
+  in-ok P true  n i h refl = tt
+  in-ok P false n i h refl = h
+
+  leafIn-ok : ∀ P lim i (m : Maybe ℕ) → P i → ∀ {l} → leafIn lim i m ≡ just l → LeafOK P l
+  leafIn-ok P lim i (just n) h eq   = in-ok P (n <ᵇ lim) n i h eq
+  leafIn-ok P lim i nothing  h refl = h
+
+leafOf-ok : ∀ {sh} (P : ℕ → Set) lim ls (e : MArithIR sh NInt) → (∀ (p : Path sh NInt) → P (flat-off p))
+          → ∀ {l} → leafOf lim ls e ≡ just l → LeafOK P l
+leafOf-ok P lim ls (ainput p)      H eq   = leafIn-ok P lim (flat-off p) (ls (flat-off p)) (H p) eq
+leafOf-ok P lim ls (alit (+ n))    H eq   = lit-ok P (n <ᵇ lim) n eq
+leafOf-ok P lim ls (alit -[1+ n ]) H ()
+leafOf-ok P lim ls (aadd x y)      H ()
+leafOf-ok P lim ls (asub x y)      H ()
+leafOf-ok P lim ls (amul x y)      H ()
+leafOf-ok P lim ls (adiv x y)      H ()
+leafOf-ok P lim ls (amod x y)      H ()
+leafOf-ok P lim ls (aneg x)        H ()
+leafOf-ok P lim ls (acmp o x y)    H ()
+leafOf-ok P lim ls (afcmp o x y)   H ()
 
 private
   snoc-ok : ∀ P o (mc : Maybe Chain) (ml : Maybe Leaf) → (∀ {c} → mc ≡ just c → ChainOK P c)
@@ -78,18 +89,18 @@ private
   leafChain-ok P nothing  h ()
 
 -- ★ a body's chain reads only its leaves' words (`flat-off`)
-chainOf-ok : ∀ {sh} (P : ℕ → Set) lim (e : MArithIR sh NInt) → (∀ (p : Path sh NInt) → P (flat-off p))
-           → ∀ {c} → chainOf lim e ≡ just c → ChainOK P c
-chainOf-ok P lim (aadd x y) H eq = snoc-ok P cadd (chainOf lim x) (leafOf lim y) (chainOf-ok P lim x H) (leafOf-ok P lim y H) eq
-chainOf-ok P lim (asub x y) H eq = snoc-ok P csub (chainOf lim x) (leafOf lim y) (chainOf-ok P lim x H) (leafOf-ok P lim y H) eq
-chainOf-ok P lim (amul x y) H eq = snoc-ok P cmul (chainOf lim x) (leafOf lim y) (chainOf-ok P lim x H) (leafOf-ok P lim y H) eq
-chainOf-ok P lim (ainput p)    H eq = leafChain-ok P (leafOf lim (ainput p)) (leafOf-ok P lim (ainput p) H) eq
-chainOf-ok P lim (alit z)      H eq = leafChain-ok P (leafOf lim (alit z)) (leafOf-ok P lim (alit z) H) eq
-chainOf-ok P lim (adiv x y)    H ()
-chainOf-ok P lim (amod x y)    H ()
-chainOf-ok P lim (aneg x)      H ()
-chainOf-ok P lim (acmp o x y)  H ()
-chainOf-ok P lim (afcmp o x y) H ()
+chainOf-ok : ∀ {sh} (P : ℕ → Set) lim ls (e : MArithIR sh NInt) → (∀ (p : Path sh NInt) → P (flat-off p))
+           → ∀ {c} → chainOf lim ls e ≡ just c → ChainOK P c
+chainOf-ok P lim ls (aadd x y) H eq = snoc-ok P cadd (chainOf lim ls x) (leafOf lim ls y) (chainOf-ok P lim ls x H) (leafOf-ok P lim ls y H) eq
+chainOf-ok P lim ls (asub x y) H eq = snoc-ok P csub (chainOf lim ls x) (leafOf lim ls y) (chainOf-ok P lim ls x H) (leafOf-ok P lim ls y H) eq
+chainOf-ok P lim ls (amul x y) H eq = snoc-ok P cmul (chainOf lim ls x) (leafOf lim ls y) (chainOf-ok P lim ls x H) (leafOf-ok P lim ls y H) eq
+chainOf-ok P lim ls (adiv x y) H eq = snoc-ok P cdiv (chainOf lim ls x) (leafOf lim ls y) (chainOf-ok P lim ls x H) (leafOf-ok P lim ls y H) eq
+chainOf-ok P lim ls (amod x y) H eq = snoc-ok P crem (chainOf lim ls x) (leafOf lim ls y) (chainOf-ok P lim ls x H) (leafOf-ok P lim ls y H) eq
+chainOf-ok P lim ls (acmp o x y) H eq = snoc-ok P (ccmp o) (chainOf lim ls x) (leafOf lim ls y) (chainOf-ok P lim ls x H) (leafOf-ok P lim ls y H) eq
+chainOf-ok P lim ls (ainput p)    H eq = leafChain-ok P (leafOf lim ls (ainput p)) (leafOf-ok P lim ls (ainput p) H) eq
+chainOf-ok P lim ls (alit z)      H eq = leafChain-ok P (leafOf lim ls (alit z)) (leafOf-ok P lim ls (alit z) H) eq
+chainOf-ok P lim ls (aneg x)      H ()
+chainOf-ok P lim ls (afcmp o x y) H ()
 
 -- a weaker property of the same words
 chainOK-map : ∀ {P Q : ℕ → Set} → (∀ i → P i → Q i) → ∀ c → ChainOK P c → ChainOK Q c
@@ -116,6 +127,9 @@ module _ (bits : ℕ) where
   opW cadd = W._⊕_
   opW csub = W._⊖_
   opW cmul = W._⊗_
+  opW cdiv = W._/ˢ_
+  opW crem = W._%ˢ_
+  opW (ccmp o) = cmp-bit bits o
 
   -- the ops, in turn, on the word so far
   restW : (ℕ → Word) → Word → List (COp × Leaf) → Word
@@ -138,24 +152,38 @@ module _ (tn : TargetNum) where
   Leaves : ∀ {sh} → (ℕ → OnceWord.Carrier) → M.⟦ shape-as-type sh ⟧ → Set
   Leaves {sh} lv a = ∀ (p : Path sh NInt) → lv (flat-off p) ≡ readLeafM p a
 
+  -- (prototype) the input words known to be literals (`ls`) are those literals' words
+  Lits : (ℕ → Maybe ℕ) → (ℕ → OnceWord.Carrier) → Set
+  Lits ls lv = ∀ i n → ls i ≡ just n → lv i ≡ OnceWord.Width.fromℤ bits (+ n)
+
   private
     lit-leaf : ∀ lv b n {l} → (if b then just (limm n) else nothing) ≡ just l → leafW bits lv l ≡ OnceWord.Width.fromℤ bits (+ n)
     lit-leaf lv true  n refl = refl
     lit-leaf lv false n ()
 
-  leaf-sound : ∀ {sh} lim (e : MArithIR sh NInt) lv a → Leaves lv a → ∀ {l} → leafOf lim e ≡ just l
+    in-leaf : ∀ lv b n i {v} → (b ≡ true → OnceWord.Width.fromℤ bits (+ n) ≡ v) → lv i ≡ v
+            → ∀ {l} → (if b then just (limm n) else just (lword i)) ≡ just l → leafW bits lv l ≡ v
+    in-leaf lv true  n i h e refl = h refl
+    in-leaf lv false n i h e refl = e
+
+    leafIn-sound : ∀ lim ls lv i {v} → Lits ls lv → lv i ≡ v → ∀ (m : Maybe ℕ) → ls i ≡ m
+                 → ∀ {l} → leafIn lim i m ≡ just l → leafW bits lv l ≡ v
+    leafIn-sound lim ls lv i Ls e (just n) em eq   = in-leaf lv (n <ᵇ lim) n i (λ _ → trans (Relation.Binary.PropositionalEquality.sym (Ls i n em)) e) e eq
+    leafIn-sound lim ls lv i Ls e nothing  em refl = e
+
+  leaf-sound : ∀ {sh} lim ls (e : MArithIR sh NInt) lv a → Leaves lv a → Lits ls lv → ∀ {l} → leafOf lim ls e ≡ just l
              → leafW bits lv l ≡ block-semM e tn a
-  leaf-sound lim (ainput p)        lv a L refl = L p
-  leaf-sound lim (alit (+ n))      lv a L eq   = lit-leaf lv (n <ᵇ lim) n eq
-  leaf-sound lim (alit -[1+ n ])   lv a L ()
-  leaf-sound lim (aadd x y)        lv a L ()
-  leaf-sound lim (asub x y)        lv a L ()
-  leaf-sound lim (amul x y)        lv a L ()
-  leaf-sound lim (adiv x y)        lv a L ()
-  leaf-sound lim (amod x y)        lv a L ()
-  leaf-sound lim (aneg x)          lv a L ()
-  leaf-sound lim (acmp o x y)      lv a L ()
-  leaf-sound lim (afcmp o x y)     lv a L ()
+  leaf-sound lim ls (ainput p)        lv a L Ls eq = leafIn-sound lim ls lv (flat-off p) Ls (L p) (ls (flat-off p)) refl eq
+  leaf-sound lim ls (alit (+ n))      lv a L Ls eq = lit-leaf lv (n <ᵇ lim) n eq
+  leaf-sound lim ls (alit -[1+ n ])   lv a L Ls ()
+  leaf-sound lim ls (aadd x y)        lv a L Ls ()
+  leaf-sound lim ls (asub x y)        lv a L Ls ()
+  leaf-sound lim ls (amul x y)        lv a L Ls ()
+  leaf-sound lim ls (adiv x y)        lv a L Ls ()
+  leaf-sound lim ls (amod x y)        lv a L Ls ()
+  leaf-sound lim ls (aneg x)          lv a L Ls ()
+  leaf-sound lim ls (acmp o x y)      lv a L Ls ()
+  leaf-sound lim ls (afcmp o x y)     lv a L Ls ()
 
   private
     snoc-sound : ∀ o (mc : Maybe Chain) (ml : Maybe Leaf) lv {v₁ v₂}
@@ -172,18 +200,23 @@ module _ (tn : TargetNum) where
     leafChain-sound nothing  lv h ()
 
   -- ★ a body's chain computes the body
-  chain-sound : ∀ {sh} lim (e : MArithIR sh NInt) lv a → Leaves lv a → ∀ {c} → chainOf lim e ≡ just c
+  -- (prototype: and `/`, `%` (the target's signed ones, as `block-semM`'s; an arch's bare divide needs `safeDiv`) and a compare's
+  -- 0/1 word; an input word known to be a literal read as that literal)
+  chain-sound : ∀ {sh} lim ls (e : MArithIR sh NInt) lv a → Leaves lv a → Lits ls lv → ∀ {c} → chainOf lim ls e ≡ just c
               → chainW bits lv c ≡ block-semM e tn a
-  chain-sound lim (aadd x y) lv a L eq =
-    snoc-sound cadd (chainOf lim x) (leafOf lim y) lv (chain-sound lim x lv a L) (leaf-sound lim y lv a L) eq
-  chain-sound lim (asub x y) lv a L eq =
-    snoc-sound csub (chainOf lim x) (leafOf lim y) lv (chain-sound lim x lv a L) (leaf-sound lim y lv a L) eq
-  chain-sound lim (amul x y) lv a L eq =
-    snoc-sound cmul (chainOf lim x) (leafOf lim y) lv (chain-sound lim x lv a L) (leaf-sound lim y lv a L) eq
-  chain-sound lim (ainput p)    lv a L eq = leafChain-sound (leafOf lim (ainput p)) lv (leaf-sound lim (ainput p) lv a L) eq
-  chain-sound lim (alit z)      lv a L eq = leafChain-sound (leafOf lim (alit z)) lv (leaf-sound lim (alit z) lv a L) eq
-  chain-sound lim (adiv x y)    lv a L ()
-  chain-sound lim (amod x y)    lv a L ()
-  chain-sound lim (aneg x)      lv a L ()
-  chain-sound lim (acmp o x y)  lv a L ()
-  chain-sound lim (afcmp o x y) lv a L ()
+  chain-sound lim ls (aadd x y) lv a L Ls eq =
+    snoc-sound cadd (chainOf lim ls x) (leafOf lim ls y) lv (chain-sound lim ls x lv a L Ls) (leaf-sound lim ls y lv a L Ls) eq
+  chain-sound lim ls (asub x y) lv a L Ls eq =
+    snoc-sound csub (chainOf lim ls x) (leafOf lim ls y) lv (chain-sound lim ls x lv a L Ls) (leaf-sound lim ls y lv a L Ls) eq
+  chain-sound lim ls (amul x y) lv a L Ls eq =
+    snoc-sound cmul (chainOf lim ls x) (leafOf lim ls y) lv (chain-sound lim ls x lv a L Ls) (leaf-sound lim ls y lv a L Ls) eq
+  chain-sound lim ls (adiv x y) lv a L Ls eq =
+    snoc-sound cdiv (chainOf lim ls x) (leafOf lim ls y) lv (chain-sound lim ls x lv a L Ls) (leaf-sound lim ls y lv a L Ls) eq
+  chain-sound lim ls (amod x y) lv a L Ls eq =
+    snoc-sound crem (chainOf lim ls x) (leafOf lim ls y) lv (chain-sound lim ls x lv a L Ls) (leaf-sound lim ls y lv a L Ls) eq
+  chain-sound lim ls (acmp o x y) lv a L Ls eq =
+    snoc-sound (ccmp o) (chainOf lim ls x) (leafOf lim ls y) lv (chain-sound lim ls x lv a L Ls) (leaf-sound lim ls y lv a L Ls) eq
+  chain-sound lim ls (ainput p)    lv a L Ls eq = leafChain-sound (leafOf lim ls (ainput p)) lv (leaf-sound lim ls (ainput p) lv a L Ls) eq
+  chain-sound lim ls (alit z)      lv a L Ls eq = leafChain-sound (leafOf lim ls (alit z)) lv (leaf-sound lim ls (alit z) lv a L Ls) eq
+  chain-sound lim ls (aneg x)      lv a L Ls ()
+  chain-sound lim ls (afcmp o x y) lv a L Ls ()

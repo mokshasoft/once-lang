@@ -29,10 +29,11 @@ open import Once.CCC.Label using (EntryId)
 open import Once.LinCore.Core.Syntax fmt using (One; Defs; LTm; LF∙; μt)
 open import Once.LinCore.Core.Values fmt bw using (wsz)
 open import Once.LinCore.VCode.Syntax fmt using (VFun; vfun; module VFun; VCode; VBlock)
-open import Once.LinCore.VCode.Compile.Lower fmt bw using (needC; needB; module Lowering; module ProgramV; cellW; muLay; flatK?)
+open import Once.LinCore.VCode.Compile.Lower fmt bw using (needC; needB; module Lowering; module ProgramV; flatK?; verdictOf)
+open import Once.LinCore.VCode.Lowering.ArmCases fmt bw using (module Arms)
 open import Once.LinCore.Image.Universe fmt bw using (univ; module ProgramW; module In)
 open import Once.LinCore.Image.Machine fmt bw using (Key; bsig; kbody1; kbodyω; kfold; kbfold; kobs; kcopy; kfree; ktr1; ktrω; ktro; ktrc; ktrf)
-open import Once.LinCore.CoreOpt.Recognise.Monoid fmt using (monoidFold?; mfold; mcase)
+open import Once.LinCore.CoreOpt.Recognise.Monoid fmt using (mfold; mcase)
 open import Once.LinCore.CoreOpt.Recognise.Verdict fmt using (lentRead)
 open import Once.SourcePath using (SrcPath)
 
@@ -40,21 +41,16 @@ module Walk {Γ} (ds : Defs Γ) (f : LTm Γ One One) (Q : VFun ℕ → Set)
             (q-mk : ∀ x ps c bs → Q (vfun x (1 ⊔ (needC c ⊔ needB bs)) ps c bs 1)) where
   open ProgramW ds f (univ ds f) refl using (U; ncty)
   open ProgramV ds f (univ ds f) refl using (funsOf)
-  open Lowering U ncty using (lowBlock; monoidFoldFun; monoidFoldOr; lentFoldFun; lentFoldOr; blockFun; tramp; trampCm; trampFm)
+  open Lowering U ncty using (lowBlock; armOr; lentFoldFun; lentFoldOr; blockFun; tramp; trampCm; trampFm)
   open In U using (BIn)
 
   q-low : ∀ {σ} j (κ : Key σ) ev → Q (lowBlock j κ ev)
   q-low {bsig nothing A B}  j κ ev = q-mk _ _ _ _
   q-low {bsig (just E) A B} j κ ev = q-mk _ _ _ _
 
-  -- (plan 0.159 T3b) an owned fold's arm, the op form or the case form
-  q-sum : ∀ j wE wC r → Q (monoidFoldFun j wE wC r)
-  q-sum j wE wC (mfold c g s h) = q-mk _ _ _ _
-  q-sum j wE wC (mcase c z)     = q-mk _ _ _ _
-
-  q-or : ∀ {Γ′} (ds′ : Defs Γ′) j F {E A} {pa : SrcPath} alg ev (m : Maybe _) → Q (monoidFoldOr ds′ j F {E} {A} {pa} alg ev m)
-  q-or ds′ j F {E} alg ev (just r) = q-sum j (wsz E) (cellW (muLay F) (wsz (LF∙ F (μt F)))) r
-  q-or ds′ j F {pa = pa} alg ev nothing  = q-low j (kfold {at = pa} ds′ F alg) ev
+  -- an owned fold's arm, whatever its verdict (`Lowering.ArmCases`: every schema is a `mkFun`)
+  q-arm : ∀ {Γ′} (ds′ : Defs Γ′) j F {E A} {pa : SrcPath} alg ev v → Q (armOr ds′ j F {E} {A} {pa} alg ev v)
+  q-arm ds′ j F {pa = pa} alg ev v = Arms.armOr-p U ncty {Q} j ds′ F alg ev v (λ ps c bs → q-mk _ ps c bs) (q-low j (kfold {at = pa} ds′ F alg) ev)
 
   -- (plan 0.159 T3b S6b) a lent fold's arm
   q-lent : ∀ j wE r → Q (lentFoldFun j wE r)
@@ -66,7 +62,7 @@ module Walk {Γ} (ds : Defs Γ) (f : LTm Γ One One) (Q : VFun ℕ → Set)
   q-lor ds′ j F {pa = pa} p alg ev nothing  = q-low j (kbfold {at = pa} ds′ F p alg) ev
 
   q-block : ∀ {σ} j (κ : Key σ) ev → Q (blockFun j κ ev)
-  q-block j (kfold ds′ F alg) ev       = q-or ds′ j F alg ev (monoidFold? ds′ F alg)
+  q-block j κ@(kfold ds′ F alg) ev     = q-arm ds′ j F alg ev (verdictOf κ)
   q-block j κ@(kbody1 _ _ _) ev        = q-low j κ ev
   q-block j κ@(kbodyω _ _ _) ev        = q-low j κ ev
   q-block j (kbfold ds′ F p alg) ev    = q-lor ds′ j F p alg ev (lentRead ds′ F alg)

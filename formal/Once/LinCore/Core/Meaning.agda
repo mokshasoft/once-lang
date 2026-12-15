@@ -16,8 +16,9 @@
 {-# OPTIONS --guardedness #-}
 
 open import Agda.Builtin.Sigma using (_,_; fst; snd)
-open import Data.Unit.Base using (tt)
-open import Data.Sum.Base using (inj₁; inj₂)
+open import Data.Unit.Base using (⊤; tt)
+open import Data.Sum.Base using (_⊎_; inj₁; inj₂)
+open import Data.Product using (_×_)
 open import Agda.Builtin.Equality using (_≡_; refl)
 open import Once.Spec.Numerics using (TargetNum)
 open import Once.Spec.Word using (Carrier)
@@ -46,6 +47,33 @@ opF s x = fmapT (fromV (SigOpInfo.conB (info s)))
 -- the same, on the core's values
 opB : (s : Sig) → ⟦ ⌜ sdom s ⌝ ⟧ → T ⟦ ⌜ scod s ⌝ ⟧
 opB s x = fmapT (fromF (scod s)) (opF s (toF (sdom s) x))
+
+------------------------------------------------------------------------
+-- 5½. (plan 0.159 M-Acc) A LIST WALK, by its parts' meanings: `mn` the nil part's (at the unit and the
+-- accumulator), `ms` the cons part's (at the head and the accumulator). The round opens the list's layer:
+-- at nil it is done with the nil part's answer, at a node it goes round again with the tail, untouched,
+-- and the accumulator the cons part gave (`Syntax.k-roundL`'s constructors, read through). The walk is
+-- the loop of rounds, by the list's induction (a finite block: `Syntax.k-walkL`).
+------------------------------------------------------------------------
+
+-- a list of words (`Kone ⊕f (Kb b ⊗f Idf)`)
+roundL : ∀ {b} {A B : Set} → (⊤ × A → T B) → ((⟦ Bt b ⟧ × ⊤) × A → T A) → A
+       → FS (Kone ⊕f (Kb b ⊗f Idf)) (Mu (Kone ⊕f (Kb b ⊗f Idf))) → T (B ⊎ (Mu (Kone ⊕f (Kb b ⊗f Idf)) × A))
+roundL mn ms a (inj₁ u)       = fmapT inj₁ (mn (u , a))
+roundL mn ms a (inj₂ (h , t)) = fmapT (λ a′ → inj₂ (t , a′)) (ms ((h , tt) , a))
+
+walkL : ∀ {b} {A B : Set} → (⊤ × A → T B) → ((⟦ Bt b ⟧ × ⊤) × A → T A) → Mu (Kone ⊕f (Kb b ⊗f Idf)) → A → T B
+walkL mn ms (inμ (inj₁ u))       a = mn (u , a)
+walkL mn ms (inμ (inj₂ (h , t))) a = bindT (ms ((h , tt) , a)) (walkL mn ms t)
+
+-- a counter (`Kone ⊕f Idf`)
+roundN : ∀ {A B : Set} → (⊤ × A → T B) → (⊤ × A → T A) → A → FS (Kone ⊕f Idf) (Mu (Kone ⊕f Idf)) → T (B ⊎ (Mu (Kone ⊕f Idf) × A))
+roundN mn ms a (inj₁ u) = fmapT inj₁ (mn (u , a))
+roundN mn ms a (inj₂ t) = fmapT (λ a′ → inj₂ (t , a′)) (ms (tt , a))
+
+walkN : ∀ {A B : Set} → (⊤ × A → T B) → (⊤ × A → T A) → Mu (Kone ⊕f Idf) → A → T B
+walkN mn ms (inμ (inj₁ u)) a = mn (u , a)
+walkN mn ms (inμ (inj₂ t)) a = bindT (ms (tt , a)) (walkN mn ms t)
 
 ------------------------------------------------------------------------
 -- 6. ★ THE MEANING, mutual with the recursion operators (`evalᴰ`'s shape).
@@ -194,6 +222,11 @@ module Sem {Γ : Cx} (ρ : Env Γ) where
     Lᴮ (k-nout {F})  e         v             = fmapT (coh⁻¹ F (Nu F)) (outν v)
     Lᴮ (k-const {v = v}) e     _             = ret (lit v)
     Lᴮ (k-op {s})    e         x             = opB s x
+    -- (plan 0.159 M-Acc) a list walk's round, and its loop
+    Lᴮ (k-roundL βn βs) e      (l , a)       = roundL (Lᴮ βn e) (Lᴮ βs e) a (outμ l)
+    Lᴮ (k-roundN βn βs) e      (l , a)       = roundN (Lᴮ βn e) (Lᴮ βs e) a (outμ l)
+    Lᴮ (k-walkL {βn = βn} {βs}) e (l , a)    = walkL (Lᴮ βn e) (Lᴮ βs e) l a
+    Lᴮ (k-walkN {βn = βn} {βs}) e (l , a)    = walkN (Lᴮ βn e) (Lᴮ βs e) l a
 
     cataB : ∀ F {X : Set} → (FS F X → T X) → Mu F → T X
     cataB F alg (inμ w) = bindT (travB F F alg w) alg

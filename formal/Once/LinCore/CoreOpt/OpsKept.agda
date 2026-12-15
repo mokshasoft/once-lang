@@ -31,10 +31,15 @@ open import Data.Product.Base using (_×_; _,_)
 open import Data.Sum using (inj₁; inj₂)
 open import Data.Unit.Base using (⊤; tt)
 open import Once.LinCore.Core.Syntax fmt
-open import Once.LinCore.CoreOpt.Rewrite fmt using (m1; blk?; gd?; wordsOnly; KEnv; kid; kω; kωᶜ; k⊗; sub; go; subBev; subFst; subSnd; onlyId)
+open import Once.LinCore.CoreOpt.Rewrite fmt using (m1; blk?; gd?; wordsOnly; KEnv; kid; kω; kωᶜ; k⊗; kno; sub; go; subBev; subFst; subSnd; onlyId)
 open import Once.LinCore.CoreOpt.Lifted fmt
 open import Once.LinCore.CoreOpt.KnownTag fmt using (Arm; al; ar; Sd; sk; ss; Pd; pd; afterA; afterSd; afterP; liftA; liftS; combA; combS; distA; fromP; DistV; dv; nv; distV; sd?; pd?; sdComp; pick; foldTm; caseK; CaseV; cv; ncv; caseV; liftCaseK; liftK; CompV; cv-lamω; cv-case; cv-lift; cv-other; compV; ktT; ktE; ktC; ktIter; kt)
 open import Once.LinCore.CoreOpt.KnownClosure fmt using (Kc; kc-c; kc-l; bodyTm; En; en-id; en-tm; enTm; enAfter; enB; Pos; Pl; pl-id; pl-∘; pl-⊗l; pl-⊗r; pl-a₁; pl-a₂; pl-a₃; pl-a⁻₁; pl-a⁻₂; pl-a⁻₃; pl-sl; pl-sr; pl-ρ; pl-ρ⁻; pl-λ; pl-λ⁻; pl-b; plTm; Fd; fd-k; fd-f; fd-g; fd-l; fd-r; fd-b; fdX; fdRest; fdBody; Lv; lv-id; lv-one; atLv; Ev; ev-0; ev-∘; ev-b; betaE; evAt; at-call; at-tail; at-fuse; here; fd?; kcOne; fdOne)
+open import Once.LinCore.CoreOpt.KnownSelect fmt using (SelV; sv; nsv; selV; selS; selR; pickT; selC; injOf)
+open import Once.LinCore.CoreOpt.KnownClosure fmt using (flatL)
+open import Once.LinCore.Core.BoolSwap fmt using (isBool)
+open import Relation.Binary.PropositionalEquality using (refl)
+open import Data.Bool.Base using (true; false)
 open import Once.LinCore.CoreOpt.ExpMap fmt using (Mp; mp-ev; mp-lift; mp-pre; MpV; mpv; mp?; mpSub; expG; expMap)
 import Data.Bool
 open import Once.LinCore.CoreOpt.MaybeLaws fmt using (OkM; okTriv; m1-ok; m2-ok; bind-ok)
@@ -122,6 +127,7 @@ KP ds kid         = []
 KP ds (kω b)      = P ds b
 KP ds (kωᶜ b₀)    = P ds b₀
 KP ds (k⊗ k₁ k₂)  = KP ds k₁ ++ KP ds k₂
+KP ds kno         = []
 
 module _ {Γ} (ds : Defs Γ) {Z : List Sig} where
   onlyId-ok : ∀ {Y X A B} (k : KEnv {Γ} Y X) (t : Tm Γ Y A B) → P ds t ⊆ Z → OkM (λ t′ → P ds t′ ⊆ Z) (onlyId k t)
@@ -129,11 +135,13 @@ module _ {Γ} (ds : Defs Γ) {Z : List Sig} where
   onlyId-ok (kω b)     t h = tt
   onlyId-ok (kωᶜ b₀)   t h = tt
   onlyId-ok (k⊗ k₁ k₂) t h = tt
+  onlyId-ok kno        t h = tt
 
   subBev-ok : ∀ {g A B X} (k : KEnv {Γ} (Fn many g A B) X) → KP ds k ⊆ Z → OkM (λ t′ → P ds t′ ⊆ Z) (subBev k)
   subBev-ok kid      hk = ⊆[]
   subBev-ok (kω b)   hk = hk
   subBev-ok (kωᶜ b₀) hk = ⊆++ hk ⊆[]
+  subBev-ok kno      hk = tt
 
   mutual
     go-ok : ∀ {Y X A B} (t : Tm Γ Y A B) (k : KEnv {Γ} Y X) → P ds t ⊆ Z → KP ds k ⊆ Z
@@ -186,11 +194,13 @@ module _ {Γ} (ds : Defs Γ) {Z : List Sig} where
               → OkM (λ t′ → P ds t′ ⊆ Z) (subFst k f)
     subFst-ok kid f h hk        = h
     subFst-ok (k⊗ k₁ k₂) f h hk = m1-ok {Q = λ t′ → P ds t′ ⊆ Z} (go f k₁) (go-ok f k₁ h (l⊆ hk)) (λ a q → q)
+    subFst-ok kno f h hk        = tt
 
     subSnd-ok : ∀ {E₁ E₂ A B X} (k : KEnv {Γ} (E₁ ⊗t E₂) X) (f : Tm Γ E₂ A B) → P ds f ⊆ Z → KP ds k ⊆ Z
               → OkM (λ t′ → P ds t′ ⊆ Z) (subSnd k f)
     subSnd-ok kid f h hk        = h
     subSnd-ok (k⊗ k₁ k₂) f h hk = m1-ok {Q = λ t′ → P ds t′ ⊆ Z} (go f k₂) (go-ok f k₂ h (r⊆ {xs = KP ds k₁} hk)) (λ a q → q)
+    subSnd-ok kno f h hk        = tt
 
 ------------------------------------------------------------------------
 -- A known producer: its bodies' and its residue's ops are its own
@@ -426,10 +436,36 @@ module _ {Γ} (ds : Defs Γ) {Z : List Sig} where
     fold-ok f g (sk a) hf hg hs = pick-ok f g a hf hg hs
     fold-ok f g (ss a₁ a₂ r) hf hg (h₁ , h₂ , hr) = ⊆++ (⊆++ (pick-ok f g a₁ hf hg h₁) (pick-ok f g a₂ hf hg h₂)) hr
 
+    -- (plan 0.159 bool L1, `KnownSelect`) a select is its test, structure around it: the test's ops
+    selS-ok : ∀ {E S X} a b (r : Tm Γ E S (X ⊗t (One ⊕t One))) → P ds r ⊆ Z → OkM (λ t → P ds t ⊆ Z) (selS a b r)
+    selS-ok (just false) (just true)  r h = h
+    selS-ok (just true)  (just false) r h = h
+    selS-ok (just false) (just false) r h = h
+    selS-ok (just true)  (just true)  r h = h
+    selS-ok (just false) nothing      r h = tt
+    selS-ok (just true)  nothing      r h = tt
+    selS-ok nothing      _            r h = tt
+
+    selR-ok : ∀ {E S X C} b (f g : Tm Γ E (X ⊗t One) C) (r : Tm Γ E S (X ⊗t (One ⊕t One))) m → P ds r ⊆ Z
+            → OkM (λ t → P ds t ⊆ Z) (selR b f g r m)
+    selR-ok true  f g r (just refl) h = selS-ok (injOf f) (injOf g) r h
+    selR-ok true  f g r nothing     h = tt
+    selR-ok false f g r m           h = tt
+
+    pickT-ok : ∀ {E S C} (m : Maybe (Tm Γ E S C)) (u : Tm Γ E S C) → OkM (λ t → P ds t ⊆ Z) m → P ds u ⊆ Z → P ds (pickT m u) ⊆ Z
+    pickT-ok (just t) u hm hu = hm
+    pickT-ok nothing  u hm hu = hu
+
+    selC-ok : ∀ {E S A B C} (f : Tm Γ E A C) (g : Tm Γ E B C) (q : Tm Γ E S (A ⊕t B)) (v : SelV q)
+            → P ds f ⊆ Z → P ds g ⊆ Z → P ds q ⊆ Z → P ds (selC f g q v) ⊆ Z
+    selC-ok {C = C} f g _ (sv {X} r) hf hg hq =
+      pickT-ok (selR (flatL X) f g r (isBool C)) (lcase f g ∘l (ldist ∘l r)) (selR-ok (flatL X) f g r (isBool C) hq) (⊆++ (⊆++ hf hg) hq)
+    selC-ok f g q nsv hf hg hq = ⊆++ (⊆++ hf hg) hq
+
     caseK-ok : ∀ {E S A B C} (f : Tm Γ E A C) (g : Tm Γ E B C) (q : Tm Γ E S (A ⊕t B)) m → OkM SdOk m
              → P ds f ⊆ Z → P ds g ⊆ Z → P ds q ⊆ Z → P ds (caseK f g q m) ⊆ Z
     caseK-ok f g q (just s) hm hf hg hq = fold-ok f g s hf hg hm
-    caseK-ok f g q nothing hm hf hg hq  = ⊆++ (⊆++ hf hg) hq
+    caseK-ok f g q nothing hm hf hg hq  = selC-ok f g q (selV q) hf hg hq
 
     liftCaseK-ok : ∀ {E S A B C} (f : Tm Γ One A C) (g : Tm Γ One B C) (q : Tm Γ E S (A ⊕t B)) m → OkM SdOk m
                  → P ds f ⊆ Z → P ds g ⊆ Z → P ds q ⊆ Z → P ds (liftCaseK f g q m) ⊆ Z

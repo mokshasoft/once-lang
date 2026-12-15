@@ -25,7 +25,7 @@ open import Data.List.Properties using (++-identityʳ; ++-assoc; length-++)
 open import Data.List.Relation.Unary.All using (All; []; _∷_)
 open import Data.Maybe.Base using (Maybe; just; nothing)
 open import Data.Product.Base using (_×_; _,_; proj₁; proj₂)
-open import Data.Bool.Base using (true; false)
+open import Data.Bool.Base using (Bool; true; false; if_then_else_)
 open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; trans; cong; subst)
 open import Data.List.Membership.Propositional using (_∈_)
 open import Once.Spec.Numerics using (TargetNum)
@@ -37,6 +37,7 @@ module Once.LinCore.VCode.Lowering.BlocksGrow
   where
 
 open import Once.LinCore.Core.Syntax fmt
+open import Once.LinCore.Core.BoolSwap fmt using (SwapV; sw; nsw; swapV)
 open import Once.LinCore.Image.Configurations fmt bw using (_∣_)
 open import Once.LinCore.Image.Machine fmt bw
 open import Once.LinCore.Image.Universe fmt bw
@@ -150,6 +151,11 @@ module G (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S)
   hdr-≤ : ∀ c → c ≤ proj₂ (freshV 4 (proj₂ (freshV 1 c)))
   hdr-≤ c = ≤-trans (freshV-≤ 1 c) (freshV-≤ 4 (proj₂ (freshV 1 c)))
 
+  -- (plan 0.159 bool L1) `Bool`'s braiding: one fresh name, or none
+  swapL-≤ : ∀ {Γ A B C} (f : LTm Γ A C) (g : LTm Γ B C) ns c (v : SwapV f g) → c ≤ proj₂ (proj₂ (swapL f g ns c v))
+  swapL-≤ f g ns c sw  = freshV-≤ 1 c
+  swapL-≤ f g ns c nsw = ≤-refl
+
   -- ★ a prim's code raises the counter
   lowP-≤ : ∀ {Γ} (ds : Defs Γ) {A B} (g : LTm Γ A B) (p : PrimIn ds g) ns c → c ≤ proj₂ (proj₂ (lowP ds g p ns c))
   lowP-≤ ds linl p ns c = freshV-≤ 1 c
@@ -176,7 +182,7 @@ module G (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S)
   lowP-≤ ds (_ ∘l _) () ns c
   lowP-≤ ds (_ ⊗l _) () ns c
   lowP-≤ ds dup () ns c
-  lowP-≤ ds (lcase _ _) () ns c
+  lowP-≤ ds (lcase f g) p ns c = swapL-≤ f g ns c (swapV f g)
   lowP-≤ ds lzero () ns c
   lowP-≤ ds (lcata _ _ _) () ns c
   lowP-≤ ds (lapp _) () ns c
@@ -202,16 +208,46 @@ module G (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S)
   callK-g : ∀ (i : Nm → VIns ℕ) w {kk} → KGN kk → ∀ σ → Grows σ (proj₂ (callK i w kk σ))
   callK-g i w {kk} kg σ = let r = freshN w σ in pre-g (i (proj₁ r) ∷ []) (kk (proj₁ r) (proj₂ r)) (grows-from refl (freshN-≤ w σ) (kg _ _))
 
+  -- either side of a test
+  if-g : ∀ (b : Bool) {σ} (x y : VCode ℕ × St) → Grows σ (proj₂ x) → Grows σ (proj₂ y) → Grows σ (proj₂ (if b then x else y))
+  if-g true  x y gx gy = gx
+  if-g false x y gx gy = gy
+
+  -- (plan 0.159 tree T4) a null-tested call: three blocks reserved, the join's and the call's names, the two arms
+  -- filled, the continuation, the join filled
+  nullC-g : ∀ x nullRes (mk : Nm → VIns ℕ) w {kk} → KGN kk → ∀ σ → Grows σ (proj₂ (nullC x nullRes mk w kk σ))
+  nullC-g x nullRes mk w {kk} kg σ =
+    let s₀ = proj₂ (reserve σ) ; s₁ = proj₂ (reserve s₀) ; s₂ = proj₂ (reserve s₁)
+        rk = freshN w s₂ ; s₃ = proj₂ rk ; rc = freshN w s₃ ; s₄ = proj₂ rc
+        g₀ : Grows σ s₀
+        g₀ = grows-reserve
+        g₁ = grows-trans g₀ (grows-reserve {s₀}) ; g₂ = grows-trans g₁ (grows-reserve {s₁})
+        g₃ = grows-trans g₂ (grows-same {s₂} {s₃} refl (freshN-≤ w s₂))
+        g₄ = grows-trans g₃ (grows-same {s₃} {s₄} refl (freshN-≤ w s₃))
+        f₁ = grows-fill {s = σ} (vblock [] (jmp (proj₁ (reserve s₁)) nullRes)) grows-refl g₄
+        σ₁ = fill (proj₁ (reserve σ)) (vblock [] (jmp (proj₁ (reserve s₁)) nullRes)) s₄
+        f₂ = grows-fill {s = s₀} (vblock [] (mk (proj₁ rc) ⨾ jmp (proj₁ (reserve s₁)) (proj₁ rc))) g₀ f₁
+        σ₂ = fill (proj₁ (reserve s₀)) (vblock [] (mk (proj₁ rc) ⨾ jmp (proj₁ (reserve s₁)) (proj₁ rc))) σ₁
+    in grows-fill {s = s₁} (vblock (proj₁ rk) (proj₁ (kk (proj₁ rk) σ₂))) g₁ (grows-trans f₂ (kg (proj₁ rk) σ₂))
+
   -- (G1) a direct call, or a flat copy's or free's renaming
   callN-g : ∀ {Es A B S} (nm : Nms (Es ∣ A ∷ S)) (κ : Key (bsig nothing A B)) j {k : Kont (Es ∣ B ∷ S)} → KG k
           → ∀ σ m → Grows σ (proj₂ (callN nm κ j k σ m))
   callN-g nm κ j kg σ (just (ffree w)) = kg _ σ
-  callN-g {B = B} nm κ j {k} kg σ nothing = callK-g (vcall (nameOf j) (topO nm)) (wsz B) {λ rs → k (withTop nm rs)} (λ rs → kg _) σ
+  callN-g {B = B} nm κ j {k} kg σ nothing =
+    if-g (nullK κ) (nullC (hd (topO nm)) [] (vcall (nameOf j) (topO nm)) (wsz B) (λ rs → k (withTop nm rs)) σ)
+         (callK (vcall (nameOf j) (topO nm)) (wsz B) (λ rs → k (withTop nm rs)) σ)
+         (nullC-g (hd (topO nm)) [] (vcall (nameOf j) (topO nm)) (wsz B) {λ rs → k (withTop nm rs)} (λ rs → kg _) σ)
+         (callK-g (vcall (nameOf j) (topO nm)) (wsz B) {λ rs → k (withTop nm rs)} (λ rs → kg _) σ)
 
   callJ-g : ∀ {E Es A B S} (nm : Nms (E ∷ Es ∣ A ∷ S)) (κ : Key (bsig (just E) A B)) j {k : Kont (E ∷ Es ∣ B ∷ S)} → KG k
           → ∀ σ m → Grows σ (proj₂ (callJ nm κ j k σ m))
   callJ-g nm κ j kg σ (just (fcopy w)) = kg _ σ
-  callJ-g {B = B} nm κ j {k} kg σ nothing = callK-g (vcall (nameOf j) (topE nm ++ topO nm)) (wsz B) {λ rs → k (withTop nm rs)} (λ rs → kg _) σ
+  callJ-g {B = B} nm κ j {k} kg σ nothing =
+    if-g (nullK κ) (nullC (hd (topE nm)) (topE nm) (vcall (nameOf j) (topE nm ++ topO nm)) (wsz B) (λ rs → k (withTop nm rs)) σ)
+         (callK (vcall (nameOf j) (topE nm ++ topO nm)) (wsz B) (λ rs → k (withTop nm rs)) σ)
+         (nullC-g (hd (topE nm)) (topE nm) (vcall (nameOf j) (topE nm ++ topO nm)) (wsz B) {λ rs → k (withTop nm rs)} (λ rs → kg _) σ)
+         (callK-g (vcall (nameOf j) (topE nm ++ topO nm)) (wsz B) {λ rs → k (withTop nm rs)} (λ rs → kg _) σ)
 
   -- the list copy's loop: nine blocks reserved, the continuation, the nine filled (each at an index past `σ₀`'s)
   copyV-g : ∀ e wL {kk} → KGN kk → ∀ σ₀ → Grows σ₀ (proj₂ (copyV e wL kk σ₀))
@@ -355,7 +391,7 @@ module G (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S)
   primC-g ds (_ ∘l _) () a kg σ
   primC-g ds (_ ⊗l _) () a kg σ
   primC-g ds dup () a kg σ
-  primC-g ds (lcase _ _) () a kg σ
+  primC-g ds g@(lcase f h) ev a {kk} kg σ = primL-g (lowP ds g ev a (St.fresh σ)) {kk} kg σ (lowP-≤ ds g ev a (St.fresh σ))
   primC-g ds lzero () a kg σ
   primC-g ds (lcata _ _ _) () a kg σ
   primC-g ds (lapp _) () a kg σ

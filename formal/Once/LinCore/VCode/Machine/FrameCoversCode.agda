@@ -89,6 +89,7 @@ module F {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInstr) (
     need-tail (vcode _ _) c      = Data.Nat.Properties.≤-refl
     need-tail (vop s as rs) c    = Data.Nat.Properties.m≤n⊔m _ (needC c)
     need-tail (vnz _ _) c        = Data.Nat.Properties.≤-refl
+    need-tail (vz _ _) c         = Data.Nat.Properties.≤-refl
     need-tail (vcall _ _ _) c    = Data.Nat.Properties.≤-refl
     need-tail (vcallc _ _ _ _) c = Data.Nat.Properties.≤-refl
 
@@ -157,6 +158,7 @@ module F {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInstr) (
   fit-step P fp (vstate b bl (i@(vcode _ _) ⨾ c) e m st) f     = fit-if _ _ _ f (fitS (Data.Nat.Properties.≤-trans (need-tail i c) (f-code f)) (f-blocks f) (f-stack f))
   fit-step P fp (vstate b bl (i@(vop _ _ _) ⨾ c) e m st) f     = fit-if _ _ _ f (fitS (Data.Nat.Properties.≤-trans (need-tail i c) (f-code f)) (f-blocks f) (f-stack f))
   fit-step P fp (vstate b bl (i@(vnz _ _) ⨾ c) e m st) f       = fit-if _ _ _ f (fitS (Data.Nat.Properties.≤-trans (need-tail i c) (f-code f)) (f-blocks f) (f-stack f))
+  fit-step P fp (vstate b bl (i@(vz _ _)  ⨾ c) e m st) f       = fit-if _ _ _ f (fitS (Data.Nat.Properties.≤-trans (need-tail i c) (f-code f)) (f-blocks f) (f-stack f))
   fit-step P fp (vstate b bl (jmp l as) e m st) f = fit-if _ _ _ f (fit-jump _ l as f)
   fit-step P fp (vstate b bl (brt t l₀ a₀ l₁ a₁) e m st) f =
     fit-if _ _ _ f (fit-maybe _ _ (e t) (λ x → fit-maybe _ _ (Once.CCC.Machine.Flat.FlatMachine.tag-test {FS} (just x)) (λ z → fit-if z _ _ (fit-jump _ l₀ a₀ f) (fit-jump _ l₁ a₁ f)) (fit-mv _ f)) (fit-mv _ f))

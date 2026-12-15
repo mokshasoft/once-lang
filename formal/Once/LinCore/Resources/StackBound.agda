@@ -203,7 +203,7 @@ module Steps (prog : AbstractTrace) (S : Seg prog) where
 
       view : ∀ j → FpView j → fetch prog (suc p) ≡ just j → opens j ≡ nothing
       view _ (fv-ctrl c)        e = viewC c e
-      view _ (fv-alloc _)       e = refl
+      view _ (fv-alloc _ _)     e = refl
       view _ (fv-free _)        e = refl
       view _ (fv-chain _)       e = refl
       view _ (fv-room _)        e = refl
@@ -341,6 +341,8 @@ module Steps (prog : AbstractTrace) (S : Seg prog) where
       (inj₂ (mkInv (trans (cur I) (sym (fall (fpc fs) instr-save-closure-reg fe refl refl))) (svd I))) (inj₁ refl)
   step (instr-alloc-heap ar n)     fs I fe = straight (instr-alloc-heap ar n) fs I fe refl refl
   step (instr-reg-op out-nz)    fs I fe = nz fs (readReg (LocState.regs (floc fs)) Output) I fe
+  step (instr-reg-op out-z)     fs I fe = straight (instr-reg-op out-z) fs I fe refl refl
+  step (instr-reg-op (r-dead d)) fs I fe = straight (instr-reg-op (r-dead d)) fs I fe refl refl
   step (instr-free-heap n)      fs I fe = straight (instr-free-heap n) fs I fe refl refl
   step (instr-free-chain n)     fs I fe = straight (instr-free-chain n) fs I fe refl refl
   step (instr-reg-op (r-sigop si as d)) fs I fe = straight (instr-reg-op (r-sigop si as d)) fs I fe refl refl

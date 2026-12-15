@@ -23,7 +23,7 @@ open import Once.LinCore.Core.FlatTypes using (Base)
 
 module Once.LinCore.VCode.Arm.Monoid.AddInUniverse (fmt : TargetNum) (bw : Base → ℕ) where
 
-open import Data.Bool using (Bool; true; false; if_then_else_)
+open import Data.Bool using (Bool; true; false; if_then_else_; _∧_; _∨_)
 open import Data.Unit.Base using (⊤; tt)
 open import Data.Maybe.Base using (Maybe; just; nothing; _>>=_; map)
 open import Data.Product.Base using (Σ; _×_; _,_; proj₁; proj₂)
@@ -33,7 +33,9 @@ open import Data.List.Membership.Propositional using (_∈_)
 open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl)
 open import Once.LinCore.Core.FlatTypes using (int; Lit)
 open import Once.LinCore.Core.Syntax fmt
+open import Once.LinCore.Core.BoolSwap fmt using (SwapV; sw; nsw; swapV; swT; isInr; isInl; isOne; isBool)
 open import Once.LinCore.CoreOpt.Normalise fmt using (SV; sv-unit; sv-pair; sv-inl; sv-inr; sv-var; sv-lit; sv-op; sv-lam1; sv-lamω; sv-lamωᶜ; sv-ct;
+  sv-in; sv-cond; distV; distM; maybeF; hidden; stepC;
   envOf; pureSig; Found; found; findBody; Fuelled; give; unread; nf; step; label1; labelω; cap; normal)
 open import Once.LinCore.CoreOpt.Recognise.MonoidInversion fmt using (LIST; NAT)
 open import Once.LinCore.Image.Machine fmt bw
@@ -62,6 +64,9 @@ module S (U : Univ) (kin : ∀ {κ} → κ ∈ allK U → In.BIn U κ) where
              → (lct (Fn many g A B) ≡ true → BIn (_ , kbodyω ds (cin b) (cin-gd b γ))) → BIn (_ , kbody1 ds b γ)
              → OkV c X → OkV (sv-lamωᶜ ds b c) (Fn many g A B)
     ok-ct    : ∀ {l X c} → OkV c X → OkV (sv-ct c) (Ct l X)
+    -- (prototype, SA) a node built; a conditional (its test at any type)
+    ok-in    : ∀ {F x} → OkV x (LF∙ F (μt F)) → OkV (sv-in x) (μt F)
+    ok-cond  : ∀ {c a b A C} → OkV c C → OkV a A → OkV b A → OkV (sv-cond c a b) A
 
   -- a run's result
   RunOK : Maybe (ℕ × SV) → LTy → Set
@@ -89,6 +94,129 @@ module S (U : Univ) (kin : ∀ {κ} → κ ∈ allK U → In.BIn U κ) where
     if-ok true  j m o = ok-op refl m o
     if-ok false j m o = tt
 
+    -- (prototype, SA) a distribution's result: absent, or at the distributed type
+    MOk : Maybe SV → LTy → Set
+    MOk nothing  A = ⊤
+    MOk (just y) A = OkV y A
+
+    maybe-ok : ∀ m {A} j → MOk m A → RunOK (maybeF m j) A
+    maybe-ok (just y) j o = o
+    maybe-ok nothing  j o = tt
+
+    distM-ok : ∀ {c C A} ma mb → OkV c C → MOk ma A → MOk mb A → MOk (distM c ma mb) A
+    distM-ok (just a) (just b) oc oa ob = ok-cond oc oa ob
+    distM-ok (just a) nothing  oc oa ob = tt
+    distM-ok nothing  mb       oc oa ob = tt
+
+    distV-ok : ∀ {x v X A B} → OkV x X → OkV v (A ⊕t B) → MOk (distV x v) ((X ⊗t A) ⊕t (X ⊗t B))
+    distV-ok ox (ok-inl oa) = ok-inl (ok-pair ox oa)
+    distV-ok ox (ok-inr ob) = ok-inr (ok-pair ox ob)
+    distV-ok {x} ox (ok-cond {a = a} {b} oc oa ob) = distM-ok (distV x a) (distV x b) oc (distV-ok ox oa) (distV-ok ox ob)
+    distV-ok ox ok-var = tt
+    distV-ok ox (ok-op _ _ _) = tt
+
+  -- ★ (prototype, SA) a term on a conditional: the term on each side (`stepC`), else its step
+  stepC-ok : ∀ d {Γ} (ds : Defs Γ) {E A B} (t : Tm Γ E A B) {e x} j → OkV x A
+           → (∀ {y} i → OkV y A → RunOK (nf d ds t e y i) B) → RunOK (step d ds t e x j) B → RunOK (stepC d ds t e x j) B
+  stepC-ok d ds t {e} j (ok-cond {a = a} {b} oc oa ob) h s =
+    bind-ok (nf d ds t e a j) (h j oa) (λ a′ i oa′ → bind-ok (nf d ds t e b i) (h i ob) (λ b′ _ ob′ → ok-cond oc oa′ ob′))
+  stepC-ok d ds t j ok-unit        h s = s
+  stepC-ok d ds t j (ok-pair _ _)  h s = s
+  stepC-ok d ds t j (ok-inl _)     h s = s
+  stepC-ok d ds t j (ok-inr _)     h s = s
+  stepC-ok d ds t j ok-var         h s = s
+  stepC-ok d ds t j ok-lit         h s = s
+  stepC-ok d ds t j (ok-op _ _ _)  h s = s
+  stepC-ok d ds t j (ok-lam1 _ _)  h s = s
+  stepC-ok d ds t j (ok-lamω _ _ _)  h s = s
+  stepC-ok d ds t j (ok-lamωᶜ _ _ _) h s = s
+  stepC-ok d ds t j (ok-ct _)      h s = s
+  stepC-ok d ds t j (ok-in _)      h s = s
+
+  -- (plan 0.159 bool L1) the braiding's arms, `inr` and `inl` (`BoolSwap.swapV` tested them): an injection's run
+  inj-step : ∀ d {Γ} (ds : Defs Γ) {E A B} (t : Tm Γ E A B) → (isInr t ∨ isInl t) ≡ true → ∀ {e x} j → OkV x A → RunOK (step d ds t e x j) B
+  inj-step d ds linr h j ox = ok-inr ox
+  inj-step d ds linl h j ox = ok-inl ox
+  inj-step d ds lid () j ox
+  inj-step d ds (_ ∘l _) () j ox
+  inj-step d ds (_ ⊗l _) () j ox
+  inj-step d ds ρl () j ox
+  inj-step d ds ρl⁻ () j ox
+  inj-step d ds lul () j ox
+  inj-step d ds lul⁻ () j ox
+  inj-step d ds lassoc () j ox
+  inj-step d ds lassoc⁻ () j ox
+  inj-step d ds lswap () j ox
+  inj-step d ds dup () j ox
+  inj-step d ds drop () j ox
+  inj-step d ds (lcase _ _) () j ox
+  inj-step d ds lzero () j ox
+  inj-step d ds ldist () j ox
+  inj-step d ds lIn () j ox
+  inj-step d ds lOutμ () j ox
+  inj-step d ds (lcata _ _ _) () j ox
+  inj-step d ds (lclo _ _) () j ox
+  inj-step d ds (lapp _) () j ox
+  inj-step d ds (lend _) () j ox
+  inj-step d ds (blift _) () j ox
+  inj-step d ds (bfst _) () j ox
+  inj-step d ds (bsnd _) () j ox
+  inj-step d ds (bcaseE _ _) () j ox
+  inj-step d ds (bout _) () j ox
+  inj-step d ds bcopy () j ox
+  inj-step d ds (bapp _) () j ox
+  inj-step d ds (llam _ _) () j ox
+  inj-step d ds (llamω _ _) () j ox
+  inj-step d ds lev () j ox
+  inj-step d ds bev () j ox
+  inj-step d ds (llamωᶜ _ _) () j ox
+  inj-step d ds levω () j ox
+  inj-step d ds lunf () j ox
+  inj-step d ds lout () j ox
+  inj-step d ds (lconst _) () j ox
+  inj-step d ds (lop _) () j ox
+  inj-step d ds (liter _ _) () j ox
+
+  inj-ops : ∀ d {Γ} (ds : Defs Γ) {E A B} (t : Tm Γ E A B) → (isInr t ∨ isInl t) ≡ true → ∀ {e x} j → OkV x A → RunOK (nf d ds t e x j) B
+  inj-ops zero    ds t h j       ox = tt
+  inj-ops (suc d) ds t h zero    ox = tt
+  inj-ops (suc d) ds t h (suc j) ox = stepC-ok d ds t j ox (λ i oy → inj-ops d ds t h i oy) (inj-step d ds t h j ox)
+
+  -- what the braiding's view says of its arms
+  SwOk : ∀ {Γ E A B C} {f : Tm Γ E A C} {g : Tm Γ E B C} → SwapV f g → Set
+  SwOk {f = f} {g} sw = ((isInr f ∨ isInl f) ≡ true) × ((isInr g ∨ isInl g) ≡ true)
+  SwOk nsw = ⊤
+
+  private
+    ∧-l : ∀ a b → a ∧ b ≡ true → (a ∨ false) ≡ true
+    ∧-l true  b h = refl
+    ∧-l false b ()
+
+    ∧-r : ∀ a b → a ∧ b ≡ true → b ≡ true
+    ∧-r true  b h = h
+    ∧-r false b ()
+
+    ∨-r : ∀ a {b} → b ≡ true → (a ∨ b) ≡ true
+    ∨-r true  h = refl
+    ∨-r false h = h
+
+    ∨-l : ∀ a b → (a ∨ false) ≡ true → (a ∨ b) ≡ true
+    ∨-l true  b h = refl
+    ∨-l false b ()
+
+    swT-ok : ∀ {Γ E A B C} (f : Tm Γ E A C) (g : Tm Γ E B C) b → isInr f ∧ isInl g ≡ b
+           → ∀ ma mb mc → SwOk (swT {f = f} {g} b ma mb mc)
+    swT-ok f g true  e (just refl) (just refl) (just refl) =
+      ∨-l (isInr f) (isInl f) (∧-l (isInr f) (isInl g) e) , ∨-r (isInr g) (∧-r (isInr f) (isInl g) e)
+    swT-ok f g true  e (just refl) (just refl) nothing  = tt
+    swT-ok f g true  e (just refl) nothing     mc       = tt
+    swT-ok f g true  e nothing     mb          mc       = tt
+    swT-ok f g false e ma          mb          mc       = tt
+
+  swOk : ∀ {Γ E A B C} (f : Tm Γ E A C) (g : Tm Γ E B C) → SwOk (swapV f g)
+  swOk {A = A} {B} {C} f g = swT-ok f g (isInr f ∧ isInl g) refl (isOne A) (isOne B) (isBool C)
+
+  private
     -- a label's block is its body's
     look-in1 : ∀ {Γ Δ l g X A B} {ds : Defs Γ} {p : Γ ∋[ l ] sg once g X A B} {ds′ : Defs Δ} {b : LTm Δ (X ⊗t A) B} {γ : Gd g b}
              → Look ds p ds′ (b1 b γ) → BIn (_ , key1 ds p) → BIn (_ , kbody1 ds′ b γ)
@@ -106,12 +234,17 @@ module S (U : Univ) (kin : ∀ {κ} → κ ∈ allK U → In.BIn U κ) where
 
   kont-in : ∀ {Γ} (ds : Defs Γ) {E A B} (t : Tm Γ E A B) {Es S T} {k : Codeᴵ (E ∷ Es ∣ B ∷ S) T}
           → CIn (compᴵ ds t k) → CIn k
+  -- (plan 0.159 bool L1) a case: `Bool`'s braiding then the continuation, else the left arm's code
+  case-kin : ∀ {Γ} (ds : Defs Γ) {E A B C} (f : Tm Γ E A C) (g : Tm Γ E B C) (v : SwapV f g) {Es S T}
+             {k : Codeᴵ (E ∷ Es ∣ C ∷ S) T} → CIn (caseᴵ ds f g k v) → CIn k
   right-kin : ∀ {Γ} (ds : Defs Γ) {E B B′} (h : Tm Γ E B B′) (m : Maybe (IsLid h)) {Es A S T}
               {k : Codeᴵ (E ∷ Es ∣ A ∷ B′ ∷ S) T} → CIn (rightᴵ ds h m k) → CIn k
+  case-kin ds f g sw  (_ , c) = c
+  case-kin ds f g nsw (c , _) = kont-in ds f c
   kont-in ds lid c = c
   kont-in ds (f ∘l g) c = kont-in ds f (kont-in ds g c)
   kont-in ds (f ⊗l g) (_ , c) = proj₂ (right-kin ds g (isLid? g) (kont-in ds f c))
-  kont-in ds (lcase f g) (c , _) = kont-in ds f c
+  kont-in ds (lcase f g) c = case-kin ds f g (swapV f g) c
   kont-in ds (lcata F owns alg) (_ , c) = c
   kont-in ds (lcata F (borrows p) alg) (_ , c) = c
   kont-in ds (liter f φ) (_ , c) = c
@@ -163,6 +296,9 @@ module S (U : Univ) (kin : ∀ {κ} → κ ∈ allK U → In.BIn U κ) where
            → CIn (compᴵ ds t k) → ∀ {e x} j → OkV e E → OkV x A → RunOK (step d ds t e x j) B
   right-ops : ∀ d {Γ} (ds : Defs Γ) {E B B′} (h : Tm Γ E B B′) (m : Maybe (IsLid h)) {Es A S T}
               {k : Codeᴵ (E ∷ Es ∣ A ∷ B′ ∷ S) T} → CIn (rightᴵ ds h m k) → ∀ {e x} j → OkV e E → OkV x B → RunOK (nf d ds h e x j) B′
+  case-ops : ∀ d {Γ} (ds : Defs Γ) {E A B C} (f : Tm Γ E A C) (g : Tm Γ E B C) (v : SwapV f g) → SwOk v
+             → ∀ {Es S T} {k : Codeᴵ (E ∷ Es ∣ C ∷ S) T} → CIn (caseᴵ ds f g k v)
+             → ∀ {e x} j → OkV e E → OkV x (A ⊕t B) → RunOK (step d ds (lcase f g) e x j) C
   label1-ops : ∀ d {Γ} {ds : Defs Γ} {l g X A B} (p : Γ ∋[ l ] sg once g X A B) (fb : Found ds p) → BIn (_ , key1 ds p)
              → ∀ {c a} j → OkV c X → OkV a A → RunOK (label1 d fb c a j) B
   labelω-ops : ∀ d {Γ} {ds : Defs Γ} {l g X A B} (p : Γ ∋[ l ] sg many g X A B) (fb : Found ds p) → BIn (_ , keyω ds p)
@@ -171,11 +307,11 @@ module S (U : Univ) (kin : ∀ {κ} → κ ∈ allK U → In.BIn U κ) where
   lid-ops : ∀ d {Γ} (ds : Defs Γ) {E A} {e x} j → OkV x A → RunOK (nf d ds (lid {A = A} {E = E}) e x j) A
   lid-ops zero    ds j       ox = tt
   lid-ops (suc d) ds zero    ox = tt
-  lid-ops (suc d) ds (suc j) ox = ox
+  lid-ops (suc d) ds (suc j) ox = stepC-ok d ds lid j ox (λ i oy → lid-ops d ds i oy) ox
 
   nf-ops zero    ds t c j       oe ox = tt
   nf-ops (suc d) ds t c zero    oe ox = tt
-  nf-ops (suc d) ds t c (suc j) oe ox = step-ops d ds t c j oe ox
+  nf-ops (suc d) ds t c (suc j) oe ox = stepC-ok d ds t j ox (λ i oy → nf-ops d ds t c i oe oy) (step-ops d ds t c j oe ox)
 
   step-ops d ds lid c j oe ox = ox
   step-ops d ds (f ∘l g) c {e} {x} j oe ox =
@@ -185,56 +321,68 @@ module S (U : Univ) (kin : ∀ {κ} → κ ∈ allK U → In.BIn U κ) where
       bind-ok (nf d ds g e b i) (right-ops d ds g (isLid? g) (kont-in ds f c) i oe ob) (λ b′ _ ob′ → ok-pair oa′ ob′))
   step-ops d ds (f ⊗l g) c j oe ok-var = tt
   step-ops d ds (f ⊗l g) c j oe (ok-op _ _ _) = tt
+  step-ops d ds (f ⊗l g) c j oe (ok-cond _ _ _) = tt
   step-ops d ds ρl c j oe (ok-pair oa ob) = oa
   step-ops d ds ρl c j oe ok-var = tt
   step-ops d ds ρl c j oe (ok-op _ _ _) = tt
+  step-ops d ds ρl c j oe (ok-cond _ _ _) = tt
   step-ops d ds ρl⁻ c j oe ox = ok-pair ox ok-unit
   step-ops d ds lul c j oe (ok-pair oa ob) = ob
   step-ops d ds lul c j oe ok-var = tt
   step-ops d ds lul c j oe (ok-op _ _ _) = tt
+  step-ops d ds lul c j oe (ok-cond _ _ _) = tt
   step-ops d ds lul⁻ c j oe ox = ok-pair ok-unit ox
   step-ops d ds lassoc c j oe (ok-pair (ok-pair oa ob) oc) = ok-pair oa (ok-pair ob oc)
   step-ops d ds lassoc c j oe (ok-pair ok-var oc) = tt
   step-ops d ds lassoc c j oe (ok-pair (ok-op _ _ _) oc) = tt
+  step-ops d ds lassoc c j oe (ok-pair (ok-cond _ _ _) oc) = tt
   step-ops d ds lassoc c j oe ok-var = tt
   step-ops d ds lassoc c j oe (ok-op _ _ _) = tt
+  step-ops d ds lassoc c j oe (ok-cond _ _ _) = tt
   step-ops d ds lassoc⁻ c j oe (ok-pair oa (ok-pair ob oc)) = ok-pair (ok-pair oa ob) oc
   step-ops d ds lassoc⁻ c j oe (ok-pair oa ok-var) = tt
   step-ops d ds lassoc⁻ c j oe (ok-pair oa (ok-op _ _ _)) = tt
+  step-ops d ds lassoc⁻ c j oe (ok-pair oa (ok-cond _ _ _)) = tt
   step-ops d ds lassoc⁻ c j oe ok-var = tt
   step-ops d ds lassoc⁻ c j oe (ok-op _ _ _) = tt
+  step-ops d ds lassoc⁻ c j oe (ok-cond _ _ _) = tt
   step-ops d ds lswap c j oe (ok-pair oa ob) = ok-pair ob oa
   step-ops d ds lswap c j oe ok-var = tt
   step-ops d ds lswap c j oe (ok-op _ _ _) = tt
+  step-ops d ds lswap c j oe (ok-cond _ _ _) = tt
   step-ops d ds dup c j oe ox = ok-pair ox ox
   step-ops d ds drop c j oe ox = ok-unit
   step-ops d ds linl c j oe ox = ok-inl ox
   step-ops d ds linr c j oe ox = ok-inr ox
-  step-ops d ds (lcase f g) (cf , cg) j oe (ok-inl oa) = nf-ops d ds f cf j oe oa
-  step-ops d ds (lcase f g) (cf , cg) j oe (ok-inr ob) = nf-ops d ds g cg j oe ob
-  step-ops d ds (lcase f g) c j oe ok-var = tt
-  step-ops d ds (lcase f g) c j oe (ok-op _ _ _) = tt
+  step-ops d ds (lcase f g) c j oe ox = case-ops d ds f g (swapV f g) (swOk f g) c j oe ox
   step-ops d ds ldist c j oe (ok-pair ox (ok-inl oa)) = ok-inl (ok-pair ox oa)
   step-ops d ds ldist c j oe (ok-pair ox (ok-inr ob)) = ok-inr (ok-pair ox ob)
   step-ops d ds ldist c j oe (ok-pair ox ok-var) = tt
-  step-ops d ds ldist c j oe (ok-pair ox (ok-op _ _ _)) = tt
+  step-ops d ds ldist c j oe (ok-pair ox (ok-op q m o)) = ok-cond (ok-op q m o) (ok-inl (ok-pair ox ok-var)) (ok-inr (ok-pair ox ok-var))
+  step-ops d ds ldist c j oe (ok-pair {a = x} ox (ok-cond {c = c′} {a} {b} oc oa ob)) =
+    maybe-ok (distV x (sv-cond c′ a b)) j (distV-ok ox (ok-cond oc oa ob))
   step-ops d ds ldist c j oe ok-var = tt
   step-ops d ds ldist c j oe (ok-op _ _ _) = tt
+  step-ops d ds ldist c j oe (ok-cond _ _ _) = tt
   step-ops d ds (lend b) (_ , c) {e} {sv-pair x a} j oe (ok-pair ox oa) =
     bind-ok (nf d ds b (sv-pair e x) a j) (nf-ops d ds b c j (ok-pair oe ox) oa) (λ y _ oy → ok-pair ox oy)
   step-ops d ds (lend b) c j oe ok-var = tt
   step-ops d ds (lend b) c j oe (ok-op _ _ _) = tt
+  step-ops d ds (lend b) c j oe (ok-cond _ _ _) = tt
   step-ops d ds (blift f) (_ , c) j oe ox = nf-ops d ds f c j ok-unit ox
   step-ops d ds (bfst f) (_ , c) j (ok-pair o₁ o₂) ox = nf-ops d ds f c j o₁ ox
   step-ops d ds (bfst f) c j ok-var ox = tt
   step-ops d ds (bfst f) c j (ok-op _ _ _) ox = tt
+  step-ops d ds (bfst f) c j (ok-cond _ _ _) ox = tt
   step-ops d ds (bsnd f) (_ , c) j (ok-pair o₁ o₂) ox = nf-ops d ds f c j o₂ ox
   step-ops d ds (bsnd f) c j ok-var ox = tt
   step-ops d ds (bsnd f) c j (ok-op _ _ _) ox = tt
+  step-ops d ds (bsnd f) c j (ok-cond _ _ _) ox = tt
   step-ops d ds (bcaseE f g) (cf , cg) j (ok-inl o₁) ox = nf-ops d ds f cf j o₁ ox
   step-ops d ds (bcaseE f g) (cf , cg) j (ok-inr o₂) ox = nf-ops d ds g cg j o₂ ox
   step-ops d ds (bcaseE f g) c j ok-var ox = tt
   step-ops d ds (bcaseE f g) c j (ok-op _ _ _) ox = tt
+  step-ops d ds (bcaseE f g) c j (ok-cond _ _ _) ox = tt
   step-ops d ds bcopy c j oe ox = oe
   step-ops d ds (lconst v) c j oe ox = ok-lit
   step-ops d ds (lop s) (m , c) j oe ox = if-ok (pureSig s) j m ox
@@ -252,35 +400,60 @@ module S (U : Univ) (kin : ∀ {κ} → κ ∈ allK U → In.BIn U κ) where
   step-ops d ds lev c j oe (ok-pair (ok-lam1 {ds = ds′} {b = b} (_ , cb) oc) oa) = nf-ops d ds′ b cb j ok-unit (ok-pair oc oa)
   step-ops d ds lev c j oe (ok-pair ok-var oa) = tt
   step-ops d ds lev c j oe (ok-pair (ok-op _ _ _) oa) = tt
+  step-ops d ds lev c j oe (ok-pair (ok-cond _ _ _) oa) = tt
   step-ops d ds lev c j oe ok-var = tt
   step-ops d ds lev c j oe (ok-op _ _ _) = tt
+  step-ops d ds lev c j oe (ok-cond _ _ _) = tt
   step-ops d ds levω c j oe (ok-pair (ok-lamω {ds = ds′} {b = b} _ (_ , cb) oc) oa) = nf-ops d ds′ (ownω b) cb j ok-unit (ok-pair oc oa)
   step-ops d ds levω c j oe (ok-pair (ok-lamωᶜ {ds = ds′} {b = b} _ (_ , cb) oc) oa) = nf-ops d ds′ b cb j ok-unit (ok-pair oc oa)
   step-ops d ds levω c j oe (ok-pair ok-var oa) = tt
   step-ops d ds levω c j oe (ok-pair (ok-op _ _ _) oa) = tt
+  step-ops d ds levω c j oe (ok-pair (ok-cond _ _ _) oa) = tt
   step-ops d ds levω c j oe ok-var = tt
   step-ops d ds levω c j oe (ok-op _ _ _) = tt
+  step-ops d ds levω c j oe (ok-cond _ _ _) = tt
   step-ops d ds bev (q , c) j (ok-lamω {ds = ds′} {b = b} l _ oc) ox = nf-ops d ds′ b (l q) j oc ox
   step-ops d ds bev (q , c) j (ok-lamωᶜ {ds = ds′} {b = b} l _ oc) ox = nf-ops d ds′ (cin b) (l q) j oc ox
   step-ops d ds bev c j ok-var ox = tt
   step-ops d ds bev c j (ok-op _ _ _) ox = tt
+  step-ops d ds bev c j (ok-cond _ _ _) ox = tt
   step-ops d ds (lapp p) (_ , m , c) j oe (ok-pair (ok-ct oc) oa) = label1-ops d p (findBody ds p) (kin m) j oc oa
   step-ops d ds (lapp p) c j oe (ok-pair ok-var oa) = tt
   step-ops d ds (lapp p) c j oe (ok-pair (ok-op _ _ _) oa) = tt
+  step-ops d ds (lapp p) c j oe (ok-pair (ok-cond _ _ _) oa) = tt
   step-ops d ds (lapp p) c j oe ok-var = tt
   step-ops d ds (lapp p) c j oe (ok-op _ _ _) = tt
+  step-ops d ds (lapp p) c j oe (ok-cond _ _ _) = tt
   step-ops d ds (bapp p) (_ , m , c) j (ok-ct oc) ox = labelω-ops d p (findBody ds p) (kin m) j oc ox
   step-ops d ds (bapp p) c j ok-var ox = tt
   step-ops d ds (bapp p) c j (ok-op _ _ _) ox = tt
+  step-ops d ds (bapp p) c j (ok-cond _ _ _) ox = tt
   -- not followed
   step-ops d ds lzero c j oe ox = tt
-  step-ops d ds lIn c j oe ox = tt
+  step-ops d ds lIn c j oe ox = ok-in ox
   step-ops d ds lOutμ c j oe ox = tt
   step-ops d ds (lcata F w alg) c j oe ox = tt
   step-ops d ds (bout f) c j oe ox = tt
   step-ops d ds lunf c j oe ox = tt
   step-ops d ds lout c j oe ox = tt
   step-ops d ds (liter f φ) c j oe ox = tt
+
+  -- (plan 0.159 bool L1) the braiding: its arms injections; else each arm's code; a test's sides each on its
+  -- hidden payload (prototype, SA)
+  case-ops d ds f g sw (hf , hg) c j oe (ok-inl oa) = inj-ops d ds f hf j oa
+  case-ops d ds f g sw (hf , hg) c j oe (ok-inr ob) = inj-ops d ds g hg j ob
+  case-ops d ds f g sw (hf , hg) c {e} j oe (ok-op q m o) =
+    bind-ok (nf d ds f e hidden j) (inj-ops d ds f hf j ok-var) (λ a′ i oa′ →
+      bind-ok (nf d ds g e hidden i) (inj-ops d ds g hg i ok-var) (λ b′ _ ob′ → ok-cond (ok-op q m o) oa′ ob′))
+  case-ops d ds f g sw h c j oe ok-var = tt
+  case-ops d ds f g sw h c j oe (ok-cond _ _ _) = tt
+  case-ops d ds f g nsw h (cf , cg) j oe (ok-inl oa) = nf-ops d ds f cf j oe oa
+  case-ops d ds f g nsw h (cf , cg) j oe (ok-inr ob) = nf-ops d ds g cg j oe ob
+  case-ops d ds f g nsw h (cf , cg) {e} j oe (ok-op q m o) =
+    bind-ok (nf d ds f e hidden j) (nf-ops d ds f cf j oe ok-var) (λ a′ i oa′ →
+      bind-ok (nf d ds g e hidden i) (nf-ops d ds g cg i oe ok-var) (λ b′ _ ob′ → ok-cond (ok-op q m o) oa′ ob′))
+  case-ops d ds f g nsw h c j oe ok-var = tt
+  case-ops d ds f g nsw h c j oe (ok-cond _ _ _) = tt
 
   right-ops d ds h (just is-lid) c j oe ox = lid-ops d ds j ox
   right-ops d ds h nothing (_ , c) j oe ox = nf-ops d ds h c j oe ox
