@@ -37,7 +37,7 @@ open import Once.Denotation.ValueDomain using (⟦_⟧ᴰᴵ)
 open import Once.IR.Semantics.Iterative using (T∞; return∞; _>>=∞_)
 open import Once.LinCore.Events.Bisimilarity fmt ans using (_≈_; ret-bind; ≈-refl; ≈-trans; >>=-cong)
 open import Agda.Builtin.Equality using (_≡_; refl)
-open import Relation.Binary.PropositionalEquality.Core using (subst)
+open import Relation.Binary.PropositionalEquality.Core using (subst; sym)
 open import Once.Spec.Type using (Ty)
 open import Once.IRTy using (⌈_⌉F; ⌊_⌋)
 import Once.Spec.Type as ST
@@ -223,6 +223,24 @@ module _ (ρ : CallEnv) where
   now-subst : ∀ {I : Set} (P Q : I → IRTy) (gp : ∀ i → Gr (P i)) (gq : ∀ i → Gr (Q i)) {i j} (e : i ≡ j) {t : M.IR (P i) (Q i)}
             → NowT (gp i) (gq i) t → NowT (gp j) (gq j) (subst (λ k → M.IR (P k) (Q k)) e t)
   now-subst P Q gp gq refl nt = nt
+
+  -- a morphism cast at its codomain, the values carried across
+  now-cod : ∀ {X Y Y′ gx gy gy′} (e : Y ≡ Y′) {t : M.IR X Y} → (∀ v → Now Y gy v → Now Y′ gy′ (subst ⟦_⟧ᴰᴵ e v))
+          → NowT gx gy t → NowT gx gy′ (subst (M.IR X) e t)
+  now-cod refl tr nt = nowT λ x n → let r = at nt x n in proj₁ r , proj₁ (proj₂ r) , tr _ (proj₂ (proj₂ r))
+
+  -- … at its domain
+  now-dom : ∀ {X X′ Y gx gx′ gy} (e : X ≡ X′) {t : M.IR X Y} → (∀ v → Now X′ gx′ v → Now X gx (subst ⟦_⟧ᴰᴵ (sym e) v))
+          → NowT gx gy t → NowT gx′ gy (subst (λ o → M.IR o Y) e t)
+  now-dom refl tr nt = nowT λ x n → at nt x (tr x n)
+
+  -- a morphism that returns at once into an object whose every value is related
+  now-top : ∀ {X Y gx gy} {t : M.IR X Y} → (∀ y → Now Y gy y) → (∀ x → Σ ⟦ Y ⟧ᴰᴵ λ c → evalᴰ fmt ρ t x ≈ return∞ c) → NowT gx gy t
+  now-top ny r = nowT λ x n → proj₁ (r x) , proj₂ (r x) , ny _
+
+  ret-dom : ∀ {X X′ Y} (e : X ≡ X′) {t : M.IR X Y} → (∀ x → Σ ⟦ Y ⟧ᴰᴵ λ c → evalᴰ fmt ρ t x ≈ return∞ c)
+          → ∀ x → Σ ⟦ Y ⟧ᴰᴵ λ c → evalᴰ fmt ρ (subst (λ o → M.IR o Y) e t) x ≈ return∞ c
+  ret-dom refl r = r
 
   ------------------------------------------------------------------------
   -- The combinators (`Surface.Elaborate`)
