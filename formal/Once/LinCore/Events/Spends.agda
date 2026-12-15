@@ -18,8 +18,8 @@ open import Data.Empty using (⊥)
 open import Data.Unit.Base using (⊤)
 open import Data.Product.Base using (Σ; _×_)
 open import Data.Sum.Base using (inj₂)
-open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym)
-open import Data.Nat.Base using (s≤s)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; trans; cong)
+open import Data.Nat.Base using (s≤s; z≤n)
 open import Data.Nat.Properties using (≤-trans; ≤-refl; ≤-reflexive; +-monoʳ-≤; +-assoc; +-suc; n≤1+n; m≤m+n)
 open import Once.Spec.Numerics using (TargetNum)
 open import Once.IR.Semantics.Trace using (FFIAnswers)
@@ -33,6 +33,7 @@ module Once.LinCore.Events.Spends
 open import Once.LinCore.Core.Syntax fmt using (_⊕t_; _⊗t_; μt; shapeF; Blk; Defs; LF∙; Sig; Tm; liter; sdom; toF; ⌜_⌝; module Blk; module Defs; module Sig; module Tm)
 open import Once.LinCore.Core.FlatTypes using (Base)
 open import Once.LinCore.Core.Meaning fmt ans using (opF)
+open import Once.LinCore.CoreOpt.Rewrite fmt using (WalkV; wv-L; wv-N; wv-no; walkV)
 open import Once.LinCore.Events.Semantics fmt ans bw using (r-move; OpPath; Outcome; Run; RunMap; RunMapB; r-bcata; b-id; b-inl; b-inr; b-pair; b-one; b-b; b-μ; Why; again; done; ds; er; exhausted; fm-gives; fm-stop; gives; go-on; halted; m-b; m-id; m-inl; m-inr; m-one; m-pair; m-μ; r-cata; r-cata-reuse; r-cut; r-exh; r-iter; r-lend; r-op; r-opend; r-tmp; r-∘; r-⊗; stop; stopped; Γ; module OpPath; module Outcome; module Run; module RunMap; module Why; r-leaf; r-view; r-call)
 open import Once.LinCore.Core.Values fmt bw using (MV; Trace; module MV)
 open import Data.Unit.Base using (tt)
@@ -123,13 +124,21 @@ module Budget (Cut : ∀ {s : Sig} {x : MV ⌜ sdom s ⌝} {t} → OpPath (opF s
     {-# CATCHALL #-}
     Spends _                               k l = l ≡ k
 
-    -- a loop's continuing round: a unit spent, or (none left) the cut
+    -- a loop's continuing round: at a walk (`CoreOpt.Rewrite.WalkV`) nothing spent — its meaning takes no
+    -- silent step between rounds (`Meaning.walkIterL`, AccLoop decision (a)) and it ends by its list; at any
+    -- other loop a unit, or (none left) the cut
     Again : ∀ {Γ} {ds : Defs Γ} {E A B} {f : Tm Γ E A (B ⊕t A)} {φ : Blk f} {e a n o t}
           → Run ds (liter f φ) e a n o t → ℕ → ℕ → Set
-    Again rn    (suc m) l = Spends rn m l
-    Again r-exh zero    l = l ≡ zero
+    Again {φ = φ} rn k l = AgainV (walkV φ) rn k l
+
+    AgainV : ∀ {Γ} {ds : Defs Γ} {E A B} {f : Tm Γ E A (B ⊕t A)} {φ : Blk f} {e a n o t}
+           → WalkV φ → Run ds (liter f φ) e a n o t → ℕ → ℕ → Set
+    AgainV (wv-L _ _) rn    k       l = Spends rn k l
+    AgainV (wv-N _ _) rn    k       l = Spends rn k l
+    AgainV wv-no      rn    (suc m) l = Spends rn m l
+    AgainV wv-no      r-exh zero    l = l ≡ zero
     {-# CATCHALL #-}
-    Again _     zero    l = ⊥
+    AgainV wv-no      _     zero    l = ⊥
 
     SpendsM : ∀ {Γ} {ds : Defs Γ} {E A F} {alg : Tm Γ E (LF∙ F A) A} {e : MV E} {G x n o t}
             → RunMap ds F alg e G x n o t → ℕ → ℕ → Set
@@ -176,11 +185,7 @@ module Budget (Cut : ∀ {s : Sig} {x : MV ⌜ sdom s ⌝} {t} → OpPath (opF s
     spends-plain (r-lend (fm-gives r)) s u = spends-plain r s u
     spends-plain (r-lend (fm-stop r)) s u = spends-plain r s u
     spends-plain (r-iter r (go-on done)) s u = spends-plain r s u
-    spends-plain (r-iter r (go-on (again rn))) (suc m , s₁ , s₂) (u₁ , u₂) = spends-plain r s₁ u₁ , spends-plain rn s₂ u₂
-    spends-plain (r-iter r (go-on (again r-exh))) (zero , s₁ , _) (u₁ , _) = spends-plain r s₁ u₁ , tt
-    spends-plain (r-iter r (go-on (again (r-iter _ _)))) (zero , s₁ , ()) u
-    spends-plain (r-iter r (go-on (again (r-cut _ _)))) (zero , s₁ , ()) u
-    spends-plain (r-iter r (go-on (again (r-tmp _ _ _)))) (zero , s₁ , ()) u
+    spends-plain (r-iter {φ = φ} r (go-on (again rn))) (m , s₁ , s₂) (u₁ , u₂) = spends-plain r s₁ u₁ , plainA (walkV φ) rn s₂ u₂
     spends-plain (r-iter r stopped) s u = spends-plain r s u
     spends-plain r-exh () u
     spends-plain (r-cut r q) () u
@@ -188,8 +193,19 @@ module Budget (Cut : ∀ {s : Sig} {x : MV ⌜ sdom s ⌝} {t} → OpPath (opF s
     spends-plain (r-move _) s u = tt
     spends-plain (r-leaf _) s u = tt
     spends-plain (r-op p) s u = tt
+
     spends-plain (r-opend {w = halted} p) s u = tt
     spends-plain (r-opend {w = exhausted} p) s ()
+
+    plainA : ∀ {Γ} {ds : Defs Γ} {E A B} {f : Tm Γ E A (B ⊕t A)} {φ : Blk f} {e a n o t} (w : WalkV φ) (rn : Run ds (liter f φ) e a n o t)
+           → ∀ {m l} → AgainV w rn m l → UnCut rn → Plain rn
+    plainA (wv-L _ _) rn               s u = spends-plain rn s u
+    plainA (wv-N _ _) rn               s u = spends-plain rn s u
+    plainA wv-no      rn {suc m}       s u = spends-plain rn s u
+    plainA wv-no      r-exh {zero}     s u = tt
+    plainA wv-no      (r-iter _ _) {zero} () u
+    plainA wv-no      (r-cut _ _) {zero}  () u
+    plainA wv-no      (r-tmp _ _ _) {zero} () u
 
     spends-plainM : ∀ {Γ} {ds : Defs Γ} {E A F} {alg : Tm Γ E (LF∙ F A) A} {e : MV E} {G x n o t}
                     (rm : RunMap ds F alg e G x n o t) {k l} → SpendsM rm k l → UnCutM rm → PlainM rm
@@ -238,11 +254,7 @@ module Budget (Cut : ∀ {s : Sig} {x : MV ⌜ sdom s ⌝} {t} → OpPath (opF s
         spends-uncut (r-lend (fm-gives r)) s u = spends-uncut r s u
         spends-uncut (r-lend (fm-stop r)) s u = spends-uncut r s u
         spends-uncut (r-iter r (go-on done)) s u = spends-uncut r s u
-        spends-uncut (r-iter r (go-on (again rn))) (suc m , s₁ , s₂) (u₁ , u₂) = spends-uncut r s₁ u₁ , spends-uncut rn s₂ u₂
-        spends-uncut (r-iter r (go-on (again r-exh))) (zero , s₁ , _) (u₁ , _) = spends-uncut r s₁ u₁ , tt
-        spends-uncut (r-iter r (go-on (again (r-iter _ _)))) (zero , s₁ , ()) u
-        spends-uncut (r-iter r (go-on (again (r-cut _ _)))) (zero , s₁ , ()) u
-        spends-uncut (r-iter r (go-on (again (r-tmp _ _ _)))) (zero , s₁ , ()) u
+        spends-uncut (r-iter {φ = φ} r (go-on (again rn))) (m , s₁ , s₂) (u₁ , u₂) = spends-uncut r s₁ u₁ , uncutA (walkV φ) rn s₂ u₂
         spends-uncut (r-iter r stopped) s u = spends-uncut r s u
         spends-uncut r-exh () u
         spends-uncut (r-cut r q) () u
@@ -252,6 +264,16 @@ module Budget (Cut : ∀ {s : Sig} {x : MV ⌜ sdom s ⌝} {t} → OpPath (opF s
         spends-uncut (r-op p) s u = tt
         spends-uncut (r-opend {w = halted} p) s u = tt
         spends-uncut (r-opend {s = s} {x = x} {w = exhausted} p) (c , _) m = no-cut {s = s} {x = x} {p = p} c m
+
+        uncutA : ∀ {Γ} {ds : Defs Γ} {E A B} {f : Tm Γ E A (B ⊕t A)} {φ : Blk f} {e a n o t} (w : WalkV φ) (rn : Run ds (liter f φ) e a n o t)
+               → ∀ {m l} → AgainV w rn m l → CutsIn P rn → UnCut rn
+        uncutA (wv-L _ _) rn               s u = spends-uncut rn s u
+        uncutA (wv-N _ _) rn               s u = spends-uncut rn s u
+        uncutA wv-no      rn {suc m}       s u = spends-uncut rn s u
+        uncutA wv-no      r-exh {zero}     s u = tt
+        uncutA wv-no      (r-iter _ _) {zero} () u
+        uncutA wv-no      (r-cut _ _) {zero}  () u
+        uncutA wv-no      (r-tmp _ _ _) {zero} () u
     
         spends-uncutM : ∀ {Γ} {ds : Defs Γ} {E A F} {alg : Tm Γ E (LF∙ F A) A} {e : MV E} {G x n o t}
                         (rm : RunMap ds F alg e G x n o t) {k l} → SpendsM rm k l → CutsInM P rm → UnCutM rm
@@ -311,15 +333,10 @@ module Budget (Cut : ∀ {s : Sig} {x : MV ⌜ sdom s ⌝} {t} → OpPath (opF s
     spent-rounds (r-lend (fm-gives r)) s = spent-rounds r s
     spent-rounds (r-lend (fm-stop r)) s = spent-rounds r s
     spent-rounds (r-iter r (go-on done)) s = up1 {a = rounds r} (spent-rounds r s)
-    spent-rounds (r-iter r (go-on (again rn))) (suc m , s₁ , s₂) =
+    spent-rounds (r-iter {φ = φ} r (go-on (again rn))) {l = l} (m , s₁ , s₂) =
       ≤-trans (spent-rounds r s₁)
-        (≤-trans (≤-reflexive (+-suc (rounds r) m))
-          (s≤s (≤-trans (+-monoʳ-≤ (rounds r) (spent-rounds rn s₂)) (≤-reflexive (sym (+-assoc (rounds r) (rounds rn) _))))))
-    spent-rounds (r-iter r (go-on (again r-exh))) {l = l} (zero , s₁ , _) =
-      ≤-trans (spent-rounds r s₁) (≤-trans (n≤1+n _) (m≤m+n (suc (rounds r + 0)) l))
-    spent-rounds (r-iter r (go-on (again (r-iter _ _)))) (zero , s₁ , ())
-    spent-rounds (r-iter r (go-on (again (r-cut _ _)))) (zero , s₁ , ())
-    spent-rounds (r-iter r (go-on (again (r-tmp _ _ _)))) (zero , s₁ , ())
+        (≤-trans (+-monoʳ-≤ (rounds r) (roundsA (walkV φ) rn s₂))
+          (≤-reflexive (trans (+-suc (rounds r) (rounds rn + l)) (cong suc (sym (+-assoc (rounds r) (rounds rn) l))))))
     spent-rounds (r-iter r stopped) s = up1 {a = rounds r} (spent-rounds r s)
     spent-rounds r-exh ()
     spent-rounds (r-cut r q) ()
@@ -328,7 +345,19 @@ module Budget (Cut : ∀ {s : Sig} {x : MV ⌜ sdom s ⌝} {t} → OpPath (opF s
     spent-rounds (r-leaf _) s = same s
     spent-rounds (r-op p) s = same s
     spent-rounds (r-opend {w = halted} p) s = same s
+
     spent-rounds (r-opend {w = exhausted} p) (_ , s) = same s
+
+    -- a continuing round's budget: at most a unit more than its loop's rounds and what is left
+    roundsA : ∀ {Γ} {ds : Defs Γ} {E A B} {f : Tm Γ E A (B ⊕t A)} {φ : Blk f} {e a n o t} (w : WalkV φ) (rn : Run ds (liter f φ) e a n o t)
+            → ∀ {m l} → AgainV w rn m l → m ≤ suc (rounds rn + l)
+    roundsA (wv-L _ _) rn               s = ≤-trans (spent-rounds rn s) (n≤1+n _)
+    roundsA (wv-N _ _) rn               s = ≤-trans (spent-rounds rn s) (n≤1+n _)
+    roundsA wv-no      rn {suc m}       s = s≤s (spent-rounds rn s)
+    roundsA wv-no      r-exh {zero}     s = z≤n
+    roundsA wv-no      (r-iter _ _) {zero} ()
+    roundsA wv-no      (r-cut _ _) {zero}  ()
+    roundsA wv-no      (r-tmp _ _ _) {zero} ()
 
     spent-roundsM : ∀ {Γ} {ds : Defs Γ} {E A F} {alg : Tm Γ E (LF∙ F A) A} {e : MV E} {G x n o t}
                     (rm : RunMap ds F alg e G x n o t) {k l} → SpendsM rm k l → k ≤ roundsM rm + l
@@ -385,11 +414,7 @@ module Budget (Cut : ∀ {s : Sig} {x : MV ⌜ sdom s ⌝} {t} → OpPath (opF s
     cut-zero (r-lend (fm-gives r)) s u ()
     cut-zero (r-lend (fm-stop r)) s u e = cut-zero r s u e
     cut-zero (r-iter r (go-on done)) s u ()
-    cut-zero (r-iter r (go-on (again rn))) (suc m , s₁ , s₂) (u₁ , u₂) e = cut-zero rn s₂ u₂ e
-    cut-zero (r-iter r (go-on (again r-exh))) (zero , s₁ , s₂) u e = s₂
-    cut-zero (r-iter r (go-on (again (r-iter _ _)))) (zero , s₁ , ()) u e
-    cut-zero (r-iter r (go-on (again (r-cut _ _)))) (zero , s₁ , ()) u e
-    cut-zero (r-iter r (go-on (again (r-tmp _ _ _)))) (zero , s₁ , ()) u e
+    cut-zero (r-iter {φ = φ} r (go-on (again rn))) (m , s₁ , s₂) (u₁ , u₂) e = cutA (walkV φ) rn s₂ u₂ e
     cut-zero (r-iter r stopped) s u e = cut-zero r s u e
     cut-zero r-exh () u e
     cut-zero (r-cut r q) () u e
@@ -399,6 +424,16 @@ module Budget (Cut : ∀ {s : Sig} {x : MV ⌜ sdom s ⌝} {t} → OpPath (opF s
     cut-zero (r-op p) s u ()
     cut-zero (r-opend {w = halted} p) s u ()
     cut-zero (r-opend {w = exhausted} p) s () e
+
+    cutA : ∀ {Γ} {ds : Defs Γ} {E A B} {f : Tm Γ E A (B ⊕t A)} {φ : Blk f} {e a n o t} (w : WalkV φ) (rn : Run ds (liter f φ) e a n o t)
+         → ∀ {m l} → AgainV w rn m l → UnCut rn → Exh o → l ≡ 0
+    cutA (wv-L _ _) rn               s u e = cut-zero rn s u e
+    cutA (wv-N _ _) rn               s u e = cut-zero rn s u e
+    cutA wv-no      rn {suc m}       s u e = cut-zero rn s u e
+    cutA wv-no      r-exh {zero}     s u e = s
+    cutA wv-no      (r-iter _ _) {zero} () u e
+    cutA wv-no      (r-cut _ _) {zero}  () u e
+    cutA wv-no      (r-tmp _ _ _) {zero} () u e
 
     cut-zeroM : ∀ {Γ} {ds : Defs Γ} {E A F} {alg : Tm Γ E (LF∙ F A) A} {e : MV E} {G x n o t}
                 (rm : RunMap ds F alg e G x n o t) {k l} → SpendsM rm k l → UnCutM rm → Exh o → l ≡ 0

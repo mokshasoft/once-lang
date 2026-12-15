@@ -52,6 +52,7 @@ module Once.LinCore.Events.Total
   where
 
 open import Once.LinCore.Core.Syntax fmt
+open import Once.LinCore.CoreOpt.Rewrite fmt using (WalkV; wv-L; wv-N; wv-no; walkV)
 open import Once.SourcePath using (unplaced)
 open import Once.LinCore.Core.FlatTypes using (funit; fvoid; fw; _f*_; _f+_; Base; ⟦_⟧b)
 open import Once.IR.Semantics.Trace using (T; ret; call; halt; CallOp)
@@ -150,7 +151,7 @@ module _ (W : World) where
   CutOp : ∀ {s : Sig} {x : MV ⌜ sdom s ⌝} {t} → OpPath (opF s (toF (sdom s) (er x))) t (inj₂ exhausted) → Set
   CutOp {s} {x} p = CutAt (opF s (toF (sdom s) (er x))) p
 
-  open Budget (λ {s} {x} {t} p → CutOp {s} {x} {t} p) using (Spends; SpendsM; SpendsMB; Again)
+  open Budget (λ {s} {x} {t} p → CutOp {s} {x} {t} p) using (Spends; SpendsM; SpendsMB; Again; AgainV)
 
   -- what an op's run ended by
   OpCause : ∀ {X} {b : T X} {t} {r : X ⊎ Why} → OpPath b t r → Set
@@ -722,6 +723,110 @@ module _ (W : World) where
   evωR e (mfn i (cω ds′ b γ) x) a n k σ gf ga = case proj₂ gf x (~-refl x) k a n σ ga of λ where
     (ran o t rb σ₁ c l s sp wo , gw) → (ran o (free i ∷ t) (r-evω rb) σ₁ c l s sp wo , gw)
 
+  ------------------------------------------------------------------------
+  -- ★ (AccLoop, decision (a)) A WALK'S ROUND from its part's run (`Syntax.k-roundL`/`k-roundN`'s shape): the
+  -- layer opened, its node freed; at nil the nil part, at a node the cons part on the head, the node's TAIL the
+  -- next state's list (by construction: what the walk recurses on). The rest are moves: the round spends what
+  -- its part does.
+  ------------------------------------------------------------------------
+
+  -- the term a block's evidence is about
+  tmOf : ∀ {Γ E X Y} {f : Tm Γ E X Y} → Blk f → Tm Γ E X Y
+  tmOf {f = f} _ = f
+
+  module _ {Γ} {ds : Defs Γ} {E A B} {e : MV E} where
+    module _ {b} {nc : Tm Γ E (One ⊗t A) B} {st : Tm Γ E ((Bt b ⊗t One) ⊗t A) A} (βn : Blk nc) (βs : Blk st) where
+      nilL : ∀ {i u a w n n₂ t₂} → Run ds nc e (mpair u a) n (gives w n₂) t₂
+           → Run ds (tmOf (k-roundL βn βs)) e (mpair (mmu i (minl u)) a) n (gives (minl w) n₂) (free i ∷ (t₂ ++ []))
+      nilL r₂ = r-∘ (r-∘ (r-∘ (r-⊗ r-Outμ (go-on (fm-gives r-id))) (go-on r-swap)) (go-on r-dist₁))
+                    (go-on (r-case₁ (r-∘ (r-∘ r-swap (go-on r₂)) (go-on r-inl))))
+
+      nilL-sp : ∀ {i u a w n n₂ t₂} (r₂ : Run ds nc e (mpair u a) n (gives w n₂) t₂) {k l}
+              → Spends r₂ k l → Spends (nilL {i = i} r₂) k l
+      nilL-sp r₂ {k} sp = k , (k , (k , (k , refl , refl) , refl) , refl) , (_ , (k , refl , sp) , refl)
+
+      nilLs : ∀ {i u a y n t₂} → Run ds nc e (mpair u a) n (stop y) t₂
+            → Run ds (tmOf (k-roundL βn βs)) e (mpair (mmu i (minl u)) a) n (stop y) (free i ∷ (t₂ ++ []))
+      nilLs r₂ = r-∘ (r-∘ (r-∘ (r-⊗ r-Outμ (go-on (fm-gives r-id))) (go-on r-swap)) (go-on r-dist₁))
+                     (go-on (r-case₁ (r-∘ (r-∘ r-swap (go-on r₂)) stopped)))
+
+      nilLs-sp : ∀ {i u a y n t₂} (r₂ : Run ds nc e (mpair u a) n (stop y) t₂) {k l}
+               → Spends r₂ k l → Spends (nilLs {i = i} r₂) k l
+      nilLs-sp r₂ {k} sp = k , (k , (k , (k , refl , refl) , refl) , refl) , (k , refl , sp)
+
+      consL : ∀ {i h t a a″ n n₂ t₂} → Run ds st e (mpair (mpair h mone) a) n (gives a″ n₂) t₂
+            → Run ds (tmOf (k-roundL βn βs)) e (mpair (mmu i (minr (mpair h t))) a) n (gives (minr (mpair t a″)) n₂) (free i ∷ (t₂ ++ []))
+      consL r₂ = r-∘ (r-∘ (r-∘ (r-⊗ r-Outμ (go-on (fm-gives r-id))) (go-on r-swap)) (go-on r-dist₂))
+                     (go-on (r-case₂ (r-∘ (r-∘ (r-∘ (r-∘ (r-⊗ r-id (go-on (fm-gives (r-∘ (r-⊗ r-id (go-on (fm-gives r-λ⁻))) (go-on r-α⁻)))))
+                                                            (go-on r-α⁻)) (go-on r-swap))
+                                                     (go-on (r-⊗ r-id (go-on (fm-gives (r-∘ r-swap (go-on r₂)))))))
+                                              (go-on r-inr))))
+
+      consL-sp : ∀ {i h t a a″ n n₂ t₂} (r₂ : Run ds st e (mpair (mpair h mone) a) n (gives a″ n₂) t₂) {k l}
+               → Spends r₂ k l → Spends (consL {i = i} {t = t} r₂) k l
+      consL-sp r₂ {k} sp =
+        k , (k , (k , (k , refl , refl) , refl) , refl)
+          , (_ , (k , (k , (k , (k , refl , (k , (k , refl , refl) , refl)) , refl) , refl) , (k , refl , (k , refl , sp))) , refl)
+
+      consLs : ∀ {i h t a y n t₂} → Run ds st e (mpair (mpair h mone) a) n (stop y) t₂
+             → Run ds (tmOf (k-roundL βn βs)) e (mpair (mmu i (minr (mpair h t))) a) n (stop y) (free i ∷ (t₂ ++ []))
+      consLs r₂ = r-∘ (r-∘ (r-∘ (r-⊗ r-Outμ (go-on (fm-gives r-id))) (go-on r-swap)) (go-on r-dist₂))
+                      (go-on (r-case₂ (r-∘ (r-∘ (r-∘ (r-∘ (r-⊗ r-id (go-on (fm-gives (r-∘ (r-⊗ r-id (go-on (fm-gives r-λ⁻))) (go-on r-α⁻)))))
+                                                             (go-on r-α⁻)) (go-on r-swap))
+                                                      (go-on (r-⊗ r-id (go-on (fm-stop (r-∘ r-swap (go-on r₂)))))))
+                                               stopped)))
+
+      consLs-sp : ∀ {i h t a y n t₂} (r₂ : Run ds st e (mpair (mpair h mone) a) n (stop y) t₂) {k l}
+                → Spends r₂ k l → Spends (consLs {i = i} {t = t} r₂) k l
+      consLs-sp r₂ {k} sp =
+        k , (k , (k , (k , refl , refl) , refl) , refl)
+          , (k , (k , (k , (k , refl , (k , (k , refl , refl) , refl)) , refl) , refl) , (k , refl , (k , refl , sp)))
+
+    module _ {nc : Tm Γ E (One ⊗t A) B} {st : Tm Γ E (One ⊗t A) A} (βn : Blk nc) (βs : Blk st) where
+      nilN : ∀ {i u a w n n₂ t₂} → Run ds nc e (mpair u a) n (gives w n₂) t₂
+           → Run ds (tmOf (k-roundN βn βs)) e (mpair (mmu i (minl u)) a) n (gives (minl w) n₂) (free i ∷ (t₂ ++ []))
+      nilN r₂ = r-∘ (r-∘ (r-∘ (r-⊗ r-Outμ (go-on (fm-gives r-id))) (go-on r-swap)) (go-on r-dist₁))
+                    (go-on (r-case₁ (r-∘ (r-∘ r-swap (go-on r₂)) (go-on r-inl))))
+
+      nilN-sp : ∀ {i u a w n n₂ t₂} (r₂ : Run ds nc e (mpair u a) n (gives w n₂) t₂) {k l}
+              → Spends r₂ k l → Spends (nilN {i = i} r₂) k l
+      nilN-sp r₂ {k} sp = k , (k , (k , (k , refl , refl) , refl) , refl) , (_ , (k , refl , sp) , refl)
+
+      nilNs : ∀ {i u a y n t₂} → Run ds nc e (mpair u a) n (stop y) t₂
+            → Run ds (tmOf (k-roundN βn βs)) e (mpair (mmu i (minl u)) a) n (stop y) (free i ∷ (t₂ ++ []))
+      nilNs r₂ = r-∘ (r-∘ (r-∘ (r-⊗ r-Outμ (go-on (fm-gives r-id))) (go-on r-swap)) (go-on r-dist₁))
+                     (go-on (r-case₁ (r-∘ (r-∘ r-swap (go-on r₂)) stopped)))
+
+      nilNs-sp : ∀ {i u a y n t₂} (r₂ : Run ds nc e (mpair u a) n (stop y) t₂) {k l}
+               → Spends r₂ k l → Spends (nilNs {i = i} r₂) k l
+      nilNs-sp r₂ {k} sp = k , (k , (k , (k , refl , refl) , refl) , refl) , (k , refl , sp)
+
+      consN : ∀ {i t a a″ n n₂ t₂} → Run ds st e (mpair mone a) n (gives a″ n₂) t₂
+            → Run ds (tmOf (k-roundN βn βs)) e (mpair (mmu i (minr t)) a) n (gives (minr (mpair t a″)) n₂) (free i ∷ (t₂ ++ []))
+      consN r₂ = r-∘ (r-∘ (r-∘ (r-⊗ r-Outμ (go-on (fm-gives r-id))) (go-on r-swap)) (go-on r-dist₂))
+                     (go-on (r-case₂ (r-∘ (r-∘ (r-∘ (r-∘ (r-⊗ r-id (go-on (fm-gives r-λ⁻))) (go-on r-α⁻)) (go-on r-swap))
+                                                     (go-on (r-⊗ r-id (go-on (fm-gives (r-∘ r-swap (go-on r₂)))))))
+                                              (go-on r-inr))))
+
+      consN-sp : ∀ {i t a a″ n n₂ t₂} (r₂ : Run ds st e (mpair mone a) n (gives a″ n₂) t₂) {k l}
+               → Spends r₂ k l → Spends (consN {i = i} {t = t} r₂) k l
+      consN-sp r₂ {k} sp =
+        k , (k , (k , (k , refl , refl) , refl) , refl)
+          , (_ , (k , (k , (k , (k , refl , refl) , refl) , refl) , (k , refl , (k , refl , sp))) , refl)
+
+      consNs : ∀ {i t a y n t₂} → Run ds st e (mpair mone a) n (stop y) t₂
+             → Run ds (tmOf (k-roundN βn βs)) e (mpair (mmu i (minr t)) a) n (stop y) (free i ∷ (t₂ ++ []))
+      consNs r₂ = r-∘ (r-∘ (r-∘ (r-⊗ r-Outμ (go-on (fm-gives r-id))) (go-on r-swap)) (go-on r-dist₂))
+                      (go-on (r-case₂ (r-∘ (r-∘ (r-∘ (r-∘ (r-⊗ r-id (go-on (fm-gives r-λ⁻))) (go-on r-α⁻)) (go-on r-swap))
+                                                      (go-on (r-⊗ r-id (go-on (fm-stop (r-∘ r-swap (go-on r₂)))))))
+                                               stopped)))
+
+      consNs-sp : ∀ {i t a y n t₂} (r₂ : Run ds st e (mpair mone a) n (stop y) t₂) {k l}
+                → Spends r₂ k l → Spends (consNs {i = i} {t = t} r₂) k l
+      consNs-sp r₂ {k} sp =
+        k , (k , (k , (k , refl , refl) , refl) , refl)
+          , (k , (k , (k , (k , refl , refl) , refl) , refl) , (k , refl , (k , refl , sp)))
+
   module Eval {Γ} (ds : Defs Γ) (ρ : REnv ds) where
     mutual
       go : ∀ {E A B} (k : ℕ) (f : Tm Γ E A B) (e : MV E) (v : MV A) (n : ℕ) (σ : WSt)
@@ -869,18 +974,68 @@ module _ (W : World) where
       -- round, counted along the whole run). The measure: the term, then the budget.
       loop : ∀ {E A B} (k : ℕ) → Acc _<_ k → (f : Tm Γ E A (B ⊕t A)) (φ : Blk f) (e : MV E) (a : MV A) (n : ℕ) (σ : WSt)
            → Good E e → Good A a → Ran⁺ ds (liter f φ) e a n k σ
-      loop k ac f φ e a n σ ge ga = round k ac f φ e n ge (go k f e a n σ ge ga)
+      loop k ac f φ e a n σ ge ga = loopW k ac (walkV φ) refl e a n σ ge ga
 
-      round : ∀ {E A B} (k : ℕ) → Acc _<_ k → (f : Tm Γ E A (B ⊕t A)) (φ : Blk f) (e : MV E) {a : MV A} (n : ℕ)
+      -- ★ (AccLoop, decision (a)) by the round's evidence (`CoreOpt.Rewrite.WalkV`): a walk runs by its list,
+      -- spending nothing (`Spends.Again`; its meaning takes no silent step between rounds, `Meaning.walkIterL`);
+      -- any other loop by the budget
+      loopW : ∀ {E A B} (k : ℕ) → Acc _<_ k → {f : Tm Γ E A (B ⊕t A)} {φ : Blk f} (w : WalkV φ) → walkV φ ≡ w → (e : MV E) (a : MV A) (n : ℕ) (σ : WSt)
+            → Good E e → Good A a → Ran⁺ ds (liter f φ) e a n k σ
+      loopW k ac (wv-L βn βs) _ e (mpair l a) n σ ge (_ , ga) = walkRunL k βn βs e l a n σ ge ga
+      loopW k ac (wv-N βn βs) _ e (mpair l a) n σ ge (_ , ga) = walkRunN k βn βs e l a n σ ge ga
+      loopW k ac {f} {φ} wv-no eq e a n σ ge ga = round k ac f φ eq e n ge (go k f e a n σ ge ga)
+
+      -- a walk over a list of words: the round's run from its parts' (`walkRounds`), the loop again on the
+      -- node's tail
+      walkRunL : ∀ {b A B E} (k : ℕ) {nc : Tm Γ E (One ⊗t A) B} {st : Tm Γ E ((Bt b ⊗t One) ⊗t A) A} (βn : Blk nc) (βs : Blk st)
+                 (e : MV E) (l : MV (μt (Kone ⊕f (Kb b ⊗f Idf)))) (a : MV A) (n : ℕ) (σ : WSt) → Good E e → Good A a
+               → Ran⁺ ds (liter _ (k-roundL βn βs)) e (mpair l a) n k σ
+      walkRunL k {nc = nc} βn βs e (mmu i (minl u)) a n σ ge ga = case go k nc e (mpair u a) n σ ge (tt , ga) of λ where
+        (ran (gives b n₂) t₂ r₂ σ₂ _ l₂ s₂ sp₂ wo₂ , gb) →
+          (ran (gives b n₂) ((free i ∷ (t₂ ++ [])) ++ []) (r-iter (nilL βn βs r₂) (go-on done)) σ₂ tt l₂ s₂ (nilL-sp βn βs {i = i} r₂ sp₂)
+               (wtr-[] (free i ∷ (t₂ ++ [])) (wtr-[] t₂ wo₂)) , gb)
+        (ran (stop y) t₂ r₂ σ₂ c l₂ s₂ sp₂ wo₂ , _) →
+          (ran (stop y) ((free i ∷ (t₂ ++ [])) ++ []) (r-iter (nilLs βn βs r₂) stopped) σ₂ c l₂ s₂ (nilLs-sp βn βs {i = i} r₂ sp₂)
+               (wtr-[] (free i ∷ (t₂ ++ [])) (wtr-[] t₂ wo₂)) , tt)
+      walkRunL k {st = st} βn βs e (mmu i (minr (mpair h t))) a n σ ge ga = case go k st e (mpair (mpair h mone) a) n σ ge ((tt , tt) , ga) of λ where
+        (ran (gives a″ n₂) t₂ r₂ σ₂ _ l₂ s₂ sp₂ wo₂ , ga″) → case walkRunL l₂ βn βs e t a″ n₂ σ₂ ge ga″ of λ where
+          (ran o t₃ rn σ₃ c l₃ s₃ sp₃ wo₃ , gw) →
+            (ran o ((free i ∷ (t₂ ++ [])) ++ t₃) (r-iter (consL βn βs r₂) (go-on (again rn))) σ₃ c l₃ (≤-trans s₃ s₂)
+                 (l₂ , consL-sp βn βs {i = i} {t = t} r₂ sp₂ , sp₃) (wtr-++ (free i ∷ (t₂ ++ [])) (wtr-[] t₂ wo₂) wo₃) , gw)
+        (ran (stop y) t₂ r₂ σ₂ c l₂ s₂ sp₂ wo₂ , _) →
+          (ran (stop y) ((free i ∷ (t₂ ++ [])) ++ []) (r-iter (consLs βn βs r₂) stopped) σ₂ c l₂ s₂ (consLs-sp βn βs {i = i} {t = t} r₂ sp₂)
+               (wtr-[] (free i ∷ (t₂ ++ [])) (wtr-[] t₂ wo₂)) , tt)
+
+      -- …over a counter (`Syntax.k-roundN`)
+      walkRunN : ∀ {A B E} (k : ℕ) {nc : Tm Γ E (One ⊗t A) B} {st : Tm Γ E (One ⊗t A) A} (βn : Blk nc) (βs : Blk st)
+                 (e : MV E) (l : MV (μt (Kone ⊕f Idf))) (a : MV A) (n : ℕ) (σ : WSt) → Good E e → Good A a
+               → Ran⁺ ds (liter _ (k-roundN βn βs)) e (mpair l a) n k σ
+      walkRunN k {nc = nc} βn βs e (mmu i (minl u)) a n σ ge ga = case go k nc e (mpair u a) n σ ge (tt , ga) of λ where
+        (ran (gives b n₂) t₂ r₂ σ₂ _ l₂ s₂ sp₂ wo₂ , gb) →
+          (ran (gives b n₂) ((free i ∷ (t₂ ++ [])) ++ []) (r-iter (nilN βn βs r₂) (go-on done)) σ₂ tt l₂ s₂ (nilN-sp βn βs {i = i} r₂ sp₂)
+               (wtr-[] (free i ∷ (t₂ ++ [])) (wtr-[] t₂ wo₂)) , gb)
+        (ran (stop y) t₂ r₂ σ₂ c l₂ s₂ sp₂ wo₂ , _) →
+          (ran (stop y) ((free i ∷ (t₂ ++ [])) ++ []) (r-iter (nilNs βn βs r₂) stopped) σ₂ c l₂ s₂ (nilNs-sp βn βs {i = i} r₂ sp₂)
+               (wtr-[] (free i ∷ (t₂ ++ [])) (wtr-[] t₂ wo₂)) , tt)
+      walkRunN k {st = st} βn βs e (mmu i (minr t)) a n σ ge ga = case go k st e (mpair mone a) n σ ge (tt , ga) of λ where
+        (ran (gives a″ n₂) t₂ r₂ σ₂ _ l₂ s₂ sp₂ wo₂ , ga″) → case walkRunN l₂ βn βs e t a″ n₂ σ₂ ge ga″ of λ where
+          (ran o t₃ rn σ₃ c l₃ s₃ sp₃ wo₃ , gw) →
+            (ran o ((free i ∷ (t₂ ++ [])) ++ t₃) (r-iter (consN βn βs r₂) (go-on (again rn))) σ₃ c l₃ (≤-trans s₃ s₂)
+                 (l₂ , consN-sp βn βs {i = i} {t = t} r₂ sp₂ , sp₃) (wtr-++ (free i ∷ (t₂ ++ [])) (wtr-[] t₂ wo₂) wo₃) , gw)
+        (ran (stop y) t₂ r₂ σ₂ c l₂ s₂ sp₂ wo₂ , _) →
+          (ran (stop y) ((free i ∷ (t₂ ++ [])) ++ []) (r-iter (consNs βn βs r₂) stopped) σ₂ c l₂ s₂ (consNs-sp βn βs {i = i} {t = t} r₂ sp₂)
+               (wtr-[] (free i ∷ (t₂ ++ [])) (wtr-[] t₂ wo₂)) , tt)
+
+      round : ∀ {E A B} (k : ℕ) → Acc _<_ k → (f : Tm Γ E A (B ⊕t A)) (φ : Blk f) → walkV φ ≡ wv-no → (e : MV E) {a : MV A} (n : ℕ)
             → Good E e → ∀ {σ} → Ran⁺ ds f e a n k σ → Ran⁺ ds (liter f φ) e a n k σ
-      round k ac f φ e n ge (ran (gives (minl b) n′) t r σ₁ _ l s sp wo , gb) = (ran _ (t ++ []) (r-iter r (go-on done)) σ₁ tt l s sp (wtr-[] t wo) , gb)
-      round k ac f φ e n ge (ran (stop y) t r σ₁ c l s sp wo , _) = (ran (stop y) (t ++ []) (r-iter r stopped) σ₁ c l s sp (wtr-[] t wo) , tt)
-      round k ac f φ e n ge (ran (gives (minr a′) n₁) t₁ r σ₁ _ zero s sp wo , _) =
-        (ran (stop exhausted) (t₁ ++ []) (r-iter r (go-on (again r-exh))) σ₁ out-of-fuel zero s (zero , sp , refl) (wtr-++ t₁ wo refl) , tt)
-      round k (acc rs) f φ e n ge (ran (gives (minr a′) n₁) t₁ r σ₁ _ (suc l) s sp wo , ga′) =
+      round k ac f φ eq e n ge (ran (gives (minl b) n′) t r σ₁ _ l s sp wo , gb) = (ran _ (t ++ []) (r-iter r (go-on done)) σ₁ tt l s sp (wtr-[] t wo) , gb)
+      round k ac f φ eq e n ge (ran (stop y) t r σ₁ c l s sp wo , _) = (ran (stop y) (t ++ []) (r-iter r stopped) σ₁ c l s sp (wtr-[] t wo) , tt)
+      round k ac f φ eq e n ge (ran (gives (minr a′) n₁) t₁ r σ₁ _ zero s sp wo , _) =
+        (ran (stop exhausted) (t₁ ++ []) (r-iter r (go-on (again r-exh))) σ₁ out-of-fuel zero s (zero , sp , subst (λ w → AgainV w r-exh zero zero) (sym eq) refl) (wtr-++ t₁ wo refl) , tt)
+      round k (acc rs) f φ eq e n ge (ran (gives (minr a′) n₁) t₁ r σ₁ _ (suc l) s sp wo , ga′) =
         case loop l (rs s) f φ e a′ n₁ σ₁ ge ga′ of λ where
           (ran o t₂ rn σ₂ c l₂ s₂ sp₂ wo₂ , gw) →
-            (ran o (t₁ ++ t₂) (r-iter r (go-on (again rn))) σ₂ c l₂ (≤-trans s₂ (≤-trans (n≤1+n l) s)) (suc l , sp , sp₂) (wtr-++ t₁ wo wo₂) , gw)
+            (ran o (t₁ ++ t₂) (r-iter r (go-on (again rn))) σ₂ c l₂ (≤-trans s₂ (≤-trans (n≤1+n l) s)) (suc l , sp , subst (λ w → AgainV w rn (suc l) l₂) (sym eq) sp₂) (wtr-++ t₁ wo wo₂) , gw)
 
       -- the fold: fold its positions, run the algebra; the node freed first, or (D507,
       -- where the compiler emits the loop: `foldPick`) after the algebra step
