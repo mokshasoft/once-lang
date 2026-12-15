@@ -82,12 +82,10 @@ module Walk {Γ} (ds : Defs Γ) (f : LTm Γ One One) (Q : VFun ℕ → Set)
 
   -- (G1) a cell's copy or free trampoline, its type flat or not
   q-trC : ∀ j T₀ m → Q (trampCm j T₀ m)
-  q-trC j T₀ nothing  = q-mk _ _ _ _
-  q-trC j T₀ (just _) = q-mk _ _ _ _
+  q-trC j T₀ m = q-mk _ _ _ _
 
   q-trF : ∀ j T₀ m → Q (trampFm j T₀ m)
-  q-trF j T₀ nothing  = q-mk _ _ _ _
-  q-trF j T₀ (just _) = q-mk _ _ _ _
+  q-trF j T₀ m = q-mk _ _ _ _
 
   q-tramp : ∀ {σ} j (κ : Key σ) → All Q (tramp j κ)
   q-tramp j (kbody1 _ _ _)   = q-mk _ _ _ _ ∷ []

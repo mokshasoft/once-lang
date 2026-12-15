@@ -111,12 +111,10 @@ module FB {Γ} (ds : Defs Γ) (f : LTm Γ One One) {FS : FrameSemantics}
 
   -- (G1) a cell's copy or free trampoline, its type flat or not
   thunkC : ∀ j T₀ m → Thunk (trampCm j T₀ m)
-  thunkC j T₀ nothing  = λ _ → refl
-  thunkC j T₀ (just _) = λ _ → refl
+  thunkC j T₀ m = λ _ → refl
 
   thunkF : ∀ j T₀ m → Thunk (trampFm j T₀ m)
-  thunkF j T₀ nothing  = λ _ → refl
-  thunkF j T₀ (just _) = λ _ → refl
+  thunkF j T₀ m = λ _ → refl
 
   tramp-thunk : ∀ {σ} j (κ : Key σ) → All Thunk (tramp j κ)
   tramp-thunk j (kbody1 _ _ _)   = (λ _ → refl) ∷ []

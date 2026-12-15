@@ -20,6 +20,7 @@
 {-# OPTIONS --guardedness #-}
 
 open import Data.Nat using (ℕ; zero; suc; _+_; _∸_; _⊔_; _≤_)
+import Data.Nat.Properties
 open import Data.List using (List; []; _∷_; _++_; map; length)
 import Data.List.Properties
 open import Data.List.Relation.Unary.All using (All; []; _∷_)
@@ -69,7 +70,7 @@ open import Once.Arith.SigOp.AsBlock using (Canonical)
 open import Once.Compile.Emit using (block-symbol; block-syms)
 import Once.Adequacy.BlockTable as BT
 open import Once.Adequacy.LabelSymbols using (DefL; head-of; once-head; thunk-head; fn-head)
-open import Once.Adequacy.LabelSymInj using (GoodL; syms-dst)
+open import Once.Adequacy.LabelSymInj using (GoodId; g-own; g-sub; GoodL; syms-dst)
 open import Once.Adequacy.ImageLabelsDistinct using (ilab; dlabs; adefs-labs; dlabs-def; entry≢osp; BlockSym; blocks-unique; blocks-sym)
 
 module Once.LinCore.ImageSyms
@@ -85,6 +86,7 @@ open import Once.LinCore.Image.Universe fmt bw
 open Univ using (ops)
 open import Once.LinCore.Lower fmt bw
 open import Once.LinCore.LabelsC fmt ans bw using (module LabsC)
+open import Once.LinCore.LabelsI fmt ans bw using (ImgLab; i-jl; i-tr; img-owner)
 open import Once.LinCore.Jumps fmt ans bw using (jump-of; jmp; Jmps)
 import Once.CCC.Codegen.AllocOutline
 
@@ -119,6 +121,10 @@ opaque
   nameOf-lead : ∀ j → Data.List.take 1 (CanonicalName.parts (nameOf j)) ≡ "once-lincore" ∷ []
   nameOf-lead j = refl
 
+-- an image label's owner has two parts
+own-two : ∀ {l} → ImgLab l → length (CanonicalName.parts (LabelId.owner l)) ≡ 2
+own-two i = trans (cong (λ c → length (CanonicalName.parts c)) (proj₂ (img-owner i))) (nameOf-two (proj₁ (img-owner i)))
+
 -- ★ a block's symbol is no arith block's
 name≢block : ∀ j d → once-symbol-path (nameOf j) ≢ once-symbol-path (bare ("arith.block." ++ˢ d))
 name≢block j d e = two≢one (trans (sym (nameOf-two j)) (cong (λ c → length (CanonicalName.parts c))
@@ -136,25 +142,34 @@ routine≢block cn two d e = two≢one (trans (sym two) (cong (λ c → length (
 
 -- the labels and entries of the image (D482: and of the outlined image's skip and routines)
 data ShapeL : Label → Set where
-  s-jl : ∀ j k → ShapeL (once (jl j k))
+  s-jl : ∀ {l} → ImgLab l → ShapeL (once l)
   s-fn : ∀ j → ShapeL (callee (e-fn (nameOf j)))
   s-tl : ∀ j → ShapeL (callee (e-thunk (tl j)))
   s-sk : ShapeL (once Once.CCC.Codegen.AllocExpand.skip-label)
   s-ra : ∀ k → ShapeL (callee (e-fn (Once.CCC.Codegen.AllocExpand.alloc-fn k)))
   s-rf : ∀ k → ShapeL (callee (e-fn (Once.CCC.Codegen.AllocExpand.free-fn k)))
 
-shape-lab : ∀ {y l} → y ≡ once l → (Σ ℕ λ j → Σ ℕ λ k → l ≡ jl j k) → ShapeL y
-shape-lab refl (j , k , refl) = s-jl j k
+shape-lab : ∀ {y l} → y ≡ once l → ImgLab l → ShapeL y
+shape-lab refl i = s-jl i
 
 shape-ent : ∀ {y e} → y ≡ callee e → (Σ ℕ λ j → e ≡ e-fn (nameOf j) ⊎ e ≡ e-thunk (tl j)) → ShapeL y
 shape-ent refl (j , inj₁ refl) = s-fn j
 shape-ent refl (j , inj₂ refl) = s-tl j
 
+private
+  one≤two : 1 Data.Nat.≤ 2
+  one≤two = Data.Nat.s≤s Data.Nat.z≤n
+
+-- an image's label reads back off its symbol
+img-good : ∀ {l} → ImgLab l → GoodId l
+img-good (i-jl j k) = g-own (Data.Nat.Properties.≤-reflexive (nameOf-two j))
+img-good (i-tr j k) = g-sub (nameOf-two j)
+
 shape-good : ∀ {y} → ShapeL y → GoodL y
-shape-good (s-jl j k) = refl
+shape-good (s-jl i)   = img-good i
 shape-good (s-fn j)   = tt
-shape-good (s-tl j)   = refl
-shape-good s-sk       = refl
+shape-good (s-tl j)   = g-own (Data.Nat.Properties.≤-reflexive (nameOf-two j))
+shape-good s-sk       = g-own one≤two
 shape-good (s-ra k)   = tt
 shape-good (s-rf k)   = tt
 
@@ -164,7 +179,7 @@ private
 
 -- ★ a label's symbol is no arith block's, and not the entry's
 shape≢block : ∀ {y t} → ShapeL y → BlockSym t → labelSym y ≢ t
-shape≢block (s-jl j k) (d , refl) = head≢ (once-head (jl j k)) (fn-head (bare ("arith.block." ++ˢ d)))
+shape≢block (s-jl {l} _) (d , refl) = head≢ (once-head l) (fn-head (bare ("arith.block." ++ˢ d)))
 shape≢block (s-fn j)   (d , refl) = name≢block j d
 shape≢block (s-tl j)   (d , refl) = head≢ (thunk-head (tl j)) (fn-head (bare ("arith.block." ++ˢ d)))
 shape≢block s-sk       (d , refl) = head≢ (once-head Once.CCC.Codegen.AllocExpand.skip-label) (fn-head (bare ("arith.block." ++ˢ d)))
@@ -172,7 +187,7 @@ shape≢block (s-ra k)   (d , refl) = routine≢block (Once.CCC.Codegen.AllocExp
 shape≢block (s-rf k)   (d , refl) = routine≢block (Once.CCC.Codegen.AllocExpand.free-fn k) refl d
 
 entry≢shape : ∀ {y} → ShapeL y → entry-symbol ≢ labelSym y
-entry≢shape (s-jl j k) e = head≢ (once-head (jl j k)) refl (sym e)
+entry≢shape (s-jl {l} _) e = head≢ (once-head l) refl (sym e)
 entry≢shape (s-fn j)   e = entry≢osp (nameOf j) e
 entry≢shape (s-tl j)   e = head≢ (thunk-head (tl j)) refl (sym e)
 entry≢shape s-sk       e = head≢ (once-head Once.CCC.Codegen.AllocExpand.skip-label) refl (sym e)
@@ -184,7 +199,7 @@ entry≢block (d , refl) = entry≢osp (bare ("arith.block." ++ˢ d))
 
 -- D472: the allocator record's symbol is no label's, no block's, not the entry's
 record≢shape : ∀ {y} → ShapeL y → alloc-record-symbol ≢ labelSym y
-record≢shape (s-jl j k) e = head≢ (once-head (jl j k)) refl (sym e)
+record≢shape (s-jl {l} _) e = head≢ (once-head l) refl (sym e)
 record≢shape (s-fn j)   e = record≢osp (nameOf j) e
 record≢shape (s-tl j)   e = head≢ (thunk-head (tl j)) refl (sym e)
 record≢shape s-sk       e = head≢ (once-head Once.CCC.Codegen.AllocExpand.skip-label) refl (sym e)
@@ -348,7 +363,7 @@ private
 
 ------------------------------------------------------------------------
 -- ★ D535 (plan 0.159 R0″): THE SYMBOL FACTS OF ANY IMAGE WITH THE INVARIANTS
--- (`SymInv`): its labels and entries a block's or a trampoline's (`jl`,
+-- (`SymInv`): its labels and entries a block's or a trampoline's (`ImgLab`,
 -- `nameOf`, `tl`), apart; its jumps to its own labels; each instruction's
 -- references (`RefI`) — a call names a block's entry the image has, a code word
 -- a thunk the image has, an op a block of `bs` (or an extern), no record word.
@@ -376,7 +391,7 @@ module Inv {FS : FrameSemantics} (bs : List ArithBlock) (b : ℕ) (t : AbstractT
 
   record SymInv : Set where
     field
-      labs-shape : All (λ l → Σ ℕ λ j → Σ ℕ λ k → l ≡ jl j k) (Labs image)
+      labs-shape : All ImgLab (Labs image)
       ents-shape : All (λ e → Σ ℕ λ j → e ≡ e-fn (nameOf j) ⊎ e ≡ e-thunk (tl j)) (Ents image)
       labs-dst   : AllPairs _≢_ (Labs image)
       ents-dst   : AllPairs _≢_ (Ents image)
@@ -477,7 +492,7 @@ module Inv {FS : FrameSemantics} (bs : List ArithBlock) (b : ℕ) (t : AbstractT
         (inj₂ isE) → inj₂ (ext-in image si m isE)
 
     ----------------------------------------------------------------------
-    -- D470: THE IMAGE'S LABELS HAVE AN EMPTY PATH (its own: `jl`, `tl`), apart
+    -- D470: THE IMAGE'S LABELS ARE OWNED BY A BLOCK'S NAME (two parts), apart
     -- from the allocator expansion's (`AllocExpand.lb-bump`/`lb-done`)
     ----------------------------------------------------------------------
 
@@ -491,8 +506,8 @@ module Inv {FS : FrameSemantics} (bs : List ArithBlock) (b : ℕ) (t : AbstractT
 
       path-of : ∀ {m} → m ∈ Labs image → Once.CCC.Codegen.AllocExpand.ImgL m
       path-of p = path-jl (Data.List.Relation.Unary.All.lookup labs-shape p)
-        where path-jl : ∀ {m} → (Σ ℕ λ j → Σ ℕ λ k → m ≡ jl j k) → Once.CCC.Codegen.AllocExpand.ImgL m
-              path-jl (j , _ , refl) e = two≢one (trans (sym (nameOf-two j)) (cong (λ c → length (CanonicalName.parts c)) e))
+        where path-jl : ∀ {m} → ImgLab m → Once.CCC.Codegen.AllocExpand.ImgL m
+              path-jl i e = two≢one (trans (sym (own-two i)) (cong (λ c → length (CanonicalName.parts c)) e))
                 where two≢one : 2 ≡ 1 → ⊥
                       two≢one ()
 
@@ -517,8 +532,8 @@ module Inv {FS : FrameSemantics} (bs : List ArithBlock) (b : ℕ) (t : AbstractT
     private
       skip-of : ∀ {m} → m ∈ Labs image → ¬ Once.CCC.Codegen.AllocExpand.skip-label ≡ m
       skip-of p = sk (Data.List.Relation.Unary.All.lookup labs-shape p)
-        where sk : ∀ {m} → (Σ ℕ λ j → Σ ℕ λ k → m ≡ jl j k) → ¬ Once.CCC.Codegen.AllocExpand.skip-label ≡ m
-              sk (j , _ , refl) e = one≢two (trans (cong (λ l → length (CanonicalName.parts (LabelId.owner l))) e) (nameOf-two j))
+        where sk : ∀ {m} → ImgLab m → ¬ Once.CCC.Codegen.AllocExpand.skip-label ≡ m
+              sk i e = one≢two (trans (cong (λ l → length (CanonicalName.parts (LabelId.owner l))) e) (own-two i))
                 where one≢two : 1 ≡ 2 → ⊥
                       one≢two ()
 
@@ -563,7 +578,6 @@ module Inv {FS : FrameSemantics} (bs : List ArithBlock) (b : ℕ) (t : AbstractT
       open import Once.CCC.Codegen.AllocExpand using (alloc-fn; free-fn; site-call; prim-routines; skip; skip-label; outline)
       open import Once.CCC.Codegen.AllocOutline {FS} using (label-site; entry-site; alloc-fn-inj; free-fn-inj; alloc≢free)
       import Data.List.Relation.Unary.Unique.DecPropositional.Properties
-      import Data.Nat.Properties
 
       ksᵒ : List ℕ
       ksᵒ = Once.CCC.Codegen.AllocExpandClasses.dsizes image
@@ -613,8 +627,8 @@ module Inv {FS : FrameSemantics} (bs : List ArithBlock) (b : ℕ) (t : AbstractT
         e-fn-inj : ∀ {x y} → e-fn x ≡ e-fn y → x ≡ y
         e-fn-inj refl = refl
 
-        skip≢img : ∀ {l} → (Σ ℕ λ j → Σ ℕ λ k → l ≡ jl j k) → skip-label ≢ l
-        skip≢img (j , _ , refl) e = one≢two (trans (cong (λ l → length (CanonicalName.parts (LabelId.owner l))) e) (nameOf-two j))
+        skip≢img : ∀ {l} → ImgLab l → skip-label ≢ l
+        skip≢img i e = one≢two (trans (cong (λ l → length (CanonicalName.parts (LabelId.owner l))) e) (own-two i))
           where one≢two : 1 ≡ 2 → ⊥
                 one≢two ()
 
@@ -747,7 +761,7 @@ module Inv {FS : FrameSemantics} (bs : List ArithBlock) (b : ℕ) (t : AbstractT
 
         good-x : ∀ {y} → ShapeX y → GoodL y
         good-x (sx sh) = shape-good sh
-        good-x (sa s b) = refl
+        good-x (sa s b) = g-own one≤two
 
         shapes-x : All ShapeX (dlabs imageˣ)
         shapes-x = Data.List.Relation.Unary.All.tabulate shape-x
@@ -942,7 +956,7 @@ module Inv {FS : FrameSemantics} (bs : List ArithBlock) (b : ℕ) (t : AbstractT
 
         good-c : ∀ {y} → ShapeC y → GoodL y
         good-c (cx sh) = shape-good sh
-        good-c (ca s b) = refl
+        good-c (ca s b) = g-own one≤two
 
         shapes-c : All ShapeC (dlabs imageᶜ)
         shapes-c = Data.List.Relation.Unary.All.tabulate shape-c

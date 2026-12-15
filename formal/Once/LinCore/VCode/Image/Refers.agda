@@ -494,6 +494,26 @@ module R (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S)
   if-ok true  o o′ = o
   if-ok false o o′ = o′
 
+  -- ★ a call of a key's block, its contents flat or not, at any rest (an instruction's, a cell's trampoline's)
+  callN-ok : ∀ {Es A B S} (nm : Nms (Es ∣ A ∷ S)) (κ : Key (bsig nothing A B)) (p : (_ , κ) ∈ allK U) (k : Kont (Es ∣ B ∷ S)) σ m
+           → KS k → Gs σ → Ok (callN nm κ (idx p) k σ m)
+  callN-ok nm κ p k σ (just (ffree w)) ks gd = ks _ σ gd
+  callN-ok {B = B} nm κ p k σ nothing ks gd =
+    if-ok (nullK κ)
+      (nullC-ok (hd (topO nm)) [] (vcall (nameOf (idx p)) (topO nm)) (wsz B) (λ rs → k (withTop nm rs)) σ (λ rs → _ , p , refl)
+                (λ rs σ′ g′ → ks _ σ′ g′) gd)
+      (callK-ok (vcall (nameOf (idx p)) (topO nm)) (wsz B) (λ rs → k (withTop nm rs)) σ (λ rs → _ , p , refl) (λ rs σ′ g′ → ks _ σ′ g′) gd)
+
+  callJ-ok : ∀ {E Es A B S} (nm : Nms (E ∷ Es ∣ A ∷ S)) (κ : Key (bsig (just E) A B)) (p : (_ , κ) ∈ allK U) (k : Kont (E ∷ Es ∣ B ∷ S)) σ m
+           → KS k → Gs σ → Ok (callJ nm κ (idx p) k σ m)
+  callJ-ok nm κ p k σ (just (fcopy w)) ks gd = ks _ σ gd
+  callJ-ok {B = B} nm κ p k σ nothing ks gd =
+    if-ok (nullK κ)
+      (nullC-ok (hd (topE nm)) (topE nm) (vcall (nameOf (idx p)) (topE nm ++ topO nm)) (wsz B) (λ rs → k (withTop nm rs)) σ (λ rs → _ , p , refl)
+                (λ rs σ′ g′ → ks _ σ′ g′) gd)
+      (callK-ok (vcall (nameOf (idx p)) (topE nm ++ topO nm)) (wsz B) (λ rs → k (withTop nm rs)) σ (λ rs → _ , p , refl)
+                (λ rs σ′ g′ → ks _ σ′ g′) gd)
+
   ----------------------------------------------------------------------
   -- ★ a prim
   ----------------------------------------------------------------------
@@ -581,24 +601,8 @@ module R (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S)
     xchgL-ok (muLay F) (wsz L) (hdA (Nms.opdN nm)) (hdA (tlA (Nms.opdN nm)))
              (λ p′ old σ′ → k (Nms.envN nm ∥ₙ (p′ ∷ old ∷ tlA (tlA (Nms.opdN nm)))) σ′) σ
              (λ p′ old σ′ g′ → ks _ σ′ g′) gd
-  lowI-ok nm (call {bsig nothing A B} κ) κ∈ k σ ks gd = go (flatK? κ)
-    where
-      go : ∀ m → Ok (callN nm κ (idx κ∈) k σ m)
-      go (just (ffree w)) = ks _ σ gd
-      go nothing          =
-        if-ok (nullK κ)
-          (nullC-ok (hd (topO nm)) [] (vcall (nameOf (idx κ∈)) (topO nm)) (wsz B) (λ rs → k (withTop nm rs)) σ (λ rs → _ , κ∈ , refl) (λ rs σ′ g′ → ks _ σ′ g′) gd)
-          (callK-ok (vcall (nameOf (idx κ∈)) (topO nm)) (wsz B) (λ rs → k (withTop nm rs)) σ (λ rs → _ , κ∈ , refl) (λ rs σ′ g′ → ks _ σ′ g′) gd)
-  lowI-ok nm (call {bsig (just E) A B} κ) κ∈ k σ ks gd = go (flatK? κ)
-    where
-      go : ∀ m → Ok (callJ nm κ (idx κ∈) k σ m)
-      go (just (fcopy w)) = ks _ σ gd
-      go nothing          =
-        if-ok (nullK κ)
-          (nullC-ok (hd (topE nm)) (topE nm) (vcall (nameOf (idx κ∈)) (topE nm ++ topO nm)) (wsz B) (λ rs → k (withTop nm rs)) σ (λ rs → _ , κ∈ , refl)
-                    (λ rs σ′ g′ → ks _ σ′ g′) gd)
-          (callK-ok (vcall (nameOf (idx κ∈)) (topE nm ++ topO nm)) (wsz B) (λ rs → k (withTop nm rs)) σ (λ rs → _ , κ∈ , refl)
-                    (λ rs σ′ g′ → ks _ σ′ g′) gd)
+  lowI-ok nm (call {bsig nothing A B} κ) κ∈ k σ ks gd  = callN-ok nm κ κ∈ k σ (flatK? κ) ks gd
+  lowI-ok nm (call {bsig (just E) A B} κ) κ∈ k σ ks gd = callJ-ok nm κ κ∈ k σ (flatK? κ) ks gd
   lowI-ok nm (icall {B = B}) ev k σ ks gd =
     callK-ok (vcallc (hd (topO nm)) 4 (topO nm)) (wsz B) (λ rs → k (withTop nm rs)) σ (λ rs → tt) (λ rs σ′ g′ → ks _ σ′ g′) gd
   lowI-ok nm (icallω {B = B}) ev k σ ks gd =
@@ -777,29 +781,22 @@ module R (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S)
   tfun-ok : ∀ j n (body : ℕ → Nm → Nm → VCode ℕ) m → (∀ c as ns → AllC RI (body c as ns)) → AllF RI (tfun j n body m)
   tfun-ok j n body m h = h _ _ _ , []
 
-  -- (G1) the copy trampoline's body, its contents flat or not
-  cbody-ok : ∀ {T₀} (p : (_ , kcopy T₀) ∈ allK U) c ns m → AllC RI (copyBody {T₀} (idx p) (wsz T₀) c ns m)
-  cbody-ok {T₀} p c ns nothing =
-    seqI-ok (ldN c hdr (Data.List.take (wsz T₀) ns))
-            (vcall (nameOf (idx p)) (Data.List.take (wsz T₀) ns) (Data.List.take (wsz T₀) (Data.List.drop (wsz T₀) ns)) ⨾
-             seqI (recloseIs c (wsz T₀) (Data.List.take (wsz T₀) (Data.List.drop (wsz T₀) ns)) (Data.List.drop (wsz T₀ + wsz T₀) ns))
-                  (ret (nth (Data.List.drop (wsz T₀ + wsz T₀) ns) 0 ∷ [])))
-            (ldN-ok c hdr _)
-            ((_ , p , refl) ,
-             seqI-ok (recloseIs c (wsz T₀) (Data.List.take (wsz T₀) (Data.List.drop (wsz T₀) ns)) (Data.List.drop (wsz T₀ + wsz T₀) ns))
-                     (ret (nth (Data.List.drop (wsz T₀ + wsz T₀) ns) 0 ∷ []))
-                     (recloseIs-ok c (wsz T₀) (Data.List.take (wsz T₀) (Data.List.drop (wsz T₀) ns)) (Data.List.drop (wsz T₀ + wsz T₀) ns)) tt)
-  cbody-ok {T₀} p c ns (just _) =
-    seqI-ok (ldN c hdr (Data.List.take (wsz T₀) ns))
-            (seqI (recloseIs c (wsz T₀) (Data.List.take (wsz T₀) ns) (Data.List.drop (wsz T₀) ns)) (ret (nth (Data.List.drop (wsz T₀) ns) 0 ∷ [])))
-            (ldN-ok c hdr _)
-            (seqI-ok (recloseIs c (wsz T₀) (Data.List.take (wsz T₀) ns) (Data.List.drop (wsz T₀) ns)) (ret (nth (Data.List.drop (wsz T₀) ns) 0 ∷ []))
-                     (recloseIs-ok c (wsz T₀) (Data.List.take (wsz T₀) ns) (Data.List.drop (wsz T₀) ns)) tt)
+  -- a cell's copy and free trampolines: the prologue, then their point's lowering (`Lower.copyTail`/`freeTail`)
+  trampC-ok : ∀ {T₀} (p : (_ , kcopy T₀) ∈ allK U) m → AllF RI (trampCm (idx p) T₀ m)
+  trampC-ok {T₀} p m =
+    let r  = freshV (wsz T₀) 1
+        nm = (proj₁ r ∷ (0 ∷ []) ∷ []) ∥ₙ ([] ∷ [])
+        o  = callJ-ok {Es = Nu Kone ∷ []} nm (kcopy T₀) p
+               (λ nm′ σ′ → lowC nm′ (epop ⨾ reclose {X = T₀} {C = Nu Kone} ⨾ end) (tt , tt , tt) trampRet σ′) (st (proj₂ r) []) m
+               (λ nm′ σ′ g′ → lowC-ok nm′ (epop ⨾ reclose {X = T₀} {C = Nu Kone} ⨾ end) (tt , tt , tt) trampRet σ′ (λ nT σ g → tt , g) g′) []
+    in seqI-ok (ldN 0 hdr (proj₁ r)) (proj₁ (copyTail (idx p) T₀ m)) (ldN-ok 0 hdr (proj₁ r)) (proj₁ o) , proj₂ o
 
-  -- (G1) the free trampoline's tail, its contents flat or not
-  ftail-ok : ∀ {T₀} (p : (_ , kfree T₀) ∈ allK U) xs m → AllC RI (freeTail {T₀} (idx p) xs m)
-  ftail-ok p xs nothing  = (_ , p , refl) , tt
-  ftail-ok p xs (just _) = tt
+  trampF-ok : ∀ {T₀} (p : (_ , kfree T₀) ∈ allK U) m → AllF RI (trampFm (idx p) T₀ m)
+  trampF-ok {T₀} p m =
+    let r = freshV (wsz T₀) 1
+        o = callN-ok ([] ∥ₙ (proj₁ r ∷ [])) (kfree T₀) p trampRet (st (proj₂ r) []) m (λ nT σ g → tt , g) []
+    in seqI-ok (ldN 0 hdr (proj₁ r) ++ vfree 0 (hdr + wsz T₀) ∷ []) (proj₁ (freeTail (idx p) T₀ m))
+               (++⁺ (ldN-ok 0 hdr (proj₁ r)) (one≤hdr (wsz T₀) ∷ [])) (proj₁ o) , proj₂ o
 
   tramp-ok : ∀ {σ} {κ : Key σ} (p : (σ , κ) ∈ allK U) → All (AllF RI) (tramp (idx p) κ)
   tramp-ok {κ = kbody1 {X = X} {A = A} {B = B} ds b γ} p =
@@ -829,15 +826,8 @@ module R (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S)
                            (vcall (nameOf (idx p)) (Data.List.take (wsz (cty (F , S))) ns) (Data.List.drop (wsz (cty (F , S))) ns) ⨾ ret (Data.List.drop (wsz (cty (F , S))) ns))
                            (++⁺ (ldN-ok c hdr _) (one≤hdr (wsz (cty (F , S))) ∷ [])) ((_ , p , refl) , tt))
     ∷ []
-  tramp-ok {κ = kcopy T₀} p =
-    allIf (liveT (idx p)) (tfun-ok (idx p) 0 (λ c as ns → copyBody {T₀} (idx p) (wsz T₀) c ns (flatK? (kcopy T₀))) (copyN {T₀} (wsz T₀) (flatK? (kcopy T₀)))
-                                   (λ c as ns → cbody-ok p c ns (flatK? (kcopy T₀))) ∷ [])
-  tramp-ok {κ = kfree T₀} p =
-    allIf (liveT (idx p))
-      (tfun-ok (idx p) 0 (λ c as xs → seqI (ldN c hdr xs ++ vfree c (hdr + wsz T₀) ∷ []) (freeTail (idx p) xs (flatK? (kfree T₀)))) (wsz T₀)
-        (λ c as xs → seqI-ok (ldN c hdr xs ++ vfree c (hdr + wsz T₀) ∷ []) (freeTail (idx p) xs (flatK? (kfree T₀)))
-                             (++⁺ (ldN-ok c hdr xs) (one≤hdr (wsz T₀) ∷ [])) (ftail-ok p xs (flatK? (kfree T₀))))
-      ∷ [])
+  tramp-ok {κ = kcopy T₀} p = allIf (liveT (idx p)) (trampC-ok p (flatK? (kcopy T₀)) ∷ [])
+  tramp-ok {κ = kfree T₀} p = allIf (liveT (idx p)) (trampF-ok p (flatK? (kfree T₀)) ∷ [])
   tramp-ok {κ = kfold _ _ _} p    = []
   tramp-ok {κ = kbfold _ _ _ _} p = []
   tramp-ok {κ = ktr1 _ _ _} p     = []

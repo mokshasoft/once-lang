@@ -10,8 +10,8 @@
 --
 --   * labels: a function's labels are its own (`labOf` its name: its
 --     blocks' and its one branch stub's, `VCode.Emit.ImageFacts.CodeQ.codeQ` at the
---     stub), so `jl` where it is named `e-fn (nameOf j)`; a function whose
---     code has no blocks and no branch (`NB`, a trampoline's) has none;
+--     stub), so `jl` where it is named `e-fn (nameOf j)`, a trampoline's own
+--     (`LabelsI.ImgLab`'s `i-tr`) where it is named `e-thunk (tl j)`;
 --   * labels apart: each label of the image counted once at most
 --     (`VCode.Emit.ImageFacts.ImageCnt.imageCnt`, names unique), so distinct (`dst-of`);
 --   * entries: one per function, its name (`VCode.Emit.ImageFacts.Entries.restNE`),
@@ -50,7 +50,7 @@ open import Data.Maybe.Base using (just; nothing)
 open import Data.Product.Base using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.Sum.Base using (_⊎_; inj₁; inj₂)
 open import Relation.Binary.PropositionalEquality.Core using (_≡_; _≢_; refl; sym; trans; cong; cong₂; subst)
-open import Once.CCC.Label using (LabelId; EntryId; e-fn; _≡ᵇᴵ_; ≡ᵇᴵ-refl)
+open import Once.CCC.Label using (LabelId; EntryId; e-fn; e-thunk; _≡ᵇᴵ_; ≡ᵇᴵ-refl)
 open import Once.CCC.Machine.SMCore
 open import Once.CCC.Machine.Flat using (module FlatMachine)
 open import Once.SigOp.Info using (module SigOpInfo)
@@ -60,7 +60,8 @@ open import Once.LinCore.VCode.Syntax fmt using (VFun; vfun; module VFun; VBlock
 open import Once.LinCore.VCode.Check.Soundness fmt using (tgtOK; tgt-at; codeT; targetsF)
 open import Once.LinCore.VCode.Image.EmittedFields fmt {FS} using (LdC; module E)
 open import Once.LinCore.VCode.Compile.Emit fmt using (labOf)
-open import Once.LinCore.Lower fmt bw using (nameOf; jl)
+open import Once.LinCore.Lower fmt bw using (nameOf; jl; tl)
+open import Once.LinCore.LabelsI fmt ans bw using (ImgLab; i-jl; i-tr)
 open import Once.LinCore.LabelsC fmt ans bw using (module LabsC)
 open import Once.LinCore.Jumps fmt ans bw using (jump-of; Jmps; Jmps-++; NoJ; Jmps-nj; module Closed)
 open import Once.LinCore.Machine.LabelCount {FS} using (cnt; labN; bit)
@@ -86,26 +87,15 @@ NL0 x = label-of? x ≡ nothing
 NJ : AbstractInstr → Set
 NJ x = jump-of x ≡ nothing
 
--- a label of a block's (`jl`), an instruction's label one
-JLs : LabelId → Set
-JLs l = Σ ℕ λ j → Σ ℕ λ k → l ≡ jl j k
-
+-- an instruction's label an image's (`LabelsI.ImgLab`)
 JL : AbstractInstr → Set
-JL x = ∀ l → label-of? x ≡ just l → JLs l
+JL x = ∀ l → label-of? x ≡ just l → ImgLab l
 
 -- a label of owner `o`'s
 -- (a record: its instruction is found by unification, D700)
 record OwnL (o : EntryId) (x : AbstractInstr) : Set where
   constructor own
   field own-f : ∀ l → label-of? x ≡ just l → Σ ℕ λ t → l ≡ labOf o t
-
--- a code with no branch (a trampoline's)
-NB : VCode ℕ → Set
-NB (i ⨾ c)             = NB c
-NB (jmp l as)          = ⊤
-NB (brt t l₀ a₀ l₁ a₁) = ⊥
-NB (ret xs)            = ⊤
-NB leave               = ⊤
 
 private
   nj≢ : ∀ {A : Set} {a : A} → nothing ≢ just a
@@ -126,23 +116,24 @@ private
 noneO : ∀ {o x} → NL0 x → OwnL o x
 noneO e = own (λ l q → ⊥-elim (nj≢ (trans (sym e) q)))
 
-nl-jl : ∀ {x} → NL0 x → JL x
-nl-jl e l q = ⊥-elim (nj≢ (trans (sym e) q))
+-- an image's function: a block's (`e-fn (nameOf j)`) or its trampoline (`e-thunk (tl j)`)
+FunOK : VFun ℕ → Set
+FunOK g = Σ ℕ λ j → VFun.name g ≡ e-fn (nameOf j) ⊎ VFun.name g ≡ e-thunk (tl j)
 
--- an owner `e-fn (nameOf j)`'s label is `jl j _`
-ownJL : ∀ {o j} → o ≡ e-fn (nameOf j) → ∀ {x} → OwnL o x → JL x
-ownJL {o} {j} e h l q =
-  j , proj₁ (OwnL.own-f h l q) , trans (proj₂ (OwnL.own-f h l q)) (cong (λ o′ → labOf o′ (proj₁ (OwnL.own-f h l q))) e)
+-- its labels are an image's
+ownJL : ∀ {o} → (Σ ℕ λ j → o ≡ e-fn (nameOf j) ⊎ o ≡ e-thunk (tl j)) → ∀ {x} → OwnL o x → JL x
+ownJL (j , inj₁ refl) h l q = subst ImgLab (sym (proj₂ (OwnL.own-f h l q))) (i-jl j (proj₁ (OwnL.own-f h l q)))
+ownJL (j , inj₂ refl) h l q = subst ImgLab (sym (proj₂ (OwnL.own-f h l q))) (i-tr j (proj₁ (OwnL.own-f h l q)))
 
 ------------------------------------------------------------------------
 -- ★ a trace's labels: their shape, apart when each counted once
 ------------------------------------------------------------------------
 
-labs-of : ∀ xs → All JL xs → All JLs (Labs xs)
+labs-of : ∀ xs → All JL xs → All ImgLab (Labs xs)
 labs-of []       []       = []
 labs-of (x ∷ xs) (p ∷ ps) = go (label-of? x) p (labs-of xs ps)
   where
-    go : ∀ mo → (∀ l → mo ≡ just l → JLs l) → All JLs (Labs xs) → All JLs (LabsC.lab {FS} mo (Labs xs))
+    go : ∀ mo → (∀ l → mo ≡ just l → ImgLab l) → All ImgLab (Labs xs) → All ImgLab (LabsC.lab {FS} mo (Labs xs))
     go (just l) h a = h l refl ∷ a
     go nothing  h a = a
 
@@ -265,40 +256,6 @@ module F (ldConst : ∀ {b} → Lit b → AbstractInstr) (ld : LdC ldConst) (k :
 
     bodyOwn : ∀ f → All (OwnL owner) (bodyC f)
     bodyOwn f = ++⁺ (codeOwn _ 0 _ (VFun.entry f)) (blocksOwn _ 0 _ (VFun.blocks f))
-
-    -- (labels) none, in a code with no branch
-    QN : CQ.QI NL0
-    QN = record { q-ld = λ _ _ → refl ; q-st = λ _ _ → refl ; q-alloc = λ _ _ → refl ; q-free = λ _ → refl
-                ; q-chain = λ _ → refl ; q-op = λ _ → refl ; q-sig = λ _ → refl ; q-lit = ldNL
-                ; q-call = λ _ → refl ; q-cc = refl ; q-sv = refl ; q-jmp = λ _ → refl
-                ; q-br = λ _ _ _ → refl ; q-ret = refl ; q-lv = refl }
-
-    -- a fused segment ends in a branch, so no branch-free code is one
-    nb-ends : ∀ {c l₀ a₀ l₁ a₁} → NB c → CQ.EndsBr c l₀ a₀ l₁ a₁ → ⊥
-    nb-ends nb (CQ.eb-brt t l₀ a₀ l₁ a₁) = nb
-    nb-ends nb (CQ.eb-seq i eb)          = nb-ends nb eb
-
-    codeNL : ∀ ps nx m c → NB c → All NL0 (proj₁ (codeC ps nx m c))
-    viewNL : ∀ ps nx m c → NB c → CQ.CodeV ps nx m c → All NL0 (proj₁ (codeC ps nx m c))
-    codeNL ps nx m (i ⨾ c)             nb = viewNL ps nx m (i ⨾ c) nb (CQ.codeV ps nx m i c)
-    codeNL ps nx m (jmp l as)          nb = CQ.jumpQ QN ps nx l as
-    codeNL ps nx m (brt t l₀ a₀ l₁ a₁) ()
-    codeNL ps nx m (ret xs)            nb = ++⁺ (CQ.iteQ QN (inRegsN (length xs)) (CQ.RS.toRegs-all (CQ.LQ QN) xs) (refl ∷ CQ.retOutQ QN 0 xs)) (refl ∷ [])
-    codeNL ps nx m leave               nb = refl ∷ []
-    viewNL ps nx m .(i ⨾ c) nb (CQ.v-seq i c e) =
-      subst (λ r → All NL0 (proj₁ r)) (sym e) (++⁺ (CQ.insQ QN i) (codeNL ps nx m c nb))
-    viewNL ps nx m .(i ⨾ (vop s as (r ∷ []) ⨾ c)) nb (CQ.v-reg i s as r c mf cc ars eo e) =
-      subst (λ r′ → All NL0 (proj₁ r′)) (sym e)
-            (++⁺ (CQ.vopRegQ QN s as (r ∷ []) (just (cc , ars)) (λ { refl → CQ.opRegsQ QN _ _ as eo })) (codeNL ps nx m c nb))
-    viewNL ps nx m .(i ⨾ c) nb (CQ.v-jmp i c b l a (CQ.arm t eb) e)                  = ⊥-elim (nb-ends nb eb)
-    viewNL ps nx m .(i ⨾ c) nb (CQ.v-brk i c mf as pre o r x l₀ a₀ l₁ a₁ eo eb e) = ⊥-elim (nb-ends nb eb)
-
-    paramsNL : ∀ j ns → All NL0 (paramsIn j ns)
-    paramsNL j []       = []
-    paramsNL j (n ∷ ns) = ++⁺ (FF.into-Q {NL0} (λ _ _ → refl) (λ _ _ → refl) (λ _ _ → refl) (λ _ → refl) (λ _ → refl) ldNL n _) (paramsNL (suc j) ns)
-
-    entryNL : ∀ prs → All NL0 (if inRegsN (length prs) then regsToNames prs else paramsIn 0 prs)
-    entryNL prs = CQ.iteQ QN (inRegsN (length prs)) (CQ.RS.fromRegs-all (CQ.LQ QN) prs) (paramsNL 0 prs)
 
     -- (jumps) the instructions' code jumps nowhere
     LQJ : O.LSQ NJ
@@ -544,22 +501,12 @@ module F (ldConst : ∀ {b} → Lit b → AbstractInstr) (ld : LdC ldConst) (k :
   saveOwn o true  B′ = []
   saveOwn o false B′ = noneO refl ∷ noneO refl ∷ []
 
-  saveNL0 : ∀ b B′ → All NL0 (saveIf b B′)
-  saveNL0 true  B′ = []
-  saveNL0 false B′ = refl ∷ refl ∷ []
-
   saveJ : ∀ b B′ → NoJ (saveIf b B′)
   saveJ true  B′ = []
   saveJ false B′ = refl ∷ refl ∷ []
 
   funOwn : ∀ f → All (OwnL (VFun.name f)) (funC f)
   funOwn f = noneO refl ∷ ++⁺ (saveOwn (VFun.name f) (inRegsN (retsF f)) (bufOf f)) (++⁺ (PF.entryOwn f (VFun.params f)) (IF.bodyOwn f f))
-
-  -- a function with no blocks and no branch: no label
-  funNoLab : ∀ g → VFun.blocks g ≡ [] → NB (VFun.entry g) → All NL0 (funC g)
-  funNoLab (vfun x fr ps e bs w) refl nb =
-    refl ∷ ++⁺ (saveNL0 (inRegsN (retsF (vfun x fr ps e [] w))) (bufOf (vfun x fr ps e [] w)))
-                (++⁺ (PF.entryNL (vfun x fr ps e [] w) ps) (++⁺ (IF.codeNL (vfun x fr ps e [] w) _ 0 0 e nb) []))
 
   funEnts : ∀ f → Ents (funC f) ≡ VFun.name f ∷ []
   funEnts f = cong (VFun.name f ∷_) (ents-ne (Data.List.drop 1 (funC f)) (EN.restNE f))
@@ -581,33 +528,28 @@ module F (ldConst : ∀ {b} → Lit b → AbstractInstr) (ld : LdC ldConst) (k :
   -- ★★ the image
   ----------------------------------------------------------------------
 
-  -- a function of the program: named a block's, or with no label (a trampoline)
-  FunOK : VFun ℕ → Set
-  FunOK g = (Σ ℕ λ j → VFun.name g ≡ e-fn (nameOf j)) ⊎ All NL0 (funC g)
-
   private
-    okJL : ∀ g → FunOK g → All JL (funC g)
-    okJL g (inj₁ (j , e)) = Data.List.Relation.Unary.All.map (ownJL e) (funOwn g)
-    okJL g (inj₂ n)       = Data.List.Relation.Unary.All.map nl-jl n
-
     funsJL : ∀ VP → All FunOK VP → All JL (funsC VP)
     funsJL []       []       = []
-    funsJL (g ∷ gs) (o ∷ os) = ++⁺ (okJL g o) (funsJL gs os)
+    funsJL (g ∷ gs) (o ∷ os) = ++⁺ (Data.List.Relation.Unary.All.map (ownJL o) (funOwn g)) (funsJL gs os)
 
-  -- ★ the labels: blocks' (`jl`)
-  labsShape : ∀ mainF VP n → VFun.name mainF ≡ e-fn (nameOf n) → All FunOK VP → All JLs (Labs (img mainF VP))
+  -- ★ the labels: blocks' and trampolines'
+  labsShape : ∀ mainF VP n → VFun.name mainF ≡ e-fn (nameOf n) → All FunOK VP → All ImgLab (Labs (img mainF VP))
   labsShape mainF VP n e oks =
-    labs-of (img mainF VP) ((λ l ()) ∷ ++⁺ (Data.List.Relation.Unary.All.map (ownJL e) (IF.bodyOwn mainF mainF)) (funsJL VP oks))
+    labs-of (img mainF VP) ((λ l ()) ∷ ++⁺ (Data.List.Relation.Unary.All.map (ownJL (n , inj₁ e)) (IF.bodyOwn mainF mainF)) (funsJL VP oks))
 
   module IC = Once.LinCore.VCode.Emit.ImageFacts.ImageCnt fmt {FS} ldConst k ro free ldNL VFun.frame
 
   -- ★ apart (names unique)
-  labsDst : ∀ mainF VP → Once.LinCore.VCode.Emit.ImageFacts.NamesU fmt {FS} (mainF ∷ VP) → All JLs (Labs (img mainF VP))
+  labsDst : ∀ mainF VP → Once.LinCore.VCode.Emit.ImageFacts.NamesU fmt {FS} (mainF ∷ VP) → All ImgLab (Labs (img mainF VP))
           → AllPairs _≢_ (Labs (img mainF VP))
   labsDst mainF VP nu sh =
     dst-of (img mainF VP)
-      (Data.List.Relation.Unary.All.map
-        (λ { {L} (j , t , refl) → subst (λ im → cnt (jl j t) im ≤ 1) (progC-tail mainF VP) (IC.imageCnt mainF VP (e-fn (nameOf j)) t nu) }) sh)
+      (Data.List.Relation.Unary.All.map once≤ sh)
+    where
+      once≤ : ∀ {L} → ImgLab L → cnt L (img mainF VP) ≤ 1
+      once≤ (i-jl j t) = subst (λ im → cnt (jl j t) im ≤ 1) (progC-tail mainF VP) (IC.imageCnt mainF VP (e-fn (nameOf j)) t nu)
+      once≤ (i-tr j t) = subst (λ im → cnt (labOf (e-thunk (tl j)) t) im ≤ 1) (progC-tail mainF VP) (IC.imageCnt mainF VP (e-thunk (tl j)) t nu)
 
   -- ★ the entries: the functions' names
   private
