@@ -29,7 +29,7 @@ open import Data.Maybe.Base using (Maybe; just; nothing)
 open import Data.Product.Base using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.Unit.Base using (tt)
 open import Data.Sum.Base using (_⊎_; inj₁; inj₂)
-open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; trans; cong; subst; subst₂)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; trans; cong; cong₂; subst; subst₂)
 open import Data.List.Relation.Binary.Pointwise using (Pointwise; []; _∷_)
 open import Data.List.Relation.Unary.All using (All; []; _∷_)
 open import Data.List.Relation.Unary.AllPairs using (AllPairs)
@@ -55,6 +55,8 @@ import Once.LinCore.LabelsC
 import Once.LinCore.Jumps
 import Once.LinCore.Bridge.Program.Build
 import Once.SigOp.Info
+import Once.CCC.Codegen.ImageExterns
+import Data.List.Base
 import Once.Arith.Machine.IR
 import Once.LinCore.Compile.ImageAndFile
 open import Once.LinCore.Apex.Arch.Image o A using (fetch-∈; ∈-fetch)
@@ -233,6 +235,32 @@ module Syms (bs : List Once.Arith.Machine.IR.ArithBlock) (b : ℕ) {T T′ : Abs
     ; refs       = refs-pw pw (I.SymInv.refs S)
     }
 
+-- an image's external op calls miss a table when the original's do
+-- (spelled without the private names: a user's image may be the compiler's, never unfolded, D700)
+extMiss-pw : ∀ {P : Set} (env : _ → Maybe P) t → ExtMiss (ArchSim.FS A) env (Rooms.room-checks (FrameSemantics.fs-rooms (ArchSim.FS A)) t)
+           → ExtMiss (ArchSim.FS A) env (Rooms.room-checks (FrameSemantics.fs-rooms (ArchSim.FS A)) (zfJoin (FrameSemantics.fs-memop (ArchSim.FS A)) t))
+extMiss-pw env t h si k x e =
+  let (k′ , f) = ∈-fetch (Rooms.room-checks (FrameSemantics.fs-rooms FS) t)
+                   (Once.CCC.Codegen.AllocExpandEmitted.∈-room {FS} (FrameSemantics.fs-rooms FS) t
+                     (sig-back (zfJoin-pw M t) si
+                       (Once.CCC.Codegen.AllocExpandEmitted.room-sig {FS} (FrameSemantics.fs-rooms FS) (zfJoin M t) si
+                         (fetch-∈ (Rooms.room-checks (FrameSemantics.fs-rooms FS) (zfJoin M t)) k e)))
+                     (λ _ _ ()))
+  in h si k′ x f
+
+-- …and its externs are the original's
+private
+  ext-same : ∀ {i i′} → Same M i i′ → Once.CCC.Codegen.ImageExterns.ext-sym i ≡ Once.CCC.Codegen.ImageExterns.ext-sym i′
+  ext-same same-≡        = refl
+  ext-same (same-zf _ _) = refl
+
+  ext-syms-pw : ∀ {t t′} → Pointwise (Same M) t t′ → Once.CCC.Codegen.ImageExterns.ext-syms t ≡ Once.CCC.Codegen.ImageExterns.ext-syms t′
+  ext-syms-pw []       = refl
+  ext-syms-pw (s ∷ pw) = cong₂ Data.List.Base._++_ (ext-same s) (ext-syms-pw pw)
+
+externs-join : ∀ t → Once.CCC.Codegen.ImageExterns.image-externs (zfJoin (FrameSemantics.fs-memop (ArchSim.FS A)) t) ≡ Once.CCC.Codegen.ImageExterns.image-externs t
+externs-join t = cong (λ xs → _ ∷ _ ∷ xs) (sym (ext-syms-pw (zfJoin-pw M t)))
+
 ------------------------------------------------------------------------
 -- ★★ THE ROUTE'S RECORD AT THE REWRITE
 ------------------------------------------------------------------------
@@ -279,15 +307,3 @@ module _ (tbl : List IRFun) (ir : Once.IR.IR Once.IRTy.Unit Once.IRTy.Unit)
   -- its image is the rewrite of the record's
   joinCore-image : ∀ C → ImageCore.image (joinCore C) ≡ zfJoin M (ImageCore.image C)
   joinCore-image C = refl
-
-  -- …and an image's external op calls miss a table when the original's do
-  extMiss-pw : ∀ {P : Set} (env : _ → Maybe P) t → ExtMiss FS env (Rooms.room-checks (FrameSemantics.fs-rooms FS) t)
-             → ExtMiss FS env (Rooms.room-checks (FrameSemantics.fs-rooms FS) (zfJoin M t))
-  extMiss-pw env t h si k x e =
-    let (k′ , f) = ∈-fetch (Rooms.room-checks (FrameSemantics.fs-rooms FS) t)
-                     (Once.CCC.Codegen.AllocExpandEmitted.∈-room {FS} (FrameSemantics.fs-rooms FS) t
-                       (sig-back (zfJoin-pw M t) si
-                         (Once.CCC.Codegen.AllocExpandEmitted.room-sig {FS} (FrameSemantics.fs-rooms FS) (zfJoin M t) si
-                           (fetch-∈ (Rooms.room-checks (FrameSemantics.fs-rooms FS) (zfJoin M t)) k e)))
-                       (λ _ _ ()))
-    in h si k′ x f

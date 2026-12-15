@@ -25,6 +25,7 @@ import Once.Compile.Source
 import Once.Spec.Name
 import Data.Nat
 open import Once.CCC.Machine.SMCore using (AbstractTrace)
+import Once.LinCore.VCode.Compile.ZfJoin
 open import Once.CCC.Codegen.RoomChecks using (module Rooms; dom)
 open import Once.Spec.Name using (CanonicalName)
 open import Once.Arith.Machine.IR using (ArithBlock)
@@ -150,17 +151,22 @@ expandV : Bool → Once.CCC.Codegen.AllocExpandClasses.Alloc → AbstractTrace �
 expandV true  a im = expandO a im
 expandV false a im = expandO a (Once.CCC.Codegen.AllocExpand.outline (Once.CCC.Codegen.AllocExpandClasses.dsizes im) im)
 
+-- ★ decision B: the file's first pass, the compare with 0 the arithmetic before it made (`VCode.Compile.ZfJoin`),
+-- at the backend's memop flag (proved: `Apex.Arch.ZfJoin`)
+joinV : Backend → AbstractTrace → AbstractTrace
+joinV B im = Once.LinCore.VCode.Compile.ZfJoin.zfJoin (Once.CCC.Machine.SMCore.RegOps.mem-opnd (Backend.reg-ops B)) im
+
 -- ★ the file of an image `im` (`imageAtV`), its externs `ex`
 fileAtᵛ : (CanonicalName → ℕ) → (B : Backend) → Once.CCC.Codegen.AllocExpandClasses.Alloc → Bool → List CompiledSrc → ∀ {T : Type} → T <: EffUU
         → AbstractTrace → List String → Backend.File B
-fileAtᵛ rooms B a inl tl pm im ex = Backend.file B (dom 0 (Rooms.room-checks rooms (expandV inl a im))) (file-table (Backend.payload B) (blocksAt tl pm)) ex
+fileAtᵛ rooms B a inl tl pm im ex = Backend.file B (dom 0 (Rooms.room-checks rooms (expandV inl a (joinV B im)))) (file-table (Backend.payload B) (blocksAt tl pm)) ex
 
 -- ★ D489 on the register lowering (`--unchecked`, plan 0.159 T5): the same file WITHOUT its room checks. OUTSIDE
 -- the proof: no theorem is about this file, and running out of memory (stack or cells) is not
 -- detected; the compiler says so when it writes one.
 fileAtᵛᵘ : (B : Backend) → Once.CCC.Codegen.AllocExpandClasses.Alloc → Bool → List CompiledSrc → ∀ {T : Type} → T <: EffUU
          → AbstractTrace → List String → Backend.File B
-fileAtᵛᵘ B a inl tl pm im ex = Backend.file B (expandV inl a im) (file-table (Backend.payload B) (blocksAt tl pm)) ex
+fileAtᵛᵘ B a inl tl pm im ex = Backend.file B (expandV inl a (joinV B im)) (file-table (Backend.payload B) (blocksAt tl pm)) ex
 
 -- ★ D500: where the program is not linear (`Linearity.Linear.sites`), by definition, at the program's
 -- lent-called closure types (D498: its universe's)

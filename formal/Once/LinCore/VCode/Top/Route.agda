@@ -29,7 +29,7 @@ open import Data.Bool.Base using (Bool)
 open import Data.String.Base using (String)
 open import Data.List.Base using (List)
 open import Data.Maybe.Base using (just)
-open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; trans; subst; subst₂)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; trans; cong; subst; subst₂)
 open import Once.Spec.Trace using (_⊑ᵗ⟨_⟩_)
 open import Once.Denotation.ProgramTrace using (⟦_⟧IRᵗ)
 open import Once.Denotation.Program using (IRFun; irProgram)
@@ -49,6 +49,8 @@ import Once.CCC.Codegen.AllocExpandClasses
 import Once.LinCore.Bridge.Program.Build
 import Once.LinCore.Compile.ImageAndFile
 import Once.LinCore.VCode.Apex.FileRoute
+import Once.LinCore.Apex.Arch.ZfJoin
+import Once.LinCore.VCode.Compile.ZfJoin
 
 module Once.LinCore.VCode.Top.Route {o : CanonicalName} {B : Backend} (A : ArchSim o B) (tbl : List IRFun)
        (ir : Once.IR.IR Once.IRTy.Unit Once.IRTy.Unit)
@@ -84,14 +86,20 @@ module _ (budget : ℕ) (tail : AbstractTrace)
                      {start-at (ArchSim.FS A) (ArchSim.entry-frame A) (ArchSim.entry-regs A)} {ArchSim.start A} img refl fi }
 
   private
-    -- the route's (opaque) record's image is the compiler's
-    core≡ : ImageCore.image (Once.LinCore.VCode.Apex.FileRoute.coreV o A tbl ir bf apexV) ≡ imageV A tbl ir bf k
-    core≡ = trans {i = ImageCore.image (Once.LinCore.VCode.Apex.FileRoute.coreV o A tbl ir bf apexV)} {j = shaped budget tail} {k = imageV A tbl ir bf k}
-              (Once.LinCore.VCode.Apex.FileRoute.coreV-image o A tbl ir bf apexV) (ImgFactsV.image-eq F)
+    -- the route's record's image is the rewrite of the compiler's (decision B: `Compile.ImageAndFile.joinV`)
+    core≡ : ImageCore.image (Once.LinCore.VCode.Apex.FileRoute.coreV o A tbl ir bf apexV)
+          ≡ Once.LinCore.VCode.Compile.ZfJoin.zfJoin (FrameSemantics.fs-memop (ArchSim.FS A)) (imageV A tbl ir bf k)
+    core≡ = trans {i = ImageCore.image (Once.LinCore.VCode.Apex.FileRoute.coreV o A tbl ir bf apexV)}
+                  {j = Once.LinCore.VCode.Compile.ZfJoin.zfJoin (FrameSemantics.fs-memop (ArchSim.FS A)) (shaped budget tail)}
+                  {k = Once.LinCore.VCode.Compile.ZfJoin.zfJoin (FrameSemantics.fs-memop (ArchSim.FS A)) (imageV A tbl ir bf k)}
+              (Once.LinCore.VCode.Apex.FileRoute.coreV-image o A tbl ir bf apexV)
+              (cong (Once.LinCore.VCode.Compile.ZfJoin.zfJoin (FrameSemantics.fs-memop (ArchSim.FS A))) {x = shaped budget tail} {y = imageV A tbl ir bf k} (ImgFactsV.image-eq F))
 
   -- ★ the route's owed record, from the compiler's image's
   owed : ExtMissV → Once.LinCore.VCode.Apex.FileRoute.NewImageV.N.Owed o A tbl ir bf k apexV
-  owed h = record { o-ext-miss = subst (λ im → ExtMiss (ArchSim.FS A) (ArchSim.block-env A (file-table (Backend.payload B) (bsV A tbl ir bf))) (Rooms.room-checks (FrameSemantics.fs-rooms (ArchSim.FS A)) im)) (sym core≡) h }
+  owed h = record { o-ext-miss = subst (λ im → ExtMiss (ArchSim.FS A) (ArchSim.block-env A (file-table (Backend.payload B) (bsV A tbl ir bf))) (Rooms.room-checks (FrameSemantics.fs-rooms (ArchSim.FS A)) im))
+                                    {x = Once.LinCore.VCode.Compile.ZfJoin.zfJoin (FrameSemantics.fs-memop (ArchSim.FS A)) (imageV A tbl ir bf k)} (sym core≡)
+                                    (Once.LinCore.Apex.Arch.ZfJoin.extMiss-pw A (ArchSim.block-env A (file-table (Backend.payload B) (bsV A tbl ir bf))) (imageV A tbl ir bf k) h) }
 
   module _ (a : Once.CCC.Codegen.AllocExpandClasses.Alloc) where
     -- ★★ THE FILE THE COMPILER WRITES FOR `--vcode` (`Emit.fileOfᵛ` is `fileAtᵛ … (imageV k) (image-externs (imageV k))`),

@@ -27,7 +27,7 @@ open import Data.Bool.Base using (Bool)
 open import Data.List.Base using (List)
 open import Data.String.Base using (String)
 open import Data.Maybe.Base using (just)
-open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; subst)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; subst; cong)
 open import Once.Spec.Trace using (_⊑ᵗ⟨_⟩_)
 open import Once.Denotation.ProgramTrace using (⟦_⟧IRᵗ)
 open import Once.Denotation.Program using (IRFun; irProgram)
@@ -41,6 +41,8 @@ import Once.LinCore.Bridge.Program.Build
 import Once.LinCore.Compile.ImageAndFile
 import Once.LinCore.Apex.Arch.Image
 import Once.LinCore.Apex.Arch.File
+import Once.LinCore.Apex.Arch.ZfJoin
+import Once.LinCore.VCode.Compile.ZfJoin
 import Once.IR
 import Once.IRTy
 
@@ -50,26 +52,39 @@ private
   FS = ArchSim.FS A
 
 -- ★ the register lowering's record is one the route reads (the flat theorem and the image's facts,
--- at its image; not its equation). Opaque, as `Apex.ImageInterface.apexCore` (D700: two spellings of one
--- record compare by unfolding to it, never field by field into the lowering's proofs); its image
--- the record's (`coreV-image`)
+-- at its image; not its equation), at its image's rewrite, the file's first pass (decision B:
+-- `Compile.ImageAndFile.joinV`, `Apex.Arch.ZfJoin.joinCore`). Opaque, as `Apex.ImageInterface.apexCore`
+-- (D700: two spellings of one record compare by unfolding to it, never field by field into the
+-- lowering's proofs); its image the rewrite of the record's (`coreV-image`)
 opaque
-  coreV : ∀ (tbl : List IRFun) (ir : Once.IR.IR Once.IRTy.Unit Once.IRTy.Unit)
-            (bf : Once.LinCore.Bridge.Program.Build.Bridged (fs-numerics FS) (Interp.sig (FrameSemantics.fs-interp FS)) tbl ir) {cim}
-        → ApexImageV A tbl ir bf cim → ImageCore A tbl ir bf
-  coreV tbl ir bf L = record
+  rawV : ∀ (tbl : List IRFun) (ir : Once.IR.IR Once.IRTy.Unit Once.IRTy.Unit)
+           (bf : Once.LinCore.Bridge.Program.Build.Bridged (fs-numerics FS) (Interp.sig (FrameSemantics.fs-interp FS)) tbl ir) {cim}
+       → ApexImageV A tbl ir bf cim → ImageCore A tbl ir bf
+  rawV tbl ir bf L = record
     { budget = LV.budget ; tail = LV.tail ; flat-sound = LV.flat-sound ; flat-ir = LV.flat-ir ; emitted = LF.emitted
     ; named-op = LF.named-op ; no-lrec = LF.no-lrec ; no-srec = LF.no-srec ; sym-inv = LF.sym-inv }
     where module LV = ApexImageV L
           module LF = ImgFactsV (ApexImageV.facts L)
 
 opaque
-  unfolding coreV
-  coreV-image : ∀ (tbl : List IRFun) (ir : Once.IR.IR Once.IRTy.Unit Once.IRTy.Unit)
-                  (bf : Once.LinCore.Bridge.Program.Build.Bridged (fs-numerics FS) (Interp.sig (FrameSemantics.fs-interp FS)) tbl ir) {cim}
-                  (L : ApexImageV A tbl ir bf cim)
-              → ImageCore.image (coreV tbl ir bf L) ≡ ApexImageV.image L
-  coreV-image tbl ir bf L = refl
+  unfolding rawV
+  rawV-image : ∀ (tbl : List IRFun) (ir : Once.IR.IR Once.IRTy.Unit Once.IRTy.Unit)
+                 (bf : Once.LinCore.Bridge.Program.Build.Bridged (fs-numerics FS) (Interp.sig (FrameSemantics.fs-interp FS)) tbl ir) {cim}
+                 (L : ApexImageV A tbl ir bf cim)
+             → ImageCore.image (rawV tbl ir bf L) ≡ ApexImageV.image L
+  rawV-image tbl ir bf L = refl
+
+coreV : ∀ (tbl : List IRFun) (ir : Once.IR.IR Once.IRTy.Unit Once.IRTy.Unit)
+          (bf : Once.LinCore.Bridge.Program.Build.Bridged (fs-numerics FS) (Interp.sig (FrameSemantics.fs-interp FS)) tbl ir) {cim}
+      → ApexImageV A tbl ir bf cim → ImageCore A tbl ir bf
+coreV tbl ir bf L = Once.LinCore.Apex.Arch.ZfJoin.joinCore A tbl ir bf (rawV tbl ir bf L)
+
+coreV-image : ∀ (tbl : List IRFun) (ir : Once.IR.IR Once.IRTy.Unit Once.IRTy.Unit)
+                (bf : Once.LinCore.Bridge.Program.Build.Bridged (fs-numerics FS) (Interp.sig (FrameSemantics.fs-interp FS)) tbl ir) {cim}
+                (L : ApexImageV A tbl ir bf cim)
+            → ImageCore.image (coreV tbl ir bf L) ≡ Once.LinCore.VCode.Compile.ZfJoin.zfJoin (FrameSemantics.fs-memop FS) (ApexImageV.image L)
+coreV-image tbl ir bf L =
+  cong (Once.LinCore.VCode.Compile.ZfJoin.zfJoin (FrameSemantics.fs-memop FS)) (rawV-image tbl ir bf L)
 
 -- ★★ THE `--vcode` FILE, at the compiler's image at `k` registers (`Target.Arch.arch-gp`)
 module NewImageV (tbl : List IRFun) (ir : Once.IR.IR Once.IRTy.Unit Once.IRTy.Unit)
@@ -97,5 +112,8 @@ module NewImageV (tbl : List IRFun) (ir : Once.IR.IR Once.IRTy.Unit Once.IRTy.Un
                                      (image-externs (imageV A tbl ir bf k)))
     file-wf-atᵛ inl =
       file-route-ex A tbl ir bf k L a inl image-externs (Backend.AsmWF B)
-        (subst (λ im → Backend.AsmWF B (Once.LinCore.Compile.ImageAndFile.fileOfImage (fs-numerics FS) (FrameSemantics.fs-rooms FS) B a inl im N.bs (image-externs im)))
-               (coreV-image tbl ir bf L) (NF.file-wf-img a inl))
+        (subst (λ ex → Backend.AsmWF B (Once.LinCore.Compile.ImageAndFile.fileOfImage (fs-numerics FS) (FrameSemantics.fs-rooms FS) B a inl
+                                          (Once.LinCore.VCode.Compile.ZfJoin.zfJoin (FrameSemantics.fs-memop FS) (ApexImageV.image L)) N.bs ex))
+               (Once.LinCore.Apex.Arch.ZfJoin.externs-join A (ApexImageV.image L))
+          (subst (λ im → Backend.AsmWF B (Once.LinCore.Compile.ImageAndFile.fileOfImage (fs-numerics FS) (FrameSemantics.fs-rooms FS) B a inl im N.bs (image-externs im)))
+                 (coreV-image tbl ir bf L) (NF.file-wf-img a inl)))

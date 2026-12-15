@@ -95,6 +95,9 @@ record ArchSim (o : CanonicalName) (B : Backend) : Set₁ where
     word-eq     : FrameSemantics.frame-word FS ≡ slot-size
     -- the backend's frames are rounded for the machine's stack alignment (D772)
     align-eq    : RegOps.align-1 (Backend.reg-ops B) ≡ FrameSemantics.frame-align FS
+    -- …and its register ops read a compare's operand from memory as the machine does (decision B: the
+    -- file's `Compile.ImageAndFile.joinV` fires at the backend's flag, the route's laws at the machine's)
+    memop-eq    : RegOps.mem-opnd (Backend.reg-ops B) ≡ FrameSemantics.fs-memop FS
     entry-frame : FrameSemantics.Frame FS
     entry-regs  : Registers FS
 
