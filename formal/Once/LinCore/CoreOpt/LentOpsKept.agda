@@ -26,16 +26,16 @@ open import Relation.Binary.PropositionalEquality.Core using (_≡_)
 import Data.Bool
 open import Once.SourcePath using (SrcPath)
 open import Once.LinCore.Core.Syntax fmt
-open import Once.LinCore.CoreOpt.Rewrite fmt using (gd?; blk?; KEnv; kid; k⊗; sub)
+open import Once.LinCore.CoreOpt.Rewrite fmt using (gd?; blk?; KEnv; kid; k⊗; sub; WalkV; wv-L; wv-N; wv-no; walkV; reroundL; reroundN)
 open import Once.LinCore.CoreOpt.Lifted fmt using (Known; known?; opt; optDefs; lamP; lamωP; lamωᶜP; iterP; body1P; bodyωP)
 open import Once.LinCore.CoreOpt.MaybeLaws fmt using (OkM)
-open import Once.LinCore.CoreOpt.OpsKept fmt bw using (P; ps-ds; KP; go-ok; KnownOps; known-ok; l⊆; r⊆; ⊆++; ⊆[]; ops-opt)
+open import Once.LinCore.CoreOpt.OpsKept fmt bw using (P; ps-ds; KP; go-ok; KnownOps; known-ok; l⊆; r⊆; ⊆++; ⊆[]; ops-opt; walkL-nc; walkL-st; walkN-nc; walkN-st; evL-ok; evN-ok; keepL-ok; keepN-ok)
 open import Once.LinCore.CoreOpt.Pipeline fmt using (coreDefs; coreTm)
 open import Once.LinCore.CoreOpt.Recognise.Verdict fmt using (Verdict; forward-monoid; general; store-map)
 open import Once.LinCore.CoreOpt.LentArm fmt
   using (LAlg; lentC; Cand; cand; stepS; stepK; step; steps; again; candC; pickL; candVerdict; lentAt)
 open import Once.LinCore.CoreOpt.Normalise fmt using (cap)
-open import Once.LinCore.CoreOpt.LentPass fmt using (LentV; lv-at; lv-other; lentV; lentComp; lentTm; lentDefs)
+open import Once.LinCore.CoreOpt.LentPass fmt using (LentV; lv-at; lv-other; lentV; lentComp; lentTm; lentIt; lentDefs)
 open import Once.LinCore.Image.Universe fmt bw using (ps; defsGot; module Program; module Univ)
 
 module _ {Γ} (ds : Defs Γ) {Z : List Sig} where
@@ -112,6 +112,7 @@ module _ {Γ} (ds ds′ : Defs Γ) where
 
   -- ★ the pass over a term calls only the term's ops
   lent-ops : ∀ {E A B} (t : Tm Γ E A B) {Z} → P ds t ⊆ Z → P ds′ (lentTm ds′ t) ⊆ Z
+  lentIt-ops : ∀ {E A B} (f : Tm Γ E A (B ⊕t A)) (β : Blk f) (v : WalkV β) {Z} → P ds f ⊆ Z → P ds′ (lentIt ds′ f β v) ⊆ Z
   lent-ops (f ∘l g) h     = lentComp-ops ds′ ds′ (lentTm ds′ f) (lentTm ds′ g) (lentV (lentTm ds′ f) (lentTm ds′ g))
                               (lent-ops f (l⊆ h)) (lent-ops g (r⊆ h))
   lent-ops (f ⊗l g) h     = ⊆++ (lent-ops f (l⊆ h)) (lent-ops g (r⊆ h))
@@ -127,7 +128,7 @@ module _ {Γ} (ds ds′ : Defs Γ) where
   lent-ops {E = E} (llam {g = g} b γ) h = lamP-ok {E = E} b γ (lentTm ds′ b) (gd? g (lentTm ds′ b)) (ps-ds ds ds′ b h) (lent-ops b h)
   lent-ops {E = E} (llamω {g = g} b γ) h = lamωP-ok {E = E} b γ (lentTm ds′ b) (gd? g (lentTm ds′ b)) (ps-ds ds ds′ b (l⊆ h)) (lent-ops b (l⊆ h))
   lent-ops {E = E} (llamωᶜ {g = g} b γ) h = lamωᶜP-ok {E = E} b γ (lentTm ds′ b) (gd? g (lentTm ds′ b)) (ps-ds ds ds′ b (l⊆ h)) (lent-ops b (l⊆ h))
-  lent-ops (liter f β) h  = iterP-ok f β (lentTm ds′ f) (blk? (lentTm ds′ f)) (ps-ds ds ds′ f h) (lent-ops f h)
+  lent-ops (liter f β) h  = lentIt-ops f β (walkV β) h
   lent-ops lid h          = h
   lent-ops ρl h           = h
   lent-ops ρl⁻ h          = h
@@ -155,6 +156,14 @@ module _ {Γ} (ds ds′ : Defs Γ) where
   lent-ops lout h         = h
   lent-ops (lconst v) h   = h
   lent-ops (lop s) h      = h
+
+  lentIt-ops _ _ (wv-L {nc = nc} {st = st} βn βs) h =
+    keepL-ok ds′ βn βs (reroundL (lentTm ds′ nc) (lentTm ds′ st)) (ps-ds ds ds′ (liter _ (k-roundL βn βs)) h)
+      (evL-ok ds′ (blk? (lentTm ds′ nc)) (blk? (lentTm ds′ st)) (lent-ops nc (walkL-nc ds βn βs h)) (lent-ops st (walkL-st ds βn βs h)))
+  lentIt-ops _ _ (wv-N {nc = nc} {st = st} βn βs) h =
+    keepN-ok ds′ βn βs (reroundN (lentTm ds′ nc) (lentTm ds′ st)) (ps-ds ds ds′ (liter _ (k-roundN βn βs)) h)
+      (evN-ok ds′ (blk? (lentTm ds′ nc)) (blk? (lentTm ds′ st)) (lent-ops nc (walkN-nc ds βn βs h)) (lent-ops st (walkN-st ds βn βs h)))
+  lentIt-ops f β wv-no h = iterP-ok f β (lentTm ds′ f) (blk? (lentTm ds′ f)) (ps-ds ds ds′ f h) (lent-ops f h)
 
 ------------------------------------------------------------------------
 -- The table and the program

@@ -25,21 +25,21 @@ open import Data.List.Base using (List; []; _++_)
 open import Data.List.Membership.Propositional using (_∈_)
 open import Data.List.Membership.Propositional.Properties using (∈-++⁺ˡ; ∈-++⁺ʳ; ∈-++⁻)
 open import Data.List.Relation.Binary.Subset.Propositional using (_⊆_)
-open import Data.Maybe.Base using (Maybe; just; nothing)
+open import Data.Maybe.Base using (Maybe; just; nothing; _>>=_)
 import Data.Bool
 open import Data.Product.Base using (_×_; _,_)
 open import Data.Sum using (inj₁; inj₂)
 open import Data.Unit.Base using (⊤; tt)
 open import Once.LinCore.Core.Syntax fmt
-open import Once.LinCore.CoreOpt.Rewrite fmt using (m1; blk?; gd?; wordsOnly; KEnv; kid; kω; kωᶜ; k⊗; kno; sub; go; subBev; subFst; subSnd; onlyId)
+open import Once.LinCore.CoreOpt.Rewrite fmt using (m1; blk?; gd?; wordsOnly; KEnv; kid; kω; kωᶜ; k⊗; kno; sub; go; goIt; subBev; subFst; subSnd; onlyId; WalkV; wv-L; wv-N; wv-no; walkV; evL; evN; reroundL; reroundN; keepL; keepN)
 open import Once.LinCore.CoreOpt.Lifted fmt
-open import Once.LinCore.CoreOpt.KnownTag fmt using (Arm; al; ar; Sd; sk; ss; Pd; pd; afterA; afterSd; afterP; liftA; liftS; combA; combS; distA; fromP; DistV; dv; nv; distV; sd?; pd?; sdComp; pick; foldTm; caseK; CaseV; cv; ncv; caseV; liftCaseK; liftK; CompV; cv-lamω; cv-case; cv-lift; cv-other; compV; ktT; ktE; ktC; ktIter; kt)
+open import Once.LinCore.CoreOpt.KnownTag fmt using (Arm; al; ar; Sd; sk; ss; Pd; pd; afterA; afterSd; afterP; liftA; liftS; combA; combS; distA; fromP; DistV; dv; nv; distV; sd?; pd?; sdComp; pick; foldTm; caseK; CaseV; cv; ncv; caseV; liftCaseK; liftK; CompV; cv-lamω; cv-case; cv-lift; cv-other; compV; ktT; ktE; ktC; ktIter; ktIt; kt)
 open import Once.LinCore.CoreOpt.KnownClosure fmt using (Kc; kc-c; kc-l; kc-loop; Leaf; fdW?; fdS; fdM; fdK; fdF; fdG; fdL; fdR; fdB; orM; kcC; kcL; kcAt; branchOk; flatOk; ev0; ev∘; evB; evW; pl?; PlAt; at-acc; pl; pr; put; bodyTm; En; en-id; en-tm; enTm; enAfter; enB; Pos; Pl; pl-id; pl-∘; pl-⊗l; pl-⊗r; pl-a₁; pl-a₂; pl-a₃; pl-a⁻₁; pl-a⁻₂; pl-a⁻₃; pl-sl; pl-sr; pl-ρ; pl-ρ⁻; pl-λ; pl-λ⁻; pl-b; plTm; Fd; fd-k; fd-f; fd-g; fd-l; fd-r; fd-b; fdX; fdRest; fdBody; Lv; lv-id; lv-one; atLv; Ev; ev-0; ev-∘; ev-b; betaE; evAt; at-call; at-tail; at-fuse; here; fd?; kcOne; fdOne)
 open import Once.LinCore.CoreOpt.KnownSelect fmt using (SelV; sv; nsv; selV; selS; selR; pickT; selC; injOf)
 open import Once.LinCore.CoreOpt.KnownClosure fmt using (flatL)
 import Once.LinCore.CoreOpt.AccLoop
 open import Once.LinCore.CoreOpt.AccLoop fmt using (accAt; accLeaf; ac?; acBy; AcV; av; av-other; acV; acFn; FnV; fv; fv-other; fnV;
-  loopF; loopC; loopR; loopB; roundX; roundB; CsV; cs-case; cs-other; csV; castP; consP; consT; armCall; armBy; callFd; RdV; rd-fst;
+  loopF; loopC; loopR; loopB; roundW; CsV; cs-case; cs-other; csV; castP; consP; consT; armCall; armBy; callFd; RdV; rd-fst;
   rd-snd; rd-other; rdV; armStep; stepBy; stepFd; stepMv; PlTo; plF?; fdTail; kcTail; tailE; tailO; tailBev; tailFst; tailSnd;
   tailLend; postE; preE; tailEv; moveO; postO; kNo)
 open import Once.SourcePath using (SrcPath)
@@ -124,6 +124,64 @@ ps-ds ds ds′ (lconst v) h   = h
 ps-ds ds ds′ (lop s) h      = h
 
 ------------------------------------------------------------------------
+-- A list walk (`Rewrite.reroundL`): its round's skeleton has no op, so its ops are its parts'
+------------------------------------------------------------------------
+
+module _ {Γ} (ds : Defs Γ) {Z : List Sig} where
+  walkL-nc : ∀ {E b A B} {nc : Tm Γ E (One ⊗t A) B} {st : Tm Γ E ((Bt b ⊗t One) ⊗t A) A} (βn : Blk nc) (βs : Blk st)
+           → P ds (liter _ (k-roundL βn βs)) ⊆ Z → P ds nc ⊆ Z
+  walkL-nc {nc = nc} {st} βn βs h =
+    l⊆ {xs = P ds nc} (l⊆ {xs = P ds nc ++ []} (l⊆ {xs = (P ds nc ++ []) ++ ((P ds st ++ []) ++ [])} h))
+
+  walkL-st : ∀ {E b A B} {nc : Tm Γ E (One ⊗t A) B} {st : Tm Γ E ((Bt b ⊗t One) ⊗t A) A} (βn : Blk nc) (βs : Blk st)
+           → P ds (liter _ (k-roundL βn βs)) ⊆ Z → P ds st ⊆ Z
+  walkL-st {nc = nc} {st} βn βs h =
+    l⊆ {xs = P ds st} (l⊆ {xs = P ds st ++ []} (r⊆ {xs = P ds nc ++ []} (l⊆ {xs = (P ds nc ++ []) ++ ((P ds st ++ []) ++ [])} h)))
+
+  walkL-ok : ∀ {E b A B} {nc : Tm Γ E (One ⊗t A) B} {st : Tm Γ E ((Bt b ⊗t One) ⊗t A) A} (βn : Blk nc) (βs : Blk st)
+           → P ds nc ⊆ Z → P ds st ⊆ Z → P ds (liter _ (k-roundL βn βs)) ⊆ Z
+  walkL-ok {nc = nc} {st} βn βs hn hs =
+    ⊆++ {xs = (P ds nc ++ []) ++ ((P ds st ++ []) ++ [])} (⊆++ {xs = P ds nc ++ []} (⊆++ {xs = P ds nc} hn ⊆[]) (⊆++ {xs = P ds st ++ []} (⊆++ {xs = P ds st} hs ⊆[]) ⊆[])) ⊆[]
+
+  walkN-nc : ∀ {E A B} {nc : Tm Γ E (One ⊗t A) B} {st : Tm Γ E (One ⊗t A) A} (βn : Blk nc) (βs : Blk st)
+           → P ds (liter _ (k-roundN βn βs)) ⊆ Z → P ds nc ⊆ Z
+  walkN-nc {nc = nc} {st} βn βs h =
+    l⊆ {xs = P ds nc} (l⊆ {xs = P ds nc ++ []} (l⊆ {xs = (P ds nc ++ []) ++ ((P ds st ++ []) ++ [])} h))
+
+  walkN-st : ∀ {E A B} {nc : Tm Γ E (One ⊗t A) B} {st : Tm Γ E (One ⊗t A) A} (βn : Blk nc) (βs : Blk st)
+           → P ds (liter _ (k-roundN βn βs)) ⊆ Z → P ds st ⊆ Z
+  walkN-st {nc = nc} {st} βn βs h =
+    l⊆ {xs = P ds st} (l⊆ {xs = P ds st ++ []} (r⊆ {xs = P ds nc ++ []} (l⊆ {xs = (P ds nc ++ []) ++ ((P ds st ++ []) ++ [])} h)))
+
+  walkN-ok : ∀ {E A B} {nc : Tm Γ E (One ⊗t A) B} {st : Tm Γ E (One ⊗t A) A} (βn : Blk nc) (βs : Blk st)
+           → P ds nc ⊆ Z → P ds st ⊆ Z → P ds (liter _ (k-roundN βn βs)) ⊆ Z
+  walkN-ok {nc = nc} {st} βn βs hn hs =
+    ⊆++ {xs = (P ds nc ++ []) ++ ((P ds st ++ []) ++ [])} (⊆++ {xs = P ds nc ++ []} (⊆++ {xs = P ds nc} hn ⊆[]) (⊆++ {xs = P ds st ++ []} (⊆++ {xs = P ds st} hs ⊆[]) ⊆[])) ⊆[]
+
+  evL-ok : ∀ {E b A B} {nc : Tm Γ E (One ⊗t A) B} {st : Tm Γ E ((Bt b ⊗t One) ⊗t A) A} (mn : Maybe (Blk nc)) (ms : Maybe (Blk st))
+         → P ds nc ⊆ Z → P ds st ⊆ Z → OkM (λ t → P ds t ⊆ Z) (evL mn ms)
+  evL-ok (just βn) (just βs) hn hs = walkL-ok βn βs hn hs
+  evL-ok (just βn) nothing   hn hs = tt
+  evL-ok nothing   ms        hn hs = tt
+
+  evN-ok : ∀ {E A B} {nc : Tm Γ E (One ⊗t A) B} {st : Tm Γ E (One ⊗t A) A} (mn : Maybe (Blk nc)) (ms : Maybe (Blk st))
+         → P ds nc ⊆ Z → P ds st ⊆ Z → OkM (λ t → P ds t ⊆ Z) (evN mn ms)
+  evN-ok (just βn) (just βs) hn hs = walkN-ok βn βs hn hs
+  evN-ok (just βn) nothing   hn hs = tt
+  evN-ok nothing   ms        hn hs = tt
+
+  -- a total pass's walk: the rebuilt one, else the old
+  keepL-ok : ∀ {E b A B} {nc : Tm Γ E (One ⊗t A) B} {st : Tm Γ E ((Bt b ⊗t One) ⊗t A) A} (βn : Blk nc) (βs : Blk st) m
+           → P ds (liter _ (k-roundL βn βs)) ⊆ Z → OkM (λ t → P ds t ⊆ Z) m → P ds (keepL βn βs m) ⊆ Z
+  keepL-ok βn βs (just t) h hm = hm
+  keepL-ok βn βs nothing  h hm = h
+
+  keepN-ok : ∀ {E A B} {nc : Tm Γ E (One ⊗t A) B} {st : Tm Γ E (One ⊗t A) A} (βn : Blk nc) (βs : Blk st) m
+           → P ds (liter _ (k-roundN βn βs)) ⊆ Z → OkM (λ t → P ds t ⊆ Z) m → P ds (keepN βn βs m) ⊆ Z
+  keepN-ok βn βs (just t) h hm = hm
+  keepN-ok βn βs nothing  h hm = h
+
+------------------------------------------------------------------------
 -- The substitution: the result's ops among the term's and the known bodies'
 ------------------------------------------------------------------------
 
@@ -193,7 +251,22 @@ module _ {Γ} (ds : Defs Γ) {Z : List Sig} where
     go-ok lout k h hk         = h
     go-ok (lconst v) k h hk   = h
     go-ok (lop s) k h hk      = h
-    go-ok (liter f β) k h hk  =
+    go-ok (liter f β) k h hk  = goIt-ok f β (walkV β) k h hk
+
+    -- a list walk over its substituted parts; any other loop over its substituted round
+    goIt-ok : ∀ {Y X A B} (f : Tm Γ Y A (B ⊕t A)) (β : Blk f) (v : WalkV β) (k : KEnv {Γ} Y X) → P ds f ⊆ Z → KP ds k ⊆ Z
+            → OkM (λ t′ → P ds t′ ⊆ Z) (goIt f β v k)
+    goIt-ok _ _ (wv-L {nc = nc} {st = st} βn βs) k h hk =
+      bind-ok {Q₁ = λ t′ → P ds t′ ⊆ Z} {Q = λ t′ → P ds t′ ⊆ Z} (go nc k) (λ nc′ → go st k >>= λ st′ → reroundL nc′ st′)
+        (go-ok nc k (walkL-nc ds βn βs h) hk)
+        (λ nc′ qn → bind-ok {Q₁ = λ t′ → P ds t′ ⊆ Z} {Q = λ t′ → P ds t′ ⊆ Z} (go st k) (λ st′ → reroundL nc′ st′)
+          (go-ok st k (walkL-st ds βn βs h) hk) (λ st′ qs → evL-ok ds (blk? nc′) (blk? st′) qn qs))
+    goIt-ok _ _ (wv-N {nc = nc} {st = st} βn βs) k h hk =
+      bind-ok {Q₁ = λ t′ → P ds t′ ⊆ Z} {Q = λ t′ → P ds t′ ⊆ Z} (go nc k) (λ nc′ → go st k >>= λ st′ → reroundN nc′ st′)
+        (go-ok nc k (walkN-nc ds βn βs h) hk)
+        (λ nc′ qn → bind-ok {Q₁ = λ t′ → P ds t′ ⊆ Z} {Q = λ t′ → P ds t′ ⊆ Z} (go st k) (λ st′ → reroundN nc′ st′)
+          (go-ok st k (walkN-st ds βn βs h) hk) (λ st′ qs → evN-ok ds (blk? nc′) (blk? st′) qn qs))
+    goIt-ok f β wv-no k h hk =
       bind-ok {Q₁ = λ t′ → P ds t′ ⊆ Z} {Q = λ t′ → P ds t′ ⊆ Z} (go f k) (λ f′ → m1 (liter f′) (blk? f′)) (go-ok f k h hk) (λ f′ q → m1-ok {Q = λ t′ → P ds t′ ⊆ Z} (blk? f′) (okTriv (blk? f′)) (λ β′ _ → q))
 
     subFst-ok : ∀ {E₁ E₂ A B X} (k : KEnv {Γ} (E₁ ⊗t E₂) X) (f : Tm Γ E₁ A B) → P ds f ⊆ Z → KP ds k ⊆ Z
@@ -984,21 +1057,18 @@ module _ {Γ} (ds : Defs Γ) {Z : List Sig} where
     castP-ok l-list X Y t h = h
     castP-ok l-nat  X Y t h = h
 
-    roundX-ok : ∀ {X F A B} (l : LoopL F) (nc : Tm Γ X (One ⊗t A) B) (st : Tm Γ X (put (consP l (μt F)) One ⊗t A) A)
-              → P ds nc ⊆ Z → P ds st ⊆ Z → P ds (roundX l nc st) ⊆ Z
-    roundX-ok l-list nc st hn hs =
-      ⊆++ {xs = (P ds nc ++ []) ++ ((P ds st ++ []) ++ [])} (⊆++ {xs = P ds nc ++ []} (⊆++ {xs = P ds nc} hn ⊆[]) (⊆++ {xs = P ds st ++ []} (⊆++ {xs = P ds st} hs ⊆[]) ⊆[])) ⊆[]
-    roundX-ok l-nat  nc st hn hs =
-      ⊆++ {xs = (P ds nc ++ []) ++ ((P ds st ++ []) ++ [])} (⊆++ {xs = P ds nc ++ []} (⊆++ {xs = P ds nc} hn ⊆[]) (⊆++ {xs = P ds st ++ []} (⊆++ {xs = P ds st} hs ⊆[]) ⊆[])) ⊆[]
+    roundW-ok : ∀ {X F A B} (l : LoopL F) (nc : Tm Γ X (One ⊗t A) B) (st : Tm Γ X (put (consP l (μt F)) One ⊗t A) A)
+              → P ds nc ⊆ Z → P ds st ⊆ Z → OkM (λ t → P ds t ⊆ Z) (roundW l nc st)
+    roundW-ok l-list nc st hn hs = evL-ok ds (blk? nc) (blk? st) hn hs
+    roundW-ok l-nat  nc st hn hs = evN-ok ds (blk? nc) (blk? st) hn hs
 
-    loopB-ok : ∀ {X F A B} (r : Tm Γ X (μt F ⊗t A) (B ⊕t (μt F ⊗t A))) (m : Maybe (Blk r)) → P ds r ⊆ Z
-             → OkM (λ t → P ds t ⊆ Z) (loopB r m)
-    loopB-ok r (just β) h = ⊆++ {xs = P ds r} h ⊆[]
-    loopB-ok r nothing  h = tt
+    loopB-ok : ∀ {X F A B} (m : Maybe (Tm Γ X (μt F ⊗t A) B)) → OkM (λ t → P ds t ⊆ Z) m → OkM (λ t → P ds t ⊆ Z) (loopB m)
+    loopB-ok (just w) h = ⊆++ {xs = P ds w} h ⊆[]
+    loopB-ok nothing  h = tt
 
     loopR-ok : ∀ {X F A B} (l : LoopL F) mn ms → OkM (λ t → P ds t ⊆ Z) mn → OkM (λ t → P ds t ⊆ Z) ms
              → OkM (λ t → P ds t ⊆ Z) (loopR {Γ} {X} {F} {A} {B} l mn ms)
-    loopR-ok l (just nc) (just st) hn hs = loopB-ok (roundX l nc st) (roundB l nc st (blk? nc) (blk? st)) (roundX-ok l nc st hn hs)
+    loopR-ok l (just nc) (just st) hn hs = loopB-ok (roundW l nc st) (roundW-ok l nc st hn hs)
     loopR-ok l (just nc) nothing   hn hs = tt
     loopR-ok l nothing   ms        hn hs = tt
 
@@ -1062,6 +1132,7 @@ module _ {Γ} (ds : Defs Γ) {Z : List Sig} where
     ktIter-ok f β n nothing hf hn   = hf
 
   kt-ok : ∀ {E A B} (t : Tm Γ E A B) → P ds t ⊆ Z → P ds (kt t) ⊆ Z
+  ktIt-ok : ∀ {E A B} (f : Tm Γ E A (B ⊕t A)) (β : Blk f) (v : WalkV β) → P ds f ⊆ Z → P ds (ktIt f β v) ⊆ Z
   kt-ok (f ∘l g) h = ktC-ok (kt f) (kt g) (compV (kt f)) (kt-ok f (l⊆ h)) (kt-ok g (r⊆ {xs = P ds f} h))
   kt-ok (f ⊗l g) h = ⊆++ (kt-ok f (l⊆ h)) (kt-ok g (r⊆ {xs = P ds f} h))
   kt-ok (lcase f g) h = ⊆++ (kt-ok f (l⊆ h)) (kt-ok g (r⊆ {xs = P ds f} h))
@@ -1072,7 +1143,7 @@ module _ {Γ} (ds : Defs Γ) {Z : List Sig} where
   kt-ok (bsnd f) h = kt-ok f h
   kt-ok (bcaseE f g) h = ⊆++ (kt-ok f (l⊆ h)) (kt-ok g (r⊆ {xs = P ds f} h))
   kt-ok (bout f) h = kt-ok f h
-  kt-ok (liter f β) h = ktIter-ok f β (kt f) (blk? (kt f)) h (kt-ok f h)
+  kt-ok (liter f β) h = ktIt-ok f β (walkV β) h
   kt-ok lid h = h
   kt-ok ρl h = h
   kt-ok ρl⁻ h = h
@@ -1104,6 +1175,14 @@ module _ {Γ} (ds : Defs Γ) {Z : List Sig} where
   kt-ok (lconst v) h = h
   kt-ok (lop s) h = h
   kt-ok (lcata F (borrows p) alg) h = h
+
+  ktIt-ok _ _ (wv-L {nc = nc} {st = st} βn βs) h =
+    keepL-ok ds βn βs (reroundL (kt nc) (kt st)) h
+      (evL-ok ds (blk? (kt nc)) (blk? (kt st)) (kt-ok nc (walkL-nc ds βn βs h)) (kt-ok st (walkL-st ds βn βs h)))
+  ktIt-ok _ _ (wv-N {nc = nc} {st = st} βn βs) h =
+    keepN-ok ds βn βs (reroundN (kt nc) (kt st)) h
+      (evN-ok ds (blk? (kt nc)) (blk? (kt st)) (kt-ok nc (walkN-nc ds βn βs h)) (kt-ok st (walkN-st ds βn βs h)))
+  ktIt-ok f β wv-no h = ktIter-ok f β (kt f) (blk? (kt f)) h (kt-ok f h)
 
   private
     -- (the `ana` lever) the fused closure's body: the found closure's body, the conversions' terms
@@ -1212,6 +1291,7 @@ module _ {Γ} (ds ds′ : Defs Γ) where
     iterP-ok f β n nothing   hf hn = hf
 
   opt-ok : ∀ {E A B} (t : Tm Γ E A B) {Z} → P ds t ⊆ Z → P ds′ (opt t) ⊆ Z
+  optIt-ok : ∀ {E A B} (f : Tm Γ E A (B ⊕t A)) (β : Blk f) (v : WalkV β) {Z} → P ds f ⊆ Z → P ds′ (optIt f β v) ⊆ Z
   opt-ok (f ∘l g) h     = comp-ok ds′ (opt f) (opt g) (opt-ok f (l⊆ h)) (opt-ok g (r⊆ h))
   opt-ok (f ⊗l g) h     = ⊆++ (opt-ok f (l⊆ h)) (opt-ok g (r⊆ h))
   opt-ok (lcase f g) h  = ⊆++ (opt-ok f (l⊆ h)) (opt-ok g (r⊆ h))
@@ -1226,7 +1306,7 @@ module _ {Γ} (ds ds′ : Defs Γ) where
   opt-ok {E = E} (llam {g = g} b γ) h = lamP-ok {E = E} b γ (opt b) (gd? g (opt b)) (ps-ds ds ds′ b h) (opt-ok b h)
   opt-ok {E = E} (llamω {g = g} b γ) h = lamωP-ok {E = E} b γ (opt b) (gd? g (opt b)) (ps-ds ds ds′ b (l⊆ h)) (opt-ok b (l⊆ h))
   opt-ok {E = E} (llamωᶜ {g = g} b γ) h = lamωᶜP-ok {E = E} b γ (opt b) (gd? g (opt b)) (ps-ds ds ds′ b (l⊆ h)) (opt-ok b (l⊆ h))
-  opt-ok (liter f β) h  = iterP-ok f β (opt f) (blk? (opt f)) (ps-ds ds ds′ f h) (opt-ok f h)
+  opt-ok (liter f β) h  = optIt-ok f β (walkV β) h
   opt-ok lid h          = h
   opt-ok ρl h           = h
   opt-ok ρl⁻ h          = h
@@ -1254,6 +1334,14 @@ module _ {Γ} (ds ds′ : Defs Γ) where
   opt-ok lout h         = h
   opt-ok (lconst v) h   = h
   opt-ok (lop s) h      = h
+
+  optIt-ok _ _ (wv-L {nc = nc} {st = st} βn βs) h =
+    keepL-ok ds′ βn βs (reroundL (opt nc) (opt st)) (ps-ds ds ds′ (liter _ (k-roundL βn βs)) h)
+      (evL-ok ds′ (blk? (opt nc)) (blk? (opt st)) (opt-ok nc (walkL-nc ds βn βs h)) (opt-ok st (walkL-st ds βn βs h)))
+  optIt-ok _ _ (wv-N {nc = nc} {st = st} βn βs) h =
+    keepN-ok ds′ βn βs (reroundN (opt nc) (opt st)) (ps-ds ds ds′ (liter _ (k-roundN βn βs)) h)
+      (evN-ok ds′ (blk? (opt nc)) (blk? (opt st)) (opt-ok nc (walkN-nc ds βn βs h)) (opt-ok st (walkN-st ds βn βs h)))
+  optIt-ok f β wv-no h = iterP-ok f β (opt f) (blk? (opt f)) (ps-ds ds ds′ f h) (opt-ok f h)
 
 ------------------------------------------------------------------------
 -- The table and the program
