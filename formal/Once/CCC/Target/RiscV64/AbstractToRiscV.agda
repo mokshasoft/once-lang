@@ -51,7 +51,7 @@ import Once.Spec.Word as OnceWord
 module IntW = OnceWord.Width 64
   using (fromℤ; modulus)
 open import Once.CCC.Target.RiscV64.Syntax
-  using (ld; sd; sub; sltu; addi; li; lla; lla-sym; mv; beq; bne; blt; bge; jal; jalr; j; ret; call-sym; bgeu-fwd; local-1; bgeu-fwd2; local-2; label; unimp; Program; slot-size; slots)
+  using (ld; sd; sub; sltu; seqz; addi; li; lla; lla-sym; mv; beq; bne; blt; bge; jal; jalr; j; ret; call-sym; bgeu-fwd; local-1; bgeu-fwd2; local-2; label; unimp; Program; slot-size; slots)
 open import Once.Target.RiscV64.PhysReg using (Reg; a0; a1; t0; sp; s2; fp; t1; s1; ra; t2; zero; s3; s4; gp-order)
 import Once.Target.GpOrder
 open import Once.CCC.Target.RiscV64.RegSigop using (rsigop-riscv)
@@ -408,7 +408,7 @@ compile-abstract instr-save-closure-reg =
 -- one op left).
 -- plan 0.108: `out-nz` (Output := Output ≠ 0) is `snez a0, a0`.
 compile-abstract (instr-reg-op out-nz)             = sltu a0 zero a0 ∷ []
-compile-abstract (instr-reg-op out-z)              = addi a0 a0 (Data.Integer.-_ (+ 1)) ∷ sltu a0 zero a0 ∷ []
+compile-abstract (instr-reg-op out-z)              = seqz a0 a0 ∷ []
 compile-abstract (instr-reg-op (r-dead _))         = []
 -- D637: a register-operand SigOp: the three-address chain (`RegSigop`); every operand a register
 -- (`reg-ops.mem-opnd` is false, so `VEmit` gives no word in memory)
