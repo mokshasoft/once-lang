@@ -233,6 +233,8 @@ defs-step (instr-reg-op out-z) r = refl
 defs-step (instr-reg-op (r-dead _)) r = refl
 defs-step (instr-ctrl (c-branch-reg (cd-tag _) true n)) r = refl
 defs-step (instr-ctrl (c-branch-reg (cd-tag _) false n)) r = refl
+defs-step (instr-ctrl (c-branch-reg (cd-zf _) true n)) r = refl
+defs-step (instr-ctrl (c-branch-reg (cd-zf _) false n)) r = refl
 defs-step (instr-ctrl (c-branch-reg (cd-cmp o a x) z n)) r = dclean-defs _ r (cmpBr-dclean o z (reg-for a) x (Once.CCC.Label.once n))
 defs-step (instr-ctrl (c-label n)) r = refl
 defs-step (instr-ctrl (c-jmp n)) r = refl
@@ -273,6 +275,8 @@ refs-step (instr-reg-op out-z) r _ = refl
 refs-step (instr-reg-op (r-dead _)) r _ = refl
 refs-step (instr-ctrl (c-branch-reg (cd-tag _) true n)) r _ = refl
 refs-step (instr-ctrl (c-branch-reg (cd-tag _) false n)) r _ = refl
+refs-step (instr-ctrl (c-branch-reg (cd-zf _) true n)) r _ = refl
+refs-step (instr-ctrl (c-branch-reg (cd-zf _) false n)) r _ = refl
 refs-step (instr-ctrl (c-branch-reg (cd-cmp o a (ro-reg b)) z n)) r f = cmpBr-refs o z (reg-for a) (reg-for b) (Once.CCC.Label.once n) r
 refs-step (instr-ctrl (c-branch-reg (cd-cmp o a (ro-at b k)) z n)) r ()
 refs-step (instr-ctrl (c-branch-reg (cd-cmp o a (ro-lit k)) z n)) r ()

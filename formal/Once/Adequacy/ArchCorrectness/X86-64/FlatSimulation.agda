@@ -1964,6 +1964,8 @@ private
   blen (cd-tag r)     true  m = refl
   blen (cd-tag r)     false m = refl
   blen (cd-cmp o r x) z     m = refl
+  blen (cd-zf r)      true  m = refl
+  blen (cd-zf r)      false m = refl
 
   -- the test (or the compare), then the jump to `p`: only the pc and the flags `f` move
   brr-run : ∀ prog s f p → X.State.halted s ≡ false
@@ -2026,6 +2028,25 @@ private
   fx-2nd prog fs s r true  m cc ft = trans (cong (λ p → X.fetch (compile-trace prog) (p + 1)) (pc-off cc)) (fetch-block-2nd prog (fpc fs) (instr-ctrl (c-branch-reg (cd-tag r) true m)) ft)
   fx-2nd prog fs s r false m cc ft = trans (cong (λ p → X.fetch (compile-trace prog) (p + 1)) (pc-off cc)) (fetch-block-2nd prog (fpc fs) (instr-ctrl (c-branch-reg (cd-tag r) false m)) ft)
 
+  -- (decision B) the compare with 0, `test r, r` and the jump at the opposite polarity (for now: the lone
+  -- jump on the arithmetic's zero flag comes with the engine's flags fact)
+  fz-head : ∀ {hv : HeapView} prog fs s r z m → CompiledCorr hv prog fs s
+          → fetch prog (fpc fs) ≡ just (instr-ctrl (c-branch-reg (cd-zf r) z m))
+          → X.fetch (compile-trace prog) (pc s) ≡ just (test (reg (reg-for r)) (reg (reg-for r)))
+  fz-head prog fs s r true  m cc ft = trans (cong (X.fetch (compile-trace prog)) (pc-off cc)) (fetch-block-head prog (fpc fs) (instr-ctrl (c-branch-reg (cd-zf r) true m)) ft)
+  fz-head prog fs s r false m cc ft = trans (cong (X.fetch (compile-trace prog)) (pc-off cc)) (fetch-block-head prog (fpc fs) (instr-ctrl (c-branch-reg (cd-zf r) false m)) ft)
+
+  fz-2nd : ∀ {hv : HeapView} prog fs s r z m → CompiledCorr hv prog fs s
+         → fetch prog (fpc fs) ≡ just (instr-ctrl (c-branch-reg (cd-zf r) z m))
+         → X.fetch (compile-trace prog) (pc s + 1) ≡ just (jzf (not z) (once m))
+  fz-2nd prog fs s r true  m cc ft = trans (cong (λ p → X.fetch (compile-trace prog) (p + 1)) (pc-off cc)) (fetch-block-2nd prog (fpc fs) (instr-ctrl (c-branch-reg (cd-zf r) true m)) ft)
+  fz-2nd prog fs s r false m cc ft = trans (cong (λ p → X.fetch (compile-trace prog) (p + 1)) (pc-off cc)) (fetch-block-2nd prog (fpc fs) (instr-ctrl (c-branch-reg (cd-zf r) false m)) ft)
+
+  polar-not : ∀ z b → FlatMachine.polar {FS} z (just (not b)) ≡ FlatMachine.polar {FS} (not z) (just b)
+  polar-not true  b     = refl
+  polar-not false true  = refl
+  polar-not false false = refl
+
   -- the engine's register (the role's) is the emitter's
   w-at : ∀ s r z t → FlatMachine.polar {FS} z (just (xreadReg (xregs s) (Once.Adequacy.ArchCorrectness.FlatCore.RegRoles.RegRoles.areg x86-64-roles r) ≡ᵇ 0)) ≡ just t
        → FlatMachine.polar {FS} z (just (xreadReg (xregs s) (reg-for r) ≡ᵇ 0)) ≡ just t
@@ -2035,6 +2056,15 @@ private
   -- `ccOf o z` reads the comparison's answer at the polarity (`Arith.Machine.CmpFlags.gt-flags`, on words)
   bits-64 : Once.Spec.Numerics.TargetNum.int-bits (Once.CCC.FrameSemantics.fs-numerics FS) ≡ 64
   bits-64 = cong (8 ℕ.*_) word-eq
+
+  -- (decision B) the compare with 0's answer is the tag test's at the opposite polarity (the literal 0 read at 64 bits)
+  w-zf : ∀ s r z t → FlatMachine.polar {FS} z (CompiledCorrespondence.condM s (cd-zf r)) ≡ just t
+       → FlatMachine.polar {FS} (not z) (just (xreadReg (xregs s) (reg-for r) ≡ᵇ 0)) ≡ just t
+  w-zf s r z t e =
+    w-at s r (not z) t
+      (trans (sym (polar-not z (xreadReg (xregs s) (Once.Adequacy.ArchCorrectness.FlatCore.RegRoles.RegRoles.areg x86-64-roles r) ≡ᵇ 0)))
+             (subst (λ B → FlatMachine.polar {FS} z (just (not (xreadReg (xregs s) (Once.Adequacy.ArchCorrectness.FlatCore.RegRoles.RegRoles.areg x86-64-roles r) ≡ᵇ OnceWord.Width.norm B 0))) ≡ just t)
+                    bits-64 e))
 
   -- the word the compare reads is the operand's, as the engine reads it
   opnd-read : ∀ s x → X.readOperand s (Once.CCC.Target.X86-64.AbstractToX86.ropnd-of x) ≡ CompiledCorrespondence.opndM s x
@@ -2137,6 +2167,20 @@ block-step-c-branch-reg prog fs s (cd-tag r) false m true cc h ft a-eq w-eq _ lb
 block-step-c-branch-reg prog fs s (cd-tag r) false m false cc h ft a-eq w-eq _ lbl =
   brr-not prog fs s (cd-tag r) false m _ cc h ft (step-test-rr {compile-trace prog} {s} {reg-for r} (fx-head prog fs s r false m cc ft))
     (step-jne-not {compile-trace prog} {s₁ s (reg-for r)} (fx-2nd prog fs s r false m cc ft) (not-flip (just-inj (w-at s r false false w-eq)))) a-eq
+block-step-c-branch-reg prog fs s (cd-zf r) true m true cc h ft a-eq w-eq _ lbl =
+  brr-taken prog fs s (cd-zf r) true m (proj₁ (lbl refl)) _ cc h (step-test-rr {compile-trace prog} {s} {reg-for r} (fz-head prog fs s r true m cc ft))
+    (step-jne-taken {compile-trace prog} {s₁ s (reg-for r)} (fz-2nd prog fs s r true m cc ft) (not-flip (just-inj (w-zf s r true true w-eq))) (find-label-corr prog m 0 (proj₁ (lbl refl)) (proj₂ (lbl refl))))
+    a-eq (proj₂ (lbl refl))
+block-step-c-branch-reg prog fs s (cd-zf r) true m false cc h ft a-eq w-eq _ lbl =
+  brr-not prog fs s (cd-zf r) true m _ cc h ft (step-test-rr {compile-trace prog} {s} {reg-for r} (fz-head prog fs s r true m cc ft))
+    (step-jne-not {compile-trace prog} {s₁ s (reg-for r)} (fz-2nd prog fs s r true m cc ft) (not-flip (just-inj (w-zf s r true false w-eq)))) a-eq
+block-step-c-branch-reg prog fs s (cd-zf r) false m true cc h ft a-eq w-eq _ lbl =
+  brr-taken prog fs s (cd-zf r) false m (proj₁ (lbl refl)) _ cc h (step-test-rr {compile-trace prog} {s} {reg-for r} (fz-head prog fs s r false m cc ft))
+    (step-je-taken {compile-trace prog} {s₁ s (reg-for r)} (fz-2nd prog fs s r false m cc ft) (just-inj (w-zf s r false true w-eq)) (find-label-corr prog m 0 (proj₁ (lbl refl)) (proj₂ (lbl refl))))
+    a-eq (proj₂ (lbl refl))
+block-step-c-branch-reg prog fs s (cd-zf r) false m false cc h ft a-eq w-eq _ lbl =
+  brr-not prog fs s (cd-zf r) false m _ cc h ft (step-test-rr {compile-trace prog} {s} {reg-for r} (fz-head prog fs s r false m cc ft))
+    (step-je-not {compile-trace prog} {s₁ s (reg-for r)} (fz-2nd prog fs s r false m cc ft) (just-inj (w-zf s r false false w-eq))) a-eq
 block-step-c-branch-reg prog fs s (cd-cmp o r x) z m t cc h ft a-eq w-eq cw lbl =
   let ov = opnd-of z (CompiledCorrespondence.opndM s x) _ w-eq
   in brc prog fs s o r x z m t (proj₁ ov) cc h ft (trans (opnd-read s x) (proj₂ ov))
@@ -2152,6 +2196,11 @@ brc-taken : ∀ s o r x z → FlatMachine.polar {FS} z (CompiledCorrespondence.c
 brc-taken s o r x z w-eq cw =
   let ov = opnd-of z (CompiledCorrespondence.opndM s x) _ w-eq
   in proj₁ ov , trans (opnd-read s x) (proj₂ ov) , brc-answer s o r x z true (proj₁ ov) (proj₂ ov) w-eq cw
+
+-- (the stuck case) the compare with 0 whose answer is the jump: the tag test's at the opposite polarity
+zf-taken : ∀ s r z → FlatMachine.polar {FS} z (CompiledCorrespondence.condM s (cd-zf r)) ≡ just true
+         → FlatMachine.polar {FS} (not z) (just (xreadReg (xregs s) (reg-for r) ≡ᵇ 0)) ≡ just true
+zf-taken s r z e = w-zf s r z true e
 
 -- (plan 0.159) the scratch drop: no code; the correspondence is the generic `dead-compiled`
 block-step-r-dead : ∀ {hv : HeapView} prog fs s d → CompiledCorr hv prog fs s → halted (floc fs) ≡ false

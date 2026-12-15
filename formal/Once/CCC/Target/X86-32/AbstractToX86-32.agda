@@ -58,7 +58,7 @@ module IntW = OnceWord.Width 32
 -- Import AbstractInstr from SMCore
 open import Once.Arith.CmpOp using (CmpOp; c-lt; c-le; c-gt; c-ge; c-eq; c-ne)
 open import Once.CCC.Machine.SMCore
-  using (start-stack-words; module Room; AbstractInstr; AbstractTrace; AbstractReg; Input1; Output; Gp; Place; p-slot; p-at; p-rec; Src; s-reg; s-word; s-addr-slot; s-addr-at; s-tag; s-const; s-code; instr-load; instr-store; instr-alloc-heap; instr-call-closure; instr-sigop; instr-save-closure-reg; instr-reg-op; instr-free-heap; instr-free-chain; instr-room; instr-ctrl; out-nz; out-z; r-dead; r-sigop; ROpnd; ro-reg; ro-at; ro-lit; c-label; c-jmp; c-branch-tag-zero; c-branch-reg; cd-tag; cd-cmp; c-ret; c-entry; c-call-fn; c-start; c-leave)
+  using (start-stack-words; module Room; AbstractInstr; AbstractTrace; AbstractReg; Input1; Output; Gp; Place; p-slot; p-at; p-rec; Src; s-reg; s-word; s-addr-slot; s-addr-at; s-tag; s-const; s-code; instr-load; instr-store; instr-alloc-heap; instr-call-closure; instr-sigop; instr-save-closure-reg; instr-reg-op; instr-free-heap; instr-free-chain; instr-room; instr-ctrl; out-nz; out-z; r-dead; r-sigop; ROpnd; ro-reg; ro-at; ro-lit; c-label; c-jmp; c-branch-tag-zero; c-branch-reg; cd-tag; cd-cmp; cd-zf; c-ret; c-entry; c-call-fn; c-start; c-leave)
 open import Once.CCC.Machine.Locations using (Slot)
 
 ------------------------------------------------------------------------
@@ -391,6 +391,9 @@ compile-abstract (instr-ctrl (c-branch-reg (cd-tag r) false n)) = test (reg (reg
 -- (plan 0.165 C1) a comparison's branch: `cmpl x, r` then the jump on its condition (`true`: when the
 -- comparison is false)
 compile-abstract (instr-ctrl (c-branch-reg (cd-cmp o r x) z n)) = cmp (reg (reg-for r)) (ropnd-of x) ∷ jcc (ccOf o z) (once n) ∷ []
+-- (decision B) for now the compare with 0 made again, `test` (x86-64's lone `jcc` once its flags fact is shared)
+compile-abstract (instr-ctrl (c-branch-reg (cd-zf r) true n))   = test (reg (reg-for r)) (reg (reg-for r)) ∷ jne (once n) ∷ []
+compile-abstract (instr-ctrl (c-branch-reg (cd-zf r) false n))  = test (reg (reg-for r)) (reg (reg-for r)) ∷ je (once n) ∷ []
 
 ------------------------------------------------------------------------
 -- Trace compilation: compile a whole trace to x86-32

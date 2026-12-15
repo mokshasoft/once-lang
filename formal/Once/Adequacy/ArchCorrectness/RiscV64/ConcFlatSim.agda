@@ -312,7 +312,7 @@ r-nonhalt-noncall prog s (label _)    eq hnh = refl
 -- plan 0.119 D5: every control lowering is non-empty.
 open import Data.List using (length)
 open import Data.Nat using (s≤s; z≤n)
-open import Once.CCC.Machine.SMCore using (FlatCtrl; instr-ctrl; c-label; c-jmp; c-branch-tag-zero; c-branch-reg; c-entry; c-ret; c-call-fn; c-start; c-leave; cd-tag; cd-cmp; ro-reg; ro-at; ro-lit)
+open import Once.CCC.Machine.SMCore using (FlatCtrl; instr-ctrl; c-label; c-jmp; c-branch-tag-zero; c-branch-reg; c-entry; c-ret; c-call-fn; c-start; c-leave; cd-tag; cd-cmp; cd-zf; ro-reg; ro-at; ro-lit)
 open import Once.Arith.CmpOp using (c-eq; c-ne; c-lt; c-ge; c-gt; c-le)
 import Once.CCC.Target.RiscV64.AbstractToRiscV
 import Once.CCC.Label
@@ -361,6 +361,8 @@ ctrl-len-arch (c-jmp _) = s≤s z≤n
 ctrl-len-arch (c-branch-tag-zero _) = s≤s z≤n
 ctrl-len-arch (c-branch-reg (cd-tag _) Data.Bool.true _) = s≤s z≤n
 ctrl-len-arch (c-branch-reg (cd-tag _) Data.Bool.false _) = s≤s z≤n
+ctrl-len-arch (c-branch-reg (cd-zf _) Data.Bool.true _) = s≤s z≤n
+ctrl-len-arch (c-branch-reg (cd-zf _) Data.Bool.false _) = s≤s z≤n
 ctrl-len-arch (c-branch-reg (cd-cmp o r x) z m) = cmp-len o z (Once.CCC.Target.RiscV64.AbstractToRiscV.reg-for r) x (Once.CCC.Label.once m)
 ctrl-len-arch (c-entry _ _) = s≤s z≤n
 ctrl-len-arch (c-ret _) = s≤s z≤n
@@ -510,7 +512,7 @@ open import Once.Adequacy.ArchCorrectness.FlatCore.FlatComposition FS Instr
 ------------------------------------------------------------------------
 import Once.Adequacy.ArchCorrectness.RiscV64.FlatSimulation
 module FlatSimulation = Once.Adequacy.ArchCorrectness.RiscV64.FlatSimulation o FS word-eq fmt-eq using
-  (block-step-lea-slot; room-step-riscv64; start-step-riscv64
+  (block-step-lea-slot; room-step-riscv64; start-step-riscv64; w-zf
   ; block-step-load-reg
   ; block-step-c-label; block-step-free-heap; block-step-free-chain; block-step-c-branch-reg; block-step-r-dead; block-step-out-z; br-step; w-cmp; ff
   ; block-step-save-closure-reg; block-step-load-tag
@@ -722,6 +724,19 @@ stuck-c-branch-reg ev env prog fs s (cd-tag r) false m cc h ftq w0 _ fl-eq =
   steps-to ev env (compile-trace prog) s (bne (Once.CCC.Target.RiscV64.AbstractToRiscV.reg-for r) rzero (once m)) (record s { halted = true }) (running cc h)
     (trans (cong (R.fetch (compile-trace prog)) (pc-off cc)) (EE.FlatComposition.fetch-block-head prog (fpc fs) (instr-ctrl (c-branch-reg (cd-tag r) false m)) ftq)) refl
     (trans (cong (λ b → Data.Bool.if b then just (record s { pc = R.State.pc s + 1 }) else R.jump-to (compile-trace prog) s (once m)) (not-t _ (rv-zf s r false w0)))
+           (trans (jump-to-exec {compile-trace prog} {s} {once m}) (cong (land s) (find-label-none-corr prog m fl-eq))))
+    (stops ev env (compile-trace prog) (record s { halted = true }) refl)
+-- (decision B) the compare with 0: `beqz`/`bnez`, the tag test's code at the opposite polarity
+stuck-c-branch-reg ev env prog fs s (cd-zf r) false m cc h ftq w0 _ fl-eq =
+  steps-to ev env (compile-trace prog) s (beq (Once.CCC.Target.RiscV64.AbstractToRiscV.reg-for r) rzero (once m)) (record s { halted = true }) (running cc h)
+    (trans (cong (R.fetch (compile-trace prog)) (pc-off cc)) (EE.FlatComposition.fetch-block-head prog (fpc fs) (instr-ctrl (c-branch-reg (cd-zf r) false m)) ftq)) refl
+    (trans (cong (λ b → Data.Bool.if b then R.jump-to (compile-trace prog) s (once m) else just (record s { pc = R.State.pc s + 1 })) (just-injective (FlatSimulation.w-zf s r false true w0)))
+           (trans (jump-to-exec {compile-trace prog} {s} {once m}) (cong (land s) (find-label-none-corr prog m fl-eq))))
+    (stops ev env (compile-trace prog) (record s { halted = true }) refl)
+stuck-c-branch-reg ev env prog fs s (cd-zf r) true m cc h ftq w0 _ fl-eq =
+  steps-to ev env (compile-trace prog) s (bne (Once.CCC.Target.RiscV64.AbstractToRiscV.reg-for r) rzero (once m)) (record s { halted = true }) (running cc h)
+    (trans (cong (R.fetch (compile-trace prog)) (pc-off cc)) (EE.FlatComposition.fetch-block-head prog (fpc fs) (instr-ctrl (c-branch-reg (cd-zf r) true m)) ftq)) refl
+    (trans (cong (λ b → Data.Bool.if b then just (record s { pc = R.State.pc s + 1 }) else R.jump-to (compile-trace prog) s (once m)) (not-t _ (FlatSimulation.w-zf s r true true w0)))
            (trans (jump-to-exec {compile-trace prog} {s} {once m}) (cong (land s) (find-label-none-corr prog m fl-eq))))
     (stops ev env (compile-trace prog) (record s { halted = true }) refl)
 stuck-c-branch-reg ev env prog fs s (cd-cmp o r x) z m cc h ftq w0 cw fl-eq = stuck-cmp ev env prog fs s r x o z m cc h ftq w0 cw fl-eq

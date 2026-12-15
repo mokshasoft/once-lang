@@ -41,7 +41,7 @@ import Relation.Nullary.Decidable
 
 -- Import FrameSemantics for Frame type
 open import Once.Spec.Numerics using (module TargetNum)
-open import Once.Arith.CmpOp using (CmpOp; cmp-word)
+open import Once.Arith.CmpOp using (CmpOp; cmp-word; c-eq)
 import Data.Maybe
 open import Once.CCC.FrameSemantics using (FrameSemantics; fs-numerics; fs-ffi; module FrameSemantics)
 open FrameSemantics using (fs-interp)
@@ -575,9 +575,14 @@ ropnds-fit false (ro-lit n ∷ os)   = false
 -- comparison of two words, signed at the target's width (`CmpOp.cmp-word`) — a compare whose `Bool` is
 -- cased at once, `cmp; jcc` (x86), `beq`/`blt` (riscv), no 0/1 word and no tag. Its "tag 0" is the
 -- comparison false (`Bool`'s `inl`, D263), so a branch's polarity reads the same over both.
+-- (decision B) `cd-zf r`: the register's word compared with 0 (`zfTest`, `cd-cmp c-eq r (ro-lit 0)`'s answer
+-- with no operand to gate), the compare a target whose arithmetic sets a zero flag need not repeat
+-- after an arithmetic block into `r` (x86 a lone `jcc`; riscv `beqz`/`bnez`); the flags are the
+-- arch's own fact (`CompiledCorrespondence`), not this machine's.
 data Cond : Set where
   cd-tag : AbstractReg → Cond
   cd-cmp : CmpOp → AbstractReg → ROpnd → Cond
+  cd-zf  : AbstractReg → Cond
 
 -- Plan 0.29 (M5): register pokes for recursion-scheme loop bodies.
 data RegOp : Set where
@@ -799,6 +804,10 @@ cmpTest {FS} o a b =
   Data.Maybe.maybe′ (λ x → Data.Maybe.maybe′ (λ y → just (not (cmp-word (TargetNum.int-bits (fs-numerics FS)) o x y))) nothing
                              (Data.Maybe.maybe′ intOf nothing b))
                     nothing (Data.Maybe.maybe′ intOf nothing a)
+
+-- (decision B) `cd-zf`'s test, the compare's with 0: true (the "tag 0", the comparison false) when the word is not 0
+zfTest : ∀ {FS} → LocState FS → AbstractReg → Maybe Bool
+zfTest s r = cmpTest c-eq (opndWord s (ro-reg r)) (opndWord s (ro-lit 0))
 
 consW : ∀ {FS} → Maybe (StoredValue FS) → Maybe (List (StoredValue FS)) → Maybe (List (StoredValue FS))
 consW (just w) (just ws) = just (w ∷ ws)

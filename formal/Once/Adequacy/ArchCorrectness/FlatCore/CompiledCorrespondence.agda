@@ -171,6 +171,8 @@ condM s (cd-tag r)     = just (rreg s (RegRoles.areg roles r) ≡ᵇ 0)
 condM s (cd-cmp o r x) =
   Data.Maybe.Base.map (λ w → Data.Bool.Base.not (Once.Arith.CmpOp.cmp-word (Once.Spec.Numerics.TargetNum.int-bits (Once.CCC.FrameSemantics.fs-numerics FS)) o (rreg s (RegRoles.areg roles r)) w))
                       (opndM s x)
+-- (decision B) the compare with 0, as the machine reads it
+condM s (cd-zf r)      = condM s (cd-cmp Once.Arith.CmpOp.c-eq r (ro-lit 0))
 
 -- (decision 3) a comparison's two machine words are words of the target (the run's store invariant, D397):
 -- what makes its flags' order total; and its operand one the target reads (`opnds-fit`, D646: on a
@@ -181,6 +183,8 @@ CondW s (cd-cmp o r x) =
   (rreg s (RegRoles.areg roles r) < Once.SigOp.Words.IM (Once.CCC.FrameSemantics.fs-numerics FS))
   × (∀ w → opndM s x ≡ just w → w < Once.SigOp.Words.IM (Once.CCC.FrameSemantics.fs-numerics FS))
   × (FlatMachine.opnds-fit {FS} (FrameSemantics.fs-memop FS) (x ∷ []) ≡ true)
+-- (bit equality with 0 needs no bound)
+CondW s (cd-zf r)      = ⊤
 
 ------------------------------------------------------------------------
 -- THE COMPILED CORRESPONDENCE.

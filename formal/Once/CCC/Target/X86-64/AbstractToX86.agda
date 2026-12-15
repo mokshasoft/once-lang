@@ -306,6 +306,10 @@ compile-abstract (instr-ctrl (c-branch-reg (cd-tag r) false n)) = test (reg (reg
 -- (plan 0.165 C1) a comparison's branch: `cmpq x, r` then the jump on its condition (`true`: when the
 -- comparison is false)
 compile-abstract (instr-ctrl (c-branch-reg (cd-cmp o r x) z n)) = cmp (reg (reg-for r)) (ropnd-of x) ∷ jcc (ccOf o z) (once n) ∷ []
+-- (decision B) the compare with 0, for now made again (`test`); the lone `jcc` on the zero flag the
+-- arithmetic before it set comes with the engine's flags fact (plan 0.159)
+compile-abstract (instr-ctrl (c-branch-reg (cd-zf r) true n))   = test (reg (reg-for r)) (reg (reg-for r)) ∷ jne (once n) ∷ []
+compile-abstract (instr-ctrl (c-branch-reg (cd-zf r) false n))  = test (reg (reg-for r)) (reg (reg-for r)) ∷ je (once n) ∷ []
 
 ------------------------------------------------------------------------
 -- Trace compilation: compile a whole trace to x86

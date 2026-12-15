@@ -648,6 +648,7 @@ module FlatMachine {FS : FrameSemantics} where
   reg-test al s (cd-cmp o r x) =
     ifRd (opnds-gated al s (x ∷ []) ∧ opnds-fit (FrameSemantics.fs-memop FS) (x ∷ []))
          (cmpTest o (ifRd (regRd s r) (just (readReg (regs s) r))) (opndWord s x))
+  reg-test al s (cd-zf r)      = zfTest s r
 
   -- (`out-z`'s domain: a tag, or an `Int` word of the target)
   z-dom : StoredValue FS → Bool

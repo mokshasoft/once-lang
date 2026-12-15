@@ -170,7 +170,7 @@ open import Once.Adequacy.ArchCorrectness.X86-64.StepLemmas using (fetch-exec; e
 -- the correspondence it re-exports) into this interface.
 import Once.Adequacy.ArchCorrectness.X86-64.FlatSimulation
 module FlatSimulation = Once.Adequacy.ArchCorrectness.X86-64.FlatSimulation o FS word-eq fmt-eq
-  using (b-cmp-reg-imm; room-step-x86; brc-taken; start-step-x86; x86-64-block-steps; x86-64-link-claim; xrreg; module C; module CompiledCorrespondence)
+  using (b-cmp-reg-imm; room-step-x86; brc-taken; zf-taken; start-step-x86; x86-64-block-steps; x86-64-link-claim; xrreg; module C; module CompiledCorrespondence)
 open FlatSimulation
 open FlatSimulation.CompiledCorrespondence using (CompiledCorr; module CompiledCorr)
 import Once.Adequacy.ArchCorrectness.X86-64.RSigopStep
@@ -409,6 +409,8 @@ ctrl-len-arch (c-branch-tag-zero _) = s≤s z≤n
 ctrl-len-arch (c-branch-reg (cd-tag _) true _) = s≤s z≤n
 ctrl-len-arch (c-branch-reg (cd-tag _) false _) = s≤s z≤n
 ctrl-len-arch (c-branch-reg (cd-cmp _ _ _) _ _) = s≤s z≤n
+ctrl-len-arch (c-branch-reg (cd-zf _) true _) = s≤s z≤n
+ctrl-len-arch (c-branch-reg (cd-zf _) false _) = s≤s z≤n
 ctrl-len-arch (c-entry _ _) = s≤s z≤n
 ctrl-len-arch (c-ret b) = len-snoc (Once.CCC.Target.X86-64.AbstractToX86.spAdj (λ n → add (reg rsp) (imm n)) (slots b)) ret
 ctrl-len-arch (c-call-fn _) = s≤s z≤n
@@ -675,6 +677,25 @@ stuck-c-branch-reg ev env prog fs s (cd-tag r) false m cc h ftq w0 _ fl-eq =
     (steps-to ev env (compile-trace prog) post (jne (once m)) (record post { halted = true }) (running cc h)
       (trans (cong (λ p → X.fetch (compile-trace prog) (p + 1)) (pc-off cc)) (fetch-block-2nd prog (fpc fs) (instr-ctrl (c-branch-reg (cd-tag r) false m)) ftq)) refl
       (trans (jne-exec {compile-trace prog} {post} {once m} (not-t _ (areg-zf s r false w0))) (cong (land post) (find-label-none-corr prog m fl-eq)))
+      (stops ev env (compile-trace prog) (record post { halted = true }) refl))
+-- (decision B) the compare with 0 taken to a missing label: `test r,r`, then the jump at the opposite polarity halts
+stuck-c-branch-reg ev env prog fs s (cd-zf r) true m cc h ftq w0 _ fl-eq =
+  let R    = Once.CCC.Target.X86-64.AbstractToX86.reg-for r
+      post = record s { pc = X.State.pc s + 1 ; flags = X.mkflags (X.readReg (X.State.regs s) R ≡ᵇ 0) false false } in
+  steps-to ev env (compile-trace prog) s (test (reg R) (reg R)) post (running cc h)
+    (trans (cong (X.fetch (compile-trace prog)) (pc-off cc)) (fetch-block-head prog (fpc fs) (instr-ctrl (c-branch-reg (cd-zf r) true m)) ftq)) refl refl
+    (steps-to ev env (compile-trace prog) post (jne (once m)) (record post { halted = true }) (running cc h)
+      (trans (cong (λ p → X.fetch (compile-trace prog) (p + 1)) (pc-off cc)) (fetch-block-2nd prog (fpc fs) (instr-ctrl (c-branch-reg (cd-zf r) true m)) ftq)) refl
+      (trans (jne-exec {compile-trace prog} {post} {once m} (not-t _ (zf-taken s r true w0))) (cong (land post) (find-label-none-corr prog m fl-eq)))
+      (stops ev env (compile-trace prog) (record post { halted = true }) refl))
+stuck-c-branch-reg ev env prog fs s (cd-zf r) false m cc h ftq w0 _ fl-eq =
+  let R    = Once.CCC.Target.X86-64.AbstractToX86.reg-for r
+      post = record s { pc = X.State.pc s + 1 ; flags = X.mkflags (X.readReg (X.State.regs s) R ≡ᵇ 0) false false } in
+  steps-to ev env (compile-trace prog) s (test (reg R) (reg R)) post (running cc h)
+    (trans (cong (X.fetch (compile-trace prog)) (pc-off cc)) (fetch-block-head prog (fpc fs) (instr-ctrl (c-branch-reg (cd-zf r) false m)) ftq)) refl refl
+    (steps-to ev env (compile-trace prog) post (je (once m)) (record post { halted = true }) (running cc h)
+      (trans (cong (λ p → X.fetch (compile-trace prog) (p + 1)) (pc-off cc)) (fetch-block-2nd prog (fpc fs) (instr-ctrl (c-branch-reg (cd-zf r) false m)) ftq)) refl
+      (trans (je-exec {compile-trace prog} {post} {once m} (just-injective (zf-taken s r false w0))) (cong (land post) (find-label-none-corr prog m fl-eq)))
       (stops ev env (compile-trace prog) (record post { halted = true }) refl))
 -- (plan 0.165 C1) the compare-and-branch taken to a missing label: `cmp`, then the `jcc` halts
 stuck-c-branch-reg ev env prog fs s (cd-cmp o r x) z m cc h ftq w0 cw fl-eq =

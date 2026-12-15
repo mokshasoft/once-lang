@@ -103,7 +103,7 @@ open Once.Denotation.Program.IRFun using (fbody; fcod; fdom; fname)
 open import Data.Empty using (⊥; ⊥-elim)
 open import Data.Unit.Base using (⊤; tt)
 open import Once.Type using (fits-int; fits-float)
-open import Once.Arith.CmpOp using (cmp-word)
+open import Once.Arith.CmpOp using (cmp-word; c-eq)
 import Once.Spec.Numerics
 import Data.Maybe
 
@@ -1489,6 +1489,14 @@ branch-cmp-wf prog fs o r x z m run h ftq =
   branch-cmp-ok prog fs m z o (opnds-gated (falloc fs) (floc fs) (x ∷ []) ∧ opnds-fit (FrameSemantics.fs-memop FS) (x ∷ []))
     (regRd (floc fs) r) (readReg (regs (floc fs)) r) (opndWord (floc fs) x)
     (step-ok prog fs (instr-ctrl (c-branch-reg (cd-cmp o r x) z m)) run h ftq)
+
+-- (decision B) the compare with 0, no operand to gate: the compare-and-branch's facts at the literal
+branch-zf-wf : ∀ prog (fs : FlatState) r z m → RunAt prog fs → halted (floc fs) ≡ false
+             → fetch prog (fpc fs) ≡ just (instr-ctrl (c-branch-reg (cd-zf r) z m))
+             → (regRd (floc fs) r ≡ true) × Σ ℕ λ a → Σ ℕ λ y → IntW (readReg (regs (floc fs)) r) a × (opndWord (floc fs) (ro-lit 0) ≡ just (SV-Lit fits-int y))
+branch-zf-wf prog fs r z m run h ftq =
+  proj₂ (branch-cmp-ok prog fs m z c-eq true (regRd (floc fs) r) (readReg (regs (floc fs)) r) (opndWord (floc fs) (ro-lit 0))
+           (step-ok prog fs (instr-ctrl (c-branch-reg (cd-zf r) z m)) run h ftq))
 
 ------------------------------------------------------------------------
 

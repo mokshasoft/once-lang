@@ -39,6 +39,7 @@ open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.Sum using (inj₁; inj₂)
 import Data.Sum
 open import Once.CCC.Machine.SMCore
+import Once.Arith.CmpOp
 open import Once.CCC.Label using (LabelId; EntryId; e-fn; e-thunk)
 open import Once.CCC.Machine.Flat
 open FlatMachine {FS}
@@ -295,6 +296,14 @@ branch-cmp-wf prog fs o r x z m run h ftq =
   RW.branch-cmp-ok prog fs m z o (FlatMachine.opnds-gated {FS} (falloc fs) (floc fs) (x ∷ []) Data.Bool.∧ FlatMachine.opnds-fit {FS} (FrameSemantics.fs-memop FS) (x ∷ []))
     (regRd (floc fs) r) (readReg (LocState.regs (floc fs)) r) (opndWord (floc fs) x)
     (step-ok prog fs (instr-ctrl (c-branch-reg (cd-cmp o r x) z m)) run h ftq)
+
+-- (decision B) the compare with 0 of the run (`RunWF.branch-zf-wf`)
+branch-zf-wf : ∀ prog (fs : FlatState) r z m → RunLow prog fs → LocState.halted (floc fs) ≡ false
+             → fetch prog (fpc fs) ≡ just (instr-ctrl (c-branch-reg (cd-zf r) z m))
+             → (regRd (floc fs) r ≡ true) × Σ ℕ λ a → Σ ℕ λ y → RW.IntW (readReg (LocState.regs (floc fs)) r) a × (opndWord (floc fs) (ro-lit 0) ≡ just (SV-Lit fits-int y))
+branch-zf-wf prog fs r z m run h ftq =
+  proj₂ (RW.branch-cmp-ok prog fs m z Once.Arith.CmpOp.c-eq true (regRd (floc fs) r) (readReg (LocState.regs (floc fs)) r) (opndWord (floc fs) (ro-lit 0))
+           (step-ok prog fs (instr-ctrl (c-branch-reg (cd-zf r) z m)) run h ftq))
 
 -- plan 0.123 B.4 α: the offset forms' sites
 load-at-target-ptr : ∀ prog (fs : FlatState) (r′ r : AbstractReg) (k : ℕ) → RunLow prog fs → LocState.halted (floc fs) ≡ false

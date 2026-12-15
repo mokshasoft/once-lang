@@ -103,7 +103,7 @@ open import Once.CCC.Machine.SMCore using (LocState)
 import Once.CCC.Machine.SMCore
 import Once.CCC.FrameSemantics
 module SMC = Once.CCC.Machine.SMCore
-open import Once.Arith.CmpOp using (cmp-word)
+open import Once.Arith.CmpOp using (cmp-word; c-eq)
 open import Once.Spec.Numerics using (TargetNum)
 import Data.Bool.Base
 import Data.Maybe.Base
@@ -190,9 +190,9 @@ open FrameSemantics FS using (Frame)
 -- D377: the site facts the engine uses are the LOWERED run's (`RunLow`), each
 -- `RunWF`'s at the image state the lift is of.
 open import Once.Adequacy.ArchCorrectness.FlatCore.RunWF o FS slot-size word-eq
-  hiding (branch-reg-wf; branch-cmp-wf; slot-read-written; out-nz-output-word; out-nz-out-ok; save-closure-in1-ok; branch-tag-in1-ok; branch-tag-scrutinee-wf; entry-empty; entry-link; entry-ret; ret-site-owes; ret-budget-matches; run-link-nothing; frame-op-absurd; slot-read-in-frame; free-gate; run-ptr-bounds; emitted-call-fn-resolves; call-site-shape; step-ok; load-at-target-ptr; heap-load-at-written; store-at-target-ptr; store-at-in-block; store-at-inbounds; addr-at-target-ptr; addr-at-in-block; addr-at-inbounds; load-regs; load-ok-go; store-regs; store-ok-go)
+  hiding (branch-reg-wf; branch-cmp-wf; branch-zf-wf; slot-read-written; out-nz-output-word; out-nz-out-ok; save-closure-in1-ok; branch-tag-in1-ok; branch-tag-scrutinee-wf; entry-empty; entry-link; entry-ret; ret-site-owes; ret-budget-matches; run-link-nothing; frame-op-absurd; slot-read-in-frame; free-gate; run-ptr-bounds; emitted-call-fn-resolves; call-site-shape; step-ok; load-at-target-ptr; heap-load-at-written; store-at-target-ptr; store-at-in-block; store-at-inbounds; addr-at-target-ptr; addr-at-in-block; addr-at-inbounds; load-regs; load-ok-go; store-regs; store-ok-go)
 open import Once.Adequacy.ArchCorrectness.FlatCore.RunLow o FS slot-size word-eq
-  using (branch-reg-wf; branch-cmp-wf; load-at-target-ptr; heap-load-at-written; load-at-gate; store-at-gate; stack-load-at-written; addr-at-not-stack; store-at-target-ptr; store-at-in-block; store-at-inbounds; addr-at-target-ptr; addr-at-in-block; addr-at-inbounds; slot-read-written; out-nz-output-word; out-nz-out-ok; save-closure-in1-ok; branch-tag-in1-ok; branch-tag-scrutinee-wf; entry-empty; entry-link; entry-ret; ret-site-owes; ret-budget-matches; run-link-nothing; frame-op-absurd; slot-read-in-frame; free-gate; run-ptr-bounds; emitted-call-fn-resolves; call-site-shape; step-ok; start-behind; ret-saved; code-addr-has-body; low-step-image; low-step; load-regs; load-ok-go; store-regs)
+  using (branch-reg-wf; branch-cmp-wf; branch-zf-wf; load-at-target-ptr; heap-load-at-written; load-at-gate; store-at-gate; stack-load-at-written; addr-at-not-stack; store-at-target-ptr; store-at-in-block; store-at-inbounds; addr-at-target-ptr; addr-at-in-block; addr-at-inbounds; slot-read-written; out-nz-output-word; out-nz-out-ok; save-closure-in1-ok; branch-tag-in1-ok; branch-tag-scrutinee-wf; entry-empty; entry-link; entry-ret; ret-site-owes; ret-budget-matches; run-link-nothing; frame-op-absurd; slot-read-in-frame; free-gate; run-ptr-bounds; emitted-call-fn-resolves; call-site-shape; step-ok; start-behind; ret-saved; code-addr-has-body; low-step-image; low-step; load-regs; load-ok-go; store-regs)
   renaming (RunLow to RunAt)
 open import Once.Adequacy.FlatEvents using (module FlatEventTrace)
 open FlatEventTrace {FS} using (flat-events; flat-events-step; flat-events-fetch; event-of; flat-ctrls; flat-ctrls-step; flat-ctrls-fetch; ctrl-of)
@@ -864,6 +864,22 @@ module Dispatch (sup : Supply) where
              (polar-just z q)
      , trans (cong (FlatMachine.polar {FS} z) (cmp-mach o _ (opndM s x) a y ra (opndM-at s x (SV-Lit fits-int y) oat)))
              (polar-just z q)
+  -- (decision B) the compare with 0: the compare-and-branch's at the literal, its gate the literal's (none)
+  cond-answer {hv} prog fs s (cd-zf r) z m cc run h ftq =
+    let W = branch-zf-wf prog fs r z m run h ftq
+        a = proj₁ (proj₂ W)
+        y = proj₁ (proj₂ (proj₂ W))
+        ia = proj₁ (proj₂ (proj₂ (proj₂ W)))
+        oy = proj₂ (proj₂ (proj₂ (proj₂ W)))
+        q = not (cmp-word (TargetNum.int-bits (Once.CCC.FrameSemantics.fs-numerics FS)) c-eq a y)
+        ra = trans (CFC.reg-eq (dataCorr cc) r {CFC.reg-rd-valid regs-real (floc fs) r (proj₁ W)}) (cong (CFC.enc-sv hv) ia)
+        oat = RSC.opnd-at (dataCorr cc) regs-real (ro-lit 0 ∷ []) 0 (ro-lit 0) (SV-Lit fits-int y) refl refl oy
+    in polB z q
+     , trans (cong (FlatMachine.polar {FS} z)
+                   (cmp-abs c-eq true _ (readReg (regs (floc fs)) r) (opndWord (floc fs) (ro-lit 0)) a y refl (proj₁ W) ia oy))
+             (polar-just z q)
+     , trans (cong (FlatMachine.polar {FS} z) (cmp-mach c-eq _ (opndM s (ro-lit 0)) a y ra (opndM-at {hv} s (ro-lit 0) (SV-Lit fits-int y) oat)))
+             (polar-just z q)
   cond-answer {hv} prog fs s (cd-tag r) z m cc run h ftq = polB z b , a-eq , w-eq
     where
       dc = dataCorr cc
@@ -892,6 +908,7 @@ module Dispatch (sup : Supply) where
   cond-words : ∀ {hv : HeapView} prog fs s c z m → CompiledCorr hv prog fs s → RunAt prog fs → FlatWF fs → halted (floc fs) ≡ false
              → fetch prog (fpc fs) ≡ just (instr-ctrl (c-branch-reg c z m)) → CondW s c
   cond-words {hv} prog fs s (cd-tag r) z m cc run fw h ftq = tt
+  cond-words {hv} prog fs s (cd-zf r) z m cc run fw h ftq = tt
   cond-words {hv} prog fs s (cd-cmp o r x) z m cc run fw h ftq =
     let W = branch-cmp-wf prog fs o r x z m run h ftq
         a = proj₁ (proj₂ (proj₂ W))

@@ -2441,6 +2441,31 @@ br-step prog s c-le true a b ℓ rest t ft e = trans (fetch-exec {prog} {s} ft) 
 bits-64 : Once.Spec.Numerics.TargetNum.int-bits (Once.CCC.FrameSemantics.fs-numerics FS) ≡ 64
 bits-64 = cong (8 *_) word-eq
 
+-- (decision B) THE COMPARE WITH 0: `beqz`/`bnez` (the zero register), the tag test's code at the opposite
+-- polarity; its answer the tag test's (the literal 0 read at 64 bits)
+fz-b : ∀ {hv : HeapView} prog fs s r m → CompiledCorr hv prog fs s
+     → fetch prog (fpc fs) ≡ just (instr-ctrl (c-branch-reg (cd-zf r) false m))
+     → R.fetch (compile-trace prog) (R.State.pc s) ≡ just (beq (reg-for r) zero (once m))
+fz-b prog fs s r m cc ft = trans (cong (R.fetch (compile-trace prog)) (pc-off cc)) (fetch-block-head prog (fpc fs) (instr-ctrl (c-branch-reg (cd-zf r) false m)) ft)
+
+fz-n : ∀ {hv : HeapView} prog fs s r m → CompiledCorr hv prog fs s
+     → fetch prog (fpc fs) ≡ just (instr-ctrl (c-branch-reg (cd-zf r) true m))
+     → R.fetch (compile-trace prog) (R.State.pc s) ≡ just (bne (reg-for r) zero (once m))
+fz-n prog fs s r m cc ft = trans (cong (R.fetch (compile-trace prog)) (pc-off cc)) (fetch-block-head prog (fpc fs) (instr-ctrl (c-branch-reg (cd-zf r) true m)) ft)
+
+polar-not : ∀ z b → FlatMachine.polar {FS} z (just (not b)) ≡ FlatMachine.polar {FS} (not z) (just b)
+polar-not true  b     = refl
+polar-not false true  = refl
+polar-not false false = refl
+
+w-zf : ∀ s r z t → FlatMachine.polar {FS} z (condM s (cd-zf r)) ≡ just t
+     → FlatMachine.polar {FS} (not z) (just (R.readReg (R.State.regs s) (reg-for r) ≡ᵇ 0)) ≡ just t
+w-zf s r z t e =
+  w-at s r (not z) t
+    (trans (sym (polar-not z (R.readReg (R.State.regs s) (Once.Adequacy.ArchCorrectness.FlatCore.RegRoles.RegRoles.areg riscv64-roles r) ≡ᵇ 0)))
+           (subst (λ B → FlatMachine.polar {FS} z (just (not (R.readReg (R.State.regs s) (Once.Adequacy.ArchCorrectness.FlatCore.RegRoles.RegRoles.areg riscv64-roles r) ≡ᵇ OnceWord.Width.norm B 0))) ≡ just t)
+                  bits-64 e))
+
 -- the engine's answer over the emitter's registers
 w-cmp : ∀ s o r r′ z t → FlatMachine.polar {FS} z (condM s (cd-cmp o r (ro-reg r′))) ≡ just t
       → FlatMachine.polar {FS} z (just (not (Once.Arith.CmpOp.cmp-word 64 o (rgw s (reg-for r)) (rgw s (reg-for r′))))) ≡ just t
@@ -2485,6 +2510,18 @@ block-step-c-branch-reg me prog fs s (cd-tag r) false m true cc h ft a-eq w-eq _
     a-eq (proj₂ (lbl refl))
 block-step-c-branch-reg me prog fs s (cd-tag r) false m false cc h ft a-eq w-eq _ lbl =
   brr-not prog fs s (cd-tag r) false m refl cc h ft (step-bne-not {compile-trace prog} {s} (fx-n prog fs s r m cc ft) (not-flip (just-inj (w-at s r false false w-eq)))) a-eq
+block-step-c-branch-reg me prog fs s (cd-zf r) false m true cc h ft a-eq w-eq _ lbl =
+  brr-taken prog fs s (cd-zf r) false m (proj₁ (lbl refl)) refl cc h
+    (step-beq-taken {compile-trace prog} {s} (fz-b prog fs s r m cc ft) (just-inj (w-zf s r false true w-eq)) (find-label-corr prog m 0 (proj₁ (lbl refl)) (proj₂ (lbl refl))))
+    a-eq (proj₂ (lbl refl))
+block-step-c-branch-reg me prog fs s (cd-zf r) false m false cc h ft a-eq w-eq _ lbl =
+  brr-not prog fs s (cd-zf r) false m refl cc h ft (step-beq-not {compile-trace prog} {s} (fz-b prog fs s r m cc ft) (just-inj (w-zf s r false false w-eq))) a-eq
+block-step-c-branch-reg me prog fs s (cd-zf r) true m true cc h ft a-eq w-eq _ lbl =
+  brr-taken prog fs s (cd-zf r) true m (proj₁ (lbl refl)) refl cc h
+    (step-bne-taken {compile-trace prog} {s} (fz-n prog fs s r m cc ft) (not-flip (just-inj (w-zf s r true true w-eq))) (find-label-corr prog m 0 (proj₁ (lbl refl)) (proj₂ (lbl refl))))
+    a-eq (proj₂ (lbl refl))
+block-step-c-branch-reg me prog fs s (cd-zf r) true m false cc h ft a-eq w-eq _ lbl =
+  brr-not prog fs s (cd-zf r) true m refl cc h ft (step-bne-not {compile-trace prog} {s} (fz-n prog fs s r m cc ft) (not-flip (just-inj (w-zf s r true false w-eq)))) a-eq
 block-step-c-branch-reg me prog fs s (cd-cmp o r (ro-reg r′)) z m t cc h ft a-eq w-eq cw lbl =
   brc prog fs s o r r′ z m t cc h ft
     (br-step (compile-trace prog) s o z (reg-for r) (reg-for r′) (once m) _ t
