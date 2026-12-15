@@ -37,7 +37,7 @@ open Sem using (Lᶜ; Lg; cataC; travC)
 open import Once.LinCore.Events.Bisimilarity fmt ans
   using (_≈_; ≈-refl; ≈-trans; ≈-sym; >>=-cong; iter-cong; _≈[_]_; ret≈R; >>=-congR; fmap-congR; ≈→≈R)
 open import Once.LinCore.Core.GradeMeaning fmt ans using (same; blk-coh)
-open import Once.LinCore.CoreOpt.Rewrite fmt using (m1; blk?; wordsOnly; KEnv; kid; kω; kωᶜ; k⊗; sub; go; subBev; subFst; subSnd; onlyId)
+open import Once.LinCore.CoreOpt.Rewrite fmt using (m1; blk?; wordsOnly; KEnv; kid; kω; kωᶜ; k⊗; kno; sub; go; subBev; subFst; subSnd; onlyId)
 open import Once.LinCore.CoreOpt.Lifted fmt using (Known; known?; wordsKnown; known⊗; knownAfter)
 open import Once.LinCore.CoreOpt.MaybeLaws fmt using (OkM; okTriv; m1-ok; m2-ok; bind-ok)
 
@@ -54,6 +54,8 @@ module _ {Γ : Cx} (ρ : Env Γ) where
   KT (kω {g = g} b) f z            = ∀ a → up g (f a) ≈ Lᶜ ρ b z a
   KT (kωᶜ {g = g} b₀) f z          = ∀ a → up g (f a) ≈ Lᶜ ρ b₀ tt (z , a)
   KT (k⊗ k₁ k₂) y z                = KT k₁ (proj₁ y) (proj₁ z) × KT k₂ (proj₂ y) (proj₂ z)
+  -- (plan 0.159 M-Acc) an environment dropped: nothing of it is read
+  KT kno y z                       = ⊤
 
   ----------------------------------------------------------------------
   -- the fold respects bisimilar algebras (plain, one `ρ`)
@@ -86,11 +88,13 @@ module _ {Γ : Cx} (ρ : Env Γ) where
     onlyId-s (kω b)     t = tt
     onlyId-s (kωᶜ b₀)   t = tt
     onlyId-s (k⊗ k₁ k₂) t = tt
+    onlyId-s kno        t = tt
 
     subBev-s : ∀ {g A B X} (k : KEnv {Γ} (Fn many g A B) X) → OkM (SubQ k bev) (subBev k)
     subBev-s kid      = λ { refl a → ≈-refl }
     subBev-s (kω b)   = λ kt a → kt a
     subBev-s (kωᶜ b₀) = λ kt a → ≈-trans (kt a) (same refl)
+    subBev-s kno      = tt
 
     ldist-s : ∀ {Y X X′ A′ B′} {k : KEnv {Γ} Y X} → SubQ k (ldist {X = X′} {A = A′} {B = B′}) ldist
     ldist-s kt (x , inj₁ a) = ≈-refl
@@ -173,10 +177,12 @@ module _ {Γ : Cx} (ρ : Env Γ) where
 
     subFst-s : ∀ {E₁ E₂ A B X} (k : KEnv {Γ} (E₁ ⊗t E₂) X) (f : Tm Γ E₁ A B) → OkM (SubQ k (bfst f)) (subFst k f)
     subFst-s kid f        = λ { refl a → ≈-refl }
+    subFst-s kno f        = tt
     subFst-s (k⊗ k₁ k₂) f = m1-ok {Q = SubQ (k⊗ k₁ k₂) (bfst f)} (go f k₁) (go-sound f k₁) (λ f′ q kt a → q (proj₁ kt) a)
 
     subSnd-s : ∀ {E₁ E₂ A B X} (k : KEnv {Γ} (E₁ ⊗t E₂) X) (f : Tm Γ E₂ A B) → OkM (SubQ k (bsnd f)) (subSnd k f)
     subSnd-s kid f        = λ { refl a → ≈-refl }
+    subSnd-s kno f        = tt
     subSnd-s (k⊗ k₁ k₂) f = m1-ok {Q = SubQ (k⊗ k₁ k₂) (bsnd f)} (go f k₂) (go-sound f k₂) (λ f′ q kt a → q (proj₂ kt) a)
 
   -- ★ `sub` is `go`
