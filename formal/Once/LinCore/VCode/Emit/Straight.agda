@@ -133,7 +133,7 @@ runS-++ (i ∷ t₁) t₂ fs = go (LocState.halted (floc fs)) refl
 -- ★ the straight forms the emission's straight-line code uses
 ------------------------------------------------------------------------
 
-open import Once.CCC.Machine.SMCore using (instr-load; instr-store; instr-alloc-heap; instr-free-heap; instr-free-chain; instr-sigop; Src; AbstractReg; Place)
+open import Once.CCC.Machine.SMCore using (instr-load; instr-store; instr-alloc-heap; instr-free-heap; instr-free-chain; instr-sigop; instr-reg-op; out-z; Src; AbstractReg; Place)
 open import Once.SigOp.Info using (SigOpInfo)
 open import Once.Spec.Type using (Type)
 
@@ -154,3 +154,7 @@ st-free-chain n = record { s-exec = λ _ _ → refl ; s-ctrl = refl }
 
 st-sigop : ∀ {A B : Type} (si : SigOpInfo A B) → Straight (instr-sigop si)
 st-sigop si = record { s-exec = λ _ _ → refl ; s-ctrl = refl }
+
+-- (plan 0.159) `out-z` steps straight, its domain in its gate
+st-out-z : Straight (instr-reg-op out-z)
+st-out-z = record { s-exec = λ _ _ → refl ; s-ctrl = refl }

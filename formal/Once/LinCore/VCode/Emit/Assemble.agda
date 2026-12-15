@@ -48,7 +48,7 @@ module Once.LinCore.VCode.Emit.Assemble (fmt : TargetNum) {FS : FrameSemantics} 
 
 import Once.LinCore.VCode.Compile.Emit
 import Once.LinCore.VCode.Emit.Jump
-open import Once.LinCore.VCode.Syntax fmt using (VFun; VIns; vmov; vld; vaddr; valloc; vfree; vfreec; vlit; vtag; vcode; vnz)
+open import Once.LinCore.VCode.Syntax fmt using (VFun; VIns; vmov; vld; vaddr; valloc; vfree; vfreec; vlit; vtag; vcode; vnz; vz)
 open import Once.LinCore.VCode.Emit.Straight {FS} using (runS)
 open import Once.LinCore.VCode.Emit.Joint fmt {FS} using (Keeps; runS-keeps)
 open import Once.LinCore.VCode.Emit.Frames {FS} using (OkRun; OkBRun; Free; FreeB; runS-other; runS-slot; runS-saved; runS-fret)
@@ -85,13 +85,14 @@ module Forms (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : Reg
     s-tag   : ∀ d t → SynI (vtag d t)
     s-code  : ∀ d ℓ → SynI (vcode d ℓ)
     s-nz    : ∀ d s → SynI (vnz d s)
+    s-z     : ∀ d s → SynI (vz d s)
 
   module _ {Q : AbstractInstr → Set}
            (q-ld    : ∀ src r → Q (instr-load src r))
            (q-sl    : ∀ r c → Q (instr-store r (p-slot (slot k B c))))
            (q-alloc : ∀ r j → Q (instr-alloc-heap r j))
            (q-free  : ∀ j → Q (instr-free-heap j))
-           (q-nz    : Q (instr-reg-op out-nz))
+           (q-op    : ∀ o → Q (instr-reg-op o))
            (q-lit   : ∀ {b} (v : Lit b) → Q (ldConst v)) where
 
     get-Q : ∀ r n → Q (get r n)
@@ -158,7 +159,8 @@ module Forms (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : Reg
     synQ (s-lit d v)     = q-lit v ∷ put-Q d
     synQ (s-tag d t)     = into-Q d _
     synQ (s-code d ℓ)    = into-Q d _
-    synQ (s-nz d s)      = get-Q Output s ∷ q-nz ∷ put-Q d
+    synQ (s-nz d s)      = get-Q Output s ∷ q-op out-nz ∷ put-Q d
+    synQ (s-z d s)       = get-Q Output s ∷ q-op out-z ∷ put-Q d
 
   private
     ne-B : ∀ c → ¬ slot k B c ≡ B
@@ -166,10 +168,10 @@ module Forms (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : Reg
 
   -- ★ their code keeps the other frames and the slot `B`, whatever the state (a constant's load assumed a load)
   syn-free : (∀ {b} (v : Lit b) → Free (ldConst v)) → ∀ {i} → SynI i → All Free (insC i)
-  syn-free ql = synQ (λ _ _ _ _ → tt) (λ _ _ _ _ → tt) (λ _ _ _ _ → tt) (λ _ _ _ → tt) (λ _ _ → tt) ql
+  syn-free ql = synQ (λ _ _ _ _ → tt) (λ _ _ _ _ → tt) (λ _ _ _ _ → tt) (λ _ _ _ → tt) (λ _ _ _ → tt) ql
 
   syn-freeB : (∀ {b} (v : Lit b) → FreeB B (ldConst v)) → ∀ {i} → SynI i → All (FreeB B) (insC i)
-  syn-freeB ql = synQ (λ _ _ _ _ → tt) (λ _ c _ _ → ne-B c) (λ _ _ _ _ → tt) (λ _ _ _ → tt) (λ _ _ → tt) ql
+  syn-freeB ql = synQ (λ _ _ _ _ → tt) (λ _ c _ _ → ne-B c) (λ _ _ _ _ → tt) (λ _ _ _ → tt) (λ _ _ _ → tt) ql
 
 ----------------------------------------------------------------------
 -- ★★ (D577) THE RELATION: the running function's `Run` and the frames below it
@@ -268,6 +270,7 @@ module Assemble (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ �
   syn-stays (CF.s-tag d t)    = tt
   syn-stays (CF.s-code d ℓ)   = tt
   syn-stays (CF.s-nz d s)     = tt
+  syn-stays (CF.s-z d s)      = tt
 
   private
     here : ∀ n ns → memN n (n ∷ ns) ≡ true
@@ -330,12 +333,13 @@ module Assemble (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ �
       go (CF.s-tag d t′) _ q Rn   = fe refl (CJ.vm-runs P Rn) , se refl (CJ.vm-runs P Rn) , CJ.joint-vtag P d t′ c frm bl e m st fs Rn q
       go (CF.s-code d ℓ) _ q Rn   = fe refl (CJ.vm-runs P Rn) , se refl (CJ.vm-runs P Rn) , CJ.joint-vcode P d ℓ c frm bl e m st fs Rn
       go (CF.s-nz d s) n q Rn     = ⊥-elim (n d s refl)
+      go (CF.s-z d s) _ q Rn      = fe refl (CJ.vm-runs P Rn) , se refl (CJ.vm-runs P Rn) , CJ.joint-vz P d s c frm bl e m st fs (proj₂ (def-use P (vz d s) Rn s (here s []))) Rn
       G = go sy nnz sq (Live.run L)
       J = proj₂ (proj₂ G)
       t = CE.insC P i
       K : All Keeps t
       K = CF.synQ P kp-load (λ r c′ → kp-store r _) (λ r j → keeps-of (instr-alloc-heap r j) (λ _ _ → refl) (λ _ _ → refl))
-                  (λ j → keeps-of (instr-free-heap j) (λ _ _ → refl) (λ _ _ → refl)) (keeps-of (instr-reg-op out-nz) (λ _ _ → refl) (λ _ _ → refl)) (lit-keeps lc) sy
+                  (λ j → keeps-of (instr-free-heap j) (λ _ _ → refl) (λ _ _ → refl)) (λ o → keeps-of (instr-reg-op o) (λ _ _ → refl) (λ _ _ → refl)) (lit-keeps lc) sy
       frames′ : Frames (FunP.B P) (keepsA P) (VState.stack (stepS VP (vstate frm bl (i ⨾ c) e m st))) (runS t fs)
       frames′ = subst (λ st₀ → Frames (FunP.B P) (keepsA P) st₀ (runS t fs)) (sym (proj₁ (proj₂ G)))
                   (frames-run t K (free-run t (CF.syn-free P (lit-free lc) sy) fs) (freeB-run (FunP.B P) t (CF.syn-freeB P (lit-freeB lc (FunP.B P)) sy) fs) (Live.frames L))
@@ -420,7 +424,7 @@ module Assemble (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ �
       SB = CF.syn-freeB P (lit-freeB lc (FunP.B P)) sy
       SK : All Keeps (CE.insC P (vnz d s))
       SK = CF.synQ P kp-load (λ r c′ → kp-store r _) (λ r j → keeps-of (instr-alloc-heap r j) (λ _ _ → refl) (λ _ _ → refl))
-                   (λ j → keeps-of (instr-free-heap j) (λ _ _ → refl) (λ _ _ → refl)) (keeps-of (instr-reg-op out-nz) (λ _ _ → refl) (λ _ _ → refl)) (lit-keeps lc) sy
+                   (λ j → keeps-of (instr-free-heap j) (λ _ _ → refl) (λ _ _ → refl)) (λ o → keeps-of (instr-reg-op o) (λ _ _ → refl) (λ _ _ → refl)) (lit-keeps lc) sy
       g = CE.get P Output s ∷ []
       F₁ = frames-run g (Data.List.Relation.Unary.All.head SK ∷ []) (free-run g (Data.List.Relation.Unary.All.head SF ∷ []) fs)
                       (freeB-run (FunP.B P) g (Data.List.Relation.Unary.All.head SB ∷ []) fs) (Live.frames L)
@@ -563,7 +567,7 @@ module AssembleSt (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ
                         (CJ.fits P fs (CJ.Run.slots {P} Rn) p) (CJ.fits P fs (CJ.Run.slots {P} Rn) s) rp rs
       K : All Keeps t
       K = CF.base-r P kp-load (λ r c′ → kp-store r _) (λ r j′ → keeps-of (instr-alloc-heap r j′) (λ _ _ → refl) (λ _ _ → refl))
-                   (λ j′ → keeps-of (instr-free-heap j′) (λ _ _ → refl) (λ _ _ → refl)) (keeps-of (instr-reg-op out-nz) (λ _ _ → refl) (λ _ _ → refl))
+                   (λ j′ → keeps-of (instr-free-heap j′) (λ _ _ → refl) (λ _ _ → refl)) (λ o → keeps-of (instr-reg-op o) (λ _ _ → refl) (λ _ _ → refl))
                    (lit-keeps lc) p _ (λ r → ks r (CE.inReg P s))
         where
           ks : ∀ r b → All Keeps (if b then instr-store (CE.gp P s) (p-at r j) ∷ [] else load-from-slot (CE.sl P s) ∷ instr-store Output (p-at r j) ∷ [])

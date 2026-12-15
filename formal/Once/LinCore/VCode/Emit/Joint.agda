@@ -1215,6 +1215,51 @@ module Joint (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → 
         ; g-hns  = λ nsE H → subst (λ r → HeapNS (Mem.loc (proj₂ r))) (sym st-eq) (nz-hns x m H) }
 
   ----------------------------------------------------------------------
+  -- ★★ (plan 0.159, the bool prototype's `vz`) `vz d s` — the load, `out-z`, then `put d`: straight, the
+  -- domain in `out-z`'s gate (`VCode.Emit.Z`)
+  ----------------------------------------------------------------------
+
+  open import Once.LinCore.VCode.Emit.Z fmt {FS} using (module ZStep)
+  open ZStep ldConst k ro B owner fb col us using (vz-step; vzF; z-ns; z-hns)
+  open Step {FS} {ℕ} Data.Nat._≟_ ldConst using (zRun)
+  open import Once.LinCore.VCode.Emit.Straight {FS} using (st-out-z)
+
+  -- the load into `Output`, by where `s` lives
+  getO : ∀ {Q : AbstractInstr → Set} s b → Q (instr-load (s-reg (Gp (col s))) Output) → Q (instr-load (s-word (p-slot (slot k B (col s)))) Output)
+       → Q (if b then instr-load (s-reg (Gp (col s))) Output else instr-load (s-word (p-slot (slot k B (col s)))) Output)
+  getO s true  q₁ q₂ = q₁
+  getO s false q₁ q₂ = q₂
+
+  vz-all : ∀ {Q : AbstractInstr → Set} d s → (∀ src r → Q (instr-load src r)) → (∀ r p → Q (instr-store r p)) → Q (instr-reg-op out-z)
+         → All Q (insC (vz d s))
+  vz-all {Q} d s ql qs qz =
+    getO {Q} s (col s <ᵇ k) (ql _ _) (ql _ _) ∷ qz ∷ put-all {Q} d (ql (s-reg Output) (Gp (col d))) (qs Output (p-slot (slot k B (col d))))
+
+  vzEq : ∀ d s (e : Env) m {x} → e s ≡ just x → stepI (vz d s) e m ≡ (set e d (outOf (zRun x m)) , zRun x m)
+  vzEq d s e m es = cong (Data.Maybe.maybe′ (λ y → set e d (outOf (zRun y m)) , zRun y m) (e , faultM m)) es
+
+  vzFacts : ∀ d s c (e : Env) m fs {x frm bl st} → e s ≡ just x → Run (vstate frm bl (vz d s ⨾ c) e m st) fs
+          → DefFacts (vz d s) d (λ _ → ⊤) e m fs (runS (insC (vz d s)) fs)
+  vzFacts d s c e m fs {x} es Rn = record
+    { g-def  = refl
+    ; g-step = λ {Lin} {out} nsE us nm live sep →
+                 vz-step d s e m fs {Lin} {out} {x} es (us s (self-mem s)) (Run.rel Rn) (Run.runs Rn)
+                   (fits fs (Run.slots Rn) d) (fits fs (Run.slots Rn) s) nm live (λ n mn ne → sep n mn ne tt)
+    ; g-env  = λ n ne → trans (cong (λ r → proj₁ r n) (vzEq d s e m es)) (set-other e d (outOf (zRun x m)) n ne)
+    ; g-dn   = outOf (zRun x m) , trans (cong (λ r → proj₁ r d) (vzEq d s e m es)) (set-same e d (outOf (zRun x m)))
+    ; g-ns   = λ nsE H hv → z-ns x m (subst (λ r → LocState.halted (Mem.loc (proj₂ r)) ≡ false) (vzEq d s e m es) hv)
+    ; g-hns  = λ nsE H → subst (λ r → HeapNS (Mem.loc (proj₂ r))) (sym (vzEq d s e m es)) (z-hns x m H) }
+
+  joint-vz : ∀ d s c frm bl e m st fs {x} → e s ≡ just x → Run (vstate frm bl (vz d s ⨾ c) e m st) fs
+           → Σ ℕ λ M → Σ (FlatSteps image M fs (runS (insC (vz d s)) fs)) λ ch
+             → chain-ctrls ch ≡ 0 × Ends (stepS VP (vstate frm bl (vz d s ⨾ c) e m st)) (runS (insC (vz d s)) fs)
+  joint-vz d s c frm bl e m st fs {x} es Rn =
+    step-core (vz d s) d c frm bl e m st fs (runS (insC (vz d s)) fs) Rn refl
+      (λ a → straight-flat (insC (vz d s)) fs (λ _ → a) (vz-all {Straight} d s st-load st-store st-out-z)
+                           (vz-all {Keeps} d s kp-load kp-store (keeps-of (instr-reg-op out-z) (λ _ _ → refl) (λ _ _ → refl))))
+      (vzFacts d s c e m fs es Rn) (def-ds (vz d s) c d refl refl (Run.apartC Rn)) (step-eq refl (vm-runs Rn))
+
+  ----------------------------------------------------------------------
   -- ★★ D559: `vmov d s` — a copy; the source alone may share `d`'s colour
   ----------------------------------------------------------------------
 

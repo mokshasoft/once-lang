@@ -314,10 +314,10 @@ module CodeQ (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : Reg
     iteQ false p q = q
 
     synQ : ∀ {i} → F.SynI i → All Q (insC i)
-    synQ = F.synQ {Q} q-ld (λ _ _ → q-st _ _) q-alloc q-free (q-op _) q-lit
+    synQ = F.synQ {Q} q-ld (λ _ _ → q-st _ _) q-alloc q-free q-op q-lit
 
     getQ : ∀ r n → Q (get r n)
-    getQ = F.get-Q {Q} q-ld (λ _ _ → q-st _ _) q-alloc q-free (q-op _) q-lit
+    getQ = F.get-Q {Q} q-ld (λ _ _ → q-st _ _) q-alloc q-free q-op q-lit
 
     vopBufQ : ∀ s as rs → All Q (vopBuf s as rs)
     vopBufQ s as rs =
@@ -377,8 +377,8 @@ module CodeQ (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : Reg
     insQ (vtag d t)         = synQ (F.s-tag d t)
     insQ (vcode d ℓ)        = synQ (F.s-code d ℓ)
     insQ (vnz d s)          = synQ (F.s-nz d s)
-    insQ (vz d s)           = getQ Output s ∷ q-op _ ∷ F.put-Q {Q} q-ld (λ _ _ → q-st _ _) q-alloc q-free (q-op _) q-lit d
-    insQ (vst p j s)        = ++⁺ (F.base-Q {Q} q-ld (λ _ _ → q-st _ _) q-alloc q-free (q-op _) q-lit p)
+    insQ (vz d s)           = synQ (F.s-z d s)
+    insQ (vst p j s)        = ++⁺ (F.base-Q {Q} q-ld (λ _ _ → q-st _ _) q-alloc q-free q-op q-lit p)
                                   (iteQ (inReg s) (q-st _ _ ∷ []) (q-ld _ _ ∷ q-st _ _ ∷ []))
     insQ (vfreec f l j)     = getQ Output f ∷ getQ Input1 l ∷ q-chain j ∷ []
     insQ (vop s as rs)      = iteQ (regSig s) (vopRegQ s as rs _ (opRegsQ noMem spillRegs as)) (vopBufQ s as rs)
@@ -469,7 +469,7 @@ module Body (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : RegO
 
   paramsNE : ∀ j ns → All NE (paramsIn j ns)
   paramsNE j []       = []
-  paramsNE j (n ∷ ns) = ++⁺ (F.into-Q {NE} (λ _ _ → refl) (λ _ _ → refl) (λ _ _ → refl) (λ _ → refl) refl ldNE n _) (paramsNE (suc j) ns)
+  paramsNE j (n ∷ ns) = ++⁺ (F.into-Q {NE} (λ _ _ → refl) (λ _ _ → refl) (λ _ _ → refl) (λ _ → refl) (λ _ → refl) ldNE n _) (paramsNE (suc j) ns)
 
   -- (D778) the entry's parameters in
   entryNE : ∀ prs → All NE (if inRegsN (Data.List.length prs) then regsToNames prs else paramsIn 0 prs)
@@ -753,7 +753,7 @@ module BlockLabels (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro
   paramsNL L j []       = []
   paramsNL L j (n ∷ ns) =
     ++⁺ (Labels.F.into-Q ldConst k ro ldNL owner B fb col us L {NL L} (λ _ _ → nl (λ m ())) (λ _ _ → nl (λ m ())) (λ _ _ → nl (λ m ()))
-           (λ _ → nl (λ m ())) (nl (λ m ())) (λ v → nl (λ m q → absurd (trans (sym (ldNL v)) q))) n _)
+           (λ _ → nl (λ m ())) (λ _ → nl (λ m ())) (λ v → nl (λ m q → absurd (trans (sym (ldNL v)) q))) n _)
         (paramsNL L (suc j) ns)
     where
       absurd : ∀ {m} → nothing ≡ just m → (m ≡ᵇᴵ L) ≡ false
