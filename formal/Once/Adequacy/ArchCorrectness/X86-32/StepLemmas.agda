@@ -324,10 +324,10 @@ step-cmp-ri : ∀ {prog s r n}
                                                  (readReg (regs s) r <ᵇ W.norm n) (readReg (regs s) r W.<ˢ W.norm n) })
 step-cmp-ri ft rewrite ft = refl
 
--- cmp of two operand reads (x86-64's `exec-cmp`, the same `rewrite` as `step-cmp-mi`)
+-- cmp of two operand reads, at any operands: `Semantics.cmp-on` on the reads (x86-64's `exec-cmp`)
 exec-cmp : ∀ {prog s a b x y} → readOperand s a ≡ just x → readOperand s b ≡ just y
          → execInstr prog s (cmp a b) ≡ just (record s { pc = pc s + 1 ; flags = mkflags (x ≡ᵇ y) (x <ᵇ y) (x W.<ˢ y) })
-exec-cmp ra rb rewrite ra | rb = refl
+exec-cmp {prog} {s} ra rb = cong₂ (cmp-on s) ra rb
 
 -- cmp [mem], imm (reads memory — needs the read value). This is the tag branch.
 step-cmp-mi : ∀ {prog s m n v}

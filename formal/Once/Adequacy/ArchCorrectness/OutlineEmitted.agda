@@ -65,7 +65,7 @@ private
   called : ∀ i → Called i
   called i = go (heapOpView i)
     where go : ∀ {j} → HeapOpView j → Called j
-          go (ho-alloc k) = c-alloc k
+          go (ho-alloc ar k) = c-alloc k
           go (ho-free k)  = c-free k
           go (ho-chain k) = c-same refl
           go (ho-none h)  = c-same (site-none h)
@@ -168,7 +168,7 @@ module _ (ks : List ℕ) (b rsv : ℕ) (T : AbstractTrace) where
             go (w-own q i′ _ ft ei) = site (called i′) ft ei
               where
                 site : Called i′ → fetch T q ≡ just i′ → instr-ctrl (c-call-fn f) ≡ site-call i′ → Σ ℕ (λ j → find-fn P′ f ≡ just j)
-                site (c-alloc k′) ft′ refl = _ , find-alloc k′ (sz q k′ (inj₁ ft′))
+                site (c-alloc k′) ft′ refl = _ , find-alloc k′ (sz q k′ (inj₁ (_ , ft′)))
                 site (c-free k′)  ft′ refl = _ , find-free k′ (sz q k′ (inj₂ ft′))
                 site (c-same s)   ft′ ei′ =
                   let e₀ = trans (sym s) (sym ei′)

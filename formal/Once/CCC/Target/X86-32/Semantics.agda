@@ -282,6 +282,13 @@ imul-on s r (just v) =
 sign-on : State → State
 sign-on s = record s { regs = writeReg (regs s) edx (if readReg (regs s) eax W.<ˢ 0 then W.negOne else 0) ; pc = pc s + 1 }
 
+-- `cmp a, b` on its two operands' words: the flags of `a − b` (ZF equal, CF unsigned less, SF signed
+-- less), nothing when either read fails. Named, as `idiv-on`, so a step lemma is `cong₂` on the reads.
+cmp-on : State → Maybe Word → Maybe Word → Maybe State
+cmp-on s nothing   _         = nothing
+cmp-on s (just v1) nothing   = nothing
+cmp-on s (just v1) (just v2) = just (record s { pc = pc s + 1 ; flags = mkflags (v1 ≡ᵇ v2) (v1 <ᵇ v2) (v1 W.<ˢ v2) })
+
 idiv-on : State → Maybe Word → Maybe State
 idiv-on s nothing  = nothing
 idiv-on s (just v) =
@@ -299,7 +306,7 @@ ccHolds cc-g  f = not (sf f ∨ zf f)
 ccHolds cc-le f = sf f ∨ zf f
 
 -- (plan 0.165 step 1) `set<cc> r8` (Intel SDM, SETcc r/m8): the register's low byte := 1 if the condition
--- holds of the flags, else 0; its upper bytes kept. `movzbl r8, d` (MOVZX r32, r/m8): d := the low byte of r.
+-- holds of the flags, else 0; its upper bytes kept. `movzb d r`, printed `movzbl r8, d` (MOVZX r32, r/m8): d := the low byte of r (destination first, as `Emit.showInstr`).
 -- In 32-bit mode only eax, ebx, ecx, edx have a low byte (al, bl, cl, dl): on the others the instruction
 -- does not exist, and the model faults.
 lowByte : Word → Word
@@ -391,18 +398,11 @@ execInstr prog s (imul r src) = imul-on s r (readOperand s src)
 execInstr prog s (setcc c r) =
   if hasLow r then just (record (writeOperand s (reg r) (setLow (readReg (regs s) r) (ccHolds c (flags s)))) { pc = pc s + 1 })
   else nothing
-execInstr prog s (movzb r d) =
+execInstr prog s (movzb d r) =
   if hasLow r then just (record (writeOperand s (reg d) (lowByte (readReg (regs s) r))) { pc = pc s + 1 })
   else nothing
 
-execInstr prog s (cmp op1 op2) =
-  case readOperand s op1 of λ where
-    nothing   → nothing
-    (just v1) → case readOperand s op2 of λ where
-      nothing   → nothing
-      (just v2) →
-        just (record s { pc    = pc s + 1
-                       ; flags = mkflags (v1 ≡ᵇ v2) (v1 <ᵇ v2) (v1 W.<ˢ v2) })
+execInstr prog s (cmp op1 op2) = cmp-on s (readOperand s op1) (readOperand s op2)
 
 execInstr prog s (test op1 op2) =
   case readOperand s op1 of λ where

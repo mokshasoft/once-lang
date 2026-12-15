@@ -242,10 +242,10 @@ step-cmp-ri : ∀ {prog s r n}
                                ; pc = pc s + 1 })
 step-cmp-ri ft rewrite ft = refl
 
--- cmp of two operand reads (step-cmp-mi's `rewrite`, at any operands)
+-- cmp of two operand reads, at any operands: `Semantics.cmp-on` on the reads
 exec-cmp : ∀ {prog s a b x y} → readOperand s a ≡ just x → readOperand s b ≡ just y
          → execInstr prog s (cmp a b) ≡ just (record s { pc = pc s + 1 ; flags = mkflags (x ≡ᵇ y) (x <ᵇ y) (x W.<ˢ y) })
-exec-cmp ra rb rewrite ra | rb = refl
+exec-cmp {prog} {s} ra rb = cong₂ (cmp-on s) ra rb
 
 -- cmp [mem], imm (reads memory — needs the read value).
 -- D488 (a3): cmp reg, mem — the cells' check against the limit's word
