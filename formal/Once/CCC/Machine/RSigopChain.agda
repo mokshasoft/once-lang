@@ -110,8 +110,8 @@ rsig-chain : ∀ {FS : FrameSemantics} {A B} (si : SigOpInfo A B) lim {c} (ws : 
   → (∀ i {v} → wordAt ws i ≡ just (SV-Lit fits-int v) → lv i ≡ v)
   → rSigopVal si (effect si) (fits-in-reg? B) (just (a , rest)) ≡ SV-Lit fits-int (chainW (TargetNum.int-bits (fs-numerics FS)) lv c)
 rsig-chain {FS} (mk-info' n (blockV {sh} {NInt} e refl refl) bA cB) lim ws {a} lv ch dec L =
-  cong (SV-Lit fits-int) (sym (chain-sound (fs-numerics FS) lim e lv a
-         (λ p → L (flat-off p) (Decoded.leaf (decode-shape sh bA ws dec) p)) ch))
+  cong (SV-Lit fits-int) (sym (chain-sound (fs-numerics FS) lim (λ _ → nothing) e lv a
+         (λ p → L (flat-off p) (Decoded.leaf (decode-shape sh bA ws dec) p)) (λ i n ()) ch))
 rsig-chain (mk-info' n (blockV {n = NFloat} e eA eB) bA cB) lim ws lv () dec L
 rsig-chain (mk-info' n (emitsV _) bA cB) lim ws lv () dec L
 rsig-chain (mk-info' n (haltsV _) bA cB) lim ws lv () dec L
@@ -137,7 +137,7 @@ rsig-leaves : ∀ {FS : FrameSemantics} {A B} (si : SigOpInfo A B) lim {c} (ws :
   → decodeWs (SigOpInfo.baseA si) ws ≡ just (a , rest)
   → ChainOK (LitAt ws) c
 rsig-leaves (mk-info' n (blockV {sh} {NInt} e refl refl) bA cB) lim ws {a} ch dec =
-  chainOf-ok (LitAt ws) lim e (λ p → lit (Decoded.leaf (decode-shape sh bA ws dec) p)) ch
+  chainOf-ok (LitAt ws) lim (λ _ → nothing) e (λ p → lit (Decoded.leaf (decode-shape sh bA ws dec) p)) ch
   where
     lit : ∀ {i v} → wordAt ws i ≡ just (SV-Lit fits-int v) → LitAt ws i
     lit {i} D = trans D (cong (λ m → just (SV-Lit fits-int (litOf m))) (sym D))
