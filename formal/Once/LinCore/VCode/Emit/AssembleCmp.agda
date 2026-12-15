@@ -19,7 +19,7 @@ open import Data.Maybe using (Maybe; just; nothing)
 open import Data.Product.Base using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.Unit.Base using (tt)
 import Data.Nat
-open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; trans; subst)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; trans; subst; cong)
 open import Once.Spec.Numerics using (TargetNum)
 open import Once.CCC.FrameSemantics using (FrameSemantics)
 open import Once.CCC.Machine.SMCore
@@ -87,6 +87,18 @@ module AssembleCmpJ (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun �
     sfK false = jump-SF C.σ₂ l₁ a₁
     sf : SF C.σ₂ (stepS VP C.σ₂)
     sf = subst (SF C.σ₂) (sym C.s₃) (sfK (not C.cw))
+
+    -- the steps over the literal state (crossed once, by refl at the VState level: D700)
+    σL = vstate frm bl (vop s as (a ∷ []) ⨾ vnz t a′ ⨾ brt t′ l₀ a₀ l₁ a₁) e m st
+    σqL : C.σ ≡ σL
+    σqL = refl
+    s₁L : stepS VP σL ≡ C.σ₁
+    s₁L = subst (λ σ′ → stepS VP σ′ ≡ C.σ₁) σqL C.s₁
+    s₁₂ : stepS VP (stepS VP σL) ≡ C.σ₂
+    s₁₂ = trans (cong (stepS VP) s₁L) C.s₂
+    -- the jump keeps the memory
+    jumpM : (A₀ : CBK.Arm P bl C.e₂ l₀ a₀) (A₁ : CBK.Arm P bl C.e₂ l₁ a₁) → VState.vmem (stepS VP C.σ₂) ≡ C.m₂
+    jumpM A₀ A₁ = cong VState.vmem (C.Arms.vJ A₀ A₁ (not C.cw) refl)
 
     FrQ : FlatState → Set
     FrQ = Frames (FunP.B P) (keepsA P) st
