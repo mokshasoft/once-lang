@@ -35,6 +35,7 @@ open import Once.IR.Semantics.Trace using (module Interp)
 open import Once.CCC.FrameSemantics using (fs-numerics; module FrameSemantics)
 open import Once.CCC.Codegen.RoomChecks using (module Rooms)
 open import Once.CCC.Machine.SMCore
+import Once.Adequacy.ArchCorrectness.FlatCore.CmpFitKeep
   using (AbstractTrace; AbstractInstr; instr-ctrl; c-ret; c-start; start-stack-words; instr-call-closure; instr-sigop; instr-alloc-heap; instr-free-heap; SV-Ptr; SV-Code; module LocState; module AllocState)
 open import Data.Bool.Base using (true)
 open import Once.CCC.Machine.Flat using (module FlatMachine)
@@ -125,6 +126,8 @@ module NewImageX (tbl : List IRFun) (ir : Once.IR.IR Once.IRTy.Unit Once.IRTy.Un
     -- (in the image's own names: the file's shape is the room-checked expansion's)
     file-wfˣ : Backend.AsmWF B (Backend.file B P″ (file-table (Backend.payload B) bs) (image-externs image))
     file-wfˣ = wf-room _ _ _ bs (image-externs image) (SW.Xp.image-wfˣ PL.C)
+                 (Once.Adequacy.ArchCorrectness.FlatCore.CmpFitKeep.room-fit {FS} (FrameSemantics.fs-rooms FS) imageˣ
+                    (CD.exp-all (Once.Adequacy.ArchCorrectness.FlatCore.CmpFitKeep.gen-fit {FS}) (λ i f _ → f) 0 image LI.core-fit (Emitted.em-alloc emitted)))
     file-wf-imgˣ : Backend.AsmWF B (Once.LinCore.Compile.ImageAndFile.fileOfImage (fs-numerics FS) (FrameSemantics.fs-rooms FS) B a true image bs (image-externs image))
     file-wf-imgˣ = file-wfˣ
 

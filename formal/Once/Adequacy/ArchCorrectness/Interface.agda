@@ -123,9 +123,11 @@ record ArchSim (o : CanonicalName) (B : Backend) : Set₁ where
 
     -- ★ the backend's file of a room-checked image (D488: it starts with its start, whose code
     -- makes the file's entry) is what the assembler demands when the image's symbols are
-    -- (`ImageWF`: defined once, resolved, valid)
+    -- (`ImageWF`: defined once, resolved, valid), and its compares' operands are ones the target reads
+    -- (decision c, `SMCore.CmpFit`: riscv64 lowers any other to the trap, which names no label)
     file-wf : ∀ b rsv (t″ : AbstractTrace) (bs : List ArithBlock) (ex : List String)
             → ImageWF (instr-ctrl (c-start b rsv) ∷ t″) bs ex
+            → Data.List.Relation.Unary.All.All (CmpFit (FrameSemantics.fs-memop FS)) (instr-ctrl (c-start b rsv) ∷ t″)
             → Backend.AsmWF B (Backend.file B (instr-ctrl (c-start b rsv) ∷ t″) (file-table (Backend.payload B) bs) ex)
     -- …and so is a library's (empty) file (D467)
     empty-wf : Backend.AsmWF B (Backend.empty B)

@@ -89,7 +89,7 @@ x86-32-sim = record
   ; run-file = λ F → Machine.trace (run-of (block-env (RFi.Image.blocks F)) (RFi.Image.code F)) ([] , ArchSemantics.initialState arch-semantics F)
   ; file-runs = λ t bs ex → cong (λ cd → Machine.trace (run-of (block-env (file-table (Backend.payload Once.Target.X86-32.Backend.backend) bs)) cd) ([] , X.initState))
                                  (cong proj₂ (compile-trace-cnt-agrees entry-owner 0 t))
-  ; file-wf = Once.Adequacy.CoreFileWF.X86-32.core-wf
+  ; file-wf = λ b rsv t bs ex w _ → Once.Adequacy.CoreFileWF.X86-32.core-wf b rsv t bs ex w
   ; empty-wf = Once.Adequacy.CoreFileWF.X86-32.empty-wf
   ; entry-like = entry-like 0 ; entry-wf = entry-wf 0 ; entry-cl = tt
   ; sim = sim

@@ -44,6 +44,7 @@ open import Once.IR.Semantics.Trace using (module Interp)
 open import Once.CCC.FrameSemantics using (fs-numerics; fs-ffi; module FrameSemantics)
 open import Once.CCC.Codegen.RoomChecks using (module Rooms)
 open import Once.CCC.Machine.SMCore
+import Once.Adequacy.ArchCorrectness.FlatCore.CmpFitKeep
   using (AbstractTrace; AbstractInstr; instr-ctrl; c-ret; c-start; start-stack-words; instr-call-closure; instr-sigop; instr-alloc-heap; instr-free-heap; SV-Ptr; SV-Code; module LocState; module AllocState)
 open import Once.CCC.Machine.Flat using (module FlatMachine)
 open import Once.Arith.Machine.IR using (ArithBlock)
@@ -69,10 +70,12 @@ open Once.Adequacy.ArchCorrectness.FlatCore.RunContext o FS slot-size word-eq us
 -- (`file-wf` at a room-checked image: the pass keeps its start first)
 wf-room : ∀ b rsv (t : AbstractTrace) (bs : List ArithBlock) (ex : List String)
         → ImageWF (Rooms.room-checks (FrameSemantics.fs-rooms FS) (instr-ctrl (c-start b rsv) ∷ t)) bs ex
+        → Data.List.Relation.Unary.All.All (CmpFit (FrameSemantics.fs-memop FS)) (Rooms.room-checks (FrameSemantics.fs-rooms FS) (instr-ctrl (c-start b rsv) ∷ t))
         → Backend.AsmWF B (Backend.file B (Rooms.room-checks (FrameSemantics.fs-rooms FS) (instr-ctrl (c-start b rsv) ∷ t)) (file-table (Backend.payload B) bs) ex)
-wf-room b rsv t bs ex w =
+wf-room b rsv t bs ex w f =
   subst (λ p → Backend.AsmWF B (Backend.file B p (file-table (Backend.payload B) bs) ex)) (sym (Rooms.room-checks-∷ (FrameSemantics.fs-rooms FS) _ t))
-        (file-wf b (Rooms.rsv-of (FrameSemantics.fs-rooms FS) (instr-ctrl (c-start b rsv) ∷ t)) (Rooms.room-rest (FrameSemantics.fs-rooms FS) _ t) bs ex (subst (λ p → ImageWF p bs ex) (Rooms.room-checks-∷ (FrameSemantics.fs-rooms FS) _ t) w))
+        (file-wf b (Rooms.rsv-of (FrameSemantics.fs-rooms FS) (instr-ctrl (c-start b rsv) ∷ t)) (Rooms.room-rest (FrameSemantics.fs-rooms FS) _ t) bs ex (subst (λ p → ImageWF p bs ex) (Rooms.room-checks-∷ (FrameSemantics.fs-rooms FS) _ t) w)
+          (subst (Data.List.Relation.Unary.All.All (CmpFit (FrameSemantics.fs-memop FS))) (Rooms.room-checks-∷ (FrameSemantics.fs-rooms FS) _ t) f))
 
 -- a fetched instruction is a member, a member is fetched somewhere (both modes' tables: `Apex.Arch.Expansion`, `Apex.Arch.CallMode`)
 fetch-∈ : ∀ (xs : AbstractTrace) k {i} → fetch xs k ≡ just i → i ∈ xs
@@ -152,5 +155,6 @@ module Core (tbl : List IRFun) (ir : Once.IR.IR Once.IRTy.Unit Once.IRTy.Unit)
 
   file-wfᴺ : Backend.AsmWF B (Backend.file B P′ (file-table (Backend.payload B) bs) (image-externs image))
   file-wfᴺ = wf-room _ _ _ bs (image-externs image) SW.image-wf
+               (Once.Adequacy.ArchCorrectness.FlatCore.CmpFitKeep.room-fit {FS} (FrameSemantics.fs-rooms FS) image LI.core-fit)
 
   -- …the file of the image (`Compile.ImageAndFile.fileOfImage`, its externs the image's): `Apex.Arch.File`

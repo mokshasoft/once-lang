@@ -2150,6 +2150,17 @@ block-step-c-branch-reg prog fs s (cd-cmp o r x) z m t cc h ft a-eq w-eq cw lbl 
   in brc prog fs s o r x z m t (proj₁ ov) cc h ft (trans (opnd-read s x) (proj₂ ov))
        (brc-answer s o r x z t (proj₁ ov) (proj₂ ov) w-eq cw) a-eq lbl
 
+-- (the stuck case, `ConcFlatSim.stuck-c-branch-reg`) a compare whose answer is the jump: the operand's word,
+-- and the jump's condition on the compare's flags
+brc-taken : ∀ s o r x z → FlatMachine.polar {FS} z (CompiledCorrespondence.condM s (cd-cmp o r x)) ≡ just true
+          → CompiledCorrespondence.CondW s (cd-cmp o r x)
+          → Σ ℕ (λ v → (X.readOperand s (Once.CCC.Target.X86-32.AbstractToX86-32.ropnd-of x) ≡ just v)
+                     × (X.ccHolds (ccOf o z) (mkflags (xreadReg (xregs s) (reg-for r) ≡ᵇ v) (xreadReg (xregs s) (reg-for r) X.<ᵇ v)
+                                                      (xreadReg (xregs s) (reg-for r) X.W.<ˢ v)) ≡ true))
+brc-taken s o r x z w-eq cw =
+  let ov = opnd-of z (CompiledCorrespondence.opndM s x) _ w-eq
+  in proj₁ ov , trans (opnd-read s x) (proj₂ ov) , brc-answer s o r x z true (proj₁ ov) (proj₂ ov) w-eq cw
+
 -- (plan 0.159) the scratch drop: no code; the correspondence is the generic `dead-compiled`
 block-step-r-dead : ∀ {hv : HeapView} prog fs s d → CompiledCorr hv prog fs s → halted (floc fs) ≡ false
   → fetch prog (fpc fs) ≡ just (instr-reg-op (r-dead d))

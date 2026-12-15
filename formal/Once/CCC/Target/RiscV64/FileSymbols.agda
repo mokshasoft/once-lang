@@ -29,6 +29,9 @@ import Once.CCC.Target.RiscV64.RegSigop as RSig
 open import Once.Arith.Machine.ThreeAddr using (module ThreeAddr)
 open import Data.Maybe.Base using (just; nothing)
 open import Data.List.Relation.Unary.All using (All; []; _∷_)
+open import Once.Arith.CmpOp using (c-eq; c-ne; c-lt; c-ge; c-gt; c-le)
+import Once.CCC.Target.RiscV64.AbstractToRiscV
+import Once.CCC.Label
 open import Data.Product.Base using (_×_; _,_; proj₁; proj₂)
 import Once.SigOp.Info
 
@@ -103,10 +106,81 @@ private
   Clean : Once.CCC.Target.RiscV64.Syntax.Instr → Set
   Clean i = (∀ r → label-defs (i ∷ r) ≡ label-defs r) × (ref-syms i ≡ [])
 
+  -- (plan 0.165) a compare's code: `slt`, `xori`, `sub`, `seqz`, `sltu`
+  cmp-clean : ∀ o d a b → All Clean (RSig.cmpR o d a b)
+  cmp-clean c-eq d a b = ((λ _ → refl) , refl) ∷ ((λ _ → refl) , refl) ∷ []
+  cmp-clean c-ne d a b = ((λ _ → refl) , refl) ∷ ((λ _ → refl) , refl) ∷ []
+  cmp-clean c-lt d a b = ((λ _ → refl) , refl) ∷ []
+  cmp-clean c-ge d a b = ((λ _ → refl) , refl) ∷ ((λ _ → refl) , refl) ∷ []
+  cmp-clean c-gt d a b = ((λ _ → refl) , refl) ∷ []
+  cmp-clean c-le d a b = ((λ _ → refl) , refl) ∷ ((λ _ → refl) , refl) ∷ []
+
+  -- (plan 0.165 C1) the compare-and-branch: one `b<cc>`, or the trap; either defines no label
+  DClean : Once.CCC.Target.RiscV64.Syntax.Instr → Set
+  DClean i = ∀ r → label-defs (i ∷ r) ≡ label-defs r
+
+  cmpBr-dclean : ∀ o z a x ℓ → All DClean (Once.CCC.Target.RiscV64.AbstractToRiscV.cmpBr o z a (regs-of (x ∷ [])) ℓ)
+  cmpBr-dclean c-eq true a (ro-reg _) ℓ = (λ _ → refl) ∷ []
+  cmpBr-dclean c-eq true a (ro-at _ _) ℓ = (λ _ → refl) ∷ []
+  cmpBr-dclean c-eq true a (ro-lit _) ℓ = (λ _ → refl) ∷ []
+  cmpBr-dclean c-eq false a (ro-reg _) ℓ = (λ _ → refl) ∷ []
+  cmpBr-dclean c-eq false a (ro-at _ _) ℓ = (λ _ → refl) ∷ []
+  cmpBr-dclean c-eq false a (ro-lit _) ℓ = (λ _ → refl) ∷ []
+  cmpBr-dclean c-ne true a (ro-reg _) ℓ = (λ _ → refl) ∷ []
+  cmpBr-dclean c-ne true a (ro-at _ _) ℓ = (λ _ → refl) ∷ []
+  cmpBr-dclean c-ne true a (ro-lit _) ℓ = (λ _ → refl) ∷ []
+  cmpBr-dclean c-ne false a (ro-reg _) ℓ = (λ _ → refl) ∷ []
+  cmpBr-dclean c-ne false a (ro-at _ _) ℓ = (λ _ → refl) ∷ []
+  cmpBr-dclean c-ne false a (ro-lit _) ℓ = (λ _ → refl) ∷ []
+  cmpBr-dclean c-lt true a (ro-reg _) ℓ = (λ _ → refl) ∷ []
+  cmpBr-dclean c-lt true a (ro-at _ _) ℓ = (λ _ → refl) ∷ []
+  cmpBr-dclean c-lt true a (ro-lit _) ℓ = (λ _ → refl) ∷ []
+  cmpBr-dclean c-lt false a (ro-reg _) ℓ = (λ _ → refl) ∷ []
+  cmpBr-dclean c-lt false a (ro-at _ _) ℓ = (λ _ → refl) ∷ []
+  cmpBr-dclean c-lt false a (ro-lit _) ℓ = (λ _ → refl) ∷ []
+  cmpBr-dclean c-ge true a (ro-reg _) ℓ = (λ _ → refl) ∷ []
+  cmpBr-dclean c-ge true a (ro-at _ _) ℓ = (λ _ → refl) ∷ []
+  cmpBr-dclean c-ge true a (ro-lit _) ℓ = (λ _ → refl) ∷ []
+  cmpBr-dclean c-ge false a (ro-reg _) ℓ = (λ _ → refl) ∷ []
+  cmpBr-dclean c-ge false a (ro-at _ _) ℓ = (λ _ → refl) ∷ []
+  cmpBr-dclean c-ge false a (ro-lit _) ℓ = (λ _ → refl) ∷ []
+  cmpBr-dclean c-gt true a (ro-reg _) ℓ = (λ _ → refl) ∷ []
+  cmpBr-dclean c-gt true a (ro-at _ _) ℓ = (λ _ → refl) ∷ []
+  cmpBr-dclean c-gt true a (ro-lit _) ℓ = (λ _ → refl) ∷ []
+  cmpBr-dclean c-gt false a (ro-reg _) ℓ = (λ _ → refl) ∷ []
+  cmpBr-dclean c-gt false a (ro-at _ _) ℓ = (λ _ → refl) ∷ []
+  cmpBr-dclean c-gt false a (ro-lit _) ℓ = (λ _ → refl) ∷ []
+  cmpBr-dclean c-le true a (ro-reg _) ℓ = (λ _ → refl) ∷ []
+  cmpBr-dclean c-le true a (ro-at _ _) ℓ = (λ _ → refl) ∷ []
+  cmpBr-dclean c-le true a (ro-lit _) ℓ = (λ _ → refl) ∷ []
+  cmpBr-dclean c-le false a (ro-reg _) ℓ = (λ _ → refl) ∷ []
+  cmpBr-dclean c-le false a (ro-at _ _) ℓ = (λ _ → refl) ∷ []
+  cmpBr-dclean c-le false a (ro-lit _) ℓ = (λ _ → refl) ∷ []
+
+  -- …and at a register operand (the image's fit, decision c) references its label
+  cmpBr-refs : ∀ o z a b ℓ (r : Program) → refs (Once.CCC.Target.RiscV64.AbstractToRiscV.cmpBr o z a (just (b ∷ [])) ℓ ++ r) ≡ Once.CCC.Label.labelSym ℓ ∷ refs r
+  cmpBr-refs c-eq true  a b ℓ r = refl
+  cmpBr-refs c-ne true  a b ℓ r = refl
+  cmpBr-refs c-lt true  a b ℓ r = refl
+  cmpBr-refs c-ge true  a b ℓ r = refl
+  cmpBr-refs c-gt true  a b ℓ r = refl
+  cmpBr-refs c-le true  a b ℓ r = refl
+  cmpBr-refs c-eq false a b ℓ r = refl
+  cmpBr-refs c-ne false a b ℓ r = refl
+  cmpBr-refs c-lt false a b ℓ r = refl
+  cmpBr-refs c-ge false a b ℓ r = refl
+  cmpBr-refs c-gt false a b ℓ r = refl
+  cmpBr-refs c-le false a b ℓ r = refl
+
+  dclean-defs : ∀ (xs r : Program) → All DClean xs → label-defs (xs ++ r) ≡ label-defs r
+  dclean-defs []       r []       = refl
+  dclean-defs (i ∷ xs) r (c ∷ cs) = trans (c (xs ++ r)) (dclean-defs xs r cs)
+
   rsigop-clean : ∀ {A B} (si : Once.SigOp.Info.SigOpInfo A B) d m → All Clean (rsigop-or si d m)
   rsigop-clean si d (just rs) =
     ThreeAddr.Only.rsigop-all RSig.arch Clean (λ _ _ _ → (λ _ → refl) , refl) (λ _ _ _ → (λ _ → refl) , refl) (λ _ _ _ → (λ _ → refl) , refl) (λ _ _ _ → (λ _ → refl) , refl)
-      (λ _ _ _ → (λ _ → refl) , refl) (λ _ _ → (λ _ → refl) , refl) (λ _ _ → (λ _ → refl) , refl) ((λ _ → refl) , refl) si rs d
+      (λ _ _ _ → (λ _ → refl) , refl) (λ _ _ → (λ _ → refl) , refl) (λ _ _ → (λ _ → refl) , refl) ((λ _ → refl) , refl)
+      (λ _ _ _ → (λ _ → refl) , refl) (λ _ _ _ → (λ _ → refl) , refl) cmp-clean si rs d
   rsigop-clean si d nothing   = ((λ _ → refl) , refl) ∷ []
 
   defs-clean : ∀ (xs r : Program) → All Clean xs → label-defs (xs ++ r) ≡ label-defs r
@@ -155,8 +229,11 @@ defs-step instr-save-closure-reg r = refl
 defs-step (instr-alloc-heap ar k) r = refl
 defs-step (instr-reg-op out-nz) r = refl
 defs-step (instr-reg-op (r-sigop si as d)) r = defs-clean _ r (rsigop-clean si (reg-for d) (regs-of as))
-defs-step (instr-ctrl (c-branch-reg _ true n)) r = refl
-defs-step (instr-ctrl (c-branch-reg _ false n)) r = refl
+defs-step (instr-reg-op out-z) r = refl
+defs-step (instr-reg-op (r-dead _)) r = refl
+defs-step (instr-ctrl (c-branch-reg (cd-tag _) true n)) r = refl
+defs-step (instr-ctrl (c-branch-reg (cd-tag _) false n)) r = refl
+defs-step (instr-ctrl (c-branch-reg (cd-cmp o a x) z n)) r = dclean-defs _ r (cmpBr-dclean o z (reg-for a) x (Once.CCC.Label.once n))
 defs-step (instr-ctrl (c-label n)) r = refl
 defs-step (instr-ctrl (c-jmp n)) r = refl
 defs-step (instr-ctrl (c-branch-tag-zero n)) r = refl
@@ -166,45 +243,52 @@ defs-step (instr-ctrl (c-call-fn f)) r = refl
 defs-step (instr-ctrl (c-start b rsv)) r = fo-defs (room-fits? (rsv Data.Nat.+ b)) (rsv Data.Nat.+ b) (start-tail b rsv) r
 defs-step (instr-ctrl c-leave) r = refl
 
-refs-step : ∀ (i : AbstractInstr) (r : Program)
+-- (decision c) at an image whose compares fit (`SMCore.CmpFit`, riscv64 reads no word in memory): the
+-- compare-and-branch is the branch, not the trap
+refs-step : ∀ (i : AbstractInstr) (r : Program) → CmpFit false i
           → refs (compile-abstract i ++ r) ≡ instr-refs i ++ refs r
-refs-step (instr-load (s-reg _) _) r = refl
-refs-step (instr-load (s-word (p-slot _)) _) r = refl
-refs-step (instr-load (s-word (p-at _ _)) _) r = refl
-refs-step (instr-load (s-word (p-rec _)) _) r = refl
-refs-step (instr-load (s-addr-slot _) _) r = refl
-refs-step (instr-load (s-addr-at _ _) _) r = refl
-refs-step (instr-load (s-tag _) _) r = refl
-refs-step (instr-load (s-const fits-int _) _) r = refl
-refs-step (instr-load (s-const fits-float _) _) r = refl
-refs-step (instr-load (s-code _) _) r = refl
-refs-step (instr-store _ (p-slot _)) r = refl
-refs-step (instr-store _ (p-at _ _)) r = refl
-refs-step (instr-store _ (p-rec _)) r = refl
-refs-step (instr-free-heap k) r = refl
-refs-step (instr-free-chain k) r = refl
-refs-step (instr-room q) r = room-refs (Room.room-h q) (Room.room-s q) r
-refs-step instr-call-closure r = refl
-refs-step (instr-sigop si) r = sigop-refs (Once.SigOp.Info.sigop-owner (Once.SigOp.Info.SigOpInfo.sem si)) _ _ r
-refs-step instr-save-closure-reg r = refl
-refs-step (instr-alloc-heap ar k) r = refl
-refs-step (instr-reg-op out-nz) r = refl
-refs-step (instr-reg-op (r-sigop si as d)) r = refs-clean _ r (rsigop-clean si (reg-for d) (regs-of as))
-refs-step (instr-ctrl (c-branch-reg _ true n)) r = refl
-refs-step (instr-ctrl (c-branch-reg _ false n)) r = refl
-refs-step (instr-ctrl (c-label n)) r = refl
-refs-step (instr-ctrl (c-jmp n)) r = refl
-refs-step (instr-ctrl (c-branch-tag-zero n)) r = refl
-refs-step (instr-ctrl (c-entry e b)) r = refl
-refs-step (instr-ctrl (c-ret b)) r = refl
-refs-step (instr-ctrl (c-call-fn f)) r = refl
-refs-step (instr-ctrl (c-start b rsv)) r = fo-refs (room-fits? (rsv Data.Nat.+ b)) (rsv Data.Nat.+ b) (start-tail b rsv) r
-refs-step (instr-ctrl c-leave) r = refl
+refs-step (instr-load (s-reg _) _) r _ = refl
+refs-step (instr-load (s-word (p-slot _)) _) r _ = refl
+refs-step (instr-load (s-word (p-at _ _)) _) r _ = refl
+refs-step (instr-load (s-word (p-rec _)) _) r _ = refl
+refs-step (instr-load (s-addr-slot _) _) r _ = refl
+refs-step (instr-load (s-addr-at _ _) _) r _ = refl
+refs-step (instr-load (s-tag _) _) r _ = refl
+refs-step (instr-load (s-const fits-int _) _) r _ = refl
+refs-step (instr-load (s-const fits-float _) _) r _ = refl
+refs-step (instr-load (s-code _) _) r _ = refl
+refs-step (instr-store _ (p-slot _)) r _ = refl
+refs-step (instr-store _ (p-at _ _)) r _ = refl
+refs-step (instr-store _ (p-rec _)) r _ = refl
+refs-step (instr-free-heap k) r _ = refl
+refs-step (instr-free-chain k) r _ = refl
+refs-step (instr-room q) r _ = room-refs (Room.room-h q) (Room.room-s q) r
+refs-step instr-call-closure r _ = refl
+refs-step (instr-sigop si) r _ = sigop-refs (Once.SigOp.Info.sigop-owner (Once.SigOp.Info.SigOpInfo.sem si)) _ _ r
+refs-step instr-save-closure-reg r _ = refl
+refs-step (instr-alloc-heap ar k) r _ = refl
+refs-step (instr-reg-op out-nz) r _ = refl
+refs-step (instr-reg-op (r-sigop si as d)) r _ = refs-clean _ r (rsigop-clean si (reg-for d) (regs-of as))
+refs-step (instr-reg-op out-z) r _ = refl
+refs-step (instr-reg-op (r-dead _)) r _ = refl
+refs-step (instr-ctrl (c-branch-reg (cd-tag _) true n)) r _ = refl
+refs-step (instr-ctrl (c-branch-reg (cd-tag _) false n)) r _ = refl
+refs-step (instr-ctrl (c-branch-reg (cd-cmp o a (ro-reg b)) z n)) r f = cmpBr-refs o z (reg-for a) (reg-for b) (Once.CCC.Label.once n) r
+refs-step (instr-ctrl (c-branch-reg (cd-cmp o a (ro-at b k)) z n)) r ()
+refs-step (instr-ctrl (c-branch-reg (cd-cmp o a (ro-lit k)) z n)) r ()
+refs-step (instr-ctrl (c-label n)) r _ = refl
+refs-step (instr-ctrl (c-jmp n)) r _ = refl
+refs-step (instr-ctrl (c-branch-tag-zero n)) r _ = refl
+refs-step (instr-ctrl (c-entry e b)) r _ = refl
+refs-step (instr-ctrl (c-ret b)) r _ = refl
+refs-step (instr-ctrl (c-call-fn f)) r _ = refl
+refs-step (instr-ctrl (c-start b rsv)) r _ = fo-refs (room-fits? (rsv Data.Nat.+ b)) (rsv Data.Nat.+ b) (start-tail b rsv) r
+refs-step (instr-ctrl c-leave) r _ = refl
 
 defs-lower : ∀ (t : AbstractTrace) → label-defs (compile-trace t) ≡ adefs t
 defs-lower []       = refl
 defs-lower (i ∷ is) = trans (defs-step i (compile-trace is)) (cong (instr-defs i ++_) (defs-lower is))
 
-refs-lower : ∀ (t : AbstractTrace) → refs (compile-trace t) ≡ arefs t
-refs-lower []       = refl
-refs-lower (i ∷ is) = trans (refs-step i (compile-trace is)) (cong (instr-refs i ++_) (refs-lower is))
+refs-lower : ∀ (t : AbstractTrace) → All (CmpFit false) t → refs (compile-trace t) ≡ arefs t
+refs-lower []       []       = refl
+refs-lower (i ∷ is) (f ∷ fs) = trans (refs-step i (compile-trace is) f) (cong (instr-refs i ++_) (refs-lower is fs))

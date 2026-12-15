@@ -43,6 +43,7 @@ import Once.LinCore.ImageSyms
 open import Once.LinCore.Compile.Loader using (bw)
 import Once.IR
 import Once.IRTy
+import Data.List.Relation.Unary.All
 
 module Once.LinCore.Apex.ImageInterface where
 
@@ -79,6 +80,10 @@ module _ {o : CanonicalName} {B : Backend} (A : ArchSim o B) (tbl : List IRFun) 
       no-srec  : ∀ k w r → fetch (shaped budget tail) k ≡ just (instr-store r (p-rec w)) → ⊥
       sym-inv : Once.LinCore.ImageSyms.Inv.SymInv (fs-numerics FS) (fs-ffi FS) bw {FS}
                   (Once.LinCore.Compile.ImageAndFile.blocksAt (fs-numerics FS) BF.tl BF.mpm) budget tail
+      -- (decision c) its compares' operands are ones the target reads (`SMCore.CmpFit`): what the file's
+      -- symbol walk reads (`Interface.file-wf`; riscv64 lowers any other compare to the trap). Owed by the
+      -- emitter, like `Emitted.em-alloc`
+      core-fit : Data.List.Relation.Unary.All.All (CmpFit (FrameSemantics.fs-memop FS)) (shaped budget tail)
 
     image : AbstractTrace
     image = shaped budget tail

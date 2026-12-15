@@ -561,6 +561,16 @@ ropndLits []       i       = nothing
 ropndLits (o ∷ os) zero    = ropndLit o
 ropndLits (o ∷ os) (suc i) = ropndLits os i
 
+-- D646: operands the target reads: on a target that reads no word in memory (memop false), registers
+-- alone (prototype: an immediate likewise, until the fit flag says the target takes one). Here, not in
+-- `Flat`, so that the file's symbol walk (`Target/<arch>/FileSymbols`) states its premise over it.
+ropnds-fit : Bool → List ROpnd → Bool
+ropnds-fit true  as                = true
+ropnds-fit false []                = true
+ropnds-fit false (ro-reg r ∷ os)   = ropnds-fit false os
+ropnds-fit false (ro-at r k ∷ os)  = false
+ropnds-fit false (ro-lit n ∷ os)   = false
+
 -- ★ (plan 0.165 C1) A BRANCH'S CONDITION: a register's word as a tag (D629: the tag 0 or not), or a
 -- comparison of two words, signed at the target's width (`CmpOp.cmp-word`) — a compare whose `Bool` is
 -- cased at once, `cmp; jcc` (x86), `beq`/`blt` (riscv), no 0/1 word and no tag. Its "tag 0" is the
@@ -1821,6 +1831,21 @@ CallI _                          = ⊥
 
 AbstractTrace : Set
 AbstractTrace = List AbstractInstr
+
+-- (decision c) a compare-and-branch's operand is one the target reads (`ropnds-fit` at its memop flag;
+-- the run's check, `Flat.reg-test`): what the image owes so that the lowering is the branch and not the
+-- trap (riscv64's `cmpBr` catch-all `unimp`, which references no label). The view: the compare's operand.
+cmp-opnd : AbstractInstr → Maybe ROpnd
+cmp-opnd (instr-ctrl (c-branch-reg (cd-cmp o a x) z n)) = just x
+{-# CATCHALL #-}
+cmp-opnd _                                              = nothing
+
+FitAt : Bool → Maybe ROpnd → Set
+FitAt m nothing  = ⊤
+FitAt m (just x) = ropnds-fit m (x ∷ []) ≡ true
+
+CmpFit : Bool → AbstractInstr → Set
+CmpFit m i = FitAt m (cmp-opnd i)
 
 ------------------------------------------------------------------------
 -- D159 / plan 0.89 Phase B: A PROGRAM IS A COMPILATION UNIT.

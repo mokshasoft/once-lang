@@ -636,15 +636,9 @@ module FlatMachine {FS : FrameSemantics} where
     present (ExecFinal.frame-gate {FS} al k (sv-as-loc (readReg (regs loc) r))) ∧ opnds-gated al loc os
   opnds-gated al loc (ro-lit n ∷ os)   = opnds-gated al loc os
 
-  -- D646: a register SigOp's operands are ones the target reads: on a target that reads no word in
-  -- memory (`fs-memop` false), registers alone
+  -- D646: a register SigOp's operands are ones the target reads (`SMCore.ropnds-fit`)
   opnds-fit : Bool → List ROpnd → Bool
-  opnds-fit true  as                = true
-  opnds-fit false []                = true
-  opnds-fit false (ro-reg r ∷ os)   = opnds-fit false os
-  opnds-fit false (ro-at r k ∷ os)  = false
-  -- (prototype: an immediate, read on any target that takes one; the fit flag to say it)
-  opnds-fit false (ro-lit n ∷ os)   = false
+  opnds-fit = ropnds-fit
 
   -- D641: the register branch's test: a register that passes the check, its word as a tag
   -- (plan 0.165 C1: or a comparison of a register's word and an operand's, `cmpTest`; the operand
