@@ -1001,7 +1001,7 @@ module _ (W : World) where
         (ran (gives a″ n₂) t₂ r₂ σ₂ _ l₂ s₂ sp₂ wo₂ , ga″) → case walkRunL l₂ βn βs e t a″ n₂ σ₂ ge ga″ of λ where
           (ran o t₃ rn σ₃ c l₃ s₃ sp₃ wo₃ , gw) →
             (ran o ((free i ∷ (t₂ ++ [])) ++ t₃) (r-iter (consL βn βs r₂) (go-on (again rn))) σ₃ c l₃ (≤-trans s₃ s₂)
-                 (l₂ , consL-sp βn βs {i = i} {t = t} r₂ sp₂ , sp₃) (wtr-++ (free i ∷ (t₂ ++ [])) (wtr-[] t₂ wo₂) wo₃) , gw)
+                 (l₂ , consL-sp βn βs {i = i} {t = t} r₂ sp₂ , (refl , sp₃)) (wtr-++ (free i ∷ (t₂ ++ [])) (wtr-[] t₂ wo₂) wo₃) , gw)
         (ran (stop y) t₂ r₂ σ₂ c l₂ s₂ sp₂ wo₂ , _) →
           (ran (stop y) ((free i ∷ (t₂ ++ [])) ++ []) (r-iter (consLs βn βs r₂) stopped) σ₂ c l₂ s₂ (consLs-sp βn βs {i = i} {t = t} r₂ sp₂)
                (wtr-[] (free i ∷ (t₂ ++ [])) (wtr-[] t₂ wo₂)) , tt)
@@ -1021,7 +1021,7 @@ module _ (W : World) where
         (ran (gives a″ n₂) t₂ r₂ σ₂ _ l₂ s₂ sp₂ wo₂ , ga″) → case walkRunN l₂ βn βs e t a″ n₂ σ₂ ge ga″ of λ where
           (ran o t₃ rn σ₃ c l₃ s₃ sp₃ wo₃ , gw) →
             (ran o ((free i ∷ (t₂ ++ [])) ++ t₃) (r-iter (consN βn βs r₂) (go-on (again rn))) σ₃ c l₃ (≤-trans s₃ s₂)
-                 (l₂ , consN-sp βn βs {i = i} {t = t} r₂ sp₂ , sp₃) (wtr-++ (free i ∷ (t₂ ++ [])) (wtr-[] t₂ wo₂) wo₃) , gw)
+                 (l₂ , consN-sp βn βs {i = i} {t = t} r₂ sp₂ , (refl , sp₃)) (wtr-++ (free i ∷ (t₂ ++ [])) (wtr-[] t₂ wo₂) wo₃) , gw)
         (ran (stop y) t₂ r₂ σ₂ c l₂ s₂ sp₂ wo₂ , _) →
           (ran (stop y) ((free i ∷ (t₂ ++ [])) ++ []) (r-iter (consNs βn βs r₂) stopped) σ₂ c l₂ s₂ (consNs-sp βn βs {i = i} {t = t} r₂ sp₂)
                (wtr-[] (free i ∷ (t₂ ++ [])) (wtr-[] t₂ wo₂)) , tt)
@@ -1031,11 +1031,11 @@ module _ (W : World) where
       round k ac f φ eq e n ge (ran (gives (minl b) n′) t r σ₁ _ l s sp wo , gb) = (ran _ (t ++ []) (r-iter r (go-on done)) σ₁ tt l s sp (wtr-[] t wo) , gb)
       round k ac f φ eq e n ge (ran (stop y) t r σ₁ c l s sp wo , _) = (ran (stop y) (t ++ []) (r-iter r stopped) σ₁ c l s sp (wtr-[] t wo) , tt)
       round k ac f φ eq e n ge (ran (gives (minr a′) n₁) t₁ r σ₁ _ zero s sp wo , _) =
-        (ran (stop exhausted) (t₁ ++ []) (r-iter r (go-on (again r-exh))) σ₁ out-of-fuel zero s (zero , sp , subst (λ w → AgainV w r-exh zero zero) (sym eq) refl) (wtr-++ t₁ wo refl) , tt)
+        (ran (stop exhausted) (t₁ ++ []) (r-iter r (go-on (again r-exh))) σ₁ out-of-fuel zero s (zero , sp , subst (λ w → AgainV w _ _ r-exh zero zero) (sym eq) refl) (wtr-++ t₁ wo refl) , tt)
       round k (acc rs) f φ eq e n ge (ran (gives (minr a′) n₁) t₁ r σ₁ _ (suc l) s sp wo , ga′) =
         case loop l (rs s) f φ e a′ n₁ σ₁ ge ga′ of λ where
           (ran o t₂ rn σ₂ c l₂ s₂ sp₂ wo₂ , gw) →
-            (ran o (t₁ ++ t₂) (r-iter r (go-on (again rn))) σ₂ c l₂ (≤-trans s₂ (≤-trans (n≤1+n l) s)) (suc l , sp , subst (λ w → AgainV w rn (suc l) l₂) (sym eq) sp₂) (wtr-++ t₁ wo wo₂) , gw)
+            (ran o (t₁ ++ t₂) (r-iter r (go-on (again rn))) σ₂ c l₂ (≤-trans s₂ (≤-trans (n≤1+n l) s)) (suc l , sp , subst (λ w → AgainV w _ _ rn (suc l) l₂) (sym eq) sp₂) (wtr-++ t₁ wo wo₂) , gw)
 
       -- the fold: fold its positions, run the algebra; the node freed first, or (D507,
       -- where the compiler emits the loop: `foldPick`) after the algebra step
