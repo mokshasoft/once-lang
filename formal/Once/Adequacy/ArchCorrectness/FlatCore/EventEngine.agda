@@ -108,7 +108,7 @@ import Once.Adequacy.ArchCorrectness.FlatCore.CompiledCorrespondence
 module CompiledCorrespondence = Once.Adequacy.ArchCorrectness.FlatCore.CompiledCorrespondence
        o FS slot-size word-eq Reg roles State rreg memory xhalted heap-base link-claim
        xpc (List Instr) compile-trace find-label blk-off blk-len exec modulus
-  using (BlockStep; BlockSteps; condM; opndM; CompiledCorr; fetch-just-drop; fetch-nothing-drop; slot-heap-disj; store-guard; module BlockSteps; module CompiledCorr; module InSpace)
+  using (BlockStep; BlockSteps; condM; opndM; CondW; CompiledCorr; fetch-just-drop; fetch-nothing-drop; slot-heap-disj; store-guard; module BlockSteps; module CompiledCorr; module InSpace)
 open CompiledCorrespondence
 open CompiledCorrespondence.CompiledCorr using (pc-off; dataCorr)
 

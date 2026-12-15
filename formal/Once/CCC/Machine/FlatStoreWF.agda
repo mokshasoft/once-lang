@@ -698,11 +698,13 @@ private
   ifRd-below true  m p = p
   ifRd-below false m p = tt
 
-  opnd-below : ∀ {n} (ls : LocState FS) (o : ROpnd) → StoreWF n ls → svm-below n (opndWord ls o)
-  opnd-below ls (ro-reg r)  wf = ifRd-below (regRd ls r) _ (wf-regs wf r)
-  opnd-below ls (ro-at r k) wf = ifRd-below (regRd ls r) _ (atWord-below ls k (readReg (regs ls) r) wf)
-  opnd-below ls (ro-lit n)  wf = atTarget-word (fs-numerics FS) {Int} fits-int n
+-- an operand's word is below (also a compare-and-branch's, at the arch layer)
+opnd-below : ∀ {n} (ls : LocState FS) (o : ROpnd) → StoreWF n ls → svm-below n (opndWord ls o)
+opnd-below ls (ro-reg r)  wf = ifRd-below (regRd ls r) _ (wf-regs wf r)
+opnd-below ls (ro-at r k) wf = ifRd-below (regRd ls r) _ (atWord-below ls k (readReg (regs ls) r) wf)
+opnd-below ls (ro-lit n)  wf = atTarget-word (fs-numerics FS) {Int} fits-int n
 
+private
   cons-below : ∀ {n} (mw : Maybe (StoredValue FS)) (mws : Maybe (List (StoredValue FS)))
              → svm-below n mw → WsM n mws → WsM n (consW mw mws)
   cons-below (just w) (just ws) b bs = b , bs

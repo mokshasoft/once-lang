@@ -48,6 +48,9 @@ open import Once.CCC.Label using (thunk)
 open import Once.CCC.Target.X86-64.Syntax
 open import Once.Target.X86-64.PhysReg using (rsp)
 open import Once.CCC.Target.X86-64.Semantics
+import Data.Nat.DivMod
+import Data.Nat.Properties
+import Data.Nat.Base
 
 open State using (regs; memory; flags; pc; halted)
 open Flags using (zf; cf)
@@ -536,3 +539,19 @@ exec-steps : ∀ {prog} {k} b {s s'} → Steps prog k s s' → exec (k + b) prog
 exec-steps b []                       = refl
 exec-steps b (_∷_ {k = k} (hs , snh , hs') rest) =
   trans (exec-1 {n = k + b} hs snh hs') (exec-steps b rest)
+
+-- a bit is its own low byte
+bit-mod : ∀ b → (if b then 1 else 0) Data.Nat.DivMod.% 256 ≡ (if b then 1 else 0)
+bit-mod true  = refl
+bit-mod false = refl
+
+-- (plan 0.159 / plan 0.165) `set<cc> r8 ; movzb r, r8`: the low byte the `set` wrote is the condition's bit
+-- (what `setLow` leaves under the low byte is a multiple of 256)
+low-set : ∀ w b → lowByte (setLow w b) ≡ (if b then 1 else 0)
+low-set w b =
+  trans (cong (λ q → (q + (if b then 1 else 0)) Data.Nat.DivMod.% 256)
+              (trans (cong (_∸ (w Data.Nat.DivMod.% 256)) (Data.Nat.DivMod.m≡m%n+[m/n]*n w 256))
+                     (Data.Nat.Properties.m+n∸m≡n (w Data.Nat.DivMod.% 256) ((w Data.Nat.DivMod./ 256) Data.Nat.Base.* 256))))
+  (trans (cong (Data.Nat.DivMod._% 256) (Data.Nat.Properties.+-comm ((w Data.Nat.DivMod./ 256) Data.Nat.Base.* 256) (if b then 1 else 0)))
+  (trans (Data.Nat.DivMod.[m+kn]%n≡m%n (if b then 1 else 0) (w Data.Nat.DivMod./ 256) 256)
+         (bit-mod b)))

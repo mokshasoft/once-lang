@@ -46,6 +46,8 @@ open import Once.Adequacy.ArchCorrectness.FlatCore.RegRoles using (RegRoles)
 open import Data.Nat.Base using (NonZero)
 open import Once.CCC.Machine.SMCore
 import Once.SigOp.Info
+import Once.SigOp.Words
+open import Data.Unit.Base using (⊤)
 open AllocState using (current-frame; frame-slots; saved-frames; next-heap-ref)
 open LocState using (regs; halted; heapMem; stackMem)
 open import Once.CCC.Machine.Locations using (AtDynamic; AtStack; Slot)
@@ -169,6 +171,14 @@ condM s (cd-tag r)     = just (rreg s (RegRoles.areg roles r) ≡ᵇ 0)
 condM s (cd-cmp o r x) =
   Data.Maybe.Base.map (λ w → Data.Bool.Base.not (Once.Arith.CmpOp.cmp-word (Once.Spec.Numerics.TargetNum.int-bits (Once.CCC.FrameSemantics.fs-numerics FS)) o (rreg s (RegRoles.areg roles r)) w))
                       (opndM s x)
+
+-- (decision 3) a comparison's two machine words are words of the target (the run's store invariant, D397):
+-- what makes its flags' order total
+CondW : State → Cond → Set
+CondW s (cd-tag r)     = ⊤
+CondW s (cd-cmp o r x) =
+  (rreg s (RegRoles.areg roles r) < Once.SigOp.Words.IM (Once.CCC.FrameSemantics.fs-numerics FS))
+  × (∀ w → opndM s x ≡ just w → w < Once.SigOp.Words.IM (Once.CCC.FrameSemantics.fs-numerics FS))
 
 ------------------------------------------------------------------------
 -- THE COMPILED CORRESPONDENCE.
@@ -615,6 +625,7 @@ record BlockSteps : Set₁ where
       → fetch prog (fpc fs) ≡ just (instr-ctrl (c-branch-reg r z m))
       → FlatMachine.polar {FS} z (FlatMachine.reg-test {FS} (falloc fs) (floc fs) r) ≡ just t
       → FlatMachine.polar {FS} z (condM s r) ≡ just t
+      → CondW s r
       → (t ≡ true → Σ ℕ (λ j → FlatMachine.find-label {FS} prog m ≡ just j))
       → BlockStep hv prog fs s (instr-ctrl (c-branch-reg r z m))
     -- plan 0.108: a word's truth as a tag, given (from the shape discipline)
@@ -799,6 +810,9 @@ record BlockSteps : Set₁ where
       ∀ {hv : HeapView} prog fs s ar n → (cc : CompiledCorr hv prog fs s)
       → halted (floc fs) ≡ false
       → fetch prog (fpc fs) ≡ just (instr-alloc-heap ar n)
+      -- (plan 0.159) its destination past the gate, a register of the arch (`regIn`), realised
+      → FlatMachine.gate-ok {FS} (instr-alloc-heap ar n) (floc fs) (falloc fs) ≡ true
+      → CFC.RegsReal
       → sv-below (next-heap-ref (falloc fs)) (readReg (regs (floc fs)) Input1)
       → sv-below (next-heap-ref (falloc fs)) (fclosure fs)
       → (∀ i → sv-below (next-heap-ref (falloc fs)) (readReg (regs (floc fs)) (Gp i)))

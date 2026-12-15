@@ -75,7 +75,7 @@ module Once.Adequacy.ArchCorrectness.FlatCore.EventDispatch
 
 open import Once.Adequacy.ArchCorrectness.FlatCore.EventEngine
   o FS slot-size word-eq Reg roles modulus E M T
-open CompiledCorrespondence using (CompiledCorr; BlockStep; store-guard; slot-heap-disj; condM; opndM)
+open CompiledCorrespondence using (CompiledCorr; BlockStep; store-guard; slot-heap-disj; condM; opndM; CondW)
 open CompiledCorrespondence.BlockSteps using (bs-c-thunk; bs-c-ret; bs-call; bs-call-fn; bs-c-jmp; bs-c-branch-tag-zero; bs-c-branch-tag-nz; bs-c-branch-reg; bs-out-nz; bs-out-z; bs-r-dead; bs-load-slot; bs-load-at; bs-addr-at; bs-store-at; bs-load-reg; bs-store-slot; bs-alloc-heap; bs-load-const; bs-load-const-float; bs-lea-slot; bs-load-code-addr; bs-save-closure-reg; bs-load-tag; bs-c-label; bs-load-at-stack; bs-store-at-stack; bs-free-heap; bs-free-chain; bs-r-sigop; bs-load-rec; bs-load-rec-dead; bs-store-rec)
 open CompiledCorrespondence.CompiledCorr using (dataCorr)
 open FlatComposition using (blk-len; blk-off; find-thunk-corr)
@@ -107,6 +107,8 @@ open import Once.Arith.CmpOp using (cmp-word)
 open import Once.Spec.Numerics using (TargetNum)
 import Data.Bool.Base
 import Data.Maybe.Base
+import Data.Maybe.Properties
+import Once.SigOp.Words
 import Once.Adequacy.ArchCorrectness.FlatCore.RSigopCorr
 module RSC = Once.Adequacy.ArchCorrectness.FlatCore.RSigopCorr FS slot-size word-eq Reg roles State rreg memory xhalted heap-base
 open import Relation.Binary.PropositionalEquality.Core using (refl; sym; trans; cong; cong₂; subst; subst₂)
@@ -171,7 +173,7 @@ open FlatMachine {FS} using
 open FlatState using (floc; fpc; fret; falloc; fclosure)
 open MemOps {FS} using (readLoc; writeLoc-halted)
 open import Once.CCC.Machine.FlatStoreWF FS using
-  (FlatWF; flat-wf-step; cl-step; sv-below; module StoreWF)
+  (FlatWF; flat-wf-step; cl-step; sv-below; svm-below; opnd-below; module StoreWF)
 open StoreWF using (wf-regs; wf-heap; wf-stack; wf-fresh)
 open import Once.CCC.Machine.FlatPtrBounds FS using (PtrB; PtrB?; module PBInv)
 open PBInv using (pb-heap; pb-stack)
@@ -882,6 +884,24 @@ module Dispatch (sup : Supply) where
       w-eq : FlatMachine.polar {FS} z (just (rreg s (RegRoles.areg roles r) ≡ᵇ 0)) ≡ just (polB z b)
       w-eq = trans (cong (λ x → FlatMachine.polar {FS} z (just (x ≡ᵇ 0))) w-enc) (trans (cong (λ q → FlatMachine.polar {FS} z (just q)) (proj₂ (proj₂ A))) (polar-just z b))
 
+  -- (decision 3) a comparison's machine words are words of the target: the store invariant's (D397)
+  cond-words : ∀ {hv : HeapView} prog fs s c z m → CompiledCorr hv prog fs s → RunAt prog fs → FlatWF fs → halted (floc fs) ≡ false
+             → fetch prog (fpc fs) ≡ just (instr-ctrl (c-branch-reg c z m)) → CondW s c
+  cond-words {hv} prog fs s (cd-tag r) z m cc run fw h ftq = tt
+  cond-words {hv} prog fs s (cd-cmp o r x) z m cc run fw h ftq =
+    let W = branch-cmp-wf prog fs o r x z m run h ftq
+        a = proj₁ (proj₂ (proj₂ W))
+        y = proj₁ (proj₂ (proj₂ (proj₂ W)))
+        ia = proj₁ (proj₂ (proj₂ (proj₂ (proj₂ W))))
+        oy = proj₂ (proj₂ (proj₂ (proj₂ (proj₂ W))))
+        ra = trans (CFC.reg-eq (dataCorr cc) r {CFC.reg-rd-valid regs-real (floc fs) r (proj₁ (proj₂ W))}) (cong (CFC.enc-sv hv) ia)
+        oat = RSC.opnd-at (dataCorr cc) regs-real (x ∷ []) 0 x (SV-Lit fits-int y) (∧-l (proj₁ W)) refl oy
+        oM = opndM-at s x (SV-Lit fits-int y) oat
+        aB = subst (sv-below (next-heap-ref (falloc fs))) ia (wf-regs fw r)
+        yB = subst (svm-below (next-heap-ref (falloc fs))) oy (opnd-below (floc fs) x fw)
+    in subst (_< Once.SigOp.Words.IM (Once.CCC.FrameSemantics.fs-numerics FS)) (sym ra) aB
+     , (λ w e → subst (_< Once.SigOp.Words.IM (Once.CCC.FrameSemantics.fs-numerics FS)) (Data.Maybe.Properties.just-injective (trans (sym oM) e)) yB)
+
   -- D641: THE REGISTER BRANCH. Its register passed the check and holds a tag
   -- cell (`branch-reg-wf`); the machine's register is its encoding (`reg-eq`),
   -- 0 exactly at the tag 0 (a heap pointer is mapped, so nonzero). So both
@@ -905,7 +925,7 @@ module Dispatch (sup : Supply) where
                       (event-of I fs ▹ flat-events n prog (flat-exec-instr I prog fs)) (ctrl-of I + flat-ctrls n prog (flat-exec-instr I prog fs)) M)
       on-answer true ae we (just j) fl =
         ccc-step-bs {hv} n IH ev env prog fs s I
-          (bs-c-branch-reg bss prog fs s c z m true cc h ftq ae we (λ _ → j , fl))
+          (bs-c-branch-reg bss prog fs s c z m true cc h ftq ae we (cond-words prog fs s c z m cc (inv-run wf) (inv-wf wf) h ftq) (λ _ → j , fl))
           (λ cc′ → bg-label bg (inv-run wf) ftq refl fl refl refl refl (cong fpc post) (cong (λ f → FrameSemantics.frame-base FS (current-frame (falloc f))) post)
                      (cong fret post) (cong (λ f → saved-frames (falloc f)) post))
           wf ftq h refl tt tt (subst (λ f → halted (floc f) ≡ false) (sym post) h)
@@ -913,7 +933,7 @@ module Dispatch (sup : Supply) where
               post = trans (cong (λ q → FlatMachine.do-branch-test {FS} q m prog fs) ae) (cong (λ q → FlatMachine.do-jump {FS} q fs) fl)
       on-answer false ae we mj fl =
         ccc-step-bs {hv} n IH ev env prog fs s I
-          (bs-c-branch-reg bss prog fs s c z m false cc h ftq ae we (λ ()))
+          (bs-c-branch-reg bss prog fs s c z m false cc h ftq ae we (cond-words prog fs s c z m cc (inv-run wf) (inv-wf wf) h ftq) (λ ()))
           (λ _ → bg-plain bg ftq refl refl (cong fpc post) (cong (λ f → FrameSemantics.frame-base FS (current-frame (falloc f))) post)
                    (cong fret post) (cong (λ f → saved-frames (falloc f)) post))
           wf ftq h refl tt tt (subst (λ f → halted (floc f) ≡ false) (sym post) h)
@@ -1377,6 +1397,8 @@ module Dispatch (sup : Supply) where
     events-running-fetch {hv} n ev env prog fs s (instr-alloc-heap ar k) cc bg wf h ftq =
       ccc-step-bs n (events-agree n) ev env prog fs s (instr-alloc-heap ar k)
         (bs-alloc-heap bss prog fs s ar k cc h ftq
+           (FlatMachine.straight-ok (instr-alloc-heap ar k) fs (step-ok prog fs (instr-alloc-heap ar k) (inv-run wf) h ftq))
+           regs-real
            (wf-regs (inv-wf wf) Input1)
            (inv-closure wf)
            (λ i → wf-regs (inv-wf wf) (Gp i))
