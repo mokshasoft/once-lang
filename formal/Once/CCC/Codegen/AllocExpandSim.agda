@@ -913,12 +913,22 @@ module _ (C : Classes) (P : AbstractTrace) (Sz : ℕ → Set) where
     z-fix ρ′ (SV-Ptr _)  = refl
     z-fix ρ′ (SV-Code _) = refl
 
-    word-rv : ∀ (ρ′ : ℕ → ℕ) (v : StoredValue FS) → sv-word (rv ρ′ v) ≡ sv-word v
-    word-rv ρ′ (SV-Lit Once.Type.fits-int _)   = refl
-    word-rv ρ′ (SV-Lit Once.Type.fits-float _) = refl
-    word-rv ρ′ (SV-Tag _)  = refl
-    word-rv ρ′ (SV-Ptr _)  = refl
-    word-rv ρ′ (SV-Code _) = refl
+    -- (its domain, a tag or an `Int` word, a constant the renaming keeps)
+    z-rvd : ∀ (ρ′ : ℕ → ℕ) (v : StoredValue FS) → FlatMachine.z-dom {FS} (rv ρ′ v) ≡ FlatMachine.z-dom {FS} v
+    z-rvd ρ′ (SV-Lit Once.Type.fits-int _)   = refl
+    z-rvd ρ′ (SV-Lit Once.Type.fits-float _) = refl
+    z-rvd ρ′ (SV-Tag _)  = refl
+    z-rvd ρ′ (SV-Ptr (AtStack _ _)) = refl
+    z-rvd ρ′ (SV-Ptr (AtDynamic _)) = refl
+    z-rvd ρ′ (SV-Code _) = refl
+
+    ∧-l : ∀ {a b} → Data.Bool._∧_ a b ≡ true → a ≡ true
+    ∧-l {true}  e = refl
+    ∧-l {false} ()
+
+    ∧-r : ∀ {a b} → Data.Bool._∧_ a b ≡ true → b ≡ true
+    ∧-r {true}  e = e
+    ∧-r {false} ()
 
     gate-of : ∀ (i : AbstractInstr) (fs′ : FlatState) b → FlatMachine.gate-ok {FS} i (floc fs′) (falloc fs′) ≡ b
             → LocState.faulted (floc (straight-at b i fs′)) ≡ false → FlatMachine.gate-ok {FS} i (floc fs′) (falloc fs′) ≡ true
@@ -929,10 +939,10 @@ module _ (C : Classes) (P : AbstractTrace) (Sz : ℕ → Set) where
          → LocState.faulted (floc (flat-exec-instr (instr-reg-op out-z) P fs)) ≡ false
          → Rel C P Sz (flat-exec-instr (instr-reg-op out-z) P fs) (flat-exec-instr (instr-reg-op out-z) E gs)
   step-z {fs} {gs} R f nf =
-    let og  = gate-of (instr-reg-op out-z) fs (nz-gate (LocState.regs (floc fs))) refl nf
-        oo  = nz-out (LocState.regs (floc fs)) og
+    let og  = gate-of (instr-reg-op out-z) fs (Data.Bool._∧_ (Registers.out-ok (LocState.regs (floc fs))) (FlatMachine.z-dom {FS} (Registers.output (LocState.regs (floc fs))))) refl nf
+        oo  = ∧-l og
         oog = nz-both (trans (L.LRel.l-ok (r-loc R) Output) oo)
-                (trans (cong sv-word (L.LRel.l-regs (r-loc R) Output oo)) (trans (word-rv (ρ R) (readReg (LocState.regs (floc fs)) Output)) (nz-sv (LocState.regs (floc fs)) og)))
+                (trans (cong (FlatMachine.z-dom {FS}) (L.LRel.l-regs (r-loc R) Output oo)) (trans (z-rvd (ρ R) (readReg (LocState.regs (floc fs)) Output)) (∧-r og)))
     in subst₂ (Rel C P Sz) (sym (FlatMachine.straight-pass {FS} (instr-reg-op out-z) fs og)) (sym (FlatMachine.straight-pass {FS} (instr-reg-op out-z) gs oog))
          (core-straight R _ _
            (subst (λ u → L.LRel (ρ R) (Live (falloc fs)) (r-inj R) (exec-reg-op out-z (floc fs))
@@ -1216,14 +1226,14 @@ module _ (C : Classes) (P : AbstractTrace) (Sz : ℕ → Set) where
       ∧-tt : ∀ x y → (x Data.Bool.∧ y) ≡ true → (x ≡ true) × (y ≡ true)
       ∧-tt true  y e = refl , e
       ∧-tt false y ()
-      allT = gate-true (opnds-gated (falloc fs) (floc fs) as Data.Bool.∧ (present (decodeM b (opndWords (floc fs) as)) Data.Bool.∧ (regIn FS d Data.Bool.∧ (FrameSemantics.fs-rsig FS si Data.Bool.∧ FlatMachine.opnds-fit {FS} (FrameSemantics.fs-memop FS) as)))) nf
+      allT = gate-true (opnds-gated (falloc fs) (floc fs) as Data.Bool.∧ (present (decodeM b (opndWords (floc fs) as)) Data.Bool.∧ (regIn FS d Data.Bool.∧ (FrameSemantics.fs-rsig FS si (Once.CCC.Machine.Flat.litsOf as) Data.Bool.∧ FlatMachine.opnds-fit {FS} (FrameSemantics.fs-memop FS) as)))) nf
       gT : opnds-gated (falloc fs) (floc fs) as ≡ true
       gT = proj₁ (∧-tt (opnds-gated (falloc fs) (floc fs) as) _ allT)
-      rest : (present (decodeM b (opndWords (floc fs) as)) Data.Bool.∧ (regIn FS d Data.Bool.∧ (FrameSemantics.fs-rsig FS si Data.Bool.∧ FlatMachine.opnds-fit {FS} (FrameSemantics.fs-memop FS) as))) ≡ true
+      rest : (present (decodeM b (opndWords (floc fs) as)) Data.Bool.∧ (regIn FS d Data.Bool.∧ (FrameSemantics.fs-rsig FS si (Once.CCC.Machine.Flat.litsOf as) Data.Bool.∧ FlatMachine.opnds-fit {FS} (FrameSemantics.fs-memop FS) as))) ≡ true
       rest = proj₂ (∧-tt (opnds-gated (falloc fs) (floc fs) as) _ allT)
       xT : present (decodeM b (opndWords (floc fs) as)) ≡ true
       xT = proj₁ (∧-tt (present (decodeM b (opndWords (floc fs) as))) _ rest)
-      dIn : (regIn FS d Data.Bool.∧ (FrameSemantics.fs-rsig FS si Data.Bool.∧ FlatMachine.opnds-fit {FS} (FrameSemantics.fs-memop FS) as)) ≡ true
+      dIn : (regIn FS d Data.Bool.∧ (FrameSemantics.fs-rsig FS si (Once.CCC.Machine.Flat.litsOf as) Data.Bool.∧ FlatMachine.opnds-fit {FS} (FrameSemantics.fs-memop FS) as)) ≡ true
       dIn = proj₂ (∧-tt (present (decodeM b (opndWords (floc fs) as))) _ rest)
       go : ∀ m → opndWords (floc fs) as ≡ m → Rel C P Sz (flat-step-straight i fs) (flat-step-straight i gs)
       go nothing  e = Data.Empty.⊥-elim (t≢f (trans (sym xT) (cong (λ z → present (decodeM b z)) e)))
