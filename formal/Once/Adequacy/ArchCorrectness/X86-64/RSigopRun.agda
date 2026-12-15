@@ -318,10 +318,14 @@ private
   lit-1 : ∀ k → Data.Nat.suc k Data.Nat.< imm32-bound → (W.norm (Data.Nat.suc k) Data.Nat.≡ᵇ W.negOne) ≡ false
   lit-1 k b = trans (cong (Data.Nat._≡ᵇ W.negOne) (lit-norm k b)) (≡ᵇ-false (Data.Nat.suc k) W.negOne (Data.Nat.Properties.<-≤-trans b bound-neg))
 
--- the registers the divide writes besides `t` (its dividend pair, the saved `rdx`, the divisor) and the compare's (`r8`)
+-- the registers the divide writes besides `t` (its dividend, the saved `rdx`, the divisor; `rdx` itself only where `t`
+-- is `rdi`, which the restore then copies) and the compare's (`r8`)
+rdxIf : Reg → List Reg
+rdxIf t = if eqR rdi t then rdx ∷ [] else []
+
 clob : COp → Reg → List Reg
-clob cdiv     t = rax ∷ rdx ∷ rdi ∷ r11 ∷ []
-clob crem     t = rax ∷ rdx ∷ rdi ∷ r11 ∷ []
+clob cdiv     t = rax ∷ rdi ∷ r11 ∷ rdxIf t
+clob crem     t = rax ∷ rdi ∷ r11 ∷ rdxIf t
 clob (ccmp o) t = r8 ∷ []
 clob cadd     t = []
 clob csub     t = []
@@ -333,18 +337,22 @@ private
   ∨-false {true}  ()
 
   -- out of the divide's registers
-  Out4 : Reg → Set
-  Out4 r = (eqR r rax ≡ false) × (eqR r rdx ≡ false) × (eqR r rdi ≡ false) × (eqR r r11 ≡ false)
+  Out3 : Reg → Set
+  Out3 r = (eqR r rax ≡ false) × (eqR r rdi ≡ false) × (eqR r r11 ≡ false)
 
-  out4 : ∀ r → inR r (rax ∷ rdx ∷ rdi ∷ r11 ∷ []) ≡ false → Out4 r
-  out4 r e =
+  out3 : ∀ r t → inR r (rax ∷ rdi ∷ r11 ∷ rdxIf t) ≡ false → Out3 r × (inR r (rdxIf t) ≡ false)
+  out3 r t e =
     let a = ∨-false e
         b = ∨-false (proj₂ a)
         c = ∨-false (proj₂ b)
-        d = ∨-false (proj₂ c)
-    in proj₁ a , proj₁ b , proj₁ c , proj₁ d
+    in (proj₁ a , proj₁ b , proj₁ c) , proj₂ c
 
-  clob-div : ∀ b t → clob (divOp b) t ≡ rax ∷ rdx ∷ rdi ∷ r11 ∷ []
+  -- `rdx` out of the list: `t` is no `rdi`
+  rdx-in : ∀ c r → eqR r rdx ≡ true → inR r (if c then rdx ∷ [] else []) ≡ false → c ≡ false
+  rdx-in false r e i = refl
+  rdx-in true  r e i = ⊥-elim (true≢false (trans (sym (cong (λ q → q Data.Bool.∨ false) e)) i))
+
+  clob-div : ∀ b t → clob (divOp b) t ≡ rax ∷ rdi ∷ r11 ∷ rdxIf t
   clob-div false t = refl
   clob-div true  t = refl
 
@@ -382,7 +390,7 @@ private
     in M.blk-++ prog (mv-blk prog rax rdx f0) (M.blk-++ prog (cqto-blk prog _) (M.blk-++ prog (mov-ri prog r11 (Data.Nat.suc k) _)
          (M.blk-++ prog (idiv-blk prog (rdx-f3 prog s (Data.Nat.suc k)) (lit-0 k bd) (lit-1 k bd)) (mv-blk prog rdx (if b then rdx else rax) (rdx-f4 prog s (Data.Nat.suc k)))))) s (λ r → refl)
 
-  rdx-kept : ∀ prog s n b r → eqR r rdx ≡ false → Out4 r → rdx-f5 prog s n b r ≡ readReg (regs s) r
+  rdx-kept : ∀ prog s n b r → eqR r rdx ≡ false → Out3 r → rdx-f5 prog s n b r ≡ readReg (regs s) r
   rdx-kept prog s n b r erdx o =
     let f0 = λ r → readReg (regs s) r
         f1 = M.upd prog f0 rax (f0 rdx)
@@ -390,7 +398,7 @@ private
         f3 = rdx-f3 prog s n
         f4′ = M.upd prog f3 rax (f3 rax W./ˢ f3 r11)
     in trans (M.upd-miss prog (rdx-f4 prog s n) rdx _ r erdx) (trans (M.upd-miss prog f4′ rdx _ r erdx) (trans (M.upd-miss prog f3 rax _ r (proj₁ o))
-         (trans (M.upd-miss prog f2 r11 _ r (proj₂ (proj₂ (proj₂ o)))) (trans (M.upd-miss prog f1 rdx _ r erdx) (M.upd-miss prog f0 rax _ r (proj₁ o))))))
+         (trans (M.upd-miss prog f2 r11 _ r (proj₂ (proj₂ o))) (trans (M.upd-miss prog f1 rdx _ r erdx) (M.upd-miss prog f0 rax _ r (proj₁ o))))))
 
   rdx-val : ∀ prog s n b → rdx-f5 prog s n b rdx ≡ opW 64 (divOp b) (readReg (regs s) rdx) (W.norm n)
   rdx-val prog s n false = refl
@@ -424,8 +432,8 @@ private
          (M.blk-++ prog (idiv-blk prog (oth-f4 prog s t (Data.Nat.suc k)) (lit-0 k bd) (lit-1 k bd))
             (M.blk-++ prog (mv-blk prog t (if b then rdx else rax) (oth-f5 prog s t (Data.Nat.suc k))) (mov-rr prog rdx rdi _)))))) s (λ r → refl)
 
-  oth-kept : ∀ prog s t n b r → eqR r t ≡ false → Out4 r → oth-f7 prog s t n b r ≡ readReg (regs s) r
-  oth-kept prog s t n b r et o =
+  oth-kept : ∀ prog s t n b r → eqR r t ≡ false → eqR r rdx ≡ false → Out3 r → oth-f7 prog s t n b r ≡ readReg (regs s) r
+  oth-kept prog s t n b r et erdx o =
     let f0 = λ r → readReg (regs s) r
         f1 = M.upd prog f0 rax (f0 t)
         f2 = M.upd prog f1 rdi (f1 rdx)
@@ -434,10 +442,21 @@ private
         f5′ = M.upd prog f4 rax (f4 rax W./ˢ f4 r11)
         f5 = oth-f5 prog s t n
         f6 = M.upd prog f5 t (f5 (if b then rdx else rax))
-    in trans (M.upd-miss prog f6 rdx _ r (proj₁ (proj₂ o))) (trans (M.upd-miss prog f5 t _ r et)
-         (trans (M.upd-miss prog f5′ rdx _ r (proj₁ (proj₂ o))) (trans (M.upd-miss prog f4 rax _ r (proj₁ o))
-         (trans (M.upd-miss prog f3 r11 _ r (proj₂ (proj₂ (proj₂ o)))) (trans (M.upd-miss prog f2 rdx _ r (proj₁ (proj₂ o)))
-         (trans (M.upd-miss prog f1 rdi _ r (proj₁ (proj₂ (proj₂ o)))) (M.upd-miss prog f0 rax _ r (proj₁ o))))))))
+    in trans (M.upd-miss prog f6 rdx _ r erdx) (trans (M.upd-miss prog f5 t _ r et)
+         (trans (M.upd-miss prog f5′ rdx _ r erdx) (trans (M.upd-miss prog f4 rax _ r (proj₁ o))
+         (trans (M.upd-miss prog f3 r11 _ r (proj₂ (proj₂ o))) (trans (M.upd-miss prog f2 rdx _ r erdx)
+         (trans (M.upd-miss prog f1 rdi _ r (proj₁ (proj₂ o))) (M.upd-miss prog f0 rax _ r (proj₁ o))))))))
+
+  -- `rdx` restored from `rdi`, which kept it where `t` is no `rdi`
+  oth-kept-rdx : ∀ prog s t n b → eqR rdi t ≡ false → oth-f7 prog s t n b rdx ≡ readReg (regs s) rdx
+  oth-kept-rdx prog s t n b e = M.upd-miss prog (oth-f5 prog s t n) t (oth-f5 prog s t n (if b then rdx else rax)) rdi e
+
+  oth-kept-at : ∀ prog s t n b r → eqR r t ≡ false → Out3 r → inR r (rdxIf t) ≡ false → (c : Bool) → eqR r rdx ≡ c
+              → oth-f7 prog s t n b r ≡ readReg (regs s) r
+  oth-kept-at prog s t n b r et o tl false e = oth-kept prog s t n b r et e o
+  oth-kept-at prog s t n b r et o tl true  e =
+    subst (λ q → oth-f7 prog s t n b q ≡ readReg (regs s) q) (sym (eqR-true {r} {rdx} e))
+          (oth-kept-rdx prog s t n b (rdx-in (eqR rdi t) r e tl))
 
   oth-val′ : ∀ prog s t n b → oth-f5 prog s t n (if b then rdx else rax) ≡ opW 64 (divOp b) (readReg (regs s) t) (W.norm n)
   oth-val′ prog s t n false = refl
@@ -455,7 +474,7 @@ private
                                           else mvR rax t ++ mov (reg rdi) (reg rdx) ∷ cqto ∷ mov (reg r11) (imm (Data.Nat.suc k)) ∷ idiv (reg r11)
                                                ∷ mvR t (if b then rdx else rax) ++ mov (reg rdx) (reg rdi) ∷ []) s′
                 × (readReg (regs s′) t ≡ opW 64 (divOp b) (readReg (regs s) t) (Once.Spec.Word.Width.fromℤ 64 (Data.Integer.Base.+_ (Data.Nat.suc k))))
-                × (∀ r → eqR r t ≡ false → Out4 r → readReg (regs s′) r ≡ readReg (regs s) r)
+                × (∀ r → eqR r t ≡ false → Out3 r → inR r (rdxIf t) ≡ false → readReg (regs s′) r ≡ readReg (regs s) r)
                 × (memory s′ ≡ memory s))
   div-at prog s t k b bd true e =
     let x = div-rdx-run prog s k b bd
@@ -463,13 +482,13 @@ private
     in proj₁ x , proj₁ (proj₂ x)
      , subst (λ q → readReg (regs (proj₁ x)) q ≡ opW 64 (divOp b) (readReg (regs s) q) (Once.Spec.Word.Width.fromℤ 64 (Data.Integer.Base.+_ (Data.Nat.suc k)))) (sym T)
              (trans (proj₁ (proj₂ (proj₂ x)) rdx) (rdx-val prog s (Data.Nat.suc k) b))
-     , (λ r et o → trans (proj₁ (proj₂ (proj₂ x)) r) (rdx-kept prog s (Data.Nat.suc k) b r (subst (λ q → eqR r q ≡ false) T et) o))
+     , (λ r et o tl → trans (proj₁ (proj₂ (proj₂ x)) r) (rdx-kept prog s (Data.Nat.suc k) b r (subst (λ q → eqR r q ≡ false) T et) o))
      , proj₂ (proj₂ (proj₂ x))
   div-at prog s t k b bd false e =
     let x = div-oth-run prog s t k b bd
     in proj₁ x , proj₁ (proj₂ x)
      , trans (proj₁ (proj₂ (proj₂ x)) t) (oth-val prog s t (Data.Nat.suc k) b e)
-     , (λ r et o → trans (proj₁ (proj₂ (proj₂ x)) r) (oth-kept prog s t (Data.Nat.suc k) b r et o))
+     , (λ r et o tl → trans (proj₁ (proj₂ (proj₂ x)) r) (oth-kept-at prog s t (Data.Nat.suc k) b r et o tl (eqR r rdx) refl))
      , proj₂ (proj₂ (proj₂ x))
 
 -- ★ the divide by a literal
@@ -477,7 +496,8 @@ div-step : ∀ prog s t k b → Data.Nat.suc k Data.Nat.< imm32-bound → DivPos
 div-step prog s t k b bd =
   let x = div-at prog s t k b bd (eqR t rdx) refl
   in proj₁ x , proj₁ (proj₂ x) , proj₁ (proj₂ (proj₂ x))
-   , (λ r et ic → proj₁ (proj₂ (proj₂ (proj₂ x))) r et (out4 r (subst (λ K → inR r K ≡ false) (clob-div b t) ic)))
+   , (λ r et ic → let p = out3 r t (subst (λ K → inR r K ≡ false) (clob-div b t) ic)
+                  in proj₁ (proj₂ (proj₂ (proj₂ x))) r et (proj₁ p) (proj₂ p))
    , proj₂ (proj₂ (proj₂ (proj₂ x)))
 
 -- the compare: `cmp t, src` sets ZF and SF, `setcc` writes the condition to `r8`'s low byte, `movzb` widens it into `t`

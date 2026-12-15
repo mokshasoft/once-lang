@@ -58,7 +58,7 @@ import Once.Target.X86-32.Backend
 open import Once.Adequacy.ArchCorrectness.X86-32.Entry o ι callees implements
   using (rooms; x86-32-frame-semantics; entry-frame-x86-32; entry-regs; start-flat; entry-corr; entry-wf; entry-like)
 open import Once.Adequacy.ArchCorrectness.X86-32.ConcFlatSim o
-  x86-32-frame-semantics refl refl refl (λ si → refl)
+  x86-32-frame-semantics refl refl refl (λ si ls → refl) (λ si ls → refl)
   (RB.frame-range o ι rooms) (RB.in-stack o ι rooms) refl refl
   (RB.tag-fits o ι rooms) (RB.lit-fits o ι rooms) (RB.float-fits o ι rooms) callees implements refl
  

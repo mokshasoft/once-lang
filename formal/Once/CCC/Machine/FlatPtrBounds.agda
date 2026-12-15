@@ -413,8 +413,11 @@ pb-reg-op bs ls (r-dead d) wf = mkPtrBounds (λ r → subst (PtrB bs) (sym (Once
 -- `out-z` writes a tag to Output
 pb-reg-op bs ls out-z wf =
   pb-write-reg bs ls Output (sv-z (readReg (regs ls) Output)) (pb-z bs (readReg (regs ls) Output)) wf
+-- (decision b) after the kill, which touches the bits alone
 pb-reg-op bs ls (r-sigop {B = B} si as d) wf =
-  pb-write-reg bs ls d _ (pb-rsig bs si (effect si) (fits-in-reg? B) (decodeM (SigOpInfo.baseA si) (opndWords ls as))) wf
+  pb-write-reg bs (record ls { regs = rkill (FrameSemantics.fs-rkill FS si (ropndLits as)) (regs ls) }) d _
+    (pb-rsig bs si (effect si) (fits-in-reg? B) (decodeM (SigOpInfo.baseA si) (opndWords ls as)))
+    (mkPtrBounds (λ r → subst (PtrB bs) (sym (rkill-read (FrameSemantics.fs-rkill FS si (ropndLits as)) (regs ls) r)) (pb-regs wf r)) (pb-heap wf) (pb-stack wf))
 
 ------------------------------------------------------------------------
 -- THE SIGOP OUTPUT: `Emits`/`Halts` produce `unit-storedvalue`; a `Pure`

@@ -2735,6 +2735,105 @@ sim-set {hv} fs s s' n (Gp i) v corr st e = record
             (trans (gp-eq corr j re (trans (sym (gp-upd-other i j true (Registers.gp-ok rg) ne)) ok))
                    (cong (enc-sv hv) (sym (writeReg-preserves rg (Gp i) (Gp j) v (λ { refl → ne refl })))))
 
+------------------------------------------------------------------------
+-- (plan 0.159 build-proto, decision b) A ROLE WRITE AFTER A KILL. A register SigOp whose code writes
+-- `Output`/`Input1` (x86's divide, `FrameSemantics.fs-rkill`) kills both before writing its answer
+-- (`SMCore.rkill`), so the machine owes them nothing: the other roles are kept (`Spared`), those two not.
+------------------------------------------------------------------------
+Spared : Bool → Role → Set
+Spared false ρ            = ⊤
+Spared true  role-out     = ⊥
+Spared true  role-in1     = ⊥
+Spared true  role-sp      = ⊤
+Spared true  role-clos    = ⊤
+Spared true  role-heap    = ⊤
+Spared true  (role-gp i)  = ⊤
+
+record SetsRoleK (k : Bool) (s s' : State) (ρ : Role) (v : Word) : Set where
+  field
+    k-at   : rreg s' (reg-of ρ) ≡ v
+    k-off  : ∀ ρ' → {Realised ρ'} → ¬ (ρ' ≡ ρ) → Spared k ρ' → rreg s' (reg-of ρ') ≡ rreg s (reg-of ρ')
+    k-mem  : memory s' ≡ memory s
+    k-halt : xhalted s' ≡ xhalted s
+open SetsRoleK
+
+-- with no kill, a role write
+sets-unkilled : ∀ {s s' ρ v} → SetsRoleK false s s' ρ v → SetsRole s s' ρ v
+sets-unkilled st = record { at-role = k-at st ; off-role = λ ρ' {re} ne → k-off st ρ' {re} ne tt ; keeps-mem = k-mem st ; keeps-halt = k-halt st }
+
+private
+  no-sp : ∀ r → ¬ (role-sp ≡ role-of r)
+  no-sp Input1 ()
+  no-sp Output ()
+  no-sp (Gp i) ()
+
+  no-clos : ∀ r → ¬ (role-clos ≡ role-of r)
+  no-clos Input1 ()
+  no-clos Output ()
+  no-clos (Gp i) ()
+
+  no-heap : ∀ r → ¬ (role-heap ≡ role-of r)
+  no-heap Input1 ()
+  no-heap Output ()
+  no-heap (Gp i) ()
+
+  -- the killed registers: the answer's, or nothing owed
+  kill-in1 : {hv : HeapView} (fs : FlatState) (s' : State) (r : AbstractReg) (v : StoredValue FS) {w : Word}
+           → rreg s' (reg-of (role-of r)) ≡ w → w ≡ enc-sv hv v
+           → reg-ok (writeReg (rkill true (regs (floc fs))) r v) Input1 ≡ true
+           → rreg s' in1-reg ≡ enc-sv hv (readReg (writeReg (rkill true (regs (floc fs))) r v) Input1)
+  kill-in1 fs s' Input1 v at e _ = trans at e
+  kill-in1 fs s' Output v at e ()
+  kill-in1 fs s' (Gp i) v at e ()
+
+  kill-out : {hv : HeapView} (fs : FlatState) (s' : State) (r : AbstractReg) (v : StoredValue FS) {w : Word}
+           → rreg s' (reg-of (role-of r)) ≡ w → w ≡ enc-sv hv v
+           → reg-ok (writeReg (rkill true (regs (floc fs))) r v) Output ≡ true
+           → rreg s' out-reg ≡ enc-sv hv (readReg (writeReg (rkill true (regs (floc fs))) r v) Output)
+  kill-out fs s' Output v at e _ = trans at e
+  kill-out fs s' Input1 v at e ()
+  kill-out fs s' (Gp i) v at e ()
+
+  kill-gp-at : {hv : HeapView} (fs : FlatState) (s s' : State) (i : ℕ) (v : StoredValue FS) {w : Word}
+             → FlatCorr hv fs s → SetsRoleK true s s' (role-gp i) w → w ≡ enc-sv hv v
+             → ∀ j → Realised (role-gp j) → reg-ok (writeReg (rkill true (regs (floc fs))) (Gp i) v) (Gp j) ≡ true → Dec (j ≡ i)
+             → rreg s' (reg-of (role-gp j)) ≡ enc-sv hv (readReg (writeReg (rkill true (regs (floc fs))) (Gp i) v) (Gp j))
+  kill-gp-at {hv} fs s s' i v corr st e j re ok (yes refl) =
+    trans (k-at st) (trans e (cong (enc-sv hv) (sym (writeReg-same (rkill true (regs (floc fs))) (Gp i) v))))
+  kill-gp-at {hv} fs s s' i v corr st e j re ok (no ne) =
+    trans (k-off st (role-gp j) {re} (λ { refl → ne refl }) tt)
+      (trans (gp-eq corr j re (trans (sym (gp-upd-other i j true (Registers.gp-ok (regs (floc fs))) ne)) ok))
+             (cong (enc-sv hv) (sym (writeReg-preserves (rkill true (regs (floc fs))) (Gp i) (Gp j) v (λ { refl → ne refl })))))
+
+  kill-gp : {hv : HeapView} (fs : FlatState) (s s' : State) (r : AbstractReg) (v : StoredValue FS) {w : Word}
+          → FlatCorr hv fs s → SetsRoleK true s s' (role-of r) w → w ≡ enc-sv hv v
+          → ∀ j → Realised (role-gp j) → reg-ok (writeReg (rkill true (regs (floc fs))) r v) (Gp j) ≡ true
+          → rreg s' (reg-of (role-gp j)) ≡ enc-sv hv (readReg (writeReg (rkill true (regs (floc fs))) r v) (Gp j))
+  kill-gp fs s s' Input1 v corr st e j re ok = trans (k-off st (role-gp j) {re} (λ ()) tt) (gp-eq corr j re ok)
+  kill-gp fs s s' Output v corr st e j re ok = trans (k-off st (role-gp j) {re} (λ ()) tt) (gp-eq corr j re ok)
+  kill-gp fs s s' (Gp i) v corr st e j re ok = kill-gp-at fs s s' i v corr st e j re ok (j ≟ i)
+
+sim-set-kill : {hv : HeapView} (fs : FlatState) (s s' : State) (n : ℕ) (r : AbstractReg) (v : StoredValue FS) {w : Word}
+  → FlatCorr hv fs s → SetsRoleK true s s' (role-of r) w → w ≡ enc-sv hv v
+  → FlatCorr hv (record fs { floc = record (floc fs) { regs = writeReg (rkill true (regs (floc fs))) r v } ; fpc = n }) s'
+sim-set-kill {hv} fs s s' n r v corr st e = record
+  { in1-eq = kill-in1 {hv} fs s' r v (k-at st) e ; out-eq = kill-out {hv} fs s' r v (k-at st) e ; gp-eq = kill-gp fs s s' r v corr st e
+  ; clos-eq = trans (k-off st role-clos (no-clos r) tt) (clos-eq corr) ; halt-eq = trans (k-halt st) (halt-eq corr)
+  ; sp-eq = trans (k-off st role-sp (no-sp r) tt) (sp-eq corr) ; frontier-eq = trans (k-off st role-heap (no-heap r) tt) (frontier-eq corr)
+  ; dom-fresh = dom-fresh corr ; dom-written = dom-written corr ; dom-sized = dom-sized corr
+  ; heap-eq = λ hl d → trans (cong (λ m → readMem m (haddr hv hl)) (k-mem st)) (heap-eq corr hl d)
+  ; lo-le = subst (lo hv ≤_) (sym (k-off st role-sp (no-sp r) tt)) (lo-le corr)
+  ; stack-eq = subst (λ m → StackWindows (amap hv) m (stackMem (floc fs)) (lo hv) (frames-of (falloc fs))) (sym (k-mem st)) (stack-eq corr)
+  ; lim-eq = λ q → trans (cong (λ m → readMem m heap-base) (k-mem st)) (lim-eq corr q)
+  ; rdead-def = λ j q → subst (λ m → RecDef m j) (sym (k-mem st)) (rdead-def corr j q) }
+
+-- ★ either way: the role write after the SigOp's kill
+sim-set-k : {hv : HeapView} (fs : FlatState) (s s' : State) (n : ℕ) (r : AbstractReg) (v : StoredValue FS) {w : Word} (k : Bool)
+  → FlatCorr hv fs s → SetsRoleK k s s' (role-of r) w → w ≡ enc-sv hv v
+  → FlatCorr hv (record fs { floc = record (floc fs) { regs = writeReg (rkill k (regs (floc fs))) r v } ; fpc = n }) s'
+sim-set-k fs s s' n r v false corr st e = sim-set fs s s' n r v corr (sets-unkilled st) e
+sim-set-k fs s s' n r v true  corr st e = sim-set-kill fs s s' n r v corr st e
+
 -- a register's value into another (`mov rax, rdi`, …). D769: between the two
 -- role registers the bit moves with the word (`mv-reg`), so the source need
 -- not be written: the machine register's word is the value's when it is

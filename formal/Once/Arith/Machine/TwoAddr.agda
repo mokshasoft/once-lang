@@ -22,7 +22,7 @@ open import Data.List.Relation.Unary.All using (All; []; _∷_)
 open import Data.List.Relation.Unary.All.Properties using (++⁺)
 open import Once.SigOp.Info using (SigOpInfo; module SigOpInfo)
 open import Once.Arith.CmpOp using (CmpOp)
-open import Once.Arith.Machine.Chain using (Chain; chain; COp; cadd; csub; cmul; cdiv; crem; ccmp; Leaf; lword; limm; chainSem; chainSemL; safeDiv)
+open import Once.Arith.Machine.Chain using (Chain; chain; COp; cadd; csub; cmul; cdiv; crem; ccmp; Leaf; lword; limm; chainSem; chainSemL; safeDiv; divides)
 
 record TwoAddrArch : Set₁ where
   field
@@ -124,6 +124,11 @@ module TwoAddr (A : TwoAddrArch) where
   -- (prototype) at the operands known to be literals
   inlineL : ∀ {A B} → SigOpInfo A B → (ℕ → Maybe ℕ) → Bool
   inlineL si ls = safeDiv (chainSemL imm-bound ls (SigOpInfo.sem si))
+
+  -- (decision b) whether the lowering at the literals `ls` divides: its code then writes the divide's fixed
+  -- registers, among them roles (`RegOps.rkill`)
+  killsL : ∀ {A B} → SigOpInfo A B → (ℕ → Maybe ℕ) → Bool
+  killsL si ls = divides (chainSemL imm-bound ls (SigOpInfo.sem si))
 
   litsOf : List Opnd → ℕ → Maybe ℕ
   litsOf []       i       = nothing

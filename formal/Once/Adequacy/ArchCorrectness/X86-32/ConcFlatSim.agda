@@ -79,6 +79,7 @@ import Once.Target.ABI.Window
 import Once.CCC.Codegen.StackDepth
 open import Once.CCC.FrameSemantics using (fs-numerics)
 open import Once.Target.Arch using (x86-32; arch-numerics)
+import Data.Bool
 module Once.Adequacy.ArchCorrectness.X86-32.ConcFlatSim (o : CanonicalName)
   (FS : FrameSemantics)
   (word-eq : frame-word FS ≡ slot-size)
@@ -92,7 +93,10 @@ module Once.Adequacy.ArchCorrectness.X86-32.ConcFlatSim (o : CanonicalName)
   (gp-eq : FrameSemantics.fs-gp FS ≡ Once.Target.GpOrder.size Once.Target.X86-32.PhysReg.gp-order)
   -- D643: the frame semantics computes inline the SigOps this arch does (`refl` at x86-32's)
   (rsig-eq : ∀ {A B} (si : Once.SigOp.Info.SigOpInfo A B)
-           → FrameSemantics.fs-rsig FS si ≡ Once.Arith.Machine.TwoAddr.TwoAddr.inline? Once.CCC.Target.X86-32.RegSigop.arch si)
+           → ∀ ls → FrameSemantics.fs-rsig FS si ls ≡ Data.Bool._∨_ (Once.Arith.Machine.TwoAddr.TwoAddr.inline? Once.CCC.Target.X86-32.RegSigop.arch si) (Once.Arith.Machine.TwoAddr.TwoAddr.inlineL Once.CCC.Target.X86-32.RegSigop.arch si ls))
+  -- decision b: the frame semantics kills `Output`/`Input1` where this arch's chain divides (`refl` at x86-32's)
+  (rkill-eq : ∀ {A B} (si : Once.SigOp.Info.SigOpInfo A B)
+           → ∀ ls → FrameSemantics.fs-rkill FS si ls ≡ Once.Arith.Machine.TwoAddr.TwoAddr.killsL Once.CCC.Target.X86-32.RegSigop.arch si ls)
   -- PLAN 0.70 PHASE C: the machine is finite. Spelled out against this
   -- module's own `FS`, as the bounds below are — the `…X86-32.ResourceBounds`
   -- copies pin `x86-32-frame-semantics` and are the types the APEX threads.
@@ -171,7 +175,7 @@ module FlatSimulation = Once.Adequacy.ArchCorrectness.X86-32.FlatSimulation o FS
   using (b-cmp-reg-imm; room-step-x86-32; start-step-x86-32; x86-32-block-steps; x86-32-link-claim; xrreg; module C; module CompiledCorrespondence)
 open FlatSimulation
 import Once.Adequacy.ArchCorrectness.X86-32.RSigopStep
-module RSigopStep = Once.Adequacy.ArchCorrectness.X86-32.RSigopStep o FS word-eq fmt-eq rsig-eq using (block-step-r-sigop)
+module RSigopStep = Once.Adequacy.ArchCorrectness.X86-32.RSigopStep o FS word-eq fmt-eq rsig-eq rkill-eq using (block-step-r-sigop)
 open FlatSimulation.CompiledCorrespondence using (CompiledCorr; module CompiledCorr)
 open FlatSimulation.CompiledCorrespondence.CompiledCorr using (dataCorr; pc-off)
 open import Once.CCC.Machine.FlatStoreWF FS using

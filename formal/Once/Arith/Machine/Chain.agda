@@ -102,3 +102,18 @@ chainSemL lim ls _ = nothing
 
 chainSem : ∀ {A B} → ℕ → SigOpSem A B → Maybe Chain
 chainSem lim = chainSemL lim (λ _ → nothing)
+
+-- (plan 0.159 build-proto, decision b) a chain that divides: on a two-address machine whose divide has fixed
+-- registers (x86's `idiv`), its code uses them, so the target's register SigOp kills them (`RegOps.rkill`)
+divL : List (COp × Leaf) → Bool
+divL []                 = false
+divL ((cdiv , _) ∷ os)   = true
+divL ((crem , _) ∷ os)   = true
+divL ((cadd , _) ∷ os)   = divL os
+divL ((csub , _) ∷ os)   = divL os
+divL ((cmul , _) ∷ os)   = divL os
+divL ((ccmp _ , _) ∷ os) = divL os
+
+divides : Maybe Chain → Bool
+divides (just (chain f os)) = divL os
+divides nothing             = false

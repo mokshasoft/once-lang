@@ -58,7 +58,7 @@ import Once.Target.RiscV64.Backend
 open import Once.Adequacy.ArchCorrectness.RiscV64.Entry o ι callees implements
   using (rooms; rv64-frame-semantics; entry-frame-riscv64; entry-regs; start-flat; entry-corr; entry-wf; entry-like)
 open import Once.Adequacy.ArchCorrectness.RiscV64.ConcFlatSim o
-  rv64-frame-semantics refl refl refl refl (λ si → refl) refl
+  rv64-frame-semantics refl refl refl refl (λ si ls → refl) refl
   (RB.frame-range o ι rooms) (RB.in-stack o ι rooms) refl refl
   (RB.tag-fits o ι rooms) (RB.lit-fits o ι rooms) (RB.float-fits o ι rooms) callees implements refl
   using (module Dispatch′; riscv64-arith-table)

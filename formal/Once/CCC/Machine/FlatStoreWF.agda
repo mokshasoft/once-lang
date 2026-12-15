@@ -787,6 +787,10 @@ wf-chainStep n f v l true  false (just nx) ls alloc wf =
   wf-chainFree n f nx l (proj₁ (freeBlock v ls alloc)) (proj₂ (freeBlock v ls alloc)) (wf-free v ls alloc wf)
 wf-chainStep n f v l true  false nothing   ls alloc wf = wf-fault wf , ≤-refl
 
+-- (decision b) a register SigOp's kill touches the bits alone, so the words are as well formed as before it
+wf-rkill : ∀ {n} {ls : LocState FS} k → StoreWF n ls → StoreWF n (record ls { regs = rkill k (regs ls) })
+wf-rkill {n} {ls} k wf = record { wf-regs = λ r → subst (sv-below n) (sym (rkill-read k (regs ls) r)) (wf-regs wf r) ; wf-heap = λ hl → wf-heap wf hl ; wf-stack = λ f j → wf-stack wf f j ; wf-fresh = λ hl le → wf-fresh wf hl le }
+
 mutual
   wf-abstract : ∀ (i : AbstractInstr) (ls : LocState FS) (alloc : AllocState {FS})
               → StoreWF (next-heap-ref alloc) ls → Preserves ls alloc (exec-abstract i ls alloc)
@@ -833,7 +837,7 @@ mutual
            ; wf-heap = wf-heap wf ; wf-stack = wf-stack wf ; wf-fresh = wf-fresh wf } , ≤-refl
   wf-abstract (instr-ctrl c) ls alloc wf = wf , ≤-refl
   wf-abstract (instr-reg-op (r-sigop {B = B} si as d)) ls alloc wf =
-    wf-write-reg d _ wf (rsig-below (next-heap-ref alloc) si (effect si) (fits-in-reg? B) (decodeM (SigOpInfo.baseA si) (opndWords ls as))
+    wf-write-reg d _ (wf-rkill (FrameSemantics.fs-rkill FS si (ropndLits as)) wf) (rsig-below (next-heap-ref alloc) si (effect si) (fits-in-reg? B) (decodeM (SigOpInfo.baseA si) (opndWords ls as))
                           (dec-okM (SigOpInfo.baseA si) (opndWords ls as) (words-below ls as wf))) , ≤-refl
   wf-abstract (instr-free-chain n) ls alloc wf =
     wf-chainFree n (next-heap-ref alloc) (readReg (regs ls) Output) (readReg (regs ls) Input1) ls alloc wf

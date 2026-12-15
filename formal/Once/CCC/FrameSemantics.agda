@@ -153,6 +153,10 @@ record FrameSemantics : Set₁ where
     -- a divide by a non-zero literal is computed inline, with no guard (D055).
     fs-rsig : ∀ {A B} → SigOpInfo A B → (ℕ → Maybe ℕ) → Bool
 
+    -- | (plan 0.159 build-proto, decision b) whether a register SigOp's code, at the operands' literals, writes
+    -- `Output`/`Input1` (`RegOps.rkill`): the flat machine kills both, and its gate keeps the operands out of them
+    fs-rkill : ∀ {A B} → SigOpInfo A B → (ℕ → Maybe ℕ) → Bool
+
     -- | D646: whether the target reads a register SigOp's operand from memory (`RegOps.mem-opnd`);
     -- where it does not, a register SigOp with a word in memory faults, where the arch would emit
     -- its trap.

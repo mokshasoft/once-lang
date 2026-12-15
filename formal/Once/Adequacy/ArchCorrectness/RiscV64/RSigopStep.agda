@@ -71,7 +71,7 @@ open FlatComposition using (blk-off; blk-off-suc; fetch-block-nth)
 import Once.Adequacy.ArchCorrectness.RiscV64.FlatSimulation as FSim
 open FSim o FS word-eq fmt-eq using (rreg'; module C; module CompiledCorrespondence)
 open CompiledCorrespondence using (RSigopStep; CompiledCorr; module CompiledCorr)
-open C.FlatCorrespondence using (HeapView; FlatCorr; SetsRole; enc-sv; RetAddrs; frames-of; module FlatCorr)
+open C.FlatCorrespondence using (HeapView; FlatCorr; enc-sv; RetAddrs; frames-of; module FlatCorr)
 import Once.Adequacy.ArchCorrectness.FlatCore.RSigopCorr
 module RC = Once.Adequacy.ArchCorrectness.FlatCore.RSigopCorr
   FS slot-size word-eq Reg riscv64-roles R.State rreg' R.State.memory R.State.halted R.heap-base
@@ -195,7 +195,7 @@ block-step-r-sigop {hv} prog fs s {A} {B} si as d cc h ft rl rr gk = go
     iT : FrameSemantics.fs-rsig FS si (litsOf as) ≡ true
     iT = proj₁ g₄
     fT : opnds-fit false as ≡ true
-    fT = subst (λ m → opnds-fit m as ≡ true) memop-eq (proj₂ g₄)
+    fT = subst (λ m → opnds-fit m as ≡ true) memop-eq (proj₁ (∧-tt (opnds-fit (FrameSemantics.fs-memop FS) as) (proj₂ g₄)))
     dec = present-just (decodeM b (opndWords (floc fs) as)) xT
     dm : decodeM b (opndWords (floc fs) as) ≡ just (proj₁ dec)
     dm = proj₂ dec
@@ -263,14 +263,16 @@ block-step-r-sigop {hv} prog fs s {A} {B} si as d cc h ft rl rr gk = go
     vEq = trans (cong (rSigopVal si (effect si) (fits-in-reg? B)) dm) (rsig-chain-lit si imm12-bound ws ec ed)
     eW : chainW 64 lv c ≡ enc-sv hv v
     eW = sym (trans (cong (enc-sv hv) vEq) (cong (λ k → chainW k lv c) (cong (8 *_) word-eq)))
-    sr : SetsRole s s′ (role-of d) (chainW 64 lv c)
+    -- the chain keeps every register but the destination and the scratch, so it holds at any kill (`fs-rkill`)
+    k = FrameSemantics.fs-rkill FS si (litsOf as)
+    sr : RC.FC.SetsRoleK k s s′ (role-of d) (chainW 64 lv c)
     sr = record
-      { at-role = trans (cong (R.readReg (rregs s′)) (sym (C.reg-for-areg d))) got
-      ; off-role = λ ρ′ {re′} ne → kept (reg-of ρ′)
+      { k-at = trans (cong (R.readReg (rregs s′)) (sym (C.reg-for-areg d))) got
+      ; k-off = λ ρ′ {re′} ne sp → kept (reg-of ρ′)
           (subst (λ q → eqR (reg-of ρ′) q ≡ false) (sym (C.reg-for-areg d)) (off-eqR ρ′ (role-of d) re′ reD ne))
           (role-t2 ρ′) (role-t3 ρ′)
-      ; keeps-mem = same
-      ; keeps-halt = trans (proj₂ (proj₂ st)) (sym halt-s) }
+      ; k-mem = same
+      ; k-halt = trans (proj₂ (proj₂ st)) (sym halt-s) }
     len-eq : length (compile-abstract i) ≡ length (ThreeAddr.chainCode arch rs d′ c)
     len-eq = cong length cd-eq
     exe : R.exec (length (compile-abstract i)) cp s ≡ just s′
@@ -284,7 +286,7 @@ block-step-r-sigop {hv} prog fs s {A} {B} si as d cc h ft rl rr gk = go
     raK = kept ra (no-ra d) refl refl
     cc′ : CompiledCorr hv prog (straight-go i fs) s′
     cc′ = record
-      { dataCorr = RC.FC.sim-set fs s s′ (suc (fpc fs)) d v dc sr eW
+      { dataCorr = RC.FC.sim-set-k fs s s′ (suc (fpc fs)) d v k dc sr eW
       ; pc-off = pco
       ; ret-eq = subst₂ (λ m x → RetAddrs (blk-off prog) m (λ _ w → x ≡ w) (flink fs) (frames-of (falloc fs)) (fret fs))
                    (sym same) (sym raK) (CompiledCorr.ret-eq cc)

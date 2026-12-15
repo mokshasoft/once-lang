@@ -45,17 +45,38 @@ open AllocState using (current-frame; frame-slots; saved-frames; next-slot; next
 open LocState using (regs; stackMem; heapMem; halted)
 open import Once.CCC.Machine.Locations using (ValueLocation; AtDynamic; AtStack)
 
--- (0.159 build-proto, task 2b) a register SigOp's operands' literals: the literal at each operand position
--- (`ro-lit n` ↦ `just n`), what the target's inline decision reads (`FrameSemantics.fs-rsig`)
+-- (0.159 build-proto, task 2b) a register SigOp's operands' literals (`SMCore.ropndLit`/`ropndLits`, which the
+-- step's kill reads as well)
 litOf : ROpnd → Maybe ℕ
-litOf (ro-reg r)  = nothing
-litOf (ro-at r k) = nothing
-litOf (ro-lit n)  = just n
+litOf = ropndLit
 
 litsOf : List ROpnd → ℕ → Maybe ℕ
-litsOf []       i       = nothing
-litsOf (o ∷ os) zero    = litOf o
-litsOf (o ∷ os) (suc i) = litsOf os i
+litsOf = ropndLits
+
+-- (decision b) where the target's code writes `Output`/`Input1` (`fs-rkill`), no operand is one of them (the code
+-- reads its operands after its divide) and the answer is no `Input1` (x86-64's divide saves `rdx` in it)
+ioReg : AbstractReg → Bool
+ioReg Input1 = true
+ioReg Output = true
+ioReg (Gp _) = false
+
+ioOpnd : ROpnd → Bool
+ioOpnd (ro-reg r)  = ioReg r
+ioOpnd (ro-at r k) = ioReg r
+ioOpnd (ro-lit n)  = false
+
+isIn1 : AbstractReg → Bool
+isIn1 Input1 = true
+isIn1 Output = false
+isIn1 (Gp _) = false
+
+offIO : List ROpnd → Bool
+offIO []       = true
+offIO (o ∷ os) = not (ioOpnd o) ∧ offIO os
+
+rk-ok : Bool → List ROpnd → AbstractReg → Bool
+rk-ok false as d = true
+rk-ok true  as d = offIO as ∧ not (isIn1 d)
 
 module FlatMachine {FS : FrameSemantics} where
   open MemOps {FS}
@@ -657,7 +678,7 @@ module FlatMachine {FS : FrameSemantics} where
   -- emit its trap; D646: and it reads the operands where they are)
   free-ok (instr-reg-op (r-sigop si as d)) loc al =
     opnds-gated al loc as ∧ present (decodeM (Once.SigOp.Info.SigOpInfo.baseA si) (opndWords loc as)) ∧ regIn FS d
-    ∧ (FrameSemantics.fs-rsig FS si (litsOf as) ∧ opnds-fit (FrameSemantics.fs-memop FS) as)
+    ∧ (FrameSemantics.fs-rsig FS si (litsOf as) ∧ (opnds-fit (FrameSemantics.fs-memop FS) as ∧ rk-ok (FrameSemantics.fs-rkill FS si (litsOf as)) as d))
   -- D769 (plan 0.111 S3a): `out-nz` reads `Output`, which must be written (D641), and a word (D773)
   free-ok (instr-reg-op out-nz) loc al = nz-gate (regs loc)
   -- (decided 2026-12-15) `out-z` flips a TAG: it steps on a tag or an `Int` word (whose machine word is the

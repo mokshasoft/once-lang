@@ -26,7 +26,7 @@ open import Data.Maybe.Base using (Maybe; just; nothing)
 open import Data.Product.Base using (Σ; _×_; _,_; proj₁; proj₂)
 open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; cong; cong₂; sym; trans; subst)
 import Once.Spec.Word as OnceWord
-open import Once.Arith.Machine.Chain using (Chain; chain; COp; cadd; csub; cmul; cdiv; crem; ccmp; Leaf; lword; limm; safeL)
+open import Once.Arith.Machine.Chain using (Chain; chain; COp; cadd; csub; cmul; cdiv; crem; ccmp; Leaf; lword; limm; safeL; divL)
 open import Once.Arith.Machine.ChainSem using (leafW; opW; restW; chainW; LeafOK; RestOK; ChainOK; LeafP; RestP; ChainP; Below; leafW-below; opW-below)
 open import Once.Arith.CmpOp using (cmp-bit)
 open import Once.Arith.Machine.TwoAddr using (TwoAddrArch; module TwoAddr)
@@ -370,6 +370,24 @@ module Run {A : TwoAddrArch} (M : TwoAddrSem A) where
   swap-safe rs d (chain f ((cdiv , l) ∷ xs))     h = h
   swap-safe rs d (chain f ((crem , l) ∷ xs))     h = h
   swap-safe rs d (chain f ((ccmp o , l) ∷ xs))   h = h
+
+  -- (decision b) the swap keeps whether the chain divides (it swaps a lone `+` or `*` alone)
+  private
+    swap-if-div : ∀ o → (∀ x → divL ((o , x) ∷ []) ≡ false) → ∀ b f l
+                → divL (Chain.rest (if b then chain l ((o , f) ∷ []) else chain f ((o , l) ∷ []))) ≡ divL ((o , l) ∷ [])
+    swap-if-div o h true  f l = trans (h f) (sym (h l))
+    swap-if-div o h false f l = refl
+
+  swap-div : ∀ rs d c → divL (Chain.rest (swap rs d c)) ≡ divL (Chain.rest c)
+  swap-div rs d (chain f [])                    = refl
+  swap-div rs d (chain f ((cadd , l) ∷ []))     = swap-if-div cadd (λ _ → refl) (readsL rs d l ∧ not (readsL rs d f)) f l
+  swap-div rs d (chain f ((cadd , l) ∷ x ∷ xs)) = refl
+  swap-div rs d (chain f ((csub , l) ∷ xs))     = refl
+  swap-div rs d (chain f ((cmul , l) ∷ []))     = swap-if-div cmul (λ _ → refl) (readsL rs d l ∧ not (readsL rs d f)) f l
+  swap-div rs d (chain f ((cmul , l) ∷ x ∷ xs)) = refl
+  swap-div rs d (chain f ((cdiv , l) ∷ xs))     = refl
+  swap-div rs d (chain f ((crem , l) ∷ xs))     = refl
+  swap-div rs d (chain f ((ccmp o , l) ∷ xs))   = refl
 
   -- ★ the registers a chain's code writes besides `d` and the spare: its ops' clobbers, into its target
   clobC : List Opnd → Reg → Chain → List Reg

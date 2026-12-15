@@ -93,7 +93,7 @@ arch = record
 
 -- ★ x86-32's register SigOps: the chains, an operand in a register or in memory
 reg-ops : RegOps
-reg-ops = record { inline = TwoAddr.inline? arch ; inlineL = TwoAddr.inlineL arch ; mem-opnd = true ; imm-opnd = true ; alloc-any = false ; align-1 = pred (Convention.sp-align-words fastcall-i386) ; sig-clob = Once.Target.GpOrder.sclob Once.Target.X86-32.PhysReg.gp-order }
+reg-ops = record { inline = TwoAddr.inline? arch ; inlineL = TwoAddr.inlineL arch ; mem-opnd = true ; imm-opnd = true ; alloc-any = false ; align-1 = pred (Convention.sp-align-words fastcall-i386) ; sig-clob = Once.Target.GpOrder.sclob Once.Target.X86-32.PhysReg.gp-order ; rkill = TwoAddr.killsL arch }
 
 -- ★ the lowering
 rsigop-x86-32 : ∀ {A B} → SigOpInfo A B → List Operand → Reg → Program

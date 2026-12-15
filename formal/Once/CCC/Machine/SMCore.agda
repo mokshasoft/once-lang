@@ -548,6 +548,19 @@ data ROpnd : Set where
   -- (plan 0.159 build-loop prototype) a literal `Int` word, the instruction's immediate (x86 `$n`)
   ro-lit : ℕ → ROpnd
 
+-- (0.159 build-proto, task 2b) a register SigOp's operands' literals: the literal at each operand position
+-- (`ro-lit n` ↦ `just n`), what the target's inline decision reads (`FrameSemantics.fs-rsig`, `fs-rkill`).
+-- `Flat.litOf`/`Flat.litsOf` name these.
+ropndLit : ROpnd → Maybe ℕ
+ropndLit (ro-reg r)  = nothing
+ropndLit (ro-at r k) = nothing
+ropndLit (ro-lit n)  = just n
+
+ropndLits : List ROpnd → ℕ → Maybe ℕ
+ropndLits []       i       = nothing
+ropndLits (o ∷ os) zero    = ropndLit o
+ropndLits (o ∷ os) (suc i) = ropndLits os i
+
 -- ★ (plan 0.165 C1) A BRANCH'S CONDITION: a register's word as a tag (D629: the tag 0 or not), or a
 -- comparison of two words, signed at the target's width (`CmpOp.cmp-word`) — a compare whose `Bool` is
 -- cased at once, `cmp; jcc` (x86), `beq`/`blt` (riscv), no 0/1 word and no tag. Its "tag 0" is the
@@ -601,6 +614,10 @@ record RegOps : Set₁ where
     -- plan 0.166 (D786, D787): the allocatable colours a buffer SigOp's code may write (an arith block, an external
     -- call), the caller-saved block `[0, sig-clob)` of the arch's register order; a name live across a SigOp sits above it
     sig-clob : ℕ
+    -- (plan 0.159 build-proto, decision b) whether a register SigOp's code, at the operands' literals, writes the
+    -- `Output`/`Input1` registers (x86's divide: `idiv` has fixed registers, `Chain.divides`): the flat machine
+    -- kills both (`setReg`), and its gate keeps the operands out of them (`Flat.free-ok`)
+    rkill    : ∀ {A B} → SigOpInfo A B → (ℕ → Maybe ℕ) → Bool
 
 -- plan 0.108: a word's truth as a tag — 0 is false (inl), anything else true
 -- (inr). Defined on the two value shapes a register word can be; `out-nz`
@@ -786,12 +803,23 @@ decodeM : ∀ {FS A} → Base ∅ₖ A → Maybe (List (StoredValue FS)) → May
 decodeM b (just ws) = decodeWs b ws
 decodeM b nothing   = nothing
 
+-- (decision b) a register SigOp whose code writes `Output`/`Input1` (`FrameSemantics.fs-rkill`) kills them, as an
+-- external call kills `Input1` (`ExternalCall.ext-regs`); its answer is written after
+-- (the bits alone, so the words stay the registers' whatever the flag)
+rkill : ∀ {FS} → Bool → Registers FS → Registers FS
+rkill k r = record r { in1-ok = if k then false else in1-ok r ; out-ok = if k then false else out-ok r }
+
+rkill-read : ∀ {FS} k (r : Registers FS) x → readReg (rkill k r) x ≡ readReg r x
+rkill-read k r Input1 = refl
+rkill-read k r Output = refl
+rkill-read k r (Gp i) = refl
+
 setReg : ∀ {FS} → RegOp → LocState FS → Registers FS
 setReg out-nz             s = writeReg (regs s) Output (sv-nz (readReg (regs s) Output))
 setReg out-z              s = writeReg (regs s) Output (sv-z (readReg (regs s) Output))
 setReg (r-dead d)         s = dropScratch d (regs s)
-setReg (r-sigop {B = B} si as d) s =
-  writeReg (regs s) d (rSigopVal si (effect si) (fits-in-reg? B) (decodeM (baseA si) (opndWords s as)))
+setReg {FS} (r-sigop {B = B} si as d) s =
+  writeReg (rkill (FrameSemantics.fs-rkill FS si (ropndLits as)) (regs s)) d (rSigopVal si (effect si) (fits-in-reg? B) (decodeM (baseA si) (opndWords s as)))
 
 -- Uniform record-update on `regs`: heapMem/stackMem/halted preserved
 -- definitionally for ANY op (the op case-split lives inside setReg; D635: it reads the state, an

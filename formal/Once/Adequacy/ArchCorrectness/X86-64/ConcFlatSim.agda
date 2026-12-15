@@ -25,7 +25,7 @@ open import Once.CCC.FrameSemantics using (FrameSemantics; module FrameSemantics
 open FrameSemantics using (frame-word)
 open import Once.CCC.Label using (once)
 open import Once.CCC.Target.X86-64.Syntax using
-  (slot-size; slots; reg; imm; mem; base+disp; mov; lea; add; sub; sbb; imul; cmp; test; jmp; je; jne; call; call-sym; ret; push; pop; nop; ud2; syscall; label; call-l; jbe-fwd; local-1; jbe-fwd2; local-2)
+  (slot-size; slots; reg; imm; mem; base+disp; mov; lea; add; sub; sbb; imul; cmp; test; jmp; je; jne; call; call-sym; ret; push; pop; nop; ud2; syscall; label; call-l; jbe-fwd; local-1; jbe-fwd2; local-2; cqto; idiv; setcc; movzb; jcc)
 open import Once.Target.X86-64.PhysReg using (Reg; rsp; rdi; rax; rsi)
 import Once.Target.GpOrder
 import Once.Target.X86-64.PhysReg
@@ -77,6 +77,7 @@ import Once.Target.ABI.Window
 import Once.CCC.Codegen.StackDepth
 open import Once.CCC.FrameSemantics using (fs-numerics)
 open import Once.Target.Arch using (x86-64; arch-numerics)
+import Data.Bool
 module Once.Adequacy.ArchCorrectness.X86-64.ConcFlatSim (o : CanonicalName)
   (FS : FrameSemantics)
   (word-eq : frame-word FS ≡ slot-size)
@@ -92,7 +93,10 @@ module Once.Adequacy.ArchCorrectness.X86-64.ConcFlatSim (o : CanonicalName)
   (sclob-eq : FrameSemantics.fs-sclob FS ≡ Once.Target.GpOrder.sclob Once.Target.X86-64.PhysReg.gp-order)
   -- D643: the frame semantics computes inline the SigOps this arch does (`refl` at x86-64's)
   (rsig-eq : ∀ {A B} (si : Once.SigOp.Info.SigOpInfo A B)
-           → FrameSemantics.fs-rsig FS si ≡ Once.Arith.Machine.TwoAddr.TwoAddr.inline? Once.CCC.Target.X86-64.RegSigop.arch si)
+           → ∀ ls → FrameSemantics.fs-rsig FS si ls ≡ Data.Bool._∨_ (Once.Arith.Machine.TwoAddr.TwoAddr.inline? Once.CCC.Target.X86-64.RegSigop.arch si) (Once.Arith.Machine.TwoAddr.TwoAddr.inlineL Once.CCC.Target.X86-64.RegSigop.arch si ls))
+  -- decision b: the frame semantics kills `Output`/`Input1` where this arch's chain divides (`refl` at x86-64's)
+  (rkill-eq : ∀ {A B} (si : Once.SigOp.Info.SigOpInfo A B)
+           → ∀ ls → FrameSemantics.fs-rkill FS si ls ≡ Once.Arith.Machine.TwoAddr.TwoAddr.killsL Once.CCC.Target.X86-64.RegSigop.arch si ls)
   -- PLAN 0.70 PHASE C: the machine is finite. Spelled out against this
   -- module's own `FS`, as the bounds below are — the `…X86-64.ResourceBounds`
   -- copies pin `x86-64-frame-semantics` and are the types the APEX threads.
@@ -170,7 +174,7 @@ module FlatSimulation = Once.Adequacy.ArchCorrectness.X86-64.FlatSimulation o FS
 open FlatSimulation
 open FlatSimulation.CompiledCorrespondence using (CompiledCorr; module CompiledCorr)
 import Once.Adequacy.ArchCorrectness.X86-64.RSigopStep
-module RSigopStep = Once.Adequacy.ArchCorrectness.X86-64.RSigopStep o FS word-eq fmt-eq rsig-eq using (block-step-r-sigop)
+module RSigopStep = Once.Adequacy.ArchCorrectness.X86-64.RSigopStep o FS word-eq fmt-eq rsig-eq rkill-eq using (block-step-r-sigop)
 open FlatSimulation.CompiledCorrespondence.CompiledCorr using (dataCorr; pc-off)
 open import Once.CCC.Machine.FlatStoreWF FS using
   ()
@@ -274,6 +278,11 @@ nonhalt-noncall prog s local-2    eq hnh = refl
 nonhalt-noncall prog s syscall    eq hnh = refl
 nonhalt-noncall prog s (label _)  eq hnh = refl
 nonhalt-noncall prog s (call-l _) eq hnh = refl
+nonhalt-noncall prog s cqto       eq hnh = refl
+nonhalt-noncall prog s (idiv _)   eq hnh = refl
+nonhalt-noncall prog s (setcc _ _) eq hnh = refl
+nonhalt-noncall prog s (movzb _ _) eq hnh = refl
+nonhalt-noncall prog s (jcc _ _)  eq hnh = refl
 
 ------------------------------------------------------------------------
 -- HOW FUEL PEELS, as six premise-free readouts (plan 0.65 G2 item 4, slice 3).
@@ -385,16 +394,23 @@ open import Data.List using (List)
 -- `EngineInterface`; the contents are identical.
 
 -- plan 0.119 D5: every control lowering is non-empty.
-open import Data.List using (length)
+open import Data.List using (length; _++_; []; _∷_)
 open import Data.Nat using (s≤s; z≤n)
+-- (the return's stack adjustment `spAdj` may be empty; the `ret` is there)
+private
+  len-snoc : ∀ (xs : List XS.Instr) y → 1 ≤ length (xs ++ y ∷ [])
+  len-snoc []       y = s≤s z≤n
+  len-snoc (x ∷ xs) y = s≤s z≤n
+
 ctrl-len-arch : ∀ (c : FlatCtrl) → 1 ≤ length (compile-abstract (instr-ctrl c))
 ctrl-len-arch (c-label _) = s≤s z≤n
 ctrl-len-arch (c-jmp _) = s≤s z≤n
 ctrl-len-arch (c-branch-tag-zero _) = s≤s z≤n
-ctrl-len-arch (c-branch-reg _ true _) = s≤s z≤n
-ctrl-len-arch (c-branch-reg _ false _) = s≤s z≤n
+ctrl-len-arch (c-branch-reg (cd-tag _) true _) = s≤s z≤n
+ctrl-len-arch (c-branch-reg (cd-tag _) false _) = s≤s z≤n
+ctrl-len-arch (c-branch-reg (cd-cmp _ _ _) _ _) = s≤s z≤n
 ctrl-len-arch (c-entry _ _) = s≤s z≤n
-ctrl-len-arch (c-ret _) = s≤s z≤n
+ctrl-len-arch (c-ret _) = len-snoc _ ret
 ctrl-len-arch (c-call-fn _) = s≤s z≤n
 ctrl-len-arch (c-start _ _) = s≤s z≤n
 ctrl-len-arch c-leave = s≤s z≤n

@@ -24,12 +24,13 @@ open import Data.Product.Base using (_×_; _,_; proj₁; proj₂)
 open import Data.Unit.Base using (⊤; tt)
 open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; cong₂; trans)
 import Relation.Binary.PropositionalEquality
-open import Once.Arith.Type using (NInt)
+open import Once.Arith.Type using (NInt; NFloat)
+open import Once.SigOp.Info using (SigOpSem; blockV; primV; ffiV; callsV; emitsV; haltsV)
 open import Once.Arith.Machine.Shape using (Path; flat-off)
 open import Once.Arith.Machine.IR
   using (MArithIR; alit; ainput; aadd; asub; amul; adiv; amod; aneg; acmp; afcmp; shape-as-type)
 open import Once.Arith.Machine.Chain
-  using (Chain; chain; COp; cadd; csub; cmul; cdiv; crem; ccmp; Leaf; lword; limm; leafOf; leafIn; snoc; leafChain; chainOf)
+  using (Chain; chain; COp; cadd; csub; cmul; cdiv; crem; ccmp; Leaf; lword; limm; leafOf; leafIn; snoc; leafChain; chainOf; chainSemL)
 open import Once.Arith.CmpOp using (cmp-bit)
 open import Once.Arith.SigOp.BlockSem using (block-semM; readLeafM)
 import Once.Spec.Word as OnceWord
@@ -139,6 +140,16 @@ chainOf-below : ∀ {sh} lim ls (e : MArithIR sh NInt) → ∀ {c} → chainOf l
 chainOf-below lim ls e =
   chainOf-okP (λ _ → ⊤) (Below lim) lim ls e (λ _ → tt)
     (λ n b → Data.Nat.Properties.<ᵇ⇒< n lim (Relation.Binary.PropositionalEquality.subst Data.Bool.T (Relation.Binary.PropositionalEquality.sym b) tt))
+
+-- …and a SigOp's (task 2b: at the literal operands `ls`)
+chainSemL-below : ∀ {A B} lim ls (s : SigOpSem A B) → ∀ {c} → chainSemL lim ls s ≡ just c → ChainP (λ _ → ⊤) (Below lim) c
+chainSemL-below lim ls (blockV {n = NInt} e _ _)   eq = chainOf-below lim ls e eq
+chainSemL-below lim ls (blockV {n = NFloat} e _ _) ()
+chainSemL-below lim ls (primV _)                    ()
+chainSemL-below lim ls ffiV                         ()
+chainSemL-below lim ls callsV                       ()
+chainSemL-below lim ls (emitsV _)                   ()
+chainSemL-below lim ls (haltsV _)                   ()
 
 -- a weaker property of the same words
 chainOK-map : ∀ {P Q : ℕ → Set} → (∀ i → P i → Q i) → ∀ c → ChainOK P c → ChainOK Q c
