@@ -47,7 +47,7 @@ open import Data.Nat.Base using (NonZero)
 open import Once.CCC.Machine.SMCore
 import Once.SigOp.Info
 import Once.SigOp.Words
-open import Data.Unit.Base using (⊤)
+open import Data.Unit.Base using (⊤; tt)
 open AllocState using (current-frame; frame-slots; saved-frames; next-heap-ref)
 open LocState using (regs; halted; heapMem; stackMem)
 open import Once.CCC.Machine.Locations using (AtDynamic; AtStack; Slot)
@@ -186,6 +186,13 @@ CondW s (cd-cmp o r x) =
 -- (bit equality with 0 needs no bound)
 CondW s (cd-zf r)      = ⊤
 
+-- (decision B) what a branch reads besides its words: at a compare with 0, the flags, which the
+-- machine's `zf-ok` (`EngineInterface.Machine`) says hold its register's zero test
+CondF : (State → Reg → Set) → State → Cond → Set
+CondF Z s (cd-tag r)     = ⊤
+CondF Z s (cd-cmp o r x) = ⊤
+CondF Z s (cd-zf r)      = Z s (RegRoles.areg roles r)
+
 ------------------------------------------------------------------------
 -- THE COMPILED CORRESPONDENCE.
 ------------------------------------------------------------------------
@@ -316,6 +323,26 @@ RSigopStep =
   → FlatMachine.gate-ok {FS} (instr-reg-op (r-sigop si as d)) (floc fs) (falloc fs) ≡ true
   → BlockStep hv prog fs s (instr-reg-op (r-sigop si as d))
 
+-- (decision B) …and one whose root writes the flags (`SMCore.ZfWriter`): past its block, the flags
+-- hold its destination's zero test (the compare with 0 right after it reads them, `CondF`)
+RSigopZf : (State → Reg → Set) → Set₁
+RSigopZf Z =
+  ∀ {hv : HeapView} prog fs s w r → ZfWriter w r → CompiledCorr hv prog fs s
+  → halted (floc fs) ≡ false
+  → fetch prog (fpc fs) ≡ just w
+  → CRL.RunLow prog fs
+  → CFC.RegsReal
+  → FlatMachine.gate-ok {FS} w (floc fs) (falloc fs) ≡ true
+  → ∀ s′ → exec (blk-len w) (compile-trace prog) s ≡ just s′
+  → Z s′ (RegRoles.areg roles r)
+
+-- …which a target that reads no flags (`zf-ok` `⊤`) owes nothing
+NoFlags : State → Reg → Set
+NoFlags _ _ = ⊤
+
+rsigop-zf-none : RSigopZf NoFlags
+rsigop-zf-none _ _ _ _ _ _ _ _ _ _ _ _ _ _ = tt
+
 ------------------------------------------------------------------------
 -- THE BLOCK-STEP SUPPLY (plan 0.65 G2 item 4, slice 2).
 --
@@ -355,7 +382,9 @@ RSigopStep =
 -- the field — the three-premise form was refutable).
 ------------------------------------------------------------------------
 -- `Set₁`: the fields quantify over `HeapView`, which is itself `Set₁`.
-record BlockSteps : Set₁ where
+-- (decision B: over what the machine's flags say, `zf-ok`, which a branch on
+-- them reads and the flags' writer provides)
+record BlockSteps (zf-ok : State → Reg → Set) : Set₁ where
   field
     -- D527: a register's value into another
     bs-load-reg :
@@ -389,6 +418,8 @@ record BlockSteps : Set₁ where
     -- D643/D644: a register SigOp past its gate: its operand words decode as its argument, its
     -- destination is a register the target has, and its body is a chain the target computes inline
     bs-r-sigop : RSigopStep
+    -- (decision B) …past one that writes the flags, they hold its destination's zero test
+    bs-r-sigop-zf : RSigopZf zf-ok
     ------------------------------------------------------------------
     -- GROUP 2 — the three that still take (cc, h, ft) at the DISPATCH SITE,
     -- read off the engine's calls rather than either arch's declaration.
@@ -632,6 +663,7 @@ record BlockSteps : Set₁ where
       → FlatMachine.polar {FS} z (FlatMachine.reg-test {FS} (falloc fs) (floc fs) r) ≡ just t
       → FlatMachine.polar {FS} z (condM s r) ≡ just t
       → CondW s r
+      → CondF zf-ok s r
       → (t ≡ true → Σ ℕ (λ j → FlatMachine.find-label {FS} prog m ≡ just j))
       → BlockStep hv prog fs s (instr-ctrl (c-branch-reg r z m))
     -- plan 0.108: a word's truth as a tag, given (from the shape discipline)

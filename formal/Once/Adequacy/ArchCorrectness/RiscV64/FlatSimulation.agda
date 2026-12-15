@@ -155,7 +155,7 @@ module CompiledCorrespondence = Once.Adequacy.ArchCorrectness.FlatCore.CompiledC
        riscv64-link-claim
        R.State.pc Program compile-trace R.find-label blk-off blk-len R.exec
        R.W.modulus
-  using (chain-compiled; dead-compiled; condM; CondW; BlockStep; BlockStepAt; BlockSteps; RSigopStep; CompiledCorr; store-guard; module CompiledCorr)
+  using (chain-compiled; dead-compiled; condM; CondW; BlockStep; BlockStepAt; BlockSteps; RSigopStep; RSigopZf; CondF; NoFlags; rsigop-zf-none; CompiledCorr; store-guard; module CompiledCorr)
 open CompiledCorrespondence
 open CompiledCorrespondence.CompiledCorr using (ret-eq; code-eq; dataCorr; pc-off)
 

@@ -86,6 +86,7 @@ open EI FS Reg using (Moves; moves-none; moves-one)
 open import Data.Product.Base using (Σ; _,_; _×_; proj₁; proj₂)
 open import Once.Type using (fits-int; fits-float)
 open import Data.Empty using (⊥; ⊥-elim)
+open import Data.Unit.Base using (⊤)
 open import Data.Maybe.Properties using (just-injective)
 open import Relation.Binary.PropositionalEquality.Core using (refl; sym; trans; cong)
 
@@ -108,7 +109,7 @@ import Once.Adequacy.ArchCorrectness.FlatCore.CompiledCorrespondence
 module CompiledCorrespondence = Once.Adequacy.ArchCorrectness.FlatCore.CompiledCorrespondence
        o FS slot-size word-eq Reg roles State rreg memory xhalted heap-base link-claim
        xpc (List Instr) compile-trace find-label blk-off blk-len exec modulus
-  using (BlockStep; BlockSteps; condM; opndM; CondW; CompiledCorr; fetch-just-drop; fetch-nothing-drop; slot-heap-disj; store-guard; module BlockSteps; module CompiledCorr; module InSpace)
+  using (BlockStep; BlockSteps; condM; opndM; CondW; CondF; CompiledCorr; fetch-just-drop; fetch-nothing-drop; slot-heap-disj; store-guard; module BlockSteps; module CompiledCorr; module InSpace)
 open CompiledCorrespondence
 open CompiledCorrespondence.CompiledCorr using (pc-off; dataCorr)
 
@@ -122,6 +123,7 @@ module RunContext′ = Once.Adequacy.ArchCorrectness.FlatCore.RunContext o FS sl
 open import Once.Adequacy.ArchCorrectness.FlatCore.RunLow o FS slot-size word-eq
   using (module RunLow; low-step-past)
   renaming (RunLow to RunAt)
+open import Once.Adequacy.ArchCorrectness.FlatCore.ZfArrive o FS slot-size word-eq using (zf-arrive)
 
 -- …and the data correspondence itself, which `CompiledCorrespondence` keeps
 -- private (an instance re-opened publicly would clash with the `C` every arch
@@ -209,6 +211,32 @@ flat-inv-step i prog fs ftq h lf inv = record
   ; inv-left    = trans (LeftPres.flat-exec-instr-left i lf prog fs) (inv-left inv)
   }
   where nxt = low-step-past prog fs i (inv-run inv) ftq h (inv-started inv)
+
+------------------------------------------------------------------------
+-- (decision B) THE FLAGS AT A COMPARE WITH 0, and how a step leaves them.
+-- Not a fact of the correspondence (`CompiledCorr`, which a block step
+-- re-establishes from its pre-state alone): it is the RUN's, that the compare
+-- is reached from its writer (`ZfArrive.zf-arrive`), so the induction carries it.
+------------------------------------------------------------------------
+-- a running state at a compare with 0: the flags hold its register's zero test
+FlagsAt : AbstractTrace → FlatState → State → Set
+FlagsAt prog fs s = halted (floc fs) ≡ false → ∀ r z ℓ
+                  → fetch prog (fpc fs) ≡ just (instr-ctrl (c-branch-reg (cd-zf r) z ℓ))
+                  → zf-ok s (RegRoles.areg roles r)
+
+-- what a step owes the flags past it: nothing, unless it is a register SigOp (a writer, `ZfWriter`)
+ZfPost : AbstractInstr → State → Set
+ZfPost (instr-reg-op (r-sigop si as d)) s′ = ∀ r → ZfWriter (instr-reg-op (r-sigop si as d)) r → zf-ok s′ (RegRoles.areg roles r)
+{-# CATCHALL #-}
+ZfPost _                                s′ = ⊤
+
+zf-post : ∀ i s′ → ZfPost i s′ → ∀ r → ZfWriter i r → zf-ok s′ (RegRoles.areg roles r)
+zf-post .(instr-reg-op (r-sigop si as (Gp g))) s′ zp .(Gp g) (zw si as g e) = zp (Gp g) (zw si as g e)
+
+-- …so past any step, by the arrival
+flags-post : ∀ prog fs i s′ → RunAt prog fs → fetch prog (fpc fs) ≡ just i → ZfPost i s′
+           → FlagsAt prog (flat-exec-instr i prog fs) s′
+flags-post prog fs i s′ run ftq zp hp r z ℓ fz = zf-post i s′ zp r (zf-arrive prog fs i run ftq hp r z ℓ fz)
 
 ------------------------------------------------------------------------
 -- WITNESS-FREE BLOCK CHAINING: if `exec L` reaches a NON-halted `s'`, then
@@ -501,6 +529,7 @@ record StuckSteps : Set₁ where
       → fetch prog (fpc fs) ≡ just (instr-ctrl (c-branch-reg r z m))
       → FlatMachine.polar {FS} z (condM s r) ≡ just true
       → CondW s r
+      → CondF zf-ok s r
       → FlatMachine.find-label {FS} prog m ≡ nothing
       → StuckAt ev env (compile-trace prog) s
 
@@ -605,7 +634,7 @@ StartStep prog fs s b rsv =
 
 record Supply : Set₁ where
   field
-    bss : BlockSteps
+    bss : BlockSteps zf-ok
     -- D488: the start (pc 0): proved per arch
     start-step : ∀ {hv : HeapView} prog fs s b rsv → RunAt prog fs
              → CompiledCorr hv prog fs s

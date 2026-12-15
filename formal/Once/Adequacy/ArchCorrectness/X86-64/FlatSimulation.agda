@@ -158,7 +158,7 @@ module CompiledCorrespondence = Once.Adequacy.ArchCorrectness.FlatCore.CompiledC
        x86-64-link-claim
        X.State.pc Program compile-trace X.find-label blk-off blk-len X.exec
        X.W.modulus
-  using (chain-compiled; dead-compiled; condM; opndM; CondW; BlockStep; BlockStepAt; BlockSteps; RSigopStep; CompiledCorr; store-guard; module CompiledCorr)
+  using (chain-compiled; dead-compiled; condM; opndM; CondW; BlockStep; BlockStepAt; BlockSteps; RSigopStep; RSigopZf; CondF; NoFlags; rsigop-zf-none; CompiledCorr; store-guard; module CompiledCorr)
 open CompiledCorrespondence
 open CompiledCorrespondence.CompiledCorr using (dataCorr; ret-eq; code-eq; pc-off)
 
@@ -3206,10 +3206,11 @@ block-step-lea-slot {hv} prog fs s r slot cc h ft slot<ns rr ok =
 -- them), so nothing can ever call them.
 ------------------------------------------------------------------------
 -- (D643: the register SigOp's step from its own module, `X86-64.RSigopStep`)
-x86-64-block-steps : RSigopStep → BlockSteps
+x86-64-block-steps : RSigopStep → BlockSteps NoFlags
 x86-64-block-steps rsig = record
   { bs-load-reg             = block-step-load-reg
   ; bs-r-sigop              = rsig
+  ; bs-r-sigop-zf           = rsigop-zf-none
   ; bs-c-label              = block-step-c-label
   ; bs-free-heap            = block-step-free-heap
   ; bs-free-chain           = block-step-free-chain
@@ -3234,7 +3235,7 @@ x86-64-block-steps rsig = record
   ; bs-store-at-stack           = block-step-store-at-stack
   ; bs-c-branch-tag-zero        = block-step-c-branch-tag-zero
   ; bs-c-branch-tag-nz          = block-step-c-branch-tag-nz
-  ; bs-c-branch-reg             = block-step-c-branch-reg
+  ; bs-c-branch-reg             = λ prog fs s r z m t cc h ft a w cw _ lbl → block-step-c-branch-reg prog fs s r z m t cc h ft a w cw lbl
   ; bs-out-nz                   = block-step-out-nz
   ; bs-out-z                    = block-step-out-z
   ; bs-r-dead                   = block-step-r-dead

@@ -405,6 +405,8 @@ riscv64-machine = record
   ; exec-zero = r-exec-zero ; exec-halted = r-exec-halted ; exec-end = r-exec-end
   ; exec-stuck = r-exec-stuck ; exec-step-halt = r-exec-step-halt
   ; exec-step-run = r-exec-step-run
+  -- (decision B) riscv64 has no flags: a compare with 0 tests its register (`beqz`/`bnez`)
+  ; zf-ok         = λ _ _ → Data.Unit.⊤   -- (`CompiledCorrespondence.NoFlags`)
   }
 
 
@@ -531,7 +533,7 @@ module FlatSimulation = Once.Adequacy.ArchCorrectness.RiscV64.FlatSimulation o F
   -- real source is the `FlatCorrespondence` import just below.
   ; module CompiledCorrespondence)
 open FlatSimulation
-open FlatSimulation.CompiledCorrespondence using (CompiledCorr; BlockStep; BlockSteps; condM; CondW)
+open FlatSimulation.CompiledCorrespondence using (CompiledCorr; BlockStep; BlockSteps; condM; CondW; NoFlags; rsigop-zf-none)
 import Once.Adequacy.ArchCorrectness.RiscV64.RSigopStep
 module RSigopStep = Once.Adequacy.ArchCorrectness.RiscV64.RSigopStep o FS word-eq fmt-eq rsig-eq memop-eq using (block-step-r-sigop)
 open FlatSimulation.CompiledCorrespondence.CompiledCorr using (dataCorr; pc-off)
@@ -745,7 +747,7 @@ riscv64-stuck-steps : StuckSteps
 riscv64-stuck-steps = record
   { st-c-jmp                = stuck-c-jmp
   ; st-c-branch-tag-zero     = stuck-c-branch-tag-zero
-  ; st-c-branch-reg          = stuck-c-branch-reg
+  ; st-c-branch-reg          = λ ev env prog fs s r z m cc h ft w cw _ nf → stuck-c-branch-reg ev env prog fs s r z m cc h ft w cw nf
   }
 
 ------------------------------------------------------------------------
@@ -755,10 +757,11 @@ riscv64-stuck-steps = record
 -- the record VALUE forces every one of them to line up with what the engine
 -- passes. This is that gate for riscv64.
 ------------------------------------------------------------------------
-riscv64-block-steps : BlockSteps
+riscv64-block-steps : BlockSteps NoFlags
 riscv64-block-steps = record
   { bs-load-reg             = block-step-load-reg
   ; bs-r-sigop              = RSigopStep.block-step-r-sigop
+  ; bs-r-sigop-zf           = rsigop-zf-none
   ; bs-c-label              = block-step-c-label
   ; bs-free-heap            = block-step-free-heap
   ; bs-free-chain           = block-step-free-chain
@@ -780,7 +783,7 @@ riscv64-block-steps = record
   ; bs-store-at-stack           = block-step-store-at-stack
   ; bs-c-branch-tag-zero        = block-step-c-branch-tag-zero
   ; bs-c-branch-tag-nz          = block-step-c-branch-tag-nz
-  ; bs-c-branch-reg             = block-step-c-branch-reg memop-eq
+  ; bs-c-branch-reg             = λ prog fs s r z m t cc h ft a w cw _ lbl → block-step-c-branch-reg memop-eq prog fs s r z m t cc h ft a w cw lbl
   ; bs-out-nz                   = block-step-out-nz
   ; bs-out-z                    = block-step-out-z
   ; bs-r-dead                   = block-step-r-dead

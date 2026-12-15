@@ -442,6 +442,8 @@ x86-64-machine = record
   ; exec-zero = x-exec-zero ; exec-halted = x-exec-halted ; exec-end = x-exec-end
   ; exec-stuck = x-exec-stuck ; exec-step-halt = x-exec-step-halt
   ; exec-step-run = x-exec-step-run
+  -- (decision B) the flags as yet read by no lowering (`CompiledCorrespondence.NoFlags`)
+  ; zf-ok         = λ _ _ → Data.Unit.⊤
   }
 
 
@@ -719,7 +721,7 @@ x86-64-stuck-steps : EE.StuckSteps
 x86-64-stuck-steps = record
   { st-c-jmp                 = stuck-c-jmp
   ; st-c-branch-tag-zero     = stuck-c-branch-tag-zero
-  ; st-c-branch-reg          = stuck-c-branch-reg
+  ; st-c-branch-reg          = λ ev env prog fs s r z m cc h ft w cw _ nf → stuck-c-branch-reg ev env prog fs s r z m cc h ft w cw nf
   }
 
 ------------------------------------------------------------------------

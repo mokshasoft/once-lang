@@ -140,6 +140,10 @@ record Machine (E : Emitter) : Set₁ where
     exec-step-run  : ∀ n prog s j s₁ → xhalted s ≡ false → mfetch prog (xpc s) ≡ just j
                    → mexecInstr prog s j ≡ just s₁ → xhalted s₁ ≡ false
                    → exec (suc n) prog s ≡ exec n prog s₁
+    -- (decision B) WHAT THE FLAGS SAY: they hold a register's zero test. A
+    -- target that lowers a compare with 0 (`SMCore.cd-zf`) as a branch on the
+    -- flags its writer left reads it there; one that does not says `⊤`.
+    zf-ok : State → Reg → Set
 
 ------------------------------------------------------------------------
 -- THE TRACE LOOP: `RunTraceCore.RunTrace`'s telescope, the real extractor and
