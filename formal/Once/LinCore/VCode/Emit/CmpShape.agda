@@ -18,7 +18,7 @@ open import Data.Nat using (ℕ)
 open import Data.List using (List; []; _∷_)
 open import Data.Maybe using (Maybe; just; nothing)
 open import Data.Product.Base using (Σ; _×_; _,_)
-open import Data.Bool using (true)
+open import Data.Bool using (true; _∧_)
 open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl)
 open import Once.Spec.Numerics using (TargetNum)
 open import Once.CCC.FrameSemantics using (FrameSemantics; fs-numerics)
@@ -29,7 +29,7 @@ open import Once.Type using (fits-int; fits-float; fits-in-reg?)
 open import Once.Arith.CmpOp using (CmpOp; cmp-bit)
 open import Once.Arith.Machine.Shape using (here-int; here-flt; go-fst; go-snd)
 open import Once.Arith.Machine.IR using (alit; aflit; ainput; aadd; asub; amul; adiv; amod; aneg; acmp; afcmp; ai2f)
-open import Once.SigOp.Info using (SigOpSem; SigOpInfo; mk-info'; blockV; primV; ffiV; callsV; emitsV; haltsV; effect-of)
+open import Once.SigOp.Info using (SigOpSem; SigOpInfo; mk-info'; blockV; primV; ffiV; callsV; emitsV; haltsV; effect-of; effect)
 import Once.Spec.Type
 import Once.LinCore.VCode.Compile.Emit
 
@@ -43,12 +43,17 @@ data CmpS : ∀ {A B} → SigOpSem A B → CmpOp → Set where
 
 module CmpInv (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : RegOps)
               (owner : _) (B : ℕ) (fb : ℕ) (col : ℕ → ℕ) (us : List ℕ) where
-  open Once.LinCore.VCode.Compile.Emit.Emit fmt ldConst k ro using (module InFun)
+  open Once.LinCore.VCode.Compile.Emit.Emit fmt ldConst k ro using (module InFun; pureE; wordsB; regK; kind)
   open InFun owner B fb col us using (cmpOfE)
 
   -- ★ the emission's reading, inverted
   cmp-inv : ∀ {A Bt} (s : SigOpSem A Bt) o → cmpOfE s ≡ just o → CmpS s o
   cmp-inv (blockV (acmp o (ainput (go-fst here-int)) (ainput (go-snd here-int))) refl refl) .o refl = cs o
+
+  -- the comparison a register SigOp: pure, its argument words, its answer one register
+  cmp-reg : ∀ {A Bt} n (s : SigOpSem A Bt) bA cB o → CmpS s o
+          → (pureE (effect (mk-info' n s bA cB)) ∧ wordsB bA ∧ regK (kind cB)) ≡ true
+  cmp-reg n _ (Once.Spec.Type.b-* Once.Spec.Type.b-Int Once.Spec.Type.b-Int) Once.Spec.Type.b-Int o (cs .o) = refl
 
 -- ★ the answer on two words: the comparison's 0/1 word at the target's width
 cmp-val : ∀ {A Bt} n (s : SigOpSem A Bt) bA cB o → CmpS s o → ∀ (ws : List (StoredValue FS))

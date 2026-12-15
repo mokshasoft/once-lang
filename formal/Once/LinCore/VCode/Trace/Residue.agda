@@ -51,7 +51,7 @@ module Once.LinCore.VCode.Trace.Residue (fmt : TargetNum) where
 
 open import Once.LinCore.Core.Syntax fmt using (Sig; module Sig)
 open import Once.LinCore.VCode.Syntax fmt using (VFun; module VFun; VIns; VCode; module Step; module Machine; _⨾_; jmp; brt; ret; leave;
-                                          vmov; vld; vaddr; valloc; vfree; vfreec; vlit; vtag; vcode; vnz; vst; vop; vcall; vcallc)
+                                          vmov; vld; vaddr; valloc; vfree; vfreec; vlit; vtag; vcode; vnz; vz; vst; vop; vcall; vcallc)
 import Once.LinCore.VCode.Check.Soundness
 import Once.LinCore.VCode.Emit.Stop
 import Once.LinCore.VCode.Compile.Emit
@@ -246,6 +246,7 @@ module VR {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInstr) 
     nv-res p j (vtag _ _ ⨾ _) e m _ = tt
     nv-res p j (vcode _ _ ⨾ _) e m _ = tt
     nv-res p j (vnz _ _ ⨾ _) e m _ = tt
+    nv-res p j (vz _ _ ⨾ _) e m _ = tt
     nv-res p j (vcall _ _ _ ⨾ _) e m _ = tt
     nv-res p j (vcallc _ _ _ _ ⨾ _) e m _ = tt
     nv-res p j (vfreec _ _ _ ⨾ _) e m _ = tt
@@ -269,6 +270,7 @@ module VR {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInstr) 
   plain-res (vtag _ _) c _ e m = tt
   plain-res (vcode _ _) c _ e m = tt
   plain-res (vnz _ _) c _ e m = tt
+  plain-res (vz _ _) c _ e m = tt
   plain-res (vfreec _ _ _) c _ e m = tt
 
   private
@@ -292,6 +294,7 @@ module VR {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInstr) 
   plain-code (vtag _ _) c _ h = cong VState.code (step-if refl h)
   plain-code (vcode _ _) c _ h = cong VState.code (step-if refl h)
   plain-code (vnz _ _) c _ h = cong VState.code (step-if refl h)
+  plain-code (vz _ _) c _ h = cong VState.code (step-if refl h)
   plain-code (vfreec _ _ _) c _ h = cong VState.code (step-if refl h)
 
   -- ★ the residue at a state, by an equation for its code (D700: the code named abstractly)
@@ -385,11 +388,15 @@ module RS {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInstr) 
     reg-eq (ST.b-* _ _) ()
     reg-eq (ST.b-+ _ _) ()
 
-  regSig→regShape : ∀ s → E.regSig s ≡ true → regShape s ≡ true
-  regSig→regShape s q =
-    let q₁ = ∧-r (E.inlOp (Sig.info s)) q
-        q₂ = ∧-r (E.pureE (effect (Sig.info s))) q₁
+  -- the register shape, the emission's spelling (pure, argument words, its answer a register's; no arch part)
+  shape→regShape : ∀ s → (E.pureE (effect (Sig.info s)) ∧ E.wordsB (SigOpInfo.baseA (Sig.info s)) ∧ E.regK (E.kind (SigOpInfo.conB (Sig.info s)))) ≡ true
+                 → regShape s ≡ true
+  shape→regShape s q₁ =
+    let q₂ = ∧-r (E.pureE (effect (Sig.info s))) q₁
         q₃ = ∧-r (E.wordsB (SigOpInfo.baseA (Sig.info s))) q₂
     in ∧-i (pure-eq (effect (Sig.info s)) (∧-l (E.pureE (effect (Sig.info s))) q₁))
            (∧-i (words-eq (SigOpInfo.baseA (Sig.info s)) (∧-l (E.wordsB (SigOpInfo.baseA (Sig.info s))) q₂))
                 (reg-eq (SigOpInfo.conB (Sig.info s)) q₃))
+
+  regSig→regShape : ∀ s → E.regSig s ≡ true → regShape s ≡ true
+  regSig→regShape s q = shape→regShape s (∧-r (E.inlOp (Sig.info s)) q)
