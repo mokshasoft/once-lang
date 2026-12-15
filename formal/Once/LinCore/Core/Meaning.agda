@@ -60,7 +60,7 @@ opB s x = fmapT (fromF (scod s)) (opF s (toF (sdom s) x))
 roundL : ∀ {b} {A B : Set} → (⊤ × A → T B) → ((⟦ Bt b ⟧ × ⊤) × A → T A) → A
        → FS (Kone ⊕f (Kb b ⊗f Idf)) (Mu (Kone ⊕f (Kb b ⊗f Idf))) → T (B ⊎ (Mu (Kone ⊕f (Kb b ⊗f Idf)) × A))
 roundL mn ms a (inj₁ u)       = fmapT inj₁ (mn (u , a))
-roundL mn ms a (inj₂ (h , t)) = fmapT (λ a′ → inj₂ (t , a′)) (ms ((h , tt) , a))
+roundL mn ms a (inj₂ (h , t)) = fmapT inj₂ (fmapT (t ,_) (ms ((h , tt) , a)))
 
 walkL : ∀ {b} {A B : Set} → (⊤ × A → T B) → ((⟦ Bt b ⟧ × ⊤) × A → T A) → Mu (Kone ⊕f (Kb b ⊗f Idf)) → A → T B
 walkL mn ms (inμ (inj₁ u))       a = mn (u , a)
@@ -69,7 +69,7 @@ walkL mn ms (inμ (inj₂ (h , t))) a = bindT (ms ((h , tt) , a)) (walkL mn ms t
 -- a counter (`Kone ⊕f Idf`)
 roundN : ∀ {A B : Set} → (⊤ × A → T B) → (⊤ × A → T A) → A → FS (Kone ⊕f Idf) (Mu (Kone ⊕f Idf)) → T (B ⊎ (Mu (Kone ⊕f Idf) × A))
 roundN mn ms a (inj₁ u) = fmapT inj₁ (mn (u , a))
-roundN mn ms a (inj₂ t) = fmapT (λ a′ → inj₂ (t , a′)) (ms (tt , a))
+roundN mn ms a (inj₂ t) = fmapT inj₂ (fmapT (t ,_) (ms (tt , a)))
 
 walkN : ∀ {A B : Set} → (⊤ × A → T B) → (⊤ × A → T A) → Mu (Kone ⊕f Idf) → A → T B
 walkN mn ms (inμ (inj₁ u)) a = mn (u , a)

@@ -122,6 +122,11 @@ module _ {Γ : Cx} (ρ : Env Γ) where
     blk-coh k-unf           e x             = ret≈
     blk-coh k-nout          e v             = ≈-refl
     blk-coh k-op            e x             = same refl
+    -- (prototype, AccLoop) a list walk's round: the next layer read, nil's call or the stepped accumulator
+    blk-coh (k-roundL βn βs) e (inμ (inj₁ u) , a)       = ≈-trans (same refl) (fmap≈ inj₁ (blk-coh βn e (u , a)))
+    blk-coh (k-roundL βn βs) e (inμ (inj₂ (h , t)) , a) = ≈-trans (same refl) (fmap≈ inj₂ (fmap≈ (t ,_) (blk-coh βs e ((h , tt) , a))))
+    blk-coh (k-roundN βn βs) e (inμ (inj₁ u) , a)       = ≈-trans (same refl) (fmap≈ inj₁ (blk-coh βn e (u , a)))
+    blk-coh (k-roundN βn βs) e (inμ (inj₂ t) , a)       = ≈-trans (same refl) (fmap≈ inj₂ (fmap≈ (t ,_) (blk-coh βs e (tt , a))))
 
     -- the fold of a block algebra is the block fold
     cata-coh : ∀ F {X : Set} {alg : FS F X → T∞ X} {algB : FS F X → T X}

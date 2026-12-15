@@ -43,19 +43,18 @@ open import Once.LinCore.CoreOpt.KnownClosure fmt
          pl-a₁; pl-a₂; pl-a₃; pl-a⁻₁; pl-a⁻₂; pl-a⁻₃; pl-sl; pl-sr; pl-ρ; pl-ρ⁻; pl-λ; pl-λ⁻; pl-b; plTm; pl?;
          Fd; fd-k; fd-f; fd-g; fd-l; fd-r; fd-b; fdX; fdRest; fdBody; enTm; fd?; Lv; Ev; evW)
 
-private
-  m1 : ∀ {A B : Set} → (A → B) → Maybe A → Maybe B
-  m1 f (just a) = just (f a)
-  m1 f nothing  = nothing
+m1 : ∀ {A B : Set} → (A → B) → Maybe A → Maybe B
+m1 f (just a) = just (f a)
+m1 f nothing  = nothing
 
-  m2 : ∀ {A B C : Set} → (A → B → C) → Maybe A → Maybe B → Maybe C
-  m2 f (just a) (just b) = just (f a b)
-  m2 f (just a) nothing  = nothing
-  m2 f nothing  _        = nothing
+m2 : ∀ {A B C : Set} → (A → B → C) → Maybe A → Maybe B → Maybe C
+m2 f (just a) (just b) = just (f a b)
+m2 f (just a) nothing  = nothing
+m2 f nothing  _        = nothing
 
-  orM : ∀ {A : Set} → Maybe A → Maybe A → Maybe A
-  orM (just a) m = just a
-  orM nothing  m = m
+orM : ∀ {A : Set} → Maybe A → Maybe A → Maybe A
+orM (just a) m = just a
+orM nothing  m = m
 
 ------------------------------------------------------------------------
 -- A leaf moved FORWARD through a structural map (`KnownClosure.pl?` the other way)

@@ -108,14 +108,13 @@ flatOk at-tail X = flatL X
 flatOk at-fuse X = flatL X
 flatOk at-acc X  = true
 
-private
-  kcC : ∀ {Γ E X g A B} → Bool → (b₀ : Tm Γ One (X ⊗t A) B) (γ : Gd g b₀) → Maybe (Kc (llamωᶜ {E = E} b₀ γ))
-  kcC true  b₀ γ = just (kc-c b₀ γ)
-  kcC false b₀ γ = nothing
+kcC : ∀ {Γ E X g A B} → Bool → (b₀ : Tm Γ One (X ⊗t A) B) (γ : Gd g b₀) → Maybe (Kc (llamωᶜ {E = E} b₀ γ))
+kcC true  b₀ γ = just (kc-c b₀ γ)
+kcC false b₀ γ = nothing
 
-  kcL : ∀ {Γ E X g A B} → Bool → (t : Tm Γ X A B) (γ : Gd g t) → Maybe (Kc (llamω {E = E} t γ))
-  kcL true  t γ = just (kc-l t γ)
-  kcL false t γ = nothing
+kcL : ∀ {Γ E X g A B} → Bool → (t : Tm Γ X A B) (γ : Gd g t) → Maybe (Kc (llamω {E = E} t γ))
+kcL true  t γ = just (kc-l t γ)
+kcL false t γ = nothing
 
 -- the closures the rule takes, by cost (the laws hold for every one): never more code or work than the
 -- call. (1) A body with a branch is not put in place (`branchFree`): the copies of what follows would
@@ -323,36 +322,35 @@ fdOne (fd-l d g) = fdOne d
 fdOne (fd-r f d) = fdOne d
 fdOne (fd-b d)   = fdOne d
 
-private
-  fdK : ∀ {Γ E X Y} {c : Tm Γ E X Y} → Maybe (Kc c) → Maybe (Fd c here)
-  fdK (just k) = just (fd-k k)
-  fdK nothing  = nothing
+fdK : ∀ {Γ E X Y} {c : Tm Γ E X Y} → Maybe (Kc c) → Maybe (Fd c here)
+fdK (just k) = just (fd-k k)
+fdK nothing  = nothing
 
-  fdF : ∀ {Γ E S U T Y} {f : Tm Γ E U T} {π : Pos T Y} → Maybe (Fd f π) → (g : Tm Γ E S U) → Maybe (Fd (f ∘l g) π)
-  fdF (just d) g = just (fd-f d g)
-  fdF nothing  g = nothing
+fdF : ∀ {Γ E S U T Y} {f : Tm Γ E U T} {π : Pos T Y} → Maybe (Fd f π) → (g : Tm Γ E S U) → Maybe (Fd (f ∘l g) π)
+fdF (just d) g = just (fd-f d g)
+fdF nothing  g = nothing
 
-  fdG : ∀ {Γ E S U T Y} {f : Tm Γ E U T} {g : Tm Γ E S U} {π : Pos T Y} {π₀ : Pos U Y} → Pl f π π₀ → Maybe (Fd g π₀)
-      → Maybe (Fd (f ∘l g) π)
-  fdG p (just d) = just (fd-g p d)
-  fdG p nothing  = nothing
+fdG : ∀ {Γ E S U T Y} {f : Tm Γ E U T} {g : Tm Γ E S U} {π : Pos T Y} {π₀ : Pos U Y} → Pl f π π₀ → Maybe (Fd g π₀)
+    → Maybe (Fd (f ∘l g) π)
+fdG p (just d) = just (fd-g p d)
+fdG p nothing  = nothing
 
-  fdL : ∀ {Γ E A B C D Y} {f : Tm Γ E A B} {π : Pos B Y} → Maybe (Fd f π) → (g : Tm Γ E C D) → Maybe (Fd (f ⊗l g) (pl π))
-  fdL (just d) g = just (fd-l d g)
-  fdL nothing  g = nothing
+fdL : ∀ {Γ E A B C D Y} {f : Tm Γ E A B} {π : Pos B Y} → Maybe (Fd f π) → (g : Tm Γ E C D) → Maybe (Fd (f ⊗l g) (pl π))
+fdL (just d) g = just (fd-l d g)
+fdL nothing  g = nothing
 
-  fdR : ∀ {Γ E A B C D Y} {g : Tm Γ E C D} {π : Pos D Y} (f : Tm Γ E A B) → Maybe (Fd g π) → Maybe (Fd (f ⊗l g) (pr π))
-  fdR f (just d) = just (fd-r f d)
-  fdR f nothing  = nothing
+fdR : ∀ {Γ E A B C D Y} {g : Tm Γ E C D} {π : Pos D Y} (f : Tm Γ E A B) → Maybe (Fd g π) → Maybe (Fd (f ⊗l g) (pr π))
+fdR f (just d) = just (fd-r f d)
+fdR f nothing  = nothing
 
-  fdB : ∀ {Γ E S T Y} {q : Tm Γ One S T} {π : Pos T Y} → Maybe (Fd {Γ} {One} q π) → Maybe (Fd (blift {E = E} q) π)
-  fdB (just d) = just (fd-b d)
-  fdB nothing  = nothing
+fdB : ∀ {Γ E S T Y} {q : Tm Γ One S T} {π : Pos T Y} → Maybe (Fd {Γ} {One} q π) → Maybe (Fd (blift {E = E} q) π)
+fdB (just d) = just (fd-b d)
+fdB nothing  = nothing
 
-  -- the first found
-  orM : ∀ {A : Set} → Maybe A → Maybe A → Maybe A
-  orM (just a) m = just a
-  orM nothing  m = m
+-- the first found
+orM : ∀ {A : Set} → Maybe A → Maybe A → Maybe A
+orM (just a) m = just a
+orM nothing  m = m
 
 -- the closures a search takes at a leaf (`kcAt tl`, or more: `CoreOpt.AccLoop`)
 Leaf : Cx → Set
@@ -406,21 +404,20 @@ betaE (ev-0 d) = fdBody d ∘l enTm (fdRest d)
 betaE (ev-∘ v) = betaE v
 betaE (ev-b v) = betaE v
 
-private
-  ev0 : ∀ {Γ E E′ S g A B} {lv : Lv E′ E} {q : Tm Γ E S (Fn many g A B ⊗t A)} → Maybe (Fd q (pl here))
-      → Maybe (Ev lv (levω {g = g} {A} {B} {E′}) q)
-  ev0 (just d) = just (ev-0 d)
-  ev0 nothing  = nothing
+ev0 : ∀ {Γ E E′ S g A B} {lv : Lv E′ E} {q : Tm Γ E S (Fn many g A B ⊗t A)} → Maybe (Fd q (pl here))
+    → Maybe (Ev lv (levω {g = g} {A} {B} {E′}) q)
+ev0 (just d) = just (ev-0 d)
+ev0 nothing  = nothing
 
-  ev∘ : ∀ {Γ E E′ S U B C} {lv : Lv E′ E} {f : Tm Γ E′ U C} {w : Tm Γ E′ B U} {q : Tm Γ E S B}
-      → Maybe (Ev lv f (atLv lv w ∘l q)) → Maybe (Ev lv (f ∘l w) q)
-  ev∘ (just v) = just (ev-∘ v)
-  ev∘ nothing  = nothing
+ev∘ : ∀ {Γ E E′ S U B C} {lv : Lv E′ E} {f : Tm Γ E′ U C} {w : Tm Γ E′ B U} {q : Tm Γ E S B}
+    → Maybe (Ev lv f (atLv lv w ∘l q)) → Maybe (Ev lv (f ∘l w) q)
+ev∘ (just v) = just (ev-∘ v)
+ev∘ nothing  = nothing
 
-  evB : ∀ {Γ E E′ S B C} {lv : Lv E′ E} {f : Tm Γ One B C} {q : Tm Γ E S B} → Maybe (Ev lv-one f q)
-      → Maybe (Ev lv (blift {E = E′} f) q)
-  evB (just v) = just (ev-b v)
-  evB nothing  = nothing
+evB : ∀ {Γ E E′ S B C} {lv : Lv E′ E} {f : Tm Γ One B C} {q : Tm Γ E S B} → Maybe (Ev lv-one f q)
+    → Maybe (Ev lv (blift {E = E′} f) q)
+evB (just v) = just (ev-b v)
+evB nothing  = nothing
 
 -- the call's shape, decided (`lf` the leaves taken)
 evW : ∀ {Γ E E′ S B C} → Leaf Γ → (lv : Lv E′ E) (f : Tm Γ E′ B C) (q : Tm Γ E S B) → Maybe (Ev lv f q)

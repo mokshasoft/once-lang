@@ -31,7 +31,7 @@ open import Once.LinCore.CoreOpt.Lifted fmt using (Known; known?; opt; optDefs; 
 open import Once.LinCore.CoreOpt.MaybeLaws fmt using (OkM)
 open import Once.LinCore.CoreOpt.OpsKept fmt bw using (P; ps-ds; KP; go-ok; KnownOps; known-ok; l⊆; r⊆; ⊆++; ⊆[]; ops-opt)
 open import Once.LinCore.CoreOpt.Pipeline fmt using (coreDefs; coreTm)
-open import Once.LinCore.CoreOpt.Recognise.Verdict fmt using (Verdict; forward-monoid; general)
+open import Once.LinCore.CoreOpt.Recognise.Verdict fmt using (Verdict; forward-monoid; general; store-map)
 open import Once.LinCore.CoreOpt.LentArm fmt
   using (LAlg; lentC; Cand; cand; stepS; stepK; step; steps; again; candC; pickL; candVerdict; lentAt)
 open import Once.LinCore.CoreOpt.Normalise fmt using (cap)
@@ -74,6 +74,7 @@ module _ {Γ} (ds : Defs Γ) {Z : List Sig} where
   pickL-ops : ∀ {E A B} (v : Verdict) (old new : Tm Γ E A B) → P ds old ⊆ Z → P ds new ⊆ Z → P ds (pickL v old new) ⊆ Z
   pickL-ops (forward-monoid m) old new ho hn = hn
   pickL-ops (general r)        old new ho hn = hn
+  pickL-ops (store-map m)      old new ho hn = ho
 
   -- ★ the rewrite at one composite calls only the composite's ops
   lentAt-ops : ∀ {F S X R} (D : Defs Γ) (a : SrcPath) (p : lentOn ≡ Data.Bool.true) (alg : LAlg Γ F X R) (q : Tm Γ One S X)
