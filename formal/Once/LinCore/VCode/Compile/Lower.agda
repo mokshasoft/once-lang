@@ -610,13 +610,16 @@ module Lowering (U : Univ)
   {-# CATCHALL #-}
   nullK κ = false
 
+  -- (the null side jumps to the join with the null result; the other calls, then jumps with the call's
+  -- results: `branchJ`'s shape, the join's names its fresh ones)
+  nullZ : Nm → ℕ → St → VCode ℕ × St
+  nullZ nullRes J σ = jmp J nullRes , σ
+
+  nullNZ : (Nm → VIns ℕ) → ℕ → Nm × St → VCode ℕ × St
+  nullNZ mk J (rs , σ) = mk rs ⨾ jmp J rs , σ
+
   nullC : ℕ → Nm → (Nm → VIns ℕ) → ℕ → (Nm → St → VCode ℕ × St) → St → VCode ℕ × St
-  nullC x nullRes mk w k σ =
-    let r₀ = reserve σ ; L0 = proj₁ r₀ ; r₁ = reserve (proj₂ r₀) ; L1 = proj₁ r₁ ; r₂ = reserve (proj₂ r₁) ; K = proj₁ r₂
-        rk = freshN w (proj₂ r₂) ; ys = proj₁ rk ; rc = freshN w (proj₂ rk) ; rs = proj₁ rc
-        σ₁ = fill L0 (vblock [] (jmp K nullRes)) (proj₂ rc)
-        σ₂ = fill L1 (vblock [] (mk rs ⨾ jmp K rs)) σ₁
-    in joinK K ys (brt x L0 [] L1 []) (k ys σ₂)
+  nullC x nullRes mk w k σ = branchJ x w (nullZ nullRes) (λ J σ₁ → nullNZ mk J (freshN w σ₁)) k σ
 
   callN : ∀ {Es A B S} → Nms (Es ∣ A ∷ S) → (κ : Key (bsig nothing A B)) → ℕ → Kont (Es ∣ B ∷ S) → St
         → Maybe (FlatK κ) → VCode ℕ × St

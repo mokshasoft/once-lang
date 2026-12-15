@@ -27,7 +27,7 @@ open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; 
 open import Data.List.Membership.Propositional using (_∈_)
 import Data.Empty
 import Data.Unit
-open import Data.Bool.Base using (Bool; true; false)
+open import Data.Bool.Base using (Bool; true; false; if_then_else_)
 open import Once.Spec.Numerics using (TargetNum)
 open import Once.LinCore.Core.FlatTypes using (Base)
 
@@ -41,10 +41,10 @@ open import Once.LinCore.Image.Configurations fmt bw using (_∣_)
 open import Once.LinCore.Image.Machine fmt bw
 open import Once.LinCore.Image.Universe fmt bw
 open import Once.LinCore.Core.Values fmt bw using (wsz)
-open import Once.LinCore.VCode.Syntax fmt using (vblock; VCode; VIns; brt; jmp; _⨾_; valloc; vtag)
+open import Once.LinCore.VCode.Syntax fmt using (vblock; VCode; VIns; brt; jmp; _⨾_; valloc; vtag; vcall)
 open import Once.LinCore.VCode.Compile.Lower fmt bw
 open import Once.LinCore.VCode.Lowering.BlocksGrow fmt bw
-open import Once.LinCore.Lower fmt bw using (idx)
+open import Once.LinCore.Lower fmt bw using (idx; nameOf)
 
 -- a reservation's index is past every earlier block
 res-< : ∀ a → length (St.blks a) < length (St.blks (proj₂ (reserve a)))
@@ -279,8 +279,17 @@ module At (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S
   Straight (eout {F = F₁})            = muLay F₁ ≡ lay-cell
   Straight (eoutq {F = F₁})           = muLay F₁ ≡ lay-cell
   Straight (xchg {F = F₁} _)          = muLay F₁ ≡ lay-cell
+  -- (plan 0.159 tree T4) a call whose key is tested at the call (a null-nil μ's copy or free) joins at a block
+  Straight (call κ)                   = nullK κ ≡ false
   {-# CATCHALL #-}
   Straight _           = Data.Unit.⊤
+
+  -- a test decided
+  if-false : ∀ {X : Set} b {x y : X} → b ≡ false → (if b then x else y) ≡ y
+  if-false b refl = refl
+
+  if-true : ∀ {X : Set} b {x y : X} → b ≡ true → (if b then x else y) ≡ x
+  if-true b refl = refl
 
   record Next {sh T} (q : VCode ℕ × St) (c : Codeᴵ sh T) (k : Kont T) : Set where
     field
@@ -319,19 +328,23 @@ module At (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S
   -- names only, at the same state
   callNNext : ∀ {Es A B S T} {c : Codeᴵ (Es ∣ B ∷ S) T} (nm : Nms (Es ∣ A ∷ S)) (κ : Key (bsig nothing A B)) j (ec : CIn c)
                 {k : Kont T} (kg : KG k) σ m
-            → Fin σ (proj₂ (callN nm κ j (λ nm′ σ′ → lowC nm′ c ec k σ′) σ m)) F
+            → nullK κ ≡ false → Fin σ (proj₂ (callN nm κ j (λ nm′ σ′ → lowC nm′ c ec k σ′) σ m)) F
             → Next (callN nm κ j (λ nm′ σ′ → lowC nm′ c ec k σ′) σ m) c k
-  callNNext nm κ j ec {k} kg σ (just (ffree w)) fi = record { L′ = vlow (withTop nm []) ec k kg σ fi ; ins = [] ; at = refl ; kk = refl }
-  callNNext {B = B} nm κ j ec {k} kg σ nothing fi =
-    let r = freshN (wsz B) σ in record { L′ = vlow (withTop nm (proj₁ r)) ec k kg (proj₂ r) (fin-from refl fi) ; ins = _ ∷ [] ; at = refl ; kk = refl }
+  callNNext nm κ j ec {k} kg σ (just (ffree w)) nk fi = record { L′ = vlow (withTop nm []) ec k kg σ fi ; ins = [] ; at = refl ; kk = refl }
+  callNNext {B = B} nm κ j ec {k} kg σ nothing nk fi =
+    let r = freshN (wsz B) σ in
+    record { L′ = vlow (withTop nm (proj₁ r)) ec k kg (proj₂ r) (fin-from refl (subst (λ q → Fin σ (proj₂ q) F) (if-false (nullK κ) nk) fi))
+           ; ins = vcall (nameOf j) (topO nm) (proj₁ r) ∷ [] ; at = cong proj₁ (if-false (nullK κ) nk) ; kk = refl }
 
   callJNext : ∀ {E Es A B S T} {c : Codeᴵ (E ∷ Es ∣ B ∷ S) T} (nm : Nms (E ∷ Es ∣ A ∷ S)) (κ : Key (bsig (just E) A B)) j (ec : CIn c)
                 {k : Kont T} (kg : KG k) σ m
-            → Fin σ (proj₂ (callJ nm κ j (λ nm′ σ′ → lowC nm′ c ec k σ′) σ m)) F
+            → nullK κ ≡ false → Fin σ (proj₂ (callJ nm κ j (λ nm′ σ′ → lowC nm′ c ec k σ′) σ m)) F
             → Next (callJ nm κ j (λ nm′ σ′ → lowC nm′ c ec k σ′) σ m) c k
-  callJNext nm κ j ec {k} kg σ (just (fcopy w)) fi = record { L′ = vlow (withTop nm (topE nm)) ec k kg σ fi ; ins = [] ; at = refl ; kk = refl }
-  callJNext {B = B} nm κ j ec {k} kg σ nothing fi =
-    let r = freshN (wsz B) σ in record { L′ = vlow (withTop nm (proj₁ r)) ec k kg (proj₂ r) (fin-from refl fi) ; ins = _ ∷ [] ; at = refl ; kk = refl }
+  callJNext nm κ j ec {k} kg σ (just (fcopy w)) nk fi = record { L′ = vlow (withTop nm (topE nm)) ec k kg σ fi ; ins = [] ; at = refl ; kk = refl }
+  callJNext {B = B} nm κ j ec {k} kg σ nothing nk fi =
+    let r = freshN (wsz B) σ in
+    record { L′ = vlow (withTop nm (proj₁ r)) ec k kg (proj₂ r) (fin-from refl (subst (λ q → Fin σ (proj₂ q) F) (if-false (nullK κ) nk) fi))
+           ; ins = vcall (nameOf j) (topE nm ++ topO nm) (proj₁ r) ∷ [] ; at = cong proj₁ (if-false (nullK κ) nk) ; kk = refl }
 
   nextAt : ∀ {sh sh′ T} {i : Insᴵ sh sh′} {c : Codeᴵ sh′ T} (L : VLow (i ⨾ c)) → Straight i
          → Next (lowC (VLow.nm L) (i ⨾ c) (VLow.ev L) (VLow.k L) (VLow.σ L)) c (VLow.k L)
@@ -399,7 +412,7 @@ module At (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S
       codeNext (_ ∘l _) () _ f
       codeNext (_ ⊗l _) () _ f
       codeNext dup () _ f
-      codeNext (lcase _ _) () _ f
+      codeNext g′@(lcase _ _) ei′ _ f = gen g′ ei′ f
       codeNext lzero () _ f
       codeNext (lcata _ _ _) () _ f
       codeNext (lapp _) () _ f
@@ -443,8 +456,8 @@ module At (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S
         preNextEq kg (ldN (hd p) 0 (proj₁ r) ++ stN (hd p) 0 l) (Nms.envN nm ∥ₙ (p ∷ proj₁ r ∷ tlA (tlA o))) ec (proj₂ r)
           (xchgL-cell lay (wsz L₁) p l kk σ e) refl f
   -- a call: the call, its results' fresh names; (G1) a flat copy or free: the names only
-  nextAt {i = call {bsig nothing A B} κ} {c = c} (vlow nm (ei , ec) k kg σ fi) _ = callNNext nm κ (idx ei) ec kg σ (flatK? κ) fi
-  nextAt {i = call {bsig (just E) A B} κ} {c = c} (vlow nm (ei , ec) k kg σ fi) _ = callJNext nm κ (idx ei) ec kg σ (flatK? κ) fi
+  nextAt {i = call {bsig nothing A B} κ} {c = c} (vlow nm (ei , ec) k kg σ fi) nk = callNNext nm κ (idx ei) ec kg σ (flatK? κ) nk fi
+  nextAt {i = call {bsig (just E) A B} κ} {c = c} (vlow nm (ei , ec) k kg σ fi) nk = callJNext nm κ (idx ei) ec kg σ (flatK? κ) nk fi
   nextAt {i = icall {B = B}} {c = c} (vlow nm (ei , ec) k kg σ fi) _ =
     let r = freshN (wsz B) σ in record { L′ = vlow (withTop nm (proj₁ r)) ec k kg (proj₂ r) (fin-from refl fi) ; ins = _ ∷ [] ; at = refl ; kk = refl }
   nextAt {i = icallω {B = B}} {c = c} (vlow nm (ei , ec) k kg σ fi) _ =
@@ -614,6 +627,32 @@ module At (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S
   muOut-null : ∀ lay w fr p (kk : Nm → St → VCode ℕ × St) σ → lay ≡ lay-null
              → muOut lay w fr p kk σ ≡ branchJ p w (outZ w) (outNZ w fr p) kk σ
   muOut-null lay-null w fr p kk σ refl = refl
+
+  -- (plan 0.159 tree T4) at a null-nil μ's free: the null test, its two blocks and the join (`branchJ`'s, `JoinAt`)
+  callNNull : ∀ {Es A B S T} {c : Codeᴵ (Es ∣ B ∷ S) T} (nm : Nms (Es ∣ A ∷ S)) (κ : Key (bsig nothing A B)) j (ec : CIn c)
+                {k : Kont T} (kg : KG k) σ
+            → nullK κ ≡ true → Fin σ (proj₂ (callN nm κ j (λ nm′ σ′ → lowC nm′ c ec k σ′) σ nothing)) F
+            → JoinAt (hd (topO nm)) (wsz B) (nullZ []) (λ J σ₁ → nullNZ (vcall (nameOf j) (topO nm)) J (freshN (wsz B) σ₁))
+                     (λ rs σ′ → lowC (withTop nm rs) c ec k σ′) σ
+  callNNull {B = B} {c = c} nm κ j ec {k} kg σ nk fi =
+    joinAt (hd (topO nm)) (wsz B) (nullZ []) (λ J σ₁ → nullNZ (vcall (nameOf j) (topO nm)) J (freshN (wsz B) σ₁))
+           (λ rs σ′ → lowC (withTop nm rs) c ec k σ′) σ
+           (λ J σ₁ → grows-refl) (λ J σ₁ → grows-same refl (freshN-≤ (wsz B) σ₁))
+           (λ rs σ₁ → lowC-g (withTop nm rs) c ec kg σ₁)
+           (subst (λ q → Fin σ (proj₂ q) F) (if-true (nullK κ) nk) fi)
+
+  -- (plan 0.159 tree T4) at a null-nil μ's copy: the null test (a null copies to itself), its blocks and the join
+  callJNull : ∀ {E Es A B S T} {c : Codeᴵ (E ∷ Es ∣ B ∷ S) T} (nm : Nms (E ∷ Es ∣ A ∷ S)) (κ : Key (bsig (just E) A B)) j (ec : CIn c)
+                {k : Kont T} (kg : KG k) σ
+            → nullK κ ≡ true → Fin σ (proj₂ (callJ nm κ j (λ nm′ σ′ → lowC nm′ c ec k σ′) σ nothing)) F
+            → JoinAt (hd (topE nm)) (wsz B) (nullZ (topE nm)) (λ J σ₁ → nullNZ (vcall (nameOf j) (topE nm ++ topO nm)) J (freshN (wsz B) σ₁))
+                     (λ rs σ′ → lowC (withTop nm rs) c ec k σ′) σ
+  callJNull {B = B} {c = c} nm κ j ec {k} kg σ nk fi =
+    joinAt (hd (topE nm)) (wsz B) (nullZ (topE nm)) (λ J σ₁ → nullNZ (vcall (nameOf j) (topE nm ++ topO nm)) J (freshN (wsz B) σ₁))
+           (λ rs σ′ → lowC (withTop nm rs) c ec k σ′) σ
+           (λ J σ₁ → grows-refl) (λ J σ₁ → grows-same refl (freshN-≤ (wsz B) σ₁))
+           (λ rs σ₁ → lowC-g (withTop nm rs) c ec kg σ₁)
+           (subst (λ q → Fin σ (proj₂ q) F) (if-true (nullK κ) nk) fi)
 
   -- the join's lowering of what follows, over the layer's names then the node's
   outK : ∀ {F₁ Es S T} (nm : Nms (μt F₁ ∷ Es ∣ S)) (c : Codeᴵ (LF∙ F₁ (μt F₁) ∷ μt F₁ ∷ Es ∣ S) T) → CIn c → Kont T

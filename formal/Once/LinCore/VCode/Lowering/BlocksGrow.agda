@@ -213,22 +213,35 @@ module G (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S)
   if-g true  x y gx gy = gx
   if-g false x y gx gy = gy
 
-  -- (plan 0.159 tree T4) a null-tested call: three blocks reserved, the join's and the call's names, the two arms
-  -- filled, the continuation, the join filled
+  -- ★ D621: a two-way branch to a join block: three reserved, the zero side, the other, the join filled
+  branchJ-g : ∀ t w {z nz kk} → (∀ J σ → Grows σ (proj₂ (z J σ))) → (∀ J σ → Grows σ (proj₂ (nz J σ))) → KGN kk
+            → ∀ σ → Grows σ (proj₂ (branchJ t w z nz kk σ))
+  branchJ-g t w {z} {nz} {kk} zg nzg kg σ =
+    let s₁ = proj₂ (reserve σ) ; s₂ = proj₂ (reserve s₁) ; s₃ = proj₂ (reserve s₂)
+        J = length (St.blks s₂)
+        r₄ = freshN w s₃ ; s₄ = proj₂ r₄
+        g₁ : Grows σ s₁
+        g₁ = grows-reserve {σ}
+        g₂ = grows-trans g₁ (grows-reserve {s₁})
+        g₃ = grows-trans g₂ (grows-reserve {s₂})
+        g₄ = grows-trans g₃ (grows-same {s₃} {s₄} refl (freshN-≤ w s₃))
+        a₅ = z J s₄
+        h₅ = grows-trans g₄ (zg J s₄)
+        f₅ = grows-fill {s = σ} (vblock [] (proj₁ a₅)) (grows-refl {σ}) h₅
+        σ₆ = fill (length (St.blks σ)) (vblock [] (proj₁ a₅)) (proj₂ a₅)
+        a₇ = nz J σ₆
+        h₇ = grows-trans f₅ (nzg J σ₆)
+        f₇ = grows-fill {s = s₁} (vblock [] (proj₁ a₇)) g₁ h₇
+        σ₈ = fill (length (St.blks s₁)) (vblock [] (proj₁ a₇)) (proj₂ a₇)
+        a₉ = kk (proj₁ r₄) σ₈
+        h₉ = grows-trans f₇ (kg (proj₁ r₄) σ₈)
+    in grows-fill {s = s₂} (vblock (proj₁ r₄) (proj₁ a₉)) g₂ h₉
+
+  -- (plan 0.159 tree T4) a null-tested call: `branchJ`'s shape
   nullC-g : ∀ x nullRes (mk : Nm → VIns ℕ) w {kk} → KGN kk → ∀ σ → Grows σ (proj₂ (nullC x nullRes mk w kk σ))
   nullC-g x nullRes mk w {kk} kg σ =
-    let s₀ = proj₂ (reserve σ) ; s₁ = proj₂ (reserve s₀) ; s₂ = proj₂ (reserve s₁)
-        rk = freshN w s₂ ; s₃ = proj₂ rk ; rc = freshN w s₃ ; s₄ = proj₂ rc
-        g₀ : Grows σ s₀
-        g₀ = grows-reserve
-        g₁ = grows-trans g₀ (grows-reserve {s₀}) ; g₂ = grows-trans g₁ (grows-reserve {s₁})
-        g₃ = grows-trans g₂ (grows-same {s₂} {s₃} refl (freshN-≤ w s₂))
-        g₄ = grows-trans g₃ (grows-same {s₃} {s₄} refl (freshN-≤ w s₃))
-        f₁ = grows-fill {s = σ} (vblock [] (jmp (proj₁ (reserve s₁)) nullRes)) grows-refl g₄
-        σ₁ = fill (proj₁ (reserve σ)) (vblock [] (jmp (proj₁ (reserve s₁)) nullRes)) s₄
-        f₂ = grows-fill {s = s₀} (vblock [] (mk (proj₁ rc) ⨾ jmp (proj₁ (reserve s₁)) (proj₁ rc))) g₀ f₁
-        σ₂ = fill (proj₁ (reserve s₀)) (vblock [] (mk (proj₁ rc) ⨾ jmp (proj₁ (reserve s₁)) (proj₁ rc))) σ₁
-    in grows-fill {s = s₁} (vblock (proj₁ rk) (proj₁ (kk (proj₁ rk) σ₂))) g₁ (grows-trans f₂ (kg (proj₁ rk) σ₂))
+    branchJ-g x w {nullZ nullRes} {λ J σ₁ → nullNZ mk J (freshN w σ₁)} {kk}
+      (λ J σ₁ → grows-refl) (λ J σ₁ → grows-same refl (freshN-≤ w σ₁)) kg σ
 
   -- (G1) a direct call, or a flat copy's or free's renaming
   callN-g : ∀ {Es A B S} (nm : Nms (Es ∣ A ∷ S)) (κ : Key (bsig nothing A B)) j {k : Kont (Es ∣ B ∷ S)} → KG k
@@ -268,30 +281,6 @@ module G (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S)
         f₄ = grows-fill {s = s₃} _ g₃ f₃ ; f₅ = grows-fill {s = s₄} _ g₄ f₄ ; f₆ = grows-fill {s = s₅} _ g₅ f₅
         f₇ = grows-fill {s = s₆} _ g₆ f₆ ; f₈ = grows-fill {s = s₇} _ g₇ f₇
     in grows-fill {s = s₈} _ g₈ f₈
-
-  -- ★ D621: a two-way branch to a join block: three reserved, the zero side, the other, the join filled
-  branchJ-g : ∀ t w {z nz kk} → (∀ J σ → Grows σ (proj₂ (z J σ))) → (∀ J σ → Grows σ (proj₂ (nz J σ))) → KGN kk
-            → ∀ σ → Grows σ (proj₂ (branchJ t w z nz kk σ))
-  branchJ-g t w {z} {nz} {kk} zg nzg kg σ =
-    let s₁ = proj₂ (reserve σ) ; s₂ = proj₂ (reserve s₁) ; s₃ = proj₂ (reserve s₂)
-        J = length (St.blks s₂)
-        r₄ = freshN w s₃ ; s₄ = proj₂ r₄
-        g₁ : Grows σ s₁
-        g₁ = grows-reserve {σ}
-        g₂ = grows-trans g₁ (grows-reserve {s₁})
-        g₃ = grows-trans g₂ (grows-reserve {s₂})
-        g₄ = grows-trans g₃ (grows-same {s₃} {s₄} refl (freshN-≤ w s₃))
-        a₅ = z J s₄
-        h₅ = grows-trans g₄ (zg J s₄)
-        f₅ = grows-fill {s = σ} (vblock [] (proj₁ a₅)) (grows-refl {σ}) h₅
-        σ₆ = fill (length (St.blks σ)) (vblock [] (proj₁ a₅)) (proj₂ a₅)
-        a₇ = nz J σ₆
-        h₇ = grows-trans f₅ (nzg J σ₆)
-        f₇ = grows-fill {s = s₁} (vblock [] (proj₁ a₇)) g₁ h₇
-        σ₈ = fill (length (St.blks s₁)) (vblock [] (proj₁ a₇)) (proj₂ a₇)
-        a₉ = kk (proj₁ r₄) σ₈
-        h₉ = grows-trans f₇ (kg (proj₁ r₄) σ₈)
-    in grows-fill {s = s₂} (vblock (proj₁ r₄) (proj₁ a₉)) g₂ h₉
 
   muIn-g : ∀ lay w ns {kk} → KGN kk → ∀ σ → Grows σ (proj₂ (muIn lay w ns kk σ))
   muIn-g lay-cell w ns {kk} kg σ = let r = freshN 1 σ in pre-g (valloc (hd (proj₁ r)) (cellW lay-cell w) ∷ stN (hd (proj₁ r)) 0 ns) (kk (proj₁ r) (proj₂ r)) (grows-from refl (freshN-≤ 1 σ) (kg _ _))

@@ -60,8 +60,9 @@ open import Once.LinCore.Core.Values fmt bw using (wsz; hdr)
 open import Once.LinCore.Image.Universe fmt bw using (Univ; module Univ; AKey; allK; cty; module In)
 open import Once.LinCore.Lower fmt bw using (nameOf; tl; idx; lentW; cmpOf; opSig)
 open import Once.LinCore.VCode.Syntax fmt using (VFun; module VFun; VBlock; vblock; module VBlock; VCode; VIns; _⨾_; jmp; brt; ret; leave;
-  vmov; vld; vst; vaddr; valloc; vfree; vfreec; vlit; vtag; vcode; vop; vnz; vcall; vcallc)
+  vmov; vld; vst; vaddr; valloc; vfree; vfreec; vlit; vtag; vcode; vop; vnz; vz; vcall; vcallc)
 open import Once.LinCore.VCode.Compile.Lower fmt bw
+open import Once.LinCore.Core.BoolSwap fmt using (sw; nsw; swapV)
 open import Once.LinCore.CoreOpt.Rewrite fmt using (isAddSem)
 open import Once.LinCore.CoreOpt.Recognise.Entry using (g-head; g-lit)
 open import Once.LinCore.CoreOpt.Recognise.Monoid fmt using (MonoidFold; mfold; mcase; monoidFold?)
@@ -131,6 +132,7 @@ module R (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S)
   RI (vlit d v)      = ⊤
   RI (vtag d t)      = TagW t   -- D765 continued: a coproduct injection's
   RI (vnz d s)       = ⊤
+  RI (vz d s)        = ⊤
   RI (vcallc c w as rs) = ⊤
 
   -- the builder's blocks, a run's result, a continuation's
@@ -263,11 +265,16 @@ module R (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S)
   opCode-ok s p nothing  e ns n = (s , p , sym (cong (opSig s) e)) ∷ []
   opCode-ok s p (just o) e ns n = (s , p , sym (cong (opSig s) e)) ∷ tt ∷ []
 
+  -- (the bool prototype) the braiding of `Bool`: its one `vz`, or nothing
+  swapL-ok : ∀ {Γ A B C} (f : LTm Γ A C) (g : LTm Γ B C) ns n v → All RI (proj₁ (swapL f g ns n v))
+  swapL-ok f g ns n sw  = tt ∷ []
+  swapL-ok f g ns n nsw = []
+
   lowP-ok : ∀ {Γ} (ds : Defs Γ) {A B} (g : LTm Γ A B) (ev : PrimIn ds g) ns n → All RI (proj₁ (lowP ds g ev ns n))
   lowP-ok ds lid           () ns n
   lowP-ok ds (f ∘l g)      () ns n
   lowP-ok ds (f ⊗l g)      () ns n
-  lowP-ok ds (lcase f g)   () ns n
+  lowP-ok ds (lcase f g)   ev ns n = swapL-ok f g ns n (swapV f g)
   lowP-ok ds lzero         () ns n
   lowP-ok ds (lcata F w alg) () ns n
   lowP-ok ds (liter f φ)   () ns n
@@ -475,6 +482,18 @@ module R (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S)
   callK-ok : ∀ (i : Nm → VIns ℕ) w kk σ → (∀ rs → RI (i rs)) → KN kk → Gs σ → Ok (callK i w kk σ)
   callK-ok i w kk σ ri kn g = (ri _ , proj₁ (kn _ _ g)) , proj₂ (kn _ _ g)
 
+  -- (the cata prototype) a call skipped at a null pointer: the branch, its two blocks and the join
+  nullC-ok : ∀ x nullRes (mk : Nm → VIns ℕ) w kk σ → (∀ rs → RI (mk rs)) → KN kk → Gs σ → Ok (nullC x nullRes mk w kk σ)
+  nullC-ok x nullRes mk w kk σ ri kn g =
+    branchJ-ok x w (nullZ nullRes) (λ J σ₁ → nullNZ mk J (freshN w σ₁)) kk σ
+      (λ J σ₁ g₁ → tt , g₁)
+      (λ J σ₁ g₁ → (ri (proj₁ (freshN w σ₁)) , tt) , g₁)
+      kn g
+
+  if-ok : ∀ b {r r′} → Ok r → Ok r′ → Ok (if b then r else r′)
+  if-ok true  o o′ = o
+  if-ok false o o′ = o′
+
   ----------------------------------------------------------------------
   -- ★ a prim
   ----------------------------------------------------------------------
@@ -508,7 +527,7 @@ module R (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S)
   primC-ok ds lid           () a kk σ kn gd
   primC-ok ds (f ∘l g)      () a kk σ kn gd
   primC-ok ds (f ⊗l g)      () a kk σ kn gd
-  primC-ok ds (lcase f g)   () a kk σ kn gd
+  primC-ok ds (lcase f g) ev a kk σ kn gd = primL-ok ds (lcase f g) ev a kk σ kn gd
   primC-ok ds lzero         () a kk σ kn gd
   primC-ok ds (lcata F w alg) () a kk σ kn gd
   primC-ok ds (liter f φ)   () a kk σ kn gd
@@ -567,14 +586,19 @@ module R (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S)
       go : ∀ m → Ok (callN nm κ (idx κ∈) k σ m)
       go (just (ffree w)) = ks _ σ gd
       go nothing          =
-        callK-ok (vcall (nameOf (idx κ∈)) (topO nm)) (wsz B) (λ rs → k (withTop nm rs)) σ (λ rs → _ , κ∈ , refl) (λ rs σ′ g′ → ks _ σ′ g′) gd
+        if-ok (nullK κ)
+          (nullC-ok (hd (topO nm)) [] (vcall (nameOf (idx κ∈)) (topO nm)) (wsz B) (λ rs → k (withTop nm rs)) σ (λ rs → _ , κ∈ , refl) (λ rs σ′ g′ → ks _ σ′ g′) gd)
+          (callK-ok (vcall (nameOf (idx κ∈)) (topO nm)) (wsz B) (λ rs → k (withTop nm rs)) σ (λ rs → _ , κ∈ , refl) (λ rs σ′ g′ → ks _ σ′ g′) gd)
   lowI-ok nm (call {bsig (just E) A B} κ) κ∈ k σ ks gd = go (flatK? κ)
     where
       go : ∀ m → Ok (callJ nm κ (idx κ∈) k σ m)
       go (just (fcopy w)) = ks _ σ gd
       go nothing          =
-        callK-ok (vcall (nameOf (idx κ∈)) (topE nm ++ topO nm)) (wsz B) (λ rs → k (withTop nm rs)) σ (λ rs → _ , κ∈ , refl)
-                 (λ rs σ′ g′ → ks _ σ′ g′) gd
+        if-ok (nullK κ)
+          (nullC-ok (hd (topE nm)) (topE nm) (vcall (nameOf (idx κ∈)) (topE nm ++ topO nm)) (wsz B) (λ rs → k (withTop nm rs)) σ (λ rs → _ , κ∈ , refl)
+                    (λ rs σ′ g′ → ks _ σ′ g′) gd)
+          (callK-ok (vcall (nameOf (idx κ∈)) (topE nm ++ topO nm)) (wsz B) (λ rs → k (withTop nm rs)) σ (λ rs → _ , κ∈ , refl)
+                    (λ rs σ′ g′ → ks _ σ′ g′) gd)
   lowI-ok nm (icall {B = B}) ev k σ ks gd =
     callK-ok (vcallc (hd (topO nm)) 4 (topO nm)) (wsz B) (λ rs → k (withTop nm rs)) σ (λ rs → tt) (λ rs σ′ g′ → ks _ σ′ g′) gd
   lowI-ok nm (icallω {B = B}) ev k σ ks gd =
