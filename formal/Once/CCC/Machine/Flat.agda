@@ -634,6 +634,14 @@ module FlatMachine {FS : FrameSemantics} where
     ifRd (opnds-gated al s (x ∷ []) ∧ opnds-fit (FrameSemantics.fs-memop FS) (x ∷ []))
          (cmpTest o (ifRd (regRd s r) (just (readReg (regs s) r))) (opndWord s x))
 
+  -- (`out-z`'s domain: a tag, or an `Int` word of the target)
+  z-dom : StoredValue FS → Bool
+  z-dom (SV-Tag _)            = true
+  z-dom (SV-Lit fits-int w)   = sv-word (SV-Lit {FS} fits-int w)
+  z-dom (SV-Lit fits-float _) = false
+  z-dom (SV-Ptr _)            = false
+  z-dom (SV-Code _)           = false
+
   free-ok : AbstractInstr → LocState FS → AllocState {FS} → Bool
   -- (D769, plan 0.111 S3a: and the registers a free reads written, D641: the expansion
   -- reads them as an address, `AllocExpand`)
@@ -652,7 +660,11 @@ module FlatMachine {FS : FrameSemantics} where
     ∧ (FrameSemantics.fs-rsig FS si (litsOf as) ∧ opnds-fit (FrameSemantics.fs-memop FS) as)
   -- D769 (plan 0.111 S3a): `out-nz` reads `Output`, which must be written (D641), and a word (D773)
   free-ok (instr-reg-op out-nz) loc al = nz-gate (regs loc)
-  free-ok (instr-reg-op out-z) loc al = nz-gate (regs loc)
+  -- (decided 2026-12-15) `out-z` flips a TAG: it steps on a tag or an `Int` word (whose machine word is the
+  -- value itself, so the machine's zero test is `sv-z`'s) and faults on anything else, as `out-nz` steps on
+  -- an `Int` alone (D367). The encoding forces it: a float's +0.0 and a code address 0 encode as 0, where
+  -- `sv-z` says 0 and any machine zero test 1
+  free-ok (instr-reg-op out-z) loc al = Registers.out-ok (regs loc) ∧ z-dom (Registers.output (regs loc))
   -- (plan 0.159) an allocation writes a register of the arch (D641's write check; its inline code moves
   -- the block into it)
   free-ok (instr-alloc-heap d n) loc al = regIn FS d
