@@ -472,6 +472,12 @@ module Emit (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : RegO
     spillRegs : List AbstractReg
     spillRegs = Output ∷ Input1 ∷ []
 
+    -- (plan 0.159, the x86 divide) the registers an r-sigop's spilled operands may load into: none where the
+    -- target's code for it writes `Output`/`Input1` (`RegOps.rkill`, the machine's kill), so such a sigop with a
+    -- spilled operand is called, never inline with an operand in a register its code overwrites
+    spillFor : Sig → (ℕ → Maybe ℕ) → List AbstractReg
+    spillFor s lm = if RegOps.rkill ro (Sig.info s) lm then [] else spillRegs
+
     consR : ROpnd → AbstractTrace → Maybe (AbstractTrace × List ROpnd) → Maybe (AbstractTrace × List ROpnd)
     consR r t (just (c , rs)) = just (t ++ c , r ∷ rs)
     consR r t nothing         = nothing
@@ -544,7 +550,7 @@ module Emit (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : RegO
     insC (vlit d v)     = ldConst v ∷ put d
     insC (vtag d t)     = into d (s-tag t)
     insC (vcode d ℓ)    = into d (s-code ℓ)
-    insC (vop s as rs)  = if regSig s then vopReg s as rs (opRegs noMem spillRegs as) else vopBuf s as rs
+    insC (vop s as rs)  = if regSig s then vopReg s as rs (opRegs noMem (spillFor s (litsM noMem as)) as) else vopBuf s as rs
     insC (vnz d s)      = get Output s ∷ instr-reg-op out-nz ∷ put d
     insC (vz d s)       = get Output s ∷ instr-reg-op out-z ∷ put d
     insC (vcall f as rs) = callPass as rs ++ instr-ctrl (c-call-fn f) ∷ callBack rs
@@ -632,7 +638,7 @@ module Emit (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : RegO
     fuseC : (ℕ → List ℕ) → ℕ → ℕ → VIns ℕ → Sig → List ℕ → List ℕ → VCode ℕ → VCode ℕ
           → Maybe (AbstractTrace × List ROpnd) → AbstractTrace × ℕ
     seqC ps nx m (vld h p j) c₀@(vop s as rs ⨾ c) =
-      if fuse? h p s as then fuseC ps nx m (vld h p j) s as rs c c₀ (opRegs (atH h (ro-at (gp p) j)) spillRegs as)
+      if fuse? h p s as then fuseC ps nx m (vld h p j) s as rs c c₀ (opRegs (atH h (ro-at (gp p) j)) (spillFor s (litsM (atH h (ro-at (gp p) j)) as)) as)
       else consT (insC (vld h p j)) (codeC ps nx m c₀)
     -- ★ D802: a branch on the tag just written is a jump to the arm the tag picks (the machine's
     -- `tag-test`: 0 the first); the tag is not written when the branch is its only use (`once`: a jump
@@ -657,7 +663,7 @@ module Emit (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : RegO
     cmpC ps nx m _ _ l₀ a₀ l₁ a₁ = nothing
     litM ps nx m mf s as (a ∷ []) (vnz t a′ ⨾ brt t′ l₀ a₀ l₁ a₁) = cmpM ps nx m mf s as a t a′ t′ l₀ a₀ l₁ a₁
     {-# CATCHALL #-}
-    litM ps nx m mf s as rs c = regM ps nx m s as rs c (if regSigL s (litsM mf as) then opRegs mf spillRegs as else nothing)
+    litM ps nx m mf s as rs c = regM ps nx m s as rs c (if regSigL s (litsM mf as) then opRegs mf (spillFor s (litsM mf as)) as else nothing)
     regM ps nx m s as (r ∷ []) c (just oc) = just (consT (vopReg s as (r ∷ []) (just oc)) (codeC ps nx m c))
     {-# CATCHALL #-}
     regM ps nx m s as rs c _ = nothing

@@ -60,7 +60,7 @@ open FlatMachine {FS} using (FlatState)
 
 module AssembleLitJ (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → ℕ) (VP : List (VFun ℕ)) (k : ℕ) (ro : RegOps) (image : AbstractTrace) where
   open Assemble ldConst fr VP k ro image using (Live; module Live; Rel; lift; module CJ; module CE; LitC)
-  open AssembleOp ldConst fr VP k ro image using (regXby; module CRS; module CFz)
+  open AssembleOp ldConst fr VP k ro image using (regXby; module CRS; module CFz; rk-by)
   open RunFrames ldConst fr VP k ro image using (frames-run)
   open Step {FS} {ℕ} Data.Nat._≟_ ldConst using (Mem; module Mem; Env; set; run; opRun)
   open Machine {FS} {ℕ} Data.Nat._≟_ ldConst fr using (VState; vstate; module VState; stepS; Susp)
@@ -71,14 +71,14 @@ module AssembleLitJ (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun �
 
   -- the machine's gate at the emitted operands is the emission's decision at the literals it saw: pointwise
   -- the same literals (`lits-agree`) where the target takes immediates, read by neither where it does not
-  inlL-by : ∀ (I : Inst ro) {A Bt} (si : SigOpInfo A Bt) P mf as {c₀ ars} → CE.opRegs P mf (CE.spillRegs P) as ≡ just (c₀ , ars)
+  inlL-by : ∀ (I : Inst ro) {A Bt} (si : SigOpInfo A Bt) P mf fl as {c₀ ars} → CE.opRegs P mf fl as ≡ just (c₀ , ars)
           → ∀ b → RegOps.imm-opnd ro ≡ b → RegOps.inlineL ro si (litsOf ars) ≡ RegOps.inlineL ro si (CE.litsM P mf as)
-  inlL-by I si P mf as {ars = ars} oe true  im = Inst.inlL-ext I si (litsOf ars) (CE.litsM P mf as) (CRS.lits-agree P im mf (CE.spillRegs P) as oe)
-  inlL-by I si P mf as {ars = ars} oe false im = trans (Inst.inlL-noimm I im si (litsOf ars)) (sym (Inst.inlL-noimm I im si (CE.litsM P mf as)))
+  inlL-by I si P mf fl as {ars = ars} oe true  im = Inst.inlL-ext I si (litsOf ars) (CE.litsM P mf as) (CRS.lits-agree P im mf fl as oe)
+  inlL-by I si P mf fl as {ars = ars} oe false im = trans (Inst.inlL-noimm I im si (litsOf ars)) (sym (Inst.inlL-noimm I im si (CE.litsM P mf as)))
 
-  inlL-ops : ∀ (I : Inst ro) {A Bt} (si : SigOpInfo A Bt) P mf as {c₀ ars} → CE.opRegs P mf (CE.spillRegs P) as ≡ just (c₀ , ars)
+  inlL-ops : ∀ (I : Inst ro) {A Bt} (si : SigOpInfo A Bt) P mf fl as {c₀ ars} → CE.opRegs P mf fl as ≡ just (c₀ , ars)
            → RegOps.inlineL ro si (litsOf ars) ≡ RegOps.inlineL ro si (CE.litsM P mf as)
-  inlL-ops I si P mf as oe = inlL-by I si P mf as oe (RegOps.imm-opnd ro) refl
+  inlL-ops I si P mf fl as oe = inlL-by I si P mf fl as oe (RegOps.imm-opnd ro) refl
 
   -- ★ the literal and the register SigOp it is folded into: two VCode steps, one flat stretch
   module LitStep (I : Inst ro) (lc : LitC) {d n s as r c′ frm bl e m st fs}
@@ -104,9 +104,9 @@ module AssembleLitJ (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun �
     step-lit : ∀ {c₀ ars}
              → (CE.once P d ∧ memN d as ∧ (n <ᵇ 2147483648)) ≡ true
              → (∀ nx lb → CE.litM P (FunP.ps P) nx lb mf s as (r ∷ []) c′
-                          ≡ CE.regM P (FunP.ps P) nx lb s as (r ∷ []) c′ (if CRS.E.regSigL P s (CE.litsM P mf as) then CE.opRegs P mf (CE.spillRegs P) as else nothing))
+                          ≡ CE.regM P (FunP.ps P) nx lb s as (r ∷ []) c′ (if CRS.E.regSigL P s (CE.litsM P mf as) then CE.opRegs P mf (CE.spillFor P s (CE.litsM P mf as)) as else nothing))
              → CRS.E.regSigL P s (CE.litsM P mf as) ≡ true
-             → CE.opRegs P mf (CE.spillRegs P) as ≡ just (c₀ , ars)
+             → CE.opRegs P mf (CE.spillFor P s (CE.litsM P mf as)) as ≡ just (c₀ , ars)
              → memN d (proj₁ (Walk.walk (FunP.LI P) (FunP.Pm P) c′)) ≡ false
              → CFz.LitEx P e d n c₁
              → length as ≤ FunP.B P
@@ -118,11 +118,11 @@ module AssembleLitJ (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun �
     step-lit {c₀} {ars} cd lq rg oe dead Z la =
       let si = Sig.info s
           il = ∧-l (CRS.E.inlOp P si ∨ RegOps.inlineL ro si (CE.litsM P mf as)) rg
-          rs = Inst.inl I si (litsOf ars) (trans (cong (RegOps.inline ro si ∨_) (inlL-ops I si P mf as oe)) il)
+          rs = Inst.inl I si (litsOf ars) (trans (cong (RegOps.inline ro si ∨_) (inlL-ops I si P mf _ as oe)) il)
           X  = regXby L s as ws e₁ m₁ (∧-r (CRS.E.inlOp P si ∨ RegOps.inlineL ro si (CE.litsM P mf as)) rg) (proj₂ G) (Z (proj₂ G))
                       (CFz.Known.k-runs {P} K) (cong Mem.alloc (CFz.LitAt.mq P d n c₁ frm bl e m st fs Rn (lc (+ n)) (Inst.immop I))) la
           C  = CFz.KnownAt.result P (vlit {b = int} d (+ n)) d s as r c′ c₀ ars frm bl e m st fs {ws} Rn K
-                 (λ nx lb → CFz.lt-code P nx lb d n s as r c′ c₀ ars cd lq rg oe) oe dead (proj₂ G) X rs
+                 (λ nx lb → CFz.lt-code P nx lb d n s as r c′ c₀ ars cd lq rg oe) oe dead (proj₂ G) X rs (rk-by I si P mf _ as oe)
           Kp : All Keeps (t c₀ ars)
           Kp = CRS.vopR-allM P {Keeps} kp-load kp-rsig mf s as r c₀ ars (kp-store Output _) oe
           Fr : All Free (t c₀ ars)

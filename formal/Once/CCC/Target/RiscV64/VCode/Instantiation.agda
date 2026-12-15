@@ -29,6 +29,7 @@ module Once.CCC.Target.RiscV64.VCode.Instantiation where
 -- ★ the instantiation at the arch's register SigOps
 inst-riscv64 : ∀ (ι : Interp) (rooms : CanonicalName → ℕ) → Once.LinCore.VCode.Emit.RegisterResidue.Inst (fs-numerics (rv64-frame-semantics ι rooms)) {rv64-frame-semantics ι rooms} Once.CCC.Target.RiscV64.RegSigop.reg-ops
 inst-riscv64 ι rooms = Once.LinCore.VCode.Apex.Instantiation.inst-of (fs-numerics (rv64-frame-semantics ι rooms)) {rv64-frame-semantics ι rooms} Once.CCC.Target.RiscV64.RegSigop.reg-ops (λ si ls → refl) (λ si ls ls′ q → refl) (λ _ si ls → refl) refl (λ ()) refl
+    (λ si ls → refl) (λ si ls ls′ q → refl) (λ _ si ls ls′ → refl)
 
 -- ★ the emission's register count (`arch-gp`) within the frame semantics'
 kg-riscv64 : ∀ (ι : Interp) (rooms : CanonicalName → ℕ) → arch-gp riscv64 ≤ FrameSemantics.fs-gp (rv64-frame-semantics ι rooms)

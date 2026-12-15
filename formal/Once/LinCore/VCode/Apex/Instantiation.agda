@@ -36,6 +36,10 @@ inst-of : ∀ (ro : RegOps)
         → FrameSemantics.fs-memop FS ≡ RegOps.mem-opnd ro
         → (RegOps.imm-opnd ro ≡ true → RegOps.mem-opnd ro ≡ true)
         → FrameSemantics.fs-sclob FS ≡ RegOps.sig-clob ro
+        → (∀ {A B} (si : SigOpInfo A B) ls → FrameSemantics.fs-rkill FS si ls ≡ RegOps.rkill ro si ls)
+        → (∀ {A B} (si : SigOpInfo A B) (ls ls′ : ℕ → Maybe ℕ) → (∀ i → ls i ≡ ls′ i) → RegOps.rkill ro si ls ≡ RegOps.rkill ro si ls′)
+        → (RegOps.imm-opnd ro ≡ false → ∀ {A B} (si : SigOpInfo A B) ls ls′ → RegOps.rkill ro si ls ≡ RegOps.rkill ro si ls′)
         → Once.LinCore.VCode.Emit.RegisterResidue.Inst fmt {FS} ro
-inst-of ro rs ext ni mo im sc = record { inl = λ si ls h → trans (rs si ls) h ; inlL-ext = ext ; inlL-noimm = ni
-                                       ; memop = λ h → trans mo h ; immop = λ h → trans mo (im h) ; sclob = Data.Nat.Properties.≤-reflexive sc }
+inst-of ro rs ext ni mo im sc rk rke rkn = record { inl = λ si ls h → trans (rs si ls) h ; inlL-ext = ext ; inlL-noimm = ni
+                                       ; memop = λ h → trans mo h ; immop = λ h → trans mo (im h) ; sclob = Data.Nat.Properties.≤-reflexive sc
+                                       ; rkill-eq = rk ; rkill-ext = rke ; rkill-noimm = rkn }

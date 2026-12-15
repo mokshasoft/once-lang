@@ -142,6 +142,11 @@ record Inst (ro : RegOps) : Set where
     immop : RegOps.imm-opnd ro ≡ true → FrameSemantics.fs-memop FS ≡ true
     -- plan 0.166 (D788): the machine clears at a buffer SigOp no more of the block than the checker keeps names out of
     sclob : FrameSemantics.fs-sclob FS ≤ RegOps.sig-clob ro
+    -- (plan 0.159, the x86 divide) the machine's kill of `Output`/`Input1` is the target's (`RegOps.rkill`, what
+    -- `Emit.spillFor` reads), read pointwise in its literals, and on a target with no immediates not at all
+    rkill-eq    : ∀ {A B} (si : SigOpInfo A B) ls → FrameSemantics.fs-rkill FS si ls ≡ RegOps.rkill ro si ls
+    rkill-ext   : ∀ {A B} (si : SigOpInfo A B) ls ls′ → (∀ i → ls i ≡ ls′ i) → RegOps.rkill ro si ls ≡ RegOps.rkill ro si ls′
+    rkill-noimm : RegOps.imm-opnd ro ≡ false → ∀ {A B} (si : SigOpInfo A B) ls ls′ → RegOps.rkill ro si ls ≡ RegOps.rkill ro si ls′
 
 ------------------------------------------------------------------------
 -- ★★ THE VCODE MACHINE'S SIGOP RUN, AT A REGISTER SIGOP

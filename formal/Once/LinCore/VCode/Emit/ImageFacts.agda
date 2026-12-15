@@ -112,7 +112,7 @@ module CodeQ (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : Reg
 
   data CodeV (ps : ℕ → List ℕ) (nx m : ℕ) : VCode ℕ → Set where
     v-seq : ∀ i c → codeC ps nx m (i ⨾ c) ≡ consT (insC i) (codeC ps nx m c) → CodeV ps nx m (i ⨾ c)
-    v-reg : ∀ i s as r c mf cc ars → opRegs mf spillRegs as ≡ just (cc , ars)
+    v-reg : ∀ i s as r c mf cc ars → opRegs mf (spillFor s (litsM mf as)) as ≡ just (cc , ars)
           → codeC ps nx m (i ⨾ (vop s as (r ∷ []) ⨾ c)) ≡ consT (vopReg s as (r ∷ []) (just (cc , ars))) (codeC ps nx m c)
           → CodeV ps nx m (i ⨾ (vop s as (r ∷ []) ⨾ c))
     v-jmp : ∀ i c b l a → ArmOf c l a → codeC ps nx m (i ⨾ c) ≡ ((if b then [] else insC i) ++ jumpTo ps nx l a , m) → CodeV ps nx m (i ⨾ c)
@@ -121,7 +121,7 @@ module CodeQ (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : Reg
           → CodeV ps nx m (i ⨾ c)
 
   private
-    fuseV : ∀ ps nx m h p j s as rs c mo → opRegs (atH h (ro-at (gp p) j)) spillRegs as ≡ mo
+    fuseV : ∀ ps nx m h p j s as rs c mo → opRegs (atH h (ro-at (gp p) j)) (spillFor s (litsM (atH h (ro-at (gp p) j)) as)) as ≡ mo
           → codeC ps nx m (vld h p j ⨾ (vop s as rs ⨾ c)) ≡ fuseC ps nx m (vld h p j) s as rs c (vop s as rs ⨾ c) mo
           → CodeV ps nx m (vld h p j ⨾ (vop s as rs ⨾ c))
     fuseV ps nx m h p j s as []             c mo                eo e = v-seq _ _ e
@@ -135,7 +135,7 @@ module CodeQ (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : Reg
         I = vld h p j
         c₀ = vop s as rs ⨾ c
         ite′ : Bool → AbstractTrace × ℕ
-        ite′ b = if b then fuseC ps nx m I s as rs c c₀ (opRegs (atH h (ro-at (gp p) j)) spillRegs as) else consT (insC I) (codeC ps nx m c₀)
+        ite′ b = if b then fuseC ps nx m I s as rs c c₀ (opRegs (atH h (ro-at (gp p) j)) (spillFor s (litsM (atH h (ro-at (gp p) j)) as)) as) else consT (insC I) (codeC ps nx m c₀)
         go : ∀ b → fuse? h p s as ≡ b → CodeV ps nx m (I ⨾ c₀)
         go true  e = fuseV ps nx m h p j s as rs c _ refl (cong ite′ e)
         go false e = v-seq I c₀ (cong ite′ e)
@@ -222,7 +222,7 @@ module CodeQ (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : Reg
     ifJ false ()
 
     -- a literal folded into the register SigOp after it: the SigOp's (`regM`), or the literal's own code
-    regB : ∀ ps nx m d n s as rs c M → M ≡ (if regSigL s (litsM (atH d (ro-lit n)) as) then opRegs (atH d (ro-lit n)) spillRegs as else nothing)
+    regB : ∀ ps nx m d n s as rs c M → M ≡ (if regSigL s (litsM (atH d (ro-lit n)) as) then opRegs (atH d (ro-lit n)) (spillFor s (litsM (atH d (ro-lit n)) as)) as else nothing)
          → codeC ps nx m (vlit {b = int} d (Data.Integer.+ n) ⨾ vop s as rs ⨾ c)
            ≡ orC (regM ps nx m s as rs c M) (consT (insC (vlit {b = int} d (Data.Integer.+ n))) (codeC ps nx m (vop s as rs ⨾ c)))
          → CodeV ps nx m (vlit {b = int} d (Data.Integer.+ n) ⨾ vop s as rs ⨾ c)
@@ -410,7 +410,7 @@ module CodeQ (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : Reg
     insQ (vst p j s)        = ++⁺ (F.base-Q {Q} q-ld (λ _ _ → q-st _ _) q-alloc q-free q-op q-lit p)
                                   (iteQ (inReg s) (q-st _ _ ∷ []) (q-ld _ _ ∷ q-st _ _ ∷ []))
     insQ (vfreec f l j)     = getQ Output f ∷ getQ Input1 l ∷ q-chain j ∷ []
-    insQ (vop s as rs)      = iteQ (regSig s) (vopRegQ s as rs _ (opRegsQ noMem spillRegs as)) (vopBufQ s as rs)
+    insQ (vop s as rs)      = iteQ (regSig s) (vopRegQ s as rs _ (opRegsQ noMem (spillFor s (litsM noMem as)) as)) (vopBufQ s as rs)
     insQ (vcall f as rs)    = ++⁺ (passQ as rs) (q-call f ∷ backQ rs)
     insQ (vcallc c w as rs) = getQ Input1 c ∷ q-ld _ _ ∷ q-ld _ _ ∷ q-sv ∷ ++⁺ (passQ as rs) (q-cc ∷ backQ rs)
 

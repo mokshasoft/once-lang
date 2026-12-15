@@ -215,7 +215,7 @@ module Fusion (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : Re
   fz rs       b M = false
 
   fusedAt : ℕ → ℕ → ℕ → VCode ℕ → Bool
-  fusedAt h p j (vop s as rs ⨾ c) = fz rs (IF.fuse? h p s as) (IF.opRegs (IF.atH h (ro-at (IF.gp p) j)) IF.spillRegs as)
+  fusedAt h p j (vop s as rs ⨾ c) = fz rs (IF.fuse? h p s as) (IF.opRegs (IF.atH h (ro-at (IF.gp p) j)) (IF.spillFor s (IF.litsM (IF.atH h (ro-at (IF.gp p) j)) as)) as)
   {-# CATCHALL #-}
   fusedAt h p j c                 = false
 
@@ -240,7 +240,7 @@ module Fusion (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : Re
   litK : (ℕ → IF.Mem′) → Sig → List ℕ → List ℕ → VCode ℕ → Bool
   litK mf s as (a ∷ []) (vnz t a′ ⨾ brt t′ l₀ a₀ l₁ a₁) = cmpD mf s as a t a′ t′
   {-# CATCHALL #-}
-  litK mf s as rs c = regK rs (if E.regSigL s (IF.litsM mf as) then IF.opRegs mf IF.spillRegs as else nothing)
+  litK mf s as rs c = regK rs (if E.regSigL s (IF.litsM mf as) then IF.opRegs mf (IF.spillFor s (IF.litsM mf as)) as else nothing)
 
   litD : ℕ → ℕ → Sig → List ℕ → List ℕ → VCode ℕ → Bool
   litD d n s as rs c = (IF.once d ∧ memN d as ∧ (n <ᵇ 2147483648)) ∧ litK (IF.atH d (ro-lit n)) s as rs c
@@ -278,8 +278,8 @@ module Fusion (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : Re
   -- ★ the literal's fusion taken apart: the compare's shape (`cmpM`), or the register SigOp's (`regM`)
   data LitV (mf : ℕ → IF.Mem′) (s : Sig) (as : List ℕ) : List ℕ → VCode ℕ → Set where
     lv-cmp : ∀ a t a′ t′ l₀ a₀ l₁ a₁ → LitV mf s as (a ∷ []) (vnz t a′ ⨾ brt t′ l₀ a₀ l₁ a₁)
-    lv-reg : ∀ {rs c} → (∀ ps nx m → IF.litM ps nx m mf s as rs c ≡ IF.regM ps nx m s as rs c (if E.regSigL s (IF.litsM mf as) then IF.opRegs mf IF.spillRegs as else nothing))
-           → litK mf s as rs c ≡ regK rs (if E.regSigL s (IF.litsM mf as) then IF.opRegs mf IF.spillRegs as else nothing) → LitV mf s as rs c
+    lv-reg : ∀ {rs c} → (∀ ps nx m → IF.litM ps nx m mf s as rs c ≡ IF.regM ps nx m s as rs c (if E.regSigL s (IF.litsM mf as) then IF.opRegs mf (IF.spillFor s (IF.litsM mf as)) as else nothing))
+           → litK mf s as rs c ≡ regK rs (if E.regSigL s (IF.litsM mf as) then IF.opRegs mf (IF.spillFor s (IF.litsM mf as)) as else nothing) → LitV mf s as rs c
 
   litV : ∀ mf s as rs c → LitV mf s as rs c
   litV mf s as [] c = lv-reg (λ _ _ _ → refl) refl
@@ -310,7 +310,7 @@ module Fusion (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : Re
 
   lit-noV : ∀ ps nx m mf s as {rs c} → LitV mf s as rs c → litK mf s as rs c ≡ false → IF.litM ps nx m mf s as rs c ≡ nothing
   lit-noV ps nx m mf s as (lv-cmp a t a′ t′ l₀ a₀ l₁ a₁) q = cmp-no ps nx m _ _ l₀ a₀ l₁ a₁ q
-  lit-noV ps nx m mf s as {rs} {c} (lv-reg lq kq) q = trans (lq ps nx m) (reg-no ps nx m s as rs c (if E.regSigL s (IF.litsM mf as) then IF.opRegs mf IF.spillRegs as else nothing) (trans (sym kq) q))
+  lit-noV ps nx m mf s as {rs} {c} (lv-reg lq kq) q = trans (lq ps nx m) (reg-no ps nx m s as rs c (if E.regSigL s (IF.litsM mf as) then IF.opRegs mf (IF.spillFor s (IF.litsM mf as)) as else nothing) (trans (sym kq) q))
 
   lit-no : ∀ ps nx m mf s as rs c → litK mf s as rs c ≡ false → IF.litM ps nx m mf s as rs c ≡ nothing
   lit-no ps nx m mf s as rs c = lit-noV ps nx m mf s as (litV mf s as rs c)
@@ -372,14 +372,14 @@ module Joint (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → 
   lab′ = InFun.lab owner B fb col us
 
   ins-vop : ∀ s as rs → regSig s ≡ false → insC (vop s as rs) ≡ IF.vopBuf s as rs
-  ins-vop s as rs rg = cong (λ b → if b then IF.vopReg s as rs (IF.opRegs IF.noMem IF.spillRegs as) else IF.vopBuf s as rs) rg
+  ins-vop s as rs rg = cong (λ b → if b then IF.vopReg s as rs (IF.opRegs IF.noMem (IF.spillFor s (IF.litsM IF.noMem as)) as) else IF.vopBuf s as rs) rg
 
   open Fusion ldConst k ro owner B fb col us
 
   private
     vld-seq : ∀ nx m h p j s as rs c → Data.Bool.not (fusedAt h p j (vop s as rs ⨾ c)) ≡ true
             → proj₁ (codeC ps nx m (vld h p j ⨾ vop s as rs ⨾ c)) ≡ insC (vld h p j) ++ proj₁ (codeC ps nx m (vop s as rs ⨾ c))
-    vld-seq nx m h p j s as rs c q = fq rs (IF.fuse? h p s as) (IF.opRegs (IF.atH h (ro-at (IF.gp p) j)) IF.spillRegs as) q
+    vld-seq nx m h p j s as rs c q = fq rs (IF.fuse? h p s as) (IF.opRegs (IF.atH h (ro-at (IF.gp p) j)) (IF.spillFor s (IF.litsM (IF.atH h (ro-at (IF.gp p) j)) as)) as) q
       where
         c₀ = vop s as rs ⨾ c
         fq : ∀ rs′ b M → Data.Bool.not (fz rs′ b M) ≡ true

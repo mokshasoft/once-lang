@@ -45,7 +45,7 @@ module Once.LinCore.VCode.Trace.Straight (fmt : TargetNum) (ans : FFIAnswers) (b
 
 open import Once.LinCore.Image.Universe fmt bw using (Univ; module Univ; cty)
 open import Once.LinCore.Words fmt ans bw using (module Rel)
-open import Once.LinCore.VCode.Syntax fmt using (VFun; VIns; _⨾_; module Step; module Machine; jmp; brt; ret; leave; vmov; vld; vaddr; valloc; vfree; vfreec; vlit; vtag; vcode; vnz; vst; vop; vcall; vcallc)
+open import Once.LinCore.VCode.Syntax fmt using (VFun; VIns; _⨾_; module Step; module Machine; jmp; brt; ret; leave; vmov; vld; vaddr; valloc; vfree; vfreec; vlit; vtag; vcode; vnz; vz; vst; vop; vcall; vcallc)
 open import Once.LinCore.VCode.Compile.Lower fmt bw using (ldN; stN; module Lowering)
 import Once.LinCore.VCode.Machine.LoadCell
 import Once.LinCore.VCode.Sim.Names
@@ -81,6 +81,7 @@ module TS {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
   Smp (vtag _ _)       = ⊤
   Smp (vcode _ _)      = ⊤
   Smp (vnz _ _)        = ⊤
+  Smp (vz _ _)         = ⊤
   Smp (vfreec _ _ _)   = ⊤
   Smp (vld _ _ _)      = ⊥
   Smp (vop _ _ _)      = ⊥
@@ -97,6 +98,7 @@ module TS {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
   smp-plain (vtag _ _)     c _ = tt
   smp-plain (vcode _ _)    c _ = tt
   smp-plain (vnz _ _)      c _ = tt
+  smp-plain (vz _ _)       c _ = tt
   smp-plain (vfreec _ _ _) c _ = tt
   smp-plain (vld _ _ _)    c ()
   smp-plain (vop _ _ _)    c ()
@@ -206,6 +208,7 @@ module TS {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
   resL-any ok (vtag _ _ ⨾ _)         = tt
   resL-any ok (vcode _ _ ⨾ _)        = tt
   resL-any ok (vnz _ _ ⨾ _)          = tt
+  resL-any ok (vz _ _ ⨾ _)           = tt
   resL-any ok (vcall _ _ _ ⨾ _)      = tt
   resL-any ok (vcallc _ _ _ _ ⨾ _)   = tt
   resL-any ok (vfreec _ _ _ ⨾ _)     = tt

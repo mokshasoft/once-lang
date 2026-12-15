@@ -1182,6 +1182,11 @@ module _ (C : Classes) (P : AbstractTrace) (Sz : ℕ → Set) where
                      (gated-rel R (x ∷ []) (opok-of x (proj₂ W))))
                (trans (cong (λ q → ifRd q (cmpTest o (ifRd (regRd (floc gs) r) (just (readReg (LocState.regs (floc gs)) r))) (opndWord (floc gs) x))) (proj₁ S)) T)
 
+    -- (decision B) a zero test: the compare with 0, without an operand gate (`zfTest`)
+    test-rel (cd-zf r) e =
+      cmpI-rel Once.Arith.CmpOp.c-eq _ _ _ _ (int-rel (opndWord (floc fs) (ro-reg r)) (opndWord (floc gs) (ro-reg r)) (word-rel R (ro-reg r)))
+                            (int-rel (opndWord (floc fs) (ro-lit 0)) (opndWord (floc gs) (ro-lit 0)) (word-rel R (ro-lit 0))) e
+
     -- the branch taken alike
     branch-rel : ∀ c z l → ImgL l → fetch P (fpc fs) ≡ just (instr-ctrl (c-branch-reg c z l))
                → ∀ b′ → Rel C P Sz (do-branch b′ l P fs) (do-branch b′ l E gs)
@@ -1226,14 +1231,14 @@ module _ (C : Classes) (P : AbstractTrace) (Sz : ℕ → Set) where
       ∧-tt : ∀ x y → (x Data.Bool.∧ y) ≡ true → (x ≡ true) × (y ≡ true)
       ∧-tt true  y e = refl , e
       ∧-tt false y ()
-      allT = gate-true (opnds-gated (falloc fs) (floc fs) as Data.Bool.∧ (present (decodeM b (opndWords (floc fs) as)) Data.Bool.∧ (regIn FS d Data.Bool.∧ (FrameSemantics.fs-rsig FS si (Once.CCC.Machine.Flat.litsOf as) Data.Bool.∧ FlatMachine.opnds-fit {FS} (FrameSemantics.fs-memop FS) as)))) nf
+      allT = gate-true (opnds-gated (falloc fs) (floc fs) as Data.Bool.∧ (present (decodeM b (opndWords (floc fs) as)) Data.Bool.∧ (regIn FS d Data.Bool.∧ (FrameSemantics.fs-rsig FS si (Once.CCC.Machine.Flat.litsOf as) Data.Bool.∧ (FlatMachine.opnds-fit {FS} (FrameSemantics.fs-memop FS) as Data.Bool.∧ Once.CCC.Machine.Flat.rk-ok (FrameSemantics.fs-rkill FS si (Once.CCC.Machine.Flat.litsOf as)) as d))))) nf
       gT : opnds-gated (falloc fs) (floc fs) as ≡ true
       gT = proj₁ (∧-tt (opnds-gated (falloc fs) (floc fs) as) _ allT)
-      rest : (present (decodeM b (opndWords (floc fs) as)) Data.Bool.∧ (regIn FS d Data.Bool.∧ (FrameSemantics.fs-rsig FS si (Once.CCC.Machine.Flat.litsOf as) Data.Bool.∧ FlatMachine.opnds-fit {FS} (FrameSemantics.fs-memop FS) as))) ≡ true
+      rest : (present (decodeM b (opndWords (floc fs) as)) Data.Bool.∧ (regIn FS d Data.Bool.∧ (FrameSemantics.fs-rsig FS si (Once.CCC.Machine.Flat.litsOf as) Data.Bool.∧ (FlatMachine.opnds-fit {FS} (FrameSemantics.fs-memop FS) as Data.Bool.∧ Once.CCC.Machine.Flat.rk-ok (FrameSemantics.fs-rkill FS si (Once.CCC.Machine.Flat.litsOf as)) as d)))) ≡ true
       rest = proj₂ (∧-tt (opnds-gated (falloc fs) (floc fs) as) _ allT)
       xT : present (decodeM b (opndWords (floc fs) as)) ≡ true
       xT = proj₁ (∧-tt (present (decodeM b (opndWords (floc fs) as))) _ rest)
-      dIn : (regIn FS d Data.Bool.∧ (FrameSemantics.fs-rsig FS si (Once.CCC.Machine.Flat.litsOf as) Data.Bool.∧ FlatMachine.opnds-fit {FS} (FrameSemantics.fs-memop FS) as)) ≡ true
+      dIn : (regIn FS d Data.Bool.∧ (FrameSemantics.fs-rsig FS si (Once.CCC.Machine.Flat.litsOf as) Data.Bool.∧ (FlatMachine.opnds-fit {FS} (FrameSemantics.fs-memop FS) as Data.Bool.∧ Once.CCC.Machine.Flat.rk-ok (FrameSemantics.fs-rkill FS si (Once.CCC.Machine.Flat.litsOf as)) as d))) ≡ true
       dIn = proj₂ (∧-tt (present (decodeM b (opndWords (floc fs) as))) _ rest)
       go : ∀ m → opndWords (floc fs) as ≡ m → Rel C P Sz (flat-step-straight i fs) (flat-step-straight i gs)
       go nothing  e = Data.Empty.⊥-elim (t≢f (trans (sym xT) (cong (λ z → present (decodeM b z)) e)))
@@ -1255,12 +1260,12 @@ module _ (C : Classes) (P : AbstractTrace) (Sz : ℕ → Set) where
                             (sym (rsv-fix (ρ R) si (effect si) (fits-in-reg? B) (decodeWs b ws))))
           LR : L.LRel (ρ R) (Live (falloc fs)) (r-inj R) (exec-reg-op (r-sigop si as d) (floc fs)) (exec-reg-op (r-sigop si as d) (floc gs))
           LR = subst (λ u → L.LRel (ρ R) (Live (falloc fs)) (r-inj R) (exec-reg-op (r-sigop si as d) (floc fs))
-                                (record (floc gs) { regs = writeReg (LocState.regs (floc gs)) d u }))
+                                (record (floc gs) { regs = writeReg (rkill (FrameSemantics.fs-rkill FS si (Once.CCC.Machine.Flat.litsOf as)) (LocState.regs (floc gs))) d u }))
                      (sym (trans (cong vF eG) vG))
                      (subst (λ u → L.LRel (ρ R) (Live (falloc fs)) (r-inj R)
-                                     (record (floc fs) { regs = writeReg (LocState.regs (floc fs)) d (vF u) })
-                                     (record (floc gs) { regs = writeReg (LocState.regs (floc gs)) d (rv (ρ R) (vF (just ws))) }))
-                            (sym e) (L.lrel-reg (ρ R) (Live (falloc fs)) (r-inj R) d (vF (just ws)) (r-loc R)))
+                                     (record (floc fs) { regs = writeReg (rkill (FrameSemantics.fs-rkill FS si (Once.CCC.Machine.Flat.litsOf as)) (LocState.regs (floc fs))) d (vF u) })
+                                     (record (floc gs) { regs = writeReg (rkill (FrameSemantics.fs-rkill FS si (Once.CCC.Machine.Flat.litsOf as)) (LocState.regs (floc gs))) d (rv (ρ R) (vF (just ws))) }))
+                            (sym e) (L.lrel-reg (ρ R) (Live (falloc fs)) (r-inj R) d (vF (just ws)) (L.lrel-kill (ρ R) (Live (falloc fs)) (r-inj R) (FrameSemantics.fs-rkill FS si (Once.CCC.Machine.Flat.litsOf as)) (r-loc R))))
 
   ------------------------------------------------------------------------
   -- ★ A SigOp: its effects alike, its answer in a frame

@@ -191,7 +191,7 @@ open import Once.LinCore.VCode.Emit.Frames {FS} using (free-run; freeB-run; othe
 import Once.LinCore.VCode.Emit.Nz
 open import Once.LinCore.VCode.Emit.Straight {FS} using (Straight; st-load; st-store)
 open import Once.LinCore.VCode.Emit.Joint fmt {FS} using (module Joint; module Fusion; kp-load; kp-store; keeps-of; kp-chain)
-open import Once.CCC.Machine.Flat using (module FlatMachine)
+open import Once.CCC.Machine.Flat using (module FlatMachine; litsOf)
 open FlatMachine {FS} using (FlatState)
 open import Once.CCC.Codegen.FlatStepLemmas using (module FlatStepsAPI)
 open import Once.Adequacy.FlatEvents using (module FlatEventTrace)
@@ -765,6 +765,17 @@ module AssembleOp (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ
   module CRS (P : FunP) = RSigStep ldConst k ro (FunP.B P) (FunP.owner P) (FunP.fb P) (FunP.col P) (FunP.us P)
   module CRX (P : FunP) = RegExOf ldConst k ro (FunP.B P) (FunP.owner P) (FunP.fb P) (FunP.col P) (FunP.us P)
 
+  -- (plan 0.159, the x86 divide) the machine's kill at the emitted operands is the emission's (`Emit.spillFor`'s)
+  -- at the literals it saw: pointwise the same literals where the target takes immediates, read by neither where not
+  rk-imm : ∀ (I : Inst ro) {A Bt} (si : SigOpInfo A Bt) P mf fl as {c₀ ars} → CE.opRegs P mf fl as ≡ just (c₀ , ars)
+         → ∀ b → RegOps.imm-opnd ro ≡ b → RegOps.rkill ro si (litsOf ars) ≡ RegOps.rkill ro si (CE.litsM P mf as)
+  rk-imm I si P mf fl as {ars = ars} oe true  im = Inst.rkill-ext I si (litsOf ars) (CE.litsM P mf as) (CRS.lits-agree P im mf fl as oe)
+  rk-imm I si P mf fl as {ars = ars} oe false im = Inst.rkill-noimm I im si (litsOf ars) (CE.litsM P mf as)
+
+  rk-by : ∀ (I : Inst ro) {A Bt} (si : SigOpInfo A Bt) P mf fl as {c₀ ars} → CE.opRegs P mf fl as ≡ just (c₀ , ars)
+        → FrameSemantics.fs-rkill FS si (litsOf ars) ≡ RegOps.rkill ro si (CE.litsM P mf as)
+  rk-by I si P mf fl as {ars = ars} oe = trans (Inst.rkill-eq I si (litsOf ars)) (rk-imm I si P mf fl as oe (RegOps.imm-opnd ro) refl)
+
   -- ★ (D655) the register SigOp's residue `RegEx` at a running VCode memory with the run's allocator, from what
   -- is left (`RegIn`: the words decode, the body inline) and the layout (the buffer in the frame, the operands
   -- in the buffer)
@@ -795,7 +806,7 @@ module AssembleOp (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ
     ne-B b c e = slot-past k b c (Data.Nat.Properties.n<1+n b) (sym e)
 
   step-vopR : ∀ (I : Inst ro) {s as r c₀ ars c frm bl e m st fs} (L : Live (vstate frm bl (vop s as (r ∷ []) ⨾ c) e m st) fs)
-            → CRS.E.regSig (Live.P L) s ≡ true → CE.opRegs (Live.P L) (CE.noMem (Live.P L)) (CE.spillRegs (Live.P L)) as ≡ just (c₀ , ars)
+            → CRS.E.regSig (Live.P L) s ≡ true → CE.opRegs (Live.P L) (CE.noMem (Live.P L)) (CE.spillFor (Live.P L) s (CE.litsM (Live.P L) (CE.noMem (Live.P L)) as)) as ≡ just (c₀ , ars)
             → (∀ {ws} → gets e as ≡ just ws → RegAns.RegEx ldConst s ws m)
             → CFu.seqI (Live.P L) (vop s as (r ∷ [])) c ≡ true
             → Σ ℕ λ M → Σ (FlatSteps image M fs (runS (CE.insC (Live.P L) (vop s as (r ∷ []))) fs)) λ ch
@@ -809,7 +820,7 @@ module AssembleOp (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ
       i  = vop s as (r ∷ [])
       t  = CE.insC P i
       G  = gets-total e as (λ n mn → def-use P i Rn n mn)
-      J  = CR.joint-vopR P s as r c₀ ars c frm bl e m st fs rg oe (proj₂ G) (ex (proj₂ G)) (CRX.rsig-inl P I s rg) Rn sqi
+      J  = CR.joint-vopR P s as r c₀ ars c frm bl e m st fs rg oe (proj₂ G) (ex (proj₂ G)) (CRX.rsig-inl P I s rg) (rk-by I (Sig.info s) P (CE.noMem P) _ as oe) Rn sqi
       K : All Keeps t
       K = CRS.vopR-all P kp-load kp-rsig s as r c₀ ars (kp-store Output _) rg oe
       Fr : All Free t
@@ -829,7 +840,7 @@ module AssembleOp (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ
 
   step-fused : ∀ (I : Inst ro) {h p j s as r c′ c₀ ars frm bl e m st fs} (L : Live (vstate frm bl (vld h p j ⨾ vop s as (r ∷ []) ⨾ c′) e m st) fs)
              → CE.fuse? (Live.P L) h p s as ≡ true
-             → CE.opRegs (Live.P L) (CE.atH (Live.P L) h (ro-at (CE.gp (Live.P L) p) j)) (CE.spillRegs (Live.P L)) as ≡ just (c₀ , ars)
+             → CE.opRegs (Live.P L) (CE.atH (Live.P L) h (ro-at (CE.gp (Live.P L) p) j)) (CE.spillFor (Live.P L) s (CE.litsM (Live.P L) (CE.atH (Live.P L) h (ro-at (CE.gp (Live.P L) p) j)) as)) as ≡ just (c₀ , ars)
              → memN h (proj₁ (Once.LinCore.VCode.Compile.Alloc.Walk.walk fmt (FunP.LI (Live.P L)) (FunP.Pm (Live.P L)) c′)) ≡ false
              → CFz.FzEx (Live.P L) e m h p j (vop s as (r ∷ []) ⨾ c′)
              → length as ≤ FunP.B (Live.P L)
@@ -868,7 +879,7 @@ module AssembleOp (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ
       X  = regX I L s as ws e₁ (CL.vldM P x j m) (∧-l _ fq) (proj₂ G) (proj₂ (proj₂ Zx) (proj₂ G)) (proj₁ VK) (proj₂ VK) la
       t  = c₀ ++ CRS.tailR P s ars r
       C  = CFz.fused-core P h p j s as r c′ c₀ ars frm bl e m st fs Rn fq oe dead (proj₂ ep) (proj₁ (proj₂ Zx)) (Inst.memop I) (proj₂ G) X
-             (CRX.rsig-inl P I s (∧-l _ fq) (Once.CCC.Machine.Flat.litsOf ars))
+             (CRX.rsig-inl P I s (∧-l _ fq) (Once.CCC.Machine.Flat.litsOf ars)) (rk-by I (Sig.info s) P (CE.atH P h (ro-at (CE.gp P p) j)) _ as oe)
       mf = CE.atH P h (ro-at (CE.gp P p) j)
       K : All Keeps t
       K = CRS.vopR-allM P kp-load kp-rsig mf s as r c₀ ars (kp-store Output _) oe

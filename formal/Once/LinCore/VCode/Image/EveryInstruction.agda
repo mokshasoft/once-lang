@@ -289,7 +289,7 @@ module Forms (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : Reg
       insQ (vlit d v)         pi = q-lit d v pi ∷ putQ d
       insQ (vtag d t)         pi = intoQ d _ (q-ltag d t pi)
       insQ (vcode d ℓ)        pi = intoQ d _ (q-lcode d ℓ pi)
-      insQ (vop s as rs)      pi = iteQ (regSig s) (vopRegQ s as rs _ pi (opRegsQ noMem spillRegs as)) (vopBufQ s as rs pi)
+      insQ (vop s as rs)      pi = iteQ (regSig s) (vopRegQ s as rs _ pi (opRegsQ noMem (spillFor s (litsM noMem as)) as)) (vopBufQ s as rs pi)
       insQ (vnz d s)          pi = getQ Output s ∷ q-op _ ∷ putQ d
       insQ (vz d s)           pi = getQ Output s ∷ q-op _ ∷ putQ d
       insQ (vcall f as rs)    pi = ++⁺ (callPassQ as rs) (q-call f as rs pi ∷ callBackQ rs)

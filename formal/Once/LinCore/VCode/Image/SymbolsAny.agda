@@ -374,7 +374,7 @@ module F (ldConst : ∀ {b} → Lit b → AbstractInstr) (ld : LdC ldConst) (k :
     insJ (vst p j s)        = ++⁺ (FF.base-Q {NJ} (λ _ _ → refl) (λ _ _ → refl) (λ _ _ → refl) (λ _ → refl) (λ _ → refl) ldNJ p)
                                   (iteJ (inReg s) (refl ∷ []) (refl ∷ refl ∷ []))
     insJ (vfreec f l j)     = getJ Output f ∷ getJ Input1 l ∷ refl ∷ []
-    insJ (vop s as rs)      = iteJ (regSig s) (vopRegJ s as rs _ (opRegsJ noMem spillRegs as)) (vopBufJ s as rs)
+    insJ (vop s as rs)      = iteJ (regSig s) (vopRegJ s as rs _ (opRegsJ noMem (spillFor s (litsM noMem as)) as)) (vopBufJ s as rs)
     insJ (vcall f as rs)    = ++⁺ (passJ as rs) (refl ∷ backJ rs)
     insJ (vcallc c w as rs) = getJ Input1 c ∷ refl ∷ refl ∷ refl ∷ ++⁺ (passJ as rs) (refl ∷ backJ rs)
 

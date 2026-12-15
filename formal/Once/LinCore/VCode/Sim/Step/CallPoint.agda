@@ -61,7 +61,7 @@ module SC {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   open ProgramW ds f (univ ds f) refl using (U; ncty)
   open Once.LinCore.VCode.Sim.Relation.R fmt ans bw {FS} ds f ldConst fr wordOf
   open At U ncty using (VLow; vlow; module VLow; Next; module Next; callJNext; codeOf)
-  open Lowering U ncty using (callJ; lowC)
+  open Lowering U ncty using (callJ; lowC; nullK)
   open Rel {FS} U wordOf using (W)
   open VRelW {FS} U wordOf using (VV)
   open Step {FS} {ℕ} Data.Nat._≟_ ldConst using (Env; gets; set; Mem; module Mem)
