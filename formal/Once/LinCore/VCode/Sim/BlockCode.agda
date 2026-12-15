@@ -33,6 +33,7 @@ open import Once.LinCore.Core.Syntax fmt
 open import Once.LinCore.Image.Configurations fmt bw using (_∣_)
 open import Once.LinCore.Image.Machine fmt bw
 open import Once.SourcePath using (SrcPath)
+open import Once.LinCore.Core.BoolSwap fmt using (SwapV; sw; nsw; swapV)
 open import Once.LinCore.VCode.Sim.Base.Relation fmt ans bw using (HFree; NotTr)
 
 -- (D724) a definition's key is a body's, never a trampoline
@@ -50,7 +51,7 @@ mutual
   hf-comp ds lid h = h
   hf-comp ds (f ∘l g) h = hf-comp ds g (hf-comp ds f h)
   hf-comp ds (f ⊗l g) h = tt , hf-comp ds f (hf-right ds g (isLid? g) (tt , h))
-  hf-comp ds (lcase f g) h = hf-comp ds f h , hf-comp ds g h
+  hf-comp ds (lcase f g) h = hf-case ds f g (swapV f g) h
   hf-comp ds (lcata F owns alg) h = tt , h
   hf-comp ds (lcata F (borrows p) alg) h = tt , h
   hf-comp ds (liter f φ) h = hf-comp ds f tt , h
@@ -90,6 +91,12 @@ mutual
   hf-comp ds lunf h = tt , h
   hf-comp ds lout h = tt , h
 
+  -- (a Bool's swap is one prim, else the two arms)
+  hf-case : ∀ {Γ} (ds : Defs Γ) {E A B C} (f : Tm Γ E A C) (g : Tm Γ E B C) (v : SwapV f g) {Es S T} {k : Codeᴵ (E ∷ Es ∣ C ∷ S) T}
+          → HFree k → HFree (caseᴵ ds f g k v)
+  hf-case ds _ _ (sw _ _) h = tt , h
+  hf-case ds f g nsw      h = hf-comp ds f h , hf-comp ds g h
+
   hf-right : ∀ {Γ} (ds : Defs Γ) {E B B′} (g : Tm Γ E B B′) (m : Maybe (IsLid g)) {Es A S T} {k : Codeᴵ (E ∷ Es ∣ A ∷ B′ ∷ S) T}
            → HFree k → HFree (rightᴵ ds g m k)
   hf-right ds g (just is-lid) h = h
@@ -122,9 +129,21 @@ hf-bfold : ∀ {Γ} (ds : Defs Γ) F {E A} {pa : SrcPath} (p : lentOn ≡ Data.B
          → HFree (bfoldᴵ ds F pa p alg)
 hf-bfold ds F p alg = tt , tt , hf-travB ds F p alg F _ (tt , hf-comp ds alg (tt , tt , tt , tt , tt , tt))
 
+-- (a layer's copy inlined, `cpyK`: halted-free when what follows is)
+hf-cpyK : ∀ A {Es S T} {k : Codeᴵ (A ∷ Es ∣ A ∷ S) T} → HFree k → HFree (cpyK A k)
+hf-cpyK One          h = h
+hf-cpyK Zero         h = tt , h
+hf-cpyK (A ⊗t B)     h = tt , hf-cpyK A (tt , tt , tt , hf-cpyK B (tt , tt , tt , h))
+hf-cpyK (A ⊕t B)     h = hf-cpyK A (tt , tt , h) , hf-cpyK B (tt , tt , h)
+hf-cpyK (Bt b)       h = tt , h
+hf-cpyK (μt F)       h = tt , h
+hf-cpyK (Ct l X)     h = tt , h
+hf-cpyK (Fn k′ g A B) h = tt , h
+hf-cpyK (Nu F)       h = tt , h
+
 hf-copyμ : ∀ F (m : Maybe (LoopL F)) → HFree (copyμ F m)
 hf-copyμ F (just l) = tt , tt
-hf-copyμ F nothing  = tt , tt , tt , tt , tt
+hf-copyμ F nothing  = tt , hf-cpyK (LF∙ F (μt F)) (tt , tt , tt)
 
 hf-copy : ∀ A → HFree (copyᴵ A)
 hf-copy One          = tt
@@ -146,9 +165,21 @@ hf-peel (Kμ G)   t-μ          h = tt , tt , h
 hf-peel (G ⊗f H) (t-pair n t) h = tt , tt , tt , tt , hf-peel H t h
 hf-peel (G ⊕f H) (t-sum a b)  h = hf-peel G a h , hf-peel H b h
 
+-- (a layer's free inlined, `frK`)
+hf-frK : ∀ A {Es S T} {k : Codeᴵ (Es ∣ One ∷ S) T} → HFree k → HFree (frK A k)
+hf-frK One          h = h
+hf-frK Zero         h = tt , h
+hf-frK (A ⊗t B)     h = tt , hf-frK A (tt , hf-frK B (tt , tt , h))
+hf-frK (A ⊕t B)     h = hf-frK A h , hf-frK B h
+hf-frK (Bt b)       h = tt , h
+hf-frK (μt F)       h = tt , h
+hf-frK (Ct l X)     h = tt , h
+hf-frK (Fn k′ g A B) h = tt , h
+hf-frK (Nu F)       h = tt , h
+
 hf-freeμ : ∀ F (m : Maybe (Tail F)) → HFree (freeμ F m)
 hf-freeμ F (just t) = tt , (tt , hf-peel F t tt) , tt , tt
-hf-freeμ F nothing  = tt , tt , tt
+hf-freeμ F nothing  = tt , hf-frK (LF∙ F (μt F)) tt
 
 hf-free : ∀ A → HFree (freeᴵ A)
 hf-free One          = tt
