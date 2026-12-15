@@ -31088,3 +31088,25 @@ with a digit, so no emitted symbol changes.
     generic-walk L1 (an Emit rule).
   - The gap to the hand row (67 → 18) is outside this item: `==` inline and compare-and-branch (plan 0.165),
     alloc, inversion, SPLITFL (a user decision).
+
+### D803 — Plan 0.159: a pass may trade memory for speed; the user settles each trade by a config option (2026-12-15, the user)
+
+- **The question.** M-Reuse (`Simplify.reuseF`) and `VCode.Compile.ChainFree` change which heap blocks
+  live when, not the observable trace. The trace is the calls of non-pure SigOps that reach an
+  interpretation (`Spec.Signature.Event`, `Spec.Trace`). Alloc and free are internal proof devices (the
+  core's `Ev`, NoLeak), not events. `Spec.Correct` and `VCodeCorrect` state nothing about the heap, and
+  running out is an allowed end anywhere (D374). So no proved statement forbids a pass that keeps cells
+  alive longer and raises the peak heap. ChainFree is such a pass in general: it frees a walked chain at
+  the loop's exit. Today it fires only on loop bodies that allocate nothing, so the peak is unchanged.
+- **Decided (the user, option B of three).** A pass may trade memory for speed. A bound on the peak heap
+  comes only with the separate space claim (D374, "its own statement, not yet written"; plan 0.146
+  carries it), and each pass then proves its bound under it. Rejected: (A) a design rule that no pass may
+  raise the peak live heap (unproved without a space theorem), and (C) leaving the question unrecorded.
+- **The user decides the trade.** "It is up to the user eventually to decide these things." Where an
+  optimisation raises speed at a memory cost, the compiler gets a configuration option the program's
+  author sets, as code size and speed are chosen by configuration, not by syntax. The option's default
+  and its spelling are decided with the first pass that needs it.
+- **Proof consequence.** Each VCode pass (`simpF`, `sinkF`, `deadA`, `deadB`) owes a VCode-to-VCode
+  simulation that keeps `Obs` (halted, ending, the SigOp log) and the control steps. M-Reuse and
+  ChainFree relate heaps by a block renaming (`CCC.Codegen.AllocExpandStep.LRel`'s shape). The rest keep
+  every heap instruction and so an equal `Mem`. No pass may change `Obs`.
