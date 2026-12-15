@@ -49,7 +49,7 @@ open import Once.LinCore.VCode.Emit.StraightPost fmt {FS} using (module P)
 open import Once.LinCore.VCode.Emit.Names fmt using (module Def; module OnWalk; mem-unionˡ; mem-unionʳ; ≡ᵇ⇒≡′; live-def; ∧-l; ∧-r)
 open import Once.LinCore.VCode.Emit.Joint fmt {FS} using (module Joint; Keeps; kp-load; kp-store; mem-union)
 open import Once.LinCore.VCode.Emit.Jump fmt {FS} using (module JointJmp; module JumpBlock)
-open import Once.LinCore.VCode.Emit.Branch fmt {FS} using (module JointBrt)
+open import Once.LinCore.VCode.Emit.BranchAny fmt {FS} using (module JointBrK)
 open import Once.LinCore.VCode.Emit.Into fmt {FS} using (module IntoStep; c-tag)
 open import Once.LinCore.VCode.Emit.Frames {FS} using (Free; FreeB)
 open import Once.LinCore.VCode.Emit.Straight {FS} using (runS; At; At-++ˡ; At-++ʳ; st-load; st-store)
@@ -73,7 +73,7 @@ module JointTagJ (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ 
     using (Run; module Run; fits; straight-flat; Flat; module Flat; step-eq; vm-runs; Ends; FallAt; fall-++; Defined; into-all; set-same; set-other)
   open JointJmp ldConst fr VP k ro B owner fb col us LI Pm ps nb image FR gpfit slfit bufit
     using (JumpAt; JumpSt; jump-tail; jump-eq)
-  open JointBrt ldConst fr VP k ro B owner fb col us LI Pm ps nb image FR gpfit slfit bufit
+  open JointBrK ldConst fr VP k ro B owner fb col us LI Pm ps nb image FR gpfit slfit bufit
     using (Arm; module Arm; Kept; module Kept; moves-kept; one-≤)
   open Rel ldConst using (MemRel; module Names)
   open Names k B using (rdC)

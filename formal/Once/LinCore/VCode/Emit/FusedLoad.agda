@@ -41,7 +41,7 @@ open import Once.Spec.Numerics using (TargetNum)
 open import Once.CCC.Label using (EntryId)
 open import Once.CCC.FrameSemantics using (FrameSemantics)
 open import Once.CCC.Machine.SMCore
-open import Once.CCC.Machine.Flat using (module FlatMachine)
+open import Once.CCC.Machine.Flat using (module FlatMachine; litsOf)
 open import Once.CCC.Machine.Locations using (AtStack; AtDynamic)
 open import Once.Memory.HeapAddress using (offsetHL)
 open import Once.LinCore.Core.FlatTypes using (Lit; int)
@@ -226,7 +226,8 @@ module JointFuse (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ 
                  (cq : ∀ nx lb → proj₁ (codeC ps nx lb (i₀ ⨾ vop s as (r ∷ []) ⨾ c′)) ≡ (c₀ ++ tailR s ars r) ++ proj₁ (codeC ps nx lb c′))
                  (oe : opRegs (atH h (Known.o K)) spillRegs as ≡ just (c₀ , ars))
                  (dead : memN h (proj₁ (walk c′)) ≡ false)
-                 (g : gets (set e h (Known.w K)) as ≡ just ws) (X : RegEx s ws (Known.m₁ K)) where
+                 (g : gets (set e h (Known.w K)) as ≡ just ws) (X : RegEx s ws (Known.m₁ K))
+                 (rs : FrameSemantics.fs-rsig FS (Sig.info s) (litsOf ars) ≡ true) where
     open Known K
     i₁ = vop s as (r ∷ [])
     c₁ = i₁ ⨾ c′
@@ -268,7 +269,7 @@ module JointFuse (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ 
       let (wa , ws″ , ea , eg , ew) = gets-cons e₁ a bs g′ in
       subst (RdM (atH h o) fs (a ∷ bs)) (sym ew)
             (oneBy a wa ea (sub a (hd-mem a bs)) (a Data.Nat.≟ h) , rdm bs eg (λ y my → sub y (tl-mem y a bs my)))
-    PO = rsig-run (atH h o) s as r c₀ ars e₁ m₁ fs {ws} {Lin₁} {out} oe (rdm as g (λ a ma → ma)) X k-rel (Run.runs Rn)
+    PO = rsig-run (atH h o) s as r c₀ ars e₁ m₁ fs {ws} {Lin₁} {out} oe (rdm as g (λ a ma → ma)) X rs k-rel (Run.runs Rn)
                   (fits fs (Run.slots Rn)) nm₁ live (proj₁ ap₂)
     -- ★ the flat run: the folded code at the pc, the rest after it
     rest = proj₁ (codeC ps (Run.nx Rn) (Run.lab Rn) c′)
@@ -385,14 +386,14 @@ module JointFuse (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ 
              → fuse? h p s as ≡ true → opRegs (atH h (ro-at (gp p) j)) spillRegs as ≡ just (c₀ , ars)
              → memN h (proj₁ (walk c′)) ≡ false
              → e p ≡ just x → ldOut j (heapOf x) (Mem.loc m) ≡ just w → (RegOps.mem-opnd ro ≡ true → FrameSemantics.fs-memop FS ≡ true)
-             → gets (set e h w) as ≡ just ws → RegEx s ws (vldM x j m)
+             → gets (set e h w) as ≡ just ws → RegEx s ws (vldM x j m) → FrameSemantics.fs-rsig FS (Sig.info s) (litsOf ars) ≡ true
              → stepS VP (vstate frm bl (vld h p j ⨾ vop s as (r ∷ []) ⨾ c′) e m st)
                  ≡ vstate frm bl (vop s as (r ∷ []) ⨾ c′) (set e h w) (vldM x j m) st
                × stepS VP (vstate frm bl (vop s as (r ∷ []) ⨾ c′) (set e h w) (vldM x j m) st)
                  ≡ vstate frm bl c′ (set (set e h w) r (rAns s ws)) (proj₂ (opRun s ws 1 (vldM x j m))) st
                × Σ ℕ λ M → Σ (FlatSteps image M fs (runS (c₀ ++ tailR s ars r) fs)) λ ch → chain-ctrls ch ≡ 0
                  × Run (vstate frm bl c′ (set (set e h w) r (rAns s ws)) (proj₂ (opRun s ws 1 (vldM x j m))) st) (runS (c₀ ++ tailR s ars r) fs)
-  fused-core h p j s as r c′ c₀ ars frm bl e m st fs {x} {w} {ws} Rn fq oe dead ep lw mo g X =
+  fused-core h p j s as r c′ c₀ ars frm bl e m st fs {x} {w} {ws} Rn fq oe dead ep lw mo g X rs =
     KnownAt.result (vld h p j) h s as r c′ c₀ ars frm bl e m st fs {ws} Rn
       (LoadAt.K h p j s as r c′ frm bl e m st fs {x} {w} Rn fq ep lw mo)
-      (λ nx lb → fz-code nx lb h p j s as r c′ c₀ ars fq oe) oe dead g X
+      (λ nx lb → fz-code nx lb h p j s as r c′ c₀ ars fq oe) oe dead g X rs

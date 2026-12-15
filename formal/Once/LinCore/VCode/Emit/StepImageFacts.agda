@@ -63,7 +63,8 @@ open import Once.LinCore.VCode.Emit.StepSimulation fmt ans bw using (StepSim; on
 open import Once.LinCore.Core.Syntax fmt using (Sig; module Sig)
 import Once.LinCore.VCode.Emit.RegisterResidue
 import Once.LinCore.VCode.Compile.FrameSize
-open import Once.LinCore.VCode.Emit.Assemble fmt using (module Assemble; module AssembleSt; module AssembleOp; module AssembleJmp; module AssembleBrt; module AssembleRet; module AssembleCall)
+open import Once.LinCore.VCode.Emit.Assemble fmt using (module Assemble; module AssembleSt; module AssembleOp)
+open import Once.LinCore.VCode.Emit.AssembleCtrl fmt using (module AssembleJmp; module AssembleBrt; module AssembleRet; module AssembleCall)
 open import Once.LinCore.VCode.Emit.SuspendedCallers fmt using (module Calls)
 open import Once.LinCore.VCode.Emit.Stop fmt using (module Stopped)
 open import Once.LinCore.VCode.Emit.RegisterSigop fmt using (module RegAns)

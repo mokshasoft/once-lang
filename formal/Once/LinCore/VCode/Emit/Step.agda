@@ -64,7 +64,8 @@ open import Once.LinCore.VCode.Emit.StepSimulation fmt ans bw using (StepSim; on
 open import Once.LinCore.Core.Syntax fmt using (Sig; module Sig)
 open import Once.SigOp.Info using (module SigOpInfo)
 import Once.LinCore.VCode.Emit.RegisterResidue
-open import Once.LinCore.VCode.Emit.Assemble fmt using (gets-total; module Assemble; module AssembleSt; module AssembleOp; module AssembleJmp; module AssembleBrt; module AssembleRet; module AssembleCall)
+open import Once.LinCore.VCode.Emit.Assemble fmt using (gets-total; module Assemble; module AssembleSt; module AssembleOp)
+open import Once.LinCore.VCode.Emit.AssembleCtrl fmt using (module AssembleJmp; module AssembleBrt; module AssembleRet; module AssembleCall)
 open import Once.LinCore.VCode.Emit.SuspendedCallers fmt using (module Calls)
 open import Once.LinCore.VCode.Emit.Stop fmt using (module Stopped)
 open import Once.LinCore.VCode.Emit.RegisterSigop fmt using (module RegAns)
@@ -260,7 +261,7 @@ module Steps {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInst
   vopGo {s} {as} {_} {c} {frm} {bl} {e} {m} L (kr rg oe) (_ , rx) sqi =
     let la = Data.Nat.Properties.≤-trans (Data.Nat.Properties.m≤m+n (length as) 1) (insB L)
         -- (D655) the residue `RegEx`, of the VCode run
-        r  = step-vopR L rg oe (λ {ws} g → regX I L s as ws e m rg g (rx rg g) (CJ.vm-runs (Live.P L) (Live.run L)) refl la) sqi
+        r  = step-vopR I L rg oe (λ {ws} g → regX I L s as ws e m rg g (rx rg g) (CJ.vm-runs (Live.P L) (Live.run L)) refl la) sqi
     in wrap0 L refl (proj₁ (proj₂ r)) (proj₂ (proj₂ (proj₂ r)))
 
   module _ (lc : LitC) where

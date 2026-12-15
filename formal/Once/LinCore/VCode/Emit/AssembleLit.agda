@@ -31,7 +31,7 @@ open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; 
 open import Once.Spec.Numerics using (TargetNum)
 open import Once.CCC.FrameSemantics using (FrameSemantics)
 open import Once.CCC.Machine.SMCore
-open import Once.CCC.Machine.Flat using (module FlatMachine)
+open import Once.CCC.Machine.Flat using (module FlatMachine; litsOf)
 open import Once.LinCore.Core.FlatTypes using (Lit; int)
 open import Once.SigOp.Info using (SigOpInfo; module SigOpInfo; effect)
 open import Once.LinCore.VCode.Compile.Slot using (slot; slot-past)
@@ -69,6 +69,17 @@ module AssembleLitJ (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun �
   ne-B : ∀ b c → ¬ slot k b c ≡ b
   ne-B b c e = slot-past k b c (Data.Nat.Properties.n<1+n b) (sym e)
 
+  -- the machine's gate at the emitted operands is the emission's decision at the literals it saw: pointwise
+  -- the same literals (`lits-agree`) where the target takes immediates, read by neither where it does not
+  inlL-by : ∀ (I : Inst ro) {A Bt} (si : SigOpInfo A Bt) P mf as {c₀ ars} → CE.opRegs P mf (CE.spillRegs P) as ≡ just (c₀ , ars)
+          → ∀ b → RegOps.imm-opnd ro ≡ b → RegOps.inlineL ro si (litsOf ars) ≡ RegOps.inlineL ro si (CE.litsM P mf as)
+  inlL-by I si P mf as {ars = ars} oe true  im = Inst.inlL-ext I si (litsOf ars) (CE.litsM P mf as) (CRS.lits-agree P im mf (CE.spillRegs P) as oe)
+  inlL-by I si P mf as {ars = ars} oe false im = trans (Inst.inlL-noimm I im si (litsOf ars)) (sym (Inst.inlL-noimm I im si (CE.litsM P mf as)))
+
+  inlL-ops : ∀ (I : Inst ro) {A Bt} (si : SigOpInfo A Bt) P mf as {c₀ ars} → CE.opRegs P mf (CE.spillRegs P) as ≡ just (c₀ , ars)
+           → RegOps.inlineL ro si (litsOf ars) ≡ RegOps.inlineL ro si (CE.litsM P mf as)
+  inlL-ops I si P mf as oe = inlL-by I si P mf as oe (RegOps.imm-opnd ro) refl
+
   -- ★ the literal and the register SigOp it is folded into: two VCode steps, one flat stretch
   module LitStep (I : Inst ro) (lc : LitC) {d n s as r c′ frm bl e m st fs}
                  (L : Live (vstate frm bl (vlit {b = int} d (+ n) ⨾ vop s as (r ∷ []) ⨾ c′) e m st) fs) where
@@ -95,7 +106,6 @@ module AssembleLitJ (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun �
              → (∀ nx lb → CE.litM P (FunP.ps P) nx lb mf s as (r ∷ []) c′
                           ≡ CE.regM P (FunP.ps P) nx lb s as (r ∷ []) c′ (if CRS.E.regSigL P s (CE.litsM P mf as) then CE.opRegs P mf (CE.spillRegs P) as else nothing))
              → CRS.E.regSigL P s (CE.litsM P mf as) ≡ true
-             → FrameSemantics.fs-rsig FS (Sig.info s) ≡ true
              → CE.opRegs P mf (CE.spillRegs P) as ≡ just (c₀ , ars)
              → memN d (proj₁ (Walk.walk (FunP.LI P) (FunP.Pm P) c′)) ≡ false
              → CFz.LitEx P e d n c₁
@@ -105,12 +115,14 @@ module AssembleLitJ (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun �
                × stepS VP (vstate frm bl c₁ e₁ m₁ st) ≡ vstate frm bl c′ (set e₁ r (RegAns.rAns ldConst s ws)) (proj₂ (opRun s ws 1 m₁)) st
                × Σ ℕ λ M → Σ (FlatSteps image M fs (runS (t c₀ ars) fs)) λ ch → chain-ctrls ch ≡ 0
                  × Rel (vstate frm bl c′ (set e₁ r (RegAns.rAns ldConst s ws)) (proj₂ (opRun s ws 1 m₁)) st) (runS (t c₀ ars) fs)
-    step-lit {c₀} {ars} cd lq rg rs oe dead Z la =
+    step-lit {c₀} {ars} cd lq rg oe dead Z la =
       let si = Sig.info s
-          X  = regXby L s as ws e₁ m₁ rs (∧-r (CRS.E.inlOp P si ∨ RegOps.inlineL ro si (CE.litsM P mf as)) rg) (proj₂ G) (Z (proj₂ G))
+          il = ∧-l (CRS.E.inlOp P si ∨ RegOps.inlineL ro si (CE.litsM P mf as)) rg
+          rs = Inst.inl I si (litsOf ars) (trans (cong (RegOps.inline ro si ∨_) (inlL-ops I si P mf as oe)) il)
+          X  = regXby L s as ws e₁ m₁ (∧-r (CRS.E.inlOp P si ∨ RegOps.inlineL ro si (CE.litsM P mf as)) rg) (proj₂ G) (Z (proj₂ G))
                       (CFz.Known.k-runs {P} K) (cong Mem.alloc (CFz.LitAt.mq P d n c₁ frm bl e m st fs Rn (lc (+ n)) (Inst.immop I))) la
           C  = CFz.KnownAt.result P (vlit {b = int} d (+ n)) d s as r c′ c₀ ars frm bl e m st fs {ws} Rn K
-                 (λ nx lb → CFz.lt-code P nx lb d n s as r c′ c₀ ars cd lq rg oe) oe dead (proj₂ G) X
+                 (λ nx lb → CFz.lt-code P nx lb d n s as r c′ c₀ ars cd lq rg oe) oe dead (proj₂ G) X rs
           Kp : All Keeps (t c₀ ars)
           Kp = CRS.vopR-allM P {Keeps} kp-load kp-rsig mf s as r c₀ ars (kp-store Output _) oe
           Fr : All Free (t c₀ ars)

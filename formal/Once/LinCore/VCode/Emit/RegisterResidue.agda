@@ -132,7 +132,11 @@ buf-range B al (suc n) le bf =
 
 record Inst (ro : RegOps) : Set where
   field
-    inl   : ∀ {A B} (si : SigOpInfo A B) → RegOps.inline ro si ≡ true → FrameSemantics.fs-rsig FS si ≡ true
+    -- (plan 0.159) the bodies the target computes inline, at the operands' literals (`RegOps.inlineL`: a divide
+    -- by a safe literal); `inlineL` reads its literals pointwise, and on a target with no immediates not at all
+    inl   : ∀ {A B} (si : SigOpInfo A B) ls → (RegOps.inline ro si ∨ RegOps.inlineL ro si ls) ≡ true → FrameSemantics.fs-rsig FS si ls ≡ true
+    inlL-ext   : ∀ {A B} (si : SigOpInfo A B) ls ls′ → (∀ i → ls i ≡ ls′ i) → RegOps.inlineL ro si ls ≡ RegOps.inlineL ro si ls′
+    inlL-noimm : RegOps.imm-opnd ro ≡ false → ∀ {A B} (si : SigOpInfo A B) ls → RegOps.inlineL ro si ls ≡ RegOps.inline ro si
     memop : RegOps.mem-opnd ro ≡ true → FrameSemantics.fs-memop FS ≡ true
     -- (plan 0.159) an immediate operand where the machine reads one (the flat machine's fit flag, `opnds-fit`)
     immop : RegOps.imm-opnd ro ≡ true → FrameSemantics.fs-memop FS ≡ true
@@ -251,13 +255,11 @@ module RegExOf (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : R
   regEx : ∀ (s : Sig) ws m {a rest}
         → effect (Sig.info s) ≡ Pure → kind (SigOpInfo.conB (Sig.info s)) ≡ k-reg
         → decodeWs (SigOpInfo.baseA (Sig.info s)) ws ≡ just (a , rest)
-        → FrameSemantics.fs-rsig FS (Sig.info s) ≡ true
         → LocState.halted (Mem.loc m) ≡ false
         → (∀ j′ → j′ < suc B → (j′ <ᵇ AllocState.frame-slots (Mem.alloc m)) ≡ true) → length ws ≤ suc B
         → RegEx s ws m
-  regEx s ws m {a} {rest} pe kr dc rs hm bf le = record
+  regEx s ws m {a} {rest} pe kr dc hm bf le = record
     { r-dec  = cong present dc
-    ; r-rsig = rs
     ; r-word = trans (cong proj₁ op-eq) (cong (_∷ []) w-eq)
     ; r-al   = trans (cong (λ z → Mem.alloc (proj₂ z)) op-eq) (trans (ArgOK.a-alloc G) (VBuf.v-alloc V))
     ; r-hlt  = trans (cong (λ z → LocState.halted (Mem.loc (proj₂ z))) op-eq) (trans hT (sym hm))
@@ -349,24 +351,29 @@ module RegExOf (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : R
     just-of (just x) _ = x , refl
     just-of nothing  ()
 
-  -- the register SigOp's residue over the machine's own fact (its body computed inline, `fs-rsig`) and the rest of the emission's test (a pure
-  -- body over words, its answer a register's; `regSig`'s and `regSigL`'s alike)
-  regEx-by : ∀ (s : Sig) ws m → FrameSemantics.fs-rsig FS (Sig.info s) ≡ true
+  -- the register SigOp's residue over the rest of the emission's test (a pure body over words, its answer a
+  -- register's; `regSig`'s and `regSigL`'s alike; the machine's own gate, `fs-rsig` at the emitted operands,
+  -- is the flat run's, `RSigStep.rsig-run`)
+  regEx-by : ∀ (s : Sig) ws m
            → (E.pureE (effect (Sig.info s)) ∧ E.wordsB (SigOpInfo.baseA (Sig.info s)) ∧ E.regK (E.kind (SigOpInfo.conB (Sig.info s)))) ≡ true
            → RegIn s ws → LocState.halted (Mem.loc m) ≡ false
            → (∀ j′ → j′ < suc B → (j′ <ᵇ AllocState.frame-slots (Mem.alloc m)) ≡ true) → length ws ≤ suc B
            → RegEx s ws m
-  regEx-by s ws m rs r₁ pd hm bf le =
+  regEx-by s ws m r₁ pd hm bf le =
     let si = Sig.info s
         D  = just-of (decodeWs (SigOpInfo.baseA si) ws) pd
         pe = ∧-l (E.pureE (effect si)) r₁
         rk = ∧-r (E.wordsB (SigOpInfo.baseA si)) (∧-r (E.pureE (effect si)) r₁)
-    in regEx s ws m {proj₁ (proj₁ D)} {proj₂ (proj₁ D)} (pure-of (effect si) pe) (regk-of (SigOpInfo.conB si) rk) (proj₂ D) rs hm bf le
+    in regEx s ws m {proj₁ (proj₁ D)} {proj₂ (proj₁ D)} (pure-of (effect si) pe) (regk-of (SigOpInfo.conB si) rk) (proj₂ D) hm bf le
 
   -- ★★ the register SigOp's residue at a running VCode state inside the frame
-  regEx-of : ∀ (I : Inst ro) (s : Sig) ws m → E.regSig s ≡ true → RegIn s ws
+  regEx-of : ∀ (s : Sig) ws m → E.regSig s ≡ true → RegIn s ws
            → LocState.halted (Mem.loc m) ≡ false
            → (∀ j′ → j′ < suc B → (j′ <ᵇ AllocState.frame-slots (Mem.alloc m)) ≡ true) → length ws ≤ suc B
            → RegEx s ws m
-  regEx-of I s ws m rg = regEx-by s ws m (Inst.inl I (Sig.info s) (∧-l (E.inlOp (Sig.info s)) rg)) (∧-r (E.inlOp (Sig.info s)) rg)
+  regEx-of s ws m rg = regEx-by s ws m (∧-r (E.inlOp (Sig.info s)) rg)
+
+  -- ★ the machine's gate at a register SigOp of the emission's own test: inline at any operands
+  rsig-inl : ∀ (I : Inst ro) (s : Sig) → E.regSig s ≡ true → ∀ ls → FrameSemantics.fs-rsig FS (Sig.info s) ls ≡ true
+  rsig-inl I s rg ls = Inst.inl I (Sig.info s) ls (cong (_∨ RegOps.inlineL ro (Sig.info s) ls) (∧-l (E.inlOp (Sig.info s)) rg))
 

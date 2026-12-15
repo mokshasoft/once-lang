@@ -4,7 +4,8 @@
 ------------------------------------------------------------------------
 -- Once.LinCore.VCode.Apex.Instantiation (was `VApexInst`, T4b) — plan 0.159 (D743 item 2): ★ THE EMISSION'S
 -- INSTANTIATION (`VCode.Emit.RegisterResidue.Inst ro`, D656) of a frame semantics whose
--- register SigOps ARE the emission's: `fs-rsig` is `RegOps.inline ro` and
+-- register SigOps ARE the emission's: `fs-rsig` is `RegOps.inline ro ∨ RegOps.inlineL ro` (plan 0.159: at the
+-- operands' literals; `inlineL` read pointwise, and not at all without immediates) and
 -- `fs-memop` is `RegOps.mem-opnd ro` (every arch's `FrameInstantiation`,
 -- by definition). `inl` then holds of every SigOp the emission inlines, not
 -- only of a recognised add (`VCode.Arm.Monoid.RegisterOp`); `memop` likewise. Each arch
@@ -15,7 +16,9 @@
 {-# OPTIONS --guardedness #-}
 
 open import Relation.Binary.PropositionalEquality.Core using (_≡_; trans)
-open import Data.Bool using (true)
+open import Data.Bool using (true; false; _∨_)
+open import Data.Nat using (ℕ)
+open import Data.Maybe using (Maybe)
 open import Once.Spec.Numerics using (TargetNum)
 open import Once.SigOp.Info using (SigOpInfo)
 open import Once.CCC.FrameSemantics using (FrameSemantics)
@@ -27,9 +30,12 @@ module Once.LinCore.VCode.Apex.Instantiation (fmt : TargetNum) {FS : FrameSemant
 
 -- ★★ the instantiation, from the arch's register SigOps being the emission's
 inst-of : ∀ (ro : RegOps)
-        → (∀ {A B} (si : SigOpInfo A B) → FrameSemantics.fs-rsig FS si ≡ RegOps.inline ro si)
+        → (∀ {A B} (si : SigOpInfo A B) ls → FrameSemantics.fs-rsig FS si ls ≡ (RegOps.inline ro si ∨ RegOps.inlineL ro si ls))
+        → (∀ {A B} (si : SigOpInfo A B) (ls ls′ : ℕ → Maybe ℕ) → (∀ i → ls i ≡ ls′ i) → RegOps.inlineL ro si ls ≡ RegOps.inlineL ro si ls′)
+        → (RegOps.imm-opnd ro ≡ false → ∀ {A B} (si : SigOpInfo A B) ls → RegOps.inlineL ro si ls ≡ RegOps.inline ro si)
         → FrameSemantics.fs-memop FS ≡ RegOps.mem-opnd ro
         → (RegOps.imm-opnd ro ≡ true → RegOps.mem-opnd ro ≡ true)
         → FrameSemantics.fs-sclob FS ≡ RegOps.sig-clob ro
         → Once.LinCore.VCode.Emit.RegisterResidue.Inst fmt {FS} ro
-inst-of ro rs mo im sc = record { inl = λ si h → trans (rs si) h ; memop = λ h → trans mo h ; immop = λ h → trans mo (im h) ; sclob = Data.Nat.Properties.≤-reflexive sc }
+inst-of ro rs ext ni mo im sc = record { inl = λ si ls h → trans (rs si ls) h ; inlL-ext = ext ; inlL-noimm = ni
+                                       ; memop = λ h → trans mo h ; immop = λ h → trans mo (im h) ; sclob = Data.Nat.Properties.≤-reflexive sc }
