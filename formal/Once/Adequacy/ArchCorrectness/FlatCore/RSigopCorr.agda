@@ -19,6 +19,9 @@ open import Data.List.Base using ([]; _∷_)
 open import Data.Product.Base using (_×_; _,_; proj₁; proj₂)
 open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; cong; sym; trans)
 open import Once.Adequacy.ArchCorrectness.FlatCore.RegRoles using (RegRoles)
+import Once.IR.Semantics.Boundary
+import Once.CCC.FrameSemantics
+import Once.Spec.Type
 
 module Once.Adequacy.ArchCorrectness.FlatCore.RSigopCorr
   (FS : FrameSemantics)
@@ -52,6 +55,8 @@ open import Once.CCC.Machine.RSigopChain using (opAt)
 OpndAt : HeapView → State → ROpnd → StoredValue FS → Set
 OpndAt hv s (ro-reg r)  w = rreg s (areg r) ≡ enc-sv hv w
 OpndAt hv s (ro-at r k) w = readMem (memory s) (rreg s (areg r) + slot-to-disp k) ≡ just (enc-sv hv w)
+-- (an immediate: the literal read at the target, as the arch reads it)
+OpndAt hv s (ro-lit n)  w = Once.IR.Semantics.Boundary.atTarget (Once.CCC.FrameSemantics.fs-numerics FS) {0} Once.Spec.Type.Int n ≡ enc-sv hv w
 
 private
   ∧-l : ∀ {a b} → (a ∧ b) ≡ true → a ≡ true
@@ -81,6 +86,8 @@ gated-at al loc (ro-reg r′ ∷ os)   Data.Nat.zero    r k g ()
 gated-at al loc (ro-reg r′ ∷ os)   (Data.Nat.suc i) r k g e    = gated-at al loc os i r k g e
 gated-at al loc (ro-at r′ k′ ∷ os) Data.Nat.zero    r k g refl = ∧-l g
 gated-at al loc (ro-at r′ k′ ∷ os) (Data.Nat.suc i) r k g e    = gated-at al loc os i r k (∧-r {present (frame-gate al k′ (sv-as-loc (readReg (regs loc) r′)))} g) e
+gated-at al loc (ro-lit n ∷ os)    Data.Nat.zero    r k g ()
+gated-at al loc (ro-lit n ∷ os)    (Data.Nat.suc i) r k g e    = gated-at al loc os i r k g e
 
 -- ★ an operand past the gate: its word on the machine
 opnd-at : ∀ {hv : HeapView} {fs : FlatState} {s : State} → FlatCorr hv fs s → RegsReal
@@ -107,3 +114,4 @@ opnd-at {hv} {fs} {s} corr rr as i (ro-at r k) w g oa e =
     at (SV-Tag _)   i-eq ()
     at (SV-Lit _ _) i-eq ()
     at (SV-Code _)  i-eq ()
+opnd-at {hv} corr rr as i (ro-lit n) w g oa e = cong (enc-sv hv) (just-inj e)

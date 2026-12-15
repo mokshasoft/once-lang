@@ -479,12 +479,12 @@ bg-plain : ∀ {hv : HeapView} {prog : AbstractTrace} {fs fs′ : FlatState} {i 
 bg-plain = bg-spent
 
 -- an allocation: the frontier rises by what the cell measure falls
-bg-alloc : ∀ {hv hv′ : HeapView} {prog : AbstractTrace} {fs fs′ : FlatState} {n : ℕ}
+bg-alloc : ∀ {hv hv′ : HeapView} {prog : AbstractTrace} {fs fs′ : FlatState} {n : ℕ} {ar : Once.CCC.Machine.SMCore.AbstractReg}
          → Budget hv prog fs → fetch prog (fpc fs) ≡ just (instr-alloc-heap ar n)
          → hfront hv′ ≡ hfront hv + slots n → hlim hv′ ≡ hlim hv → hstarted hv′ ≡ hstarted hv
          → fpc fs′ ≡ suc (fpc fs) → fbase fs′ ≡ fbase fs
          → fret fs′ ≡ fret fs → saved-frames (falloc fs′) ≡ saved-frames (falloc fs) → Budget hv′ prog fs′
-bg-alloc {hv} {hv′} {prog} {fs} {fs′} {n} bg f hf hl hs pc′ fb′ rq sq =
+bg-alloc {hv} {hv′} {prog} {fs} {fs′} {n} {ar} bg f hf hl hs pc′ fb′ rq sq =
   bg-move {hv′} {prog} {fs′} (trans hs (bg-started bg)) pc′ fb′
     (subst₂ (λ h l → h + H (need prog (suc (fpc fs))) ≤ l) (sym hf) (sym hl) (bg-split-h bg f refl))
     (subst (λ l → l + S (need prog (suc (fpc fs))) ≤ fbase fs) (sym hl)
@@ -740,7 +740,7 @@ lim-sp : ∀ {hv : HeapView} {prog : AbstractTrace} {fs : FlatState} {s : State}
 lim-sp {hv} {prog} {fs} {s} bg corr = subst (hlim hv ≤_) (sym (sp-eq corr)) (lim-fbase bg)
 
 -- AN ALLOCATION'S ROOM: below the limit, which is below the stack pointer
-fresh-of : ∀ {hv : HeapView} {prog : AbstractTrace} {fs : FlatState} {s : State} {n : ℕ}
+fresh-of : ∀ {hv : HeapView} {prog : AbstractTrace} {fs : FlatState} {s : State} {n : ℕ} {ar : Once.CCC.Machine.SMCore.AbstractReg}
          → Budget hv prog fs → FlatCorr hv fs s → fetch prog (fpc fs) ≡ just (instr-alloc-heap ar n)
          → Fresh hv n (rreg s sp-reg)
 fresh-of {hv} {prog} {fs} {s} {n} bg corr f =

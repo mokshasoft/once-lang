@@ -124,6 +124,12 @@ open import Once.CCC.Label using (LabelId; thunk)
 -- (arch-free, parameterised by `FS`) and the two literal shapes.
 open import Once.CCC.Machine.FlatStoreWF FS using (sv-below; svm-below)
 open import Once.Type using (fits-int; fits-float)
+import Once.IR.Semantics.Boundary
+import Once.CCC.FrameSemantics
+import Once.Spec.Type
+import Once.Arith.CmpOp
+import Once.Spec.Numerics
+import Data.Maybe.Base
 
 import Once.Adequacy.ArchCorrectness.FlatCore.FlatCorrespondence as FC
 import Once.Adequacy.ArchCorrectness.FlatCore.RunContext as RC
@@ -138,7 +144,7 @@ import Once.Adequacy.ArchCorrectness.FlatCore.RunLow as RL
 -- application is by alias), so the two `RunAt`s are one type.
 private
   module CFC = FC FS slot-size word-eq Reg roles State rreg memory xhalted heap-base
-    using (chain-corr; FlatCorr; HeapView; RetAddrs; descend-view; Floor; Fresh; extend-view; frames-of; sep; slots; RegsReal; StackWindows; amap; module FlatCorr; module HeapView)
+    using (chain-corr; FlatCorr; HeapView; RetAddrs; descend-view; Floor; Fresh; extend-view; frames-of; sep; slots; RegsReal; StackWindows; amap; readMem; slot-to-disp; module FlatCorr; module HeapView)
   module CRC = RC o FS slot-size word-eq
   module CRL = RL o FS slot-size word-eq
     using (RunLow)
@@ -147,6 +153,22 @@ open CFC using (HeapView; FlatCorr; RetAddrs; frames-of; descend-view; Floor; Fr
 open CFC.FlatCorr using (dom-fresh)
 open CFC.HeapView using (caddr; HDom; haddr; lo; hfront)
 open RegRoles roles using (sp-reg; in1-reg; out-reg)
+
+------------------------------------------------------------------------
+-- (plan 0.165 C1) A BRANCH'S CONDITION ON THE MACHINE: a register's word 0 (the tag test), or the
+-- comparison of a register's word and an operand's FALSE (`Cond`'s "tag 0"), the operand read where the
+-- arch reads it: a register, a word in memory at the slot's displacement, an immediate at the target.
+------------------------------------------------------------------------
+opndM : State → ROpnd → Maybe ℕ
+opndM s (ro-reg r)  = just (rreg s (RegRoles.areg roles r))
+opndM s (ro-at r k) = CFC.readMem (memory s) (rreg s (RegRoles.areg roles r) + CFC.slot-to-disp k)
+opndM s (ro-lit n)  = just (Once.IR.Semantics.Boundary.atTarget (Once.CCC.FrameSemantics.fs-numerics FS) {0} Once.Spec.Type.Int n)
+
+condM : State → Cond → Maybe Bool
+condM s (cd-tag r)     = just (rreg s (RegRoles.areg roles r) ≡ᵇ 0)
+condM s (cd-cmp o r x) =
+  Data.Maybe.Base.map (λ w → Data.Bool.Base.not (Once.Arith.CmpOp.cmp-word (Once.Spec.Numerics.TargetNum.int-bits (Once.CCC.FrameSemantics.fs-numerics FS)) o (rreg s (RegRoles.areg roles r)) w))
+                      (opndM s x)
 
 ------------------------------------------------------------------------
 -- THE COMPILED CORRESPONDENCE.
@@ -262,6 +284,7 @@ RSigopStep =
   ∀ {hv : HeapView} prog fs s {A B} (si : Once.SigOp.Info.SigOpInfo A B) as d → CompiledCorr hv prog fs s
   → halted (floc fs) ≡ false
   → fetch prog (fpc fs) ≡ just (instr-reg-op (r-sigop si as d))
+  → CRL.RunLow prog fs   -- (decision 3) the run: its store invariant bounds the operand words (D397)
   → CFC.RegsReal
   → FlatMachine.gate-ok {FS} (instr-reg-op (r-sigop si as d)) (floc fs) (falloc fs) ≡ true
   → BlockStep hv prog fs s (instr-reg-op (r-sigop si as d))
@@ -580,7 +603,7 @@ record BlockSteps : Set₁ where
       → halted (floc fs) ≡ false
       → fetch prog (fpc fs) ≡ just (instr-ctrl (c-branch-reg r z m))
       → FlatMachine.polar {FS} z (FlatMachine.reg-test {FS} (falloc fs) (floc fs) r) ≡ just t
-      → FlatMachine.polar {FS} z (just (rreg s (RegRoles.areg roles r) ≡ᵇ 0)) ≡ just t
+      → FlatMachine.polar {FS} z (condM s r) ≡ just t
       → (t ≡ true → Σ ℕ (λ j → FlatMachine.find-label {FS} prog m ≡ just j))
       → BlockStep hv prog fs s (instr-ctrl (c-branch-reg r z m))
     -- plan 0.108: a word's truth as a tag, given (from the shape discipline)
@@ -749,7 +772,7 @@ record BlockSteps : Set₁ where
     -- `cc` is NAMED because the result type uses it: the extended view is
     -- built from the correspondence's own `dom-fresh`.
     bs-alloc-heap :
-      ∀ {hv : HeapView} prog fs s n → (cc : CompiledCorr hv prog fs s)
+      ∀ {hv : HeapView} prog fs s ar n → (cc : CompiledCorr hv prog fs s)
       → halted (floc fs) ≡ false
       → fetch prog (fpc fs) ≡ just (instr-alloc-heap ar n)
       → sv-below (next-heap-ref (falloc fs)) (readReg (regs (floc fs)) Input1)
