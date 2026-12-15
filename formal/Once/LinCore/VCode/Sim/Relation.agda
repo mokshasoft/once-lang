@@ -59,7 +59,7 @@ open import Once.LinCore.Image.Universe fmt bw
 open import Once.LinCore.Core.Values fmt bw using (wsz; Id)
 open import Once.LinCore.Words fmt ans bw using (module Rel)
 open import Once.LinCore.VCode.Sim.Words fmt ans bw using (module VRelW)
-open import Once.LinCore.VCode.Syntax fmt using (VFun; module VFun; VCode; leave; ret; module Machine; module Step)
+open import Once.LinCore.VCode.Syntax fmt using (VFun; module VFun; VCode; leave; ret; jmp; vblock; module Machine; module Step)
 open import Once.LinCore.VCode.Compile.Lower fmt bw
 open import Once.LinCore.Lower fmt bw using (idx)
 open import Once.LinCore.VCode.Lowering.BlocksGrow fmt bw
@@ -172,6 +172,16 @@ module R {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   T₀ = One ∷ [] ∣ One ∷ []
 
   -- (D716: indexed by the current frame's root: a loop's dispatch is in its own function)
+  -- (plan 0.159 tree T4) where a suspended caller resumes, the call's results at `rs`: at its next point, `rs`
+  -- its top's names; or (a null-tested call's cell side, `Lowering.nullC`) at the jump to the join, whose block over
+  -- the point's top names (fresh at `c′`, the point's others below) holds the point
+  data Rsm {F Ts B S V} {k′ : Codeᴵ (Ts ∣ B ∷ S) V} (L : VLow F k′) (rs : Nm) : VCode ℕ → Set where
+    rsm-at  : rs ≡ topO (VLow.nm L) → Rsm L rs (codeOf F L)
+    rsm-jmp : ∀ J c′ → bAt (St.blks F) J ≡ just (vblock (topO (VLow.nm L)) (codeOf F L))
+            → topO (VLow.nm L) ≡ proj₁ (freshV (wsz B) c′)
+            → BelowA c′ (Nms.envN (VLow.nm L)) → BelowA c′ (tlA (Nms.opdN (VLow.nm L)))
+            → Rsm L rs (jmp J rs)
+
   data KR (rd : Rd) : Σ St Root → ∀ {U′} → Kont U′ → Ret U′ T₀ → List Susp → Set where
     kr-main : KR rd (mainF , r-main) mainK []ʳ []
     -- a round's end: the dispatch, the loop's frame; below it, what the loop continues with
@@ -182,15 +192,15 @@ module R {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
                     (case k′ (loop {cnt = cnt} b ⨾ k′) ∷ⁱ r) st
     -- a block's end: the return to the caller, suspended at its next point
     kr-call : ∀ {F t Es B S V} {k′ : Codeᴵ (t ⊳ Es ∣ B ∷ S) V} {es : Slots (t ⊳ Es)} {os : Stk S} {r : Ret V T₀}
-                {fb bl e rs st}
+                {fb bl e rs cs st}
             → (ρ : Root F) (L : VLow F k′)
-            → fb ≡ fr (rootFun ρ) → bl ≡ St.blks F → rs ≡ topO (VLow.nm L)
+            → fb ≡ fr (rootFun ρ) → bl ≡ St.blks F → Rsm L rs cs
             → EnvN rd e (Nms.envN (VLow.nm L)) es → StkN rd e (tlA (Nms.opdN (VLow.nm L))) os
             -- (D723) the results' names fresh at `c`, the caller's others below it; the point's names below its counter
             → ∀ c → rs ≡ proj₁ (freshV (wsz B) c) → BelowA c (Nms.envN (VLow.nm L)) → BelowA c (tlA (Nms.opdN (VLow.nm L)))
             → BelowN (St.fresh (VLow.σ L)) (VLow.nm L)
             → KR rd (F , ρ) (VLow.k L) r st
-            → ∀ {ρ′ : Σ St Root} → KR rd ρ′ (retK {Es = t ⊳ []} {B = B} {S = []}) (frm k′ es os r) (susp fb bl e (codeOf _ L) rs ∷ st)
+            → ∀ {ρ′ : Σ St Root} → KR rd ρ′ (retK {Es = t ⊳ []} {B = B} {S = []}) (frm k′ es os r) (susp fb bl e cs rs ∷ st)
 
   ----------------------------------------------------------------------
   -- 5. ★★ THE RELATION

@@ -22,7 +22,7 @@ open import Data.Bool using (true; if_then_else_)
 open import Data.List.Base using (List; []; _∷_)
 open import Data.List.Properties using (++-identityʳ)
 open import Data.List.Relation.Unary.All using ([]; _∷_)
-open import Data.Maybe.Base using (Maybe)
+open import Data.Maybe.Base using (Maybe; just)
 open import Data.Product.Base using (_×_; _,_; proj₁; proj₂)
 open import Data.Unit.Base using (tt)
 open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; trans; cong; subst)
@@ -51,13 +51,16 @@ open import Once.LinCore.VCode.Sim.TopOperandOwned fmt ans bw using (Inj)
 open import Once.LinCore.VCode.Sim.Base.Relation fmt ans bw using (inj-keep)
 open import Once.LinCore.Words fmt ans bw using (module Rel)
 open import Once.LinCore.VCode.Sim.Words fmt ans bw using (module VRelW)
-open import Once.LinCore.VCode.Syntax fmt using (VFun; module Machine; module Step)
-open import Once.LinCore.VCode.Compile.Lower fmt bw using (_∥ₙ_; freshV)
+open import Once.LinCore.VCode.Syntax fmt using (VFun; jmp; module Machine; module Step)
+open import Once.LinCore.VCode.Compile.Lower fmt bw using (_∥ₙ_; freshV; module St)
+open import Once.LinCore.VCode.Lowering.BlocksGrow fmt bw using (bAt)
 open import Once.LinCore.VCode.Lowering.PointLowering fmt bw
 import Once.LinCore.VCode.Sim.Relation
 import Once.LinCore.VCode.Sim.Base.Relation
 import Once.LinCore.VCode.Sim.Names
 import Once.LinCore.VCode.Machine.LoadCell
+import Once.LinCore.VCode.Sim.Step.Case
+import Once.LinCore.VCode.Sim.Step.LoopEntry
 import Once.LinCore.VCode.Sim.FreeKeepsWords
 import Once.LinCore.VCode.Sim.FreeKeepsReturnStack
 import Once.LinCore.VCode.Trace.Residue
@@ -80,7 +83,9 @@ module SR {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   open Once.LinCore.VCode.Sim.FreeKeepsReturnStack.K fmt ans bw {FS} ds f ldConst fr wordOf using (OffR; kr-frame; off[]; offE[]; offS[]; offR[])
   open Once.LinCore.VCode.Sim.Base.Relation.BR fmt ans bw {FS} ds f ldConst fr wordOf using (BaseR; base; module L)
   open L P using (Land; land)
-  open Once.LinCore.VCode.Trace.Residue.VR fmt {FS} ldConst fr P using (tr-1)
+  open Once.LinCore.VCode.Trace.Residue.VR fmt {FS} ldConst fr P using (tr-1; tr-step; Tr)
+  open Once.LinCore.VCode.Sim.Step.Case.SC fmt ans bw {FS} ds f ldConst fr wordOf P using (bAt-blockAt)
+  open Once.LinCore.VCode.Sim.Step.LoopEntry.SL fmt ans bw {FS} ds f ldConst fr wordOf P using (jmp-at; jump-at)
 
   ----------------------------------------------------------------------
   -- 1. THE FRAMES: leaving keeps the heap and the blocks, brings the caller's frame back
@@ -119,7 +124,7 @@ module SR {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
     (base record { v-θ = θ ; v-pt = vp-low ρ₁ (vlow (en₁ ∥ₙ (a₁ ∷ [])) ev₁ k₁ kg₁ σ₁ fi₁)
                  ; v-here = (refl , hb , hf , (pe₁ , ((ws , gw , vv) , tt)) , _)
                  ; v-kr = kr-call {fb = fb} {bl = bl} {e = ec} {st = st} ρ L@(vlow (en ∥ₙ (.(proj₁ (freshV (wsz B) c)) ∷ on)) ev kk kg σL fi)
-                                  fb≡ bl≡ refl pe po c refl be bs blw kr
+                                  fb≡ bl≡ (rsm-at refl) pe po c refl be bs blw kr
                  ; v-run = ru }
           _ inj (hfk , hfr) (nx , fsl , so)) =
     land 1 k₀ done refl
@@ -149,6 +154,68 @@ module SR {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
       cfg = envN-sets c rs ws en es be ge (envN-frame fm en es (offE[] es) pe)
           , ( (ws , gets-sets-fresh ec (wsz B) c ws (vv-len vv) , vv-frame fm (off[] b) vv)
             , stkN-sets c rs ws on os bs ge (stkN-frame fm on os (offS[] os) po))
+      W′ : VRelated k r (es ∥ b ∷ˢ os) n σ′
+      W′ = record { v-θ = θ ; v-pt = vp-low ρ L ; v-here = refl , bl≡ , fb≡ , cfg , blw
+                  ; v-kr = kr-frame fm (offR[] r) kr ; v-run = ru }
+      SL = saved-leave (AllocState.saved-frames al) al so refl
+      FO : FrameOK σ′
+      FO = ( subst (1 ≤_) (sym (Frm.a-next fm)) (proj₁ nx)
+           , λ x le → trans (Frm.a-free fm x []) (proj₂ nx x (subst (_≤ x) (Frm.a-next fm) le)) )
+         , proj₁ SL , proj₂ SL
+      θ-of : ∀ {σ₁ σ₂ : VState} (q : σ₁ ≡ σ₂) (V : VRelated k r (es ∥ b ∷ˢ os) n σ₁)
+           → VRelated.v-θ (subst (VRelated k r (es ∥ b ∷ˢ os) n) q V) ≡ VRelated.v-θ V
+      θ-of refl V = refl
+  -- ★ (plan 0.159 tree T4) a null-tested call's cell side: the return, then the jump to the join, whose block holds
+  -- the caller's next point over its top names (`Rsm.rsm-jmp`)
+  land-ret {t} {Es} {B} {S} {U′} {k} {r} {es} {os} {e′} {b} {n} {vstate frm₀ bl₀ cd e m sk} {k₀ = k₀} inv
+    (base record { v-θ = θ ; v-pt = vp-low ρ₁ (vlow (en₁ ∥ₙ (a₁ ∷ [])) ev₁ k₁ kg₁ σ₁ fi₁)
+                 ; v-here = (refl , hb , hf , (pe₁ , ((ws , gw , vv) , tt)) , _)
+                 ; v-kr = kr-call {fb = fb} {bl = bl} {e = ec} {st = st} ρ L@(vlow (en ∥ₙ (.(proj₁ (freshV (wsz B) c′)) ∷ on)) ev kk kg σL fi)
+                                  fb≡ bl≡ (rsm-jmp J c′ bJ refl be′ bs′) pe po c refl be bs blw kr
+                 ; v-run = ru }
+          _ inj (hfk , hfr) (nx , fsl , so)) =
+    land 2 k₀ done refl
+         (base (subst (VRelated k r (es ∥ b ∷ˢ os) n) (sym Eq) W′) hfk
+               (λ {h′} inv′ → subst (λ θ′ → Inj θ′ h′) (sym (θ-of (sym Eq) W′))
+                  (inj-keep (StepI.i-ret {k = k} {r = r} {es = es} {os = os} {e′ = e′} {b = b} {n = n})
+                            (InvI.i-h inv) (tt ∷ []) (inj (InvI.i-h inv)) inv′))
+               hfr
+               (subst FrameOK (sym Eq) FO))
+         refl (trans (cong (λ τ → LocState.ev-log (Mem.loc (VState.vmem τ))) Eq) (sym (++-identityʳ _)))
+         (m≤n+m k₀ _) TR
+    where
+      σ = vstate frm₀ bl₀ cd e m sk
+      rs = proj₁ (freshV (wsz B) c)
+      js = proj₁ (freshV (wsz B) c′)
+      al = Mem.alloc m
+      al′ = FlatMachine.leave-frame {FS} al
+      H = LocState.heapMem (Mem.loc m)
+      m′ = mem (Mem.loc m) al′
+      e″ = sets ec rs ws
+      e‴ = sets e″ js ws
+      σJ = vstate fb bl (jmp J rs) e″ m′ st
+      σ′ = vstate fb bl (codeOf _ L) e‴ m′ st
+      -- the return: the caller back at its jump
+      Eq₁ : stepS P σ ≡ σJ
+      Eq₁ = trans (step-run refl ru)
+                  (trans (cong (Machine.retS {FS} {ℕ} Data.Nat._≟_ ldConst fr σ (VState.stack σ)) gw)
+                         (cong (λ m″ → vstate fb bl (jmp J rs) e″ m″ st) (leaveM-ok frm₀ m fsl)))
+      grs : gets e″ rs ≡ just ws
+      grs = gets-sets-fresh ec (wsz B) c ws (vv-len vv)
+      -- the jump: the join's block, its parameters the results
+      Eq₂ : stepS P σJ ≡ σ′
+      Eq₂ = trans (jmp-at σJ refl ru)
+                  (jump-at σJ J rs (trans (sym (bAt-blockAt bl J)) (subst (λ bs → bAt bs J ≡ _) (sym bl≡) bJ)) grs)
+      Eq : stepsS P 2 σ ≡ σ′
+      Eq = trans (cong (stepsS P 1) Eq₁) (cong (stepsS P 0) Eq₂)
+      TR : Tr 2 σ
+      TR = tr-step (λ _ → tt) (subst (Tr 1) (sym Eq₁) (tr-1 (λ _ → tt)))
+      fm = frm-leave H (AllocState.saved-frames al) al
+      ge = freshV-ge (wsz B) c
+      ge′ = freshV-ge (wsz B) c′
+      cfg = envN-sets c′ js ws en es be′ ge′ (envN-sets c rs ws en es be ge (envN-frame fm en es (offE[] es) pe))
+          , ( (ws , gets-sets-fresh e″ (wsz B) c′ ws (vv-len vv) , vv-frame fm (off[] b) vv)
+            , stkN-sets c′ js ws on os bs′ ge′ (stkN-sets c rs ws on os bs ge (stkN-frame fm on os (offS[] os) po)))
       W′ : VRelated k r (es ∥ b ∷ˢ os) n σ′
       W′ = record { v-θ = θ ; v-pt = vp-low ρ L ; v-here = refl , bl≡ , fb≡ , cfg , blw
                   ; v-kr = kr-frame fm (offR[] r) kr ; v-run = ru }

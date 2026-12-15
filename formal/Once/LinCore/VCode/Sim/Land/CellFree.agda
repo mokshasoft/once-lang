@@ -226,7 +226,7 @@ module LF {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
         ; v-here = sym (atF X j mF) , refl , refl
                  , (tt , ((wx , gx , vv-frame fmT offx vx) , tt))
                  , belowF X j (inFc xm)
-        ; v-kr   = kr-call ρ L′ hf hb refl
+        ; v-kr   = kr-call ρ L′ hf hb (rsm-at refl)
                      (envN-frame fmT en es (proj₁ OFF) pe) (stkN-frame fmT ns₀ os (proj₁ (proj₂ OFF)) pOs)
                      c₀ refl be bOs (be , ([] , bOs))
                      (kr-frame fmT (proj₂ (proj₂ OFF)) kr)

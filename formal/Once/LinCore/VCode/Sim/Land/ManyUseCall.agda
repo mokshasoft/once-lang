@@ -245,7 +245,7 @@ module LW {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
                  , ( ((wx , gx , vv-frame fmT (off[] x) vx) , ((ptr ∷ [] , g0 , vv-frame fmT (off[] (mfn i lam x)) cellV) , tt))
                    , ((wa , ga , vv-frame fmT (off[] a) va) , tt))
                  , belowω dz b γ j mo
-        ; v-kr   = kr-call ρ L′ hf hb refl
+        ; v-kr   = kr-call ρ L′ hf hb (rsm-at refl)
                      (envN-frame fmT (nc ∷ en) es₀ (offE[] es₀) ((ptr ∷ [] , gV , cellV) , pe))
                      (stkN-frame fmT ns₀ os (offS[] os) pOs)
                      c₀ refl (bc , be) bOs

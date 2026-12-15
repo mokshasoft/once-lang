@@ -224,7 +224,7 @@ module LO {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
         ; v-here = refl , refl , refl
                  , (tt , ((wp , gx , vv-frame fmT offp vp) , tt))
                  , belowO ε F S j mo
-        ; v-kr   = kr-call ρ L′ hf hb refl
+        ; v-kr   = kr-call ρ L′ hf hb (rsm-at refl)
                      (envN-frame fmT en es (proj₁ OFF) pe) (stkN-frame fmT ns₀ os (proj₁ (proj₂ OFF)) pOs)
                      c₀ refl be bOs
                      (belowA-up {c = c₀} {Ts = Es} en be up , (freshV-below wR c₀ , belowA-up {c = c₀} ns₀ bOs up))

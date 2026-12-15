@@ -180,7 +180,7 @@ module SB {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
                    , ((wsV , gA , vv-frame fm (off[] a) vvV) , tt) )
                  , ( (below-up rE (freshV-below (wsz E) 0) (up-fresh (wsz A) c₁) , tt)
                    , (freshV-below (wsz A) c₁ , tt) )
-        ; v-kr   = kr-call ρ L′ hf hb refl
+        ; v-kr   = kr-call ρ L′ hf hb (rsm-at refl)
                      (envN-frame fm (nE ∷ nEs) es (offE[] es) pe) (stkN-frame fm nOs os (offS[] os) pOs)
                      c₀ refl (bE , bEs) bOs
                      ( belowA-up {c = c₀} {Ts = E ∷ Es} (nE ∷ nEs) (bE , bEs) up
@@ -242,7 +242,7 @@ module SB {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
         ; v-here = BlkRoot.entry BRt , BlkRoot.blks BRt , refl
                  , (tt , ((wsV , gA , vv-frame fm (off[] a) vvV) , tt))
                  , (tt , (freshV-below (wsz A) 0 , tt))
-        ; v-kr   = kr-call ρ L′ hf hb refl
+        ; v-kr   = kr-call ρ L′ hf hb (rsm-at refl)
                      (envN-frame fm en es (offE[] es) pe) (stkN-frame fm nOs os (offS[] os) pOs)
                      c₀ refl be bOs
                      ( belowA-up {c = c₀} {Ts = Es} en be up
