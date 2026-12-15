@@ -500,6 +500,7 @@ record StuckSteps : Set₁ where
       → halted (floc fs) ≡ false
       → fetch prog (fpc fs) ≡ just (instr-ctrl (c-branch-reg r z m))
       → FlatMachine.polar {FS} z (condM s r) ≡ just true
+      → CondW s r
       → FlatMachine.find-label {FS} prog m ≡ nothing
       → StuckAt ev env (compile-trace prog) s
 

@@ -14,11 +14,11 @@
 module Once.Adequacy.ArchCorrectness.RiscV64.RSigopRun where
 
 import Data.Nat as ℕ
-open import Data.Nat using (ℕ; suc; _+_; _∸_)
+open import Data.Nat using (ℕ; suc; _+_; _∸_; _<_)
 open import Data.Nat.Properties using (+-assoc; +-identityʳ)
 import Data.Nat.DivMod
 open import Data.Integer.Base using (+_; -_)
-open import Data.Bool using (Bool; true; false; T)
+open import Data.Bool using (Bool; true; false; T; not; if_then_else_)
 open import Data.Empty using (⊥; ⊥-elim)
 open import Data.Unit.Base using (⊤; tt)
 open import Relation.Nullary.Negation.Core using (¬_)
@@ -37,7 +37,9 @@ open import Once.CCC.Target.RiscV64.Syntax
 open import Once.CCC.Target.RiscV64.Semantics
 open State
 open import Once.Adequacy.ArchCorrectness.RiscV64.StepLemmas using (fetch-exec)
-open import Once.CCC.Target.RiscV64.RegSigop using (eqR; arch)
+open import Once.CCC.Target.RiscV64.RegSigop using (eqR; arch; cmpR)
+open import Once.Arith.CmpOp using (cmp-bit; c-eq; c-ne; c-lt; c-ge; c-gt; c-le)
+import Once.Arith.Machine.CmpFlags
 import Once.Adequacy.ArchCorrectness.RiscV64.RegFacts as RF
 open import Once.Arith.Machine.ThreeAddrRun using (ThreeAddrSem; module Run)
 
@@ -227,12 +229,61 @@ private
   wrote {prog} s t v dt st w e =
     post s t v , step-at {prog} (st e) refl refl , trans (wr-same (regs s) t v dt) e , (λ r e′ → wr-other (regs s) t v r dt e′) , refl
 
+  -- (plan 0.165) two writes to `t`, the second reading the first's word (the compares' `slt; xori`, `sub; seqz`, …)
+  wrote2 : ∀ {prog} (s : State) t {i i₂} (f : ℕ → ℕ) v → eqR t zero ≡ false
+         → (fetch prog (pc s) ≡ just i → step-not-halted prog s ≡ just (post s t v))
+         → (∀ s₁ → fetch prog (pc s₁) ≡ just i₂ → step-not-halted prog s₁ ≡ just (post s₁ t (f (readReg (regs s₁) t))))
+         → ∀ w → f v ≡ w
+         → Σ State (λ s′ → StepsAt prog s (i ∷ i₂ ∷ []) s′ × (readReg (regs s′) t ≡ w)
+                         × (∀ r → eqR r t ≡ false → readReg (regs s′) r ≡ readReg (regs s) r) × (memory s′ ≡ memory s))
+  wrote2 {prog} s t {i} {i₂} f v dt st₁ st₂ w e =
+    let s₁ = post s t v
+        s₂ = post s₁ t (f (readReg (regs s₁) t))
+    in s₂
+     , steps-at-++ {prog} {s} {s₁} {s₂} {i ∷ []} {i₂ ∷ []} (step-at {prog} st₁ refl refl) (step-at {prog} (st₂ s₁) refl refl)
+     , trans (wr-same (regs s₁) t _ dt) (trans (cong f (wr-same (regs s) t v dt)) e)
+     , (λ r e′ → trans (wr-other (regs s₁) t _ r dt e′) (wr-other (regs s) t v r dt e′))
+     , refl
+
+  -- `xori 1` of a bit flips it
+  xor-bit : ∀ c → xor1 (if c then 1 else 0) ≡ (if not c then 1 else 0)
+  xor-bit true  = refl
+  xor-bit false = refl
+
+  -- `sltu zero` of a word is its being nonzero
+  pos-nz : ∀ y → (if 0 ℕ.<ᵇ y then 1 else 0) ≡ (if not (y ℕ.≡ᵇ 0) then 1 else 0)
+  pos-nz ℕ.zero    = refl
+  pos-nz (suc k)   = refl
+
+  bit≡ : ∀ {c d} → c ≡ d → (if c then 1 else 0) ≡ (if d then 1 else 0)
+  bit≡ e = cong (λ c → if c then 1 else 0) e
+
+-- (plan 0.165, decision 3) the compare's sequence (`RegSigop.cmpR`) writes the comparison's bit; equality by
+-- subtracting reads `a ≡ᵇ b` on words (`CmpFlags.sub-zero`)
+cmp-step : ∀ prog s o t a b → eqR t zero ≡ false → readReg (regs s) a < W64.modulus → readReg (regs s) b < W64.modulus
+         → Σ State (λ s′ → StepsAt prog s (cmpR o t a b) s′ × (readReg (regs s′) t ≡ cmp-bit 64 o (readReg (regs s) a) (readReg (regs s) b))
+                         × (∀ r → eqR r t ≡ false → readReg (regs s′) r ≡ readReg (regs s) r) × (memory s′ ≡ memory s))
+cmp-step prog s c-lt t a b dt va vb = wrote {prog} s t _ dt (λ _ f → fetch-exec {prog} f) _ refl
+cmp-step prog s c-gt t a b dt va vb = wrote {prog} s t _ dt (λ _ f → fetch-exec {prog} f) _ refl
+cmp-step prog s c-ge t a b dt va vb =
+  wrote2 {prog} s t xor1 _ dt (λ f → fetch-exec {prog} f) (λ s₁ f → fetch-exec {prog} f) _ (xor-bit (readReg (regs s) a W.<ˢ readReg (regs s) b))
+cmp-step prog s c-le t a b dt va vb =
+  wrote2 {prog} s t xor1 _ dt (λ f → fetch-exec {prog} f) (λ s₁ f → fetch-exec {prog} f) _ (xor-bit (readReg (regs s) b W.<ˢ readReg (regs s) a))
+cmp-step prog s c-eq t a b dt va vb =
+  wrote2 {prog} s t (λ y → if y ℕ.≡ᵇ 0 then 1 else 0) _ dt (λ f → fetch-exec {prog} f) (λ s₁ f → fetch-exec {prog} f) _
+    (bit≡ (Once.Arith.Machine.CmpFlags.sub-zero 64 (readReg (regs s) a) (readReg (regs s) b) va vb))
+cmp-step prog s c-ne t a b dt va vb =
+  wrote2 {prog} s t (λ y → if 0 ℕ.<ᵇ y then 1 else 0) _ dt (λ f → fetch-exec {prog} f) (λ s₁ f → fetch-exec {prog} f) _
+    (trans (pos-nz (readReg (regs s) a W.⊖ readReg (regs s) b))
+           (bit≡ (cong not (Once.Arith.Machine.CmpFlags.sub-zero 64 (readReg (regs s) a) (readReg (regs s) b) va vb))))
+
 ------------------------------------------------------------------------
 -- ★ riscv64 as the three-address machine, running `prog`
 
 riscv64-sem : Program → ThreeAddrSem arch
 riscv64-sem prog = record
   { bits = 64
+  ; bits-wide = 63 , refl
   ; S = State
   ; get = λ s r → readReg (regs s) r
   ; Dst = λ t → eqR t zero ≡ false
@@ -250,6 +301,9 @@ riscv64-sem prog = record
   ; liN-step  = λ s t n dt → wrote {prog} s t _ dt (λ _ f → st-li {prog} f) _ refl
   ; mvR-step  = λ s t a dt → wrote {prog} s t _ dt (λ _ f → st-mv {prog} f) _ refl
   ; mulR-step = λ s t a b dt → wrote {prog} s t _ dt (λ _ f → st-mul {prog} f) _ refl
+  ; divR-step = λ s t a b dt → wrote {prog} s t _ dt (λ _ f → fetch-exec {prog} f) _ refl
+  ; remR-step = λ s t a b dt → wrote {prog} s t _ dt (λ _ f → fetch-exec {prog} f) _ refl
+  ; cmpR-step = λ s o t a b dt va vb → cmp-step prog s o t a b dt va vb
   ; dst-spareL   = refl
   ; spare-spareL = refl
   }

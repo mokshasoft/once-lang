@@ -5,7 +5,7 @@
 -- condition codes read it.
 ------------------------------------------------------------------------
 
-open import Data.Nat.Base using (ℕ; _≡ᵇ_)
+open import Data.Nat.Base using (ℕ; _≡ᵇ_; zero; suc)
 
 module Once.Arith.Machine.CmpFlags (bits : ℕ) where
 
@@ -13,13 +13,14 @@ open import Data.Bool.Base using (Bool; true; false; not; _∨_; T)
 open import Data.Sum.Base using (_⊎_; inj₁; inj₂)
 open import Data.Empty using (⊥; ⊥-elim)
 open import Data.Unit.Base using (tt)
-open import Data.Nat.Properties using (≡⇒≡ᵇ; ≡ᵇ⇒≡)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl; subst; sym; trans)
+open import Data.Nat.Properties using (≡⇒≡ᵇ; ≡ᵇ⇒≡; <⇒≤)
+open import Relation.Binary.PropositionalEquality using (_≡_; refl; subst; sym; trans; cong)
+import Once.Word
 open import Once.Spec.Word using (module Width)
 open import Once.Spec.Theory using (module Laws)
 open import Once.Metatheory.Numbers.Int bits using (V; orderLaws)
 
-open Width bits using (_<ˢ_)
+open Width bits using (_<ˢ_; _⊖_; _⊕_)
 open Laws V using (module OrderLaws)
 
 private
@@ -61,3 +62,20 @@ gt-flags : ∀ a b → V a → V b → (b <ˢ a) ≡ not ((a <ˢ b) ∨ (a ≡�
 gt-flags a b va vb =
   one-of (a <ˢ b) (a ≡ᵇ b) (b <ˢ a) (lt-not-gt a b va vb) (eq-not-gt a b va)
          (λ l e → neither-gt a b l e (OrderLaws.total orderLaws va vb))
+
+-- (plan 0.159) the difference of two words is zero exactly where they are equal: a machine that compares
+-- by subtracting (riscv64's `sub; seqz`, `sub; snez`) reads `a ≡ᵇ b` so
+private
+  sz-f : ∀ a b → V a → V b → (a ≡ᵇ b) ≡ false → ∀ d → a ⊖ b ≡ d → (d ≡ᵇ 0) ≡ false
+  sz-f a b va vb e (suc k) _ = refl
+  sz-f a b va vb e zero    p =
+    ⊥-elim (f≢t (trans (sym e) (T≡ (≡⇒≡ᵇ a b
+      (trans (sym (Once.Word.WidthLaws.⊖⊕-cancel bits a b va (<⇒≤ vb)))
+             (trans (cong (_⊕ b) p) (Once.Word.WidthLaws.norm-id bits vb)))))))
+
+  sz : ∀ a b → V a → V b → ∀ x → (a ≡ᵇ b) ≡ x → ((a ⊖ b) ≡ᵇ 0) ≡ x
+  sz a b va vb true  e = cong (_≡ᵇ 0) (trans (cong (a ⊖_) (sym (≡ᵇ⇒≡ a b (≡T e)))) (Once.Word.WidthLaws.⊖-self bits a va))
+  sz a b va vb false e = sz-f a b va vb e (a ⊖ b) refl
+
+sub-zero : ∀ a b → V a → V b → ((a ⊖ b) ≡ᵇ 0) ≡ (a ≡ᵇ b)
+sub-zero a b va vb = sz a b va vb (a ≡ᵇ b) refl

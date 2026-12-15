@@ -2385,72 +2385,73 @@ private
        → FlatMachine.polar {FS} z (just (R.readReg (R.State.regs s) (reg-for r) ≡ᵇ 0)) ≡ just t
   w-at s r z t e = subst (λ q → FlatMachine.polar {FS} z (just (R.readReg (R.State.regs s) q ≡ᵇ 0)) ≡ just t) (sym (C.reg-for-areg r)) e
 
-  -- (plan 0.165 C1) THE COMPARE-AND-BRANCH, one `b<cc>` on two registers (`cmpBr`): riscv64 branches on the
-  -- signed order and on equality directly, so the jump's condition is the engine's answer at the polarity, by
-  -- `not`'s involution alone (no flags, no bounds)
-  rgw : R.State → Reg → ℕ
-  rgw s a = R.readReg (R.State.regs s) a
+-- (plan 0.165 C1) THE COMPARE-AND-BRANCH, one `b<cc>` on two registers (`cmpBr`): riscv64 branches on the
+-- signed order and on equality directly, so the jump's condition is the engine's answer at the polarity, by
+-- `not`'s involution alone (no flags, no bounds)
+rgw : R.State → Reg → ℕ
+rgw s a = R.readReg (R.State.regs s) a
 
-  ff : false ≡ true → ⊥
-  ff ()
+ff : false ≡ true → ⊥
+ff ()
 
-  if-swap : ∀ {A : Set} (c : Bool) (x y : A) → (if c then y else x) ≡ (if not c then x else y)
-  if-swap true  x y = refl
-  if-swap false x y = refl
+if-swap : ∀ {A : Set} (c : Bool) (x y : A) → (if c then y else x) ≡ (if not c then x else y)
+if-swap true  x y = refl
+if-swap false x y = refl
 
-  nn : ∀ c {t} → just (not (not c)) ≡ just t → c ≡ t
-  nn c e = trans (sym (not-involutive c)) (just-inj e)
+nn : ∀ c {t} → just (not (not c)) ≡ just t → c ≡ t
+nn c e = trans (sym (not-involutive c)) (just-inj e)
 
-  n1 : ∀ c {t} → just (not c) ≡ just t → not c ≡ t
-  n1 c e = just-inj e
+n1 : ∀ c {t} → just (not c) ≡ just t → not c ≡ t
+n1 c e = just-inj e
 
-  nnn : ∀ c {t} → just (not (not (not c))) ≡ just t → not c ≡ t
-  nnn c e = trans (sym (not-involutive (not c))) (just-inj e)
+nnn : ∀ c {t} → just (not (not (not c))) ≡ just t → not c ≡ t
+nnn c e = trans (sym (not-involutive (not c))) (just-inj e)
 
-  brlen : ∀ o z a b ℓ → Data.List.foldr (λ _ → suc) 0 (Once.CCC.Target.RiscV64.AbstractToRiscV.cmpBr o z a (just (b ∷ [])) ℓ) ≡ 1
-  brlen c-eq true a b ℓ = refl
-  brlen c-eq false a b ℓ = refl
-  brlen c-ne true a b ℓ = refl
-  brlen c-ne false a b ℓ = refl
-  brlen c-lt true a b ℓ = refl
-  brlen c-lt false a b ℓ = refl
-  brlen c-ge true a b ℓ = refl
-  brlen c-ge false a b ℓ = refl
-  brlen c-gt true a b ℓ = refl
-  brlen c-gt false a b ℓ = refl
-  brlen c-le true a b ℓ = refl
-  brlen c-le false a b ℓ = refl
+brlen : ∀ o z a b ℓ → Data.List.foldr (λ _ → suc) 0 (Once.CCC.Target.RiscV64.AbstractToRiscV.cmpBr o z a (just (b ∷ [])) ℓ) ≡ 1
+brlen c-eq true a b ℓ = refl
+brlen c-eq false a b ℓ = refl
+brlen c-ne true a b ℓ = refl
+brlen c-ne false a b ℓ = refl
+brlen c-lt true a b ℓ = refl
+brlen c-lt false a b ℓ = refl
+brlen c-ge true a b ℓ = refl
+brlen c-ge false a b ℓ = refl
+brlen c-gt true a b ℓ = refl
+brlen c-gt false a b ℓ = refl
+brlen c-le true a b ℓ = refl
+brlen c-le false a b ℓ = refl
 
-  br-step : ∀ prog s o z a b ℓ rest t
-          → R.fetch prog (R.State.pc s) ≡ R.fetch (Once.CCC.Target.RiscV64.AbstractToRiscV.cmpBr o z a (just (b ∷ [])) ℓ ++ rest) 0
-          → FlatMachine.polar {FS} z (just (not (Once.Arith.CmpOp.cmp-word 64 o (rgw s a) (rgw s b)))) ≡ just t
-          → R.step-not-halted prog s ≡ (if t then R.jump-to prog s ℓ else just (record s { pc = R.State.pc s + 1 }))
-  br-step prog s c-eq false a b ℓ rest t ft e = trans (fetch-exec {prog} {s} ft) (cong (λ q → if q then R.jump-to prog s ℓ else just (record s { pc = R.State.pc s + 1 })) (nn ((rgw s a) ≡ᵇ (rgw s b)) e))
-  br-step prog s c-ne false a b ℓ rest t ft e = trans (fetch-exec {prog} {s} ft) (trans (if-swap ((rgw s a) ≡ᵇ (rgw s b)) (R.jump-to prog s ℓ) (just (record s { pc = R.State.pc s + 1 }))) (cong (λ q → if q then R.jump-to prog s ℓ else just (record s { pc = R.State.pc s + 1 })) (nnn ((rgw s a) ≡ᵇ (rgw s b)) e)))
-  br-step prog s c-lt false a b ℓ rest t ft e = trans (fetch-exec {prog} {s} ft) (cong (λ q → if q then R.jump-to prog s ℓ else just (record s { pc = R.State.pc s + 1 })) (nn ((rgw s a) R.W.<ˢ (rgw s b)) e))
-  br-step prog s c-ge false a b ℓ rest t ft e = trans (fetch-exec {prog} {s} ft) (trans (if-swap ((rgw s a) R.W.<ˢ (rgw s b)) (R.jump-to prog s ℓ) (just (record s { pc = R.State.pc s + 1 }))) (cong (λ q → if q then R.jump-to prog s ℓ else just (record s { pc = R.State.pc s + 1 })) (nnn ((rgw s a) R.W.<ˢ (rgw s b)) e)))
-  br-step prog s c-gt false a b ℓ rest t ft e = trans (fetch-exec {prog} {s} ft) (cong (λ q → if q then R.jump-to prog s ℓ else just (record s { pc = R.State.pc s + 1 })) (nn ((rgw s b) R.W.<ˢ (rgw s a)) e))
-  br-step prog s c-le false a b ℓ rest t ft e = trans (fetch-exec {prog} {s} ft) (trans (if-swap ((rgw s b) R.W.<ˢ (rgw s a)) (R.jump-to prog s ℓ) (just (record s { pc = R.State.pc s + 1 }))) (cong (λ q → if q then R.jump-to prog s ℓ else just (record s { pc = R.State.pc s + 1 })) (nnn ((rgw s b) R.W.<ˢ (rgw s a)) e)))
-  br-step prog s c-eq true a b ℓ rest t ft e = trans (fetch-exec {prog} {s} ft) (trans (if-swap ((rgw s a) ≡ᵇ (rgw s b)) (R.jump-to prog s ℓ) (just (record s { pc = R.State.pc s + 1 }))) (cong (λ q → if q then R.jump-to prog s ℓ else just (record s { pc = R.State.pc s + 1 })) (n1 ((rgw s a) ≡ᵇ (rgw s b)) e)))
-  br-step prog s c-ne true a b ℓ rest t ft e = trans (fetch-exec {prog} {s} ft) (cong (λ q → if q then R.jump-to prog s ℓ else just (record s { pc = R.State.pc s + 1 })) (nn ((rgw s a) ≡ᵇ (rgw s b)) e))
-  br-step prog s c-lt true a b ℓ rest t ft e = trans (fetch-exec {prog} {s} ft) (trans (if-swap ((rgw s a) R.W.<ˢ (rgw s b)) (R.jump-to prog s ℓ) (just (record s { pc = R.State.pc s + 1 }))) (cong (λ q → if q then R.jump-to prog s ℓ else just (record s { pc = R.State.pc s + 1 })) (n1 ((rgw s a) R.W.<ˢ (rgw s b)) e)))
-  br-step prog s c-ge true a b ℓ rest t ft e = trans (fetch-exec {prog} {s} ft) (cong (λ q → if q then R.jump-to prog s ℓ else just (record s { pc = R.State.pc s + 1 })) (nn ((rgw s a) R.W.<ˢ (rgw s b)) e))
-  br-step prog s c-gt true a b ℓ rest t ft e = trans (fetch-exec {prog} {s} ft) (trans (if-swap ((rgw s b) R.W.<ˢ (rgw s a)) (R.jump-to prog s ℓ) (just (record s { pc = R.State.pc s + 1 }))) (cong (λ q → if q then R.jump-to prog s ℓ else just (record s { pc = R.State.pc s + 1 })) (n1 ((rgw s b) R.W.<ˢ (rgw s a)) e)))
-  br-step prog s c-le true a b ℓ rest t ft e = trans (fetch-exec {prog} {s} ft) (cong (λ q → if q then R.jump-to prog s ℓ else just (record s { pc = R.State.pc s + 1 })) (nn ((rgw s b) R.W.<ˢ (rgw s a)) e))
+br-step : ∀ prog s o z a b ℓ rest t
+        → R.fetch prog (R.State.pc s) ≡ R.fetch (Once.CCC.Target.RiscV64.AbstractToRiscV.cmpBr o z a (just (b ∷ [])) ℓ ++ rest) 0
+        → FlatMachine.polar {FS} z (just (not (Once.Arith.CmpOp.cmp-word 64 o (rgw s a) (rgw s b)))) ≡ just t
+        → R.step-not-halted prog s ≡ (if t then R.jump-to prog s ℓ else just (record s { pc = R.State.pc s + 1 }))
+br-step prog s c-eq false a b ℓ rest t ft e = trans (fetch-exec {prog} {s} ft) (cong (λ q → if q then R.jump-to prog s ℓ else just (record s { pc = R.State.pc s + 1 })) (nn ((rgw s a) ≡ᵇ (rgw s b)) e))
+br-step prog s c-ne false a b ℓ rest t ft e = trans (fetch-exec {prog} {s} ft) (trans (if-swap ((rgw s a) ≡ᵇ (rgw s b)) (R.jump-to prog s ℓ) (just (record s { pc = R.State.pc s + 1 }))) (cong (λ q → if q then R.jump-to prog s ℓ else just (record s { pc = R.State.pc s + 1 })) (nnn ((rgw s a) ≡ᵇ (rgw s b)) e)))
+br-step prog s c-lt false a b ℓ rest t ft e = trans (fetch-exec {prog} {s} ft) (cong (λ q → if q then R.jump-to prog s ℓ else just (record s { pc = R.State.pc s + 1 })) (nn ((rgw s a) R.W.<ˢ (rgw s b)) e))
+br-step prog s c-ge false a b ℓ rest t ft e = trans (fetch-exec {prog} {s} ft) (trans (if-swap ((rgw s a) R.W.<ˢ (rgw s b)) (R.jump-to prog s ℓ) (just (record s { pc = R.State.pc s + 1 }))) (cong (λ q → if q then R.jump-to prog s ℓ else just (record s { pc = R.State.pc s + 1 })) (nnn ((rgw s a) R.W.<ˢ (rgw s b)) e)))
+br-step prog s c-gt false a b ℓ rest t ft e = trans (fetch-exec {prog} {s} ft) (cong (λ q → if q then R.jump-to prog s ℓ else just (record s { pc = R.State.pc s + 1 })) (nn ((rgw s b) R.W.<ˢ (rgw s a)) e))
+br-step prog s c-le false a b ℓ rest t ft e = trans (fetch-exec {prog} {s} ft) (trans (if-swap ((rgw s b) R.W.<ˢ (rgw s a)) (R.jump-to prog s ℓ) (just (record s { pc = R.State.pc s + 1 }))) (cong (λ q → if q then R.jump-to prog s ℓ else just (record s { pc = R.State.pc s + 1 })) (nnn ((rgw s b) R.W.<ˢ (rgw s a)) e)))
+br-step prog s c-eq true a b ℓ rest t ft e = trans (fetch-exec {prog} {s} ft) (trans (if-swap ((rgw s a) ≡ᵇ (rgw s b)) (R.jump-to prog s ℓ) (just (record s { pc = R.State.pc s + 1 }))) (cong (λ q → if q then R.jump-to prog s ℓ else just (record s { pc = R.State.pc s + 1 })) (n1 ((rgw s a) ≡ᵇ (rgw s b)) e)))
+br-step prog s c-ne true a b ℓ rest t ft e = trans (fetch-exec {prog} {s} ft) (cong (λ q → if q then R.jump-to prog s ℓ else just (record s { pc = R.State.pc s + 1 })) (nn ((rgw s a) ≡ᵇ (rgw s b)) e))
+br-step prog s c-lt true a b ℓ rest t ft e = trans (fetch-exec {prog} {s} ft) (trans (if-swap ((rgw s a) R.W.<ˢ (rgw s b)) (R.jump-to prog s ℓ) (just (record s { pc = R.State.pc s + 1 }))) (cong (λ q → if q then R.jump-to prog s ℓ else just (record s { pc = R.State.pc s + 1 })) (n1 ((rgw s a) R.W.<ˢ (rgw s b)) e)))
+br-step prog s c-ge true a b ℓ rest t ft e = trans (fetch-exec {prog} {s} ft) (cong (λ q → if q then R.jump-to prog s ℓ else just (record s { pc = R.State.pc s + 1 })) (nn ((rgw s a) R.W.<ˢ (rgw s b)) e))
+br-step prog s c-gt true a b ℓ rest t ft e = trans (fetch-exec {prog} {s} ft) (trans (if-swap ((rgw s b) R.W.<ˢ (rgw s a)) (R.jump-to prog s ℓ) (just (record s { pc = R.State.pc s + 1 }))) (cong (λ q → if q then R.jump-to prog s ℓ else just (record s { pc = R.State.pc s + 1 })) (n1 ((rgw s b) R.W.<ˢ (rgw s a)) e)))
+br-step prog s c-le true a b ℓ rest t ft e = trans (fetch-exec {prog} {s} ft) (cong (λ q → if q then R.jump-to prog s ℓ else just (record s { pc = R.State.pc s + 1 })) (nn ((rgw s b) R.W.<ˢ (rgw s a)) e))
 
-  bits-64 : Once.Spec.Numerics.TargetNum.int-bits (Once.CCC.FrameSemantics.fs-numerics FS) ≡ 64
-  bits-64 = cong (8 *_) word-eq
+bits-64 : Once.Spec.Numerics.TargetNum.int-bits (Once.CCC.FrameSemantics.fs-numerics FS) ≡ 64
+bits-64 = cong (8 *_) word-eq
 
-  -- the engine's answer over the emitter's registers
-  w-cmp : ∀ s o r r′ z t → FlatMachine.polar {FS} z (condM s (cd-cmp o r (ro-reg r′))) ≡ just t
-        → FlatMachine.polar {FS} z (just (not (Once.Arith.CmpOp.cmp-word 64 o (rgw s (reg-for r)) (rgw s (reg-for r′))))) ≡ just t
-  w-cmp s o r r′ z t e =
-    subst₂ (λ p q → FlatMachine.polar {FS} z (just (not (Once.Arith.CmpOp.cmp-word 64 o (rgw s p) (rgw s q)))) ≡ just t)
-           (sym (C.reg-for-areg r)) (sym (C.reg-for-areg r′))
-           (subst (λ B → FlatMachine.polar {FS} z (just (not (Once.Arith.CmpOp.cmp-word B o (rgw s (Once.Adequacy.ArchCorrectness.FlatCore.RegRoles.RegRoles.areg riscv64-roles r))
-                                                                                          (rgw s (Once.Adequacy.ArchCorrectness.FlatCore.RegRoles.RegRoles.areg riscv64-roles r′))))) ≡ just t)
-                  bits-64 e)
+-- the engine's answer over the emitter's registers
+w-cmp : ∀ s o r r′ z t → FlatMachine.polar {FS} z (condM s (cd-cmp o r (ro-reg r′))) ≡ just t
+      → FlatMachine.polar {FS} z (just (not (Once.Arith.CmpOp.cmp-word 64 o (rgw s (reg-for r)) (rgw s (reg-for r′))))) ≡ just t
+w-cmp s o r r′ z t e =
+  subst₂ (λ p q → FlatMachine.polar {FS} z (just (not (Once.Arith.CmpOp.cmp-word 64 o (rgw s p) (rgw s q)))) ≡ just t)
+         (sym (C.reg-for-areg r)) (sym (C.reg-for-areg r′))
+         (subst (λ B → FlatMachine.polar {FS} z (just (not (Once.Arith.CmpOp.cmp-word B o (rgw s (Once.Adequacy.ArchCorrectness.FlatCore.RegRoles.RegRoles.areg riscv64-roles r))
+                                                                                        (rgw s (Once.Adequacy.ArchCorrectness.FlatCore.RegRoles.RegRoles.areg riscv64-roles r′))))) ≡ just t)
+                bits-64 e)
 
+private
   brc : ∀ {hv : HeapView} prog fs s o r r′ z m t → CompiledCorr hv prog fs s → halted (floc fs) ≡ false
       → fetch prog (fpc fs) ≡ just (instr-ctrl (c-branch-reg (cd-cmp o r (ro-reg r′)) z m))
       → R.step-not-halted (compile-trace prog) s ≡ (if t then R.jump-to (compile-trace prog) s (once m) else just (record s { pc = R.State.pc s + 1 }))
