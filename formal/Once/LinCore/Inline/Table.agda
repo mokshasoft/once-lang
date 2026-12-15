@@ -80,7 +80,8 @@ import Once.Adequacy.TableCall
 open import Once.Compile.Source using (CompiledSrc; mkCompiledSrc; module CompiledSrc; Src; src; module Src)
 open CompiledSrc using (csName; csType; csSrc)
 import Once.LinCore.Bridge.Program.Build
-open import Once.LinCore.Bridge.Program.Linked fmt using (TypeIn; type-there; BareName; NamesOK; module Walk)
+open import Once.LinCore.Bridge.Program.Build fmt using (TypeIn; NamesOK; apart-ref)
+open import Once.LinCore.Bridge.Program.Linked fmt using (type-there; BareName; module Walk)
 open import Once.LinCore.Inline.Defs using (Bodies; pass; inl; inlCs; addBody; nameOf; closedOf; rootOf)
 open import Once.LinCore.Inline.Pass using (Same; module RefsKept)
 open import Once.LinCore.Inline.Bridged fmt using (type-same)
@@ -117,10 +118,6 @@ linked-name-at e es (no _)  _       _       l = there (linked-name es l)
 apart : ∀ {n : CanonicalName} (xs : List CompiledSrc) → All (λ c → n ≢ csName c) xs → ∀ {f} → Any (λ e → fname e ≡ f) (ET.tblOf xs) → n ≢ f
 apart (c ∷ cs) (ne ∷ _)   (here p)  q = ne (trans q (sym p))
 apart (c ∷ cs) (_  ∷ nes) (there a) q = apart cs nes a q
-
-apart-ref : ∀ {n : CanonicalName} (xs : List CompiledSrc) → All (λ c → n ≢ csName c) xs → ∀ {x} {A : Type} → TypeIn xs x A → n ≢ bare x
-apart-ref (c ∷ cs) (ne ∷ _)   (here (p , _)) q = ne (trans q (sym p))
-apart-ref (c ∷ cs) (_  ∷ nes) (there t)      q = apart-ref cs nes t q
 
 fresh-same : ∀ {n : CanonicalName} {xs ys} → Same xs ys → All (λ c → n ≢ csName c) xs → All (λ c → n ≢ csName c) ys
 fresh-same []             []         = []

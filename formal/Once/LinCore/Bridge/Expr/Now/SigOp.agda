@@ -25,7 +25,9 @@ import Once.Spec.Grade as G
 open import Once.Spec.Type using (Type; Base; ∅ₖ; b-var; b-Unit; b-Void; b-Int; b-Float; b-*; b-+; _⇒[_]_)
 open import Once.Spec.Name using (CanonicalName)
 open import Once.Name using (showCanonical)
-open import Once.Contract using (contractOf; value; Key)
+open import Once.Contract using (contractOf; value; Key; key; ISig; valueKeys)
+open import Once.ContractLaws using (value-∈)
+open import Data.List.Membership.Propositional using (_∈_)
 open import Once.Res using (Res; returns; mapRes)
 open import Once.IR.Semantics.Trace using (T; fmapT; resT)
 open import Once.IR.Semantics.Iterative using (T∞; embed; return∞)
@@ -52,9 +54,17 @@ now-baseB (b-+ a b) (inj₂ y) = now-baseB b y
 nowR-base : ∀ {A : Type} (b : Base ∅ₖ A) {m : T∞ _} {c} → m ≈ return∞ c → NowR ⌊ A ⌋ (gr A) m
 nowR-base b {c = c} e = c , e , now-baseB b c
 
--- the world answers the operation's value contract, if it is one, at every argument
+-- the world answers the operation's value contract, if it is one, at every argument (the key named by the
+-- declaration, as `contractOf` names it)
 SigNow : FFIAnswers → CanonicalName → Type → Set
-SigNow φ name A = ∀ {k} → contractOf (showCanonical name) A ≡ value k → ∀ x → Σ _ λ y → φ name (Key.kdom k) (Key.kcod k) x ≡ returns y
+SigNow φ name A = ∀ {D C : Type} → contractOf (showCanonical name) A ≡ value (key (showCanonical name) D C) → ∀ x → Σ _ λ y → φ name D C x ≡ returns y
+
+-- ★ a world answering every declared value key at once (`EffectSoundness.World.AnswersOK`; an
+-- interpretation's pure half does, `World.pureHalf-ok`) provides each declared operation
+sigNow-decl : ∀ {σ : ISig} {φ : FFIAnswers} {name : CanonicalName} {A : Type}
+            → (∀ c D C x → key (showCanonical c) D C ∈ valueKeys σ → Σ _ λ v → φ c D C x ≡ returns v)
+            → (showCanonical name , A) ∈ σ → SigNow φ name A
+sigNow-decl ok d e x = ok _ _ _ x (value-∈ d e)
 
 -- an answer the world gives, as a computation: it returns at once
 res-now : ∀ {W X Y : Set} (k : X → Y) (h : W → X) (m : Res W) {y : W} → m ≡ returns y → embed (fmapT k (resT (mapRes h m))) ≈ return∞ (k (h y))

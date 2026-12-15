@@ -56,6 +56,12 @@ open import Once.Contract using (ISig)
 open import Once.Denotation.Program using (IRFun; irFun)
 open import Once.Spec.Name using (CanonicalName)
 open import Once.IRTy using (IRTy)
+open import Data.List.Relation.Unary.Any using (Any; here; there)
+open import Data.List.Relation.Unary.All using (All; _∷_)
+open import Relation.Binary.PropositionalEquality using (trans; sym)
+import Data.List.Relation.Unary.AllPairs as AP
+open import Data.Empty using (⊥)
+open import Data.Nat using (zero; suc)
 
 ------------------------------------------------------------------------
 -- 1. A DEFINITION'S BODY, in `Compile.directCallIR`'s shape: an arrow's
@@ -243,6 +249,32 @@ GradedRef rs x T@ST.Float = Graded rs (bare x) Once.IRTy.Unit ⌊ T ⌋ act
 GradedRef rs x T@(ST.var _) = Graded rs (bare x) Once.IRTy.Unit ⌊ T ⌋ act
 
 
+-- ★ A REFERENCE AT ITS DEFINITION'S TYPE (D753 amended): an earlier definition
+-- of the name, at exactly the reference's type. The checker checks exact types
+-- (an import's lookup is the definition's own type), so this is what the walk
+-- gives (`Bridge.Program.Linked`); `GradeIn`, the grade class only, follows (`type-grade`). References
+-- live at the top level's types (`m = 0`, every definition's `Src.Γ`); at a
+-- type with variables there are none.
+TypeIn : List CompiledSrc → ∀ {m} → String → Ty m → Set
+TypeIn pre {zero}  x A = Any (λ c → (csName c ≡ bare x) × (csType c ≡ A)) pre
+TypeIn pre {suc m} x A = ⊥
+
+-- the table's names are distinct
+NamesOK : List CompiledSrc → Set
+NamesOK = AP.AllPairs (λ c c′ → csName c ≢ csName c′)
+
+-- a name apart from every definition's is apart from every reference typed into them
+apart-ref : ∀ {n : CanonicalName} (xs : List CompiledSrc) → All (λ c → n ≢ csName c) xs → ∀ {x} {A : Type} → TypeIn xs x A → n ≢ bare x
+apart-ref (c ∷ cs) (ne ∷ _)   (here (p , _)) q = ne (trans q (sym p))
+apart-ref (c ∷ cs) (_  ∷ nes) (there t)      q = apart-ref cs nes t q
+
+-- ★ plan 0.159 imf-cl: each body unoptimized, its references at earlier definitions' types, its FFI
+-- references declared (the table's now-induction, `Bridge.Program.TableNow`, reads it; the walk gives it)
+TypedBodies : ISig → List CompiledSrc → Set
+TypedBodies σ []       = Data.Unit.⊤
+TypedBodies σ (c ∷ cs) = TypedBodies σ cs × (Src.opt (csSrc c) ≡ Data.Bool.false)
+                       × Refs (DeclIn σ) (TypeIn cs) (TypeIn cs) (expr (csSrc c))
+
 GradedBodies : List CompiledSrc → Set
 GradedBodies []       = Data.Unit.⊤
 GradedBodies (c ∷ cs) = GradedBodies cs × (Src.opt (csSrc c) ≡ Data.Bool.false)
@@ -314,6 +346,8 @@ record Bridged (σ : ISig) (tbl : List IRFun) (ir : M.IR Once.IRTy.Unit Once.IRT
     tl     : List CompiledSrc
     gb     : GradedBodies tl
     sd     : SrcsDecl σ tl
+    nd     : NamesOK tl
+    tb     : TypedBodies σ tl
     mty    : Type
     mpm    : mty <: EffUU
     mg     : MainGraded (rs (exprTable tl)) mpm

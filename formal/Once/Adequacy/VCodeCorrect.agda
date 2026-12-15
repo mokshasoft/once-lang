@@ -207,7 +207,9 @@ module AtSim {B : Backend} (A : ArchSim entry-owner B) (rooms : CanonicalName �
       { tl = Once.LinCore.Bridge.Program.Build.Bridged.tl IB ; gb = Once.LinCore.Bridge.Program.Build.Bridged.gb IB ; mty = Once.LinCore.Bridge.Program.Build.Bridged.mty IB
       ; mpm = Once.LinCore.Bridge.Program.Build.Bridged.mpm IB ; mg = Once.LinCore.Bridge.Program.Build.Bridged.mg IB ; mf = Once.LinCore.Bridge.Program.Build.Bridged.mf IB ; tbl-eq = Once.LinCore.Bridge.Program.Build.Bridged.tbl-eq IB
       ; mir = Once.LinCore.Bridge.Program.Build.Bridged.mir IB
-      ; sd = subst (λ σ → Once.LinCore.Bridge.Program.Build.SrcsDecl (fs-numerics (ArchSim.FS A)) σ (Once.LinCore.Bridge.Program.Build.Bridged.tl IB)) ls (Once.LinCore.Bridge.Program.Build.Bridged.sd IB) }
+      ; sd = subst (λ σ → Once.LinCore.Bridge.Program.Build.SrcsDecl (fs-numerics (ArchSim.FS A)) σ (Once.LinCore.Bridge.Program.Build.Bridged.tl IB)) ls (Once.LinCore.Bridge.Program.Build.Bridged.sd IB)
+      ; nd = Once.LinCore.Bridge.Program.Build.Bridged.nd IB
+      ; tb = subst (λ σ → Once.LinCore.Bridge.Program.Build.TypedBodies (fs-numerics (ArchSim.FS A)) σ (Once.LinCore.Bridge.Program.Build.Bridged.tl IB)) ls (Once.LinCore.Bridge.Program.Build.Bridged.tb IB) }
       where IB = Once.LinCore.Inline.Bridged.At.bridged (fs-numerics (ArchSim.FS A)) EP (choose all (Once.LinCore.Bridge.Program.Linked.ExprProgram.srcs EP))
 
     private

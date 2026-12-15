@@ -91,6 +91,9 @@ open import Once.LinCore.Image.SimulationRun fmt ans bw using (image-noleak; ima
 open import Once.LinCore.Machine.OpStep fmt ans bw using (evsOf; ioEvent)
 open import Once.LinCore.Apex.Lowered fmt ans bw using (Lowered; module Lowered; f-end; f-halt; mainᴵ)
 open import Once.LinCore.Events.RunBisimilar fmt ans using (run-≈)
+import Once.Adequacy.ElaborateLinked
+import Once.LinCore.Bridge.Expr.Now.SigOp
+import Once.Metatheory.EffectSoundness.World
 module RunOps = Once.LinCore.Events.RunOps fmt ans bw
 
 
@@ -358,13 +361,18 @@ module ExprApexL (tbl : List IRFun) (ir : Once.IR.IR Once.IRTy.Unit Once.IRTy.Un
   decl : ∀ {s} → s ∈ ops (Program.U ds f₀) → Declared-at (TM.Interp.sig ι) (info s) (SigOpInfo.sem (info s))
   decl m = proj₁ (Once.LinCore.Bridge.Program.OpsDeclared.Table.decl-ok fmt bw (TM.Interp.sig ι) BF.tl BF.sd BF.mpm m)
 
+  -- (plan 0.159 imf-cl) the world answers each declared FFI value at once: its pure half answers its own
+  -- signatures' value keys (`EffectSoundness.World.pureHalf-ok`), and `ans` is that half
+  pv : ∀ {name A} → Once.Adequacy.ElaborateLinked.DeclIn (TM.Interp.sig ι) name A → Once.LinCore.Bridge.Expr.Now.SigOp.SigNow fmt ans ans name A
+  pv d = Once.LinCore.Bridge.Expr.Now.SigOp.sigNow-decl fmt ans (Once.Metatheory.EffectSoundness.World.pureHalf-ok fmt (tableEnv fmt ans tbl) ι) (proj₁ d)
+
   -- master's meaning of the program, at a budget from the empty log
   obsᴹ : ℕ → TM.Run (Once.Denotation.Approx.Ap Data.Unit.⊤)
   obsᴹ k = TM.run ι [] (approx k (DT.evalᴰ fmt (tableEnv fmt ans tbl) ir tt))
 
   -- the core's meaning is master's (the bridge, its table master's, its main master's entry)
   o-bridge : ∀ k → obsP ds f₀ k ≡ obsᴹ k
-  o-bridge k = trans (run-≈ ι k (ET.rel-main-at BF.tl BF.gb BF.mpm BF.mg) [])
+  o-bridge k = trans (run-≈ ι k (ET.rel-main-at (TM.Interp.sig ι) pv BF.tl BF.gb BF.nd BF.tb BF.mpm BF.mg) [])
                      (cong₂ (λ t i → TM.run ι [] (approx k (DT.evalᴰ fmt (tableEnv fmt ans t) i tt))) BF.tbl-eq (sym BF.mir))
 
   module _ (Lw : Lowered {Mach} ds f₀ Wι []) where

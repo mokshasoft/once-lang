@@ -83,6 +83,16 @@ open import Data.Empty using (⊥; ⊥-elim)
 open import Data.Product.Base using (_×_)
 open import Once.Spec.Name using (CanonicalName)
 open import Once.IRTy using (IRTy)
+open import Data.Product.Base using (proj₁; proj₂)
+import Data.List.Relation.Unary.AllPairs as AP
+open import Once.Contract using (ISig)
+open import Once.Adequacy.ElaborateLinked using (DeclIn)
+open import Once.Denotation.SurfaceRefs.Zip using (Refs-zip)
+open import Once.IR.Ref using (refIR)
+open import Once.LinCore.Bridge.Expr.Translate fmt using (refL)
+open import Once.LinCore.Bridge.Expr.Now.SigOp fmt ans using (SigNow)
+import Once.LinCore.Bridge.Program.TableNow
+module TN = Once.LinCore.Bridge.Program.TableNow fmt ans
 
 module DefRel {L : Cx} (δ : Env L) (ρ : CallEnv) where
   open RelM δ ρ
@@ -255,7 +265,8 @@ module RefRel (t : ETProg) (tbl : List IRFun) (ok : TableOK t tbl) (am₀ : M.Al
   rel-call′ f A B g gr = callM-rel′ (rs t f A B g) refl gr
 
   -- ★ a reference, case for case `refIR`
-  rel-ref′ : ∀ {m} (T : Ty m) (x : String) → GradedRef (rs t) x T → Main.RefOK (rs t) δ (tableCalls fmt ans tbl) am₀ x T
+  -- (`Main.RefOK`'s relation; its now-part is `TableNow.table-now`'s)
+  rel-ref′ : ∀ {m} (T : Ty m) (x : String) → GradedRef (rs t) x T → Rel (refL (rs t) T (bare x)) (refIR T (bare x))
   rel-ref′ (A ⇒[ G.mk-kind G.Zero π ] B) x gr = RelClo.rel-cloG δ _ π _ (rel-∘ (rel-call′ (bare x) Once.IRTy.Unit ⌊ B ⌋ (grade π) gr) (RelGen.rel-snd δ _ am₀))
   rel-ref′ (A ⇒[ G.mk-kind G.One π ] B) x gr  = RelClo.rel-cloG δ _ π _ (rel-∘ (rel-call′ (bare x) ⌊ A ⌋ ⌊ B ⌋ (grade π) gr) (RelGen.rel-snd δ _ am₀))
   rel-ref′ (A ⇒[ G.mk-kind G.Many π ] B) x gr = RelClo.rel-cloG δ _ π _ (rel-∘ (rel-call′ (bare x) ⌊ A ⌋ ⌊ B ⌋ (grade π) gr) (RelGen.rel-snd δ _ am₀))
@@ -274,30 +285,34 @@ module RefRel (t : ETProg) (tbl : List IRFun) (ok : TableOK t tbl) (am₀ : M.Al
 -- graded at the table before it (D462); from it, `BodiesOK`.
 ------------------------------------------------------------------------
 
-bodies-ok : ∀ (srcs : List CompiledSrc) → GradedBodies srcs → BodiesOK srcs
-bodies-ok []       _                  = Data.Unit.tt
-bodies-ok (c ∷ cs) (gs , opt≡ , refs) =
-  bodies-ok cs gs , opt≡ ,
-  Refs-map (λ h → h)
-           (λ {A} {x} g → RefRel.rel-ref′ (exprTable cs) (tblOf cs) (table-ok cs (bodies-ok cs gs)) (am (csSrc c)) A x g)
-           (λ {A} {x} g → RefRel.rel-ref′ (exprTable cs) (tblOf cs) (table-ok cs (bodies-ok cs gs)) (am (csSrc c)) A x g)
-           (expr (csSrc c)) refs
+-- (plan 0.159 imf-cl) over the world's answers to the declared FFI values (`pv`): a reference returns at
+-- once (`TableNow.table-now`), the names distinct and the references typed
+module _ (σ : ISig) (pv : ∀ {name A} → DeclIn σ name A → SigNow ans name A) where
+
+  bodies-ok : ∀ (srcs : List CompiledSrc) → GradedBodies srcs → NamesOK srcs → TypedBodies σ srcs → BodiesOK srcs
+  bodies-ok []       _                  _           _              = Data.Unit.tt
+  bodies-ok (c ∷ cs) (gs , opt≡ , refs) (_ AP.∷ nd) (tb , _ , trs) =
+    bodies-ok cs gs nd tb , opt≡ ,
+    Refs-map (λ _ → tt)
+             (λ {A} {x} p → RefRel.rel-ref′ (exprTable cs) (tblOf cs) (table-ok cs (bodies-ok cs gs nd tb)) (am (csSrc c)) A x (proj₁ p) , TN.table-now σ pv cs nd tb (proj₂ p))
+             (λ {A} {x} p → RefRel.rel-ref′ (exprTable cs) (tblOf cs) (table-ok cs (bodies-ok cs gs nd tb)) (am (csSrc c)) A x (proj₁ p) , TN.table-now σ pv cs nd tb (proj₂ p))
+             (expr (csSrc c)) (Refs-zip (expr (csSrc c)) refs trs)
 
 ------------------------------------------------------------------------
 -- 9. ★ MAIN: `Compile.mainEntry`, its call at main's grade.
 ------------------------------------------------------------------------
 
--- ★★ the bridge's program against master's, from `main`
-rel-main-at : ∀ (tl : List CompiledSrc) (gb : GradedBodies tl) {ty : Type} (pm : ty <: EffUU)
-            → MainGraded (rs (exprTable tl)) pm
-            → Lᶜ ⟦ defs (exprTable tl) ⟧D (mainCore (rs (exprTable tl)) pm) tt tt
-                ≈[ W Once.IRTy.Unit ] DT.evalᴰ fmt (tableEnv fmt ans (tblOf tl)) (mainEntry pm) tt
-rel-main-at tl gb (sub-arr {π = π} a sub-unit g) gm =
-  RelM.relOf _ _ (RefRel.rel-call′ (exprTable tl) (tblOf tl) (table-ok tl (bodies-ok tl gb)) M.Heap (bare "main") Once.IRTy.Unit Once.IRTy.Unit (grade π) gm) tt
-rel-main-at tl gb (sub-arr {π = π} a sub-void g) gm =
-  RelM.relOf _ _ (RelM.rel-∘ _ _ (RelGen.rel-zero _ _ M.Heap)
-            (RefRel.rel-call′ (exprTable tl) (tblOf tl) (table-ok tl (bodies-ok tl gb)) M.Heap (bare "main") Once.IRTy.Unit Once.IRTy.Void (grade π) gm)) tt
-rel-main-at tl gb sub-void gm =
-  RelM.relOf _ _ (RelM.rel-∘ _ _ (RelGen.rel-zero _ _ M.Heap)
-            (RefRel.rel-call′ (exprTable tl) (tblOf tl) (table-ok tl (bodies-ok tl gb)) M.Heap (bare "main") Once.IRTy.Unit Once.IRTy.Void act gm)) tt
+  -- ★★ the bridge's program against master's, from `main`
+  rel-main-at : ∀ (tl : List CompiledSrc) (gb : GradedBodies tl) (nd : NamesOK tl) (tb : TypedBodies σ tl) {ty : Type} (pm : ty <: EffUU)
+              → MainGraded (rs (exprTable tl)) pm
+              → Lᶜ ⟦ defs (exprTable tl) ⟧D (mainCore (rs (exprTable tl)) pm) tt tt
+                  ≈[ W Once.IRTy.Unit ] DT.evalᴰ fmt (tableEnv fmt ans (tblOf tl)) (mainEntry pm) tt
+  rel-main-at tl gb nd tb (sub-arr {π = π} a sub-unit g) gm =
+    RelM.relOf _ _ (RefRel.rel-call′ (exprTable tl) (tblOf tl) (table-ok tl (bodies-ok tl gb nd tb)) M.Heap (bare "main") Once.IRTy.Unit Once.IRTy.Unit (grade π) gm) tt
+  rel-main-at tl gb nd tb (sub-arr {π = π} a sub-void g) gm =
+    RelM.relOf _ _ (RelM.rel-∘ _ _ (RelGen.rel-zero _ _ M.Heap)
+              (RefRel.rel-call′ (exprTable tl) (tblOf tl) (table-ok tl (bodies-ok tl gb nd tb)) M.Heap (bare "main") Once.IRTy.Unit Once.IRTy.Void (grade π) gm)) tt
+  rel-main-at tl gb nd tb sub-void gm =
+    RelM.relOf _ _ (RelM.rel-∘ _ _ (RelGen.rel-zero _ _ M.Heap)
+              (RefRel.rel-call′ (exprTable tl) (tblOf tl) (table-ok tl (bodies-ok tl gb nd tb)) M.Heap (bare "main") Once.IRTy.Unit Once.IRTy.Void act gm)) tt
 

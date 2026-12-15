@@ -46,7 +46,8 @@ open import Once.LinCore.Inline.Defs using (Decider; pass; inlCs; nameOf; closed
 open import Once.LinCore.Inline.Pass using (Same; module RefsKept; opt-inl)
 import Once.LinCore.Bridge.Program.Build
 module ET = Once.LinCore.Bridge.Program.Build fmt
-open import Once.LinCore.Bridge.Program.Linked fmt using (TypeIn; type-there; NamesOK; module Walk; module Prog; graded; main-graded; found; main-found; ExprProgram)
+open import Once.LinCore.Bridge.Program.Build fmt using (TypeIn; NamesOK)
+open import Once.LinCore.Bridge.Program.Linked fmt using (type-there; module Walk; module Prog; graded; main-graded; found; main-found; ExprProgram)
 
 ------------------------------------------------------------------------
 -- 1. THE KEYS, in the table's order.
@@ -152,6 +153,8 @@ module At {m ir} (EP : ExprProgram m ir) (d : Decider) where
     { tl     = tlᵢ
     ; gb     = proj₁ bg
     ; sd     = proj₂ bg
+    ; nd     = namesᵢ
+    ; tb     = Prog.typed-bodies (moduleSig m) tlᵢ bodᵢ
     ; mty    = mty
     ; mpm    = mpm
     ; mg     = main-graded (ET.ETProg.rs (ET.exprTable tlᵢ)) mpm
