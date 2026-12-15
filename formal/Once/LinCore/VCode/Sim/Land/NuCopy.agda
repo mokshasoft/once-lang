@@ -94,13 +94,13 @@ module LN {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   open Once.LinCore.VCode.Sim.FreeKeepsWords.N fmt ans bw {FS} U wordOf ldConst using (envN-frame; stkN-frame)
   open Once.LinCore.VCode.Sim.FreeKeepsReturnStack.K fmt ans bw {FS} ds f ldConst fr wordOf using (kr-frame; off[]; offE[]; offS[]; offR[])
   open Once.LinCore.VCode.Sim.Base.Relation.BR fmt ans bw {FS} ds f ldConst fr wordOf using (BaseR; base; module L)
-  open Once.LinCore.VCode.Sim.Trampoline.Copy fmt ans bw {FS} ds f ldConst fr wordOf using (xsC; rsC; qsC; gC; trampC-eq; entryC; codeTC; FC; FCm; LtC; atC; belowC)
+  open Once.LinCore.VCode.Sim.Trampoline.Copy fmt ans bw {FS} ds f ldConst fr wordOf using (xsC; gC; trampC-eq; entryC; codeTC; stC; LtC; atC; belowC; retTC)
   open Once.LinCore.VCode.Machine.CellCall.CC fmt ans bw {FS} U ncty wordOf ldConst fr P using (cell-call; callM; frm-call)
   open Once.LinCore.VCode.Machine.CellOpen.CO fmt ans bw {FS} U ncty wordOf ldConst fr P using (open-keep)
   open Once.LinCore.VCode.Sim.Land.OneShotCall.LI fmt ans bw {FS} ds f ldConst fr wordOf P using (OTfn)
   open L P using (Land; land)
   open Lowering U ncty using (recloseIs; nth)
-  open Once.LinCore.VCode.Trace.CellCall.CT fmt ans bw {FS} U ncty wordOf ldConst fr P using (tr-cell; tr-ldN; callOK-cell; retF-of; retC-seqI; ≡ᵇ-eq)
+  open Once.LinCore.VCode.Trace.CellCall.CT fmt ans bw {FS} U ncty wordOf ldConst fr P using (tr-cell; tr-ldN; callOK-cell)
 
   private
     up-fresh : ∀ w c → c ≤ proj₂ (freshV w c)
@@ -197,12 +197,7 @@ module LN {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
       -- ★ (D744) the trace: the cell call (its arity, its one result), then the prologue
       ar : length (ptr ∷ []) ≡ length (VFun.params gT)
       ar = refl
-      bq : VFun.blocks gT ≡ []
-      bq = refl
-      rt = retF-of gT (length rs₀) _ bq (entryC X j mF)
-             (trans (retC-seqI (just (length rs₀)) (ldN 0 hdr xs) _)
-                    (trans (retC-seqI (just (length rs₀)) (recloseIs 0 w (rsC w) (qsC w)) _)
-                           (≡ᵇ-eq 1 (length rs₀) (sym (freshV-len 1 c₀)))))
+      rt = retTC X mo mF
       OKc = callOK-cell e (mem s al) (hd nc) 2 nc rs₀ ι (tl j) gT w (ptr ∷ []) ep (s≤s z≤n) (s≤s (s≤s z≤n))
                         hw (proj₁ (proj₂ lb)) fg gV ar rt
       TR = tr-cell fb₀ bl₀ cK sk e (mem s al) (hd nc) 2 nc rs₀
@@ -250,7 +245,7 @@ module LN {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
       W′ : VRelated (call (kcopy X) ⨾ epop ⨾ reclose ⨾ end) (frm k es₀ os r) m₂′ n σ₂
       W′ = record
         { v-θ    = θ
-        ; v-pt   = vp-low (r-tr gT (FCm X mF)) (LtC X C mo)
+        ; v-pt   = vp-low (r-tr gT (stC X j mF)) (LtC X C mo)
         ; v-here = sym (atC X C mo) , refl , refl
                  , ( ((wx , gx , vv-frame fmT (off[] p) vx) , ((ptr ∷ [] , g0 , vv-frame fmT (off[] v) cellV) , tt))
                    , (([] , refl , vone) , tt))

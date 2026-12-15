@@ -92,11 +92,11 @@ module LN {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   open Once.LinCore.VCode.Sim.TopOperandOwned.O fmt ans bw {FS} ds f ldConst fr wordOf using (off-top; top-le)
   open Once.LinCore.VCode.Sim.Base.Relation.BR fmt ans bw {FS} ds f ldConst fr wordOf using (BaseR; base; module L)
   open Once.LinCore.VCode.Sim.Trampoline.OneShot fmt ans bw {FS} ds f ldConst fr wordOf
-    using (xsF; FF; gF; codeTF; entryF; nmF; LtF; belowF; trampF-eq)
+    using (xsF; FF; gF; codeTF; stF; entryF; nmF; LtF; belowF; trampF-eq; retTF)
   open Once.LinCore.VCode.Machine.CellCall.CC fmt ans bw {FS} U ncty wordOf ldConst fr P using (cell-call; callM; frm-call)
   open Once.LinCore.VCode.Machine.CellOpen.CO fmt ans bw {FS} U ncty wordOf ldConst fr P using (open-free; Kept; module Kept; off-in)
   open L P using (Land; land)
-  open Once.LinCore.VCode.Trace.CellCall.CT fmt ans bw {FS} U ncty wordOf ldConst fr P using (tr-cell; tr-ldN-free; callOK-cell; retF-of; retC-seqI)
+  open Once.LinCore.VCode.Trace.CellCall.CT fmt ans bw {FS} U ncty wordOf ldConst fr P using (tr-cell; tr-ldN-free; callOK-cell)
 
   -- ★ (D740) the trampoline table's fact (`VCode.Sim.Base.Assembly.BB.Owed.o-tfn`'s form)
   OTfn : Set
@@ -193,9 +193,7 @@ module LN {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
       -- ★ (D744) the trace: the cell call (its arity, no results), then the prologue
       ar : length (ptr ∷ []) ≡ length (VFun.params gT)
       ar = refl
-      bq : VFun.blocks gT ≡ []
-      bq = refl
-      rt = retF-of gT 0 _ bq (entryF X j (flatK? (kfree X))) (retC-seqI (just 0) (ldN 0 hdr xs) _)
+      rt = retTF X (inFc xm) (flatK? (kfree X))
       OKc = callOK-cell e (mem s al) (hd np) 3 np [] ι (tl j) gT wX (ptr ∷ []) ep (s≤s z≤n) (s≤s (s≤s (s≤s z≤n)))
                         hw (proj₁ (proj₂ lb)) fg gV ar rt
       TR = tr-cell fb₀ bl₀ cK sk e (mem s al) (hd np) 3 np [] S1′ OKc
@@ -215,7 +213,7 @@ module LN {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
       W′ : VRelated (call (kfree X) ⨾ end) (frm c es os r) ([]ᵉ ∥ p ∷ˢ []ˢ) n σ₂
       W′ = record
         { v-θ    = θ
-        ; v-pt   = vp-low (r-tr gT (FF X j)) (LtF X (inFc xm))
+        ; v-pt   = vp-low (r-tr gT (stF X j (flatK? (kfree X)))) (LtF X (inFc xm))
         ; v-here = refl , refl , refl
                  , (tt , ((wp , gx , vv-frame fmT offp vp) , tt))
                  , belowF X j (inFc xm)

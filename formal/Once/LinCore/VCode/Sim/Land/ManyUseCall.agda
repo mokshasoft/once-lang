@@ -240,7 +240,7 @@ module LW {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
       W′ : VRelated (call κ ⨾ epop ⨾ end) (frm k es₀ os r) m₂′ n σ₂
       W′ = record
         { v-θ    = θ
-        ; v-pt   = vp-low (r-tr gT (Fω dz b γ j)) (Ltω dz b γ j mo)
+        ; v-pt   = vp-low (r-tr gT (st (Fω dz b γ j) [])) (Ltω dz b γ j mo)
         ; v-here = refl , refl , refl
                  , ( ((wx , gx , vv-frame fmT (off[] x) vx) , ((ptr ∷ [] , g0 , vv-frame fmT (off[] (mfn i lam x)) cellV) , tt))
                    , ((wa , ga , vv-frame fmT (off[] a) va) , tt))

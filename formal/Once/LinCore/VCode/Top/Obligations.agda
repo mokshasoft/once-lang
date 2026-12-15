@@ -7,7 +7,7 @@
 -- at the compiler's block evidence (`ProgramW.blocks-all`).
 --
 -- Over a variable program `ds`/`f` (D700, measured): stated at the
--- compiled program, the evidence's type is elaborated in `VCode.Shape.Lowering (§ Program)`'s copy
+-- compiled program, the evidence's type is elaborated in `VCode.Shape.LoweredProgram`'s copy
 -- of `Image.Universe.univ` and Agda evaluates the universe (killed at 60 s); over a
 -- variable program the copies meet stuck. `VCode.Top.ImageFacts` instantiates it by
 -- module application, so nothing is compared at the compiled program.
@@ -25,7 +25,7 @@ import Once.LinCore.Compile.Loader
 import Once.LinCore.Core.Syntax
 import Once.LinCore.Image.Universe
 import Once.LinCore.VCode.Image.Equation
-import Once.LinCore.VCode.Shape.Lowering
+import Once.LinCore.VCode.Shape.LoweredProgram
 module Once.LinCore.VCode.Top.Obligations (o : CanonicalName) (FS : FrameSemantics) (slot-size : ℕ) (word-eq : FrameSemantics.frame-word FS ≡ slot-size) where
 
 module G {Γ} (ds : Once.LinCore.Core.Syntax.Defs (fs-numerics FS) Γ)
@@ -33,13 +33,13 @@ module G {Γ} (ds : Once.LinCore.Core.Syntax.Defs (fs-numerics FS) Γ)
          (k : ℕ) (ro : RegOps) where
   -- (O1) every key's code shaped
   ls : Once.LinCore.VCode.Image.Equation.G.IP.SG.LowShE o FS slot-size word-eq ds f k ro
-  ls = Once.LinCore.VCode.Shape.Lowering.W.lowShW (fs-numerics FS) (fs-ffi FS) bw {FS} ds f Once.LinCore.Compile.Loader.ldConst k ro
+  ls = Once.LinCore.VCode.Shape.LoweredProgram.W.lowShW (fs-numerics FS) (fs-ffi FS) bw {FS} ds f Once.LinCore.Compile.Loader.ldConst k ro
          (Once.LinCore.Image.Universe.ProgramW.blocks-all (fs-numerics FS) bw ds f (Once.LinCore.Image.Universe.univ (fs-numerics FS) bw ds f) refl)
   -- (O2) its returns of the key's widths
   lr : Once.LinCore.VCode.Image.Equation.G.IP.SG.LowRetE o FS slot-size word-eq ds f k ro
-  lr = Once.LinCore.VCode.Shape.Lowering.W.lowRetW (fs-numerics FS) (fs-ffi FS) bw {FS} ds f Once.LinCore.Compile.Loader.ldConst k ro
+  lr = Once.LinCore.VCode.Shape.LoweredProgram.W.lowRetW (fs-numerics FS) (fs-ffi FS) bw {FS} ds f Once.LinCore.Compile.Loader.ldConst k ro
          (Once.LinCore.Image.Universe.ProgramW.blocks-all (fs-numerics FS) bw ds f (Once.LinCore.Image.Universe.univ (fs-numerics FS) bw ds f) refl)
   -- (O3) main's shape (the one cross-copy `Shape` comparison, VApexMS's note)
   sm : Once.LinCore.VCode.Image.Equation.G.IP.SG.ShapeE o FS slot-size word-eq ds f k ro (Once.LinCore.VCode.Image.Equation.G.IP.mainV o FS slot-size word-eq ds f k ro)
-  sm = Once.LinCore.VCode.Shape.Lowering.W.mainShW (fs-numerics FS) (fs-ffi FS) bw {FS} ds f Once.LinCore.Compile.Loader.ldConst k ro
+  sm = Once.LinCore.VCode.Shape.LoweredProgram.W.mainShW (fs-numerics FS) (fs-ffi FS) bw {FS} ds f Once.LinCore.Compile.Loader.ldConst k ro
          (Once.LinCore.Image.Universe.ProgramW.blocks-all (fs-numerics FS) bw ds f (Once.LinCore.Image.Universe.univ (fs-numerics FS) bw ds f) refl)

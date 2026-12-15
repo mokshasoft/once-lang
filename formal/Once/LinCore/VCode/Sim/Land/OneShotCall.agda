@@ -56,7 +56,7 @@ open import Once.LinCore.VCode.Sim.Base.Relation fmt ans bw using (inj-keep)
 open import Once.LinCore.Words fmt ans bw using (module Rel)
 open import Once.LinCore.VCode.Sim.Words fmt ans bw using (module VRelW)
 open import Once.LinCore.VCode.Syntax fmt using (VFun; module VFun; module Machine; module Step)
-open import Once.LinCore.VCode.Compile.Lower fmt bw using (_∥ₙ_; St; module St; freshV; hd; ldN; module Lowering)
+open import Once.LinCore.VCode.Compile.Lower fmt bw using (_∥ₙ_; St; module St; st; freshV; hd; ldN; module Lowering)
 open import Once.LinCore.VCode.Lowering.PointLowering fmt bw
 open import Once.LinCore.VCode.Layers fmt ans bw using (vctrls)
 import Once.LinCore.VCode.Sim.Relation
@@ -237,7 +237,7 @@ module LI {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
       W′ : VRelated (call (kbody1 dz b γ) ⨾ end) (frm k es os r) ([]ᵉ ∥ mpair x a ∷ˢ []ˢ) n σ₂
       W′ = record
         { v-θ    = θ
-        ; v-pt   = vp-low (r-tr gT (F1 dz b γ j)) (Lt1 dz b γ j mo)
+        ; v-pt   = vp-low (r-tr gT (st (F1 dz b γ j) [])) (Lt1 dz b γ j mo)
         ; v-here = refl , refl , refl
                  , (tt , ((wx ++ wv , gets-++⁺ e₂ xs as gx ga , vpair (vv-frame fmT offx vx) (vv-frame fmT offa va)) , tt))
                  , below1 dz b γ j mo

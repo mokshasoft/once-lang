@@ -10,7 +10,7 @@
 -- (its optimised core, `CoreOpt.Pipeline`'s passes over the bridge's table and main),
 -- at the compiler's own block evidence (`ProgramW.blocks-all`, spelled as
 -- `VCode.Image.Equation` spells it, so the evidence is met syntactically, D748):
---   * O1–O3 `VCode.Top.Obligations.G` (`VCode.Shape.Lowering.W`'s, in `VCode.Image.Equation`'s copy, over a
+--   * O1–O3 `VCode.Top.Obligations.G` (`VCode.Shape.LoweredProgram.W`'s, in `VCode.Image.Equation`'s copy, over a
 --     variable program), applied here by module application only.
 -- Over a variable `ArchSim` (no Sim cone) and a variable bridge (D700: no
 -- concrete program compared). Every term is spelled in place, never named.

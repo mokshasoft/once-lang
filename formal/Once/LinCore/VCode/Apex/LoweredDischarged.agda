@@ -4,7 +4,7 @@
 ------------------------------------------------------------------------
 -- Once.LinCore.VCode.Apex.LoweredDischarged (was `VApexLS`, T4b) — plan 0.159 (D743 items 4, 7): ★★ THE REGISTER
 -- PATH'S `Lowered` WITH THE IMAGE CODE'S OBLIGATIONS DISCHARGED.
--- `VCode.Apex.LoweredFromObligations.O.lowered` at the shape unit's O1–O4 (`VCode.Shape.Lowering (§ Program)`): `LS`, `SM`
+-- `VCode.Apex.LoweredFromObligations.O.lowered` at the shape unit's O1–O4 (`VCode.Shape.LoweredProgram`): `LS`, `SM`
 -- over any block evidence (`W.lowShW`, `W.mainShW`), `LR` at the
 -- instance's own evidence (`proj₁ VCode.Apex.LoweredFromObligations.O.ev`, never compared with
 -- another spelling, D700), `RM` over none (`R.mainRetW`).
@@ -37,7 +37,7 @@ open import Once.LinCore.Machine.Literals Mach bw using (ldConst)
 open import Once.LinCore.Apex.Lowered (fs-numerics Mach) (fs-ffi Mach) bw using (Lowered)
 import Once.LinCore.Events.BudgetSound
 import Once.LinCore.VCode.Emit.RegisterResidue
-import Once.LinCore.VCode.Shape.Lowering
+import Once.LinCore.VCode.Shape.LoweredProgram
 import Once.LinCore.VCode.Apex.LoweredFromObligations
 import Once.LinCore.VCode.Apex.MainShape
 
@@ -52,11 +52,11 @@ module S {Γ} (ds : Defs Γ) (f : LTm Γ One One)
 
   -- (O1) every key's image code shaped, over any evidence
   LS : Once.LinCore.VCode.Apex.LoweredFromObligations.O.LowSh Mach bw ds f k ro entry-frame entry-regs decl rsig I kg
-  LS es = Once.LinCore.VCode.Shape.Lowering.W.lowShW (fs-numerics Mach) (fs-ffi Mach) bw {Mach} ds f ldConst k ro es
+  LS es = Once.LinCore.VCode.Shape.LoweredProgram.W.lowShW (fs-numerics Mach) (fs-ffi Mach) bw {Mach} ds f ldConst k ro es
 
   -- (O2) its returns of the key's widths, at the instance's own evidence
   LR : Once.LinCore.VCode.Apex.LoweredFromObligations.O.LowRet Mach bw ds f k ro entry-frame entry-regs decl rsig I kg
-  LR = Once.LinCore.VCode.Shape.Lowering.W.lowRetW (fs-numerics Mach) (fs-ffi Mach) bw {Mach} ds f ldConst k ro
+  LR = Once.LinCore.VCode.Shape.LoweredProgram.W.lowRetW (fs-numerics Mach) (fs-ffi Mach) bw {Mach} ds f ldConst k ro
          (proj₁ (Once.LinCore.VCode.Apex.LoweredFromObligations.O.ev Mach bw ds f k ro entry-frame entry-regs decl rsig I kg))
 
   -- (O3) main's shape, over any evidence
@@ -66,4 +66,4 @@ module S {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   -- ★★ THE REGISTER PATH'S `Lowered`, O1–O4 discharged
   lowered : Lowered {Mach} ds f (Once.LinCore.Events.BudgetSound.W.Wι (fs-numerics Mach) (fs-ffi Mach) bw (FrameSemantics.fs-interp Mach)) []
   lowered = Once.LinCore.VCode.Apex.LoweredFromObligations.O.lowered Mach bw ds f k ro entry-frame entry-regs decl rsig I kg LS LR SM
-              (Once.LinCore.VCode.Shape.Lowering.R.mainRetW (fs-numerics Mach) (fs-ffi Mach) bw {Mach} ds f ldConst k ro)
+              (Once.LinCore.VCode.Shape.LoweredProgram.R.mainRetW (fs-numerics Mach) (fs-ffi Mach) bw {Mach} ds f ldConst k ro)

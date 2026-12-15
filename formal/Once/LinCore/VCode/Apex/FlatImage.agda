@@ -7,7 +7,7 @@
 -- START THE ENTRY.
 --
 -- `Lw`: `VCode.Apex.LoweredFromObligations.O.lowered` at the shape unit's O1–O4 (`VCode.Apex.LoweredDischarged.S`'s `LS`,
--- `LR`, `SM`; `VCode.Shape.Lowering.R.mainRetW`), as `VCode.Apex.LoweredDischarged.S.lowered` unfolds, over
+-- `LR`, `SM`; `VCode.Shape.LoweredProgram.R.mainRetW`), as `VCode.Apex.LoweredDischarged.S.lowered` unfolds, over
 -- ANY program `ds`/`f` (a variable: nothing evaluated, D700). Its image is
 -- `Compile.ImageAndFile.imageV ro k ds f` (`VCode.Apex.LoweredFromObligations.O.lowered-image`, then
 -- `VCode.Apex.LoweredImageEquation.L.image-eqL`, D749) and its start `Interface.start-at` at the
@@ -38,7 +38,7 @@ import Once.LinCore.Compile.ImageAndFile
 import Once.LinCore.VCode.Emit.RegisterResidue
 import Once.LinCore.Apex.Lowered
 import Once.LinCore.Events.BudgetSound
-import Once.LinCore.VCode.Shape.Lowering
+import Once.LinCore.VCode.Shape.LoweredProgram
 import Once.LinCore.VCode.Apex.Lowered
 import Once.LinCore.VCode.Apex.LoweredFromObligations
 import Once.LinCore.VCode.Apex.LoweredDischarged
@@ -60,7 +60,7 @@ module F {Γ} (ds : Once.LinCore.Core.Syntax.Defs (fs-numerics Mach) Γ) (f : On
     LS = Once.LinCore.VCode.Apex.LoweredDischarged.S.LS Mach bw ds f k ro entry-frame entry-regs decl rsig I kg
     LR = Once.LinCore.VCode.Apex.LoweredDischarged.S.LR Mach bw ds f k ro entry-frame entry-regs decl rsig I kg
     SM = Once.LinCore.VCode.Apex.LoweredDischarged.S.SM Mach bw ds f k ro entry-frame entry-regs decl rsig I kg
-    RM = Once.LinCore.VCode.Shape.Lowering.R.mainRetW (fs-numerics Mach) (fs-ffi Mach) bw {Mach} ds f (Once.LinCore.Machine.Literals.ldConst Mach bw) k ro
+    RM = Once.LinCore.VCode.Shape.LoweredProgram.R.mainRetW (fs-numerics Mach) (fs-ffi Mach) bw {Mach} ds f (Once.LinCore.Machine.Literals.ldConst Mach bw) k ro
 
   -- ★ the register lowering, O1–O4 discharged
   Lw : Once.LinCore.Apex.Lowered.Lowered (fs-numerics Mach) (fs-ffi Mach) bw {Mach} ds f

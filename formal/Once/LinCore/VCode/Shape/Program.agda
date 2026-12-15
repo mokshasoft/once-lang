@@ -65,6 +65,7 @@ import Once.LinCore.VCode.Check.LivenessConverges
 import Once.LinCore.VCode.Shape.BlockFunction
 import Once.LinCore.VCode.Shape.Trampolines
 open import Once.LinCore.VCode.Shape.BlockFunction fmt ans bw {FS} using (argW)
+open import Once.LinCore.VCode.Shape.Lowering fmt ans bw {FS} using (argWs; module L)
 
 private
   ∧-i : ∀ {a b} → a ≡ true → b ≡ true → a ∧ b ≡ true
@@ -73,6 +74,11 @@ private
   ≡ᵇ-of : ∀ {m n} → m ≡ n → (m ≡ᵇ n) ≡ true
   ≡ᵇ-of {m} refl = Once.LinCore.VCode.Emit.Names.refl-ᵇ fmt m
     where import Once.LinCore.VCode.Emit.Names
+
+-- the two spellings of a key's argument words agree
+argW≡ : ∀ σ → argWs σ ≡ argW σ
+argW≡ (bsig nothing  A B) = refl
+argW≡ (bsig (just E) A B) = refl
 
 module G {Γ} (ds : Defs Γ) (f : LTm Γ One One) (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : RegOps)
          (es₀ : All (In.BIn (univ ds f)) (allK (univ ds f))) where
@@ -88,6 +94,7 @@ module G {Γ} (ds : Defs Γ) (f : LTm Γ One One) (ldConst : ∀ {b} → Lit b �
   VP = funsOf (allK U) es₀ 0
 
   open Sh ldConst k ro VP using (LowSh; block-shape)
+  open L U ncty ldConst VP nothing using (CallH)
 
   open Once.LinCore.VCode.Check.FromShape.P fmt {FS} ldConst k ro VP (Once.LinCore.VCode.Check.LivenessConverges.fix-ok fmt) using (Shape; module V)
 
@@ -136,10 +143,14 @@ module G {Γ} (ds : Defs Γ) (f : LTm Γ One One) (ldConst : ∀ {b} → Lit b �
             → All Shape VP
   all-shape L TS = all-shape′ (λ κ p e → block-shape L (idx p) κ e) TS
 
-  -- ★ every trampoline: its block's call passes, by the callee's widths
+  -- ★ every direct call of a block passes the check, by its callee's widths
+  callH-of : LowRet → CallH
+  callH-of R {σ} {κ} p as rs la lr = callOK-at {σ} {κ} p (callee-all R {σ} (idx p) κ (lookupA es₀ p)) as rs (trans la (argW≡ σ)) lr
+
+  -- ★ every trampoline: its block's call passes
   tramps : LowRet → ∀ {σ} (κ : Key σ) (p : (σ , κ) ∈ allK U) → All Shape (tramp (idx p) κ)
   tramps R κ p = Once.LinCore.VCode.Shape.Trampolines.T.tr-shape fmt ans bw {FS} U ncty ldConst k ro VP (idx p) κ
-                   (callOK-at p (callee-all R (idx p) κ (lookupA es₀ p)))
+                   (callH-of R p) (λ {σ′} {κ′} → callH-of R {σ′} {κ′})
 
   -- ★★★ `All Shape VP`, from the image code's two obligations alone
   all-shape-of : LowSh → LowRet → All Shape VP

@@ -1254,34 +1254,36 @@ module Lowering (U : Univ)
   liveT : ℕ → Bool
   liveT j = any (j ≡ᵇ_) liveIdx
 
-  -- the copy trampoline's code after its cell, and its other names' count, by `m` (only these
-  -- differ: its name, parameters and blocks are the same)
-  copyBody : ∀ {T₀} → ℕ → ℕ → ℕ → Nm → Maybe (FlatK (kcopy T₀)) → VCode ℕ
-  copyBody j w c ns nothing =
-    let xs = Data.List.take w ns ; rs = Data.List.take w (Data.List.drop w ns)
-        qs = Data.List.drop (w + w) ns
-    in seqI (ldN c hdr xs) (vcall (nameOf j) xs rs ⨾ seqI (recloseIs c w rs qs) (ret (nth qs 0 ∷ [])))
-  copyBody j w c ns (just _) =
-    let xs = Data.List.take w ns ; qs = Data.List.drop w ns
-    in seqI (ldN c hdr xs) (seqI (recloseIs c w xs qs) (ret (nth qs 0 ∷ [])))
+  -- ★ D486: a cell type's trampolines, from the lowering of their point (data once: the image's `ktrc`/`ktrf`
+  -- block's rest; `Sim.Trampoline`): the cell `0` their parameter, the contents' names from 1, the prologue,
+  -- then the point's code, the function's blocks the lowering's (a null-nil list's copy and free test the
+  -- word first, `callJ`/`callN`); (G1) a flat contents' copy or free calls nothing
+  trampRet : ∀ {Es B S} → Nms (Es ∣ B ∷ S) → St → VCode ℕ × St
+  trampRet nT σ = ret (topO nT) , σ
 
-  copyN : ∀ {T₀} → ℕ → Maybe (FlatK (kcopy T₀)) → ℕ
-  copyN w nothing  = w + w + 5
-  copyN w (just _) = w + 5
+  -- the copy: `call (kcopy T₀) ⨾ epop ⨾ reclose ⨾ end` at `(xs ∷ [0] ∷ []) ∥ ([] ∷ [])` (the reclose's lowering
+  -- reads no cell type: a ν's cell, one word, stands for every cell `C`), the cell kept
+  copyTail : ℕ → (T₀ : LTy) → Maybe (FlatK (kcopy T₀)) → VCode ℕ × St
+  copyTail j T₀ m =
+    let r = freshV (wsz T₀) 1
+    in callJ {Es = Nu Kone ∷ []} ((proj₁ r ∷ (0 ∷ []) ∷ []) ∥ₙ ([] ∷ [])) (kcopy T₀) j
+             (λ nm′ σ′ → lowC nm′ (epop ⨾ reclose {X = T₀} {C = Nu Kone} ⨾ end) (tt , tt , tt) trampRet σ′) (st (proj₂ r) []) m
 
-  -- ★ D486: a cell type's copy trampoline: the contents copied by the block, a fresh cell with the same code
-  -- words; (G1) a flat contents' copy is its words, no call (the call lowered as `callJ` lowers it)
   trampCm : ℕ → (T₀ : LTy) → Maybe (FlatK (kcopy T₀)) → VFun ℕ
-  trampCm j T₀ m = tfun j 0 (λ c as ns → copyBody j (wsz T₀) c ns m) (copyN (wsz T₀) m)
+  trampCm j T₀ m =
+    let q = copyTail j T₀ m
+    in mkFun (e-thunk (tl j)) (0 ∷ []) (seqI (ldN 0 hdr (proj₁ (freshV (wsz T₀) 1))) (proj₁ q) , proj₂ q)
 
-  -- the free trampoline's code after the cell freed: the contents' free, or (G1, flat) nothing
-  freeTail : ∀ {T₀} → ℕ → Nm → Maybe (FlatK (kfree T₀)) → VCode ℕ
-  freeTail j xs nothing  = vcall (nameOf j) xs [] ⨾ ret []
-  freeTail j xs (just _) = ret []
+  -- the free: `call (kfree T₀) ⨾ end` at `[] ∥ (xs ∷ [])`, after the cell freed
+  freeTail : ℕ → (T₀ : LTy) → Maybe (FlatK (kfree T₀)) → VCode ℕ × St
+  freeTail j T₀ m =
+    let r = freshV (wsz T₀) 1
+    in callN ([] ∥ₙ (proj₁ r ∷ [])) (kfree T₀) j trampRet (st (proj₂ r) []) m
 
-  -- a cell type's free trampoline: the contents out, the cell freed, then their free
   trampFm : ℕ → (T₀ : LTy) → Maybe (FlatK (kfree T₀)) → VFun ℕ
-  trampFm j T₀ m = tfun j 0 (λ c as xs → seqI (ldN c hdr xs ++ vfree c (hdr + wsz T₀) ∷ []) (freeTail j xs m)) (wsz T₀)
+  trampFm j T₀ m =
+    let xs = proj₁ (freshV (wsz T₀) 1) ; q = freeTail j T₀ m
+    in mkFun (e-thunk (tl j)) (0 ∷ []) (seqI (ldN 0 hdr xs ++ vfree 0 (hdr + wsz T₀) ∷ []) (proj₁ q) , proj₂ q)
 
   -- ★ block `j`'s trampoline (`Lower.tramp`): the cell's part, then the block
   tramp : ∀ {σ} (j : ℕ) → Key σ → List (VFun ℕ)

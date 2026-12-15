@@ -16,10 +16,9 @@
 --   * § Op, § Node, § Prim, § ListCopy, § Loop, § Case, § Call — each
 --     construct keeps it (`Op`, `Mu`, `Pr`, `Cp`, `Lp`, `Cs`, `Cl`);
 --   * § All — the lowering keeps it (`Lw`: `lowI-ok`, `lowC-ok`);
---   * § Obligations — O1–O4 over an abstract universe (`Tp`, `Ob`);
---   * § Program — O1–O4 at the program, in `VCode.Shape.Program.G`'s own
---     terms (`W`, `R`): what the apex (`VCode.Apex.*`) and the top
---     (`VCode.Top.Obligations`) read.
+--   * § Obligations — a finished run's code, blocks and returns (`Rt`), O1–O4 over an abstract universe
+--     (`Tp`, `Ob`).
+-- At the program (`W`, `R`, what the apex and the top read): `VCode.Shape.LoweredProgram`.
 ------------------------------------------------------------------------
 
 {-# OPTIONS --guardedness #-}
@@ -33,7 +32,7 @@ open import Once.IR.Semantics.Trace using (FFIAnswers)
 
 module Once.LinCore.VCode.Shape.Lowering (fmt : TargetNum) (ans : FFIAnswers) (bw : Base → ℕ) {FSm : FrameSemantics} where
 
-open import Data.Bool using (Bool; true; false; _∧_; _∨_; not; T)
+open import Data.Bool using (Bool; true; false; _∧_; _∨_; not; T; if_then_else_)
 open import Data.Maybe using (Maybe; just; nothing)
 open import Data.List using (List; []; _∷_; _++_; length; take; map; replicate)
 open import Data.List.Relation.Unary.All using (All; []; _∷_)
@@ -48,16 +47,18 @@ open import Once.CCC.Machine.SMCore using (AbstractInstr; module AbstractExec; R
 open import Once.LinCore.Core.FlatTypes using (Lit)
 open import Once.LinCore.Core.Syntax fmt using (LTy; Sig; sdom; scod; ⌜_⌝; flat; LF; Idf; Kone; Kzero; Kb; Kμ; _⊕f_; _⊗f_; Defs; LTm; LF∙; μt; Ct; Fn; many; ρl; ρl⁻; lul; lul⁻; lassoc; lassoc⁻; drop; lclo; lswap; ldist; linl; linr; lconst; lop; lIn; lOutμ; llam; llamω; llamωᶜ; lunf; lid; _∘l_; _⊗l_; lcase; lzero; lcata; liter; lapp; dup; lev; levω; lout; blift; bcopy; lend; _⊕t_; One; Nu; once; _⊗t_; LoopL; l-list; l-nat)
 open import Once.LinCore.Core.Values fmt bw using (wsz; hdr)
+open import Once.LinCore.Core.BoolSwap fmt using (SwapV; sw; nsw; swapV; isSwap)
 open import Once.LinCore.Image.Machine fmt bw
 open import Once.LinCore.Image.Universe fmt bw using (Univ; cty; allK; univ; module In; module Program; module ProgramW)
 open import Once.LinCore.Lower fmt bw using (nameOf; idx; opSig; lentW; cmpOf)
-open import Once.LinCore.VCode.Syntax fmt using (VFun; VBlock; vblock; module VBlock; VIns; VCode; _⨾_; leave; vtag; jmp; brt; valloc; vlit; vop; vnz; vst; vfree; vcall; vcallc; module VFun; ret)
+open import Once.LinCore.VCode.Syntax fmt using (VFun; VBlock; vblock; module VBlock; VIns; VCode; _⨾_; leave; vtag; jmp; brt; valloc; vlit; vop; vz; vnz; vst; vfree; vcall; vcallc; module VFun; ret)
 open import Once.LinCore.VCode.Compile.Alloc fmt using (memN; useI; defI; blockAt)
 open import Once.LinCore.VCode.Check.Soundness fmt using (codeT; tgtOK; callI; callsC; callOK; allI; retC; uniqB; retF)
 open import Once.LinCore.VCode.Check.DefinedBeforeUse fmt using (Sub)
 open import Once.LinCore.VCode.Check.Valid fmt using (mem-++ˡ; mem-++ʳ)
 open import Once.LinCore.VCode.Shape.Scope fmt using (Sc; sc-weak; _⊆_; ⟨_⟩; mem-++′; sub-++ʳ; ⊆-++ˡ; ⊆-++ʳ; ∈h; ∈ₙ-mem; BlocksSc; closed-of)
 open import Once.LinCore.VCode.Compile.Lower fmt bw
+open import Once.LinCore.VCode.Compile.NullKeys fmt bw using (NullW; null-w; module NK)
 import Once.LinCore.VCode.Emit.Vop
 open import Data.Bool.Base using (true; false; _∨_; Bool)
 open import Data.Maybe.Base using (Maybe; just; nothing)
@@ -77,9 +78,6 @@ open import Data.Bool.ListAction using (all)
 open import Once.CCC.Label using (e-fn)
 import Once.LinCore.VCode.Check.FromShape
 import Once.LinCore.VCode.Check.LivenessConverges
-open import Once.LinCore.VCode.Shape.BlockFunction fmt ans bw {FSm} using (argW)
-import Once.LinCore.VCode.Shape.BlockFunction
-import Once.LinCore.VCode.Shape.Program
 
 ------------------------------------------------------------------------
 -- § Invariant
@@ -230,6 +228,10 @@ module L (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S)
   CallH : Set
   CallH = ∀ {σ} {κ : Key σ} (p : (σ , κ) ∈ allK U) as rs → length as ≡ argWs σ → length rs ≡ wsz (BSig.cod σ)
         → callOK VP (nameOf (idx p)) as rs ≡ true
+
+  -- … at block `j`, a call of signature `σ`'s widths
+  CallAt : ℕ → BSig → Set
+  CallAt j σ = CallH → ∀ as rs → length as ≡ argWs σ → length rs ≡ wsz (BSig.cod σ) → callOK VP (nameOf j) as rs ≡ true
 
   ----------------------------------------------------------------------
   -- names at a shape: in scope, of their types' widths
@@ -1227,6 +1229,16 @@ module Pr (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S
       a = hd r
       t = hd (Data.List.drop 1 r)
 
+  -- the braiding of `Bool` (`Core.BoolSwap`): its tag flipped
+  swap-ok : ∀ {Ω Dk D Γ A B C} (f : LTm Γ A C) (g : LTm Γ B C) (v : SwapV f g) → T (isSwap v) → ∀ a kk σ
+          → OkW D (A ⊕t B) a → Dk ⊆ D → KN Ω Dk (wsz C) kk
+          → Run Ω (St.blks σ) D (pre (proj₁ (swapL f g a (St.fresh σ) v)) (kk (proj₁ (proj₂ (swapL f g a (St.fresh σ) v)))
+                                                                             (record σ { fresh = proj₂ (proj₂ (swapL f g a (St.fresh σ) v)) })))
+  swap-ok {D = D} f g (sw _ _) _ a kk σ (s , l) dk kn =
+    prim-code (vz t (hd a) ∷ []) (t ∷ []) _ kk σ ((⊆-∷ (hd-in l s) ⊆-[] , (λ _ → refl) , refl) , tt) (⊆-∷ (here-m t D) ⊆-[]) refl dk kn
+    where t = hd (proj₁ (freshV 1 (St.fresh σ)))
+  swap-ok f g nsw () a kk σ o dk kn
+
   ----------------------------------------------------------------------
   -- ★★ A PRIM
   ----------------------------------------------------------------------
@@ -1295,11 +1307,11 @@ module Pr (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S
     where
       r = freshV 1 (St.fresh σ)
       c = hd (proj₁ r)
+  prim-ok ds (lcase f g) ev a kk σ o dk kn = swap-ok f g (swapV f g) ev a kk σ o dk kn
   -- not a prim
   prim-ok ds lid           () a kk σ o dk kn
   prim-ok ds (f ∘l g)      () a kk σ o dk kn
   prim-ok ds (f ⊗l g)      () a kk σ o dk kn
-  prim-ok ds (lcase f g)   () a kk σ o dk kn
   prim-ok ds lzero         () a kk σ o dk kn
   prim-ok ds (lcata F w alg) () a kk σ o dk kn
   prim-ok ds (liter f φ)   () a kk σ o dk kn
@@ -1786,6 +1798,8 @@ module Cl (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S
   open K U ncty ldConst VP mr
   open Lowering U ncty
   open Cp U ncty ldConst VP mr using (copyN-ok; pref)
+  open Mu U ncty ldConst VP mr using (branchJ-ok; jmpJ-ok; ZH)
+  open NK U ncty using (nullV)
   open In U using (IIn)
 
   -- the rest on the top operand renamed
@@ -1811,31 +1825,70 @@ module Cl (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S
       lr = len-freshV w (St.fresh σ)
 
   ----------------------------------------------------------------------
-  -- ★★ each call
+  -- ★ a call tested at the call (`nullC`): the null side the join at `nullRes`, the other the call, then the join
   ----------------------------------------------------------------------
+
+  nullC-ok : ∀ {Ω Dk D} x nullRes (mk : Nm → VIns ℕ) w kk σ → memN x D ≡ true → length nullRes ≡ w → nullRes ⊆ D
+           → (∀ rs → length rs ≡ w → GoodI D (mk rs)) → (∀ rs → defI (mk rs) ≡ rs)
+           → Dk ⊆ D → KN Ω Dk w kk → Run Ω (St.blks σ) D (nullC x nullRes mk w kk σ)
+  nullC-ok {Ω} {Dk} {D} x nullRes mk w kk σ mx ln sn gi di dk kn =
+    branchJ-ok x w (nullZ nullRes) (λ J σ₁ → nullNZ mk J (freshN w σ₁)) kk σ mx dk zH nzH kn
+    where
+      zH : ZH Ω w D (nullZ nullRes)
+      zH J σ₁ = run-none σ₁ refl (λ bs S wJ → jmpJ-ok {Ω = Ω} J w D D nullRes wJ ln sn ⊆-refl)
+      nzH : ZH Ω w D (λ J σ₁ → nullNZ mk J (freshN w σ₁))
+      nzH J σ₁ = run-none (proj₂ (freshN w σ₁)) refl (λ bs S wJ →
+                   good-seqI D (mk r ∷ []) (jmp J r) (gi r lr , tt)
+                     (jmpJ-ok {Ω = Ω} J w D (defI (mk r) ++ D) r wJ lr
+                        (subst (λ Z → r ⊆ (Z ++ D)) (sym (di r)) (pref r {D})) (⊆-pre (defI (mk r)) ⊆-refl)))
+        where
+          r = proj₁ (freshN w σ₁)
+          lr : length r ≡ w
+          lr = len-freshV w (St.fresh σ₁)
+
+  ----------------------------------------------------------------------
+  -- ★★ each call, at any block index whose call checks (`CallAt`)
+  ----------------------------------------------------------------------
+
+  callN-ok : ∀ {Ω Dk D Es A B S} (κ : Key (bsig nothing A B)) j (nm : Nms (Es ∣ A ∷ S)) (k : Kont (Es ∣ B ∷ S)) σ₀ m
+           → CallAt j (bsig nothing A B) → OkN D nm → Dk ⊆ D → KH Ω Dk k → Run Ω (St.blks σ₀) D (callN nm κ j k σ₀ m)
+  -- (G1) a flat free: the rest at no names
+  callN-ok κ j nm k σ₀ (just (ffree w)) cj ok dk kh = kn-top nm k kh ok dk [] σ₀ _ refl ⊆-[] ⊆-refl
+  callN-ok {Ω} {Dk} {D} {Es} {A} {B} κ j nm@(v ∥ₙ (a ∷ o)) k σ₀ nothing cj ok@(ov , ((sa , la) , oo)) dk kh = byB (nullK κ) refl
+    where
+      kn = kn-top nm k kh ok dk
+      gi : ∀ rs → length rs ≡ wsz B → GoodI D (vcall (nameOf j) a rs)
+      gi rs lr = sa , (λ ch → cj ch a rs la lr) , refl
+      byW : NullW (bsig nothing A B) → Run Ω (St.blks σ₀) D (nullC (hd a) [] (vcall (nameOf j) a) (wsz B) (λ rs → k (withTop nm rs)) σ₀)
+      byW (wa , wb) = nullC-ok (hd a) [] (vcall (nameOf j) a) (wsz B) _ σ₀ (hd-in (trans la wa) sa) (sym wb) ⊆-[] gi (λ _ → refl) ⊆-refl kn
+      byB : ∀ b → nullK κ ≡ b
+          → Run Ω (St.blks σ₀) D (if b then nullC (hd a) [] (vcall (nameOf j) a) (wsz B) (λ rs → k (withTop nm rs)) σ₀
+                                  else callK (vcall (nameOf j) a) (wsz B) (λ rs → k (withTop nm rs)) σ₀)
+      byB true  e = byW (null-w (nullV κ e))
+      byB false e = callK-ok (vcall (nameOf j) a) (wsz B) _ σ₀ gi (λ _ → refl) ⊆-refl kn
+
+  callJ-ok : ∀ {Ω Dk D E Es A B S} (κ : Key (bsig (just E) A B)) j (nm : Nms (E ∷ Es ∣ A ∷ S)) (k : Kont (E ∷ Es ∣ B ∷ S)) σ₀ m
+           → CallAt j (bsig (just E) A B) → OkN D nm → Dk ⊆ D → KH Ω Dk k → Run Ω (St.blks σ₀) D (callJ nm κ j k σ₀ m)
+  -- (G1) a flat copy: the rest at the view's names
+  callJ-ok κ j nm@((e ∷ v) ∥ₙ (a ∷ o)) k σ₀ (just (fcopy w)) cj ok@(((se , le) , ov) , oo) dk kh = kn-top nm k kh ok dk e σ₀ _ le se ⊆-refl
+  callJ-ok {Ω} {Dk} {D} {E} {Es} {A} {B} κ j nm@((e ∷ v) ∥ₙ (a ∷ o)) k σ₀ nothing cj ok@(((se , le) , ov) , ((sa , la) , oo)) dk kh = byB (nullK κ) refl
+    where
+      kn = kn-top nm k kh ok dk
+      gi : ∀ rs → length rs ≡ wsz B → GoodI D (vcall (nameOf j) (e ++ a) rs)
+      gi rs lr = ⊆-app se sa , (λ ch → cj ch (e ++ a) rs (trans (Data.List.Properties.length-++ e) (cong₂ _+_ le la)) lr) , refl
+      byW : NullW (bsig (just E) A B) → Run Ω (St.blks σ₀) D (nullC (hd e) e (vcall (nameOf j) (e ++ a)) (wsz B) (λ rs → k (withTop nm rs)) σ₀)
+      byW (we , wb) = nullC-ok (hd e) e (vcall (nameOf j) (e ++ a)) (wsz B) _ σ₀ (hd-in (trans le we) se) (trans le (sym wb)) se gi (λ _ → refl) ⊆-refl kn
+      byB : ∀ b → nullK κ ≡ b
+          → Run Ω (St.blks σ₀) D (if b then nullC (hd e) e (vcall (nameOf j) (e ++ a)) (wsz B) (λ rs → k (withTop nm rs)) σ₀
+                                  else callK (vcall (nameOf j) (e ++ a)) (wsz B) (λ rs → k (withTop nm rs)) σ₀)
+      byB true  q = byW (null-w (nullV κ q))
+      byB false q = callK-ok (vcall (nameOf j) (e ++ a)) (wsz B) _ σ₀ gi (λ _ → refl) ⊆-refl kn
 
   call-ok : ∀ {Ω Dk D σ Es S} (κ : Key σ) (ev : IIn (call {σ} {Es} {S} κ)) (nm : Nms (BSig.top σ ⊳ Es ∣ BSig.dom σ ∷ S))
             (k : Kont (BSig.top σ ⊳ Es ∣ BSig.cod σ ∷ S)) σ₀ → OkN D nm → Dk ⊆ D → KH Ω Dk k
           → Run Ω (St.blks σ₀) D (lowI nm (call κ) ev k σ₀)
-  call-ok {Ω} {Dk} {D} {bsig nothing A B} κ ev nm@(v ∥ₙ (a ∷ o)) k σ₀ (ov , ((sa , la) , oo)) dk kh = go (flatK? κ)
-    where
-      kn = kn-top nm k kh (ov , ((sa , la) , oo)) dk
-      go : ∀ m → Run Ω (St.blks σ₀) D (callN nm κ (idx ev) k σ₀ m)
-      -- (G1) a flat free: the rest at no names
-      go (just (ffree w)) = kn [] σ₀ D refl ⊆-[] ⊆-refl
-      go nothing          =
-        callK-ok (vcall (nameOf (idx ev)) a) (wsz B) _ σ₀
-          (λ rs lr → sa , (λ ch → ch ev a rs la lr) , refl) (λ _ → refl) ⊆-refl kn
-  call-ok {Ω} {Dk} {D} {bsig (just E) A B} κ ev nm@((e ∷ v) ∥ₙ (a ∷ o)) k σ₀ (((se , le) , ov) , ((sa , la) , oo)) dk kh = go (flatK? κ)
-    where
-      kn = kn-top nm k kh (((se , le) , ov) , ((sa , la) , oo)) dk
-      go : ∀ m → Run Ω (St.blks σ₀) D (callJ nm κ (idx ev) k σ₀ m)
-      -- (G1) a flat copy: the rest at the view's names
-      go (just (fcopy w)) = kn e σ₀ D le se ⊆-refl
-      go nothing          =
-        callK-ok (vcall (nameOf (idx ev)) (e ++ a)) (wsz B) _ σ₀
-          (λ rs lr → ⊆-app se sa , (λ ch → ch ev (e ++ a) rs (trans (Data.List.Properties.length-++ e) (cong₂ _+_ le la)) lr) , refl)
-          (λ _ → refl) ⊆-refl kn
+  call-ok {σ = bsig nothing A B}  κ ev nm k σ₀ ok dk kh = callN-ok κ (idx ev) nm k σ₀ (flatK? κ) (λ ch → ch ev) ok dk kh
+  call-ok {σ = bsig (just E) A B} κ ev nm k σ₀ ok dk kh = callJ-ok κ (idx ev) nm k σ₀ (flatK? κ) (λ ch → ch ev) ok dk kh
 
   icall-ok : ∀ {Ω Dk D Es g A B S} ev (nm : Nms (Es ∣ (Fn once g A B ⊗t A) ∷ S)) (k : Kont (Es ∣ B ∷ S)) σ₀
            → OkN D nm → Dk ⊆ D → KH Ω Dk k → Run Ω (St.blks σ₀) D (lowI nm icall ev k σ₀)
@@ -2037,11 +2090,12 @@ private
 ret-ok : ∀ (a : List ℕ) {w} → length a ≡ w → retC (just w) (ret a) ≡ true
 ret-ok a refl = ≡ᵇ-refl (length a)
 
-module Tp (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S) ∈ Univ.cts U)
-          (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : RegOps) (VP : List (VFun ℕ)) (mr : Maybe ℕ) where
+-- ★ a finished run's code and blocks, good at its own blocks; its returns (no frame or register file read: what a
+-- caller of a trampoline takes, `Shape.CellTrampolines`)
+module Rt (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S) ∈ Univ.cts U)
+          (ldConst : ∀ {b} → Lit b → AbstractInstr) (VP : List (VFun ℕ)) (mr : Maybe ℕ) where
   open L U ncty ldConst VP mr
   open Lowering U ncty
-  open Once.LinCore.VCode.Check.FromShape.P fmt {FSm} ldConst k ro VP (Once.LinCore.VCode.Check.LivenessConverges.fix-ok fmt) using (Shape)
 
   -- a region's block at a label: good at the label's ghost scope
   goodR-at : ∀ {bs S R Ss} → GoodR bs S R Ss → ∀ l {b} → blockAt R l ≡ just b → GoodB bs S (lookupS Ss l) b
@@ -2053,28 +2107,45 @@ module Tp (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S
   goodR-all p h []      = refl
   goodR-all p h (g ∷ r) = ∧-i (h g) (goodR-all p h r)
 
-  -- ★★ a function the builder made, from no blocks: its shape (under `CallH`), its returns
-  fun-ok : ∀ w x ps (r : VCode ℕ × St) → Run (λ _ _ → ⊤) [] ps r → (CallH → Shape (mkFunW w x ps r)) × retF mr (mkFunW w x ps r) ≡ true
-  fun-ok w x ps r (run R Ss ln fr ok) =
-    (λ ch → closed-of (mkFunW w x ps r) S bsc (GoodC.sc GC) , uq , tg , ∧-i (GoodC.cl GC ch) (goodR-all _ (λ g → GoodC.cl (proj₂ g) ch) gR) , ai)
-    , ∧-i (GoodC.rt GC) (goodR-all _ (λ g → GoodC.rt (proj₂ g)) gR)
+  run-good : ∀ {ps r} (h : Run (λ _ _ → ⊤) [] ps r)
+           → GoodC (St.blks (proj₂ r)) (lookupS (Run.Ss h)) ps (proj₁ r) × GoodR (St.blks (proj₂ r)) (lookupS (Run.Ss h)) (St.blks (proj₂ r)) (Run.Ss h)
+  run-good {ps} {r} (run R Ss ln fr ok) = proj₁ G , subst (λ z → GoodR bs S z Ss) (sym fr) (proj₂ G)
     where
       bs = St.blks (proj₂ r)
       S = lookupS Ss
       G = ok bs S tt (subst (λ z → AgB z 0 R) (sym fr) (agB-self [] R)) (agS-self Ss)
-      GC = proj₁ G
-      gR : GoodR bs S bs Ss
-      gR = subst (λ z → GoodR bs S z Ss) (sym fr) (proj₂ G)
-      bsc : BlocksSc S bs
-      bsc l e = GoodC.sc (proj₂ (goodR-at gR l e))
-      uq = goodR-all (λ b → uniqB (VBlock.params b)) proj₁ gR
-      tg = ∧-i (GoodC.tg GC) (goodR-all (λ b → codeT bs (VBlock.body b)) (λ g → GoodC.tg (proj₂ g)) gR)
-      ai = ∧-i (GoodC.op GC) (goodR-all _ (λ g → GoodC.op (proj₂ g)) gR)
+
+  -- ★ a function the builder made, from no blocks: its returns
+  fun-ret : ∀ w x ps (r : VCode ℕ × St) → Run (λ _ _ → ⊤) [] ps r → retF mr (mkFunW w x ps r) ≡ true
+  fun-ret w x ps r h = ∧-i (GoodC.rt (proj₁ (run-good h))) (goodR-all _ (λ g → GoodC.rt (proj₂ g)) (proj₂ (run-good h)))
 
   -- the block's end: the result's words returned
   kret-ok : ∀ {Es B} → mr ≡ just (wsz B) → KH (λ _ _ → ⊤) [] (λ (nT : Nms (Es ∣ B ∷ [])) σ → ret (topO nT) , σ)
   kret-ok {B = B} eq (v ∥ₙ (a ∷ [])) σ D (ov , ((sa , la) , tt)) _ =
     run-none σ refl (λ _ _ _ → gc sa refl (λ _ → refl) refl (subst (λ m → retC m (ret a) ≡ true) (sym eq) (ret-ok a la)))
+
+module Tp (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S) ∈ Univ.cts U)
+          (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : RegOps) (VP : List (VFun ℕ)) (mr : Maybe ℕ) where
+  open L U ncty ldConst VP mr
+  open Rt U ncty ldConst VP mr using (goodR-at; goodR-all; run-good; fun-ret; kret-ok)
+  open Lowering U ncty
+  open Once.LinCore.VCode.Check.FromShape.P fmt {FSm} ldConst k ro VP (Once.LinCore.VCode.Check.LivenessConverges.fix-ok fmt) using (Shape)
+
+  -- ★★ a function the builder made, from no blocks: its shape (under `CallH`), its returns
+  fun-ok : ∀ w x ps (r : VCode ℕ × St) → Run (λ _ _ → ⊤) [] ps r → (CallH → Shape (mkFunW w x ps r)) × retF mr (mkFunW w x ps r) ≡ true
+  fun-ok w x ps r h =
+    (λ ch → closed-of (mkFunW w x ps r) S bsc (GoodC.sc GC) , uq , tg , ∧-i (GoodC.cl GC ch) (goodR-all _ (λ g → GoodC.cl (proj₂ g) ch) gR) , ai)
+    , fun-ret w x ps r h
+    where
+      bs = St.blks (proj₂ r)
+      S = lookupS (Run.Ss h)
+      GC = proj₁ (run-good h)
+      gR = proj₂ (run-good h)
+      bsc : BlocksSc S bs
+      bsc l e = GoodC.sc (proj₂ (goodR-at gR l e))
+      uq = goodR-all (λ b → uniqB (VBlock.params b)) proj₁ gR
+      tg = ∧-i (GoodC.tg GC) (goodR-all (λ b → codeT bs (VBlock.body b)) (λ g → GoodC.tg (proj₂ g)) gR)
+      ai = ∧-i (GoodC.op GC) (goodR-all _ (λ g → GoodC.op (proj₂ g)) gR)
 
   -- main's end: the leave
   kleave-ok : ∀ {T} → KH (λ _ _ → ⊤) [] (λ (_ : Nms T) σ → leave , σ)
@@ -2148,56 +2219,3 @@ module Ob (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S
   mainRet : ∀ x {T} (c : Codeᴵ (One ∷ [] ∣ One ∷ []) T) ev → NoCellC c
           → retF nothing (mkFunW 0 x [] (lowC (([] ∷ []) ∥ₙ ([] ∷ [])) c ev (λ _ σ → leave , σ) st₀)) ≡ true
   mainRet x c ev nc = proj₂ (Tp.main-ok U ncty ldConst k ro VP nothing x c ev nc)
-
-------------------------------------------------------------------------
--- § Program
---
--- (was `VShLProg`) — plan 0.159, D743 item 4 (the lowering's Shape):
--- ★★★ WAVE 4'S (O1)–(O4) AT THE PROGRAM, in `VCode.Shape.Program.G`'s own terms:
--- `LowShE`, `LowRetE`, main's `ShapeE` and its `retF nothing`, as
--- `VCode.Apex.LoweredFromObligations`'s `LS`, `LR`, `SM`, `RM` read them. The direct calls' check
--- (`CallH`) is `VCode.Shape.Program.G.callOK-at` at `VCode.Shape.BlockFunction.callee-all` of (O2), which
--- needs no `CallH` (no circularity). Over the block evidence as a variable
--- `es` (D700: never two spellings of the evidence compared; `W`); main's
--- code as `ProgramV.mainV` spells it; main's return over no evidence (`R`).
-------------------------------------------------------------------------
-
--- the two spellings of a key's argument words agree
-argW≡ : ∀ σ → argWs σ ≡ argW σ
-argW≡ (bsig nothing  A B) = refl
-argW≡ (bsig (just E) A B) = refl
-
-module W {Γ} (ds : Defs Γ) (f : LTm Γ One One) (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : RegOps)
-         (es : All (In.BIn (univ ds f)) (allK (univ ds f))) where
-  open ProgramW ds f (univ ds f) refl using (U; ncty; start-in)
-  open ProgramV ds f (univ ds f) refl using (funsOf; mainV)
-  open In U using (lookupA)
-  open Once.LinCore.VCode.Shape.BlockFunction.BFv fmt ans bw {FSm} U ncty using (callee-all)
-  open Once.LinCore.VCode.Shape.Program.G fmt ans bw {FSm} ds f ldConst k ro es using (callOK-at; LowShE; LowRetE; ShapeE)
-  open Ob U ncty ldConst k ro (funsOf (allK U) es 0) using (lowSh; lowRet; mainSh; mainRet)
-  open L U ncty ldConst (funsOf (allK U) es 0) nothing using (CallH)
-
-  -- (O2)
-  lowRetW : LowRetE
-  lowRetW = lowRet
-
-  -- ★ every direct call of a block passes the check, by its callee's widths (from (O2) alone)
-  callH : CallH
-  callH {σ} {κ} p as rs la lr = callOK-at {σ} {κ} p (callee-all lowRet {σ} (idx p) κ (lookupA es p)) as rs (trans la (argW≡ σ)) lr
-
-  -- (O1)
-  lowShW : LowShE
-  lowShW = lowSh callH
-
-  -- (O3): main's shape
-  mainShW : ShapeE mainV
-  mainShW = mainSh callH (e-fn (nameOf (length (allK U)))) (compᴵ ds f {[]} {[]} end) (start-in {[]} {[]} tt) (comp-nc ds f tt)
-
--- (O4): main returns nothing (no evidence read: `retF` reads no program)
-module R {Γ} (ds : Defs Γ) (f : LTm Γ One One) (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : RegOps) where
-  open ProgramW ds f (univ ds f) refl using (U; ncty; start-in)
-  open ProgramV ds f (univ ds f) refl using (mainV)
-  open Ob U ncty ldConst k ro [] using (mainRet)
-
-  mainRetW : retF nothing mainV ≡ true
-  mainRetW = mainRet (e-fn (nameOf (length (allK U)))) (compᴵ ds f {[]} {[]} end) (start-in {[]} {[]} tt) (comp-nc ds f tt)

@@ -65,7 +65,7 @@ open import Once.LinCore.Lower fmt bw using (nameOf; idx)
 open import Once.LinCore.VCode.Sim.Base.Relation fmt ans bw using (hf-nh; inj-less; NotTr; HFree; HFreeR)
 open import Once.LinCore.VCode.Sim.TopOperandOwned fmt ans bw using (Inj)
 open import Once.LinCore.VCode.Sim.BlockCode fmt ans bw using (hf-block)
-open import Once.LinCore.VCode.Sim.Step.NodeInNullNil fmt ans bw using (null-inv)
+open import Once.LinCore.VCode.Compile.NullKeys fmt bw using (NullV; nv-copy; nv-free; module NK)
 open import Once.LinCore.VCode.Sim.ListCopy.Placement fmt ans bw using (extC; extC-yes; extC-no; extC-inj0)
 open import Once.LinCore.Words fmt ans bw using (module Rel)
 open import Once.LinCore.VCode.Sim.Words fmt ans bw using (module VRelW)
@@ -93,6 +93,7 @@ module LN {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   open In U using (CIn)
   open Once.LinCore.VCode.Sim.Relation.R fmt ans bw {FS} ds f ldConst fr wordOf
   open Lowering U ncty using (callJ; callN; lowC; nullK; withTop; topO; topE; nullZ; nullNZ)
+  open NK U ncty using (nullV)
   open G U ncty using (KG)
   open At U ncty using (VLow; vlow; module VLow; codeOf; JoinAt; module JoinAt; callNNull; callJNull; bjJ; bjS₃; if-true)
   open Rel {FS} U wordOf using (W; cellPtr)
@@ -111,55 +112,6 @@ module LN {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   open Once.LinCore.VCode.Sim.Base.Relation.BR fmt ans bw {FS} ds f ldConst fr wordOf using (BaseR; base; module L)
   open L P using (Land; land)
   open Once.LinCore.VCode.Trace.Residue.VR fmt {FS} ldConst fr P using (Tr; tr-1; tr-step; res-code)
-
-  ----------------------------------------------------------------------
-  -- 1. THE KEYS TESTED AT THE CALL: a null-nil list's copy or free
-  ----------------------------------------------------------------------
-
-  data NullV : ∀ {σ} → Key σ → Set where
-    nv-copy : ∀ G → NullV (kcopy (μt (Kone ⊕f G)))
-    nv-free : ∀ G → NullV (kfree (μt (Kone ⊕f G)))
-
-  private
-    nl : ∀ x → nullL x ≡ true → x ≡ lay-null
-    nl lay-null _ = refl
-    nl lay-cell ()
-
-    nvC : ∀ F → Σ LF (λ G → F ≡ Kone ⊕f G) → NullV (kcopy (μt F))
-    nvC _ (G , refl) = nv-copy G
-
-    nvF : ∀ F → Σ LF (λ G → F ≡ Kone ⊕f G) → NullV (kfree (μt F))
-    nvF _ (G , refl) = nv-free G
-
-  nullV : ∀ {σ} (κ : Key σ) → nullK κ ≡ true → NullV κ
-  nullV (kcopy (μt F)) e = nvC F (null-inv F (nl (muLay F) e))
-  nullV (kfree (μt F)) e = nvF F (null-inv F (nl (muLay F) e))
-  nullV (kbody1 _ _ _) ()
-  nullV (kbodyω _ _ _) ()
-  nullV (kobs _ _ _) ()
-  nullV (kfold _ _ _) ()
-  nullV (kbfold _ _ _ _) ()
-  nullV (ktr1 _ _ _) ()
-  nullV (ktrω _ _ _) ()
-  nullV (ktro _ _ _) ()
-  nullV (ktrc _ _) ()
-  nullV (ktrf _ _) ()
-  nullV (kcopy One) ()
-  nullV (kcopy Zero) ()
-  nullV (kcopy (_ ⊗t _)) ()
-  nullV (kcopy (_ ⊕t _)) ()
-  nullV (kcopy (Bt _)) ()
-  nullV (kcopy (Ct _ _)) ()
-  nullV (kcopy (Fn _ _ _ _)) ()
-  nullV (kcopy (Nu _)) ()
-  nullV (kfree One) ()
-  nullV (kfree Zero) ()
-  nullV (kfree (_ ⊗t _)) ()
-  nullV (kfree (_ ⊕t _)) ()
-  nullV (kfree (Bt _)) ()
-  nullV (kfree (Ct _ _)) ()
-  nullV (kfree (Fn _ _ _ _)) ()
-  nullV (kfree (Nu _)) ()
 
   ----------------------------------------------------------------------
   -- 2. MACHINE FACTS

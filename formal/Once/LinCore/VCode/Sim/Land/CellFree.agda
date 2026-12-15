@@ -94,11 +94,11 @@ module LF {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   open Once.LinCore.VCode.Sim.TopOperandOwned.O fmt ans bw {FS} ds f ldConst fr wordOf using (off-top; top-le)
   open Once.LinCore.VCode.Sim.Base.Relation.BR fmt ans bw {FS} ds f ldConst fr wordOf using (BaseR; base; module L)
   open Once.LinCore.VCode.Sim.Trampoline.OneShot fmt ans bw {FS} ds f ldConst fr wordOf
-    using (xsF; FF; gF; codeTF; entryF; nmF; LtF; belowF; trampF-eq; atF)
+    using (xsF; FF; gF; codeTF; stF; entryF; nmF; LtF; belowF; trampF-eq; retTF)
   open Once.LinCore.VCode.Machine.CellCall.CC fmt ans bw {FS} U ncty wordOf ldConst fr P using (cell-call; callM; frm-call)
   open Once.LinCore.VCode.Machine.CellOpen.CO fmt ans bw {FS} U ncty wordOf ldConst fr P using (open-free; Kept; module Kept; off-in)
   open L P using (Land; land)
-  open Once.LinCore.VCode.Trace.CellCall.CT fmt ans bw {FS} U ncty wordOf ldConst fr P using (tr-cell; tr-ldN-free; callOK-cell; retF-of; retC-seqI)
+  open Once.LinCore.VCode.Trace.CellCall.CT fmt ans bw {FS} U ncty wordOf ldConst fr P using (tr-cell; tr-ldN-free; callOK-cell)
 
   -- ★ (D740) the trampoline table's fact (`VCode.Sim.Base.Assembly.BB.Owed.o-tfn`'s form)
   OTfn : Set
@@ -126,11 +126,6 @@ module LF {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
     -- (no two spellings of a run compared: the count and the states as given)
     steps-join : ∀ (σ₀ : VState) {σ₁ σ₂ : VState} M → stepS P σ₀ ≡ σ₁ → stepsS P M σ₁ ≡ σ₂ → stepsS P (suc M) σ₀ ≡ σ₂
     steps-join σ₀ M e₁ e₂ = trans (cong (stepsS P M) e₁) e₂
-
-  -- (G1) the free trampoline's point returns, its contents flat or not
-  retTF : ∀ X j w m → retC (just 0) (vfree 0 w ⨾ codeTF X j m) ≡ true
-  retTF X j w nothing  = refl
-  retTF X j w (just _) = refl
 
   -- ★★ step₀'s case: a closure's free
   land-cfree : ∀ {Es kd g X A B S U′} {c : Codeᴵ (Es ∣ One ∷ S) U′} {r : Ret U′ T₀} {es : Slots Es} {i}
@@ -200,9 +195,7 @@ module LF {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
       -- ★ (D744) the trace: the cell call (its arity, no results), then the prologue
       ar : length (ptr ∷ []) ≡ length (VFun.params gT)
       ar = refl
-      bq : VFun.blocks gT ≡ []
-      bq = refl
-      rt = retF-of gT 0 _ bq (entryF X j mF) (trans (retC-seqI (just 0) (ldN 0 hdr xs) _) (retTF X j (hdr + wX) mF))
+      rt = retTF X (inFc xm) (flatK? (kfree X))
       OKc = callOK-cell e (mem s al) (hd np) 3 np [] ι (tl j) gT wX (ptr ∷ []) ep (s≤s z≤n) (s≤s (s≤s (s≤s z≤n)))
                         hw (proj₁ (proj₂ lb)) fg gV ar rt
       TR = tr-cell fb₀ bl₀ cK sk e (mem s al) (hd np) 3 np [] S1′ OKc
@@ -222,8 +215,8 @@ module LF {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
       W′ : VRelated (call (kfree X) ⨾ end) (frm c es os r) ([]ᵉ ∥ x ∷ˢ []ˢ) n σ₂
       W′ = record
         { v-θ    = θ
-        ; v-pt   = vp-low (r-tr gT (FF X j)) (LtF X (inFc xm))
-        ; v-here = sym (atF X j mF) , refl , refl
+        ; v-pt   = vp-low (r-tr gT (stF X j mF)) (LtF X (inFc xm))
+        ; v-here = refl , refl , refl
                  , (tt , ((wx , gx , vv-frame fmT offx vx) , tt))
                  , belowF X j (inFc xm)
         ; v-kr   = kr-call ρ L′ hf hb (rsm-at refl)

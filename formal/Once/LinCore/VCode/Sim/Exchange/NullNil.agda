@@ -63,7 +63,8 @@ open import Once.LinCore.VCode.Lowering.PointLowering fmt bw
 open import Once.LinCore.VCode.Sim.TopOperandOwned fmt ans bw using (Inj)
 open import Once.LinCore.VCode.Sim.Base.Relation fmt ans bw using (inj-keep)
 open import Once.LinCore.VCode.Sim.Step.NodeIn fmt ans bw using (ext; ext-yes; ext-no; ext-inj; size-self; size-miss)
-open import Once.LinCore.VCode.Sim.Step.NodeInNullNil fmt ans bw using (null-inv; module SIN)
+open import Once.LinCore.VCode.Sim.Step.NodeInNullNil fmt ans bw using (module SIN)
+open import Once.LinCore.VCode.Compile.NullKeys fmt bw using (null-inv)
 import Once.LinCore.VCode.Sim.Relation
 import Once.LinCore.VCode.Sim.Names
 import Once.LinCore.VCode.Machine.LoadCell
