@@ -1,0 +1,292 @@
+-- SPDX-License-Identifier: AGPL-3.0-or-later
+-- Copyright (C) 2025-2026 Jonas Claesson
+
+{-# OPTIONS --guardedness #-}
+
+------------------------------------------------------------------------
+-- Once.LinCore.VCode.Emit.CmpBranch — plan 0.159 (plan 0.165 C1): a comparison cased at once, in the joint.
+--
+-- `VCode.Compile.Emit.seqC`'s `vop s as (a ∷ []) ⨾ vnz t a ⨾ brt t l₀ a₀ l₁ a₁`, the
+-- SigOp one comparison `o` of its two words (`cmpOfE`), `a` and `t` used once:
+-- `cmpM` emits the operands' loads (`opRegs`) and one compare-and-branch
+-- (`brc o r x`, the flat machine's `c-branch-reg (cd-cmp o r x)`), then the arms
+-- (`brtK`). Three VCode steps (the SigOp, its flag, the branch) against that
+-- stretch: `BranchAny.BrK` at the loads, the test's answer `cmpTest`'s,
+-- `not (cmp-word …)` — the VCode side's 0/1 word (`CmpShape.cmp-val`), its
+-- tag (`sv-nz`), the tag's test. Neither `a` nor `t` is written: no name the
+-- arms read (`dead`, `VCode.Check.UsedOnce`).
+------------------------------------------------------------------------
+
+open import Data.Nat using (ℕ; zero; suc; _+_; _<_; _≤_; _<ᵇ_; _≡ᵇ_; _^_)
+open import Data.Bool using (Bool; true; false; if_then_else_; _∧_; not; T)
+open import Data.List using (List; []; _∷_; _++_)
+open import Data.Maybe using (Maybe; just; nothing)
+open import Data.Product.Base using (Σ; _×_; _,_; proj₁; proj₂)
+open import Data.Unit.Base using (tt)
+open import Data.Empty using (⊥; ⊥-elim)
+open import Data.Sum.Base using (_⊎_; inj₁; inj₂)
+open import Data.List.Relation.Unary.All using (All)
+import Data.Nat
+import Data.Nat.Properties
+import Data.Maybe
+open import Data.Maybe.Properties using (just-injective)
+open import Relation.Nullary using (Dec; yes; no)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; _≢_; refl; sym; trans; cong; cong₂; subst)
+open import Once.Spec.Numerics using (TargetNum)
+open import Once.CCC.Label using (EntryId; LabelId)
+open import Once.CCC.FrameSemantics using (FrameSemantics; fs-numerics)
+open import Once.CCC.Machine.SMCore
+open import Once.CCC.Machine.Flat using (module FlatMachine)
+open import Once.Type using (fits-int)
+open import Once.Arith.CmpOp using (CmpOp; cmp-word; cmp-bit)
+open import Once.SigOp.Info using (SigOpInfo; module SigOpInfo)
+open import Once.LinCore.Core.FlatTypes using (Lit)
+open import Once.LinCore.VCode.Compile.Slot using (slot)
+import Once.LinCore.VCode.Compile.Emit
+open import Once.CCC.Codegen.FlatStepLemmas using (module FlatStepsAPI)
+open import Once.Adequacy.FlatEvents using (module FlatEventTrace)
+
+module Once.LinCore.VCode.Emit.CmpBranch (fmt : TargetNum) {FS : FrameSemantics} where
+open import Once.LinCore.VCode.Emit.Frames {FS} using (Free; FreeB)
+open import Once.LinCore.VCode.Emit.Straight {FS} using (runS; At; st-load; Straight)
+
+open import Once.LinCore.Core.Syntax fmt using (Sig; module Sig)
+open import Once.LinCore.VCode.Syntax fmt using (module Step; module Machine; VFun; VBlock; module VBlock; vop; vnz; brt; _⨾_)
+open import Once.LinCore.VCode.Compile.Check fmt using (module Defd; subN)
+open import Once.LinCore.VCode.Compile.Alloc fmt using (memN; unionN; minusN; module Walk)
+open import Once.LinCore.VCode.Emit.Lit fmt {FS} using (module Rel)
+open import Once.LinCore.VCode.Emit.StraightPost fmt {FS} using (module P)
+open import Once.LinCore.VCode.Emit.Store fmt {FS} using (module StoreStep)
+open import Once.LinCore.VCode.Emit.Names fmt using (module Def; mem-unionˡ; mem-unionʳ; ≡ᵇ⇒≡′; live-def; ∧-l; ∧-r)
+open import Once.LinCore.VCode.Emit.Joint fmt {FS} using (module Joint; Keeps; kp-load; mem-union)
+open import Once.LinCore.VCode.Emit.Jump fmt {FS} using (module JointJmp)
+open import Once.LinCore.VCode.Emit.BranchAny fmt {FS} using (module JointBrK)
+open import Once.LinCore.VCode.Emit.RegisterSigop fmt {FS} using (module RSigStep; module RegAns)
+open import Once.LinCore.VCode.Emit.CmpShape fmt {FS} using (cmp-val; module CmpInv)
+open import Once.LinCore.VCode.Emit.Nz fmt {FS} using (module NzStep)
+open import Once.LinCore.VCode.Emit.Op fmt {FS} using (module OpStep)
+open import Once.LinCore.VCode.Emit.Stop fmt {FS} using (NS; ns-tag; ns-lit; HeapNS)
+
+open FlatStepsAPI {FS} using (FlatSteps)
+open FlatEventTrace {FS} using (chain-ctrls)
+open FlatMachine {FS} using (FlatState; module FlatState; tag-test; fetch; find-label; flat-exec-instr; do-branch-test; polar; reg-test; opnds-fit)
+open FlatState using (floc; falloc; fpc)
+
+private
+  bits = TargetNum.int-bits (fs-numerics FS)
+
+  -- the tag of the 0/1 word, tested: the comparison negated (0, the first arm, when it fails)
+  bit-tag : ∀ b → tag-test (just (sv-nz {FS} (SV-Lit fits-int (if b then 1 else 0)))) ≡ just (not b)
+  bit-tag true  = refl
+  bit-tag false = refl
+
+  or-f : ∀ b → (b Data.Bool.∨ false) ≡ true → b ≡ true
+  or-f true  _ = refl
+  or-f false ()
+
+  -- two operands' words
+  words2 : ∀ (p q : Maybe (StoredValue FS)) {w₁ w₂ rest} → consW p (consW q (just [])) ≡ just (w₁ ∷ w₂ ∷ rest) → p ≡ just w₁ × q ≡ just w₂
+  words2 (just w₁) (just w₂) refl = refl , refl
+
+  fit-tail : ∀ b r os → opnds-fit b (ro-reg r ∷ os) ≡ true → opnds-fit b os ≡ true
+  fit-tail true  r os q = refl
+  fit-tail false r os q = q
+
+module JointCmpJ (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → ℕ) (VP : List (VFun ℕ))
+                 (k : ℕ) (ro : RegOps) (B : ℕ) (owner : EntryId) (fb : ℕ) (col : ℕ → ℕ) (us : List ℕ) (LI Pm ps : ℕ → List ℕ) (nb : ℕ)
+                 (image : AbstractTrace) (FR : ℕ)
+                 (gpfit : ∀ n → (col n <ᵇ k) ≡ true → (col n <ᵇ FrameSemantics.fs-gp FS) ≡ true)
+                 (slfit : ∀ n → (col n <ᵇ k) ≡ false → (slot k B (col n) <ᵇ FR) ≡ true)
+                 (bufit : ∀ j′ → j′ < suc B → (j′ <ᵇ FR) ≡ true) where
+  open Step {FS} {ℕ} Data.Nat._≟_ ldConst using (Mem; mem; module Mem; Env; gets; sets; set; stepI; faultM; withO; nzRun; outOf; opRun)
+  open Machine {FS} {ℕ} Data.Nat._≟_ ldConst fr using (VState; vstate; module VState; stepS; jumpS; faultS; Susp)
+  open Joint ldConst fr VP k ro B owner fb col us LI Pm ps nb image FR gpfit slfit
+    using (Run; module Run; fits; step-eq; vm-runs; Ends; FallAt; Defined; set-same; set-other)
+  open JointJmp ldConst fr VP k ro B owner fb col us LI Pm ps nb image FR gpfit slfit bufit using (jump-eq)
+  open JointBrK ldConst fr VP k ro B owner fb col us LI Pm ps nb image FR gpfit slfit bufit
+    using (Arm; module Arm; Kept; tgtOf; armOfB; module BrK)
+  open Rel ldConst using (MemRel; module Names)
+  open Names k B using (rdC)
+  open P ldConst k ro B col using (rel-regs)
+  open StoreStep ldConst k ro B owner fb col us using (rel-flat)
+  open RSigStep ldConst k ro B owner fb col us using (st-reg; rel-res; ld-go; Loaded; module Loaded; LdOK; f2; fsW; rd-noMem; AllM; ld-allM)
+  open RegAns ldConst using (RegEx; module RegEx; rAns)
+  open OpStep ldConst k ro B owner fb col us using (gets-rd; op-hns)
+  open NzStep ldConst k ro B owner fb col us using (nz-hns)
+  open CmpInv ldConst k ro owner B fb col us using (cmp-inv)
+  open Once.LinCore.VCode.Compile.Emit.Emit fmt ldConst k ro using (module InFun)
+  open InFun owner B fb col us using (codeC; insC; consT; orC; cmpC; once; noMem; spillRegs; opRegs; cmpOfE; movesTo; brc)
+  open Def {FlatState} {StoredValue FS} rdC col using (NamesAt)
+  open Defd LI Pm using (codeD; jumpD)
+  open Walk LI Pm using (walk; jlive)
+
+  -- ★ the three steps, the loads, the compare-and-branch, an arm
+  module CmpAt (s : Sig) (as : List ℕ) (a t a′ t′ l₀ : ℕ) (a₀ : List ℕ) (l₁ : ℕ) (a₁ : List ℕ)
+               (frm : ℕ) (bl : List (VBlock ℕ)) (e : Env) (m : Mem) (st : List Susp) (fs : FlatState)
+               (Rn : Run (vstate frm bl (vop s as (a ∷ []) ⨾ vnz t a′ ⨾ brt t′ l₀ a₀ l₁ a₁) e m st) fs)
+               (o : CmpOp) (pre : AbstractTrace) (r : AbstractReg) (x : ROpnd)
+               (oq : ((a ≡ᵇ a′) ∧ (t ≡ᵇ t′) ∧ once a ∧ once t) ≡ true)
+               (co : cmpOfE (SigOpInfo.sem (Sig.info s)) ≡ just o)
+               (oe : opRegs noMem spillRegs as ≡ just (pre , ro-reg r ∷ x ∷ []))
+               {ws : List (StoredValue FS)} (g : gets e as ≡ just ws) (X : RegEx s ws m)
+               (deadA : ∀ b → memN a (jlive (if b then l₀ else l₁) (if b then a₀ else a₁)) ≡ false)
+               (deadT : ∀ b → memN t (jlive (if b then l₀ else l₁) (if b then a₀ else a₁)) ≡ false) where
+    si = Sig.info s
+    c₂ = brt t′ l₀ a₀ l₁ a₁
+    c₁ = vnz t a′ ⨾ c₂
+    σ  = vstate frm bl (vop s as (a ∷ []) ⨾ c₁) e m st
+    nx = Run.nx Rn
+    mL = Run.lab Rn
+    D  = Run.D Rn
+    aq : a ≡ a′
+    aq = ≡ᵇ⇒≡′ (∧-l (a ≡ᵇ a′) oq)
+    tq : t ≡ t′
+    tq = ≡ᵇ⇒≡′ (∧-l (t ≡ᵇ t′) (∧-r (a ≡ᵇ a′) oq))
+
+    -- the SigOp's answer: the comparison's 0/1 word
+    CV = cmp-val (SigOpInfo.name si) (SigOpInfo.sem si) (SigOpInfo.baseA si) (SigOpInfo.conB si) o (cmp-inv (SigOpInfo.sem si) o co) ws (RegEx.r-dec X)
+    n₁ = proj₁ CV
+    n₂ = proj₁ (proj₂ CV)
+    rest = proj₁ (proj₂ (proj₂ CV))
+    wsq : ws ≡ SV-Lit fits-int n₁ ∷ SV-Lit fits-int n₂ ∷ rest
+    wsq = proj₁ (proj₂ (proj₂ (proj₂ CV)))
+    cw = cmp-word bits o n₁ n₂
+    z  = SV-Lit {FS} fits-int (cmp-bit bits o n₁ n₂)
+    v  = rAns s ws
+    vq : v ≡ z
+    vq = proj₂ (proj₂ (proj₂ (proj₂ CV)))
+
+    -- the VCode machine: the SigOp, its flag, the branch
+    e₁ = set e a v
+    m₁ = proj₂ (opRun s ws 1 m)
+    m₂ = nzRun v m₁
+    tg = outOf m₂
+    e₂ = set e₁ t tg
+    σ₁ = vstate frm bl c₁ e₁ m₁ st
+    σ₂ = vstate frm bl c₂ e₂ m₂ st
+    h₁ : LocState.halted (Mem.loc m₁) ≡ false
+    h₁ = trans (RegEx.r-hlt X) (vm-runs Rn)
+    s₁ : stepS VP σ ≡ σ₁
+    s₁ = trans (step-eq {σ} {vstate frm bl c₁ (proj₁ (stepI (vop s as (a ∷ [])) e m)) (proj₂ (stepI (vop s as (a ∷ [])) e m)) st} refl (vm-runs Rn))
+               (cong (λ q → vstate frm bl c₁ (proj₁ q) (proj₂ q) st) (st-reg s as a e m g X))
+    e₁a : e₁ a′ ≡ just v
+    e₁a = subst (λ y → e₁ y ≡ just v) aq (set-same e a v)
+    s₂ : stepS VP σ₁ ≡ σ₂
+    s₂ = trans (step-eq {σ₁} {vstate frm bl c₂ (proj₁ (stepI (vnz t a′) e₁ m₁)) (proj₂ (stepI (vnz t a′) e₁ m₁)) st} refl h₁)
+               (cong (λ q → vstate frm bl c₂ (proj₁ q) (proj₂ q) st)
+                     (cong (Data.Maybe.maybe′ (λ y → set e₁ t (outOf (nzRun y m₁)) , nzRun y m₁) (e₁ , faultM m₁)) e₁a))
+
+    -- the flag on the 0/1 word: its tag, no fault
+    M₂ : Mem
+    M₂ = mem (record (Mem.loc m₁) { regs = writeReg (writeReg (LocState.regs (Mem.loc m₁)) Output z) Output (sv-nz z) }) (Mem.alloc m₁)
+    m₂q : m₂ ≡ M₂
+    m₂q = trans (cong (λ y → nzRun y m₁) vq) (cong (λ b → if b then M₂ else faultM (withO z m₁)) (bit-word {FS} cw))
+    tgq : tg ≡ sv-nz z
+    tgq = cong outOf m₂q
+    h₂ : LocState.halted (Mem.loc m₂) ≡ false
+    h₂ = trans (cong (λ q → LocState.halted (Mem.loc q)) m₂q) h₁
+    e₂t : e₂ t′ ≡ just tg
+    e₂t = subst (λ y → e₂ y ≡ just tg) tq (set-same e₁ t tg)
+
+    K₂ : Bool → VState
+    K₂ b = if b then jumpS σ₂ l₀ a₀ else jumpS σ₂ l₁ a₁
+    s₃ : stepS VP σ₂ ≡ K₂ (not cw)
+    s₃ = trans (step-eq refl h₂)
+           (trans (cong (Data.Maybe.maybe′ (λ x′ → Data.Maybe.maybe′ K₂ (faultS σ₂) (tag-test (just x′))) (record σ₂ { vmem = faultM m₂ })) e₂t)
+                  (trans (cong (λ x′ → Data.Maybe.maybe′ K₂ (faultS σ₂) (tag-test (just x′))) tgq)
+                         (cong (Data.Maybe.maybe′ K₂ (faultS σ₂)) (bit-tag cw))))
+
+    -- the flat machine: the loads
+    Lσ = proj₁ (walk (vop s as (a ∷ []) ⨾ c₁))
+    W₂ = unionN (t′ ∷ []) (unionN (jlive l₀ a₀) (jlive l₁ a₁))
+    W₁ = unionN (a′ ∷ []) (minusN W₂ (t ∷ []))
+    uz : ∀ n → memN n as ≡ true → memN n Lσ ≡ true
+    uz n mn = mem-unionˡ n as (minusN W₁ (a ∷ [])) mn
+    Ld : Loaded f2 fs pre (ro-reg r ∷ x ∷ []) ws
+    Ld = subst (LdOK f2 fs ws) oe (ld-go f2 noMem as ws fs (Run.runs Rn) (fits fs (Run.slots Rn))
+                                         (rd-noMem fs as ws (gets-rd e as {ws} {fs} {Lσ} g uz (Run.names Rn))))
+    fsL = fsW fs (Loaded.i₁ Ld) (Loaded.bi Ld) (Loaded.o₁ Ld) (Loaded.bo Ld) (Loaded.pc Ld)
+    fsP = runS pre fs
+    pq : fsP ≡ fsL
+    pq = Loaded.run-eq Ld
+
+    -- the compare-and-branch's test: the comparison of the two words, negated
+    W2 : opndWord {FS} (floc fsL) (ro-reg r) ≡ just (SV-Lit fits-int n₁) × opndWord {FS} (floc fsL) x ≡ just (SV-Lit fits-int n₂)
+    W2 = words2 (opndWord (floc fsL) (ro-reg r)) (opndWord (floc fsL) x)
+                (trans (Loaded.words Ld) (cong just wsq))
+    RT : reg-test (falloc fsL) (floc fsL) (cd-cmp o r x) ≡ just (not cw)
+    RT = trans (cong (λ b → ifRd b (cmpTest o (opndWord (floc fsL) (ro-reg r)) (opndWord (floc fsL) x)))
+                     (cong₂ _∧_ (Loaded.gated Ld) (fit-tail (FrameSemantics.fs-memop FS) r (x ∷ []) (Loaded.fit Ld))))
+               (cong₂ (cmpTest o) (proj₁ W2) (proj₂ W2))
+    tst : ∀ z′ ℓ → flat-exec-instr (instr-ctrl (c-branch-reg (cd-cmp o r x) z′ ℓ)) image fsP ≡ do-branch-test (polar z′ (just (not cw))) ℓ image fsP
+    tst z′ ℓ = subst (λ f → flat-exec-instr (instr-ctrl (c-branch-reg (cd-cmp o r x) z′ ℓ)) image f ≡ do-branch-test (polar z′ (just (not cw))) ℓ image f)
+                     (sym pq) (cong (λ v′ → do-branch-test (polar z′ v′) ℓ image fsL) RT)
+
+    -- the facts after the loads: the relation (the SigOp's answer and the flag in no location), the frame
+    rl : MemRel B m₂ fsP
+    rl = subst (MemRel B m₂) (sym pq)
+           (subst (λ q → MemRel B q fsL) (sym m₂q)
+                  (rel-regs _ (rel-res X (rel-flat (Run.rel Rn) _ (Loaded.pc Ld)))))
+    hT : LocState.halted (floc fsP) ≡ false
+    hT = trans (cong (λ f → LocState.halted (floc f)) pq) (Run.runs Rn)
+    al : falloc fsP ≡ falloc fs
+    al = cong falloc pq
+    allP : ∀ {Q : AbstractInstr → Set} → (∀ src r′ → Q (instr-load src r′)) → All Q pre
+    allP {Q} ql = subst (AllM Q) oe (ld-allM ql noMem spillRegs as)
+
+    -- the arms' names: neither `a` nor `t`, live before the SigOp, their words where they were
+    lB : Bool → ℕ
+    lB b = if b then l₀ else l₁
+    aB : Bool → List ℕ
+    aB b = if b then a₀ else a₁
+    side : ∀ b n → memN n (jlive (lB b) (aB b)) ≡ true → memN n (unionN (jlive l₀ a₀) (jlive l₁ a₁)) ≡ true
+    side true  n q = mem-unionˡ n (jlive l₀ a₀) (jlive l₁ a₁) q
+    side false n q = mem-unionʳ n (jlive l₀ a₀) (jlive l₁ a₁) q
+    t≢f : true ≡ false → ⊥
+    t≢f ()
+    nA : ∀ b n → memN n (jlive (lB b) (aB b)) ≡ true → n ≢ a
+    nA b n mn p = t≢f (trans (sym (subst (λ y → memN y (jlive (lB b) (aB b)) ≡ true) p mn)) (deadA b))
+    nT : ∀ b n → memN n (jlive (lB b) (aB b)) ≡ true → n ≢ t
+    nT b n mn p = t≢f (trans (sym (subst (λ y → memN y (jlive (lB b) (aB b)) ≡ true) p mn)) (deadT b))
+    lσ : ∀ b n → memN n (jlive (lB b) (aB b)) ≡ true → memN n Lσ ≡ true
+    lσ b n mn = live-def as W₁ a n (live-def (a′ ∷ []) W₂ t n (mem-unionʳ n (t′ ∷ []) (unionN (jlive l₀ a₀) (jlive l₁ a₁)) (side b n mn)) (nT b n mn)) (nA b n mn)
+    env₂ : ∀ n → n ≢ t → n ≢ a → e₂ n ≡ e n
+    env₂ n nt na = trans (set-other e₁ t tg n nt) (set-other e a v n na)
+    nms : ∀ b → NamesAt e₂ fsP (jlive (lB b) (aB b))
+    nms b n mn w en = trans (cong (λ f → rdC f (col n)) pq)
+                            (Run.names Rn n (lσ b n mn) w (trans (sym (env₂ n (nT b n mn) (nA b n mn))) en))
+
+    -- definedness past the flag
+    D₂ = unionN (t ∷ []) (unionN (a ∷ []) D)
+    dd₂ : codeD D₂ c₂ ≡ true
+    dd₂ = ∧-r (subN (a′ ∷ []) (unionN (a ∷ []) D)) (∧-r (subN as D) (Run.defd Rn))
+    jd₀ : jumpD D₂ l₀ a₀ ≡ true
+    jd₀ = ∧-l (jumpD D₂ l₀ a₀) (∧-r (memN t′ D₂) dd₂)
+    jd₁ : jumpD D₂ l₁ a₁ ≡ true
+    jd₁ = ∧-r (jumpD D₂ l₀ a₀) (∧-r (memN t′ D₂) dd₂)
+    one-ne : ∀ n y → n ≢ y → memN n (y ∷ []) ≡ true → ⊥
+    one-ne n y ne q = ne (≡ᵇ⇒≡′ (or-f (n ≡ᵇ y) q))
+
+    dfnR′ : ∀ n → n ≢ t → n ≢ a → (memN n (a ∷ []) ≡ true) ⊎ (memN n D ≡ true) → Σ _ λ w → e₂ n ≡ just w
+    dfnR′ n nt na (inj₁ q′) = ⊥-elim (one-ne n a na q′)
+    dfnR′ n nt na (inj₂ q′) = proj₁ (Run.dfn Rn n q′) , trans (env₂ n nt na) (proj₂ (Run.dfn Rn n q′))
+    dfnR : ∀ n → n ≢ t → n ≢ a → (memN n (t ∷ []) ≡ true) ⊎ (memN n (unionN (a ∷ []) D) ≡ true) → Σ _ λ w → e₂ n ≡ just w
+    dfnR n nt na (inj₁ q) = ⊥-elim (one-ne n t nt q)
+    dfnR n nt na (inj₂ q) = dfnR′ n nt na (mem-union n (a ∷ []) D q)
+    dfnD : ∀ n → memN n D₂ ≡ true → Dec (n ≡ t) → Dec (n ≡ a) → Σ _ λ w → e₂ n ≡ just w
+    dfnD n mn (yes p) _       = tg , subst (λ y → e₂ y ≡ just tg) (sym p) (set-same e₁ t tg)
+    dfnD n mn (no nt) (yes p) = v , trans (set-other e₁ t tg n nt) (subst (λ y → e₁ y ≡ just v) (sym p) (set-same e a v))
+    dfnD n mn (no nt) (no na) = dfnR n nt na (mem-union n (t ∷ []) (unionN (a ∷ []) D) mn)
+    dfn : Defined e₂ D₂
+    dfn n mn = dfnD n mn (n Data.Nat.≟ t) (n Data.Nat.≟ a)
+
+    nsD : ∀ n w → e₂ n ≡ just w → Dec (n ≡ t) → Dec (n ≡ a) → NS w
+    nsD n w en (yes p) _       = subst NS (just-injective (trans (sym (subst (λ y → e₂ y ≡ just tg) (sym p) (set-same e₁ t tg))) en))
+                                   (subst NS (sym tgq) ns-tag)
+    nsD n w en (no nt) (yes p) = subst NS (just-injective (trans (sym (trans (set-other e₁ t tg n nt) (subst (λ y → e₁ y ≡ just v) (sym p) (set-same e a v)))) en))
+                                   (subst NS (sym vq) ns-lit)
+    nsD n w en (no nt) (no na) = Run.ns Rn n w (trans (sym (env₂ n nt na)) en)
+    ns : ∀ n w → e₂ n ≡ just w → NS w
+    ns n w en = nsD n w en (n Data.Nat.≟ t) (n Data.Nat.≟ a)
+    hns : HeapNS (Mem.loc m₂)
+    hns = nz-hns v m₁ (op-hns s ws 1 m (Run.hns Rn))
