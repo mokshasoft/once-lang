@@ -20,7 +20,7 @@
 {-# OPTIONS --guardedness #-}
 
 open import Data.Nat using (ℕ; suc; _+_; _<ᵇ_; _≤_; _<_)
-open import Data.Bool using (Bool; true; false; if_then_else_)
+open import Data.Bool using (Bool; true; false; if_then_else_; _∧_)
 open import Data.List using (List; []; _∷_; _++_)
 open import Data.List.Relation.Unary.All using (All; []; _∷_)
 import Data.List.Relation.Unary.All
@@ -84,7 +84,7 @@ module Forms (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : Reg
   module _ {Q : AbstractInstr → Set}
            (q-ld    : ∀ src r → Q (instr-load src r))
            (q-sl    : ∀ r c → Q (instr-store r (p-slot (slot k B c))))
-           (q-alloc : ∀ j → Q (instr-alloc-heap j))
+           (q-alloc : ∀ r j → Q (instr-alloc-heap r j))
            (q-free  : ∀ j → Q (instr-free-heap j))
            (q-nz    : Q (instr-reg-op out-nz))
            (q-lit   : ∀ {b} (v : Lit b) → Q (ldConst v)) where
@@ -138,12 +138,17 @@ module Forms (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : Reg
         go true  = []
         go false = inner (inReg s)
 
+    -- (plan 0.159) the allocation, into its name's register or into `Output` and then its place
+    alloc-Q : ∀ d j b → All Q (if b then instr-alloc-heap (gp d) j ∷ [] else instr-alloc-heap Output j ∷ put d)
+    alloc-Q d j true  = q-alloc (gp d) j ∷ []
+    alloc-Q d j false = q-alloc Output j ∷ put-Q d
+
     -- ★ every instruction of the forms
     synQ : ∀ {i} → SynI i → All Q (insC i)
     synQ (s-mov d s)     = mov-Q d s
     synQ (s-ld d p j)    = base-r p (λ r → into d (s-word (p-at r j))) (λ r → into-Q d _)
     synQ (s-addr d p j)  = base-r p (λ r → into d (s-addr-at r j)) (λ r → into-Q d _)
-    synQ (s-alloc d j)   = q-alloc j ∷ put-Q d
+    synQ (s-alloc d j)   = alloc-Q d j (RegOps.alloc-any ro ∧ inReg d)
     synQ (s-free p j)    = get-Q Input1 p ∷ q-free j ∷ []
     synQ (s-lit d v)     = q-lit v ∷ put-Q d
     synQ (s-tag d t)     = into-Q d _
@@ -156,10 +161,10 @@ module Forms (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : Reg
 
   -- ★ their code keeps the other frames and the slot `B`, whatever the state (a constant's load assumed a load)
   syn-free : (∀ {b} (v : Lit b) → Free (ldConst v)) → ∀ {i} → SynI i → All Free (insC i)
-  syn-free ql = synQ (λ _ _ _ _ → tt) (λ _ _ _ _ → tt) (λ _ _ _ → tt) (λ _ _ _ → tt) (λ _ _ → tt) ql
+  syn-free ql = synQ (λ _ _ _ _ → tt) (λ _ _ _ _ → tt) (λ _ _ _ _ → tt) (λ _ _ _ → tt) (λ _ _ → tt) ql
 
   syn-freeB : (∀ {b} (v : Lit b) → FreeB B (ldConst v)) → ∀ {i} → SynI i → All (FreeB B) (insC i)
-  syn-freeB ql = synQ (λ _ _ _ _ → tt) (λ _ c _ _ → ne-B c) (λ _ _ _ → tt) (λ _ _ _ → tt) (λ _ _ → tt) ql
+  syn-freeB ql = synQ (λ _ _ _ _ → tt) (λ _ c _ _ → ne-B c) (λ _ _ _ _ → tt) (λ _ _ _ → tt) (λ _ _ → tt) ql
 
 ----------------------------------------------------------------------
 -- ★★ (D577) THE RELATION: the running function's `Run` and the frames below it
@@ -310,15 +315,15 @@ module Assemble (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ �
       go (CF.s-addr d p j) _ q Rn = fe refl (CJ.vm-runs P Rn) , se refl (CJ.vm-runs P Rn) , CJ.joint-vaddr P d p j c frm bl e m st fs (proj₂ (def-use P (vaddr d p j) Rn p (here p []))) Rn
       go (CF.s-alloc d j) _ q Rn  = fe refl (CJ.vm-runs P Rn) , se refl (CJ.vm-runs P Rn) , CJ.joint-valloc P d j c frm bl e m st fs Rn
       go (CF.s-free p j) _ q Rn   = fe refl (CJ.vm-runs P Rn) , se refl (CJ.vm-runs P Rn) , CJ.joint-vfree P p j c frm bl e m st fs (proj₂ (def-use P (vfree p j) Rn p (here p []))) Rn
-      go (CF.s-lit d v) _ q Rn    = fe refl (CJ.vm-runs P Rn) , se refl (CJ.vm-runs P Rn) , CJ.joint-vlit P v (proj₂ (proj₂ (proj₂ (lc v)))) d c frm bl e m st fs Rn
-      go (CF.s-tag d t′) _ q Rn   = fe refl (CJ.vm-runs P Rn) , se refl (CJ.vm-runs P Rn) , CJ.joint-vtag P d t′ c frm bl e m st fs Rn
+      go (CF.s-lit d v) _ q Rn    = fe refl (CJ.vm-runs P Rn) , se refl (CJ.vm-runs P Rn) , CJ.joint-vlit P v (proj₂ (proj₂ (proj₂ (lc v)))) d c frm bl e m st fs Rn q
+      go (CF.s-tag d t′) _ q Rn   = fe refl (CJ.vm-runs P Rn) , se refl (CJ.vm-runs P Rn) , CJ.joint-vtag P d t′ c frm bl e m st fs Rn q
       go (CF.s-code d ℓ) _ q Rn   = fe refl (CJ.vm-runs P Rn) , se refl (CJ.vm-runs P Rn) , CJ.joint-vcode P d ℓ c frm bl e m st fs Rn
       go (CF.s-nz d s) n q Rn     = ⊥-elim (n d s refl)
       G = go sy nnz sq (Live.run L)
       J = proj₂ (proj₂ G)
       t = CE.insC P i
       K : All Keeps t
-      K = CF.synQ P kp-load (λ r c′ → kp-store r _) (λ j → keeps-of (instr-alloc-heap j) (λ _ _ → refl) (λ _ _ → refl))
+      K = CF.synQ P kp-load (λ r c′ → kp-store r _) (λ r j → keeps-of (instr-alloc-heap r j) (λ _ _ → refl) (λ _ _ → refl))
                   (λ j → keeps-of (instr-free-heap j) (λ _ _ → refl) (λ _ _ → refl)) (keeps-of (instr-reg-op out-nz) (λ _ _ → refl) (λ _ _ → refl)) (lit-keeps lc) sy
       frames′ : Frames (FunP.B P) (keepsA P) (VState.stack (stepS VP (vstate frm bl (i ⨾ c) e m st))) (runS t fs)
       frames′ = subst (λ st₀ → Frames (FunP.B P) (keepsA P) st₀ (runS t fs)) (sym (proj₁ (proj₂ G)))
@@ -403,7 +408,7 @@ module Assemble (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ �
       SF = CF.syn-free P (lit-free lc) sy
       SB = CF.syn-freeB P (lit-freeB lc (FunP.B P)) sy
       SK : All Keeps (CE.insC P (vnz d s))
-      SK = CF.synQ P kp-load (λ r c′ → kp-store r _) (λ j → keeps-of (instr-alloc-heap j) (λ _ _ → refl) (λ _ _ → refl))
+      SK = CF.synQ P kp-load (λ r c′ → kp-store r _) (λ r j → keeps-of (instr-alloc-heap r j) (λ _ _ → refl) (λ _ _ → refl))
                    (λ j → keeps-of (instr-free-heap j) (λ _ _ → refl) (λ _ _ → refl)) (keeps-of (instr-reg-op out-nz) (λ _ _ → refl) (λ _ _ → refl)) (lit-keeps lc) sy
       g = CE.get P Output s ∷ []
       F₁ = frames-run g (Data.List.Relation.Unary.All.head SK ∷ []) (free-run g (Data.List.Relation.Unary.All.head SF ∷ []) fs)
@@ -546,7 +551,7 @@ module AssembleSt (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ
       BT = CT.vst-both P p j s (proj₁ xp) (proj₁ ys) fs (CJ.Run.ns {P} Rn p (proj₁ xp) (proj₂ xp))
                         (CJ.fits P fs (CJ.Run.slots {P} Rn) p) (CJ.fits P fs (CJ.Run.slots {P} Rn) s) rp rs
       K : All Keeps t
-      K = CF.base-r P kp-load (λ r c′ → kp-store r _) (λ j′ → keeps-of (instr-alloc-heap j′) (λ _ _ → refl) (λ _ _ → refl))
+      K = CF.base-r P kp-load (λ r c′ → kp-store r _) (λ r j′ → keeps-of (instr-alloc-heap r j′) (λ _ _ → refl) (λ _ _ → refl))
                    (λ j′ → keeps-of (instr-free-heap j′) (λ _ _ → refl) (λ _ _ → refl)) (keeps-of (instr-reg-op out-nz) (λ _ _ → refl) (λ _ _ → refl))
                    (lit-keeps lc) p _ (λ r → ks r (CE.inReg P s))
         where
@@ -705,9 +710,10 @@ module AssembleOp (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ
            → CVS.ArgOK (Live.P L) (Sig.sA s) (kind (SigOpInfo.baseA (Sig.info s))) as
            → CVS.AnsOK (Live.P L) (Sig.sB s) (kind (SigOpInfo.conB (Sig.info s))) (length as) rs
            → (∀ {ws} → gets e as ≡ just ws → CVS.AnsEx (Live.P L) s ws m)
+           → CFu.seqI (Live.P L) (vop s as rs) c ≡ true
            → Σ ℕ λ M → Σ (FlatSteps image M fs (runS (CE.insC (Live.P L) (vop s as rs)) fs)) λ ch
              → chain-ctrls ch ≡ 0 × Rel (stepS VP (vstate frm bl (vop s as rs ⨾ c) e m st)) (runS (CE.insC (Live.P L) (vop s as rs)) fs)
-  step-vop {s} {as} {rs} {c} {frm} {bl} {e} {m} {st} {fs} L bv vb aok nok ex =
+  step-vop {s} {as} {rs} {c} {frm} {bl} {e} {m} {st} {fs} L bv vb aok nok ex sqi =
     proj₁ J , proj₁ (proj₂ J) , proj₁ (proj₂ (proj₂ J))
     , lift L (proj₂ (proj₂ (proj₂ J))) frames′ (step-frame P refl (CJ.vm-runs P Rn)) (stays L tt)
     where
@@ -721,7 +727,7 @@ module AssembleOp (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ
       ln = COp.gets-len P e as (proj₂ G)
       la : length as ≤ FunP.B P
       la = Data.Nat.Properties.≤-trans (Data.Nat.Properties.m≤m+n (length as) (length rs)) vb
-      J = CV.joint-vop P s as rs c frm bl e m st fs bv (proj₂ G) Rn
+      J = CV.joint-vop P s as rs c frm bl e m st fs bv (proj₂ G) Rn sqi
             (subst (_≤ suc (FunP.B P)) ln (Data.Nat.Properties.m≤n⇒m≤1+n la)) aok
             (subst (λ a → CVS.AnsOK P (Sig.sB s) (kind (SigOpInfo.conB (Sig.info s))) a rs) ln nok) (ex (proj₂ G))
             (FunP.crossS P (proj₂ (Live.place L)))
@@ -767,9 +773,10 @@ module AssembleOp (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ
   step-vopR : ∀ {s as r c₀ ars c frm bl e m st fs} (L : Live (vstate frm bl (vop s as (r ∷ []) ⨾ c) e m st) fs)
             → CRS.E.regSig (Live.P L) s ≡ true → CE.opRegs (Live.P L) (CE.noMem (Live.P L)) (CE.spillRegs (Live.P L)) as ≡ just (c₀ , ars)
             → (∀ {ws} → gets e as ≡ just ws → RegAns.RegEx ldConst s ws m)
+            → CFu.seqI (Live.P L) (vop s as (r ∷ [])) c ≡ true
             → Σ ℕ λ M → Σ (FlatSteps image M fs (runS (CE.insC (Live.P L) (vop s as (r ∷ []))) fs)) λ ch
               → chain-ctrls ch ≡ 0 × Rel (stepS VP (vstate frm bl (vop s as (r ∷ []) ⨾ c) e m st)) (runS (CE.insC (Live.P L) (vop s as (r ∷ []))) fs)
-  step-vopR {s} {as} {r} {c₀} {ars} {c} {frm} {bl} {e} {m} {st} {fs} L rg oe ex =
+  step-vopR {s} {as} {r} {c₀} {ars} {c} {frm} {bl} {e} {m} {st} {fs} L rg oe ex sqi =
     proj₁ J , proj₁ (proj₂ J) , proj₁ (proj₂ (proj₂ J))
     , lift L (proj₂ (proj₂ (proj₂ J))) frames′ (step-frame P refl (CJ.vm-runs P Rn)) (stays L tt)
     where
@@ -778,7 +785,7 @@ module AssembleOp (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ
       i  = vop s as (r ∷ [])
       t  = CE.insC P i
       G  = gets-total e as (λ n mn → def-use P i Rn n mn)
-      J  = CR.joint-vopR P s as r c₀ ars c frm bl e m st fs rg oe (proj₂ G) (ex (proj₂ G)) Rn
+      J  = CR.joint-vopR P s as r c₀ ars c frm bl e m st fs rg oe (proj₂ G) (ex (proj₂ G)) Rn sqi
       K : All Keeps t
       K = CRS.vopR-all P kp-load kp-rsig s as r c₀ ars (kp-store Output _) rg oe
       Fr : All Free t
@@ -798,7 +805,7 @@ module AssembleOp (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ
 
   step-fused : ∀ (I : Inst ro) {h p j s as r c′ c₀ ars frm bl e m st fs} (L : Live (vstate frm bl (vld h p j ⨾ vop s as (r ∷ []) ⨾ c′) e m st) fs)
              → CE.fuse? (Live.P L) h p s as ≡ true
-             → CE.opRegs (Live.P L) (CE.atH (Live.P L) h (CE.gp (Live.P L) p , j)) (CE.spillRegs (Live.P L)) as ≡ just (c₀ , ars)
+             → CE.opRegs (Live.P L) (CE.atH (Live.P L) h (ro-at (CE.gp (Live.P L) p) j)) (CE.spillRegs (Live.P L)) as ≡ just (c₀ , ars)
              → memN h (proj₁ (Once.LinCore.VCode.Compile.Alloc.Walk.walk fmt (FunP.LI (Live.P L)) (FunP.Pm (Live.P L)) c′)) ≡ false
              → CFz.FzEx (Live.P L) e m h p j (vop s as (r ∷ []) ⨾ c′)
              → length as ≤ FunP.B (Live.P L)
@@ -837,7 +844,7 @@ module AssembleOp (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ
       X  = regX I L s as ws e₁ (CL.vldM P x j m) (∧-l _ fq) (proj₂ G) (proj₂ (proj₂ Zx) (proj₂ G)) (proj₁ VK) (proj₂ VK) la
       t  = c₀ ++ CRS.tailR P s ars r
       C  = CFz.fused-core P h p j s as r c′ c₀ ars frm bl e m st fs Rn fq oe dead (proj₂ ep) (proj₁ (proj₂ Zx)) (Inst.memop I) (proj₂ G) X
-      mf = CE.atH P h (CE.gp P p , j)
+      mf = CE.atH P h (ro-at (CE.gp P p) j)
       K : All Keeps t
       K = CRS.vopR-allM P kp-load kp-rsig mf s as r c₀ ars (kp-store Output _) oe
       Fr : All Free t

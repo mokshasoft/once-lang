@@ -40,7 +40,8 @@ open import Once.CCC.FrameSemantics using (FrameSemantics)
 open import Once.CCC.Machine.SMCore
 open import Once.CCC.Machine.Flat using (module FlatMachine)
 open import Once.LinCore.Core.FlatTypes using (Lit)
-open import Once.Type using (fits-in-reg?)
+open import Once.Type using (fits-in-reg?; fits-int)
+open import Once.Spec.Type using (Int)
 open import Once.SigOp.Info using (SigOpInfo; module SigOpInfo; effect; Pure; Emits; Halts; Answers)
 open import Once.Res using (stopped; returns)
 
@@ -61,7 +62,10 @@ open import Once.LinCore.VCode.Emit.Stop fmt {FS} using (NS; ns-lit)
 open FlatMachine {FS} using (FlatState; module FlatState; flat-step-straight; straight-at; present; opnds-gated; opnds-fit)
 open FlatState using (floc; falloc; fpc)
 open MemOps {FS} using (readLoc; writeLocToStack)
-open AbstractExec {FS} using (reg-in; reg-guard)
+open AbstractExec {FS} using (reg-in; reg-guard; lit-value)
+open import Once.IR.Semantics.Boundary using (atTarget)
+open import Once.CCC.FrameSemantics using (fs-numerics)
+import Data.Integer
 open import Once.CCC.Machine.Locations using (AtStack; AtDynamic)
 open import Once.Memory.HeapAddress using (offsetHL)
 
@@ -115,7 +119,7 @@ module RSigStep (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : 
   open FreeStep ldConst k ro B owner fb col us using (get-eq)
   open BufStep ldConst k ro B owner fb col us using (Rd; rd-same)
   open Once.LinCore.VCode.Compile.Emit.Emit fmt ldConst k ro using (module InFun)
-  open InFun owner B fb col us using (insC; opRegs; opAt; opMem; opLd; noMem; spillRegs; inReg; gp; sl; get; consR; vopReg; Mem′)
+  open InFun owner B fb col us using (insC; opRegs; opAt; opKn; okO; opLd; noMem; spillRegs; inReg; gp; sl; get; consR; vopReg; Mem′)
   open RegAns ldConst using (RegEx; module RegEx; rAns)
 
   -- the free registers `opRegs` hands along
@@ -139,11 +143,18 @@ module RSigStep (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : 
 
   -- an operand's word: its name's location, or (D635) the memory word `mf` gives it, the target reading it
   -- where the emission does
+  -- (prototype) or a literal `n`: its word as the target reads the immediate, and as a load of the
+  -- literal makes it (`LitW`)
+  LitW : ℕ → StoredValue FS → Set
+  LitW n w = (w ≡ SV-Lit fits-int (atTarget (fs-numerics FS) {0} Int n)) × (w ≡ SV-Lit fits-int (lit-value fits-int (Data.Integer.+ n)))
+
   OpRd : Mem′ → FlatState → ℕ → StoredValue FS → Set
-  OpRd nothing             fs a w = rdC fs (col a) ≡ just w
-  OpRd (just (Gp cb , kk)) fs a w = MemW fs cb kk w × (RegOps.mem-opnd ro ≡ true → FrameSemantics.fs-memop FS ≡ true)
-  OpRd (just (Input1 , kk)) fs a w = ⊥
-  OpRd (just (Output , kk)) fs a w = ⊥
+  OpRd nothing                    fs a w = rdC fs (col a) ≡ just w
+  OpRd (just (ro-at (Gp cb) kk))  fs a w = MemW fs cb kk w × (RegOps.mem-opnd ro ≡ true → FrameSemantics.fs-memop FS ≡ true)
+  OpRd (just (ro-at Input1 kk))   fs a w = ⊥
+  OpRd (just (ro-at Output kk))   fs a w = ⊥
+  OpRd (just (ro-lit n))          fs a w = LitW n w × (RegOps.imm-opnd ro ≡ true → FrameSemantics.fs-memop FS ≡ true)
+  OpRd (just (ro-reg r))          fs a w = ⊥
 
   RdM : (ℕ → Mem′) → FlatState → List ℕ → List (StoredValue FS) → Set
   RdM mf fs []       []       = ⊤
@@ -212,6 +223,17 @@ module RSigStep (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : 
         rg = LocState.regs (floc fs)
         sF = floc (fsW fs (Loaded.i₁ L) (Loaded.bi L) (Loaded.o₁ L) (Loaded.bo L) (Loaded.pc L))
 
+    -- (prototype) a literal operand, the target reading the immediate
+    cons-lit : ∀ {fr} (F : FreeL fr) fs n w ws → w ≡ SV-Lit fits-int (atTarget (fs-numerics FS) {0} Int n) → FrameSemantics.fs-memop FS ≡ true
+             → ∀ M → LdOK F fs ws M → LdOK F fs (w ∷ ws) (consR (ro-lit n) [] M)
+    cons-lit F fs n w ws ew mo nothing          L = tt
+    cons-lit F fs n w ws ew mo (just (c , ars)) L = record
+      { i₁ = Loaded.i₁ L ; o₁ = Loaded.o₁ L ; bi = Loaded.bi L ; bo = Loaded.bo L ; pc = Loaded.pc L ; run-eq = Loaded.run-eq L
+      ; keepI = Loaded.keepI L ; keepO = Loaded.keepO L ; keepBi = Loaded.keepBi L ; keepBo = Loaded.keepBo L
+      ; words = cong₂ consW (cong just (sym ew)) (Loaded.words L)
+      ; gated = Loaded.gated L
+      ; fit = subst (λ b → opnds-fit b (ro-lit n ∷ ars) ≡ true) (sym mo) refl }
+
     -- a word loaded into `Input1` (`Output` already taken, or `Input1` the last)
     cons-i : ∀ fs fsY src w ws → (∀ c′ → runS (instr-load src Input1 ∷ c′) fs ≡ runS c′ fsY)
            → fsY ≡ record fs { floc = record (floc fs) { regs = writeReg (LocState.regs (floc fs)) Input1 w } ; fpc = suc (fpc fs) }
@@ -255,18 +277,33 @@ module RSigStep (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : 
                  (trans (cong (λ v → ExecFinal.exec-load-at-resolved {FS} kk r (ExecFinal.frame-gate {FS} al kk (sv-as-loc v)) s₀) rr)
                         (cong (λ mv → ExecFinal.exec-load-with-value {FS} r mv s₀) hm))
 
+  -- (prototype) a literal loaded into `r`
+  ldc-eq : ∀ r n w fs T → reg-in r ≡ true → LocState.halted (floc fs) ≡ false → w ≡ SV-Lit fits-int (lit-value fits-int (Data.Integer.+ n))
+         → runS (instr-load (s-const fits-int (Data.Integer.+ n)) r ∷ T) fs
+           ≡ runS T (record fs { floc = record (floc fs) { regs = writeReg (LocState.regs (floc fs)) r w } ; fpc = suc (fpc fs) })
+  ldc-eq r n w fs T ri h ew =
+    subst (λ b′ → (if b′ then fs else runS T (flat-step-straight (instr-load (s-const fits-int (Data.Integer.+ n)) r) fs))
+                  ≡ runS T (record fs { floc = record (floc fs) { regs = writeReg (LocState.regs (floc fs)) r w } ; fpc = suc (fpc fs) })) (sym h)
+      (subst (λ Y → runS T (record fs { floc = reg-guard Y (floc fs) (record (floc fs) { regs = writeReg (LocState.regs (floc fs)) r (SV-Lit fits-int (lit-value fits-int (Data.Integer.+ n))) }) ; fpc = suc (fpc fs) })
+                    ≡ runS T (record fs { floc = record (floc fs) { regs = writeReg (LocState.regs (floc fs)) r w } ; fpc = suc (fpc fs) })) (sym ri)
+         (cong (λ v → runS T (record fs { floc = record (floc fs) { regs = writeReg (LocState.regs (floc fs)) r v } ; fpc = suc (fpc fs) })) (sym ew)))
+
   private
     opRd-I : ∀ M fs a w x → OpRd M fs a w → OpRd M (record fs { floc = record (floc fs) { regs = writeReg (LocState.regs (floc fs)) Input1 x } ; fpc = suc (fpc fs) }) a w
-    opRd-I nothing              fs a w x q = q
-    opRd-I (just (Gp cb , kk))  fs a w x q = q
-    opRd-I (just (Input1 , kk)) fs a w x ()
-    opRd-I (just (Output , kk)) fs a w x ()
+    opRd-I nothing                   fs a w x q = q
+    opRd-I (just (ro-at (Gp cb) kk)) fs a w x q = q
+    opRd-I (just (ro-at Input1 kk))  fs a w x ()
+    opRd-I (just (ro-at Output kk))  fs a w x ()
+    opRd-I (just (ro-lit n))         fs a w x q = q
+    opRd-I (just (ro-reg r))         fs a w x ()
 
     opRd-O : ∀ M fs a w x → OpRd M fs a w → OpRd M (record fs { floc = record (floc fs) { regs = writeReg (LocState.regs (floc fs)) Output x } ; fpc = suc (fpc fs) }) a w
-    opRd-O nothing              fs a w x q = q
-    opRd-O (just (Gp cb , kk))  fs a w x q = q
-    opRd-O (just (Input1 , kk)) fs a w x ()
-    opRd-O (just (Output , kk)) fs a w x ()
+    opRd-O nothing                   fs a w x q = q
+    opRd-O (just (ro-at (Gp cb) kk)) fs a w x q = q
+    opRd-O (just (ro-at Input1 kk))  fs a w x ()
+    opRd-O (just (ro-at Output kk))  fs a w x ()
+    opRd-O (just (ro-lit n))         fs a w x q = q
+    opRd-O (just (ro-reg r))         fs a w x ()
 
     rdm-I : ∀ mf fs as ws x → RdM mf fs as ws → RdM mf (record fs { floc = record (floc fs) { regs = writeReg (LocState.regs (floc fs)) Input1 x } ; fpc = suc (fpc fs) }) as ws
     rdm-I mf fs []       []       x r        = tt
@@ -316,13 +353,19 @@ module RSigStep (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : 
              → LdOK F fs (w ∷ ws) (if b then consR (ro-reg (gp a)) [] (opRegs mf fr as) else opLd mf src fr as)
           go true  e = cons-reg F fs a w ws (ow e) (opRegs mf fr as) (ld-go F mf as ws fs h Fi rd)
           go false e = spill src (ld e) F
-      at (just (Gp cb , kk)) (mw , mo) = mop (RegOps.mem-opnd ro) refl
+      at (just (ro-at (Gp cb) kk)) (mw , mo) = mop (RegOps.mem-opnd ro) refl
         where
-          mop : ∀ b → RegOps.mem-opnd ro ≡ b → LdOK F fs (w ∷ ws) (opMem mf b (Gp cb) kk fr as)
+          mop : ∀ b → RegOps.mem-opnd ro ≡ b → LdOK F fs (w ∷ ws) (opKn mf b (ro-at (Gp cb) kk) fr as)
           mop true  e = cons-at F fs cb kk w ws mw (mo e) (opRegs mf fr as) (ld-go F mf as ws fs h Fi rd)
           mop false e = spill (s-word (p-at (Gp cb) kk)) (λ r ri c′ → ldp-eq r cb kk w fs c′ ri h mw) F
-      at (just (Input1 , kk)) ()
-      at (just (Output , kk)) ()
+      at (just (ro-at Input1 kk)) ()
+      at (just (ro-at Output kk)) ()
+      at (just (ro-lit n)) (lw , io) = lop (RegOps.imm-opnd ro) refl
+        where
+          lop : ∀ b → RegOps.imm-opnd ro ≡ b → LdOK F fs (w ∷ ws) (opKn mf b (ro-lit n) fr as)
+          lop true  e = cons-lit F fs n w ws (proj₁ lw) (io e) (opRegs mf fr as) (ld-go F mf as ws fs h Fi rd)
+          lop false e = spill (s-const fits-int (Data.Integer.+ n)) (λ r ri c′ → ldc-eq r n w fs c′ ri h (proj₂ lw)) F
+      at (just (ro-reg r)) ()
 
   ----------------------------------------------------------------------
   -- ★★ the `r-sigop`: its gate passes, its answer in the result's location
@@ -472,12 +515,12 @@ module RSigStep (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : 
       go : ∀ b → AllM Q (if b then consR (ro-reg (gp a)) [] (opRegs mf fr as) else opLd mf (s-word (p-slot (sl a))) fr as)
       go true  = cons-all (ro-reg (gp a)) [] (opRegs mf fr as) [] (ld-allM ql mf fr as)
       go false = ldA _ fr
-      mo : ∀ b r kk → AllM Q (opMem mf b r kk fr as)
-      mo true  r kk = cons-all (ro-at r kk) [] (opRegs mf fr as) [] (ld-allM ql mf fr as)
-      mo false r kk = ldA _ fr
+      mo : ∀ b o → AllM Q (opKn mf b o fr as)
+      mo true  o = cons-all o [] (opRegs mf fr as) [] (ld-allM ql mf fr as)
+      mo false o = ldA _ fr
       at : ∀ M → AllM Q (opAt mf M a fr as)
-      at nothing         = go (inReg a)
-      at (just (r , kk)) = mo (RegOps.mem-opnd ro) r kk
+      at nothing  = go (inReg a)
+      at (just o) = mo (okO o) o
 
   ld-all : ∀ {Q : AbstractInstr → Set} → (∀ src r → Q (instr-load src r)) → ∀ fr as → AllM Q (opRegs noMem fr as)
   ld-all ql fr as = ld-allM ql noMem fr as
@@ -510,7 +553,7 @@ module RSigStep (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : 
 
 open import Once.LinCore.VCode.Syntax fmt using (module Machine; VFun; _⨾_)
 open import Once.LinCore.VCode.Emit.Straight {FS} using (Straight; st-load; st-store)
-open import Once.LinCore.VCode.Emit.Joint fmt {FS} using (module Joint; Keeps; keeps-of; kp-load; kp-store)
+open import Once.LinCore.VCode.Emit.Joint fmt {FS} using (module Joint; module Fusion; Keeps; keeps-of; kp-load; kp-store)
 open import Once.CCC.Codegen.FlatStepLemmas using (module FlatStepsAPI)
 open import Once.Adequacy.FlatEvents using (module FlatEventTrace)
 open FlatStepsAPI {FS} using (FlatSteps)
@@ -531,6 +574,7 @@ module JointRSig (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ 
   open Machine {FS} {ℕ} Data.Nat._≟_ ldConst fr using (VState; vstate; stepS)
   open Joint ldConst fr VP k ro B owner fb col us LI Pm ps nb image FR gpfit slfit
     using (Run; module Run; fits; straight; InsFacts; step-eq; vm-runs; Ends; set-other; set-same)
+  open Fusion ldConst k ro owner B fb col us using (seqI)
   open RSigStep ldConst k ro B owner fb col us using (vopR-step; vopR-all; st-reg; module E)
   open RegAns ldConst using (RegEx; rAns; rv-ns)
   open Once.LinCore.VCode.Compile.Emit.Emit fmt ldConst k ro using (module InFun)
@@ -541,10 +585,11 @@ module JointRSig (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ 
 
   joint-vopR : ∀ s as r c₀ ars c frm bl e m st fs {ws} → E.regSig s ≡ true → opRegs noMem spillRegs as ≡ just (c₀ , ars)
              → gets e as ≡ just ws → RegEx s ws m → Run (vstate frm bl (vop s as (r ∷ []) ⨾ c) e m st) fs
+             → seqI (vop s as (r ∷ [])) c ≡ true
              → Σ ℕ λ M → Σ (FlatSteps image M fs (runS (insC (vop s as (r ∷ []))) fs)) λ ch
                → chain-ctrls ch ≡ 0 × Ends (stepS VP (vstate frm bl (vop s as (r ∷ []) ⨾ c) e m st)) (runS (insC (vop s as (r ∷ []))) fs)
-  joint-vopR s as r c₀ ars c frm bl e m st fs {ws} rg oe g X Rn =
-    straight (vop s as (r ∷ [])) r c frm bl e m st fs Rn refl facts (step-eq refl (vm-runs Rn))
+  joint-vopR s as r c₀ ars c frm bl e m st fs {ws} rg oe g X Rn sq =
+    straight (vop s as (r ∷ [])) r c frm bl e m st fs Rn sq facts (step-eq refl (vm-runs Rn))
     where
       i = vop s as (r ∷ [])
       v = rAns s ws

@@ -51,7 +51,7 @@ open import Once.LinCore.VCode.Emit.Op fmt {FS} using (module OpStep; module Kin
 open import Once.LinCore.VCode.Emit.Buffer fmt {FS} using (module BufStep)
 open import Once.LinCore.VCode.Emit.Names fmt using (module Def; module OnWalk; mem-unionˡ; mem-minus)
 open import Once.LinCore.VCode.Compile.Alloc fmt using (memN; minusN; module Walk)
-open import Once.LinCore.VCode.Emit.Joint fmt {FS} using (module Joint)
+open import Once.LinCore.VCode.Emit.Joint fmt {FS} using (module Joint; module Fusion)
 open import Once.LinCore.VCode.Emit.Straight {FS} using (Straight; st-load; st-store; st-sigop)
 open import Once.LinCore.VCode.Emit.Joint fmt {FS} using (Keeps; keeps-of; kp-load; kp-store)
 open import Once.CCC.Codegen.FlatStepLemmas using (module FlatStepsAPI)
@@ -317,6 +317,7 @@ module JointVop (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ �
   open Machine {FS} {ℕ} Data.Nat._≟_ ldConst fr using (VState; vstate; stepS)
   open Joint ldConst fr VP k ro B owner fb col us LI Pm ps nb image FR gpfit slfit
     using (Run; module Run; fits; steps-core; DefsFacts; straight-flat; step-eq; vm-runs; Ends)
+  open Fusion ldConst k ro owner B fb col us using (seqI)
   open VopStep ldConst k ro B owner fb col us using (ArgOK; AnsOK; AnsEx; vop-step; vop-env; vop-dn; vop-hns)
   module VV = Step {FS} {ℕ} Data.Nat._≟_ ldConst
   open OpStep ldConst k ro B owner fb col us using (Frame; LSQ; toBuf-all; argC-all; ansC-all; outC-all; KeptC)
@@ -345,7 +346,7 @@ module JointVop (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ �
   LK = record { q-ld = kp-load ; q-st = kp-store ; q-sig = λ si → keeps-of (instr-sigop si) (λ _ _ → refl) (λ _ _ → refl) }
 
   joint-vop : ∀ s as rs c frm bl e m st fs {ws} → insC (vop s as rs) ≡ E.InFun.vopBuf owner B fb col us s as rs
-            → gets e as ≡ just ws → Run (vstate frm bl (vop s as rs ⨾ c) e m st) fs
+            → gets e as ≡ just ws → Run (vstate frm bl (vop s as rs ⨾ c) e m st) fs → seqI (vop s as rs) c ≡ true
             → length ws ≤ suc B
             → ArgOK (Sig.sA s) (VV.kind (SigOpInfo.baseA (Sig.info s))) as
             → AnsOK (Sig.sB s) (VV.kind (SigOpInfo.conB (Sig.info s))) (length ws) rs
@@ -354,8 +355,8 @@ module JointVop (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ �
             → (∀ n → memN n (minusN (proj₁ (walk c)) rs) ≡ true → KC n)
             → Σ ℕ λ M → Σ (FlatSteps image M fs (runS (insC (vop s as rs)) fs)) λ ch
               → chain-ctrls ch ≡ 0 × Ends (stepS VP (vstate frm bl (vop s as rs ⨾ c) e m st)) (runS (insC (vop s as rs)) fs)
-  joint-vop s as rs c frm bl e m st fs {ws} rg g Rn le aok nok ex xk =
-    steps-core (vop s as rs) rs {λ _ → ⊤} {KC} c frm bl e m st fs (runS (insC (vop s as rs)) fs) Rn refl
+  joint-vop s as rs c frm bl e m st fs {ws} rg g Rn sq le aok nok ex xk =
+    steps-core (vop s as rs) rs {λ _ → ⊤} {KC} c frm bl e m st fs (runS (insC (vop s as rs)) fs) Rn sq
       (λ a → straight-flat (insC (vop s as rs)) fs (λ _ → a) (vop-all LS s as rs rg) (vop-all LK s as rs rg))
       facts ((λ n o nd _ d md → proj₁ D n o nd d md) , proj₁ (proj₂ D) , proj₂ (proj₂ D)) xc (step-eq refl (vm-runs Rn))
     where

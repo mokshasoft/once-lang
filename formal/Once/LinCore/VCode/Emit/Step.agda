@@ -235,8 +235,8 @@ module Steps {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInst
       go true  rg = vopKR P s as rs _ rg refl
 
   vopGo : ∀ {s as rs c frm bl e m st fs} (L : Live (vstate frm bl (vop s as rs ⨾ c) e m st) fs) → VopK (Live.P L) s as rs
-        → HypI (Live.P L) (vop s as rs) c e m fs → Out (vstate frm bl (vop s as rs ⨾ c) e m st) fs
-  vopGo {s} {as} {rs} L (kb bv) (ex , _) =
+        → HypI (Live.P L) (vop s as rs) c e m fs → CFu.seqI (Live.P L) (vop s as rs) c ≡ true → Out (vstate frm bl (vop s as rs ⨾ c) e m st) fs
+  vopGo {s} {as} {rs} L (kb bv) (ex , _) sqi =
     let P   = Live.P L
         ok  = Once.LinCore.VCode.Check.Soundness.allI-at fmt (Once.LinCore.VCode.Emit.Vop.VopShape.vopI fmt {FS} ldConst) (FunP.fn P) (proj₂ (Live.place L)) (FunP.vopT P)
         kA  = kind (SigOpInfo.baseA (Sig.info s))
@@ -245,12 +245,12 @@ module Steps {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInst
                 (Once.LinCore.VCode.Check.Soundness.∧-l fmt {Once.LinCore.VCode.Emit.Vop.VopShape.argOKb fmt {FS} ldConst (Sig.sA s) kA as} ok)
         nok = CVS.ansOK-of P (Sig.sB s) kB as rs
                 (Once.LinCore.VCode.Check.Soundness.∧-r fmt {Once.LinCore.VCode.Emit.Vop.VopShape.argOKb fmt {FS} ldConst (Sig.sA s) kA as} ok) (insB L)
-        r   = step-vop L bv (insB L) aok nok ex
+        r   = step-vop L bv (insB L) aok nok ex sqi
     in wrap0 L refl (proj₁ (proj₂ r)) (proj₂ (proj₂ (proj₂ r)))
-  vopGo {s} {as} {_} {c} {frm} {bl} {e} {m} L (kr rg oe) (_ , rx) =
+  vopGo {s} {as} {_} {c} {frm} {bl} {e} {m} L (kr rg oe) (_ , rx) sqi =
     let la = Data.Nat.Properties.≤-trans (Data.Nat.Properties.m≤m+n (length as) 1) (insB L)
         -- (D655) the residue `RegEx`, of the VCode run
-        r  = step-vopR L rg oe (λ {ws} g → regX I L s as ws e m rg g (rx rg g) (CJ.vm-runs (Live.P L) (Live.run L)) refl la)
+        r  = step-vopR L rg oe (λ {ws} g → regX I L s as ws e m rg g (rx rg g) (CJ.vm-runs (Live.P L) (Live.run L)) refl la) sqi
     in wrap0 L refl (proj₁ (proj₂ r)) (proj₂ (proj₂ (proj₂ r)))
 
   module _ (lc : LitC) where
@@ -272,7 +272,7 @@ module Steps {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInst
     stepIns (vcode d ℓ)   L _ q = syn L (CF.s-code {Live.P L} d ℓ) (λ _ _ ()) q refl
     stepIns (vnz d s)     L _ q = let r = step-vnz lc L in wrap0 L refl (proj₁ (proj₂ r)) (proj₂ (proj₂ (proj₂ r)))
     stepIns (vst p j s)   L _ q = let r = step-vst lc L in wrap0 L refl (proj₁ (proj₂ r)) (proj₂ (proj₂ (proj₂ r)))
-    stepIns (vop s as rs) L h q = vopGo L (vopK (Live.P L) s as rs) h
+    stepIns (vop s as rs) L h q = vopGo L (vopK (Live.P L) s as rs) h q
     stepIns (vfreec f l j) L _ q = let r = step-vfreec L in wrap0 L refl (proj₁ (proj₂ r)) (proj₂ (proj₂ (proj₂ r)))
     stepIns (vcall fn as rs) L ce q = wrap1 L refl (step-vcall L (callB L as rs refl) (FunP.crossC (Live.P L) (proj₂ (Live.place L))) ce)
     stepIns (vcallc x w as rs) L (hl , ℓ , ex , w1 , cw , ib , ce) q =

@@ -252,7 +252,7 @@ module JointFuse (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ 
       MW : MemW fs cp j w
       MW = hl , trans (proj₂ ov) (proj₁ (proj₂ hp)) , ∧-t (proj₁ (fits fs (Run.slots Rn) p) inR) (proj₁ ov)
               , trans (sym (MemRel.pub (Run.rel Rn) (AtDynamic (offsetHL hl j)) tt)) (proj₂ (proj₂ hp))
-      o₁ = (gp p , j)
+      o₁ = ro-at (gp p) j
       one : ∀ a wa → e₁ a ≡ just wa → memN a as ≡ true → OpRd (atH h o₁ a) fs a wa
       one a wa ea ma = byD (a Data.Nat.≟ h)
         where

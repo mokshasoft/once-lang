@@ -30,7 +30,7 @@ open import Once.CCC.FrameSemantics using (FrameSemantics)
 open import Once.CCC.Machine.SMCore using (AbstractInstr; RegOps; LocState; module LocState; load-at)
 open import Once.CCC.Machine.Flat using (module FlatMachine)
 open import Once.CCC.Label using (e-fn)
-open import Once.LinCore.VCode.Syntax fmt using (VCode; VBlock; module VBlock; VFun; module VFun; module Machine; module Step; _⨾_; jmp; brt; ret; leave; vmov; vld; vst; vaddr; valloc; vfree; vfreec; vlit; vtag; vcode; vop; vnz; vcall; vcallc)
+open import Once.LinCore.VCode.Syntax fmt using (VCode; VBlock; module VBlock; VFun; module VFun; module Machine; module Step; _⨾_; jmp; brt; ret; leave; vmov; vld; vst; vaddr; valloc; vfree; vfreec; vlit; vtag; vcode; vop; vnz; vz; vcall; vcallc)
 
 -- a code's suffixes: itself, and its tail's
 data Suffix {N : Set} : VCode N → VCode N → Set where
@@ -139,6 +139,7 @@ module Placed {FS : FrameSemantics} {N : Set} (_≟_ : DecidableEquality N)
   step (vstate f bl (vcode d ℓ ⨾ c) e m st)      P = ifP Placed {LocState.halted (Mem.loc m)} P (next P)
   step (vstate f bl (vop s as rs ⨾ c) e m st)    P = ifP Placed {LocState.halted (Mem.loc m)} P (next P)
   step (vstate f bl (vnz d s ⨾ c) e m st)        P = ifP Placed {LocState.halted (Mem.loc m)} P (next P)
+  step (vstate f bl (vz d s ⨾ c)  e m st)         P = ifP Placed {LocState.halted (Mem.loc m)} P (next P)
   step (vstate f bl (jmp l as) e m st)           P = ifP Placed {LocState.halted (Mem.loc m)} P (jumpP l as P)
   step (vstate f bl (brt t l₀ a₀ l₁ a₁) e m st)  P =
     ifP Placed {LocState.halted (Mem.loc m)} P (maybeP Placed (e t)
@@ -191,6 +192,7 @@ module Placed {FS : FrameSemantics} {N : Set} (_≟_ : DecidableEquality N)
   stay F (vstate f bl (vcode d ℓ ⨾ c) e m st)      (q , p) _ = ifP (At F) {LocState.halted (Mem.loc m)} (q , p) (q , pos-tail {F = F} p)
   stay F (vstate f bl (vop s as rs ⨾ c) e m st)    (q , p) _ = ifP (At F) {LocState.halted (Mem.loc m)} (q , p) (q , pos-tail {F = F} p)
   stay F (vstate f bl (vnz d s ⨾ c) e m st)        (q , p) _ = ifP (At F) {LocState.halted (Mem.loc m)} (q , p) (q , pos-tail {F = F} p)
+  stay F (vstate f bl (vz d s ⨾ c)  e m st)        (q , p) _ = ifP (At F) {LocState.halted (Mem.loc m)} (q , p) (q , pos-tail {F = F} p)
   stay F (vstate f bl (jmp l as) e m st)           a _ = ifP (At F) {LocState.halted (Mem.loc m)} a (jumpA {F} l as a)
   stay F (vstate f bl (brt t l₀ a₀ l₁ a₁) e m st)  a _ =
     ifP (At F) {LocState.halted (Mem.loc m)} a (maybeP (At F) (e t)
@@ -227,6 +229,7 @@ module Placed {FS : FrameSemantics} {N : Set} (_≟_ : DecidableEquality N)
   stayS F (vstate f bl (vcode d ℓ ⨾ c) e m st)      (q , p) _ = ifP (AtS F st) {LocState.halted (Mem.loc m)} ((q , p) , refl) ((q , pos-tail {F = F} p) , refl)
   stayS F (vstate f bl (vop s as rs ⨾ c) e m st)    (q , p) _ = ifP (AtS F st) {LocState.halted (Mem.loc m)} ((q , p) , refl) ((q , pos-tail {F = F} p) , refl)
   stayS F (vstate f bl (vnz d s ⨾ c) e m st)        (q , p) _ = ifP (AtS F st) {LocState.halted (Mem.loc m)} ((q , p) , refl) ((q , pos-tail {F = F} p) , refl)
+  stayS F (vstate f bl (vz d s ⨾ c)  e m st)        (q , p) _ = ifP (AtS F st) {LocState.halted (Mem.loc m)} ((q , p) , refl) ((q , pos-tail {F = F} p) , refl)
   stayS F (vstate f bl (jmp l as) e m st)           a _ = ifP (AtS F st) {LocState.halted (Mem.loc m)} (a , refl) (jumpAS {F} l as a)
   stayS F (vstate f bl (brt t l₀ a₀ l₁ a₁) e m st)  a _ =
     ifP (AtS F st) {LocState.halted (Mem.loc m)} (a , refl) (maybeP (AtS F st) (e t)

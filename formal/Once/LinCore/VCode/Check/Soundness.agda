@@ -40,7 +40,7 @@ open import Once.CCC.Machine.SMCore using (RegOps)
 open import Once.CCC.FrameSemantics using (FrameSemantics)
 open import Relation.Binary.PropositionalEquality.Core using (_≡_; _≢_; refl; sym; cong; subst)
 open import Once.LinCore.VCode.Syntax fmt using (VFun; module VFun; VBlock; module VBlock; VCode; VIns; _⨾_; jmp; brt; ret; leave;
-  vmov; vld; vst; vaddr; valloc; vfree; vfreec; vlit; vtag; vcode; vop; vnz; vcall; vcallc)
+  vmov; vld; vst; vaddr; valloc; vfree; vfreec; vlit; vtag; vcode; vop; vnz; vz; vcall; vcallc)
 open import Once.LinCore.VCode.Compile.Alloc fmt using (memN; unionN; minusN; pairs; module Walk; lookupL; paramsOf; livesF; blkG; blockAt; graphOf; module Graph)
 open import Once.LinCore.VCode.Compile.Check fmt using (apart; checkF; definedF; fixB; subN; module Defd)
 open import Once.LinCore.VCode.Emit.Names fmt using (mem-unionʳ; mem-unionˡ)
@@ -218,6 +218,7 @@ module Sound (k cs : ℕ) (f : VFun ℕ) (col : ℕ → ℕ) (m : ℕ) (ok : che
     cross-tail n (vcode d ℓ) c q            = mem-unionʳ n [] (cross c) q
     cross-tail n (vop s′ as rs) c q         = mem-unionʳ n [] (cross c) q
     cross-tail n (vnz d s) c q              = mem-unionʳ n [] (cross c) q
+    cross-tail n (vz d s) c q               = mem-unionʳ n [] (cross c) q
 
     cross-suffix : ∀ {c c₀} n → Suffix c c₀ → memN n (cross c) ≡ true → memN n (cross c₀) ≡ true
     cross-suffix n here             q = q
@@ -257,6 +258,7 @@ module Sound (k cs : ℕ) (f : VFun ℕ) (col : ℕ → ℕ) (m : ℕ) (ok : che
     xcross-tail n (vtag d t) c q            = mem-unionʳ n [] (xcross c) q
     xcross-tail n (vcode d ℓ) c q           = mem-unionʳ n [] (xcross c) q
     xcross-tail n (vnz d s) c q             = mem-unionʳ n [] (xcross c) q
+    xcross-tail n (vz d s) c q              = mem-unionʳ n [] (xcross c) q
 
     xcross-suffix : ∀ {c c₀} n → Suffix c c₀ → memN n (xcross c) ≡ true → memN n (xcross c₀) ≡ true
     xcross-suffix n here             q = q
