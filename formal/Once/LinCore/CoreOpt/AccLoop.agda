@@ -2,7 +2,8 @@
 -- Copyright (C) 2025-2026 Jonas Claesson
 
 ------------------------------------------------------------------------
--- Once.LinCore.CoreOpt.AccLoop — plan 0.159 roadmap step 9, M-Acc (exp-cata L1), PROTOTYPE (unproved):
+-- Once.LinCore.CoreOpt.AccLoop — plan 0.159 roadmap step 9, M-Acc (exp-cata L1; the law is
+-- `CoreOpt.AccLoopLaws`):
 -- ★ A FOLD INTO AN EXPONENTIAL, APPLIED AT ONCE, IS A LOOP. A list's (or counter's) fold whose carrier is
 -- a function, `foldr (λ x k acc. k (h x acc)) (λ acc. n acc) xs`, applied to an accumulator, is the left
 -- fold `foldl h` followed by `n` (fold universality, the Cayley form of a left fold):
@@ -18,7 +19,7 @@
 -- just now), so the rule is the β rule of `KnownClosure` with one more kind of leaf (`accLeaf`).
 --
 -- Conditions: the functor is a `LoopL` one; the algebra a case of two arms, each a closure built from the
--- arm's input (`fd? at-acc`) through structural maps alone (`fdSmc`: no event before the call); the cons arm's body ends in its one call of `k` (`tailO` for an owned body,
+-- arm's input (`fd? at-acc`) through structural maps alone (`pureFd`: no event before the call); the cons arm's body ends in its one call of `k` (`tailO` for an owned body,
 -- `tailE` for a lent one), `k` moved there by structural maps only, and read nowhere else (`sub` with
 -- `kno`); the round a finite block.
 --
@@ -34,28 +35,15 @@ open import Once.Spec.Numerics using (TargetNum)
 module Once.LinCore.CoreOpt.AccLoop (fmt : TargetNum) where
 
 open import Data.Maybe using (Maybe; just; nothing)
-open import Data.Bool.Base using (Bool; true; false; _∧_)
 open import Data.Product.Base using (Σ; _,_)
 open import Once.SourcePath using (SrcPath)
 open import Once.LinCore.Core.Syntax fmt
-open import Once.LinCore.CoreOpt.Rewrite fmt using (KEnv; kid; k⊗; kno; sub; reroundL; reroundN)
+open import Once.LinCore.CoreOpt.Rewrite fmt using (m1; m2; KEnv; kid; k⊗; kno; sub; reroundL; reroundN)
+open import Once.LinCore.CoreOpt.Structural fmt using (Smc; smc?)
 open import Once.LinCore.CoreOpt.KnownClosure fmt
   using (Kc; kc-c; kc-l; kc-loop; kcAt; At; at-acc; Leaf; Pos; here; pl; pr; put; Pl; pl-id; pl-∘; pl-⊗l; pl-⊗r;
          pl-a₁; pl-a₂; pl-a₃; pl-a⁻₁; pl-a⁻₂; pl-a⁻₃; pl-sl; pl-sr; pl-ρ; pl-ρ⁻; pl-λ; pl-λ⁻; pl-b; plTm; pl?;
-         Fd; fd-k; fd-f; fd-g; fd-l; fd-r; fd-b; fdX; fdRest; fdBody; enTm; fd?; Lv; Ev; evW)
-
-m1 : ∀ {A B : Set} → (A → B) → Maybe A → Maybe B
-m1 f (just a) = just (f a)
-m1 f nothing  = nothing
-
-m2 : ∀ {A B C : Set} → (A → B → C) → Maybe A → Maybe B → Maybe C
-m2 f (just a) (just b) = just (f a b)
-m2 f (just a) nothing  = nothing
-m2 f nothing  _        = nothing
-
-orM : ∀ {A : Set} → Maybe A → Maybe A → Maybe A
-orM (just a) m = just a
-orM nothing  m = m
+         Fd; fd-k; fd-f; fd-g; fd-l; fd-r; fd-b; fdX; fdRest; fdBody; enTm; fd?; Lv; Ev; evW; orM; PlAt)
 
 ------------------------------------------------------------------------
 -- A leaf moved FORWARD through a structural map (`KnownClosure.pl?` the other way)
@@ -107,6 +95,20 @@ plF? (blift f) π             = fwB (plF? f π)
 plF? w π                     = nothing
 
 ------------------------------------------------------------------------
+-- ★ The structural maps a leaf moves through (`CoreOpt.Structural.Smc`: no event). `Pl` itself names a leaf's way through a map whose other parts
+-- are any terms (`pl-⊗l`, `pl-⊗r`); where the rule moves a call past such a map (`postE`, `postO`), or an arm
+-- before one (`pureFd`), an event in those parts would change places with the call's.
+------------------------------------------------------------------------
+
+-- a leaf's way back through a map, the map structural whatever the leaf's type (`plTm p X`: at `X`)
+PlS : ∀ {Γ E T U Y} → Tm Γ E T U → Pos U Y → LTy → Set
+PlS {T = T} {Y = Y} w π X = Σ (Pos T Y) (λ π₀ → Σ (Pl w π π₀) (λ p → Smc (plTm p X)))
+
+purePl : ∀ {Γ E T U Y} {w : Tm Γ E T U} {π : Pos U Y} (X : LTy) → Maybe (PlAt w π) → Maybe (PlS w π X)
+purePl X (just (π₀ , p)) = m1 (λ s → π₀ , p , s) (smc? (plTm p X))
+purePl X nothing         = nothing
+
+------------------------------------------------------------------------
 -- ★ The tail call of `k` taken away: the body returns the argument it would have passed to `k`
 ------------------------------------------------------------------------
 
@@ -115,6 +117,37 @@ kNo : ∀ {Γ E Y} (π : Pos E Y) → KEnv {Γ} E (put π One)
 kNo here   = kno
 kNo (pl π) = k⊗ (kNo π) kid
 kNo (pr π) = k⊗ kid (kNo π)
+
+-- (the terms a tail call is looked for in, a view per way of calling `k`)
+data TlE {Γ : Cx} : ∀ {E S U} → Tm Γ E S U → Set where
+  te-ev    : ∀ {g A B} → TlE (bev {g = g} {A} {B})
+  te-fst   : ∀ {E₁ E₂ A B} (f : Tm Γ E₁ A B) → TlE (bfst {E₂ = E₂} f)
+  te-snd   : ∀ {E₁ E₂ A B} (f : Tm Γ E₂ A B) → TlE (bsnd {E₁ = E₁} f)
+  te-lend  : ∀ {E X A B} (b : Tm Γ (E ⊗t X) A B) → TlE (lend b)
+  te-∘     : ∀ {E A B C} (f : Tm Γ E B C) (g : Tm Γ E A B) → TlE (f ∘l g)
+  te-other : ∀ {E A B} {t : Tm Γ E A B} → TlE t
+
+tlE : ∀ {Γ E A B} (t : Tm Γ E A B) → TlE t
+tlE bev      = te-ev
+tlE (bfst f) = te-fst f
+tlE (bsnd f) = te-snd f
+tlE (lend b) = te-lend b
+tlE (f ∘l g) = te-∘ f g
+{-# CATCHALL #-}
+tlE t        = te-other
+
+data TlO {Γ : Cx} : ∀ {E S U} → Tm Γ E S U → Set where
+  to-ev    : ∀ {E g A B} → TlO (levω {g = g} {A} {B} {E})
+  to-∘     : ∀ {E A B C} (f : Tm Γ E B C) (g : Tm Γ E A B) → TlO (f ∘l g)
+  to-b     : ∀ {E A B} (f : Tm Γ One A B) → TlO (blift {E = E} f)
+  to-other : ∀ {E A B} {t : Tm Γ E A B} → TlO t
+
+tlO : ∀ {Γ E A B} (t : Tm Γ E A B) → TlO t
+tlO levω      = to-ev
+tlO (f ∘l g)  = to-∘ f g
+tlO (blift f) = to-b f
+{-# CATCHALL #-}
+tlO t         = to-other
 
 -- `k` read from the LENT environment at `π`, called lent (`bev`); its result at `σ` of the output
 tailE : ∀ {Γ E S U g A R} (b : Tm Γ E S U) (π : Pos E (Fn many g A R)) (σ : Pos U R) → Maybe (Tm Γ (put π One) S (put σ A))
@@ -133,22 +166,24 @@ tailLend : ∀ {Γ E X A₁ B₁ g A R} (b : Tm Γ (E ⊗t X) A₁ B₁) (π : P
 tailLend b π here   = nothing
 tailLend b π (pl σ) = nothing
 tailLend b π (pr σ) = m1 lend (tailE b (pl π) σ)
--- after the call, a structural map moving its result (`f`, `pl? f σ`); else before it, a step reading no `k`
+-- after the call, a structural map moving its result (`f`, `pl? f σ`), with no event (`purePl`, decided
+-- 2026-12-15: the loop runs it before what the call did); else before it, a step reading no `k`
 postE : ∀ {Γ E S T U gk A R} (f : Tm Γ E T U) (g : Tm Γ E S T) (π : Pos E (Fn many gk A R)) (σ : Pos U R)
-      → Maybe (Σ (Pos T R) (λ σ₀ → Pl f σ σ₀)) → Maybe (Tm Γ (put π One) S (put σ A))
-postE {A = A} f g π σ (just (σ₀ , p)) = m2 _∘l_ (sub (kNo π) (plTm p A)) (tailE g π σ₀)
+      → Maybe (PlS f σ A) → Maybe (Tm Γ (put π One) S (put σ A))
+postE {A = A} f g π σ (just (σ₀ , p , s)) = m2 _∘l_ (sub (kNo π) (plTm p A)) (tailE g π σ₀)
 postE f g π σ nothing                 = nothing
 preE : ∀ {Γ E S T U gk A R} (f : Tm Γ E T U) (π : Pos E (Fn many gk A R)) (σ : Pos U R)
      → Maybe (Tm Γ (put π One) S T) → Maybe (Tm Γ (put π One) S (put σ A))
 preE f π σ (just g′) = m1 (_∘l g′) (tailE f π σ)
 preE f π σ nothing   = nothing
-tailE bev π σ      = tailBev π σ
-tailE (bfst f) π σ = tailFst π f σ
-tailE (bsnd f) π σ = tailSnd π f σ
-tailE (lend b) π σ = tailLend b π σ
-tailE (f ∘l g) π σ = orM (postE f g π σ (pl? f σ)) (preE f π σ (sub (kNo π) g))
-{-# CATCHALL #-}
-tailE b π σ        = nothing
+tailByE : ∀ {Γ E S U g A R} (b : Tm Γ E S U) → TlE b → (π : Pos E (Fn many g A R)) (σ : Pos U R) → Maybe (Tm Γ (put π One) S (put σ A))
+tailByE _ te-ev π σ               = tailBev π σ
+tailByE _ (te-fst f) π σ          = tailFst π f σ
+tailByE _ (te-snd f) π σ          = tailSnd π f σ
+tailByE _ (te-lend b) π σ         = tailLend b π σ
+tailByE {A = A} _ (te-∘ f g) π σ  = orM (postE f g π σ (purePl A (pl? f σ))) (preE f π σ (sub (kNo π) g))
+tailByE b te-other π σ            = nothing
+tailE b π σ = tailByE b (tlE b) π σ
 
 -- `k` in the OWNED input at `π`, called owned (`levω`); its result at `σ` of the output
 tailO : ∀ {Γ E S U g A R} (b : Tm Γ E S U) (π : Pos S (Fn many g A R)) (σ : Pos U R) → Maybe (Tm Γ E (put π One) (put σ A))
@@ -164,14 +199,15 @@ moveO : ∀ {Γ E S T U gk A R} (f : Tm Γ E T U) (g : Tm Γ E S T) (π : Pos S 
 moveO f g π σ (just (π′ , p)) = m1 (_∘l plTm p One) (tailO f π′ σ)
 moveO f g π σ nothing         = nothing
 postO : ∀ {Γ E S T U gk A R} (f : Tm Γ E T U) (g : Tm Γ E S T) (π : Pos S (Fn many gk A R)) (σ : Pos U R)
-      → Maybe (Σ (Pos T R) (λ σ₀ → Pl f σ σ₀)) → Maybe (Tm Γ E (put π One) (put σ A))
-postO {A = A} f g π σ (just (σ₀ , p)) = m1 (plTm p A ∘l_) (tailO g π σ₀)
+      → Maybe (PlS f σ A) → Maybe (Tm Γ E (put π One) (put σ A))
+postO {A = A} f g π σ (just (σ₀ , p , s)) = m1 (plTm p A ∘l_) (tailO g π σ₀)
 postO f g π σ nothing                 = nothing
-tailO levω π σ      = tailEv π σ
-tailO (f ∘l g) π σ  = orM (moveO f g π σ (plF? g π)) (postO f g π σ (pl? f σ))
-tailO (blift f) π σ = m1 blift (tailO f π σ)
-{-# CATCHALL #-}
-tailO b π σ         = nothing
+tailByO : ∀ {Γ E S U g A R} (b : Tm Γ E S U) → TlO b → (π : Pos S (Fn many g A R)) (σ : Pos U R) → Maybe (Tm Γ E (put π One) (put σ A))
+tailByO _ to-ev π σ              = tailEv π σ
+tailByO {A = A} _ (to-∘ f g) π σ = orM (moveO f g π σ (plF? g π)) (postO f g π σ (purePl A (pl? f σ)))
+tailByO _ (to-b f) π σ           = m1 blift (tailO f π σ)
+tailByO b to-other π σ           = nothing
+tailO b π σ = tailByO b (tlO b) π σ
 
 -- the closure's call with its tail call of `k` (at `πk` of its environment) taken away
 kcTail : ∀ {Γ E X g A R} {c : Tm Γ E X (Fn many g A R)} → Kc c → ∀ {g′} (πk : Pos X (Fn many g′ A R))
@@ -196,48 +232,13 @@ fdTail (fd-b d) πk   = m1 blift (fdTail d πk)
 -- ★ (decided 2026-12-15) AN ARM BUILDS ITS CLOSURE WITHOUT AN EVENT. The fold runs every arm before the
 -- call, innermost layer first; the loop runs the nil arm's environment last and each cons arm's at its
 -- round, so an arm whose environment emits an event (an `lop`, an `lapp`) would reorder the trace: the rule
--- was unsound there. The arm's closure is reached through structural maps (`Fd`, `Pl`), but a pair's other
--- half (`fd-l`, `fd-r`, `pl-⊗l`, `pl-⊗r`) and a composite's first part (`fd-f`) are any terms; each must
--- be a structural map too: the SMC's generators `Pl` names (identity, composite, ⊗, associators, braiding,
--- unitors, lifts), nothing else.
-smc? : ∀ {Γ E T U} → Tm Γ E T U → Bool
-smc? lid       = true
-smc? (f ∘l g)  = smc? f ∧ smc? g
-smc? (f ⊗l g)  = smc? f ∧ smc? g
-smc? lassoc    = true
-smc? lassoc⁻   = true
-smc? lswap     = true
-smc? ρl        = true
-smc? ρl⁻       = true
-smc? lul       = true
-smc? lul⁻      = true
-smc? (blift f) = smc? f
-{-# CATCHALL #-}
-smc? t         = false
+-- was unsound there. What is left of the arm once its closure is found (`fdRest`: a pair's other halves, a
+-- composite's first part) must be a structural map (`Smc`).
+PureFd : ∀ {Γ E S T Y} → Tm Γ E S T → Pos T Y → Set
+PureFd q π = Σ (Fd q π) (λ d → Smc (enTm (fdRest d)))
 
-plSmc : ∀ {Γ E T U Y} {w : Tm Γ E T U} {π : Pos U Y} {π₀ : Pos T Y} → Pl w π π₀ → Bool
-plSmc (pl-∘ p p′)  = plSmc p ∧ plSmc p′
-plSmc (pl-⊗l p g)  = plSmc p ∧ smc? g
-plSmc (pl-⊗r f p)  = smc? f ∧ plSmc p
-plSmc (pl-b p)     = plSmc p
-{-# CATCHALL #-}
-plSmc p            = true
-
-fdSmc : ∀ {Γ E S T Y} {q : Tm Γ E S T} {π : Pos T Y} → Fd q π → Bool
-fdSmc (fd-k k)   = true
-fdSmc (fd-f d g) = fdSmc d ∧ smc? g
-fdSmc (fd-g p d) = plSmc p ∧ fdSmc d
-fdSmc (fd-l d g) = fdSmc d ∧ smc? g
-fdSmc (fd-r f d) = smc? f ∧ fdSmc d
-fdSmc (fd-b d)   = fdSmc d
-
--- (an arm's closure, kept when it is reached without an event)
-smcFd : ∀ {Γ E S T Y} {q : Tm Γ E S T} {π : Pos T Y} → Bool → Fd q π → Maybe (Fd q π)
-smcFd true  d = just d
-smcFd false d = nothing
-
-pureFd : ∀ {Γ E S T Y} {q : Tm Γ E S T} {π : Pos T Y} → Maybe (Fd q π) → Maybe (Fd q π)
-pureFd (just d) = smcFd (fdSmc d) d
+pureFd : ∀ {Γ E S T Y} {q : Tm Γ E S T} {π : Pos T Y} → Maybe (Fd q π) → Maybe (PureFd q π)
+pureFd (just d) = m1 (d ,_) (smc? (enTm (fdRest d)))
 pureFd nothing  = nothing
 
 -- (whether a term reads a part of its environment, a view so the arms split only there)
@@ -254,8 +255,8 @@ rdV t        = rd-other
 
 -- the nil arm's call on the accumulator
 armCall : ∀ {Γ X T g A B} → Tm Γ X T (Fn many g A B) → Maybe (Tm Γ X (T ⊗t A) B)
-callFd : ∀ {Γ X T g A B} {c : Tm Γ X T (Fn many g A B)} → Maybe (Fd c here) → Maybe (Tm Γ X (T ⊗t A) B)
-callFd (just d) = just (fdBody d ∘l (enTm (fdRest d) ⊗l lid))
+callFd : ∀ {Γ X T g A B} {c : Tm Γ X T (Fn many g A B)} → Maybe (PureFd c here) → Maybe (Tm Γ X (T ⊗t A) B)
+callFd (just (d , s)) = just (fdBody d ∘l (enTm (fdRest d) ⊗l lid))
 callFd nothing  = nothing
 armBy : ∀ {Γ X T g A B} (c : Tm Γ X T (Fn many g A B)) → RdV c → Maybe (Tm Γ X (T ⊗t A) B)
 armBy _ (rd-fst f) = m1 bfst (armCall f)
@@ -269,9 +270,9 @@ stepMv : ∀ {Γ X T U g A R} {c : Tm Γ X T U} {π : Pos U (Fn many g A R)} (d 
        (π₀ : Pos T (Fn many g A R)) → Maybe (PlTo w π₀) → Maybe (Tm Γ X (put π₀ One ⊗t A) A)
 stepMv d π₀ (just (πk , p)) = m1 (_∘l (plTm p One ⊗l lid)) (fdTail d πk)
 stepMv d π₀ nothing                 = nothing
-stepFd : ∀ {Γ X T g A R} {c : Tm Γ X T (Fn many g A R)} (π₀ : Pos T (Fn many g A R)) → Maybe (Fd c here)
+stepFd : ∀ {Γ X T g A R} {c : Tm Γ X T (Fn many g A R)} (π₀ : Pos T (Fn many g A R)) → Maybe (PureFd c here)
        → Maybe (Tm Γ X (put π₀ One ⊗t A) A)
-stepFd π₀ (just d) = stepMv d {w = enTm (fdRest d)} π₀ (plF? (enTm (fdRest d)) π₀)
+stepFd π₀ (just (d , s)) = stepMv d {w = enTm (fdRest d)} π₀ (plF? (enTm (fdRest d)) π₀)
 stepFd π₀ nothing  = nothing
 stepBy : ∀ {Γ X T g A R} (π₀ : Pos T (Fn many g A R)) (c : Tm Γ X T (Fn many g A R)) → RdV c
        → Maybe (Tm Γ X (put π₀ One ⊗t A) A)

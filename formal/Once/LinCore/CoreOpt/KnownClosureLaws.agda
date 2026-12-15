@@ -9,6 +9,11 @@
 -- coherence (`CoreOpt.Laws.lg-coh`): `kc-call`, per kind of closure. The rest is the monad's laws,
 -- once for both kinds: the closure's `return∞` bound away (`ret-bind`), the binds re-associated
 -- (`bind-assoc`).
+--
+-- (plan 0.159 M-Acc) A fold into an exponential taken as a leaf (`kc-loop c b`, `CoreOpt.AccLoop`) is no
+-- closure by its form: that it computes a function at once (`val`), and that the loop `b` is its call, is
+-- what the finder owes of it (`Calls`, `KcS`; `CoreOpt.AccLoopLaws`). Every law here takes that of the closure
+-- found (`FOk`), and the search keeps it (`CoreOpt.LeafInvariant`).
 ------------------------------------------------------------------------
 
 {-# OPTIONS --guardedness #-}
@@ -19,7 +24,7 @@ open import Once.IR.Semantics.Trace using (FFIAnswers)
 module Once.LinCore.CoreOpt.KnownClosureLaws (fmt : TargetNum) (ans : FFIAnswers) where
 
 open import Data.Product.Base using (_,_; proj₁; proj₂)
-open import Data.Unit.Base using (tt)
+open import Data.Unit.Base using (⊤; tt)
 open import Once.IR.Semantics.Iterative using (T∞; return∞; _>>=∞_; fmap∞)
 open import Once.LinCore.Core.Syntax fmt
 open import Once.LinCore.Core.Meaning fmt ans
@@ -27,20 +32,41 @@ open Sem using (Lᶜ; Lg)
 open import Once.LinCore.Events.Bisimilarity fmt ans using (_≈_; ≈-refl; ≈-trans; ≈-sym; >>=-cong; ret-bind; bind-assoc; bind-return)
 open import Once.LinCore.CoreOpt.Laws fmt ans using (lg-coh)
 open import Once.LinCore.CoreOpt.KnownClosure fmt
+import Once.LinCore.CoreOpt.LeafInvariant
 open import Once.LinCore.CoreOpt.MonadLaws fmt ans using (fmap-bind; bind-fmap; fmap-ret)
 
 module _ {Γ : Cx} (ρ : Env Γ) where
 
-  -- the function a closure built just now means, at its environment
-  fn : ∀ {E X Y} {c : Tm Γ E X Y} → Kc c → ⟦ E ⟧ → ⟦ X ⟧ → ⟦ Y ⟧
-  fn (kc-c {g = g} b₀ γ) e z = λ a → Lg ρ g b₀ γ tt (z , a)
-  fn (kc-l {g = g} t γ) e z  = λ a → Lg ρ g t γ z a
+  -- ★ a term computing a function at once, whose call `b` is
+  record Calls {E X g A B} (c : Tm Γ E X (Fn many g A B)) (b : Tm Γ E (X ⊗t A) B) : Set where
+    field
+      val    : ⟦ E ⟧ → ⟦ X ⟧ → ⟦ Fn many g A B ⟧
+      at-ret : ∀ e z → Lᶜ ρ c e z ≈ return∞ (val e z)
+      at-up  : ∀ e z a → up g (val e z a) ≈ Lᶜ ρ b e (z , a)
+
+  -- what a finder owes of a closure it takes: one built just now, nothing
+  KcS : ∀ {E X Y} {c : Tm Γ E X Y} → Kc c → Set
+  KcS (kc-c b₀ γ)   = ⊤
+  KcS (kc-l t γ)    = ⊤
+  KcS (kc-loop c b) = Calls c (blift b)
+
+-- … and the search finds such closures only
+module Found {Γ : Cx} (ρ : Env Γ) = Once.LinCore.CoreOpt.LeafInvariant.Leaves fmt {Γ} (KcS ρ) (λ _ _ → tt) (λ _ _ → tt)
+
+module _ {Γ : Cx} (ρ : Env Γ) where
+  open Found ρ using (FOk; EOk)
+
+  -- the function the closure means, at its environment
+  fn : ∀ {E X Y} {c : Tm Γ E X Y} (k : Kc c) → KcS ρ k → ⟦ E ⟧ → ⟦ X ⟧ → ⟦ Y ⟧
+  fn (kc-c {g = g} b₀ γ) s e z = λ a → Lg ρ g b₀ γ tt (z , a)
+  fn (kc-l {g = g} t γ) s e z  = λ a → Lg ρ g t γ z a
+  fn (kc-loop c b) s e z       = Calls.val s e z
 
   -- building it is returning that function
-  kc-bind : ∀ {E X Y Z} {c : Tm Γ E X Y} (k : Kc c) e z (K : ⟦ Y ⟧ → T∞ Z)
-          → (Lᶜ ρ c e z >>=∞ K) ≈ K (fn k e z)
-  kc-bind (kc-c b₀ γ) e z K = ret-bind
-  kc-bind (kc-l t γ) e z K  = ret-bind
+  kc-ret : ∀ {E X Y} {c : Tm Γ E X Y} (k : Kc c) (s : KcS ρ k) e z → Lᶜ ρ c e z ≈ return∞ (fn k s e z)
+  kc-ret (kc-c b₀ γ) s e z   = ≈-refl
+  kc-ret (kc-l t γ) s e z    = ≈-refl
+  kc-ret (kc-loop c b) s e z = Calls.at-ret s e z
 
   -- a value lent to a run, then dropped, leaves the run
   dropL : ∀ {E X B} e (z : ⟦ X ⟧) (M : T∞ ⟦ B ⟧)
@@ -52,10 +78,11 @@ module _ {Γ : Cx} (ρ : Env Γ) where
           bind-return))
 
   -- ★ the call of a closure built just now is its body as a term
-  kc-call : ∀ {E X g A B} {c : Tm Γ E X (Fn many g A B)} (k : Kc c) e z a
-          → Lᶜ ρ (levω {g = g} {A = A} {B = B} {E = E}) e (fn k e z , a) ≈ Lᶜ ρ (bodyTm k) e (z , a)
-  kc-call {g = g} (kc-c b₀ γ) e z a = lg-coh ρ g b₀ γ tt (z , a)
-  kc-call {E} {X} {g} {A} {B} (kc-l t γ) e z a = ≈-trans (lg-coh ρ g t γ z a) (≈-sym (dropL {E} {X} {B} e z (Lᶜ ρ t z a)))
+  kc-call : ∀ {E X g A B} {c : Tm Γ E X (Fn many g A B)} (k : Kc c) (s : KcS ρ k) e z a
+          → Lᶜ ρ (levω {g = g} {A = A} {B = B} {E = E}) e (fn k s e z , a) ≈ Lᶜ ρ (bodyTm k) e (z , a)
+  kc-call {g = g} (kc-c b₀ γ) s e z a = lg-coh ρ g b₀ γ tt (z , a)
+  kc-call {E} {X} {g} {A} {B} (kc-l t γ) s e z a = ≈-trans (lg-coh ρ g t γ z a) (≈-sym (dropL {E} {X} {B} e z (Lᶜ ρ t z a)))
+  kc-call (kc-loop c b) s e z a = Calls.at-up s e z a
 
   -- a value with its leaf's value mapped
   putF : ∀ {T Y} (X : LTy) (π : Pos T Y) → (⟦ X ⟧ → ⟦ Y ⟧) → ⟦ put π X ⟧ → ⟦ T ⟧
@@ -116,13 +143,13 @@ module _ {Γ : Cx} (ρ : Env Γ) where
   pl-sound (pl-b p) h e v = pl-sound p h tt v
 
   -- the function the found closure means, at its environment
-  fnD : ∀ {E S T Y} {q : Tm Γ E S T} {π : Pos T Y} (d : Fd q π) → ⟦ E ⟧ → ⟦ fdX d ⟧ → ⟦ Y ⟧
-  fnD (fd-k k) e   = fn k e
-  fnD (fd-f d g) e = fnD d e
-  fnD (fd-g p d) e = fnD d e
-  fnD (fd-l d g) e = fnD d e
-  fnD (fd-r f d) e = fnD d e
-  fnD (fd-b d) e   = fnD d tt
+  fnD : ∀ {E S T Y} {q : Tm Γ E S T} {π : Pos T Y} (d : Fd q π) → FOk d → ⟦ E ⟧ → ⟦ fdX d ⟧ → ⟦ Y ⟧
+  fnD (fd-k k) s e   = fn k s e
+  fnD (fd-f d g) s e = fnD d s e
+  fnD (fd-g p d) s e = fnD d s e
+  fnD (fd-l d g) s e = fnD d s e
+  fnD (fd-r f d) s e = fnD d s e
+  fnD (fd-b d) s e   = fnD d s tt
 
   private
     en-after : ∀ {E S₀ S S′} (p : Tm Γ E S₀ S) (r : En {Γ} {E} S S′) e x
@@ -135,29 +162,29 @@ module _ {Γ : Cx} (ρ : Env Γ) where
     en-b (en-tm t) e x = ≈-refl
 
   -- ★ the operand is what is left of it, with the closure built at its leaf
-  fd-sound : ∀ {E S T Y} {q : Tm Γ E S T} {π : Pos T Y} (d : Fd q π) e x
-           → Lᶜ ρ q e x ≈ fmap∞ (putF (fdX d) π (fnD d e)) (Lᶜ ρ (enTm (fdRest d)) e x)
-  fd-sound (fd-k k) e x = ≈-trans (≈-sym bind-return) (≈-trans (kc-bind k e x return∞) (fmap-ret (fn k e) x))
-  fd-sound (fd-f {f = f} {π = π} d g) e x =
-    ≈-trans (>>=-cong ≈-refl (λ u → fd-sound d e u))
-      (≈-trans (bind-fmap (Lᶜ ρ g e x) (Lᶜ ρ (enTm (fdRest d)) e) (putF (fdX d) π (fnD d e)))
+  fd-sound : ∀ {E S T Y} {q : Tm Γ E S T} {π : Pos T Y} (d : Fd q π) (s : FOk d) e x
+           → Lᶜ ρ q e x ≈ fmap∞ (putF (fdX d) π (fnD d s e)) (Lᶜ ρ (enTm (fdRest d)) e x)
+  fd-sound (fd-k k) s e x = ≈-trans (kc-ret k s e x) (fmap-ret (fn k s e) x)
+  fd-sound (fd-f {f = f} {π = π} d g) s e x =
+    ≈-trans (>>=-cong ≈-refl (λ u → fd-sound d s e u))
+      (≈-trans (bind-fmap (Lᶜ ρ g e x) (Lᶜ ρ (enTm (fdRest d)) e) (putF (fdX d) π (fnD d s e)))
         (>>=-cong (≈-sym (en-after g (fdRest d) e x)) (λ _ → ≈-refl)))
-  fd-sound (fd-g {f = f} {g} {π} {π₀} p d) e x =
-    ∘-nat f g e x (Lᶜ ρ (enTm (fdRest d)) e x) (Lᶜ ρ (plTm p (fdX d)) e) (putF (fdX d) π₀ (fnD d e)) (putF (fdX d) π (fnD d e))
-      (fd-sound d e x) (λ u → pl-sound p (fnD d e) e u)
-  fd-sound (fd-l {f = f} {π = π} d g) e (a , b) = ⊗l-nat f g e a b (Lᶜ ρ (enTm (fdRest d)) e a) (putF (fdX d) π (fnD d e)) (fd-sound d e a)
-  fd-sound (fd-r {g = g} {π = π} f d) e (a , b) = ⊗r-nat f g e a b (Lᶜ ρ (enTm (fdRest d)) e b) (putF (fdX d) π (fnD d e)) (fd-sound d e b)
-  fd-sound (fd-b d) e x = ≈-trans (fd-sound d tt x) (>>=-cong (≈-sym (en-b (fdRest d) e x)) (λ _ → ≈-refl))
+  fd-sound (fd-g {f = f} {g} {π} {π₀} p d) s e x =
+    ∘-nat f g e x (Lᶜ ρ (enTm (fdRest d)) e x) (Lᶜ ρ (plTm p (fdX d)) e) (putF (fdX d) π₀ (fnD d s e)) (putF (fdX d) π (fnD d s e))
+      (fd-sound d s e x) (λ u → pl-sound p (fnD d s e) e u)
+  fd-sound (fd-l {f = f} {π = π} d g) s e (a , b) = ⊗l-nat f g e a b (Lᶜ ρ (enTm (fdRest d)) e a) (putF (fdX d) π (fnD d s e)) (fd-sound d s e a)
+  fd-sound (fd-r {g = g} {π = π} f d) s e (a , b) = ⊗r-nat f g e a b (Lᶜ ρ (enTm (fdRest d)) e b) (putF (fdX d) π (fnD d s e)) (fd-sound d s e b)
+  fd-sound (fd-b d) s e x = ≈-trans (fd-sound d s tt x) (>>=-cong (≈-sym (en-b (fdRest d) e x)) (λ _ → ≈-refl))
 
   -- the found closure's call is its body
-  fd-call : ∀ {E S T g A B} {q : Tm Γ E S T} {π : Pos T (Fn many g A B)} (d : Fd q π) e z a
-          → Lᶜ ρ (levω {g = g} {A = A} {B = B} {E = E}) e (fnD d e z , a) ≈ Lᶜ ρ (fdBody d) e (z , a)
-  fd-call (fd-k k) e z a   = kc-call k e z a
-  fd-call (fd-f d g) e z a = fd-call d e z a
-  fd-call (fd-g p d) e z a = fd-call d e z a
-  fd-call (fd-l d g) e z a = fd-call d e z a
-  fd-call (fd-r f d) e z a = fd-call d e z a
-  fd-call (fd-b d) e z a   = fd-call d tt z a
+  fd-call : ∀ {E S T g A B} {q : Tm Γ E S T} {π : Pos T (Fn many g A B)} (d : Fd q π) (s : FOk d) e z a
+          → Lᶜ ρ (levω {g = g} {A = A} {B = B} {E = E}) e (fnD d s e z , a) ≈ Lᶜ ρ (fdBody d) e (z , a)
+  fd-call (fd-k k) s e z a   = kc-call k s e z a
+  fd-call (fd-f d g) s e z a = fd-call d s e z a
+  fd-call (fd-g p d) s e z a = fd-call d s e z a
+  fd-call (fd-l d g) s e z a = fd-call d s e z a
+  fd-call (fd-r f d) s e z a = fd-call d s e z a
+  fd-call (fd-b d) s e z a   = fd-call d s tt z a
 
   private
     lv-ev : ∀ {E E′ g A B} (lv : Lv E′ E) (e : ⟦ E ⟧) w
@@ -171,13 +198,13 @@ module _ {Γ : Cx} (ρ : Env Γ) where
     lv-∘ lv-one f w q e x = ≈-sym (bind-assoc (Lᶜ ρ q e x) (Lᶜ ρ w tt) (Lᶜ ρ f tt))
 
   -- ★ the rule's law: the owned call of a closure built just now is its body on what is left of the operand
-  ev-sound : ∀ {E E′ S B C} {lv : Lv E′ E} {f : Tm Γ E′ B C} {q : Tm Γ E S B} (v : Ev lv f q) e x
+  ev-sound : ∀ {E E′ S B C} {lv : Lv E′ E} {f : Tm Γ E′ B C} {q : Tm Γ E S B} (v : Ev lv f q) → EOk v → ∀ e x
            → Lᶜ ρ (atLv lv f ∘l q) e x ≈ Lᶜ ρ (betaE v) e x
-  ev-sound {E} {lv = lv} (ev-0 {g = g} {A} {B} d) e x =
-    ≈-trans (>>=-cong (fd-sound d e x) (λ w → lv-ev lv e w))
-      (≈-trans (fmap-bind (putF (fdX d) (pl {B = A} (here {Fn many g A B})) (fnD d e)) (Lᶜ ρ (enTm (fdRest d)) e x)
+  ev-sound {E} {lv = lv} (ev-0 {g = g} {A} {B} d) s e x =
+    ≈-trans (>>=-cong (fd-sound d s e x) (λ w → lv-ev lv e w))
+      (≈-trans (fmap-bind (putF (fdX d) (pl {B = A} (here {Fn many g A B})) (fnD d s e)) (Lᶜ ρ (enTm (fdRest d)) e x)
                           (Lᶜ ρ (levω {g = g} {A} {B} {E}) e))
-        (>>=-cong ≈-refl (λ u → fd-call d e (proj₁ u) (proj₂ u))))
-  ev-sound {lv = lv} (ev-∘ {f = f} {w} {q} v) e x = ≈-trans (lv-∘ lv f w q e x) (ev-sound v e x)
-  ev-sound (ev-b {lv = lv-id} v) e x  = ev-sound v e x
-  ev-sound (ev-b {lv = lv-one} v) e x = ev-sound v e x
+        (>>=-cong ≈-refl (λ u → fd-call d s e (proj₁ u) (proj₂ u))))
+  ev-sound {lv = lv} (ev-∘ {f = f} {w} {q} v) s e x = ≈-trans (lv-∘ lv f w q e x) (ev-sound v s e x)
+  ev-sound (ev-b {lv = lv-id} v) s e x  = ev-sound v s e x
+  ev-sound (ev-b {lv = lv-one} v) s e x = ev-sound v s e x

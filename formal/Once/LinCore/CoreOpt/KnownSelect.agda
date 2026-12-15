@@ -2,8 +2,8 @@
 -- Copyright (C) 2025-2026 Jonas Claesson
 
 ------------------------------------------------------------------------
--- Once.LinCore.CoreOpt.KnownSelect — plan 0.159 bool L1, PROTOTYPE (unproved): A CASE WHOSE ARMS ARE
--- CONSTANT TAGS IS ITS TEST (the coproduct's η), OR ITS NEGATION (its braiding).
+-- Once.LinCore.CoreOpt.KnownSelect — plan 0.159 bool L1: ★ A CASE WHOSE ARMS ARE CONSTANT
+-- TAGS IS ITS TEST (the coproduct's η), OR ITS NEGATION (its braiding).
 --
 -- On `Bool = One ⊕ One`, after the distributive law (the bridge's `case` of a test, its context paired
 -- with it), arms that only drop their context and inject:
@@ -12,11 +12,13 @@
 --   [inr ∘ k₁ , inl ∘ k₂] ∘ dist ∘ r  =  [inr , inl] ∘ λ ∘ (drop ⊗ id) ∘ r     (σ: the test negated)
 --   [inj ∘ k₁ , inj ∘ k₂] ∘ dist ∘ r  =  inj ∘ drop ∘ r                       (one constant)
 --
--- `k₁`, `k₂` are structural (no op, no loop, no copy: `pureK`), and the context `X` is flat (`flatL`), so
+-- `k₁`, `k₂` are structural (no op, no loop, no copy: `Structural.Pure`), and the context `X` is flat (`flatL`), so
 -- each is the one map `X ⊗ One → One` and its drop has no event. The result has no branch: σ's braiding
 -- `[inr , inl]` (`Core.BoolSwap`) is a tag flipped, one step in the image (`vz`, `out-z`), so a closure
 -- whose body this was is entered in place (`CoreOpt.KnownClosure`'s `branchFree`). No op is added
 -- (`CoreOpt.OpsKept` as it is).
+--
+-- The law is `CoreOpt.KnownSelectLaws`.
 --
 -- (Tried first for σ: negating the comparison, `eq` ↦ `ne`. It calls an op the term did not, and the
 -- image's arith blocks are those of the core BEFORE CoreOpt (`Compile.ImageAndFile.blocksAt`, sound by
@@ -27,10 +29,13 @@ open import Once.Spec.Numerics using (TargetNum)
 
 module Once.LinCore.CoreOpt.KnownSelect (fmt : TargetNum) where
 
-open import Data.Bool using (Bool; true; false; _∧_; if_then_else_)
+open import Data.Bool using (Bool; true; false)
 open import Data.Maybe using (Maybe; just; nothing)
+open import Data.Product.Base using (Σ; _,_)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl)
 open import Once.LinCore.Core.Syntax fmt
+open import Once.LinCore.CoreOpt.Rewrite fmt using (m1; m2)
+open import Once.LinCore.CoreOpt.Structural fmt using (Pure; pure?)
 open import Once.LinCore.CoreOpt.KnownClosure fmt using (flatL)
 open import Once.LinCore.Core.BoolSwap fmt using (bswap; isBool)
 
@@ -38,34 +43,21 @@ open import Once.LinCore.Core.BoolSwap fmt using (bswap; isBool)
 -- 1. The arms
 ------------------------------------------------------------------------
 
--- structural: no op, loop, closure or copy
-pureK : ∀ {Γ E A B} → Tm Γ E A B → Bool
-pureK lid        = true
-pureK (f ∘l g)   = pureK f ∧ pureK g
-pureK (f ⊗l g)   = pureK f ∧ pureK g
-pureK ρl         = true
-pureK ρl⁻        = true
-pureK lul        = true
-pureK lul⁻       = true
-pureK lassoc     = true
-pureK lassoc⁻    = true
-pureK lswap      = true
-pureK drop       = true
-pureK linl       = true
-pureK linr       = true
-pureK (lconst v) = true
-pureK (blift t)  = pureK t
-pureK (bfst t)   = pureK t
-pureK (bsnd t)   = pureK t
-{-# CATCHALL #-}
-pureK t          = false
+-- an arm that injects after event-free structure (`CoreOpt.Structural.Pure`): its side (`true` = right)
+data Inj {Γ : Cx} : ∀ {E A B} → Bool → Tm Γ E A B → Set where
+  in-l : ∀ {E A B} → Inj false (linl {A = A} {B} {E = E})
+  in-r : ∀ {E A B} → Inj true (linr {A = A} {B} {E = E})
+  in-∘ : ∀ {E A B C b} {f : Tm Γ E B C} {g : Tm Γ E A B} → Inj b f → Pure g → Inj b (f ∘l g)
+  in-b : ∀ {E A B b} {f : Tm Γ One A B} → Inj b f → Inj b (blift {E = E} f)
 
--- an arm that injects after structure: its side (`true` = right)
-injOf : ∀ {Γ E A B} → Tm Γ E A B → Maybe Bool
-injOf linl      = just false
-injOf linr      = just true
-injOf (f ∘l g)  = if pureK g then injOf f else nothing
-injOf (blift t) = injOf t
+InjT : ∀ {Γ E A B} → Tm Γ E A B → Set
+InjT t = Σ Bool (λ b → Inj b t)
+
+injOf : ∀ {Γ E A B} (t : Tm Γ E A B) → Maybe (InjT t)
+injOf linl      = just (false , in-l)
+injOf linr      = just (true , in-r)
+injOf (f ∘l g)  = m2 (λ (b , i) p → b , in-∘ i p) (injOf f) (pure? g)
+injOf (blift t) = m1 (λ (b , i) → b , in-b i) (injOf t)
 {-# CATCHALL #-}
 injOf t         = nothing
 
@@ -83,19 +75,24 @@ selV (ldist {A = One} {One} ∘l r) = sv r
 {-# CATCHALL #-}
 selV t                            = nsv
 
-selS : ∀ {Γ E S X} → Maybe Bool → Maybe Bool → Tm Γ E S (X ⊗t (One ⊕t One)) → Maybe (Tm Γ E S (One ⊕t One))
-selS (just false) (just true)  r = just (lul ∘l ((drop ⊗l lid) ∘l r))
-selS (just true)  (just false) r = just (bswap ∘l (lul ∘l ((drop ⊗l lid) ∘l r)))
-selS (just false) (just false) r = just (linl ∘l (drop ∘l r))
-selS (just true)  (just true)  r = just (linr ∘l (drop ∘l r))
-{-# CATCHALL #-}
-selS a b r = nothing
+-- the select of two constant tags, over its test
+selT : ∀ {Γ E S X} → Bool → Bool → Tm Γ E S (X ⊗t (One ⊕t One)) → Tm Γ E S (One ⊕t One)
+selT false true  r = lul ∘l ((drop ⊗l lid) ∘l r)
+selT true  false r = bswap ∘l (lul ∘l ((drop ⊗l lid) ∘l r))
+selT false false r = linl ∘l (drop ∘l r)
+selT true  true  r = linr ∘l (drop ∘l r)
+
+selS : ∀ {Γ E S X} {f g : Tm Γ E (X ⊗t One) (One ⊕t One)} → Maybe (InjT f) → Maybe (InjT g) → Tm Γ E S (X ⊗t (One ⊕t One))
+     → Maybe (Tm Γ E S (One ⊕t One))
+selS (just (a , _)) (just (b , _)) r = just (selT a b r)
+selS (just _)       nothing        r = nothing
+selS nothing        m              r = nothing
 
 selR : ∀ {Γ E S X C} → Bool → Tm Γ E (X ⊗t One) C → Tm Γ E (X ⊗t One) C → Tm Γ E S (X ⊗t (One ⊕t One))
      → Maybe (C ≡ (One ⊕t One)) → Maybe (Tm Γ E S C)
 selR true  f g r (just refl) = selS (injOf f) (injOf g) r
-{-# CATCHALL #-}
-selR fl    f g r m           = nothing
+selR true  f g r nothing     = nothing
+selR false f g r m           = nothing
 
 pickT : ∀ {Γ E S C} → Maybe (Tm Γ E S C) → Tm Γ E S C → Tm Γ E S C
 pickT (just t) u = t

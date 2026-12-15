@@ -22,7 +22,7 @@ open import Data.Maybe.Base using (just; nothing)
 open import Data.Nat.Base using (ℕ)
 open import Data.List.Base using (List)
 open import Data.Unit.Base using (tt)
-open import Relation.Binary.PropositionalEquality.Core using (_≡_; sym)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym)
 open import Once.IR.Semantics.Event using (SigOpEvent)
 open import Once.IR.Semantics.Trace using (Interp; run)
 open import Once.Denotation.Approx using (approx)
@@ -32,15 +32,16 @@ open Sem using (Lᶜ)
 open import Once.LinCore.Events.Bisimilarity fmt ans using (_≈[_]_; ≈-sym; ≈R-≈)
 open import Once.LinCore.Events.RunBisimilar fmt ans using (run-≈)
 open import Once.LinCore.Bridge.IR.PassMeaning fmt ans using (V; VEnv; ε; _▸_)
-open import Once.LinCore.CoreOpt.Rewrite fmt using (gd?; blk?)
-open import Once.LinCore.CoreOpt.Lifted fmt using (lamP; lamωP; lamωᶜP; iterP)
-open import Once.LinCore.CoreOpt.LentPass fmt using (LentV; lv-at; lv-other; lentV; lentComp; lentTm; lentBody; lentDefs)
+open import Once.LinCore.CoreOpt.Rewrite fmt using (gd?; blk?; WalkV; wv-L; wv-N; wv-no; walkV)
+open import Once.LinCore.CoreOpt.WalkLaws fmt ans using (blkNo)
+open import Once.LinCore.CoreOpt.LentPass fmt using (LentV; lv-at; lv-other; lentV; lentComp; lentIt; lentTm; lentBody; lentDefs)
 open import Once.LinCore.CoreOpt.LentArmLaws fmt ans using (lentAt-sound)
 open import Once.LinCore.CoreOpt.Parametric fmt ans using (module RelAt)
 import Once.LinCore.CoreOpt.Sound
 
 module LentAt {Γ : Cx} {ρ ρ′ : Env Γ} (vρ : VEnv ρ ρ′) (ds : Defs Γ) where
   open RelAt vρ
+  open Once.LinCore.CoreOpt.Sound.OptAt fmt ans vρ using (lamP-R; lamωP-R; lamωᶜP-R; iterP-R; keepL-R; keepN-R)
 
   -- ★ a composite at its view: the lent fold's, by its law at the rewritten side's labels
   comp-L : ∀ {E A B C} {f₀ : Tm Γ E B C} {g₀ : Tm Γ E A B} (f : Tm Γ E B C) (g : Tm Γ E A B) (v : LentV f g)
@@ -49,29 +50,12 @@ module LentAt {Γ : Cx} {ρ ρ′ : Env Γ} (vρ : VEnv ρ ρ′) (ds : Defs Γ)
     rel λ {e} {e′} {x} {x′} re rx → ≈R-≈ (Rel.app (comp-R rf rg) re rx) (≈-sym (lentAt-sound ρ′ ds a p alg q e′ x′))
   comp-L f g lv-other rf rg = comp-R rf rg
 
-  private
-    lamP-R : ∀ {E g X A B} (b : LTm Γ (X ⊗t A) B) (γ : Gd g b) (n : LTm Γ (X ⊗t A) B) m
-           → Rel b n → Rel (llam {E = E} b γ) (lamP b γ n m)
-    lamP-R b γ n (just γ′) rn = lam-R b γ n γ′ rn
-    lamP-R b γ n nothing   rn = lam-R b γ b γ (fund b)
-
-    lamωP-R : ∀ {E g X A B} (b : Tm Γ X A B) (γ : Gd g b) (n : Tm Γ X A B) m
-            → Rel b n → Rel (llamω {E = E} b γ) (lamωP b γ n m)
-    lamωP-R b γ n (just γ′) rn = lamω-R b γ n γ′ rn
-    lamωP-R b γ n nothing   rn = lamω-R b γ b γ (fund b)
-
-    lamωᶜP-R : ∀ {E g X A B} (b : LTm Γ (X ⊗t A) B) (γ : Gd g b) (n : LTm Γ (X ⊗t A) B) m
-             → Rel b n → Rel (llamωᶜ {E = E} b γ) (lamωᶜP b γ n m)
-    lamωᶜP-R b γ n (just γ′) rn = lamωᶜ-R b γ n γ′ rn
-    lamωᶜP-R b γ n nothing   rn = lamωᶜ-R b γ b γ (fund b)
-
-    iterP-R : ∀ {E A B} (f : Tm Γ E A (B ⊕t A)) (β : Blk f) (n : Tm Γ E A (B ⊕t A)) m
-            → Rel f n → Rel (liter f β) (iterP f β n m)
-    iterP-R f β n (just β′) rn = iter-R β β′ rn
-    iterP-R f β n nothing   rn = iter-R β β (fund f)
-
   -- ★ every term is related to its rewritten form
   lent-ok : ∀ {E A B} (t : Tm Γ E A B) → Rel t (lentTm ds t)
+  lentIt-ok : ∀ {E A B} (f : Tm Γ E A (B ⊕t A)) (β : Blk f) (v : WalkV β) → walkV β ≡ v → Rel (liter f β) (lentIt ds f β v)
+  lentIt-ok _ _ (wv-L {nc = nc} {st = st} βn βs) w = keepL-R βn βs (blk? (lentTm ds nc)) (blk? (lentTm ds st)) (lent-ok nc) (lent-ok st)
+  lentIt-ok _ _ (wv-N {nc = nc} {st = st} βn βs) w = keepN-R βn βs (blk? (lentTm ds nc)) (blk? (lentTm ds st)) (lent-ok nc) (lent-ok st)
+  lentIt-ok f β wv-no w                            = iterP-R f β (lentTm ds f) (blk? (lentTm ds f)) w (blkNo (lentTm ds f)) (lent-ok f)
   lent-ok (f ∘l g)        = comp-L (lentTm ds f) (lentTm ds g) (lentV (lentTm ds f) (lentTm ds g)) (lent-ok f) (lent-ok g)
   lent-ok (f ⊗l g)        = tens-R (lent-ok f) (lent-ok g)
   lent-ok (lcase f g)     = case-R (lent-ok f) (lent-ok g)
@@ -86,7 +70,7 @@ module LentAt {Γ : Cx} {ρ ρ′ : Env Γ} (vρ : VEnv ρ ρ′) (ds : Defs Γ)
   lent-ok (llam {g = g} b γ)    = lamP-R b γ (lentTm ds b) (gd? g (lentTm ds b)) (lent-ok b)
   lent-ok (llamω {g = g} b γ)   = lamωP-R b γ (lentTm ds b) (gd? g (lentTm ds b)) (lent-ok b)
   lent-ok (llamωᶜ {g = g} b γ)  = lamωᶜP-R b γ (lentTm ds b) (gd? g (lentTm ds b)) (lent-ok b)
-  lent-ok (liter f β)     = iterP-R f β (lentTm ds f) (blk? (lentTm ds f)) (lent-ok f)
+  lent-ok (liter f β)     = lentIt-ok f β (walkV β) refl
   lent-ok lid             = fund lid
   lent-ok ρl              = fund ρl
   lent-ok ρl⁻             = fund ρl⁻
