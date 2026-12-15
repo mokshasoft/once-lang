@@ -148,13 +148,13 @@ module XKN {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
     -- the old node null: its head (the old layer the tag 0), a build of the new node, the join
     ------------------------------------------------------------------
 
-    zw : List W
-    zw = Data.List.map (λ _ → SV-Tag 0) X.oz
+    zws : List W
+    zws = Data.List.map (λ _ → SV-Tag 0) X.oz
 
     cz : ℕ
     cz = St.fresh X.σz
 
-    lenz : length zw ≡ w
+    lenz : length zws ≡ w
     lenz = trans (Data.List.Properties.length-map (λ _ → SV-Tag 0) X.oz) (freshV-len w cz)
 
     pad : List W
@@ -170,24 +170,24 @@ module XKN {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
     cL≤b = Data.Nat.Properties.≤-trans cL≤cz (up-fresh w cz)
 
     e₁ : Env
-    e₁ = sets e X.oz zw
+    e₁ = sets e X.oz zws
 
     js′ : Nm
     js′ = proj₁ (freshV 1 (St.fresh X.σ₂z))
 
     -- the layer's names as they were
     gl₁ : gets e₁ nl ≡ gets e nl
-    gl₁ = gets-sets-below e cz X.oz zw nl (below-up nl bl cL≤cz) (freshV-ge w cz)
+    gl₁ = gets-sets-below e cz X.oz zws nl (below-up nl bl cL≤cz) (freshV-ge w cz)
 
     nilLand : ∀ {m₁ e₂ m₂ N₂ wN} → stepsS P (suc (length X.oz)) σ₀ ≡ vstate frm bl₀ X.cB e₁ m₁ sk → Tr (suc (length X.oz)) σ₀
             → stepsS P N₂ (vstate frm bl₀ X.cB e₁ m₁ sk) ≡ vstate frm bl₀ (jmp X.J (js′ ++ X.oz)) e₂ m₂ sk
             → Agr e₂ e₁ (St.fresh X.σ₂z) → gets e₂ js′ ≡ just (wN ∷ []) → LocState.halted (Mem.loc m₂) ≡ false
-            → Tr N₂ (vstate frm bl₀ X.cB e₁ m₁ sk) → X.Lands σ₀ (wN ∷ zw) m₂
+            → Tr N₂ (vstate frm bl₀ X.cB e₁ m₁ sk) → X.Lands σ₀ (wN ∷ zws) m₂
     nilLand {m₁} {e₂} {m₂} {N₂} {wN} EQ₁ T₁ EQ₂ A₂ gN h₂ T₂ =
-      X.lands-pre (suc (length X.oz)) EQ₁ (agr-sets e cL X.oz zw (Data.List.Relation.Unary.All.map (Data.Nat.Properties.≤-trans cL≤cz) (freshV-ge w cz))) T₁
+      X.lands-pre (suc (length X.oz)) EQ₁ (agr-sets e cL X.oz zws (Data.List.Relation.Unary.All.map (Data.Nat.Properties.≤-trans cL≤cz) (freshV-ge w cz))) T₁
         (X.lands-pre N₂ EQ₂ (agr-down A₂ cL≤b) T₂
-          (X.lands-jmp frm bl₀ sk hb e₂ m₂ (js′ ++ X.oz) (wN ∷ zw)
-             (gets-++⁺ e₂ js′ X.oz gN (trans (gets-agr X.oz A₂ (freshV-below w cz)) (gets-sets-fresh e w cz zw lenz))) (cong suc lenz) h₂))
+          (X.lands-jmp frm bl₀ sk hb e₂ m₂ (js′ ++ X.oz) (wN ∷ zws)
+             (gets-++⁺ e₂ js′ X.oz gN (trans (gets-agr X.oz A₂ (freshV-below w cz)) (gets-sets-fresh e w cz zws lenz))) (cong suc lenz) h₂))
 
     ------------------------------------------------------------------
     -- old nil, new nil

@@ -197,9 +197,9 @@ module SMN {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
       rz = proj₁ (freshV w cz)
       e  = VState.env σ
       m  = VState.vmem σ
-      zw : List W
-      zw = Data.List.map (λ _ → SV-Tag 0) rz
-      lenz : length zw ≡ w
+      zws : List W
+      zws = Data.List.map (λ _ → SV-Tag 0) rz
+      lenz : length zws ≡ w
       lenz = trans (Data.List.Properties.length-map (λ _ → SV-Tag 0) rz) (freshV-len w cz)
       zc = proj₁ (outZ F w J σz)
       at0 : VState.code σ ≡ brt p (JoinAt.l₀ JA) [] (JoinAt.l₁ JA) []
@@ -209,7 +209,7 @@ module SMN {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
       E₁ = trans (brt-at σ at0 gn refl ru) (jump-at σ (JoinAt.l₀ JA) [] (blk-at σ {F} hb (JoinAt.l₀ JA) (JoinAt.blk₀ JA)) refl)
       TR = tagsN-run (VState.frame σ) (VState.blocks σ) (jmp J rz) (VState.stack σ) rz 0 e m ru
       m₂ = proj₁ TR
-      e₂ = sets e rz zw
+      e₂ = sets e rz zws
       HE = proj₁ (proj₂ (proj₂ TR))
       h₂ = proj₁ (proj₂ (proj₂ (proj₂ TR)))
       AL = proj₁ (proj₂ (proj₂ (proj₂ (proj₂ TR))))
@@ -217,11 +217,11 @@ module SMN {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
       σ₂ = vstate (VState.frame σ) (VState.blocks σ) (jmp J rz) e₂ m₂ (VState.stack σ)
       L′ : VLow F c
       L′ = vlow (en ∥ₙ (js ∷ ns₀)) ec kk kg σJ (JoinAt.finJ JA)
-      e₃ = sets e₂ js zw
+      e₃ = sets e₂ js zws
       σ₃ = vstate (VState.frame σ) (VState.blocks σ) (codeOf F L′) e₃ m₂ (VState.stack σ)
       E₃ : stepS P σ₂ ≡ σ₃
       E₃ = trans (jmp-at σ₂ refl h₂)
-                 (jump-at σ₂ J rz (blk-at σ₂ {F} hb J (JoinAt.blkJ JA)) (gets-sets-fresh e w cz zw lenz))
+                 (jump-at σ₂ J rz (blk-at σ₂ {F} hb J (JoinAt.blkJ JA)) (gets-sets-fresh e w cz zws lenz))
       N = suc (length rz + 1)
       EQ : stepsS P N σ ≡ σ₃
       EQ = trans (cong (stepsS P (length rz + 1)) E₁)
@@ -241,12 +241,12 @@ module SMN {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
       gez : All (cL ≤_) rz
       gez = Data.List.Relation.Unary.All.map (Data.Nat.Properties.≤-trans cz≥) (freshV-ge w cz)
       rd = rdOf θ σ
-      vvz : VV rd (minl {B = LF∙ G (μt (Kone ⊕f G))} mone) zw
+      vvz : VV rd (minl {B = LF∙ G (μt (Kone ⊕f G))} mone) zws
       vvz = vinl vone (trans (Data.List.Properties.length-map (λ _ → SV-Tag 0) (proj₁ (freshV w′ (suc cz)))) (freshV-len w′ (suc cz)))
       cfgR : CfgN rd e₃ (en ∥ₙ (js ∷ ns₀)) (es ∥ minl mone ∷ˢ os)
-      cfgR = envN-sets cL js zw en es be gej (envN-sets cL rz zw en es be gez pe)
-           , ( (zw , gets-sets-fresh e₂ w cL zw lenz , vvz)
-             , stkN-sets cL js zw ns₀ os bo gej (stkN-sets cL rz zw ns₀ os bo gez po) )
+      cfgR = envN-sets cL js zws en es be gej (envN-sets cL rz zws en es be gez pe)
+           , ( (zws , gets-sets-fresh e₂ w cL zws lenz , vvz)
+             , stkN-sets cL js zws ns₀ os bo gej (stkN-sets cL rz zws ns₀ os bo gez po) )
       hq : (LocState.heapMem (Mem.loc m₂) , Mem.alloc m₂) ≡ (LocState.heapMem (Mem.loc m) , Mem.alloc m)
       hq = cong₂ _,_ HE AL
       W₃ : VRelated c r (es ∥ minl mone ∷ˢ os) n σ₃

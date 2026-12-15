@@ -32,8 +32,9 @@ open import Once.LinCore.Core.Values fmt bw using (MV; mone; minl; minr; mbase; 
 open import Once.LinCore.Events.Semantics fmt ans bw
   using (Run; gives; Move; Leaf; View; Call;
          r-move; r-∘; r-⊗; r-leaf; r-view; r-call; r-cata; r-cata-reuse; r-bcata; r-lend; r-op; r-iter; r-tmp;
-         mv-inl; mv-inr; mv-const; lf-In; lf-Outμ; lf-lam; lf-lamω; lf-lamωᶜ; lf-unf; play; play-weave; ios; ios-weave)
+         vw-case₁; vw-case₂; mv-inl; mv-inr; mv-const; lf-In; lf-Outμ; lf-lam; lf-lamω; lf-lamωᶜ; lf-unf; play; play-weave; ios; ios-weave)
 open import Once.LinCore.VCode.Sim.Base.Relation fmt ans bw using (Mute)
+open import Once.LinCore.Core.BoolSwap fmt using (bswap)
 open import Once.LinCore.Events.FreeMonoid using (Weave)
 open import Once.LinCore.VCode.Sim.Base.Prim fmt ans bw using (weave-na)
 
@@ -90,6 +91,21 @@ inr-inv (p-tmp P wv)          = let (e₁ , e₂ , m) = inr-inv P in e₁ , e₂
 inr-inv (p-leaf ())
 inr-inv (p-rest (c-view ()))
 inr-inv (p-rest (c-call ()))
+
+-- ★ Bool's braiding (`Core.BoolSwap.bswap`): the other injection. Over the run itself, not its `PRun`: the view's
+-- sub-run is the injection's
+bnot : MV (One ⊕t One) → MV (One ⊕t One)
+bnot (minl a) = minr a
+bnot (minr b) = minl b
+
+bsw-inv : ∀ {Γ} {ds : Defs Γ} {v : MV (One ⊕t One)} {w n n′ t}
+        → Run ds (bswap {Γ} {One}) mone v n (gives w n′) t → (w ≡ bnot v) × (n′ ≡ n) × All Mute t
+bsw-inv (r-tmp R wv _)      = let (e₁ , e₂ , m) = bsw-inv R in e₁ , e₂ , weave-na wv m
+bsw-inv (r-view vw-case₁ R) = inr-inv (prun R)
+bsw-inv (r-view vw-case₂ R) = inl-inv (prun R)
+bsw-inv (r-move ())
+bsw-inv (r-leaf ())
+bsw-inv (r-call () _)
 
 const-inv : ∀ {Γ} {ds : Defs Γ} {b} {lv : Lit b} {v : MV One} {w : MV (Bt b)} {n n′ t}
           → PRun ds (lconst {E = One} lv) mone v n w n′ t → (w ≡ mbase (lit lv)) × (n′ ≡ n) × All Mute t

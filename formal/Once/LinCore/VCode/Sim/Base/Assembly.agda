@@ -73,7 +73,7 @@ import Once.LinCore.VCode.Sim.Base.MainEnd
 import Once.LinCore.VCode.Sim.Step.LoopEntry
 import Once.LinCore.VCode.Sim.Step.LoopDispatch
 import Once.LinCore.VCode.Sim.Step.BlockReturn
-import Once.LinCore.VCode.Sim.Step.BlockCall
+import Once.LinCore.VCode.Sim.Land.NullCall
 import Once.LinCore.VCode.Sim.Step.FoldCall
 open import Once.LinCore.Image.Simulation fmt ans bw using (isLoop)
 open import Once.LinCore.Image.Configurations fmt bw using (_∣_; _∥_; _∷ˢ_; Cfg)
@@ -165,7 +165,7 @@ module BB {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   open Once.LinCore.VCode.Sim.Step.LoopEntry.SL fmt ans bw {FS} ds f ldConst fr wordOf Pv using (land-loop; land-reti; land-disp₂)
   open Once.LinCore.VCode.Sim.Step.LoopDispatch.SD fmt ans bw {FS} ds f ldConst fr wordOf Pv using (land-disp₁)
   open Once.LinCore.VCode.Sim.Step.BlockReturn.SR fmt ans bw {FS} ds f ldConst fr wordOf Pv using (land-ret)
-  open Once.LinCore.VCode.Sim.Step.BlockCall.SB fmt ans bw {FS} ds f ldConst fr wordOf Pv using (land-callB)
+  open Once.LinCore.VCode.Sim.Land.NullCall.LN fmt ans bw {FS} ds f ldConst fr wordOf Pv using (land-callT)
   open Once.LinCore.VCode.Sim.Step.FoldCall.SS fmt ans bw {FS} ds f ldConst fr wordOf Pv fP using (MonoidArch)
   open Once.LinCore.VCode.Sim.Base.FoldCall.SM fmt ans bw {FS} ds f ldConst fr wordOf Pv fP fL using (land-call)
   open Once.LinCore.VCode.Sim.Land.FlatCall.LF fmt ans bw {FS} ds f ldConst fr wordOf Pv using (land-flatOr)
@@ -299,7 +299,7 @@ module BB {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
       ; s-ecase₁  = λ q → lift (λ inv kin b ag → land-ecase₁ q inv b)
       ; s-ecase₂  = λ q → lift (λ inv kin b ag → land-ecase₂ q inv b)
       ; s-call    = lift (λ inv kin b ag → land-call arch
-                       (λ ns → land-flatOr (flatK? _) refl (λ nf → land-callB nf (λ p → o-fn p ns) inv b) inv (proj₁ kin) b)
+                       (λ ns → land-flatOr (flatK? _) refl (λ nf → land-callT nf (λ p → o-fn p ns) inv (proj₁ kin) b) inv (proj₁ kin) b)
                        inv (proj₁ kin) b)
       ; s-ret     = lift (λ inv kin b ag → land-ret inv b)
       ; s-reti    = lift (λ inv kin b ag → land-reti inv b)

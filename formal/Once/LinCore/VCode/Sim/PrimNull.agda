@@ -40,7 +40,9 @@ open import Once.LinCore.Image.Universe fmt bw using (module ProgramW; univ; mod
 open import Once.LinCore.VCode.Syntax fmt using (VFun)
 open import Once.LinCore.VCode.Compile.Lower fmt bw using (MuLay; muLay; lay-cell; lay-null; renP; code; Nm; module Lowering)
 open import Once.LinCore.VCode.Lowering.PointLowering fmt bw using (module At)
-open import Once.LinCore.VCode.Sim.PrimDone fmt bw using (PrimDone; cell-in; cell-out; d-inl; d-inr; d-const; d-lam; d-lamω; d-lamωᶜ; d-unf; d-op)
+open import Once.LinCore.VCode.Sim.PrimDone fmt bw using (PrimDone; cell-in; cell-out; d-inl; d-inr; d-const; d-lam; d-lamω; d-lamωᶜ; d-unf; d-op; d-bsw)
+open import Once.LinCore.Core.BoolSwap fmt using (SwapV; sw; nsw; swapV; isSwap; is-inr; is-inl)
+open import Data.Bool.Base using (T)
 import Once.LinCore.VCode.Sim.Relation
 import Once.LinCore.VCode.Sim.Base.Relation
 import Once.LinCore.VCode.Sim.Base.Prim
@@ -77,6 +79,11 @@ module PN {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
     outN lay-cell q nd = ⊥-elim (nd (cell-out q))
     outN lay-null q nd = n-out q
 
+    -- a case in the universe is Bool's braiding, done
+    bswD : ∀ {Δ A B C} {f₁ : LTm Δ A C} {g₁ : LTm Δ B C} (s : SwapV f₁ g₁) → T (isSwap s) → PrimDone (lcase f₁ g₁)
+    bswD (sw is-inr is-inl) _ = d-bsw
+    bswD nsw ()
+
   -- ★ a prim lowered to code whose step is not done: a null-nil node's
   refute : ∀ {Δ} {ds′ : Defs Δ} {A B} (g : LTm Δ A B) → ¬ PrimDone g → PrimIn ds′ g → (ns : Nm) → renP g ns ≡ code → NullPrim g
   refute (lIn {F = F₁}) nd _ _ _   = inN (muLay F₁) refl nd
@@ -103,7 +110,7 @@ module PN {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   refute (_ ∘l _) _ () _ _
   refute (_ ⊗l _) _ () _ _
   refute dup _ () _ _
-  refute (lcase _ _) _ () _ _
+  refute (lcase f₁ g₁) nd p _ _    = ⊥-elim (nd (bswD (swapV f₁ g₁) p))
   refute lzero _ () _ _
   refute (lcata _ _ _) _ () _ _
   refute (lapp _) _ () _ _
