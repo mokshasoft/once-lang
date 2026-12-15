@@ -22,12 +22,14 @@ module Once.LinCore.CoreOpt.WalkLaws (fmt : TargetNum) (ans : FFIAnswers) where
 open import Data.Product.Base using (_×_; _,_)
 open import Data.Maybe.Base using (just; nothing)
 open import Data.Sum.Base using (_⊎_; inj₁; inj₂)
+open import Data.Sum.Relation.Binary.Pointwise using (Pointwise)
+import Data.Sum.Relation.Binary.Pointwise as PW
 open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; cong)
 open import Once.IR.Semantics.Iterative using (T∞; iter∞)
 open import Once.LinCore.Core.Syntax fmt
 open import Once.LinCore.Core.Meaning fmt ans
 open Sem using (Lᶜ)
-open import Once.LinCore.Events.Bisimilarity fmt ans using (_≈_; ≈-refl; >>=-cong; iter-cong)
+open import Once.LinCore.Events.Bisimilarity fmt ans using (_≈_; ≈-refl; >>=-cong; iter-cong; _≈[_]_; ret≈R; >>=-congR; iter-congR)
 open import Once.LinCore.CoreOpt.Rewrite fmt using (m1; m2; blk?; walkB; WalkV; wv-L; wv-N; wv-no; walkV)
 open import Once.LinCore.CoreOpt.MaybeLaws fmt using (OkM)
 
@@ -54,6 +56,43 @@ walkN-cong (inμ (inj₁ u)) rr s = >>=-cong (rr s) (next-cong (iter∞-cong rr)
 walkN-cong (inμ (inj₂ t)) rr s = >>=-cong (rr s) (next-cong (walkN-cong t rr))
 
 ------------------------------------------------------------------------
+-- … and related rounds (`_≈[_]_`, states related by `RS`, results by `RB`)
+------------------------------------------------------------------------
+
+next-congR : ∀ {X X′ B B′ : Set} {RS : X → X′ → Set} {RB : B → B′ → Set} {k : X → T∞ B} {k′ : X′ → T∞ B′}
+           → (∀ {x x′} → RS x x′ → k x ≈[ RB ] k′ x′) → ∀ {y y′} → Pointwise RB RS y y′ → next k y ≈[ RB ] next k′ y′
+next-congR kk (PW.inj₁ r) = ret≈R r
+next-congR kk (PW.inj₂ r) = kk r
+
+walkL-congR : ∀ {b} {S S′ B B′ : Set} {RS : Mu (Kone ⊕f (Kb b ⊗f Idf)) × S → Mu (Kone ⊕f (Kb b ⊗f Idf)) × S′ → Set}
+              {RB : B → B′ → Set} (l : Mu (Kone ⊕f (Kb b ⊗f Idf)))
+              {r : Mu (Kone ⊕f (Kb b ⊗f Idf)) × S → T∞ (B ⊎ (Mu (Kone ⊕f (Kb b ⊗f Idf)) × S))}
+              {r′ : Mu (Kone ⊕f (Kb b ⊗f Idf)) × S′ → T∞ (B′ ⊎ (Mu (Kone ⊕f (Kb b ⊗f Idf)) × S′))}
+            → (∀ {s s′} → RS s s′ → r s ≈[ Pointwise RB RS ] r′ s′) → ∀ {s s′} → RS s s′ → walkIterL l r s ≈[ RB ] walkIterL l r′ s′
+walkL-congR (inμ (inj₁ u))       rr rs = >>=-congR (rr rs) (next-congR (λ r → iter-congR rr (rr r)))
+walkL-congR (inμ (inj₂ (h , t))) rr rs = >>=-congR (rr rs) (next-congR (walkL-congR t rr))
+
+walkN-congR : ∀ {S S′ B B′ : Set} {RS : Mu (Kone ⊕f Idf) × S → Mu (Kone ⊕f Idf) × S′ → Set} {RB : B → B′ → Set}
+              (l : Mu (Kone ⊕f Idf)) {r : Mu (Kone ⊕f Idf) × S → T∞ (B ⊎ (Mu (Kone ⊕f Idf) × S))}
+              {r′ : Mu (Kone ⊕f Idf) × S′ → T∞ (B′ ⊎ (Mu (Kone ⊕f Idf) × S′))}
+            → (∀ {s s′} → RS s s′ → r s ≈[ Pointwise RB RS ] r′ s′) → ∀ {s s′} → RS s s′ → walkIterN l r s ≈[ RB ] walkIterN l r′ s′
+walkN-congR (inμ (inj₁ u)) rr rs = >>=-congR (rr rs) (next-congR (λ r → iter-congR rr (rr r)))
+walkN-congR (inμ (inj₂ t)) rr rs = >>=-congR (rr rs) (next-congR (walkN-congR t rr))
+
+-- two loops read the same way: both walks of one kind, or neither
+data Same {Γ E} : ∀ {A C} {f f′ : Tm Γ E A C} {β : Blk f} {β′ : Blk f′} → WalkV β → WalkV β′ → Set where
+  s-L  : ∀ {b A B} {nc nc′ : Tm Γ E (One ⊗t A) B} {st st′ : Tm Γ E ((Bt b ⊗t One) ⊗t A) A}
+         {βn : Blk nc} {βs : Blk st} {βn′ : Blk nc′} {βs′ : Blk st′} → Same (wv-L βn βs) (wv-L βn′ βs′)
+  s-N  : ∀ {A B} {nc nc′ : Tm Γ E (One ⊗t A) B} {st st′ : Tm Γ E (One ⊗t A) A}
+         {βn : Blk nc} {βs : Blk st} {βn′ : Blk nc′} {βs′ : Blk st′} → Same (wv-N βn βs) (wv-N βn′ βs′)
+  s-no : ∀ {A C} {f f′ : Tm Γ E A C} {β : Blk f} {β′ : Blk f′} → Same (wv-no {β = β}) (wv-no {β = β′})
+
+same-refl : ∀ {Γ E A C} {f : Tm Γ E A C} {β : Blk f} (v : WalkV β) → Same v v
+same-refl (wv-L βn βs) = s-L
+same-refl (wv-N βn βs) = s-N
+same-refl wv-no        = s-no
+
+------------------------------------------------------------------------
 -- A walk over bisimilar parts (its round's skeleton reads no environment)
 ------------------------------------------------------------------------
 
@@ -68,27 +107,28 @@ module _ {Γ : Cx} (ρ : Env Γ) where
     dist-≈ y z (x , inj₁ a) = ≈-refl
     dist-≈ y z (x , inj₂ b) = ≈-refl
 
+    caseC : ∀ {E E′ A B C} {f : Tm Γ E A C} {g : Tm Γ E B C} {f′ : Tm Γ E′ A C} {g′ : Tm Γ E′ B C} {y : ⟦ E ⟧} {z : ⟦ E′ ⟧}
+          → (∀ a → Lᶜ ρ f y a ≈ Lᶜ ρ f′ z a) → (∀ b → Lᶜ ρ g y b ≈ Lᶜ ρ g′ z b) → ∀ w → Lᶜ ρ (lcase f g) y w ≈ Lᶜ ρ (lcase f′ g′) z w
+    caseC hf hg (inj₁ a) = hf a
+    caseC hf hg (inj₂ b) = hg b
+
   roundL-≈ : ∀ {E E′ b A B} {nc : Tm Γ E (One ⊗t A) B} {nc′ : Tm Γ E′ (One ⊗t A) B} {st : Tm Γ E ((Bt b ⊗t One) ⊗t A) A} {st′ : Tm Γ E′ ((Bt b ⊗t One) ⊗t A) A}
              (βn : Blk nc) (βs : Blk st) (βn′ : Blk nc′) (βs′ : Blk st′) {y : ⟦ E ⟧} {z : ⟦ E′ ⟧}
            → (∀ x → Lᶜ ρ nc y x ≈ Lᶜ ρ nc′ z x) → (∀ x → Lᶜ ρ st y x ≈ Lᶜ ρ st′ z x)
            → ∀ x → Lᶜ ρ (idx (k-roundL βn βs)) y x ≈ Lᶜ ρ (idx (k-roundL βn′ βs′)) z x
   roundL-≈ {E = E} {E′} {b = b} {A = A} βn βs βn′ βs′ {y} {z} hn hs x =
-    >>=-cong (>>=-cong ≈-refl (dist-≈ {E = E} {E′ = E′} {X = A} {A = One} {B = LF∙ (Kb b ⊗f Idf) (μt (Kone ⊕f (Kb b ⊗f Idf)))} y z)) arm
-    where
-      arm : ∀ w → _
-      arm (inj₁ u) = >>=-cong (>>=-cong ≈-refl hn) (λ _ → ≈-refl)
-      arm (inj₂ v) = >>=-cong (>>=-cong ≈-refl (λ p → >>=-cong ≈-refl (λ a′ → >>=-cong (>>=-cong ≈-refl hs) (λ _ → ≈-refl)))) (λ _ → ≈-refl)
+    >>=-cong (>>=-cong ≈-refl (dist-≈ {E = E} {E′ = E′} {X = A} {A = One} {B = LF∙ (Kb b ⊗f Idf) (μt (Kone ⊕f (Kb b ⊗f Idf)))} y z))
+      (caseC (λ u → >>=-cong (>>=-cong ≈-refl hn) (λ _ → ≈-refl))
+      (λ v → >>=-cong (>>=-cong ≈-refl (λ p → >>=-cong ≈-refl (λ a′ → >>=-cong (>>=-cong ≈-refl hs) (λ _ → ≈-refl)))) (λ _ → ≈-refl)))
 
   roundN-≈ : ∀ {E E′ A B} {nc : Tm Γ E (One ⊗t A) B} {nc′ : Tm Γ E′ (One ⊗t A) B} {st : Tm Γ E (One ⊗t A) A} {st′ : Tm Γ E′ (One ⊗t A) A}
              (βn : Blk nc) (βs : Blk st) (βn′ : Blk nc′) (βs′ : Blk st′) {y : ⟦ E ⟧} {z : ⟦ E′ ⟧}
            → (∀ x → Lᶜ ρ nc y x ≈ Lᶜ ρ nc′ z x) → (∀ x → Lᶜ ρ st y x ≈ Lᶜ ρ st′ z x)
            → ∀ x → Lᶜ ρ (idx (k-roundN βn βs)) y x ≈ Lᶜ ρ (idx (k-roundN βn′ βs′)) z x
   roundN-≈ {E = E} {E′} {A = A} βn βs βn′ βs′ {y} {z} hn hs x =
-    >>=-cong (>>=-cong ≈-refl (dist-≈ {E = E} {E′ = E′} {X = A} {A = One} {B = LF∙ Idf (μt (Kone ⊕f Idf))} y z)) arm
-    where
-      arm : ∀ w → _
-      arm (inj₁ u) = >>=-cong (>>=-cong ≈-refl hn) (λ _ → ≈-refl)
-      arm (inj₂ v) = >>=-cong (>>=-cong ≈-refl (λ p → >>=-cong ≈-refl (λ a′ → >>=-cong (>>=-cong ≈-refl hs) (λ _ → ≈-refl)))) (λ _ → ≈-refl)
+    >>=-cong (>>=-cong ≈-refl (dist-≈ {E = E} {E′ = E′} {X = A} {A = One} {B = LF∙ Idf (μt (Kone ⊕f Idf))} y z))
+      (caseC (λ u → >>=-cong (>>=-cong ≈-refl hn) (λ _ → ≈-refl))
+      (λ v → >>=-cong (>>=-cong ≈-refl (λ p → >>=-cong ≈-refl (λ a′ → >>=-cong (>>=-cong ≈-refl hs) (λ _ → ≈-refl)))) (λ _ → ≈-refl)))
 
   -- ★ two walks over bisimilar parts are bisimilar
   walkL-≈ : ∀ {E E′ b A B} {nc : Tm Γ E (One ⊗t A) B} {nc′ : Tm Γ E′ (One ⊗t A) B} {st : Tm Γ E ((Bt b ⊗t One) ⊗t A) A} {st′ : Tm Γ E′ ((Bt b ⊗t One) ⊗t A) A}
