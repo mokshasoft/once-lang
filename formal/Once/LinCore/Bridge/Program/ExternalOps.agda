@@ -55,7 +55,7 @@ import Data.Fin
 open import Once.LinCore.Bridge.Expr.Translate fmt
   using (weakR; splitR; vatR; navR; bindR; eraseR; eraseL⁺; navC; lvNav; pthS; pvar; pcOf; pathRd; pathPU; pu; agree; mpath?;
          apω; dist; cast; appS; bind0; atEmpty; Lfst; Lsnd; Lmorph;
-         Pth; p-var; p-fst; p-snd; p-mfst; p-msnd; Rd; rd-path; rd-int; rd-float; rd-num; rd-pair; rd-coe; rd-app; rd-fold; fdc; fdc-coe; fc; fa-path; fa-coe; FDC; foldOf; PairRd; pr-fst; pr-snd; pairRd?; coeRd; rdw?; rdx?; pth?; Rp; Rt; lentS; scrutL; pairL; scrutA; appL; appR; cp?; CP; cp;
+         Pth; p-var; p-fst; p-snd; p-mfst; p-msnd; Rd; rd-path; rd-int; rd-float; rd-num; rd-pair; rd-coe; rd-app; rd-fold; rd-call; fdc; fdc-coe; fc; fa-path; fa-coe; FDC; foldOf; PairRd; pr-fst; pr-snd; pairRd?; coeRd; rdw?; rdx?; pth?; Rp; Rt; lentS; scrutL; pairL; scrutA; appL; appR; cp?; CP; cp;
          IsPj; pj-id; pj-fst; pj-snd; PjL; pjl; Arm; arm-map; arm-comp; arm?; splitP; ArmD; armOf)
 open import Once.LinCore.Bridge.Expr.PathUse
   using (LU; whole; onlyL; onlyR; bothLR; _⊑ₗ_; ⊑w; ⊑L; ⊑LB; ⊑R; ⊑RB; ⊑B; PUse; []; _∷_; _+ᵖ_; ⊑none; ⊑just; _⊑ᵖ_;
@@ -288,6 +288,15 @@ module Ops (Σι : ISig) where
       (ok-Rt da (⊑ᵖ-trans (⊑ᵖ-+ˡ (pu a) (pu b)) q) ra , ok-Rt db (⊑ᵖ-trans (⊑ᵖ-+ʳ (pu a) (pu b)) q) rb) , tt
     ok-Rt {Γ = Γ} (rd-app {f = f} {x = x} p d) q (rf , rx) =
       ok-Rp {Γ = Γ} p (pthS {L = L} p (⊑ᵖ-trans (⊑ᵖ-+ˡ (pu f) (pu x)) q)) tt , ok-Rt d (⊑ᵖ-trans (⊑ᵖ-+ʳ (pu f) (pu x)) q) rx
+    -- (plan 0.159 M-Bridge (a)) a named definition applied to a read: its label's call, no op
+    ok-Rt (rd-call {A = A} {B} {f = f} {x = x} (cl-def name) d) q (rf , rx) =
+      ok-callM (rs (bare name) ⌊ A ⌋ ⌊ B ⌋ (grade G.pure)) rf , ok-Rt d (⊑ᵖ-trans (⊑ᵖ-+ʳ (pu f) (pu x)) q) rx
+    ok-Rt (rd-call {A = A} {B} {f = f} {x = x} (cl-poly name _) d) q (rf , rx) =
+      ok-callM (rs (bare name) ⌊ A ⌋ ⌊ B ⌋ (grade G.pure)) rf , ok-Rt d (⊑ᵖ-trans (⊑ᵖ-+ʳ (pu f) (pu x)) q) rx
+    ok-Rt (rd-call {f = f} {x = x} (cl-coe name {A′} {B′} {π′} p vf _) d) q (rf , rx) =
+      ok-fnCast (cong ⟪_⟫ (erase-eq p vf)) (ok-callM (rs (bare name) ⌊ A′ ⌋ ⌊ B′ ⌋ (grade π′)) rf) , ok-Rt d (⊑ᵖ-trans (⊑ᵖ-+ʳ (pu f) (pu x)) q) rx
+    ok-Rt (rd-call {f = f} {x = x} (cl-coeC name {A′} {B′} {π′} p vf _) d) q (rf , rx) =
+      ok-fnCast (cong ⟪_⟫ (erase-eq p vf)) (ok-callM (rs (bare name) ⌊ A′ ⌋ ⌊ B′ ⌋ (grade π′)) rf) , ok-Rt d (⊑ᵖ-trans (⊑ᵖ-+ʳ (pu f) (pu x)) q) rx
     -- ★ D522 (c): the lent fold runs the algebra's closure, built as `Lq` builds it
     ok-Rt {Γ = Γ} (rd-fold {f = f} {x = x} c (fa-path px)) q (ra , rx) =
       ok-Rp {Γ = Γ} px (pthS {L = L} px (⊑ᵖ-trans (⊑ᵖ-+ʳ (pu f) (pu x)) q)) (ok-foldOf c ra)
