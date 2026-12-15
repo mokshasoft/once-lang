@@ -38,14 +38,14 @@ open import Once.LinCore.CoreOpt.KnownClosure fmt using (Kc; kc-c; kc-l; kc-loop
 open import Once.LinCore.CoreOpt.KnownSelect fmt using (SelV; sv; nsv; selV; selS; selR; pickT; selC; injOf)
 open import Once.LinCore.CoreOpt.KnownClosure fmt using (flatL)
 import Once.LinCore.CoreOpt.AccLoop
-open import Once.LinCore.CoreOpt.AccLoop fmt using (accAt; accLeaf; ac?; acBy; AcV; av; av-other; acV; acFn; FnV; fv; fv-other; fnV;
+open import Once.LinCore.CoreOpt.AccLoop fmt using (accAt; accLeaf; pureFd; smcFd; fdSmc; ac?; acBy; AcV; av; av-other; acV; acFn; FnV; fv; fv-other; fnV;
   loopF; loopC; loopR; loopB; roundW; CsV; cs-case; cs-other; csV; castP; consP; consT; armCall; armBy; callFd; RdV; rd-fst;
   rd-snd; rd-other; rdV; armStep; stepBy; stepFd; stepMv; PlTo; plF?; fdTail; kcTail; tailE; tailO; tailBev; tailFst; tailSnd;
   tailLend; postE; preE; tailEv; moveO; postO; kNo)
 open import Once.SourcePath using (SrcPath)
 open import Once.LinCore.Core.BoolSwap fmt using (isBool)
 open import Relation.Binary.PropositionalEquality using (refl)
-open import Data.Bool.Base using (true; false)
+open import Data.Bool.Base using (Bool; true; false)
 open import Once.LinCore.CoreOpt.ExpMap fmt using (Mp; mp-ev; mp-lift; mp-pre; MpV; mpv; mp?; mpSub; expG; expMap)
 import Data.Bool
 open import Once.LinCore.CoreOpt.MaybeLaws fmt using (OkM; okTriv; m1-ok; m2-ok; bind-ok)
@@ -1017,6 +1017,15 @@ module _ {Γ} (ds : Defs Γ) {Z : List Sig} where
     fdTail-ok (fd-r f d) πk h         = fdTail-ok d πk (r⊆ {xs = P ds f} h)
     fdTail-ok (fd-b d) πk h           = m1A-ok blift (fdTail d πk) (λ _ x → x) (fdTail-ok d πk h)
 
+    -- (the structural filter keeps what it keeps)
+    smcFd-ok : ∀ {E S T Y} {q : Tm Γ E S T} {π : Pos T Y} {Q : Fd q π → Set} (b : Bool) (d : Fd q π) → Q d → OkM Q (smcFd b d)
+    smcFd-ok true  d qd = qd
+    smcFd-ok false d qd = tt
+
+    pureFd-ok : ∀ {E S T Y} {q : Tm Γ E S T} {π : Pos T Y} {Q : Fd q π → Set} (md : Maybe (Fd q π)) → OkM Q md → OkM Q (pureFd md)
+    pureFd-ok (just d) qd = smcFd-ok (fdSmc d) d qd
+    pureFd-ok nothing  qd = tt
+
     -- the nil arm's call and the cons arm's step
     callFd-ok : ∀ {X T g A B} {c : Tm Γ X T (Fn many g A B)} (md : Maybe (Fd c here)) → OkM FOk md → P ds c ⊆ Z
               → OkM (λ t → P ds t ⊆ Z) (callFd md)
@@ -1027,7 +1036,7 @@ module _ {Γ} (ds : Defs Γ) {Z : List Sig} where
     armBy-ok : ∀ {X T g A B} (c : Tm Γ X T (Fn many g A B)) (v : RdV c) → P ds c ⊆ Z → OkM (λ t → P ds t ⊆ Z) (armBy c v)
     armBy-ok _ (rd-fst f) h = m1A-ok bfst (armCall f) (λ _ x → x) (armCall-ok f h)
     armBy-ok _ (rd-snd f) h = m1A-ok bsnd (armCall f) (λ _ x → x) (armCall-ok f h)
-    armBy-ok c rd-other h   = callFd-ok (fd? at-acc c here) (fdW?-ok (λ c′ → kcAt at-acc c′) (kcLeaf-ok at-acc) c here) h
+    armBy-ok c rd-other h   = callFd-ok (pureFd (fd? at-acc c here)) (pureFd-ok (fd? at-acc c here) (fdW?-ok (λ c′ → kcAt at-acc c′) (kcLeaf-ok at-acc) c here)) h
     armCall-ok c h = armBy-ok c (rdV c) h
 
     stepMv-ok : ∀ {X T U g A R} {c : Tm Γ X T U} {π : Pos U (Fn many g A R)} (d : Fd c π) {w : Tm Γ X T (fdX d)}
@@ -1049,7 +1058,7 @@ module _ {Γ} (ds : Defs Γ) {Z : List Sig} where
               → OkM (λ t → P ds t ⊆ Z) (stepBy π₀ c v)
     stepBy-ok π₀ _ (rd-fst f) h = m1A-ok bfst (armStep π₀ f) (λ _ x → x) (armStep-ok π₀ f h)
     stepBy-ok π₀ _ (rd-snd f) h = m1A-ok bsnd (armStep π₀ f) (λ _ x → x) (armStep-ok π₀ f h)
-    stepBy-ok π₀ c rd-other h   = stepFd-ok π₀ (fd? at-acc c here) h
+    stepBy-ok π₀ c rd-other h   = stepFd-ok π₀ (pureFd (fd? at-acc c here)) h
     armStep-ok π₀ c h = stepBy-ok π₀ c (rdV c) h
 
     -- the loop: its round's parts the arms' and structural maps

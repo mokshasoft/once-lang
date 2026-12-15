@@ -18,7 +18,7 @@
 -- just now), so the rule is the β rule of `KnownClosure` with one more kind of leaf (`accLeaf`).
 --
 -- Conditions: the functor is a `LoopL` one; the algebra a case of two arms, each a closure built from the
--- arm's input (`fd? at-acc`); the cons arm's body ends in its one call of `k` (`tailO` for an owned body,
+-- arm's input (`fd? at-acc`) through structural maps alone (`fdSmc`: no event before the call); the cons arm's body ends in its one call of `k` (`tailO` for an owned body,
 -- `tailE` for a lent one), `k` moved there by structural maps only, and read nowhere else (`sub` with
 -- `kno`); the round a finite block.
 --
@@ -34,6 +34,7 @@ open import Once.Spec.Numerics using (TargetNum)
 module Once.LinCore.CoreOpt.AccLoop (fmt : TargetNum) where
 
 open import Data.Maybe using (Maybe; just; nothing)
+open import Data.Bool.Base using (Bool; true; false; _∧_)
 open import Data.Product.Base using (Σ; _,_)
 open import Once.SourcePath using (SrcPath)
 open import Once.LinCore.Core.Syntax fmt
@@ -192,6 +193,53 @@ fdTail (fd-b d) πk   = m1 blift (fdTail d πk)
 -- The arms: a closure built from the arm's input, under reads of the algebra's environment
 ------------------------------------------------------------------------
 
+-- ★ (decided 2026-12-15) AN ARM BUILDS ITS CLOSURE WITHOUT AN EVENT. The fold runs every arm before the
+-- call, innermost layer first; the loop runs the nil arm's environment last and each cons arm's at its
+-- round, so an arm whose environment emits an event (an `lop`, an `lapp`) would reorder the trace: the rule
+-- was unsound there. The arm's closure is reached through structural maps (`Fd`, `Pl`), but a pair's other
+-- half (`fd-l`, `fd-r`, `pl-⊗l`, `pl-⊗r`) and a composite's first part (`fd-f`) are any terms; each must
+-- be a structural map too: the SMC's generators `Pl` names (identity, composite, ⊗, associators, braiding,
+-- unitors, lifts), nothing else.
+smc? : ∀ {Γ E T U} → Tm Γ E T U → Bool
+smc? lid       = true
+smc? (f ∘l g)  = smc? f ∧ smc? g
+smc? (f ⊗l g)  = smc? f ∧ smc? g
+smc? lassoc    = true
+smc? lassoc⁻   = true
+smc? lswap     = true
+smc? ρl        = true
+smc? ρl⁻       = true
+smc? lul       = true
+smc? lul⁻      = true
+smc? (blift f) = smc? f
+{-# CATCHALL #-}
+smc? t         = false
+
+plSmc : ∀ {Γ E T U Y} {w : Tm Γ E T U} {π : Pos U Y} {π₀ : Pos T Y} → Pl w π π₀ → Bool
+plSmc (pl-∘ p p′)  = plSmc p ∧ plSmc p′
+plSmc (pl-⊗l p g)  = plSmc p ∧ smc? g
+plSmc (pl-⊗r f p)  = smc? f ∧ plSmc p
+plSmc (pl-b p)     = plSmc p
+{-# CATCHALL #-}
+plSmc p            = true
+
+fdSmc : ∀ {Γ E S T Y} {q : Tm Γ E S T} {π : Pos T Y} → Fd q π → Bool
+fdSmc (fd-k k)   = true
+fdSmc (fd-f d g) = fdSmc d ∧ smc? g
+fdSmc (fd-g p d) = plSmc p ∧ fdSmc d
+fdSmc (fd-l d g) = fdSmc d ∧ smc? g
+fdSmc (fd-r f d) = smc? f ∧ fdSmc d
+fdSmc (fd-b d)   = fdSmc d
+
+-- (an arm's closure, kept when it is reached without an event)
+smcFd : ∀ {Γ E S T Y} {q : Tm Γ E S T} {π : Pos T Y} → Bool → Fd q π → Maybe (Fd q π)
+smcFd true  d = just d
+smcFd false d = nothing
+
+pureFd : ∀ {Γ E S T Y} {q : Tm Γ E S T} {π : Pos T Y} → Maybe (Fd q π) → Maybe (Fd q π)
+pureFd (just d) = smcFd (fdSmc d) d
+pureFd nothing  = nothing
+
 -- (whether a term reads a part of its environment, a view so the arms split only there)
 data RdV {Γ : Cx} : ∀ {X T C} → Tm Γ X T C → Set where
   rd-fst   : ∀ {X₁ X₂ T C} (f : Tm Γ X₁ T C) → RdV (bfst {E₂ = X₂} f)
@@ -212,7 +260,7 @@ callFd nothing  = nothing
 armBy : ∀ {Γ X T g A B} (c : Tm Γ X T (Fn many g A B)) → RdV c → Maybe (Tm Γ X (T ⊗t A) B)
 armBy _ (rd-fst f) = m1 bfst (armCall f)
 armBy _ (rd-snd f) = m1 bsnd (armCall f)
-armBy c rd-other   = callFd (fd? at-acc c here)
+armBy c rd-other   = callFd (pureFd (fd? at-acc c here))
 armCall c = armBy c (rdV c)
 
 -- the cons arm's step: `k` at `π₀` of its input, the accumulator stepped
@@ -229,7 +277,7 @@ stepBy : ∀ {Γ X T g A R} (π₀ : Pos T (Fn many g A R)) (c : Tm Γ X T (Fn m
        → Maybe (Tm Γ X (put π₀ One ⊗t A) A)
 stepBy π₀ _ (rd-fst f) = m1 bfst (armStep π₀ f)
 stepBy π₀ _ (rd-snd f) = m1 bsnd (armStep π₀ f)
-stepBy π₀ c rd-other   = stepFd π₀ (fd? at-acc c here)
+stepBy π₀ c rd-other   = stepFd π₀ (pureFd (fd? at-acc c here))
 armStep π₀ c = stepBy π₀ c (rdV c)
 
 ------------------------------------------------------------------------
