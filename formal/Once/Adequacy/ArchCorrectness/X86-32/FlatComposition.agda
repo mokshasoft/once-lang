@@ -29,7 +29,7 @@ open import Once.CCC.FrameSemantics using (FrameSemantics)
 module Once.Adequacy.ArchCorrectness.X86-32.FlatComposition (FS : FrameSemantics) where
 
 open import Data.Nat.Base using (ℕ; zero; suc; _+_)
-open import Data.Bool.Base using (Bool; true; false)
+open import Data.Bool.Base using (Bool; true; false; if_then_else_)
 open import Data.Maybe.Base using (just)
 open import Data.List using ([]; _∷_; _++_)
 open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl)
@@ -40,7 +40,7 @@ open import Once.Type using (fits-int; fits-float)
 import Once.CCC.Target.X86-32.Semantics as X
 import Once.CCC.Target.X86-32.Syntax as XS
 open import Once.CCC.Target.X86-32.Syntax
-  using (Program; mov; lea; add; sub; sbb; imul; cmp; test; jmp; je; jne; call; call-sym; call-l; ret; push; pop; nop; ud2; jbe-fwd; local-1; jbe-fwd2; local-2; label; mov-code; jmp-l; reg; imm; slots)
+  using (Program; mov; lea; add; sub; sbb; imul; cltd; idiv; setcc; movzb; jcc; cmp; test; jmp; je; jne; call; call-sym; call-l; ret; push; pop; nop; ud2; jbe-fwd; local-1; jbe-fwd2; local-2; label; mov-code; jmp-l; reg; imm; slots)
 open import Once.Target.X86-32.PhysReg using (esp)
 open import Once.CCC.Target.X86-32.AbstractToX86-32 using (compile-abstract; compile-trace; fits-or-out; room-code; room-fits?; start-tail; part; heap-room; heap-code; room-code′; lower-pick; lower-room-c; sigop-code)
 open import Once.CCC.Codegen.SigOpCall using (block-answer)
@@ -62,6 +62,11 @@ is-label? (add _ _) = false
 is-label? (sub _ _) = false
 is-label? (sbb _ _) = false
 is-label? (imul _ _) = false
+is-label? cltd = false
+is-label? (idiv _) = false
+is-label? (setcc _ _) = false
+is-label? (movzb _ _) = false
+is-label? (jcc _ _) = false
 is-label? (cmp _ _) = false
 is-label? (test _ _) = false
 is-label? (jmp _) = false
@@ -94,6 +99,11 @@ skip-law t (add _ _) rest xi _ = refl
 skip-law t (sub _ _) rest xi _ = refl
 skip-law t (sbb _ _) rest xi _ = refl
 skip-law t (imul _ _) rest xi _ = refl
+skip-law t cltd rest xi _ = refl
+skip-law t (idiv _) rest xi _ = refl
+skip-law t (setcc _ _) rest xi _ = refl
+skip-law t (movzb _ _) rest xi _ = refl
+skip-law t (jcc _ _) rest xi _ = refl
 skip-law t (cmp _ _) rest xi _ = refl
 skip-law t (test _ _) rest xi _ = refl
 skip-law t (jmp _) rest xi _ = refl
@@ -138,6 +148,8 @@ import Once.CCC.Target.X86-32.RegSigop as RSig
 open import Once.Arith.Machine.TwoAddr using (module TwoAddr)
 import Data.Unit
 import Data.List.Relation.Unary.All
+import Data.List.Relation.Unary.All.Properties
+import Once.Target.X86-32.PhysReg
 
 -- plan 0.111 S2.4 (D769): a SigOp's call, after the move when external: no label
 sigop-no-label : ∀ {A B} {σ : SigOpSem A B} (w : Internal σ ⊎ External σ) d sym
@@ -146,12 +158,36 @@ sigop-no-label (inj₁ _) d     sym = refl
 sigop-no-label (inj₂ _) true  sym = refl
 sigop-no-label (inj₂ _) false sym = refl
 
+-- (plan 0.165) the divide's and the compare's sequences: moves, `cltd`, `idiv`, `cmp`, `setcc`, `movzb`
+private
+  NL : XS.Instr → Set
+  NL i = is-label? i ≡ false
+
+  mv-by : ∀ c a b → Data.List.Relation.Unary.All.All NL (if c then [] else mov (reg a) (reg b) ∷ [])
+  mv-by true  a b = Data.List.Relation.Unary.All.[]
+  mv-by false a b = refl Data.List.Relation.Unary.All.∷ Data.List.Relation.Unary.All.[]
+
+  mvR-nl : ∀ a b → Data.List.Relation.Unary.All.All NL (RSig.mvR a b)
+  mvR-nl a b = mv-by (RSig.eqR a b) a b
+
+  div-nl : ∀ t n rem → Data.List.Relation.Unary.All.All NL (RSig.divI t n rem)
+  div-nl t n rem =
+    Data.List.Relation.Unary.All.Properties.++⁺ (mvR-nl Once.Target.X86-32.PhysReg.eax t)
+      (refl Data.List.Relation.Unary.All.∷ refl Data.List.Relation.Unary.All.∷ refl Data.List.Relation.Unary.All.∷
+        mvR-nl t (if rem then Once.Target.X86-32.PhysReg.edx else Once.Target.X86-32.PhysReg.eax))
+
+  cmp-nl : ∀ o t b → Data.List.Relation.Unary.All.All NL (RSig.cmpI o t b)
+  cmp-nl o t b = refl Data.List.Relation.Unary.All.∷ refl Data.List.Relation.Unary.All.∷ refl Data.List.Relation.Unary.All.∷ Data.List.Relation.Unary.All.[]
+
 reg-op-no-label : ∀ (op : RegOp) → has-label (compile-abstract (instr-reg-op op)) ≡ false
 reg-op-no-label out-nz = refl
--- D636: the two-address chain: movs, adds, subs, imuls (D762), the trap — no label
+reg-op-no-label out-z = refl
+reg-op-no-label (r-dead _) = refl
+-- D636: the two-address chain: movs, adds, subs, imuls (D762), the divide's and the compare's sequences, the trap — no label
 reg-op-no-label (r-sigop si as d) =
   no-label-all _ (TwoAddr.Only.rsigop-all RSig.arch (λ _ → Data.Unit.⊤) (λ _ → Data.Unit.tt) (λ _ → Data.Unit.tt)
-    (λ i → is-label? i ≡ false) (λ _ _ _ _ → refl) (λ _ _ _ _ → refl) (λ _ _ _ _ → refl) (λ _ _ _ → refl) refl si _ _
+    (λ i → is-label? i ≡ false) (λ _ _ _ _ → refl) (λ _ _ _ _ → refl) (λ _ _ _ _ → refl) (λ _ _ _ → refl) refl
+    div-nl (λ o t b _ → cmp-nl o t b) si _ _
     (Data.List.Relation.Unary.All.universal (λ _ → Data.Unit.tt) _))
 
 
@@ -186,6 +222,15 @@ room-no-label h k@(suc _) = by (room-fits? k)
     by true  = lr (room-fits? (h + k))
     by false = hc-no-label h
 
+-- (an empty frame's adjustment is no instruction)
+sp-sub : ∀ n → has-label (Once.CCC.Target.X86-32.AbstractToX86-32.spAdj (λ k → sub (reg esp) (imm k)) n) ≡ false
+sp-sub zero    = refl
+sp-sub (suc n) = refl
+
+sp-ret : ∀ n → has-label (Once.CCC.Target.X86-32.AbstractToX86-32.spAdj (λ k → add (reg esp) (imm k)) n ++ ret ∷ []) ≡ false
+sp-ret zero    = refl
+sp-ret (suc n) = refl
+
 headView : ∀ (i : AbstractInstr) → HeadView i
 headView (instr-load (s-reg _) _) = hv-plain refl (λ _ _ _ → refl) (λ _ _ _ → refl)
 headView (instr-load (s-word (p-slot _)) _) = hv-plain refl (λ _ _ _ → refl) (λ _ _ _ → refl)
@@ -212,14 +257,16 @@ headView (instr-ctrl (c-call-fn f)) = hv-plain refl (λ _ _ _ → refl) (λ _ _ 
 headView (instr-ctrl (c-start b rsv)) = hv-plain (start-no-label (room-fits? (rsv + b)) (rsv + b) b rsv) (λ _ _ _ → refl) (λ _ _ _ → refl)
 headView (instr-ctrl c-leave) = hv-plain refl (λ _ _ _ → refl) (λ _ _ _ → refl)
 headView (instr-ctrl (c-entry m b)) =
-  hv-otherlabel m (sub (reg esp) (imm (slots b)) ∷ []) refl refl
+  hv-otherlabel m (Once.CCC.Target.X86-32.AbstractToX86-32.spAdj (λ n → sub (reg esp) (imm n)) (slots b)) refl (sp-sub (slots b))
                 (λ _ _ _ → refl) (λ _ _ _ → refl)
-headView (instr-ctrl (c-ret b)) = hv-plain refl (λ _ _ _ → refl) (λ _ _ _ → refl)
+headView (instr-ctrl (c-ret b)) = hv-plain (sp-ret (slots b)) (λ _ _ _ → refl) (λ _ _ _ → refl)
 headView (instr-ctrl (c-jmp m)) = hv-plain refl (λ _ _ _ → refl) (λ _ _ _ → refl)
 headView (instr-ctrl (c-branch-tag-zero m)) = hv-plain refl (λ _ _ _ → refl) (λ _ _ _ → refl)
 -- D629: a register's test and its branch; D633: the chain free (spliced before lowering: no code)
-headView (instr-ctrl (c-branch-reg r true m)) = hv-plain refl (λ _ _ _ → refl) (λ _ _ _ → refl)
-headView (instr-ctrl (c-branch-reg r false m)) = hv-plain refl (λ _ _ _ → refl) (λ _ _ _ → refl)
+headView (instr-ctrl (c-branch-reg (cd-tag r) true m)) = hv-plain refl (λ _ _ _ → refl) (λ _ _ _ → refl)
+headView (instr-ctrl (c-branch-reg (cd-tag r) false m)) = hv-plain refl (λ _ _ _ → refl) (λ _ _ _ → refl)
+-- (plan 0.165 C1) the compare-and-branch: `cmp; jcc`
+headView (instr-ctrl (c-branch-reg (cd-cmp o r x) z m)) = hv-plain refl (λ _ _ _ → refl) (λ _ _ _ → refl)
 headView (instr-free-chain _) = hv-plain refl (λ _ _ _ → refl) (λ _ _ _ → refl)
 
 ------------------------------------------------------------------------
