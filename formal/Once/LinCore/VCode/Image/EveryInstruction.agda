@@ -35,10 +35,12 @@ open import Data.Product.Base using (_×_; _,_; proj₁; proj₂)
 open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; subst)
 open import Once.CCC.Label using (EntryId)
 open import Once.CCC.Machine.SMCore
+open import Once.Type using (fits-int)
+import Data.Integer
 open import Once.LinCore.Core.FlatTypes using (Lit)
 open import Once.LinCore.Core.Syntax fmt using (Sig; module Sig)
 open import Once.LinCore.VCode.Syntax fmt using (VFun; module VFun; VBlock; module VBlock; VCode; VIns; _⨾_; jmp; brt; ret; leave;
-  vmov; vld; vst; vaddr; valloc; vfree; vfreec; vlit; vtag; vcode; vop; vnz; vcall; vcallc)
+  vmov; vld; vst; vaddr; valloc; vfree; vfreec; vlit; vtag; vcode; vop; vnz; vz; vcall; vcallc)
 import Once.LinCore.VCode.Compile.Emit
 import Once.SigOp.Info
 import Once.LinCore.VCode.Emit.ImageFacts
@@ -89,13 +91,14 @@ module Forms (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : Reg
       q-lreg  : ∀ a r → Q (instr-load (s-reg a) r)
       q-lslot : ∀ j r → Q (instr-load (s-word (p-slot j)) r)
       q-lat   : ∀ a j r → Q (instr-load (s-word (p-at a j)) r)
+      q-lconst : ∀ n r → Q (instr-load (s-const fits-int (Data.Integer.+ n)) r)
       q-lads  : ∀ j r → Q (instr-load (s-addr-slot j) r)
       q-lada  : ∀ a j r → Q (instr-load (s-addr-at a j) r)
       q-ltag  : ∀ d t → P (vtag d t) → ∀ r → Q (instr-load (s-tag t) r)
       q-lcode : ∀ d ℓ → P (vcode d ℓ) → ∀ r → Q (instr-load (s-code ℓ) r)
       q-sslot : ∀ r j → Q (instr-store r (p-slot j))
       q-sat   : ∀ r a j → Q (instr-store r (p-at a j))
-      q-alloc : ∀ d j → P (valloc d j) → Q (instr-alloc-heap j)
+      q-alloc : ∀ d j → P (valloc d j) → ∀ r → Q (instr-alloc-heap r j)
       q-free  : ∀ p j → P (vfree p j) → Q (instr-free-heap j)
       q-chain : ∀ f l j → P (vfreec f l j) → Q (instr-free-chain j)
       q-op    : ∀ op → Q (instr-reg-op op)
@@ -235,21 +238,27 @@ module Forms (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : Reg
       consRQ r t (just (c′ , rs′)) qt kq refl = ++⁺ qt (kq refl)
       consRQ r t nothing           qt kq ()
 
+      -- a known operand's load: a register, a word at a base, or (f610a6486's immediate) a literal
+      srcQ : ∀ o r → Q (instr-load (srcO o) r)
+      srcQ (ro-reg a)  r = q-lreg _ _
+      srcQ (ro-at a j) r = q-lat _ _ _
+      srcQ (ro-lit n)  r = q-lconst _ _
+
       opRegsQ : ∀ mf free as {c ars} → opRegs mf free as ≡ just (c , ars) → All Q c
       opAtQ   : ∀ mf mo a free as {c ars} → opAt mf mo a free as ≡ just (c , ars) → All Q c
-      opMemQ  : ∀ mf b r k′ free as {c ars} → opMem mf b r k′ free as ≡ just (c , ars) → All Q c
+      opKnQ   : ∀ mf b o free as {c ars} → opKn mf b o free as ≡ just (c , ars) → All Q c
       opLdQ   : ∀ mf src → (∀ r → Q (instr-load src r)) → ∀ free as {c ars} → opLd mf src free as ≡ just (c , ars) → All Q c
       opRegsQ mf free []       refl = []
       opRegsQ mf free (a ∷ as) e    = opAtQ mf (mf a) a free as e
-      opAtQ mf (just (r , k′)) a free as e = opMemQ mf (RegOps.mem-opnd ro) r k′ free as e
+      opAtQ mf (just o)        a free as e = opKnQ mf (okO o) o free as e
       opAtQ mf nothing         a free as e = go (inReg a) e
         where
           go : ∀ b {c ars} → (if b then consR (ro-reg (gp a)) [] (opRegs mf free as) else opLd mf (s-word (p-slot (sl a))) free as) ≡ just (c , ars)
              → All Q c
           go true  e′ = consRQ (ro-reg (gp a)) [] (opRegs mf free as) [] (opRegsQ mf free as) e′
           go false e′ = opLdQ mf (s-word (p-slot (sl a))) (λ _ → q-lslot _ _) free as e′
-      opMemQ mf true  r k′ free as e = consRQ (ro-at r k′) [] (opRegs mf free as) [] (opRegsQ mf free as) e
-      opMemQ mf false r k′ free as e = opLdQ mf (s-word (p-at r k′)) (λ _ → q-lat _ _ _) free as e
+      opKnQ mf true  o free as e = consRQ o [] (opRegs mf free as) [] (opRegsQ mf free as) e
+      opKnQ mf false o free as e = opLdQ mf (srcO o) (srcQ o) free as e
       opLdQ mf src qs []       as ()
       opLdQ mf src qs (f ∷ fs) as e = consRQ (ro-reg f) (instr-load src f ∷ []) (opRegs mf fs as) (qs f ∷ []) (opRegsQ mf fs as) e
 
@@ -274,7 +283,7 @@ module Forms (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : Reg
       insQ (vst p j s)        pi = baseR p (λ r → if inReg s then instr-store (gp s) (p-at r j) ∷ [] else load-from-slot (sl s) ∷ instr-store Output (p-at r j) ∷ [])
                                      (λ r → iteQ (inReg s) (q-sat _ _ _ ∷ []) (q-lslot _ _ ∷ q-sat _ _ _ ∷ []))
       insQ (vaddr d p j)      pi = baseR p (λ r → into d (s-addr-at r j)) (λ r → intoQ d _ (λ _ → q-lada _ _ _))
-      insQ (valloc d j)       pi = q-alloc d j pi ∷ putQ d
+      insQ (valloc d j)       pi = iteQ (RegOps.alloc-any ro Data.Bool.∧ inReg d) (q-alloc d j pi _ ∷ []) (q-alloc d j pi _ ∷ putQ d)
       insQ (vfree p j)        pi = getQ Input1 p ∷ q-free p j pi ∷ []
       insQ (vfreec f l j)     pi = getQ Output f ∷ getQ Input1 l ∷ q-chain f l j pi ∷ []
       insQ (vlit d v)         pi = q-lit d v pi ∷ putQ d
@@ -282,17 +291,23 @@ module Forms (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : Reg
       insQ (vcode d ℓ)        pi = intoQ d _ (q-lcode d ℓ pi)
       insQ (vop s as rs)      pi = iteQ (regSig s) (vopRegQ s as rs _ pi (opRegsQ noMem spillRegs as)) (vopBufQ s as rs pi)
       insQ (vnz d s)          pi = getQ Output s ∷ q-op _ ∷ putQ d
+      insQ (vz d s)           pi = getQ Output s ∷ q-op _ ∷ putQ d
       insQ (vcall f as rs)    pi = ++⁺ (callPassQ as rs) (q-call f as rs pi ∷ callBackQ rs)
       insQ (vcallc c w as rs) pi = getQ Input1 c ∷ q-lada _ _ _ ∷ q-lreg _ _ ∷ q-sv ∷ ++⁺ (callPassQ as rs) (q-cc c w as rs pi ∷ callBackQ rs)
 
       testQ : ∀ t → All Q (testC t)
       testQ t = iteQ (inReg t) [] (q-lslot _ _ ∷ [])
 
+      -- a branch on a prefix's condition (a tested name, or a fused compare)
+      brtKQ : ∀ nx m pre bj l₀ l₁ J₀ J₁ → All Q pre → (∀ z ℓ → Q (bj z ℓ)) → All Q J₀ → All Q J₁
+            → All Q (proj₁ (brtK nx m pre bj l₀ l₁ J₀ J₁))
+      brtKQ nx m pre bj l₀ l₁ []       []       qp qb Q₀ Q₁ = ++⁺ qp (iteQ (l₀ Data.Nat.≡ᵇ nx) (qb _ _ ∷ []) (qb _ _ ∷ gotoQ nx l₁))
+      brtKQ nx m pre bj l₀ l₁ []       (j ∷ js) qp qb Q₀ Q₁ = ++⁺ qp (qb _ _ ∷ ++⁺ Q₁ (gotoQ nx l₁))
+      brtKQ nx m pre bj l₀ l₁ (i ∷ is) []       qp qb Q₀ Q₁ = ++⁺ qp (qb _ _ ∷ ++⁺ Q₀ (gotoQ nx l₀))
+      brtKQ nx m pre bj l₀ l₁ (i ∷ is) (j ∷ js) qp qb Q₀ Q₁ = ++⁺ qp (qb _ _ ∷ ++⁺ Q₁ (q-jmp _ ∷ q-lab _ ∷ ++⁺ Q₀ (gotoQ nx l₀)))
+
       brtQ : ∀ nx m t l₀ l₁ J₀ J₁ → All Q J₀ → All Q J₁ → All Q (proj₁ (brtC nx m t l₀ l₁ J₀ J₁))
-      brtQ nx m t l₀ l₁ []       []       Q₀ Q₁ = ++⁺ (testQ t) (iteQ (l₀ Data.Nat.≡ᵇ nx) (q-br _ _ _ ∷ []) (q-br _ _ _ ∷ gotoQ nx l₁))
-      brtQ nx m t l₀ l₁ []       (j ∷ js) Q₀ Q₁ = ++⁺ (testQ t) (q-br _ _ _ ∷ ++⁺ Q₁ (gotoQ nx l₁))
-      brtQ nx m t l₀ l₁ (i ∷ is) []       Q₀ Q₁ = ++⁺ (testQ t) (q-br _ _ _ ∷ ++⁺ Q₀ (gotoQ nx l₀))
-      brtQ nx m t l₀ l₁ (i ∷ is) (j ∷ js) Q₀ Q₁ = ++⁺ (testQ t) (q-br _ _ _ ∷ ++⁺ Q₁ (q-jmp _ ∷ q-lab _ ∷ ++⁺ Q₀ (gotoQ nx l₀)))
+      brtQ nx m t l₀ l₁ J₀ J₁ = brtKQ nx m (testC t) (br t) l₀ l₁ J₀ J₁ (testQ t) (λ z ℓ → q-br _ z ℓ)
 
       retOutQ : ∀ j xs → All Q (retOut j xs)
       retOutQ j []       = []
@@ -307,9 +322,15 @@ module Forms (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : Reg
       codeQ ps nx m (ret xs)            a = ++⁺ (iteQ (inRegsN (Data.List.length xs)) (toRegsQ xs) (q-lslot _ _ ∷ retOutQ 0 xs)) (q-ret _ ∷ [])
       codeQ ps nx m leave               a = q-lv ∷ []
       viewQ ps nx m .(i ⨾ c) (pi , a) (CQ.v-seq i c e) = subst (λ r → All Q (proj₁ r)) (sym e) (++⁺ (insQ i pi) (codeQ ps nx m c a))
-      viewQ ps nx m .(vld h p j ⨾ (vop s as (r ∷ []) ⨾ c)) (pi , (po , a)) (CQ.v-fuse h p j s as r c cc ars eo e) =
+      viewQ ps nx m .(i ⨾ (vop s as (r ∷ []) ⨾ c)) (pi , (po , a)) (CQ.v-reg i s as r c mf cc ars eo e) =
         subst (λ r′ → All Q (proj₁ r′)) (sym e)
               (++⁺ (vopRegJ s as r cc ars (opRegsQ _ _ as eo)) (codeQ ps nx m c a))
+      viewQ ps nx m .(i ⨾ c) (pi , a) (CQ.v-jmp i c b l as ar e) =
+        subst (λ r′ → All Q (proj₁ r′)) (sym e) (++⁺ (iteQ b [] (insQ i pi)) (jumpQ ps nx l as))
+      viewQ ps nx m .(i ⨾ c) (pi , a) (CQ.v-brk i c mf as pre o r x l₀ a₀ l₁ a₁ eo eb e) =
+        subst (λ r′ → All Q (proj₁ r′)) (sym e)
+              (brtKQ nx m pre (brc o r x) l₀ l₁ (movesTo ps l₀ a₀) (movesTo ps l₁ a₁) (opRegsQ mf spillRegs as eo) (λ z ℓ → q-br _ z ℓ)
+                     (movesQ ps l₀ a₀) (movesQ ps l₁ a₁))
 
       -- ★ the blocks, the parameters' copy-in, a body
       blocksQ : ∀ ps l m bs → All (λ b → AllC P (VBlock.body b)) bs → All Q (blocksC ps l m bs)

@@ -183,15 +183,19 @@ module G (ldConst : ∀ {b} → Lit b → AbstractInstr) (ld : LdC ldConst) (k :
         go : ∀ b → b ≡ false → EndsG (if b then [] else instr-ctrl (c-jmp (lab l)) ∷ [])
         go false refl = ends-jmp _
 
-    brtE : ∀ nx m t l₀ l₁ J₀ J₁ → (l₀ ≡ᵇ nx) ≡ false → (l₁ ≡ᵇ nx) ≡ false → EndsG (proj₁ (brtC nx m t l₀ l₁ J₀ J₁))
-    brtE nx m t l₀ l₁ []       []       e₀ e₁ = ends-++ (testC t) _ (go (l₀ ≡ᵇ nx) e₀)
+    -- a branch on a condition after its setup `pre` (a tag's test, a comparison's operands)
+    brtKE : ∀ nx m pre cd l₀ l₁ J₀ J₁ → (l₀ ≡ᵇ nx) ≡ false → (l₁ ≡ᵇ nx) ≡ false → EndsG (proj₁ (brtK nx m pre (CQ.brI cd) l₀ l₁ J₀ J₁))
+    brtKE nx m pre cd l₀ l₁ []       []       e₀ e₁ = ends-++ pre _ (go (l₀ ≡ᵇ nx) e₀)
       where
-        go : ∀ b → b ≡ false → EndsG (if b then br t false (lab l₁) ∷ [] else br t true (lab l₀) ∷ goto nx l₁)
+        go : ∀ b → b ≡ false → EndsG (if b then CQ.brI cd false (lab l₁) ∷ [] else CQ.brI cd true (lab l₀) ∷ goto nx l₁)
         go false refl = ends-∷ _ _ (gotoE nx l₁ e₁)
-    brtE nx m t l₀ l₁ []       (j ∷ js) e₀ e₁ = ends-++ (testC t) _ (ends-∷ _ _ (ends-++ (j ∷ js) _ (gotoE nx l₁ e₁)))
-    brtE nx m t l₀ l₁ (i ∷ is) []       e₀ e₁ = ends-++ (testC t) _ (ends-∷ _ _ (ends-++ (i ∷ is) _ (gotoE nx l₀ e₀)))
-    brtE nx m t l₀ l₁ (i ∷ is) (j ∷ js) e₀ e₁ =
-      ends-++ (testC t) _ (ends-∷ _ _ (ends-++ (j ∷ js) _ (ends-∷ _ _ (ends-∷ _ _ (ends-++ (i ∷ is) _ (gotoE nx l₀ e₀))))))
+    brtKE nx m pre cd l₀ l₁ []       (j ∷ js) e₀ e₁ = ends-++ pre _ (ends-∷ _ _ (ends-++ (j ∷ js) _ (gotoE nx l₁ e₁)))
+    brtKE nx m pre cd l₀ l₁ (i ∷ is) []       e₀ e₁ = ends-++ pre _ (ends-∷ _ _ (ends-++ (i ∷ is) _ (gotoE nx l₀ e₀)))
+    brtKE nx m pre cd l₀ l₁ (i ∷ is) (j ∷ js) e₀ e₁ =
+      ends-++ pre _ (ends-∷ _ _ (ends-++ (j ∷ js) _ (ends-∷ _ _ (ends-∷ _ _ (ends-++ (i ∷ is) _ (gotoE nx l₀ e₀))))))
+
+    brtE : ∀ nx m t l₀ l₁ J₀ J₁ → (l₀ ≡ᵇ nx) ≡ false → (l₁ ≡ᵇ nx) ≡ false → EndsG (proj₁ (brtC nx m t l₀ l₁ J₀ J₁))
+    brtE nx m t = brtKE nx m (testC t) (cd-tag (if inReg t then gp t else Output))
 
     -- ★ a code whose targets are blocks of `bs`, laid out before block `length bs` (none): it ends guarded
     codeE : ∀ bs ps nx m c → codeT bs c ≡ true → length bs ≡ nx → EndsG (proj₁ (codeC ps nx m c))
@@ -205,8 +209,15 @@ module G (ldConst : ∀ {b} → Lit b → AbstractInstr) (ld : LdC ldConst) (k :
     codeE bs ps nx m leave               ct e = ends-lv
     viewE bs ps nx m .(i ⨾ c) ct e (CQ.v-seq i c q) =
       subst (λ r → EndsG (proj₁ r)) (sym q) (ends-++ (insC i) _ (codeE bs ps nx m c ct e))
-    viewE bs ps nx m .(vld h p j ⨾ (vop s as (r ∷ []) ⨾ c)) ct e (CQ.v-fuse h p j s as r c cc ars eo q) =
+    viewE bs ps nx m .(i ⨾ (vop s as (r ∷ []) ⨾ c)) ct e (CQ.v-reg i s as r c mf cc ars eo q) =
       subst (λ r′ → EndsG (proj₁ r′)) (sym q) (ends-++ (vopReg s as (r ∷ []) (just (cc , ars))) _ (codeE bs ps nx m c ct e))
+    viewE bs ps nx m .(i ⨾ c) ct e (CQ.v-jmp i c b l a ar q) =
+      subst (λ r′ → EndsG (proj₁ r′)) (sym q)
+            (ends-++ (if b then [] else insC i) _ (ends-++ (movesTo ps l a) _ (gotoE nx l (tgt-nx bs nx l a (CQ.arm-T bs ar ct) e))))
+    viewE bs ps nx m .(i ⨾ c) ct e (CQ.v-brk i c mf as pre o r x l₀ a₀ l₁ a₁ eo eb q) =
+      subst (λ r′ → EndsG (proj₁ r′)) (sym q)
+            (brtKE nx m pre (cd-cmp o r x) l₀ l₁ (movesTo ps l₀ a₀) (movesTo ps l₁ a₁)
+                   (tgt-nx bs nx l₀ a₀ (∧-l {tgtOK bs l₀ a₀} (CQ.ends-T bs eb ct)) e) (tgt-nx bs nx l₁ a₁ (∧-r {tgtOK bs l₀ a₀} (CQ.ends-T bs eb ct)) e))
 
     -- the blocks from `l` on, the last at `length bs - 1`
     blocksE : ∀ bs ps l m b bs′ → All (λ b → codeT bs (VBlock.body b) ≡ true) (b ∷ bs′) → l + length (b ∷ bs′) ≡ length bs

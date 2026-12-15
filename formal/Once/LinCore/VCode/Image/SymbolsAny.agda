@@ -56,7 +56,7 @@ open import Once.CCC.Machine.Flat using (module FlatMachine)
 open import Once.SigOp.Info using (module SigOpInfo)
 open import Once.LinCore.Core.FlatTypes using (Lit)
 open import Once.LinCore.Core.Syntax fmt using (Sig; module Sig)
-open import Once.LinCore.VCode.Syntax fmt using (VFun; vfun; module VFun; VBlock; module VBlock; VCode; _⨾_; jmp; brt; ret; leave; vmov; vld; vst; vaddr; valloc; vfree; vfreec; vlit; vtag; vcode; vop; vnz; vcall; vcallc)
+open import Once.LinCore.VCode.Syntax fmt using (VFun; vfun; module VFun; VBlock; module VBlock; VCode; _⨾_; jmp; brt; ret; leave; vmov; vld; vst; vaddr; valloc; vfree; vfreec; vlit; vtag; vcode; vop; vnz; vz; vcall; vcallc)
 open import Once.LinCore.VCode.Check.Soundness fmt using (tgtOK; tgt-at; codeT; targetsF)
 open import Once.LinCore.VCode.Image.EmittedFields fmt {FS} using (LdC; module E)
 open import Once.LinCore.VCode.Compile.Emit fmt using (labOf)
@@ -228,9 +228,9 @@ module F (ldConst : ∀ {b} → Lit b → AbstractInstr) (ld : LdC ldConst) (k :
   module C (owner : EntryId) (B fb : ℕ) (col : ℕ → ℕ) (us : List ℕ) where
     open InFun owner B fb col us
     module CQ = Once.LinCore.VCode.Emit.ImageFacts.CodeQ fmt {FS} ldConst k ro owner B fb col us
-                  using (codeQ; codeV; CodeV; insQ; iteQ; jumpQ; LQ; opRegsQ; QI; retOutQ; module RS; v-fuse; vopRegQ; v-seq)
+                  using (codeQ; codeV; CodeV; insQ; iteQ; jumpQ; LQ; opRegsQ; QI; retOutQ; module RS; v-reg; v-jmp; v-brk; EndsBr; eb-brt; eb-seq; ArmOf; arm; ends-T; arm-T; brI; vopRegQ; v-seq)
     module FF = Once.LinCore.VCode.Emit.Assemble.Forms fmt {FS} ldConst k ro B owner fb col us
-                  using (base-Q; get-Q; into-Q; s-addr; s-alloc; s-code; s-free; s-ld; s-lit; s-mov; s-nz; s-tag; SynI; synQ)
+                  using (base-Q; get-Q; into-Q; s-addr; s-alloc; s-code; s-free; s-ld; s-lit; s-mov; s-nz; s-z; s-tag; SynI; synQ)
     -- (D788) only the names used: a module application copies what it names, at every `IF f`/`PF f`
     module O  = Once.LinCore.VCode.Emit.Op.OpStep fmt {FS} ldConst k ro B owner fb col us
                   using (LSQ; toBuf-all; fromBuf-all; argC-all; ansC-all; outC-all)
@@ -241,7 +241,7 @@ module F (ldConst : ∀ {b} → Lit b → AbstractInstr) (ld : LdC ldConst) (k :
     own-lab t = own (λ { l refl → t , refl })
 
     QO : CQ.QI (OwnL owner)
-    QO = record { q-ld = λ _ _ → noneO refl ; q-st = λ _ _ → noneO refl ; q-alloc = λ _ → noneO refl ; q-free = λ _ → noneO refl
+    QO = record { q-ld = λ _ _ → noneO refl ; q-st = λ _ _ → noneO refl ; q-alloc = λ _ _ → noneO refl ; q-free = λ _ → noneO refl
                 ; q-chain = λ _ → noneO refl ; q-op = λ _ → noneO refl ; q-sig = λ _ → noneO refl ; q-lit = λ v → noneO (ldNL v)
                 ; q-call = λ _ → noneO refl ; q-cc = noneO refl ; q-sv = noneO refl ; q-jmp = λ _ → noneO refl
                 ; q-br = λ _ _ _ → noneO refl ; q-ret = noneO refl ; q-lv = noneO refl }
@@ -256,7 +256,7 @@ module F (ldConst : ∀ {b} → Lit b → AbstractInstr) (ld : LdC ldConst) (k :
     paramsOwn : ∀ j ns → All (OwnL owner) (paramsIn j ns)
     paramsOwn j []       = []
     paramsOwn j (n ∷ ns) =
-      ++⁺ (FF.into-Q {OwnL owner} (λ _ _ → noneO refl) (λ _ _ → noneO refl) (λ _ → noneO refl) (λ _ → noneO refl) (noneO refl)
+      ++⁺ (FF.into-Q {OwnL owner} (λ _ _ → noneO refl) (λ _ _ → noneO refl) (λ _ _ → noneO refl) (λ _ → noneO refl) (λ _ → noneO refl)
                      (λ v → noneO (ldNL v)) n _)
           (paramsOwn (suc j) ns)
 
@@ -268,10 +268,15 @@ module F (ldConst : ∀ {b} → Lit b → AbstractInstr) (ld : LdC ldConst) (k :
 
     -- (labels) none, in a code with no branch
     QN : CQ.QI NL0
-    QN = record { q-ld = λ _ _ → refl ; q-st = λ _ _ → refl ; q-alloc = λ _ → refl ; q-free = λ _ → refl
+    QN = record { q-ld = λ _ _ → refl ; q-st = λ _ _ → refl ; q-alloc = λ _ _ → refl ; q-free = λ _ → refl
                 ; q-chain = λ _ → refl ; q-op = λ _ → refl ; q-sig = λ _ → refl ; q-lit = ldNL
                 ; q-call = λ _ → refl ; q-cc = refl ; q-sv = refl ; q-jmp = λ _ → refl
                 ; q-br = λ _ _ _ → refl ; q-ret = refl ; q-lv = refl }
+
+    -- a fused segment ends in a branch, so no branch-free code is one
+    nb-ends : ∀ {c l₀ a₀ l₁ a₁} → NB c → CQ.EndsBr c l₀ a₀ l₁ a₁ → ⊥
+    nb-ends nb (CQ.eb-brt t l₀ a₀ l₁ a₁) = nb
+    nb-ends nb (CQ.eb-seq i eb)          = nb-ends nb eb
 
     codeNL : ∀ ps nx m c → NB c → All NL0 (proj₁ (codeC ps nx m c))
     viewNL : ∀ ps nx m c → NB c → CQ.CodeV ps nx m c → All NL0 (proj₁ (codeC ps nx m c))
@@ -282,13 +287,15 @@ module F (ldConst : ∀ {b} → Lit b → AbstractInstr) (ld : LdC ldConst) (k :
     codeNL ps nx m leave               nb = refl ∷ []
     viewNL ps nx m .(i ⨾ c) nb (CQ.v-seq i c e) =
       subst (λ r → All NL0 (proj₁ r)) (sym e) (++⁺ (CQ.insQ QN i) (codeNL ps nx m c nb))
-    viewNL ps nx m .(vld h p j ⨾ (vop s as (r ∷ []) ⨾ c)) nb (CQ.v-fuse h p j s as r c cc ars eo e) =
+    viewNL ps nx m .(i ⨾ (vop s as (r ∷ []) ⨾ c)) nb (CQ.v-reg i s as r c mf cc ars eo e) =
       subst (λ r′ → All NL0 (proj₁ r′)) (sym e)
             (++⁺ (CQ.vopRegQ QN s as (r ∷ []) (just (cc , ars)) (λ { refl → CQ.opRegsQ QN _ _ as eo })) (codeNL ps nx m c nb))
+    viewNL ps nx m .(i ⨾ c) nb (CQ.v-jmp i c b l a (CQ.arm t eb) e)                  = ⊥-elim (nb-ends nb eb)
+    viewNL ps nx m .(i ⨾ c) nb (CQ.v-brk i c mf as pre o r x l₀ a₀ l₁ a₁ eo eb e) = ⊥-elim (nb-ends nb eb)
 
     paramsNL : ∀ j ns → All NL0 (paramsIn j ns)
     paramsNL j []       = []
-    paramsNL j (n ∷ ns) = ++⁺ (FF.into-Q {NL0} (λ _ _ → refl) (λ _ _ → refl) (λ _ → refl) (λ _ → refl) refl ldNL n _) (paramsNL (suc j) ns)
+    paramsNL j (n ∷ ns) = ++⁺ (FF.into-Q {NL0} (λ _ _ → refl) (λ _ _ → refl) (λ _ _ → refl) (λ _ → refl) (λ _ → refl) ldNL n _) (paramsNL (suc j) ns)
 
     entryNL : ∀ prs → All NL0 (if inRegsN (length prs) then regsToNames prs else paramsIn 0 prs)
     entryNL prs = CQ.iteQ QN (inRegsN (length prs)) (CQ.RS.fromRegs-all (CQ.LQ QN) prs) (paramsNL 0 prs)
@@ -302,7 +309,7 @@ module F (ldConst : ∀ {b} → Lit b → AbstractInstr) (ld : LdC ldConst) (k :
     iteJ false p q = q
 
     getJ : ∀ r n → NJ (get r n)
-    getJ = FF.get-Q {NJ} (λ _ _ → refl) (λ _ _ → refl) (λ _ → refl) (λ _ → refl) refl ldNJ
+    getJ = FF.get-Q {NJ} (λ _ _ → refl) (λ _ _ → refl) (λ _ _ → refl) (λ _ → refl) (λ _ → refl) ldNJ
 
     -- (D778) a call's words: in the registers when they fit, else through the buffer
     areaJ : ∀ r → NoJ (areaIf r)
@@ -316,7 +323,7 @@ module F (ldConst : ∀ {b} → Lit b → AbstractInstr) (ld : LdC ldConst) (k :
     backJ rs = iteJ (inRegsN (length rs)) (CQ.RS.fromRegs-all LQJ rs) (O.fromBuf-all LQJ 0 rs)
 
     synJ : ∀ {i} → FF.SynI i → NoJ (insC i)
-    synJ = FF.synQ {NJ} (λ _ _ → refl) (λ _ _ → refl) (λ _ → refl) (λ _ → refl) refl ldNJ
+    synJ = FF.synQ {NJ} (λ _ _ → refl) (λ _ _ → refl) (λ _ _ → refl) (λ _ → refl) (λ _ → refl) ldNJ
 
     vopBufJ : ∀ s as rs → NoJ (vopBuf s as rs)
     vopBufJ s as rs =
@@ -331,19 +338,19 @@ module F (ldConst : ∀ {b} → Lit b → AbstractInstr) (ld : LdC ldConst) (k :
 
     opRegsJ : ∀ mf free as {c ars} → opRegs mf free as ≡ just (c , ars) → NoJ c
     opAtJ   : ∀ mf mo a free as {c ars} → opAt mf mo a free as ≡ just (c , ars) → NoJ c
-    opMemJ  : ∀ mf b r k′ free as {c ars} → opMem mf b r k′ free as ≡ just (c , ars) → NoJ c
+    opKnJ   : ∀ mf b o free as {c ars} → opKn mf b o free as ≡ just (c , ars) → NoJ c
     opLdJ   : ∀ mf src free as {c ars} → opLd mf src free as ≡ just (c , ars) → NoJ c
     opRegsJ mf free []       refl = []
     opRegsJ mf free (a ∷ as) e    = opAtJ mf (mf a) a free as e
-    opAtJ mf (just (r , k′)) a free as e = opMemJ mf (RegOps.mem-opnd ro) r k′ free as e
+    opAtJ mf (just o)        a free as e = opKnJ mf (okO o) o free as e
     opAtJ mf nothing         a free as e = go (inReg a) e
       where
         go : ∀ b {c ars} → (if b then consR (ro-reg (gp a)) [] (opRegs mf free as) else opLd mf (s-word (p-slot (sl a))) free as) ≡ just (c , ars)
            → NoJ c
         go true  e′ = consRJ (ro-reg (gp a)) [] (opRegs mf free as) [] (opRegsJ mf free as) e′
         go false e′ = opLdJ mf (s-word (p-slot (sl a))) free as e′
-    opMemJ mf true  r k′ free as e = consRJ (ro-at r k′) [] (opRegs mf free as) [] (opRegsJ mf free as) e
-    opMemJ mf false r k′ free as e = opLdJ mf (s-word (p-at r k′)) free as e
+    opKnJ mf true  o free as e = consRJ o [] (opRegs mf free as) [] (opRegsJ mf free as) e
+    opKnJ mf false o free as e = opLdJ mf (srcO o) free as e
     opLdJ mf src []       as ()
     opLdJ mf src (f ∷ fs) as e = consRJ (ro-reg f) (instr-load src f ∷ []) (opRegs mf fs as) (refl ∷ []) (opRegsJ mf fs as) e
 
@@ -363,7 +370,8 @@ module F (ldConst : ∀ {b} → Lit b → AbstractInstr) (ld : LdC ldConst) (k :
     insJ (vtag d t)         = synJ (FF.s-tag d t)
     insJ (vcode d ℓ)        = synJ (FF.s-code d ℓ)
     insJ (vnz d s)          = synJ (FF.s-nz d s)
-    insJ (vst p j s)        = ++⁺ (FF.base-Q {NJ} (λ _ _ → refl) (λ _ _ → refl) (λ _ → refl) (λ _ → refl) refl ldNJ p)
+    insJ (vz d s)           = synJ (FF.s-z d s)
+    insJ (vst p j s)        = ++⁺ (FF.base-Q {NJ} (λ _ _ → refl) (λ _ _ → refl) (λ _ _ → refl) (λ _ → refl) (λ _ → refl) ldNJ p)
                                   (iteJ (inReg s) (refl ∷ []) (refl ∷ refl ∷ []))
     insJ (vfreec f l j)     = getJ Output f ∷ getJ Input1 l ∷ refl ∷ []
     insJ (vop s as rs)      = iteJ (regSig s) (vopRegJ s as rs _ (opRegsJ noMem spillRegs as)) (vopBufJ s as rs)
@@ -386,7 +394,7 @@ module F (ldConst : ∀ {b} → Lit b → AbstractInstr) (ld : LdC ldConst) (k :
 
     paramsJ : ∀ j ns → NoJ (paramsIn j ns)
     paramsJ j []       = []
-    paramsJ j (n ∷ ns) = ++⁺ (FF.into-Q {NJ} (λ _ _ → refl) (λ _ _ → refl) (λ _ → refl) (λ _ → refl) refl ldNJ n _) (paramsJ (suc j) ns)
+    paramsJ j (n ∷ ns) = ++⁺ (FF.into-Q {NJ} (λ _ _ → refl) (λ _ _ → refl) (λ _ _ → refl) (λ _ → refl) (λ _ → refl) ldNJ n _) (paramsJ (suc j) ns)
 
     entryJ : ∀ prs → NoJ (if inRegsN (length prs) then regsToNames prs else paramsIn 0 prs)
     entryJ prs = iteJ (inRegsN (length prs)) (CQ.RS.fromRegs-all LQJ prs) (paramsJ 0 prs)
@@ -414,21 +422,23 @@ module F (ldConst : ∀ {b} → Lit b → AbstractInstr) (ld : LdC ldConst) (k :
       jumpC : ∀ ps nx l as → l < length bs → CovP (jumpTo ps nx l as)
       jumpC ps nx l as lt = cov++ (movesTo ps l as) (goto nx l) (cov-nj {movesTo ps l as} (movesJ ps l as)) (gotoC nx l lt)
 
-      brtCv : ∀ nx m t l₀ l₁ J₀ J₁ → NoJ J₀ → NoJ J₁ → l₀ < length bs → l₁ < length bs → CovP (proj₁ (brtC nx m t l₀ l₁ J₀ J₁))
-      brtCv nx m t l₀ l₁ [] [] N₀ N₁ b₀ b₁ =
-        cov++ (testC t) (if l₀ ≡ᵇ nx then br t false (lab l₁) ∷ [] else br t true (lab l₀) ∷ goto nx l₁) (cov-nj {testC t} (testJ t)) (go (l₀ ≡ᵇ nx))
+      -- a branch on a condition (a tag's or a comparison's) after its setup `pre`
+      brtKCv : ∀ nx m pre cd l₀ l₁ J₀ J₁ → NoJ pre → NoJ J₀ → NoJ J₁ → l₀ < length bs → l₁ < length bs
+             → CovP (proj₁ (brtK nx m pre (CQ.brI cd) l₀ l₁ J₀ J₁))
+      brtKCv nx m pre cd l₀ l₁ [] [] qp N₀ N₁ b₀ b₁ =
+        cov++ pre (if l₀ ≡ᵇ nx then CQ.brI cd false (lab l₁) ∷ [] else CQ.brI cd true (lab l₀) ∷ goto nx l₁) (cov-nj {pre} qp) (go (l₀ ≡ᵇ nx))
         where
-          go : ∀ b → CovP (if b then br t false (lab l₁) ∷ [] else br t true (lab l₀) ∷ goto nx l₁)
+          go : ∀ b → CovP (if b then CQ.brI cd false (lab l₁) ∷ [] else CQ.brI cd true (lab l₀) ∷ goto nx l₁)
           go true  = inj₂ (bl b₁) ∷ []
           go false = inj₂ (bl b₀) ∷ gotoC nx l₁ b₁
-      brtCv nx m t l₀ l₁ [] (j ∷ js) N₀ N₁ b₀ b₁ =
-        cov++ (testC t) (br t true (lab l₀) ∷ (j ∷ js) ++ goto nx l₁) (cov-nj {testC t} (testJ t))
+      brtKCv nx m pre cd l₀ l₁ [] (j ∷ js) qp N₀ N₁ b₀ b₁ =
+        cov++ pre (CQ.brI cd true (lab l₀) ∷ (j ∷ js) ++ goto nx l₁) (cov-nj {pre} qp)
           (inj₂ (bl b₀) ∷ cov++ (j ∷ js) (goto nx l₁) (cov-nj {j ∷ js} N₁) (gotoC nx l₁ b₁))
-      brtCv nx m t l₀ l₁ (i ∷ is) [] N₀ N₁ b₀ b₁ =
-        cov++ (testC t) (br t false (lab l₁) ∷ (i ∷ is) ++ goto nx l₀) (cov-nj {testC t} (testJ t))
+      brtKCv nx m pre cd l₀ l₁ (i ∷ is) [] qp N₀ N₁ b₀ b₁ =
+        cov++ pre (CQ.brI cd false (lab l₁) ∷ (i ∷ is) ++ goto nx l₀) (cov-nj {pre} qp)
           (inj₂ (bl b₁) ∷ cov++ (i ∷ is) (goto nx l₀) (cov-nj {i ∷ is} N₀) (gotoC nx l₀ b₀))
-      brtCv nx m t l₀ l₁ (i ∷ is) (j ∷ js) N₀ N₁ b₀ b₁ =
-        cov++ (testC t) (br t true (lab m) ∷ Sw) (cov-nj {testC t} (testJ t)) (inj₁ inS ∷ covS)
+      brtKCv nx m pre cd l₀ l₁ (i ∷ is) (j ∷ js) qp N₀ N₁ b₀ b₁ =
+        cov++ pre (CQ.brI cd true (lab m) ∷ Sw) (cov-nj {pre} qp) (inj₁ inS ∷ covS)
         where
           Uw : AbstractTrace
           Uw = (i ∷ is) ++ goto nx l₀
@@ -443,6 +453,10 @@ module F (ldConst : ∀ {b} → Lit b → AbstractInstr) (ld : LdC ldConst) (k :
           inS : lab m ∈ Labs Sw
           inS = in-suf (j ∷ js) (instr-ctrl (c-jmp (lab l₁)) ∷ instr-ctrl (c-label (lab m)) ∷ Uw) (here refl)
 
+      brtCv : ∀ nx m t l₀ l₁ J₀ J₁ → NoJ J₀ → NoJ J₁ → l₀ < length bs → l₁ < length bs → CovP (proj₁ (brtC nx m t l₀ l₁ J₀ J₁))
+      brtCv nx m t l₀ l₁ J₀ J₁ = brtKCv nx m (testC t) (cd-tag (if inReg t then gp t else Output)) l₀ l₁ J₀ J₁ (testJ t)
+
+
       -- ★ a code whose targets check: its jumps to its own labels or a block's
       codeCv : ∀ ps nx m c → codeT bs c ≡ true → CovP (proj₁ (codeC ps nx m c))
       viewCv : ∀ ps nx m c → codeT bs c ≡ true → CQ.CodeV ps nx m c → CovP (proj₁ (codeC ps nx m c))
@@ -455,11 +469,19 @@ module F (ldConst : ∀ {b} → Lit b → AbstractInstr) (ld : LdC ldConst) (k :
       codeCv ps nx m leave               q = cov-nj {instr-ctrl c-leave ∷ []} (refl ∷ [])
       viewCv ps nx m .(i ⨾ c) q (CQ.v-seq i c e) =
         subst (λ r → CovP (proj₁ r)) (sym e) (cov++ (insC i) (proj₁ (codeC ps nx m c)) (cov-nj {insC i} (insJ i)) (codeCv ps nx m c q))
-      viewCv ps nx m .(vld h p j ⨾ (vop s as (r ∷ []) ⨾ c)) q (CQ.v-fuse h p j s as r c cc ars eo e) =
+      viewCv ps nx m .(i ⨾ (vop s as (r ∷ []) ⨾ c)) q (CQ.v-reg i s as r c mf cc ars eo e) =
         subst (λ r′ → CovP (proj₁ r′)) (sym e)
               (cov++ (vopReg s as (r ∷ []) (just (cc , ars))) (proj₁ (codeC ps nx m c))
                      (cov-nj {vopReg s as (r ∷ []) (just (cc , ars))} (vopRegJ s as (r ∷ []) (just (cc , ars)) (λ { refl → opRegsJ _ _ as eo })))
                      (codeCv ps nx m c q))
+      viewCv ps nx m .(i ⨾ c) q (CQ.v-jmp i c b l a ar e) =
+        subst (λ r′ → CovP (proj₁ r′)) (sym e)
+              (cov++ (if b then [] else insC i) (jumpTo ps nx l a) (cov-nj {if b then [] else insC i} (iteJ b [] (insJ i)))
+                     (jumpC ps nx l a (tgt< l a (CQ.arm-T bs ar q))))
+      viewCv ps nx m .(i ⨾ c) q (CQ.v-brk i c mf as pre o r x l₀ a₀ l₁ a₁ eo eb e) =
+        subst (λ r′ → CovP (proj₁ r′)) (sym e)
+              (brtKCv nx m pre (cd-cmp o r x) l₀ l₁ (movesTo ps l₀ a₀) (movesTo ps l₁ a₁) (opRegsJ mf spillRegs as eo) (movesJ ps l₀ a₀) (movesJ ps l₁ a₁)
+                      (tgt< l₀ a₀ (∧-l {tgtOK bs l₀ a₀} (CQ.ends-T bs eb q))) (tgt< l₁ a₁ (∧-r {tgtOK bs l₀ a₀} (CQ.ends-T bs eb q))))
 
       blocksCv : ∀ ps l m bs′ → All (λ b → codeT bs (VBlock.body b) ≡ true) bs′ → CovP (blocksC ps l m bs′)
       blocksCv ps l m []        []       = []

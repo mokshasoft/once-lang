@@ -303,10 +303,10 @@ module F (ldConst : ∀ {b} → Lit b → AbstractInstr) (ld : LdC ldConst) (k :
 
   qr : ∀ n → QR (Qg n) (Pg n)
   qr n = record
-    { q-lreg = λ _ _ → tt ; q-lslot = λ _ _ → tt ; q-lat = λ _ _ _ → tt ; q-lads = λ _ _ → tt
+    { q-lreg = λ _ _ → tt ; q-lconst = λ _ _ → tt ; q-lslot = λ _ _ → tt ; q-lat = λ _ _ _ → tt ; q-lads = λ _ _ → tt
     ; q-lada = λ _ _ _ → tt ; q-ltag = λ _ _ _ _ → tt ; q-lcode = λ _ _ _ _ → tt
     ; q-sslot = λ _ _ → tt ; q-sat = λ _ _ _ → tt
-    ; q-alloc = λ _ _ _ → tt ; q-free = λ _ _ _ → tt ; q-chain = λ _ _ _ _ → tt
+    ; q-alloc = λ _ _ _ _ → tt ; q-free = λ _ _ _ → tt ; q-chain = λ _ _ _ _ → tt
     ; q-op = λ _ → tt
     ; q-sig = λ s as rs pi ext → not-true (free n) (λ e → t≢f (trans (sym (pi e)) (external-not-internal ext)))
     ; q-lit = λ d v _ → EE.litQ {Qg n} (λ p x → tt) v

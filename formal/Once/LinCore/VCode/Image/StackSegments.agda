@@ -98,7 +98,7 @@ names-lj x n = go x (fpView x) n
     go .(instr-ctrl (c-start _ _)) (fv-ctrl (c-start _ _)) ()
     go .(instr-ctrl c-leave) (fv-ctrl c-leave) ()
     go .(instr-room _) (fv-room _) ()
-    go .(instr-alloc-heap ar _) (fv-alloc _) ()
+    go .(instr-alloc-heap _ _) (fv-alloc _ _) ()
     go .(instr-free-heap _) (fv-free _) ()
     go .(instr-free-chain _) (fv-chain _) ()
     go y (fv-other ct _ _) n′ = ⊥-elim (just≢nothing (trans (sym n′) (cong names-at ct)))
@@ -157,7 +157,7 @@ private
   op-none .(instr-ctrl (c-call-fn _)) (fv-ctrl (c-call-fn _)) _ _ = refl
   op-none .(instr-ctrl c-leave) (fv-ctrl c-leave) _ _ = refl
   op-none .(instr-room _) (fv-room _) _ _ = refl
-  op-none .(instr-alloc-heap ar _) (fv-alloc _) _ _ = refl
+  op-none .(instr-alloc-heap _ _) (fv-alloc _ _) _ _ = refl
   op-none .(instr-free-heap _) (fv-free _) _ _ = refl
   op-none .(instr-free-chain _) (fv-chain _) _ _ = refl
   op-none x (fv-other ct _ _) _ _ = cong opens-at ct
