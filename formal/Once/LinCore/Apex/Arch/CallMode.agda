@@ -33,8 +33,8 @@ open import Once.Denotation.Program using (IRFun; irProgram)
 open import Once.IR.Semantics.Trace using (module Interp)
 open import Once.CCC.FrameSemantics using (fs-numerics; module FrameSemantics)
 open import Once.CCC.Machine.SMCore
+  using (AbstractTrace; AbstractInstr; instr-ctrl; c-ret; c-start; start-stack-words; instr-call-closure; instr-sigop; instr-alloc-heap; instr-free-heap; SV-Ptr; SV-Code; module LocState; module AllocState; CmpFit)
 import Once.Adequacy.ArchCorrectness.FlatCore.CmpFitKeep
-  using (AbstractTrace; AbstractInstr; instr-ctrl; c-ret; c-start; start-stack-words; instr-call-closure; instr-sigop; instr-alloc-heap; instr-free-heap; SV-Ptr; SV-Code; module LocState; module AllocState)
 open import Data.Bool.Base using (false)
 open import Once.CCC.Machine.Flat using (module FlatMachine)
 import Once.Adequacy.ArchCorrectness.FlatCore.RunContext

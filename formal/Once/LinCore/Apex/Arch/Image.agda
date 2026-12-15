@@ -44,8 +44,8 @@ open import Once.IR.Semantics.Trace using (module Interp)
 open import Once.CCC.FrameSemantics using (fs-numerics; fs-ffi; module FrameSemantics)
 open import Once.CCC.Codegen.RoomChecks using (module Rooms)
 open import Once.CCC.Machine.SMCore
+  using (AbstractTrace; AbstractInstr; instr-ctrl; c-ret; c-start; start-stack-words; instr-call-closure; instr-sigop; instr-alloc-heap; instr-free-heap; SV-Ptr; SV-Code; CmpFit; module LocState; module AllocState)
 import Once.Adequacy.ArchCorrectness.FlatCore.CmpFitKeep
-  using (AbstractTrace; AbstractInstr; instr-ctrl; c-ret; c-start; start-stack-words; instr-call-closure; instr-sigop; instr-alloc-heap; instr-free-heap; SV-Ptr; SV-Code; module LocState; module AllocState)
 open import Once.CCC.Machine.Flat using (module FlatMachine)
 open import Once.Arith.Machine.IR using (ArithBlock)
 import Once.Adequacy.BlockTable as BT

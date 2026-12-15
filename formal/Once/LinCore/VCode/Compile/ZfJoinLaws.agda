@@ -39,8 +39,11 @@ import Data.Nat.Properties
 import Data.Unit.Base
 open import Data.Empty using (⊥; ⊥-elim)
 open import Data.Sum.Base using (_⊎_; inj₁; inj₂)
+open import Data.List.Relation.Unary.All using (All; []; _∷_)
+open import Data.List.Membership.Propositional using (_∈_)
+open import Data.List.Relation.Unary.Any using (here; there)
 open import Once.LinCore.VCode.Compile.ZfJoin
-  using (zfJoin; zfNext; zfAt; zfAtV; zfFire; zfIf; zfMk; zfPol; SigInto; si-gp; sigInto; CmpZero; cz; cmpZero)
+  using (zfJoin; zfNext; zfAt; zfAtV; zfFire; zfIf; zfMk; zfPol; NotCmpI; NotZfI; SigInto; si-gp; sigInto; CmpZero; cz; cmpZero)
 
 open FlatMachine {FS}
 open FlatState using (floc; fpc; falloc)
@@ -150,6 +153,56 @@ fetch-pw : ∀ {m t t′} → Pointwise (Same m) t t′ → ∀ k → FetchSame 
 fetch-pw []        k       = fs-none
 fetch-pw (s ∷ p)   zero    = fs-just s
 fetch-pw (s ∷ p)   (suc k) = fetch-pw p k
+
+------------------------------------------------------------------------
+-- READ BACK AND FORTH: an instruction of the result that is no compare with 0 is the original's; an
+-- instruction of the original that is no compare is the result's
+------------------------------------------------------------------------
+
+same-back : ∀ {m i i′} → Same m i i′ → NotZfI i′ → i ≡ i′
+same-back same-≡        _ = refl
+same-back (same-zf _ _) ()
+
+same-fwd : ∀ {m i i′} → Same m i i′ → NotCmpI i → i′ ≡ i
+same-fwd same-≡        _ = refl
+same-fwd (same-zf _ _) ()
+
+private
+  fb : ∀ {m} {a b : Maybe AbstractInstr} {i′} → FetchSame m a b → b ≡ just i′ → NotZfI i′ → a ≡ just i′
+  fb fs-none     () nz
+  fb (fs-just s) refl nz = cong just (same-back s nz)
+
+  ff : ∀ {m} {a b : Maybe AbstractInstr} {i} → FetchSame m a b → a ≡ just i → NotCmpI i → b ≡ just i
+  ff fs-none     () nc
+  ff (fs-just s) refl nc = cong just (same-fwd s nc)
+
+  fpair : ∀ {m} {a b : Maybe AbstractInstr} {i′} → FetchSame m a b → b ≡ just i′ → Σ AbstractInstr (λ i → (a ≡ just i) × Same m i i′)
+  fpair fs-none     ()
+  fpair (fs-just s) refl = _ , refl , s
+
+fetch-back : ∀ {m t t′} → Pointwise (Same m) t t′ → ∀ p {i′} → fetch t′ p ≡ just i′ → NotZfI i′ → fetch t p ≡ just i′
+fetch-back pw p e nz = fb (fetch-pw pw p) e nz
+
+fetch-fwd : ∀ {m t t′} → Pointwise (Same m) t t′ → ∀ p {i} → fetch t p ≡ just i → NotCmpI i → fetch t′ p ≡ just i
+fetch-fwd pw p e nc = ff (fetch-pw pw p) e nc
+
+-- the instruction of the original at a position of the result
+fetch-pair : ∀ {m t t′} → Pointwise (Same m) t t′ → ∀ p {i′} → fetch t′ p ≡ just i′ → Σ AbstractInstr (λ i → (fetch t p ≡ just i) × Same m i i′)
+fetch-pair pw p e = fpair (fetch-pw pw p) e
+
+-- a property of every instruction that a compare with 0 as a condition has
+all-pw : ∀ {m} {P : AbstractInstr → Set} → (∀ r z ℓ → P (instr-ctrl (c-branch-reg (cd-zf r) z ℓ)))
+       → ∀ {t t′} → Pointwise (Same m) t t′ → All P t → All P t′
+all-pw pz []              []       = []
+all-pw pz (same-≡ ∷ pw)   (p ∷ ps) = p ∷ all-pw pz pw ps
+all-pw pz (same-zf _ _ ∷ pw) (p ∷ ps) = pz _ _ _ ∷ all-pw pz pw ps
+
+-- an op call of the result is the original's
+sig-back : ∀ {m t t′} → Pointwise (Same m) t t′ → ∀ {A B} (si : Once.SigOp.Info.SigOpInfo A B) → instr-sigop si ∈ t′ → instr-sigop si ∈ t
+sig-back (same-≡ ∷ pw)      si (here e)  = here e
+sig-back (same-zf _ _ ∷ pw) si (here ())
+sig-back (same-≡ ∷ pw)      si (there m) = there (sig-back pw si m)
+sig-back (same-zf _ _ ∷ pw) si (there m) = there (sig-back pw si m)
 
 ------------------------------------------------------------------------
 -- EACH STEP THE ORIGINAL'S, at the target's memop flag

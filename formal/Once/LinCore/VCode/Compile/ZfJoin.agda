@@ -25,6 +25,8 @@ open import Data.Bool.Base using (Bool; true; false; not; _∧_)
 open import Data.Nat.Base using (ℕ; zero; _≡ᵇ_)
 open import Data.List.Base using (List; []; _∷_)
 open import Data.Maybe.Base using (Maybe; just; nothing)
+open import Data.Unit.Base using (⊤)
+open import Data.Empty using (⊥)
 open import Once.Arith.CmpOp using (CmpOp; c-eq; c-ne)
 open import Once.SigOp.Info using (SigOpInfo; module SigOpInfo)
 open import Once.CCC.Label using (LabelId)
@@ -89,3 +91,15 @@ zfNext m i (j ∷ t) = zfAt m i j ∷ zfNext m j t
 zfJoin : Bool → AbstractTrace → AbstractTrace
 zfJoin m []      = []
 zfJoin m (i ∷ t) = i ∷ zfNext m i t
+
+-- the instructions the rewrite leaves alone in the original (no compare as a condition) and in the result
+-- (no compare with 0 as a condition): what its laws read back and forth
+NotCmpI : AbstractInstr → Set
+NotCmpI (instr-ctrl (c-branch-reg (cd-cmp _ _ _) _ _)) = ⊥
+{-# CATCHALL #-}
+NotCmpI _                                             = ⊤
+
+NotZfI : AbstractInstr → Set
+NotZfI (instr-ctrl (c-branch-reg (cd-zf _) _ _)) = ⊥
+{-# CATCHALL #-}
+NotZfI _                                        = ⊤

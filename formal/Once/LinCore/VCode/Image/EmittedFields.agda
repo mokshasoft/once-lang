@@ -50,6 +50,7 @@ open import Once.LinCore.VCode.Syntax fmt using (VFun; module VFun; VBlock; modu
 open import Once.LinCore.VCode.Check.Soundness fmt using (lookupF; lookupF-eq; callI; callsC; callsF)
 open import Once.LinCore.VCode.Image.EveryInstruction fmt {FS} using (AllC; AllF; allF-any; module Forms; EmitCond; ec-tag; ec-cmp)
 import Once.LinCore.Compile.Loader
+open import Once.LinCore.VCode.Compile.ZfJoin using (NotZfI)
 import Once.LinCore.VCode.Compile.Emit
 import Once.LinCore.VCode.Emit.ImageFacts
 
@@ -195,11 +196,6 @@ module E (ldConst : ∀ {b} → Lit b → AbstractInstr) (ld : LdC ldConst) (k :
 
   -- (decision B) no compare with 0 as a condition: the emission writes a tag's or a compare's
   -- (`VCode.Compile.ZfJoin` writes them, in the file's image), so the guard holds vacuously
-  NotZfI : AbstractInstr → Set
-  NotZfI (instr-ctrl (c-branch-reg (cd-zf _) _ _)) = ⊥
-  {-# CATCHALL #-}
-  NotZfI _                                        = ⊤
-
   notZf-br : ∀ {r} → EmitCond r → ∀ z ℓ → NotZfI (instr-ctrl (c-branch-reg r z ℓ))
   notZf-br (ec-tag _)     z ℓ = tt
   notZf-br (ec-cmp _ _ _) z ℓ = tt
