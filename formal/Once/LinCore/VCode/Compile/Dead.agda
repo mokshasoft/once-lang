@@ -29,6 +29,7 @@ import Once.LinCore.VCode.Compile.ChainFree
 import Once.LinCore.VCode.Compile.TailCall
 import Once.LinCore.VCode.Compile.PeelCall
 import Once.LinCore.VCode.Compile.KnownBr
+import Once.LinCore.VCode.Compile.SameStore
 import Once.LinCore.VCode.Compile.Order
 open import Once.LinCore.VCode.Compile.Alloc fmt using (memN; unionN; minusN; useI; defI; livesF; lookupL; paramsOf)
 
@@ -77,7 +78,7 @@ deadF f = deadOnce (deadOnce (deadOnce f))
 
 -- the copies coalesced, then the dead definitions dropped
 deadA : VFun ℕ → VFun ℕ
-deadA f = deadF (Once.LinCore.VCode.Compile.ChainFree.chainF fmt (Once.LinCore.VCode.Compile.Simplify.coalF fmt (Once.LinCore.VCode.Compile.Simplify.reuseF fmt (Once.LinCore.VCode.Compile.Simplify.zfuseF fmt f))))
+deadA f = deadF (Once.LinCore.VCode.Compile.SameStore.sameF fmt (Once.LinCore.VCode.Compile.ChainFree.chainF fmt (Once.LinCore.VCode.Compile.Simplify.coalF fmt (Once.LinCore.VCode.Compile.Simplify.reuseF fmt (Once.LinCore.VCode.Compile.Simplify.zfuseF fmt f)))))
 
 -- (plan 0.159 T4/T2 PROTOTYPE) then the leaf arms of the calls peeled (`fs` the program's functions after
 -- `deadA`), the tests the path knows decided, the tail calls of itself made jumps, the blocks ordered (the pipeline's last VCode passes)

@@ -111,6 +111,7 @@ library
       MAlonzo.Code.Once.LinCore.VCode.Compile.TailCall
       MAlonzo.Code.Once.LinCore.VCode.Compile.PeelCall
       MAlonzo.Code.Once.LinCore.VCode.Compile.KnownBr
+      MAlonzo.Code.Once.LinCore.VCode.Compile.SameStore
       MAlonzo.Code.Once.LinCore.VCode.Show
       MAlonzo.Code.Once.LinCore.VCode.Compile.FrameSize
       MAlonzo.Code.Once.LinCore.VCode.Compile.Slot

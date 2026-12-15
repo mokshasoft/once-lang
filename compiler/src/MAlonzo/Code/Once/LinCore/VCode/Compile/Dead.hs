@@ -31,6 +31,7 @@ import qualified MAlonzo.Code.Once.LinCore.VCode.Compile.ChainFree
 import qualified MAlonzo.Code.Once.LinCore.VCode.Compile.KnownBr
 import qualified MAlonzo.Code.Once.LinCore.VCode.Compile.Order
 import qualified MAlonzo.Code.Once.LinCore.VCode.Compile.PeelCall
+import qualified MAlonzo.Code.Once.LinCore.VCode.Compile.SameStore
 import qualified MAlonzo.Code.Once.LinCore.VCode.Compile.Simplify
 import qualified MAlonzo.Code.Once.LinCore.VCode.Compile.TailCall
 import qualified MAlonzo.Code.Once.LinCore.VCode.Syntax
@@ -301,16 +302,18 @@ d_deadA_392 v0 v1
   = coe
       d_deadF_388 (coe v0)
       (coe
-         MAlonzo.Code.Once.LinCore.VCode.Compile.ChainFree.du_chainF_908
+         MAlonzo.Code.Once.LinCore.VCode.Compile.SameStore.du_sameF_430
          (coe
-            MAlonzo.Code.Once.LinCore.VCode.Compile.Simplify.d_coalF_1794
-            (coe v0)
+            MAlonzo.Code.Once.LinCore.VCode.Compile.ChainFree.du_chainF_908
             (coe
-               MAlonzo.Code.Once.LinCore.VCode.Compile.Simplify.d_reuseF_2070
+               MAlonzo.Code.Once.LinCore.VCode.Compile.Simplify.d_coalF_1794
                (coe v0)
                (coe
-                  MAlonzo.Code.Once.LinCore.VCode.Compile.Simplify.du_zfuseF_2122
-                  (coe v1)))))
+                  MAlonzo.Code.Once.LinCore.VCode.Compile.Simplify.d_reuseF_2070
+                  (coe v0)
+                  (coe
+                     MAlonzo.Code.Once.LinCore.VCode.Compile.Simplify.du_zfuseF_2122
+                     (coe v1))))))
 -- Once.LinCore.VCode.Compile.Dead.deadB
 d_deadB_396 ::
   MAlonzo.Code.Once.Spec.Numerics.T_TargetNum_6 ->
