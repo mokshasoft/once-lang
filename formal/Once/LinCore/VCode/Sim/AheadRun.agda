@@ -45,7 +45,9 @@ open import Once.LinCore.Image.Run fmt ans bw using (Ret; StepI; Shuffle; halted
 open import Once.LinCore.Image.Simulation fmt ans bw using (StepsI; done; _⟫_; loops)
 open import Once.LinCore.Image.Universe fmt bw using (Univ; module In)
 open import Once.LinCore.Image.PrimShallow fmt ans bw using (PrimG; pg-ρ; pg-ρ⁻; pg-λ; pg-λ⁻; pg-α; pg-α⁻; pg-swap; pg-inl; pg-inr;
-  pg-dist; pg-In; pg-Outμ; pg-drop; pg-clo; pg-const; pg-op; pg-lam; pg-lamω; pg-lamωᶜ; pg-unf)
+  pg-dist; pg-In; pg-Outμ; pg-drop; pg-clo; pg-const; pg-op; pg-lam; pg-lamω; pg-lamωᶜ; pg-unf; PrimI; pi-g; pi-bsw)
+open import Once.LinCore.Core.BoolSwap fmt using (SwapV; sw; nsw; swapV; isSwap; is-inr; is-inl)
+import Data.Bool
 open import Once.LinCore.Image.StepFunction fmt ans bw using (PrimOK; conf; step-det; step-ios; run-opOK)
 
 ------------------------------------------------------------------------
@@ -70,32 +72,37 @@ module _ (U : Univ) where
   ----------------------------------------------------------------------
 
   -- ★ the keys invariant's prims are the image's generators
-  primIn-G : ∀ {Γ} {ds : Defs Γ} {E A B} (g : Tm Γ E A B) → PrimIn ds g → PrimG g
-  primIn-G ρl p          = pg-ρ
-  primIn-G ρl⁻ p         = pg-ρ⁻
-  primIn-G lul p         = pg-λ
-  primIn-G lul⁻ p        = pg-λ⁻
-  primIn-G lassoc p      = pg-α
-  primIn-G lassoc⁻ p     = pg-α⁻
-  primIn-G lswap p       = pg-swap
-  primIn-G linl p        = pg-inl
-  primIn-G linr p        = pg-inr
-  primIn-G ldist p       = pg-dist
-  primIn-G lIn p         = pg-In
-  primIn-G lOutμ p       = pg-Outμ
-  primIn-G drop p        = pg-drop
-  primIn-G (lclo F q) p  = pg-clo
-  primIn-G (lconst v) p  = pg-const
-  primIn-G (lop s) p     = pg-op
-  primIn-G (llam b γ) p  = pg-lam
-  primIn-G (llamω b γ) p = pg-lamω
-  primIn-G (llamωᶜ b γ) p = pg-lamωᶜ
-  primIn-G lunf p        = pg-unf
+  -- the one case a prim: the braiding of a sum
+  bswI : ∀ {Γ E A B C} {f : Tm Γ E A C} {g : Tm Γ E B C} (s : SwapV f g) → Data.Bool.T (isSwap s) → PrimI (lcase f g)
+  bswI (sw is-inr is-inl) _ = pi-bsw
+  bswI nsw ()
+
+  primIn-G : ∀ {Γ} {ds : Defs Γ} {E A B} (g : Tm Γ E A B) → PrimIn ds g → PrimI g
+  primIn-G ρl p          = pi-g pg-ρ
+  primIn-G ρl⁻ p         = pi-g pg-ρ⁻
+  primIn-G lul p         = pi-g pg-λ
+  primIn-G lul⁻ p        = pi-g pg-λ⁻
+  primIn-G lassoc p      = pi-g pg-α
+  primIn-G lassoc⁻ p     = pi-g pg-α⁻
+  primIn-G lswap p       = pi-g pg-swap
+  primIn-G linl p        = pi-g pg-inl
+  primIn-G linr p        = pi-g pg-inr
+  primIn-G ldist p       = pi-g pg-dist
+  primIn-G lIn p         = pi-g pg-In
+  primIn-G lOutμ p       = pi-g pg-Outμ
+  primIn-G drop p        = pi-g pg-drop
+  primIn-G (lclo F q) p  = pi-g pg-clo
+  primIn-G (lconst v) p  = pi-g pg-const
+  primIn-G (lop s) p     = pi-g pg-op
+  primIn-G (llam b γ) p  = pi-g pg-lam
+  primIn-G (llamω b γ) p = pi-g pg-lamω
+  primIn-G (llamωᶜ b γ) p = pi-g pg-lamωᶜ
+  primIn-G lunf p        = pi-g pg-unf
   primIn-G lid ()
   primIn-G (f ∘l g) ()
   primIn-G (f ⊗l g) ()
   primIn-G dup ()
-  primIn-G (lcase f g) ()
+  primIn-G (lcase f g) p  = bswI (swapV f g) p
   primIn-G lzero ()
   primIn-G (lcata F w a) ()
   primIn-G (lapp q) ()

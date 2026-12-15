@@ -50,7 +50,8 @@ module Once.LinCore.Image.Universe
   where
 
 open import Once.LinCore.Core.Syntax fmt
-open import Once.LinCore.Core.BoolSwap fmt using (SwapV; sw; nsw; swapV)
+open import Once.LinCore.Core.BoolSwap fmt using (SwapV; sw; nsw; swapV; isSwap)
+import Data.Bool
 open import Once.LinCore.Core.FlatTypes using (Base)
 open import Once.IR.Semantics.Trace using (T; call)
 open import Once.LinCore.Core.Values fmt bw
@@ -712,7 +713,8 @@ module In (U : Univ) where
   PrimIn ds (lclo F p) = ⊤
   PrimIn ds (lconst v) = ⊤
   PrimIn ds (lop s)   = s ∈ ops U
-  PrimIn ds (lcase f g) = ⊤
+  -- (plan 0.159 bool L1) the one case a prim: the braiding of a sum, `BoolSwap.bswap` (`caseᴵ`'s `sw`)
+  PrimIn ds (lcase f g) = Data.Bool.T (isSwap (swapV f g))
   {-# CATCHALL #-}
   PrimIn ds _         = ⊥
 
