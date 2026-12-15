@@ -364,7 +364,8 @@ module ExprApexL (tbl : List IRFun) (ir : Once.IR.IR Once.IRTy.Unit Once.IRTy.Un
   -- (plan 0.159 imf-cl) the world answers each declared FFI value at once: its pure half answers its own
   -- signatures' value keys (`EffectSoundness.World.pureHalf-ok`), and `ans` is that half
   pv : ∀ {name A} → Once.Adequacy.ElaborateLinked.DeclIn (TM.Interp.sig ι) name A → Once.LinCore.Bridge.Expr.Now.SigOp.SigNow fmt ans ans name A
-  pv d = Once.LinCore.Bridge.Expr.Now.SigOp.sigNow-decl fmt ans (Once.Metatheory.EffectSoundness.World.pureHalf-ok fmt (tableEnv fmt ans tbl) ι) (proj₁ d)
+  pv {name} {A} d = Once.LinCore.Bridge.Expr.Now.SigOp.sigNow-decl fmt ans {σ = TM.Interp.sig ι} {φ = ans} {name = name} {A = A}
+    (Once.Metatheory.EffectSoundness.World.pureHalf-ok fmt (tableEnv fmt ans tbl) ι) (proj₁ d)
 
   -- master's meaning of the program, at a budget from the empty log
   obsᴹ : ℕ → TM.Run (Once.Denotation.Approx.Ap Data.Unit.⊤)
@@ -372,7 +373,7 @@ module ExprApexL (tbl : List IRFun) (ir : Once.IR.IR Once.IRTy.Unit Once.IRTy.Un
 
   -- the core's meaning is master's (the bridge, its table master's, its main master's entry)
   o-bridge : ∀ k → obsP ds f₀ k ≡ obsᴹ k
-  o-bridge k = trans (run-≈ ι k (ET.rel-main-at (TM.Interp.sig ι) pv BF.tl BF.gb BF.nd BF.tb BF.mpm BF.mg) [])
+  o-bridge k = trans (run-≈ ι k (ET.rel-main-at (TM.Interp.sig ι) (λ {name} {A} → pv {name} {A}) BF.tl BF.gb BF.nd BF.tb BF.mpm BF.mg) [])
                      (cong₂ (λ t i → TM.run ι [] (approx k (DT.evalᴰ fmt (tableEnv fmt ans t) i tt))) BF.tbl-eq (sym BF.mir))
 
   module _ (Lw : Lowered {Mach} ds f₀ Wι []) where
