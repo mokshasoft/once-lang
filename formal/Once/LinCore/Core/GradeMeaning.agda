@@ -40,7 +40,7 @@ open import Once.IR.Semantics.Iterative using (T∞; return∞; _>>=∞_; bindBl
 open import Once.LinCore.Core.Meaning fmt ans
 open Sem using (Lᶜ; cataC; travC; Lᴮ; cataB; travB; bcataC; travS; bcataB; travSB)
 open import Once.LinCore.Events.Bisimilarity fmt ans
-  using (_≈_; module _≈_; Bl; ≈ret; ≈call; ≈halt; ≈-refl; ≈-trans; ≈-blk; Bl-refl; >>=-cong; iter-cong)
+  using (_≈_; module _≈_; Bl; ≈ret; ≈call; ≈halt; ≈-refl; ≈-trans; ≈-blk; Bl-refl; >>=-cong; iter-cong; ret-bind; bind-assoc; bind-return)
 open import Data.Bool.Base using (true; false)
 open _≈_ using (block≈)
 
@@ -70,6 +70,10 @@ bind≈ {a = a} {c = c} p q = ≈-trans (>>=-cong p q) (emb-bind a c)
 
 fmap≈ : ∀ {X Y} {m : T∞ X} {a : T X} (f : X → Y) → m ≈ emb a → fmap∞ f m ≈ emb (fmapT f a)
 fmap≈ f p = bind≈ p (λ _ → ret≈)
+
+-- a mapped run, then a continuation: the run, then the continuation at the image
+fmap-then : ∀ {X Y Z} (f : X → Y) (m : T∞ X) (k : Y → T∞ Z) → (fmap∞ f m >>=∞ k) ≈ (m >>=∞ λ x → k (f x))
+fmap-then f m k = ≈-trans (bind-assoc m (λ x → return∞ (f x)) k) (>>=-cong ≈-refl (λ _ → ret-bind))
 
 ------------------------------------------------------------------------
 -- 2. ★ A BLOCK'S COMPUTATION IS ITS BLOCK.
@@ -127,6 +131,31 @@ module _ {Γ : Cx} (ρ : Env Γ) where
     blk-coh (k-roundL βn βs) e (inμ (inj₂ (h , t)) , a) = ≈-trans (same refl) (fmap≈ inj₂ (fmap≈ (t ,_) (blk-coh βs e ((h , tt) , a))))
     blk-coh (k-roundN βn βs) e (inμ (inj₁ u) , a)       = ≈-trans (same refl) (fmap≈ inj₁ (blk-coh βn e (u , a)))
     blk-coh (k-roundN βn βs) e (inμ (inj₂ t) , a)       = ≈-trans (same refl) (fmap≈ inj₂ (fmap≈ (t ,_) (blk-coh βs e (tt , a))))
+    -- ★ (decision (a)) the walk: its rounds by the list's induction (`Meaning.walkIterL`), each its parts' block
+    blk-coh (k-walkL {βn = βn} {βs}) e (l , a) = walk-cohL βn βs e l a
+    blk-coh (k-walkN {βn = βn} {βs}) e (l , a) = walk-cohN βn βs e l a
+
+    walk-cohL : ∀ {b A B E} {nc : Tm Γ E (One ⊗t A) B} {st : Tm Γ E ((Bt b ⊗t One) ⊗t A) A} (βn : Blk nc) (βs : Blk st) e l a
+              → Lᶜ ρ (liter _ (k-roundL βn βs)) e (l , a) ≈ emb (walkL (Lᴮ ρ βn e) (Lᴮ ρ βs e) l a)
+    walk-cohL {nc = nc} βn βs e (inμ (inj₁ u)) a =
+      ≈-trans (>>=-cong {m′ = fmap∞ inj₁ (Lᶜ ρ nc e (u , a))} (same refl) (λ _ → ≈-refl))
+        (≈-trans (fmap-then inj₁ (Lᶜ ρ nc e (u , a)) _) (≈-trans bind-return (blk-coh βn e (u , a))))
+    walk-cohL {st = st} βn βs e (inμ (inj₂ (h , t))) a =
+      ≈-trans (>>=-cong {m′ = fmap∞ inj₂ (fmap∞ (t ,_) (Lᶜ ρ st e ((h , tt) , a)))} (same refl) (λ _ → ≈-refl))
+        (≈-trans (fmap-then inj₂ (fmap∞ (t ,_) (Lᶜ ρ st e ((h , tt) , a))) _)
+          (≈-trans (fmap-then (t ,_) (Lᶜ ρ st e ((h , tt) , a)) _)
+            (bind≈ (blk-coh βs e ((h , tt) , a)) (λ a′ → walk-cohL βn βs e t a′))))
+
+    walk-cohN : ∀ {A B E} {nc : Tm Γ E (One ⊗t A) B} {st : Tm Γ E (One ⊗t A) A} (βn : Blk nc) (βs : Blk st) e l a
+              → Lᶜ ρ (liter _ (k-roundN βn βs)) e (l , a) ≈ emb (walkN (Lᴮ ρ βn e) (Lᴮ ρ βs e) l a)
+    walk-cohN {nc = nc} βn βs e (inμ (inj₁ u)) a =
+      ≈-trans (>>=-cong {m′ = fmap∞ inj₁ (Lᶜ ρ nc e (u , a))} (same refl) (λ _ → ≈-refl))
+        (≈-trans (fmap-then inj₁ (Lᶜ ρ nc e (u , a)) _) (≈-trans bind-return (blk-coh βn e (u , a))))
+    walk-cohN {st = st} βn βs e (inμ (inj₂ t)) a =
+      ≈-trans (>>=-cong {m′ = fmap∞ inj₂ (fmap∞ (t ,_) (Lᶜ ρ st e (tt , a)))} (same refl) (λ _ → ≈-refl))
+        (≈-trans (fmap-then inj₂ (fmap∞ (t ,_) (Lᶜ ρ st e (tt , a))) _)
+          (≈-trans (fmap-then (t ,_) (Lᶜ ρ st e (tt , a)) _)
+            (bind≈ (blk-coh βs e (tt , a)) (λ a′ → walk-cohN βn βs e t a′))))
 
     -- the fold of a block algebra is the block fold
     cata-coh : ∀ F {X : Set} {alg : FS F X → T∞ X} {algB : FS F X → T X}

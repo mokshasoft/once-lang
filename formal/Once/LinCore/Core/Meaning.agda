@@ -33,6 +33,7 @@ module Once.LinCore.Core.Meaning (fmt : TargetNum) (ans : FFIAnswers) where
 open import Once.LinCore.Core.Syntax fmt
 open import Once.IR.Semantics.Trace using (T; ret)
 open import Once.IR.Semantics.Iterative using (T∞; return∞; _>>=∞_; fmap∞; iter∞)
+open import Once.LinCore.CoreOpt.Rewrite fmt using (WalkV; wv-L; wv-N; wv-no; walkV)
 open Sg using (gr; env; dom; cod)
 open Sig using (info)
 open Nuᵐ using (outν)
@@ -74,6 +75,31 @@ roundN mn ms a (inj₂ t) = fmapT inj₂ (fmapT (t ,_) (ms (tt , a)))
 walkN : ∀ {A B : Set} → (⊤ × A → T B) → (⊤ × A → T A) → Mu (Kone ⊕f Idf) → A → T B
 walkN mn ms (inμ (inj₁ u)) a = mn (u , a)
 walkN mn ms (inμ (inj₂ t)) a = bindT (ms (tt , a)) (walkN mn ms t)
+
+-- ★ (plan 0.159 M-Acc, decision (a) 2026-12-15) A LOOP AT WALK EVIDENCE runs its rounds by the list's
+-- induction: one round per layer, the next on the tail the round gave, no silent step between them, so it is
+-- one block as its grade says (`Syntax.k-walkL`; `GradeMeaning.blk-coh`); the strong `≈` is kept. Any other
+-- loop is `iter∞` (a silent step a round: it may not end). The evidence is read by `CoreOpt.Rewrite.WalkV`.
+-- (A nil round answers; a round past the walk's length, which a walk's round never asks for, is `iter∞`'s.)
+next : ∀ {X B : Set} → (X → T∞ B) → B ⊎ X → T∞ B
+next k (inj₁ b) = return∞ b
+next k (inj₂ x) = k x
+
+walkIterL : ∀ {b} {S B : Set} → Mu (Kone ⊕f (Kb b ⊗f Idf))
+          → (Mu (Kone ⊕f (Kb b ⊗f Idf)) × S → T∞ (B ⊎ (Mu (Kone ⊕f (Kb b ⊗f Idf)) × S)))
+          → Mu (Kone ⊕f (Kb b ⊗f Idf)) × S → T∞ B
+walkIterL (inμ (inj₁ u))       r s = r s >>=∞ next (iter∞ r)
+walkIterL (inμ (inj₂ (h , t))) r s = r s >>=∞ next (walkIterL t r)
+
+walkIterN : ∀ {S B : Set} → Mu (Kone ⊕f Idf) → (Mu (Kone ⊕f Idf) × S → T∞ (B ⊎ (Mu (Kone ⊕f Idf) × S)))
+          → Mu (Kone ⊕f Idf) × S → T∞ B
+walkIterN (inμ (inj₁ u)) r s = r s >>=∞ next (iter∞ r)
+walkIterN (inμ (inj₂ t)) r s = r s >>=∞ next (walkIterN t r)
+
+loopM : ∀ {Γ E A B} {f : Tm Γ E A (B ⊕t A)} {β : Blk f} → WalkV β → (⟦ A ⟧ → T∞ ⟦ B ⊕t A ⟧) → ⟦ A ⟧ → T∞ ⟦ B ⟧
+loopM (wv-L βn βs) r (l , a) = walkIterL l r (l , a)
+loopM (wv-N βn βs) r (l , a) = walkIterN l r (l , a)
+loopM wv-no        r a       = iter∞ r a
 
 ------------------------------------------------------------------------
 -- 6. ★ THE MEANING, mutual with the recursion operators (`evalᴰ`'s shape).
@@ -140,7 +166,7 @@ module Sem {Γ : Cx} (ρ : Env Γ) where
     Lᶜ (lout {F})     e         v              = emb (fmapT (coh⁻¹ F (Nu F)) (outν v))
     Lᶜ (lconst v)     e         _              = return∞ (lit v)
     Lᶜ (lop s)        e         x              = emb (opB s x)
-    Lᶜ (liter f _)    e         a              = iter∞ (Lᶜ f e) a
+    Lᶜ (liter f β)    e         a              = loopM (walkV β) (Lᶜ f e) a
 
     cataC : ∀ F {X : Set} → (FS F X → T∞ X) → Mu F → T∞ X
     cataC F alg (inμ w) = travC F F alg w >>=∞ alg
