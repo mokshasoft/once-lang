@@ -84,7 +84,7 @@ candC a p (cand alg q) = lentC a p alg q
 -- the gate: the candidate where the verdict is an arm, else the composite unchanged
 pickL : ∀ {Γ E A B} → Verdict → Tm Γ E A B → Tm Γ E A B → Tm Γ E A B
 pickL (forward-monoid m) old new = new
-pickL (general r)        old new = old
+pickL (general r)        old new = new   -- (plan 0.159 T5 PROTOTYPE) a general lent fold calls its known arms, not the closure
 pickL (store-map m)      old new = old
 
 -- the final candidate's verdict, as `blockFun` asks it of the candidate's key

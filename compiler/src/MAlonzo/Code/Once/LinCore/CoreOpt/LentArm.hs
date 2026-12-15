@@ -341,7 +341,7 @@ du_pickL_1014 v0 v1 v2
       MAlonzo.Code.Once.LinCore.CoreOpt.Recognise.Verdict.C_forward'45'monoid_874 v3
         -> coe v2
       MAlonzo.Code.Once.LinCore.CoreOpt.Recognise.Verdict.C_general_876 v3
-        -> coe v1
+        -> coe v2
       MAlonzo.Code.Once.LinCore.CoreOpt.Recognise.Verdict.C_store'45'map_878 v3
         -> coe v1
       _ -> MAlonzo.RTE.mazUnreachableError
