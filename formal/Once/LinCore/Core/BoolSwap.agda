@@ -14,24 +14,33 @@ open import Once.Spec.Numerics using (TargetNum)
 
 module Once.LinCore.Core.BoolSwap (fmt : TargetNum) where
 
-open import Data.Bool using (Bool; true; false; _∧_)
+open import Data.Bool using (Bool; true; false)
 open import Data.Maybe using (Maybe; just; nothing)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl)
 open import Once.LinCore.Core.Syntax fmt
 
--- whether a case's arms are `inr`, `inl` on `Bool` (a view: the types, the arms tested by `isInr`/`isInl`;
--- a constant type in a constructor's index trips the split on `Tm`)
+-- an arm that is `inr` / `inl` (a view: matching it gives the arm; a `Tm` is split at generic indices only —
+-- a constant type in a constructor's index trips the split)
+data IsInr {Γ : Cx} {E : LTy} : ∀ {A C} → Tm Γ E A C → Set where
+  is-inr : ∀ {A B} → IsInr (linr {A = A} {B = B} {E = E})
+
+data IsInl {Γ : Cx} {E : LTy} : ∀ {A C} → Tm Γ E A C → Set where
+  is-inl : ∀ {A B} → IsInl (linl {A = A} {B = B} {E = E})
+
+-- whether a case's arms are `inr`, `inl` on `Bool`: the types, and the arms' views
 data SwapV {Γ : Cx} {E : LTy} : ∀ {A B C} → Tm Γ E A C → Tm Γ E B C → Set where
-  sw  : ∀ {f : Tm Γ E One (One ⊕t One)} {g : Tm Γ E One (One ⊕t One)} → SwapV f g
+  sw  : ∀ {f : Tm Γ E One (One ⊕t One)} {g : Tm Γ E One (One ⊕t One)} → IsInr f → IsInl g → SwapV f g
   nsw : ∀ {A B C} {f : Tm Γ E A C} {g : Tm Γ E B C} → SwapV f g
 
-isInr isInl : ∀ {Γ E A C} → Tm Γ E A C → Bool
-isInr linr = true
+isInr? : ∀ {Γ E A C} (t : Tm Γ E A C) → Maybe (IsInr t)
+isInr? linr = just is-inr
 {-# CATCHALL #-}
-isInr t    = false
-isInl linl = true
+isInr? t    = nothing
+
+isInl? : ∀ {Γ E A C} (t : Tm Γ E A C) → Maybe (IsInl t)
+isInl? linl = just is-inl
 {-# CATCHALL #-}
-isInl t    = false
+isInl? t    = nothing
 
 isOne : (X : LTy) → Maybe (X ≡ One)
 isOne One = just refl
@@ -43,16 +52,17 @@ isBool (One ⊕t One) = just refl
 {-# CATCHALL #-}
 isBool X            = nothing
 
-swT : ∀ {Γ E A B C} {f : Tm Γ E A C} {g : Tm Γ E B C} → Bool → Maybe (A ≡ One) → Maybe (B ≡ One) → Maybe (C ≡ (One ⊕t One)) → SwapV f g
-swT true (just refl) (just refl) (just refl) = sw
+swT : ∀ {Γ E A B C} {f : Tm Γ E A C} {g : Tm Γ E B C} → Maybe (IsInr f) → Maybe (IsInl g)
+    → Maybe (A ≡ One) → Maybe (B ≡ One) → Maybe (C ≡ (One ⊕t One)) → SwapV f g
+swT (just i) (just j) (just refl) (just refl) (just refl) = sw i j
 {-# CATCHALL #-}
-swT b a b′ c = nsw
+swT i j a b c = nsw
 
 swapV : ∀ {Γ E A B C} (f : Tm Γ E A C) (g : Tm Γ E B C) → SwapV f g
-swapV {A = A} {B} {C} f g = swT (isInr f ∧ isInl g) (isOne A) (isOne B) (isBool C)
+swapV {A = A} {B} {C} f g = swT (isInr? f) (isInl? g) (isOne A) (isOne B) (isBool C)
 
 isSwap : ∀ {Γ E A B C} {f : Tm Γ E A C} {g : Tm Γ E B C} → SwapV f g → Bool
-isSwap sw  = true
+isSwap (sw _ _) = true
 isSwap nsw = false
 
 -- the braiding, at any lent context

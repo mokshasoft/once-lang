@@ -153,7 +153,7 @@ module G (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S)
 
   -- (plan 0.159 bool L1) `Bool`'s braiding: one fresh name, or none
   swapL-≤ : ∀ {Γ A B C} (f : LTm Γ A C) (g : LTm Γ B C) ns c (v : SwapV f g) → c ≤ proj₂ (proj₂ (swapL f g ns c v))
-  swapL-≤ f g ns c sw  = freshV-≤ 1 c
+  swapL-≤ f g ns c (sw _ _) = freshV-≤ 1 c
   swapL-≤ f g ns c nsw = ≤-refl
 
   -- ★ a prim's code raises the counter

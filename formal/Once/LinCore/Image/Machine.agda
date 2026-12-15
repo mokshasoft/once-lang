@@ -290,7 +290,7 @@ mutual
  -- continuation in each arm
  caseᴵ : ∀ {Γ} (ds : Defs Γ) {E A B C} (f : Tm Γ E A C) (g : Tm Γ E B C) → ∀ {Es S T}
        → Codeᴵ (E ∷ Es ∣ C ∷ S) T → SwapV f g → Codeᴵ (E ∷ Es ∣ (A ⊕t B) ∷ S) T
- caseᴵ ds _ _ k sw  = prim ds bswap ⨾ k
+ caseᴵ ds _ _ k (sw _ _) = prim ds bswap ⨾ k
  caseᴵ ds f g k nsw = case (compᴵ ds f k) (compᴵ ds g k)
 
  -- the right factor of a `⊗l`, on the second element: under two swaps, or (the identity) nothing

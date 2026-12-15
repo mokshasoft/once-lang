@@ -267,7 +267,7 @@ module R (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S)
 
   -- (the bool prototype) the braiding of `Bool`: its one `vz`, or nothing
   swapL-ok : ∀ {Γ A B C} (f : LTm Γ A C) (g : LTm Γ B C) ns n v → All RI (proj₁ (swapL f g ns n v))
-  swapL-ok f g ns n sw  = tt ∷ []
+  swapL-ok f g ns n (sw _ _) = tt ∷ []
   swapL-ok f g ns n nsw = []
 
   lowP-ok : ∀ {Γ} (ds : Defs Γ) {A B} (g : LTm Γ A B) (ev : PrimIn ds g) ns n → All RI (proj₁ (lowP ds g ev ns n))

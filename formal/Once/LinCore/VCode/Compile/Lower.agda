@@ -317,7 +317,7 @@ module Lowering (U : Univ)
 
   -- (plan 0.159 bool L1 PROTOTYPE) the braiding of `Bool`: its tag flipped (`Core.BoolSwap`)
   swapL : ∀ {Γ A B C} (f : LTm Γ A C) (g : LTm Γ B C) → Nm → ℕ → SwapV f g → List (VIns ℕ) × Nm × ℕ
-  swapL _ _ ns σ sw  = let r = freshV 1 σ ; t = hd (proj₁ r) in vz t (hd ns) ∷ [] , t ∷ [] , proj₂ r
+  swapL _ _ ns σ (sw _ _) = let r = freshV 1 σ ; t = hd (proj₁ r) in vz t (hd ns) ∷ [] , t ∷ [] , proj₂ r
   swapL f g ns σ nsw = [] , ns , σ
 
   -- ★ a prim that emits code, at its argument's names: its instructions, its result's names

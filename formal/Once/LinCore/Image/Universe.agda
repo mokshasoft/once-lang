@@ -788,7 +788,7 @@ module In (U : Univ) where
   comp-in ds lunf g ck           = (gn g (here refl) , go g (here refl)) , ck
   comp-in ds lout g ck           = go g (here refl) , ck
 
-  case-in ds _ _ g ck sw  = tt , ck
+  case-in ds _ _ g ck (sw _ _) = tt , ck
   case-in ds f h g ck nsw = comp-in ds f (⊹ˡ g) ck , comp-in ds h (⊹ʳ g) ck
 
   right-in ds h (just is-lid) g ck = ck
