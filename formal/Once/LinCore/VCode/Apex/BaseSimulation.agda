@@ -97,7 +97,7 @@ module Apex {Γ} (ds : Defs Γ) (f : LTm Γ One One)
               (λ {s} {x} {tp} {L} {L′} → o-opend {s} {x} {tp} {L} {L′})
               (Once.LinCore.VCode.Apex.Instance.I.Pv Mach bw ds f k ro entry-frame entry-regs image) (Once.LinCore.VCode.Apex.Instance.I.m₀ Mach bw ds f k ro entry-frame entry-regs image) (Once.LinCore.VCode.Apex.Instance.I.fP Mach bw ds f k ro entry-frame entry-regs image) (Once.LinCore.VCode.Apex.Instance.I.fL Mach bw ds f k ro entry-frame entry-regs image)
   owed R = record
-    { arch        = Once.LinCore.VCode.Apex.Instance.I.arch Mach bw ds f k ro entry-frame entry-regs image rsig
+    { arch        = Once.LinCore.VCode.Apex.Instance.I.arch Mach bw ds f k ro entry-frame entry-regs image
     ; o-lit       = Once.LinCore.VCode.Apex.Instance.I.o-lit Mach bw ds f k ro entry-frame entry-regs image
     ; o-run₀      = Once.LinCore.VCode.Apex.Instance.I.o-run₀ Mach bw ds f k ro entry-frame entry-regs image
     ; o-fs₀       = Once.LinCore.VCode.Apex.Instance.I.o-fs₀ Mach bw ds f k ro entry-frame entry-regs image

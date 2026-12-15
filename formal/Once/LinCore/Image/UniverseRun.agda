@@ -35,7 +35,6 @@ module Once.LinCore.Image.UniverseRun
 
 open import Once.LinCore.Core.Syntax fmt
 open import Once.LinCore.Core.FlatTypes using (funit; fvoid; fw; _f*_; _f+_; Base)
-open import Once.IR.Semantics.Trace using (T)
 open import Once.LinCore.Core.Meaning fmt ans
 open import Once.LinCore.Events.Semantics fmt ans bw
 open import Once.LinCore.Core.Values fmt bw
@@ -47,7 +46,8 @@ open import Once.LinCore.Image.Pointwise fmt ans bw using (PwE; PwS; PwC; pw-see
 open import Once.LinCore.Image.Simulation fmt ans bw using (StepsI; done; _⟫_)
 open import Once.LinCore.Image.Universe fmt bw
 open Univ using (tys; nus; cts; lct)
-open import Data.Bool.Base using (true)
+open import Data.Bool.Base using (true; T)
+open import Once.LinCore.Core.BoolSwap fmt using (SwapV; sw; nsw; swapV; isSwap; is-inr; is-inl)
 
 module Keep (U : Univ) where
   open In U
@@ -132,6 +132,12 @@ module Keep (U : Univ) where
   vin-copy (mfn i c x)   n (lc , p) = lc , vin-copy x n p
   vin-copy (mnu i q)     n (m , p)  = m , vin-copy q n p
 
+  -- a case in the universe is Bool's braiding: its arms are the injections
+  swap-arms : ∀ {Γ} {ds : Defs Γ} {E A B C} {f : Tm Γ E A C} {g : Tm Γ E B C} (s : SwapV f g) → T (isSwap s)
+            → PrimIn ds f × PrimIn ds g
+  swap-arms (sw is-inr is-inl) _ = tt , tt
+  swap-arms nsw ()
+
   prim-in : ∀ {Γ} {ds : Defs Γ} {E A B} {g : Tm Γ E A B} {e v w n n′ t}
           → Run ds g e v n (gives w n′) t → PrimIn ds g → VIn v → VIn w
   prim-in (r-tmp run _ _) p v = prim-in run p v
@@ -147,8 +153,8 @@ module Keep (U : Univ) where
   prim-in (r-∘ _ _) () v
   prim-in (r-⊗ _ _) () v
   prim-in r-dup () v
-  prim-in (r-case₁ _) () v
-  prim-in (r-case₂ _) () v
+  prim-in {ds = ds} {g = lcase f g} (r-case₁ r) p v = prim-in r (proj₁ (swap-arms {ds = ds} (swapV f g) p)) v
+  prim-in {ds = ds} {g = lcase f g} (r-case₂ r) p v = prim-in r (proj₂ (swap-arms {ds = ds} (swapV f g) p)) v
   prim-in (r-app _ _) () v
   prim-in (r-cata _ _ _) () v
   prim-in (r-cata-reuse _ _) () v

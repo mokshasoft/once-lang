@@ -33,7 +33,6 @@ module Once.LinCore.Image.ProgramPoints
 open import Once.LinCore.Core.Syntax fmt
 open import Once.LinCore.Core.FlatTypes using (Base)
 open import Once.IR.Semantics.Trace using (T; halt)
-open import Once.LinCore.Core.Meaning fmt ans
 open import Once.LinCore.Events.Semantics fmt ans bw
 open import Once.LinCore.Core.Values fmt bw
 open import Once.LinCore.Image.Configurations fmt bw using (_∣_)

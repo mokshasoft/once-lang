@@ -58,7 +58,7 @@ module Once.LinCore.VCode.Apex.OwedInstance
 open import Once.LinCore.Core.Syntax fmt using (One; Defs; LTm; Sig; sig; LF∙; μt)
 open import Once.LinCore.Core.Values fmt bw using (wsz)
 import Once.LinCore.VCode.Compile.FrameSize
-open import Once.LinCore.VCode.Syntax fmt using (VFun; vfun; module VFun; VBlock; module VBlock; _⨾_; jmp; brt; ret; leave; vmov; vld; vst; vaddr; valloc; vfree; vlit; vtag; vcode; vop; vnz; vcall; vcallc; vfreec; module Step)
+open import Once.LinCore.VCode.Syntax fmt using (VFun; vfun; module VFun; VBlock; module VBlock; _⨾_; jmp; brt; ret; leave; vmov; vld; vst; vaddr; valloc; vfree; vlit; vtag; vcode; vop; vnz; vz; vcall; vcallc; vfreec; module Step)
 open import Once.LinCore.VCode.Compile.Lower fmt bw using (needC; needB; needOp; module Lowering; module ProgramV; cellW; muLay; flatK?)
 open import Once.LinCore.Image.Universe fmt bw using (allK; univ; module ProgramW; module In; Univ; module Univ; cty)
 open import Once.SourcePath using (SrcPath)
@@ -114,6 +114,7 @@ module Fr (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : RegOps
   needC-le (i@(vtag _ _) ⨾ c)         = rest c (bufI i) (needC-le c)
   needC-le (i@(vcode _ _) ⨾ c)        = rest c (bufI i) (needC-le c)
   needC-le (i@(vnz _ _) ⨾ c)          = rest c (bufI i) (needC-le c)
+  needC-le (i@(vz _ _) ⨾ c)           = rest c (bufI i) (needC-le c)
   needC-le (i@(vcall _ _ _) ⨾ c)      = rest c (bufI i) (needC-le c)
   needC-le (i@(vcallc _ _ _ _) ⨾ c)   = rest c (bufI i) (needC-le c)
   needC-le (jmp l as)                 = z≤n
@@ -273,18 +274,16 @@ module Rx {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
 
     -- the add, by its two forms, either operand order
     rx-add : ∀ {A B} n (e : SigOpSem A B) bA cB → IsAdd e
-           → (∀ ls → FrameSemantics.fs-rsig FS (mk-info' n e bA cB) ls ≡ true)
            → ∀ (hf : Bool) x y (m : Mem) → LocState.halted (Mem.loc m) ≡ false
            → (∀ j′ → j′ < 2 → (j′ <ᵇ AllocState.frame-slots (Mem.alloc m)) ≡ true)
            → RegEx (sig (mk-info' n e bA cB)) (argsOf hf (SV-Lit fits-int x) (SV-Lit fits-int y)) m
-    rx-add n _ (ST.b-* ST.b-Int ST.b-Int) cB add-01 rs true  x y m hm bf = regEx _ _ m refl (kind-int cB) refl rs hm bf ≤-refl
-    rx-add n _ (ST.b-* ST.b-Int ST.b-Int) cB add-01 rs false x y m hm bf = regEx _ _ m refl (kind-int cB) refl rs hm bf ≤-refl
-    rx-add n _ (ST.b-* ST.b-Int ST.b-Int) cB add-10 rs true  x y m hm bf = regEx _ _ m refl (kind-int cB) refl rs hm bf ≤-refl
-    rx-add n _ (ST.b-* ST.b-Int ST.b-Int) cB add-10 rs false x y m hm bf = regEx _ _ m refl (kind-int cB) refl rs hm bf ≤-refl
+    rx-add n _ (ST.b-* ST.b-Int ST.b-Int) cB add-01 true  x y m hm bf = regEx _ _ m refl (kind-int cB) refl hm bf ≤-refl
+    rx-add n _ (ST.b-* ST.b-Int ST.b-Int) cB add-01 false x y m hm bf = regEx _ _ m refl (kind-int cB) refl hm bf ≤-refl
+    rx-add n _ (ST.b-* ST.b-Int ST.b-Int) cB add-10 true  x y m hm bf = regEx _ _ m refl (kind-int cB) refl hm bf ≤-refl
+    rx-add n _ (ST.b-* ST.b-Int ST.b-Int) cB add-10 false x y m hm bf = regEx _ _ m refl (kind-int cB) refl hm bf ≤-refl
 
   -- ★ `MonoidArch.rx` with the frame's two slots assumed (the arch's fact: it computes the add inline)
-  rx2 : (rsig : ∀ e (s : Sig) → isOp e s ≡ true → ∀ ls → FrameSemantics.fs-rsig FS (Sig.info s) ls ≡ true)
-      → ∀ e (s : Sig) (hf : Bool) (fsF : ℕ) (h a : StoredValue FS) (m : Mem) → 2 ≤ fsF → isOp e s ≡ true → IntW h → IntW a
+  rx2 : ∀ e (s : Sig) (hf : Bool) (fsF : ℕ) (h a : StoredValue FS) (m : Mem) → 2 ≤ fsF → isOp e s ≡ true → IntW h → IntW a
       → LocState.halted (Mem.loc m) ≡ false → AllocState.frame-slots (Mem.alloc m) ≡ fsF → RegEx s (argsOf hf h a) m
-  rx2 rsig plus (sig (mk-info' n e bA cB)) hf fsF h a m le iso (x , refl) (y , refl) hm fs =
-    rx-add n e bA cB (isOp-inv plus (sig (mk-info' n e bA cB)) iso) (rsig plus (sig (mk-info' n e bA cB)) iso) hf x y m hm (win m fsF le fs)
+  rx2 plus (sig (mk-info' n e bA cB)) hf fsF h a m le iso (x , refl) (y , refl) hm fs =
+    rx-add n e bA cB (isOp-inv plus (sig (mk-info' n e bA cB)) iso) hf x y m hm (win m fsF le fs)

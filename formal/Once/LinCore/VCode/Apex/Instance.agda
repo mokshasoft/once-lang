@@ -12,7 +12,7 @@
 -- `VCode.Sim.Base.Assembly.BB.Owed`'s field of its name, at this instance:
 --
 --   * `arch` (`VCode.Sim.Step.FoldCall.MonoidArch`): the add on registers in a frame of two
---     (`Rx.rx2`, from the arch's `rsig`: `Target.<arch>.VRSig`), every `frOf` frame
+--     (`Rx.rx2`), every `frOf` frame
 --     has two (`Fr.frOf-2`), the literals and an `Int`'s word (`VCode.Arm.Monoid.Literal`),
 --     the widths (`VCode.Apex.OwedMachine.bits`);
 --   * `o-lit`, `o-run₀`, `o-fs₀`, `o-start-log`, `o-fr`, `o-made`, `o-fn`
@@ -110,11 +110,10 @@ module I {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   opaque
     unfolding fr Pv m₀ fP
 
-    -- (`rsig`: the arch computes a recognised add on registers, `Target.<arch>.VRSig`)
-    arch : (∀ e (s : Sig) → isOp e s ≡ true → ∀ ls → FrameSemantics.fs-rsig Mach (Sig.info s) ls ≡ true) → MonoidArch
-    arch rsig = record
+    arch : MonoidArch
+    arch = record
       { rx       = Once.LinCore.VCode.Apex.OwedInstance.Rx.rx2 (fs-numerics Mach) (fs-ffi Mach) bw {Mach} (univ ds f) (ProgramW.ncty ds f (univ ds f) refl)
-                     wordOf ldConst fr Pv k ro rsig
+                     wordOf ldConst fr Pv k ro
       ; fr2      = Once.LinCore.VCode.Apex.OwedInstance.Fr.frOf-2 (fs-numerics Mach) (fs-ffi Mach) bw ldConst k ro (ProgramV.freeFns ds f (univ ds f) refl)
       ; litW     = Once.LinCore.VCode.Arm.Monoid.Literal.LL.litW Mach bw (univ ds f) (ProgramW.ncty ds f (univ ds f) refl) fr Pv
       ; lit-out  = Once.LinCore.VCode.Arm.Monoid.Literal.LL.lit-out Mach bw (univ ds f) (ProgramW.ncty ds f (univ ds f) refl) fr Pv

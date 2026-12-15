@@ -24,7 +24,7 @@ open import Data.List.Membership.Propositional using (_∈_)
 open import Data.Maybe.Base using (Maybe; just; nothing)
 open import Data.Nat using (ℕ; suc; _+_; _≤_; _<_)
 import Data.Nat.Properties
-open import Data.Product.Base using (_×_; _,_)
+open import Data.Product.Base using (Σ; _×_; _,_)
 open import Data.Sum.Base using (_⊎_)
 open import Data.Bool.Base using (false)
 open import Data.Empty using (⊥; ⊥-elim)
@@ -74,6 +74,8 @@ module _ (C : Classes) (small : 3 + count C ≤ rec-size)
            (szc    : ∀ q′ k → fetch T q′ ≡ just (instr-free-chain k) → k ∈ ks)
            (nj     : ∀ q′ i m → fetch T q′ ≡ just i → JumpsTo i m → ¬ skip-label ≡ m)
            (nc     : ∀ q′ i f → fetch T q′ ≡ just i → i ≡ instr-ctrl (c-call-fn f) → NotR (e-fn f))
+           -- (plan 0.159) by call, an allocation writes Output, the routine's (Emit's `alloc-any` false)
+           (out    : ∀ q′ r k → fetch T q′ ≡ just (instr-alloc-heap r k) → r ≡ Output)
            (nl     : ∀ q′ i m → fetch T q′ ≡ just i → once-label-of i ≡ just m → ¬ skip-label ≡ m)
            (img    : ∀ n m → fetch P n ≡ just (instr-ctrl (c-label m)) → ImgL m)
            (jmp-lbl : ∀ n m → fetch P n ≡ just (instr-ctrl (c-jmp m)) → ImgL m)
@@ -109,7 +111,7 @@ module _ (C : Classes) (small : 3 + count C ≤ rec-size)
            → LocState.faulted (floc (flat-exec-instr i P fs)) ≡ false
       g-nf (r , _) h f = run-sound r ((h , f) ∷ [])
 
-      module R = Run Good g-step g-ns g-link g-nf sz nj nc
+      module R = Run Good g-step g-ns g-link g-nf sz nj nc out
 
       r₀ : RunAt P start
       r₀ = mkRunAt em (reach-start start entry-like refl snd)
@@ -196,20 +198,20 @@ module _ (C : Classes) (small : 3 + count C ≤ rec-size)
               go (w-own q′ i′ _ ft ei) = no-srec (suc q′) k r (trans ft (cong just (site-same ei (λ f ()))))
 
       -- a called site is no allocation and no free (those are calls)
-      no-alloc : ∀ k x → ¬ instr-alloc-heap k ≡ site-call x
-      no-alloc k x e = nope (heapOpView x) e
-        where nope : ∀ {y} → HeapOpView y → ¬ instr-alloc-heap k ≡ site-call y
-              nope (ho-alloc k′) ()
+      no-alloc : ∀ ar k x → ¬ instr-alloc-heap ar k ≡ site-call x
+      no-alloc ar k x e = nope (heapOpView x) e
+        where nope : ∀ {y} → HeapOpView y → ¬ instr-alloc-heap ar k ≡ site-call y
+              nope (ho-alloc r′ k′) ()
               nope (ho-free k′)  ()
               nope (ho-chain k′) ()
               nope {y} (ho-none h) e′ = clash (subst (λ z → site-call z ≡ z) (sym (trans e′ (site-none h))) (site-none h))
-                where clash : ¬ site-call (instr-alloc-heap ar k) ≡ instr-alloc-heap k
+                where clash : ¬ site-call (instr-alloc-heap ar k) ≡ instr-alloc-heap ar k
                       clash ()
 
       no-free : ∀ k x → ¬ instr-free-heap k ≡ site-call x
       no-free k x e = nope (heapOpView x) e
         where nope : ∀ {y} → HeapOpView y → ¬ instr-free-heap k ≡ site-call y
-              nope (ho-alloc k′) ()
+              nope (ho-alloc r′ k′) ()
               nope (ho-free k′)  ()
               nope (ho-chain k′) ()
               nope {y} (ho-none h) e′ = clash (subst (λ z → site-call z ≡ z) (sym (trans e′ (site-none h))) (site-none h))
@@ -217,8 +219,8 @@ module _ (C : Classes) (small : 3 + count C ≤ rec-size)
                       clash ()
 
       -- its allocations and frees: the routines', at the sizes of `ks`
-      sz-alloc′ : ∀ n k → fetch P′ n ≡ just (instr-alloc-heap ar k) → Sz k
-      sz-alloc′ n k f = go (where-P′ n _ f)
+      sz-alloc′ : ∀ n ar k → fetch P′ n ≡ just (instr-alloc-heap ar k) → Sz k
+      sz-alloc′ n ar k f = go (where-P′ n _ f)
         where go : WhereP′ n (instr-alloc-heap ar k) → Sz k
               go (w-start _ ())
               go (w-jmp _ ())
@@ -226,7 +228,7 @@ module _ (C : Classes) (small : 3 + count C ≤ rec-size)
                 where of : RouI ks (instr-alloc-heap ar k) → Sz k
                       of (ri-a .k m) = ks-sz k m
               go (w-lab _ ())
-              go (w-own q′ i′ _ ft ei) = ⊥-elim (no-alloc k i′ ei)
+              go (w-own q′ i′ _ ft ei) = ⊥-elim (no-alloc ar k i′ ei)
 
       sz-free′ : ∀ n k → fetch P′ n ≡ just (instr-free-heap k) → Sz k
       sz-free′ n k f = go (where-P′ n _ f)
