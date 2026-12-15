@@ -368,10 +368,10 @@ open FrameWF
 -- consume `emitted-jump-in-segment`.
 -- the three post-pc shapes, read off `do-jump` / `do-branch`
 dj-aux : ∀ (mj : Maybe ℕ) (fs : FlatState)
-       → (fpc (do-jump mj fs) ≡ fpc fs)
+       → ((fpc (do-jump mj fs) ≡ fpc fs) × (halted (floc (do-jump mj fs)) ≡ true))
          ⊎ (Σ ℕ (λ q → (mj ≡ just q) × (fpc (do-jump mj fs) ≡ q)))
 dj-aux (just q) fs = inj₂ (q , refl , refl)
-dj-aux nothing  fs = inj₁ refl
+dj-aux nothing  fs = inj₁ (refl , refl)
 
 -- …and the branch, over a VARIABLE condition. Taking `b` as an argument is
 -- what makes `do-branch b` reduce on the split — abstracting the scrutinee at
@@ -379,7 +379,7 @@ dj-aux nothing  fs = inj₁ refl
 -- from the source term (a register read vs the field accessor).
 db-aux : ∀ (b : Bool) (m : LabelId) (prog : AbstractTrace) (fs : FlatState)
        → (fpc (do-branch b m prog fs) ≡ suc (fpc fs))
-         ⊎ ((fpc (do-branch b m prog fs) ≡ fpc fs)
+         ⊎ (((fpc (do-branch b m prog fs) ≡ fpc fs) × (halted (floc (do-branch b m prog fs)) ≡ true))
             ⊎ (Σ ℕ (λ q → (find-label prog m ≡ just q)
                         × (fpc (do-branch b m prog fs) ≡ q))))
 db-aux false m prog fs = inj₁ refl
@@ -388,11 +388,11 @@ db-aux true  m prog fs = inj₂ (dj-aux (find-label prog m) fs)
 -- D367: …and the tag branch's own test, whose fault stays where it stands.
 dt-aux : ∀ (mb : Maybe Bool) (m : LabelId) (prog : AbstractTrace) (fs : FlatState)
        → (fpc (do-branch-test mb m prog fs) ≡ suc (fpc fs))
-         ⊎ ((fpc (do-branch-test mb m prog fs) ≡ fpc fs)
+         ⊎ (((fpc (do-branch-test mb m prog fs) ≡ fpc fs) × (halted (floc (do-branch-test mb m prog fs)) ≡ true))
             ⊎ (Σ ℕ (λ q → (find-label prog m ≡ just q)
                         × (fpc (do-branch-test mb m prog fs) ≡ q))))
 dt-aux (just b) m prog fs = db-aux b m prog fs
-dt-aux nothing  m prog fs = inj₂ (inj₁ refl)
+dt-aux nothing  m prog fs = inj₂ (inj₁ (refl , refl))
 
 
 -- "not the unconditional jump" (D094). The ONE instruction that can sit
@@ -409,7 +409,8 @@ data JumpPost (i : AbstractInstr) (m : LabelId) (prog : AbstractTrace) (fs : Fla
   -- FALLING THROUGH carries `NotJmpI`: only a BRANCH falls through, and a
   -- `c-jmp` never produces this row (`dj-aux` has no fall-through case).
   jp-suc  : fpc (flat-exec-instr i prog fs) ≡ suc (fpc fs) → NotJmpI i → JumpPost i m prog fs
-  jp-halt : fpc (flat-exec-instr i prog fs) ≡ fpc fs → JumpPost i m prog fs
+  -- (…and halted: what says the run did not go on there, decision B's arrival)
+  jp-halt : fpc (flat-exec-instr i prog fs) ≡ fpc fs → halted (floc (flat-exec-instr i prog fs)) ≡ true → JumpPost i m prog fs
   jp-to   : ∀ (q : ℕ) → find-label prog m ≡ just q
           → fpc (flat-exec-instr i prog fs) ≡ q → JumpPost i m prog fs
 
@@ -469,11 +470,11 @@ pcView (instr-ctrl c-leave)                   _ = pv-leave refl
 pcView (instr-ctrl (c-jmp m))                 _ = pv-jump tt m refl go
   where go : ∀ prog fs → JumpPost (instr-ctrl (c-jmp m)) m prog fs
         go prog fs = mk (dj-aux (find-label prog m) fs)
-          where mk : (fpc (do-jump (find-label prog m) fs) ≡ fpc fs)
+          where mk : ((fpc (do-jump (find-label prog m) fs) ≡ fpc fs) × (halted (floc (do-jump (find-label prog m) fs)) ≡ true))
                      ⊎ (Σ ℕ (λ q → (find-label prog m ≡ just q)
                                  × (fpc (do-jump (find-label prog m) fs) ≡ q)))
                    → JumpPost (instr-ctrl (c-jmp m)) m prog fs
-                mk (inj₁ e)            = jp-halt e
+                mk (inj₁ (e , hl))     = jp-halt e hl
                 mk (inj₂ (q , fq , e)) = jp-to q fq e
 -- the branches abstract their scrutinee WITH an equation (J-style), so the
 -- goal's `do-branch <cond>` reduces on the taken/not-taken split
@@ -483,7 +484,7 @@ pcView (instr-ctrl (c-branch-tag-zero m))     _ = pv-jump tt m refl go
     go prog fs = mk (dt-aux (tag-test (flat-read-tag (falloc fs) (floc fs))) m prog fs)
       where mk : _ → JumpPost (instr-ctrl (c-branch-tag-zero m)) m prog fs
             mk (inj₁ e)                     = jp-suc e tt
-            mk (inj₂ (inj₁ e))              = jp-halt e
+            mk (inj₂ (inj₁ (e , hl)))       = jp-halt e hl
             mk (inj₂ (inj₂ (q , fq , e)))   = jp-to q fq e
 pcView (instr-ctrl (c-entry ℓ bb))            _ = pv-thunk ℓ bb refl
 pcView (instr-ctrl (c-call-fn f))             _ = pv-call-fn f refl
@@ -506,7 +507,7 @@ pcView (instr-ctrl (c-branch-reg r z m))      _ = pv-jump tt m refl go
     go prog fs = mk (dt-aux (polar z (reg-test (falloc fs) (floc fs) r)) m prog fs)
       where mk : _ → JumpPost (instr-ctrl (c-branch-reg r z m)) m prog fs
             mk (inj₁ e)                     = jp-suc e tt
-            mk (inj₂ (inj₁ e))              = jp-halt e
+            mk (inj₂ (inj₁ (e , hl)))       = jp-halt e hl
             mk (inj₂ (inj₂ (q , fq , e)))   = jp-to q fq e
 
 -- THE RUN INVARIANT is the run's own: an induction on `Reachable` whose steps
@@ -624,7 +625,7 @@ run-frame-wf prog img grd = go
             ego (jp-suc adv nj) ℓ bb H =
               no-fallthrough (fpc fs'') ℓ bb i (nj-eq nj) (ff-not-ret ff) (adv-not-leave adv) ftq
                 (subst (λ z → fetch prog z ≡ just (instr-ctrl (c-entry ℓ bb))) adv H)
-            ego (jp-halt e) ℓ bb H = no-once (trans (sym mlab) (cong once-label-of i≡thunk))
+            ego (jp-halt e _) ℓ bb H = no-once (trans (sym mlab) (cong once-label-of i≡thunk))
               where i≡thunk : i ≡ instr-ctrl (c-entry ℓ bb)
                     i≡thunk = just-injI (trans (sym ftq)
                                 (subst (λ z → fetch prog z ≡ just (instr-ctrl (c-entry ℓ bb))) e H))
@@ -878,7 +879,7 @@ run-step-pc-pos prog fs i r ftq = step (pcView i (frame-op-absurd prog fs i (run
                 no-once ()
         jgo : JumpPost i m prog fs → ⊥
         jgo (jp-suc adv _) = z≢s (trans (sym adv) z)
-        jgo (jp-halt e)    = unmoved not-start e z
+        jgo (jp-halt e _)  = unmoved not-start e z
         jgo (jp-to q fq e) =
           lab≢start (at-zero q _ (find-label-sound prog m q fq) (trans (sym e) z))
     step (pv-thunk ℓ bb refl) z = z≢s z

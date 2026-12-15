@@ -182,7 +182,7 @@ module Run {prog : AbstractTrace} (LF : Leaves A prog) where
         where
           pick : JumpPost i m prog fs → leaf (fpc (flat-exec-instr i prog fs)) ≡ leaf (fpc fs)
           pick (jp-suc e n)   = trans (cong leaf e) (lf-fall (fpc fs) i ftq (nj n , nr ff , nl-lab ml))
-          pick (jp-halt e)    = cong leaf e
+          pick (jp-halt e _)  = cong leaf e
           pick (jp-to q fq e) = trans (cong leaf e) (lf-jump (fpc fs) i m q ftq ml fq)
       go (pv-leave refl)      = I
       -- a closure call: never at a leaf point
