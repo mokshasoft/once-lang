@@ -12,7 +12,7 @@
 module Once.CCC.Target.X86-64.FileSymbols where
 
 import Data.Nat
-open import Data.Bool.Base using (true; false)
+open import Data.Bool.Base using (Bool; true; false; if_then_else_)
 open import Data.List using ([]; _∷_; _++_)
 open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; cong; cong₂; trans)
 open import Once.Type using (fits-int; fits-float)
@@ -24,6 +24,7 @@ open import Once.CCC.Target.X86-64.File using (label-defs; refs; ref-syms)
 open import Once.CCC.Target.X86-64.Syntax using (Program; Operand; reg; mem; imm; base+disp; mov)
 import Once.CCC.Target.X86-64.Syntax
 import Once.CCC.Target.X86-64.RegSigop as RSig
+import Once.Target.X86-64.PhysReg
 open import Once.CCC.Target.X86-64.RegSigop using (rsigop-x86)
 open import Once.Arith.Machine.TwoAddr using (module TwoAddr)
 open import Data.List using (map)
@@ -82,11 +83,41 @@ private
   ropnd-ns : ∀ o → NoSym (ropnd-of o)
   ropnd-ns (ro-reg r)  = ns-reg _
   ropnd-ns (ro-at r k) = ns-at _ _
+  ropnd-ns (ro-lit n)  = ns-imm _
+
+  -- (prototype levers, plan 0.165 steps 1 and 3) the comparison's and the division's instructions
+  ifNil-clean : ∀ (b : Bool) x → Clean x → All Clean (if b then [] else x ∷ [])
+  ifNil-clean true  x c = []
+  ifNil-clean false x c = c ∷ []
+
+  ifL-clean : ∀ (b : Bool) {xs ys} → All Clean xs → All Clean ys → All Clean (if b then xs else ys)
+  ifL-clean true  p q = p
+  ifL-clean false p q = q
+
+  mvR-clean : ∀ d s → All Clean (RSig.mvR d s)
+  mvR-clean d s = ifNil-clean (RSig.eqR d s) (Once.CCC.Target.X86-64.Syntax.mov (reg d) (reg s)) ((λ _ → refl) , refl)
+
+  divI-clean : ∀ t n b → All Clean (RSig.divI t n b)
+  divI-clean t n b =
+    ifL-clean (RSig.eqR t Once.Target.X86-64.PhysReg.rdx)
+      (Data.List.Relation.Unary.All.Properties.++⁺ (mvR-clean Once.Target.X86-64.PhysReg.rax Once.Target.X86-64.PhysReg.rdx)
+        (((λ _ → refl) , refl) ∷ ((λ _ → refl) , refl) ∷ ((λ _ → refl) , refl) ∷ mvR-clean Once.Target.X86-64.PhysReg.rdx _))
+      (Data.List.Relation.Unary.All.Properties.++⁺ (mvR-clean Once.Target.X86-64.PhysReg.rax t)
+        (((λ _ → refl) , refl) ∷ ((λ _ → refl) , refl) ∷ ((λ _ → refl) , refl) ∷ ((λ _ → refl) , refl)
+         ∷ Data.List.Relation.Unary.All.Properties.++⁺ (mvR-clean t _) (((λ _ → refl) , refl) ∷ [])))
+
+  cmp-clean : ∀ t b → NoSym b → Clean (Once.CCC.Target.X86-64.Syntax.cmp (reg t) b)
+  cmp-clean _ _ (ns-reg _)  = (λ _ → refl) , refl
+  cmp-clean _ _ (ns-at _ _) = (λ _ → refl) , refl
+  cmp-clean _ _ (ns-imm _)  = (λ _ → refl) , refl
+
+  cmpI-clean : ∀ o t b → NoSym b → All Clean (RSig.cmpI o t b)
+  cmpI-clean o t b q = cmp-clean t b q ∷ ((λ _ → refl) , refl) ∷ ((λ _ → refl) , refl) ∷ []
 
   chain-clean : ∀ {A B} (si : Once.SigOp.Info.SigOpInfo A B) as d → All Clean (rsigop-x86 si (map ropnd-of as) (reg-for d))
   chain-clean si as d =
     TwoAddr.Only.rsigop-all RSig.arch NoSym ns-reg ns-imm Clean mov-clean
-      (λ _ _ _ _ → (λ _ → refl) , refl) (λ _ _ _ _ → (λ _ → refl) , refl) (λ _ _ _ → (λ _ → refl) , refl) ((λ _ → refl) , refl) si _ _
+      (λ _ _ _ _ → (λ _ → refl) , refl) (λ _ _ _ _ → (λ _ → refl) , refl) (λ _ _ _ → (λ _ → refl) , refl) ((λ _ → refl) , refl) divI-clean cmpI-clean si _ _
       (Data.List.Relation.Unary.All.Properties.map⁺ (Data.List.Relation.Unary.All.universal ropnd-ns as))
 
   defs-clean : ∀ (xs r : Program) → All Clean xs → label-defs (xs ++ r) ≡ label-defs r
@@ -112,6 +143,17 @@ private
   sigop-refs (inj₂ _) true  sym r = refl
   sigop-refs (inj₂ _) false sym r = refl
 
+-- (frame elision) a frame's adjustment, of any size, defines and references nothing
+spAdj-defs : ∀ (f : Data.Nat.ℕ → Once.CCC.Target.X86-64.Syntax.Instr) → (∀ n r → label-defs (f n ∷ r) ≡ label-defs r)
+           → ∀ k r → label-defs (Once.CCC.Target.X86-64.AbstractToX86.spAdj f k ++ r) ≡ label-defs r
+spAdj-defs f h Data.Nat.zero    r = refl
+spAdj-defs f h (Data.Nat.suc k) r = h (Data.Nat.suc k) r
+
+spAdj-refs : ∀ (f : Data.Nat.ℕ → Once.CCC.Target.X86-64.Syntax.Instr) → (∀ n → ref-syms (f n) ≡ [])
+           → ∀ k r → refs (Once.CCC.Target.X86-64.AbstractToX86.spAdj f k ++ r) ≡ refs r
+spAdj-refs f h Data.Nat.zero    r = refl
+spAdj-refs f h (Data.Nat.suc k) r = cong (_++ refs r) (h (Data.Nat.suc k))
+
 defs-step : ∀ (i : AbstractInstr) (r : Program)
           → label-defs (compile-abstract i ++ r) ≡ instr-defs i ++ label-defs r
 defs-step (instr-load (s-reg _) _) r = refl
@@ -133,16 +175,20 @@ defs-step (instr-room q) r = room-defs (Room.room-h q) (Room.room-s q) r
 defs-step instr-call-closure r = refl
 defs-step (instr-sigop si) r = sigop-defs (Once.SigOp.Info.sigop-owner (Once.SigOp.Info.SigOpInfo.sem si)) _ _ r
 defs-step instr-save-closure-reg r = refl
-defs-step (instr-alloc-heap k) r = refl
+defs-step (instr-alloc-heap ar k) r = refl
 defs-step (instr-reg-op out-nz) r = refl
+defs-step (instr-reg-op out-z) r = refl
 defs-step (instr-reg-op (r-sigop si as d)) r = defs-clean _ r (chain-clean si as d)
-defs-step (instr-ctrl (c-branch-reg _ true n)) r = refl
-defs-step (instr-ctrl (c-branch-reg _ false n)) r = refl
+defs-step (instr-ctrl (c-branch-reg (cd-tag _) true n)) r = refl
+defs-step (instr-ctrl (c-branch-reg (cd-tag _) false n)) r = refl
+defs-step (instr-ctrl (c-branch-reg (cd-cmp o _ (ro-reg _)) z n)) r = refl
+defs-step (instr-ctrl (c-branch-reg (cd-cmp o _ (ro-at _ _)) z n)) r = refl
+defs-step (instr-ctrl (c-branch-reg (cd-cmp o _ (ro-lit _)) z n)) r = refl
 defs-step (instr-ctrl (c-label n)) r = refl
 defs-step (instr-ctrl (c-jmp n)) r = refl
 defs-step (instr-ctrl (c-branch-tag-zero n)) r = refl
-defs-step (instr-ctrl (c-entry e b)) r = refl
-defs-step (instr-ctrl (c-ret b)) r = refl
+defs-step (instr-ctrl (c-entry e b)) r = cong (_ ∷_) (spAdj-defs (λ n → Once.CCC.Target.X86-64.Syntax.sub (reg Once.Target.X86-64.PhysReg.rsp) (imm n)) (λ _ _ → refl) (b Data.Nat.* Once.CCC.Target.X86-64.Syntax.slot-size) r)
+defs-step (instr-ctrl (c-ret b)) r = trans (cong label-defs (++-assoc (Once.CCC.Target.X86-64.AbstractToX86.spAdj (λ n → Once.CCC.Target.X86-64.Syntax.add (reg Once.Target.X86-64.PhysReg.rsp) (imm n)) (b Data.Nat.* Once.CCC.Target.X86-64.Syntax.slot-size)) (Once.CCC.Target.X86-64.Syntax.ret ∷ []) r)) (spAdj-defs (λ n → Once.CCC.Target.X86-64.Syntax.add (reg Once.Target.X86-64.PhysReg.rsp) (imm n)) (λ _ _ → refl) (b Data.Nat.* Once.CCC.Target.X86-64.Syntax.slot-size) (Once.CCC.Target.X86-64.Syntax.ret ∷ r))
 defs-step (instr-ctrl (c-call-fn f)) r = refl
 defs-step (instr-ctrl (c-start b rsv)) r = refl
 defs-step (instr-ctrl c-leave) r = refl
@@ -168,16 +214,20 @@ refs-step (instr-room q) r = room-refs (Room.room-h q) (Room.room-s q) r
 refs-step instr-call-closure r = refl
 refs-step (instr-sigop si) r = sigop-refs (Once.SigOp.Info.sigop-owner (Once.SigOp.Info.SigOpInfo.sem si)) _ _ r
 refs-step instr-save-closure-reg r = refl
-refs-step (instr-alloc-heap k) r = refl
+refs-step (instr-alloc-heap ar k) r = refl
 refs-step (instr-reg-op out-nz) r = refl
+refs-step (instr-reg-op out-z) r = refl
 refs-step (instr-reg-op (r-sigop si as d)) r = refs-clean _ r (chain-clean si as d)
-refs-step (instr-ctrl (c-branch-reg _ true n)) r = refl
-refs-step (instr-ctrl (c-branch-reg _ false n)) r = refl
+refs-step (instr-ctrl (c-branch-reg (cd-tag _) true n)) r = refl
+refs-step (instr-ctrl (c-branch-reg (cd-tag _) false n)) r = refl
+refs-step (instr-ctrl (c-branch-reg (cd-cmp o _ (ro-reg _)) z n)) r = refl
+refs-step (instr-ctrl (c-branch-reg (cd-cmp o _ (ro-at _ _)) z n)) r = refl
+refs-step (instr-ctrl (c-branch-reg (cd-cmp o _ (ro-lit _)) z n)) r = refl
 refs-step (instr-ctrl (c-label n)) r = refl
 refs-step (instr-ctrl (c-jmp n)) r = refl
 refs-step (instr-ctrl (c-branch-tag-zero n)) r = refl
-refs-step (instr-ctrl (c-entry e b)) r = refl
-refs-step (instr-ctrl (c-ret b)) r = refl
+refs-step (instr-ctrl (c-entry e b)) r = spAdj-refs (λ n → Once.CCC.Target.X86-64.Syntax.sub (reg Once.Target.X86-64.PhysReg.rsp) (imm n)) (λ _ → refl) (b Data.Nat.* Once.CCC.Target.X86-64.Syntax.slot-size) r
+refs-step (instr-ctrl (c-ret b)) r = trans (cong refs (++-assoc (Once.CCC.Target.X86-64.AbstractToX86.spAdj (λ n → Once.CCC.Target.X86-64.Syntax.add (reg Once.Target.X86-64.PhysReg.rsp) (imm n)) (b Data.Nat.* Once.CCC.Target.X86-64.Syntax.slot-size)) (Once.CCC.Target.X86-64.Syntax.ret ∷ []) r)) (spAdj-refs (λ n → Once.CCC.Target.X86-64.Syntax.add (reg Once.Target.X86-64.PhysReg.rsp) (imm n)) (λ _ → refl) (b Data.Nat.* Once.CCC.Target.X86-64.Syntax.slot-size) (Once.CCC.Target.X86-64.Syntax.ret ∷ r))
 refs-step (instr-ctrl (c-call-fn f)) r = refl
 refs-step (instr-ctrl (c-start b rsv)) r = refl
 refs-step (instr-ctrl c-leave) r = refl

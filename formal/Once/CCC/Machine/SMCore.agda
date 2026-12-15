@@ -737,7 +737,8 @@ ifRd false m = nothing
 opndWord : ∀ {FS} → LocState FS → ROpnd → Maybe (StoredValue FS)
 opndWord s (ro-reg r)  = ifRd (regRd s r) (just (readReg (regs s) r))
 opndWord s (ro-at r k) = ifRd (regRd s r) (atWord s k (readReg (regs s) r))
-opndWord s (ro-lit n)  = just (SV-Lit fits-int n)
+-- (an immediate's word is the literal read at the target, as the arch reads an immediate: x86 `W.norm n`)
+opndWord {FS} s (ro-lit n)  = just (SV-Lit fits-int (atTarget (fs-numerics FS) {0} Int n))
 
 -- ★ (plan 0.165 C1) a COMPARISON'S TEST (`cd-cmp`): both words `Int`s, the comparison at the target's
 -- width FALSE (the branch's "tag 0", as `Cond` says); a word of another shape, or one not read, no

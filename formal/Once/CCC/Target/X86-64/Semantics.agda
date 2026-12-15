@@ -34,7 +34,7 @@ module W = W64.Width 64
 module WL = W64L.WidthLaws 64
   using (1<modulus; norm-id; sbb-pos; sbb-zero; ⊕-normʳ; ⊕≡+; ⊖-normʳ; ⊖≡∸)
 
-open import Data.Nat.Base using (ℕ; zero; suc; _+_; _*_; _∸_; _≡ᵇ_)
+open import Data.Nat.Base using (ℕ; zero; suc; _+_; _*_; _∸_; _≡ᵇ_; _%_)
 open import Data.Bool using (Bool; true; false; if_then_else_; _∨_; not)
 import Data.Bool
 open import Data.List.Base using ([]; _∷_; drop)
@@ -351,6 +351,14 @@ ccHolds cc-ge f = not (sf f)
 ccHolds cc-g  f = not (sf f ∨ zf f)
 ccHolds cc-le f = sf f ∨ zf f
 
+-- (plan 0.165 step 1) `set<cc> r8` (Intel SDM, SETcc r/m8): the register's low byte := 1 if the condition
+-- holds of the flags, else 0; its upper bytes kept. `movzbq r8, d` (MOVZX r64, r/m8): d := the low byte of r.
+lowByte : Word → Word
+lowByte w = w % 256
+
+setLow : Word → Bool → Word
+setLow w b = (w ∸ lowByte w) + (if b then 1 else 0)
+
 execInstr : Program → State → Instr → Maybe State
 
 execInstr prog s (mov dst src) =
@@ -431,6 +439,11 @@ execInstr prog s (sbb dst src) =
 execInstr prog s cqto = just (sign-on s)
 execInstr prog s (idiv src) = idiv-on s (readOperand s src)
 execInstr prog s (imul r src) = imul-on s r (readOperand s src)
+
+execInstr prog s (setcc c r) =
+  just (record (writeOperand s (reg r) (setLow (readReg (regs s) r) (ccHolds c (flags s)))) { pc = pc s + 1 })
+execInstr prog s (movzb r d) =
+  just (record (writeOperand s (reg d) (lowByte (readReg (regs s) r))) { pc = pc s + 1 })
 
 execInstr prog s (cmp op1 op2) =
   case readOperand s op1 of λ where

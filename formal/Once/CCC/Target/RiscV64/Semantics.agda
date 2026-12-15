@@ -21,7 +21,7 @@ module Once.CCC.Target.RiscV64.Semantics where
 open import Once.CCC.Target.RiscV64.Syntax
 open import Once.Target.RiscV64.PhysReg using (Reg; zero; ra; sp; fp; a0; a1; a2; a3; a4; a5; a6; a7; s1; s2; s3; s4; t0; t1; t2; t3; t4)
 
-open import Data.Nat using (ℕ; zero; suc; _+_; _∸_; _*_; _≡ᵇ_; _<ᵇ_; _≟_)
+open import Data.Nat using (ℕ; zero; suc; _+_; _∸_; _*_; _≡ᵇ_; _<ᵇ_; _≟_; _%_)
 open import Data.Integer.Base using (ℤ; +_; -[1+_]; ∣_∣)
 open import Data.Bool using (Bool; true; false; if_then_else_)
 open import Data.List.Base using ([]; _∷_; drop)
@@ -338,6 +338,10 @@ jump-to prog s target with find-label prog target
 ... | just pc' = just (record s { pc = pc' })
 ... | nothing  = just (record s { halted = true })
 
+-- (plan 0.165 step 1) `xori rd, rs, 1` (RISC-V unprivileged spec, XORI): bit 0 of the word flipped
+xor1 : Word → Word
+xor1 w = if (w % 2) ≡ᵇ 0 then suc w else w ∸ 1
+
 execInstr : Program → State → Instr → Maybe State
 
 ------------------------------------------------------------------------
@@ -400,6 +404,16 @@ execInstr prog s (sltu rd rs1 rs2) =
       v2 = readReg (regs s) rs2
   in just (record s { regs = writeReg (regs s) rd (if v1 <ᵇ v2 then 1 else 0)
                     ; pc = pc s + 1 })
+
+-- (plan 0.165 step 1) `slt rd, rs1, rs2` (SLT): rd := 1 if rs1 < rs2 as two's complement, else 0;
+-- `sltiu rd, rs, 1` (SLTIU, `seqz`): rd := 1 if rs = 0 (unsigned below 1), else 0; `xori rd, rs, 1`
+execInstr prog s (slt rd rs1 rs2) =
+  just (record s { regs = writeReg (regs s) rd (if readReg (regs s) rs1 W.<ˢ readReg (regs s) rs2 then 1 else 0)
+                 ; pc = pc s + 1 })
+execInstr prog s (seqz rd rs) =
+  just (record s { regs = writeReg (regs s) rd (if readReg (regs s) rs ≡ᵇ 0 then 1 else 0) ; pc = pc s + 1 })
+execInstr prog s (xori1 rd rs) =
+  just (record s { regs = writeReg (regs s) rd (xor1 (readReg (regs s) rs)) ; pc = pc s + 1 })
 
 execInstr prog s (addi rd rs imm) =
   let v1 = readReg (regs s) rs
