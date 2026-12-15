@@ -88,7 +88,9 @@ InlineOp = Once.CCC.Machine.SMCore.RegOps
 imageU : InlineOp → ℕ → ∀ {Γ} (ds : Once.LinCore.Core.Syntax.Defs fmt Γ) (f : Once.LinCore.Core.Syntax.LTm fmt Γ Once.LinCore.Core.Syntax.One Once.LinCore.Core.Syntax.One)
        → (U : Once.LinCore.Image.Universe.Univ fmt bw) → Once.LinCore.Image.Universe.univ fmt bw ds f ≡ U → AbstractTrace
 imageU io k ds f U e =
-  Once.LinCore.VCode.Compile.Emit.Emit.Prog.progC fmt ldConst k io (Once.LinCore.VCode.Compile.Lower.ProgramV.freeFns fmt bw ds f U e) (Once.LinCore.VCode.Compile.Dead.deadC fmt (Once.LinCore.VCode.Compile.Sink.sinkF fmt (Once.LinCore.VCode.Compile.Simplify.simpF fmt (Once.LinCore.VCode.Compile.Lower.ProgramV.mainV fmt bw ds f U e)))) (Data.List.map (λ g → Once.LinCore.VCode.Compile.Dead.deadC fmt (Once.LinCore.VCode.Compile.Sink.sinkF fmt (Once.LinCore.VCode.Compile.Simplify.simpF fmt g))) (Once.LinCore.VCode.Compile.Lower.ProgramV.vprog fmt bw ds f U e))
+  let pre = λ g → Once.LinCore.VCode.Compile.Dead.deadA fmt (Once.LinCore.VCode.Compile.Sink.sinkF fmt (Once.LinCore.VCode.Compile.Simplify.simpF fmt g))
+      fs₀ = Data.List.map pre (Once.LinCore.VCode.Compile.Lower.ProgramV.vprog fmt bw ds f U e)
+  in Once.LinCore.VCode.Compile.Emit.Emit.Prog.progC fmt ldConst k io (Once.LinCore.VCode.Compile.Lower.ProgramV.freeFns fmt bw ds f U e) (Once.LinCore.VCode.Compile.Dead.deadB fmt fs₀ (pre (Once.LinCore.VCode.Compile.Lower.ProgramV.mainV fmt bw ds f U e))) (Data.List.map (Once.LinCore.VCode.Compile.Dead.deadB fmt fs₀) fs₀)
 
 imageV : InlineOp → ℕ → ∀ {Γ} → Once.LinCore.Core.Syntax.Defs fmt Γ → Once.LinCore.Core.Syntax.LTm fmt Γ Once.LinCore.Core.Syntax.One Once.LinCore.Core.Syntax.One → AbstractTrace
 imageV io k ds f = imageU io k ds f (Once.LinCore.Image.Universe.univ fmt bw ds f) refl
@@ -117,9 +119,11 @@ univT et pm =
 vcodeV : ∀ {Γ} → Once.LinCore.Core.Syntax.Defs fmt Γ → Once.LinCore.Core.Syntax.LTm fmt Γ Once.LinCore.Core.Syntax.One Once.LinCore.Core.Syntax.One → String
 vcodeV ds f =
   let U = Once.LinCore.Image.Universe.univ fmt bw ds f
-      sh = λ g → Once.LinCore.VCode.Show.showF fmt (Once.LinCore.VCode.Compile.Dead.deadC fmt (Once.LinCore.VCode.Compile.Sink.sinkF fmt (Once.LinCore.VCode.Compile.Simplify.simpF fmt g)))
-  in "\n-- VCode (simplified, sunk)\n" Data.String.++ sh (Once.LinCore.VCode.Compile.Lower.ProgramV.mainV fmt bw ds f U refl)
-     Data.String.++ Data.String.concat (Data.List.map sh (Once.LinCore.VCode.Compile.Lower.ProgramV.vprog fmt bw ds f U refl))
+      pre = λ g → Once.LinCore.VCode.Compile.Dead.deadA fmt (Once.LinCore.VCode.Compile.Sink.sinkF fmt (Once.LinCore.VCode.Compile.Simplify.simpF fmt g))
+      fs₀ = Data.List.map pre (Once.LinCore.VCode.Compile.Lower.ProgramV.vprog fmt bw ds f U refl)
+      sh = λ g → Once.LinCore.VCode.Show.showF fmt (Once.LinCore.VCode.Compile.Dead.deadB fmt fs₀ g)
+  in "\n-- VCode (simplified, sunk)\n" Data.String.++ sh (pre (Once.LinCore.VCode.Compile.Lower.ProgramV.mainV fmt bw ds f U refl))
+     Data.String.++ Data.String.concat (Data.List.map sh fs₀)
 
 vcodeT : Once.LinCore.Bridge.Program.Build.ETProg fmt → ∀ {T : Type} → T <: EffUU → String
 vcodeT et pm =

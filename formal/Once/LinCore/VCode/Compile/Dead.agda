@@ -27,6 +27,8 @@ open import Once.LinCore.VCode.Syntax fmt
 import Once.LinCore.VCode.Compile.Simplify
 import Once.LinCore.VCode.Compile.ChainFree
 import Once.LinCore.VCode.Compile.TailCall
+import Once.LinCore.VCode.Compile.PeelCall
+import Once.LinCore.VCode.Compile.KnownBr
 import Once.LinCore.VCode.Compile.Order
 open import Once.LinCore.VCode.Compile.Alloc fmt using (memN; unionN; minusN; useI; defI; livesF; lookupL; paramsOf)
 
@@ -73,6 +75,14 @@ deadOnce f = deadAt f (livesF f)
 deadF : VFun ℕ → VFun ℕ
 deadF f = deadOnce (deadOnce (deadOnce f))
 
--- the copies coalesced, then the dead definitions dropped (the pipeline's last VCode pass)
+-- the copies coalesced, then the dead definitions dropped
+deadA : VFun ℕ → VFun ℕ
+deadA f = deadF (Once.LinCore.VCode.Compile.ChainFree.chainF fmt (Once.LinCore.VCode.Compile.Simplify.coalF fmt (Once.LinCore.VCode.Compile.Simplify.reuseF fmt (Once.LinCore.VCode.Compile.Simplify.zfuseF fmt f))))
+
+-- (plan 0.159 T4/T2 PROTOTYPE) then the leaf arms of the calls peeled (`fs` the program's functions after
+-- `deadA`), the tests the path knows decided, the tail calls of itself made jumps, the blocks ordered (the pipeline's last VCode passes)
+deadB : List (VFun ℕ) → VFun ℕ → VFun ℕ
+deadB fs f = Once.LinCore.VCode.Compile.Order.orderF fmt (Once.LinCore.VCode.Compile.TailCall.tailF fmt (Once.LinCore.VCode.Compile.KnownBr.knownF fmt (Once.LinCore.VCode.Compile.PeelCall.peelF fmt fs f)))
+
 deadC : VFun ℕ → VFun ℕ
-deadC f = Once.LinCore.VCode.Compile.Order.orderF fmt (Once.LinCore.VCode.Compile.TailCall.tailF fmt (deadF (Once.LinCore.VCode.Compile.ChainFree.chainF fmt (Once.LinCore.VCode.Compile.Simplify.coalF fmt (Once.LinCore.VCode.Compile.Simplify.reuseF fmt (Once.LinCore.VCode.Compile.Simplify.zfuseF fmt f))))))
+deadC f = deadB [] (deadA f)

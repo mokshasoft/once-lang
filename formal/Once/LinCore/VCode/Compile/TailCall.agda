@@ -34,16 +34,15 @@ eqL (x ∷ xs) (y ∷ ys) = (x ≡ᵇ y) ∧ eqL xs ys
 eqL []       (y ∷ ys) = false
 eqL (x ∷ xs) []       = false
 
--- the code returns `rs` and nothing else (through argument-less jumps to blocks without parameters)
+-- the code returns `rs` and nothing else (through jumps that bind a block's parameters to themselves)
 retsN : ℕ → List (VBlock ℕ) → List ℕ → VCode ℕ → Bool
-retsB : ℕ → List (VBlock ℕ) → List ℕ → Maybe (VBlock ℕ) → Bool
+retsB : ℕ → List (VBlock ℕ) → List ℕ → List ℕ → Maybe (VBlock ℕ) → Bool
 retsN n       bs rs (ret xs)    = eqL xs rs
-retsN (suc n) bs rs (jmp l [])  = retsB n bs rs (blockAt bs l)
+retsN (suc n) bs rs (jmp l xs)  = retsB n bs rs xs (blockAt bs l)
 {-# CATCHALL #-}
 retsN n       bs rs c           = false
-retsB n bs rs (just (vblock [] c)) = retsN n bs rs c
-{-# CATCHALL #-}
-retsB n bs rs m                    = false
+retsB n bs rs xs (just (vblock ps c)) = eqL ps xs ∧ retsN n bs rs c
+retsB n bs rs xs nothing              = false
 
 -- the calls of `f` in tail position, jumps to `h`
 tailK : EntryId → ℕ → List (VBlock ℕ) → VCode ℕ → VCode ℕ
