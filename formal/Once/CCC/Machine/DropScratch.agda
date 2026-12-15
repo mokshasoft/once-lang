@@ -18,8 +18,9 @@ open import Data.Empty using (⊥-elim)
 open import Data.Product using (_×_; _,_)
 open import Relation.Nullary using (¬_; Dec; yes; no)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong)
+open import Once.CCC.FrameSemantics using (FrameSemantics)
 open import Once.CCC.Machine.SMCore
-  using (FrameSemantics; Registers; StoredValue; AbstractReg; Input1; Output; Gp; readReg; writeReg; reg-ok; dropScratch; drop-bit
+  using (Registers; StoredValue; AbstractReg; Input1; Output; Gp; readReg; writeReg; reg-ok; dropScratch; drop-bit
         ; mv-reg; gp-upd-same; gp-upd-other; _≟R_)
 
 -- ★ a word read is the word that was there

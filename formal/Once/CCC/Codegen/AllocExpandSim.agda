@@ -920,8 +920,8 @@ module _ (C : Classes) (P : AbstractTrace) (Sz : ℕ → Set) where
     word-rv ρ′ (SV-Ptr _)  = refl
     word-rv ρ′ (SV-Code _) = refl
 
-    gate-of : ∀ (i : AbstractInstr) (fs′ : FlatState) b → gate-ok i (floc fs′) (falloc fs′) ≡ b
-            → LocState.faulted (floc (straight-at b i fs′)) ≡ false → gate-ok i (floc fs′) (falloc fs′) ≡ true
+    gate-of : ∀ (i : AbstractInstr) (fs′ : FlatState) b → FlatMachine.gate-ok {FS} i (floc fs′) (falloc fs′) ≡ b
+            → LocState.faulted (floc (straight-at b i fs′)) ≡ false → FlatMachine.gate-ok {FS} i (floc fs′) (falloc fs′) ≡ true
     gate-of i fs′ true  e _ = e
     gate-of i fs′ false e ()
 

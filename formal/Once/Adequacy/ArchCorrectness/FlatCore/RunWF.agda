@@ -34,7 +34,7 @@
 -- with them.
 ------------------------------------------------------------------------
 
-open import Once.CCC.FrameSemantics using (FrameSemantics; module FrameSemantics)
+open import Once.CCC.FrameSemantics using (FrameSemantics; module FrameSemantics; fs-numerics)
 open FrameSemantics using (frame-word)
 open import Data.Nat using (ℕ; _<_)
 open import Relation.Binary.PropositionalEquality.Core using (_≡_)
@@ -103,6 +103,9 @@ open Once.Denotation.Program.IRFun using (fbody; fcod; fdom; fname)
 open import Data.Empty using (⊥; ⊥-elim)
 open import Data.Unit.Base using (⊤; tt)
 open import Once.Type using (fits-int; fits-float)
+open import Once.Arith.CmpOp using (cmp-word)
+import Once.Spec.Numerics
+import Data.Maybe
 
 -- NON-HALTING ⇒ NON-CALL: `call-sym` is the ONLY instruction `matchCall` accepts,
 -- and `execInstr (call-sym _)` always sets `halted := true`. So any step that
@@ -490,7 +493,9 @@ pcView (instr-room _)                    ()
 pcView instr-call-closure                     _ = pv-call refl
 pcView (instr-sigop _)                        _ = pv-suc tt tt (λ _ _ → inj₁ refl)
 pcView instr-save-closure-reg                 _ = pv-suc tt tt (λ _ fs → save-adv (regRd (floc fs) Input1) fs)
-pcView (instr-alloc-heap ar _)                   _ = pv-suc tt tt (λ _ _ → inj₁ refl)
+pcView (instr-alloc-heap ar n)                _ = pv-suc tt tt (λ _ fs → slot-adv (instr-alloc-heap ar n) fs)
+pcView (instr-reg-op out-z)                   _ = pv-suc tt tt (λ _ fs → slot-adv (instr-reg-op out-z) fs)
+pcView (instr-reg-op (r-dead d))              _ = pv-suc tt tt (λ _ fs → slot-adv (instr-reg-op (r-dead d)) fs)
 pcView (instr-reg-op out-nz)                  _ = pv-suc tt tt (λ _ fs → nz-pc (readReg (regs (floc fs)) Output) fs)
 pcView (instr-reg-op (r-sigop si as d))       _ = pv-suc tt tt (λ _ fs → slot-adv (instr-reg-op (r-sigop si as d)) fs)
 pcView (instr-free-chain n)                   _ = pv-suc tt tt (λ _ fs → slot-adv (instr-free-chain n) fs)
@@ -951,27 +956,27 @@ ptr-bounds-step : ∀ (i : AbstractInstr) prog (fs : FlatState) → RunAt prog f
                 → fetch prog (fpc fs) ≡ just i → ImageI i
                 → FlatWF fs
                 → PtrBoundsWF fs → PtrBoundsWF (flat-exec-instr i prog fs)
-ptr-bounds-step (instr-load s r) prog fs rn ftq ff wfS wf = flat-ptr-bounds (instr-load s r) prog fs ff (λ { _ () }) wfS wf
-ptr-bounds-step (instr-store r p) prog fs rn ftq ff wfS wf = flat-ptr-bounds (instr-store r p) prog fs ff (λ { _ () }) wfS wf
-ptr-bounds-step (instr-free-heap n)     prog fs r ftq ff wfS wf = flat-ptr-bounds (instr-free-heap n) prog fs ff (λ { _ () }) wfS wf
-ptr-bounds-step (instr-free-chain n)    prog fs r ftq ff wfS wf = flat-ptr-bounds (instr-free-chain n) prog fs ff (λ { _ () }) wfS wf
-ptr-bounds-step (instr-room n)     prog fs r ftq ff wfS wf = flat-ptr-bounds (instr-room n) prog fs ff (λ { _ () }) wfS wf
+ptr-bounds-step (instr-load s r) prog fs rn ftq ff wfS wf = flat-ptr-bounds (instr-load s r) prog fs ff (λ { _ _ () }) wfS wf
+ptr-bounds-step (instr-store r p) prog fs rn ftq ff wfS wf = flat-ptr-bounds (instr-store r p) prog fs ff (λ { _ _ () }) wfS wf
+ptr-bounds-step (instr-free-heap n)     prog fs r ftq ff wfS wf = flat-ptr-bounds (instr-free-heap n) prog fs ff (λ { _ _ () }) wfS wf
+ptr-bounds-step (instr-free-chain n)    prog fs r ftq ff wfS wf = flat-ptr-bounds (instr-free-chain n) prog fs ff (λ { _ _ () }) wfS wf
+ptr-bounds-step (instr-room n)     prog fs r ftq ff wfS wf = flat-ptr-bounds (instr-room n) prog fs ff (λ { _ _ () }) wfS wf
 -- THE PRODUCER: the emitter's alloc discipline comes in through the premise.
 ptr-bounds-step (instr-alloc-heap ar k) prog fs r ftq ff wfS wf =
   flat-ptr-bounds (instr-alloc-heap ar k) prog fs ff
-    (λ n eq → subst AllocMinI eq
+    (λ r′ n eq → subst AllocMinI eq
                 (emitted-alloc-min prog fs (instr-alloc-heap ar k) (run-emitted r) ftq))
     wfS wf
 ptr-bounds-step instr-call-closure prog fs r ftq ff wfS wf =
-  flat-ptr-bounds instr-call-closure prog fs ff (λ { _ () }) wfS wf
+  flat-ptr-bounds instr-call-closure prog fs ff (λ { _ _ () }) wfS wf
 ptr-bounds-step (instr-sigop si) prog fs r ftq ff wfS wf =
-  flat-ptr-bounds (instr-sigop si) prog fs ff (λ { _ () }) wfS wf
+  flat-ptr-bounds (instr-sigop si) prog fs ff (λ { _ _ () }) wfS wf
 ptr-bounds-step instr-save-closure-reg prog fs r ftq ff wfS wf =
-  flat-ptr-bounds instr-save-closure-reg prog fs ff (λ { _ () }) wfS wf
+  flat-ptr-bounds instr-save-closure-reg prog fs ff (λ { _ _ () }) wfS wf
 ptr-bounds-step (instr-reg-op op) prog fs r ftq ff wfS wf =
-  flat-ptr-bounds (instr-reg-op op) prog fs ff (λ { _ () }) wfS wf
+  flat-ptr-bounds (instr-reg-op op) prog fs ff (λ { _ _ () }) wfS wf
 ptr-bounds-step (instr-ctrl c) prog fs r ftq ff wfS wf =
-  flat-ptr-bounds (instr-ctrl c) prog fs ff (λ { _ () }) wfS wf
+  flat-ptr-bounds (instr-ctrl c) prog fs ff (λ { _ _ () }) wfS wf
 
 -- THE RUN INDUCTION, carrying the store-WF invariant alongside (the alloc
 -- step's freshness needs it at every PRE state, and `EntryLike` — all-tag
@@ -1422,10 +1427,60 @@ branch-reg-ok prog fs m true  false v                       ()
 branch-reg-ok prog fs m false false v                       ()
 
 branch-reg-wf : ∀ prog (fs : FlatState) r z m → RunAt prog fs → halted (floc fs) ≡ false
-              → fetch prog (fpc fs) ≡ just (instr-ctrl (c-branch-reg r z m))
+              → fetch prog (fpc fs) ≡ just (instr-ctrl (c-branch-reg (cd-tag r) z m))
               → (regRd (floc fs) r ≡ true) × TagCell (readReg (regs (floc fs)) r)
 branch-reg-wf prog fs r z m run h ftq =
-  branch-reg-ok prog fs m z (regRd (floc fs) r) (readReg (regs (floc fs)) r) (step-ok prog fs (instr-ctrl (c-branch-reg r z m)) run h ftq)
+  branch-reg-ok prog fs m z (regRd (floc fs) r) (readReg (regs (floc fs)) r) (step-ok prog fs (instr-ctrl (c-branch-reg (cd-tag r) z m)) run h ftq)
+
+-- (plan 0.165 C1) THE COMPARE-AND-BRANCH that did not fault: its register passed the check, and both its
+-- words are `Int`s (the only words the comparison answers)
+IntW : StoredValue FS → ℕ → Set
+IntW v a = v ≡ SV-Lit fits-int a
+
+private
+  branch-answer : ∀ z (t : Maybe Bool) m prog fs → LocState.faulted (floc (do-branch-test (polar z t) m prog fs)) ≡ false
+                → Σ Bool λ c → t ≡ just c
+  branch-answer z     (just c) m prog fs _ = c , refl
+  branch-answer true  nothing  m prog fs ()
+  branch-answer false nothing  m prog fs ()
+
+  int-of : ∀ (v : StoredValue FS) a → intOf v ≡ just a → IntW v a
+  int-of (SV-Lit fits-int _) a refl = refl
+  int-of (SV-Lit fits-float _) a ()
+  int-of (SV-Ptr _) a ()
+  int-of (SV-Tag _) a ()
+  int-of (SV-Code _) a ()
+
+  cmp-args : ∀ o (ma mb : Maybe ℕ) (c : Bool)
+           → Data.Maybe.maybe′ (λ x → Data.Maybe.maybe′ (λ y → just (not (cmp-word (Once.Spec.Numerics.TargetNum.int-bits (fs-numerics FS)) o x y))) nothing mb) nothing ma ≡ just c
+           → Σ ℕ λ a → Σ ℕ λ y → (ma ≡ just a) × (mb ≡ just y)
+  cmp-args o (just a) (just y) c _ = a , y , refl , refl
+  cmp-args o (just a) nothing  c ()
+  cmp-args o nothing  mb       c ()
+
+  reg-int : ∀ b (v : StoredValue FS) a → Data.Maybe.maybe′ intOf nothing (ifRd b (just v)) ≡ just a → (b ≡ true) × IntW v a
+  reg-int true  v a e = refl , int-of v a e
+  reg-int false v a ()
+
+  opnd-int : ∀ (w : Maybe (StoredValue FS)) y → Data.Maybe.maybe′ intOf nothing w ≡ just y → w ≡ just (SV-Lit fits-int y)
+  opnd-int (just u) y e = cong just (int-of u y e)
+  opnd-int nothing  y ()
+
+branch-cmp-ok : ∀ prog (fs : FlatState) m z o b (v : StoredValue FS) (w : Maybe (StoredValue FS))
+              → LocState.faulted (floc (do-branch-test (polar z (cmpTest o (ifRd b (just v)) w)) m prog fs)) ≡ false
+              → (b ≡ true) × Σ ℕ λ a → Σ ℕ λ y → IntW v a × (w ≡ just (SV-Lit fits-int y))
+branch-cmp-ok prog fs m z o b v w nf =
+  let A = branch-answer z (cmpTest o (ifRd b (just v)) w) m prog fs nf
+      C = cmp-args o (Data.Maybe.maybe′ intOf nothing (ifRd b (just v))) (Data.Maybe.maybe′ intOf nothing w) (proj₁ A) (proj₂ A)
+      R = reg-int b v (proj₁ C) (proj₁ (proj₂ (proj₂ C)))
+  in proj₁ R , proj₁ C , proj₁ (proj₂ C) , proj₂ R , opnd-int w (proj₁ (proj₂ C)) (proj₂ (proj₂ (proj₂ C)))
+
+branch-cmp-wf : ∀ prog (fs : FlatState) o r x z m → RunAt prog fs → halted (floc fs) ≡ false
+              → fetch prog (fpc fs) ≡ just (instr-ctrl (c-branch-reg (cd-cmp o r x) z m))
+              → (regRd (floc fs) r ≡ true) × Σ ℕ λ a → Σ ℕ λ y → IntW (readReg (regs (floc fs)) r) a × (opndWord (floc fs) x ≡ just (SV-Lit fits-int y))
+branch-cmp-wf prog fs o r x z m run h ftq =
+  branch-cmp-ok prog fs m z o (regRd (floc fs) r) (readReg (regs (floc fs)) r) (opndWord (floc fs) x)
+    (step-ok prog fs (instr-ctrl (c-branch-reg (cd-cmp o r x) z m)) run h ftq)
 
 ------------------------------------------------------------------------
 

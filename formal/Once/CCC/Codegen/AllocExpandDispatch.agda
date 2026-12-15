@@ -16,7 +16,7 @@ open import Once.CCC.FrameSemantics using (FrameSemantics)
 
 module Once.CCC.Codegen.AllocExpandDispatch {FS : FrameSemantics} where
 
-open import Data.Bool.Base using (false)
+open import Data.Bool.Base using (true; false)
 open import Data.List.Base using ([]; _∷_)
 open import Data.Maybe.Base using (just)
 open import Data.Nat using (ℕ; suc; _+_; _<_; _≤_; z≤n)

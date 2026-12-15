@@ -827,7 +827,8 @@ mutual
       (sv-z-below (next-heap-ref alloc) (readReg (regs ls) Output)) , ≤-refl
   -- the ghost drop: no word changes
   wf-abstract (instr-reg-op (r-dead d)) ls alloc wf =
-    record wf { wf-regs = λ y → subst (sv-below (next-heap-ref alloc)) (sym (Once.CCC.Machine.DropScratch.drop-read d (regs ls) y)) (wf-regs wf y) } , ≤-refl
+    record { wf-regs = λ y → subst (sv-below (next-heap-ref alloc)) (sym (Once.CCC.Machine.DropScratch.drop-read d (regs ls) y)) (wf-regs wf y)
+           ; wf-heap = wf-heap wf ; wf-stack = wf-stack wf ; wf-fresh = wf-fresh wf } , ≤-refl
   wf-abstract (instr-ctrl c) ls alloc wf = wf , ≤-refl
   wf-abstract (instr-reg-op (r-sigop {B = B} si as d)) ls alloc wf =
     wf-write-reg d _ wf (rsig-below (next-heap-ref alloc) si (effect si) (fits-in-reg? B) (decodeM (SigOpInfo.baseA si) (opndWords ls as))

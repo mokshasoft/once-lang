@@ -280,10 +280,18 @@ branch-tag-scrutinee-wf prog fs m =
 -- D641: the register branch of the run passed its register check and tests a
 -- tag cell (only its not faulting: `RunWF.branch-reg-ok`)
 branch-reg-wf : ∀ prog (fs : FlatState) r z m → RunLow prog fs → LocState.halted (floc fs) ≡ false
-              → fetch prog (fpc fs) ≡ just (instr-ctrl (c-branch-reg r z m))
+              → fetch prog (fpc fs) ≡ just (instr-ctrl (c-branch-reg (cd-tag r) z m))
               → (regRd (floc fs) r ≡ true) × RW.TagCell (readReg (LocState.regs (floc fs)) r)
 branch-reg-wf prog fs r z m run h ftq =
-  RW.branch-reg-ok prog fs m z (regRd (floc fs) r) (readReg (LocState.regs (floc fs)) r) (step-ok prog fs (instr-ctrl (c-branch-reg r z m)) run h ftq)
+  RW.branch-reg-ok prog fs m z (regRd (floc fs) r) (readReg (LocState.regs (floc fs)) r) (step-ok prog fs (instr-ctrl (c-branch-reg (cd-tag r) z m)) run h ftq)
+
+-- (plan 0.165 C1) the compare-and-branch of the run: its words `Int`s (`RunWF.branch-cmp-ok`)
+branch-cmp-wf : ∀ prog (fs : FlatState) o r x z m → RunLow prog fs → LocState.halted (floc fs) ≡ false
+              → fetch prog (fpc fs) ≡ just (instr-ctrl (c-branch-reg (cd-cmp o r x) z m))
+              → (regRd (floc fs) r ≡ true) × Σ ℕ λ a → Σ ℕ λ y → RW.IntW (readReg (LocState.regs (floc fs)) r) a × (opndWord (floc fs) x ≡ just (SV-Lit fits-int y))
+branch-cmp-wf prog fs o r x z m run h ftq =
+  RW.branch-cmp-ok prog fs m z o (regRd (floc fs) r) (readReg (LocState.regs (floc fs)) r) (opndWord (floc fs) x)
+    (step-ok prog fs (instr-ctrl (c-branch-reg (cd-cmp o r x) z m)) run h ftq)
 
 -- plan 0.123 B.4 α: the offset forms' sites
 load-at-target-ptr : ∀ prog (fs : FlatState) (r′ r : AbstractReg) (k : ℕ) → RunLow prog fs → LocState.halted (floc fs) ≡ false
