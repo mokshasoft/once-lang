@@ -31,6 +31,8 @@ open import Once.Spec.Numerics using (TargetNum)
 
 module Once.LinCore.Bridge.Expr.Translate (fmt : TargetNum) where
 
+open import Once.LinCore.Bridge.Expr.Total using (Total; total?)
+
 open import Data.Nat using (ℕ)
 open import Data.Maybe using (Maybe; just; nothing)
 open import Data.Bool using (Bool; true; false; _∧_; _∨_; not; if_then_else_)
@@ -629,6 +631,20 @@ data CL {m n} {Γ : Ctx m n} : ∀ {Ψ : Usage n} {A : Ty m} → Expr Γ Ψ A �
   cl-coeC : ∀ name {A′ B′ π′ U} (p : (A′ ⇒[ G.mk-kind G.Many π′ ] B′) <: U) (vf : VoidFree p) → voidFree? p ≡ yes vf
           → CL (coerce p (closure {Γ = Γ} {A = A′ ⇒[ G.mk-kind G.Many π′ ] B′} name))
 
+-- plan 0.159 imf-cl: the referenced definition's own argument type is `Total` (every value acts at once
+-- there), so its call returns at once whatever the argument; at a coercion, the definition's type's domain
+ClT : ∀ {m n} {Γ : Ctx m n} {Ψ : Usage n} {A B : Ty m} {f : Expr Γ Ψ (A ⇒[ G.mk-kind G.Many G.pure ] B)} → CL f → Set
+ClT {A = A} (cl-def name)                  = Total A
+ClT {A = A} (cl-poly name T)               = Total A
+ClT (cl-coe name {A′} p vf h)              = Total A′
+ClT (cl-coeC name {A′} p vf h)             = Total A′
+
+clT? : ∀ {m n} {Γ : Ctx m n} {Ψ : Usage n} {A B : Ty m} {f : Expr Γ Ψ (A ⇒[ G.mk-kind G.Many G.pure ] B)} (c : CL f) → Maybe (ClT c)
+clT? {A = A} (cl-def name)                 = total? A
+clT? {A = A} (cl-poly name T)              = total? A
+clT? (cl-coe name {A′} p vf h)             = total? A′
+clT? (cl-coeC name {A′} p vf h)            = total? A′
+
 -- what reads in place
 data Rd {m n} {Γ : Ctx m n} : ∀ {Ψ : Usage n} {A : Ty m} → Expr Γ Ψ A → Set where
   rd-path  : ∀ {Ψ A} {e : Expr Γ Ψ A} → Pth e → Rd e
@@ -1045,7 +1061,8 @@ mutual
                    {g : Expr Γ Ψ₂ (B ⇒[ G.mk-kind G.Many π ] C)} → ImF f → ImF g → ImF (copair' f g)
     -- (prototype, M-Bridge (a)) a named definition at a pure arrow: its purity is its type's, so its
     -- call commutes with any computation (D250) as a lambda's does; no closure built (D522)
-    imf-cl     : ∀ {n} {Γ : Ctx m n} {Ψ : Usage n} {A B} {f : Expr Γ Ψ (A ⇒[ G.mk-kind G.Many G.pure ] B)} → CL f → ImF f
+    -- a named definition at a pure arrow whose argument type is `Total` (`ClT`)
+    imf-cl     : ∀ {n} {Γ : Ctx m n} {Ψ : Usage n} {A B} {f : Expr Γ Ψ (A ⇒[ G.mk-kind G.Many G.pure ] B)} (c : CL f) → ClT c → ImF f
 
 both : ∀ {X Y Z : Set} → (X → Y → Z) → Maybe X → Maybe Y → Maybe Z
 both h (just x) (just y) = just (h x y)
@@ -1083,9 +1100,13 @@ mutual
   imf? f           = imfCl f
 
   imfCl : ∀ {m n} {Γ : Ctx m n} {Ψ : Usage n} {T : Ty m} (f : Expr Γ Ψ T) → Maybe (ImF f)
-  imfCl {T = A ⇒[ G.mk-kind G.Many (G.fin G.pureᶠ) ] B} f = Data.Maybe.map imf-cl (cl? f)
+  imfCl {T = A ⇒[ G.mk-kind G.Many (G.fin G.pureᶠ) ] B} f = imfClT (cl? f)
   {-# CATCHALL #-}
   imfCl f = nothing
+
+  imfClT : ∀ {m n} {Γ : Ctx m n} {Ψ : Usage n} {A B : Ty m} {f : Expr Γ Ψ (A ⇒[ G.mk-kind G.Many G.pure ] B)} → Maybe (CL f) → Maybe (ImF f)
+  imfClT (just c) = Data.Maybe.map (imf-cl c) (clT? c)
+  imfClT nothing  = nothing
 
   imfCoe : ∀ {m n} {Γ : Ctx m n} {Ψ : Usage n} {X Y : Ty m} (c : X <: Y) (d : Relation.Nullary.Dec (VoidFree c)) → voidFree? c ≡ d
          → (f : Expr Γ Ψ X) → Maybe (ImF (coerce c f))

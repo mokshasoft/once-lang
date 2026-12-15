@@ -34,7 +34,7 @@ open import Once.LinCore.Bridge.Expr.PathUse
   using (LU; whole; onlyL; onlyR; bothLR; rt; _∪_; _⊑ₗ_; ⊑w; ⊑L; ⊑LB; ⊑R; ⊑RB; ⊑B; PC; here; inL; inR; snocL; snocR; plug; pathAt;
          PUse; []; _∷_; _⊑ₘ_; ⊑none; ⊑just; _⊑ᵖ_; _↾⁺_; Agree; ag-zero; ag-one; ag-many; _+ᵖ_; hdP; tlP)
 open import Once.LinCore.Bridge.Expr.Translate fmt
-  using (ty; Co⁺; pfstT; psndT; cutS; wkS; weak⁺; spW; spS; split⁺; vatP; navO; bindP; bind0; Rs; pathRd; Pth; p-var; p-fst; p-snd; p-mfst; p-msnd; pvar; pcOf; agree-path; navC; lvNav; pu; agree; Rp; Rt; pthS; lentS; scrutA; scrutL; pairL; Lq; Rd; cast; pathPU; apω; readB; readClo; eraseL⁺; eraseR)
+  using (ty; Co⁺; pfstT; psndT; cutS; wkS; weak⁺; spW; spS; split⁺; vatP; navO; bindP; bind0; Rs; pathRd; Pth; p-var; p-fst; p-snd; p-mfst; p-msnd; pvar; pcOf; agree-path; navC; lvNav; pu; agree; Rp; Rt; pthS; lentS; scrutA; scrutL; pairL; Lq; Rd; cast; pathPU; apω; readB; readClo; eraseL⁺; eraseR; fnCast)
 import Once.LinCore.Bridge.Expr.PathUse as PU
 open import Once.Surface.Syntax using (Expr; app)
 open import Once.Surface.Elaborate using (elaborate; projUsed; bindEnv; eraseCtx)
@@ -273,6 +273,49 @@ module Laws {L : Cx} (rs : Rs L) (δ : Env L) (ρ : CallEnv) (am : M.AllocMode) 
                    (subst (λ v → evalᴰ fmt ρ (elaborate am x) (rv {Γ = Γ} q₂ z) ≈ evalᴰ fmt ρ (elaborate am x) v) (sym (rv-trans {Γ = Γ} q₂ p y′)) ≈-refl)
       irs : evalᴰ fmt ρ (elaborate am (app {q = G.Many} f x)) z ≈ (evalᴰ fmt ρ (elaborate am x) (rv {Γ = Γ} (⊑ᵘ-trans q₂ p) y′) >>=∞ cv)
       irs = ≈-trans (>>=-cong (bind-pure fc) (λ _ → ≈-refl)) (≈-trans (bind-assoc _ _ _) (>>=-cong xs (λ _ → ret-bind)))
+
+  -- a read against another IR term that means the same on the environments the two restrictions give
+  readU-≈ : ∀ {m n} {Γ : Ctx m n} {Φ : PUse Γ} {Σᵘ Ψ Ψ′ : Usage n} {aΦ : Agree Φ Σᵘ} {p : Ψ ⊑ᵘ Σᵘ} {p′ : Ψ′ ⊑ᵘ Σᵘ} {A : IRTy}
+              {r : Tm L (Co⁺ Γ Φ) One ⟪ A ⟫} {t : M.IR ⌊ ⟦ Γ ↾ Ψ ⟧ᶜ ⌋ A} {t′ : M.IR ⌊ ⟦ Γ ↾ Ψ′ ⟧ᶜ ⌋ A}
+          → ReadU aΦ p r t → (∀ y′ → evalᴰ fmt ρ t (rv {Γ = Γ} p y′) ≈ evalᴰ fmt ρ t′ (rv {Γ = Γ} p′ y′)) → ReadU aΦ p′ r t′
+  readU-≈ rr e {y} {y′} w = ≈R-≈ (rr w) (e y′)
+
+  -- ★ plan 0.159 (rd-call): an application whose function returns at once a value meaning `c`, whatever
+  -- the environment, is `c` after the argument
+  irs-F : ∀ {m n} {Γ : Ctx m n} {Σᵘ Ψ₁ Ψ₂ : Usage n} {X Y : IRTy}
+            (F : M.IR ⌊ ⟦ Γ ↾ Ψ₁ ⟧ᶜ ⌋ (X I.⇛[ G.pure ] Y)) (Xe : M.IR ⌊ ⟦ Γ ↾ Ψ₂ ⟧ᶜ ⌋ X) (p : (Ψ₁ +ᵘ (G.Many *ᵘ Ψ₂)) ⊑ᵘ Σᵘ)
+            (c : M.IR X Y) (fv : ⟦ X I.⇛[ G.pure ] Y ⟧ᴰᴵ)
+        → (∀ z → evalᴰ fmt ρ (F M.∘ restrictEnv {Γ = Γ} am (⊑ᵘ-+ˡ Ψ₁ (G.Many *ᵘ Ψ₂))) z ≈ return∞ fv)
+        → (∀ b → fv b ≈ evalᴰ fmt ρ c b)
+        → ∀ y′ → evalᴰ fmt ρ (c M.∘ Xe) (rv {Γ = Γ} (⊑ᵘ-trans (⊑ᵘ-trans (⊑ᵘ-*Many Ψ₂) (⊑ᵘ-+ʳ Ψ₁ (G.Many *ᵘ Ψ₂))) p) y′)
+               ≈ evalᴰ fmt ρ (M.apply M.∘ M.⟨ F M.∘ restrictEnv {Γ = Γ} am (⊑ᵘ-+ˡ Ψ₁ (G.Many *ᵘ Ψ₂))
+                                           , Xe M.∘ restrictEnv {Γ = Γ} am (⊑ᵘ-trans (⊑ᵘ-*Many Ψ₂) (⊑ᵘ-+ʳ Ψ₁ (G.Many *ᵘ Ψ₂))) ⟩) (rv {Γ = Γ} p y′)
+  irs-F {Γ = Γ} {Ψ₁ = Ψ₁} {Ψ₂ = Ψ₂} F Xe p c fv hf hc y′ =
+    let q₂ = ⊑ᵘ-trans (⊑ᵘ-*Many Ψ₂) (⊑ᵘ-+ʳ Ψ₁ (G.Many *ᵘ Ψ₂))
+        z = rv {Γ = Γ} p y′
+        xs = ≈-trans (bind-pure (restrict-pure ρ am {Γ = Γ} q₂ z))
+                     (subst (λ v → evalᴰ fmt ρ Xe (rv {Γ = Γ} q₂ z) ≈ evalᴰ fmt ρ Xe v) (sym (rv-trans {Γ = Γ} q₂ p y′)) ≈-refl)
+    in ≈-sym (≈-trans (≈-trans (>>=-cong (bind-pure (hf z)) (λ _ → ≈-refl)) (≈-trans (bind-assoc _ _ _) (>>=-cong xs (λ _ → ret-bind))))
+                      (>>=-cong ≈-refl hc))
+
+  -- ★ plan 0.159 (rd-call): a call applied to a read, against the application of a function that returns
+  -- at once a value meaning the call (along the arrows' equation a reference's coercion erases to)
+  read-callG : ∀ {m n} {Γ : Ctx m n} {Φ : PUse Γ} {Σᵘ Ψ₁ Ψ₂ : Usage n} {aΦ : Agree Φ Σᵘ} {X Y X′ Y′ : IRTy}
+                 (e : (X′ I.⇛[ G.pure ] Y′) ≡ (X I.⇛[ G.pure ] Y)) (p : (Ψ₁ +ᵘ (G.Many *ᵘ Ψ₂)) ⊑ᵘ Σᵘ)
+                 {t : LTm L ⟪ X′ ⟫ ⟪ Y′ ⟫} {c : M.IR X′ Y′} (F : M.IR ⌊ ⟦ Γ ↾ Ψ₁ ⟧ᶜ ⌋ (X′ I.⇛[ G.pure ] Y′)) (fv : ⟦ X′ I.⇛[ G.pure ] Y′ ⟧ᴰᴵ)
+                 {r : Tm L (Co⁺ Γ Φ) One ⟪ X ⟫} {Xe : M.IR ⌊ ⟦ Γ ↾ Ψ₂ ⟧ᶜ ⌋ X}
+             → Rel t c
+             → (∀ z → evalᴰ fmt ρ (F M.∘ restrictEnv {Γ = Γ} am (⊑ᵘ-+ˡ Ψ₁ (G.Many *ᵘ Ψ₂))) z ≈ return∞ fv)
+             → (∀ b → fv b ≈ evalᴰ fmt ρ c b)
+             → ReadU aΦ (⊑ᵘ-trans (⊑ᵘ-trans (⊑ᵘ-*Many Ψ₂) (⊑ᵘ-+ʳ Ψ₁ (G.Many *ᵘ Ψ₂))) p) r Xe
+             → ReadU aΦ p (blift (fnCast (cong ⟪_⟫ e) t) ∘l r)
+                     (M.apply M.∘ M.⟨ subst (M.IR ⌊ ⟦ Γ ↾ Ψ₁ ⟧ᶜ ⌋) e F M.∘ restrictEnv {Γ = Γ} am (⊑ᵘ-+ˡ Ψ₁ (G.Many *ᵘ Ψ₂))
+                                   , Xe M.∘ restrictEnv {Γ = Γ} am (⊑ᵘ-trans (⊑ᵘ-*Many Ψ₂) (⊑ᵘ-+ʳ Ψ₁ (G.Many *ᵘ Ψ₂))) ⟩)
+  read-callG {Γ = Γ} {Φ} {Σᵘ} {Ψ₁} {Ψ₂} {aΦ} refl p {t} {c} F fv {r} {Xe} rt hf hc rr =
+    readU-≈ {Γ = Γ} {Φ = Φ} {Σᵘ = Σᵘ} {Ψ = Ψ₂} {Ψ′ = Ψ₁ +ᵘ (G.Many *ᵘ Ψ₂)} {aΦ = aΦ} {p = ⊑ᵘ-trans (⊑ᵘ-trans (⊑ᵘ-*Many Ψ₂) (⊑ᵘ-+ʳ Ψ₁ (G.Many *ᵘ Ψ₂))) p} {p′ = p}
+            {r = blift t ∘l r} {t = c M.∘ Xe}
+            {t′ = M.apply M.∘ M.⟨ F M.∘ restrictEnv {Γ = Γ} am (⊑ᵘ-+ˡ Ψ₁ (G.Many *ᵘ Ψ₂)) , Xe M.∘ restrictEnv {Γ = Γ} am (⊑ᵘ-trans (⊑ᵘ-*Many Ψ₂) (⊑ᵘ-+ʳ Ψ₁ (G.Many *ᵘ Ψ₂))) ⟩}
+            (read-lift {Γ = Γ} {Φ = Φ} {Σᵘ = Σᵘ} {aΦ = aΦ} {f = t} {f′ = c} {r = r} {t′ = Xe} rt rr) (irs-F {Γ = Γ} F Xe p c fv hf hc)
 
   -- ★ D522 (c): A FUNCTION WITH NO SHARE APPLIED TO A PATH, READ IN PLACE: a core term over
   -- the path's end that means a closure `K` applied to it, `K` related to the function's

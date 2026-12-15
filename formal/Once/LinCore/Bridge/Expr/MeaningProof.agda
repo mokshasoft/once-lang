@@ -69,8 +69,8 @@ open import Once.IR.Semantics.Iterative using (T∞; return∞; _>>=∞_; fmap�
 open import Once.LinCore.Core.Meaning fmt ans
 open Sem using (Lᶜ; cataC; travC)
 open import Once.LinCore.Bridge.Expr.Translate fmt using (ty; Co⁺; apω; Rs; Lq; opL; numL; sigL; cast; clo; callM; k-callM; refL; mapT; layerEq; dist; coeL; coeR; pu; agree; split⁺; bindP; bind0; atEmpty; Lfst; Lsnd; Lmorph; mpath?; agree-or)
-open import Once.LinCore.Bridge.Expr.Translate fmt using (Pth; p-var; p-fst; p-snd; p-mfst; p-msnd; mq; Rd; rd-path; rd-int; rd-float; rd-num; rd-pair; rd-coe; rd-app; rd-fold; fdc; fdc-coe; fc; fa-path; fa-coe; foldRd; FA; FDC; AlgIm; PRd; pr-path; pr-int; pr-float; pr-num; pr-pair; pr-coe; pr-fold; PairRd; pr-fst; pr-snd; pairRd?; coeRd; k-Rt; rdw?; rdx?; pth?; Rt; scrutL; pairL; pthS)
-open import Once.LinCore.Bridge.Expr.Translate fmt using (Im; im-var; im-lam; im-closed; im-coe; im-app1; im-appω; im-int; im-float; im-unit; im-num; im-pair; im-fst; im-snd; im-mfst; im-msnd; im-inl; im-inr; ImF; imf-lam; imf-closed; imf-coe; imf-copair; CP; cp; cp?; CL; cl-def; cl-poly; cl-coe; cl-coeC; cl?; appC; fnCast; CD; cd-β; cd?; appD; BL; bl-lam; bl?; appβ; lamB; k-lamB; orBody; atEmpty⊗; readClo; readB; appL; appR; appS; scrutA; lamOr; rdl?)
+open import Once.LinCore.Bridge.Expr.Translate fmt using (Pth; p-var; p-fst; p-snd; p-mfst; p-msnd; mq; Rd; rd-path; rd-int; rd-float; rd-num; rd-pair; rd-coe; rd-app; rd-call; rd-fold; fdc; fdc-coe; fc; fa-path; fa-coe; foldRd; FA; FDC; AlgIm; PRd; pr-path; pr-int; pr-float; pr-num; pr-pair; pr-coe; pr-fold; PairRd; pr-fst; pr-snd; pairRd?; coeRd; k-Rt; rdw?; rdx?; pth?; Rt; scrutL; pairL; pthS)
+open import Once.LinCore.Bridge.Expr.Translate fmt using (Im; im-var; im-lam; im-closed; im-coe; im-app1; im-appω; im-int; im-float; im-unit; im-num; im-pair; im-fst; im-snd; im-mfst; im-msnd; im-inl; im-inr; ImF; imf-lam; imf-closed; imf-coe; imf-copair; imf-cl; CP; cp; cp?; CL; cl-def; cl-poly; cl-coe; cl-coeC; cl?; appC; fnCast; CD; cd-β; cd?; appD; BL; bl-lam; bl?; appβ; lamB; k-lamB; orBody; atEmpty⊗; readClo; readB; appL; appR; appS; scrutA; lamOr; rdl?)
 open import Once.LinCore.Bridge.Expr.Translate fmt using (IsPj; pj-id; pj-fst; pj-snd; pjl; Arm; arm-map; arm-comp; arm?; ArmD; armOf; forkB)
 open import Once.Surface.Elaborate using (copairIR)
 open import Once.Context using (⊑ᵘ-⊔ˡ; ⊑ᵘ-⊔ʳ; ⊑ᵘ-refl)
@@ -87,6 +87,9 @@ open import Data.Nat.Base using (ℕ)
 open import Once.IR.Ref using (refIR)
 open import Once.Spec.Name using (bare)
 open import Once.Denotation.SurfaceRefs using (Refs)
+import Once.LinCore.Bridge.Expr.Now fmt ans as Nw
+import Once.LinCore.Bridge.Expr.Now.Total fmt ans as NwT
+open import Once.LinCore.Bridge.Expr.Total using (Total)
 open import Once.LinCore.Bridge.IR.Translate fmt using (⟪⌊⌋⟫-flat)
 open import Once.LinCore.Bridge.IR.PassMeaning fmt ans using (ev; evB)
 import Once.LinCore.Bridge.IR.Casts
@@ -107,7 +110,8 @@ open import Once.IRTy using (_≟IRTy_)
 open import Once.IRTy using (IRTy; _⇛[_]_)
 import Once.IRTy as I
 open import Once.LinCore.Bridge.IR.Relation fmt ans using (W)
-open import Once.LinCore.Events.Bisimilarity fmt ans using (_≈_; ≈-blk; ret-bind; bind-return; bind-assoc; ≈-refl; ≈-trans; ≈-sym; >>=-cong; _≈[_]_; ret≈R; >>=-congR; ≈-≈R; ≈R-≈; ≈haltR; iter-congR; module _≈_; module _≈[_]_)
+open import Function.Base using (case_of_)
+open import Once.LinCore.Events.Bisimilarity fmt ans using (≈retR; _≈_; ≈-blk; ret-bind; bind-return; bind-assoc; ≈-refl; ≈-trans; ≈-sym; >>=-cong; _≈[_]_; ret≈R; >>=-congR; ≈-≈R; ≈R-≈; ≈haltR; iter-congR; module _≈_; module _≈[_]_)
 open _≈[_]_ using (blockR)
 open _≈_ using (block≈)
 open import Data.Sum using (inj₁; inj₂)
@@ -143,7 +147,7 @@ module Main {L : Cx} (rs : Rs L) (δ : Env L) (cs : CanonicalName → (A B : IRT
   Goal e = RelU (agree e) (Lq rs e) (elaborate am e)
 
   RefOK : ∀ {m} → String → Ty m → Set
-  RefOK x A = Rel (refL rs A (bare x)) (refIR A (bare x))
+  RefOK x A = Rel (refL rs A (bare x)) (refIR A (bare x)) × Nw.NowT ρ tt (Nw.gr A) (refIR A (bare x))
 
   -- a closed term: at the empty context, then the context dropped
   closedU : ∀ {m} {B : IRTy} (P : PUse {m} SC.∅) (a : Agree P []) {t : LTm L (Co⁺ SC.∅ P) ⟪ B ⟫} {t′ : M.IR I.Unit B}
@@ -749,51 +753,68 @@ module Main {L : Cx} (rs : Rs L) (δ : Env L) (cs : CanonicalName → (A B : IRT
   pf-cata {F = F} {A = A} {π₁ = π₁} wf (pf u pu nu) =
     pf _ (λ x → bind-pure (pu x)) (λ x b → cataE ρ (wf-⌊⌋ wf) (subst (λ o → M.IR ((⌊ ST.⟦ F ⟧F A ⌋ I.⇛[ π₁ ] ⌊ A ⌋) I.* o) ⌊ A ⌋) (⌊⟧T-commute F A) (M.apply M.∘ M.⟨ M.fst , M.snd ⟩)) (u x) (algNow ρ (⌊⟧T-commute F A) (u x) (nu x)) b)
 
-  im-I : ∀ {m n} {Γ : Ctx m n} {Ψ : Usage n} {A : Ty m} {e : Expr Γ Ψ A} → Im e → PI (elaborate am e)
-  imf-I : ∀ {m n} {Γ : Ctx m n} {Ψ : Usage n} {T : Ty m} {e : Expr Γ Ψ T} → ImF e → PF (elaborate am e)
-  im-I {Γ = Γ} (im-var i) = proj-pure {Γ = Γ} i
-  im-I (im-lam {q′ = G.Zero} {q = G.Zero}) = pi-curry _
-  im-I (im-lam {q′ = G.Zero} {q = G.One})  = pi-curry _
-  im-I (im-lam {q′ = G.Zero} {q = G.Many}) = pi-curry _
-  im-I (im-lam {q′ = G.One}  {q = G.One})  = pi-curry _
-  im-I (im-lam {q′ = G.One}  {q = G.Many}) = pi-curry _
-  im-I (im-lam {q′ = G.Many} {q = G.Many}) = pi-curry _
-  im-I (im-lam {q′ = G.One}  {q = G.Zero} {p = ()})
-  im-I (im-lam {q′ = G.Many} {q = G.Zero} {p = ()})
-  im-I (im-lam {q′ = G.Many} {q = G.One}  {p = ()})
-  im-I (im-closed p) = pi-∘ (im-I p) pi-term
-  im-I (im-coe c p) = coe-I c (voidFree? c) (im-I p)
-  im-I (im-int z) = pi-∘ (pi _ (λ _ → ≈-refl)) pi-term
-  im-I (im-float d) = pi-∘ (pi _ (λ _ → ≈-refl)) pi-term
-  im-I im-unit = pi-term
-  im-I (im-num h o p) = pi-∘ (pi-num h o) (im-I p)
-  im-I {Γ = Γ} (im-pair {Ψ₁ = Ψ₁} {Ψ₂ = Ψ₂} pa pb) =
-    pi-pair (pi-∘ (im-I pa) (pi-restrict {Γ = Γ} (⊑ᵘ-+ˡ Ψ₁ Ψ₂))) (pi-∘ (im-I pb) (pi-restrict {Γ = Γ} (⊑ᵘ-+ʳ Ψ₁ Ψ₂)))
-  im-I (im-fst p) = pi-∘ pi-fst (im-I p)
-  im-I (im-snd p) = pi-∘ pi-snd (im-I p)
-  im-I {Γ = Γ} (im-mfst {Ψ = Ψ} p) = pi-∘ pi-fst (pi-∘ (im-I p) (pi-restrict {Γ = Γ} (mq Ψ)))
-  im-I {Γ = Γ} (im-msnd {Ψ = Ψ} p) = pi-∘ pi-snd (pi-∘ (im-I p) (pi-restrict {Γ = Γ} (mq Ψ)))
-  im-I (im-inl p) = pi-∘ pi-inl (im-I p)
-  im-I (im-inr p) = pi-∘ pi-inr (im-I p)
-  im-I {Γ = Γ} (im-app1 {Ψ₁ = Ψ₁} {Ψ₂ = Ψ₂} f x) =
-    app-I (pf-∘ (imf-I f) (pi-restrict {Γ = Γ} (⊑ᵘ-+ˡ Ψ₁ (G.One *ᵘ Ψ₂))))
-          (pi-∘ (im-I x) (pi-restrict {Γ = Γ} (⊑ᵘ-trans (⊑ᵘ-*One Ψ₂) (⊑ᵘ-+ʳ Ψ₁ (G.One *ᵘ Ψ₂)))))
-  im-I {Γ = Γ} (im-appω {Ψ₁ = Ψ₁} {Ψ₂ = Ψ₂} f x) =
-    app-I (pf-∘ (imf-I f) (pi-restrict {Γ = Γ} (⊑ᵘ-+ˡ Ψ₁ (G.Many *ᵘ Ψ₂))))
-          (pi-∘ (im-I x) (pi-restrict {Γ = Γ} (⊑ᵘ-trans (⊑ᵘ-*Many Ψ₂) (⊑ᵘ-+ʳ Ψ₁ (G.Many *ᵘ Ψ₂)))))
-  imf-I (imf-lam {q′ = G.Zero} {q = G.Zero} p) = pf-curry (pi-∘ (im-I p) pi-fst)
-  imf-I (imf-lam {q′ = G.Zero} {q = G.One} p)  = pf-curry (pi-∘ (im-I p) pi-fst)
-  imf-I (imf-lam {q′ = G.Zero} {q = G.Many} p) = pf-curry (pi-∘ (im-I p) pi-fst)
-  imf-I (imf-lam {q′ = G.One}  {q = G.One} p)  = pf-curry (im-I p)
-  imf-I (imf-lam {q′ = G.One}  {q = G.Many} p) = pf-curry (im-I p)
-  imf-I (imf-lam {q′ = G.Many} {q = G.Many} p) = pf-curry (im-I p)
-  imf-I (imf-lam {q′ = G.One}  {q = G.Zero} {p = ()} _)
-  imf-I (imf-lam {q′ = G.Many} {q = G.Zero} {p = ()} _)
-  imf-I (imf-lam {q′ = G.Many} {q = G.One}  {p = ()} _)
-  imf-I (imf-closed p) = pf-closed (imf-I p)
-  imf-I (imf-coe c vf h p) = subst (λ d → PF (runCoe-dec c d _)) (sym h) (pf-subst (erase-eq c vf) (imf-I p))
-  imf-I {Γ = Γ} (imf-copair {Ψ₁ = Ψ₁} {Ψ₂ = Ψ₂} p q) =
-    pf-copair (pf-∘ (imf-I p) (pi-restrict {Γ = Γ} (⊑ᵘ-+ˡ Ψ₁ Ψ₂))) (pf-∘ (imf-I q) (pi-restrict {Γ = Γ} (⊑ᵘ-+ʳ Ψ₁ Ψ₂)))
+  -- ★ plan 0.159 imf-cl: a named definition at a pure arrow from a `Total` type, its reference related
+  -- (`RefOK`'s now-part): its value applies at once to every argument
+  pf-of : ∀ {m} {A B : Ty m} → Total A → {t : M.IR I.Unit ⌊ A ⇒[ G.mk-kind G.Many G.pure ] B ⌋}
+        → Nw.NowR ⌊ A ⇒[ G.mk-kind G.Many G.pure ] B ⌋ (Nw.gr (A ⇒[ G.mk-kind G.Many G.pure ] B)) (evalᴰ fmt ρ t tt) → PF t
+  pf-of ta (c , e , nc) = pf (λ _ → c) (λ _ → e) (λ _ b → proj₁ (nc b (NwT.total-now ta b)) , proj₁ (proj₂ (nc b (NwT.total-now ta b))))
+
+  pf-ref : ∀ {m} {A B : Ty m} → Total A → {t : M.IR I.Unit ⌊ A ⇒[ G.mk-kind G.Many G.pure ] B ⌋}
+         → Nw.NowT ρ tt (Nw.gr (A ⇒[ G.mk-kind G.Many G.pure ] B)) t → PF t
+  pf-ref {A = A} {B} ta n = pf-of {A = A} {B = B} ta (Nw.at n tt tt)
+
+
+  im-I : ∀ {m n} {Γ : Ctx m n} {Ψ : Usage n} {A : Ty m} {e : Expr Γ Ψ A} → Im e → RO e → PI (elaborate am e)
+  imf-I : ∀ {m n} {Γ : Ctx m n} {Ψ : Usage n} {T : Ty m} {e : Expr Γ Ψ T} → ImF e → RO e → PF (elaborate am e)
+  im-I {Γ = Γ} (im-var i) r = proj-pure {Γ = Γ} i
+  im-I (im-lam {q′ = G.Zero} {q = G.Zero}) r = pi-curry _
+  im-I (im-lam {q′ = G.Zero} {q = G.One})  r = pi-curry _
+  im-I (im-lam {q′ = G.Zero} {q = G.Many}) r = pi-curry _
+  im-I (im-lam {q′ = G.One}  {q = G.One})  r = pi-curry _
+  im-I (im-lam {q′ = G.One}  {q = G.Many}) r = pi-curry _
+  im-I (im-lam {q′ = G.Many} {q = G.Many}) r = pi-curry _
+  im-I (im-lam {q′ = G.One}  {q = G.Zero} {p = ()}) r
+  im-I (im-lam {q′ = G.Many} {q = G.Zero} {p = ()}) r
+  im-I (im-lam {q′ = G.Many} {q = G.One}  {p = ()}) r
+  im-I (im-closed p) r = pi-∘ (im-I p r) pi-term
+  im-I (im-coe c p) r = coe-I c (voidFree? c) (im-I p r)
+  im-I (im-int z) r = pi-∘ (pi _ (λ _ → ≈-refl)) pi-term
+  im-I (im-float d) r = pi-∘ (pi _ (λ _ → ≈-refl)) pi-term
+  im-I im-unit r = pi-term
+  im-I (im-num h o p) r = pi-∘ (pi-num h o) (im-I p r)
+  im-I {Γ = Γ} (im-pair {Ψ₁ = Ψ₁} {Ψ₂ = Ψ₂} pa pb) (ra , rb) =
+    pi-pair (pi-∘ (im-I pa ra) (pi-restrict {Γ = Γ} (⊑ᵘ-+ˡ Ψ₁ Ψ₂))) (pi-∘ (im-I pb rb) (pi-restrict {Γ = Γ} (⊑ᵘ-+ʳ Ψ₁ Ψ₂)))
+  im-I (im-fst p) r = pi-∘ pi-fst (im-I p r)
+  im-I (im-snd p) r = pi-∘ pi-snd (im-I p r)
+  im-I {Γ = Γ} (im-mfst {Ψ = Ψ} p) (_ , r) = pi-∘ pi-fst (pi-∘ (im-I p r) (pi-restrict {Γ = Γ} (mq Ψ)))
+  im-I {Γ = Γ} (im-msnd {Ψ = Ψ} p) (_ , r) = pi-∘ pi-snd (pi-∘ (im-I p r) (pi-restrict {Γ = Γ} (mq Ψ)))
+  im-I (im-inl p) r = pi-∘ pi-inl (im-I p r)
+  im-I (im-inr p) r = pi-∘ pi-inr (im-I p r)
+  im-I {Γ = Γ} (im-app1 {Ψ₁ = Ψ₁} {Ψ₂ = Ψ₂} f x) (rf , rx) =
+    app-I (pf-∘ (imf-I f rf) (pi-restrict {Γ = Γ} (⊑ᵘ-+ˡ Ψ₁ (G.One *ᵘ Ψ₂))))
+          (pi-∘ (im-I x rx) (pi-restrict {Γ = Γ} (⊑ᵘ-trans (⊑ᵘ-*One Ψ₂) (⊑ᵘ-+ʳ Ψ₁ (G.One *ᵘ Ψ₂)))))
+  im-I {Γ = Γ} (im-appω {Ψ₁ = Ψ₁} {Ψ₂ = Ψ₂} f x) (rf , rx) =
+    app-I (pf-∘ (imf-I f rf) (pi-restrict {Γ = Γ} (⊑ᵘ-+ˡ Ψ₁ (G.Many *ᵘ Ψ₂))))
+          (pi-∘ (im-I x rx) (pi-restrict {Γ = Γ} (⊑ᵘ-trans (⊑ᵘ-*Many Ψ₂) (⊑ᵘ-+ʳ Ψ₁ (G.Many *ᵘ Ψ₂)))))
+  imf-I (imf-lam {q′ = G.Zero} {q = G.Zero} p) r = pf-curry (pi-∘ (im-I p r) pi-fst)
+  imf-I (imf-lam {q′ = G.Zero} {q = G.One} p)  r = pf-curry (pi-∘ (im-I p r) pi-fst)
+  imf-I (imf-lam {q′ = G.Zero} {q = G.Many} p) r = pf-curry (pi-∘ (im-I p r) pi-fst)
+  imf-I (imf-lam {q′ = G.One}  {q = G.One} p)  r = pf-curry (im-I p r)
+  imf-I (imf-lam {q′ = G.One}  {q = G.Many} p) r = pf-curry (im-I p r)
+  imf-I (imf-lam {q′ = G.Many} {q = G.Many} p) r = pf-curry (im-I p r)
+  imf-I (imf-lam {q′ = G.One}  {q = G.Zero} {p = ()} _) r
+  imf-I (imf-lam {q′ = G.Many} {q = G.Zero} {p = ()} _) r
+  imf-I (imf-lam {q′ = G.Many} {q = G.One}  {p = ()} _) r
+  imf-I (imf-closed p) r = pf-closed (imf-I p r)
+  imf-I (imf-coe c vf h p) r = subst (λ d → PF (runCoe-dec c d _)) (sym h) (pf-subst (erase-eq c vf) (imf-I p r))
+  imf-I {Γ = Γ} (imf-copair {Ψ₁ = Ψ₁} {Ψ₂ = Ψ₂} p q) (rp , rq) =
+    pf-copair (pf-∘ (imf-I p rp) (pi-restrict {Γ = Γ} (⊑ᵘ-+ˡ Ψ₁ Ψ₂))) (pf-∘ (imf-I q rq) (pi-restrict {Γ = Γ} (⊑ᵘ-+ʳ Ψ₁ Ψ₂)))
+  imf-I (imf-cl {A = A} {B} (cl-def name) ta) r = pf-closed (pf-ref {A = A} {B = B} ta (proj₂ r))
+  imf-I (imf-cl {A = A} {B} (cl-poly name T) ta) r = pf-closed (pf-ref {A = A} {B = B} ta (proj₂ r))
+  imf-I (imf-cl (cl-coe name {A′} {B′} p@(sub-arr a b G.⊑-pure) vf h) ta) r =
+    subst (λ d → PF (runCoe-dec p d _)) (sym h) (pf-subst (erase-eq p vf) (pf-closed (pf-ref {A = A′} {B = B′} ta (proj₂ r))))
+  imf-I (imf-cl (cl-coeC name {A′} {B′} p@(sub-arr a b G.⊑-pure) vf h) ta) r =
+    subst (λ d → PF (runCoe-dec p d _)) (sym h) (pf-subst (erase-eq p vf) (pf-closed (pf-ref {A = A′} {B = B′} ta (proj₂ r))))
 
 
   -- ★ D495: a path's elaboration returns at once
@@ -810,22 +831,22 @@ module Main {L : Cx} (rs : Rs L) (δ : Env L) (cs : CanonicalName → (A B : IRT
   faPI (fa-coe k vf h px) = coe-I k (voidFree? k) (pth-I px)
 
   foldPF : ∀ {m n} {Γ : Ctx m n} {Ψ : Usage n} {A B : Ty m} {f : Expr Γ Ψ (A ⇒[ G.mk-kind G.Many G.pure ] B)} (c : FDC f)
-         → AlgIm c → PF (elaborate am f)
-  foldPF {m = m} {Γ = Γ} (fdc (fc wf alg n)) q = pf-closed {A = ⌊ ⟦ Γ ↾ SC.zeroUsage ⟧ᶜ ⌋} (pf-cata wf (pf-∘ (imf-I q) (pi-restrict {Γ = SC.∅ {m}} (⊑ᵘ-*Many []))))
-  foldPF {Γ = Γ} (fdc-coe c vf h (fc {at = a} wf alg n)) q =
+         → AlgIm c → RO f → PF (elaborate am f)
+  foldPF {m = m} {Γ = Γ} (fdc (fc wf alg n)) q r = pf-closed {A = ⌊ ⟦ Γ ↾ SC.zeroUsage ⟧ᶜ ⌋} (pf-cata wf (pf-∘ (imf-I q r) (pi-restrict {Γ = SC.∅ {m}} (⊑ᵘ-*Many []))))
+  foldPF {Γ = Γ} (fdc-coe c vf h (fc {at = a} wf alg n)) q r =
     subst (λ d → PF (runCoe-dec c d (elaborate am (closed {Γ = Γ} (cata {at = a} wf alg))))) (sym h)
-          (pf-subst (erase-eq c vf) (foldPF {Γ = Γ} (fdc (fc {at = a} wf alg n)) q))
+          (pf-subst (erase-eq c vf) (foldPF {Γ = Γ} (fdc (fc {at = a} wf alg n)) q r))
 
-  rdPI : ∀ {m n} {Γ : Ctx m n} {Ψ : Usage n} {A : Ty m} {e : Expr Γ Ψ A} (d : Rd e) → PRd d → PI (elaborate am e)
-  rdPI (rd-path d) pr-path = pth-I d
-  rdPI (rd-int z) pr-int = pi-∘ (pi _ (λ _ → ≈-refl)) pi-term
-  rdPI (rd-float d) pr-float = pi-∘ (pi _ (λ _ → ≈-refl)) pi-term
-  rdPI (rd-num h o d) (pr-num p) = pi-∘ (pi-num h o) (rdPI d p)
-  rdPI {Γ = Γ} (rd-pair {Ψ₁ = Ψ₁} {Ψ₂ = Ψ₂} da db) (pr-pair pa pb) =
-    pi-pair (pi-∘ (rdPI da pa) (pi-restrict {Γ = Γ} (⊑ᵘ-+ˡ Ψ₁ Ψ₂))) (pi-∘ (rdPI db pb) (pi-restrict {Γ = Γ} (⊑ᵘ-+ʳ Ψ₁ Ψ₂)))
-  rdPI (rd-coe c d) (pr-coe p) = coe-I c (voidFree? c) (rdPI d p)
-  rdPI {Γ = Γ} (rd-fold {Ψ₁ = Ψ₁} {Ψ₂ = Ψ₂} c a) (pr-fold q) =
-    app-I (pf-∘ (foldPF c q) (pi-restrict {Γ = Γ} (⊑ᵘ-+ˡ Ψ₁ (G.Many *ᵘ Ψ₂))))
+  rdPI : ∀ {m n} {Γ : Ctx m n} {Ψ : Usage n} {A : Ty m} {e : Expr Γ Ψ A} (d : Rd e) → PRd d → RO e → PI (elaborate am e)
+  rdPI (rd-path d) pr-path r = pth-I d
+  rdPI (rd-int z) pr-int r = pi-∘ (pi _ (λ _ → ≈-refl)) pi-term
+  rdPI (rd-float d) pr-float r = pi-∘ (pi _ (λ _ → ≈-refl)) pi-term
+  rdPI (rd-num h o d) (pr-num p) r = pi-∘ (pi-num h o) (rdPI d p r)
+  rdPI {Γ = Γ} (rd-pair {Ψ₁ = Ψ₁} {Ψ₂ = Ψ₂} da db) (pr-pair pa pb) (ra , rb) =
+    pi-pair (pi-∘ (rdPI da pa ra) (pi-restrict {Γ = Γ} (⊑ᵘ-+ˡ Ψ₁ Ψ₂))) (pi-∘ (rdPI db pb rb) (pi-restrict {Γ = Γ} (⊑ᵘ-+ʳ Ψ₁ Ψ₂)))
+  rdPI (rd-coe c d) (pr-coe p) r = coe-I c (voidFree? c) (rdPI d p r)
+  rdPI {Γ = Γ} (rd-fold {Ψ₁ = Ψ₁} {Ψ₂ = Ψ₂} c a) (pr-fold q) (rf , rx) =
+    app-I (pf-∘ (foldPF c q rf) (pi-restrict {Γ = Γ} (⊑ᵘ-+ˡ Ψ₁ (G.Many *ᵘ Ψ₂))))
           (pi-∘ (faPI a) (pi-restrict {Γ = Γ} (⊑ᵘ-trans (⊑ᵘ-*Many Ψ₂) (⊑ᵘ-+ʳ Ψ₁ (G.Many *ᵘ Ψ₂)))))
 
   ------------------------------------------------------------------------
@@ -933,6 +954,31 @@ module Main {L : Cx} (rs : Rs L) (δ : Env L) (cs : CanonicalName → (A B : IRT
   coeId c vf h t′ = trans (cong (λ d → runCoe-dec c d t′) h)
                           (cong (λ q → subst (M.IR _) q t′) (Decidable⇒UIP.≡-irrelevant _≟IRTy_ (erase-eq c vf) refl))
 
+  -- a returned value's relation, read off the two returns
+  retR⁻ : ∀ {X Y} {R : X → Y → Set} {x : X} {y : Y} → return∞ x ≈[ R ] return∞ y → R x y
+  retR⁻ q = case blockR q of λ { (≈retR r) → r }
+
+  -- ★ plan 0.159 (rd-call): a reference's closure related gives its label's call related (`rel-cloD`
+  -- backwards: the closure's body is the call after dropping the empty environment, `curry (Call ∘ snd)`)
+  rel-callRef : ∀ {m} {A B : Ty m} (name : String)
+              → Rel (refL rs (A ⇒[ G.mk-kind G.Many G.pure ] B) (bare name)) (refIR (A ⇒[ G.mk-kind G.Many G.pure ] B) (bare name))
+              → Rel (callM (rs (bare name) ⌊ A ⌋ ⌊ B ⌋ (grade G.pure))) (M.Call {⌊ A ⌋} {⌊ B ⌋} (bare name))
+  rel-callRef {A = A} {B} name r = mkRel λ {a} {a′} wa →
+    ≈-≈R (≈-sym (bind-pure (bind-pure (≈-trans ret-bind ret-bind))))
+         (≈-≈R (blk-coh δ (k-∘ (k-callM (rs (bare name) ⌊ A ⌋ ⌊ B ⌋ act)) (Once.LinCore.Bridge.IR.PassSyntax.k-dropl fmt {E = One} {A = One})) tt (tt , a)) (≈R-≈ (retR⁻ (relOf r {tt} {tt} tt) wa) ret-bind))
+
+  -- the reference's function value: it returns at once, whatever the environment, a value meaning the call
+  refFv : ∀ {m} (A B : Ty m) (name : String) → ⟦ ⌊ A ⌋ I.⇛[ G.pure ] ⌊ B ⌋ ⟧ᴰᴵ
+  refFv A B name b = evalᴰ fmt ρ (M.Call {⌊ A ⌋} {⌊ B ⌋} (bare name) M.∘ M.snd {I.Unit}) (tt , b)
+
+  refFv-at : ∀ {m n} {Γ : Ctx m n} {Ψ Ψ′ : Usage n} {A B : Ty m} (name : String) (q : Ψ ⊑ᵘ Ψ′)
+           → ∀ z → evalᴰ fmt ρ ((refIR (A ⇒[ G.mk-kind G.Many G.pure ] B) (bare name) M.∘ M.terminal {⌊ ⟦ Γ ↾ Ψ ⟧ᶜ ⌋}) M.∘ restrictEnv {Γ = Γ} am q) z
+                   ≈ return∞ (refFv A B name)
+  refFv-at {Γ = Γ} name q z = ≈-trans (bind-pure (restrict-pure ρ am {Γ = Γ} q z)) ret-bind
+
+  refFv-call : ∀ {m} (A B : Ty m) (name : String) → ∀ b → refFv A B name b ≈ evalᴰ fmt ρ (M.Call {⌊ A ⌋} {⌊ B ⌋} (bare name)) b
+  refFv-call A B name b = ret-bind
+
   read-ok : ∀ {m n} {Γ : Ctx m n} {Ψ : Usage n} {Φ : PUse Γ} {Σᵘ : Usage n} {A : Ty m} {e : Expr Γ Ψ A}
               (d : Rd e) (q : pu e ⊑ᵖ Φ) (aΦ : Agree Φ Σᵘ) (p : Ψ ⊑ᵘ Σᵘ) → RO e → ReadU aΦ p (Rt rs {Γ = Γ} d q) (elaborate am e)
   read-ok (rd-path d) q aΦ p r = read-path d q aΦ p
@@ -943,6 +989,32 @@ module Main {L : Cx} (rs : Rs L) (δ : Env L) (cs : CanonicalName → (A B : IRT
   read-ok {Γ = Γ} (rd-pair {Ψ₁ = Ψ₁} {Ψ₂ = Ψ₂} {a = a} {b = b} da db) q aΦ p (ra , rb) =
     read-pair {Γ = Γ} {aΦ = aΦ} p {r₁ = Rt rs da (PU.⊑ᵖ-trans (⊑ᵖ-+ˡ (pu a) (pu b)) q)} {a′ = elaborate am a} {r₂ = Rt rs db (PU.⊑ᵖ-trans (⊑ᵖ-+ʳ (pu a) (pu b)) q)} {b′ = elaborate am b} (read-ok da (PU.⊑ᵖ-trans (⊑ᵖ-+ˡ (pu a) (pu b)) q) aΦ (⊑ᵘ-trans (⊑ᵘ-+ˡ Ψ₁ Ψ₂) p) ra)
                         (read-ok db (PU.⊑ᵖ-trans (⊑ᵖ-+ʳ (pu a) (pu b)) q) aΦ (⊑ᵘ-trans (⊑ᵘ-+ʳ Ψ₁ Ψ₂) p) rb)
+  -- ★ plan 0.159 (rd-call): a definition called on a read: the call after the read (`read-callG`), the
+  -- reference's relation giving the call's (`rel-callRef`)
+  read-ok {Γ = Γ} {Φ = Φ} {Σᵘ = Σᵘ} (rd-call {Ψ₁ = Ψ₁} {Ψ₂ = Ψ₂} {A = A} {B = B} {f = f} {x = x} (cl-def name) d) q aΦ p (rf , rx) =
+    read-callG {Γ = Γ} {Φ = Φ} {Σᵘ = Σᵘ} {Ψ₁ = Ψ₁} {Ψ₂ = Ψ₂} {aΦ = aΦ} {X = ⌊ A ⌋} {Y = ⌊ B ⌋} {X′ = ⌊ A ⌋} {Y′ = ⌊ B ⌋} refl p (refIR (A ⇒[ G.mk-kind G.Many G.pure ] B) (bare name) M.∘ M.terminal) (refFv A B name) {r = Rt rs {Γ = Γ} d (PU.⊑ᵖ-trans (⊑ᵖ-+ʳ (pu f) (pu x)) q)} {Xe = elaborate am x}
+               (rel-callRef {A = A} {B = B} name (proj₁ rf)) (refFv-at {Γ = Γ} {A = A} {B = B} name (⊑ᵘ-+ˡ Ψ₁ (G.Many *ᵘ Ψ₂))) (refFv-call A B name)
+               (read-ok d (PU.⊑ᵖ-trans (⊑ᵖ-+ʳ (pu f) (pu x)) q) aΦ (⊑ᵘ-trans (⊑ᵘ-trans (⊑ᵘ-*Many Ψ₂) (⊑ᵘ-+ʳ Ψ₁ (G.Many *ᵘ Ψ₂))) p) rx)
+  read-ok {Γ = Γ} {Φ = Φ} {Σᵘ = Σᵘ} (rd-call {Ψ₁ = Ψ₁} {Ψ₂ = Ψ₂} {A = A} {B = B} {f = f} {x = x} (cl-poly name T) d) q aΦ p (rf , rx) =
+    read-callG {Γ = Γ} {Φ = Φ} {Σᵘ = Σᵘ} {Ψ₁ = Ψ₁} {Ψ₂ = Ψ₂} {aΦ = aΦ} {X = ⌊ A ⌋} {Y = ⌊ B ⌋} {X′ = ⌊ A ⌋} {Y′ = ⌊ B ⌋} refl p (refIR (A ⇒[ G.mk-kind G.Many G.pure ] B) (bare name) M.∘ M.terminal) (refFv A B name) {r = Rt rs {Γ = Γ} d (PU.⊑ᵖ-trans (⊑ᵖ-+ʳ (pu f) (pu x)) q)} {Xe = elaborate am x}
+               (rel-callRef {A = A} {B = B} name (proj₁ rf)) (refFv-at {Γ = Γ} {A = A} {B = B} name (⊑ᵘ-+ˡ Ψ₁ (G.Many *ᵘ Ψ₂))) (refFv-call A B name)
+               (read-ok d (PU.⊑ᵖ-trans (⊑ᵖ-+ʳ (pu f) (pu x)) q) aΦ (⊑ᵘ-trans (⊑ᵘ-trans (⊑ᵘ-*Many Ψ₂) (⊑ᵘ-+ʳ Ψ₁ (G.Many *ᵘ Ψ₂))) p) rx)
+  read-ok {Γ = Γ} {Φ = Φ} {Σᵘ = Σᵘ} (rd-call {Ψ₁ = Ψ₁} {Ψ₂ = Ψ₂} {A = A} {B = B} {f = f} {x = x} (cl-coe name {A′} {B′} c@(sub-arr a b G.⊑-pure) vf h) d) q aΦ p (rf , rx) =
+    subst (λ dd → ReadU aΦ p (Rt rs {Γ = Γ} (rd-call (cl-coe name c vf h) d) q)
+                    (M.apply M.∘ M.⟨ runCoe-dec c dd (refIR (A′ ⇒[ G.mk-kind G.Many G.pure ] B′) (bare name) M.∘ M.terminal) M.∘ restrictEnv {Γ = Γ} am (⊑ᵘ-+ˡ Ψ₁ (G.Many *ᵘ Ψ₂))
+                                  , elaborate am x M.∘ restrictEnv {Γ = Γ} am (⊑ᵘ-trans (⊑ᵘ-*Many Ψ₂) (⊑ᵘ-+ʳ Ψ₁ (G.Many *ᵘ Ψ₂))) ⟩))
+          (sym h)
+          (read-callG {Γ = Γ} {Φ = Φ} {Σᵘ = Σᵘ} {Ψ₁ = Ψ₁} {Ψ₂ = Ψ₂} {aΦ = aΦ} {X = ⌊ A ⌋} {Y = ⌊ B ⌋} {X′ = ⌊ A′ ⌋} {Y′ = ⌊ B′ ⌋} (erase-eq c vf) p (refIR (A′ ⇒[ G.mk-kind G.Many G.pure ] B′) (bare name) M.∘ M.terminal) (refFv A′ B′ name) {r = Rt rs {Γ = Γ} d (PU.⊑ᵖ-trans (⊑ᵖ-+ʳ (pu f) (pu x)) q)} {Xe = elaborate am x}
+                      (rel-callRef {A = A′} {B = B′} name (proj₁ rf)) (refFv-at {Γ = Γ} {A = A′} {B = B′} name (⊑ᵘ-+ˡ Ψ₁ (G.Many *ᵘ Ψ₂))) (refFv-call A′ B′ name)
+                      (read-ok d (PU.⊑ᵖ-trans (⊑ᵖ-+ʳ (pu f) (pu x)) q) aΦ (⊑ᵘ-trans (⊑ᵘ-trans (⊑ᵘ-*Many Ψ₂) (⊑ᵘ-+ʳ Ψ₁ (G.Many *ᵘ Ψ₂))) p) rx))
+  read-ok {Γ = Γ} {Φ = Φ} {Σᵘ = Σᵘ} (rd-call {Ψ₁ = Ψ₁} {Ψ₂ = Ψ₂} {A = A} {B = B} {f = f} {x = x} (cl-coeC name {A′} {B′} c@(sub-arr a b G.⊑-pure) vf h) d) q aΦ p (rf , rx) =
+    subst (λ dd → ReadU aΦ p (Rt rs {Γ = Γ} (rd-call (cl-coeC name c vf h) d) q)
+                    (M.apply M.∘ M.⟨ runCoe-dec c dd (refIR (A′ ⇒[ G.mk-kind G.Many G.pure ] B′) (bare name) M.∘ M.terminal) M.∘ restrictEnv {Γ = Γ} am (⊑ᵘ-+ˡ Ψ₁ (G.Many *ᵘ Ψ₂))
+                                  , elaborate am x M.∘ restrictEnv {Γ = Γ} am (⊑ᵘ-trans (⊑ᵘ-*Many Ψ₂) (⊑ᵘ-+ʳ Ψ₁ (G.Many *ᵘ Ψ₂))) ⟩))
+          (sym h)
+          (read-callG {Γ = Γ} {Φ = Φ} {Σᵘ = Σᵘ} {Ψ₁ = Ψ₁} {Ψ₂ = Ψ₂} {aΦ = aΦ} {X = ⌊ A ⌋} {Y = ⌊ B ⌋} {X′ = ⌊ A′ ⌋} {Y′ = ⌊ B′ ⌋} (erase-eq c vf) p (refIR (A′ ⇒[ G.mk-kind G.Many G.pure ] B′) (bare name) M.∘ M.terminal) (refFv A′ B′ name) {r = Rt rs {Γ = Γ} d (PU.⊑ᵖ-trans (⊑ᵖ-+ʳ (pu f) (pu x)) q)} {Xe = elaborate am x}
+                      (rel-callRef {A = A′} {B = B′} name (proj₁ rf)) (refFv-at {Γ = Γ} {A = A′} {B = B′} name (⊑ᵘ-+ˡ Ψ₁ (G.Many *ᵘ Ψ₂))) (refFv-call A′ B′ name)
+                      (read-ok d (PU.⊑ᵖ-trans (⊑ᵖ-+ʳ (pu f) (pu x)) q) aΦ (⊑ᵘ-trans (⊑ᵘ-trans (⊑ᵘ-*Many Ψ₂) (⊑ᵘ-+ʳ Ψ₁ (G.Many *ᵘ Ψ₂))) p) rx))
   read-ok {Γ = Γ} (rd-app {Ψ₁ = Ψ₁} {Ψ₂ = Ψ₂} {f = f} {x = x} pth d) q aΦ p (rf , rx) =
     read-app pth x (pthS {L = L} pth (PU.⊑ᵖ-trans (⊑ᵖ-+ˡ (pu f) (pu x)) q)) aΦ p {r = Rt rs d (PU.⊑ᵖ-trans (⊑ᵖ-+ʳ (pu f) (pu x)) q)}
              (read-ok d (PU.⊑ᵖ-trans (⊑ᵖ-+ʳ (pu f) (pu x)) q) aΦ (⊑ᵘ-trans (⊑ᵘ-trans (⊑ᵘ-*Many Ψ₂) (⊑ᵘ-+ʳ Ψ₁ (G.Many *ᵘ Ψ₂))) p) rx)
@@ -1009,9 +1081,9 @@ module Main {L : Cx} (rs : Rs L) (δ : Env L) (cs : CanonicalName → (A B : IRT
   rel-appB : ∀ {m n} {Γ : Ctx m n} {Ψf Ψg Ψx : Usage n} {A B C : Ty m}
                (f : Expr Γ Ψf (A ⇒[ G.mk-kind G.Many G.pure ] C)) (g : Expr Γ Ψg (B ⇒[ G.mk-kind G.Many G.pure ] C))
                (x : Expr Γ Ψx (A + B)) (i : Im f) (j : Im g)
-           → Goal f → Goal g → Goal x → RO x
+           → Goal f → Goal g → RO f → RO g → Goal x → RO x
            → RelU (agree (app {q = G.Many} (copair' f g) x)) (appL rs {Γ = Γ} (copair' f g) x (just (cp i j))) (elaborate am (app (copair' f g) x))
-  rel-appB {Γ = Γ} {Ψf} {Ψg} {Ψx} {A} {B} {C} f g x i j rf rg rx rrx =
+  rel-appB {Γ = Γ} {Ψf} {Ψg} {Ψx} {A} {B} {C} f g x i j rf rg rrf rrg rx rrx =
     rel-≈ʳG (rel-∘GG (rel-lcaseG (rel-∘G (rel-apω {π = G.pure}) (rel-sideWU (⊑ᵖ-+ˡ (pu f) (pu g)) (agree f) aFG pl rf))
                                  (rel-∘G (rel-apω {π = G.pure}) (rel-sideWU (⊑ᵖ-+ʳ (pu f) (pu g)) (agree g) aFG pr rg)))
                      (rel-∘GG rel-distG (rel-scrutA {Γ = Γ} {Φ = pu f +ᵖ pu g} x (rdw? x) aFG rx rrx)))
@@ -1025,8 +1097,8 @@ module Main {L : Cx} (rs : Rs L) (δ : Env L) (cs : CanonicalName → (A B : IRT
       Fe = elaborate am f
       Ge = elaborate am g
       Xe = elaborate am x
-      PFl = pi-∘ (im-I i) (pi-restrict {Γ = Γ} pl)
-      PGr = pi-∘ (im-I j) (pi-restrict {Γ = Γ} pr)
+      PFl = pi-∘ (im-I i rrf) (pi-restrict {Γ = Γ} pl)
+      PGr = pi-∘ (im-I j rrg) (pi-restrict {Γ = Γ} pr)
       A1 = M.apply M.∘ M.⟨ (Fe M.∘ restrictEnv {Γ = Γ} am pl) M.∘ M.fst , M.snd ⟩
       A2 = M.apply M.∘ M.⟨ (Ge M.∘ restrictEnv {Γ = Γ} am pr) M.∘ M.fst , M.snd ⟩
       B1 : M.IR (((⌊ A ⌋ I.⇛[ G.pure ] ⌊ C ⌋) I.* (⌊ B ⌋ I.⇛[ G.pure ] ⌊ C ⌋)) I.* ⌊ A ⌋) ⌊ C ⌋
@@ -1274,7 +1346,7 @@ module Main {L : Cx} (rs : Rs L) (δ : Env L) (cs : CanonicalName → (A B : IRT
   rel-pairLq {Γ = Γ} {Ψ₁} {Ψ₂} a b (just (pr-snd d p)) ra rra rb rrb =
     rel-pairRU (⊑ᵖ-+ˡ (pu a) (pu b)) (agree a) (agree (pair a b)) (⊑ᵘ-+ˡ Ψ₁ Ψ₂) (⊑ᵘ-+ʳ Ψ₁ Ψ₂)
                {t = Lq rs a} {a′ = elaborate am a} {r = Rt rs d (⊑ᵖ-+ʳ (pu a) (pu b))} {b′ = elaborate am b}
-               ra (read-ok d (⊑ᵖ-+ʳ (pu a) (pu b)) (agree (pair a b)) (⊑ᵘ-+ʳ Ψ₁ Ψ₂) rrb) (iprf (rdPI d p))
+               ra (read-ok d (⊑ᵖ-+ʳ (pu a) (pu b)) (agree (pair a b)) (⊑ᵘ-+ʳ Ψ₁ Ψ₂) rrb) (iprf (rdPI d p rrb))
 
   -- ★ A CASE: the scrutinee's share split off (or read), the arms' share distributed,
   -- each arm on its share and the bound value cut to the parts it reaches
@@ -1596,8 +1668,8 @@ module Main {L : Cx} (rs : Rs L) (δ : Env L) (cs : CanonicalName → (A B : IRT
   Lq-ok (num h o e) r = ok-num h o e (Lq-ok e r)
   Lq-ok (coerce p f) r = ok-coerce p f (Lq-ok f r)
   Lq-ok {Γ = Γ} (sigOp name c) r = ok-sigOp {Γ = Γ} name c
-  Lq-ok (closure name) r = rel-∘G r rel-dropG
-  Lq-ok (poly name T) r = rel-∘G r rel-dropG
+  Lq-ok (closure name) r = rel-∘G (proj₁ r) rel-dropG
+  Lq-ok (poly name T) r = rel-∘G (proj₁ r) rel-dropG
   Lq-ok (closed e) r = rel-∘GG (closedU (pu e) (agree e) (Lq-ok e r)) rel-dropG
   Lq-ok {Γ = Γ} (lift-morphism mp) r = ok-lift {Γ = Γ} mp
   Lq-ok (morph-app mp x) (_ , r) = Lmorph-ok mp x (mpath? mp (pth? x)) _ (Lq-ok x r)
@@ -1611,7 +1683,7 @@ module Main {L : Cx} (rs : Rs L) (δ : Env L) (cs : CanonicalName → (A B : IRT
 
   ok-appL {Γ = Γ} f x nothing rf rx = ok-appD {Γ = Γ} f x (cd? f) rf rx
   ok-appL {Γ = Γ} (copair' f g) x (just (cp i j)) (rf , rg) rx =
-    rel-appB {Γ = Γ} f g x i j (Lq-ok f rf) (Lq-ok g rg) (Lq-ok x rx) rx
+    rel-appB {Γ = Γ} f g x i j (Lq-ok f rf) (Lq-ok g rg) rf rg (Lq-ok x rx) rx
   -- ★ D522: a definition called directly: the closure applied (`appS-U`), the same meaning
   ok-appC {Γ = Γ} {A = A} {B} f x (just (cl-def name)) rf rx =
     let r = appS-U {Γ = Γ} f x (Lq-ok f rf) (Lq-ok x rx)
