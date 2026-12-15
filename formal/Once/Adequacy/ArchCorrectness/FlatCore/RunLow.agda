@@ -32,6 +32,7 @@ module Once.Adequacy.ArchCorrectness.FlatCore.RunLow (o : CanonicalName)
 
 open import Data.Empty using (⊥; ⊥-elim)
 open import Data.Bool.Base using (true; false)
+import Data.Bool
 open import Data.Maybe.Base using (just; nothing)
 open import Data.Maybe.Properties using (just-injective)
 open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
@@ -288,9 +289,11 @@ branch-reg-wf prog fs r z m run h ftq =
 -- (plan 0.165 C1) the compare-and-branch of the run: its words `Int`s (`RunWF.branch-cmp-ok`)
 branch-cmp-wf : ∀ prog (fs : FlatState) o r x z m → RunLow prog fs → LocState.halted (floc fs) ≡ false
               → fetch prog (fpc fs) ≡ just (instr-ctrl (c-branch-reg (cd-cmp o r x) z m))
-              → (regRd (floc fs) r ≡ true) × Σ ℕ λ a → Σ ℕ λ y → RW.IntW (readReg (LocState.regs (floc fs)) r) a × (opndWord (floc fs) x ≡ just (SV-Lit fits-int y))
+              → (FlatMachine.opnds-gated {FS} (falloc fs) (floc fs) (x ∷ []) Data.Bool.∧ FlatMachine.opnds-fit {FS} (FrameSemantics.fs-memop FS) (x ∷ []) ≡ true)
+                × (regRd (floc fs) r ≡ true) × Σ ℕ λ a → Σ ℕ λ y → RW.IntW (readReg (LocState.regs (floc fs)) r) a × (opndWord (floc fs) x ≡ just (SV-Lit fits-int y))
 branch-cmp-wf prog fs o r x z m run h ftq =
-  RW.branch-cmp-ok prog fs m z o (regRd (floc fs) r) (readReg (LocState.regs (floc fs)) r) (opndWord (floc fs) x)
+  RW.branch-cmp-ok prog fs m z o (FlatMachine.opnds-gated {FS} (falloc fs) (floc fs) (x ∷ []) Data.Bool.∧ FlatMachine.opnds-fit {FS} (FrameSemantics.fs-memop FS) (x ∷ []))
+    (regRd (floc fs) r) (readReg (LocState.regs (floc fs)) r) (opndWord (floc fs) x)
     (step-ok prog fs (instr-ctrl (c-branch-reg (cd-cmp o r x) z m)) run h ftq)
 
 -- plan 0.123 B.4 α: the offset forms' sites

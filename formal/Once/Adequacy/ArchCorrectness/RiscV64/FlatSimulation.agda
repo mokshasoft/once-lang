@@ -2334,7 +2334,7 @@ private
 
   brr-taken : ∀ {hv : HeapView} prog fs s r z m jt → CompiledCorr hv prog fs s → halted (floc fs) ≡ false
             → R.step-not-halted (compile-trace prog) s ≡ just (record s { pc = blk-off prog jt })
-            → FlatMachine.polar {FS} z (FlatMachine.reg-test {FS} (floc fs) r) ≡ just true → find-label prog m ≡ just jt
+            → FlatMachine.polar {FS} z (FlatMachine.reg-test {FS} (falloc fs) (floc fs) r) ≡ just true → find-label prog m ≡ just jt
             → BlockStep hv prog fs s (instr-ctrl (c-branch-reg r z m))
   brr-taken {hv} prog fs s r z m jt cc h st a-eq fl =
     _ , subst (λ k → R.exec k (compile-trace prog) s ≡ just (record s { pc = blk-off prog jt })) (sym (blen r z m))
@@ -2349,7 +2349,7 @@ private
   brr-not : ∀ {hv : HeapView} prog fs s r z m → CompiledCorr hv prog fs s → halted (floc fs) ≡ false
           → fetch prog (fpc fs) ≡ just (instr-ctrl (c-branch-reg r z m))
           → R.step-not-halted (compile-trace prog) s ≡ just (record s { pc = R.State.pc s + 1 })
-          → FlatMachine.polar {FS} z (FlatMachine.reg-test {FS} (floc fs) r) ≡ just false
+          → FlatMachine.polar {FS} z (FlatMachine.reg-test {FS} (falloc fs) (floc fs) r) ≡ just false
           → BlockStep hv prog fs s (instr-ctrl (c-branch-reg r z m))
   brr-not {hv} prog fs s r z m cc h ft st a-eq =
     _ , subst (λ k → R.exec k (compile-trace prog) s ≡ just (record s { pc = R.State.pc s + 1 })) (sym (blen r z m))
@@ -2387,7 +2387,7 @@ private
 
 block-step-c-branch-reg : ∀ {hv : HeapView} prog fs s r z m t → CompiledCorr hv prog fs s → halted (floc fs) ≡ false
   → fetch prog (fpc fs) ≡ just (instr-ctrl (c-branch-reg r z m))
-  → FlatMachine.polar {FS} z (FlatMachine.reg-test {FS} (floc fs) r) ≡ just t
+  → FlatMachine.polar {FS} z (FlatMachine.reg-test {FS} (falloc fs) (floc fs) r) ≡ just t
   → FlatMachine.polar {FS} z (just (R.readReg (R.State.regs s) (Once.Adequacy.ArchCorrectness.FlatCore.RegRoles.RegRoles.areg riscv64-roles r) ≡ᵇ 0)) ≡ just t
   → (t ≡ true → Σ ℕ (λ jt → find-label prog m ≡ just jt))
   → BlockStep hv prog fs s (instr-ctrl (c-branch-reg r z m))

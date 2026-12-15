@@ -84,7 +84,7 @@ private
   falls-site : ∀ {i i′} → i ≡ site-call i′ → Falls i → Falls i′
   falls-site {i} {i′} e fa = go (heapOpView i′) e
     where go : ∀ {x} → HeapOpView x → i ≡ site-call x → Falls x
-          go (ho-alloc k) _  = (λ _ ()) , (λ _ ()) , (λ ())
+          go (ho-alloc r k) _  = (λ _ ()) , (λ _ ()) , (λ ())
           go (ho-free k)  _  = (λ _ ()) , (λ _ ()) , (λ ())
           go (ho-chain k) _  = (λ _ ()) , (λ _ ()) , (λ ())
           go (ho-none h)  e′ = subst Falls (trans e′ (site-none h)) fa
@@ -164,7 +164,7 @@ module _ (ks : List ℕ) (b₀ rsv : ℕ) (T₀ : AbstractTrace) where
   -- ★ the outlined program's leaf points, from the program's: its sites call routines of `ks`,
   -- name no skip label and call no routine by name
   leaves : ∀ {A} → Leaves A P
-         → (∀ q k → (fetch T₀ q ≡ just (instr-alloc-heap ar k)) ⊎ (fetch T₀ q ≡ just (instr-free-heap k)) → k ∈ ks)
+         → (∀ q k → (Σ AbstractReg λ r → fetch T₀ q ≡ just (instr-alloc-heap r k)) ⊎ (fetch T₀ q ≡ just (instr-free-heap k)) → k ∈ ks)
          → (∀ q i m → fetch T₀ q ≡ just i → once-label-of i ≡ just m → ¬ skip-label ≡ m)
          → (∀ q i f → fetch T₀ q ≡ just i → i ≡ instr-ctrl (c-call-fn f) → NotR (e-fn f))
          → Leaves A P′
@@ -221,9 +221,9 @@ module _ (ks : List ℕ) (b₀ rsv : ℕ) (T₀ : AbstractTrace) where
       -- a call at an own point: a routine's (a leaf point), or the program's, `d` on
       fn-own : ∀ {x f j} → HeapOpView x → ∀ q → fetch T₀ q ≡ just x → instr-ctrl (c-call-fn f) ≡ site-call x
              → L.leaf (suc q) ≡ true → find-fn P′ f ≡ just j → lf j ≡ true
-      fn-own (ho-alloc k) q ft refl l fj =
-        trans (cong lf (just-of (trans (sym fj) (find-alloc k (sz q k (inj₁ ft))))))
-              (on-rou L.leaf (rpos ks k) (≤-trans (s≤s (m≤n+m (rpos ks k) 5)) (rpos-in ks k (sz q k (inj₁ ft)))))
+      fn-own (ho-alloc r k) q ft refl l fj =
+        trans (cong lf (just-of (trans (sym fj) (find-alloc k (sz q k (inj₁ (r , ft)))))))
+              (on-rou L.leaf (rpos ks k) (≤-trans (s≤s (m≤n+m (rpos ks k) 5)) (rpos-in ks k (sz q k (inj₁ (r , ft))))))
       fn-own (ho-free k)  q ft refl l fj =
         trans (cong lf (just-of (trans (sym fj) (find-free k (sz q k (inj₂ ft))))))
               (on-rou L.leaf (suc (suc (suc (rpos ks k))))

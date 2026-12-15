@@ -579,7 +579,7 @@ record BlockSteps : Set₁ where
       ∀ {hv : HeapView} prog fs s r z m t → CompiledCorr hv prog fs s
       → halted (floc fs) ≡ false
       → fetch prog (fpc fs) ≡ just (instr-ctrl (c-branch-reg r z m))
-      → FlatMachine.polar {FS} z (FlatMachine.reg-test {FS} (floc fs) r) ≡ just t
+      → FlatMachine.polar {FS} z (FlatMachine.reg-test {FS} (falloc fs) (floc fs) r) ≡ just t
       → FlatMachine.polar {FS} z (just (rreg s (RegRoles.areg roles r) ≡ᵇ 0)) ≡ just t
       → (t ≡ true → Σ ℕ (λ j → FlatMachine.find-label {FS} prog m ≡ just j))
       → BlockStep hv prog fs s (instr-ctrl (c-branch-reg r z m))

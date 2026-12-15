@@ -131,8 +131,8 @@ kp-load s r = keeps-of (instr-load s r) (λ _ _ → refl) (λ _ _ → refl)
 kp-store : ∀ r p → Keeps (instr-store r p)
 kp-store r p = keeps-of (instr-store r p) (λ _ _ → refl) (λ _ _ → refl)
 
-kp-alloc : ∀ {ar} n → Keeps (instr-alloc-heap ar n)
-kp-alloc n = keeps-of (instr-alloc-heap ar n) (λ _ _ → refl) (λ _ _ → refl)
+kp-alloc : ∀ r n → Keeps (instr-alloc-heap r n)
+kp-alloc r n = keeps-of (instr-alloc-heap r n) (λ _ _ → refl) (λ _ _ → refl)
 
 kp-free : ∀ n → Keeps (instr-free-heap n)
 kp-free n = keeps-of (instr-free-heap n) (λ _ _ → refl) (λ _ _ → refl)

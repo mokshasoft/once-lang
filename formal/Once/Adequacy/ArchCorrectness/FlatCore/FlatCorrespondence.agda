@@ -55,7 +55,7 @@ open import Data.Bool using (Bool)
 open import Data.Maybe.Base using (Maybe)
 open import Relation.Binary.PropositionalEquality.Core using (_≡_)
 open import Once.Adequacy.ArchCorrectness.FlatCore.RegRoles
-  using (RegRoles; Role; role-sp; role-clos; role-heap; role-out; role-in1; role-gp; role-of)
+  using (RegRoles; Role; role-sp; role-clos; role-heap; role-out; role-in1; role-gp; role-of; role-of-gp; sp≢role; clos≢role)
 open import Once.Spec.Float.Decimal using (Decimal)
 open import Data.Integer.Base using (ℤ)
 
@@ -155,6 +155,8 @@ open FlatState using (floc; fclosure; falloc; fpc; fret)
 open FrameSemantics FS using (shift-frame)
 
 open import Once.CCC.Machine.FlatStoreWF FS using (sv-below; svm-below)
+open import Once.CCC.Machine.DropScratch using (After; after-alloc; after-valid)
+open import Data.Sum.Base using (_⊎_; inj₁; inj₂)
 open AbstractExec {FS} using (exec-abstract; lit-value; exec-load-from-slot-with-value; exec-restore-input-with-value; load-ok?; store-ok?; store-place; reg-in; reg-rd; src-rd-to; place-rd; st-rd)
 open FrameSemantics FS using (Frame; frame-base; slot-addr; slot-addr-linear; shift-base)
 
@@ -2037,7 +2039,44 @@ windows-enc-ext hv st n pf rm mem stk fl ((f , b) ∷ fr) wf (bd , win , rest) =
 -- the old frontier — so `out-eq` is `frontier-eq` transported by `ext-addr-base`.
 -- The store-WF premises are what make the extension INVISIBLE to everything else
 -- (no live value referenced the not-yet-allocated ref).
-sim-alloc-heap : ∀ {hv : HeapView} (n : ℕ)
+-- (plan 0.159) a register the allocation leaves valid: its destination (the fresh block's base, the old
+-- frontier), or a general register other than it (untouched, its value's encoding at the extended view)
+private
+  alloc-reg-by : ∀ {hv : HeapView} d n (fs : FlatState) (s s' : State) (corr : FlatCorr hv fs s) (rm : Fresh hv n (rreg s sp-reg))
+    → (∀ i → sv-below (next-heap-ref (falloc fs)) (readReg (regs (floc fs)) (Gp i)))
+    → Sets2Roles s s' (role-of d) role-heap (rreg s heap-reg) (rreg s heap-reg + slots n)
+    → ∀ r → (∀ i → r ≡ Gp i → Realised (role-gp i))
+    → reg-ok (writeReg (dropScratch d (regs (floc fs))) d (SV-Ptr (AtDynamic (heap-loc (mkHeapRef (next-heap-ref (falloc fs))) 0)))) r ≡ true
+    → (r ≡ d) ⊎ Σ ℕ (λ i → (r ≡ Gp i) × ¬ (Gp i ≡ d))
+    → rreg s' (reg-of (role-of r))
+      ≡ enc-sv (extend-view hv (next-heap-ref (falloc fs)) n (dom-fresh corr) rm)
+               (readReg (writeReg (dropScratch d (regs (floc fs))) d (SV-Ptr (AtDynamic (heap-loc (mkHeapRef (next-heap-ref (falloc fs))) 0)))) r)
+  alloc-reg-by {hv} d n fs s s' corr rm wfgp s2 .d re ok (inj₁ refl) =
+    trans (at-role₁ s2)
+      (trans (frontier-eq corr)
+        (sym (trans (cong (enc-sv (extend-view hv (next-heap-ref (falloc fs)) n (dom-fresh corr) rm))
+                          (After.a-read (after-alloc d (SV-Ptr (AtDynamic (heap-loc (mkHeapRef (next-heap-ref (falloc fs))) 0))) (regs (floc fs)))))
+                    (ext-addr-base hv (next-heap-ref (falloc fs))))))
+  alloc-reg-by {hv} d n fs s s' corr rm wfgp s2 .(Gp i) re ok (inj₂ (i , refl , ne)) =
+    let A = after-alloc d (SV-Ptr (AtDynamic (heap-loc (mkHeapRef (next-heap-ref (falloc fs))) 0))) (regs (floc fs)) in
+    trans (off-roles s2 (role-gp i) {re i refl} (λ e → ne (sym (role-of-gp d i (sym e)))) (λ ()))
+      (trans (gp-eq corr i (re i refl) (trans (sym (After.a-gpok A i ne)) ok))
+        (sym (trans (cong (enc-sv (extend-view hv (next-heap-ref (falloc fs)) n (dom-fresh corr) rm)) (After.a-gp A i ne))
+                    (enc-ext hv (next-heap-ref (falloc fs)) n (dom-fresh corr) rm (readReg (regs (floc fs)) (Gp i)) (wfgp i)))))
+
+alloc-reg : ∀ {hv : HeapView} d n (fs : FlatState) (s s' : State) (corr : FlatCorr hv fs s) (rm : Fresh hv n (rreg s sp-reg))
+  → (∀ i → sv-below (next-heap-ref (falloc fs)) (readReg (regs (floc fs)) (Gp i)))
+  → Sets2Roles s s' (role-of d) role-heap (rreg s heap-reg) (rreg s heap-reg + slots n)
+  → ∀ r → (∀ i → r ≡ Gp i → Realised (role-gp i))
+  → reg-ok (writeReg (dropScratch d (regs (floc fs))) d (SV-Ptr (AtDynamic (heap-loc (mkHeapRef (next-heap-ref (falloc fs))) 0)))) r ≡ true
+  → rreg s' (reg-of (role-of r))
+    ≡ enc-sv (extend-view hv (next-heap-ref (falloc fs)) n (dom-fresh corr) rm)
+             (readReg (writeReg (dropScratch d (regs (floc fs))) d (SV-Ptr (AtDynamic (heap-loc (mkHeapRef (next-heap-ref (falloc fs))) 0)))) r)
+alloc-reg d n fs s s' corr rm wfgp s2 r re ok =
+  alloc-reg-by d n fs s s' corr rm wfgp s2 r re ok
+    (after-valid (after-alloc d (SV-Ptr (AtDynamic (heap-loc (mkHeapRef (next-heap-ref (falloc fs))) 0))) (regs (floc fs))) r ok)
+
+sim-alloc-heap : ∀ {hv : HeapView} (d : AbstractReg) (n : ℕ)
                  (fs : FlatState) (s s' : State) (corr : FlatCorr hv fs s)
   → sv-below (next-heap-ref (falloc fs)) (readReg (regs (floc fs)) Input1)
   -- …and the CLOSURE REGISTER (D097): it is a `FlatState` field rather than a
@@ -2057,20 +2096,20 @@ sim-alloc-heap : ∀ {hv : HeapView} (n : ℕ)
   -- `heap-eq` claims only written cells. This is HEAP EXHAUSTION. The extended
   -- view's floor `lo` rises to `%rsp` with it.
   → (rm : Fresh hv n (rreg s sp-reg))
-  -- the two-instruction block writes Output (the block's base) and then the
-  -- frontier; `Sets2Roles` is what says the OTHER three roles survive both.
-  → Sets2Roles s s' role-out role-heap
+  -- the two-instruction block writes the destination `d` (the block's base; plan 0.159: any register, the
+  -- other scratch ones dropped) and then the frontier; `Sets2Roles` is what says the OTHER roles survive both.
+  → Sets2Roles s s' (role-of d) role-heap
                (rreg s heap-reg)
                (rreg s heap-reg + slots n)
   → FlatCorr (extend-view hv (next-heap-ref (falloc fs)) n (dom-fresh corr) rm)
-             (flat-exec-instr (instr-alloc-heap ar n) [] fs) s'
-sim-alloc-heap {hv} n fs s s' corr wf1 wfcl wfgp wf-heap wf-stack fresh-abs rm s2 = record
-  { gp-eq   = λ i re ok → trans (trans (off-roles s2 (role-gp i) {re} (λ ()) (λ ())) (gp-eq corr i re ok)) (sym (enc-ext hv st n dfr rm (readReg (regs (floc fs)) (Gp i)) (wfgp i)))
-  ; in1-eq  = λ ok → trans (trans (off-roles s2 role-in1 (λ ()) (λ ())) (in1-eq corr ok)) (sym (enc-ext hv st n dfr rm (readReg (regs (floc fs)) Input1) wf1))
-  ; out-eq  = λ _ → trans (trans (at-role₁ s2) (frontier-eq corr)) (sym (ext-addr-base hv st))
-  ; clos-eq  = trans (trans (off-roles s2 role-clos (λ ()) (λ ())) (clos-eq corr)) (sym (enc-ext hv st n dfr rm (fclosure fs) wfcl))
+             (straight-go (instr-alloc-heap d n) fs) s'
+sim-alloc-heap {hv} d n fs s s' corr wf1 wfcl wfgp wf-heap wf-stack fresh-abs rm s2 = record
+  { gp-eq   = λ i re ok → alloc-reg d n fs s s' corr rm wfgp s2 (Gp i) (λ j e → subst (λ q → Realised (role-of q)) e re) ok
+  ; in1-eq  = λ ok → alloc-reg d n fs s s' corr rm wfgp s2 Input1 (λ i ()) ok
+  ; out-eq  = λ ok → alloc-reg d n fs s s' corr rm wfgp s2 Output (λ i ()) ok
+  ; clos-eq  = trans (trans (off-roles s2 role-clos (clos≢role d) (λ ())) (clos-eq corr)) (sym (enc-ext hv st n dfr rm (fclosure fs) wfcl))
   ; halt-eq = trans (keeps-halt₂ s2) (halt-eq corr)
-  ; sp-eq  = trans (off-roles s2 role-sp (λ ()) (λ ())) (sp-eq corr)
+  ; sp-eq  = trans (off-roles s2 role-sp (sp≢role d) (λ ())) (sp-eq corr)
   ; frontier-eq  = trans (at-role₂ s2) (cong (_+ slots n) (frontier-eq corr))
   ; dom-fresh = df
   -- the bump writes no heap cell, so anything written was covered BEFORE and
@@ -2080,7 +2119,7 @@ sim-alloc-heap {hv} n fs s s' corr wf1 wfcl wfgp wf-heap wf-stack fresh-abs rm s
   ; heap-eq = hp
   -- %rsp is untouched by the bump, and the new floor IS %rsp; the windows are
   -- re-anchored there (`%rsp` is the current frame's base, `sp-eq`).
-  ; lo-le = ≤-reflexive (sym (off-roles s2 role-sp (λ ()) (λ ())))
+  ; lo-le = ≤-reflexive (sym (off-roles s2 role-sp (sp≢role d) (λ ())))
   ; stack-eq = subst (λ m → StackWindows (amap (extend-view hv st n dfr rm)) m
                                           (stackMem (floc fs)) (rreg s sp-reg) (frames-of (falloc fs)))
                      (sym (keeps-mem₂ s2))
@@ -2122,10 +2161,10 @@ sim-alloc-heap {hv} n fs s s' corr wf1 wfcl wfgp wf-heap wf-stack fresh-abs rm s
        → readMem (memory s') (ext-addr hv st hl) ≡ just (enc-sv hv' v)
     hp hl {v} eq =
       trans (cong (λ m → readMem m (ext-addr hv st hl)) (keeps-mem₂ s2))
-      (trans (cong (readMem (memory s)) (ext-addr-old hv st hl (dfr d)))
+      (trans (cong (readMem (memory s)) (ext-addr-old hv st hl (dfr dw)))
             (trans (heap-eq corr hl eq)
-                   (sym (enc-ext-maybe hv st n dfr rm (just v) (subst (svm-below st) eq (wf-heap hl d))))))
-      where d = dom-written corr hl eq
+                   (sym (enc-ext-maybe hv st n dfr rm (just v) (subst (svm-below st) eq (wf-heap hl dw))))))
+      where dw = dom-written corr hl eq
 
 -- Load through a STACK pointer (plan 0.61): `Input1` holds `SV-Ptr (AtStack f k)`
 -- and the slot holds `w`. Structurally identical to `sim-load-indirect`; only the
@@ -2371,7 +2410,6 @@ ret-spill xoff {am} mem LK LK' stk r f b v ((f₀ , b₀) ∷ fr) (x ∷ rs) sw 
 ------------------------------------------------------------------------
 open ExecFinal {FS} using (in-window; live-frames; stack-gate-true)
 open FrameSemantics FS using (_≟F_)
-open import Data.Sum.Base using (_⊎_; inj₁; inj₂)
 import Data.Bool
 import Data.Bool.Properties
 import Data.Nat

@@ -56,7 +56,7 @@ module Once.Adequacy.ArchCorrectness.FlatCore.RunWF
 
 open import Data.Maybe.Base using (Maybe; just; nothing)
 open import Data.Maybe.Properties using (just-injective)
-open import Data.Bool using (Bool; true; false; _∨_; not; if_then_else_)
+open import Data.Bool using (Bool; true; false; _∨_; _∧_; not; if_then_else_)
 open import Data.Nat using (zero; suc)
 open import Relation.Binary.PropositionalEquality.Core using (refl; sym; trans; cong; subst; subst₂)
 
@@ -503,7 +503,7 @@ pcView (instr-free-chain n)                   _ = pv-suc tt tt (λ _ fs → slot
 pcView (instr-ctrl (c-branch-reg r z m))      _ = pv-jump tt m refl go
   where
     go : ∀ prog fs → JumpPost (instr-ctrl (c-branch-reg r z m)) m prog fs
-    go prog fs = mk (dt-aux (polar z (reg-test (floc fs) r)) m prog fs)
+    go prog fs = mk (dt-aux (polar z (reg-test (falloc fs) (floc fs) r)) m prog fs)
       where mk : _ → JumpPost (instr-ctrl (c-branch-reg r z m)) m prog fs
             mk (inj₁ e)                     = jp-suc e tt
             mk (inj₂ (inj₁ e))              = jp-halt e
@@ -1466,20 +1466,28 @@ private
   opnd-int (just u) y e = cong just (int-of u y e)
   opnd-int nothing  y ()
 
-branch-cmp-ok : ∀ prog (fs : FlatState) m z o b (v : StoredValue FS) (w : Maybe (StoredValue FS))
-              → LocState.faulted (floc (do-branch-test (polar z (cmpTest o (ifRd b (just v)) w)) m prog fs)) ≡ false
-              → (b ≡ true) × Σ ℕ λ a → Σ ℕ λ y → IntW v a × (w ≡ just (SV-Lit fits-int y))
-branch-cmp-ok prog fs m z o b v w nf =
-  let A = branch-answer z (cmpTest o (ifRd b (just v)) w) m prog fs nf
-      C = cmp-args o (Data.Maybe.maybe′ intOf nothing (ifRd b (just v))) (Data.Maybe.maybe′ intOf nothing w) (proj₁ A) (proj₂ A)
+  gate-split : ∀ g (m : Maybe Bool) {c} → ifRd g m ≡ just c → (g ≡ true) × (m ≡ just c)
+  gate-split true  m e = refl , e
+  gate-split false m ()
+
+-- (its operand past the gate, D635/D646: `reg-test`)
+branch-cmp-ok : ∀ prog (fs : FlatState) m z o g b (v : StoredValue FS) (w : Maybe (StoredValue FS))
+              → LocState.faulted (floc (do-branch-test (polar z (ifRd g (cmpTest o (ifRd b (just v)) w))) m prog fs)) ≡ false
+              → (g ≡ true) × (b ≡ true) × Σ ℕ λ a → Σ ℕ λ y → IntW v a × (w ≡ just (SV-Lit fits-int y))
+branch-cmp-ok prog fs m z o g b v w nf =
+  let A = branch-answer z (ifRd g (cmpTest o (ifRd b (just v)) w)) m prog fs nf
+      G = gate-split g (cmpTest o (ifRd b (just v)) w) (proj₂ A)
+      C = cmp-args o (Data.Maybe.maybe′ intOf nothing (ifRd b (just v))) (Data.Maybe.maybe′ intOf nothing w) (proj₁ A) (proj₂ G)
       R = reg-int b v (proj₁ C) (proj₁ (proj₂ (proj₂ C)))
-  in proj₁ R , proj₁ C , proj₁ (proj₂ C) , proj₂ R , opnd-int w (proj₁ (proj₂ C)) (proj₂ (proj₂ (proj₂ C)))
+  in proj₁ G , proj₁ R , proj₁ C , proj₁ (proj₂ C) , proj₂ R , opnd-int w (proj₁ (proj₂ C)) (proj₂ (proj₂ (proj₂ C)))
 
 branch-cmp-wf : ∀ prog (fs : FlatState) o r x z m → RunAt prog fs → halted (floc fs) ≡ false
               → fetch prog (fpc fs) ≡ just (instr-ctrl (c-branch-reg (cd-cmp o r x) z m))
-              → (regRd (floc fs) r ≡ true) × Σ ℕ λ a → Σ ℕ λ y → IntW (readReg (regs (floc fs)) r) a × (opndWord (floc fs) x ≡ just (SV-Lit fits-int y))
+              → (opnds-gated (falloc fs) (floc fs) (x ∷ []) ∧ opnds-fit (FrameSemantics.fs-memop FS) (x ∷ []) ≡ true)
+                × (regRd (floc fs) r ≡ true) × Σ ℕ λ a → Σ ℕ λ y → IntW (readReg (regs (floc fs)) r) a × (opndWord (floc fs) x ≡ just (SV-Lit fits-int y))
 branch-cmp-wf prog fs o r x z m run h ftq =
-  branch-cmp-ok prog fs m z o (regRd (floc fs) r) (readReg (regs (floc fs)) r) (opndWord (floc fs) x)
+  branch-cmp-ok prog fs m z o (opnds-gated (falloc fs) (floc fs) (x ∷ []) ∧ opnds-fit (FrameSemantics.fs-memop FS) (x ∷ []))
+    (regRd (floc fs) r) (readReg (regs (floc fs)) r) (opndWord (floc fs) x)
     (step-ok prog fs (instr-ctrl (c-branch-reg (cd-cmp o r x) z m)) run h ftq)
 
 ------------------------------------------------------------------------

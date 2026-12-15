@@ -235,13 +235,13 @@ step-cmp-ri : ∀ {prog s r n}
             → fetch prog (pc s) ≡ just (cmp (reg r) (imm n))
             → step-not-halted prog s
               ≡ just (record s { flags = mkflags (readReg (regs s) r ≡ᵇ W.norm n)
-                                                 (readReg (regs s) r <ᵇ W.norm n) false
+                                                 (readReg (regs s) r <ᵇ W.norm n) (readReg (regs s) r W.<ˢ W.norm n)
                                ; pc = pc s + 1 })
 step-cmp-ri ft rewrite ft = refl
 
 -- cmp of two operand reads (step-cmp-mi's `rewrite`, at any operands)
 exec-cmp : ∀ {prog s a b x y} → readOperand s a ≡ just x → readOperand s b ≡ just y
-         → execInstr prog s (cmp a b) ≡ just (record s { pc = pc s + 1 ; flags = mkflags (x ≡ᵇ y) (x <ᵇ y) false })
+         → execInstr prog s (cmp a b) ≡ just (record s { pc = pc s + 1 ; flags = mkflags (x ≡ᵇ y) (x <ᵇ y) (x W.<ˢ y) })
 exec-cmp ra rb rewrite ra | rb = refl
 
 -- cmp [mem], imm (reads memory — needs the read value).
@@ -250,14 +250,14 @@ step-cmp-rm : ∀ {prog s r m v}
             → fetch prog (pc s) ≡ just (cmp (reg r) (mem m))
             → readMem (memory s) (effectiveAddr s m) ≡ just v
             → step-not-halted prog s
-              ≡ just (record s { flags = mkflags (readReg (regs s) r ≡ᵇ v) (readReg (regs s) r <ᵇ v) false ; pc = pc s + 1 })
+              ≡ just (record s { flags = mkflags (readReg (regs s) r ≡ᵇ v) (readReg (regs s) r <ᵇ v) (readReg (regs s) r W.<ˢ v) ; pc = pc s + 1 })
 step-cmp-rm {prog} {s} {r} {m} ft rd = trans (fetch-exec {prog} ft) (exec-cmp {prog} {s} {reg r} {mem m} refl rd)
 
 step-cmp-mi : ∀ {prog s m n v}
             → fetch prog (pc s) ≡ just (cmp (mem m) (imm n))
             → readMem (memory s) (effectiveAddr s m) ≡ just v
             → step-not-halted prog s
-              ≡ just (record s { flags = mkflags (v ≡ᵇ W.norm n) (v <ᵇ W.norm n) false ; pc = pc s + 1 })
+              ≡ just (record s { flags = mkflags (v ≡ᵇ W.norm n) (v <ᵇ W.norm n) (v W.<ˢ W.norm n) ; pc = pc s + 1 })
 step-cmp-mi {prog} {s} {m} {n} ft rd = trans (fetch-exec {prog} ft) (exec-cmp {prog} {s} {mem m} {imm n} rd refl)
 
 -- THE CALL (D098): read the target through the closure register, push the
@@ -434,7 +434,7 @@ step-cmp-rr : ∀ {prog s r r'}
             → fetch prog (pc s) ≡ just (cmp (reg r) (reg r'))
             → step-not-halted prog s
               ≡ just (record s { flags = mkflags (readReg (regs s) r ≡ᵇ readReg (regs s) r')
-                                                 (readReg (regs s) r <ᵇ readReg (regs s) r') false
+                                                 (readReg (regs s) r <ᵇ readReg (regs s) r') (readReg (regs s) r W.<ˢ readReg (regs s) r')
                                ; pc = pc s + 1 })
 step-cmp-rr ft rewrite ft = refl
 

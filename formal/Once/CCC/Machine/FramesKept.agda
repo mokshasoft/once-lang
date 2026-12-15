@@ -127,7 +127,7 @@ module Keep (Q : Frame × ℕ → Set) (sh : Shifts Q) where
   step-live (instr-ctrl (c-ret b))       prog fs L = ret-live b (fret fs) fs L
   step-live (instr-ctrl (c-jmp n))       prog fs L = jump-live (find-label prog n) fs L
   step-live (instr-ctrl (c-branch-tag-zero n)) prog fs L = test-live (tag-test (flat-read-tag (falloc fs) (floc fs))) n prog fs L
-  step-live (instr-ctrl (c-branch-reg r z n))  prog fs L = test-live (polar z (reg-test (floc fs) r)) n prog fs L
+  step-live (instr-ctrl (c-branch-reg r z n))  prog fs L = test-live (polar z (reg-test (falloc fs) (floc fs) r)) n prog fs L
   step-live instr-call-closure     prog fs L = sv-live prog (fclosure fs) fs L
   step-live instr-save-closure-reg prog fs L = save-keeps Live (regRd (floc fs) Input1) fs L L
   step-live (instr-sigop si)       prog fs L = straight-live (instr-sigop si) fs L

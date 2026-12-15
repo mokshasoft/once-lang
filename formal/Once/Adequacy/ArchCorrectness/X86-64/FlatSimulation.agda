@@ -1904,7 +1904,7 @@ private
             → X.fetch (compile-trace prog) (pc s) ≡ just (test (reg (reg-for r)) (reg (reg-for r)))
             → X.step-not-halted (compile-trace prog) (record s { pc = pc s + 1 ; flags = mkflags (xreadReg (xregs s) (reg-for r) ≡ᵇ 0) false false })
               ≡ just (record s { pc = blk-off prog j ; flags = mkflags (xreadReg (xregs s) (reg-for r) ≡ᵇ 0) false false })
-            → FlatMachine.polar {FS} z (FlatMachine.reg-test {FS} (floc fs) r) ≡ just true → find-label prog m ≡ just j
+            → FlatMachine.polar {FS} z (FlatMachine.reg-test {FS} (falloc fs) (floc fs) r) ≡ just true → find-label prog m ≡ just j
             → BlockStep hv prog fs s (instr-ctrl (c-branch-reg r z m))
   brr-taken {hv} prog fs s r z m j cc h ft st a-eq fl =
     _ , subst (λ k → X.exec k (compile-trace prog) s ≡ just (record s { pc = blk-off prog j ; flags = fl₀ })) (sym (blen r z m)) (brr-run (compile-trace prog) s (reg-for r) (blk-off prog j) halt-s ft st)
@@ -1921,7 +1921,7 @@ private
           → X.fetch (compile-trace prog) (pc s) ≡ just (test (reg (reg-for r)) (reg (reg-for r)))
           → X.step-not-halted (compile-trace prog) (record s { pc = pc s + 1 ; flags = mkflags (xreadReg (xregs s) (reg-for r) ≡ᵇ 0) false false })
             ≡ just (record s { pc = pc s + 1 + 1 ; flags = mkflags (xreadReg (xregs s) (reg-for r) ≡ᵇ 0) false false })
-          → FlatMachine.polar {FS} z (FlatMachine.reg-test {FS} (floc fs) r) ≡ just false
+          → FlatMachine.polar {FS} z (FlatMachine.reg-test {FS} (falloc fs) (floc fs) r) ≡ just false
           → BlockStep hv prog fs s (instr-ctrl (c-branch-reg r z m))
   brr-not {hv} prog fs s r z m cc h ft fx st a-eq =
     _ , subst (λ k → X.exec k (compile-trace prog) s ≡ just (record s { pc = pc s + 1 + 1 ; flags = fl₀ })) (sym (blen r z m)) (brr-run (compile-trace prog) s (reg-for r) (pc s + 1 + 1) halt-s fx st)
@@ -1965,7 +1965,7 @@ private
 
 block-step-c-branch-reg : ∀ {hv : HeapView} prog fs s r z m t → CompiledCorr hv prog fs s → halted (floc fs) ≡ false
   → fetch prog (fpc fs) ≡ just (instr-ctrl (c-branch-reg r z m))
-  → FlatMachine.polar {FS} z (FlatMachine.reg-test {FS} (floc fs) r) ≡ just t
+  → FlatMachine.polar {FS} z (FlatMachine.reg-test {FS} (falloc fs) (floc fs) r) ≡ just t
   → FlatMachine.polar {FS} z (just (xreadReg (xregs s) (Once.Adequacy.ArchCorrectness.FlatCore.RegRoles.RegRoles.areg x86-64-roles r) ≡ᵇ 0)) ≡ just t
   → (t ≡ true → Σ ℕ (λ j → find-label prog m ≡ just j))
   → BlockStep hv prog fs s (instr-ctrl (c-branch-reg r z m))

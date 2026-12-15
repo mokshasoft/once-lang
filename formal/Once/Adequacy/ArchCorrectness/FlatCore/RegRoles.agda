@@ -67,6 +67,23 @@ role-of Output = role-out
 role-of Input1 = role-in1
 role-of (Gp i) = role-gp i
 
+-- a general register's role is no other register's
+role-of-gp : ∀ d i → role-of d ≡ role-gp i → d ≡ Gp i
+role-of-gp Output i ()
+role-of-gp Input1 i ()
+role-of-gp (Gp j) i refl = refl
+
+-- …and no register's role is the stack's or the closure's
+sp≢role : ∀ d → ¬ (role-sp ≡ role-of d)
+sp≢role Output ()
+sp≢role Input1 ()
+sp≢role (Gp _) ()
+
+clos≢role : ∀ d → ¬ (role-clos ≡ role-of d)
+clos≢role Output ()
+clos≢role Input1 ()
+clos≢role (Gp _) ()
+
 -- Plan 0.166 step 5 B (D790): the roles a buffer SigOp's code may write besides `Output`, for a caller-saved
 -- block of `n` registers (the arch's `sig-clob`, the frame semantics' `fs-sclob`): `Gp i` below `n`. Their bits
 -- are cleared after the SigOp (D788), so its run (`SigOpFrame.ArithRun`, `ExternalMove.Saved`) keeps the rest only.

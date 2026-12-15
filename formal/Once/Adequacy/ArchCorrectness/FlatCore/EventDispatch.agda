@@ -837,11 +837,11 @@ module Dispatch (sup : Supply) where
       pol-eq : ∀ z′ x → FlatMachine.polar {FS} z′ (just x) ≡ just (pol z′ x)
       pol-eq true  x = refl
       pol-eq false x = refl
-      a-eq : FlatMachine.polar {FS} z (FlatMachine.reg-test {FS} (floc fs) r) ≡ just (pol z b)
+      a-eq : FlatMachine.polar {FS} z (FlatMachine.reg-test {FS} (falloc fs) (floc fs) r) ≡ just (pol z b)
       a-eq = trans (cong (FlatMachine.polar {FS} z) (trans (cong (λ q → ifRd q (FlatMachine.tag-test {FS} (just v))) (proj₁ wits)) (proj₁ (proj₂ A)))) (pol-eq z b)
       w-eq : FlatMachine.polar {FS} z (just (rreg s (RegRoles.areg roles r) ≡ᵇ 0)) ≡ just (pol z b)
       w-eq = trans (cong (λ x → FlatMachine.polar {FS} z (just (x ≡ᵇ 0))) w-enc) (trans (cong (λ q → FlatMachine.polar {FS} z (just q)) (proj₂ (proj₂ A))) (pol-eq z b))
-      on-answer : ∀ t → FlatMachine.polar {FS} z (FlatMachine.reg-test {FS} (floc fs) r) ≡ just t
+      on-answer : ∀ t → FlatMachine.polar {FS} z (FlatMachine.reg-test {FS} (falloc fs) (floc fs) r) ≡ just t
                 → FlatMachine.polar {FS} z (just (rreg s (RegRoles.areg roles r) ≡ᵇ 0)) ≡ just t
                 → ∀ (mj : Maybe ℕ) → flat-find-label prog m ≡ mj
                 → Σ ℕ (λ M → AgreeAt (RT.run-events ev env (LocState.ev-log (floc fs)) M (compile-trace prog) s)

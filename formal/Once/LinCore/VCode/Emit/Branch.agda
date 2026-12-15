@@ -126,7 +126,7 @@ module JointBrt (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ �
       runs   : LocState.halted (floc fs′) ≡ false
       others : ∀ c → rdC fs′ c ≡ rdC fs c
       alloc  : falloc fs′ ≡ falloc fs
-      test   : reg-test (floc fs′) r ≡ tag-test (just x)
+      test   : reg-test (falloc fs′) (floc fs′) (cd-tag r) ≡ tag-test (just x)
 
   testC-all : ∀ {Q : AbstractInstr → Set} → (∀ src r → Q (instr-load src r)) → ∀ t → All Q (testC t)
   testC-all {Q} L t = go (inReg t)

@@ -1016,7 +1016,7 @@ cl-step (instr-free-heap n)      prog fs wf b = cl-slot (instr-free-heap n) fs w
 cl-step (instr-room n)           prog fs wf b = sv-mono (fclosure fs) (proj₂ (wf-abstract (instr-room n) (floc fs) (falloc fs) wf)) b
 -- D629/D628/D633: a register's test, a register SigOp, the chain free
 cl-step (instr-ctrl (c-branch-reg r z m)) prog fs wf b =
-  cl-test (polar z (reg-test (floc fs) r)) m prog fs b
+  cl-test (polar z (reg-test (falloc fs) (floc fs) r)) m prog fs b
 cl-step (instr-reg-op (r-sigop si as d)) prog fs wf b = cl-slot (instr-reg-op (r-sigop si as d)) fs wf b
 cl-step (instr-free-chain n)     prog fs wf b = cl-slot (instr-free-chain n) fs wf b
 
@@ -1050,6 +1050,6 @@ flat-wf-step (instr-reg-op out-z)     prog fs wf = straight-keeps FlatWF (instr-
 flat-wf-step (instr-free-heap n)      prog fs wf = wf-slot (instr-free-heap n) fs wf
 flat-wf-step (instr-room n)           prog fs wf = proj₁ (wf-abstract (instr-room n) (floc fs) (falloc fs) wf)
 flat-wf-step (instr-ctrl (c-branch-reg r z m)) prog fs wf =
-  wf-test (polar z (reg-test (floc fs) r)) m prog fs wf
+  wf-test (polar z (reg-test (falloc fs) (floc fs) r)) m prog fs wf
 flat-wf-step (instr-reg-op (r-sigop si as d)) prog fs wf = wf-slot (instr-reg-op (r-sigop si as d)) fs wf
 flat-wf-step (instr-free-chain n)     prog fs wf = wf-slot (instr-free-chain n) fs wf

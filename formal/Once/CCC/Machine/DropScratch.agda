@@ -15,7 +15,8 @@ module Once.CCC.Machine.DropScratch where
 open import Data.Bool using (Bool; true; false)
 open import Data.Nat using (ℕ)
 open import Data.Empty using (⊥-elim)
-open import Data.Product using (_×_; _,_)
+open import Data.Product using (_×_; _,_; Σ)
+open import Data.Sum using (_⊎_; inj₁; inj₂)
 open import Relation.Nullary using (¬_; Dec; yes; no)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong)
 open import Once.CCC.FrameSemantics using (FrameSemantics)
@@ -156,3 +157,19 @@ drop-ok-cong Output a b e (Gp i) = e (Gp i)
 drop-ok-cong (Gp j) a b e Input1 = refl
 drop-ok-cong (Gp j) a b e Output = refl
 drop-ok-cong (Gp j) a b e (Gp i) = e (Gp i)
+
+-- ★ a register valid after: the destination, or a general register other than it (the scratch ones dropped)
+private
+  t≢f : ¬ (true ≡ false)
+  t≢f ()
+
+  valid-by : ∀ {FS : FrameSemantics} {d} {v : StoredValue FS} {rg rg′} → After d v rg rg′ → ∀ r → reg-ok rg′ r ≡ true → Dec (r ≡ d)
+           → (r ≡ d) ⊎ Σ ℕ λ i → (r ≡ Gp i) × ¬ (Gp i ≡ d)
+  valid-by A r      ok (yes e) = inj₁ e
+  valid-by A Input1 ok (no ne) = ⊥-elim (t≢f (trans (sym ok) (After.a-in1 A ne)))
+  valid-by A Output ok (no ne) = ⊥-elim (t≢f (trans (sym ok) (After.a-out A ne)))
+  valid-by A (Gp i) ok (no ne) = inj₂ (i , refl , ne)
+
+after-valid : ∀ {FS : FrameSemantics} {d} {v : StoredValue FS} {rg rg′} → After d v rg rg′ → ∀ r → reg-ok rg′ r ≡ true
+            → (r ≡ d) ⊎ Σ ℕ λ i → (r ≡ Gp i) × ¬ (Gp i ≡ d)
+after-valid {d = d} A r ok = valid-by A r ok (r ≟R d)
