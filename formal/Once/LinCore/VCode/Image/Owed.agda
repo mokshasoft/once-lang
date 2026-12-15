@@ -62,7 +62,7 @@ open import Once.LinCore.Image.Machine (fs-numerics FS) bw using (Key; compᴵ; 
 open import Once.LinCore.Image.Universe (fs-numerics FS) bw using (Univ; module Univ; univ; allK; module In; module ProgramW)
 open import Once.LinCore.Lower (fs-numerics FS) bw using (nameOf; idx; tl; cmpOf; opSig)
 open import Once.LinCore.VCode.Compile.Lower (fs-numerics FS) bw using (module ProgramV; module Lowering)
-open import Once.LinCore.VCode.Syntax (fs-numerics FS) using (VFun; module VFun; VBlock; module VBlock; VIns; vmov; vld; vst; vaddr; valloc; vfree; vfreec; vlit; vtag; vcode; vop; vnz; vcall; vcallc; _⨾_; jmp; brt; ret; leave)
+open import Once.LinCore.VCode.Syntax (fs-numerics FS) using (VFun; module VFun; VBlock; module VBlock; VIns; vmov; vld; vst; vaddr; valloc; vfree; vfreec; vlit; vtag; vcode; vop; vnz; vz; vcall; vcallc; _⨾_; jmp; brt; ret; leave)
 open import Once.LinCore.VCode.Check.Soundness (fs-numerics FS) using (lookupF)
 open import Once.LinCore.VCode.Image.EveryInstruction (fs-numerics FS) {FS} using (AllC; AllF; module Forms)
 open import Once.LinCore.VCode.Image.EmittedFields (fs-numerics FS) {FS} using (LdC; SzI; TgI; CodeP; module E)
@@ -234,6 +234,7 @@ module P {Γ} (ds : Defs Γ) (f : LTm Γ One One) (ldConst : ∀ {b} → Lit b �
   sz-of (vcode d ℓ)        r = tt
   sz-of (vop s as rs)      r = tt
   sz-of (vnz d s)          r = tt
+  sz-of (vz d s)           r = tt
   sz-of (vcall g as rs)    r = tt
   sz-of (vcallc c w as rs) r = tt
 
@@ -251,6 +252,7 @@ module P {Γ} (ds : Defs Γ) (f : LTm Γ One One) (ldConst : ∀ {b} → Lit b �
   tg-of (vcode d ℓ)        r = tt
   tg-of (vop s as rs)      r = tt
   tg-of (vnz d s)          r = tt
+  tg-of (vz d s)           r = tt
   tg-of (vcall g as rs)    r = tt
   tg-of (vcallc c w as rs) r = tt
 
@@ -267,6 +269,7 @@ module P {Γ} (ds : Defs Γ) (f : LTm Γ One One) (ldConst : ∀ {b} → Lit b �
   code-of (vtag d t)         r = tt
   code-of (vop s as rs)      r = tt
   code-of (vnz d s)          r = tt
+  code-of (vz d s)           r = tt
   code-of (vcall g as rs)    r = tt
   code-of (vcallc c w as rs) r = tt
 
@@ -297,10 +300,10 @@ module P {Γ} (ds : Defs Γ) (f : LTm Γ One One) (ldConst : ∀ {b} → Lit b �
 
   QSig : QR SigIn RI
   QSig = record
-    { q-lreg = λ _ _ si () ; q-lslot = λ _ _ si () ; q-lat = λ _ _ _ si () ; q-lads = λ _ _ si ()
+    { q-lreg = λ _ _ si () ; q-lconst = λ _ _ si () ; q-lslot = λ _ _ si () ; q-lat = λ _ _ _ si () ; q-lads = λ _ _ si ()
     ; q-lada = λ _ _ _ si () ; q-ltag = λ _ _ _ _ si () ; q-lcode = λ _ _ _ _ si ()
     ; q-sslot = λ _ _ si () ; q-sat = λ _ _ _ si ()
-    ; q-alloc = λ _ _ _ si () ; q-free = λ _ _ _ si () ; q-chain = λ _ _ _ _ si ()
+    ; q-alloc = λ _ _ _ _ si () ; q-free = λ _ _ _ si () ; q-chain = λ _ _ _ _ si ()
     ; q-op = λ _ si () ; q-sig = λ s _ _ r → sig-at s r ; q-lit = λ d v _ → litQ {SigIn} (λ p x si ()) v
     ; q-call = λ _ _ _ _ si () ; q-cc = λ _ _ _ _ _ si () ; q-sv = λ si ()
     ; q-jmp = λ _ si () ; q-br = λ _ _ _ si () ; q-lab = λ _ si () ; q-ret = λ _ si ()

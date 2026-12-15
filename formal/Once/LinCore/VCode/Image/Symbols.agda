@@ -10,8 +10,8 @@
 --
 --   * labels (`labs-shape`, `labs-dst`): main and every block's function
 --     are named `e-fn (nameOf j)` (`VCode.Lowering.FindFunction.FB.name-block`), so their labels
---     are `jl j _`; a trampoline (`tfun`) has no blocks and no branch, so no
---     label (`tr-nl`); each counted once, names unique (`namesU`, as
+--     are `jl j _`; a trampoline is named `e-thunk (tl j)`, its labels its own
+--     (`LabelsI.ImgLab`); each counted once, names unique (`namesU`, as
 --     `VCode.Apex.EmissionFacts.Names`, restated here: its module's cone is the apex's);
 --   * entries (`ents-shape`, `ents-dst`): the functions' names, a block's or
 --     a trampoline's (`names-in`), apart (`namesU`);
@@ -78,7 +78,7 @@ import Once.LinCore.VCode.Emit.ImageFacts
 open FlatMachine {FS} using (find-entry)
 
 -- (named, not applied: a module application copies every module nested in it)
-open Once.LinCore.VCode.Image.SymbolsAny (fs-numerics FS) (fs-ffi FS) bw {FS} using (NB)
+open Once.LinCore.VCode.Image.SymbolsAny (fs-numerics FS) (fs-ffi FS) bw {FS} using (FunOK)
 
 private
   e-fn-inj : ∀ {a b} → e-fn a ≡ e-fn b → a ≡ b
@@ -124,10 +124,6 @@ private
   past : ∀ {j i} → suc j ≤ i → ¬ j ≡ i
   past le q = <-irrefl q le
 
-  allIf : ∀ (b : Bool) {P : VFun ℕ → Set} (xs : List (VFun ℕ)) → All P xs → All P (if b then xs else [])
-  allIf true  xs a = a
-  allIf false xs a = []
-
 ------------------------------------------------------------------------
 -- ★★ AT THE PROGRAM, over the evidence `es`
 ------------------------------------------------------------------------
@@ -136,14 +132,14 @@ module P {Γ} (ds : Defs Γ) (f : LTm Γ One One) (ldConst : ∀ {b} → Lit b �
          (es : All (In.BIn (univ ds f)) (allK (univ ds f))) where
   open ProgramW ds f (univ ds f) refl using (U; ncty)
   open ProgramV ds f (univ ds f) refl using (funsOf)
-  open Lowering U ncty using (blockFun; tramp; tfun; seqI; recloseIs; nth)
+  open Lowering U ncty using (blockFun; tramp)
   open In U using (BIn)
   module IO = Once.LinCore.VCode.Image.Owed.P o FS slot-size word-eq bw ds f ldConst ld k ro es
   module IP = IO.IP
   module SG = IO.SG
   open IP using (free)
   open Once.LinCore.VCode.Image.SymbolsAny.F (fs-numerics FS) (fs-ffi FS) bw {FS} ldConst ld k ro free
-    using (FunOK; funNoLab; labsShape; entsShape; labsDst; entsDst; jumpsIn)
+    using (labsShape; entsShape; labsDst; entsDst; jumpsIn)
   module EE = E ldConst ld k ro free
   open Once.LinCore.VCode.Image.EveryInstruction.Forms (fs-numerics FS) {FS} ldConst k ro free using (QR; tailOf; progQ; progC-tail)
   open Once.LinCore.VCode.Compile.Emit.Emit.Prog (fs-numerics FS) ldConst k ro free using (funC; frOf)
@@ -214,85 +210,9 @@ module P {Γ} (ds : Defs Γ) (f : LTm Γ One One) (ldConst : ∀ {b} → Lit b �
       main-miss : ∀ {g} → Idx 0 (length (allK U)) g → VFun.name mainV ≢ VFun.name g
       main-miss {g} (i , le , lt , nm) = apart mainV g (inj₁ refl) nm (λ e → <-irrefl (sym e) lt)
 
-  ----------------------------------------------------------------------
-  -- ★ a trampoline: no blocks, no branch, so no label
-  ----------------------------------------------------------------------
-
-  NLF : VFun ℕ → Set
-  NLF g = VFun.blocks g ≡ [] × NB (VFun.entry g)
-
-  nb-seq : ∀ is {c} → NB c → NB (seqI is c)
-  nb-seq []       nb = nb
-  nb-seq (i ∷ is) nb = nb-seq is nb
-
-  tfun-ok : ∀ j n (body : ℕ → List ℕ → List ℕ → VCode ℕ) m → (∀ c as ns → NB (body c as ns)) → NLF (tfun j n body m)
-  tfun-ok j n body m h = refl , h _ _ _
-
-  tr-nl : ∀ {σ} j (κ : Key σ) → All NLF (tramp j κ)
-  tr-nl j (kbody1 {X = X} {A = A} {B = B} ds′ b γ) =
-    tfun-ok j (wsz A)
-      (λ c as ns → seqI (ldN c hdr (Data.List.take (wsz X) ns) ++ vfree c (hdr + wsz X) ∷ [])
-                        (vcall (nameOf j) (Data.List.take (wsz X) ns ++ as) (Data.List.drop (wsz X) ns) ⨾ ret (Data.List.drop (wsz X) ns)))
-      (wsz X + wsz B)
-      (λ c as ns → nb-seq (ldN c hdr (Data.List.take (wsz X) ns) ++ vfree c (hdr + wsz X) ∷ []) tt)
-    ∷ []
-  tr-nl j (kbodyω {X = X} {A = A} {B = B} ds′ b γ) =
-    tfun-ok j (wsz A)
-      (λ c as ns → seqI (ldN c hdr (Data.List.take (wsz X) ns))
-                        (vcall (nameOf j) (Data.List.take (wsz X) ns ++ as) (Data.List.drop (wsz X) ns) ⨾ ret (Data.List.drop (wsz X) ns)))
-      (wsz X + wsz B)
-      (λ c as ns → nb-seq (ldN c hdr (Data.List.take (wsz X) ns)) tt)
-    ∷ []
-  tr-nl j (kobs ds′ F S) =
-    tfun-ok j 0
-      (λ c as ns → seqI (ldN c hdr (Data.List.take (wsz (cty (F , S))) ns) ++ vfree c (hdr + wsz (cty (F , S))) ∷ [])
-                        (vcall (nameOf j) (Data.List.take (wsz (cty (F , S))) ns) (Data.List.drop (wsz (cty (F , S))) ns)
-                         ⨾ ret (Data.List.drop (wsz (cty (F , S))) ns)))
-      (wsz (cty (F , S)) + wsz (LF∙ F (Nu F)))
-      (λ c as ns → nb-seq (ldN c hdr (Data.List.take (wsz (cty (F , S))) ns) ++ vfree c (hdr + wsz (cty (F , S))) ∷ []) tt)
-    ∷ []
-  tr-nl j (kcopy T₀) =
-    allIf (Lowering.liveT U ncty j)
-      (Lowering.trampCm U ncty j T₀ (flatK? (kcopy T₀)) ∷ [])
-      (tfun-ok j 0 (λ c as ns → Lowering.copyBody U ncty {T₀} j (wsz T₀) c ns (flatK? (kcopy T₀)))
-         (Lowering.copyN U ncty {T₀} (wsz T₀) (flatK? (kcopy T₀)))
-         (λ c as ns → nb-copy T₀ c ns (flatK? (kcopy T₀)))
-       ∷ [])
-    where
-      -- (G1) the copy trampoline's body, its contents flat or not
-      nb-copy : ∀ T₀ c ns m → NB (Lowering.copyBody U ncty {T₀} j (wsz T₀) c ns m)
-      nb-copy T₀ c ns nothing =
-        nb-seq (ldN c hdr (Data.List.take (wsz T₀) ns))
-          (nb-seq (recloseIs c (wsz T₀) (Data.List.take (wsz T₀) (Data.List.drop (wsz T₀) ns)) (Data.List.drop (wsz T₀ + wsz T₀) ns))
-                  {ret (nth (Data.List.drop (wsz T₀ + wsz T₀) ns) 0 ∷ [])} tt)
-      nb-copy T₀ c ns (just _) =
-        nb-seq (ldN c hdr (Data.List.take (wsz T₀) ns))
-          (nb-seq (recloseIs c (wsz T₀) (Data.List.take (wsz T₀) ns) (Data.List.drop (wsz T₀) ns))
-                  {ret (nth (Data.List.drop (wsz T₀) ns) 0 ∷ [])} tt)
-  tr-nl j (kfree T₀) =
-    allIf (Lowering.liveT U ncty j)
-      (Lowering.trampFm U ncty j T₀ (flatK? (kfree T₀)) ∷ [])
-      (tfun-ok j 0 (λ c as xs → seqI (ldN c hdr xs ++ vfree c (hdr + wsz T₀) ∷ []) (Lowering.freeTail U ncty {T₀} j xs (flatK? (kfree T₀)))) (wsz T₀)
-         (λ c as xs → nb-seq (ldN c hdr xs ++ vfree c (hdr + wsz T₀) ∷ []) (nb-free xs (flatK? (kfree T₀))))
-       ∷ [])
-    where
-      nb-free : ∀ xs m → NB (Lowering.freeTail U ncty {T₀} j xs m)
-      nb-free xs nothing  = tt
-      nb-free xs (just _) = tt
-  tr-nl j (kfold _ _ _)    = []
-  tr-nl j (kbfold _ _ _ _) = []
-  tr-nl j (ktr1 _ _ _)     = []
-  tr-nl j (ktrω _ _ _)     = []
-  tr-nl j (ktro _ _ _)     = []
-  tr-nl j (ktrc _ _)       = []
-  tr-nl j (ktrf _ _)       = []
-
-  -- ★ every function: a block's, or label-free
-  funs-ok : ∀ ks (es′ : All BIn ks) j → All FunOK (funsOf ks es′ j)
-  funs-ok []             []        j = []
-  funs-ok ((σ , κ) ∷ ks) (e ∷ es′) j =
-    inj₁ (j , IO.FB.name-block j κ e)
-    ∷ ++⁺ (Data.List.Relation.Unary.All.map (λ {g} n → inj₂ (funNoLab g (proj₁ n) (proj₂ n))) (tr-nl j κ)) (funs-ok ks es′ (suc j))
+  -- ★ every function named a block's or its trampoline's
+  funs-ok : All FunOK VP
+  funs-ok = Data.List.Relation.Unary.All.map (λ { (i , _ , _ , nm) → i , nm }) (names-in (allK U) es 0)
 
   ----------------------------------------------------------------------
   -- ★★ the invariants, at a universe `Uo` covering the program's ops
@@ -320,10 +240,10 @@ module P {Γ} (ds : Defs Γ) (f : LTm Γ One One) (ldConst : ∀ {b} → Lit b �
 
     QRef : QR I.RefI IO.RR.RI
     QRef = record
-      { q-lreg = λ _ _ → tt ; q-lslot = λ _ _ → tt ; q-lat = λ _ _ _ → tt ; q-lads = λ _ _ → tt
+      { q-lreg = λ _ _ → tt ; q-lconst = λ _ _ → tt ; q-lslot = λ _ _ → tt ; q-lat = λ _ _ _ → tt ; q-lads = λ _ _ → tt
       ; q-lada = λ _ _ _ → tt ; q-ltag = λ _ _ _ _ → tt ; q-lcode = codeRef
       ; q-sslot = λ _ _ → tt ; q-sat = λ _ _ _ → tt
-      ; q-alloc = λ _ _ _ → tt ; q-free = λ _ _ _ → tt ; q-chain = λ _ _ _ _ → tt
+      ; q-alloc = λ _ _ _ _ → tt ; q-free = λ _ _ _ → tt ; q-chain = λ _ _ _ _ → tt
       ; q-op = λ _ → tt ; q-sig = λ s _ _ ok → sigRef s ok ; q-lit = λ d v _ → EE.litQ {I.RefI} (λ p x → tt) v
       ; q-call = callRef ; q-cc = λ _ _ _ _ _ → tt ; q-sv = tt
       ; q-jmp = λ _ → tt ; q-br = λ _ _ _ → tt ; q-lab = λ _ → tt ; q-ret = λ _ → tt
@@ -332,10 +252,9 @@ module P {Γ} (ds : Defs Γ) (f : LTm Γ One One) (ldConst : ∀ {b} → Lit b �
     -- ★★ the symbol invariants, from O1–O3
     sym-inv : SG.LowShE → SG.LowRetE → SG.ShapeE mainV → I.SymInv
     sym-inv LS LR SM = record
-      { labs-shape = labsShape mainV VP (length (allK U)) refl (funs-ok (allK U) es 0)
-      ; ents-shape = entsShape {λ e → Σ ℕ λ j → e ≡ e-fn (nameOf j) ⊎ e ≡ e-thunk (tl j)} mainV VP
-                       (Data.List.Relation.Unary.All.map (λ { (i , _ , _ , nm) → i , nm }) (names-in (allK U) es 0))
-      ; labs-dst   = labsDst mainV VP nu (labsShape mainV VP (length (allK U)) refl (funs-ok (allK U) es 0))
+      { labs-shape = labsShape mainV VP (length (allK U)) refl funs-ok
+      ; ents-shape = entsShape {λ e → Σ ℕ λ j → e ≡ e-fn (nameOf j) ⊎ e ≡ e-thunk (tl j)} mainV VP funs-ok
+      ; labs-dst   = labsDst mainV VP nu (labsShape mainV VP (length (allK U)) refl funs-ok)
       ; ents-dst   = entsDst mainV VP (proj₂ nu)
       ; jumps-in   = jumpsIn mainV VP (proj₁ (proj₂ (proj₂ SM)))
                        (Data.List.Relation.Unary.All.map (λ sh → proj₁ (proj₂ (proj₂ sh))) (SG.all-shape-of LS LR))
