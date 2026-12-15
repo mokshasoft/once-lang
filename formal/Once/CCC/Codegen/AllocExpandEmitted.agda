@@ -110,7 +110,11 @@ data Gen : AbstractInstr → Set where
   g-lat0  : Gen (load-at 0)
   g-sat0  : Gen (store-at 0)
   g-tag0  : Gen (instr-load-tag-lit 0)
-  g-alloc : ∀ n → 1 ≤ n → Gen (instr-alloc-heap ar n)
+  g-alloc : ∀ d n → 1 ≤ n → Gen (instr-alloc-heap d n)
+  -- (plan 0.159) the alloc's head into Input1, its block into d, the ghost drop
+  g-lrec1 : ∀ w → RecW w → Gen (instr-load (s-word (p-rec w)) Input1)
+  g-mov   : ∀ d → Gen (instr-load (s-reg Input1) d)
+  g-dead  : ∀ d → Gen (instr-reg-op (r-dead d))
   g-ctrl  : ∀ c → GenCtrl c → Gen (instr-ctrl c)
 
 module Code (C : Classes) (small : 3 + count C ≤ rec-size) (in-range : ∀ k → cls C k < count C) (fits : ∀ k → k ≤ bsz C k) where
@@ -124,11 +128,10 @@ module Code (C : Classes) (small : 3 + count C ≤ rec-size) (in-range : ∀ k �
   w2 : RecW w-s2
   w2 = s≤s (s≤s (s≤s z≤n))
 
-  alloc-gen : ∀ site k → 1 ≤ k → All Gen (alloc-code C site k)
-  alloc-gen site k one =
-    g-out ∷ g-srec _ w1 ∷ g-lrec _ hl ∷ g-in ∷ g-ctrl _ (gc-br site) ∷ g-lat0 ∷ g-srec _ hl
-    ∷ g-out ∷ g-srec _ w2 ∷ g-lrec _ w1 ∷ g-in ∷ g-lrec _ w2 ∷ g-ctrl _ (gc-jmp site) ∷ g-ctrl _ (gc-lbl _)
-    ∷ g-lrec _ w1 ∷ g-in ∷ g-alloc _ (≤-trans one (fits k)) ∷ g-ctrl _ (gc-lbl _) ∷ []
+  alloc-gen : ∀ site d k → 1 ≤ k → All Gen (alloc-code C site d k)
+  alloc-gen site d k one =
+    g-lrec1 _ hl ∷ g-ctrl _ (gc-br site) ∷ g-lat0 ∷ g-srec _ hl ∷ g-mov d ∷ g-dead d
+    ∷ g-ctrl _ (gc-jmp site) ∷ g-ctrl _ (gc-lbl _) ∷ g-alloc d _ (≤-trans one (fits k)) ∷ g-ctrl _ (gc-lbl _) ∷ []
     where hl = head< (cls C k) (in-range k)
 
   free-gen : ∀ k → All Gen (free-code C k)
@@ -149,7 +152,7 @@ module Code (C : Classes) (small : 3 + count C ≤ rec-size) (in-range : ∀ k �
       sub le′ = subst (_≤ count C) (sym (Data.Nat.Properties.+-comm c 1)) le′
 
   setup-gen : All Gen (setup C)
-  setup-gen = g-srec _ w1 ∷ g-out ∷ g-srec _ w2 ∷ g-alloc 1 (s≤s z≤n)
+  setup-gen = g-srec _ w1 ∷ g-out ∷ g-srec _ w2 ∷ g-alloc Output 1 (s≤s z≤n)
             ∷ ++⁺ (heads-gen (count C) Data.Nat.Properties.≤-refl)
                   (g-in ∷ g-tag0 ∷ g-sat0 ∷ g-lrec _ w2 ∷ g-in ∷ g-lrec _ w1 ∷ [])
 
@@ -158,12 +161,12 @@ module Code (C : Classes) (small : 3 + count C ≤ rec-size) (in-range : ∀ k �
   Kept : ℕ → AbstractInstr → Set
   Kept s i = (expand-at C s i ≡ i ∷ []) ⊎ (Σ ℕ λ b → Σ ℕ λ r → i ≡ instr-ctrl (c-start b r))
 
-  gen-of : ∀ s i r {j} → (∀ n → i ≡ instr-alloc-heap n → 1 ≤ n) → fetch (expand-at C s i) r ≡ just j
+  gen-of : ∀ s i r {j} → (∀ d n → i ≡ instr-alloc-heap d n → 1 ≤ n) → fetch (expand-at C s i) r ≡ just j
          → ((r ≡ 0) × (j ≡ i) × Kept s i) ⊎ Gen j
   gen-of s i r {j} am e = by (exp-view C s i) e
     where
       by : ExpView C s i → fetch (expand-at C s i) r ≡ just j → ((r ≡ 0) × (j ≡ i) × Kept s i) ⊎ Gen j
-      by (ev-alloc k) f = inj₂ (all-fetch (alloc-code C s k) r (alloc-gen s k (am k refl)) f)
+      by (ev-alloc d k) f = inj₂ (all-fetch (alloc-code C s d k) r (alloc-gen s d k (am d k refl)) f)
       by (ev-free k)  f = inj₂ (all-fetch (free-code C k) r (free-gen k) f)
       by (ev-chain k) f = inj₂ (all-fetch (chain-code C k) r (chain-gen k) f)
       by (ev-start b rsv) f = st r f
@@ -194,7 +197,10 @@ module Code (C : Classes) (small : 3 + count C ≤ rec-size) (in-range : ∀ k �
   gen-image g-lat0 = _
   gen-image g-sat0 = _
   gen-image g-tag0 = _
-  gen-image (g-alloc n _) = _
+  gen-image (g-alloc d n _) = _
+  gen-image (g-lrec1 w lt) = lt
+  gen-image (g-mov d) = _
+  gen-image (g-dead d) = _
   gen-image (g-ctrl _ (gc-br s)) = _
   gen-image (g-ctrl _ (gc-jmp s)) = _
   gen-image (g-ctrl _ (gc-lbl l)) = _
@@ -207,7 +213,10 @@ module Code (C : Classes) (small : 3 + count C ≤ rec-size) (in-range : ∀ k �
   gen-alloc g-lat0 = _
   gen-alloc g-sat0 = _
   gen-alloc g-tag0 = _
-  gen-alloc (g-alloc n one) = one
+  gen-alloc (g-alloc d n one) = one
+  gen-alloc (g-lrec1 w lt) = _
+  gen-alloc (g-mov d) = _
+  gen-alloc (g-dead d) = _
   gen-alloc (g-ctrl _ (gc-br s)) = _
   gen-alloc (g-ctrl _ (gc-jmp s)) = _
   gen-alloc (g-ctrl _ (gc-lbl l)) = _
@@ -222,7 +231,10 @@ module Code (C : Classes) (small : 3 + count C ≤ rec-size) (in-range : ∀ k �
   gen-tag g-lat0 = _
   gen-tag g-sat0 = _
   gen-tag g-tag0 = _
-  gen-tag (g-alloc n _) = _
+  gen-tag (g-alloc d n _) = _
+  gen-tag (g-lrec1 w lt) = _
+  gen-tag (g-mov d) = _
+  gen-tag (g-dead d) = _
   gen-tag (g-ctrl _ (gc-br s)) = _
   gen-tag (g-ctrl _ (gc-jmp s)) = _
   gen-tag (g-ctrl _ (gc-lbl l)) = _
@@ -233,7 +245,7 @@ module Code (C : Classes) (small : 3 + count C ≤ rec-size) (in-range : ∀ k �
   exp-all {K} {Q} gq kq s (x ∷ P) (ix ∷ is) (ax ∷ as) = ++⁺ (one (exp-view C s x) ix ax) (exp-all gq kq (suc s) P is as)
     where
       one : ExpView C s x → K x → AllocMinI x → All Q (expand-at C s x)
-      one (ev-alloc k) _ a = All′.map gq (alloc-gen s k a)
+      one (ev-alloc d k) _ a = All′.map gq (alloc-gen s d k a)
       one (ev-free k)  _ _ = All′.map gq (free-gen k)
       one (ev-chain k) _ _ = All′.map gq (chain-gen k)
       one (ev-start b _) i a = kq _ i a ∷ All′.map gq setup-gen
@@ -273,7 +285,7 @@ module Code (C : Classes) (small : 3 + count C ≤ rec-size) (in-range : ∀ k �
       classify k {j} e = go (fetch-inv C 0 P k e)
         where
           go : From C 0 P k j → Cls k j ⊎ Gen j
-          go (from n i r fP fk fe) = pick (gen-of (n + 0) i r (λ m eq → subst AllocMinI eq (all-fetch P n em-alloc fP)) fe)
+          go (from n i r fP fk fe) = pick (gen-of (n + 0) i r (λ d′ m eq → subst AllocMinI eq (all-fetch P n em-alloc fP)) fe)
             where
               pick : ((r ≡ 0) × (j ≡ i) × Kept (n + 0) i) ⊎ Gen j → Cls k j ⊎ Gen j
               pick (inj₁ (refl , refl , kp)) = inj₁ (n , fP , trans fk (Data.Nat.Properties.+-identityʳ _) , kp)
@@ -357,7 +369,7 @@ module Code (C : Classes) (small : 3 + count C ≤ rec-size) (in-range : ∀ k �
   exp-sig s (x ∷ P) (ax ∷ as) si m = by (∈-++⁻ (expand-at C s x) m)
     where
       at : ExpView C s x → AllocMinI x → instr-sigop si ∈ expand-at C s x → instr-sigop si ∈ (x ∷ P)
-      at (ev-alloc k) one m′ = Data.Empty.⊥-elim (no-gen-sig (All′.lookup (alloc-gen s k one) m′))
+      at (ev-alloc d k) one m′ = Data.Empty.⊥-elim (no-gen-sig (All′.lookup (alloc-gen s d k one) m′))
       at (ev-free k)  _ m′ = Data.Empty.⊥-elim (no-gen-sig (All′.lookup (free-gen k) m′))
       at (ev-chain k) _ m′ = Data.Empty.⊥-elim (no-gen-sig (All′.lookup (chain-gen k) m′))
       at (ev-start b _) _ (here ())

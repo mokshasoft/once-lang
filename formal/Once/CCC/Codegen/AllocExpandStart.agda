@@ -56,7 +56,7 @@ module SetupRun (C : Classes) (prog : AbstractTrace) (x : FlatState)
   y₁ = record x  { floc = rec-put (floc x) w-s1 bO O ; fpc = suc (fpc x) }
   y₂ = record y₁ { floc = record (floc y₁) { regs = mv-reg (LocState.regs (floc y₁)) Input1 Output } ; fpc = suc (fpc y₁) }
   y₃ = record y₂ { floc = rec-put (floc y₂) w-s2 bI I ; fpc = suc (fpc y₂) }
-  y₄ = record y₃ { floc = record (floc y₃) { regs = writeReg (LocState.regs (floc y₃)) Output (blk (AllocState.next-heap-ref (falloc y₃))) }
+  y₄ = record y₃ { floc = record (floc y₃) { regs = writeReg (dropScratch Output (LocState.regs (floc y₃))) Output (blk (AllocState.next-heap-ref (falloc y₃))) }
                  ; falloc = record (falloc y₃) { next-heap-ref = suc (AllocState.next-heap-ref (falloc y₃))
                                                ; block-size = size-with 1 (AllocState.next-heap-ref (falloc y₃)) (AllocState.block-size (falloc y₃)) }
                  ; fpc = suc (fpc y₃) }
@@ -65,7 +65,7 @@ module SetupRun (C : Classes) (prog : AbstractTrace) (x : FlatState)
   run₄ = FlatSteps-++ (run-store-rec prog x w-s1 0 nx hx (fe 0 (store-rec w-s1) refl))
         (FlatSteps-++ (run-mov-out prog y₁ hx (fe 1 mov-to-output refl))
         (FlatSteps-++ (run-store-rec prog y₂ w-s2 0 nx hx (fe 2 (store-rec w-s2) refl))
-                      (run-alloc prog y₃ 1 hx (fe 3 (instr-alloc-heap 1) refl))))
+                      (run-alloc prog y₃ Output 1 refl hx (fe 3 (instr-alloc-heap Output 1) refl))))
 
   -- the heads, from the sentinel's pointer in Output
   nx₄ : AllocState.next-heap-ref (falloc y₄) ≡ suc 1
@@ -103,8 +103,8 @@ module SetupRun (C : Classes) (prog : AbstractTrace) (x : FlatState)
   hz = trans (proj₁ (h-flags H)) hx
   nz : AllocState.next-heap-ref (falloc z) ≡ suc 1
   nz = trans (cong AllocState.next-heap-ref (h-alloc H)) nx₄
-  out-z : readReg (LocState.regs (floc z)) Output ≡ blk 1
-  out-z = trans (cong (λ rs → readReg rs Output) (h-regs H)) (cong blk nx)
+  out-blk : readReg (LocState.regs (floc z)) Output ≡ blk 1
+  out-blk = trans (cong (λ rs → readReg rs Output) (h-regs H)) (cong blk nx)
 
   z₁ = record z  { floc = record (floc z) { regs = mv-reg (LocState.regs (floc z)) Output Input1 } ; fpc = suc (fpc z) }
   z₂ = record z₁ { floc = record (floc z₁) { regs = writeReg (LocState.regs (floc z₁)) Output (SV-Tag 0) } ; fpc = suc (fpc z₁) }
@@ -156,7 +156,7 @@ module SetupRun (C : Classes) (prog : AbstractTrace) (x : FlatState)
   run-rest : FlatSteps prog 6 z z₆
   run-rest = FlatSteps-++ (run-mov-in prog z hz (fe-rest 0 mov-to-input refl))
             (FlatSteps-++ (run-tag prog z₁ 0 hz (fe-rest 1 (instr-load-tag-lit 0) refl))
-            (FlatSteps-++ (run-store-at0 prog z₂ 1 out-z ib refl (cong Registers.out-ok (h-regs H)) hz (fe-rest 2 (store-at 0) refl))
+            (FlatSteps-++ (run-store-at0 prog z₂ 1 out-blk ib refl (cong Registers.out-ok (h-regs H)) hz (fe-rest 2 (store-at 0) refl))
             (FlatSteps-++ (run-load-saved prog z₃ w-s2 1 bI I nz hz (fe-rest 3 (load-rec w-s2) refl) s2 d2)
             (FlatSteps-++ (run-mov-in prog z₄ hz (fe-rest 4 mov-to-input refl))
                           (run-load-saved prog z₅ w-s1 1 bO O nz hz (fe-rest 5 (load-rec w-s1) refl) s1 d1)))))

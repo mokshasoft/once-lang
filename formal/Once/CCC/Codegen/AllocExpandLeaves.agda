@@ -94,7 +94,7 @@ module _ (C : Classes) where
     pos s x = go (exp-view C s x)
       where
         go : ∀ {x} → ExpView C s x → 0 < length (expand-at C s x)
-        go (ev-alloc k)   = s≤s z≤n
+        go (ev-alloc d k) = s≤s z≤n
         go (ev-free k)    = s≤s z≤n
         go (ev-chain k)   = s≤s z≤n
         go (ev-start b r) = s≤s z≤n
@@ -137,9 +137,8 @@ module _ (C : Classes) where
     own-view s i = go (exp-view C s i)
       where
         go : ∀ {i} → ExpView C s i → (expand-at C s i ≡ i ∷ []) ⊎ All (Own s) (expand-at C s i)
-        go (ev-alloc k) = inj₂ ( (λ _ ()) ∷ (λ _ ()) ∷ (λ _ ()) ∷ (λ _ ()) ∷ (λ _ → bump s) ∷ (λ _ ()) ∷ (λ _ ())
-                               ∷ (λ _ ()) ∷ (λ _ ()) ∷ (λ _ ()) ∷ (λ _ ()) ∷ (λ _ ()) ∷ (λ _ → done s) ∷ (λ _ → bump s)
-                               ∷ (λ _ ()) ∷ (λ _ ()) ∷ (λ _ ()) ∷ (λ _ → done s) ∷ [])
+        go (ev-alloc d k) = inj₂ ( (λ _ ()) ∷ (λ _ → bump s) ∷ (λ _ ()) ∷ (λ _ ()) ∷ (λ _ ()) ∷ (λ _ ()) ∷ (λ _ → done s)
+                                 ∷ (λ _ → bump s) ∷ (λ _ ()) ∷ (λ _ → done s) ∷ [])
         go (ev-free k)  = inj₂ ((λ _ ()) ∷ (λ _ ()) ∷ (λ _ ()) ∷ (λ _ ()) ∷ (λ _ ()) ∷ (λ _ ()) ∷ [])
         go (ev-chain k) = inj₂ ((λ _ ()) ∷ (λ _ ()) ∷ (λ _ ()) ∷ (λ _ ()) ∷ (λ _ ()) ∷ [])
         go (ev-start b r) = inj₂ ((λ _ ()) ∷ (λ _ ()) ∷ (λ _ ()) ∷ (λ _ ()) ∷ (λ _ ())
@@ -151,7 +150,7 @@ module _ (C : Classes) where
     falls-of s i r {j} f fj = go (exp-view C s i) f
       where
         go : ∀ {i} → ExpView C s i → fetch (expand-at C s i) r ≡ just j → Falls i
-        go (ev-alloc k)   _ = (λ _ ()) , (λ _ ()) , (λ ())
+        go (ev-alloc d k) _ = (λ _ ()) , (λ _ ()) , (λ ())
         go (ev-free k)    _ = (λ _ ()) , (λ _ ()) , (λ ())
         go (ev-chain k)   _ = (λ _ ()) , (λ _ ()) , (λ ())
         go (ev-start b x) _ = (λ _ ()) , (λ _ ()) , (λ ())
@@ -182,7 +181,7 @@ module _ (C : Classes) where
 
       -- one of the program's own, or of the expansion's code
       pick : ∀ {k j} (f : Fr k j) → (fetch P (From.n f) ≡ just j) ⊎ Gen j
-      pick (from n i r fP fk fe) = go (Code.gen-of C small in-range fits (n + 0) i r (λ m eq → subst AllocMinI eq (all-fetch P n mins fP)) fe)
+      pick (from n i r fP fk fe) = go (Code.gen-of C small in-range fits (n + 0) i r (λ d′ m eq → subst AllocMinI eq (all-fetch P n mins fP)) fe)
         where
           go : ∀ {j r} → ((r ≡ 0) × (j ≡ i) × Code.Kept C small in-range fits (n + 0) i) ⊎ Gen j → (fetch P n ≡ just j) ⊎ Gen j
           go (inj₁ (_ , refl , _)) = inj₁ fP
