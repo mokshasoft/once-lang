@@ -33,10 +33,13 @@ open import Once.Type using (fits-in-reg?; fits-int; fits-float)
 open import Once.CCC.FrameSemantics using (fs-numerics; fs-ffi)
 open import Once.Semantics.Machine using (module Value)
 open Value using (⟦_⟧)
-open import Data.Bool using (true; false)
+open import Data.Bool using (Bool; true; false)
+open import Once.Arith.CmpOp using (CmpOp; cmp-word)
+open import Once.Spec.Numerics using (TargetNum)
 import Data.Empty
 open import Once.CCC.Machine.Locations using (AtStack; AtDynamic)
 open import Once.CCC.Machine.SMCore
+import Once.CCC.Machine.DropScratch
 open import Once.CCC.Machine.Flat using (module FlatMachine)
 open FlatMachine {FS} using (FlatState; module FlatState)
 open FlatState
@@ -655,26 +658,6 @@ module _ (C : Classes) (P : AbstractTrace) (Sz : ℕ → Set) where
           br false = core-gen R (moves-next R _ _ (next-pc R (instr-ctrl (c-branch-tag-zero l)) f refl) refl refl refl refl refl refl refl refl)
                        (r-loc R) (r-clo R) (λ q _ → refl)
 
-  -- D629: a register's test, the tag branch's shape (the register's word the renamed one, its test the same)
-  step-branch-reg : ∀ {fs gs} (R : Rel C P Sz fs gs) r z l → ImgL l → fetch P (fpc fs) ≡ just (instr-ctrl (c-branch-reg r z l))
-                  → LocState.faulted (floc (flat-exec-instr (instr-ctrl (c-branch-reg r z l)) P fs)) ≡ false
-                  → Rel C P Sz (flat-exec-instr (instr-ctrl (c-branch-reg r z l)) P fs) (flat-exec-instr (instr-ctrl (c-branch-reg r z l)) E gs)
-  step-branch-reg {fs} {gs} R r z l pe f nf =
-    subst (λ m → Rel C P Sz (do-branch-test (polar z (reg-test (floc fs) r)) l P fs) (do-branch-test (polar z m) l E gs))
-          (sym (trans (cong (λ x → ifRd x (tag-test (just (readReg (LocState.regs (floc gs)) r)))) (cong (Data.Bool._∧_ (regIn FS r)) (L.LRel.l-ok (r-loc R) r)))
-                      (ifRd-cong (regIn FS r Data.Bool.∧ reg-ok (LocState.regs (floc fs)) r)
-                         (λ t → trans (cong (λ v → tag-test (just v)) (L.LRel.l-regs (r-loc R) r (∧r (regIn FS r) _ t)))
-                                      (tag-rv (ρ R) (just (readReg (LocState.regs (floc fs)) r)))))))
-          (go (polar z (reg-test (floc fs) r)) nf)
-    where
-      br : ∀ b′ → Rel C P Sz (do-branch b′ l P fs) (do-branch b′ l E gs)
-      br true  = subst (λ m → Rel C P Sz (do-jump (find-label P l) fs) (do-jump m gs)) (sym (fl-exp C 0 P l 0 pe)) (jump-rel R (find-label P l))
-      br false = core-gen R (moves-next R _ _ (next-pc R (instr-ctrl (c-branch-reg r z l)) f refl) refl refl refl refl refl refl refl refl)
-                   (r-loc R) (r-clo R) (λ q _ → refl)
-      go : ∀ mb → LocState.faulted (floc (do-branch-test mb l P fs)) ≡ false → Rel C P Sz (do-branch-test mb l P fs) (do-branch-test mb l E gs)
-      go nothing  ()
-      go (just b) _ = br b
-
   ------------------------------------------------------------------------
   -- Entries, calls and returns
   ------------------------------------------------------------------------
@@ -912,6 +895,65 @@ module _ (C : Classes) (P : AbstractTrace) (Sz : ℕ → Set) where
       go (SV-Ptr (AtDynamic _))  _ = flt
       go (SV-Code _) _ = flt
 
+  -- (plan 0.159) `out-z`: the tag flipped; its gate (Output written, a word) the same on both sides, the
+  -- flipped tag a constant the renaming keeps
+  private
+    z-rv : ∀ (ρ′ : ℕ → ℕ) (v : StoredValue FS) → sv-z (rv ρ′ v) ≡ sv-z v
+    z-rv ρ′ (SV-Lit Once.Type.fits-int _)   = refl
+    z-rv ρ′ (SV-Lit Once.Type.fits-float _) = refl
+    z-rv ρ′ (SV-Tag _)  = refl
+    z-rv ρ′ (SV-Ptr (AtStack _ _)) = refl
+    z-rv ρ′ (SV-Ptr (AtDynamic _)) = refl
+    z-rv ρ′ (SV-Code _) = refl
+
+    z-fix : ∀ (ρ′ : ℕ → ℕ) (v : StoredValue FS) → rv ρ′ (sv-z v) ≡ sv-z v
+    z-fix ρ′ (SV-Lit Once.Type.fits-int _)   = refl
+    z-fix ρ′ (SV-Lit Once.Type.fits-float _) = refl
+    z-fix ρ′ (SV-Tag _)  = refl
+    z-fix ρ′ (SV-Ptr _)  = refl
+    z-fix ρ′ (SV-Code _) = refl
+
+    word-rv : ∀ (ρ′ : ℕ → ℕ) (v : StoredValue FS) → sv-word (rv ρ′ v) ≡ sv-word v
+    word-rv ρ′ (SV-Lit Once.Type.fits-int _)   = refl
+    word-rv ρ′ (SV-Lit Once.Type.fits-float _) = refl
+    word-rv ρ′ (SV-Tag _)  = refl
+    word-rv ρ′ (SV-Ptr _)  = refl
+    word-rv ρ′ (SV-Code _) = refl
+
+    gate-of : ∀ (i : AbstractInstr) (fs′ : FlatState) b → gate-ok i (floc fs′) (falloc fs′) ≡ b
+            → LocState.faulted (floc (straight-at b i fs′)) ≡ false → gate-ok i (floc fs′) (falloc fs′) ≡ true
+    gate-of i fs′ true  e _ = e
+    gate-of i fs′ false e ()
+
+  step-z : ∀ {fs gs} (R : Rel C P Sz fs gs) → fetch P (fpc fs) ≡ just (instr-reg-op out-z)
+         → LocState.faulted (floc (flat-exec-instr (instr-reg-op out-z) P fs)) ≡ false
+         → Rel C P Sz (flat-exec-instr (instr-reg-op out-z) P fs) (flat-exec-instr (instr-reg-op out-z) E gs)
+  step-z {fs} {gs} R f nf =
+    let og  = gate-of (instr-reg-op out-z) fs (nz-gate (LocState.regs (floc fs))) refl nf
+        oo  = nz-out (LocState.regs (floc fs)) og
+        oog = nz-both (trans (L.LRel.l-ok (r-loc R) Output) oo)
+                (trans (cong sv-word (L.LRel.l-regs (r-loc R) Output oo)) (trans (word-rv (ρ R) (readReg (LocState.regs (floc fs)) Output)) (nz-sv (LocState.regs (floc fs)) og)))
+    in subst₂ (Rel C P Sz) (sym (FlatMachine.straight-pass {FS} (instr-reg-op out-z) fs og)) (sym (FlatMachine.straight-pass {FS} (instr-reg-op out-z) gs oog))
+         (core-straight R _ _
+           (subst (λ u → L.LRel (ρ R) (Live (falloc fs)) (r-inj R) (exec-reg-op out-z (floc fs))
+                           (record (floc gs) { regs = writeReg (LocState.regs (floc gs)) Output u }))
+                  (sym (trans (cong sv-z (L.LRel.l-regs (r-loc R) Output oo)) (z-rv (ρ R) (readReg (LocState.regs (floc fs)) Output))))
+                  (L.const-rel (ρ R) (Live (falloc fs)) (r-inj R) (sv-z (readReg (LocState.regs (floc fs)) Output)) (z-fix (ρ R) (readReg (LocState.regs (floc fs)) Output)) (r-loc R)))
+           (λ q _ → refl) (next-pc R (instr-reg-op out-z) f refl))
+
+  -- (plan 0.159) the ghost drop: the same drop on both sides keeps the relation
+  step-dead : ∀ {fs gs} (R : Rel C P Sz fs gs) d → fetch P (fpc fs) ≡ just (instr-reg-op (r-dead d))
+            → Rel C P Sz (flat-exec-instr (instr-reg-op (r-dead d)) P fs) (flat-exec-instr (instr-reg-op (r-dead d)) E gs)
+  step-dead {fs} {gs} R d f =
+    core-straight R _ _
+      (record { l-regs = λ r t → trans (Once.CCC.Machine.DropScratch.drop-read d (LocState.regs (floc gs)) r)
+                                   (trans (L.LRel.l-regs (r-loc R) r (Once.CCC.Machine.DropScratch.drop-ok-true d (LocState.regs (floc fs)) r t))
+                                          (cong (rv (ρ R)) (sym (Once.CCC.Machine.DropScratch.drop-read d (LocState.regs (floc fs)) r))))
+              ; l-stack = L.LRel.l-stack (r-loc R) ; l-heap = L.LRel.l-heap (r-loc R) ; l-live = L.LRel.l-live (r-loc R)
+              ; l-halt = L.LRel.l-halt (r-loc R) ; l-fault = L.LRel.l-fault (r-loc R) ; l-left = L.LRel.l-left (r-loc R) ; l-log = L.LRel.l-log (r-loc R)
+              ; l-ok = Once.CCC.Machine.DropScratch.drop-ok-cong d (LocState.regs (floc gs)) (LocState.regs (floc fs)) (L.LRel.l-ok (r-loc R)) })
+      (λ q _ → refl) (next-pc R (instr-reg-op (r-dead d)) f refl)
+
   ------------------------------------------------------------------------
   -- ★ D635/D639: a register SigOp. Its operand words are the renamed ones (it passed its gate: each is
   -- there), a renamed word decodes alike, and its answer is a literal.
@@ -937,10 +979,12 @@ module _ (C : Classes) (P : AbstractTrace) (Sz : ℕ → Set) where
     OpOk s₀ []               = ⊤
     OpOk s₀ (ro-reg r ∷ os)  = OpOk s₀ os
     OpOk s₀ (ro-at r k ∷ os) = reg-ok (LocState.regs s₀) r ≡ true × OpOk s₀ os
+    OpOk s₀ (ro-lit n ∷ os)  = OpOk s₀ os
 
     gated-rel : ∀ {fs gs} (R : Rel C P Sz fs gs) as → OpOk (floc fs) as → opnds-gated (falloc gs) (floc gs) as ≡ opnds-gated (falloc fs) (floc fs) as
     gated-rel R []               _ = refl
     gated-rel R (ro-reg r ∷ os)  ok = gated-rel R os ok
+    gated-rel R (ro-lit n ∷ os)  ok = gated-rel R os ok
     gated-rel R (ro-at r k ∷ os) (okr , ok) =
       cong₂ Data.Bool._∧_ (trans (cong present (gate-is R r k okr)) (present-map (rloc (ρ R)) _)) (gated-rel R os ok)
 
@@ -1015,6 +1059,7 @@ module _ (C : Classes) (P : AbstractTrace) (Sz : ℕ → Set) where
     ops-ok : ∀ (s₀ : LocState FS) as {ws} → opndWords s₀ as ≡ just ws → OpOk s₀ as
     ops-ok s₀ []               e = tt
     ops-ok s₀ (ro-reg r ∷ os)  e = ops-ok s₀ os (proj₁ (proj₂ (proj₂ (proj₂ (consW-just e)))))
+    ops-ok s₀ (ro-lit n ∷ os)  e = ops-ok s₀ os (proj₁ (proj₂ (proj₂ (proj₂ (consW-just e)))))
     ops-ok s₀ (ro-at r k ∷ os) e =
       rd-ok s₀ r (ifRd-t (regRd s₀ r) _ (proj₁ (proj₂ (proj₂ (consW-just e))))) , ops-ok s₀ os (proj₁ (proj₂ (proj₂ (proj₂ (consW-just e)))))
 
@@ -1034,6 +1079,7 @@ module _ (C : Classes) (P : AbstractTrace) (Sz : ℕ → Set) where
     ifRd-rel false .false m m′ refl k ()
 
     word-rel : ∀ o {w} → opndWord (floc fs) o ≡ just w → opndWord (floc gs) o ≡ just (rv ρr w)
+    word-rel (ro-lit n) refl = refl
     word-rel (ro-reg r)  e = ifRd-rel (regRd (floc fs) r) _ _ _ (rd-rel r) (λ t → λ { refl → cong just (L.LRel.l-regs LRr r (∧r (regIn FS r) _ t)) }) e
     word-rel (ro-at r k) {w} e =
       ifRd-rel (regRd (floc fs) r) _ _ _ (rd-rel r)
@@ -1053,6 +1099,74 @@ module _ (C : Classes) (P : AbstractTrace) (Sz : ℕ → Set) where
       let (w , ws′ , ew , ews , eq) = consW-just {opndWord (floc fs) o} {opndWords (floc fs) os} e
       in subst (λ z → opndWords (floc gs) (o ∷ os) ≡ just (map (rv ρr) z)) (sym eq)
                (cong₂ consW (word-rel o ew) (words-rel os ews))
+
+  -- D629: a register's test, the tag branch's shape (the register's word the renamed one, its test the same)
+  -- (plan 0.165 C1: or a comparison's, its words the renamed ones, `Int`s that the renaming keeps)
+  module _ {fs gs} (R : Rel C P Sz fs gs) where
+    private
+      int-rv : ∀ (w : StoredValue FS) → intOf (rv (ρ R) w) ≡ intOf w
+      int-rv (SV-Ptr _)           = refl
+      int-rv (SV-Tag _)           = refl
+      int-rv (SV-Lit fits-int _)   = refl
+      int-rv (SV-Lit fits-float _) = refl
+      int-rv (SV-Code _)          = refl
+
+      -- a word read, renamed: the same `Int`
+      int-rel : ∀ (m m′ : Maybe (StoredValue FS)) → (∀ {w} → m ≡ just w → m′ ≡ just (rv (ρ R) w))
+              → ∀ {x} → Data.Maybe.maybe′ intOf nothing m ≡ just x → Data.Maybe.maybe′ intOf nothing m′ ≡ just x
+      int-rel (just w) m′ k e = trans (cong (Data.Maybe.maybe′ intOf nothing) (k refl)) (trans (int-rv w) e)
+      int-rel nothing  m′ k ()
+
+      -- a comparison over two `Int`s read, as `cmpTest` takes them
+      cmpI : CmpOp → Maybe ℕ → Maybe ℕ → Maybe Bool
+      cmpI o ma mb = Data.Maybe.maybe′ (λ x → Data.Maybe.maybe′ (λ y → just (Data.Bool.not (cmp-word (TargetNum.int-bits (fs-numerics FS)) o x y))) nothing mb) nothing ma
+
+      cmpI-rel : ∀ o ma ma′ mb mb′ {t} → (∀ {x} → ma ≡ just x → ma′ ≡ just x) → (∀ {y} → mb ≡ just y → mb′ ≡ just y)
+               → cmpI o ma mb ≡ just t → cmpI o ma′ mb′ ≡ just t
+      cmpI-rel o (just x) ma′ (just y) mb′ ka kb e = trans (cong₂ (cmpI o) (ka refl) (kb refl)) e
+      cmpI-rel o (just x) ma′ nothing  mb′ ka kb ()
+      cmpI-rel o nothing  ma′ mb       mb′ ka kb ()
+
+      no-answer : ∀ z′ l′ → LocState.faulted (floc (do-branch-test (polar z′ nothing) l′ P fs)) ≡ false → Data.Empty.⊥
+      no-answer true  l′ ()
+      no-answer false l′ ()
+
+    -- ★ the test, the same on both sides where the primitive's has an answer
+    test-rel : ∀ c {t} → reg-test (floc fs) c ≡ just t → reg-test (floc gs) c ≡ just t
+    test-rel (cd-tag r) {t} e =
+      trans (cong (λ x → ifRd x (tag-test (just (readReg (LocState.regs (floc gs)) r)))) (cong (Data.Bool._∧_ (regIn FS r)) (L.LRel.l-ok (r-loc R) r)))
+            (trans (ifRd-cong (regIn FS r Data.Bool.∧ reg-ok (LocState.regs (floc fs)) r)
+                      (λ t′ → trans (cong (λ v → tag-test (just v)) (L.LRel.l-regs (r-loc R) r (∧r (regIn FS r) _ t′)))
+                                    (tag-rv (ρ R) (just (readReg (LocState.regs (floc fs)) r)))))
+                   e)
+    test-rel (cd-cmp o r x) e =
+      cmpI-rel o _ _ _ _ (int-rel (opndWord (floc fs) (ro-reg r)) (opndWord (floc gs) (ro-reg r)) (word-rel R (ro-reg r)))
+                         (int-rel (opndWord (floc fs) x) (opndWord (floc gs) x) (word-rel R x)) e
+
+    -- the branch taken alike
+    branch-rel : ∀ c z l → ImgL l → fetch P (fpc fs) ≡ just (instr-ctrl (c-branch-reg c z l))
+               → ∀ b′ → Rel C P Sz (do-branch b′ l P fs) (do-branch b′ l E gs)
+    branch-rel c z l pe f true  = subst (λ m → Rel C P Sz (do-jump (find-label P l) fs) (do-jump m gs)) (sym (fl-exp C 0 P l 0 pe)) (jump-rel R (find-label P l))
+    branch-rel c z l pe f false = core-gen R (moves-next R _ _ (next-pc R (instr-ctrl (c-branch-reg c z l)) f refl) refl refl refl refl refl refl refl refl)
+                                    (r-loc R) (r-clo R) (λ q _ → refl)
+
+    polar-rel : ∀ c z l → ImgL l → fetch P (fpc fs) ≡ just (instr-ctrl (c-branch-reg c z l))
+              → ∀ z′ b → Rel C P Sz (do-branch-test (polar z′ (just b)) l P fs) (do-branch-test (polar z′ (just b)) l E gs)
+    polar-rel c z l pe f true  b = branch-rel c z l pe f b
+    polar-rel c z l pe f false b = branch-rel c z l pe f (Data.Bool.not b)
+
+    test-step : ∀ c z l → ImgL l → fetch P (fpc fs) ≡ just (instr-ctrl (c-branch-reg c z l))
+              → ∀ mb → reg-test (floc fs) c ≡ mb → LocState.faulted (floc (do-branch-test (polar z mb) l P fs)) ≡ false
+              → Rel C P Sz (do-branch-test (polar z (reg-test (floc fs) c)) l P fs) (do-branch-test (polar z (reg-test (floc gs) c)) l E gs)
+    test-step c z l pe f nothing  e nf′ = Data.Empty.⊥-elim (no-answer z l nf′)
+    test-step c z l pe f (just b) e _ =
+      subst (λ m → Rel C P Sz (do-branch-test (polar z m) l P fs) (do-branch-test (polar z (reg-test (floc gs) c)) l E gs)) (sym e)
+        (subst (λ m → Rel C P Sz (do-branch-test (polar z (just b)) l P fs) (do-branch-test (polar z m) l E gs)) (sym (test-rel c e)) (polar-rel c z l pe f z b))
+
+  step-branch-reg : ∀ {fs gs} (R : Rel C P Sz fs gs) c z l → ImgL l → fetch P (fpc fs) ≡ just (instr-ctrl (c-branch-reg c z l))
+                  → LocState.faulted (floc (flat-exec-instr (instr-ctrl (c-branch-reg c z l)) P fs)) ≡ false
+                  → Rel C P Sz (flat-exec-instr (instr-ctrl (c-branch-reg c z l)) P fs) (flat-exec-instr (instr-ctrl (c-branch-reg c z l)) E gs)
+  step-branch-reg {fs} {gs} R c z l pe f nf = test-step R c z l pe f (reg-test (floc fs) c) refl nf
 
   step-rsigop : ∀ {fs gs} (R : Rel C P Sz fs gs) {A B} (si : SigOpInfo A B) as d → fetch P (fpc fs) ≡ just (instr-reg-op (r-sigop si as d))
               → LocState.faulted (floc (flat-exec-instr (instr-reg-op (r-sigop si as d)) P fs)) ≡ false

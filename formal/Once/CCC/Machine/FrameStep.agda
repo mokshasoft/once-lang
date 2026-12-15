@@ -136,6 +136,7 @@ frame-step (instr-sigop si)       prog fs = straight (instr-sigop si) fs
 frame-step (instr-alloc-heap ar n)   prog fs = straight (instr-alloc-heap ar n) fs
 frame-step (instr-reg-op out-nz)  prog fs = nz (readReg (regs (floc fs)) Output) fs
 frame-step (instr-reg-op out-z)   prog fs = straight (instr-reg-op out-z) fs
+frame-step (instr-reg-op (r-dead d₀))   prog fs = straight (instr-reg-op (r-dead d₀)) fs
 frame-step (instr-reg-op (r-sigop si as d)) prog fs = straight (instr-reg-op (r-sigop si as d)) fs
 frame-step (instr-free-heap n)    prog fs = straight (instr-free-heap n) fs
 frame-step (instr-free-chain n)   prog fs = straight (instr-free-chain n) fs

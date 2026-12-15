@@ -638,6 +638,9 @@ module FlatMachine {FS : FrameSemantics} where
   -- D769 (plan 0.111 S3a): `out-nz` reads `Output`, which must be written (D641), and a word (D773)
   free-ok (instr-reg-op out-nz) loc al = nz-gate (regs loc)
   free-ok (instr-reg-op out-z) loc al = nz-gate (regs loc)
+  -- (plan 0.159) an allocation writes a register of the arch (D641's write check; its inline code moves
+  -- the block into it)
+  free-ok (instr-alloc-heap d n) loc al = regIn FS d
   {-# CATCHALL #-}
   free-ok _ _ _ = true
 
@@ -1688,7 +1691,7 @@ module FlatMachine {FS : FrameSemantics} where
     fv-pres (λ prog fs → flink-do-branch-test (polar z (reg-test (floc fs) r)) n prog fs)
   flinkView instr-call-closure                     = fv-call refl
   flinkView instr-save-closure-reg                 = fv-pres (λ _ fs → save-keeps (λ t → flink t ≡ flink fs) (regRd (floc fs) Input1) fs refl refl)
-  flinkView (instr-alloc-heap _ _)                   = fv-pres (λ _ _ → refl)
+  flinkView (instr-alloc-heap d₀ n₀)                 = fv-pres (λ _ fs → flink-straight (instr-alloc-heap d₀ n₀) fs)
   flinkView (instr-sigop _)                        = fv-pres (λ _ _ → refl)
   flinkView (instr-reg-op out-nz)                  = fv-pres (λ _ fs → flink-do-nz (readReg (regs (floc fs)) Output) fs)
   flinkView (instr-reg-op out-z)                   = fv-pres (λ _ fs → flink-straight (instr-reg-op out-z) fs)

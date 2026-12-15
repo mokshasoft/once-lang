@@ -134,6 +134,7 @@ module Keep (Q : Frame × ℕ → Set) (sh : Shifts Q) where
   step-live (instr-alloc-heap ar n)   prog fs L = straight-live (instr-alloc-heap ar n) fs L
   step-live (instr-reg-op out-nz)  prog fs L = nz-live (readReg (regs (floc fs)) Output) fs L
   step-live (instr-reg-op out-z)   prog fs L = straight-live (instr-reg-op out-z) fs L
+  step-live (instr-reg-op (r-dead d₀))   prog fs L = straight-live (instr-reg-op (r-dead d₀)) fs L
   step-live (instr-reg-op (r-sigop si as d)) prog fs L = straight-live (instr-reg-op (r-sigop si as d)) fs L
   step-live (instr-free-heap n)    prog fs L = straight-live (instr-free-heap n) fs L
   step-live (instr-free-chain n)   prog fs L = straight-live (instr-free-chain n) fs L

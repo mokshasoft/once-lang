@@ -168,7 +168,7 @@ module _ (C : Classes) where
 
   alloc-nol : ∀ site d k L → ImgL L → AllNoL L (alloc-code C site d k)
   alloc-nol site d k L pe =
-      plain refl ∷ᴺ plain refl ∷ᴺ plain refl ∷ᴺ plain refl ∷ᴺ plain refl ∷ᴺ plain refl
+      plain refl ∷ᴺ plain refl ∷ᴺ plain refl ∷ᴺ plain refl ∷ᴺ plain refl ∷ᴺ plain refl ∷ᴺ plain refl
     ∷ᴺ lbl 0 ∷ᴺ plain refl ∷ᴺ lbl 1 ∷ᴺ []ᴺ
     where
       lbl : ∀ n → NoL L (instr-ctrl (c-label (alloc-label site n)))
@@ -279,7 +279,7 @@ module _ (C : Classes) where
 
   alloc-noe : ∀ site d k → AllNoE (alloc-code C site d k)
   alloc-noe site d k =
-      noe refl ∷ᴱ noe refl ∷ᴱ noe refl ∷ᴱ noe refl ∷ᴱ noe refl ∷ᴱ noe refl
+      noe refl ∷ᴱ noe refl ∷ᴱ noe refl ∷ᴱ noe refl ∷ᴱ noe refl ∷ᴱ noe refl ∷ᴱ noe refl
     ∷ᴱ noe refl ∷ᴱ noe refl ∷ᴱ noe refl ∷ᴱ []ᴱ
 
   free-noe : ∀ k → AllNoE (free-code C k)
@@ -350,7 +350,7 @@ module _ (C : Classes) where
   fl-prefixᵐ true  xs ys L i j e = e
   fl-prefixᵐ false xs ys L i j e = fl-prefix xs ys L (suc i) j e
 
-  -- the alloc's code scans to its labels: the bump's at 6, the end's at 8
+  -- the alloc's code scans to its labels: the bump's at 7, the end's at 9
   idx-ne : ∀ s → (alloc-label s 0 ≡ᵇᴵ alloc-label s 1) ≡ false
   idx-ne s = dec-false (alloc-label s 0 ≟ᴵ alloc-label s 1) (λ e → Data.Nat.Properties.<-irrefl (cong LabelId.idx e) (Data.Nat.Properties.n<1+n (s + s)))
 
@@ -358,13 +358,13 @@ module _ (C : Classes) where
   alloc-tail : ℕ → AbstractReg → ℕ → AbstractTrace
   alloc-tail s d k = instr-alloc-heap d (bsz C k) ∷ instr-ctrl (c-label (lb-done s)) ∷ []
 
-  scan-bump : ∀ s d k i → fl-go (alloc-code C s d k) (lb-bump s) i ≡ just (6 + i)
-  scan-bump s d k i = cong (λ b → fl-label-match b (alloc-tail s d k) (lb-bump s) (6 + i)) (lb-true (lb-bump s))
+  scan-bump : ∀ s d k i → fl-go (alloc-code C s d k) (lb-bump s) i ≡ just (7 + i)
+  scan-bump s d k i = cong (λ b → fl-label-match b (alloc-tail s d k) (lb-bump s) (7 + i)) (lb-true (lb-bump s))
 
-  scan-done : ∀ s d k i → fl-go (alloc-code C s d k) (lb-done s) i ≡ just (8 + i)
+  scan-done : ∀ s d k i → fl-go (alloc-code C s d k) (lb-done s) i ≡ just (9 + i)
   scan-done s d k i =
-    trans (cong (λ b → fl-label-match b (alloc-tail s d k) (lb-done s) (6 + i)) (idx-ne s))
-          (cong (λ b → fl-label-match b [] (lb-done s) (8 + i)) (lb-true (lb-done s)))
+    trans (cong (λ b → fl-label-match b (alloc-tail s d k) (lb-done s) (7 + i)) (idx-ne s))
+          (cong (λ b → fl-label-match b [] (lb-done s) (9 + i)) (lb-true (lb-done s)))
 
   open FlatMachine {FS} using (label-of?-sound)
 
@@ -396,7 +396,7 @@ module _ (C : Classes) where
 
   alloc-nol′ : ∀ site d k (L : LabelId) s′ → SiteL L s′ → ¬ site ≡ s′ → AllNoL L (alloc-code C site d k)
   alloc-nol′ site d k L s′ pe ne =
-      plain refl ∷ᴺ plain refl ∷ᴺ plain refl ∷ᴺ plain refl ∷ᴺ plain refl ∷ᴺ plain refl
+      plain refl ∷ᴺ plain refl ∷ᴺ plain refl ∷ᴺ plain refl ∷ᴺ plain refl ∷ᴺ plain refl ∷ᴺ plain refl
     ∷ᴺ lbl 0 z≤n ∷ᴺ plain refl ∷ᴺ lbl 1 (s≤s z≤n) ∷ᴺ []ᴺ
     where
       lbl : ∀ n → n ≤ 1 → NoL L (instr-ctrl (c-label (alloc-label site n)))

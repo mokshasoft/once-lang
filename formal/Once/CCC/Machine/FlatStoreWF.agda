@@ -54,6 +54,7 @@ open import Once.Type using (FitsInReg; fits-in-reg?; fits-int; fits-float)
 open import Once.Semantics.Machine using (LitPayload; module Value)
 open Value using (⟦_⟧)
 open import Once.CCC.Machine.SMCore
+import Once.CCC.Machine.DropScratch
 open AllocState using (next-heap-ref; current-frame)
 open LocState using (regs; heapMem; stackMem; halted; ev-log)
 open import Once.CCC.Machine.Locations using (ValueLocation; AtDynamic; AtStack; Slot)
@@ -810,10 +811,10 @@ mutual
   -- monotonicity. `wf-fresh` shrinks to the cells beyond the new frontier.
   wf-abstract (instr-alloc-heap ar n) ls alloc wf =
     record
-      { wf-regs = λ y → rw-below (suc (next-heap-ref alloc)) (regs ls) ar y
+      { wf-regs = λ y → rw-below (suc (next-heap-ref alloc)) (dropScratch ar (regs ls)) ar y
                           (SV-Ptr (AtDynamic (heap-loc (mkHeapRef (next-heap-ref alloc)) 0)))
-                          ≤-refl (sv-mono (readReg (regs ls) y) (n≤1+n (next-heap-ref alloc))
-                                          (wf-regs wf y))
+                          ≤-refl (subst (sv-below (suc (next-heap-ref alloc))) (sym (Once.CCC.Machine.DropScratch.drop-read ar (regs ls) y))
+                                   (sv-mono (readReg (regs ls) y) (n≤1+n (next-heap-ref alloc)) (wf-regs wf y)))
       ; wf-heap = λ hl → svm-mono (heapMem ls hl) (n≤1+n (next-heap-ref alloc)) (wf-heap wf hl)
       ; wf-stack = λ f k → svm-mono (stackMem ls f k) (n≤1+n (next-heap-ref alloc)) (wf-stack wf f k)
       ; wf-fresh = λ hl le → wf-fresh wf hl (≤-trans (n≤1+n (next-heap-ref alloc)) le)
@@ -824,6 +825,9 @@ mutual
   wf-abstract (instr-reg-op out-z) ls alloc wf =
     wf-write-reg Output (sv-z (readReg (regs ls) Output)) wf
       (sv-z-below (next-heap-ref alloc) (readReg (regs ls) Output)) , ≤-refl
+  -- the ghost drop: no word changes
+  wf-abstract (instr-reg-op (r-dead d)) ls alloc wf =
+    record wf { wf-regs = λ y → subst (sv-below (next-heap-ref alloc)) (sym (Once.CCC.Machine.DropScratch.drop-read d (regs ls) y)) (wf-regs wf y) } , ≤-refl
   wf-abstract (instr-ctrl c) ls alloc wf = wf , ≤-refl
   wf-abstract (instr-reg-op (r-sigop {B = B} si as d)) ls alloc wf =
     wf-write-reg d _ wf (rsig-below (next-heap-ref alloc) si (effect si) (fits-in-reg? B) (decodeM (SigOpInfo.baseA si) (opndWords ls as))
@@ -1003,8 +1007,9 @@ cl-step instr-call-closure                     prog fs wf b = cl-call prog fs b
 -- the ONE writer: the register takes `Input1`, whose bound is `wf-regs`
 cl-step instr-save-closure-reg                 prog fs wf b = save-keeps (λ t → sv-below (next-heap-ref (falloc t)) (fclosure t)) (regRd (floc fs) Input1) fs (wf-regs wf Input1) b
 cl-step (instr-sigop si)         prog fs wf b = sv-mono (fclosure fs) (proj₂ (wf-abstract (instr-sigop si) (floc fs) (falloc fs) wf)) b
-cl-step (instr-alloc-heap ar k)     prog fs wf b = sv-mono (fclosure fs) (proj₂ (wf-abstract (instr-alloc-heap ar k) (floc fs) (falloc fs) wf)) b
+cl-step (instr-alloc-heap ar k)     prog fs wf b = straight-keeps (λ t → sv-below (next-heap-ref (falloc t)) (fclosure t)) (instr-alloc-heap ar k) fs (sv-mono (fclosure fs) (proj₂ (wf-abstract (instr-alloc-heap ar k) (floc fs) (falloc fs) wf)) b) b
 cl-step (instr-reg-op out-nz)    prog fs wf b = cl-nz (readReg (regs (floc fs)) Output) fs wf b
+cl-step (instr-reg-op (r-dead d₀)) prog fs wf b = straight-keeps (λ t → sv-below (next-heap-ref (falloc t)) (fclosure t)) (instr-reg-op (r-dead d₀)) fs (sv-mono (fclosure fs) (proj₂ (wf-abstract (instr-reg-op (r-dead d₀)) (floc fs) (falloc fs) wf)) b) b
 cl-step (instr-reg-op out-z)     prog fs wf b = straight-keeps (λ t → sv-below (next-heap-ref (falloc t)) (fclosure t)) (instr-reg-op out-z) fs (sv-mono (fclosure fs) (proj₂ (wf-abstract (instr-reg-op out-z) (floc fs) (falloc fs) wf)) b) b
 cl-step (instr-free-heap n)      prog fs wf b = cl-slot (instr-free-heap n) fs wf b
 cl-step (instr-room n)           prog fs wf b = sv-mono (fclosure fs) (proj₂ (wf-abstract (instr-room n) (floc fs) (falloc fs) wf)) b
@@ -1037,8 +1042,9 @@ flat-wf-step (instr-ctrl (c-branch-tag-zero m))     prog fs wf =
 flat-wf-step instr-call-closure       prog fs wf = wf-call prog fs wf
 flat-wf-step (instr-sigop si)         prog fs wf = proj₁ (wf-abstract (instr-sigop si) (floc fs) (falloc fs) wf)
 flat-wf-step instr-save-closure-reg   prog fs wf = save-keeps FlatWF (regRd (floc fs) Input1) fs wf (wf-fault wf)
-flat-wf-step (instr-alloc-heap ar k)     prog fs wf = proj₁ (wf-abstract (instr-alloc-heap ar k) (floc fs) (falloc fs) wf)
+flat-wf-step (instr-alloc-heap ar k)     prog fs wf = straight-keeps FlatWF (instr-alloc-heap ar k) fs (proj₁ (wf-abstract (instr-alloc-heap ar k) (floc fs) (falloc fs) wf)) (wf-fault wf)
 flat-wf-step (instr-reg-op out-nz)    prog fs wf = wf-nz (readReg (regs (floc fs)) Output) fs wf
+flat-wf-step (instr-reg-op (r-dead d₀)) prog fs wf = straight-keeps FlatWF (instr-reg-op (r-dead d₀)) fs (proj₁ (wf-abstract (instr-reg-op (r-dead d₀)) (floc fs) (falloc fs) wf)) (wf-fault wf)
 flat-wf-step (instr-reg-op out-z)     prog fs wf = straight-keeps FlatWF (instr-reg-op out-z) fs (proj₁ (wf-abstract (instr-reg-op out-z) (floc fs) (falloc fs) wf)) (wf-fault wf)
 flat-wf-step (instr-free-heap n)      prog fs wf = wf-slot (instr-free-heap n) fs wf
 flat-wf-step (instr-room n)           prog fs wf = proj₁ (wf-abstract (instr-room n) (floc fs) (falloc fs) wf)

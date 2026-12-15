@@ -206,9 +206,10 @@ module LogPres {FS : FrameSemantics} where
   flat-exec-instr-log instr-call-closure                     _ prog fs = do-call-sv-log prog (fclosure fs) fs
   flat-exec-instr-log instr-save-closure-reg                 _ prog fs = save-keeps (λ t → flog t ≡ flog fs) (regRd (floc fs) Input1) fs refl refl
   flat-exec-instr-log (instr-sigop si)         () prog fs
-  flat-exec-instr-log (instr-alloc-heap ar n)     lf prog fs = exec-abstract-log (instr-alloc-heap ar n) lf (floc fs) (falloc fs)
+  flat-exec-instr-log (instr-alloc-heap ar n)     lf prog fs = straight-keeps (λ t → flog t ≡ flog fs) (instr-alloc-heap ar n) fs (exec-abstract-log (instr-alloc-heap ar n) lf (floc fs) (falloc fs)) refl
   flat-exec-instr-log (instr-reg-op out-nz)    lf prog fs = do-nz-log (readReg (regs (floc fs)) Output) fs
   flat-exec-instr-log (instr-reg-op out-z)     lf prog fs = straight-keeps (λ t → flog t ≡ flog fs) (instr-reg-op out-z) fs refl refl
+  flat-exec-instr-log (instr-reg-op (r-dead d₀))     lf prog fs = straight-keeps (λ t → flog t ≡ flog fs) (instr-reg-op (r-dead d₀)) fs refl refl
   flat-exec-instr-log (instr-free-heap n)      lf prog fs =
     straight-keeps (λ t → flog t ≡ flog fs) (instr-free-heap n) fs
       (exec-abstract-log (instr-free-heap n) lf (floc fs) (falloc fs))
