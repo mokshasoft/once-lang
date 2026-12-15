@@ -538,7 +538,7 @@ module Emit (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : RegO
                           proj₁ b ++ (if inReg s then instr-store (gp s) (p-at (proj₂ b) j) ∷ []
                                       else load-from-slot (sl s) ∷ instr-store Output (p-at (proj₂ b) j) ∷ [])
     insC (vaddr d p j)  = let b = base p in proj₁ b ++ into d (s-addr-at (proj₂ b) j)
-    insC (valloc d j)   = if inReg d then instr-alloc-heap (gp d) j ∷ [] else instr-alloc-heap Output j ∷ put d
+    insC (valloc d j)   = if RegOps.alloc-any ro ∧ inReg d then instr-alloc-heap (gp d) j ∷ [] else instr-alloc-heap Output j ∷ put d
     insC (vfree p j)    = get Input1 p ∷ instr-free-heap j ∷ []
     insC (vfreec f l j) = get Output f ∷ get Input1 l ∷ instr-free-chain j ∷ []
     insC (vlit d v)     = ldConst v ∷ put d

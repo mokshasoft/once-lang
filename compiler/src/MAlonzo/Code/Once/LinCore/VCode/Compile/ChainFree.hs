@@ -169,7 +169,7 @@ du_loadOf_360 v0 v1
                           (coe eqInt (coe v6) (coe v0))
                           (coe
                              eqInt (coe v7)
-                             (coe MAlonzo.Code.Once.CCC.Machine.SMCore.d_free'45'link_3560)))
+                             (coe MAlonzo.Code.Once.CCC.Machine.SMCore.d_free'45'link_3582)))
                        (coe MAlonzo.Code.Agda.Builtin.Maybe.C_just_16 (coe v5))
                        (coe du_loadOf_360 (coe v0) (coe v3))
                 _ -> coe v4)
@@ -561,7 +561,7 @@ du_rewrite'8242'_632 v0 v1 v2 v3 v4 v5
                            (coe
                               MAlonzo.Code.Once.LinCore.VCode.Compile.Simplify.du_maxF_1898
                               (coe v0)))
-                        (coe MAlonzo.Code.Once.CCC.Machine.SMCore.d_free'45'link_3560))
+                        (coe MAlonzo.Code.Once.CCC.Machine.SMCore.d_free'45'link_3582))
                      (coe
                         MAlonzo.Code.Once.LinCore.VCode.Syntax.C_brt_150
                         (coe

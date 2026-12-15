@@ -2429,7 +2429,7 @@ block-step-free-chain {hv} prog fs s n cc h ft g nf =
 ------------------------------------------------------------------------
 block-step-alloc-heap : ∀ {hv : HeapView} prog fs s n → (cc : CompiledCorr hv prog fs s)
   → halted (floc fs) ≡ false
-  → fetch prog (fpc fs) ≡ just (instr-alloc-heap n)
+  → fetch prog (fpc fs) ≡ just (instr-alloc-heap ar n)
   → sv-below (next-heap-ref (falloc fs)) (readReg (regs (floc fs)) Input1)
   → sv-below (next-heap-ref (falloc fs)) (fclosure fs)
   → (∀ i → sv-below (next-heap-ref (falloc fs)) (readReg (regs (floc fs)) (Gp i)))   -- plan 0.159 R4 (D530): the registers
@@ -2444,7 +2444,7 @@ block-step-alloc-heap : ∀ {hv : HeapView} prog fs s n → (cc : CompiledCorr h
   -- missing is that `sp` is representable: a register's range.
   → R.readReg (R.State.regs s) sp < R.W.modulus
   → BlockStep (C.FlatCorrespondence.extend-view hv (next-heap-ref (falloc fs)) n (C.FlatCorrespondence.FlatCorr.dom-fresh (dataCorr cc)) rm)
-              prog fs s (instr-alloc-heap n)
+              prog fs s (instr-alloc-heap ar n)
 block-step-alloc-heap {hv} prog fs s n cc h ft wf1 wfcl wfgp wf-heap wf-stack fresh-abs rm sp-fits =
   post-add , exec-eq , record { dataCorr = dataPost ; pc-off = pco'
                               ; ret-eq = ret-eq cc ; code-eq = code-eq cc }
@@ -2454,7 +2454,7 @@ block-step-alloc-heap {hv} prog fs s n cc h ft wf1 wfcl wfgp wf-heap wf-stack fr
     halt-s = trans (C.FlatCorrespondence.FlatCorr.halt-eq dc) h
     fetch-mv : R.fetch (compile-trace prog) (R.State.pc s) ≡ just (mv a0 s2)
     fetch-mv = trans (cong (R.fetch (compile-trace prog)) po)
-                     (fetch-block-head prog (fpc fs) (instr-alloc-heap n) ft)
+                     (fetch-block-head prog (fpc fs) (instr-alloc-heap ar n) ft)
     post-mv : R.State
     post-mv = record s { regs = R.writeReg (R.State.regs s) a0 (R.readReg (R.State.regs s) s2)
                        ; pc = R.State.pc s + 1 }
@@ -2463,7 +2463,7 @@ block-step-alloc-heap {hv} prog fs s n cc h ft wf1 wfcl wfgp wf-heap wf-stack fr
     fetch-addi : R.fetch (compile-trace prog) (R.State.pc post-mv)
                ≡ just (addi s2 s2 (ℤ.+ (slots n)))
     fetch-addi = trans (cong (λ p → R.fetch (compile-trace prog) (p + 1)) po)
-                       (fetch-block-2nd prog (fpc fs) (instr-alloc-heap n) ft)
+                       (fetch-block-2nd prog (fpc fs) (instr-alloc-heap ar n) ft)
     post-add : R.State
     post-add = record post-mv
                  { regs = R.writeReg (R.State.regs post-mv) s2
@@ -2489,13 +2489,13 @@ block-step-alloc-heap {hv} prog fs s n cc h ft wf1 wfcl wfgp wf-heap wf-stack fr
     exec-eq = trans (exec-1 {compile-trace prog} {1} {s} {post-mv} halt-s step1 halt-s)
                     (exec-1 {compile-trace prog} {0} {post-mv} {post-add} halt-s step2 halt-s)
     dataPost : C.FlatCorrespondence.FlatCorr (C.FlatCorrespondence.extend-view hv (next-heap-ref (falloc fs)) n (C.FlatCorrespondence.FlatCorr.dom-fresh dc) rm)
-                          (flat-exec-instr (instr-alloc-heap n) prog fs) post-add
+                          (flat-exec-instr (instr-alloc-heap ar n) prog fs) post-add
     dataPost = C.FlatCorrespondence.sim-alloc-heap n fs s _ dc
                  wf1 wfcl wfgp wf-heap wf-stack fresh-abs rm
                  (C.sets-2roles-riscv64 s role-out role-heap _ _ _ (λ ()))
-    pco' : R.State.pc post-add ≡ blk-off prog (fpc (flat-exec-instr (instr-alloc-heap n) prog fs))
+    pco' : R.State.pc post-add ≡ blk-off prog (fpc (flat-exec-instr (instr-alloc-heap ar n) prog fs))
     pco' = trans (trans (cong (λ p → (p + 1) + 1) po) (+-assoc (blk-off prog (fpc fs)) 1 1))
-                 (sym (blk-off-suc prog (fpc fs) (instr-alloc-heap n) ft))
+                 (sym (blk-off-suc prog (fpc fs) (instr-alloc-heap ar n) ft))
 
 ------------------------------------------------------------------------
 -- THE BODY MARKER (plan 0.65 G2) — `label (thunk n) ; addi sp,sp,-8b ;

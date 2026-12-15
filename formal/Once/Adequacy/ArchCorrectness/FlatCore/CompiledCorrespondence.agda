@@ -751,7 +751,7 @@ record BlockSteps : Set₁ where
     bs-alloc-heap :
       ∀ {hv : HeapView} prog fs s n → (cc : CompiledCorr hv prog fs s)
       → halted (floc fs) ≡ false
-      → fetch prog (fpc fs) ≡ just (instr-alloc-heap n)
+      → fetch prog (fpc fs) ≡ just (instr-alloc-heap ar n)
       → sv-below (next-heap-ref (falloc fs)) (readReg (regs (floc fs)) Input1)
       → sv-below (next-heap-ref (falloc fs)) (fclosure fs)
       → (∀ i → sv-below (next-heap-ref (falloc fs)) (readReg (regs (floc fs)) (Gp i)))
@@ -764,7 +764,7 @@ record BlockSteps : Set₁ where
       → rreg s sp-reg < modulus
       → BlockStep (extend-view hv (next-heap-ref (falloc fs)) n
                                (dom-fresh (dataCorr cc)) rm)
-                  prog fs s (instr-alloc-heap n)
+                  prog fs s (instr-alloc-heap ar n)
 
 ------------------------------------------------------------------------
 -- D765 (plan 0.159, "Certified has no unproved parameters"): THE STACK IS IN

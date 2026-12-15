@@ -127,7 +127,7 @@ names-nr x n = go x (fpView x) n
     go : ∀ y {l} → FpView y → names y ≡ just l → room? y ≡ false
     go .(instr-ctrl c) (fv-ctrl c)        n = refl
     go .(instr-room k) (fv-room k)        ()
-    go .(instr-alloc-heap k) (fv-alloc k) ()
+    go .(instr-alloc-heap ar k) (fv-alloc k) ()
     go .(instr-free-heap k) (fv-free k)   ()
     go y               (fv-other ct _ _)  n = ⊥-elim (just≢nothing (trans (sym n) (cong names-at ct)))
 
@@ -296,7 +296,7 @@ private
   is-entry .(instr-ctrl (c-start _ _)) (fv-ctrl (c-start _ _)) ()
   is-entry .(instr-ctrl c-leave) (fv-ctrl c-leave) ()
   is-entry .(instr-room _) (fv-room _) ()
-  is-entry .(instr-alloc-heap _) (fv-alloc _) ()
+  is-entry .(instr-alloc-heap ar _) (fv-alloc _) ()
   is-entry .(instr-free-heap _) (fv-free _) ()
   is-entry y (fv-other ct _ _) e = ⊥-elim (t≢f (trans (sym e) (entry-other y ct)))
 

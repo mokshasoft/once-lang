@@ -545,7 +545,7 @@ imageI-noroom (instr-store _ _) _ = refl
 imageI-noroom instr-call-closure       _ = refl
 imageI-noroom (instr-sigop _)          _ = refl
 imageI-noroom instr-save-closure-reg   _ = refl
-imageI-noroom (instr-alloc-heap _)     _ = refl
+imageI-noroom (instr-alloc-heap ar _)     _ = refl
 imageI-noroom (instr-reg-op _)         _ = refl
 imageI-noroom (instr-ctrl _)           _ = refl
 imageI-noroom (instr-free-heap _)      _ = refl
@@ -634,7 +634,7 @@ module NeedFacts {FS : FrameSemantics} where
   call-boundary (instr-ctrl c-leave)               ()
   call-boundary (instr-sigop _)          ()
   call-boundary instr-save-closure-reg   ()
-  call-boundary (instr-alloc-heap _)     ()
+  call-boundary (instr-alloc-heap ar _)     ()
   call-boundary (instr-reg-op _)         ()
   call-boundary (instr-free-heap _)      ()
   call-boundary (instr-room _)           ()

@@ -56,7 +56,7 @@ module X {FS : FrameSemantics} (C : Classes) where
   data InExp (s : ℕ) (P : AbstractTrace) (i : AbstractInstr) : Set where
     in-kept  : i ∈ P → (∀ k → i ≡ instr-alloc-heap k → ⊥) → (∀ k → i ≡ instr-free-heap k → ⊥)
              → (∀ k → i ≡ instr-free-chain k → ⊥) → InExp s P i
-    in-alloc : ∀ n k → fetch P n ≡ just (instr-alloc-heap k) → i ∈ alloc-code C (n + s) k → InExp s P i
+    in-alloc : ∀ n k → fetch P n ≡ just (instr-alloc-heap ar k) → i ∈ alloc-code C (n + s) k → InExp s P i
     in-free  : ∀ k → i ∈ free-code C k → InExp s P i
     -- D633: of a chain free's splice
     in-chain : ∀ k → i ∈ chain-code C k → InExp s P i
@@ -101,7 +101,7 @@ module X {FS : FrameSemantics} (C : Classes) where
       by (inj₂ m′) = up (in-exp (suc s) P m′)
 
   -- …and an alloc's code is in it, whole
-  alloc-in : ∀ s P n k → fetch P n ≡ just (instr-alloc-heap k) → ∀ {i} → i ∈ alloc-code C (n + s) k → i ∈ expand-from C s P
+  alloc-in : ∀ s P n k → fetch P n ≡ just (instr-alloc-heap ar k) → ∀ {i} → i ∈ alloc-code C (n + s) k → i ∈ expand-from C s P
   alloc-in s []      n       k () m
   alloc-in s (x ∷ P) zero    k refl m = ∈-++⁺ˡ m
   alloc-in s (x ∷ P) (suc n) k f {i} m =

@@ -110,7 +110,7 @@ data Gen : AbstractInstr → Set where
   g-lat0  : Gen (load-at 0)
   g-sat0  : Gen (store-at 0)
   g-tag0  : Gen (instr-load-tag-lit 0)
-  g-alloc : ∀ n → 1 ≤ n → Gen (instr-alloc-heap n)
+  g-alloc : ∀ n → 1 ≤ n → Gen (instr-alloc-heap ar n)
   g-ctrl  : ∀ c → GenCtrl c → Gen (instr-ctrl c)
 
 module Code (C : Classes) (small : 3 + count C ≤ rec-size) (in-range : ∀ k → cls C k < count C) (fits : ∀ k → k ≤ bsz C k) where

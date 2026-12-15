@@ -58,7 +58,7 @@ private
 
   -- a called site: an allocation's or a free's call, or the instruction itself
   data Called : AbstractInstr → Set where
-    c-alloc : ∀ k → Called (instr-alloc-heap k)
+    c-alloc : ∀ {ar} k → Called (instr-alloc-heap ar k)
     c-free  : ∀ k → Called (instr-free-heap k)
     c-same  : ∀ {i} → site-call i ≡ i → Called i
 
@@ -97,7 +97,7 @@ module _ (ks : List ℕ) (b rsv : ℕ) (T : AbstractTrace) where
 
   module _ (em : Emitted P)
            (ks-pos : ∀ k → k ∈ ks → 1 ≤ k)
-           (sz     : ∀ q k → (fetch T q ≡ just (instr-alloc-heap k)) ⊎ (fetch T q ≡ just (instr-free-heap k)) → k ∈ ks)
+           (sz     : ∀ q k → (Σ AbstractReg λ ar → fetch T q ≡ just (instr-alloc-heap ar k)) ⊎ (fetch T q ≡ just (instr-free-heap k)) → k ∈ ks)
            (nc     : ∀ q i f → fetch T q ≡ just i → i ≡ instr-ctrl (c-call-fn f) → NotR (e-fn f))
            (nl     : ∀ q i m → fetch T q ≡ just i → once-label-of i ≡ just m → ¬ skip-label ≡ m)
            where

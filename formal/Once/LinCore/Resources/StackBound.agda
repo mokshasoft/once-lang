@@ -68,7 +68,7 @@ slots-ea (instr-store _ _) s a = refl
 slots-ea instr-call-closure s a = refl
 slots-ea (instr-sigop si) s a = refl
 slots-ea instr-save-closure-reg s a = refl
-slots-ea (instr-alloc-heap n) s a = refl
+slots-ea (instr-alloc-heap ar n) s a = refl
 slots-ea (instr-reg-op r) s a = refl
 slots-ea (instr-ctrl c) s a = refl
 slots-ea (instr-free-heap n) s a = refl
@@ -339,7 +339,7 @@ module Steps (prog : AbstractTrace) (S : Seg prog) where
   step instr-save-closure-reg   fs I fe =
     save-keeps (Good prog) (regRd (floc fs) Input1) fs
       (inj₂ (mkInv (trans (cur I) (sym (fall (fpc fs) instr-save-closure-reg fe refl refl))) (svd I))) (inj₁ refl)
-  step (instr-alloc-heap n)     fs I fe = straight (instr-alloc-heap n) fs I fe refl refl
+  step (instr-alloc-heap ar n)     fs I fe = straight (instr-alloc-heap ar n) fs I fe refl refl
   step (instr-reg-op out-nz)    fs I fe = nz fs (readReg (LocState.regs (floc fs)) Output) I fe
   step (instr-free-heap n)      fs I fe = straight (instr-free-heap n) fs I fe refl refl
   step (instr-free-chain n)     fs I fe = straight (instr-free-chain n) fs I fe refl refl

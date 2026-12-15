@@ -1189,6 +1189,7 @@ module FlatMachine {FS : FrameSemantics} where
   flat-exec-instr (instr-reg-op out-nz)                  _    fs =
     do-nz (readReg (regs (floc fs)) Output) fs
   flat-exec-instr (instr-reg-op out-z)                   _    fs = flat-step-straight (instr-reg-op out-z) fs
+  flat-exec-instr (instr-reg-op (r-dead d₀))                   _    fs = flat-step-straight (instr-reg-op (r-dead d₀)) fs
   -- the CALL transfers control (D092) and the closure register is flat state
   flat-exec-instr instr-call-closure                     prog fs = do-call prog fs
   flat-exec-instr instr-save-closure-reg                 _    fs = save-closure-at (regRd (floc fs) Input1) fs
@@ -1472,6 +1473,7 @@ module FlatMachine {FS : FrameSemantics} where
           (shifted-nz d (readReg (regs (floc fs')) Output) fs fs' sh)
   shifted-instr d (instr-reg-op (r-sigop si as r))       t₁ t₂ fs fs' _  _  sh = shifted-straight d (instr-reg-op (r-sigop si as r)) fs fs' sh
   shifted-instr d (instr-reg-op out-z)                   t₁ t₂ fs fs' _  _  sh = shifted-straight d (instr-reg-op out-z) fs fs' sh
+  shifted-instr d (instr-reg-op (r-dead d₀))                   t₁ t₂ fs fs' _  _  sh = shifted-straight d (instr-reg-op (r-dead d₀)) fs fs' sh
   shifted-instr d (instr-free-heap k)                   t₁ t₂ fs fs' _  _  sh = shifted-straight d (instr-free-heap k) fs fs' sh
   shifted-instr d (instr-free-chain k)                  t₁ t₂ fs fs' _  _  sh = shifted-straight d (instr-free-chain k) fs fs' sh
   shifted-instr d (instr-room k)                         t₁ t₂ fs fs' _  _  sh = shifted-straight d (instr-room k) fs fs' sh
@@ -1503,6 +1505,7 @@ module FlatMachine {FS : FrameSemantics} where
   flat-exec-instr-prog-irrelevant (instr-alloc-heap _ _)                   t t' fs _  = refl
   flat-exec-instr-prog-irrelevant (instr-reg-op out-nz)                  t t' fs _  = refl
   flat-exec-instr-prog-irrelevant (instr-reg-op out-z)                   t t' fs _  = refl
+  flat-exec-instr-prog-irrelevant (instr-reg-op (r-dead d₀))                   t t' fs _  = refl
   flat-exec-instr-prog-irrelevant (instr-reg-op (r-sigop _ _ _))         t t' fs _  = refl
   flat-exec-instr-prog-irrelevant (instr-free-heap _)                    t t' fs _  = refl
   flat-exec-instr-prog-irrelevant (instr-free-chain _)                   t t' fs _  = refl
@@ -1574,6 +1577,7 @@ module FlatMachine {FS : FrameSemantics} where
   flat-exec-instr-prefix (instr-alloc-heap _ _)       t₁ t₂ fs _  _  = refl
   flat-exec-instr-prefix (instr-reg-op out-nz)      t₁ t₂ fs _  _  = refl
   flat-exec-instr-prefix (instr-reg-op out-z)       t₁ t₂ fs _  _  = refl
+  flat-exec-instr-prefix (instr-reg-op (r-dead d₀))       t₁ t₂ fs _  _  = refl
   flat-exec-instr-prefix (instr-reg-op (r-sigop _ _ _)) t₁ t₂ fs _  _  = refl
   flat-exec-instr-prefix (instr-free-heap _)        t₁ t₂ fs _  _  = refl
   flat-exec-instr-prefix (instr-free-chain _)       t₁ t₂ fs _  _  = refl
@@ -1688,6 +1692,7 @@ module FlatMachine {FS : FrameSemantics} where
   flinkView (instr-sigop _)                        = fv-pres (λ _ _ → refl)
   flinkView (instr-reg-op out-nz)                  = fv-pres (λ _ fs → flink-do-nz (readReg (regs (floc fs)) Output) fs)
   flinkView (instr-reg-op out-z)                   = fv-pres (λ _ fs → flink-straight (instr-reg-op out-z) fs)
+  flinkView (instr-reg-op (r-dead d₀))                   = fv-pres (λ _ fs → flink-straight (instr-reg-op (r-dead d₀)) fs)
   flinkView (instr-reg-op (r-sigop si as d))      = fv-pres (λ _ fs → flink-straight (instr-reg-op (r-sigop si as d)) fs)
   flinkView (instr-free-heap n)                    = fv-pres (λ _ fs → flink-straight (instr-free-heap n) fs)
   flinkView (instr-free-chain n)                   = fv-pres (λ _ fs → flink-straight (instr-free-chain n) fs)

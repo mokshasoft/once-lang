@@ -230,7 +230,7 @@ module DL {FS : FrameSemantics} where
   ilab-sv instr-call-closure = refl
   ilab-sv (instr-sigop _) = refl
   ilab-sv instr-save-closure-reg = refl
-  ilab-sv (instr-alloc-heap _) = refl
+  ilab-sv (instr-alloc-heap ar _) = refl
   ilab-sv (instr-reg-op _) = refl
   ilab-sv (instr-ctrl (c-branch-reg _ _ _)) = refl
   ilab-sv (instr-free-chain _) = refl
@@ -680,7 +680,7 @@ module Inv {FS : FrameSemantics} (bs : List ArithBlock) (b : ℕ) (t : AbstractT
       refs-ok instr-call-closure r jin m = []
       refs-ok (instr-sigop si) r jin m = sig-G si r m ∷ []
       refs-ok instr-save-closure-reg r jin m = []
-      refs-ok (instr-alloc-heap _) r jin m = []
+      refs-ok (instr-alloc-heap ar _) r jin m = []
       refs-ok (instr-reg-op _) r jin m = []
       refs-ok (instr-ctrl (c-branch-reg _ _ n)) r jin m = lab-G (jin n refl) ∷ []
       refs-ok (instr-free-chain _) r jin m = []
@@ -830,7 +830,7 @@ module Inv {FS : FrameSemantics} (bs : List ArithBlock) (b : ℕ) (t : AbstractT
         AllR : AbstractInstr → Set
         AllR i = All Gˣ (instr-refs i)
 
-        alloc-refs : ∀ n k → fetch image n ≡ just (instr-alloc-heap k) → All AllR (Once.CCC.Codegen.AllocExpand.alloc-code C (n + 0) k)
+        alloc-refs : ∀ n k → fetch image n ≡ just (instr-alloc-heap ar k) → All AllR (Once.CCC.Codegen.AllocExpand.alloc-code C (n + 0) k)
         alloc-refs n k f =
             [] ∷ (rec-G ∷ []) ∷ (rec-G ∷ []) ∷ [] ∷ (bump ∷ []) ∷ [] ∷ (rec-G ∷ []) ∷ [] ∷ (rec-G ∷ []) ∷ (rec-G ∷ []) ∷ []
           ∷ (rec-G ∷ []) ∷ (done ∷ []) ∷ [] ∷ (rec-G ∷ []) ∷ [] ∷ [] ∷ [] ∷ []
@@ -1034,7 +1034,7 @@ module Inv {FS : FrameSemantics} (bs : List ArithBlock) (b : ℕ) (t : AbstractT
         AllR : AbstractInstr → Set
         AllR i = All Gᶜ (instr-refs i)
 
-        alloc-refs : ∀ n k → fetch imageᵒ n ≡ just (instr-alloc-heap k) → All AllR (Once.CCC.Codegen.AllocExpand.alloc-code C (n + 0) k)
+        alloc-refs : ∀ n k → fetch imageᵒ n ≡ just (instr-alloc-heap ar k) → All AllR (Once.CCC.Codegen.AllocExpand.alloc-code C (n + 0) k)
         alloc-refs n k f =
             [] ∷ (rec-G ∷ []) ∷ (rec-G ∷ []) ∷ [] ∷ (bump ∷ []) ∷ [] ∷ (rec-G ∷ []) ∷ [] ∷ (rec-G ∷ []) ∷ (rec-G ∷ []) ∷ []
           ∷ (rec-G ∷ []) ∷ (done ∷ []) ∷ [] ∷ (rec-G ∷ []) ∷ [] ∷ [] ∷ [] ∷ []
@@ -1102,7 +1102,7 @@ module Inv {FS : FrameSemantics} (bs : List ArithBlock) (b : ℕ) (t : AbstractT
                     ∈-fetchᵗ (y ∷ xs) (here refl) = 0 , refl
                     ∈-fetchᵗ (y ∷ xs) (there m′)  = let (n , f′) = ∈-fetchᵗ xs m′ in suc n , f′
                     cases : ∀ {n} → (x ≡ instr-alloc-heap k) ⊎ (x ≡ instr-free-heap k) → fetch t n ≡ just x
-                          → (fetch image (suc n) ≡ just (instr-alloc-heap k)) ⊎ (fetch image (suc n) ≡ just (instr-free-heap k))
+                          → (fetch image (suc n) ≡ just (instr-alloc-heap ar k)) ⊎ (fetch image (suc n) ≡ just (instr-free-heap k))
                     cases (inj₁ refl) f′ = inj₁ f′
                     cases (inj₂ refl) f′ = inj₂ f′
 

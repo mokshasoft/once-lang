@@ -647,7 +647,7 @@ private
           is-entry instr-call-closure ()
           is-entry (instr-sigop _) ()
           is-entry instr-save-closure-reg ()
-          is-entry (instr-alloc-heap _) ()
+          is-entry (instr-alloc-heap ar _) ()
           is-entry (instr-reg-op _) ()
           is-entry (instr-free-heap _) ()
           is-entry (instr-room _) ()

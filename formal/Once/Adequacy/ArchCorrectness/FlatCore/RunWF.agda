@@ -490,7 +490,7 @@ pcView (instr-room _)                    ()
 pcView instr-call-closure                     _ = pv-call refl
 pcView (instr-sigop _)                        _ = pv-suc tt tt (λ _ _ → inj₁ refl)
 pcView instr-save-closure-reg                 _ = pv-suc tt tt (λ _ fs → save-adv (regRd (floc fs) Input1) fs)
-pcView (instr-alloc-heap _)                   _ = pv-suc tt tt (λ _ _ → inj₁ refl)
+pcView (instr-alloc-heap ar _)                   _ = pv-suc tt tt (λ _ _ → inj₁ refl)
 pcView (instr-reg-op out-nz)                  _ = pv-suc tt tt (λ _ fs → nz-pc (readReg (regs (floc fs)) Output) fs)
 pcView (instr-reg-op (r-sigop si as d))       _ = pv-suc tt tt (λ _ fs → slot-adv (instr-reg-op (r-sigop si as d)) fs)
 pcView (instr-free-chain n)                   _ = pv-suc tt tt (λ _ fs → slot-adv (instr-free-chain n) fs)
@@ -957,10 +957,10 @@ ptr-bounds-step (instr-free-heap n)     prog fs r ftq ff wfS wf = flat-ptr-bound
 ptr-bounds-step (instr-free-chain n)    prog fs r ftq ff wfS wf = flat-ptr-bounds (instr-free-chain n) prog fs ff (λ { _ () }) wfS wf
 ptr-bounds-step (instr-room n)     prog fs r ftq ff wfS wf = flat-ptr-bounds (instr-room n) prog fs ff (λ { _ () }) wfS wf
 -- THE PRODUCER: the emitter's alloc discipline comes in through the premise.
-ptr-bounds-step (instr-alloc-heap k) prog fs r ftq ff wfS wf =
-  flat-ptr-bounds (instr-alloc-heap k) prog fs ff
+ptr-bounds-step (instr-alloc-heap ar k) prog fs r ftq ff wfS wf =
+  flat-ptr-bounds (instr-alloc-heap ar k) prog fs ff
     (λ n eq → subst AllocMinI eq
-                (emitted-alloc-min prog fs (instr-alloc-heap k) (run-emitted r) ftq))
+                (emitted-alloc-min prog fs (instr-alloc-heap ar k) (run-emitted r) ftq))
     wfS wf
 ptr-bounds-step instr-call-closure prog fs r ftq ff wfS wf =
   flat-ptr-bounds instr-call-closure prog fs ff (λ { _ () }) wfS wf

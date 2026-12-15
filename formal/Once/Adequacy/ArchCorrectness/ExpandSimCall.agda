@@ -70,7 +70,7 @@ module _ (C : Classes) (small : 3 + count C ≤ rec-size)
            (em     : Emitted P) (snd : Sound P start)
            (ks-pos : ∀ k → k ∈ ks → 1 ≤ k)
            (ks-sz  : ∀ k → k ∈ ks → Sz k)
-           (sz     : ∀ q′ k → (fetch T q′ ≡ just (instr-alloc-heap k)) ⊎ (fetch T q′ ≡ just (instr-free-heap k)) → k ∈ ks)
+           (sz     : ∀ q′ k → (Σ AbstractReg λ ar → fetch T q′ ≡ just (instr-alloc-heap ar k)) ⊎ (fetch T q′ ≡ just (instr-free-heap k)) → k ∈ ks)
            (szc    : ∀ q′ k → fetch T q′ ≡ just (instr-free-chain k) → k ∈ ks)
            (nj     : ∀ q′ i m → fetch T q′ ≡ just i → JumpsTo i m → ¬ skip-label ≡ m)
            (nc     : ∀ q′ i f → fetch T q′ ≡ just i → i ≡ instr-ctrl (c-call-fn f) → NotR (e-fn f))
@@ -203,7 +203,7 @@ module _ (C : Classes) (small : 3 + count C ≤ rec-size)
               nope (ho-free k′)  ()
               nope (ho-chain k′) ()
               nope {y} (ho-none h) e′ = clash (subst (λ z → site-call z ≡ z) (sym (trans e′ (site-none h))) (site-none h))
-                where clash : ¬ site-call (instr-alloc-heap k) ≡ instr-alloc-heap k
+                where clash : ¬ site-call (instr-alloc-heap ar k) ≡ instr-alloc-heap k
                       clash ()
 
       no-free : ∀ k x → ¬ instr-free-heap k ≡ site-call x
@@ -217,13 +217,13 @@ module _ (C : Classes) (small : 3 + count C ≤ rec-size)
                       clash ()
 
       -- its allocations and frees: the routines', at the sizes of `ks`
-      sz-alloc′ : ∀ n k → fetch P′ n ≡ just (instr-alloc-heap k) → Sz k
+      sz-alloc′ : ∀ n k → fetch P′ n ≡ just (instr-alloc-heap ar k) → Sz k
       sz-alloc′ n k f = go (where-P′ n _ f)
-        where go : WhereP′ n (instr-alloc-heap k) → Sz k
+        where go : WhereP′ n (instr-alloc-heap ar k) → Sz k
               go (w-start _ ())
               go (w-jmp _ ())
               go (w-rou j _ r) = of (rou ks j _ r)
-                where of : RouI ks (instr-alloc-heap k) → Sz k
+                where of : RouI ks (instr-alloc-heap ar k) → Sz k
                       of (ri-a .k m) = ks-sz k m
               go (w-lab _ ())
               go (w-own q′ i′ _ ft ei) = ⊥-elim (no-alloc k i′ ei)

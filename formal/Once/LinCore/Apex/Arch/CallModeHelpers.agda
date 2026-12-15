@@ -111,7 +111,7 @@ module NewImageCH (tbl : List IRFun) (ir : Once.IR.IR Once.IRTy.Unit Once.IRTy.U
       ks-pos : ∀ k → k ∈ ksᶜ → 1 Data.Nat.≤ k
       ks-pos = OS.dsizes-pos image (Emitted.em-alloc emitted)
 
-      ks-in : ∀ q k → (fetch LI.tail q ≡ just (instr-alloc-heap k)) ⊎ (fetch LI.tail q ≡ just (instr-free-heap k)) → k ∈ ksᶜ
+      ks-in : ∀ q k → (fetch LI.tail q ≡ just (instr-alloc-heap ar k)) ⊎ (fetch LI.tail q ≡ just (instr-free-heap k)) → k ∈ ksᶜ
       ks-in q k e = OS.in-dsizes image (Data.Nat.suc q) k e
 
       emᵒ : Emitted imageᵒ

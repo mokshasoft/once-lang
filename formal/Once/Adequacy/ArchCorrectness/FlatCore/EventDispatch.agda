@@ -237,7 +237,7 @@ module Dispatch (sup : Supply) where
   ctrl-le instr-call-closure = z≤n
   ctrl-le (instr-sigop _) = z≤n
   ctrl-le instr-save-closure-reg = z≤n
-  ctrl-le (instr-alloc-heap _) = z≤n
+  ctrl-le (instr-alloc-heap ar _) = z≤n
   ctrl-le (instr-reg-op _) = z≤n
   ctrl-le (instr-ctrl c) = ctrl-len c
 
@@ -1300,8 +1300,8 @@ module Dispatch (sup : Supply) where
             rec-halt : ∀ b → halted (ExecFinal.rec-store {FS} k (just (AtDynamic (heap-loc (mkHeapRef 0) k))) b (readReg (regs (floc fs)) r) (floc fs)) ≡ halted (floc fs)
             rec-halt true  = writeLoc-halted (floc fs) (AtDynamic (heap-loc (mkHeapRef 0) k)) (readReg (regs (floc fs)) r)
             rec-halt false = refl
-    events-running-fetch {hv} n ev env prog fs s (instr-alloc-heap k) cc bg wf h ftq =
-      ccc-step-bs n (events-agree n) ev env prog fs s (instr-alloc-heap k)
+    events-running-fetch {hv} n ev env prog fs s (instr-alloc-heap ar k) cc bg wf h ftq =
+      ccc-step-bs n (events-agree n) ev env prog fs s (instr-alloc-heap ar k)
         (bs-alloc-heap bss prog fs s k cc h ftq
            (wf-regs (inv-wf wf) Input1)
            (inv-closure wf)
@@ -1311,8 +1311,8 @@ module Dispatch (sup : Supply) where
            -- the allocation's room, from the budget (plan 0.123 A.4 step 5)
            (fresh-of bg (dataCorr cc) ftq)
            (sp-range (dataCorr cc)))
-        (λ _ → bg-alloc bg ftq refl refl refl refl (straight-frame (instr-alloc-heap k) fs)
-                  (fret-straight (instr-alloc-heap k) fs) (straight-saved (instr-alloc-heap k) fs)) wf ftq h refl tt tt h
+        (λ _ → bg-alloc bg ftq refl refl refl refl (straight-frame (instr-alloc-heap ar k) fs)
+                  (fret-straight (instr-alloc-heap ar k) fs) (straight-saved (instr-alloc-heap ar k) fs)) wf ftq h refl tt tt h
     -- a free (plan 0.146: the new image emits one), past its gate (D470, the run is sound): no code
     events-running-fetch {hv} n ev env prog fs s (instr-free-heap k) cc bg wf h ftq =
       ccc-step-bs n (events-agree n) ev env prog fs s (instr-free-heap k) (bs-free-heap bss prog fs s k cc h ftq gk)

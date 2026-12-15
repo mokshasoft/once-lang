@@ -144,7 +144,7 @@ flat-same-frames (instr-room n) prog fs ff = mkSameFrames refl refl refl refl
 flat-same-frames instr-call-closure       prog fs ()
 flat-same-frames (instr-sigop si)         prog fs ff = mkSameFrames refl refl refl refl
 flat-same-frames instr-save-closure-reg   prog fs ff = save-keeps (λ t → SameFrames t fs) (regRd (floc fs) Input1) fs (mkSameFrames refl refl refl refl) (mkSameFrames refl refl refl refl)
-flat-same-frames (instr-alloc-heap k)     prog fs ff = mkSameFrames refl refl refl refl
+flat-same-frames (instr-alloc-heap ar k)     prog fs ff = mkSameFrames refl refl refl refl
 flat-same-frames (instr-reg-op out-nz)    prog fs ff = sf-nz (readReg (regs (floc fs)) Output) fs
 flat-same-frames (instr-reg-op (r-sigop si as d)) prog fs ff =
   straight-keeps (λ t → SameFrames t fs) (instr-reg-op (r-sigop si as d)) fs (mkSameFrames refl refl refl refl) (mkSameFrames refl refl refl refl)

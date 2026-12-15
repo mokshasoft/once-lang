@@ -218,12 +218,12 @@ module _ (prog : AbstractTrace) where
   run-label x l h f = one h f refl
 
   -- the bump: the counter's block, of the size asked
-  run-alloc : ∀ x n → LocState.halted (floc x) ≡ false → fetch prog (fpc x) ≡ just (instr-alloc-heap n)
-            → FlatSteps prog 1 x (record x { floc = record (floc x) { regs = writeReg (LocState.regs (floc x)) Output (blk (AllocState.next-heap-ref (falloc x))) }
+  run-alloc : ∀ x d n → LocState.halted (floc x) ≡ false → fetch prog (fpc x) ≡ just (instr-alloc-heap d n)
+            → FlatSteps prog 1 x (record x { floc = record (floc x) { regs = writeReg (LocState.regs (floc x)) d (blk (AllocState.next-heap-ref (falloc x))) }
                                            ; falloc = record (falloc x) { next-heap-ref = suc (AllocState.next-heap-ref (falloc x))
                                                                         ; block-size = size-with n (AllocState.next-heap-ref (falloc x)) (AllocState.block-size (falloc x)) }
                                            ; fpc = suc (fpc x) })
-  run-alloc x n h f = one h f refl
+  run-alloc x d n h f = one h f refl
 
   -- Output := a block's first word (Input1 the block, its word a value)
   run-load-at0 : ∀ x b w → readReg (LocState.regs (floc x)) Input1 ≡ blk b

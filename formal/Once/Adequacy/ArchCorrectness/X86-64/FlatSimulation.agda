@@ -2001,7 +2001,7 @@ block-step-free-chain {hv} prog fs s n cc h ft g nf =
 -- allocated ref) and the fresh-cell premises are the routing site's obligations.
 block-step-alloc-heap : ∀ {hv : HeapView} prog fs s n → (cc : CompiledCorr hv prog fs s)
   → halted (floc fs) ≡ false
-  → fetch prog (fpc fs) ≡ just (instr-alloc-heap n)
+  → fetch prog (fpc fs) ≡ just (instr-alloc-heap ar n)
   → sv-below (next-heap-ref (falloc fs)) (readReg (regs (floc fs)) Input1)
   → sv-below (next-heap-ref (falloc fs)) (fclosure fs)   -- D097: the closure register
   → (∀ i → sv-below (next-heap-ref (falloc fs)) (readReg (regs (floc fs)) (Gp i)))   -- plan 0.159 R4 (D530): the registers
@@ -2019,7 +2019,7 @@ block-step-alloc-heap : ∀ {hv : HeapView} prog fs s n → (cc : CompiledCorr h
   -- only thing missing is that `%rsp` is representable: a register's range.
   → X.readReg (xregs s) rsp < X.W.modulus
   → BlockStep (C.FlatCorrespondence.extend-view hv (next-heap-ref (falloc fs)) n (C.FlatCorrespondence.FlatCorr.dom-fresh (dataCorr cc)) rm)
-              prog fs s (instr-alloc-heap n)
+              prog fs s (instr-alloc-heap ar n)
 block-step-alloc-heap {hv} prog fs s n cc h ft wf1 wfcl wfgp wf-heap wf-stack fresh-abs rm sp-fits =
   post-add , exec-eq , record { dataCorr = dataPost ; pc-off = pco' ; ret-eq = ret-eq cc ; code-eq = code-eq cc }
   where
@@ -2028,14 +2028,14 @@ block-step-alloc-heap {hv} prog fs s n cc h ft wf1 wfcl wfgp wf-heap wf-stack fr
     halt-s = trans (C.FlatCorrespondence.FlatCorr.halt-eq dc) h
     fetch-mov : X.fetch (compile-trace prog) (X.State.pc s) ≡ just (mov (reg rax) (reg r15))
     fetch-mov = trans (cong (X.fetch (compile-trace prog)) po)
-                      (fetch-block-head prog (fpc fs) (instr-alloc-heap n) ft)
+                      (fetch-block-head prog (fpc fs) (instr-alloc-heap ar n) ft)
     post-mov : X.State
     post-mov = record s { regs = xwriteReg (xregs s) rax (xreadReg (xregs s) r15) ; pc = pc s + 1 }
     step1 : X.step-not-halted (compile-trace prog) s ≡ just post-mov
     step1 = step-mov-rr {compile-trace prog} {s} {rax} {r15} fetch-mov
     fetch-add : X.fetch (compile-trace prog) (X.State.pc post-mov) ≡ just (add (reg r15) (imm (slots n)))
     fetch-add = trans (cong (λ p → X.fetch (compile-trace prog) (p + 1)) po)
-                      (fetch-block-2nd prog (fpc fs) (instr-alloc-heap n) ft)
+                      (fetch-block-2nd prog (fpc fs) (instr-alloc-heap ar n) ft)
     post-add : X.State
     post-add = record post-mov { regs = xwriteReg (xregs post-mov) r15 (xreadReg (xregs post-mov) r15 + slots n)
                                ; flags = updateFlags (xreadReg (xregs post-mov) r15 + slots n)
@@ -2064,13 +2064,13 @@ block-step-alloc-heap {hv} prog fs s n cc h ft wf1 wfcl wfgp wf-heap wf-stack fr
     exec-eq = trans (exec-1 {compile-trace prog} {1} {s} {post-mov} halt-s step1 halt-s)
                     (exec-1 {compile-trace prog} {0} {post-mov} {post-add} halt-s step2 halt-s)
     dataPost : C.FlatCorrespondence.FlatCorr (C.FlatCorrespondence.extend-view hv (next-heap-ref (falloc fs)) n (C.FlatCorrespondence.FlatCorr.dom-fresh dc) rm)
-                          (flat-exec-instr (instr-alloc-heap n) prog fs) post-add
+                          (flat-exec-instr (instr-alloc-heap ar n) prog fs) post-add
     dataPost = C.FlatCorrespondence.sim-alloc-heap n fs s _ dc
                  wf1 wfcl wfgp wf-heap wf-stack fresh-abs rm
                  (C.sets-2roles-x86 s role-out role-heap _ _ _ _ (λ ()))
-    pco' : X.State.pc post-add ≡ blk-off prog (fpc (flat-exec-instr (instr-alloc-heap n) prog fs))
+    pco' : X.State.pc post-add ≡ blk-off prog (fpc (flat-exec-instr (instr-alloc-heap ar n) prog fs))
     pco' = trans (trans (cong (λ p → (p + 1) + 1) po) (+-assoc (blk-off prog (fpc fs)) 1 1))
-                 (sym (blk-off-suc prog (fpc fs) (instr-alloc-heap n) ft))
+                 (sym (blk-off-suc prog (fpc fs) (instr-alloc-heap ar n) ft))
 
 -- Plan 0.123 A.4: THE ROOM CHECK, `leaq 8k(%r15), %r11 ; cmpq %rsp, %r11 ;
 -- jbe 1f ; call once_exhausted ; 1:`. The flat step is a no-op. If the sum is

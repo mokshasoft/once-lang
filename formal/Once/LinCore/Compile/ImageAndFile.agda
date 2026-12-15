@@ -85,6 +85,11 @@ fileOfImage rooms B a inl im bs ex = Backend.file B (dom 0 (Rooms.room-checks ro
 InlineOp : Set₁
 InlineOp = Once.CCC.Machine.SMCore.RegOps
 
+-- (plan 0.159) the arch's register ops at an allocator mode: an allocation may write any register in
+-- the inline mode only (`RegOps.alloc-any`; by call the routine answers in Output)
+opsAt : Bool → InlineOp → InlineOp
+opsAt inl io = record io { alloc-any = inl }
+
 imageU : InlineOp → ℕ → ∀ {Γ} (ds : Once.LinCore.Core.Syntax.Defs fmt Γ) (f : Once.LinCore.Core.Syntax.LTm fmt Γ Once.LinCore.Core.Syntax.One Once.LinCore.Core.Syntax.One)
        → (U : Once.LinCore.Image.Universe.Univ fmt bw) → Once.LinCore.Image.Universe.univ fmt bw ds f ≡ U → AbstractTrace
 imageU io k ds f U e =

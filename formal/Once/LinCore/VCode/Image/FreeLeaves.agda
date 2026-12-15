@@ -189,7 +189,7 @@ keep (instr-store _ _)                     ne h o = refl
 keep instr-call-closure                    ne h o = refl
 keep (instr-sigop _)                       ne h o = refl
 keep instr-save-closure-reg                ne h o = refl
-keep (instr-alloc-heap _)                  ne h o = refl
+keep (instr-alloc-heap ar _)                  ne h o = refl
 keep (instr-reg-op _)                      ne h o = refl
 keep (instr-free-heap _)                   ne h o = refl
 keep (instr-room _)                        ne h o = refl
@@ -211,7 +211,7 @@ entry-dec (instr-store _ _)                  = inj₁ refl
 entry-dec instr-call-closure                 = inj₁ refl
 entry-dec (instr-sigop _)                    = inj₁ refl
 entry-dec instr-save-closure-reg             = inj₁ refl
-entry-dec (instr-alloc-heap _)               = inj₁ refl
+entry-dec (instr-alloc-heap ar _)               = inj₁ refl
 entry-dec (instr-reg-op _)                   = inj₁ refl
 entry-dec (instr-free-heap _)                = inj₁ refl
 entry-dec (instr-room _)                     = inj₁ refl
@@ -233,7 +233,7 @@ ol-names (instr-store _ _)                  ()
 ol-names instr-call-closure                 ()
 ol-names (instr-sigop _)                    ()
 ol-names instr-save-closure-reg             ()
-ol-names (instr-alloc-heap _)               ()
+ol-names (instr-alloc-heap ar _)               ()
 ol-names (instr-reg-op _)                   ()
 ol-names (instr-free-heap _)                ()
 ol-names (instr-room _)                     ()
@@ -254,7 +254,7 @@ lab-ol (instr-store _ _)                  ()
 lab-ol instr-call-closure                 ()
 lab-ol (instr-sigop _)                    ()
 lab-ol instr-save-closure-reg             ()
-lab-ol (instr-alloc-heap _)               ()
+lab-ol (instr-alloc-heap ar _)               ()
 lab-ol (instr-reg-op _)                   ()
 lab-ol (instr-free-heap _)                ()
 lab-ol (instr-room _)                     ()

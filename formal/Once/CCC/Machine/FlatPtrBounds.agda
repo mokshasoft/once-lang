@@ -532,7 +532,7 @@ pb-abstract (instr-sigop si) ls alloc ff am wfS wf =
 pb-abstract instr-save-closure-reg   ls alloc ff am wfS wf = wf
 -- THE PRODUCER: fresh block start, `n ≥ 1` cells (the emitter premise);
 -- everything old keeps its size (`StoreWF` freshness + `size-with-old`).
-pb-abstract (instr-alloc-heap n) ls alloc ff am wfS wf = record
+pb-abstract (instr-alloc-heap ar n) ls alloc ff am wfS wf = record
   { pb-regs  = λ r → go r (readReg-write (regs ls) Output r fresh)
   ; pb-heap  = λ hl → pbm-ext n st bs (heapMem ls hl) (wf-heap wfS hl) (pb-heap wf hl)
   ; pb-stack = λ f k → pbm-ext n st bs (stackMem ls f k) (wf-stack wfS f k) (pb-stack wf f k) }
@@ -659,8 +659,8 @@ flat-ptr-bounds (instr-sigop si)         prog fs ff am wfS wf =
   pb-abstract (instr-sigop si) (floc fs) (falloc fs) ff am wfS wf
 flat-ptr-bounds instr-save-closure-reg   prog fs ff am wfS wf =
   save-keeps PtrBoundsWF (regRd (floc fs) Input1) fs (pb-abstract instr-save-closure-reg (floc fs) (falloc fs) ff am wfS wf) (pb-fault _ (floc fs) wf)
-flat-ptr-bounds (instr-alloc-heap k)     prog fs ff am wfS wf =
-  pb-abstract (instr-alloc-heap k) (floc fs) (falloc fs) ff am wfS wf
+flat-ptr-bounds (instr-alloc-heap ar k)     prog fs ff am wfS wf =
+  pb-abstract (instr-alloc-heap ar k) (floc fs) (falloc fs) ff am wfS wf
 flat-ptr-bounds (instr-reg-op out-nz)    prog fs ff am wfS wf =
   pb-nz-step (readReg (regs (floc fs)) Output) fs wf
 flat-ptr-bounds (instr-reg-op (r-sigop si as d)) prog fs ff am wfS wf =

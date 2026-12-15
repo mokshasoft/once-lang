@@ -262,6 +262,7 @@ compile-abstract instr-save-closure-reg =
 -- rax := −CF, rax := 1 − CF.
 compile-abstract (instr-reg-op out-nz)             = cmp (reg rax) (imm 1) ∷ sbb (reg rax) (reg rax) ∷ add (reg rax) (imm 1) ∷ []
 compile-abstract (instr-reg-op out-z)              = cmp (reg rax) (imm 1) ∷ sbb (reg rax) (reg rax) ∷ imul rax (reg rax) ∷ []
+compile-abstract (instr-reg-op (r-dead _))         = []
 -- ★ D628: a register-operand SigOp (`RegSigop`: a chain body inline, any other the block's call)
 compile-abstract (instr-reg-op (r-sigop si as d)) = rsigop-x86 si (Data.List.map ropnd-of as) (reg-for d)
 -- Plan 0.32 (M3): flat control flow lowers 1-to-1 to x86 (the whole point

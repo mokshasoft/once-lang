@@ -164,7 +164,7 @@ module _ (ks : List ℕ) (b₀ rsv : ℕ) (T₀ : AbstractTrace) where
   -- ★ the outlined program's leaf points, from the program's: its sites call routines of `ks`,
   -- name no skip label and call no routine by name
   leaves : ∀ {A} → Leaves A P
-         → (∀ q k → (fetch T₀ q ≡ just (instr-alloc-heap k)) ⊎ (fetch T₀ q ≡ just (instr-free-heap k)) → k ∈ ks)
+         → (∀ q k → (fetch T₀ q ≡ just (instr-alloc-heap ar k)) ⊎ (fetch T₀ q ≡ just (instr-free-heap k)) → k ∈ ks)
          → (∀ q i m → fetch T₀ q ≡ just i → once-label-of i ≡ just m → ¬ skip-label ≡ m)
          → (∀ q i f → fetch T₀ q ≡ just i → i ≡ instr-ctrl (c-call-fn f) → NotR (e-fn f))
          → Leaves A P′

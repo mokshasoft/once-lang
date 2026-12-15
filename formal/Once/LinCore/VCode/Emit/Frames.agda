@@ -147,7 +147,7 @@ Ok (instr-store r (p-rec _))      s f = ⊤
 Ok instr-call-closure             s f = ⊤
 Ok (instr-sigop {B = B} si)       s f = in-memory? B ≡ true → InF f (sv-as-loc (readReg (regs s) Output))
 Ok instr-save-closure-reg         s f = ⊤
-Ok (instr-alloc-heap _)           s f = ⊤
+Ok (instr-alloc-heap ar _)           s f = ⊤
 Ok (instr-reg-op _)               s f = ⊤
 Ok (instr-ctrl _)                 s f = ⊤
 Ok (instr-free-heap _)            s f = ⊤
@@ -261,7 +261,7 @@ exec-other (instr-store r p)        s al o = guard-other _ (store-ok? r p s) s (
 exec-other instr-call-closure       s al o = other-refl _ s
 exec-other (instr-sigop {B = B} si) s al o = sigop-other _ B (in-memory? B) (sv-as-loc (readReg (regs s) Output)) (sigop-answer si s) s o
 exec-other instr-save-closure-reg   s al o = other-refl _ s
-exec-other (instr-alloc-heap n)     s al o = other-refl _ s
+exec-other (instr-alloc-heap ar n)     s al o = other-refl _ s
 exec-other (instr-reg-op op)        s al o = other-refl _ s
 exec-other (instr-ctrl c)           s al o = other-refl _ s
 exec-other (instr-free-heap n)      s al o = other-refl _ s
@@ -409,7 +409,7 @@ OkB (instr-store r (p-rec _))      s f b = ⊤
 OkB instr-call-closure             s f b = ⊤
 OkB (instr-sigop {B = B} si)       s f b = in-memory? B ≡ true → ∀ loc → sv-as-loc (readReg (regs s) Output) ≡ just loc → Away f b (tsize B) (just loc)
 OkB instr-save-closure-reg         s f b = ⊤
-OkB (instr-alloc-heap _)           s f b = ⊤
+OkB (instr-alloc-heap ar _)           s f b = ⊤
 OkB (instr-reg-op _)               s f b = ⊤
 OkB (instr-ctrl _)                 s f b = ⊤
 OkB (instr-free-heap _)            s f b = ⊤
@@ -463,7 +463,7 @@ exec-slot b (instr-store r p)        s al o = guard-slot _ b (store-ok? r p s) s
 exec-slot b instr-call-closure       s al o = refl
 exec-slot b (instr-sigop {B = B} si) s al o = sigop-slot _ b B (in-memory? B) (sv-as-loc (readReg (regs s) Output)) (sigop-answer si s) s o
 exec-slot b instr-save-closure-reg   s al o = refl
-exec-slot b (instr-alloc-heap n)     s al o = refl
+exec-slot b (instr-alloc-heap ar n)     s al o = refl
 exec-slot b (instr-reg-op op)        s al o = refl
 exec-slot b (instr-ctrl c)           s al o = refl
 exec-slot b (instr-free-heap n)      s al o = refl
@@ -510,7 +510,7 @@ exec-saved (instr-store r p)      s al = refl
 exec-saved instr-call-closure     s al = refl
 exec-saved (instr-sigop si)       s al = refl
 exec-saved instr-save-closure-reg s al = refl
-exec-saved (instr-alloc-heap n)   s al = refl
+exec-saved (instr-alloc-heap ar n)   s al = refl
 exec-saved (instr-reg-op op)      s al = refl
 exec-saved (instr-ctrl c)         s al = refl
 exec-saved (instr-free-heap n)    s al = refl

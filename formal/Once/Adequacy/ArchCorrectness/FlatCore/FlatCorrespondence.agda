@@ -2063,7 +2063,7 @@ sim-alloc-heap : ∀ {hv : HeapView} (n : ℕ)
                (rreg s heap-reg)
                (rreg s heap-reg + slots n)
   → FlatCorr (extend-view hv (next-heap-ref (falloc fs)) n (dom-fresh corr) rm)
-             (flat-exec-instr (instr-alloc-heap n) [] fs) s'
+             (flat-exec-instr (instr-alloc-heap ar n) [] fs) s'
 sim-alloc-heap {hv} n fs s s' corr wf1 wfcl wfgp wf-heap wf-stack fresh-abs rm s2 = record
   { gp-eq   = λ i re ok → trans (trans (off-roles s2 (role-gp i) {re} (λ ()) (λ ())) (gp-eq corr i re ok)) (sym (enc-ext hv st n dfr rm (readReg (regs (floc fs)) (Gp i)) (wfgp i)))
   ; in1-eq  = λ ok → trans (trans (off-roles s2 role-in1 (λ ()) (λ ())) (in1-eq corr ok)) (sym (enc-ext hv st n dfr rm (readReg (regs (floc fs)) Input1) wf1))

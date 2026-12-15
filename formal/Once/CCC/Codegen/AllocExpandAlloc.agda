@@ -150,7 +150,7 @@ module Bump (prog : AbstractTrace) (x : FlatState) (h σ n j₁ m : ℕ) (Lb Ld 
             (f₅ : fetch prog j₁ ≡ just (instr-ctrl (c-label Lb)))
             (f₆ : fetch prog (1 + j₁) ≡ just (load-rec w-s1))
             (f₇ : fetch prog (2 + j₁) ≡ just mov-to-input)
-            (f₈ : fetch prog (3 + j₁) ≡ just (instr-alloc-heap m))
+            (f₈ : fetch prog (3 + j₁) ≡ just (instr-alloc-heap ar m))
             (f₉ : fetch prog (4 + j₁) ≡ just (instr-ctrl (c-label Ld)))
             (hx : LocState.halted (floc x) ≡ false) (nx : AllocState.next-heap-ref (falloc x) ≡ suc n)
             (hd : LocState.heapMem (floc x) (rec-loc h) ≡ just (blk σ))
@@ -319,7 +319,7 @@ module AStep (C : Classes) (P : AbstractTrace) (Sz : ℕ → Set)
              (uniform  : ∀ k k′ → Sz k → Sz k′ → cls C k ≡ cls C k′ → bsz C k ≡ bsz C k′)
              (fits     : ∀ k → k ≤ bsz C k)
              (in-range : ∀ k → cls C k < count C)
-             (sz-alloc : ∀ n k → fetch P n ≡ just (instr-alloc-heap k) → Sz k)
+             (sz-alloc : ∀ n k → fetch P n ≡ just (instr-alloc-heap ar k) → Sz k)
              (img      : ∀ n m → fetch P n ≡ just (instr-ctrl (c-label m)) → ImgL m) where
   open Rel
 
@@ -334,7 +334,7 @@ module AStep (C : Classes) (P : AbstractTrace) (Sz : ℕ → Set)
   succ-of : ∀ {a m} → a < m → Σ ℕ λ n → m ≡ suc n
   succ-of {m = suc n} _ = n , refl
 
-  module Setup {fs gs} (R : Rel C P Sz fs gs) (k : ℕ) (f : fetch P (fpc fs) ≡ just (instr-alloc-heap k))
+  module Setup {fs gs} (R : Rel C P Sz fs gs) (k : ℕ) (f : fetch P (fpc fs) ≡ just (instr-alloc-heap ar k))
                (hx : LocState.halted (floc fs) ≡ false) where
     c₀ = cls C k
     h = head-word c₀
@@ -345,7 +345,7 @@ module AStep (C : Classes) (P : AbstractTrace) (Sz : ℕ → Set)
     fe : ∀ j i → fetch (alloc-code C site k) j ≡ just i → fetch E (j + fpc gs) ≡ just i
     fe j i e′ = subst (λ z → fetch E z ≡ just i)
                       (trans (Data.Nat.Properties.+-comm (off C 0 P pc) j) (cong (j +_) (sym (r-pc R))))
-                      (fetch-exp C 0 P pc (instr-alloc-heap k) f j i e′)
+                      (fetch-exp C 0 P pc (instr-alloc-heap ar k) f j i e′)
 
     -- the alloc's own labels, by its site
     at-gs : ∀ j → j + (0 + off C 0 P pc) ≡ j + fpc gs
@@ -365,10 +365,10 @@ module AStep (C : Classes) (P : AbstractTrace) (Sz : ℕ → Set)
     -- the pc after: past the alloc's code
     pc-after : ∀ m → m ≡ 18 + fpc gs → m ≡ off C 0 P (suc pc)
     pc-after m e′ = trans e′ (trans (cong (18 +_) (r-pc R))
-                      (sym (trans (off-suc C 0 P pc (instr-alloc-heap k) f) (Data.Nat.Properties.+-comm (off C 0 P pc) 18))))
+                      (sym (trans (off-suc C 0 P pc (instr-alloc-heap ar k) f) (Data.Nat.Properties.+-comm (off C 0 P pc) 18))))
 
   -- ★ the pop: the class's head block renamed to the new one
-  module PopStep {fs gs} (R : Rel C P Sz fs gs) (k : ℕ) (f : fetch P (fpc fs) ≡ just (instr-alloc-heap k))
+  module PopStep {fs gs} (R : Rel C P Sz fs gs) (k : ℕ) (f : fetch P (fpc fs) ≡ just (instr-alloc-heap ar k))
                  (hx : LocState.halted (floc fs) ≡ false)
                  (wf : WF.StoreWF (AllocState.next-heap-ref (falloc fs)) (floc fs))
                  (cw : WF.sv-below (AllocState.next-heap-ref (falloc fs)) (fclosure fs))
@@ -400,7 +400,7 @@ module AStep (C : Classes) (P : AbstractTrace) (Sz : ℕ → Set)
     G = PP.x₁₄
 
     ρ′ = ext (ρ R) p b
-    fs′ = flat-exec-instr (instr-alloc-heap k) P fs
+    fs′ = flat-exec-instr (instr-alloc-heap ar k) P fs
 
     -- the lists after: the class's tail
     popl : ∀ {c : ℕ} → Relation.Nullary.Dec (c ≡ c₀) → List ℕ → List ℕ
@@ -573,7 +573,7 @@ module AStep (C : Classes) (P : AbstractTrace) (Sz : ℕ → Set)
                     sinj refl = refl
 
   -- ★ the bump: the list empty, the new block renamed to the expanded counter's
-  module BumpStep {fs gs} (R : Rel C P Sz fs gs) (k : ℕ) (f : fetch P (fpc fs) ≡ just (instr-alloc-heap k))
+  module BumpStep {fs gs} (R : Rel C P Sz fs gs) (k : ℕ) (f : fetch P (fpc fs) ≡ just (instr-alloc-heap ar k))
                   (hx : LocState.halted (floc fs) ≡ false)
                   (wf : WF.StoreWF (AllocState.next-heap-ref (falloc fs)) (floc fs))
                   (cw : WF.sv-below (AllocState.next-heap-ref (falloc fs)) (fclosure fs))
@@ -599,7 +599,7 @@ module AStep (C : Classes) (P : AbstractTrace) (Sz : ℕ → Set)
     G = BB.x₁₀
 
     ρ′ = ext (ρ R) p q
-    fs′ = flat-exec-instr (instr-alloc-heap k) P fs
+    fs′ = flat-exec-instr (instr-alloc-heap ar k) P fs
 
     p-pos : 0 < p
     p-pos = r-pnext R

@@ -235,10 +235,10 @@ d_arch_78
       d_imm32'45'bound_10
 -- Once.CCC.Target.X86-32.RegSigop.reg-ops
 d_reg'45'ops_80 ::
-  MAlonzo.Code.Once.CCC.Machine.SMCore.T_RegOps_798
+  MAlonzo.Code.Once.CCC.Machine.SMCore.T_RegOps_812
 d_reg'45'ops_80
   = coe
-      MAlonzo.Code.Once.CCC.Machine.SMCore.C_constructor_840
+      MAlonzo.Code.Once.CCC.Machine.SMCore.C_constructor_858
       (\ v0 v1 v2 ->
          coe
            MAlonzo.Code.Once.Arith.Machine.TwoAddr.du_inline'63'_340
@@ -249,6 +249,7 @@ d_reg'45'ops_80
            (coe d_arch_78) v2 v3)
       (coe MAlonzo.Code.Agda.Builtin.Bool.C_true_10)
       (coe MAlonzo.Code.Agda.Builtin.Bool.C_true_10)
+      (coe MAlonzo.Code.Agda.Builtin.Bool.C_false_8)
       (coe MAlonzo.Code.Data.Nat.Base.d_pred_196 (coe (4 :: Integer)))
       (coe
          MAlonzo.Code.Once.Target.GpOrder.du_sclob_94

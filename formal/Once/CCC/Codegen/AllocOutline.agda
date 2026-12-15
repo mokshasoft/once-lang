@@ -134,7 +134,7 @@ shifted-instrᵍ d instr-save-closure-reg                 p p′ fs fs' _ sh@(lo
   subst (λ b → Shifted d (save-closure-at b fs) (save-closure-at (regRd (floc fs') Input1) fs'))
         (sym (cong (λ L → regRd L Input1) lo))
         (shifted-save-at d (regRd (floc fs') Input1) fs fs' sh)
-shifted-instrᵍ d (instr-alloc-heap k)                   p p′ fs fs' _ sh = shifted-straight d (instr-alloc-heap k) fs fs' sh
+shifted-instrᵍ d (instr-alloc-heap ar k)                   p p′ fs fs' _ sh = shifted-straight d (instr-alloc-heap ar k) fs fs' sh
 shifted-instrᵍ d (instr-reg-op out-nz)                  p p′ fs fs' _ sh@(lo , _) =
   subst (λ v → Shifted d (do-nz v fs) (do-nz (readReg (regs (floc fs')) Output) fs'))
         (sym (cong (λ L → readReg (regs L) Output) lo))
@@ -427,7 +427,7 @@ ft-free (k′ ∷ ks) k mem rest i = by (k′ ≡ᵇ k) refl
 record Routines (prog : AbstractTrace) (r k : ℕ) : Set where
   field
     at-ae : fetch prog r ≡ just (instr-ctrl (c-entry (e-fn (alloc-fn k)) 0))
-    at-a  : fetch prog (suc r) ≡ just (instr-alloc-heap k)
+    at-a  : fetch prog (suc r) ≡ just (instr-alloc-heap ar k)
     at-ar : fetch prog (suc (suc r)) ≡ just (instr-ctrl (c-ret 0))
     at-fe : fetch prog (suc (suc (suc r))) ≡ just (instr-ctrl (c-entry (e-fn (free-fn k)) 0))
     at-f  : fetch prog (suc (suc (suc (suc r)))) ≡ just (instr-free-heap k)
@@ -462,7 +462,7 @@ clear0 m f = extensionality (λ f′ → extensionality (λ k′ → clear-aux0 
 
 data RouI (ks : List ℕ) : AbstractInstr → Set where
   ri-ae : ∀ k → k ∈ ks → RouI ks (instr-ctrl (c-entry (e-fn (alloc-fn k)) 0))
-  ri-a  : ∀ k → k ∈ ks → RouI ks (instr-alloc-heap k)
+  ri-a  : ∀ k → k ∈ ks → RouI ks (instr-alloc-heap ar k)
   ri-r  : RouI ks (instr-ctrl (c-ret 0))
   ri-fe : ∀ k → k ∈ ks → RouI ks (instr-ctrl (c-entry (e-fn (free-fn k)) 0))
   ri-f  : ∀ k → k ∈ ks → RouI ks (instr-free-heap k)
@@ -583,9 +583,9 @@ module Out (ks : List ℕ) (b rsv : ℕ) (T : AbstractTrace) where
   -- return reach the program's own step, shifted (the entry's clear of no slot
   -- changes nothing; the return leaves the frame the call entered)
   alloc-site : ∀ (fs fs′ : FlatState) (q k : ℕ) → k ∈ ks
-             → Shifted d fs′ fs → fpc fs ≡ suc q → fetch T q ≡ just (instr-alloc-heap k)
+             → Shifted d fs′ fs → fpc fs ≡ suc q → fetch T q ≡ just (instr-alloc-heap ar k)
              → LocState.halted (floc fs) ≡ false → flink fs ≡ nothing
-             → Σ FlatState λ fs″ → Σ (FlatSteps P′ 4 fs′ fs″) λ c → (chain-events c ≡ []) × Shifted d fs″ (flat-exec-instr (instr-alloc-heap k) P fs)
+             → Σ FlatState λ fs″ → Σ (FlatSteps P′ 4 fs′ fs″) λ c → (chain-events c ≡ []) × Shifted d fs″ (flat-exec-instr (instr-alloc-heap ar k) P fs)
   alloc-site fs fs′ q k mem sh@(lo , al , pc , rt , lk , cl) pq ft h lk0 =
     s₄ , (h₀ , f₀) ∷ subst (λ mj → FlatSteps P′ 3 (do-call-at mj fs′) s₄) (sym (find-alloc k mem)) run
        , ce-subst (λ mj → do-call-at mj fs′) (sym (find-alloc k mem)) run , shifted
@@ -599,17 +599,17 @@ module Out (ks : List ℕ) (b rsv : ℕ) (T : AbstractTrace) where
       s₁ s₂ s₃ s₄ : FlatState
       s₁ = do-call-at (just (rp k)) fs′
       s₂ = flat-exec-instr (instr-ctrl (c-entry (e-fn (alloc-fn k)) 0)) P′ s₁
-      s₃ = flat-exec-instr (instr-alloc-heap k) P′ s₂
+      s₃ = flat-exec-instr (instr-alloc-heap ar k) P′ s₂
       s₄ = flat-exec-instr (instr-ctrl (c-ret 0)) P′ s₃
       run : FlatSteps P′ 3 s₁ s₄
       run = (h₀ , at-ae) ∷ (h₀ , at-a) ∷ (h₀ , at-ar) ∷ []
-      lo′ : floc s₄ ≡ floc (flat-exec-instr (instr-alloc-heap k) P fs)
-      lo′ = trans (cong (λ m → proj₁ (AbstractExec.exec-abstract {FS} (instr-alloc-heap k) (record (floc fs′) { stackMem = m }) (falloc fs′)))
+      lo′ : floc s₄ ≡ floc (flat-exec-instr (instr-alloc-heap ar k) P fs)
+      lo′ = trans (cong (λ m → proj₁ (AbstractExec.exec-abstract {FS} (instr-alloc-heap ar k) (record (floc fs′) { stackMem = m }) (falloc fs′)))
                         (clear0 (LocState.stackMem (floc fs′)) _))
-                  (cong₂ (λ L A → proj₁ (AbstractExec.exec-abstract {FS} (instr-alloc-heap k) L A)) lo al)
-      al′ : falloc s₄ ≡ falloc (flat-exec-instr (instr-alloc-heap k) P fs)
-      al′ = cong₂ (λ L A → proj₂ (AbstractExec.exec-abstract {FS} (instr-alloc-heap k) L A)) lo al
-      shifted : Shifted d s₄ (flat-exec-instr (instr-alloc-heap k) P fs)
+                  (cong₂ (λ L A → proj₁ (AbstractExec.exec-abstract {FS} (instr-alloc-heap ar k) L A)) lo al)
+      al′ : falloc s₄ ≡ falloc (flat-exec-instr (instr-alloc-heap ar k) P fs)
+      al′ = cong₂ (λ L A → proj₂ (AbstractExec.exec-abstract {FS} (instr-alloc-heap ar k) L A)) lo al
+      shifted : Shifted d s₄ (flat-exec-instr (instr-alloc-heap ar k) P fs)
       shifted = lo′ , al′ , trans (cong suc pc) (sym (+-suc d (fpc fs))) , rt , sym (cong (Data.Maybe.map (d +_)) lk0) , cl
 
   -- ★ A FREE, CALLED: as an allocation, the free's gate passed at the program's state
@@ -673,7 +673,7 @@ module Out (ks : List ℕ) (b rsv : ℕ) (T : AbstractTrace) where
   agree instr-call-closure                 nj nc = λ tg → find-entry-out (e-thunk tg) (λ k → (λ ()) , (λ ()))
   agree (instr-sigop si)                      nj nc = tt
   agree instr-save-closure-reg                nj nc = tt
-  agree (instr-alloc-heap k)                  nj nc = tt
+  agree (instr-alloc-heap ar k)                  nj nc = tt
   agree (instr-reg-op op)                     nj nc = tt
   agree (instr-free-heap k)                   nj nc = tt
   agree (instr-room k)                        nj nc = tt
@@ -773,7 +773,7 @@ module Out (ks : List ℕ) (b rsv : ℕ) (T : AbstractTrace) where
              (g-link : ∀ {fs i} → Good fs → fetch P (fpc fs) ≡ just i → (∀ e bb → ¬ i ≡ instr-ctrl (c-entry e bb)) → flink fs ≡ nothing)
              (g-nf   : ∀ {fs i} → Good fs → LocState.halted (floc fs) ≡ false → fetch P (fpc fs) ≡ just i
                      → LocState.faulted (floc (flat-exec-instr i P fs)) ≡ false)
-             (sz     : ∀ q k → (fetch T q ≡ just (instr-alloc-heap k)) ⊎ (fetch T q ≡ just (instr-free-heap k)) → k ∈ ks)
+             (sz     : ∀ q k → (Σ AbstractReg λ ar → fetch T q ≡ just (instr-alloc-heap ar k)) ⊎ (fetch T q ≡ just (instr-free-heap k)) → k ∈ ks)
              (nj     : ∀ q i m → fetch T q ≡ just i → JumpsTo i m → ¬ skip-label ≡ m)
              (nc     : ∀ q i f → fetch T q ≡ just i → i ≡ instr-ctrl (c-call-fn f) → NotR (e-fn f))
              where

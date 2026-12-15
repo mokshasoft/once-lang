@@ -227,7 +227,7 @@ module FlatEventTrace {FS : FrameSemantics} where
   ctrl-of instr-call-closure = 0
   ctrl-of (instr-sigop _) = 0
   ctrl-of instr-save-closure-reg = 0
-  ctrl-of (instr-alloc-heap _) = 0
+  ctrl-of (instr-alloc-heap ar _) = 0
   ctrl-of (instr-reg-op _) = 0
   ctrl-of (instr-free-heap _) = 0
   ctrl-of (instr-free-chain _) = 0
@@ -240,7 +240,7 @@ module FlatEventTrace {FS : FrameSemantics} where
   ctrl-≤1 instr-call-closure = z≤n
   ctrl-≤1 (instr-sigop _) = z≤n
   ctrl-≤1 instr-save-closure-reg = z≤n
-  ctrl-≤1 (instr-alloc-heap _) = z≤n
+  ctrl-≤1 (instr-alloc-heap ar _) = z≤n
   ctrl-≤1 (instr-reg-op _) = z≤n
   ctrl-≤1 (instr-free-heap _) = z≤n
   ctrl-≤1 (instr-free-chain _) = z≤n
@@ -321,7 +321,7 @@ module FlatEventTrace {FS : FrameSemantics} where
   step-log SMC.instr-call-closure prog fs = silent SMC.instr-call-closure tt prog fs refl
   step-log (instr-sigop si)        prog fs = refl
   step-log SMC.instr-save-closure-reg prog fs = silent SMC.instr-save-closure-reg tt prog fs refl
-  step-log (SMC.instr-alloc-heap n) prog fs = silent (SMC.instr-alloc-heap n) tt prog fs refl
+  step-log (SMC.instr-alloc-heap ar n) prog fs = silent (SMC.instr-alloc-heap ar n) tt prog fs refl
   step-log (SMC.instr-reg-op op) prog fs = silent (SMC.instr-reg-op op) tt prog fs refl
   step-log (SMC.instr-free-heap n) prog fs = silent (SMC.instr-free-heap n) tt prog fs refl
   step-log (SMC.instr-free-chain n) prog fs = silent (SMC.instr-free-chain n) tt prog fs refl
@@ -355,7 +355,7 @@ module FlatEventTrace {FS : FrameSemantics} where
     leave-or-free SMC.instr-call-closure = inj₂ tt
     leave-or-free SMC.instr-save-closure-reg = inj₂ tt
     leave-or-free (SMC.instr-sigop _) = inj₂ tt
-    leave-or-free (SMC.instr-alloc-heap _) = inj₂ tt
+    leave-or-free (SMC.instr-alloc-heap _ _) = inj₂ tt
     leave-or-free (SMC.instr-reg-op _) = inj₂ tt
     leave-or-free (SMC.instr-free-heap _) = inj₂ tt
     leave-or-free (SMC.instr-free-chain _) = inj₂ tt

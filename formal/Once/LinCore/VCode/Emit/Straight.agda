@@ -143,7 +143,7 @@ st-load s r = record { s-exec = λ _ _ → refl ; s-ctrl = refl }
 st-store : ∀ (r : AbstractReg) (p : Place) → Straight (instr-store r p)
 st-store r p = record { s-exec = λ _ _ → refl ; s-ctrl = refl }
 
-st-alloc : ∀ n → Straight (instr-alloc-heap n)
+st-alloc : ∀ {ar} n → Straight (instr-alloc-heap ar n)
 st-alloc n = record { s-exec = λ _ _ → refl ; s-ctrl = refl }
 
 st-free : ∀ n → Straight (instr-free-heap n)

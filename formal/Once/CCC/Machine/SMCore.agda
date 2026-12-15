@@ -471,6 +471,15 @@ drop-bit rg Input1 = record rg { in1-ok = false }
 drop-bit rg Output = record rg { out-ok = false }
 drop-bit rg (Gp i) = record rg { gp-ok = gp-upd i false (gp-ok rg) }
 
+-- (plan 0.159) THE SCRATCH REGISTERS OTHER THAN `d`, DROPPED: their words not to be read (their bits
+-- cleared, the words kept). An allocation's contract (`instr-alloc-heap d`): its inline code uses
+-- Input1 and Output as it goes and leaves them holding words of its own; a later read of either
+-- before a write faults on the read check (D641), so the contract changes no run that does not.
+dropScratch : ∀ {FS} → AbstractReg → Registers FS → Registers FS
+dropScratch Input1 rg = drop-bit rg Output
+dropScratch Output rg = drop-bit rg Input1
+dropScratch (Gp i) rg = drop-bit (drop-bit rg Input1) Output
+
 private
   ≡ᵇ-refl : ∀ i → (i ≡ᵇ i) ≡ true
   ≡ᵇ-refl zero    = refl
@@ -561,6 +570,10 @@ data RegOp : Set where
   -- (plan 0.159 bool L1 PROTOTYPE) A TAG FLIPPED: `Output := SV-Tag (Output = 0)`, the coproduct's braiding
   -- on `Bool = Unit + Unit` (inl ↔ inr) branch-free (x86 `cmp; sbb; imul`, riscv `addi -1; sltu`: on a tag)
   out-z              : RegOp
+  -- (plan 0.159) A GHOST: the scratch registers other than `d` dropped (`dropScratch`), no machine code on
+  -- any arch. The inline allocation's pop path ends with it, so both its paths leave the bits as the
+  -- primitive does (`AllocExpand.alloc-code`)
+  r-dead             : AbstractReg → RegOp
   -- ★ D628 (plan 0.159): a PURE SigOp on register words — its argument's words, in order, are the
   -- registers `as`, its answer is written to `d`. A sigop's code at the site, its operands where the
   -- register allocator put them (`VEmit`): an arith block is its body inline, `addq %rbp, %rbx` for
@@ -578,6 +591,10 @@ record RegOps : Set₁ where
     mem-opnd : Bool
     -- (plan 0.159 build-loop prototype) an operand may be an immediate (`ro-lit`)
     imm-opnd : Bool
+    -- (plan 0.159) an allocation may write any register: true in the inline mode (`--inline-alloc`, the
+    -- bump writes it), false by call (the routine answers in Output; the emitter moves it). Set where the
+    -- image is built, from the mode; the arch's own record says false
+    alloc-any : Bool
     -- the stack alignment an external call needs, in words, less one (`Convention.sp-align-words`,
     -- plan 0.111 S2.4b): what a frame's size is rounded to
     align-1  : ℕ
@@ -772,6 +789,7 @@ decodeM b nothing   = nothing
 setReg : ∀ {FS} → RegOp → LocState FS → Registers FS
 setReg out-nz             s = writeReg (regs s) Output (sv-nz (readReg (regs s) Output))
 setReg out-z              s = writeReg (regs s) Output (sv-z (readReg (regs s) Output))
+setReg (r-dead d)         s = dropScratch d (regs s)
 setReg (r-sigop {B = B} si as d) s =
   writeReg (regs s) d (rSigopVal si (effect si) (fits-in-reg? B) (decodeM (baseA si) (opndWords s as)))
 
@@ -2917,7 +2935,7 @@ module AbstractExec {FS : FrameSemantics} where
     let result = AI.alloc-impl n (next-heap-ref alloc)
         addr = proj₁ result
         new-state = proj₁ (proj₂ result)
-    in record s { regs = writeReg (regs s) r (SV-Ptr (AtDynamic addr)) } ,
+    in record s { regs = writeReg (dropScratch r (regs s)) r (SV-Ptr (AtDynamic addr)) } ,
        record alloc { next-heap-ref = new-state
                     -- the fresh block gets `n` slots; older refs keep theirs
                     ; block-size = size-with n (next-heap-ref alloc) (block-size alloc) }

@@ -247,7 +247,7 @@ module RoomSim {FS : FrameSemantics} (t : AbstractTrace) where
   step-lift fs instr-call-closure       = sv-at fs (fclosure fs)
   step-lift fs i@(instr-sigop _) = on fs i refl refl
   step-lift fs instr-save-closure-reg = save-lift fs (Once.CCC.Machine.SMCore.regRd (floc fs) Once.CCC.Machine.SMCore.Input1)
-  step-lift fs i@(instr-alloc-heap _) = on fs i refl refl
+  step-lift fs i@(instr-alloc-heap ar _) = on fs i refl refl
   step-lift fs (instr-reg-op out-nz)    = nz-at fs (readReg (LocState.regs (floc fs)) Output)
   step-lift fs i@(instr-free-heap _) = gated′ fs i (λ _ _ → refl)
   step-lift fs i@(instr-free-chain _) = gated′ fs i (λ _ _ → refl)
