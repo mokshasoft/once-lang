@@ -15,6 +15,7 @@
 {-# OPTIONS --guardedness #-}
 
 open import Relation.Binary.PropositionalEquality.Core using (_≡_; trans)
+open import Data.Bool using (true)
 open import Once.Spec.Numerics using (TargetNum)
 open import Once.SigOp.Info using (SigOpInfo)
 open import Once.CCC.FrameSemantics using (FrameSemantics)
@@ -28,6 +29,7 @@ module Once.LinCore.VCode.Apex.Instantiation (fmt : TargetNum) {FS : FrameSemant
 inst-of : ∀ (ro : RegOps)
         → (∀ {A B} (si : SigOpInfo A B) → FrameSemantics.fs-rsig FS si ≡ RegOps.inline ro si)
         → FrameSemantics.fs-memop FS ≡ RegOps.mem-opnd ro
+        → (RegOps.imm-opnd ro ≡ true → RegOps.mem-opnd ro ≡ true)
         → FrameSemantics.fs-sclob FS ≡ RegOps.sig-clob ro
         → Once.LinCore.VCode.Emit.RegisterResidue.Inst fmt {FS} ro
-inst-of ro rs mo sc = record { inl = λ si h → trans (rs si) h ; memop = λ h → trans mo h ; sclob = Data.Nat.Properties.≤-reflexive sc }
+inst-of ro rs mo im sc = record { inl = λ si h → trans (rs si) h ; memop = λ h → trans mo h ; immop = λ h → trans mo (im h) ; sclob = Data.Nat.Properties.≤-reflexive sc }

@@ -111,7 +111,7 @@ module Steps {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInst
 
     private
       lit-nl : ∀ {b} (v : Lit b) → FlatMachine.label-of? {FS} (ldConst v) ≡ nothing
-      lit-nl v = cong (FlatMachine.label-of? {FS}) (proj₂ (proj₂ (proj₂ (lc v))))
+      lit-nl v = cong (FlatMachine.label-of? {FS}) (proj₂ (proj₂ (proj₂ (lcEx lc v))))
 
       module FL = Once.LinCore.VCode.Emit.ImageFacts.FunLabels fmt {FS} ldConst k ro free lit-nl fr
 
@@ -239,7 +239,7 @@ module Steps {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInst
           go false d e′   = found-name fs q e′
 
       lit-ne : ∀ {b} (v : Lit b) → FlatMachine.entry-of? {FS} (ldConst v) ≡ nothing
-      lit-ne v = cong (FlatMachine.entry-of? {FS}) (proj₂ (proj₂ (proj₂ (lc v))))
+      lit-ne v = cong (FlatMachine.entry-of? {FS}) (proj₂ (proj₂ (proj₂ (lcEx lc v))))
 
     -- a function `findFn` finds: at home
     homeOf : ∀ q {F} → findFn VP q ≡ just F → Home F

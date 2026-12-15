@@ -40,7 +40,7 @@ open import Once.Spec.Numerics using (TargetNum)
 open import Once.CCC.Label using (EntryId)
 open import Once.CCC.FrameSemantics using (FrameSemantics)
 open import Once.CCC.Machine.SMCore
-open import Once.LinCore.Core.FlatTypes using (Lit)
+open import Once.LinCore.Core.FlatTypes using (Lit; int; float)
 
 open import Once.LinCore.VCode.Compile.Slot using (slot; slot-past)
 
@@ -56,6 +56,11 @@ open import Once.LinCore.VCode.Emit.Return fmt {FS} using (keeps-cur)
 open import Once.LinCore.VCode.Emit.SuspendedCallers fmt {FS} using (module Calls)
 
 -- ★ a straight trace keeps the frames: what keeps the current one's other frames and its slot `b`
+-- a constant's load: the machine's load of that literal (plan 0.159: the payload the literal itself)
+litLd : ∀ {b} → Lit b → AbstractInstr
+litLd {int}   z = instr-load-const fits-int z
+litLd {float} d = instr-load-const fits-float d
+
 module RunFrames (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → ℕ) (VP : List (VFun ℕ)) (k : ℕ) (ro : RegOps) (image : AbstractTrace) where
   open Calls ldConst fr VP k ro image using (Frames; frames-straight)
 
@@ -273,20 +278,26 @@ module Assemble (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ �
           → ∀ n → memN n (useI i) ≡ true → Σ (StoredValue FS) λ w → e n ≡ just w
   def-use P i Rn n mn = CJ.Run.dfn {P} Rn n (subN-mem n (useI i) (CJ.Run.D {P} Rn) (∧-l _ (CJ.Run.defd {P} Rn)) mn)
 
-  -- a constant's code: a constant's load
+  -- a constant's code: the load of that constant (plan 0.159: its payload the literal itself, which the
+  -- emission reads as an immediate)
   LitC : Set
-  LitC = ∀ {b} (v : Lit b) → Σ _ λ A → Σ (FitsInReg A) λ p → Σ (LitPayload p) λ x → ldConst v ≡ instr-load-const p x
+  LitC = ∀ {b} (v : Lit b) → ldConst v ≡ litLd v
+
+  -- … a constant's load, of some payload
+  lcEx : LitC → ∀ {b} (v : Lit b) → Σ _ λ A → Σ (FitsInReg A) λ p → Σ (LitPayload p) λ x → ldConst v ≡ instr-load-const p x
+  lcEx lc {int}   z = _ , fits-int , z , lc z
+  lcEx lc {float} d = _ , fits-float , d , lc d
 
   -- (its keep facts)
   module _ where
     lit-free : LitC → ∀ {b} (v : Lit b) → Free (ldConst v)
-    lit-free lc v = subst Free (sym (proj₂ (proj₂ (proj₂ (lc v))))) (λ _ _ → tt)
+    lit-free lc v = subst Free (sym (proj₂ (proj₂ (proj₂ (lcEx lc v))))) (λ _ _ → tt)
 
     lit-freeB : LitC → ∀ B → ∀ {b} (v : Lit b) → FreeB B (ldConst v)
-    lit-freeB lc B v = subst (FreeB B) (sym (proj₂ (proj₂ (proj₂ (lc v))))) (λ _ _ → tt)
+    lit-freeB lc B v = subst (FreeB B) (sym (proj₂ (proj₂ (proj₂ (lcEx lc v))))) (λ _ _ → tt)
 
     lit-keeps : LitC → ∀ {b} (v : Lit b) → Keeps (ldConst v)
-    lit-keeps lc v = subst Keeps (sym (proj₂ (proj₂ (proj₂ (lc v))))) (kp-load _ _)
+    lit-keeps lc v = subst Keeps (sym (proj₂ (proj₂ (proj₂ (lcEx lc v))))) (kp-load _ _)
 
   -- ★ a straight step of the forms (`SynI` but `vnz`, which ends at its own `vnzF`): its joint, the frames kept
   step-syn : LitC → ∀ {i c frm bl e m st fs} (L : Live (vstate frm bl (i ⨾ c) e m st) fs) → CF.SynI (Live.P L) i
@@ -315,7 +326,7 @@ module Assemble (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ �
       go (CF.s-addr d p j) _ q Rn = fe refl (CJ.vm-runs P Rn) , se refl (CJ.vm-runs P Rn) , CJ.joint-vaddr P d p j c frm bl e m st fs (proj₂ (def-use P (vaddr d p j) Rn p (here p []))) Rn
       go (CF.s-alloc d j) _ q Rn  = fe refl (CJ.vm-runs P Rn) , se refl (CJ.vm-runs P Rn) , CJ.joint-valloc P d j c frm bl e m st fs Rn
       go (CF.s-free p j) _ q Rn   = fe refl (CJ.vm-runs P Rn) , se refl (CJ.vm-runs P Rn) , CJ.joint-vfree P p j c frm bl e m st fs (proj₂ (def-use P (vfree p j) Rn p (here p []))) Rn
-      go (CF.s-lit d v) _ q Rn    = fe refl (CJ.vm-runs P Rn) , se refl (CJ.vm-runs P Rn) , CJ.joint-vlit P v (proj₂ (proj₂ (proj₂ (lc v)))) d c frm bl e m st fs Rn q
+      go (CF.s-lit d v) _ q Rn    = fe refl (CJ.vm-runs P Rn) , se refl (CJ.vm-runs P Rn) , CJ.joint-vlit P v (proj₂ (proj₂ (proj₂ (lcEx lc v)))) d c frm bl e m st fs Rn q
       go (CF.s-tag d t′) _ q Rn   = fe refl (CJ.vm-runs P Rn) , se refl (CJ.vm-runs P Rn) , CJ.joint-vtag P d t′ c frm bl e m st fs Rn q
       go (CF.s-code d ℓ) _ q Rn   = fe refl (CJ.vm-runs P Rn) , se refl (CJ.vm-runs P Rn) , CJ.joint-vcode P d ℓ c frm bl e m st fs Rn
       go (CF.s-nz d s) n q Rn     = ⊥-elim (n d s refl)
@@ -569,7 +580,7 @@ module AssembleSt (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ
 ----------------------------------------------------------------------
 
 import Once.Spec.Type
-open import Once.SigOp.Info using (SigOpInfo; module SigOpInfo)
+open import Once.SigOp.Info using (SigOpInfo; module SigOpInfo; effect)
 open AbstractExec {FS} using (tsize)
 open import Once.LinCore.VCode.Emit.Joint fmt {FS} using (module Keeps)
 open import Once.LinCore.VCode.Emit.ParamsIn fmt {FS} using (module ToBufFrames)
@@ -753,10 +764,14 @@ module AssembleOp (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ
   -- ★ (D655) the register SigOp's residue `RegEx` at a running VCode memory with the run's allocator, from what
   -- is left (`RegIn`: the words decode, the body inline) and the layout (the buffer in the frame, the operands
   -- in the buffer)
-  regX : ∀ (I : Inst ro) {σ fs} (L : Live σ fs) s as ws (e′ : Env) (m′ : Mem) → CRS.E.regSig (Live.P L) s ≡ true → gets e′ as ≡ just ws
-       → CRX.RegIn (Live.P L) s ws → LocState.halted (Mem.loc m′) ≡ false → Mem.alloc m′ ≡ Mem.alloc (VState.vmem σ)
-       → length as ≤ FunP.B (Live.P L) → RegAns.RegEx ldConst s ws m′
-  regX I {σ} {fs} L s as ws e′ m′ rg g ri hm am la = CRX.regEx-of P I s ws m′ rg ri hm bf le
+  -- (plan 0.159) … over the machine's own fact (`fs-rsig`) and the rest of the emission's test
+  regXby : ∀ {σ fs} (L : Live σ fs) s as ws (e′ : Env) (m′ : Mem) → FrameSemantics.fs-rsig FS (Sig.info s) ≡ true
+         → (CRS.E.pureE (Live.P L) (effect (Sig.info s)) ∧ CRS.E.wordsB (Live.P L) (SigOpInfo.baseA (Sig.info s))
+            ∧ CRS.E.regK (Live.P L) (CRS.E.kind (Live.P L) (SigOpInfo.conB (Sig.info s)))) ≡ true
+         → gets e′ as ≡ just ws
+         → CRX.RegIn (Live.P L) s ws → LocState.halted (Mem.loc m′) ≡ false → Mem.alloc m′ ≡ Mem.alloc (VState.vmem σ)
+         → length as ≤ FunP.B (Live.P L) → RegAns.RegEx ldConst s ws m′
+  regXby {σ} {fs} L s as ws e′ m′ rs r₁ g ri hm am la = CRX.regEx-by P s ws m′ rs r₁ ri hm bf le
     where
       P = Live.P L
       Rn = Live.run L
@@ -765,6 +780,11 @@ module AssembleOp (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ
                    (subst (λ z → (j′ <ᵇ z) ≡ true) (sym (CJ.Run.slots {P} Rn)) (FunP.bufit P j′ lt))
       le : length ws ≤ suc (FunP.B P)
       le = subst (_≤ suc (FunP.B P)) (COp.gets-len P e′ as g) (Data.Nat.Properties.m≤n⇒m≤1+n la)
+
+  regX : ∀ (I : Inst ro) {σ fs} (L : Live σ fs) s as ws (e′ : Env) (m′ : Mem) → CRS.E.regSig (Live.P L) s ≡ true → gets e′ as ≡ just ws
+       → CRX.RegIn (Live.P L) s ws → LocState.halted (Mem.loc m′) ≡ false → Mem.alloc m′ ≡ Mem.alloc (VState.vmem σ)
+       → length as ≤ FunP.B (Live.P L) → RegAns.RegEx ldConst s ws m′
+  regX I L s as ws e′ m′ rg = regXby L s as ws e′ m′ (Inst.inl I (Sig.info s) (∧-l (CRS.E.inlOp (Live.P L) (Sig.info s)) rg)) (∧-r (CRS.E.inlOp (Live.P L) (Sig.info s)) rg)
 
   private
     ne-B : ∀ b c → ¬ slot k b c ≡ b

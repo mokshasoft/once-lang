@@ -27,6 +27,8 @@ open import Once.CCC.FrameSemantics using (FrameSemantics)
 open import Once.CCC.Machine.SMCore
 open import Once.CCC.Machine.Flat using (module FlatMachine)
 open import Once.LinCore.Core.FlatTypes using (Lit)
+open import Once.Type using (FitsInReg)
+open import Once.Semantics.Machine using (LitPayload)
 
 open import Once.LinCore.VCode.Compile.Slot using (slot)
 
@@ -41,7 +43,7 @@ open import Once.LinCore.VCode.Emit.StraightPost fmt {FS} using (∧-t; module P
 open FlatMachine {FS} using (FlatState; module FlatState; flat-step-straight; straight-at)
 open FlatState using (floc; falloc; fpc)
 open MemOps {FS} using (readLoc; writeLocToStack)
-open AbstractExec {FS} using (load-src; reg-guard; src-rd-to)
+open AbstractExec {FS} using (load-src; reg-guard; src-rd-to; lit-value)
 open ExecFinal {FS} using (exec-load-with-value)
 
 -- ★ a constant source: no slot, readable on any state, its load writing `w` alone
@@ -53,6 +55,10 @@ record Const (src : Src) (w : StoredValue FS) : Set where
 
 c-tag : ∀ t → Const (s-tag t) (SV-Tag t)
 c-tag t = record { c-slot = refl ; c-rd = λ _ _ → refl ; c-ld = λ _ _ _ → refl }
+
+-- (plan 0.159) a literal: its word at the target's width
+c-lit : ∀ {A} (p : FitsInReg A) (x : LitPayload p) → Const (s-const p x) (SV-Lit p (lit-value p x))
+c-lit p x = record { c-slot = refl ; c-rd = λ _ _ → refl ; c-ld = λ _ _ _ → refl }
 
 c-code : ∀ ℓ → Const (s-code ℓ) (SV-Code ℓ)
 c-code ℓ = record { c-slot = refl ; c-rd = λ _ _ → refl ; c-ld = λ _ _ _ → refl }

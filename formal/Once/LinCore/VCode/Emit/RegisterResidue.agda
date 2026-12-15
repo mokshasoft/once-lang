@@ -134,6 +134,8 @@ record Inst (ro : RegOps) : Set where
   field
     inl   : ∀ {A B} (si : SigOpInfo A B) → RegOps.inline ro si ≡ true → FrameSemantics.fs-rsig FS si ≡ true
     memop : RegOps.mem-opnd ro ≡ true → FrameSemantics.fs-memop FS ≡ true
+    -- (plan 0.159) an immediate operand where the machine reads one (the flat machine's fit flag, `opnds-fit`)
+    immop : RegOps.imm-opnd ro ≡ true → FrameSemantics.fs-memop FS ≡ true
     -- plan 0.166 (D788): the machine clears at a buffer SigOp no more of the block than the checker keeps names out of
     sclob : FrameSemantics.fs-sclob FS ≤ RegOps.sig-clob ro
 
@@ -347,17 +349,24 @@ module RegExOf (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : R
     just-of (just x) _ = x , refl
     just-of nothing  ()
 
+  -- the register SigOp's residue over the machine's own fact (its body computed inline, `fs-rsig`) and the rest of the emission's test (a pure
+  -- body over words, its answer a register's; `regSig`'s and `regSigL`'s alike)
+  regEx-by : ∀ (s : Sig) ws m → FrameSemantics.fs-rsig FS (Sig.info s) ≡ true
+           → (E.pureE (effect (Sig.info s)) ∧ E.wordsB (SigOpInfo.baseA (Sig.info s)) ∧ E.regK (E.kind (SigOpInfo.conB (Sig.info s)))) ≡ true
+           → RegIn s ws → LocState.halted (Mem.loc m) ≡ false
+           → (∀ j′ → j′ < suc B → (j′ <ᵇ AllocState.frame-slots (Mem.alloc m)) ≡ true) → length ws ≤ suc B
+           → RegEx s ws m
+  regEx-by s ws m rs r₁ pd hm bf le =
+    let si = Sig.info s
+        D  = just-of (decodeWs (SigOpInfo.baseA si) ws) pd
+        pe = ∧-l (E.pureE (effect si)) r₁
+        rk = ∧-r (E.wordsB (SigOpInfo.baseA si)) (∧-r (E.pureE (effect si)) r₁)
+    in regEx s ws m {proj₁ (proj₁ D)} {proj₂ (proj₁ D)} (pure-of (effect si) pe) (regk-of (SigOpInfo.conB si) rk) (proj₂ D) rs hm bf le
+
   -- ★★ the register SigOp's residue at a running VCode state inside the frame
   regEx-of : ∀ (I : Inst ro) (s : Sig) ws m → E.regSig s ≡ true → RegIn s ws
            → LocState.halted (Mem.loc m) ≡ false
            → (∀ j′ → j′ < suc B → (j′ <ᵇ AllocState.frame-slots (Mem.alloc m)) ≡ true) → length ws ≤ suc B
            → RegEx s ws m
-  regEx-of I s ws m rg pd hm bf le =
-    regEx s ws m {proj₁ (proj₁ D)} {proj₂ (proj₁ D)} (pure-of (effect si) pe) (regk-of (SigOpInfo.conB si) rk) (proj₂ D)
-          (Inst.inl I si (∧-l (E.inlOp si) rg)) hm bf le
-    where
-      si = Sig.info s
-      D = just-of (decodeWs (SigOpInfo.baseA si) ws) pd
-      r₁ = ∧-r (E.inlOp si) rg
-      pe = ∧-l (E.pureE (effect si)) r₁
-      rk = ∧-r (E.wordsB (SigOpInfo.baseA si)) (∧-r (E.pureE (effect si)) r₁)
+  regEx-of I s ws m rg = regEx-by s ws m (Inst.inl I (Sig.info s) (∧-l (E.inlOp (Sig.info s)) rg)) (∧-r (E.inlOp (Sig.info s)) rg)
+

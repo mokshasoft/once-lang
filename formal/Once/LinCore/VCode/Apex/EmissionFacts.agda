@@ -64,9 +64,9 @@ import Once.LinCore.VCode.Lowering.FindFunction
 -- alone) spelled out, so it is passed for `LitC` at any emission parameters without naming them
 ------------------------------------------------------------------------
 
-lc : ∀ {b} (v : Lit b) → Σ _ λ A → Σ (FitsInReg A) λ p → Σ (LitPayload p) λ x → ldConst v ≡ instr-load-const p x
-lc {int}   z = _ , fits-int , z , refl
-lc {float} d = _ , fits-float , d , refl
+lc : ∀ {b} (v : Lit b) → ldConst v ≡ Once.LinCore.VCode.Emit.Assemble.litLd (fs-numerics Mach) {Mach} v
+lc {int}   z = refl
+lc {float} d = refl
 
 ------------------------------------------------------------------------
 -- ★ names: an entry's index (a block's function or its trampoline)

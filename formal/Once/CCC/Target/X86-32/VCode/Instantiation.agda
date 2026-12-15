@@ -28,7 +28,7 @@ module Once.CCC.Target.X86-32.VCode.Instantiation where
 
 -- ★ the instantiation at the arch's register SigOps
 inst-x86-32 : ∀ (ι : Interp) (rooms : CanonicalName → ℕ) → Once.LinCore.VCode.Emit.RegisterResidue.Inst (fs-numerics (x86-32-frame-semantics ι rooms)) {x86-32-frame-semantics ι rooms} Once.CCC.Target.X86-32.RegSigop.reg-ops
-inst-x86-32 ι rooms = Once.LinCore.VCode.Apex.Instantiation.inst-of (fs-numerics (x86-32-frame-semantics ι rooms)) {x86-32-frame-semantics ι rooms} Once.CCC.Target.X86-32.RegSigop.reg-ops (λ si → refl) refl refl
+inst-x86-32 ι rooms = Once.LinCore.VCode.Apex.Instantiation.inst-of (fs-numerics (x86-32-frame-semantics ι rooms)) {x86-32-frame-semantics ι rooms} Once.CCC.Target.X86-32.RegSigop.reg-ops (λ si → refl) refl (λ _ → refl) refl
 
 -- ★ the emission's register count (`arch-gp`) within the frame semantics'
 kg-x86-32 : ∀ (ι : Interp) (rooms : CanonicalName → ℕ) → arch-gp x86-32 ≤ FrameSemantics.fs-gp (x86-32-frame-semantics ι rooms)

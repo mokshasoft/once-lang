@@ -275,32 +275,45 @@ module Fusion (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : Re
   reg-no ps nx m s as (r ∷ [])      c (just oc) ()
   reg-no ps nx m s as (r ∷ r′ ∷ rs) c M         q = refl
 
+  -- ★ the literal's fusion taken apart: the compare's shape (`cmpM`), or the register SigOp's (`regM`)
+  data LitV (mf : ℕ → IF.Mem′) (s : Sig) (as : List ℕ) : List ℕ → VCode ℕ → Set where
+    lv-cmp : ∀ a t a′ t′ l₀ a₀ l₁ a₁ → LitV mf s as (a ∷ []) (vnz t a′ ⨾ brt t′ l₀ a₀ l₁ a₁)
+    lv-reg : ∀ {rs c} → (∀ ps nx m → IF.litM ps nx m mf s as rs c ≡ IF.regM ps nx m s as rs c (if E.regSigL s (IF.litsM mf as) then IF.opRegs mf IF.spillRegs as else nothing))
+           → litK mf s as rs c ≡ regK rs (if E.regSigL s (IF.litsM mf as) then IF.opRegs mf IF.spillRegs as else nothing) → LitV mf s as rs c
+
+  litV : ∀ mf s as rs c → LitV mf s as rs c
+  litV mf s as [] c = lv-reg (λ _ _ _ → refl) refl
+  litV mf s as (a ∷ b ∷ rs) c = lv-reg (λ _ _ _ → refl) refl
+  litV mf s as (a ∷ []) (vnz t a′ ⨾ brt t′ l₀ a₀ l₁ a₁) = lv-cmp a t a′ t′ l₀ a₀ l₁ a₁
+  litV mf s as (a ∷ []) (vnz t a′ ⨾ i″ ⨾ c″) = lv-reg (λ _ _ _ → refl) refl
+  litV mf s as (a ∷ []) (vnz t a′ ⨾ jmp l′ as′) = lv-reg (λ _ _ _ → refl) refl
+  litV mf s as (a ∷ []) (vnz t a′ ⨾ ret xs′) = lv-reg (λ _ _ _ → refl) refl
+  litV mf s as (a ∷ []) (vnz t a′ ⨾ leave) = lv-reg (λ _ _ _ → refl) refl
+  litV mf s as (a ∷ []) (vmov d′ s′ ⨾ c′) = lv-reg (λ _ _ _ → refl) refl
+  litV mf s as (a ∷ []) (vld d′ p′ j′ ⨾ c′) = lv-reg (λ _ _ _ → refl) refl
+  litV mf s as (a ∷ []) (vst p′ j′ s′ ⨾ c′) = lv-reg (λ _ _ _ → refl) refl
+  litV mf s as (a ∷ []) (vaddr d′ p′ j′ ⨾ c′) = lv-reg (λ _ _ _ → refl) refl
+  litV mf s as (a ∷ []) (valloc d′ j′ ⨾ c′) = lv-reg (λ _ _ _ → refl) refl
+  litV mf s as (a ∷ []) (vfree p′ j′ ⨾ c′) = lv-reg (λ _ _ _ → refl) refl
+  litV mf s as (a ∷ []) (vfreec f′ l′ j′ ⨾ c′) = lv-reg (λ _ _ _ → refl) refl
+  litV mf s as (a ∷ []) (vlit d′ v′ ⨾ c′) = lv-reg (λ _ _ _ → refl) refl
+  litV mf s as (a ∷ []) (vtag d′ t″ ⨾ c′) = lv-reg (λ _ _ _ → refl) refl
+  litV mf s as (a ∷ []) (vcode d′ ℓ′ ⨾ c′) = lv-reg (λ _ _ _ → refl) refl
+  litV mf s as (a ∷ []) (vop s′ as′ rs′ ⨾ c′) = lv-reg (λ _ _ _ → refl) refl
+  litV mf s as (a ∷ []) (vz d′ s′ ⨾ c′) = lv-reg (λ _ _ _ → refl) refl
+  litV mf s as (a ∷ []) (vcall g′ as′ rs′ ⨾ c′) = lv-reg (λ _ _ _ → refl) refl
+  litV mf s as (a ∷ []) (vcallc x′ w′ as′ rs′ ⨾ c′) = lv-reg (λ _ _ _ → refl) refl
+  litV mf s as (a ∷ []) (jmp l′ as′) = lv-reg (λ _ _ _ → refl) refl
+  litV mf s as (a ∷ []) (brt t″ l₀′ a₀′ l₁′ a₁′) = lv-reg (λ _ _ _ → refl) refl
+  litV mf s as (a ∷ []) (ret xs′) = lv-reg (λ _ _ _ → refl) refl
+  litV mf s as (a ∷ []) (leave) = lv-reg (λ _ _ _ → refl) refl
+
+  lit-noV : ∀ ps nx m mf s as {rs c} → LitV mf s as rs c → litK mf s as rs c ≡ false → IF.litM ps nx m mf s as rs c ≡ nothing
+  lit-noV ps nx m mf s as (lv-cmp a t a′ t′ l₀ a₀ l₁ a₁) q = cmp-no ps nx m _ _ l₀ a₀ l₁ a₁ q
+  lit-noV ps nx m mf s as {rs} {c} (lv-reg lq kq) q = trans (lq ps nx m) (reg-no ps nx m s as rs c (if E.regSigL s (IF.litsM mf as) then IF.opRegs mf IF.spillRegs as else nothing) (trans (sym kq) q))
+
   lit-no : ∀ ps nx m mf s as rs c → litK mf s as rs c ≡ false → IF.litM ps nx m mf s as rs c ≡ nothing
-  lit-no ps nx m mf s as [] c q = reg-no ps nx m s as [] c (if E.regSigL s (IF.litsM mf as) then IF.opRegs mf IF.spillRegs as else nothing) q
-  lit-no ps nx m mf s as (a ∷ b ∷ rs) c q = reg-no ps nx m s as (a ∷ b ∷ rs) c (if E.regSigL s (IF.litsM mf as) then IF.opRegs mf IF.spillRegs as else nothing) q
-  lit-no ps nx m mf s as (a ∷ []) (vnz t a′ ⨾ brt t′ l₀ a₀ l₁ a₁) q = cmp-no ps nx m _ _ l₀ a₀ l₁ a₁ q
-  lit-no ps nx m mf s as (a ∷ []) (vnz t a′ ⨾ i″ ⨾ c″) q = reg-no ps nx m s as (a ∷ []) (vnz t a′ ⨾ i″ ⨾ c″) (if E.regSigL s (IF.litsM mf as) then IF.opRegs mf IF.spillRegs as else nothing) q
-  lit-no ps nx m mf s as (a ∷ []) (vnz t a′ ⨾ jmp l′ as′) q = reg-no ps nx m s as (a ∷ []) (vnz t a′ ⨾ jmp l′ as′) (if E.regSigL s (IF.litsM mf as) then IF.opRegs mf IF.spillRegs as else nothing) q
-  lit-no ps nx m mf s as (a ∷ []) (vnz t a′ ⨾ ret xs′) q = reg-no ps nx m s as (a ∷ []) (vnz t a′ ⨾ ret xs′) (if E.regSigL s (IF.litsM mf as) then IF.opRegs mf IF.spillRegs as else nothing) q
-  lit-no ps nx m mf s as (a ∷ []) (vnz t a′ ⨾ leave) q = reg-no ps nx m s as (a ∷ []) (vnz t a′ ⨾ leave) (if E.regSigL s (IF.litsM mf as) then IF.opRegs mf IF.spillRegs as else nothing) q
-  lit-no ps nx m mf s as (a ∷ []) (vmov d′ s′ ⨾ c′) q = reg-no ps nx m s as (a ∷ []) (vmov d′ s′ ⨾ c′) (if E.regSigL s (IF.litsM mf as) then IF.opRegs mf IF.spillRegs as else nothing) q
-  lit-no ps nx m mf s as (a ∷ []) (vld d′ p′ j′ ⨾ c′) q = reg-no ps nx m s as (a ∷ []) (vld d′ p′ j′ ⨾ c′) (if E.regSigL s (IF.litsM mf as) then IF.opRegs mf IF.spillRegs as else nothing) q
-  lit-no ps nx m mf s as (a ∷ []) (vst p′ j′ s′ ⨾ c′) q = reg-no ps nx m s as (a ∷ []) (vst p′ j′ s′ ⨾ c′) (if E.regSigL s (IF.litsM mf as) then IF.opRegs mf IF.spillRegs as else nothing) q
-  lit-no ps nx m mf s as (a ∷ []) (vaddr d′ p′ j′ ⨾ c′) q = reg-no ps nx m s as (a ∷ []) (vaddr d′ p′ j′ ⨾ c′) (if E.regSigL s (IF.litsM mf as) then IF.opRegs mf IF.spillRegs as else nothing) q
-  lit-no ps nx m mf s as (a ∷ []) (valloc d′ j′ ⨾ c′) q = reg-no ps nx m s as (a ∷ []) (valloc d′ j′ ⨾ c′) (if E.regSigL s (IF.litsM mf as) then IF.opRegs mf IF.spillRegs as else nothing) q
-  lit-no ps nx m mf s as (a ∷ []) (vfree p′ j′ ⨾ c′) q = reg-no ps nx m s as (a ∷ []) (vfree p′ j′ ⨾ c′) (if E.regSigL s (IF.litsM mf as) then IF.opRegs mf IF.spillRegs as else nothing) q
-  lit-no ps nx m mf s as (a ∷ []) (vfreec f′ l′ j′ ⨾ c′) q = reg-no ps nx m s as (a ∷ []) (vfreec f′ l′ j′ ⨾ c′) (if E.regSigL s (IF.litsM mf as) then IF.opRegs mf IF.spillRegs as else nothing) q
-  lit-no ps nx m mf s as (a ∷ []) (vlit d′ v′ ⨾ c′) q = reg-no ps nx m s as (a ∷ []) (vlit d′ v′ ⨾ c′) (if E.regSigL s (IF.litsM mf as) then IF.opRegs mf IF.spillRegs as else nothing) q
-  lit-no ps nx m mf s as (a ∷ []) (vtag d′ t″ ⨾ c′) q = reg-no ps nx m s as (a ∷ []) (vtag d′ t″ ⨾ c′) (if E.regSigL s (IF.litsM mf as) then IF.opRegs mf IF.spillRegs as else nothing) q
-  lit-no ps nx m mf s as (a ∷ []) (vcode d′ ℓ′ ⨾ c′) q = reg-no ps nx m s as (a ∷ []) (vcode d′ ℓ′ ⨾ c′) (if E.regSigL s (IF.litsM mf as) then IF.opRegs mf IF.spillRegs as else nothing) q
-  lit-no ps nx m mf s as (a ∷ []) (vop s′ as′ rs′ ⨾ c′) q = reg-no ps nx m s as (a ∷ []) (vop s′ as′ rs′ ⨾ c′) (if E.regSigL s (IF.litsM mf as) then IF.opRegs mf IF.spillRegs as else nothing) q
-  lit-no ps nx m mf s as (a ∷ []) (vz d′ s′ ⨾ c′) q = reg-no ps nx m s as (a ∷ []) (vz d′ s′ ⨾ c′) (if E.regSigL s (IF.litsM mf as) then IF.opRegs mf IF.spillRegs as else nothing) q
-  lit-no ps nx m mf s as (a ∷ []) (vcall g′ as′ rs′ ⨾ c′) q = reg-no ps nx m s as (a ∷ []) (vcall g′ as′ rs′ ⨾ c′) (if E.regSigL s (IF.litsM mf as) then IF.opRegs mf IF.spillRegs as else nothing) q
-  lit-no ps nx m mf s as (a ∷ []) (vcallc x′ w′ as′ rs′ ⨾ c′) q = reg-no ps nx m s as (a ∷ []) (vcallc x′ w′ as′ rs′ ⨾ c′) (if E.regSigL s (IF.litsM mf as) then IF.opRegs mf IF.spillRegs as else nothing) q
-  lit-no ps nx m mf s as (a ∷ []) (jmp l′ as′) q = reg-no ps nx m s as (a ∷ []) (jmp l′ as′) (if E.regSigL s (IF.litsM mf as) then IF.opRegs mf IF.spillRegs as else nothing) q
-  lit-no ps nx m mf s as (a ∷ []) (brt t″ l₀′ a₀′ l₁′ a₁′) q = reg-no ps nx m s as (a ∷ []) (brt t″ l₀′ a₀′ l₁′ a₁′) (if E.regSigL s (IF.litsM mf as) then IF.opRegs mf IF.spillRegs as else nothing) q
-  lit-no ps nx m mf s as (a ∷ []) (ret xs′) q = reg-no ps nx m s as (a ∷ []) (ret xs′) (if E.regSigL s (IF.litsM mf as) then IF.opRegs mf IF.spillRegs as else nothing) q
-  lit-no ps nx m mf s as (a ∷ []) (leave) q = reg-no ps nx m s as (a ∷ []) (leave) (if E.regSigL s (IF.litsM mf as) then IF.opRegs mf IF.spillRegs as else nothing) q
+  lit-no ps nx m mf s as rs c = lit-noV ps nx m mf s as (litV mf s as rs c)
 
 
   litD-no : ∀ ps nx m d n s as rs c b → (b ∧ litK (IF.atH d (ro-lit n)) s as rs c) ≡ false
