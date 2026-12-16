@@ -284,6 +284,35 @@ freeT:
 .endif
 
 # sumT, owned
+.ifdef CHAIN
+# (CHAIN: freeT's walk, the node's value added where it is met; borrowed, nothing linked)
+sumT:
+    xorl %eax, %eax
+    testq %rdi, %rdi
+    jz 4f
+    SCHK
+    pushq %rdi                   # the root: the chain's last cell
+    xorl %ecx, %ecx
+    SCHK
+    pushq %rcx
+1:  addq V(%rdi), %rax
+    cmpq $0, R(%rdi)
+    je 2f
+    SCHK
+    pushq R(%rdi)
+2:  movq %rcx, (%rdi)
+    movq %rdi, %rcx
+    movq L(%rdi), %rdi
+    testq %rdi, %rdi
+    jnz 1b
+    popq %rdi
+    testq %rdi, %rdi
+    jnz 1b
+    popq %r8
+    movq %r14, (%r8)
+    movq %rcx, %r14
+4:  ret
+.else
 sumT:
     movq %rsp, %r8
     xorl %eax, %eax
@@ -305,8 +334,29 @@ sumT:
     popq %rdi
     jmp 1b
 4:  ret
+.endif
 
 # sumT, borrowed (read)
+.ifdef CHAIN
+sumB:
+    xorl %eax, %eax
+    testq %rdi, %rdi
+    jz 4f
+    SCHK
+    pushq $0
+1:  addq V(%rdi), %rax
+    cmpq $0, R(%rdi)
+    je 2f
+    SCHK
+    pushq R(%rdi)
+2:  movq L(%rdi), %rdi
+    testq %rdi, %rdi
+    jnz 1b
+    popq %rdi
+    testq %rdi, %rdi
+    jnz 1b
+4:  ret
+.else
 sumB:
     movq %rsp, %r8
     xorl %eax, %eax
@@ -326,6 +376,7 @@ sumB:
     popq %rdi
     jmp 1b
 4:  ret
+.endif
 
 # chkT, owned: a*3 + v + b*7, post-order. Recursion: the return address is the phase
 # (left done / right done), predicted by the return-stack buffer; null children not called.
