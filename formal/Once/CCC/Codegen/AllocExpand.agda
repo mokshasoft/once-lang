@@ -34,7 +34,7 @@ module Once.CCC.Codegen.AllocExpand where
 open import Data.List using (List; []; _∷_; _++_; map; length)
 open import Data.Nat using (ℕ; zero; suc; _+_; _≤_)
 open import Once.CCC.Machine.SMCore
-  using (AbstractInstr; AbstractTrace; instr-ctrl; instr-alloc-heap; instr-reg-op; r-dead; instr-free-heap; instr-free-chain; instr-list; ListOp; l-take; l-give; l-bump; l-bumpt; l-fits; instr-store; free-link; instr-load-tag-lit
+  using (AbstractInstr; AbstractTrace; instr-ctrl; instr-alloc-heap; instr-reg-op; r-dead; instr-free-heap; instr-free-chain; instr-list; ListOp; l-take; l-give; l-bump; l-bumpt; l-fits; l-room; instr-store; free-link; instr-load-tag-lit
         ; load-rec; store-rec; load-at; store-at; mov-to-input; mov-to-output; AbstractReg; Output; s-reg
         ; c-label; c-jmp; c-branch-reg; cd-tag; c-start; c-call-fn; c-entry; c-ret; instr-load; s-word; p-rec; Input1)
 open import Once.CCC.Label using (LabelId; mkLabelId; module LabelId; e-fn)
@@ -159,6 +159,7 @@ module _ (C : Classes) where
   list-code (l-bump d k) = instr-alloc-heap d (bsz C k) ∷ []
   list-code (l-bumpt d k) = instr-list (l-bumpt d (bsz C k)) ∷ []
   list-code l-fits        = instr-list l-fits ∷ []
+  list-code (l-room n)    = instr-list (l-room n) ∷ []
 
   -- one instruction at its site (its index in the program)
   expand-at : ℕ → AbstractInstr → AbstractTrace

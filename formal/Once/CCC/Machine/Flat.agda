@@ -698,6 +698,7 @@ module FlatMachine {FS : FrameSemantics} where
   free-ok (instr-list (l-bump d n)) loc al = regIn FS d
   free-ok (instr-list (l-bumpt d n)) loc al = regIn FS d
   free-ok (instr-list l-fits) loc al = true
+  free-ok (instr-list (l-room n)) loc al = true
   free-ok (instr-list (l-give r n)) loc al = reg-ok (regs loc) r
   {-# CATCHALL #-}
   free-ok _ _ _ = true
@@ -1289,6 +1290,8 @@ module FlatMachine {FS : FrameSemantics} where
   flat-exec-instr (instr-ctrl (c-push r))                _    fs = do-push r fs
   flat-exec-instr (instr-ctrl (c-pop r))                 _    fs = do-pop r fs
   flat-exec-instr (instr-ctrl (c-push-at r k))           _    fs = do-push-at r k fs
+  flat-exec-instr (instr-ctrl (c-keep r))                _    fs = do-push r fs
+  flat-exec-instr (instr-ctrl (c-call-top f))            prog fs = do-call-at (find-fn prog f) fs
   flat-exec-instr (instr-ctrl (c-jmp n))                 prog fs = do-jump (find-label prog n) fs
   flat-exec-instr (instr-ctrl (c-branch-tag-zero n))     prog fs =
     do-branch-test (tag-test (flat-read-tag (falloc fs) (floc fs))) n prog fs
@@ -1356,6 +1359,7 @@ module FlatMachine {FS : FrameSemantics} where
   ProgFree (instr-ctrl (c-branch-reg _ _ _))      = ⊥
   ProgFree instr-call-closure                     = ⊥
   ProgFree (instr-ctrl (c-call-fn _))             = ⊥
+  ProgFree (instr-ctrl (c-call-top _))            = ⊥
   {-# CATCHALL #-}
   ProgFree _                                      = ⊤
 
@@ -1633,6 +1637,9 @@ module FlatMachine {FS : FrameSemantics} where
   shifted-instr d (instr-ctrl (c-push r))                t₁ t₂ fs fs' _  _  sh = shifted-push d r fs fs' sh
   shifted-instr d (instr-ctrl (c-pop r))                 t₁ t₂ fs fs' _  _  sh = shifted-pop d r fs fs' sh
   shifted-instr d (instr-ctrl (c-push-at r k))           t₁ t₂ fs fs' _  _  sh = shifted-push-at d r k fs fs' sh
+  shifted-instr d (instr-ctrl (c-keep r))                t₁ t₂ fs fs' _  _  sh = shifted-push d r fs fs' sh
+  shifted-instr d (instr-ctrl (c-call-top f))            t₁ t₂ fs fs' _  fe sh =
+    shifted-call-at d (find-fn (t₁ ++ t₂) f) (find-fn t₂ f) fs fs' sh (fe (e-fn f))
   shifted-instr d (instr-ctrl (c-jmp t))                 t₁ t₂ fs fs' fl _  sh =
     shifted-jump d (find-label (t₁ ++ t₂) t) (find-label t₂ t) fs fs' sh (fl t)
   shifted-instr d (instr-ctrl (c-branch-tag-zero t))     t₁ t₂ fs fs' fl _ sh@(lo , la , _) =
@@ -1669,6 +1676,8 @@ module FlatMachine {FS : FrameSemantics} where
   flat-exec-instr-prog-irrelevant (instr-ctrl (c-push _))                t t' fs _  = refl
   flat-exec-instr-prog-irrelevant (instr-ctrl (c-pop _))                 t t' fs _  = refl
   flat-exec-instr-prog-irrelevant (instr-ctrl (c-push-at _ _))           t t' fs _  = refl
+  flat-exec-instr-prog-irrelevant (instr-ctrl (c-keep _))                t t' fs _  = refl
+  flat-exec-instr-prog-irrelevant (instr-ctrl (c-call-top _))            t t' fs ()
   flat-exec-instr-prog-irrelevant (instr-ctrl (c-jmp _))                 t t' fs ()
   flat-exec-instr-prog-irrelevant (instr-ctrl (c-branch-tag-zero _))     t t' fs ()
   flat-exec-instr-prog-irrelevant (instr-ctrl (c-branch-reg _ _ _))      t t' fs ()
@@ -1742,6 +1751,9 @@ module FlatMachine {FS : FrameSemantics} where
   flat-exec-instr-agree (instr-ctrl (c-push _))    t t′ fs _  _  = refl
   flat-exec-instr-agree (instr-ctrl (c-pop _))     t t′ fs _  _  = refl
   flat-exec-instr-agree (instr-ctrl (c-push-at _ _)) t t′ fs _  _  = refl
+  flat-exec-instr-agree (instr-ctrl (c-keep _))    t t′ fs _  _  = refl
+  flat-exec-instr-agree (instr-ctrl (c-call-top f)) t t′ fs _  fe =
+    cong (λ mj → do-call-at mj fs) (fe (e-fn f))
   flat-exec-instr-agree (instr-ctrl (c-jmp m))                 t t′ fs fl _  =
     cong (λ mj → do-jump mj fs) (fl m)
   flat-exec-instr-agree (instr-ctrl (c-branch-tag-zero m))     t t′ fs fl _  =
@@ -1825,6 +1837,7 @@ module FlatMachine {FS : FrameSemantics} where
     fv-call  : i ≡ instr-call-closure → FlinkView i
     -- D245: a direct call sets the link as a closure call does.
     fv-call-fn : ∀ (f : CanonicalName) → i ≡ instr-ctrl (c-call-fn f) → FlinkView i
+    fv-call-top : ∀ (f : CanonicalName) → i ≡ instr-ctrl (c-call-top f) → FlinkView i
     -- …and every callable ENTRY clears it, a closure body or a function.
     fv-thunk : ∀ (ℓ : EntryId) (bb : ℕ) → i ≡ instr-ctrl (c-entry ℓ bb) → FlinkView i
     -- plan 0.107: the program's start clears it too (it reserves a frame as an
@@ -1844,6 +1857,8 @@ module FlatMachine {FS : FrameSemantics} where
   flinkView (instr-ctrl (c-push r))                = fv-pres (λ _ _ → refl)
   flinkView (instr-ctrl (c-pop r))                 = fv-pres (λ _ fs → flink-pop (frame-slots (falloc fs) ≡ᵇ 1) r fs)
   flinkView (instr-ctrl (c-push-at r k))           = fv-pres (λ _ fs → flink-push-if (tag-test (opndWord (floc fs) (ro-at r k))) (opndWord (floc fs) (ro-at r k)) fs)
+  flinkView (instr-ctrl (c-keep r))                = fv-pres (λ _ _ → refl)
+  flinkView (instr-ctrl (c-call-top f))            = fv-call-top f refl
   flinkView (instr-ctrl (c-jmp n))                 = fv-pres (λ prog fs → flink-do-jump (find-label prog n) fs)
   flinkView (instr-ctrl (c-branch-tag-zero n))     =
     fv-pres (λ prog fs → flink-do-branch-test (tag-test (flat-read-tag (falloc fs) (floc fs))) n prog fs)

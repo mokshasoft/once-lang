@@ -2437,3 +2437,78 @@ du_isAdd_1536 v0
       (coe
          MAlonzo.Code.Once.SigOp.Info.d_sem_118
          (coe MAlonzo.Code.Once.LinCore.Core.Syntax.d_info_694 (coe v0)))
+-- Once.LinCore.CoreOpt.Rewrite.isMulSem
+d_isMulSem_1544 ::
+  MAlonzo.Code.Once.Spec.Numerics.T_TargetNum_6 ->
+  MAlonzo.Code.Once.Spec.Type.T_Ty_8 ->
+  MAlonzo.Code.Once.Spec.Type.T_Ty_8 ->
+  MAlonzo.Code.Once.SigOp.Info.T_SigOpSem_74 -> Bool
+d_isMulSem_1544 ~v0 ~v1 ~v2 v3 = du_isMulSem_1544 v3
+du_isMulSem_1544 ::
+  MAlonzo.Code.Once.SigOp.Info.T_SigOpSem_74 -> Bool
+du_isMulSem_1544 v0
+  = let v1 = coe MAlonzo.Code.Agda.Builtin.Bool.C_false_8 in
+    coe
+      (case coe v0 of
+         MAlonzo.Code.Once.SigOp.Info.C_blockV_86 v2 v3 v4
+           -> case coe v3 of
+                MAlonzo.Code.Once.Arith.Type.C_NInt_8
+                  -> case coe v4 of
+                       MAlonzo.Code.Once.Arith.Machine.IR.C_amul_32 v8 v9
+                         -> case coe v8 of
+                              MAlonzo.Code.Once.Arith.Machine.IR.C_ainput_20 v11
+                                -> case coe v11 of
+                                     MAlonzo.Code.Once.Arith.Machine.Shape.C_go'45'fst_80 v15
+                                       -> case coe v2 of
+                                            MAlonzo.Code.Once.Arith.Machine.Shape.C_shape'45'pair_16 v16 v17
+                                              -> case coe v15 of
+                                                   MAlonzo.Code.Once.Arith.Machine.Shape.C_here'45'int_70
+                                                     -> case coe v9 of
+                                                          MAlonzo.Code.Once.Arith.Machine.IR.C_ainput_20 v19
+                                                            -> case coe v19 of
+                                                                 MAlonzo.Code.Once.Arith.Machine.Shape.C_go'45'snd_88 v23
+                                                                   -> case coe v23 of
+                                                                        MAlonzo.Code.Once.Arith.Machine.Shape.C_here'45'int_70
+                                                                          -> coe
+                                                                               MAlonzo.Code.Agda.Builtin.Bool.C_true_10
+                                                                        _ -> coe v1
+                                                                 _ -> coe v1
+                                                          _ -> coe v1
+                                                   _ -> coe v1
+                                            _ -> coe v1
+                                     MAlonzo.Code.Once.Arith.Machine.Shape.C_go'45'snd_88 v15
+                                       -> case coe v2 of
+                                            MAlonzo.Code.Once.Arith.Machine.Shape.C_shape'45'pair_16 v16 v17
+                                              -> case coe v15 of
+                                                   MAlonzo.Code.Once.Arith.Machine.Shape.C_here'45'int_70
+                                                     -> case coe v9 of
+                                                          MAlonzo.Code.Once.Arith.Machine.IR.C_ainput_20 v19
+                                                            -> case coe v19 of
+                                                                 MAlonzo.Code.Once.Arith.Machine.Shape.C_go'45'fst_80 v23
+                                                                   -> case coe v23 of
+                                                                        MAlonzo.Code.Once.Arith.Machine.Shape.C_here'45'int_70
+                                                                          -> coe
+                                                                               MAlonzo.Code.Agda.Builtin.Bool.C_true_10
+                                                                        _ -> coe v1
+                                                                 _ -> coe v1
+                                                          _ -> coe v1
+                                                   _ -> coe v1
+                                            _ -> coe v1
+                                     _ -> coe v1
+                              _ -> coe v1
+                       _ -> coe v1
+                _ -> coe v1
+         _ -> coe v1)
+-- Once.LinCore.CoreOpt.Rewrite.isMul
+d_isMul_1546 ::
+  MAlonzo.Code.Once.Spec.Numerics.T_TargetNum_6 ->
+  MAlonzo.Code.Once.LinCore.Core.Syntax.T_Sig_682 -> Bool
+d_isMul_1546 ~v0 v1 = du_isMul_1546 v1
+du_isMul_1546 ::
+  MAlonzo.Code.Once.LinCore.Core.Syntax.T_Sig_682 -> Bool
+du_isMul_1546 v0
+  = coe
+      du_isMulSem_1544
+      (coe
+         MAlonzo.Code.Once.SigOp.Info.d_sem_118
+         (coe MAlonzo.Code.Once.LinCore.Core.Syntax.d_info_694 (coe v0)))

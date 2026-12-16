@@ -255,6 +255,7 @@ compile-abstract (instr-free-chain n) = []
 -- (plan 0.159 C3: the others are expanded before this, `AllocExpand`)
 compile-abstract (instr-list (l-bumpt r n)) = top-room n ++ mov (reg (reg-for r)) (reg r15) ∷ add (reg r15) (imm (slots n)) ∷ []
 compile-abstract (instr-list l-fits)        = fits-code
+compile-abstract (instr-list (l-room n))    = top-room n
 {-# CATCHALL #-}
 compile-abstract (instr-list o) = []
 -- instr-room k (plan 0.123 A.4): the next k words fit iff the frontier plus
@@ -321,6 +322,9 @@ compile-abstract (instr-ctrl c-leave)                   = call-sym host-leave-sy
 -- plan 0.159 shape 1: a word pushed, its room checked first; popped
 compile-abstract (instr-ctrl (c-push r))           = push-room ++ push (reg (reg-for r)) ∷ []
 compile-abstract (instr-ctrl (c-pop r))            = pop (reg-for r) ∷ []
+-- (plan 0.159 C9) pushed, and called, the room asked before
+compile-abstract (instr-ctrl (c-keep r))           = push (reg (reg-for r)) ∷ []
+compile-abstract (instr-ctrl (c-call-top f))       = call-l (callee (e-fn f)) ∷ []
 -- (the word read once, into the scratch register: read from the cell twice, a tree's map is 6 % slower)
 compile-abstract (instr-ctrl (c-push-at r k))      =
   mov (reg r11) (place-of (p-at r k)) ∷ test (reg r11) (reg r11) ∷ je-fwd3 ∷ push-room ++ push (reg r11) ∷ local-3 ∷ []

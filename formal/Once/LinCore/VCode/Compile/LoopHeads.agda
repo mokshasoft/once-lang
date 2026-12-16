@@ -50,6 +50,7 @@ classesK leave               = []
 
 callsK : VCode ℕ → Bool
 callsK (vcall g as rs ⨾ c)    = true
+callsK (vcallt g as rs ⨾ c)   = true
 callsK (vcallc x w as rs ⨾ c) = true
 {-# CATCHALL #-}
 callsK (i ⨾ c)                = callsK c
@@ -133,6 +134,7 @@ put b (new nl nbs) = nl , new (suc nl) (nbs ++ b ∷ [])
 -- of the limit once, where the loop is left (`vfits`)
 pushesK : VCode ℕ → Bool
 pushesK (vpush s ⨾ c)        = true
+pushesK (vkeep s ⨾ c)        = true
 pushesK (vpushz p k ⨾ c)     = true
 {-# CATCHALL #-}
 pushesK (i ⨾ c)              = pushesK c

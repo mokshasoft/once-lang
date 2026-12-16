@@ -58,6 +58,7 @@ kindI i              = k-no
 -- an instruction a sunk one does not pass: a call; for a load also one that writes or frees memory
 callI : VIns ℕ → Bool
 callI (vcall f as rs)    = true
+callI (vcallt f as rs)   = true
 callI (vcallc c w as rs) = true
 {-# CATCHALL #-}
 callI i                  = false

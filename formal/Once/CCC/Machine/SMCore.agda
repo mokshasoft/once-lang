@@ -620,6 +620,9 @@ data ListOp : Set where
   -- limit is above the words pushed), and, where the loop is left, the frontier against the limit
   l-bumpt : AbstractReg → ℕ → ListOp
   l-fits  : ListOp
+  -- plan 0.159 C9 (a recursion with words pushed): the room for `n` words asked of the stack pointer, once, where the
+  -- function is entered: its pushes (`c-keep`) and calls (`c-call-top`) ask nothing
+  l-room  : ℕ → ListOp
 
 -- ★ D635: what an arch's register SigOps admit (`Backend.reg-ops`): the SigOps it computes inline on
 -- register words (D628), and whether an operand may be a word in memory
@@ -1680,6 +1683,10 @@ data FlatCtrl : Set where
   c-pop                 : AbstractReg → FlatCtrl
   -- …and the word `k` past the one a register points at, pushed UNLESS IT IS THE TAG 0 (a null child does not wait)
   c-push-at             : AbstractReg → ℕ → FlatCtrl
+  -- ★ plan 0.159 C9 (a tree's fold): a word pushed, and a function called while words are pushed, the room for both asked
+  -- before (`l-room`)
+  c-keep                : AbstractReg → FlatCtrl
+  c-call-top            : CanonicalName → FlatCtrl
 
 -- A closure-body entry, the marker's original form (Plan 0.63, D082).
 pattern c-thunk ℓ b = c-entry (e-thunk ℓ) b
@@ -2980,6 +2987,7 @@ module AbstractExec {FS : FrameSemantics} where
   exec-abstract (instr-list (l-take d n)) s alloc = record s { regs = writeReg (regs s) d (SV-Tag 0) } , alloc
   exec-abstract (instr-list (l-give r n)) s alloc = s , alloc
   exec-abstract (instr-list l-fits) s alloc = s , alloc
+  exec-abstract (instr-list (l-room n)) s alloc = s , alloc
   exec-abstract (instr-list (l-bumpt r n)) s alloc = exec-abstract (instr-list (l-bump r n)) s alloc
   exec-abstract (instr-list (l-bump r n)) s alloc =
     record s { regs = writeReg (dropScratch r (regs s)) r (SV-Ptr (AtDynamic (proj₁ (AI.alloc-impl n (next-heap-ref alloc))))) } ,

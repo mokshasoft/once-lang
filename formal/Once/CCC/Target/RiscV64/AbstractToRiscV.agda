@@ -68,7 +68,7 @@ open import Once.Type using (fits-int; fits-float)
 -- Import AbstractInstr from SMCore
 open import Once.Arith.CmpOp using (CmpOp; c-lt; c-le; c-gt; c-ge; c-eq; c-ne)
 open import Once.CCC.Machine.SMCore
-  using (start-stack-words; module Room; AbstractInstr; AbstractTrace; AbstractReg; Input1; Output; Gp; Place; p-slot; p-at; p-rec; Src; s-reg; s-word; s-addr-slot; s-addr-at; s-tag; s-const; s-code; instr-load; instr-store; instr-alloc-heap; instr-call-closure; instr-sigop; instr-save-closure-reg; instr-reg-op; instr-free-heap; instr-free-chain; instr-list; l-bumpt; l-fits; instr-room; instr-ctrl; out-nz; out-z; r-dead; r-sigop; ROpnd; ro-reg; ro-at; ro-lit; c-label; c-jmp; c-branch-tag-zero; c-branch-reg; cd-tag; cd-cmp; cd-zf; c-ret; c-entry; c-call-fn; c-start; c-leave; c-push; c-pop; c-push-at)
+  using (start-stack-words; module Room; AbstractInstr; AbstractTrace; AbstractReg; Input1; Output; Gp; Place; p-slot; p-at; p-rec; Src; s-reg; s-word; s-addr-slot; s-addr-at; s-tag; s-const; s-code; instr-load; instr-store; instr-alloc-heap; instr-call-closure; instr-sigop; instr-save-closure-reg; instr-reg-op; instr-free-heap; instr-free-chain; instr-list; l-bumpt; l-fits; l-room; instr-room; instr-ctrl; out-nz; out-z; r-dead; r-sigop; ROpnd; ro-reg; ro-at; ro-lit; c-label; c-jmp; c-branch-tag-zero; c-branch-reg; cd-tag; cd-cmp; cd-zf; c-ret; c-entry; c-call-fn; c-start; c-leave; c-push; c-pop; c-push-at; c-keep; c-call-top)
 open import Once.CCC.Machine.Locations using (Slot)
 
 ------------------------------------------------------------------------
@@ -396,6 +396,7 @@ compile-abstract (instr-free-chain n) = []
 -- (plan 0.159 C3: the others are expanded before this, `AllocExpand`)
 compile-abstract (instr-list (l-bumpt r n)) = top-code n ++ mv (reg-for r) s2 ∷ addi s2 s2 (+ (slots n)) ∷ []
 compile-abstract (instr-list l-fits)        = fits-code
+compile-abstract (instr-list (l-room n))    = top-code n
 {-# CATCHALL #-}
 compile-abstract (instr-list o) = []
 -- instr-room k (plan 0.123 A.4): the next k words fit iff the room between the
@@ -486,6 +487,12 @@ compile-abstract (instr-ctrl (c-push r))                =
   push-room ++ addi sp sp (Data.Integer.-_ (+ slot-size)) ∷ sd (reg-for r) sp 0 ∷ []
   where import Data.Integer
 compile-abstract (instr-ctrl (c-pop r))                 = ld (reg-for r) sp 0 ∷ addi sp sp (+ slot-size) ∷ []
+-- (plan 0.159 C9) pushed, and called, the room asked before
+compile-abstract (instr-ctrl (c-keep r))                = addi sp sp (Data.Integer.-_ (+ slot-size)) ∷ sd (reg-for r) sp 0 ∷ []
+  where import Data.Integer
+compile-abstract (instr-ctrl (c-call-top f))            =
+  addi sp sp (Data.Integer.-_ (+ slot-size)) ∷ jal ra (callee (e-fn f)) ∷ []
+  where import Data.Integer
 -- (the room check uses no register, so the word read stays in `t1`)
 compile-abstract (instr-ctrl (c-push-at r k))           =
   ld t1 (reg-for r) (slots k) ∷ beqz-fwd3 t1 ∷ push-room ++

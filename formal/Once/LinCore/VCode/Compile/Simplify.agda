@@ -73,6 +73,9 @@ renI σ (vgive s k)        = vgive (σ s) k
 renI σ (vbump d k)        = vbump (σ d) k
 renI σ (vbumpt d k)       = vbumpt (σ d) k
 renI σ vfits              = vfits
+renI σ (vroom n)        = vroom n
+renI σ (vkeep s)        = vkeep (σ s)
+renI σ (vcallt f as rs) = vcallt f (map σ as) (map σ rs)
 
 renK : (ℕ → ℕ) → VCode ℕ → VCode ℕ
 renK σ (i ⨾ c)             = renI σ i ⨾ renK σ c

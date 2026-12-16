@@ -28,7 +28,7 @@ module Once.LinCore.CoreOpt.Rewrite (fmt : TargetNum) where
 open import Data.Maybe using (Maybe; just; nothing; _>>=_)
 import Data.Bool
 open import Once.SigOp.Info using (SigOpSem; blockV; module SigOpInfo)
-open import Once.Arith.Machine.IR using (MArithIR; aadd; ainput)
+open import Once.Arith.Machine.IR using (MArithIR; aadd; amul; ainput)
 open import Once.Arith.Machine.Shape using (go-fst; go-snd; here-int)
 open import Once.Arith.Type using (NInt)
 open import Data.Product using (Σ; _,_; _×_)
@@ -275,3 +275,13 @@ isAddSem _ = Data.Bool.false
 -- the integer add sigop
 isAdd : Sig → Data.Bool.Bool
 isAdd s = isAddSem (SigOpInfo.sem (Sig.info s))
+
+-- (plan 0.159 C9) the integer multiply sigop, either operand order
+isMulSem : ∀ {A B} → SigOpSem A B → Data.Bool.Bool
+isMulSem (blockV {n = NInt} (amul (ainput (go-fst here-int)) (ainput (go-snd here-int))) _ _) = Data.Bool.true
+isMulSem (blockV {n = NInt} (amul (ainput (go-snd here-int)) (ainput (go-fst here-int))) _ _) = Data.Bool.true
+{-# CATCHALL #-}
+isMulSem _ = Data.Bool.false
+
+isMul : Sig → Data.Bool.Bool
+isMul s = isMulSem (SigOpInfo.sem (Sig.info s))

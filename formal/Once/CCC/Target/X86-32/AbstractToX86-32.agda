@@ -58,7 +58,7 @@ module IntW = OnceWord.Width 32
 -- Import AbstractInstr from SMCore
 open import Once.Arith.CmpOp using (CmpOp; c-lt; c-le; c-gt; c-ge; c-eq; c-ne)
 open import Once.CCC.Machine.SMCore
-  using (start-stack-words; module Room; AbstractInstr; AbstractTrace; AbstractReg; Input1; Output; Gp; Place; p-slot; p-at; p-rec; Src; s-reg; s-word; s-addr-slot; s-addr-at; s-tag; s-const; s-code; instr-load; instr-store; instr-alloc-heap; instr-call-closure; instr-sigop; instr-save-closure-reg; instr-reg-op; instr-free-heap; instr-free-chain; instr-list; l-bumpt; l-fits; instr-room; instr-ctrl; out-nz; out-z; r-dead; r-sigop; ROpnd; ro-reg; ro-at; ro-lit; c-label; c-jmp; c-branch-tag-zero; c-branch-reg; cd-tag; cd-cmp; cd-zf; c-ret; c-entry; c-call-fn; c-start; c-leave; c-push; c-pop; c-push-at)
+  using (start-stack-words; module Room; AbstractInstr; AbstractTrace; AbstractReg; Input1; Output; Gp; Place; p-slot; p-at; p-rec; Src; s-reg; s-word; s-addr-slot; s-addr-at; s-tag; s-const; s-code; instr-load; instr-store; instr-alloc-heap; instr-call-closure; instr-sigop; instr-save-closure-reg; instr-reg-op; instr-free-heap; instr-free-chain; instr-list; l-bumpt; l-fits; l-room; instr-room; instr-ctrl; out-nz; out-z; r-dead; r-sigop; ROpnd; ro-reg; ro-at; ro-lit; c-label; c-jmp; c-branch-tag-zero; c-branch-reg; cd-tag; cd-cmp; cd-zf; c-ret; c-entry; c-call-fn; c-start; c-leave; c-push; c-pop; c-push-at; c-keep; c-call-top)
 open import Once.CCC.Machine.Locations using (Slot)
 
 ------------------------------------------------------------------------
@@ -336,6 +336,7 @@ compile-abstract (instr-free-chain n) = []
 -- (plan 0.159 C3: the others are expanded before this, `AllocExpand`)
 compile-abstract (instr-list (l-bumpt r n)) = top-code n ++ mov (reg (reg-for r)) (reg esi) ∷ add (reg esi) (imm (slots n)) ∷ []
 compile-abstract (instr-list l-fits)        = fits-code
+compile-abstract (instr-list (l-room n))    = top-code n
 {-# CATCHALL #-}
 compile-abstract (instr-list o) = []
 -- instr-room k (plan 0.123 A.4): the next k words fit iff the room between the
@@ -410,6 +411,9 @@ compile-abstract (instr-ctrl c-leave)                   = call-sym host-leave-sy
 -- plan 0.159 shape 1: a word pushed, its room checked first; popped
 compile-abstract (instr-ctrl (c-push r))                = push-room ++ push (reg (reg-for r)) ∷ []
 compile-abstract (instr-ctrl (c-pop r))                 = pop (reg-for r) ∷ []
+-- (plan 0.159 C9) pushed, and called, the room asked before
+compile-abstract (instr-ctrl (c-keep r))                = push (reg (reg-for r)) ∷ []
+compile-abstract (instr-ctrl (c-call-top f))            = call-l (callee (e-fn f)) ∷ []
 -- (the word read once, into the scratch register, as on x86-64)
 compile-abstract (instr-ctrl (c-push-at r k))           =
   mov (reg edx) (place-of (p-at r k)) ∷ test (reg edx) (reg edx) ∷ je-fwd3 ∷ push-room ++ push (reg edx) ∷ local-3 ∷ []

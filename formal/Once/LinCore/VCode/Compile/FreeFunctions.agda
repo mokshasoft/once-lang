@@ -35,7 +35,7 @@ open import Agda.Builtin.String using (String; primStringEquality)
 open import Once.SigOp.Info using (SigOpInfo; module SigOpInfo; SigOpSem; sigop-owner; External; ext-ffi; ext-calls; ext-emits; ext-halts)
 open import Once.LinCore.Core.Syntax fmt using (Sig; module Sig)
 open import Once.LinCore.VCode.Syntax fmt
-  using (VFun; module VFun; VBlock; module VBlock; VCode; VIns; _⨾_; jmp; brt; ret; leave; vop; vcall; vcallc)
+  using (VFun; module VFun; VBlock; module VBlock; VCode; VIns; _⨾_; jmp; brt; ret; leave; vop; vcall; vcallt; vcallc)
 
 -- an internal SigOp (computed by the compiler's code, no call out)
 isInj₁ : ∀ {A B : Set} → A ⊎ B → Bool
@@ -56,6 +56,7 @@ external-not-internal ext-halts = refl
 freeV : (EntryId → Bool) → VIns ℕ → Bool
 freeV S (vop s _ _)        = internal? (Sig.info s)
 freeV S (vcall g _ _)      = S (e-fn g)
+freeV S (vcallt g _ _)     = S (e-fn g)
 freeV S (vcallc _ _ _ _)   = false
 {-# CATCHALL #-}
 freeV S _                  = true

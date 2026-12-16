@@ -48,6 +48,7 @@ freesK leave               = []
 badK : VCode ℕ → Bool
 badK (valloc d k ⨾ c)       = true
 badK (vcall g as rs ⨾ c)    = true
+badK (vcallt g as rs ⨾ c)   = true
 badK (vcallc x w as rs ⨾ c) = true
 badK (vfreec f l k ⨾ c)     = true
 {-# CATCHALL #-}

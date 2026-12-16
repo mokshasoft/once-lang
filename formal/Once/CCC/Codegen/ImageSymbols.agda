@@ -28,7 +28,7 @@ open SigOpInfo using (name)
 open import Once.Target.Symbol using (once-symbol-path)
 import Data.Nat
 open import Once.CCC.Machine.SMCore
-  using (AbstractInstr; AbstractTrace; FlatCtrl; module Room; instr-ctrl; instr-sigop; instr-room; Place; p-slot; p-at; p-rec; Src; s-reg; s-word; s-addr-slot; s-addr-at; s-tag; s-const; s-code; instr-load; instr-store; c-label; c-jmp; c-branch-tag-zero; c-branch-reg; c-entry; c-ret; c-call-fn; c-start; c-leave; c-push; c-pop; c-push-at; instr-reg-op; r-sigop)
+  using (AbstractInstr; AbstractTrace; FlatCtrl; module Room; instr-ctrl; instr-sigop; instr-room; Place; p-slot; p-at; p-rec; Src; s-reg; s-word; s-addr-slot; s-addr-at; s-tag; s-const; s-code; instr-load; instr-store; c-label; c-jmp; c-branch-tag-zero; c-branch-reg; c-entry; c-ret; c-call-fn; c-start; c-leave; c-push; c-pop; c-push-at; c-keep; c-call-top; instr-reg-op; r-sigop)
 open import Once.Target.SymbolFresh using (host-leave-symbol; host-exhausted-symbol; alloc-record-symbol)
 
 -- The program's portable entry (plan 0.123 C.5): the Host's `enter` (Linux:
@@ -50,6 +50,8 @@ ctrl-defs c-leave                   = []
 ctrl-defs (c-push _)                = []
 ctrl-defs (c-pop _)                 = []
 ctrl-defs (c-push-at _ _)           = []
+ctrl-defs (c-keep _)                = []
+ctrl-defs (c-call-top _)            = []
 
 ctrl-refs : FlatCtrl → List String
 ctrl-refs (c-jmp n)                 = labelSym (once n) ∷ []
@@ -66,6 +68,8 @@ ctrl-refs (c-ret _)                 = []
 -- (a push's own check, against the frontier's register)
 ctrl-refs (c-push _)                = host-exhausted-symbol ∷ []
 ctrl-refs (c-push-at _ _)           = host-exhausted-symbol ∷ []
+ctrl-refs (c-keep _)                = []
+ctrl-refs (c-call-top f)            = labelSym (callee (e-fn f)) ∷ []
 ctrl-refs (c-pop _)                 = []
 
 instr-defs : AbstractInstr → List String

@@ -1,0 +1,103 @@
+-- SPDX-License-Identifier: AGPL-3.0-or-later
+-- Copyright (C) 2025-2026 Jonas Claesson
+
+-- Plan 0.159 C9: trees folded to words by expressions over every child: an answer of two words, three children,
+-- nil not 0, the tree consumed, and read again after
+-- Expected: exit 197
+
+import I.Linux.Syscalls as S
+
+zeroI : Unit -> Int
+zeroI _ = 0
+
+nilT : Unit -> Mu (K Unit + Id * (K Int * Id))
+nilT _ = In (inl unit)
+
+nilU : Unit -> Mu (K Unit + Id * (K Int * (Id * (K Int * Id))))
+nilU _ = In (inl unit)
+
+seven : Unit -> Int
+seven _ = 7
+
+pairZ : Unit -> Int * Int
+pairZ _ = (3, 1)
+
+-- the hand loop's
+genN : Int * (Int * Int) -> Int
+genN t = (fst t * fst t + fst (snd t) + 3 * snd (snd t)) % 1009
+
+genT : Mu (K Unit + Id * (K Int * Id)) -> Int
+genT = cata (case zeroI genN)
+
+-- nil not 0; the last child met twice, a word after it
+subN : Int * (Int * Int) -> Int
+subN t = (snd (snd t) * 5 - fst t * snd (snd t) + fst (snd t) * 2) % 997
+
+subT : Mu (K Unit + Id * (K Int * Id)) -> Int
+subT = cata (case seven subN)
+
+-- two words
+twoN : (Int * Int) * (Int * (Int * Int)) -> Int * Int
+twoN t = ((fst (fst t) + 2 * snd (snd (snd t)) + fst (snd t)) % 1013, (snd (fst t) * 3 - fst (snd (snd t)) + 1) % 1019)
+
+twoT : Mu (K Unit + Id * (K Int * Id)) -> Int * Int
+twoT = cata (case pairZ twoN)
+
+-- three children
+triN : Int * (Int * (Int * (Int * Int))) -> Int
+triN t = (fst t * 3 + fst (snd t) * 5 + fst (snd (snd t)) * 7 + fst (snd (snd (snd t))) * fst t + snd (snd (snd (snd t))) * 11) % 1021
+
+triT : Mu (K Unit + Id * (K Int * (Id * (K Int * Id)))) -> Int
+triT = cata (case seven triN)
+
+-- the trees: a word counted up, the children unlike
+growT : Int * Mu (K Unit + Id * (K Int * Id)) -> Int * Mu (K Unit + Id * (K Int * Id))
+growT p = (fst p + 1, In (inr (In (inr (snd p, (fst p * 2, nilT unit))), (fst p, In (inr (nilT unit, (fst p + 4, In (inr (nilT unit, (9, nilT unit))))))))))
+
+startT : Unit -> Int * Mu (K Unit + Id * (K Int * Id))
+startT _ = (1, nilT unit)
+
+pairT : Mu (K Unit + Id) -> Int * Mu (K Unit + Id * (K Int * Id))
+pairT = cata (case startT growT)
+
+treeT : Mu (K Unit + Id) -> Mu (K Unit + Id * (K Int * Id))
+treeT n = snd (pairT n)
+
+growU : Int * Mu (K Unit + Id * (K Int * (Id * (K Int * Id)))) -> Int * Mu (K Unit + Id * (K Int * (Id * (K Int * Id))))
+growU p = (fst p + 1, In (inr (In (inr (nilU unit, (fst p, (nilU unit, (5, nilU unit))))), (fst p * 3, (snd p, (fst p + 6, In (inr (nilU unit, (2, (nilU unit, (fst p, nilU unit)))))))))))
+
+startU : Unit -> Int * Mu (K Unit + Id * (K Int * (Id * (K Int * Id))))
+startU _ = (1, nilU unit)
+
+pairU : Mu (K Unit + Id) -> Int * Mu (K Unit + Id * (K Int * (Id * (K Int * Id))))
+pairU = cata (case startU growU)
+
+treeU : Mu (K Unit + Id) -> Mu (K Unit + Id * (K Int * (Id * (K Int * Id))))
+treeU n = snd (pairU n)
+
+both : Int * Int -> Int
+both p = fst p * 3 + snd p
+
+lentT : Mu (K Unit + Id * (K Int * Id)) -> Int
+lentT t = genT t + (subT t * 3 + (both (twoT t) * 5 + genT t * 7))
+
+lentU : Mu (K Unit + Id * (K Int * (Id * (K Int * Id)))) -> Int
+lentU t = triT t + triT t * 3
+
+run : Mu (K Unit + Id) -> Int
+run n = genT (treeT n) + (subT (treeT n) * 3 + (both (twoT (treeT n)) * 5 + (triT (treeU n) * 7 + (lentT (treeT n) + (lentU (treeU n) + (genT (nilT unit) + subT (nilT unit)))))))
+
+stop : Int * (Mu (K Unit + Id)) -> Unit -> Int + Void
+stop p _ = inl (((run (snd p) + run (In (inr (snd p)))) % 251 + 251) % 251)
+
+next : Int * Mu (K Unit + Id) -> Unit -> Void + Int * Mu (K Unit + Id)
+next p _ = inr (fst p - 1, In (inr (snd p)))
+
+step : Int * Mu (K Unit + Id) -> Int + Int * Mu (K Unit + Id)
+step p = case (next p) (stop p) (fst p == 0)
+
+build : Eff (Int * Mu (K Unit + Id)) Int
+build = ana step
+
+main : Eff Unit Void
+main = exit@S . (build . (\_ -> (9, In (inl unit))))

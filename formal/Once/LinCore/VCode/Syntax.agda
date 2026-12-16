@@ -39,7 +39,7 @@ open import Once.Type using (fits-int)
 open import Once.CCC.FrameSemantics using (FrameSemantics; module FrameSemantics)
 open import Once.CCC.Machine.SMCore
   using ( StoredValue; LocState; AllocState; AbstractInstr; Input1; Output; readReg; writeReg
-        ; load-at; store-at; addr-at; instr-alloc-heap; instr-free-heap; instr-free-chain; instr-list; l-take; l-give; l-bump; l-bumpt; l-fits; instr-load-tag-lit; instr-load-code-addr
+        ; load-at; store-at; addr-at; instr-alloc-heap; instr-free-heap; instr-free-chain; instr-list; l-take; l-give; l-bump; l-bumpt; l-fits; l-room; instr-load-tag-lit; instr-load-code-addr
         ; store-at-slot; load-from-slot; lea-slot; mov-to-input; instr-sigop; instr-reg-op; out-nz; out-z; SV-Lit; SV-Code
         ; atWord; module AllocState; module AbstractExec; module MemOps )
 open import Once.LinCore.Core.FlatTypes using (Lit)
@@ -97,6 +97,11 @@ data VIns (N : Set) : Set where
   -- (plan 0.159 C4, a loop with words pushed) the same, its room asked of the stack pointer; the loop left
   vbumpt : (d : N) (k : ℕ) → VIns N
   vfits  : VIns N
+  -- ★ plan 0.159 C9 (a tree's fold by recursion): the room for `n` words asked once, where the function is entered; a
+  -- word pushed, and a function called while words are pushed, neither asking
+  vroom  : (n : ℕ) → VIns N
+  vkeep  : (s : N) → VIns N
+  vcallt : CanonicalName → (as rs : List N) → VIns N
 
 -- ★ a block's code: instructions, then a jump (to block `l` of the function, with arguments), a
 -- branch on a tag word (0: the first jump, else the second), a return of result words, or the
@@ -294,6 +299,8 @@ module Step {FS : FrameSemantics} {N : Set} (_≟_ : DecidableEquality N)
   stepI (vbump d k)    e m = named d e (run (instr-list (l-bump Output k)) m)
   stepI (vbumpt d k)   e m = named d e (run (instr-list (l-bumpt Output k)) m)
   stepI vfits          e m = e , run (instr-list l-fits) m
+  stepI (vroom n)      e m = e , run (instr-list (l-room n)) m
+  stepI (vkeep s)      e m = use e s m (λ x → e , pushM x m) (e ,_)
   stepI (vlit d v)     e m = named d e (run (ldConst v) m)
   stepI (vtag d t)     e m = named d e (run (instr-load-tag-lit t) m)
   stepI (vcode d ℓ)    e m = named d e (run (instr-load-code-addr ℓ) m)
@@ -302,6 +309,7 @@ module Step {FS : FrameSemantics} {N : Set} (_≟_ : DecidableEquality N)
   stepI (vz d s)       e m = use e s m (λ x → named d e (zRun x m)) (e ,_)
   -- (a call is a control step: here it only faults)
   stepI (vcall f as rs)    e m = e , faultM m
+  stepI (vcallt f as rs)   e m = e , faultM m
   stepI (vcallc c w as rs) e m = e , faultM m
 
 ------------------------------------------------------------------------
@@ -408,6 +416,7 @@ module Machine {FS : FrameSemantics} {N : Set} (_≟_ : DecidableEquality N)
       m = VState.vmem σ
       go : VCode N → VState
       go (vcall f as rs ⨾ c)    = maybe′ (λ ws → callS σ (findFn P (e-fn f)) ws c rs) (faultS σ) (gets e as)
+      go (vcallt f as rs ⨾ c)   = maybe′ (λ ws → callS σ (findFn P (e-fn f)) ws c rs) (faultS σ) (gets e as)
       go (vcallc x w as rs ⨾ c) =
         use e x m (λ p → let m₁ = run (load-at w) (withI p m)
                          in maybe′ (λ ws → maybe′ (λ q → callS (record σ { vmem = m₁ }) (findFn P q) ws c rs)

@@ -63,6 +63,9 @@ useI (vgive s k)        = s ∷ []
 useI (vbump d k)        = []
 useI (vbumpt d k)       = []
 useI vfits              = []
+useI (vroom n)          = []
+useI (vkeep s)          = s ∷ []
+useI (vcallt f as rs)   = as
 useI (vlit d v)         = []
 useI (vtag d t)         = []
 useI (vcode d ℓ)        = []
@@ -87,6 +90,9 @@ defI (vgive s k)        = []
 defI (vbump d k)        = d ∷ []
 defI (vbumpt d k)       = d ∷ []
 defI vfits              = []
+defI (vroom n)          = []
+defI (vkeep s)          = []
+defI (vcallt f as rs)   = rs
 defI (vlit d v)         = d ∷ []
 defI (vtag d t)         = d ∷ []
 defI (vcode d ℓ)        = d ∷ []
@@ -132,6 +138,7 @@ module Walk (Q : Quiet) (LI : ℕ → List ℕ) (P : ℕ → List ℕ) where
   -- global and a callee writes it (D534 (3)), so these stay out of registers
   atCall : VIns ℕ → List ℕ → List ℕ
   atCall (vcall f as rs)    out = minusN out rs
+  atCall (vcallt f as rs)   out = minusN out rs
   atCall (vcallc x w as rs) out = minusN out rs
   {-# CATCHALL #-}
   atCall j                  out = []

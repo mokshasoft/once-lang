@@ -34,12 +34,14 @@ open import Once.Spec.Numerics using (TargetNum)
 
 module Once.LinCore.CoreOpt.AccLoop (fmt : TargetNum) where
 
-open import Data.Maybe using (Maybe; just; nothing)
+open import Data.Bool using (Bool; false; _∧_; if_then_else_)
+open import Data.Maybe using (Maybe; just; nothing; is-just)
 open import Data.Product.Base using (Σ; _,_)
 open import Once.SourcePath using (SrcPath)
 open import Once.LinCore.Core.Syntax fmt
 open import Once.LinCore.CoreOpt.Rewrite fmt using (m1; m2; KEnv; kid; k⊗; kno; sub; reroundL; reroundN)
 open import Once.LinCore.CoreOpt.Structural fmt using (Still; still?)
+open import Once.LinCore.CoreOpt.Recognise.Tree fmt using (layerOf)
 open import Once.LinCore.CoreOpt.KnownClosure fmt
   using (Kc; kc-c; kc-l; kc-loop; kcAt; At; at-acc; Leaf; Pos; here; pl; pr; put; Pl; pl-id; pl-∘; pl-⊗l; pl-⊗r;
          pl-a₁; pl-a₂; pl-a₃; pl-a⁻₁; pl-a⁻₂; pl-a⁻₃; pl-sl; pl-sr; pl-ρ; pl-ρ⁻; pl-λ; pl-λ⁻; pl-b; plTm; pl?;
@@ -340,10 +342,20 @@ loopC {F = F} {g} {A} {B} l _ (cs-case n k) =
   loopR l (armCall n) (m1 (castP l (Fn many g A B) (μt F)) (armStep (consP l (Fn many g A B)) k))
 loopC l alg cs-other = nothing
 
-loopF : ∀ {Γ X F g A B} → Maybe (LoopL F) → Tm Γ X (LF∙ F (Fn many g A B)) (Fn many g A B)
+-- ★ (plan 0.159 C7) a TREE's fold: the call of its answer put beside it, over the lent environment. `VCode.Compile.Accumulate`
+-- makes the two one call of the fold with its accumulator. Its arms closures built of their inputs, so that the
+-- fold has no event
+builtArms : ∀ {Γ X T g A B} (alg : Tm Γ X T (Fn many g A B)) → CsV alg → Bool
+builtArms _ (cs-case n k) = is-just (armCall n) ∧ is-just (armCall k)
+builtArms alg cs-other    = false
+
+callT : ∀ {Γ X F g A B} → SrcPath → Tm Γ X (LF∙ F (Fn many g A B)) (Fn many g A B) → LTm Γ ((X ⊗t μt F) ⊗t A) B
+callT {F = F} pa alg = lul ∘l ((drop ⊗l lid) ∘l (lend (bsnd (levω ∘l (lcata F {at = pa} owns alg ⊗l lid))) ∘l lassoc))
+
+loopF : ∀ {Γ X F g A B} → Maybe (LoopL F) → SrcPath → Tm Γ X (LF∙ F (Fn many g A B)) (Fn many g A B)
       → Maybe (LTm Γ ((X ⊗t μt F) ⊗t A) B)
-loopF (just l) alg = loopC l (layer l alg) (csV (layer l alg))
-loopF nothing  alg = nothing
+loopF (just l)         pa alg = loopC l (layer l alg) (csV (layer l alg))
+loopF {F = F} nothing  pa alg = if is-just (layerOf F) ∧ builtArms alg (csV alg) then just (callT pa alg) else nothing
 
 -- (the shape: a fold, its algebra's environment lent and dropped after; a view)
 data AcV {Γ : Cx} {E : LTy} : ∀ {X Y} → Tm Γ E X Y → Set where
@@ -407,7 +419,7 @@ fnV C               = fv-other
 
 acFn : ∀ {Γ E Xa F C} {at : SrcPath} (alg : Tm Γ Xa (LF∙ F C) C) → FnV C
      → Maybe (Kc (lul ∘l ((drop ⊗l lid) ∘l lend (bsnd {E₁ = E} (lcata F {at = at} owns alg)))))
-acFn {F = F} alg (fv g A B) = m1 (kc-loop _) (loopF (loopL? F) alg)
+acFn {F = F} {at = pa} alg (fv g A B) = m1 (kc-loop _) (loopF (loopL? F) pa alg)
 acFn alg fv-other           = nothing
 
 acBy : ∀ {Γ E X Y} (c : Tm Γ E X Y) → AcV c → Maybe (Kc c)

@@ -37,6 +37,7 @@ open import Once.Target.Backend using (Backend; module Backend; file-table)
 open import Once.LinCore.Compile.Loader using (bw; ldConst)
 import Once.LinCore.Bridge.Program.Build
 import Once.LinCore.VCode.Compile.Lower
+import Once.LinCore.VCode.Compile.Accumulate
 import Once.LinCore.VCode.Compile.Emit
 import Once.LinCore.VCode.Compile.Sink
 import Once.LinCore.VCode.Compile.Simplify
@@ -133,15 +134,15 @@ passA g = Once.LinCore.VCode.Compile.Dead.deadA fmt (Once.LinCore.VCode.Compile.
 -- (each of the functions after `passA` and the lists' choice an ARGUMENT, so computed once, not per function: an
 -- Agda `let` is substituted, B8)
 -- (`pick`: the loop forms taken, plan 0.159 C4)
-passB : ∀ {A : Set} → Bool → (List (Once.LinCore.VCode.Syntax.VFun fmt ℕ) → List (Maybe (Once.LinCore.VCode.Syntax.VFun fmt ℕ)) → List (Once.LinCore.VCode.Syntax.VFun fmt ℕ))
+passB : ∀ {A : Set} → Bool → (List (Once.LinCore.VCode.Syntax.VFun fmt ℕ) → List (List (Once.LinCore.VCode.Syntax.VFun fmt ℕ)) → List (Once.LinCore.VCode.Syntax.VFun fmt ℕ))
       → (Once.LinCore.VCode.Syntax.VFun fmt ℕ → List (Once.LinCore.VCode.Syntax.VFun fmt ℕ) → A)
-      → List (Maybe (Once.LinCore.VCode.Syntax.VFun fmt ℕ)) → Once.LinCore.VCode.Syntax.VFun fmt ℕ → List (Once.LinCore.VCode.Syntax.VFun fmt ℕ) → A
+      → List (List (Once.LinCore.VCode.Syntax.VFun fmt ℕ)) → Once.LinCore.VCode.Syntax.VFun fmt ℕ → List (Once.LinCore.VCode.Syntax.VFun fmt ℕ) → A
 passB one pick k gs m fs = choose (ownLists one (m ∷ fs))
   where
     choose : Bool → _
     choose own = k (Once.LinCore.VCode.Compile.Dead.deadB fmt (listAt own) fs m)
                    (pick (Data.List.map (Once.LinCore.VCode.Compile.Dead.deadB fmt (listAt own) fs) fs)
-                         (Data.List.map (Data.Maybe.map (λ g → Once.LinCore.VCode.Compile.Dead.deadB fmt (listAt own) fs (passA g))) gs))
+                         (Data.List.map (Data.List.map (λ g → Once.LinCore.VCode.Compile.Dead.deadB fmt (listAt own) fs (passA g))) gs))
 
 imageU : InlineOp → ℕ → ∀ {Γ} (ds : Once.LinCore.Core.Syntax.Defs fmt Γ) (f : Once.LinCore.Core.Syntax.LTm fmt Γ Once.LinCore.Core.Syntax.One Once.LinCore.Core.Syntax.One)
        → (U : Once.LinCore.Image.Universe.Univ fmt bw) → Once.LinCore.Image.Universe.univ fmt bw ds f ≡ U → AbstractTrace
@@ -149,9 +150,9 @@ imageU io k ds f U e =
   passB (Once.CCC.Machine.SMCore.RegOps.one-list io)
     (Once.LinCore.VCode.Compile.Emit.Emit.pickLoops fmt ldConst k io)
     (Once.LinCore.VCode.Compile.Emit.Emit.Prog.progC fmt ldConst k io (Once.LinCore.VCode.Compile.Lower.ProgramV.freeFns fmt bw ds f U e))
-    (Once.LinCore.VCode.Compile.Lower.ProgramV.vloops fmt bw ds f U e)
-    (passA (Once.LinCore.VCode.Compile.Lower.ProgramV.mainV fmt bw ds f U e))
-    (Data.List.map passA (Once.LinCore.VCode.Compile.Lower.ProgramV.vprog fmt bw ds f U e))
+    (Once.LinCore.VCode.Compile.Accumulate.ProgramA.aloops fmt bw ds f U e)
+    (passA (Once.LinCore.VCode.Compile.Accumulate.ProgramA.mainA fmt bw ds f U e))
+    (Data.List.map passA (Once.LinCore.VCode.Compile.Accumulate.ProgramA.aprog fmt bw ds f U e))
 
 imageV : InlineOp → ℕ → ∀ {Γ} → Once.LinCore.Core.Syntax.Defs fmt Γ → Once.LinCore.Core.Syntax.LTm fmt Γ Once.LinCore.Core.Syntax.One Once.LinCore.Core.Syntax.One → AbstractTrace
 imageV io k ds f = imageU io k ds f (Once.LinCore.Image.Universe.univ fmt bw ds f) refl
@@ -178,10 +179,10 @@ univT et pm =
 
 -- PROTOTYPE (plan 0.159, debug): the simplified VCode of each function, after the report
 vcodeV : ∀ {Γ} → Once.LinCore.Core.Syntax.Defs fmt Γ → Once.LinCore.Core.Syntax.LTm fmt Γ Once.LinCore.Core.Syntax.One Once.LinCore.Core.Syntax.One → String
-vcodeV ds f = passB false (λ fs gs → Data.List.zipWith (λ f g → Data.Maybe.fromMaybe f g) fs gs) (λ m fs → "\n-- VCode (simplified, sunk)\n" Data.String.++ sh m Data.String.++ Data.String.concat (Data.List.map sh fs))
-                (Once.LinCore.VCode.Compile.Lower.ProgramV.vloops fmt bw ds f (Once.LinCore.Image.Universe.univ fmt bw ds f) refl)
-                (passA (Once.LinCore.VCode.Compile.Lower.ProgramV.mainV fmt bw ds f (Once.LinCore.Image.Universe.univ fmt bw ds f) refl))
-                (Data.List.map passA (Once.LinCore.VCode.Compile.Lower.ProgramV.vprog fmt bw ds f (Once.LinCore.Image.Universe.univ fmt bw ds f) refl))
+vcodeV ds f = passB false (λ fs gs → Data.List.concat (Data.List.zipWith (λ { f [] → f ∷ [] ; f (g ∷ hs) → g ∷ hs }) fs gs)) (λ m fs → "\n-- VCode (simplified, sunk)\n" Data.String.++ sh m Data.String.++ Data.String.concat (Data.List.map sh fs))
+                (Once.LinCore.VCode.Compile.Accumulate.ProgramA.aloops fmt bw ds f (Once.LinCore.Image.Universe.univ fmt bw ds f) refl)
+                (passA (Once.LinCore.VCode.Compile.Accumulate.ProgramA.mainA fmt bw ds f (Once.LinCore.Image.Universe.univ fmt bw ds f) refl))
+                (Data.List.map passA (Once.LinCore.VCode.Compile.Accumulate.ProgramA.aprog fmt bw ds f (Once.LinCore.Image.Universe.univ fmt bw ds f) refl))
   where
     sh = Once.LinCore.VCode.Show.showF fmt
 

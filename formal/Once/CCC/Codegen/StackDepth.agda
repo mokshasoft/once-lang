@@ -37,7 +37,7 @@ open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans
 open import Once.CCC.Machine.SMCore
   using (AbstractInstr; AbstractTrace; FlatCtrl; instr-ctrl; instr-call-closure; instr-sigop
         ; instr-load; instr-store; instr-save-closure-reg; instr-alloc-heap; instr-reg-op; out-nz; out-z; r-dead; r-sigop; instr-free-heap; instr-room; instr-free-chain; instr-list
-        ; c-entry; c-call-fn; c-label; c-jmp; c-branch-tag-zero; c-branch-reg; c-start; c-ret; c-leave; c-push; c-pop; c-push-at; start-stack-words)
+        ; c-entry; c-call-fn; c-label; c-jmp; c-branch-tag-zero; c-branch-reg; c-start; c-ret; c-leave; c-push; c-pop; c-push-at; c-keep; c-call-top; start-stack-words)
 open import Once.CCC.Machine.Footprint using (ctrl-of)
 open import Once.CCC.Label using (EntryId; e-fn; e-thunk; _≡ᵇᴱ_; ≡ᵇᴱ-true; LabelId; _≡ᵇᴵ_)
 open import Once.CCC.Codegen.AllocExpand using (skip-label)
@@ -146,6 +146,9 @@ kindC c-leave               = k-ret
 kindC (c-push _)            = k-none
 kindC (c-pop _)             = k-none
 kindC (c-push-at _ _)       = k-none
+-- (the room asked before, by the function itself: `l-room`)
+kindC (c-keep _)            = k-none
+kindC (c-call-top _)        = k-none
 kindC (c-start _ r)         = k-start r
 
 kind-plain : AbstractInstr → Kind

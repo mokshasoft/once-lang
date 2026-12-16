@@ -50,6 +50,7 @@ writes (vbump d k)        = true
 writes (vbumpt d k)       = true
 writes (vop s as rs)      = true
 writes (vcall g as rs)    = true
+writes (vcallt g as rs)   = true
 writes (vcallc c w as rs) = true
 {-# CATCHALL #-}
 writes i                  = false

@@ -50,6 +50,9 @@ showI (vgive s k)        = "head " ++ show k ++ " := " ++ nm s
 showI (vbump d k)        = nm d ++ " := bump " ++ show k
 showI (vbumpt d k)       = nm d ++ " := bump-top " ++ show k
 showI vfits              = "fits"
+showI (vroom n)          = "room " ++ show n
+showI (vkeep s)          = "keep " ++ nm s
+showI (vcallt f as rs)   = nms rs ++ " := call-top" ++ nms as
 showI (vpushz p k)       = "pushz " ++ nm p ++ "[" ++ show k ++ "]"
 
 showK : VCode ℕ → String

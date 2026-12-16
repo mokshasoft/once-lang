@@ -78,9 +78,12 @@ library
       MAlonzo.Code.Once.LinCore.CoreOpt.Rewrite
       MAlonzo.Code.Once.LinCore.CoreOpt.Recognise.Entry
       MAlonzo.Code.Once.LinCore.CoreOpt.Recognise.Reads
+      MAlonzo.Code.Once.LinCore.CoreOpt.Recognise.Recursion
       MAlonzo.Code.Once.LinCore.CoreOpt.Recognise.Monoid
       MAlonzo.Code.Once.LinCore.CoreOpt.Recognise.Store
       MAlonzo.Code.Once.LinCore.CoreOpt.Recognise.Tree
+      MAlonzo.Code.Once.LinCore.CoreOpt.Recognise.Accumulate
+      MAlonzo.Code.Once.LinCore.CoreOpt.Recognise.ListWrite
       MAlonzo.Code.Once.LinCore.CoreOpt.Recognise.Verdict
       MAlonzo.Code.Once.LinCore.CoreOpt.AccLoop
       MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure
@@ -110,6 +113,7 @@ library
       MAlonzo.Code.Once.LinCore.VCode.Compile.Simplify
       MAlonzo.Code.Once.LinCore.VCode.Compile.Dead
       MAlonzo.Code.Once.LinCore.VCode.Compile.Order
+      MAlonzo.Code.Once.LinCore.VCode.Compile.Accumulate
       MAlonzo.Code.Once.LinCore.VCode.Compile.ChainFree
       MAlonzo.Code.Once.LinCore.VCode.Compile.LoopHeads
       MAlonzo.Code.Once.LinCore.VCode.Compile.TailCall

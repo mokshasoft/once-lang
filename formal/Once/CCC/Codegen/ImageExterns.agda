@@ -112,6 +112,8 @@ private
   ext-sym-asm (instr-ctrl (c-push _)) = []
   ext-sym-asm (instr-ctrl (c-pop _)) = []
   ext-sym-asm (instr-ctrl (c-push-at _ _)) = []
+  ext-sym-asm (instr-ctrl (c-keep _)) = []
+  ext-sym-asm (instr-ctrl (c-call-top _)) = []
   ext-sym-asm (instr-free-heap _) = []
   ext-sym-asm (instr-free-chain _) = []
   ext-sym-asm (instr-list _) = []

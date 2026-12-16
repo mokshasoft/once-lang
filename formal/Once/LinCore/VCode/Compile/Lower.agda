@@ -21,14 +21,17 @@
 
 {-# OPTIONS --guardedness #-}
 
-open import Data.Nat using (ℕ; zero; suc; _+_; _∸_; _⊔_; _≡ᵇ_)
-open import Data.Maybe using (Maybe; just; nothing)
+open import Data.Nat using (ℕ; zero; suc; _+_; _*_; _∸_; _⊔_; _≡ᵇ_; _<ᵇ_)
+open import Data.Nat.Show using (charsInBase)
+open import Once.Spec.Name using (CanonicalName; canonical)
+open import Data.Maybe using (Maybe; just; nothing; _<∣>_)
 open import Data.Bool using (Bool; true; false; if_then_else_)
 open import Data.Bool.ListAction using (any)
 open import Data.List.Membership.Propositional using (_∈_; mapWith∈)
 open import Data.List using (List; []; _∷_; _++_; length; replicate)
 import Data.List
 import Data.Maybe
+import Data.String
 import Data.List.Relation.Unary.All
 open import Data.List.Relation.Unary.All using (All; []; _∷_)
 open import Data.List.Relation.Unary.Any using (here; there)
@@ -60,6 +63,9 @@ open import Once.LinCore.CoreOpt.Recognise.Monoid fmt using (MonoidFold; mfold; 
 open import Once.LinCore.CoreOpt.Normalise fmt using (SV; sv-var; sv-lit; sv-unit; sv-pair; sv-op)
 open import Once.LinCore.CoreOpt.Recognise.Store fmt using (smap; sfilter; sexpand; srfold; srscan; srfoldW)
 open import Once.LinCore.CoreOpt.Recognise.Tree fmt using (TreeFold; tsum; thgt; tnode; treeFold?; layIn)
+open import Once.LinCore.CoreOpt.Rewrite fmt using (isAdd; isMul)
+open import Once.LinCore.CoreOpt.Recognise.Recursion fmt using (Recursion; recursion; recursion?)
+open import Once.LinCore.CoreOpt.Recognise.ListWrite fmt using (ListWrite; lwrite; listWrite?)
 open import Once.LinCore.CoreOpt.Recognise.Verdict fmt using (Verdict; forward-monoid; general; store-map; foldVerdict; monoidVerdict)
 open import Once.SourcePath using (SrcPath)
 import Data.Bool
@@ -896,6 +902,9 @@ module Lowering (U : Univ)
   svCE : SV → (ℕ → Maybe ℕ) → ℕ → Maybe (List (VIns ℕ) × List ℕ × ℕ)
   svOp : Sig → Maybe (List (VIns ℕ) × List ℕ × ℕ) → Maybe (List (VIns ℕ) × List ℕ × ℕ)
   svC2 : Maybe (List (VIns ℕ) × List ℕ × ℕ) → SV → (ℕ → Maybe ℕ) → Maybe (List (VIns ℕ) × List ℕ × ℕ)
+  -- (an op's argument; a constant before the other operand of a sum or a product goes after it, where the machine's
+  -- op takes it in line)
+  svCL : Sig → SV → (ℕ → Maybe ℕ) → ℕ → Maybe (List (VIns ℕ) × List ℕ × ℕ)
   svCat : List (VIns ℕ) → List ℕ → Maybe (List (VIns ℕ) × List ℕ × ℕ) → Maybe (List (VIns ℕ) × List ℕ × ℕ)
   svVar : Maybe ℕ → ℕ → Maybe (List (VIns ℕ) × List ℕ × ℕ)
   svVar (just x) fr = just ([] , x ∷ [] , fr)
@@ -904,9 +913,12 @@ module Lowering (U : Univ)
   svCE (sv-lit {b} v) en fr = just (vlit {b = b} fr v ∷ [] , fr ∷ [] , suc fr)
   svCE sv-unit en fr = just ([] , [] , fr)
   svCE (sv-pair a b) en fr = svC2 (svCE a en fr) b en
-  svCE (sv-op s a) en fr = svOp s (svCE a en fr)
+  svCE (sv-op s a) en fr = svOp s (svCL s a en fr)
   {-# CATCHALL #-}
   svCE v en fr = nothing
+  svCL s (sv-pair (sv-lit l) b) en fr = if isAdd s Data.Bool.∨ isMul s then svC2 (svCE b en fr) (sv-lit l) en else svC2 (svCE (sv-lit l) en fr) b en
+  {-# CATCHALL #-}
+  svCL s a en fr = svCE a en fr
   svC2 (just (is , as , fr′)) b en = svCat is as (svCE b en fr′)
   svC2 nothing b en = nothing
   svCat is as (just (js , bs , fr″)) = just (is ++ js , as ++ bs , fr″)
@@ -1642,13 +1654,347 @@ module Lowering (U : Univ)
   treeFoldLoop : Bool → ℕ → ℕ → Nm → LF → Maybe TreeFold → Maybe (VFun ℕ)
   treeFoldLoop own j x ps F m = treeWalk own j x ps (cellW (muLay F) (wsz (LF∙ F (μt F)))) (treeOf F) (wordsEach F m)
 
-  -- block `j`'s loop form, where its shape has one
-  loopFun : ∀ {σ} (j : ℕ) (κ : Key σ) → Maybe (VFun ℕ)
-  loopFun j (kcopy (μt F)) = treeCopy? j F (treeOf F)
-  loopFun j (kfold ds F {E} alg) = treeFoldLoop Data.Bool.true j (wsz E) (Data.List.upTo (wsz E) ++ wsz E ∷ []) F (treeFold? ds F alg)
-  loopFun j (kbfold ds F {E} p alg) = treeFoldLoop Data.Bool.false j (wsz E) (wsz E ∷ Data.List.upTo (wsz E)) F (treeFold? ds F alg)
+  -- ★ plan 0.159 C8 (bench/cata/hand/list-mapw.s, list-expand.s, list-filter.s): A LIST WRITTEN ELEMENT BY ELEMENT
+  -- (`CoreOpt.Recognise.ListWrite`), in one forward pass. `x` the element, `wI` its cell's words, `wO` a written cell's.
+  -- Owned and of one size, an element's first cell is its own (`inpl`); owned and of two, the elements are freed whole
+  -- at the end, their links untouched (`chain`); borrowed, only read. The cell written last is `m`, and the next is
+  -- linked from it. The first is the answer: under a test it is looked for by a loop of its own, so that the loop after
+  -- it asks nothing twice.
+  module ListWriteCode (own : Bool) (x wI wO : ℕ) where
+    r m t x₀ z flds : ℕ
+    r = suc x ; m = 2 + x ; t = 3 + x ; x₀ = 4 + x ; z = 5 + x ; flds = 6 + x
+
+    inpl chain : Bool
+    inpl  = if own then wI ≡ᵇ wO else false
+    chain = if own then Data.Bool.not (wI ≡ᵇ wO) else false
+
+    startL test1L drop1L firstL bodyL test2L linkL drop2L endL nilL nullL′ : ℕ
+    startL = 0 ; test1L = 1 ; drop1L = 2 ; firstL = 3 ; bodyL = 4 ; test2L = 5 ; linkL = 6 ; drop2L = 7
+    endL = 8 ; nilL = 9 ; nullL′ = 10
+
+    loads : List ℕ → List ℕ → List (VIns ℕ)
+    loads have is = Data.List.map (λ i → vld (flds + i) x (suc i)) (Data.List.filterᵇ (λ i → Data.Bool.not (any (i ≡ᵇ_) have)) is)
+
+    Put : Set
+    Put = Maybe (List (VIns ℕ) × List ℕ × ℕ)
+
+    -- cell `c`'s words from field `i` on, each as it is come to (`have`: the element's words loaded; `kp`: those that
+    -- are the element's own where they stand are left)
+    putF : Bool → ℕ → List ℕ → ℕ → List SV → ℕ → Put
+    putF kp c have i []       fr = just ([] , have , fr)
+    putF kp c have i (e ∷ es) fr = if (if kp then isField i e else false) then putF kp c have (suc i) es fr else oneW (svCE e (envF flds) fr)
+      where
+        oneW : Maybe Code → Put
+        oneW (just (is , (v ∷ []) , fr′)) =
+          Data.Maybe.map (λ q → loads have (readsF e []) ++ is ++ vst c (suc i) v ∷ proj₁ q , proj₂ q)
+                         (putF kp c (have ++ readsF e []) (suc i) es fr′)
+        {-# CATCHALL #-}
+        oneW k = nothing
+
+    -- the element's other cells, each linked from the one before (`prev`), then `k` of the last
+    more : List ℕ → ℕ → List (List SV) → ℕ → (ℕ → List (VIns ℕ)) → Maybe (List (VIns ℕ) × ℕ)
+    more have prev []         fr k = just (k prev , fr)
+    more have prev (fs ∷ css) fr k = putF false fr have 0 fs (suc fr) Data.Maybe.>>= λ q →
+      Data.Maybe.map (λ p → valloc fr wO ∷ vst prev cellLink fr ∷ proj₁ q ++ proj₁ p , proj₂ p)
+                     (more (proj₁ (proj₂ q)) fr css (proj₂ (proj₂ q)) k)
+
+    -- the element's words that its cells read (its own cell's unchanged ones not)
+    readsC : Bool → ℕ → List SV → List ℕ → List ℕ
+    readsC kp i []       rs = rs
+    readsC kp i (e ∷ es) rs = readsC kp (suc i) es (if (if kp then isField i e else false) then rs else readsF e rs)
+
+    readsAll : List (List SV) → List ℕ
+    readsAll []         = []
+    readsAll (fs ∷ css) = Data.List.foldl (λ rs gs → readsC false 0 gs rs) (readsC true 0 fs []) css
+
+    -- an element written, then on to the next; `have` its words the test loaded, `lk` whether `m` is wanted after
+    body : Bool → List ℕ → List (List SV) → ℕ → Maybe (List (VIns ℕ) × ℕ)
+    body lk have []         fr = nothing
+    body lk have (fs ∷ css) fr = if inpl then own′ css else fresh
+      where
+        all′ : List ℕ
+        all′ = have ++ readsAll (fs ∷ css)
+        last′ : ℕ → List (VIns ℕ)
+        last′ l = if lk then vmov m l ∷ [] else []
+        own′ : List (List SV) → Maybe (List (VIns ℕ) × ℕ)
+        own′ []  = Data.Maybe.map (λ q → loads have (readsAll (fs ∷ [])) ++ proj₁ q ++ last′ x ++ vld x x cellLink ∷ [] , proj₂ (proj₂ q))
+                                  (putF true x all′ 0 fs fr)
+        own′ (ds ∷ dss) = putF true x all′ 0 fs fr Data.Maybe.>>= λ q →
+                   Data.Maybe.map (λ p → loads have (readsAll (fs ∷ ds ∷ dss)) ++ proj₁ q ++ vld t x cellLink ∷ proj₁ p ++ vmov x t ∷ [] , proj₂ p)
+                                  (more all′ x (ds ∷ dss) (proj₂ (proj₂ q)) (λ l → if lk then last′ l else (vst l cellLink t ∷ [])))
+        fresh : Maybe (List (VIns ℕ) × ℕ)
+        fresh = putF false m have 0 fs fr Data.Maybe.>>= λ q →
+                Data.Maybe.map (λ p → proj₁ q ++ proj₁ p ++ vld x x cellLink ∷ [] , proj₂ p)
+                               (more (proj₁ (proj₂ q)) m css (proj₂ (proj₂ q)) (λ l → if l ≡ᵇ m then [] else vmov m l ∷ []))
+
+    when : Bool → List (VIns ℕ) → VCode ℕ → VCode ℕ
+    when true  is k = seqI is k
+    when false is k = k
+
+    -- the cell of an element that is the first, and of a later one, linked
+    firstC linkC dropC : VCode ℕ → VCode ℕ
+    firstC k = if inpl then vmov r x ⨾ k else valloc m wO ⨾ vmov r m ⨾ k
+    linkC  k = if inpl then vst m cellLink x ⨾ k else valloc t wO ⨾ vst m cellLink t ⨾ vmov m t ⨾ k
+    dropC  k = if inpl then vld t x cellLink ⨾ vfree x wI ⨾ vmov x t ⨾ k else vld x x cellLink ⨾ k
+
+    freeC : VCode ℕ → VCode ℕ
+    freeC = when chain (vfreec x₀ z wI ∷ [])
+
+    way : Bool → ℕ → ℕ → ℕ → VCode ℕ
+    way true  g keepL cutL = brt g cutL [] keepL []
+    way false g keepL cutL = brt g keepL [] cutL []
+
+    fun : ℕ → Nm → ℕ → List (VCode ℕ) → VFun ℕ
+    fun j ps fr bs = mkFun (e-fn (nameOf j)) ps (brt x nullL′ [] startL [] , st fr (Data.List.map (vblock []) bs))
+
+    ends : Bool → List (VCode ℕ)
+    ends lk = when lk (vtag t nullTag ∷ vst m cellLink t ∷ []) (freeC (ret (r ∷ [])))
+            ∷ freeC (vtag r nullTag ⨾ ret (r ∷ []))
+            ∷ ret (x ∷ []) ∷ []
+
+    plain : ℕ → Nm → List (List SV) → Maybe (VFun ℕ)
+    plain j ps cs = Data.Maybe.map mk (body false [] cs (flds + wI))
+      where
+        lk : ℕ
+        lk = if inpl then bodyL else linkL
+        mk : List (VIns ℕ) × ℕ → VFun ℕ
+        mk (is , fr) = fun j ps fr
+          ( when chain (vmov x₀ x ∷ []) (jmp firstL [])
+          ∷ ret [] ∷ ret []
+          ∷ firstC (jmp bodyL [])
+          ∷ when chain (vmov z x ∷ []) (seqI is (brt x endL [] lk []))
+          ∷ ret []
+          ∷ linkC (jmp bodyL [])
+          ∷ ret []
+          ∷ ends (Data.Bool.not inpl))
+
+    -- (the test of the first loop `rs`, the second's under names of its own: see `TreeWrite.pruneOwned`)
+    tested : ℕ → Nm → SV → Bool → List (List SV) → Maybe (VFun ℕ)
+    tested j ps c inr cs =
+      code1 (svCE c (envF flds) (flds + wI)) λ rs rg fr →
+      code1 (svCE c (envF flds) fr) λ ts g fr′ →
+      Data.Maybe.map (mk rs rg ts g) (body true (readsF c []) cs fr′)
+      where
+        test : List (VIns ℕ) → ℕ → ℕ → ℕ → VCode ℕ
+        test is g keepL cutL = when chain (vmov z x ∷ []) (seqI (loads [] (readsF c []) ++ is) (way inr g keepL cutL))
+        mk : List (VIns ℕ) → ℕ → List (VIns ℕ) → ℕ → List (VIns ℕ) × ℕ → VFun ℕ
+        mk rs rg ts g (is , fr) = fun j ps fr
+          ( when chain (vmov x₀ x ∷ []) (jmp test1L [])
+          ∷ test rs rg firstL drop1L
+          ∷ dropC (brt x nilL [] test1L [])
+          ∷ firstC (jmp bodyL [])
+          ∷ seqI is (brt x endL [] test2L [])
+          ∷ test ts g linkL drop2L
+          ∷ linkC (jmp bodyL [])
+          ∷ dropC (brt x endL [] test2L [])
+          ∷ ends true)
+
+  listLoop : Bool → ℕ → ℕ → Nm → LF → LTy → Maybe ListWrite → Maybe (VFun ℕ)
+  listLoop own j x ps F (μt F′) (just (lwrite keep (fs ∷ css))) =
+    if (cellW (muLay F) (wsz (LF∙ F (μt F))) ≡ᵇ suc (words F)) Data.Bool.∧ (wO ≡ᵇ suc (length fs)) then go keep else nothing
+    where
+      wO : ℕ
+      wO = cellW (muLay F′) (wsz (LF∙ F′ (μt F′)))
+      words : LF → ℕ
+      words (Kone ⊕f (G ⊗f Idf)) = proj₂ (layIn G 0)
+      {-# CATCHALL #-}
+      words G                    = 0
+      open module L = ListWriteCode own x (suc (words F)) wO
+      go : Maybe (SV × Bool) → Maybe (VFun ℕ)
+      go nothing          = L.plain j ps (fs ∷ css)
+      go (just (c , inr)) = L.tested j ps c inr (fs ∷ css)
   {-# CATCHALL #-}
-  loopFun j κ              = nothing
+  listLoop own j x ps F A m = nothing
+
+  -- ★ plan 0.159 C9 (bench/cata/hand/tree-general.s at CHAIN): A TREE'S FOLD TO WORDS BY A STRAIGHT EXPRESSION
+  -- (`CoreOpt.Recognise.Recursion`), by recursion. The function `g` is of a node, never null: the room for its words is
+  -- asked once, where it is entered, and it has no frame. Around a child's fold only what is still wanted is pushed: the
+  -- node and the answers before it; around the last child's, the node read and freed, what the expression needs of
+  -- them, computed as far as it goes without that child's answer (`held`), or their words where those are fewer.
+  module TreeRecCode (own : Bool) (x wC w : ℕ) (ks : List ℕ) (g : CanonicalName) (nils nodes : List SV) where
+    -- the free list's head, the symbols' names: the fields' words (a child's its pointer), the answers' (`Recursion`'s
+    -- numbers)
+    h sym : ℕ
+    h = suc x ; sym = 2 + x
+
+    -- the answers' first number, the last child's, the held words'
+    a₀ aₗ b₀ : ℕ
+    a₀ = wC ; aₗ = wC + (length ks ∸ 1) * w ; b₀ = wC + length ks * w
+
+    ans : ℕ → List ℕ
+    ans k = Data.List.map (λ j → sym + (a₀ + k * w + j)) (Data.List.upTo w)
+
+    heldAt : List ℕ → ℕ → Maybe ℕ
+    heldAt []       i       = nothing
+    heldAt (n ∷ ns) zero    = just n
+    heldAt (n ∷ ns) (suc i) = heldAt ns i
+
+    env : List ℕ → ℕ → Maybe ℕ
+    env hs v = if v <ᵇ b₀ then just (sym + v) else heldAt hs (v ∸ b₀)
+
+    Words : Set
+    Words = Maybe (List (VIns ℕ) × List ℕ × ℕ)
+
+    -- each expression's word in a name, the node's words loaded as they are come to (`have`: those loaded)
+    words : List ℕ → List ℕ → List SV → ℕ → Words
+    words hs have []       fr = just ([] , [] , fr)
+    words hs have (e ∷ es) fr = oneW (svCE e (env hs) fr)
+      where
+        new : List ℕ
+        new = Data.List.filterᵇ (λ i → (i <ᵇ a₀) Data.Bool.∧ Data.Bool.not (any (i ≡ᵇ_) have)) (readsF e [])
+        oneW : Maybe Code → Words
+        oneW (just (is , (v ∷ []) , fr′)) =
+          Data.Maybe.map (λ q → Data.List.map (λ i → vld (sym + i) x (cellOff wC i)) new ++ is ++ proj₁ q , v ∷ proj₁ (proj₂ q) , proj₂ (proj₂ q))
+                         (words hs (have ++ new) es fr′)
+        {-# CATCHALL #-}
+        oneW m = nothing
+
+    -- known before the last child is folded; with no symbol at all
+    early const : SV → Bool
+    early (sv-var i)    = i <ᵇ aₗ
+    early (sv-pair a b) = early a Data.Bool.∧ early b
+    early (sv-op s a)   = early a
+    {-# CATCHALL #-}
+    early v             = Data.Bool.true
+    const (sv-var i)    = Data.Bool.false
+    const (sv-pair a b) = const a Data.Bool.∧ const b
+    const (sv-op s a)   = const a
+    {-# CATCHALL #-}
+    const v             = Data.Bool.true
+
+    -- an expression over the held words, and those (`ops`: an operation held whole, else only symbols)
+    Cut : Set
+    Cut = SV × List SV
+
+    hold : SV → List SV → Cut
+    hold v hs = at (heldIx 0 hs)
+      where
+        same : SV → SV → Bool
+        same (sv-var i) u = isField i u
+        {-# CATCHALL #-}
+        same v          u = Data.Bool.false
+        heldIx : ℕ → List SV → Maybe ℕ
+        heldIx k []       = nothing
+        heldIx k (u ∷ hs) = if same v u then just k else heldIx (suc k) hs
+        at : Maybe ℕ → Cut
+        at (just k) = sv-var (b₀ + k) , hs
+        at nothing  = sv-var (b₀ + length hs) , hs ++ v ∷ []
+
+    cut : Bool → SV → List SV → Cut
+    cut ops (sv-var i) hs = if i <ᵇ aₗ then hold (sv-var i) hs else (sv-var i , hs)
+    cut ops (sv-pair a b) hs = both (cut ops a hs)
+      where
+        both : Cut → Cut
+        both (a′ , hs′) = sv-pair a′ (proj₁ (cut ops b hs′)) , proj₂ (cut ops b hs′)
+    cut ops (sv-op s a) hs =
+      if const a then (sv-op s a , hs)
+      else (if ops Data.Bool.∧ early a then hold (sv-op s a) hs else (sv-op s (proj₁ (cut ops a hs)) , proj₂ (cut ops a hs)))
+    {-# CATCHALL #-}
+    cut ops v hs = v , hs
+
+    cuts : Bool → List SV → List SV → List SV × List SV
+    cuts ops []       hs = [] , hs
+    cuts ops (e ∷ es) hs = both (cut ops e hs)
+      where
+        both : Cut → List SV × List SV
+        both (e′ , hs′) = e′ ∷ proj₁ (cuts ops es hs′) , proj₂ (cuts ops es hs′)
+
+    split : List SV × List SV
+    split = fewer (cuts Data.Bool.true nodes []) (cuts Data.Bool.false nodes [])
+      where
+        fewer : List SV × List SV → List SV × List SV → List SV × List SV
+        fewer p q = if length (proj₂ q) <ᵇ length (proj₂ p) then q else p
+
+    keeps pops : List ℕ → VCode ℕ → VCode ℕ
+    keeps ns k = Data.List.foldr (λ n k → vkeep n ⨾ k) k ns
+    pops  ns k = Data.List.foldr (λ n k → vpop n ⨾ k) k (Data.List.reverse ns)
+
+    freeN : VCode ℕ → VCode ℕ
+    freeN k = if own then vtake h wC ⨾ vst x cellLink h ⨾ vgive x wC ⨾ k else k
+
+    -- child `k`'s blocks: its fold called, or nil's answer; then on
+    callL nilL nextL : ℕ → ℕ
+    callL k = 3 * k ; nilL k = suc (3 * k) ; nextL k = 2 + 3 * k
+
+    test : ℕ → ℕ → VCode ℕ
+    test k i = brt (sym + i) (nilL k) [] (callL k) []
+
+    moves : List ℕ → List ℕ → List (VIns ℕ)
+    moves ds ss = Data.List.zipWith vmov ds ss
+
+    -- the code from child `k` on, and the blocks; `ps`, `hs` the held words' code and names, `endC` the last block
+    fromKid : List (VIns ℕ) → List ℕ → VCode ℕ → ℕ → List ℕ → List ℕ → ℕ → Maybe (VCode ℕ × List (VCode ℕ) × ℕ)
+    fromKid is hs endC k []           before fr = nothing
+    fromKid is hs endC k (i ∷ [])     before fr =
+      Data.Maybe.map (λ z → seqI is (vld (sym + i) x (cellOff wC i) ⨾ freeN (test k i))
+                          , keeps hs (vcallt g (sym + i ∷ []) (ans k) ⨾ pops hs (jmp (nextL k) []))
+                            ∷ seqI (proj₁ z ++ moves (ans k) (proj₁ (proj₂ z))) (jmp (nextL k) []) ∷ endC ∷ []
+                          , proj₂ (proj₂ z))
+                     (words [] [] nils fr)
+    fromKid is hs endC k (i ∷ j ∷ js) before fr =
+      words [] [] nils fr Data.Maybe.>>= λ z →
+      Data.Maybe.map (λ r → (vld (sym + i) x (cellOff wC i) ⨾ test k i)
+                          , keeps (x ∷ before) (vcallt g (sym + i ∷ []) (ans k) ⨾ pops (x ∷ before) (jmp (nextL k) []))
+                            ∷ seqI (proj₁ z ++ moves (ans k) (proj₁ (proj₂ z))) (jmp (nextL k) []) ∷ proj₁ r ∷ proj₁ (proj₂ r)
+                          , proj₂ (proj₂ r))
+                     (fromKid is hs endC (suc k) (j ∷ js) (before ++ ans k) (proj₂ (proj₂ z)))
+
+    -- the words pushed at most, and the call's own
+    room : List ℕ → ℕ
+    room hs = suc (suc ((length ks ∸ 2) * w) ⊔ length hs)
+
+    nodeFun : Maybe (VFun ℕ)
+    nodeFun =
+      words [] [] (proj₂ split) (sym + b₀) Data.Maybe.>>= λ p →
+      words (proj₁ (proj₂ p)) [] (proj₁ split) (proj₂ (proj₂ p)) Data.Maybe.>>= λ q →
+      Data.Maybe.map (λ r → mkFun (e-fn g) (x ∷ []) (vroom (room (proj₁ (proj₂ p))) ⨾ proj₁ r , st (proj₂ (proj₂ r)) (Data.List.map (vblock []) (proj₁ (proj₂ r)))))
+                     (fromKid (proj₁ p) (proj₁ (proj₂ p)) (seqI (proj₁ q) (ret (proj₁ (proj₂ q)))) 0 ks [] (proj₂ (proj₂ q)))
+
+    -- the fold's own function: nil's answer, or `g`'s
+    foldFun : ℕ → Nm → Maybe (VFun ℕ)
+    foldFun j ps = Data.Maybe.map (λ z → mkFun (e-fn (nameOf j)) ps
+        (brt x 1 [] 0 [] , st (proj₂ (proj₂ z)) (vblock [] (vcall g (x ∷ []) (ans 0) ⨾ ret (ans 0)) ∷ vblock [] (seqI (proj₁ z) (ret (proj₁ (proj₂ z)))) ∷ [])))
+      (words [] [] nils (sym + b₀))
+
+    fns : ℕ → Nm → Maybe (List (VFun ℕ))
+    fns j ps = foldFun j ps Data.Maybe.>>= λ o → Data.Maybe.map (λ i → o ∷ i ∷ []) nodeFun
+
+  -- (a loop form's second function: a name no block has)
+  opaque
+    nameR : ℕ → CanonicalName
+    nameR j = canonical ("once-lincore" ∷ Data.String.fromList ('r' ∷ charsInBase 10 j) ∷ [])
+
+  treeRecursion : Bool → ℕ → ℕ → Nm → LF → Maybe Recursion → Maybe (List (VFun ℕ))
+  treeRecursion own j x ps F (just (recursion w zs cs)) = at (cellW (muLay F) (wsz (LF∙ F (μt F)))) (treeOf F)
+    where
+      fieldsN : LF → ℕ
+      fieldsN (Kone ⊕f G) = proj₂ (layIn G 0)
+      {-# CATCHALL #-}
+      fieldsN G           = 0
+      at : ℕ → Maybe (ℕ × List ℕ) → Maybe (List (VFun ℕ))
+      at wC (just (p , qs)) = if fieldsN F ≡ᵇ wC then TreeRecCode.fns own x wC w (p ∷ Data.List.reverse qs) (nameR j) zs cs j ps else nothing
+      at wC nothing         = nothing
+  treeRecursion own j x ps F nothing = nothing
+
+  one? : Maybe (VFun ℕ) → Maybe (List (VFun ℕ))
+  one? = Data.Maybe.map (_∷ [])
+
+  formOf : Maybe (List (VFun ℕ)) → List (VFun ℕ)
+  formOf = Data.Maybe.fromMaybe []
+
+  foldForm : Bool → ℕ → ℕ → Nm → ∀ {Γ E X A₀} → Defs Γ → LF → LTy → Tm Γ E X A₀ → List (VFun ℕ)
+  foldForm own j x ps ds F A alg =
+    formOf (one? (treeFoldLoop own j x ps F (treeFold? ds F alg))
+            <∣> one? (listLoop own j x ps F A (listWrite? ds F alg))
+            <∣> treeRecursion own j x ps F (recursion? ds F alg))
+
+  -- block `j`'s loop form, where its shape has one: the function in its place, and those it calls
+  loopFun : ∀ {σ} (j : ℕ) (κ : Key σ) → List (VFun ℕ)
+  loopFun j (kcopy (μt F)) = formOf (one? (treeCopy? j F (treeOf F)))
+  loopFun j (kfold ds F {E} {A} alg) = foldForm Data.Bool.true j (wsz E) (Data.List.upTo (wsz E) ++ wsz E ∷ []) ds F A alg
+  loopFun j (kbfold ds F {E} {A} p alg) = foldForm Data.Bool.false j (wsz E) (wsz E ∷ Data.List.upTo (wsz E)) ds F A alg
+  {-# CATCHALL #-}
+  loopFun j κ              = []
 
   treeFreeOr : ℕ → LF → Maybe (ℕ × List ℕ) → VFun ℕ → VFun ℕ
   treeFreeOr j F (just (p , qs)) dflt =
@@ -1767,11 +2113,11 @@ module ProgramV {Γ} (ds : Defs Γ) (f : LTm Γ One One) (V : Univ) (eV : univ d
   funsOf ((σ , κ) ∷ ks) (e ∷ es) j = blockFun j κ e ∷ tramp j κ ++ funsOf ks es (suc j)
 
   -- ★ plan 0.159 C4: the functions' loop forms, in `vprog`'s order
-  loopsOf : List AKey → ℕ → List (Maybe (VFun ℕ))
+  loopsOf : List AKey → ℕ → List (List (VFun ℕ))
   loopsOf []             j = []
-  loopsOf ((σ , κ) ∷ ks) j = loopFun j κ ∷ Data.List.map (λ _ → nothing) (tramp j κ) ++ loopsOf ks (suc j)
+  loopsOf ((σ , κ) ∷ ks) j = loopFun j κ ∷ Data.List.map (λ _ → []) (tramp j κ) ++ loopsOf ks (suc j)
 
-  vloops : List (Maybe (VFun ℕ))
+  vloops : List (List (VFun ℕ))
   vloops = loopsOf (allK U) 0
 
   -- main, under a name no block has

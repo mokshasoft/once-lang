@@ -58,6 +58,7 @@ data SV : Set where
   sv-ct    : SV → SV                                               -- a label's (`lclo Idf`)
   sv-in    : SV → SV                                               -- (prototype, SA) a node built (`lIn`)
   sv-cond  : SV → SV → SV → SV                                     -- (prototype, SA) a case on a test `c`: its inl's, its inr's
+  sv-app   : ℕ → SV → SV                                           -- (plan 0.159 C7) a symbol that is a function, called
 
 -- a lent environment's symbolic value from its type: its structure, hidden below it
 -- (prototype, SA) a distribution over a sum's value: its sides, a conditional's each
@@ -196,6 +197,7 @@ mutual
   step d ds lev e (sv-pair (sv-lam1 ds′ b c) a)   = nf d ds′ b sv-unit (sv-pair c a)
   step d ds levω e (sv-pair (sv-lamω ds′ b c) a)  = nf d ds′ (ownω b) sv-unit (sv-pair c a)
   step d ds levω e (sv-pair (sv-lamωᶜ ds′ b c) a) = nf d ds′ b sv-unit (sv-pair c a)
+  step d ds levω e (sv-pair (sv-var k) a)         = give (sv-app k a)
   step d ds bev (sv-lamω ds′ b c) x  = nf d ds′ b c x
   step d ds bev (sv-lamωᶜ ds′ b c) x = nf d ds′ (cin b) c x
   -- labels applied

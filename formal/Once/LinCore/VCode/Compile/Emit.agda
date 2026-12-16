@@ -22,7 +22,7 @@
 open import Data.Nat using (ℕ; zero; suc; _+_; _∸_; _⊔_; _≡ᵇ_; _<ᵇ_; _≤ᵇ_)
 open import Data.Bool using (Bool; true; false; if_then_else_; _∧_)
 open import Data.List using (List; []; _∷_; _++_; length; foldr)
-open import Data.Bool.ListAction using (all)
+open import Data.Bool.ListAction using (all; any)
 open import Data.Product using (_×_; _,_; proj₁; proj₂)
 open import Data.Maybe using (Maybe; just; nothing)
 open import Once.Spec.Numerics using (TargetNum)
@@ -39,8 +39,8 @@ import Once.LinCore.VCode.Compile.FrameSize
 open import Once.LinCore.VCode.Compile.Slot using (slot)
 open import Once.CCC.Machine.SMCore
   using ( AbstractInstr; AbstractTrace; instr-ctrl; c-label; c-jmp; c-branch-tag-zero; c-branch-reg; cd-tag; cd-cmp; c-entry; c-ret; c-call-fn
-        ; c-start; c-leave; c-push; c-pop; c-push-at; load-from-slot; store-at-slot; lea-slot; restore-input; mov-to-input; mov-to-output; load-at; store-at
-        ; addr-at; instr-alloc-heap; instr-free-heap; instr-free-chain; instr-list; l-take; l-give; l-bump; l-bumpt; l-fits; instr-load-tag-lit; instr-load-code-addr; instr-save-closure-reg
+        ; c-start; c-leave; c-push; c-pop; c-push-at; c-keep; c-call-top; load-from-slot; store-at-slot; lea-slot; restore-input; mov-to-input; mov-to-output; load-at; store-at
+        ; addr-at; instr-alloc-heap; instr-free-heap; instr-free-chain; instr-list; l-take; l-give; l-bump; l-bumpt; l-fits; l-room; instr-load-tag-lit; instr-load-code-addr; instr-save-closure-reg
         ; instr-call-closure; instr-sigop; instr-reg-op; out-nz; out-z; r-sigop; start-stack-words; RegOps; ROpnd; ro-reg; ro-at; ro-lit
         ; AbstractReg; Gp; Input1; Output; Src; s-const; s-reg; s-word; s-addr-at; s-addr-slot; s-tag; s-code; p-slot; p-at; instr-load; instr-store )
 open import Once.LinCore.Core.FlatTypes using (Lit; int)
@@ -233,6 +233,9 @@ module Emit (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : RegO
   namesI (vbump d k)        = d ∷ []
   namesI (vbumpt d k)       = d ∷ []
   namesI vfits              = []
+  namesI (vroom n)          = []
+  namesI (vkeep s)          = s ∷ []
+  namesI (vcallt f as rs)   = as ++ rs
   namesI (vlit d v)         = d ∷ []
   namesI (vtag d t)         = d ∷ []
   namesI (vcode d ℓ)        = d ∷ []
@@ -245,6 +248,7 @@ module Emit (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : RegO
   bufI : VIns ℕ → ℕ
   bufI (vop s as rs)      = length as + length rs
   bufI (vcall f as rs)    = length as ⊔ length rs
+  bufI (vcallt f as rs)   = length as ⊔ length rs
   bufI (vcallc c w as rs) = length as ⊔ length rs
   {-# CATCHALL #-}
   bufI i                  = 0
@@ -563,6 +567,9 @@ module Emit (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : RegO
     insC (vbump d j)    = if inReg d then instr-list (l-bump (gp d) j) ∷ [] else instr-list (l-bump Output j) ∷ store-at-slot (sl d) ∷ []
     insC (vbumpt d j)   = if inReg d then instr-list (l-bumpt (gp d) j) ∷ [] else instr-list (l-bumpt Output j) ∷ store-at-slot (sl d) ∷ []
     insC vfits          = instr-list l-fits ∷ []
+    insC (vroom n)      = instr-list (l-room n) ∷ []
+    insC (vkeep s)      = if inReg s then instr-ctrl (c-keep (gp s)) ∷ [] else load-from-slot (sl s) ∷ instr-ctrl (c-keep Output) ∷ []
+    insC (vcallt f as rs) = callPass as rs ++ instr-ctrl (c-call-top f) ∷ callBack rs
     insC (vpop d)       = if inReg d then instr-ctrl (c-pop (gp d)) ∷ [] else instr-ctrl (c-pop Output) ∷ store-at-slot (sl d) ∷ []
     insC (vlit d v)     = ldConst v ∷ put d
     insC (vtag d t)     = into d (s-tag t)
@@ -795,14 +802,33 @@ module Emit (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : RegO
   {-# CATCHALL #-}
   frameless _                                  = true
 
-  pickLoop : VFun ℕ → Maybe (VFun ℕ) → VFun ℕ
-  pickLoop f nothing  = f
-  pickLoop f (just g) = if all frameless (InFun.bodyC (VFun.name g) 0 0 (colOf g) (usesF g) g) then g else f
+  -- (a loop form that pushes nothing has its frame as any function has)
+  pushesV : VCode ℕ → Bool
+  pushesV (vpush s ⨾ c)    = true
+  pushesV (vpushz p j ⨾ c) = true
+  pushesV (vkeep s ⨾ c)    = true
+  pushesV (vcallt f as rs ⨾ c) = true
+  {-# CATCHALL #-}
+  pushesV (i ⨾ c)          = pushesV c
+  {-# CATCHALL #-}
+  pushesV c                = false
 
-  pickLoops : List (VFun ℕ) → List (Maybe (VFun ℕ)) → List (VFun ℕ)
+  pushesF : VFun ℕ → Bool
+  pushesF g = any pushesV (VFun.entry g ∷ Data.List.map VBlock.body (VFun.blocks g))
+
+  -- (a form: the function in the place of `f`, then those it calls; taken whole or not at all)
+  fits : VFun ℕ → Bool
+  fits g = not (pushesF g) ∨ all frameless (InFun.bodyC (VFun.name g) 0 0 (colOf g) (usesF g) g)
+    where open import Data.Bool using (not; _∨_)
+
+  pickLoop : VFun ℕ → List (VFun ℕ) → List (VFun ℕ)
+  pickLoop f []       = f ∷ []
+  pickLoop f (g ∷ gs) = if all fits (g ∷ gs) then g ∷ gs else f ∷ []
+
+  pickLoops : List (VFun ℕ) → List (List (VFun ℕ)) → List (VFun ℕ)
   pickLoops []       gs       = []
   pickLoops (f ∷ fs) []       = f ∷ fs
-  pickLoops (f ∷ fs) (g ∷ gs) = pickLoop f g ∷ pickLoops fs gs
+  pickLoops (f ∷ fs) (g ∷ gs) = pickLoop f g ++ pickLoops fs gs
 
   -- (D778 stage B) a function keeps the area's address (in its slot `B`) only when a return of it goes through
   -- the area
@@ -821,8 +847,13 @@ module Emit (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : RegO
     alignOf : VFun ℕ → ℕ
     alignOf f = if free (VFun.name f) then 0 else RegOps.align-1 ro
 
+    -- (plan 0.159 C9) a function that pushes reaches no slot (`fits`): it has no frame
+    bare : VFun ℕ → Bool
+    bare f = pushesF f ∧ inRegsN (retsF f) ∧ inRegsN (length (VFun.params f))
+             ∧ all frameless (InFun.regsToNames (VFun.name f) 0 0 (colOf f) [] (VFun.params f) ++ InFun.bodyC (VFun.name f) 0 0 (colOf f) (usesF f) f)
+
     frOf : VFun ℕ → ℕ
-    frOf f = Once.LinCore.VCode.Compile.FrameSize.round (alignOf f) (VFun.retw f)
+    frOf f = if bare f then 0 else Once.LinCore.VCode.Compile.FrameSize.round (alignOf f) (VFun.retw f)
                (suc (bufOf f) + ((proj₂ (allocOf f) ⊔ (1 ∸ k)) ∸ k))
 
     -- ★ a function: its entry (the area's address kept when a return needs it, the parameters in from registers
