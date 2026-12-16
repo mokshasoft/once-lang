@@ -154,6 +154,7 @@ Every tree type below runs the general recursive function. The hand code is a lo
 | Borrowed reads through named functions (`imf-cl`), proved | **Keep** | removes real copies |
 | Boolean select without a branch, proved | **Keep** | small and finished |
 | `TailCall`, `PeelCall`, `KnownBr`, the room checks' `dom` | **Deleted** (2026-12-16) | tested by switching each off: no fold's loop changes |
+| `LiveFunctions` (new) | **Keep** | changes no loop: the functions `main` does not reach are not emitted (38 to 73 % of the instructions of six rows looked at were in such; program text smaller by 23 % on x86-64, 35 % on x86-32, 26 % on riscv64, over the 42 rows) |
 | `SameOp`, `SameStore`, `ChainFree`, `Simplify`, `Sink`, `ZfJoin` | **Keep** | a loop needs each (below) |
 | Proof repairs for the passes we drop | Drop | |
 

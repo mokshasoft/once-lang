@@ -118,6 +118,7 @@ library
       MAlonzo.Code.Once.LinCore.VCode.Compile.LoopHeads
       MAlonzo.Code.Once.LinCore.VCode.Compile.LoopNames
       MAlonzo.Code.Once.LinCore.VCode.Compile.SameStore
+      MAlonzo.Code.Once.LinCore.VCode.Compile.LiveFunctions
       MAlonzo.Code.Once.LinCore.VCode.Compile.SameOp
       MAlonzo.Code.Once.LinCore.VCode.Compile.Z90ZfJoin
       MAlonzo.Code.Once.LinCore.VCode.Show
