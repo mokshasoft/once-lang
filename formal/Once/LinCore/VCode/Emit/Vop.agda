@@ -319,7 +319,8 @@ module JointVop (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ �
     using (Run; module Run; fits; steps-core; DefsFacts; straight-flat; step-eq; vm-runs; Ends)
   open Fusion ldConst k ro owner B fb col us using (seqI)
   open VopStep ldConst k ro B owner fb col us using (ArgOK; AnsOK; AnsEx; vop-step; vop-env; vop-dn; vop-hns)
-  module VV = Step {FS} {ℕ} Data.Nat._≟_ ldConst
+  private
+    module VV = Step {FS} {ℕ} Data.Nat._≟_ ldConst
   open OpStep ldConst k ro B owner fb col us using (Frame; LSQ; toBuf-all; argC-all; ansC-all; outC-all; KeptC)
 
   -- (D788) a name at a colour a buffer SigOp keeps

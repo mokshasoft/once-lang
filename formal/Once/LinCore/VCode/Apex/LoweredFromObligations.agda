@@ -18,7 +18,7 @@
 --     spelling, shared with its proof `VCode.Apex.MainShape`, D700) and `retF nothing`;
 -- (discharged at the instance in `VCode.Apex.LoweredDischarged`)
 -- and `decl` (this program's ops declared: `VCode.Apex.OptimisedFlat.declO` at the
--- optimised program), the arch's `rsig`, `I`, `kg`.
+-- optimised program), the arch's `I`, `kg`.
 ------------------------------------------------------------------------
 
 {-# OPTIONS --guardedness #-}
@@ -41,7 +41,6 @@ import Once.IR.Semantics.Trace
 module Once.LinCore.VCode.Apex.LoweredFromObligations (Mach : FrameSemantics) (bw : Base → ℕ) where
 
 open import Once.LinCore.Core.Syntax (fs-numerics Mach) using (One; Defs; LTm; Sig)
-open import Once.LinCore.CoreOpt.Recognise.Table (fs-numerics Mach) using (isOp)
 open import Once.LinCore.Image.Universe (fs-numerics Mach) bw using (univ; allK; module In; module Univ; module Program)
 open import Once.LinCore.VCode.Compile.Lower (fs-numerics Mach) bw using (module ProgramV)
 open import Once.LinCore.VCode.Syntax (fs-numerics Mach) using (VFun)
@@ -62,13 +61,12 @@ module O {Γ} (ds : Defs Γ) (f : LTm Γ One One)
          (entry-frame : FrameSemantics.Frame Mach) (entry-regs : Registers Mach)
          (decl : ∀ {s} → s ∈ Univ.ops (Program.U ds f)
                → Declared-at (Once.IR.Semantics.Trace.Interp.sig (FrameSemantics.fs-interp Mach)) (Sig.info s) (SigOpInfo.sem (Sig.info s)))
-         (rsig : ∀ e (s : Sig) → isOp e s ≡ true → ∀ ls → FrameSemantics.fs-rsig Mach (Sig.info s) ls ≡ true)
          (I : Once.LinCore.VCode.Emit.RegisterResidue.Inst (fs-numerics Mach) {Mach} ro)
          (kg : k ≤ FrameSemantics.fs-gp Mach) where
 
   -- the instance's program (`VCode.Apex.Lowered.L.Pv`: `VCode.Apex.Instance.I.Pv` at the compiler's image parameter)
   Pv : List (VFun ℕ)
-  Pv = Once.LinCore.VCode.Apex.Lowered.L.Pv Mach bw ds f k ro entry-frame entry-regs decl rsig I kg
+  Pv = Once.LinCore.VCode.Apex.Lowered.L.Pv Mach bw ds f k ro entry-frame entry-regs decl I kg
 
   -- the block evidence, as a variable
   Ev : Set
@@ -106,34 +104,34 @@ module O {Γ} (ds : Defs Γ) (f : LTm Γ One One)
     -- (`VCode.Apex.Lowered`'s own spellings throughout: a concrete function's facts are compared only syntactically, D700)
 
     -- ★ `pv` over the instance's program
-    pv : All (Once.LinCore.VCode.Apex.Lowered.L.PvAt Mach bw ds f k ro entry-frame entry-regs decl rsig I kg) (Once.LinCore.VCode.Apex.Lowered.L.Pv Mach bw ds f k ro entry-frame entry-regs decl rsig I kg)
+    pv : All (Once.LinCore.VCode.Apex.Lowered.L.PvAt Mach bw ds f k ro entry-frame entry-regs decl I kg) (Once.LinCore.VCode.Apex.Lowered.L.Pv Mach bw ds f k ro entry-frame entry-regs decl I kg)
     pv = subst (λ X → All (λ g → Once.LinCore.VCode.Check.FromShape.P.V.Pv (fs-numerics Mach) {Mach} ldConst k ro X (Once.LinCore.VCode.Check.LivenessConverges.fix-ok (fs-numerics Mach)) (ProgramV.freeFns ds f (univ ds f) refl) g) X) (sym eq)
                (Once.LinCore.VCode.Shape.Program.G.pv-all (fs-numerics Mach) (fs-ffi Mach) bw {Mach} ds f ldConst k ro es (ProgramV.freeFns ds f (univ ds f) refl) (LS es) LR)
 
     -- ★ main's, over main as a variable (its code never evaluated)
     mfG : ∀ g → Once.LinCore.VCode.Apex.MainSpelling.M.ShapeT Mach bw ds f k ro es g
         → Once.LinCore.VCode.Check.Soundness.retF (fs-numerics Mach) nothing g ≡ true
-        → Once.LinCore.VCode.Apex.Lowered.L.PvAt Mach bw ds f k ro entry-frame entry-regs decl rsig I kg g × Once.LinCore.VCode.Check.Soundness.retF (fs-numerics Mach) nothing g ≡ true
+        → Once.LinCore.VCode.Apex.Lowered.L.PvAt Mach bw ds f k ro entry-frame entry-regs decl I kg g × Once.LinCore.VCode.Check.Soundness.retF (fs-numerics Mach) nothing g ≡ true
     mfG g sh rt = subst (λ X → Once.LinCore.VCode.Check.FromShape.P.V.Pv (fs-numerics Mach) {Mach} ldConst k ro X (Once.LinCore.VCode.Check.LivenessConverges.fix-ok (fs-numerics Mach)) (ProgramV.freeFns ds f (univ ds f) refl) g
                              × Once.LinCore.VCode.Check.Soundness.retF (fs-numerics Mach) nothing g ≡ true) (sym eq)
                         (Once.LinCore.VCode.Shape.Program.G.main-at (fs-numerics Mach) (fs-ffi Mach) bw {Mach} ds f ldConst k ro es (ProgramV.freeFns ds f (univ ds f) refl) g sh rt)
 
     -- at main, moved to `VCode.Apex.Lowered`'s name for it (one step: never compared but syntactically)
-    eqM : Once.LinCore.VCode.Apex.MainSpelling.M.mainV Mach bw ds f k ro ≡ Once.LinCore.VCode.Apex.Lowered.L.mainV Mach bw ds f k ro entry-frame entry-regs decl rsig I kg
+    eqM : Once.LinCore.VCode.Apex.MainSpelling.M.mainV Mach bw ds f k ro ≡ Once.LinCore.VCode.Apex.Lowered.L.mainV Mach bw ds f k ro entry-frame entry-regs decl I kg
     eqM = refl
 
-    mf : Once.LinCore.VCode.Apex.Lowered.L.MainAt Mach bw ds f k ro entry-frame entry-regs decl rsig I kg
-    mf = subst (λ g → Once.LinCore.VCode.Apex.Lowered.L.PvAt Mach bw ds f k ro entry-frame entry-regs decl rsig I kg g × Once.LinCore.VCode.Check.Soundness.retF (fs-numerics Mach) nothing g ≡ true)
-               {Once.LinCore.VCode.Apex.MainSpelling.M.mainV Mach bw ds f k ro} {Once.LinCore.VCode.Apex.Lowered.L.mainV Mach bw ds f k ro entry-frame entry-regs decl rsig I kg} eqM
+    mf : Once.LinCore.VCode.Apex.Lowered.L.MainAt Mach bw ds f k ro entry-frame entry-regs decl I kg
+    mf = subst (λ g → Once.LinCore.VCode.Apex.Lowered.L.PvAt Mach bw ds f k ro entry-frame entry-regs decl I kg g × Once.LinCore.VCode.Check.Soundness.retF (fs-numerics Mach) nothing g ≡ true)
+               {Once.LinCore.VCode.Apex.MainSpelling.M.mainV Mach bw ds f k ro} {Once.LinCore.VCode.Apex.Lowered.L.mainV Mach bw ds f k ro entry-frame entry-regs decl I kg} eqM
                (mfG (Once.LinCore.VCode.Apex.MainSpelling.M.mainV Mach bw ds f k ro) (SM es) RM)
 
     -- ★★ THE REGISTER PATH'S `Lowered`, at the instance, from the image code's obligations
     lowered : Lowered {Mach} ds f (Once.LinCore.Events.BudgetSound.W.Wι (fs-numerics Mach) (fs-ffi Mach) bw (FrameSemantics.fs-interp Mach)) []
-    lowered = Once.LinCore.VCode.Apex.Lowered.L.lowered Mach bw ds f k ro entry-frame entry-regs decl rsig I kg pv mf
+    lowered = Once.LinCore.VCode.Apex.Lowered.L.lowered Mach bw ds f k ro entry-frame entry-regs decl I kg pv mf
 
     -- its image and start, by definition (`VCode.Apex.Lowered`'s)
-    lowered-image : Lowered.image lowered ≡ Once.LinCore.VCode.Apex.Lowered.L.image Mach bw ds f k ro entry-frame entry-regs decl rsig I kg
-    lowered-image = Once.LinCore.VCode.Apex.Lowered.L.lowered-image Mach bw ds f k ro entry-frame entry-regs decl rsig I kg pv mf
+    lowered-image : Lowered.image lowered ≡ Once.LinCore.VCode.Apex.Lowered.L.image Mach bw ds f k ro entry-frame entry-regs decl I kg
+    lowered-image = Once.LinCore.VCode.Apex.Lowered.L.lowered-image Mach bw ds f k ro entry-frame entry-regs decl I kg pv mf
 
-    lowered-start : Lowered.start-fs lowered ≡ Once.LinCore.VCode.Apex.Lowered.L.fs₀ Mach bw ds f k ro entry-frame entry-regs decl rsig I kg pv mf
-    lowered-start = Once.LinCore.VCode.Apex.Lowered.L.lowered-start Mach bw ds f k ro entry-frame entry-regs decl rsig I kg pv mf
+    lowered-start : Lowered.start-fs lowered ≡ Once.LinCore.VCode.Apex.Lowered.L.fs₀ Mach bw ds f k ro entry-frame entry-regs decl I kg pv mf
+    lowered-start = Once.LinCore.VCode.Apex.Lowered.L.lowered-start Mach bw ds f k ro entry-frame entry-regs decl I kg pv mf

@@ -44,11 +44,12 @@ open import Once.CCC.Machine.SMCore
 open import Once.CCC.Machine.Flat using (module FlatMachine)
 open import Once.CCC.Machine.FrameFree using (EmittableI; ImageI; emittable-image)
 open import Once.CCC.Machine.AllocMin using (AllocMinI)
+open import Once.CCC.Machine.AllocTo using (AllocTo)
 open import Once.CCC.Machine.TagBound using (TagW; TagI)
 open import Once.LinCore.Core.FlatTypes using (Lit; int; float)
 open import Once.LinCore.VCode.Syntax fmt using (VFun; module VFun; VBlock; module VBlock; VIns; _⨾_; jmp; brt; ret; leave; valloc; vfree; vfreec; vcode; vtag)
 open import Once.LinCore.VCode.Check.Soundness fmt using (lookupF; lookupF-eq; callI; callsC; callsF)
-open import Once.LinCore.VCode.Image.EveryInstruction fmt {FS} using (AllC; AllF; allF-any; module Forms; EmitCond; ec-tag; ec-cmp)
+open import Once.LinCore.VCode.Image.EveryInstruction fmt {FS} using (AllC; AllF; allF-any; module Forms; OpndOk; EmitCond; ec-tag; ec-cmp)
 import Once.LinCore.Compile.Loader
 open import Once.LinCore.VCode.Compile.ZfJoin using (NotZfI)
 import Once.LinCore.VCode.Compile.Emit
@@ -196,9 +197,9 @@ module E (ldConst : ∀ {b} → Lit b → AbstractInstr) (ld : LdC ldConst) (k :
 
   -- (decision B) no compare with 0 as a condition: the emission writes a tag's or a compare's
   -- (`VCode.Compile.ZfJoin` writes them, in the file's image), so the guard holds vacuously
-  notZf-br : ∀ {r} → EmitCond r → ∀ z ℓ → NotZfI (instr-ctrl (c-branch-reg r z ℓ))
+  notZf-br : ∀ {r} → EmitCond ro r → ∀ z ℓ → NotZfI (instr-ctrl (c-branch-reg r z ℓ))
   notZf-br (ec-tag _)     z ℓ = tt
-  notZf-br (ec-cmp _ _ _) z ℓ = tt
+  notZf-br (ec-cmp _ _ _ _) z ℓ = tt
 
   QZ : QR NotZfI (λ _ → ⊤)
   QZ = record
@@ -234,6 +235,55 @@ module E (ldConst : ∀ {b} → Lit b → AbstractInstr) (ld : LdC ldConst) (k :
 
   em-alloc : ∀ mainF fs → AllF SzI mainF → All (AllF SzI) fs → All AllocMinI (progC mainF fs)
   em-alloc mainF fs am afs = tt ∷ progQ QA mainF fs am afs
+
+  -- (plan 0.159) an allocation's register: any where the target's allocator writes any, else Output
+  QO : QR (AllocTo (RegOps.alloc-any ro)) (λ _ → ⊤)
+  QO = record
+    { q-lreg = λ _ _ → tt ; q-lconst = λ _ _ → tt ; q-lslot = λ _ _ → tt ; q-lat = λ _ _ _ → tt ; q-lads = λ _ _ → tt
+    ; q-lada = λ _ _ _ → tt ; q-ltag = λ _ _ _ _ → tt ; q-lcode = λ _ _ _ _ → tt
+    ; q-sslot = λ _ _ → tt ; q-sat = λ _ _ _ → tt
+    ; q-alloc = λ _ _ _ _ {a} → a ; q-free = λ _ _ _ → tt ; q-chain = λ _ _ _ _ → tt
+    ; q-op = λ _ → tt ; q-sig = λ _ _ _ _ → tt ; q-lit = λ d v _ → litQ {AllocTo (RegOps.alloc-any ro)} (λ p x → tt) v
+    ; q-call = λ _ _ _ _ → tt ; q-cc = λ _ _ _ _ _ → tt ; q-sv = tt
+    ; q-jmp = λ _ → tt ; q-br = λ _ _ _ → tt ; q-lab = λ _ → tt ; q-ret = λ _ → tt
+    ; q-lv = tt ; q-ent = λ _ _ → tt }
+
+  em-to : ∀ mainF fs → All (AllocTo (RegOps.alloc-any ro)) (progC mainF fs)
+  em-to mainF fs = tt ∷ progQ QO mainF fs (allF-any (λ _ → tt) mainF) (Data.List.Relation.Unary.All.tabulate (λ {f} _ → allF-any (λ _ → tt) f))
+
+  -- (decision c) a compare's operand is one a machine at memop flag `m` reads, where the emission leaves a
+  -- memory or immediate operand only on a target that has them
+  module _ {m : Bool} (mo : RegOps.mem-opnd ro ≡ true → m ≡ true) (im : RegOps.imm-opnd ro ≡ true → m ≡ true) where
+    private
+      fit-true : ∀ x → m ≡ true → ropnds-fit m (x ∷ []) ≡ true
+      fit-true x refl = refl
+
+      fit-reg : ∀ b r → ropnds-fit b (ro-reg r ∷ []) ≡ true
+      fit-reg true  r = refl
+      fit-reg false r = refl
+
+      fit-of : ∀ x → OpndOk ro x → ropnds-fit m (x ∷ []) ≡ true
+      fit-of (ro-reg r)  k = fit-reg m r
+      fit-of (ro-at r j) k = fit-true (ro-at r j) (mo k)
+      fit-of (ro-lit n)  k = fit-true (ro-lit n) (im k)
+
+      fit-br : ∀ {r} → EmitCond ro r → ∀ z ℓ → CmpFit m (instr-ctrl (c-branch-reg r z ℓ))
+      fit-br (ec-tag _)       z ℓ = tt
+      fit-br (ec-cmp _ _ x k) z ℓ = fit-of x k
+
+      QF : QR (CmpFit m) (λ _ → ⊤)
+      QF = record
+        { q-lreg = λ _ _ → tt ; q-lconst = λ _ _ → tt ; q-lslot = λ _ _ → tt ; q-lat = λ _ _ _ → tt ; q-lads = λ _ _ → tt
+        ; q-lada = λ _ _ _ → tt ; q-ltag = λ _ _ _ _ → tt ; q-lcode = λ _ _ _ _ → tt
+        ; q-sslot = λ _ _ → tt ; q-sat = λ _ _ _ → tt
+        ; q-alloc = λ _ _ _ _ → tt ; q-free = λ _ _ _ → tt ; q-chain = λ _ _ _ _ → tt
+        ; q-op = λ _ → tt ; q-sig = λ _ _ _ _ → tt ; q-lit = λ d v _ → litQ {CmpFit m} (λ p x → tt) v
+        ; q-call = λ _ _ _ _ → tt ; q-cc = λ _ _ _ _ _ → tt ; q-sv = tt
+        ; q-jmp = λ _ → tt ; q-br = λ r z ℓ {c} → fit-br c z ℓ ; q-lab = λ _ → tt ; q-ret = λ _ → tt
+        ; q-lv = tt ; q-ent = λ _ _ → tt }
+
+    em-fit : ∀ mainF fs → All (CmpFit m) (progC mainF fs)
+    em-fit mainF fs = tt ∷ progQ QF mainF fs (allF-any (λ _ → tt) mainF) (Data.List.Relation.Unary.All.tabulate (λ {f} _ → allF-any (λ _ → tt) f))
 
   -- D765 continued: a tag the image loads is a `vtag`'s, so a coproduct injection's when the VCode's is
   QT : QR TagI TgI

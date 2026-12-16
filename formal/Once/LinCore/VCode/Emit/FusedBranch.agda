@@ -106,7 +106,8 @@ module FusedBranches {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → Abst
     Rn = Live.run L
     fn = FunP.fn P
     bls = VFun.blocks fn
-    module TA = CT.TagAt P d t d′ l₀ a₀ l₁ a₁ frm bl e m st fs Rn dd
+    private
+      module TA = CT.TagAt P d t d′ l₀ a₀ l₁ a₁ frm bl e m st fs Rn dd
     pos = proj₂ (Live.place L)
     tg : Once.LinCore.VCode.Check.Soundness.codeT fmt bls (brt d′ l₀ a₀ l₁ a₁) ≡ true
     tg = Once.LinCore.VCode.Check.Soundness.codeT-pos fmt fn pos (FunP.tgts P)
@@ -125,7 +126,8 @@ module FusedBranches {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → Abst
     -- the name's one use the branch: dead in both arms
     JL : (ℕ → List ℕ) → (ℕ → List ℕ) → ℕ → List ℕ → List ℕ
     JL = Once.LinCore.VCode.Compile.Alloc.Walk.jlive fmt
-    module UO = Once.LinCore.VCode.Check.UsedOnce.Gen fmt {FS} ldConst k ro
+    private
+      module UO = Once.LinCore.VCode.Check.UsedOnce.Gen fmt {FS} ldConst k ro
     posD : Pos fn (vtag d t ⨾ brt d l₀ a₀ l₁ a₁)
     posD = subst (λ z → Pos fn (vtag d t ⨾ brt z l₀ a₀ l₁ a₁)) (sym TA.dq) pos
     dfD : Once.LinCore.VCode.Compile.Alloc.memN fmt d (d ∷ []) ≡ true

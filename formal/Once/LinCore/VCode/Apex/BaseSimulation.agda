@@ -10,12 +10,9 @@
 -- recognised folds found by `find-fold`) and main's start memory after
 -- `c-start` (`VCode.Apex.OwedInstance.Start.m₀`).
 --
--- `owed` builds `BB.Owed` from the proved pieces; what is still owed is
--- the record `Rest` (the arch's inline add, `rsig`, which `Target.<arch>.VRSig`
--- proves at each arch, and the cell cases of D740). As a case lands, its
--- field leaves `Rest` and `owed` takes the proof.
+-- `owed` builds `BB.Owed` from the proved pieces.
 --
--- ★★ `vlowered`: with `Rest`, the lowering's run as `VCode.Layers` takes it
+-- ★★ `vlowered`: the lowering's run as `VCode.Layers` takes it
 -- (`VLowered ds f Wι []`) at this instance.
 ------------------------------------------------------------------------
 
@@ -36,7 +33,6 @@ open import Once.CCC.Machine.Flat using (module FlatMachine)
 module Once.LinCore.VCode.Apex.BaseSimulation (Mach : FrameSemantics) (bw : Base → ℕ) where
 
 open import Once.LinCore.Core.Syntax (fs-numerics Mach) using (One; Defs; LTm; Sig; sdom; scod; ⌜_⌝; toF)
-open import Once.LinCore.CoreOpt.Recognise.Table (fs-numerics Mach) using (isOp)
 open import Once.LinCore.Core.Meaning (fs-numerics Mach) (fs-ffi Mach) using (opF)
 open import Once.LinCore.Image.Machine (fs-numerics Mach) bw using (Codeᴵ)
 open import Once.LinCore.Image.Run (fs-numerics Mach) (fs-ffi Mach) bw using (Ret; StepI)
@@ -85,18 +81,12 @@ module Apex {Γ} (ds : Defs Γ) (f : LTm Γ One One)
               (λ {s} {x} {tp} {L} {L′} → o-opend {s} {x} {tp} {L} {L′})
               (Once.LinCore.VCode.Apex.Instance.I.Pv Mach bw ds f k ro entry-frame entry-regs image) (Once.LinCore.VCode.Apex.Instance.I.m₀ Mach bw ds f k ro entry-frame entry-regs image) (Once.LinCore.VCode.Apex.Instance.I.fP Mach bw ds f k ro entry-frame entry-regs image) (Once.LinCore.VCode.Apex.Instance.I.fL Mach bw ds f k ro entry-frame entry-regs image) st
 
-  -- ★ what is still owed: the arch's inline add, and the cell cases (D740)
-  record Rest : Set₁ where
-    field
-      -- the arch computes a recognised add on registers (`Target.<arch>.VRSig`)
-      rsig : ∀ e (s : Sig) → isOp e s ≡ true → ∀ ls → FrameSemantics.fs-rsig Mach (Sig.info s) ls ≡ true
-
-  -- ★★ `BB.Owed` at the instance: the proved apex facts (`VCode.Apex.Instance`), and `Rest`
-  owed : Rest → Once.LinCore.VCode.Sim.Base.Assembly.BB.Owed (fs-numerics Mach) (fs-ffi Mach) bw {Mach} ds f ldConst (Once.LinCore.VCode.Apex.Instance.I.fr Mach bw ds f k ro entry-frame entry-regs image) wordOf ι
+  -- ★★ `BB.Owed` at the instance: the proved apex facts (`VCode.Apex.Instance`)
+  owed : Once.LinCore.VCode.Sim.Base.Assembly.BB.Owed (fs-numerics Mach) (fs-ffi Mach) bw {Mach} ds f ldConst (Once.LinCore.VCode.Apex.Instance.I.fr Mach bw ds f k ro entry-frame entry-regs image) wordOf ι
               (λ {s} {x} {y₀} {tp} {L} {L′} → o-op {s} {x} {y₀} {tp} {L} {L′})
               (λ {s} {x} {tp} {L} {L′} → o-opend {s} {x} {tp} {L} {L′})
               (Once.LinCore.VCode.Apex.Instance.I.Pv Mach bw ds f k ro entry-frame entry-regs image) (Once.LinCore.VCode.Apex.Instance.I.m₀ Mach bw ds f k ro entry-frame entry-regs image) (Once.LinCore.VCode.Apex.Instance.I.fP Mach bw ds f k ro entry-frame entry-regs image) (Once.LinCore.VCode.Apex.Instance.I.fL Mach bw ds f k ro entry-frame entry-regs image)
-  owed R = record
+  owed = record
     { arch        = Once.LinCore.VCode.Apex.Instance.I.arch Mach bw ds f k ro entry-frame entry-regs image
     ; o-lit       = Once.LinCore.VCode.Apex.Instance.I.o-lit Mach bw ds f k ro entry-frame entry-regs image
     ; o-run₀      = Once.LinCore.VCode.Apex.Instance.I.o-run₀ Mach bw ds f k ro entry-frame entry-regs image
@@ -106,20 +96,19 @@ module Apex {Γ} (ds : Defs Γ) (f : LTm Γ One One)
     ; o-made      = Once.LinCore.VCode.Apex.Instance.I.o-made Mach bw ds f k ro entry-frame entry-regs image
     ; o-fn        = Once.LinCore.VCode.Apex.Instance.I.o-fn Mach bw ds f k ro entry-frame entry-regs image
     ; o-tfn       = Once.LinCore.VCode.Apex.Instance.I.o-tfn Mach bw ds f k ro entry-frame entry-regs image }
-    where open Rest R
 
   -- ★★ the lowering's run as LayerSim takes it, at this instance (`VCode.Sim.Base.Assembly.BB.Sim.vlowered`)
-  vlowered : Rest → Once.LinCore.VCode.Layers.VLowered (fs-numerics Mach) (fs-ffi Mach) bw {Mach} ldConst (Once.LinCore.VCode.Apex.Instance.I.fr Mach bw ds f k ro entry-frame entry-regs image) ds f
+  vlowered : Once.LinCore.VCode.Layers.VLowered (fs-numerics Mach) (fs-ffi Mach) bw {Mach} ldConst (Once.LinCore.VCode.Apex.Instance.I.fr Mach bw ds f k ro entry-frame entry-regs image) ds f
                       (Once.LinCore.Events.BudgetSound.W.Wι (fs-numerics Mach) (fs-ffi Mach) bw ι) []
-  vlowered R = Once.LinCore.VCode.Sim.Base.Assembly.BB.Sim.vlowered (fs-numerics Mach) (fs-ffi Mach) bw {Mach} ds f ldConst (Once.LinCore.VCode.Apex.Instance.I.fr Mach bw ds f k ro entry-frame entry-regs image) wordOf ι
+  vlowered = Once.LinCore.VCode.Sim.Base.Assembly.BB.Sim.vlowered (fs-numerics Mach) (fs-ffi Mach) bw {Mach} ds f ldConst (Once.LinCore.VCode.Apex.Instance.I.fr Mach bw ds f k ro entry-frame entry-regs image) wordOf ι
               (λ {s} {x} {y₀} {tp} {L} {L′} → o-op {s} {x} {y₀} {tp} {L} {L′})
               (λ {s} {x} {tp} {L} {L′} → o-opend {s} {x} {tp} {L} {L′})
-              (Once.LinCore.VCode.Apex.Instance.I.Pv Mach bw ds f k ro entry-frame entry-regs image) (Once.LinCore.VCode.Apex.Instance.I.m₀ Mach bw ds f k ro entry-frame entry-regs image) (Once.LinCore.VCode.Apex.Instance.I.fP Mach bw ds f k ro entry-frame entry-regs image) (Once.LinCore.VCode.Apex.Instance.I.fL Mach bw ds f k ro entry-frame entry-regs image) (owed R)
+              (Once.LinCore.VCode.Apex.Instance.I.Pv Mach bw ds f k ro entry-frame entry-regs image) (Once.LinCore.VCode.Apex.Instance.I.m₀ Mach bw ds f k ro entry-frame entry-regs image) (Once.LinCore.VCode.Apex.Instance.I.fP Mach bw ds f k ro entry-frame entry-regs image) (Once.LinCore.VCode.Apex.Instance.I.fL Mach bw ds f k ro entry-frame entry-regs image) owed
 
   -- ★★ (D744) with the residue's traces, as the windowed emission takes it (`VCode.Sim.Base.Assembly.BB.Sim.vloweredT`)
-  vloweredT : Rest → Once.LinCore.VCode.Trace.LoweredWithTrace.T.VLoweredT (fs-numerics Mach) (fs-ffi Mach) bw {Mach} ldConst (Once.LinCore.VCode.Apex.Instance.I.fr Mach bw ds f k ro entry-frame entry-regs image) ds f
+  vloweredT : Once.LinCore.VCode.Trace.LoweredWithTrace.T.VLoweredT (fs-numerics Mach) (fs-ffi Mach) bw {Mach} ldConst (Once.LinCore.VCode.Apex.Instance.I.fr Mach bw ds f k ro entry-frame entry-regs image) ds f
                        (Once.LinCore.Events.BudgetSound.W.Wι (fs-numerics Mach) (fs-ffi Mach) bw ι) []
-  vloweredT R = Once.LinCore.VCode.Sim.Base.Assembly.BB.Sim.vloweredT (fs-numerics Mach) (fs-ffi Mach) bw {Mach} ds f ldConst (Once.LinCore.VCode.Apex.Instance.I.fr Mach bw ds f k ro entry-frame entry-regs image) wordOf ι
+  vloweredT = Once.LinCore.VCode.Sim.Base.Assembly.BB.Sim.vloweredT (fs-numerics Mach) (fs-ffi Mach) bw {Mach} ds f ldConst (Once.LinCore.VCode.Apex.Instance.I.fr Mach bw ds f k ro entry-frame entry-regs image) wordOf ι
               (λ {s} {x} {y₀} {tp} {L} {L′} → o-op {s} {x} {y₀} {tp} {L} {L′})
               (λ {s} {x} {tp} {L} {L′} → o-opend {s} {x} {tp} {L} {L′})
-              (Once.LinCore.VCode.Apex.Instance.I.Pv Mach bw ds f k ro entry-frame entry-regs image) (Once.LinCore.VCode.Apex.Instance.I.m₀ Mach bw ds f k ro entry-frame entry-regs image) (Once.LinCore.VCode.Apex.Instance.I.fP Mach bw ds f k ro entry-frame entry-regs image) (Once.LinCore.VCode.Apex.Instance.I.fL Mach bw ds f k ro entry-frame entry-regs image) (owed R)
+              (Once.LinCore.VCode.Apex.Instance.I.Pv Mach bw ds f k ro entry-frame entry-regs image) (Once.LinCore.VCode.Apex.Instance.I.m₀ Mach bw ds f k ro entry-frame entry-regs image) (Once.LinCore.VCode.Apex.Instance.I.fP Mach bw ds f k ro entry-frame entry-regs image) (Once.LinCore.VCode.Apex.Instance.I.fL Mach bw ds f k ro entry-frame entry-regs image) owed

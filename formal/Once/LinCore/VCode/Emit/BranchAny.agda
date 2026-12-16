@@ -84,7 +84,8 @@ module JointBrK (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ �
   open StoreStep ldConst k ro B owner fb col us using (rel-flat)
   open Once.LinCore.VCode.Compile.Emit.Emit fmt ldConst k ro using (module InFun; movesL; pmSeq; pmOK; ls)
   open InFun owner B fb col us using (toBuf; fromBuf; differ; jumpTo; codeC; lab; gp; sl; movesTo; bufMoves; pairsA; pairsL; testC; br; inReg; goto; brtC; brtK)
-  module PM = PMove ldConst k ro B
+  private
+    module PM = PMove ldConst k ro B
   open Def {FlatState} {StoredValue FS} rdC col using (NamesAt; keep-step)
   open BufStep ldConst k ro B owner fb col us using (BufW; module BufW; toBuf-core)
   open OpStep ldConst k ro B owner fb col us using (LSQ; module LSQ; lea-eqF; toBuf-all; fromBuf-all)

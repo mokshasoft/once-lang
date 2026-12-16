@@ -114,7 +114,8 @@ module _ (C : Classes) (small : 3 + count C ≤ rec-size)
     S₁ : Once.CCC.Codegen.AllocExpandStart.Start {FS} x
     S₁ = record { s-heap = λ _ → refl ; s-next = refl ; s-free = λ _ → refl ; s-size = λ _ → refl ; s-ret = refl ; s-halt = refl }
 
-    module St = Ev.Start′ C P Sz uniform fits in-range sz-alloc sz-free sz-chain img jmp-lbl br-lbl brr-lbl keeps start b rsv refl refl refl S₁ refl refl G₁
+    private
+      module St = Ev.Start′ C P Sz uniform fits in-range sz-alloc sz-free sz-chain img jmp-lbl br-lbl brr-lbl keeps start b rsv refl refl refl S₁ refl refl G₁
 
     -- ★★ THE ARCH RUNS THE EXPANSION, room-checked, with the program's trace: the
     -- expansion is emitted, its flat run never faults (from the start, through the

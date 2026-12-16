@@ -609,7 +609,8 @@ open import Once.Compile.Main using (EffUU)
 
 module Table (Σι : ISig) where
   open Ops Σι
-  module ET = Once.LinCore.Bridge.Program.Build fmt
+  private
+    module ET = Once.LinCore.Bridge.Program.Build fmt
   open import Once.Spec.Sub using (_<:_; sub-arr; sub-unit; sub-void)
   open import Once.Spec.Type using (Type; _⇒[_]_)
   import Once.Spec.Type as ST

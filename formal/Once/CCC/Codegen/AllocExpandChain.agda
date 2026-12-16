@@ -59,8 +59,10 @@ open import Once.CCC.Codegen.AllocExpandStep {FS} using (module L)
 
 open LocState using (heapMem)
 open AllocState using (block-size; freed)
-module AE = AbstractExec {FS}
-module DecM = Data.List.Membership.DecPropositional Data.Nat.Properties._≟_
+private
+  module AE = AbstractExec {FS}
+private
+  module DecM = Data.List.Membership.DecPropositional Data.Nat.Properties._≟_
 
 ------------------------------------------------------------------------
 -- 0. Small facts

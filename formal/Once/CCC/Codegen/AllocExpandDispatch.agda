@@ -58,10 +58,12 @@ module _ (C : Classes) (P : AbstractTrace) (Sz : ℕ → Set)
   open Rel
   module S = Once.CCC.Codegen.AllocExpandSim {FS}
   E = expand C P
-  module FR = Once.CCC.Codegen.AllocExpandFree.Step {FS} C P Sz uniform fits in-range sz-free
-  module CH = Once.CCC.Codegen.AllocExpandChain.Step {FS} C P Sz uniform fits in-range sz-chain
-  module AL = Once.CCC.Codegen.AllocExpandAlloc.AStep {FS} C P Sz uniform fits in-range sz-alloc img
-  module WF = Once.CCC.Machine.FlatStoreWF FS
+  private
+    module FR = Once.CCC.Codegen.AllocExpandFree.Step {FS} C P Sz uniform fits in-range sz-free
+    module CH = Once.CCC.Codegen.AllocExpandChain.Step {FS} C P Sz uniform fits in-range sz-chain
+    module AL = Once.CCC.Codegen.AllocExpandAlloc.AStep {FS} C P Sz uniform fits in-range sz-alloc img
+  private
+    module WF = Once.CCC.Machine.FlatStoreWF FS
 
   -- at least one expanded step, counting at least the primitive's control steps
   Step : AbstractInstr → FlatState → FlatState → Set

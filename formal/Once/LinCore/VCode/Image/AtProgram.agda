@@ -31,7 +31,8 @@ open import Data.Bool.Base using (Bool; true; false)
 open import Once.CCC.Label using (EntryId)
 open import Data.Empty using (⊥)
 open import Data.Product.Base using (_,_)
-open import Once.CCC.Machine.SMCore using (AbstractInstr; AbstractTrace; RegOps; instr-load; instr-store; s-word; p-rec)
+open import Once.CCC.Machine.SMCore using (AbstractInstr; AbstractTrace; RegOps; instr-load; instr-store; s-word; p-rec; CmpFit)
+open import Once.CCC.Machine.AllocTo using (AllocTo)
 open import Once.CCC.Machine.Flat using (module FlatMachine)
 open import Once.LinCore.Core.FlatTypes using (Lit)
 open import Once.LinCore.Core.Syntax (fs-numerics FS) using (One; Defs; LTm)
@@ -69,9 +70,10 @@ module P {Γ} (ds : Defs Γ) (f : LTm Γ One One) (ldConst : ∀ {b} → Lit b �
   free = ProgramV.freeFns ds f (univ ds f) refl
 
 
-  module EM = Once.LinCore.VCode.Image.Emitted.Em o FS slot-size word-eq ldConst ld k ro free
-  module FL = Once.LinCore.VCode.Image.FreeLeaves.F (fs-numerics FS) (fs-ffi FS) bw {FS} ldConst ld k ro free
-  module EE = E ldConst ld k ro free
+  private
+    module EM = Once.LinCore.VCode.Image.Emitted.Em o FS slot-size word-eq ldConst ld k ro free
+    module FL = Once.LinCore.VCode.Image.FreeLeaves.F (fs-numerics FS) (fs-ffi FS) bw {FS} ldConst ld k ro free
+    module EE = E ldConst ld k ro free
   open Once.LinCore.VCode.Compile.Emit.Emit.Prog (fs-numerics FS) ldConst k ro free using (progC; frOf)
   open Forms ldConst k ro free using (tailOf)
 
@@ -127,3 +129,11 @@ module P {Γ} (ds : Defs Γ) (f : LTm Γ One One) (ldConst : ∀ {b} → Lit b �
 
   no-srec : ∀ p w r → fetch image p ≡ just (instr-store r (p-rec w)) → ⊥
   no-srec = EE.no-srec mainV VP
+
+  -- ★ (plan 0.159) an allocation writes any register only where the target's allocator does; a compare's
+  -- operand is one a machine at memop flag `m` reads
+  alloc-to : All (AllocTo (RegOps.alloc-any ro)) image
+  alloc-to = EE.em-to mainV VP
+
+  core-fit : ∀ {m} → (RegOps.mem-opnd ro ≡ true → m ≡ true) → (RegOps.imm-opnd ro ≡ true → m ≡ true) → All (CmpFit m) image
+  core-fit mo im = EE.em-fit mo im mainV VP

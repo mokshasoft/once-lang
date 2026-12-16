@@ -171,11 +171,13 @@ tgt-nx bs nx l as t e = lt-false l nx (subst (l <_) e (blockAt-< bs l (proj₁ (
 module G (ldConst : ∀ {b} → Lit b → AbstractInstr) (ld : LdC ldConst) (k : ℕ) (ro : RegOps) (free : EntryId → Bool) where
   open Once.LinCore.VCode.Compile.Emit.Emit fmt ldConst k ro using (module InFun; bufOf; colOf; usesF; inRegsN; retsF; saveIf)
   open Once.LinCore.VCode.Compile.Emit.Emit.Prog fmt ldConst k ro free using (funC; funsC; progC; frOf)
-  module EE = E ldConst ld k ro free
+  private
+    module EE = E ldConst ld k ro free
 
   module In (owner : EntryId) (B fb : ℕ) (col : ℕ → ℕ) (us : List ℕ) where
     open InFun owner B fb col us
-    module CQ = Once.LinCore.VCode.Emit.ImageFacts.CodeQ fmt {FS} ldConst k ro owner B fb col us
+    private
+      module CQ = Once.LinCore.VCode.Emit.ImageFacts.CodeQ fmt {FS} ldConst k ro owner B fb col us
 
     gotoE : ∀ nx l → (l ≡ᵇ nx) ≡ false → EndsG (goto nx l)
     gotoE nx l e = go (l ≡ᵇ nx) e

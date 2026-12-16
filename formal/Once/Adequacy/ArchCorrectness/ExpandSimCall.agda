@@ -253,7 +253,8 @@ module _ (C : Classes) (small : 3 + count C ≤ rec-size)
               go (w-lab _ ())
               go (w-own q′ i′ _ ft ei) = ks-sz k (szc q′ k (trans ft (cong just (site-same ei (λ f ())))))
 
-    module ES = Once.Adequacy.ArchCorrectness.ExpandSim o A
+    private
+      module ES = Once.Adequacy.ArchCorrectness.ExpandSim o A
 
     -- ★★ THE ARCH RUNS THE CALL MODE, room-checked, with the program's trace: the
     -- outlined image's expansion, by the expansion's own theorem, from the outlined

@@ -48,7 +48,8 @@ module AssembleTagJ (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun �
   open Once.LinCore.VCode.Emit.Placed.Placed fmt {FS} {ℕ} Data.Nat._≟_ ldConst fr VP using (At; AtS; stayS)
   module CT (P : FunP) = JointTagJ ldConst fr VP k ro (FunP.B P) (FunP.owner P) (FunP.fb P) (FunP.col P) (FunP.us P) (FunP.LI P) (FunP.Pm P) (FunP.ps P) (FunP.nb P) image (FunP.FR P) (FunP.gpfit P) (FunP.slfit P) (FunP.bufit P)
   module CBK (P : FunP) = JointBrK ldConst fr VP k ro (FunP.B P) (FunP.owner P) (FunP.fb P) (FunP.col P) (FunP.us P) (FunP.LI P) (FunP.Pm P) (FunP.ps P) (FunP.nb P) image (FunP.FR P) (FunP.gpfit P) (FunP.slfit P) (FunP.bufit P)
-  module CW (P : FunP) = Walk (FunP.LI P) (FunP.Pm P)
+  private
+    module CW (P : FunP) = Walk (FunP.LI P) (FunP.Pm P)
 
   -- the environment past the tag, the arm the tag picks
   envT : Env → ℕ → ℕ → Mem → Env

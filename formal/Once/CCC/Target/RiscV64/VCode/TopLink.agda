@@ -6,7 +6,7 @@
 -- ARCH'S SIMULATION MEETS THE REGISTER PATH, BY DEFINITION.
 --
 -- At `A = ArchCorrectness.RiscV64.Sim.riscv64-sim o tbl₀ ι r`:
---   * the arch's register facts (`VCode.RegisterAdd.rsig-riscv64`, `VCode.Instantiation.inst-riscv64`,
+--   * the arch's register facts (`VCode.Instantiation.inst-riscv64`,
 --     `VCode.Instantiation.kg-riscv64`, stated at `rv64-frame-semantics ι` and
 --     `RegSigop.reg-ops`) ARE the ones `VCode.Top.Flat` asks at `ArchSim.FS A`
 --     and `Backend.reg-ops backend`;
@@ -40,10 +40,8 @@ open import Once.Denotation.Program using (IRFun)
 open import Once.Target.Arch using (riscv64; arch-gp)
 open import Once.Target.Backend using (module Backend)
 import Once.LinCore.Core.Syntax
-import Once.LinCore.CoreOpt.Recognise.Table
 import Once.LinCore.VCode.Emit.RegisterResidue
 import Once.Target.RiscV64.Backend
-import Once.CCC.Target.RiscV64.VCode.RegisterAdd
 import Once.CCC.Target.RiscV64.VCode.Instantiation
 import Once.Adequacy.ArchCorrectness.RiscV64.ResourceBounds
 import Once.Adequacy.ArchCorrectness.RiscV64.Sim
@@ -63,11 +61,6 @@ module At (o : CanonicalName) (tbl₀ : List IRFun) (ι : Interp)
   rooms = Once.Target.ABI.Window.rooms-of riscv64 (Once.Adequacy.CPU.Implements.Implements.needs implements)
 
   -- ★ the arch's register facts, at the simulation's machine and the backend's register SigOps
-  rsig : ∀ e (σ : Once.LinCore.Core.Syntax.Sig (fs-numerics (ArchSim.FS (Once.Adequacy.ArchCorrectness.RiscV64.Sim.riscv64-sim o tbl₀ ι callees implements))))
-       → Once.LinCore.CoreOpt.Recognise.Table.isOp (fs-numerics (ArchSim.FS (Once.Adequacy.ArchCorrectness.RiscV64.Sim.riscv64-sim o tbl₀ ι callees implements))) e σ ≡ true
-       → ∀ ls → FrameSemantics.fs-rsig (ArchSim.FS (Once.Adequacy.ArchCorrectness.RiscV64.Sim.riscv64-sim o tbl₀ ι callees implements)) (Once.LinCore.Core.Syntax.Sig.info σ) ls ≡ true
-  rsig = Once.CCC.Target.RiscV64.VCode.RegisterAdd.rsig-riscv64 ι rooms
-
   I : Once.LinCore.VCode.Emit.RegisterResidue.Inst (fs-numerics (ArchSim.FS (Once.Adequacy.ArchCorrectness.RiscV64.Sim.riscv64-sim o tbl₀ ι callees implements)))
         {ArchSim.FS (Once.Adequacy.ArchCorrectness.RiscV64.Sim.riscv64-sim o tbl₀ ι callees implements)} (Backend.reg-ops Once.Target.RiscV64.Backend.backend)
   I = Once.CCC.Target.RiscV64.VCode.Instantiation.inst-riscv64 ι rooms

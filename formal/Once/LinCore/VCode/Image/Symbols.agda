@@ -134,13 +134,15 @@ module P {Γ} (ds : Defs Γ) (f : LTm Γ One One) (ldConst : ∀ {b} → Lit b �
   open ProgramV ds f (univ ds f) refl using (funsOf)
   open Lowering U ncty using (blockFun; tramp)
   open In U using (BIn)
-  module IO = Once.LinCore.VCode.Image.Owed.P o FS slot-size word-eq bw ds f ldConst ld k ro es
+  private
+    module IO = Once.LinCore.VCode.Image.Owed.P o FS slot-size word-eq bw ds f ldConst ld k ro es
   module IP = IO.IP
   module SG = IO.SG
   open IP using (free)
   open Once.LinCore.VCode.Image.SymbolsAny.F (fs-numerics FS) (fs-ffi FS) bw {FS} ldConst ld k ro free
     using (labsShape; entsShape; labsDst; entsDst; jumpsIn)
-  module EE = E ldConst ld k ro free
+  private
+    module EE = E ldConst ld k ro free
   open Once.LinCore.VCode.Image.EveryInstruction.Forms (fs-numerics FS) {FS} ldConst k ro free using (QR; tailOf; progQ; progC-tail)
   open Once.LinCore.VCode.Compile.Emit.Emit.Prog (fs-numerics FS) ldConst k ro free using (funC; frOf)
   open IP using (VP; mainV)
@@ -220,8 +222,9 @@ module P {Γ} (ds : Defs Γ) (f : LTm Γ One One) (ldConst : ∀ {b} → Lit b �
 
   module R (Uo : Univ) (incl : ∀ {s} → s ∈ Univ.ops U → s ∈ Univ.ops Uo)
            (canon : ∀ {s} → s ∈ Univ.ops Uo → Canonical (Sig.info s)) where
-    module I = Once.LinCore.ImageSyms.Inv (fs-numerics FS) (fs-ffi FS) bw {FS}
-                 (Once.LinCore.Image.ArithBlocks.imageBlocks (fs-numerics FS) bw Uo) (frOf mainV) (tailOf mainV VP)
+    private
+      module I = Once.LinCore.ImageSyms.Inv (fs-numerics FS) (fs-ffi FS) bw {FS}
+                   (Once.LinCore.Image.ArithBlocks.imageBlocks (fs-numerics FS) bw Uo) (frOf mainV) (tailOf mainV VP)
 
     -- an entry the program has: the image's scan finds it (`found`, met at `Inv`'s spelling by `progC-tail`)
     found′ : ∀ q {F} → lookupF VP q ≡ just F → Σ ℕ λ j → find-entry I.image q ≡ just j

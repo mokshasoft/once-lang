@@ -141,7 +141,8 @@ open import Once.CCC.Codegen.AllocExpandRen {FS} using (rv; rhl)
 open import Once.CCC.Codegen.AllocExpandStep {FS} using (module L)
 open import Once.CCC.Codegen.AllocExpandRel {FS} using (Live)
 import Once.CCC.Machine.FlatStoreWF
-module WF = Once.CCC.Machine.FlatStoreWF FS
+private
+  module WF = Once.CCC.Machine.FlatStoreWF FS
 
 ext : (ℕ → ℕ) → ℕ → ℕ → ℕ → ℕ
 ext ρ p b r = Data.Bool.if r ≡ᵇ p then b else ρ r
@@ -317,7 +318,8 @@ module AStep (C : Classes) (P : AbstractTrace) (Sz : ℕ → Set)
                  (cw : WF.sv-below (AllocState.next-heap-ref (falloc fs)) (fclosure fs))
                  (b : ℕ) (bs : List ℕ) (eL : lists R (cls C k) ≡ b ∷ bs) where
     open Setup R d k f hx
-    module FA = Fresh (falloc fs) k
+    private
+      module FA = Fresh (falloc fs) k
 
     ch : Chain (LocState.heapMem (floc gs)) (σ R) (b ∷ bs) v₀
     ch = subst (λ l → Chain (LocState.heapMem (floc gs)) (σ R) l v₀) eL (proj₂ (proj₂ hds))
@@ -520,9 +522,11 @@ module AStep (C : Classes) (P : AbstractTrace) (Sz : ℕ → Set)
                   (cw : WF.sv-below (AllocState.next-heap-ref (falloc fs)) (fclosure fs))
                   (eL : lists R (cls C k) ≡ []) where
     open Setup R d k f hx
-    module FA = Fresh (falloc fs) k
+    private
+      module FA = Fresh (falloc fs) k
     q = AllocState.next-heap-ref (falloc gs)
-    module FG = Fresh (falloc gs) (bsz C k)
+    private
+      module FG = Fresh (falloc gs) (bsz C k)
 
     ch : Chain (LocState.heapMem (floc gs)) (σ R) [] v₀
     ch = subst (λ l → Chain (LocState.heapMem (floc gs)) (σ R) l v₀) eL (proj₂ (proj₂ hds))

@@ -18,14 +18,15 @@ open import Once.Spec.Name using (CanonicalName)
 open import Once.Adequacy.ArchCorrectness.Interface using (ArchSim; module ArchSim; ExtMiss)
 open import Once.Target.Backend using (Backend; module Backend)
 open import Data.Nat using (ℕ)
+open import Data.Bool.Base using (false)
 
 module Once.LinCore.Apex.Arch.CallModeHelpers (o : CanonicalName) {B : Backend} (A : ArchSim o B) where
 
 open import Data.List using (List)
 open import Data.Maybe.Base using (just)
-open import Data.Product.Base using (_,_)
+open import Data.Product.Base using (Σ; _,_)
 import Data.Nat
-open import Relation.Binary.PropositionalEquality.Core using (_≡_; subst)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; subst)
 import Data.List.Relation.Unary.All
 open import Data.List.Membership.Propositional using (_∈_)
 open import Once.Spec.Trace using (_⊑ᵗ⟨_⟩_)
@@ -35,7 +36,7 @@ open import Once.IR.Semantics.Trace using (module Interp)
 open import Once.CCC.FrameSemantics using (fs-numerics; module FrameSemantics)
 open import Once.CCC.Codegen.RoomChecks using (module Rooms)
 open import Once.CCC.Machine.SMCore
-  using (AbstractTrace; AbstractInstr; instr-ctrl; c-ret; c-start; start-stack-words; instr-call-closure; instr-sigop; instr-alloc-heap; instr-free-heap; SV-Ptr; SV-Code; module LocState; module AllocState)
+  using (AbstractTrace; AbstractInstr; AbstractReg; Output; instr-ctrl; c-ret; c-start; start-stack-words; instr-call-closure; instr-sigop; instr-alloc-heap; instr-free-heap; SV-Ptr; SV-Code; module LocState; module AllocState)
 open import Data.Sum.Base using (_⊎_)
 open import Once.CCC.Machine.Flat using (module FlatMachine)
 import Once.Adequacy.BlockTable as BT
@@ -68,16 +69,18 @@ open import Once.LinCore.Apex.Arch.Image o A
 
 module NewImageCH (tbl : List IRFun) (ir : Once.IR.IR Once.IRTy.Unit Once.IRTy.Unit)
   (bf : Once.LinCore.Bridge.Program.Build.Bridged (fs-numerics FS) (Interp.sig (FrameSemantics.fs-interp FS)) tbl ir)
-  (L : ImageCore A tbl ir bf) where
+  (L : ImageCore A tbl ir bf false) where
   open Core tbl ir bf L
 
   module ByAlloc (a : Once.CCC.Codegen.AllocExpandClasses.Alloc) where
-    module XS = Once.Adequacy.ArchCorrectness.ExpandSim o A
-    module PL = Once.CCC.Codegen.AllocExpandClasses.Choice a image
+    private
+      module XS = Once.Adequacy.ArchCorrectness.ExpandSim o A
+      module PL = Once.CCC.Codegen.AllocExpandClasses.Choice a image
     module CL = Once.CCC.Codegen.AllocExpandClasses
-    module CLF = Once.CCC.Codegen.AllocExpandClasses.Fetch {FS}
-    module CD = Once.CCC.Codegen.AllocExpandEmitted.Code {FS} PL.C PL.small PL.in-range PL.fits
-    module EM = Once.CCC.Codegen.AllocExpandEmitted {FS}
+    private
+      module CLF = Once.CCC.Codegen.AllocExpandClasses.Fetch {FS}
+      module CD = Once.CCC.Codegen.AllocExpandEmitted.Code {FS} PL.C PL.small PL.in-range PL.fits
+      module EM = Once.CCC.Codegen.AllocExpandEmitted {FS}
 
     ------------------------------------------------------------------------
     -- ★★ D482: THE ALLOCATOR AS A CALL (the default mode; `--inline-alloc` is the
@@ -86,7 +89,8 @@ module NewImageCH (tbl : List IRFun) (ir : Once.IR.IR Once.IRTy.Unit Once.IRTy.U
     ------------------------------------------------------------------------
 
     module XC = Once.Adequacy.ArchCorrectness.ExpandSimCall o A
-    module OE = Once.Adequacy.ArchCorrectness.OutlineEmitted o FS slot-size word-eq
+    private
+      module OE = Once.Adequacy.ArchCorrectness.OutlineEmitted o FS slot-size word-eq
     module OS = Once.CCC.Codegen.AllocOutlineSizes {FS}
 
     -- the routines' sizes: the image's, each once
@@ -111,8 +115,12 @@ module NewImageCH (tbl : List IRFun) (ir : Once.IR.IR Once.IRTy.Unit Once.IRTy.U
       ks-pos : ∀ k → k ∈ ksᶜ → 1 Data.Nat.≤ k
       ks-pos = OS.dsizes-pos image (Emitted.em-alloc emitted)
 
-      ks-in : ∀ q k → (fetch LI.tail q ≡ just (instr-alloc-heap ar k)) ⊎ (fetch LI.tail q ≡ just (instr-free-heap k)) → k ∈ ksᶜ
+      ks-in : ∀ q k → (Σ AbstractReg λ ar → fetch LI.tail q ≡ just (instr-alloc-heap ar k)) ⊎ (fetch LI.tail q ≡ just (instr-free-heap k)) → k ∈ ksᶜ
       ks-in q k e = OS.in-dsizes image (Data.Nat.suc q) k e
+
+      -- (plan 0.159) the image is emitted for the call mode: every allocation writes Output
+      out-at : ∀ q r k → fetch LI.tail q ≡ just (instr-alloc-heap r k) → r ≡ Output
+      out-at q r k e = Data.List.Relation.Unary.All.lookup LI.alloc-to (fetch-∈ image (Data.Nat.suc q) e) refl
 
       emᵒ : Emitted imageᵒ
       emᵒ = OE.emitted ksᶜ LI.budget start-stack-words LI.tail emitted ks-pos ks-in SW.calls-apart SW.skip-labels

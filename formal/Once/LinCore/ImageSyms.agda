@@ -724,8 +724,9 @@ module Inv {FS : FrameSemantics} (bs : List ArithBlock) (b : ℕ) (t : AbstractT
 
     module Xp (C : Once.CCC.Codegen.AllocExpand.Classes) where
       open import Data.List.Membership.Propositional.Properties using (∈-++⁻; ∈-map⁻)
-      module XX = Once.LinCore.Image.ExpansionSymbols.X fmt ans bw {FS} C
-      module DLX = DL {FS}
+      private
+        module XX = Once.LinCore.Image.ExpansionSymbols.X fmt ans bw {FS} C
+        module DLX = DL {FS}
 
       imageˣ : AbstractTrace
       imageˣ = Once.CCC.Codegen.AllocExpand.expand C image
@@ -899,8 +900,9 @@ module Inv {FS : FrameSemantics} (bs : List ArithBlock) (b : ℕ) (t : AbstractT
       open import Once.CCC.Codegen.AllocOutline {FS} using (RouI; ri-ae; ri-a; ri-r; ri-fe; ri-f; rou)
       open import Once.CCC.Machine.Footprint using (HeapOpView; heapOpView; ho-alloc; ho-free; ho-chain; ho-none)
       import Once.CCC.Codegen.AllocOutlineSizes
-      module XX = Once.LinCore.Image.ExpansionSymbols.X fmt ans bw {FS} C
-      module DLX = DL {FS}
+      private
+        module XX = Once.LinCore.Image.ExpansionSymbols.X fmt ans bw {FS} C
+        module DLX = DL {FS}
       open Ol
 
       imageᶜ : AbstractTrace

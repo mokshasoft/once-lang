@@ -23,6 +23,7 @@ open import Once.Spec.Name using (CanonicalName)
 open import Once.Adequacy.ArchCorrectness.Interface using (ArchSim; module ArchSim; ExtMiss)
 open import Once.Target.Backend using (Backend; module Backend; file-table)
 open import Data.Nat.Base using (ℕ)
+open import Data.Bool.Base using (Bool)
 open import Data.List.Base using (List)
 open import Data.List.Membership.Propositional using (_∈_)
 open import Data.Maybe.Base using (Maybe; just; nothing)
@@ -53,17 +54,17 @@ import Once.IRTy
 module Once.LinCore.VCode.Image.ExternalMiss {o : CanonicalName} {B : Backend} (A : ArchSim o B) (tbl : List IRFun)
        (ir : Once.IR.IR Once.IRTy.Unit Once.IRTy.Unit)
        (bf : Once.LinCore.Bridge.Program.Build.Bridged (fs-numerics (ArchSim.FS A)) (Interp.sig (FrameSemantics.fs-interp (ArchSim.FS A))) tbl ir)
-       (k : ℕ) where
+       (k : ℕ) (inl : Bool) where
 
 -- (spelled as `VCode.Image.Facts`: one copy of the image module, `VCode.Image.Equation`'s, every term in place)
-module IE = Once.LinCore.VCode.Image.Equation.G o (ArchSim.FS A) (ArchSim.slot-size A) (ArchSim.word-eq A)
-              (Once.LinCore.CoreOpt.Pipeline.coreDefs (fs-numerics (ArchSim.FS A)) (Once.LinCore.Bridge.Program.Build.ETProg.defs (Once.LinCore.Bridge.Program.Build.exprTable (fs-numerics (ArchSim.FS A)) (Once.LinCore.Bridge.Program.Build.Bridged.tl bf))))
-              (Once.LinCore.CoreOpt.Pipeline.coreTm (fs-numerics (ArchSim.FS A)) (Once.LinCore.Bridge.Program.Build.ETProg.defs (Once.LinCore.Bridge.Program.Build.exprTable (fs-numerics (ArchSim.FS A)) (Once.LinCore.Bridge.Program.Build.Bridged.tl bf))) (Once.LinCore.Bridge.Program.Build.mainCore (fs-numerics (ArchSim.FS A)) (Once.LinCore.Bridge.Program.Build.ETProg.rs (Once.LinCore.Bridge.Program.Build.exprTable (fs-numerics (ArchSim.FS A)) (Once.LinCore.Bridge.Program.Build.Bridged.tl bf))) (Once.LinCore.Bridge.Program.Build.Bridged.mpm bf)))
-              k (Backend.reg-ops B)
-module IP = IE.IP
-module IO = IE.IO
-
 private
+  module IE = Once.LinCore.VCode.Image.Equation.G o (ArchSim.FS A) (ArchSim.slot-size A) (ArchSim.word-eq A)
+                (Once.LinCore.CoreOpt.Pipeline.coreDefs (fs-numerics (ArchSim.FS A)) (Once.LinCore.Bridge.Program.Build.ETProg.defs (Once.LinCore.Bridge.Program.Build.exprTable (fs-numerics (ArchSim.FS A)) (Once.LinCore.Bridge.Program.Build.Bridged.tl bf))))
+                (Once.LinCore.CoreOpt.Pipeline.coreTm (fs-numerics (ArchSim.FS A)) (Once.LinCore.Bridge.Program.Build.ETProg.defs (Once.LinCore.Bridge.Program.Build.exprTable (fs-numerics (ArchSim.FS A)) (Once.LinCore.Bridge.Program.Build.Bridged.tl bf))) (Once.LinCore.Bridge.Program.Build.mainCore (fs-numerics (ArchSim.FS A)) (Once.LinCore.Bridge.Program.Build.ETProg.rs (Once.LinCore.Bridge.Program.Build.exprTable (fs-numerics (ArchSim.FS A)) (Once.LinCore.Bridge.Program.Build.Bridged.tl bf))) (Once.LinCore.Bridge.Program.Build.Bridged.mpm bf)))
+                k (Once.LinCore.Compile.ImageAndFile.opsAt (fs-numerics (ArchSim.FS A)) inl (Backend.reg-ops B))
+  module IP = IE.IP
+  module IO = IE.IO
+
   -- a lowered op: itself, or a comparison's block (internal)
   opSig-ext : ∀ (s : Once.LinCore.Core.Syntax.Sig (fs-numerics (ArchSim.FS A))) (m : Maybe (CmpAt (Once.LinCore.Core.Syntax.Sig.sA s)))
             → ExtOK (Interp.sig (FrameSemantics.fs-interp (ArchSim.FS A))) (Once.LinCore.Core.Syntax.Sig.info s)
@@ -85,15 +86,15 @@ private
             (proj₁ (proj₂ (IO.sigops si m))))))
 
   -- the compiler's image is `VCode.Image.Equation`'s (`VCode.Image.Facts.factsV`'s `image-eq`, the other way)
-  img≡ : IP.image ≡ Once.LinCore.VCode.Apex.Image.imageV A tbl ir bf k
-  img≡ = trans {i = IP.image} {j = Once.LinCore.Compile.ImageAndFile.imageV (fs-numerics (ArchSim.FS A)) (Backend.reg-ops B) k (Once.LinCore.CoreOpt.Pipeline.coreDefs (fs-numerics (ArchSim.FS A)) (Once.LinCore.Bridge.Program.Build.ETProg.defs (Once.LinCore.Bridge.Program.Build.exprTable (fs-numerics (ArchSim.FS A)) (Once.LinCore.Bridge.Program.Build.Bridged.tl bf)))) (Once.LinCore.CoreOpt.Pipeline.coreTm (fs-numerics (ArchSim.FS A)) (Once.LinCore.Bridge.Program.Build.ETProg.defs (Once.LinCore.Bridge.Program.Build.exprTable (fs-numerics (ArchSim.FS A)) (Once.LinCore.Bridge.Program.Build.Bridged.tl bf))) (Once.LinCore.Bridge.Program.Build.mainCore (fs-numerics (ArchSim.FS A)) (Once.LinCore.Bridge.Program.Build.ETProg.rs (Once.LinCore.Bridge.Program.Build.exprTable (fs-numerics (ArchSim.FS A)) (Once.LinCore.Bridge.Program.Build.Bridged.tl bf))) (Once.LinCore.Bridge.Program.Build.Bridged.mpm bf)))}
-                 {k = Once.LinCore.VCode.Apex.Image.imageV A tbl ir bf k} IE.image≡ refl
+  img≡ : IP.image ≡ Once.LinCore.VCode.Apex.Image.imageV A tbl ir bf k inl
+  img≡ = trans {i = IP.image} {j = Once.LinCore.Compile.ImageAndFile.imageV (fs-numerics (ArchSim.FS A)) (Once.LinCore.Compile.ImageAndFile.opsAt (fs-numerics (ArchSim.FS A)) inl (Backend.reg-ops B)) k (Once.LinCore.CoreOpt.Pipeline.coreDefs (fs-numerics (ArchSim.FS A)) (Once.LinCore.Bridge.Program.Build.ETProg.defs (Once.LinCore.Bridge.Program.Build.exprTable (fs-numerics (ArchSim.FS A)) (Once.LinCore.Bridge.Program.Build.Bridged.tl bf)))) (Once.LinCore.CoreOpt.Pipeline.coreTm (fs-numerics (ArchSim.FS A)) (Once.LinCore.Bridge.Program.Build.ETProg.defs (Once.LinCore.Bridge.Program.Build.exprTable (fs-numerics (ArchSim.FS A)) (Once.LinCore.Bridge.Program.Build.Bridged.tl bf))) (Once.LinCore.Bridge.Program.Build.mainCore (fs-numerics (ArchSim.FS A)) (Once.LinCore.Bridge.Program.Build.ETProg.rs (Once.LinCore.Bridge.Program.Build.exprTable (fs-numerics (ArchSim.FS A)) (Once.LinCore.Bridge.Program.Build.Bridged.tl bf))) (Once.LinCore.Bridge.Program.Build.Bridged.mpm bf)))}
+                 {k = Once.LinCore.VCode.Apex.Image.imageV A tbl ir bf k inl} IE.image≡ refl
 
--- ★★ THE `--vcode` IMAGE'S EXTERNAL OPS MISS ITS FILE'S ARITH TABLE (`VCode.Top.Route.ExtMissV A tbl ir bf k`, unfolded)
+-- ★★ THE `--vcode` IMAGE'S EXTERNAL OPS MISS ITS FILE'S ARITH TABLE (`VCode.Top.Route.ExtMissV A tbl ir bf k inl`, unfolded)
 ext-missV : BlockEnvSound A
           → ExtMiss (ArchSim.FS A) (ArchSim.block-env A (file-table (Backend.payload B) (Once.LinCore.VCode.Apex.Image.bsV A tbl ir bf)))
-                    (Rooms.room-checks (FrameSemantics.fs-rooms (ArchSim.FS A)) (Once.LinCore.VCode.Apex.Image.imageV A tbl ir bf k))
+                    (Rooms.room-checks (FrameSemantics.fs-rooms (ArchSim.FS A)) (Once.LinCore.VCode.Apex.Image.imageV A tbl ir bf k inl))
 ext-missV bes =
   subst (λ im → ExtMiss (ArchSim.FS A) (ArchSim.block-env A (file-table (Backend.payload B) (Once.LinCore.VCode.Apex.Image.bsV A tbl ir bf))) (Rooms.room-checks (FrameSemantics.fs-rooms (ArchSim.FS A)) im))
-        {IP.image} {Once.LinCore.VCode.Apex.Image.imageV A tbl ir bf k} img≡
+        {IP.image} {Once.LinCore.VCode.Apex.Image.imageV A tbl ir bf k inl} img≡
         (ext-miss A bes (Once.LinCore.VCode.Apex.Image.bsV A tbl ir bf) (Rooms.room-checks (FrameSemantics.fs-rooms (ArchSim.FS A)) IP.image) calls-ok)

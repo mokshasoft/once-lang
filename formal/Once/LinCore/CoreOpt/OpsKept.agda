@@ -957,8 +957,9 @@ module _ {Γ} (ds : Defs Γ) {Z : List Sig} where
 ------------------------------------------------------------------------
 
 -- the search finds closures that keep their term's ops
-module Kept {Γ : Cx} (ds : Defs Γ) {Z : List Sig} =
-  Once.LinCore.CoreOpt.LeafInvariant.Leaves fmt {Γ} (KOk ds {Z}) (λ _ _ → tt) (λ _ _ → tt)
+private
+  module Kept {Γ : Cx} (ds : Defs Γ) {Z : List Sig} =
+    Once.LinCore.CoreOpt.LeafInvariant.Leaves fmt {Γ} (KOk ds {Z}) (λ _ _ → tt) (λ _ _ → tt)
 
 module _ {Γ} (ds : Defs Γ) {Z : List Sig} where
   private

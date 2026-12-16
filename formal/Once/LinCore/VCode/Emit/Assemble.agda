@@ -231,7 +231,8 @@ module Assemble (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ �
   module CF (P : FunP) = Forms ldConst k ro (FunP.B P) (FunP.owner P) (FunP.fb P) (FunP.col P) (FunP.us P)
   open Once.LinCore.VCode.Compile.Emit.Emit fmt ldConst k ro using (module InFun)
   module CE (P : FunP) = InFun (FunP.owner P) (FunP.B P) (FunP.fb P) (FunP.col P) (FunP.us P)
-  module CD (P : FunP) = Defd (FunP.LI P) (FunP.Pm P)
+  private
+    module CD (P : FunP) = Defd (FunP.LI P) (FunP.Pm P)
 
   -- ★ the running function's frame related, the suspended callers below it
   record Live (σ : VState) (fs : FlatState) : Set where
@@ -395,7 +396,8 @@ module Assemble (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ �
       go true  h = subst (λ y → Frames b a st (if y then fs else do-nz (readReg (LocState.regs (floc fs)) Output) fs)) (sym h) F
       go false h = subst (λ y → Frames b a st (if y then fs else do-nz (readReg (LocState.regs (floc fs)) Output) fs)) (sym h) (nzv (readReg (LocState.regs (floc fs)) Output) h)
 
-  module CZ (P : FunP) = NzStep ldConst k ro (FunP.B P) (FunP.owner P) (FunP.fb P) (FunP.col P) (FunP.us P)
+  private
+    module CZ (P : FunP) = NzStep ldConst k ro (FunP.B P) (FunP.owner P) (FunP.fb P) (FunP.col P) (FunP.us P)
 
   -- the step's frame and stack, when it runs: the clause's
   step-frame : ∀ P {σ₀ X : VState} → stepS VP σ₀ ≡ (if LocState.halted (Mem.loc (VState.vmem σ₀)) then σ₀ else X)
@@ -703,10 +705,12 @@ module AssembleOp (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ
   open Machine {FS} {ℕ} Data.Nat._≟_ ldConst fr using (VState; vstate; module VState; stepS; susp)
   open Calls ldConst fr VP k ro image using (FunP; module FunP; Frames; keepsA; RetOK)
   open RunFrames ldConst fr VP k ro image using (frames-run)
-  module CV (P : FunP) = JointVop ldConst fr VP k ro (FunP.B P) (FunP.owner P) (FunP.fb P) (FunP.col P) (FunP.us P) (FunP.LI P) (FunP.Pm P) (FunP.ps P) (FunP.nb P) image (FunP.FR P) (FunP.gpfit P) (FunP.slfit P) (FunP.bufit P)
+  private
+    module CV (P : FunP) = JointVop ldConst fr VP k ro (FunP.B P) (FunP.owner P) (FunP.fb P) (FunP.col P) (FunP.us P) (FunP.LI P) (FunP.Pm P) (FunP.ps P) (FunP.nb P) image (FunP.FR P) (FunP.gpfit P) (FunP.slfit P) (FunP.bufit P)
   module CVS (P : FunP) = VopStep ldConst k ro (FunP.B P) (FunP.owner P) (FunP.fb P) (FunP.col P) (FunP.us P)
-  module COp (P : FunP) = OpStep ldConst k ro (FunP.B P) (FunP.owner P) (FunP.fb P) (FunP.col P) (FunP.us P)
-  module CVo (P : FunP) = VopOk ldConst k ro (FunP.B P) (FunP.owner P) (FunP.fb P) (FunP.col P) (FunP.us P)
+  private
+    module COp (P : FunP) = OpStep ldConst k ro (FunP.B P) (FunP.owner P) (FunP.fb P) (FunP.col P) (FunP.us P)
+    module CVo (P : FunP) = VopOk ldConst k ro (FunP.B P) (FunP.owner P) (FunP.fb P) (FunP.col P) (FunP.us P)
 
   -- an answer in memory: its words, the results
   ts-of : ∀ P {Bt} (cb : Once.Spec.Type.Base Once.Spec.Type.∅ₖ Bt) a rs → CVS.AnsOK P Bt (kind cb) a rs → in-memory? Bt ≡ true → tsize Bt ≤ length rs
@@ -761,7 +765,8 @@ module AssembleOp (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ
                   (subst (λ t′ → Frames (FunP.B P) (keepsA P) st (runS t′ fs)) (sym eqT) (frames-run _ KB (proj₁ BT) (proj₂ BT) (Live.frames L)))
 
   -- ★ (D650) the register SigOp: its joint, the frames kept (loads, the `r-sigop`, a store to the result's slot)
-  module CR (P : FunP) = JointRSig ldConst fr VP k ro (FunP.B P) (FunP.owner P) (FunP.fb P) (FunP.col P) (FunP.us P) (FunP.LI P) (FunP.Pm P) (FunP.ps P) (FunP.nb P) image (FunP.FR P) (FunP.gpfit P) (FunP.slfit P)
+  private
+    module CR (P : FunP) = JointRSig ldConst fr VP k ro (FunP.B P) (FunP.owner P) (FunP.fb P) (FunP.col P) (FunP.us P) (FunP.LI P) (FunP.Pm P) (FunP.ps P) (FunP.nb P) image (FunP.FR P) (FunP.gpfit P) (FunP.slfit P)
   module CRS (P : FunP) = RSigStep ldConst k ro (FunP.B P) (FunP.owner P) (FunP.fb P) (FunP.col P) (FunP.us P)
   module CRX (P : FunP) = RegExOf ldConst k ro (FunP.B P) (FunP.owner P) (FunP.fb P) (FunP.col P) (FunP.us P)
 

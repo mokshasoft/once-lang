@@ -20,6 +20,7 @@ open import Once.Spec.Name using (CanonicalName)
 open import Once.Adequacy.ArchCorrectness.Interface using (ArchSim; module ArchSim; FlatShows)
 open import Once.Target.Backend using (Backend)
 open import Data.Nat.Base using (ℕ)
+open import Data.Bool.Base using (Bool)
 open import Data.List.Base using (List; _∷_)
 open import Data.Maybe.Base using (just)
 open import Data.Empty using (⊥)
@@ -29,6 +30,7 @@ open import Once.CCC.FrameSemantics using (FrameSemantics; fs-numerics; fs-ffi; 
 open import Once.CCC.Machine.SMCore
   using ( AbstractTrace; instr-ctrl; c-start; c-label; c-jmp; c-branch-tag-zero; c-call-fn; start-stack-words
         ; instr-load; instr-store; s-word; p-rec; instr-sigop; CmpFit; module LocState; module AllocState )
+open import Once.CCC.Machine.AllocTo using (AllocTo)
 open import Once.CCC.Machine.Flat using (module FlatMachine)
 open import Once.CCC.Codegen.FlatStepLemmas using (module FlatStepsAPI)
 open import Once.CCC.Codegen.RoomChecks using (module Rooms)
@@ -67,7 +69,8 @@ module _ {o : CanonicalName} {B : Backend} (A : ArchSim o B) (tbl : List IRFun) 
   -- equation. The route to the arch's theorem (`Apex.Arch.Image.Core`, `Apex.Arch.Expansion`, `Apex.Arch.CallModeHelpers`, `Apex.Arch.CallMode`,
   -- `Apex.Arch.File.CoreF`) is over it, at the record's own image `shaped budget tail`; the equation to
   -- the compiler's image is the last step, per image: the register path's `--vcode` `imageAtV` (`VCode.Apex.FileRoute`: `VCode.Apex.Image`).
-  record ImageCore : Set where
+  -- (`inl`: the allocator mode the image is emitted for, `Compile.ImageAndFile.opsAt`)
+  record ImageCore (inl : Bool) : Set where
     field
       budget : ℕ
       tail   : AbstractTrace
@@ -84,6 +87,9 @@ module _ {o : CanonicalName} {B : Backend} (A : ArchSim o B) (tbl : List IRFun) 
       -- symbol walk reads (`Interface.file-wf`; riscv64 lowers any other compare to the trap). Owed by the
       -- emitter, like `Emitted.em-alloc`
       core-fit : Data.List.Relation.Unary.All.All (CmpFit (FrameSemantics.fs-memop FS)) (shaped budget tail)
+      -- (plan 0.159) by call every allocation writes Output, the register the routine answers in (`AllocTo`):
+      -- what the call mode's simulation reads (`ArchCorrectness.ExpandSimCall`'s `out`)
+      alloc-to : Data.List.Relation.Unary.All.All (AllocTo inl) (shaped budget tail)
 
     image : AbstractTrace
     image = shaped budget tail

@@ -8,7 +8,7 @@
 -- operands' literals; `inlineL` read pointwise, and not at all without immediates) and
 -- `fs-memop` is `RegOps.mem-opnd ro` (every arch's `FrameInstantiation`,
 -- by definition). `inl` then holds of every SigOp the emission inlines, not
--- only of a recognised add (`VCode.Arm.Monoid.RegisterOp`); `memop` likewise. Each arch
+-- only of a recognised add (`CoreOpt.Recognise.Table.isOp`); `memop` likewise. Each arch
 -- supplies the equations (`Target.<arch>.VInst`, by `refl`); D788 adds the third, the
 -- SigOps' clobbered block (`fs-sclob` is `RegOps.sig-clob ro`).
 ------------------------------------------------------------------------
@@ -16,7 +16,7 @@
 {-# OPTIONS --guardedness #-}
 
 open import Relation.Binary.PropositionalEquality.Core using (_≡_; trans)
-open import Data.Bool using (true; false; _∨_)
+open import Data.Bool using (Bool; true; false; _∨_)
 open import Data.Nat using (ℕ)
 open import Data.Maybe using (Maybe)
 open import Once.Spec.Numerics using (TargetNum)
@@ -24,6 +24,7 @@ open import Once.SigOp.Info using (SigOpInfo)
 open import Once.CCC.FrameSemantics using (FrameSemantics)
 open import Once.CCC.Machine.SMCore using (RegOps)
 import Once.LinCore.VCode.Emit.RegisterResidue
+import Once.LinCore.Compile.ImageAndFile
 import Data.Nat.Properties
 
 module Once.LinCore.VCode.Apex.Instantiation (fmt : TargetNum) {FS : FrameSemantics} where
@@ -43,3 +44,11 @@ inst-of : ∀ (ro : RegOps)
 inst-of ro rs ext ni mo im sc rk rke rkn = record { inl = λ si ls h → trans (rs si ls) h ; inlL-ext = ext ; inlL-noimm = ni
                                        ; memop = λ h → trans mo h ; immop = λ h → trans mo (im h) ; sclob = Data.Nat.Properties.≤-reflexive sc
                                        ; rkill-eq = rk ; rkill-ext = rke ; rkill-noimm = rkn }
+
+-- ★ …at either allocator mode's register operations (`Compile.ImageAndFile.opsAt`: only where an allocation
+-- may write differs, which no field reads)
+inst-at : ∀ (ro : RegOps) (inline : Bool) → Once.LinCore.VCode.Emit.RegisterResidue.Inst fmt {FS} ro
+        → Once.LinCore.VCode.Emit.RegisterResidue.Inst fmt {FS} (Once.LinCore.Compile.ImageAndFile.opsAt fmt inline ro)
+inst-at ro inline I = record { inl = II.inl ; inlL-ext = II.inlL-ext ; inlL-noimm = II.inlL-noimm ; memop = II.memop ; immop = II.immop ; sclob = II.sclob
+                             ; rkill-eq = II.rkill-eq ; rkill-ext = II.rkill-ext ; rkill-noimm = II.rkill-noimm }
+  where module II = Once.LinCore.VCode.Emit.RegisterResidue.Inst I

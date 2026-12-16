@@ -77,7 +77,8 @@ fold-val : ∀ {o s g b hf c xs r} → isOp o s ≡ true → (G : GenAt g b) →
 fold-val {o} {c = c} isa G f-nil = refl , fromℤ-normed c
 fold-val {o} {s} {hf = hf} isa G (f-cons {h = h} {a = a} fr mt) =
   let (p , q) = cons-val o s isa G hf mt
-      module M = CommutativeMonoid (wordMonoid o)
+      private
+        module M = CommutativeMonoid (wordMonoid o)
   in trans p (M.trans (M.∙-congˡ {genV G h} (proj₁ (fold-val {o} isa G fr))) (M.sym (Once.LinCore.VCode.Arm.Monoid.OrderedFold.addO-∙ (wordMonoid o) hf (genV G h) _))) , q
 
 -- ★★ the VCode answer's number (`VCode.Arm.Monoid.Answer.Ans.answer-rfold`: `norm (rfold hf (fromℤ c) xs)`) is the fold's value

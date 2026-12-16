@@ -198,8 +198,9 @@ module F (ldConst : ∀ {b} → Lit b → AbstractInstr) (ld : LdC ldConst) (k :
   open Once.LinCore.VCode.Compile.Emit.Emit fmt ldConst k ro using (module InFun; bufOf; colOf; usesF)
   open Once.LinCore.VCode.Compile.Emit.Emit.Prog fmt ldConst k ro free using (funC; funsC; progC; frOf)
   open Once.LinCore.VCode.Image.SymbolsAny.F fmt ans bw {FS} ldConst ld k ro free using (module IF; funOwn; funCl)
-  module EE = E ldConst ld k ro free
-  module GD = Once.LinCore.VCode.Image.Guarded.G fmt {FS} ldConst ld k ro free
+  private
+    module EE = E ldConst ld k ro free
+    module GD = Once.LinCore.VCode.Image.Guarded.G fmt {FS} ldConst ld k ro free
 
   -- a function's frame, none's 0
   frM : Maybe (VFun ℕ) → ℕ

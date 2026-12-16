@@ -18,8 +18,7 @@
 --     `CoreOpt.Pipeline.coreDefs ds`/`CoreOpt.Pipeline.coreTm ds f₀`, whose ops are not yet related
 --     to the unoptimised program's: see the report.)
 --   * `entry-frame`/`entry-regs`: master's start state's frame and
---     registers (as `FlatTop.Top`'s), free;
---   * `Rest` (`rsig`): the arch's (`Target.<arch>.VRSig`).
+--     registers (as `FlatTop.Top`'s), free.
 ------------------------------------------------------------------------
 
 {-# OPTIONS --guardedness #-}
@@ -39,7 +38,6 @@ import Once.IR.Semantics.Trace
 module Once.LinCore.VCode.Apex.MachineWorld (Mach : FrameSemantics) (bw : Base → ℕ) where
 
 open import Once.LinCore.Core.Syntax (fs-numerics Mach) using (One; Defs; LTm; Sig)
-open import Once.LinCore.CoreOpt.Recognise.Table (fs-numerics Mach) using (isOp)
 open import Once.LinCore.Image.Universe (fs-numerics Mach) bw using (module Univ; module Program)
 open import Once.LinCore.Machine.Literals Mach bw using (ldConst; wordOf; w-int; w-float)
 import Once.LinCore.Machine.Op
@@ -59,19 +57,8 @@ module W {Γ} (ds : Defs Γ) (f : LTm Γ One One)
          (decl : ∀ {s} → s ∈ Univ.ops (Program.U ds f)
                → Declared-at (Once.IR.Semantics.Trace.Interp.sig (FrameSemantics.fs-interp Mach)) (Sig.info s) (SigOpInfo.sem (Sig.info s))) where
 
-  -- ★ what is still owed at this instance: the arch's inline add (`VCode.Apex.BaseSimulation.Apex.Rest`)
-  Rest : Set₁
-  Rest = Once.LinCore.VCode.Apex.BaseSimulation.Apex.Rest Mach bw ds f k ro (FrameSemantics.fs-interp Mach)
-           (λ {s} {x} {y₀} {tp} {L} {L′} → Once.LinCore.Machine.Op.OM.Dispatch.o-op Mach bw (Program.U ds f) wordOf w-int w-float decl {s} {x} {y₀} {tp} {L} {L′})
-           (λ {s} {x} {tp} {L} {L′} → Once.LinCore.Machine.Op.OM.Dispatch.o-opend Mach bw (Program.U ds f) wordOf w-int w-float decl {s} {x} {tp} {L} {L′})
-           entry-frame entry-regs (Once.LinCore.VCode.Apex.EmissionFacts.At.image₀ Mach bw ds f k ro entry-frame entry-regs)
-
-  -- `Rest` from the arch's `rsig` (`Target.<arch>.VRSig.rsig-<arch>`)
-  rest : (∀ e (s : Sig) → isOp e s ≡ true → ∀ ls → FrameSemantics.fs-rsig Mach (Sig.info s) ls ≡ true) → Rest
-  rest r = record { rsig = r }
-
   -- ★★ the lowering's run as LayerSim takes it, in the machine's world
-  vlowered : Rest → Once.LinCore.VCode.Layers.VLowered (fs-numerics Mach) (fs-ffi Mach) bw {Mach} ldConst
+  vlowered : Once.LinCore.VCode.Layers.VLowered (fs-numerics Mach) (fs-ffi Mach) bw {Mach} ldConst
                       (Once.LinCore.VCode.Apex.Instance.I.fr Mach bw ds f k ro entry-frame entry-regs (Once.LinCore.VCode.Apex.EmissionFacts.At.image₀ Mach bw ds f k ro entry-frame entry-regs)) ds f
                       (Once.LinCore.Events.BudgetSound.W.Wι (fs-numerics Mach) (fs-ffi Mach) bw (FrameSemantics.fs-interp Mach)) []
   vlowered = Once.LinCore.VCode.Apex.BaseSimulation.Apex.vlowered Mach bw ds f k ro (FrameSemantics.fs-interp Mach)
@@ -80,7 +67,7 @@ module W {Γ} (ds : Defs Γ) (f : LTm Γ One One)
                entry-frame entry-regs (Once.LinCore.VCode.Apex.EmissionFacts.At.image₀ Mach bw ds f k ro entry-frame entry-regs)
 
   -- ★★ (D744) with the residue's traces, in the machine's world
-  vloweredT : Rest → Once.LinCore.VCode.Trace.LoweredWithTrace.T.VLoweredT (fs-numerics Mach) (fs-ffi Mach) bw {Mach} ldConst
+  vloweredT : Once.LinCore.VCode.Trace.LoweredWithTrace.T.VLoweredT (fs-numerics Mach) (fs-ffi Mach) bw {Mach} ldConst
                        (Once.LinCore.VCode.Apex.Instance.I.fr Mach bw ds f k ro entry-frame entry-regs (Once.LinCore.VCode.Apex.EmissionFacts.At.image₀ Mach bw ds f k ro entry-frame entry-regs)) ds f
                        (Once.LinCore.Events.BudgetSound.W.Wι (fs-numerics Mach) (fs-ffi Mach) bw (FrameSemantics.fs-interp Mach)) []
   vloweredT = Once.LinCore.VCode.Apex.BaseSimulation.Apex.vloweredT Mach bw ds f k ro (FrameSemantics.fs-interp Mach)

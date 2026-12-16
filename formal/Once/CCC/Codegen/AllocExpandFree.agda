@@ -190,7 +190,8 @@ module Run (prog : AbstractTrace) (x : FlatState) (h b n : ℕ) (v₀ : StoredVa
 open import Data.Nat using (_<_; _≤_; z≤n; s≤s)
 open import Data.Bool using (_∨_)
 open import Once.CCC.Codegen.AllocExpandRel {FS} using (Live)
-module AE = Once.CCC.Machine.SMCore.AbstractExec {FS}
+private
+  module AE = Once.CCC.Machine.SMCore.AbstractExec {FS}
 
 -- the marks after freeing block r
 mark-at : ∀ (fr : ℕ → Bool) r r′ → AE.freeMark (blk r) fr r′ ≡ ((r′ ≡ᵇ r) ∨ fr r′)

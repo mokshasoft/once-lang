@@ -59,6 +59,7 @@ import Once.LinCore.ImageSyms
 import Data.Nat
 import Data.List.Relation.Unary.Any
 open import Once.CCC.Codegen.ImageExterns using (image-externs; ImageWF)
+open import Data.Bool.Base using (Bool)
 open import Once.LinCore.Apex.ImageInterface using (ImageCore)
 
 open ArchSim A
@@ -93,7 +94,7 @@ fetch-∈ (x ∷ xs) (Data.Nat.suc k) e    = Data.List.Relation.Unary.Any.there 
 -- files' last step (`VCode.Apex.FileRoute`)
 module Core (tbl : List IRFun) (ir : Once.IR.IR Once.IRTy.Unit Once.IRTy.Unit)
   (bf : Once.LinCore.Bridge.Program.Build.Bridged (fs-numerics FS) (Interp.sig (FrameSemantics.fs-interp FS)) tbl ir)
-  (L : ImageCore A tbl ir bf) where
+  {inl : Bool} (L : ImageCore A tbl ir bf inl) where
   module BF = Once.LinCore.Bridge.Program.Build.Bridged bf
   module LI = ImageCore L
   -- the symbol facts, from the invariants (D535)

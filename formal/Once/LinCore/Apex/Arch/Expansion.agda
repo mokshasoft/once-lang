@@ -37,7 +37,7 @@ open import Once.CCC.Codegen.RoomChecks using (module Rooms)
 open import Once.CCC.Machine.SMCore
   using (AbstractTrace; AbstractInstr; instr-ctrl; c-ret; c-start; start-stack-words; instr-call-closure; instr-sigop; instr-alloc-heap; instr-free-heap; SV-Ptr; SV-Code; module LocState; module AllocState; CmpFit)
 import Once.Adequacy.ArchCorrectness.FlatCore.CmpFitKeep
-open import Data.Bool.Base using (true)
+open import Data.Bool.Base using (Bool; true)
 open import Once.CCC.Machine.Flat using (module FlatMachine)
 import Once.Adequacy.BlockTable as BT
 import Once.Adequacy.ArchCorrectness.FlatCore.RunContext
@@ -66,7 +66,7 @@ open import Once.LinCore.Apex.Arch.Image o A
 
 module NewImageX (tbl : List IRFun) (ir : Once.IR.IR Once.IRTy.Unit Once.IRTy.Unit)
   (bf : Once.LinCore.Bridge.Program.Build.Bridged (fs-numerics FS) (Interp.sig (FrameSemantics.fs-interp FS)) tbl ir)
-  (L : ImageCore A tbl ir bf) where
+  {inl : Bool} (L : ImageCore A tbl ir bf inl) where
   open Core tbl ir bf L
 
   ------------------------------------------------------------------------
@@ -76,12 +76,13 @@ module NewImageX (tbl : List IRFun) (ir : Once.IR.IR Once.IRTy.Unit Once.IRTy.Un
 
   -- (the compiler's choice of allocator, `--alloc`)
   module _ (a : Once.CCC.Codegen.AllocExpandClasses.Alloc) where
-    module XS = Once.Adequacy.ArchCorrectness.ExpandSim o A
-    module PL = Once.CCC.Codegen.AllocExpandClasses.Choice a image
-    module CL = Once.CCC.Codegen.AllocExpandClasses
-    module CLF = Once.CCC.Codegen.AllocExpandClasses.Fetch {FS}
-    module CD = Once.CCC.Codegen.AllocExpandEmitted.Code {FS} PL.C PL.small PL.in-range PL.fits
-    module EM = Once.CCC.Codegen.AllocExpandEmitted {FS}
+    private
+      module XS = Once.Adequacy.ArchCorrectness.ExpandSim o A
+      module PL = Once.CCC.Codegen.AllocExpandClasses.Choice a image
+      module CL = Once.CCC.Codegen.AllocExpandClasses
+      module CLF = Once.CCC.Codegen.AllocExpandClasses.Fetch {FS}
+      module CD = Once.CCC.Codegen.AllocExpandEmitted.Code {FS} PL.C PL.small PL.in-range PL.fits
+      module EM = Once.CCC.Codegen.AllocExpandEmitted {FS}
 
     imageˣ : AbstractTrace
     imageˣ = Once.CCC.Codegen.AllocExpand.expand PL.C image

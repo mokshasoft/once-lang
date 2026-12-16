@@ -31,7 +31,6 @@ open import Once.Adequacy.ArchCorrectness.Interface using (start-at)
 open import Once.LinCore.Compile.Loader using (bw)
 import Once.IR.Semantics.Trace
 import Once.LinCore.Core.Syntax
-import Once.LinCore.CoreOpt.Recognise.Table
 import Once.LinCore.Image.Universe
 import Once.LinCore.Machine.Literals
 import Once.LinCore.Compile.ImageAndFile
@@ -51,30 +50,28 @@ module F {Γ} (ds : Once.LinCore.Core.Syntax.Defs (fs-numerics Mach) Γ) (f : On
          (entry-frame : FrameSemantics.Frame Mach) (entry-regs : Registers Mach)
          (decl : ∀ {s} → s ∈ Once.LinCore.Image.Universe.Univ.ops (Once.LinCore.Image.Universe.Program.U (fs-numerics Mach) bw ds f)
                → Declared-at (Once.IR.Semantics.Trace.Interp.sig (FrameSemantics.fs-interp Mach)) (Once.LinCore.Core.Syntax.Sig.info s) (SigOpInfo.sem (Once.LinCore.Core.Syntax.Sig.info s)))
-         (rsig : ∀ e (s : Once.LinCore.Core.Syntax.Sig (fs-numerics Mach)) → Once.LinCore.CoreOpt.Recognise.Table.isOp (fs-numerics Mach) e s ≡ true
-               → ∀ ls → FrameSemantics.fs-rsig Mach (Once.LinCore.Core.Syntax.Sig.info s) ls ≡ true)
          (I : Once.LinCore.VCode.Emit.RegisterResidue.Inst (fs-numerics Mach) {Mach} ro)
          (kg : k ≤ FrameSemantics.fs-gp Mach) where
 
   private
-    LS = Once.LinCore.VCode.Apex.LoweredDischarged.S.LS Mach bw ds f k ro entry-frame entry-regs decl rsig I kg
-    LR = Once.LinCore.VCode.Apex.LoweredDischarged.S.LR Mach bw ds f k ro entry-frame entry-regs decl rsig I kg
-    SM = Once.LinCore.VCode.Apex.LoweredDischarged.S.SM Mach bw ds f k ro entry-frame entry-regs decl rsig I kg
+    LS = Once.LinCore.VCode.Apex.LoweredDischarged.S.LS Mach bw ds f k ro entry-frame entry-regs decl I kg
+    LR = Once.LinCore.VCode.Apex.LoweredDischarged.S.LR Mach bw ds f k ro entry-frame entry-regs decl I kg
+    SM = Once.LinCore.VCode.Apex.LoweredDischarged.S.SM Mach bw ds f k ro entry-frame entry-regs decl I kg
     RM = Once.LinCore.VCode.Shape.LoweredProgram.R.mainRetW (fs-numerics Mach) (fs-ffi Mach) bw {Mach} ds f (Once.LinCore.Machine.Literals.ldConst Mach bw) k ro
 
   -- ★ the register lowering, O1–O4 discharged
   Lw : Once.LinCore.Apex.Lowered.Lowered (fs-numerics Mach) (fs-ffi Mach) bw {Mach} ds f
          (Once.LinCore.Events.BudgetSound.W.Wι (fs-numerics Mach) (fs-ffi Mach) bw (FrameSemantics.fs-interp Mach)) []
-  Lw = Once.LinCore.VCode.Apex.LoweredFromObligations.O.lowered Mach bw ds f k ro entry-frame entry-regs decl rsig I kg LS LR SM RM
+  Lw = Once.LinCore.VCode.Apex.LoweredFromObligations.O.lowered Mach bw ds f k ro entry-frame entry-regs decl I kg LS LR SM RM
 
   -- ★ its image is the compiler's (`Compile.ImageAndFile.imageV`, D749)
   low-image : Once.LinCore.Apex.Lowered.Lowered.image Lw ≡ Once.LinCore.Compile.ImageAndFile.imageV (fs-numerics Mach) ro k ds f
   low-image = trans {i = Once.LinCore.Apex.Lowered.Lowered.image Lw}
-                    {j = Once.LinCore.VCode.Apex.Lowered.L.image Mach bw ds f k ro entry-frame entry-regs decl rsig I kg}
+                    {j = Once.LinCore.VCode.Apex.Lowered.L.image Mach bw ds f k ro entry-frame entry-regs decl I kg}
                     {k = Once.LinCore.Compile.ImageAndFile.imageV (fs-numerics Mach) ro k ds f}
-                (Once.LinCore.VCode.Apex.LoweredFromObligations.O.lowered-image Mach bw ds f k ro entry-frame entry-regs decl rsig I kg LS LR SM RM)
-                (Once.LinCore.VCode.Apex.LoweredImageEquation.L.image-eqL Mach ds f k ro entry-frame entry-regs decl rsig I kg)
+                (Once.LinCore.VCode.Apex.LoweredFromObligations.O.lowered-image Mach bw ds f k ro entry-frame entry-regs decl I kg LS LR SM RM)
+                (Once.LinCore.VCode.Apex.LoweredImageEquation.L.image-eqL Mach ds f k ro entry-frame entry-regs decl I kg)
 
   -- ★ its start is the entry (`ArchSim.start`)
   low-start : Once.LinCore.Apex.Lowered.Lowered.start-fs Lw ≡ start-at Mach entry-frame entry-regs
-  low-start = trans (Once.LinCore.VCode.Apex.LoweredFromObligations.O.lowered-start Mach bw ds f k ro entry-frame entry-regs decl rsig I kg LS LR SM RM) refl
+  low-start = trans (Once.LinCore.VCode.Apex.LoweredFromObligations.O.lowered-start Mach bw ds f k ro entry-frame entry-regs decl I kg LS LR SM RM) refl

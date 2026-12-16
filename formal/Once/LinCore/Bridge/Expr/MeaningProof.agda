@@ -301,8 +301,9 @@ module Main {L : Cx} (rs : Rs L) (δ : Env L) (cs : CanonicalName → (A B : IRT
       (rel-pairU Γ (pu f) (pu x) (PU.agree-+ (agree f) (PU.agree-*Many (agree x))) (agree f) (agree x)
                  (⊑ᵘ-+ˡ Ψ₁ (G.Many *ᵘ Ψ₂)) (⊑ᵘ-trans (⊑ᵘ-*Many Ψ₂) (⊑ᵘ-+ʳ Ψ₁ (G.Many *ᵘ Ψ₂))) rf rx)
 
-  module P = Once.LinCore.Bridge.IR.PassSyntax fmt
-  module BP = Once.LinCore.Bridge.IR.Proof fmt ans
+  private
+    module P = Once.LinCore.Bridge.IR.PassSyntax fmt
+    module BP = Once.LinCore.Bridge.IR.Proof fmt ans
 
   -- the core's term and the pass's, moved along the same equal types
   subst₂-ev : ∀ {X X′ Y Y′} (p : X ≡ X′) (q : Y ≡ Y′) {t : LTm L X Y} {c : P.IR L X Y}

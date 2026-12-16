@@ -58,6 +58,7 @@ import Once.LinCore.VCode.Emit.ImageFacts
 import Once.LinCore.VCode.Emit.Assemble
 import Once.LinCore.VCode.Apex.Instance
 import Once.LinCore.VCode.Lowering.FindFunction
+import Once.CCC.Machine.FlatLog
 
 ------------------------------------------------------------------------
 -- ★ `lc`: the core's literal load is the machine's: `VCode.Emit.Assemble.Assemble.LitC` (which reads `ldConst`
@@ -67,6 +68,11 @@ import Once.LinCore.VCode.Lowering.FindFunction
 lc : ∀ {b} (v : Lit b) → ldConst v ≡ Once.LinCore.VCode.Emit.Assemble.litLd (fs-numerics Mach) {Mach} v
 lc {int}   z = refl
 lc {float} d = refl
+
+-- … no SigOp: a literal's step keeps the log (`VCode.Emit.StepSimulationWindowed.LitLog`)
+lit-log : ∀ {b} (v : Lit b) → Once.CCC.Machine.FlatLog.LogFree (ldConst v)
+lit-log {int}   z = _
+lit-log {float} d = _
 
 ------------------------------------------------------------------------
 -- ★ names: an entry's index (a block's function or its trampoline)

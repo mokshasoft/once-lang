@@ -44,7 +44,8 @@ module LitSegJ (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ �
   open Assemble ldConst fr VP k ro image using (module CE; module CFu)
   open Calls ldConst fr VP k ro image using (FunP; module FunP)
   open Once.LinCore.VCode.Compile.Emit.Emit fmt ldConst k ro using (sizeC; bufI; countN; usesF)
-  module UO = Once.LinCore.VCode.Check.UsedOnce.Gen fmt {FS} ldConst k ro
+  private
+    module UO = Once.LinCore.VCode.Check.UsedOnce.Gen fmt {FS} ldConst k ro
 
   -- the register SigOp's decision: one answer, the body inline at the literals seen, the operands placed
   RegK : FunP → List ℕ → Bool → Maybe (AbstractTrace × List ROpnd) → Set

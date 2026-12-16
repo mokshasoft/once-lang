@@ -32,7 +32,8 @@ open import Data.List.Relation.Unary.All using (All; []; _∷_)
 open import Data.List.Relation.Unary.All.Properties using (++⁺)
 open import Data.Maybe.Base using (just; nothing)
 open import Data.Product.Base using (_×_; _,_; proj₁; proj₂)
-open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; subst)
+open import Data.Empty using (⊥; ⊥-elim)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; trans; subst)
 open import Once.CCC.Label using (EntryId)
 open import Once.CCC.Machine.SMCore
 open import Once.Type using (fits-int)
@@ -74,11 +75,17 @@ allF-any p f = allC-any p (VFun.entry f) , Data.List.Relation.Unary.All.tabulate
 -- ★ the forms the emission writes
 ------------------------------------------------------------------------
 
--- the conditions the emission writes: a tag's or a compare's (decision B: never the compare with 0, which
--- `VCode.Compile.ZfJoin` writes in the file's image)
-data EmitCond : Cond → Set where
-  ec-tag : ∀ r → EmitCond (cd-tag r)
-  ec-cmp : ∀ o r x → EmitCond (cd-cmp o r x)
+-- an operand the target takes as it stands (the emission's `okO`)
+OpndOk : RegOps → ROpnd → Set
+OpndOk ro (ro-reg _)  = ⊤
+OpndOk ro (ro-at _ _) = RegOps.mem-opnd ro ≡ true
+OpndOk ro (ro-lit _)  = RegOps.imm-opnd ro ≡ true
+
+-- the conditions the emission writes: a tag's or a compare's, of an operand the target takes (decision B:
+-- never the compare with 0, which `VCode.Compile.ZfJoin` writes in the file's image)
+data EmitCond (ro : RegOps) : Cond → Set where
+  ec-tag : ∀ r → EmitCond ro (cd-tag r)
+  ec-cmp : ∀ o r x → OpndOk ro x → EmitCond ro (cd-cmp o r x)
 
 module Forms (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : RegOps) (free : EntryId → Bool) where
   open Once.LinCore.VCode.Compile.Emit.Emit fmt ldConst k ro
@@ -104,7 +111,8 @@ module Forms (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : Reg
       q-lcode : ∀ d ℓ → P (vcode d ℓ) → ∀ r → Q (instr-load (s-code ℓ) r)
       q-sslot : ∀ r j → Q (instr-store r (p-slot j))
       q-sat   : ∀ r a j → Q (instr-store r (p-at a j))
-      q-alloc : ∀ d j → P (valloc d j) → ∀ r → Q (instr-alloc-heap r j)
+      -- (its register: any where the target's allocator writes any, else Output)
+      q-alloc : ∀ d j → P (valloc d j) → ∀ r {a : RegOps.alloc-any ro ≡ false → r ≡ Output} → Q (instr-alloc-heap r j)
       q-free  : ∀ p j → P (vfree p j) → Q (instr-free-heap j)
       q-chain : ∀ f l j → P (vfreec f l j) → Q (instr-free-chain j)
       q-op    : ∀ op → Q (instr-reg-op op)
@@ -114,11 +122,15 @@ module Forms (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : Reg
       q-cc    : ∀ c w as rs → P (vcallc c w as rs) → Q instr-call-closure
       q-sv    : Q instr-save-closure-reg
       q-jmp   : ∀ ℓ → Q (instr-ctrl (c-jmp ℓ))
-      q-br    : ∀ r z ℓ {c : EmitCond r} → Q (instr-ctrl (c-branch-reg r z ℓ))
+      q-br    : ∀ r z ℓ {c : EmitCond ro r} → Q (instr-ctrl (c-branch-reg r z ℓ))
       q-lab   : ∀ ℓ → Q (instr-ctrl (c-label ℓ))
       q-ret   : ∀ n → Q (instr-ctrl (c-ret n))
       q-lv    : Q (instr-ctrl c-leave)
       q-ent   : ∀ e n → Q (instr-ctrl (c-entry e n))
+
+  private
+    true≢false : true ≡ false → ⊥
+    true≢false ()
 
   module _ {Q : AbstractInstr → Set} {P : VIns ℕ → Set} (R : QR Q P) where
     open QR R
@@ -144,7 +156,8 @@ module Forms (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : Reg
 
     module In (owner : EntryId) (B fb : ℕ) (col : ℕ → ℕ) (us : List ℕ) where
       open InFun owner B fb col us
-      module CQ = Once.LinCore.VCode.Emit.ImageFacts.CodeQ fmt {FS} ldConst k ro owner B fb col us
+      private
+        module CQ = Once.LinCore.VCode.Emit.ImageFacts.CodeQ fmt {FS} ldConst k ro owner B fb col us
 
       getQ : ∀ r n → Q (get r n)
       getQ r n = ite1 (inReg n) (q-lreg _ _) (q-lslot _ _)
@@ -268,6 +281,37 @@ module Forms (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : Reg
       opLdQ mf src qs []       as ()
       opLdQ mf src qs (f ∷ fs) as e = consRQ (ro-reg f) (instr-load src f ∷ []) (opRegs mf fs as) (qs f ∷ []) (opRegsQ mf fs as) e
 
+      -- …and the operands they leave: each one the target takes
+      consRK : ∀ r t mx {c ars} → OpndOk ro r → (∀ {c′ ars′} → mx ≡ just (c′ , ars′) → All (OpndOk ro) ars′)
+             → consR r t mx ≡ just (c , ars) → All (OpndOk ro) ars
+      consRK r t (just (c′ , rs′)) ok kq refl = ok ∷ kq refl
+      consRK r t nothing           ok kq ()
+
+      okK : ∀ o → okO o ≡ true → OpndOk ro o
+      okK (ro-reg _)  e = tt
+      okK (ro-at _ _) e = e
+      okK (ro-lit _)  e = e
+
+      opRegsK : ∀ mf free as {c ars} → opRegs mf free as ≡ just (c , ars) → All (OpndOk ro) ars
+      opAtK   : ∀ mf mo a free as {c ars} → opAt mf mo a free as ≡ just (c , ars) → All (OpndOk ro) ars
+      opRgK   : ∀ mf b a free as {c ars} → (if b then consR (ro-reg (gp a)) [] (opRegs mf free as) else opLd mf (s-word (p-slot (sl a))) free as) ≡ just (c , ars)
+              → All (OpndOk ro) ars
+      opKnK   : ∀ mf b o free as {c ars} → okO o ≡ b → opKn mf b o free as ≡ just (c , ars) → All (OpndOk ro) ars
+      opLdK   : ∀ mf src free as {c ars} → opLd mf src free as ≡ just (c , ars) → All (OpndOk ro) ars
+      opRegsK mf free []       refl = []
+      opRegsK mf free (a ∷ as) e    = opAtK mf (mf a) a free as e
+      opAtK mf (just o)        a free as e = opKnK mf (okO o) o free as refl e
+      opAtK mf nothing         a free as e = opRgK mf (inReg a) a free as e
+      opRgK mf true  a free as e = consRK (ro-reg (gp a)) [] (opRegs mf free as) tt (opRegsK mf free as) e
+      opRgK mf false a free as e = opLdK mf (s-word (p-slot (sl a))) free as e
+      opKnK mf true  o free as ob e = consRK o [] (opRegs mf free as) (okK o ob) (opRegsK mf free as) e
+      opKnK mf false o free as ob e = opLdK mf (srcO o) free as e
+      opLdK mf src []       as ()
+      opLdK mf src (f ∷ fs) as e = consRK (ro-reg f) (instr-load src f ∷ []) (opRegs mf fs as) tt (opRegsK mf fs as) e
+
+      second : ∀ {x y xs} → All (OpndOk ro) (x ∷ y ∷ xs) → OpndOk ro y
+      second (_ ∷ k ∷ _) = k
+
       vopRegQ : ∀ s as rs mx → P (vop s as rs) → (∀ {c ars} → mx ≡ just (c , ars) → All Q c) → All Q (vopReg s as rs mx)
       vopRegQ s as []            mx                ps kq = vopBufQ s as [] ps
       vopRegQ s as (r ∷ [])      nothing           ps kq = vopBufQ s as (r ∷ []) ps
@@ -277,6 +321,13 @@ module Forms (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : Reg
       -- (the fused one: its sigop on registers, no buffer)
       vopRegJ : ∀ s as r c ars → All Q c → All Q (vopReg s as (r ∷ []) (just (c , ars)))
       vopRegJ s as r c ars qc = ++⁺ qc (iteQ (inReg r) (q-op _ ∷ []) (q-op _ ∷ q-sslot _ _ ∷ []))
+
+      -- an allocation: into its name's register only where the target's allocator writes any
+      allocQ : ∀ d j → P (valloc d j) → ∀ any b → RegOps.alloc-any ro ≡ any
+             → All Q (if any Data.Bool.∧ b then instr-alloc-heap (gp d) j ∷ [] else instr-alloc-heap Output j ∷ put d)
+      allocQ d j pi true  true  e = q-alloc d j pi (gp d) {λ n → ⊥-elim (true≢false (trans (sym e) n))} ∷ []
+      allocQ d j pi true  false e = q-alloc d j pi Output {λ _ → refl} ∷ putQ d
+      allocQ d j pi false b     e = q-alloc d j pi Output {λ _ → refl} ∷ putQ d
 
       -- ★ an instruction's code
       movQ : ∀ d s → All Q (insC (vmov d s))
@@ -289,7 +340,7 @@ module Forms (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : Reg
       insQ (vst p j s)        pi = baseR p (λ r → if inReg s then instr-store (gp s) (p-at r j) ∷ [] else load-from-slot (sl s) ∷ instr-store Output (p-at r j) ∷ [])
                                      (λ r → iteQ (inReg s) (q-sat _ _ _ ∷ []) (q-lslot _ _ ∷ q-sat _ _ _ ∷ []))
       insQ (vaddr d p j)      pi = baseR p (λ r → into d (s-addr-at r j)) (λ r → intoQ d _ (λ _ → q-lada _ _ _))
-      insQ (valloc d j)       pi = iteQ (RegOps.alloc-any ro Data.Bool.∧ inReg d) (q-alloc d j pi _ ∷ []) (q-alloc d j pi _ ∷ putQ d)
+      insQ (valloc d j)       pi = allocQ d j pi (RegOps.alloc-any ro) (inReg d) refl
       insQ (vfree p j)        pi = getQ Input1 p ∷ q-free p j pi ∷ []
       insQ (vfreec f l j)     pi = getQ Output f ∷ getQ Input1 l ∷ q-chain f l j pi ∷ []
       insQ (vlit d v)         pi = q-lit d v pi ∷ putQ d
@@ -335,7 +386,7 @@ module Forms (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : Reg
         subst (λ r′ → All Q (proj₁ r′)) (sym e) (++⁺ (iteQ b [] (insQ i pi)) (jumpQ ps nx l as))
       viewQ ps nx m .(i ⨾ c) (pi , a) (CQ.v-brk i c mf as pre o r x l₀ a₀ l₁ a₁ eo eb e) =
         subst (λ r′ → All Q (proj₁ r′)) (sym e)
-              (brtKQ nx m pre (brc o r x) l₀ l₁ (movesTo ps l₀ a₀) (movesTo ps l₁ a₁) (opRegsQ mf spillRegs as eo) (λ z ℓ → q-br _ z ℓ {ec-cmp _ _ _})
+              (brtKQ nx m pre (brc o r x) l₀ l₁ (movesTo ps l₀ a₀) (movesTo ps l₁ a₁) (opRegsQ mf spillRegs as eo) (λ z ℓ → q-br _ z ℓ {ec-cmp _ _ _ (second (opRegsK mf spillRegs as eo))})
                      (movesQ ps l₀ a₀) (movesQ ps l₁ a₁))
 
       -- ★ the blocks, the parameters' copy-in, a body

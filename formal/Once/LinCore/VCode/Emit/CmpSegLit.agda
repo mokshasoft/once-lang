@@ -74,7 +74,8 @@ module CmpSegLitJ (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ
     pos₁ = Once.LinCore.VCode.Emit.Placed.pos-tail fmt {ℕ} {FunP.fn P} {vlit {b = int} d (+ n)} {vop s as (a ∷ []) ⨾ vnz t a′ ⨾ brt t′ l₀ a₀ l₁ a₁} pos
     open CmpFacts P {s} {as} {a} {t} {a′} {t′} {l₀} {a₀} {l₁} {a₁} mf cq pos₁
     -- the operands' words at the literal's state
-    module LS = LitStep I lc L
+    private
+      module LS = LitStep I lc L
     X : RegAns.RegEx ldConst s LS.ws LS.m₁
     X = regXby L s as LS.ws LS.e₁ LS.m₁ shp (proj₂ LS.G) (Z (proj₂ LS.G)) (CFz.Known.k-runs {P} LS.K)
           (cong Mem.alloc (CFz.LitAt.mq P d n _ frm bl e m st fs Rn (lc (+ n)) (Inst.immop I))) la

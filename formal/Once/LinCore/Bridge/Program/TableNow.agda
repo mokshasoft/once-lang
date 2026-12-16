@@ -56,8 +56,9 @@ import Once.LinCore.Bridge.Expr.Now.Expr
 open import Once.LinCore.Bridge.Expr.Now.SigOp fmt ans using (SigNow; now-sigOp)
 open import Once.LinCore.Bridge.Program.Build fmt using (TypeIn; NamesOK; TypedBodies; apart-ref; dcDom; dcCod; dcIR; irE; tblOf)
 
-module TC = Once.Adequacy.TableCall fmt ans
-module NE = Once.LinCore.Bridge.Expr.Now.Expr fmt ans
+private
+  module TC = Once.Adequacy.TableCall fmt ans
+  module NE = Once.LinCore.Bridge.Expr.Now.Expr fmt ans
 
 ------------------------------------------------------------------------
 -- 1. What a reference needs of its call.

@@ -218,14 +218,17 @@ module F (ldConst : ∀ {b} → Lit b → AbstractInstr) (ld : LdC ldConst) (k :
 
   module C (owner : EntryId) (B fb : ℕ) (col : ℕ → ℕ) (us : List ℕ) where
     open InFun owner B fb col us
-    module CQ = Once.LinCore.VCode.Emit.ImageFacts.CodeQ fmt {FS} ldConst k ro owner B fb col us
-                  using (codeQ; codeV; CodeV; insQ; iteQ; jumpQ; LQ; opRegsQ; QI; retOutQ; module RS; v-reg; v-jmp; v-brk; EndsBr; eb-brt; eb-seq; ArmOf; arm; ends-T; arm-T; brI; vopRegQ; v-seq)
-    module FF = Once.LinCore.VCode.Emit.Assemble.Forms fmt {FS} ldConst k ro B owner fb col us
-                  using (base-Q; get-Q; into-Q; s-addr; s-alloc; s-code; s-free; s-ld; s-lit; s-mov; s-nz; s-z; s-tag; SynI; synQ)
+    private
+      module CQ = Once.LinCore.VCode.Emit.ImageFacts.CodeQ fmt {FS} ldConst k ro owner B fb col us
+                    using (codeQ; codeV; CodeV; insQ; iteQ; jumpQ; LQ; opRegsQ; QI; retOutQ; module RS; v-reg; v-jmp; v-brk; EndsBr; eb-brt; eb-seq; ArmOf; arm; ends-T; arm-T; brI; vopRegQ; v-seq)
+      module FF = Once.LinCore.VCode.Emit.Assemble.Forms fmt {FS} ldConst k ro B owner fb col us
+                    using (base-Q; get-Q; into-Q; s-addr; s-alloc; s-code; s-free; s-ld; s-lit; s-mov; s-nz; s-z; s-tag; SynI; synQ)
     -- (D788) only the names used: a module application copies what it names, at every `IF f`/`PF f`
-    module O  = Once.LinCore.VCode.Emit.Op.OpStep fmt {FS} ldConst k ro B owner fb col us
-                  using (LSQ; toBuf-all; fromBuf-all; argC-all; ansC-all; outC-all)
-    module PM = Once.LinCore.VCode.Emit.ParallelMove.PMove fmt {FS} ldConst k ro B using (movesL-all)
+    private
+      module O  = Once.LinCore.VCode.Emit.Op.OpStep fmt {FS} ldConst k ro B owner fb col us
+                    using (LSQ; toBuf-all; fromBuf-all; argC-all; ansC-all; outC-all)
+    private
+      module PM = Once.LinCore.VCode.Emit.ParallelMove.PMove fmt {FS} ldConst k ro B using (movesL-all)
 
     -- (labels) the owner's own
     own-lab : ∀ t → OwnL owner (instr-ctrl (c-label (lab t)))
@@ -481,7 +484,8 @@ module F (ldConst : ∀ {b} → Lit b → AbstractInstr) (ld : LdC ldConst) (k :
   ----------------------------------------------------------------------
 
   module IF (f : VFun ℕ) = C (VFun.name f) (bufOf f) (frOf f) (colOf f) (usesF f)
-  module PF (f : VFun ℕ) = C (VFun.name f) (bufOf f) (frOf f) (colOf f) []
+  private
+    module PF (f : VFun ℕ) = C (VFun.name f) (bufOf f) (frOf f) (colOf f) []
   module EN = Once.LinCore.VCode.Emit.ImageFacts.Entries fmt {FS} ldConst k ro free ldNE VFun.frame
 
   -- a function's parameters' copy-in, its body
@@ -538,7 +542,8 @@ module F (ldConst : ∀ {b} → Lit b → AbstractInstr) (ld : LdC ldConst) (k :
   labsShape mainF VP n e oks =
     labs-of (img mainF VP) ((λ l ()) ∷ ++⁺ (Data.List.Relation.Unary.All.map (ownJL (n , inj₁ e)) (IF.bodyOwn mainF mainF)) (funsJL VP oks))
 
-  module IC = Once.LinCore.VCode.Emit.ImageFacts.ImageCnt fmt {FS} ldConst k ro free ldNL VFun.frame
+  private
+    module IC = Once.LinCore.VCode.Emit.ImageFacts.ImageCnt fmt {FS} ldConst k ro free ldNL VFun.frame
 
   -- ★ apart (names unique)
   labsDst : ∀ mainF VP → Once.LinCore.VCode.Emit.ImageFacts.NamesU fmt {FS} (mainF ∷ VP) → All ImgLab (Labs (img mainF VP))

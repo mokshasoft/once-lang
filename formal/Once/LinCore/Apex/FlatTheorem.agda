@@ -83,7 +83,8 @@ open import Once.Denotation.Program using (Declared-at)
 open import Once.SigOp.Info using (module SigOpInfo)
 open import Once.LinCore.Events.Spends fmt ans bw using (module Budget; UnCut; CutsIn; rounds)
 open import Once.LinCore.Events.Total fmt ans bw using (CutOp)
-module BudgetSound = Once.LinCore.Events.BudgetSound fmt ans bw
+private
+  module BudgetSound = Once.LinCore.Events.BudgetSound fmt ans bw
 open import Once.LinCore.Image.Machine fmt bw using (Codeᴵ; halted)
 open import Once.LinCore.Image.Run fmt ans bw using (Ret; []ʳ)
 open import Once.LinCore.Image.Simulation fmt ans bw using (StepsI)
@@ -94,7 +95,8 @@ open import Once.LinCore.Events.RunBisimilar fmt ans using (run-≈)
 import Once.Adequacy.ElaborateLinked
 import Once.LinCore.Bridge.Expr.Now.SigOp
 import Once.Metatheory.EffectSoundness.World
-module RunOps = Once.LinCore.Events.RunOps fmt ans bw
+private
+  module RunOps = Once.LinCore.Events.RunOps fmt ans bw
 
 
 -- ★ the world the machine's interpretation is: its state the log so far, its answer the
@@ -326,7 +328,8 @@ module Linked {Γ} (ds : Defs Γ) (f₀ : LTm Γ One One)
               (w-int   : ∀ (n : ⟦ int ⟧b)   → wordOf {int} n ≡ SV-Lit fits-int n)
               (w-float : ∀ (n : ⟦ float ⟧b) → wordOf {float} n ≡ SV-Lit fits-float n)
               (decl : ∀ {s} → s ∈ ops (Program.U ds f₀) → Declared-at (TM.Interp.sig ι) (info s) (SigOpInfo.sem (info s))) where
-  module OM = Once.LinCore.Machine.Op.OM Mach bw (Program.U ds f₀) wordOf w-int w-float using (module Linked)
+  private
+    module OM = Once.LinCore.Machine.Op.OM Mach bw (Program.U ds f₀) wordOf w-int w-float using (module Linked)
 
   -- the world's run cuts only at the program's ops: it stays inside the universe (`Events.RunOps.run-ok`)
   o-cutsin : ∀ k → CutsIn (λ s → s ∈ ops (Program.U ds f₀)) (Ran.run (RP ds f₀ k))
@@ -351,9 +354,10 @@ module ExprApexL (tbl : List IRFun) (ir : Once.IR.IR Once.IRTy.Unit Once.IRTy.Un
                  (wordOf : ∀ {b} → ⟦ b ⟧b → StoredValue Mach)
                  (w-int   : ∀ (n : ⟦ int ⟧b)   → wordOf {int} n ≡ SV-Lit fits-int n)
                  (w-float : ∀ (n : ⟦ float ⟧b) → wordOf {float} n ≡ SV-Lit fits-float n) where
-  module BF = Once.LinCore.Bridge.Program.Build.Bridged bf
-  module EB = Once.LinCore.Bridge.Program.Build fmt
-  module ET = Once.LinCore.Bridge.Program.Table fmt ans
+  private
+    module BF = Once.LinCore.Bridge.Program.Build.Bridged bf
+    module EB = Once.LinCore.Bridge.Program.Build fmt
+    module ET = Once.LinCore.Bridge.Program.Table fmt ans
   ds = EB.ETProg.defs (EB.exprTable BF.tl)
   f₀ = EB.mainCore (EB.ETProg.rs (EB.exprTable BF.tl)) BF.mpm
 
@@ -378,7 +382,8 @@ module ExprApexL (tbl : List IRFun) (ir : Once.IR.IR Once.IRTy.Unit Once.IRTy.Un
 
   module _ (Lw : Lowered {Mach} ds f₀ Wι []) where
     open FlatEventTrace {Mach} using (flat-events; flat-ctrls)
-    module G = Gen ds f₀ Lw (Linked.o-uncut ds f₀ wordOf w-int w-float decl)
+    private
+      module G = Gen ds f₀ Lw (Linked.o-uncut ds f₀ wordOf w-int w-float decl)
 
     -- ★★ THE FLAT THEOREM AT MASTER'S MEANING, of the lowering's image from its start
     flat-ir : ∀ k → Σ ℕ λ N → (flat-events (suc N) (Lowered.image Lw) (Lowered.start-fs Lw) ≡ (proj₁ (obsᴹ k) , endAp (proj₂ (obsᴹ k))))

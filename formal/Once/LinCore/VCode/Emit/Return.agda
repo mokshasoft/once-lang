@@ -376,12 +376,14 @@ module JointRet (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ �
 
   -- the caller's side, under its own parameters
   module CJ (P : FunP) = Joint ldConst fr VP k ro (FunP.B P) (FunP.owner P) (FunP.fb P) (FunP.col P) (FunP.us P) (FunP.LI P) (FunP.Pm P) (FunP.ps P) (FunP.nb P) image (FunP.FR P) (FunP.gpfit P) (FunP.slfit P)
-  module CO (P : FunP) = OpStep ldConst k ro (FunP.B P) (FunP.owner P) (FunP.fb P) (FunP.col P) (FunP.us P)
-  module CN (P : FunP) = Names k (FunP.B P)
-  module CF (P : FunP) = FromBufFrames ldConst k ro (FunP.B P) (FunP.owner P) (FunP.fb P) (FunP.col P) (FunP.us P)
-  module CS (P : FunP) = Sets {FlatState} {StoredValue FS} (CN.rdC P) (FunP.col P)
+  private
+    module CO (P : FunP) = OpStep ldConst k ro (FunP.B P) (FunP.owner P) (FunP.fb P) (FunP.col P) (FunP.us P)
+    module CN (P : FunP) = Names k (FunP.B P)
+    module CF (P : FunP) = FromBufFrames ldConst k ro (FunP.B P) (FunP.owner P) (FunP.fb P) (FunP.col P) (FunP.us P)
+    module CS (P : FunP) = Sets {FlatState} {StoredValue FS} (CN.rdC P) (FunP.col P)
   module CE (P : FunP) = InFun (FunP.owner P) (FunP.B P) (FunP.fb P) (FunP.col P) (FunP.us P)
-  module CW (P : FunP) = Walk (FunP.LI P) (FunP.Pm P)
+  private
+    module CW (P : FunP) = Walk (FunP.LI P) (FunP.Pm P)
 
   private
     tb′ : ∀ b → Data.Bool.T b → b ≡ true
@@ -399,7 +401,8 @@ module JointRet (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ �
   -- ★ (D778) the results in registers: the callee's `namesToRegs`, `c-ret`, the caller's `regsToNames`
   ----------------------------------------------------------------------
 
-  module TB = ToBufFrames ldConst k ro B owner fb col us
+  private
+    module TB = ToBufFrames ldConst k ro B owner fb col us
 
   -- ★ the VCode step of a return
   ret-veq : ∀ xs frm bl e m sp st fs {ws} (Rn : Run (vstate frm bl (ret xs) e m (sp ∷ st)) fs) → gets e xs ≡ just ws → frm ≡ FR

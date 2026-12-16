@@ -137,13 +137,15 @@ module JointCall (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ 
 
   -- the callee's side, under its own parameters
   module CJ (P : FunP) = Joint ldConst fr VP k ro (FunP.B P) (FunP.owner P) (FunP.fb P) (FunP.col P) (FunP.us P) (FunP.LI P) (FunP.Pm P) (FunP.ps P) (FunP.nb P) image (FunP.FR P) (FunP.gpfit P) (FunP.slfit P)
-  module CO (P : FunP) = OpStep ldConst k ro (FunP.B P) (FunP.owner P) (FunP.fb P) (FunP.col P) (FunP.us P)
-  module CN (P : FunP) = Names k (FunP.B P)
-  module CS (P : FunP) = Sets {FlatState} {StoredValue FS} (CN.rdC P) (FunP.col P)
+  private
+    module CO (P : FunP) = OpStep ldConst k ro (FunP.B P) (FunP.owner P) (FunP.fb P) (FunP.col P) (FunP.us P)
+    module CN (P : FunP) = Names k (FunP.B P)
+    module CS (P : FunP) = Sets {FlatState} {StoredValue FS} (CN.rdC P) (FunP.col P)
   module CE (P : FunP) = InFun (FunP.owner P) (FunP.B P) (FunP.fb P) (FunP.col P) (FunP.us P)
-  module CW (P : FunP) = Walk (FunP.LI P) (FunP.Pm P)
-  module CD (P : FunP) = Defd (FunP.LI P) (FunP.Pm P)
-  module EP (P : FunP) = EnterStep ldConst k ro (FunP.B P) (FunP.owner P) (FunP.fb P) (FunP.col P) (FunP.us P)
+  private
+    module CW (P : FunP) = Walk (FunP.LI P) (FunP.Pm P)
+    module CD (P : FunP) = Defd (FunP.LI P) (FunP.Pm P)
+    module EP (P : FunP) = EnterStep ldConst k ro (FunP.B P) (FunP.owner P) (FunP.fb P) (FunP.col P) (FunP.us P)
 
   -- (D587) a call's place: the caller's blocks its function's, its continuation in it, its results within its buffer
   CallPl : List (VBlock ℕ) → VCode ℕ → List ℕ → Set
@@ -153,7 +155,8 @@ module JointCall (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ 
   entryIn : FunP → List ℕ → AbstractTrace
   entryIn P prs = if inRegsN (length prs) then CE.regsToNames P prs else CE.paramsIn P 0 prs
 
-  module FBF (P : FunP) = FromBufFrames ldConst k ro (FunP.B P) (FunP.owner P) (FunP.fb P) (FunP.col P) (FunP.us P)
+  private
+    module FBF (P : FunP) = FromBufFrames ldConst k ro (FunP.B P) (FunP.owner P) (FunP.fb P) (FunP.col P) (FunP.us P)
 
   LSP : (P : FunP) → CO.LSQ P Straight
   LSP P = record { q-ld = st-load ; q-st = st-store ; q-sig = st-sigop }

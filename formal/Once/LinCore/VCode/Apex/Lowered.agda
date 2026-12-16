@@ -16,7 +16,7 @@
 --   * `VCode.LayersWindowed.lowered-ofG`.
 --
 -- Open, as module parameters: `decl` (this program's ops declared by the
--- machine's world), the arch's `rsig`, `I`, `kg`, and the checker's results
+-- machine's world), the arch's `I`, `kg`, and the checker's results
 -- over the instance's program — `pv` (`VCode.Check.FromShape.P.Pv` of every function of
 -- `Pv`, as `VCode.Check.FromShape.P.pv-of` gives it) and main's (`MainAt`: `VShMain`'s
 -- `MainFacts` at `Pv`, its no-parameters conjunct `refl`).
@@ -47,7 +47,6 @@ import Once.IR.Semantics.Trace
 module Once.LinCore.VCode.Apex.Lowered (Mach : FrameSemantics) (bw : Base → ℕ) where
 
 open import Once.LinCore.Core.Syntax (fs-numerics Mach) using (One; Defs; LTm; Sig)
-open import Once.LinCore.CoreOpt.Recognise.Table (fs-numerics Mach) using (isOp)
 open import Once.LinCore.Image.Universe (fs-numerics Mach) bw using (univ; module Univ; module Program)
 open import Once.LinCore.VCode.Compile.Lower (fs-numerics Mach) bw using (module ProgramV)
 open import Once.LinCore.VCode.Syntax (fs-numerics Mach) using (VFun; module VFun; module Machine)
@@ -81,8 +80,7 @@ module L {Γ} (ds : Defs Γ) (f : LTm Γ One One)
          -- ★ LINKED (D450): this program's ops are declared by the world the machine runs against
          (decl : ∀ {s} → s ∈ Univ.ops (Program.U ds f)
                → Declared-at (Once.IR.Semantics.Trace.Interp.sig (FrameSemantics.fs-interp Mach)) (Sig.info s) (SigOpInfo.sem (Sig.info s)))
-         -- the arch's (`Target.<arch>.VRSig`, `Target.<arch>.VInst`)
-         (rsig : ∀ e (s : Sig) → isOp e s ≡ true → ∀ ls → FrameSemantics.fs-rsig Mach (Sig.info s) ls ≡ true)
+         -- the arch's (`Target.<arch>.VCode.Instantiation`)
          (I : Once.LinCore.VCode.Emit.RegisterResidue.Inst (fs-numerics Mach) {Mach} ro)
          (kg : k ≤ FrameSemantics.fs-gp Mach) where
 
@@ -131,7 +129,6 @@ module L {Γ} (ds : Defs Γ) (f : LTm Γ One One)
     VT : Once.LinCore.VCode.Trace.LoweredWithTrace.T.VLoweredT (fs-numerics Mach) (fs-ffi Mach) bw {Mach} ldConst fr ds f
            (Once.LinCore.Events.BudgetSound.W.Wι (fs-numerics Mach) (fs-ffi Mach) bw (FrameSemantics.fs-interp Mach)) []
     VT = Once.LinCore.VCode.Apex.MachineWorld.W.vloweredT Mach bw ds f k ro entry-frame entry-regs decl
-           (Once.LinCore.VCode.Apex.MachineWorld.W.rest Mach bw ds f k ro entry-frame entry-regs decl rsig)
 
     -- main's parameters, every field its own
     PM : Once.LinCore.VCode.Emit.SuspendedCallers.Calls.FunP (fs-numerics Mach) {Mach} ldConst fr Pv k ro image
@@ -173,7 +170,7 @@ module L {Γ} (ds : Defs Γ) (f : LTm Γ One One)
 
     -- ★★ THE REGISTER PATH'S `Lowered`, at the instance
     lowered : Lowered {Mach} ds f (Once.LinCore.Events.BudgetSound.W.Wι (fs-numerics Mach) (fs-ffi Mach) bw (FrameSemantics.fs-interp Mach)) []
-    lowered = Once.LinCore.VCode.LayersWindowed.lowered-ofG (fs-numerics Mach) (fs-ffi Mach) bw {Mach} ldConst fr VT E
+    lowered = Once.LinCore.VCode.LayersWindowed.lowered-ofG (fs-numerics Mach) (fs-ffi Mach) bw {Mach} ldConst fr (Once.LinCore.VCode.Apex.EmissionFacts.lit-log Mach bw) VT E
 
     -- its image and start, by definition
     lowered-image : Lowered.image lowered ≡ image

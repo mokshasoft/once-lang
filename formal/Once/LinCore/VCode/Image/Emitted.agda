@@ -42,8 +42,10 @@ import Once.Adequacy.ArchCorrectness.FlatCore.RunContext
 
 module Em (ldConst : ∀ {b} → Lit b → AbstractInstr) (ld : LdC ldConst) (k : ℕ) (ro : RegOps) (free : EntryId → Bool) where
   open Once.LinCore.VCode.Compile.Emit.Emit.Prog (fs-numerics FS) ldConst k ro free using (progC; frOf)
-  module EE = E ldConst ld k ro free
-  module GG = G ldConst ld k ro free
+  private
+    module EE = E ldConst ld k ro free
+  private
+    module GG = G ldConst ld k ro free
 
   -- ★ the VCode's facts `Emitted` reads, per function
   record VFacts (VP : List (VFun ℕ)) (f : VFun ℕ) : Set where

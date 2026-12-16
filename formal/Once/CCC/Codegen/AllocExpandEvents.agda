@@ -94,8 +94,9 @@ module _ (C : Classes) (P : AbstractTrace) (Sz : ℕ → Set)
          (brr-lbl  : ∀ n r z m → fetch P n ≡ just (instr-ctrl (c-branch-reg r z m)) → ImgL m)
          where
   open Rel
-  module D = Once.CCC.Codegen.AllocExpandDispatch {FS}
-  module WF = Once.CCC.Machine.FlatStoreWF FS
+  private
+    module D = Once.CCC.Codegen.AllocExpandDispatch {FS}
+    module WF = Once.CCC.Machine.FlatStoreWF FS
   E = expand C P
 
   -- what the primitive run keeps

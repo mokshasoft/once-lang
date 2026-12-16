@@ -279,8 +279,10 @@ module F (ldConst : ∀ {b} → Lit b → AbstractInstr) (ld : LdC ldConst) (k :
   open Once.LinCore.VCode.Compile.Emit.Emit.Prog fmt ldConst k ro free using (funC; funsC; progC; frOf; alignOf)
   open Once.LinCore.VCode.Image.SymbolsAny.F fmt ans bw {FS} ldConst ld k ro free using (module IF; funOwn; funCl)
   open Forms ldConst k ro free using (QR; funQ; module In)
-  module EE = E ldConst ld k ro free
-  module GD = Once.LinCore.VCode.Image.Guarded.G fmt {FS} ldConst ld k ro free
+  private
+    module EE = E ldConst ld k ro free
+  private
+    module GD = Once.LinCore.VCode.Image.Guarded.G fmt {FS} ldConst ld k ro free
 
   A : ℕ
   A = RegOps.align-1 ro

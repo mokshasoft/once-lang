@@ -87,7 +87,8 @@ module Fused {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInst
   open Assemble {FS} ldConst fr VP k ro image
   open AssembleOp {FS} ldConst fr VP k ro image using (step-vop; step-vopR; step-fused; regX; module CVS; module CRS; module CFz; module CL; module CRX)
   open AssembleLitJ {FS} ldConst fr VP k ro image using (module LitStep)
-  module LG = LitSegJ {FS} ldConst fr VP k ro image
+  private
+    module LG = LitSegJ {FS} ldConst fr VP k ro image
 
   open Once.LinCore.VCode.Emit.Segment.Segments fmt ans bw {FS} ldConst fr VP k ro image I
   open Once.LinCore.VCode.Emit.Placed.Sizes fmt ldConst k ro using (code-buf)

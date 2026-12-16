@@ -397,7 +397,8 @@ module OpStep (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : Re
     s₁ = Mem.loc m
     s₂ = floc fs
     al = falloc fs
-    module SS = SigStep si s₁ s₂ al i1 o1 (MemRel.log-eq R) (MemRel.flt-eq R) wn rk
+    private
+      module SS = SigStep si s₁ s₂ al i1 o1 (MemRel.log-eq R) (MemRel.flt-eq R) wn rk
     T₁ = proj₁ (exec-abstract (instr-sigop si) s₁ al)
     T₂ = proj₁ (exec-abstract (instr-sigop si) s₂ al)
     mT : Mem

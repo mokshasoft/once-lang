@@ -102,7 +102,8 @@ module AssembleCmpJ (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun �
                  (deadA : ∀ b → memN a (CW.jlive (Live.P L) (if b then l₀ else l₁) (if b then a₀ else a₁)) ≡ false)
                  (deadT : ∀ b → memN t (CW.jlive (Live.P L) (if b then l₀ else l₁) (if b then a₀ else a₁)) ≡ false) where
     P  = Live.P L
-    module C = CC.CmpAt P s as a t a′ t′ l₀ a₀ l₁ a₁ frm bl e m st fs mf o pre r x Rn oq co oe g X deadA deadT
+    private
+      module C = CC.CmpAt P s as a t a′ t′ l₀ a₀ l₁ a₁ frm bl e m st fs mf o pre r x Rn oq co oe g X deadA deadT
     σ = vstate frm bl (vop s as (a ∷ []) ⨾ vnz t a′ ⨾ brt t′ l₀ a₀ l₁ a₁) e m st
 
     fn = FunP.fn P

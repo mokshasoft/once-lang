@@ -287,7 +287,7 @@ module _ (tbl : List IRFun) (ir : Once.IR.IR Once.IRTy.Unit Once.IRTy.Unit)
         (sig-back pw si (Once.CCC.Codegen.AllocExpandEmitted.room-sig {FS} (FrameSemantics.fs-rooms FS) (shaped b t′) si m)) (λ _ _ ())
 
   -- ★★ the record at the rewrite
-  joinCore : ImageCore A tbl ir bf → ImageCore A tbl ir bf
+  joinCore : ∀ {inl} → ImageCore A tbl ir bf inl → ImageCore A tbl ir bf inl
   joinCore C = record
     { budget     = ImageCore.budget C
     ; tail       = joinTail (ImageCore.budget C) (ImageCore.tail C)
@@ -302,8 +302,9 @@ module _ (tbl : List IRFun) (ir : Once.IR.IR Once.IRTy.Unit Once.IRTy.Unit)
     ; sym-inv    = Syms.syms-pw (Once.LinCore.Compile.ImageAndFile.blocksAt (fs-numerics FS) BF.tl BF.mpm) (ImageCore.budget C)
                      (zfNext-pw M (instr-ctrl (c-start (ImageCore.budget C) start-stack-words)) (ImageCore.tail C)) (ImageCore.sym-inv C)
     ; core-fit   = all-pw (λ _ _ _ → tt) (joinCore-pw (ImageCore.budget C) (ImageCore.tail C)) (ImageCore.core-fit C)
+    ; alloc-to   = all-pw (λ _ _ _ → tt) (joinCore-pw (ImageCore.budget C) (ImageCore.tail C)) (ImageCore.alloc-to C)
     }
 
   -- its image is the rewrite of the record's
-  joinCore-image : ∀ C → ImageCore.image (joinCore C) ≡ zfJoin M (ImageCore.image C)
+  joinCore-image : ∀ {inl} (C : ImageCore A tbl ir bf inl) → ImageCore.image (joinCore C) ≡ zfJoin M (ImageCore.image C)
   joinCore-image C = refl

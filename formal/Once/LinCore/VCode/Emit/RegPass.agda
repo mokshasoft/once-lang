@@ -109,7 +109,8 @@ module RegForms (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : 
   open Once.LinCore.VCode.Compile.Emit.Emit fmt ldConst k ro using (movesL; pmSeq; pmOK)
   open Once.LinCore.VCode.Compile.Emit.Emit.InFun fmt ldConst k ro owner B fb col us
     using (toRegsP; fromRegsP; dropSame; bufPairs; regPairs; namesToRegs; regsToNames; toBuf; fromBuf)
-  module PM = PMove ldConst k ro B
+  private
+    module PM = PMove ldConst k ro B
 
   toRegs-allg : ∀ {Q : AbstractInstr → Set} → LSQ Q → ∀ ns c
               → All Q (if c then movesL (pmSeq (dropSame (toRegsP 0 ns))) else (toBuf 0 ns ++ movesL (bufPairs 0 (length ns))))
@@ -128,7 +129,8 @@ module RegForms (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : 
   fromRegs-all L rs = fromRegs-allg L rs (pmOK (fromRegsP 0 rs) (pmSeq (dropSame (fromRegsP 0 rs))))
 
 module RegStep (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : RegOps) (B : ℕ) (owner : EntryId) (fb : ℕ) (col : ℕ → ℕ) (us : List ℕ) where
-  module RF = RegForms ldConst k ro B owner fb col us
+  private
+    module RF = RegForms ldConst k ro B owner fb col us
   open Step {FS} {ℕ} Data.Nat._≟_ ldConst using (Mem)
   open Rel ldConst using (MemRel; cur; module Names)
   open Names k B using (rdC)
@@ -140,7 +142,8 @@ module RegStep (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : R
   module E = Once.LinCore.VCode.Compile.Emit.Emit fmt ldConst k ro
   open E using (lr; ls; eqLoc; movesL; pmSeq; pmOK; backL; stepB; tgtOf; srcOf; tmpL; allM; inMs; rdOK)
   open E.InFun owner B fb col us using (toRegsP; fromRegsP; dropSame; bufPairs; regPairs; namesToRegs; regsToNames; locOf; toBuf; fromBuf)
-  module PM = PMove ldConst k ro B
+  private
+    module PM = PMove ldConst k ro B
   open JumpStep ldConst k ro B owner fb col us using (rd-mem; PVal; bindAll)
 
   W = StoredValue FS
