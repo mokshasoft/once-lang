@@ -103,6 +103,12 @@ row where the shape matters: lists 0.76–0.96, trees 0.56–0.90. Plain forward
 foldl, filter) sit at 0.89–1.04: gcc already emits the same loop there, and the ideal is the
 dependent-load chain (or the `% 1009` chain).
 
+**A tree freed without a stack** (`--defsym THREAD=1`, 2026-12-16): a node being freed is dead memory, so one whose
+right child is not null can wait in a list through its own left field. 12.0 instructions per node against `freeT`'s
+12.5, no stack and no room check at any depth, but 13–20 % more time at depths 8 to 16 (3.8 → 4.5 TSC ticks per node
+at 14: a taken node's children are loaded again). So `freeT` stays the target (D517: speed first, an explicit
+stack); this form is its fallback where the stack is full (D517's 3: a free never fails).
+
 ### Transformations found beyond list-map's, and the fact each rests on
 
 8. **Null nil / null leaf** for every μ type with one payload-free constructor (lists and trees

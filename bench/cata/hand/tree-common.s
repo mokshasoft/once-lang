@@ -185,6 +185,37 @@ copyT:
     ret
 
 # pre-order worklists: %r8 the stack's base; only non-null right children pushed
+.ifdef THREAD
+# THREAD: the subtrees still to visit wait in the nodes themselves, not on the stack. A node being freed is
+# dead memory, so one whose right child is not null waits in a list (%rsi) through its left field, its right
+# child kept in place, and is freed when it is taken. No stack, no room check, whatever the tree's depth.
+freeT:
+    xorl %esi, %esi              # the waiting nodes
+    testq %rdi, %rdi
+    jz 4f
+1:  movq (%rdi), %rdx            # left
+    cmpq $0, 16(%rdi)
+    jz 2f
+    movq %rsi, (%rdi)            # its right child waits
+    movq %rdi, %rsi
+    movq %rdx, %rdi
+    testq %rdi, %rdi
+    jnz 1b
+    jmp 3f
+2:  FREE3 %rdi
+    movq %rdx, %rdi
+    testq %rdi, %rdi
+    jnz 1b
+3:  testq %rsi, %rsi
+    jz 4f
+    movq %rsi, %rdx
+    movq 16(%rdx), %rdi          # never null
+    movq (%rdx), %rsi
+    FREE3 %rdx
+    jmp 1b
+4:  ret
+
+.else
 freeT:
     movq %rsp, %r8
     testq %rdi, %rdi
@@ -204,6 +235,7 @@ freeT:
     popq %rdi
     jmp 1b
 4:  ret
+.endif
 
 # sumT, owned
 sumT:
