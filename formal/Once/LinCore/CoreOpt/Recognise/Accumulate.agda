@@ -15,6 +15,9 @@
 -- words and of what they are given, which may build one node (a list's cell). The second child's call is the last thing
 -- done, so it is a jump: the walk goes down the first children, each node waiting on the stack for its `between`, then
 -- on to its second (bench/cata/hand/tree-flatten.s at CHAIN).
+--
+-- A LIST's node has one child, its call the last thing done: `\acc -> tail (between acc)`, a loop with nothing waiting
+-- (plan 0.159 C10, bench/cata/hand/list-foldl.s, list-rev.s).
 ------------------------------------------------------------------------
 
 open import Once.Spec.Numerics using (TargetNum)
@@ -23,7 +26,7 @@ module Once.LinCore.CoreOpt.Recognise.Accumulate (fmt : TargetNum) where
 
 open import Data.Bool using (Bool; true; false; _∧_; _∨_; not; if_then_else_)
 open import Data.List using (List; []; _∷_; _++_; length)
-open import Data.Maybe using (Maybe; just; nothing; _>>=_)
+open import Data.Maybe using (Maybe; just; nothing; _>>=_; _<∣>_)
 open import Data.Nat using (ℕ; _≡ᵇ_; _<ᵇ_)
 open import Data.Product using (_×_; _,_; proj₁; proj₂)
 open import Once.LinCore.Core.Syntax fmt
@@ -36,14 +39,14 @@ data Step : Set where
   word  : SV → Step
   build : (fields : List SV) → Step
 
--- ★ what is read: the child walked first, the other; the accumulator before the first (`nothing`: as it is), and
--- between the two
+-- ★ what is read: the child walked first and the accumulator before it (`nothing`: as it is), where there are two
+-- (`first`); the accumulator before the last child, and that child
 record Accum : Set where
   constructor accum
   field
-    first second : ℕ
-    before       : Maybe Step
-    between      : Step
+    first   : Maybe (ℕ × Maybe Step)
+    second  : ℕ
+    between : Step
 
 ------------------------------------------------------------------------
 -- The calls of the children
@@ -117,7 +120,7 @@ oneWord A                 = false
 -- ★ The reader
 ------------------------------------------------------------------------
 
--- the node's two calls: the last one's argument is `between` around the other's
+-- the node's calls: the last one's argument is `between`, around the other's where there are two
 readNode : List ℕ → LTy → ℕ → SV → Maybe Accum
 readNode ks A n (sv-app k a) = calls n a >>= at
   where
@@ -126,8 +129,8 @@ readNode ks A n (sv-app k a) = calls n a >>= at
     pre : SV → Maybe (Maybe Step)
     pre x = if isVar n x then just nothing else (stepOf ks A x >>= λ s → just (just s))
     at : Calls → Maybe Accum
-    at (one j x b) = if two j then (pre x >>= λ p → stepOf ks A b >>= λ s → just (accum j k p s)) else nothing
-    at (none b)    = nothing
+    at (one j x b) = if two j then (pre x >>= λ p → stepOf ks A b >>= λ s → just (accum (just (j , p)) k s)) else nothing
+    at (none b)    = if (length ks ≡ᵇ 1) ∧ has ks k then (stepOf ks A b >>= λ s → just (accum nothing k s)) else nothing
 {-# CATCHALL #-}
 readNode ks A n v = nothing
 
@@ -135,8 +138,15 @@ readNode ks A n v = nothing
 applied : ∀ {Γ E X g A B} → Defs Γ → Tm Γ E X (Fn many g A B) → SV → ℕ → Maybe SV
 applied {E = E} ds alg x n = normal ds (levω ∘l (alg ⊗l lid)) (envOf E) (sv-pair x (sv-var n))
 
-accum? : ∀ {Γ E X C} → Defs Γ → LF → Tm Γ E X C → Maybe Accum
-accum? {C = Fn many g A B} ds F alg = layerOf F >>= λ G → read G (layIn G 0)
+-- a null-ended layer of one recursive field beside words, a list's
+listOf : LF → Maybe LF
+listOf (Kone ⊕f G) = if flatL G ∧ (length (kidsOf G 0) ≡ᵇ 1) then just G else nothing
+{-# CATCHALL #-}
+listOf F           = nothing
+
+-- (`lent`: a lent list too; an owned one is a loop already, `CoreOpt.AccLoop`)
+accum? : ∀ {Γ E X C} → (lent : Bool) → Defs Γ → LF → Tm Γ E X C → Maybe Accum
+accum? {C = Fn many g A B} lent ds F alg = (layerOf F <∣> (if lent then listOf F else nothing)) >>= λ G → read G (layIn G 0)
   where
     read : LF → SV × ℕ → Maybe Accum
     read G (x , n) =
@@ -145,4 +155,4 @@ accum? {C = Fn many g A B} ds F alg = layerOf F >>= λ G → read G (layIn G 0)
             if isVar n z then readNode (kidsOf G 0) A n c else nothing)
       else nothing
 {-# CATCHALL #-}
-accum? ds F alg = nothing
+accum? lent ds F alg = nothing

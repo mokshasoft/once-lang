@@ -200,6 +200,8 @@ mutual
   step d ds levω e (sv-pair (sv-var k) a)         = give (sv-app k a)
   step d ds bev (sv-lamω ds′ b c) x  = nf d ds′ b c x
   step d ds bev (sv-lamωᶜ ds′ b c) x = nf d ds′ (cin b) c x
+  -- (plan 0.159 C10) a symbol that is a function, called lent
+  step d ds bev (sv-var k) x         = give (sv-app k x)
   -- labels applied
   step d ds (lapp p) e (sv-pair (sv-ct c) a) = label1 d (findBody ds p) c a
   step d ds (bapp p) (sv-ct c) x = labelω d (findBody ds p) c x

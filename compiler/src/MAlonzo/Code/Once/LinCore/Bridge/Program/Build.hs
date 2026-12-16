@@ -607,16 +607,16 @@ d_val_1150 v0 v1 v2 v3 v4
                 MAlonzo.Code.Once.LinCore.Bridge.Expr.Translate.du_Co'8314'_892
                 (coe v0) (coe (0 :: Integer)) (coe v6)
                 (coe
-                   MAlonzo.Code.Once.LinCore.Bridge.Expr.Translate.du_pu_3960 (coe v6)
+                   MAlonzo.Code.Once.LinCore.Bridge.Expr.Translate.du_pu_4226 (coe v6)
                    (coe v2) (coe v11)))
-             (MAlonzo.Code.Once.LinCore.Bridge.Expr.Translate.d_Lq_6398
+             (MAlonzo.Code.Once.LinCore.Bridge.Expr.Translate.d_Lq_6676
                 (coe v0) (coe v1) (coe v3) (coe (0 :: Integer)) (coe v5) (coe v6)
                 (coe v7) (coe v2) (coe v11))
              (coe
                 MAlonzo.Code.Once.LinCore.Bridge.Expr.Translate.du_eraseL'8314'_1422
                 (coe v0) (coe (0 :: Integer)) (coe v6)
                 (coe
-                   MAlonzo.Code.Once.LinCore.Bridge.Expr.Translate.du_pu_3960 (coe v6)
+                   MAlonzo.Code.Once.LinCore.Bridge.Expr.Translate.du_pu_4226 (coe v6)
                    (coe v2) (coe v11)))
       _ -> MAlonzo.RTE.mazUnreachableError
 -- Once.LinCore.Bridge.Program.Build.k-val
@@ -636,14 +636,14 @@ d_k'45'val_1174 v0 v1 v2 v3 v4
       MAlonzo.Code.Once.Compile.Source.C_src_40 v5 v6 v7 v9 v10 v11
         -> coe
              MAlonzo.Code.Once.LinCore.Core.Syntax.C_k'45''8728'_1234
-             (MAlonzo.Code.Once.LinCore.Bridge.Expr.Translate.d_Lq'45'blk_6412
+             (MAlonzo.Code.Once.LinCore.Bridge.Expr.Translate.d_Lq'45'blk_6690
                 (coe v0) (coe v1) (coe v3) (coe (0 :: Integer)) (coe v5) (coe v6)
                 (coe v7) (coe v2) (coe v11))
              (coe
                 MAlonzo.Code.Once.LinCore.Bridge.Expr.Translate.du_k'45'eraseL'8314'_1596
                 (coe v0) (coe (0 :: Integer)) (coe v6)
                 (coe
-                   MAlonzo.Code.Once.LinCore.Bridge.Expr.Translate.du_pu_3960 (coe v6)
+                   MAlonzo.Code.Once.LinCore.Bridge.Expr.Translate.du_pu_4226 (coe v6)
                    (coe v2) (coe v11)))
       _ -> MAlonzo.RTE.mazUnreachableError
 -- Once.LinCore.Bridge.Program.Build.sgOf

@@ -148,14 +148,25 @@ module Entry (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F 
     freeN k = if own then vfree x wC ⨾ k else k
 
     fn : CanonicalName → List ℕ → Maybe (VFun ℕ)
-    fn a ps =
-      stepM (Accum.before ac) (suc acc) >>= λ b →
+    fn a ps = by (Accum.first ac)
+     where
+     -- a list: nothing waits (bench/cata/hand/list-foldl.s, list-rev.s)
+     by : Maybe (ℕ × Maybe Step) → Maybe (VFun ℕ)
+     by nothing =
+      step (Accum.between ac) (suc acc) >>= λ q →
+      just (mkFun (e-fn a) (ps ++ acc ∷ [])
+        (brt x 1 [] 0 []
+        , st (proj₂ q) (map (vblock [])
+            ( seqI (proj₁ q) (vld t x (cellOff wC (Accum.second ac)) ⨾ freeN (vmov x t ⨾ brt x 1 [] 0 []))
+            ∷ ret (acc ∷ []) ∷ []))))
+     by (just (first , before)) =
+      stepM before (suc acc) >>= λ b →
       step (Accum.between ac) (proj₂ b) >>= λ q →
       just (mkFun (e-fn a) (ps ++ acc ∷ [])
         (brt x endL [] startL []
         , st (proj₂ q) (map (vblock [])
             ( (vtag t 0 ⨾ vpush t ⨾ jmp nodeL [])
-            ∷ seqI (proj₁ b) (vpush x ⨾ vld x x (cellOff wC (Accum.first ac)) ⨾ brt x popL [] nodeL [])
+            ∷ seqI (proj₁ b) (vpush x ⨾ vld x x (cellOff wC first) ⨾ brt x popL [] nodeL [])
             ∷ (vpop x ⨾ brt x endL [] takeL [])
             ∷ seqI (proj₁ q) (vld t x (cellOff wC (Accum.second ac)) ⨾ freeN (vmov x t ⨾ brt x popL [] nodeL []))
             ∷ ret (acc ∷ []) ∷ []))))
@@ -184,9 +195,9 @@ module Entry (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F 
   -- key `j`'s, its second name's number `k`
   entryK : ∀ {σ} → ℕ → ℕ → Key σ → Maybe One′
   entryK j k (kfold ds F {E} {A} alg)    =
-    entryOf k (nameOf j) (nameOf k) true (wsz E) (upTo (wsz E) ++ wsz E ∷ []) F A (accum? ds F alg)
+    entryOf k (nameOf j) (nameOf k) true (wsz E) (upTo (wsz E) ++ wsz E ∷ []) F A (accum? false ds F alg)
   entryK j k (kbfold ds F {E} {A} p alg) =
-    entryOf k (nameOf j) (nameOf k) false (wsz E) (wsz E ∷ upTo (wsz E)) F A (accum? ds F alg)
+    entryOf k (nameOf j) (nameOf k) false (wsz E) (wsz E ∷ upTo (wsz E)) F A (accum? true ds F alg)
   {-# CATCHALL #-}
   entryK j k κ                           = nothing
 

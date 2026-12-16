@@ -409,7 +409,7 @@ du_lentAt_1074 v0 v1 v2 v3 v4 v5 v6 v7 v8 v9
          du_candVerdict_1046 (coe v0) (coe v1) (coe v2) (coe v5) (coe v6)
          (coe
             d_steps_956 (coe v0) (coe v1) (coe v2) (coe v3) (coe v5)
-            (coe MAlonzo.Code.Once.LinCore.CoreOpt.Normalise.du_cap_1610)
+            (coe MAlonzo.Code.Once.LinCore.CoreOpt.Normalise.du_cap_1618)
             (coe C_cand_892 (coe v4) (coe v8) (coe v9))))
       (coe
          MAlonzo.Code.Once.LinCore.Core.Syntax.C__'8728'l__856
@@ -438,5 +438,5 @@ du_lentAt_1074 v0 v1 v2 v3 v4 v5 v6 v7 v8 v9
          du_candC_996 (coe v2) (coe v5) (coe v7)
          (coe
             d_steps_956 (coe v0) (coe v1) (coe v2) (coe v3) (coe v5)
-            (coe MAlonzo.Code.Once.LinCore.CoreOpt.Normalise.du_cap_1610)
+            (coe MAlonzo.Code.Once.LinCore.CoreOpt.Normalise.du_cap_1618)
             (coe C_cand_892 (coe v4) (coe v8) (coe v9))))

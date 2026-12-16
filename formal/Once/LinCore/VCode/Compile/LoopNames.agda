@@ -8,7 +8,8 @@
 -- A callee may write every register, so a name live across a call has a frame slot (D537) wherever it is used; a
 -- loop that calls nothing then reads and writes the slot each round (a list built in a loop and read after a call).
 -- Here such a name has another name inside the loop: copied in where the loop is entered, copied out where it is
--- left and the loop wrote it. Only where the loop's names all fit the target's registers (`k`).
+-- left and the loop wrote it. Only where the names that want a register in the loop fit the target's (`k`): those the
+-- loop uses, and those live through it that no call keeps in the frame.
 ------------------------------------------------------------------------
 
 open import Data.Nat using (ℕ; suc; _+_; _≤ᵇ_)
@@ -16,7 +17,7 @@ open import Once.Spec.Numerics using (TargetNum)
 
 module Once.LinCore.VCode.Compile.LoopNames (fmt : TargetNum) (k : ℕ) where
 
-open import Data.Bool using (Bool; true; false; not; _∧_; if_then_else_)
+open import Data.Bool using (Bool; true; false; not; _∧_; _∨_; if_then_else_)
 open import Data.Bool.ListAction using (any; all)
 open import Data.List using (List; []; _∷_; _++_; length; map; foldr; upTo; filterᵇ; null)
 open import Data.Product using (_×_; _,_)
@@ -114,9 +115,13 @@ splitL (R ∷ Rs) f = splitL Rs (at (lookupL (livesF f)) (paramsOf (VFun.blocks 
     inR : (ℕ → List ℕ) → List ℕ
     inR g = foldr (λ l acc → unionN (g l) acc) [] R
 
+    -- the names at the head of `l` that want a register (`X`: those live across a call; `U`: those the loop uses)
+    want : (ℕ → List ℕ) → (ℕ → List ℕ) → List ℕ → List ℕ → ℕ → List ℕ
+    want LI P X U l = filterᵇ (λ n → memN n U ∨ not (memN n X)) (unionN (P l) (LI l))
+
     go : (ℕ → List ℕ) → (ℕ → List ℕ) → List ℕ → VFun ℕ
     go LI P N =
-      if not (null N) ∧ all (λ l → length (unionN (P l) (LI l)) ≤ᵇ k) R
+      if not (null N) ∧ all (λ l → length (want LI P (crossF LI f) (inR (namesB (VFun.blocks f) P)) l) ≤ᵇ k) R
       then One.fn LI P R N (filterᵇ (λ n → memN n (inR (defsB (VFun.blocks f) P))) N) (suc (maxF f)) f else f
 
     at : (ℕ → List ℕ) → (ℕ → List ℕ) → VFun ℕ

@@ -820,6 +820,8 @@ d_step_1018 v0 v1 v2 v3 v4 v5 v6 v7 v8 v9
            -> case coe v3 of
                 MAlonzo.Code.Once.LinCore.Core.Syntax.C_Fn_192 v14 v15 v16 v17
                   -> case coe v8 of
+                       C_sv'45'var_784 v18
+                         -> coe du_give_954 (coe C_sv'45'app_828 (coe v18) (coe v9))
                        C_sv'45'lamω_810 v18 v19 v20 v21 v22 v23 v24
                          -> coe
                               d_nf_998 (coe v0) (coe v1) (coe v18) (coe v19) (coe v20) (coe v21)
@@ -984,13 +986,13 @@ du_labelω_1054 v0 v1 v2 v3 v4 v5 v6 v7
              _ -> MAlonzo.RTE.mazUnreachableError
       _ -> MAlonzo.RTE.mazUnreachableError
 -- Once.LinCore.CoreOpt.Normalise.cap
-d_cap_1610 ::
+d_cap_1618 ::
   MAlonzo.Code.Once.Spec.Numerics.T_TargetNum_6 -> Integer
-d_cap_1610 ~v0 = du_cap_1610
-du_cap_1610 :: Integer
-du_cap_1610 = coe (4096 :: Integer)
+d_cap_1618 ~v0 = du_cap_1618
+du_cap_1618 :: Integer
+du_cap_1618 = coe (4096 :: Integer)
 -- Once.LinCore.CoreOpt.Normalise.normal
-d_normal_1620 ::
+d_normal_1628 ::
   MAlonzo.Code.Once.Spec.Numerics.T_TargetNum_6 ->
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_Cx_730 ->
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_LTy_180 ->
@@ -999,10 +1001,10 @@ d_normal_1620 ::
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_Defs_2570 ->
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_Tm_818 ->
   T_SV_774 -> T_SV_774 -> Maybe T_SV_774
-d_normal_1620 v0 v1 v2 v3 v4 v5 v6 v7 v8
+d_normal_1628 v0 v1 v2 v3 v4 v5 v6 v7 v8
   = coe
       MAlonzo.Code.Data.Maybe.Base.du_map_64
       (\ v9 -> MAlonzo.Code.Agda.Builtin.Sigma.d_snd_30 (coe v9))
       (coe
-         d_nf_998 v0 (coe du_cap_1610) v1 v2 v3 v4 v5 v6 v7 v8
-         (coe du_cap_1610))
+         d_nf_998 v0 (coe du_cap_1618) v1 v2 v3 v4 v5 v6 v7 v8
+         (coe du_cap_1618))

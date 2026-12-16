@@ -645,6 +645,19 @@ clT? {A = A} (cl-poly name T)              = total? A
 clT? (cl-coe name {A′} p vf h)             = total? A′
 clT? (cl-coeC name {A′} p vf h)            = total? A′
 
+-- ★ plan 0.159 C10: a term that uses nothing of the context (an accumulator's start: a constant, a definition on one)
+data CN {m n} {Γ : Ctx m n} : ∀ {Ψ : Usage n} {A : Ty m} → Expr Γ Ψ A → Set where
+  cn-unit   : CN (unit {Γ = Γ})
+  cn-closed : ∀ {A} (e : Expr SC.∅ [] A) → CN (closed {Γ = Γ} e)
+  cn-coe    : ∀ {Ψ A B} (c : A <: B) {e : Expr Γ Ψ A} → CN e → CN (coerce c e)
+  cn-app    : ∀ {Ψ₁ Ψ₂ A B} {f : Expr Γ Ψ₁ (A ⇒[ G.mk-kind G.Many G.pure ] B)} {x : Expr Γ Ψ₂ A}
+            → CN f → CN x → CN (app {q = G.Many} f x)
+
+-- ★ plan 0.159 C10: a closed fold applied to a path: its answer a function, called at once (`rd-foldA`)
+data FDA {m n} {Γ : Ctx m n} : ∀ {Ψ : Usage n} {A : Ty m} → Expr Γ Ψ A → Set where
+  fda : ∀ {Ψ₁ Ψ₂ A B} {f : Expr Γ Ψ₁ (A ⇒[ G.mk-kind G.Many G.pure ] B)} {x : Expr Γ Ψ₂ A}
+      → FDC f → FA x → FDA (app {q = G.Many} f x)
+
 -- what reads in place
 data Rd {m n} {Γ : Ctx m n} : ∀ {Ψ : Usage n} {A : Ty m} → Expr Γ Ψ A → Set where
   rd-path  : ∀ {Ψ A} {e : Expr Γ Ψ A} → Pth e → Rd e
@@ -666,6 +679,15 @@ data Rd {m n} {Γ : Ctx m n} : ∀ {Ψ : Usage n} {A : Ty m} → Expr Γ Ψ A �
   -- definition's label in place of the path's closure (its share is empty: nothing lent to it)
   rd-call  : ∀ {Ψ₁ Ψ₂ A B} {f : Expr Γ Ψ₁ (A ⇒[ G.mk-kind G.Many G.pure ] B)} {x : Expr Γ Ψ₂ A}
            → CL f → Rd x → Rd (app {q = G.Many} f x)
+  -- ★ (plan 0.159 C10) such a fold into a function, called with its accumulator: the accumulator a read, or a term
+  -- that uses nothing of the context
+  rd-foldA : ∀ {Ψ₁ Ψ₂ A B} {f : Expr Γ Ψ₁ (A ⇒[ G.mk-kind G.Many G.pure ] B)} {y : Expr Γ Ψ₂ A}
+           → FDA f → Rd y → Rd (app {q = G.Many} f y)
+  rd-foldN : ∀ {Ψ₁ Ψ₂ A B} {f : Expr Γ Ψ₁ (A ⇒[ G.mk-kind G.Many G.pure ] B)} {y : Expr Γ Ψ₂ A}
+           → FDA f → CN y → Rd (app {q = G.Many} f y)
+  -- (a function that uses nothing of the context, called with such a fold's answer)
+  rd-closed : ∀ {Ψ₁ Ψ₂ A B} {f : Expr Γ Ψ₁ (A ⇒[ G.mk-kind G.Many G.pure ] B)} {y : Expr Γ Ψ₂ A}
+           → CN f → Rd y → Rd (app {q = G.Many} f y)
 
 -- a morphism application's argument share (`Lq`'s `morph-app` clause restricts by it)
 mq : ∀ {n} (Ψ : Usage n) → Ψ ⊑ᵘ (zeroUsage +ᵘ (G.Many *ᵘ Ψ))
@@ -761,6 +783,38 @@ fa? (coerce {A = X} {B = Y} c x) = faEq (X ≟T Y) c x
 {-# CATCHALL #-}
 fa? x = Data.Maybe.map fa-path (pth? x)
 
+cn? : ∀ {m n} {Γ : Ctx m n} {Ψ : Usage n} {A : Ty m} (e : Expr Γ Ψ A) → Maybe (CN e)
+cn? unit         = just cn-unit
+cn? (closed e)   = just (cn-closed e)
+cn? (coerce c e) = Data.Maybe.map (cn-coe c) (cn? e)
+cn? (app {q = G.Many} f x) = cnApp (cn? f) (cn? x)
+  where
+    cnApp : Maybe (CN f) → Maybe (CN x) → Maybe (CN (app f x))
+    cnApp (just c) (just d) = just (cn-app c d)
+    {-# CATCHALL #-}
+    cnApp _ _ = nothing
+{-# CATCHALL #-}
+cn? e            = nothing
+
+fda? : ∀ {m n} {Γ : Ctx m n} {Ψ : Usage n} {A : Ty m} (e : Expr Γ Ψ A) → Maybe (FDA e)
+fda? (app {q = G.Many} f x) = fdaOf (fdc? f) (fa? x)
+  where
+    fdaOf : Maybe (FDC f) → Maybe (FA x) → Maybe (FDA (app f x))
+    fdaOf (just c) (just a) = just (fda c a)
+    {-# CATCHALL #-}
+    fdaOf _ _ = nothing
+{-# CATCHALL #-}
+fda? e                      = nothing
+
+-- a read that is a lent fold's answer, called with its accumulator (or a closed function of one)
+foldsA : ∀ {m n} {Γ : Ctx m n} {Ψ : Usage n} {A : Ty m} {e : Expr Γ Ψ A} → Rd e → Bool
+foldsA (rd-foldA c d)  = true
+foldsA (rd-foldN c d)  = true
+foldsA (rd-closed c d) = true
+foldsA (rd-coe c d)    = foldsA d
+{-# CATCHALL #-}
+foldsA d               = false
+
 rd? : ∀ {m n} {Γ : Ctx m n} {Ψ : Usage n} {A : Ty m} (e : Expr Γ Ψ A) → Maybe (Rd e)
 rd? (int z)     = just (rd-int z)
 rd? (float d)   = just (rd-float d)
@@ -772,7 +826,7 @@ rd? (pair a b)  = rdPair (rd? a) (rd? b)
     rdPair (just x) (just y) = just (rd-pair x y)
     {-# CATCHALL #-}
     rdPair _ _ = nothing
-rd? (app {q = G.Many} f x) = rdApp (fdc? f) (fa? x) (pth? f) (rd? x)
+rd? (app {q = G.Many} f x) = rdF (fda? f) (rd? x)
   where
     rdC : Maybe (CL f) → Maybe (Rd x) → Maybe (Rd (app f x))
     rdC (just c) (just y) = just (rd-call c y)
@@ -786,6 +840,14 @@ rd? (app {q = G.Many} f x) = rdApp (fdc? f) (fa? x) (pth? f) (rd? x)
     rdApp (just c) (just px) mp my = just (rd-fold c px)
     rdApp (just c) nothing   mp my = rdA mp my
     rdApp nothing  mx        mp my = rdA mp my
+    rdCl : Maybe (CN f) → Rd x → Maybe (Rd (app f x))
+    rdCl (just c) y = just (rd-closed c y)
+    rdCl nothing  y = rdApp (fdc? f) (fa? x) (pth? f) (just y)
+    rdF : Maybe (FDA f) → Maybe (Rd x) → Maybe (Rd (app f x))
+    rdF (just c) (just y) = just (rd-foldA c y)
+    rdF (just c) nothing  = Data.Maybe.map (rd-foldN c) (cn? x)
+    rdF nothing  (just y) = if foldsA y then rdCl (cn? f) y else rdApp (fdc? f) (fa? x) (pth? f) (just y)
+    rdF nothing  nothing  = rdApp (fdc? f) (fa? x) (pth? f) nothing
 {-# CATCHALL #-}
 rd? e           = Data.Maybe.map rd-path (pth? e)
 
@@ -814,6 +876,9 @@ flatRd (rd-coe c d)    = flatRd d
 flatRd (rd-app p d)    = flatRd d
 flatRd (rd-call c d)   = flatRd d
 flatRd (rd-fold c p)   = true
+flatRd (rd-foldA c d)  = flatRd d
+flatRd (rd-foldN c d)  = true
+flatRd (rd-closed c d) = flatRd d
 
 -- a read that calls a closure
 appRd : ∀ {m n} {Γ : Ctx m n} {Ψ : Usage n} {A : Ty m} {e : Expr Γ Ψ A} → Rd e → Bool
@@ -828,6 +893,9 @@ appRd (rd-app p d)    = true
 appRd (rd-call c d)   = appRd d
 -- (D522: the fold lends its algebra as the owned fold does: no cost to gate)
 appRd (rd-fold c p)   = false
+appRd (rd-foldA c d)  = appRd d
+appRd (rd-foldN c d)  = false
+appRd (rd-closed c d) = appRd d
 
 keepRd : ∀ {m n} {Γ : Ctx m n} {Ψ : Usage n} {A : Ty m} {e : Expr Γ Ψ A} → Bool → Maybe (Rd e) → Maybe (Rd e)
 keepRd calls (just d) = if flatRd d ∧ (not (appRd d) ∨ calls) then just d else nothing
@@ -1149,6 +1217,9 @@ prd? (rd-coe c d)    = Data.Maybe.map pr-coe (prd? d)
 prd? (rd-app p d)    = nothing
 prd? (rd-call c d)   = nothing
 prd? (rd-fold c a)   = Data.Maybe.map pr-fold (algIm? c)
+prd? (rd-foldA c d)  = nothing
+prd? (rd-foldN c d)  = nothing
+prd? (rd-closed c d) = nothing
 
 -- which component of a pair is read in place: the first (D477), else the second when its read is pure
 data PairRd {m n} {Γ : Ctx m n} {Ψ₁ Ψ₂ : Usage n} {A B : Ty m} (a : Expr Γ Ψ₁ A) (b : Expr Γ Ψ₂ B) : Set where
@@ -1464,6 +1535,34 @@ module _ {L : Cx} (rs : Rs L) where
   k-foldOf (fdc c)            = k-foldRd c
   k-foldOf (fdc-coe k vf h c) = k-foldRd c
 
+  -- ★ plan 0.159 C10: the fold of a lent value, its answer called with the accumulator that is given
+  foldAt : ∀ {m n} {Γ : Ctx m n} {Ψ : Usage n} {A C D : Ty m} {f : Expr Γ Ψ (A ⇒[ G.mk-kind G.Many G.pure ] (C ⇒[ G.mk-kind G.Many G.pure ] D))} → FDC f → Tm L (ty A) (ty C) (ty D)
+  foldAt c = apω ∘l (foldOf c ⊗l lid) ∘l lul⁻
+
+  k-foldAt : ∀ {m n} {Γ : Ctx m n} {Ψ : Usage n} {A C D : Ty m} {f : Expr Γ Ψ (A ⇒[ G.mk-kind G.Many G.pure ] (C ⇒[ G.mk-kind G.Many G.pure ] D))} (c : FDC f) → Blk (foldAt c)
+  k-foldAt c = k-∘ k-apω (k-∘ (k-⊗ (k-foldOf c) k-id) k-lul⁻)
+
+  faRt : ∀ {m n} {Γ : Ctx m n} {Ψ : Usage n} {Φ : PUse Γ} {C D : Ty m} {f : Expr Γ Ψ (C ⇒[ G.mk-kind G.Many G.pure ] D)} → FDA f → pu f ⊑ᵖ Φ → Tm L (Co⁺ Γ Φ) (ty C) (ty D)
+  faRt {Γ = Γ} (fda {f = g} {x = x} c (fa-path px)) q = Rp {Γ = Γ} px (pthS {L = L} px (⊑ᵖ-trans (⊑ᵖ-+ʳ (pu g) (pu x)) q)) (foldAt c)
+  faRt {Γ = Γ} (fda {f = g} {x = x} c (fa-coe k vf h px)) q = Rp {Γ = Γ} px (pthS {L = L} px (⊑ᵖ-trans (⊑ᵖ-+ʳ (pu g) (pu x)) q)) (foldAt c)
+
+  k-faRt : ∀ {m n} {Γ : Ctx m n} {Ψ : Usage n} {Φ : PUse Γ} {C D : Ty m} {f : Expr Γ Ψ (C ⇒[ G.mk-kind G.Many G.pure ] D)} (d : FDA f) (q : pu f ⊑ᵖ Φ) → Blk (faRt {Γ = Γ} d q)
+  k-faRt {Γ = Γ} (fda {f = g} {x = x} c (fa-path px)) q = k-Rp {Γ = Γ} px (pthS {L = L} px (⊑ᵖ-trans (⊑ᵖ-+ʳ (pu g) (pu x)) q)) (k-foldAt c)
+  k-faRt {Γ = Γ} (fda {f = g} {x = x} c (fa-coe k vf h px)) q = k-Rp {Γ = Γ} px (pthS {L = L} px (⊑ᵖ-trans (⊑ᵖ-+ʳ (pu g) (pu x)) q)) (k-foldAt c)
+
+  -- a term that uses nothing of the context
+  Lcn : ∀ {m n} {Γ : Ctx m n} {Ψ : Usage n} {A : Ty m} {e : Expr Γ Ψ A} → CN e → LTm L One (ty A)
+  Lcn cn-unit               = lid
+  Lcn {m = m} (cn-closed e) = atEmpty {m = m} (pu e) (Lq e)
+  Lcn (cn-coe p d)          = coeL p ∘l Lcn d
+  Lcn (cn-app c d)          = apω ∘l (Lcn c ⊗l Lcn d) ∘l lul⁻
+
+  k-Lcn : ∀ {m n} {Γ : Ctx m n} {Ψ : Usage n} {A : Ty m} {e : Expr Γ Ψ A} (d : CN e) → Blk (Lcn d)
+  k-Lcn cn-unit               = k-id
+  k-Lcn {m = m} (cn-closed e) = k-atEmpty {m = m} (pu e) (Lq-blk e)
+  k-Lcn (cn-coe p d)          = k-∘ (k-coeL p) (k-Lcn d)
+  k-Lcn (cn-app c d)          = k-∘ k-apω (k-∘ (k-⊗ (k-Lcn c) (k-Lcn d)) k-lul⁻)
+
   -- ★ the read, over the lent context (any context holding the parts it reaches)
   Rt : ∀ {m n} {Γ : Ctx m n} {Ψ : Usage n} {Φ : PUse Γ} {A : Ty m} {e : Expr Γ Ψ A} → Rd e → pu e ⊑ᵖ Φ
      → Tm L (Co⁺ Γ Φ) One (ty A)
@@ -1479,6 +1578,9 @@ module _ {L : Cx} (rs : Rs L) where
   Rt {Γ = Γ} (rd-call {f = f} {x = x} c d) q = blift (callL c) ∘l Rt d (⊑ᵖ-trans (⊑ᵖ-+ʳ (pu f) (pu x)) q)
   Rt {Γ = Γ} (rd-fold {f = f} {x = x} c (fa-path px)) q = Rp {Γ = Γ} px (pthS {L = L} px (⊑ᵖ-trans (⊑ᵖ-+ʳ (pu f) (pu x)) q)) (foldOf c)
   Rt {Γ = Γ} (rd-fold {f = f} {x = x} c (fa-coe k vf h px)) q = Rp {Γ = Γ} px (pthS {L = L} px (⊑ᵖ-trans (⊑ᵖ-+ʳ (pu f) (pu x)) q)) (foldOf c)
+  Rt {Γ = Γ} (rd-foldA {f = f} {y = y} c d) q = faRt {Γ = Γ} c (⊑ᵖ-trans (⊑ᵖ-+ˡ (pu f) (pu y)) q) ∘l Rt d (⊑ᵖ-trans (⊑ᵖ-+ʳ (pu f) (pu y)) q)
+  Rt {Γ = Γ} (rd-foldN {f = f} {y = y} c d) q = faRt {Γ = Γ} c (⊑ᵖ-trans (⊑ᵖ-+ˡ (pu f) (pu y)) q) ∘l blift (Lcn d)
+  Rt (rd-closed {f = f} {y = y} c d) q = blift (apω ∘l (Lcn c ⊗l lid) ∘l lul⁻) ∘l Rt d (⊑ᵖ-trans (⊑ᵖ-+ʳ (pu f) (pu y)) q)
 
   k-Rt : ∀ {m n} {Γ : Ctx m n} {Ψ : Usage n} {Φ : PUse Γ} {A : Ty m} {e : Expr Γ Ψ A} (d : Rd e) (q : pu e ⊑ᵖ Φ)
        → Blk (Rt {Γ = Γ} d q)
@@ -1494,6 +1596,9 @@ module _ {L : Cx} (rs : Rs L) where
   k-Rt {Γ = Γ} (rd-call {f = f} {x = x} c d) q = k-∘ (k-lift (k-callL c)) (k-Rt d (⊑ᵖ-trans (⊑ᵖ-+ʳ (pu f) (pu x)) q))
   k-Rt {Γ = Γ} (rd-fold {f = f} {x = x} c (fa-path px)) q = k-Rp {Γ = Γ} px (pthS {L = L} px (⊑ᵖ-trans (⊑ᵖ-+ʳ (pu f) (pu x)) q)) (k-foldOf c)
   k-Rt {Γ = Γ} (rd-fold {f = f} {x = x} c (fa-coe k vf h px)) q = k-Rp {Γ = Γ} px (pthS {L = L} px (⊑ᵖ-trans (⊑ᵖ-+ʳ (pu f) (pu x)) q)) (k-foldOf c)
+  k-Rt {Γ = Γ} (rd-foldA {f = f} {y = y} c d) q = k-∘ (k-faRt {Γ = Γ} c (⊑ᵖ-trans (⊑ᵖ-+ˡ (pu f) (pu y)) q)) (k-Rt d (⊑ᵖ-trans (⊑ᵖ-+ʳ (pu f) (pu y)) q))
+  k-Rt {Γ = Γ} (rd-foldN {f = f} {y = y} c d) q = k-∘ (k-faRt {Γ = Γ} c (⊑ᵖ-trans (⊑ᵖ-+ˡ (pu f) (pu y)) q)) (k-lift (k-Lcn d))
+  k-Rt (rd-closed {f = f} {y = y} c d) q = k-∘ (k-lift (k-∘ k-apω (k-∘ (k-⊗ (k-Lcn c) k-id) k-lul⁻))) (k-Rt d (⊑ᵖ-trans (⊑ᵖ-+ʳ (pu f) (pu y)) q))
 
   -- ★ a scrutinee read in place: the context lent to it, then the arms' share kept
   lentS : ∀ {m n} {Γ : Ctx m n} {Ψs : Usage n} {Φ : PUse Γ} {S : Ty m} {s : Expr Γ Ψs S} → Rd s

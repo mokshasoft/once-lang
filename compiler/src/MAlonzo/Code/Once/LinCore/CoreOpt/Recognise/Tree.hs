@@ -1300,7 +1300,7 @@ du_at_1318 v0 v1 v2 v3 v4 v5 v6 v7 v8
   = coe
       MAlonzo.Code.Data.Maybe.Base.du__'62''62''61'__72
       (coe
-         MAlonzo.Code.Once.LinCore.CoreOpt.Normalise.d_normal_1620 (coe v0)
+         MAlonzo.Code.Once.LinCore.CoreOpt.Normalise.d_normal_1628 (coe v0)
          (coe v1) (coe v2) (coe v3) (coe v4) (coe v5) (coe v6)
          (coe
             MAlonzo.Code.Once.LinCore.CoreOpt.Normalise.du_envOf_868 (coe v2))
@@ -1313,7 +1313,7 @@ du_at_1318 v0 v1 v2 v3 v4 v5 v6 v7 v8
             coe
               MAlonzo.Code.Data.Maybe.Base.du__'62''62''61'__72
               (coe
-                 MAlonzo.Code.Once.LinCore.CoreOpt.Normalise.d_normal_1620 (coe v0)
+                 MAlonzo.Code.Once.LinCore.CoreOpt.Normalise.d_normal_1628 (coe v0)
                  (coe v1) (coe v2) (coe v3) (coe v4) (coe v5) (coe v6)
                  (coe
                     MAlonzo.Code.Once.LinCore.CoreOpt.Normalise.du_envOf_868 (coe v2))
