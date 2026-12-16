@@ -31,6 +31,7 @@ open import Data.Empty using (⊥; ⊥-elim)
 open import Data.String.Base using (String)
 open import Relation.Nullary.Negation.Core using (¬_)
 open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; trans; cong; subst)
+open import Once.CCC.Machine.FnCall using (FnCall; fc-fn; fc-top)
 open import Once.CCC.Machine.SMCore
 open import Once.CCC.Machine.Flat using (module FlatMachine)
 open import Once.CCC.Label using (LabelId; module LabelId; e-fn)
@@ -73,7 +74,7 @@ module _ (C : Classes) (small : 3 + count C ≤ rec-size)
            (sz     : ∀ q′ k → (Σ AbstractReg λ ar → fetch T q′ ≡ just (instr-alloc-heap ar k)) ⊎ (fetch T q′ ≡ just (instr-free-heap k)) → k ∈ ks)
            (szc    : ∀ q′ k → fetch T q′ ≡ just (instr-free-chain k) → k ∈ ks)
            (nj     : ∀ q′ i m → fetch T q′ ≡ just i → JumpsTo i m → ¬ skip-label ≡ m)
-           (nc     : ∀ q′ i f → fetch T q′ ≡ just i → i ≡ instr-ctrl (c-call-fn f) → NotR (e-fn f))
+           (nc     : ∀ q′ i f → fetch T q′ ≡ just i → FnCall i f → NotR (e-fn f))
            -- (plan 0.159) by call, an allocation writes Output, the routine's (Emit's `alloc-any` false)
            (out    : ∀ q′ r k → fetch T q′ ≡ just (instr-alloc-heap r k) → r ≡ Output)
            (nl     : ∀ q′ i m → fetch T q′ ≡ just i → once-label-of i ≡ just m → ¬ skip-label ≡ m)
@@ -83,6 +84,7 @@ module _ (C : Classes) (small : 3 + count C ≤ rec-size)
            (brr-lbl  : ∀ n r z m → fetch P n ≡ just (instr-ctrl (c-branch-reg r z m)) → ImgL m)
            (no-lrec : ∀ n k r → fetch P n ≡ just (instr-load (s-word (p-rec k)) r) → ⊥)
            (no-srec : ∀ n k r → fetch P n ≡ just (instr-store r (p-rec k)) → ⊥)
+           (no-list : ∀ n l → fetch P n ≡ just (instr-list l) → ⊥)
            where
     private
       just-inj : ∀ {X : Set} {x y : X} → just x ≡ just y → x ≡ y
@@ -197,6 +199,17 @@ module _ (C : Classes) (small : 3 + count C ≤ rec-size)
               go (w-lab _ ())
               go (w-own q′ i′ _ ft ei) = no-srec (suc q′) k r (trans ft (cong just (site-same ei (λ f ()))))
 
+      no-list′ : ∀ n l → fetch P′ n ≡ just (instr-list l) → ⊥
+      no-list′ n l f = go (where-P′ n _ f)
+        where go : WhereP′ n (instr-list l) → ⊥
+              go (w-start _ ())
+              go (w-jmp _ ())
+              go (w-rou j _ rf) = no (rou ks j _ rf)
+                where no : RouI ks (instr-list l) → ⊥
+                      no ()
+              go (w-lab _ ())
+              go (w-own q′ i′ _ ft ei) = no-list (suc q′) l (trans ft (cong just (site-same ei (λ f ()))))
+
       -- a called site is no allocation and no free (those are calls)
       no-alloc : ∀ ar k x → ¬ instr-alloc-heap ar k ≡ site-call x
       no-alloc ar k x e = nope (heapOpView x) e
@@ -263,7 +276,7 @@ module _ (C : Classes) (small : 3 + count C ≤ rec-size)
              → Machine.trace (δ env (compile (Rooms.room-checks (FrameSemantics.fs-rooms FS) (expand C P′)))) init ⊑ᵗ⟨ _≡_ ⟩ ⟦ just q ⟧IRᵗ (fs-numerics FS) (FrameSemantics.fs-interp FS)
     sim-call tb fl =
       ES.sim-exp C small in-range fits q b rsv (skip ks ++ map site-call T) env Sz uniform
-        sz-alloc′ sz-free′ sz-chain′ (lab′ ImgL skip-img img) (jmp′ ImgL skip-img jmp-lbl) br′ brr′ no-lrec′ no-srec′ em′ snd′ tb shows′
+        sz-alloc′ sz-free′ sz-chain′ (lab′ ImgL skip-img img) (jmp′ ImgL skip-img jmp-lbl) br′ brr′ no-lrec′ no-srec′ no-list′ em′ snd′ tb shows′
       where
         shows′ : FlatShows FS P′ start q
         shows′ k = let (N , e , c) = fl k ; (m , ee , ec) = R.start-ev start refl refl refl G₁ N

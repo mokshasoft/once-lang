@@ -70,9 +70,10 @@ module _ (C : Classes) (P : AbstractTrace) (Sz : ℕ → Set)
   Step i fs gs = Σ ℕ λ N → Σ FlatState λ gs′ → Σ (FlatSteps E (suc N) gs gs′) λ c
                → (ctrl-of i ≤ chain-ctrls c) × Rel C P Sz (flat-exec-instr i P fs) gs′
 
-  -- the primitive program has no record word (the expansion adds them)
+  -- the primitive program has no record word (the expansion adds them), and holds no free list itself (a loop's
+  -- own hold on one, `instr-list`: its run needs the lists in the primitive's state, plan 0.159)
   NoRecI : AbstractInstr → Set
-  NoRecI i = (∀ k r → i ≡ instr-load (s-word (p-rec k)) r → ⊥) × (∀ k r → i ≡ instr-store r (p-rec k) → ⊥)
+  NoRecI i = (∀ k r → i ≡ instr-load (s-word (p-rec k)) r → ⊥) × (∀ k r → i ≡ instr-store r (p-rec k) → ⊥) × (∀ o → i ≡ instr-list o → ⊥)
 
   -- an instruction the expansion keeps: one step
   kept : ∀ {fs gs} (R : Rel C P Sz fs gs) i → fetch P (fpc fs) ≡ just i → expand-at C (fpc fs + 0) i ≡ i ∷ []
@@ -116,7 +117,7 @@ module _ (C : Classes) (P : AbstractTrace) (Sz : ℕ → Set)
   dispatch R (instr-load src r) f em ns nr h nf wf cw =
     kept R _ f refl h (S.step-load C P Sz R src r (λ k e → proj₁ nr k r (cong (λ x → instr-load x r) e)) f nf)
   dispatch R (instr-store r pl) f em ns nr h nf wf cw =
-    kept R _ f refl h (S.step-store C P Sz R r pl (λ k e → proj₂ nr k r (cong (instr-store r) e)) f nf)
+    kept R _ f refl h (S.step-store C P Sz R r pl (λ k e → proj₁ (proj₂ nr) k r (cong (instr-store r) e)) f nf)
   dispatch R instr-call-closure f em ns nr h nf wf cw = kept R _ f refl h (S.step-call-clo C P Sz R f nf)
   dispatch R (instr-sigop si) f em ns nr h nf wf cw = kept R _ f refl h (S.step-sigop C P Sz R si f nf)
   dispatch R instr-save-closure-reg f em ns nr h nf wf cw = kept R _ f refl h (S.step-save-clo C P Sz R f nf)
@@ -124,6 +125,7 @@ module _ (C : Classes) (P : AbstractTrace) (Sz : ℕ → Set)
   dispatch R (instr-reg-op out-nz) f em ns nr h nf wf cw = kept R _ f refl h (S.step-nz C P Sz R f nf)
   dispatch R (instr-reg-op out-z) f em ns nr h nf wf cw = kept R _ f refl h (S.step-z C P Sz R f nf)
   dispatch R (instr-reg-op (r-dead d)) f em ns nr h nf wf cw = kept R _ f refl h (S.step-dead C P Sz R d f)
+  dispatch R (instr-reg-op (r-bit d)) f em ns nr h nf wf cw = kept R _ f refl h (S.step-bit C P Sz R d f nf)
   dispatch R (instr-reg-op (r-sigop si as d)) f em ns nr h nf wf cw = kept R _ f refl h (S.step-rsigop C P Sz R si as d f nf)
   dispatch R (instr-free-heap k) f em ns nr h nf wf cw = 5 , free-run (FR.step-free R k f h nf)
     where
@@ -143,6 +145,12 @@ module _ (C : Classes) (P : AbstractTrace) (Sz : ℕ → Set)
   dispatch R (instr-ctrl (c-call-fn fn)) f em ns nr h nf wf cw = kept R _ f refl h (S.step-call-fn C P Sz R fn f)
   dispatch R (instr-ctrl (c-ret b)) f em ns nr h nf wf cw = kept R _ f refl h (S.step-ret C P Sz R b f)
   dispatch R (instr-ctrl c-leave) f em ns nr h nf wf cw = kept R _ f refl h (S.step-leave C P Sz R f)
+  dispatch R i@(instr-ctrl (c-push r)) f em ns nr h nf wf cw = kept R _ f refl h (S.step-push C P Sz R r (S.next-pc C P Sz R i f refl) nf)
+  dispatch R i@(instr-ctrl (c-keep r)) f em ns nr h nf wf cw = kept R _ f refl h (S.step-push C P Sz R r (S.next-pc C P Sz R i f refl) nf)
+  dispatch R i@(instr-ctrl (c-push-at r k)) f em ns nr h nf wf cw = kept R _ f refl h (S.step-push-at C P Sz R r k (S.next-pc C P Sz R i f refl) nf)
+  dispatch R i@(instr-ctrl (c-pop r)) f em ns nr h nf wf cw = kept R _ f refl h (S.step-pop C P Sz R r (S.next-pc C P Sz R i f refl))
+  dispatch R (instr-ctrl (c-call-top fn)) f em ns nr h nf wf cw = kept R _ f refl h (S.step-call-top C P Sz R fn f)
+  dispatch R (instr-list o) f em ns nr h nf wf cw = ⊥-elim (proj₂ (proj₂ nr) o refl)
   -- the instructions an image holds none of
   dispatch R (instr-room _) f () ns nr h nf wf cw
   dispatch R (instr-ctrl (c-start b rsv)) f em ns nr h nf wf cw = ⊥-elim (ns b rsv refl)

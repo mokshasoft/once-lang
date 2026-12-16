@@ -38,6 +38,7 @@ open import Data.Maybe.Properties using (just-injective)
 open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.Sum using (inj₁; inj₂)
 import Data.Sum
+open import Once.CCC.Machine.FnCall using (FnCall; fc-fn; fc-top)
 open import Once.CCC.Machine.SMCore
 import Once.Arith.CmpOp
 open import Once.CCC.Label using (LabelId; EntryId; e-fn; e-thunk)
@@ -471,16 +472,13 @@ run-link-nothing .(room-checks src) .(L.lift src fs₀ p) (mkRunLow src fs₀ p 
 ret-saved : ∀ prog (fs : FlatState) → RunLow prog fs → ∀ rpc rest → fret fs ≡ rpc ∷ rest
           → Σ Frame (λ f₀ → Σ ℕ (λ b₀ → Σ (List (Frame × ℕ)) (λ frs → saved-frames (falloc fs) ≡ (f₀ , b₀) ∷ frs)))
 ret-saved .(room-checks src) .(L.lift src fs₀ p) (mkRunLow src fs₀ p refl r refl pc) rpc rest req
-  = go (fret fs₀) refl (RW.FrameWF.fw-stack (RW.run-frame-wf-at src fs₀ r)) req
+  = go refl (RW.FrameWF.fw-stack (RW.run-frame-wf-at src fs₀ r)) req
   where
-    go : ∀ (rs : List ℕ) → fret fs₀ ≡ rs → RW.RetMatch src (saved-frames (falloc fs₀)) (fret fs₀)
-       → map (L.ret-map src) rs ≡ rpc ∷ rest
-       → Σ Frame (λ f₀ → Σ ℕ (λ b₀ → Σ (List (Frame × ℕ)) (λ frs → saved-frames (falloc fs₀) ≡ (f₀ , b₀) ∷ frs)))
-    go (x ∷ xs) e rm _ = cons (saved-frames (falloc fs₀)) refl (subst (RW.RetMatch src (saved-frames (falloc fs₀))) e rm)
-      where
-        cons : ∀ (frs′ : List (Frame × ℕ)) → saved-frames (falloc fs₀) ≡ frs′ → RW.RetMatch src frs′ (x ∷ xs)
-             → Σ Frame (λ f₀ → Σ ℕ (λ b₀ → Σ (List (Frame × ℕ)) (λ frs → saved-frames (falloc fs₀) ≡ (f₀ , b₀) ∷ frs)))
-        cons .((_ , _) ∷ _) e′ (RW.rm-∷ _ _) = _ , _ , _ , e′
+    go : ∀ {frs ms rs} → saved-frames (falloc fs₀) ≡ frs → RW.RetMatch src frs ms rs → map (L.ret-map src) rs ≡ rpc ∷ rest
+       → Σ Frame (λ f₀ → Σ ℕ (λ b₀ → Σ (List (Frame × ℕ)) (λ frs′ → saved-frames (falloc fs₀) ≡ (f₀ , b₀) ∷ frs′)))
+    go e (RW.rm-∷ _ _) _ = _ , _ , _ , e
+    go e (RW.rm-w _)   _ = _ , _ , _ , e
+    go e RW.rm-[]      ()
 
 -- the emitter's fences: what an image instruction may be (a check is one)
 frame-op-absurd : ∀ prog (fs : FlatState) (i : AbstractInstr) → RunLow prog fs
@@ -515,14 +513,16 @@ run-ptr-bounds : ∀ prog (fs : FlatState) → RunLow prog fs → PtrBoundsWF fs
 run-ptr-bounds .(room-checks src) .(L.lift src fs₀ p) (mkRunLow src fs₀ p refl r refl pc) = RW.run-ptr-bounds src fs₀ r
 
 -- a direct call resolves (the entry scan commutes with the map)
-emitted-call-fn-resolves : ∀ prog (fs : FlatState) (f : CN) → RunLow prog fs
-                         → fetch prog (fpc fs) ≡ just (instr-ctrl (c-call-fn f))
+emitted-call-fn-resolves : ∀ prog (fs : FlatState) {i} (f : CN) → FnCall i f → RunLow prog fs
+                         → fetch prog (fpc fs) ≡ just i
                          → Σ ℕ (λ j → find-fn prog f ≡ just j)
-emitted-call-fn-resolves .(room-checks src) .(L.lift src fs₀ p) f (mkRunLow src fs₀ p refl r refl pc) ft
-  with low-view src fs₀ p pc ft
-... | at-check k () _
-... | at-image _ _ fy ey with RW.emitted-call-fn-resolves src fs₀ f r (image-at {src} {fs₀} fy ey (λ _ _ ()))
-...   | j , e = φ src j , trans (find-entry-room src (e-fn f)) (cong (mmap (φ src)) e)
+emitted-call-fn-resolves .(room-checks src) .(L.lift src fs₀ p) {i} f c (mkRunLow src fs₀ p refl r refl pc) ft = at c (low-view src fs₀ p pc ft)
+  where
+    up : Σ ℕ (λ j → find-fn src f ≡ just j) → Σ ℕ (λ j → find-fn (room-checks src) f ≡ just j)
+    up (j , e) = φ src j , trans (find-entry-room src (e-fn f)) (cong (mmap (φ src)) e)
+    at : FnCall i f → LowView src fs₀ p i → Σ ℕ (λ j → find-fn (room-checks src) f ≡ just j)
+    at fc-fn  (at-image _ _ fy ey) = up (RW.emitted-call-fn-resolves src fs₀ f fc-fn r (image-at {src} {fs₀} fy ey (λ _ _ ())))
+    at fc-top (at-image _ _ fy ey) = up (RW.emitted-call-fn-resolves src fs₀ f fc-top r (image-at {src} {fs₀} fy ey (λ _ _ ())))
 
 -- …and a closure call's shape: the machine's gate too (`Flat.call-ok`)
 call-site-shape : ∀ prog (fs : FlatState) → RunLow prog fs → LocState.halted (floc fs) ≡ false
@@ -596,13 +596,15 @@ low-step-image .(room-checks src) .(RoomSim.lift {FS} src fs₀ p) i (mkRunLow s
 ret-lands-check : ∀ prog (fs : FlatState) → RunLow prog fs → ∀ rpc rest → fret fs ≡ rpc ∷ rest
                 → Σ Room (λ k → fetch prog rpc ≡ just (instr-room k))
 ret-lands-check .(room-checks src) .(L.lift src fs₀ p) (mkRunLow src fs₀ p refl r refl pc) rpc rest req
-  = go (fret fs₀) (saved-frames (falloc fs₀)) (RW.FrameWF.fw-stack (RW.run-frame-wf-at src fs₀ r)) req
+  = go (RW.FrameWF.fw-stack (RW.run-frame-wf-at src fs₀ r)) req
   where
     open import Once.CCC.Codegen.RoomChecksFacts (FrameSemantics.fs-rooms FS) using (module NeedFacts)
     open NeedFacts {FS} using (boundary-next; call-boundary)
-    go : ∀ (rs : List ℕ) (frs : List (Frame × ℕ)) → RW.RetMatch src frs rs → map (L.ret-map src) rs ≡ rpc ∷ rest
+    go : ∀ {frs ms rs} → RW.RetMatch src frs ms rs → map (L.ret-map src) rs ≡ rpc ∷ rest
        → Σ Room (λ k → fetch (room-checks src) rpc ≡ just (instr-room k))
-    go .(_ ∷ _) .(_ ∷ _) (RW.rm-∷ (q , refl , c , fq , ci) _) e =
+    go RW.rm-[]     ()
+    go (RW.rm-w m)  e = go m e
+    go (RW.rm-∷ (q , refl , c , fq , ci) _) e =
       subst (λ z → Σ Room (λ k → fetch (room-checks src) z ≡ just (instr-room k))) (cong head′ e)
         (boundary-next src (φ src q) (trans (fetch-room src q) (cong (mmap (re (rsv-of src))) fq)) (trans (re-boundary? (rsv-of src) c) (call-boundary c ci)))
       where head′ : List ℕ → ℕ

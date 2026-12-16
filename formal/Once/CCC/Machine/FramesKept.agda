@@ -150,8 +150,8 @@ module Keep (Q : Frame × ℕ → Set) (sh : Shifts Q) where
   step-live (instr-free-heap n)    prog fs L = straight-live (instr-free-heap n) fs L
   step-live (instr-free-chain n)   prog fs L = straight-live (instr-free-chain n) fs L
   step-live (instr-room n)         prog fs L = straight-live (instr-room n) fs L
-  step-live (instr-ctrl (c-push r))      prog fs L = push-live (readReg (regs (floc fs)) r) fs L
-  step-live (instr-ctrl (c-keep r))      prog fs L = push-live (readReg (regs (floc fs)) r) fs L
+  step-live (instr-ctrl (c-push r))      prog fs L = PP.push-keeps Live r fs (λ v _ → push-live v fs L) L
+  step-live (instr-ctrl (c-keep r))      prog fs L = PP.push-keeps Live r fs (λ v _ → push-live v fs L) L
   step-live (instr-ctrl (c-push-at r k)) prog fs L = PP.push-at-keeps Live r k fs (λ v _ → push-live v fs L) L L
   step-live (instr-ctrl (c-pop r))       prog fs L = pop-live r fs L
   step-live (instr-ctrl (c-call-top f))  prog fs L = call-live (find-fn prog f) fs L

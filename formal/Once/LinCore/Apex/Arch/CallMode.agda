@@ -76,7 +76,7 @@ module NewImageC (tbl : List IRFun) (ir : Once.IR.IR Once.IRTy.Unit Once.IRTy.Un
                    emitted LI.flat-sound
                    ks-pos (λ k m → OS.outline-sz ksᶜ LI.budget start-stack-words LI.tail k m) ks-in
                    (λ q k f → OS.in-dsizes-chain image (Data.Nat.suc q) k f) SW.skip-apart SW.calls-apart out-at SW.skip-labels
-                   SW.img-path SW.jmp-path SW.br-path SW.brr-path LI.no-lrec LI.no-srec
+                   SW.img-path SW.jmp-path SW.br-path SW.brr-path LI.no-lrec LI.no-srec LI.no-list
                    (table P‴ bs namedᶜ (ext-missᶜ O)) LI.flat-ir
 
     -- ★★ THE CALL MODE'S FILE (what the compiler writes by default) runs with the program's trace,

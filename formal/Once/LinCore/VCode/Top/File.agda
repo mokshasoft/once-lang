@@ -41,6 +41,7 @@ import Once.LinCore.VCode.Emit.RegisterResidue
 import Once.LinCore.Bridge.Program.Build
 import Once.LinCore.Compile.ImageAndFile
 import Once.LinCore.VCode.Apex.Image
+import Once.LinCore.VCode.Image.Facts
 import Once.LinCore.VCode.Top.FlatFacts
 import Once.LinCore.VCode.Top.ImageFacts
 import Once.LinCore.VCode.Top.Route
@@ -69,16 +70,18 @@ FileWf = (a : Once.CCC.Codegen.AllocExpandClasses.Alloc) (inl : Bool)
 -- the arch's register facts at the simulation (`Target/<arch>/VTopLink`)
 module _ (I : Once.LinCore.VCode.Emit.RegisterResidue.Inst (fs-numerics (ArchSim.FS A)) {ArchSim.FS A} (Backend.reg-ops B))
          -- the flat theorem at the compiler's image (`VCode.Top.Flat`)
-         (fs : Once.LinCore.VCode.Top.FlatFacts.FlatSound A tbl ir bf k) (fi : Once.LinCore.VCode.Top.FlatFacts.FlatIr A tbl ir bf k) where
+         (fs : Once.LinCore.VCode.Top.FlatFacts.FlatSound A tbl ir bf k) (fi : Once.LinCore.VCode.Top.FlatFacts.FlatIr A tbl ir bf k)
+         -- no loop of the image holds a free list itself (plan 0.159: the other programs' theorem is owed, `VCodeCorrect`)
+         (nl : ∀ inl al → Once.LinCore.VCode.Image.Facts.IP.NoList A tbl ir bf k inl al) where
 
   -- ★★ the statements hold, given that the arch's table reads only its keys (`Target/<arch>/ExtMissArch`)
   file-tr : BlockEnvSound A → FileTr
   file-tr bes al inl ex = Once.LinCore.VCode.Top.Route.file-tr A tbl ir bf k inl al _ _
                  (fs inl al) (fi inl al)
-                 (Once.LinCore.VCode.Top.ImageFacts.factsT A tbl ir bf k inl al (Once.LinCore.VCode.Emit.RegisterResidue.Inst.memop I) (Once.LinCore.VCode.Emit.RegisterResidue.Inst.immop I) (Once.LinCore.VCode.Image.SymbolsCompiled.symT A tbl ir bf k inl al))
+                 (Once.LinCore.VCode.Top.ImageFacts.factsT A tbl ir bf k inl al (Once.LinCore.VCode.Emit.RegisterResidue.Inst.memop I) (Once.LinCore.VCode.Emit.RegisterResidue.Inst.immop I) (nl inl al) (Once.LinCore.VCode.Image.SymbolsCompiled.symT A tbl ir bf k inl al))
                  al ex (Once.LinCore.VCode.Image.ExternalMiss.ext-missV A tbl ir bf k inl al bes)
 
   file-wf : FileWf
   file-wf al inl = Once.LinCore.VCode.Top.Route.file-wf A tbl ir bf k inl al _ _
                  (fs inl al) (fi inl al)
-                 (Once.LinCore.VCode.Top.ImageFacts.factsT A tbl ir bf k inl al (Once.LinCore.VCode.Emit.RegisterResidue.Inst.memop I) (Once.LinCore.VCode.Emit.RegisterResidue.Inst.immop I) (Once.LinCore.VCode.Image.SymbolsCompiled.symT A tbl ir bf k inl al)) al
+                 (Once.LinCore.VCode.Top.ImageFacts.factsT A tbl ir bf k inl al (Once.LinCore.VCode.Emit.RegisterResidue.Inst.memop I) (Once.LinCore.VCode.Emit.RegisterResidue.Inst.immop I) (nl inl al) (Once.LinCore.VCode.Image.SymbolsCompiled.symT A tbl ir bf k inl al)) al

@@ -233,7 +233,7 @@ live-before al r r′ (pos , lt , fr) ne = pos , lt , trans (cong (_∨ AllocSta
 -- 4. ★ The free's step
 ------------------------------------------------------------------------
 
-open import Once.CCC.Codegen.AllocExpandRel {FS} using (Rel; module Rel; Chain)
+open import Once.CCC.Codegen.AllocExpandRel {FS} using (Rel; module Rel; Chain; chain-frame)
 open import Once.CCC.Codegen.AllocExpandRen {FS} using (rhl; rv)
 open import Once.CCC.Codegen.AllocExpandPc {FS} using (off; off-suc; fetch-exp)
 open import Once.CCC.Codegen.AllocExpandStep {FS} using (module L)
@@ -275,14 +275,6 @@ module Step (C : Classes) (P : AbstractTrace) (Sz : ℕ → Set)
           nz zero    e = ⊥-elim (Data.Nat.Properties.<-irrefl refl (subst (0 <_) (trans (sym (b-size B)) (trans (cong (AllocState.block-size (falloc fs)) e) (r-rec0 R))) k>0))
       below : b-ref B < AllocState.next-heap-ref (falloc fs)
       below = Data.Nat.Properties.≰⇒> λ ge → Data.Nat.Properties.<-irrefl refl (subst (0 <_) (trans (sym (b-size B)) (r-unsized R (b-ref B) ge)) k>0)
-
-  -- a chain read through a heap that agrees on its cells
-  chain-frame : ∀ (h h′ : HeapMem FS) σ (bs : List ℕ) v
-              → (∀ b → b ∈ bs → h′ (heap-loc (mkHeapRef b) 0) ≡ h (heap-loc (mkHeapRef b) 0))
-              → Chain h σ bs v → Chain h′ σ bs v
-  chain-frame h h′ σ []       v same c = c
-  chain-frame h h′ σ (b ∷ bs) v same (e , w , hw , c) =
-    e , w , trans (same b (here refl)) hw , chain-frame h h′ σ bs w (λ b′ m → same b′ (there m)) c
 
   -- a list with the block pushed on its class
   push-at : ∀ {c c′ : ℕ} → Relation.Nullary.Dec (c ≡ c′) → ℕ → List ℕ → List ℕ
@@ -390,22 +382,22 @@ module Step (C : Classes) (P : AbstractTrace) (Sz : ℕ → Set)
           lists′ : ℕ → List ℕ
           lists′ c = push-at (c Data.Nat.≟ c₀) (ρ R r) (lists R c)
           -- a list's old blocks: their links are as they were
-          chain-kept : ∀ c v → Chain (LocState.heapMem (floc gs)) (σ R) (lists R c) v → Chain (LocState.heapMem (floc G)) (σ R) (lists R c) v
-          chain-kept c v ch = chain-frame (LocState.heapMem (floc gs)) (LocState.heapMem (floc G)) (σ R) (lists R c) v
+          chain-kept : ∀ c v → Chain (LocState.heapMem (floc gs)) (lists R c) v → Chain (LocState.heapMem (floc G)) (lists R c) v
+          chain-kept c v ch = chain-frame (LocState.heapMem (floc gs)) (LocState.heapMem (floc G)) (lists R c) v
                                 (λ b′ m → kept (heap-loc (mkHeapRef b′) 0) (r-lpos R c b′ m) (λ e′ → r-not-free R r c b′ lv m (sym e′))) ch
           heads′ : ∀ c → c < count C → Σ (StoredValue FS) λ v → LocState.heapMem (floc G) (rec-loc (head-word c)) ≡ just v
-                                                             × Chain (LocState.heapMem (floc G)) (σ R) (lists′ c) v
+                                                             × Chain (LocState.heapMem (floc G)) (lists′ c) v
           heads′ c c< = hd′ (c Data.Nat.≟ c₀)
             where
               hd′ : ∀ (d : Relation.Nullary.Dec (c ≡ c₀)) → Σ (StoredValue FS) λ v → LocState.heapMem (floc G) (rec-loc (head-word c)) ≡ just v
-                                                                                × Chain (LocState.heapMem (floc G)) (σ R) (push-at d (ρ R r) (lists R c)) v
+                                                                                × Chain (LocState.heapMem (floc G)) (push-at d (ρ R r) (lists R c)) v
               hd′ (yes refl) = blk (ρ R r) , RR.out-head , refl , v₀ , RR.out-link , chain-kept c₀ v₀ (proj₂ (proj₂ hds))
               hd′ (no ne) = old (r-heads R c c<)
                 where
                   old : (Σ (StoredValue FS) λ v → LocState.heapMem (floc gs) (rec-loc (head-word c)) ≡ just v
-                                                × Chain (LocState.heapMem (floc gs)) (σ R) (lists R c) v)
+                                                × Chain (LocState.heapMem (floc gs)) (lists R c) v)
                       → Σ (StoredValue FS) λ v → LocState.heapMem (floc G) (rec-loc (head-word c)) ≡ just v
-                                                × Chain (LocState.heapMem (floc G)) (σ R) (lists R c) v
+                                                × Chain (LocState.heapMem (floc G)) (lists R c) v
                   old (v , e′ , ch) = v , trans (RR.out-other (rec-loc (head-word c)) (λ e″ → ne (suc-inj (suc-inj (suc-inj (cong HeapLocation.heap-offset e″)))))
                                                    (λ e″ → b≢0 (sym (cong ref-of e″))) (λ ()) ) e′
                                     , chain-kept c v ch
@@ -414,11 +406,11 @@ module Step (C : Classes) (P : AbstractTrace) (Sz : ℕ → Set)
                       suc-inj refl = refl
           R′ : Rel C P Sz fs′ G
           R′ = record
-            { ρ = ρ R ; σ = σ R ; lists = lists′
+            { ρ = ρ R ; lists = lists′
             ; r-pc = trans (cong (λ z → suc (suc (suc (suc (suc (suc z)))))) (r-pc R))
                            (sym (trans (off-suc C 0 P pc (instr-free-heap k) f) (Data.Nat.Properties.+-comm (off C 0 P pc) 6)))
             ; r-ret = r-ret R ; r-link = r-link R
-            ; r-frame = r-frame R ; r-saved = r-saved R ; r-slots = r-slots R ; r-next-slot = r-next-slot R
+            ; r-frame = r-frame R ; r-saved = r-saved R ; r-slots = r-slots R ; r-next-slot = r-next-slot R ; r-marks = r-marks R
             ; r-inj = inj′
             ; r-loc = record
                 { l-regs = λ { Input1 ok → L.LRel.l-regs (r-loc R) Input1 ok
@@ -437,22 +429,19 @@ module Step (C : Classes) (P : AbstractTrace) (Sz : ℕ → Set)
             ; r-clo = r-clo R
             ; r-size = r-size R
             ; r-below = λ r′ l → r-below R r′ (proj₁ (to′ r′ l))
-            ; r-not-σ = λ r′ l → r-not-σ R r′ (proj₁ (to′ r′ l))
             ; r-not-free = λ r′ c b′ l m → nfree r′ c b′ l (push-mem (c Data.Nat.≟ c₀) (ρ R r) (lists R c) b′ m)
             ; r-heads = heads′
-            ; r-sent = trans (kept (heap-loc (mkHeapRef (σ R)) 0) (r-σpos R) (λ e″ → r-not-σ R r lv (sym e″))) (r-sent R)
             ; r-lpos = λ c b′ m → lpos c b′ (push-mem (c Data.Nat.≟ c₀) (ρ R r) (lists R c) b′ m)
-            ; r-σpos = r-σpos R
+           
             ; r-nofree = r-nofree R
             ; r-unsized = r-unsized R
             ; r-rec0 = r-rec0 R
             ; r-csize = λ r′ l → r-csize R r′ (proj₁ (to′ r′ l))
             ; r-lsize = λ c b′ m k′ z ec → lsize c b′ (push-mem (c Data.Nat.≟ c₀) (ρ R r) (lists R c) b′ m) k′ z ec
             ; r-lbelow = λ c b′ m → lbelow c b′ (push-mem (c Data.Nat.≟ c₀) (ρ R r) (lists R c) b′ m)
-            ; r-lσ = λ c b′ m → lσ c b′ (push-mem (c Data.Nat.≟ c₀) (ρ R r) (lists R c) b′ m)
             ; r-luniq = λ c → luniq c (c Data.Nat.≟ c₀)
             ; r-lone = λ c c′ b′ m m′ → lone c c′ b′ (push-mem (c Data.Nat.≟ c₀) (ρ R r) (lists R c) b′ m) (push-mem (c′ Data.Nat.≟ c₀) (ρ R r) (lists R c′) b′ m′)
-            ; r-σbelow = r-σbelow R ; r-pnext = r-pnext R
+            ; r-next = r-next R ; r-pnext = r-pnext R
             ; r-pfresh = λ r′ le → subst (λ v → AE.freeMark v (AllocState.freed (falloc fs)) r′ ≡ false) (sym (b-ptr B))
                                      (trans (cong (_∨ AllocState.freed (falloc fs) r′) (≡ᵇ-miss r′ r (λ e′ → Data.Nat.Properties.<-irrefl (sym e′) (Data.Nat.Properties.<-≤-trans (proj₁ (proj₂ lv)) le))))
                                             (r-pfresh R r′ le))
@@ -461,9 +450,6 @@ module Step (C : Classes) (P : AbstractTrace) (Sz : ℕ → Set)
               lbelow : ∀ c b′ → (c ≡ c₀ × b′ ≡ ρ R r) Data.Sum.⊎ b′ ∈ lists R c → b′ < AllocState.next-heap-ref (falloc G)
               lbelow c b′ (Data.Sum.inj₁ (_ , refl)) = proj₂ rb
               lbelow c b′ (Data.Sum.inj₂ m) = r-lbelow R c b′ m
-              lσ : ∀ c b′ → (c ≡ c₀ × b′ ≡ ρ R r) Data.Sum.⊎ b′ ∈ lists R c → ¬ b′ ≡ σ R
-              lσ c b′ (Data.Sum.inj₁ (_ , refl)) = r-not-σ R r lv
-              lσ c b′ (Data.Sum.inj₂ m) = r-lσ R c b′ m
               -- the pushed block was on no list
               off-lists : ∀ c → All (λ y → ¬ ρ R r ≡ y) (lists R c)
               off-lists c = Data.List.Relation.Unary.All.tabulate (λ {y} m e′ → r-not-free R r c y lv m e′)

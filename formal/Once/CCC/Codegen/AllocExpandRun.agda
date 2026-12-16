@@ -189,25 +189,18 @@ module _ (prog : AbstractTrace) where
                                          ; fpc = suc (fpc x) }) ib)
                    (cong (λ l → record x { floc = l ; fpc = suc (fpc x) }) (dyn-write (floc x) (heap-loc (mkHeapRef b) 0) (readReg (LocState.regs (floc x)) Output))))))
 
-  -- the emptiness test: at the sentinel (tag 0) the branch is taken, at a link (a heap pointer) not
-  run-branch-taken : ∀ x b l j → readReg (LocState.regs (floc x)) Input1 ≡ blk b
-                   → LocState.heapMem (floc x) (heap-loc (mkHeapRef b) 0) ≡ just (SV-Tag 0)
-                   → find-label prog l ≡ just j → Registers.in1-ok (LocState.regs (floc x)) ≡ true
-                   → LocState.halted (floc x) ≡ false → fetch prog (fpc x) ≡ just (instr-ctrl (c-branch-tag-zero l))
+  -- a register's branch, by its test's answer
+  run-branch-taken : ∀ x c z l j → FlatMachine.polar {FS} z (FlatMachine.reg-test {FS} (falloc x) (floc x) c) ≡ just true
+                   → find-label prog l ≡ just j
+                   → LocState.halted (floc x) ≡ false → fetch prog (fpc x) ≡ just (instr-ctrl (c-branch-reg c z l))
                    → FlatSteps prog 1 x (record x { fpc = j })
-  run-branch-taken x b l j i e fl io h f =
-    one h f (trans (cong (λ g → (FlatMachine.do-branch-test {FS} (FlatMachine.tag-test {FS} (ifRd g (FlatMachine.flat-read-at {FS} (floc x) (ExecFinal.frame-gate {FS} (falloc x) 0 (sv-as-loc (readReg (LocState.regs (floc x)) Input1)))))) l prog x)) io) (trans (cong (λ v → FlatMachine.do-branch-test {FS} (FlatMachine.tag-test {FS} (FlatMachine.flat-read-at {FS} (floc x) (ExecFinal.frame-gate {FS} (falloc x) 0 (sv-as-loc v)))) l prog x) i)
-                   (trans (cong (λ mv → FlatMachine.do-branch-test {FS} (FlatMachine.tag-test {FS} mv) l prog x) e)
-                          (cong (λ mj → FlatMachine.do-jump {FS} mj x) fl))))
+  run-branch-taken x c z l j t fl h f =
+    one h f (trans (cong (λ mb → FlatMachine.do-branch-test {FS} mb l prog x) t) (cong (λ mj → FlatMachine.do-jump {FS} mj x) fl))
 
-  run-branch-not : ∀ x b l hl → readReg (LocState.regs (floc x)) Input1 ≡ blk b
-                 → LocState.heapMem (floc x) (heap-loc (mkHeapRef b) 0) ≡ just (SV-Ptr (AtDynamic hl))
-                 → Registers.in1-ok (LocState.regs (floc x)) ≡ true
-                 → LocState.halted (floc x) ≡ false → fetch prog (fpc x) ≡ just (instr-ctrl (c-branch-tag-zero l))
+  run-branch-not : ∀ x c z l → FlatMachine.polar {FS} z (FlatMachine.reg-test {FS} (falloc x) (floc x) c) ≡ just false
+                 → LocState.halted (floc x) ≡ false → fetch prog (fpc x) ≡ just (instr-ctrl (c-branch-reg c z l))
                  → FlatSteps prog 1 x (record x { fpc = suc (fpc x) })
-  run-branch-not x b l hl i e io h f =
-    one h f (trans (cong (λ g → (FlatMachine.do-branch-test {FS} (FlatMachine.tag-test {FS} (ifRd g (FlatMachine.flat-read-at {FS} (floc x) (ExecFinal.frame-gate {FS} (falloc x) 0 (sv-as-loc (readReg (LocState.regs (floc x)) Input1)))))) l prog x)) io) (trans (cong (λ v → FlatMachine.do-branch-test {FS} (FlatMachine.tag-test {FS} (FlatMachine.flat-read-at {FS} (floc x) (ExecFinal.frame-gate {FS} (falloc x) 0 (sv-as-loc v)))) l prog x) i)
-                   (cong (λ mv → FlatMachine.do-branch-test {FS} (FlatMachine.tag-test {FS} mv) l prog x) e)))
+  run-branch-not x c z l t h f = one h f (cong (λ mb → FlatMachine.do-branch-test {FS} mb l prog x) t)
 
   run-jmp : ∀ x l j → find-label prog l ≡ just j → LocState.halted (floc x) ≡ false → fetch prog (fpc x) ≡ just (instr-ctrl (c-jmp l))
           → FlatSteps prog 1 x (record x { fpc = j })

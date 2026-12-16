@@ -7,7 +7,7 @@
 -- The primitive alloc hands out the counter's block into its register `d`,
 -- the other scratch registers dropped; its expansion pops the class's list
 -- (eight steps: the head block, its link the new head, the block moved into
--- `d`, the ghost drop) or, at the sentinel, bumps the expanded counter (five
+-- `d`, the ghost drop) or, at null, bumps the expanded counter (five
 -- steps, the primitive itself). Either way the registers are as the
 -- primitive's (`DropScratch.After`), with no save.
 ------------------------------------------------------------------------
@@ -52,9 +52,9 @@ private
 -- The pop: the class's head block handed out, its link the new head
 ------------------------------------------------------------------------
 
-module Pop (prog : AbstractTrace) (x : FlatState) (h b n j₀ : ℕ) (d : AbstractReg) (Ld Lb : LabelId) (w : StoredValue FS) (hlw : HeapLocation)
+module Pop (prog : AbstractTrace) (x : FlatState) (h b n j₀ : ℕ) (d : AbstractReg) (Ld Lb : LabelId) (w : StoredValue FS)
            (f₀ : fetch prog (fpc x) ≡ just (instr-load (s-word (p-rec h)) Input1))
-           (f₁ : fetch prog (1 + fpc x) ≡ just (instr-ctrl (c-branch-tag-zero Lb)))
+           (f₁ : fetch prog (1 + fpc x) ≡ just (instr-ctrl (c-branch-reg (cd-tag Input1) true Lb)))
            (f₂ : fetch prog (2 + fpc x) ≡ just (load-at 0))
            (f₃ : fetch prog (3 + fpc x) ≡ just (store-rec h))
            (f₄ : fetch prog (4 + fpc x) ≡ just (instr-load (s-reg Input1) d))
@@ -64,8 +64,7 @@ module Pop (prog : AbstractTrace) (x : FlatState) (h b n j₀ : ℕ) (d : Abstra
            (f₇ : fetch prog j₀ ≡ just (instr-ctrl (c-label Ld)))
            (hx : LocState.halted (floc x) ≡ false) (nx : AllocState.next-heap-ref (falloc x) ≡ suc n) (rd : regIn FS d ≡ true)
            (hd : LocState.heapMem (floc x) (rec-loc h) ≡ just (blk b))
-           (lnk : LocState.heapMem (floc x) (heap-loc (mkHeapRef b) 0) ≡ just w)
-           (wp : w ≡ SV-Ptr (AtDynamic hlw)) where
+           (lnk : LocState.heapMem (floc x) (heap-loc (mkHeapRef b) 0) ≡ just w) where
 
   x₁ = record x  { floc = record (floc x) { regs = writeReg (LocState.regs (floc x)) Input1 (blk b) } ; fpc = suc (fpc x) }
   x₂ = record x₁ { fpc = suc (fpc x₁) }
@@ -78,7 +77,7 @@ module Pop (prog : AbstractTrace) (x : FlatState) (h b n j₀ : ℕ) (d : Abstra
 
   run : FlatSteps prog 8 x x₈
   run = FlatSteps-++ (run-load-rec-in prog x h n (blk b) nx hx f₀ hd)
-       (FlatSteps-++ (run-branch-not prog x₁ b Lb hlw refl (trans lnk (cong just wp)) refl hx f₁)
+       (FlatSteps-++ (run-branch-not prog x₁ (cd-tag Input1) true Lb refl hx f₁)
        (FlatSteps-++ (run-load-at0 prog x₂ b w refl lnk refl hx f₂)
        (FlatSteps-++ (run-store-rec-live prog x₃ h n nx refl hx f₃)
        (FlatSteps-++ (run-mov-to prog x₄ d refl rd hx f₄)
@@ -97,21 +96,20 @@ module Pop (prog : AbstractTrace) (x : FlatState) (h b n j₀ : ℕ) (d : Abstra
   out-other q n₁ = hw-other (LocState.heapMem (floc x)) (rec-loc h) q w (λ e → n₁ (sym e))
 
 ------------------------------------------------------------------------
--- The bump: the list empty (its head the sentinel), the counter's block
+-- The bump: the list empty (its head null), the counter's block
 ------------------------------------------------------------------------
 
-module Bump (prog : AbstractTrace) (x : FlatState) (h σ n j₁ m : ℕ) (d : AbstractReg) (Lb Ld : LabelId)
+module Bump (prog : AbstractTrace) (x : FlatState) (h n j₁ m : ℕ) (d : AbstractReg) (Lb Ld : LabelId)
             (f₀ : fetch prog (fpc x) ≡ just (instr-load (s-word (p-rec h)) Input1))
-            (f₁ : fetch prog (1 + fpc x) ≡ just (instr-ctrl (c-branch-tag-zero Lb)))
+            (f₁ : fetch prog (1 + fpc x) ≡ just (instr-ctrl (c-branch-reg (cd-tag Input1) true Lb)))
             (fl : find-label prog Lb ≡ just j₁)
             (f₂ : fetch prog j₁ ≡ just (instr-ctrl (c-label Lb)))
             (f₃ : fetch prog (1 + j₁) ≡ just (instr-alloc-heap d m))
             (f₄ : fetch prog (2 + j₁) ≡ just (instr-ctrl (c-label Ld)))
             (hx : LocState.halted (floc x) ≡ false) (nx : AllocState.next-heap-ref (falloc x) ≡ suc n) (rd : regIn FS d ≡ true)
-            (hd : LocState.heapMem (floc x) (rec-loc h) ≡ just (blk σ))
-            (sent : LocState.heapMem (floc x) (heap-loc (mkHeapRef σ) 0) ≡ just (SV-Tag 0)) where
+            (hd : LocState.heapMem (floc x) (rec-loc h) ≡ just (SV-Tag 0)) where
 
-  x₁ = record x  { floc = record (floc x) { regs = writeReg (LocState.regs (floc x)) Input1 (blk σ) } ; fpc = suc (fpc x) }
+  x₁ = record x  { floc = record (floc x) { regs = writeReg (LocState.regs (floc x)) Input1 (SV-Tag 0) } ; fpc = suc (fpc x) }
   x₂ = record x₁ { fpc = j₁ }
   x₃ = record x₂ { fpc = suc j₁ }
   x₄ = record x₃ { floc = record (floc x₃) { regs = writeReg (dropScratch d (LocState.regs (floc x₃))) d (blk (AllocState.next-heap-ref (falloc x₃))) }
@@ -121,15 +119,15 @@ module Bump (prog : AbstractTrace) (x : FlatState) (h σ n j₁ m : ℕ) (d : Ab
   x₅ = record x₄ { fpc = suc (fpc x₄) }
 
   run : FlatSteps prog 5 x x₅
-  run = FlatSteps-++ (run-load-rec-in prog x h n (blk σ) nx hx f₀ hd)
-       (FlatSteps-++ (run-branch-taken prog x₁ σ Lb j₁ refl sent fl refl hx f₁)
+  run = FlatSteps-++ (run-load-rec-in prog x h n (SV-Tag 0) nx hx f₀ hd)
+       (FlatSteps-++ (run-branch-taken prog x₁ (cd-tag Input1) true Lb j₁ refl fl hx f₁)
        (FlatSteps-++ (run-label prog x₂ Lb hx f₂)
        (FlatSteps-++ (run-alloc prog x₃ d m rd hx f₃)
                      (run-label prog x₄ Ld hx f₄))))
 
   -- the registers as the primitive's
   out-regs : After d (blk (AllocState.next-heap-ref (falloc x))) (LocState.regs (floc x)) (LocState.regs (floc x₅))
-  out-regs = after-bump d (blk σ) (blk (AllocState.next-heap-ref (falloc x))) (LocState.regs (floc x))
+  out-regs = after-bump d (SV-Tag 0) (blk (AllocState.next-heap-ref (falloc x))) (LocState.regs (floc x))
 
 ------------------------------------------------------------------------
 -- The renaming extended at the new block
@@ -202,7 +200,7 @@ lrel-ρ {ρ} {ρ′} {Lv} {s = s} {t} n ag wf lb R = record
 -- ★ The alloc's step
 ------------------------------------------------------------------------
 
-open import Once.CCC.Codegen.AllocExpandRel {FS} using (Rel; module Rel; Chain)
+open import Once.CCC.Codegen.AllocExpandRel {FS} using (Rel; module Rel; Chain; chain-frame)
 open import Once.CCC.Codegen.AllocExpandPc {FS} using (off; off-suc; fetch-exp; own-label; scan-bump; scan-done)
 open import Data.List.Membership.Propositional using (_∈_)
 open import Data.List.Relation.Unary.Any using (here; there)
@@ -256,11 +254,6 @@ module AStep (C : Classes) (P : AbstractTrace) (Sz : ℕ → Set)
 
   E = expand C P
 
-  -- a chain's head is a heap pointer (a block's, or the sentinel's)
-  chain-ptr : ∀ (hp : HeapMem FS) σ bs v → Chain hp σ bs v → Σ HeapLocation λ hl → v ≡ SV-Ptr (AtDynamic hl)
-  chain-ptr hp σ []       v e       = heap-loc (mkHeapRef σ) 0 , e
-  chain-ptr hp σ (b ∷ bs) v (e , _) = heap-loc (mkHeapRef b) 0 , e
-
   -- a number below another: the other is a successor
   succ-of : ∀ {a m} → a < m → Σ ℕ λ n → m ≡ suc n
   succ-of {m = suc n} _ = n , refl
@@ -288,8 +281,8 @@ module AStep (C : Classes) (P : AbstractTrace) (Sz : ℕ → Set)
 
     hg : LocState.halted (floc gs) ≡ false
     hg = trans (L.LRel.l-halt (r-loc R)) hx
-    n = proj₁ (succ-of (r-σbelow R))
-    nx = proj₂ (succ-of (r-σbelow R))
+    n = proj₁ (succ-of (r-next R))
+    nx = proj₂ (succ-of (r-next R))
     hds = r-heads R c₀ (in-range k)
     v₀ = proj₁ hds
 
@@ -321,13 +314,11 @@ module AStep (C : Classes) (P : AbstractTrace) (Sz : ℕ → Set)
     private
       module FA = Fresh (falloc fs) k
 
-    ch : Chain (LocState.heapMem (floc gs)) (σ R) (b ∷ bs) v₀
-    ch = subst (λ l → Chain (LocState.heapMem (floc gs)) (σ R) l v₀) eL (proj₂ (proj₂ hds))
+    ch : Chain (LocState.heapMem (floc gs)) (b ∷ bs) v₀
+    ch = subst (λ l → Chain (LocState.heapMem (floc gs)) l v₀) eL (proj₂ (proj₂ hds))
     w = proj₁ (proj₂ ch)
     lnk = proj₁ (proj₂ (proj₂ ch))
     chw = proj₂ (proj₂ (proj₂ ch))
-    hlw = proj₁ (chain-ptr (LocState.heapMem (floc gs)) (σ R) bs w chw)
-    wp = proj₂ (chain-ptr (LocState.heapMem (floc gs)) (σ R) bs w chw)
     hd : LocState.heapMem (floc gs) (rec-loc h) ≡ just (blk b)
     hd = trans (proj₁ (proj₂ hds)) (cong just (proj₁ ch))
     b∈ : b ∈ lists R c₀
@@ -335,12 +326,12 @@ module AStep (C : Classes) (P : AbstractTrace) (Sz : ℕ → Set)
     b≢0 : ¬ b ≡ 0
     b≢0 e′ = Data.Nat.Properties.<-irrefl (sym e′) (r-lpos R c₀ b b∈)
 
-    module PP = Pop E gs h b n (9 + fpc gs) d (lb-done site) (lb-bump site) w hlw
-                  (fe 0 (instr-load (s-word (p-rec h)) Input1) refl) (fe 1 (instr-ctrl (c-branch-tag-zero (lb-bump site))) refl)
+    module PP = Pop E gs h b n (9 + fpc gs) d (lb-done site) (lb-bump site) w
+                  (fe 0 (instr-load (s-word (p-rec h)) Input1) refl) (fe 1 (instr-ctrl (c-branch-reg (cd-tag Input1) true (lb-bump site))) refl)
                   (fe 2 (load-at 0) refl) (fe 3 (store-rec h) refl) (fe 4 (instr-load (s-reg Input1) d) refl)
                   (fe 5 (instr-reg-op (r-dead d)) refl) (fe 6 (instr-ctrl (c-jmp (lb-done site))) refl)
                   fl-done (fe 9 (instr-ctrl (c-label (lb-done site))) refl)
-                  hg nx rd hd lnk wp
+                  hg nx rd hd lnk
     G = PP.x₈
 
     ρ′ = ext (ρ R) p b
@@ -398,14 +389,9 @@ module AStep (C : Classes) (P : AbstractTrace) (Sz : ℕ → Set)
     lpos′ c b′ m = r-lpos R c b′ m
 
     chain-G : ∀ c v l → (∀ y → y ∈ l → y ∈ lists R c)
-            → Chain (LocState.heapMem (floc gs)) (σ R) l v → Chain (LocState.heapMem (floc G)) (σ R) l v
-    chain-G c v l sub chl = chain-frame′ l v sub chl
-      where
-        chain-frame′ : ∀ l′ v′ → (∀ y → y ∈ l′ → y ∈ lists R c) → Chain (LocState.heapMem (floc gs)) (σ R) l′ v′ → Chain (LocState.heapMem (floc G)) (σ R) l′ v′
-        chain-frame′ []       v′ sub′ c′ = c′
-        chain-frame′ (y ∷ ys) v′ sub′ (e′ , u , hu , c′) =
-          e′ , u , trans (kept (heap-loc (mkHeapRef y) 0) (lpos′ c y (sub′ y (here refl)))) hu
-             , chain-frame′ ys u (λ z m → sub′ z (there m)) c′
+            → Chain (LocState.heapMem (floc gs)) l v → Chain (LocState.heapMem (floc G)) l v
+    chain-G c v l sub = chain-frame (LocState.heapMem (floc gs)) (LocState.heapMem (floc G)) l v
+                          (λ y m → kept (heap-loc (mkHeapRef y) 0) (lpos′ c y (sub y m)))
 
     size′ : ∀ r → r < suc p → AllocState.block-size (falloc fs′) r ≤ AllocState.block-size (falloc G) (ρ′ r)
     size′ r lt = by (Data.Nat.Properties.m≤n⇒m<n∨m≡n (Data.Nat.Properties.≤-pred lt))
@@ -418,10 +404,10 @@ module AStep (C : Classes) (P : AbstractTrace) (Sz : ℕ → Set)
 
     R′ : Rel C P Sz fs′ G
     R′ = record
-      { ρ = ρ′ ; σ = σ R ; lists = lists′
+      { ρ = ρ′ ; lists = lists′
       ; r-pc = pc-after (suc (9 + fpc gs)) refl
       ; r-ret = r-ret R ; r-link = r-link R
-      ; r-frame = r-frame R ; r-saved = r-saved R ; r-slots = r-slots R ; r-next-slot = r-next-slot R
+      ; r-frame = r-frame R ; r-saved = r-saved R ; r-slots = r-slots R ; r-next-slot = r-next-slot R ; r-marks = r-marks R
       ; r-inj = inj′
       ; r-loc = record
           { l-regs = proj₁ (after-rel (rv ρ′) (after-alloc d (blk p) (LocState.regs (floc fs))) PP.out-regs (cong blk (sym (ext-at (ρ R) p b)))
@@ -436,17 +422,14 @@ module AStep (C : Classes) (P : AbstractTrace) (Sz : ℕ → Set)
       ; r-clo = trans (r-clo R) (sym (rv-agree (ρ R) ρ′ p (fclosure fs) ag cw))
       ; r-size = size′
       ; r-below = λ r l → below′ r (FA.live-new r l)
-      ; r-not-σ = λ r l → notσ′ r (FA.live-new r l)
       ; r-not-free = λ r c b′ l m → nfree′ r c b′ (FA.live-new r l) (popl-mem c (c Data.Nat.≟ c₀) b′ m)
       ; r-heads = heads′
-      ; r-sent = trans (kept (heap-loc (mkHeapRef (σ R)) 0) (r-σpos R)) (r-sent R)
       ; r-lpos = λ c b′ m → r-lpos R c b′ (proj₁ (popl-mem c (c Data.Nat.≟ c₀) b′ m))
-      ; r-σpos = r-σpos R
+     
       ; r-lbelow = λ c b′ m → r-lbelow R c b′ (proj₁ (popl-mem c (c Data.Nat.≟ c₀) b′ m))
-      ; r-lσ = λ c b′ m → r-lσ R c b′ (proj₁ (popl-mem c (c Data.Nat.≟ c₀) b′ m))
       ; r-luniq = λ c → luniq′ c (c Data.Nat.≟ c₀)
       ; r-lone = λ c c′ b′ m m′ → r-lone R c c′ b′ (proj₁ (popl-mem c (c Data.Nat.≟ c₀) b′ m)) (proj₁ (popl-mem c′ (c′ Data.Nat.≟ c₀) b′ m′))
-      ; r-σbelow = r-σbelow R
+      ; r-next = r-next R
       ; r-pnext = s≤s z≤n
       ; r-pfresh = λ r le → r-pfresh R r (Data.Nat.Properties.≤-trans (Data.Nat.Properties.n≤1+n p) le)
       ; r-ρbelow = λ r lt → ρbelow′ r (Data.Nat.Properties.m≤n⇒m<n∨m≡n (Data.Nat.Properties.≤-pred lt))
@@ -474,9 +457,6 @@ module AStep (C : Classes) (P : AbstractTrace) (Sz : ℕ → Set)
         below′ r (Data.Sum.inj₁ a) = subst (λ z → 0 < z × z < AllocState.next-heap-ref (falloc gs)) (sym (ρ′-old r a)) (r-below R r a)
         below′ r (Data.Sum.inj₂ refl) = subst (λ z → 0 < z × z < AllocState.next-heap-ref (falloc gs)) (sym (ext-at (ρ R) p b))
                                           (r-lpos R c₀ b b∈ , r-lbelow R c₀ b b∈)
-        notσ′ : ∀ r → Live (falloc fs) r Data.Sum.⊎ r ≡ p → ¬ ρ′ r ≡ σ R
-        notσ′ r (Data.Sum.inj₁ a) e′ = r-not-σ R r a (trans (sym (ρ′-old r a)) e′)
-        notσ′ r (Data.Sum.inj₂ refl) e′ = r-lσ R c₀ b b∈ (trans (sym (ext-at (ρ R) p b)) e′)
         nfree′ : ∀ r c b′ → Live (falloc fs) r Data.Sum.⊎ r ≡ p → b′ ∈ lists R c × (c ≡ c₀ → ¬ b′ ≡ b) → ¬ ρ′ r ≡ b′
         nfree′ r c b′ (Data.Sum.inj₁ a) (m , _) e′ = r-not-free R r c b′ a m (trans (sym (ρ′-old r a)) e′)
         nfree′ r c b′ (Data.Sum.inj₂ refl) (m , ne) e′ = ne (r-lone R c c₀ b′ m (subst (_∈ lists R c₀) bb b∈)) (sym bb)
@@ -496,19 +476,19 @@ module AStep (C : Classes) (P : AbstractTrace) (Sz : ℕ → Set)
           where import Data.List.Relation.Unary.AllPairs
         luniq′ c (no _) = r-luniq R c
         heads′ : ∀ c → c < count C → Σ (StoredValue FS) λ v → LocState.heapMem (floc G) (rec-loc (head-word c)) ≡ just v
-                                                           × Chain (LocState.heapMem (floc G)) (σ R) (lists′ c) v
+                                                           × Chain (LocState.heapMem (floc G)) (lists′ c) v
         heads′ c c< = hd′ (c Data.Nat.≟ c₀)
           where
             hd′ : ∀ (d : Relation.Nullary.Dec (c ≡ c₀)) → Σ (StoredValue FS) λ v → LocState.heapMem (floc G) (rec-loc (head-word c)) ≡ just v
-                                                                              × Chain (LocState.heapMem (floc G)) (σ R) (popl d (lists R c)) v
+                                                                              × Chain (LocState.heapMem (floc G)) (popl d (lists R c)) v
             hd′ (yes refl) = w , PP.out-head
                            , chain-G c₀ w bs (λ y m → subst (y ∈_) (sym eL) (there m)) chw
             hd′ (no ne) = old (r-heads R c c<)
               where
                 old : (Σ (StoredValue FS) λ v → LocState.heapMem (floc gs) (rec-loc (head-word c)) ≡ just v
-                                              × Chain (LocState.heapMem (floc gs)) (σ R) (lists R c) v)
+                                              × Chain (LocState.heapMem (floc gs)) (lists R c) v)
                     → Σ (StoredValue FS) λ v → LocState.heapMem (floc G) (rec-loc (head-word c)) ≡ just v
-                                              × Chain (LocState.heapMem (floc G)) (σ R) (lists R c) v
+                                              × Chain (LocState.heapMem (floc G)) (lists R c) v
                 old (v , e′ , chv) = v , trans (PP.out-other (rec-loc (head-word c)) (λ e″ → ne (sinj (sinj (sinj (cong HeapLocation.heap-offset e″)))))) e′
                                    , chain-G c v (lists R c) (λ y m → m) chv
                   where
@@ -528,18 +508,16 @@ module AStep (C : Classes) (P : AbstractTrace) (Sz : ℕ → Set)
     private
       module FG = Fresh (falloc gs) (bsz C k)
 
-    ch : Chain (LocState.heapMem (floc gs)) (σ R) [] v₀
-    ch = subst (λ l → Chain (LocState.heapMem (floc gs)) (σ R) l v₀) eL (proj₂ (proj₂ hds))
-    hd : LocState.heapMem (floc gs) (rec-loc h) ≡ just (blk (σ R))
+    ch : Chain (LocState.heapMem (floc gs)) [] v₀
+    ch = subst (λ l → Chain (LocState.heapMem (floc gs)) l v₀) eL (proj₂ (proj₂ hds))
+    hd : LocState.heapMem (floc gs) (rec-loc h) ≡ just (SV-Tag 0)
     hd = trans (proj₁ (proj₂ hds)) (cong just ch)
-    σ≢0 : ¬ σ R ≡ 0
-    σ≢0 e′ = Data.Nat.Properties.<-irrefl (sym e′) (r-σpos R)
 
-    module BB = Bump E gs h (σ R) n (7 + fpc gs) (bsz C k) d (lb-bump site) (lb-done site)
-                  (fe 0 (instr-load (s-word (p-rec h)) Input1) refl) (fe 1 (instr-ctrl (c-branch-tag-zero (lb-bump site))) refl) fl-bump
+    module BB = Bump E gs h n (7 + fpc gs) (bsz C k) d (lb-bump site) (lb-done site)
+                  (fe 0 (instr-load (s-word (p-rec h)) Input1) refl) (fe 1 (instr-ctrl (c-branch-reg (cd-tag Input1) true (lb-bump site))) refl) fl-bump
                   (fe 7 (instr-ctrl (c-label (lb-bump site))) refl) (fe 8 (instr-alloc-heap d (bsz C k)) refl)
                   (fe 9 (instr-ctrl (c-label (lb-done site))) refl)
-                  hg nx rd hd (r-sent R)
+                  hg nx rd hd
     G = BB.x₅
 
     ρ′ = ext (ρ R) p q
@@ -557,7 +535,7 @@ module AStep (C : Classes) (P : AbstractTrace) (Sz : ℕ → Set)
     q-new : ∀ r → r < p → ¬ ρ R r ≡ q
     q-new r lt e′ = Data.Nat.Properties.<-irrefl e′ (r-ρbelow R r lt)
     q-pos : 0 < q
-    q-pos = Data.Nat.Properties.≤-trans (s≤s z≤n) (r-σbelow R)
+    q-pos = r-next R
 
     inj′ : ∀ r r′ → Live (falloc fs′) r → Live (falloc fs′) r′ → ρ′ r ≡ ρ′ r′ → r ≡ r′
     inj′ r r′ l l′ e′ = by (FA.live-new r l) (FA.live-new r′ l′)
@@ -575,20 +553,15 @@ module AStep (C : Classes) (P : AbstractTrace) (Sz : ℕ → Set)
     size-before : ∀ y → y < q → AllocState.block-size (falloc G) y ≡ AllocState.block-size (falloc gs) y
     size-before y lt = FG.size-old y (λ e′ → Data.Nat.Properties.<-irrefl e′ lt)
 
-    chain-G : ∀ c v → Chain (LocState.heapMem (floc gs)) (σ R) (lists R c) v → Chain (LocState.heapMem (floc G)) (σ R) (lists R c) v
-    chain-G c v chv = go (lists R c) v (λ y m → m) chv
-      where
-        go : ∀ l v′ → (∀ y → y ∈ l → y ∈ lists R c) → Chain (LocState.heapMem (floc gs)) (σ R) l v′ → Chain (LocState.heapMem (floc G)) (σ R) l v′
-        go []       v′ sub c′ = c′
-        go (y ∷ ys) v′ sub (e′ , u , hu , c′) = e′ , u , trans (kept (heap-loc (mkHeapRef y) 0) (r-lpos R c y (sub y (here refl)))) hu
-                                                     , go ys u (λ z m → sub z (there m)) c′
+    chain-G : ∀ c v → Chain (LocState.heapMem (floc gs)) (lists R c) v → Chain (LocState.heapMem (floc G)) (lists R c) v
+    chain-G c v chv = chv
 
     R′ : Rel C P Sz fs′ G
     R′ = record
-      { ρ = ρ′ ; σ = σ R ; lists = lists R
+      { ρ = ρ′ ; lists = lists R
       ; r-pc = pc-after (fpc G) refl
       ; r-ret = r-ret R ; r-link = r-link R
-      ; r-frame = r-frame R ; r-saved = r-saved R ; r-slots = r-slots R ; r-next-slot = r-next-slot R
+      ; r-frame = r-frame R ; r-saved = r-saved R ; r-slots = r-slots R ; r-next-slot = r-next-slot R ; r-marks = r-marks R
       ; r-inj = inj′
       ; r-loc = record
           { l-regs = proj₁ (after-rel (rv ρ′) (after-alloc d (blk p) (LocState.regs (floc fs))) BB.out-regs (cong blk (sym (ext-at (ρ R) p q)))
@@ -603,14 +576,12 @@ module AStep (C : Classes) (P : AbstractTrace) (Sz : ℕ → Set)
       ; r-clo = trans (r-clo R) (sym (rv-agree (ρ R) ρ′ p (fclosure fs) ag cw))
       ; r-size = size′
       ; r-below = λ r l → below′ r (FA.live-new r l)
-      ; r-not-σ = λ r l → notσ′ r (FA.live-new r l)
       ; r-not-free = λ r c b′ l m → nfree′ r c b′ (FA.live-new r l) m
       ; r-heads = λ c c< → hd′ (r-heads R c c<)
-      ; r-sent = trans (kept (heap-loc (mkHeapRef (σ R)) 0) (r-σpos R)) (r-sent R)
-      ; r-lpos = r-lpos R ; r-σpos = r-σpos R
+      ; r-lpos = r-lpos R
       ; r-lbelow = λ c b′ m → Data.Nat.Properties.m<n⇒m<1+n (r-lbelow R c b′ m)
-      ; r-lσ = r-lσ R ; r-luniq = r-luniq R ; r-lone = r-lone R
-      ; r-σbelow = Data.Nat.Properties.m<n⇒m<1+n (r-σbelow R)
+      ; r-luniq = r-luniq R ; r-lone = r-lone R
+      ; r-next = s≤s z≤n
       ; r-pnext = s≤s z≤n
       ; r-pfresh = λ r le → r-pfresh R r (Data.Nat.Properties.≤-trans (Data.Nat.Properties.n≤1+n p) le)
       ; r-ρbelow = λ r lt → ρbelow′ r (Data.Nat.Properties.m≤n⇒m<n∨m≡n (Data.Nat.Properties.≤-pred lt))
@@ -647,9 +618,6 @@ module AStep (C : Classes) (P : AbstractTrace) (Sz : ℕ → Set)
         below′ r (Data.Sum.inj₁ a) = subst (λ z → 0 < z × z < suc q) (sym (ρ′-old r a))
                                        (proj₁ (r-below R r a) , Data.Nat.Properties.m<n⇒m<1+n (proj₂ (r-below R r a)))
         below′ r (Data.Sum.inj₂ refl) = subst (λ z → 0 < z × z < suc q) (sym (ext-at (ρ R) p q)) (q-pos , Data.Nat.Properties.n<1+n q)
-        notσ′ : ∀ r → Live (falloc fs) r Data.Sum.⊎ r ≡ p → ¬ ρ′ r ≡ σ R
-        notσ′ r (Data.Sum.inj₁ a) e′ = r-not-σ R r a (trans (sym (ρ′-old r a)) e′)
-        notσ′ r (Data.Sum.inj₂ refl) e′ = Data.Nat.Properties.<-irrefl (trans (sym e′) (ext-at (ρ R) p q)) (r-σbelow R)
         nfree′ : ∀ r c b′ → Live (falloc fs) r Data.Sum.⊎ r ≡ p → b′ ∈ lists R c → ¬ ρ′ r ≡ b′
         nfree′ r c b′ (Data.Sum.inj₁ a) m e′ = r-not-free R r c b′ a m (trans (sym (ρ′-old r a)) e′)
         nfree′ r c b′ (Data.Sum.inj₂ refl) m e′ = Data.Nat.Properties.<-irrefl (sym (trans (sym (ext-at (ρ R) p q)) e′)) (r-lbelow R c b′ m)
@@ -665,7 +633,7 @@ module AStep (C : Classes) (P : AbstractTrace) (Sz : ℕ → Set)
                                           (trans (sym FG.size-p) (cong (AllocState.block-size (falloc G)) (sym (ext-at (ρ R) p q))))
                                           Data.Nat.Properties.≤-refl
         hd′ : ∀ {c} → (Σ (StoredValue FS) λ v → LocState.heapMem (floc gs) (rec-loc (head-word c)) ≡ just v
-                                             × Chain (LocState.heapMem (floc gs)) (σ R) (lists R c) v)
+                                             × Chain (LocState.heapMem (floc gs)) (lists R c) v)
             → Σ (StoredValue FS) λ v → LocState.heapMem (floc G) (rec-loc (head-word c)) ≡ just v
-                                     × Chain (LocState.heapMem (floc G)) (σ R) (lists R c) v
+                                     × Chain (LocState.heapMem (floc G)) (lists R c) v
         hd′ {c} (v , e′ , chv) = v , e′ , chain-G c v chv

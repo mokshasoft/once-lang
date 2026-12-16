@@ -41,7 +41,8 @@ open Classes
 open import Once.CCC.Codegen.AllocExpandPc {FS} using (off; off-suc; fl-exp; ft-exp; exp-view; ExpView; ev-alloc; ev-free; ev-chain; ev-list; ev-start; ev-same; site-of)
 open import Once.CCC.Codegen.AllocExpandEmitted {FS}
   using (From; from; fetch-inv; all-fetch; Gen; g-ctrl; gc-br; gc-jmp; gc-lbl; module Code)
-open import Once.CCC.Machine.LeafPoints {FS} using (Multiple; Falls; Leaves; module Leaves)
+open import Once.CCC.Machine.LeafPoints {FS} using (Multiple; Falls; Leaves; module Leaves; Words; wd-push; wd-pop)
+open import Once.CCC.Machine.FrameStep {FS} using (p-push; p-keep; p-at)
 
 private
   just-of : ∀ {X : Set} {x y : X} → just x ≡ just y → x ≡ y
@@ -288,9 +289,18 @@ module _ (C : Classes) where
       ; lf-clos  = λ k e → let f = fetch-inv C 0 P k e in clos f (pick f) refl
       ; lf-fn    = λ k i g j e c l fe → let f = fetch-inv C 0 P k e in fn f (pick f) g c l fe
       ; lf-sigop = λ k si ext e → let f = fetch-inv C 0 P k e in sigop f (pick f) si ext refl
+      ; lf-words = λ k i e w → let f = fetch-inv C 0 P k e in words f (pick f) w
       ; lf-fall  = fall
       ; lf-jump  = jump }
       where
+        no-gen-words : ∀ {i} → Words i → Gen i → ⊥
+        no-gen-words (wd-push p-push) (g-ctrl _ ())
+        no-gen-words (wd-push p-keep) (g-ctrl _ ())
+        no-gen-words (wd-push p-at)   (g-ctrl _ ())
+        no-gen-words (wd-pop r refl)  (g-ctrl _ ())
+        words : ∀ {k j} (f : Fr k j) → (fetch P (From.n f) ≡ just j) ⊎ Gen j → Words j → leafE k ≡ true
+        words f (inj₁ fP) w = trans (leaf-at f) (L.lf-words (From.n f) _ fP w)
+        words f (inj₂ g)  w = ⊥-elim (no-gen-words w g)
         entry : ∀ {k j} (f : Fr k j) → (fetch P (From.n f) ≡ just j) ⊎ Gen j → ∀ m b → j ≡ instr-ctrl (c-entry m b) → L.leaf (From.n f) ≡ false → Multiple (suc A) (suc b)
         entry f (inj₁ fP)            m b refl lk = L.lf-entry (From.n f) m b fP lk
         entry f (inj₂ (g-ctrl _ ())) m b refl lk

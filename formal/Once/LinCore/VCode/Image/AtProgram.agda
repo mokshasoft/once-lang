@@ -130,6 +130,10 @@ module P {Γ} (ds : Defs Γ) (f : LTm Γ One One) (ldConst : ∀ {b} → Lit b �
   no-srec : ∀ p w r → fetch image p ≡ just (instr-store r (p-rec w)) → ⊥
   no-srec = EE.no-srec mainV VP
 
+  -- (what an image owes of the lists: plan 0.159, a loop may hold one, `Compile.LoopHeads`)
+  NoList : Set
+  NoList = ∀ p l → fetch image p ≡ just (instr-list l) → ⊥
+
   -- ★ (plan 0.159) an allocation writes any register only where the target's allocator does; a compare's
   -- operand is one a machine at memop flag `m` reads
   alloc-to : All (AllocTo (RegOps.alloc-any ro)) image

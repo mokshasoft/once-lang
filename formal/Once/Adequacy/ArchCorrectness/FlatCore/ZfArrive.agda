@@ -41,6 +41,7 @@ open import Data.Nat.Properties using (suc-injective)
 open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.Sum using (_⊎_; inj₁; inj₂)
 open import Once.CCC.Machine.SMCore
+open import Once.CCC.Machine.FnCall using (FnCall)
 open import Once.CCC.Label using (LabelId; e-fn; e-thunk)
 open import Once.CCC.Machine.Flat
 open FlatMachine {FS}
@@ -55,7 +56,7 @@ open import Once.Adequacy.ArchCorrectness.FlatCore.RunContext o FS slot-size wor
   using (module Emitted; module RunAt)
 import Once.Adequacy.ArchCorrectness.FlatCore.RunWF
 module RW = Once.Adequacy.ArchCorrectness.FlatCore.RunWF o FS slot-size word-eq
-open RW using (PcView; pv-suc; pv-jump; pv-thunk; pv-ret; pv-start; pv-leave; pv-call; pv-call-fn
+open RW using (PcView; pv-suc; pv-jump; pv-thunk; pv-ret; pv-start; pv-leave; pv-call; pv-call-fn; pv-push; pv-pop; push-adv; pop-adv; fn-step
               ; JumpPost; jp-suc; jp-halt; jp-to; pcView; slot-adv)
 open import Once.Adequacy.ArchCorrectness.FlatCore.RunLow o FS slot-size word-eq
   using (RunLow; module RunLow; frame-op-absurd; ret-lands-check)
@@ -186,7 +187,7 @@ private
 
   ld-retp : ∀ prog fs b → RetPost b fs → Lands prog fs (instr-ctrl (c-ret b))
   ld-retp prog fs b (rp-fault e)          = ld-halt (cong (λ g → halted (floc g)) e)
-  ld-retp prog fs b (rp-ret p ps fe _ eq) = ld-ret ps (trans fe (cong (λ n → n ∷ ps) (sym (cong fpc eq))))
+  ld-retp prog fs b (rp-ret p ps fe _ _ eq) = ld-ret ps (trans fe (cong (λ n → n ∷ ps) (sym (cong fpc eq))))
 
   ld-entry-at : ∀ prog fs i e j → fpc (flat-exec-instr i prog fs) ≡ j
               → Σ ℕ (λ b → fetch prog j ≡ just (instr-ctrl (c-entry e b))) → Lands prog fs i
@@ -196,10 +197,10 @@ private
   ld-call prog fs (cp-fault e)                 = ld-halt (cong (λ g → halted (floc g)) e)
   ld-call prog fs (cp-enter ℓ j _ _ _ feq eeq) = ld-entry-at prog fs instr-call-closure (e-thunk ℓ) j (cong fpc eeq) (find-thunk-sound prog ℓ j feq)
 
-  ld-fn : ∀ prog fs f (mj : Maybe ℕ) → find-fn prog f ≡ mj → Lands prog fs (instr-ctrl (c-call-fn f))
-  ld-fn prog fs f nothing  fe = ld-halt (cong (λ x → halted (floc (do-call-at x fs))) fe)
-  ld-fn prog fs f (just j) fe =
-    ld-entry-at prog fs (instr-ctrl (c-call-fn f)) (e-fn f) j (cong (λ x → fpc (do-call-at x fs)) fe) (find-entry-sound prog (e-fn f) j fe)
+  ld-fn : ∀ prog fs {i} f → FnCall i f → (mj : Maybe ℕ) → find-fn prog f ≡ mj → Lands prog fs i
+  ld-fn prog fs f c nothing  fe = ld-halt (trans (cong (λ t → halted (floc t)) (fn-step c)) (cong (λ x → halted (floc (do-call-at x fs))) fe))
+  ld-fn prog fs f c (just j) fe =
+    ld-entry-at prog fs _ (e-fn f) j (trans (cong fpc (fn-step c)) (cong (λ x → fpc (do-call-at x fs)) fe)) (find-entry-sound prog (e-fn f) j fe)
 
 lands-view : ∀ prog fs i → PcView i → Lands prog fs i
 lands-view prog fs i (pv-suc _ _ adv)              = ld-adv prog fs i (adv prog fs)
@@ -209,7 +210,9 @@ lands-view prog fs .(instr-ctrl (c-ret bb)) (pv-ret bb refl)         = ld-retp p
 lands-view prog fs .(instr-ctrl (c-start bb rsv)) (pv-start bb rsv refl) = ld-suc refl
 lands-view prog fs .(instr-ctrl c-leave) (pv-leave refl)             = ld-halt refl
 lands-view prog fs .instr-call-closure (pv-call refl)                = ld-call prog fs (callView prog fs)
-lands-view prog fs .(instr-ctrl (c-call-fn f)) (pv-call-fn f refl)   = ld-fn prog fs f (find-fn prog f) refl
+lands-view prog fs i (pv-call-fn f c)               = ld-fn prog fs f c (find-fn prog f) refl
+lands-view prog fs i (pv-push p)                    = ld-adv prog fs i (push-adv p prog fs)
+lands-view prog fs .(instr-ctrl (c-pop r)) (pv-pop r refl) = ld-adv prog fs (instr-ctrl (c-pop r)) (pop-adv r prog fs)
 
 -- (a view: the check, or not)
 data RoomV (i : AbstractInstr) : Set where
@@ -228,6 +231,7 @@ roomV instr-save-closure-reg  = rv-not (λ k ())
 roomV (instr-alloc-heap _ _)  = rv-not (λ k ())
 roomV (instr-reg-op _)        = rv-not (λ k ())
 roomV (instr-ctrl _)          = rv-not (λ k ())
+roomV (instr-list _)          = rv-not (λ k ())
 
 lands-at : ∀ prog fs i → RunLow prog fs → fetch prog (fpc fs) ≡ just i → RoomV i → Lands prog fs i
 lands-at prog fs .(instr-room k) run ftq (rv-room k refl) = ld-adv prog fs (instr-room k) (slot-adv (instr-room k) fs)

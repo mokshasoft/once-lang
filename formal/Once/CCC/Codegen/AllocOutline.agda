@@ -49,6 +49,7 @@ open import Once.CCC.FrameSemantics using (module FrameSemantics)
 open import Once.Target.Symbol using (showNat)
 open import Once.Adequacy.LabelSymbols using (showNat-inj)
 open import Once.CCC.Codegen.AllocExpand using (alloc-fn; free-fn; site-call; site-none; prim-routines; skip; skip-label; outline)
+open import Once.CCC.Machine.FnCall using (FnCall; fc-fn; fc-top)
 open import Once.CCC.Machine.SMCore
 open import Once.CCC.Machine.Locations using (AtDynamic; AtStack)
 open import Once.Memory.HeapAddress using (sucHL)
@@ -82,6 +83,7 @@ Agree d (instr-ctrl (c-jmp m))             p p′ = find-label p m ≡ Data.Mayb
 Agree d (instr-ctrl (c-branch-tag-zero m)) p p′ = find-label p m ≡ Data.Maybe.map (d +_) (find-label p′ m)
 Agree d (instr-ctrl (c-branch-reg r z m))  p p′ = find-label p m ≡ Data.Maybe.map (d +_) (find-label p′ m)
 Agree d (instr-ctrl (c-call-fn f))         p p′ = find-fn p f ≡ Data.Maybe.map (d +_) (find-fn p′ f)
+Agree d (instr-ctrl (c-call-top f))        p p′ = find-fn p f ≡ Data.Maybe.map (d +_) (find-fn p′ f)
 Agree d instr-call-closure                 p p′ = ∀ tg → find-thunk p tg ≡ Data.Maybe.map (d +_) (find-thunk p′ tg)
 {-# CATCHALL #-}
 Agree d _                                  p p′ = ⊤
@@ -150,6 +152,13 @@ shifted-instrᵍ d (instr-ctrl (c-start b rsv))               p p′ fs fs' _ sh
 shifted-instrᵍ d (instr-ctrl c-leave)                   p p′ fs fs' _ sh = shifted-leave d fs fs' sh
 shifted-instrᵍ d (instr-ctrl (c-call-fn f))             p p′ fs fs' a sh =
   shifted-call-at d (find-fn p f) (find-fn p′ f) fs fs' sh a
+shifted-instrᵍ d (instr-ctrl (c-call-top f))            p p′ fs fs' a sh =
+  shifted-call-at d (find-fn p f) (find-fn p′ f) fs fs' sh a
+shifted-instrᵍ d (instr-ctrl (c-push r))                p p′ fs fs' _ sh = shifted-push d r fs fs' sh
+shifted-instrᵍ d (instr-ctrl (c-keep r))                p p′ fs fs' _ sh = shifted-push d r fs fs' sh
+shifted-instrᵍ d (instr-ctrl (c-push-at r k))           p p′ fs fs' _ sh = shifted-push-at d r k fs fs' sh
+shifted-instrᵍ d (instr-ctrl (c-pop r))                 p p′ fs fs' _ sh = shifted-pop d r fs fs' sh
+shifted-instrᵍ d (instr-list k)                         p p′ fs fs' _ sh = shifted-straight d (instr-list k) fs fs' sh
 shifted-instrᵍ d (instr-ctrl (c-ret b))                 p p′ fs fs' _ sh = shifted-ret d b fs fs' sh
 shifted-instrᵍ d (instr-ctrl (c-jmp t))                 p p′ fs fs' a sh =
   shifted-jump d (find-label p t) (find-label p′ t) fs fs' sh a
@@ -669,7 +678,7 @@ module Out (ks : List ℕ) (b rsv : ℕ) (T : AbstractTrace) where
   -- what a plain instruction looks up agrees, up to `d`: no jump of the program's
   -- targets the skip label, and no call of its names a routine
   agree : ∀ i → (∀ m → JumpsTo i m → ¬ skip-label ≡ m)
-        → (∀ f → i ≡ instr-ctrl (c-call-fn f) → NotR (e-fn f))
+        → (∀ f → FnCall i f → NotR (e-fn f))
         → Agree d i P′ P
   agree (instr-load s r)                     nj nc = tt
   agree (instr-store r q)                    nj nc = tt
@@ -686,7 +695,13 @@ module Out (ks : List ℕ) (b rsv : ℕ) (T : AbstractTrace) where
   agree (instr-ctrl (c-branch-reg r z m))  nj nc = find-label-out m (nj m (inj₂ (inj₂ (r , z , refl))))
   agree (instr-free-chain k)                  nj nc = tt
   agree (instr-ctrl (c-entry e b))            nj nc = tt
-  agree (instr-ctrl (c-call-fn f))         nj nc = find-entry-out (e-fn f) (nc f refl)
+  agree (instr-ctrl (c-call-fn f))         nj nc = find-entry-out (e-fn f) (nc f fc-fn)
+  agree (instr-ctrl (c-call-top f))        nj nc = find-entry-out (e-fn f) (nc f fc-top)
+  agree (instr-ctrl (c-push r))               nj nc = tt
+  agree (instr-ctrl (c-keep r))               nj nc = tt
+  agree (instr-ctrl (c-push-at r k))          nj nc = tt
+  agree (instr-ctrl (c-pop r))                nj nc = tt
+  agree (instr-list k)                        nj nc = tt
   agree (instr-ctrl (c-ret b))                nj nc = tt
   agree (instr-ctrl (c-start b rsv))              nj nc = tt
   agree (instr-ctrl c-leave)                  nj nc = tt
@@ -696,7 +711,7 @@ module Out (ks : List ℕ) (b rsv : ℕ) (T : AbstractTrace) where
              → Shifted d fs′ fs → fpc fs ≡ suc q → fetch T q ≡ just i → site-call i ≡ i
              → LocState.halted (floc fs) ≡ false
              → (∀ m → JumpsTo i m → ¬ skip-label ≡ m)
-             → (∀ f → i ≡ instr-ctrl (c-call-fn f) → NotR (e-fn f))
+             → (∀ f → FnCall i f → NotR (e-fn f))
              → FlatSteps P′ 1 fs′ (flat-exec-instr i P′ fs′) × Shifted d (flat-exec-instr i P′ fs′) (flat-exec-instr i P fs)
   plain-step fs fs′ q i sh@(lo , al , pc , rt , lk , cl) pq ft e h nj nc =
       ((trans (cong LocState.halted lo) h
@@ -778,7 +793,7 @@ module Out (ks : List ℕ) (b rsv : ℕ) (T : AbstractTrace) where
                      → LocState.faulted (floc (flat-exec-instr i P fs)) ≡ false)
              (sz     : ∀ q k → (Σ AbstractReg λ ar → fetch T q ≡ just (instr-alloc-heap ar k)) ⊎ (fetch T q ≡ just (instr-free-heap k)) → k ∈ ks)
              (nj     : ∀ q i m → fetch T q ≡ just i → JumpsTo i m → ¬ skip-label ≡ m)
-             (nc     : ∀ q i f → fetch T q ≡ just i → i ≡ instr-ctrl (c-call-fn f) → NotR (e-fn f))
+             (nc     : ∀ q i f → fetch T q ≡ just i → FnCall i f → NotR (e-fn f))
              -- (plan 0.159) by call, an allocation writes Output, the routine's (Emit's `alloc-any` false)
              (out    : ∀ q r k → fetch T q ≡ just (instr-alloc-heap r k) → r ≡ Output)
              where

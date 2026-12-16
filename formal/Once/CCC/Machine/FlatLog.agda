@@ -228,8 +228,8 @@ module LogPres {FS : FrameSemantics} where
     straight-keeps (λ t → flog t ≡ flog fs) (instr-free-chain n) fs
       (exec-abstract-log (instr-free-chain n) lf (floc fs) (falloc fs)) refl
   -- plan 0.159: the words pushed, the free list held in the loop's registers
-  flat-exec-instr-log (instr-ctrl (c-push r))      _ prog fs = refl
-  flat-exec-instr-log (instr-ctrl (c-keep r))      _ prog fs = refl
+  flat-exec-instr-log (instr-ctrl (c-push r))      _ prog fs = PP.push-keeps (λ t → flog t ≡ flog fs) r fs (λ _ _ → refl) refl
+  flat-exec-instr-log (instr-ctrl (c-keep r))      _ prog fs = PP.push-keeps (λ t → flog t ≡ flog fs) r fs (λ _ _ → refl) refl
   flat-exec-instr-log (instr-ctrl (c-push-at r k)) _ prog fs = PP.push-at-keeps (λ t → flog t ≡ flog fs) r k fs (λ _ _ → refl) refl refl
   flat-exec-instr-log (instr-ctrl (c-pop r))       _ prog fs =
     PP.pop-keeps (λ t → flog t ≡ flog fs) r fs (λ _ → PP.pop-mem-keeps log (λ _ _ → refl) (λ _ → refl) r (LocState.stackMem (floc fs) (AllocState.current-frame (falloc fs)) 0) (floc fs)) refl

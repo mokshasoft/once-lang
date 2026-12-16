@@ -36,6 +36,7 @@ open import Data.List.Relation.Unary.AllPairs using (AllPairs)
 open import Data.List.Membership.Propositional using (_∈_)
 open import Once.CCC.Label using (LabelId; EntryId; e-fn; e-thunk)
 open import Once.CCC.FrameSemantics using (FrameSemantics; fs-numerics; fs-ffi; module FrameSemantics)
+open import Once.CCC.Machine.FnCall using (FnCall; fc-fn; fc-top)
 open import Once.CCC.Machine.SMCore
 open import Once.CCC.Machine.Flat using (module FlatMachine)
 open import Once.CCC.Codegen.FlatStepLemmas using (module FlatStepsAPI)
@@ -71,7 +72,8 @@ open FlatMachine {FS} using (fetch; find-entry; find-fn; find-thunk; find-label;
 open Once.LinCore.VCode.Compile.ZfJoinLaws {FS}
   using (Same; same-≡; same-zf; zfNext-pw; zfJoin-pw; fetch-back; fetch-fwd; fetch-pair; all-pw; sig-back; zfJoin-guard; module Run)
 open Once.Adequacy.ArchCorrectness.FlatCore.RunContext o FS (ArchSim.slot-size A) (ArchSim.word-eq A) using (Emitted; module Emitted; GuardAt)
-open Once.CCC.Machine.LeafPoints {FS} using (Leaves; module Leaves; Falls)
+open Once.CCC.Machine.LeafPoints {FS} using (Leaves; module Leaves; Falls; Words; wd-push; wd-pop)
+open import Once.CCC.Machine.FrameStep {FS} using (p-push; p-keep; p-at)
 open Once.LinCore.LabelsC (fs-numerics FS) (fs-ffi FS) bw using (module LabsC)
 open LabsC {FS} using (Labs; lab; Ents; ent)
 open Once.LinCore.Jumps (fs-numerics FS) (fs-ffi FS) bw using (jump-of; jmp; Jmps)
@@ -114,9 +116,14 @@ leaves-pw pw L = record
   ; lf-entry = λ k m b e → Leaves.lf-entry L k m b (fetch-back pw k e tt)
   ; lf-start = λ k b r e → Leaves.lf-start L k b r (fetch-back pw k e tt)
   ; lf-clos  = λ k e → Leaves.lf-clos L k (fetch-back pw k e tt)
-  ; lf-fn    = λ k f j e l fj → Leaves.lf-fn L k f j (fetch-back pw k e tt) l (trans (Run.fe pw (e-fn f)) fj)
+  ; lf-fn    = λ { k i f j e fc-fn  l fj → Leaves.lf-fn L k i f j (fetch-back pw k e tt) fc-fn l (trans (Run.fe pw (e-fn f)) fj)
+                 ; k i f j e fc-top l fj → Leaves.lf-fn L k i f j (fetch-back pw k e tt) fc-top l (trans (Run.fe pw (e-fn f)) fj) }
   ; lf-sigop = λ k si x e → Leaves.lf-sigop L k si x (fetch-back pw k e tt)
   ; lf-fall  = fall-pw pw L
+  ; lf-words = λ { k i e w@(wd-push p-push) → Leaves.lf-words L k i (fetch-back pw k e tt) w
+                 ; k i e w@(wd-push p-keep) → Leaves.lf-words L k i (fetch-back pw k e tt) w
+                 ; k i e w@(wd-push p-at)   → Leaves.lf-words L k i (fetch-back pw k e tt) w
+                 ; k i e w@(wd-pop r refl)  → Leaves.lf-words L k i (fetch-back pw k e tt) w }
   ; lf-jump  = jump-pw pw L
   }
 
@@ -140,7 +147,8 @@ emitted-pw pw E zg = record
   ; em-image  = all-pw (λ _ _ _ → tt) pw (Emitted.em-image E)
   ; em-alloc  = all-pw (λ _ _ _ → tt) pw (Emitted.em-alloc E)
   ; em-tags   = all-pw (λ _ _ _ → tt) pw (Emitted.em-tags E)
-  ; em-calls  = λ k f e → let (j , fj) = Emitted.em-calls E k f (fetch-back pw k e tt) in j , trans (sym (Run.fe pw (e-fn f))) fj
+  ; em-calls  = λ { k i f e fc-fn  → let (j , fj) = Emitted.em-calls E k i f (fetch-back pw k e tt) fc-fn in j , trans (sym (Run.fe pw (e-fn f))) fj
+                  ; k i f e fc-top → let (j , fj) = Emitted.em-calls E k i f (fetch-back pw k e tt) fc-top in j , trans (sym (Run.fe pw (e-fn f))) fj }
   ; em-code   = λ p ℓ r e → let (j , fj) = Emitted.em-code E p ℓ r (fetch-back pw p e tt) in j , trans (sym (Run.fe pw (e-thunk ℓ))) fj
   ; em-guard  = λ p ℓ bb e → guard-fwd pw p (Emitted.em-guard E p ℓ bb (fetch-back pw p e tt))
   ; em-leaves = leaves-pw pw (Emitted.em-leaves E)
@@ -299,6 +307,7 @@ module _ (tbl : List IRFun) (ir : Once.IR.IR Once.IRTy.Unit Once.IRTy.Unit)
                      (named-pw (ImageCore.budget C) (ImageCore.tail C) _ (joinCore-pw (ImageCore.budget C) (ImageCore.tail C)) si m)
     ; no-lrec    = λ k w r e → ImageCore.no-lrec C k w r (fetch-back (joinCore-pw (ImageCore.budget C) (ImageCore.tail C)) k e tt)
     ; no-srec    = λ k w r e → ImageCore.no-srec C k w r (fetch-back (joinCore-pw (ImageCore.budget C) (ImageCore.tail C)) k e tt)
+    ; no-list    = λ k l e → ImageCore.no-list C k l (fetch-back (joinCore-pw (ImageCore.budget C) (ImageCore.tail C)) k e tt)
     ; sym-inv    = Syms.syms-pw (Once.LinCore.Compile.ImageAndFile.blocksAt (fs-numerics FS) BF.tl BF.mpm) (ImageCore.budget C)
                      (zfNext-pw M (instr-ctrl (c-start (ImageCore.budget C) start-stack-words)) (ImageCore.tail C)) (ImageCore.sym-inv C)
     ; core-fit   = all-pw (λ _ _ _ → tt) (joinCore-pw (ImageCore.budget C) (ImageCore.tail C)) (ImageCore.core-fit C)

@@ -295,7 +295,7 @@ module Start′ (C : Classes) (P : AbstractTrace) (Sz : ℕ → Set)
     module SR = F.SR
 
     -- the start's step and the set-up, one chain
-    c₀ : FlatSteps EB (suc (4 + (count C + 6))) s₀ SR.z₆
+    c₀ : FlatSteps EB (suc (2 + (count C + 1))) s₀ SR.z₁
     c₀ = (h0 , fe0) ∷ SR.run
 
     -- the set-up logs nothing (its end's log is the start's: `R₀`)
@@ -306,12 +306,12 @@ module Start′ (C : Classes) (P : AbstractTrace) (Sz : ℕ → Set)
   ev-start : ∀ n → Σ ℕ λ m → Same C P Sz uniform fits in-range sz-alloc sz-free sz-chain img jmp-lbl br-lbl brr-lbl (suc m) s₀ (suc n) s₀
   ev-start n = go (Run.ev C P Sz uniform fits in-range sz-alloc sz-free sz-chain img jmp-lbl br-lbl brr-lbl Kp n G₁ F.R₀)
     where
-      go : Σ ℕ (λ m → Same C P Sz uniform fits in-range sz-alloc sz-free sz-chain img jmp-lbl br-lbl brr-lbl m SR.z₆ n x)
+      go : Σ ℕ (λ m → Same C P Sz uniform fits in-range sz-alloc sz-free sz-chain img jmp-lbl br-lbl brr-lbl m SR.z₁ n x)
          → Σ ℕ λ m → Same C P Sz uniform fits in-range sz-alloc sz-free sz-chain img jmp-lbl br-lbl brr-lbl (suc m) s₀ (suc n) s₀
       go (m , ee , ec) =
-        (4 + (count C + 6)) + m
+        (2 + (count C + 1)) + m
         , trans (flat-events-steps c₀ m) (trans (cong₂ _▹_ quiet ee) (sym (ev-unfold n P s₀ h0 st₀)))
-        , subst (_≤ flat-ctrls (suc (4 + (count C + 6)) + m) EB s₀) (sym (ct-unfold n P s₀ h0 st₀))
+        , subst (_≤ flat-ctrls (suc (2 + (count C + 1)) + m) EB s₀) (sym (ct-unfold n P s₀ h0 st₀))
             (subst (ctrl-of (instr-ctrl (c-start b rsv)) + flat-ctrls n P x ≤_) (sym (flat-ctrls-steps c₀ m))
               (Data.Nat.Properties.+-mono-≤ (Data.Nat.Properties.m≤m+n (ctrl-of (instr-ctrl (c-start b rsv))) (chain-ctrls SR.run)) ec))
 
@@ -319,7 +319,7 @@ module Start′ (C : Classes) (P : AbstractTrace) (Sz : ℕ → Set)
   sound-start : LocState.faulted (floc s₀) ≡ false → LocState.faulted (floc x) ≡ false → Sound EB s₀
   sound-start nf0 nf1 {k} {y} d = split (meet c₀ d)
     where
-      split : ((Σ ℕ λ j → FlatSteps EB j SR.z₆ y × k ≡ suc (4 + (count C + 6)) + j) ⊎ (Σ ℕ λ j → FlatSteps EB (suc j) y SR.z₆))
+      split : ((Σ ℕ λ j → FlatSteps EB j SR.z₁ y × k ≡ suc (2 + (count C + 1)) + j) ⊎ (Σ ℕ λ j → FlatSteps EB (suc j) y SR.z₁))
             → LocState.faulted (floc y) ≡ false
       split (inj₁ (j , r , _)) = NoFault.sound C P Sz uniform fits in-range sz-alloc sz-free sz-chain img jmp-lbl br-lbl brr-lbl Kp G₁ nf1 F.R₀ r
       split (inj₂ (j , (hy , _) ∷ _)) = trans (chain-fault d hy) nf0

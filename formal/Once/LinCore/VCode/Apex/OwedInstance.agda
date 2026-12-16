@@ -220,7 +220,7 @@ module Start {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   -- the heap counter past the one ref master reserves
   start-fs : FlatState
   start-fs = mkFlat (mkLocState entry-regs (λ _ _ → nothing) (λ _ → nothing) false [] false false (λ _ → false))
-                    (mkAllocState entry-frame [] 0 0 1 (λ _ → 0) (λ _ → false)) 0
+                    (mkAllocState entry-frame [] 0 0 1 (λ _ → 0) (λ _ → false) []) 0
 
   -- the emission's first instruction (`VCode.Compile.Emit.Emit.progC`: `c-start (frOf mainF) start-stack-words`), at the sizing
   fs₁ : FlatState

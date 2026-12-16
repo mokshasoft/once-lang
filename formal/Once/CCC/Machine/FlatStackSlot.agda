@@ -39,7 +39,7 @@ open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; cong)
 
 open import Once.CCC.Machine.SMCore
 import Once.CCC.Machine.ListOpKeeps
-open AllocState using (frame-slots; saved-frames; current-frame)
+open AllocState using (frame-slots; saved-frames; current-frame; marks)
 open LocState using (regs; stackMem)
 open AbstractExec {FS}
 open import Once.CCC.Machine.FrameFree using (FrameFreeI)
@@ -65,31 +65,33 @@ record SameFrames (fs' fs : FlatState) : Set where
     -- D765 continued: …and the current frame itself (what the outermost frame
     -- is when it is the only one, `RunWF`'s `OuterEnds`)
     sf-cur   : current-frame (falloc fs') ≡ current-frame (falloc fs)
+    -- plan 0.159: …and what entered each frame
+    sf-marks : marks (falloc fs') ≡ marks (falloc fs)
 
 sf-refl : ∀ (fs : FlatState) → SameFrames fs fs
-sf-refl fs = mkSameFrames refl refl refl refl
+sf-refl fs = mkSameFrames refl refl refl refl refl
 
 sf-jump : ∀ (mpc : Maybe ℕ) (fs : FlatState) → SameFrames (do-jump mpc fs) fs
-sf-jump (just pc') fs = mkSameFrames refl refl refl refl
-sf-jump nothing    fs = mkSameFrames refl refl refl refl
+sf-jump (just pc') fs = mkSameFrames refl refl refl refl refl
+sf-jump nothing    fs = mkSameFrames refl refl refl refl refl
 
 sf-branch : ∀ (b : Bool) (m : LabelId) (prog : AbstractTrace) (fs : FlatState)
           → SameFrames (do-branch b m prog fs) fs
 sf-branch true  m prog fs = sf-jump (find-label prog m) fs
-sf-branch false m prog fs = mkSameFrames refl refl refl refl
+sf-branch false m prog fs = mkSameFrames refl refl refl refl refl
 
 -- D367: the guarded tag branch and `out-nz`
 sf-test : ∀ (mb : Maybe Bool) (m : LabelId) (prog : AbstractTrace) (fs : FlatState)
         → SameFrames (do-branch-test mb m prog fs) fs
 sf-test (just b) m prog fs = sf-branch b m prog fs
-sf-test nothing  m prog fs = mkSameFrames refl refl refl refl
+sf-test nothing  m prog fs = mkSameFrames refl refl refl refl refl
 
 sf-nz : ∀ (v : StoredValue FS) (fs : FlatState) → SameFrames (do-nz v fs) fs
-sf-nz (SV-Lit fits-int _)   fs = straight-keeps (λ t → SameFrames t fs) (instr-reg-op out-nz) fs (mkSameFrames refl refl refl refl) (mkSameFrames refl refl refl refl)
-sf-nz (SV-Lit fits-float _) fs = mkSameFrames refl refl refl refl
-sf-nz (SV-Tag _)            fs = mkSameFrames refl refl refl refl
-sf-nz (SV-Ptr _)            fs = mkSameFrames refl refl refl refl
-sf-nz (SV-Code _)           fs = mkSameFrames refl refl refl refl
+sf-nz (SV-Lit fits-int _)   fs = straight-keeps (λ t → SameFrames t fs) (instr-reg-op out-nz) fs (mkSameFrames refl refl refl refl refl) (mkSameFrames refl refl refl refl refl)
+sf-nz (SV-Lit fits-float _) fs = mkSameFrames refl refl refl refl refl
+sf-nz (SV-Tag _)            fs = mkSameFrames refl refl refl refl refl
+sf-nz (SV-Ptr _)            fs = mkSameFrames refl refl refl refl refl
+sf-nz (SV-Code _)           fs = mkSameFrames refl refl refl refl refl
 
 -- the two aux-style slot reads dispatch through a `Maybe`, so they need the
 -- split even though both sides are `refl` (a halt is a LocState update)
@@ -128,47 +130,47 @@ ss-mv-ri-saved nothing  ls alloc = refl
 flat-same-frames : ∀ (i : AbstractInstr) (prog : AbstractTrace) (fs : FlatState)
                  → FrameFreeI i
                  → SameFrames (flat-exec-instr i prog fs) fs
-flat-same-frames (instr-load src r) prog fs ff = straight-keeps (λ t → SameFrames t fs) (instr-load src r) fs (mkSameFrames refl refl refl refl) (mkSameFrames refl refl refl refl)
-flat-same-frames (instr-store r pl) prog fs ff = straight-keeps (λ t → SameFrames t fs) (instr-store r pl) fs (mkSameFrames refl refl refl refl) (mkSameFrames refl refl refl refl)
-flat-same-frames (instr-ctrl (c-label m))               prog fs ff = mkSameFrames refl refl refl refl
-flat-same-frames (instr-ctrl c-leave)                   prog fs ff = mkSameFrames refl refl refl refl
+flat-same-frames (instr-load src r) prog fs ff = straight-keeps (λ t → SameFrames t fs) (instr-load src r) fs (mkSameFrames refl refl refl refl refl) (mkSameFrames refl refl refl refl refl)
+flat-same-frames (instr-store r pl) prog fs ff = straight-keeps (λ t → SameFrames t fs) (instr-store r pl) fs (mkSameFrames refl refl refl refl refl) (mkSameFrames refl refl refl refl refl)
+flat-same-frames (instr-ctrl (c-label m))               prog fs ff = mkSameFrames refl refl refl refl refl
+flat-same-frames (instr-ctrl c-leave)                   prog fs ff = mkSameFrames refl refl refl refl refl
 flat-same-frames (instr-ctrl (c-thunk m b))             prog fs ()
 flat-same-frames (instr-ctrl (c-ret b))                 prog fs ()
 flat-same-frames (instr-ctrl (c-jmp m))                 prog fs ff = sf-jump (find-label prog m) fs
 flat-same-frames (instr-ctrl (c-branch-tag-zero m))     prog fs ff =
   sf-test (tag-test (flat-read-tag (falloc fs) (floc fs))) m prog fs
 flat-same-frames (instr-free-heap n) prog fs ff =
-  straight-keeps (λ t → SameFrames t fs) (instr-free-heap n) fs (mkSameFrames refl refl refl refl) (mkSameFrames refl refl refl refl)
-flat-same-frames (instr-room n) prog fs ff = mkSameFrames refl refl refl refl
+  straight-keeps (λ t → SameFrames t fs) (instr-free-heap n) fs (mkSameFrames refl refl refl refl refl) (mkSameFrames refl refl refl refl refl)
+flat-same-frames (instr-room n) prog fs ff = mkSameFrames refl refl refl refl refl
 -- D092: the call MOVES the frame stack (it pushes the caller's frame and the
 -- return pc), so it left `FrameFreeI` — the route is absurd like the markers'.
 flat-same-frames instr-call-closure       prog fs ()
-flat-same-frames (instr-sigop si)         prog fs ff = mkSameFrames refl refl refl refl
-flat-same-frames instr-save-closure-reg   prog fs ff = save-keeps (λ t → SameFrames t fs) (regRd (floc fs) Input1) fs (mkSameFrames refl refl refl refl) (mkSameFrames refl refl refl refl)
+flat-same-frames (instr-sigop si)         prog fs ff = mkSameFrames refl refl refl refl refl
+flat-same-frames instr-save-closure-reg   prog fs ff = save-keeps (λ t → SameFrames t fs) (regRd (floc fs) Input1) fs (mkSameFrames refl refl refl refl refl) (mkSameFrames refl refl refl refl refl)
 flat-same-frames (instr-alloc-heap ar k)     prog fs ff =
-  straight-keeps (λ t → SameFrames t fs) (instr-alloc-heap ar k) fs (mkSameFrames refl refl refl refl) (mkSameFrames refl refl refl refl)
+  straight-keeps (λ t → SameFrames t fs) (instr-alloc-heap ar k) fs (mkSameFrames refl refl refl refl refl) (mkSameFrames refl refl refl refl refl)
 flat-same-frames (instr-reg-op out-nz)    prog fs ff = sf-nz (readReg (regs (floc fs)) Output) fs
 flat-same-frames (instr-reg-op out-z) prog fs ff =
-  straight-keeps (λ t → SameFrames t fs) (instr-reg-op out-z) fs (mkSameFrames refl refl refl refl) (mkSameFrames refl refl refl refl)
+  straight-keeps (λ t → SameFrames t fs) (instr-reg-op out-z) fs (mkSameFrames refl refl refl refl refl) (mkSameFrames refl refl refl refl refl)
 flat-same-frames (instr-reg-op (r-dead d₀)) prog fs ff =
-  straight-keeps (λ t → SameFrames t fs) (instr-reg-op (r-dead d₀)) fs (mkSameFrames refl refl refl refl) (mkSameFrames refl refl refl refl)
+  straight-keeps (λ t → SameFrames t fs) (instr-reg-op (r-dead d₀)) fs (mkSameFrames refl refl refl refl refl) (mkSameFrames refl refl refl refl refl)
 flat-same-frames (instr-reg-op (r-sigop si as d)) prog fs ff =
-  straight-keeps (λ t → SameFrames t fs) (instr-reg-op (r-sigop si as d)) fs (mkSameFrames refl refl refl refl) (mkSameFrames refl refl refl refl)
+  straight-keeps (λ t → SameFrames t fs) (instr-reg-op (r-sigop si as d)) fs (mkSameFrames refl refl refl refl refl) (mkSameFrames refl refl refl refl refl)
 flat-same-frames (instr-ctrl (c-branch-reg r z m)) prog fs ff =
   sf-test (polar z (reg-test (falloc fs) (floc fs) r)) m prog fs
 flat-same-frames (instr-reg-op (r-bit d₀)) prog fs ff =
-  straight-keeps (λ t → SameFrames t fs) (instr-reg-op (r-bit d₀)) fs (mkSameFrames refl refl refl refl) (mkSameFrames refl refl refl refl)
+  straight-keeps (λ t → SameFrames t fs) (instr-reg-op (r-bit d₀)) fs (mkSameFrames refl refl refl refl refl) (mkSameFrames refl refl refl refl refl)
 flat-same-frames (instr-list k) prog fs ff =
   straight-keeps (λ t → SameFrames t fs) (instr-list k) fs
-    (mkSameFrames (cong frame-slots ca) (cong saved-frames ca) refl (cong current-frame ca)) (mkSameFrames refl refl refl refl)
+    (mkSameFrames (cong frame-slots ca) (cong saved-frames ca) refl (cong current-frame ca) (cong marks ca)) (mkSameFrames refl refl refl refl refl)
   where
     -- the frames of the allocator, kept (the rest of it set to the old one's)
-    ca = Once.CCC.Machine.ListOpKeeps.list-keepsᵃ (λ a → record (falloc fs) { current-frame = current-frame a ; frame-slots = frame-slots a ; saved-frames = saved-frames a })
+    ca = Once.CCC.Machine.ListOpKeeps.list-keepsᵃ (λ a → record (falloc fs) { current-frame = current-frame a ; frame-slots = frame-slots a ; saved-frames = saved-frames a ; marks = marks a })
            (λ _ _ _ → refl) k (floc fs) (falloc fs)
 -- D633: the chain free marks blocks freed alone
 flat-same-frames (instr-free-chain n) prog fs ff =
   straight-keeps (λ t → SameFrames t fs) (instr-free-chain n) fs
-    (mkSameFrames (cong frame-slots ca) (cong saved-frames ca) refl (cong current-frame ca)) (mkSameFrames refl refl refl refl)
+    (mkSameFrames (cong frame-slots ca) (cong saved-frames ca) refl (cong current-frame ca) (cong marks ca)) (mkSameFrames refl refl refl refl refl)
   where
     ca = proj₂ (chain-alloc _ (AllocState.next-heap-ref (falloc fs)) (readReg (regs (floc fs)) Output) (readReg (regs (floc fs)) Input1) (floc fs) (falloc fs))
 

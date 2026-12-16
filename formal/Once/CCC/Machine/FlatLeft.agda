@@ -239,8 +239,8 @@ module LeftPres {FS : FrameSemantics} where
     straight-keeps (λ t → flft t ≡ flft fs) (instr-free-chain n) fs
       (exec-abstract-left (instr-free-chain n) lf (floc fs) (falloc fs)) refl
   -- plan 0.159: the words pushed, the free list held in the loop's registers
-  flat-exec-instr-left (instr-ctrl (c-push r))      _ prog fs = refl
-  flat-exec-instr-left (instr-ctrl (c-keep r))      _ prog fs = refl
+  flat-exec-instr-left (instr-ctrl (c-push r))      _ prog fs = PP.push-keeps (λ t → flft t ≡ flft fs) r fs (λ _ _ → refl) refl
+  flat-exec-instr-left (instr-ctrl (c-keep r))      _ prog fs = PP.push-keeps (λ t → flft t ≡ flft fs) r fs (λ _ _ → refl) refl
   flat-exec-instr-left (instr-ctrl (c-push-at r k)) _ prog fs = PP.push-at-keeps (λ t → flft t ≡ flft fs) r k fs (λ _ _ → refl) refl refl
   flat-exec-instr-left (instr-ctrl (c-pop r))       _ prog fs =
     PP.pop-keeps (λ t → flft t ≡ flft fs) r fs (λ _ → PP.pop-mem-keeps lft (λ _ _ → refl) (λ _ → refl) r (LocState.stackMem (floc fs) (AllocState.current-frame (falloc fs)) 0) (floc fs)) refl
@@ -474,8 +474,8 @@ module FaultPres {FS : FrameSemantics} where
   flat-exec-instr-fault (instr-free-chain n)     prog fs h =
     straight-keeps (λ t → fhlt t ≡ false → fflt t ≡ fflt fs) (instr-free-chain n) fs
       (abs-fault (instr-free-chain n) (floc fs) (falloc fs)) (λ ()) h
-  flat-exec-instr-fault (instr-ctrl (c-push r))      prog fs _ = refl
-  flat-exec-instr-fault (instr-ctrl (c-keep r))      prog fs _ = refl
+  flat-exec-instr-fault (instr-ctrl (c-push r))      prog fs h = PP.push-keeps (λ t → fhlt t ≡ false → fflt t ≡ fflt fs) r fs (λ _ _ _ → refl) (λ ()) h
+  flat-exec-instr-fault (instr-ctrl (c-keep r))      prog fs h = PP.push-keeps (λ t → fhlt t ≡ false → fflt t ≡ fflt fs) r fs (λ _ _ _ → refl) (λ ()) h
   flat-exec-instr-fault (instr-ctrl (c-push-at r k)) prog fs h =
     PP.push-at-keeps (λ t → fhlt t ≡ false → fflt t ≡ fflt fs) r k fs (λ _ _ _ → refl) (λ _ → refl) (λ ()) h
   flat-exec-instr-fault (instr-ctrl (c-pop r))       prog fs h =

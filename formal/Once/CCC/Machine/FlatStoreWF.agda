@@ -1047,8 +1047,8 @@ cl-step (instr-ctrl (c-branch-reg r z m)) prog fs wf b =
   cl-test (polar z (reg-test (falloc fs) (floc fs) r)) m prog fs b
 cl-step (instr-reg-op (r-sigop si as d)) prog fs wf b = cl-slot (instr-reg-op (r-sigop si as d)) fs wf b
 cl-step (instr-free-chain n)     prog fs wf b = cl-slot (instr-free-chain n) fs wf b
-cl-step (instr-ctrl (c-push r))      prog fs wf b = b
-cl-step (instr-ctrl (c-keep r))      prog fs wf b = b
+cl-step (instr-ctrl (c-push r))      prog fs wf b = PP.push-keeps (λ t → sv-below (next-heap-ref (falloc t)) (fclosure t)) r fs (λ _ _ → b) b
+cl-step (instr-ctrl (c-keep r))      prog fs wf b = PP.push-keeps (λ t → sv-below (next-heap-ref (falloc t)) (fclosure t)) r fs (λ _ _ → b) b
 cl-step (instr-ctrl (c-push-at r k)) prog fs wf b =
   PP.push-at-keeps (λ t → sv-below (next-heap-ref (falloc t)) (fclosure t)) r k fs (λ _ _ → b) b b
 cl-step (instr-ctrl (c-pop r))       prog fs wf b =
@@ -1091,8 +1091,12 @@ flat-wf-step (instr-ctrl (c-branch-reg r z m)) prog fs wf =
   wf-test (polar z (reg-test (falloc fs) (floc fs) r)) m prog fs wf
 flat-wf-step (instr-reg-op (r-sigop si as d)) prog fs wf = wf-slot (instr-reg-op (r-sigop si as d)) fs wf
 flat-wf-step (instr-free-chain n)     prog fs wf = wf-slot (instr-free-chain n) fs wf
-flat-wf-step (instr-ctrl (c-push r))      prog fs wf = wf-push (readReg (regs (floc fs)) r) fs (wf-regs wf r) wf
-flat-wf-step (instr-ctrl (c-keep r))      prog fs wf = wf-push (readReg (regs (floc fs)) r) fs (wf-regs wf r) wf
+flat-wf-step (instr-ctrl (c-push r))      prog fs wf =
+  PP.push-keeps FlatWF r fs
+    (λ v e → wf-push v fs (subst (svm-below (next-heap-ref (falloc fs))) e (opnd-below (floc fs) (ro-reg r) wf)) wf) (wf-fault wf)
+flat-wf-step (instr-ctrl (c-keep r))      prog fs wf =
+  PP.push-keeps FlatWF r fs
+    (λ v e → wf-push v fs (subst (svm-below (next-heap-ref (falloc fs))) e (opnd-below (floc fs) (ro-reg r) wf)) wf) (wf-fault wf)
 flat-wf-step (instr-ctrl (c-push-at r k)) prog fs wf =
   PP.push-at-keeps FlatWF r k fs
     (λ v e → wf-push v fs (subst (svm-below (next-heap-ref (falloc fs))) e (opnd-below (floc fs) (ro-at r k) wf)) wf)

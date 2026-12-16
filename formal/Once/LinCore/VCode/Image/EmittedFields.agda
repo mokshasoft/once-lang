@@ -40,6 +40,7 @@ open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; 
 open import Once.Type using (FitsInReg)
 open import Once.Semantics.Machine using (LitPayload)
 open import Once.CCC.Label using (e-fn; e-thunk)
+open import Once.CCC.Machine.FnCall using (FnCall; fc-fn; fc-top)
 open import Once.CCC.Machine.SMCore
 open import Once.CCC.Machine.Flat using (module FlatMachine)
 open import Once.CCC.Machine.FrameFree using (EmittableI; ImageI; emittable-image)

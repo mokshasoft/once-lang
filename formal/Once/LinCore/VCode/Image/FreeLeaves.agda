@@ -45,6 +45,7 @@ open import Data.Sum using (_⊎_; inj₁; inj₂)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong; subst)
 open import Once.CCC.Label using (LabelId; EntryId; e-fn; _≡ᵇᴵ_; ≢⇒≡ᵇᴵfalse)
 open import Once.SigOp.Info using (SigOpInfo; module SigOpInfo; External)
+open import Once.CCC.Machine.FnCall using (FnCall; fc-fn; fc-top)
 open import Once.CCC.Machine.SMCore
 open import Once.CCC.Machine.Flat using (module FlatMachine)
 open import Once.CCC.Machine.LeafPoints {FS} using (Multiple; Leaves; Falls)

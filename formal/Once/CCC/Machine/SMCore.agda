@@ -957,6 +957,10 @@ record AllocState {FS : FrameSemantics} : Set where
     -- address still encodes. Read by the free gate (no double free, `Flat.free-ok`)
     -- and by the correspondence (an address is reused only by a live block).
     freed : ℕ → Bool
+    -- plan 0.159 (P1): WHAT ENTERED EACH FRAME above a saved one, innermost first: a call (`true`) or a push
+    -- (`false`, the frame of the pushed word). A push owes no return address, so a return under a pushed word
+    -- and a pop of a call's frame fault (`Flat.do-ret`, `Flat.do-pop`). Read only where frames are saved.
+    marks : List Bool
   -- Note: frame-capacity removed in Phase 3 of core invariants refactoring.
   -- Capacity bounds are now enforced per-closure via scratch-bounded invariant.
 
@@ -1875,6 +1879,7 @@ pattern instr-load-code-addr ℓ = instr-load (s-code ℓ) Output
 CallI : AbstractInstr → Set
 CallI instr-call-closure         = ⊤
 CallI (instr-ctrl (c-call-fn _)) = ⊤
+CallI (instr-ctrl (c-call-top _)) = ⊤
 {-# CATCHALL #-}
 CallI _                          = ⊥
 

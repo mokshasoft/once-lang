@@ -60,8 +60,9 @@ open import Data.Bool using (Bool; true; false; _∨_; _∧_; not; if_then_else_
 open import Data.Nat using (zero; suc)
 open import Relation.Binary.PropositionalEquality.Core using (refl; sym; trans; cong; subst; subst₂)
 
+open import Once.CCC.Machine.FnCall using (FnCall; fc-fn; fc-top)
 open import Once.CCC.Machine.SMCore
-open AllocState using (frame-slots; saved-frames; block-size; next-heap-ref; current-frame)
+open AllocState using (frame-slots; saved-frames; block-size; next-heap-ref; current-frame; marks)
 open LocState using (heapMem; regs; stackMem; halted)
 open import Once.CCC.Machine.Locations using (AtDynamic; Slot; AtStack; ValueLocation)
 open import Once.Memory.HeapAddress using (HeapLocation; module HeapRef; module HeapLocation; sucHL; offsetHL)
@@ -83,7 +84,10 @@ open import Once.CCC.Machine.FrameFree
 open import Data.List.Relation.Unary.All using () renaming (All to AllL)
 open import Once.CCC.Machine.InstrSlot
 open import Once.CCC.Machine.FlatStackSlot FS
-open SameFrames using (sf-slots; sf-saved; sf-ret)
+open SameFrames using (sf-slots; sf-saved; sf-ret; sf-marks)
+open import Once.CCC.Machine.FrameStep {FS} using (Pushes; p-push; p-keep; p-at)
+import Once.CCC.Machine.PushPop
+private module PP = Once.CCC.Machine.PushPop {FS}
 open import Once.CCC.Machine.FlatPtrBounds FS
 open import Once.CCC.Machine.AllocMin using (AllocMinI)
 open import Once.CCC.Codegen.LabelSeg
@@ -137,10 +141,10 @@ open FlatStepsAPI {FS} using ([]; _∷_)
 -- The two that stayed behind are `arith-sigop-run` (D351) and
 -- `external-sigop-contract`: both quantify over `HeapView` and the x86-64
 -- arith runtime, so they are genuinely x86-64's.
-emitted-call-fn-resolves : ∀ prog (fs : FlatState) (f : CanonicalName) → RunAt prog fs
-                         → fetch prog (fpc fs) ≡ just (instr-ctrl (c-call-fn f))
+emitted-call-fn-resolves : ∀ prog (fs : FlatState) {i} (f : CanonicalName) → FnCall i f → RunAt prog fs
+                         → fetch prog (fpc fs) ≡ just i
                          → Σ ℕ (λ j → find-fn prog f ≡ just j)
-emitted-call-fn-resolves prog fs f r ftq = em-calls (run-em r) (fpc fs) f ftq
+emitted-call-fn-resolves prog fs f c r ftq = em-calls (run-em r) (fpc fs) _ f ftq c
 
 -- B1.7b (D458): THE RUN'S FACTS ARE THE MACHINE'S GATES. A reached step does
 -- not fault (its run is sound, `run-sound`), and the machine faults a call
@@ -308,23 +312,48 @@ fetch-zero prog em = em-zero em
 -- A DATATYPE (not a `with`-free function on two lists) so the cons/nil cases
 -- compose at the pushes and pops the markers produce.
 ------------------------------------------------------------------------
-data RetMatch (prog : AbstractTrace) : List (Frame × ℕ) → List ℕ → Set where
-  rm-[]  : RetMatch prog [] []
-  rm-∷   : ∀ {f b rpc frs rs}
+-- one past a call
+PastCall : AbstractTrace → ℕ → Set
+PastCall prog rpc = Σ ℕ (λ q → (rpc ≡ suc q) × Σ AbstractInstr (λ c → (fetch prog q ≡ just c) × CallI c))
+
+-- (plan 0.159: a PUSHED word enters a frame too, and owes no return: its mark is `false`, `AllocState.marks`)
+data RetMatch (prog : AbstractTrace) : List (Frame × ℕ) → List Bool → List ℕ → Set where
+  rm-[]  : ∀ {ms} → RetMatch prog [] ms []
+  rm-w   : ∀ {q frs ms rs} → RetMatch prog frs ms rs → RetMatch prog (q ∷ frs) (false ∷ ms) rs
+  rm-∷   : ∀ {f b rpc frs ms rs}
          -- WHERE THE RETURN ADDRESS CAME FROM (D094): one past a CALL,
          -- because the call is the only pusher. That is what says a return
          -- lands after a call site rather than anywhere — in particular never
          -- on a body entry, whose predecessor is a guard.
-         → Σ ℕ (λ q → (rpc ≡ suc q) × Σ AbstractInstr (λ c → (fetch prog q ≡ just c) × CallI c))
-         → RetMatch prog frs rs
-         → RetMatch prog ((f , b) ∷ frs) (rpc ∷ rs)
+         → PastCall prog rpc
+         → RetMatch prog frs ms rs
+         → RetMatch prog ((f , b) ∷ frs) (true ∷ ms) (rpc ∷ rs)
+
+rm-same : ∀ {prog} {fs′ fs : FlatState} → SameFrames fs′ fs → RetMatch prog (saved-frames (falloc fs)) (marks (falloc fs)) (fret fs)
+        → RetMatch prog (saved-frames (falloc fs′)) (marks (falloc fs′)) (fret fs′)
+rm-same {prog} {fs′} {fs} same m =
+  subst₂ (λ L rs → RetMatch prog L (marks (falloc fs′)) rs) (sym (sf-saved same)) (sym (sf-ret same))
+    (subst (λ ms → RetMatch prog (saved-frames (falloc fs)) ms (fret fs)) (sym (sf-marks same)) m)
+
+-- …what a return leaves, and where it lands: the frame in force was a call's
+rm-ret : ∀ {prog rpc rs} (al : AllocState {FS}) L {ms} → marks al ≡ ms → by-call ms ≡ true → RetMatch prog L ms (rpc ∷ rs)
+       → PastCall prog rpc × RetMatch prog (saved-frames (leave-frame-aux L al)) (marks (leave-frame-aux L al)) rs
+rm-ret {prog} {rs = rs} al .(_ ∷ _) me _  (rm-∷ {frs = frs} p t) = p , subst (λ m → RetMatch prog frs (under m) rs) (sym me) t
+rm-ret         al .(_ ∷ _) me () (rm-w t)
+
+-- …and what a pop leaves: it was a push's
+rm-pop : ∀ {prog rs} (al : AllocState {FS}) L {ms} → marks al ≡ ms → by-push L ms ≡ true → RetMatch prog L ms rs
+       → RetMatch prog (saved-frames (leave-frame-aux L al)) (marks (leave-frame-aux L al)) rs
+rm-pop                  al .[]      me () rm-[]
+rm-pop {prog} {rs = rs} al .(_ ∷ _) me _  (rm-w {frs = frs} t) = subst (λ m → RetMatch prog frs (under m) rs) (sym me) t
+rm-pop                  al .(_ ∷ _) me () (rm-∷ p t)
 
 -- THE RUN INVARIANT, per frame. `fw-stack` is what a return consumes;
 -- `fw-entry` what an entry consumes. One induction.
 record FrameWF (prog : AbstractTrace) (fs : FlatState) : Set where
   constructor mkFrameWF
   field
-    fw-stack : RetMatch prog (saved-frames (falloc fs)) (fret fs)
+    fw-stack : RetMatch prog (saved-frames (falloc fs)) (marks (falloc fs)) (fret fs)
     -- A BODY ENTRY IS REACHED WITH AN EMPTY RESERVATION (D094). The frame a
     -- `c-thunk` deepens is the one a CALL entered, and `enter-call` reserves
     -- nothing (D086). Every other way of arriving at a body entry is refuted:
@@ -437,7 +466,11 @@ data PcView (i : AbstractInstr) : Set where
   -- a body entry, so it is neither frame-free nor a jump.
   pv-call  : i ≡ instr-call-closure → PcView i
   -- D245: …and the direct call, the same transfer to a statically named entry.
-  pv-call-fn : ∀ (f : CanonicalName) → i ≡ instr-ctrl (c-call-fn f) → PcView i
+  -- (plan 0.159: …in either form, the plain one or from the function's top frame)
+  pv-call-fn : ∀ (f : CanonicalName) → FnCall i f → PcView i
+  -- plan 0.159: a word pushed, which enters a frame of one word, and popped, which leaves it
+  pv-push  : Pushes i → PcView i
+  pv-pop   : ∀ (r : AbstractReg) → i ≡ instr-ctrl (c-pop r) → PcView i
 
 -- B1.7b (D458): a slot instruction's step moves on, or faults where it stands
 slot-adv : ∀ i (fs : FlatState) → (fpc (flat-step-straight i fs) ≡ suc (fpc fs)) ⊎ (flat-step-straight i fs ≡ flat-fault fs)
@@ -487,7 +520,14 @@ pcView (instr-ctrl (c-branch-tag-zero m))     _ = pv-jump tt m refl go
             mk (inj₂ (inj₁ (e , hl)))       = jp-halt e hl
             mk (inj₂ (inj₂ (q , fq , e)))   = jp-to q fq e
 pcView (instr-ctrl (c-entry ℓ bb))            _ = pv-thunk ℓ bb refl
-pcView (instr-ctrl (c-call-fn f))             _ = pv-call-fn f refl
+pcView (instr-ctrl (c-call-fn f))             _ = pv-call-fn f fc-fn
+pcView (instr-ctrl (c-call-top f))            _ = pv-call-fn f fc-top
+pcView (instr-ctrl (c-push r))                _ = pv-push p-push
+pcView (instr-ctrl (c-keep r))                _ = pv-push p-keep
+pcView (instr-ctrl (c-push-at r k))           _ = pv-push p-at
+pcView (instr-ctrl (c-pop r))                 _ = pv-pop r refl
+pcView (instr-list l)                         _ = pv-suc tt tt (λ _ fs → slot-adv (instr-list l) fs)
+pcView (instr-reg-op (r-bit d))               _ = pv-suc tt tt (λ _ fs → slot-adv (instr-reg-op (r-bit d)) fs)
 pcView (instr-ctrl (c-ret bb))                _ = pv-ret bb refl
 pcView (instr-free-heap n)                    _ = pv-suc tt tt (λ _ fs → slot-adv (instr-free-heap n) fs)
 pcView (instr-room _)                    ()
@@ -509,6 +549,48 @@ pcView (instr-ctrl (c-branch-reg r z m))      _ = pv-jump tt m refl go
             mk (inj₁ e)                     = jp-suc e tt
             mk (inj₂ (inj₁ (e , hl)))       = jp-halt e hl
             mk (inj₂ (inj₂ (q , fq , e)))   = jp-to q fq e
+
+-- a push and a pop move on, or fault where they stand
+push-adv : ∀ {i} → Pushes i → ∀ prog fs → (fpc (flat-exec-instr i prog fs) ≡ suc (fpc fs)) ⊎ (flat-exec-instr i prog fs ≡ flat-fault fs)
+push-adv (p-push {r})   prog fs = PP.push-keeps (λ t → (fpc t ≡ suc (fpc fs)) ⊎ (t ≡ flat-fault fs)) r fs (λ _ _ → inj₁ refl) (inj₂ refl)
+push-adv (p-keep {r})   prog fs = PP.push-keeps (λ t → (fpc t ≡ suc (fpc fs)) ⊎ (t ≡ flat-fault fs)) r fs (λ _ _ → inj₁ refl) (inj₂ refl)
+push-adv (p-at {r} {k}) prog fs = PP.push-at-keeps (λ t → (fpc t ≡ suc (fpc fs)) ⊎ (t ≡ flat-fault fs)) r k fs (λ _ _ → inj₁ refl) (inj₁ refl) (inj₂ refl)
+
+pop-adv : ∀ r prog fs → (fpc (flat-exec-instr (instr-ctrl (c-pop r)) prog fs) ≡ suc (fpc fs)) ⊎ (flat-exec-instr (instr-ctrl (c-pop r)) prog fs ≡ flat-fault fs)
+pop-adv r prog fs = PP.pop-keeps (λ t → (fpc t ≡ suc (fpc fs)) ⊎ (t ≡ flat-fault fs)) r fs (λ _ → inj₁ refl) (inj₂ refl)
+
+-- what the calls and the pushes are not
+fn-not-entry : ∀ {i f} → FnCall i f → ∀ ℓ bb → i ≡ instr-ctrl (c-entry ℓ bb) → ⊥
+fn-not-entry fc-fn  ℓ bb ()
+fn-not-entry fc-top ℓ bb ()
+
+fn-call : ∀ {i f} → FnCall i f → CallI i
+fn-call fc-fn  = tt
+fn-call fc-top = tt
+
+fn-step : ∀ {i f prog fs} → FnCall i f → flat-exec-instr i prog fs ≡ do-call-at (find-fn prog f) fs
+fn-step fc-fn  = refl
+fn-step fc-top = refl
+
+push-not-entry : ∀ {i} → Pushes i → ∀ ℓ bb → i ≡ instr-ctrl (c-entry ℓ bb) → ⊥
+push-not-entry p-push ℓ bb ()
+push-not-entry p-keep ℓ bb ()
+push-not-entry p-at   ℓ bb ()
+
+push-not-jmp : ∀ {i} → Pushes i → ∀ m → i ≡ instr-ctrl (c-jmp m) → ⊥
+push-not-jmp p-push m ()
+push-not-jmp p-keep m ()
+push-not-jmp p-at   m ()
+
+push-not-ret : ∀ {i} → Pushes i → ∀ b → i ≡ instr-ctrl (c-ret b) → ⊥
+push-not-ret p-push b ()
+push-not-ret p-keep b ()
+push-not-ret p-at   b ()
+
+push-not-leave : ∀ {i} → Pushes i → i ≡ instr-ctrl c-leave → ⊥
+push-not-leave p-push ()
+push-not-leave p-keep ()
+push-not-leave p-at   ()
 
 -- THE RUN INVARIANT is the run's own: an induction on `Reachable` whose steps
 -- read two facts of the code and nothing else (D457): what each instruction
@@ -541,7 +623,7 @@ run-frame-wf prog img grd = go
     guard p ℓ bb H = grd p ℓ bb H
     go : ∀ (fs' : FlatState) → Reachable prog 0 fs' → FrameWF prog fs'
     go fs' (reach-start .fs' el eqB _) =
-      mkFrameWF (subst₂ (RetMatch prog)
+      mkFrameWF (subst₂ (λ L rs → RetMatch prog L (marks (falloc fs')) rs)
                         (sym (proj₁ (proj₂ (proj₂ (proj₂ el)))))
                         (sym (proj₁ (proj₂ (proj₂ (proj₂ (proj₂ el))))))
                         rm-[])
@@ -587,11 +669,14 @@ run-frame-wf prog img grd = go
         ff-not-ret ff b e = subst FrameFreeI e ff
         nj-eq : ∀ {i' : AbstractInstr} → NotJmpI i' → ∀ m → i' ≡ instr-ctrl (c-jmp m) → ⊥
         nj-eq nj m e = subst NotJmpI e nj
+        -- a fault stays where it stands: no stack moves, and what stands there is no entry
+        stay : (∀ ℓ bb → i ≡ instr-ctrl (c-entry ℓ bb) → ⊥) → FrameWF prog (flat-fault fs'')
+        stay ne = mkFrameWF (fw-stack ih) (λ ℓ bb H → ⊥-elim (ne ℓ bb (just-injI (trans (sym ftq) H))))
         step : PcView i → FrameWF prog (flat-exec-instr i prog fs'')
         -- FRAME-FREE, FALLING THROUGH: frames untouched.
         step (pv-suc ff nj adv) =
           mkFrameWF
-            (subst₂ (RetMatch prog) (sym (sf-saved same)) (sym (sf-ret same)) (fw-stack ih))
+            (rm-same same (fw-stack ih))
             (land (adv prog fs''))
           where
             same = flat-same-frames i prog fs'' ff
@@ -610,7 +695,7 @@ run-frame-wf prog img grd = go
         -- FRAME-FREE JUMP: frames untouched.
         step (pv-jump ff m mlab jp) =
           mkFrameWF
-            (subst₂ (RetMatch prog) (sym (sf-saved same)) (sym (sf-ret same)) (fw-stack ih))
+            (rm-same same (fw-stack ih))
             -- THE THREE WAYS A JUMP CAN LAND, and none is a body entry: a
             -- fall-through (branch not taken) is guarded as above; a HALT
             -- leaves the pc on this very instruction, which `once-label-of`
@@ -639,10 +724,7 @@ run-frame-wf prog img grd = go
         -- THE ENTRY: `saved-frames`/`fret` untouched; it falls through, so the
         -- same guard applies to the position after it.
         step (pv-thunk ℓ bb ieq) =
-          mkFrameWF (subst₂ (RetMatch prog)
-                            (sym (cong (λ z → saved-frames (falloc (flat-exec-instr z prog fs''))) ieq))
-                            (sym (cong (λ z → fret (flat-exec-instr z prog fs'')) ieq))
-                            (fw-stack ih))
+          mkFrameWF (subst (λ z → RetMatch prog (saved-frames (falloc (flat-exec-instr z prog fs''))) (marks (falloc (flat-exec-instr z prog fs''))) (fret (flat-exec-instr z prog fs''))) (sym ieq) (fw-stack ih))
                     (λ ℓ' bb' H → ⊥-elim (no-fallthrough (fpc fs'') ℓ' bb' i
                                     (entry-not-jmp ieq) (entry-not-ret ieq) (adv-not-leave (pc-eq ieq)) ftq
                                     (subst (λ z → fetch prog z ≡ just (instr-ctrl (c-entry ℓ' bb')))
@@ -657,10 +739,7 @@ run-frame-wf prog img grd = go
             pc-eq refl = refl
         -- plan 0.107: THE START, likewise.
         step (pv-start bb rsv ieq) =
-          mkFrameWF (subst₂ (RetMatch prog)
-                            (sym (cong (λ z → saved-frames (falloc (flat-exec-instr z prog fs''))) ieq))
-                            (sym (cong (λ z → fret (flat-exec-instr z prog fs'')) ieq))
-                            (fw-stack ih))
+          mkFrameWF (subst (λ z → RetMatch prog (saved-frames (falloc (flat-exec-instr z prog fs''))) (marks (falloc (flat-exec-instr z prog fs''))) (fret (flat-exec-instr z prog fs''))) (sym ieq) (fw-stack ih))
                     (λ ℓ' bb' H → ⊥-elim (no-fallthrough (fpc fs'') ℓ' bb' i
                                     (start-not-jmp ieq) (start-not-ret ieq) (adv-not-leave (pc-eq′ ieq)) ftq
                                     (subst (λ z → fetch prog z ≡ just (instr-ctrl (c-entry ℓ' bb')))
@@ -694,13 +773,15 @@ run-frame-wf prog img grd = go
                   mkFrameWF (fw-stack ih) (λ ℓ bb′ H → ⊥-elim (ret-clash ieq ℓ bb′ H))
                 -- …and a real return lands at `rpc`, one past a CALL
                 -- (`RetMatch`'s provenance), which is not a guard.
-                rgo (rp-ret rpc rs req be e) rewrite e =
-                  land (saved-frames (falloc fs'')) refl (subst (RetMatch prog (saved-frames (falloc fs''))) req (fw-stack ih))
+                rgo (rp-ret rpc rs req ce be e) =
+                  subst (FrameWF prog) (sym e)
+                    (land (rm-ret (falloc fs'') (saved-frames (falloc fs'')) refl ce
+                             (subst (RetMatch prog (saved-frames (falloc fs'')) (marks (falloc fs''))) req (fw-stack ih))))
                   where
-                    land : ∀ (frs : List (Frame × ℕ)) → saved-frames (falloc fs'') ≡ frs → RetMatch prog frs (rpc ∷ rs)
+                    land : PastCall prog rpc × RetMatch prog (saved-frames (leave-frame (falloc fs''))) (marks (leave-frame (falloc fs''))) rs
                          → FrameWF prog (record fs'' { falloc = leave-frame (falloc fs'') ; fpc = rpc ; fret = rs })
-                    land ((f , b) ∷ frs) feq (rm-∷ prov rest) =
-                      mkFrameWF (subst (λ x → RetMatch prog x rs) (sym (leave-frame-saved-∷ (falloc fs'') f b frs feq)) rest)
+                    land (prov , rest) =
+                      mkFrameWF rest
                                 (λ ℓ bb′ H → ⊥-elim
                                   (no-fallthrough (proj₁ prov) ℓ bb′ (proj₁ (proj₂ (proj₂ prov)))
                                     (call-not-jmp (proj₁ (proj₂ (proj₂ prov))) (proj₂ (proj₂ (proj₂ (proj₂ prov)))))
@@ -727,23 +808,37 @@ run-frame-wf prog img grd = go
                   mkFrameWF (rm-∷ (fpc fs'' , refl , instr-call-closure , ftq , tt) (fw-stack ih))
                             (λ _ _ _ → refl , (suc (fpc fs'') , refl)
                                              , suc (fpc fs'') , fret fs'' , refl)
-        -- D245: THE DIRECT CALL, the same transfer to a statically named entry.
-        step (pv-call-fn f ieq) = callfn-go ieq
+        -- D245: THE DIRECT CALL, the same transfer to a statically named entry (plan 0.159: in either form).
+        step (pv-call-fn f c) = subst (FrameWF prog) (sym (fn-step c)) (at (find-fn prog f))
           where
-            callfn-go : i ≡ instr-ctrl (c-call-fn f) → FrameWF prog (flat-exec-instr i prog fs'')
-            callfn-go refl = cfgo (find-fn prog f) refl
-              where
-                cf-clash : ∀ {ℓ' bb'} → instr-ctrl (c-call-fn f) ≡ instr-ctrl (c-entry ℓ' bb') → ⊥
-                cf-clash ()
-                cfgo : ∀ (mj : Maybe ℕ) → find-fn prog f ≡ mj
-                     → FrameWF prog (do-call-at (find-fn prog f) fs'')
-                cfgo nothing fe rewrite fe =
-                  mkFrameWF (fw-stack ih)
-                            (λ ℓ bb H → ⊥-elim (cf-clash (just-injI (trans (sym ftq) H))))
-                cfgo (just j) fe rewrite fe =
-                  mkFrameWF (rm-∷ (fpc fs'' , refl , instr-ctrl (c-call-fn f) , ftq , tt) (fw-stack ih))
-                            (λ _ _ _ → refl , (suc (fpc fs'') , refl)
-                                             , suc (fpc fs'') , fret fs'' , refl)
+            at : ∀ (mj : Maybe ℕ) → FrameWF prog (do-call-at mj fs'')
+            at nothing  = stay (λ ℓ bb → fn-not-entry c ℓ bb)
+            at (just j) = mkFrameWF (rm-∷ (fpc fs'' , refl , i , ftq , fn-call c) (fw-stack ih))
+                                    (λ _ _ _ → refl , (suc (fpc fs'') , refl) , suc (fpc fs'') , fret fs'' , refl)
+        -- plan 0.159: A PUSH enters a frame that owes no return…
+        step (pv-push p) = push-at p
+          where
+            next : (f : FlatState → FlatState) → fpc (f fs'') ≡ suc (fpc fs'')
+                 → RetMatch prog (saved-frames (falloc (f fs''))) (marks (falloc (f fs''))) (fret (f fs'')) → FrameWF prog (f fs'')
+            next f e m = mkFrameWF m (λ ℓ bb H → ⊥-elim (no-fallthrough (fpc fs'') ℓ bb i (push-not-jmp p) (push-not-ret p) (push-not-leave p) ftq
+                                        (subst (λ z → fetch prog z ≡ just (instr-ctrl (c-entry ℓ bb))) e H)))
+            on : ∀ v → FrameWF prog (push-word v fs'')
+            on v = next (push-word v) refl (rm-w (fw-stack ih))
+            push-at : Pushes i → FrameWF prog (flat-exec-instr i prog fs'')
+            push-at (p-push {r})     = PP.push-keeps (FrameWF prog) r fs'' (λ v _ → on v) (stay (λ _ _ ()))
+            push-at (p-keep {r})     = PP.push-keeps (FrameWF prog) r fs'' (λ v _ → on v) (stay (λ _ _ ()))
+            push-at (p-at {r} {k})   = PP.push-at-keeps (FrameWF prog) r k fs'' (λ v _ → on v)
+                                         (next (λ s → record s { fpc = suc (fpc s) }) refl (fw-stack ih)) (stay (λ _ _ ()))
+        -- …and a pop leaves it
+        step (pv-pop r refl) =
+          PP.pop-keeps (FrameWF prog) r fs''
+            (λ ok → mkFrameWF (rm-pop (falloc fs'') (saved-frames (falloc fs'')) refl (∧r (frame-slots (falloc fs'') Data.Nat.≡ᵇ 1) (∧r (regIn FS r) ok)) (fw-stack ih))
+                      (λ ℓ bb H → ⊥-elim (no-fallthrough (fpc fs'') ℓ bb i (λ _ ()) (λ _ ()) (λ ()) ftq H)))
+            (stay (λ _ _ ()))
+          where
+            ∧r : ∀ a {b} → a ∧ b ≡ true → b ≡ true
+            ∧r true  e = e
+            ∧r false ()
 
 -- …at a run context
 run-frame-wf-at : ∀ prog (fs : FlatState) → RunAt prog fs → FrameWF prog fs
@@ -865,12 +960,22 @@ run-step-pc-pos prog fs i r ftq = step (pcView i (frame-op-absurd prog fs i (run
     lab≢start ()
     ent≢start : ∀ {e b' b r} → instr-ctrl (c-entry e b') ≡ instr-ctrl (c-start b r) → ⊥
     ent≢start ()
+    -- one that moves on, or faults where it stands
+    on : (∀ b r → i ≡ instr-ctrl (c-start b r) → ⊥) → fpc (flat-exec-instr i prog fs) ≡ 0
+       → (fpc (flat-exec-instr i prog fs) ≡ suc (fpc fs)) ⊎ (flat-exec-instr i prog fs ≡ flat-fault fs) → ⊥
+    on ns z (inj₁ a) = z≢s (trans (sym a) z)
+    on ns z (inj₂ e) = unmoved ns (cong fpc e) z
+    push≢start : Pushes i → ∀ b r → i ≡ instr-ctrl (c-start b r) → ⊥
+    push≢start p-push b r ()
+    push≢start p-keep b r ()
+    push≢start p-at   b r ()
+    call≢start : ∀ {f} → FnCall i f → ∀ b r → i ≡ instr-ctrl (c-start b r) → ⊥
+    call≢start fc-fn  b r ()
+    call≢start fc-top b r ()
     step : PcView i → fpc (flat-exec-instr i prog fs) ≡ 0 → ⊥
-    step (pv-suc ff nj adv) z = sgo (adv prog fs)
-      where
-        sgo : (fpc (flat-exec-instr i prog fs) ≡ suc (fpc fs)) ⊎ (flat-exec-instr i prog fs ≡ flat-fault fs) → ⊥
-        sgo (inj₁ a) = z≢s (trans (sym a) z)
-        sgo (inj₂ e) = unmoved (λ b r eq → subst FrameFreeI eq ff) (cong fpc e) z
+    step (pv-suc ff nj adv) z = on (λ b r eq → subst FrameFreeI eq ff) z (adv prog fs)
+    step (pv-push p) z = on (push≢start p) z (push-adv p prog fs)
+    step (pv-pop r refl) z = on (λ _ _ ()) z (pop-adv r prog fs)
     step (pv-jump ff m mlab jp) z = jgo (jp prog fs)
       where
         not-start : ∀ b r → i ≡ instr-ctrl (c-start b r) → ⊥
@@ -892,12 +997,12 @@ run-step-pc-pos prog fs i r ftq = step (pcView i (frame-op-absurd prog fs i (run
         rgo : RetPost bb fs → ⊥
         -- B1.7b: a failing return faults, the pc stays
         rgo (rp-fault e) = unmoved ret≢start (cong fpc e) z
-        rgo (rp-ret rpc rs e be eq) =
-          prov-go (subst (RetMatch prog (saved-frames (falloc fs))) e (fw-stack (run-frame-wf-at prog fs r)))
+        rgo (rp-ret rpc rs e ce be eq) =
+          prov-go (proj₁ (rm-ret (falloc fs) (saved-frames (falloc fs)) refl ce
+                     (subst (RetMatch prog (saved-frames (falloc fs)) (marks (falloc fs))) e (fw-stack (run-frame-wf-at prog fs r)))))
           where
-            prov-go : RetMatch prog (saved-frames (falloc fs)) (rpc ∷ rs) → ⊥
-            prov-go (rm-∷ (q , rq , _) _) =
-              z≢s (trans (sym rq) (trans (sym (cong fpc eq)) z))
+            prov-go : PastCall prog rpc → ⊥
+            prov-go (q , rq , _) = z≢s (trans (sym rq) (trans (sym (cong fpc eq)) z))
     step (pv-call refl) z = cgo (callView prog fs)
       where
         cl≢start : ∀ b r → instr-call-closure ≡ instr-ctrl (c-start b r) → ⊥
@@ -906,15 +1011,13 @@ run-step-pc-pos prog fs i r ftq = step (pcView i (frame-op-absurd prog fs i (run
         cgo (cp-fault heq)        = unmoved cl≢start (cong fpc heq) z
         cgo (cp-enter ℓ j hl ce he feq eeq) =
           ent≢start (at-zero j _ (proj₂ (find-thunk-sound prog ℓ j feq)) (trans (sym (cong fpc eeq)) z))
-    step (pv-call-fn f refl) z = fgo (find-fn prog f) refl
+    step (pv-call-fn f c) z = fgo (find-fn prog f) refl
       where
-        cf≢start : ∀ b r → instr-ctrl (c-call-fn f) ≡ instr-ctrl (c-start b r) → ⊥
-        cf≢start b r ()
+        at : ∀ {mj} → find-fn prog f ≡ mj → fpc (flat-exec-instr i prog fs) ≡ fpc (do-call-at mj fs)
+        at fe = trans (cong fpc (fn-step c)) (cong (λ x → fpc (do-call-at x fs)) fe)
         fgo : ∀ (mj : Maybe ℕ) → find-fn prog f ≡ mj → ⊥
-        fgo nothing  fe = unmoved cf≢start (cong (λ x → fpc (do-call-at x fs)) fe) z
-        fgo (just j) fe =
-          ent≢start (at-zero j _ (proj₂ (find-entry-sound prog (e-fn f) j fe))
-                     (trans (sym (cong (λ x → fpc (do-call-at x fs)) fe)) z))
+        fgo nothing  fe = unmoved (call≢start c) (at fe) z
+        fgo (just j) fe = ent≢start (at-zero j _ (proj₂ (find-entry-sound prog (e-fn f) j fe)) (trans (sym (at fe)) z))
 
 slot-read-in-frame : ∀ prog (fs : FlatState) (slot : Slot) (i : AbstractInstr) → RunAt prog fs
                    → halted (floc fs) ≡ false
@@ -1545,6 +1648,20 @@ run-link-at-thunk prog fs (mkRunAt em reach) = go fs reach
                        just-injective (trans (sym ftq) (proj₂ (proj₂ ihr)))
           where ihr = go fs'' r' pre
 
+        -- a direct call, in either form
+        direct : ∀ {f} → FnCall i f → Goal (flat-exec-instr i prog fs'')
+        direct {f} c = cf-step (find-fn prog f) refl
+          where
+            red : ∀ {mj} → find-fn prog f ≡ mj → flat-exec-instr i prog fs'' ≡ do-call-at mj fs''
+            red fe = trans (fn-step c) (cong (λ z → do-call-at z fs'') fe)
+            cf-step : ∀ (mj : Maybe ℕ) → find-fn prog f ≡ mj → Goal (flat-exec-instr i prog fs'')
+            cf-step nothing fe =
+              ⊥-elim (fn-not-entry c _ _ (proj₂ (proj₂ (ih-thunk (trans (sym (cong flink (red fe))) lk)))))
+            cf-step (just j) fe =
+              e-fn f , proj₁ fes ,
+              subst (λ z → fetch prog z ≡ just (instr-ctrl (c-entry (e-fn f) (proj₁ fes)))) (sym (cong fpc (red fe))) (proj₂ fes)
+              where fes = find-entry-sound prog (e-fn f) j fe
+
         step : FlinkView i → Goal (flat-exec-instr i prog fs'')
         -- THE CALL. `callView` splits into halt and enter.
         step (fv-call ieq) = call-step (callView prog fs'')
@@ -1573,24 +1690,8 @@ run-link-at-thunk prog fs (mkRunAt em reach) = go fs reach
         -- D245: THE DIRECT CALL, split on its static scan: a miss halts and
         -- writes no link (so the IH clashes with the call itself), a hit lands
         -- on the function's entry.
-        step (fv-call-fn f ieq) = cf-step (find-fn prog f) refl
-          where
-            red : flat-exec-instr i prog fs'' ≡ do-call-at (find-fn prog f) fs''
-            red = cong (λ z → flat-exec-instr z prog fs'') ieq
-            entry≢callfn : ∀ {ℓ bb} → i ≡ instr-ctrl (c-entry ℓ bb) → ⊥
-            entry≢callfn teq with trans (sym teq) ieq
-            ... | ()
-            cf-step : ∀ (mj : Maybe ℕ) → find-fn prog f ≡ mj → Goal (flat-exec-instr i prog fs'')
-            cf-step nothing fe =
-              ⊥-elim (entry≢callfn (proj₂ (proj₂ (ih-thunk pre))))
-              where
-                pre : flink fs'' ≡ just r
-                pre = trans (sym (cong flink (trans red (cong (λ z → do-call-at z fs'') fe)))) lk
-            cf-step (just j) fe =
-              e-fn f , proj₁ fes ,
-              subst (λ z → fetch prog z ≡ just (instr-ctrl (c-entry (e-fn f) (proj₁ fes))))
-                    (sym (cong fpc (trans red (cong (λ z → do-call-at z fs'') fe)))) (proj₂ fes)
-              where fes = find-entry-sound prog (e-fn f) j fe
+        step (fv-call-fn f refl)  = direct fc-fn
+        step (fv-call-top f refl) = direct fc-top
         -- THE BODY MARKER clears the link, so it cannot be live after one.
         step (fv-thunk ℓ bb ieq) =
           ⊥-elim (nothing≢justℕ (trans (sym cleared) lk))

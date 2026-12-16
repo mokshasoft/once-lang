@@ -43,7 +43,7 @@ open import Once.CCC.Machine.Footprint using (room-of)
 open import Data.Maybe using (Maybe; just; nothing)
 open import Once.CCC.Codegen.StackDepth
   using (Depths; module Depths; Owner; o-start; own; before-from; Kind; kind; k-call; k-clo; k-sig; k-entry
-        ; k-label; k-jump; k-branch; k-ret; k-start; k-none; chk; consistent?; T₀; words-of)
+        ; k-label; k-jump; k-branch; k-ret; k-start; k-none; k-top; chk; consistent?; T₀; words-of)
 open import Once.Spec.Name using (CanonicalName)
 open import Once.CCC.Codegen.StackDepthTable using (table)
 
@@ -91,6 +91,7 @@ stack-k T o (k-branch _)  = 0
 stack-k T o k-ret         = 0
 stack-k T o (k-start _)   = 0
 stack-k T o k-none        = 0
+stack-k T o k-top         = 0
 
 spend : Depths → Owner → AbstractInstr → Room
 spend T o i = room (cells i) (stack-k T o (kind i))
@@ -108,6 +109,7 @@ boundary-k (k-jump _)    = false
 boundary-k (k-branch _)  = false
 boundary-k k-ret         = false
 boundary-k k-none        = false
+boundary-k k-top         = true
 
 -- (D490: by the instruction's kind — the start, a label, an entry, a call)
 boundary? : AbstractInstr → Bool

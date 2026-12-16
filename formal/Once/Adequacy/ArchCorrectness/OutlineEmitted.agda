@@ -37,6 +37,7 @@ open import Data.Empty using (⊥; ⊥-elim)
 open import Data.Unit.Base using (tt)
 open import Relation.Binary.PropositionalEquality.Core using (refl; sym; trans; cong; subst)
 import Data.Nat.Properties
+open import Once.CCC.Machine.FnCall using (FnCall; fc-fn; fc-top)
 open import Once.CCC.Machine.SMCore
 open import Once.CCC.Label using (LabelId; e-fn; e-thunk)
 open import Once.CCC.Machine.FrameFree using (ImageI)
@@ -98,7 +99,7 @@ module _ (ks : List ℕ) (b rsv : ℕ) (T : AbstractTrace) where
   module _ (em : Emitted P)
            (ks-pos : ∀ k → k ∈ ks → 1 ≤ k)
            (sz     : ∀ q k → (Σ AbstractReg λ ar → fetch T q ≡ just (instr-alloc-heap ar k)) ⊎ (fetch T q ≡ just (instr-free-heap k)) → k ∈ ks)
-           (nc     : ∀ q i f → fetch T q ≡ just i → i ≡ instr-ctrl (c-call-fn f) → NotR (e-fn f))
+           (nc     : ∀ q i f → fetch T q ≡ just i → FnCall i f → NotR (e-fn f))
            (nl     : ∀ q i m → fetch T q ≡ just i → once-label-of i ≡ just m → ¬ skip-label ≡ m)
            where
     private
@@ -182,25 +183,37 @@ module _ (ks : List ℕ) (b rsv : ℕ) (T : AbstractTrace) where
                 go (w-own q i′ _ ft ei)  =
                   ⊥-elim (Data.Nat.Properties.1+n≢0 (E.em-start (suc q) b′ rsv (trans ft (cong just (site-same ei (λ f ()))))))
 
-        calls : ∀ k f → fetch P′ k ≡ just (instr-ctrl (c-call-fn f)) → Σ ℕ (λ j → find-fn P′ f ≡ just j)
-        calls k f fe = go (where-P′ k _ fe)
+        no-call : ∀ {i f} → FnCall i f → RouI ks i → ⊥
+        no-call fc-fn  ()
+        no-call fc-top ()
+
+        calls : ∀ k i f → fetch P′ k ≡ just i → FnCall i f → Σ ℕ (λ j → find-fn P′ f ≡ just j)
+        calls k i f fe c = go c (where-P′ k _ fe)
           where
-            go : WhereP′ k (instr-ctrl (c-call-fn f)) → Σ ℕ (λ j → find-fn P′ f ≡ just j)
-            go (w-start _ ())
-            go (w-jmp _ ())
-            go (w-rou j _ r) = ⊥-elim (no-call (rou ks j _ r))
-              where no-call : RouI ks (instr-ctrl (c-call-fn f)) → ⊥
-                    no-call ()
-            go (w-lab _ ())
-            go (w-own q i′ _ ft ei) = site (called i′) ft ei
-              where
-                site : Called i′ → fetch T q ≡ just i′ → instr-ctrl (c-call-fn f) ≡ site-call i′ → Σ ℕ (λ j → find-fn P′ f ≡ just j)
-                site (c-alloc k′) ft′ refl = _ , find-alloc k′ (sz q k′ (inj₁ (_ , ft′)))
-                site (c-free k′)  ft′ refl = _ , find-free k′ (sz q k′ (inj₂ ft′))
-                site (c-same s)   ft′ ei′ =
-                  let e₀ = trans (sym s) (sym ei′)
-                      (j , fj) = E.em-calls (suc q) f (trans ft′ (cong just e₀))
-                  in _ , trans (find-entry-out (e-fn f) (nc q i′ f ft′ e₀)) (cong (Data.Maybe.map (d +_)) fj)
+            -- a call of the program's own
+            own : ∀ q i′ {x} → FnCall x f → fetch T q ≡ just i′ → site-call i′ ≡ i′ → x ≡ site-call i′ → Σ ℕ (λ j → find-fn P′ f ≡ just j)
+            own q i′ cx ft s ei =
+              let e₀ = trans ft (cong just (trans (sym s) (sym ei)))
+                  (j , fj) = E.em-calls (suc q) _ f e₀ cx
+              in _ , trans (find-entry-out (e-fn f) (nc q _ f e₀ cx)) (cong (Data.Maybe.map (d +_)) fj)
+
+            site : ∀ {x} q i′ → FnCall x f → Called i′ → fetch T q ≡ just i′ → x ≡ site-call i′ → Σ ℕ (λ j → find-fn P′ f ≡ just j)
+            site q _ fc-fn  (c-alloc k′) ft refl = _ , find-alloc k′ (sz q k′ (inj₁ (_ , ft)))
+            site q _ fc-fn  (c-free k′)  ft refl = _ , find-free k′ (sz q k′ (inj₂ ft))
+            site q _ fc-top (c-alloc k′) ft ()
+            site q _ fc-top (c-free k′)  ft ()
+            site q i′ fc-fn  (c-same s)  ft ei   = own q i′ fc-fn ft s ei
+            site q i′ fc-top (c-same s)  ft ei   = own q i′ fc-top ft s ei
+
+            go : ∀ {x} → FnCall x f → WhereP′ k x → Σ ℕ (λ j → find-fn P′ f ≡ just j)
+            go c (w-rou j _ r)       = ⊥-elim (no-call c (rou ks j _ r))
+            go c (w-own q i′ _ ft ei) = site q i′ c (called i′) ft ei
+            go fc-fn  (w-start _ ())
+            go fc-fn  (w-jmp _ ())
+            go fc-fn  (w-lab _ ())
+            go fc-top (w-start _ ())
+            go fc-top (w-jmp _ ())
+            go fc-top (w-lab _ ())
 
         code : ∀ p (ℓ : LabelId) rd → fetch P′ p ≡ just (instr-load (s-code ℓ) rd) → Σ ℕ (λ j → find-thunk P′ ℓ ≡ just j)
         code p ℓ rd fe = go (where-P′ p _ fe)

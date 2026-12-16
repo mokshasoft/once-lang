@@ -41,7 +41,7 @@ open import Once.Memory.HeapAddress using (sucHL; HeapLocation; HeapRef; module 
 open import Once.CCC.Machine.SMCore
 open import Once.CCC.Machine.InstrSlot using (slot-of)
 import Once.SigOp.Info
-open AllocState using (current-frame; frame-slots; saved-frames; next-slot; next-heap-ref; block-size; freed)
+open AllocState using (current-frame; frame-slots; saved-frames; next-slot; next-heap-ref; block-size; freed; marks)
 open LocState using (regs; stackMem; heapMem; halted)
 open import Once.CCC.Machine.Locations using (ValueLocation; AtDynamic; AtStack)
 
@@ -789,6 +789,7 @@ module FlatMachine {FS : FrameSemantics} where
                  -- mechanism, so a call updates the coverage bound and the
                  -- frame in a single step.
                  ; frame-slots   = n
+                 ; marks         = false ∷ marks alloc
                  ; saved-frames  = (current-frame alloc , frame-slots alloc)
                                      ∷ saved-frames alloc }
 
@@ -807,16 +808,32 @@ module FlatMachine {FS : FrameSemantics} where
   enter-call alloc =
     record alloc { current-frame = shift-frame (current-frame alloc) 1
                  ; frame-slots   = 0
+                 ; marks         = true ∷ marks alloc
                  ; saved-frames  = (current-frame alloc , frame-slots alloc)
                                      ∷ saved-frames alloc }
 
   -- Pop the frame stack (identity when empty — a malformed epilogue; the
   -- well-formedness premises pair every prologue with its epilogue).
   -- Aux-style on the frame stack so downstream proofs can reduce it.
+  -- (plan 0.159) the mark of the frame in force: entered by a call, or by a push above a saved frame
+  under : List Bool → List Bool
+  under []       = []
+  under (_ ∷ ms) = ms
+
+  by-call : List Bool → Bool
+  by-call []       = false
+  by-call (c ∷ _) = c
+
+  by-push : List (Frame × ℕ) → List Bool → Bool
+  by-push (_ ∷ _) (false ∷ _) = true
+  by-push (_ ∷ _) (true ∷ _)  = false
+  by-push (_ ∷ _) []          = false
+  by-push []      _           = false
+
   leave-frame-aux : List (Frame × ℕ) → AllocState {FS} → AllocState {FS}
   leave-frame-aux []             alloc = alloc
   leave-frame-aux ((f , b) ∷ fs) alloc =
-    record alloc { current-frame = f ; frame-slots = b ; saved-frames = fs }
+    record alloc { current-frame = f ; frame-slots = b ; saved-frames = fs ; marks = under (marks alloc) }
 
   leave-frame : AllocState {FS} → AllocState {FS}
   leave-frame alloc = leave-frame-aux (saved-frames alloc) alloc
@@ -899,7 +916,7 @@ module FlatMachine {FS : FrameSemantics} where
 
   do-ret : ℕ → List ℕ → FlatState → FlatState
   do-ret b []           fs = flat-fault fs
-  do-ret b (pc' ∷ rest) fs = ret-land (b ≡ᵇ frame-slots (falloc fs)) pc' rest fs
+  do-ret b (pc' ∷ rest) fs = ret-land (by-call (marks (falloc fs)) ∧ (b ≡ᵇ frame-slots (falloc fs))) pc' rest fs
 
   -- THE BODY'S RESERVATION GROWS THE FRAME THE CALL ALREADY ENTERED
   -- (Plan 0.63, D086) — it does NOT push one.
@@ -930,9 +947,9 @@ module FlatMachine {FS : FrameSemantics} where
   ≡ᵇ-self (suc n) = ≡ᵇ-self n
 
   -- ★ a return that is owed, at the reservation in force, returns
-  ret-pass : ∀ (b : ℕ) (fs : FlatState) (rpc : ℕ) (rs : List ℕ) → fret fs ≡ rpc ∷ rs → b ≡ frame-slots (falloc fs)
+  ret-pass : ∀ (b : ℕ) (fs : FlatState) (rpc : ℕ) (rs : List ℕ) → fret fs ≡ rpc ∷ rs → by-call (marks (falloc fs)) ≡ true → b ≡ frame-slots (falloc fs)
            → do-ret b (fret fs) fs ≡ record fs { falloc = leave-frame (falloc fs) ; fpc = rpc ; fret = rs }
-  ret-pass b fs rpc rs e be rewrite e | be = cong (λ t → ret-land t rpc rs fs) (≡ᵇ-self (frame-slots (falloc fs)))
+  ret-pass b fs rpc rs e ce be rewrite e | ce | be = cong (λ t → ret-land t rpc rs fs) (≡ᵇ-self (frame-slots (falloc fs)))
 
   -- …and any other faults
   ret-fault-[] : ∀ (b : ℕ) (fs : FlatState) → fret fs ≡ [] → do-ret b (fret fs) fs ≡ flat-fault fs
@@ -946,16 +963,17 @@ module FlatMachine {FS : FrameSemantics} where
                   → P (record fs { falloc = leave-frame (falloc fs) ; fpc = p ; fret = ps }))
                → P (do-ret b rl fs)
   do-ret-keeps P b []       fs pf ps′ = pf
-  do-ret-keeps P b (p ∷ ps) fs pf ps′ = to (b ≡ᵇ frame-slots (falloc fs)) refl
-    where to : ∀ t → (b ≡ᵇ frame-slots (falloc fs)) ≡ t → P (ret-land t p ps fs)
-          to true  e = ps′ p ps refl (≡ᵇ⇒≡ b (frame-slots (falloc fs)) (subst T (sym e) tt))
-          to false _ = pf
+  do-ret-keeps P b (p ∷ ps) fs pf ps′ = to (by-call (marks (falloc fs))) (b ≡ᵇ frame-slots (falloc fs)) refl
+    where to : ∀ c t → (b ≡ᵇ frame-slots (falloc fs)) ≡ t → P (ret-land (c ∧ t) p ps fs)
+          to true  true  e = ps′ p ps refl (≡ᵇ⇒≡ b (frame-slots (falloc fs)) (subst T (sym e) tt))
+          to true  false _ = pf
+          to false _     _ = pf
 
   -- THE RETURN'S READ-BACK, as the call's (`CallPost`): it faults, or it returns, with what
   -- made it one (the owed return, the budget in force) and where it lands
   data RetPost (b : ℕ) (fs : FlatState) : Set where
     rp-fault : do-ret b (fret fs) fs ≡ flat-fault fs → RetPost b fs
-    rp-ret   : ∀ (p : ℕ) (ps : List ℕ) → fret fs ≡ p ∷ ps → b ≡ frame-slots (falloc fs)
+    rp-ret   : ∀ (p : ℕ) (ps : List ℕ) → fret fs ≡ p ∷ ps → by-call (marks (falloc fs)) ≡ true → b ≡ frame-slots (falloc fs)
              → do-ret b (fret fs) fs ≡ record fs { falloc = leave-frame (falloc fs) ; fpc = p ; fret = ps }
              → RetPost b fs
 
@@ -964,32 +982,35 @@ module FlatMachine {FS : FrameSemantics} where
     where
       go : ∀ rl → fret fs ≡ rl → RetPost b fs
       go []       e = rp-fault (ret-fault-[] b fs e)
-      go (p ∷ ps) e = gate (b ≡ᵇ frame-slots (falloc fs)) refl
+      go (p ∷ ps) e = gate (by-call (marks (falloc fs))) (b ≡ᵇ frame-slots (falloc fs)) refl refl
         where
-          gate : ∀ t → (b ≡ᵇ frame-slots (falloc fs)) ≡ t → RetPost b fs
-          gate true  eb = let be = ≡ᵇ⇒≡ b (frame-slots (falloc fs)) (subst T (sym eb) tt)
-                          in rp-ret p ps e be (ret-pass b fs p ps e be)
-          gate false eb = rp-fault (trans (cong (λ r → do-ret b r fs) e) (cong (λ t → ret-land t p ps fs) eb))
+          no : by-call (marks (falloc fs)) ∧ (b ≡ᵇ frame-slots (falloc fs)) ≡ false → RetPost b fs
+          no en = rp-fault (trans (cong (λ r → do-ret b r fs) e) (cong (λ t → ret-land t p ps fs) en))
+          gate : ∀ c t → by-call (marks (falloc fs)) ≡ c → (b ≡ᵇ frame-slots (falloc fs)) ≡ t → RetPost b fs
+          gate true  true  ec eb = let be = ≡ᵇ⇒≡ b (frame-slots (falloc fs)) (subst T (sym eb) tt)
+                                   in rp-ret p ps e ec be (ret-pass b fs p ps e ec be)
+          gate true  false ec eb = no (cong₂ _∧_ ec eb)
+          gate false t     ec eb = no (cong₂ _∧_ ec eb)
 
   do-ret-pc-[] : ∀ (b : ℕ) (fs : FlatState) → fret fs ≡ []
                → fpc (do-ret b (fret fs) fs) ≡ fpc fs
   do-ret-pc-[] b fs e = cong fpc (ret-fault-[] b fs e)
 
-  do-ret-pc-∷ : ∀ (b : ℕ) (fs : FlatState) (rpc : ℕ) (rs : List ℕ) → fret fs ≡ rpc ∷ rs → b ≡ frame-slots (falloc fs)
+  do-ret-pc-∷ : ∀ (b : ℕ) (fs : FlatState) (rpc : ℕ) (rs : List ℕ) → fret fs ≡ rpc ∷ rs → by-call (marks (falloc fs)) ≡ true → b ≡ frame-slots (falloc fs)
               → fpc (do-ret b (fret fs) fs) ≡ rpc
-  do-ret-pc-∷ b fs rpc rs e be = cong fpc (ret-pass b fs rpc rs e be)
+  do-ret-pc-∷ b fs rpc rs e ce be = cong fpc (ret-pass b fs rpc rs e ce be)
 
   do-ret-fret-[] : ∀ (b : ℕ) (fs : FlatState) → fret fs ≡ []
                  → fret (do-ret b (fret fs) fs) ≡ []
   do-ret-fret-[] b fs e = trans (cong fret (ret-fault-[] b fs e)) e
 
-  do-ret-fret-∷ : ∀ (b : ℕ) (fs : FlatState) (rpc : ℕ) (rs : List ℕ) → fret fs ≡ rpc ∷ rs → b ≡ frame-slots (falloc fs)
+  do-ret-fret-∷ : ∀ (b : ℕ) (fs : FlatState) (rpc : ℕ) (rs : List ℕ) → fret fs ≡ rpc ∷ rs → by-call (marks (falloc fs)) ≡ true → b ≡ frame-slots (falloc fs)
                 → fret (do-ret b (fret fs) fs) ≡ rs
-  do-ret-fret-∷ b fs rpc rs e be = cong fret (ret-pass b fs rpc rs e be)
+  do-ret-fret-∷ b fs rpc rs e ce be = cong fret (ret-pass b fs rpc rs e ce be)
 
-  do-ret-alloc : ∀ (b : ℕ) (fs : FlatState) (rpc : ℕ) (rs : List ℕ) → fret fs ≡ rpc ∷ rs → b ≡ frame-slots (falloc fs)
+  do-ret-alloc : ∀ (b : ℕ) (fs : FlatState) (rpc : ℕ) (rs : List ℕ) → fret fs ≡ rpc ∷ rs → by-call (marks (falloc fs)) ≡ true → b ≡ frame-slots (falloc fs)
                → falloc (do-ret b (fret fs) fs) ≡ leave-frame (falloc fs)
-  do-ret-alloc b fs rpc rs e be = cong falloc (ret-pass b fs rpc rs e be)
+  do-ret-alloc b fs rpc rs e ce be = cong falloc (ret-pass b fs rpc rs e ce be)
 
   grow-frame : ℕ → AllocState {FS} → AllocState {FS}
   grow-frame n alloc =
@@ -1175,7 +1196,7 @@ module FlatMachine {FS : FrameSemantics} where
     where
       go : RetPost b fs → Σ ℕ (λ rpc → Σ (List ℕ) (λ rest → fret fs ≡ rpc ∷ rest)) × (b ≡ frame-slots (falloc fs))
       go (rp-fault e) = ⊥-elim (fault≢ {fs} (subst (λ t → LocState.faulted (floc t) ≡ false) e nf))
-      go (rp-ret p ps e be _) = (p , ps , e) , be
+      go (rp-ret p ps e _ be _) = (p , ps , e) , be
 
   -- B1.7b (D458): THE SLOT GATE, read back. Passed, the straight step is the
   -- plain one; a straight step that did not fault passed it; passed at an
@@ -1248,9 +1269,6 @@ module FlatMachine {FS : FrameSemantics} where
   push-word v fs = record fs { floc = push-mem v (enter-frame 1 (falloc fs)) (floc fs)
                              ; falloc = enter-frame 1 (falloc fs) ; fpc = suc (fpc fs) }
 
-  do-push : AbstractReg → FlatState → FlatState
-  do-push r fs = push-word (readReg (regs (floc fs)) r) fs
-
   -- (a word in memory, tested as a branch tests a tag: null, only on; a word that is neither a tag nor a pointer, or
   -- none, a fault)
   push-if : Maybe Bool → Maybe (StoredValue FS) → FlatState → FlatState
@@ -1258,6 +1276,10 @@ module FlatMachine {FS : FrameSemantics} where
   push-if (just false) (just v) fs = push-word v fs
   push-if (just false) nothing  fs = flat-fault fs
   push-if nothing      w        fs = flat-fault fs
+
+  -- (a register's word, through D641's check, as a store's)
+  do-push : AbstractReg → FlatState → FlatState
+  do-push r fs = push-if (just false) (opndWord (floc fs) (ro-reg r)) fs
 
   do-push-at : AbstractReg → ℕ → FlatState → FlatState
   do-push-at r k fs = let w = opndWord (floc fs) (ro-at r k) in push-if (tag-test w) w fs
@@ -1271,8 +1293,12 @@ module FlatMachine {FS : FrameSemantics} where
                                 ; falloc = leave-frame (falloc fs) ; fpc = suc (fpc fs) }
   pop-at false r fs = flat-fault fs
 
+  -- the pop's gate: a register of the arch's, and the frame in force a pushed word's
+  pop-ok : AbstractReg → AllocState {FS} → Bool
+  pop-ok r al = regIn FS r ∧ (frame-slots al ≡ᵇ 1) ∧ by-push (saved-frames al) (marks al)
+
   do-pop : AbstractReg → FlatState → FlatState
-  do-pop r fs = pop-at (frame-slots (falloc fs) ≡ᵇ 1) r fs
+  do-pop r fs = pop-at (pop-ok r (falloc fs)) r fs
 
   flink-push-if : ∀ t w fs → flink (push-if t w fs) ≡ flink fs
   flink-push-if (just true)  w        fs = refl
@@ -1434,7 +1460,8 @@ module FlatMachine {FS : FrameSemantics} where
       cong (λ L → record L { halted = true ; faulted = true }) lo , al , pc , rt , lk , cl
   shifted-ret-aux d b .((d + p) ∷ map (d +_) rest) (p ∷ rest) fs fs'
                   (lo , al , pc , rt , lk , cl) refl =
-    to (b ≡ᵇ frame-slots (falloc fs)) (b ≡ᵇ frame-slots (falloc fs')) (cong (λ A → b ≡ᵇ frame-slots A) al)
+    to (by-call (marks (falloc fs)) ∧ (b ≡ᵇ frame-slots (falloc fs))) (by-call (marks (falloc fs')) ∧ (b ≡ᵇ frame-slots (falloc fs')))
+       (cong (λ A → by-call (marks A) ∧ (b ≡ᵇ frame-slots A)) al)
     where
       -- both sides decide the same budget: the relation equates the allocators
       to : ∀ t t′ → t ≡ t′ → Shifted d (ret-land t (d + p) (map (d +_) rest) fs) (ret-land t′ p rest fs')
@@ -1504,16 +1531,16 @@ module FlatMachine {FS : FrameSemantics} where
       cong₂ (λ L A → push-mem v (enter-frame 1 A) L) lo al
     , cong (enter-frame 1) al , trans (cong suc pc) (sym (+-suc d (fpc fs'))) , rt , lk , cl
 
-  shifted-push : ∀ (d : ℕ) (r : AbstractReg) (fs fs' : FlatState) → Shifted d fs fs'
-               → Shifted d (do-push r fs) (do-push r fs')
-  shifted-push d r fs fs' sh@(lo , _) = shifted-push-word d _ _ fs fs' sh (cong (λ L → readReg (regs L) r) lo)
-
   shifted-push-if : ∀ (d : ℕ) t w w' (fs fs' : FlatState) → Shifted d fs fs' → w ≡ w'
                   → Shifted d (push-if t w fs) (push-if t w' fs')
   shifted-push-if d (just true)  w        .w        fs fs' sh refl = shifted-label d fs fs' sh
   shifted-push-if d (just false) (just v) .(just v) fs fs' sh refl = shifted-push-word d v v fs fs' sh refl
   shifted-push-if d (just false) nothing  .nothing  fs fs' sh refl = shifted-fault d fs fs' sh
   shifted-push-if d nothing      w        .w        fs fs' sh refl = shifted-fault d fs fs' sh
+
+  shifted-push : ∀ (d : ℕ) (r : AbstractReg) (fs fs' : FlatState) → Shifted d fs fs'
+               → Shifted d (do-push r fs) (do-push r fs')
+  shifted-push d r fs fs' sh@(lo , _) = shifted-push-if d (just false) _ _ fs fs' sh (cong (λ L → opndWord L (ro-reg r)) lo)
 
   shifted-push-at : ∀ (d : ℕ) (r : AbstractReg) (k : ℕ) (fs fs' : FlatState) → Shifted d fs fs'
                   → Shifted d (do-push-at r k fs) (do-push-at r k fs')
@@ -1532,7 +1559,7 @@ module FlatMachine {FS : FrameSemantics} where
 
   shifted-pop : ∀ (d : ℕ) (r : AbstractReg) (fs fs' : FlatState) → Shifted d fs fs'
               → Shifted d (do-pop r fs) (do-pop r fs')
-  shifted-pop d r fs fs' sh@(_ , al , _) = shifted-pop-at d _ _ r fs fs' sh (cong (λ A → frame-slots A ≡ᵇ 1) al)
+  shifted-pop d r fs fs' sh@(_ , al , _) = shifted-pop-at d _ _ r fs fs' sh (cong (pop-ok r) al)
 
   -- `instr-call-closure`. It reads the program (the thunk scan) AND pushes a
   -- return pc onto both `fret` and `flink` — which is what forced `flink` to
@@ -1840,7 +1867,7 @@ module FlatMachine {FS : FrameSemantics} where
 
   flink-do-ret : ∀ (b : ℕ) (l : List ℕ) (fs : FlatState) → flink (do-ret b l fs) ≡ flink fs
   flink-do-ret b []        fs = refl
-  flink-do-ret b (p ∷ ps)  fs = to (b ≡ᵇ frame-slots (falloc fs))
+  flink-do-ret b (p ∷ ps)  fs = to (by-call (marks (falloc fs)) ∧ (b ≡ᵇ frame-slots (falloc fs)))
     where to : ∀ t → flink (ret-land t p ps fs) ≡ flink fs
           to true  = refl
           to false = refl
@@ -1869,10 +1896,10 @@ module FlatMachine {FS : FrameSemantics} where
   flinkView (instr-ctrl c-leave)                   = fv-pres (λ _ _ → refl)
   flinkView (instr-ctrl (c-call-fn f))             = fv-call-fn f refl
   flinkView (instr-ctrl (c-ret b))                 = fv-pres (λ _ fs → flink-do-ret b (fret fs) fs)
-  flinkView (instr-ctrl (c-push r))                = fv-pres (λ _ _ → refl)
-  flinkView (instr-ctrl (c-pop r))                 = fv-pres (λ _ fs → flink-pop (frame-slots (falloc fs) ≡ᵇ 1) r fs)
+  flinkView (instr-ctrl (c-push r))                = fv-pres (λ _ fs → flink-push-if (just false) (opndWord (floc fs) (ro-reg r)) fs)
+  flinkView (instr-ctrl (c-pop r))                 = fv-pres (λ _ fs → flink-pop (pop-ok r (falloc fs)) r fs)
   flinkView (instr-ctrl (c-push-at r k))           = fv-pres (λ _ fs → flink-push-if (tag-test (opndWord (floc fs) (ro-at r k))) (opndWord (floc fs) (ro-at r k)) fs)
-  flinkView (instr-ctrl (c-keep r))                = fv-pres (λ _ _ → refl)
+  flinkView (instr-ctrl (c-keep r))                = fv-pres (λ _ fs → flink-push-if (just false) (opndWord (floc fs) (ro-reg r)) fs)
   flinkView (instr-ctrl (c-call-top f))            = fv-call-top f refl
   flinkView (instr-ctrl (c-jmp n))                 = fv-pres (λ prog fs → flink-do-jump (find-label prog n) fs)
   flinkView (instr-ctrl (c-branch-tag-zero n))     =

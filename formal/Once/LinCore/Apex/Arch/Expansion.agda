@@ -108,7 +108,7 @@ module NewImageX (tbl : List IRFun) (ir : Once.IR.IR Once.IRTy.Unit Once.IRTy.Un
              → Machine.trace (δ env (compile P″)) init ⊑ᵗ⟨ _≡_ ⟩ ⟦ just (irProgram tbl ir) ⟧IRᵗ (fs-numerics FS) (FrameSemantics.fs-interp FS)
     conc-trˣ O = XS.sim-exp PL.C PL.small PL.in-range PL.fits (irProgram tbl ir) LI.budget start-stack-words LI.tail env
                    (CL.Sz image) PL.uniform (CLF.sz-alloc image) (CLF.sz-free image) (CLF.sz-chain image)
-                   SW.img-path SW.jmp-path SW.br-path SW.brr-path LI.no-lrec LI.no-srec emitted
+                   SW.img-path SW.jmp-path SW.br-path SW.brr-path LI.no-lrec LI.no-srec LI.no-list emitted
                    LI.flat-sound
                    (table P″ bs namedˣ (ext-missˣ O)) LI.flat-ir
 

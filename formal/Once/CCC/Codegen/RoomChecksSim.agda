@@ -146,7 +146,7 @@ module RoomSim {FS : FrameSemantics} (t : AbstractTrace) where
            → Σ ℕ (λ p → (do-ret b (map ret-map rs) (lift fs (φ t (fpc fs))) ≡ lift (do-ret b rs fs) p)
                       × PcRel (fpc (do-ret b rs fs)) p)
     ret-to b fs []       = φ t (fpc fs) , refl , inj₁ refl
-    ret-to b fs (r ∷ rs) = land (b ≡ᵇ AllocState.frame-slots (falloc fs))
+    ret-to b fs (r ∷ rs) = land (FlatMachine.by-call {FS} (AllocState.marks (falloc fs)) Data.Bool.Base.∧ (b ≡ᵇ AllocState.frame-slots (falloc fs)))
       where
         land : ∀ tb → Σ ℕ (λ p → (ret-land tb (ret-map r) (map ret-map rs) (lift fs (φ t (fpc fs))) ≡ lift (ret-land tb r rs fs) p)
                                 × PcRel (fpc (ret-land tb r rs fs)) p)
@@ -273,10 +273,10 @@ module RoomSim {FS : FrameSemantics} (t : AbstractTrace) where
   step-lift fs (instr-reg-op out-nz)    = nz-at fs (readReg (LocState.regs (floc fs)) Output)
   step-lift fs i@(instr-reg-op (Once.CCC.Machine.SMCore.r-bit _)) = gated′ fs i (λ _ _ → refl)
   step-lift fs i@(Once.CCC.Machine.SMCore.instr-list _) = gated′ fs i (λ _ _ → refl)
-  step-lift fs (instr-ctrl (Once.CCC.Machine.SMCore.c-push r)) = suc (φ t (fpc fs)) , refl , pcRel-after (fpc fs)
-  step-lift fs (instr-ctrl (Once.CCC.Machine.SMCore.c-keep r)) = suc (φ t (fpc fs)) , refl , pcRel-after (fpc fs)
+  step-lift fs (instr-ctrl (Once.CCC.Machine.SMCore.c-push r)) = push-lift fs (just false) (Once.CCC.Machine.SMCore.opndWord (floc fs) (Once.CCC.Machine.SMCore.ro-reg r))
+  step-lift fs (instr-ctrl (Once.CCC.Machine.SMCore.c-keep r)) = push-lift fs (just false) (Once.CCC.Machine.SMCore.opndWord (floc fs) (Once.CCC.Machine.SMCore.ro-reg r))
   step-lift fs (instr-ctrl (Once.CCC.Machine.SMCore.c-push-at r k)) = push-lift fs (tag-test (Once.CCC.Machine.SMCore.opndWord (floc fs) (Once.CCC.Machine.SMCore.ro-at r k))) (Once.CCC.Machine.SMCore.opndWord (floc fs) (Once.CCC.Machine.SMCore.ro-at r k))
-  step-lift fs (instr-ctrl (Once.CCC.Machine.SMCore.c-pop r)) = pop-lift fs (AllocState.frame-slots (falloc fs) ≡ᵇ 1) r
+  step-lift fs (instr-ctrl (Once.CCC.Machine.SMCore.c-pop r)) = pop-lift fs (FlatMachine.pop-ok {FS} r (falloc fs)) r
   step-lift fs (instr-ctrl (Once.CCC.Machine.SMCore.c-call-top f)) = call-lift fs f
   step-lift fs i@(instr-free-heap _) = gated′ fs i (λ _ _ → refl)
   step-lift fs i@(instr-free-chain _) = gated′ fs i (λ _ _ → refl)

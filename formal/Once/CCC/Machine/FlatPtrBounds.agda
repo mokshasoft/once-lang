@@ -672,6 +672,13 @@ pb-pop-mem bs r (just v) ls ok wf = pb-write-reg bs ls r v ok wf
 pb-pop-mem bs r nothing  ls ok wf = pb-fault bs ls wf
 
 -- an operand in memory
+pb-word-reg : ∀ (bs : ℕ → ℕ) (ls : LocState FS) r → PBInv bs ls → PtrB? bs (opndWord ls (ro-reg r))
+pb-word-reg bs ls r wf = rd (regRd ls r)
+  where
+    rd : ∀ b → PtrB? bs (ifRd b (just (readReg (regs ls) r)))
+    rd true  = pb-regs wf r
+    rd false = tt
+
 pb-word-at : ∀ (bs : ℕ → ℕ) (ls : LocState FS) r k → PBInv bs ls → PtrB? bs (opndWord ls (ro-at r k))
 pb-word-at bs ls r k wf = rd (regRd ls r) (at (readReg (regs ls) r))
   where
@@ -737,8 +744,14 @@ flat-ptr-bounds (instr-list k) prog fs ff am wfS wf =
   straight-keeps PtrBoundsWF (instr-list k) fs
     (pb-abstract (instr-list k) (floc fs) (falloc fs) ff am wfS wf)
     (pb-fault (block-size (falloc fs)) (floc fs) wf)
-flat-ptr-bounds (instr-ctrl (c-push r))      prog fs ff am wfS wf = pb-push (readReg (regs (floc fs)) r) fs (pb-regs wf r) wf
-flat-ptr-bounds (instr-ctrl (c-keep r))      prog fs ff am wfS wf = pb-push (readReg (regs (floc fs)) r) fs (pb-regs wf r) wf
+flat-ptr-bounds (instr-ctrl (c-push r))      prog fs ff am wfS wf =
+  PP.push-keeps PtrBoundsWF r fs
+    (λ v e → pb-push v fs (subst (PtrB? (block-size (falloc fs))) e (pb-word-reg _ (floc fs) r wf)) wf)
+    (pb-fault _ (floc fs) wf)
+flat-ptr-bounds (instr-ctrl (c-keep r))      prog fs ff am wfS wf =
+  PP.push-keeps PtrBoundsWF r fs
+    (λ v e → pb-push v fs (subst (PtrB? (block-size (falloc fs))) e (pb-word-reg _ (floc fs) r wf)) wf)
+    (pb-fault _ (floc fs) wf)
 flat-ptr-bounds (instr-ctrl (c-push-at r k)) prog fs ff am wfS wf =
   PP.push-at-keeps PtrBoundsWF r k fs
     (λ v e → pb-push v fs (subst (PtrB? (block-size (falloc fs))) e (pb-word-at _ (floc fs) r k wf)) wf)

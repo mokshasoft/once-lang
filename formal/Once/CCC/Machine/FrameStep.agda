@@ -130,6 +130,9 @@ private
       leave []      e = kept refl refl
       leave (_ ∷ _) e = returned b refl (sym e) refl
 
+  push : ∀ {i} → Pushes i → ∀ r fs → FrameStep i fs (do-push r fs)
+  push {i} p r fs = PP.push-keeps (FrameStep i fs) r fs (λ _ _ → pushed p refl refl) (kept refl refl)
+
   push-at : ∀ r k fs → FrameStep (instr-ctrl (c-push-at r k)) fs (do-push-at r k fs)
   push-at r k fs = PP.push-at-keeps (FrameStep (instr-ctrl (c-push-at r k)) fs) r k fs (λ _ _ → pushed p-at refl refl) (kept refl refl) (kept refl refl)
 
@@ -165,8 +168,8 @@ frame-step (instr-reg-op (r-sigop si as d)) prog fs = straight (instr-reg-op (r-
 frame-step (instr-free-heap n)    prog fs = straight (instr-free-heap n) fs
 frame-step (instr-free-chain n)   prog fs = straight (instr-free-chain n) fs
 frame-step (instr-room n)         prog fs = straight (instr-room n) fs
-frame-step (instr-ctrl (c-push r))      prog fs = pushed p-push refl refl
-frame-step (instr-ctrl (c-keep r))      prog fs = pushed p-keep refl refl
+frame-step (instr-ctrl (c-push r))      prog fs = push p-push r fs
+frame-step (instr-ctrl (c-keep r))      prog fs = push p-keep r fs
 frame-step (instr-ctrl (c-push-at r k)) prog fs = push-at r k fs
 frame-step (instr-ctrl (c-pop r))       prog fs = pop r fs
 frame-step (instr-ctrl (c-call-top f))  prog fs = call c-top (find-fn prog f) fs

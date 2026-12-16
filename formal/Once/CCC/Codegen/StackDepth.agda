@@ -130,6 +130,8 @@ data Kind : Set where
   k-ret   : Kind                    -- a return, the leave (control does not fall through)
   k-start : ℕ → Kind               -- the start (it reserves the stack: D491 stage 4, its words)
   k-none  : Kind
+  k-top   : Kind                    -- plan 0.159: a call from the top frame (its callee asks for its own room, `l-room`):
+                                    -- in no static depth, and a boundary as every call is (a return lands past it)
 
 -- D528: a control op's kind is its own; an instruction without one (its
 -- footprint's `ctrl-of` is `nothing`) is a call through a closure, a SigOp, or none
@@ -148,7 +150,7 @@ kindC (c-pop _)             = k-none
 kindC (c-push-at _ _)       = k-none
 -- (the room asked before, by the function itself: `l-room`)
 kindC (c-keep _)            = k-none
-kindC (c-call-top _)        = k-none
+kindC (c-call-top _)        = k-top
 kindC (c-start _ r)         = k-start r
 
 kind-plain : AbstractInstr → Kind
@@ -178,6 +180,7 @@ own-k o (k-branch _)  = o
 own-k o k-ret         = o
 own-k o (k-start _)   = o
 own-k o k-none        = o
+own-k o k-top         = o
 
 own : Owner → AbstractInstr → Owner
 own o i = own-k o (kind i)
@@ -194,6 +197,7 @@ entry-k (k-branch _)  = false
 entry-k k-ret         = false
 entry-k (k-start _)   = false
 entry-k k-none        = false
+entry-k k-top         = false
 
 -- an instruction without a control op is no entry
 entry-plain : ∀ i → entry-k (kind-plain i) ≡ false
@@ -228,6 +232,7 @@ frame-k (k-branch _)  = 0
 frame-k k-ret         = 0
 frame-k (k-start _)   = 0
 frame-k k-none        = 0
+frame-k k-top         = 0
 
 -- control falls through (to the next instruction) unless this is a jump or a return
 falls-k : Kind → Bool
@@ -248,6 +253,7 @@ frame-other (k-branch _) _ = refl
 frame-other k-ret       _ = refl
 frame-other (k-start _) _ = refl
 frame-other k-none      _ = refl
+frame-other k-top       _ = refl
 
 -- the owner BEFORE `pc` (what `own` turns into the instruction's)
 before-from : Owner → AbstractTrace → ℕ → Owner
@@ -321,6 +327,7 @@ cost-k T o (k-branch _)  = 0
 cost-k T o k-ret         = 0
 cost-k T o (k-start _)   = 0
 cost-k T o k-none        = 0
+cost-k T o k-top         = 0
 
 cost : Depths → Owner → AbstractInstr → ℕ
 cost T o i = cost-k T o (kind i)
@@ -343,6 +350,7 @@ extra-k T o k-clo         = true
 extra-k T o (k-sig _)     = true
 extra-k T o (k-start r)   = pastO T o ≤ᵇ r
 extra-k T o k-none        = true
+extra-k T o k-top         = true
 
 ok-at : Depths → Owner → AbstractInstr → Bool
 ok-at T o i = (cost T o i ≤ᵇ pastO T o) ∧ extra-k T o (kind i)
@@ -486,6 +494,7 @@ private
   cost₀-k rooms E o k-ret         = refl
   cost₀-k rooms E o (k-start _)   = refl
   cost₀-k rooms E o k-none        = refl
+  cost₀-k rooms E o k-top         = refl
 
   pastO₀ : ∀ rooms E o → pastO (T₀ rooms E) o ≡ 0
   pastO₀ rooms E o-start     = refl
