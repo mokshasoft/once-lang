@@ -129,7 +129,7 @@ module ValRel {L : Cx} (rs : Rs L) (δ : Env L) (cs : CanonicalName → (A B : I
 
   -- ★ a source's value against its IR (unoptimized: `compile`'s path)
   rel-val : ∀ {T} (s : Src T) → Src.opt s ≡ Data.Bool.false
-          → Refs (λ _ _ → Data.Unit.⊤) (Main.RefOK rs δ cs (am s)) (Main.RefOK rs δ cs (am s)) (expr s)
+          → Refs (λ name A → SigNow ans name A) (Main.RefOK rs δ cs (am s)) (Main.RefOK rs δ cs (am s)) (expr s)
           → RelM.Rel δ (callEnv cs ans) (val rs s) (srcIR s)
   rel-val (src {Γ = Γ} {Ψ = Ψ} δ₀ m Data.Bool.false e) refl refs =
     rel-dom′ (cong ⌊_⌋ δ₀)
@@ -153,7 +153,7 @@ record TableOK (t : ETProg) (tbl : List IRFun) : Set where
 BodiesOK : List CompiledSrc → Set
 BodiesOK []       = Data.Unit.⊤
 BodiesOK (c ∷ cs) = BodiesOK cs × (Src.opt (csSrc c) ≡ Data.Bool.false)
-                  × Refs (λ _ _ → Data.Unit.⊤) (Main.RefOK (rs (exprTable cs)) ⟦ defs (exprTable cs) ⟧D (tableCalls fmt ans (tblOf cs)) (am (csSrc c)))
+                  × Refs (λ name A → SigNow ans name A) (Main.RefOK (rs (exprTable cs)) ⟦ defs (exprTable cs) ⟧D (tableCalls fmt ans (tblOf cs)) (am (csSrc c)))
                          (Main.RefOK (rs (exprTable cs)) ⟦ defs (exprTable cs) ⟧D (tableCalls fmt ans (tblOf cs)) (am (csSrc c)))
                          (expr (csSrc c))
 
@@ -175,7 +175,7 @@ private
 
 module Entry (cs : List CompiledSrc) (ok : TableOK (exprTable cs) (tblOf cs)) (c : CompiledSrc)
              (opt≡ : Src.opt (csSrc c) ≡ Data.Bool.false)
-             (refs : Refs (λ _ _ → Data.Unit.⊤) (Main.RefOK (rs (exprTable cs)) ⟦ defs (exprTable cs) ⟧D (tableCalls fmt ans (tblOf cs)) (am (csSrc c)))
+             (refs : Refs (λ name A → SigNow ans name A) (Main.RefOK (rs (exprTable cs)) ⟦ defs (exprTable cs) ⟧D (tableCalls fmt ans (tblOf cs)) (am (csSrc c)))
                           (Main.RefOK (rs (exprTable cs)) ⟦ defs (exprTable cs) ⟧D (tableCalls fmt ans (tblOf cs)) (am (csSrc c)))
                           (expr (csSrc c))) where
   t = exprTable cs
@@ -294,7 +294,7 @@ module _ (σ : ISig) (pv : ∀ {name A} → DeclIn σ name A → SigNow ans name
   bodies-ok []       _                  _           _              = Data.Unit.tt
   bodies-ok (c ∷ cs) (gs , opt≡ , refs) (_ AP.∷ nd) (tb , _ , trs) =
     bodies-ok cs gs nd tb , opt≡ ,
-    Refs-map (λ _ → tt)
+    Refs-map {Ps′ = λ name A → SigNow ans name A} (λ {A} {name} p {D} {C} → pv {name} {A} (proj₂ p) {D} {C})
              (λ {A} {x} p → RefRel.rel-ref′ (exprTable cs) (tblOf cs) (table-ok cs (bodies-ok cs gs nd tb)) (am (csSrc c)) A x (proj₁ p) , TN.table-now σ pv cs nd tb (proj₂ p))
              (λ {A} {x} p → RefRel.rel-ref′ (exprTable cs) (tblOf cs) (table-ok cs (bodies-ok cs gs nd tb)) (am (csSrc c)) A x (proj₁ p) , TN.table-now σ pv cs nd tb (proj₂ p))
              (expr (csSrc c)) (Refs-zip (expr (csSrc c)) refs trs)

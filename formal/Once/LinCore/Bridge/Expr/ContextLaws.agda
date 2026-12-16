@@ -245,6 +245,56 @@ module Laws {L : Cx} (rs : Rs L) (δ : Env L) (ρ : CallEnv) (am : M.AllocMode) 
   ret≡ : ∀ {X : Set} {m : T∞ X} {v w : X} → m ≈ return∞ v → v ≡ w → m ≈ return∞ w
   ret≡ h refl = h
 
+  -- ★ A FUNCTION THAT RETURNS AT ONCE: its value on the IR's side, and what the core runs of it over the lent
+  -- context, which means that value applied
+  FnAt : ∀ {m n} {Γ : Ctx m n} {Φ : PUse Γ} {Σᵘ Ψ₁ : Usage n} {A B : Ty m} (aΦ : Agree Φ Σᵘ) (p₁ : Ψ₁ ⊑ᵘ Σᵘ)
+       → Tm L (Co⁺ Γ Φ) (ty A) (ty B) → Expr Γ Ψ₁ (A ⇒[ G.mk-kind G.Many G.pure ] B) → Set
+  FnAt {Γ = Γ} {A = A} {B = B} aΦ p₁ F f = ∀ {y y′} → WP aΦ y y′ →
+    Σ (⟦ ⌊ A ⌋ I.⇛[ G.pure ] ⌊ B ⌋ ⟧ᴰᴵ) λ cv → (evalᴰ fmt ρ (elaborate am f) (rv {Γ = Γ} p₁ y′) ≈ return∞ cv)
+      × (∀ {a a′} → W ⌊ A ⌋ a a′ → Lᶜ δ F y a ≈[ W ⌊ B ⌋ ] cv a′)
+
+  -- ★ … APPLIED TO A READ: the core reads the argument first, the IR evaluates the function first; the function
+  -- returning at once, the two orders mean the same (D250)
+  read-appV : ∀ {m n} {Γ : Ctx m n} {Φ : PUse Γ} {Σᵘ Ψ₁ Ψ₂ : Usage n} {A B : Ty m}
+                (f : Expr Γ Ψ₁ (A ⇒[ G.mk-kind G.Many G.pure ] B)) (x : Expr Γ Ψ₂ A)
+                (aΦ : Agree Φ Σᵘ) (p : (Ψ₁ +ᵘ (G.Many *ᵘ Ψ₂)) ⊑ᵘ Σᵘ) {F : Tm L (Co⁺ Γ Φ) (ty A) (ty B)} {r : Tm L (Co⁺ Γ Φ) One (ty A)}
+            → FnAt {Γ = Γ} aΦ (⊑ᵘ-trans (⊑ᵘ-+ˡ Ψ₁ (G.Many *ᵘ Ψ₂)) p) F f
+            → ReadU aΦ (⊑ᵘ-trans (⊑ᵘ-trans (⊑ᵘ-*Many Ψ₂) (⊑ᵘ-+ʳ Ψ₁ (G.Many *ᵘ Ψ₂))) p) r (elaborate am x)
+            → ReadU aΦ p (F ∘l r) (elaborate am (app {q = G.Many} f x))
+  read-appV {Γ = Γ} {Φ} {Σᵘ} {Ψ₁} {Ψ₂} {A} {B} f x aΦ p {F} {r} rf rx {y} {y′} w =
+    ≈R-≈ (>>=-congR (rx w) (λ wa → proj₂ (snd (rf w)) wa)) (≈-sym irs)
+    where
+      q₁ = ⊑ᵘ-+ˡ Ψ₁ (G.Many *ᵘ Ψ₂)
+      q₂ = ⊑ᵘ-trans (⊑ᵘ-*Many Ψ₂) (⊑ᵘ-+ʳ Ψ₁ (G.Many *ᵘ Ψ₂))
+      z = rv {Γ = Γ} p y′
+      cv = fst (rf w)
+      via : ∀ {Ψ′ : Usage _} {C : IRTy} (t : M.IR ⌊ ⟦ Γ ↾ Ψ′ ⟧ᶜ ⌋ C) (q : Ψ′ ⊑ᵘ (Ψ₁ +ᵘ (G.Many *ᵘ Ψ₂)))
+          → evalᴰ fmt ρ (t M.∘ restrictEnv {Γ = Γ} am q) z ≈ evalᴰ fmt ρ t (rv {Γ = Γ} (⊑ᵘ-trans q p) y′)
+      via t q = ≈-trans (bind-pure (restrict-pure ρ am {Γ = Γ} q z))
+                        (subst (λ v → evalᴰ fmt ρ t (rv {Γ = Γ} q z) ≈ evalᴰ fmt ρ t v) (sym (rv-trans {Γ = Γ} q p y′)) ≈-refl)
+      irs : evalᴰ fmt ρ (elaborate am (app {q = G.Many} f x)) z ≈ (evalᴰ fmt ρ (elaborate am x) (rv {Γ = Γ} (⊑ᵘ-trans q₂ p) y′) >>=∞ cv)
+      irs = ≈-trans (>>=-cong (bind-pure (≈-trans (via (elaborate am f) q₁) (proj₁ (snd (rf w))))) (λ _ → ≈-refl))
+                    (≈-trans (bind-assoc _ _ _) (>>=-cong (via (elaborate am x) q₂) (λ _ → ret-bind)))
+
+  -- a function's term that means a value at once, called on an argument beside it
+  callAt : ∀ {E : LTy} {A B : IRTy} (t : Tm L E One ⟪ A I.⇛[ G.pure ] B ⟫) {e : ⟦ E ⟧} {cv : ⟦ A I.⇛[ G.pure ] B ⟧ᴰᴵ}
+         → Lᶜ δ t e tt ≈[ W (A I.⇛[ G.pure ] B) ] return∞ cv → ∀ {a a′} → W A a a′
+         → Lᶜ δ (apω {g = grade G.pure} {⟪ A ⟫} {⟪ B ⟫} ∘l (t ⊗l lid) ∘l lul⁻) e a ≈[ W B ] cv a′
+  callAt {A = A} {B} t {cv = cv} h {a} {a′} wa =
+    ≈-≈R (>>=-cong ret-bind (λ _ → ≈-refl))
+      (≈R-≈ (>>=-congR {R = λ u u′ → W (A I.⇛[ G.pure ] B) (fst u) (proj₁ u′) × W A (snd u) (proj₂ u′)}
+                       (>>=-congR h (λ wk → ≈-≈R ret-bind (ret≈R (wk , wa)))) (λ { (wf , wb) → wf wb }))
+            (≈-trans (>>=-cong ret-bind (λ _ → ≈-refl)) ret-bind))
+
+  -- … the term over a path's end
+  callPath : ∀ {m n} {Γ : Ctx m n} {Ψ : Usage n} {Φ : PUse Γ} {X : Ty m} {A B : IRTy} {x : Expr Γ Ψ X} (px : Pth x) (s : pathPU px ⊑ᵖ Φ)
+             (t : Tm L (ty X) One ⟪ A I.⇛[ G.pure ] B ⟫) {y : ⟦ Co⁺ Γ Φ ⟧} {cv : ⟦ A I.⇛[ G.pure ] B ⟧ᴰᴵ}
+           → Lᶜ δ (Rp {Γ = Γ} px s t) y tt ≈[ W (A I.⇛[ G.pure ] B) ] return∞ cv → ∀ {a a′} → W A a a′
+           → Lᶜ δ (Rp {Γ = Γ} px s (apω {g = grade G.pure} {⟪ A ⟫} {⟪ B ⟫} ∘l (t ⊗l lid) ∘l lul⁻)) y a ≈[ W B ] cv a′
+  callPath {Γ = Γ} {Φ = Φ} {B = B} px s t {y} h {a} wa =
+    subst (λ z → z ≈[ W B ] _) (sym (lvNav-eq δ {Γ = Γ} {Φ = Φ} (pvar px) (pcOf px) s (apω {g = grade G.pure} {⟪ _ ⟫} {⟪ B ⟫} ∘l (t ⊗l lid) ∘l lul⁻) y a))
+          (callAt t (subst (λ z → z ≈[ _ ] _) (lvNav-eq δ {Γ = Γ} {Φ = Φ} (pvar px) (pcOf px) s t y tt) h) wa)
+
   -- ★ A LENT CALL: a closure read off a path, applied to a read argument, against
   -- the application (the IR builds the closure first; its elaboration returns at once)
   read-app : ∀ {m n} {Γ : Ctx m n} {Φ : PUse Γ} {Σᵘ Ψ₁ Ψ₂ : Usage n} {A B : Ty m}
@@ -252,27 +302,17 @@ module Laws {L : Cx} (rs : Rs L) (δ : Env L) (ρ : CallEnv) (am : M.AllocMode) 
                (sf : pathPU pf ⊑ᵖ Φ) (aΦ : Agree Φ Σᵘ) (p : (Ψ₁ +ᵘ (G.Many *ᵘ Ψ₂)) ⊑ᵘ Σᵘ) {r : Tm L (Co⁺ Γ Φ) One (ty A)}
            → ReadU aΦ (⊑ᵘ-trans (⊑ᵘ-trans (⊑ᵘ-*Many Ψ₂) (⊑ᵘ-+ʳ Ψ₁ (G.Many *ᵘ Ψ₂))) p) r (elaborate am x)
            → ReadU aΦ p (Rp {Γ = Γ} {Φ = Φ} {X = ty A} {C = ty B} pf sf (bev {g = grade G.pure}) ∘l r) (elaborate am (app {q = G.Many} f x))
-  read-app {Γ = Γ} {Φ} {Σᵘ} {Ψ₁} {Ψ₂} {A} {B} {f} pf x sf aΦ p {r} rx {y} {y′} w =
-    ≈-≈R (>>=-cong ≈-refl (λ a → subst (λ z → Lᶜ δ (Rp {Γ = Γ} {Φ = Φ} {X = ty A} {C = ty B} pf sf (bev {g = grade G.pure})) y a ≈ z)
-                                         (lvNav-eq δ {Γ = Γ} {Φ = Φ} (pvar pf) (pcOf pf) sf (bev {g = grade G.pure}) y a) ≈-refl))
-      (≈R-≈ (>>=-congR (rx w) (λ wa → wc wa)) (≈-sym irs))
+  read-app {Γ = Γ} {Φ} {Σᵘ} {Ψ₁} {Ψ₂} {A} {B} {f} pf x sf aΦ p {r} rx =
+    read-appV {Γ = Γ} f x aΦ p {F = Rp {Γ = Γ} {Φ = Φ} {X = ty A} {C = ty B} pf sf (bev {g = grade G.pure})} {r = r} at-path rx
     where
-      q₁ = ⊑ᵘ-+ˡ Ψ₁ (G.Many *ᵘ Ψ₂)
-      q₂ = ⊑ᵘ-trans (⊑ᵘ-*Many Ψ₂) (⊑ᵘ-+ʳ Ψ₁ (G.Many *ᵘ Ψ₂))
-      z = rv {Γ = Γ} p y′
-      cv = projPC (pcOf pf) (vvΦ {Γ = Γ} {Φ = Φ} {Σᵘ = Σᵘ} (pvar pf) (pcOf pf) sf aΦ y′)
-      wc = endv-W {Γ = Γ} {Φ = Φ} {Σᵘ = Σᵘ} (pvar pf) (pcOf pf) sf aΦ w
-      fc : evalᴰ fmt ρ (elaborate am f M.∘ restrictEnv {Γ = Γ} am q₁) z ≈ return∞ cv
-      fc = ≈-trans (bind-pure (restrict-pure ρ am {Γ = Γ} q₁ z))
-             (ret≡ (pthv-eq {Γ = Γ} {e = f} pf (rv {Γ = Γ} q₁ z))
-                   (cong (projPC (pcOf pf))
-                         (trans (cong (vvI {Γ = Γ} (pvar pf) (agree-path pf)) (sym (rv-trans {Γ = Γ} q₁ p y′)))
-                                (vvI-vvΦ {Γ = Γ} {Φ = Φ} (pvar pf) (pcOf pf) sf aΦ (agree-path pf) (⊑ᵘ-trans q₁ p) y′))))
-      xs : evalᴰ fmt ρ (elaborate am x M.∘ restrictEnv {Γ = Γ} am q₂) z ≈ evalᴰ fmt ρ (elaborate am x) (rv {Γ = Γ} (⊑ᵘ-trans q₂ p) y′)
-      xs = ≈-trans (bind-pure (restrict-pure ρ am {Γ = Γ} q₂ z))
-                   (subst (λ v → evalᴰ fmt ρ (elaborate am x) (rv {Γ = Γ} q₂ z) ≈ evalᴰ fmt ρ (elaborate am x) v) (sym (rv-trans {Γ = Γ} q₂ p y′)) ≈-refl)
-      irs : evalᴰ fmt ρ (elaborate am (app {q = G.Many} f x)) z ≈ (evalᴰ fmt ρ (elaborate am x) (rv {Γ = Γ} (⊑ᵘ-trans q₂ p) y′) >>=∞ cv)
-      irs = ≈-trans (>>=-cong (bind-pure fc) (λ _ → ≈-refl)) (≈-trans (bind-assoc _ _ _) (>>=-cong xs (λ _ → ret-bind)))
+      p₁ = ⊑ᵘ-trans (⊑ᵘ-+ˡ Ψ₁ (G.Many *ᵘ Ψ₂)) p
+      at-path : FnAt {Γ = Γ} aΦ p₁ (Rp {Γ = Γ} {Φ = Φ} {X = ty A} {C = ty B} pf sf (bev {g = grade G.pure})) f
+      at-path {y} {y′} w =
+        projPC (pcOf pf) (vvΦ {Γ = Γ} {Φ = Φ} {Σᵘ = Σᵘ} (pvar pf) (pcOf pf) sf aΦ y′)
+        , (ret≡ (pthv-eq {Γ = Γ} {e = f} pf (rv {Γ = Γ} p₁ y′))
+                (cong (projPC (pcOf pf)) (vvI-vvΦ {Γ = Γ} {Φ = Φ} (pvar pf) (pcOf pf) sf aΦ (agree-path pf) p₁ y′))
+          , λ {a} wa → subst (λ z → z ≈[ W ⌊ B ⌋ ] _) (sym (lvNav-eq δ {Γ = Γ} {Φ = Φ} (pvar pf) (pcOf pf) sf (bev {g = grade G.pure}) y a))
+                             (endv-W {Γ = Γ} {Φ = Φ} {Σᵘ = Σᵘ} (pvar pf) (pcOf pf) sf aΦ w wa))
 
   -- a read against another IR term that means the same on the environments the two restrictions give
   readU-≈ : ∀ {m n} {Γ : Ctx m n} {Φ : PUse Γ} {Σᵘ Ψ Ψ′ : Usage n} {aΦ : Agree Φ Σᵘ} {p : Ψ ⊑ᵘ Σᵘ} {p′ : Ψ′ ⊑ᵘ Σᵘ} {A : IRTy}
