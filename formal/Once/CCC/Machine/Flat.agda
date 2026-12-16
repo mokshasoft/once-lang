@@ -696,6 +696,8 @@ module FlatMachine {FS : FrameSemantics} where
   -- (plan 0.159 C3)
   free-ok (instr-list (l-take d n)) loc al = regIn FS d
   free-ok (instr-list (l-bump d n)) loc al = regIn FS d
+  free-ok (instr-list (l-bumpt d n)) loc al = regIn FS d
+  free-ok (instr-list l-fits) loc al = true
   free-ok (instr-list (l-give r n)) loc al = reg-ok (regs loc) r
   {-# CATCHALL #-}
   free-ok _ _ _ = true

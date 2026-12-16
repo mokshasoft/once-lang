@@ -58,7 +58,7 @@ module IntW = OnceWord.Width 32
 -- Import AbstractInstr from SMCore
 open import Once.Arith.CmpOp using (CmpOp; c-lt; c-le; c-gt; c-ge; c-eq; c-ne)
 open import Once.CCC.Machine.SMCore
-  using (start-stack-words; module Room; AbstractInstr; AbstractTrace; AbstractReg; Input1; Output; Gp; Place; p-slot; p-at; p-rec; Src; s-reg; s-word; s-addr-slot; s-addr-at; s-tag; s-const; s-code; instr-load; instr-store; instr-alloc-heap; instr-call-closure; instr-sigop; instr-save-closure-reg; instr-reg-op; instr-free-heap; instr-free-chain; instr-list; instr-room; instr-ctrl; out-nz; out-z; r-dead; r-sigop; ROpnd; ro-reg; ro-at; ro-lit; c-label; c-jmp; c-branch-tag-zero; c-branch-reg; cd-tag; cd-cmp; cd-zf; c-ret; c-entry; c-call-fn; c-start; c-leave; c-push; c-pop; c-push-at)
+  using (start-stack-words; module Room; AbstractInstr; AbstractTrace; AbstractReg; Input1; Output; Gp; Place; p-slot; p-at; p-rec; Src; s-reg; s-word; s-addr-slot; s-addr-at; s-tag; s-const; s-code; instr-load; instr-store; instr-alloc-heap; instr-call-closure; instr-sigop; instr-save-closure-reg; instr-reg-op; instr-free-heap; instr-free-chain; instr-list; l-bumpt; l-fits; instr-room; instr-ctrl; out-nz; out-z; r-dead; r-sigop; ROpnd; ro-reg; ro-at; ro-lit; c-label; c-jmp; c-branch-tag-zero; c-branch-reg; cd-tag; cd-cmp; cd-zf; c-ret; c-entry; c-call-fn; c-start; c-leave; c-push; c-pop; c-push-at)
 open import Once.CCC.Machine.Locations using (Slot)
 
 ------------------------------------------------------------------------
@@ -168,6 +168,16 @@ lower-slow c h k =
 -- has popped them all when it ends, so nothing reads `L` meanwhile and the stack is above it again after.
 push-room : Program
 push-room = cmp (reg esi) (reg esp) ∷ jb-fwd2 ∷ call-sym host-exhausted-symbol ∷ local-2 ∷ []
+
+-- ★ plan 0.159 C4: a fresh block's room in a loop with words pushed: the frontier past it at or below the stack pointer
+top-code : ℕ → Program
+top-code h = part (room-fits? h)
+  (mov (reg edx) (reg esi) ∷ sub (reg edx) (reg esp) ∷ sub (reg edx) (imm 1) ∷ cmp (reg edx) (imm (IntW.modulus ∸ suc (slots h)))
+   ∷ jbe-fwd ∷ call-sym host-exhausted-symbol ∷ local-1 ∷ [])
+
+-- …and where the loop is left, its words popped: the frontier at or below the limit, as all other code has it
+fits-code : Program
+fits-code = cmp (reg esi) (mem (abs-sym alloc-record-symbol 0)) ∷ jbe-fwd ∷ call-sym host-exhausted-symbol ∷ local-1 ∷ []
 
 lower-room-c : Bool → ℕ → ℕ → Program
 lower-room-c c h k =
@@ -323,7 +333,10 @@ compile-abstract instr-call-closure =
 compile-abstract (instr-free-heap n) = []
 -- (D633: the chain free is the allocator's: `AllocExpand.chain-code`, expanded before)
 compile-abstract (instr-free-chain n) = []
--- (plan 0.159 C3: expanded before this, `AllocExpand`)
+-- (plan 0.159 C3: the others are expanded before this, `AllocExpand`)
+compile-abstract (instr-list (l-bumpt r n)) = top-code n ++ mov (reg (reg-for r)) (reg esi) ∷ add (reg esi) (imm (slots n)) ∷ []
+compile-abstract (instr-list l-fits)        = fits-code
+{-# CATCHALL #-}
 compile-abstract (instr-list o) = []
 -- instr-room k (plan 0.123 A.4): the next k words fit iff the room between the
 -- frontier and the stack pointer holds them; if not, call the Host's
@@ -397,8 +410,9 @@ compile-abstract (instr-ctrl c-leave)                   = call-sym host-leave-sy
 -- plan 0.159 shape 1: a word pushed, its room checked first; popped
 compile-abstract (instr-ctrl (c-push r))                = push-room ++ push (reg (reg-for r)) ∷ []
 compile-abstract (instr-ctrl (c-pop r))                 = pop (reg-for r) ∷ []
+-- (the word read once, into the scratch register, as on x86-64)
 compile-abstract (instr-ctrl (c-push-at r k))           =
-  cmp (place-of (p-at r k)) (imm 0) ∷ je-fwd3 ∷ push-room ++ push (place-of (p-at r k)) ∷ local-3 ∷ []
+  mov (reg edx) (place-of (p-at r k)) ∷ test (reg edx) (reg edx) ∷ je-fwd3 ∷ push-room ++ push (reg edx) ∷ local-3 ∷ []
 -- D245: a direct call of a program function is `call once_<f>`.
 compile-abstract (instr-ctrl (c-call-fn f))             = call-l (callee (e-fn f)) ∷ []
 compile-abstract (instr-ctrl (c-ret b))                 = spAdj (λ n → add (reg esp) (imm n)) (slots b) ++ ret ∷ []

@@ -1,0 +1,134 @@
+-- SPDX-License-Identifier: AGPL-3.0-or-later
+-- Copyright (C) 2025-2026 Jonas Claesson
+
+-- Plan 0.159 C6: trees written node by node, each owned and borrowed: two words exchanged and changed in place, the
+-- children exchanged, a cut under a test (its kept side first, then second; the root cut too), three children
+-- turned under a test
+-- Expected: exit 170
+
+import I.Linux.Syscalls as S
+
+zeroI : Unit -> Int
+zeroI _ = 0
+
+nilT : Unit -> Mu (K Unit + Id * (K Int * (K Int * Id)))
+nilT _ = In (inl unit)
+
+nilQ : Unit -> Mu (K Unit + Id * (K Int * (Id * Id)))
+nilQ _ = In (inl unit)
+
+-- order-sensitive checksums
+chkNode : Int * (Int * (Int * Int)) -> Int
+chkNode t = (fst t * 3 + (fst (snd t) * 5 + (fst (snd (snd t)) * 11 + snd (snd (snd t)) * 7))) % 10007
+
+chkT : Mu (K Unit + Id * (K Int * (K Int * Id))) -> Int
+chkT = cata (case zeroI chkNode)
+
+chqNode : Int * (Int * (Int * Int)) -> Int
+chqNode t = (fst t * 3 + (fst (snd t) * 5 + (fst (snd (snd t)) * 11 + snd (snd (snd t)) * 7)) + 1) % 10007
+
+chkQ : Mu (K Unit + Id * (K Int * (Id * Id))) -> Int
+chkQ = cata (case zeroI chqNode)
+
+-- the words exchanged, one changed
+swapW : (Mu (K Unit + Id * (K Int * (K Int * Id)))) * (Int * (Int * Mu (K Unit + Id * (K Int * (K Int * Id))))) -> Mu (K Unit + Id * (K Int * (K Int * Id)))
+swapW t = In (inr (fst t, (fst (snd (snd t)), (fst (snd t) * 3 + 1, snd (snd (snd t))))))
+
+swapT : Mu (K Unit + Id * (K Int * (K Int * Id))) -> Mu (K Unit + Id * (K Int * (K Int * Id)))
+swapT = cata (case nilT swapW)
+
+-- the children exchanged
+mirN : (Mu (K Unit + Id * (K Int * (K Int * Id)))) * (Int * (Int * Mu (K Unit + Id * (K Int * (K Int * Id))))) -> Mu (K Unit + Id * (K Int * (K Int * Id)))
+mirN t = In (inr (snd (snd (snd t)), (fst (snd t), (fst (snd (snd t)), fst t))))
+
+mirT : Mu (K Unit + Id * (K Int * (K Int * Id))) -> Mu (K Unit + Id * (K Int * (K Int * Id)))
+mirT = cata (case nilT mirN)
+
+-- a node kept where the test is false
+keepA : (Mu (K Unit + Id * (K Int * (K Int * Id)))) * (Int * (Int * Mu (K Unit + Id * (K Int * (K Int * Id))))) -> Unit -> Mu (K Unit + Id * (K Int * (K Int * Id)))
+keepA t _ = In (inr t)
+
+cutA : (Mu (K Unit + Id * (K Int * (K Int * Id)))) * (Int * (Int * Mu (K Unit + Id * (K Int * (K Int * Id))))) -> Unit -> Mu (K Unit + Id * (K Int * (K Int * Id)))
+cutA t _ = nilT unit
+
+pruN : (Mu (K Unit + Id * (K Int * (K Int * Id)))) * (Int * (Int * Mu (K Unit + Id * (K Int * (K Int * Id))))) -> Mu (K Unit + Id * (K Int * (K Int * Id)))
+pruN t = case (keepA t) (cutA t) (fst (snd t) % 5 == 0)
+
+pruT : Mu (K Unit + Id * (K Int * (K Int * Id))) -> Mu (K Unit + Id * (K Int * (K Int * Id)))
+pruT = cata (case nilT pruN)
+
+-- kept where it is true, changed and turned
+keepB : (Mu (K Unit + Id * (K Int * (K Int * Id)))) * (Int * (Int * Mu (K Unit + Id * (K Int * (K Int * Id))))) -> Unit -> Mu (K Unit + Id * (K Int * (K Int * Id)))
+keepB t _ = In (inr (snd (snd (snd t)), (fst (snd (snd t)) + 2, (fst (snd t), fst t))))
+
+prvN : (Mu (K Unit + Id * (K Int * (K Int * Id)))) * (Int * (Int * Mu (K Unit + Id * (K Int * (K Int * Id))))) -> Mu (K Unit + Id * (K Int * (K Int * Id)))
+prvN t = case (cutA t) (keepB t) (fst (snd t) < 40)
+
+prvT : Mu (K Unit + Id * (K Int * (K Int * Id))) -> Mu (K Unit + Id * (K Int * (K Int * Id)))
+prvT = cata (case nilT prvN)
+
+-- three children turned, under a test
+keepQ : (Mu (K Unit + Id * (K Int * (Id * Id)))) * (Int * ((Mu (K Unit + Id * (K Int * (Id * Id)))) * Mu (K Unit + Id * (K Int * (Id * Id))))) -> Unit -> Mu (K Unit + Id * (K Int * (Id * Id)))
+keepQ t _ = In (inr (fst (snd (snd t)), (fst (snd t) + 1, (snd (snd (snd t)), fst t))))
+
+cutQ : (Mu (K Unit + Id * (K Int * (Id * Id)))) * (Int * ((Mu (K Unit + Id * (K Int * (Id * Id)))) * Mu (K Unit + Id * (K Int * (Id * Id))))) -> Unit -> Mu (K Unit + Id * (K Int * (Id * Id)))
+cutQ t _ = nilQ unit
+
+turN : (Mu (K Unit + Id * (K Int * (Id * Id)))) * (Int * ((Mu (K Unit + Id * (K Int * (Id * Id)))) * Mu (K Unit + Id * (K Int * (Id * Id))))) -> Mu (K Unit + Id * (K Int * (Id * Id)))
+turN t = case (keepQ t) (cutQ t) (fst (snd t) % 7 == 3)
+
+turQ : Mu (K Unit + Id * (K Int * (Id * Id))) -> Mu (K Unit + Id * (K Int * (Id * Id)))
+turQ = cata (case nilQ turN)
+
+-- the trees: a word counted up, the children unlike
+growT : Int * Mu (K Unit + Id * (K Int * (K Int * Id))) -> Int * Mu (K Unit + Id * (K Int * (K Int * Id)))
+growT p = (fst p + 1, In (inr (In (inr (snd p, (fst p * 2, (fst p + 9, nilT unit)))), (fst p, (fst p * 7, In (inr (nilT unit, (fst p + 4, (fst p, snd p)))))))))
+
+startT : Unit -> Int * Mu (K Unit + Id * (K Int * (K Int * Id)))
+startT _ = (1, nilT unit)
+
+pairT : Mu (K Unit + Id) -> Int * Mu (K Unit + Id * (K Int * (K Int * Id)))
+pairT = cata (case startT growT)
+
+treeT : Mu (K Unit + Id) -> Mu (K Unit + Id * (K Int * (K Int * Id)))
+treeT n = snd (pairT n)
+
+growQ : Int * Mu (K Unit + Id * (K Int * (Id * Id))) -> Int * Mu (K Unit + Id * (K Int * (Id * Id)))
+growQ p = (fst p + 1, In (inr (snd p, (fst p, (In (inr (nilQ unit, (fst p * 2, (snd p, nilQ unit)))), snd p)))))
+
+startQ : Unit -> Int * Mu (K Unit + Id * (K Int * (Id * Id)))
+startQ _ = (1, nilQ unit)
+
+pairQ : Mu (K Unit + Id) -> Int * Mu (K Unit + Id * (K Int * (Id * Id)))
+pairQ = cata (case startQ growQ)
+
+treeQ : Mu (K Unit + Id) -> Mu (K Unit + Id * (K Int * (Id * Id)))
+treeQ n = snd (pairQ n)
+
+owned : Mu (K Unit + Id) -> Int
+owned n = chkT (swapT (treeT n)) + (chkT (mirT (treeT n)) * 3 + (chkT (pruT (treeT n)) * 5 + (chkT (prvT (treeT n)) * 7 + chkQ (turQ (treeQ n)) * 9)))
+
+-- the tree read after it is written anew
+lentT : Mu (K Unit + Id * (K Int * (K Int * Id))) -> Int
+lentT t = chkT (swapT t) + (chkT (mirT t) * 3 + (chkT (pruT t) * 5 + (chkT (prvT t) * 7 + chkT t * 9)))
+
+lentQ : Mu (K Unit + Id * (K Int * (Id * Id))) -> Int
+lentQ t = chkQ (turQ t) + chkQ t * 3
+
+run : Mu (K Unit + Id) -> Int
+run n = owned n + (lentT (treeT n) + lentQ (treeQ n))
+
+stop : Int * (Mu (K Unit + Id)) -> Unit -> Int + Void
+stop p _ = inl ((run (snd p) + run (In (inr (snd p)))) % 251)
+
+next : Int * Mu (K Unit + Id) -> Unit -> Void + Int * Mu (K Unit + Id)
+next p _ = inr (fst p - 1, In (inr (snd p)))
+
+step : Int * Mu (K Unit + Id) -> Int + Int * Mu (K Unit + Id)
+step p = case (next p) (stop p) (fst p == 0)
+
+build : Eff (Int * Mu (K Unit + Id)) Int
+build = ana step
+
+main : Eff Unit Void
+main = exit@S . (build . (\_ -> (4, In (inl unit))))

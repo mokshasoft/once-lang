@@ -1,0 +1,123 @@
+-- SPDX-License-Identifier: AGPL-3.0-or-later
+-- Copyright (C) 2025-2026 Jonas Claesson
+
+-- Plan 0.159 C5: folds read as a walk (a sum of the nodes' words, a height by each comparison, nil not zero, two a
+-- level), and three that look like one and are not (the least depth; a child counted twice; steps that differ)
+-- Expected: exit 146
+
+import I.Linux.Syscalls as S
+
+zeroI : Unit -> Int
+zeroI _ = 0
+
+leafT : Unit -> Mu (K Unit + Id * (K Int * Id))
+leafT _ = In (inl unit)
+
+sumNode : Int * (Int * Int) -> Int
+sumNode t = fst t + (fst (snd t) + snd (snd t))
+
+sumT : Mu (K Unit + Id * (K Int * Id)) -> Int
+sumT = cata (case zeroI sumNode)
+
+-- a sum of terms: twice the word, and one a node
+termNode : Int * (Int * Int) -> Int
+termNode t = snd (snd t) + (fst (snd t) * 2 + (fst t + 1))
+
+termT : Mu (K Unit + Id * (K Int * Id)) -> Int
+termT = cata (case zeroI termNode)
+
+threeI : Unit -> Int
+threeI _ = 3
+
+leftUp : Int * (Int * Int) -> Unit -> Int
+leftUp t _ = fst t + 1
+
+rightUp : Int * (Int * Int) -> Unit -> Int
+rightUp t _ = snd (snd t) + 1
+
+leftTwo : Int * (Int * Int) -> Unit -> Int
+leftTwo t _ = fst t + 2
+
+rightTwo : Int * (Int * Int) -> Unit -> Int
+rightTwo t _ = snd (snd t) + 2
+
+-- the greater child, by `<=`, from 3, two a level
+highNode : Int * (Int * Int) -> Int
+highNode t = case (leftTwo t) (rightTwo t) (fst t <= snd (snd t))
+
+highT : Mu (K Unit + Id * (K Int * Id)) -> Int
+highT = cata (case threeI highNode)
+
+-- the greater child, by `>`
+overNode : Int * (Int * Int) -> Int
+overNode t = case (rightUp t) (leftUp t) (fst t > snd (snd t))
+
+overT : Mu (K Unit + Id * (K Int * Id)) -> Int
+overT = cata (case zeroI overNode)
+
+-- the lesser child: no walk
+leastNode : Int * (Int * Int) -> Int
+leastNode t = case (rightUp t) (leftUp t) (fst t < snd (snd t))
+
+leastT : Mu (K Unit + Id * (K Int * Id)) -> Int
+leastT = cata (case zeroI leastNode)
+
+-- one step left, two right: no walk
+skewNode : Int * (Int * Int) -> Int
+skewNode t = case (leftUp t) (rightTwo t) (fst t < snd (snd t))
+
+skewT : Mu (K Unit + Id * (K Int * Id)) -> Int
+skewT = cata (case zeroI skewNode)
+
+-- the left child counted twice: no sum of words
+twiceNode : Int * (Int * Int) -> Int
+twiceNode t = (fst t + fst t) + (fst (snd t) + snd (snd t))
+
+twiceT : Mu (K Unit + Id * (K Int * Id)) -> Int
+twiceT = cata (case zeroI twiceNode)
+
+-- a sum whose term is an op no loop holds in line (a division by a word): the fold is right either way
+partNode : Int * (Int * Int) -> Int
+partNode t = fst t + (100 / fst (snd t) + snd (snd t))
+
+divT : Mu (K Unit + Id * (K Int * Id)) -> Int
+divT = cata (case zeroI partNode)
+
+all : Mu (K Unit + Id * (K Int * Id)) -> Int
+all t = termT t + highT t * 2 + overT t * 3 + leastT t * 5 + skewT t * 7 + twiceT t + divT t * 11
+
+leftS : Mu (K Unit + Id * (K Int * Id)) -> Mu (K Unit + Id * (K Int * Id))
+leftS t = In (inr (t, (3, leafT unit)))
+
+left : Mu (K Unit + Id) -> Mu (K Unit + Id * (K Int * Id))
+left = cata (case leafT leftS)
+
+rightS : Mu (K Unit + Id * (K Int * Id)) -> Mu (K Unit + Id * (K Int * Id))
+rightS t = In (inr (leafT unit, (4, t)))
+
+right : Mu (K Unit + Id) -> Mu (K Unit + Id * (K Int * Id))
+right = cata (case leafT rightS)
+
+fullS : Mu (K Unit + Id * (K Int * Id)) -> Mu (K Unit + Id * (K Int * Id))
+fullS t = In (inr (t, (5, t)))
+
+full : Mu (K Unit + Id) -> Mu (K Unit + Id * (K Int * Id))
+full = cata (case leafT fullS)
+
+run : Mu (K Unit + Id) -> Int
+run n = all (left n) + all (right n) + all (full n) + all (In (inr (left n, (6, In (inr (full n, (7, right n)))))))
+
+stop : Int * Mu (K Unit + Id) -> Unit -> Int + Void
+stop p _ = inl (run (snd p) % 256)
+
+next : Int * Mu (K Unit + Id) -> Unit -> Void + Int * Mu (K Unit + Id)
+next p _ = inr (fst p - 1, In (inr (snd p)))
+
+step : Int * Mu (K Unit + Id) -> Int + Int * Mu (K Unit + Id)
+step p = case (next p) (stop p) (fst p == 0)
+
+build : Eff (Int * Mu (K Unit + Id)) Int
+build = ana step
+
+main : Eff Unit Void
+main = exit@S . (build . (\_ -> (6, In (inl unit))))

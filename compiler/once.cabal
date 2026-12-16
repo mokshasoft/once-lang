@@ -80,6 +80,7 @@ library
       MAlonzo.Code.Once.LinCore.CoreOpt.Recognise.Reads
       MAlonzo.Code.Once.LinCore.CoreOpt.Recognise.Monoid
       MAlonzo.Code.Once.LinCore.CoreOpt.Recognise.Store
+      MAlonzo.Code.Once.LinCore.CoreOpt.Recognise.Tree
       MAlonzo.Code.Once.LinCore.CoreOpt.Recognise.Verdict
       MAlonzo.Code.Once.LinCore.CoreOpt.AccLoop
       MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure

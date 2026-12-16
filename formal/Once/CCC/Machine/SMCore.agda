@@ -616,6 +616,10 @@ data RegOp : Set where
 -- and the next fresh block at the frontier into a register, the list not asked
 data ListOp : Set where
   l-take l-give l-bump : AbstractReg → ℕ → ListOp
+  -- plan 0.159 C4: the same in a loop with words pushed: the fresh block checked against the stack pointer itself (the
+  -- limit is above the words pushed), and, where the loop is left, the frontier against the limit
+  l-bumpt : AbstractReg → ℕ → ListOp
+  l-fits  : ListOp
 
 -- ★ D635: what an arch's register SigOps admit (`Backend.reg-ops`): the SigOps it computes inline on
 -- register words (D628), and whether an operand may be a word in memory
@@ -2975,6 +2979,8 @@ module AbstractExec {FS : FrameSemantics} where
   -- given back is dropped; the bump is the allocation
   exec-abstract (instr-list (l-take d n)) s alloc = record s { regs = writeReg (regs s) d (SV-Tag 0) } , alloc
   exec-abstract (instr-list (l-give r n)) s alloc = s , alloc
+  exec-abstract (instr-list l-fits) s alloc = s , alloc
+  exec-abstract (instr-list (l-bumpt r n)) s alloc = exec-abstract (instr-list (l-bump r n)) s alloc
   exec-abstract (instr-list (l-bump r n)) s alloc =
     record s { regs = writeReg (dropScratch r (regs s)) r (SV-Ptr (AtDynamic (proj₁ (AI.alloc-impl n (next-heap-ref alloc))))) } ,
     record alloc { next-heap-ref = proj₁ (proj₂ (AI.alloc-impl n (next-heap-ref alloc)))

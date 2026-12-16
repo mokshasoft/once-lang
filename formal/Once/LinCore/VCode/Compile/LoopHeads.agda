@@ -62,18 +62,21 @@ callsK leave               = false
 -- Loops: the blocks that reach each other
 ------------------------------------------------------------------------
 
--- the blocks reached from `r` in `n` rounds
-grow : ℕ → (ℕ → List ℕ) → List ℕ → List ℕ
-grow zero    S r = r
-grow (suc n) S r = growS n S r (foldr (λ l acc → unionN (S l) acc) r r)
+-- the blocks reached from `r`, the blocks `new` still to be looked at (each once: `n` of them at most)
+grow : ℕ → (ℕ → List ℕ) → List ℕ → List ℕ → List ℕ
+grow zero    S new      r = r
+grow (suc n) S []       r = r
+grow (suc n) S (l ∷ ls) r = more (filterᵇ (λ m → not (memN m r)) (unionN (S l) []))
   where
-    -- (a round that added nothing is the last)
-    growS : ℕ → (ℕ → List ℕ) → List ℕ → List ℕ → List ℕ
-    growS n S r r′ = if length r′ ≡ᵇ length r then r else grow n S r′
+    more : List ℕ → List ℕ
+    more ms = grow n S (ls ++ ms) (r ++ ms)
 
 -- every block's reach, past itself
 reaches : List (VBlock ℕ) → List (List ℕ)
-reaches bs = map (λ b → grow (length bs) (succsOf bs) (succsC (VBlock.body b))) bs
+reaches bs = map (λ b → from (unionN (succsC (VBlock.body b)) [])) bs
+  where
+    from : List ℕ → List ℕ
+    from r = grow (length bs) (succsOf bs) r r
 
 nthL : List (List ℕ) → ℕ → List ℕ
 nthL []       l       = []
@@ -126,14 +129,39 @@ record New : Set where
 put : VBlock ℕ → New → ℕ × New
 put b (new nl nbs) = nl , new (suc nl) (nbs ++ b ∷ [])
 
-module One (h₀ : ℕ) (R : List ℕ) (lists : List ℕ) where
+-- (plan 0.159 C4) whether a code pushes: its fresh blocks are then asked of the stack pointer (`vbumpt`), and the frontier
+-- of the limit once, where the loop is left (`vfits`)
+pushesK : VCode ℕ → Bool
+pushesK (vpush s ⨾ c)        = true
+pushesK (vpushz p k ⨾ c)     = true
+{-# CATCHALL #-}
+pushesK (i ⨾ c)              = pushesK c
+pushesK (jmp l as)           = false
+pushesK (brt t l₀ a₀ l₁ a₁)  = false
+pushesK (ret xs)             = false
+pushesK leave                = false
+
+-- whether a code allocates
+allocsK : VCode ℕ → Bool
+allocsK (valloc d k ⨾ c)     = true
+{-# CATCHALL #-}
+allocsK (i ⨾ c)              = allocsK c
+allocsK (jmp l as)           = false
+allocsK (brt t l₀ a₀ l₁ a₁)  = false
+allocsK (ret xs)             = false
+allocsK leave                = false
+
+module One (top : Bool) (h₀ : ℕ) (R : List ℕ) (lists : List ℕ) where
 
   hd : ℕ → ℕ
   hd k = h₀ + cls k
 
   takes gives : VCode ℕ → VCode ℕ
   takes c = foldr (λ l c′ → vtake (h₀ + l) l ⨾ c′) c lists
-  gives c = foldr (λ l c′ → vgive (h₀ + l) l ⨾ c′) c lists
+  gives c = foldr (λ l c′ → vgive (h₀ + l) l ⨾ c′) (if top then vfits ⨾ c else c) lists
+
+  fresh : ℕ → ℕ → VIns ℕ
+  fresh d k = if top then vbumpt d k else vbump d k
 
   -- ★ the loop's own code: each allocation and free over the heads; the code after an allocation a block of its own
   inK : VCode ℕ → New → VCode ℕ × New
@@ -143,7 +171,7 @@ module One (h₀ : ℕ) (R : List ℕ) (lists : List ℕ) where
       splitF : ℕ → ℕ × New → VCode ℕ × New
       splitF U (F , n) = brt (hd k) F [] U [] , n
       splitU : ℕ → ℕ × New → VCode ℕ × New
-      splitU J (U , n) = splitF U (put (vblock [] (vbump d k ⨾ jmp J [])) n)
+      splitU J (U , n) = splitF U (put (vblock [] (fresh d k ⨾ jmp J [])) n)
       splitJ : ℕ × New → VCode ℕ × New
       splitJ (J , n) = splitU J (put (vblock [] (vmov d (hd k) ⨾ vld (hd k) d free-link ⨾ jmp J [])) n)
   inI (vfree p k)    (c , n) = vst p free-link (hd k) ⨾ vmov (hd k) p ⨾ c , n
@@ -210,7 +238,7 @@ module One (h₀ : ℕ) (R : List ℕ) (lists : List ℕ) where
 -- blocks an allocation splits off are only of the loop rewritten)
 headsL : List Loop → VFun ℕ → VFun ℕ
 headsL []               f = f
-headsL (loop R ls ∷ lps) f = headsL lps (One.fn (suc (Once.LinCore.VCode.Compile.Simplify.maxF fmt f)) R ls f)
+headsL (loop R ls ∷ lps) f = headsL lps (One.fn (any (λ l → pushesK (codeAt (VFun.blocks f) l)) R ∧ any (λ l → allocsK (codeAt (VFun.blocks f) l)) R) (suc (Once.LinCore.VCode.Compile.Simplify.maxF fmt f)) R ls f)
 
 -- ★ the pass
 headsF : VFun ℕ → VFun ℕ

@@ -122,6 +122,14 @@ lower-code h s =
 push-room : Program
 push-room = cmp (reg r15) (reg rsp) ∷ jb-fwd2 ∷ call-sym host-exhausted-symbol ∷ local-2 ∷ []
 
+-- ★ plan 0.159 C4: a fresh block's room in a loop with words pushed: the frontier past it at or below the stack pointer
+top-room : ℕ → Program
+top-room h = lea r11 (base+disp r15 (slots h)) ∷ cmp (reg r11) (reg rsp) ∷ jbe-fwd ∷ call-sym host-exhausted-symbol ∷ local-1 ∷ []
+
+-- …and where the loop is left, its words popped: the frontier at or below the limit, as all other code has it
+fits-code : Program
+fits-code = cmp (reg r15) (mem (rip+sym alloc-record-symbol 0)) ∷ jbe-fwd ∷ call-sym host-exhausted-symbol ∷ local-1 ∷ []
+
 room-code : ℕ → ℕ → Program
 room-code h zero        = heap-code h
 room-code h s@(suc _)   = lower-code h s ++ heap-code h
@@ -244,7 +252,10 @@ compile-abstract instr-call-closure =
 compile-abstract (instr-free-heap n) = []
 -- (D633: the chain free is the allocator's: `AllocExpand.chain-code`, expanded before)
 compile-abstract (instr-free-chain n) = []
--- (plan 0.159 C3: expanded before this, `AllocExpand`)
+-- (plan 0.159 C3: the others are expanded before this, `AllocExpand`)
+compile-abstract (instr-list (l-bumpt r n)) = top-room n ++ mov (reg (reg-for r)) (reg r15) ∷ add (reg r15) (imm (slots n)) ∷ []
+compile-abstract (instr-list l-fits)        = fits-code
+{-# CATCHALL #-}
 compile-abstract (instr-list o) = []
 -- instr-room k (plan 0.123 A.4): the next k words fit iff the frontier plus
 -- them is at or below the stack pointer; if not, call the Host's `once_exhausted`,
@@ -310,8 +321,9 @@ compile-abstract (instr-ctrl c-leave)                   = call-sym host-leave-sy
 -- plan 0.159 shape 1: a word pushed, its room checked first; popped
 compile-abstract (instr-ctrl (c-push r))           = push-room ++ push (reg (reg-for r)) ∷ []
 compile-abstract (instr-ctrl (c-pop r))            = pop (reg-for r) ∷ []
+-- (the word read once, into the scratch register: read from the cell twice, a tree's map is 6 % slower)
 compile-abstract (instr-ctrl (c-push-at r k))      =
-  cmp (place-of (p-at r k)) (imm 0) ∷ je-fwd3 ∷ push-room ++ push (place-of (p-at r k)) ∷ local-3 ∷ []
+  mov (reg r11) (place-of (p-at r k)) ∷ test (reg r11) (reg r11) ∷ je-fwd3 ∷ push-room ++ push (reg r11) ∷ local-3 ∷ []
 -- D245: a direct call of a program function is `call once_<f>`.
 compile-abstract (instr-ctrl (c-call-fn f))        = call-l (callee (e-fn f)) ∷ []
 compile-abstract (instr-ctrl (c-ret b))            = spAdj (λ n → add (reg rsp) (imm n)) (slots b) ++ ret ∷ []

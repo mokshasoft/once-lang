@@ -43,6 +43,7 @@ size-of (instr-free-chain k) = k ∷ []
 size-of (instr-list (l-take _ k)) = k ∷ []
 size-of (instr-list (l-give _ k)) = k ∷ []
 size-of (instr-list (l-bump _ k)) = k ∷ []
+size-of (instr-list (l-bumpt _ k)) = k ∷ []
 {-# CATCHALL #-}
 size-of _                    = []
 

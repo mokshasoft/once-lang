@@ -68,7 +68,7 @@ open import Once.Type using (fits-int; fits-float)
 -- Import AbstractInstr from SMCore
 open import Once.Arith.CmpOp using (CmpOp; c-lt; c-le; c-gt; c-ge; c-eq; c-ne)
 open import Once.CCC.Machine.SMCore
-  using (start-stack-words; module Room; AbstractInstr; AbstractTrace; AbstractReg; Input1; Output; Gp; Place; p-slot; p-at; p-rec; Src; s-reg; s-word; s-addr-slot; s-addr-at; s-tag; s-const; s-code; instr-load; instr-store; instr-alloc-heap; instr-call-closure; instr-sigop; instr-save-closure-reg; instr-reg-op; instr-free-heap; instr-free-chain; instr-list; instr-room; instr-ctrl; out-nz; out-z; r-dead; r-sigop; ROpnd; ro-reg; ro-at; ro-lit; c-label; c-jmp; c-branch-tag-zero; c-branch-reg; cd-tag; cd-cmp; cd-zf; c-ret; c-entry; c-call-fn; c-start; c-leave; c-push; c-pop; c-push-at)
+  using (start-stack-words; module Room; AbstractInstr; AbstractTrace; AbstractReg; Input1; Output; Gp; Place; p-slot; p-at; p-rec; Src; s-reg; s-word; s-addr-slot; s-addr-at; s-tag; s-const; s-code; instr-load; instr-store; instr-alloc-heap; instr-call-closure; instr-sigop; instr-save-closure-reg; instr-reg-op; instr-free-heap; instr-free-chain; instr-list; l-bumpt; l-fits; instr-room; instr-ctrl; out-nz; out-z; r-dead; r-sigop; ROpnd; ro-reg; ro-at; ro-lit; c-label; c-jmp; c-branch-tag-zero; c-branch-reg; cd-tag; cd-cmp; cd-zf; c-ret; c-entry; c-call-fn; c-start; c-leave; c-push; c-pop; c-push-at)
 open import Once.CCC.Machine.Locations using (Slot)
 
 ------------------------------------------------------------------------
@@ -175,6 +175,15 @@ lower-slow c h k =
 -- has popped them all when it ends, so nothing reads `L` meanwhile and the stack is above it again after.
 push-room : Program
 push-room = bltu-fwd2 s2 sp ∷ call-sym host-exhausted-symbol ∷ local-2 ∷ []
+
+-- ★ plan 0.159 C4: a fresh block's room in a loop with words pushed: the frontier past it at or below the stack pointer
+top-code : ℕ → Program
+top-code h = part (room-fits? h)
+  (sub t1 sp s2 ∷ li t2 (+ slots h) ∷ bgeu-fwd t1 t2 ∷ call-sym host-exhausted-symbol ∷ local-1 ∷ [])
+
+-- …and where the loop is left, its words popped: the frontier at or below the limit, as all other code has it
+fits-code : Program
+fits-code = lla-sym t1 alloc-record-symbol ∷ ld t1 t1 0 ∷ bgeu-fwd t1 s2 ∷ call-sym host-exhausted-symbol ∷ local-1 ∷ []
 
 lower-room-c : Bool → ℕ → ℕ → Program
 lower-room-c c h k =
@@ -384,7 +393,10 @@ compile-abstract instr-call-closure =
 compile-abstract (instr-free-heap n) = []
 -- (D633: the chain free is the allocator's: `AllocExpand.chain-code`, expanded before)
 compile-abstract (instr-free-chain n) = []
--- (plan 0.159 C3: expanded before this, `AllocExpand`)
+-- (plan 0.159 C3: the others are expanded before this, `AllocExpand`)
+compile-abstract (instr-list (l-bumpt r n)) = top-code n ++ mv (reg-for r) s2 ∷ addi s2 s2 (+ (slots n)) ∷ []
+compile-abstract (instr-list l-fits)        = fits-code
+{-# CATCHALL #-}
 compile-abstract (instr-list o) = []
 -- instr-room k (plan 0.123 A.4): the next k words fit iff the room between the
 -- frontier and the stack pointer holds them; if not, call the Host's
@@ -474,10 +486,10 @@ compile-abstract (instr-ctrl (c-push r))                =
   push-room ++ addi sp sp (Data.Integer.-_ (+ slot-size)) ∷ sd (reg-for r) sp 0 ∷ []
   where import Data.Integer
 compile-abstract (instr-ctrl (c-pop r))                 = ld (reg-for r) sp 0 ∷ addi sp sp (+ slot-size) ∷ []
--- (the word read again past the check, which uses `t1` and `t2`)
+-- (the room check uses no register, so the word read stays in `t1`)
 compile-abstract (instr-ctrl (c-push-at r k))           =
   ld t1 (reg-for r) (slots k) ∷ beqz-fwd3 t1 ∷ push-room ++
-  ld t1 (reg-for r) (slots k) ∷ addi sp sp (Data.Integer.-_ (+ slot-size)) ∷ sd t1 sp 0 ∷ local-3 ∷ []
+  addi sp sp (Data.Integer.-_ (+ slot-size)) ∷ sd t1 sp 0 ∷ local-3 ∷ []
   where import Data.Integer
 compile-abstract (instr-ctrl (c-ret b))                 = ld ra sp (slots b) ∷ addi sp sp (+ (slots (suc b))) ∷ ret ∷ []
 -- D245: a direct call of a program function. The caller reserves the callee's

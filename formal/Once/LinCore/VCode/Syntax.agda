@@ -39,7 +39,7 @@ open import Once.Type using (fits-int)
 open import Once.CCC.FrameSemantics using (FrameSemantics; module FrameSemantics)
 open import Once.CCC.Machine.SMCore
   using ( StoredValue; LocState; AllocState; AbstractInstr; Input1; Output; readReg; writeReg
-        ; load-at; store-at; addr-at; instr-alloc-heap; instr-free-heap; instr-free-chain; instr-list; l-take; l-give; l-bump; instr-load-tag-lit; instr-load-code-addr
+        ; load-at; store-at; addr-at; instr-alloc-heap; instr-free-heap; instr-free-chain; instr-list; l-take; l-give; l-bump; l-bumpt; l-fits; instr-load-tag-lit; instr-load-code-addr
         ; store-at-slot; load-from-slot; lea-slot; mov-to-input; instr-sigop; instr-reg-op; out-nz; out-z; SV-Lit; SV-Code
         ; atWord; module AllocState; module AbstractExec; module MemOps )
 open import Once.LinCore.Core.FlatTypes using (Lit)
@@ -94,6 +94,9 @@ data VIns (N : Set) : Set where
   vtake  : (d : N) (k : ℕ) → VIns N
   vgive  : (s : N) (k : ℕ) → VIns N
   vbump  : (d : N) (k : ℕ) → VIns N
+  -- (plan 0.159 C4, a loop with words pushed) the same, its room asked of the stack pointer; the loop left
+  vbumpt : (d : N) (k : ℕ) → VIns N
+  vfits  : VIns N
 
 -- ★ a block's code: instructions, then a jump (to block `l` of the function, with arguments), a
 -- branch on a tag word (0: the first jump, else the second), a return of result words, or the
@@ -289,6 +292,8 @@ module Step {FS : FrameSemantics} {N : Set} (_≟_ : DecidableEquality N)
   stepI (vtake d k)    e m = named d e (run (instr-list (l-take Output k)) m)
   stepI (vgive s k)    e m = use e s m (λ x → e , run (instr-list (l-give Output k)) (withO x m)) (e ,_)
   stepI (vbump d k)    e m = named d e (run (instr-list (l-bump Output k)) m)
+  stepI (vbumpt d k)   e m = named d e (run (instr-list (l-bumpt Output k)) m)
+  stepI vfits          e m = e , run (instr-list l-fits) m
   stepI (vlit d v)     e m = named d e (run (ldConst v) m)
   stepI (vtag d t)     e m = named d e (run (instr-load-tag-lit t) m)
   stepI (vcode d ℓ)    e m = named d e (run (instr-load-code-addr ℓ) m)

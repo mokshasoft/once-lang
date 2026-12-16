@@ -71,6 +71,8 @@ renI σ (vpushz p k)       = vpushz (σ p) k
 renI σ (vtake d k)        = vtake (σ d) k
 renI σ (vgive s k)        = vgive (σ s) k
 renI σ (vbump d k)        = vbump (σ d) k
+renI σ (vbumpt d k)       = vbumpt (σ d) k
+renI σ vfits              = vfits
 
 renK : (ℕ → ℕ) → VCode ℕ → VCode ℕ
 renK σ (i ⨾ c)             = renI σ i ⨾ renK σ c

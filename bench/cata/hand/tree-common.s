@@ -173,6 +173,45 @@ build:
     popq %rbx
     ret
 
+.ifdef COPYLOOP
+# COPYLOOP (with CHAIN): one loop, no call. A node's copy is written into the hole its parent left (%rdx the hole's address); the
+# child that waits is kept in the copy's own word R until its turn, so one word is pushed a node, the copy, and only
+# where that child is not null. The root's copy waits under the 0 that ends the walk.
+copyT:
+    testq %rdi, %rdi
+    jz 5f
+    ALLOC3 %rsi
+    SCHK
+    pushq %rsi                   # the root's copy: the result
+    SCHK
+    pushq $0
+    jmp 2f
+1:  ALLOC3 %rsi                  # %rdi the node, not null
+    movq %rsi, (%rdx)
+2:  movq V(%rdi), %rax
+    movq %rax, V(%rsi)
+    movq R(%rdi), %rax
+    movq %rax, R(%rsi)           # null, or the child that waits, copied in its turn
+    testq %rax, %rax
+    jz 3f
+    SCHK
+    pushq %rsi
+3:  leaq L(%rsi), %rdx
+    movq L(%rdi), %rdi
+    testq %rdi, %rdi
+    jnz 1b
+    movq %rdi, (%rdx)
+    popq %rdx
+    testq %rdx, %rdx
+    jz 4f
+    movq (%rdx), %rdi            # (R = 0: the hole is the copy's first word)
+    jmp 1b
+4:  popq %rax
+    ret
+5:  xorl %eax, %eax
+    ret
+
+.else
 copyT:
     testq %rdi, %rdi
     jz 2f
@@ -195,6 +234,7 @@ copyT:
     ret
 2:  xorl %eax, %eax
     ret
+.endif
 
 # pre-order worklists: %r8 the stack's base; only non-null right children pushed
 .ifdef THREAD
@@ -243,10 +283,11 @@ freeT:
     xorl %ecx, %ecx
     SCHK
     pushq %rcx
-1:  cmpq $0, R(%rdi)             # (R = 0, the link's word)
+1:  movq R(%rdi), %r11             # (R = 0, the link's word)
+    testq %r11, %r11
     je 2f
     SCHK
-    pushq R(%rdi)
+    pushq %r11
 2:  movq %rcx, (%rdi)
     movq %rdi, %rcx
     movq L(%rdi), %rdi
@@ -296,10 +337,11 @@ sumT:
     SCHK
     pushq %rcx
 1:  addq V(%rdi), %rax
-    cmpq $0, R(%rdi)
+    movq R(%rdi), %r11
+    testq %r11, %r11
     je 2f
     SCHK
-    pushq R(%rdi)
+    pushq %r11
 2:  movq %rcx, (%rdi)
     movq %rdi, %rcx
     movq L(%rdi), %rdi
@@ -345,10 +387,11 @@ sumB:
     SCHK
     pushq $0
 1:  addq V(%rdi), %rax
-    cmpq $0, R(%rdi)
+    movq R(%rdi), %r11
+    testq %r11, %r11
     je 2f
     SCHK
-    pushq R(%rdi)
+    pushq %r11
 2:  movq L(%rdi), %rdi
     testq %rdi, %rdi
     jnz 1b
@@ -385,14 +428,14 @@ chkT:
     pushq %rbp
     SCHK
     movq %rdi, %rbx
-    movq (%rdi), %rdi
+    movq L(%rdi), %rdi
     xorl %eax, %eax
     testq %rdi, %rdi
     jz 1f
     call chkT
 1:  leaq (%rax,%rax,2), %rbp
-    addq 8(%rbx), %rbp
-    movq 16(%rbx), %rdi
+    addq V(%rbx), %rbp
+    movq R(%rbx), %rdi
     FREE3 %rbx
     xorl %eax, %eax
     testq %rdi, %rdi
@@ -415,10 +458,10 @@ chkR:
     jz 4f
     movq %rsp, %r8
     movl $1, %ecx                # the weight
-1:  movq 8(%rdi), %rdx
+1:  movq V(%rdi), %rdx
     imulq %rcx, %rdx
     addq %rdx, %rax
-    movq 16(%rdi), %rsi
+    movq R(%rdi), %rsi
     testq %rsi, %rsi
     jz 2f
     leaq (,%rcx,8), %rdx
@@ -426,7 +469,7 @@ chkR:
     pushq %rdx
     pushq %rsi
     SCHK
-2:  movq (%rdi), %rdx
+2:  movq L(%rdi), %rdx
     FREE3 %rdi
     movq %rdx, %rdi
     leaq (%rcx,%rcx,2), %rcx     # w * 3

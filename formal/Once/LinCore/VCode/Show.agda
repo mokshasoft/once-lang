@@ -48,6 +48,8 @@ showI (vpop d)           = nm d ++ " := pop"
 showI (vtake d k)        = nm d ++ " := head " ++ show k
 showI (vgive s k)        = "head " ++ show k ++ " := " ++ nm s
 showI (vbump d k)        = nm d ++ " := bump " ++ show k
+showI (vbumpt d k)       = nm d ++ " := bump-top " ++ show k
+showI vfits              = "fits"
 showI (vpushz p k)       = "pushz " ++ nm p ++ "[" ++ show k ++ "]"
 
 showK : VCode ℕ → String

@@ -47,6 +47,7 @@ writes (vfree p k)        = true
 writes (vfreec f l k)     = true
 writes (vgive s k)        = true
 writes (vbump d k)        = true
+writes (vbumpt d k)       = true
 writes (vop s as rs)      = true
 writes (vcall g as rs)    = true
 writes (vcallc c w as rs) = true

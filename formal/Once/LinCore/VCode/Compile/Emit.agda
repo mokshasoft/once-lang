@@ -22,6 +22,7 @@
 open import Data.Nat using (ℕ; zero; suc; _+_; _∸_; _⊔_; _≡ᵇ_; _<ᵇ_; _≤ᵇ_)
 open import Data.Bool using (Bool; true; false; if_then_else_; _∧_)
 open import Data.List using (List; []; _∷_; _++_; length; foldr)
+open import Data.Bool.ListAction using (all)
 open import Data.Product using (_×_; _,_; proj₁; proj₂)
 open import Data.Maybe using (Maybe; just; nothing)
 open import Once.Spec.Numerics using (TargetNum)
@@ -39,9 +40,9 @@ open import Once.LinCore.VCode.Compile.Slot using (slot)
 open import Once.CCC.Machine.SMCore
   using ( AbstractInstr; AbstractTrace; instr-ctrl; c-label; c-jmp; c-branch-tag-zero; c-branch-reg; cd-tag; cd-cmp; c-entry; c-ret; c-call-fn
         ; c-start; c-leave; c-push; c-pop; c-push-at; load-from-slot; store-at-slot; lea-slot; restore-input; mov-to-input; mov-to-output; load-at; store-at
-        ; addr-at; instr-alloc-heap; instr-free-heap; instr-free-chain; instr-list; l-take; l-give; l-bump; instr-load-tag-lit; instr-load-code-addr; instr-save-closure-reg
+        ; addr-at; instr-alloc-heap; instr-free-heap; instr-free-chain; instr-list; l-take; l-give; l-bump; l-bumpt; l-fits; instr-load-tag-lit; instr-load-code-addr; instr-save-closure-reg
         ; instr-call-closure; instr-sigop; instr-reg-op; out-nz; out-z; r-sigop; start-stack-words; RegOps; ROpnd; ro-reg; ro-at; ro-lit
-        ; AbstractReg; Gp; Input1; Output; Src; s-const; s-reg; s-word; s-addr-at; s-tag; s-code; p-slot; p-at; instr-load; instr-store )
+        ; AbstractReg; Gp; Input1; Output; Src; s-const; s-reg; s-word; s-addr-at; s-addr-slot; s-tag; s-code; p-slot; p-at; instr-load; instr-store )
 open import Once.LinCore.Core.FlatTypes using (Lit; int)
 
 module Once.LinCore.VCode.Compile.Emit (fmt : TargetNum) where
@@ -230,6 +231,8 @@ module Emit (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : RegO
   namesI (vtake d k)        = d ∷ []
   namesI (vgive s k)        = s ∷ []
   namesI (vbump d k)        = d ∷ []
+  namesI (vbumpt d k)       = d ∷ []
+  namesI vfits              = []
   namesI (vlit d v)         = d ∷ []
   namesI (vtag d t)         = d ∷ []
   namesI (vcode d ℓ)        = d ∷ []
@@ -558,6 +561,8 @@ module Emit (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : RegO
     insC (vtake d j)    = if inReg d then instr-list (l-take (gp d) j) ∷ [] else instr-list (l-take Output j) ∷ store-at-slot (sl d) ∷ []
     insC (vgive s j)    = if inReg s then instr-list (l-give (gp s) j) ∷ [] else load-from-slot (sl s) ∷ instr-list (l-give Output j) ∷ []
     insC (vbump d j)    = if inReg d then instr-list (l-bump (gp d) j) ∷ [] else instr-list (l-bump Output j) ∷ store-at-slot (sl d) ∷ []
+    insC (vbumpt d j)   = if inReg d then instr-list (l-bumpt (gp d) j) ∷ [] else instr-list (l-bumpt Output j) ∷ store-at-slot (sl d) ∷ []
+    insC vfits          = instr-list l-fits ∷ []
     insC (vpop d)       = if inReg d then instr-ctrl (c-pop (gp d)) ∷ [] else instr-ctrl (c-pop Output) ∷ store-at-slot (sl d) ∷ []
     insC (vlit d v)     = ldConst v ∷ put d
     insC (vtag d t)     = into d (s-tag t)
@@ -775,6 +780,29 @@ module Emit (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : RegO
 
   colOf : VFun ℕ → ℕ → ℕ
   colOf f = colA (allocOf f)
+
+  -- ★ plan 0.159 C4: a loop form of a function (`Lower.ProgramV.vloops`) pushes words, and while any is pushed the stack
+  -- pointer is below the frame: such a function may reach no slot of it, neither for a name with no register nor for
+  -- the arguments of an op that is not in line, and it may call nothing that takes its arguments there. So it is taken
+  -- where its code, as emitted, does none of it.
+  frameless : AbstractInstr → Bool
+  frameless (instr-load (s-word (p-slot _)) _) = false
+  frameless (instr-load (s-addr-slot _) _)     = false
+  frameless (instr-store _ (p-slot _))         = false
+  frameless (instr-sigop _)                    = false
+  frameless instr-call-closure                 = false
+  frameless (instr-ctrl (c-call-fn _))         = false
+  {-# CATCHALL #-}
+  frameless _                                  = true
+
+  pickLoop : VFun ℕ → Maybe (VFun ℕ) → VFun ℕ
+  pickLoop f nothing  = f
+  pickLoop f (just g) = if all frameless (InFun.bodyC (VFun.name g) 0 0 (colOf g) (usesF g) g) then g else f
+
+  pickLoops : List (VFun ℕ) → List (Maybe (VFun ℕ)) → List (VFun ℕ)
+  pickLoops []       gs       = []
+  pickLoops (f ∷ fs) []       = f ∷ fs
+  pickLoops (f ∷ fs) (g ∷ gs) = pickLoop f g ∷ pickLoops fs gs
 
   -- (D778 stage B) a function keeps the area's address (in its slot `B`) only when a return of it goes through
   -- the area
