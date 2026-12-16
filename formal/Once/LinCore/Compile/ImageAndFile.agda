@@ -41,6 +41,7 @@ import Once.LinCore.VCode.Compile.Accumulate
 import Once.LinCore.VCode.Compile.Emit
 import Once.LinCore.VCode.Compile.Sink
 import Once.LinCore.VCode.Compile.Simplify
+import Once.LinCore.VCode.Compile.LiveFunctions
 import Once.LinCore.VCode.Compile.Dead
 import Once.LinCore.VCode.Show
 import Data.String
@@ -139,8 +140,12 @@ passB : ∀ {A : Set} → ℕ → Bool → (List (Once.LinCore.VCode.Syntax.VFun
       → List (List (Once.LinCore.VCode.Syntax.VFun fmt ℕ)) → Once.LinCore.VCode.Syntax.VFun fmt ℕ → List (Once.LinCore.VCode.Syntax.VFun fmt ℕ) → A
 passB regs one pick k gs m fs = choose (ownLists one (m ∷ fs))
   where
+    -- (then the functions main reaches, only: `LiveFunctions`)
+    live : Once.LinCore.VCode.Syntax.VFun fmt ℕ → List (Once.LinCore.VCode.Syntax.VFun fmt ℕ) → _
+    live m′ fs′ = k m′ (Once.LinCore.VCode.Compile.LiveFunctions.liveFns fmt m′ fs′)
+
     choose : Bool → _
-    choose own = k (Once.LinCore.VCode.Compile.Dead.deadB fmt regs (listAt own) m)
+    choose own = live (Once.LinCore.VCode.Compile.Dead.deadB fmt regs (listAt own) m)
                    (pick (Data.List.map (Once.LinCore.VCode.Compile.Dead.deadB fmt regs (listAt own)) fs)
                          (Data.List.map (Data.List.map (λ g → Once.LinCore.VCode.Compile.Dead.deadB fmt regs (listAt own) (passA g))) gs))
 

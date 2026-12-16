@@ -1,0 +1,66 @@
+-- SPDX-License-Identifier: AGPL-3.0-or-later
+-- Copyright (C) 2025-2026 Jonas Claesson
+
+-- Plan 0.159 C11: a comparison of two Ints whose Bool is KEPT (stored in a list's cell), as it is (its operands
+-- swapped, so it is a word of its own) and flipped: every comparison, on pairs less, equal and greater, negative
+-- ones too. The list is read back as a number's bits, and the numbers of twelve pairs mixed into the answer.
+-- Expected: exit 33
+
+import I.Linux.Syscalls as S
+
+falseB : Unit -> Unit + Unit
+falseB _ = (inl unit : Unit + Unit)
+
+trueB : Unit -> Unit + Unit
+trueB _ = (inr unit : Unit + Unit)
+
+bit : Unit + Unit -> Int
+bit b = case (\_ -> 0) (\_ -> 1) b
+
+zeroI : Unit -> Int
+zeroI _ = 0
+
+bitCons : (Unit + Unit) * Int -> Int
+bitCons p = snd p * 2 + bit (fst p)
+
+number : Mu (K Unit + K (Unit + Unit) * Id) -> Int
+number = cata (case zeroI bitCons)
+
+nilB : Unit -> Mu (K Unit + K (Unit + Unit) * Id)
+nilB _ = In (inl unit)
+
+two0 : (Int * Int) * Mu (K Unit + K (Unit + Unit) * Id) -> Mu (K Unit + K (Unit + Unit) * Id)
+two0 p = In (inr (snd (fst p) < fst (fst p), In (inr (case trueB falseB (fst (fst p) < snd (fst p)), snd p))))
+
+two1 : (Int * Int) * Mu (K Unit + K (Unit + Unit) * Id) -> Mu (K Unit + K (Unit + Unit) * Id)
+two1 p = In (inr (snd (fst p) <= fst (fst p), In (inr (case trueB falseB (fst (fst p) <= snd (fst p)), snd p))))
+
+two2 : (Int * Int) * Mu (K Unit + K (Unit + Unit) * Id) -> Mu (K Unit + K (Unit + Unit) * Id)
+two2 p = In (inr (snd (fst p) > fst (fst p), In (inr (case trueB falseB (fst (fst p) > snd (fst p)), snd p))))
+
+two3 : (Int * Int) * Mu (K Unit + K (Unit + Unit) * Id) -> Mu (K Unit + K (Unit + Unit) * Id)
+two3 p = In (inr (snd (fst p) >= fst (fst p), In (inr (case trueB falseB (fst (fst p) >= snd (fst p)), snd p))))
+
+two4 : (Int * Int) * Mu (K Unit + K (Unit + Unit) * Id) -> Mu (K Unit + K (Unit + Unit) * Id)
+two4 p = In (inr (snd (fst p) == fst (fst p), In (inr (case trueB falseB (fst (fst p) == snd (fst p)), snd p))))
+
+two5 : (Int * Int) * Mu (K Unit + K (Unit + Unit) * Id) -> Mu (K Unit + K (Unit + Unit) * Id)
+two5 p = In (inr (snd (fst p) != fst (fst p), In (inr (case trueB falseB (fst (fst p) != snd (fst p)), snd p))))
+
+kept : Int * Int -> Int
+kept p = number (two0 (p, two1 (p, two2 (p, two3 (p, two4 (p, two5 (p, nilB unit)))))))
+
+stop : Int * Int -> Unit -> Int + Void
+stop p _ = inl (snd p % 256)
+
+next : Int * Int -> Unit -> Void + Int * Int
+next p _ = inr (fst p - 1, (snd p * 31 + kept (fst p - 5, (fst p * 5) % 7 - 3)) % 10007)
+
+step : Int * Int -> Int + Int * Int
+step p = case (next p) (stop p) (fst p == 0)
+
+loop : Eff (Int * Int) Int
+loop = ana step
+
+main : Eff Unit Void
+main = exit@S . (loop . (\_ -> (12, 7)))

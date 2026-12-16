@@ -24,7 +24,7 @@ open import Data.Product using (_×_; _,_)
 open import Once.LinCore.VCode.Syntax fmt
 open import Once.LinCore.VCode.Compile.Alloc fmt using (memN; unionN; minusN; namesC; defI; livesF; lookupL; paramsOf; loud; module Walk)
 open import Once.LinCore.VCode.Compile.Simplify fmt using (renK; defsK; maxF)
-open import Once.LinCore.VCode.Compile.LoopHeads fmt (λ c → c) using (New; new; put; reaches; loopOf; codeAt; callsK)
+open import Once.LinCore.VCode.Compile.LoopHeads fmt (λ c → c) using (New; new; put; reaches; allSuccs; loopOf; codeAt; callsK)
 
 -- the function's loops that call nothing, each once (`seen`: the blocks of those found)
 quietLoops : List (VBlock ℕ) → List (List ℕ) → List ℕ → List ℕ → List (List ℕ)
@@ -129,4 +129,4 @@ splitL (R ∷ Rs) f = splitL Rs (at (lookupL (livesF f)) (paramsOf (VFun.blocks 
 
 -- ★ the pass
 namesF : VFun ℕ → VFun ℕ
-namesF f = splitL (quietLoops (VFun.blocks f) (reaches (VFun.blocks f)) [] (upTo (length (VFun.blocks f)))) f
+namesF f = splitL (quietLoops (VFun.blocks f) (reaches allSuccs (VFun.blocks f)) [] (upTo (length (VFun.blocks f)))) f

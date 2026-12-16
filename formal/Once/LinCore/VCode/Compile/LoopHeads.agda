@@ -12,12 +12,14 @@
 --   free p k          [p+link] := h ; h := p
 --   freec f l k       [l+link] := h ; h := f
 --
--- A loop is a strongly connected set of blocks. Only one that calls no function is rewritten: no code but its own
--- then uses the lists while it holds them (a SigOp has no Once cell to free). Lists are told apart by the
+-- A loop is a strongly connected set of the blocks that call no function: no code but its own then uses the lists
+-- while it holds them (a SigOp has no Once cell to free). Such a loop may leave for a call and come back, where it is
+-- entered at one place only (an unfold's last step): its heads are given back before the call and taken again where the
+-- loop starts anew. Where the call is inside a round, the round comes back in its middle, and the loop holds nothing. Lists are told apart by the
 -- allocator's class (`cls`), not by the size: `--alloc=pool` has one list for every size.
 ------------------------------------------------------------------------
 
-open import Data.Nat using (ℕ; zero; suc; _+_; _≡ᵇ_)
+open import Data.Nat using (ℕ; zero; suc; _+_; _≡ᵇ_; _≤ᵇ_)
 open import Once.Spec.Numerics using (TargetNum)
 
 module Once.LinCore.VCode.Compile.LoopHeads (fmt : TargetNum) (cls : ℕ → ℕ) where
@@ -29,7 +31,7 @@ open import Data.Maybe using (Maybe; just; nothing; maybe′)
 open import Data.Product using (_×_; _,_; proj₁; proj₂)
 open import Once.CCC.Machine.SMCore using (free-link)
 open import Once.LinCore.VCode.Syntax fmt
-open import Once.LinCore.VCode.Compile.Alloc fmt using (memN; unionN; succsC; succsOf)
+open import Once.LinCore.VCode.Compile.Alloc fmt using (memN; unionN; succsC)
 import Once.LinCore.VCode.Compile.Simplify
 
 ------------------------------------------------------------------------
@@ -72,12 +74,25 @@ grow (suc n) S (l ∷ ls) r = more (filterᵇ (λ m → not (memN m r)) (unionN 
     more : List ℕ → List ℕ
     more ms = grow n S (ls ++ ms) (r ++ ms)
 
--- every block's reach, past itself
-reaches : List (VBlock ℕ) → List (List ℕ)
-reaches bs = map (λ b → from (unionN (succsC (VBlock.body b)) [])) bs
+-- where a block goes on to, none from one that calls
+quietSuccs : VCode ℕ → List ℕ
+quietSuccs c = if callsK c then [] else unionN (succsC c) []
+
+-- where a block goes on to
+allSuccs : VCode ℕ → List ℕ
+allSuccs c = unionN (succsC c) []
+
+-- every block's reach by the edges `S`, past itself
+reaches : (VCode ℕ → List ℕ) → List (VBlock ℕ) → List (List ℕ)
+reaches S bs = go (map (λ b → S (VBlock.body b)) bs)
   where
-    from : List ℕ → List ℕ
-    from r = grow (length bs) (succsOf bs) r r
+    at : List (List ℕ) → ℕ → List ℕ
+    at []       l       = []
+    at (r ∷ rs) zero    = r
+    at (r ∷ rs) (suc l) = at rs l
+
+    go : List (List ℕ) → List (List ℕ)
+    go ss = map (λ r → grow (length bs) (at ss) r r) ss
 
 nthL : List (List ℕ) → ℕ → List ℕ
 nthL []       l       = []
@@ -103,18 +118,31 @@ mkLoop bs R = mk R (foldr (λ l acc → unionN (classesK (codeAt bs l)) acc) [] 
   where
     mk : List ℕ → List ℕ → Maybe Loop
     mk R []       = nothing
-    mk R (c ∷ cs) = if any (λ l → callsK (codeAt bs l)) R then nothing else just (loop R (c ∷ cs))
+    mk R (c ∷ cs) = just (loop R (c ∷ cs))
 
--- the function's loops to rewrite, each once (`seen`: the blocks of those found)
-loopsFrom : List (VBlock ℕ) → List (List ℕ) → List ℕ → List ℕ → List Loop
-loopsFrom bs rs seen []       = []
-loopsFrom bs rs seen (l ∷ ls) = if memN l seen then loopsFrom bs rs seen ls else here (loopOf rs l)
+-- where the loop `R` is entered, by the function's entry `e` or a block outside it
+entered : VCode ℕ → List (VBlock ℕ) → List ℕ → List ℕ
+entered e bs R = foldr (λ l acc → if memN l R then acc else unionN (into (codeAt bs l)) acc) (unionN (into e) []) (upTo (length bs))
+  where
+    into : VCode ℕ → List ℕ
+    into c = filterᵇ (λ m → memN m R) (succsC c)
+
+-- whether the loop `R` may hold its heads: no call in the blocks that reach it and that it reaches (`full`), or entered
+-- at one place
+holds : List (VBlock ℕ) → List ℕ → List ℕ → Bool
+holds bs full en = not (any (λ l → callsK (codeAt bs l)) full) ∨ (length en ≤ᵇ 1)
+
+-- the function's loops to rewrite, each once (`seen`: the blocks of those found; `rs`, `fs`: the blocks' reach through
+-- those that call nothing, and through all)
+loopsFrom : VCode ℕ → List (VBlock ℕ) → List (List ℕ) → List (List ℕ) → List ℕ → List ℕ → List Loop
+loopsFrom e bs rs fs seen []       = []
+loopsFrom e bs rs fs seen (l ∷ ls) = if memN l seen then loopsFrom e bs rs fs seen ls else here (loopOf rs l)
   where
     add : List ℕ → Maybe Loop → List Loop
-    add R (just lp) = lp ∷ loopsFrom bs rs (R ++ seen) ls
-    add R nothing   = loopsFrom bs rs (R ++ seen) ls
+    add R (just lp) = lp ∷ loopsFrom e bs rs fs (R ++ seen) ls
+    add R nothing   = loopsFrom e bs rs fs (R ++ seen) ls
     here : List ℕ → List Loop
-    here R = add R (mkLoop bs R)
+    here R = add R (if holds bs (loopOf fs l) (entered e bs R) then mkLoop bs R else nothing)
 
 ------------------------------------------------------------------------
 -- The rewrite of one loop: `h₀ + c` the head of list `c`
@@ -244,4 +272,5 @@ headsL (loop R ls ∷ lps) f = headsL lps (One.fn (any (λ l → pushesK (codeAt
 
 -- ★ the pass
 headsF : VFun ℕ → VFun ℕ
-headsF f = headsL (loopsFrom (VFun.blocks f) (reaches (VFun.blocks f)) [] (upTo (length (VFun.blocks f)))) f
+headsF f = headsL (loopsFrom (VFun.entry f) (VFun.blocks f) (reaches quietSuccs (VFun.blocks f))
+                             (reaches allSuccs (VFun.blocks f)) [] (upTo (length (VFun.blocks f)))) f

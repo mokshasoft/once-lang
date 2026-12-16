@@ -19,9 +19,9 @@ open import Once.Spec.Numerics using (TargetNum)
 
 module Once.LinCore.VCode.Compile.Sink (fmt : TargetNum) where
 
-open import Data.Nat using (ℕ)
-open import Data.Bool using (Bool; true; false; not; _∧_; _∨_)
-open import Data.List using (List; []; _∷_; _++_; map)
+open import Data.Nat using (ℕ; _≡ᵇ_)
+open import Data.Bool using (Bool; true; false; not; _∧_; _∨_; if_then_else_)
+open import Data.List using (List; []; _∷_; _++_; map; length; filterᵇ)
 import Data.List
 import Data.Bool.ListAction
 open import Data.Bool.ListAction using (any)
@@ -106,12 +106,32 @@ constK (brt t l₀ a₀ l₁ a₁) = []
 constK (ret xs)            = []
 constK leave               = []
 
+-- ★ (plan 0.159 C11) an instruction of one operand but constants, itself no constant: past its operand's last read it
+-- trades its answer's range for the operand's, so nothing more is live, and the answer may take the operand's
+-- register (a build's `n - 1`, past the last use of `n`)
+trades : List ℕ → VIns ℕ → Bool
+trades ks i = isPure (kindI i) ∧ Data.List.null (constI i) ∧ (length (filterᵇ (λ a → not (memN a ks)) (useI i)) ≡ᵇ 1)
+  where
+    isPure : Kind → Bool
+    isPure k-pure = true
+    isPure k-load = false
+    isPure k-no   = false
+
+-- such an instruction, or a constant, past a constant `j` and the instruction `j′` that reads it, at once (nothing sinks
+-- between them)
+hops : List ℕ → VIns ℕ → VIns ℕ → VIns ℕ → Bool
+hops ks i j j′ = (trades ks i ∨ not (Data.List.null (constI i))) ∧ anyIn (constI j) (useI j′) ∧ passK k-pure i j ∧ passK k-pure i j′
+
 -- `i` placed down `c`, before the first instruction it may not pass (or the jump)
 place   : List ℕ → VIns ℕ → VCode ℕ → VCode ℕ
 placeIf : List ℕ → Bool → VIns ℕ → VIns ℕ → VCode ℕ → VCode ℕ
 -- (prototype) a constant (`constI`) already sits at its use, placed so by the walk: nothing sinks between
 -- them (the literal stays the next sigop's immediate, the tag the next branch's)
-place ks i (j ⨾ c) = placeIf ks (passK (kindI i) i j ∧ keeps ks i j c ∧ Data.List.null (constI j)) i j c
+place ks i (j ⨾ (j′ ⨾ c)) =
+  if hops ks i j j′ then j ⨾ (j′ ⨾ place ks i c)
+  else placeIf ks (passK (kindI i) i j ∧ (keeps ks i j (j′ ⨾ c) ∨ trades ks i) ∧ Data.List.null (constI j)) i j (j′ ⨾ c)
+{-# CATCHALL #-}
+place ks i (j ⨾ c) = placeIf ks (passK (kindI i) i j ∧ (keeps ks i j c ∨ trades ks i) ∧ Data.List.null (constI j)) i j c
 {-# CATCHALL #-}
 place ks i c       = i ⨾ c
 placeIf ks true  i j c = j ⨾ place ks i c

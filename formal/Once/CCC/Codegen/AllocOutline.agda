@@ -137,6 +137,7 @@ shifted-instrᵍ d instr-save-closure-reg                 p p′ fs fs' _ sh@(lo
 shifted-instrᵍ d (instr-alloc-heap ar k)                   p p′ fs fs' _ sh = shifted-straight d (instr-alloc-heap ar k) fs fs' sh
 shifted-instrᵍ d (instr-reg-op out-z)                   p p′ fs fs' _ sh = shifted-straight d (instr-reg-op out-z) fs fs' sh
 shifted-instrᵍ d (instr-reg-op (r-dead r))              p p′ fs fs' _ sh = shifted-straight d (instr-reg-op (r-dead r)) fs fs' sh
+shifted-instrᵍ d (instr-reg-op (r-bit r))              p p′ fs fs' _ sh = shifted-straight d (instr-reg-op (r-bit r)) fs fs' sh
 shifted-instrᵍ d (instr-reg-op out-nz)                  p p′ fs fs' _ sh@(lo , _) =
   subst (λ v → Shifted d (do-nz v fs) (do-nz (readReg (regs (floc fs')) Output) fs'))
         (sym (cong (λ L → readReg (regs L) Output) lo))
