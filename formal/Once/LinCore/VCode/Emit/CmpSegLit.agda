@@ -33,7 +33,7 @@ module Once.LinCore.VCode.Emit.CmpSegLit (fmt : TargetNum) {FS : FrameSemantics}
 import Once.LinCore.VCode.Check.Soundness
 import Once.LinCore.VCode.Emit.Placed
 open import Once.LinCore.VCode.Syntax fmt using (module Step; module Machine; VFun; module VFun; vlit; vop; vnz; brt; _⨾_)
-open import Once.LinCore.VCode.Compile.Alloc fmt using (memN; unionN; minusN; module Walk)
+open import Once.LinCore.VCode.Compile.Alloc fmt using (memN; unionN; minusN; loud; module Walk)
 open import Once.LinCore.VCode.Emit.Names fmt using (mem-unionˡ; mem-unionʳ; mem-minus; not-one)
 open import Once.LinCore.VCode.Emit.SuspendedCallers fmt {FS} using (module Calls)
 open import Once.LinCore.VCode.Emit.Assemble fmt {FS} using (module Assemble; module AssembleOp)

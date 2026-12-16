@@ -30,20 +30,22 @@ open import Data.Nat.Properties using (<⇒<ᵇ; <ᵇ⇒<; ≤⇒≤ᵇ; ≡ᵇ�
 open import Data.Bool using (Bool; true; false; not; _∧_; _∨_; if_then_else_; T)
 open import Data.Bool.ListAction using (all)
 open import Data.List.Base using (List; []; _∷_; _++_; foldr; map; length; concatMap)
+open import Data.Maybe.Base using (just; nothing)
 open import Data.Product.Base using (_×_; _,_; proj₁; proj₂)
 open import Data.Sum.Base using (_⊎_; inj₁; inj₂)
 open import Data.Unit.Base using (tt)
 open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; trans; cong; cong₂; subst)
 open import Once.CCC.Machine.SMCore using (AbstractInstr; RegOps)
 open import Once.LinCore.Core.FlatTypes using (Lit)
-open import Once.LinCore.VCode.Syntax fmt using (VFun; module VFun; VBlock; module VBlock; _⨾_; jmp; brt; ret; leave; vmov; vld; vst; vaddr; valloc; vfree; vfreec; vlit; vtag; vcode; vop; vnz; vcall; vcallc)
-open import Once.LinCore.VCode.Compile.Alloc fmt using (memN; unionN; minusN; useI; defI; copyOf; pairs; module Walk; lookupL; paramsOf; livesF; blkG; namesC; graphOf; module Graph; allocF)
-open import Once.LinCore.VCode.Compile.Check fmt using (apart; checkF; fixB; maxN; fallback; allocV)
+open import Once.LinCore.VCode.Syntax fmt using (VFun; module VFun; VBlock; module VBlock; VCode; _⨾_; jmp; brt; ret; leave; vop)
+open import Once.LinCore.VCode.Compile.Alloc fmt using (memN; unionN; minusN; useI; defI; copyOf; pairs; Quiet; loud; module Walk; lookupL; paramsOf; livesF; blkG; namesC; graphOf; module Graph; allocF)
+open import Once.LinCore.VCode.Compile.Check fmt using (apart; checkF; fixB; maxN; fallback)
 open import Once.LinCore.VCode.Check.Soundness fmt using (all-mem; uniqB; targetsF; module Sound; module Valid)
 open import Once.LinCore.VCode.Emit.Names fmt using (mem-unionˡ; mem-unionʳ; minus-mem; refl-ᵇ; all-++)
 open import Once.LinCore.VCode.Emit.Placed fmt using (BlockIn; bhere; bthere)
 open import Once.LinCore.VCode.Check.LivenessRounds fmt using (stepL; rounds-ind)
 open import Once.LinCore.VCode.Check.DefinedBeforeUse fmt using (Closed; definedL-of)
+open import Once.LinCore.VCode.Check.QuietOps fmt using (Le; xs; xs-mono; atCall-sel; atSig-sel; module Regs)
 import Once.LinCore.VCode.Compile.Emit
 
 ----------------------------------------------------------------------
@@ -155,7 +157,7 @@ module Names (f : VFun ℕ) where
   LI = lookupL (livesF f)
 
   NS : List ℕ
-  NS = Graph.names (graphOf f)
+  NS = Graph.names (graphOf loud f)
 
   In : List ℕ → Set
   In xs = ∀ n → memN n xs ≡ true → memN n NS ≡ true
@@ -234,62 +236,38 @@ module Names (f : VFun ℕ) where
   -- ★ the walk, at live-in names among the names: its live names, edges, calls' names
   ----------------------------------------------------------------------
 
-  module W (LI′ : ℕ → List ℕ) (inLI : ∀ l → In (LI′ l)) where
-    open Walk LI′ P using (walk3; jlive; atCall; atSig)
+  -- (`Q`: the ops computed in line; `q`: whether the first instruction is one)
+  module W (Q : Quiet) (LI′ : ℕ → List ℕ) (inLI : ∀ l → In (LI′ l)) where
+    open Walk Q LI′ P using (walkQ; jlive; atCall; atSig)
 
     atCall-in : ∀ i out → In out → In (atCall i out)
-    atCall-in (vmov d s) out io = in-[]
-    atCall-in (vld d p j) out io = in-[]
-    atCall-in (vst p j s) out io = in-[]
-    atCall-in (vaddr d p j) out io = in-[]
-    atCall-in (valloc d j) out io = in-[]
-    atCall-in (vfree p j) out io = in-[]
-    atCall-in (vfreec g l j) out io = in-[]
-    atCall-in (vlit d v) out io = in-[]
-    atCall-in (vtag d t) out io = in-[]
-    atCall-in (vcode d ℓ) out io = in-[]
-    atCall-in (vop s as rs) out io = in-[]
-    atCall-in (vnz d s) out io = in-[]
-    atCall-in (vcall g as rs) out io = in-minus out rs io
-    atCall-in (vcallc x w as rs) out io = in-minus out rs io
+    atCall-in i out io = atCall-sel {Q} {LI′} {P} In i out in-[] (λ rs → in-minus out rs io)
 
-    atSig-in : ∀ i out → In out → In (atSig i out)
-    atSig-in (vmov d s) out io = in-[]
-    atSig-in (vld d p j) out io = in-[]
-    atSig-in (vst p j s) out io = in-[]
-    atSig-in (vaddr d p j) out io = in-[]
-    atSig-in (valloc d j) out io = in-[]
-    atSig-in (vfree p j) out io = in-[]
-    atSig-in (vfreec g l j) out io = in-[]
-    atSig-in (vlit d v) out io = in-[]
-    atSig-in (vtag d t) out io = in-[]
-    atSig-in (vcode d ℓ) out io = in-[]
-    atSig-in (vop s as rs) out io = in-minus out rs io
-    atSig-in (vnz d s) out io = in-[]
-    atSig-in (vcall g as rs) out io = in-[]
-    atSig-in (vcallc x w as rs) out io = in-[]
+    atSig-in : ∀ q i out → In out → In (atSig q i out)
+    atSig-in q i out io = atSig-sel {Q} {LI′} {P} In q i out in-[] (λ rs → in-minus out rs io)
 
     in-jl : ∀ l as → In as → In (jlive l as)
     in-jl l as ia = in-union as (minusN (LI′ l) (P l)) ia (in-minus (LI′ l) (P l) (inLI l))
 
-    walk-ok : ∀ c → In (namesC c)
-            → In (proj₁ (walk3 c)) × (all ok (proj₁ (proj₂ (walk3 c))) ≡ true) × In (proj₁ (proj₂ (proj₂ (walk3 c))))
-              × In (proj₂ (proj₂ (proj₂ (walk3 c))))
-    walk-ok (i ⨾ c) q =
-      in-union (useI i) (minusN (proj₁ (walk3 c)) (defI i)) iU (in-minus (proj₁ (walk3 c)) (defI i) (proj₁ r))
-      , trans (all-++ ok (pairs (defI i) (minusN (proj₁ (walk3 c)) (copyOf i))) (pairs (defI i) (defI i) ++ proj₁ (proj₂ (walk3 c))))
-          (∧-i (pairs-ok (defI i) (minusN (proj₁ (walk3 c)) (copyOf i)) iD (in-minus (proj₁ (walk3 c)) (copyOf i) (proj₁ r)))
-               (trans (all-++ ok (pairs (defI i) (defI i)) (proj₁ (proj₂ (walk3 c)))) (∧-i (pairs-ok (defI i) (defI i) iD iD) (proj₁ (proj₂ r)))))
-      , in-union (atCall i (proj₁ (walk3 c))) (proj₁ (proj₂ (proj₂ (walk3 c)))) (atCall-in i (proj₁ (walk3 c)) (proj₁ r)) (proj₁ (proj₂ (proj₂ r)))
-      , in-union (atSig i (proj₁ (walk3 c))) (proj₂ (proj₂ (proj₂ (walk3 c)))) (atSig-in i (proj₁ (walk3 c)) (proj₁ r)) (proj₂ (proj₂ (proj₂ r)))
+    walk-ok : ∀ q c → In (namesC c)
+            → In (proj₁ (walkQ q c)) × (all ok (proj₁ (proj₂ (walkQ q c))) ≡ true) × In (proj₁ (proj₂ (proj₂ (walkQ q c))))
+              × In (proj₂ (proj₂ (proj₂ (walkQ q c))))
+    walk-ok q₀ (i ⨾ c) q =
+      in-union (useI i) (minusN (proj₁ (walkQ q′ c)) (defI i)) iU (in-minus (proj₁ (walkQ q′ c)) (defI i) (proj₁ r))
+      , trans (all-++ ok (pairs (defI i) (minusN (proj₁ (walkQ q′ c)) (copyOf i))) (pairs (defI i) (defI i) ++ proj₁ (proj₂ (walkQ q′ c))))
+          (∧-i (pairs-ok (defI i) (minusN (proj₁ (walkQ q′ c)) (copyOf i)) iD (in-minus (proj₁ (walkQ q′ c)) (copyOf i) (proj₁ r)))
+               (trans (all-++ ok (pairs (defI i) (defI i)) (proj₁ (proj₂ (walkQ q′ c)))) (∧-i (pairs-ok (defI i) (defI i) iD iD) (proj₁ (proj₂ r)))))
+      , in-union (atCall i (proj₁ (walkQ q′ c))) (proj₁ (proj₂ (proj₂ (walkQ q′ c)))) (atCall-in i (proj₁ (walkQ q′ c)) (proj₁ r)) (proj₁ (proj₂ (proj₂ r)))
+      , in-union (atSig q₀ i (proj₁ (walkQ q′ c))) (proj₂ (proj₂ (proj₂ (walkQ q′ c)))) (atSig-in q₀ i (proj₁ (walkQ q′ c)) (proj₁ r)) (proj₂ (proj₂ (proj₂ r)))
       where
         iU : In (useI i)
         iU n m = q n (mem-unionˡ n (useI i) (unionN (defI i) (namesC c)) m)
         iD : In (defI i)
         iD n m = q n (mem-unionʳ n (useI i) (unionN (defI i) (namesC c)) (mem-unionˡ n (defI i) (namesC c) m))
-        r = walk-ok c (λ n m → q n (mem-unionʳ n (useI i) (unionN (defI i) (namesC c)) (mem-unionʳ n (defI i) (namesC c) m)))
-    walk-ok (jmp l as) q = in-jl l as q , refl , in-[] , in-[]
-    walk-ok (brt t l₀ a₀ l₁ a₁) q =
+        q′ = Q (just i) c
+        r = walk-ok q′ c (λ n m → q n (mem-unionʳ n (useI i) (unionN (defI i) (namesC c)) (mem-unionʳ n (defI i) (namesC c) m)))
+    walk-ok q₀ (jmp l as) q = in-jl l as q , refl , in-[] , in-[]
+    walk-ok q₀ (brt t l₀ a₀ l₁ a₁) q =
       in-union (t ∷ []) (unionN (jlive l₀ a₀) (jlive l₁ a₁)) (in-one t (q t (here-mem t (a₀ ++ a₁))))
         (in-union (jlive l₀ a₀) (jlive l₁ a₁) (in-jl l₀ a₀ ia₀) (in-jl l₁ a₁ ia₁)) , refl , in-[] , in-[]
       where
@@ -297,8 +275,8 @@ module Names (f : VFun ℕ) where
         ia₀ n m = q n (∨-r (n ≡ᵇ t) (mem-++ˡ n a₀ a₁ m))
         ia₁ : In a₁
         ia₁ n m = q n (∨-r (n ≡ᵇ t) (mem-++ʳ n a₀ a₁ m))
-    walk-ok (ret xs) q = q , refl , in-[] , in-[]
-    walk-ok leave    q = in-[] , refl , in-[] , in-[]
+    walk-ok q₀ (ret xs) q = q , refl , in-[] , in-[]
+    walk-ok q₀ leave    q = in-[] , refl , in-[] , in-[]
 
   -- ★ the rounds keep the live-in names among the names
   InL : List (List ℕ) → Set
@@ -310,14 +288,14 @@ module Names (f : VFun ℕ) where
   in-map g (b ∷ bs′) q (suc l) = in-map g bs′ (λ bi → q (bthere bi)) l
 
   keep : ∀ lis → InL lis → InL (stepL bs lis)
-  keep lis il = in-map (λ b → proj₁ (Walk.walk (lookupL lis) P (VBlock.body b))) bs
-                  (λ {b} bi → proj₁ (W.walk-ok (lookupL lis) il (VBlock.body b) (in-body bi)))
+  keep lis il = in-map (λ b → proj₁ (Walk.walk loud (lookupL lis) P (VBlock.body b))) bs
+                  (λ {b} bi → proj₁ (W.walk-ok loud (lookupL lis) il false (VBlock.body b) (in-body bi)))
 
   LI-in : InL (livesF f)
   LI-in = rounds-ind bs InL keep (suc (suc (length bs + length bs))) (map (λ _ → []) bs) (in-map (λ _ → []) bs (λ _ → in-[]))
 
   -- ★ the graph's conflicts: each edge's ends names, apart
-  confl-ok : all ok (Graph.confl (graphOf f)) ≡ true
+  confl-ok : all ok (Graph.confl (graphOf loud f)) ≡ true
   confl-ok =
     trans (all-++ ok (pairs (VFun.params f) lE) (pairs (VFun.params f) (VFun.params f) ++ eE ++ proj₁ (blkG LI P 0 bs)))
       (∧-i (pairs-ok (VFun.params f) lE in-params (proj₁ e))
@@ -325,9 +303,9 @@ module Names (f : VFun ℕ) where
              (∧-i (pairs-ok (VFun.params f) (VFun.params f) in-params in-params)
                   (trans (all-++ ok eE (proj₁ (blkG LI P 0 bs))) (∧-i (proj₁ (proj₂ e)) (blk-ok 0 bs (λ bi → bi)))))))
     where
-      lE = proj₁ (Walk.walk LI P (VFun.entry f))
-      eE = proj₂ (Walk.walk LI P (VFun.entry f))
-      e = W.walk-ok LI LI-in (VFun.entry f) in-entry
+      lE = proj₁ (Walk.walk loud LI P (VFun.entry f))
+      eE = proj₂ (Walk.walk loud LI P (VFun.entry f))
+      e = W.walk-ok loud LI LI-in false (VFun.entry f) in-entry
       blk-ok : ∀ l bs′ → (∀ {b} → BlockIn b bs′ → BlockIn b bs) → all ok (proj₁ (blkG LI P l bs′)) ≡ true
       blk-ok l []        inj = refl
       blk-ok l (b ∷ bs′) inj =
@@ -336,40 +314,71 @@ module Names (f : VFun ℕ) where
                (trans (all-++ ok (pairs pb pb) (ew ++ proj₁ (blkG LI P (suc l) bs′)))
                  (∧-i (pairs-ok pb pb ipb ipb)
                       (trans (all-++ ok ew (proj₁ (blkG LI P (suc l) bs′)))
-                        (∧-i (proj₁ (proj₂ (W.walk-ok LI LI-in (VBlock.body b) (in-body (inj bhere)))))
+                        (∧-i (proj₁ (proj₂ (W.walk-ok loud LI LI-in false (VBlock.body b) (in-body (inj bhere)))))
                              (blk-ok (suc l) bs′ (λ bi → inj (bthere bi))))))))
         where
           pb = VBlock.params b
           ipb = in-bparams (inj bhere)
-          ew = proj₂ (Walk.walk LI P (VBlock.body b))
+          ew = proj₂ (Walk.walk loud LI P (VBlock.body b))
 
   -- ★ the names live across a call: names
-  cross-in : In (Graph.cross (graphOf f))
+  cross-in : In (Graph.cross (graphOf loud f))
   cross-in = crs bs (λ bi → bi)
     where
       crs : ∀ bs′ → (∀ {b} → BlockIn b bs′ → BlockIn b bs)
-          → In (foldr (λ b acc → unionN (Walk.cross LI P (VBlock.body b)) acc) (Walk.cross LI P (VFun.entry f)) bs′)
-      crs []        inj = proj₁ (proj₂ (proj₂ (W.walk-ok LI LI-in (VFun.entry f) in-entry)))
-      crs (b ∷ bs′) inj = in-union (Walk.cross LI P (VBlock.body b)) (foldr (λ b acc → unionN (Walk.cross LI P (VBlock.body b)) acc) (Walk.cross LI P (VFun.entry f)) bs′)
-                            (proj₁ (proj₂ (proj₂ (W.walk-ok LI LI-in (VBlock.body b) (in-body (inj bhere)))))) (crs bs′ (λ bi → inj (bthere bi)))
+          → In (foldr (λ b acc → unionN (Walk.cross loud LI P (VBlock.body b)) acc) (Walk.cross loud LI P (VFun.entry f)) bs′)
+      crs []        inj = proj₁ (proj₂ (proj₂ (W.walk-ok loud LI LI-in false (VFun.entry f) in-entry)))
+      crs (b ∷ bs′) inj = in-union (Walk.cross loud LI P (VBlock.body b)) (foldr (λ b acc → unionN (Walk.cross loud LI P (VBlock.body b)) acc) (Walk.cross loud LI P (VFun.entry f)) bs′)
+                            (proj₁ (proj₂ (proj₂ (W.walk-ok loud LI LI-in false (VBlock.body b) (in-body (inj bhere)))))) (crs bs′ (λ bi → inj (bthere bi)))
 
-  -- ★ plan 0.166 (D785): the names live across a SigOp: names
-  xcross-in : In (Graph.xcross (graphOf f))
-  xcross-in = xcrs bs (λ bi → bi)
+  -- ★ plan 0.166 (D785): the names live across a SigOp that is not computed in line (`Q`): names
+  private
+    Xs : Quiet → VCode ℕ → List ℕ
+    Xs Q = Walk.xcross Q LI P
+
+    Xf : Quiet → List (VBlock ℕ) → List ℕ
+    Xf Q = foldr (λ b acc → unionN (Xs Q (VBlock.body b)) acc) (Xs Q (VFun.entry f))
+
+  xcross-in : ∀ Q → In (Graph.xcross (graphOf Q f))
+  xcross-in Q = xcrs bs (λ bi → bi)
     where
-      xcrs : ∀ bs′ → (∀ {b} → BlockIn b bs′ → BlockIn b bs)
-           → In (foldr (λ b acc → unionN (Walk.xcross LI P (VBlock.body b)) acc) (Walk.xcross LI P (VFun.entry f)) bs′)
-      xcrs []        inj = proj₂ (proj₂ (proj₂ (W.walk-ok LI LI-in (VFun.entry f) in-entry)))
-      xcrs (b ∷ bs′) inj = in-union (Walk.xcross LI P (VBlock.body b)) (foldr (λ b acc → unionN (Walk.xcross LI P (VBlock.body b)) acc) (Walk.xcross LI P (VFun.entry f)) bs′)
-                             (proj₂ (proj₂ (proj₂ (W.walk-ok LI LI-in (VBlock.body b) (in-body (inj bhere)))))) (xcrs bs′ (λ bi → inj (bthere bi)))
+      at : ∀ c → In (namesC c) → In (Xs Q c)
+      at c q = proj₂ (proj₂ (proj₂ (W.walk-ok Q LI LI-in (Q nothing c) c q)))
+      xcrs : ∀ bs′ → (∀ {b} → BlockIn b bs′ → BlockIn b bs) → In (Xf Q bs′)
+      xcrs []        inj = at (VFun.entry f) in-entry
+      xcrs (b ∷ bs′) inj = in-union (Xs Q (VBlock.body b)) (Xf Q bs′) (at (VBlock.body b) (in-body (inj bhere))) (xcrs bs′ (λ bi → inj (bthere bi)))
+
+  -- ★ plan 0.159 C6: the more ops in line (at codes over the function's names), the fewer names live across the rest
+  Over : VCode ℕ → Set
+  Over c = In (namesC c)
+
+  over-tail : ∀ i c → Over (i ⨾ c) → Over c
+  over-tail i c q n m = q n (mem-unionʳ n (useI i) (unionN (defI i) (namesC c)) (mem-unionʳ n (defI i) (namesC c) m))
+
+  over-op : ∀ s as rs c → Over (vop s as rs ⨾ c) → In as
+  over-op s as rs c q n m = q n (mem-unionˡ n as (unionN rs (namesC c)) m)
+
+  xcross-mono : ∀ {Q Q′} → Le Over Q Q′ → ∀ n → memN n (Graph.xcross (graphOf Q′ f)) ≡ true → memN n (Graph.xcross (graphOf Q f)) ≡ true
+  xcross-mono {Q} {Q′} le n = go bs (λ bi → bi)
+    where
+      at : ∀ c → Over c → memN n (Xs Q′ c) ≡ true → memN n (Xs Q c) ≡ true
+      at c o = xs-mono mem-union′ mem-unionˡ mem-unionʳ {Over} over-tail le LI P n (Q nothing c) (Q′ nothing c) c (le nothing c o) o
+      go : ∀ bs′ → (∀ {b} → BlockIn b bs′ → BlockIn b bs) → memN n (Xf Q′ bs′) ≡ true → memN n (Xf Q bs′) ≡ true
+      go []        inj m = at (VFun.entry f) in-entry m
+      go (b ∷ bs′) inj m = side (mem-union′ n (Xs Q′ (VBlock.body b)) (Xf Q′ bs′) m)
+        where
+          side : (memN n (Xs Q′ (VBlock.body b)) ≡ true) ⊎ (memN n (Xf Q′ bs′) ≡ true) → memN n (Xf Q (b ∷ bs′)) ≡ true
+          side (inj₁ q) = mem-unionˡ n (Xs Q (VBlock.body b)) (Xf Q bs′) (at (VBlock.body b) (in-body (inj bhere)) q)
+          side (inj₂ q) = mem-unionʳ n (Xs Q (VBlock.body b)) (Xf Q bs′) (go bs′ (λ bi → inj (bthere bi)) q)
 
 ----------------------------------------------------------------------
 -- ★★ THE VALIDATION, of any function with the four structural facts
 ----------------------------------------------------------------------
 
 module Col (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : RegOps) where
-  open Once.LinCore.VCode.Compile.Emit.Emit fmt ldConst k ro using (colA; colOf)
+  open Once.LinCore.VCode.Compile.Emit.Emit fmt ldConst k ro using (colA; colOf; allocOf; quiet; usesF)
   open Valid ldConst k ro using (validF; mOf)
+  open Regs ldConst k ro using (quiet-mono)
 
   -- D584's clamp: below the count plus one; the colour itself where below the count
   clamp-lt : ∀ (a : (ℕ → ℕ) × ℕ) n → (colA a n <ᵇ suc (proj₂ a)) ≡ true
@@ -412,49 +421,72 @@ module Col (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : RegOp
           (apart-plus es (∧-r {ok e} o))
 
     private
-      a₀ = allocF k cs f
       fb = fallback k f
+
+      -- the ops in line where the names in registers are `reg`
+      Ql : (ℕ → Bool) → Quiet
+      Ql = quiet (usesF f)
 
     -- (the conflicts apart and the calls' names out of the registers, at the colouring used)
     Good : (ℕ → ℕ) × ℕ → Set
-    Good a = (apart (colA a) (Graph.confl (graphOf f)) ≡ true) × (all (λ n → k ≤ᵇ colA a n) (Graph.cross (graphOf f)) ≡ true)
-             × (all (λ n → (cs ⊓ k) ≤ᵇ colA a n) (Graph.xcross (graphOf f)) ≡ true)
+    Good a = (apart (colA a) (Graph.confl (graphOf loud f)) ≡ true) × (all (λ n → k ≤ᵇ colA a n) (Graph.cross (graphOf loud f)) ≡ true)
+             × (all (λ n → (cs ⊓ k) ≤ᵇ colA a n) (Graph.xcross (graphOf (Ql (λ n → colA a n <ᵇ k)) f)) ≡ true)
 
     private
-      goodA : checkF k cs f (proj₁ a₀) (proj₂ a₀) ≡ true → Good a₀
-      goodA e =
-        apart-tr (proj₁ a₀) (colA a₀) eqc (Graph.confl (graphOf f)) confl-ok S.apart-ok
-        , all-in (λ n → k ≤ᵇ colA a₀ n) (Graph.cross (graphOf f))
+      -- an allocation the check passes, the ops in line then in line as emitted too
+      goodC : ∀ a Q → checkF k cs Q f (proj₁ a) (proj₂ a) ≡ true
+            → ((∀ n → memN n NS ≡ true → colA a n ≡ proj₁ a n) → Le Over Q (Ql (λ n → colA a n <ᵇ k))) → Good a
+      goodC a Q e le =
+        apart-tr (proj₁ a) (colA a) eqc (Graph.confl (graphOf loud f)) confl-ok S.apart-ok
+        , all-in (λ n → k ≤ᵇ colA a n) (Graph.cross (graphOf loud f))
             (λ n m → subst (λ z → (k ≤ᵇ z) ≡ true) (sym (eqc n (cross-in n m)))
-                       (all-mem (λ x → k ≤ᵇ proj₁ a₀ x) (Graph.cross (graphOf f)) n S.cross-ok m))
-        , all-in (λ n → (cs ⊓ k) ≤ᵇ colA a₀ n) (Graph.xcross (graphOf f))
-            (λ n m → subst (λ z → ((cs ⊓ k) ≤ᵇ z) ≡ true) (sym (eqc n (xcross-in n m)))
-                       (all-mem (λ x → (cs ⊓ k) ≤ᵇ proj₁ a₀ x) (Graph.xcross (graphOf f)) n S.xcross-ok m))
+                       (all-mem (λ x → k ≤ᵇ proj₁ a x) (Graph.cross (graphOf loud f)) n S.cross-ok m))
+        , all-in (λ n → (cs ⊓ k) ≤ᵇ colA a n) (Graph.xcross (graphOf Qe f))
+            (λ n m → subst (λ z → ((cs ⊓ k) ≤ᵇ z) ≡ true) (sym (eqc n (xcross-in Qe n m)))
+                       (all-mem (λ x → (cs ⊓ k) ≤ᵇ proj₁ a x) (Graph.xcross (graphOf Q f)) n S.xcross-ok (xcross-mono (le eqc) n m)))
         where
-          module S = Sound k cs f (proj₁ a₀) (proj₂ a₀) e
-          eqc : ∀ n → memN n NS ≡ true → colA a₀ n ≡ proj₁ a₀ n
-          eqc n m = clamp-in a₀ n (all-mem (λ x → proj₁ a₀ x <ᵇ proj₂ a₀) NS n S.names-ok m)
+          module S = Sound k cs Q f (proj₁ a) (proj₂ a) e
+          Qe : Quiet
+          Qe = Ql (λ n → colA a n <ᵇ k)
+          eqc : ∀ n → memN n NS ≡ true → colA a n ≡ proj₁ a n
+          eqc n m = clamp-in a n (all-mem (λ x → proj₁ a x <ᵇ proj₂ a) NS n S.names-ok m)
+
+      -- the allocator's, with the ops in line; with none
+      goodQ : ∀ a → checkF k cs (Ql (λ n → proj₁ a n <ᵇ k)) f (proj₁ a) (proj₂ a) ≡ true → Good a
+      goodQ a e = goodC a (Ql (λ n → proj₁ a n <ᵇ k)) e
+                    (λ eqc → quiet-mono (usesF f) (λ n → proj₁ a n <ᵇ k) (λ n → colA a n <ᵇ k) Over
+                               (λ s as rs c o n m q → subst (λ z → (z <ᵇ k) ≡ true) (sym (eqc n (over-op s as rs c o n m))) q))
+
+      goodL : ∀ a → checkF k cs loud f (proj₁ a) (proj₂ a) ≡ true → Good a
+      goodL a e = goodC a loud e (λ _ p c o ())
 
       eqf : ∀ n → memN n NS ≡ true → colA fb n ≡ k + n
       eqf n m = clamp-in fb n (tb (<⇒<ᵇ (+-monoʳ-< k (maxN-gt n NS m))))
 
       goodF : Good fb
       goodF =
-        apart-tr (λ n → k + n) (colA fb) eqf (Graph.confl (graphOf f)) confl-ok (apart-plus (Graph.confl (graphOf f)) confl-ok)
-        , all-in (λ n → k ≤ᵇ colA fb n) (Graph.cross (graphOf f))
+        apart-tr (λ n → k + n) (colA fb) eqf (Graph.confl (graphOf loud f)) confl-ok (apart-plus (Graph.confl (graphOf loud f)) confl-ok)
+        , all-in (λ n → k ≤ᵇ colA fb n) (Graph.cross (graphOf loud f))
             (λ n m → subst (λ z → (k ≤ᵇ z) ≡ true) (sym (eqf n (cross-in n m))) (tb (≤⇒≤ᵇ (m≤m+n k n))))
-        , all-in (λ n → (cs ⊓ k) ≤ᵇ colA fb n) (Graph.xcross (graphOf f))
-            (λ n m → subst (λ z → ((cs ⊓ k) ≤ᵇ z) ≡ true) (sym (eqf n (xcross-in n m)))
+        , all-in (λ n → (cs ⊓ k) ≤ᵇ colA fb n) (Graph.xcross (graphOf Qe f))
+            (λ n m → subst (λ z → ((cs ⊓ k) ≤ᵇ z) ≡ true) (sym (eqf n (xcross-in Qe n m)))
                        (tb (≤⇒≤ᵇ (≤-trans sig-le-k (m≤m+n k n)))))
+        where
+          Qe : Quiet
+          Qe = Ql (λ n → colA fb n <ᵇ k)
 
     -- ★ the colouring used passes: the allocator's where it checks, the fallback where not
-    good : Good (allocV k cs f)
-    good = if-dep Good (checkF k cs f (proj₁ a₀) (proj₂ a₀)) goodA (λ _ → goodF)
+    good : Good (allocOf f)
+    good = if-dep Good (checkF k cs (Ql (λ n → proj₁ a₀ n <ᵇ k)) f (proj₁ a₀) (proj₂ a₀)) (goodQ a₀)
+             (λ _ → if-dep Good (checkF k cs loud f (proj₁ a₁) (proj₂ a₁)) (goodL a₁) (λ _ → goodF))
+      where
+        a₀ = allocF k cs (Ql (λ _ → true)) f
+        a₁ = allocF k cs loud f
 
     -- ★★ `validF` from the four structural facts
     validF-of : fixB LI P 0 bs ≡ true → Closed LI f → all (λ b → uniqB (VBlock.params b)) bs ≡ true → targetsF f ≡ true
               → validF f ≡ true
     validF-of fx cl uq tg =
       ∧-i (∧-i fx (∧-i (proj₁ good) (∧-i (proj₁ (proj₂ good)) (∧-i (proj₂ (proj₂ good))
-            (∧-i (all-in (λ n → colOf f n <ᵇ mOf f) NS (λ n _ → clamp-lt (allocV k cs f) n)) (definedL-of f LI fx cl))))))
+            (∧-i (all-in (λ n → colOf f n <ᵇ mOf f) NS (λ n _ → clamp-lt (allocOf f) n)) (definedL-of f LI fx cl))))))
           (∧-i uq tg)

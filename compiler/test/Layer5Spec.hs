@@ -61,6 +61,9 @@ layer5Tests = testGroup "Layer5"
       -- code (the sum, 6) alone would not.
       , traceCases "the loop's round runs once per layer, in order (D309)"
                    "loop-emit" [3, 2, 1, 0] 6
+      -- plan 0.159: a fold whose algebra drops what `emit` returns keeps the call
+      , traceCases "a fold keeps a call whose result it drops"
+                   "layer5-cata-emit-dropped" [3, 2, 1, 4, 3, 2] 9
       ]
   , testGroup "a server never ends (D317)"
       -- FAILING until plan 0.146 (memory by a linear core; these are its gate)

@@ -43,7 +43,7 @@ module Once.LinCore.VCode.Emit.TagJump (fmt : TargetNum) {FS : FrameSemantics} w
 import Once.LinCore.VCode.Compile.Emit
 open import Once.LinCore.VCode.Syntax fmt using (module Step; module Machine; VFun; VBlock; module VBlock; vtag; brt; _⨾_)
 open import Once.LinCore.VCode.Compile.Check fmt using (module Defd)
-open import Once.LinCore.VCode.Compile.Alloc fmt using (memN; unionN; minusN; module Walk)
+open import Once.LinCore.VCode.Compile.Alloc fmt using (memN; unionN; minusN; loud; module Walk)
 open import Once.LinCore.VCode.Emit.Lit fmt {FS} using (module Rel)
 open import Once.LinCore.VCode.Emit.StraightPost fmt {FS} using (module P)
 open import Once.LinCore.VCode.Emit.Names fmt using (module Def; module OnWalk; mem-unionˡ; mem-unionʳ; ≡ᵇ⇒≡′; live-def; ∧-l; ∧-r)
@@ -85,7 +85,7 @@ module JointTagJ (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ 
   open Def {FlatState} {StoredValue FS} rdC col using (NamesAt)
   open OnWalk LI Pm col using (def-sep)
   open Defd LI Pm using (codeD; jumpD)
-  open Walk LI Pm using (walk; jlive)
+  open Walk loud LI Pm using (walk; jlive)
 
   private
     ne-B : ∀ c → slot k B c ≡ B → ⊥

@@ -30,7 +30,7 @@ open import Data.Unit.Base using (⊤; tt)
 open import Data.List.Relation.Unary.All using (All; []; _∷_)
 open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; trans; cong; subst)
 open import Once.LinCore.VCode.Syntax fmt using (VFun; module VFun; VBlock; module VBlock; VCode; _⨾_; jmp; brt; ret; leave)
-open import Once.LinCore.VCode.Compile.Alloc fmt using (memN; unionN; minusN; useI; defI; module Walk; blockAt; lookupL; paramsOf; livesF)
+open import Once.LinCore.VCode.Compile.Alloc fmt using (memN; unionN; minusN; useI; defI; loud; module Walk; blockAt; lookupL; paramsOf; livesF)
 open import Once.LinCore.VCode.Emit.Names fmt using (minus-mem)
 open import Once.LinCore.VCode.Check.LivenessRounds fmt using (stepL; rounds-ind)
 open import Once.LinCore.VCode.Check.DefinedBeforeUse fmt using (Sub; Closed)
@@ -173,7 +173,7 @@ Inv : (ℕ → List ℕ) → (ℕ → List ℕ) → (ℕ → List ℕ) → Set
 Inv S P LI = ∀ l n → memN n (LI l) ≡ true → memN n (P l) ≡ false → memN n (S l) ≡ true
 
 module _ (S P LI : ℕ → List ℕ) (H : Inv S P LI) where
-  open Walk LI P using (walk; jlive)
+  open Walk loud LI P using (walk; jlive)
 
   jlive-sub : ∀ D l as → Sub as D → Sub (S l) D → Sub (jlive l as) D
   jlive-sub D l as a s n m = go (mem-union′ n as (minusN (LI l) (P l)) m)
@@ -243,7 +243,7 @@ module Rounds (S : ℕ → List ℕ) (bs : List (VBlock ℕ)) (B : BlocksSc S bs
   keep lis iv l n m np = go (lookup-map g bs l)
     where
       g : VBlock ℕ → List ℕ
-      g b = proj₁ (Walk.walk (lookupL lis) P (VBlock.body b))
+      g b = proj₁ (Walk.walk loud (lookupL lis) P (VBlock.body b))
       go : (lookupL (map g bs) l ≡ []) ⊎ (Σ (VBlock ℕ) λ b → blockAt bs l ≡ just b × lookupL (map g bs) l ≡ g b)
          → memN n (S l) ≡ true
       go (inj₁ e) = t≢f (trans (sym m) (cong (memN n) e))

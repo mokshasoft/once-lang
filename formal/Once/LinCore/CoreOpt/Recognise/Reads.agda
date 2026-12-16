@@ -21,7 +21,7 @@ open import Once.SigOp.Info using (SigOpSem; blockV; module SigOpInfo)
 open import Once.Arith.Machine.IR using (MArithIR; alit; aflit; ainput; aadd; asub; amul; adiv; amod; aneg; ai2f; acmp; afcmp)
 open import Once.Arith.Machine.Shape using (Path; go-fst; go-snd)
 open import Once.LinCore.Core.Syntax fmt using (Sig)
-open import Once.LinCore.CoreOpt.Normalise fmt using (Fuelled; give; unread; bindF; tick; SV; sv-unit; sv-pair; sv-inl; sv-inr; sv-var; sv-lit; sv-op; sv-in; sv-cond; sv-app;
+open import Once.LinCore.CoreOpt.Normalise fmt using (Fuelled; give; unread; bindF; tick; SV; sv-unit; sv-pair; sv-inl; sv-inr; sv-var; sv-hidden; sv-lit; sv-op; sv-in; sv-cond; sv-app;
   sv-lam1; sv-lamω; sv-lamωᶜ; sv-ct)
 
 -- the head's reads, the tail's
@@ -53,6 +53,7 @@ mutual
   readsOf d (sv-var zero)          = give (1 , 0)
   readsOf d (sv-var (suc zero))    = give (0 , 1)
   readsOf d (sv-var (suc (suc _))) = give (0 , 0)
+  readsOf d sv-hidden              = give (0 , 0)
   readsOf d (sv-lit _)             = give (0 , 0)
   readsOf d (sv-op s x)            = opReads d (SigOpInfo.sem (Sig.info s)) x
   readsOf d (sv-lam1 _ _ c)        = reads d c

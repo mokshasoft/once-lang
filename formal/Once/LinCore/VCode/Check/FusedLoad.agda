@@ -36,7 +36,7 @@ open import Once.CCC.Label using (EntryId)
 open import Once.LinCore.Core.FlatTypes using (Lit)
 open import Once.LinCore.VCode.Syntax fmt using (VFun; module VFun; VBlock; module VBlock; VCode; VIns; _⨾_; jmp; brt; ret; leave;
   vmov; vld; vst; vaddr; valloc; vfree; vfreec; vlit; vtag; vcode; vop; vnz; vz; vcall; vcallc)
-open import Once.LinCore.VCode.Compile.Alloc fmt using (memN; unionN; minusN; useI; defI; module Walk; lookupL; paramsOf; livesF)
+open import Once.LinCore.VCode.Compile.Alloc fmt using (memN; unionN; minusN; useI; defI; loud; module Walk; lookupL; paramsOf; livesF)
 open import Once.LinCore.VCode.Check.Soundness fmt using (allS; allSF)
 open import Once.LinCore.VCode.Emit.Placed fmt using (Suffix; here; there; BlockIn; bhere; bthere; Pos)
 open import Once.LinCore.VCode.Check.LivenessRounds fmt using (stepL; rounds-ind)

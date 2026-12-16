@@ -85,7 +85,7 @@ open import Once.LinCore.VCode.Emit.Placed fmt using (Pos)
 import Once.LinCore.VCode.Emit.Placed
 import Data.List.Properties
 import Data.Bool
-open import Once.LinCore.VCode.Compile.Alloc fmt using (memN; minusN; unionN; module Walk; defI; useI; copyOf)
+open import Once.LinCore.VCode.Compile.Alloc fmt using (memN; minusN; unionN; loud; module Walk; defI; useI; copyOf)
 open import Once.LinCore.VCode.Compile.Check fmt using (apart; module Defd)
 open import Once.LinCore.VCode.Emit.Names fmt using (module OnWalk; mem-unionˡ; mem-unionʳ; ∧-r; refl-ᵇ; ∨-l)
 open import Once.LinCore.VCode.Emit.Joint fmt {FS} using (module Joint; Keeps; kp-load; kp-store; keeps-of)
@@ -122,7 +122,7 @@ module JointCall (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ 
   open ToBufFrames ldConst k ro B owner fb col us using (toBuf-free; toBuf-freeB)
   open Once.LinCore.VCode.Compile.Emit.Emit fmt ldConst k ro using (module InFun; inRegsN; saveIf)
   open InFun owner B fb col us using (callArea; callPass; callBack; namesToRegs; fromBuf; codeC; toBuf; get; lab; areaIf)
-  open Walk LI Pm using (walk)
+  open Walk loud LI Pm using (walk)
   open OnWalk LI Pm col using (defs-sep)
   open FrameSemantics FS using (_≺_; ≺-irrefl; ≺-trans; shift-frame; shift-≺; shift-below)
   open import Data.Sum.Base using (_⊎_; inj₁; inj₂)
@@ -143,7 +143,7 @@ module JointCall (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ 
     module CS (P : FunP) = Sets {FlatState} {StoredValue FS} (CN.rdC P) (FunP.col P)
   module CE (P : FunP) = InFun (FunP.owner P) (FunP.B P) (FunP.fb P) (FunP.col P) (FunP.us P)
   private
-    module CW (P : FunP) = Walk (FunP.LI P) (FunP.Pm P)
+    module CW (P : FunP) = Walk loud (FunP.LI P) (FunP.Pm P)
     module CD (P : FunP) = Defd (FunP.LI P) (FunP.Pm P)
     module EP (P : FunP) = EnterStep ldConst k ro (FunP.B P) (FunP.owner P) (FunP.fb P) (FunP.col P) (FunP.us P)
 

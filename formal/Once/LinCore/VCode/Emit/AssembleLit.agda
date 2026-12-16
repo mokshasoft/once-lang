@@ -42,7 +42,7 @@ import Once.LinCore.VCode.Emit.Placed
 import Once.LinCore.VCode.Compile.Check
 open import Once.LinCore.Core.Syntax fmt using (Sig; module Sig)
 open import Once.LinCore.VCode.Syntax fmt using (module Step; module Machine; VFun; VCode; vlit; vop; _⨾_)
-open import Once.LinCore.VCode.Compile.Alloc fmt using (memN; unionN; module Walk)
+open import Once.LinCore.VCode.Compile.Alloc fmt using (memN; unionN; loud; module Walk)
 open import Once.LinCore.VCode.Emit.SuspendedCallers fmt {FS} using (module Calls)
 open import Once.LinCore.VCode.Emit.Assemble fmt {FS} using (module Assemble; module AssembleOp; module RunFrames; gets-total)
 open import Once.LinCore.VCode.Emit.RegisterResidue fmt {FS} using (Inst; module Inst)
@@ -107,7 +107,7 @@ module AssembleLitJ (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun �
                           ≡ CE.regM P (FunP.ps P) nx lb s as (r ∷ []) c′ (if CRS.E.regSigL P s (CE.litsM P mf as) then CE.opRegs P mf (CE.spillFor P s (CE.litsM P mf as)) as else nothing))
              → CRS.E.regSigL P s (CE.litsM P mf as) ≡ true
              → CE.opRegs P mf (CE.spillFor P s (CE.litsM P mf as)) as ≡ just (c₀ , ars)
-             → memN d (proj₁ (Walk.walk (FunP.LI P) (FunP.Pm P) c′)) ≡ false
+             → memN d (proj₁ (Walk.walk loud (FunP.LI P) (FunP.Pm P) c′)) ≡ false
              → CFz.LitEx P e d n c₁
              → length as ≤ FunP.B P
              → RegAns.RegEx ldConst s ws m₁

@@ -19,11 +19,11 @@ open import Data.Bool using (Bool; true; false; if_then_else_)
 open import Data.List.Base using (List; map)
 open import Data.Product.Base using (proj₁)
 open import Once.LinCore.VCode.Syntax fmt using (VBlock; module VBlock)
-open import Once.LinCore.VCode.Compile.Alloc fmt using (module Walk; lookupL; paramsOf; liveIns)
+open import Once.LinCore.VCode.Compile.Alloc fmt using (loud; module Walk; lookupL; paramsOf; liveIns)
 
 -- ★ one round: each block's live-in names, its body walked from the round before's
 stepL : List (VBlock ℕ) → List (List ℕ) → List (List ℕ)
-stepL bs lis = map (λ b → proj₁ (Walk.walk (lookupL lis) (paramsOf bs) (VBlock.body b))) bs
+stepL bs lis = map (λ b → proj₁ (Walk.walk loud (lookupL lis) (paramsOf bs) (VBlock.body b))) bs
 
 -- a choice keeps what both sides have
 if-sel : ∀ {A : Set} (P : A → Set) (b : Bool) {x y : A} → P x → P y → P (if b then x else y)

@@ -358,10 +358,10 @@ module Sets {S W : Set} (rdC : S → ℕ → Maybe W) (col : ℕ → ℕ) where
 ------------------------------------------------------------------------
 
 open import Once.LinCore.VCode.Syntax fmt using (VIns; _⨾_; vmov)
-open import Once.LinCore.VCode.Compile.Alloc fmt using (module Walk; useI; defI; copyOf)
+open import Once.LinCore.VCode.Compile.Alloc fmt using (loud; module Walk; useI; defI; copyOf)
 
 module OnWalk (LI P : ℕ → List ℕ) (col : ℕ → ℕ) where
-  open Walk LI P using (walk)
+  open Walk loud LI P using (walk)
 
   -- every name live after the definition (but `d`) is live before it
   def-live : ∀ (i : VIns ℕ) c d → defI i ≡ d ∷ [] → ∀ n → memN n (proj₁ (walk c)) ≡ true → n ≢ d

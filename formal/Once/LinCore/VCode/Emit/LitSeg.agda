@@ -31,7 +31,7 @@ import Once.LinCore.VCode.Check.UsedOnce
 import Once.LinCore.VCode.Compile.Emit
 import Once.LinCore.VCode.Emit.Placed
 open import Once.LinCore.VCode.Syntax fmt using (VFun; module VFun; vlit; vop; _⨾_)
-open import Once.LinCore.VCode.Compile.Alloc fmt using (memN; lookupL; livesF; paramsOf; module Walk)
+open import Once.LinCore.VCode.Compile.Alloc fmt using (memN; lookupL; livesF; paramsOf; loud; module Walk)
 open import Once.LinCore.VCode.Emit.Names fmt using (≡ᵇ⇒≡′; refl-ᵇ)
 open import Once.LinCore.VCode.Emit.SuspendedCallers fmt {FS} using (module Calls)
 open import Once.LinCore.VCode.Emit.Assemble fmt {FS} using (module Assemble)
@@ -63,8 +63,8 @@ module LitSegJ (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ �
     private
       fn = FunP.fn P
 
-    dead : (CE.once P d ∧ memN d as ∧ (n <ᵇ 2147483648)) ≡ true → memN d (proj₁ (Walk.walk (FunP.LI P) (FunP.Pm P) c′)) ≡ false
-    dead cd = subst₂ (λ LI′ Pm′ → memN d (proj₁ (Walk.walk LI′ Pm′ c′)) ≡ false) (sym (FunP.liE P)) (sym (FunP.pmE P))
+    dead : (CE.once P d ∧ memN d as ∧ (n <ᵇ 2147483648)) ≡ true → memN d (proj₁ (Walk.walk loud (FunP.LI P) (FunP.Pm P) c′)) ≡ false
+    dead cd = subst₂ (λ LI′ Pm′ → memN d (proj₁ (Walk.walk loud LI′ Pm′ c′)) ≡ false) (sym (FunP.liE P)) (sym (FunP.pmE P))
                 (UO.H.dead-seq d fn pos
                   (subst (λ u → countN d u ≡ 1) (FunP.usE P) (≡ᵇ⇒≡′ (∧-l {CE.once P d} cd)))
                   (cong (λ b → b ∨ false) (refl-ᵇ d))

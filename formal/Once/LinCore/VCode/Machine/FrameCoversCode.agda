@@ -88,6 +88,17 @@ module F {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInstr) (
     need-tail (vtag _ _) c       = Data.Nat.Properties.≤-refl
     need-tail (vcode _ _) c      = Data.Nat.Properties.≤-refl
     need-tail (vop s as rs) c    = Data.Nat.Properties.m≤n⊔m _ (needC c)
+    need-tail (vpush _) c = Data.Nat.Properties.≤-refl
+    need-tail (vpop _) c = Data.Nat.Properties.≤-refl
+    need-tail (vpushz _ _) c = Data.Nat.Properties.≤-refl
+    need-tail (vtake _ _) c = Data.Nat.Properties.≤-refl
+    need-tail (vgive _ _) c = Data.Nat.Properties.≤-refl
+    need-tail (vbump _ _) c = Data.Nat.Properties.≤-refl
+    need-tail (vbumpt _ _) c = Data.Nat.Properties.≤-refl
+    need-tail vfits c = Data.Nat.Properties.≤-refl
+    need-tail (vroom _) c = Data.Nat.Properties.≤-refl
+    need-tail (vkeep _) c = Data.Nat.Properties.≤-refl
+    need-tail (vcallt _ _ _) c = Data.Nat.Properties.≤-refl
     need-tail (vnz _ _) c        = Data.Nat.Properties.≤-refl
     need-tail (vz _ _) c         = Data.Nat.Properties.≤-refl
     need-tail (vcall _ _ _) c    = Data.Nat.Properties.≤-refl
@@ -138,27 +149,43 @@ module F {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInstr) (
     fit-ret σ (susp b bl e c rs ∷ st) nothing   f _         = fit-mv _ f
     fit-ret σ (susp b bl e c rs ∷ st) (just ws) f (h ∷ hs) = fitS (proj₁ h) (proj₂ h) hs
 
+  -- a straight instruction moves to its tail
+  fit-on : ∀ {b bl e m st} i {c e′ m′} → FitS (vstate b bl (i ⨾ c) e m st) → FitS (vstate b bl c e′ m′ st)
+  fit-on i {c} f = fitS (Data.Nat.Properties.≤-trans (need-tail i c) (f-code f)) (f-blocks f) (f-stack f)
+
   -- ★ every step keeps it (by the code: a straight instruction moves to its tail; a jump to a block; a
   -- call to a function, its caller suspended at the call's tail; a return to the caller)
   fit-step : ∀ P → All FitF P → ∀ σ → FitS σ → FitS (stepS P σ)
   fit-step P fp (vstate b bl (vcall g as rs ⨾ c) e m st) f =
     fit-if _ _ _ f (fit-maybe _ _ (gets e as) (λ ws → fit-call _ (findFn P (e-fn g)) ws c rs f (f-code f) (find-fit P fp (e-fn g))) (fit-mv _ f))
+  fit-step P fp (vstate b bl (vcallt g as rs ⨾ c) e m st) f =
+    fit-if _ _ _ f (fit-maybe _ _ (gets e as) (λ ws → fit-call _ (findFn P (e-fn g)) ws c rs f (f-code f) (find-fit P fp (e-fn g))) (fit-mv _ f))
   fit-step P fp (vstate b bl (vcallc x w as rs ⨾ c) e m st) f =
     fit-if _ _ _ f (fit-maybe _ _ (e x) (λ p → fit-maybe _ _ (gets e as) (λ ws → fit-maybe _ _ (codeEntry (run (load-at w) (withI p m)))
       (λ q → fit-call _ (findFn P q) ws c rs (fit-mv _ f) (f-code f) (find-fit P fp q)) (fit-mv _ f)) (fit-mv _ f)) (fit-mv _ f))
-  fit-step P fp (vstate b bl (i@(vmov _ _) ⨾ c) e m st) f      = fit-if _ _ _ f (fitS (Data.Nat.Properties.≤-trans (need-tail i c) (f-code f)) (f-blocks f) (f-stack f))
-  fit-step P fp (vstate b bl (i@(vld _ _ _) ⨾ c) e m st) f     = fit-if _ _ _ f (fitS (Data.Nat.Properties.≤-trans (need-tail i c) (f-code f)) (f-blocks f) (f-stack f))
-  fit-step P fp (vstate b bl (i@(vst _ _ _) ⨾ c) e m st) f     = fit-if _ _ _ f (fitS (Data.Nat.Properties.≤-trans (need-tail i c) (f-code f)) (f-blocks f) (f-stack f))
-  fit-step P fp (vstate b bl (i@(vaddr _ _ _) ⨾ c) e m st) f   = fit-if _ _ _ f (fitS (Data.Nat.Properties.≤-trans (need-tail i c) (f-code f)) (f-blocks f) (f-stack f))
-  fit-step P fp (vstate b bl (i@(valloc _ _) ⨾ c) e m st) f    = fit-if _ _ _ f (fitS (Data.Nat.Properties.≤-trans (need-tail i c) (f-code f)) (f-blocks f) (f-stack f))
-  fit-step P fp (vstate b bl (i@(vfree _ _) ⨾ c) e m st) f     = fit-if _ _ _ f (fitS (Data.Nat.Properties.≤-trans (need-tail i c) (f-code f)) (f-blocks f) (f-stack f))
-  fit-step P fp (vstate b bl (i@(vfreec _ _ _) ⨾ c) e m st) f  = fit-if _ _ _ f (fitS (Data.Nat.Properties.≤-trans (need-tail i c) (f-code f)) (f-blocks f) (f-stack f))
-  fit-step P fp (vstate b bl (i@(vlit _ _) ⨾ c) e m st) f      = fit-if _ _ _ f (fitS (Data.Nat.Properties.≤-trans (need-tail i c) (f-code f)) (f-blocks f) (f-stack f))
-  fit-step P fp (vstate b bl (i@(vtag _ _) ⨾ c) e m st) f      = fit-if _ _ _ f (fitS (Data.Nat.Properties.≤-trans (need-tail i c) (f-code f)) (f-blocks f) (f-stack f))
-  fit-step P fp (vstate b bl (i@(vcode _ _) ⨾ c) e m st) f     = fit-if _ _ _ f (fitS (Data.Nat.Properties.≤-trans (need-tail i c) (f-code f)) (f-blocks f) (f-stack f))
-  fit-step P fp (vstate b bl (i@(vop _ _ _) ⨾ c) e m st) f     = fit-if _ _ _ f (fitS (Data.Nat.Properties.≤-trans (need-tail i c) (f-code f)) (f-blocks f) (f-stack f))
-  fit-step P fp (vstate b bl (i@(vnz _ _) ⨾ c) e m st) f       = fit-if _ _ _ f (fitS (Data.Nat.Properties.≤-trans (need-tail i c) (f-code f)) (f-blocks f) (f-stack f))
-  fit-step P fp (vstate b bl (i@(vz _ _)  ⨾ c) e m st) f       = fit-if _ _ _ f (fitS (Data.Nat.Properties.≤-trans (need-tail i c) (f-code f)) (f-blocks f) (f-stack f))
+  fit-step P fp (vstate b bl (i@(vmov _ _) ⨾ c) e m st) f      = fit-if _ _ _ f (fit-on i f)
+  fit-step P fp (vstate b bl (i@(vld _ _ _) ⨾ c) e m st) f     = fit-if _ _ _ f (fit-on i f)
+  fit-step P fp (vstate b bl (i@(vst _ _ _) ⨾ c) e m st) f     = fit-if _ _ _ f (fit-on i f)
+  fit-step P fp (vstate b bl (i@(vaddr _ _ _) ⨾ c) e m st) f   = fit-if _ _ _ f (fit-on i f)
+  fit-step P fp (vstate b bl (i@(valloc _ _) ⨾ c) e m st) f    = fit-if _ _ _ f (fit-on i f)
+  fit-step P fp (vstate b bl (i@(vfree _ _) ⨾ c) e m st) f     = fit-if _ _ _ f (fit-on i f)
+  fit-step P fp (vstate b bl (i@(vfreec _ _ _) ⨾ c) e m st) f  = fit-if _ _ _ f (fit-on i f)
+  fit-step P fp (vstate b bl (i@(vlit _ _) ⨾ c) e m st) f      = fit-if _ _ _ f (fit-on i f)
+  fit-step P fp (vstate b bl (i@(vtag _ _) ⨾ c) e m st) f      = fit-if _ _ _ f (fit-on i f)
+  fit-step P fp (vstate b bl (i@(vcode _ _) ⨾ c) e m st) f     = fit-if _ _ _ f (fit-on i f)
+  fit-step P fp (vstate b bl (i@(vop _ _ _) ⨾ c) e m st) f     = fit-if _ _ _ f (fit-on i f)
+  fit-step P fp (vstate b bl (i@(vnz _ _) ⨾ c) e m st) f       = fit-if _ _ _ f (fit-on i f)
+  fit-step P fp (vstate b bl (i@(vz _ _)  ⨾ c) e m st) f       = fit-if _ _ _ f (fit-on i f)
+  fit-step P fp (vstate b bl (i@(vpush _) ⨾ c) e m st) f = fit-if _ _ _ f (fit-on i f)
+  fit-step P fp (vstate b bl (i@(vpop _) ⨾ c) e m st) f = fit-if _ _ _ f (fit-on i f)
+  fit-step P fp (vstate b bl (i@(vpushz _ _) ⨾ c) e m st) f = fit-if _ _ _ f (fit-on i f)
+  fit-step P fp (vstate b bl (i@(vtake _ _) ⨾ c) e m st) f = fit-if _ _ _ f (fit-on i f)
+  fit-step P fp (vstate b bl (i@(vgive _ _) ⨾ c) e m st) f = fit-if _ _ _ f (fit-on i f)
+  fit-step P fp (vstate b bl (i@(vbump _ _) ⨾ c) e m st) f = fit-if _ _ _ f (fit-on i f)
+  fit-step P fp (vstate b bl (i@(vbumpt _ _) ⨾ c) e m st) f = fit-if _ _ _ f (fit-on i f)
+  fit-step P fp (vstate b bl (i@vfits ⨾ c) e m st) f = fit-if _ _ _ f (fit-on i f)
+  fit-step P fp (vstate b bl (i@(vroom _) ⨾ c) e m st) f = fit-if _ _ _ f (fit-on i f)
+  fit-step P fp (vstate b bl (i@(vkeep _) ⨾ c) e m st) f = fit-if _ _ _ f (fit-on i f)
   fit-step P fp (vstate b bl (jmp l as) e m st) f = fit-if _ _ _ f (fit-jump _ l as f)
   fit-step P fp (vstate b bl (brt t l₀ a₀ l₁ a₁) e m st) f =
     fit-if _ _ _ f (fit-maybe _ _ (e t) (λ x → fit-maybe _ _ (Once.CCC.Machine.Flat.FlatMachine.tag-test {FS} (just x)) (λ z → fit-if z _ _ (fit-jump _ l₀ a₀ f) (fit-jump _ l₁ a₁ f)) (fit-mv _ f)) (fit-mv _ f))

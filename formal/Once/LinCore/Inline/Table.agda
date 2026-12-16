@@ -81,7 +81,7 @@ open import Once.Compile.Source using (CompiledSrc; mkCompiledSrc; module Compil
 open CompiledSrc using (csName; csType; csSrc)
 import Once.LinCore.Bridge.Program.Build
 open import Once.LinCore.Bridge.Program.Build fmt using (TypeIn; NamesOK; apart-ref)
-open import Once.LinCore.Bridge.Program.Linked fmt using (type-there; BareName; module Walk)
+open import Once.LinCore.Bridge.Program.Linked fmt using (type-there; BareName; loud; module Walk)
 open import Once.LinCore.Inline.Defs using (Bodies; pass; inl; inlCs; addBody; nameOf; closedOf; rootOf)
 open import Once.LinCore.Inline.Pass using (Same; module RefsKept)
 open import Once.LinCore.Inline.Bridged fmt using (type-same)

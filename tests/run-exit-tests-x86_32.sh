@@ -57,6 +57,9 @@ for f in "$TESTDIR"/*.once; do
       echo "FAIL $name$tag: expected exit $exp, got $got (qemu-i386)"
       fail=$((fail+1)); failed+=("$name$tag")
     fi
+    # the test's `--  trace:` line, if it has one (tests/check-trace.sh)
+    "$ROOT/tests/check-trace.sh" "$f" "$BUILD/$name$tag.trace" 4 "$name$tag" \
+      || { fail=$((fail+1)); failed+=("$name$tag(trace)"); }
     # plan 0.159 T3b (D768): on every run, the test's `-- report:` lines (tests/check-report.sh)
     "$ROOT/tests/check-report.sh" "$ONCE" x86_32 "$STRATA" "$f" "$params $opt" "$BUILD/$name$tag-r" "${Iargs[@]}" \
       || { fail=$((fail+1)); failed+=("$name$tag(report)"); }

@@ -20,6 +20,7 @@
 
 open import Data.Nat.Base using (ℕ; zero; suc; _+_)
 open import Data.Bool.Base using (Bool; true; false; not; _∧_; _∨_)
+open import Data.Empty using (⊥)
 open import Data.Unit.Base using (⊤; tt)
 open import Data.Sum.Base using (inj₁; inj₂)
 open import Data.Product.Base using (Σ; _,_; proj₁; proj₂)
@@ -39,7 +40,7 @@ open import Once.SourcePath using (SrcPath)
 open import Once.LinCore.CoreOpt.Normalise fmt using (sv-unit; sv-inl; sv-inr; sv-var; sv-pair)
 open import Once.LinCore.CoreOpt.Recognise.Monoid fmt using (tagSV)
 open import Once.LinCore.CoreOpt.Recognise.MonoidInversion fmt using (BLIST; BOOL; CaseAlg; module CaseAlg)
-open import Once.LinCore.CoreOpt.NormaliseSound fmt ans bw using (Asg; Mt; m-unit; m-pair; m-inl; m-inr; m-var; Out; normal-sound; nio-++)
+open import Once.LinCore.CoreOpt.NormaliseSound fmt ans bw using (Asg; NoFn; Mt; m-unit; m-pair; m-inl; m-inr; m-var; Out; normal-sound; nio-++)
 open import Once.LinCore.Core.Values fmt bw using (MV; mone; mpair; minl; minr; mmu; Trace)
 open import Once.LinCore.Events.Semantics fmt ans bw using (Run; RunMap; gives; go-on; fm-gives; er; ios; ios-weave; now;
   r-cata; m-id; m-one; m-inl; m-inr; m-pair)
@@ -98,10 +99,18 @@ mt-tag true  (m-inr m-unit) = refl
 σC : MV BOOL → Asg
 σC a (suc zero) A d = _≡_ {A = Σ LTy ⟦_⟧} (A , d) (BOOL , er a)
 {-# CATCHALL #-}
-σC a k A d = ⊤
+σC a k A d = ⊥
+
+noC : ∀ a → NoFn (σC a)
+noC a zero          f = f
+noC a (suc zero)    ()
+noC a (suc (suc k)) f = f
 
 σT : Asg
-σT _ _ _ = ⊤
+σT _ _ _ = ⊥
+
+noT : NoFn σT
+noT _ f = f
 
 private
   er-tag : ∀ (w a : MV BOOL) → er w ≡ er a → tag w ≡ tag a
@@ -140,14 +149,14 @@ private
   at-zero : ∀ {Γ} {ds : Defs Γ} {E} {alg : Tm Γ E (LF∙ BLIST BOOL) BOOL} {c z} → CaseAlg ds alg c z
           → ∀ (e : MV E) (a : MV BOOL) n → Out (σC a) ds alg e (minr (mpair (tagMV z) a)) n (tagSV z)
   at-zero {alg = alg} {z = z} ca e a n =
-    normal-sound alg {e = e} {v = minr (mpair (tagMV z) a)} n (CaseAlg.zeroS ca) (env-mt (λ _ _ → tt) e)
+    normal-sound (noC a) alg {e = e} {v = minr (mpair (tagMV z) a)} n (CaseAlg.zeroS ca) (env-mt e)
       (m-inr (m-pair (tag-mt z) (m-var refl)))
 
   -- the head is the unit: the folded tail
   at-unit : ∀ {Γ} {ds : Defs Γ} {E} {alg : Tm Γ E (LF∙ BLIST BOOL) BOOL} {c z} → CaseAlg ds alg c z
           → ∀ (e : MV E) (a : MV BOOL) n → Out (σC a) ds alg e (minr (mpair (tagMV (not z)) a)) n (sv-var 1)
   at-unit {alg = alg} {z = z} ca e a n =
-    normal-sound alg {e = e} {v = minr (mpair (tagMV (not z)) a)} n (CaseAlg.unitS ca) (env-mt (λ _ _ → tt) e)
+    normal-sound (noC a) alg {e = e} {v = minr (mpair (tagMV (not z)) a)} n (CaseAlg.unitS ca) (env-mt e)
       (m-inr (m-pair (tag-mt (not z)) (m-var refl)))
 
   layer : ∀ {Γ} {ds : Defs Γ} {E} {alg : Tm Γ E (LF∙ BLIST BOOL) BOOL} {c z} → CaseAlg ds alg c z
@@ -182,7 +191,7 @@ caseLayer = layer
 caseFoldRun : ∀ {Γ} {ds : Defs Γ} {E} {at} {alg : Tm Γ E (LF∙ BLIST BOOL) BOOL} {c z}
             → CaseAlg ds alg c z → (e : MV E) (v : MV (μt BLIST)) (n : ℕ) → COut ds at alg c z e v n
 caseFoldRun {ds = ds} {alg = alg} {c = c} ca e (mmu i (minl mone)) n =
-  let o = normal-sound {σ = σT} {ds = ds} alg {e = e} {v = minl mone} n (CaseAlg.nilS ca) (env-mt (λ _ _ → tt) e) (m-inl m-unit)
+  let o = normal-sound {σ = σT} {ds = ds} noT alg {e = e} {v = minl mone} n (CaseAlg.nilS ca) (env-mt e) (m-inl m-unit)
   in cout (r-cata now (m-inl (fm-gives m-one)) (go-on (Out.run o))) (mt-tag c (Out.mt o))
           (Out.nio o) (refl , (tt , Out.pl o)) (Out.r0 o)
 caseFoldRun {ds = ds} {at = a₀} {alg = alg} {c = c} {z = z} ca e (mmu i (minr (mpair h tl))) n =

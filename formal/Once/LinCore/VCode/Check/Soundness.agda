@@ -40,11 +40,12 @@ open import Once.CCC.Machine.SMCore using (RegOps)
 open import Once.CCC.FrameSemantics using (FrameSemantics)
 open import Relation.Binary.PropositionalEquality.Core using (_≡_; _≢_; refl; sym; cong; subst)
 open import Once.LinCore.VCode.Syntax fmt using (VFun; module VFun; VBlock; module VBlock; VCode; VIns; _⨾_; jmp; brt; ret; leave;
-  vmov; vld; vst; vaddr; valloc; vfree; vfreec; vlit; vtag; vcode; vop; vnz; vz; vcall; vcallc)
-open import Once.LinCore.VCode.Compile.Alloc fmt using (memN; unionN; minusN; pairs; module Walk; lookupL; paramsOf; livesF; blkG; blockAt; graphOf; module Graph)
+  vop; vcall; vcallt; vcallc)
+open import Once.LinCore.VCode.Compile.Alloc fmt using (memN; unionN; minusN; pairs; Quiet; loud; module Walk; lookupL; paramsOf; livesF; blkG; blockAt; graphOf; module Graph)
 open import Once.LinCore.VCode.Compile.Check fmt using (apart; checkF; definedF; fixB; subN; module Defd)
+open import Once.LinCore.VCode.Check.QuietOps fmt using (xs; live-any)
 open import Once.LinCore.VCode.Emit.Names fmt using (mem-unionʳ; mem-unionˡ)
-open import Once.LinCore.VCode.Emit.Placed fmt using (Suffix; here; there; BlockIn; bhere; bthere; Pos)
+open import Once.LinCore.VCode.Emit.Placed fmt using (Suffix; here; there; BlockIn; bhere; bthere; Pos; prevS; prevP)
 
 ----------------------------------------------------------------------
 -- Bool and list facts
@@ -151,7 +152,8 @@ module UnionFold (X : VBlock ℕ → List ℕ) where
 -- ★★ THE CHECK'S CONSEQUENCES, for one function
 ----------------------------------------------------------------------
 
-module Sound (k cs : ℕ) (f : VFun ℕ) (col : ℕ → ℕ) (m : ℕ) (ok : checkF k cs f col m ≡ true) where
+-- (`Q`: the ops computed in line, at the colours `col`)
+module Sound (k cs : ℕ) (Q : Quiet) (f : VFun ℕ) (col : ℕ → ℕ) (m : ℕ) (ok : checkF k cs Q f col m ≡ true) where
   private
     bs = VFun.blocks f
     ps = VFun.params f
@@ -159,15 +161,15 @@ module Sound (k cs : ℕ) (f : VFun ℕ) (col : ℕ → ℕ) (m : ℕ) (ok : che
   LI = lookupL (livesF f)
   Pm : ℕ → List ℕ
   Pm = paramsOf bs
-  open Walk LI Pm using (walk; cross; xcross)
+  open Walk loud LI Pm using (walk; cross; atCall)
 
   -- the check's parts
   private
     A₁ = fixB LI Pm 0 bs
-    A₂ = apart col (Graph.confl (graphOf f))
-    A₃ = all (λ n → k ≤ᵇ col n) (Graph.cross (graphOf f))
-    A₃ˣ = all (λ n → (cs ⊓ k) ≤ᵇ col n) (Graph.xcross (graphOf f))
-    A₄ = all (λ n → col n <ᵇ m) (Graph.names (graphOf f))
+    A₂ = apart col (Graph.confl (graphOf Q f))
+    A₃ = all (λ n → k ≤ᵇ col n) (Graph.cross (graphOf Q f))
+    A₃ˣ = all (λ n → (cs ⊓ k) ≤ᵇ col n) (Graph.xcross (graphOf Q f))
+    A₄ = all (λ n → col n <ᵇ m) (Graph.names (graphOf Q f))
 
   fix-ok : A₁ ≡ true
   fix-ok = ∧-l {A₁} ok
@@ -204,75 +206,60 @@ module Sound (k cs : ℕ) (f : VFun ℕ) (col : ℕ → ℕ) (m : ℕ) (ok : che
     open UnionFold (λ b → cross (VBlock.body b)) using (U; u-base; u-elem)
 
     cross-tail : ∀ n i c → memN n (cross c) ≡ true → memN n (cross (i ⨾ c)) ≡ true
-    cross-tail n (vcall g as rs) c q        = mem-unionʳ n (minusN (proj₁ (walk c)) rs) (cross c) q
-    cross-tail n (vcallc x w as rs) c q     = mem-unionʳ n (minusN (proj₁ (walk c)) rs) (cross c) q
-    cross-tail n (vmov d s) c q             = mem-unionʳ n [] (cross c) q
-    cross-tail n (vld d p j) c q            = mem-unionʳ n [] (cross c) q
-    cross-tail n (vst p j s) c q            = mem-unionʳ n [] (cross c) q
-    cross-tail n (vaddr d p j) c q          = mem-unionʳ n [] (cross c) q
-    cross-tail n (valloc d j) c q           = mem-unionʳ n [] (cross c) q
-    cross-tail n (vfree p j) c q            = mem-unionʳ n [] (cross c) q
-    cross-tail n (vfreec f′ l j) c q        = mem-unionʳ n [] (cross c) q
-    cross-tail n (vlit d v) c q             = mem-unionʳ n [] (cross c) q
-    cross-tail n (vtag d t) c q             = mem-unionʳ n [] (cross c) q
-    cross-tail n (vcode d ℓ) c q            = mem-unionʳ n [] (cross c) q
-    cross-tail n (vop s′ as rs) c q         = mem-unionʳ n [] (cross c) q
-    cross-tail n (vnz d s) c q              = mem-unionʳ n [] (cross c) q
-    cross-tail n (vz d s) c q               = mem-unionʳ n [] (cross c) q
+    cross-tail n i c q = mem-unionʳ n (atCall i (proj₁ (walk c))) (cross c) q
 
     cross-suffix : ∀ {c c₀} n → Suffix c c₀ → memN n (cross c) ≡ true → memN n (cross c₀) ≡ true
     cross-suffix n here             q = q
     cross-suffix n (there {i} {c} s) q = cross-suffix n s (cross-tail n i c q)
 
-    in-graph : ∀ {c} n → Pos f c → memN n (cross c) ≡ true → memN n (Graph.cross (graphOf f)) ≡ true
+    in-graph : ∀ {c} n → Pos f c → memN n (cross c) ≡ true → memN n (Graph.cross (graphOf Q f)) ≡ true
     in-graph n (inj₁ s)            q = u-base n (cross (VFun.entry f)) bs (cross-suffix n s q)
     in-graph n (inj₂ (b , bi , s)) q = u-elem n (cross (VFun.entry f)) bs bi (cross-suffix n s q)
 
-    slot : ∀ n → memN n (Graph.cross (graphOf f)) ≡ true → (col n <ᵇ k) ≡ false
-    slot n q = ge-not-lt k (col n) (all-mem (λ x → k ≤ᵇ col x) (Graph.cross (graphOf f)) n cross-ok q)
+    slot : ∀ n → memN n (Graph.cross (graphOf Q f)) ≡ true → (col n <ᵇ k) ≡ false
+    slot n q = ge-not-lt k (col n) (all-mem (λ x → k ≤ᵇ col x) (Graph.cross (graphOf Q f)) n cross-ok q)
 
   cross-call : ∀ {fn as rs c} → Pos f (vcall fn as rs ⨾ c)
              → ∀ n → memN n (minusN (proj₁ (walk c)) rs) ≡ true → (col n <ᵇ k) ≡ false
   cross-call {fn} {as} {rs} {c} p n q = slot n (in-graph n p (mem-unionˡ n (minusN (proj₁ (walk c)) rs) (cross c) q))
 
+  cross-callt : ∀ {fn as rs c} → Pos f (vcallt fn as rs ⨾ c)
+              → ∀ n → memN n (minusN (proj₁ (walk c)) rs) ≡ true → (col n <ᵇ k) ≡ false
+  cross-callt {fn} {as} {rs} {c} p n q = slot n (in-graph n p (mem-unionˡ n (minusN (proj₁ (walk c)) rs) (cross c) q))
+
   cross-callc : ∀ {x w as rs c} → Pos f (vcallc x w as rs ⨾ c)
               → ∀ n → memN n (minusN (proj₁ (walk c)) rs) ≡ true → (col n <ᵇ k) ≡ false
   cross-callc {x} {w} {as} {rs} {c} p n q = slot n (in-graph n p (mem-unionˡ n (minusN (proj₁ (walk c)) rs) (cross c) q))
 
-  -- ★ plan 0.166 (D785): a SigOp in the function: the names live across it above the caller-saved block
+  -- ★ plan 0.166 (D785): a SigOp in the function that is not computed in line (`Q`, at the instruction before it):
+  -- the names live across it above the caller-saved block
   private
-    module UX = UnionFold (λ b → xcross (VBlock.body b))
+    open Walk Q LI Pm using (walkQ; atSig)
 
-    xcross-tail : ∀ n i c → memN n (xcross c) ≡ true → memN n (xcross (i ⨾ c)) ≡ true
-    xcross-tail n (vop s′ as rs) c q        = mem-unionʳ n (minusN (proj₁ (walk c)) rs) (xcross c) q
-    xcross-tail n (vcall g as rs) c q       = mem-unionʳ n [] (xcross c) q
-    xcross-tail n (vcallc x w as rs) c q    = mem-unionʳ n [] (xcross c) q
-    xcross-tail n (vmov d s) c q            = mem-unionʳ n [] (xcross c) q
-    xcross-tail n (vld d p j) c q           = mem-unionʳ n [] (xcross c) q
-    xcross-tail n (vst p j s) c q           = mem-unionʳ n [] (xcross c) q
-    xcross-tail n (vaddr d p j) c q         = mem-unionʳ n [] (xcross c) q
-    xcross-tail n (valloc d j) c q          = mem-unionʳ n [] (xcross c) q
-    xcross-tail n (vfree p j) c q           = mem-unionʳ n [] (xcross c) q
-    xcross-tail n (vfreec f′ l j) c q       = mem-unionʳ n [] (xcross c) q
-    xcross-tail n (vlit d v) c q            = mem-unionʳ n [] (xcross c) q
-    xcross-tail n (vtag d t) c q            = mem-unionʳ n [] (xcross c) q
-    xcross-tail n (vcode d ℓ) c q           = mem-unionʳ n [] (xcross c) q
-    xcross-tail n (vnz d s) c q             = mem-unionʳ n [] (xcross c) q
-    xcross-tail n (vz d s) c q              = mem-unionʳ n [] (xcross c) q
+    X : Bool → VCode ℕ → List ℕ
+    X = xs Q LI Pm
 
-    xcross-suffix : ∀ {c c₀} n → Suffix c c₀ → memN n (xcross c) ≡ true → memN n (xcross c₀) ≡ true
-    xcross-suffix n here             q = q
-    xcross-suffix n (there {i} {c} s) q = xcross-suffix n s (xcross-tail n i c q)
+    module UX = UnionFold (λ b → X (Q nothing (VBlock.body b)) (VBlock.body b))
 
-    in-graphˣ : ∀ {c} n → Pos f c → memN n (xcross c) ≡ true → memN n (Graph.xcross (graphOf f)) ≡ true
-    in-graphˣ n (inj₁ s)            q = UX.u-base n (xcross (VFun.entry f)) bs (xcross-suffix n s q)
-    in-graphˣ n (inj₂ (b , bi , s)) q = UX.u-elem n (xcross (VFun.entry f)) bs bi (xcross-suffix n s q)
+    xcross-suffix : ∀ {c c₀} n (s : Suffix c c₀) → memN n (X (Q (prevS s) c) c) ≡ true → memN n (X (Q nothing c₀) c₀) ≡ true
+    xcross-suffix n here              q = q
+    xcross-suffix n (there {i} {c} s) q =
+      xcross-suffix n s (mem-unionʳ n (atSig (Q (prevS s) (i ⨾ c)) i (proj₁ (walkQ (Q (just i) c) c))) (X (Q (just i) c) c) q)
 
-  cross-sig : ∀ {s′ as rs c} → Pos f (vop s′ as rs ⨾ c)
+    in-graphˣ : ∀ {c} n (p : Pos f c) → memN n (X (Q (prevP {F = f} p) c) c) ≡ true → memN n (Graph.xcross (graphOf Q f)) ≡ true
+    in-graphˣ n (inj₁ s)            q = UX.u-base n (X (Q nothing (VFun.entry f)) (VFun.entry f)) bs (xcross-suffix n s q)
+    in-graphˣ n (inj₂ (b , bi , s)) q = UX.u-elem n (X (Q nothing (VFun.entry f)) (VFun.entry f)) bs bi (xcross-suffix n s q)
+
+    at-op : ∀ {s′ as rs} c n q → q ≡ false → memN n (minusN (proj₁ (walk c)) rs) ≡ true → memN n (X q (vop s′ as rs ⨾ c)) ≡ true
+    at-op {s′} {as} {rs} c n q refl m =
+      mem-unionˡ n (minusN (proj₁ (walkQ q′ c)) rs) (X q′ c)
+        (subst (λ l → memN n (minusN l rs) ≡ true) (live-any loud Q LI Pm false q′ c) m)
+      where q′ = Q (just (vop s′ as rs)) c
+
+  cross-sig : ∀ {s′ as rs c} (p : Pos f (vop s′ as rs ⨾ c)) → Q (prevP {F = f} p) (vop s′ as rs ⨾ c) ≡ false
             → ∀ n → memN n (minusN (proj₁ (walk c)) rs) ≡ true → ((cs ⊓ k) ≤ᵇ col n) ≡ true
-  cross-sig {s′} {as} {rs} {c} p n q =
-    all-mem (λ x → (cs ⊓ k) ≤ᵇ col x) (Graph.xcross (graphOf f)) n xcross-ok
-      (in-graphˣ n p (mem-unionˡ n (minusN (proj₁ (walk c)) rs) (xcross c) q))
+  cross-sig {s′} {as} {rs} {c} p nq n q =
+    all-mem (λ x → (cs ⊓ k) ≤ᵇ col x) (Graph.xcross (graphOf Q f)) n xcross-ok (in-graphˣ n p (at-op {s′} {as} {rs} c n _ nq q))
 
   ----------------------------------------------------------------------
   -- ★ (D589) a block's facts: block `l` of the function, `b`
@@ -488,7 +475,8 @@ callOK VP g as rs = Data.Maybe.maybe′ (λ F → (Data.List.length as ≡ᵇ Da
 
 
 callI : List (VFun ℕ) → VIns ℕ → Bool
-callI VP (vcall g as rs) = callOK VP g as rs
+callI VP (vcall g as rs)  = callOK VP g as rs
+callI VP (vcallt g as rs) = callOK VP g as rs
 {-# CATCHALL #-}
 callI VP i               = true
 
@@ -573,22 +561,26 @@ allS-at p f {i} {c} (inj₂ (b , bi , s)) q =
   ∧-l {p i c} (allS-suffix p s (all-in (λ b → allS p (VBlock.body b)) (VFun.blocks f) bi (∧-r {allS p (VFun.entry f)} q)))
 
 module Valid (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : RegOps) where
-  open Once.LinCore.VCode.Compile.Emit.Emit fmt ldConst k ro using (colOf)
+  open Once.LinCore.VCode.Compile.Emit.Emit fmt ldConst k ro using (colOf; allocOf; quiet; usesF)
 
   -- the colours the check counts to: every clamped colour below it
   mOf : VFun ℕ → ℕ
-  mOf f = suc (proj₂ (Once.LinCore.VCode.Compile.Check.allocV fmt k (RegOps.sig-clob ro) f))
+  mOf f = suc (proj₂ (allocOf f))
+
+  -- the ops the emitter computes in line, at the colours it emits
+  quietOf : VFun ℕ → Quiet
+  quietOf f = quiet (usesF f) (λ n → colOf f n <ᵇ k)
 
   validF : VFun ℕ → Bool
-  validF f = checkF k (RegOps.sig-clob ro) f (colOf f) (mOf f) ∧ (all (λ b → uniqB (VBlock.params b)) (VFun.blocks f) ∧ targetsF f)
+  validF f = checkF k (RegOps.sig-clob ro) (quietOf f) f (colOf f) (mOf f) ∧ (all (λ b → uniqB (VBlock.params b)) (VFun.blocks f) ∧ targetsF f)
 
   module OfValid (f : VFun ℕ) (ok : validF f ≡ true) where
     -- the check's facts at this function, as one named instance (plan 0.152 A(2b)): importers use `OfValid.S`
-    module S = Sound k (RegOps.sig-clob ro) f (colOf f) (mOf f) (∧-l {checkF k (RegOps.sig-clob ro) f (colOf f) (mOf f)} ok)
+    module S = Sound k (RegOps.sig-clob ro) (quietOf f) f (colOf f) (mOf f) (∧-l {checkF k (RegOps.sig-clob ro) (quietOf f) f (colOf f) (mOf f)} ok)
 
     uniqAt : ∀ {l b} → blockAt (VFun.blocks f) l ≡ just b → uniqB (VBlock.params b) ≡ true
     uniqAt {l} e = all-at (λ b → uniqB (VBlock.params b)) (VFun.blocks f) l
-                     (∧-l {all (λ b → uniqB (VBlock.params b)) (VFun.blocks f)} (∧-r {checkF k (RegOps.sig-clob ro) f (colOf f) (mOf f)} ok)) e
+                     (∧-l {all (λ b → uniqB (VBlock.params b)) (VFun.blocks f)} (∧-r {checkF k (RegOps.sig-clob ro) (quietOf f) f (colOf f) (mOf f)} ok)) e
 
     targetsOK : targetsF f ≡ true
-    targetsOK = ∧-r {all (λ b → uniqB (VBlock.params b)) (VFun.blocks f)} (∧-r {checkF k (RegOps.sig-clob ro) f (colOf f) (mOf f)} ok)
+    targetsOK = ∧-r {all (λ b → uniqB (VBlock.params b)) (VFun.blocks f)} (∧-r {checkF k (RegOps.sig-clob ro) (quietOf f) f (colOf f) (mOf f)} ok)

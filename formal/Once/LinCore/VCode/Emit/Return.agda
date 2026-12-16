@@ -292,7 +292,7 @@ module RetStep (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : R
 ----------------------------------------------------------------------
 
 open import Once.LinCore.VCode.Syntax fmt using (module Machine; VFun; VCode; ret)
-open import Once.LinCore.VCode.Compile.Alloc fmt using (memN; minusN; unionN; module Walk)
+open import Once.LinCore.VCode.Compile.Alloc fmt using (memN; minusN; unionN; loud; module Walk)
 open import Once.LinCore.VCode.Compile.Check fmt using (module Defd)
 open import Once.LinCore.VCode.Emit.Names fmt using (module Sets; mem-minus)
 open import Once.LinCore.VCode.Emit.Joint fmt {FS} using (module Joint; Keeps; kp-load; kp-store; keeps-of; mem-union)
@@ -383,7 +383,7 @@ module JointRet (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ �
     module CS (P : FunP) = Sets {FlatState} {StoredValue FS} (CN.rdC P) (FunP.col P)
   module CE (P : FunP) = InFun (FunP.owner P) (FunP.B P) (FunP.fb P) (FunP.col P) (FunP.us P)
   private
-    module CW (P : FunP) = Walk (FunP.LI P) (FunP.Pm P)
+    module CW (P : FunP) = Walk loud (FunP.LI P) (FunP.Pm P)
 
   private
     tb′ : ∀ b → Data.Bool.T b → b ≡ true

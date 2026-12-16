@@ -51,7 +51,7 @@ open FlatState using (floc; falloc; fpc)
 open import Once.LinCore.VCode.Emit.Straight {FS} using (runS; runS-halted; pc-step; At; At-++ˡ; At-++ʳ; Straight; run-straight)
 open FlatStepsAPI {FS} using (FlatSteps; FlatSteps-++)
 open FlatEventTrace {FS} using (chain-ctrls; chain-ctrls-++)
-open import Once.LinCore.VCode.Compile.Alloc fmt using (memN; unionN; minusN; useI; defI; copyOf; pairs; module Walk)
+open import Once.LinCore.VCode.Compile.Alloc fmt using (memN; unionN; minusN; useI; defI; copyOf; pairs; loud; module Walk)
 
 private
   true≢false : true ≡ false → ⊥
@@ -325,7 +325,7 @@ module Fusion (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : Re
 module FuseCheck (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : RegOps) (owner : EntryId) (B fb : ℕ) (col : ℕ → ℕ) (us : List ℕ)
                  (LI Pm : ℕ → List ℕ) where
   open Fusion ldConst k ro owner B fb col us using (fusedAt)
-  open Walk LI Pm using (walk)
+  open Walk loud LI Pm using (walk)
 
   restDead : ℕ → VCode ℕ → Bool
   restDead h (i ⨾ c) = Data.Bool.not (memN h (proj₁ (walk c)))
@@ -358,7 +358,7 @@ module Joint (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → 
   private
     module IF = InFun owner B fb col us
   open Def {FlatState} {StoredValue FS} rdC col using (NamesAt)
-  open Walk LI Pm using (walk)
+  open Walk loud LI Pm using (walk)
   open OnWalk LI Pm col using (def-live; def-sep; move-sep; defs-live; defs-sep)
   open Defd LI Pm using (codeD)
   open P ldConst k ro B col using (FitsC)

@@ -107,39 +107,39 @@ d_SV_774 a0 = ()
 data T_SV_774
   = C_sv'45'unit_776 | C_sv'45'pair_778 T_SV_774 T_SV_774 |
     C_sv'45'inl_780 T_SV_774 | C_sv'45'inr_782 T_SV_774 |
-    C_sv'45'var_784 Integer |
-    C_sv'45'lit_788 MAlonzo.Code.Once.LinCore.Core.FlatTypes.T_Base_48
+    C_sv'45'var_784 Integer | C_sv'45'hidden_786 |
+    C_sv'45'lit_790 MAlonzo.Code.Once.LinCore.Core.FlatTypes.T_Base_48
                     AgdaAny |
-    C_sv'45'op_790 MAlonzo.Code.Once.LinCore.Core.Syntax.T_Sig_682
+    C_sv'45'op_792 MAlonzo.Code.Once.LinCore.Core.Syntax.T_Sig_682
                    T_SV_774 |
-    C_sv'45'lam1_800 MAlonzo.Code.Once.LinCore.Core.Syntax.T_Cx_730
+    C_sv'45'lam1_802 MAlonzo.Code.Once.LinCore.Core.Syntax.T_Cx_730
                      MAlonzo.Code.Once.LinCore.Core.Syntax.T_LTy_180
                      MAlonzo.Code.Once.LinCore.Core.Syntax.T_LTy_180
                      MAlonzo.Code.Once.LinCore.Core.Syntax.T_LTy_180
                      MAlonzo.Code.Once.LinCore.Core.Syntax.T_Defs_2570
                      MAlonzo.Code.Once.LinCore.Core.Syntax.T_Tm_818 T_SV_774 |
-    C_sv'45'lamω_810 MAlonzo.Code.Once.LinCore.Core.Syntax.T_Cx_730
+    C_sv'45'lamω_812 MAlonzo.Code.Once.LinCore.Core.Syntax.T_Cx_730
                      MAlonzo.Code.Once.LinCore.Core.Syntax.T_LTy_180
                      MAlonzo.Code.Once.LinCore.Core.Syntax.T_LTy_180
                      MAlonzo.Code.Once.LinCore.Core.Syntax.T_LTy_180
                      MAlonzo.Code.Once.LinCore.Core.Syntax.T_Defs_2570
                      MAlonzo.Code.Once.LinCore.Core.Syntax.T_Tm_818 T_SV_774 |
-    C_sv'45'lamω'7580'_820 MAlonzo.Code.Once.LinCore.Core.Syntax.T_Cx_730
+    C_sv'45'lamω'7580'_822 MAlonzo.Code.Once.LinCore.Core.Syntax.T_Cx_730
                            MAlonzo.Code.Once.LinCore.Core.Syntax.T_LTy_180
                            MAlonzo.Code.Once.LinCore.Core.Syntax.T_LTy_180
                            MAlonzo.Code.Once.LinCore.Core.Syntax.T_LTy_180
                            MAlonzo.Code.Once.LinCore.Core.Syntax.T_Defs_2570
                            MAlonzo.Code.Once.LinCore.Core.Syntax.T_Tm_818 T_SV_774 |
-    C_sv'45'ct_822 T_SV_774 | C_sv'45'in_824 T_SV_774 |
-    C_sv'45'cond_826 T_SV_774 T_SV_774 T_SV_774 |
-    C_sv'45'app_828 Integer T_SV_774
+    C_sv'45'ct_824 T_SV_774 | C_sv'45'in_826 T_SV_774 |
+    C_sv'45'cond_828 T_SV_774 T_SV_774 T_SV_774 |
+    C_sv'45'app_830 Integer T_SV_774
 -- Once.LinCore.CoreOpt.Normalise.distV
-d_distV_830 ::
+d_distV_832 ::
   MAlonzo.Code.Once.Spec.Numerics.T_TargetNum_6 ->
   T_SV_774 -> T_SV_774 -> Maybe T_SV_774
-d_distV_830 ~v0 v1 v2 = du_distV_830 v1 v2
-du_distV_830 :: T_SV_774 -> T_SV_774 -> Maybe T_SV_774
-du_distV_830 v0 v1
+d_distV_832 ~v0 v1 v2 = du_distV_832 v1 v2
+du_distV_832 :: T_SV_774 -> T_SV_774 -> Maybe T_SV_774
+du_distV_832 v0 v1
   = let v2 = coe MAlonzo.Code.Agda.Builtin.Maybe.C_nothing_18 in
     coe
       (case coe v1 of
@@ -151,19 +151,19 @@ du_distV_830 v0 v1
            -> coe
                 MAlonzo.Code.Agda.Builtin.Maybe.C_just_16
                 (coe C_sv'45'inr_782 (coe C_sv'45'pair_778 (coe v0) (coe v3)))
-         C_sv'45'cond_826 v3 v4 v5
+         C_sv'45'cond_828 v3 v4 v5
            -> coe
-                du_distM_832 (coe v3) (coe du_distV_830 (coe v0) (coe v4))
-                (coe du_distV_830 (coe v0) (coe v5))
+                du_distM_834 (coe v3) (coe du_distV_832 (coe v0) (coe v4))
+                (coe du_distV_832 (coe v0) (coe v5))
          _ -> coe v2)
 -- Once.LinCore.CoreOpt.Normalise.distM
-d_distM_832 ::
+d_distM_834 ::
   MAlonzo.Code.Once.Spec.Numerics.T_TargetNum_6 ->
   T_SV_774 -> Maybe T_SV_774 -> Maybe T_SV_774 -> Maybe T_SV_774
-d_distM_832 ~v0 v1 v2 v3 = du_distM_832 v1 v2 v3
-du_distM_832 ::
+d_distM_834 ~v0 v1 v2 v3 = du_distM_834 v1 v2 v3
+du_distM_834 ::
   T_SV_774 -> Maybe T_SV_774 -> Maybe T_SV_774 -> Maybe T_SV_774
-du_distM_832 v0 v1 v2
+du_distM_834 v0 v1 v2
   = let v3 = coe MAlonzo.Code.Agda.Builtin.Maybe.C_nothing_18 in
     coe
       (case coe v1 of
@@ -172,15 +172,9 @@ du_distM_832 v0 v1 v2
                 MAlonzo.Code.Agda.Builtin.Maybe.C_just_16 v5
                   -> coe
                        MAlonzo.Code.Agda.Builtin.Maybe.C_just_16
-                       (coe C_sv'45'cond_826 (coe v0) (coe v4) (coe v5))
+                       (coe C_sv'45'cond_828 (coe v0) (coe v4) (coe v5))
                 _ -> coe v3
          _ -> coe v3)
--- Once.LinCore.CoreOpt.Normalise.hidden
-d_hidden_866 ::
-  MAlonzo.Code.Once.Spec.Numerics.T_TargetNum_6 -> T_SV_774
-d_hidden_866 ~v0 = du_hidden_866
-du_hidden_866 :: T_SV_774
-du_hidden_866 = coe C_sv'45'var_784 (coe (2000 :: Integer))
 -- Once.LinCore.CoreOpt.Normalise.envOf
 d_envOf_868 ::
   MAlonzo.Code.Once.Spec.Numerics.T_TargetNum_6 ->
@@ -189,7 +183,7 @@ d_envOf_868 ~v0 v1 = du_envOf_868 v1
 du_envOf_868 ::
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_LTy_180 -> T_SV_774
 du_envOf_868 v0
-  = let v1 = coe C_sv'45'var_784 (coe (1000 :: Integer)) in
+  = let v1 = coe C_sv'45'hidden_786 in
     coe
       (case coe v0 of
          MAlonzo.Code.Once.LinCore.Core.Syntax.C_One_182
@@ -407,7 +401,7 @@ d_stepC_1008 v0 v1 v2 v3 v4 v5 v6 v7 v8 v9
               (coe v7) (coe v8) (coe v9) in
     coe
       (case coe v9 of
-         C_sv'45'cond_826 v11 v12 v13
+         C_sv'45'cond_828 v11 v12 v13
            -> coe
                 du_bindF_964
                 (coe
@@ -424,7 +418,7 @@ d_stepC_1008 v0 v1 v2 v3 v4 v5 v6 v7 v8 v9
                            (\ v15 ->
                               coe
                                 du_give_954
-                                (coe C_sv'45'cond_826 (coe v11) (coe v14) (coe v15))))))
+                                (coe C_sv'45'cond_828 (coe v11) (coe v14) (coe v15))))))
          _ -> coe v10)
 -- Once.LinCore.CoreOpt.Normalise.step
 d_step_1018 ::
@@ -594,25 +588,26 @@ d_step_1018 v0 v1 v2 v3 v4 v5 v6 v7 v8 v9
                          -> coe
                               d_nf_998 (coe v0) (coe v1) (coe v2) (coe v3) (coe v18) (coe v5)
                               (coe v6) (coe v16) (coe v8) (coe v19)
-                       C_sv'45'op_790 v19 v20
+                       C_sv'45'op_792 v19 v20
                          -> coe
                               du_bindF_964
                               (coe
                                  d_nf_998 (coe v0) (coe v1) (coe v2) (coe v3) (coe v17) (coe v5)
-                                 (coe v6) (coe v15) (coe v8) (coe du_hidden_866))
+                                 (coe v6) (coe v15) (coe v8) (coe C_sv'45'hidden_786))
                               (coe
                                  (\ v21 ->
                                     coe
                                       du_bindF_964
                                       (coe
                                          d_nf_998 (coe v0) (coe v1) (coe v2) (coe v3) (coe v18)
-                                         (coe v5) (coe v6) (coe v16) (coe v8) (coe du_hidden_866))
+                                         (coe v5) (coe v6) (coe v16) (coe v8)
+                                         (coe C_sv'45'hidden_786))
                                       (coe
                                          (\ v22 ->
                                             coe
                                               du_give_954
                                               (coe
-                                                 C_sv'45'cond_826 (coe v9) (coe v21) (coe v22))))))
+                                                 C_sv'45'cond_828 (coe v9) (coe v21) (coe v22))))))
                        _ -> coe v10
                 _ -> coe v10
          MAlonzo.Code.Once.LinCore.Core.Syntax.C_ldist_974
@@ -645,26 +640,27 @@ d_step_1018 v0 v1 v2 v3 v4 v5 v6 v7 v8 v9
                                                                     (coe
                                                                        C_sv'45'pair_778 (coe v25)
                                                                        (coe v27)))
-                                                          C_sv'45'op_790 v27 v28
+                                                          C_sv'45'op_792 v27 v28
                                                             -> coe
                                                                  du_give_954
                                                                  (coe
-                                                                    C_sv'45'cond_826 (coe v26)
+                                                                    C_sv'45'cond_828 (coe v26)
                                                                     (coe
                                                                        C_sv'45'inl_780
                                                                        (coe
                                                                           C_sv'45'pair_778 (coe v25)
-                                                                          (coe du_hidden_866)))
+                                                                          (coe C_sv'45'hidden_786)))
                                                                     (coe
                                                                        C_sv'45'inr_782
                                                                        (coe
                                                                           C_sv'45'pair_778 (coe v25)
-                                                                          (coe du_hidden_866))))
-                                                          C_sv'45'cond_826 v27 v28 v29
+                                                                          (coe
+                                                                             C_sv'45'hidden_786))))
+                                                          C_sv'45'cond_828 v27 v28 v29
                                                             -> coe
                                                                  du_maybeF_976
                                                                  (coe
-                                                                    du_distV_830 (coe v25)
+                                                                    du_distV_832 (coe v25)
                                                                     (coe v26))
                                                           _ -> coe v10
                                                    _ -> coe v10
@@ -676,12 +672,12 @@ d_step_1018 v0 v1 v2 v3 v4 v5 v6 v7 v8 v9
          MAlonzo.Code.Once.LinCore.Core.Syntax.C_lIn_980
            -> case coe v5 of
                 MAlonzo.Code.Once.LinCore.Core.Syntax.C_μt_196 v13
-                  -> coe du_give_954 (coe C_sv'45'in_824 (coe v9))
+                  -> coe du_give_954 (coe C_sv'45'in_826 (coe v9))
                 _ -> coe v10
          MAlonzo.Code.Once.LinCore.Core.Syntax.C_lclo_1020 v11 v12 v13 v14 v15 v16 v17 v19
            -> case coe v11 of
                 MAlonzo.Code.Once.LinCore.Core.Syntax.C_Idf_138
-                  -> coe du_give_954 (coe C_sv'45'ct_822 (coe v9))
+                  -> coe du_give_954 (coe C_sv'45'ct_824 (coe v9))
                 _ -> coe v10
          MAlonzo.Code.Once.LinCore.Core.Syntax.C_lapp_1034 v12 v17
            -> case coe v4 of
@@ -691,7 +687,7 @@ d_step_1018 v0 v1 v2 v3 v4 v5 v6 v7 v8 v9
                          -> case coe v9 of
                               C_sv'45'pair_778 v22 v23
                                 -> case coe v22 of
-                                     C_sv'45'ct_822 v24
+                                     C_sv'45'ct_824 v24
                                        -> coe
                                             du_label1_1036 (coe v0) (coe v1) (coe v21) (coe v19)
                                             (coe v5)
@@ -770,7 +766,7 @@ d_step_1018 v0 v1 v2 v3 v4 v5 v6 v7 v8 v9
            -> case coe v3 of
                 MAlonzo.Code.Once.LinCore.Core.Syntax.C_Ct_190 v17 v18
                   -> case coe v8 of
-                       C_sv'45'ct_822 v19
+                       C_sv'45'ct_824 v19
                          -> coe
                               du_labelω_1054 (coe v0) (coe v1) (coe v18) (coe v4) (coe v5)
                               (coe du_findBody_924 (coe v2) (coe v6) (coe v16)) (coe v19)
@@ -783,7 +779,7 @@ d_step_1018 v0 v1 v2 v3 v4 v5 v6 v7 v8 v9
                   -> coe
                        du_give_954
                        (coe
-                          C_sv'45'lam1_800 (coe v2) (coe v4) (coe v20) (coe v21) (coe v6)
+                          C_sv'45'lam1_802 (coe v2) (coe v4) (coe v20) (coe v21) (coe v6)
                           (coe v16) (coe v9))
                 _ -> coe v10
          MAlonzo.Code.Once.LinCore.Core.Syntax.C_llamω_1134 v16 v17
@@ -792,7 +788,7 @@ d_step_1018 v0 v1 v2 v3 v4 v5 v6 v7 v8 v9
                   -> coe
                        du_give_954
                        (coe
-                          C_sv'45'lamω_810 (coe v2) (coe v4) (coe v20) (coe v21) (coe v6)
+                          C_sv'45'lamω_812 (coe v2) (coe v4) (coe v20) (coe v21) (coe v6)
                           (coe v16) (coe v9))
                 _ -> coe v10
          MAlonzo.Code.Once.LinCore.Core.Syntax.C_lev_1144
@@ -803,7 +799,7 @@ d_step_1018 v0 v1 v2 v3 v4 v5 v6 v7 v8 v9
                          -> case coe v9 of
                               C_sv'45'pair_778 v21 v22
                                 -> case coe v21 of
-                                     C_sv'45'lam1_800 v23 v24 v25 v26 v27 v28 v29
+                                     C_sv'45'lam1_802 v23 v24 v25 v26 v27 v28 v29
                                        -> coe
                                             d_nf_998 (coe v0) (coe v1) (coe v23)
                                             (coe MAlonzo.Code.Once.LinCore.Core.Syntax.C_One_182)
@@ -821,12 +817,12 @@ d_step_1018 v0 v1 v2 v3 v4 v5 v6 v7 v8 v9
                 MAlonzo.Code.Once.LinCore.Core.Syntax.C_Fn_192 v14 v15 v16 v17
                   -> case coe v8 of
                        C_sv'45'var_784 v18
-                         -> coe du_give_954 (coe C_sv'45'app_828 (coe v18) (coe v9))
-                       C_sv'45'lamω_810 v18 v19 v20 v21 v22 v23 v24
+                         -> coe du_give_954 (coe C_sv'45'app_830 (coe v18) (coe v9))
+                       C_sv'45'lamω_812 v18 v19 v20 v21 v22 v23 v24
                          -> coe
                               d_nf_998 (coe v0) (coe v1) (coe v18) (coe v19) (coe v20) (coe v21)
                               (coe v22) (coe v23) (coe v24) (coe v9)
-                       C_sv'45'lamω'7580'_820 v18 v19 v20 v21 v22 v23 v24
+                       C_sv'45'lamω'7580'_822 v18 v19 v20 v21 v22 v23 v24
                          -> coe
                               d_nf_998 (coe v0) (coe v1) (coe v18) (coe v19) (coe v20) (coe v21)
                               (coe v22)
@@ -856,7 +852,7 @@ d_step_1018 v0 v1 v2 v3 v4 v5 v6 v7 v8 v9
                   -> coe
                        du_give_954
                        (coe
-                          C_sv'45'lamω'7580'_820 (coe v2) (coe v4) (coe v20) (coe v21)
+                          C_sv'45'lamω'7580'_822 (coe v2) (coe v4) (coe v20) (coe v21)
                           (coe v6) (coe v16) (coe v9))
                 _ -> coe v10
          MAlonzo.Code.Once.LinCore.Core.Syntax.C_levω_1176
@@ -868,8 +864,8 @@ d_step_1018 v0 v1 v2 v3 v4 v5 v6 v7 v8 v9
                               C_sv'45'pair_778 v21 v22
                                 -> case coe v21 of
                                      C_sv'45'var_784 v23
-                                       -> coe du_give_954 (coe C_sv'45'app_828 (coe v23) (coe v22))
-                                     C_sv'45'lamω_810 v23 v24 v25 v26 v27 v28 v29
+                                       -> coe du_give_954 (coe C_sv'45'app_830 (coe v23) (coe v22))
+                                     C_sv'45'lamω_812 v23 v24 v25 v26 v27 v28 v29
                                        -> coe
                                             d_nf_998 (coe v0) (coe v1) (coe v23)
                                             (coe MAlonzo.Code.Once.LinCore.Core.Syntax.C_One_182)
@@ -883,7 +879,7 @@ d_step_1018 v0 v1 v2 v3 v4 v5 v6 v7 v8 v9
                                                (coe v28))
                                             (coe C_sv'45'unit_776)
                                             (coe C_sv'45'pair_778 (coe v29) (coe v22))
-                                     C_sv'45'lamω'7580'_820 v23 v24 v25 v26 v27 v28 v29
+                                     C_sv'45'lamω'7580'_822 v23 v24 v25 v26 v27 v28 v29
                                        -> coe
                                             d_nf_998 (coe v0) (coe v1) (coe v23)
                                             (coe MAlonzo.Code.Once.LinCore.Core.Syntax.C_One_182)
@@ -899,13 +895,13 @@ d_step_1018 v0 v1 v2 v3 v4 v5 v6 v7 v8 v9
          MAlonzo.Code.Once.LinCore.Core.Syntax.C_lconst_1196 v13
            -> case coe v5 of
                 MAlonzo.Code.Once.LinCore.Core.Syntax.C_Bt_198 v14
-                  -> coe du_give_954 (coe C_sv'45'lit_788 (coe v14) (coe v13))
+                  -> coe du_give_954 (coe C_sv'45'lit_790 (coe v14) (coe v13))
                 _ -> coe v10
          MAlonzo.Code.Once.LinCore.Core.Syntax.C_lop_1202 v11
            -> coe
                 MAlonzo.Code.Data.Bool.Base.du_if_then_else__44
                 (coe du_pureSig_880 (coe v11))
-                (coe du_give_954 (coe C_sv'45'op_790 (coe v11) (coe v9)))
+                (coe du_give_954 (coe C_sv'45'op_792 (coe v11) (coe v9)))
                 (\ v13 -> coe du_unread_950)
          _ -> coe v10)
 -- Once.LinCore.CoreOpt.Normalise.label1

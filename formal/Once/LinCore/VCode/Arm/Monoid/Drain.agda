@@ -140,7 +140,7 @@ module D {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ
     σ k e m = vstate frm bl k e m st
 
     -- ★ a walk's two steps (`vmov p cl ⨾ vld n cl cellLink`): the cell kept as the previous, its link loaded
-    record Walk (p n cl : ℕ) (k : VCode ℕ) (e : Env) (m : Mem) (i : Id) (w : W) : Set where
+    record Walk loud (p n cl : ℕ) (k : VCode ℕ) (e : Env) (m : Mem) (i : Id) (w : W) : Set where
       field
         e₂  : Env
         m₂  : Mem
@@ -206,15 +206,15 @@ module D {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ
                       (λ _ → tt) (go-0 (σ endZC e₃ m₂)))
                ; f-e = trans (set-miss (set e₂ f₅ f) l₅ (cellPtr i) f₅ (ne (λ ()))) (set-hit e₂ f₅ f)
                ; l-e = set-hit (set e₂ f₅ f) l₅ (cellPtr i)
-               ; kpt = Walk.kpt R }
+               ; kpt = Walk.kpt loud R }
         where
           WR = walk p₃ n₃ cl₃ n₃ endZL (f₃ ∷ p₃ ∷ []) drainL (n₃ ∷ f₃ ∷ []) e m {i} {nilW} (ne (λ ())) (ne (λ ())) ecl hn hm
           R  = proj₁ WR
           e₂ = Walk.e₂ R
           m₂ = Walk.m₂ R
-          hm₂ = Kept.k-hlt (Walk.kpt R)
+          hm₂ = Kept.k-hlt (Walk.kpt loud R)
           ef₂ : e₂ f₃ ≡ just f
-          ef₂ = trans (Walk.old R f₃ (ne (λ ())) (ne (λ ()))) ef
+          ef₂ = trans (Walk.old loud R f₃ (ne (λ ())) (ne (λ ()))) ef
           e₃ = sets e₂ (f₅ ∷ l₅ ∷ []) (f ∷ cellPtr i ∷ [])
       drain (h′ ∷ hs′) (i′ ∷ is′) {i} {h} {f} e m ecl ef (_ , hh , n , hn , (refl , rest′)) hm =
         record { e′ = DOut.e′ Q ; m′ = DOut.m′ Q
@@ -224,21 +224,21 @@ module D {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ
                              (jump-eq (σ brtD e₂ m₂) drainL (n₃ ∷ f₃ ∷ []) bd (gets2 e₂ {n₃} {f₃} (Walk.n-e R) ef₂)))
                       (λ _ → tt) (DOut.run Q))
                ; f-e = DOut.f-e Q ; l-e = DOut.l-e Q
-               ; kpt = kept-trans (Walk.kpt R) (DOut.kpt Q) }
+               ; kpt = kept-trans (Walk.kpt loud R) (DOut.kpt Q) }
         where
           WR = walk p₃ n₃ cl₃ n₃ endZL (f₃ ∷ p₃ ∷ []) drainL (n₃ ∷ f₃ ∷ []) e m {i} {cellPtr i′} (ne (λ ())) (ne (λ ())) ecl hn hm
           R  = proj₁ WR
           e₂ = Walk.e₂ R
           m₂ = Walk.m₂ R
-          hm₂ = Kept.k-hlt (Walk.kpt R)
+          hm₂ = Kept.k-hlt (Walk.kpt loud R)
           ef₂ : e₂ f₃ ≡ just f
-          ef₂ = trans (Walk.old R f₃ (ne (λ ())) (ne (λ ()))) ef
+          ef₂ = trans (Walk.old loud R f₃ (ne (λ ())) (ne (λ ()))) ef
           e₃ = sets e₂ (cl₃ ∷ f₃ ∷ []) (cellPtr i′ ∷ f ∷ [])
           Q : DOut e₃ m₂ hs′ is′ i′ f
           Q = drain hs′ is′ {i′} {h′} {f} e₃ m₂
                 (trans (set-miss (set e₂ cl₃ (cellPtr i′)) f₃ f cl₃ (ne (λ ()))) (set-hit e₂ cl₃ (cellPtr i′)))
                 (set-hit (set e₂ cl₃ (cellPtr i′)) f₃ f)
-                (lseg-stable (Kept.k-heap (Walk.kpt R)) (h′ ∷ hs′) (i′ ∷ is′) (refl , rest′)) hm₂
+                (lseg-stable (Kept.k-heap (Walk.kpt loud R)) (h′ ∷ hs′) (i′ ∷ is′) (refl , rest′)) hm₂
 
       ------------------------------------------------------------------
       -- ★ THE CONS LOOP: from a cell, over the units, to an end (at the first zero, or at the nil)
@@ -356,13 +356,13 @@ module D {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ
                              (λ _ → tt) (go-0 (σ endUC e₃ (Walk.m₂ R))))))
           ; f-e = trans (set-miss (set (Walk.e₂ R) f₄ f) l₄ (cellPtr i) f₄ (ne (λ ()))) (set-hit (Walk.e₂ R) f₄ f)
           ; l-e = set-hit (set (Walk.e₂ R) f₄ f) l₄ (cellPtr i)
-          ; kpt = kept-trans (Side.kpt S) (Walk.kpt R)
+          ; kpt = kept-trans (Side.kpt S) (Walk.kpt loud R)
           ; val = unit-at z b c q }
           where
             e₁ = Side.e₁ S
             m₁ = Side.m₁ S
             e₂ = sets e₁ (cl₂ ∷ f₂ ∷ []) (cellPtr i ∷ f ∷ [])
-            hmR = Kept.k-hlt (Walk.kpt R)
+            hmR = Kept.k-hlt (Walk.kpt loud R)
             e₃ = sets (Walk.e₂ R) (f₄ ∷ l₄ ∷ []) (f ∷ cellPtr i ∷ [])
         -- the next cell: the cons block again, from it
         unitK (b′ ∷ bs′) (i′ ∷ is′) {i} {b} {f} {e} {m} S (_ , hh , n , hn , (refl , rest′)) hm q R GW = record
@@ -375,20 +375,20 @@ module D {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ
                                     (jump-eq (σ brtU (Walk.e₂ R) (Walk.m₂ R)) consL (n₂ ∷ f₂ ∷ []) bc (gets2 (Walk.e₂ R) {n₂} {f₂} (Walk.n-e R) (efR S R))))
                              (λ _ → tt) (COut.run Q))))
           ; f-e = COut.f-e Q ; l-e = COut.l-e Q
-          ; kpt = kept-trans (kept-trans (Side.kpt S) (Walk.kpt R)) (COut.kpt Q)
+          ; kpt = kept-trans (kept-trans (Side.kpt S) (Walk.kpt loud R)) (COut.kpt Q)
           ; val = trans (unit-at z b (foldr (caseOp z) c bs′′) q) (COut.val Q) }
           where
             bs′′ = b′ ∷ bs′
             e₁ = Side.e₁ S
             m₁ = Side.m₁ S
             e₂ = sets e₁ (cl₂ ∷ f₂ ∷ []) (cellPtr i ∷ f ∷ [])
-            hmR = Kept.k-hlt (Walk.kpt R)
+            hmR = Kept.k-hlt (Walk.kpt loud R)
             e₃ = sets (Walk.e₂ R) (cl₁ ∷ f₁ ∷ []) (cellPtr i′ ∷ f ∷ [])
             Q : COut e₃ (Walk.m₂ R) (b′ ∷ bs′) is′ i′ f
             Q = cons bs′ is′ {i′} {b′} {f} e₃ (Walk.m₂ R)
                   (trans (set-miss (set (Walk.e₂ R) cl₁ (cellPtr i′)) f₁ f cl₁ (ne (λ ()))) (set-hit (Walk.e₂ R) cl₁ (cellPtr i′)))
                   (set-hit (set (Walk.e₂ R) cl₁ (cellPtr i′)) f₁ f)
-                  (lseg-stable (λ l → trans (Kept.k-heap (Walk.kpt R) l) (Kept.k-heap (Side.kpt S) l)) (tagW b′ ∷ map tagW bs′) (i′ ∷ is′) (refl , rest′))
+                  (lseg-stable (λ l → trans (Kept.k-heap (Walk.kpt loud R) l) (Kept.k-heap (Side.kpt S) l)) (tagW b′ ∷ map tagW bs′) (i′ ∷ is′) (refl , rest′))
                   hmR
 
         -- the unit's side's jump
@@ -401,7 +401,7 @@ module D {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ
         -- the first cell, at the walk's end
         efR : ∀ {e : Env} {m} {i b f w} (S : Side e m i b f) (R : Walk p₂ n₂ cl₂ brtU (sets (Side.e₁ S) (cl₂ ∷ f₂ ∷ []) (cellPtr i ∷ f ∷ [])) (Side.m₁ S) i w)
             → Walk.e₂ R f₂ ≡ just f
-        efR {i = i} {f = f} S R = trans (Walk.old R f₂ (ne (λ ())) (ne (λ ()))) (set-hit (set (Side.e₁ S) cl₂ (cellPtr i)) f₂ f)
+        efR {i = i} {f = f} S R = trans (Walk.old loud R f₂ (ne (λ ())) (ne (λ ()))) (set-hit (set (Side.e₁ S) cl₂ (cellPtr i)) f₂ f)
 
       ------------------------------------------------------------------
       -- ★ THE ENDS: the segment freed, the tag returned

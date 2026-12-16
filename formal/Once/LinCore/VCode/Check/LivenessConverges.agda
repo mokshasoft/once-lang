@@ -36,7 +36,7 @@ open import Data.Sum.Base using (_⊎_; inj₁; inj₂)
 open import Data.Empty using (⊥-elim)
 open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; trans; cong; cong₂; subst; subst₂)
 open import Once.LinCore.VCode.Syntax fmt using (VFun; module VFun; VBlock; module VBlock; _⨾_; jmp; brt; ret; leave)
-open import Once.LinCore.VCode.Compile.Alloc fmt using (eqN; eqL; memN; unionN; minusN; useI; defI; module Walk; lookupL; paramsOf; livesF; liveIns)
+open import Once.LinCore.VCode.Compile.Alloc fmt using (eqN; eqL; memN; unionN; minusN; useI; defI; loud; module Walk; lookupL; paramsOf; livesF; liveIns)
 open import Once.LinCore.VCode.Compile.Check fmt using (fixB)
 open import Once.LinCore.VCode.Emit.Names fmt using (mem-unionˡ; mem-unionʳ; minus-mem; mem-minus)
 open import Once.LinCore.VCode.Check.LivenessRounds fmt using (stepL)
@@ -84,7 +84,7 @@ Imp x A B = ∀ l → memN x (A l) ≡ true → memN x (B l) ≡ true
 ----------------------------------------------------------------------
 
 module _ (x : ℕ) (P : ℕ → List ℕ) (A B : ℕ → List ℕ) (h : Imp x A B) where
-  jl-mono : ∀ l as → memN x (Walk.jlive A P l as) ≡ true → memN x (Walk.jlive B P l as) ≡ true
+  jl-mono : ∀ l as → memN x (Walk.jlive loud A P l as) ≡ true → memN x (Walk.jlive loud B P l as) ≡ true
   jl-mono l as m = side (mem-union′ x as (minusN (A l) (P l)) m)
     where
       side : (memN x as ≡ true) ⊎ (memN x (minusN (A l) (P l)) ≡ true) → memN x (unionN as (minusN (B l) (P l))) ≡ true
@@ -92,27 +92,27 @@ module _ (x : ℕ) (P : ℕ → List ℕ) (A B : ℕ → List ℕ) (h : Imp x A 
       side (inj₂ q) = mem-unionʳ x as (minusN (B l) (P l))
                         (mem-minus x (B l) (P l) (h l (proj₁ (minus-mem x (A l) (P l) q))) (proj₂ (minus-mem x (A l) (P l) q)))
 
-  walk-mono : ∀ c → memN x (proj₁ (Walk.walk3 A P c)) ≡ true → memN x (proj₁ (Walk.walk3 B P c)) ≡ true
-  walk-mono (i ⨾ c) m = side (mem-union′ x (useI i) (minusN (proj₁ (Walk.walk3 A P c)) (defI i)) m)
+  walk-mono : ∀ c → memN x (proj₁ (Walk.walk3 loud A P c)) ≡ true → memN x (proj₁ (Walk.walk3 loud B P c)) ≡ true
+  walk-mono (i ⨾ c) m = side (mem-union′ x (useI i) (minusN (proj₁ (Walk.walk3 loud A P c)) (defI i)) m)
     where
-      side : (memN x (useI i) ≡ true) ⊎ (memN x (minusN (proj₁ (Walk.walk3 A P c)) (defI i)) ≡ true)
-           → memN x (unionN (useI i) (minusN (proj₁ (Walk.walk3 B P c)) (defI i))) ≡ true
-      side (inj₁ q) = mem-unionˡ x (useI i) (minusN (proj₁ (Walk.walk3 B P c)) (defI i)) q
+      side : (memN x (useI i) ≡ true) ⊎ (memN x (minusN (proj₁ (Walk.walk3 loud A P c)) (defI i)) ≡ true)
+           → memN x (unionN (useI i) (minusN (proj₁ (Walk.walk3 loud B P c)) (defI i))) ≡ true
+      side (inj₁ q) = mem-unionˡ x (useI i) (minusN (proj₁ (Walk.walk3 loud B P c)) (defI i)) q
       side (inj₂ q) =
-        mem-unionʳ x (useI i) (minusN (proj₁ (Walk.walk3 B P c)) (defI i))
-          (mem-minus x (proj₁ (Walk.walk3 B P c)) (defI i) (walk-mono c (proj₁ (minus-mem x (proj₁ (Walk.walk3 A P c)) (defI i) q)))
-                     (proj₂ (minus-mem x (proj₁ (Walk.walk3 A P c)) (defI i) q)))
+        mem-unionʳ x (useI i) (minusN (proj₁ (Walk.walk3 loud B P c)) (defI i))
+          (mem-minus x (proj₁ (Walk.walk3 loud B P c)) (defI i) (walk-mono c (proj₁ (minus-mem x (proj₁ (Walk.walk3 loud A P c)) (defI i) q)))
+                     (proj₂ (minus-mem x (proj₁ (Walk.walk3 loud A P c)) (defI i) q)))
   walk-mono (jmp l as) m = jl-mono l as m
-  walk-mono (brt t l₀ a₀ l₁ a₁) m = side (mem-union′ x (t ∷ []) (unionN (Walk.jlive A P l₀ a₀) (Walk.jlive A P l₁ a₁)) m)
+  walk-mono (brt t l₀ a₀ l₁ a₁) m = side (mem-union′ x (t ∷ []) (unionN (Walk.jlive loud A P l₀ a₀) (Walk.jlive loud A P l₁ a₁)) m)
     where
-      UB = unionN (Walk.jlive B P l₀ a₀) (Walk.jlive B P l₁ a₁)
-      inner : (memN x (Walk.jlive A P l₀ a₀) ≡ true) ⊎ (memN x (Walk.jlive A P l₁ a₁) ≡ true) → memN x UB ≡ true
-      inner (inj₁ q) = mem-unionˡ x (Walk.jlive B P l₀ a₀) (Walk.jlive B P l₁ a₁) (jl-mono l₀ a₀ q)
-      inner (inj₂ q) = mem-unionʳ x (Walk.jlive B P l₀ a₀) (Walk.jlive B P l₁ a₁) (jl-mono l₁ a₁ q)
-      side : (memN x (t ∷ []) ≡ true) ⊎ (memN x (unionN (Walk.jlive A P l₀ a₀) (Walk.jlive A P l₁ a₁)) ≡ true)
+      UB = unionN (Walk.jlive loud B P l₀ a₀) (Walk.jlive loud B P l₁ a₁)
+      inner : (memN x (Walk.jlive loud A P l₀ a₀) ≡ true) ⊎ (memN x (Walk.jlive loud A P l₁ a₁) ≡ true) → memN x UB ≡ true
+      inner (inj₁ q) = mem-unionˡ x (Walk.jlive loud B P l₀ a₀) (Walk.jlive loud B P l₁ a₁) (jl-mono l₀ a₀ q)
+      inner (inj₂ q) = mem-unionʳ x (Walk.jlive loud B P l₀ a₀) (Walk.jlive loud B P l₁ a₁) (jl-mono l₁ a₁ q)
+      side : (memN x (t ∷ []) ≡ true) ⊎ (memN x (unionN (Walk.jlive loud A P l₀ a₀) (Walk.jlive loud A P l₁ a₁)) ≡ true)
            → memN x (unionN (t ∷ []) UB) ≡ true
       side (inj₁ q) = mem-unionˡ x (t ∷ []) UB q
-      side (inj₂ q) = mem-unionʳ x (t ∷ []) UB (inner (mem-union′ x (Walk.jlive A P l₀ a₀) (Walk.jlive A P l₁ a₁) q))
+      side (inj₂ q) = mem-unionʳ x (t ∷ []) UB (inner (mem-union′ x (Walk.jlive loud A P l₀ a₀) (Walk.jlive loud A P l₁ a₁) q))
   walk-mono (ret xs) m = m
   walk-mono leave    ()
 
@@ -124,7 +124,7 @@ map-mono x g g′ h (b ∷ bs) (suc l) m = map-mono x g g′ h bs l m
 
 step-mono : ∀ x bs (L L′ : List (List ℕ)) → Imp x (lookupL L) (lookupL L′) → Imp x (lookupL (stepL bs L)) (lookupL (stepL bs L′))
 step-mono x bs L L′ h l m =
-  map-mono x (λ b → proj₁ (Walk.walk (lookupL L) (paramsOf bs) (VBlock.body b))) (λ b → proj₁ (Walk.walk (lookupL L′) (paramsOf bs) (VBlock.body b)))
+  map-mono x (λ b → proj₁ (Walk.walk loud (lookupL L) (paramsOf bs) (VBlock.body b))) (λ b → proj₁ (Walk.walk loud (lookupL L′) (paramsOf bs) (VBlock.body b)))
     (λ b → walk-mono x (paramsOf bs) (lookupL L) (lookupL L′) h (VBlock.body b)) bs l m
 
 ----------------------------------------------------------------------
@@ -152,7 +152,7 @@ module Conv (bs : List (VBlock ℕ)) where
 
   iter-beyond : ∀ x r l → len ≤ l → memN x (lookupL (iter r) l) ≡ false
   iter-beyond x zero    l q = cong (memN x) (beyond (λ _ → []) bs l q)
-  iter-beyond x (suc r) l q = cong (memN x) (beyond (λ b → proj₁ (Walk.walk (lookupL (iter r)) (paramsOf bs) (VBlock.body b))) bs l q)
+  iter-beyond x (suc r) l q = cong (memN x) (beyond (λ b → proj₁ (Walk.walk loud (lookupL (iter r)) (paramsOf bs) (VBlock.body b))) bs l q)
 
   -- the rounds climb
   chain : ∀ x r → Imp x (lookupL (iter r)) (lookupL (iter (suc r)))
@@ -251,7 +251,7 @@ module Conv (bs : List (VBlock ℕ)) where
   fixB-of R post = gen 0 bs (λ i x m → subst (λ z → memN x (lookupL R z) ≡ true) (sym (+-identityʳ i)) (post x i m))
     where
       g : VBlock ℕ → List ℕ
-      g b = proj₁ (Walk.walk (lookupL R) (paramsOf bs) (VBlock.body b))
+      g b = proj₁ (Walk.walk loud (lookupL R) (paramsOf bs) (VBlock.body b))
       gen : ∀ l₀ bs′ → (∀ i x → memN x (lookupL (map g bs′) i) ≡ true → memN x (lookupL R (i + l₀)) ≡ true)
           → fixB (lookupL R) (paramsOf bs) l₀ bs′ ≡ true
       gen l₀ []        h = refl

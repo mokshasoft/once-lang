@@ -58,7 +58,7 @@ open import Once.LinCore.VCode.Emit.Straight {FS} using (runS; At; st-load; Stra
 open import Once.LinCore.Core.Syntax fmt using (Sig; module Sig)
 open import Once.LinCore.VCode.Syntax fmt using (module Step; module Machine; VFun; VBlock; module VBlock; vop; vnz; brt; _⨾_)
 open import Once.LinCore.VCode.Compile.Check fmt using (module Defd; subN)
-open import Once.LinCore.VCode.Compile.Alloc fmt using (memN; unionN; minusN; module Walk)
+open import Once.LinCore.VCode.Compile.Alloc fmt using (memN; unionN; minusN; loud; module Walk)
 open import Once.LinCore.VCode.Emit.Lit fmt {FS} using (module Rel)
 open import Once.LinCore.VCode.Emit.StraightPost fmt {FS} using (module P)
 open import Once.LinCore.VCode.Emit.Store fmt {FS} using (module StoreStep)
@@ -123,7 +123,7 @@ module JointCmpJ (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ 
   open InFun owner B fb col us using (codeC; insC; consT; orC; cmpC; once; Mem′; noMem; spillRegs; opRegs; cmpOfE; movesTo; brc; brtK; lab)
   open Def {FlatState} {StoredValue FS} rdC col using (NamesAt)
   open Defd LI Pm using (codeD; jumpD)
-  open Walk LI Pm using (walk; jlive)
+  open Walk loud LI Pm using (walk; jlive)
 
   -- the arms: their labels and arguments by the test's answer, their names live before the SigOp
   module ArmNames (as : List ℕ) (a t a′ t′ l₀ : ℕ) (a₀ : List ℕ) (l₁ : ℕ) (a₁ : List ℕ) where

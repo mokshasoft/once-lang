@@ -12,7 +12,7 @@
 --   * a label the table holds, applied: its body runs (`lapp`, `bapp`), over the labels before it.
 --
 -- Not followed (`unread`): a fold, a loop, a cell built or opened, a ν, an SigOp that is the world's
--- (D676), and a case or a call on an input it knows nothing of (`sv-var`).
+-- (D676), and a case or a call on an input it knows nothing of (`sv-hidden`).
 --
 -- A closure's or a label's body is not a subterm of its call, so the run goes by FUEL, twice: `nf d`
 -- recurs on the depth `d` (Agda's measure), and every term run takes one step from a budget that
@@ -50,6 +50,7 @@ data SV : Set where
   sv-pair : SV → SV → SV
   sv-inl sv-inr : SV → SV
   sv-var  : ℕ → SV
+  sv-hidden : SV                                                   -- something nothing is known of: never called, never read
   sv-lit  : ∀ {b} → Lit b → SV
   sv-op   : Sig → SV → SV
   sv-lam1  : ∀ {Γ X A B} → Defs Γ → LTm Γ (X ⊗t A) B → SV → SV     -- `llam`: one-shot
@@ -60,7 +61,6 @@ data SV : Set where
   sv-cond  : SV → SV → SV → SV                                     -- (prototype, SA) a case on a test `c`: its inl's, its inr's
   sv-app   : ℕ → SV → SV                                           -- (plan 0.159 C7) a symbol that is a function, called
 
--- a lent environment's symbolic value from its type: its structure, hidden below it
 -- (prototype, SA) a distribution over a sum's value: its sides, a conditional's each
 distV : SV → SV → Maybe SV
 distM : SV → Maybe SV → Maybe SV → Maybe SV
@@ -73,15 +73,12 @@ distM c (just a) (just b) = just (sv-cond c a b)
 {-# CATCHALL #-}
 distM c a b = nothing
 
--- (prototype, SA) a test's payload: read by no recogniser
-hidden : SV
-hidden = sv-var 2000
-
+-- a lent environment's symbolic value from its type: its structure, hidden below it
 envOf : LTy → SV
 envOf One      = sv-unit
 envOf (A ⊗t B) = sv-pair (envOf A) (envOf B)
 {-# CATCHALL #-}
-envOf _        = sv-var 1000
+envOf _        = sv-hidden
 
 ------------------------------------------------------------------------
 -- 2. What is followed: the compiler's own SigOps, and the table's bodies
@@ -174,10 +171,10 @@ mutual
   step d ds ldist e (sv-pair x (sv-inl a)) = give (sv-inl (sv-pair x a))
   step d ds ldist e (sv-pair x (sv-inr b)) = give (sv-inr (sv-pair x b))
   -- (prototype, SA) a test's sides, its payload hidden; a conditional's sides distributed each
-  step d ds ldist e (sv-pair x (sv-op s v)) = give (sv-cond (sv-op s v) (sv-inl (sv-pair x hidden)) (sv-inr (sv-pair x hidden)))
+  step d ds ldist e (sv-pair x (sv-op s v)) = give (sv-cond (sv-op s v) (sv-inl (sv-pair x sv-hidden)) (sv-inr (sv-pair x sv-hidden)))
   step d ds ldist e (sv-pair x (sv-cond c a b)) = maybeF (distV x (sv-cond c a b))
   step d ds (lcase f g) e (sv-op s v) =
-    bindF (nf d ds f e hidden) λ a′ → bindF (nf d ds g e hidden) λ b′ → give (sv-cond (sv-op s v) a′ b′)
+    bindF (nf d ds f e sv-hidden) λ a′ → bindF (nf d ds g e sv-hidden) λ b′ → give (sv-cond (sv-op s v) a′ b′)
   step d ds (lend b) e (sv-pair x a) = bindF (nf d ds b (sv-pair e x) a) λ y → give (sv-pair x y)
   step d ds (blift f) e x      = nf d ds f sv-unit x
   step d ds (bfst f) (sv-pair e₁ _) x = nf d ds f e₁ x

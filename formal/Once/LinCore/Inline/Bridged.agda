@@ -47,7 +47,7 @@ open import Once.LinCore.Inline.Pass using (Same; module RefsKept; opt-inl)
 import Once.LinCore.Bridge.Program.Build
 module ET = Once.LinCore.Bridge.Program.Build fmt
 open import Once.LinCore.Bridge.Program.Build fmt using (TypeIn; NamesOK)
-open import Once.LinCore.Bridge.Program.Linked fmt using (type-there; module Walk; module Prog; graded; main-graded; found; main-found; ExprProgram)
+open import Once.LinCore.Bridge.Program.Linked fmt using (type-there; loud; module Walk; module Prog; graded; main-graded; found; main-found; ExprProgram)
 
 ------------------------------------------------------------------------
 -- 1. THE KEYS, in the table's order.
@@ -86,7 +86,7 @@ names-same ((n , _) ∷ s) (a ∷ nd) = apart-same n s a ∷ names-same s nd
 -- at their grade in the definitions before it, its FFI declared.
 ------------------------------------------------------------------------
 
-module Walked (σ : ISig) (d : Decider) where
+loud; module Walked (σ : ISig) (d : Decider) where
   open Walk σ using (Bodies)
 
   -- the references' property over the definitions `pre` (the table before one)
@@ -144,7 +144,7 @@ module At {m ir} (EP : ExprProgram m ir) (d : Decider) where
   namesᵢ : NamesOK tlᵢ
   namesᵢ = names-same same names
 
-  bodᵢ : Walk.Bodies (moduleSig m) tlᵢ
+  bodᵢ : Walk.Bodies loud (moduleSig m) tlᵢ
   bodᵢ = Walked.bodies-pass (moduleSig m) d [] srcs [] bod tt All.[]
 
   -- ★ `Bridged` at the inlined sources, over their own table

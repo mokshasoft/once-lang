@@ -37,7 +37,7 @@ open import Once.LinCore.CoreOpt.Recognise.Monoid fmt using (mfold; mcase)
 open import Once.LinCore.CoreOpt.Recognise.Verdict fmt using (lentRead)
 open import Once.SourcePath using (SrcPath)
 
-module Walk {Γ} (ds : Defs Γ) (f : LTm Γ One One) (Q : VFun ℕ → Set)
+loud; module Walk {Γ} (ds : Defs Γ) (f : LTm Γ One One) (Q : VFun ℕ → Set)
             (q-mk : ∀ x ps c bs → Q (vfun x (1 ⊔ (needC c ⊔ needB bs)) ps c bs 1)) where
   open ProgramW ds f (univ ds f) refl using (U; ncty)
   open ProgramV ds f (univ ds f) refl using (funsOf)
