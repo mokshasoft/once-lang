@@ -254,18 +254,18 @@ du_show'45'cmp_80 v0
 -- Once.Arith.SigOp.Block._.show-fcmp
 d_show'45'fcmp_92 ::
   MAlonzo.Code.Once.Arith.Machine.Shape.T_InputShape_8 ->
-  MAlonzo.Code.Once.Arith.CmpOp.T_FCmpOp_72 ->
+  MAlonzo.Code.Once.Arith.CmpOp.T_FCmpOp_74 ->
   MAlonzo.Code.Once.Arith.Machine.IR.T_MArithIR_10 ->
   MAlonzo.Code.Once.Arith.Machine.IR.T_MArithIR_10 ->
-  MAlonzo.Code.Once.Arith.CmpOp.T_FCmpOp_72 ->
+  MAlonzo.Code.Once.Arith.CmpOp.T_FCmpOp_74 ->
   MAlonzo.Code.Agda.Builtin.String.T_String_6
 d_show'45'fcmp_92 ~v0 ~v1 ~v2 ~v3 v4 = du_show'45'fcmp_92 v4
 du_show'45'fcmp_92 ::
-  MAlonzo.Code.Once.Arith.CmpOp.T_FCmpOp_72 ->
+  MAlonzo.Code.Once.Arith.CmpOp.T_FCmpOp_74 ->
   MAlonzo.Code.Agda.Builtin.String.T_String_6
 du_show'45'fcmp_92 v0
   = case coe v0 of
-      MAlonzo.Code.Once.Arith.CmpOp.C_fcmp_76 v1 v2 v3
+      MAlonzo.Code.Once.Arith.CmpOp.C_fcmp_78 v1 v2 v3
         -> case coe v2 of
              MAlonzo.Code.Once.Spec.Theory.C_float'45'rounded_118
                -> case coe v3 of

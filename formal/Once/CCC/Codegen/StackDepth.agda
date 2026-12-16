@@ -36,7 +36,7 @@ open import Data.Nat.Properties using (≤ᵇ⇒≤; ≤-trans; +-identityʳ)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong; subst)
 open import Once.CCC.Machine.SMCore
   using (AbstractInstr; AbstractTrace; FlatCtrl; instr-ctrl; instr-call-closure; instr-sigop
-        ; instr-load; instr-store; instr-save-closure-reg; instr-alloc-heap; instr-reg-op; out-nz; out-z; r-dead; r-sigop; instr-free-heap; instr-room; instr-free-chain; instr-list
+        ; instr-load; instr-store; instr-save-closure-reg; instr-alloc-heap; instr-reg-op; out-nz; out-z; r-dead; r-bit; r-sigop; instr-free-heap; instr-room; instr-free-chain; instr-list
         ; c-entry; c-call-fn; c-label; c-jmp; c-branch-tag-zero; c-branch-reg; c-start; c-ret; c-leave; c-push; c-pop; c-push-at; c-keep; c-call-top; start-stack-words)
 open import Once.CCC.Machine.Footprint using (ctrl-of)
 open import Once.CCC.Label using (EntryId; e-fn; e-thunk; _≡ᵇᴱ_; ≡ᵇᴱ-true; LabelId; _≡ᵇᴵ_)
@@ -206,6 +206,7 @@ entry-plain (instr-alloc-heap _ _)   = refl
 entry-plain (instr-reg-op out-nz)  = refl
 entry-plain (instr-reg-op out-z)   = refl
 entry-plain (instr-reg-op (r-dead d₀))   = refl
+entry-plain (instr-reg-op (r-bit d₀))   = refl
 entry-plain (instr-reg-op (r-sigop _ _ _)) = refl
 entry-plain (instr-ctrl _)         = refl
 entry-plain (instr-free-heap _)    = refl

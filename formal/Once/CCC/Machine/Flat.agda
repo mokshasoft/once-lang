@@ -668,6 +668,14 @@ module FlatMachine {FS : FrameSemantics} where
   z-dom (SV-Ptr _)            = false
   z-dom (SV-Code _)           = false
 
+  -- (`r-bit`'s: an `Int` word that is 0 or 1)
+  bit-dom : StoredValue FS → Bool
+  bit-dom (SV-Lit fits-int w)   = w Data.Nat.≤ᵇ 1
+  bit-dom (SV-Lit fits-float _) = false
+  bit-dom (SV-Tag _)            = false
+  bit-dom (SV-Ptr _)            = false
+  bit-dom (SV-Code _)           = false
+
   free-ok : AbstractInstr → LocState FS → AllocState {FS} → Bool
   -- (D769, plan 0.111 S3a: and the registers a free reads written, D641: the expansion
   -- reads them as an address, `AllocExpand`)
@@ -691,6 +699,8 @@ module FlatMachine {FS : FrameSemantics} where
   -- an `Int` alone (D367). The encoding forces it: a float's +0.0 and a code address 0 encode as 0, where
   -- `sv-z` says 0 and any machine zero test 1
   free-ok (instr-reg-op out-z) loc al = Registers.out-ok (regs loc) ∧ z-dom (Registers.output (regs loc))
+  -- (plan 0.159 C11) a comparison's answer read as a tag: 0 or 1, in a register the run has written
+  free-ok (instr-reg-op (r-bit d)) loc al = regRd loc d ∧ bit-dom (readReg (regs loc) d)
   -- (plan 0.159) an allocation writes a register of the arch (D641's write check; its inline code moves
   -- the block into it)
   free-ok (instr-alloc-heap d n) loc al = regIn FS d
@@ -1303,6 +1313,7 @@ module FlatMachine {FS : FrameSemantics} where
     do-nz (readReg (regs (floc fs)) Output) fs
   flat-exec-instr (instr-reg-op out-z)                   _    fs = flat-step-straight (instr-reg-op out-z) fs
   flat-exec-instr (instr-reg-op (r-dead d₀))                   _    fs = flat-step-straight (instr-reg-op (r-dead d₀)) fs
+  flat-exec-instr (instr-reg-op (r-bit d₀))                   _    fs = flat-step-straight (instr-reg-op (r-bit d₀)) fs
   -- the CALL transfers control (D092) and the closure register is flat state
   flat-exec-instr instr-call-closure                     prog fs = do-call prog fs
   flat-exec-instr instr-save-closure-reg                 _    fs = save-closure-at (regRd (floc fs) Input1) fs
@@ -1624,6 +1635,7 @@ module FlatMachine {FS : FrameSemantics} where
   shifted-instr d (instr-reg-op (r-sigop si as r))       t₁ t₂ fs fs' _  _  sh = shifted-straight d (instr-reg-op (r-sigop si as r)) fs fs' sh
   shifted-instr d (instr-reg-op out-z)                   t₁ t₂ fs fs' _  _  sh = shifted-straight d (instr-reg-op out-z) fs fs' sh
   shifted-instr d (instr-reg-op (r-dead d₀))                   t₁ t₂ fs fs' _  _  sh = shifted-straight d (instr-reg-op (r-dead d₀)) fs fs' sh
+  shifted-instr d (instr-reg-op (r-bit d₀))                   t₁ t₂ fs fs' _  _  sh = shifted-straight d (instr-reg-op (r-bit d₀)) fs fs' sh
   shifted-instr d (instr-free-heap k)                   t₁ t₂ fs fs' _  _  sh = shifted-straight d (instr-free-heap k) fs fs' sh
   shifted-instr d (instr-free-chain k)                  t₁ t₂ fs fs' _  _  sh = shifted-straight d (instr-free-chain k) fs fs' sh
   shifted-instr d (instr-list k)                  t₁ t₂ fs fs' _  _  sh = shifted-straight d (instr-list k) fs fs' sh
@@ -1663,6 +1675,7 @@ module FlatMachine {FS : FrameSemantics} where
   flat-exec-instr-prog-irrelevant (instr-reg-op out-nz)                  t t' fs _  = refl
   flat-exec-instr-prog-irrelevant (instr-reg-op out-z)                   t t' fs _  = refl
   flat-exec-instr-prog-irrelevant (instr-reg-op (r-dead d₀))                   t t' fs _  = refl
+  flat-exec-instr-prog-irrelevant (instr-reg-op (r-bit d₀))                   t t' fs _  = refl
   flat-exec-instr-prog-irrelevant (instr-reg-op (r-sigop _ _ _))         t t' fs _  = refl
   flat-exec-instr-prog-irrelevant (instr-free-heap _)                    t t' fs _  = refl
   flat-exec-instr-prog-irrelevant (instr-free-chain _)                   t t' fs _  = refl
@@ -1737,6 +1750,7 @@ module FlatMachine {FS : FrameSemantics} where
   flat-exec-instr-agree (instr-reg-op out-nz)      t t′ fs _  _  = refl
   flat-exec-instr-agree (instr-reg-op out-z)       t t′ fs _  _  = refl
   flat-exec-instr-agree (instr-reg-op (r-dead d₀))       t t′ fs _  _  = refl
+  flat-exec-instr-agree (instr-reg-op (r-bit d₀))       t t′ fs _  _  = refl
   flat-exec-instr-agree (instr-reg-op (r-sigop _ _ _)) t t′ fs _  _  = refl
   flat-exec-instr-agree (instr-free-heap _)        t t′ fs _  _  = refl
   flat-exec-instr-agree (instr-free-chain _)       t t′ fs _  _  = refl
@@ -1872,6 +1886,7 @@ module FlatMachine {FS : FrameSemantics} where
   flinkView (instr-reg-op out-nz)                  = fv-pres (λ _ fs → flink-do-nz (readReg (regs (floc fs)) Output) fs)
   flinkView (instr-reg-op out-z)                   = fv-pres (λ _ fs → flink-straight (instr-reg-op out-z) fs)
   flinkView (instr-reg-op (r-dead d₀))                   = fv-pres (λ _ fs → flink-straight (instr-reg-op (r-dead d₀)) fs)
+  flinkView (instr-reg-op (r-bit d₀))                   = fv-pres (λ _ fs → flink-straight (instr-reg-op (r-bit d₀)) fs)
   flinkView (instr-reg-op (r-sigop si as d))      = fv-pres (λ _ fs → flink-straight (instr-reg-op (r-sigop si as d)) fs)
   flinkView (instr-free-heap n)                    = fv-pres (λ _ fs → flink-straight (instr-free-heap n) fs)
   flinkView (instr-free-chain n)                   = fv-pres (λ _ fs → flink-straight (instr-free-chain n) fs)

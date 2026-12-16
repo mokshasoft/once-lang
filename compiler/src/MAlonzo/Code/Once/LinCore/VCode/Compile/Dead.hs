@@ -329,10 +329,10 @@ d_deadB_448 v0 v1 v2 v3
   = coe
       MAlonzo.Code.Once.LinCore.VCode.Compile.Order.d_orderF_640 (coe v0)
       (coe
-         MAlonzo.Code.Once.LinCore.VCode.Compile.LoopNames.d_namesF_720
+         MAlonzo.Code.Once.LinCore.VCode.Compile.LoopNames.d_namesF_722
          (coe v0) (coe v1)
          (coe
-            MAlonzo.Code.Once.LinCore.VCode.Compile.LoopHeads.d_headsF_988
+            MAlonzo.Code.Once.LinCore.VCode.Compile.LoopHeads.d_headsF_1050
             (coe v0) (coe v2) (coe v3)))
 -- Once.LinCore.VCode.Compile.Dead.deadC
 d_deadC_456 ::

@@ -606,6 +606,10 @@ data RegOp : Set where
   -- any arch. The inline allocation's pop path ends with it, so both its paths leave the bits as the
   -- primitive does (`AllocExpand.alloc-code`)
   r-dead             : AbstractReg → RegOp
+  -- (plan 0.159 C11) A GHOST: a comparison's answer, a word that is 0 or 1, READ AS THE TAG IT IS (inl, inr: the
+  -- same word), where the comparison left it; no machine code on any arch. So a comparison whose `Bool` is kept is
+  -- the comparison alone (x86 `cmp; setcc; movzx`)
+  r-bit              : AbstractReg → RegOp
   -- ★ D628 (plan 0.159): a PURE SigOp on register words — its argument's words, in order, are the
   -- registers `as`, its answer is written to `d`. A sigop's code at the site, its operands where the
   -- register allocator put them (`VEmit`): an arith block is its body inline, `addq %rbp, %rbx` for
@@ -857,6 +861,7 @@ setReg : ∀ {FS} → RegOp → LocState FS → Registers FS
 setReg out-nz             s = writeReg (regs s) Output (sv-nz (readReg (regs s) Output))
 setReg out-z              s = writeReg (regs s) Output (sv-z (readReg (regs s) Output))
 setReg (r-dead d)         s = dropScratch d (regs s)
+setReg (r-bit d)          s = writeReg (regs s) d (sv-nz (readReg (regs s) d))
 setReg {FS} (r-sigop {B = B} si as d) s =
   writeReg (rkill (FrameSemantics.fs-rkill FS si (ropndLits as)) (regs s)) d (rSigopVal si (effect si) (fits-in-reg? B) (decodeM (baseA si) (opndWords s as)))
 

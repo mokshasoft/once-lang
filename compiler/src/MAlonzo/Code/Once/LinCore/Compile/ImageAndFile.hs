@@ -100,14 +100,14 @@ d_ofImage'8344'_18 ::
   MAlonzo.Code.Once.Spec.Numerics.T_TargetNum_6 ->
   Bool ->
   MAlonzo.Code.Once.CCC.Codegen.AllocExpandClasses.T_Alloc_412 ->
-  [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3688] ->
-  [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3688]
+  [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3694] ->
+  [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3694]
 d_ofImage'8344'_18 ~v0 v1 v2 v3 = du_ofImage'8344'_18 v1 v2 v3
 du_ofImage'8344'_18 ::
   Bool ->
   MAlonzo.Code.Once.CCC.Codegen.AllocExpandClasses.T_Alloc_412 ->
-  [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3688] ->
-  [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3688]
+  [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3694] ->
+  [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3694]
 du_ofImage'8344'_18 v0 v1 v2
   = if coe v0
       then coe
@@ -137,7 +137,7 @@ d_fileOfImage_32 ::
   MAlonzo.Code.Once.Target.Backend.T_Backend_6 ->
   MAlonzo.Code.Once.CCC.Codegen.AllocExpandClasses.T_Alloc_412 ->
   Bool ->
-  [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3688] ->
+  [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3694] ->
   [MAlonzo.Code.Once.Arith.Machine.IR.T_ArithBlock_58] ->
   [MAlonzo.Code.Agda.Builtin.String.T_String_6] -> AgdaAny
 d_fileOfImage_32 ~v0 v1 v2 v3 v4 v5 v6 v7
@@ -147,7 +147,7 @@ du_fileOfImage_32 ::
   MAlonzo.Code.Once.Target.Backend.T_Backend_6 ->
   MAlonzo.Code.Once.CCC.Codegen.AllocExpandClasses.T_Alloc_412 ->
   Bool ->
-  [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3688] ->
+  [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3694] ->
   [MAlonzo.Code.Once.Arith.Machine.IR.T_ArithBlock_58] ->
   [MAlonzo.Code.Agda.Builtin.String.T_String_6] -> AgdaAny
 du_fileOfImage_32 v0 v1 v2 v3 v4 v5 v6
@@ -185,29 +185,29 @@ d_opsAt_52 ::
   MAlonzo.Code.Once.Spec.Numerics.T_TargetNum_6 ->
   Bool ->
   MAlonzo.Code.Once.CCC.Codegen.AllocExpandClasses.T_Alloc_412 ->
-  MAlonzo.Code.Once.CCC.Machine.SMCore.T_RegOps_872 ->
-  MAlonzo.Code.Once.CCC.Machine.SMCore.T_RegOps_872
+  MAlonzo.Code.Once.CCC.Machine.SMCore.T_RegOps_874 ->
+  MAlonzo.Code.Once.CCC.Machine.SMCore.T_RegOps_874
 d_opsAt_52 ~v0 v1 v2 v3 = du_opsAt_52 v1 v2 v3
 du_opsAt_52 ::
   Bool ->
   MAlonzo.Code.Once.CCC.Codegen.AllocExpandClasses.T_Alloc_412 ->
-  MAlonzo.Code.Once.CCC.Machine.SMCore.T_RegOps_872 ->
-  MAlonzo.Code.Once.CCC.Machine.SMCore.T_RegOps_872
+  MAlonzo.Code.Once.CCC.Machine.SMCore.T_RegOps_874 ->
+  MAlonzo.Code.Once.CCC.Machine.SMCore.T_RegOps_874
 du_opsAt_52 v0 v1 v2
   = coe
-      MAlonzo.Code.Once.CCC.Machine.SMCore.C_constructor_934
-      (coe MAlonzo.Code.Once.CCC.Machine.SMCore.d_inline_908 (coe v2))
-      (coe MAlonzo.Code.Once.CCC.Machine.SMCore.d_inlineL_914 (coe v2))
+      MAlonzo.Code.Once.CCC.Machine.SMCore.C_constructor_936
+      (coe MAlonzo.Code.Once.CCC.Machine.SMCore.d_inline_910 (coe v2))
+      (coe MAlonzo.Code.Once.CCC.Machine.SMCore.d_inlineL_916 (coe v2))
       (coe
-         MAlonzo.Code.Once.CCC.Machine.SMCore.d_mem'45'opnd_916 (coe v2))
+         MAlonzo.Code.Once.CCC.Machine.SMCore.d_mem'45'opnd_918 (coe v2))
       (coe
-         MAlonzo.Code.Once.CCC.Machine.SMCore.d_imm'45'opnd_918 (coe v2))
+         MAlonzo.Code.Once.CCC.Machine.SMCore.d_imm'45'opnd_920 (coe v2))
       (coe v0) (coe du_isPool_50 (coe v1))
       (coe
-         MAlonzo.Code.Once.CCC.Machine.SMCore.d_align'45'1_924 (coe v2))
+         MAlonzo.Code.Once.CCC.Machine.SMCore.d_align'45'1_926 (coe v2))
       (coe
-         MAlonzo.Code.Once.CCC.Machine.SMCore.d_sig'45'clob_926 (coe v2))
-      (coe MAlonzo.Code.Once.CCC.Machine.SMCore.d_rkill_932 (coe v2))
+         MAlonzo.Code.Once.CCC.Machine.SMCore.d_sig'45'clob_928 (coe v2))
+      (coe MAlonzo.Code.Once.CCC.Machine.SMCore.d_rkill_934 (coe v2))
 -- Once.LinCore.Compile.ImageAndFile.sizesK
 d_sizesK_64 ::
   MAlonzo.Code.Once.Spec.Numerics.T_TargetNum_6 ->
@@ -295,7 +295,7 @@ d_passA_110 v0 v1
   = coe
       MAlonzo.Code.Once.LinCore.VCode.Compile.Dead.d_deadA_444 (coe v0)
       (coe
-         MAlonzo.Code.Once.LinCore.VCode.Compile.Sink.d_sinkF_624 (coe v0)
+         MAlonzo.Code.Once.LinCore.VCode.Compile.Sink.d_sinkF_658 (coe v0)
          (coe
             MAlonzo.Code.Once.LinCore.VCode.Compile.Simplify.d_simpF_2428
             (coe v0) (coe v1)))
@@ -420,37 +420,37 @@ du_choose_142 v0 v1 v2 v3 v4 v5 v6 v7
 -- Once.LinCore.Compile.ImageAndFile.imageU
 d_imageU_156 ::
   MAlonzo.Code.Once.Spec.Numerics.T_TargetNum_6 ->
-  MAlonzo.Code.Once.CCC.Machine.SMCore.T_RegOps_872 ->
+  MAlonzo.Code.Once.CCC.Machine.SMCore.T_RegOps_874 ->
   Integer ->
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_Cx_730 ->
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_Defs_2570 ->
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_Tm_818 ->
   MAlonzo.Code.Once.LinCore.Image.Universe.T_Univ_2652 ->
   MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12 ->
-  [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3688]
+  [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3694]
 d_imageU_156 v0 v1 v2 v3 v4 v5 v6 ~v7
   = du_imageU_156 v0 v1 v2 v3 v4 v5 v6
 du_imageU_156 ::
   MAlonzo.Code.Once.Spec.Numerics.T_TargetNum_6 ->
-  MAlonzo.Code.Once.CCC.Machine.SMCore.T_RegOps_872 ->
+  MAlonzo.Code.Once.CCC.Machine.SMCore.T_RegOps_874 ->
   Integer ->
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_Cx_730 ->
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_Defs_2570 ->
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_Tm_818 ->
   MAlonzo.Code.Once.LinCore.Image.Universe.T_Univ_2652 ->
-  [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3688]
+  [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3694]
 du_imageU_156 v0 v1 v2 v3 v4 v5 v6
   = coe
       du_passB_116 (coe v0) (coe v2)
       (coe
-         MAlonzo.Code.Once.CCC.Machine.SMCore.d_one'45'list_922 (coe v1))
+         MAlonzo.Code.Once.CCC.Machine.SMCore.d_one'45'list_924 (coe v1))
       (coe
-         MAlonzo.Code.Once.LinCore.VCode.Compile.Emit.d_pickLoops_2356
+         MAlonzo.Code.Once.LinCore.VCode.Compile.Emit.d_pickLoops_2544
          (coe v0)
          (coe MAlonzo.Code.Once.LinCore.Compile.Loader.d_ldConst_12)
          (coe v2) (coe v1))
       (coe
-         MAlonzo.Code.Once.LinCore.VCode.Compile.Emit.d_progC_2404 (coe v0)
+         MAlonzo.Code.Once.LinCore.VCode.Compile.Emit.d_progC_2592 (coe v0)
          (coe MAlonzo.Code.Once.LinCore.Compile.Loader.d_ldConst_12)
          (coe v2) (coe v1)
          (coe
@@ -476,12 +476,12 @@ du_imageU_156 v0 v1 v2 v3 v4 v5 v6
 -- Once.LinCore.Compile.ImageAndFile.imageV
 d_imageV_172 ::
   MAlonzo.Code.Once.Spec.Numerics.T_TargetNum_6 ->
-  MAlonzo.Code.Once.CCC.Machine.SMCore.T_RegOps_872 ->
+  MAlonzo.Code.Once.CCC.Machine.SMCore.T_RegOps_874 ->
   Integer ->
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_Cx_730 ->
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_Defs_2570 ->
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_Tm_818 ->
-  [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3688]
+  [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3694]
 d_imageV_172 v0 v1 v2 v3 v4 v5
   = coe
       du_imageU_156 (coe v0) (coe v1) (coe v2) (coe v3) (coe v4) (coe v5)
@@ -494,12 +494,12 @@ d_imageV_172 v0 v1 v2 v3 v4 v5
 -- Once.LinCore.Compile.ImageAndFile.imageT
 d_imageT_184 ::
   MAlonzo.Code.Once.Spec.Numerics.T_TargetNum_6 ->
-  MAlonzo.Code.Once.CCC.Machine.SMCore.T_RegOps_872 ->
+  MAlonzo.Code.Once.CCC.Machine.SMCore.T_RegOps_874 ->
   Integer ->
   MAlonzo.Code.Once.LinCore.Bridge.Program.Build.T_ETProg_1346 ->
   MAlonzo.Code.Once.Spec.Type.T_Ty_8 ->
   MAlonzo.Code.Once.Spec.Sub.T__'60''58'__8 ->
-  [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3688]
+  [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3694]
 d_imageT_184 v0 v1 v2 v3 v4 v5
   = coe
       d_imageV_172 (coe v0) (coe v1) (coe v2)
@@ -704,12 +704,12 @@ d_reportAtV_244 v0 v1 v2 v3
 -- Once.LinCore.Compile.ImageAndFile.imageAtV
 d_imageAtV_252 ::
   MAlonzo.Code.Once.Spec.Numerics.T_TargetNum_6 ->
-  MAlonzo.Code.Once.CCC.Machine.SMCore.T_RegOps_872 ->
+  MAlonzo.Code.Once.CCC.Machine.SMCore.T_RegOps_874 ->
   Integer ->
   [MAlonzo.Code.Once.Compile.Source.T_CompiledSrc_58] ->
   MAlonzo.Code.Once.Spec.Type.T_Ty_8 ->
   MAlonzo.Code.Once.Spec.Sub.T__'60''58'__8 ->
-  [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3688]
+  [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3694]
 d_imageAtV_252 v0 v1 v2 v3 v4 v5
   = coe
       d_imageT_184 (coe v0) (coe v1) (coe v2)
@@ -721,13 +721,13 @@ d_imageAtV_252 v0 v1 v2 v3 v4 v5
 d_expandO_262 ::
   MAlonzo.Code.Once.Spec.Numerics.T_TargetNum_6 ->
   MAlonzo.Code.Once.CCC.Codegen.AllocExpandClasses.T_Alloc_412 ->
-  [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3688] ->
-  [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3688]
+  [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3694] ->
+  [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3694]
 d_expandO_262 ~v0 v1 v2 = du_expandO_262 v1 v2
 du_expandO_262 ::
   MAlonzo.Code.Once.CCC.Codegen.AllocExpandClasses.T_Alloc_412 ->
-  [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3688] ->
-  [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3688]
+  [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3694] ->
+  [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3694]
 du_expandO_262 v0 v1
   = coe
       MAlonzo.Code.Once.CCC.Codegen.AllocExpand.d_expand_170
@@ -739,14 +739,14 @@ d_expandV_268 ::
   MAlonzo.Code.Once.Spec.Numerics.T_TargetNum_6 ->
   Bool ->
   MAlonzo.Code.Once.CCC.Codegen.AllocExpandClasses.T_Alloc_412 ->
-  [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3688] ->
-  [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3688]
+  [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3694] ->
+  [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3694]
 d_expandV_268 ~v0 v1 v2 v3 = du_expandV_268 v1 v2 v3
 du_expandV_268 ::
   Bool ->
   MAlonzo.Code.Once.CCC.Codegen.AllocExpandClasses.T_Alloc_412 ->
-  [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3688] ->
-  [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3688]
+  [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3694] ->
+  [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3694]
 du_expandV_268 v0 v1 v2
   = if coe v0
       then coe du_expandO_262 (coe v1) (coe v2)
@@ -762,18 +762,18 @@ du_expandV_268 v0 v1 v2
 d_joinV_278 ::
   MAlonzo.Code.Once.Spec.Numerics.T_TargetNum_6 ->
   MAlonzo.Code.Once.Target.Backend.T_Backend_6 ->
-  [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3688] ->
-  [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3688]
+  [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3694] ->
+  [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3694]
 d_joinV_278 ~v0 v1 v2 = du_joinV_278 v1 v2
 du_joinV_278 ::
   MAlonzo.Code.Once.Target.Backend.T_Backend_6 ->
-  [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3688] ->
-  [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3688]
+  [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3694] ->
+  [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3694]
 du_joinV_278 v0 v1
   = coe
       MAlonzo.Code.Once.LinCore.VCode.Compile.Z90ZfJoin.d_zfJoin_170
       (coe
-         MAlonzo.Code.Once.CCC.Machine.SMCore.d_mem'45'opnd_916
+         MAlonzo.Code.Once.CCC.Machine.SMCore.d_mem'45'opnd_918
          (coe MAlonzo.Code.Once.Target.Backend.d_reg'45'ops_38 (coe v0)))
       (coe v1)
 -- Once.LinCore.Compile.ImageAndFile.fileAtᵛ
@@ -786,7 +786,7 @@ d_fileAt'7515'_288 ::
   [MAlonzo.Code.Once.Compile.Source.T_CompiledSrc_58] ->
   MAlonzo.Code.Once.Spec.Type.T_Ty_8 ->
   MAlonzo.Code.Once.Spec.Sub.T__'60''58'__8 ->
-  [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3688] ->
+  [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3694] ->
   [MAlonzo.Code.Agda.Builtin.String.T_String_6] -> AgdaAny
 d_fileAt'7515'_288 v0 v1 v2 v3 v4 v5 v6 v7 v8 v9
   = coe
@@ -810,7 +810,7 @@ d_fileAt'7515''7512'_310 ::
   [MAlonzo.Code.Once.Compile.Source.T_CompiledSrc_58] ->
   MAlonzo.Code.Once.Spec.Type.T_Ty_8 ->
   MAlonzo.Code.Once.Spec.Sub.T__'60''58'__8 ->
-  [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3688] ->
+  [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3694] ->
   [MAlonzo.Code.Agda.Builtin.String.T_String_6] -> AgdaAny
 d_fileAt'7515''7512'_310 v0 v1 v2 v3 v4 v5 v6 v7 v8
   = coe
