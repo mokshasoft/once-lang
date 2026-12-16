@@ -180,36 +180,6 @@ strip : AbstractTrace → AbstractTrace
 strip []      = []
 strip (i ∷ t) = if room? i then strip t else i ∷ strip t
 
--- (prototype, plan 0.159 T11) a stack check implied by an earlier one: the limit only moves
--- down (only a stack check's slow path writes it, and lower), and between the two only calls
--- (they return at the same stack pointer), SigOps, branches and plain instructions run, so
--- `L + s ≤ sp` still holds for any `s` at most the earlier check's. `m`: the largest stack need
--- known to hold here (0: none). A label, an entry, the start, a jump or a return forget it.
-keeps-k : Kind → Bool
-keeps-k (k-call _)    = true
-keeps-k k-clo         = true
-keeps-k (k-sig _)     = true
-keeps-k (k-branch _)  = true
-keeps-k k-none        = true
-keeps-k (k-start _)   = false
-keeps-k (k-label _)   = false
-keeps-k (k-entry _ _) = false
-keeps-k (k-jump _)    = false
-keeps-k k-ret         = false
-
-dom  : ℕ → AbstractTrace → AbstractTrace
-domR : ℕ → ℕ → ℕ → AbstractTrace → AbstractTrace
-domI : ℕ → AbstractInstr → AbstractTrace → AbstractTrace
-dom m []      = []
-dom m (i ∷ t) = domI m i t
-domI m (instr-room (room h s)) t = domR m h s t
-{-# CATCHALL #-}
-domI m i t = i ∷ dom (if keeps-k (kind i) then m else 0) t
-domR m h zero t    = instr-room (room h zero) ∷ dom m t
-domR m h (suc s) t =
-  if suc s ≤ᵇ m then instr-room (room h zero) ∷ dom m t
-  else instr-room (room h (suc s)) ∷ dom (m ⊔ suc s) t
-
 -- ★ THE PASS AT THE ROOMS `rooms` (an external call's room, by the callee's name:
 -- plan 0.111 W, D796): the table it computes reads them (`Depths.room`)
 module Rooms (rooms : CanonicalName → ℕ) where

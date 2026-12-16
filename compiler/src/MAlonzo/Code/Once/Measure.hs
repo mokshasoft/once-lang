@@ -62,7 +62,7 @@ d_room'45'checks_8 ::
   [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3688]
 d_room'45'checks_8
   = coe
-      MAlonzo.Code.Once.CCC.Codegen.RoomChecks.d_room'45'checks_272
+      MAlonzo.Code.Once.CCC.Codegen.RoomChecks.d_room'45'checks_228
       (\ v0 -> coe du_report'45'rooms_4)
 -- Once.Measure.kind-name
 d_kind'45'name_10 ::
@@ -331,7 +331,7 @@ d_at_88 v0 v1 v2
                        (MAlonzo.Code.Once.Measure.Image.d_show'45'stats_108
                           (coe
                              MAlonzo.Code.Once.Measure.Image.d_image'45'stats_106
-                             (MAlonzo.Code.Once.CCC.Codegen.RoomChecks.d_room'45'checks_272
+                             (MAlonzo.Code.Once.CCC.Codegen.RoomChecks.d_room'45'checks_228
                                 (\ v6 -> coe du_report'45'rooms_4)
                                 (coe d_im_112 (coe v0) (coe v1) (coe v4) (coe v5)))))
                        (coe

@@ -152,11 +152,8 @@ du_fileOfImage_32 ::
 du_fileOfImage_32 v0 v1 v2 v3 v4 v5 v6
   = coe
       MAlonzo.Code.Once.Target.Backend.d_file_32 v1
-      (MAlonzo.Code.Once.CCC.Codegen.RoomChecks.d_dom_212
-         (coe (0 :: Integer))
-         (coe
-            MAlonzo.Code.Once.CCC.Codegen.RoomChecks.d_room'45'checks_272
-            (coe v0) (coe du_ofImage'8344'_18 (coe v3) (coe v2) (coe v4))))
+      (MAlonzo.Code.Once.CCC.Codegen.RoomChecks.d_room'45'checks_228
+         (coe v0) (coe du_ofImage'8344'_18 (coe v3) (coe v2) (coe v4)))
       (coe
          MAlonzo.Code.Once.Target.Backend.du_file'45'table_44
          (coe MAlonzo.Code.Once.Target.Backend.d_payload_30 (coe v1))
@@ -370,14 +367,14 @@ du_choose_136 v0 v1 v2 v3 v4 v5 v6 v7
   = coe
       v3
       (MAlonzo.Code.Once.LinCore.VCode.Compile.Dead.d_deadB_448
-         (coe v0) (coe v1) (coe du_listAt_98 (coe v7)) (coe v6) (coe v5))
+         (coe v0) (coe v1) (coe du_listAt_98 (coe v7)) (coe v5))
       (coe
          v2
          (coe
             MAlonzo.Code.Data.List.Base.du_map_22
             (coe
                MAlonzo.Code.Once.LinCore.VCode.Compile.Dead.d_deadB_448 (coe v0)
-               (coe v1) (coe du_listAt_98 (coe v7)) (coe v6))
+               (coe v1) (coe du_listAt_98 (coe v7)))
             (coe v6))
          (coe
             MAlonzo.Code.Data.List.Base.du_map_22
@@ -386,7 +383,7 @@ du_choose_136 v0 v1 v2 v3 v4 v5 v6 v7
                (coe
                   (\ v8 ->
                      MAlonzo.Code.Once.LinCore.VCode.Compile.Dead.d_deadB_448
-                       (coe v0) (coe v1) (coe du_listAt_98 (coe v7)) (coe v6)
+                       (coe v0) (coe v1) (coe du_listAt_98 (coe v7))
                        (coe d_passA_110 (coe v0) (coe v8)))))
             (coe v4)))
 -- Once.LinCore.Compile.ImageAndFile.imageU
@@ -763,14 +760,11 @@ d_fileAt'7515'_282 ::
 d_fileAt'7515'_282 v0 v1 v2 v3 v4 v5 v6 v7 v8 v9
   = coe
       MAlonzo.Code.Once.Target.Backend.d_file_32 v2
-      (MAlonzo.Code.Once.CCC.Codegen.RoomChecks.d_dom_212
-         (coe (0 :: Integer))
+      (MAlonzo.Code.Once.CCC.Codegen.RoomChecks.d_room'45'checks_228
+         (coe v1)
          (coe
-            MAlonzo.Code.Once.CCC.Codegen.RoomChecks.d_room'45'checks_272
-            (coe v1)
-            (coe
-               du_expandV_262 (coe v4) (coe v3)
-               (coe du_joinV_272 (coe v2) (coe v8)))))
+            du_expandV_262 (coe v4) (coe v3)
+            (coe du_joinV_272 (coe v2) (coe v8))))
       (coe
          MAlonzo.Code.Once.Target.Backend.du_file'45'table_44
          (coe MAlonzo.Code.Once.Target.Backend.d_payload_30 (coe v2))

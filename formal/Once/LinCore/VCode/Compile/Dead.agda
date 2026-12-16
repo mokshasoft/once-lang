@@ -26,9 +26,6 @@ open import Data.Product using (_×_; _,_; proj₁; proj₂)
 open import Once.LinCore.VCode.Syntax fmt
 import Once.LinCore.VCode.Compile.Simplify
 import Once.LinCore.VCode.Compile.ChainFree
-import Once.LinCore.VCode.Compile.TailCall
-import Once.LinCore.VCode.Compile.PeelCall
-import Once.LinCore.VCode.Compile.KnownBr
 import Once.LinCore.VCode.Compile.SameStore
 import Once.LinCore.VCode.Compile.SameOp
 import Once.LinCore.VCode.Compile.Order
@@ -83,12 +80,11 @@ deadF f = deadOnce (deadOnce (deadOnce f))
 deadA : VFun ℕ → VFun ℕ
 deadA f = deadF (Once.LinCore.VCode.Compile.SameStore.sameF fmt (Once.LinCore.VCode.Compile.ChainFree.chainF fmt (Once.LinCore.VCode.Compile.Simplify.coalF fmt (Once.LinCore.VCode.Compile.Simplify.reuseF fmt (Once.LinCore.VCode.Compile.Simplify.zfuseF fmt (deadOnce (Once.LinCore.VCode.Compile.SameOp.sameOpF fmt f)))))))
 
--- (plan 0.159 T4/T2 PROTOTYPE) then the leaf arms of the calls peeled (`fs` the program's functions after
--- `deadA`), the tests the path knows decided, the tail calls of itself made jumps, the blocks ordered (the pipeline's last VCode passes)
+-- then the loops' list heads and names, and the blocks ordered (the pipeline's last VCode passes)
 -- (`cls`: the allocator's list of a size; a loop then holds the heads of its lists, plan 0.159 C3)
 -- (`k`: the target's registers; a loop then has its own names for what calls outside it keep in the frame)
-deadB : ℕ → (ℕ → ℕ) → List (VFun ℕ) → VFun ℕ → VFun ℕ
-deadB k cls fs f = Once.LinCore.VCode.Compile.Order.orderF fmt (Once.LinCore.VCode.Compile.LoopNames.namesF fmt k (Once.LinCore.VCode.Compile.LoopHeads.headsF fmt cls (Once.LinCore.VCode.Compile.TailCall.tailF fmt (Once.LinCore.VCode.Compile.KnownBr.knownF fmt (Once.LinCore.VCode.Compile.PeelCall.peelF fmt fs f)))))
+deadB : ℕ → (ℕ → ℕ) → VFun ℕ → VFun ℕ
+deadB k cls f = Once.LinCore.VCode.Compile.Order.orderF fmt (Once.LinCore.VCode.Compile.LoopNames.namesF fmt k (Once.LinCore.VCode.Compile.LoopHeads.headsF fmt cls f))
 
 deadC : ℕ → (ℕ → ℕ) → VFun ℕ → VFun ℕ
-deadC k cls f = deadB k cls [] (deadA f)
+deadC k cls f = deadB k cls (deadA f)

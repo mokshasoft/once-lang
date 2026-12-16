@@ -28,15 +28,12 @@ import qualified MAlonzo.Code.Once.LinCore.Core.FlatTypes
 import qualified MAlonzo.Code.Once.LinCore.Core.Syntax
 import qualified MAlonzo.Code.Once.LinCore.VCode.Compile.Alloc
 import qualified MAlonzo.Code.Once.LinCore.VCode.Compile.ChainFree
-import qualified MAlonzo.Code.Once.LinCore.VCode.Compile.KnownBr
 import qualified MAlonzo.Code.Once.LinCore.VCode.Compile.LoopHeads
 import qualified MAlonzo.Code.Once.LinCore.VCode.Compile.LoopNames
 import qualified MAlonzo.Code.Once.LinCore.VCode.Compile.Order
-import qualified MAlonzo.Code.Once.LinCore.VCode.Compile.PeelCall
 import qualified MAlonzo.Code.Once.LinCore.VCode.Compile.SameOp
 import qualified MAlonzo.Code.Once.LinCore.VCode.Compile.SameStore
 import qualified MAlonzo.Code.Once.LinCore.VCode.Compile.Simplify
-import qualified MAlonzo.Code.Once.LinCore.VCode.Compile.TailCall
 import qualified MAlonzo.Code.Once.LinCore.VCode.Syntax
 import qualified MAlonzo.Code.Once.Spec.Name
 import qualified MAlonzo.Code.Once.Spec.Numerics
@@ -326,10 +323,9 @@ d_deadB_448 ::
   MAlonzo.Code.Once.Spec.Numerics.T_TargetNum_6 ->
   Integer ->
   (Integer -> Integer) ->
-  [MAlonzo.Code.Once.LinCore.VCode.Syntax.T_VFun_228] ->
   MAlonzo.Code.Once.LinCore.VCode.Syntax.T_VFun_228 ->
   MAlonzo.Code.Once.LinCore.VCode.Syntax.T_VFun_228
-d_deadB_448 v0 v1 v2 v3 v4
+d_deadB_448 v0 v1 v2 v3
   = coe
       MAlonzo.Code.Once.LinCore.VCode.Compile.Order.d_orderF_640 (coe v0)
       (coe
@@ -337,24 +333,15 @@ d_deadB_448 v0 v1 v2 v3 v4
          (coe v0) (coe v1)
          (coe
             MAlonzo.Code.Once.LinCore.VCode.Compile.LoopHeads.d_headsF_988
-            (coe v0) (coe v2)
-            (coe
-               MAlonzo.Code.Once.LinCore.VCode.Compile.TailCall.d_tailF_554
-               (coe v0)
-               (coe
-                  MAlonzo.Code.Once.LinCore.VCode.Compile.KnownBr.du_knownF_510
-                  (coe
-                     MAlonzo.Code.Once.LinCore.VCode.Compile.PeelCall.d_peelF_940
-                     (coe v0) (coe v3) (coe v4))))))
+            (coe v0) (coe v2) (coe v3)))
 -- Once.LinCore.VCode.Compile.Dead.deadC
-d_deadC_458 ::
+d_deadC_456 ::
   MAlonzo.Code.Once.Spec.Numerics.T_TargetNum_6 ->
   Integer ->
   (Integer -> Integer) ->
   MAlonzo.Code.Once.LinCore.VCode.Syntax.T_VFun_228 ->
   MAlonzo.Code.Once.LinCore.VCode.Syntax.T_VFun_228
-d_deadC_458 v0 v1 v2 v3
+d_deadC_456 v0 v1 v2 v3
   = coe
       d_deadB_448 (coe v0) (coe v1) (coe v2)
-      (coe MAlonzo.Code.Agda.Builtin.List.C_'91''93'_16)
       (coe d_deadA_444 (coe v0) (coe v3))

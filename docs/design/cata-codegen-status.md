@@ -153,12 +153,27 @@ Every tree type below runs the general recursive function. The hand code is a lo
 | Immediates, compare-and-branch, allocating into a chosen register | **Keep** | every hand loop needs them |
 | Borrowed reads through named functions (`imf-cl`), proved | **Keep** | removes real copies |
 | Boolean select without a branch, proved | **Keep** | small and finished |
-| Null children tested before the call; copy and free inlined per node | Drop when the tree shapes exist | they improve code the shapes replace |
-| `TailCall`, `PeelCall`, `KnownBr`, `SameStore`, `ZfJoin`, room-check removal | **Probably drop** | they trim the general code |
-| `Simplify`, `Sink`, `Dead`, `ChainFree` | Test first | the list loops may rely on them: switch each off and read the loops |
+| `TailCall`, `PeelCall`, `KnownBr`, the room checks' `dom` | **Deleted** (2026-12-16) | tested by switching each off: no fold's loop changes |
+| `SameOp`, `SameStore`, `ChainFree`, `Simplify`, `Sink`, `ZfJoin` | **Keep** | a loop needs each (below) |
 | Proof repairs for the passes we drop | Drop | |
 
-The sorting into "drop" is a judgement from what each pass does. It has not been tested by switching them off.
+Tested on 2026-12-16 by building the compiler without each pass and reading the loops of the 42 rows (x86-64):
+
+| Without | What changes |
+|---|---|
+| `TailCall` | nothing, every row byte for byte the same |
+| the room checks' `dom` | no loop; tree-flatten's two rows check the room twice more outside their loops |
+| `PeelCall`, `KnownBr` | only code outside the folds' loops (a null child tested before a recursive call); the programs are smaller without them |
+| `SameStore` | list-rev's reversal 8 instructions for 6 |
+| `SameOp` | scan 10 for 8 (the sum computed twice) |
+| `ChainFree` | foldl 18 for 15 (the cells linked one by one, not spliced) |
+| `Simplify.reuseF` | a loop of list-rev's row frees and allocates the cell again (14 for 6) |
+| `Simplify.coalF` | 38 of 42 rows |
+| `Simplify.zfuseF` | only the building of the bool rows (a comparison negated twice) |
+| `Sink` | 25 loops |
+
+`ZfJoin` was not switched off: the hand's loops use the flags of `dec`, which is what it gives. The in-place filter and
+expand arms (`Store.sfilter`, `sexpand`) stay too: 34 folds of the tests and the bench take them.
 
 ## Proposed next steps
 

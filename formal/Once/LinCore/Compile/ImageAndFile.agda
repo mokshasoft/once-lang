@@ -30,7 +30,7 @@ import Data.Nat.Properties
 import Once.LinCore.VCode.Syntax
 open import Once.CCC.Machine.SMCore using (AbstractTrace)
 import Once.LinCore.VCode.Compile.ZfJoin
-open import Once.CCC.Codegen.RoomChecks using (module Rooms; dom)
+open import Once.CCC.Codegen.RoomChecks using (module Rooms)
 open import Once.Spec.Name using (CanonicalName)
 open import Once.Arith.Machine.IR using (ArithBlock)
 open import Once.Target.Backend using (Backend; module Backend; file-table)
@@ -80,7 +80,7 @@ ofImageₘ false a im =
 -- ★ its file, by a backend: the room-checked image, its blocks' table, the externs
 -- (`rooms`: an external call's room, by the callee's name, which the room checks run at)
 fileOfImage : (CanonicalName → ℕ) → (B : Backend) → Once.CCC.Codegen.AllocExpandClasses.Alloc → Bool → AbstractTrace → List ArithBlock → List String → Backend.File B
-fileOfImage rooms B a inl im bs ex = Backend.file B (dom 0 (Rooms.room-checks rooms (ofImageₘ inl a im))) (file-table (Backend.payload B) bs) ex
+fileOfImage rooms B a inl im bs ex = Backend.file B (Rooms.room-checks rooms (ofImageₘ inl a im)) (file-table (Backend.payload B) bs) ex
 
 -- ★ D524 (`--vcode`, plan 0.159): the image through the register lowering (`VCode.Compile.Lower`:
 -- plumbing as renaming; `VCode.Compile.Emit`: each name at its colour's location, D537), its cells
@@ -127,7 +127,7 @@ ownLists : Bool → List (Once.LinCore.VCode.Syntax.VFun fmt ℕ) → Bool
 ownLists one fs = Data.Bool.not one Data.Bool.∧ Once.CCC.Codegen.AllocExpandClasses.fits-slab
                     (Data.List.length (Data.List.deduplicate Data.Nat.Properties._≟_ (Data.List.concatMap sizesF fs)))
 
--- the VCode passes of one function; then those that read the other functions
+-- the VCode passes of one function; then those that read the target's registers and the lists' choice
 passA : Once.LinCore.VCode.Syntax.VFun fmt ℕ → Once.LinCore.VCode.Syntax.VFun fmt ℕ
 passA g = Once.LinCore.VCode.Compile.Dead.deadA fmt (Once.LinCore.VCode.Compile.Sink.sinkF fmt (Once.LinCore.VCode.Compile.Simplify.simpF fmt g))
 
@@ -140,9 +140,9 @@ passB : ∀ {A : Set} → ℕ → Bool → (List (Once.LinCore.VCode.Syntax.VFun
 passB regs one pick k gs m fs = choose (ownLists one (m ∷ fs))
   where
     choose : Bool → _
-    choose own = k (Once.LinCore.VCode.Compile.Dead.deadB fmt regs (listAt own) fs m)
-                   (pick (Data.List.map (Once.LinCore.VCode.Compile.Dead.deadB fmt regs (listAt own) fs) fs)
-                         (Data.List.map (Data.List.map (λ g → Once.LinCore.VCode.Compile.Dead.deadB fmt regs (listAt own) fs (passA g))) gs))
+    choose own = k (Once.LinCore.VCode.Compile.Dead.deadB fmt regs (listAt own) m)
+                   (pick (Data.List.map (Once.LinCore.VCode.Compile.Dead.deadB fmt regs (listAt own)) fs)
+                         (Data.List.map (Data.List.map (λ g → Once.LinCore.VCode.Compile.Dead.deadB fmt regs (listAt own) (passA g))) gs))
 
 imageU : InlineOp → ℕ → ∀ {Γ} (ds : Once.LinCore.Core.Syntax.Defs fmt Γ) (f : Once.LinCore.Core.Syntax.LTm fmt Γ Once.LinCore.Core.Syntax.One Once.LinCore.Core.Syntax.One)
        → (U : Once.LinCore.Image.Universe.Univ fmt bw) → Once.LinCore.Image.Universe.univ fmt bw ds f ≡ U → AbstractTrace
@@ -214,7 +214,7 @@ joinV B im = Once.LinCore.VCode.Compile.ZfJoin.zfJoin (Once.CCC.Machine.SMCore.R
 -- ★ the file of an image `im` (`imageAtV`), its externs `ex`
 fileAtᵛ : (CanonicalName → ℕ) → (B : Backend) → Once.CCC.Codegen.AllocExpandClasses.Alloc → Bool → List CompiledSrc → ∀ {T : Type} → T <: EffUU
         → AbstractTrace → List String → Backend.File B
-fileAtᵛ rooms B a inl tl pm im ex = Backend.file B (dom 0 (Rooms.room-checks rooms (expandV inl a (joinV B im)))) (file-table (Backend.payload B) (blocksAt tl pm)) ex
+fileAtᵛ rooms B a inl tl pm im ex = Backend.file B (Rooms.room-checks rooms (expandV inl a (joinV B im))) (file-table (Backend.payload B) (blocksAt tl pm)) ex
 
 -- ★ D489 on the register lowering (`--unchecked`, plan 0.159 T5): the same file WITHOUT its room checks. OUTSIDE
 -- the proof: no theorem is about this file, and running out of memory (stack or cells) is not
