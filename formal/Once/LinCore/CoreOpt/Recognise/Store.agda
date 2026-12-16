@@ -215,12 +215,17 @@ rfW {E = E} {A = A} ds F alg (just H) =
         (normal ds alg (envOf E) (sv-inr (sv-pair (proj₁ (headIn H 2)) (sv-var 1))))
 rfW ds F alg nothing = nothing
 
+-- a right fold into a word, alone (what a lent list's fold may be: nothing of the list is changed for good)
+rightFold? : ∀ {Γ E A} (ds : Defs Γ) (F : LF) → Tm Γ E (LF∙ F A) A → Maybe StoreMap
+rightFold? {E = E} {A = A} ds F alg =
+  rfOf (wordList F ∧ isWordT A) (normal ds alg (envOf E) (sv-inl sv-unit)) (normal ds alg (envOf E) (sv-inr (sv-pair (sv-var 0) (sv-var 1))))
+
 -- ★ the reader
 storeFold? : ∀ {Γ E A} (ds : Defs Γ) (F : LF) → Tm Γ E (LF∙ F A) A → Maybe StoreMap
 storeFold? {E = E} {A = A} ds F alg =
   readStore (wordList F ∧ wordListT A ∧ isNilN (normal ds alg (envOf E) (sv-inl sv-unit)))
             (normal ds alg (envOf E) (sv-inr (sv-pair (sv-var 0) (sv-var 1))))
-  <∣> rfOf (wordList F ∧ isWordT A) (normal ds alg (envOf E) (sv-inl sv-unit)) (normal ds alg (envOf E) (sv-inr (sv-pair (sv-var 0) (sv-var 1))))
+  <∣> rightFold? ds F alg
   <∣> scanOf (wordList F ∧ scanT A) (normal ds alg (envOf E) (sv-inl sv-unit))
              (normal ds alg (envOf E) (sv-inr (sv-pair (sv-var 0) (sv-pair (sv-var 1) (sv-var 2)))))
   <∣> rfW ds F alg (listHead F)

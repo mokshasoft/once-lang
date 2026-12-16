@@ -860,8 +860,8 @@ d_rfW_1138 v0 v1 v2 v3 v4 v5 v6 v7
                          (coe (1 :: Integer))))))
       MAlonzo.Code.Agda.Builtin.Maybe.C_nothing_18 -> coe v7
       _ -> MAlonzo.RTE.mazUnreachableError
--- Once.LinCore.CoreOpt.Recognise.Store.storeFold?
-d_storeFold'63'_1168 ::
+-- Once.LinCore.CoreOpt.Recognise.Store.rightFold?
+d_rightFold'63'_1168 ::
   MAlonzo.Code.Once.Spec.Numerics.T_TargetNum_6 ->
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_Cx_730 ->
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_LTy_180 ->
@@ -870,7 +870,55 @@ d_storeFold'63'_1168 ::
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_LF_136 ->
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_Tm_818 ->
   Maybe T_StoreMap_834
-d_storeFold'63'_1168 v0 v1 v2 v3 v4 v5 v6
+d_rightFold'63'_1168 v0 v1 v2 v3 v4 v5 v6
+  = coe
+      du_rfOf_1006
+      (coe
+         MAlonzo.Code.Data.Bool.Base.d__'8743'__24
+         (coe du_wordList_848 (coe v5)) (coe du_isWordT_982 (coe v3)))
+      (coe
+         MAlonzo.Code.Once.LinCore.CoreOpt.Normalise.d_normal_1628 (coe v0)
+         (coe v1) (coe v2)
+         (coe
+            MAlonzo.Code.Once.LinCore.Core.Syntax.du_LF'8729'_200 (coe v5)
+            (coe v3))
+         (coe v3) (coe v4) (coe v6)
+         (coe
+            MAlonzo.Code.Once.LinCore.CoreOpt.Normalise.du_envOf_868 (coe v2))
+         (coe
+            MAlonzo.Code.Once.LinCore.CoreOpt.Normalise.C_sv'45'inl_780
+            (coe
+               MAlonzo.Code.Once.LinCore.CoreOpt.Normalise.C_sv'45'unit_776)))
+      (coe
+         MAlonzo.Code.Once.LinCore.CoreOpt.Normalise.d_normal_1628 (coe v0)
+         (coe v1) (coe v2)
+         (coe
+            MAlonzo.Code.Once.LinCore.Core.Syntax.du_LF'8729'_200 (coe v5)
+            (coe v3))
+         (coe v3) (coe v4) (coe v6)
+         (coe
+            MAlonzo.Code.Once.LinCore.CoreOpt.Normalise.du_envOf_868 (coe v2))
+         (coe
+            MAlonzo.Code.Once.LinCore.CoreOpt.Normalise.C_sv'45'inr_782
+            (coe
+               MAlonzo.Code.Once.LinCore.CoreOpt.Normalise.C_sv'45'pair_778
+               (coe
+                  MAlonzo.Code.Once.LinCore.CoreOpt.Normalise.C_sv'45'var_784
+                  (coe (0 :: Integer)))
+               (coe
+                  MAlonzo.Code.Once.LinCore.CoreOpt.Normalise.C_sv'45'var_784
+                  (coe (1 :: Integer))))))
+-- Once.LinCore.CoreOpt.Recognise.Store.storeFold?
+d_storeFold'63'_1190 ::
+  MAlonzo.Code.Once.Spec.Numerics.T_TargetNum_6 ->
+  MAlonzo.Code.Once.LinCore.Core.Syntax.T_Cx_730 ->
+  MAlonzo.Code.Once.LinCore.Core.Syntax.T_LTy_180 ->
+  MAlonzo.Code.Once.LinCore.Core.Syntax.T_LTy_180 ->
+  MAlonzo.Code.Once.LinCore.Core.Syntax.T_Defs_2570 ->
+  MAlonzo.Code.Once.LinCore.Core.Syntax.T_LF_136 ->
+  MAlonzo.Code.Once.LinCore.Core.Syntax.T_Tm_818 ->
+  Maybe T_StoreMap_834
+d_storeFold'63'_1190 v0 v1 v2 v3 v4 v5 v6
   = coe
       MAlonzo.Code.Data.Maybe.Base.du__'60''8739''62'__80
       (coe
@@ -918,42 +966,8 @@ d_storeFold'63'_1168 v0 v1 v2 v3 v4 v5 v6
       (coe
          MAlonzo.Code.Data.Maybe.Base.du__'60''8739''62'__80
          (coe
-            du_rfOf_1006
-            (coe
-               MAlonzo.Code.Data.Bool.Base.d__'8743'__24
-               (coe du_wordList_848 (coe v5)) (coe du_isWordT_982 (coe v3)))
-            (coe
-               MAlonzo.Code.Once.LinCore.CoreOpt.Normalise.d_normal_1628 (coe v0)
-               (coe v1) (coe v2)
-               (coe
-                  MAlonzo.Code.Once.LinCore.Core.Syntax.du_LF'8729'_200 (coe v5)
-                  (coe v3))
-               (coe v3) (coe v4) (coe v6)
-               (coe
-                  MAlonzo.Code.Once.LinCore.CoreOpt.Normalise.du_envOf_868 (coe v2))
-               (coe
-                  MAlonzo.Code.Once.LinCore.CoreOpt.Normalise.C_sv'45'inl_780
-                  (coe
-                     MAlonzo.Code.Once.LinCore.CoreOpt.Normalise.C_sv'45'unit_776)))
-            (coe
-               MAlonzo.Code.Once.LinCore.CoreOpt.Normalise.d_normal_1628 (coe v0)
-               (coe v1) (coe v2)
-               (coe
-                  MAlonzo.Code.Once.LinCore.Core.Syntax.du_LF'8729'_200 (coe v5)
-                  (coe v3))
-               (coe v3) (coe v4) (coe v6)
-               (coe
-                  MAlonzo.Code.Once.LinCore.CoreOpt.Normalise.du_envOf_868 (coe v2))
-               (coe
-                  MAlonzo.Code.Once.LinCore.CoreOpt.Normalise.C_sv'45'inr_782
-                  (coe
-                     MAlonzo.Code.Once.LinCore.CoreOpt.Normalise.C_sv'45'pair_778
-                     (coe
-                        MAlonzo.Code.Once.LinCore.CoreOpt.Normalise.C_sv'45'var_784
-                        (coe (0 :: Integer)))
-                     (coe
-                        MAlonzo.Code.Once.LinCore.CoreOpt.Normalise.C_sv'45'var_784
-                        (coe (1 :: Integer)))))))
+            d_rightFold'63'_1168 (coe v0) (coe v1) (coe v2) (coe v3) (coe v4)
+            (coe v5) (coe v6))
          (coe
             MAlonzo.Code.Data.Maybe.Base.du__'60''8739''62'__80
             (coe

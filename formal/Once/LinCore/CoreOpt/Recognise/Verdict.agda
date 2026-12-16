@@ -34,7 +34,7 @@ open import Once.Arith.Machine.IR using (MArithIR; alit; aflit; ainput; aadd; as
 open import Once.Arith.Type using (NumType; NInt; NFloat)
 open import Once.LinCore.Core.Syntax fmt
 open import Once.LinCore.CoreOpt.Recognise.Entry using (Gen; g-head; g-lit)
-open import Once.LinCore.CoreOpt.Recognise.Store fmt using (StoreMap; storeFold?; smap; sfilter; sexpand; srfold; srscan; srfoldW)
+open import Once.LinCore.CoreOpt.Recognise.Store fmt using (StoreMap; storeFold?; rightFold?; smap; sfilter; sexpand; srfold; srscan; srfoldW)
 open import Once.LinCore.CoreOpt.Recognise.Monoid fmt using (MonoidFold; mfold; mcase; monoidFold?; natFold?; monoidWhy; Reason; not-word-list; result-not-head;
   alg-unreadable; nil-not-constant; tail-unused; tail-twice; not-op; op-not-monoid; case-not-arm; lent-no-arm)
 
@@ -85,20 +85,30 @@ lentVia ds nothing             alg = nothing
 lentRead : ∀ {Γ E A} (ds : Defs Γ) (F : LF) → Tm Γ E (LF∙ (shapeF F) A) A → Maybe MonoidFold
 lentRead ds F alg = lentVia ds (lent? F) alg
 
+-- ★ plan 0.159 C10: a lent fold that no forward arm takes, its algebra a word's step of the head and the tail's answer
+-- (a right fold): the list's links reversed, then restored on the way back (`VCode.Compile.Lower.lentBackFun`)
+lentBack : ∀ {Γ E A} (ds : Defs Γ) {F} → Maybe (LentV F) → Tm Γ E (LF∙ (shapeF F) A) A → Maybe StoreMap
+lentBack ds (just (is-list b)) alg = rightFold? ds (Kone ⊕f (Kb b ⊗f Idf)) alg
+lentBack ds (just is-blist)    alg = nothing
+lentBack ds (just is-nat)      alg = nothing
+lentBack ds nothing            alg = nothing
+
 -- ★★ THE CHOICE: an owned fold by `monoidFold?`, a lent fold by `lentRead`. (`ds`: the table the
 -- normaliser finds a label's body in)
 foldVerdict : ∀ {Γ E E′ I A} → Defs Γ → (F : LF) → (w : Hold F E E′ I) → Tm Γ (algE w) (LF∙ (algF w) A) A → Verdict
 foldVerdict ds F owns        alg = storeOr (storeFold? ds F alg) (monoidVerdict (monoidFold? ds F alg) (monoidWhy ds F alg))
-foldVerdict ds F (borrows p) alg = monoidVerdict (lentRead ds F alg) lent-no-arm
+foldVerdict ds F (borrows p) alg = storeOr (lentBack ds (lent? F) alg) (monoidVerdict (lentRead ds F alg) lent-no-arm)
 
 -- a lent fold's verdict is an arm exactly when `lentRead` read one
 verdict-lent : ∀ {Γ E A} (ds : Defs Γ) F (p : lentOn ≡ true) (alg : Tm Γ (LF∙ F (μt F) ⊗t E) (LF∙ (shapeF F) A) A) {m}
              → foldVerdict ds F (borrows p) alg ≡ forward-monoid m → lentRead ds F alg ≡ just m
-verdict-lent ds F p alg q = go (lentRead ds F alg) q
+verdict-lent ds F p alg q = go (lentBack ds (lent? F) alg) (lentRead ds F alg) q
   where
-    go : ∀ r {m} → monoidVerdict r lent-no-arm ≡ forward-monoid m → r ≡ just m
-    go (just m) refl = refl
-    go nothing  ()
+    go : ∀ s r {m} → storeOr s (monoidVerdict r lent-no-arm) ≡ forward-monoid m → r ≡ just m
+    go (just s) (just m) refl = refl
+    go nothing  (just m) refl = refl
+    go (just s) nothing  ()
+    go nothing  nothing  ()
 
 ------------------------------------------------------------------------
 -- 2. Printing (design §2.3: one fixed string per reason; nothing internal)

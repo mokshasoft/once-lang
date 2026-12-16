@@ -61,7 +61,7 @@ open import Once.LinCore.CoreOpt.Rewrite fmt using (wordsOnly)
 open import Once.LinCore.CoreOpt.Recognise.Entry using (Gen; g-head; g-lit)
 open import Once.LinCore.CoreOpt.Recognise.Monoid fmt using (MonoidFold; mfold; mcase; monoidFold?; monoidWhy; lent-no-arm)
 open import Once.LinCore.CoreOpt.Normalise fmt using (SV; sv-var; sv-lit; sv-unit; sv-pair; sv-op)
-open import Once.LinCore.CoreOpt.Recognise.Store fmt using (smap; sfilter; sexpand; srfold; srscan; srfoldW)
+open import Once.LinCore.CoreOpt.Recognise.Store fmt using (StoreMap; smap; sfilter; sexpand; srfold; srscan; srfoldW)
 open import Once.LinCore.CoreOpt.Recognise.Tree fmt using (TreeFold; tsum; thgt; tnode; treeFold?; layIn)
 open import Once.LinCore.CoreOpt.Rewrite fmt using (isAdd; isMul)
 open import Once.LinCore.CoreOpt.Recognise.Recursion fmt using (Recursion; recursion; recursion?)
@@ -1198,6 +1198,43 @@ module Lowering (U : Univ)
   lentFoldFun j wE (mcase c z) =
     mkFun (e-fn (nameOf j)) (wE ∷ Data.List.upTo wE) (LentCaseCode.entryC wE c z , st (wE + 9) (LentCaseCode.blocks wE c z))
 
+  -- ★ plan 0.159 C10 (bench/cata/hand/list-general.s, borrowed; PROTOTYPE): a lent list's RIGHT FOLD into a word: as
+  -- `rfFun`, the links reversed and the list walked from its last cell, but each link pointed forward again as its
+  -- cell is left (to the cell walked before, `q`). The list is the lender's again, unchanged, when the fold returns;
+  -- between, only this loop runs (its step is pure: no call, no allocation, no external SigOp).
+  lentBackFun : ℕ → ℕ → List (VIns ℕ) → ℕ → List (VIns ℕ) → ℕ → ℕ → VFun ℕ
+  lentBackFun j wE ni na ci cr fr =
+    let x = wE ; z = wE + 1
+        c₁ = wE + 4 ; p₁ = wE + 5 ; n₁ = wE + 6
+        p₂ = wE + 7 ; q₂ = wE + 15
+        c₃ = wE + 8 ; q₃ = wE + 9 ; n₃ = wE + 10
+        r₄ = wE + 11
+        h = wE + 20 ; a = wE + 21
+        revcL = 0 ; up0L = 1 ; upL = 2 ; doneL = 3
+        revc = vblock (c₁ ∷ p₁ ∷ []) (vld n₁ c₁ cellLink ⨾ vst c₁ cellLink p₁ ⨾ vmov p₁ c₁ ⨾ vmov c₁ n₁
+                 ⨾ brt c₁ up0L (p₁ ∷ []) revcL (c₁ ∷ p₁ ∷ []))
+        up0  = vblock (p₂ ∷ []) (seqI ni (vlit {b = int} q₂ (+_ zero) ⨾ brt p₂ doneL (na ∷ []) upL (p₂ ∷ na ∷ q₂ ∷ [])))
+        up   = vblock (c₃ ∷ a ∷ q₃ ∷ []) (vld h c₃ consHead ⨾ seqI ci (vld n₃ c₃ cellLink ⨾ vst c₃ cellLink q₃
+                 ⨾ vmov a cr ⨾ vmov q₃ c₃ ⨾ vmov c₃ n₃ ⨾ brt c₃ doneL (a ∷ []) upL (c₃ ∷ a ∷ q₃ ∷ [])))
+        done = vblock (r₄ ∷ []) (ret (r₄ ∷ []))
+    in mkFun (e-fn (nameOf j)) (wE ∷ Data.List.upTo wE)
+             (vlit {b = int} z (+_ zero) ⨾ brt x up0L (z ∷ []) revcL (x ∷ z ∷ []) , st fr (revc ∷ up0 ∷ up ∷ done ∷ []))
+
+  lentBack2 : ℕ → ℕ → List (VIns ℕ) → ℕ → Maybe (List (VIns ℕ) × List ℕ × ℕ) → VFun ℕ → VFun ℕ
+  lentBack2 j wE ni na (just (ci , (cr ∷ []) , fr)) dflt = lentBackFun j wE ni na ci cr fr
+  {-# CATCHALL #-}
+  lentBack2 j wE ni na m dflt = dflt
+
+  lentBackCode : ℕ → ℕ → Maybe (List (VIns ℕ) × List ℕ × ℕ) → SV → VFun ℕ → VFun ℕ
+  lentBackCode j wE (just (ni , (na ∷ []) , fr)) c dflt = lentBack2 j wE ni na (svCA c (wE + 20) (just (wE + 21)) fr) dflt
+  {-# CATCHALL #-}
+  lentBackCode j wE m c dflt = dflt
+
+  lentStoreOr : ℕ → ℕ → StoreMap → VFun ℕ → VFun ℕ
+  lentStoreOr j wE (srfold n c) dflt = lentBackCode j wE (svC n (wE + 20) (wE + 30)) c dflt
+  {-# CATCHALL #-}
+  lentStoreOr j wE m dflt = dflt
+
   -- ★ plan 0.159 T3b S2 (D768): a fold block's function, by its key's verdict (`verdictOf`): the arm
   -- where it is `forward-monoid`, else the image's code (D695: top level, so a proof names it)
   armOr : ∀ {Γ} (ds : Defs Γ) (j : ℕ) F {E A} {pa : SrcPath} (alg : Tm Γ E (LF∙ F A) A) → CIn (blockᴵ (kfold {at = pa} ds F alg))
@@ -1230,7 +1267,7 @@ module Lowering (U : Univ)
             → Maybe Verdict → VFun ℕ
   lentArmOr ds j F {E} p alg ev (just (forward-monoid r)) = lentFoldFun j (wsz E) r
   lentArmOr ds j F {pa = pa} p alg ev (just (general _))  = lowBlock j (kbfold {at = pa} ds F p alg) ev
-  lentArmOr ds j F {pa = pa} p alg ev (just (store-map _)) = lowBlock j (kbfold {at = pa} ds F p alg) ev
+  lentArmOr ds j F {E} {pa = pa} p alg ev (just (store-map m)) = lentStoreOr j (wsz E) m (lowBlock j (kbfold {at = pa} ds F p alg) ev)
   lentArmOr ds j F {pa = pa} p alg ev nothing             = lowBlock j (kbfold {at = pa} ds F p alg) ev
 
   -- the same, by what `Recognise.Verdict.lentRead` read: the proofs case on `lentRead`, and `blockFun` of a lent

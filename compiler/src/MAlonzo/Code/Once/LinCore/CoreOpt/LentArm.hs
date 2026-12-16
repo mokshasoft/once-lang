@@ -326,25 +326,16 @@ d_pickL_1014 ::
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_LTy_180 ->
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_LTy_180 ->
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_LTy_180 ->
-  MAlonzo.Code.Once.LinCore.CoreOpt.Recognise.Verdict.T_Verdict_872 ->
+  MAlonzo.Code.Once.LinCore.CoreOpt.Recognise.Verdict.T_Verdict_874 ->
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_Tm_818 ->
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_Tm_818 ->
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_Tm_818
-d_pickL_1014 ~v0 ~v1 ~v2 ~v3 ~v4 v5 v6 v7 = du_pickL_1014 v5 v6 v7
+d_pickL_1014 ~v0 ~v1 ~v2 ~v3 ~v4 v5 ~v6 v7 = du_pickL_1014 v5 v7
 du_pickL_1014 ::
-  MAlonzo.Code.Once.LinCore.CoreOpt.Recognise.Verdict.T_Verdict_872 ->
-  MAlonzo.Code.Once.LinCore.Core.Syntax.T_Tm_818 ->
+  MAlonzo.Code.Once.LinCore.CoreOpt.Recognise.Verdict.T_Verdict_874 ->
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_Tm_818 ->
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_Tm_818
-du_pickL_1014 v0 v1 v2
-  = case coe v0 of
-      MAlonzo.Code.Once.LinCore.CoreOpt.Recognise.Verdict.C_forward'45'monoid_874 v3
-        -> coe v2
-      MAlonzo.Code.Once.LinCore.CoreOpt.Recognise.Verdict.C_general_876 v3
-        -> coe v2
-      MAlonzo.Code.Once.LinCore.CoreOpt.Recognise.Verdict.C_store'45'map_878 v3
-        -> coe v1
-      _ -> MAlonzo.RTE.mazUnreachableError
+du_pickL_1014 v0 v1 = coe seq (coe v0) (coe v1)
 -- Once.LinCore.CoreOpt.LentArm.candVerdict
 d_candVerdict_1046 ::
   MAlonzo.Code.Once.Spec.Numerics.T_TargetNum_6 ->
@@ -355,7 +346,7 @@ d_candVerdict_1046 ::
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_Defs_2570 ->
   MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12 ->
   T_Cand_870 ->
-  MAlonzo.Code.Once.LinCore.CoreOpt.Recognise.Verdict.T_Verdict_872
+  MAlonzo.Code.Once.LinCore.CoreOpt.Recognise.Verdict.T_Verdict_874
 d_candVerdict_1046 v0 v1 v2 ~v3 v4 v5 ~v6 v7
   = du_candVerdict_1046 v0 v1 v2 v4 v5 v7
 du_candVerdict_1046 ::
@@ -365,12 +356,12 @@ du_candVerdict_1046 ::
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_LTy_180 ->
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_Defs_2570 ->
   T_Cand_870 ->
-  MAlonzo.Code.Once.LinCore.CoreOpt.Recognise.Verdict.T_Verdict_872
+  MAlonzo.Code.Once.LinCore.CoreOpt.Recognise.Verdict.T_Verdict_874
 du_candVerdict_1046 v0 v1 v2 v3 v4 v5
   = case coe v5 of
       C_cand_892 v6 v7 v8
         -> coe
-             MAlonzo.Code.Once.LinCore.CoreOpt.Recognise.Verdict.du_foldVerdict_976
+             MAlonzo.Code.Once.LinCore.CoreOpt.Recognise.Verdict.du_foldVerdict_1008
              (coe v0) (coe v1) (coe v6) (coe v3) (coe v4) (coe v2)
              (coe MAlonzo.Code.Once.LinCore.Core.Syntax.C_borrows_784) (coe v7)
       _ -> MAlonzo.RTE.mazUnreachableError
@@ -411,29 +402,6 @@ du_lentAt_1074 v0 v1 v2 v3 v4 v5 v6 v7 v8 v9
             d_steps_956 (coe v0) (coe v1) (coe v2) (coe v3) (coe v5)
             (coe MAlonzo.Code.Once.LinCore.CoreOpt.Normalise.du_cap_1618)
             (coe C_cand_892 (coe v4) (coe v8) (coe v9))))
-      (coe
-         MAlonzo.Code.Once.LinCore.Core.Syntax.C__'8728'l__856
-         (coe
-            MAlonzo.Code.Once.LinCore.Core.Syntax.C__'8855't__186 (coe v4)
-            (coe v5))
-         (coe
-            MAlonzo.Code.Once.LinCore.Core.Syntax.C__'8855'l__868
-            (coe MAlonzo.Code.Once.LinCore.Core.Syntax.C_drop_932)
-            (coe MAlonzo.Code.Once.LinCore.Core.Syntax.C_lid_846))
-         (coe
-            MAlonzo.Code.Once.LinCore.Core.Syntax.C__'8728'l__856
-            (coe
-               MAlonzo.Code.Once.LinCore.Core.Syntax.C__'8855't__186 (coe v4)
-               (coe MAlonzo.Code.Once.LinCore.Core.Syntax.C_One_182))
-            (coe
-               MAlonzo.Code.Once.LinCore.Core.Syntax.C_lend_1044
-               (coe
-                  MAlonzo.Code.Once.LinCore.Core.Syntax.C_lcata_1002 v2 v4 v7
-                  (coe MAlonzo.Code.Once.LinCore.Core.Syntax.C_borrows_784) v8))
-            (coe
-               MAlonzo.Code.Once.LinCore.Core.Syntax.C__'8728'l__856 v4
-               (coe MAlonzo.Code.Once.LinCore.Core.Syntax.C_ρl'8315'_880)
-               (coe MAlonzo.Code.Once.LinCore.Core.Syntax.C_blift_1052 v9))))
       (coe
          du_candC_996 (coe v2) (coe v5) (coe v7)
          (coe
