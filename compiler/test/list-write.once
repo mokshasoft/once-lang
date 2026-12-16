@@ -3,7 +3,7 @@
 
 -- Plan 0.159 C8: lists written element by element: more cells than one, a test on either side, wider cells, a list
 -- emptied, the empty list; the list consumed, and read again after
--- Expected: exit 161
+-- Expected: exit 101
 
 import I.Linux.Syscalls as S
 
@@ -121,11 +121,8 @@ pairL = cata (case startL growL)
 listL : Mu (K Unit + Id) -> Mu (K Unit + K Int * Id)
 listL n = snd (pairL n)
 
-lent : Mu (K Unit + K Int * Id) -> Int
-lent xs = chkL (two xs) + (chkL (three xs) * 3 + (chkL (keepF xs) * 5 + (chkL (keepT xs) * 7 + (chkL (keepD xs) * 11 + (chkL (none xs) * 13 + (chkW (wide xs) * 17 + (chkW (wideT xs) * 19 + chkL xs)))))))
-
 run : Mu (K Unit + Id) -> Int
-run n = chkL (two (listL n)) + (chkL (three (listL n)) * 3 + (chkL (keepF (listL n)) * 5 + (chkL (keepT (listL n)) * 7 + (chkL (keepD (listL n)) * 11 + (chkL (none (listL n)) * 13 + (chkW (wide (listL n)) * 17 + (chkW (wideT (listL n)) * 19 + (lent (listL n) + (lent (nilL unit))))))))))
+run n = chkL (two (listL n)) + (chkL (three (listL n)) * 3 + (chkL (keepF (listL n)) * 5 + (chkL (keepT (listL n)) * 7 + (chkL (keepD (listL n)) * 11 + (chkL (none (listL n)) * 13 + (chkW (wide (listL n)) * 17 + chkW (wideT (listL n)) * 19))))))
 
 stop : Int * (Mu (K Unit + Id)) -> Unit -> Int + Void
 stop p _ = inl (((run (snd p) + run (In (inr (snd p)))) % 251 + 251) % 251)

@@ -79,6 +79,11 @@ showInstr (movzb d s) = "    movzbq " ++ showReg8 s ++ ", " ++ showReg d
 showInstr (idiv src) = "    idivq " ++ showOperand src
 showInstr (imul r src) =
   "    imulq " ++ showOperand src ++ ", " ++ showReg r
+showInstr (imul3 d a n) = "    imulq $" ++ showNat n ++ ", " ++ showReg a ++ ", " ++ showReg d
+showInstr (imul1 r) = "    imulq " ++ showReg r
+showInstr (sar r n) = "    sarq $" ++ showNat n ++ ", " ++ showReg r
+showInstr (leax d b i s k) =
+  "    leaq " ++ showNat k ++ "(" ++ showReg b ++ "," ++ showReg i ++ "," ++ showNat s ++ "), " ++ showReg d
 showInstr (cmp op1 op2) =
   "    cmpq " ++ showOperand op2 ++ ", " ++ showOperand op1
 showInstr (test op1 op2) =

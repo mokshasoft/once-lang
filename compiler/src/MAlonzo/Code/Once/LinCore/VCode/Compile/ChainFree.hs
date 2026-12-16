@@ -171,7 +171,7 @@ du_loadOf_426 v0 v1
                           (coe eqInt (coe v6) (coe v0))
                           (coe
                              eqInt (coe v7)
-                             (coe MAlonzo.Code.Once.CCC.Machine.SMCore.d_free'45'link_3716)))
+                             (coe MAlonzo.Code.Once.CCC.Machine.SMCore.d_free'45'link_3718)))
                        (coe MAlonzo.Code.Agda.Builtin.Maybe.C_just_16 (coe v5))
                        (coe du_loadOf_426 (coe v0) (coe v3))
                 _ -> coe v4)
@@ -469,7 +469,7 @@ du_sinkI_700 v0 v1 v2
   = coe
       MAlonzo.Code.Data.Bool.Base.d__'8743'__24
       (coe
-         MAlonzo.Code.Once.LinCore.VCode.Compile.Simplify.du_specT_1420
+         MAlonzo.Code.Once.LinCore.VCode.Compile.Simplify.du_specT_1446
          (coe v2))
       (coe
          MAlonzo.Code.Data.Bool.Base.d_not_22
@@ -658,7 +658,7 @@ du_rewrite'8242'_788 v0 v1 v2 v3 v4 v5 v6
                (coe
                   addInt (coe (1 :: Integer))
                   (coe
-                     MAlonzo.Code.Once.LinCore.VCode.Compile.Simplify.du_maxF_2006
+                     MAlonzo.Code.Once.LinCore.VCode.Compile.Simplify.du_maxF_2096
                      (coe v0)))
                (coe v4))
             (coe MAlonzo.Code.Agda.Builtin.List.C_'91''93'_16)))
@@ -692,7 +692,7 @@ du_rewrite'8242'_788 v0 v1 v2 v3 v4 v5 v6
                                 (coe
                                    addInt (coe (2 :: Integer))
                                    (coe
-                                      MAlonzo.Code.Once.LinCore.VCode.Compile.Simplify.du_maxF_2006
+                                      MAlonzo.Code.Once.LinCore.VCode.Compile.Simplify.du_maxF_2096
                                       (coe v0)))
                                 (coe v4) (coe v7)))))
                   (coe
@@ -709,12 +709,12 @@ du_rewrite'8242'_788 v0 v1 v2 v3 v4 v5 v6
                         (coe
                            addInt (coe (1 :: Integer))
                            (coe
-                              MAlonzo.Code.Once.LinCore.VCode.Compile.Simplify.du_maxF_2006
+                              MAlonzo.Code.Once.LinCore.VCode.Compile.Simplify.du_maxF_2096
                               (coe v0)))
                         (coe
                            addInt (coe (2 :: Integer))
                            (coe
-                              MAlonzo.Code.Once.LinCore.VCode.Compile.Simplify.du_maxF_2006
+                              MAlonzo.Code.Once.LinCore.VCode.Compile.Simplify.du_maxF_2096
                               (coe v0)))
                         (coe v5))
                      (coe

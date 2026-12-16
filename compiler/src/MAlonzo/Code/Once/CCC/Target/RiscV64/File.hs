@@ -108,7 +108,7 @@ d_code'45'lines_54 v0 v1 v2
              (coe
                 MAlonzo.Code.Agda.Builtin.List.C__'8759'__22
                 (coe
-                   MAlonzo.Code.Once.CCC.Target.RiscV64.Emit.d_instrToLine_164
+                   MAlonzo.Code.Once.CCC.Target.RiscV64.Emit.d_instrToLine_170
                    (coe v3))
                 (coe
                    d_code'45'lines_54 (coe v0)
@@ -197,7 +197,7 @@ d_label'45'defs_88 v0
         -> let v3 = d_label'45'defs_88 (coe v2) in
            coe
              (case coe v1 of
-                MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.C_label_84 v4
+                MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.C_label_86 v4
                   -> coe
                        MAlonzo.Code.Agda.Builtin.List.C__'8759'__22
                        (coe MAlonzo.Code.Once.CCC.Label.d_labelSym_198 (coe v4))
@@ -212,46 +212,46 @@ d_ref'45'syms_96 v0
   = let v1 = coe MAlonzo.Code.Agda.Builtin.List.C_'91''93'_16 in
     coe
       (case coe v0 of
-         MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.C_lla_40 v2 v3
+         MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.C_lla_42 v2 v3
            -> coe
                 MAlonzo.Code.Agda.Builtin.List.C__'8759'__22
                 (coe MAlonzo.Code.Once.CCC.Label.d_thunkSym_188 (coe v3))
                 (coe MAlonzo.Code.Agda.Builtin.List.C_'91''93'_16)
-         MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.C_lla'45'sym_42 v2 v3
+         MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.C_lla'45'sym_44 v2 v3
            -> coe
                 MAlonzo.Code.Agda.Builtin.List.C__'8759'__22 (coe v3)
                 (coe MAlonzo.Code.Agda.Builtin.List.C_'91''93'_16)
-         MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.C_beq_46 v2 v3 v4
+         MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.C_beq_48 v2 v3 v4
            -> coe
                 MAlonzo.Code.Agda.Builtin.List.C__'8759'__22
                 (coe MAlonzo.Code.Once.CCC.Label.d_labelSym_198 (coe v4))
                 (coe MAlonzo.Code.Agda.Builtin.List.C_'91''93'_16)
-         MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.C_bne_48 v2 v3 v4
+         MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.C_bne_50 v2 v3 v4
            -> coe
                 MAlonzo.Code.Agda.Builtin.List.C__'8759'__22
                 (coe MAlonzo.Code.Once.CCC.Label.d_labelSym_198 (coe v4))
                 (coe MAlonzo.Code.Agda.Builtin.List.C_'91''93'_16)
-         MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.C_blt_50 v2 v3 v4
+         MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.C_blt_52 v2 v3 v4
            -> coe
                 MAlonzo.Code.Agda.Builtin.List.C__'8759'__22
                 (coe MAlonzo.Code.Once.CCC.Label.d_labelSym_198 (coe v4))
                 (coe MAlonzo.Code.Agda.Builtin.List.C_'91''93'_16)
-         MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.C_bge_52 v2 v3 v4
+         MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.C_bge_54 v2 v3 v4
            -> coe
                 MAlonzo.Code.Agda.Builtin.List.C__'8759'__22
                 (coe MAlonzo.Code.Once.CCC.Label.d_labelSym_198 (coe v4))
                 (coe MAlonzo.Code.Agda.Builtin.List.C_'91''93'_16)
-         MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.C_jal_68 v2 v3
+         MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.C_jal_70 v2 v3
            -> coe
                 MAlonzo.Code.Agda.Builtin.List.C__'8759'__22
                 (coe MAlonzo.Code.Once.CCC.Label.d_labelSym_198 (coe v3))
                 (coe MAlonzo.Code.Agda.Builtin.List.C_'91''93'_16)
-         MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.C_j_72 v2
+         MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.C_j_74 v2
            -> coe
                 MAlonzo.Code.Agda.Builtin.List.C__'8759'__22
                 (coe MAlonzo.Code.Once.CCC.Label.d_labelSym_198 (coe v2))
                 (coe MAlonzo.Code.Agda.Builtin.List.C_'91''93'_16)
-         MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.C_call'45'sym_78 v2
+         MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.C_call'45'sym_80 v2
            -> coe
                 MAlonzo.Code.Agda.Builtin.List.C__'8759'__22 (coe v2)
                 (coe MAlonzo.Code.Agda.Builtin.List.C_'91''93'_16)

@@ -585,6 +585,8 @@ data Cond : Set where
   cd-tag : AbstractReg → Cond
   cd-cmp : CmpOp → AbstractReg → ROpnd → Cond
   cd-zf  : AbstractReg → Cond
+  -- (plan 0.159 C11) the word `k` of the block the register points at, as a tag (x86 `cmp $0, k(r)`)
+  cd-mem : AbstractReg → ℕ → Cond
 
 -- Plan 0.29 (M5): register pokes for recursion-scheme loop bodies.
 data RegOp : Set where

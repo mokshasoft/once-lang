@@ -5,7 +5,8 @@
 -- Once.Arith.Machine.TwoAddr — D636 (plan 0.159): a CHAIN (`Arith.Machine.Chain`) on a TWO-ADDRESS
 -- machine, generic over the arch (`TwoAddrArch`: its registers, operands, `mov`/`add`/`sub`, its
 -- spare register, its immediate bound). A register SigOp (`SMCore.r-sigop si as d`) whose body is a
--- chain: `mov first, T; add/sub/imul operand, T …` (`imul` by D762), `T` the answer's register `d`, or the spare when a later
+-- chain: `mov first, T; add/sub/imul operand, T …` (`imul` by D762; plan 0.159 C11: where the first operand is in another register,
+-- `mov` and the operation are one three-address `lea` or `imul`), `T` the answer's register `d`, or the spare when a later
 -- operand reads `d` (then `mov spare, d`). A two-operand `+` or `*` whose second operand is in `d` is
 -- swapped (`y + x`, `y * x`: one instruction). Each x86 instantiates it (`Target/X86-64/RegSigop`, `X86-32/RegSigop`).
 -- OUTSIDE THE PROOF until T3.
@@ -40,9 +41,14 @@ record TwoAddrArch : Set₁ where
     -- D762: `imul dst, src`, the low word of the product; its destination is a register (x86's
     -- two-operand `imul r, r/m` and `imul r, r/m, imm`)
     mulI      : Reg → Opnd → Ins
-    -- PROTOTYPE (plan 0.165 step 3): `t := t / n` (`false`) or `t % n` (`true`), `n ≥ 1` a literal: the arch's
-    -- sequence (x86: its fixed dividend registers, saved where an allocated register is one)
-    divI      : Reg → ℕ → Bool → List Ins
+    -- `t := a / n` (`false`) or `a % n` (`true`), `n ≥ 1` a literal: the arch's sequence (`Reciprocal`)
+    divI      : Reg → Reg → ℕ → Bool → List Ins
+    -- (plan 0.159 C11) the three-address forms, the answer in another register than its operand: `t := a + b`,
+    -- `t := a + k`, `t := a · n`, and `t := a · n + k` where `n` is a factor an address takes (`scaled`)
+    addR3     : Reg → Reg → Reg → Ins
+    addN3 mulN3 : Reg → Reg → ℕ → Ins
+    scaled    : ℕ → Bool
+    scaleN3   : Reg → Reg → ℕ → ℕ → Ins
     -- PROTOTYPE (plan 0.165 step 1): `t := (t o src)` as a 0/1 word (x86: `cmp; setcc` into the spare's low
     -- byte, `movzx`)
     cmpI      : CmpOp → Reg → Opnd → List Ins
@@ -92,20 +98,67 @@ module TwoAddr (A : TwoAddrArch) where
   movIn : Reg → Opnd → List Ins
   movIn t o = movReg t (regOf o) o
 
-  opsCode : List Opnd → Reg → List (COp × Leaf) → List Ins
-  opsCode rs t []                = []
-  opsCode rs t ((cadd , l) ∷ os) = addI (regO t) (opnd rs l) ∷ opsCode rs t os
-  opsCode rs t ((csub , l) ∷ os) = subI (regO t) (opnd rs l) ∷ opsCode rs t os
-  opsCode rs t ((cmul , l) ∷ os) = mulI t (opnd rs l) ∷ opsCode rs t os
-  opsCode rs t ((cdiv , limm n) ∷ os) = divI t n false ++ opsCode rs t os
-  opsCode rs t ((crem , limm n) ∷ os) = divI t n true ++ opsCode rs t os
-  opsCode rs t ((cdiv , lword i) ∷ os) = trapI ∷ opsCode rs t os
-  opsCode rs t ((crem , lword i) ∷ os) = trapI ∷ opsCode rs t os
-  opsCode rs t ((ccmp o , l) ∷ os) = cmpI o t (opnd rs l) ++ opsCode rs t os
+  -- a product by a factor an address takes and the literal added to it are one operation
+  data Step : Set where
+    op    : COp → Leaf → Step
+    scale : ℕ → ℕ → Step
+
+  stepOf : COp × Leaf → Step
+  stepOf (cmul , limm n) = if scaled n then scale n 0 else op cmul (limm n)
+  {-# CATCHALL #-}
+  stepOf (o , l)         = op o l
+
+  steps : List (COp × Leaf) → List Step
+  steps ((cmul , limm n) ∷ (cadd , limm k) ∷ os) =
+    if scaled n then scale n k ∷ steps os else op cmul (limm n) ∷ op cadd (limm k) ∷ steps os
+  {-# CATCHALL #-}
+  steps (o ∷ os) = stepOf o ∷ steps os
+  steps []       = []
+
+  -- `t := a + o`, `t := a · o`: in place, or the three-address form
+  addOn : List Opnd → Reg → Reg → Opnd → Maybe Reg → Maybe ℕ → List Ins
+  addOn rs t a o mr mn = if eqR a t then addI (regO t) o ∷ [] else far mr mn
+    where
+      far : Maybe Reg → Maybe ℕ → List Ins
+      far (just b) mn       = addR3 t a b ∷ []
+      far nothing  (just k) = addN3 t a k ∷ []
+      far nothing  nothing  = movI (regO t) (regO a) ∷ addI (regO t) o ∷ []
+
+  mulOn : Reg → Reg → Opnd → Maybe ℕ → List Ins
+  mulOn t a o mn = if eqR a t then mulI t o ∷ [] else far mn
+    where
+      far : Maybe ℕ → List Ins
+      far (just n) = mulN3 t a n ∷ []
+      far nothing  = movI (regO t) (regO a) ∷ mulI t o ∷ []
+
+  -- `t := a ∘ l`
+  opOn : List Opnd → Reg → Reg → COp → Leaf → List Ins
+  opOn rs t a cadd l         = addOn rs t a (opnd rs l) (regOf (opnd rs l)) (immOf (opnd rs l))
+  opOn rs t a csub l         = movIn t (regO a) ++ subI (regO t) (opnd rs l) ∷ []
+  opOn rs t a cmul l         = mulOn t a (opnd rs l) (immOf (opnd rs l))
+  opOn rs t a cdiv (limm n)  = divI t a n false
+  opOn rs t a crem (limm n)  = divI t a n true
+  opOn rs t a cdiv (lword i) = trapI ∷ []
+  opOn rs t a crem (lword i) = trapI ∷ []
+  opOn rs t a (ccmp o) l     = movIn t (regO a) ++ cmpI o t (opnd rs l)
+
+  stepOn : List Opnd → Reg → Reg → Step → List Ins
+  stepOn rs t a (op o l)    = opOn rs t a o l
+  stepOn rs t a (scale n k) = scaleN3 t a n k ∷ []
+
+  stepsOn : List Opnd → Reg → List Step → List Ins
+  stepsOn rs t []       = []
+  stepsOn rs t (o ∷ os) = stepOn rs t t o ++ stepsOn rs t os
+
+  -- the steps into `t`, the first from the first operand's register where it is in one
+  firstOn : List Opnd → Reg → Opnd → Maybe Reg → List Step → List Ins
+  firstOn rs t o (just a) (s ∷ os) = stepOn rs t a s ++ stepsOn rs t os
+  firstOn rs t o (just a) []       = movIn t o
+  firstOn rs t o nothing  os       = movIn t o ++ stepsOn rs t os
 
   -- the chain into `t`, then `t` into `d`
   chainInto : List Opnd → Reg → Reg → Chain → List Ins
-  chainInto rs d t (chain f os) = movIn t (opnd rs f) ++ opsCode rs t os ++ movIn d (regO t)
+  chainInto rs d t (chain f os) = firstOn rs t (opnd rs f) (regOf (opnd rs f)) (steps os) ++ movIn d (regO t)
 
   -- whether `d` is read once it is written: past the first operation where the chain starts in `d` itself
   -- (`d ∘ d` reads both before it writes: `imulq %rcx, %rcx`), else by any
@@ -152,14 +205,28 @@ module TwoAddr (A : TwoAddrArch) where
   rsigop : ∀ {A B} → SigOpInfo A B → List Opnd → Reg → List Ins
   rsigop si rs d = codeOr rs d (chainSemL imm-bound (litsOf rs) (SigOpInfo.sem si))
 
-  -- ★ D636: every instruction of the lowering is a `mov`, an `add`, a `sub`, an `imul` or the trap, over its
-  -- operands, its registers and its immediates (for a property of the arch's instructions, as "no
-  -- label" or "no symbol": `FlatComposition.reg-op-no-label`, `FileSymbols`). `Q`: what the operands
-  -- given satisfy (a register's and an immediate do)
-  module Only (Q : Opnd → Set) (qr : ∀ r → Q (regO r)) (qi : ∀ n → Q (immO n))
-              (P : Ins → Set) (pm : ∀ a b → Q a → Q b → P (movI a b)) (pa : ∀ a b → Q a → Q b → P (addI a b))
-              (ps : ∀ a b → Q a → Q b → P (subI a b)) (pml : ∀ t b → Q b → P (mulI t b)) (pt : P trapI)
-              (pdv : ∀ t n b → All P (divI t n b)) (pcm : ∀ o t b → Q b → All P (cmpI o t b)) where
+  -- ★ D636: every instruction of the lowering is one of the arch record's, over its operands, its registers and
+  -- its immediates (for a property of the arch's instructions, as "no label" or "no symbol":
+  -- `FlatComposition.reg-op-no-label`, `FileSymbols`). `Q`: what the operands given satisfy (a register's and an
+  -- immediate do)
+  record Each (Q : Opnd → Set) (P : Ins → Set) : Set where
+    field
+      qr  : ∀ r → Q (regO r)
+      qi  : ∀ n → Q (immO n)
+      pm  : ∀ a b → Q a → Q b → P (movI a b)
+      pa  : ∀ a b → Q a → Q b → P (addI a b)
+      ps  : ∀ a b → Q a → Q b → P (subI a b)
+      pml : ∀ t b → Q b → P (mulI t b)
+      par : ∀ t a b → P (addR3 t a b)
+      pan : ∀ t a k → P (addN3 t a k)
+      pmn : ∀ t a n → P (mulN3 t a n)
+      psc : ∀ t a n k → P (scaleN3 t a n k)
+      pt  : P trapI
+      pdv : ∀ t a n b → All P (divI t a n b)
+      pcm : ∀ o t b → Q b → All P (cmpI o t b)
+
+  module Only {Q : Opnd → Set} {P : Ins → Set} (E : Each Q P) where
+    open Each E
 
     nthQ : ∀ {rs} → All Q rs → ∀ i → Q (nth rs i)
     nthQ []       i       = qr spare
@@ -170,29 +237,53 @@ module TwoAddr (A : TwoAddrArch) where
     opndQ qs (lword i) = nthQ qs i
     opndQ qs (limm n)  = qi n
 
-    ifAll : ∀ (b : Bool) (x : Ins) → P x → All P (if b then [] else x ∷ [])
-    ifAll true  x p = []
-    ifAll false x p = p ∷ []
+    either : ∀ (b : Bool) {xs ys} → All P xs → All P ys → All P (if b then xs else ys)
+    either true  px py = px
+    either false px py = py
 
-    movReg-all : ∀ t (mr : Maybe Reg) o → Q o → All P (movReg t mr o)
-    movReg-all t (just r) o q = ifAll (eqR r t) (movI (regO t) o) (pm _ _ (qr t) q)
-    movReg-all t nothing  o q = pm _ _ (qr t) q ∷ []
+    movIn-all : ∀ t o → Q o → All P (movIn t o)
+    movIn-all t o q = movReg-all (regOf o)
+      where
+        movReg-all : ∀ mr → All P (movReg t mr o)
+        movReg-all (just r) = either (eqR r t) [] (pm _ _ (qr t) q ∷ [])
+        movReg-all nothing  = pm _ _ (qr t) q ∷ []
 
-    opsCode-all : ∀ {rs} → All Q rs → ∀ t os → All P (opsCode rs t os)
-    opsCode-all qs t []                = []
-    opsCode-all qs t ((cadd , l) ∷ os) = pa _ _ (qr t) (opndQ qs l) ∷ opsCode-all qs t os
-    opsCode-all qs t ((csub , l) ∷ os) = ps _ _ (qr t) (opndQ qs l) ∷ opsCode-all qs t os
-    opsCode-all qs t ((cmul , l) ∷ os) = pml _ _ (opndQ qs l) ∷ opsCode-all qs t os
-    opsCode-all qs t ((cdiv , limm n) ∷ os) = ++⁺ (pdv t n false) (opsCode-all qs t os)
-    opsCode-all qs t ((crem , limm n) ∷ os) = ++⁺ (pdv t n true) (opsCode-all qs t os)
-    opsCode-all qs t ((cdiv , lword i) ∷ os) = pt ∷ opsCode-all qs t os
-    opsCode-all qs t ((crem , lword i) ∷ os) = pt ∷ opsCode-all qs t os
-    opsCode-all qs t ((ccmp o , l) ∷ os) = ++⁺ (pcm o t _ (opndQ qs l)) (opsCode-all qs t os)
+    addOn-all : ∀ rs t a o → Q o → ∀ mr mn → All P (addOn rs t a o mr mn)
+    addOn-all rs t a o q (just b) mn       = either (eqR a t) (pa _ _ (qr t) q ∷ []) (par t a b ∷ [])
+    addOn-all rs t a o q nothing  (just k) = either (eqR a t) (pa _ _ (qr t) q ∷ []) (pan t a k ∷ [])
+    addOn-all rs t a o q nothing  nothing  =
+      either (eqR a t) (pa _ _ (qr t) q ∷ []) (pm _ _ (qr t) (qr a) ∷ pa _ _ (qr t) q ∷ [])
+
+    mulOn-all : ∀ t a o → Q o → ∀ mn → All P (mulOn t a o mn)
+    mulOn-all t a o q (just n) = either (eqR a t) (pml t o q ∷ []) (pmn t a n ∷ [])
+    mulOn-all t a o q nothing  = either (eqR a t) (pml t o q ∷ []) (pm _ _ (qr t) (qr a) ∷ pml t o q ∷ [])
+
+    opOn-all : ∀ {rs} → All Q rs → ∀ t a o l → All P (opOn rs t a o l)
+    opOn-all {rs} qs t a cadd l    = addOn-all rs t a _ (opndQ qs l) _ _
+    opOn-all qs t a csub l         = ++⁺ (movIn-all t _ (qr a)) (ps _ _ (qr t) (opndQ qs l) ∷ [])
+    opOn-all qs t a cmul l         = mulOn-all t a _ (opndQ qs l) _
+    opOn-all qs t a cdiv (limm n)  = pdv t a n false
+    opOn-all qs t a crem (limm n)  = pdv t a n true
+    opOn-all qs t a cdiv (lword i) = pt ∷ []
+    opOn-all qs t a crem (lword i) = pt ∷ []
+    opOn-all qs t a (ccmp o) l     = ++⁺ (movIn-all t _ (qr a)) (pcm o t _ (opndQ qs l))
+
+    stepOn-all : ∀ {rs} → All Q rs → ∀ t a s → All P (stepOn rs t a s)
+    stepOn-all qs t a (op o l)    = opOn-all qs t a o l
+    stepOn-all qs t a (scale n k) = psc t a n k ∷ []
+
+    stepsOn-all : ∀ {rs} → All Q rs → ∀ t os → All P (stepsOn rs t os)
+    stepsOn-all qs t []       = []
+    stepsOn-all qs t (o ∷ os) = ++⁺ (stepOn-all qs t t o) (stepsOn-all qs t os)
+
+    firstOn-all : ∀ {rs} → All Q rs → ∀ t o → Q o → ∀ mr os → All P (firstOn rs t o mr os)
+    firstOn-all qs t o q (just a) (s ∷ os) = ++⁺ (stepOn-all qs t a s) (stepsOn-all qs t os)
+    firstOn-all qs t o q (just a) []       = movIn-all t o q
+    firstOn-all qs t o q nothing  os       = ++⁺ (movIn-all t o q) (stepsOn-all qs t os)
 
     chainSwapped-all : ∀ {rs} → All Q rs → ∀ d c → All P (chainSwapped rs d c)
     chainSwapped-all {rs} qs d (chain f os) =
-      ++⁺ (movReg-all t (regOf (opnd rs f)) (opnd rs f) (opndQ qs f))
-          (++⁺ (opsCode-all qs t os) (movReg-all d (regOf (regO t)) (regO t) (qr t)))
+      ++⁺ (firstOn-all qs t (opnd rs f) (opndQ qs f) (regOf (opnd rs f)) (steps os)) (movIn-all d (regO t) (qr t))
       where t = if readLate rs d f os then spare else d
 
     codeOr-all : ∀ {rs} → All Q rs → ∀ d mc → All P (codeOr rs d mc)

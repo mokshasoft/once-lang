@@ -116,10 +116,12 @@ library
       MAlonzo.Code.Once.LinCore.VCode.Compile.Accumulate
       MAlonzo.Code.Once.LinCore.VCode.Compile.ChainFree
       MAlonzo.Code.Once.LinCore.VCode.Compile.LoopHeads
+      MAlonzo.Code.Once.LinCore.VCode.Compile.LoopNames
       MAlonzo.Code.Once.LinCore.VCode.Compile.TailCall
       MAlonzo.Code.Once.LinCore.VCode.Compile.PeelCall
       MAlonzo.Code.Once.LinCore.VCode.Compile.KnownBr
       MAlonzo.Code.Once.LinCore.VCode.Compile.SameStore
+      MAlonzo.Code.Once.LinCore.VCode.Compile.SameOp
       MAlonzo.Code.Once.LinCore.VCode.Compile.Z90ZfJoin
       MAlonzo.Code.Once.LinCore.VCode.Show
       MAlonzo.Code.Once.LinCore.VCode.Compile.FrameSize
@@ -153,6 +155,7 @@ library
       MAlonzo.Code.Once.Arith.Machine.IR
       MAlonzo.Code.Once.Arith.Machine.Chain
       MAlonzo.Code.Once.Arith.Machine.TwoAddr
+      MAlonzo.Code.Once.Arith.Machine.Reciprocal
       MAlonzo.Code.Once.Arith.Machine.ThreeAddr
       MAlonzo.Code.Once.Arith.Machine.Recognise
       MAlonzo.Code.Once.Arith.Machine.Rewrite
@@ -186,7 +189,9 @@ library
       MAlonzo.Code.Once.CCC.Target.X86Z45Z32.File
       MAlonzo.Code.Once.CCC.Target.X86Z45Z32.Syntax
       MAlonzo.Code.Once.CCC.Target.X86Z45Z64.AbstractToX86
-      MAlonzo.Code.Once.CCC.Target.X86Z45Z64.Peephole
+      MAlonzo.Code.Once.CCC.Target.Peephole
+      MAlonzo.Code.Once.CCC.Target.X86Z45Z64.Peep
+      MAlonzo.Code.Once.CCC.Target.X86Z45Z32.Peep
       MAlonzo.Code.Once.CCC.Target.X86Z45Z64.RegSigop
       MAlonzo.Code.Once.CCC.Target.X86Z45Z32.RegSigop
       MAlonzo.Code.Once.CCC.Target.RiscV64.RegSigop

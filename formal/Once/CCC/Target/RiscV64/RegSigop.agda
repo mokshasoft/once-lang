@@ -5,7 +5,7 @@
 -- Once.CCC.Target.RiscV64.RegSigop — D637 (plan 0.159 T4): a register-operand SigOp (`SMCore.r-sigop
 -- si as d`) on riscv64: the three-address machine's chain (`Arith.Machine.ThreeAddr`) at riscv64's
 -- registers, `addi`'s 12-bit immediate, and its spare `t2` (the lowering's scratch: no operand names
--- it). D762: `*` is `mul`; a `*` literal is formed in `t3` (no operand's or role's, not the spare). No operand in memory (a load/store machine). OUTSIDE THE PROOF until T3 (`--vcode` alone emits
+-- it). D762: `*` is `mul`; a literal no instruction takes is formed in `t3` (no operand's or role's, not the spare). No operand in memory (a load/store machine). OUTSIDE THE PROOF until T3 (`--vcode` alone emits
 -- it).
 ------------------------------------------------------------------------
 
@@ -17,7 +17,7 @@ open import Data.Nat.Base using (pred)
 open import Once.Spec.ABI using (module Convention)
 open import Once.Target.RiscV64.ABI using (lp64-riscv64)
 open import Data.Nat using (ℕ)
-open import Data.Bool using (Bool; false)
+open import Data.Bool using (Bool; true; false)
 open import Data.Integer using (+_; -_)
 open import Data.List using (List; []; _∷_)
 open import Once.Arith.CmpOp using (CmpOp; c-lt; c-le; c-gt; c-ge; c-eq; c-ne)
@@ -49,13 +49,13 @@ arch = record
   { Reg = Reg ; Ins = Instr ; eqR = eqR
   ; addR = add ; subR = sub ; mulR = mul ; divR = divr ; remR = remr
   ; addN = λ d a n → addi d a (+ n) ; subN = λ d a n → addi d a (- (+ n))
-  ; liN = λ d n → li d (+ n) ; mvR = mv ; cmpR = cmpR ; trapI = unimp
+  ; shlN = slli ; liN = λ d n → li d (+ n) ; mvR = mv ; cmpR = cmpR ; trapI = unimp
   ; spare = t2 ; spareL = t3 ; imm-bound = imm12-bound }
 
--- ★ riscv64's register SigOps: the chains, every operand in a register
+-- ★ riscv64's register SigOps: the chains, an operand in a register or a literal
 reg-ops : RegOps
-reg-ops = record { inline = ThreeAddr.inline? arch ; inlineL = λ si ls → ThreeAddr.inline? arch si ; mem-opnd = false ; imm-opnd = false ; alloc-any = false ; one-list = false ; align-1 = pred (Convention.sp-align-words lp64-riscv64) ; sig-clob = Once.Target.GpOrder.sclob Once.Target.RiscV64.PhysReg.gp-order ; rkill = λ si ls → false }
+reg-ops = record { inline = ThreeAddr.inline? arch ; inlineL = ThreeAddr.inlineL arch ; mem-opnd = false ; imm-opnd = true ; alloc-any = false ; one-list = false ; align-1 = pred (Convention.sp-align-words lp64-riscv64) ; sig-clob = Once.Target.GpOrder.sclob Once.Target.RiscV64.PhysReg.gp-order ; rkill = λ si ls → false }
 
 -- ★ the lowering
-rsigop-riscv : ∀ {A B} → SigOpInfo A B → List Reg → Reg → Program
+rsigop-riscv : ∀ {A B} → SigOpInfo A B → List (ThreeAddr.Opnd arch) → Reg → Program
 rsigop-riscv si rs d = ThreeAddr.rsigop arch si rs d

@@ -58,7 +58,7 @@ module IntW = OnceWord.Width 32
 -- Import AbstractInstr from SMCore
 open import Once.Arith.CmpOp using (CmpOp; c-lt; c-le; c-gt; c-ge; c-eq; c-ne)
 open import Once.CCC.Machine.SMCore
-  using (start-stack-words; module Room; AbstractInstr; AbstractTrace; AbstractReg; Input1; Output; Gp; Place; p-slot; p-at; p-rec; Src; s-reg; s-word; s-addr-slot; s-addr-at; s-tag; s-const; s-code; instr-load; instr-store; instr-alloc-heap; instr-call-closure; instr-sigop; instr-save-closure-reg; instr-reg-op; instr-free-heap; instr-free-chain; instr-list; l-bumpt; l-fits; l-room; instr-room; instr-ctrl; out-nz; out-z; r-dead; r-sigop; ROpnd; ro-reg; ro-at; ro-lit; c-label; c-jmp; c-branch-tag-zero; c-branch-reg; cd-tag; cd-cmp; cd-zf; c-ret; c-entry; c-call-fn; c-start; c-leave; c-push; c-pop; c-push-at; c-keep; c-call-top)
+  using (start-stack-words; module Room; AbstractInstr; AbstractTrace; AbstractReg; Input1; Output; Gp; Place; p-slot; p-at; p-rec; Src; s-reg; s-word; s-addr-slot; s-addr-at; s-tag; s-const; s-code; instr-load; instr-store; instr-alloc-heap; instr-call-closure; instr-sigop; instr-save-closure-reg; instr-reg-op; instr-free-heap; instr-free-chain; instr-list; l-bumpt; l-fits; l-room; instr-room; instr-ctrl; out-nz; out-z; r-dead; r-sigop; ROpnd; ro-reg; ro-at; ro-lit; c-label; c-jmp; c-branch-tag-zero; c-branch-reg; cd-tag; cd-cmp; cd-zf; cd-mem; c-ret; c-entry; c-call-fn; c-start; c-leave; c-push; c-pop; c-push-at; c-keep; c-call-top)
 open import Once.CCC.Machine.Locations using (Slot)
 
 ------------------------------------------------------------------------
@@ -422,6 +422,8 @@ compile-abstract (instr-ctrl (c-call-fn f))             = call-l (callee (e-fn f
 compile-abstract (instr-ctrl (c-ret b))                 = spAdj (λ n → add (reg esp) (imm n)) (slots b) ++ ret ∷ []
 compile-abstract (instr-ctrl (c-branch-tag-zero n))     = cmp (mem (base ecx)) (imm 0) ∷ je (once n) ∷ []
 -- D629: a register's word tested
+compile-abstract (instr-ctrl (c-branch-reg (cd-mem r k) true n))  = cmp (place-of (p-at r k)) (imm 0) ∷ je (once n) ∷ []
+compile-abstract (instr-ctrl (c-branch-reg (cd-mem r k) false n)) = cmp (place-of (p-at r k)) (imm 0) ∷ jne (once n) ∷ []
 compile-abstract (instr-ctrl (c-branch-reg (cd-tag r) true n))  = test (reg (reg-for r)) (reg (reg-for r)) ∷ je (once n) ∷ []
 compile-abstract (instr-ctrl (c-branch-reg (cd-tag r) false n)) = test (reg (reg-for r)) (reg (reg-for r)) ∷ jne (once n) ∷ []
 -- (plan 0.165 C1) a comparison's branch: `cmpl x, r` then the jump on its condition (`true`: when the

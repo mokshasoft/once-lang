@@ -30,10 +30,14 @@ open LabelId using (idx)
 import Once.Spec.Word as W64
 import Once.Word as W64L
 module W = W64.Width 64
-  using (_⊕_; _⊖_; _⊗_; modulus; norm; _<ˢ_; _/ˢ_; _%ˢ_; negOne; intMin)
+  using (_⊕_; _⊖_; _⊗_; modulus; modulus≢0; fromℤ; toℤ; norm; _<ˢ_; _/ˢ_; _%ˢ_; negOne; intMin)
 module WL = W64L.WidthLaws 64
   using (1<modulus; norm-id; sbb-pos; sbb-zero; ⊕-normʳ; ⊕≡+; ⊖-normʳ; ⊖≡∸)
 
+import Data.Integer.Base
+import Data.Integer.DivMod
+import Data.Nat.Base
+import Data.Nat.Properties
 open import Data.Nat.Base using (ℕ; zero; suc; _+_; _*_; _∸_; _≡ᵇ_; _%_)
 open import Data.Bool using (Bool; true; false; if_then_else_; _∨_; not)
 import Data.Bool
@@ -337,6 +341,10 @@ jump-fwd s true  (just pc') = just (record s { pc = pc' })
 jump-fwd s true  nothing    = just (record s { halted = true })
 jump-fwd s false _          = just (record s { pc = pc s + 1 })
 
+-- (plan 0.159 C11) a signed product into rdx:rax
+mul-wide : State → Data.Integer.Base.ℤ → State
+mul-wide s p = record s { regs = writeReg (writeReg (regs s) rax (W.fromℤ p)) rdx (W.fromℤ (Data.Integer.DivMod._/ℕ_ p W.modulus {{W.modulus≢0}})) ; pc = pc s + 1 }
+
 -- D762: `imul r, src` once the source is read (`execInstr`'s clause)
 imul-on : State → Reg → Maybe Word → Maybe State
 imul-on s r nothing  = nothing
@@ -462,6 +470,14 @@ execInstr prog s (sbb dst src) =
 -- (`imul-on`: the clause on the source's word, read or not.)
 execInstr prog s cqto = just (sign-on s)
 execInstr prog s (idiv src) = idiv-on s (readOperand s src)
+-- (plan 0.159 C11; Intel SDM) IMUL's three-operand form, the low word; its one-operand form, the signed product's
+-- two words; SAR, the signed word shifted (rounded down); LEA, flags unchanged
+execInstr prog s (imul3 d a n) = just (record s { regs = writeReg (regs s) d (readReg (regs s) a W.⊗ W.norm n) ; pc = pc s + 1 })
+execInstr prog s (imul1 r) = just (mul-wide s (W.toℤ (readReg (regs s) rax) Data.Integer.Base.* W.toℤ (readReg (regs s) r)))
+execInstr prog s (sar r n) =
+  just (record s { regs = writeReg (regs s) r (W.fromℤ (Data.Integer.DivMod._/ℕ_ (W.toℤ (readReg (regs s) r)) (2 Data.Nat.Base.^ n) {{Data.Nat.Properties.m^n≢0 2 n}})) ; pc = pc s + 1 })
+execInstr prog s (leax d b i sc k) =
+  just (record s { regs = writeReg (regs s) d (readReg (regs s) b W.⊕ readReg (regs s) i W.⊗ W.norm sc W.⊕ W.norm k) ; pc = pc s + 1 })
 execInstr prog s (imul r src) = imul-on s r (readOperand s src)
 
 execInstr prog s (setcc c r) =

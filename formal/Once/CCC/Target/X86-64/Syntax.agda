@@ -115,6 +115,12 @@ data Instr : Set where
   -- D762: signed multiply, the low word of the product: `imul r, r/m` (and with
   -- an immediate source `imul r, r, imm32`). Its destination is a register.
   imul   : Reg → Operand → Instr        -- imul dst, src
+  -- (plan 0.159 C11) `imul $n, a, d` (d := a · n); the one-operand `imul r` (rdx:rax := rax · r, signed);
+  -- `sar $n, r`; `lea k(b,i,s), d` (d := b + i · s + k, `s` one of 1, 2, 4, 8)
+  imul3  : Reg → Reg → ℕ → Instr
+  imul1  : Reg → Instr
+  sar    : Reg → ℕ → Instr
+  leax   : Reg → Reg → Reg → ℕ → ℕ → Instr
   -- PROTOTYPE (plan 0.165 step 3): `cqto` (rdx := rax's sign) and `idiv src` (rax := rdx:rax / src, rdx := the
   -- remainder; a zero divisor or an overflowing quotient faults)
   cqto   : Instr
@@ -277,6 +283,10 @@ instr-consumed-slots (lea _ _)        = 0
 instr-consumed-slots (add _ _)        = 0
 instr-consumed-slots (sbb _ _)        = 0
 instr-consumed-slots (imul _ _)       = 0
+instr-consumed-slots (imul3 _ _ _)    = 0
+instr-consumed-slots (imul1 _)        = 0
+instr-consumed-slots (sar _ _)        = 0
+instr-consumed-slots (leax _ _ _ _ _) = 0
 instr-consumed-slots cqto             = 0
 instr-consumed-slots (idiv _)         = 0
 instr-consumed-slots (setcc _ _)      = 0

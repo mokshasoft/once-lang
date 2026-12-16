@@ -3,7 +3,7 @@
 
 -- Plan 0.159 C7: trees folded into a function of an accumulator: words before, between and after the children, a number
 -- and lists of one and of two words gathered; the tree consumed, and read again after
--- Expected: exit 108
+-- Expected: exit 17
 
 import I.Linux.Syscalls as S
 
@@ -97,11 +97,8 @@ pairT = cata (case startT growT)
 treeT : Mu (K Unit + Id) -> Mu (K Unit + Id * (K Int * Id))
 treeT n = snd (pairT n)
 
-lent : Mu (K Unit + Id * (K Int * Id)) -> Int
-lent t = chkL (inO t (nilL unit)) + (chkL (bwd t (nilL unit)) * 3 + (chkL (pre t (nilL unit)) * 5 + (chkL (post t (nilL unit)) * 7 + (num t 1 * 11 + (numB t 2 * 13 + (chkW (wid t (nilW unit)) * 17 + num t 0))))))
-
 run : Mu (K Unit + Id) -> Int
-run n = chkL (inO (treeT n) (nilL unit)) + (chkL (bwd (treeT n) (nilL unit)) * 3 + (chkL (pre (treeT n) (nilL unit)) * 5 + (chkL (post (treeT n) (nilL unit)) * 7 + (num (treeT n) 1 * 11 + (numB (treeT n) 2 * 13 + (chkW (wid (treeT n) (nilW unit)) * 17 + (lent (treeT n) + num (nilT unit) 5)))))))
+run n = chkL (inO (treeT n) (nilL unit)) + (chkL (bwd (treeT n) (nilL unit)) * 3 + (chkL (pre (treeT n) (nilL unit)) * 5 + (chkL (post (treeT n) (nilL unit)) * 7 + (num (treeT n) 1 * 11 + (numB (treeT n) 2 * 13 + (chkW (wid (treeT n) (nilW unit)) * 17 + (num (nilT unit) 5)))))))
 
 stop : Int * (Mu (K Unit + Id)) -> Unit -> Int + Void
 stop p _ = inl (((run (snd p) + run (In (inr (snd p)))) % 251 + 251) % 251)

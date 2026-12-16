@@ -52,32 +52,41 @@ data T_Instr_42
     C_sbb_56 T_Operand_34 T_Operand_34 |
     C_imul_58 MAlonzo.Code.Once.Target.X86Z45Z32.PhysReg.T_Reg_8
               T_Operand_34 |
-    C_cltd_60 | C_idiv_62 T_Operand_34 |
-    C_setcc_64 T_Cc_20
+    C_imul3_60 MAlonzo.Code.Once.Target.X86Z45Z32.PhysReg.T_Reg_8
+               MAlonzo.Code.Once.Target.X86Z45Z32.PhysReg.T_Reg_8 Integer |
+    C_imul1_62 MAlonzo.Code.Once.Target.X86Z45Z32.PhysReg.T_Reg_8 |
+    C_sar_64 MAlonzo.Code.Once.Target.X86Z45Z32.PhysReg.T_Reg_8
+             Integer |
+    C_leax_66 MAlonzo.Code.Once.Target.X86Z45Z32.PhysReg.T_Reg_8
+              MAlonzo.Code.Once.Target.X86Z45Z32.PhysReg.T_Reg_8
+              MAlonzo.Code.Once.Target.X86Z45Z32.PhysReg.T_Reg_8 Integer
+              Integer |
+    C_cltd_68 | C_idiv_70 T_Operand_34 |
+    C_setcc_72 T_Cc_20
                MAlonzo.Code.Once.Target.X86Z45Z32.PhysReg.T_Reg_8 |
-    C_movzb_66 MAlonzo.Code.Once.Target.X86Z45Z32.PhysReg.T_Reg_8
+    C_movzb_74 MAlonzo.Code.Once.Target.X86Z45Z32.PhysReg.T_Reg_8
                MAlonzo.Code.Once.Target.X86Z45Z32.PhysReg.T_Reg_8 |
-    C_cmp_68 T_Operand_34 T_Operand_34 |
-    C_test_70 T_Operand_34 T_Operand_34 | C_jmp_72 T_Operand_34 |
-    C_jne_74 MAlonzo.Code.Once.CCC.Label.T_Label_28 |
-    C_jcc_76 T_Cc_20 MAlonzo.Code.Once.CCC.Label.T_Label_28 |
-    C_je_78 MAlonzo.Code.Once.CCC.Label.T_Label_28 |
-    C_call_80 T_Operand_34 |
-    C_call'45'sym_82 MAlonzo.Code.Agda.Builtin.String.T_String_6 |
-    C_call'45'l_84 MAlonzo.Code.Once.CCC.Label.T_Label_28 | C_ret_86 |
-    C_nop_88 | C_ud2_90 | C_jbe'45'fwd_92 | C_local'45'1_94 |
-    C_jbe'45'fwd2_96 | C_jb'45'fwd2_98 | C_je'45'fwd3_100 |
-    C_local'45'3_102 | C_local'45'2_104 |
-    C_label_106 MAlonzo.Code.Once.CCC.Label.T_Label_28 |
-    C_mov'45'code_108 MAlonzo.Code.Once.Target.X86Z45Z32.PhysReg.T_Reg_8
+    C_cmp_76 T_Operand_34 T_Operand_34 |
+    C_test_78 T_Operand_34 T_Operand_34 | C_jmp_80 T_Operand_34 |
+    C_jne_82 MAlonzo.Code.Once.CCC.Label.T_Label_28 |
+    C_jcc_84 T_Cc_20 MAlonzo.Code.Once.CCC.Label.T_Label_28 |
+    C_je_86 MAlonzo.Code.Once.CCC.Label.T_Label_28 |
+    C_call_88 T_Operand_34 |
+    C_call'45'sym_90 MAlonzo.Code.Agda.Builtin.String.T_String_6 |
+    C_call'45'l_92 MAlonzo.Code.Once.CCC.Label.T_Label_28 | C_ret_94 |
+    C_nop_96 | C_ud2_98 | C_jbe'45'fwd_100 | C_local'45'1_102 |
+    C_jbe'45'fwd2_104 | C_jb'45'fwd2_106 | C_je'45'fwd3_108 |
+    C_local'45'3_110 | C_local'45'2_112 |
+    C_label_114 MAlonzo.Code.Once.CCC.Label.T_Label_28 |
+    C_mov'45'code_116 MAlonzo.Code.Once.Target.X86Z45Z32.PhysReg.T_Reg_8
                       MAlonzo.Code.Once.CCC.Label.T_LabelId_6 |
-    C_jmp'45'l_110 MAlonzo.Code.Once.CCC.Label.T_Label_28
+    C_jmp'45'l_118 MAlonzo.Code.Once.CCC.Label.T_Label_28
 -- Once.CCC.Target.X86-32.Syntax.Program
-d_Program_112 :: ()
-d_Program_112 = erased
+d_Program_120 :: ()
+d_Program_120 = erased
 -- Once.CCC.Target.X86-32.Syntax.slot-size
-d_slot'45'size_114 :: Integer
-d_slot'45'size_114 = coe (4 :: Integer)
+d_slot'45'size_122 :: Integer
+d_slot'45'size_122 = coe (4 :: Integer)
 -- Once.CCC.Target.X86-32.Syntax.slots
-d_slots_116 :: Integer -> Integer
-d_slots_116 v0 = coe mulInt (coe v0) (coe d_slot'45'size_114)
+d_slots_124 :: Integer -> Integer
+d_slots_124 v0 = coe mulInt (coe v0) (coe d_slot'45'size_122)

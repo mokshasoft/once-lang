@@ -113,6 +113,12 @@ data Instr : Set where
   -- D762: signed multiply, the low word of the product: `imul r, r/m` (and with an
   -- immediate source `imul r, r, imm32`). Its destination is a register.
   imul  : Reg → Operand → Instr       -- imul dst, src
+  -- (plan 0.159 C11) `imul $n, a, d` (d := a · n); the one-operand `imul r` (edx:eax := eax · r, signed);
+  -- `sar $n, r`; `lea k(b,i,s), d` (d := b + i · s + k, `s` one of 1, 2, 4, 8)
+  imul3  : Reg → Reg → ℕ → Instr
+  imul1  : Reg → Instr
+  sar    : Reg → ℕ → Instr
+  leax   : Reg → Reg → Reg → ℕ → ℕ → Instr
   -- PROTOTYPE (plan 0.165 step 3): `cltd` (edx := eax's sign) and `idiv src` (eax := edx:eax / src, edx := the
   -- remainder; a zero divisor or an overflowing quotient faults)
   cltd  : Instr

@@ -336,6 +336,8 @@ compile-abstract (instr-ctrl (c-ret b))            = spAdj (λ n → add (reg rs
 compile-abstract (instr-ctrl (c-branch-tag-zero n)) =
   cmp (mem (base+disp rdi 0)) (imm 0) ∷ je (once n) ∷ []
 -- ★ D629: a register's word tested (a tag 0 is the word 0; a heap pointer is not)
+compile-abstract (instr-ctrl (c-branch-reg (cd-mem r k) true n))  = cmp (place-of (p-at r k)) (imm 0) ∷ je (once n) ∷ []
+compile-abstract (instr-ctrl (c-branch-reg (cd-mem r k) false n)) = cmp (place-of (p-at r k)) (imm 0) ∷ jne (once n) ∷ []
 compile-abstract (instr-ctrl (c-branch-reg (cd-tag r) true n))  = test (reg (reg-for r)) (reg (reg-for r)) ∷ je (once n) ∷ []
 compile-abstract (instr-ctrl (c-branch-reg (cd-tag r) false n)) = test (reg (reg-for r)) (reg (reg-for r)) ∷ jne (once n) ∷ []
 -- (plan 0.165 C1) a comparison's branch: `cmpq x, r` then the jump on its condition (`true`: when the

@@ -428,6 +428,9 @@ execInstr prog s (seqz rd rs) =
 execInstr prog s (xori1 rd rs) =
   just (record s { regs = writeReg (regs s) rd (xor1 (readReg (regs s) rs)) ; pc = pc s + 1 })
 
+-- (plan 0.159 C11) RV64I `slli rd, rs, k`: rs × 2^k, the low word
+execInstr prog s (slli rd rs k) =
+  just (record s { regs = writeReg (regs s) rd (readReg (regs s) rs W.⊗ W.fromℤ (+ (2 Data.Nat.^ k))) ; pc = pc s + 1 })
 execInstr prog s (addi rd rs imm) =
   let v1 = readReg (regs s) rs
       -- `addi` is `rs + sext(imm)` in two's complement — ONE modular addition

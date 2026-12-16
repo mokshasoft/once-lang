@@ -23,6 +23,7 @@ import qualified MAlonzo.Code.Agda.Builtin.Sigma
 import qualified MAlonzo.Code.Once.Arith.Backend.X86Z45Z32.Emit
 import qualified MAlonzo.Code.Once.CCC.Target.X86Z45Z32.AbstractToX86Z45Z32
 import qualified MAlonzo.Code.Once.CCC.Target.X86Z45Z32.File
+import qualified MAlonzo.Code.Once.CCC.Target.X86Z45Z32.Peep
 import qualified MAlonzo.Code.Once.CCC.Target.X86Z45Z32.RegSigop
 import qualified MAlonzo.Code.Once.Target.Backend
 
@@ -37,10 +38,11 @@ d_backend_8
          coe
            MAlonzo.Code.Once.CCC.Target.X86Z45Z32.File.C_mkImage_30
            (coe
-              MAlonzo.Code.Agda.Builtin.Sigma.d_snd_30
-              (coe
-                 MAlonzo.Code.Once.CCC.Target.X86Z45Z32.AbstractToX86Z45Z32.du_compile'45'trace'45'cnt_316
-                 (coe (0 :: Integer)) (coe v0)))
+              MAlonzo.Code.Once.CCC.Target.X86Z45Z32.Peep.d_peep_74
+              (MAlonzo.Code.Agda.Builtin.Sigma.d_snd_30
+                 (coe
+                    MAlonzo.Code.Once.CCC.Target.X86Z45Z32.AbstractToX86Z45Z32.du_compile'45'trace'45'cnt_328
+                    (coe (0 :: Integer)) (coe v0))))
            (coe
               MAlonzo.Code.Agda.Builtin.Maybe.C_just_16 (coe (0 :: Integer)))
            (coe v1) (coe v2))
@@ -50,4 +52,4 @@ d_backend_8
          (coe MAlonzo.Code.Agda.Builtin.Maybe.C_nothing_18)
          (coe MAlonzo.Code.Agda.Builtin.List.C_'91''93'_16)
          (coe MAlonzo.Code.Agda.Builtin.List.C_'91''93'_16))
-      MAlonzo.Code.Once.CCC.Target.X86Z45Z32.RegSigop.d_reg'45'ops_80
+      MAlonzo.Code.Once.CCC.Target.X86Z45Z32.RegSigop.d_reg'45'ops_120

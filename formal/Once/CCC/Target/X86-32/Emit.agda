@@ -77,6 +77,11 @@ showInstr (setcc c r)    = "    set" ++ showCc c ++ " " ++ showReg8 r
 showInstr (movzb d s)    = "    movzbl " ++ showReg8 s ++ ", " ++ showReg d
 showInstr (idiv src)     = "    idivl " ++ showOperand src
 showInstr (imul r src)   = "    imull " ++ showOperand src ++ ", " ++ showReg r
+showInstr (imul3 d a n) = "    imull $" ++ showNat n ++ ", " ++ showReg a ++ ", " ++ showReg d
+showInstr (imul1 r) = "    imull " ++ showReg r
+showInstr (sar r n) = "    sarl $" ++ showNat n ++ ", " ++ showReg r
+showInstr (leax d b i s k) =
+  "    leal " ++ showNat k ++ "(" ++ showReg b ++ "," ++ showReg i ++ "," ++ showNat s ++ "), " ++ showReg d
 showInstr (cmp op1 op2)  = "    cmpl " ++ showOperand op2 ++ ", " ++ showOperand op1
 showInstr (test op1 op2) = "    testl " ++ showOperand op2 ++ ", " ++ showOperand op1
 showInstr (jmp (reg r))  = "    jmp *" ++ showReg r

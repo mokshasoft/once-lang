@@ -55,6 +55,7 @@ showInstr (sltu rd rs1 rs2)   = "    sltu "  ++ showReg rd ++ ", " ++ showReg rs
 showInstr (slt rd rs1 rs2)    = "    slt "  ++ showReg rd ++ ", " ++ showReg rs1 ++ ", " ++ showReg rs2
 showInstr (seqz rd rs)        = "    sltiu "  ++ showReg rd ++ ", " ++ showReg rs ++ ", 1"
 showInstr (xori1 rd rs)       = "    xori "  ++ showReg rd ++ ", " ++ showReg rs ++ ", 1"
+showInstr (slli rd rs k)      = "    slli "  ++ showReg rd ++ ", " ++ showReg rs  ++ ", " ++ showNat k
 showInstr (addi rd rs i)      = "    addi "  ++ showReg rd ++ ", " ++ showReg rs  ++ ", " ++ showInt i
 showInstr (li   rd i)         = "    li "    ++ showReg rd ++ ", " ++ showInt i
 showInstr (auipc rd i)        = "    auipc " ++ showReg rd ++ ", " ++ showNat i

@@ -28,7 +28,7 @@ import Data.Bool.ListAction
 open import Data.Maybe using (Maybe; just; nothing; maybe′)
 open import Data.Product using (_×_; _,_; proj₁; proj₂)
 open import Once.LinCore.VCode.Syntax fmt
-open import Once.LinCore.VCode.Compile.Alloc fmt using (useI; defI; memN)
+open import Once.LinCore.VCode.Compile.Alloc fmt using (useI; defI; memN; eqL)
 import Once.LinCore.VCode.Compile.Sink
 open import Once.SigOp.Info using (effect)
 open import Once.LinCore.Core.Syntax fmt using (Sig; module Sig)
@@ -136,10 +136,13 @@ addNew : List ℕ → List ℕ → List ℕ
 addNew []       r = r
 addNew (x ∷ xs) r = if memN x r then addNew xs r else addNew xs (x ∷ r)
 
--- the labels the entry reaches, by `n` rounds
+-- the labels the entry reaches, by `n` rounds (a round that adds none is the last: `addNew` only adds)
 reachN : ℕ → List (VBlock ℕ) → List ℕ → List ℕ
 reachN zero    bs r = r
-reachN (suc n) bs r = reachN n bs (addNew (concatMap (refsAt bs) r) r)
+reachN (suc n) bs r = more (addNew (concatMap (refsAt bs) r) r)
+  where
+    more : List ℕ → List ℕ
+    more r′ = if length r′ ≡ᵇ length r then r else reachN n bs r′
 
 reach : VCode ℕ → List (VBlock ℕ) → List ℕ
 reach e bs = reachN (suc (length bs)) bs (addNew (refsK e) [])
@@ -325,9 +328,17 @@ thrEB : VCode ℕ × List (VBlock ℕ) → VCode ℕ × List (VBlock ℕ)
 thrEB eb = thrR (proj₁ eb) (proj₂ eb) (reach (proj₁ eb) (proj₂ eb))
 
 -- the rounds: inlining, then threading (each opens the other's chances)
+-- (a round changes a code only at its jump, to one with other targets: the round that changes no code's targets
+-- changes nothing, and is the last)
+targets : VCode ℕ × List (VBlock ℕ) → List (List ℕ)
+targets (e , bs) = refsK e ∷ map (λ b → refsK (VBlock.body b)) bs
+
 rounds : ℕ → ℕ → VCode ℕ × List (VBlock ℕ) → VCode ℕ × List (VBlock ℕ)
 rounds M zero    eb = eb
-rounds M (suc n) eb = rounds M n (thrEB (roundR M (proj₁ eb) (proj₂ eb) (reach (proj₁ eb) (proj₂ eb))))
+rounds M (suc n) eb = next (thrEB (roundR M (proj₁ eb) (proj₂ eb) (reach (proj₁ eb) (proj₂ eb))))
+  where
+    next : VCode ℕ × List (VBlock ℕ) → VCode ℕ × List (VBlock ℕ)
+    next eb′ = if eqL (targets eb) (targets eb′) then eb′ else rounds M n eb′
 
 ------------------------------------------------------------------------
 -- 2b′. Edges specialised (PROTOTYPE, M-Tag across a join): an edge whose facts decide the test that ends
@@ -459,6 +470,20 @@ rmMvI d (vmov x s) c = if s ≡ᵇ d then c else vmov x s ⨾ rmMv d c
 {-# CATCHALL #-}
 rmMvI d i c          = i ⨾ rmMv d c
 
+-- the first move from `d`: its target, the code after it
+moveOf  : ℕ → VCode ℕ → Maybe ℕ
+afterMv : ℕ → VCode ℕ → VCode ℕ
+moveOf d (vmov x s ⨾ c) = if s ≡ᵇ d then just x else moveOf d c
+{-# CATCHALL #-}
+moveOf d (i ⨾ c)        = moveOf d c
+{-# CATCHALL #-}
+moveOf d c              = nothing
+afterMv d (vmov x s ⨾ c) = if s ≡ᵇ d then c else afterMv d c
+{-# CATCHALL #-}
+afterMv d (i ⨾ c)        = afterMv d c
+{-# CATCHALL #-}
+afterMv d c              = c
+
 oneDef : VIns ℕ → Maybe ℕ
 oneDef (vop s as (r ∷ [])) = just r
 oneDef (vld d p k)         = just d
@@ -471,14 +496,20 @@ coalK  : List ℕ → VCode ℕ → VCode ℕ
 coalI  : List ℕ → VIns ℕ → VCode ℕ → VCode ℕ
 coalD  : List ℕ → VIns ℕ → VCode ℕ → Maybe ℕ → VCode ℕ
 coalX  : ℕ → VIns ℕ → VCode ℕ → Maybe ℕ → VCode ℕ
+coalW  : List ℕ → ℕ → VIns ℕ → VCode ℕ → Maybe ℕ → VCode ℕ
 coalK us (i ⨾ c) = coalI us i (coalK us c)
 {-# CATCHALL #-}
 coalK us c       = c
 coalI us i c = coalD us i c (oneDef i)
-coalD us i c (just d) = if countN d us ≡ᵇ 1 then coalX d i c (firstMv d c) else i ⨾ c
+coalD us i c (just d) = if countN d us ≡ᵇ 1 then coalX d i c (firstMv d c) else coalW us d i c (moveOf d c)
 coalD us i c nothing  = i ⨾ c
 coalX d i c (just x) = if cleanTo x d c then renI (λ n → if n ≡ᵇ d then x else n) i ⨾ rmMv d c else i ⨾ c
 coalX d i c nothing  = i ⨾ c
+-- (read before the move too: `d` is `x` up to it, where this block alone reads `d`, and not after the move)
+coalW us d i c (just x) =
+  if cleanTo x d c ∧ (countN d (usesK (afterMv d c)) ≡ᵇ 0) ∧ (countN d us ≡ᵇ countN d (usesK c)) ∧ not (memN d (defsK c))
+  then (λ σ → renI σ i ⨾ renK σ (rmMv d c)) (λ n → if n ≡ᵇ d then x else n) else i ⨾ c
+coalW us d i c nothing  = i ⨾ c
 
 coalU : VFun ℕ → List ℕ → VFun ℕ
 coalU f us = vfun (VFun.name f) (VFun.frame f) (VFun.params f) (coalK us (VFun.entry f))

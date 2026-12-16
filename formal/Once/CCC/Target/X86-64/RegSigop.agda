@@ -6,7 +6,7 @@
 -- as d`) on x86-64. Its argument's words are the operands `as` (D635: a register, or a word in memory,
 -- `k(r)`: an ALU instruction's source), its answer goes to `d`; every other register keeps its word.
 -- D636: the two-address machine's chain (`Arith.Machine.TwoAddr`) at x86-64's registers, its
--- immediates and its spare (`r8`, the arith blocks' own, no role's). OUTSIDE THE PROOF until T3
+-- immediates and its spare (`rdx`, which its multiply and divide write, no role's). OUTSIDE THE PROOF until T3
 -- (`--vcode` alone emits it).
 ------------------------------------------------------------------------
 
@@ -25,8 +25,9 @@ import Data.String
 open import Once.SigOp.Info using (SigOpInfo)
 open import Once.CCC.Machine.SMCore using (RegOps)
 open import Once.Arith.Machine.TwoAddr using (TwoAddrArch; module TwoAddr)
+open import Once.Arith.Machine.Reciprocal using (ReciprocalArch; module Divide)
 open import Once.CCC.Target.X86-64.Syntax
-open import Once.Target.X86-64.PhysReg using (Reg; r8; rax; rdx; rdi; r11; showReg)
+open import Once.Target.X86-64.PhysReg using (Reg; rax; rdx; r11; showReg)
 open import Once.Arith.CmpOp using (CmpOp; c-lt; c-le; c-gt; c-ge; c-eq; c-ne)
 
 -- the literals an x86-64 ALU instruction holds as its operand: a 32-bit immediate, sign-extended, so
@@ -59,17 +60,28 @@ readsO (reg r) d = eqR r d
 readsO (mem m) d = readsM m d
 readsO (imm _) d = false
 
--- PROTOTYPE (plan 0.165 step 3): `t := t / n` or `t % n` (`n ≥ 1`): the dividend in rax, sign-extended into rdx
--- (an allocated register: saved in rdi, Input1's, free inside an op, unless `t` is it), the divisor in r11
-mvR : Reg → Reg → Program
-mvR d s = if eqR d s then [] else mov (reg d) (reg s) ∷ []
+-- (plan 0.159 C11) a factor `n` an address takes: `a + a · (n − 1)`
+scaled : ℕ → Bool
+scaled 2 = true
+scaled 3 = true
+scaled 5 = true
+scaled 9 = true
+{-# CATCHALL #-}
+scaled n = false
 
-divI : Reg → ℕ → Bool → Program
-divI t n rem =
-  if eqR t rdx
-  then mvR rax rdx ++ cqto ∷ mov (reg r11) (imm n) ∷ idiv (reg r11) ∷ mvR rdx (if rem then rdx else rax)
-  else mvR rax t ++ mov (reg rdi) (reg rdx) ∷ cqto ∷ mov (reg r11) (imm n) ∷ idiv (reg r11)
-       ∷ mvR t (if rem then rdx else rax) ++ mov (reg rdx) (reg rdi) ∷ []
+-- `d := a · n + k`
+scaleN3 : Reg → Reg → ℕ → ℕ → Instr
+scaleN3 d a n k = leax d a a (pred n) k
+
+mulN : Reg → Reg → ℕ → Instr
+mulN d a n = if scaled n then scaleN3 d a n 0 else imul3 d a n
+
+-- division by a literal (`Reciprocal`): the one-operand `imul`'s rdx:rax, and r11, none of them allocatable
+div-arch : ReciprocalArch
+div-arch = record
+  { Reg = Reg ; Ins = Instr ; eqR = eqR ; bits = 64 ; lo = rax ; hi = rdx ; tmp = r11
+  ; movR = λ d s → mov (reg d) (reg s) ; movN = λ d n → mov (reg d) (imm n) ; mulHi = imul1
+  ; subR = λ d s → sub (reg d) (reg s) ; addR = λ d a b → leax d a b 1 0 ; sarN = sar ; mulN = mulN }
 
 -- (plan 0.165 C1) a comparison's condition code, or its negation's (`true`: the jump when it is false)
 ccOf : CmpOp → Bool → Cc
@@ -88,14 +100,16 @@ ccOf c-le true  = cc-g
 
 -- PROTOTYPE (plan 0.165 step 1): `t := (t o src)` as a 0/1 word, the condition set in the spare's low byte
 cmpI : CmpOp → Reg → Operand → Program
-cmpI o t src = cmp (reg t) src ∷ setcc (ccOf o false) r8 ∷ movzb t r8 ∷ []
+cmpI o t src = cmp (reg t) src ∷ setcc (ccOf o false) rdx ∷ movzb t rdx ∷ []
 
 arch : TwoAddrArch
 arch = record
   { Reg = Reg ; Opnd = Operand ; Ins = Instr
   ; eqR = eqR ; regO = reg ; immO = imm ; regOf = regOf ; immOf = immOf ; readsO = readsO
-  ; movI = mov ; addI = add ; subI = sub ; mulI = imul ; divI = divI ; cmpI = cmpI ; trapI = ud2
-  ; spare = r8 ; imm-bound = imm32-bound }
+  ; movI = mov ; addI = add ; subI = sub ; mulI = imul ; divI = Divide.divide div-arch
+  ; addR3 = λ t a b → leax t a b 1 0 ; addN3 = λ t a k → lea t (base+disp a k) ; mulN3 = mulN
+  ; scaled = scaled ; scaleN3 = scaleN3 ; cmpI = cmpI ; trapI = ud2
+  ; spare = rdx ; imm-bound = imm32-bound }
 
 -- ★ D635: x86-64's register SigOps: the chains, an operand in a register or in memory
 reg-ops : RegOps

@@ -346,15 +346,60 @@ wantM cs g ba m = if memN m ba then maybe′ (λ _ → []) (colours cs (ends (Gr
 wanted : Col → Graph → List ℕ → ℕ → List ℕ
 wanted cs g ba n = concatMap (wantM cs g ba) (ends (Graph.confl g) n)
 
+-- ★ (plan 0.159 C11) THE CONVENTION'S REGISTERS AS WISHES: a call's i-th argument and result, a function's i-th
+-- parameter and result are in `Gp i`, so a name that is one of them asks for colour `i`; and so does a name whose
+-- word flows into such a name (`flows`: a copy, an op's first operand into its answer, a jump's argument)
+wishes : ℕ → List ℕ → Edges
+wishes i []       = []
+wishes i (n ∷ ns) = (n , i) ∷ wishes (suc i) ns
+
+wishI : VIns ℕ → Edges
+wishI (vcall f as rs)    = wishes 0 as ++ wishes 0 rs
+wishI (vcallt f as rs)   = wishes 0 as ++ wishes 0 rs
+wishI (vcallc x w as rs) = wishes 0 as ++ wishes 0 rs
+{-# CATCHALL #-}
+wishI i                  = []
+
+wishK : VCode ℕ → Edges
+wishK (i ⨾ c)             = wishI i ++ wishK c
+wishK (jmp l as)          = []
+wishK (brt t l₀ a₀ l₁ a₁) = []
+wishK (ret xs)            = wishes 0 xs
+wishK leave               = []
+
+-- (from, into)
+flowK : (ℕ → List ℕ) → VCode ℕ → Edges
+flowK P (i ⨾ c)             = map (λ e → proj₂ e , proj₁ e) (copyPair i) ++ flowK P c
+flowK P (jmp l as)          = zipP as (P l)
+flowK P (brt t l₀ a₀ l₁ a₁) = zipP a₀ (P l₀) ++ zipP a₁ (P l₁)
+flowK P (ret xs)            = []
+flowK P leave               = []
+
+from : Edges → ℕ → List ℕ
+from []             n = []
+from ((a , b) ∷ es) n = if a ≡ᵇ n then b ∷ from es n else from es n
+
+-- (`d`: how many steps on)
+wishOf : Edges → Edges → ℕ → ℕ → List ℕ
+wishOf W F zero    n = from W n
+wishOf W F (suc d) n = from W n ++ concatMap (wishOf W F d) (from F n)
+
+wishF : VFun ℕ → ℕ → List ℕ
+wishF f = wishOf (wishes 0 (VFun.params f) ++ wishK (VFun.entry f) ++ concatMap (λ b → wishK (VBlock.body b)) (VFun.blocks f))
+                 (flowK (paramsOf (VFun.blocks f)) (VFun.entry f) ++ concatMap (λ b → flowK (paramsOf (VFun.blocks f)) (VBlock.body b)) (VFun.blocks f))
+                 3
+
 -- (D537: a name live across a call is not given a register's colour, `< k`; plan 0.166 step 4 (D791): one live
 -- across a SigOp not the caller-saved block's, `< sc ⊓ k`, so it takes a kept register, else a slot)
-colourAll : ℕ → ℕ → Graph → List ℕ → List ℕ → Col → Col
-colourAll k sc g ba []       cs = cs
-colourAll k sc g ba (n ∷ ns) cs =
+-- (its wishes, `W`, come after the colours of its partners among the loops' names, `lp`: a move kept out of a loop
+-- before one kept out of a call; the other partners' last)
+colourAll : ℕ → ℕ → Graph → (ℕ → List ℕ) → List ℕ → List ℕ → List ℕ → Col → Col
+colourAll k sc g W lp ba []       cs = cs
+colourAll k sc g W lp ba (n ∷ ns) cs =
   let forb = colours cs (ends (Graph.confl g) n) ++ (if memN n (Graph.cross g) then upTo k else [])
              ++ (if memN n (Graph.xcross g) then upTo (sc ⊓ k) else [])
-      pref = colours cs (ends (Graph.moves g) n)
-  in colourAll k sc g ba ns ((n , pick k forb (wanted cs g ba n) pref) ∷ cs)
+      pref = colours cs (filterᵇ (λ m → memN m lp) (ends (Graph.moves g) n)) ++ W n ++ colours cs (ends (Graph.moves g) n)
+  in colourAll k sc g W lp ba ns ((n , pick k forb (wanted cs g ba n) pref) ∷ cs)
 
 -- ★ D634: the names a loop's BACK EDGE passes (a jump from block `l` to a block `l′ ≤ l`), coloured
 -- first: a loop's carried value takes its parameter's location before a copy can take it, since a
@@ -405,4 +450,4 @@ allocF k sc Q f = allocG (backF (succsOf (VFun.blocks f)) (paramsOf (VFun.blocks
     allocC cs = (λ n → maybe′ (λ c → c) 0 (colOf cs n)) , foldr (λ p m → suc (proj₂ p) ⊔ m) 0 cs
 
     allocG : List ℕ × List ℕ → Graph → (ℕ → ℕ) × ℕ
-    allocG bk g = allocC (colourAll k sc g (proj₂ bk) (backFirst bk (Graph.names g)) [])
+    allocG bk g = allocC (colourAll k sc g (wishF f) (proj₁ bk ++ proj₂ bk) (proj₂ bk) (backFirst bk (Graph.names g)) [])

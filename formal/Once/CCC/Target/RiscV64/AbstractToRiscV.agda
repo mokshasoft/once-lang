@@ -52,9 +52,10 @@ module IntW = OnceWord.Width 64
   using (fromℤ; modulus)
 open import Once.CCC.Target.RiscV64.Syntax
   using (ld; sd; sub; sltu; seqz; addi; li; lla; lla-sym; mv; beq; bne; blt; bge; jal; jalr; j; ret; call-sym; bgeu-fwd; local-1; bgeu-fwd2; local-2; bltu-fwd2; beqz-fwd3; local-3; label; unimp; Program; slot-size; slots)
-open import Once.Target.RiscV64.PhysReg using (Reg; a0; a1; t0; sp; s2; fp; t1; s1; ra; t2; zero; s3; s4; gp-order)
+open import Once.Target.RiscV64.PhysReg using (Reg; a0; a1; t0; sp; s2; fp; t1; s1; ra; t2; t3; zero; s3; s4; gp-order)
 import Once.Target.GpOrder
-open import Once.CCC.Target.RiscV64.RegSigop using (rsigop-riscv)
+open import Once.CCC.Target.RiscV64.RegSigop using (rsigop-riscv; arch)
+open import Once.Arith.Machine.ThreeAddr using (module ThreeAddr)
 open import Data.Maybe using (Maybe; just; nothing)
 open import Once.CCC.Label using (once; callee; e-fn; Label)
 open import Once.Spec.Name using (CanonicalName)
@@ -68,7 +69,7 @@ open import Once.Type using (fits-int; fits-float)
 -- Import AbstractInstr from SMCore
 open import Once.Arith.CmpOp using (CmpOp; c-lt; c-le; c-gt; c-ge; c-eq; c-ne)
 open import Once.CCC.Machine.SMCore
-  using (start-stack-words; module Room; AbstractInstr; AbstractTrace; AbstractReg; Input1; Output; Gp; Place; p-slot; p-at; p-rec; Src; s-reg; s-word; s-addr-slot; s-addr-at; s-tag; s-const; s-code; instr-load; instr-store; instr-alloc-heap; instr-call-closure; instr-sigop; instr-save-closure-reg; instr-reg-op; instr-free-heap; instr-free-chain; instr-list; l-bumpt; l-fits; l-room; instr-room; instr-ctrl; out-nz; out-z; r-dead; r-sigop; ROpnd; ro-reg; ro-at; ro-lit; c-label; c-jmp; c-branch-tag-zero; c-branch-reg; cd-tag; cd-cmp; cd-zf; c-ret; c-entry; c-call-fn; c-start; c-leave; c-push; c-pop; c-push-at; c-keep; c-call-top)
+  using (start-stack-words; module Room; AbstractInstr; AbstractTrace; AbstractReg; Input1; Output; Gp; Place; p-slot; p-at; p-rec; Src; s-reg; s-word; s-addr-slot; s-addr-at; s-tag; s-const; s-code; instr-load; instr-store; instr-alloc-heap; instr-call-closure; instr-sigop; instr-save-closure-reg; instr-reg-op; instr-free-heap; instr-free-chain; instr-list; l-bumpt; l-fits; l-room; instr-room; instr-ctrl; out-nz; out-z; r-dead; r-sigop; ROpnd; ro-reg; ro-at; ro-lit; c-label; c-jmp; c-branch-tag-zero; c-branch-reg; cd-tag; cd-cmp; cd-zf; cd-mem; c-ret; c-entry; c-call-fn; c-start; c-leave; c-push; c-pop; c-push-at; c-keep; c-call-top)
 open import Once.CCC.Machine.Locations using (Slot)
 
 ------------------------------------------------------------------------
@@ -248,14 +249,14 @@ sigop-code-ext : ∀ {A B} {σ : SigOpSem A B} → External σ → ∀ d sym
                → sigop-code (sigop-owner σ) d sym ≡ ext-move d ++ call-sym sym ∷ []
 sigop-code-ext = SigOpLower.sigop-code-ext
 
--- D637: a register SigOp's operands as registers (none in memory on this arch)
-regs-of : List ROpnd → Maybe (List Reg)
+-- D637: a register SigOp's operands, registers and literals (none in memory on this arch)
+regs-of : List ROpnd → Maybe (List (ThreeAddr.Opnd arch))
 regs-of []              = just []
-regs-of (ro-reg r ∷ os) = Data.Maybe.map (reg-for r ∷_) (regs-of os)
+regs-of (ro-reg r ∷ os) = Data.Maybe.map (ThreeAddr.rg (reg-for r) ∷_) (regs-of os)
 regs-of (ro-at _ _ ∷ _) = nothing
-regs-of (ro-lit _ ∷ _)  = nothing
+regs-of (ro-lit n ∷ os) = Data.Maybe.map (ThreeAddr.li n ∷_) (regs-of os)
 
-rsigop-or : ∀ {A B} → SigOpInfo A B → Reg → Maybe (List Reg) → Program
+rsigop-or : ∀ {A B} → SigOpInfo A B → Reg → Maybe (List (ThreeAddr.Opnd arch)) → Program
 rsigop-or si d (just rs) = rsigop-riscv si rs d
 rsigop-or si d nothing   = unimp ∷ []
 
@@ -280,21 +281,27 @@ place-off (p-at _ k)  = slot-to-disp k
 place-off (p-rec k)   = slot-to-disp k
 
 -- (plan 0.165 C1) a comparison's branch on registers `a`, `b`: the jump when `a o b` is not `z`
-cmpBr : CmpOp → Bool → Reg → Maybe (List Reg) → Label → Program
-cmpBr c-eq false a (just (b ∷ [])) ℓ = beq a b ℓ ∷ []
-cmpBr c-ne false a (just (b ∷ [])) ℓ = bne a b ℓ ∷ []
-cmpBr c-lt false a (just (b ∷ [])) ℓ = blt a b ℓ ∷ []
-cmpBr c-ge false a (just (b ∷ [])) ℓ = bge a b ℓ ∷ []
-cmpBr c-gt false a (just (b ∷ [])) ℓ = blt b a ℓ ∷ []
-cmpBr c-le false a (just (b ∷ [])) ℓ = bge b a ℓ ∷ []
-cmpBr c-eq true  a (just (b ∷ [])) ℓ = bne a b ℓ ∷ []
-cmpBr c-ne true  a (just (b ∷ [])) ℓ = beq a b ℓ ∷ []
-cmpBr c-lt true  a (just (b ∷ [])) ℓ = bge a b ℓ ∷ []
-cmpBr c-ge true  a (just (b ∷ [])) ℓ = blt a b ℓ ∷ []
-cmpBr c-gt true  a (just (b ∷ [])) ℓ = bge b a ℓ ∷ []
-cmpBr c-le true  a (just (b ∷ [])) ℓ = blt b a ℓ ∷ []
-{-# CATCHALL #-}
-cmpBr o z a _ ℓ = unimp ∷ []
+cmpBr : CmpOp → Bool → Reg → Reg → Label → Program
+cmpBr c-eq false a b ℓ = beq a b ℓ ∷ []
+cmpBr c-ne false a b ℓ = bne a b ℓ ∷ []
+cmpBr c-lt false a b ℓ = blt a b ℓ ∷ []
+cmpBr c-ge false a b ℓ = bge a b ℓ ∷ []
+cmpBr c-gt false a b ℓ = blt b a ℓ ∷ []
+cmpBr c-le false a b ℓ = bge b a ℓ ∷ []
+cmpBr c-eq true  a b ℓ = bne a b ℓ ∷ []
+cmpBr c-ne true  a b ℓ = beq a b ℓ ∷ []
+cmpBr c-lt true  a b ℓ = bge a b ℓ ∷ []
+cmpBr c-ge true  a b ℓ = blt a b ℓ ∷ []
+cmpBr c-gt true  a b ℓ = bge b a ℓ ∷ []
+cmpBr c-le true  a b ℓ = blt b a ℓ ∷ []
+
+-- …its second operand a register, a literal (0 the zero register, another formed in `t3`; plan 0.159 C11), or in
+-- memory (none on this arch)
+cmpBrO : CmpOp → Bool → Reg → ROpnd → Label → Program
+cmpBrO o z a (ro-reg b)       ℓ = cmpBr o z a (reg-for b) ℓ
+cmpBrO o z a (ro-lit 0)       ℓ = cmpBr o z a zero ℓ
+cmpBrO o z a (ro-lit (suc n)) ℓ = li t3 (+ suc n) ∷ cmpBr o z a t3 ℓ
+cmpBrO o z a (ro-at _ _)      ℓ = unimp ∷ []
 
 compile-abstract : AbstractInstr → Program
 
@@ -506,11 +513,13 @@ compile-abstract (instr-ctrl (c-call-fn f))             =
   where import Data.Integer
 compile-abstract (instr-ctrl (c-branch-tag-zero n))     = ld t1 t0 0 ∷ beq t1 zero (once n) ∷ []
 -- D629: a register's word tested
+compile-abstract (instr-ctrl (c-branch-reg (cd-mem r k) true n))  = ld t3 (reg-for r) (slot-to-disp k) ∷ beq t3 zero (once n) ∷ []
+compile-abstract (instr-ctrl (c-branch-reg (cd-mem r k) false n)) = ld t3 (reg-for r) (slot-to-disp k) ∷ bne t3 zero (once n) ∷ []
 compile-abstract (instr-ctrl (c-branch-reg (cd-tag r) true n))  = beq (reg-for r) zero (once n) ∷ []
 compile-abstract (instr-ctrl (c-branch-reg (cd-tag r) false n)) = bne (reg-for r) zero (once n) ∷ []
 -- (plan 0.165 C1) a comparison's branch: one compare-and-branch on the two registers (`true`: the jump
 -- when the comparison is false; an operand in memory is not made on this arch, D637)
-compile-abstract (instr-ctrl (c-branch-reg (cd-cmp o r x) z n)) = cmpBr o z (reg-for r) (regs-of (x ∷ [])) (once n)
+compile-abstract (instr-ctrl (c-branch-reg (cd-cmp o r x) z n)) = cmpBrO o z (reg-for r) x (once n)
 -- (decision B) the compare with 0 against the zero register, `cmpBr c-eq` at `zero`
 compile-abstract (instr-ctrl (c-branch-reg (cd-zf r) false n))  = beq (reg-for r) zero (once n) ∷ []
 compile-abstract (instr-ctrl (c-branch-reg (cd-zf r) true n))   = bne (reg-for r) zero (once n) ∷ []

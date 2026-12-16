@@ -99,6 +99,9 @@ data Instr : Set where
   -- Arithmetic (register-immediate)
   addi   : Reg → Reg → ℤ → Instr      -- addi rd, rs, imm
 
+  -- (plan 0.159 C11) shift left by a literal
+  slli   : Reg → Reg → ℕ → Instr      -- slli rd, rs, k
+
   -- Load immediate (pseudo-instruction)
   li     : Reg → ℤ → Instr            -- li rd, imm (load immediate)
 
@@ -228,6 +231,7 @@ instr-consumed-slots (sltu _ _ _)     = 0
 instr-consumed-slots (slt _ _ _)      = 0
 instr-consumed-slots (seqz _ _)       = 0
 instr-consumed-slots (xori1 _ _)      = 0
+instr-consumed-slots (slli _ _ _)    = 0
 instr-consumed-slots (addi _ _ _)    = 0   -- sp adjustment handled separately
 instr-consumed-slots (li _ _)        = 0
 instr-consumed-slots (auipc _ _)     = 0

@@ -125,7 +125,7 @@ du_succsAt_358 v0 v1
            (coe MAlonzo.Code.Once.LinCore.VCode.Syntax.d_body_222 (coe v2)))
       (coe MAlonzo.Code.Agda.Builtin.List.C_'91''93'_16)
       (coe
-         MAlonzo.Code.Once.LinCore.VCode.Compile.Simplify.du_bodyAt_702
+         MAlonzo.Code.Once.LinCore.VCode.Compile.Simplify.du_bodyAt_704
          (coe v0) (coe v1))
 -- Once.LinCore.VCode.Compile.Order.firstFree
 d_firstFree_366 ::
@@ -617,13 +617,13 @@ du_blocksIn_618 v0 v1 v2
                      MAlonzo.Code.Once.LinCore.VCode.Syntax.C_vblock_224
                      (coe MAlonzo.Code.Once.LinCore.VCode.Syntax.d_params_220 (coe v5))
                      (coe
-                        MAlonzo.Code.Once.LinCore.VCode.Compile.Simplify.du_relK_1918
+                        MAlonzo.Code.Once.LinCore.VCode.Compile.Simplify.du_relK_2008
                         (coe v0)
                         (coe MAlonzo.Code.Once.LinCore.VCode.Syntax.d_body_222 (coe v5))))
                   (coe du_blocksIn_618 (coe v0) (coe v1) (coe v4)))
              (coe du_blocksIn_618 (coe v0) (coe v1) (coe v4))
              (coe
-                MAlonzo.Code.Once.LinCore.VCode.Compile.Simplify.du_bodyAt_702
+                MAlonzo.Code.Once.LinCore.VCode.Compile.Simplify.du_bodyAt_704
                 (coe v1) (coe v3))
       _ -> MAlonzo.RTE.mazUnreachableError
 -- Once.LinCore.VCode.Compile.Order.orderWith
@@ -642,7 +642,7 @@ du_orderWith_634 v0 v1
       (coe MAlonzo.Code.Once.LinCore.VCode.Syntax.d_frame_246 (coe v0))
       (coe MAlonzo.Code.Once.LinCore.VCode.Syntax.d_params_248 (coe v0))
       (coe
-         MAlonzo.Code.Once.LinCore.VCode.Compile.Simplify.du_relK_1918
+         MAlonzo.Code.Once.LinCore.VCode.Compile.Simplify.du_relK_2008
          (coe du_posOf_604 (coe v1) (coe (0 :: Integer)))
          (coe MAlonzo.Code.Once.LinCore.VCode.Syntax.d_entry_250 (coe v0)))
       (coe

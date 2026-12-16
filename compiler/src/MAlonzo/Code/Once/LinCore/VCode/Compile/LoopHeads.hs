@@ -227,7 +227,7 @@ d_reaches_462 v0 v1 v2
               (coe
                  MAlonzo.Code.Once.LinCore.VCode.Compile.Alloc.du_unionN_332
                  (coe
-                    MAlonzo.Code.Once.LinCore.VCode.Compile.Alloc.du_succsC_1150
+                    MAlonzo.Code.Once.LinCore.VCode.Compile.Alloc.du_succsC_1286
                     (coe MAlonzo.Code.Once.LinCore.VCode.Syntax.d_body_222 (coe v3)))
                  (coe MAlonzo.Code.Agda.Builtin.List.C_'91''93'_16))))
       (coe v2)
@@ -242,7 +242,7 @@ d_from_470 v0 v1 v2 v3
       d_grow_428 (coe v0) (coe v1)
       (coe MAlonzo.Code.Data.List.Base.du_length_268 v2)
       (coe
-         MAlonzo.Code.Once.LinCore.VCode.Compile.Alloc.du_succsOf_1172
+         MAlonzo.Code.Once.LinCore.VCode.Compile.Alloc.du_succsOf_1308
          (coe v2))
       (coe v3) (coe v3)
 -- Once.LinCore.VCode.Compile.LoopHeads.nthL
@@ -306,7 +306,7 @@ du_codeAt_510 v0 v1
          MAlonzo.Code.Once.LinCore.VCode.Syntax.d_body_222 (coe v2))
       (coe MAlonzo.Code.Once.LinCore.VCode.Syntax.C_leave_208)
       (coe
-         MAlonzo.Code.Once.LinCore.VCode.Compile.Simplify.du_bodyAt_702
+         MAlonzo.Code.Once.LinCore.VCode.Compile.Simplify.du_bodyAt_704
          (coe v0) (coe v1))
 -- Once.LinCore.VCode.Compile.LoopHeads.mkLoop
 d_mkLoop_516 ::
@@ -726,7 +726,7 @@ du_inI_698 v0 v1 v2 v3 v4
                           MAlonzo.Code.Once.LinCore.VCode.Syntax.C__'10814'__192
                           (coe
                              MAlonzo.Code.Once.LinCore.VCode.Syntax.C_vst_50 (coe v6)
-                             (coe MAlonzo.Code.Once.CCC.Machine.SMCore.d_free'45'link_3716)
+                             (coe MAlonzo.Code.Once.CCC.Machine.SMCore.d_free'45'link_3718)
                              (coe du_hd_670 (coe v0) (coe v2) (coe v7)))
                           (coe
                              MAlonzo.Code.Once.LinCore.VCode.Syntax.C__'10814'__192
@@ -745,7 +745,7 @@ du_inI_698 v0 v1 v2 v3 v4
                           MAlonzo.Code.Once.LinCore.VCode.Syntax.C__'10814'__192
                           (coe
                              MAlonzo.Code.Once.LinCore.VCode.Syntax.C_vst_50 (coe v7)
-                             (coe MAlonzo.Code.Once.CCC.Machine.SMCore.d_free'45'link_3716)
+                             (coe MAlonzo.Code.Once.CCC.Machine.SMCore.d_free'45'link_3718)
                              (coe du_hd_670 (coe v0) (coe v2) (coe v8)))
                           (coe
                              MAlonzo.Code.Once.LinCore.VCode.Syntax.C__'10814'__192
@@ -880,7 +880,7 @@ du_splitJ_728 v0 v1 v2 v3 v4 v5
                          (coe
                             MAlonzo.Code.Once.LinCore.VCode.Syntax.C_vld_42
                             (coe du_hd_670 (coe v0) (coe v2) (coe v4)) (coe v3)
-                            (coe MAlonzo.Code.Once.CCC.Machine.SMCore.d_free'45'link_3716))
+                            (coe MAlonzo.Code.Once.CCC.Machine.SMCore.d_free'45'link_3718))
                          (coe
                             MAlonzo.Code.Once.LinCore.VCode.Syntax.C_jmp_196 (coe v6)
                             (coe MAlonzo.Code.Agda.Builtin.List.C_'91''93'_16)))))
@@ -1459,7 +1459,7 @@ d_headsL_972 v0 v1 v2 v3
                        (coe
                           addInt (coe (1 :: Integer))
                           (coe
-                             MAlonzo.Code.Once.LinCore.VCode.Compile.Simplify.du_maxF_2006
+                             MAlonzo.Code.Once.LinCore.VCode.Compile.Simplify.du_maxF_2096
                              (coe v3)))
                        (coe v6) (coe v7) (coe v3))
              _ -> MAlonzo.RTE.mazUnreachableError

@@ -30,8 +30,10 @@ import Once.LinCore.VCode.Compile.TailCall
 import Once.LinCore.VCode.Compile.PeelCall
 import Once.LinCore.VCode.Compile.KnownBr
 import Once.LinCore.VCode.Compile.SameStore
+import Once.LinCore.VCode.Compile.SameOp
 import Once.LinCore.VCode.Compile.Order
 import Once.LinCore.VCode.Compile.LoopHeads
+import Once.LinCore.VCode.Compile.LoopNames
 open import Once.LinCore.VCode.Compile.Alloc fmt using (memN; unionN; minusN; useI; defI; livesF; lookupL; paramsOf)
 
 -- an instruction with no effect but its results
@@ -77,15 +79,16 @@ deadOnce f = deadAt f (livesF f)
 deadF : VFun ℕ → VFun ℕ
 deadF f = deadOnce (deadOnce (deadOnce f))
 
--- the copies coalesced, then the dead definitions dropped
+-- a word computed twice computed once, the copies coalesced, then the dead definitions dropped
 deadA : VFun ℕ → VFun ℕ
-deadA f = deadF (Once.LinCore.VCode.Compile.SameStore.sameF fmt (Once.LinCore.VCode.Compile.ChainFree.chainF fmt (Once.LinCore.VCode.Compile.Simplify.coalF fmt (Once.LinCore.VCode.Compile.Simplify.reuseF fmt (Once.LinCore.VCode.Compile.Simplify.zfuseF fmt f)))))
+deadA f = deadF (Once.LinCore.VCode.Compile.SameStore.sameF fmt (Once.LinCore.VCode.Compile.ChainFree.chainF fmt (Once.LinCore.VCode.Compile.Simplify.coalF fmt (Once.LinCore.VCode.Compile.Simplify.reuseF fmt (Once.LinCore.VCode.Compile.Simplify.zfuseF fmt (deadOnce (Once.LinCore.VCode.Compile.SameOp.sameOpF fmt f)))))))
 
 -- (plan 0.159 T4/T2 PROTOTYPE) then the leaf arms of the calls peeled (`fs` the program's functions after
 -- `deadA`), the tests the path knows decided, the tail calls of itself made jumps, the blocks ordered (the pipeline's last VCode passes)
 -- (`cls`: the allocator's list of a size; a loop then holds the heads of its lists, plan 0.159 C3)
-deadB : (ℕ → ℕ) → List (VFun ℕ) → VFun ℕ → VFun ℕ
-deadB cls fs f = Once.LinCore.VCode.Compile.Order.orderF fmt (Once.LinCore.VCode.Compile.LoopHeads.headsF fmt cls (Once.LinCore.VCode.Compile.TailCall.tailF fmt (Once.LinCore.VCode.Compile.KnownBr.knownF fmt (Once.LinCore.VCode.Compile.PeelCall.peelF fmt fs f))))
+-- (`k`: the target's registers; a loop then has its own names for what calls outside it keep in the frame)
+deadB : ℕ → (ℕ → ℕ) → List (VFun ℕ) → VFun ℕ → VFun ℕ
+deadB k cls fs f = Once.LinCore.VCode.Compile.Order.orderF fmt (Once.LinCore.VCode.Compile.LoopNames.namesF fmt k (Once.LinCore.VCode.Compile.LoopHeads.headsF fmt cls (Once.LinCore.VCode.Compile.TailCall.tailF fmt (Once.LinCore.VCode.Compile.KnownBr.knownF fmt (Once.LinCore.VCode.Compile.PeelCall.peelF fmt fs f)))))
 
-deadC : (ℕ → ℕ) → VFun ℕ → VFun ℕ
-deadC cls f = deadB cls [] (deadA f)
+deadC : ℕ → (ℕ → ℕ) → VFun ℕ → VFun ℕ
+deadC k cls f = deadB k cls [] (deadA f)

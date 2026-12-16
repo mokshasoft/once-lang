@@ -23,6 +23,7 @@ import Data.String
 open import Once.SigOp.Info using (SigOpInfo)
 open import Once.CCC.Machine.SMCore using (RegOps)
 open import Once.Arith.Machine.TwoAddr using (TwoAddrArch; module TwoAddr)
+open import Once.Arith.Machine.Reciprocal using (ReciprocalArch; module Divide)
 open import Once.CCC.Target.X86-32.Syntax
 open import Once.Target.X86-32.PhysReg using (Reg; edx; eax; ecx; showReg)
 open import Once.Arith.CmpOp using (CmpOp; c-lt; c-le; c-gt; c-ge; c-eq; c-ne)
@@ -57,13 +58,28 @@ readsO (reg r) d = eqR r d
 readsO (mem m) d = readsM m d
 readsO (imm _) d = false
 
--- PROTOTYPE (plan 0.165 step 3): `t := t / n` or `t % n` (`n ≥ 1`): the dividend in eax, sign-extended into edx
--- (the scratch, no allocated register), the divisor in ecx (Input1's, free inside an op)
-mvR : Reg → Reg → Program
-mvR d s = if eqR d s then [] else mov (reg d) (reg s) ∷ []
+-- (plan 0.159 C11) a factor `n` an address takes: `a + a · (n − 1)`
+scaled : ℕ → Bool
+scaled 2 = true
+scaled 3 = true
+scaled 5 = true
+scaled 9 = true
+{-# CATCHALL #-}
+scaled n = false
 
-divI : Reg → ℕ → Bool → Program
-divI t n rem = mvR eax t ++ cltd ∷ mov (reg ecx) (imm n) ∷ idiv (reg ecx) ∷ mvR t (if rem then edx else eax)
+-- `d := a · n + k`
+scaleN3 : Reg → Reg → ℕ → ℕ → Instr
+scaleN3 d a n k = leax d a a (pred n) k
+
+mulN : Reg → Reg → ℕ → Instr
+mulN d a n = if scaled n then scaleN3 d a n 0 else imul3 d a n
+
+-- division by a literal (`Reciprocal`): the one-operand `imul`'s edx:eax, and ecx, none of them allocatable
+div-arch : ReciprocalArch
+div-arch = record
+  { Reg = Reg ; Ins = Instr ; eqR = eqR ; bits = 32 ; lo = eax ; hi = edx ; tmp = ecx
+  ; movR = λ d s → mov (reg d) (reg s) ; movN = λ d n → mov (reg d) (imm n) ; mulHi = imul1
+  ; subR = λ d s → sub (reg d) (reg s) ; addR = λ d a b → leax d a b 1 0 ; sarN = sar ; mulN = mulN }
 
 -- (plan 0.165 C1) a comparison's condition code, or its negation's (`true`: the jump when it is false)
 ccOf : CmpOp → Bool → Cc
@@ -88,7 +104,9 @@ arch : TwoAddrArch
 arch = record
   { Reg = Reg ; Opnd = Operand ; Ins = Instr
   ; eqR = eqR ; regO = reg ; immO = imm ; regOf = regOf ; immOf = immOf ; readsO = readsO
-  ; movI = mov ; addI = add ; subI = sub ; mulI = imul ; divI = divI ; cmpI = cmpI ; trapI = ud2
+  ; movI = mov ; addI = add ; subI = sub ; mulI = imul ; divI = Divide.divide div-arch
+  ; addR3 = λ t a b → leax t a b 1 0 ; addN3 = λ t a k → lea t (base+disp a k) ; mulN3 = mulN
+  ; scaled = scaled ; scaleN3 = scaleN3 ; cmpI = cmpI ; trapI = ud2
   ; spare = edx ; imm-bound = imm32-bound }
 
 -- ★ x86-32's register SigOps: the chains, an operand in a register or in memory

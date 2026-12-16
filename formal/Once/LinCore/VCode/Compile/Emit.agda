@@ -38,7 +38,7 @@ open import Once.Type using (fits-int)
 import Once.LinCore.VCode.Compile.FrameSize
 open import Once.LinCore.VCode.Compile.Slot using (slot)
 open import Once.CCC.Machine.SMCore
-  using ( AbstractInstr; AbstractTrace; instr-ctrl; c-label; c-jmp; c-branch-tag-zero; c-branch-reg; cd-tag; cd-cmp; c-entry; c-ret; c-call-fn
+  using ( AbstractInstr; AbstractTrace; instr-ctrl; c-label; c-jmp; c-branch-tag-zero; c-branch-reg; cd-tag; cd-cmp; cd-mem; c-entry; c-ret; c-call-fn
         ; c-start; c-leave; c-push; c-pop; c-push-at; c-keep; c-call-top; load-from-slot; store-at-slot; lea-slot; restore-input; mov-to-input; mov-to-output; load-at; store-at
         ; addr-at; instr-alloc-heap; instr-free-heap; instr-free-chain; instr-list; l-take; l-give; l-bump; l-bumpt; l-fits; l-room; instr-load-tag-lit; instr-load-code-addr; instr-save-closure-reg
         ; instr-call-closure; instr-sigop; instr-reg-op; out-nz; out-z; r-sigop; start-stack-words; RegOps; ROpnd; ro-reg; ro-at; ro-lit
@@ -111,19 +111,29 @@ module Emit (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : RegO
   -- ★ D627: a jump's parallel move, location to location (no buffer round trip)
   ----------------------------------------------------------------------
 
-  -- a location: register `Gp i`, or frame slot `j`
+  -- a location: register `Gp i`, frame slot `j`, or `Output`, no name's (plan 0.159 C11)
   data Loc : Set where
     lr ls : ℕ → Loc
+    lo    : Loc
 
   eqLoc : Loc → Loc → Bool
   eqLoc (lr i) (lr j) = i ≡ᵇ j
   eqLoc (ls i) (ls j) = i ≡ᵇ j
   eqLoc (lr i) (ls j) = false
   eqLoc (ls i) (lr j) = false
+  eqLoc lo     lo     = true
+  eqLoc lo     (lr j) = false
+  eqLoc lo     (ls j) = false
+  eqLoc (lr i) lo     = false
+  eqLoc (ls i) lo     = false
 
-  -- the cycle breaker: the buffer's first slot (never a name's: they lie past the buffer)
-  tmpL : Loc
-  tmpL = ls 0
+  -- the cycle breaker: `Output`, or where a pending move goes from a slot to another slot (which `Output` carries)
+  -- the buffer's first slot (never a name's: they lie past the buffer)
+  tmpL : List (Loc × Loc) → Loc
+  tmpL []                   = lo
+  tmpL ((ls i , ls j) ∷ ms) = if i ≡ᵇ j then tmpL ms else ls 0
+  {-# CATCHALL #-}
+  tmpL (m ∷ ms)             = tmpL ms
 
   pairStep : Loc → Loc → List (Loc × Loc) → List (Loc × Loc)
   pairStep s d r = if eqLoc s d then r else (s , d) ∷ r
@@ -134,6 +144,11 @@ module Emit (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : RegO
   moveL (lr i , ls j) = instr-store (Gp i) (p-slot j) ∷ []
   moveL (ls i , lr j) = instr-load (s-word (p-slot i)) (Gp j) ∷ []
   moveL (ls i , ls j) = load-from-slot i ∷ store-at-slot j ∷ []
+  moveL (lr i , lo)   = instr-load (s-reg (Gp i)) Output ∷ []
+  moveL (ls i , lo)   = load-from-slot i ∷ []
+  moveL (lo , lr j)   = instr-load (s-reg Output) (Gp j) ∷ []
+  moveL (lo , ls j)   = store-at-slot j ∷ []
+  moveL (lo , lo)     = []
 
   -- is location `d` still to be read by a pending move
   readBy : Loc → List (Loc × Loc) → Bool
@@ -146,23 +161,23 @@ module Emit (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : RegO
   pick all pre (m ∷ ms) = if readBy (proj₂ m) all then pick all (m ∷ pre) ms else just (m , pre ++ ms)
 
   -- a source `d` now read from the cycle breaker
-  redirect : Loc → Loc × Loc → Loc × Loc
-  redirect d (s , t) = (if eqLoc s d then tmpL else s) , t
+  redirect : Loc → Loc → Loc × Loc → Loc × Loc
+  redirect b d (s , t) = (if eqLoc s d then b else s) , t
 
   -- the moves in an order that reads each source before it is overwritten: a free move first; when
   -- every pending move is on a cycle, its first target saved to the breaker and read from there
   -- (the targets distinct: a block's parameters conflict pairwise, `VCode.Compile.Alloc.blkG`); fuel two per move
-  pmGo : ℕ → List (Loc × Loc) → List (Loc × Loc)
-  pmStep : ℕ → List (Loc × Loc) → Maybe ((Loc × Loc) × List (Loc × Loc)) → List (Loc × Loc)
-  pmGo zero    ms = []
-  pmGo (suc n) ms = pmStep n ms (pick ms [] ms)
-  pmStep n ms              (just (m , rest)) = m ∷ pmGo n rest
-  pmStep n []              nothing = []
-  pmStep n ((s , d) ∷ ms)  nothing = (d , tmpL) ∷ pmGo n ((s , d) ∷ Data.List.map (redirect d) ms)
+  pmGo : Loc → ℕ → List (Loc × Loc) → List (Loc × Loc)
+  pmStep : Loc → ℕ → List (Loc × Loc) → Maybe ((Loc × Loc) × List (Loc × Loc)) → List (Loc × Loc)
+  pmGo b zero    ms = []
+  pmGo b (suc n) ms = pmStep b n ms (pick ms [] ms)
+  pmStep b n ms              (just (m , rest)) = m ∷ pmGo b n rest
+  pmStep b n []              nothing = []
+  pmStep b n ((s , d) ∷ ms)  nothing = (d , b) ∷ pmGo b n ((s , d) ∷ Data.List.map (redirect b d) ms)
 
   -- the sequence of single moves
   pmSeq : List (Loc × Loc) → List (Loc × Loc)
-  pmSeq ms = pmGo (suc (length ms + length ms)) ms
+  pmSeq ms = pmGo (tmpL ms) (suc (length ms + length ms)) ms
 
   -- their code
   movesL : List (Loc × Loc) → AbstractTrace
@@ -199,12 +214,12 @@ module Emit (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : RegO
 
   -- a location of `al`, or the breaker
   inMs : List (Loc × Loc) → Loc → Bool
-  inMs al z = eqLoc z tmpL Data.Bool.∨ (srcOf z al Data.Bool.∨ tgtOf z al)
+  inMs al z = eqLoc z (tmpL al) Data.Bool.∨ (srcOf z al Data.Bool.∨ tgtOf z al)
 
   -- (`al`: every argument/parameter pair, the coalesced ones too, so each parameter is checked)
   pmOK : List (Loc × Loc) → List (Loc × Loc) → Bool
   pmOK al q = allM (λ m → eqLoc (backL q (proj₂ m)) (proj₁ m)) al
-              ∧ allM (λ m → eqLoc (proj₂ m) tmpL Data.Bool.∨ tgtOf (proj₂ m) al) q
+              ∧ allM (λ m → eqLoc (proj₂ m) (tmpL al) Data.Bool.∨ tgtOf (proj₂ m) al) q
               ∧ rdOK (λ y → y) q al
               ∧ allM (λ m → inMs al (proj₁ m) ∧ inMs al (proj₂ m)) q
 
@@ -332,6 +347,12 @@ module Emit (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : RegO
     -- a source's word into a name (into its register directly)
     into : ℕ → Src → AbstractTrace
     into n s = if inReg n then instr-load s (gp n) ∷ [] else instr-load s Output ∷ store-at-slot (sl n) ∷ []
+
+    -- a load of `Output` as a load of a name (plan 0.159 C11: a literal straight into its register)
+    litInto : ℕ → AbstractInstr → AbstractTrace
+    litInto n (instr-load s Output) = into n s
+    {-# CATCHALL #-}
+    litInto n i                     = i ∷ put n
 
     -- a name's word into a slot; a slot's word into a name
     toSlot : ℕ → ℕ → AbstractTrace
@@ -571,7 +592,7 @@ module Emit (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : RegO
     insC (vkeep s)      = if inReg s then instr-ctrl (c-keep (gp s)) ∷ [] else load-from-slot (sl s) ∷ instr-ctrl (c-keep Output) ∷ []
     insC (vcallt f as rs) = callPass as rs ++ instr-ctrl (c-call-top f) ∷ callBack rs
     insC (vpop d)       = if inReg d then instr-ctrl (c-pop (gp d)) ∷ [] else instr-ctrl (c-pop Output) ∷ store-at-slot (sl d) ∷ []
-    insC (vlit d v)     = ldConst v ∷ put d
+    insC (vlit d v)     = litInto d (ldConst v)
     insC (vtag d t)     = into d (s-tag t)
     insC (vcode d ℓ)    = into d (s-code ℓ)
     insC (vop s as rs)  = if regSig s then vopReg s as rs (opRegs noMem (spillFor s (litsM noMem as)) as) else vopBuf s as rs
@@ -664,6 +685,12 @@ module Emit (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : RegO
     seqC ps nx m (vld h p j) c₀@(vop s as rs ⨾ c) =
       if fuse? h p s as then fuseC ps nx m (vld h p j) s as rs c c₀ (opRegs (atH h (ro-at (gp p) j)) (spillFor s (litsM (atH h (ro-at (gp p) j)) as)) as)
       else consT (insC (vld h p j)) (codeC ps nx m c₀)
+    -- (plan 0.159 C11) a word loaded for the branch on it alone: tested where it lies, on an arch whose instructions
+    -- read memory
+    seqC ps nx m (vld h p j) (brt t l₀ a₀ l₁ a₁) =
+      if (h ≡ᵇ t) ∧ once h ∧ inReg p ∧ RegOps.mem-opnd ro
+      then brtK nx m [] (λ z ℓ → instr-ctrl (c-branch-reg (cd-mem (gp p) j) z ℓ)) l₀ l₁ (movesTo ps l₀ a₀) (movesTo ps l₁ a₁)
+      else consT (insC (vld h p j)) (codeC ps nx m (brt t l₀ a₀ l₁ a₁))
     -- ★ D802: a branch on the tag just written is a jump to the arm the tag picks (the machine's
     -- `tag-test`: 0 the first); the tag is not written when the branch is its only use (`once`: a jump
     -- keeps the environment, so a name the arm does not pass may still be read past it)
