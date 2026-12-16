@@ -109,6 +109,12 @@ right child is not null can wait in a list through its own left field. 12.0 inst
 at 14: a taken node's children are loaded again). So `freeT` stays the target (D517: speed first, an explicit
 stack); this form is its fallback where the stack is full (D517's 3: a free never fails).
 
+**A tree freed, the target** (`--defsym CHAIN=1`, 2026-12-16): `freeT` with two changes, 12.0 instructions per node
+against 12.5 and the same time at depths 8 to 16. A 0 pushed first ends the walk (a waiting subtree is never null), so
+the stack's base is neither kept nor compared. The freed nodes are linked to each other as they are met and handed to
+the free list once, the root (met first) the chain's end: the allocator's `vfreec`, as a consumed list's, so the loop
+needs no free-list head in a register. What the compiler lacks for it is one thing: a push and a pop.
+
 ### Transformations found beyond list-map's, and the fact each rests on
 
 8. **Null nil / null leaf** for every μ type with one payload-free constructor (lists and trees

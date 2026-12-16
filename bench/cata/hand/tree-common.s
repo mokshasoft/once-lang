@@ -216,6 +216,35 @@ freeT:
 4:  ret
 
 .else
+.ifdef CHAIN
+# CHAIN: the form the compiler emits from what it has. A 0 pushed first ends the walk (a waiting subtree is
+# never null), so no stack base is kept or compared; the freed nodes are linked to each other as they are met
+# (%rcx the last one) and handed to the free list once: the root, freed first, is the chain's end.
+freeT:
+    testq %rdi, %rdi
+    jz 4f
+    movq %rdi, %r8               # the root: the chain's last cell
+    xorl %ecx, %ecx
+    pushq $0
+1:  movq 16(%rdi), %rsi
+    testq %rsi, %rsi
+    jz 2f
+    pushq %rsi
+    SCHK
+2:  movq (%rdi), %rdx
+    movq %rcx, (%rdi)
+    movq %rdi, %rcx
+    movq %rdx, %rdi
+    testq %rdi, %rdi
+    jnz 1b
+    popq %rdi
+    testq %rdi, %rdi
+    jnz 1b
+    movq %r14, (%r8)
+    movq %rcx, %r14
+4:  ret
+
+.else
 freeT:
     movq %rsp, %r8
     testq %rdi, %rdi
@@ -235,6 +264,7 @@ freeT:
     popq %rdi
     jmp 1b
 4:  ret
+.endif
 .endif
 
 # sumT, owned
