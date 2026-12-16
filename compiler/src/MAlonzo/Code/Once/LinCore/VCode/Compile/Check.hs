@@ -468,7 +468,7 @@ d_allocV_290 v0 v1 v2 v3 v4
   = coe
       du_allocQ_314 (coe v0) (coe v1) (coe v2) (coe v3) (coe v4)
       (coe
-         MAlonzo.Code.Once.LinCore.VCode.Compile.Alloc.d_allocF_1424
+         MAlonzo.Code.Once.LinCore.VCode.Compile.Alloc.d_allocF_1682
          (coe v0) (coe v1) (coe v2)
          (coe v3 (\ v5 -> coe MAlonzo.Code.Agda.Builtin.Bool.C_true_10))
          (coe v4))
@@ -550,7 +550,7 @@ du_allocQ_314 v0 v1 v2 v3 v4 v5
       (coe
          du_allocL_304 (coe v0) (coe v1) (coe v2) (coe v4)
          (coe
-            MAlonzo.Code.Once.LinCore.VCode.Compile.Alloc.d_allocF_1424
+            MAlonzo.Code.Once.LinCore.VCode.Compile.Alloc.d_allocF_1682
             (coe v0) (coe v1) (coe v2)
             (\ v6 v7 ->
                coe MAlonzo.Code.Once.LinCore.VCode.Compile.Alloc.du_loud_596)

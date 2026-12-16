@@ -227,7 +227,7 @@ d_reaches_462 v0 v1 v2
               (coe
                  MAlonzo.Code.Once.LinCore.VCode.Compile.Alloc.du_unionN_332
                  (coe
-                    MAlonzo.Code.Once.LinCore.VCode.Compile.Alloc.du_succsC_1286
+                    MAlonzo.Code.Once.LinCore.VCode.Compile.Alloc.du_succsC_1298
                     (coe MAlonzo.Code.Once.LinCore.VCode.Syntax.d_body_222 (coe v3)))
                  (coe MAlonzo.Code.Agda.Builtin.List.C_'91''93'_16))))
       (coe v2)
@@ -242,7 +242,7 @@ d_from_470 v0 v1 v2 v3
       d_grow_428 (coe v0) (coe v1)
       (coe MAlonzo.Code.Data.List.Base.du_length_268 v2)
       (coe
-         MAlonzo.Code.Once.LinCore.VCode.Compile.Alloc.du_succsOf_1308
+         MAlonzo.Code.Once.LinCore.VCode.Compile.Alloc.du_succsOf_1320
          (coe v2))
       (coe v3) (coe v3)
 -- Once.LinCore.VCode.Compile.LoopHeads.nthL

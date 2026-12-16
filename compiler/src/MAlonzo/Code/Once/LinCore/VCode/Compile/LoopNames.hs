@@ -874,7 +874,7 @@ d_splitL_666 v0 v1 v2 v3
         -> coe
              d_splitL_666 (coe v0) (coe v1) (coe v5)
              (coe
-                du_at_714 (coe v0) (coe v1) (coe v4) (coe v3)
+                du_at_712 (coe v0) (coe v1) (coe v4) (coe v3)
                 (coe
                    MAlonzo.Code.Once.LinCore.VCode.Compile.Alloc.du_lookupL_746
                    (coe
@@ -912,30 +912,23 @@ d_want_688 ::
   [[Integer]] ->
   MAlonzo.Code.Once.LinCore.VCode.Syntax.T_VFun_228 ->
   (Integer -> [Integer]) ->
-  (Integer -> [Integer]) ->
-  [Integer] -> [Integer] -> Integer -> [Integer]
-d_want_688 ~v0 ~v1 ~v2 ~v3 ~v4 v5 v6 v7 v8 v9
-  = du_want_688 v5 v6 v7 v8 v9
+  (Integer -> [Integer]) -> [Integer] -> Integer -> [Integer]
+d_want_688 ~v0 ~v1 ~v2 ~v3 ~v4 v5 v6 v7 v8
+  = du_want_688 v5 v6 v7 v8
 du_want_688 ::
   (Integer -> [Integer]) ->
-  (Integer -> [Integer]) ->
-  [Integer] -> [Integer] -> Integer -> [Integer]
-du_want_688 v0 v1 v2 v3 v4
+  (Integer -> [Integer]) -> [Integer] -> Integer -> [Integer]
+du_want_688 v0 v1 v2 v3
   = coe
       MAlonzo.Code.Data.List.Base.du_filter'7495'_674
-      (\ v5 ->
-         MAlonzo.Code.Data.Bool.Base.d__'8744'__30
-           (coe
-              MAlonzo.Code.Once.LinCore.VCode.Compile.Alloc.du_memN_326 v5 v3)
-           (coe
-              MAlonzo.Code.Data.Bool.Base.d_not_22
-              (coe
-                 MAlonzo.Code.Once.LinCore.VCode.Compile.Alloc.du_memN_326 v5 v2)))
+      (\ v4 ->
+         coe
+           MAlonzo.Code.Once.LinCore.VCode.Compile.Alloc.du_memN_326 v4 v2)
       (coe
          MAlonzo.Code.Once.LinCore.VCode.Compile.Alloc.du_unionN_332
-         (coe v1 v4) (coe v0 v4))
+         (coe v1 v3) (coe v0 v3))
 -- Once.LinCore.VCode.Compile.LoopNames._.go
-d_go_702 ::
+d_go_700 ::
   MAlonzo.Code.Once.Spec.Numerics.T_TargetNum_6 ->
   Integer ->
   [Integer] ->
@@ -944,8 +937,8 @@ d_go_702 ::
   (Integer -> [Integer]) ->
   (Integer -> [Integer]) ->
   [Integer] -> MAlonzo.Code.Once.LinCore.VCode.Syntax.T_VFun_228
-d_go_702 v0 v1 v2 ~v3 v4 v5 v6 v7 = du_go_702 v0 v1 v2 v4 v5 v6 v7
-du_go_702 ::
+d_go_700 v0 v1 v2 ~v3 v4 v5 v6 v7 = du_go_700 v0 v1 v2 v4 v5 v6 v7
+du_go_700 ::
   MAlonzo.Code.Once.Spec.Numerics.T_TargetNum_6 ->
   Integer ->
   [Integer] ->
@@ -953,7 +946,7 @@ du_go_702 ::
   (Integer -> [Integer]) ->
   (Integer -> [Integer]) ->
   [Integer] -> MAlonzo.Code.Once.LinCore.VCode.Syntax.T_VFun_228
-du_go_702 v0 v1 v2 v3 v4 v5 v6
+du_go_700 v0 v1 v2 v3 v4 v5 v6
   = coe
       MAlonzo.Code.Data.Bool.Base.du_if_then_else__44
       (coe
@@ -969,7 +962,7 @@ du_go_702 v0 v1 v2 v3 v4 v5 v6
                     (coe
                        MAlonzo.Code.Data.List.Base.du_length_268
                        (coe
-                          du_want_688 (coe v4) (coe v5) (coe du_crossF_432 (coe v4) (coe v3))
+                          du_want_688 (coe v4) (coe v5)
                           (coe
                              du_inR_680 (coe v2)
                              (coe
@@ -1001,7 +994,7 @@ du_go_702 v0 v1 v2 v3 v4 v5 v6
          (coe v3))
       (coe v3)
 -- Once.LinCore.VCode.Compile.LoopNames._.at
-d_at_714 ::
+d_at_712 ::
   MAlonzo.Code.Once.Spec.Numerics.T_TargetNum_6 ->
   Integer ->
   [Integer] ->
@@ -1010,8 +1003,8 @@ d_at_714 ::
   (Integer -> [Integer]) ->
   (Integer -> [Integer]) ->
   MAlonzo.Code.Once.LinCore.VCode.Syntax.T_VFun_228
-d_at_714 v0 v1 v2 ~v3 v4 v5 v6 = du_at_714 v0 v1 v2 v4 v5 v6
-du_at_714 ::
+d_at_712 v0 v1 v2 ~v3 v4 v5 v6 = du_at_712 v0 v1 v2 v4 v5 v6
+du_at_712 ::
   MAlonzo.Code.Once.Spec.Numerics.T_TargetNum_6 ->
   Integer ->
   [Integer] ->
@@ -1019,9 +1012,9 @@ du_at_714 ::
   (Integer -> [Integer]) ->
   (Integer -> [Integer]) ->
   MAlonzo.Code.Once.LinCore.VCode.Syntax.T_VFun_228
-du_at_714 v0 v1 v2 v3 v4 v5
+du_at_712 v0 v1 v2 v3 v4 v5
   = coe
-      du_go_702 (coe v0) (coe v1) (coe v2) (coe v3) (coe v4) (coe v5)
+      du_go_700 (coe v0) (coe v1) (coe v2) (coe v3) (coe v4) (coe v5)
       (coe
          MAlonzo.Code.Data.List.Base.du_filter'7495'_674
          (\ v6 ->
@@ -1035,12 +1028,12 @@ du_at_714 v0 v1 v2 v3 v4 v5
                (coe MAlonzo.Code.Once.LinCore.VCode.Syntax.d_blocks_252 (coe v3))
                (coe v5))))
 -- Once.LinCore.VCode.Compile.LoopNames.namesF
-d_namesF_722 ::
+d_namesF_720 ::
   MAlonzo.Code.Once.Spec.Numerics.T_TargetNum_6 ->
   Integer ->
   MAlonzo.Code.Once.LinCore.VCode.Syntax.T_VFun_228 ->
   MAlonzo.Code.Once.LinCore.VCode.Syntax.T_VFun_228
-d_namesF_722 v0 v1 v2
+d_namesF_720 v0 v1 v2
   = coe
       d_splitL_666 (coe v0) (coe v1)
       (coe

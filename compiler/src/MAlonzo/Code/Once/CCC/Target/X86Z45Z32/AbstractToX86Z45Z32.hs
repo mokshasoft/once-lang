@@ -1024,7 +1024,7 @@ d_compile'45'abstract_190 v0
                    MAlonzo.Code.Once.CCC.Target.X86Z45Z32.Syntax.C_mem_38
                    (coe
                       MAlonzo.Code.Once.CCC.Target.X86Z45Z32.Syntax.C_base'43'disp_14
-                      (coe MAlonzo.Code.Once.Target.X86Z45Z32.PhysReg.C_ebx_12)
+                      (coe MAlonzo.Code.Once.Target.X86Z45Z32.PhysReg.C_edx_16)
                       (coe
                          MAlonzo.Code.Once.CCC.Target.X86Z45Z32.Syntax.d_slot'45'size_122))))
              (coe MAlonzo.Code.Agda.Builtin.List.C_'91''93'_16)
@@ -1046,7 +1046,7 @@ d_compile'45'abstract_190 v0
                 MAlonzo.Code.Once.CCC.Target.X86Z45Z32.Syntax.C_mov_44
                 (coe
                    MAlonzo.Code.Once.CCC.Target.X86Z45Z32.Syntax.C_reg_36
-                   (coe MAlonzo.Code.Once.Target.X86Z45Z32.PhysReg.C_ebx_12))
+                   (coe MAlonzo.Code.Once.Target.X86Z45Z32.PhysReg.C_edx_16))
                 (coe
                    MAlonzo.Code.Once.CCC.Target.X86Z45Z32.Syntax.C_reg_36
                    (coe MAlonzo.Code.Once.Target.X86Z45Z32.PhysReg.C_ecx_14)))

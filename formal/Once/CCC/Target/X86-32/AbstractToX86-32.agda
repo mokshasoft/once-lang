@@ -20,7 +20,8 @@
 --   - eax: Output register (return value)
 --   - ecx: Input1 register (first logical argument)
 --   - ebp: unused by the slot machine (slots are esp-relative)
---   - ebx: closure/environment pointer (callee-saved)
+--   - ebx: a name's register (callee-saved), the third of `gp-order`
+--   - edx: the closure pointer, from `instr-save-closure-reg` to the call
 ------------------------------------------------------------------------
 
 module Once.CCC.Target.X86-32.AbstractToX86-32 where
@@ -38,7 +39,7 @@ open import Once.Target.Symbol using (once-symbol-path)
 open import Once.CCC.Target.X86-32.Syntax
   using (Operand; Instr; base; base+disp; abs-sym; reg; mem; imm; mov; lea; add; sub; sbb; imul; cmp; push; pop; call; call-sym; ret; je; jbe-fwd; local-1; jbe-fwd2; jb-fwd2; je-fwd3; local-3; local-2; label; call-l; mov-code; jmp-l; ud2; test; jne; jcc; Cc; cc-e; cc-ne; cc-l; cc-ge; cc-g; cc-le; setcc; movzb; Program; slot-size; slots)
 open import Once.CCC.Label using (once; callee; e-fn)
-open import Once.Target.X86-32.PhysReg using (Reg; eax; ecx; edx; esp; esi; ebp; ebx; edi; gp-order)
+open import Once.Target.X86-32.PhysReg using (Reg; eax; ecx; edx; esp; esi; ebp; edi; gp-order)
 import Once.Target.GpOrder
 open import Once.CCC.Target.X86-32.RegSigop using (rsigop-x86-32; ccOf)
 import Data.List
@@ -81,7 +82,7 @@ slot-to-disp n = n ℕ.* slot-size
 --   Input1  → ecx
 --   Output → eax
 --   Frame  → esp (slots are ESP-relative, as on x86-64 — plan 0.69)
---   Closure → ebx (environment pointer)
+--   Closure → edx (live from its load to the call only)
 ------------------------------------------------------------------------
 
 -- D378: the room check's code for a need of `k` words (see `instr-room` below)
@@ -219,7 +220,7 @@ start-tail b rsv =
 reg-for : AbstractReg → Reg
 reg-for Input1 = ecx
 reg-for Output = eax
--- D636/D791: `Gp i` is the i-th of the arch's allocation order (`PhysReg.gp-order`: edi and ebp,
+-- D636/D791: `Gp i` is the i-th of the arch's allocation order (`PhysReg.gp-order`: edi, ebp and ebx,
 -- callee-saved for C; not edx, the arith blocks' and the room checks' scratch, the chains' spare)
 reg-for (Gp i) = Once.Target.GpOrder.at gp-order i
 
@@ -302,10 +303,10 @@ compile-abstract (instr-alloc-heap r n) =
 -- x86-32: mov esp, ebp; pop ebp
 
 -- instr-call-closure: jump to closure code (via indirect call)
--- Closure in ebx, code-ptr at [ebx + 4]
--- x86-32: call [ebx + 4]
+-- Closure in edx, code-ptr at [edx + 4]
+-- x86-32: call [edx + 4]
 compile-abstract instr-call-closure =
-  call (mem (base+disp ebx slot-size)) ∷ []
+  call (mem (base+disp edx slot-size)) ∷ []
 
 ------------------------------------------------------------------------
 -- Worklist operations (for Cata/recursion scheme support)
@@ -369,13 +370,13 @@ compile-abstract (instr-room r) = room-code′ (Room.room-h r) (Room.room-s r)
 compile-abstract (instr-sigop si) =
   sigop-code (sigop-owner (SigOpInfo.sem si)) (block-answer (SigOpInfo.conB si)) (once-symbol-path (SigOpInfo.name si))
 -- Plan 0.2.4.2: save closure-register. On x86-32 the closure pointer
--- lives in ebx (mirror of x86-64's r12); Input1 is in ecx. Move ecx
--- into ebx so the subsequent `call [ebx + 4]` resolves correctly.
+-- lives in edx (x86-64's r12): nothing between this move and the call (the arguments' moves)
+-- uses edx. Input1 is in ecx. Move ecx into edx so the `call [edx + 4]` resolves correctly.
 compile-abstract instr-save-closure-reg =
-  mov (reg ebx) (reg ecx) ∷ []
+  mov (reg edx) (reg ecx) ∷ []
 
 -- Plan 0.53 (mirror x86-64 M5): register ops (plan 0.135: `out-nz` is the
--- one op left; ebx = closure, esi = heap, ecx = Input1, eax = Output,
+-- one op left; edx = closure, esi = heap, ecx = Input1, eax = Output,
 -- ebp = frame).
 -- plan 0.108: `out-nz`, branch-free (see the x86-64 lowering).
 compile-abstract (instr-reg-op out-nz)             = cmp (reg eax) (imm 1) ∷ sbb (reg eax) (reg eax) ∷ add (reg eax) (imm 1) ∷ []

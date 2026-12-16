@@ -334,9 +334,17 @@ leastFree forb = go 0 (suc (length forb))
 pickFree : ℕ → List ℕ → List ℕ → ℕ
 pickFree k forb avoid = if leastFree (forb ++ avoid) <ᵇ k then leastFree (forb ++ avoid) else leastFree forb
 
+-- (the first of the colours asked for, `cs`, that is not forbidden, and not a slot's while a register is free: a
+-- loop's copy of a name that a call keeps in the frame would else go back to that name's slot)
 pick : ℕ → List ℕ → List ℕ → List ℕ → ℕ
-pick k forb avoid []       = pickFree k forb avoid
-pick k forb avoid (c ∷ cs) = if memN c forb then pick k forb avoid cs else c
+pick k forb avoid cs = first (filterᵇ (λ c → c <ᵇ k) cs) (free (pickFree k forb avoid))
+  where
+    first : List ℕ → ℕ → ℕ
+    first []       d = d
+    first (c ∷ cs) d = if memN c forb then first cs d else c
+
+    free : ℕ → ℕ
+    free d = if d <ᵇ k then d else first cs d
 
 -- the colours that a name's uncoloured conflicts among the back edges' arguments (`ba`, D634) want: their move
 -- partners' colours (a move left on a back edge costs the loop a jump as well; elsewhere the greedy order stands)
@@ -417,22 +425,48 @@ succsC leave               = []
 succsOf : List (VBlock ℕ) → ℕ → List ℕ
 succsOf bs l = maybe′ (λ b → succsC (VBlock.body b)) [] (blockAt bs l)
 
-backE : (ℕ → List ℕ) → (ℕ → List ℕ) → ℕ → ℕ → List ℕ → List ℕ × List ℕ
-backE S P l l′ as = if (l′ ≤ᵇ l) ∨ any (λ s → s ≤ᵇ l) (S l′) then P l′ , as else [] , []
+-- (a parameter passed on to itself is no carried value unless the loop writes it (`D`, the names written in the
+-- loop's blocks): a loop that only hands it on does not read it, plan 0.159 C11)
+passed : List ℕ → List ℕ → List ℕ → Edges
+passed D ps as = filterᵇ (λ e → not (proj₁ e ≡ᵇ proj₂ e) ∨ memN (proj₁ e) D) (zipP as ps)
+
+defsC : VCode ℕ → List ℕ
+defsC (i ⨾ c) = defI i ++ defsC c
+{-# CATCHALL #-}
+defsC c       = []
+
+-- (`D a b`: the names written in the blocks `a … b`; an edge on to a loop's test is of the loop from the test's
+-- branch back)
+defsIn : List (VBlock ℕ) → ℕ → ℕ → List ℕ
+defsIn bs a b = go 0 bs
+  where
+    go : ℕ → List (VBlock ℕ) → List ℕ
+    go l []       = []
+    go l (c ∷ cs) = (if (a ≤ᵇ l) ∧ (l ≤ᵇ b) then defsC (VBlock.body c) else []) ++ go (suc l) cs
+
+backE : (ℕ → ℕ → List ℕ) → (ℕ → List ℕ) → (ℕ → List ℕ) → ℕ → ℕ → List ℕ → List ℕ × List ℕ
+backE D S P l l′ as = if l′ ≤ᵇ l then carried (passed (D l′ l) (P l′) as) else onTo (filterᵇ (λ s → s ≤ᵇ l) (S l′))
+  where
+    carried : Edges → List ℕ × List ℕ
+    carried es = map proj₂ es , map proj₁ es
+
+    onTo : List ℕ → List ℕ × List ℕ
+    onTo []       = [] , []
+    onTo (s ∷ ss) = carried (passed (D (foldr _⊓_ s ss) l′) (P l′) as)
 
 cat2 : List ℕ × List ℕ → List ℕ × List ℕ → List ℕ × List ℕ
 cat2 (a , b) (c , d) = a ++ c , b ++ d
 
-backC : (ℕ → List ℕ) → (ℕ → List ℕ) → ℕ → VCode ℕ → List ℕ × List ℕ
-backC S P l (i ⨾ c)             = backC S P l c
-backC S P l (jmp l′ as)         = backE S P l l′ as
-backC S P l (brt t l₀ a₀ l₁ a₁) = cat2 (backE S P l l₀ a₀) (backE S P l l₁ a₁)
-backC S P l (ret xs)            = [] , []
-backC S P l leave               = [] , []
+backC : (ℕ → ℕ → List ℕ) → (ℕ → List ℕ) → (ℕ → List ℕ) → ℕ → VCode ℕ → List ℕ × List ℕ
+backC D S P l (i ⨾ c)             = backC D S P l c
+backC D S P l (jmp l′ as)         = backE D S P l l′ as
+backC D S P l (brt t l₀ a₀ l₁ a₁) = cat2 (backE D S P l l₀ a₀) (backE D S P l l₁ a₁)
+backC D S P l (ret xs)            = [] , []
+backC D S P l leave               = [] , []
 
-backF : (ℕ → List ℕ) → (ℕ → List ℕ) → ℕ → List (VBlock ℕ) → List ℕ × List ℕ
-backF S P l []       = [] , []
-backF S P l (b ∷ bs) = cat2 (backC S P l (VBlock.body b)) (backF S P (suc l) bs)
+backF : (ℕ → ℕ → List ℕ) → (ℕ → List ℕ) → (ℕ → List ℕ) → ℕ → List (VBlock ℕ) → List ℕ × List ℕ
+backF D S P l []       = [] , []
+backF D S P l (b ∷ bs) = cat2 (backC D S P l (VBlock.body b)) (backF D S P (suc l) bs)
 
 -- the back edges' parameters first, then their arguments, the rest in their order
 backFirst : List ℕ × List ℕ → List ℕ → List ℕ
@@ -440,14 +474,80 @@ backFirst (bp , ba) ns =
   filterᵇ (λ n → memN n bp) ns ++ filterᵇ (λ n → not (memN n bp) ∧ memN n ba) ns
   ++ filterᵇ (λ n → not (memN n bp) ∧ not (memN n ba)) ns
 
+-- ★ (plan 0.159 C11) A LOOP'S OWN NAMES BEFORE THE NAMES THAT ONLY LIVE THROUGH IT: where they do not all have a
+-- register, the one that waits in the frame is a name no round reads (the list's head, kept for the loop's end).
+-- A loop is a back edge's blocks, `(l′ , l)` in the order they are laid out; the shortest first, so that an inner
+-- loop's names come before its outer loop's
+backK : ℕ → VCode ℕ → Edges
+backK l (i ⨾ c)             = backK l c
+backK l (jmp l′ as)         = if l′ ≤ᵇ l then (l′ , l) ∷ [] else []
+backK l (brt t l₀ a₀ l₁ a₁) = (if l₀ ≤ᵇ l then (l₀ , l) ∷ [] else []) ++ (if l₁ ≤ᵇ l then (l₁ , l) ∷ [] else [])
+backK l (ret xs)            = []
+backK l leave               = []
+
+loopsB : ℕ → List (VBlock ℕ) → Edges
+loopsB l []       = []
+loopsB l (b ∷ bs) = backK l (VBlock.body b) ++ loopsB (suc l) bs
+
+-- (is `(a , b)` at most as long as `(c , d)`: `b - a ≤ d - c`)
+shorter : ℕ × ℕ → ℕ × ℕ → Bool
+shorter (a , b) (c , d) = (b + c) ≤ᵇ (d + a)
+
+insertR : ℕ × ℕ → Edges → Edges
+insertR r []       = r ∷ []
+insertR r (q ∷ qs) = if shorter r q then r ∷ q ∷ qs else q ∷ insertR r qs
+
+-- the names a block's code reads or writes while it stays in the blocks `a … b` (`P`: the blocks' parameters)
+module Round (P : ℕ → List ℕ) (a b : ℕ) where
+  stay : ℕ → List ℕ → List ℕ
+  stay l as = if (a ≤ᵇ l) ∧ (l ≤ᵇ b) then concatMap (λ e → proj₁ e ∷ proj₂ e ∷ []) (passed [] (P l) as) else []
+
+  roundK : VCode ℕ → List ℕ
+  roundK (i ⨾ c)             = useI i ++ defI i ++ roundK c
+  roundK (jmp l as)          = stay l as
+  roundK (brt t l₀ a₀ l₁ a₁) = t ∷ stay l₀ a₀ ++ stay l₁ a₁
+  roundK (ret xs)            = []
+  roundK leave               = []
+
+  roundB : ℕ → List (VBlock ℕ) → List ℕ
+  roundB l []       = []
+  roundB l (c ∷ cs) = (if (a ≤ᵇ l) ∧ (l ≤ᵇ b) then roundK (VBlock.body c) else []) ++ roundB (suc l) cs
+
+-- the names `ns`, those of the loops `rs` first, loop by loop, each loop's in their order
+loopsFirst : List (VBlock ℕ) → Edges → List ℕ → List ℕ
+loopsFirst bs []       ns = ns
+loopsFirst bs (r ∷ rs) ns = split (Round.roundB (paramsOf bs) (proj₁ r) (proj₂ r) 0 bs)
+  where
+    split : List ℕ → List ℕ
+    split us = filterᵇ (λ n → memN n us) ns ++ loopsFirst bs rs (filterᵇ (λ n → not (memN n us)) ns)
+
+loopOrder : VFun ℕ → List ℕ → List ℕ
+loopOrder f = loopsFirst (VFun.blocks f) (foldr insertR [] (loopsB 0 (VFun.blocks f)))
+
+-- ★ (plan 0.159 C11) the literals just before the op that reads them, coloured LAST: such a literal is the op's
+-- immediate wherever the target has one (`Emit.seqC`), and no instruction writes its location, so it takes no
+-- register from a name that a loop carries. (It keeps its conflicts: where it is no immediate its location is its own)
+litsC : VCode ℕ → List ℕ
+litsC (vlit d v ⨾ vop s as rs ⨾ c) = if memN d as then d ∷ litsC c else litsC c
+{-# CATCHALL #-}
+litsC (i ⨾ c)                      = litsC c
+{-# CATCHALL #-}
+litsC c                            = []
+
+litsF : VFun ℕ → List ℕ
+litsF f = litsC (VFun.entry f) ++ concatMap (λ b → litsC (VBlock.body b)) (VFun.blocks f)
+
+lastOf : List ℕ → List ℕ → List ℕ
+lastOf ls ns = filterᵇ (λ n → not (memN n ls)) ns ++ filterᵇ (λ n → memN n ls) ns
+
 -- ★ a function's allocation on a target with `k` registers, the first `sc` of them caller-saved
 -- (`RegOps.sig-clob`): each name's location number (`< k` a register), and how many there are
 allocF : ℕ → ℕ → Quiet → VFun ℕ → (ℕ → ℕ) × ℕ
-allocF k sc Q f = allocG (backF (succsOf (VFun.blocks f)) (paramsOf (VFun.blocks f)) 0 (VFun.blocks f)) (graphOf Q f)
+allocF k sc Q f = allocG (backF (defsIn (VFun.blocks f)) (succsOf (VFun.blocks f)) (paramsOf (VFun.blocks f)) 0 (VFun.blocks f)) (graphOf Q f)
   where
     -- (the graph and the colouring as arguments: computed once, not per name looked up)
     allocC : Col → (ℕ → ℕ) × ℕ
     allocC cs = (λ n → maybe′ (λ c → c) 0 (colOf cs n)) , foldr (λ p m → suc (proj₂ p) ⊔ m) 0 cs
 
     allocG : List ℕ × List ℕ → Graph → (ℕ → ℕ) × ℕ
-    allocG bk g = allocC (colourAll k sc g (wishF f) (proj₁ bk ++ proj₂ bk) (proj₂ bk) (backFirst bk (Graph.names g)) [])
+    allocG bk g = allocC (colourAll k sc g (wishF f) (proj₁ bk ++ proj₂ bk) (proj₂ bk) (lastOf (litsF f) (backFirst bk (loopOrder f (Graph.names g)))) [])

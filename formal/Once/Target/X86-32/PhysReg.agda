@@ -86,7 +86,8 @@ convention = record
 ------------------------------------------------------------------------
 -- The register lowering's allocatable registers, in allocation order (plan 0.166 step 5, D791;
 -- `Once.Target.GpOrder`): the caller-saved block a buffer SigOp may write, then the kept ones.
--- No block: `edx` is four kinds' scratch, and the other caller-saved registers are roles. Kept: `edi
--- ebp` (D636), callee-saved for C.
+-- No block: `edx` is five kinds' scratch, and the other caller-saved registers are roles. Kept: `edi
+-- ebp ebx` (D636), callee-saved for C. `ebx` was the closure call's pointer only; that call goes
+-- through `edx` (plan 0.159 C11), so a loop has a third register for its names, as the hand's loops do.
 gp-order : GpOrder Reg
-gp-order = record { block = [] ; kept₀ = edi ; kept = ebp ∷ [] }
+gp-order = record { block = [] ; kept₀ = edi ; kept = ebp ∷ ebx ∷ [] }
