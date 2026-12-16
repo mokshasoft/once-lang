@@ -38,7 +38,7 @@ import Once.LinCore.VCode.Compile.FrameSize
 open import Once.LinCore.VCode.Compile.Slot using (slot)
 open import Once.CCC.Machine.SMCore
   using ( AbstractInstr; AbstractTrace; instr-ctrl; c-label; c-jmp; c-branch-tag-zero; c-branch-reg; cd-tag; cd-cmp; c-entry; c-ret; c-call-fn
-        ; c-start; c-leave; load-from-slot; store-at-slot; lea-slot; restore-input; mov-to-input; mov-to-output; load-at; store-at
+        ; c-start; c-leave; c-push; c-pop; c-push-at; load-from-slot; store-at-slot; lea-slot; restore-input; mov-to-input; mov-to-output; load-at; store-at
         ; addr-at; instr-alloc-heap; instr-free-heap; instr-free-chain; instr-load-tag-lit; instr-load-code-addr; instr-save-closure-reg
         ; instr-call-closure; instr-sigop; instr-reg-op; out-nz; out-z; r-sigop; start-stack-words; RegOps; ROpnd; ro-reg; ro-at; ro-lit
         ; AbstractReg; Gp; Input1; Output; Src; s-const; s-reg; s-word; s-addr-at; s-tag; s-code; p-slot; p-at; instr-load; instr-store )
@@ -224,6 +224,9 @@ module Emit (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : RegO
   namesI (valloc d k)       = d ∷ []
   namesI (vfree p k)        = p ∷ []
   namesI (vfreec f l k)     = f ∷ l ∷ []
+  namesI (vpush s)          = s ∷ []
+  namesI (vpop d)           = d ∷ []
+  namesI (vpushz p k)       = p ∷ []
   namesI (vlit d v)         = d ∷ []
   namesI (vtag d t)         = d ∷ []
   namesI (vcode d ℓ)        = d ∷ []
@@ -547,6 +550,9 @@ module Emit (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : RegO
     insC (valloc d j)   = if RegOps.alloc-any ro ∧ inReg d then instr-alloc-heap (gp d) j ∷ [] else instr-alloc-heap Output j ∷ put d
     insC (vfree p j)    = get Input1 p ∷ instr-free-heap j ∷ []
     insC (vfreec f l j) = get Output f ∷ get Input1 l ∷ instr-free-chain j ∷ []
+    insC (vpush s)      = if inReg s then instr-ctrl (c-push (gp s)) ∷ [] else load-from-slot (sl s) ∷ instr-ctrl (c-push Output) ∷ []
+    insC (vpushz p j)   = let b = base p in proj₁ b ++ instr-ctrl (c-push-at (proj₂ b) j) ∷ []
+    insC (vpop d)       = if inReg d then instr-ctrl (c-pop (gp d)) ∷ [] else instr-ctrl (c-pop Output) ∷ store-at-slot (sl d) ∷ []
     insC (vlit d v)     = ldConst v ∷ put d
     insC (vtag d t)     = into d (s-tag t)
     insC (vcode d ℓ)    = into d (s-code ℓ)

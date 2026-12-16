@@ -25,7 +25,7 @@ ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 TESTDIR="$ROOT/compiler/test"
 STRATA="$ROOT/Strata"
 BUILD="$(mktemp -d)"
-ONCE="$(cd "$ROOT/compiler" && cabal list-bin once 2>/dev/null)"
+ONCE="${ONCE:-$(cd "$ROOT/compiler" && cabal list-bin once 2>/dev/null)}"
 [ -x "$ONCE" ] || { echo "no once binary (run: cd compiler && cabal build exe:once)"; exit 2; }
 
 pass=0; fail=0; skip=0; declare -a failed=()

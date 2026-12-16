@@ -235,10 +235,10 @@ d_arch_78
       d_imm32'45'bound_10
 -- Once.CCC.Target.X86-32.RegSigop.reg-ops
 d_reg'45'ops_80 ::
-  MAlonzo.Code.Once.CCC.Machine.SMCore.T_RegOps_812
+  MAlonzo.Code.Once.CCC.Machine.SMCore.T_RegOps_856
 d_reg'45'ops_80
   = coe
-      MAlonzo.Code.Once.CCC.Machine.SMCore.C_constructor_858
+      MAlonzo.Code.Once.CCC.Machine.SMCore.C_constructor_914
       (\ v0 v1 v2 ->
          coe
            MAlonzo.Code.Once.Arith.Machine.TwoAddr.du_inline'63'_340
@@ -254,6 +254,10 @@ d_reg'45'ops_80
       (coe
          MAlonzo.Code.Once.Target.GpOrder.du_sclob_94
          (coe MAlonzo.Code.Once.Target.X86Z45Z32.PhysReg.d_gp'45'order_36))
+      (\ v0 v1 v2 v3 ->
+         coe
+           MAlonzo.Code.Once.Arith.Machine.TwoAddr.du_killsL_358
+           (coe d_arch_78) v2 v3)
 -- Once.CCC.Target.X86-32.RegSigop.rsigop-x86-32
 d_rsigop'45'x86'45'32_86 ::
   MAlonzo.Code.Once.Spec.Type.T_Ty_8 ->
@@ -271,5 +275,5 @@ du_rsigop'45'x86'45'32_86 ::
   [MAlonzo.Code.Once.CCC.Target.X86Z45Z32.Syntax.T_Instr_42]
 du_rsigop'45'x86'45'32_86 v0 v1 v2
   = coe
-      MAlonzo.Code.Once.Arith.Machine.TwoAddr.du_rsigop_384
+      MAlonzo.Code.Once.Arith.Machine.TwoAddr.du_rsigop_394
       (coe d_arch_78) (coe v0) (coe v1) (coe v2)

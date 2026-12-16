@@ -162,6 +162,9 @@ data Instr : Set where
   jbe-fwd : Instr                       -- jbe 1f
   local-1 : Instr                       -- 1:
   jbe-fwd2 : Instr                      -- jbe 2f (D491: a second forward label)
+  jb-fwd2  : Instr                      -- jb 2f (plan 0.159 shape 1: a push's one word of room)
+  je-fwd3  : Instr                      -- je 3f (…a null word not pushed)
+  local-3  : Instr                      -- 3:
   local-2 : Instr                       -- 2:
 
   -- Label (pseudo-instruction for assembly)
@@ -292,6 +295,9 @@ instr-consumed-slots syscall          = 0
 instr-consumed-slots jbe-fwd          = 0
 instr-consumed-slots local-1          = 0
 instr-consumed-slots jbe-fwd2         = 0
+instr-consumed-slots jb-fwd2          = 0
+instr-consumed-slots je-fwd3          = 0
+instr-consumed-slots local-3          = 0
 instr-consumed-slots local-2          = 0
 instr-consumed-slots (label _)        = 0
 

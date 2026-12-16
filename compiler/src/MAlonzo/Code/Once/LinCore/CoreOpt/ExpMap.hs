@@ -298,21 +298,21 @@ du_expB_1072 v0 v1 v2 v3 v4 v5 v6 v7 v8 v9 v10 v11
   = coe
       du_expG_1022 (coe v3) (coe v4) (coe v7) (coe v8) (coe v9) (coe v10)
       (coe
-         MAlonzo.Code.Once.LinCore.CoreOpt.KnownTag.d_kt_1636 (coe v0)
+         MAlonzo.Code.Once.LinCore.CoreOpt.KnownTag.d_kt_1662 (coe v0)
          (coe v1) (coe MAlonzo.Code.Once.LinCore.Core.Syntax.C_One_182)
          (coe
             MAlonzo.Code.Once.LinCore.Core.Syntax.C__'8855't__186 (coe v4)
             (coe v5))
          (coe v6) (coe v11))
       (coe
-         MAlonzo.Code.Once.LinCore.CoreOpt.Rewrite.du_gd'63'_996
+         MAlonzo.Code.Once.LinCore.CoreOpt.Rewrite.du_gd'63'_1134
          (coe MAlonzo.Code.Once.LinCore.Core.Syntax.C_One_182)
          (coe
             MAlonzo.Code.Once.LinCore.Core.Syntax.C__'8855't__186 (coe v4)
             (coe v5))
          (coe v6) (coe v2)
          (coe
-            MAlonzo.Code.Once.LinCore.CoreOpt.KnownTag.d_kt_1636 (coe v0)
+            MAlonzo.Code.Once.LinCore.CoreOpt.KnownTag.d_kt_1662 (coe v0)
             (coe v1) (coe MAlonzo.Code.Once.LinCore.Core.Syntax.C_One_182)
             (coe
                MAlonzo.Code.Once.LinCore.Core.Syntax.C__'8855't__186 (coe v4)

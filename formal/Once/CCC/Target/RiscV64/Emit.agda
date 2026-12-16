@@ -69,6 +69,9 @@ showInstr (bgeu-fwd rs1 rs2)  = "    bgeu "  ++ showReg rs1 ++ ", " ++ showReg r
 showInstr local-1             = "1:"
 showInstr (bgeu-fwd2 rs1 rs2) = "    bgeu "  ++ showReg rs1 ++ ", " ++ showReg rs2 ++ ", 2f"
 showInstr local-2             = "2:"
+showInstr (bltu-fwd2 rs1 rs2) = "    bltu "  ++ showReg rs1 ++ ", " ++ showReg rs2 ++ ", 2f"
+showInstr (beqz-fwd3 rs)      = "    beqz "  ++ showReg rs ++ ", 3f"
+showInstr local-3             = "3:"
 -- (a call through `ra` is printed `call`: `auipc ra` + `jalr ra`, which reaches any
 -- label (`jal`'s 20-bit offset reaches ±1 MiB, and an image's code can be larger, D479);
 -- linked `--no-relax`, it stays those two instructions)

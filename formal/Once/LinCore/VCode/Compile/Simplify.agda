@@ -65,6 +65,9 @@ renI σ (vz d s)           = vz (σ d) (σ s)
 renI σ (vcall f as rs)    = vcall f (map σ as) (map σ rs)
 renI σ (vcallc c w as rs) = vcallc (σ c) w (map σ as) (map σ rs)
 renI σ (vfreec f l k)     = vfreec (σ f) (σ l) k
+renI σ (vpush s)          = vpush (σ s)
+renI σ (vpop d)           = vpop (σ d)
+renI σ (vpushz p k)       = vpushz (σ p) k
 
 renK : (ℕ → ℕ) → VCode ℕ → VCode ℕ
 renK σ (i ⨾ c)             = renI σ i ⨾ renK σ c

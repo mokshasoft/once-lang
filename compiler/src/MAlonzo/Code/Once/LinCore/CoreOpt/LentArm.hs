@@ -198,7 +198,7 @@ du_stepK_922 v0 v1 v2 v3 v4 v5 v6
                       -> coe
                            du_stepS_904 (coe v8) (coe v11)
                            (coe
-                              MAlonzo.Code.Once.LinCore.CoreOpt.Rewrite.d_sub_1088 (coe v0)
+                              MAlonzo.Code.Once.LinCore.CoreOpt.Rewrite.d_sub_1226 (coe v0)
                               (coe v1)
                               (coe
                                  MAlonzo.Code.Once.LinCore.Core.Syntax.C__'8855't__186
@@ -218,8 +218,8 @@ du_stepK_922 v0 v1 v2 v3 v4 v5 v6
                                  (coe v4))
                               (coe v4)
                               (coe
-                                 MAlonzo.Code.Once.LinCore.CoreOpt.Rewrite.C_k'8855'_1072
-                                 (coe MAlonzo.Code.Once.LinCore.CoreOpt.Rewrite.C_kid_1042) v10)
+                                 MAlonzo.Code.Once.LinCore.CoreOpt.Rewrite.C_k'8855'_1210
+                                 (coe MAlonzo.Code.Once.LinCore.CoreOpt.Rewrite.C_kid_1180) v10)
                               (coe v5))
                     _ -> MAlonzo.RTE.mazUnreachableError
              _ -> MAlonzo.RTE.mazUnreachableError
@@ -239,7 +239,7 @@ d_step_942 v0 v1 v2 v3 v4 v5
         -> coe
              du_stepK_922 (coe v0) (coe v1) (coe v2) (coe v6) (coe v4) (coe v7)
              (coe
-                MAlonzo.Code.Once.LinCore.CoreOpt.Lifted.du_known'63'_952 (coe v3)
+                MAlonzo.Code.Once.LinCore.CoreOpt.Lifted.du_known'63'_978 (coe v3)
                 (coe v6) (coe v8))
       _ -> MAlonzo.RTE.mazUnreachableError
 -- Once.LinCore.CoreOpt.LentArm.steps

@@ -36,7 +36,7 @@ open import Once.Target.Symbol using (once-symbol-path)
 
 -- Import x86-32 syntax
 open import Once.CCC.Target.X86-32.Syntax
-  using (Operand; Instr; base; base+disp; abs-sym; reg; mem; imm; mov; lea; add; sub; sbb; imul; cmp; push; pop; call; call-sym; ret; je; jbe-fwd; local-1; jbe-fwd2; local-2; label; call-l; mov-code; jmp-l; ud2; test; jne; jcc; Cc; cc-e; cc-ne; cc-l; cc-ge; cc-g; cc-le; setcc; movzb; Program; slot-size; slots)
+  using (Operand; Instr; base; base+disp; abs-sym; reg; mem; imm; mov; lea; add; sub; sbb; imul; cmp; push; pop; call; call-sym; ret; je; jbe-fwd; local-1; jbe-fwd2; jb-fwd2; je-fwd3; local-3; local-2; label; call-l; mov-code; jmp-l; ud2; test; jne; jcc; Cc; cc-e; cc-ne; cc-l; cc-ge; cc-g; cc-le; setcc; movzb; Program; slot-size; slots)
 open import Once.CCC.Label using (once; callee; e-fn)
 open import Once.Target.X86-32.PhysReg using (Reg; eax; ecx; edx; esp; esi; ebp; ebx; edi; gp-order)
 import Once.Target.GpOrder
@@ -58,7 +58,7 @@ module IntW = OnceWord.Width 32
 -- Import AbstractInstr from SMCore
 open import Once.Arith.CmpOp using (CmpOp; c-lt; c-le; c-gt; c-ge; c-eq; c-ne)
 open import Once.CCC.Machine.SMCore
-  using (start-stack-words; module Room; AbstractInstr; AbstractTrace; AbstractReg; Input1; Output; Gp; Place; p-slot; p-at; p-rec; Src; s-reg; s-word; s-addr-slot; s-addr-at; s-tag; s-const; s-code; instr-load; instr-store; instr-alloc-heap; instr-call-closure; instr-sigop; instr-save-closure-reg; instr-reg-op; instr-free-heap; instr-free-chain; instr-room; instr-ctrl; out-nz; out-z; r-dead; r-sigop; ROpnd; ro-reg; ro-at; ro-lit; c-label; c-jmp; c-branch-tag-zero; c-branch-reg; cd-tag; cd-cmp; cd-zf; c-ret; c-entry; c-call-fn; c-start; c-leave)
+  using (start-stack-words; module Room; AbstractInstr; AbstractTrace; AbstractReg; Input1; Output; Gp; Place; p-slot; p-at; p-rec; Src; s-reg; s-word; s-addr-slot; s-addr-at; s-tag; s-const; s-code; instr-load; instr-store; instr-alloc-heap; instr-call-closure; instr-sigop; instr-save-closure-reg; instr-reg-op; instr-free-heap; instr-free-chain; instr-room; instr-ctrl; out-nz; out-z; r-dead; r-sigop; ROpnd; ro-reg; ro-at; ro-lit; c-label; c-jmp; c-branch-tag-zero; c-branch-reg; cd-tag; cd-cmp; cd-zf; c-ret; c-entry; c-call-fn; c-start; c-leave; c-push; c-pop; c-push-at)
 open import Once.CCC.Machine.Locations using (Slot)
 
 ------------------------------------------------------------------------
@@ -153,18 +153,27 @@ stack-code k@(suc _) = part (room-fits? k) (stack-room k)
 -- `L := esp − 4s` (`2:`). A stack part whose words are no word cannot fit: it reads the
 -- record, calls, and writes the record (the references in their order), never past the call.
 -- (the region's part given whether its need is a word)
+-- (the slow side, from the region's test on, to `2:`)
+lower-slow : Bool → ℕ → ℕ → Program
+lower-slow c h k =
+  fits-or-out c (room-code (h + k)) ++
+  (mov (reg edx) (reg esp) ∷
+   sub (reg edx) (imm (slots k)) ∷
+   mov (mem (abs-sym alloc-record-symbol 0)) (reg edx) ∷
+   local-2 ∷ [])
+
+-- ★ plan 0.159 shape 1: a push's check, for its one word: there is room iff the limit is below `%esp` (both are
+-- words' addresses): one compare against the limit where it lies, and the jump
+push-room : Program
+push-room = cmp (mem (abs-sym alloc-record-symbol 0)) (reg esp) ∷ jb-fwd2 ∷ lower-slow (room-fits? 1) 0 1
+
 lower-room-c : Bool → ℕ → ℕ → Program
 lower-room-c c h k =
   mov (reg edx) (mem (abs-sym alloc-record-symbol 0)) ∷
   sub (reg edx) (reg esp) ∷
   sub (reg edx) (imm 1) ∷
   cmp (reg edx) (imm (IntW.modulus ∸ suc (slots k))) ∷
-  jbe-fwd2 ∷
-  (fits-or-out c (room-code (h + k)) ++
-  (mov (reg edx) (reg esp) ∷
-   sub (reg edx) (imm (slots k)) ∷
-   mov (mem (abs-sym alloc-record-symbol 0)) (reg edx) ∷
-   local-2 ∷ []))
+  jbe-fwd2 ∷ lower-slow c h k
 
 lower-room : ℕ → ℕ → Program
 lower-room h k = lower-room-c (room-fits? (h + k)) h k
@@ -381,6 +390,11 @@ compile-abstract (instr-ctrl (c-start b rsv))               =
   fits-or-out (room-fits? (rsv + b)) (room-code (rsv + b)) ++ start-tail b rsv
 -- D320: the program leaves by the Host's `leave`, a call of its one fixed symbol.
 compile-abstract (instr-ctrl c-leave)                   = call-sym host-leave-symbol ∷ []
+-- plan 0.159 shape 1: a word pushed, its room checked first; popped
+compile-abstract (instr-ctrl (c-push r))                = push-room ++ push (reg (reg-for r)) ∷ []
+compile-abstract (instr-ctrl (c-pop r))                 = pop (reg-for r) ∷ []
+compile-abstract (instr-ctrl (c-push-at r k))           =
+  cmp (place-of (p-at r k)) (imm 0) ∷ je-fwd3 ∷ push-room ++ push (place-of (p-at r k)) ∷ local-3 ∷ []
 -- D245: a direct call of a program function is `call once_<f>`.
 compile-abstract (instr-ctrl (c-call-fn f))             = call-l (callee (e-fn f)) ∷ []
 compile-abstract (instr-ctrl (c-ret b))                 = spAdj (λ n → add (reg esp) (imm n)) (slots b) ++ ret ∷ []

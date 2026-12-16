@@ -1659,6 +1659,14 @@ data FlatCtrl : Set where
   -- Host's `leave` (`enter ; main ; leave`). The compiler never knows the Host:
   -- every target lowers it to a call of the one fixed symbol the Host defines.
   c-leave               : FlatCtrl
+  -- ★ plan 0.159 shape 1 (a tree freed): A WORD PUSHED, AND POPPED — how a loop keeps the subtrees that wait, its
+  -- depth the data's, without a call. A push enters a frame of one word and writes it there, a pop reads it and
+  -- leaves the frame (`Flat.do-push`/`do-pop`: `enter-frame`/`leave-frame`, as an entry and a return), so a
+  -- function with words pushed has no slots of its own in reach. Like `c-start`, a push checks its own room.
+  c-push                : AbstractReg → FlatCtrl
+  c-pop                 : AbstractReg → FlatCtrl
+  -- …and the word `k` past the one a register points at, pushed UNLESS IT IS THE TAG 0 (a null child does not wait)
+  c-push-at             : AbstractReg → ℕ → FlatCtrl
 
 -- A closure-body entry, the marker's original form (Plan 0.63, D082).
 pattern c-thunk ℓ b = c-entry (e-thunk ℓ) b

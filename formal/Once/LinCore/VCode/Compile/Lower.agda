@@ -1226,11 +1226,79 @@ module Lowering (U : Univ)
              → Maybe MonoidFold → VFun ℕ
   lentFoldOr ds j F p alg ev m = lentArmOr ds j F p alg ev (just (monoidVerdict m lent-no-arm))
 
+  -- ★ plan 0.159 SHAPE 1 (bench/cata/hand/tree-common.s, `freeT` at CHAIN): A TREE FREED, for any null-ended node of
+  -- two or more recursive fields beside words alone. Each node is met once: its waiting children (every recursive
+  -- field but the first) pushed where they are not null, the node linked to the one met before it at its link's
+  -- word, then on to the first child (loaded into the node's own name), or where it is null to the last one pushed.
+  -- A null pushed first ends the walk: a waiting child never is. The nodes met are then one chain, the root its end,
+  -- freed whole (`vfreec`, as a consumed list: D633)
+  -- the recursive fields' payload words, from word `o` on (`nothing`: a field of neither words nor the type itself)
+  recWords : LTy → LF → ℕ → Maybe (List ℕ)
+  recCat : Maybe (List ℕ) → Maybe (List ℕ) → Maybe (List ℕ)
+  recCat (just xs) (just ys) = just (xs ++ ys)
+  recCat (just xs) nothing   = nothing
+  recCat nothing   m         = nothing
+  recWords X Idf      o = just (o ∷ [])
+  recWords X Kone     o = just []
+  recWords X (Kb b)   o = just []
+  recWords X (G ⊗f H) o = recCat (recWords X G o) (recWords X H (o + wsz (LF∙ G X)))
+  {-# CATCHALL #-}
+  recWords X G        o = nothing
+
+  -- the child walked first and those that wait (the later pushed first, so they are met in order)
+  treeKids : Maybe (List ℕ) → Maybe (ℕ × List ℕ)
+  treeKids (just (p ∷ q ∷ qs)) = just (p , Data.List.reverse (q ∷ qs))
+  {-# CATCHALL #-}
+  treeKids m                   = nothing
+
+  treeOf : LF → Maybe (ℕ × List ℕ)
+  treeOf (Kone ⊕f G) = treeKids (recWords (μt (Kone ⊕f G)) G 0)
+  {-# CATCHALL #-}
+  treeOf F           = nothing
+
+  -- payload word `i`'s offset in a cell of `w` words (`cellOrd`: the last first)
+  cellOff : ℕ → ℕ → ℕ
+  cellOff w i = if suc i ≡ᵇ w then cellLink else suc i
+
+  module TreeFreeCode (wC p : ℕ) (qs : List ℕ) where
+    -- (one set of variables for every block, each jump passing the target's own parameters: no edge moves anything.
+    -- While anything is pushed two names live at most, the node and the one met before it: in registers on every
+    -- target (x86-32 has two), so no slot is reached for past the words pushed. The root waits under the null)
+    c l r : ℕ
+    c = 0 ; l = 1 ; r = 2
+
+    cl : Nm
+    cl = c ∷ l ∷ []
+
+    startL nodeL popL endL nullL′ : ℕ
+    startL = 0 ; nodeL = 1 ; popL = 2 ; endL = 3 ; nullL′ = 4
+
+    waits : List ℕ → VCode ℕ → VCode ℕ
+    waits []       k = k
+    waits (q ∷ qs) k = vpushz c (cellOff wC q) ⨾ waits qs k
+
+    entryC startC nodeC popC endC : VCode ℕ
+    entryC = brt c nullL′ [] startL (c ∷ [])
+    startC = vpush c ⨾ vtag l nullTag ⨾ vpush l ⨾ jmp nodeL cl
+    nodeC  = waits qs (vst c cellLink l ⨾ vmov l c ⨾ vld c c (cellOff wC p) ⨾ brt c popL (l ∷ []) nodeL cl)
+    popC   = vpop c ⨾ brt c endL (l ∷ []) nodeL cl
+    endC   = vpop r ⨾ vfreec l r wC ⨾ ret []
+
+    blocks : List (VBlock ℕ)
+    blocks = vblock (c ∷ []) startC ∷ vblock cl nodeC ∷ vblock (l ∷ []) popC ∷ vblock (l ∷ []) endC ∷ vblock [] (ret []) ∷ []
+
+  treeFreeOr : ℕ → LF → Maybe (ℕ × List ℕ) → VFun ℕ → VFun ℕ
+  treeFreeOr j F (just (p , qs)) dflt =
+    let wC = cellW (muLay F) (wsz (LF∙ F (μt F)))
+    in mkFun (e-fn (nameOf j)) (0 ∷ []) (TreeFreeCode.entryC wC p qs , st 3 (TreeFreeCode.blocks wC p qs))
+  treeFreeOr j F nothing         dflt = dflt
+
   -- ★ block `j`'s function: a schema where its fold's verdict is an arm (T1 c), else the image's code.
   -- It cases on `verdictOf κ`, the value `Compile.Report` prints: the report is this choice
   blockFun : ∀ {σ} (j : ℕ) (κ : Key σ) → CIn (blockᴵ κ) → VFun ℕ
   blockFun j κ@(kfold ds F alg) ev = armOr ds j F alg ev (verdictOf κ)
   blockFun j κ@(kbfold ds F p alg) ev = lentArmOr ds j F p alg ev (verdictOf κ)
+  blockFun j κ@(kfree (μt F)) ev = treeFreeOr j F (treeOf F) (lowBlock j κ ev)
   {-# CATCHALL #-}
   blockFun j κ ev = lowBlock j κ ev
 

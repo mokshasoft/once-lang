@@ -149,6 +149,9 @@ data Instr : Set where
   jbe-fwd : Instr                     -- jbe 1f
   local-1 : Instr                     -- 1:
   jbe-fwd2 : Instr                    -- jbe 2f (D491: a second forward label)
+  jb-fwd2  : Instr                      -- jb 2f (plan 0.159 shape 1: a push's one word of room)
+  je-fwd3  : Instr                      -- je 3f (…a null word not pushed)
+  local-3  : Instr                      -- 3:
   local-2 : Instr                     -- 2:
 
   -- Assembly pseudo-instructions

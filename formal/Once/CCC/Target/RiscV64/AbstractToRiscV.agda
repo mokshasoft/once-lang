@@ -51,7 +51,7 @@ import Once.Spec.Word as OnceWord
 module IntW = OnceWord.Width 64
   using (fromℤ; modulus)
 open import Once.CCC.Target.RiscV64.Syntax
-  using (ld; sd; sub; sltu; seqz; addi; li; lla; lla-sym; mv; beq; bne; blt; bge; jal; jalr; j; ret; call-sym; bgeu-fwd; local-1; bgeu-fwd2; local-2; label; unimp; Program; slot-size; slots)
+  using (ld; sd; sub; sltu; seqz; addi; li; lla; lla-sym; mv; beq; bne; blt; bge; jal; jalr; j; ret; call-sym; bgeu-fwd; local-1; bgeu-fwd2; local-2; bltu-fwd2; beqz-fwd3; local-3; label; unimp; Program; slot-size; slots)
 open import Once.Target.RiscV64.PhysReg using (Reg; a0; a1; t0; sp; s2; fp; t1; s1; ra; t2; zero; s3; s4; gp-order)
 import Once.Target.GpOrder
 open import Once.CCC.Target.RiscV64.RegSigop using (rsigop-riscv)
@@ -68,7 +68,7 @@ open import Once.Type using (fits-int; fits-float)
 -- Import AbstractInstr from SMCore
 open import Once.Arith.CmpOp using (CmpOp; c-lt; c-le; c-gt; c-ge; c-eq; c-ne)
 open import Once.CCC.Machine.SMCore
-  using (start-stack-words; module Room; AbstractInstr; AbstractTrace; AbstractReg; Input1; Output; Gp; Place; p-slot; p-at; p-rec; Src; s-reg; s-word; s-addr-slot; s-addr-at; s-tag; s-const; s-code; instr-load; instr-store; instr-alloc-heap; instr-call-closure; instr-sigop; instr-save-closure-reg; instr-reg-op; instr-free-heap; instr-free-chain; instr-room; instr-ctrl; out-nz; out-z; r-dead; r-sigop; ROpnd; ro-reg; ro-at; ro-lit; c-label; c-jmp; c-branch-tag-zero; c-branch-reg; cd-tag; cd-cmp; cd-zf; c-ret; c-entry; c-call-fn; c-start; c-leave)
+  using (start-stack-words; module Room; AbstractInstr; AbstractTrace; AbstractReg; Input1; Output; Gp; Place; p-slot; p-at; p-rec; Src; s-reg; s-word; s-addr-slot; s-addr-at; s-tag; s-const; s-code; instr-load; instr-store; instr-alloc-heap; instr-call-closure; instr-sigop; instr-save-closure-reg; instr-reg-op; instr-free-heap; instr-free-chain; instr-room; instr-ctrl; out-nz; out-z; r-dead; r-sigop; ROpnd; ro-reg; ro-at; ro-lit; c-label; c-jmp; c-branch-tag-zero; c-branch-reg; cd-tag; cd-cmp; cd-zf; c-ret; c-entry; c-call-fn; c-start; c-leave; c-push; c-pop; c-push-at)
 open import Once.CCC.Machine.Locations using (Slot)
 
 ------------------------------------------------------------------------
@@ -159,19 +159,28 @@ stack-code k@(suc _) = part (room-fits? k) (stack-room k)
 -- `8(h+s)`; also what makes `sp − 8s` borrow-free), and `L := sp − 8s` (`2:`). A stack part
 -- whose words are no word cannot fit: it names the record, calls, and names the record (the
 -- references in their order), never past the call.
+-- (the slow side, from the region's test on, to `2:`)
+lower-slow : Bool → ℕ → ℕ → Program
+lower-slow c h k =
+  fits-or-out c (room-code (h Data.Nat.+ k)) ++
+  (li t2 (+ slots k) ∷
+   sub t2 sp t2 ∷
+   lla-sym t1 alloc-record-symbol ∷
+   sd t2 t1 0 ∷
+   local-2 ∷ [])
+
+-- ★ plan 0.159 shape 1: a push's check, for its one word: there is room iff the limit is below `sp` (both are words'
+-- addresses): one compare-and-branch
+push-room : Program
+push-room = lla-sym t1 alloc-record-symbol ∷ ld t1 t1 0 ∷ bltu-fwd2 t1 sp ∷ lower-slow (room-fits? 1) 0 1
+
 lower-room-c : Bool → ℕ → ℕ → Program
 lower-room-c c h k =
   lla-sym t1 alloc-record-symbol ∷
   ld t1 t1 0 ∷
   sub t1 sp t1 ∷
   li t2 (+ slots k) ∷
-  bgeu-fwd2 t1 t2 ∷
-  (fits-or-out c (room-code (h Data.Nat.+ k)) ++
-  (li t2 (+ slots k) ∷
-   sub t2 sp t2 ∷
-   lla-sym t1 alloc-record-symbol ∷
-   sd t2 t1 0 ∷
-   local-2 ∷ []))
+  bgeu-fwd2 t1 t2 ∷ lower-slow c h k
 
 lower-room : ℕ → ℕ → Program
 lower-room h k = lower-room-c (room-fits? (h Data.Nat.+ k)) h k
@@ -456,6 +465,16 @@ compile-abstract (instr-ctrl (c-start b rsv))               =
   where import Data.Nat
 -- D320: the program leaves by the Host's `leave`, a call of its one fixed symbol.
 compile-abstract (instr-ctrl c-leave)                   = call-sym host-leave-symbol ∷ []
+-- plan 0.159 shape 1: a word pushed, its room checked first; popped
+compile-abstract (instr-ctrl (c-push r))                =
+  push-room ++ addi sp sp (Data.Integer.-_ (+ slot-size)) ∷ sd (reg-for r) sp 0 ∷ []
+  where import Data.Integer
+compile-abstract (instr-ctrl (c-pop r))                 = ld (reg-for r) sp 0 ∷ addi sp sp (+ slot-size) ∷ []
+-- (the word read again past the check, which uses `t1` and `t2`)
+compile-abstract (instr-ctrl (c-push-at r k))           =
+  ld t1 (reg-for r) (slots k) ∷ beqz-fwd3 t1 ∷ push-room ++
+  ld t1 (reg-for r) (slots k) ∷ addi sp sp (Data.Integer.-_ (+ slot-size)) ∷ sd t1 sp 0 ∷ local-3 ∷ []
+  where import Data.Integer
 compile-abstract (instr-ctrl (c-ret b))                 = ld ra sp (slots b) ∷ addi sp sp (+ (slots (suc b))) ∷ ret ∷ []
 -- D245: a direct call of a program function. The caller reserves the callee's
 -- return-address slot, as at a closure call (`instr-call-closure`), then `jal`.

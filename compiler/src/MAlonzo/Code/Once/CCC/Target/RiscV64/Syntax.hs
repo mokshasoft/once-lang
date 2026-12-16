@@ -83,49 +83,53 @@ data T_Instr_10
     C_bgeu'45'fwd2_58 MAlonzo.Code.Once.Target.RiscV64.PhysReg.T_Reg_8
                       MAlonzo.Code.Once.Target.RiscV64.PhysReg.T_Reg_8 |
     C_local'45'2_60 |
-    C_jal_62 MAlonzo.Code.Once.Target.RiscV64.PhysReg.T_Reg_8
+    C_bltu'45'fwd2_62 MAlonzo.Code.Once.Target.RiscV64.PhysReg.T_Reg_8
+                      MAlonzo.Code.Once.Target.RiscV64.PhysReg.T_Reg_8 |
+    C_beqz'45'fwd3_64 MAlonzo.Code.Once.Target.RiscV64.PhysReg.T_Reg_8 |
+    C_local'45'3_66 |
+    C_jal_68 MAlonzo.Code.Once.Target.RiscV64.PhysReg.T_Reg_8
              MAlonzo.Code.Once.CCC.Label.T_Label_28 |
-    C_jalr_64 MAlonzo.Code.Once.Target.RiscV64.PhysReg.T_Reg_8
+    C_jalr_70 MAlonzo.Code.Once.Target.RiscV64.PhysReg.T_Reg_8
               MAlonzo.Code.Once.Target.RiscV64.PhysReg.T_Reg_8 Integer |
-    C_j_66 MAlonzo.Code.Once.CCC.Label.T_Label_28 | C_ret_68 |
-    C_call_70 Integer |
-    C_call'45'sym_72 MAlonzo.Code.Agda.Builtin.String.T_String_6 |
-    C_nop_74 | C_unimp_76 |
-    C_label_78 MAlonzo.Code.Once.CCC.Label.T_Label_28
+    C_j_72 MAlonzo.Code.Once.CCC.Label.T_Label_28 | C_ret_74 |
+    C_call_76 Integer |
+    C_call'45'sym_78 MAlonzo.Code.Agda.Builtin.String.T_String_6 |
+    C_nop_80 | C_unimp_82 |
+    C_label_84 MAlonzo.Code.Once.CCC.Label.T_Label_28
 -- Once.CCC.Target.RiscV64.Syntax.Program
-d_Program_80 :: ()
-d_Program_80 = erased
+d_Program_86 :: ()
+d_Program_86 = erased
 -- Once.CCC.Target.RiscV64.Syntax.Function
-d_Function_82 = ()
-data T_Function_82 = C_mkfun_92 Integer [T_Instr_10]
+d_Function_88 = ()
+data T_Function_88 = C_mkfun_98 Integer [T_Instr_10]
 -- Once.CCC.Target.RiscV64.Syntax.Function.name
-d_name_88 :: T_Function_82 -> Integer
-d_name_88 v0
+d_name_94 :: T_Function_88 -> Integer
+d_name_94 v0
   = case coe v0 of
-      C_mkfun_92 v1 v2 -> coe v1
+      C_mkfun_98 v1 v2 -> coe v1
       _ -> MAlonzo.RTE.mazUnreachableError
 -- Once.CCC.Target.RiscV64.Syntax.Function.body
-d_body_90 :: T_Function_82 -> [T_Instr_10]
-d_body_90 v0
+d_body_96 :: T_Function_88 -> [T_Instr_10]
+d_body_96 v0
   = case coe v0 of
-      C_mkfun_92 v1 v2 -> coe v2
+      C_mkfun_98 v1 v2 -> coe v2
       _ -> MAlonzo.RTE.mazUnreachableError
 -- Once.CCC.Target.RiscV64.Syntax.slot-size
-d_slot'45'size_94 :: Integer
-d_slot'45'size_94 = coe (8 :: Integer)
+d_slot'45'size_100 :: Integer
+d_slot'45'size_100 = coe (8 :: Integer)
 -- Once.CCC.Target.RiscV64.Syntax.slots
-d_slots_96 :: Integer -> Integer
-d_slots_96 v0 = coe mulInt (coe v0) (coe d_slot'45'size_94)
+d_slots_102 :: Integer -> Integer
+d_slots_102 v0 = coe mulInt (coe v0) (coe d_slot'45'size_100)
 -- Once.CCC.Target.RiscV64.Syntax.instr-consumed-slots
-d_instr'45'consumed'45'slots_100 :: T_Instr_10 -> Integer
-d_instr'45'consumed'45'slots_100 v0
+d_instr'45'consumed'45'slots_106 :: T_Instr_10 -> Integer
+d_instr'45'consumed'45'slots_106 v0
   = coe seq (coe v0) (coe (0 :: Integer))
 -- Once.CCC.Target.RiscV64.Syntax.program-consumed-slots
-d_program'45'consumed'45'slots_102 :: [T_Instr_10] -> Integer
-d_program'45'consumed'45'slots_102 v0
+d_program'45'consumed'45'slots_108 :: [T_Instr_10] -> Integer
+d_program'45'consumed'45'slots_108 v0
   = coe
       MAlonzo.Code.Data.List.Base.du_foldr_216 (coe addInt)
       (coe (0 :: Integer))
       (coe
          MAlonzo.Code.Data.List.Base.du_map_22
-         (coe d_instr'45'consumed'45'slots_100) (coe v0))
+         (coe d_instr'45'consumed'45'slots_106) (coe v0))

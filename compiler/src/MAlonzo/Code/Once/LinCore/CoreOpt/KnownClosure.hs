@@ -122,9 +122,9 @@ du_branchFree_858 v0 v1 v2 v3
            -> case coe v1 of
                 MAlonzo.Code.Once.LinCore.Core.Syntax.C__'8853't__188 v11 v12
                   -> coe
-                       MAlonzo.Code.Once.LinCore.Core.BoolSwap.du_isSwap_908
+                       MAlonzo.Code.Once.LinCore.Core.BoolSwap.du_isSwap_958
                        (coe
-                          MAlonzo.Code.Once.LinCore.Core.BoolSwap.du_swapV_882 (coe v11)
+                          MAlonzo.Code.Once.LinCore.Core.BoolSwap.du_swapV_932 (coe v11)
                           (coe v12) (coe v2) (coe v9) (coe v10))
                 _ -> coe v4
          MAlonzo.Code.Once.LinCore.Core.Syntax.C_lend_1044 v9

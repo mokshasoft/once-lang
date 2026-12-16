@@ -227,7 +227,7 @@ du_showSV_876 v0
                 (coe
                    du_addTag_916
                    (coe
-                      MAlonzo.Code.Once.LinCore.CoreOpt.Rewrite.du_isAdd_1456 (coe v1))))
+                      MAlonzo.Code.Once.LinCore.CoreOpt.Rewrite.du_isAdd_1536 (coe v1))))
              (coe du_showSV_876 (coe v2))
       MAlonzo.Code.Once.LinCore.CoreOpt.Normalise.C_sv'45'lam1_800 v1 v2 v3 v4 v5 v6 v7
         -> coe

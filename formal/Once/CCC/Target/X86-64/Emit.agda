@@ -122,6 +122,12 @@ showInstr local-1 =
   "1:"
 showInstr jbe-fwd2 =
   "    jbe 2f"
+showInstr jb-fwd2 =
+  "    jb 2f"
+showInstr je-fwd3 =
+  "    je 3f"
+showInstr local-3 =
+  "3:"
 showInstr local-2 =
   "2:"
 showInstr (label n) =

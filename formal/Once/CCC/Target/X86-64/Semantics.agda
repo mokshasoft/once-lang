@@ -310,6 +310,23 @@ find-local-2-go (_ ∷ is)       i = find-local-2-go is (suc i)
 find-local-2 : Program → ℕ → Maybe ℕ
 find-local-2 prog from = find-local-2-go (drop from prog) from
 
+-- plan 0.159 shape 1: the next `3:`, one instruction at a time
+is-l3 : Instr → Bool
+is-l3 local-3 = true
+{-# CATCHALL #-}
+is-l3 _       = false
+
+l3-or : Bool → ℕ → Maybe ℕ → Maybe ℕ
+l3-or true  i _ = just i
+l3-or false i r = r
+
+find-local-3-go : Program → ℕ → Maybe ℕ
+find-local-3-go []       i = nothing
+find-local-3-go (x ∷ is) i = l3-or (is-l3 x) i (find-local-3-go is (suc i))
+
+find-local-3 : Program → ℕ → Maybe ℕ
+find-local-3 prog from = find-local-3-go (drop from prog) from
+
 ------------------------------------------------------------------------
 -- Instruction semantics
 ------------------------------------------------------------------------
@@ -496,6 +513,11 @@ execInstr prog s local-1 = just (record s { pc = pc s + 1 })
 
 -- D491: below-or-equal jumps forward to the next `2:`
 execInstr prog s jbe-fwd2 = jump-fwd s (cf (flags s) ∨ zf (flags s)) (find-local-2 prog (pc s + 1))
+-- …below
+execInstr prog s jb-fwd2 = jump-fwd s (cf (flags s)) (find-local-2 prog (pc s + 1))
+-- equal jumps forward to the next `3:`
+execInstr prog s je-fwd3 = jump-fwd s (zf (flags s)) (find-local-3 prog (pc s + 1))
+execInstr prog s local-3 = just (record s { pc = pc s + 1 })
 
 execInstr prog s local-2 = just (record s { pc = pc s + 1 })
 

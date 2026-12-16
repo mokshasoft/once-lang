@@ -306,7 +306,7 @@ du_inTable_908 v0 v1
                     (coe
                        MAlonzo.Code.Data.Bool.Base.d__'8743'__24
                        (coe
-                          MAlonzo.Code.Once.LinCore.CoreOpt.Rewrite.du_isAdd_1456 (coe v2))
+                          MAlonzo.Code.Once.LinCore.CoreOpt.Rewrite.du_isAdd_1536 (coe v2))
                        (coe du_headOK_862 (coe v0) (coe v4)))
                     (coe MAlonzo.Code.Agda.Builtin.Maybe.C_just_16 (coe v1))
              _ -> MAlonzo.RTE.mazUnreachableError
@@ -802,7 +802,7 @@ du_litOnly_1134 v0
                       -> coe
                            du_whenB_876
                            (coe
-                              MAlonzo.Code.Once.LinCore.CoreOpt.Rewrite.du_isAdd_1456 (coe v1))
+                              MAlonzo.Code.Once.LinCore.CoreOpt.Rewrite.du_isAdd_1536 (coe v1))
                            (coe MAlonzo.Code.Agda.Builtin.Maybe.C_just_16 (coe v0))
                     _ -> MAlonzo.RTE.mazUnreachableError
              _ -> MAlonzo.RTE.mazUnreachableError

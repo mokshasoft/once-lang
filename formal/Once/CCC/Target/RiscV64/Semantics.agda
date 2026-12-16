@@ -324,6 +324,19 @@ find-local-2-go (x ∷ is) i = l2-or (is-l2 x) i (find-local-2-go is (suc i))
 find-local-2 : Program → ℕ → Maybe ℕ
 find-local-2 prog from = find-local-2-go (drop from prog) from
 
+-- plan 0.159 shape 1: the next `3:`
+is-l3 : Instr → Bool
+is-l3 local-3 = true
+{-# CATCHALL #-}
+is-l3 _       = false
+
+find-local-3-go : Program → ℕ → Maybe ℕ
+find-local-3-go []       i = nothing
+find-local-3-go (x ∷ is) i = l2-or (is-l3 x) i (find-local-3-go is (suc i))
+
+find-local-3 : Program → ℕ → Maybe ℕ
+find-local-3 prog from = find-local-3-go (drop from prog) from
+
 -- (a forward skip, taken when the first is not below the second)
 skip-fwd : State → Bool → Maybe ℕ → Maybe State
 skip-fwd s true  _          = just (record s { pc = pc s + 1 })
@@ -539,6 +552,12 @@ execInstr prog s local-1 = just (record s { pc = pc s + 1 })
 execInstr prog s (bgeu-fwd2 rs1 rs2) = skip-fwd s (readReg (regs s) rs1 <ᵇ readReg (regs s) rs2) (find-local-2 prog (pc s + 1))
 
 execInstr prog s local-2 = just (record s { pc = pc s + 1 })
+
+-- `bltu rs1, rs2, 2f`; `beqz rs, 3f`
+execInstr prog s (bltu-fwd2 rs1 rs2) = skip-fwd s (Data.Bool.not (readReg (regs s) rs1 <ᵇ readReg (regs s) rs2)) (find-local-2 prog (pc s + 1))
+execInstr prog s (beqz-fwd3 rs)      = skip-fwd s (0 <ᵇ readReg (regs s) rs) (find-local-3 prog (pc s + 1))
+
+execInstr prog s local-3 = just (record s { pc = pc s + 1 })
 
 ------------------------------------------------------------------------
 -- Jump Instructions

@@ -13,10 +13,12 @@
 # a node's children, for `build`, `copyT` and the CHAIN free: the compiler's layout (CHAIN) has the RIGHT child at the
 # link's word, so the child walked first is the left, the order the trees are built in (right first: to 50 % slower)
 .ifdef CHAIN
-.set L, 16
+.set L, 8
+.set V, 16
 .set R, 0
 .else
 .set L, 0
+.set V, 8
 .set R, 16
 .endif
 
@@ -151,11 +153,11 @@ build:
     ALLOC3 %rsi
     movq %rcx, L(%rsi)
     leaq (%r12,%r12), %rcx
-    movq %rcx, 8(%rsi)
+    movq %rcx, V(%rsi)
     movq %rax, R(%rsi)
     ALLOC3 %rdx
     movq %rbx, L(%rdx)
-    movq %r12, 8(%rdx)
+    movq %r12, V(%rdx)
     movq %rbp, R(%rdx)
     movq %rdx, %rbx
     movq %rsi, %rbp
@@ -179,8 +181,8 @@ copyT:
     SCHK
     movq %rdi, %rbx
     ALLOC3 %rbp
-    movq 8(%rbx), %rax
-    movq %rax, 8(%rbp)
+    movq V(%rbx), %rax
+    movq %rax, V(%rbp)
     movq L(%rbx), %rdi
     call copyT
     movq %rax, L(%rbp)
@@ -229,20 +231,22 @@ freeT:
 .ifdef CHAIN
 # CHAIN: the form the compiler emits from what it has. A 0 pushed first ends the walk (a waiting subtree is
 # never null), so no stack base is kept or compared; the freed nodes are linked to each other as they are met
-# (%rcx the last one) and handed to the free list once: the root, freed first, is the chain's end. The child
-# that waits is the one whose word the link takes, so the other is loaded straight into %rdi. (The room check
-# is made before the push, which writes the word.)
+# (%rcx the last one) and handed to the free list once: the root, freed first, is the chain's end and waits
+# under the 0. The child that waits is the one whose word the link takes, tested and pushed from memory, so the
+# other is loaded straight into %rdi: two registers in all. (The room check is made before the push, which
+# writes the word.)
 freeT:
     testq %rdi, %rdi
     jz 4f
-    movq %rdi, %r8               # the root: the chain's last cell
-    xorl %ecx, %ecx
-    pushq $0
-1:  movq R(%rdi), %rsi           # (R = 0, the link's word)
-    testq %rsi, %rsi
-    jz 2f
     SCHK
-    pushq %rsi
+    pushq %rdi                   # the root: the chain's last cell
+    xorl %ecx, %ecx
+    SCHK
+    pushq %rcx
+1:  cmpq $0, R(%rdi)             # (R = 0, the link's word)
+    je 2f
+    SCHK
+    pushq R(%rdi)
 2:  movq %rcx, (%rdi)
     movq %rdi, %rcx
     movq L(%rdi), %rdi
@@ -251,6 +255,7 @@ freeT:
     popq %rdi
     testq %rdi, %rdi
     jnz 1b
+    popq %r8
     movq %r14, (%r8)
     movq %rcx, %r14
 4:  ret

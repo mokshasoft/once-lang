@@ -1037,7 +1037,7 @@ d_comp'7477'_1844 v0 v1 v2 v3 v4 v5 v6 v7 v8 v9 v10 v11
                     (coe v18) (coe v19) (coe v6) (coe v16) (coe v17) (coe v8) (coe v9)
                     (coe v10) (coe v11)
                     (coe
-                       MAlonzo.Code.Once.LinCore.Core.BoolSwap.du_swapV_882 (coe v18)
+                       MAlonzo.Code.Once.LinCore.Core.BoolSwap.du_swapV_932 (coe v18)
                        (coe v19) (coe v6) (coe v16) (coe v17))
              _ -> MAlonzo.RTE.mazUnreachableError
       MAlonzo.Code.Once.LinCore.Core.Syntax.C_lzero_964
@@ -1726,11 +1726,11 @@ d_case'7477'_1868 ::
   [MAlonzo.Code.Once.LinCore.Core.Syntax.T_LTy_180] ->
   MAlonzo.Code.Once.LinCore.Image.Configurations.T_Sh_952 ->
   T_Code'7477'_1264 ->
-  MAlonzo.Code.Once.LinCore.Core.BoolSwap.T_SwapV_784 ->
+  MAlonzo.Code.Once.LinCore.Core.BoolSwap.T_SwapV_824 ->
   T_Code'7477'_1264
 d_case'7477'_1868 v0 v1 v2 v3 v4 v5 v6 v7 v8 v9 v10 v11 v12 v13 v14
   = case coe v14 of
-      MAlonzo.Code.Once.LinCore.Core.BoolSwap.C_sw_794
+      MAlonzo.Code.Once.LinCore.Core.BoolSwap.C_sw_834 v17 v18
         -> coe
              C__'10814'__1698
              (coe
@@ -1751,7 +1751,7 @@ d_case'7477'_1868 v0 v1 v2 v3 v4 v5 v6 v7 v8 v9 v10 v11 v12 v13 v14
                    (coe MAlonzo.Code.Once.LinCore.Core.Syntax.C_linr_948)
                    (coe MAlonzo.Code.Once.LinCore.Core.Syntax.C_linl_940)))
              v13
-      MAlonzo.Code.Once.LinCore.Core.BoolSwap.C_nsw_806
+      MAlonzo.Code.Once.LinCore.Core.BoolSwap.C_nsw_846
         -> coe
              C_case_1710
              (d_comp'7477'_1844

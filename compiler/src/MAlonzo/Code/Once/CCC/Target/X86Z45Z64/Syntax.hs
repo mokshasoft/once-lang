@@ -70,37 +70,38 @@ data T_Instr_44
     C_push_86 T_Operand_36 |
     C_pop_88 MAlonzo.Code.Once.Target.X86Z45Z64.PhysReg.T_Reg_8 |
     C_nop_90 | C_ud2_92 | C_syscall_94 | C_jbe'45'fwd_96 |
-    C_local'45'1_98 | C_jbe'45'fwd2_100 | C_local'45'2_102 |
-    C_label_104 MAlonzo.Code.Once.CCC.Label.T_Label_28
+    C_local'45'1_98 | C_jbe'45'fwd2_100 | C_jb'45'fwd2_102 |
+    C_je'45'fwd3_104 | C_local'45'3_106 | C_local'45'2_108 |
+    C_label_110 MAlonzo.Code.Once.CCC.Label.T_Label_28
 -- Once.CCC.Target.X86-64.Syntax.Program
-d_Program_106 :: ()
-d_Program_106 = erased
+d_Program_112 :: ()
+d_Program_112 = erased
 -- Once.CCC.Target.X86-64.Syntax.Function
-d_Function_108 = ()
-data T_Function_108 = C_mkfun_118 Integer [T_Instr_44]
+d_Function_114 = ()
+data T_Function_114 = C_mkfun_124 Integer [T_Instr_44]
 -- Once.CCC.Target.X86-64.Syntax.Function.name
-d_name_114 :: T_Function_108 -> Integer
-d_name_114 v0
+d_name_120 :: T_Function_114 -> Integer
+d_name_120 v0
   = case coe v0 of
-      C_mkfun_118 v1 v2 -> coe v1
+      C_mkfun_124 v1 v2 -> coe v1
       _ -> MAlonzo.RTE.mazUnreachableError
 -- Once.CCC.Target.X86-64.Syntax.Function.body
-d_body_116 :: T_Function_108 -> [T_Instr_44]
-d_body_116 v0
+d_body_122 :: T_Function_114 -> [T_Instr_44]
+d_body_122 v0
   = case coe v0 of
-      C_mkfun_118 v1 v2 -> coe v2
+      C_mkfun_124 v1 v2 -> coe v2
       _ -> MAlonzo.RTE.mazUnreachableError
 -- Once.CCC.Target.X86-64.Syntax.slot-size
-d_slot'45'size_120 :: Integer
-d_slot'45'size_120 = coe (8 :: Integer)
+d_slot'45'size_126 :: Integer
+d_slot'45'size_126 = coe (8 :: Integer)
 -- Once.CCC.Target.X86-64.Syntax.slots
-d_slots_122 :: Integer -> Integer
-d_slots_122 v0 = coe mulInt (coe v0) (coe d_slot'45'size_120)
+d_slots_128 :: Integer -> Integer
+d_slots_128 v0 = coe mulInt (coe v0) (coe d_slot'45'size_126)
 -- Once.CCC.Target.X86-64.Syntax.sub-rsp-consumed
-d_sub'45'rsp'45'consumed_126 ::
+d_sub'45'rsp'45'consumed_132 ::
   MAlonzo.Code.Once.Target.X86Z45Z64.PhysReg.T_Reg_8 ->
   T_Operand_36 -> Integer
-d_sub'45'rsp'45'consumed_126 v0 v1
+d_sub'45'rsp'45'consumed_132 v0 v1
   = case coe v0 of
       MAlonzo.Code.Once.Target.X86Z45Z64.PhysReg.C_rax_10
         -> coe (0 :: Integer)
@@ -123,7 +124,7 @@ d_sub'45'rsp'45'consumed_126 v0 v1
              C_imm_42 v2
                -> coe
                     MAlonzo.Code.Data.Nat.Base.du__'47'__318 (coe v2)
-                    (coe d_slot'45'size_120)
+                    (coe d_slot'45'size_126)
              _ -> MAlonzo.RTE.mazUnreachableError
       MAlonzo.Code.Once.Target.X86Z45Z64.PhysReg.C_r8_26
         -> coe (0 :: Integer)
@@ -143,15 +144,15 @@ d_sub'45'rsp'45'consumed_126 v0 v1
         -> coe (0 :: Integer)
       _ -> MAlonzo.RTE.mazUnreachableError
 -- Once.CCC.Target.X86-64.Syntax.instr-consumed-slots
-d_instr'45'consumed'45'slots_134 :: T_Instr_44 -> Integer
-d_instr'45'consumed'45'slots_134 v0
+d_instr'45'consumed'45'slots_140 :: T_Instr_44 -> Integer
+d_instr'45'consumed'45'slots_140 v0
   = case coe v0 of
       C_mov_46 v1 v2 -> coe (0 :: Integer)
       C_lea_48 v1 v2 -> coe (0 :: Integer)
       C_add_50 v1 v2 -> coe (0 :: Integer)
       C_sub_52 v1 v2
         -> case coe v1 of
-             C_reg_38 v3 -> coe d_sub'45'rsp'45'consumed_126 (coe v3) (coe v2)
+             C_reg_38 v3 -> coe d_sub'45'rsp'45'consumed_132 (coe v3) (coe v2)
              C_mem_40 v3 -> coe (0 :: Integer)
              C_imm_42 v3 -> coe (0 :: Integer)
              _ -> MAlonzo.RTE.mazUnreachableError
@@ -179,32 +180,35 @@ d_instr'45'consumed'45'slots_134 v0
       C_jbe'45'fwd_96 -> coe (0 :: Integer)
       C_local'45'1_98 -> coe (0 :: Integer)
       C_jbe'45'fwd2_100 -> coe (0 :: Integer)
-      C_local'45'2_102 -> coe (0 :: Integer)
-      C_label_104 v1 -> coe (0 :: Integer)
+      C_jb'45'fwd2_102 -> coe (0 :: Integer)
+      C_je'45'fwd3_104 -> coe (0 :: Integer)
+      C_local'45'3_106 -> coe (0 :: Integer)
+      C_local'45'2_108 -> coe (0 :: Integer)
+      C_label_110 v1 -> coe (0 :: Integer)
       _ -> MAlonzo.RTE.mazUnreachableError
 -- Once.CCC.Target.X86-64.Syntax.instrs-consumed-slots
-d_instrs'45'consumed'45'slots_140 :: [T_Instr_44] -> Integer
-d_instrs'45'consumed'45'slots_140
+d_instrs'45'consumed'45'slots_146 :: [T_Instr_44] -> Integer
+d_instrs'45'consumed'45'slots_146
   = coe
       MAlonzo.Code.Data.List.Base.du_foldr_216
       (coe
-         (\ v0 -> addInt (coe d_instr'45'consumed'45'slots_134 (coe v0))))
+         (\ v0 -> addInt (coe d_instr'45'consumed'45'slots_140 (coe v0))))
       (coe (0 :: Integer))
 -- Once.CCC.Target.X86-64.Syntax.fstOffset
-d_fstOffset_146 :: Integer
-d_fstOffset_146 = coe (0 :: Integer)
+d_fstOffset_152 :: Integer
+d_fstOffset_152 = coe (0 :: Integer)
 -- Once.CCC.Target.X86-64.Syntax.sndOffset
-d_sndOffset_148 :: Integer
-d_sndOffset_148 = coe d_slot'45'size_120
+d_sndOffset_154 :: Integer
+d_sndOffset_154 = coe d_slot'45'size_126
 -- Once.CCC.Target.X86-64.Syntax.tagOffset
-d_tagOffset_150 :: Integer
-d_tagOffset_150 = coe (0 :: Integer)
+d_tagOffset_156 :: Integer
+d_tagOffset_156 = coe (0 :: Integer)
 -- Once.CCC.Target.X86-64.Syntax.valueOffset
-d_valueOffset_152 :: Integer
-d_valueOffset_152 = coe d_slot'45'size_120
+d_valueOffset_158 :: Integer
+d_valueOffset_158 = coe d_slot'45'size_126
 -- Once.CCC.Target.X86-64.Syntax.inlTag
-d_inlTag_154 :: Integer
-d_inlTag_154 = coe (0 :: Integer)
+d_inlTag_160 :: Integer
+d_inlTag_160 = coe (0 :: Integer)
 -- Once.CCC.Target.X86-64.Syntax.inrTag
-d_inrTag_156 :: Integer
-d_inrTag_156 = coe (1 :: Integer)
+d_inrTag_162 :: Integer
+d_inrTag_162 = coe (1 :: Integer)

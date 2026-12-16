@@ -66,17 +66,18 @@ data T_Instr_42
     C_call'45'sym_82 MAlonzo.Code.Agda.Builtin.String.T_String_6 |
     C_call'45'l_84 MAlonzo.Code.Once.CCC.Label.T_Label_28 | C_ret_86 |
     C_nop_88 | C_ud2_90 | C_jbe'45'fwd_92 | C_local'45'1_94 |
-    C_jbe'45'fwd2_96 | C_local'45'2_98 |
-    C_label_100 MAlonzo.Code.Once.CCC.Label.T_Label_28 |
-    C_mov'45'code_102 MAlonzo.Code.Once.Target.X86Z45Z32.PhysReg.T_Reg_8
+    C_jbe'45'fwd2_96 | C_jb'45'fwd2_98 | C_je'45'fwd3_100 |
+    C_local'45'3_102 | C_local'45'2_104 |
+    C_label_106 MAlonzo.Code.Once.CCC.Label.T_Label_28 |
+    C_mov'45'code_108 MAlonzo.Code.Once.Target.X86Z45Z32.PhysReg.T_Reg_8
                       MAlonzo.Code.Once.CCC.Label.T_LabelId_6 |
-    C_jmp'45'l_104 MAlonzo.Code.Once.CCC.Label.T_Label_28
+    C_jmp'45'l_110 MAlonzo.Code.Once.CCC.Label.T_Label_28
 -- Once.CCC.Target.X86-32.Syntax.Program
-d_Program_106 :: ()
-d_Program_106 = erased
+d_Program_112 :: ()
+d_Program_112 = erased
 -- Once.CCC.Target.X86-32.Syntax.slot-size
-d_slot'45'size_108 :: Integer
-d_slot'45'size_108 = coe (4 :: Integer)
+d_slot'45'size_114 :: Integer
+d_slot'45'size_114 = coe (4 :: Integer)
 -- Once.CCC.Target.X86-32.Syntax.slots
-d_slots_110 :: Integer -> Integer
-d_slots_110 v0 = coe mulInt (coe v0) (coe d_slot'45'size_108)
+d_slots_116 :: Integer -> Integer
+d_slots_116 v0 = coe mulInt (coe v0) (coe d_slot'45'size_114)

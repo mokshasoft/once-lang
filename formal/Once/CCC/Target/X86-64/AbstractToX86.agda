@@ -30,7 +30,7 @@ open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; cong)
 -- Import X86 syntax
 open import Data.Bool.Base using (Bool; true; false)
 open import Once.CCC.Target.X86-64.Syntax
-  using (Operand; base; base+disp; rip+label; rip+sym; reg; mem; imm; mov; lea; add; sub; sbb; imul; cmp; push; pop; call; call-l; call-sym; ret; jmp; je; jne; jcc; Cc; cc-e; cc-ne; cc-l; cc-ge; cc-g; cc-le; test; setcc; movzb; label; jbe-fwd; local-1; jbe-fwd2; local-2; Program; slot-size; slots)
+  using (Operand; base; base+disp; rip+label; rip+sym; reg; mem; imm; mov; lea; add; sub; sbb; imul; cmp; push; pop; call; call-l; call-sym; ret; jmp; je; jne; jcc; Cc; cc-e; cc-ne; cc-l; cc-ge; cc-g; cc-le; test; setcc; movzb; label; jbe-fwd; local-1; jbe-fwd2; jb-fwd2; je-fwd3; local-3; local-2; Program; slot-size; slots)
 open import Once.Target.X86-64.PhysReg using (Reg; rax; rdi; rsi; rsp; r15; rbp; rbx; r12; r11; r13; r14; gp-order)
 import Once.Target.GpOrder
 
@@ -94,12 +94,9 @@ stack-code s@(suc _) =
 -- makes `%rsp − 8s` borrow-free) and the limit moves down to it (`movq %rsp, %r11 ; subq
 -- $8s, %r11 ; movq %r11, L ; 2:`). The cells' part (`heap-code h`) follows, against the
 -- limit as it now is. The fast path is the old stack part's four instructions.
-lower-code : ℕ → ℕ → Program
-lower-code h s =
-  mov (reg r11) (mem (rip+sym alloc-record-symbol 0)) ∷
-  lea r11 (base+disp r11 (slots s)) ∷
-  cmp (reg r11) (reg rsp) ∷
-  jbe-fwd2 ∷
+-- (the slow side, from the region's test on, to `2:`)
+lower-slow : ℕ → ℕ → Program
+lower-slow h s =
   lea r11 (base+disp r15 (slots (h + s))) ∷
   cmp (reg r11) (reg rsp) ∷
   jbe-fwd ∷
@@ -109,6 +106,19 @@ lower-code h s =
   sub (reg r11) (imm (slots s)) ∷
   mov (mem (rip+sym alloc-record-symbol 0)) (reg r11) ∷
   local-2 ∷ []
+
+lower-code : ℕ → ℕ → Program
+lower-code h s =
+  mov (reg r11) (mem (rip+sym alloc-record-symbol 0)) ∷
+  lea r11 (base+disp r11 (slots s)) ∷
+  cmp (reg r11) (reg rsp) ∷
+  jbe-fwd2 ∷
+  lower-slow h s
+
+-- ★ plan 0.159 shape 1: a push's check, for its one word: there is room iff the limit is below `%rsp` (both are
+-- words' addresses), so one compare against the limit where it lies, and the jump (`cmpq %rsp, L ; jb 2f`)
+push-room : Program
+push-room = cmp (mem (rip+sym alloc-record-symbol 0)) (reg rsp) ∷ jb-fwd2 ∷ lower-slow 0 1
 
 room-code : ℕ → ℕ → Program
 room-code h zero        = heap-code h
@@ -293,6 +303,11 @@ compile-abstract (instr-ctrl (c-start b rsv))          =
   mov (mem (rip+sym alloc-record-symbol 0)) (reg r11) ∷ []
 -- D320: the program leaves by the Host's `leave`, a call of its one fixed symbol.
 compile-abstract (instr-ctrl c-leave)                   = call-sym host-leave-symbol ∷ []
+-- plan 0.159 shape 1: a word pushed, its room checked first; popped
+compile-abstract (instr-ctrl (c-push r))           = push-room ++ push (reg (reg-for r)) ∷ []
+compile-abstract (instr-ctrl (c-pop r))            = pop (reg-for r) ∷ []
+compile-abstract (instr-ctrl (c-push-at r k))      =
+  cmp (place-of (p-at r k)) (imm 0) ∷ je-fwd3 ∷ push-room ++ push (place-of (p-at r k)) ∷ local-3 ∷ []
 -- D245: a direct call of a program function is `call once_<f>`.
 compile-abstract (instr-ctrl (c-call-fn f))        = call-l (callee (e-fn f)) ∷ []
 compile-abstract (instr-ctrl (c-ret b))            = spAdj (λ n → add (reg rsp) (imm n)) (slots b) ++ ret ∷ []

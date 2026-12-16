@@ -268,3 +268,32 @@ du_chainSem_194 v0
   = coe
       du_chainSemL_178 (coe v0)
       (coe (\ v1 -> coe MAlonzo.Code.Agda.Builtin.Maybe.C_nothing_18))
+-- Once.Arith.Machine.Chain.divL
+d_divL_200 :: [MAlonzo.Code.Agda.Builtin.Sigma.T_Σ_14] -> Bool
+d_divL_200 v0
+  = case coe v0 of
+      [] -> coe MAlonzo.Code.Agda.Builtin.Bool.C_false_8
+      (:) v1 v2
+        -> case coe v1 of
+             MAlonzo.Code.Agda.Builtin.Sigma.C__'44'__32 v3 v4
+               -> case coe v3 of
+                    C_cadd_10 -> coe d_divL_200 (coe v2)
+                    C_csub_12 -> coe d_divL_200 (coe v2)
+                    C_cmul_14 -> coe d_divL_200 (coe v2)
+                    C_cdiv_16 -> coe MAlonzo.Code.Agda.Builtin.Bool.C_true_10
+                    C_crem_18 -> coe MAlonzo.Code.Agda.Builtin.Bool.C_true_10
+                    C_ccmp_20 v5 -> coe d_divL_200 (coe v2)
+                    _ -> MAlonzo.RTE.mazUnreachableError
+             _ -> MAlonzo.RTE.mazUnreachableError
+      _ -> MAlonzo.RTE.mazUnreachableError
+-- Once.Arith.Machine.Chain.divides
+d_divides_214 :: Maybe T_Chain_28 -> Bool
+d_divides_214 v0
+  = case coe v0 of
+      MAlonzo.Code.Agda.Builtin.Maybe.C_just_16 v1
+        -> case coe v1 of
+             C_chain_38 v2 v3 -> coe d_divL_200 (coe v3)
+             _ -> MAlonzo.RTE.mazUnreachableError
+      MAlonzo.Code.Agda.Builtin.Maybe.C_nothing_18
+        -> coe MAlonzo.Code.Agda.Builtin.Bool.C_false_8
+      _ -> MAlonzo.RTE.mazUnreachableError

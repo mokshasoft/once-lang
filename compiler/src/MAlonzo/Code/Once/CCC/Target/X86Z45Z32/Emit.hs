@@ -317,14 +317,20 @@ d_showInstr_34 v0
         -> coe ("1:" :: Data.Text.Text)
       MAlonzo.Code.Once.CCC.Target.X86Z45Z32.Syntax.C_jbe'45'fwd2_96
         -> coe ("    jbe 2f" :: Data.Text.Text)
-      MAlonzo.Code.Once.CCC.Target.X86Z45Z32.Syntax.C_local'45'2_98
+      MAlonzo.Code.Once.CCC.Target.X86Z45Z32.Syntax.C_jb'45'fwd2_98
+        -> coe ("    jb 2f" :: Data.Text.Text)
+      MAlonzo.Code.Once.CCC.Target.X86Z45Z32.Syntax.C_je'45'fwd3_100
+        -> coe ("    je 3f" :: Data.Text.Text)
+      MAlonzo.Code.Once.CCC.Target.X86Z45Z32.Syntax.C_local'45'3_102
+        -> coe ("3:" :: Data.Text.Text)
+      MAlonzo.Code.Once.CCC.Target.X86Z45Z32.Syntax.C_local'45'2_104
         -> coe ("2:" :: Data.Text.Text)
-      MAlonzo.Code.Once.CCC.Target.X86Z45Z32.Syntax.C_label_100 v1
+      MAlonzo.Code.Once.CCC.Target.X86Z45Z32.Syntax.C_label_106 v1
         -> coe
              MAlonzo.Code.Data.String.Base.d__'43''43'__20
              (MAlonzo.Code.Once.CCC.Label.d_labelSym_198 (coe v1))
              (":" :: Data.Text.Text)
-      MAlonzo.Code.Once.CCC.Target.X86Z45Z32.Syntax.C_mov'45'code_102 v1 v2
+      MAlonzo.Code.Once.CCC.Target.X86Z45Z32.Syntax.C_mov'45'code_108 v1 v2
         -> coe
              MAlonzo.Code.Data.String.Base.d__'43''43'__20
              ("    movl $" :: Data.Text.Text)
@@ -336,7 +342,7 @@ d_showInstr_34 v0
                    (", " :: Data.Text.Text)
                    (MAlonzo.Code.Once.Target.X86Z45Z32.PhysReg.d_showReg_26
                       (coe v1))))
-      MAlonzo.Code.Once.CCC.Target.X86Z45Z32.Syntax.C_jmp'45'l_104 v1
+      MAlonzo.Code.Once.CCC.Target.X86Z45Z32.Syntax.C_jmp'45'l_110 v1
         -> coe
              MAlonzo.Code.Data.String.Base.d__'43''43'__20
              ("    jmp " :: Data.Text.Text)

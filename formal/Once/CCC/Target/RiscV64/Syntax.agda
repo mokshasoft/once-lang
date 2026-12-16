@@ -128,6 +128,9 @@ data Instr : Set where
   local-1  : Instr                    -- 1:
   bgeu-fwd2 : Reg → Reg → Instr       -- bgeu rs1, rs2, 2f (D491: a second forward label)
   local-2  : Instr                    -- 2:
+  bltu-fwd2 : Reg → Reg → Instr       -- bltu rs1, rs2, 2f (plan 0.159 shape 1: a push's one word of room)
+  beqz-fwd3 : Reg → Instr             -- beqz rs, 3f (…a null word not pushed)
+  local-3  : Instr                    -- 3:
 
   -- Jumps
   jal    : Reg → Label → Instr        -- jal rd, label (rd = PC+4, jump)
@@ -239,6 +242,9 @@ instr-consumed-slots (bgeu-fwd _ _)  = 0
 instr-consumed-slots local-1         = 0
 instr-consumed-slots (bgeu-fwd2 _ _) = 0
 instr-consumed-slots local-2         = 0
+instr-consumed-slots (bltu-fwd2 _ _) = 0
+instr-consumed-slots (beqz-fwd3 _)   = 0
+instr-consumed-slots local-3         = 0
 instr-consumed-slots (jal _ _)       = 0   -- call: return addr saved by callee
 instr-consumed-slots (jalr _ _ _)    = 0
 instr-consumed-slots (j _)           = 0

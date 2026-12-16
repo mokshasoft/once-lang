@@ -25,7 +25,7 @@
 open import Data.Nat using (ℕ; zero; suc; _≡ᵇ_)
 open import Data.List using (List; []; _∷_; length)
 open import Data.Maybe using (Maybe; just; nothing; maybe′)
-open import Data.Bool using (true; if_then_else_)
+open import Data.Bool using (Bool; true; false; if_then_else_)
 open import Relation.Nullary.Decidable using (does)
 open import Relation.Binary.Definitions using (DecidableEquality)
 open import Once.CCC.Machine.Flat using (module FlatMachine)
@@ -41,7 +41,7 @@ open import Once.CCC.Machine.SMCore
   using ( StoredValue; LocState; AllocState; AbstractInstr; Input1; Output; readReg; writeReg
         ; load-at; store-at; addr-at; instr-alloc-heap; instr-free-heap; instr-free-chain; instr-load-tag-lit; instr-load-code-addr
         ; store-at-slot; load-from-slot; lea-slot; mov-to-input; instr-sigop; instr-reg-op; out-nz; out-z; SV-Lit; SV-Code
-        ; module AllocState; module AbstractExec; module MemOps )
+        ; atWord; module AllocState; module AbstractExec; module MemOps )
 open import Once.LinCore.Core.FlatTypes using (Lit)
 
 module Once.LinCore.VCode.Syntax (fmt : TargetNum) where
@@ -82,6 +82,13 @@ data VIns (N : Set) : Set where
   -- ★ D633: a chain of `k`-word blocks, `f`'s first, each linked at its word `free-link`, to `l`'s,
   -- freed whole (a consumed list: the allocator splices it once)
   vfreec : (f l : N) (k : ℕ) → VIns N
+  -- ★ plan 0.159 shape 1 (a tree freed): a word pushed on the stack, and the last one pushed popped — the subtrees
+  -- a loop has still to visit. A function that pushes keeps every name in a register while anything is pushed (a
+  -- slot is in the frame below the words pushed), and pops what it pushed before it returns
+  vpush  : (s : N) → VIns N
+  vpop   : (d : N) → VIns N
+  -- the word at block `p`, offset `k`, pushed unless it is null (the tag 0)
+  vpushz : (p : N) (k : ℕ) → VIns N
 
 -- ★ a block's code: instructions, then a jump (to block `l` of the function, with arguments), a
 -- branch on a tag word (0: the first jump, else the second), a return of result words, or the
@@ -123,7 +130,7 @@ record VFun (N : Set) : Set where
 module Step {FS : FrameSemantics} {N : Set} (_≟_ : DecidableEquality N)
             (ldConst : ∀ {b} → Lit b → AbstractInstr) where
   open AbstractExec {FS} using (exec-abstract)
-  open FlatMachine {FS} using (gate-ok)
+  open FlatMachine {FS} using (gate-ok; enter-frame; leave-frame; push-mem; pop-mem; tag-test)
 
   W : Set
   W = StoredValue FS
@@ -243,6 +250,24 @@ module Step {FS : FrameSemantics} {N : Set} (_≟_ : DecidableEquality N)
   zRun : W → Mem → Mem
   zRun x m = run (instr-reg-op out-z) (withO x m)
 
+  -- a word pushed; the last one popped into `Output` (the flat machine's `do-push`/`do-pop`)
+  pushM : W → Mem → Mem
+  pushM x (mem s al) = mem (push-mem x (enter-frame 1 al) s) (enter-frame 1 al)
+
+  pushIf : Maybe Bool → Maybe W → Mem → Mem
+  pushIf (just true)  w        m = m
+  pushIf (just false) (just v) m = pushM v m
+  pushIf (just false) nothing  m = faultM m
+  pushIf nothing      w        m = faultM m
+
+  pushzM : ℕ → W → Mem → Mem
+  pushzM k x m = let w = atWord (Mem.loc m) k x in pushIf (tag-test w) w m
+
+  popM : Mem → Mem
+  popM (mem s al) =
+    if AllocState.frame-slots al ≡ᵇ 1 then mem (pop-mem Output (LocState.stackMem s (AllocState.current-frame al) 0) s) (leave-frame al)
+    else faultM (mem s al)
+
   -- ★ ONE STRAIGHT-LINE INSTRUCTION (the calls are control: `Machine`, below): each the flat
   -- instructions the emission uses for it, on the operands' words
   stepI : VIns N → Env → Mem → Env × Mem
@@ -253,6 +278,9 @@ module Step {FS : FrameSemantics} {N : Set} (_≟_ : DecidableEquality N)
   stepI (valloc d k)   e m = named d e (run (instr-alloc-heap Output k) m)
   stepI (vfree p k)    e m = use e p m (λ x → e , run (instr-free-heap k) (withI x m)) (e ,_)
   stepI (vfreec f l k) e m = use e f m (λ x → use e l m (λ y → e , run (instr-free-chain k) (withI y (withO x m))) (e ,_)) (e ,_)
+  stepI (vpush s)      e m = use e s m (λ x → e , pushM x m) (e ,_)
+  stepI (vpop d)       e m = named d e (popM m)
+  stepI (vpushz p k)   e m = use e p m (λ x → e , pushzM k x m) (e ,_)
   stepI (vlit d v)     e m = named d e (run (ldConst v) m)
   stepI (vtag d t)     e m = named d e (run (instr-load-tag-lit t) m)
   stepI (vcode d ℓ)    e m = named d e (run (instr-load-code-addr ℓ) m)

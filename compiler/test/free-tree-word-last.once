@@ -1,0 +1,59 @@
+-- SPDX-License-Identifier: AGPL-3.0-or-later
+-- Copyright (C) 2025-2026 Jonas Claesson
+
+-- Plan 0.159 shape 1: a node whose last word is no child (the link takes a plain word), freed; then grown again
+-- Expected: exit 82
+
+import I.Linux.Syscalls as S
+
+zeroI : Unit -> Int
+zeroI _ = 0
+
+leafT : Unit -> Mu (K Unit + Id * (Id * K Int))
+leafT _ = In (inl unit)
+
+sumNode : Int * (Int * Int) -> Int
+sumNode t = fst t + (fst (snd t) + snd (snd t))
+
+sumT : Mu (K Unit + Id * (Id * K Int)) -> Int
+sumT = cata (case zeroI sumNode)
+
+-- freed whole, unread
+dropT : Mu (K Unit + Id * (Id * K Int)) -> Int
+dropT t = 1
+
+leftS : Mu (K Unit + Id * (Id * K Int)) -> Mu (K Unit + Id * (Id * K Int))
+leftS t = In (inr (t, (leafT unit, 3)))
+
+left : Mu (K Unit + Id) -> Mu (K Unit + Id * (Id * K Int))
+left = cata (case leafT leftS)
+
+rightS : Mu (K Unit + Id * (Id * K Int)) -> Mu (K Unit + Id * (Id * K Int))
+rightS t = In (inr (leafT unit, (t, 4)))
+
+right : Mu (K Unit + Id) -> Mu (K Unit + Id * (Id * K Int))
+right = cata (case leafT rightS)
+
+fullS : Mu (K Unit + Id * (Id * K Int)) -> Mu (K Unit + Id * (Id * K Int))
+fullS t = In (inr (t, (t, 5)))
+
+full : Mu (K Unit + Id) -> Mu (K Unit + Id * (Id * K Int))
+full = cata (case leafT fullS)
+
+run : Mu (K Unit + Id) -> Int
+run n = dropT (left n) + dropT (right n) + dropT (full n) + sumT (left n) + sumT (right n) + sumT (full n)
+
+stop : Int * Mu (K Unit + Id) -> Unit -> Int + Void
+stop p _ = inl (run (snd p) % 256)
+
+next : Int * Mu (K Unit + Id) -> Unit -> Void + Int * Mu (K Unit + Id)
+next p _ = inr (fst p - 1, In (inr (snd p)))
+
+step : Int * Mu (K Unit + Id) -> Int + Int * Mu (K Unit + Id)
+step p = case (next p) (stop p) (fst p == 0)
+
+build : Eff (Int * Mu (K Unit + Id)) Int
+build = ana step
+
+main : Eff Unit Void
+main = exit@S . (build . (\_ -> (12, In (inl unit))))

@@ -34,6 +34,8 @@ import qualified MAlonzo.Code.Data.Nat.Properties
 import qualified MAlonzo.Code.Data.Sum.Base
 import qualified MAlonzo.Code.Once.Allocator.AbstractInstance
 import qualified MAlonzo.Code.Once.Arith.CmpOp
+import qualified MAlonzo.Code.Once.Arith.Machine.IR
+import qualified MAlonzo.Code.Once.Arith.Type
 import qualified MAlonzo.Code.Once.CCC.FrameSemantics
 import qualified MAlonzo.Code.Once.CCC.Label
 import qualified MAlonzo.Code.Once.CCC.Machine.Locations
@@ -386,7 +388,7 @@ d_sclob'45'ok_248 v0 v1 v2
       (coe
          MAlonzo.Code.Data.Nat.Base.d__'8804''7495'__14
          (coe
-            MAlonzo.Code.Once.CCC.FrameSemantics.d_fs'45'sclob_140 (coe v0))
+            MAlonzo.Code.Once.CCC.FrameSemantics.d_fs'45'sclob_146 (coe v0))
          (coe v2))
       (coe v1 v2)
 -- Once.CCC.Machine.SMCore.sclob-le
@@ -671,25 +673,62 @@ d_ROpnd_784 = ()
 data T_ROpnd_784
   = C_ro'45'reg_786 T_AbstractReg_54 |
     C_ro'45'at_788 T_AbstractReg_54 Integer | C_ro'45'lit_790 Integer
+-- Once.CCC.Machine.SMCore.ropndLit
+d_ropndLit_792 :: T_ROpnd_784 -> Maybe Integer
+d_ropndLit_792 v0
+  = case coe v0 of
+      C_ro'45'reg_786 v1
+        -> coe MAlonzo.Code.Agda.Builtin.Maybe.C_nothing_18
+      C_ro'45'at_788 v1 v2
+        -> coe MAlonzo.Code.Agda.Builtin.Maybe.C_nothing_18
+      C_ro'45'lit_790 v1
+        -> coe MAlonzo.Code.Agda.Builtin.Maybe.C_just_16 (coe v1)
+      _ -> MAlonzo.RTE.mazUnreachableError
+-- Once.CCC.Machine.SMCore.ropndLits
+d_ropndLits_802 :: [T_ROpnd_784] -> Integer -> Maybe Integer
+d_ropndLits_802 v0 v1
+  = case coe v0 of
+      [] -> coe MAlonzo.Code.Agda.Builtin.Maybe.C_nothing_18
+      (:) v2 v3
+        -> case coe v1 of
+             0 -> coe d_ropndLit_792 (coe v2)
+             _ -> let v4 = subInt (coe v1) (coe (1 :: Integer)) in
+                  coe (coe d_ropndLits_802 (coe v3) (coe v4))
+      _ -> MAlonzo.RTE.mazUnreachableError
+-- Once.CCC.Machine.SMCore.ropnds-fit
+d_ropnds'45'fit_816 :: Bool -> [T_ROpnd_784] -> Bool
+d_ropnds'45'fit_816 v0 v1
+  = if coe v0
+      then coe v0
+      else (case coe v1 of
+              [] -> coe MAlonzo.Code.Agda.Builtin.Bool.C_true_10
+              (:) v2 v3
+                -> case coe v2 of
+                     C_ro'45'reg_786 v4 -> coe d_ropnds'45'fit_816 (coe v0) (coe v3)
+                     C_ro'45'at_788 v4 v5 -> coe v0
+                     C_ro'45'lit_790 v4 -> coe v0
+                     _ -> MAlonzo.RTE.mazUnreachableError
+              _ -> MAlonzo.RTE.mazUnreachableError)
 -- Once.CCC.Machine.SMCore.Cond
-d_Cond_792 = ()
-data T_Cond_792
-  = C_cd'45'tag_794 T_AbstractReg_54 |
-    C_cd'45'cmp_796 MAlonzo.Code.Once.Arith.CmpOp.T_CmpOp_6
-                    T_AbstractReg_54 T_ROpnd_784
+d_Cond_834 = ()
+data T_Cond_834
+  = C_cd'45'tag_836 T_AbstractReg_54 |
+    C_cd'45'cmp_838 MAlonzo.Code.Once.Arith.CmpOp.T_CmpOp_6
+                    T_AbstractReg_54 T_ROpnd_784 |
+    C_cd'45'zf_840 T_AbstractReg_54
 -- Once.CCC.Machine.SMCore.RegOp
-d_RegOp_798 = ()
-data T_RegOp_798
-  = C_out'45'nz_800 | C_out'45'z_802 |
-    C_r'45'dead_804 T_AbstractReg_54 |
-    C_r'45'sigop_810 MAlonzo.Code.Once.Spec.Type.T_Ty_8
+d_RegOp_842 = ()
+data T_RegOp_842
+  = C_out'45'nz_844 | C_out'45'z_846 |
+    C_r'45'dead_848 T_AbstractReg_54 |
+    C_r'45'sigop_854 MAlonzo.Code.Once.Spec.Type.T_Ty_8
                      MAlonzo.Code.Once.Spec.Type.T_Ty_8
                      MAlonzo.Code.Once.SigOp.Info.T_SigOpInfo_102 [T_ROpnd_784]
                      T_AbstractReg_54
 -- Once.CCC.Machine.SMCore.RegOps
-d_RegOps_812 = ()
-data T_RegOps_812
-  = C_constructor_858 (MAlonzo.Code.Once.Spec.Type.T_Ty_8 ->
+d_RegOps_856 = ()
+data T_RegOps_856
+  = C_constructor_914 (MAlonzo.Code.Once.Spec.Type.T_Ty_8 ->
                        MAlonzo.Code.Once.Spec.Type.T_Ty_8 ->
                        MAlonzo.Code.Once.SigOp.Info.T_SigOpInfo_102 -> Bool)
                       (MAlonzo.Code.Once.Spec.Type.T_Ty_8 ->
@@ -697,64 +736,79 @@ data T_RegOps_812
                        MAlonzo.Code.Once.SigOp.Info.T_SigOpInfo_102 ->
                        (Integer -> Maybe Integer) -> Bool)
                       Bool Bool Bool Integer Integer
+                      (MAlonzo.Code.Once.Spec.Type.T_Ty_8 ->
+                       MAlonzo.Code.Once.Spec.Type.T_Ty_8 ->
+                       MAlonzo.Code.Once.SigOp.Info.T_SigOpInfo_102 ->
+                       (Integer -> Maybe Integer) -> Bool)
 -- Once.CCC.Machine.SMCore.RegOps.inline
-d_inline_840 ::
-  T_RegOps_812 ->
+d_inline_890 ::
+  T_RegOps_856 ->
   MAlonzo.Code.Once.Spec.Type.T_Ty_8 ->
   MAlonzo.Code.Once.Spec.Type.T_Ty_8 ->
   MAlonzo.Code.Once.SigOp.Info.T_SigOpInfo_102 -> Bool
-d_inline_840 v0
+d_inline_890 v0
   = case coe v0 of
-      C_constructor_858 v1 v2 v3 v4 v5 v6 v7 -> coe v1
+      C_constructor_914 v1 v2 v3 v4 v5 v6 v7 v8 -> coe v1
       _ -> MAlonzo.RTE.mazUnreachableError
 -- Once.CCC.Machine.SMCore.RegOps.inlineL
-d_inlineL_846 ::
-  T_RegOps_812 ->
+d_inlineL_896 ::
+  T_RegOps_856 ->
   MAlonzo.Code.Once.Spec.Type.T_Ty_8 ->
   MAlonzo.Code.Once.Spec.Type.T_Ty_8 ->
   MAlonzo.Code.Once.SigOp.Info.T_SigOpInfo_102 ->
   (Integer -> Maybe Integer) -> Bool
-d_inlineL_846 v0
+d_inlineL_896 v0
   = case coe v0 of
-      C_constructor_858 v1 v2 v3 v4 v5 v6 v7 -> coe v2
+      C_constructor_914 v1 v2 v3 v4 v5 v6 v7 v8 -> coe v2
       _ -> MAlonzo.RTE.mazUnreachableError
 -- Once.CCC.Machine.SMCore.RegOps.mem-opnd
-d_mem'45'opnd_848 :: T_RegOps_812 -> Bool
-d_mem'45'opnd_848 v0
+d_mem'45'opnd_898 :: T_RegOps_856 -> Bool
+d_mem'45'opnd_898 v0
   = case coe v0 of
-      C_constructor_858 v1 v2 v3 v4 v5 v6 v7 -> coe v3
+      C_constructor_914 v1 v2 v3 v4 v5 v6 v7 v8 -> coe v3
       _ -> MAlonzo.RTE.mazUnreachableError
 -- Once.CCC.Machine.SMCore.RegOps.imm-opnd
-d_imm'45'opnd_850 :: T_RegOps_812 -> Bool
-d_imm'45'opnd_850 v0
+d_imm'45'opnd_900 :: T_RegOps_856 -> Bool
+d_imm'45'opnd_900 v0
   = case coe v0 of
-      C_constructor_858 v1 v2 v3 v4 v5 v6 v7 -> coe v4
+      C_constructor_914 v1 v2 v3 v4 v5 v6 v7 v8 -> coe v4
       _ -> MAlonzo.RTE.mazUnreachableError
 -- Once.CCC.Machine.SMCore.RegOps.alloc-any
-d_alloc'45'any_852 :: T_RegOps_812 -> Bool
-d_alloc'45'any_852 v0
+d_alloc'45'any_902 :: T_RegOps_856 -> Bool
+d_alloc'45'any_902 v0
   = case coe v0 of
-      C_constructor_858 v1 v2 v3 v4 v5 v6 v7 -> coe v5
+      C_constructor_914 v1 v2 v3 v4 v5 v6 v7 v8 -> coe v5
       _ -> MAlonzo.RTE.mazUnreachableError
 -- Once.CCC.Machine.SMCore.RegOps.align-1
-d_align'45'1_854 :: T_RegOps_812 -> Integer
-d_align'45'1_854 v0
+d_align'45'1_904 :: T_RegOps_856 -> Integer
+d_align'45'1_904 v0
   = case coe v0 of
-      C_constructor_858 v1 v2 v3 v4 v5 v6 v7 -> coe v6
+      C_constructor_914 v1 v2 v3 v4 v5 v6 v7 v8 -> coe v6
       _ -> MAlonzo.RTE.mazUnreachableError
 -- Once.CCC.Machine.SMCore.RegOps.sig-clob
-d_sig'45'clob_856 :: T_RegOps_812 -> Integer
-d_sig'45'clob_856 v0
+d_sig'45'clob_906 :: T_RegOps_856 -> Integer
+d_sig'45'clob_906 v0
   = case coe v0 of
-      C_constructor_858 v1 v2 v3 v4 v5 v6 v7 -> coe v7
+      C_constructor_914 v1 v2 v3 v4 v5 v6 v7 v8 -> coe v7
+      _ -> MAlonzo.RTE.mazUnreachableError
+-- Once.CCC.Machine.SMCore.RegOps.rkill
+d_rkill_912 ::
+  T_RegOps_856 ->
+  MAlonzo.Code.Once.Spec.Type.T_Ty_8 ->
+  MAlonzo.Code.Once.Spec.Type.T_Ty_8 ->
+  MAlonzo.Code.Once.SigOp.Info.T_SigOpInfo_102 ->
+  (Integer -> Maybe Integer) -> Bool
+d_rkill_912 v0
+  = case coe v0 of
+      C_constructor_914 v1 v2 v3 v4 v5 v6 v7 v8 -> coe v8
       _ -> MAlonzo.RTE.mazUnreachableError
 -- Once.CCC.Machine.SMCore.sv-nz
-d_sv'45'nz_862 ::
+d_sv'45'nz_918 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
   T_StoredValue_64 -> T_StoredValue_64
-d_sv'45'nz_862 ~v0 v1 = du_sv'45'nz_862 v1
-du_sv'45'nz_862 :: T_StoredValue_64 -> T_StoredValue_64
-du_sv'45'nz_862 v0
+d_sv'45'nz_918 ~v0 v1 = du_sv'45'nz_918 v1
+du_sv'45'nz_918 :: T_StoredValue_64 -> T_StoredValue_64
+du_sv'45'nz_918 v0
   = case coe v0 of
       C_SV'45'Ptr_68 v1 -> coe C_SV'45'Tag_70 (coe (1 :: Integer))
       C_SV'45'Tag_70 v1
@@ -779,12 +833,12 @@ du_sv'45'nz_862 v0
       C_SV'45'Code_76 v1 -> coe C_SV'45'Tag_70 (coe (1 :: Integer))
       _ -> MAlonzo.RTE.mazUnreachableError
 -- Once.CCC.Machine.SMCore.sv-z
-d_sv'45'z_870 ::
+d_sv'45'z_926 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
   T_StoredValue_64 -> T_StoredValue_64
-d_sv'45'z_870 ~v0 v1 = du_sv'45'z_870 v1
-du_sv'45'z_870 :: T_StoredValue_64 -> T_StoredValue_64
-du_sv'45'z_870 v0
+d_sv'45'z_926 ~v0 v1 = du_sv'45'z_926 v1
+du_sv'45'z_926 :: T_StoredValue_64 -> T_StoredValue_64
+du_sv'45'z_926 v0
   = case coe v0 of
       C_SV'45'Ptr_68 v1 -> coe C_SV'45'Tag_70 (coe (0 :: Integer))
       C_SV'45'Tag_70 v1
@@ -809,10 +863,10 @@ du_sv'45'z_870 v0
       C_SV'45'Code_76 v1 -> coe C_SV'45'Tag_70 (coe (0 :: Integer))
       _ -> MAlonzo.RTE.mazUnreachableError
 -- Once.CCC.Machine.SMCore.sv-word
-d_sv'45'word_878 ::
+d_sv'45'word_934 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
   T_StoredValue_64 -> Bool
-d_sv'45'word_878 v0 v1
+d_sv'45'word_934 v0 v1
   = case coe v1 of
       C_SV'45'Ptr_68 v2 -> coe MAlonzo.Code.Agda.Builtin.Bool.C_true_10
       C_SV'45'Tag_70 v2 -> coe MAlonzo.Code.Agda.Builtin.Bool.C_true_10
@@ -826,7 +880,7 @@ d_sv'45'word_878 v0 v1
                        (coe
                           MAlonzo.Code.Once.Spec.Numerics.d_int'45'bits_14
                           (coe
-                             MAlonzo.Code.Once.CCC.FrameSemantics.d_fs'45'numerics_218
+                             MAlonzo.Code.Once.CCC.FrameSemantics.d_fs'45'numerics_230
                              (coe v0))))
              MAlonzo.Code.Once.Type.C_fits'45'float_28
                -> coe MAlonzo.Code.Agda.Builtin.Bool.C_true_10
@@ -834,23 +888,23 @@ d_sv'45'word_878 v0 v1
       C_SV'45'Code_76 v2 -> coe MAlonzo.Code.Agda.Builtin.Bool.C_true_10
       _ -> MAlonzo.RTE.mazUnreachableError
 -- Once.CCC.Machine.SMCore.nz-gate
-d_nz'45'gate_886 ::
+d_nz'45'gate_942 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
   T_Registers_128 -> Bool
-d_nz'45'gate_886 v0 v1
+d_nz'45'gate_942 v0 v1
   = coe
       MAlonzo.Code.Data.Bool.Base.d__'8743'__24
       (coe d_out'45'ok_154 (coe v1))
-      (coe d_sv'45'word_878 (coe v0) (coe d_output_146 (coe v1)))
+      (coe d_sv'45'word_934 (coe v0) (coe d_output_146 (coe v1)))
 -- Once.CCC.Machine.SMCore.nz-out
-d_nz'45'out_894 ::
+d_nz'45'out_950 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
   T_Registers_128 ->
   MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12 ->
   MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12
-d_nz'45'out_894 = erased
+d_nz'45'out_950 = erased
 -- Once.CCC.Machine.SMCore._.go
-d_go_908 ::
+d_go_964 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
   T_Registers_128 ->
   MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12 ->
@@ -858,16 +912,16 @@ d_go_908 ::
   Bool ->
   MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12 ->
   MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12
-d_go_908 = erased
+d_go_964 = erased
 -- Once.CCC.Machine.SMCore.nz-sv
-d_nz'45'sv_914 ::
+d_nz'45'sv_970 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
   T_Registers_128 ->
   MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12 ->
   MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12
-d_nz'45'sv_914 = erased
+d_nz'45'sv_970 = erased
 -- Once.CCC.Machine.SMCore._.go
-d_go_928 ::
+d_go_984 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
   T_Registers_128 ->
   MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12 ->
@@ -875,116 +929,116 @@ d_go_928 ::
   Bool ->
   MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12 ->
   MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12
-d_go_928 = erased
+d_go_984 = erased
 -- Once.CCC.Machine.SMCore.nz-both
-d_nz'45'both_936 ::
+d_nz'45'both_992 ::
   Bool ->
   Bool ->
   MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12 ->
   MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12 ->
   MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12
-d_nz'45'both_936 = erased
+d_nz'45'both_992 = erased
 -- Once.CCC.Machine.SMCore.bit-word
-d_bit'45'word_942 ::
+d_bit'45'word_998 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
   Bool -> MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12
-d_bit'45'word_942 = erased
+d_bit'45'word_998 = erased
 -- Once.CCC.Machine.SMCore._.pos
-d_pos_952 ::
+d_pos_1008 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
   Integer ->
   MAlonzo.Code.Data.Nat.Base.T__'8804'__22 ->
   MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12
-d_pos_952 = erased
+d_pos_1008 = erased
 -- Once.CCC.Machine.SMCore._.go
-d_go_962 ::
+d_go_1018 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
   Integer ->
   MAlonzo.Code.Data.Nat.Base.T__'8804'__22 ->
   MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12
-d_go_962 = erased
+d_go_1018 = erased
 -- Once.CCC.Machine.SMCore.LocState
-d_LocState_966 a0 = ()
-data T_LocState_966
-  = C_mkLocState_1002 T_Registers_128
+d_LocState_1022 a0 = ()
+data T_LocState_1022
+  = C_mkLocState_1058 T_Registers_128
                       (AgdaAny -> Integer -> Maybe T_StoredValue_64)
                       (MAlonzo.Code.Once.Memory.HeapAddress.T_HeapLocation_38 ->
                        Maybe T_StoredValue_64)
                       Bool [MAlonzo.Code.Once.IR.Semantics.Event.T_SigOpEvent_58] Bool
                       Bool (Integer -> Bool)
 -- Once.CCC.Machine.SMCore.LocState.regs
-d_regs_986 :: T_LocState_966 -> T_Registers_128
-d_regs_986 v0
+d_regs_1042 :: T_LocState_1022 -> T_Registers_128
+d_regs_1042 v0
   = case coe v0 of
-      C_mkLocState_1002 v1 v2 v3 v4 v5 v6 v7 v8 -> coe v1
+      C_mkLocState_1058 v1 v2 v3 v4 v5 v6 v7 v8 -> coe v1
       _ -> MAlonzo.RTE.mazUnreachableError
 -- Once.CCC.Machine.SMCore.LocState.stackMem
-d_stackMem_988 ::
-  T_LocState_966 -> AgdaAny -> Integer -> Maybe T_StoredValue_64
-d_stackMem_988 v0
+d_stackMem_1044 ::
+  T_LocState_1022 -> AgdaAny -> Integer -> Maybe T_StoredValue_64
+d_stackMem_1044 v0
   = case coe v0 of
-      C_mkLocState_1002 v1 v2 v3 v4 v5 v6 v7 v8 -> coe v2
+      C_mkLocState_1058 v1 v2 v3 v4 v5 v6 v7 v8 -> coe v2
       _ -> MAlonzo.RTE.mazUnreachableError
 -- Once.CCC.Machine.SMCore.LocState.heapMem
-d_heapMem_990 ::
-  T_LocState_966 ->
+d_heapMem_1046 ::
+  T_LocState_1022 ->
   MAlonzo.Code.Once.Memory.HeapAddress.T_HeapLocation_38 ->
   Maybe T_StoredValue_64
-d_heapMem_990 v0
+d_heapMem_1046 v0
   = case coe v0 of
-      C_mkLocState_1002 v1 v2 v3 v4 v5 v6 v7 v8 -> coe v3
+      C_mkLocState_1058 v1 v2 v3 v4 v5 v6 v7 v8 -> coe v3
       _ -> MAlonzo.RTE.mazUnreachableError
 -- Once.CCC.Machine.SMCore.LocState.halted
-d_halted_992 :: T_LocState_966 -> Bool
-d_halted_992 v0
+d_halted_1048 :: T_LocState_1022 -> Bool
+d_halted_1048 v0
   = case coe v0 of
-      C_mkLocState_1002 v1 v2 v3 v4 v5 v6 v7 v8 -> coe v4
+      C_mkLocState_1058 v1 v2 v3 v4 v5 v6 v7 v8 -> coe v4
       _ -> MAlonzo.RTE.mazUnreachableError
 -- Once.CCC.Machine.SMCore.LocState.ev-log
-d_ev'45'log_994 ::
-  T_LocState_966 ->
+d_ev'45'log_1050 ::
+  T_LocState_1022 ->
   [MAlonzo.Code.Once.IR.Semantics.Event.T_SigOpEvent_58]
-d_ev'45'log_994 v0
+d_ev'45'log_1050 v0
   = case coe v0 of
-      C_mkLocState_1002 v1 v2 v3 v4 v5 v6 v7 v8 -> coe v5
+      C_mkLocState_1058 v1 v2 v3 v4 v5 v6 v7 v8 -> coe v5
       _ -> MAlonzo.RTE.mazUnreachableError
 -- Once.CCC.Machine.SMCore.LocState.left
-d_left_996 :: T_LocState_966 -> Bool
-d_left_996 v0
+d_left_1052 :: T_LocState_1022 -> Bool
+d_left_1052 v0
   = case coe v0 of
-      C_mkLocState_1002 v1 v2 v3 v4 v5 v6 v7 v8 -> coe v6
+      C_mkLocState_1058 v1 v2 v3 v4 v5 v6 v7 v8 -> coe v6
       _ -> MAlonzo.RTE.mazUnreachableError
 -- Once.CCC.Machine.SMCore.LocState.faulted
-d_faulted_998 :: T_LocState_966 -> Bool
-d_faulted_998 v0
+d_faulted_1054 :: T_LocState_1022 -> Bool
+d_faulted_1054 v0
   = case coe v0 of
-      C_mkLocState_1002 v1 v2 v3 v4 v5 v6 v7 v8 -> coe v7
+      C_mkLocState_1058 v1 v2 v3 v4 v5 v6 v7 v8 -> coe v7
       _ -> MAlonzo.RTE.mazUnreachableError
 -- Once.CCC.Machine.SMCore.LocState.rdead
-d_rdead_1000 :: T_LocState_966 -> Integer -> Bool
-d_rdead_1000 v0
+d_rdead_1056 :: T_LocState_1022 -> Integer -> Bool
+d_rdead_1056 v0
   = case coe v0 of
-      C_mkLocState_1002 v1 v2 v3 v4 v5 v6 v7 v8 -> coe v8
+      C_mkLocState_1058 v1 v2 v3 v4 v5 v6 v7 v8 -> coe v8
       _ -> MAlonzo.RTE.mazUnreachableError
 -- Once.CCC.Machine.SMCore.ending
-d_ending_1006 ::
-  T_LocState_966 -> MAlonzo.Code.Agda.Builtin.Sigma.T_Σ_14
-d_ending_1006 v0
+d_ending_1062 ::
+  T_LocState_1022 -> MAlonzo.Code.Agda.Builtin.Sigma.T_Σ_14
+d_ending_1062 v0
   = coe
       MAlonzo.Code.Agda.Builtin.Sigma.C__'44'__32
-      (coe d_left_996 (coe v0)) (coe d_faulted_998 (coe v0))
+      (coe d_left_1052 (coe v0)) (coe d_faulted_1054 (coe v0))
 -- Once.CCC.Machine.SMCore.decodeWs
-d_decodeWs_1014 ::
+d_decodeWs_1070 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
   MAlonzo.Code.Once.Spec.Type.T_Ty_8 ->
   MAlonzo.Code.Once.Spec.Type.T_Base_84 ->
   [T_StoredValue_64] -> Maybe MAlonzo.Code.Agda.Builtin.Sigma.T_Σ_14
-d_decodeWs_1014 ~v0 v1 v2 v3 = du_decodeWs_1014 v1 v2 v3
-du_decodeWs_1014 ::
+d_decodeWs_1070 ~v0 v1 v2 v3 = du_decodeWs_1070 v1 v2 v3
+du_decodeWs_1070 ::
   MAlonzo.Code.Once.Spec.Type.T_Ty_8 ->
   MAlonzo.Code.Once.Spec.Type.T_Base_84 ->
   [T_StoredValue_64] -> Maybe MAlonzo.Code.Agda.Builtin.Sigma.T_Σ_14
-du_decodeWs_1014 v0 v1 v2
+du_decodeWs_1070 v0 v1 v2
   = let v3 = coe MAlonzo.Code.Agda.Builtin.Maybe.C_nothing_18 in
     coe
       (case coe v1 of
@@ -1028,12 +1082,12 @@ du_decodeWs_1014 v0 v1 v2
            -> case coe v0 of
                 MAlonzo.Code.Once.Spec.Type.C__'42'__22 v8 v9
                   -> coe
-                       du_decPair_1022 (coe du_decodeWs_1014 (coe v9) (coe v7))
-                       (coe du_decodeWs_1014 (coe v8) (coe v6) (coe v2))
+                       du_decPair_1078 (coe du_decodeWs_1070 (coe v9) (coe v7))
+                       (coe du_decodeWs_1070 (coe v8) (coe v6) (coe v2))
                 _ -> coe v3
          _ -> coe v3)
 -- Once.CCC.Machine.SMCore.decPair
-d_decPair_1022 ::
+d_decPair_1078 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
   MAlonzo.Code.Once.Spec.Type.T_Ty_8 ->
   MAlonzo.Code.Once.Spec.Type.T_Ty_8 ->
@@ -1041,35 +1095,35 @@ d_decPair_1022 ::
    Maybe MAlonzo.Code.Agda.Builtin.Sigma.T_Σ_14) ->
   Maybe MAlonzo.Code.Agda.Builtin.Sigma.T_Σ_14 ->
   Maybe MAlonzo.Code.Agda.Builtin.Sigma.T_Σ_14
-d_decPair_1022 ~v0 ~v1 ~v2 v3 v4 = du_decPair_1022 v3 v4
-du_decPair_1022 ::
+d_decPair_1078 ~v0 ~v1 ~v2 v3 v4 = du_decPair_1078 v3 v4
+du_decPair_1078 ::
   ([T_StoredValue_64] ->
    Maybe MAlonzo.Code.Agda.Builtin.Sigma.T_Σ_14) ->
   Maybe MAlonzo.Code.Agda.Builtin.Sigma.T_Σ_14 ->
   Maybe MAlonzo.Code.Agda.Builtin.Sigma.T_Σ_14
-du_decPair_1022 v0 v1
+du_decPair_1078 v0 v1
   = case coe v1 of
       MAlonzo.Code.Agda.Builtin.Maybe.C_just_16 v2
         -> case coe v2 of
              MAlonzo.Code.Agda.Builtin.Sigma.C__'44'__32 v3 v4
-               -> coe du_decPair2_1030 (coe v3) (coe v0 v4)
+               -> coe du_decPair2_1086 (coe v3) (coe v0 v4)
              _ -> MAlonzo.RTE.mazUnreachableError
       MAlonzo.Code.Agda.Builtin.Maybe.C_nothing_18 -> coe v1
       _ -> MAlonzo.RTE.mazUnreachableError
 -- Once.CCC.Machine.SMCore.decPair2
-d_decPair2_1030 ::
+d_decPair2_1086 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
   MAlonzo.Code.Once.Spec.Type.T_Ty_8 ->
   MAlonzo.Code.Once.Spec.Type.T_Ty_8 ->
   AgdaAny ->
   Maybe MAlonzo.Code.Agda.Builtin.Sigma.T_Σ_14 ->
   Maybe MAlonzo.Code.Agda.Builtin.Sigma.T_Σ_14
-d_decPair2_1030 ~v0 ~v1 ~v2 v3 v4 = du_decPair2_1030 v3 v4
-du_decPair2_1030 ::
+d_decPair2_1086 ~v0 ~v1 ~v2 v3 v4 = du_decPair2_1086 v3 v4
+du_decPair2_1086 ::
   AgdaAny ->
   Maybe MAlonzo.Code.Agda.Builtin.Sigma.T_Σ_14 ->
   Maybe MAlonzo.Code.Agda.Builtin.Sigma.T_Σ_14
-du_decPair2_1030 v0 v1
+du_decPair2_1086 v0 v1
   = case coe v1 of
       MAlonzo.Code.Agda.Builtin.Maybe.C_just_16 v2
         -> case coe v2 of
@@ -1084,17 +1138,17 @@ du_decPair2_1030 v0 v1
       MAlonzo.Code.Agda.Builtin.Maybe.C_nothing_18 -> coe v1
       _ -> MAlonzo.RTE.mazUnreachableError
 -- Once.CCC.Machine.SMCore.rSigopRes
-d_rSigopRes_1070 ::
+d_rSigopRes_1126 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
   MAlonzo.Code.Once.Spec.Type.T_Ty_8 ->
   MAlonzo.Code.Once.Type.T_FitsInReg_24 ->
   MAlonzo.Code.Once.Res.T_Res_6 -> T_StoredValue_64
-d_rSigopRes_1070 ~v0 v1 v2 v3 = du_rSigopRes_1070 v1 v2 v3
-du_rSigopRes_1070 ::
+d_rSigopRes_1126 ~v0 v1 v2 v3 = du_rSigopRes_1126 v1 v2 v3
+du_rSigopRes_1126 ::
   MAlonzo.Code.Once.Spec.Type.T_Ty_8 ->
   MAlonzo.Code.Once.Type.T_FitsInReg_24 ->
   MAlonzo.Code.Once.Res.T_Res_6 -> T_StoredValue_64
-du_rSigopRes_1070 v0 v1 v2
+du_rSigopRes_1126 v0 v1 v2
   = case coe v2 of
       MAlonzo.Code.Once.Res.C_stopped_10
         -> coe
@@ -1104,7 +1158,7 @@ du_rSigopRes_1070 v0 v1 v2
         -> coe C_SV'45'Lit_74 (coe v0) (coe v1) (coe v3)
       _ -> MAlonzo.RTE.mazUnreachableError
 -- Once.CCC.Machine.SMCore.rSigopVal
-d_rSigopVal_1084 ::
+d_rSigopVal_1140 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
   MAlonzo.Code.Once.Spec.Type.T_Ty_8 ->
   MAlonzo.Code.Once.Spec.Type.T_Ty_8 ->
@@ -1112,7 +1166,7 @@ d_rSigopVal_1084 ::
   MAlonzo.Code.Once.SigOp.Info.T_EffectShape_58 ->
   Maybe MAlonzo.Code.Once.Type.T_FitsInReg_24 ->
   Maybe MAlonzo.Code.Agda.Builtin.Sigma.T_Σ_14 -> T_StoredValue_64
-d_rSigopVal_1084 v0 v1 v2 v3 v4 v5 v6
+d_rSigopVal_1140 v0 v1 v2 v3 v4 v5 v6
   = let v7
           = coe
               C_SV'45'Lit_74 (coe MAlonzo.Code.Once.Spec.Type.C_Int_32)
@@ -1128,13 +1182,13 @@ d_rSigopVal_1084 v0 v1 v2 v3 v4 v5 v6
                          -> case coe v9 of
                               MAlonzo.Code.Agda.Builtin.Sigma.C__'44'__32 v10 v11
                                 -> coe
-                                     du_rSigopRes_1070 (coe v2) (coe v8)
+                                     du_rSigopRes_1126 (coe v2) (coe v8)
                                      (coe
                                         MAlonzo.Code.Once.SigOp.Info.d_semM_206 v1 v2
-                                        (MAlonzo.Code.Once.CCC.FrameSemantics.d_fs'45'ffi_214
+                                        (MAlonzo.Code.Once.CCC.FrameSemantics.d_fs'45'ffi_226
                                            (coe v0))
                                         v3
-                                        (MAlonzo.Code.Once.CCC.FrameSemantics.d_fs'45'numerics_218
+                                        (MAlonzo.Code.Once.CCC.FrameSemantics.d_fs'45'numerics_230
                                            (coe v0))
                                         v10)
                               _ -> MAlonzo.RTE.mazUnreachableError
@@ -1142,23 +1196,23 @@ d_rSigopVal_1084 v0 v1 v2 v3 v4 v5 v6
                 _ -> coe v7
          _ -> coe v7)
 -- Once.CCC.Machine.SMCore.atWord
-d_atWord_1104 ::
+d_atWord_1160 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
-  T_LocState_966 ->
+  T_LocState_1022 ->
   Integer -> T_StoredValue_64 -> Maybe T_StoredValue_64
-d_atWord_1104 ~v0 v1 v2 v3 = du_atWord_1104 v1 v2 v3
-du_atWord_1104 ::
-  T_LocState_966 ->
+d_atWord_1160 ~v0 v1 v2 v3 = du_atWord_1160 v1 v2 v3
+du_atWord_1160 ::
+  T_LocState_1022 ->
   Integer -> T_StoredValue_64 -> Maybe T_StoredValue_64
-du_atWord_1104 v0 v1 v2
+du_atWord_1160 v0 v1 v2
   = case coe v2 of
       C_SV'45'Ptr_68 v3
         -> case coe v3 of
              MAlonzo.Code.Once.CCC.Machine.Locations.C_AtStack_16 v4 v5
-               -> coe d_stackMem_988 v0 v4 (addInt (coe v1) (coe v5))
+               -> coe d_stackMem_1044 v0 v4 (addInt (coe v1) (coe v5))
              MAlonzo.Code.Once.CCC.Machine.Locations.C_AtDynamic_18 v4
                -> coe
-                    d_heapMem_990 v0
+                    d_heapMem_1046 v0
                     (MAlonzo.Code.Once.Memory.HeapAddress.d_offsetHL_90
                        (coe v4) (coe v1))
              _ -> MAlonzo.RTE.mazUnreachableError
@@ -1170,53 +1224,53 @@ du_atWord_1104 v0 v1 v2
         -> coe MAlonzo.Code.Agda.Builtin.Maybe.C_nothing_18
       _ -> MAlonzo.RTE.mazUnreachableError
 -- Once.CCC.Machine.SMCore.regIn
-d_regIn_1132 ::
+d_regIn_1188 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
   T_AbstractReg_54 -> Bool
-d_regIn_1132 v0 v1
+d_regIn_1188 v0 v1
   = case coe v1 of
       C_Input1_56 -> coe MAlonzo.Code.Agda.Builtin.Bool.C_true_10
       C_Output_58 -> coe MAlonzo.Code.Agda.Builtin.Bool.C_true_10
       C_Gp_60 v2
         -> coe
              ltInt (coe v2)
-             (coe MAlonzo.Code.Once.CCC.FrameSemantics.d_fs'45'gp_138 (coe v0))
+             (coe MAlonzo.Code.Once.CCC.FrameSemantics.d_fs'45'gp_144 (coe v0))
       _ -> MAlonzo.RTE.mazUnreachableError
 -- Once.CCC.Machine.SMCore.regRd
-d_regRd_1144 ::
+d_regRd_1200 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
-  T_LocState_966 -> T_AbstractReg_54 -> Bool
-d_regRd_1144 v0 v1 v2
+  T_LocState_1022 -> T_AbstractReg_54 -> Bool
+d_regRd_1200 v0 v1 v2
   = coe
       MAlonzo.Code.Data.Bool.Base.d__'8743'__24
-      (coe d_regIn_1132 (coe v0) (coe v2))
-      (coe du_reg'45'ok_202 (coe d_regs_986 (coe v1)) (coe v2))
+      (coe d_regIn_1188 (coe v0) (coe v2))
+      (coe du_reg'45'ok_202 (coe d_regs_1042 (coe v1)) (coe v2))
 -- Once.CCC.Machine.SMCore.ifRd
-d_ifRd_1154 :: () -> Bool -> Maybe AgdaAny -> Maybe AgdaAny
-d_ifRd_1154 ~v0 v1 v2 = du_ifRd_1154 v1 v2
-du_ifRd_1154 :: Bool -> Maybe AgdaAny -> Maybe AgdaAny
-du_ifRd_1154 v0 v1
+d_ifRd_1210 :: () -> Bool -> Maybe AgdaAny -> Maybe AgdaAny
+d_ifRd_1210 ~v0 v1 v2 = du_ifRd_1210 v1 v2
+du_ifRd_1210 :: Bool -> Maybe AgdaAny -> Maybe AgdaAny
+du_ifRd_1210 v0 v1
   = if coe v0
       then coe v1
       else coe MAlonzo.Code.Agda.Builtin.Maybe.C_nothing_18
 -- Once.CCC.Machine.SMCore.opndWord
-d_opndWord_1162 ::
+d_opndWord_1218 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
-  T_LocState_966 -> T_ROpnd_784 -> Maybe T_StoredValue_64
-d_opndWord_1162 v0 v1 v2
+  T_LocState_1022 -> T_ROpnd_784 -> Maybe T_StoredValue_64
+d_opndWord_1218 v0 v1 v2
   = case coe v2 of
       C_ro'45'reg_786 v3
         -> coe
-             du_ifRd_1154 (coe d_regRd_1144 (coe v0) (coe v1) (coe v3))
+             du_ifRd_1210 (coe d_regRd_1200 (coe v0) (coe v1) (coe v3))
              (coe
                 MAlonzo.Code.Agda.Builtin.Maybe.C_just_16
-                (coe du_readReg_172 (coe d_regs_986 (coe v1)) (coe v3)))
+                (coe du_readReg_172 (coe d_regs_1042 (coe v1)) (coe v3)))
       C_ro'45'at_788 v3 v4
         -> coe
-             du_ifRd_1154 (coe d_regRd_1144 (coe v0) (coe v1) (coe v3))
+             du_ifRd_1210 (coe d_regRd_1200 (coe v0) (coe v1) (coe v3))
              (coe
-                du_atWord_1104 (coe v1) (coe v4)
-                (coe du_readReg_172 (coe d_regs_986 (coe v1)) (coe v3)))
+                du_atWord_1160 (coe v1) (coe v4)
+                (coe du_readReg_172 (coe d_regs_1042 (coe v1)) (coe v3)))
       C_ro'45'lit_790 v3
         -> coe
              MAlonzo.Code.Agda.Builtin.Maybe.C_just_16
@@ -1226,16 +1280,16 @@ d_opndWord_1162 v0 v1 v2
                 (coe
                    MAlonzo.Code.Once.IR.Semantics.Boundary.du_atTarget_62
                    (coe
-                      MAlonzo.Code.Once.CCC.FrameSemantics.d_fs'45'numerics_218 (coe v0))
+                      MAlonzo.Code.Once.CCC.FrameSemantics.d_fs'45'numerics_230 (coe v0))
                    (coe MAlonzo.Code.Once.Spec.Type.C_Int_32) (coe v3)))
       _ -> MAlonzo.RTE.mazUnreachableError
 -- Once.CCC.Machine.SMCore.intOf
-d_intOf_1182 ::
+d_intOf_1238 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
   T_StoredValue_64 -> Maybe Integer
-d_intOf_1182 ~v0 v1 = du_intOf_1182 v1
-du_intOf_1182 :: T_StoredValue_64 -> Maybe Integer
-du_intOf_1182 v0
+d_intOf_1238 ~v0 v1 = du_intOf_1238 v1
+du_intOf_1238 :: T_StoredValue_64 -> Maybe Integer
+du_intOf_1238 v0
   = case coe v0 of
       C_SV'45'Ptr_68 v1
         -> coe MAlonzo.Code.Agda.Builtin.Maybe.C_nothing_18
@@ -1252,11 +1306,11 @@ du_intOf_1182 v0
         -> coe MAlonzo.Code.Agda.Builtin.Maybe.C_nothing_18
       _ -> MAlonzo.RTE.mazUnreachableError
 -- Once.CCC.Machine.SMCore.cmpTest
-d_cmpTest_1188 ::
+d_cmpTest_1244 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
   MAlonzo.Code.Once.Arith.CmpOp.T_CmpOp_6 ->
   Maybe T_StoredValue_64 -> Maybe T_StoredValue_64 -> Maybe Bool
-d_cmpTest_1188 v0 v1 v2 v3
+d_cmpTest_1244 v0 v1 v2 v3
   = coe
       MAlonzo.Code.Data.Maybe.Base.du_maybe'8242'_44
       (\ v4 ->
@@ -1272,27 +1326,40 @@ d_cmpTest_1188 v0 v1 v2 v3
                       (coe
                          MAlonzo.Code.Once.Spec.Numerics.d_int'45'bits_14
                          (coe
-                            MAlonzo.Code.Once.CCC.FrameSemantics.d_fs'45'numerics_218
+                            MAlonzo.Code.Once.CCC.FrameSemantics.d_fs'45'numerics_230
                             (coe v0)))
                       (coe v1) (coe v4) (coe v5))))
            (coe MAlonzo.Code.Agda.Builtin.Maybe.C_nothing_18)
            (coe
-              MAlonzo.Code.Data.Maybe.Base.du_maybe'8242'_44 (coe du_intOf_1182)
+              MAlonzo.Code.Data.Maybe.Base.du_maybe'8242'_44 (coe du_intOf_1238)
               (coe MAlonzo.Code.Agda.Builtin.Maybe.C_nothing_18) v3))
       (coe MAlonzo.Code.Agda.Builtin.Maybe.C_nothing_18)
       (coe
-         MAlonzo.Code.Data.Maybe.Base.du_maybe'8242'_44 (coe du_intOf_1182)
+         MAlonzo.Code.Data.Maybe.Base.du_maybe'8242'_44 (coe du_intOf_1238)
          (coe MAlonzo.Code.Agda.Builtin.Maybe.C_nothing_18) v2)
+-- Once.CCC.Machine.SMCore.zfTest
+d_zfTest_1260 ::
+  MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
+  T_LocState_1022 -> T_AbstractReg_54 -> Maybe Bool
+d_zfTest_1260 v0 v1 v2
+  = coe
+      d_cmpTest_1244 (coe v0)
+      (coe MAlonzo.Code.Once.Arith.CmpOp.C_c'45'eq_16)
+      (coe
+         d_opndWord_1218 (coe v0) (coe v1) (coe C_ro'45'reg_786 (coe v2)))
+      (coe
+         d_opndWord_1218 (coe v0) (coe v1)
+         (coe C_ro'45'lit_790 (coe (0 :: Integer))))
 -- Once.CCC.Machine.SMCore.consW
-d_consW_1204 ::
+d_consW_1268 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
   Maybe T_StoredValue_64 ->
   Maybe [T_StoredValue_64] -> Maybe [T_StoredValue_64]
-d_consW_1204 ~v0 v1 v2 = du_consW_1204 v1 v2
-du_consW_1204 ::
+d_consW_1268 ~v0 v1 v2 = du_consW_1268 v1 v2
+du_consW_1268 ::
   Maybe T_StoredValue_64 ->
   Maybe [T_StoredValue_64] -> Maybe [T_StoredValue_64]
-du_consW_1204 v0 v1
+du_consW_1268 v0 v1
   = case coe v0 of
       MAlonzo.Code.Agda.Builtin.Maybe.C_just_16 v2
         -> case coe v1 of
@@ -1306,97 +1373,131 @@ du_consW_1204 v0 v1
       MAlonzo.Code.Agda.Builtin.Maybe.C_nothing_18 -> coe v0
       _ -> MAlonzo.RTE.mazUnreachableError
 -- Once.CCC.Machine.SMCore.opndWords
-d_opndWords_1214 ::
+d_opndWords_1278 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
-  T_LocState_966 -> [T_ROpnd_784] -> Maybe [T_StoredValue_64]
-d_opndWords_1214 v0 v1 v2
+  T_LocState_1022 -> [T_ROpnd_784] -> Maybe [T_StoredValue_64]
+d_opndWords_1278 v0 v1 v2
   = case coe v2 of
       [] -> coe MAlonzo.Code.Agda.Builtin.Maybe.C_just_16 (coe v2)
       (:) v3 v4
         -> coe
-             du_consW_1204 (coe d_opndWord_1162 (coe v0) (coe v1) (coe v3))
-             (coe d_opndWords_1214 (coe v0) (coe v1) (coe v4))
+             du_consW_1268 (coe d_opndWord_1218 (coe v0) (coe v1) (coe v3))
+             (coe d_opndWords_1278 (coe v0) (coe v1) (coe v4))
       _ -> MAlonzo.RTE.mazUnreachableError
 -- Once.CCC.Machine.SMCore.decodeM
-d_decodeM_1228 ::
+d_decodeM_1292 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
   MAlonzo.Code.Once.Spec.Type.T_Ty_8 ->
   MAlonzo.Code.Once.Spec.Type.T_Base_84 ->
   Maybe [T_StoredValue_64] ->
   Maybe MAlonzo.Code.Agda.Builtin.Sigma.T_Σ_14
-d_decodeM_1228 ~v0 v1 v2 v3 = du_decodeM_1228 v1 v2 v3
-du_decodeM_1228 ::
+d_decodeM_1292 ~v0 v1 v2 v3 = du_decodeM_1292 v1 v2 v3
+du_decodeM_1292 ::
   MAlonzo.Code.Once.Spec.Type.T_Ty_8 ->
   MAlonzo.Code.Once.Spec.Type.T_Base_84 ->
   Maybe [T_StoredValue_64] ->
   Maybe MAlonzo.Code.Agda.Builtin.Sigma.T_Σ_14
-du_decodeM_1228 v0 v1 v2
+du_decodeM_1292 v0 v1 v2
   = case coe v2 of
       MAlonzo.Code.Agda.Builtin.Maybe.C_just_16 v3
-        -> coe du_decodeWs_1014 (coe v0) (coe v1) (coe v3)
+        -> coe du_decodeWs_1070 (coe v0) (coe v1) (coe v3)
       MAlonzo.Code.Agda.Builtin.Maybe.C_nothing_18 -> coe v2
       _ -> MAlonzo.RTE.mazUnreachableError
--- Once.CCC.Machine.SMCore.setReg
-d_setReg_1238 ::
+-- Once.CCC.Machine.SMCore.rkill
+d_rkill_1302 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
-  T_RegOp_798 -> T_LocState_966 -> T_Registers_128
-d_setReg_1238 v0 v1 v2
+  Bool -> T_Registers_128 -> T_Registers_128
+d_rkill_1302 ~v0 v1 v2 = du_rkill_1302 v1 v2
+du_rkill_1302 :: Bool -> T_Registers_128 -> T_Registers_128
+du_rkill_1302 v0 v1
+  = coe
+      C_mkRegs_156 (coe d_input1_144 (coe v1))
+      (coe d_output_146 (coe v1)) (coe d_gp_148 (coe v1))
+      (coe d_gp'45'ok_150 (coe v1))
+      (coe
+         MAlonzo.Code.Data.Bool.Base.du_if_then_else__44 (coe v0)
+         (coe MAlonzo.Code.Agda.Builtin.Bool.C_false_8)
+         (coe d_in1'45'ok_152 (coe v1)))
+      (coe
+         MAlonzo.Code.Data.Bool.Base.du_if_then_else__44 (coe v0)
+         (coe MAlonzo.Code.Agda.Builtin.Bool.C_false_8)
+         (coe d_out'45'ok_154 (coe v1)))
+-- Once.CCC.Machine.SMCore.rkill-read
+d_rkill'45'read_1316 ::
+  MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
+  Bool ->
+  T_Registers_128 ->
+  T_AbstractReg_54 ->
+  MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12
+d_rkill'45'read_1316 = erased
+-- Once.CCC.Machine.SMCore.setReg
+d_setReg_1334 ::
+  MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
+  T_RegOp_842 -> T_LocState_1022 -> T_Registers_128
+d_setReg_1334 v0 v1 v2
   = case coe v1 of
-      C_out'45'nz_800
+      C_out'45'nz_844
         -> coe
-             du_writeReg_184 (d_regs_986 (coe v2)) (coe C_Output_58)
+             du_writeReg_184 (d_regs_1042 (coe v2)) (coe C_Output_58)
              (coe
-                du_sv'45'nz_862
-                (coe du_readReg_172 (coe d_regs_986 (coe v2)) (coe C_Output_58)))
-      C_out'45'z_802
+                du_sv'45'nz_918
+                (coe du_readReg_172 (coe d_regs_1042 (coe v2)) (coe C_Output_58)))
+      C_out'45'z_846
         -> coe
-             du_writeReg_184 (d_regs_986 (coe v2)) (coe C_Output_58)
+             du_writeReg_184 (d_regs_1042 (coe v2)) (coe C_Output_58)
              (coe
-                du_sv'45'z_870
-                (coe du_readReg_172 (coe d_regs_986 (coe v2)) (coe C_Output_58)))
-      C_r'45'dead_804 v3
-        -> coe du_dropScratch_452 (coe v3) (coe d_regs_986 (coe v2))
-      C_r'45'sigop_810 v3 v4 v5 v6 v7
+                du_sv'45'z_926
+                (coe du_readReg_172 (coe d_regs_1042 (coe v2)) (coe C_Output_58)))
+      C_r'45'dead_848 v3
+        -> coe du_dropScratch_452 (coe v3) (coe d_regs_1042 (coe v2))
+      C_r'45'sigop_854 v3 v4 v5 v6 v7
         -> coe
-             du_writeReg_184 (d_regs_986 (coe v2)) v7
-             (d_rSigopVal_1084
+             du_writeReg_184
+             (coe
+                du_rkill_1302
+                (coe
+                   MAlonzo.Code.Once.CCC.FrameSemantics.d_fs'45'rkill_158 v0 v3 v4 v5
+                   (d_ropndLits_802 (coe v6)))
+                (coe d_regs_1042 (coe v2)))
+             v7
+             (d_rSigopVal_1140
                 (coe v0) (coe v3) (coe v4) (coe v5)
                 (coe MAlonzo.Code.Once.SigOp.Info.du_effect_216 (coe v5))
                 (coe MAlonzo.Code.Once.Type.d_fits'45'in'45'reg'63'_32 (coe v4))
                 (coe
-                   du_decodeM_1228 (coe v3)
+                   du_decodeM_1292 (coe v3)
                    (coe MAlonzo.Code.Once.SigOp.Info.d_baseA_120 (coe v5))
-                   (coe d_opndWords_1214 (coe v0) (coe v2) (coe v6))))
+                   (coe d_opndWords_1278 (coe v0) (coe v2) (coe v6))))
       _ -> MAlonzo.RTE.mazUnreachableError
 -- Once.CCC.Machine.SMCore.exec-reg-op
-d_exec'45'reg'45'op_1260 ::
+d_exec'45'reg'45'op_1358 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
-  T_RegOp_798 -> T_LocState_966 -> T_LocState_966
-d_exec'45'reg'45'op_1260 v0 v1 v2
+  T_RegOp_842 -> T_LocState_1022 -> T_LocState_1022
+d_exec'45'reg'45'op_1358 v0 v1 v2
   = coe
-      C_mkLocState_1002 (coe d_setReg_1238 (coe v0) (coe v1) (coe v2))
-      (coe d_stackMem_988 (coe v2)) (coe d_heapMem_990 (coe v2))
-      (coe d_halted_992 (coe v2)) (coe d_ev'45'log_994 (coe v2))
-      (coe d_left_996 (coe v2)) (coe d_faulted_998 (coe v2))
-      (coe d_rdead_1000 (coe v2))
+      C_mkLocState_1058 (coe d_setReg_1334 (coe v0) (coe v1) (coe v2))
+      (coe d_stackMem_1044 (coe v2)) (coe d_heapMem_1046 (coe v2))
+      (coe d_halted_1048 (coe v2)) (coe d_ev'45'log_1050 (coe v2))
+      (coe d_left_1052 (coe v2)) (coe d_faulted_1054 (coe v2))
+      (coe d_rdead_1056 (coe v2))
 -- Once.CCC.Machine.SMCore.AllocMode
-d_AllocMode_1266 = ()
-data T_AllocMode_1266 = C_Stack_1268 | C_Heap_1270
+d_AllocMode_1364 = ()
+data T_AllocMode_1364 = C_Stack_1366 | C_Heap_1368
 -- Once.CCC.Machine.SMCore.size-with-aux
-d_size'45'with'45'aux_1278 ::
+d_size'45'with'45'aux_1376 ::
   Integer ->
   Integer ->
   Integer ->
   (Integer -> Integer) ->
   MAlonzo.Code.Relation.Nullary.Decidable.Core.T_Dec_20 -> Integer
-d_size'45'with'45'aux_1278 v0 v1 ~v2 v3 v4
-  = du_size'45'with'45'aux_1278 v0 v1 v3 v4
-du_size'45'with'45'aux_1278 ::
+d_size'45'with'45'aux_1376 v0 v1 ~v2 v3 v4
+  = du_size'45'with'45'aux_1376 v0 v1 v3 v4
+du_size'45'with'45'aux_1376 ::
   Integer ->
   Integer ->
   (Integer -> Integer) ->
   MAlonzo.Code.Relation.Nullary.Decidable.Core.T_Dec_20 -> Integer
-du_size'45'with'45'aux_1278 v0 v1 v2 v3
+du_size'45'with'45'aux_1376 v0 v1 v2 v3
   = case coe v3 of
       MAlonzo.Code.Relation.Nullary.Decidable.Core.C__because__32 v4 v5
         -> if coe v4
@@ -1404,92 +1505,92 @@ du_size'45'with'45'aux_1278 v0 v1 v2 v3
              else coe seq (coe v5) (coe v2 v1)
       _ -> MAlonzo.RTE.mazUnreachableError
 -- Once.CCC.Machine.SMCore.size-with
-d_size'45'with_1294 ::
+d_size'45'with_1392 ::
   Integer -> Integer -> (Integer -> Integer) -> Integer -> Integer
-d_size'45'with_1294 v0 v1 v2 v3
+d_size'45'with_1392 v0 v1 v2 v3
   = coe
-      du_size'45'with'45'aux_1278 (coe v0) (coe v3) (coe v2)
+      du_size'45'with'45'aux_1376 (coe v0) (coe v3) (coe v2)
       (coe
          MAlonzo.Code.Data.Nat.Properties.d__'8799'__2796 (coe v3) (coe v1))
 -- Once.CCC.Machine.SMCore.AllocState
-d_AllocState_1306 a0 = ()
-data T_AllocState_1306
-  = C_mkAllocState_1446 AgdaAny
+d_AllocState_1404 a0 = ()
+data T_AllocState_1404
+  = C_mkAllocState_1548 AgdaAny
                         [MAlonzo.Code.Agda.Builtin.Sigma.T_Σ_14] Integer Integer Integer
                         (Integer -> Integer) (Integer -> Bool)
 -- Once.CCC.Machine.SMCore.AllocState.current-frame
-d_current'45'frame_1432 :: T_AllocState_1306 -> AgdaAny
-d_current'45'frame_1432 v0
+d_current'45'frame_1534 :: T_AllocState_1404 -> AgdaAny
+d_current'45'frame_1534 v0
   = case coe v0 of
-      C_mkAllocState_1446 v1 v2 v3 v4 v5 v6 v7 -> coe v1
+      C_mkAllocState_1548 v1 v2 v3 v4 v5 v6 v7 -> coe v1
       _ -> MAlonzo.RTE.mazUnreachableError
 -- Once.CCC.Machine.SMCore.AllocState.saved-frames
-d_saved'45'frames_1434 ::
-  T_AllocState_1306 -> [MAlonzo.Code.Agda.Builtin.Sigma.T_Σ_14]
-d_saved'45'frames_1434 v0
+d_saved'45'frames_1536 ::
+  T_AllocState_1404 -> [MAlonzo.Code.Agda.Builtin.Sigma.T_Σ_14]
+d_saved'45'frames_1536 v0
   = case coe v0 of
-      C_mkAllocState_1446 v1 v2 v3 v4 v5 v6 v7 -> coe v2
+      C_mkAllocState_1548 v1 v2 v3 v4 v5 v6 v7 -> coe v2
       _ -> MAlonzo.RTE.mazUnreachableError
 -- Once.CCC.Machine.SMCore.AllocState.frame-slots
-d_frame'45'slots_1436 :: T_AllocState_1306 -> Integer
-d_frame'45'slots_1436 v0
+d_frame'45'slots_1538 :: T_AllocState_1404 -> Integer
+d_frame'45'slots_1538 v0
   = case coe v0 of
-      C_mkAllocState_1446 v1 v2 v3 v4 v5 v6 v7 -> coe v3
+      C_mkAllocState_1548 v1 v2 v3 v4 v5 v6 v7 -> coe v3
       _ -> MAlonzo.RTE.mazUnreachableError
 -- Once.CCC.Machine.SMCore.AllocState.next-slot
-d_next'45'slot_1438 :: T_AllocState_1306 -> Integer
-d_next'45'slot_1438 v0
+d_next'45'slot_1540 :: T_AllocState_1404 -> Integer
+d_next'45'slot_1540 v0
   = case coe v0 of
-      C_mkAllocState_1446 v1 v2 v3 v4 v5 v6 v7 -> coe v4
+      C_mkAllocState_1548 v1 v2 v3 v4 v5 v6 v7 -> coe v4
       _ -> MAlonzo.RTE.mazUnreachableError
 -- Once.CCC.Machine.SMCore.AllocState.next-heap-ref
-d_next'45'heap'45'ref_1440 :: T_AllocState_1306 -> Integer
-d_next'45'heap'45'ref_1440 v0
+d_next'45'heap'45'ref_1542 :: T_AllocState_1404 -> Integer
+d_next'45'heap'45'ref_1542 v0
   = case coe v0 of
-      C_mkAllocState_1446 v1 v2 v3 v4 v5 v6 v7 -> coe v5
+      C_mkAllocState_1548 v1 v2 v3 v4 v5 v6 v7 -> coe v5
       _ -> MAlonzo.RTE.mazUnreachableError
 -- Once.CCC.Machine.SMCore.AllocState.block-size
-d_block'45'size_1442 :: T_AllocState_1306 -> Integer -> Integer
-d_block'45'size_1442 v0
+d_block'45'size_1544 :: T_AllocState_1404 -> Integer -> Integer
+d_block'45'size_1544 v0
   = case coe v0 of
-      C_mkAllocState_1446 v1 v2 v3 v4 v5 v6 v7 -> coe v6
+      C_mkAllocState_1548 v1 v2 v3 v4 v5 v6 v7 -> coe v6
       _ -> MAlonzo.RTE.mazUnreachableError
 -- Once.CCC.Machine.SMCore.AllocState.freed
-d_freed_1444 :: T_AllocState_1306 -> Integer -> Bool
-d_freed_1444 v0
+d_freed_1546 :: T_AllocState_1404 -> Integer -> Bool
+d_freed_1546 v0
   = case coe v0 of
-      C_mkAllocState_1446 v1 v2 v3 v4 v5 v6 v7 -> coe v7
+      C_mkAllocState_1548 v1 v2 v3 v4 v5 v6 v7 -> coe v7
       _ -> MAlonzo.RTE.mazUnreachableError
 -- Once.CCC.Machine.SMCore.MemOps.readStackLoc
-d_readStackLoc_1506 ::
-  T_LocState_966 -> AgdaAny -> Integer -> Maybe T_StoredValue_64
-d_readStackLoc_1506 v0 v1 v2 = coe d_stackMem_988 v0 v1 v2
+d_readStackLoc_1610 ::
+  T_LocState_1022 -> AgdaAny -> Integer -> Maybe T_StoredValue_64
+d_readStackLoc_1610 v0 v1 v2 = coe d_stackMem_1044 v0 v1 v2
 -- Once.CCC.Machine.SMCore.MemOps.readHeapLoc
-d_readHeapLoc_1514 ::
-  T_LocState_966 ->
+d_readHeapLoc_1618 ::
+  T_LocState_1022 ->
   MAlonzo.Code.Once.Memory.HeapAddress.T_HeapLocation_38 ->
   Maybe T_StoredValue_64
-d_readHeapLoc_1514 v0 v1 = coe d_heapMem_990 v0 v1
+d_readHeapLoc_1618 v0 v1 = coe d_heapMem_1046 v0 v1
 -- Once.CCC.Machine.SMCore.MemOps.readLoc
-d_readLoc_1520 ::
+d_readLoc_1624 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
-  T_LocState_966 ->
+  T_LocState_1022 ->
   MAlonzo.Code.Once.CCC.Machine.Locations.T_ValueLocation_12 ->
   Maybe T_StoredValue_64
-d_readLoc_1520 ~v0 v1 v2 = du_readLoc_1520 v1 v2
-du_readLoc_1520 ::
-  T_LocState_966 ->
+d_readLoc_1624 ~v0 v1 v2 = du_readLoc_1624 v1 v2
+du_readLoc_1624 ::
+  T_LocState_1022 ->
   MAlonzo.Code.Once.CCC.Machine.Locations.T_ValueLocation_12 ->
   Maybe T_StoredValue_64
-du_readLoc_1520 v0 v1
+du_readLoc_1624 v0 v1
   = case coe v1 of
       MAlonzo.Code.Once.CCC.Machine.Locations.C_AtStack_16 v2 v3
-        -> coe d_stackMem_988 v0 v2 v3
+        -> coe d_stackMem_1044 v0 v2 v3
       MAlonzo.Code.Once.CCC.Machine.Locations.C_AtDynamic_18 v2
-        -> coe d_heapMem_990 v0 v2
+        -> coe d_heapMem_1046 v0 v2
       _ -> MAlonzo.RTE.mazUnreachableError
 -- Once.CCC.Machine.SMCore.MemOps.writeStackMem-aux
-d_writeStackMem'45'aux_1540 ::
+d_writeStackMem'45'aux_1644 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
   AgdaAny ->
   AgdaAny ->
@@ -1499,14 +1600,14 @@ d_writeStackMem'45'aux_1540 ::
   MAlonzo.Code.Relation.Nullary.Decidable.Core.T_Dec_20 ->
   Maybe T_StoredValue_64 ->
   T_StoredValue_64 -> Maybe T_StoredValue_64
-d_writeStackMem'45'aux_1540 ~v0 ~v1 ~v2 ~v3 ~v4 v5 v6 v7 v8
-  = du_writeStackMem'45'aux_1540 v5 v6 v7 v8
-du_writeStackMem'45'aux_1540 ::
+d_writeStackMem'45'aux_1644 ~v0 ~v1 ~v2 ~v3 ~v4 v5 v6 v7 v8
+  = du_writeStackMem'45'aux_1644 v5 v6 v7 v8
+du_writeStackMem'45'aux_1644 ::
   MAlonzo.Code.Relation.Nullary.Decidable.Core.T_Dec_20 ->
   MAlonzo.Code.Relation.Nullary.Decidable.Core.T_Dec_20 ->
   Maybe T_StoredValue_64 ->
   T_StoredValue_64 -> Maybe T_StoredValue_64
-du_writeStackMem'45'aux_1540 v0 v1 v2 v3
+du_writeStackMem'45'aux_1644 v0 v1 v2 v3
   = case coe v0 of
       MAlonzo.Code.Relation.Nullary.Decidable.Core.C__because__32 v4 v5
         -> if coe v4
@@ -1523,21 +1624,21 @@ du_writeStackMem'45'aux_1540 v0 v1 v2 v3
              else coe seq (coe v5) (coe v2)
       _ -> MAlonzo.RTE.mazUnreachableError
 -- Once.CCC.Machine.SMCore.MemOps.writeStackMem
-d_writeStackMem_1548 ::
+d_writeStackMem_1652 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
   (AgdaAny -> Integer -> Maybe T_StoredValue_64) ->
   AgdaAny ->
   Integer ->
   T_StoredValue_64 -> AgdaAny -> Integer -> Maybe T_StoredValue_64
-d_writeStackMem_1548 v0 v1 v2 v3 v4 v5 v6
+d_writeStackMem_1652 v0 v1 v2 v3 v4 v5 v6
   = coe
-      du_writeStackMem'45'aux_1540
-      (coe MAlonzo.Code.Once.CCC.FrameSemantics.d__'8799'F__112 v0 v2 v5)
+      du_writeStackMem'45'aux_1644
+      (coe MAlonzo.Code.Once.CCC.FrameSemantics.d__'8799'F__118 v0 v2 v5)
       (coe
          MAlonzo.Code.Data.Nat.Properties.d__'8799'__2796 (coe v3) (coe v6))
       (coe v1 v5 v6) (coe v4)
 -- Once.CCC.Machine.SMCore.MemOps.clear-frame-aux
-d_clear'45'frame'45'aux_1570 ::
+d_clear'45'frame'45'aux_1674 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
   AgdaAny ->
   AgdaAny ->
@@ -1546,13 +1647,13 @@ d_clear'45'frame'45'aux_1570 ::
   MAlonzo.Code.Relation.Nullary.Decidable.Core.T_Dec_20 ->
   MAlonzo.Code.Relation.Nullary.Decidable.Core.T_Dec_20 ->
   Maybe T_StoredValue_64 -> Maybe T_StoredValue_64
-d_clear'45'frame'45'aux_1570 ~v0 ~v1 ~v2 ~v3 ~v4 v5 v6 v7
-  = du_clear'45'frame'45'aux_1570 v5 v6 v7
-du_clear'45'frame'45'aux_1570 ::
+d_clear'45'frame'45'aux_1674 ~v0 ~v1 ~v2 ~v3 ~v4 v5 v6 v7
+  = du_clear'45'frame'45'aux_1674 v5 v6 v7
+du_clear'45'frame'45'aux_1674 ::
   MAlonzo.Code.Relation.Nullary.Decidable.Core.T_Dec_20 ->
   MAlonzo.Code.Relation.Nullary.Decidable.Core.T_Dec_20 ->
   Maybe T_StoredValue_64 -> Maybe T_StoredValue_64
-du_clear'45'frame'45'aux_1570 v0 v1 v2
+du_clear'45'frame'45'aux_1674 v0 v1 v2
   = case coe v0 of
       MAlonzo.Code.Relation.Nullary.Decidable.Core.C__because__32 v3 v4
         -> if coe v3
@@ -1568,20 +1669,20 @@ du_clear'45'frame'45'aux_1570 v0 v1 v2
              else coe seq (coe v4) (coe v2)
       _ -> MAlonzo.RTE.mazUnreachableError
 -- Once.CCC.Machine.SMCore.MemOps.clear-frame
-d_clear'45'frame_1576 ::
+d_clear'45'frame_1680 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
   (AgdaAny -> Integer -> Maybe T_StoredValue_64) ->
   AgdaAny -> Integer -> AgdaAny -> Integer -> Maybe T_StoredValue_64
-d_clear'45'frame_1576 v0 v1 v2 v3 v4 v5
+d_clear'45'frame_1680 v0 v1 v2 v3 v4 v5
   = coe
-      du_clear'45'frame'45'aux_1570
-      (coe MAlonzo.Code.Once.CCC.FrameSemantics.d__'8799'F__112 v0 v2 v4)
+      du_clear'45'frame'45'aux_1674
+      (coe MAlonzo.Code.Once.CCC.FrameSemantics.d__'8799'F__118 v0 v2 v4)
       (coe
          MAlonzo.Code.Data.Nat.Properties.d__'60''63'__3172 (coe v5)
          (coe v3))
       (coe v1 v4 v5)
 -- Once.CCC.Machine.SMCore.MemOps.clear-frame-just
-d_clear'45'frame'45'just_1600 ::
+d_clear'45'frame'45'just_1704 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
   (AgdaAny -> Integer -> Maybe T_StoredValue_64) ->
   AgdaAny ->
@@ -1591,22 +1692,22 @@ d_clear'45'frame'45'just_1600 ::
   T_StoredValue_64 ->
   MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12 ->
   MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12
-d_clear'45'frame'45'just_1600 = erased
+d_clear'45'frame'45'just_1704 = erased
 -- Once.CCC.Machine.SMCore.MemOps.writeHeapMem-aux
-d_writeHeapMem'45'aux_1652 ::
+d_writeHeapMem'45'aux_1756 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
   MAlonzo.Code.Once.Memory.HeapAddress.T_HeapLocation_38 ->
   MAlonzo.Code.Once.Memory.HeapAddress.T_HeapLocation_38 ->
   MAlonzo.Code.Relation.Nullary.Decidable.Core.T_Dec_20 ->
   Maybe T_StoredValue_64 ->
   T_StoredValue_64 -> Maybe T_StoredValue_64
-d_writeHeapMem'45'aux_1652 ~v0 ~v1 ~v2 v3 v4 v5
-  = du_writeHeapMem'45'aux_1652 v3 v4 v5
-du_writeHeapMem'45'aux_1652 ::
+d_writeHeapMem'45'aux_1756 ~v0 ~v1 ~v2 v3 v4 v5
+  = du_writeHeapMem'45'aux_1756 v3 v4 v5
+du_writeHeapMem'45'aux_1756 ::
   MAlonzo.Code.Relation.Nullary.Decidable.Core.T_Dec_20 ->
   Maybe T_StoredValue_64 ->
   T_StoredValue_64 -> Maybe T_StoredValue_64
-du_writeHeapMem'45'aux_1652 v0 v1 v2
+du_writeHeapMem'45'aux_1756 v0 v1 v2
   = case coe v0 of
       MAlonzo.Code.Relation.Nullary.Decidable.Core.C__because__32 v3 v4
         -> if coe v3
@@ -1616,7 +1717,7 @@ du_writeHeapMem'45'aux_1652 v0 v1 v2
              else coe seq (coe v4) (coe v1)
       _ -> MAlonzo.RTE.mazUnreachableError
 -- Once.CCC.Machine.SMCore.MemOps.writeHeapMem
-d_writeHeapMem_1658 ::
+d_writeHeapMem_1762 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
   (MAlonzo.Code.Once.Memory.HeapAddress.T_HeapLocation_38 ->
    Maybe T_StoredValue_64) ->
@@ -1624,35 +1725,35 @@ d_writeHeapMem_1658 ::
   T_StoredValue_64 ->
   MAlonzo.Code.Once.Memory.HeapAddress.T_HeapLocation_38 ->
   Maybe T_StoredValue_64
-d_writeHeapMem_1658 ~v0 v1 v2 v3 v4
-  = du_writeHeapMem_1658 v1 v2 v3 v4
-du_writeHeapMem_1658 ::
+d_writeHeapMem_1762 ~v0 v1 v2 v3 v4
+  = du_writeHeapMem_1762 v1 v2 v3 v4
+du_writeHeapMem_1762 ::
   (MAlonzo.Code.Once.Memory.HeapAddress.T_HeapLocation_38 ->
    Maybe T_StoredValue_64) ->
   MAlonzo.Code.Once.Memory.HeapAddress.T_HeapLocation_38 ->
   T_StoredValue_64 ->
   MAlonzo.Code.Once.Memory.HeapAddress.T_HeapLocation_38 ->
   Maybe T_StoredValue_64
-du_writeHeapMem_1658 v0 v1 v2 v3
+du_writeHeapMem_1762 v0 v1 v2 v3
   = coe
-      du_writeHeapMem'45'aux_1652
+      du_writeHeapMem'45'aux_1756
       (coe
          MAlonzo.Code.Once.Memory.HeapAddress.d__'8799'HL__72 (coe v1)
          (coe v3))
       (coe v0 v3) (coe v2)
 -- Once.CCC.Machine.SMCore.MemOps.forgetHeapMem-aux
-d_forgetHeapMem'45'aux_1672 ::
+d_forgetHeapMem'45'aux_1776 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
   MAlonzo.Code.Once.Memory.HeapAddress.T_HeapLocation_38 ->
   MAlonzo.Code.Once.Memory.HeapAddress.T_HeapLocation_38 ->
   MAlonzo.Code.Relation.Nullary.Decidable.Core.T_Dec_20 ->
   Maybe T_StoredValue_64 -> Maybe T_StoredValue_64
-d_forgetHeapMem'45'aux_1672 ~v0 ~v1 ~v2 v3 v4
-  = du_forgetHeapMem'45'aux_1672 v3 v4
-du_forgetHeapMem'45'aux_1672 ::
+d_forgetHeapMem'45'aux_1776 ~v0 ~v1 ~v2 v3 v4
+  = du_forgetHeapMem'45'aux_1776 v3 v4
+du_forgetHeapMem'45'aux_1776 ::
   MAlonzo.Code.Relation.Nullary.Decidable.Core.T_Dec_20 ->
   Maybe T_StoredValue_64 -> Maybe T_StoredValue_64
-du_forgetHeapMem'45'aux_1672 v0 v1
+du_forgetHeapMem'45'aux_1776 v0 v1
   = case coe v0 of
       MAlonzo.Code.Relation.Nullary.Decidable.Core.C__because__32 v2 v3
         -> if coe v2
@@ -1661,40 +1762,40 @@ du_forgetHeapMem'45'aux_1672 v0 v1
              else coe seq (coe v3) (coe v1)
       _ -> MAlonzo.RTE.mazUnreachableError
 -- Once.CCC.Machine.SMCore.MemOps.forgetHeapMem
-d_forgetHeapMem_1676 ::
+d_forgetHeapMem_1780 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
   (MAlonzo.Code.Once.Memory.HeapAddress.T_HeapLocation_38 ->
    Maybe T_StoredValue_64) ->
   MAlonzo.Code.Once.Memory.HeapAddress.T_HeapLocation_38 ->
   MAlonzo.Code.Once.Memory.HeapAddress.T_HeapLocation_38 ->
   Maybe T_StoredValue_64
-d_forgetHeapMem_1676 ~v0 v1 v2 v3 = du_forgetHeapMem_1676 v1 v2 v3
-du_forgetHeapMem_1676 ::
+d_forgetHeapMem_1780 ~v0 v1 v2 v3 = du_forgetHeapMem_1780 v1 v2 v3
+du_forgetHeapMem_1780 ::
   (MAlonzo.Code.Once.Memory.HeapAddress.T_HeapLocation_38 ->
    Maybe T_StoredValue_64) ->
   MAlonzo.Code.Once.Memory.HeapAddress.T_HeapLocation_38 ->
   MAlonzo.Code.Once.Memory.HeapAddress.T_HeapLocation_38 ->
   Maybe T_StoredValue_64
-du_forgetHeapMem_1676 v0 v1 v2
+du_forgetHeapMem_1780 v0 v1 v2
   = coe
-      du_forgetHeapMem'45'aux_1672
+      du_forgetHeapMem'45'aux_1776
       (coe
          MAlonzo.Code.Once.Memory.HeapAddress.d__'8799'HL__72 (coe v1)
          (coe v2))
       (coe v0 v2)
 -- Once.CCC.Machine.SMCore.MemOps.clearBlock-aux
-d_clearBlock'45'aux_1688 ::
+d_clearBlock'45'aux_1792 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
   Integer ->
   Integer ->
   MAlonzo.Code.Relation.Nullary.Decidable.Core.T_Dec_20 ->
   Maybe T_StoredValue_64 -> Maybe T_StoredValue_64
-d_clearBlock'45'aux_1688 ~v0 ~v1 ~v2 v3 v4
-  = du_clearBlock'45'aux_1688 v3 v4
-du_clearBlock'45'aux_1688 ::
+d_clearBlock'45'aux_1792 ~v0 ~v1 ~v2 v3 v4
+  = du_clearBlock'45'aux_1792 v3 v4
+du_clearBlock'45'aux_1792 ::
   MAlonzo.Code.Relation.Nullary.Decidable.Core.T_Dec_20 ->
   Maybe T_StoredValue_64 -> Maybe T_StoredValue_64
-du_clearBlock'45'aux_1688 v0 v1
+du_clearBlock'45'aux_1792 v0 v1
   = case coe v0 of
       MAlonzo.Code.Relation.Nullary.Decidable.Core.C__because__32 v2 v3
         -> if coe v2
@@ -1703,23 +1804,23 @@ du_clearBlock'45'aux_1688 v0 v1
              else coe seq (coe v3) (coe v1)
       _ -> MAlonzo.RTE.mazUnreachableError
 -- Once.CCC.Machine.SMCore.MemOps.clearBlock
-d_clearBlock_1692 ::
+d_clearBlock_1796 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
   (MAlonzo.Code.Once.Memory.HeapAddress.T_HeapLocation_38 ->
    Maybe T_StoredValue_64) ->
   Integer ->
   MAlonzo.Code.Once.Memory.HeapAddress.T_HeapLocation_38 ->
   Maybe T_StoredValue_64
-d_clearBlock_1692 ~v0 v1 v2 v3 = du_clearBlock_1692 v1 v2 v3
-du_clearBlock_1692 ::
+d_clearBlock_1796 ~v0 v1 v2 v3 = du_clearBlock_1796 v1 v2 v3
+du_clearBlock_1796 ::
   (MAlonzo.Code.Once.Memory.HeapAddress.T_HeapLocation_38 ->
    Maybe T_StoredValue_64) ->
   Integer ->
   MAlonzo.Code.Once.Memory.HeapAddress.T_HeapLocation_38 ->
   Maybe T_StoredValue_64
-du_clearBlock_1692 v0 v1 v2
+du_clearBlock_1796 v0 v1 v2
   = coe
-      du_clearBlock'45'aux_1688
+      du_clearBlock'45'aux_1792
       (coe
          MAlonzo.Code.Data.Nat.Properties.d__'8799'__2796
          (coe
@@ -1729,148 +1830,148 @@ du_clearBlock_1692 v0 v1 v2
          (coe v1))
       (coe v0 v2)
 -- Once.CCC.Machine.SMCore.MemOps.writeLocToStack
-d_writeLocToStack_1700 ::
+d_writeLocToStack_1804 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
-  T_LocState_966 ->
-  AgdaAny -> Integer -> T_StoredValue_64 -> T_LocState_966
-d_writeLocToStack_1700 v0 v1 v2 v3 v4
+  T_LocState_1022 ->
+  AgdaAny -> Integer -> T_StoredValue_64 -> T_LocState_1022
+d_writeLocToStack_1804 v0 v1 v2 v3 v4
   = coe
-      C_mkLocState_1002 (coe d_regs_986 (coe v1))
+      C_mkLocState_1058 (coe d_regs_1042 (coe v1))
       (coe
-         d_writeStackMem_1548 (coe v0) (coe d_stackMem_988 (coe v1))
+         d_writeStackMem_1652 (coe v0) (coe d_stackMem_1044 (coe v1))
          (coe v2) (coe v3) (coe v4))
-      (coe d_heapMem_990 (coe v1)) (coe d_halted_992 (coe v1))
-      (coe d_ev'45'log_994 (coe v1)) (coe d_left_996 (coe v1))
-      (coe d_faulted_998 (coe v1)) (coe d_rdead_1000 (coe v1))
+      (coe d_heapMem_1046 (coe v1)) (coe d_halted_1048 (coe v1))
+      (coe d_ev'45'log_1050 (coe v1)) (coe d_left_1052 (coe v1))
+      (coe d_faulted_1054 (coe v1)) (coe d_rdead_1056 (coe v1))
 -- Once.CCC.Machine.SMCore.MemOps.writeLocToHeap
-d_writeLocToHeap_1710 ::
+d_writeLocToHeap_1814 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
-  T_LocState_966 ->
+  T_LocState_1022 ->
   MAlonzo.Code.Once.Memory.HeapAddress.T_HeapLocation_38 ->
-  T_StoredValue_64 -> T_LocState_966
-d_writeLocToHeap_1710 ~v0 v1 v2 v3
-  = du_writeLocToHeap_1710 v1 v2 v3
-du_writeLocToHeap_1710 ::
-  T_LocState_966 ->
+  T_StoredValue_64 -> T_LocState_1022
+d_writeLocToHeap_1814 ~v0 v1 v2 v3
+  = du_writeLocToHeap_1814 v1 v2 v3
+du_writeLocToHeap_1814 ::
+  T_LocState_1022 ->
   MAlonzo.Code.Once.Memory.HeapAddress.T_HeapLocation_38 ->
-  T_StoredValue_64 -> T_LocState_966
-du_writeLocToHeap_1710 v0 v1 v2
+  T_StoredValue_64 -> T_LocState_1022
+du_writeLocToHeap_1814 v0 v1 v2
   = coe
-      C_mkLocState_1002 (coe d_regs_986 (coe v0))
-      (coe d_stackMem_988 (coe v0))
+      C_mkLocState_1058 (coe d_regs_1042 (coe v0))
+      (coe d_stackMem_1044 (coe v0))
       (coe
-         du_writeHeapMem_1658 (coe d_heapMem_990 (coe v0)) (coe v1)
+         du_writeHeapMem_1762 (coe d_heapMem_1046 (coe v0)) (coe v1)
          (coe v2))
-      (coe d_halted_992 (coe v0)) (coe d_ev'45'log_994 (coe v0))
-      (coe d_left_996 (coe v0)) (coe d_faulted_998 (coe v0))
-      (coe d_rdead_1000 (coe v0))
+      (coe d_halted_1048 (coe v0)) (coe d_ev'45'log_1050 (coe v0))
+      (coe d_left_1052 (coe v0)) (coe d_faulted_1054 (coe v0))
+      (coe d_rdead_1056 (coe v0))
 -- Once.CCC.Machine.SMCore.MemOps.writeLoc
-d_writeLoc_1718 ::
+d_writeLoc_1822 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
-  T_LocState_966 ->
+  T_LocState_1022 ->
   MAlonzo.Code.Once.CCC.Machine.Locations.T_ValueLocation_12 ->
-  T_StoredValue_64 -> T_LocState_966
-d_writeLoc_1718 v0 v1 v2 v3
+  T_StoredValue_64 -> T_LocState_1022
+d_writeLoc_1822 v0 v1 v2 v3
   = case coe v2 of
       MAlonzo.Code.Once.CCC.Machine.Locations.C_AtStack_16 v4 v5
         -> coe
-             d_writeLocToStack_1700 (coe v0) (coe v1) (coe v4) (coe v5) (coe v3)
+             d_writeLocToStack_1804 (coe v0) (coe v1) (coe v4) (coe v5) (coe v3)
       MAlonzo.Code.Once.CCC.Machine.Locations.C_AtDynamic_18 v4
         -> case coe v3 of
              C_SV'45'Ptr_68 v5
                -> coe
                     seq (coe v5)
-                    (coe du_writeLocToHeap_1710 (coe v1) (coe v4) (coe v3))
+                    (coe du_writeLocToHeap_1814 (coe v1) (coe v4) (coe v3))
              C_SV'45'Tag_70 v5
-               -> coe du_writeLocToHeap_1710 (coe v1) (coe v4) (coe v3)
+               -> coe du_writeLocToHeap_1814 (coe v1) (coe v4) (coe v3)
              C_SV'45'Lit_74 v5 v6 v7
-               -> coe du_writeLocToHeap_1710 (coe v1) (coe v4) (coe v3)
+               -> coe du_writeLocToHeap_1814 (coe v1) (coe v4) (coe v3)
              C_SV'45'Code_76 v5
-               -> coe du_writeLocToHeap_1710 (coe v1) (coe v4) (coe v3)
+               -> coe du_writeLocToHeap_1814 (coe v1) (coe v4) (coe v3)
              _ -> MAlonzo.RTE.mazUnreachableError
       _ -> MAlonzo.RTE.mazUnreachableError
 -- Once.CCC.Machine.SMCore.MemOps.writeLoc-regs
-d_writeLoc'45'regs_1768 ::
+d_writeLoc'45'regs_1872 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
-  T_LocState_966 ->
+  T_LocState_1022 ->
   MAlonzo.Code.Once.CCC.Machine.Locations.T_ValueLocation_12 ->
   T_StoredValue_64 ->
   MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12
-d_writeLoc'45'regs_1768 = erased
+d_writeLoc'45'regs_1872 = erased
 -- Once.CCC.Machine.SMCore.MemOps.writeLoc-halted
-d_writeLoc'45'halted_1806 ::
+d_writeLoc'45'halted_1910 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
-  T_LocState_966 ->
+  T_LocState_1022 ->
   MAlonzo.Code.Once.CCC.Machine.Locations.T_ValueLocation_12 ->
   T_StoredValue_64 ->
   MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12
-d_writeLoc'45'halted_1806 = erased
+d_writeLoc'45'halted_1910 = erased
 -- Once.CCC.Machine.SMCore.MemOps.writeLoc-heapMem-stack
-d_writeLoc'45'heapMem'45'stack_1846 ::
-  T_LocState_966 ->
+d_writeLoc'45'heapMem'45'stack_1950 ::
+  T_LocState_1022 ->
   AgdaAny ->
   Integer ->
   T_StoredValue_64 ->
   MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12
-d_writeLoc'45'heapMem'45'stack_1846 = erased
+d_writeLoc'45'heapMem'45'stack_1950 = erased
 -- Once.CCC.Machine.SMCore.MemOps.writeLoc-regs-commute
-d_writeLoc'45'regs'45'commute_1866 ::
-  T_LocState_966 ->
+d_writeLoc'45'regs'45'commute_1970 ::
+  T_LocState_1022 ->
   AgdaAny ->
   Integer ->
   T_StoredValue_64 ->
   T_Registers_128 -> MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12
-d_writeLoc'45'regs'45'commute_1866 = erased
+d_writeLoc'45'regs'45'commute_1970 = erased
 -- Once.CCC.Machine.SMCore.MemOps.writeLoc-preserves-other-stack-aux
-d_writeLoc'45'preserves'45'other'45'stack'45'aux_1894 ::
+d_writeLoc'45'preserves'45'other'45'stack'45'aux_1998 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
   AgdaAny ->
   AgdaAny ->
   Integer ->
   Integer ->
-  T_LocState_966 ->
+  T_LocState_1022 ->
   T_StoredValue_64 ->
   MAlonzo.Code.Relation.Nullary.Decidable.Core.T_Dec_20 ->
   MAlonzo.Code.Relation.Nullary.Decidable.Core.T_Dec_20 ->
   (MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12 ->
    MAlonzo.Code.Data.Irrelevant.T_Irrelevant_20) ->
   MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12
-d_writeLoc'45'preserves'45'other'45'stack'45'aux_1894 = erased
+d_writeLoc'45'preserves'45'other'45'stack'45'aux_1998 = erased
 -- Once.CCC.Machine.SMCore.MemOps.writeLoc-preserves-other
-d_writeLoc'45'preserves'45'other_1926 ::
+d_writeLoc'45'preserves'45'other_2030 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
-  T_LocState_966 ->
+  T_LocState_1022 ->
   MAlonzo.Code.Once.CCC.Machine.Locations.T_ValueLocation_12 ->
   MAlonzo.Code.Once.CCC.Machine.Locations.T_ValueLocation_12 ->
   T_StoredValue_64 ->
   (MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12 ->
    MAlonzo.Code.Data.Irrelevant.T_Irrelevant_20) ->
   MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12
-d_writeLoc'45'preserves'45'other_1926 = erased
+d_writeLoc'45'preserves'45'other_2030 = erased
 -- Once.CCC.Machine.SMCore.MemOps.writeLoc-read-same-stack
-d_writeLoc'45'read'45'same'45'stack_2204 ::
+d_writeLoc'45'read'45'same'45'stack_2308 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
-  T_LocState_966 ->
+  T_LocState_1022 ->
   AgdaAny ->
   Integer ->
   T_StoredValue_64 ->
   MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12
-d_writeLoc'45'read'45'same'45'stack_2204 = erased
+d_writeLoc'45'read'45'same'45'stack_2308 = erased
 -- Once.CCC.Machine.SMCore.LocSourceExt
-d_LocSourceExt_2256 a0 = ()
-data T_LocSourceExt_2256
-  = C_Loc_2260 MAlonzo.Code.Once.CCC.Machine.Locations.T_ValueLocation_12 |
-    C_IndReg_2262 T_AbstractReg_54 | C_IndRegSuc_2264 T_AbstractReg_54
+d_LocSourceExt_2360 a0 = ()
+data T_LocSourceExt_2360
+  = C_Loc_2364 MAlonzo.Code.Once.CCC.Machine.Locations.T_ValueLocation_12 |
+    C_IndReg_2366 T_AbstractReg_54 | C_IndRegSuc_2368 T_AbstractReg_54
 -- Once.CCC.Machine.SMCore.sv-as-loc
-d_sv'45'as'45'loc_2268 ::
+d_sv'45'as'45'loc_2372 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
   T_StoredValue_64 ->
   Maybe MAlonzo.Code.Once.CCC.Machine.Locations.T_ValueLocation_12
-d_sv'45'as'45'loc_2268 ~v0 v1 = du_sv'45'as'45'loc_2268 v1
-du_sv'45'as'45'loc_2268 ::
+d_sv'45'as'45'loc_2372 ~v0 v1 = du_sv'45'as'45'loc_2372 v1
+du_sv'45'as'45'loc_2372 ::
   T_StoredValue_64 ->
   Maybe MAlonzo.Code.Once.CCC.Machine.Locations.T_ValueLocation_12
-du_sv'45'as'45'loc_2268 v0
+du_sv'45'as'45'loc_2372 v0
   = case coe v0 of
       C_SV'45'Ptr_68 v1
         -> coe MAlonzo.Code.Agda.Builtin.Maybe.C_just_16 (coe v1)
@@ -1882,27 +1983,27 @@ du_sv'45'as'45'loc_2268 v0
         -> coe MAlonzo.Code.Agda.Builtin.Maybe.C_nothing_18
       _ -> MAlonzo.RTE.mazUnreachableError
 -- Once.CCC.Machine.SMCore.resolveSourceExt
-d_resolveSourceExt_2274 ::
+d_resolveSourceExt_2378 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
   T_Registers_128 ->
-  T_LocSourceExt_2256 ->
+  T_LocSourceExt_2360 ->
   Maybe MAlonzo.Code.Once.CCC.Machine.Locations.T_ValueLocation_12
-d_resolveSourceExt_2274 ~v0 v1 v2 = du_resolveSourceExt_2274 v1 v2
-du_resolveSourceExt_2274 ::
+d_resolveSourceExt_2378 ~v0 v1 v2 = du_resolveSourceExt_2378 v1 v2
+du_resolveSourceExt_2378 ::
   T_Registers_128 ->
-  T_LocSourceExt_2256 ->
+  T_LocSourceExt_2360 ->
   Maybe MAlonzo.Code.Once.CCC.Machine.Locations.T_ValueLocation_12
-du_resolveSourceExt_2274 v0 v1
+du_resolveSourceExt_2378 v0 v1
   = case coe v1 of
-      C_Loc_2260 v2
+      C_Loc_2364 v2
         -> coe MAlonzo.Code.Agda.Builtin.Maybe.C_just_16 (coe v2)
-      C_IndReg_2262 v2
+      C_IndReg_2366 v2
         -> coe
-             du_sv'45'as'45'loc_2268 (coe du_readReg_172 (coe v0) (coe v2))
-      C_IndRegSuc_2264 v2
+             du_sv'45'as'45'loc_2372 (coe du_readReg_172 (coe v0) (coe v2))
+      C_IndRegSuc_2368 v2
         -> let v3
                  = coe
-                     du_sv'45'as'45'loc_2268 (coe du_readReg_172 (coe v0) (coe v2)) in
+                     du_sv'45'as'45'loc_2372 (coe du_readReg_172 (coe v0) (coe v2)) in
            coe
              (case coe v3 of
                 MAlonzo.Code.Agda.Builtin.Maybe.C_just_16 v4
@@ -1913,21 +2014,21 @@ du_resolveSourceExt_2274 v0 v1
                 _ -> MAlonzo.RTE.mazUnreachableError)
       _ -> MAlonzo.RTE.mazUnreachableError
 -- Once.CCC.Machine.SMCore.Instr
-d_Instr_2304 a0 = ()
-data T_Instr_2304
-  = C_load_2308 T_AbstractReg_54 T_LocSourceExt_2256 |
-    C_store_2310 T_LocSourceExt_2256 T_AbstractReg_54 |
-    C_mov_2312 T_AbstractReg_54 T_AbstractReg_54
+d_Instr_2408 a0 = ()
+data T_Instr_2408
+  = C_load_2412 T_AbstractReg_54 T_LocSourceExt_2360 |
+    C_store_2414 T_LocSourceExt_2360 T_AbstractReg_54 |
+    C_mov_2416 T_AbstractReg_54 T_AbstractReg_54
 -- Once.CCC.Machine.SMCore.win-pick
-d_win'45'pick_2316 ::
+d_win'45'pick_2420 ::
   () ->
   MAlonzo.Code.Relation.Nullary.Decidable.Core.T_Dec_20 ->
   Bool -> Bool -> Bool
-d_win'45'pick_2316 ~v0 v1 v2 v3 = du_win'45'pick_2316 v1 v2 v3
-du_win'45'pick_2316 ::
+d_win'45'pick_2420 ~v0 v1 v2 v3 = du_win'45'pick_2420 v1 v2 v3
+du_win'45'pick_2420 ::
   MAlonzo.Code.Relation.Nullary.Decidable.Core.T_Dec_20 ->
   Bool -> Bool -> Bool
-du_win'45'pick_2316 v0 v1 v2
+du_win'45'pick_2420 v0 v1 v2
   = case coe v0 of
       MAlonzo.Code.Relation.Nullary.Decidable.Core.C__because__32 v3 v4
         -> if coe v3
@@ -1937,13 +2038,13 @@ du_win'45'pick_2316 v0 v1 v2
              else coe seq (coe v4) (coe v2)
       _ -> MAlonzo.RTE.mazUnreachableError
 -- Once.CCC.Machine.SMCore.ExecFinal._.clear-frame
-d_clear'45'frame_2332 ::
+d_clear'45'frame_2436 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
   (AgdaAny -> Integer -> Maybe T_StoredValue_64) ->
   AgdaAny -> Integer -> AgdaAny -> Integer -> Maybe T_StoredValue_64
-d_clear'45'frame_2332 v0 = coe d_clear'45'frame_1576 (coe v0)
+d_clear'45'frame_2436 v0 = coe d_clear'45'frame_1680 (coe v0)
 -- Once.CCC.Machine.SMCore.ExecFinal._.clear-frame-aux
-d_clear'45'frame'45'aux_2334 ::
+d_clear'45'frame'45'aux_2438 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
   AgdaAny ->
   AgdaAny ->
@@ -1952,8 +2053,8 @@ d_clear'45'frame'45'aux_2334 ::
   MAlonzo.Code.Relation.Nullary.Decidable.Core.T_Dec_20 ->
   MAlonzo.Code.Relation.Nullary.Decidable.Core.T_Dec_20 ->
   Maybe T_StoredValue_64 -> Maybe T_StoredValue_64
-d_clear'45'frame'45'aux_2334 ~v0 = du_clear'45'frame'45'aux_2334
-du_clear'45'frame'45'aux_2334 ::
+d_clear'45'frame'45'aux_2438 ~v0 = du_clear'45'frame'45'aux_2438
+du_clear'45'frame'45'aux_2438 ::
   AgdaAny ->
   AgdaAny ->
   Integer ->
@@ -1961,10 +2062,10 @@ du_clear'45'frame'45'aux_2334 ::
   MAlonzo.Code.Relation.Nullary.Decidable.Core.T_Dec_20 ->
   MAlonzo.Code.Relation.Nullary.Decidable.Core.T_Dec_20 ->
   Maybe T_StoredValue_64 -> Maybe T_StoredValue_64
-du_clear'45'frame'45'aux_2334 v0 v1 v2 v3 v4 v5 v6
-  = coe du_clear'45'frame'45'aux_1570 v4 v5 v6
+du_clear'45'frame'45'aux_2438 v0 v1 v2 v3 v4 v5 v6
+  = coe du_clear'45'frame'45'aux_1674 v4 v5 v6
 -- Once.CCC.Machine.SMCore.ExecFinal._.clear-frame-just
-d_clear'45'frame'45'just_2336 ::
+d_clear'45'frame'45'just_2440 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
   (AgdaAny -> Integer -> Maybe T_StoredValue_64) ->
   AgdaAny ->
@@ -1974,93 +2075,93 @@ d_clear'45'frame'45'just_2336 ::
   T_StoredValue_64 ->
   MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12 ->
   MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12
-d_clear'45'frame'45'just_2336 = erased
+d_clear'45'frame'45'just_2440 = erased
 -- Once.CCC.Machine.SMCore.ExecFinal._.clearBlock
-d_clearBlock_2338 ::
+d_clearBlock_2442 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
   (MAlonzo.Code.Once.Memory.HeapAddress.T_HeapLocation_38 ->
    Maybe T_StoredValue_64) ->
   Integer ->
   MAlonzo.Code.Once.Memory.HeapAddress.T_HeapLocation_38 ->
   Maybe T_StoredValue_64
-d_clearBlock_2338 ~v0 = du_clearBlock_2338
-du_clearBlock_2338 ::
+d_clearBlock_2442 ~v0 = du_clearBlock_2442
+du_clearBlock_2442 ::
   (MAlonzo.Code.Once.Memory.HeapAddress.T_HeapLocation_38 ->
    Maybe T_StoredValue_64) ->
   Integer ->
   MAlonzo.Code.Once.Memory.HeapAddress.T_HeapLocation_38 ->
   Maybe T_StoredValue_64
-du_clearBlock_2338 = coe du_clearBlock_1692
+du_clearBlock_2442 = coe du_clearBlock_1796
 -- Once.CCC.Machine.SMCore.ExecFinal._.clearBlock-aux
-d_clearBlock'45'aux_2340 ::
+d_clearBlock'45'aux_2444 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
   Integer ->
   Integer ->
   MAlonzo.Code.Relation.Nullary.Decidable.Core.T_Dec_20 ->
   Maybe T_StoredValue_64 -> Maybe T_StoredValue_64
-d_clearBlock'45'aux_2340 ~v0 = du_clearBlock'45'aux_2340
-du_clearBlock'45'aux_2340 ::
+d_clearBlock'45'aux_2444 ~v0 = du_clearBlock'45'aux_2444
+du_clearBlock'45'aux_2444 ::
   Integer ->
   Integer ->
   MAlonzo.Code.Relation.Nullary.Decidable.Core.T_Dec_20 ->
   Maybe T_StoredValue_64 -> Maybe T_StoredValue_64
-du_clearBlock'45'aux_2340 v0 v1 v2 v3
-  = coe du_clearBlock'45'aux_1688 v2 v3
+du_clearBlock'45'aux_2444 v0 v1 v2 v3
+  = coe du_clearBlock'45'aux_1792 v2 v3
 -- Once.CCC.Machine.SMCore.ExecFinal._.forgetHeapMem
-d_forgetHeapMem_2342 ::
+d_forgetHeapMem_2446 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
   (MAlonzo.Code.Once.Memory.HeapAddress.T_HeapLocation_38 ->
    Maybe T_StoredValue_64) ->
   MAlonzo.Code.Once.Memory.HeapAddress.T_HeapLocation_38 ->
   MAlonzo.Code.Once.Memory.HeapAddress.T_HeapLocation_38 ->
   Maybe T_StoredValue_64
-d_forgetHeapMem_2342 ~v0 = du_forgetHeapMem_2342
-du_forgetHeapMem_2342 ::
+d_forgetHeapMem_2446 ~v0 = du_forgetHeapMem_2446
+du_forgetHeapMem_2446 ::
   (MAlonzo.Code.Once.Memory.HeapAddress.T_HeapLocation_38 ->
    Maybe T_StoredValue_64) ->
   MAlonzo.Code.Once.Memory.HeapAddress.T_HeapLocation_38 ->
   MAlonzo.Code.Once.Memory.HeapAddress.T_HeapLocation_38 ->
   Maybe T_StoredValue_64
-du_forgetHeapMem_2342 = coe du_forgetHeapMem_1676
+du_forgetHeapMem_2446 = coe du_forgetHeapMem_1780
 -- Once.CCC.Machine.SMCore.ExecFinal._.forgetHeapMem-aux
-d_forgetHeapMem'45'aux_2344 ::
+d_forgetHeapMem'45'aux_2448 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
   MAlonzo.Code.Once.Memory.HeapAddress.T_HeapLocation_38 ->
   MAlonzo.Code.Once.Memory.HeapAddress.T_HeapLocation_38 ->
   MAlonzo.Code.Relation.Nullary.Decidable.Core.T_Dec_20 ->
   Maybe T_StoredValue_64 -> Maybe T_StoredValue_64
-d_forgetHeapMem'45'aux_2344 ~v0 = du_forgetHeapMem'45'aux_2344
-du_forgetHeapMem'45'aux_2344 ::
+d_forgetHeapMem'45'aux_2448 ~v0 = du_forgetHeapMem'45'aux_2448
+du_forgetHeapMem'45'aux_2448 ::
   MAlonzo.Code.Once.Memory.HeapAddress.T_HeapLocation_38 ->
   MAlonzo.Code.Once.Memory.HeapAddress.T_HeapLocation_38 ->
   MAlonzo.Code.Relation.Nullary.Decidable.Core.T_Dec_20 ->
   Maybe T_StoredValue_64 -> Maybe T_StoredValue_64
-du_forgetHeapMem'45'aux_2344 v0 v1 v2 v3
-  = coe du_forgetHeapMem'45'aux_1672 v2 v3
+du_forgetHeapMem'45'aux_2448 v0 v1 v2 v3
+  = coe du_forgetHeapMem'45'aux_1776 v2 v3
 -- Once.CCC.Machine.SMCore.ExecFinal._.readHeapLoc
-d_readHeapLoc_2346 ::
-  T_LocState_966 ->
+d_readHeapLoc_2450 ::
+  T_LocState_1022 ->
   MAlonzo.Code.Once.Memory.HeapAddress.T_HeapLocation_38 ->
   Maybe T_StoredValue_64
-d_readHeapLoc_2346 v0 v1 = coe d_heapMem_990 v0 v1
+d_readHeapLoc_2450 v0 v1 = coe d_heapMem_1046 v0 v1
 -- Once.CCC.Machine.SMCore.ExecFinal._.readLoc
-d_readLoc_2348 ::
+d_readLoc_2452 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
-  T_LocState_966 ->
+  T_LocState_1022 ->
   MAlonzo.Code.Once.CCC.Machine.Locations.T_ValueLocation_12 ->
   Maybe T_StoredValue_64
-d_readLoc_2348 ~v0 = du_readLoc_2348
-du_readLoc_2348 ::
-  T_LocState_966 ->
+d_readLoc_2452 ~v0 = du_readLoc_2452
+du_readLoc_2452 ::
+  T_LocState_1022 ->
   MAlonzo.Code.Once.CCC.Machine.Locations.T_ValueLocation_12 ->
   Maybe T_StoredValue_64
-du_readLoc_2348 = coe du_readLoc_1520
+du_readLoc_2452 = coe du_readLoc_1624
 -- Once.CCC.Machine.SMCore.ExecFinal._.readStackLoc
-d_readStackLoc_2350 ::
-  T_LocState_966 -> AgdaAny -> Integer -> Maybe T_StoredValue_64
-d_readStackLoc_2350 v0 v1 v2 = coe d_stackMem_988 v0 v1 v2
+d_readStackLoc_2454 ::
+  T_LocState_1022 -> AgdaAny -> Integer -> Maybe T_StoredValue_64
+d_readStackLoc_2454 v0 v1 v2 = coe d_stackMem_1044 v0 v1 v2
 -- Once.CCC.Machine.SMCore.ExecFinal._.writeHeapMem
-d_writeHeapMem_2352 ::
+d_writeHeapMem_2456 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
   (MAlonzo.Code.Once.Memory.HeapAddress.T_HeapLocation_38 ->
    Maybe T_StoredValue_64) ->
@@ -2068,134 +2169,134 @@ d_writeHeapMem_2352 ::
   T_StoredValue_64 ->
   MAlonzo.Code.Once.Memory.HeapAddress.T_HeapLocation_38 ->
   Maybe T_StoredValue_64
-d_writeHeapMem_2352 ~v0 = du_writeHeapMem_2352
-du_writeHeapMem_2352 ::
+d_writeHeapMem_2456 ~v0 = du_writeHeapMem_2456
+du_writeHeapMem_2456 ::
   (MAlonzo.Code.Once.Memory.HeapAddress.T_HeapLocation_38 ->
    Maybe T_StoredValue_64) ->
   MAlonzo.Code.Once.Memory.HeapAddress.T_HeapLocation_38 ->
   T_StoredValue_64 ->
   MAlonzo.Code.Once.Memory.HeapAddress.T_HeapLocation_38 ->
   Maybe T_StoredValue_64
-du_writeHeapMem_2352 = coe du_writeHeapMem_1658
+du_writeHeapMem_2456 = coe du_writeHeapMem_1762
 -- Once.CCC.Machine.SMCore.ExecFinal._.writeHeapMem-aux
-d_writeHeapMem'45'aux_2354 ::
+d_writeHeapMem'45'aux_2458 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
   MAlonzo.Code.Once.Memory.HeapAddress.T_HeapLocation_38 ->
   MAlonzo.Code.Once.Memory.HeapAddress.T_HeapLocation_38 ->
   MAlonzo.Code.Relation.Nullary.Decidable.Core.T_Dec_20 ->
   Maybe T_StoredValue_64 ->
   T_StoredValue_64 -> Maybe T_StoredValue_64
-d_writeHeapMem'45'aux_2354 ~v0 = du_writeHeapMem'45'aux_2354
-du_writeHeapMem'45'aux_2354 ::
+d_writeHeapMem'45'aux_2458 ~v0 = du_writeHeapMem'45'aux_2458
+du_writeHeapMem'45'aux_2458 ::
   MAlonzo.Code.Once.Memory.HeapAddress.T_HeapLocation_38 ->
   MAlonzo.Code.Once.Memory.HeapAddress.T_HeapLocation_38 ->
   MAlonzo.Code.Relation.Nullary.Decidable.Core.T_Dec_20 ->
   Maybe T_StoredValue_64 ->
   T_StoredValue_64 -> Maybe T_StoredValue_64
-du_writeHeapMem'45'aux_2354 v0 v1 v2 v3 v4
-  = coe du_writeHeapMem'45'aux_1652 v2 v3 v4
+du_writeHeapMem'45'aux_2458 v0 v1 v2 v3 v4
+  = coe du_writeHeapMem'45'aux_1756 v2 v3 v4
 -- Once.CCC.Machine.SMCore.ExecFinal._.writeLoc
-d_writeLoc_2356 ::
+d_writeLoc_2460 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
-  T_LocState_966 ->
+  T_LocState_1022 ->
   MAlonzo.Code.Once.CCC.Machine.Locations.T_ValueLocation_12 ->
-  T_StoredValue_64 -> T_LocState_966
-d_writeLoc_2356 v0 = coe d_writeLoc_1718 (coe v0)
+  T_StoredValue_64 -> T_LocState_1022
+d_writeLoc_2460 v0 = coe d_writeLoc_1822 (coe v0)
 -- Once.CCC.Machine.SMCore.ExecFinal._.writeLoc-halted
-d_writeLoc'45'halted_2358 ::
+d_writeLoc'45'halted_2462 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
-  T_LocState_966 ->
+  T_LocState_1022 ->
   MAlonzo.Code.Once.CCC.Machine.Locations.T_ValueLocation_12 ->
   T_StoredValue_64 ->
   MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12
-d_writeLoc'45'halted_2358 = erased
+d_writeLoc'45'halted_2462 = erased
 -- Once.CCC.Machine.SMCore.ExecFinal._.writeLoc-heapMem-stack
-d_writeLoc'45'heapMem'45'stack_2360 ::
-  T_LocState_966 ->
+d_writeLoc'45'heapMem'45'stack_2464 ::
+  T_LocState_1022 ->
   AgdaAny ->
   Integer ->
   T_StoredValue_64 ->
   MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12
-d_writeLoc'45'heapMem'45'stack_2360 = erased
+d_writeLoc'45'heapMem'45'stack_2464 = erased
 -- Once.CCC.Machine.SMCore.ExecFinal._.writeLoc-preserves-other
-d_writeLoc'45'preserves'45'other_2362 ::
+d_writeLoc'45'preserves'45'other_2466 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
-  T_LocState_966 ->
+  T_LocState_1022 ->
   MAlonzo.Code.Once.CCC.Machine.Locations.T_ValueLocation_12 ->
   MAlonzo.Code.Once.CCC.Machine.Locations.T_ValueLocation_12 ->
   T_StoredValue_64 ->
   (MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12 ->
    MAlonzo.Code.Data.Irrelevant.T_Irrelevant_20) ->
   MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12
-d_writeLoc'45'preserves'45'other_2362 = erased
+d_writeLoc'45'preserves'45'other_2466 = erased
 -- Once.CCC.Machine.SMCore.ExecFinal._.writeLoc-preserves-other-stack-aux
-d_writeLoc'45'preserves'45'other'45'stack'45'aux_2364 ::
+d_writeLoc'45'preserves'45'other'45'stack'45'aux_2468 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
   AgdaAny ->
   AgdaAny ->
   Integer ->
   Integer ->
-  T_LocState_966 ->
+  T_LocState_1022 ->
   T_StoredValue_64 ->
   MAlonzo.Code.Relation.Nullary.Decidable.Core.T_Dec_20 ->
   MAlonzo.Code.Relation.Nullary.Decidable.Core.T_Dec_20 ->
   (MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12 ->
    MAlonzo.Code.Data.Irrelevant.T_Irrelevant_20) ->
   MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12
-d_writeLoc'45'preserves'45'other'45'stack'45'aux_2364 = erased
+d_writeLoc'45'preserves'45'other'45'stack'45'aux_2468 = erased
 -- Once.CCC.Machine.SMCore.ExecFinal._.writeLoc-read-same-stack
-d_writeLoc'45'read'45'same'45'stack_2366 ::
+d_writeLoc'45'read'45'same'45'stack_2470 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
-  T_LocState_966 ->
+  T_LocState_1022 ->
   AgdaAny ->
   Integer ->
   T_StoredValue_64 ->
   MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12
-d_writeLoc'45'read'45'same'45'stack_2366 = erased
+d_writeLoc'45'read'45'same'45'stack_2470 = erased
 -- Once.CCC.Machine.SMCore.ExecFinal._.writeLoc-regs
-d_writeLoc'45'regs_2368 ::
+d_writeLoc'45'regs_2472 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
-  T_LocState_966 ->
+  T_LocState_1022 ->
   MAlonzo.Code.Once.CCC.Machine.Locations.T_ValueLocation_12 ->
   T_StoredValue_64 ->
   MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12
-d_writeLoc'45'regs_2368 = erased
+d_writeLoc'45'regs_2472 = erased
 -- Once.CCC.Machine.SMCore.ExecFinal._.writeLoc-regs-commute
-d_writeLoc'45'regs'45'commute_2370 ::
-  T_LocState_966 ->
+d_writeLoc'45'regs'45'commute_2474 ::
+  T_LocState_1022 ->
   AgdaAny ->
   Integer ->
   T_StoredValue_64 ->
   T_Registers_128 -> MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12
-d_writeLoc'45'regs'45'commute_2370 = erased
+d_writeLoc'45'regs'45'commute_2474 = erased
 -- Once.CCC.Machine.SMCore.ExecFinal._.writeLocToHeap
-d_writeLocToHeap_2372 ::
+d_writeLocToHeap_2476 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
-  T_LocState_966 ->
+  T_LocState_1022 ->
   MAlonzo.Code.Once.Memory.HeapAddress.T_HeapLocation_38 ->
-  T_StoredValue_64 -> T_LocState_966
-d_writeLocToHeap_2372 ~v0 = du_writeLocToHeap_2372
-du_writeLocToHeap_2372 ::
-  T_LocState_966 ->
+  T_StoredValue_64 -> T_LocState_1022
+d_writeLocToHeap_2476 ~v0 = du_writeLocToHeap_2476
+du_writeLocToHeap_2476 ::
+  T_LocState_1022 ->
   MAlonzo.Code.Once.Memory.HeapAddress.T_HeapLocation_38 ->
-  T_StoredValue_64 -> T_LocState_966
-du_writeLocToHeap_2372 = coe du_writeLocToHeap_1710
+  T_StoredValue_64 -> T_LocState_1022
+du_writeLocToHeap_2476 = coe du_writeLocToHeap_1814
 -- Once.CCC.Machine.SMCore.ExecFinal._.writeLocToStack
-d_writeLocToStack_2374 ::
+d_writeLocToStack_2478 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
-  T_LocState_966 ->
-  AgdaAny -> Integer -> T_StoredValue_64 -> T_LocState_966
-d_writeLocToStack_2374 v0 = coe d_writeLocToStack_1700 (coe v0)
+  T_LocState_1022 ->
+  AgdaAny -> Integer -> T_StoredValue_64 -> T_LocState_1022
+d_writeLocToStack_2478 v0 = coe d_writeLocToStack_1804 (coe v0)
 -- Once.CCC.Machine.SMCore.ExecFinal._.writeStackMem
-d_writeStackMem_2376 ::
+d_writeStackMem_2480 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
   (AgdaAny -> Integer -> Maybe T_StoredValue_64) ->
   AgdaAny ->
   Integer ->
   T_StoredValue_64 -> AgdaAny -> Integer -> Maybe T_StoredValue_64
-d_writeStackMem_2376 v0 = coe d_writeStackMem_1548 (coe v0)
+d_writeStackMem_2480 v0 = coe d_writeStackMem_1652 (coe v0)
 -- Once.CCC.Machine.SMCore.ExecFinal._.writeStackMem-aux
-d_writeStackMem'45'aux_2378 ::
+d_writeStackMem'45'aux_2482 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
   AgdaAny ->
   AgdaAny ->
@@ -2205,8 +2306,8 @@ d_writeStackMem'45'aux_2378 ::
   MAlonzo.Code.Relation.Nullary.Decidable.Core.T_Dec_20 ->
   Maybe T_StoredValue_64 ->
   T_StoredValue_64 -> Maybe T_StoredValue_64
-d_writeStackMem'45'aux_2378 ~v0 = du_writeStackMem'45'aux_2378
-du_writeStackMem'45'aux_2378 ::
+d_writeStackMem'45'aux_2482 ~v0 = du_writeStackMem'45'aux_2482
+du_writeStackMem'45'aux_2482 ::
   AgdaAny ->
   AgdaAny ->
   Integer ->
@@ -2215,92 +2316,96 @@ du_writeStackMem'45'aux_2378 ::
   MAlonzo.Code.Relation.Nullary.Decidable.Core.T_Dec_20 ->
   Maybe T_StoredValue_64 ->
   T_StoredValue_64 -> Maybe T_StoredValue_64
-du_writeStackMem'45'aux_2378 v0 v1 v2 v3 v4 v5 v6 v7
-  = coe du_writeStackMem'45'aux_1540 v4 v5 v6 v7
+du_writeStackMem'45'aux_2482 v0 v1 v2 v3 v4 v5 v6 v7
+  = coe du_writeStackMem'45'aux_1644 v4 v5 v6 v7
 -- Once.CCC.Machine.SMCore.ExecFinal.exec-load-with-value
-d_exec'45'load'45'with'45'value_2380 ::
+d_exec'45'load'45'with'45'value_2484 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
   T_AbstractReg_54 ->
-  Maybe T_StoredValue_64 -> T_LocState_966 -> T_LocState_966
-d_exec'45'load'45'with'45'value_2380 ~v0 v1 v2
-  = du_exec'45'load'45'with'45'value_2380 v1 v2
-du_exec'45'load'45'with'45'value_2380 ::
+  Maybe T_StoredValue_64 -> T_LocState_1022 -> T_LocState_1022
+d_exec'45'load'45'with'45'value_2484 ~v0 v1 v2
+  = du_exec'45'load'45'with'45'value_2484 v1 v2
+du_exec'45'load'45'with'45'value_2484 ::
   T_AbstractReg_54 ->
-  Maybe T_StoredValue_64 -> T_LocState_966 -> T_LocState_966
-du_exec'45'load'45'with'45'value_2380 v0 v1
+  Maybe T_StoredValue_64 -> T_LocState_1022 -> T_LocState_1022
+du_exec'45'load'45'with'45'value_2484 v0 v1
   = case coe v1 of
       MAlonzo.Code.Agda.Builtin.Maybe.C_just_16 v2
         -> coe
              (\ v3 ->
                 coe
-                  C_mkLocState_1002 (coe du_writeReg_184 (d_regs_986 (coe v3)) v0 v2)
-                  (coe d_stackMem_988 (coe v3)) (coe d_heapMem_990 (coe v3))
-                  (coe d_halted_992 (coe v3)) (coe d_ev'45'log_994 (coe v3))
-                  (coe d_left_996 (coe v3)) (coe d_faulted_998 (coe v3))
-                  (coe d_rdead_1000 (coe v3)))
+                  C_mkLocState_1058
+                  (coe du_writeReg_184 (d_regs_1042 (coe v3)) v0 v2)
+                  (coe d_stackMem_1044 (coe v3)) (coe d_heapMem_1046 (coe v3))
+                  (coe d_halted_1048 (coe v3)) (coe d_ev'45'log_1050 (coe v3))
+                  (coe d_left_1052 (coe v3)) (coe d_faulted_1054 (coe v3))
+                  (coe d_rdead_1056 (coe v3)))
       MAlonzo.Code.Agda.Builtin.Maybe.C_nothing_18
         -> coe
              (\ v2 ->
                 coe
-                  C_mkLocState_1002 (coe d_regs_986 (coe v2))
-                  (coe d_stackMem_988 (coe v2)) (coe d_heapMem_990 (coe v2))
+                  C_mkLocState_1058 (coe d_regs_1042 (coe v2))
+                  (coe d_stackMem_1044 (coe v2)) (coe d_heapMem_1046 (coe v2))
                   (coe MAlonzo.Code.Agda.Builtin.Bool.C_true_10)
-                  (coe d_ev'45'log_994 (coe v2)) (coe d_left_996 (coe v2))
+                  (coe d_ev'45'log_1050 (coe v2)) (coe d_left_1052 (coe v2))
                   (coe MAlonzo.Code.Agda.Builtin.Bool.C_true_10)
-                  (coe d_rdead_1000 (coe v2)))
+                  (coe d_rdead_1056 (coe v2)))
       _ -> MAlonzo.RTE.mazUnreachableError
 -- Once.CCC.Machine.SMCore.ExecFinal.exec-load-via-resolved
-d_exec'45'load'45'via'45'resolved_2392 ::
+d_exec'45'load'45'via'45'resolved_2496 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
   T_AbstractReg_54 ->
   Maybe MAlonzo.Code.Once.CCC.Machine.Locations.T_ValueLocation_12 ->
-  T_LocState_966 -> T_LocState_966
-d_exec'45'load'45'via'45'resolved_2392 ~v0 v1 v2
-  = du_exec'45'load'45'via'45'resolved_2392 v1 v2
-du_exec'45'load'45'via'45'resolved_2392 ::
+  T_LocState_1022 -> T_LocState_1022
+d_exec'45'load'45'via'45'resolved_2496 ~v0 v1 v2
+  = du_exec'45'load'45'via'45'resolved_2496 v1 v2
+du_exec'45'load'45'via'45'resolved_2496 ::
   T_AbstractReg_54 ->
   Maybe MAlonzo.Code.Once.CCC.Machine.Locations.T_ValueLocation_12 ->
-  T_LocState_966 -> T_LocState_966
-du_exec'45'load'45'via'45'resolved_2392 v0 v1
+  T_LocState_1022 -> T_LocState_1022
+du_exec'45'load'45'via'45'resolved_2496 v0 v1
   = case coe v1 of
       MAlonzo.Code.Agda.Builtin.Maybe.C_just_16 v2
         -> coe
              (\ v3 ->
                 coe
-                  du_exec'45'load'45'with'45'value_2380 v0
-                  (coe du_readLoc_1520 (coe v3) (coe v2)) v3)
+                  du_exec'45'load'45'with'45'value_2484 v0
+                  (coe du_readLoc_1624 (coe v3) (coe v2)) v3)
       MAlonzo.Code.Agda.Builtin.Maybe.C_nothing_18
         -> coe
              (\ v2 ->
                 coe
-                  C_mkLocState_1002 (coe d_regs_986 (coe v2))
-                  (coe d_stackMem_988 (coe v2)) (coe d_heapMem_990 (coe v2))
+                  C_mkLocState_1058 (coe d_regs_1042 (coe v2))
+                  (coe d_stackMem_1044 (coe v2)) (coe d_heapMem_1046 (coe v2))
                   (coe MAlonzo.Code.Agda.Builtin.Bool.C_true_10)
-                  (coe d_ev'45'log_994 (coe v2)) (coe d_left_996 (coe v2))
+                  (coe d_ev'45'log_1050 (coe v2)) (coe d_left_1052 (coe v2))
                   (coe MAlonzo.Code.Agda.Builtin.Bool.C_true_10)
-                  (coe d_rdead_1000 (coe v2)))
+                  (coe d_rdead_1056 (coe v2)))
       _ -> MAlonzo.RTE.mazUnreachableError
 -- Once.CCC.Machine.SMCore.ExecFinal.rec-load-value
-d_rec'45'load'45'value_2404 ::
+d_rec'45'load'45'value_2508 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
   T_AbstractReg_54 ->
-  Maybe T_StoredValue_64 -> Bool -> T_LocState_966 -> T_LocState_966
-d_rec'45'load'45'value_2404 ~v0 v1 v2
-  = du_rec'45'load'45'value_2404 v1 v2
-du_rec'45'load'45'value_2404 ::
+  Maybe T_StoredValue_64 ->
+  Bool -> T_LocState_1022 -> T_LocState_1022
+d_rec'45'load'45'value_2508 ~v0 v1 v2
+  = du_rec'45'load'45'value_2508 v1 v2
+du_rec'45'load'45'value_2508 ::
   T_AbstractReg_54 ->
-  Maybe T_StoredValue_64 -> Bool -> T_LocState_966 -> T_LocState_966
-du_rec'45'load'45'value_2404 v0 v1
+  Maybe T_StoredValue_64 ->
+  Bool -> T_LocState_1022 -> T_LocState_1022
+du_rec'45'load'45'value_2508 v0 v1
   = case coe v1 of
       MAlonzo.Code.Agda.Builtin.Maybe.C_just_16 v2
         -> coe
              (\ v3 v4 ->
                 coe
-                  C_mkLocState_1002 (coe du_writeReg_184 (d_regs_986 (coe v4)) v0 v2)
-                  (coe d_stackMem_988 (coe v4)) (coe d_heapMem_990 (coe v4))
-                  (coe d_halted_992 (coe v4)) (coe d_ev'45'log_994 (coe v4))
-                  (coe d_left_996 (coe v4)) (coe d_faulted_998 (coe v4))
-                  (coe d_rdead_1000 (coe v4)))
+                  C_mkLocState_1058
+                  (coe du_writeReg_184 (d_regs_1042 (coe v4)) v0 v2)
+                  (coe d_stackMem_1044 (coe v4)) (coe d_heapMem_1046 (coe v4))
+                  (coe d_halted_1048 (coe v4)) (coe d_ev'45'log_1050 (coe v4))
+                  (coe d_left_1052 (coe v4)) (coe d_faulted_1054 (coe v4))
+                  (coe d_rdead_1056 (coe v4)))
       MAlonzo.Code.Agda.Builtin.Maybe.C_nothing_18
         -> coe
              (\ v2 ->
@@ -2308,67 +2413,67 @@ du_rec'45'load'45'value_2404 v0 v1
                   then coe
                          (\ v3 ->
                             coe
-                              C_mkLocState_1002
-                              (coe du_drop'45'bit_440 (coe d_regs_986 (coe v3)) (coe v0))
-                              (coe d_stackMem_988 (coe v3)) (coe d_heapMem_990 (coe v3))
-                              (coe d_halted_992 (coe v3)) (coe d_ev'45'log_994 (coe v3))
-                              (coe d_left_996 (coe v3)) (coe d_faulted_998 (coe v3))
-                              (coe d_rdead_1000 (coe v3)))
+                              C_mkLocState_1058
+                              (coe du_drop'45'bit_440 (coe d_regs_1042 (coe v3)) (coe v0))
+                              (coe d_stackMem_1044 (coe v3)) (coe d_heapMem_1046 (coe v3))
+                              (coe d_halted_1048 (coe v3)) (coe d_ev'45'log_1050 (coe v3))
+                              (coe d_left_1052 (coe v3)) (coe d_faulted_1054 (coe v3))
+                              (coe d_rdead_1056 (coe v3)))
                   else coe
                          (\ v3 ->
                             coe
-                              C_mkLocState_1002 (coe d_regs_986 (coe v3))
-                              (coe d_stackMem_988 (coe v3)) (coe d_heapMem_990 (coe v3))
+                              C_mkLocState_1058 (coe d_regs_1042 (coe v3))
+                              (coe d_stackMem_1044 (coe v3)) (coe d_heapMem_1046 (coe v3))
                               (coe MAlonzo.Code.Agda.Builtin.Bool.C_true_10)
-                              (coe d_ev'45'log_994 (coe v3)) (coe d_left_996 (coe v3))
+                              (coe d_ev'45'log_1050 (coe v3)) (coe d_left_1052 (coe v3))
                               (coe MAlonzo.Code.Agda.Builtin.Bool.C_true_10)
-                              (coe d_rdead_1000 (coe v3))))
+                              (coe d_rdead_1056 (coe v3))))
       _ -> MAlonzo.RTE.mazUnreachableError
 -- Once.CCC.Machine.SMCore.ExecFinal.rec-load
-d_rec'45'load_2422 ::
+d_rec'45'load_2526 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
   T_AbstractReg_54 ->
   Integer ->
   Maybe MAlonzo.Code.Once.CCC.Machine.Locations.T_ValueLocation_12 ->
-  T_LocState_966 -> T_LocState_966
-d_rec'45'load_2422 ~v0 v1 v2 v3 = du_rec'45'load_2422 v1 v2 v3
-du_rec'45'load_2422 ::
+  T_LocState_1022 -> T_LocState_1022
+d_rec'45'load_2526 ~v0 v1 v2 v3 = du_rec'45'load_2526 v1 v2 v3
+du_rec'45'load_2526 ::
   T_AbstractReg_54 ->
   Integer ->
   Maybe MAlonzo.Code.Once.CCC.Machine.Locations.T_ValueLocation_12 ->
-  T_LocState_966 -> T_LocState_966
-du_rec'45'load_2422 v0 v1 v2
+  T_LocState_1022 -> T_LocState_1022
+du_rec'45'load_2526 v0 v1 v2
   = case coe v2 of
       MAlonzo.Code.Agda.Builtin.Maybe.C_just_16 v3
         -> coe
              (\ v4 ->
                 coe
-                  du_rec'45'load'45'value_2404 v0
-                  (coe du_readLoc_1520 (coe v4) (coe v3)) (coe d_rdead_1000 v4 v1)
+                  du_rec'45'load'45'value_2508 v0
+                  (coe du_readLoc_1624 (coe v4) (coe v3)) (coe d_rdead_1056 v4 v1)
                   v4)
       MAlonzo.Code.Agda.Builtin.Maybe.C_nothing_18
         -> coe
              (\ v3 ->
                 coe
-                  C_mkLocState_1002 (coe d_regs_986 (coe v3))
-                  (coe d_stackMem_988 (coe v3)) (coe d_heapMem_990 (coe v3))
+                  C_mkLocState_1058 (coe d_regs_1042 (coe v3))
+                  (coe d_stackMem_1044 (coe v3)) (coe d_heapMem_1046 (coe v3))
                   (coe MAlonzo.Code.Agda.Builtin.Bool.C_true_10)
-                  (coe d_ev'45'log_994 (coe v3)) (coe d_left_996 (coe v3))
+                  (coe d_ev'45'log_1050 (coe v3)) (coe d_left_1052 (coe v3))
                   (coe MAlonzo.Code.Agda.Builtin.Bool.C_true_10)
-                  (coe d_rdead_1000 (coe v3)))
+                  (coe d_rdead_1056 (coe v3)))
       _ -> MAlonzo.RTE.mazUnreachableError
 -- Once.CCC.Machine.SMCore.ExecFinal.rec-forget
-d_rec'45'forget_2438 ::
+d_rec'45'forget_2542 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
   Integer ->
   Maybe MAlonzo.Code.Once.CCC.Machine.Locations.T_ValueLocation_12 ->
-  T_LocState_966 -> T_LocState_966
-d_rec'45'forget_2438 ~v0 v1 v2 = du_rec'45'forget_2438 v1 v2
-du_rec'45'forget_2438 ::
+  T_LocState_1022 -> T_LocState_1022
+d_rec'45'forget_2542 ~v0 v1 v2 = du_rec'45'forget_2542 v1 v2
+du_rec'45'forget_2542 ::
   Integer ->
   Maybe MAlonzo.Code.Once.CCC.Machine.Locations.T_ValueLocation_12 ->
-  T_LocState_966 -> T_LocState_966
-du_rec'45'forget_2438 v0 v1
+  T_LocState_1022 -> T_LocState_1022
+du_rec'45'forget_2542 v0 v1
   = case coe v1 of
       MAlonzo.Code.Agda.Builtin.Maybe.C_just_16 v2
         -> case coe v2 of
@@ -2376,114 +2481,114 @@ du_rec'45'forget_2438 v0 v1
                -> coe
                     (\ v5 ->
                        coe
-                         C_mkLocState_1002 (coe d_regs_986 (coe v5))
-                         (coe d_stackMem_988 (coe v5)) (coe d_heapMem_990 (coe v5))
+                         C_mkLocState_1058 (coe d_regs_1042 (coe v5))
+                         (coe d_stackMem_1044 (coe v5)) (coe d_heapMem_1046 (coe v5))
                          (coe MAlonzo.Code.Agda.Builtin.Bool.C_true_10)
-                         (coe d_ev'45'log_994 (coe v5)) (coe d_left_996 (coe v5))
+                         (coe d_ev'45'log_1050 (coe v5)) (coe d_left_1052 (coe v5))
                          (coe MAlonzo.Code.Agda.Builtin.Bool.C_true_10)
-                         (coe d_rdead_1000 (coe v5)))
+                         (coe d_rdead_1056 (coe v5)))
              MAlonzo.Code.Once.CCC.Machine.Locations.C_AtDynamic_18 v3
                -> coe
                     (\ v4 ->
                        coe
-                         C_mkLocState_1002 (coe d_regs_986 (coe v4))
-                         (coe d_stackMem_988 (coe v4))
-                         (coe du_forgetHeapMem_1676 (coe d_heapMem_990 (coe v4)) (coe v3))
-                         (coe d_halted_992 (coe v4)) (coe d_ev'45'log_994 (coe v4))
-                         (coe d_left_996 (coe v4)) (coe d_faulted_998 (coe v4))
+                         C_mkLocState_1058 (coe d_regs_1042 (coe v4))
+                         (coe d_stackMem_1044 (coe v4))
+                         (coe du_forgetHeapMem_1780 (coe d_heapMem_1046 (coe v4)) (coe v3))
+                         (coe d_halted_1048 (coe v4)) (coe d_ev'45'log_1050 (coe v4))
+                         (coe d_left_1052 (coe v4)) (coe d_faulted_1054 (coe v4))
                          (coe
                             du_gp'45'upd_160 (coe v0)
                             (coe MAlonzo.Code.Agda.Builtin.Bool.C_true_10)
-                            (coe d_rdead_1000 (coe v4))))
+                            (coe d_rdead_1056 (coe v4))))
              _ -> MAlonzo.RTE.mazUnreachableError
       MAlonzo.Code.Agda.Builtin.Maybe.C_nothing_18
         -> coe
              (\ v2 ->
                 coe
-                  C_mkLocState_1002 (coe d_regs_986 (coe v2))
-                  (coe d_stackMem_988 (coe v2)) (coe d_heapMem_990 (coe v2))
+                  C_mkLocState_1058 (coe d_regs_1042 (coe v2))
+                  (coe d_stackMem_1044 (coe v2)) (coe d_heapMem_1046 (coe v2))
                   (coe MAlonzo.Code.Agda.Builtin.Bool.C_true_10)
-                  (coe d_ev'45'log_994 (coe v2)) (coe d_left_996 (coe v2))
+                  (coe d_ev'45'log_1050 (coe v2)) (coe d_left_1052 (coe v2))
                   (coe MAlonzo.Code.Agda.Builtin.Bool.C_true_10)
-                  (coe d_rdead_1000 (coe v2)))
+                  (coe d_rdead_1056 (coe v2)))
       _ -> MAlonzo.RTE.mazUnreachableError
 -- Once.CCC.Machine.SMCore.ExecFinal.exec-store-via-resolved
-d_exec'45'store'45'via'45'resolved_2454 ::
+d_exec'45'store'45'via'45'resolved_2558 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
   Maybe MAlonzo.Code.Once.CCC.Machine.Locations.T_ValueLocation_12 ->
-  T_StoredValue_64 -> T_LocState_966 -> T_LocState_966
-d_exec'45'store'45'via'45'resolved_2454 v0 v1
+  T_StoredValue_64 -> T_LocState_1022 -> T_LocState_1022
+d_exec'45'store'45'via'45'resolved_2558 v0 v1
   = case coe v1 of
       MAlonzo.Code.Agda.Builtin.Maybe.C_just_16 v2
         -> coe
-             (\ v3 v4 -> d_writeLoc_1718 (coe v0) (coe v4) (coe v2) (coe v3))
+             (\ v3 v4 -> d_writeLoc_1822 (coe v0) (coe v4) (coe v2) (coe v3))
       MAlonzo.Code.Agda.Builtin.Maybe.C_nothing_18
         -> coe
              (\ v2 v3 ->
                 coe
-                  C_mkLocState_1002 (coe d_regs_986 (coe v3))
-                  (coe d_stackMem_988 (coe v3)) (coe d_heapMem_990 (coe v3))
+                  C_mkLocState_1058 (coe d_regs_1042 (coe v3))
+                  (coe d_stackMem_1044 (coe v3)) (coe d_heapMem_1046 (coe v3))
                   (coe MAlonzo.Code.Agda.Builtin.Bool.C_true_10)
-                  (coe d_ev'45'log_994 (coe v3)) (coe d_left_996 (coe v3))
+                  (coe d_ev'45'log_1050 (coe v3)) (coe d_left_1052 (coe v3))
                   (coe MAlonzo.Code.Agda.Builtin.Bool.C_true_10)
-                  (coe d_rdead_1000 (coe v3)))
+                  (coe d_rdead_1056 (coe v3)))
       _ -> MAlonzo.RTE.mazUnreachableError
 -- Once.CCC.Machine.SMCore.ExecFinal.rec-store
-d_rec'45'store_2464 ::
+d_rec'45'store_2568 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
   Integer ->
   Maybe MAlonzo.Code.Once.CCC.Machine.Locations.T_ValueLocation_12 ->
-  Bool -> T_StoredValue_64 -> T_LocState_966 -> T_LocState_966
-d_rec'45'store_2464 v0 v1 v2 v3 v4 v5
+  Bool -> T_StoredValue_64 -> T_LocState_1022 -> T_LocState_1022
+d_rec'45'store_2568 v0 v1 v2 v3 v4 v5
   = coe
       MAlonzo.Code.Data.Bool.Base.du_if_then_else__44 (coe v3)
-      (coe d_exec'45'store'45'via'45'resolved_2454 v0 v2 v4 v5)
-      (coe du_rec'45'forget_2438 v1 v2 v5)
+      (coe d_exec'45'store'45'via'45'resolved_2558 v0 v2 v4 v5)
+      (coe du_rec'45'forget_2542 v1 v2 v5)
 -- Once.CCC.Machine.SMCore.ExecFinal.exec-load-at-resolved
-d_exec'45'load'45'at'45'resolved_2476 ::
+d_exec'45'load'45'at'45'resolved_2580 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
   Integer ->
   T_AbstractReg_54 ->
   Maybe MAlonzo.Code.Once.CCC.Machine.Locations.T_ValueLocation_12 ->
-  T_LocState_966 -> T_LocState_966
-d_exec'45'load'45'at'45'resolved_2476 ~v0 v1 v2 v3
-  = du_exec'45'load'45'at'45'resolved_2476 v1 v2 v3
-du_exec'45'load'45'at'45'resolved_2476 ::
+  T_LocState_1022 -> T_LocState_1022
+d_exec'45'load'45'at'45'resolved_2580 ~v0 v1 v2 v3
+  = du_exec'45'load'45'at'45'resolved_2580 v1 v2 v3
+du_exec'45'load'45'at'45'resolved_2580 ::
   Integer ->
   T_AbstractReg_54 ->
   Maybe MAlonzo.Code.Once.CCC.Machine.Locations.T_ValueLocation_12 ->
-  T_LocState_966 -> T_LocState_966
-du_exec'45'load'45'at'45'resolved_2476 v0 v1 v2
+  T_LocState_1022 -> T_LocState_1022
+du_exec'45'load'45'at'45'resolved_2580 v0 v1 v2
   = case coe v2 of
       MAlonzo.Code.Agda.Builtin.Maybe.C_just_16 v3
         -> coe
              (\ v4 ->
                 coe
-                  du_exec'45'load'45'with'45'value_2380 v1
+                  du_exec'45'load'45'with'45'value_2484 v1
                   (coe
-                     du_readLoc_1520 (coe v4) (coe du_offsetLoc_90 (coe v3) (coe v0)))
+                     du_readLoc_1624 (coe v4) (coe du_offsetLoc_90 (coe v3) (coe v0)))
                   v4)
       MAlonzo.Code.Agda.Builtin.Maybe.C_nothing_18
         -> coe
              (\ v3 ->
                 coe
-                  C_mkLocState_1002 (coe d_regs_986 (coe v3))
-                  (coe d_stackMem_988 (coe v3)) (coe d_heapMem_990 (coe v3))
+                  C_mkLocState_1058 (coe d_regs_1042 (coe v3))
+                  (coe d_stackMem_1044 (coe v3)) (coe d_heapMem_1046 (coe v3))
                   (coe MAlonzo.Code.Agda.Builtin.Bool.C_true_10)
-                  (coe d_ev'45'log_994 (coe v3)) (coe d_left_996 (coe v3))
+                  (coe d_ev'45'log_1050 (coe v3)) (coe d_left_1052 (coe v3))
                   (coe MAlonzo.Code.Agda.Builtin.Bool.C_true_10)
-                  (coe d_rdead_1000 (coe v3)))
+                  (coe d_rdead_1056 (coe v3)))
       _ -> MAlonzo.RTE.mazUnreachableError
 -- Once.CCC.Machine.SMCore.ExecFinal.in-block?
-d_in'45'block'63'_2492 ::
+d_in'45'block'63'_2596 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
   (Integer -> Integer) ->
   MAlonzo.Code.Once.CCC.Machine.Locations.T_ValueLocation_12 -> Bool
-d_in'45'block'63'_2492 ~v0 v1 v2 = du_in'45'block'63'_2492 v1 v2
-du_in'45'block'63'_2492 ::
+d_in'45'block'63'_2596 ~v0 v1 v2 = du_in'45'block'63'_2596 v1 v2
+du_in'45'block'63'_2596 ::
   (Integer -> Integer) ->
   MAlonzo.Code.Once.CCC.Machine.Locations.T_ValueLocation_12 -> Bool
-du_in'45'block'63'_2492 v0 v1
+du_in'45'block'63'_2596 v0 v1
   = case coe v1 of
       MAlonzo.Code.Once.CCC.Machine.Locations.C_AtStack_16 v2 v3
         -> coe MAlonzo.Code.Agda.Builtin.Bool.C_true_10
@@ -2499,190 +2604,190 @@ du_in'45'block'63'_2492 v0 v1
                       MAlonzo.Code.Once.Memory.HeapAddress.d_heap'45'ref_44 (coe v2))))
       _ -> MAlonzo.RTE.mazUnreachableError
 -- Once.CCC.Machine.SMCore.ExecFinal.exec-store-in-block
-d_exec'45'store'45'in'45'block_2500 ::
+d_exec'45'store'45'in'45'block_2604 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
   Bool ->
   MAlonzo.Code.Once.CCC.Machine.Locations.T_ValueLocation_12 ->
-  T_StoredValue_64 -> T_LocState_966 -> T_LocState_966
-d_exec'45'store'45'in'45'block_2500 v0 v1
+  T_StoredValue_64 -> T_LocState_1022 -> T_LocState_1022
+d_exec'45'store'45'in'45'block_2604 v0 v1
   = if coe v1
       then coe
-             (\ v2 v3 v4 -> d_writeLoc_1718 (coe v0) (coe v4) (coe v2) (coe v3))
+             (\ v2 v3 v4 -> d_writeLoc_1822 (coe v0) (coe v4) (coe v2) (coe v3))
       else coe
              (\ v2 v3 v4 ->
                 coe
-                  C_mkLocState_1002 (coe d_regs_986 (coe v4))
-                  (coe d_stackMem_988 (coe v4)) (coe d_heapMem_990 (coe v4))
+                  C_mkLocState_1058 (coe d_regs_1042 (coe v4))
+                  (coe d_stackMem_1044 (coe v4)) (coe d_heapMem_1046 (coe v4))
                   (coe MAlonzo.Code.Agda.Builtin.Bool.C_true_10)
-                  (coe d_ev'45'log_994 (coe v4)) (coe d_left_996 (coe v4))
+                  (coe d_ev'45'log_1050 (coe v4)) (coe d_left_1052 (coe v4))
                   (coe MAlonzo.Code.Agda.Builtin.Bool.C_true_10)
-                  (coe d_rdead_1000 (coe v4)))
+                  (coe d_rdead_1056 (coe v4)))
 -- Once.CCC.Machine.SMCore.ExecFinal.exec-store-at-resolved
-d_exec'45'store'45'at'45'resolved_2510 ::
+d_exec'45'store'45'at'45'resolved_2614 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
   (Integer -> Integer) ->
   Integer ->
   Maybe MAlonzo.Code.Once.CCC.Machine.Locations.T_ValueLocation_12 ->
-  T_StoredValue_64 -> T_LocState_966 -> T_LocState_966
-d_exec'45'store'45'at'45'resolved_2510 v0 v1 v2 v3
+  T_StoredValue_64 -> T_LocState_1022 -> T_LocState_1022
+d_exec'45'store'45'at'45'resolved_2614 v0 v1 v2 v3
   = case coe v3 of
       MAlonzo.Code.Agda.Builtin.Maybe.C_just_16 v4
         -> coe
              (\ v5 v6 ->
                 coe
-                  d_exec'45'store'45'in'45'block_2500 v0
+                  d_exec'45'store'45'in'45'block_2604 v0
                   (coe
-                     du_in'45'block'63'_2492 (coe v1)
+                     du_in'45'block'63'_2596 (coe v1)
                      (coe du_offsetLoc_90 (coe v4) (coe v2)))
                   (coe du_offsetLoc_90 (coe v4) (coe v2)) v5 v6)
       MAlonzo.Code.Agda.Builtin.Maybe.C_nothing_18
         -> coe
              (\ v4 v5 ->
                 coe
-                  C_mkLocState_1002 (coe d_regs_986 (coe v5))
-                  (coe d_stackMem_988 (coe v5)) (coe d_heapMem_990 (coe v5))
+                  C_mkLocState_1058 (coe d_regs_1042 (coe v5))
+                  (coe d_stackMem_1044 (coe v5)) (coe d_heapMem_1046 (coe v5))
                   (coe MAlonzo.Code.Agda.Builtin.Bool.C_true_10)
-                  (coe d_ev'45'log_994 (coe v5)) (coe d_left_996 (coe v5))
+                  (coe d_ev'45'log_1050 (coe v5)) (coe d_left_1052 (coe v5))
                   (coe MAlonzo.Code.Agda.Builtin.Bool.C_true_10)
-                  (coe d_rdead_1000 (coe v5)))
+                  (coe d_rdead_1056 (coe v5)))
       _ -> MAlonzo.RTE.mazUnreachableError
 -- Once.CCC.Machine.SMCore.ExecFinal.exec-addr-in-block
-d_exec'45'addr'45'in'45'block_2528 ::
+d_exec'45'addr'45'in'45'block_2632 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
   T_AbstractReg_54 ->
   Bool ->
   MAlonzo.Code.Once.CCC.Machine.Locations.T_ValueLocation_12 ->
-  T_LocState_966 -> T_LocState_966
-d_exec'45'addr'45'in'45'block_2528 ~v0 v1 v2
-  = du_exec'45'addr'45'in'45'block_2528 v1 v2
-du_exec'45'addr'45'in'45'block_2528 ::
+  T_LocState_1022 -> T_LocState_1022
+d_exec'45'addr'45'in'45'block_2632 ~v0 v1 v2
+  = du_exec'45'addr'45'in'45'block_2632 v1 v2
+du_exec'45'addr'45'in'45'block_2632 ::
   T_AbstractReg_54 ->
   Bool ->
   MAlonzo.Code.Once.CCC.Machine.Locations.T_ValueLocation_12 ->
-  T_LocState_966 -> T_LocState_966
-du_exec'45'addr'45'in'45'block_2528 v0 v1
+  T_LocState_1022 -> T_LocState_1022
+du_exec'45'addr'45'in'45'block_2632 v0 v1
   = if coe v1
       then coe
              (\ v2 v3 ->
                 coe
-                  C_mkLocState_1002
+                  C_mkLocState_1058
                   (coe
-                     du_writeReg_184 (d_regs_986 (coe v3)) v0
+                     du_writeReg_184 (d_regs_1042 (coe v3)) v0
                      (coe C_SV'45'Ptr_68 (coe v2)))
-                  (coe d_stackMem_988 (coe v3)) (coe d_heapMem_990 (coe v3))
-                  (coe d_halted_992 (coe v3)) (coe d_ev'45'log_994 (coe v3))
-                  (coe d_left_996 (coe v3)) (coe d_faulted_998 (coe v3))
-                  (coe d_rdead_1000 (coe v3)))
+                  (coe d_stackMem_1044 (coe v3)) (coe d_heapMem_1046 (coe v3))
+                  (coe d_halted_1048 (coe v3)) (coe d_ev'45'log_1050 (coe v3))
+                  (coe d_left_1052 (coe v3)) (coe d_faulted_1054 (coe v3))
+                  (coe d_rdead_1056 (coe v3)))
       else coe
              (\ v2 v3 ->
                 coe
-                  C_mkLocState_1002 (coe d_regs_986 (coe v3))
-                  (coe d_stackMem_988 (coe v3)) (coe d_heapMem_990 (coe v3))
+                  C_mkLocState_1058 (coe d_regs_1042 (coe v3))
+                  (coe d_stackMem_1044 (coe v3)) (coe d_heapMem_1046 (coe v3))
                   (coe MAlonzo.Code.Agda.Builtin.Bool.C_true_10)
-                  (coe d_ev'45'log_994 (coe v3)) (coe d_left_996 (coe v3))
+                  (coe d_ev'45'log_1050 (coe v3)) (coe d_left_1052 (coe v3))
                   (coe MAlonzo.Code.Agda.Builtin.Bool.C_true_10)
-                  (coe d_rdead_1000 (coe v3)))
+                  (coe d_rdead_1056 (coe v3)))
 -- Once.CCC.Machine.SMCore.ExecFinal.exec-addr-at-resolved
-d_exec'45'addr'45'at'45'resolved_2540 ::
+d_exec'45'addr'45'at'45'resolved_2644 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
   T_AbstractReg_54 ->
   (Integer -> Integer) ->
   Integer ->
   Maybe MAlonzo.Code.Once.CCC.Machine.Locations.T_ValueLocation_12 ->
-  T_LocState_966 -> T_LocState_966
-d_exec'45'addr'45'at'45'resolved_2540 ~v0 v1 v2 v3 v4
-  = du_exec'45'addr'45'at'45'resolved_2540 v1 v2 v3 v4
-du_exec'45'addr'45'at'45'resolved_2540 ::
+  T_LocState_1022 -> T_LocState_1022
+d_exec'45'addr'45'at'45'resolved_2644 ~v0 v1 v2 v3 v4
+  = du_exec'45'addr'45'at'45'resolved_2644 v1 v2 v3 v4
+du_exec'45'addr'45'at'45'resolved_2644 ::
   T_AbstractReg_54 ->
   (Integer -> Integer) ->
   Integer ->
   Maybe MAlonzo.Code.Once.CCC.Machine.Locations.T_ValueLocation_12 ->
-  T_LocState_966 -> T_LocState_966
-du_exec'45'addr'45'at'45'resolved_2540 v0 v1 v2 v3
+  T_LocState_1022 -> T_LocState_1022
+du_exec'45'addr'45'at'45'resolved_2644 v0 v1 v2 v3
   = case coe v3 of
       MAlonzo.Code.Agda.Builtin.Maybe.C_just_16 v4
         -> coe
              (\ v5 ->
                 coe
-                  du_exec'45'addr'45'in'45'block_2528 v0
+                  du_exec'45'addr'45'in'45'block_2632 v0
                   (coe
-                     du_in'45'block'63'_2492 (coe v1)
+                     du_in'45'block'63'_2596 (coe v1)
                      (coe du_offsetLoc_90 (coe v4) (coe v2)))
                   (coe du_offsetLoc_90 (coe v4) (coe v2)) v5)
       MAlonzo.Code.Agda.Builtin.Maybe.C_nothing_18
         -> coe
              (\ v4 ->
                 coe
-                  C_mkLocState_1002 (coe d_regs_986 (coe v4))
-                  (coe d_stackMem_988 (coe v4)) (coe d_heapMem_990 (coe v4))
+                  C_mkLocState_1058 (coe d_regs_1042 (coe v4))
+                  (coe d_stackMem_1044 (coe v4)) (coe d_heapMem_1046 (coe v4))
                   (coe MAlonzo.Code.Agda.Builtin.Bool.C_true_10)
-                  (coe d_ev'45'log_994 (coe v4)) (coe d_left_996 (coe v4))
+                  (coe d_ev'45'log_1050 (coe v4)) (coe d_left_1052 (coe v4))
                   (coe MAlonzo.Code.Agda.Builtin.Bool.C_true_10)
-                  (coe d_rdead_1000 (coe v4)))
+                  (coe d_rdead_1056 (coe v4)))
       _ -> MAlonzo.RTE.mazUnreachableError
 -- Once.CCC.Machine.SMCore.ExecFinal.live-frames
-d_live'45'frames_2560 ::
-  T_AllocState_1306 -> [MAlonzo.Code.Agda.Builtin.Sigma.T_Σ_14]
-d_live'45'frames_2560 v0
+d_live'45'frames_2664 ::
+  T_AllocState_1404 -> [MAlonzo.Code.Agda.Builtin.Sigma.T_Σ_14]
+d_live'45'frames_2664 v0
   = coe
       MAlonzo.Code.Agda.Builtin.List.C__'8759'__22
       (coe
          MAlonzo.Code.Agda.Builtin.Sigma.C__'44'__32
-         (coe d_current'45'frame_1432 (coe v0))
-         (coe d_frame'45'slots_1436 (coe v0)))
-      (coe d_saved'45'frames_1434 (coe v0))
+         (coe d_current'45'frame_1534 (coe v0))
+         (coe d_frame'45'slots_1538 (coe v0)))
+      (coe d_saved'45'frames_1536 (coe v0))
 -- Once.CCC.Machine.SMCore.ExecFinal.in-window
-d_in'45'window_2564 ::
+d_in'45'window_2668 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
   [MAlonzo.Code.Agda.Builtin.Sigma.T_Σ_14] ->
   AgdaAny -> Integer -> Bool
-d_in'45'window_2564 v0 v1 v2 v3
+d_in'45'window_2668 v0 v1 v2 v3
   = case coe v1 of
       [] -> coe MAlonzo.Code.Agda.Builtin.Bool.C_false_8
       (:) v4 v5
         -> case coe v4 of
              MAlonzo.Code.Agda.Builtin.Sigma.C__'44'__32 v6 v7
                -> coe
-                    du_win'45'pick_2316
-                    (coe MAlonzo.Code.Once.CCC.FrameSemantics.d__'8799'F__112 v0 v6 v2)
+                    du_win'45'pick_2420
+                    (coe MAlonzo.Code.Once.CCC.FrameSemantics.d__'8799'F__118 v0 v6 v2)
                     (coe ltInt (coe v3) (coe v7))
-                    (coe d_in'45'window_2564 (coe v0) (coe v5) (coe v2) (coe v3))
+                    (coe d_in'45'window_2668 (coe v0) (coe v5) (coe v2) (coe v3))
              _ -> MAlonzo.RTE.mazUnreachableError
       _ -> MAlonzo.RTE.mazUnreachableError
 -- Once.CCC.Machine.SMCore.ExecFinal.stack-gate
-d_stack'45'gate_2580 ::
+d_stack'45'gate_2684 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
   Bool ->
   MAlonzo.Code.Once.CCC.Machine.Locations.T_ValueLocation_12 ->
   Maybe MAlonzo.Code.Once.CCC.Machine.Locations.T_ValueLocation_12
-d_stack'45'gate_2580 ~v0 v1 v2 = du_stack'45'gate_2580 v1 v2
-du_stack'45'gate_2580 ::
+d_stack'45'gate_2684 ~v0 v1 v2 = du_stack'45'gate_2684 v1 v2
+du_stack'45'gate_2684 ::
   Bool ->
   MAlonzo.Code.Once.CCC.Machine.Locations.T_ValueLocation_12 ->
   Maybe MAlonzo.Code.Once.CCC.Machine.Locations.T_ValueLocation_12
-du_stack'45'gate_2580 v0 v1
+du_stack'45'gate_2684 v0 v1
   = if coe v0
       then coe MAlonzo.Code.Agda.Builtin.Maybe.C_just_16 (coe v1)
       else coe MAlonzo.Code.Agda.Builtin.Maybe.C_nothing_18
 -- Once.CCC.Machine.SMCore.ExecFinal.live-size
-d_live'45'size_2584 :: T_AllocState_1306 -> Integer -> Integer
-d_live'45'size_2584 v0 v1
+d_live'45'size_2688 :: T_AllocState_1404 -> Integer -> Integer
+d_live'45'size_2688 v0 v1
   = coe
       MAlonzo.Code.Data.Bool.Base.du_if_then_else__44
-      (coe d_freed_1444 v0 v1) (coe (0 :: Integer))
-      (coe d_block'45'size_1442 v0 v1)
+      (coe d_freed_1546 v0 v1) (coe (0 :: Integer))
+      (coe d_block'45'size_1544 v0 v1)
 -- Once.CCC.Machine.SMCore.ExecFinal.rec-at
-d_rec'45'at_2590 ::
+d_rec'45'at_2694 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
   Integer ->
   Integer ->
   Maybe MAlonzo.Code.Once.CCC.Machine.Locations.T_ValueLocation_12
-d_rec'45'at_2590 ~v0 v1 v2 = du_rec'45'at_2590 v1 v2
-du_rec'45'at_2590 ::
+d_rec'45'at_2694 ~v0 v1 v2 = du_rec'45'at_2694 v1 v2
+du_rec'45'at_2694 ::
   Integer ->
   Integer ->
   Maybe MAlonzo.Code.Once.CCC.Machine.Locations.T_ValueLocation_12
-du_rec'45'at_2590 v0 v1
+du_rec'45'at_2694 v0 v1
   = case coe v0 of
       0 -> coe MAlonzo.Code.Agda.Builtin.Maybe.C_nothing_18
       _ -> coe
@@ -2696,43 +2801,43 @@ du_rec'45'at_2590 v0 v1
                       (coe (0 :: Integer)))
                    (coe v1)))
 -- Once.CCC.Machine.SMCore.ExecFinal.rec-gate
-d_rec'45'gate_2594 ::
+d_rec'45'gate_2698 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
-  T_AllocState_1306 ->
+  T_AllocState_1404 ->
   Integer ->
   Maybe MAlonzo.Code.Once.CCC.Machine.Locations.T_ValueLocation_12
-d_rec'45'gate_2594 ~v0 v1 v2 = du_rec'45'gate_2594 v1 v2
-du_rec'45'gate_2594 ::
-  T_AllocState_1306 ->
+d_rec'45'gate_2698 ~v0 v1 v2 = du_rec'45'gate_2698 v1 v2
+du_rec'45'gate_2698 ::
+  T_AllocState_1404 ->
   Integer ->
   Maybe MAlonzo.Code.Once.CCC.Machine.Locations.T_ValueLocation_12
-du_rec'45'gate_2594 v0 v1
+du_rec'45'gate_2698 v0 v1
   = coe
-      du_rec'45'at_2590 (coe d_next'45'heap'45'ref_1440 (coe v0))
+      du_rec'45'at_2694 (coe d_next'45'heap'45'ref_1542 (coe v0))
       (coe v1)
 -- Once.CCC.Machine.SMCore.ExecFinal.frame-gate
-d_frame'45'gate_2600 ::
+d_frame'45'gate_2704 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
-  T_AllocState_1306 ->
+  T_AllocState_1404 ->
   Integer ->
   Maybe MAlonzo.Code.Once.CCC.Machine.Locations.T_ValueLocation_12 ->
   Maybe MAlonzo.Code.Once.CCC.Machine.Locations.T_ValueLocation_12
-d_frame'45'gate_2600 v0 v1 v2 v3
+d_frame'45'gate_2704 v0 v1 v2 v3
   = case coe v3 of
       MAlonzo.Code.Agda.Builtin.Maybe.C_just_16 v4
         -> case coe v4 of
              MAlonzo.Code.Once.CCC.Machine.Locations.C_AtStack_16 v5 v6
                -> coe
-                    du_stack'45'gate_2580
+                    du_stack'45'gate_2684
                     (coe
-                       d_in'45'window_2564 (coe v0)
+                       d_in'45'window_2668 (coe v0)
                        (coe
                           MAlonzo.Code.Agda.Builtin.List.C__'8759'__22
                           (coe
                              MAlonzo.Code.Agda.Builtin.Sigma.C__'44'__32
-                             (coe d_current'45'frame_1432 (coe v1))
-                             (coe d_frame'45'slots_1436 (coe v1)))
-                          (coe d_saved'45'frames_1434 (coe v1)))
+                             (coe d_current'45'frame_1534 (coe v1))
+                             (coe d_frame'45'slots_1538 (coe v1)))
+                          (coe d_saved'45'frames_1536 (coe v1)))
                        (coe v5) (coe addInt (coe v2) (coe v6)))
                     (coe v4)
              MAlonzo.Code.Once.CCC.Machine.Locations.C_AtDynamic_18 v5 -> coe v3
@@ -2740,15 +2845,15 @@ d_frame'45'gate_2600 v0 v1 v2 v3
       MAlonzo.Code.Agda.Builtin.Maybe.C_nothing_18 -> coe v3
       _ -> MAlonzo.RTE.mazUnreachableError
 -- Once.CCC.Machine.SMCore.ExecFinal.heap-gate
-d_heap'45'gate_2620 ::
+d_heap'45'gate_2724 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
   Maybe MAlonzo.Code.Once.CCC.Machine.Locations.T_ValueLocation_12 ->
   Maybe MAlonzo.Code.Once.CCC.Machine.Locations.T_ValueLocation_12
-d_heap'45'gate_2620 ~v0 v1 = du_heap'45'gate_2620 v1
-du_heap'45'gate_2620 ::
+d_heap'45'gate_2724 ~v0 v1 = du_heap'45'gate_2724 v1
+du_heap'45'gate_2724 ::
   Maybe MAlonzo.Code.Once.CCC.Machine.Locations.T_ValueLocation_12 ->
   Maybe MAlonzo.Code.Once.CCC.Machine.Locations.T_ValueLocation_12
-du_heap'45'gate_2620 v0
+du_heap'45'gate_2724 v0
   = case coe v0 of
       MAlonzo.Code.Agda.Builtin.Maybe.C_just_16 v1
         -> case coe v1 of
@@ -2759,58 +2864,58 @@ du_heap'45'gate_2620 v0
       MAlonzo.Code.Agda.Builtin.Maybe.C_nothing_18 -> coe v0
       _ -> MAlonzo.RTE.mazUnreachableError
 -- Once.CCC.Machine.SMCore.ExecFinal.stack-gate-or
-d_stack'45'gate'45'or_2628 ::
+d_stack'45'gate'45'or_2732 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
   Bool ->
   MAlonzo.Code.Once.CCC.Machine.Locations.T_ValueLocation_12 ->
   MAlonzo.Code.Data.Sum.Base.T__'8846'__30
-d_stack'45'gate'45'or_2628 ~v0 v1 ~v2
-  = du_stack'45'gate'45'or_2628 v1
-du_stack'45'gate'45'or_2628 ::
+d_stack'45'gate'45'or_2732 ~v0 v1 ~v2
+  = du_stack'45'gate'45'or_2732 v1
+du_stack'45'gate'45'or_2732 ::
   Bool -> MAlonzo.Code.Data.Sum.Base.T__'8846'__30
-du_stack'45'gate'45'or_2628 v0
+du_stack'45'gate'45'or_2732 v0
   = if coe v0
       then coe MAlonzo.Code.Data.Sum.Base.C_inj'8321'_38 erased
       else coe MAlonzo.Code.Data.Sum.Base.C_inj'8322'_42 erased
 -- Once.CCC.Machine.SMCore.ExecFinal.stack-gate-true
-d_stack'45'gate'45'true_2638 ::
+d_stack'45'gate'45'true_2742 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
   Bool ->
   MAlonzo.Code.Once.CCC.Machine.Locations.T_ValueLocation_12 ->
   MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12 ->
   MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12
-d_stack'45'gate'45'true_2638 = erased
+d_stack'45'gate'45'true_2742 = erased
 -- Once.CCC.Machine.SMCore.ExecFinal.gate-or
-d_gate'45'or_2650 ::
+d_gate'45'or_2754 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
-  T_AllocState_1306 ->
+  T_AllocState_1404 ->
   Integer ->
   MAlonzo.Code.Once.CCC.Machine.Locations.T_ValueLocation_12 ->
   MAlonzo.Code.Data.Sum.Base.T__'8846'__30
-d_gate'45'or_2650 v0 v1 v2 v3
+d_gate'45'or_2754 v0 v1 v2 v3
   = case coe v3 of
       MAlonzo.Code.Once.CCC.Machine.Locations.C_AtStack_16 v4 v5
         -> coe
-             du_stack'45'gate'45'or_2628
+             du_stack'45'gate'45'or_2732
              (coe
-                d_in'45'window_2564 (coe v0)
+                d_in'45'window_2668 (coe v0)
                 (coe
                    MAlonzo.Code.Agda.Builtin.List.C__'8759'__22
                    (coe
                       MAlonzo.Code.Agda.Builtin.Sigma.C__'44'__32
-                      (coe d_current'45'frame_1432 (coe v1))
-                      (coe d_frame'45'slots_1436 (coe v1)))
-                   (coe d_saved'45'frames_1434 (coe v1)))
+                      (coe d_current'45'frame_1534 (coe v1))
+                      (coe d_frame'45'slots_1538 (coe v1)))
+                   (coe d_saved'45'frames_1536 (coe v1)))
                 (coe v4) (coe addInt (coe v2) (coe v5)))
       MAlonzo.Code.Once.CCC.Machine.Locations.C_AtDynamic_18 v4
         -> coe MAlonzo.Code.Data.Sum.Base.C_inj'8321'_38 erased
       _ -> MAlonzo.RTE.mazUnreachableError
 -- Once.CCC.Machine.SMCore.ExecFinal.range-ok
-d_range'45'ok_2666 ::
+d_range'45'ok_2770 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
   [MAlonzo.Code.Agda.Builtin.Sigma.T_Σ_14] ->
   Integer -> T_StoredValue_64 -> Bool
-d_range'45'ok_2666 v0 v1 v2 v3
+d_range'45'ok_2770 v0 v1 v2 v3
   = case coe v2 of
       0 -> coe MAlonzo.Code.Agda.Builtin.Bool.C_true_10
       _ -> let v4 = subInt (coe v2) (coe (1 :: Integer)) in
@@ -2820,7 +2925,7 @@ d_range'45'ok_2666 v0 v1 v2 v3
                   -> case coe v5 of
                        MAlonzo.Code.Once.CCC.Machine.Locations.C_AtStack_16 v6 v7
                          -> coe
-                              d_in'45'window_2564 (coe v0) (coe v1) (coe v6)
+                              d_in'45'window_2668 (coe v0) (coe v1) (coe v6)
                               (coe addInt (coe v4) (coe v7))
                        MAlonzo.Code.Once.CCC.Machine.Locations.C_AtDynamic_18 v6
                          -> coe MAlonzo.Code.Agda.Builtin.Bool.C_false_8
@@ -2831,11 +2936,11 @@ d_range'45'ok_2666 v0 v1 v2 v3
                 C_SV'45'Code_76 v5 -> coe MAlonzo.Code.Agda.Builtin.Bool.C_false_8
                 _ -> MAlonzo.RTE.mazUnreachableError)
 -- Once.CCC.Machine.SMCore.ExecFinal.ans-ok
-d_ans'45'ok_2694 ::
+d_ans'45'ok_2798 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
   [MAlonzo.Code.Agda.Builtin.Sigma.T_Σ_14] ->
   Integer -> T_StoredValue_64 -> Bool
-d_ans'45'ok_2694 v0 v1 v2 v3
+d_ans'45'ok_2798 v0 v1 v2 v3
   = case coe v2 of
       0 -> coe MAlonzo.Code.Agda.Builtin.Bool.C_true_10
       _ -> let v4 = subInt (coe v2) (coe (1 :: Integer)) in
@@ -2845,7 +2950,7 @@ d_ans'45'ok_2694 v0 v1 v2 v3
                   -> case coe v5 of
                        MAlonzo.Code.Once.CCC.Machine.Locations.C_AtStack_16 v6 v7
                          -> coe
-                              d_in'45'window_2564 (coe v0) (coe v1) (coe v6)
+                              d_in'45'window_2668 (coe v0) (coe v1) (coe v6)
                               (coe addInt (coe v4) (coe v7))
                        MAlonzo.Code.Once.CCC.Machine.Locations.C_AtDynamic_18 v6
                          -> coe MAlonzo.Code.Agda.Builtin.Bool.C_false_8
@@ -2856,16 +2961,16 @@ d_ans'45'ok_2694 v0 v1 v2 v3
                 C_SV'45'Code_76 v5 -> coe MAlonzo.Code.Agda.Builtin.Bool.C_false_8
                 _ -> MAlonzo.RTE.mazUnreachableError)
 -- Once.CCC.Machine.SMCore.ExecFinal.same-frame
-d_same'45'frame_2724 ::
+d_same'45'frame_2828 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
   () ->
   MAlonzo.Code.Relation.Nullary.Decidable.Core.T_Dec_20 ->
   Bool -> Bool
-d_same'45'frame_2724 ~v0 ~v1 v2 v3 = du_same'45'frame_2724 v2 v3
-du_same'45'frame_2724 ::
+d_same'45'frame_2828 ~v0 ~v1 v2 v3 = du_same'45'frame_2828 v2 v3
+du_same'45'frame_2828 ::
   MAlonzo.Code.Relation.Nullary.Decidable.Core.T_Dec_20 ->
   Bool -> Bool
-du_same'45'frame_2724 v0 v1
+du_same'45'frame_2828 v0 v1
   = case coe v0 of
       MAlonzo.Code.Relation.Nullary.Decidable.Core.C__because__32 v2 v3
         -> if coe v2
@@ -2873,10 +2978,10 @@ du_same'45'frame_2724 v0 v1
              else coe seq (coe v3) (coe v2)
       _ -> MAlonzo.RTE.mazUnreachableError
 -- Once.CCC.Machine.SMCore.ExecFinal.after-arg
-d_after'45'arg_2728 ::
+d_after'45'arg_2832 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
   Integer -> T_StoredValue_64 -> T_StoredValue_64 -> Bool
-d_after'45'arg_2728 v0 v1 v2 v3
+d_after'45'arg_2832 v0 v1 v2 v3
   = case coe v1 of
       0 -> coe MAlonzo.Code.Agda.Builtin.Bool.C_true_10
       _ -> let v4 = subInt (coe v1) (coe (1 :: Integer)) in
@@ -2892,9 +2997,9 @@ d_after'45'arg_2728 v0 v1 v2 v3
                                    -> case coe v9 of
                                         MAlonzo.Code.Once.CCC.Machine.Locations.C_AtStack_16 v10 v11
                                           -> coe
-                                               du_same'45'frame_2724
+                                               du_same'45'frame_2828
                                                (coe
-                                                  MAlonzo.Code.Once.CCC.FrameSemantics.d__'8799'F__112
+                                                  MAlonzo.Code.Once.CCC.FrameSemantics.d__'8799'F__118
                                                   v0 v7 v10)
                                                (coe ltInt (coe addInt (coe v4) (coe v8)) (coe v11))
                                         _ -> coe v5
@@ -2902,74 +3007,74 @@ d_after'45'arg_2728 v0 v1 v2 v3
                           _ -> coe v5
                    _ -> coe v5))
 -- Once.CCC.Machine.SMCore.ExecFinal.exec
-d_exec_2742 ::
+d_exec_2846 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
-  T_Instr_2304 -> T_LocState_966 -> T_LocState_966
-d_exec_2742 v0 v1
+  T_Instr_2408 -> T_LocState_1022 -> T_LocState_1022
+d_exec_2846 v0 v1
   = case coe v1 of
-      C_load_2308 v2 v3
+      C_load_2412 v2 v3
         -> coe
              (\ v4 ->
                 coe
-                  du_exec'45'load'45'via'45'resolved_2392 v2
-                  (coe du_resolveSourceExt_2274 (coe d_regs_986 (coe v4)) (coe v3))
+                  du_exec'45'load'45'via'45'resolved_2496 v2
+                  (coe du_resolveSourceExt_2378 (coe d_regs_1042 (coe v4)) (coe v3))
                   v4)
-      C_store_2310 v2 v3
+      C_store_2414 v2 v3
         -> coe
              (\ v4 ->
                 coe
-                  d_exec'45'store'45'via'45'resolved_2454 v0
-                  (coe du_resolveSourceExt_2274 (coe d_regs_986 (coe v4)) (coe v2))
-                  (coe du_readReg_172 (coe d_regs_986 (coe v4)) (coe v3)) v4)
-      C_mov_2312 v2 v3
+                  d_exec'45'store'45'via'45'resolved_2558 v0
+                  (coe du_resolveSourceExt_2378 (coe d_regs_1042 (coe v4)) (coe v2))
+                  (coe du_readReg_172 (coe d_regs_1042 (coe v4)) (coe v3)) v4)
+      C_mov_2416 v2 v3
         -> coe
              (\ v4 ->
                 coe
-                  C_mkLocState_1002
+                  C_mkLocState_1058
                   (coe
-                     du_writeReg_184 (d_regs_986 (coe v4)) v2
-                     (coe du_readReg_172 (coe d_regs_986 (coe v4)) (coe v3)))
-                  (coe d_stackMem_988 (coe v4)) (coe d_heapMem_990 (coe v4))
-                  (coe d_halted_992 (coe v4)) (coe d_ev'45'log_994 (coe v4))
-                  (coe d_left_996 (coe v4)) (coe d_faulted_998 (coe v4))
-                  (coe d_rdead_1000 (coe v4)))
+                     du_writeReg_184 (d_regs_1042 (coe v4)) v2
+                     (coe du_readReg_172 (coe d_regs_1042 (coe v4)) (coe v3)))
+                  (coe d_stackMem_1044 (coe v4)) (coe d_heapMem_1046 (coe v4))
+                  (coe d_halted_1048 (coe v4)) (coe d_ev'45'log_1050 (coe v4))
+                  (coe d_left_1052 (coe v4)) (coe d_faulted_1054 (coe v4))
+                  (coe d_rdead_1056 (coe v4)))
       _ -> MAlonzo.RTE.mazUnreachableError
 -- Once.CCC.Machine.SMCore.ExecFinal.exec-load-just
-d_exec'45'load'45'just_2768 ::
+d_exec'45'load'45'just_2872 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
   T_AbstractReg_54 ->
   T_StoredValue_64 ->
-  T_LocState_966 -> MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12
-d_exec'45'load'45'just_2768 = erased
+  T_LocState_1022 -> MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12
+d_exec'45'load'45'just_2872 = erased
 -- Once.CCC.Machine.SMCore.ExecFinal.exec-load-nothing
-d_exec'45'load'45'nothing_2774 ::
+d_exec'45'load'45'nothing_2878 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
   T_AbstractReg_54 ->
-  T_LocState_966 -> MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12
-d_exec'45'load'45'nothing_2774 = erased
+  T_LocState_1022 -> MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12
+d_exec'45'load'45'nothing_2878 = erased
 -- Once.CCC.Machine.SMCore.ExecFinal.execList
-d_execList_2776 ::
+d_execList_2880 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
-  [T_Instr_2304] -> T_LocState_966 -> T_LocState_966
-d_execList_2776 v0 v1 v2
+  [T_Instr_2408] -> T_LocState_1022 -> T_LocState_1022
+d_execList_2880 v0 v1 v2
   = case coe v1 of
       [] -> coe v2
       (:) v3 v4
-        -> let v5 = d_halted_992 (coe v2) in
+        -> let v5 = d_halted_1048 (coe v2) in
            coe
              (if coe v5
                 then coe v2
                 else coe
-                       d_execList_2776 (coe v0) (coe v4) (coe d_exec_2742 v0 v3 v2))
+                       d_execList_2880 (coe v0) (coe v4) (coe d_exec_2846 v0 v3 v2))
       _ -> MAlonzo.RTE.mazUnreachableError
 -- Once.CCC.Machine.SMCore.ExecLemmas._.clear-frame
-d_clear'45'frame_2808 ::
+d_clear'45'frame_2912 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
   (AgdaAny -> Integer -> Maybe T_StoredValue_64) ->
   AgdaAny -> Integer -> AgdaAny -> Integer -> Maybe T_StoredValue_64
-d_clear'45'frame_2808 v0 = coe d_clear'45'frame_1576 (coe v0)
+d_clear'45'frame_2912 v0 = coe d_clear'45'frame_1680 (coe v0)
 -- Once.CCC.Machine.SMCore.ExecLemmas._.clear-frame-aux
-d_clear'45'frame'45'aux_2810 ::
+d_clear'45'frame'45'aux_2914 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
   AgdaAny ->
   AgdaAny ->
@@ -2978,8 +3083,8 @@ d_clear'45'frame'45'aux_2810 ::
   MAlonzo.Code.Relation.Nullary.Decidable.Core.T_Dec_20 ->
   MAlonzo.Code.Relation.Nullary.Decidable.Core.T_Dec_20 ->
   Maybe T_StoredValue_64 -> Maybe T_StoredValue_64
-d_clear'45'frame'45'aux_2810 ~v0 = du_clear'45'frame'45'aux_2810
-du_clear'45'frame'45'aux_2810 ::
+d_clear'45'frame'45'aux_2914 ~v0 = du_clear'45'frame'45'aux_2914
+du_clear'45'frame'45'aux_2914 ::
   AgdaAny ->
   AgdaAny ->
   Integer ->
@@ -2987,10 +3092,10 @@ du_clear'45'frame'45'aux_2810 ::
   MAlonzo.Code.Relation.Nullary.Decidable.Core.T_Dec_20 ->
   MAlonzo.Code.Relation.Nullary.Decidable.Core.T_Dec_20 ->
   Maybe T_StoredValue_64 -> Maybe T_StoredValue_64
-du_clear'45'frame'45'aux_2810 v0 v1 v2 v3 v4 v5 v6
-  = coe du_clear'45'frame'45'aux_1570 v4 v5 v6
+du_clear'45'frame'45'aux_2914 v0 v1 v2 v3 v4 v5 v6
+  = coe du_clear'45'frame'45'aux_1674 v4 v5 v6
 -- Once.CCC.Machine.SMCore.ExecLemmas._.clear-frame-just
-d_clear'45'frame'45'just_2812 ::
+d_clear'45'frame'45'just_2916 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
   (AgdaAny -> Integer -> Maybe T_StoredValue_64) ->
   AgdaAny ->
@@ -3000,93 +3105,93 @@ d_clear'45'frame'45'just_2812 ::
   T_StoredValue_64 ->
   MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12 ->
   MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12
-d_clear'45'frame'45'just_2812 = erased
+d_clear'45'frame'45'just_2916 = erased
 -- Once.CCC.Machine.SMCore.ExecLemmas._.clearBlock
-d_clearBlock_2814 ::
+d_clearBlock_2918 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
   (MAlonzo.Code.Once.Memory.HeapAddress.T_HeapLocation_38 ->
    Maybe T_StoredValue_64) ->
   Integer ->
   MAlonzo.Code.Once.Memory.HeapAddress.T_HeapLocation_38 ->
   Maybe T_StoredValue_64
-d_clearBlock_2814 ~v0 = du_clearBlock_2814
-du_clearBlock_2814 ::
+d_clearBlock_2918 ~v0 = du_clearBlock_2918
+du_clearBlock_2918 ::
   (MAlonzo.Code.Once.Memory.HeapAddress.T_HeapLocation_38 ->
    Maybe T_StoredValue_64) ->
   Integer ->
   MAlonzo.Code.Once.Memory.HeapAddress.T_HeapLocation_38 ->
   Maybe T_StoredValue_64
-du_clearBlock_2814 = coe du_clearBlock_1692
+du_clearBlock_2918 = coe du_clearBlock_1796
 -- Once.CCC.Machine.SMCore.ExecLemmas._.clearBlock-aux
-d_clearBlock'45'aux_2816 ::
+d_clearBlock'45'aux_2920 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
   Integer ->
   Integer ->
   MAlonzo.Code.Relation.Nullary.Decidable.Core.T_Dec_20 ->
   Maybe T_StoredValue_64 -> Maybe T_StoredValue_64
-d_clearBlock'45'aux_2816 ~v0 = du_clearBlock'45'aux_2816
-du_clearBlock'45'aux_2816 ::
+d_clearBlock'45'aux_2920 ~v0 = du_clearBlock'45'aux_2920
+du_clearBlock'45'aux_2920 ::
   Integer ->
   Integer ->
   MAlonzo.Code.Relation.Nullary.Decidable.Core.T_Dec_20 ->
   Maybe T_StoredValue_64 -> Maybe T_StoredValue_64
-du_clearBlock'45'aux_2816 v0 v1 v2 v3
-  = coe du_clearBlock'45'aux_1688 v2 v3
+du_clearBlock'45'aux_2920 v0 v1 v2 v3
+  = coe du_clearBlock'45'aux_1792 v2 v3
 -- Once.CCC.Machine.SMCore.ExecLemmas._.forgetHeapMem
-d_forgetHeapMem_2818 ::
+d_forgetHeapMem_2922 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
   (MAlonzo.Code.Once.Memory.HeapAddress.T_HeapLocation_38 ->
    Maybe T_StoredValue_64) ->
   MAlonzo.Code.Once.Memory.HeapAddress.T_HeapLocation_38 ->
   MAlonzo.Code.Once.Memory.HeapAddress.T_HeapLocation_38 ->
   Maybe T_StoredValue_64
-d_forgetHeapMem_2818 ~v0 = du_forgetHeapMem_2818
-du_forgetHeapMem_2818 ::
+d_forgetHeapMem_2922 ~v0 = du_forgetHeapMem_2922
+du_forgetHeapMem_2922 ::
   (MAlonzo.Code.Once.Memory.HeapAddress.T_HeapLocation_38 ->
    Maybe T_StoredValue_64) ->
   MAlonzo.Code.Once.Memory.HeapAddress.T_HeapLocation_38 ->
   MAlonzo.Code.Once.Memory.HeapAddress.T_HeapLocation_38 ->
   Maybe T_StoredValue_64
-du_forgetHeapMem_2818 = coe du_forgetHeapMem_1676
+du_forgetHeapMem_2922 = coe du_forgetHeapMem_1780
 -- Once.CCC.Machine.SMCore.ExecLemmas._.forgetHeapMem-aux
-d_forgetHeapMem'45'aux_2820 ::
+d_forgetHeapMem'45'aux_2924 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
   MAlonzo.Code.Once.Memory.HeapAddress.T_HeapLocation_38 ->
   MAlonzo.Code.Once.Memory.HeapAddress.T_HeapLocation_38 ->
   MAlonzo.Code.Relation.Nullary.Decidable.Core.T_Dec_20 ->
   Maybe T_StoredValue_64 -> Maybe T_StoredValue_64
-d_forgetHeapMem'45'aux_2820 ~v0 = du_forgetHeapMem'45'aux_2820
-du_forgetHeapMem'45'aux_2820 ::
+d_forgetHeapMem'45'aux_2924 ~v0 = du_forgetHeapMem'45'aux_2924
+du_forgetHeapMem'45'aux_2924 ::
   MAlonzo.Code.Once.Memory.HeapAddress.T_HeapLocation_38 ->
   MAlonzo.Code.Once.Memory.HeapAddress.T_HeapLocation_38 ->
   MAlonzo.Code.Relation.Nullary.Decidable.Core.T_Dec_20 ->
   Maybe T_StoredValue_64 -> Maybe T_StoredValue_64
-du_forgetHeapMem'45'aux_2820 v0 v1 v2 v3
-  = coe du_forgetHeapMem'45'aux_1672 v2 v3
+du_forgetHeapMem'45'aux_2924 v0 v1 v2 v3
+  = coe du_forgetHeapMem'45'aux_1776 v2 v3
 -- Once.CCC.Machine.SMCore.ExecLemmas._.readHeapLoc
-d_readHeapLoc_2822 ::
-  T_LocState_966 ->
+d_readHeapLoc_2926 ::
+  T_LocState_1022 ->
   MAlonzo.Code.Once.Memory.HeapAddress.T_HeapLocation_38 ->
   Maybe T_StoredValue_64
-d_readHeapLoc_2822 v0 v1 = coe d_heapMem_990 v0 v1
+d_readHeapLoc_2926 v0 v1 = coe d_heapMem_1046 v0 v1
 -- Once.CCC.Machine.SMCore.ExecLemmas._.readLoc
-d_readLoc_2824 ::
+d_readLoc_2928 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
-  T_LocState_966 ->
+  T_LocState_1022 ->
   MAlonzo.Code.Once.CCC.Machine.Locations.T_ValueLocation_12 ->
   Maybe T_StoredValue_64
-d_readLoc_2824 ~v0 = du_readLoc_2824
-du_readLoc_2824 ::
-  T_LocState_966 ->
+d_readLoc_2928 ~v0 = du_readLoc_2928
+du_readLoc_2928 ::
+  T_LocState_1022 ->
   MAlonzo.Code.Once.CCC.Machine.Locations.T_ValueLocation_12 ->
   Maybe T_StoredValue_64
-du_readLoc_2824 = coe du_readLoc_1520
+du_readLoc_2928 = coe du_readLoc_1624
 -- Once.CCC.Machine.SMCore.ExecLemmas._.readStackLoc
-d_readStackLoc_2826 ::
-  T_LocState_966 -> AgdaAny -> Integer -> Maybe T_StoredValue_64
-d_readStackLoc_2826 v0 v1 v2 = coe d_stackMem_988 v0 v1 v2
+d_readStackLoc_2930 ::
+  T_LocState_1022 -> AgdaAny -> Integer -> Maybe T_StoredValue_64
+d_readStackLoc_2930 v0 v1 v2 = coe d_stackMem_1044 v0 v1 v2
 -- Once.CCC.Machine.SMCore.ExecLemmas._.writeHeapMem
-d_writeHeapMem_2828 ::
+d_writeHeapMem_2932 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
   (MAlonzo.Code.Once.Memory.HeapAddress.T_HeapLocation_38 ->
    Maybe T_StoredValue_64) ->
@@ -3094,134 +3199,134 @@ d_writeHeapMem_2828 ::
   T_StoredValue_64 ->
   MAlonzo.Code.Once.Memory.HeapAddress.T_HeapLocation_38 ->
   Maybe T_StoredValue_64
-d_writeHeapMem_2828 ~v0 = du_writeHeapMem_2828
-du_writeHeapMem_2828 ::
+d_writeHeapMem_2932 ~v0 = du_writeHeapMem_2932
+du_writeHeapMem_2932 ::
   (MAlonzo.Code.Once.Memory.HeapAddress.T_HeapLocation_38 ->
    Maybe T_StoredValue_64) ->
   MAlonzo.Code.Once.Memory.HeapAddress.T_HeapLocation_38 ->
   T_StoredValue_64 ->
   MAlonzo.Code.Once.Memory.HeapAddress.T_HeapLocation_38 ->
   Maybe T_StoredValue_64
-du_writeHeapMem_2828 = coe du_writeHeapMem_1658
+du_writeHeapMem_2932 = coe du_writeHeapMem_1762
 -- Once.CCC.Machine.SMCore.ExecLemmas._.writeHeapMem-aux
-d_writeHeapMem'45'aux_2830 ::
+d_writeHeapMem'45'aux_2934 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
   MAlonzo.Code.Once.Memory.HeapAddress.T_HeapLocation_38 ->
   MAlonzo.Code.Once.Memory.HeapAddress.T_HeapLocation_38 ->
   MAlonzo.Code.Relation.Nullary.Decidable.Core.T_Dec_20 ->
   Maybe T_StoredValue_64 ->
   T_StoredValue_64 -> Maybe T_StoredValue_64
-d_writeHeapMem'45'aux_2830 ~v0 = du_writeHeapMem'45'aux_2830
-du_writeHeapMem'45'aux_2830 ::
+d_writeHeapMem'45'aux_2934 ~v0 = du_writeHeapMem'45'aux_2934
+du_writeHeapMem'45'aux_2934 ::
   MAlonzo.Code.Once.Memory.HeapAddress.T_HeapLocation_38 ->
   MAlonzo.Code.Once.Memory.HeapAddress.T_HeapLocation_38 ->
   MAlonzo.Code.Relation.Nullary.Decidable.Core.T_Dec_20 ->
   Maybe T_StoredValue_64 ->
   T_StoredValue_64 -> Maybe T_StoredValue_64
-du_writeHeapMem'45'aux_2830 v0 v1 v2 v3 v4
-  = coe du_writeHeapMem'45'aux_1652 v2 v3 v4
+du_writeHeapMem'45'aux_2934 v0 v1 v2 v3 v4
+  = coe du_writeHeapMem'45'aux_1756 v2 v3 v4
 -- Once.CCC.Machine.SMCore.ExecLemmas._.writeLoc
-d_writeLoc_2832 ::
+d_writeLoc_2936 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
-  T_LocState_966 ->
+  T_LocState_1022 ->
   MAlonzo.Code.Once.CCC.Machine.Locations.T_ValueLocation_12 ->
-  T_StoredValue_64 -> T_LocState_966
-d_writeLoc_2832 v0 = coe d_writeLoc_1718 (coe v0)
+  T_StoredValue_64 -> T_LocState_1022
+d_writeLoc_2936 v0 = coe d_writeLoc_1822 (coe v0)
 -- Once.CCC.Machine.SMCore.ExecLemmas._.writeLoc-halted
-d_writeLoc'45'halted_2834 ::
+d_writeLoc'45'halted_2938 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
-  T_LocState_966 ->
+  T_LocState_1022 ->
   MAlonzo.Code.Once.CCC.Machine.Locations.T_ValueLocation_12 ->
   T_StoredValue_64 ->
   MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12
-d_writeLoc'45'halted_2834 = erased
+d_writeLoc'45'halted_2938 = erased
 -- Once.CCC.Machine.SMCore.ExecLemmas._.writeLoc-heapMem-stack
-d_writeLoc'45'heapMem'45'stack_2836 ::
-  T_LocState_966 ->
+d_writeLoc'45'heapMem'45'stack_2940 ::
+  T_LocState_1022 ->
   AgdaAny ->
   Integer ->
   T_StoredValue_64 ->
   MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12
-d_writeLoc'45'heapMem'45'stack_2836 = erased
+d_writeLoc'45'heapMem'45'stack_2940 = erased
 -- Once.CCC.Machine.SMCore.ExecLemmas._.writeLoc-preserves-other
-d_writeLoc'45'preserves'45'other_2838 ::
+d_writeLoc'45'preserves'45'other_2942 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
-  T_LocState_966 ->
+  T_LocState_1022 ->
   MAlonzo.Code.Once.CCC.Machine.Locations.T_ValueLocation_12 ->
   MAlonzo.Code.Once.CCC.Machine.Locations.T_ValueLocation_12 ->
   T_StoredValue_64 ->
   (MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12 ->
    MAlonzo.Code.Data.Irrelevant.T_Irrelevant_20) ->
   MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12
-d_writeLoc'45'preserves'45'other_2838 = erased
+d_writeLoc'45'preserves'45'other_2942 = erased
 -- Once.CCC.Machine.SMCore.ExecLemmas._.writeLoc-preserves-other-stack-aux
-d_writeLoc'45'preserves'45'other'45'stack'45'aux_2840 ::
+d_writeLoc'45'preserves'45'other'45'stack'45'aux_2944 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
   AgdaAny ->
   AgdaAny ->
   Integer ->
   Integer ->
-  T_LocState_966 ->
+  T_LocState_1022 ->
   T_StoredValue_64 ->
   MAlonzo.Code.Relation.Nullary.Decidable.Core.T_Dec_20 ->
   MAlonzo.Code.Relation.Nullary.Decidable.Core.T_Dec_20 ->
   (MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12 ->
    MAlonzo.Code.Data.Irrelevant.T_Irrelevant_20) ->
   MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12
-d_writeLoc'45'preserves'45'other'45'stack'45'aux_2840 = erased
+d_writeLoc'45'preserves'45'other'45'stack'45'aux_2944 = erased
 -- Once.CCC.Machine.SMCore.ExecLemmas._.writeLoc-read-same-stack
-d_writeLoc'45'read'45'same'45'stack_2842 ::
+d_writeLoc'45'read'45'same'45'stack_2946 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
-  T_LocState_966 ->
+  T_LocState_1022 ->
   AgdaAny ->
   Integer ->
   T_StoredValue_64 ->
   MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12
-d_writeLoc'45'read'45'same'45'stack_2842 = erased
+d_writeLoc'45'read'45'same'45'stack_2946 = erased
 -- Once.CCC.Machine.SMCore.ExecLemmas._.writeLoc-regs
-d_writeLoc'45'regs_2844 ::
+d_writeLoc'45'regs_2948 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
-  T_LocState_966 ->
+  T_LocState_1022 ->
   MAlonzo.Code.Once.CCC.Machine.Locations.T_ValueLocation_12 ->
   T_StoredValue_64 ->
   MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12
-d_writeLoc'45'regs_2844 = erased
+d_writeLoc'45'regs_2948 = erased
 -- Once.CCC.Machine.SMCore.ExecLemmas._.writeLoc-regs-commute
-d_writeLoc'45'regs'45'commute_2846 ::
-  T_LocState_966 ->
+d_writeLoc'45'regs'45'commute_2950 ::
+  T_LocState_1022 ->
   AgdaAny ->
   Integer ->
   T_StoredValue_64 ->
   T_Registers_128 -> MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12
-d_writeLoc'45'regs'45'commute_2846 = erased
+d_writeLoc'45'regs'45'commute_2950 = erased
 -- Once.CCC.Machine.SMCore.ExecLemmas._.writeLocToHeap
-d_writeLocToHeap_2848 ::
+d_writeLocToHeap_2952 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
-  T_LocState_966 ->
+  T_LocState_1022 ->
   MAlonzo.Code.Once.Memory.HeapAddress.T_HeapLocation_38 ->
-  T_StoredValue_64 -> T_LocState_966
-d_writeLocToHeap_2848 ~v0 = du_writeLocToHeap_2848
-du_writeLocToHeap_2848 ::
-  T_LocState_966 ->
+  T_StoredValue_64 -> T_LocState_1022
+d_writeLocToHeap_2952 ~v0 = du_writeLocToHeap_2952
+du_writeLocToHeap_2952 ::
+  T_LocState_1022 ->
   MAlonzo.Code.Once.Memory.HeapAddress.T_HeapLocation_38 ->
-  T_StoredValue_64 -> T_LocState_966
-du_writeLocToHeap_2848 = coe du_writeLocToHeap_1710
+  T_StoredValue_64 -> T_LocState_1022
+du_writeLocToHeap_2952 = coe du_writeLocToHeap_1814
 -- Once.CCC.Machine.SMCore.ExecLemmas._.writeLocToStack
-d_writeLocToStack_2850 ::
+d_writeLocToStack_2954 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
-  T_LocState_966 ->
-  AgdaAny -> Integer -> T_StoredValue_64 -> T_LocState_966
-d_writeLocToStack_2850 v0 = coe d_writeLocToStack_1700 (coe v0)
+  T_LocState_1022 ->
+  AgdaAny -> Integer -> T_StoredValue_64 -> T_LocState_1022
+d_writeLocToStack_2954 v0 = coe d_writeLocToStack_1804 (coe v0)
 -- Once.CCC.Machine.SMCore.ExecLemmas._.writeStackMem
-d_writeStackMem_2852 ::
+d_writeStackMem_2956 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
   (AgdaAny -> Integer -> Maybe T_StoredValue_64) ->
   AgdaAny ->
   Integer ->
   T_StoredValue_64 -> AgdaAny -> Integer -> Maybe T_StoredValue_64
-d_writeStackMem_2852 v0 = coe d_writeStackMem_1548 (coe v0)
+d_writeStackMem_2956 v0 = coe d_writeStackMem_1652 (coe v0)
 -- Once.CCC.Machine.SMCore.ExecLemmas._.writeStackMem-aux
-d_writeStackMem'45'aux_2854 ::
+d_writeStackMem'45'aux_2958 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
   AgdaAny ->
   AgdaAny ->
@@ -3231,8 +3336,8 @@ d_writeStackMem'45'aux_2854 ::
   MAlonzo.Code.Relation.Nullary.Decidable.Core.T_Dec_20 ->
   Maybe T_StoredValue_64 ->
   T_StoredValue_64 -> Maybe T_StoredValue_64
-d_writeStackMem'45'aux_2854 ~v0 = du_writeStackMem'45'aux_2854
-du_writeStackMem'45'aux_2854 ::
+d_writeStackMem'45'aux_2958 ~v0 = du_writeStackMem'45'aux_2958
+du_writeStackMem'45'aux_2958 ::
   AgdaAny ->
   AgdaAny ->
   Integer ->
@@ -3241,357 +3346,359 @@ du_writeStackMem'45'aux_2854 ::
   MAlonzo.Code.Relation.Nullary.Decidable.Core.T_Dec_20 ->
   Maybe T_StoredValue_64 ->
   T_StoredValue_64 -> Maybe T_StoredValue_64
-du_writeStackMem'45'aux_2854 v0 v1 v2 v3 v4 v5 v6 v7
-  = coe du_writeStackMem'45'aux_1540 v4 v5 v6 v7
+du_writeStackMem'45'aux_2958 v0 v1 v2 v3 v4 v5 v6 v7
+  = coe du_writeStackMem'45'aux_1644 v4 v5 v6 v7
 -- Once.CCC.Machine.SMCore.ExecLemmas._.after-arg
-d_after'45'arg_2858 ::
+d_after'45'arg_2962 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
   Integer -> T_StoredValue_64 -> T_StoredValue_64 -> Bool
-d_after'45'arg_2858 v0 = coe d_after'45'arg_2728 (coe v0)
+d_after'45'arg_2962 v0 = coe d_after'45'arg_2832 (coe v0)
 -- Once.CCC.Machine.SMCore.ExecLemmas._.ans-ok
-d_ans'45'ok_2860 ::
+d_ans'45'ok_2964 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
   [MAlonzo.Code.Agda.Builtin.Sigma.T_Σ_14] ->
   Integer -> T_StoredValue_64 -> Bool
-d_ans'45'ok_2860 v0 = coe d_ans'45'ok_2694 (coe v0)
+d_ans'45'ok_2964 v0 = coe d_ans'45'ok_2798 (coe v0)
 -- Once.CCC.Machine.SMCore.ExecLemmas._.exec
-d_exec_2862 ::
+d_exec_2966 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
-  T_Instr_2304 -> T_LocState_966 -> T_LocState_966
-d_exec_2862 v0 = coe d_exec_2742 (coe v0)
+  T_Instr_2408 -> T_LocState_1022 -> T_LocState_1022
+d_exec_2966 v0 = coe d_exec_2846 (coe v0)
 -- Once.CCC.Machine.SMCore.ExecLemmas._.exec-addr-at-resolved
-d_exec'45'addr'45'at'45'resolved_2864 ::
+d_exec'45'addr'45'at'45'resolved_2968 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
   T_AbstractReg_54 ->
   (Integer -> Integer) ->
   Integer ->
   Maybe MAlonzo.Code.Once.CCC.Machine.Locations.T_ValueLocation_12 ->
-  T_LocState_966 -> T_LocState_966
-d_exec'45'addr'45'at'45'resolved_2864 ~v0
-  = du_exec'45'addr'45'at'45'resolved_2864
-du_exec'45'addr'45'at'45'resolved_2864 ::
+  T_LocState_1022 -> T_LocState_1022
+d_exec'45'addr'45'at'45'resolved_2968 ~v0
+  = du_exec'45'addr'45'at'45'resolved_2968
+du_exec'45'addr'45'at'45'resolved_2968 ::
   T_AbstractReg_54 ->
   (Integer -> Integer) ->
   Integer ->
   Maybe MAlonzo.Code.Once.CCC.Machine.Locations.T_ValueLocation_12 ->
-  T_LocState_966 -> T_LocState_966
-du_exec'45'addr'45'at'45'resolved_2864
-  = coe du_exec'45'addr'45'at'45'resolved_2540
+  T_LocState_1022 -> T_LocState_1022
+du_exec'45'addr'45'at'45'resolved_2968
+  = coe du_exec'45'addr'45'at'45'resolved_2644
 -- Once.CCC.Machine.SMCore.ExecLemmas._.exec-addr-in-block
-d_exec'45'addr'45'in'45'block_2866 ::
+d_exec'45'addr'45'in'45'block_2970 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
   T_AbstractReg_54 ->
   Bool ->
   MAlonzo.Code.Once.CCC.Machine.Locations.T_ValueLocation_12 ->
-  T_LocState_966 -> T_LocState_966
-d_exec'45'addr'45'in'45'block_2866 ~v0
-  = du_exec'45'addr'45'in'45'block_2866
-du_exec'45'addr'45'in'45'block_2866 ::
+  T_LocState_1022 -> T_LocState_1022
+d_exec'45'addr'45'in'45'block_2970 ~v0
+  = du_exec'45'addr'45'in'45'block_2970
+du_exec'45'addr'45'in'45'block_2970 ::
   T_AbstractReg_54 ->
   Bool ->
   MAlonzo.Code.Once.CCC.Machine.Locations.T_ValueLocation_12 ->
-  T_LocState_966 -> T_LocState_966
-du_exec'45'addr'45'in'45'block_2866
-  = coe du_exec'45'addr'45'in'45'block_2528
+  T_LocState_1022 -> T_LocState_1022
+du_exec'45'addr'45'in'45'block_2970
+  = coe du_exec'45'addr'45'in'45'block_2632
 -- Once.CCC.Machine.SMCore.ExecLemmas._.exec-load-at-resolved
-d_exec'45'load'45'at'45'resolved_2868 ::
+d_exec'45'load'45'at'45'resolved_2972 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
   Integer ->
   T_AbstractReg_54 ->
   Maybe MAlonzo.Code.Once.CCC.Machine.Locations.T_ValueLocation_12 ->
-  T_LocState_966 -> T_LocState_966
-d_exec'45'load'45'at'45'resolved_2868 ~v0
-  = du_exec'45'load'45'at'45'resolved_2868
-du_exec'45'load'45'at'45'resolved_2868 ::
+  T_LocState_1022 -> T_LocState_1022
+d_exec'45'load'45'at'45'resolved_2972 ~v0
+  = du_exec'45'load'45'at'45'resolved_2972
+du_exec'45'load'45'at'45'resolved_2972 ::
   Integer ->
   T_AbstractReg_54 ->
   Maybe MAlonzo.Code.Once.CCC.Machine.Locations.T_ValueLocation_12 ->
-  T_LocState_966 -> T_LocState_966
-du_exec'45'load'45'at'45'resolved_2868
-  = coe du_exec'45'load'45'at'45'resolved_2476
+  T_LocState_1022 -> T_LocState_1022
+du_exec'45'load'45'at'45'resolved_2972
+  = coe du_exec'45'load'45'at'45'resolved_2580
 -- Once.CCC.Machine.SMCore.ExecLemmas._.exec-load-just
-d_exec'45'load'45'just_2870 ::
+d_exec'45'load'45'just_2974 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
   T_AbstractReg_54 ->
   T_StoredValue_64 ->
-  T_LocState_966 -> MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12
-d_exec'45'load'45'just_2870 = erased
+  T_LocState_1022 -> MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12
+d_exec'45'load'45'just_2974 = erased
 -- Once.CCC.Machine.SMCore.ExecLemmas._.exec-load-nothing
-d_exec'45'load'45'nothing_2872 ::
+d_exec'45'load'45'nothing_2976 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
   T_AbstractReg_54 ->
-  T_LocState_966 -> MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12
-d_exec'45'load'45'nothing_2872 = erased
+  T_LocState_1022 -> MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12
+d_exec'45'load'45'nothing_2976 = erased
 -- Once.CCC.Machine.SMCore.ExecLemmas._.exec-load-via-resolved
-d_exec'45'load'45'via'45'resolved_2874 ::
+d_exec'45'load'45'via'45'resolved_2978 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
   T_AbstractReg_54 ->
   Maybe MAlonzo.Code.Once.CCC.Machine.Locations.T_ValueLocation_12 ->
-  T_LocState_966 -> T_LocState_966
-d_exec'45'load'45'via'45'resolved_2874 ~v0
-  = du_exec'45'load'45'via'45'resolved_2874
-du_exec'45'load'45'via'45'resolved_2874 ::
+  T_LocState_1022 -> T_LocState_1022
+d_exec'45'load'45'via'45'resolved_2978 ~v0
+  = du_exec'45'load'45'via'45'resolved_2978
+du_exec'45'load'45'via'45'resolved_2978 ::
   T_AbstractReg_54 ->
   Maybe MAlonzo.Code.Once.CCC.Machine.Locations.T_ValueLocation_12 ->
-  T_LocState_966 -> T_LocState_966
-du_exec'45'load'45'via'45'resolved_2874
-  = coe du_exec'45'load'45'via'45'resolved_2392
+  T_LocState_1022 -> T_LocState_1022
+du_exec'45'load'45'via'45'resolved_2978
+  = coe du_exec'45'load'45'via'45'resolved_2496
 -- Once.CCC.Machine.SMCore.ExecLemmas._.exec-load-with-value
-d_exec'45'load'45'with'45'value_2876 ::
+d_exec'45'load'45'with'45'value_2980 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
   T_AbstractReg_54 ->
-  Maybe T_StoredValue_64 -> T_LocState_966 -> T_LocState_966
-d_exec'45'load'45'with'45'value_2876 ~v0
-  = du_exec'45'load'45'with'45'value_2876
-du_exec'45'load'45'with'45'value_2876 ::
+  Maybe T_StoredValue_64 -> T_LocState_1022 -> T_LocState_1022
+d_exec'45'load'45'with'45'value_2980 ~v0
+  = du_exec'45'load'45'with'45'value_2980
+du_exec'45'load'45'with'45'value_2980 ::
   T_AbstractReg_54 ->
-  Maybe T_StoredValue_64 -> T_LocState_966 -> T_LocState_966
-du_exec'45'load'45'with'45'value_2876
-  = coe du_exec'45'load'45'with'45'value_2380
+  Maybe T_StoredValue_64 -> T_LocState_1022 -> T_LocState_1022
+du_exec'45'load'45'with'45'value_2980
+  = coe du_exec'45'load'45'with'45'value_2484
 -- Once.CCC.Machine.SMCore.ExecLemmas._.exec-store-at-resolved
-d_exec'45'store'45'at'45'resolved_2878 ::
+d_exec'45'store'45'at'45'resolved_2982 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
   (Integer -> Integer) ->
   Integer ->
   Maybe MAlonzo.Code.Once.CCC.Machine.Locations.T_ValueLocation_12 ->
-  T_StoredValue_64 -> T_LocState_966 -> T_LocState_966
-d_exec'45'store'45'at'45'resolved_2878 v0
-  = coe d_exec'45'store'45'at'45'resolved_2510 (coe v0)
+  T_StoredValue_64 -> T_LocState_1022 -> T_LocState_1022
+d_exec'45'store'45'at'45'resolved_2982 v0
+  = coe d_exec'45'store'45'at'45'resolved_2614 (coe v0)
 -- Once.CCC.Machine.SMCore.ExecLemmas._.exec-store-in-block
-d_exec'45'store'45'in'45'block_2880 ::
+d_exec'45'store'45'in'45'block_2984 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
   Bool ->
   MAlonzo.Code.Once.CCC.Machine.Locations.T_ValueLocation_12 ->
-  T_StoredValue_64 -> T_LocState_966 -> T_LocState_966
-d_exec'45'store'45'in'45'block_2880 v0
-  = coe d_exec'45'store'45'in'45'block_2500 (coe v0)
+  T_StoredValue_64 -> T_LocState_1022 -> T_LocState_1022
+d_exec'45'store'45'in'45'block_2984 v0
+  = coe d_exec'45'store'45'in'45'block_2604 (coe v0)
 -- Once.CCC.Machine.SMCore.ExecLemmas._.exec-store-via-resolved
-d_exec'45'store'45'via'45'resolved_2882 ::
+d_exec'45'store'45'via'45'resolved_2986 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
   Maybe MAlonzo.Code.Once.CCC.Machine.Locations.T_ValueLocation_12 ->
-  T_StoredValue_64 -> T_LocState_966 -> T_LocState_966
-d_exec'45'store'45'via'45'resolved_2882 v0
-  = coe d_exec'45'store'45'via'45'resolved_2454 (coe v0)
+  T_StoredValue_64 -> T_LocState_1022 -> T_LocState_1022
+d_exec'45'store'45'via'45'resolved_2986 v0
+  = coe d_exec'45'store'45'via'45'resolved_2558 (coe v0)
 -- Once.CCC.Machine.SMCore.ExecLemmas._.execList
-d_execList_2884 ::
+d_execList_2988 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
-  [T_Instr_2304] -> T_LocState_966 -> T_LocState_966
-d_execList_2884 v0 = coe d_execList_2776 (coe v0)
+  [T_Instr_2408] -> T_LocState_1022 -> T_LocState_1022
+d_execList_2988 v0 = coe d_execList_2880 (coe v0)
 -- Once.CCC.Machine.SMCore.ExecLemmas._.frame-gate
-d_frame'45'gate_2886 ::
+d_frame'45'gate_2990 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
-  T_AllocState_1306 ->
+  T_AllocState_1404 ->
   Integer ->
   Maybe MAlonzo.Code.Once.CCC.Machine.Locations.T_ValueLocation_12 ->
   Maybe MAlonzo.Code.Once.CCC.Machine.Locations.T_ValueLocation_12
-d_frame'45'gate_2886 v0 = coe d_frame'45'gate_2600 (coe v0)
+d_frame'45'gate_2990 v0 = coe d_frame'45'gate_2704 (coe v0)
 -- Once.CCC.Machine.SMCore.ExecLemmas._.gate-or
-d_gate'45'or_2888 ::
+d_gate'45'or_2992 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
-  T_AllocState_1306 ->
+  T_AllocState_1404 ->
   Integer ->
   MAlonzo.Code.Once.CCC.Machine.Locations.T_ValueLocation_12 ->
   MAlonzo.Code.Data.Sum.Base.T__'8846'__30
-d_gate'45'or_2888 v0 = coe d_gate'45'or_2650 (coe v0)
+d_gate'45'or_2992 v0 = coe d_gate'45'or_2754 (coe v0)
 -- Once.CCC.Machine.SMCore.ExecLemmas._.heap-gate
-d_heap'45'gate_2890 ::
+d_heap'45'gate_2994 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
   Maybe MAlonzo.Code.Once.CCC.Machine.Locations.T_ValueLocation_12 ->
   Maybe MAlonzo.Code.Once.CCC.Machine.Locations.T_ValueLocation_12
-d_heap'45'gate_2890 ~v0 = du_heap'45'gate_2890
-du_heap'45'gate_2890 ::
+d_heap'45'gate_2994 ~v0 = du_heap'45'gate_2994
+du_heap'45'gate_2994 ::
   Maybe MAlonzo.Code.Once.CCC.Machine.Locations.T_ValueLocation_12 ->
   Maybe MAlonzo.Code.Once.CCC.Machine.Locations.T_ValueLocation_12
-du_heap'45'gate_2890 = coe du_heap'45'gate_2620
+du_heap'45'gate_2994 = coe du_heap'45'gate_2724
 -- Once.CCC.Machine.SMCore.ExecLemmas._.in-block?
-d_in'45'block'63'_2892 ::
+d_in'45'block'63'_2996 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
   (Integer -> Integer) ->
   MAlonzo.Code.Once.CCC.Machine.Locations.T_ValueLocation_12 -> Bool
-d_in'45'block'63'_2892 ~v0 = du_in'45'block'63'_2892
-du_in'45'block'63'_2892 ::
+d_in'45'block'63'_2996 ~v0 = du_in'45'block'63'_2996
+du_in'45'block'63'_2996 ::
   (Integer -> Integer) ->
   MAlonzo.Code.Once.CCC.Machine.Locations.T_ValueLocation_12 -> Bool
-du_in'45'block'63'_2892 = coe du_in'45'block'63'_2492
+du_in'45'block'63'_2996 = coe du_in'45'block'63'_2596
 -- Once.CCC.Machine.SMCore.ExecLemmas._.in-window
-d_in'45'window_2894 ::
+d_in'45'window_2998 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
   [MAlonzo.Code.Agda.Builtin.Sigma.T_Σ_14] ->
   AgdaAny -> Integer -> Bool
-d_in'45'window_2894 v0 = coe d_in'45'window_2564 (coe v0)
+d_in'45'window_2998 v0 = coe d_in'45'window_2668 (coe v0)
 -- Once.CCC.Machine.SMCore.ExecLemmas._.live-frames
-d_live'45'frames_2896 ::
-  T_AllocState_1306 -> [MAlonzo.Code.Agda.Builtin.Sigma.T_Σ_14]
-d_live'45'frames_2896 v0
+d_live'45'frames_3000 ::
+  T_AllocState_1404 -> [MAlonzo.Code.Agda.Builtin.Sigma.T_Σ_14]
+d_live'45'frames_3000 v0
   = coe
       MAlonzo.Code.Agda.Builtin.List.C__'8759'__22
       (coe
          MAlonzo.Code.Agda.Builtin.Sigma.C__'44'__32
-         (coe d_current'45'frame_1432 (coe v0))
-         (coe d_frame'45'slots_1436 (coe v0)))
-      (coe d_saved'45'frames_1434 (coe v0))
+         (coe d_current'45'frame_1534 (coe v0))
+         (coe d_frame'45'slots_1538 (coe v0)))
+      (coe d_saved'45'frames_1536 (coe v0))
 -- Once.CCC.Machine.SMCore.ExecLemmas._.live-size
-d_live'45'size_2898 :: T_AllocState_1306 -> Integer -> Integer
-d_live'45'size_2898 v0 v1
+d_live'45'size_3002 :: T_AllocState_1404 -> Integer -> Integer
+d_live'45'size_3002 v0 v1
   = coe
       MAlonzo.Code.Data.Bool.Base.du_if_then_else__44
-      (coe d_freed_1444 v0 v1) (coe (0 :: Integer))
-      (coe d_block'45'size_1442 v0 v1)
+      (coe d_freed_1546 v0 v1) (coe (0 :: Integer))
+      (coe d_block'45'size_1544 v0 v1)
 -- Once.CCC.Machine.SMCore.ExecLemmas._.range-ok
-d_range'45'ok_2900 ::
+d_range'45'ok_3004 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
   [MAlonzo.Code.Agda.Builtin.Sigma.T_Σ_14] ->
   Integer -> T_StoredValue_64 -> Bool
-d_range'45'ok_2900 v0 = coe d_range'45'ok_2666 (coe v0)
+d_range'45'ok_3004 v0 = coe d_range'45'ok_2770 (coe v0)
 -- Once.CCC.Machine.SMCore.ExecLemmas._.rec-at
-d_rec'45'at_2902 ::
+d_rec'45'at_3006 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
   Integer ->
   Integer ->
   Maybe MAlonzo.Code.Once.CCC.Machine.Locations.T_ValueLocation_12
-d_rec'45'at_2902 ~v0 = du_rec'45'at_2902
-du_rec'45'at_2902 ::
+d_rec'45'at_3006 ~v0 = du_rec'45'at_3006
+du_rec'45'at_3006 ::
   Integer ->
   Integer ->
   Maybe MAlonzo.Code.Once.CCC.Machine.Locations.T_ValueLocation_12
-du_rec'45'at_2902 = coe du_rec'45'at_2590
+du_rec'45'at_3006 = coe du_rec'45'at_2694
 -- Once.CCC.Machine.SMCore.ExecLemmas._.rec-forget
-d_rec'45'forget_2904 ::
+d_rec'45'forget_3008 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
   Integer ->
   Maybe MAlonzo.Code.Once.CCC.Machine.Locations.T_ValueLocation_12 ->
-  T_LocState_966 -> T_LocState_966
-d_rec'45'forget_2904 ~v0 = du_rec'45'forget_2904
-du_rec'45'forget_2904 ::
+  T_LocState_1022 -> T_LocState_1022
+d_rec'45'forget_3008 ~v0 = du_rec'45'forget_3008
+du_rec'45'forget_3008 ::
   Integer ->
   Maybe MAlonzo.Code.Once.CCC.Machine.Locations.T_ValueLocation_12 ->
-  T_LocState_966 -> T_LocState_966
-du_rec'45'forget_2904 = coe du_rec'45'forget_2438
+  T_LocState_1022 -> T_LocState_1022
+du_rec'45'forget_3008 = coe du_rec'45'forget_2542
 -- Once.CCC.Machine.SMCore.ExecLemmas._.rec-gate
-d_rec'45'gate_2906 ::
+d_rec'45'gate_3010 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
-  T_AllocState_1306 ->
+  T_AllocState_1404 ->
   Integer ->
   Maybe MAlonzo.Code.Once.CCC.Machine.Locations.T_ValueLocation_12
-d_rec'45'gate_2906 ~v0 = du_rec'45'gate_2906
-du_rec'45'gate_2906 ::
-  T_AllocState_1306 ->
+d_rec'45'gate_3010 ~v0 = du_rec'45'gate_3010
+du_rec'45'gate_3010 ::
+  T_AllocState_1404 ->
   Integer ->
   Maybe MAlonzo.Code.Once.CCC.Machine.Locations.T_ValueLocation_12
-du_rec'45'gate_2906 = coe du_rec'45'gate_2594
+du_rec'45'gate_3010 = coe du_rec'45'gate_2698
 -- Once.CCC.Machine.SMCore.ExecLemmas._.rec-load
-d_rec'45'load_2908 ::
+d_rec'45'load_3012 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
   T_AbstractReg_54 ->
   Integer ->
   Maybe MAlonzo.Code.Once.CCC.Machine.Locations.T_ValueLocation_12 ->
-  T_LocState_966 -> T_LocState_966
-d_rec'45'load_2908 ~v0 = du_rec'45'load_2908
-du_rec'45'load_2908 ::
+  T_LocState_1022 -> T_LocState_1022
+d_rec'45'load_3012 ~v0 = du_rec'45'load_3012
+du_rec'45'load_3012 ::
   T_AbstractReg_54 ->
   Integer ->
   Maybe MAlonzo.Code.Once.CCC.Machine.Locations.T_ValueLocation_12 ->
-  T_LocState_966 -> T_LocState_966
-du_rec'45'load_2908 = coe du_rec'45'load_2422
+  T_LocState_1022 -> T_LocState_1022
+du_rec'45'load_3012 = coe du_rec'45'load_2526
 -- Once.CCC.Machine.SMCore.ExecLemmas._.rec-load-value
-d_rec'45'load'45'value_2910 ::
+d_rec'45'load'45'value_3014 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
   T_AbstractReg_54 ->
-  Maybe T_StoredValue_64 -> Bool -> T_LocState_966 -> T_LocState_966
-d_rec'45'load'45'value_2910 ~v0 = du_rec'45'load'45'value_2910
-du_rec'45'load'45'value_2910 ::
+  Maybe T_StoredValue_64 ->
+  Bool -> T_LocState_1022 -> T_LocState_1022
+d_rec'45'load'45'value_3014 ~v0 = du_rec'45'load'45'value_3014
+du_rec'45'load'45'value_3014 ::
   T_AbstractReg_54 ->
-  Maybe T_StoredValue_64 -> Bool -> T_LocState_966 -> T_LocState_966
-du_rec'45'load'45'value_2910 = coe du_rec'45'load'45'value_2404
+  Maybe T_StoredValue_64 ->
+  Bool -> T_LocState_1022 -> T_LocState_1022
+du_rec'45'load'45'value_3014 = coe du_rec'45'load'45'value_2508
 -- Once.CCC.Machine.SMCore.ExecLemmas._.rec-store
-d_rec'45'store_2912 ::
+d_rec'45'store_3016 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
   Integer ->
   Maybe MAlonzo.Code.Once.CCC.Machine.Locations.T_ValueLocation_12 ->
-  Bool -> T_StoredValue_64 -> T_LocState_966 -> T_LocState_966
-d_rec'45'store_2912 v0 = coe d_rec'45'store_2464 (coe v0)
+  Bool -> T_StoredValue_64 -> T_LocState_1022 -> T_LocState_1022
+d_rec'45'store_3016 v0 = coe d_rec'45'store_2568 (coe v0)
 -- Once.CCC.Machine.SMCore.ExecLemmas._.same-frame
-d_same'45'frame_2914 ::
+d_same'45'frame_3018 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
   () ->
   MAlonzo.Code.Relation.Nullary.Decidable.Core.T_Dec_20 ->
   Bool -> Bool
-d_same'45'frame_2914 ~v0 = du_same'45'frame_2914
-du_same'45'frame_2914 ::
+d_same'45'frame_3018 ~v0 = du_same'45'frame_3018
+du_same'45'frame_3018 ::
   () ->
   MAlonzo.Code.Relation.Nullary.Decidable.Core.T_Dec_20 ->
   Bool -> Bool
-du_same'45'frame_2914 v0 v1 v2 = coe du_same'45'frame_2724 v1 v2
+du_same'45'frame_3018 v0 v1 v2 = coe du_same'45'frame_2828 v1 v2
 -- Once.CCC.Machine.SMCore.ExecLemmas._.stack-gate
-d_stack'45'gate_2916 ::
+d_stack'45'gate_3020 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
   Bool ->
   MAlonzo.Code.Once.CCC.Machine.Locations.T_ValueLocation_12 ->
   Maybe MAlonzo.Code.Once.CCC.Machine.Locations.T_ValueLocation_12
-d_stack'45'gate_2916 ~v0 = du_stack'45'gate_2916
-du_stack'45'gate_2916 ::
+d_stack'45'gate_3020 ~v0 = du_stack'45'gate_3020
+du_stack'45'gate_3020 ::
   Bool ->
   MAlonzo.Code.Once.CCC.Machine.Locations.T_ValueLocation_12 ->
   Maybe MAlonzo.Code.Once.CCC.Machine.Locations.T_ValueLocation_12
-du_stack'45'gate_2916 = coe du_stack'45'gate_2580
+du_stack'45'gate_3020 = coe du_stack'45'gate_2684
 -- Once.CCC.Machine.SMCore.ExecLemmas._.stack-gate-or
-d_stack'45'gate'45'or_2918 ::
+d_stack'45'gate'45'or_3022 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
   Bool ->
   MAlonzo.Code.Once.CCC.Machine.Locations.T_ValueLocation_12 ->
   MAlonzo.Code.Data.Sum.Base.T__'8846'__30
-d_stack'45'gate'45'or_2918 ~v0 = du_stack'45'gate'45'or_2918
-du_stack'45'gate'45'or_2918 ::
+d_stack'45'gate'45'or_3022 ~v0 = du_stack'45'gate'45'or_3022
+du_stack'45'gate'45'or_3022 ::
   Bool ->
   MAlonzo.Code.Once.CCC.Machine.Locations.T_ValueLocation_12 ->
   MAlonzo.Code.Data.Sum.Base.T__'8846'__30
-du_stack'45'gate'45'or_2918 v0 v1
-  = coe du_stack'45'gate'45'or_2628 v0
+du_stack'45'gate'45'or_3022 v0 v1
+  = coe du_stack'45'gate'45'or_2732 v0
 -- Once.CCC.Machine.SMCore.ExecLemmas._.stack-gate-true
-d_stack'45'gate'45'true_2920 ::
+d_stack'45'gate'45'true_3024 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
   Bool ->
   MAlonzo.Code.Once.CCC.Machine.Locations.T_ValueLocation_12 ->
   MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12 ->
   MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12
-d_stack'45'gate'45'true_2920 = erased
+d_stack'45'gate'45'true_3024 = erased
 -- Once.CCC.Machine.SMCore.ExecLemmas.resolved-readLoc
-d_resolved'45'readLoc_2922 ::
+d_resolved'45'readLoc_3026 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
-  T_LocState_966 -> T_LocSourceExt_2256 -> Maybe T_StoredValue_64
-d_resolved'45'readLoc_2922 ~v0 v1 v2
-  = du_resolved'45'readLoc_2922 v1 v2
-du_resolved'45'readLoc_2922 ::
-  T_LocState_966 -> T_LocSourceExt_2256 -> Maybe T_StoredValue_64
-du_resolved'45'readLoc_2922 v0 v1
+  T_LocState_1022 -> T_LocSourceExt_2360 -> Maybe T_StoredValue_64
+d_resolved'45'readLoc_3026 ~v0 v1 v2
+  = du_resolved'45'readLoc_3026 v1 v2
+du_resolved'45'readLoc_3026 ::
+  T_LocState_1022 -> T_LocSourceExt_2360 -> Maybe T_StoredValue_64
+du_resolved'45'readLoc_3026 v0 v1
   = let v2
           = coe
-              du_resolveSourceExt_2274 (coe d_regs_986 (coe v0)) (coe v1) in
+              du_resolveSourceExt_2378 (coe d_regs_1042 (coe v0)) (coe v1) in
     coe
       (case coe v2 of
          MAlonzo.Code.Agda.Builtin.Maybe.C_just_16 v3
-           -> coe du_readLoc_1520 (coe v0) (coe v3)
+           -> coe du_readLoc_1624 (coe v0) (coe v3)
          MAlonzo.Code.Agda.Builtin.Maybe.C_nothing_18 -> coe v2
          _ -> MAlonzo.RTE.mazUnreachableError)
 -- Once.CCC.Machine.SMCore.ExecLemmas.load-result
-d_load'45'result_2952 ::
+d_load'45'result_3056 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
   T_AbstractReg_54 ->
-  T_LocSourceExt_2256 ->
+  T_LocSourceExt_2360 ->
   MAlonzo.Code.Once.CCC.Machine.Locations.T_ValueLocation_12 ->
-  T_LocState_966 ->
+  T_LocState_1022 ->
   T_StoredValue_64 ->
   MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12 ->
   MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12 ->
   MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12
-d_load'45'result_2952 = erased
+d_load'45'result_3056 = erased
 -- Once.CCC.Machine.SMCore.ExecLemmas.load-preserves-reg
-d_load'45'preserves'45'reg_3022 ::
+d_load'45'preserves'45'reg_3126 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
   T_AbstractReg_54 ->
-  T_LocSourceExt_2256 ->
+  T_LocSourceExt_2360 ->
   MAlonzo.Code.Once.CCC.Machine.Locations.T_ValueLocation_12 ->
-  T_LocState_966 ->
+  T_LocState_1022 ->
   T_AbstractReg_54 ->
   T_StoredValue_64 ->
   MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12 ->
@@ -3599,220 +3706,270 @@ d_load'45'preserves'45'reg_3022 ::
   (MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12 ->
    MAlonzo.Code.Data.Irrelevant.T_Irrelevant_20) ->
   MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12
-d_load'45'preserves'45'reg_3022 = erased
+d_load'45'preserves'45'reg_3126 = erased
 -- Once.CCC.Machine.SMCore.ExecLemmas.load-failed-resolve-preserves
-d_load'45'failed'45'resolve'45'preserves_3098 ::
+d_load'45'failed'45'resolve'45'preserves_3202 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
   T_AbstractReg_54 ->
-  T_LocSourceExt_2256 ->
-  T_LocState_966 ->
+  T_LocSourceExt_2360 ->
+  T_LocState_1022 ->
   MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12 ->
   MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12
-d_load'45'failed'45'resolve'45'preserves_3098 = erased
+d_load'45'failed'45'resolve'45'preserves_3202 = erased
 -- Once.CCC.Machine.SMCore.ExecLemmas.load-failed-read-preserves
-d_load'45'failed'45'read'45'preserves_3128 ::
+d_load'45'failed'45'read'45'preserves_3232 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
   T_AbstractReg_54 ->
-  T_LocSourceExt_2256 ->
+  T_LocSourceExt_2360 ->
   MAlonzo.Code.Once.CCC.Machine.Locations.T_ValueLocation_12 ->
-  T_LocState_966 ->
+  T_LocState_1022 ->
   MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12 ->
   MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12 ->
   MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12
-d_load'45'failed'45'read'45'preserves_3128 = erased
+d_load'45'failed'45'read'45'preserves_3232 = erased
 -- Once.CCC.Machine.SMCore.ExecLemmas.load-preserves-stackMem
-d_load'45'preserves'45'stackMem_3184 ::
+d_load'45'preserves'45'stackMem_3288 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
   T_AbstractReg_54 ->
-  T_LocSourceExt_2256 ->
-  T_LocState_966 -> MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12
-d_load'45'preserves'45'stackMem_3184 = erased
+  T_LocSourceExt_2360 ->
+  T_LocState_1022 -> MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12
+d_load'45'preserves'45'stackMem_3288 = erased
 -- Once.CCC.Machine.SMCore.ExecLemmas.load-preserves-heapMem
-d_load'45'preserves'45'heapMem_3236 ::
+d_load'45'preserves'45'heapMem_3340 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
   T_AbstractReg_54 ->
-  T_LocSourceExt_2256 ->
-  T_LocState_966 -> MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12
-d_load'45'preserves'45'heapMem_3236 = erased
+  T_LocSourceExt_2360 ->
+  T_LocState_1022 -> MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12
+d_load'45'preserves'45'heapMem_3340 = erased
 -- Once.CCC.Machine.SMCore.ExecLemmas.mov-result
-d_mov'45'result_3288 ::
+d_mov'45'result_3392 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
   T_AbstractReg_54 ->
   T_AbstractReg_54 ->
-  T_LocState_966 -> MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12
-d_mov'45'result_3288 = erased
+  T_LocState_1022 -> MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12
+d_mov'45'result_3392 = erased
 -- Once.CCC.Machine.SMCore.ExecLemmas.mov-preserves-reg
-d_mov'45'preserves'45'reg_3304 ::
+d_mov'45'preserves'45'reg_3408 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
   T_AbstractReg_54 ->
   T_AbstractReg_54 ->
-  T_LocState_966 ->
+  T_LocState_1022 ->
   T_AbstractReg_54 ->
   (MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12 ->
    MAlonzo.Code.Data.Irrelevant.T_Irrelevant_20) ->
   MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12
-d_mov'45'preserves'45'reg_3304 = erased
+d_mov'45'preserves'45'reg_3408 = erased
 -- Once.CCC.Machine.SMCore.ExecLemmas.mov-preserves-stackMem
-d_mov'45'preserves'45'stackMem_3322 ::
+d_mov'45'preserves'45'stackMem_3426 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
   T_AbstractReg_54 ->
   T_AbstractReg_54 ->
-  T_LocState_966 -> MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12
-d_mov'45'preserves'45'stackMem_3322 = erased
+  T_LocState_1022 -> MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12
+d_mov'45'preserves'45'stackMem_3426 = erased
 -- Once.CCC.Machine.SMCore.ExecLemmas.mov-preserves-heapMem
-d_mov'45'preserves'45'heapMem_3336 ::
+d_mov'45'preserves'45'heapMem_3440 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
   T_AbstractReg_54 ->
   T_AbstractReg_54 ->
-  T_LocState_966 -> MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12
-d_mov'45'preserves'45'heapMem_3336 = erased
+  T_LocState_1022 -> MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12
+d_mov'45'preserves'45'heapMem_3440 = erased
 -- Once.CCC.Machine.SMCore.ExecLemmas.load-preserves-halted
-d_load'45'preserves'45'halted_3354 ::
+d_load'45'preserves'45'halted_3458 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
   T_AbstractReg_54 ->
-  T_LocSourceExt_2256 ->
+  T_LocSourceExt_2360 ->
   MAlonzo.Code.Once.CCC.Machine.Locations.T_ValueLocation_12 ->
-  T_LocState_966 ->
+  T_LocState_1022 ->
   T_StoredValue_64 ->
   MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12 ->
   MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12 ->
   MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12
-d_load'45'preserves'45'halted_3354 = erased
+d_load'45'preserves'45'halted_3458 = erased
 -- Once.CCC.Machine.SMCore.ExecLemmas.load-no-halt
-d_load'45'no'45'halt_3420 ::
+d_load'45'no'45'halt_3524 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
   T_AbstractReg_54 ->
-  T_LocSourceExt_2256 ->
+  T_LocSourceExt_2360 ->
   MAlonzo.Code.Once.CCC.Machine.Locations.T_ValueLocation_12 ->
-  T_LocState_966 ->
+  T_LocState_1022 ->
   T_StoredValue_64 ->
   MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12 ->
   MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12 ->
   MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12 ->
   MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12
-d_load'45'no'45'halt_3420 = erased
+d_load'45'no'45'halt_3524 = erased
 -- Once.CCC.Machine.SMCore.ExecLemmas.readLoc-stackMem-eq
-d_readLoc'45'stackMem'45'eq_3444 ::
+d_readLoc'45'stackMem'45'eq_3548 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
-  T_LocState_966 ->
-  T_LocState_966 ->
+  T_LocState_1022 ->
+  T_LocState_1022 ->
   MAlonzo.Code.Once.CCC.Machine.Locations.T_ValueLocation_12 ->
   MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12 ->
   MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12 ->
   MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12
-d_readLoc'45'stackMem'45'eq_3444 = erased
+d_readLoc'45'stackMem'45'eq_3548 = erased
 -- Once.CCC.Machine.SMCore.FlatCtrl
-d_FlatCtrl_3472 = ()
-data T_FlatCtrl_3472
-  = C_c'45'label_3474 MAlonzo.Code.Once.CCC.Label.T_LabelId_6 |
-    C_c'45'jmp_3476 MAlonzo.Code.Once.CCC.Label.T_LabelId_6 |
-    C_c'45'branch'45'tag'45'zero_3478 MAlonzo.Code.Once.CCC.Label.T_LabelId_6 |
-    C_c'45'branch'45'reg_3480 T_Cond_792 Bool
+d_FlatCtrl_3576 = ()
+data T_FlatCtrl_3576
+  = C_c'45'label_3578 MAlonzo.Code.Once.CCC.Label.T_LabelId_6 |
+    C_c'45'jmp_3580 MAlonzo.Code.Once.CCC.Label.T_LabelId_6 |
+    C_c'45'branch'45'tag'45'zero_3582 MAlonzo.Code.Once.CCC.Label.T_LabelId_6 |
+    C_c'45'branch'45'reg_3584 T_Cond_834 Bool
                               MAlonzo.Code.Once.CCC.Label.T_LabelId_6 |
-    C_c'45'entry_3482 MAlonzo.Code.Once.CCC.Label.T_EntryId_22
+    C_c'45'entry_3586 MAlonzo.Code.Once.CCC.Label.T_EntryId_22
                       Integer |
-    C_c'45'ret_3484 Integer |
-    C_c'45'call'45'fn_3486 MAlonzo.Code.Once.Spec.Name.T_CanonicalName_6 |
-    C_c'45'start_3488 Integer Integer | C_c'45'leave_3490
+    C_c'45'ret_3588 Integer |
+    C_c'45'call'45'fn_3590 MAlonzo.Code.Once.Spec.Name.T_CanonicalName_6 |
+    C_c'45'start_3592 Integer Integer | C_c'45'leave_3594 |
+    C_c'45'push_3596 T_AbstractReg_54 |
+    C_c'45'pop_3598 T_AbstractReg_54 |
+    C_c'45'push'45'at_3600 T_AbstractReg_54 Integer
 -- Once.CCC.Machine.SMCore.rec-size
-d_rec'45'size_3498 :: Integer
-d_rec'45'size_3498 = coe (64 :: Integer)
+d_rec'45'size_3608 :: Integer
+d_rec'45'size_3608 = coe (64 :: Integer)
 -- Once.CCC.Machine.SMCore.RecW
-d_RecW_3500 :: Integer -> ()
-d_RecW_3500 = erased
+d_RecW_3610 :: Integer -> ()
+d_RecW_3610 = erased
 -- Once.CCC.Machine.SMCore.recw-<
-d_recw'45''60'_3506 ::
+d_recw'45''60'_3616 ::
   Integer -> AgdaAny -> MAlonzo.Code.Data.Nat.Base.T__'8804'__22
-d_recw'45''60'_3506 ~v0 v1 = du_recw'45''60'_3506 v1
-du_recw'45''60'_3506 ::
+d_recw'45''60'_3616 ~v0 v1 = du_recw'45''60'_3616 v1
+du_recw'45''60'_3616 ::
   AgdaAny -> MAlonzo.Code.Data.Nat.Base.T__'8804'__22
-du_recw'45''60'_3506 v0 = coe v0
+du_recw'45''60'_3616 v0 = coe v0
 -- Once.CCC.Machine.SMCore.start-stack-words
-d_start'45'stack'45'words_3512 :: Integer
-d_start'45'stack'45'words_3512 = coe (32768 :: Integer)
+d_start'45'stack'45'words_3622 :: Integer
+d_start'45'stack'45'words_3622 = coe (32768 :: Integer)
 -- Once.CCC.Machine.SMCore.Room
-d_Room_3514 = ()
-data T_Room_3514 = C_room_3524 Integer Integer
+d_Room_3624 = ()
+data T_Room_3624 = C_room_3634 Integer Integer
 -- Once.CCC.Machine.SMCore.Room.room-h
-d_room'45'h_3520 :: T_Room_3514 -> Integer
-d_room'45'h_3520 v0
+d_room'45'h_3630 :: T_Room_3624 -> Integer
+d_room'45'h_3630 v0
   = case coe v0 of
-      C_room_3524 v1 v2 -> coe v1
+      C_room_3634 v1 v2 -> coe v1
       _ -> MAlonzo.RTE.mazUnreachableError
 -- Once.CCC.Machine.SMCore.Room.room-s
-d_room'45's_3522 :: T_Room_3514 -> Integer
-d_room'45's_3522 v0
+d_room'45's_3632 :: T_Room_3624 -> Integer
+d_room'45's_3632 v0
   = case coe v0 of
-      C_room_3524 v1 v2 -> coe v2
+      C_room_3634 v1 v2 -> coe v2
       _ -> MAlonzo.RTE.mazUnreachableError
 -- Once.CCC.Machine.SMCore.Place
-d_Place_3526 = ()
-data T_Place_3526
-  = C_p'45'slot_3528 Integer |
-    C_p'45'at_3530 T_AbstractReg_54 Integer | C_p'45'rec_3532 Integer
+d_Place_3636 = ()
+data T_Place_3636
+  = C_p'45'slot_3638 Integer |
+    C_p'45'at_3640 T_AbstractReg_54 Integer | C_p'45'rec_3642 Integer
 -- Once.CCC.Machine.SMCore.Src
-d_Src_3534 = ()
-data T_Src_3534
-  = C_s'45'reg_3536 T_AbstractReg_54 |
-    C_s'45'word_3538 T_Place_3526 | C_s'45'addr'45'slot_3540 Integer |
-    C_s'45'addr'45'at_3542 T_AbstractReg_54 Integer |
-    C_s'45'tag_3544 Integer |
-    C_s'45'const_3550 MAlonzo.Code.Once.Spec.Type.T_Ty_8
+d_Src_3644 = ()
+data T_Src_3644
+  = C_s'45'reg_3646 T_AbstractReg_54 |
+    C_s'45'word_3648 T_Place_3636 | C_s'45'addr'45'slot_3650 Integer |
+    C_s'45'addr'45'at_3652 T_AbstractReg_54 Integer |
+    C_s'45'tag_3654 Integer |
+    C_s'45'const_3660 MAlonzo.Code.Once.Spec.Type.T_Ty_8
                       MAlonzo.Code.Once.Type.T_FitsInReg_24 AgdaAny |
-    C_s'45'code_3552 MAlonzo.Code.Once.CCC.Label.T_LabelId_6
+    C_s'45'code_3662 MAlonzo.Code.Once.CCC.Label.T_LabelId_6
 -- Once.CCC.Machine.SMCore.AbstractInstr
-d_AbstractInstr_3554 = ()
-data T_AbstractInstr_3554
-  = C_instr'45'load_3556 T_Src_3534 T_AbstractReg_54 |
-    C_instr'45'store_3558 T_AbstractReg_54 T_Place_3526 |
-    C_instr'45'call'45'closure_3560 |
-    C_instr'45'sigop_3566 MAlonzo.Code.Once.Spec.Type.T_Ty_8
+d_AbstractInstr_3664 = ()
+data T_AbstractInstr_3664
+  = C_instr'45'load_3666 T_Src_3644 T_AbstractReg_54 |
+    C_instr'45'store_3668 T_AbstractReg_54 T_Place_3636 |
+    C_instr'45'call'45'closure_3670 |
+    C_instr'45'sigop_3676 MAlonzo.Code.Once.Spec.Type.T_Ty_8
                           MAlonzo.Code.Once.Spec.Type.T_Ty_8
                           MAlonzo.Code.Once.SigOp.Info.T_SigOpInfo_102 |
-    C_instr'45'save'45'closure'45'reg_3568 |
-    C_instr'45'alloc'45'heap_3570 T_AbstractReg_54 Integer |
-    C_instr'45'reg'45'op_3572 T_RegOp_798 |
-    C_instr'45'ctrl_3574 T_FlatCtrl_3472 |
-    C_instr'45'free'45'heap_3576 Integer |
-    C_instr'45'room_3578 T_Room_3514 |
-    C_instr'45'free'45'chain_3580 Integer
+    C_instr'45'save'45'closure'45'reg_3678 |
+    C_instr'45'alloc'45'heap_3680 T_AbstractReg_54 Integer |
+    C_instr'45'reg'45'op_3682 T_RegOp_842 |
+    C_instr'45'ctrl_3684 T_FlatCtrl_3576 |
+    C_instr'45'free'45'heap_3686 Integer |
+    C_instr'45'room_3688 T_Room_3624 |
+    C_instr'45'free'45'chain_3690 Integer
 -- Once.CCC.Machine.SMCore.free-link
-d_free'45'link_3582 :: Integer
-d_free'45'link_3582 = coe (0 :: Integer)
+d_free'45'link_3692 :: Integer
+d_free'45'link_3692 = coe (0 :: Integer)
 -- Once.CCC.Machine.SMCore.CallI
-d_CallI_3638 :: T_AbstractInstr_3554 -> ()
-d_CallI_3638 = erased
+d_CallI_3748 :: T_AbstractInstr_3664 -> ()
+d_CallI_3748 = erased
 -- Once.CCC.Machine.SMCore.AbstractTrace
-d_AbstractTrace_3640 :: ()
-d_AbstractTrace_3640 = erased
+d_AbstractTrace_3750 :: ()
+d_AbstractTrace_3750 = erased
+-- Once.CCC.Machine.SMCore.cmp-opnd
+d_cmp'45'opnd_3752 :: T_AbstractInstr_3664 -> Maybe T_ROpnd_784
+d_cmp'45'opnd_3752 v0
+  = let v1 = coe MAlonzo.Code.Agda.Builtin.Maybe.C_nothing_18 in
+    coe
+      (case coe v0 of
+         C_instr'45'ctrl_3684 v2
+           -> case coe v2 of
+                C_c'45'branch'45'reg_3584 v3 v4 v5
+                  -> case coe v3 of
+                       C_cd'45'cmp_838 v6 v7 v8
+                         -> coe MAlonzo.Code.Agda.Builtin.Maybe.C_just_16 (coe v8)
+                       _ -> coe v1
+                _ -> coe v1
+         _ -> coe v1)
+-- Once.CCC.Machine.SMCore.zfRoot
+d_zfRoot_3768 ::
+  MAlonzo.Code.Once.Spec.Type.T_Ty_8 ->
+  MAlonzo.Code.Once.Spec.Type.T_Ty_8 ->
+  MAlonzo.Code.Once.SigOp.Info.T_SigOpSem_74 -> Bool
+d_zfRoot_3768 ~v0 ~v1 v2 = du_zfRoot_3768 v2
+du_zfRoot_3768 ::
+  MAlonzo.Code.Once.SigOp.Info.T_SigOpSem_74 -> Bool
+du_zfRoot_3768 v0
+  = let v1 = coe MAlonzo.Code.Agda.Builtin.Bool.C_false_8 in
+    coe
+      (case coe v0 of
+         MAlonzo.Code.Once.SigOp.Info.C_blockV_86 v2 v3 v4
+           -> case coe v3 of
+                MAlonzo.Code.Once.Arith.Type.C_NInt_8
+                  -> case coe v4 of
+                       MAlonzo.Code.Once.Arith.Machine.IR.C_aadd_24 v8 v9
+                         -> coe MAlonzo.Code.Agda.Builtin.Bool.C_true_10
+                       MAlonzo.Code.Once.Arith.Machine.IR.C_asub_28 v8 v9
+                         -> coe MAlonzo.Code.Agda.Builtin.Bool.C_true_10
+                       _ -> coe v1
+                _ -> coe v1
+         _ -> coe v1)
+-- Once.CCC.Machine.SMCore.ZfWriter
+d_ZfWriter_3770 a0 a1 = ()
+data T_ZfWriter_3770 = C_zw_3782
+-- Once.CCC.Machine.SMCore.FitAt
+d_FitAt_3784 :: Bool -> Maybe T_ROpnd_784 -> ()
+d_FitAt_3784 = erased
+-- Once.CCC.Machine.SMCore.CmpFit
+d_CmpFit_3792 :: Bool -> T_AbstractInstr_3664 -> ()
+d_CmpFit_3792 = erased
 -- Once.CCC.Machine.SMCore.CompUnit
-d_CompUnit_3642 = ()
-data T_CompUnit_3642
-  = C_unit_3656 Integer [T_AbstractInstr_3554]
+d_CompUnit_3798 = ()
+data T_CompUnit_3798
+  = C_unit_3812 Integer [T_AbstractInstr_3664]
                 [MAlonzo.Code.Agda.Builtin.Sigma.T_Σ_14]
 -- Once.CCC.Machine.SMCore.CompUnit.entry-budget
-d_entry'45'budget_3650 :: T_CompUnit_3642 -> Integer
-d_entry'45'budget_3650 v0
+d_entry'45'budget_3806 :: T_CompUnit_3798 -> Integer
+d_entry'45'budget_3806 v0
   = case coe v0 of
-      C_unit_3656 v1 v2 v3 -> coe v1
+      C_unit_3812 v1 v2 v3 -> coe v1
       _ -> MAlonzo.RTE.mazUnreachableError
 -- Once.CCC.Machine.SMCore.CompUnit.entry
-d_entry_3652 :: T_CompUnit_3642 -> [T_AbstractInstr_3554]
-d_entry_3652 v0
+d_entry_3808 :: T_CompUnit_3798 -> [T_AbstractInstr_3664]
+d_entry_3808 v0
   = case coe v0 of
-      C_unit_3656 v1 v2 v3 -> coe v2
+      C_unit_3812 v1 v2 v3 -> coe v2
       _ -> MAlonzo.RTE.mazUnreachableError
 -- Once.CCC.Machine.SMCore.CompUnit.blocks
-d_blocks_3654 ::
-  T_CompUnit_3642 -> [MAlonzo.Code.Agda.Builtin.Sigma.T_Σ_14]
-d_blocks_3654 v0
+d_blocks_3810 ::
+  T_CompUnit_3798 -> [MAlonzo.Code.Agda.Builtin.Sigma.T_Σ_14]
+d_blocks_3810 v0
   = case coe v0 of
-      C_unit_3656 v1 v2 v3 -> coe v3
+      C_unit_3812 v1 v2 v3 -> coe v3
       _ -> MAlonzo.RTE.mazUnreachableError
 -- Once.CCC.Machine.SMCore.block-layout
-d_block'45'layout_3658 ::
-  MAlonzo.Code.Agda.Builtin.Sigma.T_Σ_14 -> [T_AbstractInstr_3554]
-d_block'45'layout_3658 v0
+d_block'45'layout_3814 ::
+  MAlonzo.Code.Agda.Builtin.Sigma.T_Σ_14 -> [T_AbstractInstr_3664]
+d_block'45'layout_3814 v0
   = case coe v0 of
       MAlonzo.Code.Agda.Builtin.Sigma.C__'44'__32 v1 v2
         -> case coe v2 of
@@ -3820,121 +3977,121 @@ d_block'45'layout_3658 v0
                -> coe
                     MAlonzo.Code.Agda.Builtin.List.C__'8759'__22
                     (coe
-                       C_instr'45'ctrl_3574
+                       C_instr'45'ctrl_3684
                        (coe
-                          C_c'45'entry_3482
+                          C_c'45'entry_3586
                           (coe MAlonzo.Code.Once.CCC.Label.C_e'45'thunk_24 (coe v1))
                           (coe v3)))
                     (coe
                        MAlonzo.Code.Data.List.Base.du__'43''43'__32 (coe v4)
                        (coe
                           MAlonzo.Code.Agda.Builtin.List.C__'8759'__22
-                          (coe C_instr'45'ctrl_3574 (coe C_c'45'ret_3484 (coe v3)))
+                          (coe C_instr'45'ctrl_3684 (coe C_c'45'ret_3588 (coe v3)))
                           (coe MAlonzo.Code.Agda.Builtin.List.C_'91''93'_16)))
              _ -> MAlonzo.RTE.mazUnreachableError
       _ -> MAlonzo.RTE.mazUnreachableError
 -- Once.CCC.Machine.SMCore.blocks-layout
-d_blocks'45'layout_3666 ::
-  [MAlonzo.Code.Agda.Builtin.Sigma.T_Σ_14] -> [T_AbstractInstr_3554]
-d_blocks'45'layout_3666 v0
+d_blocks'45'layout_3822 ::
+  [MAlonzo.Code.Agda.Builtin.Sigma.T_Σ_14] -> [T_AbstractInstr_3664]
+d_blocks'45'layout_3822 v0
   = case coe v0 of
       [] -> coe v0
       (:) v1 v2
         -> coe
              MAlonzo.Code.Data.List.Base.du__'43''43'__32
-             (coe d_block'45'layout_3658 (coe v1))
-             (coe d_blocks'45'layout_3666 (coe v2))
+             (coe d_block'45'layout_3814 (coe v1))
+             (coe d_blocks'45'layout_3822 (coe v2))
       _ -> MAlonzo.RTE.mazUnreachableError
 -- Once.CCC.Machine.SMCore.blocks-layout-++
-d_blocks'45'layout'45''43''43'_3676 ::
+d_blocks'45'layout'45''43''43'_3832 ::
   [MAlonzo.Code.Agda.Builtin.Sigma.T_Σ_14] ->
   [MAlonzo.Code.Agda.Builtin.Sigma.T_Σ_14] ->
   MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12
-d_blocks'45'layout'45''43''43'_3676 = erased
+d_blocks'45'layout'45''43''43'_3832 = erased
 -- Once.CCC.Machine.SMCore.link
-d_link_3688 :: T_CompUnit_3642 -> [T_AbstractInstr_3554]
-d_link_3688 v0
+d_link_3844 :: T_CompUnit_3798 -> [T_AbstractInstr_3664]
+d_link_3844 v0
   = coe
       MAlonzo.Code.Data.List.Base.du__'43''43'__32
-      (coe d_entry_3652 (coe v0))
+      (coe d_entry_3808 (coe v0))
       (coe
          MAlonzo.Code.Agda.Builtin.List.C__'8759'__22
          (coe
-            C_instr'45'ctrl_3574
-            (coe C_c'45'ret_3484 (coe d_entry'45'budget_3650 (coe v0))))
-         (coe d_blocks'45'layout_3666 (coe d_blocks_3654 (coe v0))))
+            C_instr'45'ctrl_3684
+            (coe C_c'45'ret_3588 (coe d_entry'45'budget_3806 (coe v0))))
+         (coe d_blocks'45'layout_3822 (coe d_blocks_3810 (coe v0))))
 -- Once.CCC.Machine.SMCore.link-top
-d_link'45'top_3692 :: T_CompUnit_3642 -> [T_AbstractInstr_3554]
-d_link'45'top_3692 v0
+d_link'45'top_3848 :: T_CompUnit_3798 -> [T_AbstractInstr_3664]
+d_link'45'top_3848 v0
   = coe
       MAlonzo.Code.Data.List.Base.du__'43''43'__32
-      (coe d_entry_3652 (coe v0))
+      (coe d_entry_3808 (coe v0))
       (coe
          MAlonzo.Code.Agda.Builtin.List.C__'8759'__22
-         (coe C_instr'45'ctrl_3574 (coe C_c'45'leave_3490))
-         (coe d_blocks'45'layout_3666 (coe d_blocks_3654 (coe v0))))
+         (coe C_instr'45'ctrl_3684 (coe C_c'45'leave_3594))
+         (coe d_blocks'45'layout_3822 (coe d_blocks_3810 (coe v0))))
 -- Once.CCC.Machine.SMCore.link-pre
-d_link'45'pre_3696 ::
-  T_CompUnit_3642 ->
+d_link'45'pre_3852 ::
+  T_CompUnit_3798 ->
   [MAlonzo.Code.Agda.Builtin.Sigma.T_Σ_14] ->
   MAlonzo.Code.Once.CCC.Label.T_LabelId_6 ->
-  Integer -> [T_AbstractInstr_3554]
-d_link'45'pre_3696 v0 v1 v2 v3
+  Integer -> [T_AbstractInstr_3664]
+d_link'45'pre_3852 v0 v1 v2 v3
   = coe
       MAlonzo.Code.Data.List.Base.du__'43''43'__32
-      (coe d_entry_3652 (coe v0))
+      (coe d_entry_3808 (coe v0))
       (coe
          MAlonzo.Code.Agda.Builtin.List.C__'8759'__22
          (coe
-            C_instr'45'ctrl_3574
-            (coe C_c'45'ret_3484 (coe d_entry'45'budget_3650 (coe v0))))
+            C_instr'45'ctrl_3684
+            (coe C_c'45'ret_3588 (coe d_entry'45'budget_3806 (coe v0))))
          (coe
             MAlonzo.Code.Data.List.Base.du__'43''43'__32
-            (coe d_blocks'45'layout_3666 (coe v1))
+            (coe d_blocks'45'layout_3822 (coe v1))
             (coe
                MAlonzo.Code.Agda.Builtin.List.C__'8759'__22
                (coe
-                  C_instr'45'ctrl_3574
+                  C_instr'45'ctrl_3684
                   (coe
-                     C_c'45'entry_3482
+                     C_c'45'entry_3586
                      (coe MAlonzo.Code.Once.CCC.Label.C_e'45'thunk_24 (coe v2))
                      (coe v3)))
                (coe MAlonzo.Code.Agda.Builtin.List.C_'91''93'_16))))
 -- Once.CCC.Machine.SMCore.link-post
-d_link'45'post_3706 ::
+d_link'45'post_3862 ::
   [MAlonzo.Code.Agda.Builtin.Sigma.T_Σ_14] ->
-  Integer -> [T_AbstractInstr_3554]
-d_link'45'post_3706 v0 v1
+  Integer -> [T_AbstractInstr_3664]
+d_link'45'post_3862 v0 v1
   = coe
       MAlonzo.Code.Agda.Builtin.List.C__'8759'__22
-      (coe C_instr'45'ctrl_3574 (coe C_c'45'ret_3484 (coe v1)))
-      (coe d_blocks'45'layout_3666 (coe v0))
+      (coe C_instr'45'ctrl_3684 (coe C_c'45'ret_3588 (coe v1)))
+      (coe d_blocks'45'layout_3822 (coe v0))
 -- Once.CCC.Machine.SMCore.link-block-split
-d_link'45'block'45'split_3724 ::
-  T_CompUnit_3642 ->
+d_link'45'block'45'split_3880 ::
+  T_CompUnit_3798 ->
   [MAlonzo.Code.Agda.Builtin.Sigma.T_Σ_14] ->
   [MAlonzo.Code.Agda.Builtin.Sigma.T_Σ_14] ->
   MAlonzo.Code.Once.CCC.Label.T_LabelId_6 ->
   Integer ->
-  [T_AbstractInstr_3554] ->
+  [T_AbstractInstr_3664] ->
   MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12 ->
   MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12
-d_link'45'block'45'split_3724 = erased
+d_link'45'block'45'split_3880 = erased
 -- Once.CCC.Machine.SMCore._.inner
-d_inner_3744 ::
-  T_CompUnit_3642 ->
+d_inner_3900 ::
+  T_CompUnit_3798 ->
   [MAlonzo.Code.Agda.Builtin.Sigma.T_Σ_14] ->
   [MAlonzo.Code.Agda.Builtin.Sigma.T_Σ_14] ->
   MAlonzo.Code.Once.CCC.Label.T_LabelId_6 ->
   Integer ->
-  [T_AbstractInstr_3554] ->
+  [T_AbstractInstr_3664] ->
   MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12 ->
   MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12
-d_inner_3744 = erased
+d_inner_3900 = erased
 -- Once.CCC.Machine.SMCore.in-memory?
-d_in'45'memory'63'_3752 ::
+d_in'45'memory'63'_3908 ::
   MAlonzo.Code.Once.Spec.Type.T_Ty_8 -> Bool
-d_in'45'memory'63'_3752 v0
+d_in'45'memory'63'_3908 v0
   = let v1 = coe MAlonzo.Code.Agda.Builtin.Bool.C_false_8 in
     coe
       (case coe v0 of
@@ -3944,19 +4101,19 @@ d_in'45'memory'63'_3752 v0
            -> coe MAlonzo.Code.Agda.Builtin.Bool.C_true_10
          _ -> coe v1)
 -- Once.CCC.Machine.SMCore.in-memory-nofit
-d_in'45'memory'45'nofit_3764 ::
+d_in'45'memory'45'nofit_3920 ::
   MAlonzo.Code.Once.Spec.Type.T_Ty_8 ->
   MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12 ->
   MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12
-d_in'45'memory'45'nofit_3764 = erased
+d_in'45'memory'45'nofit_3920 = erased
 -- Once.CCC.Machine.SMCore.AbstractExec._.clear-frame
-d_clear'45'frame_3834 ::
+d_clear'45'frame_3992 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
   (AgdaAny -> Integer -> Maybe T_StoredValue_64) ->
   AgdaAny -> Integer -> AgdaAny -> Integer -> Maybe T_StoredValue_64
-d_clear'45'frame_3834 v0 = coe d_clear'45'frame_1576 (coe v0)
+d_clear'45'frame_3992 v0 = coe d_clear'45'frame_1680 (coe v0)
 -- Once.CCC.Machine.SMCore.AbstractExec._.clear-frame-aux
-d_clear'45'frame'45'aux_3836 ::
+d_clear'45'frame'45'aux_3994 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
   AgdaAny ->
   AgdaAny ->
@@ -3965,8 +4122,8 @@ d_clear'45'frame'45'aux_3836 ::
   MAlonzo.Code.Relation.Nullary.Decidable.Core.T_Dec_20 ->
   MAlonzo.Code.Relation.Nullary.Decidable.Core.T_Dec_20 ->
   Maybe T_StoredValue_64 -> Maybe T_StoredValue_64
-d_clear'45'frame'45'aux_3836 ~v0 = du_clear'45'frame'45'aux_3836
-du_clear'45'frame'45'aux_3836 ::
+d_clear'45'frame'45'aux_3994 ~v0 = du_clear'45'frame'45'aux_3994
+du_clear'45'frame'45'aux_3994 ::
   AgdaAny ->
   AgdaAny ->
   Integer ->
@@ -3974,10 +4131,10 @@ du_clear'45'frame'45'aux_3836 ::
   MAlonzo.Code.Relation.Nullary.Decidable.Core.T_Dec_20 ->
   MAlonzo.Code.Relation.Nullary.Decidable.Core.T_Dec_20 ->
   Maybe T_StoredValue_64 -> Maybe T_StoredValue_64
-du_clear'45'frame'45'aux_3836 v0 v1 v2 v3 v4 v5 v6
-  = coe du_clear'45'frame'45'aux_1570 v4 v5 v6
+du_clear'45'frame'45'aux_3994 v0 v1 v2 v3 v4 v5 v6
+  = coe du_clear'45'frame'45'aux_1674 v4 v5 v6
 -- Once.CCC.Machine.SMCore.AbstractExec._.clear-frame-just
-d_clear'45'frame'45'just_3838 ::
+d_clear'45'frame'45'just_3996 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
   (AgdaAny -> Integer -> Maybe T_StoredValue_64) ->
   AgdaAny ->
@@ -3987,93 +4144,93 @@ d_clear'45'frame'45'just_3838 ::
   T_StoredValue_64 ->
   MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12 ->
   MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12
-d_clear'45'frame'45'just_3838 = erased
+d_clear'45'frame'45'just_3996 = erased
 -- Once.CCC.Machine.SMCore.AbstractExec._.clearBlock
-d_clearBlock_3840 ::
+d_clearBlock_3998 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
   (MAlonzo.Code.Once.Memory.HeapAddress.T_HeapLocation_38 ->
    Maybe T_StoredValue_64) ->
   Integer ->
   MAlonzo.Code.Once.Memory.HeapAddress.T_HeapLocation_38 ->
   Maybe T_StoredValue_64
-d_clearBlock_3840 ~v0 = du_clearBlock_3840
-du_clearBlock_3840 ::
+d_clearBlock_3998 ~v0 = du_clearBlock_3998
+du_clearBlock_3998 ::
   (MAlonzo.Code.Once.Memory.HeapAddress.T_HeapLocation_38 ->
    Maybe T_StoredValue_64) ->
   Integer ->
   MAlonzo.Code.Once.Memory.HeapAddress.T_HeapLocation_38 ->
   Maybe T_StoredValue_64
-du_clearBlock_3840 = coe du_clearBlock_1692
+du_clearBlock_3998 = coe du_clearBlock_1796
 -- Once.CCC.Machine.SMCore.AbstractExec._.clearBlock-aux
-d_clearBlock'45'aux_3842 ::
+d_clearBlock'45'aux_4000 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
   Integer ->
   Integer ->
   MAlonzo.Code.Relation.Nullary.Decidable.Core.T_Dec_20 ->
   Maybe T_StoredValue_64 -> Maybe T_StoredValue_64
-d_clearBlock'45'aux_3842 ~v0 = du_clearBlock'45'aux_3842
-du_clearBlock'45'aux_3842 ::
+d_clearBlock'45'aux_4000 ~v0 = du_clearBlock'45'aux_4000
+du_clearBlock'45'aux_4000 ::
   Integer ->
   Integer ->
   MAlonzo.Code.Relation.Nullary.Decidable.Core.T_Dec_20 ->
   Maybe T_StoredValue_64 -> Maybe T_StoredValue_64
-du_clearBlock'45'aux_3842 v0 v1 v2 v3
-  = coe du_clearBlock'45'aux_1688 v2 v3
+du_clearBlock'45'aux_4000 v0 v1 v2 v3
+  = coe du_clearBlock'45'aux_1792 v2 v3
 -- Once.CCC.Machine.SMCore.AbstractExec._.forgetHeapMem
-d_forgetHeapMem_3844 ::
+d_forgetHeapMem_4002 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
   (MAlonzo.Code.Once.Memory.HeapAddress.T_HeapLocation_38 ->
    Maybe T_StoredValue_64) ->
   MAlonzo.Code.Once.Memory.HeapAddress.T_HeapLocation_38 ->
   MAlonzo.Code.Once.Memory.HeapAddress.T_HeapLocation_38 ->
   Maybe T_StoredValue_64
-d_forgetHeapMem_3844 ~v0 = du_forgetHeapMem_3844
-du_forgetHeapMem_3844 ::
+d_forgetHeapMem_4002 ~v0 = du_forgetHeapMem_4002
+du_forgetHeapMem_4002 ::
   (MAlonzo.Code.Once.Memory.HeapAddress.T_HeapLocation_38 ->
    Maybe T_StoredValue_64) ->
   MAlonzo.Code.Once.Memory.HeapAddress.T_HeapLocation_38 ->
   MAlonzo.Code.Once.Memory.HeapAddress.T_HeapLocation_38 ->
   Maybe T_StoredValue_64
-du_forgetHeapMem_3844 = coe du_forgetHeapMem_1676
+du_forgetHeapMem_4002 = coe du_forgetHeapMem_1780
 -- Once.CCC.Machine.SMCore.AbstractExec._.forgetHeapMem-aux
-d_forgetHeapMem'45'aux_3846 ::
+d_forgetHeapMem'45'aux_4004 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
   MAlonzo.Code.Once.Memory.HeapAddress.T_HeapLocation_38 ->
   MAlonzo.Code.Once.Memory.HeapAddress.T_HeapLocation_38 ->
   MAlonzo.Code.Relation.Nullary.Decidable.Core.T_Dec_20 ->
   Maybe T_StoredValue_64 -> Maybe T_StoredValue_64
-d_forgetHeapMem'45'aux_3846 ~v0 = du_forgetHeapMem'45'aux_3846
-du_forgetHeapMem'45'aux_3846 ::
+d_forgetHeapMem'45'aux_4004 ~v0 = du_forgetHeapMem'45'aux_4004
+du_forgetHeapMem'45'aux_4004 ::
   MAlonzo.Code.Once.Memory.HeapAddress.T_HeapLocation_38 ->
   MAlonzo.Code.Once.Memory.HeapAddress.T_HeapLocation_38 ->
   MAlonzo.Code.Relation.Nullary.Decidable.Core.T_Dec_20 ->
   Maybe T_StoredValue_64 -> Maybe T_StoredValue_64
-du_forgetHeapMem'45'aux_3846 v0 v1 v2 v3
-  = coe du_forgetHeapMem'45'aux_1672 v2 v3
+du_forgetHeapMem'45'aux_4004 v0 v1 v2 v3
+  = coe du_forgetHeapMem'45'aux_1776 v2 v3
 -- Once.CCC.Machine.SMCore.AbstractExec._.readHeapLoc
-d_readHeapLoc_3848 ::
-  T_LocState_966 ->
+d_readHeapLoc_4006 ::
+  T_LocState_1022 ->
   MAlonzo.Code.Once.Memory.HeapAddress.T_HeapLocation_38 ->
   Maybe T_StoredValue_64
-d_readHeapLoc_3848 v0 v1 = coe d_heapMem_990 v0 v1
+d_readHeapLoc_4006 v0 v1 = coe d_heapMem_1046 v0 v1
 -- Once.CCC.Machine.SMCore.AbstractExec._.readLoc
-d_readLoc_3850 ::
+d_readLoc_4008 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
-  T_LocState_966 ->
+  T_LocState_1022 ->
   MAlonzo.Code.Once.CCC.Machine.Locations.T_ValueLocation_12 ->
   Maybe T_StoredValue_64
-d_readLoc_3850 ~v0 = du_readLoc_3850
-du_readLoc_3850 ::
-  T_LocState_966 ->
+d_readLoc_4008 ~v0 = du_readLoc_4008
+du_readLoc_4008 ::
+  T_LocState_1022 ->
   MAlonzo.Code.Once.CCC.Machine.Locations.T_ValueLocation_12 ->
   Maybe T_StoredValue_64
-du_readLoc_3850 = coe du_readLoc_1520
+du_readLoc_4008 = coe du_readLoc_1624
 -- Once.CCC.Machine.SMCore.AbstractExec._.readStackLoc
-d_readStackLoc_3852 ::
-  T_LocState_966 -> AgdaAny -> Integer -> Maybe T_StoredValue_64
-d_readStackLoc_3852 v0 v1 v2 = coe d_stackMem_988 v0 v1 v2
+d_readStackLoc_4010 ::
+  T_LocState_1022 -> AgdaAny -> Integer -> Maybe T_StoredValue_64
+d_readStackLoc_4010 v0 v1 v2 = coe d_stackMem_1044 v0 v1 v2
 -- Once.CCC.Machine.SMCore.AbstractExec._.writeHeapMem
-d_writeHeapMem_3854 ::
+d_writeHeapMem_4012 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
   (MAlonzo.Code.Once.Memory.HeapAddress.T_HeapLocation_38 ->
    Maybe T_StoredValue_64) ->
@@ -4081,134 +4238,134 @@ d_writeHeapMem_3854 ::
   T_StoredValue_64 ->
   MAlonzo.Code.Once.Memory.HeapAddress.T_HeapLocation_38 ->
   Maybe T_StoredValue_64
-d_writeHeapMem_3854 ~v0 = du_writeHeapMem_3854
-du_writeHeapMem_3854 ::
+d_writeHeapMem_4012 ~v0 = du_writeHeapMem_4012
+du_writeHeapMem_4012 ::
   (MAlonzo.Code.Once.Memory.HeapAddress.T_HeapLocation_38 ->
    Maybe T_StoredValue_64) ->
   MAlonzo.Code.Once.Memory.HeapAddress.T_HeapLocation_38 ->
   T_StoredValue_64 ->
   MAlonzo.Code.Once.Memory.HeapAddress.T_HeapLocation_38 ->
   Maybe T_StoredValue_64
-du_writeHeapMem_3854 = coe du_writeHeapMem_1658
+du_writeHeapMem_4012 = coe du_writeHeapMem_1762
 -- Once.CCC.Machine.SMCore.AbstractExec._.writeHeapMem-aux
-d_writeHeapMem'45'aux_3856 ::
+d_writeHeapMem'45'aux_4014 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
   MAlonzo.Code.Once.Memory.HeapAddress.T_HeapLocation_38 ->
   MAlonzo.Code.Once.Memory.HeapAddress.T_HeapLocation_38 ->
   MAlonzo.Code.Relation.Nullary.Decidable.Core.T_Dec_20 ->
   Maybe T_StoredValue_64 ->
   T_StoredValue_64 -> Maybe T_StoredValue_64
-d_writeHeapMem'45'aux_3856 ~v0 = du_writeHeapMem'45'aux_3856
-du_writeHeapMem'45'aux_3856 ::
+d_writeHeapMem'45'aux_4014 ~v0 = du_writeHeapMem'45'aux_4014
+du_writeHeapMem'45'aux_4014 ::
   MAlonzo.Code.Once.Memory.HeapAddress.T_HeapLocation_38 ->
   MAlonzo.Code.Once.Memory.HeapAddress.T_HeapLocation_38 ->
   MAlonzo.Code.Relation.Nullary.Decidable.Core.T_Dec_20 ->
   Maybe T_StoredValue_64 ->
   T_StoredValue_64 -> Maybe T_StoredValue_64
-du_writeHeapMem'45'aux_3856 v0 v1 v2 v3 v4
-  = coe du_writeHeapMem'45'aux_1652 v2 v3 v4
+du_writeHeapMem'45'aux_4014 v0 v1 v2 v3 v4
+  = coe du_writeHeapMem'45'aux_1756 v2 v3 v4
 -- Once.CCC.Machine.SMCore.AbstractExec._.writeLoc
-d_writeLoc_3858 ::
+d_writeLoc_4016 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
-  T_LocState_966 ->
+  T_LocState_1022 ->
   MAlonzo.Code.Once.CCC.Machine.Locations.T_ValueLocation_12 ->
-  T_StoredValue_64 -> T_LocState_966
-d_writeLoc_3858 v0 = coe d_writeLoc_1718 (coe v0)
+  T_StoredValue_64 -> T_LocState_1022
+d_writeLoc_4016 v0 = coe d_writeLoc_1822 (coe v0)
 -- Once.CCC.Machine.SMCore.AbstractExec._.writeLoc-halted
-d_writeLoc'45'halted_3860 ::
+d_writeLoc'45'halted_4018 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
-  T_LocState_966 ->
+  T_LocState_1022 ->
   MAlonzo.Code.Once.CCC.Machine.Locations.T_ValueLocation_12 ->
   T_StoredValue_64 ->
   MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12
-d_writeLoc'45'halted_3860 = erased
+d_writeLoc'45'halted_4018 = erased
 -- Once.CCC.Machine.SMCore.AbstractExec._.writeLoc-heapMem-stack
-d_writeLoc'45'heapMem'45'stack_3862 ::
-  T_LocState_966 ->
+d_writeLoc'45'heapMem'45'stack_4020 ::
+  T_LocState_1022 ->
   AgdaAny ->
   Integer ->
   T_StoredValue_64 ->
   MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12
-d_writeLoc'45'heapMem'45'stack_3862 = erased
+d_writeLoc'45'heapMem'45'stack_4020 = erased
 -- Once.CCC.Machine.SMCore.AbstractExec._.writeLoc-preserves-other
-d_writeLoc'45'preserves'45'other_3864 ::
+d_writeLoc'45'preserves'45'other_4022 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
-  T_LocState_966 ->
+  T_LocState_1022 ->
   MAlonzo.Code.Once.CCC.Machine.Locations.T_ValueLocation_12 ->
   MAlonzo.Code.Once.CCC.Machine.Locations.T_ValueLocation_12 ->
   T_StoredValue_64 ->
   (MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12 ->
    MAlonzo.Code.Data.Irrelevant.T_Irrelevant_20) ->
   MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12
-d_writeLoc'45'preserves'45'other_3864 = erased
+d_writeLoc'45'preserves'45'other_4022 = erased
 -- Once.CCC.Machine.SMCore.AbstractExec._.writeLoc-preserves-other-stack-aux
-d_writeLoc'45'preserves'45'other'45'stack'45'aux_3866 ::
+d_writeLoc'45'preserves'45'other'45'stack'45'aux_4024 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
   AgdaAny ->
   AgdaAny ->
   Integer ->
   Integer ->
-  T_LocState_966 ->
+  T_LocState_1022 ->
   T_StoredValue_64 ->
   MAlonzo.Code.Relation.Nullary.Decidable.Core.T_Dec_20 ->
   MAlonzo.Code.Relation.Nullary.Decidable.Core.T_Dec_20 ->
   (MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12 ->
    MAlonzo.Code.Data.Irrelevant.T_Irrelevant_20) ->
   MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12
-d_writeLoc'45'preserves'45'other'45'stack'45'aux_3866 = erased
+d_writeLoc'45'preserves'45'other'45'stack'45'aux_4024 = erased
 -- Once.CCC.Machine.SMCore.AbstractExec._.writeLoc-read-same-stack
-d_writeLoc'45'read'45'same'45'stack_3868 ::
+d_writeLoc'45'read'45'same'45'stack_4026 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
-  T_LocState_966 ->
+  T_LocState_1022 ->
   AgdaAny ->
   Integer ->
   T_StoredValue_64 ->
   MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12
-d_writeLoc'45'read'45'same'45'stack_3868 = erased
+d_writeLoc'45'read'45'same'45'stack_4026 = erased
 -- Once.CCC.Machine.SMCore.AbstractExec._.writeLoc-regs
-d_writeLoc'45'regs_3870 ::
+d_writeLoc'45'regs_4028 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
-  T_LocState_966 ->
+  T_LocState_1022 ->
   MAlonzo.Code.Once.CCC.Machine.Locations.T_ValueLocation_12 ->
   T_StoredValue_64 ->
   MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12
-d_writeLoc'45'regs_3870 = erased
+d_writeLoc'45'regs_4028 = erased
 -- Once.CCC.Machine.SMCore.AbstractExec._.writeLoc-regs-commute
-d_writeLoc'45'regs'45'commute_3872 ::
-  T_LocState_966 ->
+d_writeLoc'45'regs'45'commute_4030 ::
+  T_LocState_1022 ->
   AgdaAny ->
   Integer ->
   T_StoredValue_64 ->
   T_Registers_128 -> MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12
-d_writeLoc'45'regs'45'commute_3872 = erased
+d_writeLoc'45'regs'45'commute_4030 = erased
 -- Once.CCC.Machine.SMCore.AbstractExec._.writeLocToHeap
-d_writeLocToHeap_3874 ::
+d_writeLocToHeap_4032 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
-  T_LocState_966 ->
+  T_LocState_1022 ->
   MAlonzo.Code.Once.Memory.HeapAddress.T_HeapLocation_38 ->
-  T_StoredValue_64 -> T_LocState_966
-d_writeLocToHeap_3874 ~v0 = du_writeLocToHeap_3874
-du_writeLocToHeap_3874 ::
-  T_LocState_966 ->
+  T_StoredValue_64 -> T_LocState_1022
+d_writeLocToHeap_4032 ~v0 = du_writeLocToHeap_4032
+du_writeLocToHeap_4032 ::
+  T_LocState_1022 ->
   MAlonzo.Code.Once.Memory.HeapAddress.T_HeapLocation_38 ->
-  T_StoredValue_64 -> T_LocState_966
-du_writeLocToHeap_3874 = coe du_writeLocToHeap_1710
+  T_StoredValue_64 -> T_LocState_1022
+du_writeLocToHeap_4032 = coe du_writeLocToHeap_1814
 -- Once.CCC.Machine.SMCore.AbstractExec._.writeLocToStack
-d_writeLocToStack_3876 ::
+d_writeLocToStack_4034 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
-  T_LocState_966 ->
-  AgdaAny -> Integer -> T_StoredValue_64 -> T_LocState_966
-d_writeLocToStack_3876 v0 = coe d_writeLocToStack_1700 (coe v0)
+  T_LocState_1022 ->
+  AgdaAny -> Integer -> T_StoredValue_64 -> T_LocState_1022
+d_writeLocToStack_4034 v0 = coe d_writeLocToStack_1804 (coe v0)
 -- Once.CCC.Machine.SMCore.AbstractExec._.writeStackMem
-d_writeStackMem_3878 ::
+d_writeStackMem_4036 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
   (AgdaAny -> Integer -> Maybe T_StoredValue_64) ->
   AgdaAny ->
   Integer ->
   T_StoredValue_64 -> AgdaAny -> Integer -> Maybe T_StoredValue_64
-d_writeStackMem_3878 v0 = coe d_writeStackMem_1548 (coe v0)
+d_writeStackMem_4036 v0 = coe d_writeStackMem_1652 (coe v0)
 -- Once.CCC.Machine.SMCore.AbstractExec._.writeStackMem-aux
-d_writeStackMem'45'aux_3880 ::
+d_writeStackMem'45'aux_4038 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
   AgdaAny ->
   AgdaAny ->
@@ -4218,8 +4375,8 @@ d_writeStackMem'45'aux_3880 ::
   MAlonzo.Code.Relation.Nullary.Decidable.Core.T_Dec_20 ->
   Maybe T_StoredValue_64 ->
   T_StoredValue_64 -> Maybe T_StoredValue_64
-d_writeStackMem'45'aux_3880 ~v0 = du_writeStackMem'45'aux_3880
-du_writeStackMem'45'aux_3880 ::
+d_writeStackMem'45'aux_4038 ~v0 = du_writeStackMem'45'aux_4038
+du_writeStackMem'45'aux_4038 ::
   AgdaAny ->
   AgdaAny ->
   Integer ->
@@ -4228,403 +4385,405 @@ du_writeStackMem'45'aux_3880 ::
   MAlonzo.Code.Relation.Nullary.Decidable.Core.T_Dec_20 ->
   Maybe T_StoredValue_64 ->
   T_StoredValue_64 -> Maybe T_StoredValue_64
-du_writeStackMem'45'aux_3880 v0 v1 v2 v3 v4 v5 v6 v7
-  = coe du_writeStackMem'45'aux_1540 v4 v5 v6 v7
+du_writeStackMem'45'aux_4038 v0 v1 v2 v3 v4 v5 v6 v7
+  = coe du_writeStackMem'45'aux_1644 v4 v5 v6 v7
 -- Once.CCC.Machine.SMCore.AbstractExec._.after-arg
-d_after'45'arg_3884 ::
+d_after'45'arg_4042 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
   Integer -> T_StoredValue_64 -> T_StoredValue_64 -> Bool
-d_after'45'arg_3884 v0 = coe d_after'45'arg_2728 (coe v0)
+d_after'45'arg_4042 v0 = coe d_after'45'arg_2832 (coe v0)
 -- Once.CCC.Machine.SMCore.AbstractExec._.ans-ok
-d_ans'45'ok_3886 ::
+d_ans'45'ok_4044 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
   [MAlonzo.Code.Agda.Builtin.Sigma.T_Σ_14] ->
   Integer -> T_StoredValue_64 -> Bool
-d_ans'45'ok_3886 v0 = coe d_ans'45'ok_2694 (coe v0)
+d_ans'45'ok_4044 v0 = coe d_ans'45'ok_2798 (coe v0)
 -- Once.CCC.Machine.SMCore.AbstractExec._.exec
-d_exec_3888 ::
+d_exec_4046 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
-  T_Instr_2304 -> T_LocState_966 -> T_LocState_966
-d_exec_3888 v0 = coe d_exec_2742 (coe v0)
+  T_Instr_2408 -> T_LocState_1022 -> T_LocState_1022
+d_exec_4046 v0 = coe d_exec_2846 (coe v0)
 -- Once.CCC.Machine.SMCore.AbstractExec._.exec-addr-at-resolved
-d_exec'45'addr'45'at'45'resolved_3890 ::
+d_exec'45'addr'45'at'45'resolved_4048 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
   T_AbstractReg_54 ->
   (Integer -> Integer) ->
   Integer ->
   Maybe MAlonzo.Code.Once.CCC.Machine.Locations.T_ValueLocation_12 ->
-  T_LocState_966 -> T_LocState_966
-d_exec'45'addr'45'at'45'resolved_3890 ~v0
-  = du_exec'45'addr'45'at'45'resolved_3890
-du_exec'45'addr'45'at'45'resolved_3890 ::
+  T_LocState_1022 -> T_LocState_1022
+d_exec'45'addr'45'at'45'resolved_4048 ~v0
+  = du_exec'45'addr'45'at'45'resolved_4048
+du_exec'45'addr'45'at'45'resolved_4048 ::
   T_AbstractReg_54 ->
   (Integer -> Integer) ->
   Integer ->
   Maybe MAlonzo.Code.Once.CCC.Machine.Locations.T_ValueLocation_12 ->
-  T_LocState_966 -> T_LocState_966
-du_exec'45'addr'45'at'45'resolved_3890
-  = coe du_exec'45'addr'45'at'45'resolved_2540
+  T_LocState_1022 -> T_LocState_1022
+du_exec'45'addr'45'at'45'resolved_4048
+  = coe du_exec'45'addr'45'at'45'resolved_2644
 -- Once.CCC.Machine.SMCore.AbstractExec._.exec-addr-in-block
-d_exec'45'addr'45'in'45'block_3892 ::
+d_exec'45'addr'45'in'45'block_4050 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
   T_AbstractReg_54 ->
   Bool ->
   MAlonzo.Code.Once.CCC.Machine.Locations.T_ValueLocation_12 ->
-  T_LocState_966 -> T_LocState_966
-d_exec'45'addr'45'in'45'block_3892 ~v0
-  = du_exec'45'addr'45'in'45'block_3892
-du_exec'45'addr'45'in'45'block_3892 ::
+  T_LocState_1022 -> T_LocState_1022
+d_exec'45'addr'45'in'45'block_4050 ~v0
+  = du_exec'45'addr'45'in'45'block_4050
+du_exec'45'addr'45'in'45'block_4050 ::
   T_AbstractReg_54 ->
   Bool ->
   MAlonzo.Code.Once.CCC.Machine.Locations.T_ValueLocation_12 ->
-  T_LocState_966 -> T_LocState_966
-du_exec'45'addr'45'in'45'block_3892
-  = coe du_exec'45'addr'45'in'45'block_2528
+  T_LocState_1022 -> T_LocState_1022
+du_exec'45'addr'45'in'45'block_4050
+  = coe du_exec'45'addr'45'in'45'block_2632
 -- Once.CCC.Machine.SMCore.AbstractExec._.exec-load-at-resolved
-d_exec'45'load'45'at'45'resolved_3894 ::
+d_exec'45'load'45'at'45'resolved_4052 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
   Integer ->
   T_AbstractReg_54 ->
   Maybe MAlonzo.Code.Once.CCC.Machine.Locations.T_ValueLocation_12 ->
-  T_LocState_966 -> T_LocState_966
-d_exec'45'load'45'at'45'resolved_3894 ~v0
-  = du_exec'45'load'45'at'45'resolved_3894
-du_exec'45'load'45'at'45'resolved_3894 ::
+  T_LocState_1022 -> T_LocState_1022
+d_exec'45'load'45'at'45'resolved_4052 ~v0
+  = du_exec'45'load'45'at'45'resolved_4052
+du_exec'45'load'45'at'45'resolved_4052 ::
   Integer ->
   T_AbstractReg_54 ->
   Maybe MAlonzo.Code.Once.CCC.Machine.Locations.T_ValueLocation_12 ->
-  T_LocState_966 -> T_LocState_966
-du_exec'45'load'45'at'45'resolved_3894
-  = coe du_exec'45'load'45'at'45'resolved_2476
+  T_LocState_1022 -> T_LocState_1022
+du_exec'45'load'45'at'45'resolved_4052
+  = coe du_exec'45'load'45'at'45'resolved_2580
 -- Once.CCC.Machine.SMCore.AbstractExec._.exec-load-just
-d_exec'45'load'45'just_3896 ::
+d_exec'45'load'45'just_4054 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
   T_AbstractReg_54 ->
   T_StoredValue_64 ->
-  T_LocState_966 -> MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12
-d_exec'45'load'45'just_3896 = erased
+  T_LocState_1022 -> MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12
+d_exec'45'load'45'just_4054 = erased
 -- Once.CCC.Machine.SMCore.AbstractExec._.exec-load-nothing
-d_exec'45'load'45'nothing_3898 ::
+d_exec'45'load'45'nothing_4056 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
   T_AbstractReg_54 ->
-  T_LocState_966 -> MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12
-d_exec'45'load'45'nothing_3898 = erased
+  T_LocState_1022 -> MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12
+d_exec'45'load'45'nothing_4056 = erased
 -- Once.CCC.Machine.SMCore.AbstractExec._.exec-load-via-resolved
-d_exec'45'load'45'via'45'resolved_3900 ::
+d_exec'45'load'45'via'45'resolved_4058 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
   T_AbstractReg_54 ->
   Maybe MAlonzo.Code.Once.CCC.Machine.Locations.T_ValueLocation_12 ->
-  T_LocState_966 -> T_LocState_966
-d_exec'45'load'45'via'45'resolved_3900 ~v0
-  = du_exec'45'load'45'via'45'resolved_3900
-du_exec'45'load'45'via'45'resolved_3900 ::
+  T_LocState_1022 -> T_LocState_1022
+d_exec'45'load'45'via'45'resolved_4058 ~v0
+  = du_exec'45'load'45'via'45'resolved_4058
+du_exec'45'load'45'via'45'resolved_4058 ::
   T_AbstractReg_54 ->
   Maybe MAlonzo.Code.Once.CCC.Machine.Locations.T_ValueLocation_12 ->
-  T_LocState_966 -> T_LocState_966
-du_exec'45'load'45'via'45'resolved_3900
-  = coe du_exec'45'load'45'via'45'resolved_2392
+  T_LocState_1022 -> T_LocState_1022
+du_exec'45'load'45'via'45'resolved_4058
+  = coe du_exec'45'load'45'via'45'resolved_2496
 -- Once.CCC.Machine.SMCore.AbstractExec._.exec-load-with-value
-d_exec'45'load'45'with'45'value_3902 ::
+d_exec'45'load'45'with'45'value_4060 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
   T_AbstractReg_54 ->
-  Maybe T_StoredValue_64 -> T_LocState_966 -> T_LocState_966
-d_exec'45'load'45'with'45'value_3902 ~v0
-  = du_exec'45'load'45'with'45'value_3902
-du_exec'45'load'45'with'45'value_3902 ::
+  Maybe T_StoredValue_64 -> T_LocState_1022 -> T_LocState_1022
+d_exec'45'load'45'with'45'value_4060 ~v0
+  = du_exec'45'load'45'with'45'value_4060
+du_exec'45'load'45'with'45'value_4060 ::
   T_AbstractReg_54 ->
-  Maybe T_StoredValue_64 -> T_LocState_966 -> T_LocState_966
-du_exec'45'load'45'with'45'value_3902
-  = coe du_exec'45'load'45'with'45'value_2380
+  Maybe T_StoredValue_64 -> T_LocState_1022 -> T_LocState_1022
+du_exec'45'load'45'with'45'value_4060
+  = coe du_exec'45'load'45'with'45'value_2484
 -- Once.CCC.Machine.SMCore.AbstractExec._.exec-store-at-resolved
-d_exec'45'store'45'at'45'resolved_3904 ::
+d_exec'45'store'45'at'45'resolved_4062 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
   (Integer -> Integer) ->
   Integer ->
   Maybe MAlonzo.Code.Once.CCC.Machine.Locations.T_ValueLocation_12 ->
-  T_StoredValue_64 -> T_LocState_966 -> T_LocState_966
-d_exec'45'store'45'at'45'resolved_3904 v0
-  = coe d_exec'45'store'45'at'45'resolved_2510 (coe v0)
+  T_StoredValue_64 -> T_LocState_1022 -> T_LocState_1022
+d_exec'45'store'45'at'45'resolved_4062 v0
+  = coe d_exec'45'store'45'at'45'resolved_2614 (coe v0)
 -- Once.CCC.Machine.SMCore.AbstractExec._.exec-store-in-block
-d_exec'45'store'45'in'45'block_3906 ::
+d_exec'45'store'45'in'45'block_4064 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
   Bool ->
   MAlonzo.Code.Once.CCC.Machine.Locations.T_ValueLocation_12 ->
-  T_StoredValue_64 -> T_LocState_966 -> T_LocState_966
-d_exec'45'store'45'in'45'block_3906 v0
-  = coe d_exec'45'store'45'in'45'block_2500 (coe v0)
+  T_StoredValue_64 -> T_LocState_1022 -> T_LocState_1022
+d_exec'45'store'45'in'45'block_4064 v0
+  = coe d_exec'45'store'45'in'45'block_2604 (coe v0)
 -- Once.CCC.Machine.SMCore.AbstractExec._.exec-store-via-resolved
-d_exec'45'store'45'via'45'resolved_3908 ::
+d_exec'45'store'45'via'45'resolved_4066 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
   Maybe MAlonzo.Code.Once.CCC.Machine.Locations.T_ValueLocation_12 ->
-  T_StoredValue_64 -> T_LocState_966 -> T_LocState_966
-d_exec'45'store'45'via'45'resolved_3908 v0
-  = coe d_exec'45'store'45'via'45'resolved_2454 (coe v0)
+  T_StoredValue_64 -> T_LocState_1022 -> T_LocState_1022
+d_exec'45'store'45'via'45'resolved_4066 v0
+  = coe d_exec'45'store'45'via'45'resolved_2558 (coe v0)
 -- Once.CCC.Machine.SMCore.AbstractExec._.execList
-d_execList_3910 ::
+d_execList_4068 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
-  [T_Instr_2304] -> T_LocState_966 -> T_LocState_966
-d_execList_3910 v0 = coe d_execList_2776 (coe v0)
+  [T_Instr_2408] -> T_LocState_1022 -> T_LocState_1022
+d_execList_4068 v0 = coe d_execList_2880 (coe v0)
 -- Once.CCC.Machine.SMCore.AbstractExec._.frame-gate
-d_frame'45'gate_3912 ::
+d_frame'45'gate_4070 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
-  T_AllocState_1306 ->
+  T_AllocState_1404 ->
   Integer ->
   Maybe MAlonzo.Code.Once.CCC.Machine.Locations.T_ValueLocation_12 ->
   Maybe MAlonzo.Code.Once.CCC.Machine.Locations.T_ValueLocation_12
-d_frame'45'gate_3912 v0 = coe d_frame'45'gate_2600 (coe v0)
+d_frame'45'gate_4070 v0 = coe d_frame'45'gate_2704 (coe v0)
 -- Once.CCC.Machine.SMCore.AbstractExec._.gate-or
-d_gate'45'or_3914 ::
+d_gate'45'or_4072 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
-  T_AllocState_1306 ->
+  T_AllocState_1404 ->
   Integer ->
   MAlonzo.Code.Once.CCC.Machine.Locations.T_ValueLocation_12 ->
   MAlonzo.Code.Data.Sum.Base.T__'8846'__30
-d_gate'45'or_3914 v0 = coe d_gate'45'or_2650 (coe v0)
+d_gate'45'or_4072 v0 = coe d_gate'45'or_2754 (coe v0)
 -- Once.CCC.Machine.SMCore.AbstractExec._.heap-gate
-d_heap'45'gate_3916 ::
+d_heap'45'gate_4074 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
   Maybe MAlonzo.Code.Once.CCC.Machine.Locations.T_ValueLocation_12 ->
   Maybe MAlonzo.Code.Once.CCC.Machine.Locations.T_ValueLocation_12
-d_heap'45'gate_3916 ~v0 = du_heap'45'gate_3916
-du_heap'45'gate_3916 ::
+d_heap'45'gate_4074 ~v0 = du_heap'45'gate_4074
+du_heap'45'gate_4074 ::
   Maybe MAlonzo.Code.Once.CCC.Machine.Locations.T_ValueLocation_12 ->
   Maybe MAlonzo.Code.Once.CCC.Machine.Locations.T_ValueLocation_12
-du_heap'45'gate_3916 = coe du_heap'45'gate_2620
+du_heap'45'gate_4074 = coe du_heap'45'gate_2724
 -- Once.CCC.Machine.SMCore.AbstractExec._.in-block?
-d_in'45'block'63'_3918 ::
+d_in'45'block'63'_4076 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
   (Integer -> Integer) ->
   MAlonzo.Code.Once.CCC.Machine.Locations.T_ValueLocation_12 -> Bool
-d_in'45'block'63'_3918 ~v0 = du_in'45'block'63'_3918
-du_in'45'block'63'_3918 ::
+d_in'45'block'63'_4076 ~v0 = du_in'45'block'63'_4076
+du_in'45'block'63'_4076 ::
   (Integer -> Integer) ->
   MAlonzo.Code.Once.CCC.Machine.Locations.T_ValueLocation_12 -> Bool
-du_in'45'block'63'_3918 = coe du_in'45'block'63'_2492
+du_in'45'block'63'_4076 = coe du_in'45'block'63'_2596
 -- Once.CCC.Machine.SMCore.AbstractExec._.in-window
-d_in'45'window_3920 ::
+d_in'45'window_4078 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
   [MAlonzo.Code.Agda.Builtin.Sigma.T_Σ_14] ->
   AgdaAny -> Integer -> Bool
-d_in'45'window_3920 v0 = coe d_in'45'window_2564 (coe v0)
+d_in'45'window_4078 v0 = coe d_in'45'window_2668 (coe v0)
 -- Once.CCC.Machine.SMCore.AbstractExec._.live-frames
-d_live'45'frames_3922 ::
-  T_AllocState_1306 -> [MAlonzo.Code.Agda.Builtin.Sigma.T_Σ_14]
-d_live'45'frames_3922 v0
+d_live'45'frames_4080 ::
+  T_AllocState_1404 -> [MAlonzo.Code.Agda.Builtin.Sigma.T_Σ_14]
+d_live'45'frames_4080 v0
   = coe
       MAlonzo.Code.Agda.Builtin.List.C__'8759'__22
       (coe
          MAlonzo.Code.Agda.Builtin.Sigma.C__'44'__32
-         (coe d_current'45'frame_1432 (coe v0))
-         (coe d_frame'45'slots_1436 (coe v0)))
-      (coe d_saved'45'frames_1434 (coe v0))
+         (coe d_current'45'frame_1534 (coe v0))
+         (coe d_frame'45'slots_1538 (coe v0)))
+      (coe d_saved'45'frames_1536 (coe v0))
 -- Once.CCC.Machine.SMCore.AbstractExec._.live-size
-d_live'45'size_3924 :: T_AllocState_1306 -> Integer -> Integer
-d_live'45'size_3924 v0 v1
+d_live'45'size_4082 :: T_AllocState_1404 -> Integer -> Integer
+d_live'45'size_4082 v0 v1
   = coe
       MAlonzo.Code.Data.Bool.Base.du_if_then_else__44
-      (coe d_freed_1444 v0 v1) (coe (0 :: Integer))
-      (coe d_block'45'size_1442 v0 v1)
+      (coe d_freed_1546 v0 v1) (coe (0 :: Integer))
+      (coe d_block'45'size_1544 v0 v1)
 -- Once.CCC.Machine.SMCore.AbstractExec._.range-ok
-d_range'45'ok_3926 ::
+d_range'45'ok_4084 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
   [MAlonzo.Code.Agda.Builtin.Sigma.T_Σ_14] ->
   Integer -> T_StoredValue_64 -> Bool
-d_range'45'ok_3926 v0 = coe d_range'45'ok_2666 (coe v0)
+d_range'45'ok_4084 v0 = coe d_range'45'ok_2770 (coe v0)
 -- Once.CCC.Machine.SMCore.AbstractExec._.rec-at
-d_rec'45'at_3928 ::
+d_rec'45'at_4086 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
   Integer ->
   Integer ->
   Maybe MAlonzo.Code.Once.CCC.Machine.Locations.T_ValueLocation_12
-d_rec'45'at_3928 ~v0 = du_rec'45'at_3928
-du_rec'45'at_3928 ::
+d_rec'45'at_4086 ~v0 = du_rec'45'at_4086
+du_rec'45'at_4086 ::
   Integer ->
   Integer ->
   Maybe MAlonzo.Code.Once.CCC.Machine.Locations.T_ValueLocation_12
-du_rec'45'at_3928 = coe du_rec'45'at_2590
+du_rec'45'at_4086 = coe du_rec'45'at_2694
 -- Once.CCC.Machine.SMCore.AbstractExec._.rec-forget
-d_rec'45'forget_3930 ::
+d_rec'45'forget_4088 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
   Integer ->
   Maybe MAlonzo.Code.Once.CCC.Machine.Locations.T_ValueLocation_12 ->
-  T_LocState_966 -> T_LocState_966
-d_rec'45'forget_3930 ~v0 = du_rec'45'forget_3930
-du_rec'45'forget_3930 ::
+  T_LocState_1022 -> T_LocState_1022
+d_rec'45'forget_4088 ~v0 = du_rec'45'forget_4088
+du_rec'45'forget_4088 ::
   Integer ->
   Maybe MAlonzo.Code.Once.CCC.Machine.Locations.T_ValueLocation_12 ->
-  T_LocState_966 -> T_LocState_966
-du_rec'45'forget_3930 = coe du_rec'45'forget_2438
+  T_LocState_1022 -> T_LocState_1022
+du_rec'45'forget_4088 = coe du_rec'45'forget_2542
 -- Once.CCC.Machine.SMCore.AbstractExec._.rec-gate
-d_rec'45'gate_3932 ::
+d_rec'45'gate_4090 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
-  T_AllocState_1306 ->
+  T_AllocState_1404 ->
   Integer ->
   Maybe MAlonzo.Code.Once.CCC.Machine.Locations.T_ValueLocation_12
-d_rec'45'gate_3932 ~v0 = du_rec'45'gate_3932
-du_rec'45'gate_3932 ::
-  T_AllocState_1306 ->
+d_rec'45'gate_4090 ~v0 = du_rec'45'gate_4090
+du_rec'45'gate_4090 ::
+  T_AllocState_1404 ->
   Integer ->
   Maybe MAlonzo.Code.Once.CCC.Machine.Locations.T_ValueLocation_12
-du_rec'45'gate_3932 = coe du_rec'45'gate_2594
+du_rec'45'gate_4090 = coe du_rec'45'gate_2698
 -- Once.CCC.Machine.SMCore.AbstractExec._.rec-load
-d_rec'45'load_3934 ::
+d_rec'45'load_4092 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
   T_AbstractReg_54 ->
   Integer ->
   Maybe MAlonzo.Code.Once.CCC.Machine.Locations.T_ValueLocation_12 ->
-  T_LocState_966 -> T_LocState_966
-d_rec'45'load_3934 ~v0 = du_rec'45'load_3934
-du_rec'45'load_3934 ::
+  T_LocState_1022 -> T_LocState_1022
+d_rec'45'load_4092 ~v0 = du_rec'45'load_4092
+du_rec'45'load_4092 ::
   T_AbstractReg_54 ->
   Integer ->
   Maybe MAlonzo.Code.Once.CCC.Machine.Locations.T_ValueLocation_12 ->
-  T_LocState_966 -> T_LocState_966
-du_rec'45'load_3934 = coe du_rec'45'load_2422
+  T_LocState_1022 -> T_LocState_1022
+du_rec'45'load_4092 = coe du_rec'45'load_2526
 -- Once.CCC.Machine.SMCore.AbstractExec._.rec-load-value
-d_rec'45'load'45'value_3936 ::
+d_rec'45'load'45'value_4094 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
   T_AbstractReg_54 ->
-  Maybe T_StoredValue_64 -> Bool -> T_LocState_966 -> T_LocState_966
-d_rec'45'load'45'value_3936 ~v0 = du_rec'45'load'45'value_3936
-du_rec'45'load'45'value_3936 ::
+  Maybe T_StoredValue_64 ->
+  Bool -> T_LocState_1022 -> T_LocState_1022
+d_rec'45'load'45'value_4094 ~v0 = du_rec'45'load'45'value_4094
+du_rec'45'load'45'value_4094 ::
   T_AbstractReg_54 ->
-  Maybe T_StoredValue_64 -> Bool -> T_LocState_966 -> T_LocState_966
-du_rec'45'load'45'value_3936 = coe du_rec'45'load'45'value_2404
+  Maybe T_StoredValue_64 ->
+  Bool -> T_LocState_1022 -> T_LocState_1022
+du_rec'45'load'45'value_4094 = coe du_rec'45'load'45'value_2508
 -- Once.CCC.Machine.SMCore.AbstractExec._.rec-store
-d_rec'45'store_3938 ::
+d_rec'45'store_4096 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
   Integer ->
   Maybe MAlonzo.Code.Once.CCC.Machine.Locations.T_ValueLocation_12 ->
-  Bool -> T_StoredValue_64 -> T_LocState_966 -> T_LocState_966
-d_rec'45'store_3938 v0 = coe d_rec'45'store_2464 (coe v0)
+  Bool -> T_StoredValue_64 -> T_LocState_1022 -> T_LocState_1022
+d_rec'45'store_4096 v0 = coe d_rec'45'store_2568 (coe v0)
 -- Once.CCC.Machine.SMCore.AbstractExec._.same-frame
-d_same'45'frame_3940 ::
+d_same'45'frame_4098 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
   () ->
   MAlonzo.Code.Relation.Nullary.Decidable.Core.T_Dec_20 ->
   Bool -> Bool
-d_same'45'frame_3940 ~v0 = du_same'45'frame_3940
-du_same'45'frame_3940 ::
+d_same'45'frame_4098 ~v0 = du_same'45'frame_4098
+du_same'45'frame_4098 ::
   () ->
   MAlonzo.Code.Relation.Nullary.Decidable.Core.T_Dec_20 ->
   Bool -> Bool
-du_same'45'frame_3940 v0 v1 v2 = coe du_same'45'frame_2724 v1 v2
+du_same'45'frame_4098 v0 v1 v2 = coe du_same'45'frame_2828 v1 v2
 -- Once.CCC.Machine.SMCore.AbstractExec._.stack-gate
-d_stack'45'gate_3942 ::
+d_stack'45'gate_4100 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
   Bool ->
   MAlonzo.Code.Once.CCC.Machine.Locations.T_ValueLocation_12 ->
   Maybe MAlonzo.Code.Once.CCC.Machine.Locations.T_ValueLocation_12
-d_stack'45'gate_3942 ~v0 = du_stack'45'gate_3942
-du_stack'45'gate_3942 ::
+d_stack'45'gate_4100 ~v0 = du_stack'45'gate_4100
+du_stack'45'gate_4100 ::
   Bool ->
   MAlonzo.Code.Once.CCC.Machine.Locations.T_ValueLocation_12 ->
   Maybe MAlonzo.Code.Once.CCC.Machine.Locations.T_ValueLocation_12
-du_stack'45'gate_3942 = coe du_stack'45'gate_2580
+du_stack'45'gate_4100 = coe du_stack'45'gate_2684
 -- Once.CCC.Machine.SMCore.AbstractExec._.stack-gate-or
-d_stack'45'gate'45'or_3944 ::
+d_stack'45'gate'45'or_4102 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
   Bool ->
   MAlonzo.Code.Once.CCC.Machine.Locations.T_ValueLocation_12 ->
   MAlonzo.Code.Data.Sum.Base.T__'8846'__30
-d_stack'45'gate'45'or_3944 ~v0 = du_stack'45'gate'45'or_3944
-du_stack'45'gate'45'or_3944 ::
+d_stack'45'gate'45'or_4102 ~v0 = du_stack'45'gate'45'or_4102
+du_stack'45'gate'45'or_4102 ::
   Bool ->
   MAlonzo.Code.Once.CCC.Machine.Locations.T_ValueLocation_12 ->
   MAlonzo.Code.Data.Sum.Base.T__'8846'__30
-du_stack'45'gate'45'or_3944 v0 v1
-  = coe du_stack'45'gate'45'or_2628 v0
+du_stack'45'gate'45'or_4102 v0 v1
+  = coe du_stack'45'gate'45'or_2732 v0
 -- Once.CCC.Machine.SMCore.AbstractExec._.stack-gate-true
-d_stack'45'gate'45'true_3946 ::
+d_stack'45'gate'45'true_4104 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
   Bool ->
   MAlonzo.Code.Once.CCC.Machine.Locations.T_ValueLocation_12 ->
   MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12 ->
   MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12
-d_stack'45'gate'45'true_3946 = erased
+d_stack'45'gate'45'true_4104 = erased
 -- Once.CCC.Machine.SMCore.AbstractExec.exec-load-from-slot-with-value
-d_exec'45'load'45'from'45'slot'45'with'45'value_3948 ::
+d_exec'45'load'45'from'45'slot'45'with'45'value_4106 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
   Maybe T_StoredValue_64 ->
-  T_LocState_966 ->
-  T_AllocState_1306 -> MAlonzo.Code.Agda.Builtin.Sigma.T_Σ_14
-d_exec'45'load'45'from'45'slot'45'with'45'value_3948 ~v0 v1 v2 v3
-  = du_exec'45'load'45'from'45'slot'45'with'45'value_3948 v1 v2 v3
-du_exec'45'load'45'from'45'slot'45'with'45'value_3948 ::
+  T_LocState_1022 ->
+  T_AllocState_1404 -> MAlonzo.Code.Agda.Builtin.Sigma.T_Σ_14
+d_exec'45'load'45'from'45'slot'45'with'45'value_4106 ~v0 v1 v2 v3
+  = du_exec'45'load'45'from'45'slot'45'with'45'value_4106 v1 v2 v3
+du_exec'45'load'45'from'45'slot'45'with'45'value_4106 ::
   Maybe T_StoredValue_64 ->
-  T_LocState_966 ->
-  T_AllocState_1306 -> MAlonzo.Code.Agda.Builtin.Sigma.T_Σ_14
-du_exec'45'load'45'from'45'slot'45'with'45'value_3948 v0 v1 v2
+  T_LocState_1022 ->
+  T_AllocState_1404 -> MAlonzo.Code.Agda.Builtin.Sigma.T_Σ_14
+du_exec'45'load'45'from'45'slot'45'with'45'value_4106 v0 v1 v2
   = coe
       MAlonzo.Code.Agda.Builtin.Sigma.C__'44'__32
-      (coe du_exec'45'load'45'with'45'value_2380 (coe C_Output_58) v0 v1)
+      (coe du_exec'45'load'45'with'45'value_2484 (coe C_Output_58) v0 v1)
       (coe v2)
 -- Once.CCC.Machine.SMCore.AbstractExec.exec-restore-input-with-value
-d_exec'45'restore'45'input'45'with'45'value_3956 ::
+d_exec'45'restore'45'input'45'with'45'value_4114 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
   Maybe T_StoredValue_64 ->
-  T_LocState_966 ->
-  T_AllocState_1306 -> MAlonzo.Code.Agda.Builtin.Sigma.T_Σ_14
-d_exec'45'restore'45'input'45'with'45'value_3956 ~v0 v1 v2 v3
-  = du_exec'45'restore'45'input'45'with'45'value_3956 v1 v2 v3
-du_exec'45'restore'45'input'45'with'45'value_3956 ::
+  T_LocState_1022 ->
+  T_AllocState_1404 -> MAlonzo.Code.Agda.Builtin.Sigma.T_Σ_14
+d_exec'45'restore'45'input'45'with'45'value_4114 ~v0 v1 v2 v3
+  = du_exec'45'restore'45'input'45'with'45'value_4114 v1 v2 v3
+du_exec'45'restore'45'input'45'with'45'value_4114 ::
   Maybe T_StoredValue_64 ->
-  T_LocState_966 ->
-  T_AllocState_1306 -> MAlonzo.Code.Agda.Builtin.Sigma.T_Σ_14
-du_exec'45'restore'45'input'45'with'45'value_3956 v0 v1 v2
+  T_LocState_1022 ->
+  T_AllocState_1404 -> MAlonzo.Code.Agda.Builtin.Sigma.T_Σ_14
+du_exec'45'restore'45'input'45'with'45'value_4114 v0 v1 v2
   = coe
       MAlonzo.Code.Agda.Builtin.Sigma.C__'44'__32
-      (coe du_exec'45'load'45'with'45'value_2380 (coe C_Input1_56) v0 v1)
+      (coe du_exec'45'load'45'with'45'value_2484 (coe C_Input1_56) v0 v1)
       (coe v2)
 -- Once.CCC.Machine.SMCore.AbstractExec.exec-load-from-slot-just
-d_exec'45'load'45'from'45'slot'45'just_3970 ::
+d_exec'45'load'45'from'45'slot'45'just_4128 ::
   T_StoredValue_64 ->
-  T_LocState_966 ->
-  T_AllocState_1306 ->
+  T_LocState_1022 ->
+  T_AllocState_1404 ->
   MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12
-d_exec'45'load'45'from'45'slot'45'just_3970 = erased
+d_exec'45'load'45'from'45'slot'45'just_4128 = erased
 -- Once.CCC.Machine.SMCore.AbstractExec.exec-load-from-slot-nothing
-d_exec'45'load'45'from'45'slot'45'nothing_3976 ::
-  T_LocState_966 ->
-  T_AllocState_1306 ->
+d_exec'45'load'45'from'45'slot'45'nothing_4134 ::
+  T_LocState_1022 ->
+  T_AllocState_1404 ->
   MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12
-d_exec'45'load'45'from'45'slot'45'nothing_3976 = erased
+d_exec'45'load'45'from'45'slot'45'nothing_4134 = erased
 -- Once.CCC.Machine.SMCore.AbstractExec.exec-restore-input-just
-d_exec'45'restore'45'input'45'just_3984 ::
+d_exec'45'restore'45'input'45'just_4142 ::
   T_StoredValue_64 ->
-  T_LocState_966 ->
-  T_AllocState_1306 ->
+  T_LocState_1022 ->
+  T_AllocState_1404 ->
   MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12
-d_exec'45'restore'45'input'45'just_3984 = erased
+d_exec'45'restore'45'input'45'just_4142 = erased
 -- Once.CCC.Machine.SMCore.AbstractExec.exec-restore-input-nothing
-d_exec'45'restore'45'input'45'nothing_3990 ::
-  T_LocState_966 ->
-  T_AllocState_1306 ->
+d_exec'45'restore'45'input'45'nothing_4148 ::
+  T_LocState_1022 ->
+  T_AllocState_1404 ->
   MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12
-d_exec'45'restore'45'input'45'nothing_3990 = erased
+d_exec'45'restore'45'input'45'nothing_4148 = erased
 -- Once.CCC.Machine.SMCore.AbstractExec.unit-storedvalue
-d_unit'45'storedvalue_3992 ::
+d_unit'45'storedvalue_4150 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
   T_StoredValue_64
-d_unit'45'storedvalue_3992 ~v0 = du_unit'45'storedvalue_3992
-du_unit'45'storedvalue_3992 :: T_StoredValue_64
-du_unit'45'storedvalue_3992
+d_unit'45'storedvalue_4150 ~v0 = du_unit'45'storedvalue_4150
+du_unit'45'storedvalue_4150 :: T_StoredValue_64
+du_unit'45'storedvalue_4150
   = coe
       C_SV'45'Lit_74 (coe MAlonzo.Code.Once.Spec.Type.C_Int_32)
       (coe MAlonzo.Code.Once.Type.C_fits'45'int_26) (coe (0 :: Integer))
 -- Once.CCC.Machine.SMCore.AbstractExec.combine-typed
-d_combine'45'typed_3998 ::
+d_combine'45'typed_4156 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
   MAlonzo.Code.Once.Spec.Type.T_Ty_8 ->
   MAlonzo.Code.Once.Spec.Type.T_Ty_8 ->
   Maybe AgdaAny ->
   Maybe AgdaAny -> Maybe MAlonzo.Code.Agda.Builtin.Sigma.T_Σ_14
-d_combine'45'typed_3998 ~v0 ~v1 ~v2 v3 v4
-  = du_combine'45'typed_3998 v3 v4
-du_combine'45'typed_3998 ::
+d_combine'45'typed_4156 ~v0 ~v1 ~v2 v3 v4
+  = du_combine'45'typed_4156 v3 v4
+du_combine'45'typed_4156 ::
   Maybe AgdaAny ->
   Maybe AgdaAny -> Maybe MAlonzo.Code.Agda.Builtin.Sigma.T_Σ_14
-du_combine'45'typed_3998 v0 v1
+du_combine'45'typed_4156 v0 v1
   = let v2 = coe MAlonzo.Code.Agda.Builtin.Maybe.C_nothing_18 in
     coe
       (case coe v0 of
@@ -4637,12 +4796,12 @@ du_combine'45'typed_3998 v0 v1
                 _ -> coe v2
          _ -> coe v2)
 -- Once.CCC.Machine.SMCore.AbstractExec.readTyped-int
-d_readTyped'45'int_4004 ::
+d_readTyped'45'int_4162 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
   Maybe T_StoredValue_64 -> Maybe Integer
-d_readTyped'45'int_4004 ~v0 v1 = du_readTyped'45'int_4004 v1
-du_readTyped'45'int_4004 :: Maybe T_StoredValue_64 -> Maybe Integer
-du_readTyped'45'int_4004 v0
+d_readTyped'45'int_4162 ~v0 v1 = du_readTyped'45'int_4162 v1
+du_readTyped'45'int_4162 :: Maybe T_StoredValue_64 -> Maybe Integer
+du_readTyped'45'int_4162 v0
   = case coe v0 of
       MAlonzo.Code.Agda.Builtin.Maybe.C_just_16 v1
         -> case coe v1 of
@@ -4663,13 +4822,13 @@ du_readTyped'45'int_4004 v0
       MAlonzo.Code.Agda.Builtin.Maybe.C_nothing_18 -> coe v0
       _ -> MAlonzo.RTE.mazUnreachableError
 -- Once.CCC.Machine.SMCore.AbstractExec.readTyped-float
-d_readTyped'45'float_4008 ::
+d_readTyped'45'float_4166 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
   Maybe T_StoredValue_64 -> Maybe Integer
-d_readTyped'45'float_4008 ~v0 v1 = du_readTyped'45'float_4008 v1
-du_readTyped'45'float_4008 ::
+d_readTyped'45'float_4166 ~v0 v1 = du_readTyped'45'float_4166 v1
+du_readTyped'45'float_4166 ::
   Maybe T_StoredValue_64 -> Maybe Integer
-du_readTyped'45'float_4008 v0
+du_readTyped'45'float_4166 v0
   = case coe v0 of
       MAlonzo.Code.Agda.Builtin.Maybe.C_just_16 v1
         -> case coe v1 of
@@ -4690,21 +4849,21 @@ du_readTyped'45'float_4008 v0
       MAlonzo.Code.Agda.Builtin.Maybe.C_nothing_18 -> coe v0
       _ -> MAlonzo.RTE.mazUnreachableError
 -- Once.CCC.Machine.SMCore.AbstractExec.readTyped-cell
-d_readTyped'45'cell_4014 ::
+d_readTyped'45'cell_4172 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
   MAlonzo.Code.Once.Spec.Type.T_Ty_8 ->
   (MAlonzo.Code.Once.CCC.Machine.Locations.T_ValueLocation_12 ->
    Maybe AgdaAny) ->
   (T_StoredValue_64 -> Maybe AgdaAny) ->
   Maybe T_StoredValue_64 -> Maybe AgdaAny
-d_readTyped'45'cell_4014 ~v0 ~v1 v2 v3 v4
-  = du_readTyped'45'cell_4014 v2 v3 v4
-du_readTyped'45'cell_4014 ::
+d_readTyped'45'cell_4172 ~v0 ~v1 v2 v3 v4
+  = du_readTyped'45'cell_4172 v2 v3 v4
+du_readTyped'45'cell_4172 ::
   (MAlonzo.Code.Once.CCC.Machine.Locations.T_ValueLocation_12 ->
    Maybe AgdaAny) ->
   (T_StoredValue_64 -> Maybe AgdaAny) ->
   Maybe T_StoredValue_64 -> Maybe AgdaAny
-du_readTyped'45'cell_4014 v0 v1 v2
+du_readTyped'45'cell_4172 v0 v1 v2
   = case coe v2 of
       MAlonzo.Code.Agda.Builtin.Maybe.C_just_16 v3
         -> case coe v3 of
@@ -4716,7 +4875,7 @@ du_readTyped'45'cell_4014 v0 v1 v2
       MAlonzo.Code.Agda.Builtin.Maybe.C_nothing_18 -> coe v2
       _ -> MAlonzo.RTE.mazUnreachableError
 -- Once.CCC.Machine.SMCore.AbstractExec.readTyped-pair
-d_readTyped'45'pair_4050 ::
+d_readTyped'45'pair_4208 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
   MAlonzo.Code.Once.Spec.Type.T_Ty_8 ->
   MAlonzo.Code.Once.Spec.Type.T_Ty_8 ->
@@ -4729,9 +4888,9 @@ d_readTyped'45'pair_4050 ::
   Maybe T_StoredValue_64 ->
   Maybe T_StoredValue_64 ->
   Maybe MAlonzo.Code.Agda.Builtin.Sigma.T_Σ_14
-d_readTyped'45'pair_4050 ~v0 ~v1 ~v2 v3 v4 v5 v6 v7 v8
-  = du_readTyped'45'pair_4050 v3 v4 v5 v6 v7 v8
-du_readTyped'45'pair_4050 ::
+d_readTyped'45'pair_4208 ~v0 ~v1 ~v2 v3 v4 v5 v6 v7 v8
+  = du_readTyped'45'pair_4208 v3 v4 v5 v6 v7 v8
+du_readTyped'45'pair_4208 ::
   (MAlonzo.Code.Once.CCC.Machine.Locations.T_ValueLocation_12 ->
    Maybe AgdaAny) ->
   (MAlonzo.Code.Once.CCC.Machine.Locations.T_ValueLocation_12 ->
@@ -4741,21 +4900,21 @@ du_readTyped'45'pair_4050 ::
   Maybe T_StoredValue_64 ->
   Maybe T_StoredValue_64 ->
   Maybe MAlonzo.Code.Agda.Builtin.Sigma.T_Σ_14
-du_readTyped'45'pair_4050 v0 v1 v2 v3 v4 v5
+du_readTyped'45'pair_4208 v0 v1 v2 v3 v4 v5
   = coe
-      du_combine'45'typed_3998
-      (coe du_readTyped'45'cell_4014 (coe v0) (coe v2) (coe v4))
-      (coe du_readTyped'45'cell_4014 (coe v1) (coe v3) (coe v5))
+      du_combine'45'typed_4156
+      (coe du_readTyped'45'cell_4172 (coe v0) (coe v2) (coe v4))
+      (coe du_readTyped'45'cell_4172 (coe v1) (coe v3) (coe v5))
 -- Once.CCC.Machine.SMCore.AbstractExec.readReg-typed
-d_readReg'45'typed_4066 ::
+d_readReg'45'typed_4224 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
   MAlonzo.Code.Once.Spec.Type.T_Ty_8 ->
   T_StoredValue_64 -> Maybe AgdaAny
-d_readReg'45'typed_4066 ~v0 v1 v2 = du_readReg'45'typed_4066 v1 v2
-du_readReg'45'typed_4066 ::
+d_readReg'45'typed_4224 ~v0 v1 v2 = du_readReg'45'typed_4224 v1 v2
+du_readReg'45'typed_4224 ::
   MAlonzo.Code.Once.Spec.Type.T_Ty_8 ->
   T_StoredValue_64 -> Maybe AgdaAny
-du_readReg'45'typed_4066 v0 v1
+du_readReg'45'typed_4224 v0 v1
   = let v2 = coe MAlonzo.Code.Agda.Builtin.Maybe.C_nothing_18 in
     coe
       (case coe v0 of
@@ -4781,7 +4940,7 @@ du_readReg'45'typed_4066 v0 v1
                 _ -> coe v2
          _ -> coe v2)
 -- Once.CCC.Machine.SMCore.AbstractExec.readTyped-sum
-d_readTyped'45'sum_4076 ::
+d_readTyped'45'sum_4234 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
   MAlonzo.Code.Once.Spec.Type.T_Ty_8 ->
   MAlonzo.Code.Once.Spec.Type.T_Ty_8 ->
@@ -4790,15 +4949,15 @@ d_readTyped'45'sum_4076 ::
   Maybe T_StoredValue_64 ->
   Maybe T_StoredValue_64 ->
   Maybe MAlonzo.Code.Data.Sum.Base.T__'8846'__30
-d_readTyped'45'sum_4076 ~v0 ~v1 ~v2 v3 v4 v5 v6
-  = du_readTyped'45'sum_4076 v3 v4 v5 v6
-du_readTyped'45'sum_4076 ::
+d_readTyped'45'sum_4234 ~v0 ~v1 ~v2 v3 v4 v5 v6
+  = du_readTyped'45'sum_4234 v3 v4 v5 v6
+du_readTyped'45'sum_4234 ::
   (Maybe T_StoredValue_64 -> Maybe AgdaAny) ->
   (Maybe T_StoredValue_64 -> Maybe AgdaAny) ->
   Maybe T_StoredValue_64 ->
   Maybe T_StoredValue_64 ->
   Maybe MAlonzo.Code.Data.Sum.Base.T__'8846'__30
-du_readTyped'45'sum_4076 v0 v1 v2 v3
+du_readTyped'45'sum_4234 v0 v1 v2 v3
   = case coe v2 of
       MAlonzo.Code.Agda.Builtin.Maybe.C_just_16 v4
         -> case coe v4 of
@@ -4821,12 +4980,12 @@ du_readTyped'45'sum_4076 v0 v1 v2 v3
       MAlonzo.Code.Agda.Builtin.Maybe.C_nothing_18 -> coe v2
       _ -> MAlonzo.RTE.mazUnreachableError
 -- Once.CCC.Machine.SMCore.AbstractExec.tsize
-d_tsize_4120 ::
+d_tsize_4278 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
   MAlonzo.Code.Once.Spec.Type.T_Ty_8 -> Integer
-d_tsize_4120 ~v0 v1 = du_tsize_4120 v1
-du_tsize_4120 :: MAlonzo.Code.Once.Spec.Type.T_Ty_8 -> Integer
-du_tsize_4120 v0
+d_tsize_4278 ~v0 v1 = du_tsize_4278 v1
+du_tsize_4278 :: MAlonzo.Code.Once.Spec.Type.T_Ty_8 -> Integer
+du_tsize_4278 v0
   = let v1 = 1 :: Integer in
     coe
       (case coe v0 of
@@ -4834,28 +4993,28 @@ du_tsize_4120 v0
          MAlonzo.Code.Once.Spec.Type.C_Void_20 -> coe (0 :: Integer)
          MAlonzo.Code.Once.Spec.Type.C__'42'__22 v2 v3
            -> coe
-                addInt (coe du_tsize_4120 (coe v2)) (coe du_tsize_4120 (coe v3))
+                addInt (coe du_tsize_4278 (coe v2)) (coe du_tsize_4278 (coe v3))
          MAlonzo.Code.Once.Spec.Type.C__'43'__24 v2 v3
            -> coe
                 addInt (coe (1 :: Integer))
                 (coe
                    MAlonzo.Code.Data.Nat.Base.d__'8852'__208
-                   (coe du_tsize_4120 (coe v2)) (coe du_tsize_4120 (coe v3)))
+                   (coe du_tsize_4278 (coe v2)) (coe du_tsize_4278 (coe v3)))
          MAlonzo.Code.Once.Spec.Type.C_Int_32 -> coe (1 :: Integer)
          MAlonzo.Code.Once.Spec.Type.C_Float_34 -> coe (1 :: Integer)
          _ -> coe v1)
 -- Once.CCC.Machine.SMCore.AbstractExec.readTyped
-d_readTyped_4132 ::
+d_readTyped_4290 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
   MAlonzo.Code.Once.Spec.Type.T_Ty_8 ->
   MAlonzo.Code.Once.CCC.Machine.Locations.T_ValueLocation_12 ->
-  T_LocState_966 -> Maybe AgdaAny
-d_readTyped_4132 ~v0 v1 v2 v3 = du_readTyped_4132 v1 v2 v3
-du_readTyped_4132 ::
+  T_LocState_1022 -> Maybe AgdaAny
+d_readTyped_4290 ~v0 v1 v2 v3 = du_readTyped_4290 v1 v2 v3
+du_readTyped_4290 ::
   MAlonzo.Code.Once.Spec.Type.T_Ty_8 ->
   MAlonzo.Code.Once.CCC.Machine.Locations.T_ValueLocation_12 ->
-  T_LocState_966 -> Maybe AgdaAny
-du_readTyped_4132 v0 v1 v2
+  T_LocState_1022 -> Maybe AgdaAny
+du_readTyped_4290 v0 v1 v2
   = let v3 = coe MAlonzo.Code.Agda.Builtin.Maybe.C_nothing_18 in
     coe
       (case coe v0 of
@@ -4865,160 +5024,160 @@ du_readTyped_4132 v0 v1 v2
                 (coe MAlonzo.Code.Agda.Builtin.Unit.C_tt_8)
          MAlonzo.Code.Once.Spec.Type.C__'42'__22 v4 v5
            -> coe
-                du_combine'45'typed_3998
-                (coe du_readTyped_4132 (coe v4) (coe v1) (coe v2))
+                du_combine'45'typed_4156
+                (coe du_readTyped_4290 (coe v4) (coe v1) (coe v2))
                 (coe
-                   du_readTyped_4132 (coe v5)
-                   (coe du_offsetLoc_90 (coe v1) (coe du_tsize_4120 (coe v4)))
+                   du_readTyped_4290 (coe v5)
+                   (coe du_offsetLoc_90 (coe v1) (coe du_tsize_4278 (coe v4)))
                    (coe v2))
          MAlonzo.Code.Once.Spec.Type.C__'43'__24 v4 v5
            -> coe
-                du_readTyped'45'sum_4076
+                du_readTyped'45'sum_4234
                 (coe
                    (\ v6 ->
                       coe
-                        du_readTyped_4132 (coe v4) (coe du_sucLoc_80 (coe v1)) (coe v2)))
+                        du_readTyped_4290 (coe v4) (coe du_sucLoc_80 (coe v1)) (coe v2)))
                 (coe
                    (\ v6 ->
                       coe
-                        du_readTyped_4132 (coe v5) (coe du_sucLoc_80 (coe v1)) (coe v2)))
-                (coe du_readLoc_1520 (coe v2) (coe v1))
-                (coe du_readLoc_1520 (coe v2) (coe du_sucLoc_80 (coe v1)))
+                        du_readTyped_4290 (coe v5) (coe du_sucLoc_80 (coe v1)) (coe v2)))
+                (coe du_readLoc_1624 (coe v2) (coe v1))
+                (coe du_readLoc_1624 (coe v2) (coe du_sucLoc_80 (coe v1)))
          MAlonzo.Code.Once.Spec.Type.C_Int_32
            -> coe
-                du_readTyped'45'int_4004 (coe du_readLoc_1520 (coe v2) (coe v1))
+                du_readTyped'45'int_4162 (coe du_readLoc_1624 (coe v2) (coe v1))
          MAlonzo.Code.Once.Spec.Type.C_Float_34
            -> coe
-                du_readTyped'45'float_4008 (coe du_readLoc_1520 (coe v2) (coe v1))
+                du_readTyped'45'float_4166 (coe du_readLoc_1624 (coe v2) (coe v1))
          _ -> coe v3)
 -- Once.CCC.Machine.SMCore.AbstractExec.zero-word
-d_zero'45'word_4170 ::
+d_zero'45'word_4328 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
   T_StoredValue_64
-d_zero'45'word_4170 ~v0 = du_zero'45'word_4170
-du_zero'45'word_4170 :: T_StoredValue_64
-du_zero'45'word_4170
+d_zero'45'word_4328 ~v0 = du_zero'45'word_4328
+du_zero'45'word_4328 :: T_StoredValue_64
+du_zero'45'word_4328
   = coe
       C_SV'45'Lit_74 (coe MAlonzo.Code.Once.Spec.Type.C_Int_32)
       (coe MAlonzo.Code.Once.Type.C_fits'45'int_26) (coe (0 :: Integer))
 -- Once.CCC.Machine.SMCore.AbstractExec.writeZeros
-d_writeZeros_4172 ::
+d_writeZeros_4330 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
   Integer ->
   MAlonzo.Code.Once.CCC.Machine.Locations.T_ValueLocation_12 ->
-  T_LocState_966 -> T_LocState_966
-d_writeZeros_4172 v0 v1 v2 v3
+  T_LocState_1022 -> T_LocState_1022
+d_writeZeros_4330 v0 v1 v2 v3
   = case coe v1 of
       0 -> coe v3
       _ -> let v4 = subInt (coe v1) (coe (1 :: Integer)) in
            coe
              (coe
-                d_writeZeros_4172 (coe v0) (coe v4) (coe du_sucLoc_80 (coe v2))
+                d_writeZeros_4330 (coe v0) (coe v4) (coe du_sucLoc_80 (coe v2))
                 (coe
-                   d_writeLoc_1718 (coe v0) (coe v3) (coe v2)
-                   (coe du_zero'45'word_4170)))
+                   d_writeLoc_1822 (coe v0) (coe v3) (coe v2)
+                   (coe du_zero'45'word_4328)))
 -- Once.CCC.Machine.SMCore.AbstractExec.writeTyped
-d_writeTyped_4186 ::
+d_writeTyped_4344 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
   MAlonzo.Code.Once.Spec.Type.T_Ty_8 ->
   AgdaAny ->
   MAlonzo.Code.Once.CCC.Machine.Locations.T_ValueLocation_12 ->
-  T_LocState_966 -> T_LocState_966
-d_writeTyped_4186 v0 v1 v2 v3 v4
+  T_LocState_1022 -> T_LocState_1022
+d_writeTyped_4344 v0 v1 v2 v3 v4
   = case coe v1 of
       MAlonzo.Code.Once.Spec.Type.C_Unit_18 -> coe v4
       MAlonzo.Code.Once.Spec.Type.C__'42'__22 v5 v6
         -> case coe v2 of
              MAlonzo.Code.Agda.Builtin.Sigma.C__'44'__32 v7 v8
                -> coe
-                    d_writeTyped_4186 (coe v0) (coe v6) (coe v8)
-                    (coe du_offsetLoc_90 (coe v3) (coe du_tsize_4120 (coe v5)))
+                    d_writeTyped_4344 (coe v0) (coe v6) (coe v8)
+                    (coe du_offsetLoc_90 (coe v3) (coe du_tsize_4278 (coe v5)))
                     (coe
-                       d_writeTyped_4186 (coe v0) (coe v5) (coe v7) (coe v3) (coe v4))
+                       d_writeTyped_4344 (coe v0) (coe v5) (coe v7) (coe v3) (coe v4))
              _ -> MAlonzo.RTE.mazUnreachableError
       MAlonzo.Code.Once.Spec.Type.C__'43'__24 v5 v6
         -> case coe v2 of
              MAlonzo.Code.Data.Sum.Base.C_inj'8321'_38 v7
                -> coe
-                    d_writeZeros_4172 (coe v0)
+                    d_writeZeros_4330 (coe v0)
                     (coe
                        MAlonzo.Code.Agda.Builtin.Nat.d__'45'__22
                        (MAlonzo.Code.Data.Nat.Base.d__'8852'__208
-                          (coe du_tsize_4120 (coe v5)) (coe du_tsize_4120 (coe v6)))
-                       (coe du_tsize_4120 (coe v5)))
+                          (coe du_tsize_4278 (coe v5)) (coe du_tsize_4278 (coe v6)))
+                       (coe du_tsize_4278 (coe v5)))
                     (coe
                        du_offsetLoc_90 (coe v3)
-                       (coe addInt (coe (1 :: Integer)) (coe du_tsize_4120 (coe v5))))
+                       (coe addInt (coe (1 :: Integer)) (coe du_tsize_4278 (coe v5))))
                     (coe
-                       d_writeTyped_4186 (coe v0) (coe v5) (coe v7)
+                       d_writeTyped_4344 (coe v0) (coe v5) (coe v7)
                        (coe du_sucLoc_80 (coe v3))
                        (coe
-                          d_writeLoc_1718 (coe v0) (coe v4) (coe v3)
+                          d_writeLoc_1822 (coe v0) (coe v4) (coe v3)
                           (coe C_SV'45'Tag_70 (coe (0 :: Integer)))))
              MAlonzo.Code.Data.Sum.Base.C_inj'8322'_42 v7
                -> coe
-                    d_writeZeros_4172 (coe v0)
+                    d_writeZeros_4330 (coe v0)
                     (coe
                        MAlonzo.Code.Agda.Builtin.Nat.d__'45'__22
                        (MAlonzo.Code.Data.Nat.Base.d__'8852'__208
-                          (coe du_tsize_4120 (coe v5)) (coe du_tsize_4120 (coe v6)))
-                       (coe du_tsize_4120 (coe v6)))
+                          (coe du_tsize_4278 (coe v5)) (coe du_tsize_4278 (coe v6)))
+                       (coe du_tsize_4278 (coe v6)))
                     (coe
                        du_offsetLoc_90 (coe v3)
-                       (coe addInt (coe (1 :: Integer)) (coe du_tsize_4120 (coe v6))))
+                       (coe addInt (coe (1 :: Integer)) (coe du_tsize_4278 (coe v6))))
                     (coe
-                       d_writeTyped_4186 (coe v0) (coe v6) (coe v7)
+                       d_writeTyped_4344 (coe v0) (coe v6) (coe v7)
                        (coe du_sucLoc_80 (coe v3))
                        (coe
-                          d_writeLoc_1718 (coe v0) (coe v4) (coe v3)
+                          d_writeLoc_1822 (coe v0) (coe v4) (coe v3)
                           (coe C_SV'45'Tag_70 (coe (1 :: Integer)))))
              _ -> MAlonzo.RTE.mazUnreachableError
       MAlonzo.Code.Once.Spec.Type.C_Int_32
         -> coe
-             d_writeLoc_1718 (coe v0) (coe v4) (coe v3)
+             d_writeLoc_1822 (coe v0) (coe v4) (coe v3)
              (coe
                 C_SV'45'Lit_74 (coe v1)
                 (coe MAlonzo.Code.Once.Type.C_fits'45'int_26) (coe v2))
       MAlonzo.Code.Once.Spec.Type.C_Float_34
         -> coe
-             d_writeLoc_1718 (coe v0) (coe v4) (coe v3)
+             d_writeLoc_1822 (coe v0) (coe v4) (coe v3)
              (coe
                 C_SV'45'Lit_74 (coe v1)
                 (coe MAlonzo.Code.Once.Type.C_fits'45'float_28) (coe v2))
       _ -> coe v4
 -- Once.CCC.Machine.SMCore.AbstractExec.PlainWord
-d_PlainWord_4240 a0 a1 = ()
-data T_PlainWord_4240 = C_pw'45'lit_4248 | C_pw'45'tag_4252
+d_PlainWord_4398 a0 a1 = ()
+data T_PlainWord_4398 = C_pw'45'lit_4406 | C_pw'45'tag_4410
 -- Once.CCC.Machine.SMCore.AbstractExec.zeros-keeps
-d_zeros'45'keeps_4268 ::
+d_zeros'45'keeps_4426 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
-  (T_LocState_966 -> ()) ->
-  (T_LocState_966 ->
+  (T_LocState_1022 -> ()) ->
+  (T_LocState_1022 ->
    MAlonzo.Code.Once.CCC.Machine.Locations.T_ValueLocation_12 ->
-   T_StoredValue_64 -> T_PlainWord_4240 -> AgdaAny -> AgdaAny) ->
+   T_StoredValue_64 -> T_PlainWord_4398 -> AgdaAny -> AgdaAny) ->
   Integer ->
   MAlonzo.Code.Once.CCC.Machine.Locations.T_ValueLocation_12 ->
-  T_LocState_966 -> AgdaAny -> AgdaAny
-d_zeros'45'keeps_4268 v0 ~v1 v2 v3 v4 v5 v6
-  = du_zeros'45'keeps_4268 v0 v2 v3 v4 v5 v6
-du_zeros'45'keeps_4268 ::
+  T_LocState_1022 -> AgdaAny -> AgdaAny
+d_zeros'45'keeps_4426 v0 ~v1 v2 v3 v4 v5 v6
+  = du_zeros'45'keeps_4426 v0 v2 v3 v4 v5 v6
+du_zeros'45'keeps_4426 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
-  (T_LocState_966 ->
+  (T_LocState_1022 ->
    MAlonzo.Code.Once.CCC.Machine.Locations.T_ValueLocation_12 ->
-   T_StoredValue_64 -> T_PlainWord_4240 -> AgdaAny -> AgdaAny) ->
+   T_StoredValue_64 -> T_PlainWord_4398 -> AgdaAny -> AgdaAny) ->
   Integer ->
   MAlonzo.Code.Once.CCC.Machine.Locations.T_ValueLocation_12 ->
-  T_LocState_966 -> AgdaAny -> AgdaAny
-du_zeros'45'keeps_4268 v0 v1 v2 v3 v4 v5
+  T_LocState_1022 -> AgdaAny -> AgdaAny
+du_zeros'45'keeps_4426 v0 v1 v2 v3 v4 v5
   = case coe v2 of
       0 -> coe v5
       _ -> let v6 = subInt (coe v2) (coe (1 :: Integer)) in
            coe
              (coe
-                du_zeros'45'keeps_4268 (coe v0) (coe v1) (coe v6)
+                du_zeros'45'keeps_4426 (coe v0) (coe v1) (coe v6)
                 (coe du_sucLoc_80 (coe v3))
                 (coe
-                   d_writeLoc_1718 (coe v0) (coe v4) (coe v3)
+                   d_writeLoc_1822 (coe v0) (coe v4) (coe v3)
                    (coe
                       C_SV'45'Lit_74 (coe MAlonzo.Code.Once.Spec.Type.C_Int_32)
                       (coe MAlonzo.Code.Once.Type.C_fits'45'int_26)
@@ -5028,30 +5187,30 @@ du_zeros'45'keeps_4268 v0 v1 v2 v3 v4 v5
                    (coe
                       C_SV'45'Lit_74 (coe MAlonzo.Code.Once.Spec.Type.C_Int_32)
                       (coe MAlonzo.Code.Once.Type.C_fits'45'int_26) (coe (0 :: Integer)))
-                   (coe C_pw'45'lit_4248) v5))
+                   (coe C_pw'45'lit_4406) v5))
 -- Once.CCC.Machine.SMCore.AbstractExec.writeTyped-keeps
-d_writeTyped'45'keeps_4308 ::
+d_writeTyped'45'keeps_4466 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
-  (T_LocState_966 -> ()) ->
-  (T_LocState_966 ->
+  (T_LocState_1022 -> ()) ->
+  (T_LocState_1022 ->
    MAlonzo.Code.Once.CCC.Machine.Locations.T_ValueLocation_12 ->
-   T_StoredValue_64 -> T_PlainWord_4240 -> AgdaAny -> AgdaAny) ->
+   T_StoredValue_64 -> T_PlainWord_4398 -> AgdaAny -> AgdaAny) ->
   MAlonzo.Code.Once.Spec.Type.T_Ty_8 ->
   AgdaAny ->
   MAlonzo.Code.Once.CCC.Machine.Locations.T_ValueLocation_12 ->
-  T_LocState_966 -> AgdaAny -> AgdaAny
-d_writeTyped'45'keeps_4308 v0 ~v1 v2 v3 v4 v5 v6 v7
-  = du_writeTyped'45'keeps_4308 v0 v2 v3 v4 v5 v6 v7
-du_writeTyped'45'keeps_4308 ::
+  T_LocState_1022 -> AgdaAny -> AgdaAny
+d_writeTyped'45'keeps_4466 v0 ~v1 v2 v3 v4 v5 v6 v7
+  = du_writeTyped'45'keeps_4466 v0 v2 v3 v4 v5 v6 v7
+du_writeTyped'45'keeps_4466 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
-  (T_LocState_966 ->
+  (T_LocState_1022 ->
    MAlonzo.Code.Once.CCC.Machine.Locations.T_ValueLocation_12 ->
-   T_StoredValue_64 -> T_PlainWord_4240 -> AgdaAny -> AgdaAny) ->
+   T_StoredValue_64 -> T_PlainWord_4398 -> AgdaAny -> AgdaAny) ->
   MAlonzo.Code.Once.Spec.Type.T_Ty_8 ->
   AgdaAny ->
   MAlonzo.Code.Once.CCC.Machine.Locations.T_ValueLocation_12 ->
-  T_LocState_966 -> AgdaAny -> AgdaAny
-du_writeTyped'45'keeps_4308 v0 v1 v2 v3 v4 v5 v6
+  T_LocState_1022 -> AgdaAny -> AgdaAny
+du_writeTyped'45'keeps_4466 v0 v1 v2 v3 v4 v5 v6
   = case coe v2 of
       MAlonzo.Code.Once.Spec.Type.C_var_16 v7 -> coe v6
       MAlonzo.Code.Once.Spec.Type.C_Unit_18 -> coe v6
@@ -5060,68 +5219,68 @@ du_writeTyped'45'keeps_4308 v0 v1 v2 v3 v4 v5 v6
         -> case coe v3 of
              MAlonzo.Code.Agda.Builtin.Sigma.C__'44'__32 v9 v10
                -> coe
-                    du_writeTyped'45'keeps_4308 (coe v0) (coe v1) (coe v8) (coe v10)
-                    (coe du_offsetLoc_90 (coe v4) (coe du_tsize_4120 (coe v7)))
+                    du_writeTyped'45'keeps_4466 (coe v0) (coe v1) (coe v8) (coe v10)
+                    (coe du_offsetLoc_90 (coe v4) (coe du_tsize_4278 (coe v7)))
                     (coe
-                       d_writeTyped_4186 (coe v0) (coe v7) (coe v9) (coe v4) (coe v5))
+                       d_writeTyped_4344 (coe v0) (coe v7) (coe v9) (coe v4) (coe v5))
                     (coe
-                       du_writeTyped'45'keeps_4308 (coe v0) (coe v1) (coe v7) (coe v9)
+                       du_writeTyped'45'keeps_4466 (coe v0) (coe v1) (coe v7) (coe v9)
                        (coe v4) (coe v5) (coe v6))
              _ -> MAlonzo.RTE.mazUnreachableError
       MAlonzo.Code.Once.Spec.Type.C__'43'__24 v7 v8
         -> case coe v3 of
              MAlonzo.Code.Data.Sum.Base.C_inj'8321'_38 v9
                -> coe
-                    du_zeros'45'keeps_4268 (coe v0) (coe v1)
+                    du_zeros'45'keeps_4426 (coe v0) (coe v1)
                     (coe
                        MAlonzo.Code.Agda.Builtin.Nat.d__'45'__22
                        (MAlonzo.Code.Data.Nat.Base.d__'8852'__208
-                          (coe du_tsize_4120 (coe v7)) (coe du_tsize_4120 (coe v8)))
-                       (coe du_tsize_4120 (coe v7)))
+                          (coe du_tsize_4278 (coe v7)) (coe du_tsize_4278 (coe v8)))
+                       (coe du_tsize_4278 (coe v7)))
                     (coe
                        du_offsetLoc_90 (coe v4)
-                       (coe addInt (coe (1 :: Integer)) (coe du_tsize_4120 (coe v7))))
+                       (coe addInt (coe (1 :: Integer)) (coe du_tsize_4278 (coe v7))))
                     (coe
-                       d_writeTyped_4186 (coe v0) (coe v7) (coe v9)
+                       d_writeTyped_4344 (coe v0) (coe v7) (coe v9)
                        (coe du_sucLoc_80 (coe v4))
                        (coe
-                          d_writeLoc_1718 (coe v0) (coe v5) (coe v4)
+                          d_writeLoc_1822 (coe v0) (coe v5) (coe v4)
                           (coe C_SV'45'Tag_70 (coe (0 :: Integer)))))
                     (coe
-                       du_writeTyped'45'keeps_4308 (coe v0) (coe v1) (coe v7) (coe v9)
+                       du_writeTyped'45'keeps_4466 (coe v0) (coe v1) (coe v7) (coe v9)
                        (coe du_sucLoc_80 (coe v4))
                        (coe
-                          d_writeLoc_1718 (coe v0) (coe v5) (coe v4)
+                          d_writeLoc_1822 (coe v0) (coe v5) (coe v4)
                           (coe C_SV'45'Tag_70 (coe (0 :: Integer))))
                        (coe
                           v1 v5 v4 (coe C_SV'45'Tag_70 (coe (0 :: Integer)))
-                          (coe C_pw'45'tag_4252) v6))
+                          (coe C_pw'45'tag_4410) v6))
              MAlonzo.Code.Data.Sum.Base.C_inj'8322'_42 v9
                -> coe
-                    du_zeros'45'keeps_4268 (coe v0) (coe v1)
+                    du_zeros'45'keeps_4426 (coe v0) (coe v1)
                     (coe
                        MAlonzo.Code.Agda.Builtin.Nat.d__'45'__22
                        (MAlonzo.Code.Data.Nat.Base.d__'8852'__208
-                          (coe du_tsize_4120 (coe v7)) (coe du_tsize_4120 (coe v8)))
-                       (coe du_tsize_4120 (coe v8)))
+                          (coe du_tsize_4278 (coe v7)) (coe du_tsize_4278 (coe v8)))
+                       (coe du_tsize_4278 (coe v8)))
                     (coe
                        du_offsetLoc_90 (coe v4)
-                       (coe addInt (coe (1 :: Integer)) (coe du_tsize_4120 (coe v8))))
+                       (coe addInt (coe (1 :: Integer)) (coe du_tsize_4278 (coe v8))))
                     (coe
-                       d_writeTyped_4186 (coe v0) (coe v8) (coe v9)
+                       d_writeTyped_4344 (coe v0) (coe v8) (coe v9)
                        (coe du_sucLoc_80 (coe v4))
                        (coe
-                          d_writeLoc_1718 (coe v0) (coe v5) (coe v4)
+                          d_writeLoc_1822 (coe v0) (coe v5) (coe v4)
                           (coe C_SV'45'Tag_70 (coe (1 :: Integer)))))
                     (coe
-                       du_writeTyped'45'keeps_4308 (coe v0) (coe v1) (coe v8) (coe v9)
+                       du_writeTyped'45'keeps_4466 (coe v0) (coe v1) (coe v8) (coe v9)
                        (coe du_sucLoc_80 (coe v4))
                        (coe
-                          d_writeLoc_1718 (coe v0) (coe v5) (coe v4)
+                          d_writeLoc_1822 (coe v0) (coe v5) (coe v4)
                           (coe C_SV'45'Tag_70 (coe (1 :: Integer))))
                        (coe
                           v1 v5 v4 (coe C_SV'45'Tag_70 (coe (1 :: Integer)))
-                          (coe C_pw'45'tag_4252) v6))
+                          (coe C_pw'45'tag_4410) v6))
              _ -> MAlonzo.RTE.mazUnreachableError
       MAlonzo.Code.Once.Spec.Type.C__'8658''91'_'93'__26 v7 v8 v9
         -> coe v6
@@ -5133,41 +5292,41 @@ du_writeTyped'45'keeps_4308 v0 v1 v2 v3 v4 v5 v6
              (coe
                 C_SV'45'Lit_74 (coe v2)
                 (coe MAlonzo.Code.Once.Type.C_fits'45'int_26) (coe v3))
-             (coe C_pw'45'lit_4248) v6
+             (coe C_pw'45'lit_4406) v6
       MAlonzo.Code.Once.Spec.Type.C_Float_34
         -> coe
              v1 v5 v4
              (coe
                 C_SV'45'Lit_74 (coe v2)
                 (coe MAlonzo.Code.Once.Type.C_fits'45'float_28) (coe v3))
-             (coe C_pw'45'lit_4248) v6
+             (coe C_pw'45'lit_4406) v6
       _ -> MAlonzo.RTE.mazUnreachableError
 -- Once.CCC.Machine.SMCore.AbstractExec.structured-pure-sigop-output
-d_structured'45'pure'45'sigop'45'output_4460 ::
+d_structured'45'pure'45'sigop'45'output_4618 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
   MAlonzo.Code.Once.Spec.Type.T_Ty_8 ->
   MAlonzo.Code.Once.Spec.Type.T_Ty_8 ->
   MAlonzo.Code.Once.SigOp.Info.T_SigOpInfo_102 ->
-  T_LocState_966 -> T_StoredValue_64
-d_structured'45'pure'45'sigop'45'output_4460 ~v0 ~v1 ~v2 ~v3 v4
-  = du_structured'45'pure'45'sigop'45'output_4460 v4
-du_structured'45'pure'45'sigop'45'output_4460 ::
-  T_LocState_966 -> T_StoredValue_64
-du_structured'45'pure'45'sigop'45'output_4460 v0
-  = coe du_readReg_172 (coe d_regs_986 (coe v0)) (coe C_Output_58)
+  T_LocState_1022 -> T_StoredValue_64
+d_structured'45'pure'45'sigop'45'output_4618 ~v0 ~v1 ~v2 ~v3 v4
+  = du_structured'45'pure'45'sigop'45'output_4618 v4
+du_structured'45'pure'45'sigop'45'output_4618 ::
+  T_LocState_1022 -> T_StoredValue_64
+du_structured'45'pure'45'sigop'45'output_4618 v0
+  = coe du_readReg_172 (coe d_regs_1042 (coe v0)) (coe C_Output_58)
 -- Once.CCC.Machine.SMCore.AbstractExec.decode-at
-d_decode'45'at_4468 ::
+d_decode'45'at_4626 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
   MAlonzo.Code.Once.Spec.Type.T_Ty_8 ->
   MAlonzo.Code.Once.Spec.Type.T_Base_84 ->
-  T_StoredValue_64 -> T_LocState_966 -> Maybe AgdaAny
-d_decode'45'at_4468 ~v0 v1 v2 v3 v4
-  = du_decode'45'at_4468 v1 v2 v3 v4
-du_decode'45'at_4468 ::
+  T_StoredValue_64 -> T_LocState_1022 -> Maybe AgdaAny
+d_decode'45'at_4626 ~v0 v1 v2 v3 v4
+  = du_decode'45'at_4626 v1 v2 v3 v4
+du_decode'45'at_4626 ::
   MAlonzo.Code.Once.Spec.Type.T_Ty_8 ->
   MAlonzo.Code.Once.Spec.Type.T_Base_84 ->
-  T_StoredValue_64 -> T_LocState_966 -> Maybe AgdaAny
-du_decode'45'at_4468 v0 v1 v2 v3
+  T_StoredValue_64 -> T_LocState_1022 -> Maybe AgdaAny
+du_decode'45'at_4626 v0 v1 v2 v3
   = let v4 = coe MAlonzo.Code.Agda.Builtin.Maybe.C_nothing_18 in
     coe
       (case coe v1 of
@@ -5196,7 +5355,7 @@ du_decode'45'at_4468 v0 v1 v2 v3
                 MAlonzo.Code.Once.Spec.Type.C__'42'__22 v9 v10
                   -> case coe v2 of
                        C_SV'45'Ptr_68 v11
-                         -> coe du_readTyped_4132 (coe v0) (coe v11) (coe v3)
+                         -> coe du_readTyped_4290 (coe v0) (coe v11) (coe v3)
                        _ -> coe v4
                 _ -> coe v4
          MAlonzo.Code.Once.Spec.Type.C_b'45''43'_112 v7 v8
@@ -5204,26 +5363,26 @@ du_decode'45'at_4468 v0 v1 v2 v3
                 MAlonzo.Code.Once.Spec.Type.C__'43'__24 v9 v10
                   -> case coe v2 of
                        C_SV'45'Ptr_68 v11
-                         -> coe du_readTyped_4132 (coe v0) (coe v11) (coe v3)
+                         -> coe du_readTyped_4290 (coe v0) (coe v11) (coe v3)
                        _ -> coe v4
                 _ -> coe v4
          _ -> coe v4)
 -- Once.CCC.Machine.SMCore.AbstractExec.events-at-arg
-d_events'45'at'45'arg_4490 ::
+d_events'45'at'45'arg_4648 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
   MAlonzo.Code.Once.Spec.Type.T_Ty_8 ->
   MAlonzo.Code.Once.Spec.Type.T_Ty_8 ->
   MAlonzo.Code.Once.SigOp.Info.T_SigOpInfo_102 ->
   Maybe AgdaAny ->
   [MAlonzo.Code.Once.IR.Semantics.Event.T_SigOpEvent_58]
-d_events'45'at'45'arg_4490 ~v0 v1 ~v2 v3 v4
-  = du_events'45'at'45'arg_4490 v1 v3 v4
-du_events'45'at'45'arg_4490 ::
+d_events'45'at'45'arg_4648 ~v0 v1 ~v2 v3 v4
+  = du_events'45'at'45'arg_4648 v1 v3 v4
+du_events'45'at'45'arg_4648 ::
   MAlonzo.Code.Once.Spec.Type.T_Ty_8 ->
   MAlonzo.Code.Once.SigOp.Info.T_SigOpInfo_102 ->
   Maybe AgdaAny ->
   [MAlonzo.Code.Once.IR.Semantics.Event.T_SigOpEvent_58]
-du_events'45'at'45'arg_4490 v0 v1 v2
+du_events'45'at'45'arg_4648 v0 v1 v2
   = case coe v2 of
       MAlonzo.Code.Agda.Builtin.Maybe.C_just_16 v3
         -> coe
@@ -5236,39 +5395,39 @@ du_events'45'at'45'arg_4490 v0 v1 v2
         -> coe MAlonzo.Code.Agda.Builtin.List.C_'91''93'_16
       _ -> MAlonzo.RTE.mazUnreachableError
 -- Once.CCC.Machine.SMCore.AbstractExec.machine-events
-d_machine'45'events_4504 ::
+d_machine'45'events_4662 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
   MAlonzo.Code.Once.Spec.Type.T_Ty_8 ->
   MAlonzo.Code.Once.Spec.Type.T_Ty_8 ->
   MAlonzo.Code.Once.SigOp.Info.T_SigOpInfo_102 ->
-  T_LocState_966 ->
+  T_LocState_1022 ->
   [MAlonzo.Code.Once.IR.Semantics.Event.T_SigOpEvent_58]
-d_machine'45'events_4504 ~v0 v1 ~v2 v3 v4
-  = du_machine'45'events_4504 v1 v3 v4
-du_machine'45'events_4504 ::
+d_machine'45'events_4662 ~v0 v1 ~v2 v3 v4
+  = du_machine'45'events_4662 v1 v3 v4
+du_machine'45'events_4662 ::
   MAlonzo.Code.Once.Spec.Type.T_Ty_8 ->
   MAlonzo.Code.Once.SigOp.Info.T_SigOpInfo_102 ->
-  T_LocState_966 ->
+  T_LocState_1022 ->
   [MAlonzo.Code.Once.IR.Semantics.Event.T_SigOpEvent_58]
-du_machine'45'events_4504 v0 v1 v2
+du_machine'45'events_4662 v0 v1 v2
   = coe
-      du_events'45'at'45'arg_4490 (coe v0) (coe v1)
+      du_events'45'at'45'arg_4648 (coe v0) (coe v1)
       (coe
-         du_decode'45'at_4468 (coe v0)
+         du_decode'45'at_4626 (coe v0)
          (coe MAlonzo.Code.Once.SigOp.Info.d_baseA_120 (coe v1))
-         (coe du_readReg_172 (coe d_regs_986 (coe v2)) (coe C_Input1_56))
+         (coe du_readReg_172 (coe d_regs_1042 (coe v2)) (coe C_Input1_56))
          (coe v2))
 -- Once.CCC.Machine.SMCore.AbstractExec.call-sigop-ans-at
-d_call'45'sigop'45'ans'45'at_4516 ::
+d_call'45'sigop'45'ans'45'at_4674 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
   MAlonzo.Code.Once.Spec.Type.T_Ty_8 ->
   MAlonzo.Code.Once.Spec.Type.T_Ty_8 ->
   MAlonzo.Code.Once.SigOp.Info.T_SigOpInfo_102 ->
-  T_LocState_966 ->
+  T_LocState_1022 ->
   MAlonzo.Code.Once.Type.T_FitsInReg_24 ->
   MAlonzo.Code.Data.List.Relation.Unary.Any.T_Any_34 ->
   Maybe AgdaAny -> T_StoredValue_64
-d_call'45'sigop'45'ans'45'at_4516 v0 v1 v2 v3 v4 v5 v6 v7
+d_call'45'sigop'45'ans'45'at_4674 v0 v1 v2 v3 v4 v5 v6 v7
   = case coe v7 of
       MAlonzo.Code.Agda.Builtin.Maybe.C_just_16 v8
         -> coe
@@ -5276,55 +5435,55 @@ d_call'45'sigop'45'ans'45'at_4516 v0 v1 v2 v3 v4 v5 v6 v7
              (coe
                 MAlonzo.Code.Once.IR.Semantics.Boundary.du_atTarget_62
                 (coe
-                   MAlonzo.Code.Once.CCC.FrameSemantics.d_fs'45'numerics_218 (coe v0))
+                   MAlonzo.Code.Once.CCC.FrameSemantics.d_fs'45'numerics_230 (coe v0))
                 (coe v2)
                 (coe
                    MAlonzo.Code.Once.IR.Semantics.Trace.d_answer_208
-                   (MAlonzo.Code.Once.CCC.FrameSemantics.d_fs'45'interp_164 (coe v0))
-                   (d_ev'45'log_994 (coe v4))
+                   (MAlonzo.Code.Once.CCC.FrameSemantics.d_fs'45'interp_176 (coe v0))
+                   (d_ev'45'log_1050 (coe v4))
                    (coe
                       MAlonzo.Code.Once.IR.Semantics.Trace.C_callOp_76
                       (coe MAlonzo.Code.Once.SigOp.Info.d_name_116 (coe v3)) (coe v1)
                       (coe MAlonzo.Code.Once.SigOp.Info.d_baseA_120 (coe v3)) (coe v2))
                    v6 v8))
       MAlonzo.Code.Agda.Builtin.Maybe.C_nothing_18
-        -> coe du_unit'45'storedvalue_3992
+        -> coe du_unit'45'storedvalue_4150
       _ -> MAlonzo.RTE.mazUnreachableError
 -- Once.CCC.Machine.SMCore.AbstractExec.call-sigop-ans
-d_call'45'sigop'45'ans_4546 ::
+d_call'45'sigop'45'ans_4704 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
   MAlonzo.Code.Once.Spec.Type.T_Ty_8 ->
   MAlonzo.Code.Once.Spec.Type.T_Ty_8 ->
   MAlonzo.Code.Once.SigOp.Info.T_SigOpInfo_102 ->
-  T_LocState_966 ->
+  T_LocState_1022 ->
   MAlonzo.Code.Once.Type.T_FitsInReg_24 ->
   MAlonzo.Code.Relation.Nullary.Decidable.Core.T_Dec_20 ->
   T_StoredValue_64
-d_call'45'sigop'45'ans_4546 v0 v1 v2 v3 v4 v5 v6
+d_call'45'sigop'45'ans_4704 v0 v1 v2 v3 v4 v5 v6
   = case coe v6 of
       MAlonzo.Code.Relation.Nullary.Decidable.Core.C__because__32 v7 v8
         -> if coe v7
              then case coe v8 of
                     MAlonzo.Code.Relation.Nullary.Reflects.C_of'696'_22 v9
                       -> coe
-                           d_call'45'sigop'45'ans'45'at_4516 (coe v0) (coe v1) (coe v2)
+                           d_call'45'sigop'45'ans'45'at_4674 (coe v0) (coe v1) (coe v2)
                            (coe v3) (coe v4) (coe v5) (coe v9)
                            (coe
-                              du_decode'45'at_4468 (coe v1)
+                              du_decode'45'at_4626 (coe v1)
                               (coe MAlonzo.Code.Once.SigOp.Info.d_baseA_120 (coe v3))
-                              (coe du_readReg_172 (coe d_regs_986 (coe v4)) (coe C_Input1_56))
+                              (coe du_readReg_172 (coe d_regs_1042 (coe v4)) (coe C_Input1_56))
                               (coe v4))
                     _ -> MAlonzo.RTE.mazUnreachableError
-             else coe seq (coe v8) (coe du_unit'45'storedvalue_3992)
+             else coe seq (coe v8) (coe du_unit'45'storedvalue_4150)
       _ -> MAlonzo.RTE.mazUnreachableError
 -- Once.CCC.Machine.SMCore.AbstractExec.call-sigop-dec
-d_call'45'sigop'45'dec_4568 ::
+d_call'45'sigop'45'dec_4726 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
   MAlonzo.Code.Once.Spec.Type.T_Ty_8 ->
   MAlonzo.Code.Once.Spec.Type.T_Ty_8 ->
   MAlonzo.Code.Once.SigOp.Info.T_SigOpInfo_102 ->
   MAlonzo.Code.Relation.Nullary.Decidable.Core.T_Dec_20
-d_call'45'sigop'45'dec_4568 v0 v1 v2 v3
+d_call'45'sigop'45'dec_4726 v0 v1 v2 v3
   = coe
       MAlonzo.Code.Once.Contract.d__'8712'K'63'__106
       (MAlonzo.Code.Once.IR.Semantics.Trace.d_callKey_180
@@ -5334,213 +5493,213 @@ d_call'45'sigop'45'dec_4568 v0 v1 v2 v3
             (coe MAlonzo.Code.Once.SigOp.Info.d_baseA_120 (coe v3)) (coe v2)))
       (MAlonzo.Code.Once.IR.Semantics.Trace.d_calls_196
          (coe
-            MAlonzo.Code.Once.CCC.FrameSemantics.d_fs'45'interp_164 (coe v0)))
+            MAlonzo.Code.Once.CCC.FrameSemantics.d_fs'45'interp_176 (coe v0)))
 -- Once.CCC.Machine.SMCore.AbstractExec.call-sigop-val
-d_call'45'sigop'45'val_4580 ::
+d_call'45'sigop'45'val_4738 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
   MAlonzo.Code.Once.Spec.Type.T_Ty_8 ->
   MAlonzo.Code.Once.Spec.Type.T_Ty_8 ->
   MAlonzo.Code.Once.SigOp.Info.T_SigOpInfo_102 ->
-  T_LocState_966 ->
+  T_LocState_1022 ->
   Maybe MAlonzo.Code.Once.Type.T_FitsInReg_24 -> T_StoredValue_64
-d_call'45'sigop'45'val_4580 v0 v1 v2 v3 v4 v5
+d_call'45'sigop'45'val_4738 v0 v1 v2 v3 v4 v5
   = case coe v5 of
       MAlonzo.Code.Agda.Builtin.Maybe.C_just_16 v6
         -> coe
-             d_call'45'sigop'45'ans_4546 (coe v0) (coe v1) (coe v2) (coe v3)
+             d_call'45'sigop'45'ans_4704 (coe v0) (coe v1) (coe v2) (coe v3)
              (coe v4) (coe v6)
              (coe
-                d_call'45'sigop'45'dec_4568 (coe v0) (coe v1) (coe v2) (coe v3))
+                d_call'45'sigop'45'dec_4726 (coe v0) (coe v1) (coe v2) (coe v3))
       MAlonzo.Code.Agda.Builtin.Maybe.C_nothing_18
-        -> coe du_readReg_172 (coe d_regs_986 (coe v4)) (coe C_Output_58)
+        -> coe du_readReg_172 (coe d_regs_1042 (coe v4)) (coe C_Output_58)
       _ -> MAlonzo.RTE.mazUnreachableError
 -- Once.CCC.Machine.SMCore.AbstractExec.call-sigop-output
-d_call'45'sigop'45'output_4596 ::
+d_call'45'sigop'45'output_4754 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
   MAlonzo.Code.Once.Spec.Type.T_Ty_8 ->
   MAlonzo.Code.Once.Spec.Type.T_Ty_8 ->
   MAlonzo.Code.Once.SigOp.Info.T_SigOpInfo_102 ->
-  T_LocState_966 -> T_StoredValue_64
-d_call'45'sigop'45'output_4596 v0 v1 v2 v3 v4
+  T_LocState_1022 -> T_StoredValue_64
+d_call'45'sigop'45'output_4754 v0 v1 v2 v3 v4
   = coe
-      d_call'45'sigop'45'val_4580 (coe v0) (coe v1) (coe v2) (coe v3)
+      d_call'45'sigop'45'val_4738 (coe v0) (coe v1) (coe v2) (coe v3)
       (coe v4)
       (coe MAlonzo.Code.Once.Type.d_fits'45'in'45'reg'63'_32 (coe v2))
 -- Once.CCC.Machine.SMCore.AbstractExec.pure-sigop-output
-d_pure'45'sigop'45'output_4608 ::
+d_pure'45'sigop'45'output_4766 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
   MAlonzo.Code.Once.Spec.Type.T_Ty_8 ->
   MAlonzo.Code.Once.Spec.Type.T_Ty_8 ->
   MAlonzo.Code.Once.SigOp.Info.T_SigOpInfo_102 ->
-  T_LocState_966 -> T_StoredValue_64
-d_pure'45'sigop'45'output_4608 v0 v1 v2 v3 v4
+  T_LocState_1022 -> T_StoredValue_64
+d_pure'45'sigop'45'output_4766 v0 v1 v2 v3 v4
   = coe
-      d_pure'45'sigop'45'out'45'aux_4638 (coe v0) (coe v1) (coe v2)
+      d_pure'45'sigop'45'out'45'aux_4796 (coe v0) (coe v1) (coe v2)
       (coe v3) (coe v4)
       (coe MAlonzo.Code.Once.Type.d_fits'45'in'45'reg'63'_32 (coe v2))
       (coe
-         du_sv'45'as'45'loc_2268
-         (coe du_readReg_172 (coe d_regs_986 (coe v4)) (coe C_Input1_56)))
+         du_sv'45'as'45'loc_2372
+         (coe du_readReg_172 (coe d_regs_1042 (coe v4)) (coe C_Input1_56)))
 -- Once.CCC.Machine.SMCore.AbstractExec.pure-sigop-out-val
-d_pure'45'sigop'45'out'45'val_4614 ::
+d_pure'45'sigop'45'out'45'val_4772 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
   MAlonzo.Code.Once.Spec.Type.T_Ty_8 ->
   MAlonzo.Code.Once.Spec.Type.T_Ty_8 ->
   MAlonzo.Code.Once.SigOp.Info.T_SigOpInfo_102 ->
   MAlonzo.Code.Once.Type.T_FitsInReg_24 ->
   Maybe AgdaAny -> T_StoredValue_64
-d_pure'45'sigop'45'out'45'val_4614 v0 v1 v2 v3 v4 v5
+d_pure'45'sigop'45'out'45'val_4772 v0 v1 v2 v3 v4 v5
   = case coe v5 of
       MAlonzo.Code.Agda.Builtin.Maybe.C_just_16 v6
         -> coe
-             du_res'45'sv_4618 (coe v2) (coe v4)
+             du_res'45'sv_4776 (coe v2) (coe v4)
              (coe
                 MAlonzo.Code.Once.SigOp.Info.d_semM_206 v1 v2
-                (MAlonzo.Code.Once.CCC.FrameSemantics.d_fs'45'ffi_214 (coe v0)) v3
-                (MAlonzo.Code.Once.CCC.FrameSemantics.d_fs'45'numerics_218
+                (MAlonzo.Code.Once.CCC.FrameSemantics.d_fs'45'ffi_226 (coe v0)) v3
+                (MAlonzo.Code.Once.CCC.FrameSemantics.d_fs'45'numerics_230
                    (coe v0))
                 v6)
       MAlonzo.Code.Agda.Builtin.Maybe.C_nothing_18
-        -> coe du_unit'45'storedvalue_3992
+        -> coe du_unit'45'storedvalue_4150
       _ -> MAlonzo.RTE.mazUnreachableError
 -- Once.CCC.Machine.SMCore.AbstractExec.res-sv
-d_res'45'sv_4618 ::
+d_res'45'sv_4776 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
   MAlonzo.Code.Once.Spec.Type.T_Ty_8 ->
   MAlonzo.Code.Once.Type.T_FitsInReg_24 ->
   MAlonzo.Code.Once.Res.T_Res_6 -> T_StoredValue_64
-d_res'45'sv_4618 ~v0 v1 v2 v3 = du_res'45'sv_4618 v1 v2 v3
-du_res'45'sv_4618 ::
+d_res'45'sv_4776 ~v0 v1 v2 v3 = du_res'45'sv_4776 v1 v2 v3
+du_res'45'sv_4776 ::
   MAlonzo.Code.Once.Spec.Type.T_Ty_8 ->
   MAlonzo.Code.Once.Type.T_FitsInReg_24 ->
   MAlonzo.Code.Once.Res.T_Res_6 -> T_StoredValue_64
-du_res'45'sv_4618 v0 v1 v2
+du_res'45'sv_4776 v0 v1 v2
   = case coe v2 of
       MAlonzo.Code.Once.Res.C_stopped_10
-        -> coe du_unit'45'storedvalue_3992
+        -> coe du_unit'45'storedvalue_4150
       MAlonzo.Code.Once.Res.C_returns_12 v3
         -> coe C_SV'45'Lit_74 (coe v0) (coe v1) (coe v3)
       _ -> MAlonzo.RTE.mazUnreachableError
 -- Once.CCC.Machine.SMCore.AbstractExec.pure-sigop-out-aux
-d_pure'45'sigop'45'out'45'aux_4638 ::
+d_pure'45'sigop'45'out'45'aux_4796 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
   MAlonzo.Code.Once.Spec.Type.T_Ty_8 ->
   MAlonzo.Code.Once.Spec.Type.T_Ty_8 ->
   MAlonzo.Code.Once.SigOp.Info.T_SigOpInfo_102 ->
-  T_LocState_966 ->
+  T_LocState_1022 ->
   Maybe MAlonzo.Code.Once.Type.T_FitsInReg_24 ->
   Maybe MAlonzo.Code.Once.CCC.Machine.Locations.T_ValueLocation_12 ->
   T_StoredValue_64
-d_pure'45'sigop'45'out'45'aux_4638 v0 v1 v2 v3 v4 v5 v6
+d_pure'45'sigop'45'out'45'aux_4796 v0 v1 v2 v3 v4 v5 v6
   = case coe v5 of
       MAlonzo.Code.Agda.Builtin.Maybe.C_just_16 v7
         -> case coe v6 of
              MAlonzo.Code.Agda.Builtin.Maybe.C_just_16 v8
                -> coe
-                    d_pure'45'sigop'45'out'45'val_4614 (coe v0) (coe v1) (coe v2)
+                    d_pure'45'sigop'45'out'45'val_4772 (coe v0) (coe v1) (coe v2)
                     (coe v3) (coe v7)
-                    (coe du_readTyped_4132 (coe v1) (coe v8) (coe v4))
+                    (coe du_readTyped_4290 (coe v1) (coe v8) (coe v4))
              MAlonzo.Code.Agda.Builtin.Maybe.C_nothing_18
                -> coe
-                    d_pure'45'sigop'45'out'45'val_4614 (coe v0) (coe v1) (coe v2)
+                    d_pure'45'sigop'45'out'45'val_4772 (coe v0) (coe v1) (coe v2)
                     (coe v3) (coe v7)
                     (coe
-                       du_readReg'45'typed_4066 (coe v1)
-                       (coe du_readReg_172 (coe d_regs_986 (coe v4)) (coe C_Input1_56)))
+                       du_readReg'45'typed_4224 (coe v1)
+                       (coe du_readReg_172 (coe d_regs_1042 (coe v4)) (coe C_Input1_56)))
              _ -> MAlonzo.RTE.mazUnreachableError
       MAlonzo.Code.Agda.Builtin.Maybe.C_nothing_18
-        -> coe du_structured'45'pure'45'sigop'45'output_4460 (coe v4)
+        -> coe du_structured'45'pure'45'sigop'45'output_4618 (coe v4)
       _ -> MAlonzo.RTE.mazUnreachableError
 -- Once.CCC.Machine.SMCore.AbstractExec.exec-sigop-output-of
-d_exec'45'sigop'45'output'45'of_4674 ::
+d_exec'45'sigop'45'output'45'of_4832 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
   MAlonzo.Code.Once.Spec.Type.T_Ty_8 ->
   MAlonzo.Code.Once.Spec.Type.T_Ty_8 ->
   MAlonzo.Code.Once.SigOp.Info.T_EffectShape_58 ->
   MAlonzo.Code.Once.SigOp.Info.T_SigOpInfo_102 ->
-  T_LocState_966 -> T_StoredValue_64
-d_exec'45'sigop'45'output'45'of_4674 v0 v1 v2 v3 v4 v5
+  T_LocState_1022 -> T_StoredValue_64
+d_exec'45'sigop'45'output'45'of_4832 v0 v1 v2 v3 v4 v5
   = case coe v3 of
       MAlonzo.Code.Once.SigOp.Info.C_Pure_62
         -> coe
-             d_pure'45'sigop'45'output_4608 (coe v0) (coe v1) (coe v2) (coe v4)
+             d_pure'45'sigop'45'output_4766 (coe v0) (coe v1) (coe v2) (coe v4)
              (coe v5)
       MAlonzo.Code.Once.SigOp.Info.C_Emits_64
-        -> coe du_unit'45'storedvalue_3992
+        -> coe du_unit'45'storedvalue_4150
       MAlonzo.Code.Once.SigOp.Info.C_Halts_66
-        -> coe du_unit'45'storedvalue_3992
+        -> coe du_unit'45'storedvalue_4150
       MAlonzo.Code.Once.SigOp.Info.C_Answers_68
         -> coe
-             d_call'45'sigop'45'output_4596 (coe v0) (coe v1) (coe v2) (coe v4)
+             d_call'45'sigop'45'output_4754 (coe v0) (coe v1) (coe v2) (coe v4)
              (coe v5)
       _ -> MAlonzo.RTE.mazUnreachableError
 -- Once.CCC.Machine.SMCore.AbstractExec.sigop-events-of
-d_sigop'45'events'45'of_4688 ::
+d_sigop'45'events'45'of_4846 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
   MAlonzo.Code.Once.Spec.Type.T_Ty_8 ->
   MAlonzo.Code.Once.Spec.Type.T_Ty_8 ->
   MAlonzo.Code.Once.SigOp.Info.T_EffectShape_58 ->
   MAlonzo.Code.Once.SigOp.Info.T_SigOpInfo_102 ->
-  T_LocState_966 ->
+  T_LocState_1022 ->
   [MAlonzo.Code.Once.IR.Semantics.Event.T_SigOpEvent_58]
-d_sigop'45'events'45'of_4688 ~v0 v1 ~v2 v3 v4 v5
-  = du_sigop'45'events'45'of_4688 v1 v3 v4 v5
-du_sigop'45'events'45'of_4688 ::
+d_sigop'45'events'45'of_4846 ~v0 v1 ~v2 v3 v4 v5
+  = du_sigop'45'events'45'of_4846 v1 v3 v4 v5
+du_sigop'45'events'45'of_4846 ::
   MAlonzo.Code.Once.Spec.Type.T_Ty_8 ->
   MAlonzo.Code.Once.SigOp.Info.T_EffectShape_58 ->
   MAlonzo.Code.Once.SigOp.Info.T_SigOpInfo_102 ->
-  T_LocState_966 ->
+  T_LocState_1022 ->
   [MAlonzo.Code.Once.IR.Semantics.Event.T_SigOpEvent_58]
-du_sigop'45'events'45'of_4688 v0 v1 v2 v3
+du_sigop'45'events'45'of_4846 v0 v1 v2 v3
   = case coe v1 of
       MAlonzo.Code.Once.SigOp.Info.C_Pure_62
         -> coe MAlonzo.Code.Agda.Builtin.List.C_'91''93'_16
       MAlonzo.Code.Once.SigOp.Info.C_Emits_64
-        -> coe du_machine'45'events_4504 (coe v0) (coe v2) (coe v3)
+        -> coe du_machine'45'events_4662 (coe v0) (coe v2) (coe v3)
       MAlonzo.Code.Once.SigOp.Info.C_Halts_66
-        -> coe du_machine'45'events_4504 (coe v0) (coe v2) (coe v3)
+        -> coe du_machine'45'events_4662 (coe v0) (coe v2) (coe v3)
       MAlonzo.Code.Once.SigOp.Info.C_Answers_68
-        -> coe du_machine'45'events_4504 (coe v0) (coe v2) (coe v3)
+        -> coe du_machine'45'events_4662 (coe v0) (coe v2) (coe v3)
       _ -> MAlonzo.RTE.mazUnreachableError
 -- Once.CCC.Machine.SMCore.AbstractExec.sigop-events
-d_sigop'45'events_4706 ::
+d_sigop'45'events_4864 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
   MAlonzo.Code.Once.Spec.Type.T_Ty_8 ->
   MAlonzo.Code.Once.Spec.Type.T_Ty_8 ->
   MAlonzo.Code.Once.SigOp.Info.T_SigOpInfo_102 ->
-  T_LocState_966 ->
+  T_LocState_1022 ->
   [MAlonzo.Code.Once.IR.Semantics.Event.T_SigOpEvent_58]
-d_sigop'45'events_4706 ~v0 v1 ~v2 v3 v4
-  = du_sigop'45'events_4706 v1 v3 v4
-du_sigop'45'events_4706 ::
+d_sigop'45'events_4864 ~v0 v1 ~v2 v3 v4
+  = du_sigop'45'events_4864 v1 v3 v4
+du_sigop'45'events_4864 ::
   MAlonzo.Code.Once.Spec.Type.T_Ty_8 ->
   MAlonzo.Code.Once.SigOp.Info.T_SigOpInfo_102 ->
-  T_LocState_966 ->
+  T_LocState_1022 ->
   [MAlonzo.Code.Once.IR.Semantics.Event.T_SigOpEvent_58]
-du_sigop'45'events_4706 v0 v1 v2
+du_sigop'45'events_4864 v0 v1 v2
   = coe
-      du_sigop'45'events'45'of_4688 (coe v0)
+      du_sigop'45'events'45'of_4846 (coe v0)
       (coe MAlonzo.Code.Once.SigOp.Info.du_effect_216 (coe v1)) (coe v1)
       (coe v2)
 -- Once.CCC.Machine.SMCore.AbstractExec.exec-sigop-output
-d_exec'45'sigop'45'output_4716 ::
+d_exec'45'sigop'45'output_4874 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
   MAlonzo.Code.Once.Spec.Type.T_Ty_8 ->
   MAlonzo.Code.Once.Spec.Type.T_Ty_8 ->
   MAlonzo.Code.Once.SigOp.Info.T_SigOpInfo_102 ->
-  T_LocState_966 -> T_StoredValue_64
-d_exec'45'sigop'45'output_4716 v0 v1 v2 v3 v4
+  T_LocState_1022 -> T_StoredValue_64
+d_exec'45'sigop'45'output_4874 v0 v1 v2 v3 v4
   = coe
-      d_exec'45'sigop'45'output'45'of_4674 (coe v0) (coe v1) (coe v2)
+      d_exec'45'sigop'45'output'45'of_4832 (coe v0) (coe v1) (coe v2)
       (coe MAlonzo.Code.Once.SigOp.Info.du_effect_216 (coe v3)) (coe v3)
       (coe v4)
 -- Once.CCC.Machine.SMCore.AbstractExec.unread?
-d_unread'63'_4724 ::
+d_unread'63'_4882 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
   () -> Maybe AgdaAny -> Bool
-d_unread'63'_4724 ~v0 ~v1 v2 = du_unread'63'_4724 v2
-du_unread'63'_4724 :: Maybe AgdaAny -> Bool
-du_unread'63'_4724 v0
+d_unread'63'_4882 ~v0 ~v1 v2 = du_unread'63'_4882 v2
+du_unread'63'_4882 :: Maybe AgdaAny -> Bool
+du_unread'63'_4882 v0
   = case coe v0 of
       MAlonzo.Code.Agda.Builtin.Maybe.C_just_16 v1
         -> coe MAlonzo.Code.Agda.Builtin.Bool.C_false_8
@@ -5548,106 +5707,106 @@ du_unread'63'_4724 v0
         -> coe MAlonzo.Code.Agda.Builtin.Bool.C_true_10
       _ -> MAlonzo.RTE.mazUnreachableError
 -- Once.CCC.Machine.SMCore.AbstractExec.exec-sigop-faults-of
-d_exec'45'sigop'45'faults'45'of_4730 ::
+d_exec'45'sigop'45'faults'45'of_4888 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
   MAlonzo.Code.Once.Spec.Type.T_Ty_8 ->
   MAlonzo.Code.Once.Spec.Type.T_Ty_8 ->
   MAlonzo.Code.Once.SigOp.Info.T_EffectShape_58 ->
   MAlonzo.Code.Once.SigOp.Info.T_SigOpInfo_102 ->
-  T_LocState_966 -> Bool
-d_exec'45'sigop'45'faults'45'of_4730 ~v0 v1 ~v2 v3 v4 v5
-  = du_exec'45'sigop'45'faults'45'of_4730 v1 v3 v4 v5
-du_exec'45'sigop'45'faults'45'of_4730 ::
+  T_LocState_1022 -> Bool
+d_exec'45'sigop'45'faults'45'of_4888 ~v0 v1 ~v2 v3 v4 v5
+  = du_exec'45'sigop'45'faults'45'of_4888 v1 v3 v4 v5
+du_exec'45'sigop'45'faults'45'of_4888 ::
   MAlonzo.Code.Once.Spec.Type.T_Ty_8 ->
   MAlonzo.Code.Once.SigOp.Info.T_EffectShape_58 ->
   MAlonzo.Code.Once.SigOp.Info.T_SigOpInfo_102 ->
-  T_LocState_966 -> Bool
-du_exec'45'sigop'45'faults'45'of_4730 v0 v1 v2 v3
+  T_LocState_1022 -> Bool
+du_exec'45'sigop'45'faults'45'of_4888 v0 v1 v2 v3
   = coe
       seq (coe v1)
       (coe
-         du_unread'63'_4724
+         du_unread'63'_4882
          (coe
-            du_decode'45'at_4468 (coe v0)
+            du_decode'45'at_4626 (coe v0)
             (coe MAlonzo.Code.Once.SigOp.Info.d_baseA_120 (coe v2))
-            (coe du_readReg_172 (coe d_regs_986 (coe v3)) (coe C_Input1_56))
+            (coe du_readReg_172 (coe d_regs_1042 (coe v3)) (coe C_Input1_56))
             (coe v3)))
 -- Once.CCC.Machine.SMCore.AbstractExec.exec-sigop-faults
-d_exec'45'sigop'45'faults_4752 ::
+d_exec'45'sigop'45'faults_4910 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
   MAlonzo.Code.Once.Spec.Type.T_Ty_8 ->
   MAlonzo.Code.Once.Spec.Type.T_Ty_8 ->
   MAlonzo.Code.Once.SigOp.Info.T_SigOpInfo_102 ->
-  T_LocState_966 -> Bool
-d_exec'45'sigop'45'faults_4752 ~v0 v1 ~v2 v3 v4
-  = du_exec'45'sigop'45'faults_4752 v1 v3 v4
-du_exec'45'sigop'45'faults_4752 ::
+  T_LocState_1022 -> Bool
+d_exec'45'sigop'45'faults_4910 ~v0 v1 ~v2 v3 v4
+  = du_exec'45'sigop'45'faults_4910 v1 v3 v4
+du_exec'45'sigop'45'faults_4910 ::
   MAlonzo.Code.Once.Spec.Type.T_Ty_8 ->
   MAlonzo.Code.Once.SigOp.Info.T_SigOpInfo_102 ->
-  T_LocState_966 -> Bool
-du_exec'45'sigop'45'faults_4752 v0 v1 v2
+  T_LocState_1022 -> Bool
+du_exec'45'sigop'45'faults_4910 v0 v1 v2
   = coe
-      du_exec'45'sigop'45'faults'45'of_4730 (coe v0)
+      du_exec'45'sigop'45'faults'45'of_4888 (coe v0)
       (coe MAlonzo.Code.Once.SigOp.Info.du_effect_216 (coe v1)) (coe v1)
       (coe v2)
 -- Once.CCC.Machine.SMCore.AbstractExec.exec-sigop-halts-of
-d_exec'45'sigop'45'halts'45'of_4762 ::
+d_exec'45'sigop'45'halts'45'of_4920 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
   MAlonzo.Code.Once.Spec.Type.T_Ty_8 ->
   MAlonzo.Code.Once.Spec.Type.T_Ty_8 ->
   MAlonzo.Code.Once.SigOp.Info.T_EffectShape_58 ->
   MAlonzo.Code.Once.SigOp.Info.T_SigOpInfo_102 ->
-  T_LocState_966 -> Bool
-d_exec'45'sigop'45'halts'45'of_4762 ~v0 v1 ~v2 v3 v4 v5
-  = du_exec'45'sigop'45'halts'45'of_4762 v1 v3 v4 v5
-du_exec'45'sigop'45'halts'45'of_4762 ::
+  T_LocState_1022 -> Bool
+d_exec'45'sigop'45'halts'45'of_4920 ~v0 v1 ~v2 v3 v4 v5
+  = du_exec'45'sigop'45'halts'45'of_4920 v1 v3 v4 v5
+du_exec'45'sigop'45'halts'45'of_4920 ::
   MAlonzo.Code.Once.Spec.Type.T_Ty_8 ->
   MAlonzo.Code.Once.SigOp.Info.T_EffectShape_58 ->
   MAlonzo.Code.Once.SigOp.Info.T_SigOpInfo_102 ->
-  T_LocState_966 -> Bool
-du_exec'45'sigop'45'halts'45'of_4762 v0 v1 v2 v3
+  T_LocState_1022 -> Bool
+du_exec'45'sigop'45'halts'45'of_4920 v0 v1 v2 v3
   = case coe v1 of
       MAlonzo.Code.Once.SigOp.Info.C_Pure_62
         -> coe
-             du_exec'45'sigop'45'faults'45'of_4730 (coe v0) (coe v1) (coe v2)
+             du_exec'45'sigop'45'faults'45'of_4888 (coe v0) (coe v1) (coe v2)
              (coe v3)
       MAlonzo.Code.Once.SigOp.Info.C_Emits_64
         -> coe
-             du_exec'45'sigop'45'faults'45'of_4730 (coe v0)
+             du_exec'45'sigop'45'faults'45'of_4888 (coe v0)
              (coe MAlonzo.Code.Once.SigOp.Info.C_Emits_64) (coe v2) (coe v3)
       MAlonzo.Code.Once.SigOp.Info.C_Halts_66
         -> coe MAlonzo.Code.Agda.Builtin.Bool.C_true_10
       MAlonzo.Code.Once.SigOp.Info.C_Answers_68
         -> coe
-             du_exec'45'sigop'45'faults'45'of_4730 (coe v0) (coe v1) (coe v2)
+             du_exec'45'sigop'45'faults'45'of_4888 (coe v0) (coe v1) (coe v2)
              (coe v3)
       _ -> MAlonzo.RTE.mazUnreachableError
 -- Once.CCC.Machine.SMCore.AbstractExec.exec-sigop-halts
-d_exec'45'sigop'45'halts_4782 ::
+d_exec'45'sigop'45'halts_4940 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
   MAlonzo.Code.Once.Spec.Type.T_Ty_8 ->
   MAlonzo.Code.Once.Spec.Type.T_Ty_8 ->
   MAlonzo.Code.Once.SigOp.Info.T_SigOpInfo_102 ->
-  T_LocState_966 -> Bool
-d_exec'45'sigop'45'halts_4782 ~v0 v1 ~v2 v3 v4
-  = du_exec'45'sigop'45'halts_4782 v1 v3 v4
-du_exec'45'sigop'45'halts_4782 ::
+  T_LocState_1022 -> Bool
+d_exec'45'sigop'45'halts_4940 ~v0 v1 ~v2 v3 v4
+  = du_exec'45'sigop'45'halts_4940 v1 v3 v4
+du_exec'45'sigop'45'halts_4940 ::
   MAlonzo.Code.Once.Spec.Type.T_Ty_8 ->
   MAlonzo.Code.Once.SigOp.Info.T_SigOpInfo_102 ->
-  T_LocState_966 -> Bool
-du_exec'45'sigop'45'halts_4782 v0 v1 v2
+  T_LocState_1022 -> Bool
+du_exec'45'sigop'45'halts_4940 v0 v1 v2
   = coe
-      du_exec'45'sigop'45'halts'45'of_4762 (coe v0)
+      du_exec'45'sigop'45'halts'45'of_4920 (coe v0)
       (coe MAlonzo.Code.Once.SigOp.Info.du_effect_216 (coe v1)) (coe v1)
       (coe v2)
 -- Once.CCC.Machine.SMCore.AbstractExec.res-just
-d_res'45'just_4790 ::
+d_res'45'just_4948 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
   () -> MAlonzo.Code.Once.Res.T_Res_6 -> Maybe AgdaAny
-d_res'45'just_4790 ~v0 ~v1 v2 = du_res'45'just_4790 v2
-du_res'45'just_4790 ::
+d_res'45'just_4948 ~v0 ~v1 v2 = du_res'45'just_4948 v2
+du_res'45'just_4948 ::
   MAlonzo.Code.Once.Res.T_Res_6 -> Maybe AgdaAny
-du_res'45'just_4790 v0
+du_res'45'just_4948 v0
   = case coe v0 of
       MAlonzo.Code.Once.Res.C_stopped_10
         -> coe MAlonzo.Code.Agda.Builtin.Maybe.C_nothing_18
@@ -5655,15 +5814,15 @@ du_res'45'just_4790 v0
         -> coe MAlonzo.Code.Agda.Builtin.Maybe.C_just_16 (coe v1)
       _ -> MAlonzo.RTE.mazUnreachableError
 -- Once.CCC.Machine.SMCore.AbstractExec.call-ans-at
-d_call'45'ans'45'at_4800 ::
+d_call'45'ans'45'at_4958 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
   MAlonzo.Code.Once.Spec.Type.T_Ty_8 ->
   MAlonzo.Code.Once.Spec.Type.T_Ty_8 ->
   MAlonzo.Code.Once.SigOp.Info.T_SigOpInfo_102 ->
-  T_LocState_966 ->
+  T_LocState_1022 ->
   MAlonzo.Code.Relation.Nullary.Decidable.Core.T_Dec_20 ->
   Maybe AgdaAny -> Maybe AgdaAny
-d_call'45'ans'45'at_4800 v0 v1 v2 v3 v4 v5 v6
+d_call'45'ans'45'at_4958 v0 v1 v2 v3 v4 v5 v6
   = case coe v5 of
       MAlonzo.Code.Relation.Nullary.Decidable.Core.C__because__32 v7 v8
         -> if coe v7
@@ -5676,14 +5835,14 @@ d_call'45'ans'45'at_4800 v0 v1 v2 v3 v4 v5 v6
                                   (coe
                                      MAlonzo.Code.Once.IR.Semantics.Boundary.du_atTarget_62
                                      (coe
-                                        MAlonzo.Code.Once.CCC.FrameSemantics.d_fs'45'numerics_218
+                                        MAlonzo.Code.Once.CCC.FrameSemantics.d_fs'45'numerics_230
                                         (coe v0))
                                      (coe v2)
                                      (coe
                                         MAlonzo.Code.Once.IR.Semantics.Trace.d_answer_208
-                                        (MAlonzo.Code.Once.CCC.FrameSemantics.d_fs'45'interp_164
+                                        (MAlonzo.Code.Once.CCC.FrameSemantics.d_fs'45'interp_176
                                            (coe v0))
-                                        (d_ev'45'log_994 (coe v4))
+                                        (d_ev'45'log_1050 (coe v4))
                                         (coe
                                            MAlonzo.Code.Once.IR.Semantics.Trace.C_callOp_76
                                            (coe MAlonzo.Code.Once.SigOp.Info.d_name_116 (coe v3))
@@ -5698,42 +5857,42 @@ d_call'45'ans'45'at_4800 v0 v1 v2 v3 v4 v5 v6
                     seq (coe v8) (coe MAlonzo.Code.Agda.Builtin.Maybe.C_nothing_18)
       _ -> MAlonzo.RTE.mazUnreachableError
 -- Once.CCC.Machine.SMCore.AbstractExec.pure-ans-at
-d_pure'45'ans'45'at_4828 ::
+d_pure'45'ans'45'at_4986 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
   MAlonzo.Code.Once.Spec.Type.T_Ty_8 ->
   MAlonzo.Code.Once.Spec.Type.T_Ty_8 ->
   MAlonzo.Code.Once.SigOp.Info.T_SigOpInfo_102 ->
   Maybe AgdaAny -> Maybe AgdaAny
-d_pure'45'ans'45'at_4828 v0 v1 v2 v3 v4
+d_pure'45'ans'45'at_4986 v0 v1 v2 v3 v4
   = case coe v4 of
       MAlonzo.Code.Agda.Builtin.Maybe.C_just_16 v5
         -> coe
-             du_res'45'just_4790
+             du_res'45'just_4948
              (coe
                 MAlonzo.Code.Once.SigOp.Info.d_semM_206 v1 v2
-                (MAlonzo.Code.Once.CCC.FrameSemantics.d_fs'45'ffi_214 (coe v0)) v3
-                (MAlonzo.Code.Once.CCC.FrameSemantics.d_fs'45'numerics_218
+                (MAlonzo.Code.Once.CCC.FrameSemantics.d_fs'45'ffi_226 (coe v0)) v3
+                (MAlonzo.Code.Once.CCC.FrameSemantics.d_fs'45'numerics_230
                    (coe v0))
                 v5)
       MAlonzo.Code.Agda.Builtin.Maybe.C_nothing_18 -> coe v4
       _ -> MAlonzo.RTE.mazUnreachableError
 -- Once.CCC.Machine.SMCore.AbstractExec.sigop-answer-of
-d_sigop'45'answer'45'of_4840 ::
+d_sigop'45'answer'45'of_4998 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
   MAlonzo.Code.Once.Spec.Type.T_Ty_8 ->
   MAlonzo.Code.Once.Spec.Type.T_Ty_8 ->
   MAlonzo.Code.Once.SigOp.Info.T_EffectShape_58 ->
   MAlonzo.Code.Once.SigOp.Info.T_SigOpInfo_102 ->
-  T_LocState_966 -> Maybe AgdaAny
-d_sigop'45'answer'45'of_4840 v0 v1 v2 v3 v4 v5
+  T_LocState_1022 -> Maybe AgdaAny
+d_sigop'45'answer'45'of_4998 v0 v1 v2 v3 v4 v5
   = case coe v3 of
       MAlonzo.Code.Once.SigOp.Info.C_Pure_62
         -> coe
-             d_pure'45'ans'45'at_4828 (coe v0) (coe v1) (coe v2) (coe v4)
+             d_pure'45'ans'45'at_4986 (coe v0) (coe v1) (coe v2) (coe v4)
              (coe
-                du_decode'45'at_4468 (coe v1)
+                du_decode'45'at_4626 (coe v1)
                 (coe MAlonzo.Code.Once.SigOp.Info.d_baseA_120 (coe v4))
-                (coe du_readReg_172 (coe d_regs_986 (coe v5)) (coe C_Input1_56))
+                (coe du_readReg_172 (coe d_regs_1042 (coe v5)) (coe C_Input1_56))
                 (coe v5))
       MAlonzo.Code.Once.SigOp.Info.C_Emits_64
         -> coe MAlonzo.Code.Agda.Builtin.Maybe.C_nothing_18
@@ -5741,97 +5900,97 @@ d_sigop'45'answer'45'of_4840 v0 v1 v2 v3 v4 v5
         -> coe MAlonzo.Code.Agda.Builtin.Maybe.C_nothing_18
       MAlonzo.Code.Once.SigOp.Info.C_Answers_68
         -> coe
-             d_call'45'ans'45'at_4800 (coe v0) (coe v1) (coe v2) (coe v4)
+             d_call'45'ans'45'at_4958 (coe v0) (coe v1) (coe v2) (coe v4)
              (coe v5)
              (coe
-                d_call'45'sigop'45'dec_4568 (coe v0) (coe v1) (coe v2) (coe v4))
+                d_call'45'sigop'45'dec_4726 (coe v0) (coe v1) (coe v2) (coe v4))
              (coe
-                du_decode'45'at_4468 (coe v1)
+                du_decode'45'at_4626 (coe v1)
                 (coe MAlonzo.Code.Once.SigOp.Info.d_baseA_120 (coe v4))
-                (coe du_readReg_172 (coe d_regs_986 (coe v5)) (coe C_Input1_56))
+                (coe du_readReg_172 (coe d_regs_1042 (coe v5)) (coe C_Input1_56))
                 (coe v5))
       _ -> MAlonzo.RTE.mazUnreachableError
 -- Once.CCC.Machine.SMCore.AbstractExec.sigop-answer
-d_sigop'45'answer_4854 ::
+d_sigop'45'answer_5012 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
   MAlonzo.Code.Once.Spec.Type.T_Ty_8 ->
   MAlonzo.Code.Once.Spec.Type.T_Ty_8 ->
   MAlonzo.Code.Once.SigOp.Info.T_SigOpInfo_102 ->
-  T_LocState_966 -> Maybe AgdaAny
-d_sigop'45'answer_4854 v0 v1 v2 v3 v4
+  T_LocState_1022 -> Maybe AgdaAny
+d_sigop'45'answer_5012 v0 v1 v2 v3 v4
   = coe
-      d_sigop'45'answer'45'of_4840 (coe v0) (coe v1) (coe v2)
+      d_sigop'45'answer'45'of_4998 (coe v0) (coe v1) (coe v2)
       (coe MAlonzo.Code.Once.SigOp.Info.du_effect_216 (coe v3)) (coe v3)
       (coe v4)
 -- Once.CCC.Machine.SMCore.AbstractExec.sigop-store-at
-d_sigop'45'store'45'at_4862 ::
+d_sigop'45'store'45'at_5020 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
   MAlonzo.Code.Once.Spec.Type.T_Ty_8 ->
   Bool ->
   Maybe MAlonzo.Code.Once.CCC.Machine.Locations.T_ValueLocation_12 ->
-  Maybe AgdaAny -> T_LocState_966 -> T_LocState_966
-d_sigop'45'store'45'at_4862 v0 v1 v2 v3 v4 v5
+  Maybe AgdaAny -> T_LocState_1022 -> T_LocState_1022
+d_sigop'45'store'45'at_5020 v0 v1 v2 v3 v4 v5
   = if coe v2
       then case coe v3 of
              MAlonzo.Code.Agda.Builtin.Maybe.C_just_16 v6
                -> case coe v4 of
                     MAlonzo.Code.Agda.Builtin.Maybe.C_just_16 v7
                       -> coe
-                           d_writeTyped_4186 (coe v0) (coe v1) (coe v7) (coe v6) (coe v5)
+                           d_writeTyped_4344 (coe v0) (coe v1) (coe v7) (coe v6) (coe v5)
                     MAlonzo.Code.Agda.Builtin.Maybe.C_nothing_18 -> coe v5
                     _ -> MAlonzo.RTE.mazUnreachableError
              MAlonzo.Code.Agda.Builtin.Maybe.C_nothing_18 -> coe v5
              _ -> MAlonzo.RTE.mazUnreachableError
       else coe v5
 -- Once.CCC.Machine.SMCore.AbstractExec.arg-words
-d_arg'45'words_4882 ::
+d_arg'45'words_5040 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
   MAlonzo.Code.Once.Spec.Type.T_Ty_8 ->
   MAlonzo.Code.Once.Spec.Type.T_Base_84 -> Integer
-d_arg'45'words_4882 ~v0 v1 v2 = du_arg'45'words_4882 v1 v2
-du_arg'45'words_4882 ::
+d_arg'45'words_5040 ~v0 v1 v2 = du_arg'45'words_5040 v1 v2
+du_arg'45'words_5040 ::
   MAlonzo.Code.Once.Spec.Type.T_Ty_8 ->
   MAlonzo.Code.Once.Spec.Type.T_Base_84 -> Integer
-du_arg'45'words_4882 v0 v1
+du_arg'45'words_5040 v0 v1
   = let v2 = 0 :: Integer in
     coe
       (case coe v1 of
          MAlonzo.Code.Once.Spec.Type.C_b'45''42'_106 v5 v6
            -> case coe v0 of
                 MAlonzo.Code.Once.Spec.Type.C__'42'__22 v7 v8
-                  -> coe du_tsize_4120 (coe v0)
+                  -> coe du_tsize_4278 (coe v0)
                 _ -> coe v2
          MAlonzo.Code.Once.Spec.Type.C_b'45''43'_112 v5 v6
            -> case coe v0 of
                 MAlonzo.Code.Once.Spec.Type.C__'43'__24 v7 v8
-                  -> coe du_tsize_4120 (coe v0)
+                  -> coe du_tsize_4278 (coe v0)
                 _ -> coe v2
          _ -> coe v2)
 -- Once.CCC.Machine.SMCore.AbstractExec.ans-words
-d_ans'45'words_4888 ::
+d_ans'45'words_5046 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
   MAlonzo.Code.Once.Spec.Type.T_Ty_8 -> Integer
-d_ans'45'words_4888 ~v0 v1 = du_ans'45'words_4888 v1
-du_ans'45'words_4888 ::
+d_ans'45'words_5046 ~v0 v1 = du_ans'45'words_5046 v1
+du_ans'45'words_5046 ::
   MAlonzo.Code.Once.Spec.Type.T_Ty_8 -> Integer
-du_ans'45'words_4888 v0
+du_ans'45'words_5046 v0
   = coe
       MAlonzo.Code.Data.Bool.Base.du_if_then_else__44
-      (coe d_in'45'memory'63'_3752 (coe v0)) (coe du_tsize_4120 (coe v0))
+      (coe d_in'45'memory'63'_3908 (coe v0)) (coe du_tsize_4278 (coe v0))
       (coe (0 :: Integer))
 -- Once.CCC.Machine.SMCore.AbstractExec.ans-had
-d_ans'45'had_4894 ::
+d_ans'45'had_5052 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
   MAlonzo.Code.Once.Spec.Type.T_Ty_8 ->
   Bool ->
   Maybe MAlonzo.Code.Once.CCC.Machine.Locations.T_ValueLocation_12 ->
   Maybe AgdaAny -> Bool
-d_ans'45'had_4894 ~v0 ~v1 v2 v3 v4 = du_ans'45'had_4894 v2 v3 v4
-du_ans'45'had_4894 ::
+d_ans'45'had_5052 ~v0 ~v1 v2 v3 v4 = du_ans'45'had_5052 v2 v3 v4
+du_ans'45'had_5052 ::
   Bool ->
   Maybe MAlonzo.Code.Once.CCC.Machine.Locations.T_ValueLocation_12 ->
   Maybe AgdaAny -> Bool
-du_ans'45'had_4894 v0 v1 v2
+du_ans'45'had_5052 v0 v1 v2
   = if coe v0
       then case coe v1 of
              MAlonzo.Code.Agda.Builtin.Maybe.C_just_16 v3
@@ -5844,7 +6003,7 @@ du_ans'45'had_4894 v0 v1 v2
              _ -> MAlonzo.RTE.mazUnreachableError
       else coe MAlonzo.Code.Agda.Builtin.Bool.C_true_10
 -- Once.CCC.Machine.SMCore.AbstractExec.ans-had-reg
-d_ans'45'had'45'reg_4904 ::
+d_ans'45'had'45'reg_5062 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
   MAlonzo.Code.Once.Spec.Type.T_Ty_8 ->
   Bool ->
@@ -5852,181 +6011,182 @@ d_ans'45'had'45'reg_4904 ::
   Maybe AgdaAny ->
   MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12 ->
   MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12
-d_ans'45'had'45'reg_4904 = erased
+d_ans'45'had'45'reg_5062 = erased
 -- Once.CCC.Machine.SMCore.AbstractExec.ans-had-just
-d_ans'45'had'45'just_4914 ::
+d_ans'45'had'45'just_5072 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
   MAlonzo.Code.Once.Spec.Type.T_Ty_8 ->
   Bool ->
   Maybe MAlonzo.Code.Once.CCC.Machine.Locations.T_ValueLocation_12 ->
   AgdaAny -> MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12
-d_ans'45'had'45'just_4914 = erased
+d_ans'45'had'45'just_5072 = erased
 -- Once.CCC.Machine.SMCore.AbstractExec.sigop-regs-ok
-d_sigop'45'regs'45'ok_4916 ::
+d_sigop'45'regs'45'ok_5074 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
-  MAlonzo.Code.Once.Spec.Type.T_Ty_8 -> T_LocState_966 -> Bool
-d_sigop'45'regs'45'ok_4916 ~v0 v1 v2
-  = du_sigop'45'regs'45'ok_4916 v1 v2
-du_sigop'45'regs'45'ok_4916 ::
-  MAlonzo.Code.Once.Spec.Type.T_Ty_8 -> T_LocState_966 -> Bool
-du_sigop'45'regs'45'ok_4916 v0 v1
+  MAlonzo.Code.Once.Spec.Type.T_Ty_8 -> T_LocState_1022 -> Bool
+d_sigop'45'regs'45'ok_5074 ~v0 v1 v2
+  = du_sigop'45'regs'45'ok_5074 v1 v2
+du_sigop'45'regs'45'ok_5074 ::
+  MAlonzo.Code.Once.Spec.Type.T_Ty_8 -> T_LocState_1022 -> Bool
+du_sigop'45'regs'45'ok_5074 v0 v1
   = coe
       MAlonzo.Code.Data.Bool.Base.d__'8743'__24
-      (coe du_reg'45'ok_202 (coe d_regs_986 (coe v1)) (coe C_Input1_56))
+      (coe du_reg'45'ok_202 (coe d_regs_1042 (coe v1)) (coe C_Input1_56))
       (coe
          MAlonzo.Code.Data.Bool.Base.d__'8744'__30
          (coe
             MAlonzo.Code.Data.Bool.Base.d_not_22
-            (coe d_in'45'memory'63'_3752 (coe v0)))
-         (coe du_reg'45'ok_202 (coe d_regs_986 (coe v1)) (coe C_Output_58)))
+            (coe d_in'45'memory'63'_3908 (coe v0)))
+         (coe
+            du_reg'45'ok_202 (coe d_regs_1042 (coe v1)) (coe C_Output_58)))
 -- Once.CCC.Machine.SMCore.AbstractExec.sigop-gate
-d_sigop'45'gate_4926 ::
+d_sigop'45'gate_5084 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
   MAlonzo.Code.Once.Spec.Type.T_Ty_8 ->
   MAlonzo.Code.Once.Spec.Type.T_Ty_8 ->
-  T_AllocState_1306 ->
+  T_AllocState_1404 ->
   MAlonzo.Code.Once.SigOp.Info.T_SigOpInfo_102 ->
-  T_LocState_966 -> Bool
-d_sigop'45'gate_4926 v0 v1 v2 v3 v4 v5
+  T_LocState_1022 -> Bool
+d_sigop'45'gate_5084 v0 v1 v2 v3 v4 v5
   = coe
       MAlonzo.Code.Data.Bool.Base.d__'8743'__24
-      (coe du_sigop'45'regs'45'ok_4916 (coe v2) (coe v5))
+      (coe du_sigop'45'regs'45'ok_5074 (coe v2) (coe v5))
       (coe
          MAlonzo.Code.Data.Bool.Base.d__'8743'__24
          (coe
-            d_range'45'ok_2666 (coe v0)
+            d_range'45'ok_2770 (coe v0)
             (coe
                MAlonzo.Code.Agda.Builtin.List.C__'8759'__22
                (coe
                   MAlonzo.Code.Agda.Builtin.Sigma.C__'44'__32
-                  (coe d_current'45'frame_1432 (coe v3))
-                  (coe d_frame'45'slots_1436 (coe v3)))
-               (coe d_saved'45'frames_1434 (coe v3)))
+                  (coe d_current'45'frame_1534 (coe v3))
+                  (coe d_frame'45'slots_1538 (coe v3)))
+               (coe d_saved'45'frames_1536 (coe v3)))
             (coe
-               du_arg'45'words_4882 (coe v1)
+               du_arg'45'words_5040 (coe v1)
                (coe MAlonzo.Code.Once.SigOp.Info.d_baseA_120 (coe v4)))
-            (coe du_readReg_172 (coe d_regs_986 (coe v5)) (coe C_Input1_56)))
+            (coe du_readReg_172 (coe d_regs_1042 (coe v5)) (coe C_Input1_56)))
          (coe
             MAlonzo.Code.Data.Bool.Base.d__'8743'__24
             (coe
-               d_ans'45'ok_2694 (coe v0)
+               d_ans'45'ok_2798 (coe v0)
                (coe
                   MAlonzo.Code.Agda.Builtin.List.C__'8759'__22
                   (coe
                      MAlonzo.Code.Agda.Builtin.Sigma.C__'44'__32
-                     (coe d_current'45'frame_1432 (coe v3))
-                     (coe d_frame'45'slots_1436 (coe v3)))
-                  (coe d_saved'45'frames_1434 (coe v3)))
-               (coe du_ans'45'words_4888 (coe v2))
-               (coe du_readReg_172 (coe d_regs_986 (coe v5)) (coe C_Output_58)))
+                     (coe d_current'45'frame_1534 (coe v3))
+                     (coe d_frame'45'slots_1538 (coe v3)))
+                  (coe d_saved'45'frames_1536 (coe v3)))
+               (coe du_ans'45'words_5046 (coe v2))
+               (coe du_readReg_172 (coe d_regs_1042 (coe v5)) (coe C_Output_58)))
             (coe
                MAlonzo.Code.Data.Bool.Base.d__'8743'__24
                (coe
                   MAlonzo.Code.Data.Bool.Base.d__'8744'__30
                   (coe
                      MAlonzo.Code.Data.Bool.Base.d_not_22
-                     (coe d_in'45'memory'63'_3752 (coe v2)))
+                     (coe d_in'45'memory'63'_3908 (coe v2)))
                   (coe
-                     d_after'45'arg_2728 (coe v0)
+                     d_after'45'arg_2832 (coe v0)
                      (coe
-                        du_arg'45'words_4882 (coe v1)
+                        du_arg'45'words_5040 (coe v1)
                         (coe MAlonzo.Code.Once.SigOp.Info.d_baseA_120 (coe v4)))
-                     (coe du_readReg_172 (coe d_regs_986 (coe v5)) (coe C_Input1_56))
-                     (coe du_readReg_172 (coe d_regs_986 (coe v5)) (coe C_Output_58))))
+                     (coe du_readReg_172 (coe d_regs_1042 (coe v5)) (coe C_Input1_56))
+                     (coe du_readReg_172 (coe d_regs_1042 (coe v5)) (coe C_Output_58))))
                (coe
-                  du_ans'45'had_4894 (coe d_in'45'memory'63'_3752 (coe v2))
+                  du_ans'45'had_5052 (coe d_in'45'memory'63'_3908 (coe v2))
                   (coe
-                     du_sv'45'as'45'loc_2268
-                     (coe du_readReg_172 (coe d_regs_986 (coe v5)) (coe C_Output_58)))
+                     du_sv'45'as'45'loc_2372
+                     (coe du_readReg_172 (coe d_regs_1042 (coe v5)) (coe C_Output_58)))
                   (coe
-                     d_sigop'45'answer_4854 (coe v0) (coe v1) (coe v2) (coe v4)
+                     d_sigop'45'answer_5012 (coe v0) (coe v1) (coe v2) (coe v4)
                      (coe v5))))))
 -- Once.CCC.Machine.SMCore.AbstractExec.sigop-store
-d_sigop'45'store_4942 ::
+d_sigop'45'store_5100 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
   MAlonzo.Code.Once.Spec.Type.T_Ty_8 ->
   MAlonzo.Code.Once.Spec.Type.T_Ty_8 ->
   MAlonzo.Code.Once.SigOp.Info.T_SigOpInfo_102 ->
-  T_LocState_966 -> T_LocState_966
-d_sigop'45'store_4942 v0 v1 v2 v3 v4
+  T_LocState_1022 -> T_LocState_1022
+d_sigop'45'store_5100 v0 v1 v2 v3 v4
   = coe
-      d_sigop'45'store'45'at_4862 (coe v0) (coe v2)
-      (coe d_in'45'memory'63'_3752 (coe v2))
+      d_sigop'45'store'45'at_5020 (coe v0) (coe v2)
+      (coe d_in'45'memory'63'_3908 (coe v2))
       (coe
-         du_sv'45'as'45'loc_2268
-         (coe du_readReg_172 (coe d_regs_986 (coe v4)) (coe C_Output_58)))
+         du_sv'45'as'45'loc_2372
+         (coe du_readReg_172 (coe d_regs_1042 (coe v4)) (coe C_Output_58)))
       (coe
-         d_sigop'45'answer_4854 (coe v0) (coe v1) (coe v2) (coe v3)
+         d_sigop'45'answer_5012 (coe v0) (coe v1) (coe v2) (coe v3)
          (coe v4))
       (coe v4)
 -- Once.CCC.Machine.SMCore.AbstractExec.sigop-store-keeps
-d_sigop'45'store'45'keeps_4966 ::
+d_sigop'45'store'45'keeps_5124 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
-  (T_LocState_966 -> ()) ->
-  (T_LocState_966 ->
+  (T_LocState_1022 -> ()) ->
+  (T_LocState_1022 ->
    MAlonzo.Code.Once.CCC.Machine.Locations.T_ValueLocation_12 ->
-   T_StoredValue_64 -> T_PlainWord_4240 -> AgdaAny -> AgdaAny) ->
+   T_StoredValue_64 -> T_PlainWord_4398 -> AgdaAny -> AgdaAny) ->
   MAlonzo.Code.Once.Spec.Type.T_Ty_8 ->
   MAlonzo.Code.Once.Spec.Type.T_Ty_8 ->
   MAlonzo.Code.Once.SigOp.Info.T_SigOpInfo_102 ->
-  T_LocState_966 -> AgdaAny -> AgdaAny
-d_sigop'45'store'45'keeps_4966 v0 ~v1 v2 v3 v4 v5 v6 v7
-  = du_sigop'45'store'45'keeps_4966 v0 v2 v3 v4 v5 v6 v7
-du_sigop'45'store'45'keeps_4966 ::
+  T_LocState_1022 -> AgdaAny -> AgdaAny
+d_sigop'45'store'45'keeps_5124 v0 ~v1 v2 v3 v4 v5 v6 v7
+  = du_sigop'45'store'45'keeps_5124 v0 v2 v3 v4 v5 v6 v7
+du_sigop'45'store'45'keeps_5124 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
-  (T_LocState_966 ->
+  (T_LocState_1022 ->
    MAlonzo.Code.Once.CCC.Machine.Locations.T_ValueLocation_12 ->
-   T_StoredValue_64 -> T_PlainWord_4240 -> AgdaAny -> AgdaAny) ->
+   T_StoredValue_64 -> T_PlainWord_4398 -> AgdaAny -> AgdaAny) ->
   MAlonzo.Code.Once.Spec.Type.T_Ty_8 ->
   MAlonzo.Code.Once.Spec.Type.T_Ty_8 ->
   MAlonzo.Code.Once.SigOp.Info.T_SigOpInfo_102 ->
-  T_LocState_966 -> AgdaAny -> AgdaAny
-du_sigop'45'store'45'keeps_4966 v0 v1 v2 v3 v4 v5 v6
+  T_LocState_1022 -> AgdaAny -> AgdaAny
+du_sigop'45'store'45'keeps_5124 v0 v1 v2 v3 v4 v5 v6
   = coe
-      du_go_4990 (coe v0) (coe v1) (coe v3) (coe v5) (coe v6)
-      (coe d_in'45'memory'63'_3752 (coe v3))
+      du_go_5148 (coe v0) (coe v1) (coe v3) (coe v5) (coe v6)
+      (coe d_in'45'memory'63'_3908 (coe v3))
       (coe
-         du_sv'45'as'45'loc_2268
-         (coe du_readReg_172 (coe d_regs_986 (coe v5)) (coe C_Output_58)))
+         du_sv'45'as'45'loc_2372
+         (coe du_readReg_172 (coe d_regs_1042 (coe v5)) (coe C_Output_58)))
       (coe
-         d_sigop'45'answer_4854 (coe v0) (coe v2) (coe v3) (coe v4)
+         d_sigop'45'answer_5012 (coe v0) (coe v2) (coe v3) (coe v4)
          (coe v5))
 -- Once.CCC.Machine.SMCore.AbstractExec._.go
-d_go_4990 ::
+d_go_5148 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
-  (T_LocState_966 -> ()) ->
-  (T_LocState_966 ->
+  (T_LocState_1022 -> ()) ->
+  (T_LocState_1022 ->
    MAlonzo.Code.Once.CCC.Machine.Locations.T_ValueLocation_12 ->
-   T_StoredValue_64 -> T_PlainWord_4240 -> AgdaAny -> AgdaAny) ->
+   T_StoredValue_64 -> T_PlainWord_4398 -> AgdaAny -> AgdaAny) ->
   MAlonzo.Code.Once.Spec.Type.T_Ty_8 ->
   MAlonzo.Code.Once.Spec.Type.T_Ty_8 ->
   MAlonzo.Code.Once.SigOp.Info.T_SigOpInfo_102 ->
-  T_LocState_966 ->
+  T_LocState_1022 ->
   AgdaAny ->
   Bool ->
   Maybe MAlonzo.Code.Once.CCC.Machine.Locations.T_ValueLocation_12 ->
   Maybe AgdaAny -> AgdaAny
-d_go_4990 v0 ~v1 v2 ~v3 v4 ~v5 v6 v7 v8 v9 v10
-  = du_go_4990 v0 v2 v4 v6 v7 v8 v9 v10
-du_go_4990 ::
+d_go_5148 v0 ~v1 v2 ~v3 v4 ~v5 v6 v7 v8 v9 v10
+  = du_go_5148 v0 v2 v4 v6 v7 v8 v9 v10
+du_go_5148 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
-  (T_LocState_966 ->
+  (T_LocState_1022 ->
    MAlonzo.Code.Once.CCC.Machine.Locations.T_ValueLocation_12 ->
-   T_StoredValue_64 -> T_PlainWord_4240 -> AgdaAny -> AgdaAny) ->
+   T_StoredValue_64 -> T_PlainWord_4398 -> AgdaAny -> AgdaAny) ->
   MAlonzo.Code.Once.Spec.Type.T_Ty_8 ->
-  T_LocState_966 ->
+  T_LocState_1022 ->
   AgdaAny ->
   Bool ->
   Maybe MAlonzo.Code.Once.CCC.Machine.Locations.T_ValueLocation_12 ->
   Maybe AgdaAny -> AgdaAny
-du_go_4990 v0 v1 v2 v3 v4 v5 v6 v7
+du_go_5148 v0 v1 v2 v3 v4 v5 v6 v7
   = if coe v5
       then case coe v6 of
              MAlonzo.Code.Agda.Builtin.Maybe.C_just_16 v8
                -> case coe v7 of
                     MAlonzo.Code.Agda.Builtin.Maybe.C_just_16 v9
                       -> coe
-                           du_writeTyped'45'keeps_4308 (coe v0) (coe v1) (coe v2) (coe v9)
+                           du_writeTyped'45'keeps_4466 (coe v0) (coe v1) (coe v2) (coe v9)
                            (coe v8) (coe v3) (coe v4)
                     MAlonzo.Code.Agda.Builtin.Maybe.C_nothing_18 -> coe v4
                     _ -> MAlonzo.RTE.mazUnreachableError
@@ -6034,37 +6194,37 @@ du_go_4990 v0 v1 v2 v3 v4 v5 v6 v7
              _ -> MAlonzo.RTE.mazUnreachableError
       else coe v4
 -- Once.CCC.Machine.SMCore.AbstractExec.sigop-store-id
-d_sigop'45'store'45'id_5006 ::
+d_sigop'45'store'45'id_5164 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
   MAlonzo.Code.Once.Spec.Type.T_Ty_8 ->
   MAlonzo.Code.Once.Spec.Type.T_Ty_8 ->
   MAlonzo.Code.Once.SigOp.Info.T_SigOpInfo_102 ->
-  T_LocState_966 ->
+  T_LocState_1022 ->
   MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12 ->
   MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12
-d_sigop'45'store'45'id_5006 = erased
+d_sigop'45'store'45'id_5164 = erased
 -- Once.CCC.Machine.SMCore.AbstractExec._.go
-d_go_5022 ::
+d_go_5180 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
   MAlonzo.Code.Once.Spec.Type.T_Ty_8 ->
   MAlonzo.Code.Once.Spec.Type.T_Ty_8 ->
   MAlonzo.Code.Once.SigOp.Info.T_SigOpInfo_102 ->
-  T_LocState_966 ->
+  T_LocState_1022 ->
   MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12 ->
   Bool ->
   MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12 ->
   MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12
-d_go_5022 = erased
+d_go_5180 = erased
 -- Once.CCC.Machine.SMCore.AbstractExec.lit-value
-d_lit'45'value_5028 ::
+d_lit'45'value_5186 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
   MAlonzo.Code.Once.Spec.Type.T_Ty_8 ->
   MAlonzo.Code.Once.Type.T_FitsInReg_24 -> AgdaAny -> AgdaAny
-d_lit'45'value_5028 v0 ~v1 v2 v3 = du_lit'45'value_5028 v0 v2 v3
-du_lit'45'value_5028 ::
+d_lit'45'value_5186 v0 ~v1 v2 v3 = du_lit'45'value_5186 v0 v2 v3
+du_lit'45'value_5186 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
   MAlonzo.Code.Once.Type.T_FitsInReg_24 -> AgdaAny -> AgdaAny
-du_lit'45'value_5028 v0 v1 v2
+du_lit'45'value_5186 v0 v1 v2
   = case coe v1 of
       MAlonzo.Code.Once.Type.C_fits'45'int_26
         -> coe
@@ -6072,23 +6232,23 @@ du_lit'45'value_5028 v0 v1 v2
              (coe
                 mulInt (coe (8 :: Integer))
                 (coe
-                   MAlonzo.Code.Once.CCC.FrameSemantics.d_frame'45'word_132 (coe v0)))
+                   MAlonzo.Code.Once.CCC.FrameSemantics.d_frame'45'word_138 (coe v0)))
              (coe v2)
       MAlonzo.Code.Once.Type.C_fits'45'float_28
         -> coe
              MAlonzo.Code.Once.Float.Word.d_round_58
              (coe
-                MAlonzo.Code.Once.CCC.FrameSemantics.d_float'45'format_162
+                MAlonzo.Code.Once.CCC.FrameSemantics.d_float'45'format_174
                 (coe v0))
              (coe v2)
       _ -> MAlonzo.RTE.mazUnreachableError
 -- Once.CCC.Machine.SMCore.AbstractExec.heapRefOf
-d_heapRefOf_5034 ::
+d_heapRefOf_5192 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
   T_StoredValue_64 -> Maybe Integer
-d_heapRefOf_5034 ~v0 v1 = du_heapRefOf_5034 v1
-du_heapRefOf_5034 :: T_StoredValue_64 -> Maybe Integer
-du_heapRefOf_5034 v0
+d_heapRefOf_5192 ~v0 v1 = du_heapRefOf_5192 v1
+du_heapRefOf_5192 :: T_StoredValue_64 -> Maybe Integer
+du_heapRefOf_5192 v0
   = let v1 = coe MAlonzo.Code.Agda.Builtin.Maybe.C_nothing_18 in
     coe
       (case coe v0 of
@@ -6104,34 +6264,34 @@ du_heapRefOf_5034 v0
                 _ -> coe v1
          _ -> coe v1)
 -- Once.CCC.Machine.SMCore.AbstractExec.freeAtMem
-d_freeAtMem_5038 ::
+d_freeAtMem_5196 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
   Maybe Integer ->
   (MAlonzo.Code.Once.Memory.HeapAddress.T_HeapLocation_38 ->
    Maybe T_StoredValue_64) ->
   MAlonzo.Code.Once.Memory.HeapAddress.T_HeapLocation_38 ->
   Maybe T_StoredValue_64
-d_freeAtMem_5038 ~v0 v1 v2 = du_freeAtMem_5038 v1 v2
-du_freeAtMem_5038 ::
+d_freeAtMem_5196 ~v0 v1 v2 = du_freeAtMem_5196 v1 v2
+du_freeAtMem_5196 ::
   Maybe Integer ->
   (MAlonzo.Code.Once.Memory.HeapAddress.T_HeapLocation_38 ->
    Maybe T_StoredValue_64) ->
   MAlonzo.Code.Once.Memory.HeapAddress.T_HeapLocation_38 ->
   Maybe T_StoredValue_64
-du_freeAtMem_5038 v0 v1
+du_freeAtMem_5196 v0 v1
   = case coe v0 of
       MAlonzo.Code.Agda.Builtin.Maybe.C_just_16 v2
-        -> coe du_clearBlock_1692 (coe v1) (coe v2)
+        -> coe du_clearBlock_1796 (coe v1) (coe v2)
       MAlonzo.Code.Agda.Builtin.Maybe.C_nothing_18 -> coe v1
       _ -> MAlonzo.RTE.mazUnreachableError
 -- Once.CCC.Machine.SMCore.AbstractExec.freeAtMark
-d_freeAtMark_5046 ::
+d_freeAtMark_5204 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
   Maybe Integer -> (Integer -> Bool) -> Integer -> Bool
-d_freeAtMark_5046 ~v0 v1 v2 v3 = du_freeAtMark_5046 v1 v2 v3
-du_freeAtMark_5046 ::
+d_freeAtMark_5204 ~v0 v1 v2 v3 = du_freeAtMark_5204 v1 v2 v3
+du_freeAtMark_5204 ::
   Maybe Integer -> (Integer -> Bool) -> Integer -> Bool
-du_freeAtMark_5046 v0 v1 v2
+du_freeAtMark_5204 v0 v1 v2
   = case coe v0 of
       MAlonzo.Code.Agda.Builtin.Maybe.C_just_16 v3
         -> coe
@@ -6140,33 +6300,33 @@ du_freeAtMark_5046 v0 v1 v2
       MAlonzo.Code.Agda.Builtin.Maybe.C_nothing_18 -> coe v1 v2
       _ -> MAlonzo.RTE.mazUnreachableError
 -- Once.CCC.Machine.SMCore.AbstractExec.freeMem
-d_freeMem_5058 ::
+d_freeMem_5216 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
   T_StoredValue_64 ->
   (MAlonzo.Code.Once.Memory.HeapAddress.T_HeapLocation_38 ->
    Maybe T_StoredValue_64) ->
   MAlonzo.Code.Once.Memory.HeapAddress.T_HeapLocation_38 ->
   Maybe T_StoredValue_64
-d_freeMem_5058 ~v0 v1 v2 = du_freeMem_5058 v1 v2
-du_freeMem_5058 ::
+d_freeMem_5216 ~v0 v1 v2 = du_freeMem_5216 v1 v2
+du_freeMem_5216 ::
   T_StoredValue_64 ->
   (MAlonzo.Code.Once.Memory.HeapAddress.T_HeapLocation_38 ->
    Maybe T_StoredValue_64) ->
   MAlonzo.Code.Once.Memory.HeapAddress.T_HeapLocation_38 ->
   Maybe T_StoredValue_64
-du_freeMem_5058 v0 v1
-  = coe du_freeAtMem_5038 (coe du_heapRefOf_5034 (coe v0)) (coe v1)
+du_freeMem_5216 v0 v1
+  = coe du_freeAtMem_5196 (coe du_heapRefOf_5192 (coe v0)) (coe v1)
 -- Once.CCC.Machine.SMCore.AbstractExec.freeMark
-d_freeMark_5064 ::
+d_freeMark_5222 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
   T_StoredValue_64 -> (Integer -> Bool) -> Integer -> Bool
-d_freeMark_5064 ~v0 v1 v2 = du_freeMark_5064 v1 v2
-du_freeMark_5064 ::
+d_freeMark_5222 ~v0 v1 v2 = du_freeMark_5222 v1 v2
+du_freeMark_5222 ::
   T_StoredValue_64 -> (Integer -> Bool) -> Integer -> Bool
-du_freeMark_5064 v0 v1
-  = coe du_freeAtMark_5046 (coe du_heapRefOf_5034 (coe v0)) (coe v1)
+du_freeMark_5222 v0 v1
+  = coe du_freeAtMark_5204 (coe du_heapRefOf_5192 (coe v0)) (coe v1)
 -- Once.CCC.Machine.SMCore.AbstractExec.freeMem-keeps
-d_freeMem'45'keeps_5078 ::
+d_freeMem'45'keeps_5236 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
   (Maybe T_StoredValue_64 -> ()) ->
   T_StoredValue_64 ->
@@ -6174,18 +6334,18 @@ d_freeMem'45'keeps_5078 ::
    Maybe T_StoredValue_64) ->
   MAlonzo.Code.Once.Memory.HeapAddress.T_HeapLocation_38 ->
   AgdaAny -> AgdaAny -> AgdaAny
-d_freeMem'45'keeps_5078 ~v0 ~v1 v2 ~v3 v4 v5 v6
-  = du_freeMem'45'keeps_5078 v2 v4 v5 v6
-du_freeMem'45'keeps_5078 ::
+d_freeMem'45'keeps_5236 ~v0 ~v1 v2 ~v3 v4 v5 v6
+  = du_freeMem'45'keeps_5236 v2 v4 v5 v6
+du_freeMem'45'keeps_5236 ::
   T_StoredValue_64 ->
   MAlonzo.Code.Once.Memory.HeapAddress.T_HeapLocation_38 ->
   AgdaAny -> AgdaAny -> AgdaAny
-du_freeMem'45'keeps_5078 v0 v1 v2 v3
+du_freeMem'45'keeps_5236 v0 v1 v2 v3
   = coe
-      du_at_5106 (coe v1) (coe v2) (coe v3)
-      (coe du_heapRefOf_5034 (coe v0))
+      du_at_5264 (coe v1) (coe v2) (coe v3)
+      (coe du_heapRefOf_5192 (coe v0))
 -- Once.CCC.Machine.SMCore.AbstractExec._.clear
-d_clear_5102 ::
+d_clear_5260 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
   (Maybe T_StoredValue_64 -> ()) ->
   T_StoredValue_64 ->
@@ -6197,13 +6357,13 @@ d_clear_5102 ::
   Integer ->
   Integer ->
   MAlonzo.Code.Relation.Nullary.Decidable.Core.T_Dec_20 -> AgdaAny
-d_clear_5102 ~v0 ~v1 ~v2 ~v3 ~v4 v5 v6 ~v7 ~v8 v9
-  = du_clear_5102 v5 v6 v9
-du_clear_5102 ::
+d_clear_5260 ~v0 ~v1 ~v2 ~v3 ~v4 v5 v6 ~v7 ~v8 v9
+  = du_clear_5260 v5 v6 v9
+du_clear_5260 ::
   AgdaAny ->
   AgdaAny ->
   MAlonzo.Code.Relation.Nullary.Decidable.Core.T_Dec_20 -> AgdaAny
-du_clear_5102 v0 v1 v2
+du_clear_5260 v0 v1 v2
   = case coe v2 of
       MAlonzo.Code.Relation.Nullary.Decidable.Core.C__because__32 v3 v4
         -> if coe v3
@@ -6211,7 +6371,7 @@ du_clear_5102 v0 v1 v2
              else coe seq (coe v4) (coe v1)
       _ -> MAlonzo.RTE.mazUnreachableError
 -- Once.CCC.Machine.SMCore.AbstractExec._.at
-d_at_5106 ::
+d_at_5264 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
   (Maybe T_StoredValue_64 -> ()) ->
   T_StoredValue_64 ->
@@ -6219,15 +6379,15 @@ d_at_5106 ::
    Maybe T_StoredValue_64) ->
   MAlonzo.Code.Once.Memory.HeapAddress.T_HeapLocation_38 ->
   AgdaAny -> AgdaAny -> Maybe Integer -> AgdaAny
-d_at_5106 ~v0 ~v1 ~v2 ~v3 v4 v5 v6 v7 = du_at_5106 v4 v5 v6 v7
-du_at_5106 ::
+d_at_5264 ~v0 ~v1 ~v2 ~v3 v4 v5 v6 v7 = du_at_5264 v4 v5 v6 v7
+du_at_5264 ::
   MAlonzo.Code.Once.Memory.HeapAddress.T_HeapLocation_38 ->
   AgdaAny -> AgdaAny -> Maybe Integer -> AgdaAny
-du_at_5106 v0 v1 v2 v3
+du_at_5264 v0 v1 v2 v3
   = case coe v3 of
       MAlonzo.Code.Agda.Builtin.Maybe.C_just_16 v4
         -> coe
-             du_clear_5102 (coe v1) (coe v2)
+             du_clear_5260 (coe v1) (coe v2)
              (coe
                 MAlonzo.Code.Data.Nat.Properties.d__'8799'__2796
                 (coe
@@ -6238,7 +6398,7 @@ du_at_5106 v0 v1 v2 v3
       MAlonzo.Code.Agda.Builtin.Maybe.C_nothing_18 -> coe v2
       _ -> MAlonzo.RTE.mazUnreachableError
 -- Once.CCC.Machine.SMCore.AbstractExec.freeMem-just
-d_freeMem'45'just_5118 ::
+d_freeMem'45'just_5276 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
   T_StoredValue_64 ->
   (MAlonzo.Code.Once.Memory.HeapAddress.T_HeapLocation_38 ->
@@ -6247,9 +6407,9 @@ d_freeMem'45'just_5118 ::
   T_StoredValue_64 ->
   MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12 ->
   MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12
-d_freeMem'45'just_5118 = erased
+d_freeMem'45'just_5276 = erased
 -- Once.CCC.Machine.SMCore.AbstractExec.clear-no
-d_clear'45'no_5140 ::
+d_clear'45'no_5298 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
   Integer ->
   Integer ->
@@ -6258,26 +6418,26 @@ d_clear'45'no_5140 ::
   (MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12 ->
    MAlonzo.Code.Data.Irrelevant.T_Irrelevant_20) ->
   MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12
-d_clear'45'no_5140 = erased
+d_clear'45'no_5298 = erased
 -- Once.CCC.Machine.SMCore.AbstractExec.≡ᵇ-false
-d_'8801''7495''45'false_5150 ::
+d_'8801''7495''45'false_5308 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
   Integer ->
   Integer ->
   MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12 ->
   MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12 ->
   MAlonzo.Code.Data.Irrelevant.T_Irrelevant_20
-d_'8801''7495''45'false_5150 = erased
+d_'8801''7495''45'false_5308 = erased
 -- Once.CCC.Machine.SMCore.AbstractExec.∨-false
-d_'8744''45'false_5162 ::
+d_'8744''45'false_5320 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
   Bool ->
   Bool ->
   MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12 ->
   MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12
-d_'8744''45'false_5162 = erased
+d_'8744''45'false_5320 = erased
 -- Once.CCC.Machine.SMCore.AbstractExec.freeMem-miss
-d_freeMem'45'miss_5172 ::
+d_freeMem'45'miss_5330 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
   (MAlonzo.Code.Once.Memory.HeapAddress.T_HeapLocation_38 ->
    Maybe T_StoredValue_64) ->
@@ -6288,9 +6448,9 @@ d_freeMem'45'miss_5172 ::
    MAlonzo.Code.Data.Irrelevant.T_Irrelevant_20) ->
   MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12 ->
   MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12
-d_freeMem'45'miss_5172 = erased
+d_freeMem'45'miss_5330 = erased
 -- Once.CCC.Machine.SMCore.AbstractExec.freeMem-unmarked
-d_freeMem'45'unmarked_5192 ::
+d_freeMem'45'unmarked_5350 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
   T_StoredValue_64 ->
   (MAlonzo.Code.Once.Memory.HeapAddress.T_HeapLocation_38 ->
@@ -6299,9 +6459,9 @@ d_freeMem'45'unmarked_5192 ::
   MAlonzo.Code.Once.Memory.HeapAddress.T_HeapLocation_38 ->
   MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12 ->
   MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12
-d_freeMem'45'unmarked_5192 = erased
+d_freeMem'45'unmarked_5350 = erased
 -- Once.CCC.Machine.SMCore.AbstractExec._.at
-d_at_5210 ::
+d_at_5368 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
   T_StoredValue_64 ->
   (MAlonzo.Code.Once.Memory.HeapAddress.T_HeapLocation_38 ->
@@ -6312,18 +6472,18 @@ d_at_5210 ::
   Maybe Integer ->
   MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12 ->
   MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12
-d_at_5210 = erased
+d_at_5368 = erased
 -- Once.CCC.Machine.SMCore.AbstractExec.freeMark-mono
-d_freeMark'45'mono_5222 ::
+d_freeMark'45'mono_5380 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
   T_StoredValue_64 ->
   (Integer -> Bool) ->
   Integer ->
   MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12 ->
   MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12
-d_freeMark'45'mono_5222 = erased
+d_freeMark'45'mono_5380 = erased
 -- Once.CCC.Machine.SMCore.AbstractExec._.∨-true
-d_'8744''45'true_5240 ::
+d_'8744''45'true_5398 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
   T_StoredValue_64 ->
   (Integer -> Bool) ->
@@ -6333,57 +6493,57 @@ d_'8744''45'true_5240 ::
   Bool ->
   MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12 ->
   MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12
-d_'8744''45'true_5240 = erased
+d_'8744''45'true_5398 = erased
 -- Once.CCC.Machine.SMCore.AbstractExec._.at
-d_at_5246 ::
+d_at_5404 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
   T_StoredValue_64 ->
   (Integer -> Bool) ->
   Integer ->
   MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12 ->
   Maybe Integer -> MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12
-d_at_5246 = erased
+d_at_5404 = erased
 -- Once.CCC.Machine.SMCore.AbstractExec.freeBlock
-d_freeBlock_5250 ::
+d_freeBlock_5408 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
   T_StoredValue_64 ->
-  T_LocState_966 ->
-  T_AllocState_1306 -> MAlonzo.Code.Agda.Builtin.Sigma.T_Σ_14
-d_freeBlock_5250 ~v0 v1 v2 v3 = du_freeBlock_5250 v1 v2 v3
-du_freeBlock_5250 ::
+  T_LocState_1022 ->
+  T_AllocState_1404 -> MAlonzo.Code.Agda.Builtin.Sigma.T_Σ_14
+d_freeBlock_5408 ~v0 v1 v2 v3 = du_freeBlock_5408 v1 v2 v3
+du_freeBlock_5408 ::
   T_StoredValue_64 ->
-  T_LocState_966 ->
-  T_AllocState_1306 -> MAlonzo.Code.Agda.Builtin.Sigma.T_Σ_14
-du_freeBlock_5250 v0 v1 v2
+  T_LocState_1022 ->
+  T_AllocState_1404 -> MAlonzo.Code.Agda.Builtin.Sigma.T_Σ_14
+du_freeBlock_5408 v0 v1 v2
   = coe
       MAlonzo.Code.Agda.Builtin.Sigma.C__'44'__32
       (coe
-         C_mkLocState_1002 (coe d_regs_986 (coe v1))
-         (coe d_stackMem_988 (coe v1))
-         (coe du_freeMem_5058 (coe v0) (coe d_heapMem_990 (coe v1)))
-         (coe d_halted_992 (coe v1)) (coe d_ev'45'log_994 (coe v1))
-         (coe d_left_996 (coe v1)) (coe d_faulted_998 (coe v1))
-         (coe d_rdead_1000 (coe v1)))
+         C_mkLocState_1058 (coe d_regs_1042 (coe v1))
+         (coe d_stackMem_1044 (coe v1))
+         (coe du_freeMem_5216 (coe v0) (coe d_heapMem_1046 (coe v1)))
+         (coe d_halted_1048 (coe v1)) (coe d_ev'45'log_1050 (coe v1))
+         (coe d_left_1052 (coe v1)) (coe d_faulted_1054 (coe v1))
+         (coe d_rdead_1056 (coe v1)))
       (coe
-         C_mkAllocState_1446 (coe d_current'45'frame_1432 (coe v2))
-         (coe d_saved'45'frames_1434 (coe v2))
-         (coe d_frame'45'slots_1436 (coe v2))
-         (coe d_next'45'slot_1438 (coe v2))
-         (coe d_next'45'heap'45'ref_1440 (coe v2))
-         (coe d_block'45'size_1442 (coe v2))
-         (coe du_freeMark_5064 (coe v0) (coe d_freed_1444 (coe v2))))
+         C_mkAllocState_1548 (coe d_current'45'frame_1534 (coe v2))
+         (coe d_saved'45'frames_1536 (coe v2))
+         (coe d_frame'45'slots_1538 (coe v2))
+         (coe d_next'45'slot_1540 (coe v2))
+         (coe d_next'45'heap'45'ref_1542 (coe v2))
+         (coe d_block'45'size_1544 (coe v2))
+         (coe du_freeMark_5222 (coe v0) (coe d_freed_1546 (coe v2))))
 -- Once.CCC.Machine.SMCore.AbstractExec.baseAt
-d_baseAt_5258 ::
+d_baseAt_5416 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
   Integer ->
   T_StoredValue_64 ->
   (Integer -> Integer) -> (Integer -> Bool) -> Bool
-d_baseAt_5258 ~v0 v1 v2 v3 v4 = du_baseAt_5258 v1 v2 v3 v4
-du_baseAt_5258 ::
+d_baseAt_5416 ~v0 v1 v2 v3 v4 = du_baseAt_5416 v1 v2 v3 v4
+du_baseAt_5416 ::
   Integer ->
   T_StoredValue_64 ->
   (Integer -> Integer) -> (Integer -> Bool) -> Bool
-du_baseAt_5258 v0 v1 v2 v3
+du_baseAt_5416 v0 v1 v2 v3
   = let v4 = coe MAlonzo.Code.Agda.Builtin.Bool.C_false_8 in
     coe
       (case coe v1 of
@@ -6422,34 +6582,34 @@ du_baseAt_5258 v0 v1 v2 v3
                 _ -> coe v4
          _ -> coe v4)
 -- Once.CCC.Machine.SMCore.AbstractExec.baseOk
-d_baseOk_5274 ::
+d_baseOk_5432 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
-  Integer -> T_StoredValue_64 -> T_AllocState_1306 -> Bool
-d_baseOk_5274 ~v0 v1 v2 v3 = du_baseOk_5274 v1 v2 v3
-du_baseOk_5274 ::
-  Integer -> T_StoredValue_64 -> T_AllocState_1306 -> Bool
-du_baseOk_5274 v0 v1 v2
+  Integer -> T_StoredValue_64 -> T_AllocState_1404 -> Bool
+d_baseOk_5432 ~v0 v1 v2 v3 = du_baseOk_5432 v1 v2 v3
+du_baseOk_5432 ::
+  Integer -> T_StoredValue_64 -> T_AllocState_1404 -> Bool
+du_baseOk_5432 v0 v1 v2
   = coe
-      du_baseAt_5258 (coe v0) (coe v1)
-      (coe d_block'45'size_1442 (coe v2)) (coe d_freed_1444 (coe v2))
+      du_baseAt_5416 (coe v0) (coe v1)
+      (coe d_block'45'size_1544 (coe v2)) (coe d_freed_1546 (coe v2))
 -- Once.CCC.Machine.SMCore.AbstractExec.baseOk-alloc
-d_baseOk'45'alloc_5290 ::
+d_baseOk'45'alloc_5448 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
   Integer ->
   T_StoredValue_64 ->
-  T_AllocState_1306 ->
-  T_AllocState_1306 ->
+  T_AllocState_1404 ->
+  T_AllocState_1404 ->
   MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12 ->
   MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12 ->
   MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12
-d_baseOk'45'alloc_5290 = erased
+d_baseOk'45'alloc_5448 = erased
 -- Once.CCC.Machine.SMCore.AbstractExec.sameBlock
-d_sameBlock_5306 ::
+d_sameBlock_5464 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
   Maybe Integer -> Maybe Integer -> Bool
-d_sameBlock_5306 ~v0 v1 v2 = du_sameBlock_5306 v1 v2
-du_sameBlock_5306 :: Maybe Integer -> Maybe Integer -> Bool
-du_sameBlock_5306 v0 v1
+d_sameBlock_5464 ~v0 v1 v2 = du_sameBlock_5464 v1 v2
+du_sameBlock_5464 :: Maybe Integer -> Maybe Integer -> Bool
+du_sameBlock_5464 v0 v1
   = case coe v0 of
       MAlonzo.Code.Agda.Builtin.Maybe.C_just_16 v2
         -> case coe v1 of
@@ -6462,82 +6622,82 @@ du_sameBlock_5306 v0 v1
         -> coe MAlonzo.Code.Agda.Builtin.Bool.C_false_8
       _ -> MAlonzo.RTE.mazUnreachableError
 -- Once.CCC.Machine.SMCore.AbstractExec.linkOf
-d_linkOf_5314 ::
+d_linkOf_5472 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
-  T_StoredValue_64 -> T_LocState_966 -> Maybe T_StoredValue_64
-d_linkOf_5314 ~v0 v1 v2 = du_linkOf_5314 v1 v2
-du_linkOf_5314 ::
-  T_StoredValue_64 -> T_LocState_966 -> Maybe T_StoredValue_64
-du_linkOf_5314 v0 v1
+  T_StoredValue_64 -> T_LocState_1022 -> Maybe T_StoredValue_64
+d_linkOf_5472 ~v0 v1 v2 = du_linkOf_5472 v1 v2
+du_linkOf_5472 ::
+  T_StoredValue_64 -> T_LocState_1022 -> Maybe T_StoredValue_64
+du_linkOf_5472 v0 v1
   = coe
-      du_linkAt_5324 (coe v1) (coe du_sv'45'as'45'loc_2268 (coe v0))
+      du_linkAt_5482 (coe v1) (coe du_sv'45'as'45'loc_2372 (coe v0))
 -- Once.CCC.Machine.SMCore.AbstractExec._.linkAt
-d_linkAt_5324 ::
+d_linkAt_5482 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
   T_StoredValue_64 ->
-  T_LocState_966 ->
+  T_LocState_1022 ->
   Maybe MAlonzo.Code.Once.CCC.Machine.Locations.T_ValueLocation_12 ->
   Maybe T_StoredValue_64
-d_linkAt_5324 ~v0 ~v1 v2 v3 = du_linkAt_5324 v2 v3
-du_linkAt_5324 ::
-  T_LocState_966 ->
+d_linkAt_5482 ~v0 ~v1 v2 v3 = du_linkAt_5482 v2 v3
+du_linkAt_5482 ::
+  T_LocState_1022 ->
   Maybe MAlonzo.Code.Once.CCC.Machine.Locations.T_ValueLocation_12 ->
   Maybe T_StoredValue_64
-du_linkAt_5324 v0 v1
+du_linkAt_5482 v0 v1
   = case coe v1 of
       MAlonzo.Code.Agda.Builtin.Maybe.C_just_16 v2
         -> coe
-             du_readLoc_1520 (coe v0)
-             (coe du_offsetLoc_90 (coe v2) (coe d_free'45'link_3582))
+             du_readLoc_1624 (coe v0)
+             (coe du_offsetLoc_90 (coe v2) (coe d_free'45'link_3692))
       MAlonzo.Code.Agda.Builtin.Maybe.C_nothing_18 -> coe v1
       _ -> MAlonzo.RTE.mazUnreachableError
 -- Once.CCC.Machine.SMCore.AbstractExec.chainFault
-d_chainFault_5328 ::
-  T_LocState_966 ->
-  T_AllocState_1306 -> MAlonzo.Code.Agda.Builtin.Sigma.T_Σ_14
-d_chainFault_5328 v0 v1
+d_chainFault_5486 ::
+  T_LocState_1022 ->
+  T_AllocState_1404 -> MAlonzo.Code.Agda.Builtin.Sigma.T_Σ_14
+d_chainFault_5486 v0 v1
   = coe
       MAlonzo.Code.Agda.Builtin.Sigma.C__'44'__32
       (coe
-         C_mkLocState_1002 (coe d_regs_986 (coe v0))
-         (coe d_stackMem_988 (coe v0)) (coe d_heapMem_990 (coe v0))
+         C_mkLocState_1058 (coe d_regs_1042 (coe v0))
+         (coe d_stackMem_1044 (coe v0)) (coe d_heapMem_1046 (coe v0))
          (coe MAlonzo.Code.Agda.Builtin.Bool.C_true_10)
-         (coe d_ev'45'log_994 (coe v0)) (coe d_left_996 (coe v0))
+         (coe d_ev'45'log_1050 (coe v0)) (coe d_left_1052 (coe v0))
          (coe MAlonzo.Code.Agda.Builtin.Bool.C_true_10)
-         (coe d_rdead_1000 (coe v0)))
+         (coe d_rdead_1056 (coe v0)))
       (coe v1)
 -- Once.CCC.Machine.SMCore.AbstractExec.chainFree
-d_chainFree_5334 ::
+d_chainFree_5492 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
   Integer ->
   Integer ->
   T_StoredValue_64 ->
   T_StoredValue_64 ->
-  T_LocState_966 ->
-  T_AllocState_1306 -> MAlonzo.Code.Agda.Builtin.Sigma.T_Σ_14
-d_chainFree_5334 v0 v1 v2 v3 v4 v5 v6
+  T_LocState_1022 ->
+  T_AllocState_1404 -> MAlonzo.Code.Agda.Builtin.Sigma.T_Σ_14
+d_chainFree_5492 v0 v1 v2 v3 v4 v5 v6
   = case coe v2 of
       0 -> coe
              MAlonzo.Code.Agda.Builtin.Sigma.C__'44'__32
              (coe
-                C_mkLocState_1002 (coe d_regs_986 (coe v5))
-                (coe d_stackMem_988 (coe v5)) (coe d_heapMem_990 (coe v5))
+                C_mkLocState_1058 (coe d_regs_1042 (coe v5))
+                (coe d_stackMem_1044 (coe v5)) (coe d_heapMem_1046 (coe v5))
                 (coe MAlonzo.Code.Agda.Builtin.Bool.C_true_10)
-                (coe d_ev'45'log_994 (coe v5)) (coe d_left_996 (coe v5))
+                (coe d_ev'45'log_1050 (coe v5)) (coe d_left_1052 (coe v5))
                 (coe MAlonzo.Code.Agda.Builtin.Bool.C_true_10)
-                (coe d_rdead_1000 (coe v5)))
+                (coe d_rdead_1056 (coe v5)))
              (coe v6)
       _ -> let v7 = subInt (coe v2) (coe (1 :: Integer)) in
            coe
              (coe
-                d_chainStep_5336 (coe v0) (coe v1) (coe v7) (coe v3) (coe v4)
-                (coe du_baseOk_5274 (coe v1) (coe v3) (coe v6))
+                d_chainStep_5494 (coe v0) (coe v1) (coe v7) (coe v3) (coe v4)
+                (coe du_baseOk_5432 (coe v1) (coe v3) (coe v6))
                 (coe
-                   du_sameBlock_5306 (coe du_heapRefOf_5034 (coe v3))
-                   (coe du_heapRefOf_5034 (coe v4)))
-                (coe du_linkOf_5314 (coe v3) (coe v5)) (coe v5) (coe v6))
+                   du_sameBlock_5464 (coe du_heapRefOf_5192 (coe v3))
+                   (coe du_heapRefOf_5192 (coe v4)))
+                (coe du_linkOf_5472 (coe v3) (coe v5)) (coe v5) (coe v6))
 -- Once.CCC.Machine.SMCore.AbstractExec.chainStep
-d_chainStep_5336 ::
+d_chainStep_5494 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
   Integer ->
   Integer ->
@@ -6546,39 +6706,39 @@ d_chainStep_5336 ::
   Bool ->
   Bool ->
   Maybe T_StoredValue_64 ->
-  T_LocState_966 ->
-  T_AllocState_1306 -> MAlonzo.Code.Agda.Builtin.Sigma.T_Σ_14
-d_chainStep_5336 v0 v1 v2 v3 v4 v5 v6 v7 v8 v9
+  T_LocState_1022 ->
+  T_AllocState_1404 -> MAlonzo.Code.Agda.Builtin.Sigma.T_Σ_14
+d_chainStep_5494 v0 v1 v2 v3 v4 v5 v6 v7 v8 v9
   = if coe v5
       then if coe v6
-             then coe du_freeBlock_5250 (coe v3) (coe v8) (coe v9)
+             then coe du_freeBlock_5408 (coe v3) (coe v8) (coe v9)
              else (case coe v7 of
                      MAlonzo.Code.Agda.Builtin.Maybe.C_just_16 v10
                        -> coe
-                            d_chainOn_5338 (coe v0) (coe v1) (coe v2) (coe v10) (coe v4)
-                            (coe du_freeBlock_5250 (coe v3) (coe v8) (coe v9))
+                            d_chainOn_5496 (coe v0) (coe v1) (coe v2) (coe v10) (coe v4)
+                            (coe du_freeBlock_5408 (coe v3) (coe v8) (coe v9))
                      MAlonzo.Code.Agda.Builtin.Maybe.C_nothing_18
                        -> coe
                             MAlonzo.Code.Agda.Builtin.Sigma.C__'44'__32
                             (coe
-                               C_mkLocState_1002 (coe d_regs_986 (coe v8))
-                               (coe d_stackMem_988 (coe v8)) (coe d_heapMem_990 (coe v8)) (coe v5)
-                               (coe d_ev'45'log_994 (coe v8)) (coe d_left_996 (coe v8)) (coe v5)
-                               (coe d_rdead_1000 (coe v8)))
+                               C_mkLocState_1058 (coe d_regs_1042 (coe v8))
+                               (coe d_stackMem_1044 (coe v8)) (coe d_heapMem_1046 (coe v8))
+                               (coe v5) (coe d_ev'45'log_1050 (coe v8)) (coe d_left_1052 (coe v8))
+                               (coe v5) (coe d_rdead_1056 (coe v8)))
                             (coe v9)
                      _ -> MAlonzo.RTE.mazUnreachableError)
       else coe
              MAlonzo.Code.Agda.Builtin.Sigma.C__'44'__32
              (coe
-                C_mkLocState_1002 (coe d_regs_986 (coe v8))
-                (coe d_stackMem_988 (coe v8)) (coe d_heapMem_990 (coe v8))
+                C_mkLocState_1058 (coe d_regs_1042 (coe v8))
+                (coe d_stackMem_1044 (coe v8)) (coe d_heapMem_1046 (coe v8))
                 (coe MAlonzo.Code.Agda.Builtin.Bool.C_true_10)
-                (coe d_ev'45'log_994 (coe v8)) (coe d_left_996 (coe v8))
+                (coe d_ev'45'log_1050 (coe v8)) (coe d_left_1052 (coe v8))
                 (coe MAlonzo.Code.Agda.Builtin.Bool.C_true_10)
-                (coe d_rdead_1000 (coe v8)))
+                (coe d_rdead_1056 (coe v8)))
              (coe v9)
 -- Once.CCC.Machine.SMCore.AbstractExec.chainOn
-d_chainOn_5338 ::
+d_chainOn_5496 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
   Integer ->
   Integer ->
@@ -6586,38 +6746,38 @@ d_chainOn_5338 ::
   T_StoredValue_64 ->
   MAlonzo.Code.Agda.Builtin.Sigma.T_Σ_14 ->
   MAlonzo.Code.Agda.Builtin.Sigma.T_Σ_14
-d_chainOn_5338 v0 v1 v2 v3 v4 v5
+d_chainOn_5496 v0 v1 v2 v3 v4 v5
   = case coe v5 of
       MAlonzo.Code.Agda.Builtin.Sigma.C__'44'__32 v6 v7
         -> coe
-             d_chainFree_5334 (coe v0) (coe v1) (coe v2) (coe v3) (coe v4)
+             d_chainFree_5492 (coe v0) (coe v1) (coe v2) (coe v3) (coe v4)
              (coe v6) (coe v7)
       _ -> MAlonzo.RTE.mazUnreachableError
 -- Once.CCC.Machine.SMCore.AbstractExec.chain-alloc
-d_chain'45'alloc_5444 ::
+d_chain'45'alloc_5602 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
   Integer ->
   Integer ->
   T_StoredValue_64 ->
   T_StoredValue_64 ->
-  T_LocState_966 ->
-  T_AllocState_1306 -> MAlonzo.Code.Agda.Builtin.Sigma.T_Σ_14
-d_chain'45'alloc_5444 v0 v1 v2 v3 v4 v5 v6
+  T_LocState_1022 ->
+  T_AllocState_1404 -> MAlonzo.Code.Agda.Builtin.Sigma.T_Σ_14
+d_chain'45'alloc_5602 v0 v1 v2 v3 v4 v5 v6
   = case coe v2 of
       0 -> coe
              MAlonzo.Code.Agda.Builtin.Sigma.C__'44'__32
-             (coe d_freed_1444 (coe v6)) erased
+             (coe d_freed_1546 (coe v6)) erased
       _ -> let v7 = subInt (coe v2) (coe (1 :: Integer)) in
            coe
              (coe
-                d_step'45'alloc_5466 (coe v0) (coe v1) (coe v7) (coe v3) (coe v4)
-                (coe du_baseOk_5274 (coe v1) (coe v3) (coe v6))
+                d_step'45'alloc_5624 (coe v0) (coe v1) (coe v7) (coe v3) (coe v4)
+                (coe du_baseOk_5432 (coe v1) (coe v3) (coe v6))
                 (coe
-                   du_sameBlock_5306 (coe du_heapRefOf_5034 (coe v3))
-                   (coe du_heapRefOf_5034 (coe v4)))
-                (coe du_linkOf_5314 (coe v3) (coe v5)) (coe v5) (coe v6))
+                   du_sameBlock_5464 (coe du_heapRefOf_5192 (coe v3))
+                   (coe du_heapRefOf_5192 (coe v4)))
+                (coe du_linkOf_5472 (coe v3) (coe v5)) (coe v5) (coe v6))
 -- Once.CCC.Machine.SMCore.AbstractExec.step-alloc
-d_step'45'alloc_5466 ::
+d_step'45'alloc_5624 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
   Integer ->
   Integer ->
@@ -6626,75 +6786,75 @@ d_step'45'alloc_5466 ::
   Bool ->
   Bool ->
   Maybe T_StoredValue_64 ->
-  T_LocState_966 ->
-  T_AllocState_1306 -> MAlonzo.Code.Agda.Builtin.Sigma.T_Σ_14
-d_step'45'alloc_5466 v0 v1 v2 v3 v4 v5 v6 v7 v8 v9
+  T_LocState_1022 ->
+  T_AllocState_1404 -> MAlonzo.Code.Agda.Builtin.Sigma.T_Σ_14
+d_step'45'alloc_5624 v0 v1 v2 v3 v4 v5 v6 v7 v8 v9
   = if coe v5
       then if coe v6
              then coe
                     MAlonzo.Code.Agda.Builtin.Sigma.C__'44'__32
-                    (coe du_freeMark_5064 (coe v3) (coe d_freed_1444 (coe v9))) erased
+                    (coe du_freeMark_5222 (coe v3) (coe d_freed_1546 (coe v9))) erased
              else (case coe v7 of
                      MAlonzo.Code.Agda.Builtin.Maybe.C_just_16 v10
                        -> coe
-                            d_chain'45'alloc_5444 (coe v0) (coe v1) (coe v2) (coe v10) (coe v4)
+                            d_chain'45'alloc_5602 (coe v0) (coe v1) (coe v2) (coe v10) (coe v4)
                             (coe
                                MAlonzo.Code.Agda.Builtin.Sigma.d_fst_28
-                               (coe du_freeBlock_5250 (coe v3) (coe v8) (coe v9)))
+                               (coe du_freeBlock_5408 (coe v3) (coe v8) (coe v9)))
                             (coe
                                MAlonzo.Code.Agda.Builtin.Sigma.d_snd_30
-                               (coe du_freeBlock_5250 (coe v3) (coe v8) (coe v9)))
+                               (coe du_freeBlock_5408 (coe v3) (coe v8) (coe v9)))
                      MAlonzo.Code.Agda.Builtin.Maybe.C_nothing_18
                        -> coe
                             MAlonzo.Code.Agda.Builtin.Sigma.C__'44'__32
-                            (coe d_freed_1444 (coe v9)) erased
+                            (coe d_freed_1546 (coe v9)) erased
                      _ -> MAlonzo.RTE.mazUnreachableError)
       else coe
              MAlonzo.Code.Agda.Builtin.Sigma.C__'44'__32
-             (coe d_freed_1444 (coe v9)) erased
+             (coe d_freed_1546 (coe v9)) erased
 -- Once.CCC.Machine.SMCore.AbstractExec.chain-ind
-d_chain'45'ind_5570 ::
+d_chain'45'ind_5728 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
-  (T_LocState_966 -> T_AllocState_1306 -> ()) ->
+  (T_LocState_1022 -> T_AllocState_1404 -> ()) ->
   (T_StoredValue_64 ->
-   T_LocState_966 -> T_AllocState_1306 -> AgdaAny -> AgdaAny) ->
-  (T_LocState_966 -> T_AllocState_1306 -> AgdaAny -> AgdaAny) ->
+   T_LocState_1022 -> T_AllocState_1404 -> AgdaAny -> AgdaAny) ->
+  (T_LocState_1022 -> T_AllocState_1404 -> AgdaAny -> AgdaAny) ->
   Integer ->
   Integer ->
   T_StoredValue_64 ->
   T_StoredValue_64 ->
-  T_LocState_966 -> T_AllocState_1306 -> AgdaAny -> AgdaAny
-d_chain'45'ind_5570 v0 ~v1 v2 v3 v4 v5 v6 v7 v8 v9 v10
-  = du_chain'45'ind_5570 v0 v2 v3 v4 v5 v6 v7 v8 v9 v10
-du_chain'45'ind_5570 ::
+  T_LocState_1022 -> T_AllocState_1404 -> AgdaAny -> AgdaAny
+d_chain'45'ind_5728 v0 ~v1 v2 v3 v4 v5 v6 v7 v8 v9 v10
+  = du_chain'45'ind_5728 v0 v2 v3 v4 v5 v6 v7 v8 v9 v10
+du_chain'45'ind_5728 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
   (T_StoredValue_64 ->
-   T_LocState_966 -> T_AllocState_1306 -> AgdaAny -> AgdaAny) ->
-  (T_LocState_966 -> T_AllocState_1306 -> AgdaAny -> AgdaAny) ->
+   T_LocState_1022 -> T_AllocState_1404 -> AgdaAny -> AgdaAny) ->
+  (T_LocState_1022 -> T_AllocState_1404 -> AgdaAny -> AgdaAny) ->
   Integer ->
   Integer ->
   T_StoredValue_64 ->
   T_StoredValue_64 ->
-  T_LocState_966 -> T_AllocState_1306 -> AgdaAny -> AgdaAny
-du_chain'45'ind_5570 v0 v1 v2 v3 v4 v5 v6 v7 v8 v9
+  T_LocState_1022 -> T_AllocState_1404 -> AgdaAny -> AgdaAny
+du_chain'45'ind_5728 v0 v1 v2 v3 v4 v5 v6 v7 v8 v9
   = case coe v4 of
       0 -> coe v2 v7 v8 v9
       _ -> let v10 = subInt (coe v4) (coe (1 :: Integer)) in
            coe
              (coe
-                du_step'45'ind_5602 (coe v0) (coe v1) (coe v2) (coe v3) (coe v10)
-                (coe v5) (coe v6) (coe du_baseOk_5274 (coe v3) (coe v5) (coe v8))
+                du_step'45'ind_5760 (coe v0) (coe v1) (coe v2) (coe v3) (coe v10)
+                (coe v5) (coe v6) (coe du_baseOk_5432 (coe v3) (coe v5) (coe v8))
                 (coe
-                   du_sameBlock_5306 (coe du_heapRefOf_5034 (coe v5))
-                   (coe du_heapRefOf_5034 (coe v6)))
-                (coe du_linkOf_5314 (coe v5) (coe v7)) (coe v7) (coe v8) (coe v9))
+                   du_sameBlock_5464 (coe du_heapRefOf_5192 (coe v5))
+                   (coe du_heapRefOf_5192 (coe v6)))
+                (coe du_linkOf_5472 (coe v5) (coe v7)) (coe v7) (coe v8) (coe v9))
 -- Once.CCC.Machine.SMCore.AbstractExec.step-ind
-d_step'45'ind_5602 ::
+d_step'45'ind_5760 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
-  (T_LocState_966 -> T_AllocState_1306 -> ()) ->
+  (T_LocState_1022 -> T_AllocState_1404 -> ()) ->
   (T_StoredValue_64 ->
-   T_LocState_966 -> T_AllocState_1306 -> AgdaAny -> AgdaAny) ->
-  (T_LocState_966 -> T_AllocState_1306 -> AgdaAny -> AgdaAny) ->
+   T_LocState_1022 -> T_AllocState_1404 -> AgdaAny -> AgdaAny) ->
+  (T_LocState_1022 -> T_AllocState_1404 -> AgdaAny -> AgdaAny) ->
   Integer ->
   Integer ->
   T_StoredValue_64 ->
@@ -6702,14 +6862,14 @@ d_step'45'ind_5602 ::
   Bool ->
   Bool ->
   Maybe T_StoredValue_64 ->
-  T_LocState_966 -> T_AllocState_1306 -> AgdaAny -> AgdaAny
-d_step'45'ind_5602 v0 ~v1 v2 v3 v4 v5 v6 v7 v8 v9 v10 v11 v12 v13
-  = du_step'45'ind_5602 v0 v2 v3 v4 v5 v6 v7 v8 v9 v10 v11 v12 v13
-du_step'45'ind_5602 ::
+  T_LocState_1022 -> T_AllocState_1404 -> AgdaAny -> AgdaAny
+d_step'45'ind_5760 v0 ~v1 v2 v3 v4 v5 v6 v7 v8 v9 v10 v11 v12 v13
+  = du_step'45'ind_5760 v0 v2 v3 v4 v5 v6 v7 v8 v9 v10 v11 v12 v13
+du_step'45'ind_5760 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
   (T_StoredValue_64 ->
-   T_LocState_966 -> T_AllocState_1306 -> AgdaAny -> AgdaAny) ->
-  (T_LocState_966 -> T_AllocState_1306 -> AgdaAny -> AgdaAny) ->
+   T_LocState_1022 -> T_AllocState_1404 -> AgdaAny -> AgdaAny) ->
+  (T_LocState_1022 -> T_AllocState_1404 -> AgdaAny -> AgdaAny) ->
   Integer ->
   Integer ->
   T_StoredValue_64 ->
@@ -6717,73 +6877,73 @@ du_step'45'ind_5602 ::
   Bool ->
   Bool ->
   Maybe T_StoredValue_64 ->
-  T_LocState_966 -> T_AllocState_1306 -> AgdaAny -> AgdaAny
-du_step'45'ind_5602 v0 v1 v2 v3 v4 v5 v6 v7 v8 v9 v10 v11 v12
+  T_LocState_1022 -> T_AllocState_1404 -> AgdaAny -> AgdaAny
+du_step'45'ind_5760 v0 v1 v2 v3 v4 v5 v6 v7 v8 v9 v10 v11 v12
   = if coe v7
       then if coe v8
              then coe v1 v5 v10 v11 v12
              else (case coe v9 of
                      MAlonzo.Code.Agda.Builtin.Maybe.C_just_16 v13
                        -> coe
-                            du_chain'45'ind_5570 (coe v0) (coe v1) (coe v2) (coe v3) (coe v4)
+                            du_chain'45'ind_5728 (coe v0) (coe v1) (coe v2) (coe v3) (coe v4)
                             (coe v13) (coe v6)
                             (coe
                                MAlonzo.Code.Agda.Builtin.Sigma.d_fst_28
-                               (coe du_freeBlock_5250 (coe v5) (coe v10) (coe v11)))
+                               (coe du_freeBlock_5408 (coe v5) (coe v10) (coe v11)))
                             (coe
                                MAlonzo.Code.Agda.Builtin.Sigma.d_snd_30
-                               (coe du_freeBlock_5250 (coe v5) (coe v10) (coe v11)))
+                               (coe du_freeBlock_5408 (coe v5) (coe v10) (coe v11)))
                             (coe v1 v5 v10 v11 v12)
                      MAlonzo.Code.Agda.Builtin.Maybe.C_nothing_18 -> coe v2 v10 v11 v12
                      _ -> MAlonzo.RTE.mazUnreachableError)
       else coe v2 v10 v11 v12
 -- Once.CCC.Machine.SMCore.AbstractExec.KeepsMarks
-d_KeepsMarks_5732 a0 a1 = ()
-data T_KeepsMarks_5732 = C_constructor_5764
+d_KeepsMarks_5890 a0 a1 = ()
+data T_KeepsMarks_5890 = C_constructor_5922
 -- Once.CCC.Machine.SMCore.AbstractExec.KeepsMarks.km-upd
-d_km'45'upd_5754 ::
-  T_KeepsMarks_5732 ->
-  T_AllocState_1306 ->
+d_km'45'upd_5912 ::
+  T_KeepsMarks_5890 ->
+  T_AllocState_1404 ->
   (Integer -> Bool) ->
   MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12
-d_km'45'upd_5754 = erased
+d_km'45'upd_5912 = erased
 -- Once.CCC.Machine.SMCore.AbstractExec.KeepsMarks.km-fr
-d_km'45'fr_5758 ::
-  T_KeepsMarks_5732 ->
-  T_AllocState_1306 ->
+d_km'45'fr_5916 ::
+  T_KeepsMarks_5890 ->
+  T_AllocState_1404 ->
   MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12
-d_km'45'fr_5758 = erased
+d_km'45'fr_5916 = erased
 -- Once.CCC.Machine.SMCore.AbstractExec.KeepsMarks.km-size
-d_km'45'size_5762 ::
-  T_KeepsMarks_5732 ->
-  T_AllocState_1306 ->
+d_km'45'size_5920 ::
+  T_KeepsMarks_5890 ->
+  T_AllocState_1404 ->
   MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12
-d_km'45'size_5762 = erased
+d_km'45'size_5920 = erased
 -- Once.CCC.Machine.SMCore.AbstractExec.km-free
-d_km'45'free_5774 ::
+d_km'45'free_5932 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
-  (T_AllocState_1306 -> T_AllocState_1306) ->
-  T_KeepsMarks_5732 ->
+  (T_AllocState_1404 -> T_AllocState_1404) ->
+  T_KeepsMarks_5890 ->
   T_StoredValue_64 ->
-  T_LocState_966 ->
-  T_AllocState_1306 ->
+  T_LocState_1022 ->
+  T_AllocState_1404 ->
   MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12
-d_km'45'free_5774 = erased
+d_km'45'free_5932 = erased
 -- Once.CCC.Machine.SMCore.AbstractExec.chain-state
-d_chain'45'state_5802 ::
+d_chain'45'state_5960 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
   Integer ->
   Integer ->
   T_StoredValue_64 ->
   T_StoredValue_64 ->
-  T_LocState_966 ->
-  T_AllocState_1306 ->
-  (T_AllocState_1306 -> T_AllocState_1306) ->
-  T_KeepsMarks_5732 ->
+  T_LocState_1022 ->
+  T_AllocState_1404 ->
+  (T_AllocState_1404 -> T_AllocState_1404) ->
+  T_KeepsMarks_5890 ->
   MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12
-d_chain'45'state_5802 = erased
+d_chain'45'state_5960 = erased
 -- Once.CCC.Machine.SMCore.AbstractExec.step-state
-d_step'45'state_5824 ::
+d_step'45'state_5982 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
   Integer ->
   Integer ->
@@ -6792,41 +6952,41 @@ d_step'45'state_5824 ::
   Bool ->
   Bool ->
   Maybe T_StoredValue_64 ->
-  T_LocState_966 ->
-  T_AllocState_1306 ->
-  (T_AllocState_1306 -> T_AllocState_1306) ->
-  T_KeepsMarks_5732 ->
+  T_LocState_1022 ->
+  T_AllocState_1404 ->
+  (T_AllocState_1404 -> T_AllocState_1404) ->
+  T_KeepsMarks_5890 ->
   MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12
-d_step'45'state_5824 = erased
+d_step'45'state_5982 = erased
 -- Once.CCC.Machine.SMCore.AbstractExec.chain-keeps
-d_chain'45'keeps_5946 ::
+d_chain'45'keeps_6104 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
   () ->
-  (T_LocState_966 -> AgdaAny) ->
-  (T_LocState_966 ->
+  (T_LocState_1022 -> AgdaAny) ->
+  (T_LocState_1022 ->
    (MAlonzo.Code.Once.Memory.HeapAddress.T_HeapLocation_38 ->
     Maybe T_StoredValue_64) ->
    MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12) ->
-  (T_LocState_966 ->
+  (T_LocState_1022 ->
    MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12) ->
   Integer ->
   Integer ->
   T_StoredValue_64 ->
   T_StoredValue_64 ->
-  T_LocState_966 ->
-  T_AllocState_1306 ->
+  T_LocState_1022 ->
+  T_AllocState_1404 ->
   MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12
-d_chain'45'keeps_5946 = erased
+d_chain'45'keeps_6104 = erased
 -- Once.CCC.Machine.SMCore.AbstractExec.step-keeps
-d_step'45'keeps_5976 ::
+d_step'45'keeps_6134 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
   () ->
-  (T_LocState_966 -> AgdaAny) ->
-  (T_LocState_966 ->
+  (T_LocState_1022 -> AgdaAny) ->
+  (T_LocState_1022 ->
    (MAlonzo.Code.Once.Memory.HeapAddress.T_HeapLocation_38 ->
     Maybe T_StoredValue_64) ->
    MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12) ->
-  (T_LocState_966 ->
+  (T_LocState_1022 ->
    MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12) ->
   Integer ->
   Integer ->
@@ -6835,24 +6995,24 @@ d_step'45'keeps_5976 ::
   Bool ->
   Bool ->
   Maybe T_StoredValue_64 ->
-  T_LocState_966 ->
-  T_AllocState_1306 ->
+  T_LocState_1022 ->
+  T_AllocState_1404 ->
   MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12
-d_step'45'keeps_5976 = erased
+d_step'45'keeps_6134 = erased
 -- Once.CCC.Machine.SMCore.AbstractExec.chain-flt
-d_chain'45'flt_6104 ::
+d_chain'45'flt_6262 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
   Integer ->
   Integer ->
   T_StoredValue_64 ->
   T_StoredValue_64 ->
-  T_LocState_966 ->
-  T_AllocState_1306 ->
+  T_LocState_1022 ->
+  T_AllocState_1404 ->
   MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12 ->
   MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12
-d_chain'45'flt_6104 = erased
+d_chain'45'flt_6262 = erased
 -- Once.CCC.Machine.SMCore.AbstractExec.step-flt
-d_step'45'flt_6124 ::
+d_step'45'flt_6282 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
   Integer ->
   Integer ->
@@ -6861,79 +7021,79 @@ d_step'45'flt_6124 ::
   Bool ->
   Bool ->
   Maybe T_StoredValue_64 ->
-  T_LocState_966 ->
-  T_AllocState_1306 ->
+  T_LocState_1022 ->
+  T_AllocState_1404 ->
   MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12 ->
   MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12
-d_step'45'flt_6124 = erased
+d_step'45'flt_6282 = erased
 -- Once.CCC.Machine.SMCore.AbstractExec.chain-heap
-d_chain'45'heap_6226 ::
+d_chain'45'heap_6384 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
   Integer ->
   Integer ->
   T_StoredValue_64 ->
   T_StoredValue_64 ->
-  T_LocState_966 ->
-  T_AllocState_1306 ->
+  T_LocState_1022 ->
+  T_AllocState_1404 ->
   MAlonzo.Code.Once.Memory.HeapAddress.T_HeapLocation_38 ->
   T_StoredValue_64 ->
   MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12 ->
   MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12
-d_chain'45'heap_6226 = erased
+d_chain'45'heap_6384 = erased
 -- Once.CCC.Machine.SMCore.AbstractExec.chain-halt
-d_chain'45'halt_6278 ::
+d_chain'45'halt_6436 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
   Integer ->
   Integer ->
   T_StoredValue_64 ->
   T_StoredValue_64 ->
-  T_LocState_966 ->
-  T_AllocState_1306 ->
+  T_LocState_1022 ->
+  T_AllocState_1404 ->
   MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12 ->
   MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12
-d_chain'45'halt_6278 = erased
+d_chain'45'halt_6436 = erased
 -- Once.CCC.Machine.SMCore.AbstractExec._.out
-d_out_6298 ::
+d_out_6456 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
   Integer ->
   Integer ->
   T_StoredValue_64 ->
   T_StoredValue_64 ->
-  T_LocState_966 ->
-  T_AllocState_1306 ->
+  T_LocState_1022 ->
+  T_AllocState_1404 ->
   MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12 ->
   MAlonzo.Code.Data.Sum.Base.T__'8846'__30 ->
   MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12
-d_out_6298 = erased
+d_out_6456 = erased
 -- Once.CCC.Machine.SMCore.AbstractExec._._.t≢f
-d_t'8802'f_6308 ::
+d_t'8802'f_6466 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
   Integer ->
   Integer ->
   T_StoredValue_64 ->
   T_StoredValue_64 ->
-  T_LocState_966 ->
-  T_AllocState_1306 ->
+  T_LocState_1022 ->
+  T_AllocState_1404 ->
   MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12 ->
   MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12 ->
   MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12 ->
   MAlonzo.Code.Data.Irrelevant.T_Irrelevant_20
-d_t'8802'f_6308 = erased
+d_t'8802'f_6466 = erased
 -- Once.CCC.Machine.SMCore.AbstractExec.chain-alloc-upd
-d_chain'45'alloc'45'upd_6342 ::
+d_chain'45'alloc'45'upd_6500 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
   Integer ->
   Integer ->
   T_StoredValue_64 ->
   T_StoredValue_64 ->
-  T_LocState_966 ->
-  T_AllocState_1306 ->
-  (T_AllocState_1306 -> T_AllocState_1306) ->
-  T_KeepsMarks_5732 ->
+  T_LocState_1022 ->
+  T_AllocState_1404 ->
+  (T_AllocState_1404 -> T_AllocState_1404) ->
+  T_KeepsMarks_5890 ->
   MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12
-d_chain'45'alloc'45'upd_6342 = erased
+d_chain'45'alloc'45'upd_6500 = erased
 -- Once.CCC.Machine.SMCore.AbstractExec.step-alloc-upd
-d_step'45'alloc'45'upd_6364 ::
+d_step'45'alloc'45'upd_6522 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
   Integer ->
   Integer ->
@@ -6942,59 +7102,59 @@ d_step'45'alloc'45'upd_6364 ::
   Bool ->
   Bool ->
   Maybe T_StoredValue_64 ->
-  T_LocState_966 ->
-  T_AllocState_1306 ->
-  (T_AllocState_1306 -> T_AllocState_1306) ->
-  T_KeepsMarks_5732 ->
+  T_LocState_1022 ->
+  T_AllocState_1404 ->
+  (T_AllocState_1404 -> T_AllocState_1404) ->
+  T_KeepsMarks_5890 ->
   MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12
-d_step'45'alloc'45'upd_6364 = erased
+d_step'45'alloc'45'upd_6522 = erased
 -- Once.CCC.Machine.SMCore.AbstractExec.reg-in
-d_reg'45'in_6464 ::
+d_reg'45'in_6622 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
   T_AbstractReg_54 -> Bool
-d_reg'45'in_6464 v0 v1 = coe d_regIn_1132 (coe v0) (coe v1)
+d_reg'45'in_6622 v0 v1 = coe d_regIn_1188 (coe v0) (coe v1)
 -- Once.CCC.Machine.SMCore.AbstractExec.reg-rd
-d_reg'45'rd_6468 ::
+d_reg'45'rd_6626 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
-  T_LocState_966 -> T_AbstractReg_54 -> Bool
-d_reg'45'rd_6468 v0 v1 v2
-  = coe d_regRd_1144 (coe v0) (coe v1) (coe v2)
+  T_LocState_1022 -> T_AbstractReg_54 -> Bool
+d_reg'45'rd_6626 v0 v1 v2
+  = coe d_regRd_1200 (coe v0) (coe v1) (coe v2)
 -- Once.CCC.Machine.SMCore.AbstractExec.place-rd
-d_place'45'rd_6474 ::
+d_place'45'rd_6632 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
-  T_Place_3526 -> T_LocState_966 -> Bool
-d_place'45'rd_6474 v0 v1 v2
+  T_Place_3636 -> T_LocState_1022 -> Bool
+d_place'45'rd_6632 v0 v1 v2
   = case coe v1 of
-      C_p'45'slot_3528 v3 -> coe MAlonzo.Code.Agda.Builtin.Bool.C_true_10
-      C_p'45'at_3530 v3 v4
-        -> coe d_reg'45'rd_6468 (coe v0) (coe v2) (coe v3)
-      C_p'45'rec_3532 v3 -> coe MAlonzo.Code.Agda.Builtin.Bool.C_true_10
+      C_p'45'slot_3638 v3 -> coe MAlonzo.Code.Agda.Builtin.Bool.C_true_10
+      C_p'45'at_3640 v3 v4
+        -> coe d_reg'45'rd_6626 (coe v0) (coe v2) (coe v3)
+      C_p'45'rec_3642 v3 -> coe MAlonzo.Code.Agda.Builtin.Bool.C_true_10
       _ -> MAlonzo.RTE.mazUnreachableError
 -- Once.CCC.Machine.SMCore.AbstractExec.src-rd
-d_src'45'rd_6484 ::
+d_src'45'rd_6642 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
-  T_Src_3534 -> T_LocState_966 -> Bool
-d_src'45'rd_6484 v0 v1 v2
+  T_Src_3644 -> T_LocState_1022 -> Bool
+d_src'45'rd_6642 v0 v1 v2
   = case coe v1 of
-      C_s'45'reg_3536 v3
-        -> coe d_reg'45'rd_6468 (coe v0) (coe v2) (coe v3)
-      C_s'45'word_3538 v3
-        -> coe d_place'45'rd_6474 (coe v0) (coe v3) (coe v2)
-      C_s'45'addr'45'slot_3540 v3
+      C_s'45'reg_3646 v3
+        -> coe d_reg'45'rd_6626 (coe v0) (coe v2) (coe v3)
+      C_s'45'word_3648 v3
+        -> coe d_place'45'rd_6632 (coe v0) (coe v3) (coe v2)
+      C_s'45'addr'45'slot_3650 v3
         -> coe MAlonzo.Code.Agda.Builtin.Bool.C_true_10
-      C_s'45'addr'45'at_3542 v3 v4
-        -> coe d_reg'45'rd_6468 (coe v0) (coe v2) (coe v3)
-      C_s'45'tag_3544 v3 -> coe MAlonzo.Code.Agda.Builtin.Bool.C_true_10
-      C_s'45'const_3550 v3 v4 v5
+      C_s'45'addr'45'at_3652 v3 v4
+        -> coe d_reg'45'rd_6626 (coe v0) (coe v2) (coe v3)
+      C_s'45'tag_3654 v3 -> coe MAlonzo.Code.Agda.Builtin.Bool.C_true_10
+      C_s'45'const_3660 v3 v4 v5
         -> coe MAlonzo.Code.Agda.Builtin.Bool.C_true_10
-      C_s'45'code_3552 v3 -> coe MAlonzo.Code.Agda.Builtin.Bool.C_true_10
+      C_s'45'code_3662 v3 -> coe MAlonzo.Code.Agda.Builtin.Bool.C_true_10
       _ -> MAlonzo.RTE.mazUnreachableError
 -- Once.CCC.Machine.SMCore.AbstractExec.mv-rd
-d_mv'45'rd_6506 ::
+d_mv'45'rd_6664 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
-  T_LocState_966 -> T_AbstractReg_54 -> T_AbstractReg_54 -> Bool
-d_mv'45'rd_6506 v0 v1 v2 v3
-  = let v4 = d_reg'45'rd_6468 (coe v0) (coe v1) (coe v2) in
+  T_LocState_1022 -> T_AbstractReg_54 -> T_AbstractReg_54 -> Bool
+d_mv'45'rd_6664 v0 v1 v2 v3
+  = let v4 = d_reg'45'rd_6626 (coe v0) (coe v1) (coe v2) in
     coe
       (case coe v2 of
          C_Input1_56
@@ -7007,305 +7167,305 @@ d_mv'45'rd_6506 v0 v1 v2 v3
                 _ -> coe v4
          _ -> coe v4)
 -- Once.CCC.Machine.SMCore.AbstractExec.src-rd-to
-d_src'45'rd'45'to_6518 ::
+d_src'45'rd'45'to_6676 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
-  T_Src_3534 -> T_AbstractReg_54 -> T_LocState_966 -> Bool
-d_src'45'rd'45'to_6518 v0 v1 v2 v3
-  = let v4 = d_src'45'rd_6484 (coe v0) (coe v1) (coe v3) in
+  T_Src_3644 -> T_AbstractReg_54 -> T_LocState_1022 -> Bool
+d_src'45'rd'45'to_6676 v0 v1 v2 v3
+  = let v4 = d_src'45'rd_6642 (coe v0) (coe v1) (coe v3) in
     coe
       (case coe v1 of
-         C_s'45'reg_3536 v5
-           -> coe d_mv'45'rd_6506 (coe v0) (coe v3) (coe v5) (coe v2)
+         C_s'45'reg_3646 v5
+           -> coe d_mv'45'rd_6664 (coe v0) (coe v3) (coe v5) (coe v2)
          _ -> coe v4)
 -- Once.CCC.Machine.SMCore.AbstractExec.load-ok?
-d_load'45'ok'63'_6532 ::
+d_load'45'ok'63'_6690 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
-  T_Src_3534 -> T_AbstractReg_54 -> T_LocState_966 -> Bool
-d_load'45'ok'63'_6532 v0 v1 v2 v3
+  T_Src_3644 -> T_AbstractReg_54 -> T_LocState_1022 -> Bool
+d_load'45'ok'63'_6690 v0 v1 v2 v3
   = coe
       MAlonzo.Code.Data.Bool.Base.d__'8743'__24
-      (coe d_src'45'rd'45'to_6518 (coe v0) (coe v1) (coe v2) (coe v3))
-      (coe d_reg'45'in_6464 (coe v0) (coe v2))
+      (coe d_src'45'rd'45'to_6676 (coe v0) (coe v1) (coe v2) (coe v3))
+      (coe d_reg'45'in_6622 (coe v0) (coe v2))
 -- Once.CCC.Machine.SMCore.AbstractExec.st-rd
-d_st'45'rd_6540 ::
+d_st'45'rd_6698 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
-  T_LocState_966 -> T_AbstractReg_54 -> T_Place_3526 -> Bool
-d_st'45'rd_6540 v0 v1 v2 v3
+  T_LocState_1022 -> T_AbstractReg_54 -> T_Place_3636 -> Bool
+d_st'45'rd_6698 v0 v1 v2 v3
   = case coe v3 of
-      C_p'45'slot_3528 v4
-        -> coe d_reg'45'rd_6468 (coe v0) (coe v1) (coe v2)
-      C_p'45'at_3530 v4 v5
-        -> coe d_reg'45'rd_6468 (coe v0) (coe v1) (coe v2)
-      C_p'45'rec_3532 v4 -> coe d_reg'45'in_6464 (coe v0) (coe v2)
+      C_p'45'slot_3638 v4
+        -> coe d_reg'45'rd_6626 (coe v0) (coe v1) (coe v2)
+      C_p'45'at_3640 v4 v5
+        -> coe d_reg'45'rd_6626 (coe v0) (coe v1) (coe v2)
+      C_p'45'rec_3642 v4 -> coe d_reg'45'in_6622 (coe v0) (coe v2)
       _ -> MAlonzo.RTE.mazUnreachableError
 -- Once.CCC.Machine.SMCore.AbstractExec.store-ok?
-d_store'45'ok'63'_6554 ::
+d_store'45'ok'63'_6712 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
-  T_AbstractReg_54 -> T_Place_3526 -> T_LocState_966 -> Bool
-d_store'45'ok'63'_6554 v0 v1 v2 v3
+  T_AbstractReg_54 -> T_Place_3636 -> T_LocState_1022 -> Bool
+d_store'45'ok'63'_6712 v0 v1 v2 v3
   = coe
       MAlonzo.Code.Data.Bool.Base.d__'8743'__24
-      (coe d_st'45'rd_6540 (coe v0) (coe v3) (coe v1) (coe v2))
-      (coe d_place'45'rd_6474 (coe v0) (coe v2) (coe v3))
+      (coe d_st'45'rd_6698 (coe v0) (coe v3) (coe v1) (coe v2))
+      (coe d_place'45'rd_6632 (coe v0) (coe v2) (coe v3))
 -- Once.CCC.Machine.SMCore.AbstractExec.reg-guard
-d_reg'45'guard_6562 ::
+d_reg'45'guard_6720 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
-  Bool -> T_LocState_966 -> T_LocState_966 -> T_LocState_966
-d_reg'45'guard_6562 ~v0 v1 = du_reg'45'guard_6562 v1
-du_reg'45'guard_6562 ::
-  Bool -> T_LocState_966 -> T_LocState_966 -> T_LocState_966
-du_reg'45'guard_6562 v0
+  Bool -> T_LocState_1022 -> T_LocState_1022 -> T_LocState_1022
+d_reg'45'guard_6720 ~v0 v1 = du_reg'45'guard_6720 v1
+du_reg'45'guard_6720 ::
+  Bool -> T_LocState_1022 -> T_LocState_1022 -> T_LocState_1022
+du_reg'45'guard_6720 v0
   = if coe v0
       then coe (\ v1 v2 -> v2)
       else coe
              (\ v1 v2 ->
                 coe
-                  C_mkLocState_1002 (coe d_regs_986 (coe v1))
-                  (coe d_stackMem_988 (coe v1)) (coe d_heapMem_990 (coe v1))
+                  C_mkLocState_1058 (coe d_regs_1042 (coe v1))
+                  (coe d_stackMem_1044 (coe v1)) (coe d_heapMem_1046 (coe v1))
                   (coe MAlonzo.Code.Agda.Builtin.Bool.C_true_10)
-                  (coe d_ev'45'log_994 (coe v1)) (coe d_left_996 (coe v1))
+                  (coe d_ev'45'log_1050 (coe v1)) (coe d_left_1052 (coe v1))
                   (coe MAlonzo.Code.Agda.Builtin.Bool.C_true_10)
-                  (coe d_rdead_1000 (coe v1)))
+                  (coe d_rdead_1056 (coe v1)))
 -- Once.CCC.Machine.SMCore.AbstractExec.load-src
-d_load'45'src_6572 ::
+d_load'45'src_6730 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
-  T_Src_3534 ->
+  T_Src_3644 ->
   T_AbstractReg_54 ->
-  T_LocState_966 -> T_AllocState_1306 -> T_LocState_966
-d_load'45'src_6572 v0 v1
+  T_LocState_1022 -> T_AllocState_1404 -> T_LocState_1022
+d_load'45'src_6730 v0 v1
   = case coe v1 of
-      C_s'45'reg_3536 v2
+      C_s'45'reg_3646 v2
         -> coe
              (\ v3 v4 v5 ->
                 coe
-                  C_mkLocState_1002
-                  (coe du_mv'45'reg_370 (coe d_regs_986 (coe v4)) (coe v2) (coe v3))
-                  (coe d_stackMem_988 (coe v4)) (coe d_heapMem_990 (coe v4))
-                  (coe d_halted_992 (coe v4)) (coe d_ev'45'log_994 (coe v4))
-                  (coe d_left_996 (coe v4)) (coe d_faulted_998 (coe v4))
-                  (coe d_rdead_1000 (coe v4)))
-      C_s'45'word_3538 v2
+                  C_mkLocState_1058
+                  (coe du_mv'45'reg_370 (coe d_regs_1042 (coe v4)) (coe v2) (coe v3))
+                  (coe d_stackMem_1044 (coe v4)) (coe d_heapMem_1046 (coe v4))
+                  (coe d_halted_1048 (coe v4)) (coe d_ev'45'log_1050 (coe v4))
+                  (coe d_left_1052 (coe v4)) (coe d_faulted_1054 (coe v4))
+                  (coe d_rdead_1056 (coe v4)))
+      C_s'45'word_3648 v2
         -> case coe v2 of
-             C_p'45'slot_3528 v3
+             C_p'45'slot_3638 v3
                -> coe
                     (\ v4 v5 v6 ->
                        coe
-                         du_exec'45'load'45'with'45'value_2380 v4
+                         du_exec'45'load'45'with'45'value_2484 v4
                          (coe
-                            du_readLoc_1520 (coe v5)
+                            du_readLoc_1624 (coe v5)
                             (coe
                                MAlonzo.Code.Once.CCC.Machine.Locations.C_AtStack_16
-                               (coe d_current'45'frame_1432 (coe v6)) (coe v3)))
+                               (coe d_current'45'frame_1534 (coe v6)) (coe v3)))
                          v5)
-             C_p'45'at_3530 v3 v4
+             C_p'45'at_3640 v3 v4
                -> coe
                     (\ v5 v6 v7 ->
                        coe
-                         du_exec'45'load'45'at'45'resolved_2476 v4 v5
-                         (d_frame'45'gate_2600
+                         du_exec'45'load'45'at'45'resolved_2580 v4 v5
+                         (d_frame'45'gate_2704
                             (coe v0) (coe v7) (coe v4)
                             (coe
-                               du_sv'45'as'45'loc_2268
-                               (coe du_readReg_172 (coe d_regs_986 (coe v6)) (coe v3))))
+                               du_sv'45'as'45'loc_2372
+                               (coe du_readReg_172 (coe d_regs_1042 (coe v6)) (coe v3))))
                          v6)
-             C_p'45'rec_3532 v3
+             C_p'45'rec_3642 v3
                -> coe
                     (\ v4 v5 v6 ->
                        coe
-                         du_rec'45'load_2422 v4 v3
-                         (coe du_rec'45'gate_2594 (coe v6) (coe v3)) v5)
+                         du_rec'45'load_2526 v4 v3
+                         (coe du_rec'45'gate_2698 (coe v6) (coe v3)) v5)
              _ -> MAlonzo.RTE.mazUnreachableError
-      C_s'45'addr'45'slot_3540 v2
+      C_s'45'addr'45'slot_3650 v2
         -> coe
              (\ v3 v4 v5 ->
                 coe
-                  C_mkLocState_1002
+                  C_mkLocState_1058
                   (coe
-                     du_writeReg_184 (d_regs_986 (coe v4)) v3
+                     du_writeReg_184 (d_regs_1042 (coe v4)) v3
                      (coe
                         C_SV'45'Ptr_68
                         (coe
                            MAlonzo.Code.Once.CCC.Machine.Locations.C_AtStack_16
-                           (coe d_current'45'frame_1432 (coe v5)) (coe v2))))
-                  (coe d_stackMem_988 (coe v4)) (coe d_heapMem_990 (coe v4))
-                  (coe d_halted_992 (coe v4)) (coe d_ev'45'log_994 (coe v4))
-                  (coe d_left_996 (coe v4)) (coe d_faulted_998 (coe v4))
-                  (coe d_rdead_1000 (coe v4)))
-      C_s'45'addr'45'at_3542 v2 v3
+                           (coe d_current'45'frame_1534 (coe v5)) (coe v2))))
+                  (coe d_stackMem_1044 (coe v4)) (coe d_heapMem_1046 (coe v4))
+                  (coe d_halted_1048 (coe v4)) (coe d_ev'45'log_1050 (coe v4))
+                  (coe d_left_1052 (coe v4)) (coe d_faulted_1054 (coe v4))
+                  (coe d_rdead_1056 (coe v4)))
+      C_s'45'addr'45'at_3652 v2 v3
         -> coe
              (\ v4 v5 v6 ->
                 coe
-                  du_exec'45'addr'45'at'45'resolved_2540 v4
-                  (d_block'45'size_1442 (coe v6)) v3
+                  du_exec'45'addr'45'at'45'resolved_2644 v4
+                  (d_block'45'size_1544 (coe v6)) v3
                   (coe
-                     du_heap'45'gate_2620
+                     du_heap'45'gate_2724
                      (coe
-                        du_sv'45'as'45'loc_2268
-                        (coe du_readReg_172 (coe d_regs_986 (coe v5)) (coe v2))))
+                        du_sv'45'as'45'loc_2372
+                        (coe du_readReg_172 (coe d_regs_1042 (coe v5)) (coe v2))))
                   v5)
-      C_s'45'tag_3544 v2
+      C_s'45'tag_3654 v2
         -> coe
              (\ v3 v4 v5 ->
                 coe
-                  C_mkLocState_1002
+                  C_mkLocState_1058
                   (coe
-                     du_writeReg_184 (d_regs_986 (coe v4)) v3
+                     du_writeReg_184 (d_regs_1042 (coe v4)) v3
                      (coe C_SV'45'Tag_70 (coe v2)))
-                  (coe d_stackMem_988 (coe v4)) (coe d_heapMem_990 (coe v4))
-                  (coe d_halted_992 (coe v4)) (coe d_ev'45'log_994 (coe v4))
-                  (coe d_left_996 (coe v4)) (coe d_faulted_998 (coe v4))
-                  (coe d_rdead_1000 (coe v4)))
-      C_s'45'const_3550 v2 v3 v4
+                  (coe d_stackMem_1044 (coe v4)) (coe d_heapMem_1046 (coe v4))
+                  (coe d_halted_1048 (coe v4)) (coe d_ev'45'log_1050 (coe v4))
+                  (coe d_left_1052 (coe v4)) (coe d_faulted_1054 (coe v4))
+                  (coe d_rdead_1056 (coe v4)))
+      C_s'45'const_3660 v2 v3 v4
         -> coe
              (\ v5 v6 v7 ->
                 coe
-                  C_mkLocState_1002
+                  C_mkLocState_1058
                   (coe
-                     du_writeReg_184 (d_regs_986 (coe v6)) v5
+                     du_writeReg_184 (d_regs_1042 (coe v6)) v5
                      (coe
                         C_SV'45'Lit_74 (coe v2) (coe v3)
-                        (coe du_lit'45'value_5028 (coe v0) (coe v3) (coe v4))))
-                  (coe d_stackMem_988 (coe v6)) (coe d_heapMem_990 (coe v6))
-                  (coe d_halted_992 (coe v6)) (coe d_ev'45'log_994 (coe v6))
-                  (coe d_left_996 (coe v6)) (coe d_faulted_998 (coe v6))
-                  (coe d_rdead_1000 (coe v6)))
-      C_s'45'code_3552 v2
+                        (coe du_lit'45'value_5186 (coe v0) (coe v3) (coe v4))))
+                  (coe d_stackMem_1044 (coe v6)) (coe d_heapMem_1046 (coe v6))
+                  (coe d_halted_1048 (coe v6)) (coe d_ev'45'log_1050 (coe v6))
+                  (coe d_left_1052 (coe v6)) (coe d_faulted_1054 (coe v6))
+                  (coe d_rdead_1056 (coe v6)))
+      C_s'45'code_3662 v2
         -> coe
              (\ v3 v4 v5 ->
                 coe
-                  C_mkLocState_1002
+                  C_mkLocState_1058
                   (coe
-                     du_writeReg_184 (d_regs_986 (coe v4)) v3
+                     du_writeReg_184 (d_regs_1042 (coe v4)) v3
                      (coe C_SV'45'Code_76 (coe v2)))
-                  (coe d_stackMem_988 (coe v4)) (coe d_heapMem_990 (coe v4))
-                  (coe d_halted_992 (coe v4)) (coe d_ev'45'log_994 (coe v4))
-                  (coe d_left_996 (coe v4)) (coe d_faulted_998 (coe v4))
-                  (coe d_rdead_1000 (coe v4)))
+                  (coe d_stackMem_1044 (coe v4)) (coe d_heapMem_1046 (coe v4))
+                  (coe d_halted_1048 (coe v4)) (coe d_ev'45'log_1050 (coe v4))
+                  (coe d_left_1052 (coe v4)) (coe d_faulted_1054 (coe v4))
+                  (coe d_rdead_1056 (coe v4)))
       _ -> MAlonzo.RTE.mazUnreachableError
 -- Once.CCC.Machine.SMCore.AbstractExec.store-place
-d_store'45'place_6652 ::
+d_store'45'place_6810 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
   T_AbstractReg_54 ->
-  T_Place_3526 ->
-  T_LocState_966 -> T_AllocState_1306 -> T_LocState_966
-d_store'45'place_6652 v0 v1 v2 v3 v4
+  T_Place_3636 ->
+  T_LocState_1022 -> T_AllocState_1404 -> T_LocState_1022
+d_store'45'place_6810 v0 v1 v2 v3 v4
   = case coe v2 of
-      C_p'45'slot_3528 v5
+      C_p'45'slot_3638 v5
         -> coe
-             d_writeLoc_1718 (coe v0) (coe v3)
+             d_writeLoc_1822 (coe v0) (coe v3)
              (coe
                 MAlonzo.Code.Once.CCC.Machine.Locations.C_AtStack_16
-                (coe d_current'45'frame_1432 (coe v4)) (coe v5))
-             (coe du_readReg_172 (coe d_regs_986 (coe v3)) (coe v1))
-      C_p'45'at_3530 v5 v6
+                (coe d_current'45'frame_1534 (coe v4)) (coe v5))
+             (coe du_readReg_172 (coe d_regs_1042 (coe v3)) (coe v1))
+      C_p'45'at_3640 v5 v6
         -> coe
-             d_exec'45'store'45'at'45'resolved_2510 v0
+             d_exec'45'store'45'at'45'resolved_2614 v0
              (\ v7 ->
                 coe
                   MAlonzo.Code.Data.Bool.Base.du_if_then_else__44
-                  (coe d_freed_1444 v4 v7) (coe (0 :: Integer))
-                  (coe d_block'45'size_1442 v4 v7))
+                  (coe d_freed_1546 v4 v7) (coe (0 :: Integer))
+                  (coe d_block'45'size_1544 v4 v7))
              v6
-             (d_frame'45'gate_2600
+             (d_frame'45'gate_2704
                 (coe v0) (coe v4) (coe v6)
                 (coe
-                   du_sv'45'as'45'loc_2268
-                   (coe du_readReg_172 (coe d_regs_986 (coe v3)) (coe v5))))
-             (coe du_readReg_172 (coe d_regs_986 (coe v3)) (coe v1)) v3
-      C_p'45'rec_3532 v5
+                   du_sv'45'as'45'loc_2372
+                   (coe du_readReg_172 (coe d_regs_1042 (coe v3)) (coe v5))))
+             (coe du_readReg_172 (coe d_regs_1042 (coe v3)) (coe v1)) v3
+      C_p'45'rec_3642 v5
         -> coe
-             d_rec'45'store_2464 (coe v0) (coe v5)
-             (coe du_rec'45'gate_2594 (coe v4) (coe v5))
-             (coe du_reg'45'ok_202 (coe d_regs_986 (coe v3)) (coe v1))
-             (coe du_readReg_172 (coe d_regs_986 (coe v3)) (coe v1)) (coe v3)
+             d_rec'45'store_2568 (coe v0) (coe v5)
+             (coe du_rec'45'gate_2698 (coe v4) (coe v5))
+             (coe du_reg'45'ok_202 (coe d_regs_1042 (coe v3)) (coe v1))
+             (coe du_readReg_172 (coe d_regs_1042 (coe v3)) (coe v1)) (coe v3)
       _ -> MAlonzo.RTE.mazUnreachableError
 -- Once.CCC.Machine.SMCore.AbstractExec.exec-abstract
-d_exec'45'abstract_6680 ::
+d_exec'45'abstract_6838 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
-  T_AbstractInstr_3554 ->
-  T_LocState_966 ->
-  T_AllocState_1306 -> MAlonzo.Code.Agda.Builtin.Sigma.T_Σ_14
-d_exec'45'abstract_6680 v0 v1 v2 v3
+  T_AbstractInstr_3664 ->
+  T_LocState_1022 ->
+  T_AllocState_1404 -> MAlonzo.Code.Agda.Builtin.Sigma.T_Σ_14
+d_exec'45'abstract_6838 v0 v1 v2 v3
   = case coe v1 of
-      C_instr'45'load_3556 v4 v5
+      C_instr'45'load_3666 v4 v5
         -> coe
              MAlonzo.Code.Agda.Builtin.Sigma.C__'44'__32
              (coe
-                du_reg'45'guard_6562
-                (d_load'45'ok'63'_6532 (coe v0) (coe v4) (coe v5) (coe v2)) v2
-                (coe d_load'45'src_6572 v0 v4 v5 v2 v3))
+                du_reg'45'guard_6720
+                (d_load'45'ok'63'_6690 (coe v0) (coe v4) (coe v5) (coe v2)) v2
+                (coe d_load'45'src_6730 v0 v4 v5 v2 v3))
              (coe v3)
-      C_instr'45'store_3558 v4 v5
+      C_instr'45'store_3668 v4 v5
         -> coe
              MAlonzo.Code.Agda.Builtin.Sigma.C__'44'__32
              (coe
-                du_reg'45'guard_6562
-                (d_store'45'ok'63'_6554 (coe v0) (coe v4) (coe v5) (coe v2)) v2
-                (d_store'45'place_6652
+                du_reg'45'guard_6720
+                (d_store'45'ok'63'_6712 (coe v0) (coe v4) (coe v5) (coe v2)) v2
+                (d_store'45'place_6810
                    (coe v0) (coe v4) (coe v5) (coe v2) (coe v3)))
              (coe v3)
-      C_instr'45'call'45'closure_3560
+      C_instr'45'call'45'closure_3670
         -> coe
              MAlonzo.Code.Agda.Builtin.Sigma.C__'44'__32 (coe v2) (coe v3)
-      C_instr'45'sigop_3566 v4 v5 v6
+      C_instr'45'sigop_3676 v4 v5 v6
         -> coe
              MAlonzo.Code.Agda.Builtin.Sigma.C__'44'__32
              (coe
-                C_mkLocState_1002
+                C_mkLocState_1058
                 (coe
                    du_sigop'45'regs_286 (coe v0) (coe v5) (coe v6)
-                   (coe d_out'45'ok_154 (coe d_regs_986 (coe v2)))
+                   (coe d_out'45'ok_154 (coe d_regs_1042 (coe v2)))
                    (coe
-                      du_writeReg_184 (d_regs_986 (coe v2)) (coe C_Output_58)
-                      (d_exec'45'sigop'45'output_4716
+                      du_writeReg_184 (d_regs_1042 (coe v2)) (coe C_Output_58)
+                      (d_exec'45'sigop'45'output_4874
                          (coe v0) (coe v4) (coe v5) (coe v6) (coe v2))))
                 (coe
-                   d_stackMem_988
+                   d_stackMem_1044
                    (coe
-                      d_sigop'45'store_4942 (coe v0) (coe v4) (coe v5) (coe v6)
+                      d_sigop'45'store_5100 (coe v0) (coe v4) (coe v5) (coe v6)
                       (coe v2)))
                 (coe
-                   d_heapMem_990
+                   d_heapMem_1046
                    (coe
-                      d_sigop'45'store_4942 (coe v0) (coe v4) (coe v5) (coe v6)
+                      d_sigop'45'store_5100 (coe v0) (coe v4) (coe v5) (coe v6)
                       (coe v2)))
                 (coe
                    MAlonzo.Code.Data.Bool.Base.d__'8744'__30
-                   (coe du_exec'45'sigop'45'halts_4782 (coe v4) (coe v6) (coe v2))
+                   (coe du_exec'45'sigop'45'halts_4940 (coe v4) (coe v6) (coe v2))
                    (coe
                       MAlonzo.Code.Data.Bool.Base.d_not_22
                       (coe
-                         d_sigop'45'gate_4926 (coe v0) (coe v4) (coe v5) (coe v3) (coe v6)
+                         d_sigop'45'gate_5084 (coe v0) (coe v4) (coe v5) (coe v3) (coe v6)
                          (coe v2))))
                 (coe
                    MAlonzo.Code.Data.List.Base.du__'43''43'__32
-                   (coe d_ev'45'log_994 (coe v2))
-                   (coe du_sigop'45'events_4706 (coe v4) (coe v6) (coe v2)))
-                (coe d_left_996 (coe v2))
+                   (coe d_ev'45'log_1050 (coe v2))
+                   (coe du_sigop'45'events_4864 (coe v4) (coe v6) (coe v2)))
+                (coe d_left_1052 (coe v2))
                 (coe
                    MAlonzo.Code.Data.Bool.Base.d__'8744'__30
-                   (coe du_exec'45'sigop'45'faults_4752 (coe v4) (coe v6) (coe v2))
+                   (coe du_exec'45'sigop'45'faults_4910 (coe v4) (coe v6) (coe v2))
                    (coe
                       MAlonzo.Code.Data.Bool.Base.d__'8744'__30
                       (coe
                          MAlonzo.Code.Data.Bool.Base.d_not_22
                          (coe
-                            d_sigop'45'gate_4926 (coe v0) (coe v4) (coe v5) (coe v3) (coe v6)
+                            d_sigop'45'gate_5084 (coe v0) (coe v4) (coe v5) (coe v3) (coe v6)
                             (coe v2)))
-                      (coe d_faulted_998 (coe v2))))
-                (coe d_rdead_1000 (coe v2)))
+                      (coe d_faulted_1054 (coe v2))))
+                (coe d_rdead_1056 (coe v2)))
              (coe v3)
-      C_instr'45'save'45'closure'45'reg_3568
+      C_instr'45'save'45'closure'45'reg_3678
         -> coe
              MAlonzo.Code.Agda.Builtin.Sigma.C__'44'__32 (coe v2) (coe v3)
-      C_instr'45'alloc'45'heap_3570 v4 v5
+      C_instr'45'alloc'45'heap_3680 v4 v5
         -> coe
              MAlonzo.Code.Agda.Builtin.Sigma.C__'44'__32
              (coe
-                C_mkLocState_1002
+                C_mkLocState_1058
                 (coe
                    du_writeReg_184
-                   (coe du_dropScratch_452 (coe v4) (coe d_regs_986 (coe v2))) v4
+                   (coe du_dropScratch_452 (coe v4) (coe d_regs_1042 (coe v2))) v4
                    (coe
                       C_SV'45'Ptr_68
                       (coe
@@ -7314,141 +7474,141 @@ d_exec'45'abstract_6680 v0 v1 v2 v3
                             MAlonzo.Code.Agda.Builtin.Sigma.d_fst_28
                             (coe
                                MAlonzo.Code.Once.Allocator.AbstractInstance.du_alloc'45'impl_52
-                               (coe d_next'45'heap'45'ref_1440 (coe v3)))))))
-                (coe d_stackMem_988 (coe v2)) (coe d_heapMem_990 (coe v2))
-                (coe d_halted_992 (coe v2)) (coe d_ev'45'log_994 (coe v2))
-                (coe d_left_996 (coe v2)) (coe d_faulted_998 (coe v2))
-                (coe d_rdead_1000 (coe v2)))
+                               (coe d_next'45'heap'45'ref_1542 (coe v3)))))))
+                (coe d_stackMem_1044 (coe v2)) (coe d_heapMem_1046 (coe v2))
+                (coe d_halted_1048 (coe v2)) (coe d_ev'45'log_1050 (coe v2))
+                (coe d_left_1052 (coe v2)) (coe d_faulted_1054 (coe v2))
+                (coe d_rdead_1056 (coe v2)))
              (coe
-                C_mkAllocState_1446 (coe d_current'45'frame_1432 (coe v3))
-                (coe d_saved'45'frames_1434 (coe v3))
-                (coe d_frame'45'slots_1436 (coe v3))
-                (coe d_next'45'slot_1438 (coe v3))
+                C_mkAllocState_1548 (coe d_current'45'frame_1534 (coe v3))
+                (coe d_saved'45'frames_1536 (coe v3))
+                (coe d_frame'45'slots_1538 (coe v3))
+                (coe d_next'45'slot_1540 (coe v3))
                 (coe
                    MAlonzo.Code.Agda.Builtin.Sigma.d_fst_28
                    (coe
                       MAlonzo.Code.Agda.Builtin.Sigma.d_snd_30
                       (coe
                          MAlonzo.Code.Once.Allocator.AbstractInstance.du_alloc'45'impl_52
-                         (coe d_next'45'heap'45'ref_1440 (coe v3)))))
+                         (coe d_next'45'heap'45'ref_1542 (coe v3)))))
                 (coe
-                   d_size'45'with_1294 (coe v5)
-                   (coe d_next'45'heap'45'ref_1440 (coe v3))
-                   (coe d_block'45'size_1442 (coe v3)))
-                (coe d_freed_1444 (coe v3)))
-      C_instr'45'reg'45'op_3572 v4
+                   d_size'45'with_1392 (coe v5)
+                   (coe d_next'45'heap'45'ref_1542 (coe v3))
+                   (coe d_block'45'size_1544 (coe v3)))
+                (coe d_freed_1546 (coe v3)))
+      C_instr'45'reg'45'op_3682 v4
         -> coe
              MAlonzo.Code.Agda.Builtin.Sigma.C__'44'__32
-             (coe d_exec'45'reg'45'op_1260 (coe v0) (coe v4) (coe v2)) (coe v3)
-      C_instr'45'ctrl_3574 v4
+             (coe d_exec'45'reg'45'op_1358 (coe v0) (coe v4) (coe v2)) (coe v3)
+      C_instr'45'ctrl_3684 v4
         -> coe
              MAlonzo.Code.Agda.Builtin.Sigma.C__'44'__32 (coe v2) (coe v3)
-      C_instr'45'free'45'heap_3576 v4
+      C_instr'45'free'45'heap_3686 v4
         -> coe
-             du_freeBlock_5250
-             (coe du_readReg_172 (coe d_regs_986 (coe v2)) (coe C_Input1_56))
+             du_freeBlock_5408
+             (coe du_readReg_172 (coe d_regs_1042 (coe v2)) (coe C_Input1_56))
              (coe v2) (coe v3)
-      C_instr'45'room_3578 v4
+      C_instr'45'room_3688 v4
         -> coe
              MAlonzo.Code.Agda.Builtin.Sigma.C__'44'__32 (coe v2) (coe v3)
-      C_instr'45'free'45'chain_3580 v4
+      C_instr'45'free'45'chain_3690 v4
         -> coe
-             d_chainFree_5334 (coe v0) (coe v4)
-             (coe d_next'45'heap'45'ref_1440 (coe v3))
-             (coe du_readReg_172 (coe d_regs_986 (coe v2)) (coe C_Output_58))
-             (coe du_readReg_172 (coe d_regs_986 (coe v2)) (coe C_Input1_56))
+             d_chainFree_5492 (coe v0) (coe v4)
+             (coe d_next'45'heap'45'ref_1542 (coe v3))
+             (coe du_readReg_172 (coe d_regs_1042 (coe v2)) (coe C_Output_58))
+             (coe du_readReg_172 (coe d_regs_1042 (coe v2)) (coe C_Input1_56))
              (coe v2) (coe v3)
       _ -> MAlonzo.RTE.mazUnreachableError
 -- Once.CCC.Machine.SMCore.AbstractExec.exec-trace
-d_exec'45'trace_6682 ::
+d_exec'45'trace_6840 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
-  [T_AbstractInstr_3554] ->
-  T_LocState_966 ->
-  T_AllocState_1306 -> MAlonzo.Code.Agda.Builtin.Sigma.T_Σ_14
-d_exec'45'trace_6682 v0 v1 v2 v3
+  [T_AbstractInstr_3664] ->
+  T_LocState_1022 ->
+  T_AllocState_1404 -> MAlonzo.Code.Agda.Builtin.Sigma.T_Σ_14
+d_exec'45'trace_6840 v0 v1 v2 v3
   = case coe v1 of
       []
         -> coe
              MAlonzo.Code.Agda.Builtin.Sigma.C__'44'__32 (coe v2) (coe v3)
       (:) v4 v5
-        -> let v6 = d_halted_992 (coe v2) in
+        -> let v6 = d_halted_1048 (coe v2) in
            coe
              (if coe v6
                 then coe
                        MAlonzo.Code.Agda.Builtin.Sigma.C__'44'__32 (coe v2) (coe v3)
                 else coe
-                       d_exec'45'trace_6682 (coe v0) (coe v5)
+                       d_exec'45'trace_6840 (coe v0) (coe v5)
                        (coe
                           MAlonzo.Code.Agda.Builtin.Sigma.d_fst_28
-                          (coe d_exec'45'abstract_6680 (coe v0) (coe v4) (coe v2) (coe v3)))
+                          (coe d_exec'45'abstract_6838 (coe v0) (coe v4) (coe v2) (coe v3)))
                        (coe
                           MAlonzo.Code.Agda.Builtin.Sigma.d_snd_30
-                          (coe d_exec'45'abstract_6680 (coe v0) (coe v4) (coe v2) (coe v3))))
+                          (coe d_exec'45'abstract_6838 (coe v0) (coe v4) (coe v2) (coe v3))))
       _ -> MAlonzo.RTE.mazUnreachableError
 -- Once.CCC.Machine.SMCore.AbstractExec.load-pass
-d_load'45'pass_6800 ::
+d_load'45'pass_6958 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
-  T_Src_3534 ->
+  T_Src_3644 ->
   T_AbstractReg_54 ->
-  T_LocState_966 ->
-  T_AllocState_1306 ->
+  T_LocState_1022 ->
+  T_AllocState_1404 ->
   MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12 ->
   MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12
-d_load'45'pass_6800 = erased
+d_load'45'pass_6958 = erased
 -- Once.CCC.Machine.SMCore.AbstractExec.store-pass
-d_store'45'pass_6822 ::
+d_store'45'pass_6980 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
   T_AbstractReg_54 ->
-  T_Place_3526 ->
-  T_LocState_966 ->
-  T_AllocState_1306 ->
+  T_Place_3636 ->
+  T_LocState_1022 ->
+  T_AllocState_1404 ->
   MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12 ->
   MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12
-d_store'45'pass_6822 = erased
+d_store'45'pass_6980 = erased
 -- Once.CCC.Machine.SMCore.AbstractExec.guard-true
-d_guard'45'true_6842 ::
+d_guard'45'true_7000 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
   Bool ->
-  T_LocState_966 ->
-  T_LocState_966 ->
+  T_LocState_1022 ->
+  T_LocState_1022 ->
   MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12 ->
   MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12
-d_guard'45'true_6842 = erased
+d_guard'45'true_7000 = erased
 -- Once.CCC.Machine.SMCore.AbstractExec.guard-fault
-d_guard'45'fault_6858 ::
+d_guard'45'fault_7016 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
   Bool ->
-  T_LocState_966 ->
-  T_LocState_966 ->
+  T_LocState_1022 ->
+  T_LocState_1022 ->
   MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12 ->
   MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12
-d_guard'45'fault_6858 = erased
+d_guard'45'fault_7016 = erased
 -- Once.CCC.Machine.SMCore.AbstractExec.guard-keeps
-d_guard'45'keeps_6878 ::
+d_guard'45'keeps_7036 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
-  (T_LocState_966 -> ()) ->
+  (T_LocState_1022 -> ()) ->
   Bool ->
-  T_LocState_966 -> T_LocState_966 -> AgdaAny -> AgdaAny -> AgdaAny
-d_guard'45'keeps_6878 ~v0 ~v1 v2 ~v3 ~v4 v5 v6
-  = du_guard'45'keeps_6878 v2 v5 v6
-du_guard'45'keeps_6878 :: Bool -> AgdaAny -> AgdaAny -> AgdaAny
-du_guard'45'keeps_6878 v0 v1 v2 = if coe v0 then coe v2 else coe v1
+  T_LocState_1022 -> T_LocState_1022 -> AgdaAny -> AgdaAny -> AgdaAny
+d_guard'45'keeps_7036 ~v0 ~v1 v2 ~v3 ~v4 v5 v6
+  = du_guard'45'keeps_7036 v2 v5 v6
+du_guard'45'keeps_7036 :: Bool -> AgdaAny -> AgdaAny -> AgdaAny
+du_guard'45'keeps_7036 v0 v1 v2 = if coe v0 then coe v2 else coe v1
 -- Once.CCC.Machine.SMCore.AbstractExec.exec-trace-cons
-d_exec'45'trace'45'cons_6912 ::
+d_exec'45'trace'45'cons_7070 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
-  T_AbstractInstr_3554 ->
-  [T_AbstractInstr_3554] ->
-  T_LocState_966 ->
-  T_AllocState_1306 ->
+  T_AbstractInstr_3664 ->
+  [T_AbstractInstr_3664] ->
+  T_LocState_1022 ->
+  T_AllocState_1404 ->
   MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12 ->
   MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12
-d_exec'45'trace'45'cons_6912 = erased
+d_exec'45'trace'45'cons_7070 = erased
 -- Once.CCC.Machine.SMCore.AbstractExec.exec-trace-single
-d_exec'45'trace'45'single_6958 ::
+d_exec'45'trace'45'single_7116 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
-  T_AbstractInstr_3554 ->
-  T_LocState_966 ->
-  T_AllocState_1306 ->
+  T_AbstractInstr_3664 ->
+  T_LocState_1022 ->
+  T_AllocState_1404 ->
   MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12 ->
   MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12
-d_exec'45'trace'45'single_6958 = erased
+d_exec'45'trace'45'single_7116 = erased
