@@ -129,7 +129,7 @@ module _ {Γ : Cx} (ρ : Env Γ) where
               → (∀ e x → Lᶜ ρ old e x ≈ Lᶜ ρ new e x) → ∀ e x → Lᶜ ρ (pickL v old new) e x ≈ Lᶜ ρ old e x
   pickL-sound (forward-monoid m) old new same e x = ≈-sym (same e x)
   pickL-sound (general r)        old new same e x = ≈-sym (same e x)
-  pickL-sound (store-map m)      old new same e x = ≈-refl
+  pickL-sound (store-map m)      old new same e x = ≈-sym (same e x)
 
   -- ★★ THE REWRITE AT ONE COMPOSITE RUNS AS THE COMPOSITE
   lentAt-sound : ∀ {F S X R} (ds : Defs Γ) (a : SrcPath) (p : lentOn ≡ Data.Bool.true) (alg : LAlg Γ F X R) (q : Tm Γ One S X)

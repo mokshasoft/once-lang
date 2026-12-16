@@ -74,7 +74,7 @@ module _ {Γ} (ds : Defs Γ) {Z : List Sig} where
   pickL-ops : ∀ {E A B} (v : Verdict) (old new : Tm Γ E A B) → P ds old ⊆ Z → P ds new ⊆ Z → P ds (pickL v old new) ⊆ Z
   pickL-ops (forward-monoid m) old new ho hn = hn
   pickL-ops (general r)        old new ho hn = hn
-  pickL-ops (store-map m)      old new ho hn = ho
+  pickL-ops (store-map m)      old new ho hn = hn
 
   -- ★ the rewrite at one composite calls only the composite's ops
   lentAt-ops : ∀ {F S X R} (D : Defs Γ) (a : SrcPath) (p : lentOn ≡ Data.Bool.true) (alg : LAlg Γ F X R) (q : Tm Γ One S X)
