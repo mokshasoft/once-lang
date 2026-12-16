@@ -31,7 +31,7 @@ open import Data.Product.Base using (_×_; _,_; proj₁)
 open import Data.Sum using (inj₁; inj₂)
 open import Data.Unit.Base using (⊤; tt)
 open import Once.LinCore.Core.Syntax fmt
-open import Once.LinCore.CoreOpt.Structural fmt using (Smc; smc?)
+open import Once.LinCore.CoreOpt.Structural fmt using (Still; still?)
 open import Once.LinCore.CoreOpt.Rewrite fmt using (m1; m2; blk?; gd?; wordsOnly; KEnv; kid; kω; kωᶜ; k⊗; kno; sub; go; goIt; subBev; subFst; subSnd; onlyId; WalkV; wv-L; wv-N; wv-no; walkV; evL; evN; reroundL; reroundN; keepL; keepN)
 open import Once.LinCore.CoreOpt.Lifted fmt
 open import Once.LinCore.CoreOpt.KnownTag fmt using (Arm; al; ar; Sd; sk; ss; Pd; pd; afterA; afterSd; afterP; liftA; liftS; combA; combS; distA; fromP; DistV; dv; nv; distV; sd?; pd?; sdComp; pick; foldTm; caseK; CaseV; cv; ncv; caseV; liftCaseK; liftK; CompV; cv-lamω; cv-case; cv-lift; cv-other; compV; ktT; ktE; ktC; ktIter; ktIt; kt)
@@ -44,11 +44,13 @@ open import Once.LinCore.CoreOpt.AccLoop fmt using (accAt; accLeaf; PureFd; pure
   TlO; to-ev; to-∘; to-b; to-other; tlO; tailByO; ac?; acBy; AcV; av; av-other; acV; acFn; FnV; fv; fv-other; fnV;
   loopF; loopC; loopR; loopB; roundW; CsV; cs-case; cs-other; csV; castP; consP; consT; armCall; armBy; callFd; RdV; rd-fst;
   rd-snd; rd-other; rdV; armStep; stepBy; stepFd; stepMv; PlTo; plF?; fdTail; kcTail; tailE; tailO; tailBev; tailFst; tailSnd;
-  tailLend; postE; preE; tailEv; moveO; postO; kNo)
+  callT; builtArms; tailLend; postE; preE; tailEv; moveO; postO; kNo)
 open import Once.SourcePath using (SrcPath)
 open import Once.LinCore.Core.BoolSwap fmt using (isBool)
 open import Relation.Binary.PropositionalEquality using (refl)
-open import Data.Bool.Base using (Bool; true; false)
+open import Data.Bool.Base using (Bool; true; false; if_then_else_; _∧_)
+open import Data.Maybe.Base using (is-just)
+open import Once.LinCore.CoreOpt.Recognise.Tree fmt using (layerOf)
 open import Once.LinCore.CoreOpt.ExpMap fmt using (Mp; mp-ev; mp-lift; mp-pre; MpV; mpv; mp?; mpSub; expG; expMap)
 import Data.Bool
 open import Once.LinCore.CoreOpt.MaybeLaws fmt using (OkM; okTriv; m1-ok; m2-ok; bind-ok)
@@ -745,7 +747,7 @@ module _ {Γ} (ds : Defs Γ) {Z : List Sig} where
 
     -- (the structural filter keeps what it keeps)
     pureFd-ok : ∀ {E S T Y} {q : Tm Γ E S T} {π : Pos T Y} {Q : Fd q π → Set} (md : Maybe (Fd q π)) → OkM Q md → OkM (λ r → Q (proj₁ r)) (pureFd md)
-    pureFd-ok (just d) qd = m1-ok {Q₁ = λ _ → ⊤} (smc? (enTm (fdRest d))) (okTriv (smc? (enTm (fdRest d)))) (λ _ _ → qd)
+    pureFd-ok (just d) qd = m1-ok {Q₁ = λ _ → ⊤} (still? (enTm (fdRest d))) (okTriv (still? (enTm (fdRest d)))) (λ _ _ → qd)
     pureFd-ok nothing  qd = tt
 
     -- the nil arm's call and the cons arm's step
@@ -812,11 +814,16 @@ module _ {Γ} (ds : Defs Γ) {Z : List Sig} where
                 (λ t ht → castP-ok l (Fn many g A B) (μt F) t ht) (armStep-ok (consP l (Fn many g A B)) k (r⊆ {xs = P ds n} h)))
     loopC-ok l alg cs-other h = tt
 
-    loopF-ok : ∀ {X F g A B} (ml : Maybe (LoopL F)) (alg : Tm Γ X (LF∙ F (Fn many g A B)) (Fn many g A B)) → P ds alg ⊆ Z
-             → OkM (λ t → P ds t ⊆ Z) (loopF ml alg)
-    loopF-ok (just l-list) alg h = loopC-ok l-list alg (csV alg) h
-    loopF-ok (just l-nat)  alg h = loopC-ok l-nat alg (csV alg) h
-    loopF-ok nothing       alg h = tt
+    -- (a tree's fold, its call beside it: its ops are the algebra's)
+    ifOk : ∀ {X T C} b {t : Tm Γ X T C} → P ds t ⊆ Z → OkM (λ t′ → P ds t′ ⊆ Z) (if b then just t else nothing)
+    ifOk true  q = q
+    ifOk false q = tt
+
+    loopF-ok : ∀ {X F g A B} (ml : Maybe (LoopL F)) pa (alg : Tm Γ X (LF∙ F (Fn many g A B)) (Fn many g A B)) → P ds alg ⊆ Z
+             → OkM (λ t → P ds t ⊆ Z) (loopF ml pa alg)
+    loopF-ok (just l-list) pa alg h = loopC-ok l-list alg (csV alg) h
+    loopF-ok (just l-nat)  pa alg h = loopC-ok l-nat alg (csV alg) h
+    loopF-ok {F = F} nothing pa alg h = ifOk (is-just (layerOf F) ∧ builtArms alg (csV alg)) (⊆++ {xs = P ds alg ++ []} (⊆++ {xs = P ds alg} h ⊆[]) ⊆[])
 
     loopK-ok : ∀ {E X g A B} (c : Tm Γ E X (Fn many g A B)) (mb : Maybe (LTm Γ (X ⊗t A) B)) → (P ds c ⊆ Z → OkM (λ b → P ds b ⊆ Z) mb)
              → OkM KOk (m1 (kc-loop c) mb)
@@ -824,7 +831,7 @@ module _ {Γ} (ds : Defs Γ) {Z : List Sig} where
     loopK-ok c nothing  h = tt
 
     acFn-ok : ∀ {E Xa F C} {at : SrcPath} (alg : Tm Γ Xa (LF∙ F C) C) (v : FnV C) → OkM KOk (acFn {E = E} {at = at} alg v)
-    acFn-ok {F = F} alg (fv g A B) = loopK-ok _ (loopF (loopL? F) alg) (λ hc → loopF-ok (loopL? F) alg hc)
+    acFn-ok {F = F} {at = pa} alg (fv g A B) = loopK-ok _ (loopF (loopL? F) pa alg) (λ hc → loopF-ok (loopL? F) pa alg hc)
     acFn-ok alg fv-other            = tt
 
     acBy-ok : ∀ {E X Y} (c : Tm Γ E X Y) (v : AcV c) → OkM KOk (acBy c v)

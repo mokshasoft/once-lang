@@ -4,7 +4,7 @@
 ------------------------------------------------------------------------
 -- Once.LinCore.CoreOpt.StructuralLaws — plan 0.159: ★ A TERM THAT IS STRUCTURE (`CoreOpt.Structural`) RETURNS A
 -- VALUE AT ONCE, a function of its input alone: `sm-ret` (the symmetric monoidal maps), `pu-ret` (with drops,
--- injections and constants).
+-- injections and constants), `still-ret` (with a copy of the lent environment: a function of that and the input).
 ------------------------------------------------------------------------
 
 {-# OPTIONS --guardedness #-}
@@ -14,7 +14,7 @@ open import Once.IR.Semantics.Trace using (FFIAnswers)
 
 module Once.LinCore.CoreOpt.StructuralLaws (fmt : TargetNum) (ans : FFIAnswers) where
 
-open import Data.Product.Base using (_,_; proj₁; proj₂)
+open import Data.Product.Base using (_×_; _,_; proj₁; proj₂)
 open import Data.Sum.Base using (inj₁; inj₂)
 open import Data.Unit.Base using (tt)
 open import Once.IR.Semantics.Iterative using (return∞)
@@ -78,3 +78,39 @@ module _ {Γ : Cx} (ρ : Env Γ) where
   pu-ret (p-b f) e x         = pu-ret f tt x
   pu-ret (p-fst f) e x       = pu-ret f (proj₁ e) x
   pu-ret (p-snd f) e x       = pu-ret f (proj₂ e) x
+
+  -- a still map's value: its parts may read the lent environment, by copying it
+  stillV : ∀ {E A B} {t : Tm Γ E A B} → Still t → ⟦ E ⟧ → ⟦ A ⟧ → ⟦ B ⟧
+  stillV (t-pure p) e x       = puV p x
+  stillV t-copy e x           = e
+  stillV (t-∘ f g) e x        = stillV f e (stillV g e x)
+  stillV (t-⊗ f g) e (a , b)  = stillV f e a , stillV g e b
+  stillV (t-b f) e x          = stillV f tt x
+  stillV (t-fst f) e x        = stillV f (proj₁ e) x
+  stillV (t-snd f) e x        = stillV f (proj₂ e) x
+
+  still-ret : ∀ {E A B} {t : Tm Γ E A B} (s : Still t) e x → Lᶜ ρ t e x ≈ return∞ (stillV s e x)
+  still-ret (t-pure p) e x      = pu-ret p e x
+  still-ret t-copy e x          = ≈-refl
+  still-ret (t-∘ f g) e x       = ≈-trans (>>=-cong (still-ret g e x) (λ _ → ≈-refl)) (≈-trans ret-bind (still-ret f e (stillV g e x)))
+  still-ret (t-⊗ f g) e (a , b) =
+    ≈-trans (>>=-cong (still-ret f e a) (λ _ → ≈-refl)) (≈-trans ret-bind (≈-trans (>>=-cong (still-ret g e b) (λ _ → ≈-refl)) ret-bind))
+  still-ret (t-b f) e x         = still-ret f tt x
+  still-ret (t-fst f) e x       = still-ret f (proj₁ e) x
+  still-ret (t-snd f) e x       = still-ret f (proj₂ e) x
+
+-- the parts of a still map are still
+still-∘ : ∀ {Γ E A B C} {f : Tm Γ E B C} {g : Tm Γ E A B} → Still (f ∘l g) → Still f × Still g
+still-∘ (t-pure (p-smc (s-∘ f g))) = t-pure (p-smc f) , t-pure (p-smc g)
+still-∘ (t-pure (p-∘ f g))         = t-pure f , t-pure g
+still-∘ (t-∘ f g)                  = f , g
+
+still-⊗ : ∀ {Γ E A B C D} {f : Tm Γ E A B} {g : Tm Γ E C D} → Still (f ⊗l g) → Still f × Still g
+still-⊗ (t-pure (p-smc (s-⊗ f g))) = t-pure (p-smc f) , t-pure (p-smc g)
+still-⊗ (t-pure (p-⊗ f g))         = t-pure f , t-pure g
+still-⊗ (t-⊗ f g)                  = f , g
+
+still-b : ∀ {Γ E A B} {f : Tm Γ One A B} → Still (blift {E = E} f) → Still f
+still-b (t-pure (p-smc (s-b f))) = t-pure (p-smc f)
+still-b (t-pure (p-b f))         = t-pure f
+still-b (t-b f)                  = f

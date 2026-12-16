@@ -7,13 +7,15 @@
 -- `CoreOpt.KnownClosureLaws` asks of every closure the call rule's search takes).
 --
 --   1. a value left at a leaf, RUN there (`runAt`): the continuation a tail call leaves. A structural map
---      commutes with it (`pl-run`), since the map emits no event (`Smc`) and moves the leaf (`Pl`).
+--      commutes with it (`pl-run`), since the map emits no event (`Still`) and moves the leaf (`Pl`).
 --   2. a body whose last event-free use of `k` is its tail call is its step, then `k` on the step's result
 --      (`TailE`, `TailO`: `k` lent or owned).
---   3. an arm computes its closure at once (`Smc`), whose call is the arm's body (`Calls`), for the cons arm
+--   3. an arm computes its closure at once (`Still`), whose call is the arm's body (`Calls`), for the cons arm
 --      its step and then the call of `k` (`Steps`).
 --   4. the fold, by the list's induction: its value is the arms' closures nested, and the call runs a step per
 --      layer, then the nil arm's body — the walk (`Meaning.walkL`, the loop's meaning by `blk-coh`).
+--   5. a tree's fold whose arms build closures returns at once (`cata-ret`, any functor), and its call is the call
+--      of its answer put beside it (`AccLoop.callT`).
 ------------------------------------------------------------------------
 
 {-# OPTIONS --guardedness #-}
@@ -23,11 +25,12 @@ open import Once.IR.Semantics.Trace using (FFIAnswers)
 
 module Once.LinCore.CoreOpt.AccLoopLaws (fmt : TargetNum) (ans : FFIAnswers) where
 
-open import Data.Maybe.Base using (Maybe; just; nothing)
+open import Data.Bool.Base using (Bool; true; false; if_then_else_; _∧_)
+open import Data.Maybe.Base using (Maybe; just; nothing; is-just)
 open import Data.Product.Base using (Σ; _,_; proj₁; proj₂)
 open import Data.Sum.Base using (inj₁; inj₂)
 open import Data.Unit.Base using (tt)
-open import Relation.Binary.PropositionalEquality.Core using (refl)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl)
 open import Once.SourcePath using (SrcPath)
 open import Once.IR.Semantics.Iterative using (T∞; return∞; _>>=∞_; fmap∞)
 open import Once.LinCore.Core.Syntax fmt
@@ -44,12 +47,48 @@ open import Once.LinCore.CoreOpt.KnownClosure fmt
          pl-a₁; pl-a₂; pl-a₃; pl-a⁻₁; pl-a⁻₂; pl-a⁻₃; pl-sl; pl-sr; pl-ρ; pl-ρ⁻; pl-λ; pl-λ⁻; pl-b; plTm; pl?;
          Fd; fd-k; fd-f; fd-g; fd-l; fd-r; fd-b; fdX; fdRest; fdBody; enTm; fd?; orM; PlAt; bodyTm)
 open import Once.LinCore.CoreOpt.Structural fmt
-open import Once.LinCore.CoreOpt.StructuralLaws fmt ans using (smV; sm-ret)
+open import Once.LinCore.CoreOpt.StructuralLaws fmt ans using (stillV; still-ret; still-∘; still-⊗; still-b)
 open import Once.LinCore.CoreOpt.LeafInvariant fmt using (orM-ok)
 open import Once.LinCore.CoreOpt.KnownClosureLaws fmt ans using (Calls; KcS; module Found; putF; pl-sound; fnD; fd-sound; fd-call; dropL)
+open import Once.LinCore.CoreOpt.Recognise.Tree fmt using (layerOf)
 open import Once.LinCore.CoreOpt.AccLoop fmt
 
+------------------------------------------------------------------------
+-- A fold whose algebra returns at once returns at once, whatever its functor
+------------------------------------------------------------------------
+
+mutual
+  cataV : ∀ F {X : Set} → (FS F X → X) → Mu F → X
+  cataV F v (inμ w) = v (travV F F v w)
+
+  travV : ∀ F G {X : Set} → (FS F X → X) → FS G (Mu F) → FS G X
+  travV F Idf      v y        = cataV F v y
+  travV F Kone     v y        = y
+  travV F Kzero    v ()
+  travV F (Kb b)   v y        = y
+  travV F (Kμ H)   v y        = y
+  travV F (G ⊕f H) v (inj₁ y) = inj₁ (travV F G v y)
+  travV F (G ⊕f H) v (inj₂ y) = inj₂ (travV F H v y)
+  travV F (G ⊗f H) v (y , z)  = travV F G v y , travV F H v z
+
 module _ {Γ : Cx} (ρ : Env Γ) where
+  mutual
+    cata-ret : ∀ F {X : Set} {alg : FS F X → T∞ X} (v : FS F X → X) → (∀ y → alg y ≈ return∞ (v y)) → ∀ l
+             → Sem.cataC ρ F alg l ≈ return∞ (cataV F v l)
+    cata-ret F v h (inμ w) = ≈-trans (>>=-cong (trav-ret F F v h w) (λ _ → ≈-refl)) (≈-trans ret-bind (h (travV F F v w)))
+
+    trav-ret : ∀ F G {X : Set} {alg : FS F X → T∞ X} (v : FS F X → X) → (∀ y → alg y ≈ return∞ (v y)) → ∀ w
+             → Sem.travC ρ F G alg w ≈ return∞ (travV F G v w)
+    trav-ret F Idf      v h y        = cata-ret F v h y
+    trav-ret F Kone     v h y        = ≈-refl
+    trav-ret F Kzero    v h ()
+    trav-ret F (Kb b)   v h y        = ≈-refl
+    trav-ret F (Kμ H)   v h y        = ≈-refl
+    trav-ret F (G ⊕f H) v h (inj₁ y) = ≈-trans (>>=-cong (trav-ret F G v h y) (λ _ → ≈-refl)) ret-bind
+    trav-ret F (G ⊕f H) v h (inj₂ y) = ≈-trans (>>=-cong (trav-ret F H v h y) (λ _ → ≈-refl)) ret-bind
+    trav-ret F (G ⊗f H) v h (y , z)  =
+      ≈-trans (>>=-cong (trav-ret F G v h y) (λ _ → ≈-refl)) (≈-trans ret-bind (≈-trans (>>=-cong (trav-ret F H v h z) (λ _ → ≈-refl)) ret-bind))
+
   open Found ρ using (FOk; LeafOk; fdW?-ok; kcAt-ok; kcLeaf-ok)
   open Calls
 
@@ -82,11 +121,11 @@ module _ {Γ : Cx} (ρ : Env Γ) where
     fuse M h j = ≈-sym (gen M h (λ y → return∞ (j y)) (λ x → j (h x)) (λ _ → ≈-refl))
 
     -- a pair whose other half is structural: that half is its value
-    pairL : ∀ {E A B C D} (f : Tm Γ E A B) {g : Tm Γ E C D} (s : Smc g) e a b → Lᶜ ρ (f ⊗l g) e (a , b) ≈ fmap∞ (_, smV ρ s b) (Lᶜ ρ f e a)
-    pairL f s e a b = >>=-cong ≈-refl (λ a′ → ≈-trans (>>=-cong (sm-ret ρ s e b) (λ _ → ≈-refl)) ret-bind)
+    pairL : ∀ {E A B C D} (f : Tm Γ E A B) {g : Tm Γ E C D} (s : Still g) e a b → Lᶜ ρ (f ⊗l g) e (a , b) ≈ fmap∞ (_, stillV ρ s e b) (Lᶜ ρ f e a)
+    pairL f s e a b = >>=-cong ≈-refl (λ a′ → ≈-trans (>>=-cong (still-ret ρ s e b) (λ _ → ≈-refl)) ret-bind)
 
-    pairR : ∀ {E A B C D} {f : Tm Γ E A B} (g : Tm Γ E C D) (s : Smc f) e a b → Lᶜ ρ (f ⊗l g) e (a , b) ≈ fmap∞ (smV ρ s a ,_) (Lᶜ ρ g e b)
-    pairR g s e a b = ≈-trans (>>=-cong (sm-ret ρ s e a) (λ _ → ≈-refl)) ret-bind
+    pairR : ∀ {E A B C D} {f : Tm Γ E A B} (g : Tm Γ E C D) (s : Still f) e a b → Lᶜ ρ (f ⊗l g) e (a , b) ≈ fmap∞ (stillV ρ s e a ,_) (Lᶜ ρ g e b)
+    pairR g s e a b = ≈-trans (>>=-cong (still-ret ρ s e a) (λ _ → ≈-refl)) ret-bind
 
     -- a run inside a frame before a map, and after it: the frame taken outside
     framed : ∀ {X₁ X₂ Y Z W W′ : Set} (R : T∞ X₁) (N : X₁ → T∞ X₂) (M : T∞ Y) (R′ : Y → T∞ X₂) (h : X₁ → W) (j : X₂ → Z) (h′ : Y → W′)
@@ -101,21 +140,24 @@ module _ {Γ : Cx} (ρ : Env Γ) where
               (≈-sym (≈-trans (>>=-cong hm (λ _ → ≈-refl)) (half M h′ r (λ y → fmap∞ j (R′ y)) hr))))))
 
   -- ★ a run at a leaf then a structural map is the map then the run at the moved leaf
-  pl-run : ∀ {E T U Y X} {w : Tm Γ E T U} {σ : Pos U Y} {σ₀ : Pos T Y} (p : Pl w σ σ₀) → Smc (plTm p X)
+  pl-run : ∀ {E T U Y X} {w : Tm Γ E T U} {σ : Pos U Y} {σ₀ : Pos T Y} (p : Pl w σ σ₀) → Still (plTm p X)
          → ∀ (k : ⟦ X ⟧ → T∞ ⟦ Y ⟧) e v → (runAt σ₀ k v >>=∞ Lᶜ ρ w e) ≈ (Lᶜ ρ (plTm p X) e v >>=∞ runAt σ k)
   pl-run pl-id s k e v = ≈-trans bind-return (≈-sym ret-bind)
-  pl-run {X = X} (pl-∘ {f = f} {g} {π} {π₁} {π₀} p p′) (s-∘ s₁ s₂) k e v =
+  pl-run {X = X} (pl-∘ {f = f} {g} {π} {π₁} {π₀} p p′) s k e v =
     ≈-trans (≈-sym (bind-assoc (runAt π₀ k v) (Lᶜ ρ g e) (Lᶜ ρ f e)))
       (≈-trans (>>=-cong (pl-run p′ s₂ k e v) (λ _ → ≈-refl))
         (≈-trans (bind-assoc (Lᶜ ρ (plTm p′ X) e v) (runAt π₁ k) (Lᶜ ρ f e))
           (≈-trans (>>=-cong ≈-refl (λ u → pl-run p s₁ k e u))
             (≈-sym (bind-assoc (Lᶜ ρ (plTm p′ X) e v) (Lᶜ ρ (plTm p X) e) (runAt π k))))))
-  pl-run {X = X} (pl-⊗l {D = D₁} {f = f} {π} {π₀} p g) (s-⊗ s₁ s₂) k e (a , b) =
-    framed (runAt π₀ k a) (Lᶜ ρ f e) (Lᶜ ρ (plTm p X) e a) (runAt π k) (_, b) (_, smV ρ s₂ b) (_, smV ρ s₂ b) (Lᶜ ρ (f ⊗l g) e) (runAt {X = X} (pl {B = D₁} π) k)
+    where s₁ = proj₁ (still-∘ s) ; s₂ = proj₂ (still-∘ s)
+  pl-run {X = X} (pl-⊗l {D = D₁} {f = f} {π} {π₀} p g) s k e (a , b) =
+    framed (runAt π₀ k a) (Lᶜ ρ f e) (Lᶜ ρ (plTm p X) e a) (runAt π k) (_, b) (_, stillV ρ s₂ e b) (_, stillV ρ s₂ e b) (Lᶜ ρ (f ⊗l g) e) (runAt {X = X} (pl {B = D₁} π) k)
       (λ a′ → pairL f s₂ e a′ b) (pairL (plTm p X) s₂ e a b) (λ _ → ≈-refl) (pl-run p s₁ k e a)
-  pl-run {X = X} (pl-⊗r {B = B₁} {g = g} {π} {π₀} f p) (s-⊗ s₁ s₂) k e (a , b) =
-    framed (runAt π₀ k b) (Lᶜ ρ g e) (Lᶜ ρ (plTm p X) e b) (runAt π k) (a ,_) (smV ρ s₁ a ,_) (smV ρ s₁ a ,_) (Lᶜ ρ (f ⊗l g) e) (runAt {X = X} (pr {A = B₁} π) k)
+    where s₁ = proj₁ (still-⊗ s) ; s₂ = proj₂ (still-⊗ s)
+  pl-run {X = X} (pl-⊗r {B = B₁} {g = g} {π} {π₀} f p) s k e (a , b) =
+    framed (runAt π₀ k b) (Lᶜ ρ g e) (Lᶜ ρ (plTm p X) e b) (runAt π k) (a ,_) (stillV ρ s₁ e a ,_) (stillV ρ s₁ e a ,_) (Lᶜ ρ (f ⊗l g) e) (runAt {X = X} (pr {A = B₁} π) k)
       (λ b′ → pairR g s₁ e a b′) (pairR (plTm p X) s₁ e a b) (λ _ → ≈-refl) (pl-run p s₂ k e b)
+    where s₁ = proj₁ (still-⊗ s) ; s₂ = proj₂ (still-⊗ s)
   pl-run {E} (pl-a₁ {A} {B} {C} {π = σ}) s k e ((a , b) , c) =
     ≈-trans (gen₂ (runAt σ k a) (_, b) (_, c) (Lᶜ ρ (lassoc {A = A} {B} {C} {E = E}) e) (_, (b , c)) (λ _ → ≈-refl)) (≈-sym ret-bind)
   pl-run {E} (pl-a₂ {A} {B} {C} {π = σ}) s k e ((a , b) , c) =
@@ -138,7 +180,7 @@ module _ {Γ : Cx} (ρ : Env Γ) where
   pl-run pl-ρ⁻ s k e a         = ≈-sym ret-bind
   pl-run {E} (pl-λ {A} {π = σ}) s k e (tt , a)  = ≈-trans (half (runAt σ k a) (tt ,_) (Lᶜ ρ (lul {A = A} {E = E}) e) return∞ (λ _ → ≈-refl)) (≈-trans bind-return (≈-sym ret-bind))
   pl-run pl-λ⁻ s k e a         = ≈-sym ret-bind
-  pl-run (pl-b p) (s-b s) k e v = pl-run p s k tt v
+  pl-run (pl-b p) s k e v = pl-run p (still-b s) k tt v
 
   ----------------------------------------------------------------------
   -- 2. A tail call of `k` taken away
@@ -162,7 +204,7 @@ module _ {Γ : Cx} (ρ : Env Γ) where
     kt-no (pr π) h (e₁ , e₂) = refl , kt-no π h e₂
 
     -- the call, then a structural map moving its result
-    post : ∀ {E T U X Y} {f : Tm Γ E T U} {σ : Pos U Y} {σ₀ : Pos T Y} (p : Pl f σ σ₀) → Smc (plTm p X)
+    post : ∀ {E T U X Y} {f : Tm Γ E T U} {σ : Pos U Y} {σ₀ : Pos T Y} (p : Pl f σ σ₀) → Still (plTm p X)
          → ∀ (k : ⟦ X ⟧ → T∞ ⟦ Y ⟧) e (M : T∞ ⟦ put σ₀ X ⟧) {m : T∞ ⟦ T ⟧} → m ≈ (M >>=∞ runAt σ₀ k)
          → (m >>=∞ Lᶜ ρ f e) ≈ ((M >>=∞ Lᶜ ρ (plTm p X) e) >>=∞ runAt σ k)
     post {X = X} {f = f} {σ} {σ₀} p s k e M hm =
@@ -289,13 +331,13 @@ module _ {Γ : Cx} (ρ : Env Γ) where
     fdTail-s (fd-b d) πk   = m1-ok (fdTail d πk) (fdTail-s d πk) (λ t h k e v a → h k tt v a)
 
     -- an arm's closure, at once
-    arm-ret : ∀ {E T Y} {c : Tm Γ E T Y} (d : Fd c here) (o : FOk d) (s : Smc (enTm (fdRest d))) e z → Lᶜ ρ c e z ≈ return∞ (fnD ρ d o e (smV ρ s z))
-    arm-ret d o s e z = ≈-trans (fd-sound ρ d o e z) (≈-trans (>>=-cong (sm-ret ρ s e z) (λ _ → ≈-refl)) ret-bind)
+    arm-ret : ∀ {E T Y} {c : Tm Γ E T Y} (d : Fd c here) (o : FOk d) (s : Still (enTm (fdRest d))) e z → Lᶜ ρ c e z ≈ return∞ (fnD ρ d o e (stillV ρ s e z))
+    arm-ret d o s e z = ≈-trans (fd-sound ρ d o e z) (≈-trans (>>=-cong (still-ret ρ s e z) (λ _ → ≈-refl)) ret-bind)
 
     -- … its call, the body on what is left of the arm
-    arm-up : ∀ {E T g A R} {c : Tm Γ E T (Fn many g A R)} (d : Fd c here) (o : FOk d) (s : Smc (enTm (fdRest d))) e z a
-           → up g (fnD ρ d o e (smV ρ s z) a) ≈ (Lᶜ ρ (enTm (fdRest d)) e z >>=∞ λ u → Lᶜ ρ (fdBody d) e (u , a))
-    arm-up d o s e z a = ≈-trans (fd-call ρ d o e (smV ρ s z) a) (≈-sym (≈-trans (>>=-cong (sm-ret ρ s e z) (λ _ → ≈-refl)) ret-bind))
+    arm-up : ∀ {E T g A R} {c : Tm Γ E T (Fn many g A R)} (d : Fd c here) (o : FOk d) (s : Still (enTm (fdRest d))) e z a
+           → up g (fnD ρ d o e (stillV ρ s e z) a) ≈ (Lᶜ ρ (enTm (fdRest d)) e z >>=∞ λ u → Lᶜ ρ (fdBody d) e (u , a))
+    arm-up d o s e z a = ≈-trans (fd-call ρ d o e (stillV ρ s e z) a) (≈-sym (≈-trans (>>=-cong (still-ret ρ s e z) (λ _ → ≈-refl)) ret-bind))
 
   -- an arm's closures are built just now (`at-acc`)
   fdAcc : ∀ {E S T Y} (c : Tm Γ E S T) (π : Pos T Y) → OkM FOk (fd? at-acc c π)
@@ -305,10 +347,10 @@ module _ {Γ : Cx} (ρ : Env Γ) where
   armCall-s : ∀ {X T g A B} (c : Tm Γ X T (Fn many g A B)) → OkM (Calls ρ c) (armCall c)
   private
     armFd-s : ∀ {X T g A B} {c : Tm Γ X T (Fn many g A B)} (m : Maybe (Fd c here)) → OkM FOk m → OkM (Calls ρ c) (callFd (pureFd m))
-    armFd-s {X} {T} {A = A} (just d) o = go (smc? (enTm (fdRest d)))
+    armFd-s {X} {T} {A = A} (just d) o = go (still? (enTm (fdRest d)))
       where
         go : ∀ m → OkM (Calls ρ _) (callFd (m1 (d ,_) m))
-        go (just s) = record { val = λ e z → fnD ρ d o e (smV ρ s z) ; at-ret = arm-ret d o s
+        go (just s) = record { val = λ e z → fnD ρ d o e (stillV ρ s e z) ; at-ret = arm-ret d o s
           ; at-up = λ e z a → ≈-trans (arm-up d o s e z a) (≈-sym (≈-trans (>>=-cong (>>=-cong ≈-refl (λ _ → ret-bind)) (λ _ → ≈-refl))
                                 (fmap-bind (_, a) (Lᶜ ρ (enTm (fdRest d)) e z) (Lᶜ ρ (fdBody d) e)))) }
         go nothing  = tt
@@ -333,10 +375,10 @@ module _ {Γ : Cx} (ρ : Env Γ) where
 
   armStep-s : ∀ {X T g A R} (π₀ : Pos T (Fn many g A R)) (c : Tm Γ X T (Fn many g A R)) → OkM (Steps π₀ c) (armStep π₀ c)
   private
-    stepMv-s : ∀ {X T g A R} {c : Tm Γ X T (Fn many g A R)} (d : Fd c here) (o : FOk d) (s : Smc (enTm (fdRest d))) (π₀ : Pos T (Fn many g A R))
+    stepMv-s : ∀ {X T g A R} {c : Tm Γ X T (Fn many g A R)} (d : Fd c here) (o : FOk d) (s : Still (enTm (fdRest d))) (π₀ : Pos T (Fn many g A R))
                (m : Maybe (PlTo (enTm (fdRest d)) π₀)) → OkM (Steps π₀ c) (stepMv d π₀ m)
     stepMv-s {A = A} d o s π₀ (just (πk , p)) = m1-ok (fdTail d πk) (fdTail-s d πk) (λ t h → record
-      { sval = λ e z → fnD ρ d o e (smV ρ s z) ; st-ret = arm-ret d o s
+      { sval = λ e z → fnD ρ d o e (stillV ρ s e z) ; st-ret = arm-ret d o s
       ; st-up = λ k e v a →
           ≈-trans (arm-up d o s e (putF ρ One π₀ (λ _ → k) v) a)
             (≈-trans (>>=-cong (pl-sound ρ p (λ _ → k) e v) (λ _ → ≈-refl))
@@ -348,7 +390,7 @@ module _ {Γ : Cx} (ρ : Env Γ) where
 
     stepFd-s : ∀ {X T g A R} {c : Tm Γ X T (Fn many g A R)} (π₀ : Pos T (Fn many g A R)) (m : Maybe (Fd c here)) → OkM FOk m
              → OkM (Steps π₀ c) (stepFd π₀ (pureFd m))
-    stepFd-s {c = c} π₀ (just d) o = go (smc? (enTm (fdRest d)))
+    stepFd-s {c = c} π₀ (just d) o = go (still? (enTm (fdRest d)))
       where
         go : ∀ m → OkM (Steps π₀ c) (stepFd π₀ (m1 (d ,_) m))
         go (just s) = stepMv-s d o s π₀ (plF? (enTm (fdRest d)) π₀)
@@ -475,13 +517,47 @@ module _ {Γ : Cx} (ρ : Env Γ) where
     loopN-s E pa _ (cs-case n k) = armsN-s E pa (armCall n) (armStep here k) (armCall-s n) (armStep-s here k)
     loopN-s E pa alg cs-other    = tt
 
-    loopF-s : ∀ {X F g A B} E pa (ml : Maybe (LoopL F)) (alg : Tm Γ X (LF∙ F (Fn many g A B)) (Fn many g A B)) → OkM (Loop E pa alg) (loopF ml alg)
+    -- a tree's fold (plan 0.159 C7): its arms closures built at once, so is the fold, and its call is one beside it
+    cataT-s : ∀ {X F g A B} pa {alg : Tm Γ X (LF∙ F (Fn many g A B)) (Fn many g A B)} (va : ⟦ X ⟧ → ⟦ LF∙ F (Fn many g A B) ⟧ → ⟦ Fn many g A B ⟧)
+            → (∀ e z → Lᶜ ρ alg e z ≈ return∞ (va e z)) → Calls ρ (lcata F {at = pa} owns alg) (levω ∘l (lcata F {at = pa} owns alg ⊗l lid))
+    cataT-s {F = F} {g} pa {alg} va h = record
+      { val    = λ e → cataV F (λ y → va e (coh⁻¹ F _ y))
+      ; at-ret = cr
+      ; at-up  = λ e l a → ≈-sym (≈-trans (>>=-cong (≈-trans (>>=-cong (cr e l) (λ _ → ≈-refl)) (≈-trans ret-bind ret-bind)) (λ _ → ≈-refl)) ret-bind) }
+      where
+        cr : ∀ e l → Lᶜ ρ (lcata F {at = pa} owns alg) e l ≈ return∞ (cataV F (λ y → va e (coh⁻¹ F _ y)) l)
+        cr e l = cata-ret F (λ y → va e (coh⁻¹ F _ y)) (λ y → h e (coh⁻¹ F _ y)) l
+
+    -- (the algebra returns at once, at general indices: a functor's layer does not unify with a sum)
+    Built : ∀ {X T C} → Tm Γ X T C → Set
+    Built {X} {T} {C} alg = Σ (⟦ X ⟧ → ⟦ T ⟧ → ⟦ C ⟧) λ va → ∀ e z → Lᶜ ρ alg e z ≈ return∞ (va e z)
+
+    built-s : ∀ {X T g A B} (alg : Tm Γ X T (Fn many g A B)) (v : CsV alg) → builtArms alg v ≡ true → Built alg
+    built-s {X} {g = g} {A} {B} _ (cs-case {S₁} {S₂} n k) = arms (armCall n) (armCall k) (armCall-s n) (armCall-s k)
+      where
+        arms : ∀ mn mk → OkM (Calls ρ n) mn → OkM (Calls ρ k) mk → is-just mn ∧ is-just mk ≡ true → Built (lcase n k)
+        arms (just _) (just _) cn ck _ =
+          (λ { e (inj₁ z) → val cn e z ; e (inj₂ z) → val ck e z }) , λ { e (inj₁ z) → at-ret cn e z ; e (inj₂ z) → at-ret ck e z }
+        arms (just _) nothing  cn ck ()
+        arms nothing  mk       cn ck ()
+    built-s alg cs-other ()
+
+    treeT-s : ∀ {X F g A B} E pa (alg : Tm Γ X (LF∙ F (Fn many g A B)) (Fn many g A B)) b → (b ≡ true → Built alg)
+            → OkM (Loop E pa alg) (if b then just (callT pa alg) else nothing)
+    treeT-s E pa alg false h = tt
+    treeT-s E pa alg true  h = lent-s (cataT-s pa (proj₁ (h refl)) (proj₂ (h refl)))
+
+    ∧-r : ∀ a {b} → a ∧ b ≡ true → b ≡ true
+    ∧-r true  e = e
+    ∧-r false ()
+
+    loopF-s : ∀ {X F g A B} E pa (ml : Maybe (LoopL F)) (alg : Tm Γ X (LF∙ F (Fn many g A B)) (Fn many g A B)) → OkM (Loop E pa alg) (loopF ml pa alg)
     loopF-s E pa (just l-list) alg = loopL-s E pa alg (csV alg)
     loopF-s E pa (just l-nat) alg  = loopN-s E pa alg (csV alg)
-    loopF-s E pa nothing alg       = tt
+    loopF-s {F = F} E pa nothing alg = treeT-s E pa alg (is-just (layerOf F) ∧ builtArms alg (csV alg)) (λ e → built-s alg (csV alg) (∧-r (is-just (layerOf F)) e))
 
     acFn-s : ∀ {E Xa F C} {pa : SrcPath} (alg : Tm Γ Xa (LF∙ F C) C) (v : FnV C) → OkM (KcS ρ) (acFn {E = E} {at = pa} alg v)
-    acFn-s {E} {F = F} {pa = pa} alg (fv g A B) = m1-ok (loopF (loopL? F) alg) (loopF-s E pa (loopL? F) alg) (λ _ h → h)
+    acFn-s {E} {F = F} {pa = pa} alg (fv g A B) = m1-ok (loopF (loopL? F) pa alg) (loopF-s E pa (loopL? F) alg) (λ _ h → h)
     acFn-s alg fv-other                         = tt
 
     acBy-s : ∀ {E X Y} (c : Tm Γ E X Y) (v : AcV c) → OkM (KcS ρ) (acBy c v)
