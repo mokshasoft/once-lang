@@ -63,9 +63,9 @@ ctrl-refs c-leave                   = host-leave-symbol ∷ []
 ctrl-refs (c-label _)               = []
 ctrl-refs (c-entry _ _)             = []
 ctrl-refs (c-ret _)                 = []
--- (a push's own check, as the start's)
-ctrl-refs (c-push _)                = host-exhausted-symbol ∷ alloc-record-symbol ∷ []
-ctrl-refs (c-push-at _ _)           = host-exhausted-symbol ∷ alloc-record-symbol ∷ []
+-- (a push's own check, against the frontier's register)
+ctrl-refs (c-push _)                = host-exhausted-symbol ∷ []
+ctrl-refs (c-push-at _ _)           = host-exhausted-symbol ∷ []
 ctrl-refs (c-pop _)                 = []
 
 instr-defs : AbstractInstr → List String

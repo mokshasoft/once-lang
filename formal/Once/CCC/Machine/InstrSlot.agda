@@ -49,5 +49,6 @@ slot-of (instr-alloc-heap _ _)   = nothing
 slot-of (instr-reg-op _)       = nothing
 slot-of (instr-free-heap _)    = nothing
 slot-of (instr-free-chain _)   = nothing
+slot-of (instr-list _)   = nothing
 slot-of (instr-room _)         = nothing
 slot-of (instr-ctrl _)         = nothing

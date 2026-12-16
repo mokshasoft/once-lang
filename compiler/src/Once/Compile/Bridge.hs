@@ -193,7 +193,7 @@ reportFromModule inlineAll doOpt arch (Resolved mod_) =
 data Alloc = AllocSlab | AllocPool
   deriving (Eq, Show)
 
-toMAlloc :: Alloc -> MAEC.T_Alloc_400
-toMAlloc AllocSlab = MAEC.C_alloc'45'slab_402
-toMAlloc AllocPool = MAEC.C_alloc'45'pool_404
+toMAlloc :: Alloc -> MAEC.T_Alloc_410
+toMAlloc AllocSlab = MAEC.C_alloc'45'slab_412
+toMAlloc AllocPool = MAEC.C_alloc'45'pool_414
 

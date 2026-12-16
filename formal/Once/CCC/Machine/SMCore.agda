@@ -611,6 +611,12 @@ data RegOp : Set where
   -- (D635: an operand a register or a word in memory, `ROpnd`)
   r-sigop            : ∀ {A B : Type} → SigOpInfo A B → List ROpnd → AbstractReg → RegOp
 
+-- ★ plan 0.159 C3: what a loop that holds its free list's head in a register does with the allocator
+-- (`VCode.Compile.LoopHeads`): the head of the list of `k`-word blocks taken into a register, given back from one,
+-- and the next fresh block at the frontier into a register, the list not asked
+data ListOp : Set where
+  l-take l-give l-bump : AbstractReg → ℕ → ListOp
+
 -- ★ D635: what an arch's register SigOps admit (`Backend.reg-ops`): the SigOps it computes inline on
 -- register words (D628), and whether an operand may be a word in memory
 record RegOps : Set₁ where
@@ -625,6 +631,9 @@ record RegOps : Set₁ where
     -- bump writes it), false by call (the routine answers in Output; the emitter moves it). Set where the
     -- image is built, from the mode; the arch's own record says false
     alloc-any : Bool
+    -- (plan 0.159 C3) one free list for every size (`--alloc=pool`), so a loop that holds a head holds that one.
+    -- Set where the image is built, as `alloc-any`
+    one-list : Bool
     -- the stack alignment an external call needs, in words, less one (`Convention.sp-align-words`,
     -- plan 0.111 S2.4b): what a frame's size is rounded to
     align-1  : ℕ
@@ -1815,6 +1824,9 @@ data AbstractInstr : Set where
   -- stability.
   instr-free-chain : ℕ → AbstractInstr
 
+  -- plan 0.159 C3: a loop's own hold on a free list (`ListOp`). Added LAST for MAlonzo ctor-index stability.
+  instr-list : ListOp → AbstractInstr
+
 -- the word a free block links its list through (the allocator's lists, `AllocExpand`, and a chain)
 free-link : ℕ
 free-link = 0
@@ -2958,6 +2970,15 @@ module AbstractExec {FS : FrameSemantics} where
   -- D633: the chain free, its walk's fuel the blocks so far
   exec-abstract (instr-free-chain n) s alloc =
     chainFree n (AllocState.next-heap-ref alloc) (readReg (regs s) Output) (readReg (regs s) Input1) s alloc
+
+  -- plan 0.159 C3: this machine reuses no block, so its free lists are empty: the head taken is null, the one
+  -- given back is dropped; the bump is the allocation
+  exec-abstract (instr-list (l-take d n)) s alloc = record s { regs = writeReg (regs s) d (SV-Tag 0) } , alloc
+  exec-abstract (instr-list (l-give r n)) s alloc = s , alloc
+  exec-abstract (instr-list (l-bump r n)) s alloc =
+    record s { regs = writeReg (dropScratch r (regs s)) r (SV-Ptr (AtDynamic (proj₁ (AI.alloc-impl n (next-heap-ref alloc))))) } ,
+    record alloc { next-heap-ref = proj₁ (proj₂ (AI.alloc-impl n (next-heap-ref alloc)))
+                 ; block-size = size-with n (next-heap-ref alloc) (block-size alloc) }
 
   -- instr-room: a no-op on the unbounded abstract memory (plan 0.123 A.4).
   exec-abstract (instr-room k) s alloc = s , alloc

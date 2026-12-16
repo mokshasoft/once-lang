@@ -5,19 +5,19 @@
 -- Once.LinCore.VCode.Compile.ChainFree — plan 0.159, PROTOTYPE (unproved): A LOOP THAT FREES EACH CELL
 -- OF A LIST AS IT WALKS IT FREES THE CHAIN ONCE, AT ITS EXIT (D633's splice, `vfreec`).
 --
--- The shape (names are variables, so the loop's pointer `c` is one name in the entry, the header and the
--- body):
+-- The shape (names are variables, so the loop's pointer `c` is one name before the loop, in the header and in
+-- the body; the loop anywhere in the function, its one way in a block `P` or the entry):
 --
---   entry:  … brt c zero:X() else:B()          B:  … n := [c+link] … free c k … jmp H(… n …)
+--   P:  … brt c zero:X() else:B()          B:  … n := [c+link] … free c k … jmp H(… n …)
 --   H(… c …):  brt c zero:X() else:B()
 --
--- The cells the loop frees, in order, are linked already (each one's link the next one walked), so the
--- frees become `l := c` (the last cell walked), the entry keeps the first (`f := c`), and both exits to `X`
--- go through `brt f zero:X() else:W(f)`, a walk to the last cell, then `freec f l k; jmp X()`. Conditions: the body allocates nothing
--- and calls nothing (so no allocation could have reused a freed cell: the peak is unchanged), frees only
--- `c`, and the header and the body are entered only along the loop (so `f` and `l` are defined at the
--- splice). The heap's events change (k frees become one splice): with M-Reuse, the user's decision before
--- the proof.
+-- The cells the loop frees, in order, are linked already (each one's link the next one walked), so each
+-- free becomes `l := c` (the last cell walked), `P` keeps the first (`f := c`), and the loop's exit splices:
+-- `H: brt c zero:S() …`, `S: freec f l k; jmp X()`. An empty list goes from `P` to `X` as before. This is the
+-- hand loop (bench/cata/hand/list-foldl.s): one move per cell, one splice. Conditions: the body allocates
+-- nothing and calls nothing (so no allocation could have reused a freed cell: the peak is unchanged), frees
+-- only `c`, and the header and the body are entered only along the loop (so `f` and `l` are defined at the
+-- splice). The heap's events change (k frees become one splice; D803).
 ------------------------------------------------------------------------
 
 open import Once.Spec.Numerics using (TargetNum)
@@ -25,13 +25,13 @@ open import Once.Spec.Numerics using (TargetNum)
 module Once.LinCore.VCode.Compile.ChainFree (fmt : TargetNum) where
 
 open import Data.Nat using (ℕ; zero; suc; _≡ᵇ_; _+_)
-open import Data.Bool using (Bool; true; false; not; _∧_; if_then_else_)
+open import Data.Bool using (Bool; true; false; not; _∧_; _∨_; if_then_else_)
 open import Data.List using (List; []; _∷_; _++_; length; map; concatMap)
 open import Data.Maybe using (Maybe; just; nothing)
 open import Data.Product using (_×_; _,_)
 open import Once.CCC.Machine.SMCore using (free-link)
 open import Once.LinCore.VCode.Syntax fmt
-open import Once.LinCore.VCode.Compile.Alloc fmt using (blockAt)
+open import Once.LinCore.VCode.Compile.Alloc fmt using (blockAt; memN; useI; defI)
 import Once.LinCore.VCode.Compile.Simplify
 
 -- the frees in a code
@@ -115,23 +115,13 @@ preI : List (VIns ℕ) → VCode ℕ → VCode ℕ
 preI []       c = c
 preI (i ∷ is) c = i ⨾ preI is c
 
--- the final branch's zero target redirected to `g`; `pre` before it
-redir : ℕ → List (VIns ℕ) → VCode ℕ → VCode ℕ
-redir g pre (i ⨾ c)             = i ⨾ redir g pre c
-redir g pre (brt t l₀ a₀ l₁ a₁) = preI pre (brt t g a₀ l₁ a₁)
-redir g pre (jmp l as)          = jmp l as
-redir g pre (ret xs)            = ret xs
-redir g pre leave               = leave
-
--- the free of `c` dropped
-unfree : ℕ → VCode ℕ → VCode ℕ
-unfree c (vfree p k ⨾ r) = if p ≡ᵇ c then unfree c r else (vfree p k ⨾ unfree c r)
-{-# CATCHALL #-}
-unfree c (i ⨾ r)         = i ⨾ unfree c r
-unfree c (jmp x as)          = jmp x as
-unfree c (brt t l₀ a₀ l₁ a₁) = brt t l₀ a₀ l₁ a₁
-unfree c (ret xs)            = ret xs
-unfree c leave               = leave
+-- the final branch's zero target redirected to `g`
+redir : ℕ → VCode ℕ → VCode ℕ
+redir g (i ⨾ c)             = i ⨾ redir g c
+redir g (brt t l₀ a₀ l₁ a₁) = brt t g a₀ l₁ a₁
+redir g (jmp l as)          = jmp l as
+redir g (ret xs)            = ret xs
+redir g leave               = leave
 
 updAt : ℕ → (VBlock ℕ → VBlock ℕ) → List (VBlock ℕ) → List (VBlock ℕ)
 updAt i g []             = []
@@ -141,39 +131,104 @@ updAt (suc i) g (b ∷ bs) = b ∷ updAt i g bs
 onBody : (VCode ℕ → VCode ℕ) → VBlock ℕ → VBlock ℕ
 onBody g b = vblock (VBlock.params b) (g (VBlock.body b))
 
-rewrite′ : VFun ℕ → ℕ → ℕ → ℕ → ℕ → ℕ → VFun ℕ
-rewrite′ fn b h c k x =
-  -- (the last cell found at the exit by a walk along the links, `W`: a name for it carried round the loop
-  -- would be live across the loop's SigOps, and every name there wants a kept register)
-  let f = suc (Once.LinCore.VCode.Compile.Simplify.maxF fmt fn) ; p = suc f ; n = suc p ; l = suc n
-      bs = VFun.blocks fn ; g = length bs ; w = suc g ; fb = suc w
-      bs′ = updAt h (onBody (redir g [])) (updAt b (onBody (unfree c)) bs)
-            ++ vblock [] (brt f x [] w (f ∷ []))
-             ∷ vblock (p ∷ []) (vld n p free-link ⨾ brt n fb (p ∷ []) w (n ∷ []))
-             ∷ vblock (l ∷ []) (vfreec f l k ⨾ jmp x []) ∷ []
-  in vfun (VFun.name fn) (VFun.frame fn) (VFun.params fn) (redir g (vmov f c ∷ []) (VFun.entry fn)) bs′ (VFun.retw fn)
+-- the free of `c` the last cell kept instead: `l := c`
+keepL : ℕ → ℕ → VCode ℕ → VCode ℕ
+keepL l c (vfree p k ⨾ r) = if p ≡ᵇ c then vmov l c ⨾ keepL l c r else (vfree p k ⨾ keepL l c r)
+{-# CATCHALL #-}
+keepL l c (i ⨾ r)         = i ⨾ keepL l c r
+keepL l c (jmp x as)          = jmp x as
+keepL l c (brt t l₀ a₀ l₁ a₁) = brt t l₀ a₀ l₁ a₁
+keepL l c (ret xs)            = ret xs
+keepL l c leave               = leave
+
+-- ★ the round's loads where they are read, as by hand: a field used by an op is loaded just before it (the op's
+-- memory operand), the next cell last, so it takes the pointer's own register. A free had to come after every
+-- load of its cell; with the cells kept to the end nothing in the round writes memory, and a load may be read
+-- as late as its name is
+sinkI : ℕ → ℕ → VIns ℕ → Bool
+sinkI d p i = Once.LinCore.VCode.Compile.Simplify.specT fmt i
+                 ∧ not (memN d (useI i) ∨ memN d (defI i) ∨ memN p (defI i))
+
+sinkL : ℕ → ℕ → ℕ → VCode ℕ → VCode ℕ
+sinkL d p k (i ⨾ c) = if sinkI d p i then i ⨾ sinkL d p k c else vld d p k ⨾ (i ⨾ c)
+{-# CATCHALL #-}
+sinkL d p k c       = vld d p k ⨾ c
+
+-- (the rest first, so a later load does not stop an earlier one)
+sinkLs : VCode ℕ → VCode ℕ
+sinkLs (vld d p k ⨾ c) = sinkL d p k (sinkLs c)
+{-# CATCHALL #-}
+sinkLs (i ⨾ c)         = i ⨾ sinkLs c
+sinkLs (jmp x as)          = jmp x as
+sinkLs (brt t l₀ a₀ l₁ a₁) = brt t l₀ a₀ l₁ a₁
+sinkLs (ret xs)            = ret xs
+sinkLs leave               = leave
+
+-- instructions before a code's end
+atEnd : List (VIns ℕ) → VCode ℕ → VCode ℕ
+atEnd is (i ⨾ c) = i ⨾ atEnd is c
+{-# CATCHALL #-}
+atEnd is c       = preI is c
+
+-- where the loop is entered from: the entry, or a block
+data Way : Set where
+  entryW : Way
+  blockW : ℕ → Way
+
+atWay : Way → (VCode ℕ → VCode ℕ) → VFun ℕ → VFun ℕ
+atWay entryW     g fn = record fn { entry = g (VFun.entry fn) }
+atWay (blockW i) g fn = record fn { blocks = updAt i (onBody g) (VFun.blocks fn) }
+
+rewrite′ : VFun ℕ → Way → ℕ → ℕ → ℕ → ℕ → ℕ → VFun ℕ
+rewrite′ fn w b h c k x =
+  let f = suc (Once.LinCore.VCode.Compile.Simplify.maxF fmt fn) ; l = suc f
+      bs = VFun.blocks fn ; s = length bs
+      bs′ = updAt h (onBody (redir s)) (updAt b (onBody (λ B → sinkLs (keepL l c B))) bs) ++ vblock [] (vfreec f l k ⨾ jmp x []) ∷ []
+  in atWay w (atEnd (vmov f c ∷ [])) (record fn { blocks = bs′ })
 
 ------------------------------------------------------------------------
 -- the checks, one candidate body at a time
 ------------------------------------------------------------------------
 
--- (the entry's branch: on `c`, zero to `x` with no arguments, else to the body `b`)
-entryOK : ℕ → ℕ → ℕ → Maybe Br → Bool
-entryOK c x b (just (br t x′ [] b′ a₁)) = (t ≡ᵇ c) ∧ (x′ ≡ᵇ x) ∧ (b′ ≡ᵇ b)
-{-# CATCHALL #-}
-entryOK c x b m = false
+-- (an argument passed for `c`, where `c` is a parameter, is `c`)
+passes : ℕ → Maybe ℕ → Bool
+passes c (just a) = a ≡ᵇ c
+passes c nothing  = true
 
--- (the header: its code that branch alone)
-hdr : ℕ → ℕ → VFun ℕ → ℕ → ℕ → ℕ → ℕ → VCode ℕ → Maybe (VFun ℕ)
-hdr b h fn c k n x (brt t x′ [] b′ a₁) =
-  if (t ≡ᵇ c) ∧ (x′ ≡ᵇ x) ∧ (b′ ≡ᵇ b) ∧ entryOK c x b (brtOf (VFun.entry fn))
-     ∧ (refsTo h (VFun.entry fn) (VFun.blocks fn) ≡ᵇ 1) ∧ (refsTo b (VFun.entry fn) (VFun.blocks fn) ≡ᵇ 2)
-  then just (rewrite′ fn b h c k x) else nothing
+-- (a way in: a branch on `c`, zero to `x` with no arguments, else to the body `b`, of parameters `ps`)
+wayOK : ℕ → ℕ → ℕ → List ℕ → Maybe Br → Bool
+wayOK c x b ps (just (br t x′ [] b′ a₁)) = (t ≡ᵇ c) ∧ (x′ ≡ᵇ x) ∧ (b′ ≡ᵇ b) ∧ passes c (argAt ps a₁ c)
 {-# CATCHALL #-}
-hdr b h fn c k n x hc = nothing
+wayOK c x b ps m = false
+
+-- (the first block but the header that is one)
+wayIn : ℕ → ℕ → ℕ → ℕ → List ℕ → ℕ → List (VBlock ℕ) → Maybe Way
+wayIn h c x b ps i []         = nothing
+wayIn h c x b ps i (bk ∷ bks) =
+  if not (i ≡ᵇ h) ∧ wayOK c x b ps (brtOf (VBlock.body bk)) then just (blockW i) else wayIn h c x b ps (suc i) bks
+
+way : VFun ℕ → ℕ → ℕ → ℕ → ℕ → List ℕ → Maybe Way
+way fn h c x b ps = if wayOK c x b ps (brtOf (VFun.entry fn)) then just entryW else wayIn h c x b ps 0 (VFun.blocks fn)
+
+rewriteW : VFun ℕ → ℕ → ℕ → ℕ → ℕ → ℕ → Maybe Way → Maybe (VFun ℕ)
+rewriteW fn b h c k x (just w) = just (rewrite′ fn w b h c k x)
+rewriteW fn b h c k x nothing  = nothing
+
+psOf : Maybe (VBlock ℕ) → List ℕ
+psOf (just b) = VBlock.params b
+psOf nothing  = []
+
+-- (the header: its code that branch alone; two ways into the body: the header's and the one from outside)
+hdr : ℕ → ℕ → VFun ℕ → ℕ → ℕ → ℕ → List ℕ → VCode ℕ → Maybe (VFun ℕ)
+hdr b h fn c k x ps (brt t x′ a₀ b′ a₁) =
+  if wayOK c x b ps (just (br t x′ a₀ b′ a₁))
+     ∧ (refsTo h (VFun.entry fn) (VFun.blocks fn) ≡ᵇ 1) ∧ (refsTo b (VFun.entry fn) (VFun.blocks fn) ≡ᵇ 2)
+  then rewriteW fn b h c k x (way fn h c x b ps) else nothing
+{-# CATCHALL #-}
+hdr b h fn c k x ps hc = nothing
 
 hdrX : ℕ → ℕ → VFun ℕ → ℕ → ℕ → ℕ → VCode ℕ → Maybe (VFun ℕ)
-hdrX b h fn c k n (brt t x a₀ b′ a₁) = hdr b h fn c k n x (brt t x a₀ b′ a₁)
+hdrX b h fn c k n (brt t x a₀ b′ a₁) = hdr b h fn c k x (psOf (blockAt (VFun.blocks fn) b)) (brt t x a₀ b′ a₁)
 {-# CATCHALL #-}
 hdrX b h fn c k n hc = nothing
 

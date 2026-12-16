@@ -31,7 +31,7 @@ open import Relation.Binary.PropositionalEquality using (_≡_; refl; cong; tran
 open import Once.CCC.Machine.SMCore
   using (AbstractInstr; FlatCtrl; Room; instr-load; instr-store; instr-call-closure; instr-sigop;
          instr-save-closure-reg; instr-alloc-heap; instr-reg-op; instr-ctrl; instr-free-heap; instr-room;
-         instr-free-chain)
+         instr-free-chain; instr-list)
 
 -- a heap operation and its size in words (D633: a chain's, its blocks')
 data HeapOp : Set where
@@ -51,11 +51,13 @@ ctrl-of (instr-reg-op _)       = nothing
 ctrl-of (instr-free-heap _)    = nothing
 ctrl-of (instr-room _)         = nothing
 ctrl-of (instr-free-chain _)   = nothing
+ctrl-of (instr-list _)   = nothing
 
 heap-of : AbstractInstr → Maybe HeapOp
 heap-of (instr-alloc-heap _ n) = just (h-alloc n)
 heap-of (instr-free-heap n)    = just (h-free n)
 heap-of (instr-free-chain n)   = just (h-chain n)
+heap-of (instr-list _)       = nothing
 heap-of (instr-load _ _)       = nothing
 heap-of (instr-store _ _)      = nothing
 heap-of instr-call-closure     = nothing
@@ -77,6 +79,7 @@ room-of (instr-reg-op _)       = nothing
 room-of (instr-ctrl _)         = nothing
 room-of (instr-free-heap _)    = nothing
 room-of (instr-free-chain _)   = nothing
+room-of (instr-list _)   = nothing
 
 -- ★ THE VIEW: an instruction is a control op, a heap op, a room check, or other
 data FpView : AbstractInstr → Set where
@@ -93,6 +96,7 @@ fpView (instr-alloc-heap r n) = fv-alloc r n
 fpView (instr-free-heap n)    = fv-free n
 fpView (instr-room q)         = fv-room q
 fpView (instr-free-chain n)   = fv-chain n
+fpView (instr-list _)       = fv-other refl refl refl
 fpView (instr-load _ _)       = fv-other refl refl refl
 fpView (instr-store _ _)      = fv-other refl refl refl
 fpView instr-call-closure     = fv-other refl refl refl

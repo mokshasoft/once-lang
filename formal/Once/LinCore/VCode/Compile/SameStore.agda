@@ -7,8 +7,9 @@
 --
 --   d := [p+k] ; … ; [p+k] := d      ↦   d := [p+k] ; …
 --
--- while neither `d` nor `p` is defined again and nothing between writes memory (no store, free, call,
--- sigop or allocation: any of them may write the slot through another name). The memory is unchanged by
+-- while neither `d` nor `p` is defined again and nothing between writes the slot (no free, call, sigop or
+-- allocation, and no store but to another slot of `p` itself: any of them may write it through another name;
+-- a store itself is known too). The memory is unchanged by
 -- the store. The case it is for: the cons-to-cons exchange storing the head back (list-expand's round).
 ------------------------------------------------------------------------
 
@@ -17,7 +18,7 @@ open import Once.Spec.Numerics using (TargetNum)
 module Once.LinCore.VCode.Compile.SameStore (fmt : TargetNum) where
 
 open import Data.Nat using (ℕ; _≡ᵇ_)
-open import Data.Bool using (Bool; true; false; _∧_; _∨_; if_then_else_)
+open import Data.Bool using (Bool; true; false; _∧_; _∨_; not; if_then_else_)
 open import Data.List using (List; []; _∷_; map; filterᵇ)
 open import Once.LinCore.VCode.Syntax fmt
 open import Once.LinCore.VCode.Compile.Alloc fmt using (defI)
@@ -44,6 +45,8 @@ writes (vst p k s)        = true
 writes (valloc d k)       = true
 writes (vfree p k)        = true
 writes (vfreec f l k)     = true
+writes (vgive s k)        = true
+writes (vbump d k)        = true
 writes (vop s as rs)      = true
 writes (vcall g as rs)    = true
 writes (vcallc c w as rs) = true
@@ -55,8 +58,12 @@ after (vld d p k) fs = if d ≡ᵇ p then filterᵇ (keepF (d ∷ [])) fs else f
 {-# CATCHALL #-}
 after i           fs = if writes i then [] else filterᵇ (keepF (defI i)) fs
 
+-- the facts a store to `[p+k]` leaves: those at `p`'s other slots (another name may be the same cell)
+besides : ℕ → ℕ → Fact → Bool
+besides p k (fact d q j) = (q ≡ᵇ p) ∧ not (j ≡ᵇ k)
+
 ss : List Fact → VCode ℕ → VCode ℕ
-ss fs (vst p k s ⨾ c) = if holds fs p k s then ss fs c else vst p k s ⨾ ss [] c
+ss fs (vst p k s ⨾ c) = if holds fs p k s then ss fs c else vst p k s ⨾ ss (fact s p k ∷ filterᵇ (besides p k) fs) c
 {-# CATCHALL #-}
 ss fs (i ⨾ c)             = i ⨾ ss (after i fs) c
 ss fs (jmp l xs)          = jmp l xs

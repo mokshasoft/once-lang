@@ -115,10 +115,12 @@ lower-code h s =
   jbe-fwd2 ∷
   lower-slow h s
 
--- ★ plan 0.159 shape 1: a push's check, for its one word: there is room iff the limit is below `%rsp` (both are
--- words' addresses), so one compare against the limit where it lies, and the jump (`cmpq %rsp, L ; jb 2f`)
+-- ★ plan 0.159 C2: a push's check, for its one word: there is room iff the frontier is below the stack pointer (both are
+-- words' addresses), against the frontier's own register. The limit `L` is not asked, nor lowered: a function that
+-- pushes allocates nothing and calls nothing while a pushed word is there (`VCode.Compile.Lower.TreeFreeCode`), and
+-- has popped them all when it ends, so nothing reads `L` meanwhile and the stack is above it again after.
 push-room : Program
-push-room = cmp (mem (rip+sym alloc-record-symbol 0)) (reg rsp) ∷ jb-fwd2 ∷ lower-slow 0 1
+push-room = cmp (reg r15) (reg rsp) ∷ jb-fwd2 ∷ call-sym host-exhausted-symbol ∷ local-2 ∷ []
 
 room-code : ℕ → ℕ → Program
 room-code h zero        = heap-code h
@@ -242,6 +244,8 @@ compile-abstract instr-call-closure =
 compile-abstract (instr-free-heap n) = []
 -- (D633: the chain free is the allocator's: `AllocExpand.chain-code`, expanded before)
 compile-abstract (instr-free-chain n) = []
+-- (plan 0.159 C3: expanded before this, `AllocExpand`)
+compile-abstract (instr-list o) = []
 -- instr-room k (plan 0.123 A.4): the next k words fit iff the frontier plus
 -- them is at or below the stack pointer; if not, call the Host's `once_exhausted`,
 -- which ends the run. r11 is no role's, and `jbe 1f` skips the call.

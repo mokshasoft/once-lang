@@ -19,7 +19,7 @@
 {-# OPTIONS --guardedness #-}
 
 open import Data.Nat using (ℕ; zero; suc; _+_; _⊔_; _⊓_; _≡ᵇ_; _≤ᵇ_; _<ᵇ_)
-open import Data.Bool using (Bool; true; false; not; if_then_else_; _∧_)
+open import Data.Bool using (Bool; true; false; not; if_then_else_; _∧_; _∨_)
 open import Data.Bool.ListAction using (any)
 open import Data.List using (List; []; _∷_; _++_; length; filterᵇ; foldr; map; concatMap; upTo)
 open import Data.Product using (_×_; _,_; proj₁; proj₂)
@@ -58,6 +58,9 @@ useI (vfreec f l k)     = f ∷ l ∷ []
 useI (vpush s)          = s ∷ []
 useI (vpop d)           = []
 useI (vpushz p k)       = p ∷ []
+useI (vtake d k)        = []
+useI (vgive s k)        = s ∷ []
+useI (vbump d k)        = []
 useI (vlit d v)         = []
 useI (vtag d t)         = []
 useI (vcode d ℓ)        = []
@@ -77,6 +80,9 @@ defI (vfreec f l k)     = []
 defI (vpush s)          = []
 defI (vpop d)           = d ∷ []
 defI (vpushz p k)       = []
+defI (vtake d k)        = d ∷ []
+defI (vgive s k)        = []
+defI (vbump d k)        = d ∷ []
 defI (vlit d v)         = d ∷ []
 defI (vtag d t)         = d ∷ []
 defI (vcode d ℓ)        = d ∷ []
@@ -103,7 +109,17 @@ Edges = List (ℕ × ℕ)
 pairs : List ℕ → List ℕ → Edges
 pairs xs ys = concatMap (λ x → concatMap (λ y → if x ≡ᵇ y then [] else (x , y) ∷ []) ys) xs
 
-module Walk (LI : ℕ → List ℕ) (P : ℕ → List ℕ) where
+-- ★ whether the op a code starts with is computed in line on every path of the emitter (`Emit.quiet`), given the
+-- instruction before it (its literal operand's, where that is the op's immediate): such an op writes its result
+-- and nothing else a name can be in, so the names live across it may stay in any register. The rest are the arch
+-- blocks and the external calls, which write the caller-saved block
+Quiet : Set
+Quiet = Maybe (VIns ℕ) → VCode ℕ → Bool
+
+loud : Quiet
+loud _ _ = false
+
+module Walk (Q : Quiet) (LI : ℕ → List ℕ) (P : ℕ → List ℕ) where
   -- a jump's live names: its arguments, and what is live through the target's head
   jlive : ℕ → List ℕ → List ℕ
   jlive l as = unionN as (minusN (LI l) (P l))
@@ -119,27 +135,32 @@ module Walk (LI : ℕ → List ℕ) (P : ℕ → List ℕ) where
   -- ★ plan 0.166 (D785): the names live across a SigOp (live after it, not its results). A SigOp's code (an
   -- arith block, an external call, an inline op) may write the arch's caller-saved block, so these stay above it
   -- (`Check.checkG`'s bound)
-  atSig : VIns ℕ → List ℕ → List ℕ
-  atSig (vop s as rs) out = minusN out rs
+  -- (`q`: an op computed in line, which does not)
+  atSig : Bool → VIns ℕ → List ℕ → List ℕ
+  atSig false (vop s as rs) out = minusN out rs
   {-# CATCHALL #-}
-  atSig j             out = []
+  atSig q     j             out = []
 
   -- (one backward pass: the live-in names, the conflicts, the names live across a call. The rest's
   -- result is a function's ARGUMENT, so it is computed once: an Agda `let` is substituted, and
   -- MAlonzo then evaluates the walk of the rest at each use, exponential in the code's length)
-  walkI : VIns ℕ → List ℕ × Edges × List ℕ × List ℕ → List ℕ × Edges × List ℕ × List ℕ
-  walkI i (out , es , cr , xr) =
+  walkI : Bool → VIns ℕ → List ℕ × Edges × List ℕ × List ℕ → List ℕ × Edges × List ℕ × List ℕ
+  walkI q i (out , es , cr , xr) =
     unionN (useI i) (minusN out (defI i))
     , pairs (defI i) (minusN out (copyOf i)) ++ pairs (defI i) (defI i) ++ es
     , unionN (atCall i out) cr
-    , unionN (atSig i out) xr
+    , unionN (atSig q i out) xr
+
+  -- (`q`: whether the code's first instruction is an op computed in line)
+  walkQ : Bool → VCode ℕ → List ℕ × Edges × List ℕ × List ℕ
+  walkQ q (i ⨾ c)             = walkI q i (walkQ (Q (just i) c) c)
+  walkQ q (jmp l as)          = jlive l as , [] , [] , []
+  walkQ q (brt t l₀ a₀ l₁ a₁) = unionN (t ∷ []) (unionN (jlive l₀ a₀) (jlive l₁ a₁)) , [] , [] , []
+  walkQ q (ret xs)            = xs , [] , [] , []
+  walkQ q leave               = [] , [] , [] , []
 
   walk3 : VCode ℕ → List ℕ × Edges × List ℕ × List ℕ
-  walk3 (i ⨾ c)             = walkI i (walk3 c)
-  walk3 (jmp l as)          = jlive l as , [] , [] , []
-  walk3 (brt t l₀ a₀ l₁ a₁) = unionN (t ∷ []) (unionN (jlive l₀ a₀) (jlive l₁ a₁)) , [] , [] , []
-  walk3 (ret xs)            = xs , [] , [] , []
-  walk3 leave               = [] , [] , [] , []
+  walk3 c = walkQ (Q nothing c) c
 
   walk : VCode ℕ → List ℕ × Edges
   walk c = liveOf (walk3 c)
@@ -184,7 +205,7 @@ eqL (_ ∷ _)  []       = false
 -- reach the loops' nesting)
 liveIns : List (VBlock ℕ) → ℕ → List (List ℕ) → List (List ℕ)
 liveIns bs zero    lis = lis
-liveIns bs (suc n) lis = nextOr bs n lis (map (λ b → proj₁ (Walk.walk (lookupL lis) (paramsOf bs) (VBlock.body b))) bs)
+liveIns bs (suc n) lis = nextOr bs n lis (map (λ b → proj₁ (Walk.walk loud (lookupL lis) (paramsOf bs) (VBlock.body b))) bs)
   where
     -- (a round that changed nothing ends the rounds: the rest would repeat it)
     nextOr : List (VBlock ℕ) → ℕ → List (List ℕ) → List (List ℕ) → List (List ℕ)
@@ -194,9 +215,11 @@ liveIns bs (suc n) lis = nextOr bs n lis (map (λ b → proj₁ (Walk.walk (look
 -- ★ A FUNCTION'S CONFLICTS AND MOVES
 ------------------------------------------------------------------------
 
--- a copy as a move
+-- a copy as a move; an op's first operand and its one result too (the target's two-address form writes
+-- the result over the first operand: a loop's accumulator stays in its register through the round)
 copyPair : VIns ℕ → Edges
-copyPair (vmov d s) = (d , s) ∷ []
+copyPair (vmov d s)                    = (d , s) ∷ []
+copyPair (vop s (a ∷ as) (r ∷ []))     = (r , a) ∷ []
 {-# CATCHALL #-}
 copyPair i          = []
 
@@ -232,7 +255,7 @@ record Graph : Set where
 -- the blocks' conflicts (a block's parameters with what is live at its head), moves, names
 blkG : (ℕ → List ℕ) → (ℕ → List ℕ) → ℕ → List (VBlock ℕ) → Edges × Edges × List ℕ
 blkG LI P l []       = [] , [] , []
-blkG LI P l (b ∷ bs) = blkStep LI P l b (Walk.walk LI P (VBlock.body b)) (blkG LI P (suc l) bs)
+blkG LI P l (b ∷ bs) = blkStep LI P l b (Walk.walk loud LI P (VBlock.body b)) (blkG LI P (suc l) bs)
   where
     -- (the block's walk and the rest's result as arguments: each computed once)
     blkStep : (ℕ → List ℕ) → (ℕ → List ℕ) → ℕ → VBlock ℕ → List ℕ × Edges → Edges × Edges × List ℕ
@@ -248,8 +271,9 @@ blkG LI P l (b ∷ bs) = blkStep LI P l b (Walk.walk LI P (VBlock.body b)) (blkG
 livesF : VFun ℕ → List (List ℕ)
 livesF f = let bs = VFun.blocks f in liveIns bs (suc (suc (length bs + length bs))) (map (λ _ → []) bs)
 
-graphOf : VFun ℕ → Graph
-graphOf f = graphL f (livesF f)
+-- (`Q`: the ops computed in line, which the names live across them do not mind)
+graphOf : Quiet → VFun ℕ → Graph
+graphOf Q f = graphL f (livesF f)
   where
     -- (each intermediate a function's argument, computed once: see `Walk.walkI`)
     graphW : VFun ℕ → (ℕ → List ℕ) → (ℕ → List ℕ) → List ℕ × Edges → Edges × Edges × List ℕ → Graph
@@ -257,11 +281,11 @@ graphOf f = graphL f (livesF f)
       graph (unionN (VFun.params f) (unionN (namesC (VFun.entry f)) ns))
             (pairs (VFun.params f) lE ++ pairs (VFun.params f) (VFun.params f) ++ eE ++ cs)
             (movesC P (VFun.entry f) ++ ms)
-            (foldr (λ b acc → unionN (Walk.cross LI P (VBlock.body b)) acc) (Walk.cross LI P (VFun.entry f)) (VFun.blocks f))
-            (foldr (λ b acc → unionN (Walk.xcross LI P (VBlock.body b)) acc) (Walk.xcross LI P (VFun.entry f)) (VFun.blocks f))
+            (foldr (λ b acc → unionN (Walk.cross loud LI P (VBlock.body b)) acc) (Walk.cross loud LI P (VFun.entry f)) (VFun.blocks f))
+            (foldr (λ b acc → unionN (Walk.xcross Q LI P (VBlock.body b)) acc) (Walk.xcross Q LI P (VFun.entry f)) (VFun.blocks f))
 
     graphP : VFun ℕ → (ℕ → List ℕ) → (ℕ → List ℕ) → Graph
-    graphP f LI P = graphW f LI P (Walk.walk LI P (VFun.entry f)) (blkG LI P 0 (VFun.blocks f))
+    graphP f LI P = graphW f LI P (Walk.walk loud LI P (VFun.entry f)) (blkG LI P 0 (VFun.blocks f))
 
     graphL : VFun ℕ → List (List ℕ) → Graph
     graphL f lis = graphP f (lookupL lis) (paramsOf (VFun.blocks f))
@@ -325,23 +349,34 @@ colourAll k sc g ba (n ∷ ns) cs =
 -- first: a loop's carried value takes its parameter's location before a copy can take it, since a
 -- move left on a back edge costs the loop its branch's jump as well (the conditional branch cannot go
 -- straight back), a copy's only itself
--- (a back edge's jump: its target's parameters, then its arguments)
-backE : (ℕ → List ℕ) → ℕ → ℕ → List ℕ → List ℕ × List ℕ
-backE P l l′ as = if l′ ≤ᵇ l then P l′ , as else [] , []
+-- (a back edge's jump: its target's parameters, then its arguments). A jump ON to a loop's test laid out after
+-- its body (`l < l′`, `l′` branching back to `l` or before it) passes the loop's carried values as well
+succsC : VCode ℕ → List ℕ
+succsC (i ⨾ c)             = succsC c
+succsC (jmp l as)          = l ∷ []
+succsC (brt t l₀ a₀ l₁ a₁) = l₀ ∷ l₁ ∷ []
+succsC (ret xs)            = []
+succsC leave               = []
+
+succsOf : List (VBlock ℕ) → ℕ → List ℕ
+succsOf bs l = maybe′ (λ b → succsC (VBlock.body b)) [] (blockAt bs l)
+
+backE : (ℕ → List ℕ) → (ℕ → List ℕ) → ℕ → ℕ → List ℕ → List ℕ × List ℕ
+backE S P l l′ as = if (l′ ≤ᵇ l) ∨ any (λ s → s ≤ᵇ l) (S l′) then P l′ , as else [] , []
 
 cat2 : List ℕ × List ℕ → List ℕ × List ℕ → List ℕ × List ℕ
 cat2 (a , b) (c , d) = a ++ c , b ++ d
 
-backC : (ℕ → List ℕ) → ℕ → VCode ℕ → List ℕ × List ℕ
-backC P l (i ⨾ c)             = backC P l c
-backC P l (jmp l′ as)         = backE P l l′ as
-backC P l (brt t l₀ a₀ l₁ a₁) = cat2 (backE P l l₀ a₀) (backE P l l₁ a₁)
-backC P l (ret xs)            = [] , []
-backC P l leave               = [] , []
+backC : (ℕ → List ℕ) → (ℕ → List ℕ) → ℕ → VCode ℕ → List ℕ × List ℕ
+backC S P l (i ⨾ c)             = backC S P l c
+backC S P l (jmp l′ as)         = backE S P l l′ as
+backC S P l (brt t l₀ a₀ l₁ a₁) = cat2 (backE S P l l₀ a₀) (backE S P l l₁ a₁)
+backC S P l (ret xs)            = [] , []
+backC S P l leave               = [] , []
 
-backF : (ℕ → List ℕ) → ℕ → List (VBlock ℕ) → List ℕ × List ℕ
-backF P l []       = [] , []
-backF P l (b ∷ bs) = cat2 (backC P l (VBlock.body b)) (backF P (suc l) bs)
+backF : (ℕ → List ℕ) → (ℕ → List ℕ) → ℕ → List (VBlock ℕ) → List ℕ × List ℕ
+backF S P l []       = [] , []
+backF S P l (b ∷ bs) = cat2 (backC S P l (VBlock.body b)) (backF S P (suc l) bs)
 
 -- the back edges' parameters first, then their arguments, the rest in their order
 backFirst : List ℕ × List ℕ → List ℕ → List ℕ
@@ -351,8 +386,8 @@ backFirst (bp , ba) ns =
 
 -- ★ a function's allocation on a target with `k` registers, the first `sc` of them caller-saved
 -- (`RegOps.sig-clob`): each name's location number (`< k` a register), and how many there are
-allocF : ℕ → ℕ → VFun ℕ → (ℕ → ℕ) × ℕ
-allocF k sc f = allocG (backF (paramsOf (VFun.blocks f)) 0 (VFun.blocks f)) (graphOf f)
+allocF : ℕ → ℕ → Quiet → VFun ℕ → (ℕ → ℕ) × ℕ
+allocF k sc Q f = allocG (backF (succsOf (VFun.blocks f)) (paramsOf (VFun.blocks f)) 0 (VFun.blocks f)) (graphOf Q f)
   where
     -- (the graph and the colouring as arguments: computed once, not per name looked up)
     allocC : Col → (ℕ → ℕ) × ℕ

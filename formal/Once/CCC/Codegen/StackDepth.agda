@@ -36,7 +36,7 @@ open import Data.Nat.Properties using (≤ᵇ⇒≤; ≤-trans; +-identityʳ)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong; subst)
 open import Once.CCC.Machine.SMCore
   using (AbstractInstr; AbstractTrace; FlatCtrl; instr-ctrl; instr-call-closure; instr-sigop
-        ; instr-load; instr-store; instr-save-closure-reg; instr-alloc-heap; instr-reg-op; out-nz; out-z; r-dead; r-sigop; instr-free-heap; instr-room; instr-free-chain
+        ; instr-load; instr-store; instr-save-closure-reg; instr-alloc-heap; instr-reg-op; out-nz; out-z; r-dead; r-sigop; instr-free-heap; instr-room; instr-free-chain; instr-list
         ; c-entry; c-call-fn; c-label; c-jmp; c-branch-tag-zero; c-branch-reg; c-start; c-ret; c-leave; c-push; c-pop; c-push-at; start-stack-words)
 open import Once.CCC.Machine.Footprint using (ctrl-of)
 open import Once.CCC.Label using (EntryId; e-fn; e-thunk; _≡ᵇᴱ_; ≡ᵇᴱ-true; LabelId; _≡ᵇᴵ_)
@@ -208,6 +208,7 @@ entry-plain (instr-ctrl _)         = refl
 entry-plain (instr-free-heap _)    = refl
 entry-plain (instr-room _)         = refl
 entry-plain (instr-free-chain _)   = refl
+entry-plain (instr-list _)   = refl
 
 entry-other : ∀ i → ctrl-of i ≡ nothing → entry-k (kind i) ≡ false
 entry-other i ct = trans (cong (λ m → entry-k (kind-at m i)) ct) (entry-plain i)

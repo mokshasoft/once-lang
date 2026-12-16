@@ -5,11 +5,14 @@
 -- Once.LinCore.CoreOpt.Structural — plan 0.159: ★ THE TERMS THAT EMIT NO EVENT BY THEIR FORM, as evidence.
 --
 --   * `Smc`: the symmetric monoidal structure alone (identity, composite, ⊗, associators, braiding, unitors,
---     lifts), every part of it. What `CoreOpt.AccLoop` moves a call or an arm past.
+--     lifts), every part of it.
 --   * `Pure`: that, and what drops, injects or is a constant, over any part of the lent environment. An arm of
 --     a select is such a term (`CoreOpt.KnownSelect`).
+--   * `Still`: that, and a copy of the lent environment. What `CoreOpt.AccLoop` moves a call or an arm past: an
+--     arm's closure is built over a copy of the algebra's environment, and the environment is dropped after.
 --
--- Each returns a value at once, reading no lent value (`CoreOpt.StructuralLaws`).
+-- Each returns a value at once; `Smc` and `Pure` read no lent value, `Still` may copy one (the same at every
+-- round of a loop, whose environment is lent). Laws of the first two: `CoreOpt.StructuralLaws`.
 ------------------------------------------------------------------------
 
 open import Once.Spec.Numerics using (TargetNum)
@@ -80,3 +83,22 @@ pure? (bfst t)   = m1 p-fst (pure? t)
 pure? (bsnd t)   = m1 p-snd (pure? t)
 {-# CATCHALL #-}
 pure? t          = nothing
+
+data Still {Γ : Cx} : ∀ {E A B} → Tm Γ E A B → Set where
+  t-pure : ∀ {E A B} {t : Tm Γ E A B} → Pure t → Still t
+  t-copy : ∀ {E} → Still (bcopy {E = E})
+  t-∘    : ∀ {E A B C} {f : Tm Γ E B C} {g : Tm Γ E A B} → Still f → Still g → Still (f ∘l g)
+  t-⊗    : ∀ {E A B C D} {f : Tm Γ E A B} {g : Tm Γ E C D} → Still f → Still g → Still (f ⊗l g)
+  t-b    : ∀ {E A B} {f : Tm Γ One A B} → Still f → Still (blift {E = E} f)
+  t-fst  : ∀ {E₁ E₂ A B} {f : Tm Γ E₁ A B} → Still f → Still (bfst {E₂ = E₂} f)
+  t-snd  : ∀ {E₁ E₂ A B} {f : Tm Γ E₂ A B} → Still f → Still (bsnd {E₁ = E₁} f)
+
+still? : ∀ {Γ E A B} (t : Tm Γ E A B) → Maybe (Still t)
+still? bcopy     = just t-copy
+still? (f ∘l g)  = m2 t-∘ (still? f) (still? g)
+still? (f ⊗l g)  = m2 t-⊗ (still? f) (still? g)
+still? (blift f) = m1 t-b (still? f)
+still? (bfst f)  = m1 t-fst (still? f)
+still? (bsnd f)  = m1 t-snd (still? f)
+{-# CATCHALL #-}
+still? t         = m1 t-pure (pure? t)

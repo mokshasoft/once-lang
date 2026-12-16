@@ -1,0 +1,217 @@
+-- SPDX-License-Identifier: AGPL-3.0-or-later
+-- Copyright (C) 2025-2026 Jonas Claesson
+
+------------------------------------------------------------------------
+-- Once.LinCore.VCode.Compile.LoopHeads — plan 0.159 C3 (the user, 2026-12-16), unproved: A LOOP THAT ALLOCATES
+-- OR FREES HOLDS ITS FREE LIST'S HEAD IN A REGISTER (bench/cata/hand/list-common.s, `ALLOC2`/`FREE2`).
+--
+-- The head of each list the loop uses is a name `h`: taken from the allocator's record where the loop is
+-- entered, given back where it is left. In the loop, over ordinary names:
+--
+--   d := alloc k      brt h zero:F else:U     U: d := h ; h := [d+link] ; → J     F: d := bump k ; → J     J: …
+--   free p k          [p+link] := h ; h := p
+--   freec f l k       [l+link] := h ; h := f
+--
+-- A loop is a strongly connected set of blocks. Only one that calls no function is rewritten: no code but its own
+-- then uses the lists while it holds them (a SigOp has no Once cell to free). Lists are told apart by the
+-- allocator's class (`cls`), not by the size: `--alloc=pool` has one list for every size.
+------------------------------------------------------------------------
+
+open import Data.Nat using (ℕ; zero; suc; _+_; _≡ᵇ_)
+open import Once.Spec.Numerics using (TargetNum)
+
+module Once.LinCore.VCode.Compile.LoopHeads (fmt : TargetNum) (cls : ℕ → ℕ) where
+
+open import Data.Bool using (Bool; true; false; not; _∧_; _∨_; if_then_else_)
+open import Data.Bool.ListAction using (any)
+open import Data.List using (List; []; _∷_; _++_; length; map; foldr; upTo; filterᵇ)
+open import Data.Maybe using (Maybe; just; nothing; maybe′)
+open import Data.Product using (_×_; _,_; proj₁; proj₂)
+open import Once.CCC.Machine.SMCore using (free-link)
+open import Once.LinCore.VCode.Syntax fmt
+open import Once.LinCore.VCode.Compile.Alloc fmt using (memN; unionN; succsC; succsOf)
+import Once.LinCore.VCode.Compile.Simplify
+
+------------------------------------------------------------------------
+-- What a block does to the heap
+------------------------------------------------------------------------
+
+-- the lists a code uses
+classesK : VCode ℕ → List ℕ
+classesK (valloc d k ⨾ c)   = unionN (cls k ∷ []) (classesK c)
+classesK (vfree p k ⨾ c)    = unionN (cls k ∷ []) (classesK c)
+classesK (vfreec f l k ⨾ c) = unionN (cls k ∷ []) (classesK c)
+{-# CATCHALL #-}
+classesK (i ⨾ c)            = classesK c
+classesK (jmp l as)          = []
+classesK (brt t l₀ a₀ l₁ a₁) = []
+classesK (ret xs)            = []
+classesK leave               = []
+
+callsK : VCode ℕ → Bool
+callsK (vcall g as rs ⨾ c)    = true
+callsK (vcallc x w as rs ⨾ c) = true
+{-# CATCHALL #-}
+callsK (i ⨾ c)                = callsK c
+callsK (jmp l as)          = false
+callsK (brt t l₀ a₀ l₁ a₁) = false
+callsK (ret xs)            = false
+callsK leave               = false
+
+------------------------------------------------------------------------
+-- Loops: the blocks that reach each other
+------------------------------------------------------------------------
+
+-- the blocks reached from `r` in `n` rounds
+grow : ℕ → (ℕ → List ℕ) → List ℕ → List ℕ
+grow zero    S r = r
+grow (suc n) S r = growS n S r (foldr (λ l acc → unionN (S l) acc) r r)
+  where
+    -- (a round that added nothing is the last)
+    growS : ℕ → (ℕ → List ℕ) → List ℕ → List ℕ → List ℕ
+    growS n S r r′ = if length r′ ≡ᵇ length r then r else grow n S r′
+
+-- every block's reach, past itself
+reaches : List (VBlock ℕ) → List (List ℕ)
+reaches bs = map (λ b → grow (length bs) (succsOf bs) (succsC (VBlock.body b))) bs
+
+nthL : List (List ℕ) → ℕ → List ℕ
+nthL []       l       = []
+nthL (r ∷ rs) zero    = r
+nthL (r ∷ rs) (suc l) = nthL rs l
+
+-- block `l`'s loop: the blocks it reaches that reach it (none: it is in no loop)
+loopOf : List (List ℕ) → ℕ → List ℕ
+loopOf rs l = filterᵇ (λ m → memN l (nthL rs m)) (nthL rs l)
+
+-- a loop and the lists it uses
+record Loop : Set where
+  constructor loop
+  field
+    body  : List ℕ
+    lists : List ℕ
+
+codeAt : List (VBlock ℕ) → ℕ → VCode ℕ
+codeAt bs l = maybe′ VBlock.body leave (Once.LinCore.VCode.Compile.Simplify.bodyAt fmt bs l)
+
+mkLoop : List (VBlock ℕ) → List ℕ → Maybe Loop
+mkLoop bs R = mk R (foldr (λ l acc → unionN (classesK (codeAt bs l)) acc) [] R)
+  where
+    mk : List ℕ → List ℕ → Maybe Loop
+    mk R []       = nothing
+    mk R (c ∷ cs) = if any (λ l → callsK (codeAt bs l)) R then nothing else just (loop R (c ∷ cs))
+
+-- the function's loops to rewrite, each once (`seen`: the blocks of those found)
+loopsFrom : List (VBlock ℕ) → List (List ℕ) → List ℕ → List ℕ → List Loop
+loopsFrom bs rs seen []       = []
+loopsFrom bs rs seen (l ∷ ls) = if memN l seen then loopsFrom bs rs seen ls else here (loopOf rs l)
+  where
+    add : List ℕ → Maybe Loop → List Loop
+    add R (just lp) = lp ∷ loopsFrom bs rs (R ++ seen) ls
+    add R nothing   = loopsFrom bs rs (R ++ seen) ls
+    here : List ℕ → List Loop
+    here R = add R (mkLoop bs R)
+
+------------------------------------------------------------------------
+-- The rewrite of one loop: `h₀ + c` the head of list `c`
+------------------------------------------------------------------------
+
+-- new blocks, the first of them at label `nl`
+record New : Set where
+  constructor new
+  field
+    nl  : ℕ
+    nbs : List (VBlock ℕ)
+
+put : VBlock ℕ → New → ℕ × New
+put b (new nl nbs) = nl , new (suc nl) (nbs ++ b ∷ [])
+
+module One (h₀ : ℕ) (R : List ℕ) (lists : List ℕ) where
+
+  hd : ℕ → ℕ
+  hd k = h₀ + cls k
+
+  takes gives : VCode ℕ → VCode ℕ
+  takes c = foldr (λ l c′ → vtake (h₀ + l) l ⨾ c′) c lists
+  gives c = foldr (λ l c′ → vgive (h₀ + l) l ⨾ c′) c lists
+
+  -- ★ the loop's own code: each allocation and free over the heads; the code after an allocation a block of its own
+  inK : VCode ℕ → New → VCode ℕ × New
+  inI : VIns ℕ → VCode ℕ × New → VCode ℕ × New
+  inI (valloc d k) (c , n) = splitJ (put (vblock [] c) n)
+    where
+      splitF : ℕ → ℕ × New → VCode ℕ × New
+      splitF U (F , n) = brt (hd k) F [] U [] , n
+      splitU : ℕ → ℕ × New → VCode ℕ × New
+      splitU J (U , n) = splitF U (put (vblock [] (vbump d k ⨾ jmp J [])) n)
+      splitJ : ℕ × New → VCode ℕ × New
+      splitJ (J , n) = splitU J (put (vblock [] (vmov d (hd k) ⨾ vld (hd k) d free-link ⨾ jmp J [])) n)
+  inI (vfree p k)    (c , n) = vst p free-link (hd k) ⨾ vmov (hd k) p ⨾ c , n
+  inI (vfreec f l k) (c , n) = vst l free-link (hd k) ⨾ vmov (hd k) f ⨾ c , n
+  {-# CATCHALL #-}
+  inI i              (c , n) = i ⨾ c , n
+  -- (an edge out of the loop gives the heads back, in a block of its own where the code branches)
+  outE : ℕ → List ℕ → New → (ℕ × List ℕ) × New
+  outE l as n = if memN l R then (l , as) , n else at (put (vblock [] (gives (jmp l as))) n)
+    where
+      at : ℕ × New → (ℕ × List ℕ) × New
+      at (g , n) = (g , []) , n
+  outB : ℕ → (ℕ × List ℕ) × New → ℕ → List ℕ → VCode ℕ × New
+  outB t ((l₀ , a₀) , n) l₁ a₁ = both (outE l₁ a₁ n)
+    where
+      both : (ℕ × List ℕ) × New → VCode ℕ × New
+      both ((l₁ , a₁) , n) = brt t l₀ a₀ l₁ a₁ , n
+  inK (i ⨾ c)             n = inI i (inK c n)
+  inK (jmp l as)          n = (if memN l R then jmp l as else gives (jmp l as)) , n
+  inK (brt t l₀ a₀ l₁ a₁) n = outB t (outE l₀ a₀ n) l₁ a₁
+  inK (ret xs)            n = gives (ret xs) , n
+  inK leave               n = leave , n
+
+  -- ★ the code outside: an edge into the loop takes the heads
+  toE : ℕ → List ℕ → New → (ℕ × List ℕ) × New
+  toE l as n = if memN l R then at (put (vblock [] (takes (jmp l as))) n) else (l , as) , n
+    where
+      at : ℕ × New → (ℕ × List ℕ) × New
+      at (g , n) = (g , []) , n
+  toB : ℕ → (ℕ × List ℕ) × New → ℕ → List ℕ → VCode ℕ × New
+  toB t ((l₀ , a₀) , n) l₁ a₁ = both (toE l₁ a₁ n)
+    where
+      both : (ℕ × List ℕ) × New → VCode ℕ × New
+      both ((l₁ , a₁) , n) = brt t l₀ a₀ l₁ a₁ , n
+  toI : VIns ℕ → VCode ℕ × New → VCode ℕ × New
+  toI i (c , n) = i ⨾ c , n
+  toK : VCode ℕ → New → VCode ℕ × New
+  toK (i ⨾ c)             n = toI i (toK c n)
+  toK (jmp l as)          n = (if memN l R then takes (jmp l as) else jmp l as) , n
+  toK (brt t l₀ a₀ l₁ a₁) n = toB t (toE l₀ a₀ n) l₁ a₁
+  toK (ret xs)            n = ret xs , n
+  toK leave               n = leave , n
+
+  consB : List ℕ → List (VBlock ℕ) × New → VCode ℕ → List (VBlock ℕ) × New
+  consB ps (bs , n) c = (vblock ps c ∷ bs) , n
+
+  -- every block, `l` the first's label
+  blocks : ℕ → List (VBlock ℕ) → New → List (VBlock ℕ) × New
+  blocks l []       n = [] , n
+  blocks l (b ∷ bs) n = step (if memN l R then inK (VBlock.body b) n else toK (VBlock.body b) n)
+    where
+      step : VCode ℕ × New → List (VBlock ℕ) × New
+      step (c , n) = consB (VBlock.params b) (blocks (suc l) bs n) c
+
+  fn : VFun ℕ → VFun ℕ
+  fn f = entry (toK (VFun.entry f) (new (length (VFun.blocks f)) []))
+    where
+      done : VCode ℕ → List (VBlock ℕ) × New → VFun ℕ
+      done e (bs , n) = record f { entry = e ; blocks = bs ++ New.nbs n }
+      entry : VCode ℕ × New → VFun ℕ
+      entry (e , n) = done e (blocks 0 (VFun.blocks f) n)
+
+-- one loop after the other: the labels of the blocks there before stay, and a new block is in no loop found (the
+-- blocks an allocation splits off are only of the loop rewritten)
+headsL : List Loop → VFun ℕ → VFun ℕ
+headsL []               f = f
+headsL (loop R ls ∷ lps) f = headsL lps (One.fn (suc (Once.LinCore.VCode.Compile.Simplify.maxF fmt f)) R ls f)
+
+-- ★ the pass
+headsF : VFun ℕ → VFun ℕ
+headsF f = headsL (loopsFrom (VFun.blocks f) (reaches (VFun.blocks f)) [] (upTo (length (VFun.blocks f)))) f

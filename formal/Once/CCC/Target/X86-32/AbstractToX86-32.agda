@@ -58,7 +58,7 @@ module IntW = OnceWord.Width 32
 -- Import AbstractInstr from SMCore
 open import Once.Arith.CmpOp using (CmpOp; c-lt; c-le; c-gt; c-ge; c-eq; c-ne)
 open import Once.CCC.Machine.SMCore
-  using (start-stack-words; module Room; AbstractInstr; AbstractTrace; AbstractReg; Input1; Output; Gp; Place; p-slot; p-at; p-rec; Src; s-reg; s-word; s-addr-slot; s-addr-at; s-tag; s-const; s-code; instr-load; instr-store; instr-alloc-heap; instr-call-closure; instr-sigop; instr-save-closure-reg; instr-reg-op; instr-free-heap; instr-free-chain; instr-room; instr-ctrl; out-nz; out-z; r-dead; r-sigop; ROpnd; ro-reg; ro-at; ro-lit; c-label; c-jmp; c-branch-tag-zero; c-branch-reg; cd-tag; cd-cmp; cd-zf; c-ret; c-entry; c-call-fn; c-start; c-leave; c-push; c-pop; c-push-at)
+  using (start-stack-words; module Room; AbstractInstr; AbstractTrace; AbstractReg; Input1; Output; Gp; Place; p-slot; p-at; p-rec; Src; s-reg; s-word; s-addr-slot; s-addr-at; s-tag; s-const; s-code; instr-load; instr-store; instr-alloc-heap; instr-call-closure; instr-sigop; instr-save-closure-reg; instr-reg-op; instr-free-heap; instr-free-chain; instr-list; instr-room; instr-ctrl; out-nz; out-z; r-dead; r-sigop; ROpnd; ro-reg; ro-at; ro-lit; c-label; c-jmp; c-branch-tag-zero; c-branch-reg; cd-tag; cd-cmp; cd-zf; c-ret; c-entry; c-call-fn; c-start; c-leave; c-push; c-pop; c-push-at)
 open import Once.CCC.Machine.Locations using (Slot)
 
 ------------------------------------------------------------------------
@@ -162,10 +162,12 @@ lower-slow c h k =
    mov (mem (abs-sym alloc-record-symbol 0)) (reg edx) ∷
    local-2 ∷ [])
 
--- ★ plan 0.159 shape 1: a push's check, for its one word: there is room iff the limit is below `%esp` (both are
--- words' addresses): one compare against the limit where it lies, and the jump
+-- ★ plan 0.159 C2: a push's check, for its one word: there is room iff the frontier is below the stack pointer (both are
+-- words' addresses), against the frontier's own register. The limit `L` is not asked, nor lowered: a function that
+-- pushes allocates nothing and calls nothing while a pushed word is there (`VCode.Compile.Lower.TreeFreeCode`), and
+-- has popped them all when it ends, so nothing reads `L` meanwhile and the stack is above it again after.
 push-room : Program
-push-room = cmp (mem (abs-sym alloc-record-symbol 0)) (reg esp) ∷ jb-fwd2 ∷ lower-slow (room-fits? 1) 0 1
+push-room = cmp (reg esi) (reg esp) ∷ jb-fwd2 ∷ call-sym host-exhausted-symbol ∷ local-2 ∷ []
 
 lower-room-c : Bool → ℕ → ℕ → Program
 lower-room-c c h k =
@@ -321,6 +323,8 @@ compile-abstract instr-call-closure =
 compile-abstract (instr-free-heap n) = []
 -- (D633: the chain free is the allocator's: `AllocExpand.chain-code`, expanded before)
 compile-abstract (instr-free-chain n) = []
+-- (plan 0.159 C3: expanded before this, `AllocExpand`)
+compile-abstract (instr-list o) = []
 -- instr-room k (plan 0.123 A.4): the next k words fit iff the room between the
 -- frontier and the stack pointer holds them; if not, call the Host's
 -- `once_exhausted`, which ends the run. Every register has a role or is the

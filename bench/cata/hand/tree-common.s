@@ -63,10 +63,10 @@
     movq \c, %r13
 .endm
 
-# the stack's room: after a push, %rsp must not have reached the heap
+# the stack's room: %rsp must be above the heap (a word's room, so it serves before a push as after one)
 .macro SCHK
     cmpq %r15, %rsp
-    jb once_exhausted
+    jbe once_exhausted
 .endm
 
 # x <- x % 1009 (clobbers %rax %rdx)

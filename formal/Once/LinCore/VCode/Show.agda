@@ -45,6 +45,9 @@ showI (vcallc c w as rs) = nms rs ++ " := callc " ++ nm c ++ nms as
 showI (vfreec f l k)     = "freec " ++ nm f ++ " " ++ nm l ++ " " ++ show k
 showI (vpush s)          = "push " ++ nm s
 showI (vpop d)           = nm d ++ " := pop"
+showI (vtake d k)        = nm d ++ " := head " ++ show k
+showI (vgive s k)        = "head " ++ show k ++ " := " ++ nm s
+showI (vbump d k)        = nm d ++ " := bump " ++ show k
 showI (vpushz p k)       = "pushz " ++ nm p ++ "[" ++ show k ++ "]"
 
 showK : VCode ℕ → String

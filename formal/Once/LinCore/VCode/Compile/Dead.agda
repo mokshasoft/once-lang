@@ -31,6 +31,7 @@ import Once.LinCore.VCode.Compile.PeelCall
 import Once.LinCore.VCode.Compile.KnownBr
 import Once.LinCore.VCode.Compile.SameStore
 import Once.LinCore.VCode.Compile.Order
+import Once.LinCore.VCode.Compile.LoopHeads
 open import Once.LinCore.VCode.Compile.Alloc fmt using (memN; unionN; minusN; useI; defI; livesF; lookupL; paramsOf)
 
 -- an instruction with no effect but its results
@@ -82,8 +83,9 @@ deadA f = deadF (Once.LinCore.VCode.Compile.SameStore.sameF fmt (Once.LinCore.VC
 
 -- (plan 0.159 T4/T2 PROTOTYPE) then the leaf arms of the calls peeled (`fs` the program's functions after
 -- `deadA`), the tests the path knows decided, the tail calls of itself made jumps, the blocks ordered (the pipeline's last VCode passes)
-deadB : List (VFun ℕ) → VFun ℕ → VFun ℕ
-deadB fs f = Once.LinCore.VCode.Compile.Order.orderF fmt (Once.LinCore.VCode.Compile.TailCall.tailF fmt (Once.LinCore.VCode.Compile.KnownBr.knownF fmt (Once.LinCore.VCode.Compile.PeelCall.peelF fmt fs f)))
+-- (`cls`: the allocator's list of a size; a loop then holds the heads of its lists, plan 0.159 C3)
+deadB : (ℕ → ℕ) → List (VFun ℕ) → VFun ℕ → VFun ℕ
+deadB cls fs f = Once.LinCore.VCode.Compile.Order.orderF fmt (Once.LinCore.VCode.Compile.LoopHeads.headsF fmt cls (Once.LinCore.VCode.Compile.TailCall.tailF fmt (Once.LinCore.VCode.Compile.KnownBr.knownF fmt (Once.LinCore.VCode.Compile.PeelCall.peelF fmt fs f))))
 
-deadC : VFun ℕ → VFun ℕ
-deadC f = deadB [] (deadA f)
+deadC : (ℕ → ℕ) → VFun ℕ → VFun ℕ
+deadC cls f = deadB cls [] (deadA f)

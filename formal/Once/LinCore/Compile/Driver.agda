@@ -81,7 +81,7 @@ fileOfᵛ rooms B a inl fmt k srcs pm = fileOfᵛ₁ B a inl fmt k (Once.LinCore
     fileOfᵛ₂ B a inl fmt tl pm im = Once.LinCore.Compile.ImageAndFile.fileAtᵛ fmt rooms B a inl tl pm im (image-externs im)
 
     fileOfᵛ₁ : (B : Backend) (a : Alloc) (inl : Bool) (fmt : TargetNum) → ℕ → List CompiledSrc → ∀ {T : Type} → T <: EffUU → Backend.File B
-    fileOfᵛ₁ B a inl fmt k tl pm = fileOfᵛ₂ B a inl fmt tl pm (Once.LinCore.Compile.ImageAndFile.imageAtV fmt (Once.LinCore.Compile.ImageAndFile.opsAt fmt inl (Backend.reg-ops B)) k tl pm)
+    fileOfᵛ₁ B a inl fmt k tl pm = fileOfᵛ₂ B a inl fmt tl pm (Once.LinCore.Compile.ImageAndFile.imageAtV fmt (Once.LinCore.Compile.ImageAndFile.opsAt fmt inl a (Backend.reg-ops B)) k tl pm)
 
 mainAtᵛ : (arch : Arch) → (CanonicalName → ℕ) → Alloc → Bool → List CompiledSrc → Maybe (Σ Type (λ T → T <: EffUU)) → String ⊎ FileOf arch
 mainAtᵛ arch needs a inl srcs (just (T , pm)) = inj₂ (toFileOf arch (fileOfᵛ (rooms-of arch needs) (backend arch) a inl (arch-numerics arch) (arch-gp arch) srcs pm))
@@ -136,7 +136,7 @@ fileOfᵛᵘ B a inl fmt k srcs pm = fileOfᵛᵘ₁ (Once.LinCore.Bridge.Progra
     fileOfᵛᵘ₂ tl im = Once.LinCore.Compile.ImageAndFile.fileAtᵛᵘ fmt B a inl tl pm im (image-externs im)
 
     fileOfᵛᵘ₁ : List CompiledSrc → Backend.File B
-    fileOfᵛᵘ₁ tl = fileOfᵛᵘ₂ tl (Once.LinCore.Compile.ImageAndFile.imageAtV fmt (Once.LinCore.Compile.ImageAndFile.opsAt fmt inl (Backend.reg-ops B)) k tl pm)
+    fileOfᵛᵘ₁ tl = fileOfᵛᵘ₂ tl (Once.LinCore.Compile.ImageAndFile.imageAtV fmt (Once.LinCore.Compile.ImageAndFile.opsAt fmt inl a (Backend.reg-ops B)) k tl pm)
 
 mainAtᵛᵘ : (arch : Arch) → Alloc → Bool → List CompiledSrc → Maybe (Σ Type (λ T → T <: EffUU)) → String ⊎ FileOf arch
 mainAtᵛᵘ arch a inl srcs (just (T , pm)) = inj₂ (toFileOf arch (fileOfᵛᵘ (backend arch) a inl (arch-numerics arch) (arch-gp arch) srcs pm))
@@ -229,7 +229,7 @@ settingOrder (setting (vcode all) a inl) fmt srcs = Once.LinCore.Bridge.Program.
 -- its room checks), at numerics `fmt`, the arch's register SigOps `io` and `k` general-purpose registers
 settingImage : Setting → (fmt : TargetNum) → RegOps → ℕ → List CompiledSrc → ∀ {T : Type} → T <: EffUU → AbstractTrace
 settingImage (setting (vcode all) a inl) fmt io k srcs pm =
-  Once.LinCore.Compile.ImageAndFile.imageAtV fmt (Once.LinCore.Compile.ImageAndFile.opsAt fmt inl io) k (Once.LinCore.Bridge.Program.Build.srcOrder fmt (inlineDefs all srcs) []) pm
+  Once.LinCore.Compile.ImageAndFile.imageAtV fmt (Once.LinCore.Compile.ImageAndFile.opsAt fmt inl a io) k (Once.LinCore.Bridge.Program.Build.srcOrder fmt (inlineDefs all srcs) []) pm
 
 -- its copy blocks at a type with cells, by their index in its universe (what `NoCopy` says no run enters)
 settingCellCopies : Setting → (fmt : TargetNum) → List CompiledSrc → ∀ {T : Type} → T <: EffUU → List ℕ

@@ -68,6 +68,9 @@ renI σ (vfreec f l k)     = vfreec (σ f) (σ l) k
 renI σ (vpush s)          = vpush (σ s)
 renI σ (vpop d)           = vpop (σ d)
 renI σ (vpushz p k)       = vpushz (σ p) k
+renI σ (vtake d k)        = vtake (σ d) k
+renI σ (vgive s k)        = vgive (σ s) k
+renI σ (vbump d k)        = vbump (σ d) k
 
 renK : (ℕ → ℕ) → VCode ℕ → VCode ℕ
 renK σ (i ⨾ c)             = renI σ i ⨾ renK σ c
@@ -557,9 +560,32 @@ consR : VIns ℕ → Maybe (VCode ℕ) → Maybe (VCode ℕ)
 consR i (just c) = just (i ⨾ c)
 consR i nothing  = nothing
 
+-- `d`'s reads those of `p`, whose word it holds, until either is written: the cell keeps one name through the
+-- round, so a store of what its slot already holds is seen as one (`SameStore`)
+readsI : (ℕ → ℕ) → VIns ℕ → VIns ℕ
+readsI σ (vmov d s)         = vmov d (σ s)
+readsI σ (vld d p k)        = vld d (σ p) k
+readsI σ (vst p k s)        = vst (σ p) k (σ s)
+readsI σ (vnz d s)          = vnz d (σ s)
+readsI σ (vz d s)           = vz d (σ s)
+readsI σ (vop s as rs)      = vop s (map σ as) rs
+{-# CATCHALL #-}
+readsI σ i                  = i
+
+-- (an instruction `readsI` leaves alone ends it, where it names `d`: the copy is still there)
+readAs : ℕ → ℕ → VCode ℕ → VCode ℕ
+readAs d p (i ⨾ c) =
+  if memN d (defI i) ∨ memN p (defI i) then readsI (λ n → if n ≡ᵇ d then p else n) i ⨾ c
+  else readsI (λ n → if n ≡ᵇ d then p else n) i ⨾ readAs d p c
+readAs d p (jmp l as)          = jmp l (map (λ n → if n ≡ᵇ d then p else n) as)
+readAs d p (brt t l₀ a₀ l₁ a₁) =
+  let σ = λ n → if n ≡ᵇ d then p else n in brt (σ t) l₀ (map σ a₀) l₁ (map σ a₁)
+readAs d p (ret xs)            = ret (map (λ n → if n ≡ᵇ d then p else n) xs)
+readAs d p leave               = leave
+
 -- the allocation of size `k` after the free of `p`, its result `p`'s cell; `nothing` if a barrier comes first
 allocR : ℕ → ℕ → VCode ℕ → Maybe (VCode ℕ)
-allocR p k (valloc d k′ ⨾ c)       = if k ≡ᵇ k′ then just (vmov d p ⨾ c) else nothing
+allocR p k (valloc d k′ ⨾ c)       = if k ≡ᵇ k′ then just (vmov d p ⨾ readAs d p c) else nothing
 {-# CATCHALL #-}
 allocR p k (i ⨾ c)                 = if skipR p i then consR i (allocR p k c) else nothing
 allocR p k (jmp l as)              = nothing

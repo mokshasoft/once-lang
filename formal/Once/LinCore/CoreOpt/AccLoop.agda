@@ -19,7 +19,7 @@
 -- just now), so the rule is the β rule of `KnownClosure` with one more kind of leaf (`accLeaf`).
 --
 -- Conditions: the functor is a `LoopL` one; the algebra a case of two arms, each a closure built from the
--- arm's input (`fd? at-acc`) through structural maps alone (`pureFd`: no event before the call); the cons arm's body ends in its one call of `k` (`tailO` for an owned body,
+-- arm's input (`fd? at-acc`) through maps with no event alone (`pureFd`); the cons arm's body ends in its one call of `k` (`tailO` for an owned body,
 -- `tailE` for a lent one), `k` moved there by structural maps only, and read nowhere else (`sub` with
 -- `kno`); the round a finite block.
 --
@@ -39,7 +39,7 @@ open import Data.Product.Base using (Σ; _,_)
 open import Once.SourcePath using (SrcPath)
 open import Once.LinCore.Core.Syntax fmt
 open import Once.LinCore.CoreOpt.Rewrite fmt using (m1; m2; KEnv; kid; k⊗; kno; sub; reroundL; reroundN)
-open import Once.LinCore.CoreOpt.Structural fmt using (Smc; smc?)
+open import Once.LinCore.CoreOpt.Structural fmt using (Still; still?)
 open import Once.LinCore.CoreOpt.KnownClosure fmt
   using (Kc; kc-c; kc-l; kc-loop; kcAt; At; at-acc; Leaf; Pos; here; pl; pr; put; Pl; pl-id; pl-∘; pl-⊗l; pl-⊗r;
          pl-a₁; pl-a₂; pl-a₃; pl-a⁻₁; pl-a⁻₂; pl-a⁻₃; pl-sl; pl-sr; pl-ρ; pl-ρ⁻; pl-λ; pl-λ⁻; pl-b; plTm; pl?;
@@ -95,17 +95,17 @@ plF? (blift f) π             = fwB (plF? f π)
 plF? w π                     = nothing
 
 ------------------------------------------------------------------------
--- ★ The structural maps a leaf moves through (`CoreOpt.Structural.Smc`: no event). `Pl` itself names a leaf's way through a map whose other parts
+-- ★ The structural maps a leaf moves through (`CoreOpt.Structural.Still`: no event). `Pl` itself names a leaf's way through a map whose other parts
 -- are any terms (`pl-⊗l`, `pl-⊗r`); where the rule moves a call past such a map (`postE`, `postO`), or an arm
 -- before one (`pureFd`), an event in those parts would change places with the call's.
 ------------------------------------------------------------------------
 
 -- a leaf's way back through a map, the map structural whatever the leaf's type (`plTm p X`: at `X`)
 PlS : ∀ {Γ E T U Y} → Tm Γ E T U → Pos U Y → LTy → Set
-PlS {T = T} {Y = Y} w π X = Σ (Pos T Y) (λ π₀ → Σ (Pl w π π₀) (λ p → Smc (plTm p X)))
+PlS {T = T} {Y = Y} w π X = Σ (Pos T Y) (λ π₀ → Σ (Pl w π π₀) (λ p → Still (plTm p X)))
 
 purePl : ∀ {Γ E T U Y} {w : Tm Γ E T U} {π : Pos U Y} (X : LTy) → Maybe (PlAt w π) → Maybe (PlS w π X)
-purePl X (just (π₀ , p)) = m1 (λ s → π₀ , p , s) (smc? (plTm p X))
+purePl X (just (π₀ , p)) = m1 (λ s → π₀ , p , s) (still? (plTm p X))
 purePl X nothing         = nothing
 
 ------------------------------------------------------------------------
@@ -233,12 +233,12 @@ fdTail (fd-b d) πk   = m1 blift (fdTail d πk)
 -- call, innermost layer first; the loop runs the nil arm's environment last and each cons arm's at its
 -- round, so an arm whose environment emits an event (an `lop`, an `lapp`) would reorder the trace: the rule
 -- was unsound there. What is left of the arm once its closure is found (`fdRest`: a pair's other halves, a
--- composite's first part) must be a structural map (`Smc`).
+-- composite's first part) must return at once (`Still`: structure, drops, a copy of the algebra's lent environment, which every arm makes).
 PureFd : ∀ {Γ E S T Y} → Tm Γ E S T → Pos T Y → Set
-PureFd q π = Σ (Fd q π) (λ d → Smc (enTm (fdRest d)))
+PureFd q π = Σ (Fd q π) (λ d → Still (enTm (fdRest d)))
 
 pureFd : ∀ {Γ E S T Y} {q : Tm Γ E S T} {π : Pos T Y} → Maybe (Fd q π) → Maybe (PureFd q π)
-pureFd (just d) = m1 (d ,_) (smc? (enTm (fdRest d)))
+pureFd (just d) = m1 (d ,_) (still? (enTm (fdRest d)))
 pureFd nothing  = nothing
 
 -- (whether a term reads a part of its environment, a view so the arms split only there)

@@ -107,8 +107,17 @@ module TwoAddr (A : TwoAddrArch) where
   chainInto : List Opnd → Reg → Reg → Chain → List Ins
   chainInto rs d t (chain f os) = movIn t (opnd rs f) ++ opsCode rs t os ++ movIn d (regO t)
 
+  -- whether `d` is read once it is written: past the first operation where the chain starts in `d` itself
+  -- (`d ∘ d` reads both before it writes: `imulq %rcx, %rcx`), else by any
+  past1 : List (COp × Leaf) → List (COp × Leaf)
+  past1 []       = []
+  past1 (_ ∷ os) = os
+
+  readLate : List Opnd → Reg → Leaf → List (COp × Leaf) → Bool
+  readLate rs d f os = readsR rs d (if readsL rs d f then past1 os else os)
+
   chainSwapped : List Opnd → Reg → Chain → List Ins
-  chainSwapped rs d (chain f os) = chainInto rs d (if readsR rs d os then spare else d) (chain f os)
+  chainSwapped rs d (chain f os) = chainInto rs d (if readLate rs d f os then spare else d) (chain f os)
 
   chainCode : List Opnd → Reg → Chain → List Ins
   chainCode rs d c = chainSwapped rs d (swap rs d c)
@@ -184,7 +193,7 @@ module TwoAddr (A : TwoAddrArch) where
     chainSwapped-all {rs} qs d (chain f os) =
       ++⁺ (movReg-all t (regOf (opnd rs f)) (opnd rs f) (opndQ qs f))
           (++⁺ (opsCode-all qs t os) (movReg-all d (regOf (regO t)) (regO t) (qr t)))
-      where t = if readsR rs d os then spare else d
+      where t = if readLate rs d f os then spare else d
 
     codeOr-all : ∀ {rs} → All Q rs → ∀ d mc → All P (codeOr rs d mc)
     codeOr-all {rs} qs d (just c) = chainSwapped-all qs d (swap rs d c)

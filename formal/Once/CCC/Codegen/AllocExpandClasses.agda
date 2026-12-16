@@ -39,6 +39,10 @@ size-of (instr-alloc-heap _ k) = k ∷ []
 size-of (instr-free-heap k)  = k ∷ []
 -- (D640: a chain free's blocks are its size's)
 size-of (instr-free-chain k) = k ∷ []
+-- (plan 0.159 C3: a loop's hold on a list is of its size's list)
+size-of (instr-list (l-take _ k)) = k ∷ []
+size-of (instr-list (l-give _ k)) = k ∷ []
+size-of (instr-list (l-bump _ k)) = k ∷ []
 {-# CATCHALL #-}
 size-of _                    = []
 
@@ -147,8 +151,12 @@ slab-of : AbstractTrace → Bool → Classes
 slab-of P true  = record { count = suc (length (dsizes P)) ; cls = λ k → idx-of k (dsizes P) ; bsz = λ k → k }
 slab-of P false = pool P
 
+-- whether `n` sizes have a list each
+fits-slab : ℕ → Bool
+fits-slab n = n ≤ᵇ 60
+
 slab : AbstractTrace → Classes
-slab P = slab-of P (length (dsizes P) ≤ᵇ 60)
+slab P = slab-of P (fits-slab (length (dsizes P)))
 
 module Slab (P : AbstractTrace) where
   private

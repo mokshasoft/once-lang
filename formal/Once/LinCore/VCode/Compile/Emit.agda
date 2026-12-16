@@ -39,7 +39,7 @@ open import Once.LinCore.VCode.Compile.Slot using (slot)
 open import Once.CCC.Machine.SMCore
   using ( AbstractInstr; AbstractTrace; instr-ctrl; c-label; c-jmp; c-branch-tag-zero; c-branch-reg; cd-tag; cd-cmp; c-entry; c-ret; c-call-fn
         ; c-start; c-leave; c-push; c-pop; c-push-at; load-from-slot; store-at-slot; lea-slot; restore-input; mov-to-input; mov-to-output; load-at; store-at
-        ; addr-at; instr-alloc-heap; instr-free-heap; instr-free-chain; instr-load-tag-lit; instr-load-code-addr; instr-save-closure-reg
+        ; addr-at; instr-alloc-heap; instr-free-heap; instr-free-chain; instr-list; l-take; l-give; l-bump; instr-load-tag-lit; instr-load-code-addr; instr-save-closure-reg
         ; instr-call-closure; instr-sigop; instr-reg-op; out-nz; out-z; r-sigop; start-stack-words; RegOps; ROpnd; ro-reg; ro-at; ro-lit
         ; AbstractReg; Gp; Input1; Output; Src; s-const; s-reg; s-word; s-addr-at; s-tag; s-code; p-slot; p-at; instr-load; instr-store )
 open import Once.LinCore.Core.FlatTypes using (Lit; int)
@@ -49,7 +49,7 @@ module Once.LinCore.VCode.Compile.Emit (fmt : TargetNum) where
 open import Once.LinCore.Core.Syntax fmt using (Sig; module Sig)
 open import Once.LinCore.VCode.Syntax fmt
 open import Once.LinCore.VCode.Compile.Check fmt using (allocV)
-open import Once.LinCore.VCode.Compile.Alloc fmt using (useI; memN)
+open import Once.LinCore.VCode.Compile.Alloc fmt using (useI; memN; Quiet)
 
 -- `k`: the target's registers (`Target.Arch.arch-gp`; D537: colours `< k` in `Gp`, 0 every name in a slot)
 -- ★ D552: a function's block and stub labels, unique in the image: a function `f`'s under `f`, a thunk
@@ -227,6 +227,9 @@ module Emit (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : RegO
   namesI (vpush s)          = s ∷ []
   namesI (vpop d)           = d ∷ []
   namesI (vpushz p k)       = p ∷ []
+  namesI (vtake d k)        = d ∷ []
+  namesI (vgive s k)        = s ∷ []
+  namesI (vbump d k)        = d ∷ []
   namesI (vlit d v)         = d ∷ []
   namesI (vtag d t)         = d ∷ []
   namesI (vcode d ℓ)        = d ∷ []
@@ -552,6 +555,9 @@ module Emit (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : RegO
     insC (vfreec f l j) = get Output f ∷ get Input1 l ∷ instr-free-chain j ∷ []
     insC (vpush s)      = if inReg s then instr-ctrl (c-push (gp s)) ∷ [] else load-from-slot (sl s) ∷ instr-ctrl (c-push Output) ∷ []
     insC (vpushz p j)   = let b = base p in proj₁ b ++ instr-ctrl (c-push-at (proj₂ b) j) ∷ []
+    insC (vtake d j)    = if inReg d then instr-list (l-take (gp d) j) ∷ [] else instr-list (l-take Output j) ∷ store-at-slot (sl d) ∷ []
+    insC (vgive s j)    = if inReg s then instr-list (l-give (gp s) j) ∷ [] else load-from-slot (sl s) ∷ instr-list (l-give Output j) ∷ []
+    insC (vbump d j)    = if inReg d then instr-list (l-bump (gp d) j) ∷ [] else instr-list (l-bump Output j) ∷ store-at-slot (sl d) ∷ []
     insC (vpop d)       = if inReg d then instr-ctrl (c-pop (gp d)) ∷ [] else instr-ctrl (c-pop Output) ∷ store-at-slot (sl d) ∷ []
     insC (vlit d v)     = ldConst v ∷ put d
     insC (vtag d t)     = into d (s-tag t)
@@ -725,8 +731,50 @@ module Emit (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : RegO
   colA : (ℕ → ℕ) × ℕ → ℕ → ℕ
   colA a n = if proj₁ a n <ᵇ proj₂ a then proj₁ a n else 0
 
+  -- ★ the ops the emitter computes in line whatever the path it takes (`Alloc.Quiet`), by the function's uses `us`
+  -- and which names are in registers: a register sigop (`regSig`), or one that is at its literal (`regSigL`: the
+  -- literal just before it, its one use: `seqC`'s immediate), its other operands placed. Where the target's code for
+  -- it writes the roles (`RegOps.rkill`, x86's divide) no operand may be in a slot (`spillFor`), else up to two
+  litAt : ℕ → ℕ → List ℕ → ℕ → Maybe ℕ
+  litAt d n []       i       = nothing
+  litAt d n (a ∷ as) zero    = if d ≡ᵇ a then just n else nothing
+  litAt d n (a ∷ as) (suc i) = litAt d n as i
+
+  slots : (ℕ → Bool) → List ℕ → ℕ
+  slots reg []       = 0
+  slots reg (a ∷ as) = (if reg a then 0 else 1) + slots reg as
+
+  placed : (ℕ → Bool) → Sig → (ℕ → Maybe ℕ) → List ℕ → Bool
+  placed reg s lm as = slots reg as ≤ᵇ (if RegOps.rkill ro (Sig.info s) lm then 0 else 2)
+
+  -- (a compare that its branch takes over is in line as well, but by `regSig`)
+  brNext : VCode ℕ → Bool
+  brNext (vnz t a ⨾ brt t′ l₀ a₀ l₁ a₁) = true
+  {-# CATCHALL #-}
+  brNext c                              = false
+
+  quietL : List ℕ → (ℕ → Bool) → Maybe (VIns ℕ) → Sig → List ℕ → VCode ℕ → Bool
+  quietL us reg (just (vlit {int} d (Data.Integer.+ n))) s as c =
+    (countN d us ≡ᵇ 1) ∧ memN d as ∧ (n <ᵇ 2147483648) ∧ Data.Bool.not (brNext c) ∧ RegOps.imm-opnd ro
+    ∧ regSigL s (litAt d n as) ∧ placed (λ a → (a ≡ᵇ d) Data.Bool.∨ reg a) s (litAt d n as) as
+  {-# CATCHALL #-}
+  quietL us reg p s as c = false
+
+  quiet : List ℕ → (ℕ → Bool) → Quiet
+  quiet us reg p (vop s as (r ∷ []) ⨾ c) =
+    (regSig s ∧ placed reg s (λ _ → nothing) as) Data.Bool.∨ quietL us reg p s as c
+  {-# CATCHALL #-}
+  quiet us reg p c = false
+
+  -- (the uses an argument: counted once)
+  allocOf : VFun ℕ → (ℕ → ℕ) × ℕ
+  allocOf f = allocU (usesF f) f
+    where
+      allocU : List ℕ → VFun ℕ → (ℕ → ℕ) × ℕ
+      allocU us f = allocV k (RegOps.sig-clob ro) (quiet us) f
+
   colOf : VFun ℕ → ℕ → ℕ
-  colOf f = colA (allocV k (RegOps.sig-clob ro) f)
+  colOf f = colA (allocOf f)
 
   -- (D778 stage B) a function keeps the area's address (in its slot `B`) only when a return of it goes through
   -- the area
@@ -747,7 +795,7 @@ module Emit (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : RegO
 
     frOf : VFun ℕ → ℕ
     frOf f = Once.LinCore.VCode.Compile.FrameSize.round (alignOf f) (VFun.retw f)
-               (suc (bufOf f) + ((proj₂ (allocV k (RegOps.sig-clob ro) f) ⊔ (1 ∸ k)) ∸ k))
+               (suc (bufOf f) + ((proj₂ (allocOf f) ⊔ (1 ∸ k)) ∸ k))
 
     -- ★ a function: its entry (the area's address kept when a return needs it, the parameters in from registers
     -- or the area), its code

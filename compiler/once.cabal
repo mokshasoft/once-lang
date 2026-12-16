@@ -110,6 +110,7 @@ library
       MAlonzo.Code.Once.LinCore.VCode.Compile.Dead
       MAlonzo.Code.Once.LinCore.VCode.Compile.Order
       MAlonzo.Code.Once.LinCore.VCode.Compile.ChainFree
+      MAlonzo.Code.Once.LinCore.VCode.Compile.LoopHeads
       MAlonzo.Code.Once.LinCore.VCode.Compile.TailCall
       MAlonzo.Code.Once.LinCore.VCode.Compile.PeelCall
       MAlonzo.Code.Once.LinCore.VCode.Compile.KnownBr
