@@ -10,6 +10,16 @@
 # values in %rbx %rbp %r12. The worklists live on the hardware stack (the tree's height deep),
 # a room check per push: %rsp must stay above the heap's bump.
 
+# a node's children, for `build`, `copyT` and the CHAIN free: the compiler's layout (CHAIN) has the RIGHT child at the
+# link's word, so the child walked first is the left, the order the trees are built in (right first: to 50 % slower)
+.ifdef CHAIN
+.set L, 16
+.set R, 0
+.else
+.set L, 0
+.set R, 16
+.endif
+
 .extern once_exhausted
 .extern once_15Interpretations_5Linux_8Syscalls_4exit
 
@@ -139,14 +149,14 @@ build:
     call copyT                   # copy a
     popq %rcx
     ALLOC3 %rsi
-    movq %rcx, (%rsi)
+    movq %rcx, L(%rsi)
     leaq (%r12,%r12), %rcx
     movq %rcx, 8(%rsi)
-    movq %rax, 16(%rsi)
+    movq %rax, R(%rsi)
     ALLOC3 %rdx
-    movq %rbx, (%rdx)
+    movq %rbx, L(%rdx)
     movq %r12, 8(%rdx)
-    movq %rbp, 16(%rdx)
+    movq %rbp, R(%rdx)
     movq %rdx, %rbx
     movq %rsi, %rbp
     incq %r12
@@ -171,12 +181,12 @@ copyT:
     ALLOC3 %rbp
     movq 8(%rbx), %rax
     movq %rax, 8(%rbp)
-    movq (%rbx), %rdi
+    movq L(%rbx), %rdi
     call copyT
-    movq %rax, (%rbp)
-    movq 16(%rbx), %rdi
+    movq %rax, L(%rbp)
+    movq R(%rbx), %rdi
     call copyT
-    movq %rax, 16(%rbp)
+    movq %rax, R(%rbp)
     movq %rbp, %rax
     popq %rbp
     popq %rbx
@@ -219,22 +229,23 @@ freeT:
 .ifdef CHAIN
 # CHAIN: the form the compiler emits from what it has. A 0 pushed first ends the walk (a waiting subtree is
 # never null), so no stack base is kept or compared; the freed nodes are linked to each other as they are met
-# (%rcx the last one) and handed to the free list once: the root, freed first, is the chain's end.
+# (%rcx the last one) and handed to the free list once: the root, freed first, is the chain's end. The child
+# that waits is the one whose word the link takes, so the other is loaded straight into %rdi. (The room check
+# is made before the push, which writes the word.)
 freeT:
     testq %rdi, %rdi
     jz 4f
     movq %rdi, %r8               # the root: the chain's last cell
     xorl %ecx, %ecx
     pushq $0
-1:  movq 16(%rdi), %rsi
+1:  movq R(%rdi), %rsi           # (R = 0, the link's word)
     testq %rsi, %rsi
     jz 2f
-    pushq %rsi
     SCHK
-2:  movq (%rdi), %rdx
-    movq %rcx, (%rdi)
+    pushq %rsi
+2:  movq %rcx, (%rdi)
     movq %rdi, %rcx
-    movq %rdx, %rdi
+    movq L(%rdi), %rdi
     testq %rdi, %rdi
     jnz 1b
     popq %rdi
