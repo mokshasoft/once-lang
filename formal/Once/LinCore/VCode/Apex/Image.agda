@@ -72,10 +72,10 @@ module _ {o : CanonicalName} {B : Backend} (A : ArchSim o B) (tbl : List IRFun) 
   -- ★ the compiler's `--vcode` image (`Emit.fileOfᵛ`), at `k` registers and the allocator
   -- mode `inl` (`ImageAndFile.opsAt`: what the emission reads of it; `Target.Arch.arch-gp`; per arch
   -- `fs-gp`, `Target/<arch>/VArchFacts`)
-  imageV : ℕ → Bool → AbstractTrace
+  imageV : ℕ → Bool → Once.CCC.Codegen.AllocExpandClasses.Alloc → AbstractTrace
   -- (spelled without the private names, so `imageAtV` at the bridge's fields in public spelling meets it by
   -- unfolding alone: D700)
-  imageV k inl = Once.LinCore.Compile.ImageAndFile.imageAtV (fs-numerics (ArchSim.FS A)) (Once.LinCore.Compile.ImageAndFile.opsAt (fs-numerics (ArchSim.FS A)) inl (Backend.reg-ops B)) k
+  imageV k inl al = Once.LinCore.Compile.ImageAndFile.imageAtV (fs-numerics (ArchSim.FS A)) (Once.LinCore.Compile.ImageAndFile.opsAt (fs-numerics (ArchSim.FS A)) inl al (Backend.reg-ops B)) k
                (Once.LinCore.Bridge.Program.Build.Bridged.tl bf) (Once.LinCore.Bridge.Program.Build.Bridged.mpm bf)
 
   -- its file's arith table (`fileAtᵛ`'s: the sources' blocks, as the default path's)
@@ -117,27 +117,27 @@ module _ {o : CanonicalName} {B : Backend} (A : ArchSim o B) (tbl : List IRFun) 
 
   -- ★★ THE FILE: a fact of the default path's file of the rewrite of the record's image (`VCode.Compile.ZfJoin`, at
   -- the machine's memop flag: the backend's, `ArchSim.memop-eq`) is one of the compiler's `--vcode` file
-  file-route : (k : ℕ) (inl : Bool) (L : ApexImageV inl (imageV k inl)) (a : Once.CCC.Codegen.AllocExpandClasses.Alloc) (ex : List String)
+  file-route : (k : ℕ) (inl : Bool) (al : Once.CCC.Codegen.AllocExpandClasses.Alloc) (L : ApexImageV inl (imageV k inl al)) (a : Once.CCC.Codegen.AllocExpandClasses.Alloc) (ex : List String)
                (Q : Backend.File B → Set)
              → Q (Once.LinCore.Compile.ImageAndFile.fileOfImage (fs-numerics FS) (FrameSemantics.fs-rooms FS) B a inl
                     (Once.LinCore.VCode.Compile.ZfJoin.zfJoin (FrameSemantics.fs-memop FS) (ApexImageV.image L)) bsV ex)
-             → Q (Once.LinCore.Compile.ImageAndFile.fileAtᵛ (fs-numerics FS) (FrameSemantics.fs-rooms FS) B a inl BF.tl BF.mpm (imageV k inl) ex)
-  file-route k inl L a ex Q q =
-    subst Q (sym (Once.LinCore.VCode.Apex.FileWrapper.file-eqᵛ (fs-numerics FS) (FrameSemantics.fs-rooms FS) B a inl BF.tl BF.mpm (imageV k inl) ex))
+             → Q (Once.LinCore.Compile.ImageAndFile.fileAtᵛ (fs-numerics FS) (FrameSemantics.fs-rooms FS) B a inl BF.tl BF.mpm (imageV k inl al) ex)
+  file-route k inl al L a ex Q q =
+    subst Q (sym (Once.LinCore.VCode.Apex.FileWrapper.file-eqᵛ (fs-numerics FS) (FrameSemantics.fs-rooms FS) B a inl BF.tl BF.mpm (imageV k inl al) ex))
       (subst (λ im → Q (Once.LinCore.Compile.ImageAndFile.fileOfImage (fs-numerics FS) (FrameSemantics.fs-rooms FS) B a inl (Once.LinCore.Compile.ImageAndFile.joinV (fs-numerics FS) B im) bsV ex))
-             {ApexImageV.image L} {imageV k inl} (ImgFactsV.image-eq (ApexImageV.facts L))
+             {ApexImageV.image L} {imageV k inl al} (ImgFactsV.image-eq (ApexImageV.facts L))
         (subst (λ m → Q (Once.LinCore.Compile.ImageAndFile.fileOfImage (fs-numerics FS) (FrameSemantics.fs-rooms FS) B a inl (Once.LinCore.VCode.Compile.ZfJoin.zfJoin m (ApexImageV.image L)) bsV ex))
                (sym (ArchSim.memop-eq A)) q))
 
   -- (the externs a function of the image: the compiler's, `image-externs` of the image it writes)
-  file-route-ex : (k : ℕ) (inl : Bool) (L : ApexImageV inl (imageV k inl)) (a : Once.CCC.Codegen.AllocExpandClasses.Alloc)
+  file-route-ex : (k : ℕ) (inl : Bool) (al : Once.CCC.Codegen.AllocExpandClasses.Alloc) (L : ApexImageV inl (imageV k inl al)) (a : Once.CCC.Codegen.AllocExpandClasses.Alloc)
                   (ex : AbstractTrace → List String) (Q : Backend.File B → Set)
                 → Q (Once.LinCore.Compile.ImageAndFile.fileOfImage (fs-numerics FS) (FrameSemantics.fs-rooms FS) B a inl
                        (Once.LinCore.VCode.Compile.ZfJoin.zfJoin (FrameSemantics.fs-memop FS) (ApexImageV.image L)) bsV (ex (ApexImageV.image L)))
-                → Q (Once.LinCore.Compile.ImageAndFile.fileAtᵛ (fs-numerics FS) (FrameSemantics.fs-rooms FS) B a inl BF.tl BF.mpm (imageV k inl) (ex (imageV k inl)))
-  file-route-ex k inl L a ex Q q =
-    subst Q (sym (Once.LinCore.VCode.Apex.FileWrapper.file-eqᵛ (fs-numerics FS) (FrameSemantics.fs-rooms FS) B a inl BF.tl BF.mpm (imageV k inl) (ex (imageV k inl))))
+                → Q (Once.LinCore.Compile.ImageAndFile.fileAtᵛ (fs-numerics FS) (FrameSemantics.fs-rooms FS) B a inl BF.tl BF.mpm (imageV k inl al) (ex (imageV k inl al)))
+  file-route-ex k inl al L a ex Q q =
+    subst Q (sym (Once.LinCore.VCode.Apex.FileWrapper.file-eqᵛ (fs-numerics FS) (FrameSemantics.fs-rooms FS) B a inl BF.tl BF.mpm (imageV k inl al) (ex (imageV k inl al))))
       (subst (λ im → Q (Once.LinCore.Compile.ImageAndFile.fileOfImage (fs-numerics FS) (FrameSemantics.fs-rooms FS) B a inl (Once.LinCore.Compile.ImageAndFile.joinV (fs-numerics FS) B im) bsV (ex im)))
-             {ApexImageV.image L} {imageV k inl} (ImgFactsV.image-eq (ApexImageV.facts L))
+             {ApexImageV.image L} {imageV k inl al} (ImgFactsV.image-eq (ApexImageV.facts L))
         (subst (λ m → Q (Once.LinCore.Compile.ImageAndFile.fileOfImage (fs-numerics FS) (FrameSemantics.fs-rooms FS) B a inl (Once.LinCore.VCode.Compile.ZfJoin.zfJoin m (ApexImageV.image L)) bsV (ex (ApexImageV.image L))))
                (sym (ArchSim.memop-eq A)) q))

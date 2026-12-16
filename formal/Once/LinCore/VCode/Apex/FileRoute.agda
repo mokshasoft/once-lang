@@ -90,7 +90,7 @@ coreV-image tbl ir bf L =
 -- ★★ THE `--vcode` FILE, at the compiler's image at `k` registers (`Target.Arch.arch-gp`)
 module NewImageV (tbl : List IRFun) (ir : Once.IR.IR Once.IRTy.Unit Once.IRTy.Unit)
   (bf : Once.LinCore.Bridge.Program.Build.Bridged (fs-numerics FS) (Interp.sig (FrameSemantics.fs-interp FS)) tbl ir)
-  (k : ℕ) (inl : Bool) (L : ApexImageV A tbl ir bf inl (imageV A tbl ir bf k inl)) where
+  (k : ℕ) (inl : Bool) (al : Once.CCC.Codegen.AllocExpandClasses.Alloc) (L : ApexImageV A tbl ir bf inl (imageV A tbl ir bf k inl al)) where
   -- the route at the record (its image's run, its file, what it owes: `N.Owed`)
   module N  = Once.LinCore.Apex.Arch.Image.Core o A tbl ir bf (coreV tbl ir bf L)
   private
@@ -100,18 +100,18 @@ module NewImageV (tbl : List IRFun) (ir : Once.IR.IR Once.IRTy.Unit Once.IRTy.Un
     -- ★★ THE FILE THE COMPILER WRITES FOR `--vcode` (`Emit.fileOfᵛ`: `Compile.ImageAndFile.fileAtᵛ` of its image),
     -- in the mode it is emitted for (`--inline-alloc`: `true`), runs with the program's trace
     file-atᵛ : (ex : List String) → N.Owed
-             → ArchSim.run-file A (Once.LinCore.Compile.ImageAndFile.fileAtᵛ (fs-numerics FS) (FrameSemantics.fs-rooms FS) B a inl N.BF.tl N.BF.mpm (imageV A tbl ir bf k inl) ex)
+             → ArchSim.run-file A (Once.LinCore.Compile.ImageAndFile.fileAtᵛ (fs-numerics FS) (FrameSemantics.fs-rooms FS) B a inl N.BF.tl N.BF.mpm (imageV A tbl ir bf k inl al) ex)
                ⊑ᵗ⟨ _≡_ ⟩ ⟦ just (irProgram tbl ir) ⟧IRᵗ (fs-numerics FS) (FrameSemantics.fs-interp FS)
     file-atᵛ ex O =
-      file-route A tbl ir bf k inl L a ex (λ F → ArchSim.run-file A F ⊑ᵗ⟨ _≡_ ⟩ ⟦ just (irProgram tbl ir) ⟧IRᵗ (fs-numerics FS) (FrameSemantics.fs-interp FS))
+      file-route A tbl ir bf k inl al L a ex (λ F → ArchSim.run-file A F ⊑ᵗ⟨ _≡_ ⟩ ⟦ just (irProgram tbl ir) ⟧IRᵗ (fs-numerics FS) (FrameSemantics.fs-interp FS))
         (subst (λ im → ArchSim.run-file A (Once.LinCore.Compile.ImageAndFile.fileOfImage (fs-numerics FS) (FrameSemantics.fs-rooms FS) B a inl im N.bs ex) ⊑ᵗ⟨ _≡_ ⟩ ⟦ just (irProgram tbl ir) ⟧IRᵗ (fs-numerics FS) (FrameSemantics.fs-interp FS))
                (coreV-image tbl ir bf L) (NF.file-img (coreV tbl ir bf L) a ex O))
 
     -- ★★ …and is what the assembler demands (its externs the image's)
-    file-wf-atᵛ : Backend.AsmWF B (Once.LinCore.Compile.ImageAndFile.fileAtᵛ (fs-numerics FS) (FrameSemantics.fs-rooms FS) B a inl N.BF.tl N.BF.mpm (imageV A tbl ir bf k inl)
-                                     (image-externs (imageV A tbl ir bf k inl)))
+    file-wf-atᵛ : Backend.AsmWF B (Once.LinCore.Compile.ImageAndFile.fileAtᵛ (fs-numerics FS) (FrameSemantics.fs-rooms FS) B a inl N.BF.tl N.BF.mpm (imageV A tbl ir bf k inl al)
+                                     (image-externs (imageV A tbl ir bf k inl al)))
     file-wf-atᵛ =
-      file-route-ex A tbl ir bf k inl L a image-externs (Backend.AsmWF B)
+      file-route-ex A tbl ir bf k inl al L a image-externs (Backend.AsmWF B)
         (subst (λ ex → Backend.AsmWF B (Once.LinCore.Compile.ImageAndFile.fileOfImage (fs-numerics FS) (FrameSemantics.fs-rooms FS) B a inl
                                           (Once.LinCore.VCode.Compile.ZfJoin.zfJoin (FrameSemantics.fs-memop FS) (ApexImageV.image L)) N.bs ex))
                (Once.LinCore.Apex.Arch.ZfJoin.externs-join A (ApexImageV.image L))

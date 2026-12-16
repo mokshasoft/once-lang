@@ -43,34 +43,35 @@ import Once.LinCore.VCode.Top.Obligations
 import Once.LinCore.VCode.Image.Facts
 import Once.IR
 import Once.IRTy
+import Once.CCC.Codegen.AllocExpandClasses
 
 module Once.LinCore.VCode.Top.ImageFacts {o : CanonicalName} {B : Backend} (A : ArchSim o B) (tbl : List IRFun)
        (ir : Once.IR.IR Once.IRTy.Unit Once.IRTy.Unit)
        (bf : Once.LinCore.Bridge.Program.Build.Bridged (fs-numerics (ArchSim.FS A)) (Interp.sig (FrameSemantics.fs-interp (ArchSim.FS A))) tbl ir)
-       (k : ℕ) (inl : Bool) where
+       (k : ℕ) (inl : Bool) (al : Once.CCC.Codegen.AllocExpandClasses.Alloc) where
 
 -- ★★ the compiled program's `--vcode` image facts, from the symbol invariants alone; at main's budget and
 -- the image past its start (`VCode.Image.Facts`'s)
 factsT : (RegOps.mem-opnd (Backend.reg-ops B) ≡ true → FrameSemantics.fs-memop (ArchSim.FS A) ≡ true) → (RegOps.imm-opnd (Backend.reg-ops B) ≡ true → FrameSemantics.fs-memop (ArchSim.FS A) ≡ true)
        → Once.LinCore.ImageSyms.Inv.SymInv (fs-numerics (ArchSim.FS A)) (fs-ffi (ArchSim.FS A)) bw {(ArchSim.FS A)} (Once.LinCore.VCode.Apex.Image.bsV A tbl ir bf)
-           (Once.LinCore.VCode.Compile.Emit.Emit.Prog.frOf (fs-numerics (ArchSim.FS A)) Once.LinCore.Compile.Loader.ldConst k (Once.LinCore.Compile.ImageAndFile.opsAt (fs-numerics (ArchSim.FS A)) inl (Backend.reg-ops B)) (Once.LinCore.VCode.Image.Facts.IP.free A tbl ir bf k inl) (Once.LinCore.VCode.Image.Facts.IP.mainV A tbl ir bf k inl))
-           (Once.LinCore.VCode.Image.EveryInstruction.Forms.tailOf (fs-numerics (ArchSim.FS A)) {(ArchSim.FS A)} Once.LinCore.Compile.Loader.ldConst k (Once.LinCore.Compile.ImageAndFile.opsAt (fs-numerics (ArchSim.FS A)) inl (Backend.reg-ops B)) (Once.LinCore.VCode.Image.Facts.IP.free A tbl ir bf k inl) (Once.LinCore.VCode.Image.Facts.IP.mainV A tbl ir bf k inl) (Once.LinCore.VCode.Image.Facts.IP.VP A tbl ir bf k inl))
-       → ImgFactsV A tbl ir bf inl (Once.LinCore.VCode.Apex.Image.imageV A tbl ir bf k inl)
-           (Once.LinCore.VCode.Compile.Emit.Emit.Prog.frOf (fs-numerics (ArchSim.FS A)) Once.LinCore.Compile.Loader.ldConst k (Once.LinCore.Compile.ImageAndFile.opsAt (fs-numerics (ArchSim.FS A)) inl (Backend.reg-ops B)) (Once.LinCore.VCode.Image.Facts.IP.free A tbl ir bf k inl) (Once.LinCore.VCode.Image.Facts.IP.mainV A tbl ir bf k inl))
-           (Once.LinCore.VCode.Image.EveryInstruction.Forms.tailOf (fs-numerics (ArchSim.FS A)) {(ArchSim.FS A)} Once.LinCore.Compile.Loader.ldConst k (Once.LinCore.Compile.ImageAndFile.opsAt (fs-numerics (ArchSim.FS A)) inl (Backend.reg-ops B)) (Once.LinCore.VCode.Image.Facts.IP.free A tbl ir bf k inl) (Once.LinCore.VCode.Image.Facts.IP.mainV A tbl ir bf k inl) (Once.LinCore.VCode.Image.Facts.IP.VP A tbl ir bf k inl))
-factsT mo im = Once.LinCore.VCode.Image.Facts.factsV A tbl ir bf k inl mo im
+           (Once.LinCore.VCode.Compile.Emit.Emit.Prog.frOf (fs-numerics (ArchSim.FS A)) Once.LinCore.Compile.Loader.ldConst k (Once.LinCore.Compile.ImageAndFile.opsAt (fs-numerics (ArchSim.FS A)) inl al (Backend.reg-ops B)) (Once.LinCore.VCode.Image.Facts.IP.free A tbl ir bf k inl al) (Once.LinCore.VCode.Image.Facts.IP.mainV A tbl ir bf k inl al))
+           (Once.LinCore.VCode.Image.EveryInstruction.Forms.tailOf (fs-numerics (ArchSim.FS A)) {(ArchSim.FS A)} Once.LinCore.Compile.Loader.ldConst k (Once.LinCore.Compile.ImageAndFile.opsAt (fs-numerics (ArchSim.FS A)) inl al (Backend.reg-ops B)) (Once.LinCore.VCode.Image.Facts.IP.free A tbl ir bf k inl al) (Once.LinCore.VCode.Image.Facts.IP.mainV A tbl ir bf k inl al) (Once.LinCore.VCode.Image.Facts.IP.VP A tbl ir bf k inl al))
+       → ImgFactsV A tbl ir bf inl (Once.LinCore.VCode.Apex.Image.imageV A tbl ir bf k inl al)
+           (Once.LinCore.VCode.Compile.Emit.Emit.Prog.frOf (fs-numerics (ArchSim.FS A)) Once.LinCore.Compile.Loader.ldConst k (Once.LinCore.Compile.ImageAndFile.opsAt (fs-numerics (ArchSim.FS A)) inl al (Backend.reg-ops B)) (Once.LinCore.VCode.Image.Facts.IP.free A tbl ir bf k inl al) (Once.LinCore.VCode.Image.Facts.IP.mainV A tbl ir bf k inl al))
+           (Once.LinCore.VCode.Image.EveryInstruction.Forms.tailOf (fs-numerics (ArchSim.FS A)) {(ArchSim.FS A)} Once.LinCore.Compile.Loader.ldConst k (Once.LinCore.Compile.ImageAndFile.opsAt (fs-numerics (ArchSim.FS A)) inl al (Backend.reg-ops B)) (Once.LinCore.VCode.Image.Facts.IP.free A tbl ir bf k inl al) (Once.LinCore.VCode.Image.Facts.IP.mainV A tbl ir bf k inl al) (Once.LinCore.VCode.Image.Facts.IP.VP A tbl ir bf k inl al))
+factsT mo im = Once.LinCore.VCode.Image.Facts.factsV A tbl ir bf k inl al mo im
   -- (O1) every key's code shaped, at the compiler's evidence
   (Once.LinCore.VCode.Top.Obligations.G.ls o (ArchSim.FS A) (ArchSim.slot-size A) (ArchSim.word-eq A)
      (Once.LinCore.CoreOpt.Pipeline.coreDefs (fs-numerics (ArchSim.FS A)) (Once.LinCore.Bridge.Program.Build.ETProg.defs (Once.LinCore.Bridge.Program.Build.exprTable (fs-numerics (ArchSim.FS A)) (Once.LinCore.Bridge.Program.Build.Bridged.tl bf))))
      (Once.LinCore.CoreOpt.Pipeline.coreTm (fs-numerics (ArchSim.FS A)) (Once.LinCore.Bridge.Program.Build.ETProg.defs (Once.LinCore.Bridge.Program.Build.exprTable (fs-numerics (ArchSim.FS A)) (Once.LinCore.Bridge.Program.Build.Bridged.tl bf))) (Once.LinCore.Bridge.Program.Build.mainCore (fs-numerics (ArchSim.FS A)) (Once.LinCore.Bridge.Program.Build.ETProg.rs (Once.LinCore.Bridge.Program.Build.exprTable (fs-numerics (ArchSim.FS A)) (Once.LinCore.Bridge.Program.Build.Bridged.tl bf))) (Once.LinCore.Bridge.Program.Build.Bridged.mpm bf)))
-     k (Once.LinCore.Compile.ImageAndFile.opsAt (fs-numerics (ArchSim.FS A)) inl (Backend.reg-ops B)))
+     k (Once.LinCore.Compile.ImageAndFile.opsAt (fs-numerics (ArchSim.FS A)) inl al (Backend.reg-ops B)))
   -- (O2) its returns of the key's widths
   (Once.LinCore.VCode.Top.Obligations.G.lr o (ArchSim.FS A) (ArchSim.slot-size A) (ArchSim.word-eq A)
      (Once.LinCore.CoreOpt.Pipeline.coreDefs (fs-numerics (ArchSim.FS A)) (Once.LinCore.Bridge.Program.Build.ETProg.defs (Once.LinCore.Bridge.Program.Build.exprTable (fs-numerics (ArchSim.FS A)) (Once.LinCore.Bridge.Program.Build.Bridged.tl bf))))
      (Once.LinCore.CoreOpt.Pipeline.coreTm (fs-numerics (ArchSim.FS A)) (Once.LinCore.Bridge.Program.Build.ETProg.defs (Once.LinCore.Bridge.Program.Build.exprTable (fs-numerics (ArchSim.FS A)) (Once.LinCore.Bridge.Program.Build.Bridged.tl bf))) (Once.LinCore.Bridge.Program.Build.mainCore (fs-numerics (ArchSim.FS A)) (Once.LinCore.Bridge.Program.Build.ETProg.rs (Once.LinCore.Bridge.Program.Build.exprTable (fs-numerics (ArchSim.FS A)) (Once.LinCore.Bridge.Program.Build.Bridged.tl bf))) (Once.LinCore.Bridge.Program.Build.Bridged.mpm bf)))
-     k (Once.LinCore.Compile.ImageAndFile.opsAt (fs-numerics (ArchSim.FS A)) inl (Backend.reg-ops B)))
+     k (Once.LinCore.Compile.ImageAndFile.opsAt (fs-numerics (ArchSim.FS A)) inl al (Backend.reg-ops B)))
   -- (O3) main's shape
   (Once.LinCore.VCode.Top.Obligations.G.sm o (ArchSim.FS A) (ArchSim.slot-size A) (ArchSim.word-eq A)
      (Once.LinCore.CoreOpt.Pipeline.coreDefs (fs-numerics (ArchSim.FS A)) (Once.LinCore.Bridge.Program.Build.ETProg.defs (Once.LinCore.Bridge.Program.Build.exprTable (fs-numerics (ArchSim.FS A)) (Once.LinCore.Bridge.Program.Build.Bridged.tl bf))))
      (Once.LinCore.CoreOpt.Pipeline.coreTm (fs-numerics (ArchSim.FS A)) (Once.LinCore.Bridge.Program.Build.ETProg.defs (Once.LinCore.Bridge.Program.Build.exprTable (fs-numerics (ArchSim.FS A)) (Once.LinCore.Bridge.Program.Build.Bridged.tl bf))) (Once.LinCore.Bridge.Program.Build.mainCore (fs-numerics (ArchSim.FS A)) (Once.LinCore.Bridge.Program.Build.ETProg.rs (Once.LinCore.Bridge.Program.Build.exprTable (fs-numerics (ArchSim.FS A)) (Once.LinCore.Bridge.Program.Build.Bridged.tl bf))) (Once.LinCore.Bridge.Program.Build.Bridged.mpm bf)))
-     k (Once.LinCore.Compile.ImageAndFile.opsAt (fs-numerics (ArchSim.FS A)) inl (Backend.reg-ops B)))
+     k (Once.LinCore.Compile.ImageAndFile.opsAt (fs-numerics (ArchSim.FS A)) inl al (Backend.reg-ops B)))

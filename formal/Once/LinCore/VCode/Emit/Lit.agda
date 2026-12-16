@@ -15,7 +15,7 @@
 -- `writeTyped` pads a sum), and the flat calls and jumps use the buffer as
 -- their own scratch.
 --
--- `vlit-step`: `ldConst v ∷ put d` (the emission's code) run from a related
+-- `vlit-step`: `litInto d (ldConst v)` (the emission's code) run from a related
 -- running state leaves a related state, `d`'s colour holding the word the
 -- VCode machine names `d`, every other colour as it was — what
 -- `VCode.Emit.Names.Def.def-step` asks. The side conditions are the emission's
@@ -142,7 +142,7 @@ module LitStep (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : R
   open Rel ldConst using (MemRel; module MemRel; cur; module Names)
   open Names k B using (rdC; rdC-same)
   open Once.LinCore.VCode.Compile.Emit.Emit fmt ldConst k ro using (module InFun)
-  open InFun owner B fb col us using (put; insC)
+  open InFun owner B fb col us using (into; litInto; insC)
 
   -- what the step leaves: related, `d`'s colour its word, the other colours as they were, running
   record Post (m′ : Mem) (fs fs′ : FlatState) (d : ℕ) : Set where
@@ -157,10 +157,10 @@ module LitStep (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : R
   Fits d fs = ((col d <ᵇ k) ≡ true → (col d <ᵇ FrameSemantics.fs-gp FS) ≡ true)
             × ((col d <ᵇ k) ≡ false → (slot k B (col d) <ᵇ AllocState.frame-slots (falloc fs)) ≡ true)
 
-  -- ★ the literal's load, then `put d`
+  -- ★ the literal's load, into `d`'s register, or through `Output` to its slot
   core : ∀ {A} (p : FitsInReg A) (x : LitPayload p) d m fs → MemRel B m fs → LocState.halted (floc fs) ≡ false → Fits d fs
-       → Post (run (instr-load-const p x) m) fs (runS (instr-load-const p x ∷ put d) fs) d
-  core p x d m fs R h (fk , fsl) = subst (λ z → Post m′ fs z d) (sym (cong (λ b → if b then fs else runS (put d) fs₁) h)) (go (col d <ᵇ k) refl)
+       → Post (run (instr-load-const p x) m) fs (runS (into d (s-const p x)) fs) d
+  core p x d m fs R h (fk , fsl) = go (col d <ᵇ k) refl
     where
       open AbstractExec {FS} using (lit-value; load-src; reg-guard)
       c = col d
@@ -170,9 +170,6 @@ module LitStep (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : R
       s₀ = floc fs
       rg₁ = writeReg (LocState.regs s₀) Output W
       fs₁ = flat-step-straight (instr-load-const p x) fs
-      RL SL : AbstractTrace
-      RL = instr-load (s-reg Output) (Gp c) ∷ []
-      SL = store-at-slot (slot k B c) ∷ []
 
       -- registers rewritten: memory as it was
       rd-regs : ∀ (s : LocState FS) rg l → readLoc (record s { regs = rg }) l ≡ readLoc s l
@@ -207,18 +204,17 @@ module LitStep (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : R
       rdC-eq fs′ c′ = rdC-same fs fs′ c′
 
       -- ★ a register colour
-      L = load-src (s-reg Output) (Gp c) s₁ al
-      fsR = record fs₁ { floc = L ; fpc = suc (fpc fs₁) }
-      rg₂ = LocState.regs L
+      rg₂ = writeReg (LocState.regs s₀) (Gp c) W
+      fsR = record fs { floc = record s₀ { regs = rg₂ } ; fpc = suc (fpc fs) }
 
       postR : (c <ᵇ k) ≡ true → Post m′ fs fsR d
       postR e = record
-        { rel    = rel₁ fsR refl refl refl refl refl (λ l _ → trans (rd-regs s₁ rg₂ l) (rd-regs s₀ rg₁ l))
+        { rel    = rel₁ fsR refl refl refl refl refl (λ l _ → rd-regs s₀ rg₂ l)
         ; at-d   = subst (λ b → (if b then (if reg-ok rg₂ (Gp c) then just (readReg rg₂ (Gp c)) else nothing)
-                                  else readLoc L (AtStack (cur al) j)) ≡ just W) (sym e)
-                     (trans (cong (λ b → if b then just (readReg rg₂ (Gp c)) else nothing) (gp-upd-same c true (Registers.gp-ok rg₁)))
-                            (cong just (gp-upd-same c W (Registers.gp rg₁))))
-        ; others = λ c′ ne → rdC-eq fsR c′ refl (gp-upd-other c c′ true (Registers.gp-ok rg₁) ne) (gp-upd-other c c′ W (Registers.gp rg₁) ne) (λ _ → refl)
+                                  else readLoc (record s₀ { regs = rg₂ }) (AtStack (cur al) j)) ≡ just W) (sym e)
+                     (trans (cong (λ b → if b then just (readReg rg₂ (Gp c)) else nothing) (gp-upd-same c true (Registers.gp-ok (LocState.regs s₀))))
+                            (cong just (gp-upd-same c W (Registers.gp (LocState.regs s₀)))))
+        ; others = λ c′ ne → rdC-eq fsR c′ refl (gp-upd-other c c′ true (Registers.gp-ok (LocState.regs s₀)) ne) (gp-upd-other c c′ W (Registers.gp (LocState.regs s₀)) ne) (λ _ → refl)
         ; runs   = h }
 
       -- ★ a slot colour
@@ -237,10 +233,14 @@ module LitStep (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : R
         ; others = λ c′ ne → rdC-eq fsS c′ refl refl refl (λ e′ → stack-other s₁ (cur al) j W (cur al) (slot k B c′) (slot-apart k B e e′ ne))
         ; runs   = h }
 
-      go : ∀ b → (c <ᵇ k) ≡ b → Post m′ fs (runS (if b then RL else SL) fs₁) d
-      go true  e = subst (λ b′ → Post m′ fs (if b′ then fs₁ else flat-step-straight (instr-load (s-reg Output) (Gp c)) fs₁) d) (sym h)
-                     (subst (λ X → Post m′ fs (record fs₁ { floc = reg-guard X s₁ L ; fpc = suc (fpc fs₁) }) d) (sym (fk e)) (postR e))
-      go false e = subst (λ b′ → Post m′ fs (if b′ then fs₁ else flat-step-straight (store-at-slot j) fs₁) d) (sym h)
+      RL SL : AbstractTrace
+      RL = instr-load (s-const p x) (Gp c) ∷ []
+      SL = instr-load-const p x ∷ store-at-slot j ∷ []
+
+      go : ∀ b → (c <ᵇ k) ≡ b → Post m′ fs (runS (if b then RL else SL) fs) d
+      go true  e = subst (λ b′ → Post m′ fs (if b′ then fs else flat-step-straight (instr-load (s-const p x) (Gp c)) fs) d) (sym h)
+                     (subst (λ X → Post m′ fs (record fs { floc = reg-guard X s₀ (record s₀ { regs = rg₂ }) ; fpc = suc (fpc fs) }) d) (sym (fk e)) (postR e))
+      go false e = subst (λ b′ → Post m′ fs (if b′ then fs else (if b′ then fs₁ else flat-step-straight (store-at-slot j) fs₁)) d) (sym h)
                      (subst (λ X → Post m′ fs (straight-at X (store-at-slot j) fs₁) d) (sym (fsl e)) (postS e))
 
   ----------------------------------------------------------------------
@@ -260,7 +260,7 @@ module LitStep (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : R
             → let r = stepI (vlit d v) e m ; fs′ = runS (insC (vlit d v)) fs in
               MemRel B (proj₂ r) fs′ × NamesAt (proj₁ r) fs′ out × LocState.halted (floc fs′) ≡ false
   vlit-step v {p = p} {x} eq d e m fs {Lin} {out} R h F nm live sep =
-    subst (λ i → let m′ = run i m ; fs′ = runS (i ∷ put d) fs in
+    subst (λ i → let m′ = run i m ; fs′ = runS (litInto d i) fs in
                  MemRel B m′ fs′ × NamesAt (Step.set {FS} {ℕ} Data.Nat._≟_ ldConst e d (outOf m′)) fs′ out × LocState.halted (floc fs′) ≡ false)
           (sym eq) (both (core p x d m fs R h F))
     where

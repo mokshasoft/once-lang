@@ -217,12 +217,26 @@ module Emit (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : RegO
   inMs : List (Loc × Loc) → Loc → Bool
   inMs al z = eqLoc z (tmpL al) Data.Bool.∨ (srcOf z al Data.Bool.∨ tgtOf z al)
 
+  -- (plan 0.159 P1) a move from a slot to a slot goes through `Output`: where `Output` is the breaker the sequence has
+  -- none (`true`); where it is not, nothing is read from it or written to it
+  isLo : Loc → Bool
+  isLo lo     = true
+  isLo (lr _) = false
+  isLo (ls _) = false
+
+  loOK : Bool → Loc × Loc → Bool
+  loOK true  (ls _ , ls _) = false
+  {-# CATCHALL #-}
+  loOK true  _             = true
+  loOK false (s , d)       = Data.Bool.not (isLo s) ∧ Data.Bool.not (isLo d)
+
   -- (`al`: every argument/parameter pair, the coalesced ones too, so each parameter is checked)
   pmOK : List (Loc × Loc) → List (Loc × Loc) → Bool
   pmOK al q = allM (λ m → eqLoc (backL q (proj₂ m)) (proj₁ m)) al
               ∧ allM (λ m → eqLoc (proj₂ m) (tmpL al) Data.Bool.∨ tgtOf (proj₂ m) al) q
               ∧ rdOK (λ y → y) q al
               ∧ allM (λ m → inMs al (proj₁ m) ∧ inMs al (proj₂ m)) q
+              ∧ allM (loOK (isLo (tmpL al))) q
 
   ----------------------------------------------------------------------
   -- the frame: the buffer's size, then the save slot, then the names

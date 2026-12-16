@@ -203,7 +203,7 @@ type-there {m = suc m} ()
 BareName : CompiledSrc → Set
 BareName c = Σ String (λ y → csName c ≡ bare y)
 
-loud; module Walk (σ : ISig) where
+module Walk (σ : ISig) where
 
   -- each definition, over the ones before it: unoptimized, its references at their types, its FFI
   -- declared, its name bare
@@ -644,7 +644,7 @@ record ExprProgram (m : P.Resolved) (ir : IR ⌊ ST.Unit {0} ⌋ ⌊ ST.Unit {0}
     -- the walk's facts the bridge's are derived from (`Prog.bodies-graded`, `graded`):
     -- what a source pass carries over (`LinCore.Inline.Bridged`, D753)
     names  : NamesOK (ET.srcOrder srcs [])
-    bod    : Walk.Bodies loud (moduleSig m) (ET.srcOrder srcs [])
+    bod    : Walk.Bodies (moduleSig m) (ET.srcOrder srcs [])
     mmin   : Any (Typed (bare "main") mty) (ET.srcOrder srcs [])
 
 -- the program's facts are used by their types: sealed, so their walk never
@@ -698,7 +698,7 @@ expr-program′ m ir mi nd = record
     u {d} k = subst (d ∈_) (trans (teleSig≡entrySig mt₀) (sym (cong moduleSig-ef ef))) k
     hyp : srcEntries Heap false C.emptyCScope es ≡ inj₂ srcs
     hyp = trans (sym (cong (srcModule-aux Heap false m) ef)) (proj₁ (proj₂ so))
-    bodies = Walk.walk loud (moduleSig m) mt₀ b {S = Once.Spec.Core.Syntax.[]} TR.[] TR.[] TR.[] (MP.names₀ (sigOf (teleSig mt₀)))
+    bodies = Walk.walk (moduleSig m) mt₀ b {S = Once.Spec.Core.Syntax.[]} TR.[] TR.[] TR.[] (MP.names₀ (sigOf (teleSig mt₀)))
                        (MP.fresh₀ (sigOf (teleSig mt₀)) (entries-distinct m ef)) [] tinv₀
                        (entries-distinct m ef , none-in-empty _) u (sig-in mt₀) hyp
     bg = Prog.bodies-graded (moduleSig m) tl names bodies

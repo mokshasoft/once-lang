@@ -6,10 +6,10 @@
 -- THE `--vcode` APEX RECORD FROM THE FLAT THEOREM AND THE IMAGE'S FACTS,
 -- AND THE COMPILER'S FILE FROM IT, AT ANY `ArchSim`.
 --
--- `apexV`: `VCode.Apex.Image` at the compiler's image (`imageV A tbl ir bf k inl`),
+-- `apexV`: `VCode.Apex.Image` at the compiler's image (`imageV A tbl ir bf k inl al`),
 -- its flat fields the flat theorem at the compiler's image and the
 -- simulation's start (`VCode.Top.Flat`'s spelling: `imageAtV (fs-numerics FS)
--- (Once.LinCore.Compile.ImageAndFile.opsAt (fs-numerics (ArchSim.FS A)) inl (Backend.reg-ops B)) k tl mpm`, `start-at FS entry-frame entry-regs`)
+-- (Once.LinCore.Compile.ImageAndFile.opsAt (fs-numerics (ArchSim.FS A)) inl al (Backend.reg-ops B)) k tl mpm`, `start-at FS entry-frame entry-regs`)
 -- moved to the record's image along the facts' own image equation
 -- (`ImgFactsV.image-eq`; `VCode.Top.ImageFacts.factsT` gives them). Not through
 -- `ApexOfV` (whose `Lowered` field would bring `FlatTop`'s cone).
@@ -55,61 +55,61 @@ import Once.LinCore.VCode.Compile.ZfJoin
 module Once.LinCore.VCode.Top.Route {o : CanonicalName} {B : Backend} (A : ArchSim o B) (tbl : List IRFun)
        (ir : Once.IR.IR Once.IRTy.Unit Once.IRTy.Unit)
        (bf : Once.LinCore.Bridge.Program.Build.Bridged (fs-numerics (ArchSim.FS A)) (Interp.sig (FrameSemantics.fs-interp (ArchSim.FS A))) tbl ir)
-       (k : ℕ) (inl : Bool) where
+       (k : ℕ) (inl : Bool) (al : Once.CCC.Codegen.AllocExpandClasses.Alloc) where
 
 -- ★ WHAT THE COMPILER'S IMAGE OWES THE ARCH LAYER: its external ops miss its file's arith table (the
 -- slot path's `CoreOwed.ext-miss`, here of the `--vcode` image)
 ExtMissV : Set
-ExtMissV = ExtMiss (ArchSim.FS A) (ArchSim.block-env A (file-table (Backend.payload B) (bsV A tbl ir bf))) (Rooms.room-checks (FrameSemantics.fs-rooms (ArchSim.FS A)) (imageV A tbl ir bf k inl))
+ExtMissV = ExtMiss (ArchSim.FS A) (ArchSim.block-env A (file-table (Backend.payload B) (bsV A tbl ir bf))) (Rooms.room-checks (FrameSemantics.fs-rooms (ArchSim.FS A)) (imageV A tbl ir bf k inl al))
 
 module _ (budget : ℕ) (tail : AbstractTrace)
          -- the flat theorem at the compiler's image, from the simulation's start (`VCode.Top.Flat`)
-         (fs : FlatStepsAPI.Sound {ArchSim.FS A} (Once.LinCore.Compile.ImageAndFile.imageAtV (fs-numerics (ArchSim.FS A)) (Once.LinCore.Compile.ImageAndFile.opsAt (fs-numerics (ArchSim.FS A)) inl (Backend.reg-ops B)) k (Once.LinCore.Bridge.Program.Build.Bridged.tl bf) (Once.LinCore.Bridge.Program.Build.Bridged.mpm bf)) (start-at (ArchSim.FS A) (ArchSim.entry-frame A) (ArchSim.entry-regs A)))
-         (fi : FlatShows (ArchSim.FS A) (Once.LinCore.Compile.ImageAndFile.imageAtV (fs-numerics (ArchSim.FS A)) (Once.LinCore.Compile.ImageAndFile.opsAt (fs-numerics (ArchSim.FS A)) inl (Backend.reg-ops B)) k (Once.LinCore.Bridge.Program.Build.Bridged.tl bf) (Once.LinCore.Bridge.Program.Build.Bridged.mpm bf)) (start-at (ArchSim.FS A) (ArchSim.entry-frame A) (ArchSim.entry-regs A)) (irProgram tbl ir))
+         (fs : FlatStepsAPI.Sound {ArchSim.FS A} (Once.LinCore.Compile.ImageAndFile.imageAtV (fs-numerics (ArchSim.FS A)) (Once.LinCore.Compile.ImageAndFile.opsAt (fs-numerics (ArchSim.FS A)) inl al (Backend.reg-ops B)) k (Once.LinCore.Bridge.Program.Build.Bridged.tl bf) (Once.LinCore.Bridge.Program.Build.Bridged.mpm bf)) (start-at (ArchSim.FS A) (ArchSim.entry-frame A) (ArchSim.entry-regs A)))
+         (fi : FlatShows (ArchSim.FS A) (Once.LinCore.Compile.ImageAndFile.imageAtV (fs-numerics (ArchSim.FS A)) (Once.LinCore.Compile.ImageAndFile.opsAt (fs-numerics (ArchSim.FS A)) inl al (Backend.reg-ops B)) k (Once.LinCore.Bridge.Program.Build.Bridged.tl bf) (Once.LinCore.Bridge.Program.Build.Bridged.mpm bf)) (start-at (ArchSim.FS A) (ArchSim.entry-frame A) (ArchSim.entry-regs A)) (irProgram tbl ir))
          -- the image's facts at `shaped budget tail` (`VCode.Top.ImageFacts`)
-         (F : ImgFactsV A tbl ir bf inl (imageV A tbl ir bf k inl) budget tail) where
+         (F : ImgFactsV A tbl ir bf inl (imageV A tbl ir bf k inl al) budget tail) where
 
   private
     -- the compiler's image is the record's (the facts' equation, the other way)
-    img : Once.LinCore.Compile.ImageAndFile.imageAtV (fs-numerics (ArchSim.FS A)) (Once.LinCore.Compile.ImageAndFile.opsAt (fs-numerics (ArchSim.FS A)) inl (Backend.reg-ops B)) k (Once.LinCore.Bridge.Program.Build.Bridged.tl bf) (Once.LinCore.Bridge.Program.Build.Bridged.mpm bf) ≡ shaped budget tail
-    img = sym {x = shaped budget tail} {y = Once.LinCore.Compile.ImageAndFile.imageAtV (fs-numerics (ArchSim.FS A)) (Once.LinCore.Compile.ImageAndFile.opsAt (fs-numerics (ArchSim.FS A)) inl (Backend.reg-ops B)) k (Once.LinCore.Bridge.Program.Build.Bridged.tl bf) (Once.LinCore.Bridge.Program.Build.Bridged.mpm bf)} (ImgFactsV.image-eq F)
+    img : Once.LinCore.Compile.ImageAndFile.imageAtV (fs-numerics (ArchSim.FS A)) (Once.LinCore.Compile.ImageAndFile.opsAt (fs-numerics (ArchSim.FS A)) inl al (Backend.reg-ops B)) k (Once.LinCore.Bridge.Program.Build.Bridged.tl bf) (Once.LinCore.Bridge.Program.Build.Bridged.mpm bf) ≡ shaped budget tail
+    img = sym {x = shaped budget tail} {y = Once.LinCore.Compile.ImageAndFile.imageAtV (fs-numerics (ArchSim.FS A)) (Once.LinCore.Compile.ImageAndFile.opsAt (fs-numerics (ArchSim.FS A)) inl al (Backend.reg-ops B)) k (Once.LinCore.Bridge.Program.Build.Bridged.tl bf) (Once.LinCore.Bridge.Program.Build.Bridged.mpm bf)} (ImgFactsV.image-eq F)
 
   -- ★★ the apex's `--vcode` record
-  apexV : ApexImageV A tbl ir bf inl (imageV A tbl ir bf k inl)
+  apexV : ApexImageV A tbl ir bf inl (imageV A tbl ir bf k inl al)
   apexV = record
     { budget = budget ; tail = tail ; facts = F
     ; flat-sound = subst₂ (FlatStepsAPI.Sound {ArchSim.FS A})
-                     {Once.LinCore.Compile.ImageAndFile.imageAtV (fs-numerics (ArchSim.FS A)) (Once.LinCore.Compile.ImageAndFile.opsAt (fs-numerics (ArchSim.FS A)) inl (Backend.reg-ops B)) k (Once.LinCore.Bridge.Program.Build.Bridged.tl bf) (Once.LinCore.Bridge.Program.Build.Bridged.mpm bf)} {shaped budget tail}
+                     {Once.LinCore.Compile.ImageAndFile.imageAtV (fs-numerics (ArchSim.FS A)) (Once.LinCore.Compile.ImageAndFile.opsAt (fs-numerics (ArchSim.FS A)) inl al (Backend.reg-ops B)) k (Once.LinCore.Bridge.Program.Build.Bridged.tl bf) (Once.LinCore.Bridge.Program.Build.Bridged.mpm bf)} {shaped budget tail}
                      {start-at (ArchSim.FS A) (ArchSim.entry-frame A) (ArchSim.entry-regs A)} {ArchSim.start A} img refl fs
     ; flat-ir    = subst₂ (λ im s → FlatShows (ArchSim.FS A) im s (irProgram tbl ir))
-                     {Once.LinCore.Compile.ImageAndFile.imageAtV (fs-numerics (ArchSim.FS A)) (Once.LinCore.Compile.ImageAndFile.opsAt (fs-numerics (ArchSim.FS A)) inl (Backend.reg-ops B)) k (Once.LinCore.Bridge.Program.Build.Bridged.tl bf) (Once.LinCore.Bridge.Program.Build.Bridged.mpm bf)} {shaped budget tail}
+                     {Once.LinCore.Compile.ImageAndFile.imageAtV (fs-numerics (ArchSim.FS A)) (Once.LinCore.Compile.ImageAndFile.opsAt (fs-numerics (ArchSim.FS A)) inl al (Backend.reg-ops B)) k (Once.LinCore.Bridge.Program.Build.Bridged.tl bf) (Once.LinCore.Bridge.Program.Build.Bridged.mpm bf)} {shaped budget tail}
                      {start-at (ArchSim.FS A) (ArchSim.entry-frame A) (ArchSim.entry-regs A)} {ArchSim.start A} img refl fi }
 
   private
     -- the route's record's image is the rewrite of the compiler's (decision B: `Compile.ImageAndFile.joinV`)
     core≡ : ImageCore.image (Once.LinCore.VCode.Apex.FileRoute.coreV o A tbl ir bf apexV)
-          ≡ Once.LinCore.VCode.Compile.ZfJoin.zfJoin (FrameSemantics.fs-memop (ArchSim.FS A)) (imageV A tbl ir bf k inl)
+          ≡ Once.LinCore.VCode.Compile.ZfJoin.zfJoin (FrameSemantics.fs-memop (ArchSim.FS A)) (imageV A tbl ir bf k inl al)
     core≡ = trans {i = ImageCore.image (Once.LinCore.VCode.Apex.FileRoute.coreV o A tbl ir bf apexV)}
                   {j = Once.LinCore.VCode.Compile.ZfJoin.zfJoin (FrameSemantics.fs-memop (ArchSim.FS A)) (shaped budget tail)}
-                  {k = Once.LinCore.VCode.Compile.ZfJoin.zfJoin (FrameSemantics.fs-memop (ArchSim.FS A)) (imageV A tbl ir bf k inl)}
+                  {k = Once.LinCore.VCode.Compile.ZfJoin.zfJoin (FrameSemantics.fs-memop (ArchSim.FS A)) (imageV A tbl ir bf k inl al)}
               (Once.LinCore.VCode.Apex.FileRoute.coreV-image o A tbl ir bf apexV)
-              (cong (Once.LinCore.VCode.Compile.ZfJoin.zfJoin (FrameSemantics.fs-memop (ArchSim.FS A))) {x = shaped budget tail} {y = imageV A tbl ir bf k inl} (ImgFactsV.image-eq F))
+              (cong (Once.LinCore.VCode.Compile.ZfJoin.zfJoin (FrameSemantics.fs-memop (ArchSim.FS A))) {x = shaped budget tail} {y = imageV A tbl ir bf k inl al} (ImgFactsV.image-eq F))
 
   -- ★ the route's owed record, from the compiler's image's
-  owed : ExtMissV → Once.LinCore.VCode.Apex.FileRoute.NewImageV.N.Owed o A tbl ir bf k inl apexV
+  owed : ExtMissV → Once.LinCore.VCode.Apex.FileRoute.NewImageV.N.Owed o A tbl ir bf k inl al apexV
   owed h = record { o-ext-miss = subst (λ im → ExtMiss (ArchSim.FS A) (ArchSim.block-env A (file-table (Backend.payload B) (bsV A tbl ir bf))) (Rooms.room-checks (FrameSemantics.fs-rooms (ArchSim.FS A)) im))
-                                    {x = Once.LinCore.VCode.Compile.ZfJoin.zfJoin (FrameSemantics.fs-memop (ArchSim.FS A)) (imageV A tbl ir bf k inl)} (sym core≡)
-                                    (Once.LinCore.Apex.Arch.ZfJoin.extMiss-pw A (ArchSim.block-env A (file-table (Backend.payload B) (bsV A tbl ir bf))) (imageV A tbl ir bf k inl) h) }
+                                    {x = Once.LinCore.VCode.Compile.ZfJoin.zfJoin (FrameSemantics.fs-memop (ArchSim.FS A)) (imageV A tbl ir bf k inl al)} (sym core≡)
+                                    (Once.LinCore.Apex.Arch.ZfJoin.extMiss-pw A (ArchSim.block-env A (file-table (Backend.payload B) (bsV A tbl ir bf))) (imageV A tbl ir bf k inl al) h) }
 
   module _ (a : Once.CCC.Codegen.AllocExpandClasses.Alloc) where
     -- ★★ THE FILE THE COMPILER WRITES FOR `--vcode` (`Emit.fileOfᵛ` is `fileAtᵛ … (imageV k) (image-externs (imageV k))`),
     -- at the allocator mode `inl`, runs on the simulation's machine with master's meaning of the program…
     file-tr : (ex : List String) → ExtMissV
-            → ArchSim.run-file A (Once.LinCore.Compile.ImageAndFile.fileAtᵛ (fs-numerics (ArchSim.FS A)) (FrameSemantics.fs-rooms (ArchSim.FS A)) B a inl (Once.LinCore.Bridge.Program.Build.Bridged.tl bf) (Once.LinCore.Bridge.Program.Build.Bridged.mpm bf) (imageV A tbl ir bf k inl) ex)
+            → ArchSim.run-file A (Once.LinCore.Compile.ImageAndFile.fileAtᵛ (fs-numerics (ArchSim.FS A)) (FrameSemantics.fs-rooms (ArchSim.FS A)) B a inl (Once.LinCore.Bridge.Program.Build.Bridged.tl bf) (Once.LinCore.Bridge.Program.Build.Bridged.mpm bf) (imageV A tbl ir bf k inl al) ex)
               ⊑ᵗ⟨ _≡_ ⟩ ⟦ just (irProgram tbl ir) ⟧IRᵗ (fs-numerics (ArchSim.FS A)) (FrameSemantics.fs-interp (ArchSim.FS A))
-    file-tr ex h = Once.LinCore.VCode.Apex.FileRoute.NewImageV.file-atᵛ o A tbl ir bf k inl apexV a ex (owed h)
+    file-tr ex h = Once.LinCore.VCode.Apex.FileRoute.NewImageV.file-atᵛ o A tbl ir bf k inl al apexV a ex (owed h)
 
     -- ★★ …and is what the assembler demands
-    file-wf : Backend.AsmWF B (Once.LinCore.Compile.ImageAndFile.fileAtᵛ (fs-numerics (ArchSim.FS A)) (FrameSemantics.fs-rooms (ArchSim.FS A)) B a inl (Once.LinCore.Bridge.Program.Build.Bridged.tl bf) (Once.LinCore.Bridge.Program.Build.Bridged.mpm bf) (imageV A tbl ir bf k inl)
-                                 (image-externs (imageV A tbl ir bf k inl)))
-    file-wf = Once.LinCore.VCode.Apex.FileRoute.NewImageV.file-wf-atᵛ o A tbl ir bf k inl apexV a
+    file-wf : Backend.AsmWF B (Once.LinCore.Compile.ImageAndFile.fileAtᵛ (fs-numerics (ArchSim.FS A)) (FrameSemantics.fs-rooms (ArchSim.FS A)) B a inl (Once.LinCore.Bridge.Program.Build.Bridged.tl bf) (Once.LinCore.Bridge.Program.Build.Bridged.mpm bf) (imageV A tbl ir bf k inl al)
+                                 (image-externs (imageV A tbl ir bf k inl al)))
+    file-wf = Once.LinCore.VCode.Apex.FileRoute.NewImageV.file-wf-atᵛ o A tbl ir bf k inl al apexV a

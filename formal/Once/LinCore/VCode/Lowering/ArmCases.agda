@@ -7,14 +7,15 @@
 -- arm, one of the store arms (`storeCode`, `scCode`, `rfCodeW`, `rfCode`, `expCode`, `filtCode`: each its
 -- schema where the cons's expression lowers, else the fallback) or the image's code (`lowBlock`). Every schema is
 -- `mkFun (e-fn (nameOf j)) …`, so any property of such a function (`Named`) and of the fallback holds of the arm:
--- proved here once, for every property (its name, `FindFunction`; its return word, `FunctionsWalk`).
+-- proved here once, for every property (its name, `FindFunction`; its return word, `FunctionsWalk`). So for a lent
+-- fold's arm (`lentArmOr`) and a tree's free (`treeFreeOr`), and for any block's function: `blockFun-p`.
 ------------------------------------------------------------------------
 
 {-# OPTIONS --guardedness #-}
 
 open import Data.Nat using (ℕ; _+_; _⊔_)
 open import Data.Bool using (true; false)
-open import Data.List using (List; []; _∷_)
+open import Data.List using ([]; _∷_)
 open import Data.List.Membership.Propositional using (_∈_)
 open import Data.Maybe.Base using (just; nothing)
 open import Data.Product.Base using (_,_)
@@ -27,21 +28,22 @@ module Once.LinCore.VCode.Lowering.ArmCases
   (bw : Base → ℕ)
   where
 
-open import Once.LinCore.Core.Syntax fmt using (Defs; Tm; LF∙; μt)
+open import Once.LinCore.Core.Syntax fmt using (Defs; Tm; LF∙; One; Zero; _⊗t_; _⊕t_; Ct; Fn; Nu; μt; Bt)
 open import Once.LinCore.Core.Values fmt bw using (wsz)
-open import Once.LinCore.Image.Machine fmt bw using (kfold)
-open import Once.LinCore.Image.Universe fmt bw using (Univ; cty; module Univ)
+open import Once.LinCore.Image.Machine fmt bw using (Key; blockᴵ; kbody1; kbodyω; kfold; kbfold; kobs; kcopy; kfree; ktr1; ktrω; ktro; ktrc; ktrf)
+open import Once.LinCore.Image.Universe fmt bw using (Univ; cty; module Univ; module In)
 open import Once.LinCore.Lower fmt bw using (nameOf)
 open import Once.LinCore.VCode.Syntax fmt using (VFun; vfun)
-open import Once.LinCore.VCode.Compile.Lower fmt bw using (module Lowering; needC; needB; cellW; muLay)
+open import Once.LinCore.VCode.Compile.Lower fmt bw using (module Lowering; needC; needB; cellW; muLay; verdictOf; treeOf)
 open import Once.LinCore.CoreOpt.Recognise.Monoid fmt using (mfold; mcase)
 open import Once.LinCore.CoreOpt.Recognise.Verdict fmt using (forward-monoid; general; store-map)
 open import Once.LinCore.CoreOpt.Recognise.Store fmt using (smap; sfilter; sexpand; srfold; srscan; srfoldW)
 open import Once.SourcePath using (SrcPath)
 
 module Arms (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S) ∈ Univ.cts U) where
+  open In U using (CIn)
   open Lowering U ncty using (lowBlock; armOr; storeCode; filtCode; filtH2; expCode; scCode; scCode2; scCode3;
-                              rfCode; rfCode2; rfCodeW; rfCodeW2; svC; svCA; svCE; svAll; envW; isHd)
+                              rfCode; rfCode2; rfCodeW; rfCodeW2; lentArmOr; lentStoreOr; lentBackCode; lentBack2; treeFreeOr; blockFun; svC; svCA; svCE; svAll; envW; isHd)
 
   -- a property of every function block `j`'s schemas make (`mkFun (e-fn (nameOf j))`, unfolded)
   Named : ℕ → (VFun ℕ → Set) → Set
@@ -134,3 +136,65 @@ module Arms (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F ,
   armOr-p {P} j ds′ F {E} {pa = pa} alg e (just (store-map (sfilter c k t))) n h =
     filtCode-p {P} j (wsz E) (cellW (muLay F) (wsz (LF∙ F (μt F)))) k (svC c (wsz E + 30) (wsz E + 40)) t (lowBlock j (kfold {at = pa} ds′ F alg) e) n h
   armOr-p {P} j ds′ F alg e nothing n h = h
+
+  -- a lent fold's: the same
+  lentBack2-p : ∀ {P} j wE ni na m d → Named j P → P d → P (lentBack2 j wE ni na m d)
+  lentBack2-p j wE ni na nothing                         d n h = h
+  lentBack2-p j wE ni na (just (ci , [] , fr))           d n h = h
+  lentBack2-p j wE ni na (just (ci , cr ∷ [] , fr))      d n h = n _ _ _
+  lentBack2-p j wE ni na (just (ci , cr ∷ c′ ∷ cs , fr)) d n h = h
+
+  lentBackCode-p : ∀ {P} j wE m c d → Named j P → P d → P (lentBackCode j wE m c d)
+  lentBackCode-p j wE nothing                         c d n h = h
+  lentBackCode-p j wE (just (ni , [] , fr))           c d n h = h
+  lentBackCode-p {P} j wE (just (ni , na ∷ [] , fr))  c d n h = lentBack2-p {P} j wE ni na (svCA c (wE + 20) (just (wE + 21)) fr) d n h
+  lentBackCode-p j wE (just (ni , na ∷ n′ ∷ ns , fr)) c d n h = h
+
+  lentStoreOr-p : ∀ {P} j wE m d → Named j P → P d → P (lentStoreOr j wE m d)
+  lentStoreOr-p {P} j wE (srfold m c) d n h = lentBackCode-p {P} j wE (svC m (wE + 20) (wE + 30)) c d n h
+  lentStoreOr-p j wE (smap c)        d n h = h
+  lentStoreOr-p j wE (srscan m x c)  d n h = h
+  lentStoreOr-p j wE (srfoldW k m c) d n h = h
+  lentStoreOr-p j wE (sexpand hs)    d n h = h
+  lentStoreOr-p j wE (sfilter c k t) d n h = h
+
+  lentArmOr-p : ∀ {P} j {Γ′} (ds′ : Defs Γ′) F {E A} {pa : SrcPath} p alg e v
+              → Named j P → P (lowBlock j (kbfold {at = pa} ds′ F {E} {A} p alg) e) → P (lentArmOr ds′ j F {E} {A} {pa = pa} p alg e v)
+  lentArmOr-p j ds′ F p alg e (just (forward-monoid (mfold c g s hf))) n h = n _ _ _
+  lentArmOr-p j ds′ F p alg e (just (forward-monoid (mcase c z)))      n h = n _ _ _
+  lentArmOr-p j ds′ F p alg e (just (general _))                       n h = h
+  lentArmOr-p {P} j ds′ F {E} {pa = pa} p alg e (just (store-map m))   n h =
+    lentStoreOr-p {P} j (wsz E) m (lowBlock j (kbfold {at = pa} ds′ F p alg) e) n h
+  lentArmOr-p j ds′ F p alg e nothing                                  n h = h
+
+  -- a tree's free
+  treeFreeOr-p : ∀ {P} j F m d → Named j P → P d → P (treeFreeOr j F m d)
+  treeFreeOr-p j F (just (p , qs)) d n h = n _ _ _
+  treeFreeOr-p j F nothing         d n h = h
+
+  -- the types whose free may be a loop's
+  kfree-p : ∀ {P} j T (e : CIn (blockᴵ (kfree T))) → Named j P → P (lowBlock j (kfree T) e) → P (blockFun j (kfree T) e)
+  kfree-p {P} j (μt F)   e n h = treeFreeOr-p {P} j F (treeOf F) (lowBlock j (kfree (μt F)) e) n h
+  kfree-p j One        e n h = h
+  kfree-p j Zero       e n h = h
+  kfree-p j (A ⊗t B)   e n h = h
+  kfree-p j (A ⊕t B)   e n h = h
+  kfree-p j (Ct l X)   e n h = h
+  kfree-p j (Fn m g A B) e n h = h
+  kfree-p j (Nu F)     e n h = h
+  kfree-p j (Bt b)     e n h = h
+
+  -- ★★ any block's function: a property of block `j`'s schemas and of the image's code holds of it
+  blockFun-p : ∀ {P σ} j (κ : Key σ) e → Named j P → P (lowBlock j κ e) → P (blockFun j κ e)
+  blockFun-p {P} j κ@(kfold ds′ F alg)    e n h = armOr-p {P} j ds′ F alg e (verdictOf κ) n h
+  blockFun-p {P} j κ@(kbfold ds′ F p alg) e n h = lentArmOr-p {P} j ds′ F p alg e (verdictOf κ) n h
+  blockFun-p {P} j (kfree T)              e n h = kfree-p {P} j T e n h
+  blockFun-p j (kbody1 _ _ _) e n h = h
+  blockFun-p j (kbodyω _ _ _) e n h = h
+  blockFun-p j (kobs _ _ _)   e n h = h
+  blockFun-p j (kcopy _)      e n h = h
+  blockFun-p j (ktr1 _ _ _)   e n h = h
+  blockFun-p j (ktrω _ _ _)   e n h = h
+  blockFun-p j (ktro _ _ _)   e n h = h
+  blockFun-p j (ktrc _ _)     e n h = h
+  blockFun-p j (ktrf _ _)     e n h = h

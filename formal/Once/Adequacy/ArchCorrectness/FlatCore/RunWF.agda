@@ -951,33 +951,13 @@ emitted-alloc-min : ∀ prog (fs : FlatState) (i : AbstractInstr) → Emitted pr
                   → fetch prog (fpc fs) ≡ just i → AllocMinI i
 emitted-alloc-min prog fs i em ftq = fetch-All {prog = prog} {k = fpc fs} (em-alloc em) ftq
 
--- ONE FRAME-FREE STEP PRESERVES THE INVARIANT — enumerated like
--- `stack-ptr-step` (the vacuous alloc premises need `i` concrete).
+-- ONE FRAME-FREE STEP PRESERVES THE INVARIANT: the emitter's allocation discipline is the premise.
 ptr-bounds-step : ∀ (i : AbstractInstr) prog (fs : FlatState) → RunAt prog fs
                 → fetch prog (fpc fs) ≡ just i → ImageI i
                 → FlatWF fs
                 → PtrBoundsWF fs → PtrBoundsWF (flat-exec-instr i prog fs)
-ptr-bounds-step (instr-load s r) prog fs rn ftq ff wfS wf = flat-ptr-bounds (instr-load s r) prog fs ff (λ { _ _ () }) wfS wf
-ptr-bounds-step (instr-store r p) prog fs rn ftq ff wfS wf = flat-ptr-bounds (instr-store r p) prog fs ff (λ { _ _ () }) wfS wf
-ptr-bounds-step (instr-free-heap n)     prog fs r ftq ff wfS wf = flat-ptr-bounds (instr-free-heap n) prog fs ff (λ { _ _ () }) wfS wf
-ptr-bounds-step (instr-free-chain n)    prog fs r ftq ff wfS wf = flat-ptr-bounds (instr-free-chain n) prog fs ff (λ { _ _ () }) wfS wf
-ptr-bounds-step (instr-room n)     prog fs r ftq ff wfS wf = flat-ptr-bounds (instr-room n) prog fs ff (λ { _ _ () }) wfS wf
--- THE PRODUCER: the emitter's alloc discipline comes in through the premise.
-ptr-bounds-step (instr-alloc-heap ar k) prog fs r ftq ff wfS wf =
-  flat-ptr-bounds (instr-alloc-heap ar k) prog fs ff
-    (λ r′ n eq → subst AllocMinI eq
-                (emitted-alloc-min prog fs (instr-alloc-heap ar k) (run-emitted r) ftq))
-    wfS wf
-ptr-bounds-step instr-call-closure prog fs r ftq ff wfS wf =
-  flat-ptr-bounds instr-call-closure prog fs ff (λ { _ _ () }) wfS wf
-ptr-bounds-step (instr-sigop si) prog fs r ftq ff wfS wf =
-  flat-ptr-bounds (instr-sigop si) prog fs ff (λ { _ _ () }) wfS wf
-ptr-bounds-step instr-save-closure-reg prog fs r ftq ff wfS wf =
-  flat-ptr-bounds instr-save-closure-reg prog fs ff (λ { _ _ () }) wfS wf
-ptr-bounds-step (instr-reg-op op) prog fs r ftq ff wfS wf =
-  flat-ptr-bounds (instr-reg-op op) prog fs ff (λ { _ _ () }) wfS wf
-ptr-bounds-step (instr-ctrl c) prog fs r ftq ff wfS wf =
-  flat-ptr-bounds (instr-ctrl c) prog fs ff (λ { _ _ () }) wfS wf
+ptr-bounds-step i prog fs rn ftq ff wfS wf =
+  flat-ptr-bounds i prog fs ff (emitted-alloc-min prog fs i (run-emitted rn) ftq) wfS wf
 
 -- THE RUN INDUCTION, carrying the store-WF invariant alongside (the alloc
 -- step's freshness needs it at every PRE state, and `EntryLike` — all-tag

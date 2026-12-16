@@ -301,6 +301,31 @@ verdictOf (kbfold ds F p alg) = just (foldVerdict ds F (borrows p) alg)
 {-# CATCHALL #-}
 verdictOf κ                   = nothing
 
+-- ★ plan 0.159 SHAPE 1: a tree's recursive fields (`Lowering.treeFreeOr`)
+-- the recursive fields' payload words, from word `o` on (`nothing`: a field of neither words nor the type itself)
+recWords : LTy → LF → ℕ → Maybe (List ℕ)
+recCat : Maybe (List ℕ) → Maybe (List ℕ) → Maybe (List ℕ)
+recCat (just xs) (just ys) = just (xs ++ ys)
+recCat (just xs) nothing   = nothing
+recCat nothing   m         = nothing
+recWords X Idf      o = just (o ∷ [])
+recWords X Kone     o = just []
+recWords X (Kb b)   o = just []
+recWords X (G ⊗f H) o = recCat (recWords X G o) (recWords X H (o + wsz (LF∙ G X)))
+{-# CATCHALL #-}
+recWords X G        o = nothing
+
+-- the child walked first and those that wait (the later pushed first, so they are met in order)
+treeKids : Maybe (List ℕ) → Maybe (ℕ × List ℕ)
+treeKids (just (p ∷ q ∷ qs)) = just (p , Data.List.reverse (q ∷ qs))
+{-# CATCHALL #-}
+treeKids m                   = nothing
+
+treeOf : LF → Maybe (ℕ × List ℕ)
+treeOf (Kone ⊕f G) = treeKids (recWords (μt (Kone ⊕f G)) G 0)
+{-# CATCHALL #-}
+treeOf F           = nothing
+
 module Lowering (U : Univ)
                 (ncty : ∀ {F S} → (F , S) ∈ nus U → cty (F , S) ∈ cts U) where
   open In U
@@ -1283,30 +1308,6 @@ module Lowering (U : Univ)
   -- word, then on to the first child (loaded into the node's own name), or where it is null to the last one pushed.
   -- A null pushed first ends the walk: a waiting child never is. The nodes met are then one chain, the root its end,
   -- freed whole (`vfreec`, as a consumed list: D633)
-  -- the recursive fields' payload words, from word `o` on (`nothing`: a field of neither words nor the type itself)
-  recWords : LTy → LF → ℕ → Maybe (List ℕ)
-  recCat : Maybe (List ℕ) → Maybe (List ℕ) → Maybe (List ℕ)
-  recCat (just xs) (just ys) = just (xs ++ ys)
-  recCat (just xs) nothing   = nothing
-  recCat nothing   m         = nothing
-  recWords X Idf      o = just (o ∷ [])
-  recWords X Kone     o = just []
-  recWords X (Kb b)   o = just []
-  recWords X (G ⊗f H) o = recCat (recWords X G o) (recWords X H (o + wsz (LF∙ G X)))
-  {-# CATCHALL #-}
-  recWords X G        o = nothing
-
-  -- the child walked first and those that wait (the later pushed first, so they are met in order)
-  treeKids : Maybe (List ℕ) → Maybe (ℕ × List ℕ)
-  treeKids (just (p ∷ q ∷ qs)) = just (p , Data.List.reverse (q ∷ qs))
-  {-# CATCHALL #-}
-  treeKids m                   = nothing
-
-  treeOf : LF → Maybe (ℕ × List ℕ)
-  treeOf (Kone ⊕f G) = treeKids (recWords (μt (Kone ⊕f G)) G 0)
-  {-# CATCHALL #-}
-  treeOf F           = nothing
-
   -- payload word `i`'s offset in a cell of `w` words (`cellOrd`: the last first)
   cellOff : ℕ → ℕ → ℕ
   cellOff w i = if suc i ≡ᵇ w then cellLink else suc i

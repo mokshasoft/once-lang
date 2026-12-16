@@ -45,7 +45,7 @@ open BSig using (top; dom; cod)
 open import Once.LinCore.Image.Run fmt ans bw using (Ret; StepI; Shuffle; Xchg)
 open import Once.LinCore.Apex.Lowered fmt ans bw using (mainᴵ)
 open import Once.LinCore.VCode.Sim.Step.Eliminator fmt ans bw using (StepCases; step-elim)
-open import Once.LinCore.VCode.Sim.Base.WhichCall fmt ans bw using (NotSum)
+open import Once.LinCore.VCode.Sim.Base.WhichCall fmt ans bw using (NotSum; ArmKey; NotArm)
 open import Once.LinCore.VCode.Sim.Base.Shuffle fmt ans bw using (plumb?; NpCases; np-elim)
 import Once.LinCore.VCode.Sim.Base.Shuffle
 import Once.LinCore.VCode.Sim.Base.FoldCall
@@ -221,8 +221,13 @@ module BB {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
       -- functions are the lowering's (`mkFun`: the reservation their code's need), so the frame covers the code
       o-fr        : ∀ g → Made g → VFun.frame g ≤ fr g
       o-made      : All Made Pv
-      -- (D724) a key no recognised sum fold's: the functions hold its block's own lowering under its index's name
-      o-fn : ∀ {σ′ : BSig} {κ : Key σ′} (p : (σ′ , κ) ∈ allK (univ ds f)) → NotSum κ
+      -- ★ plan 0.159 P2–P11: a call of a key whose block is another arm lands (one proof per shape)
+      o-arm : ∀ {σ′ : BSig} {Es S U′} {κ : Key σ′} {k : Codeᴵ (top σ′ ⊳ Es ∣ cod σ′ ∷ S) U′} {r : Ret U′ T₀}
+                {es : Slots (top σ′ ⊳ Es)} {a : MV (dom σ′)} {os : Stk S} {n σ h k₀}
+            → ArmKey κ → InvI (es ∥ a ∷ˢ os) r n h → CIn (call κ ⨾ k) → BaseR (call κ ⨾ k) r (es ∥ a ∷ˢ os) n σ k₀
+            → Land (StepI.i-call {κ = κ} {k = k} {r = r} {es = es} {a = a} {os = os} {n = n}) σ k₀
+      -- (D724) a key no recognised sum fold's, nor another arm's: the functions hold its block's own lowering under its index's name
+      o-fn : ∀ {σ′ : BSig} {κ : Key σ′} (p : (σ′ , κ) ∈ allK (univ ds f)) → NotSum κ → NotArm κ
            → Machine.findFn {FS} {ℕ} Data.Nat._≟_ ldConst fr Pv (e-fn (nameOf (idx p))) ≡ just (rootFun (r-blk p))
       -- (D740) a key's trampoline (`Lowering.tramp`, made by `tfun j`): the functions hold it under its index's thunk name
       o-tfn : ∀ {σ′ : BSig} {κ : Key σ′} (p : (σ′ , κ) ∈ allK (univ ds f)) {g}
@@ -299,7 +304,8 @@ module BB {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
       ; s-ecase₁  = λ q → lift (λ inv kin b ag → land-ecase₁ q inv b)
       ; s-ecase₂  = λ q → lift (λ inv kin b ag → land-ecase₂ q inv b)
       ; s-call    = lift (λ inv kin b ag → land-call arch
-                       (λ ns → land-flatOr (flatK? _) refl (λ nf → land-callT nf (λ p → o-fn p ns) inv (proj₁ kin) b) inv (proj₁ kin) b)
+                       (λ a → o-arm a inv (proj₁ kin) b)
+                       (λ ns na → land-flatOr (flatK? _) refl (λ nf → land-callT nf (λ p → o-fn p ns na) inv (proj₁ kin) b) inv (proj₁ kin) b)
                        inv (proj₁ kin) b)
       ; s-ret     = lift (λ inv kin b ag → land-ret inv b)
       ; s-reti    = lift (λ inv kin b ag → land-reti inv b)

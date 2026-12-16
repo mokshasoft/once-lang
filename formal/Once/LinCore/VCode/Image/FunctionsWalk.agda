@@ -22,22 +22,17 @@ open import Data.Bool.Base using (Bool; true; false; if_then_else_)
 open import Data.List.Base using (List; []; _∷_)
 open import Data.List.Relation.Unary.All using (All; []; _∷_)
 open import Data.List.Relation.Unary.All.Properties using (++⁺)
-open import Data.Maybe.Base using (Maybe; just; nothing)
+open import Data.Maybe.Base using (just; nothing)
 open import Data.Product.Base using (_,_)
 open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl)
-open import Once.CCC.Label using (EntryId)
-open import Once.LinCore.Core.Syntax fmt using (One; Defs; LTm; LF∙; μt)
-open import Once.LinCore.Core.Values fmt bw using (wsz)
-open import Once.LinCore.VCode.Syntax fmt using (VFun; vfun; module VFun; VCode; VBlock)
-open import Once.LinCore.VCode.Compile.Lower fmt bw using (needC; needB; module Lowering; module ProgramV; flatK?; verdictOf)
+open import Once.LinCore.Core.Syntax fmt using (One; Defs; LTm)
+open import Once.LinCore.VCode.Syntax fmt using (VFun; vfun; module VFun; VCode)
+open import Once.LinCore.VCode.Compile.Lower fmt bw using (needC; needB; module Lowering; module ProgramV; flatK?)
 open import Once.LinCore.VCode.Lowering.ArmCases fmt bw using (module Arms)
 open import Once.LinCore.Image.Universe fmt bw using (univ; module ProgramW; module In)
 open import Once.LinCore.Image.Machine fmt bw using (Key; bsig; kbody1; kbodyω; kfold; kbfold; kobs; kcopy; kfree; ktr1; ktrω; ktro; ktrc; ktrf)
-open import Once.LinCore.CoreOpt.Recognise.Monoid fmt using (mfold; mcase)
-open import Once.LinCore.CoreOpt.Recognise.Verdict fmt using (lentRead)
-open import Once.SourcePath using (SrcPath)
 
-loud; module Walk {Γ} (ds : Defs Γ) (f : LTm Γ One One) (Q : VFun ℕ → Set)
+module Walk {Γ} (ds : Defs Γ) (f : LTm Γ One One) (Q : VFun ℕ → Set)
             (q-mk : ∀ x ps c bs → Q (vfun x (1 ⊔ (needC c ⊔ needB bs)) ps c bs 1)) where
   open ProgramW ds f (univ ds f) refl using (U; ncty)
   open ProgramV ds f (univ ds f) refl using (funsOf)
@@ -48,32 +43,9 @@ loud; module Walk {Γ} (ds : Defs Γ) (f : LTm Γ One One) (Q : VFun ℕ → Set
   q-low {bsig nothing A B}  j κ ev = q-mk _ _ _ _
   q-low {bsig (just E) A B} j κ ev = q-mk _ _ _ _
 
-  -- an owned fold's arm, whatever its verdict (`Lowering.ArmCases`: every schema is a `mkFun`)
-  q-arm : ∀ {Γ′} (ds′ : Defs Γ′) j F {E A} {pa : SrcPath} alg ev v → Q (armOr ds′ j F {E} {A} {pa} alg ev v)
-  q-arm ds′ j F {pa = pa} alg ev v = Arms.armOr-p U ncty {Q} j ds′ F alg ev v (λ ps c bs → q-mk _ ps c bs) (q-low j (kfold {at = pa} ds′ F alg) ev)
-
-  -- (plan 0.159 T3b S6b) a lent fold's arm
-  q-lent : ∀ j wE r → Q (lentFoldFun j wE r)
-  q-lent j wE (mfold c g s h) = q-mk _ _ _ _
-  q-lent j wE (mcase c z)     = q-mk _ _ _ _
-
-  q-lor : ∀ {Γ′} (ds′ : Defs Γ′) j F {E A} {pa : SrcPath} p alg ev (m : Maybe _) → Q (lentFoldOr ds′ j F {E} {A} {pa} p alg ev m)
-  q-lor ds′ j F {E} p alg ev (just r) = q-lent j (wsz E) r
-  q-lor ds′ j F {pa = pa} p alg ev nothing  = q-low j (kbfold {at = pa} ds′ F p alg) ev
-
+  -- a block's function, whichever its arm (`Lowering.ArmCases`: every schema is a `mkFun`)
   q-block : ∀ {σ} j (κ : Key σ) ev → Q (blockFun j κ ev)
-  q-block j κ@(kfold ds′ F alg) ev     = q-arm ds′ j F alg ev (verdictOf κ)
-  q-block j κ@(kbody1 _ _ _) ev        = q-low j κ ev
-  q-block j κ@(kbodyω _ _ _) ev        = q-low j κ ev
-  q-block j (kbfold ds′ F p alg) ev    = q-lor ds′ j F p alg ev (lentRead ds′ F alg)
-  q-block j κ@(kobs _ _ _) ev          = q-low j κ ev
-  q-block j κ@(kcopy _) ev             = q-low j κ ev
-  q-block j κ@(kfree _) ev             = q-low j κ ev
-  q-block j κ@(ktr1 _ _ _) ev          = q-low j κ ev
-  q-block j κ@(ktrω _ _ _) ev          = q-low j κ ev
-  q-block j κ@(ktro _ _ _) ev          = q-low j κ ev
-  q-block j κ@(ktrc _ _) ev            = q-low j κ ev
-  q-block j κ@(ktrf _ _) ev            = q-low j κ ev
+  q-block j κ ev = Arms.blockFun-p U ncty {Q} j κ ev (λ ps c bs → q-mk _ ps c bs) (q-low j κ ev)
 
   private
     all-if : ∀ (b : Bool) {xs : List (VFun ℕ)} → All Q xs → All Q (if b then xs else [])

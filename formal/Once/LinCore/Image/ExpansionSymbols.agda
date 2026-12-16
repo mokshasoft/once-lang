@@ -47,7 +47,7 @@ open import Once.LinCore.LabelsC fmt ans bw using (module LabsC)
 module X {FS : FrameSemantics} (C : Classes) where
   open FlatMachine {FS} using (fetch; label-of?; entry-of?)
   open LabsC {FS} using (Labs; lab; Labs-++; Ents; ent; Ents-++)
-  open import Once.CCC.Codegen.AllocExpandPc {FS} using (exp-view; ExpView; ev-alloc; ev-free; ev-chain; ev-start; ev-same)
+  open import Once.CCC.Codegen.AllocExpandPc {FS} using (exp-view; ExpView; ev-alloc; ev-free; ev-chain; ev-list; ev-start; ev-same)
 
   ------------------------------------------------------------------------
   -- ★ What the expansion holds
@@ -60,6 +60,8 @@ module X {FS : FrameSemantics} (C : Classes) where
     in-free  : ∀ k → i ∈ free-code C k → InExp s P i
     -- D633: of a chain free's splice
     in-chain : ∀ k → i ∈ chain-code C k → InExp s P i
+    -- plan 0.159: of an operation on a list whose head is in a register
+    in-list  : ∀ o → i ∈ list-code C o → InExp s P i
     in-setup : i ∈ setup C → InExp s P i
 
   in-exp : ∀ s P {i} → i ∈ expand-from C s P → InExp s P i
@@ -70,6 +72,7 @@ module X {FS : FrameSemantics} (C : Classes) where
       at (ev-alloc r k) m′ = in-alloc 0 r k refl m′
       at (ev-free k)  m′ = in-free k m′
       at (ev-chain k) m′ = in-chain k m′
+      at (ev-list o)  m′ = in-list o m′
       at (ev-start b _) (here refl) = in-kept (here refl) (λ _ _ ()) (λ _ ()) (λ _ ())
       at (ev-start b _) (there m′)  = in-setup m′
       at (ev-same eq) m′ = one (subst (i ∈_) eq m′)
@@ -95,6 +98,7 @@ module X {FS : FrameSemantics} (C : Classes) where
       up (in-alloc n r k f m′) = in-alloc (suc n) r k f (subst (λ z → i ∈ alloc-code C z r k) (Data.Nat.Properties.+-suc n s) m′)
       up (in-free k m′) = in-free k m′
       up (in-chain k m′) = in-chain k m′
+      up (in-list o m′) = in-list o m′
       up (in-setup m′) = in-setup m′
       by : (i ∈ expand-at C s x) ⊎ (i ∈ expand-from C (suc s) P) → InExp s (x ∷ P) i
       by (inj₁ m′) = at (exp-view C s x) m′
@@ -109,16 +113,17 @@ module X {FS : FrameSemantics} (C : Classes) where
 
   -- …and so is every kept instruction
   kept-in : ∀ s P {i} → i ∈ P → (∀ r k → i ≡ instr-alloc-heap r k → ⊥) → (∀ k → i ≡ instr-free-heap k → ⊥)
-          → (∀ k → i ≡ instr-free-chain k → ⊥) → i ∈ expand-from C s P
-  kept-in s (x ∷ P) (here refl) na nf nc = ∈-++⁺ˡ (head-in (exp-view C s x))
+          → (∀ k → i ≡ instr-free-chain k → ⊥) → (∀ o → i ≡ instr-list o → ⊥) → i ∈ expand-from C s P
+  kept-in s (x ∷ P) (here refl) na nf nc nl = ∈-++⁺ˡ (head-in (exp-view C s x))
     where
       head-in : ExpView C s x → x ∈ expand-at C s x
       head-in (ev-alloc r k) = ⊥-elim (na r k refl)
       head-in (ev-free k)  = ⊥-elim (nf k refl)
       head-in (ev-chain k) = ⊥-elim (nc k refl)
+      head-in (ev-list o)  = ⊥-elim (nl o refl)
       head-in (ev-start b _) = here refl
       head-in (ev-same eq) = subst (x ∈_) (sym eq) (here refl)
-  kept-in s (x ∷ P) (there m) na nf nc = ∈-++⁺ʳ (expand-at C s x) (kept-in (suc s) P m na nf nc)
+  kept-in s (x ∷ P) (there m) na nf nc nl = ∈-++⁺ʳ (expand-at C s x) (kept-in (suc s) P m na nf nc nl)
 
   ------------------------------------------------------------------------
   -- ★ Its labels: the image's, and a later site's two
@@ -155,9 +160,15 @@ module X {FS : FrameSemantics} (C : Classes) where
     heads-q (suc c) = no (λ _ ()) ∷ heads-q c
 
     setup-q : ∀ {Q} → All (LabQ Q) (setup C)
-    setup-q = no (λ _ ()) ∷ no (λ _ ()) ∷ no (λ _ ()) ∷ no (λ _ ())
-            ∷ Data.List.Relation.Unary.All.Properties.++⁺ (heads-q (count C))
-                (no (λ _ ()) ∷ no (λ _ ()) ∷ no (λ _ ()) ∷ no (λ _ ()) ∷ no (λ _ ()) ∷ no (λ _ ()) ∷ [])
+    setup-q = no (λ _ ()) ∷ no (λ _ ()) ∷ Data.List.Relation.Unary.All.Properties.++⁺ (heads-q (count C)) (no (λ _ ()) ∷ [])
+
+    list-q : ∀ {Q} o → All (LabQ Q) (list-code C o)
+    list-q (l-take d k)  = no (λ _ ()) ∷ []
+    list-q (l-give d k)  = no (λ _ ()) ∷ []
+    list-q (l-bump d k)  = no (λ _ ()) ∷ []
+    list-q (l-bumpt d k) = no (λ _ ()) ∷ []
+    list-q l-fits        = no (λ _ ()) ∷ []
+    list-q (l-room n)    = no (λ _ ()) ∷ []
 
     free-q : ∀ {Q} k → All (LabQ Q) (free-code C k)
     free-q k = no (λ _ ()) ∷ no (λ _ ()) ∷ no (λ _ ()) ∷ no (λ _ ()) ∷ no (λ _ ()) ∷ no (λ _ ()) ∷ []
@@ -179,6 +190,9 @@ module X {FS : FrameSemantics} (C : Classes) where
     no-lab-chain : ∀ k {m} → instr-ctrl (c-label m) ∈ chain-code C k → ⊥
     no-lab-chain k {m} p = Data.List.Relation.Unary.All.lookup (chain-q {λ _ → ⊥} k) p m refl
 
+    no-lab-list : ∀ o {m} → instr-ctrl (c-label m) ∈ list-code C o → ⊥
+    no-lab-list o {m} p = Data.List.Relation.Unary.All.lookup (list-q {λ _ → ⊥} o) p m refl
+
     -- an alloc's code defines its site's two labels
     alloc-labs : ∀ site r k {m} → instr-ctrl (c-label m) ∈ alloc-code C site r k → SiteL m site
     alloc-labs site r k {m} p = Data.List.Relation.Unary.All.lookup (alloc-q site r k) p m refl
@@ -191,6 +205,7 @@ module X {FS : FrameSemantics} (C : Classes) where
       by (in-alloc n r k f q) = inj₂ (n + s , Data.Nat.Properties.m≤n+m s n , alloc-labs (n + s) r k q)
       by (in-free k q) = ⊥-elim (no-lab-free k q)
       by (in-chain k q) = ⊥-elim (no-lab-chain k q)
+      by (in-list o q) = ⊥-elim (no-lab-list o q)
       by (in-setup q) = ⊥-elim (no-lab-setup q)
 
   ------------------------------------------------------------------------
@@ -236,6 +251,7 @@ module X {FS : FrameSemantics} (C : Classes) where
           by′ (ev-alloc r k) = ⊥-elim (lbl≢ (label-of?-sound x l e)) where lbl≢ : x ≡ instr-ctrl (c-label l) → ⊥ ; lbl≢ ()
           by′ (ev-free k)  = ⊥-elim (lbl≢ (label-of?-sound x l e)) where lbl≢ : x ≡ instr-ctrl (c-label l) → ⊥ ; lbl≢ ()
           by′ (ev-chain k) = ⊥-elim (lbl≢ (label-of?-sound x l e)) where lbl≢ : x ≡ instr-ctrl (c-label l) → ⊥ ; lbl≢ ()
+          by′ (ev-list o)  = ⊥-elim (lbl≢ (label-of?-sound x l e)) where lbl≢ : x ≡ instr-ctrl (c-label l) → ⊥ ; lbl≢ ()
           by′ (ev-start b _) = ⊥-elim (lbl≢ (label-of?-sound x l e)) where lbl≢ : x ≡ instr-ctrl (c-label l) → ⊥ ; lbl≢ ()
           by′ (ev-same eq) = subst (λ z → AllPairs _≢_ (Labs z ++ Labs rest)) (sym eq) (subst (λ mo → AllPairs _≢_ (LabsC.lab {FS} mo [] ++ Labs rest)) (sym e) (cross ∷ IH))
             where
@@ -251,6 +267,7 @@ module X {FS : FrameSemantics} (C : Classes) where
           by′ (ev-alloc r k) = (bump≢done s ∷ later 0 z≤n imgM) ∷ (later 1 (s≤s z≤n) imgM ∷ IH)
           by′ (ev-free k)  = IH
           by′ (ev-chain k) = IH
+          by′ (ev-list o)  = subst (λ z → AllPairs _≢_ (z ++ Labs rest)) (sym (labs-empty (list-code C o) (no-lab-list o))) IH
           by′ (ev-start b _) = subst (λ z → AllPairs _≢_ (z ++ Labs rest)) (sym (labs-empty (setup C) no-lab-setup)) IH
           by′ (ev-same eq) = subst (λ z → AllPairs _≢_ (Labs z ++ Labs rest)) (sym eq) (subst (λ mo → AllPairs _≢_ (LabsC.lab {FS} mo [] ++ Labs rest)) (sym e) IH)
 
@@ -265,8 +282,15 @@ module X {FS : FrameSemantics} (C : Classes) where
     heads-ne (suc c) = refl ∷ heads-ne c
 
     setup-ne : All (λ i → entry-of? i ≡ nothing) (setup C)
-    setup-ne = refl ∷ refl ∷ refl ∷ refl
-             ∷ Data.List.Relation.Unary.All.Properties.++⁺ (heads-ne (count C)) (refl ∷ refl ∷ refl ∷ refl ∷ refl ∷ refl ∷ [])
+    setup-ne = refl ∷ refl ∷ Data.List.Relation.Unary.All.Properties.++⁺ (heads-ne (count C)) (refl ∷ [])
+
+    list-ne : ∀ o → All (λ i → entry-of? i ≡ nothing) (list-code C o)
+    list-ne (l-take d k)  = refl ∷ []
+    list-ne (l-give d k)  = refl ∷ []
+    list-ne (l-bump d k)  = refl ∷ []
+    list-ne (l-bumpt d k) = refl ∷ []
+    list-ne l-fits        = refl ∷ []
+    list-ne (l-room n)    = refl ∷ []
 
   -- ★ its entries are the image's
   ents-exp : ∀ s P → Ents (expand-from C s P) ≡ Ents P
@@ -279,6 +303,7 @@ module X {FS : FrameSemantics} (C : Classes) where
                                 (ents-none (alloc-code C s r k) (refl ∷ refl ∷ refl ∷ refl ∷ refl ∷ refl ∷ refl ∷ refl ∷ refl ∷ refl ∷ []))) IH
       by (ev-free k)  = trans (cong (_++ Ents (expand-from C (suc s) P)) (ents-none (free-code C k) (refl ∷ refl ∷ refl ∷ refl ∷ refl ∷ refl ∷ []))) IH
       by (ev-chain k) = trans (cong (_++ Ents (expand-from C (suc s) P)) (ents-none (chain-code C k) (refl ∷ refl ∷ refl ∷ refl ∷ refl ∷ []))) IH
+      by (ev-list o)  = trans (cong (_++ Ents (expand-from C (suc s) P)) (ents-none (list-code C o) (list-ne o))) IH
       by (ev-start b rsv) = trans (cong (_++ Ents (expand-from C (suc s) P)) (ents-none (instr-ctrl (c-start b rsv) ∷ setup C) (refl ∷ setup-ne))) IH
       by (ev-same eq) = trans (cong (λ z → Ents z ++ Ents (expand-from C (suc s) P)) eq) (go (entry-of? x))
         where go : ∀ mo → LabsC.ent {FS} mo [] ++ Ents (expand-from C (suc s) P) ≡ LabsC.ent {FS} mo (Ents P)

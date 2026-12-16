@@ -369,7 +369,7 @@ module JointJmp (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ �
     using (Run; module Run; fits; straight-flat; Flat; module Flat; flat-++; step-eq; vm-runs; Ends; Defined; FallAt)
   open Rel ldConst using (MemRel; module MemRel; module Names; cur)
   open Names k B using (rdC)
-  open Once.LinCore.VCode.Compile.Emit.Emit fmt ldConst k ro using (module InFun; movesL; pmSeq; pmOK; backL; tgtOf; srcOf; tmpL; eqLoc; allM; inMs; rdOK; ls)
+  open Once.LinCore.VCode.Compile.Emit.Emit fmt ldConst k ro using (module InFun; movesL; pmSeq; pmOK; backL; tgtOf; srcOf; tmpL; eqLoc; allM; inMs; rdOK; loOK; isLo; ls)
   open InFun owner B fb col us using (differ; toBuf; fromBuf; jumpTo; codeC; lab; movesTo; bufMoves; goto; pairsA; pairsL; locOf)
   private
     module PM = PMove ldConst k ro B
@@ -455,7 +455,7 @@ module JointJmp (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ �
     where
       al = pairsA as (ps l)
       A₁ = allM (λ m′ → eqLoc (backL q (proj₂ m′)) (proj₁ m′)) al
-      A₂ = allM (λ m′ → eqLoc (proj₂ m′) tmpL ∨ tgtOf (proj₂ m′) al) q
+      A₂ = allM (λ m′ → eqLoc (proj₂ m′) (tmpL al) ∨ tgtOf (proj₂ m′) al) q
       c₂ : A₂ ≡ true
       c₂ = ∧-l A₂ (∧-r A₁ ok)
       nb′ : ∀ z → tgtOf z al ≡ true → z ≢ ls B
@@ -474,9 +474,9 @@ module JointJmp (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ �
       open BlockAt BA
       P₀ = ps l
       al = pairsA as P₀
-      -- the check's four facts
+      -- the check's five facts
       A₁ = allM (λ m′ → eqLoc (backL q (proj₂ m′)) (proj₁ m′)) al
-      A₂ = allM (λ m′ → eqLoc (proj₂ m′) tmpL ∨ tgtOf (proj₂ m′) al) q
+      A₂ = allM (λ m′ → eqLoc (proj₂ m′) (tmpL al) ∨ tgtOf (proj₂ m′) al) q
       A₃ = rdOK (λ y → y) q al
       c₁ : A₁ ≡ true
       c₁ = ∧-l A₁ ok
@@ -484,7 +484,10 @@ module JointJmp (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ �
       c₂ = ∧-l A₂ (∧-r A₁ ok)
       c₃ : A₃ ≡ true
       c₃ = ∧-l A₃ (∧-r A₂ (∧-r A₁ ok))
-      c₄ = ∧-r A₃ (∧-r A₂ (∧-r A₁ ok))
+      A₄ = allM (λ m′ → inMs al (proj₁ m′) ∧ inMs al (proj₂ m′)) q
+      c₄ : A₄ ≡ true
+      c₄ = ∧-l A₄ (∧-r A₃ (∧-r A₂ (∧-r A₁ ok)))
+      c₅ = ∧-r A₄ (∧-r A₃ (∧-r A₂ (∧-r A₁ ok)))
       ln : length as ≡ length ws
       ln = gets-len e as g
       lW : length P₀ ≡ length ws
@@ -501,11 +504,11 @@ module JointJmp (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ �
       fitN : ∀ n → PM.FitsL (locOf n) (falloc fs)
       fitN n = PM.fitC (col n) (falloc fs) (proj₁ (Fr n)) (proj₂ (Fr n))
       fitL : ∀ z → inMs al z ≡ true → PM.FitsL z (falloc fs)
-      fitL z c = go (eqLoc z tmpL) refl (srcOf z al) refl
+      fitL z c = go (eqLoc z (tmpL al)) refl (srcOf z al) refl
         where
-          go : ∀ b₁ → eqLoc z tmpL ≡ b₁ → ∀ b₂ → srcOf z al ≡ b₂ → PM.FitsL z (falloc fs)
-          go true  e₁ b₂ e₂ = subst (λ y → PM.FitsL y (falloc fs)) (sym (PM.eqLoc-eq z tmpL e₁))
-                                (subst (λ z′ → (0 <ᵇ z′) ≡ true) (sym (JumpSt.slots Rn)) (bufit 0 (Data.Nat.s≤s Data.Nat.z≤n)))
+          go : ∀ b₁ → eqLoc z (tmpL al) ≡ b₁ → ∀ b₂ → srcOf z al ≡ b₂ → PM.FitsL z (falloc fs)
+          go true  e₁ b₂ e₂ = subst (λ y → PM.FitsL y (falloc fs)) (sym (PM.eqLoc-eq z (tmpL al) e₁))
+                                (PM.brk-fits al (falloc fs) (subst (λ z′ → (0 <ᵇ z′) ≡ true) (sym (JumpSt.slots Rn)) (bufit 0 (Data.Nat.s≤s Data.Nat.z≤n))))
           go false e₁ true  e₂ = let r = srcA z as P₀ e₂ in subst (λ y → PM.FitsL y (falloc fs)) (sym (proj₂ (proj₂ r))) (fitN (proj₁ r))
           go false e₁ false e₂ = let r = tgtA z as P₀ (subst (λ c′ → false ∨ (c′ ∨ tgtOf z al) ≡ true) e₂ (subst (λ c′ → c′ ∨ (srcOf z al ∨ tgtOf z al) ≡ true) e₁ c))
                                  in subst (λ y → PM.FitsL y (falloc fs)) (sym (proj₂ (proj₂ r))) (fitN (proj₁ r))
@@ -515,8 +518,8 @@ module JointJmp (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ �
         where
           r = srcA z as P₀ sz
           w′ = rd-mem as ws (proj₁ r) rd₀ (proj₁ (proj₂ r))
-      PS = PM.mvSeq q al m fs (PM.rdL fs) (λ y → y) (JumpSt.rel Rn) (JumpSt.runs Rn) (PM.allF al q (falloc fs) fitL c₄) (λ y → refl) Dd c₃
-      val : ∀ y → PM.rdL fs₂ y ≡ PM.rdL fs (backL q y)
+      PS = PM.mvSeq (isLo (tmpL al)) q al m fs (PM.rdL fs) (λ y → y) (JumpSt.rel Rn) (JumpSt.runs Rn) (PM.allF al q (falloc fs) fitL c₄) (λ y _ → refl) Dd c₃ c₅
+      val : ∀ y → PM.NL y → PM.rdL fs₂ y ≡ PM.rdL fs (backL q y)
       val = PM.PostS.val PS
       -- (a) each parameter: its argument's word (the check's first fact)
       pv : ∀ as′ ps′ ws′ → Rd fs as′ ws′ → allM (λ m′ → eqLoc (backL q (proj₂ m′)) (proj₁ m′)) (pairsA as′ ps′) ≡ true
@@ -530,7 +533,7 @@ module JointJmp (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ �
         where
           v : rdC fs₂ (col p) ≡ just w
           v = trans (PM.rdC-L fs₂ (col p))
-                (trans (val (locOf p))
+                (trans (val (locOf p) (PM.locC-nl (col p)))
                   (trans (cong (PM.rdL fs) (PM.eqLoc-eq (backL q (locOf p)) (locOf a) (∧-l (eqLoc (backL q (locOf p)) (locOf a)) c)))
                     (trans (sym (PM.rdC-L fs (col a))) ra)))
       -- (b) every other name live at the head: left where it lies
@@ -551,8 +554,8 @@ module JointJmp (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ �
       nmA : NamesAt e fs₂ (minusN (LI l) P₀)
       nmA n mn w en =
         trans (PM.rdC-L fs₂ (col n))
-          (trans (val (locOf n))
-            (trans (cong (PM.rdL fs) (PM.back-unw al q (locOf n) c₂ (PM.locC-tmp (col n)) (not-tgt n (proj₁ mm) (proj₂ mm))))
+          (trans (val (locOf n) (PM.locC-nl (col n)))
+            (trans (cong (PM.rdL fs) (PM.back-unw al q (locOf n) c₂ (PM.locC-tmp al (col n)) (not-tgt n (proj₁ mm) (proj₂ mm))))
               (trans (sym (PM.rdC-L fs (col n))) (JumpSt.names Rn n inJ w en))))
         where
           mm = minus-mem n (LI l) P₀ mn

@@ -26,6 +26,7 @@ open import Once.CCC.Machine.SMCore using (RegOps)
 import Once.LinCore.VCode.Emit.RegisterResidue
 import Once.LinCore.Compile.ImageAndFile
 import Data.Nat.Properties
+import Once.CCC.Codegen.AllocExpandClasses
 
 module Once.LinCore.VCode.Apex.Instantiation (fmt : TargetNum) {FS : FrameSemantics} where
 
@@ -47,8 +48,8 @@ inst-of ro rs ext ni mo im sc rk rke rkn = record { inl = λ si ls h → trans (
 
 -- ★ …at either allocator mode's register operations (`Compile.ImageAndFile.opsAt`: only where an allocation
 -- may write differs, which no field reads)
-inst-at : ∀ (ro : RegOps) (inline : Bool) → Once.LinCore.VCode.Emit.RegisterResidue.Inst fmt {FS} ro
-        → Once.LinCore.VCode.Emit.RegisterResidue.Inst fmt {FS} (Once.LinCore.Compile.ImageAndFile.opsAt fmt inline ro)
-inst-at ro inline I = record { inl = II.inl ; inlL-ext = II.inlL-ext ; inlL-noimm = II.inlL-noimm ; memop = II.memop ; immop = II.immop ; sclob = II.sclob
+inst-at : ∀ (ro : RegOps) (inline : Bool) (al : Once.CCC.Codegen.AllocExpandClasses.Alloc) → Once.LinCore.VCode.Emit.RegisterResidue.Inst fmt {FS} ro
+        → Once.LinCore.VCode.Emit.RegisterResidue.Inst fmt {FS} (Once.LinCore.Compile.ImageAndFile.opsAt fmt inline al ro)
+inst-at ro inline al I = record { inl = II.inl ; inlL-ext = II.inlL-ext ; inlL-noimm = II.inlL-noimm ; memop = II.memop ; immop = II.immop ; sclob = II.sclob
                              ; rkill-eq = II.rkill-eq ; rkill-ext = II.rkill-ext ; rkill-noimm = II.rkill-noimm }
   where module II = Once.LinCore.VCode.Emit.RegisterResidue.Inst I

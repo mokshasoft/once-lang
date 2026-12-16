@@ -16,7 +16,7 @@
 --     `freeV`), a direct call in a free function names a free one, whose entry is a leaf point;
 --   * what falls through stays in its function (nothing falls into an entry: `Guarded`, and a
 --     VCode label is never the allocator's skip label, which resets the owner), and a jump
---     names its own function's label (`StackSegments.seg-lab`), whose owner is its function.
+--     names its own function's label (`OwnLabels.seg-lab`), whose owner is its function.
 -- Per instruction, the facts come from the emission's forms (`EveryInstruction.QR`), for ANY
 -- main and functions (no program evaluated, D700).
 ------------------------------------------------------------------------
@@ -58,8 +58,8 @@ open import Once.LinCore.VCode.Compile.Emit fmt using (labOf)
 open import Once.LinCore.VCode.Compile.FreeFunctions fmt using (freeV; freeC; freeF; valid; external-not-internal)
 open import Once.LinCore.VCode.Image.EveryInstruction fmt {FS} using (AllC; AllF; allF-any; module Forms)
 open import Once.LinCore.VCode.Image.EmittedFields fmt {FS} using (LdC; module E)
-open import Once.LinCore.VCode.Image.StackSegments fmt ans bw {FS} using (seg-lab)
-open import Once.LinCore.StackTag {FS} using (names; fetch-split)
+open import Once.LinCore.VCode.Image.OwnLabels fmt ans bw {FS} using (seg-lab)
+open import Once.LinCore.Image.LabelNames {FS} using (names; fetch-split)
 import Once.LinCore.VCode.Compile.Emit
 import Once.LinCore.VCode.Compile.FrameSize
 import Once.LinCore.VCode.Image.SymbolsAny

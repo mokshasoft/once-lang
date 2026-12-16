@@ -33,6 +33,7 @@ open import Once.Type using (fits-int; fits-float)
 open import Once.CCC.Machine.SMCore
 open import Once.CCC.Machine.Footprint using (ctrl-of; FpView; fpView; fv-ctrl; fv-alloc; fv-free; fv-chain; fv-room; fv-other)
 open import Once.CCC.Machine.Flat using (module FlatMachine)
+import Once.CCC.Machine.ListOpKeeps
 open import Once.CCC.Machine.SMPrimitives using (module InstrPrimitives)
 
 module Once.LinCore.Resources.StackBound {FS : FrameSemantics} where
@@ -76,6 +77,7 @@ slots-ea (instr-free-heap n) s a = refl
 slots-ea (instr-free-chain n) s a =
   cong frame-slots (proj₂ (AbstractExec.chain-alloc {FS} _ (AllocState.next-heap-ref a) (readReg (LocState.regs s) Output) (readReg (LocState.regs s) Input1) s a))
 slots-ea (instr-room k) s a = refl
+slots-ea (instr-list k) s a = Once.CCC.Machine.ListOpKeeps.list-keepsᵃ frame-slots (λ _ _ _ → refl) k s a
 
 ------------------------------------------------------------------------
 -- 2. The segments: the frame a point holds

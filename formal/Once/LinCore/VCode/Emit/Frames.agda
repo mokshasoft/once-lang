@@ -24,6 +24,7 @@
 {-# OPTIONS --guardedness #-}
 
 open import Data.Nat using (ℕ; zero; suc; _+_; _≤_; _<_; s≤s; z≤n)
+import Once.CCC.Machine.ListOpKeeps
 import Data.Nat.Properties as NP
 open import Data.Bool using (true; false; if_then_else_)
 open import Data.List.Base using (List; []; _∷_)
@@ -153,6 +154,7 @@ Ok (instr-ctrl _)                 s f = ⊤
 Ok (instr-free-heap _)            s f = ⊤
 Ok (instr-free-chain _)           s f = ⊤
 Ok (instr-room _)                 s f = ⊤
+Ok (instr-list _)                 s f = ⊤
 
 private
   guard-other : ∀ f b s x → Other f s x → Other f s (reg-guard b s x)
@@ -267,6 +269,7 @@ exec-other (instr-ctrl c)           s al o = other-refl _ s
 exec-other (instr-free-heap n)      s al o = other-refl _ s
 exec-other (instr-free-chain n)     s al o = by-eq _ s (proj₁ (exec-abstract (instr-free-chain n) s al)) (chain-stack n (AllocState.next-heap-ref al) (readReg (regs s) Output) (readReg (regs s) Input1) s al)
 exec-other (instr-room k)           s al o = other-refl _ s
+exec-other (instr-list k)           s al o = by-eq _ s (proj₁ (exec-abstract (instr-list k) s al)) (Once.CCC.Machine.ListOpKeeps.list-keeps stackMem (λ _ _ → refl) k s al)
 
 -- …a flat straight step, on its fault as well
 step-other : ∀ i fs → Ok i (floc fs) (current-frame (falloc fs)) → Other (current-frame (falloc fs)) (floc fs) (floc (flat-step-straight i fs))
@@ -415,6 +418,7 @@ OkB (instr-ctrl _)                 s f b = ⊤
 OkB (instr-free-heap _)            s f b = ⊤
 OkB (instr-free-chain _)           s f b = ⊤
 OkB (instr-room _)                 s f b = ⊤
+OkB (instr-list _)                 s f b = ⊤
 
 private
   guard-slot : ∀ f b c s x → SlotKept f b s x → SlotKept f b s (reg-guard c s x)
@@ -469,6 +473,7 @@ exec-slot b (instr-ctrl c)           s al o = refl
 exec-slot b (instr-free-heap n)      s al o = refl
 exec-slot b (instr-free-chain n)     s al o = cong (λ m → m (current-frame al) b) (chain-stack n (AllocState.next-heap-ref al) (readReg (regs s) Output) (readReg (regs s) Input1) s al)
 exec-slot b (instr-room k)           s al o = refl
+exec-slot b (instr-list k)           s al o = cong (λ m → m (current-frame al) b) (Once.CCC.Machine.ListOpKeeps.list-keeps stackMem (λ _ _ → refl) k s al)
 
 step-slot : ∀ b i fs → OkB i (floc fs) (current-frame (falloc fs)) b
           → SlotKept (current-frame (falloc fs)) b (floc fs) (floc (flat-step-straight i fs))
@@ -516,6 +521,7 @@ exec-saved (instr-ctrl c)         s al = refl
 exec-saved (instr-free-heap n)    s al = refl
 exec-saved (instr-free-chain n)   s al = cong AllocState.saved-frames (proj₂ (chain-alloc n (AllocState.next-heap-ref al) (readReg (regs s) Output) (readReg (regs s) Input1) s al))
 exec-saved (instr-room k)         s al = refl
+exec-saved (instr-list k)      s al = Once.CCC.Machine.ListOpKeeps.list-keepsᵃ AllocState.saved-frames (λ _ _ _ → refl) k s al
 
 step-saved : ∀ i fs → AllocState.saved-frames (falloc (flat-step-straight i fs)) ≡ AllocState.saved-frames (falloc fs)
 step-saved i fs = go (gate-ok i (floc fs) (falloc fs))

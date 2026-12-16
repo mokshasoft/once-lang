@@ -10,7 +10,8 @@
 -- (`NotSum`), decided on the key (`sum?`): `monoidFold-inv` (`lentRead-inv`) makes the functor `LIST`
 -- (`BLIST`) when the reading succeeds. The base simulation's call case dispatches on
 -- it: a recognised fold runs its arm (`VCode.Sim.Base.FoldCall.land-sum`, `land-case`), any other
--- call is the lowering's general call (an obligation).
+-- call is the lowering's general call (an obligation). A third class (`ArmKey`, plan 0.159): a key whose block is
+-- another arm, its landing owed to the arm's proof (`VCode.Sim.Base.Assembly.BB.Owed.o-arm`).
 ------------------------------------------------------------------------
 
 {-# OPTIONS --guardedness #-}
@@ -33,14 +34,15 @@ module Once.LinCore.VCode.Sim.Base.WhichCall
   (bw : Base → ℕ)
   where
 
-open import Once.LinCore.Core.Syntax fmt using (Defs; Tm; LF∙; Bt; Sig; μt; _⊗t_; shapeF; lentOn)
+open import Once.LinCore.Core.Syntax fmt using (Defs; Tm; LF∙; One; Zero; _⊗t_; _⊕t_; Ct; Fn; Nu; μt; Bt; Sig; shapeF; lentOn)
 open import Data.Bool.Base using (Bool)
 open import Once.LinCore.CoreOpt.Recognise.Monoid fmt using (MonoidFold; mfold; mcase; monoidFold?)
 open import Once.LinCore.Image.Machine fmt bw using (Key; BSig; kbody1; kbodyω; kfold; kbfold; kobs; kcopy; kfree; ktr1; ktrω; ktro; ktrc; ktrf)
 open import Once.SourcePath using (SrcPath)
 open import Once.LinCore.CoreOpt.Recognise.Entry using (Gen)
 open import Once.LinCore.CoreOpt.Recognise.MonoidInversion fmt using (LIST; BLIST; BOOL; NAT; monoidFold-inv; monoid-inv; monoid-case; monoid-nat)
-open import Once.LinCore.CoreOpt.Recognise.Verdict fmt using (lentRead)
+open import Once.LinCore.CoreOpt.Recognise.Verdict fmt using (lentRead; store-map; forward-monoid; general)
+open import Once.LinCore.VCode.Compile.Lower fmt bw using (verdictOf; treeOf)
 open import Once.LinCore.CoreOpt.Recognise.LentInversion fmt using (lentRead-inv; lent-case; lent-op; lent-nat)
 
 -- ★ a recognised list sum fold's key
@@ -110,3 +112,52 @@ sum? (ktrω _ _ _)         = inj₂ λ ()
 sum? (ktro _ _ _)         = inj₂ λ ()
 sum? (ktrc _ _)           = inj₂ λ ()
 sum? (ktrf _ _)           = inj₂ λ ()
+
+-- ★ plan 0.159 P2–P11: a key whose block may be another arm: a fold the store recogniser reads (a map, a scan, a
+-- filter, an expansion, a right fold), or a tree's free
+data ArmKey : ∀ {σ : BSig} → Key σ → Set where
+  store-key : ∀ {σ : BSig} {κ : Key σ} {m} → verdictOf κ ≡ just (store-map m) → ArmKey κ
+  tree-key  : ∀ {F pq} → treeOf F ≡ just pq → ArmKey (kfree (μt F))
+
+NotArm : ∀ {σ : BSig} → Key σ → Set
+NotArm κ = ArmKey κ → ⊥
+
+private
+  verdict? : ∀ {σ : BSig} (κ : Key σ) v → verdictOf κ ≡ v → (∀ {m} → v ≡ just (store-map m) → ArmKey κ)
+           → ((∀ {m} → v ≡ just (store-map m) → ⊥) → NotArm κ) → ArmKey κ ⊎ NotArm κ
+  verdict? κ (just (store-map m))      q y n = inj₁ (y refl)
+  verdict? κ (just (forward-monoid m)) q y n = inj₂ (n λ ())
+  verdict? κ (just (general w))        q y n = inj₂ (n λ ())
+  verdict? κ nothing                   q y n = inj₂ (n λ ())
+
+  tree? : ∀ F m → treeOf F ≡ m → ArmKey (kfree (μt F)) ⊎ NotArm (kfree (μt F))
+  tree? F (just pq) q = inj₁ (tree-key q)
+  tree? F nothing   q = inj₂ λ where
+    (store-key ())
+    (tree-key q′) → just≢nothing (trans (sym q′) q)
+
+  free? : ∀ T → ArmKey (kfree T) ⊎ NotArm (kfree T)
+  free? (μt F)   = tree? F (treeOf F) refl
+  free? One      = inj₂ λ where (store-key ())
+  free? Zero     = inj₂ λ where (store-key ())
+  free? (A ⊗t B) = inj₂ λ where (store-key ())
+  free? (A ⊕t B) = inj₂ λ where (store-key ())
+  free? (Ct l X) = inj₂ λ where (store-key ())
+  free? (Fn m g A B) = inj₂ λ where (store-key ())
+  free? (Nu F)   = inj₂ λ where (store-key ())
+  free? (Bt b)   = inj₂ λ where (store-key ())
+
+-- ★ the decision, on the key
+arm? : ∀ {σ : BSig} (κ : Key σ) → ArmKey κ ⊎ NotArm κ
+arm? κ@(kfold ds′ F alg)    = verdict? κ (verdictOf κ) refl store-key (λ n → λ where (store-key q) → n q)
+arm? κ@(kbfold ds′ F p alg) = verdict? κ (verdictOf κ) refl store-key (λ n → λ where (store-key q) → n q)
+arm? (kfree T)              = free? T
+arm? (kbody1 _ _ _) = inj₂ λ where (store-key ())
+arm? (kbodyω _ _ _) = inj₂ λ where (store-key ())
+arm? (kobs _ _ _  ) = inj₂ λ where (store-key ())
+arm? (kcopy _     ) = inj₂ λ where (store-key ())
+arm? (ktr1 _ _ _  ) = inj₂ λ where (store-key ())
+arm? (ktrω _ _ _  ) = inj₂ λ where (store-key ())
+arm? (ktro _ _ _  ) = inj₂ λ where (store-key ())
+arm? (ktrc _ _    ) = inj₂ λ where (store-key ())
+arm? (ktrf _ _    ) = inj₂ λ where (store-key ())

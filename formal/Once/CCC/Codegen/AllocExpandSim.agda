@@ -1158,6 +1158,10 @@ module _ (C : Classes) (P : AbstractTrace) (Sz : ℕ → Set) where
       cmp-read : ∀ o (A B : Maybe (StoredValue FS)) {t} → cmpTest o A B ≡ just t → Σ (StoredValue FS) λ w → B ≡ just w
       cmp-read o A B e = read-of B (cmpI-b o (Data.Maybe.maybe′ intOf nothing A) (Data.Maybe.maybe′ intOf nothing B) e)
 
+      tag-read : ∀ (m : Maybe (StoredValue FS)) {t} → tag-test m ≡ just t → Σ (StoredValue FS) λ w → m ≡ just w
+      tag-read (just w) e = w , refl
+      tag-read nothing  ()
+
       -- an operand read: its register's check passed (the gate's own premise, `gated-rel`)
       opok-of : ∀ x {w} → opndWord (floc fs) x ≡ just w → OpOk (floc fs) (x ∷ [])
       opok-of (ro-reg r)  e = tt
@@ -1186,6 +1190,16 @@ module _ (C : Classes) (P : AbstractTrace) (Sz : ℕ → Set) where
     test-rel (cd-zf r) e =
       cmpI-rel Once.Arith.CmpOp.c-eq _ _ _ _ (int-rel (opndWord (floc fs) (ro-reg r)) (opndWord (floc gs) (ro-reg r)) (word-rel R (ro-reg r)))
                             (int-rel (opndWord (floc fs) (ro-lit 0)) (opndWord (floc gs) (ro-lit 0)) (word-rel R (ro-lit 0))) e
+
+    -- (plan 0.159 C3) a word in memory as a tag: read past the gate, the renamed one, its test the same
+    test-rel (cd-mem r k) e =
+      let x = ro-at r k
+          S = ifRd-split (opnds-gated (falloc fs) (floc fs) (x ∷ [])) e
+          W = tag-read (opndWord (floc fs) x) (proj₂ S)
+      in trans (cong (λ g → ifRd g (tag-test (opndWord (floc gs) x))) (gated-rel R (x ∷ []) (opok-of x (proj₂ W))))
+               (trans (cong (λ q → ifRd q (tag-test (opndWord (floc gs) x))) (proj₁ S))
+                      (trans (cong tag-test (word-rel R x (proj₂ W)))
+                             (trans (tag-rv (ρ R) (just (proj₁ W))) (trans (cong tag-test (sym (proj₂ W))) (proj₂ S)))))
 
     -- the branch taken alike
     branch-rel : ∀ c z l → ImgL l → fetch P (fpc fs) ≡ just (instr-ctrl (c-branch-reg c z l))

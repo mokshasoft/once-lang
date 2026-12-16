@@ -829,7 +829,7 @@ module Inv {FS : FrameSemantics} (bs : List ArithBlock) (b : ℕ) (t : AbstractT
             from-dl ym = pick (dl-in image ym)
               where
                 pick : ∀ {y} → (Σ LabelId λ l → y ≡ once l × l ∈ Labs image) ⊎ (Σ EntryId λ e → y ≡ callee e × e ∈ Ents image) → Gˣ (labelSym y)
-                pick (inj₁ (l , refl , ml)) = lab-Gˣ (XX.kept-in 0 image (XX.lab-mem image ml) (λ r k ()) (λ k ()) (λ k ()))
+                pick (inj₁ (l , refl , ml)) = lab-Gˣ (XX.kept-in 0 image (XX.lab-mem image ml) (λ r k ()) (λ k ()) (λ k ()) (λ o ()))
                 pick (inj₂ (e , refl , me)) = inj₁ (inDˣ (ent-dl imageˣ (subst (e ∈_) (sym (XX.ents-exp 0 image)) me)))
             by : (s ∈ adefs P′) ⊎ (s ∈ block-syms bs) → Gˣ s
             by (inj₂ b) = inj₁ (there (there (∈-++⁺ʳ (adefs P″) b)))
@@ -858,14 +858,20 @@ module Inv {FS : FrameSemantics} (bs : List ArithBlock) (b : ℕ) (t : AbstractT
         chain-refs : ∀ k → All AllR (Once.CCC.Codegen.AllocExpand.chain-code C k)
         chain-refs k = (rec-G ∷ []) ∷ (rec-G ∷ []) ∷ [] ∷ (rec-G ∷ []) ∷ (rec-G ∷ []) ∷ []
 
+        list-refs : ∀ o → All AllR (Once.CCC.Codegen.AllocExpand.list-code C o)
+        list-refs (Once.CCC.Machine.SMCore.l-take d k)  = (rec-G ∷ []) ∷ []
+        list-refs (Once.CCC.Machine.SMCore.l-give d k)  = (rec-G ∷ []) ∷ []
+        list-refs (Once.CCC.Machine.SMCore.l-bump d k)  = [] ∷ []
+        list-refs (Once.CCC.Machine.SMCore.l-bumpt d k) = [] ∷ []
+        list-refs Once.CCC.Machine.SMCore.l-fits        = [] ∷ []
+        list-refs (Once.CCC.Machine.SMCore.l-room n)    = [] ∷ []
+
         heads-refs : ∀ c → All AllR (Once.CCC.Codegen.AllocExpand.heads C c)
         heads-refs zero    = []
         heads-refs (suc c) = (rec-G ∷ []) ∷ heads-refs c
 
         setup-refs : All AllR (Once.CCC.Codegen.AllocExpand.setup C)
-        setup-refs = (rec-G ∷ []) ∷ [] ∷ (rec-G ∷ []) ∷ []
-                   ∷ ++⁺ (heads-refs (Once.CCC.Codegen.AllocExpand.Classes.count C))
-                         ([] ∷ [] ∷ [] ∷ (rec-G ∷ []) ∷ [] ∷ (rec-G ∷ []) ∷ [])
+        setup-refs = (rec-G ∷ []) ∷ [] ∷ ++⁺ (heads-refs (Once.CCC.Codegen.AllocExpand.Classes.count C)) ((rec-G ∷ []) ∷ [])
 
         refs-x : ∀ i → i ∈ imageˣ → AllR i
         refs-x i m = by (XX.in-exp 0 image m)
@@ -875,6 +881,7 @@ module Inv {FS : FrameSemantics} (bs : List ArithBlock) (b : ℕ) (t : AbstractT
             by (XX.in-alloc n r k f q) = Data.List.Relation.Unary.All.lookup (alloc-refs n r k f) q
             by (XX.in-free k q) = Data.List.Relation.Unary.All.lookup (free-refs k) q
             by (XX.in-chain k q) = Data.List.Relation.Unary.All.lookup (chain-refs k) q
+            by (XX.in-list o q) = Data.List.Relation.Unary.All.lookup (list-refs o) q
             by (XX.in-setup q) = Data.List.Relation.Unary.All.lookup setup-refs q
 
       resolvedˣ : All Gˣ (arefs P″)
@@ -1013,7 +1020,7 @@ module Inv {FS : FrameSemantics} (bs : List ArithBlock) (b : ℕ) (t : AbstractT
 
         -- a label of the outlined image's, kept
         labᵒ-Gᶜ : ∀ {l} → l ∈ Labs imageᵒ → Gᶜ (labelSym (once l))
-        labᵒ-Gᶜ ml = lab-Gᶜ (XX.kept-in 0 imageᵒ (XX.lab-mem imageᵒ ml) (λ r k ()) (λ k ()) (λ k ()))
+        labᵒ-Gᶜ ml = lab-Gᶜ (XX.kept-in 0 imageᵒ (XX.lab-mem imageᵒ ml) (λ r k ()) (λ k ()) (λ k ()) (λ o ()))
 
         -- an entry of the outlined image's
         entᵒ-Gᶜ : ∀ {e} → e ∈ Ents imageᵒ → Gᶜ (labelSym (callee e))
@@ -1062,14 +1069,20 @@ module Inv {FS : FrameSemantics} (bs : List ArithBlock) (b : ℕ) (t : AbstractT
         chain-refs : ∀ k → All AllR (Once.CCC.Codegen.AllocExpand.chain-code C k)
         chain-refs k = (rec-G ∷ []) ∷ (rec-G ∷ []) ∷ [] ∷ (rec-G ∷ []) ∷ (rec-G ∷ []) ∷ []
 
+        list-refs : ∀ o → All AllR (Once.CCC.Codegen.AllocExpand.list-code C o)
+        list-refs (Once.CCC.Machine.SMCore.l-take d k)  = (rec-G ∷ []) ∷ []
+        list-refs (Once.CCC.Machine.SMCore.l-give d k)  = (rec-G ∷ []) ∷ []
+        list-refs (Once.CCC.Machine.SMCore.l-bump d k)  = [] ∷ []
+        list-refs (Once.CCC.Machine.SMCore.l-bumpt d k) = [] ∷ []
+        list-refs Once.CCC.Machine.SMCore.l-fits        = [] ∷ []
+        list-refs (Once.CCC.Machine.SMCore.l-room n)    = [] ∷ []
+
         heads-refs : ∀ c → All AllR (Once.CCC.Codegen.AllocExpand.heads C c)
         heads-refs zero    = []
         heads-refs (suc c) = (rec-G ∷ []) ∷ heads-refs c
 
         setup-refs : All AllR (Once.CCC.Codegen.AllocExpand.setup C)
-        setup-refs = (rec-G ∷ []) ∷ [] ∷ (rec-G ∷ []) ∷ []
-                   ∷ ++⁺ (heads-refs (Once.CCC.Codegen.AllocExpand.Classes.count C))
-                         ([] ∷ [] ∷ [] ∷ (rec-G ∷ []) ∷ [] ∷ (rec-G ∷ []) ∷ [])
+        setup-refs = (rec-G ∷ []) ∷ [] ∷ ++⁺ (heads-refs (Once.CCC.Codegen.AllocExpand.Classes.count C)) ((rec-G ∷ []) ∷ [])
 
         -- a size of the image's has its routines
         rents-in : ∀ k → k ∈ ksᵒ → (e-fn (alloc-fn k) ∈ Ents imageᵒ) × (e-fn (free-fn k) ∈ Ents imageᵒ)
@@ -1134,6 +1147,7 @@ module Inv {FS : FrameSemantics} (bs : List ArithBlock) (b : ℕ) (t : AbstractT
             by (XX.in-alloc n r k f q) = Data.List.Relation.Unary.All.lookup (alloc-refs n r k f) q
             by (XX.in-free k q) = Data.List.Relation.Unary.All.lookup (free-refs k) q
             by (XX.in-chain k q) = Data.List.Relation.Unary.All.lookup (chain-refs k) q
+            by (XX.in-list o q) = Data.List.Relation.Unary.All.lookup (list-refs o) q
             by (XX.in-setup q) = Data.List.Relation.Unary.All.lookup setup-refs q
 
       resolvedᶜ : All Gᶜ (arefs Pᶜ)
