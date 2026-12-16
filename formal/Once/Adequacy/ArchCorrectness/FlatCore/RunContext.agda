@@ -54,6 +54,7 @@ open import Data.Sum.Base using (_⊎_)
 open import Data.Nat.Base using (suc; _*_)
 open import Once.CCC.Machine.FrameFree using (ImageI)
 open import Once.CCC.Machine.AllocMin using (AllocMinI)
+open import Once.CCC.Machine.FnCall using (FnCall)
 open import Once.CCC.Machine.TagBound using (TagI)
 open import Once.CCC.Label using (LabelId; EntryId)
 open import Relation.Binary.PropositionalEquality.Core using (refl)
@@ -181,7 +182,7 @@ record Emitted (prog : AbstractTrace) : Set where
     -- a call names an entry; a code address names a body; an entry is guarded:
     -- what precedes it does not fall through (a jump, a return, or the
     -- program's leave, which halts where it stands: D456)
-    em-calls  : ∀ k f → fetch prog k ≡ just (instr-ctrl (c-call-fn f)) → Σ ℕ (λ j → find-fn prog f ≡ just j)
+    em-calls  : ∀ k i f → fetch prog k ≡ just i → FnCall i f → Σ ℕ (λ j → find-fn prog f ≡ just j)
     em-code   : ∀ p (ℓ : LabelId) r → fetch prog p ≡ just (instr-load (s-code ℓ) r) → Σ ℕ (λ j → find-thunk prog ℓ ≡ just j)
     em-guard  : GuardAt prog
     -- every frame rounded, so that the stack pointer is aligned at an external call (D772)

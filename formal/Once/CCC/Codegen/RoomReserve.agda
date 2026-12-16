@@ -33,7 +33,7 @@ open import Once.CCC.Machine.SMCore
         ; mov-to-output; mov-to-input; load-from-slot; store-at-slot
         ; lea-slot; restore-input; instr-call-closure; instr-sigop; instr-load-const; instr-load-code-addr
         ; instr-save-closure-reg; instr-load-tag-lit; instr-alloc-heap; instr-reg-op; instr-ctrl
-        ; instr-free-heap; load-at; store-at; addr-at; instr-room; instr-free-chain
+        ; instr-free-heap; load-at; store-at; addr-at; instr-room; instr-free-chain; instr-list; c-push; c-pop; c-push-at; c-keep; c-call-top
         ; c-label; c-jmp; c-branch-tag-zero; c-branch-reg; c-entry; c-ret; c-call-fn; c-start; c-leave )
 open import Once.CCC.Codegen.StackDepth using (Depths; Owner; own; owner-from; before-from)
 open import Once.CCC.Codegen.RoomChecks
@@ -65,6 +65,12 @@ re-same n (instr-ctrl c-leave)            = inj₂ refl
 re-same n (instr-ctrl (c-start b r))      = inj₁ (b , r , refl)
 re-same n (instr-ctrl (c-branch-reg _ _ _)) = inj₂ refl
 re-same n (instr-free-chain _)            = inj₂ refl
+re-same n (instr-list _)                  = inj₂ refl
+re-same n (instr-ctrl (c-push _)) = inj₂ refl
+re-same n (instr-ctrl (c-pop _)) = inj₂ refl
+re-same n (instr-ctrl (c-push-at _ _)) = inj₂ refl
+re-same n (instr-ctrl (c-keep _)) = inj₂ refl
+re-same n (instr-ctrl (c-call-top _)) = inj₂ refl
 
 -- WHAT DOES NOT READ THE RESERVE does not see `re`
 re-inv : ∀ {ℓ : Level} {X : Set ℓ} (g : AbstractInstr → X)

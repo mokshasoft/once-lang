@@ -29,6 +29,7 @@ open import Relation.Nullary.Negation.Core using (¬_)
 open import Once.SigOp.Info using (SigOpInfo; module SigOpInfo; External)
 open import Once.CCC.Codegen.LabelSeg using (once-label-of)
 open import Once.CCC.Machine.SMCore
+open import Once.CCC.Machine.FnCall using (FnCall)
 open import Once.CCC.Machine.Flat using (module FlatMachine)
 open FlatMachine {FS} using (fetch; find-label; find-fn)
 
@@ -48,7 +49,7 @@ record Leaves (A : ℕ) (prog : AbstractTrace) : Set where
     lf-start : ∀ k b r → fetch prog k ≡ just (instr-ctrl (c-start b r)) → (leaf k ≡ false) × Multiple (suc A) b
     -- no closure and no external code is called at a leaf point, and a direct call there goes to one
     lf-clos  : ∀ k → fetch prog k ≡ just instr-call-closure → leaf k ≡ false
-    lf-fn    : ∀ k f j → fetch prog k ≡ just (instr-ctrl (c-call-fn f)) → leaf k ≡ true → find-fn prog f ≡ just j → leaf j ≡ true
+    lf-fn    : ∀ k i f j → fetch prog k ≡ just i → FnCall i f → leaf k ≡ true → find-fn prog f ≡ just j → leaf j ≡ true
     lf-sigop : ∀ k {X Y} (si : SigOpInfo X Y) → External (SigOpInfo.sem si) → fetch prog k ≡ just (instr-sigop si) → leaf k ≡ false
     -- and no step that is no return goes in or out
     lf-fall  : ∀ k i → fetch prog k ≡ just i → Falls i → leaf (suc k) ≡ leaf k
@@ -63,4 +64,4 @@ record Rounded (A : ℕ) (prog : AbstractTrace) : Set where
 rounded-leaves : ∀ {A prog} → Rounded A prog → Leaves A prog
 rounded-leaves R = record
   { leaf = λ _ → false ; lf-entry = λ k m b e _ → Rounded.r-entry R k m b e ; lf-start = λ k b r e → refl , Rounded.r-start R k b r e
-  ; lf-clos = λ _ _ → refl ; lf-fn = λ { _ _ _ _ () _ } ; lf-sigop = λ _ _ _ _ → refl ; lf-fall = λ _ _ _ _ → refl ; lf-jump = λ _ _ _ _ _ _ _ → refl }
+  ; lf-clos = λ _ _ → refl ; lf-fn = λ { _ _ _ _ _ _ () _ } ; lf-sigop = λ _ _ _ _ → refl ; lf-fall = λ _ _ _ _ → refl ; lf-jump = λ _ _ _ _ _ _ _ → refl }

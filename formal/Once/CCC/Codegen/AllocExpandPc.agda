@@ -80,6 +80,8 @@ module _ (C : Classes) where
     ev-free  : ∀ k → ExpView s (instr-free-heap k)
     -- D633: the chain free, spliced
     ev-chain : ∀ k → ExpView s (instr-free-chain k)
+    -- plan 0.159: a loop's hold on a list, one instruction
+    ev-list  : ∀ o → ExpView s (instr-list o)
     ev-start : ∀ b r → ExpView s (instr-ctrl (c-start b r))
     ev-same  : ∀ {i} → expand-at C s i ≡ i ∷ [] → ExpView s i
 
@@ -103,6 +105,12 @@ module _ (C : Classes) where
   exp-view s (instr-ctrl c-leave)       = ev-same refl
   exp-view s (instr-ctrl (c-branch-reg r z l)) = ev-same refl
   exp-view s (instr-free-chain k)       = ev-chain k
+  exp-view s (instr-list o)             = ev-list o
+  exp-view s (instr-ctrl (c-push _)) = ev-same refl
+  exp-view s (instr-ctrl (c-pop _)) = ev-same refl
+  exp-view s (instr-ctrl (c-push-at _ _)) = ev-same refl
+  exp-view s (instr-ctrl (c-keep _)) = ev-same refl
+  exp-view s (instr-ctrl (c-call-top _)) = ev-same refl
 
   ------------------------------------------------------------------------
   -- The label scan: an image label (empty path) is found at the mapped pc
@@ -180,10 +188,16 @@ module _ (C : Classes) where
   chain-nol : ∀ k L → AllNoL L (chain-code C k)
   chain-nol k L = plain refl ∷ᴺ plain refl ∷ᴺ plain refl ∷ᴺ plain refl ∷ᴺ plain refl ∷ᴺ []ᴺ
 
+  list-nol : ∀ o L → AllNoL L (list-code C o)
+  list-nol (l-take d k) L = plain refl ∷ᴺ []ᴺ
+  list-nol (l-give r k) L = plain refl ∷ᴺ []ᴺ
+  list-nol (l-bump d k) L = plain refl ∷ᴺ []ᴺ
+  list-nol (l-bumpt d k) L = plain refl ∷ᴺ []ᴺ
+  list-nol l-fits L = plain refl ∷ᴺ []ᴺ
+  list-nol (l-room n) L = plain refl ∷ᴺ []ᴺ
+
   start-nol : ∀ L → AllNoL L (setup C)
-  start-nol L = plain refl ∷ᴺ plain refl ∷ᴺ plain refl ∷ᴺ plain refl
-              ∷ᴺ nol-++ (heads-nol (count C))
-                   (plain refl ∷ᴺ plain refl ∷ᴺ plain refl ∷ᴺ plain refl ∷ᴺ plain refl ∷ᴺ plain refl ∷ᴺ []ᴺ)
+  start-nol L = plain refl ∷ᴺ plain refl ∷ᴺ nol-++ (heads-nol (count C)) (plain refl ∷ᴺ []ᴺ)
 
   -- ★ the scan of the expanded program, by the primitive one's
   fl-exp : ∀ s P L i → ImgL L → fl-go (expand-from C s P) L i ≡ Data.Maybe.map (λ p → i + off s P p) (fl-go P L 0)
@@ -230,6 +244,7 @@ module _ (C : Classes) where
       fl-cons (ev-alloc d k) = past (alloc-code C s d k) (alloc-nol s d k L pe) refl refl
       fl-cons (ev-free k)  = past (free-code C k) (free-nol k L) refl refl
       fl-cons (ev-chain k) = past (chain-code C k) (chain-nol k L) refl refl
+      fl-cons (ev-list o)  = past (list-code C o) (list-nol o L) refl refl
       fl-cons (ev-start b rsv) = past (instr-ctrl (c-start b rsv) ∷ setup C) (plain refl ∷ᴺ start-nol L) refl refl
       fl-cons (ev-same ex) =
         trans (cong (λ xs → fl-go (xs ++ E′) L i) ex) (kept-at (label-of? x) refl ex)
@@ -288,10 +303,16 @@ module _ (C : Classes) where
   chain-noe : ∀ k → AllNoE (chain-code C k)
   chain-noe k = noe refl ∷ᴱ noe refl ∷ᴱ noe refl ∷ᴱ noe refl ∷ᴱ noe refl ∷ᴱ []ᴱ
 
+  list-noe : ∀ o → AllNoE (list-code C o)
+  list-noe (l-take d k) = noe refl ∷ᴱ []ᴱ
+  list-noe (l-give r k) = noe refl ∷ᴱ []ᴱ
+  list-noe (l-bump d k) = noe refl ∷ᴱ []ᴱ
+  list-noe (l-bumpt d k) = noe refl ∷ᴱ []ᴱ
+  list-noe l-fits = noe refl ∷ᴱ []ᴱ
+  list-noe (l-room n) = noe refl ∷ᴱ []ᴱ
+
   start-noe : AllNoE (setup C)
-  start-noe = noe refl ∷ᴱ noe refl ∷ᴱ noe refl ∷ᴱ noe refl
-            ∷ᴱ noe-++ (heads-noe (count C))
-                 (noe refl ∷ᴱ noe refl ∷ᴱ noe refl ∷ᴱ noe refl ∷ᴱ noe refl ∷ᴱ noe refl ∷ᴱ []ᴱ)
+  start-noe = noe refl ∷ᴱ noe refl ∷ᴱ noe-++ (heads-noe (count C)) (noe refl ∷ᴱ []ᴱ)
 
   -- ★ the entry scan of the expanded program, by the primitive one's
   ft-exp : ∀ s P E i → ft-go (expand-from C s P) E i ≡ Data.Maybe.map (λ p → i + off s P p) (ft-go P E 0)
@@ -327,6 +348,7 @@ module _ (C : Classes) where
       ft-cons (ev-alloc d k) = past (alloc-code C s d k) (alloc-noe s d k) refl refl
       ft-cons (ev-free k)  = past (free-code C k) (free-noe k) refl refl
       ft-cons (ev-chain k) = past (chain-code C k) (chain-noe k) refl refl
+      ft-cons (ev-list o)  = past (list-code C o) (list-noe o) refl refl
       ft-cons (ev-start b rsv) = past (instr-ctrl (c-start b rsv) ∷ setup C) (noe refl ∷ᴱ start-noe) refl refl
       ft-cons (ev-same ex) = trans (cong (λ xs → ft-go (xs ++ E′) E i) ex) (kept-at (entry-of? x) ex)
 
@@ -433,6 +455,7 @@ module _ (C : Classes) where
       here-nol (ev-alloc d′ k′) = alloc-nol′ t d′ k′ L (suc n + t) pe t≢
       here-nol (ev-free k′)  = free-nol k′ L
       here-nol (ev-chain k′) = chain-nol k′ L
+      here-nol (ev-list o) = list-nol o L
       here-nol (ev-start b _)  = plain refl ∷ᴺ start-nol L
       here-nol (ev-same ex)  = subst (AllNoL L) (sym ex) (kept-nol x L (suc n + t) pe (λ m e → img 0 m (cong just e)) ∷ᴺ []ᴺ)
 

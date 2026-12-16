@@ -22,7 +22,7 @@ open import Data.Nat.Base using (ℕ; zero; suc; _<_; s≤s; z≤n)
 open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl)
 open import Once.CCC.Machine.SMCore
   using (AbstractInstr; instr-load; instr-store; instr-call-closure; instr-sigop; instr-save-closure-reg
-        ; instr-alloc-heap; instr-reg-op; instr-ctrl; instr-free-heap; instr-room; instr-free-chain
+        ; instr-alloc-heap; instr-reg-op; instr-ctrl; instr-free-heap; instr-room; instr-free-chain; instr-list
         ; s-reg; s-word; s-addr-slot; s-addr-at; s-tag; s-const; s-code)
 
 -- a coproduct injection's index
@@ -63,3 +63,4 @@ tag-load (instr-ctrl _)                 t = tt
 tag-load (instr-free-heap _)            t = tt
 tag-load (instr-room _)                 t = tt
 tag-load (instr-free-chain _)           t = tt
+tag-load (instr-list _)                 t = tt

@@ -38,6 +38,7 @@ open import Data.Product.Base using (proj₂)
 open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; cong)
 
 open import Once.CCC.Machine.SMCore
+import Once.CCC.Machine.ListOpKeeps
 open AllocState using (frame-slots; saved-frames; current-frame)
 open LocState using (regs; stackMem)
 open AbstractExec {FS}
@@ -155,6 +156,15 @@ flat-same-frames (instr-reg-op (r-sigop si as d)) prog fs ff =
   straight-keeps (λ t → SameFrames t fs) (instr-reg-op (r-sigop si as d)) fs (mkSameFrames refl refl refl refl) (mkSameFrames refl refl refl refl)
 flat-same-frames (instr-ctrl (c-branch-reg r z m)) prog fs ff =
   sf-test (polar z (reg-test (falloc fs) (floc fs) r)) m prog fs
+flat-same-frames (instr-reg-op (r-bit d₀)) prog fs ff =
+  straight-keeps (λ t → SameFrames t fs) (instr-reg-op (r-bit d₀)) fs (mkSameFrames refl refl refl refl) (mkSameFrames refl refl refl refl)
+flat-same-frames (instr-list k) prog fs ff =
+  straight-keeps (λ t → SameFrames t fs) (instr-list k) fs
+    (mkSameFrames (cong frame-slots ca) (cong saved-frames ca) refl (cong current-frame ca)) (mkSameFrames refl refl refl refl)
+  where
+    -- the frames of the allocator, kept (the rest of it set to the old one's)
+    ca = Once.CCC.Machine.ListOpKeeps.list-keepsᵃ (λ a → record (falloc fs) { current-frame = current-frame a ; frame-slots = frame-slots a ; saved-frames = saved-frames a })
+           (λ _ _ _ → refl) k (floc fs) (falloc fs)
 -- D633: the chain free marks blocks freed alone
 flat-same-frames (instr-free-chain n) prog fs ff =
   straight-keeps (λ t → SameFrames t fs) (instr-free-chain n) fs

@@ -54,6 +54,11 @@ ctrl-defs-asm (c-call-fn _)             = []
 ctrl-defs-asm (c-start _ _)               = []
 ctrl-defs-asm c-leave                   = []
 ctrl-defs-asm (c-branch-reg _ _ _)      = []
+ctrl-defs-asm (c-push _) = []
+ctrl-defs-asm (c-pop _) = []
+ctrl-defs-asm (c-push-at _ _) = []
+ctrl-defs-asm (c-keep _) = []
+ctrl-defs-asm (c-call-top _) = []
 
 instr-defs-asm : ∀ (i : AbstractInstr) → All AsmSym (instr-defs i)
 instr-defs-asm (instr-load _ _) = []
@@ -71,6 +76,7 @@ instr-defs-asm (instr-reg-op (r-dead d₀)) = []
 instr-defs-asm (instr-reg-op (r-bit d₀)) = []
 instr-defs-asm (instr-reg-op (r-sigop _ _ _)) = []
 instr-defs-asm (instr-free-chain k) = []
+instr-defs-asm (instr-list _) = []
 
 adefs-asm : ∀ (t : AbstractTrace) → All AsmSym (adefs t)
 adefs-asm []       = []
