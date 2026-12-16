@@ -59,7 +59,7 @@ TOTALS="$HERE/codegen-totals.txt"
 ARCHES=(x86_64 x86_32 riscv64)
 RV=riscv64-unknown-linux-gnu
 JOBS=${JOBS:-8}
-LIST_N=50000; TREE_D=14; BENCH_N=1000
+LIST_N=50000; TREE_D=14; BENCH_N=1000; BOOL_AT=0   # (the bool rows: the element that stops the fold)
 
 die() { echo "codegen-freeze: $*" >&2; exit 2; }
 
@@ -107,13 +107,17 @@ corpus() {
     sed "s/BENCH_N/$BENCH_N/" "$f" > "$src/$(basename "$f")"
     printf '%s\t-\t%s\n' "$(key "$f")" "$src/$(basename "$f")"
   done
-  for f in "$ROOT"/bench/cata/list-*.once "$ROOT"/bench/cata/tree-*.once; do
+  for f in "$ROOT"/bench/cata/list-*.once "$ROOT"/bench/cata/tree-*.once "$ROOT"/bench/cata/bool-*.once; do
     row=$(basename "$f" .once); kind=${row%%-*}
-    if [ "$kind" = list ]; then n=$LIST_N; ty='Mu (K Unit + K Int * Id)'; else n=$TREE_D; ty='Mu (K Unit + Id * (K Int * Id))'; fi
+    case $kind in
+      list) n=$LIST_N; ty='Mu (K Unit + K Int * Id)';;
+      bool) n=$LIST_N; ty='Mu (K Unit + K (Unit + Unit) * Id)';;
+      *)    n=$TREE_D; ty='Mu (K Unit + Id * (K Int * Id))';;
+    esac
     for mode in owned borrowed; do
       { cat "$ROOT/bench/cata/$kind.prelude.once" "$f"
         printf '\nrun : %s -> Int\nrun xs = %s xs\n' "$ty" "$mode"
-        cat "$ROOT/bench/cata/$kind.main.once"; } | sed "s/BENCH_N/$n/" > "$src/cata-$row-$mode.once"
+        cat "$ROOT/bench/cata/$kind.main.once"; } | sed "s/BENCH_N/$n/; s/BENCH_AT/$BOOL_AT/" > "$src/cata-$row-$mode.once"
       printf 'bench_cata_%s.%s\t-\t%s\n' "$row" "$mode" "$src/cata-$row-$mode.once"
     done
   done

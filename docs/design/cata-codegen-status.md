@@ -66,7 +66,15 @@ decides. On this branch the fold is a recursive function.
 | prune | 1 | the child is loaded and tested; the hand tests it in memory |
 | copying a tree | 1 | one jump more in a round |
 | tree general, owned | 1 | it calls itself, so the free list's head stays in memory, not in a register |
-| building the benchmark's tree | 15 and the calls | general code: its values live on the stack, its cells come from the allocator's function. No step of the plan has it. It runs once for each level of the tree, beside two copies of whole trees |
+| building the benchmark's tree | 15 and the calls | a cata with no shape of its own, see below |
+
+**A cata with no shape of its own** gets the general code: over a list a loop, over a tree a recursive function, with
+the step's code inside. If the step calls nothing, its values stay in registers (the row "general"). If it calls
+something, every value needed after the call is kept on the stack, since a called function may write every register, and
+cells come from the allocator's function. The benchmark's tree builder is such a cata: `grow` folds a number into a
+counter and two trees, and each step copies two trees, allocates two nodes and frees one cell. It runs once for each
+level of the tree. The hand keeps its values in registers the called functions preserve. Doing the same would help every
+such cata; it is no step of this plan yet.
 
 One difference without a longer loop: a push's failed room check jumps to a `call exhausted`, where the hand jumps to
 `once_exhausted` itself.
@@ -106,9 +114,10 @@ Tested on 2026-12-16 by building the compiler without each pass and reading the 
 `ZfJoin` was not switched off: the hand's loops use the flags of `dec`, which is what it gives. The in-place filter and
 expand arms (`Store.sfilter`, `sexpand`) stay too: 34 folds of the tests and the bench take them.
 
-## To decide, before the code is frozen
+## Decisions
 
-1. May a borrowed list's links be reversed and restored during a fold (b)?
-2. x86-32 as above?
-3. The failed room check as above?
-4. The loops one instruction longer than the hand's, and the benchmark's tree builder: keep, or fix first?
+Decided by the user, 2026-12-16: one instruction more than the hand is fine for now; x86-64 is proved first, the other
+arches after; the code may change after the freeze, which is then taken again.
+
+1. May a borrowed list's links be reversed and restored during a fold (b)? Open.
+2. x86-32 as above: when the proofs reach it.
