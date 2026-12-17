@@ -10,6 +10,7 @@
 -- SigOp's operands within the buffer (`buf`). The two steps are `AssembleLit.LitStep`'s.
 ------------------------------------------------------------------------
 
+import Once.Spec.Name
 open import Data.Nat using (ℕ; _≤_; _<ᵇ_)
 open import Data.Bool using (Bool; true; false; _∧_; _∨_; if_then_else_)
 open import Data.List using (List; []; _∷_; length)
@@ -39,12 +40,12 @@ private
   ∧-l = Once.LinCore.VCode.Check.Soundness.∧-l fmt
   ∧-r = Once.LinCore.VCode.Check.Soundness.∧-r fmt
 
-module LitSegJ (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → ℕ) (VP : List (VFun ℕ)) (k : ℕ) (ro : RegOps) (image : AbstractTrace) where
-  open Assemble ldConst fr VP k ro image using (module CE; module CFu)
-  open Calls ldConst fr VP k ro image using (FunP; module FunP)
+module LitSegJ (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → ℕ) (VP : List (VFun ℕ)) (k : ℕ) (ro : RegOps) (H : Once.Spec.Name.CanonicalName → ℕ) (image : AbstractTrace) where
+  open Assemble ldConst fr VP k ro H image using (module CE; module CFu)
+  open Calls ldConst fr VP k ro H image using (FunP; module FunP)
   open Once.LinCore.VCode.Compile.Emit.Emit fmt ldConst k ro using (sizeC; bufI)
   private
-    module OD = OnceDeadJ ldConst fr VP k ro image
+    module OD = OnceDeadJ ldConst fr VP k ro H image
 
   module _ (P : FunP) {d n s as rs c′}
            (pos : Once.LinCore.VCode.Emit.Placed.Pos fmt (FunP.fn P) (vlit {b = int} d (+ n) ⨾ vop s as rs ⨾ c′)) where

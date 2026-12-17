@@ -15,7 +15,7 @@ open import Once.CCC.FrameSemantics using (FrameSemantics; module FrameSemantics
 
 module Once.LinCore.VCode.Emit.RegsKept {FS : FrameSemantics} where
 
-open import Data.Nat using (ℕ; zero; suc; _≤_; _<_; _≡ᵇ_; _≤ᵇ_)
+open import Data.Nat using (ℕ; zero; suc; _≤_; _<_; _≡ᵇ_; _≤ᵇ_; _<ᵇ_; _⊓_)
 import Data.Nat.Properties as NP
 import Once.CCC.Codegen.AllocExpandFree
 open import Data.Bool using (Bool; true; false; if_then_else_; _∧_; T)
@@ -23,9 +23,12 @@ open import Data.List.Base using ([]; _∷_)
 open import Data.List.Relation.Unary.All using (All; []; _∷_)
 open import Data.Maybe.Base using (Maybe; just; nothing)
 open import Data.Product.Base using (_×_; _,_; proj₁; proj₂)
+open import Data.Sum.Base using (_⊎_; inj₁; inj₂)
 open import Data.Unit.Base using (⊤; tt)
 open import Data.Empty using (⊥-elim)
 open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; trans; cong; subst)
+open import Once.Spec.Name using (CanonicalName)
+open import Once.CCC.Label using (EntryId; e-fn; e-thunk)
 open import Once.CCC.Machine.SMCore
 open import Once.CCC.Machine.Locations using (ValueLocation; AtStack; AtDynamic)
 open import Once.CCC.Machine.Flat using (module FlatMachine)
@@ -228,3 +231,38 @@ runS-above {h} (i ∷ t) fs (b ∷ bs) = go (LocState.halted (floc fs))
     go : ∀ x → Above h (regs (floc fs)) (regs (floc (if x then fs else runS t (flat-step-straight i fs))))
     go true  = above-refl h (regs (floc fs))
     go false = above-trans (regs (floc fs)) (regs (floc (flat-step-straight i fs))) (regs (floc (runS t (flat-step-straight i fs)))) (step-above i fs b) (runS-above t (flat-step-straight i fs) bs)
+
+------------------------------------------------------------------------
+-- ★ A FUNCTION'S CODE: what it writes and whom it calls
+------------------------------------------------------------------------
+
+-- `H`: the bound of a function called by name (`Compile.High`); a closure's callee may write any of the `k` registers
+module Bounded (H : CanonicalName → ℕ) (k : ℕ) where
+  -- a callee's bound, by its entry
+  boundE : EntryId → ℕ
+  boundE (e-fn g)    = H g
+  boundE (e-thunk _) = k
+
+  -- whom the instruction calls is within the bound
+  CallsIn : ℕ → AbstractInstr → Set
+  CallsIn h (instr-ctrl (c-call-fn g)) = H g ≤ h
+  CallsIn h instr-call-closure         = k ≤ h
+  {-# CATCHALL #-}
+  CallsIn h _                          = ⊤
+
+  Bl : ℕ → AbstractInstr → Set
+  Bl h i = Below h i × CallsIn h i
+
+  bl-below : ∀ {h} t → All (Bl h) t → All (Below h) t
+  bl-below []      []       = []
+  bl-below (i ∷ t) (b ∷ bs) = proj₁ b ∷ bl-below t bs
+
+-- ★ a colour above what is written (`h ⊓ k ≤ c`, the allocator's check): a register from `h` up, or a slot
+reg-above : ∀ h k c → h ⊓ k ≤ c → (c <ᵇ k) ≡ true → h ≤ c
+reg-above h k c le lt = go (NP.≤-total h k)
+  where
+    c<k : c < k
+    c<k = NP.<ᵇ⇒< c k (subst T (sym lt) tt)
+    go : (h ≤ k) ⊎ (k ≤ h) → h ≤ c
+    go (inj₁ a) = subst (_≤ c) (NP.m≤n⇒m⊓n≡m a) le
+    go (inj₂ b) = ⊥-elim (NP.<⇒≱ c<k (subst (_≤ c) (NP.m≥n⇒m⊓n≡n b) le))

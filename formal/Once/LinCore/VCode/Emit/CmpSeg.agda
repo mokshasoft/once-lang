@@ -17,6 +17,7 @@
 -- `mf`: shared with the literal folded into the comparison (`VCode.Emit.CmpSegLit`).
 ------------------------------------------------------------------------
 
+import Once.Spec.Name
 open import Data.Nat using (ℕ; _≤_; _≡ᵇ_)
 open import Data.Bool using (Bool; true; false; _∧_; _∨_; if_then_else_)
 open import Data.List using (List; []; _∷_; length)
@@ -46,7 +47,8 @@ open import Once.LinCore.VCode.Compile.Check fmt using (subN)
 open import Once.LinCore.VCode.Emit.Names fmt using (≡ᵇ⇒≡′; refl-ᵇ; mem-unionˡ; mem-unionʳ)
 open import Once.LinCore.VCode.Emit.Jump fmt {FS} using (subN-mem)
 open import Once.LinCore.VCode.Emit.SuspendedCallers fmt {FS} using (module Calls)
-open import Once.LinCore.VCode.Emit.Assemble fmt {FS} using (module Assemble; module AssembleOp; gets-total)
+open import Once.LinCore.VCode.Emit.Assemble fmt {FS} using (module Assemble; gets-total)
+open import Once.LinCore.VCode.Emit.AssembleWords fmt {FS} using (module AssembleOp)
 open import Once.LinCore.VCode.Emit.AssembleCmp fmt {FS} using (module AssembleCmpJ)
 open import Once.LinCore.VCode.Emit.CmpShape fmt {FS} using (module CmpInv)
 open import Once.LinCore.VCode.Emit.RegisterSigop fmt {FS} using (module RegAns)
@@ -73,11 +75,11 @@ unF-r n xs ys = unF-r′ n xs ys (memN n ys) refl
 unF-l : ∀ n xs ys → memN n (unionN xs ys) ≡ false → memN n xs ≡ false
 unF-l n xs ys = unF-l′ n xs ys (memN n xs) refl
 
-module CmpSegJ (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → ℕ) (VP : List (VFun ℕ)) (k : ℕ) (ro : RegOps) (image : AbstractTrace) where
-  open Assemble ldConst fr VP k ro image using (Live; module Live; module CE; module CJ; module CFu)
-  open AssembleOp ldConst fr VP k ro image using (regXby; module CRX)
-  open AssembleCmpJ ldConst fr VP k ro image using (module StepCmp; module CC; CmpOut)
-  open Calls ldConst fr VP k ro image using (FunP; module FunP)
+module CmpSegJ (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → ℕ) (VP : List (VFun ℕ)) (k : ℕ) (ro : RegOps) (H : Once.Spec.Name.CanonicalName → ℕ) (image : AbstractTrace) where
+  open Assemble ldConst fr VP k ro H image using (Live; module Live; module CE; module CJ; module CFu)
+  open AssembleOp ldConst fr VP k ro H image using (regXby; module CRX)
+  open AssembleCmpJ ldConst fr VP k ro H image using (module StepCmp; module CC; CmpOut)
+  open Calls ldConst fr VP k ro H image using (FunP; module FunP)
   open Step {FS} {ℕ} Data.Nat._≟_ ldConst using (Mem; Env; gets)
   open Machine {FS} {ℕ} Data.Nat._≟_ ldConst fr using (VState; vstate)
   open Once.LinCore.VCode.Compile.Emit.Emit fmt ldConst k ro using (pureE; wordsB; regK; kind; sizeC; bufI; countN; usesF)

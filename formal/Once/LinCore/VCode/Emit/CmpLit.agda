@@ -16,6 +16,7 @@ open import Data.Nat using (ℕ; suc; _<_; _<ᵇ_; _≡ᵇ_)
 open import Data.Bool using (Bool; true; false; if_then_else_; _∧_)
 open import Data.List using (List; []; _∷_)
 open import Data.Maybe using (Maybe; just; nothing)
+open import Data.List.Relation.Unary.All using (All)
 open import Data.Product.Base using (_×_; _,_; proj₁; proj₂)
 open import Data.Empty using (⊥; ⊥-elim)
 open import Data.Integer using (+_)
@@ -50,16 +51,16 @@ private
 
 module JointCmpL (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → ℕ) (VP : List (VFun ℕ))
                  (k : ℕ) (ro : RegOps) (B : ℕ) (owner : EntryId) (fb : ℕ) (col : ℕ → ℕ) (us : List ℕ) (LI Pm ps : ℕ → List ℕ) (nb : ℕ)
-                 (image : AbstractTrace) (FR : ℕ)
+                 (image : AbstractTrace) (FR : ℕ) (Bl : AbstractInstr → Set)
                  (gpfit : ∀ n → (col n <ᵇ k) ≡ true → (col n <ᵇ FrameSemantics.fs-gp FS) ≡ true)
                  (slfit : ∀ n → (col n <ᵇ k) ≡ false → (slot k B (col n) <ᵇ FR) ≡ true)
                  (bufit : ∀ j′ → j′ < suc B → (j′ <ᵇ FR) ≡ true) where
   open Step {FS} {ℕ} Data.Nat._≟_ ldConst using (gets)
   open Machine {FS} {ℕ} Data.Nat._≟_ ldConst fr using (vstate)
-  open Joint ldConst fr VP k ro B owner fb col us LI Pm ps nb image FR gpfit slfit using (Run; module Run; FallAt)
-  open JointFuse ldConst fr VP k ro B owner fb col us LI Pm ps nb image FR gpfit slfit
+  open Joint ldConst fr VP k ro B owner fb col us LI Pm ps nb image FR Bl gpfit slfit using (Run; module Run; FallAt)
+  open JointFuse ldConst fr VP k ro B owner fb col us LI Pm ps nb image FR Bl gpfit slfit
     using (Known; module Known; module KnownRd; def-set; ns-set)
-  open JointCmpJ ldConst fr VP k ro B owner fb col us LI Pm ps nb image FR gpfit slfit bufit using (CmpIn; Cmp; module ArmNames)
+  open JointCmpJ ldConst fr VP k ro B owner fb col us LI Pm ps nb image FR Bl gpfit slfit bufit using (CmpIn; Cmp; module ArmNames)
   open Once.LinCore.VCode.Compile.Emit.Emit fmt ldConst k ro using (module InFun)
   open InFun owner B fb col us using (atH)
 
@@ -82,6 +83,7 @@ module JointCmpL (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ 
     ; dfn = def-set e d (Known.w K) (Run.D Rn) (Run.dfn Rn) ; ns = ns-set e d (Known.w K) (Run.ns Rn) (Known.k-ns K) ; hns = Known.k-hns K
     ; nx = Run.nx Rn ; lb = Run.lab Rn
     ; at   = subst (At image (fpc fs)) code-eq (Run.at Rn)
+    ; bel  = subst (All Bl) code-eq (Run.bel Rn)
     ; fall = subst (FallAt (fpc fs) (Run.nx Rn)) code-eq (Run.fall Rn) }
     where
       module AN = ArmNames as a t a′ t′ l₀ a₀ l₁ a₁

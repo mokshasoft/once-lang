@@ -19,7 +19,7 @@ open import Data.Product.Base using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.Unit.Base using (tt)
 open import Data.Empty using (⊥; ⊥-elim)
 open import Data.List.Relation.Unary.All using (All; []; _∷_)
-open import Data.List.Relation.Unary.All.Properties using (++⁺)
+open import Data.List.Relation.Unary.All.Properties using (++⁺; ++⁻ʳ)
 open import Data.Integer using (+_)
 import Data.Nat
 import Data.Nat.Properties
@@ -97,14 +97,14 @@ st-bit d = record { s-exec = λ _ _ → refl ; s-ctrl = refl }
 
 module JointTagOp (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → ℕ) (VP : List (VFun ℕ))
                   (k : ℕ) (ro : RegOps) (B : ℕ) (owner : EntryId) (fb : ℕ) (col : ℕ → ℕ) (us : List ℕ) (LI Pm ps : ℕ → List ℕ) (nb : ℕ)
-                  (image : AbstractTrace) (FR : ℕ)
+                  (image : AbstractTrace) (FR : ℕ) (Bl : AbstractInstr → Set)
                   (gpfit : ∀ n → (col n <ᵇ k) ≡ true → (col n <ᵇ FrameSemantics.fs-gp FS) ≡ true)
                   (slfit : ∀ n → (col n <ᵇ k) ≡ false → (slot k B (col n) <ᵇ FR) ≡ true) where
   open Step {FS} {ℕ} Data.Nat._≟_ ldConst using (Mem; mem; module Mem; Env; gets; set; stepI; opRun; outOf; faultM; nzRun; zRun; withO)
   open Machine {FS} {ℕ} Data.Nat._≟_ ldConst fr using (VState; vstate; module VState; stepS; Susp)
-  open Joint ldConst fr VP k ro B owner fb col us LI Pm ps nb image FR gpfit slfit
+  open Joint ldConst fr VP k ro B owner fb col us LI Pm ps nb image FR Bl gpfit slfit
     using (Run; module Run; fits; step-eq; vm-runs; FallAt; fall-++; Defined; set-same; set-other)
-  open JointFuse ldConst fr VP k ro B owner fb col us LI Pm ps nb image FR gpfit slfit
+  open JointFuse ldConst fr VP k ro B owner fb col us LI Pm ps nb image FR Bl gpfit slfit
     using (def-set; ns-set; Known; module Known; module KnownRd)
   open Rel ldConst using (MemRel; module MemRel; cur; module Names)
   open Names k B using (rdC)
@@ -167,6 +167,7 @@ module JointTagOp (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ
       hns   : HeapNS (Mem.loc m)
       nx lb : ℕ
       at    : At image (fpc fs) (t₀ ++ proj₁ (codeC ps nx lb c))
+      bel   : All Bl (t₀ ++ proj₁ (codeC ps nx lb c))
       fall  : FallAt (fpc fs) nx (t₀ ++ proj₁ (codeC ps nx lb c))
 
   -- the emission folded `i` and the code after it into `t₀`, then `c`'s
@@ -183,6 +184,7 @@ module JointTagOp (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ
     ; apC   = proj₂ (def-sep (vop s as (a ∷ [])) c₁ a refl refl (Run.apartC Rn))
     ; D = Run.D Rn ; defd = Run.defd Rn ; dfn = Run.dfn Rn ; ns = Run.ns Rn ; hns = Run.hns Rn ; nx = Run.nx Rn ; lb = Run.lab Rn
     ; at   = subst (At image (fpc fs)) (cong proj₁ (E ps (Run.nx Rn) (Run.lab Rn))) (Run.at Rn)
+    ; bel  = subst (All Bl) (cong proj₁ (E ps (Run.nx Rn) (Run.lab Rn))) (Run.bel Rn)
     ; fall = subst (FallAt (fpc fs) (Run.nx Rn)) (cong proj₁ (E ps (Run.nx Rn) (Run.lab Rn))) (Run.fall Rn) }
 
   -- ★ from the run at the literal before it: the literal's name the immediate
@@ -200,6 +202,7 @@ module JointTagOp (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ
     ; dfn = def-set e d (Known.w K) (Run.D Rn) (Run.dfn Rn) ; ns = ns-set e d (Known.w K) (Run.ns Rn) (Known.k-ns K) ; hns = Known.k-hns K
     ; nx = Run.nx Rn ; lb = Run.lab Rn
     ; at   = subst (At image (fpc fs)) (cong proj₁ (E ps (Run.nx Rn) (Run.lab Rn))) (Run.at Rn)
+    ; bel  = subst (All Bl) (cong proj₁ (E ps (Run.nx Rn) (Run.lab Rn))) (Run.bel Rn)
     ; fall = subst (FallAt (fpc fs) (Run.nx Rn)) (cong proj₁ (E ps (Run.nx Rn) (Run.lab Rn))) (Run.fall Rn) }
     where
       t≢f : true ≡ false → ⊥
@@ -415,6 +418,7 @@ module JointTagOp (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ
       ; nx     = nx
       ; lab    = lb
       ; at     = subst (λ q → At image q rest₀) (sym pc′) (At-++ʳ image (fpc fs) t₀ rest₀ at)
+      ; bel    = ++⁻ʳ t₀ bel
       ; fall   = subst (λ q → FallAt q nx rest₀) (sym pc′) (fall-++ (fpc fs) nx t₀ rest₀ fall) }
       where
         dT : ∀ {z′ T′} → TagI t a′ z′ T′ → codeD (unionN (a ∷ []) D) (T′ ⨾ c) ≡ true → codeD (unionN (t ∷ []) (unionN (a ∷ []) D)) c ≡ true

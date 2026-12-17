@@ -26,6 +26,8 @@
 open import Data.Nat using (ℕ; suc; _+_; _<ᵇ_; _≡ᵇ_)
 open import Data.Bool using (Bool; true; false; if_then_else_; _∨_; _∧_)
 import Data.Bool.Properties
+open import Data.List.Relation.Unary.All using (All)
+open import Data.List.Relation.Unary.All.Properties using (++⁻ʳ)
 open import Data.List.Base using (List; []; _∷_; _++_)
 open import Data.Maybe using (Maybe; just; nothing)
 import Data.Maybe
@@ -99,12 +101,12 @@ private
 
 module JointFuse (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → ℕ) (VP : List (VFun ℕ))
                  (k : ℕ) (ro : RegOps) (B : ℕ) (owner : EntryId) (fb : ℕ) (col : ℕ → ℕ) (us : List ℕ) (LI Pm ps : ℕ → List ℕ) (nb : ℕ)
-                 (image : AbstractTrace) (FR : ℕ)
+                 (image : AbstractTrace) (FR : ℕ) (Bl : AbstractInstr → Set)
                  (gpfit : ∀ n → (col n <ᵇ k) ≡ true → (col n <ᵇ FrameSemantics.fs-gp FS) ≡ true)
                  (slfit : ∀ n → (col n <ᵇ k) ≡ false → (slot k B (col n) <ᵇ FR) ≡ true) where
   open Step {FS} {ℕ} Data.Nat._≟_ ldConst using (Mem; mem; module Mem; Env; gets; opRun; stepI; set; outOf; faultM; run)
   open Machine {FS} {ℕ} Data.Nat._≟_ ldConst fr using (VState; vstate; module VState; stepS; Susp)
-  open Joint ldConst fr VP k ro B owner fb col us LI Pm ps nb image FR gpfit slfit
+  open Joint ldConst fr VP k ro B owner fb col us LI Pm ps nb image FR Bl gpfit slfit
     using (Run; module Run; fits; step-eq; vm-runs; set-other; set-same; FallAt; fall-++; one-in; one-is; one-not; Defined)
   open Rel ldConst using (MemRel; module MemRel; cur; module Names)
   open Names k B using (rdC)
@@ -289,6 +291,7 @@ module JointFuse (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ 
       ; nx     = Run.nx Rn
       ; lab    = Run.lab Rn
       ; at     = subst (λ q → At image q rest) (sym pc′) (At-++ʳ image (fpc fs) t rest atT)
+      ; bel    = ++⁻ʳ t (subst (All Bl) cqR (Run.bel Rn))
       ; fall   = subst (λ q → FallAt q (Run.nx Rn) rest) (sym pc′)
                        (fall-++ (fpc fs) (Run.nx Rn) t rest (subst (FallAt (fpc fs) (Run.nx Rn)) cqR (Run.fall Rn))) }
     result : stepS VP (vstate frm bl (i₀ ⨾ c₁) e m st) ≡ vstate frm bl c₁ e₁ m₁ st

@@ -100,16 +100,16 @@ private
 
 module JointCmpJ (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → ℕ) (VP : List (VFun ℕ))
                  (k : ℕ) (ro : RegOps) (B : ℕ) (owner : EntryId) (fb : ℕ) (col : ℕ → ℕ) (us : List ℕ) (LI Pm ps : ℕ → List ℕ) (nb : ℕ)
-                 (image : AbstractTrace) (FR : ℕ)
+                 (image : AbstractTrace) (FR : ℕ) (Bl : AbstractInstr → Set)
                  (gpfit : ∀ n → (col n <ᵇ k) ≡ true → (col n <ᵇ FrameSemantics.fs-gp FS) ≡ true)
                  (slfit : ∀ n → (col n <ᵇ k) ≡ false → (slot k B (col n) <ᵇ FR) ≡ true)
                  (bufit : ∀ j′ → j′ < suc B → (j′ <ᵇ FR) ≡ true) where
   open Step {FS} {ℕ} Data.Nat._≟_ ldConst using (Mem; mem; module Mem; Env; gets; sets; set; stepI; faultM; withO; nzRun; outOf; opRun)
   open Machine {FS} {ℕ} Data.Nat._≟_ ldConst fr using (VState; vstate; module VState; stepS; jumpS; faultS; Susp)
-  open Joint ldConst fr VP k ro B owner fb col us LI Pm ps nb image FR gpfit slfit
+  open Joint ldConst fr VP k ro B owner fb col us LI Pm ps nb image FR Bl gpfit slfit
     using (Run; module Run; fits; step-eq; vm-runs; Ends; FallAt; Defined; set-same; set-other)
-  open JointJmp ldConst fr VP k ro B owner fb col us LI Pm ps nb image FR gpfit slfit bufit using (jump-eq)
-  open JointBrK ldConst fr VP k ro B owner fb col us LI Pm ps nb image FR gpfit slfit bufit
+  open JointJmp ldConst fr VP k ro B owner fb col us LI Pm ps nb image FR Bl gpfit slfit bufit using (jump-eq)
+  open JointBrK ldConst fr VP k ro B owner fb col us LI Pm ps nb image FR Bl gpfit slfit bufit
     using (Arm; module Arm; Kept; tgtOf; armOfB; brIn; module BrK)
   open Rel ldConst using (MemRel; module Names)
   open Names k B using (rdC)
@@ -163,6 +163,7 @@ module JointCmpJ (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ 
       hns   : HeapNS (Mem.loc m)
       nx lb : ℕ
       at    : At image (fpc fs) (proj₁ (brtK nx lb pre (brI (cd-cmp o r x)) l₀ l₁ (movesTo ps l₀ a₀) (movesTo ps l₁ a₁)))
+      bel   : All Bl (proj₁ (brtK nx lb pre (brI (cd-cmp o r x)) l₀ l₁ (movesTo ps l₀ a₀) (movesTo ps l₁ a₁)))
       fall  : FallAt (fpc fs) nx (proj₁ (brtK nx lb pre (brI (cd-cmp o r x)) l₀ l₁ (movesTo ps l₀ a₀) (movesTo ps l₁ a₁)))
 
   -- the emission folded the comparison and its branch (`Emit.View`'s `v-brk`)
@@ -182,6 +183,7 @@ module JointCmpJ (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ 
     ; D = Run.D Rn ; defd = Run.defd Rn ; dfn = Run.dfn Rn ; ns = Run.ns Rn ; hns = Run.hns Rn
     ; nx = Run.nx Rn ; lb = Run.lab Rn
     ; at   = subst (At image (fpc fs)) code-eq (Run.at Rn)
+    ; bel  = subst (All Bl) code-eq (Run.bel Rn)
     ; fall = subst (FallAt (fpc fs) (Run.nx Rn)) code-eq (Run.fall Rn) }
     where
       module AN = ArmNames as a t a′ t′ l₀ a₀ l₁ a₁
@@ -362,5 +364,5 @@ module JointCmpJ (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ 
           → ∀ {Q} → Kept Q → Q fs → 0 < B → Goal Q
       seg flU {Q} KQ q₀ bp =
         BrK.shape (brIn pre (cd-cmp o r x) (just (not cw)) l₀ a₀ l₁ a₁ frm bl e₂ m₂ st fs (stepS VP σ₂) nx mL D₂ jd₀ jd₁ dfn ns hns (CmpIn.slots Rn)
-          (allP st-load) (allP kp-load) (allP (λ _ _ _ _ → tt)) (allP (λ _ _ _ _ → tt)) rl hT al A₀ A₁ nms tst vJ (λ ()) flU KQ q₀ bp)
+          (allP st-load) (allP kp-load) (allP (λ _ _ _ _ → tt)) (allP (λ _ _ _ _ → tt)) (CmpIn.bel Rn) rl hT al A₀ A₁ nms tst vJ (λ ()) flU KQ q₀ bp)
           J₀ J₁ refl refl (CmpIn.at Rn) (CmpIn.fall Rn) (just (not cw)) refl

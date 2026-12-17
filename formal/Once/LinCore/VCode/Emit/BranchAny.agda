@@ -19,12 +19,12 @@ open import Data.Product.Base using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.Unit.Base using (⊤; tt)
 open import Data.Empty using (⊥; ⊥-elim)
 open import Data.Sum.Base using (inj₁; inj₂)
-open import Data.List.Relation.Unary.All using (All; []; _∷_)
+open import Data.List.Relation.Unary.All using (All; []; _∷_; tail)
 import Data.Nat
 import Data.Nat.Properties
 import Data.Maybe
 open import Relation.Binary.PropositionalEquality.Core using (_≡_; _≢_; refl; sym; trans; cong; cong₂; subst)
-open import Data.List.Relation.Unary.All.Properties using (++⁺)
+open import Data.List.Relation.Unary.All.Properties using (++⁺; ++⁻ˡ; ++⁻ʳ)
 import Data.List.Properties
 open import Once.Spec.Numerics using (TargetNum)
 open import Once.CCC.Label using (EntryId; LabelId)
@@ -67,23 +67,23 @@ open MemOps {FS} using (readLoc)
 
 module JointBrK (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → ℕ) (VP : List (VFun ℕ))
                 (k : ℕ) (ro : RegOps) (B : ℕ) (owner : EntryId) (fb : ℕ) (col : ℕ → ℕ) (us : List ℕ) (LI Pm ps : ℕ → List ℕ) (nb : ℕ)
-                (image : AbstractTrace) (FR : ℕ)
+                (image : AbstractTrace) (FR : ℕ) (Bl : AbstractInstr → Set)
                 (gpfit : ∀ n → (col n <ᵇ k) ≡ true → (col n <ᵇ FrameSemantics.fs-gp FS) ≡ true)
                 (slfit : ∀ n → (col n <ᵇ k) ≡ false → (slot k B (col n) <ᵇ FR) ≡ true)
                 (bufit : ∀ j′ → j′ < suc B → (j′ <ᵇ FR) ≡ true) where
   open Step {FS} {ℕ} Data.Nat._≟_ ldConst using (Mem; module Mem; Env; gets; sets; use; faultM)
   open Machine {FS} {ℕ} Data.Nat._≟_ ldConst fr using (VState; vstate; module VState; stepS; blockAt; jumpS; faultS; Susp)
-  open Joint ldConst fr VP k ro B owner fb col us LI Pm ps nb image FR gpfit slfit
+  open Joint ldConst fr VP k ro B owner fb col us LI Pm ps nb image FR Bl gpfit slfit
     using (Run; module Run; fits; straight-flat; Flat; module Flat; flat-++; step-eq; vm-runs; Ends; FallAt; Defined)
-  open JointJmp ldConst fr VP k ro B owner fb col us LI Pm ps nb image FR gpfit slfit bufit
+  open JointJmp ldConst fr VP k ro B owner fb col us LI Pm ps nb image FR Bl gpfit slfit bufit
     using (JumpAt; JumpSt; jump-tail; jump-eq; LS; LK; Moved; module Moved; moves; land; seq-notB)
-  open JumpBlock ldConst k ro B owner fb col us LI Pm ps nb image using (BlockAt)
+  open JumpBlock ldConst k ro B owner fb col us LI Pm ps nb image Bl using (BlockAt)
   open Rel ldConst using (MemRel; module MemRel; module Names; cur)
   open Names k B using (rdC)
   open P ldConst k ro B col using (FitsC; rd-regs)
   open StoreStep ldConst k ro B owner fb col us using (rel-flat)
   open Once.LinCore.VCode.Compile.Emit.Emit fmt ldConst k ro using (module InFun; movesL; pmSeq; pmOK; ls)
-  open InFun owner B fb col us using (toBuf; fromBuf; differ; jumpTo; codeC; lab; gp; sl; movesTo; bufMoves; pairsA; pairsL; testC; br; inReg; goto; brtC; brtK)
+  open InFun owner B fb col us using (toBuf; fromBuf; differ; jumpTo; codeC; lab; gp; sl; movesTo; bufMoves; pairsA; pairsL; testC; br; inReg; goto; brtK)
   private
     module PM = PMove ldConst k ro B
   open Def {FlatState} {StoredValue FS} rdC col using (NamesAt; keep-step)
@@ -127,27 +127,28 @@ module JointBrK (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ �
       lb  : length as ≤ B
 
   -- ★ (D580) what a branch keeps, whatever it is (the frames below, `VCode.Emit.SuspendedCallers.Frames`): kept by a straight run
-  -- that keeps the frame and writes only the current frame below slot `B`, a pc's move, a fault
+  -- that keeps the frame and writes only the current frame below slot `B` and the function's registers, a pc's move,
+  -- a fault
   record Kept (Q : FlatState → Set) : Set₁ where
     field
-      k-run : ∀ t fs₀ → All Keeps t → All Free t → All (FreeB B) t → Q fs₀ → Q (runS t fs₀)
+      k-run : ∀ t fs₀ → All Keeps t → All Free t → All (FreeB B) t → All Bl t → Q fs₀ → Q (runS t fs₀)
       k-pc  : ∀ fs₀ n → Q fs₀ → Q (record fs₀ { fpc = n })
       k-flt : ∀ fs₀ → Q fs₀ → Q (flat-fault fs₀)
 
   -- ★ a jump's moves keep it: the checked sequence (its targets the parameters' places, the breaker), or the buffer
-  moves-kept : ∀ {Q} → Kept Q → 0 < B → ∀ l as fs₀ → length as ≤ B → Q fs₀ → Q (runS (movesTo ps l as) fs₀)
-  moves-kept {Q} KQ bp l as fs₀ lb q₀ = go (pmOK (pairsA as (ps l)) qq) refl
+  moves-kept : ∀ {Q} → Kept Q → 0 < B → ∀ l as fs₀ → length as ≤ B → All Bl (movesTo ps l as) → Q fs₀ → Q (runS (movesTo ps l as) fs₀)
+  moves-kept {Q} KQ bp l as fs₀ lb bl₀ q₀ = go (pmOK (pairsA as (ps l)) qq) refl bl₀
     where
       qq = pmSeq (pairsL as (ps l))
       as′ = proj₁ (differ as (ps l))
       ps′ = proj₂ (differ as (ps l))
-      go : ∀ c → pmOK (pairsA as (ps l)) qq ≡ c → Q (runS (if c then movesL qq else bufMoves as (ps l)) fs₀)
-      go true ok = Kept.k-run KQ (movesL qq) fs₀ (PM.movesL-all kp-load kp-store qq)
+      go : ∀ c → pmOK (pairsA as (ps l)) qq ≡ c → All Bl (if c then movesL qq else bufMoves as (ps l)) → Q (runS (if c then movesL qq else bufMoves as (ps l)) fs₀)
+      go true ok bl = Kept.k-run KQ (movesL qq) fs₀ (PM.movesL-all kp-load kp-store qq)
                      (PM.movesL-to (λ _ → ⊤) (λ _ _ _ _ → tt) (λ _ _ _ _ _ → tt) qq (PM.allT⊤ qq))
-                     (PM.movesL-to (λ d → d ≢ ls B) (λ _ _ _ _ → tt) (λ _ j ne _ _ e′ → ne (cong ls e′)) qq (seq-notB bp l as qq ok)) q₀
-      go false _ = Kept.k-run KQ (bufMoves as (ps l)) fs₀ (++⁺ (toBuf-all LK 0 as′) (fromBuf-all LK 0 ps′))
+                     (PM.movesL-to (λ d → d ≢ ls B) (λ _ _ _ _ → tt) (λ _ j ne _ _ e′ → ne (cong ls e′)) qq (seq-notB bp l as qq ok)) bl q₀
+      go false _ bl = Kept.k-run KQ (bufMoves as (ps l)) fs₀ (++⁺ (toBuf-all LK 0 as′) (fromBuf-all LK 0 ps′))
                      (++⁺ (toBuf-free 0 as′) (fromBuf-free 0 ps′))
-                     (++⁺ (toBuf-freeB 0 as′ (Data.Nat.Properties.≤-trans (differ-len as (ps l)) lb)) (fromBuf-freeB 0 ps′)) q₀
+                     (++⁺ (toBuf-freeB 0 as′ (Data.Nat.Properties.≤-trans (differ-len as (ps l)) lb)) (fromBuf-freeB 0 ps′)) bl q₀
 
   one-≤ : ∀ c₁ X → 1 ≤ X → 1 ≤ c₁ + X
   one-≤ c₁ X p = Data.Nat.Properties.≤-trans p (Data.Nat.Properties.m≤n+m X c₁)
@@ -185,6 +186,14 @@ module JointBrK (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ �
   -- at the arm the answer picks (`vJ`), or fault where it has none (`vF`)
   ----------------------------------------------------------------------
 
+  -- what holds of a branch's code holds of its test's and of its sides' moves
+  brt-all : ∀ {P : AbstractInstr → Set} nx m pre bj l₀ l₁ J₀ J₁ → All P (proj₁ (brtK nx m pre bj l₀ l₁ J₀ J₁)) → All P pre × All P J₀ × All P J₁
+  brt-all nx m pre bj l₀ l₁ []       []       b = ++⁻ˡ pre b , [] , []
+  brt-all nx m pre bj l₀ l₁ []       (j ∷ js) b = ++⁻ˡ pre b , [] , ++⁻ˡ (j ∷ js) (tail (++⁻ʳ pre b))
+  brt-all nx m pre bj l₀ l₁ (i ∷ is) []       b = ++⁻ˡ pre b , ++⁻ˡ (i ∷ is) (tail (++⁻ʳ pre b)) , []
+  brt-all nx m pre bj l₀ l₁ (i ∷ is) (j ∷ js) b =
+    let c = tail (++⁻ʳ pre b) in ++⁻ˡ pre b , ++⁻ˡ (i ∷ is) (tail (tail (++⁻ʳ (j ∷ js) c))) , ++⁻ˡ (j ∷ js) c
+
   record BrIn (Q : FlatState → Set) : Set₁ where
     constructor brIn
     field
@@ -214,6 +223,7 @@ module JointBrK (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ �
       pK  : All Keeps T₀
       pF  : All Free T₀
       pB  : All (FreeB B) T₀
+      bl₀ : All Bl (proj₁ (brtK nx mL T₀ (λ z ℓ → instr-ctrl (c-branch-reg cd z ℓ)) l₀ l₁ (movesTo ps l₀ a₀) (movesTo ps l₁ a₁)))
       rl  : MemRel B m (runS T₀ fs)
       hT  : LocState.halted (floc (runS T₀ fs)) ≡ false
       al  : falloc (runS T₀ fs) ≡ falloc fs
@@ -256,10 +266,14 @@ module JointBrK (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ �
       ; names = nms b ; D = D ; jd = jdB b ; dfn = dfn ; ns = ns ; hns = hns }
 
     -- ★ (D580) kept to the branch, then through an arm's moves
+    parts = brt-all nx mL T₀ bj l₀ l₁ (movesTo ps l₀ a₀) (movesTo ps l₁ a₁) bl₀
+    mvB : ∀ b → All Bl (movesTo ps (lB b) (aB b))
+    mvB true  = proj₁ (proj₂ parts)
+    mvB false = proj₂ (proj₂ parts)
     qT : Q fsT
-    qT = Kept.k-run KQ T₀ fs pK pF pB q₀
+    qT = Kept.k-run KQ T₀ fs pK pF pB (proj₁ parts) q₀
     qL : ∀ b p {pc′ fs′} → fs′ ≡ record (runS (movesTo ps (lB b) (aB b)) (record fsT { fpc = p })) { fpc = pc′ } → Q fs′
-    qL b p {pc′} e′ = subst Q (sym e′) (Kept.k-pc KQ _ pc′ (moves-kept KQ bp (lB b) (aB b) (record fsT { fpc = p }) (Arm.lb (armOf b)) (Kept.k-pc KQ fsT p qT)))
+    qL b p {pc′} e′ = subst Q (sym e′) (Kept.k-pc KQ _ pc′ (moves-kept KQ bp (lB b) (aB b) (record fsT { fpc = p }) (Arm.lb (armOf b)) (mvB b) (Kept.k-pc KQ fsT p qT)))
 
     -- ★ an arm: the prefix to its state, then the arm
     fin : ∀ b → tv ≡ just b → ∀ {M₁ M₂ fsA fs′} (c₁ : FlatSteps image M₁ fs fsA) (c₂ : FlatSteps image M₂ fsA fs′)

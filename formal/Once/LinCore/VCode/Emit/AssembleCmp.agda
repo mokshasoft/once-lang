@@ -14,6 +14,7 @@
 -- into the comparison (`VCode.Emit.CmpLit`), the flat machine there not yet moved.
 ------------------------------------------------------------------------
 
+import Once.Spec.Name
 open import Data.Nat using (ℕ; suc; _<ᵇ_; _≤_; _<_; _≡ᵇ_)
 open import Data.Bool using (Bool; true; false; _∧_; not; if_then_else_)
 open import Data.List using (List; []; _∷_)
@@ -49,17 +50,17 @@ open FlatStepsAPI {FS} using (FlatSteps)
 open FlatEventTrace {FS} using (chain-ctrls)
 open FlatMachine {FS} using (FlatState)
 
-module AssembleCmpJ (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → ℕ) (VP : List (VFun ℕ)) (k : ℕ) (ro : RegOps) (image : AbstractTrace) where
-  open Assemble ldConst fr VP k ro image using (Live; module Live; Rel; lift; module CE; module CFu; module CJ)
-  open AssembleJmp ldConst fr VP k ro image using (frames-kept)
-  open AssembleBrt ldConst fr VP k ro image using (SF; jump-SF)
+module AssembleCmpJ (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → ℕ) (VP : List (VFun ℕ)) (k : ℕ) (ro : RegOps) (H : Once.Spec.Name.CanonicalName → ℕ) (image : AbstractTrace) where
+  open Assemble ldConst fr VP k ro H image using (Live; module Live; Rel; lift; module CE; module CFu; module CJ)
+  open AssembleJmp ldConst fr VP k ro H image using (frames-kept)
+  open AssembleBrt ldConst fr VP k ro H image using (SF; jump-SF)
   open Step {FS} {ℕ} Data.Nat._≟_ ldConst using (Mem; module Mem; Env; gets)
   open Machine {FS} {ℕ} Data.Nat._≟_ ldConst fr using (VState; vstate; module VState; stepS; Susp)
-  open Calls ldConst fr VP k ro image using (FunP; module FunP; Frames; keepsA)
+  open Calls ldConst fr VP k ro H image using (FunP; module FunP; Frames; keepsA)
   open RegAns ldConst using (RegEx; module RegEx)
   open Once.LinCore.VCode.Emit.Placed.Placed fmt {FS} {ℕ} Data.Nat._≟_ ldConst fr VP using (At; AtS; stayS)
-  module CC (P : FunP) = JointCmpJ ldConst fr VP k ro (FunP.B P) (FunP.owner P) (FunP.fb P) (FunP.col P) (FunP.us P) (FunP.LI P) (FunP.Pm P) (FunP.ps P) (FunP.nb P) image (FunP.FR P) (FunP.gpfit P) (FunP.slfit P) (FunP.bufit P)
-  module CBK (P : FunP) = JointBrK ldConst fr VP k ro (FunP.B P) (FunP.owner P) (FunP.fb P) (FunP.col P) (FunP.us P) (FunP.LI P) (FunP.Pm P) (FunP.ps P) (FunP.nb P) image (FunP.FR P) (FunP.gpfit P) (FunP.slfit P) (FunP.bufit P)
+  module CC (P : FunP) = JointCmpJ ldConst fr VP k ro (FunP.B P) (FunP.owner P) (FunP.fb P) (FunP.col P) (FunP.us P) (FunP.LI P) (FunP.Pm P) (FunP.ps P) (FunP.nb P) image (FunP.FR P) (FunP.Bl P) (FunP.gpfit P) (FunP.slfit P) (FunP.bufit P)
+  module CBK (P : FunP) = JointBrK ldConst fr VP k ro (FunP.B P) (FunP.owner P) (FunP.fb P) (FunP.col P) (FunP.us P) (FunP.LI P) (FunP.Pm P) (FunP.ps P) (FunP.nb P) image (FunP.FR P) (FunP.Bl P) (FunP.gpfit P) (FunP.slfit P) (FunP.bufit P)
   module CW (P : FunP) = Walk none (FunP.LI P) (FunP.Pm P)
 
   -- ★ what the step reads of the segment: the VCode machine's three states (the comparison's word and the flag
@@ -134,7 +135,7 @@ module AssembleCmpJ (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun �
     jumpM A₀ A₁ = cong VState.vmem (C.Arms.vJ A₀ A₁ (not C.cw) refl)
 
     FrQ : FlatState → Set
-    FrQ = Frames (FunP.B P) (keepsA P) st
+    FrQ = Frames (FunP.B P) (keepsA P) (FunP.h P) st
 
     module Res (flU : ∀ p → FlatMachine.fetch {FS} image p ≡ just (instr-ctrl (c-label (CE.lab P C.mL)))
                       → FlatMachine.find-label {FS} image (CE.lab P C.mL) ≡ just p)
@@ -153,8 +154,8 @@ module AssembleCmpJ (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun �
       cc = proj₁ (proj₂ (proj₂ (proj₂ (proj₂ J))))
       FQ : FrQ fs′
       FQ = proj₂ (proj₂ (proj₂ (proj₂ (proj₂ J))))
-      FQ′ : Frames (FunP.B P) (keepsA P) (VState.stack (stepS VP C.σ₂)) fs′
-      FQ′ = subst (λ st₀ → Frames (FunP.B P) (keepsA P) st₀ fs′) (sym (proj₂ sf)) FQ
+      FQ′ : Frames (FunP.B P) (keepsA P) (FunP.h P) (VState.stack (stepS VP C.σ₂)) fs′
+      FQ′ = subst (λ st₀ → Frames (FunP.B P) (keepsA P) (FunP.h P) st₀ fs′) (sym (proj₂ sf)) FQ
       R : Rel (stepS VP C.σ₂) fs′
       R = lift {vstate frm bl c₀ e₀ m₀ st} {stepS VP C.σ₂} {fs} {fs′} L E FQ′ (proj₁ sf) a₃′
       R₂ : Rel (stepS VP (stepS VP C.σ₁)) fs′

@@ -20,6 +20,7 @@ open import Data.Nat.Properties using (+-suc; +-identityʳ; +-assoc)
 open import Data.Bool using (Bool; true; false; if_then_else_)
 open import Data.List using (List; []; _∷_; _++_; length)
 open import Data.List.Relation.Unary.All using (All; []; _∷_)
+open import Data.List.Relation.Unary.All.Properties using (++⁻ˡ; ++⁻ʳ)
 open import Data.Product.Base using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.Empty using (⊥; ⊥-elim)
 open import Data.Unit.Base using (⊤; tt)
@@ -201,7 +202,7 @@ import Data.Integer
 
 module Joint (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → ℕ) (VP : List (VFun ℕ))
              (k : ℕ) (ro : RegOps) (B : ℕ) (owner : EntryId) (fb : ℕ) (col : ℕ → ℕ) (us : List ℕ) (LI Pm ps : ℕ → List ℕ) (nb : ℕ)
-             (image : AbstractTrace) (FR : ℕ)
+             (image : AbstractTrace) (FR : ℕ) (Bl : AbstractInstr → Set)
              (gpfit : ∀ n → (col n <ᵇ k) ≡ true → (col n <ᵇ FrameSemantics.fs-gp FS) ≡ true)
              (slfit : ∀ n → (col n <ᵇ k) ≡ false → (slot k B (col n) <ᵇ FR) ≡ true) where
   open Step {FS} {ℕ} Data.Nat._≟_ ldConst using (Mem; module Mem; Env; stepI)
@@ -244,6 +245,13 @@ module Joint (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → 
         → At image (p + length (insC i)) (proj₁ (codeC ps nx m c))
   at-tl p nx m i c q a = At-++ʳ image p (insC i) (proj₁ (codeC ps nx m c)) (at-seq p nx m i c q a)
 
+  -- (plan 0.159 C12.4) the bound on the code, split as the code is
+  bel-hd : ∀ nx m i c → seqI i c ≡ true → All Bl (proj₁ (codeC ps nx m (i ⨾ c))) → All Bl (insC i)
+  bel-hd nx m i c q b = ++⁻ˡ (insC i) (subst (All Bl) (seq-code nx m i c q) b)
+
+  bel-tl : ∀ nx m i c → seqI i c ≡ true → All Bl (proj₁ (codeC ps nx m (i ⨾ c))) → All Bl (proj₁ (codeC ps nx m c))
+  bel-tl nx m i c q b = ++⁻ʳ (insC i) (subst (All Bl) (seq-code nx m i c q) b)
+
   FallAt : ℕ → ℕ → AbstractTrace → Set
   FallAt p nx t = nx < nb → fetch image (p + length t) ≡ just (instr-ctrl (c-label (lab′ nx)))
 
@@ -274,6 +282,8 @@ module Joint (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → 
       nx     : ℕ
       lab    : ℕ
       at     : At image (fpc fs) (proj₁ (codeC ps nx lab (VState.code σ)))
+      -- plan 0.159 C12.4: what it writes and calls is within the function's bound (`SuspendedCallers.FunP.Bl`)
+      bel    : All Bl (proj₁ (codeC ps nx lab (VState.code σ)))
       -- (D627) the code falls into block `nx`, when there is one: its label right after the code
       fall   : FallAt (fpc fs) nx (proj₁ (codeC ps nx lab (VState.code σ)))
 
@@ -424,6 +434,7 @@ module Joint (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → 
         ; lab    = Run.lab Rn
         ; at     = subst (λ p → At image p rest) (sym (Flat.e-pc Fl (proj₂ (proj₂ post))))
                          (at-tl (fpc fs) nx (Run.lab Rn) i c pl (Run.at Rn))
+        ; bel    = bel-tl nx (Run.lab Rn) i c pl (Run.bel Rn)
         ; fall   = subst (λ p → FallAt p nx rest) (sym (Flat.e-pc Fl (proj₂ (proj₂ post))))
                          (fall-tl (fpc fs) nx (Run.lab Rn) i c pl (Run.fall Rn)) }
         where
@@ -787,6 +798,7 @@ module Joint (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → 
         ; lab    = Run.lab Rn
         ; at     = subst (λ p → At image p rest) (sym (runS-pc (insC i) fs (proj₂ (proj₂ post))))
                          (at-tl (fpc fs) nx (Run.lab Rn) i c pl (Run.at Rn))
+        ; bel    = bel-tl nx (Run.lab Rn) i c pl (Run.bel Rn)
         ; fall   = subst (λ p → FallAt p nx rest) (sym (runS-pc (insC i) fs (proj₂ (proj₂ post))))
                          (fall-tl (fpc fs) nx (Run.lab Rn) i c pl (Run.fall Rn)) }
       fin : Kept ⊎ Stop (proj₂ r) fs′ → Ends (vstate frm bl c (proj₁ r) (proj₂ r) st) fs′

@@ -15,6 +15,7 @@
 
 {-# OPTIONS --guardedness #-}
 
+import Once.Spec.Name
 open import Data.Nat using (ℕ; zero; suc; _+_; _≤_; _<_; z≤n; s≤s; _<ᵇ_; _⊔_; _∸_)
 import Data.Bool
 import Once.LinCore.VCode.Compile.Emit
@@ -64,7 +65,8 @@ open import Once.LinCore.VCode.Emit.StepSimulation fmt ans bw using (StepSim; on
 open import Once.LinCore.Core.Syntax fmt using (Sig; module Sig)
 open import Once.SigOp.Info using (module SigOpInfo)
 import Once.LinCore.VCode.Emit.RegisterResidue
-open import Once.LinCore.VCode.Emit.Assemble fmt using (gets-total; module Assemble; module AssembleSt; module AssembleOp)
+open import Once.LinCore.VCode.Emit.Assemble fmt using (gets-total; module Assemble)
+open import Once.LinCore.VCode.Emit.AssembleWords fmt using (module AssembleSt; module AssembleOp)
 open import Once.LinCore.VCode.Emit.AssembleCtrl fmt using (module AssembleJmp; module AssembleBrt; module AssembleRet; module AssembleCall)
 open import Once.LinCore.VCode.Emit.SuspendedCallers fmt using (module Calls)
 open import Once.LinCore.VCode.Emit.Stop fmt using (module Stopped)
@@ -75,7 +77,7 @@ import Once.LinCore.VCode.Emit.Fusions
 import Once.LinCore.VCode.Emit.Names
 
 module Steps {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → ℕ) (VP : List (VFun ℕ))
-             (k : ℕ) (ro : RegOps) (free : EntryId → Bool) (image : AbstractTrace)
+             (k : ℕ) (ro : RegOps) (H : Once.Spec.Name.CanonicalName → ℕ) (free : EntryId → Bool) (image : AbstractTrace)
              -- (D656) the instantiation: what the emission inlines and where it reads, the arch computes and reads
              (I : Once.LinCore.VCode.Emit.RegisterResidue.Inst fmt {FS} ro) where
   open FlatMachine {FS} using (FlatState; module FlatState)
@@ -83,19 +85,19 @@ module Steps {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInst
   open FlatEventTrace {FS} using (chain-ctrls)
   open Step {FS} {ℕ} Data.Nat._≟_ ldConst using (Mem; module Mem; Env; gets; kind)
   open Machine {FS} {ℕ} Data.Nat._≟_ ldConst fr using (VState; vstate; module VState; stepS; stepsS; blockAt; Susp; module Susp)
-  open Calls {FS} ldConst fr VP k ro image using (FunP; module FunP; module Top; chain-inv)
+  open Calls {FS} ldConst fr VP k ro H image using (FunP; module FunP; module Top; chain-inv)
   open Stopped {FS} ldConst using (Stop; module Stop)
   open Rel {FS} ldConst using (module MemRel)
-  open Assemble {FS} ldConst fr VP k ro image
-  open AssembleSt {FS} ldConst fr VP k ro image using (step-vst)
-  open AssembleOp {FS} ldConst fr VP k ro image using (step-vop; step-vopR; step-fused; regX; module CVS; module CFz; module CL; module CRX)
-  open AssembleJmp {FS} ldConst fr VP k ro image using (step-jmp; module CJm)
-  open AssembleBrt {FS} ldConst fr VP k ro image using (step-brt; step-leave; module CBK)
-  open AssembleRet {FS} ldConst fr VP k ro image using (step-ret)
-  open AssembleCall {FS} ldConst fr VP k ro image using (step-vcall; step-vcallc; Cross; module CC)
-  open Once.LinCore.VCode.Emit.Segment.Segments fmt ans bw {FS} ldConst fr VP k ro image I
+  open Assemble {FS} ldConst fr VP k ro H image
+  open AssembleSt {FS} ldConst fr VP k ro H image using (step-vst)
+  open AssembleOp {FS} ldConst fr VP k ro H image using (step-vop; step-vopR; step-fused; regX; module CVS; module CFz; module CL; module CRX)
+  open AssembleJmp {FS} ldConst fr VP k ro H image using (step-jmp; module CJm)
+  open AssembleBrt {FS} ldConst fr VP k ro H image using (step-brt; step-leave; module CBK)
+  open AssembleRet {FS} ldConst fr VP k ro H image using (step-ret)
+  open AssembleCall {FS} ldConst fr VP k ro H image using (step-vcall; step-vcallc; Cross; module CC)
+  open Once.LinCore.VCode.Emit.Segment.Segments fmt ans bw {FS} ldConst fr VP k ro H image I
     using (HypI; Hyp; ArmSeg; codeB; tgtB; tgtQ; armOf; brtLab; insB; posB; callB)
-  open Once.LinCore.VCode.Emit.Fusions.Fused fmt ans bw {FS} ldConst fr VP k ro image I using (unseq)
+  open Once.LinCore.VCode.Emit.Fusions.Fused fmt ans bw {FS} ldConst fr VP k ro H image I using (unseq)
   open Once.LinCore.VCode.Compile.Emit.Emit fmt ldConst k ro using (sizeC)
 
   -- what a step from a related state gives
@@ -204,7 +206,7 @@ module Steps {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInst
     stepIns (vfreec f l j) L _ _ q = let r = step-vfreec L in wrap0 L refl (proj₁ (proj₂ r)) (proj₂ (proj₂ (proj₂ r)))
     stepIns (vcall fn as rs) L _ ce q = wrap1 L refl (step-vcall L (callB L as rs refl) (FunP.crossC (Live.P L) (proj₂ (Live.place L))) ce)
     stepIns (vcallc x w as rs) L _ (hl , ℓ , ex , w1 , cw , ib , ce) q =
-      wrap1 L refl (step-vcallc L ex w1 cw ib (callB L as rs refl) (FunP.crossCc (Live.P L) (proj₂ (Live.place L))) ce)
+      wrap1 L refl (step-vcallc L ex w1 cw ib (callB L as rs refl) (FunP.crossCc (Live.P L) {ℓ = ℓ} (proj₂ (Live.place L))) ce)
     stepIns (vpush _) L ()
     stepIns (vpop _) L ()
     stepIns (vpushz _ _) L ()
@@ -277,8 +279,9 @@ module Steps {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInst
   -- ★★ (D584) a function's layout facts, from VEmit's layout (the clamped colours)
   ----------------------------------------------------------------------
 
-  open Once.LinCore.VCode.Compile.Emit.Emit fmt ldConst k ro using (bufOf; colOf; usesF; module InFun)
-  open Once.LinCore.VCode.Compile.Emit.Emit.Prog fmt ldConst k ro free using (frOf)
+  open Once.LinCore.VCode.Compile.Emit.Emit fmt ldConst k ro using (bufOf; usesF; module InFun)
+  open Once.LinCore.VCode.Compile.Emit.EmitAt fmt ldConst k ro H using (colOf)
+  open Once.LinCore.VCode.Compile.Emit.EmitAt.Prog fmt ldConst k ro H free using (frOf)
   open Once.LinCore.VCode.Compile.Check fmt using (allocV)
 
   -- (public: EmitStepSimI uses them)

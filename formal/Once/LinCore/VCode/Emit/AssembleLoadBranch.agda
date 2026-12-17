@@ -6,6 +6,7 @@
 -- steps against the flat stretch, the frames below kept, the running function's frame, stack and placement.
 ------------------------------------------------------------------------
 
+import Once.Spec.Name
 open import Data.Nat using (ℕ; _<_; _≤_)
 open import Data.Bool using (Bool; true; false; if_then_else_)
 open import Data.List using (List; []; _∷_)
@@ -36,15 +37,15 @@ open FlatStepsAPI {FS} using (FlatSteps)
 open FlatEventTrace {FS} using (chain-ctrls)
 open FlatMachine {FS} using (FlatState; tag-test; fetch; find-label)
 
-module AssembleLdBrJ (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → ℕ) (VP : List (VFun ℕ)) (k : ℕ) (ro : RegOps) (image : AbstractTrace) where
-  open Assemble ldConst fr VP k ro image using (Live; module Live; Rel; lift; module CJ; module CE; module CFu)
-  open AssembleJmp ldConst fr VP k ro image using (frames-kept)
-  open AssembleBrt ldConst fr VP k ro image using (SF; maybe-SF; jump-SF)
+module AssembleLdBrJ (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → ℕ) (VP : List (VFun ℕ)) (k : ℕ) (ro : RegOps) (H : Once.Spec.Name.CanonicalName → ℕ) (image : AbstractTrace) where
+  open Assemble ldConst fr VP k ro H image using (Live; module Live; Rel; lift; module CJ; module CE; module CFu)
+  open AssembleJmp ldConst fr VP k ro H image using (frames-kept)
+  open AssembleBrt ldConst fr VP k ro H image using (SF; maybe-SF; jump-SF)
   open Machine {FS} {ℕ} Data.Nat._≟_ ldConst fr using (VState; vstate; module VState; stepS; faultS)
-  open Calls ldConst fr VP k ro image using (FunP; module FunP; Frames; keepsA)
+  open Calls ldConst fr VP k ro H image using (FunP; module FunP; Frames; keepsA)
   open Once.LinCore.VCode.Emit.Placed.Placed fmt {FS} {ℕ} Data.Nat._≟_ ldConst fr VP using (AtS; stayS)
-  module CLB (P : FunP) = JointLdBr ldConst fr VP k ro (FunP.B P) (FunP.owner P) (FunP.fb P) (FunP.col P) (FunP.us P) (FunP.LI P) (FunP.Pm P) (FunP.ps P) (FunP.nb P) image (FunP.FR P) (FunP.gpfit P) (FunP.slfit P) (FunP.bufit P)
-  module CBK (P : FunP) = JointBrK ldConst fr VP k ro (FunP.B P) (FunP.owner P) (FunP.fb P) (FunP.col P) (FunP.us P) (FunP.LI P) (FunP.Pm P) (FunP.ps P) (FunP.nb P) image (FunP.FR P) (FunP.gpfit P) (FunP.slfit P) (FunP.bufit P)
+  module CLB (P : FunP) = JointLdBr ldConst fr VP k ro (FunP.B P) (FunP.owner P) (FunP.fb P) (FunP.col P) (FunP.us P) (FunP.LI P) (FunP.Pm P) (FunP.ps P) (FunP.nb P) image (FunP.FR P) (FunP.Bl P) (FunP.gpfit P) (FunP.slfit P) (FunP.bufit P)
+  module CBK (P : FunP) = JointBrK ldConst fr VP k ro (FunP.B P) (FunP.owner P) (FunP.fb P) (FunP.col P) (FunP.us P) (FunP.LI P) (FunP.Pm P) (FunP.ps P) (FunP.nb P) image (FunP.FR P) (FunP.Bl P) (FunP.gpfit P) (FunP.slfit P) (FunP.bufit P)
 
   module _ {h p j t l₀ a₀ l₁ a₁ frm bl e m st fs} (L : Live (vstate frm bl (vld h p j ⨾ brt t l₀ a₀ l₁ a₁) e m st) fs)
            {x} (ep : e p ≡ just x) (ok : CFu.memOk (Live.P L) h t p ≡ true) (E : CLB.MemBr (Live.P L) h p j t l₀ a₀ l₁ a₁)
@@ -77,5 +78,5 @@ module AssembleLdBrJ (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun 
     step-ldBr flU A₀ A₁ bp =
       let (M , fs′ , ch , en , c , q) = LB.seg flU A₀ A₁ (frames-kept P st) (Live.frames L) bp
           R : Rel (stepS VP τ) fs′
-          R = lift L en (subst (λ st₀ → Frames (FunP.B P) (keepsA P) st₀ fs′) (sym (proj₂ (sf LB.mw))) q) (proj₁ (sf LB.mw)) at₂
+          R = lift L en (subst (λ st₀ → Frames (FunP.B P) (keepsA P) (FunP.h P) st₀ fs′) (sym (proj₂ (sf LB.mw))) q) (proj₁ (sf LB.mw)) at₂
       in M , fs′ , ch , subst (λ σ′ → Rel (stepS VP σ′) fs′) (sym LB.s₁) R , c

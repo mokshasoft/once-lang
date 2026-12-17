@@ -10,7 +10,7 @@
 -- (`toBuf` then `bufPairs`; `regPairs` then `fromBuf`), whose register moves are `movesL` over fixed pairs too,
 -- so `ParallelMove.mvSeq` runs every case.
 --
--- `toRegs-core`: after `namesToRegs ns`, `Gp j` holds the `j`-th name's word, every colour in a slot keeps its
+-- `toRegs-core`: after `namesToRegs ns`, `Gp j` holds the `j`-th name's word, every colour past them keeps its
 -- word. `fromRegs-core`: after `regsToNames rs` from registers holding `ws`, the names are bound (`setsE`), every
 -- other live name kept.
 ------------------------------------------------------------------------
@@ -293,7 +293,8 @@ module RegStep (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : R
       runs  : LocState.halted (floc fs′) ≡ false
       alloc : falloc fs′ ≡ falloc fs
       held  : RegsHold fs′ 0 ws
-      slots : ∀ c → (c <ᵇ k) ≡ false → rdC fs′ c ≡ rdC fs c
+      -- (plan 0.159 C12.4) every colour past the words passed: a register or a slot
+      slots : ∀ c → length ws ≤ c → rdC fs′ c ≡ rdC fs c
 
   alT qT : List ℕ → List (E.Loc × E.Loc)
   alT ns = toRegsP 0 ns
@@ -311,15 +312,33 @@ module RegStep (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : R
                  (trans (sym (PM.rdC-L fs (col n))) rn))
     , heldQ fs fs′ q val (suc j) ns ws r (∧-r (eqLoc (backL q (lr j)) (locOf n)) c)
 
-  -- a colour in a slot: no target, not the breaker
+  len-rd : ∀ (fs : FlatState) xs vs → Rd fs xs vs → length xs ≡ length vs
+  len-rd fs []       []       _       = refl
+  len-rd fs []       (_ ∷ _)  ()
+  len-rd fs (_ ∷ _)  []       ()
+  len-rd fs (x ∷ xs) (v ∷ vs) (_ , q) = cong suc (len-rd fs xs vs q)
+
+  -- a colour past the words passed is no target
+  tgt-off : ∀ c ns → length ns ≤ c → tgtOf (PM.locC c) (toRegsP 0 ns) ≡ false
+  tgt-off c ns le = go (c <ᵇ k)
+    where
+      reg : ∀ b → tgtOf (lr c) (toRegsP 0 ns) ≡ b → b ≡ false
+      reg false e = refl
+      reg true  e = out (tgtTR (lr c) 0 ns e)
+        where
+          out : InR 0 (length ns) (lr c) → true ≡ false
+          out (.c , _ , lt , refl) = ⊥-elim (Data.Nat.Properties.<⇒≱ lt le)
+      go : ∀ b → tgtOf (if b then lr c else ls (slot k B c)) (toRegsP 0 ns) ≡ false
+      go true  = reg _ refl
+      go false = tgtTR-ls (slot k B c) 0 ns
+
+  -- … and keeps its word: not the breaker
   slotQ : ∀ (fs fs′ : FlatState) ns q → (∀ y → PM.NL y → PM.rdL fs′ y ≡ PM.rdL fs (backL q y)) → A2 (alT ns) q ≡ true
-        → ∀ c → (c <ᵇ k) ≡ false → rdC fs′ c ≡ rdC fs c
-  slotQ fs fs′ ns q val a2 c e =
+        → ∀ c → length ns ≤ c → rdC fs′ c ≡ rdC fs c
+  slotQ fs fs′ ns q val a2 c le =
     trans (PM.rdC-L fs′ c)
       (trans (val (PM.locC c) (PM.locC-nl c))
-        (trans (cong (PM.rdL fs) (PM.back-unw (alT ns) q (PM.locC c) a2 (PM.locC-tmp (alT ns) c)
-                                    (subst (λ b → tgtOf (if b then lr c else ls (slot k B c)) (alT ns) ≡ false) (sym e)
-                                           (tgtTR-ls (slot k B c) 0 ns))))
+        (trans (cong (PM.rdL fs) (PM.back-unw (alT ns) q (PM.locC c) a2 (PM.locC-tmp (alT ns) c) (tgt-off c ns le)))
                (sym (PM.rdC-L fs c))))
 
   -- a name's location fits; a register below `n ≤ gpN` fits
@@ -358,7 +377,7 @@ module RegStep (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : R
   toRegs-seqP ns ws m fs r ok PS = record
     { rel = PM.PostS.rel PS ; runs = PM.PostS.runs PS ; alloc = PM.PostS.alloc PS
     ; held = heldQ fs (runS (movesL (qT ns)) fs) (qT ns) (PM.PostS.val PS) 0 ns ws r (c1 (alT ns) (qT ns) ok)
-    ; slots = slotQ fs (runS (movesL (qT ns)) fs) ns (qT ns) (PM.PostS.val PS) (c2 (alT ns) (qT ns) ok) }
+    ; slots = λ c le → slotQ fs (runS (movesL (qT ns)) fs) ns (qT ns) (PM.PostS.val PS) (c2 (alT ns) (qT ns) ok) c (subst (_≤ c) (sym (len-rd fs ns ws r)) le) }
 
   toRegs-seq : ∀ ns ws m fs → (R : MemRel B m fs) → (h : LocState.halted (floc fs) ≡ false) → (∀ n → FitsC (col n) fs)
              → (0 <ᵇ AllocState.frame-slots (falloc fs)) ≡ true → length ns ≤ k → k ≤ gpN → Rd fs ns ws
@@ -378,12 +397,6 @@ module RegStep (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : R
   heldB fs₁ fs₂ Q N val bk j (w ∷ ws) le (hw , H) =
     trans (val (lr j) tt) (trans (cong (PM.rdL fs₁) (bk j (Data.Nat.Properties.<-≤-trans (lt-head j (length ws)) le))) hw)
     , heldB fs₁ fs₂ Q N val bk (suc j) ws (le-tl j (length ws) N le) H
-
-  len-rd : ∀ (fs : FlatState) xs vs → Rd fs xs vs → length xs ≡ length vs
-  len-rd fs []       []       _       = refl
-  len-rd fs []       (_ ∷ _)  ()
-  len-rd fs (_ ∷ _)  []       ()
-  len-rd fs (x ∷ xs) (v ∷ vs) (_ , q) = cong suc (len-rd fs xs vs q)
 
   src-buf  : ∀ j n i → j ≤ i → i < j + n → srcOf (ls i) (bufPairs j n) ≡ true
   src-bufg : ∀ j n i → j ≤ i → i < j + suc n → Dec (i ≡ j) → srcOf (ls i) (bufPairs j (suc n)) ≡ true
@@ -414,15 +427,26 @@ module RegStep (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : R
   holds1 : ∀ m fs fs₁ ws → BufW m fs fs₁ 0 ws → Holds (floc fs₁) (cur (falloc fs₁)) 0 ws
   holds1 m fs fs₁ ws BW = subst (λ a → Holds (floc fs₁) (cur a) 0 ws) (sym (BufW.alloc BW)) (BufW.holds BW)
 
-  -- the buffer's register moves keep every colour in a slot
+  -- the buffer's register moves keep every colour past the words passed
+  back-buf-gt : ∀ j n i → j + n ≤ i → backL (bufPairs j n) (lr i) ≡ lr i
+  back-buf-gt j zero    i le = refl
+  back-buf-gt j (suc n) i le =
+    trans (cong (stepB (ls j) (lr j)) (back-buf-gt (suc j) n i (subst (_≤ i) (Data.Nat.Properties.+-suc j n) le)))
+          (cong (λ b → if b then ls j else lr i) (≢⇒≡ᵇ (λ e → Data.Nat.Properties.<⇒≢ (Data.Nat.Properties.<-≤-trans (lt-head j n) le) (sym e))))
+
+  buf-off : ∀ c n → n ≤ c → backL (bufPairs 0 n) (PM.locC c) ≡ PM.locC c
+  buf-off c n le = go (c <ᵇ k)
+    where
+      go : ∀ b → backL (bufPairs 0 n) (if b then lr c else ls (slot k B c)) ≡ (if b then lr c else ls (slot k B c))
+      go true  = back-buf-gt 0 n c le
+      go false = back-buf-ls 0 n (slot k B c)
+
   keepB : ∀ (fs fs₁ fs₂ : FlatState) n → (∀ y → PM.NL y → PM.rdL fs₂ y ≡ PM.rdL fs₁ (backL (bufPairs 0 n) y)) → (∀ c → rdC fs₁ c ≡ rdC fs c)
-        → ∀ c → (c <ᵇ k) ≡ false → rdC fs₂ c ≡ rdC fs c
-  keepB fs fs₁ fs₂ n val oth c e =
+        → ∀ c → n ≤ c → rdC fs₂ c ≡ rdC fs c
+  keepB fs fs₁ fs₂ n val oth c le =
     trans (PM.rdC-L fs₂ c)
       (trans (val (PM.locC c) (PM.locC-nl c))
-        (trans (cong (PM.rdL fs₁) (subst (λ b → backL (bufPairs 0 n) (if b then lr c else ls (slot k B c)) ≡ (if b then lr c else ls (slot k B c))) (sym e)
-                                         (back-buf-ls 0 n (slot k B c))))
-               (trans (sym (PM.rdC-L fs₁ c)) (oth c))))
+        (trans (cong (PM.rdL fs₁) (buf-off c n le)) (trans (sym (PM.rdC-L fs₁ c)) (oth c))))
 
   toRegs-bufP : ∀ ns ws m fs → length ns ≡ length ws → (BW : BufW m fs (runS (toBuf 0 ns) fs) 0 ws)
               → PM.PostS m (runS (toBuf 0 ns) fs) (runS (movesL (bufPairs 0 (length ns))) (runS (toBuf 0 ns) fs))
@@ -434,7 +458,7 @@ module RegStep (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : R
       ; held = heldB (runS (toBuf 0 ns) fs) _ (bufPairs 0 (length ns)) (length ns) (PM.PostS.val PS)
                      (λ i lt → back-buf-in 0 (length ns) i Data.Nat.z≤n lt) 0 ws (Data.Nat.Properties.≤-reflexive (sym lw))
                      (holds1 m fs (runS (toBuf 0 ns) fs) ws BW)
-      ; slots = keepB fs (runS (toBuf 0 ns) fs) _ (length ns) (PM.PostS.val PS) (BufW.others BW) }
+      ; slots = λ c le → keepB fs (runS (toBuf 0 ns) fs) _ (length ns) (PM.PostS.val PS) (BufW.others BW) c (subst (_≤ c) (sym lw) le) }
 
   toRegs-bufW : ∀ ns ws m fs → length ns ≤ B → length ns ≤ k → k ≤ gpN
               → (∀ j′ → j′ < suc B → (j′ <ᵇ AllocState.frame-slots (falloc fs)) ≡ true)
@@ -467,7 +491,7 @@ module RegStep (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : R
   toRegs-case ns ws m fs R h F bf lB lk kg r true  ok = toRegs-seq ns ws m fs R h F (bf 0 (Data.Nat.s≤s Data.Nat.z≤n)) lk kg r ok
   toRegs-case ns ws m fs R h F bf lB lk kg r false _  = toRegs-buf ns ws m fs R h F bf lB lk kg r
 
-  -- ★ `namesToRegs`: `Gp j` holds the `j`-th name's word, every colour in a slot kept
+  -- ★ `namesToRegs`: `Gp j` holds the `j`-th name's word, every colour past them kept
   toRegs-core : ∀ ns ws m fs → MemRel B m fs → LocState.halted (floc fs) ≡ false → (∀ n → FitsC (col n) fs)
               → (∀ j′ → j′ < suc B → (j′ <ᵇ AllocState.frame-slots (falloc fs)) ≡ true)
               → length ns ≤ B → length ns ≤ k → k ≤ gpN → Rd fs ns ws

@@ -19,7 +19,7 @@ open import Data.Product.Base using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.Sum.Base using (_⊎_; inj₁; inj₂)
 open import Data.Unit.Base using (tt)
 open import Data.Empty using (⊥; ⊥-elim)
-open import Data.List.Relation.Unary.All using ([])
+open import Data.List.Relation.Unary.All using (All; [])
 import Data.Nat
 import Data.Maybe
 open import Relation.Binary.PropositionalEquality.Core using (_≡_; _≢_; refl; sym; trans; cong; cong₂; subst)
@@ -79,18 +79,18 @@ orTag-ns nothing  f = ns-tag
 
 module JointLdBr (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → ℕ) (VP : List (VFun ℕ))
                  (k : ℕ) (ro : RegOps) (B : ℕ) (owner : EntryId) (fb : ℕ) (col : ℕ → ℕ) (us : List ℕ) (LI Pm ps : ℕ → List ℕ) (nb : ℕ)
-                 (image : AbstractTrace) (FR : ℕ)
+                 (image : AbstractTrace) (FR : ℕ) (Bl : AbstractInstr → Set)
                  (gpfit : ∀ n → (col n <ᵇ k) ≡ true → (col n <ᵇ FrameSemantics.fs-gp FS) ≡ true)
                  (slfit : ∀ n → (col n <ᵇ k) ≡ false → (slot k B (col n) <ᵇ FR) ≡ true)
                  (bufit : ∀ j′ → j′ < suc B → (j′ <ᵇ FR) ≡ true) where
   open Step {FS} {ℕ} Data.Nat._≟_ ldConst using (Mem; mem; module Mem; Env; set; run; outOf; stepI; faultM)
   open Machine {FS} {ℕ} Data.Nat._≟_ ldConst fr using (VState; vstate; module VState; stepS; jumpS; faultS; Susp)
-  open Joint ldConst fr VP k ro B owner fb col us LI Pm ps nb image FR gpfit slfit
+  open Joint ldConst fr VP k ro B owner fb col us LI Pm ps nb image FR Bl gpfit slfit
     using (Run; module Run; fits; step-eq; vm-runs; Ends; FallAt; Defined; set-same; set-other; one-in)
-  open JointJmp ldConst fr VP k ro B owner fb col us LI Pm ps nb image FR gpfit slfit bufit using (jump-eq)
-  open JointBrK ldConst fr VP k ro B owner fb col us LI Pm ps nb image FR gpfit slfit bufit
+  open JointJmp ldConst fr VP k ro B owner fb col us LI Pm ps nb image FR Bl gpfit slfit bufit using (jump-eq)
+  open JointBrK ldConst fr VP k ro B owner fb col us LI Pm ps nb image FR Bl gpfit slfit bufit
     using (Arm; module Arm; Kept; tgtOf; brIn; module BrK)
-  open JointFuse ldConst fr VP k ro B owner fb col us LI Pm ps nb image FR gpfit slfit using (def-set; ns-set)
+  open JointFuse ldConst fr VP k ro B owner fb col us LI Pm ps nb image FR Bl gpfit slfit using (def-set; ns-set)
   open Rel ldConst using (MemRel; module MemRel; cur; module Names)
   open Names k B using (rdC)
   open P ldConst k ro B col using (rel-regs; rd-regs)
@@ -229,7 +229,7 @@ module JointLdBr (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ 
         → Arm bl (e₂ mw) l₀ a₀ → Arm bl (e₂ mw) l₁ a₁ → ∀ {Q} → Kept Q → Q fs → 0 < B → Goal Q
     seg flU A₀ A₁ {Q} KQ q₀ bp =
       BrK.shape (brIn [] (cd-mem (gp p) j) (tag-test mw) l₀ a₀ l₁ a₁ frm bl (e₂ mw) (m₂ mw) st fs (stepS VP (S₁ mw)) nx mL D₂ jd₀ jd₁ (dfn mw) ns (Run.hns Rn) (Run.slots Rn)
-                   [] [] [] [] (rel-regs (ρ mw) (Run.rel Rn)) (Run.runs Rn) refl A₀ A₁ (nms mw)
+                   [] [] [] [] (subst (All Bl) code-eq (Run.bel Rn)) (rel-regs (ρ mw) (Run.rel Rn)) (Run.runs Rn) refl A₀ A₁ (nms mw)
                    (λ z ℓ → cong (λ v → do-branch-test (polar z v) ℓ image fs) RT) (vJ mw A₀ A₁) (vF mw) flU KQ q₀ bp)
         (movesTo ps l₀ a₀) (movesTo ps l₁ a₁) refl refl
         (subst (Once.LinCore.VCode.Emit.Straight.At {FS} image (fpc fs)) code-eq (Run.at Rn)) (subst (FallAt (fpc fs) nx) code-eq (Run.fall Rn))

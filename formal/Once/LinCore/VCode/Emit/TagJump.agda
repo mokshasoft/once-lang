@@ -23,6 +23,7 @@ open import Data.Unit.Base using (tt)
 open import Data.Empty using (⊥; ⊥-elim)
 open import Data.Sum.Base using (_⊎_; inj₁; inj₂)
 open import Data.List.Relation.Unary.All using (All; []; _∷_)
+open import Data.List.Relation.Unary.All.Properties using (++⁻ˡ; ++⁻ʳ)
 import Data.Nat
 import Data.Nat.Properties
 import Data.Maybe
@@ -63,17 +64,17 @@ open FlatState using (floc; falloc; fpc)
 
 module JointTagJ (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → ℕ) (VP : List (VFun ℕ))
                  (k : ℕ) (ro : RegOps) (B : ℕ) (owner : EntryId) (fb : ℕ) (col : ℕ → ℕ) (us : List ℕ) (LI Pm ps : ℕ → List ℕ) (nb : ℕ)
-                 (image : AbstractTrace) (FR : ℕ)
+                 (image : AbstractTrace) (FR : ℕ) (Bl : AbstractInstr → Set)
                  (gpfit : ∀ n → (col n <ᵇ k) ≡ true → (col n <ᵇ FrameSemantics.fs-gp FS) ≡ true)
                  (slfit : ∀ n → (col n <ᵇ k) ≡ false → (slot k B (col n) <ᵇ FR) ≡ true)
                  (bufit : ∀ j′ → j′ < suc B → (j′ <ᵇ FR) ≡ true) where
   open Step {FS} {ℕ} Data.Nat._≟_ ldConst using (Mem; mem; module Mem; Env; gets; sets; set; run; outOf; stepI; faultM)
   open Machine {FS} {ℕ} Data.Nat._≟_ ldConst fr using (VState; vstate; module VState; stepS; jumpS; faultS; Susp)
-  open Joint ldConst fr VP k ro B owner fb col us LI Pm ps nb image FR gpfit slfit
+  open Joint ldConst fr VP k ro B owner fb col us LI Pm ps nb image FR Bl gpfit slfit
     using (Run; module Run; fits; straight-flat; Flat; module Flat; step-eq; vm-runs; Ends; FallAt; fall-++; Defined; into-all; set-same; set-other)
-  open JointJmp ldConst fr VP k ro B owner fb col us LI Pm ps nb image FR gpfit slfit bufit
+  open JointJmp ldConst fr VP k ro B owner fb col us LI Pm ps nb image FR Bl gpfit slfit bufit
     using (JumpAt; JumpSt; jump-tail; jump-eq)
-  open JointBrK ldConst fr VP k ro B owner fb col us LI Pm ps nb image FR gpfit slfit bufit
+  open JointBrK ldConst fr VP k ro B owner fb col us LI Pm ps nb image FR Bl gpfit slfit bufit
     using (Arm; module Arm; Kept; module Kept; moves-kept; one-≤)
   open Rel ldConst using (MemRel; module Names)
   open Names k B using (rdC)
@@ -81,7 +82,7 @@ module JointTagJ (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ 
   open IntoStep ldConst k ro B owner fb col us using (vtag-step; run-const)
   open Words ldConst using (run-hns)
   open Once.LinCore.VCode.Compile.Emit.Emit fmt ldConst k ro using (module InFun)
-  open InFun owner B fb col us using (jumpTo; codeC; litC; insC; pickL; once; consT)
+  open InFun owner B fb col us using (jumpTo; movesTo; codeC; litC; insC; pickL; once; consT)
   open Def {FlatState} {StoredValue FS} rdC col using (NamesAt)
   open OnWalk LI Pm col using (def-sep)
   open Defd LI Pm using (codeD; jumpD)
@@ -150,6 +151,8 @@ module JointTagJ (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ 
     code-eq = cong (λ b → proj₁ (if b then litC ps nx mL d t l a else consT (insC (vtag d t)) (codeC ps nx mL (brt d′ l₀ a₀ l₁ a₁)))) dd
     at₀ : At image (fpc fs) (pre (once d) ++ jumpTo ps nx l a)
     at₀ = subst (At image (fpc fs)) code-eq (Run.at Rn)
+    bel₀ : All Bl (pre (once d) ++ jumpTo ps nx l a)
+    bel₀ = subst (All Bl) code-eq (Run.bel Rn)
     fall₀ : FallAt (fpc fs) nx (pre (once d) ++ jumpTo ps nx l a)
     fall₀ = subst (FallAt (fpc fs) nx) code-eq (Run.fall Rn)
 
@@ -207,7 +210,7 @@ module JointTagJ (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ 
                        (proj₁ (proj₂ (proj₂ (proj₂ T)))))
          , subst (1 ≤_) (sym (chain-ctrls-++ c₁ c₂)) (one-≤ (chain-ctrls c₁) _ (proj₁ (proj₂ (proj₂ (proj₂ (proj₂ T))))))
          , subst Q (sym (proj₂ (proj₂ (proj₂ (proj₂ (proj₂ T))))))
-             (Kept.k-pc KQ _ _ (moves-kept KQ bp l a fs₁ (Arm.lb Ar) q₁))
+             (Kept.k-pc KQ _ _ (moves-kept KQ bp l a fs₁ (Arm.lb Ar) (++⁻ˡ (movesTo ps l a) (++⁻ʳ (pre (once d)) bel₀)) q₁))
 
     -- ★ the tag not written: the flat state as it was, the name no name the arm reads
     module Skip (od : once d ≡ true) (dead : memN d (jlive l a) ≡ false) where
@@ -252,7 +255,7 @@ module JointTagJ (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ 
             (into-all d (s-tag t) (kp-load (s-tag t) _) (kp-load (s-tag t) _) (kp-store Output _))
             (into-all {Free} d (s-tag t) (λ _ _ → tt) (λ _ _ → tt) (λ _ _ → tt))
             (into-all {FreeB B} d (s-tag t) (λ _ _ → tt) (λ _ _ → tt) (λ _ _ → ne-B (col d)))
-            q₀)
+            (subst (λ b → All Bl (pre b)) od (++⁻ˡ (pre (once d)) bel₀)) q₀)
 
     -- ★ by the emission's choice
     tagBy : ∀ b → once d ≡ b → (once d ≡ true → memN d (jlive l a) ≡ false) → (Ar : Arm bl e′ l a) → ∀ {Q} → Kept Q → Q fs → 0 < B → Goal Q

@@ -9,6 +9,7 @@
 -- then the jump's).
 ------------------------------------------------------------------------
 
+import Once.Spec.Name
 open import Data.Nat using (ℕ; suc; _<ᵇ_; _≤_; _<_; _≡ᵇ_)
 open import Data.Bool using (Bool; true; false)
 open import Data.List using (List; []; _∷_)
@@ -38,16 +39,16 @@ open FlatStepsAPI {FS} using (FlatSteps)
 open FlatEventTrace {FS} using (chain-ctrls)
 open FlatMachine {FS} using (FlatState)
 
-module AssembleTagJ (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → ℕ) (VP : List (VFun ℕ)) (k : ℕ) (ro : RegOps) (image : AbstractTrace) where
-  open Assemble ldConst fr VP k ro image using (Live; module Live; Rel; lift; module CJ; module CE)
-  open AssembleJmp ldConst fr VP k ro image using (frames-kept)
-  open AssembleBrt ldConst fr VP k ro image using (SF; jump-SF)
+module AssembleTagJ (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → ℕ) (VP : List (VFun ℕ)) (k : ℕ) (ro : RegOps) (H : Once.Spec.Name.CanonicalName → ℕ) (image : AbstractTrace) where
+  open Assemble ldConst fr VP k ro H image using (Live; module Live; Rel; lift; module CJ; module CE)
+  open AssembleJmp ldConst fr VP k ro H image using (frames-kept)
+  open AssembleBrt ldConst fr VP k ro H image using (SF; jump-SF)
   open Step {FS} {ℕ} Data.Nat._≟_ ldConst using (Mem; Env; set; run; outOf)
   open Machine {FS} {ℕ} Data.Nat._≟_ ldConst fr using (VState; vstate; module VState; stepS; Susp)
-  open Calls ldConst fr VP k ro image using (FunP; module FunP; Frames; keepsA)
+  open Calls ldConst fr VP k ro H image using (FunP; module FunP; Frames; keepsA)
   open Once.LinCore.VCode.Emit.Placed.Placed fmt {FS} {ℕ} Data.Nat._≟_ ldConst fr VP using (At; AtS; stayS)
-  module CT (P : FunP) = JointTagJ ldConst fr VP k ro (FunP.B P) (FunP.owner P) (FunP.fb P) (FunP.col P) (FunP.us P) (FunP.LI P) (FunP.Pm P) (FunP.ps P) (FunP.nb P) image (FunP.FR P) (FunP.gpfit P) (FunP.slfit P) (FunP.bufit P)
-  module CBK (P : FunP) = JointBrK ldConst fr VP k ro (FunP.B P) (FunP.owner P) (FunP.fb P) (FunP.col P) (FunP.us P) (FunP.LI P) (FunP.Pm P) (FunP.ps P) (FunP.nb P) image (FunP.FR P) (FunP.gpfit P) (FunP.slfit P) (FunP.bufit P)
+  module CT (P : FunP) = JointTagJ ldConst fr VP k ro (FunP.B P) (FunP.owner P) (FunP.fb P) (FunP.col P) (FunP.us P) (FunP.LI P) (FunP.Pm P) (FunP.ps P) (FunP.nb P) image (FunP.FR P) (FunP.Bl P) (FunP.gpfit P) (FunP.slfit P) (FunP.bufit P)
+  module CBK (P : FunP) = JointBrK ldConst fr VP k ro (FunP.B P) (FunP.owner P) (FunP.fb P) (FunP.col P) (FunP.us P) (FunP.LI P) (FunP.Pm P) (FunP.ps P) (FunP.nb P) image (FunP.FR P) (FunP.Bl P) (FunP.gpfit P) (FunP.slfit P) (FunP.bufit P)
   private
     module CW (P : FunP) = Walk none (FunP.LI P) (FunP.Pm P)
 
@@ -78,7 +79,7 @@ module AssembleTagJ (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun �
         a₂ = subst (λ z → AtS (FunP.fn P) z (stepS VP σ₁)) (proj₂ a₁′) (stayS (FunP.fn P) σ₁ (proj₁ a₁′) tt)
         R : Rel (stepS VP σ₁) (proj₁ (proj₂ J))
         R = lift L (proj₁ (proj₂ (proj₂ (proj₂ J))))
-                 (subst (λ st₀ → Frames (FunP.B P) (keepsA P) st₀ (proj₁ (proj₂ J))) (sym (proj₂ sf)) (proj₂ (proj₂ (proj₂ (proj₂ (proj₂ J))))))
+                 (subst (λ st₀ → Frames (FunP.B P) (keepsA P) (FunP.h P) st₀ (proj₁ (proj₂ J))) (sym (proj₂ sf)) (proj₂ (proj₂ (proj₂ (proj₂ (proj₂ J))))))
                  (proj₁ sf) a₂
     in proj₁ J , proj₁ (proj₂ J) , proj₁ (proj₂ (proj₂ J))
        , subst (λ σ′ → Rel (stepS VP σ′) (proj₁ (proj₂ J))) (sym s₁) R

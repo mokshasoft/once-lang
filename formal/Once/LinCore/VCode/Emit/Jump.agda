@@ -17,6 +17,7 @@
 
 open import Data.Nat using (ℕ; suc; _+_; _<_; _≤_; _<ᵇ_; _≡ᵇ_)
 open import Data.Bool using (_∧_; Bool; true; false; if_then_else_; _∨_)
+open import Data.List.Relation.Unary.All using (All)
 open import Data.List using (List; []; _∷_; _++_; length)
 open import Data.Maybe using (Maybe; just)
 open import Data.Product.Base using (Σ; _×_; _,_; proj₁; proj₂)
@@ -330,7 +331,7 @@ module Differ (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : Re
 -- ★ (D598) the target block, as the layout and the checker leave it — over the layout alone (no program, no
 -- frames), so a function's record (EmitCall's FunP) can carry it for each of its blocks
 module JumpBlock (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : RegOps) (B : ℕ) (owner : EntryId) (fb : ℕ) (col : ℕ → ℕ) (us : List ℕ)
-                 (LI Pm ps : ℕ → List ℕ) (nb : ℕ) (image : AbstractTrace) where
+                 (LI Pm ps : ℕ → List ℕ) (nb : ℕ) (image : AbstractTrace) (Bl : AbstractInstr → Set) where
   open Once.LinCore.VCode.Compile.Emit.Emit fmt ldConst k ro using (module InFun)
   open InFun owner B fb col us using (codeC; lab)
   open JumpStep ldConst k ro B owner fb col us using (Uniq; Head)
@@ -351,6 +352,8 @@ module JumpBlock (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro :
       found  : find-label image (lab l) ≡ just pcB
       -- (D627) the block laid out after it is `suc l`
       atB    : At image pcB (instr-ctrl (c-label (lab l)) ∷ proj₁ (codeC ps (suc l) labB (VBlock.body b)))
+      -- plan 0.159 C12.4: what its code writes and calls is within the function's bound
+      belB   : All Bl (proj₁ (codeC ps (suc l) labB (VBlock.body b)))
       -- (D627) a block of the function; its label at one place; the next block's label after its code
       ltB    : l < nb
       onlyB  : ∀ p → fetch image p ≡ just (instr-ctrl (c-label (lab l))) → p ≡ pcB
@@ -359,13 +362,13 @@ module JumpBlock (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro :
 
 module JointJmp (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → ℕ) (VP : List (VFun ℕ))
                 (k : ℕ) (ro : RegOps) (B : ℕ) (owner : EntryId) (fb : ℕ) (col : ℕ → ℕ) (us : List ℕ) (LI Pm ps : ℕ → List ℕ) (nb : ℕ)
-                (image : AbstractTrace) (FR : ℕ)
+                (image : AbstractTrace) (FR : ℕ) (Bl : AbstractInstr → Set)
                 (gpfit : ∀ n → (col n <ᵇ k) ≡ true → (col n <ᵇ FrameSemantics.fs-gp FS) ≡ true)
                 (slfit : ∀ n → (col n <ᵇ k) ≡ false → (slot k B (col n) <ᵇ FR) ≡ true)
                 (bufit : ∀ j′ → j′ < suc B → (j′ <ᵇ FR) ≡ true) where
   open Step {FS} {ℕ} Data.Nat._≟_ ldConst using (Mem; module Mem; Env; gets; sets)
   open Machine {FS} {ℕ} Data.Nat._≟_ ldConst fr using (VState; vstate; stepS; blockAt; jumpS; faultS)
-  open Joint ldConst fr VP k ro B owner fb col us LI Pm ps nb image FR gpfit slfit
+  open Joint ldConst fr VP k ro B owner fb col us LI Pm ps nb image FR Bl gpfit slfit
     using (Run; module Run; fits; straight-flat; Flat; module Flat; flat-++; step-eq; vm-runs; Ends; Defined; FallAt)
   open Rel ldConst using (MemRel; module MemRel; module Names; cur)
   open Names k B using (rdC)
@@ -383,7 +386,7 @@ module JointJmp (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ �
   open Walk none LI Pm using (walk; jlive)
   open import Once.LinCore.VCode.Emit.Stop fmt {FS} using (HeapNS)
 
-  open JumpBlock ldConst k ro B owner fb col us LI Pm ps nb image using (BlockAt; module BlockAt)
+  open JumpBlock ldConst k ro B owner fb col us LI Pm ps nb image Bl using (BlockAt; module BlockAt)
 
   LS : LSQ Straight
   LS = record { q-ld = st-load ; q-st = st-store ; q-sig = st-sigop }
@@ -707,6 +710,7 @@ module JointJmp (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ �
         ; nx     = suc l
         ; lab    = labB
         ; at     = At-∷ image pcB _ _ atB
+        ; bel    = belB
         ; fall   = fallB }
 
   -- ★★ THE JUMP: the moves, the jump (none into the next block) and the label, the target block's `Run`

@@ -7,6 +7,7 @@
 -- past the instruction that uses it, and in both arms of the branch that tests it.
 ------------------------------------------------------------------------
 
+import Once.Spec.Name
 open import Data.Nat using (ℕ)
 open import Data.Bool using (Bool; true; false; if_then_else_; _∨_)
 open import Data.List using (List; []; _∷_)
@@ -33,9 +34,9 @@ open import Once.LinCore.VCode.Emit.Assemble fmt {FS} using (module Assemble)
 self : ∀ n → memN n (n ∷ []) ≡ true
 self n = cong (λ b → b ∨ false) (refl-ᵇ n)
 
-module OnceDeadJ (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → ℕ) (VP : List (VFun ℕ)) (k : ℕ) (ro : RegOps) (image : AbstractTrace) where
-  open Assemble ldConst fr VP k ro image using (module CE)
-  open Calls ldConst fr VP k ro image using (FunP; module FunP)
+module OnceDeadJ (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → ℕ) (VP : List (VFun ℕ)) (k : ℕ) (ro : RegOps) (H : Once.Spec.Name.CanonicalName → ℕ) (image : AbstractTrace) where
+  open Assemble ldConst fr VP k ro H image using (module CE)
+  open Calls ldConst fr VP k ro H image using (FunP; module FunP)
   open Once.LinCore.VCode.Compile.Emit.Emit fmt ldConst k ro using (countN; usesF)
   private
     module UO = Once.LinCore.VCode.Check.UsedOnce.Gen fmt {FS} ldConst k ro

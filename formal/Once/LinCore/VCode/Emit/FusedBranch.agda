@@ -9,6 +9,7 @@
 
 {-# OPTIONS --guardedness #-}
 
+import Once.Spec.Name
 open import Data.Nat using (ℕ; zero; suc; _+_; _≤_; _<_; z≤n; s≤s; _<ᵇ_; _⊔_; _∸_)
 import Data.Bool
 import Once.LinCore.VCode.Compile.Emit
@@ -58,7 +59,8 @@ open import Once.LinCore.VCode.Emit.StepSimulation fmt ans bw using (Seg; module
 open import Once.LinCore.Core.Syntax fmt using (Sig; module Sig)
 open import Once.SigOp.Info using (module SigOpInfo)
 import Once.LinCore.VCode.Emit.RegisterResidue
-open import Once.LinCore.VCode.Emit.Assemble fmt using (gets-total; module Assemble; module AssembleSt; module AssembleOp)
+open import Once.LinCore.VCode.Emit.Assemble fmt using (gets-total; module Assemble)
+open import Once.LinCore.VCode.Emit.AssembleWords fmt using (module AssembleSt; module AssembleOp)
 open import Once.LinCore.VCode.Emit.AssembleCtrl fmt using (module AssembleJmp; module AssembleBrt; module AssembleRet; module AssembleCall)
 open import Once.LinCore.VCode.Emit.SuspendedCallers fmt using (module Calls)
 open import Once.LinCore.VCode.Emit.RegisterSigop fmt using (module RegAns)
@@ -73,7 +75,7 @@ import Once.LinCore.VCode.Emit.FusedLoadBranch
 import Once.LinCore.VCode.Emit.Names
 
 module FusedBranches {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → ℕ) (VP : List (VFun ℕ))
-             (k : ℕ) (ro : RegOps) (image : AbstractTrace)
+             (k : ℕ) (ro : RegOps) (H : Once.Spec.Name.CanonicalName → ℕ) (image : AbstractTrace)
              -- (D656) the instantiation: what the emission inlines and where it reads, the arch computes and reads
              (I : Once.LinCore.VCode.Emit.RegisterResidue.Inst fmt {FS} ro) where
   open FlatMachine {FS} using (FlatState; module FlatState)
@@ -81,20 +83,20 @@ module FusedBranches {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → Abst
   open FlatEventTrace {FS} using (chain-ctrls)
   open Step {FS} {ℕ} Data.Nat._≟_ ldConst using (Mem; module Mem; Env; gets; kind)
   open Machine {FS} {ℕ} Data.Nat._≟_ ldConst fr using (VState; vstate; module VState; stepS; stepsS; blockAt; Susp; module Susp)
-  open Calls {FS} ldConst fr VP k ro image using (FunP; module FunP; module Top; chain-inv)
+  open Calls {FS} ldConst fr VP k ro H image using (FunP; module FunP; module Top; chain-inv)
   open Rel {FS} ldConst using (module MemRel)
-  open Assemble {FS} ldConst fr VP k ro image
-  open AssembleOp {FS} ldConst fr VP k ro image using (step-vop; step-vopR; step-fused; regX; module CVS; module CRS; module CFz; module CL; module CRX)
-  open AssembleBrt {FS} ldConst fr VP k ro image using (step-brt; step-leave; module CBK)
-  open AssembleTagJ {FS} ldConst fr VP k ro image using (step-tagJ; module CT)
+  open Assemble {FS} ldConst fr VP k ro H image
+  open AssembleOp {FS} ldConst fr VP k ro H image using (step-vop; step-vopR; step-fused; regX; module CVS; module CRS; module CFz; module CL; module CRX)
+  open AssembleBrt {FS} ldConst fr VP k ro H image using (step-brt; step-leave; module CBK)
+  open AssembleTagJ {FS} ldConst fr VP k ro H image using (step-tagJ; module CT)
   private
-    module OD = OnceDeadJ {FS} ldConst fr VP k ro image
-  open CmpSegJ {FS} ldConst fr VP k ro image using (module CmpSeg; RShape)
-  open CmpSegLitJ {FS} ldConst fr VP k ro image using (module CmpSegL)
-  open AssembleCmpJ {FS} ldConst fr VP k ro image using (CmpOut; module CmpOut; module CC)
+    module OD = OnceDeadJ {FS} ldConst fr VP k ro H image
+  open CmpSegJ {FS} ldConst fr VP k ro H image using (module CmpSeg; RShape)
+  open CmpSegLitJ {FS} ldConst fr VP k ro H image using (module CmpSegL)
+  open AssembleCmpJ {FS} ldConst fr VP k ro H image using (CmpOut; module CmpOut; module CC)
 
-  open Once.LinCore.VCode.Emit.Segment.Segments fmt ans bw {FS} ldConst fr VP k ro image I
-  open Once.LinCore.VCode.Emit.FusedLoadBranch.FusedLoadBranches fmt ans bw {FS} ldConst fr VP k ro image I using (module BrArms)
+  open Once.LinCore.VCode.Emit.Segment.Segments fmt ans bw {FS} ldConst fr VP k ro H image I
+  open Once.LinCore.VCode.Emit.FusedLoadBranch.FusedLoadBranches fmt ans bw {FS} ldConst fr VP k ro H image I using (module BrArms)
   open Once.LinCore.VCode.Emit.Placed.Sizes fmt ldConst k ro using (code-buf)
   open Once.LinCore.VCode.Compile.Emit.Emit fmt ldConst k ro using (sizeC)
   private

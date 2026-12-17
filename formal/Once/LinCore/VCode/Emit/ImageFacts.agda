@@ -12,6 +12,7 @@
 
 {-# OPTIONS --guardedness #-}
 
+import Once.Spec.Name
 open import Once.Spec.Numerics using (TargetNum)
 open import Once.CCC.FrameSemantics using (FrameSemantics)
 
@@ -131,12 +132,13 @@ ne-go : ∀ {q} xs i → All NE xs → ft-go xs q i ≡ nothing
 ne-go []       i []       = refl
 ne-go {q} (x ∷ xs) i (p ∷ ps) = trans (cong (λ mo → ft-at mo xs q i) p) (ne-go xs (suc i) ps)
 
-module Entries (ldConst : ∀ {b} → Lit b → AbstractInstr) (ld : LdC ldConst) (k : ℕ) (ro : RegOps) (free : EntryId → Bool)
+module Entries (ldConst : ∀ {b} → Lit b → AbstractInstr) (ld : LdC ldConst) (k : ℕ) (ro : RegOps) (H : Once.Spec.Name.CanonicalName → ℕ) (free : EntryId → Bool)
                (fr : VFun ℕ → ℕ) where
-  open Once.LinCore.VCode.Compile.Emit.Emit fmt ldConst k ro using (bufOf; colOf; usesF; module InFun; inRegsN; retsF; saveIf)
-  open Once.LinCore.VCode.Compile.Emit.Emit.Prog fmt ldConst k ro free using (funC; funsC; progC; frOf)
+  open Once.LinCore.VCode.Compile.Emit.Emit fmt ldConst k ro using (bufOf; usesF; module InFun; inRegsN; retsF; saveIf)
+  open Once.LinCore.VCode.Compile.Emit.EmitAt fmt ldConst k ro H using (colOf)
+  open Once.LinCore.VCode.Compile.Emit.EmitAt.Prog fmt ldConst k ro H free using (funC; funsC; progC; frOf)
   open Machine {FS} {ℕ} Data.Nat._≟_ ldConst fr using (findFn)
-  open Forms ldConst ld k ro free using (bodyOf; bodyO; restO)
+  open Forms ldConst ld k ro H free using (bodyOf; bodyO; restO)
 
   -- a body, a function's code but its entry: no entry
   bodyNE : ∀ f → All NE (bodyOf f)
@@ -190,13 +192,13 @@ module Entries (ldConst : ∀ {b} → Lit b → AbstractInstr) (ld : LdC ldConst
 
 
 
-module Labels (ldConst : ∀ {b} → Lit b → AbstractInstr) (ld : LdC ldConst) (k : ℕ) (ro : RegOps) (free : EntryId → Bool)
+module Labels (ldConst : ∀ {b} → Lit b → AbstractInstr) (ld : LdC ldConst) (k : ℕ) (ro : RegOps) (H : Once.Spec.Name.CanonicalName → ℕ) (free : EntryId → Bool)
               (owner : EntryId) (B fb : ℕ) (col : ℕ → ℕ) (us : List ℕ) where
   open Once.LinCore.VCode.Compile.Emit.Emit fmt ldConst k ro using (module InFun; inRegsN)
   open InFun owner B fb col us
   open Once.LinCore.VCode.Emit.View.View fmt ldConst k ro owner B fb col us using (brI; Ways; codeI)
   private
-    module FI = Forms.In ldConst ld k ro free owner B fb col us
+    module FI = Forms.In ldConst ld k ro H free owner B fb col us
 
   -- ★ a code from counter `m`: no label `L`, when `L` is no stub from `m` on; its counter past `m`
   codeNL : ∀ L ps nx m c → (∀ m′ → m ≤ m′ → (lab m′ ≡ᵇᴵ L) ≡ false) → All (NL L) (proj₁ (codeC ps nx m c))
@@ -280,12 +282,12 @@ nl-go {L} (x ∷ xs) i (p ∷ ps) = go (label-of? x) refl
     go nothing  e = nl-go xs (suc i) ps
     go (just m) e = trans (cong (λ b → fl-label-match b xs L i) (NL.nl-f p m e)) (nl-go xs (suc i) ps)
 
-module BlockLabels (ldConst : ∀ {b} → Lit b → AbstractInstr) (ld : LdC ldConst) (k : ℕ) (ro : RegOps) (free : EntryId → Bool)
+module BlockLabels (ldConst : ∀ {b} → Lit b → AbstractInstr) (ld : LdC ldConst) (k : ℕ) (ro : RegOps) (H : Once.Spec.Name.CanonicalName → ℕ) (free : EntryId → Bool)
                    (owner : EntryId) (B fb : ℕ) (col : ℕ → ℕ) (us : List ℕ) where
   open Once.LinCore.VCode.Compile.Emit.Emit fmt ldConst k ro using (module InFun; inRegsN)
   open InFun owner B fb col us
   private
-    module LB = Labels ldConst ld k ro free owner B fb col us
+    module LB = Labels ldConst ld k ro H free owner B fb col us
 
   -- the blocks from label `l`, counter `m`: no label `L`, when no block label and no stub from `m` is `L`
   blocksNL : ∀ L ps l m bs → (∀ l′ → l ≤ l′ → (lab l′ ≡ᵇᴵ L) ≡ false) → (∀ m′ → m ≤ m′ → (lab m′ ≡ᵇᴵ L) ≡ false)
@@ -384,14 +386,15 @@ record Landed (img : AbstractTrace) (L : LabelId) (T : ℕ → ℕ → Set) : Se
 to-landed : ∀ {img L T} → (Σ ℕ λ pcB → Σ ℕ λ labB → find-label img L ≡ just pcB × T pcB labB) → Landed img L T
 to-landed (pc , lb , fd , tl) = landed pc lb fd tl
 
-module FunLabels (ldConst : ∀ {b} → Lit b → AbstractInstr) (ld : LdC ldConst) (k : ℕ) (ro : RegOps) (free : EntryId → Bool)
+module FunLabels (ldConst : ∀ {b} → Lit b → AbstractInstr) (ld : LdC ldConst) (k : ℕ) (ro : RegOps) (H : Once.Spec.Name.CanonicalName → ℕ) (free : EntryId → Bool)
                  (fr : VFun ℕ → ℕ) where
-  open Once.LinCore.VCode.Compile.Emit.Emit fmt ldConst k ro using (bufOf; colOf; usesF; module InFun; inRegsN; retsF; saveIf)
-  open Once.LinCore.VCode.Compile.Emit.Emit.Prog fmt ldConst k ro free using (funC; funsC; progC; frOf)
+  open Once.LinCore.VCode.Compile.Emit.Emit fmt ldConst k ro using (bufOf; usesF; module InFun; inRegsN; retsF; saveIf)
+  open Once.LinCore.VCode.Compile.Emit.EmitAt fmt ldConst k ro H using (colOf)
+  open Once.LinCore.VCode.Compile.Emit.EmitAt.Prog fmt ldConst k ro H free using (funC; funsC; progC; frOf)
   open Machine {FS} {ℕ} Data.Nat._≟_ ldConst fr using (findFn)
   module IF (f : VFun ℕ) = InFun (VFun.name f) (bufOf f) (frOf f) (colOf f) (usesF f)
-  module BL (f : VFun ℕ) = BlockLabels ldConst ld k ro free (VFun.name f) (bufOf f) (frOf f) (colOf f) (usesF f)
-  module LB (f : VFun ℕ) = Labels ldConst ld k ro free (VFun.name f) (bufOf f) (frOf f) (colOf f) (usesF f)
+  module BL (f : VFun ℕ) = BlockLabels ldConst ld k ro H free (VFun.name f) (bufOf f) (frOf f) (colOf f) (usesF f)
+  module LB (f : VFun ℕ) = Labels ldConst ld k ro H free (VFun.name f) (bufOf f) (frOf f) (colOf f) (usesF f)
 
   psOf : VFun ℕ → ℕ → List ℕ
   psOf f = IF.paramsAt f (VFun.blocks f)
@@ -561,13 +564,13 @@ module FunLabels (ldConst : ∀ {b} → Lit b → AbstractInstr) (ld : LdC ldCon
 -- ★★ (D601) LABELS COUNTED: a label occurring once is where the scan lands
 ----------------------------------------------------------------------
 
-module Counts (ldConst : ∀ {b} → Lit b → AbstractInstr) (ld : LdC ldConst) (k : ℕ) (ro : RegOps) (free : EntryId → Bool)
+module Counts (ldConst : ∀ {b} → Lit b → AbstractInstr) (ld : LdC ldConst) (k : ℕ) (ro : RegOps) (H : Once.Spec.Name.CanonicalName → ℕ) (free : EntryId → Bool)
               (owner : EntryId) (B fb : ℕ) (col : ℕ → ℕ) (us : List ℕ) (t : ℕ) where
   open Once.LinCore.VCode.Compile.Emit.Emit fmt ldConst k ro using (module InFun; inRegsN)
   open InFun owner B fb col us
   open Once.LinCore.VCode.Emit.View.View fmt ldConst k ro owner B fb col us using (brI; Ways; codeI)
   private
-    module FI = Forms.In ldConst ld k ro free owner B fb col us
+    module FI = Forms.In ldConst ld k ro H free owner B fb col us
 
   L = lab t
 
@@ -718,13 +721,14 @@ NamesU : List (VFun ℕ) → Set
 NamesU []       = Data.Unit.⊤
 NamesU (f ∷ fs) = All (λ g → VFun.name f ≢ VFun.name g) fs × NamesU fs
 
-module ImageCnt (ldConst : ∀ {b} → Lit b → AbstractInstr) (ld : LdC ldConst) (k : ℕ) (ro : RegOps) (free : EntryId → Bool)
+module ImageCnt (ldConst : ∀ {b} → Lit b → AbstractInstr) (ld : LdC ldConst) (k : ℕ) (ro : RegOps) (H : Once.Spec.Name.CanonicalName → ℕ) (free : EntryId → Bool)
                 (fr : VFun ℕ → ℕ) where
-  open Once.LinCore.VCode.Compile.Emit.Emit fmt ldConst k ro using (bufOf; colOf; usesF; module InFun; inRegsN; retsF; saveIf)
-  open Once.LinCore.VCode.Compile.Emit.Emit.Prog fmt ldConst k ro free using (funC; funsC; progC; frOf)
+  open Once.LinCore.VCode.Compile.Emit.Emit fmt ldConst k ro using (bufOf; usesF; module InFun; inRegsN; retsF; saveIf)
+  open Once.LinCore.VCode.Compile.Emit.EmitAt fmt ldConst k ro H using (colOf)
+  open Once.LinCore.VCode.Compile.Emit.EmitAt.Prog fmt ldConst k ro H free using (funC; funsC; progC; frOf)
   private
-    module FL = FunLabels ldConst ld k ro free fr
-    module CN (f : VFun ℕ) (t : ℕ) = Counts ldConst ld k ro free (VFun.name f) (bufOf f) (frOf f) (colOf f) (usesF f) t
+    module FL = FunLabels ldConst ld k ro H free fr
+    module CN (f : VFun ℕ) (t : ℕ) = Counts ldConst ld k ro H free (VFun.name f) (bufOf f) (frOf f) (colOf f) (usesF f) t
 
   -- a function: its own labels once at most, another owner's none
   funCnt-own : ∀ f t → cnt (labOf (VFun.name f) t) (funC f) ≤ 1

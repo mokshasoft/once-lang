@@ -24,6 +24,7 @@
 
 {-# OPTIONS --guardedness #-}
 
+import Once.Spec.Name
 open import Data.Nat using (ℕ; _+_; _<_)
 import Data.Nat
 import Data.Nat.Properties
@@ -70,7 +71,7 @@ lab0 ldConst k ro owner B fb col us ps m (b ∷ bs) _ = refl
 ------------------------------------------------------------------------
 
 module Start {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → ℕ) (VP : List (VFun ℕ))
-             (k : ℕ) (ro : RegOps) (image : AbstractTrace) (mainF : VFun ℕ)
+             (k : ℕ) (ro : RegOps) (H : Once.Spec.Name.CanonicalName → ℕ) (image : AbstractTrace) (mainF : VFun ℕ)
              (entry-frame : FrameSemantics.Frame FS) (entry-regs : Registers FS) where
   open FlatMachine {FS} using (FlatState; module FlatState; mkFlat; flat-exec-instr; fetch)
   open FlatStepsAPI {FS} using (FlatSteps; []; _∷_)
@@ -101,8 +102,8 @@ module Start {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInst
   sl = refl
 
   -- ★ fst: the first step, the image's `c-start` (at the sizing)
-  fst : ∀ free → image ≡ Once.LinCore.VCode.Compile.Emit.Emit.Prog.progC fmt ldConst k ro free mainF VP
-      → fr mainF ≡ Once.LinCore.VCode.Compile.Emit.Emit.Prog.frOf fmt ldConst k ro free mainF → FlatSteps image 1 start-fs fs₁
+  fst : ∀ free → image ≡ Once.LinCore.VCode.Compile.Emit.EmitAt.Prog.progC fmt ldConst k ro H free mainF VP
+      → fr mainF ≡ Once.LinCore.VCode.Compile.Emit.EmitAt.Prog.frOf fmt ldConst k ro H free mainF → FlatSteps image 1 start-fs fs₁
   fst free img fq = (refl , trans (cong (λ im → fetch im 0) img)
                              (cong (λ b → just (instr-ctrl (c-start b start-stack-words))) (sym fq))) ∷ []
 
@@ -113,24 +114,25 @@ module Start {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInst
 -- `P` is main's parameters: `VCode.Emit.Step.Steps.ImageFacts.funP mainF okM (inj₁ refl) …`, whose fields are
 -- these by definition (`MainP`, every field `refl` there)
 module Init {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → ℕ) (VP : List (VFun ℕ))
-            (k : ℕ) (ro : RegOps) (free : EntryId → Bool) (image : AbstractTrace)
+            (k : ℕ) (ro : RegOps) (H : Once.Spec.Name.CanonicalName → ℕ) (free : EntryId → Bool) (image : AbstractTrace)
             (entry-frame : FrameSemantics.Frame FS) (entry-regs : Registers FS)
             (mainF : VFun ℕ)
-            (img : image ≡ Once.LinCore.VCode.Compile.Emit.Emit.Prog.progC fmt ldConst k ro free mainF VP)
-            (fq : fr mainF ≡ Once.LinCore.VCode.Compile.Emit.Emit.Prog.frOf fmt ldConst k ro free mainF)
+            (img : image ≡ Once.LinCore.VCode.Compile.Emit.EmitAt.Prog.progC fmt ldConst k ro H free mainF VP)
+            (fq : fr mainF ≡ Once.LinCore.VCode.Compile.Emit.EmitAt.Prog.frOf fmt ldConst k ro H free mainF)
             -- main's checker result, its returns with an empty stack, no parameters
-            (okM : Once.LinCore.VCode.Check.Soundness.Valid.validF fmt ldConst k ro mainF ≡ true)
+            (okM : Once.LinCore.VCode.Check.Soundness.Valid.validF fmt ldConst k ro H mainF ≡ true)
             (rtM : Once.LinCore.VCode.Check.Soundness.retF fmt nothing mainF ≡ true)
             (pmM : VFun.params mainF ≡ []) where
   open FlatMachine {FS} using (FlatState; module FlatState; fetch)
-  open Once.LinCore.VCode.Emit.Assemble.Assemble fmt {FS} ldConst fr VP k ro image using (Live; Rel; module CJ)
-  open Once.LinCore.VCode.Emit.SuspendedCallers.Calls fmt {FS} ldConst fr VP k ro image using (FunP; module FunP; bottom)
-  open Once.LinCore.VCode.Compile.Emit.Emit fmt ldConst k ro using (bufOf; colOf; usesF; module InFun)
-  open Once.LinCore.VCode.Compile.Emit.Emit.Prog fmt ldConst k ro free using (progC; funsC; frOf)
-  open Once.LinCore.VCode.Check.Soundness.Valid fmt ldConst k ro using (module OfValid)
+  open Once.LinCore.VCode.Emit.Assemble.Assemble fmt {FS} ldConst fr VP k ro H image using (Live; Rel; module CJ)
+  open Once.LinCore.VCode.Emit.SuspendedCallers.Calls fmt {FS} ldConst fr VP k ro H image using (FunP; module FunP; bottom)
+  open Once.LinCore.VCode.Compile.Emit.Emit fmt ldConst k ro using (bufOf; usesF; module InFun)
+  open Once.LinCore.VCode.Compile.Emit.EmitAt fmt ldConst k ro H using (colOf)
+  open Once.LinCore.VCode.Compile.Emit.EmitAt.Prog fmt ldConst k ro H free using (progC; funsC; frOf)
+  open Once.LinCore.VCode.Check.Soundness.Valid fmt ldConst k ro H using (module OfValid)
   open Once.LinCore.VCode.Compile.Alloc fmt using (none; module Walk)
   open Once.LinCore.VCode.Compile.Check fmt using (apart; module Defd)
-  open Start {FS} ldConst fr VP k ro image mainF entry-frame entry-regs using (start-fs; fs₁; v₀; se; sl; fst)
+  open Start {FS} ldConst fr VP k ro H image mainF entry-frame entry-regs using (start-fs; fs₁; v₀; se; sl; fst)
 
   nm = VFun.name mainF
   bs = VFun.blocks mainF

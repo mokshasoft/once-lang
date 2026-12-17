@@ -14,6 +14,7 @@
 -- is dead past the SigOp (used once there, `UsedOnce.dead-seq`), so no arm reads it.
 ------------------------------------------------------------------------
 
+import Once.Spec.Name
 open import Data.Nat using (ℕ; _<ᵇ_; _≡ᵇ_)
 open import Data.Bool using (Bool; true; false; _∧_; if_then_else_)
 open import Data.List using (List; []; _∷_)
@@ -38,7 +39,8 @@ open import Once.LinCore.VCode.Syntax fmt using (module Step; module Machine; VF
 open import Once.LinCore.VCode.Compile.Alloc fmt using (memN; unionN; minusN; none; module Walk)
 open import Once.LinCore.VCode.Emit.Names fmt using (mem-unionˡ; mem-unionʳ; mem-minus; not-one)
 open import Once.LinCore.VCode.Emit.SuspendedCallers fmt {FS} using (module Calls)
-open import Once.LinCore.VCode.Emit.Assemble fmt {FS} using (module Assemble; module AssembleOp)
+open import Once.LinCore.VCode.Emit.Assemble fmt {FS} using (module Assemble)
+open import Once.LinCore.VCode.Emit.AssembleWords fmt {FS} using (module AssembleOp)
 open import Once.LinCore.VCode.Emit.AssembleCmp fmt {FS} using (module AssembleCmpJ)
 open import Once.LinCore.VCode.Emit.AssembleLit fmt {FS} using (module AssembleLitJ)
 open import Once.LinCore.VCode.Emit.CmpSeg fmt {FS} using (module CmpSegJ; unF-r)
@@ -53,16 +55,16 @@ private
   t≢f : true ≡ false → ⊥
   t≢f ()
 
-module CmpSegLitJ (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → ℕ) (VP : List (VFun ℕ)) (k : ℕ) (ro : RegOps) (image : AbstractTrace) where
-  open Assemble ldConst fr VP k ro image using (Live; module Live; module CE; module CJ; module CFu; LitC)
-  open AssembleOp ldConst fr VP k ro image using (regXby; module CFz)
-  open AssembleCmpJ ldConst fr VP k ro image using (module StepCmp; CmpOut; module CC)
-  open AssembleLitJ ldConst fr VP k ro image using (module LitStep)
-  open CmpSegJ ldConst fr VP k ro image using (module CmpFacts; module UO; module CW)
-  open Calls ldConst fr VP k ro image using (FunP; module FunP)
+module CmpSegLitJ (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → ℕ) (VP : List (VFun ℕ)) (k : ℕ) (ro : RegOps) (H : Once.Spec.Name.CanonicalName → ℕ) (image : AbstractTrace) where
+  open Assemble ldConst fr VP k ro H image using (Live; module Live; module CE; module CJ; module CFu; LitC)
+  open AssembleOp ldConst fr VP k ro H image using (regXby; module CFz)
+  open AssembleCmpJ ldConst fr VP k ro H image using (module StepCmp; CmpOut; module CC)
+  open AssembleLitJ ldConst fr VP k ro H image using (module LitStep)
+  open CmpSegJ ldConst fr VP k ro H image using (module CmpFacts; module UO; module CW)
+  open Calls ldConst fr VP k ro H image using (FunP; module FunP)
   open Step {FS} {ℕ} Data.Nat._≟_ ldConst using (Mem; module Mem; Env)
   open Machine {FS} {ℕ} Data.Nat._≟_ ldConst fr using (VState; vstate; stepS)
-  module CL (P : FunP) = JointCmpL ldConst fr VP k ro (FunP.B P) (FunP.owner P) (FunP.fb P) (FunP.col P) (FunP.us P) (FunP.LI P) (FunP.Pm P) (FunP.ps P) (FunP.nb P) image (FunP.FR P) (FunP.gpfit P) (FunP.slfit P) (FunP.bufit P)
+  module CL (P : FunP) = JointCmpL ldConst fr VP k ro (FunP.B P) (FunP.owner P) (FunP.fb P) (FunP.col P) (FunP.us P) (FunP.LI P) (FunP.Pm P) (FunP.ps P) (FunP.nb P) image (FunP.FR P) (FunP.Bl P) (FunP.gpfit P) (FunP.slfit P) (FunP.bufit P)
 
   module CmpSegL (I : Inst ro) (lc : LitC) {d n s as a t a′ t′ l₀ a₀ l₁ a₁ frm bl e m st fs}
                  (L : Live (vstate frm bl (vlit {b = int} d (+ n) ⨾ vop s as (a ∷ []) ⨾ vnz t a′ ⨾ brt t′ l₀ a₀ l₁ a₁) e m st) fs)

@@ -10,11 +10,12 @@
 -- frames and the placement kept. `VCode.Emit.Fusions` picks it.
 ------------------------------------------------------------------------
 
+import Once.Spec.Name
 open import Data.Nat using (ℕ; suc; _≤_; _<_; z≤n; s≤s; _≡ᵇ_)
 open import Data.Bool using (Bool; true; false; _∧_; _∨_; if_then_else_)
 open import Data.List using (List; []; _∷_; _++_; length)
 open import Data.List.Relation.Unary.All using (All; []; _∷_)
-open import Data.List.Relation.Unary.All.Properties using (++⁺)
+open import Data.List.Relation.Unary.All.Properties using (++⁺; ++⁻ˡ)
 open import Data.Maybe using (Maybe; just; nothing)
 open import Data.Product.Base using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.Sum.Base using (inj₁)
@@ -43,7 +44,8 @@ open import Once.LinCore.VCode.Syntax fmt using (module Step; module Machine; VF
 open import Once.LinCore.VCode.Layers fmt ans bw using (vctrl)
 open import Once.LinCore.VCode.Compile.Alloc fmt using (memN; useI; none; module Walk)
 open import Once.LinCore.VCode.Emit.SuspendedCallers fmt using (module Calls)
-open import Once.LinCore.VCode.Emit.Assemble fmt using (module Assemble; module AssembleOp; module RunFrames; gets-total)
+open import Once.LinCore.VCode.Emit.Assemble fmt using (module Assemble; module RunFrames; gets-total)
+open import Once.LinCore.VCode.Emit.AssembleWords fmt using (module AssembleOp)
 open import Once.LinCore.VCode.Emit.AssembleLit fmt using (module AssembleLitJ)
 open import Once.LinCore.VCode.Compile.Check fmt using (subN)
 open import Once.LinCore.VCode.Emit.Jump fmt using (subN-mem)
@@ -60,22 +62,22 @@ private
   ∧-r = Once.LinCore.VCode.Check.Soundness.∧-r fmt
 
 module FusedTags {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → ℕ) (VP : List (VFun ℕ))
-                 (k : ℕ) (ro : RegOps) (image : AbstractTrace) (I : Inst {FS} ro) where
+                 (k : ℕ) (ro : RegOps) (H : Once.Spec.Name.CanonicalName → ℕ) (image : AbstractTrace) (I : Inst {FS} ro) where
   open FlatMachine {FS} using (FlatState; present)
   open FlatStepsAPI {FS} using (FlatSteps)
   open Step {FS} {ℕ} Data.Nat._≟_ ldConst using (Mem; module Mem; Env; gets; set)
   open Machine {FS} {ℕ} Data.Nat._≟_ ldConst fr using (VState; vstate; stepS; stepsS)
-  open Calls {FS} ldConst fr VP k ro image using (FunP; module FunP)
-  open Assemble {FS} ldConst fr VP k ro image using (Live; module Live; Rel; lift; LitC; module CE; module CFu; module CJ)
-  open AssembleOp {FS} ldConst fr VP k ro image using (regXby; rk-by; module CRS; module CRX; module CFz)
-  open RunFrames {FS} ldConst fr VP k ro image using (frames-run)
-  open AssembleLitJ {FS} ldConst fr VP k ro image using (inlL-ops; ne-B; module LitStep)
-  open CmpSegJ {FS} ldConst fr VP k ro image using (RShape; module CI)
-  open Once.LinCore.VCode.Emit.Segment.Segments fmt ans bw {FS} ldConst fr VP k ro image I using (ArmSeg; seg2; consSeg; qt2; obsR; obV; ite0)
+  open Calls {FS} ldConst fr VP k ro H image using (FunP; module FunP)
+  open Assemble {FS} ldConst fr VP k ro H image using (Live; module Live; Rel; lift; LitC; module CE; module CFu; module CJ)
+  open AssembleOp {FS} ldConst fr VP k ro H image using (regXby; rk-by; module CRS; module CRX; module CFz)
+  open RunFrames {FS} ldConst fr VP k ro H image using (frames-run)
+  open AssembleLitJ {FS} ldConst fr VP k ro H image using (inlL-ops; ne-B; module LitStep)
+  open CmpSegJ {FS} ldConst fr VP k ro H image using (RShape; module CI)
+  open Once.LinCore.VCode.Emit.Segment.Segments fmt ans bw {FS} ldConst fr VP k ro H image I using (ArmSeg; seg2; consSeg; qt2; obsR; obV; ite0)
   open Once.LinCore.VCode.Compile.Emit.Emit fmt ldConst k ro using (sizeC; bufI)
   private
-    module OD = OnceDeadJ {FS} ldConst fr VP k ro image
-  module CT (P : FunP) = JointTagOp {FS} ldConst fr VP k ro (FunP.B P) (FunP.owner P) (FunP.fb P) (FunP.col P) (FunP.us P) (FunP.LI P) (FunP.Pm P) (FunP.ps P) (FunP.nb P) image (FunP.FR P) (FunP.gpfit P) (FunP.slfit P)
+    module OD = OnceDeadJ {FS} ldConst fr VP k ro H image
+  module CT (P : FunP) = JointTagOp {FS} ldConst fr VP k ro (FunP.B P) (FunP.owner P) (FunP.fb P) (FunP.col P) (FunP.us P) (FunP.LI P) (FunP.Pm P) (FunP.ps P) (FunP.nb P) image (FunP.FR P) (FunP.Bl P) (FunP.gpfit P) (FunP.slfit P)
 
   -- a straight step, then two more: a segment, over abstract states (as `Segment.seg2`)
   segL2 : ∀ {σ₀ σ τ₁ τ₂ : VState} {fs} → stepS VP σ₀ ≡ σ → stepS VP σ ≡ τ₁ → stepS VP τ₁ ≡ τ₂ → obV σ ≡ obV τ₁ → obV τ₁ ≡ obV τ₂
@@ -127,7 +129,7 @@ module FusedTags {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → Abstract
     Fr = ++⁺ (CRS.vopR-allM P {Free {FS}} (λ _ _ _ _ → tt) (λ _ _ _ _ _ → tt) mf s′ as t cc ars (λ _ _ → tt) oe) ((λ _ _ → tt) ∷ [])
     FB : All (FreeB {FS} (FunP.B P)) TA.t₀
     FB = ++⁺ (CRS.vopR-allM P {FreeB {FS} (FunP.B P)} (λ _ _ _ _ → tt) (λ _ _ _ _ _ → tt) mf s′ as t cc ars (λ _ _ → ne-B (FunP.B P) (FunP.col P t)) oe) ((λ _ _ → tt) ∷ [])
-    frames′ = frames-run TA.t₀ TA.Kp (free-run TA.t₀ Fr fs) (freeB-run (FunP.B P) TA.t₀ FB fs) (Live.frames L)
+    frames′ = frames-run TA.t₀ TA.Kp (++⁻ˡ TA.t₀ (CT.OpIn.bel {P} In)) (free-run TA.t₀ Fr fs) (freeB-run (FunP.B P) TA.t₀ FB fs) (Live.frames L)
     pos2 : Once.LinCore.VCode.Emit.Placed.Pos fmt (FunP.fn P) c
     pos2 = Once.LinCore.VCode.Emit.Placed.pos-tail fmt {F = FunP.fn P} (Once.LinCore.VCode.Emit.Placed.pos-tail fmt {F = FunP.fn P} posS)
     R : Rel TA.σ₂ (runS {FS} TA.t₀ fs)

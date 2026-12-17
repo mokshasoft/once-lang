@@ -15,10 +15,12 @@
 -- `Inst.inl`).
 ------------------------------------------------------------------------
 
+import Once.Spec.Name
 open import Data.Nat using (ℕ; suc; _<ᵇ_; _≤_)
 open import Data.Bool using (Bool; true; false; if_then_else_; _∧_; _∨_)
 open import Data.List using (List; []; _∷_; _++_; length)
 open import Data.List.Relation.Unary.All using (All)
+open import Data.List.Relation.Unary.All.Properties using (++⁻ˡ)
 open import Data.Maybe using (Maybe; just; nothing)
 open import Data.Product.Base using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.Sum.Base using (inj₁)
@@ -44,7 +46,8 @@ open import Once.LinCore.Core.Syntax fmt using (Sig; module Sig)
 open import Once.LinCore.VCode.Syntax fmt using (module Step; module Machine; VFun; VCode; vlit; vop; _⨾_)
 open import Once.LinCore.VCode.Compile.Alloc fmt using (memN; unionN; none; module Walk)
 open import Once.LinCore.VCode.Emit.SuspendedCallers fmt {FS} using (module Calls)
-open import Once.LinCore.VCode.Emit.Assemble fmt {FS} using (module Assemble; module AssembleOp; module RunFrames; gets-total)
+open import Once.LinCore.VCode.Emit.Assemble fmt {FS} using (module Assemble; module RunFrames; gets-total)
+open import Once.LinCore.VCode.Emit.AssembleWords fmt {FS} using (module AssembleOp)
 open import Once.LinCore.VCode.Emit.RegisterResidue fmt {FS} using (Inst; module Inst)
 open import Once.LinCore.VCode.Emit.RegisterSigop fmt {FS} using (module RegAns; kp-rsig)
 open import Once.LinCore.VCode.Emit.Joint fmt {FS} using (Keeps; kp-load; kp-store)
@@ -58,13 +61,13 @@ open FlatStepsAPI {FS} using (FlatSteps)
 open FlatEventTrace {FS} using (chain-ctrls)
 open FlatMachine {FS} using (FlatState)
 
-module AssembleLitJ (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → ℕ) (VP : List (VFun ℕ)) (k : ℕ) (ro : RegOps) (image : AbstractTrace) where
-  open Assemble ldConst fr VP k ro image using (Live; module Live; Rel; lift; module CJ; module CE; LitC)
-  open AssembleOp ldConst fr VP k ro image using (regXby; module CRS; module CFz; rk-by)
-  open RunFrames ldConst fr VP k ro image using (frames-run)
+module AssembleLitJ (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → ℕ) (VP : List (VFun ℕ)) (k : ℕ) (ro : RegOps) (H : Once.Spec.Name.CanonicalName → ℕ) (image : AbstractTrace) where
+  open Assemble ldConst fr VP k ro H image using (Live; module Live; Rel; lift; module CJ; module CE; LitC)
+  open AssembleOp ldConst fr VP k ro H image using (regXby; module CRS; module CFz; rk-by)
+  open RunFrames ldConst fr VP k ro H image using (frames-run)
   open Step {FS} {ℕ} Data.Nat._≟_ ldConst using (Mem; module Mem; Env; set; run; opRun)
   open Machine {FS} {ℕ} Data.Nat._≟_ ldConst fr using (VState; vstate; module VState; stepS; Susp)
-  open Calls ldConst fr VP k ro image using (FunP; module FunP)
+  open Calls ldConst fr VP k ro H image using (FunP; module FunP)
 
   ne-B : ∀ b c → ¬ slot k b c ≡ b
   ne-B b c e = slot-past k b c (Data.Nat.Properties.n<1+n b) (sym e)
@@ -127,7 +130,9 @@ module AssembleLitJ (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun �
           Fr = CRS.vopR-allM P {Free} (λ _ _ _ _ → tt) (λ _ _ _ _ _ → tt) mf s as r c₀ ars (λ _ _ → tt) oe
           FB : All (FreeB (FunP.B P)) (t c₀ ars)
           FB = CRS.vopR-allM P {FreeB (FunP.B P)} (λ _ _ _ _ → tt) (λ _ _ _ _ _ → tt) mf s as r c₀ ars (λ _ _ → ne-B (FunP.B P) (FunP.col P r)) oe
-          frames′ = frames-run (t c₀ ars) Kp (free-run (t c₀ ars) Fr fs) (freeB-run (FunP.B P) (t c₀ ars) FB fs) (Live.frames L)
+          blT : All (FunP.Bl P) (t c₀ ars)
+          blT = ++⁻ˡ (t c₀ ars) (subst (All (FunP.Bl P)) (cong proj₁ (E (FunP.ps P) (CJ.Run.nx {P} Rn) (CJ.Run.lab {P} Rn))) (CJ.Run.bel {P} Rn))
+          frames′ = frames-run (t c₀ ars) Kp blT (free-run (t c₀ ars) Fr fs) (freeB-run (FunP.B P) (t c₀ ars) FB fs) (Live.frames L)
           pos2 = Once.LinCore.VCode.Emit.Placed.pos-tail fmt {F = FunP.fn P} (Once.LinCore.VCode.Emit.Placed.pos-tail fmt {F = FunP.fn P} (proj₂ (Live.place L)))
           R  = proj₂ (proj₂ (proj₂ (proj₂ (proj₂ C))))
       in X , proj₁ C , proj₁ (proj₂ C) , proj₁ (proj₂ (proj₂ C)) , proj₁ (proj₂ (proj₂ (proj₂ C))) , proj₁ (proj₂ (proj₂ (proj₂ (proj₂ C))))

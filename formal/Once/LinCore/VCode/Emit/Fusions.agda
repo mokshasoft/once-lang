@@ -12,6 +12,7 @@
 
 {-# OPTIONS --guardedness #-}
 
+import Once.Spec.Name
 open import Data.Nat using (ℕ; _⊔_; _+_)
 open import Data.Bool using (true; false)
 open import Data.List.Base using (List; []; _∷_; length)
@@ -39,7 +40,8 @@ import Once.LinCore.VCode.Emit.FusedLoadBranch
 import Once.LinCore.VCode.Emit.FusedTag
 open import Once.LinCore.VCode.Syntax fmt using (VFun; VIns; VCode; module Step; module Machine; vld; vlit; vop; _⨾_)
 open import Once.LinCore.VCode.Compile.Alloc fmt using (memN)
-open import Once.LinCore.VCode.Emit.Assemble fmt using (module Assemble; module AssembleOp)
+open import Once.LinCore.VCode.Emit.Assemble fmt using (module Assemble)
+open import Once.LinCore.VCode.Emit.AssembleWords fmt using (module AssembleOp)
 open import Once.LinCore.VCode.Emit.AssembleLit fmt using (module AssembleLitJ)
 open import Once.LinCore.VCode.Emit.CmpSeg fmt using (module CmpSegJ)
 open import Once.LinCore.VCode.Emit.LitSeg fmt using (module LitSegJ)
@@ -51,25 +53,25 @@ private
   ∧-r = Once.LinCore.VCode.Check.Soundness.∧-r fmt
 
 module Fused {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → ℕ) (VP : List (VFun ℕ))
-             (k : ℕ) (ro : RegOps) (image : AbstractTrace)
+             (k : ℕ) (ro : RegOps) (H : Once.Spec.Name.CanonicalName → ℕ) (image : AbstractTrace)
              -- (D656) the instantiation: what the emission inlines and where it reads, the arch computes and reads
              (I : Once.LinCore.VCode.Emit.RegisterResidue.Inst fmt {FS} ro) where
   open FlatMachine {FS} using (FlatState)
   open Step {FS} {ℕ} Data.Nat._≟_ ldConst using (Mem; module Mem; Env)
   open Machine {FS} {ℕ} Data.Nat._≟_ ldConst fr using (vstate)
-  open Calls {FS} ldConst fr VP k ro image using (module FunP)
-  open Assemble {FS} ldConst fr VP k ro image
-  open AssembleOp {FS} ldConst fr VP k ro image using (step-fused; module CFz; module CL; module CRS)
-  open AssembleLitJ {FS} ldConst fr VP k ro image using (module LitStep)
-  open CmpSegJ {FS} ldConst fr VP k ro image using (module CmpSeg)
-  open Once.LinCore.VCode.Emit.Segment.Segments fmt ans bw {FS} ldConst fr VP k ro image I
+  open Calls {FS} ldConst fr VP k ro H image using (module FunP)
+  open Assemble {FS} ldConst fr VP k ro H image
+  open AssembleOp {FS} ldConst fr VP k ro H image using (step-fused; module CFz; module CL; module CRS)
+  open AssembleLitJ {FS} ldConst fr VP k ro H image using (module LitStep)
+  open CmpSegJ {FS} ldConst fr VP k ro H image using (module CmpSeg)
+  open Once.LinCore.VCode.Emit.Segment.Segments fmt ans bw {FS} ldConst fr VP k ro H image I
   open Once.LinCore.VCode.Compile.Emit.Emit fmt ldConst k ro using (sizeC; regSig)
-  open Once.LinCore.VCode.Emit.FusedBranch.FusedBranches fmt ans bw {FS} ldConst fr VP k ro image I using (module TgAt; module CmpS; cmpLSeg)
-  open Once.LinCore.VCode.Emit.FusedLoadBranch.FusedLoadBranches fmt ans bw {FS} ldConst fr VP k ro image I using (module LdBr)
-  open Once.LinCore.VCode.Emit.FusedTag.FusedTags fmt ans bw {FS} ldConst fr VP k ro image I using (tagRSeg; tagLSeg)
+  open Once.LinCore.VCode.Emit.FusedBranch.FusedBranches fmt ans bw {FS} ldConst fr VP k ro H image I using (module TgAt; module CmpS; cmpLSeg)
+  open Once.LinCore.VCode.Emit.FusedLoadBranch.FusedLoadBranches fmt ans bw {FS} ldConst fr VP k ro H image I using (module LdBr)
+  open Once.LinCore.VCode.Emit.FusedTag.FusedTags fmt ans bw {FS} ldConst fr VP k ro H image I using (tagRSeg; tagLSeg)
   private
-    module LG = LitSegJ {FS} ldConst fr VP k ro image
-    module OD = OnceDeadJ {FS} ldConst fr VP k ro image
+    module LG = LitSegJ {FS} ldConst fr VP k ro H image
+    module OD = OnceDeadJ {FS} ldConst fr VP k ro H image
 
   -- ★ (D652) the load and the SigOp reading the word in memory: two VCode steps (K = 1) over one flat stretch; the
   -- loaded state's observation the SigOp's (the residue keeps it)
