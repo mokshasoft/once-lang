@@ -121,6 +121,9 @@ data Instr : Set where
   imul1  : Reg → Instr
   sar    : Reg → ℕ → Instr
   leax   : Reg → Reg → Reg → ℕ → ℕ → Instr
+  -- (plan 0.159 P1) `lea k(a), d` as an integer's sum, d := a + k as a word: `lea`'s text, whose own clause is an
+  -- address's (a sum that is not wrapped)
+  leai   : Reg → Reg → ℕ → Instr
   -- PROTOTYPE (plan 0.165 step 3): `cqto` (rdx := rax's sign) and `idiv src` (rax := rdx:rax / src, rdx := the
   -- remainder; a zero divisor or an overflowing quotient faults)
   cqto   : Instr
@@ -287,6 +290,7 @@ instr-consumed-slots (imul3 _ _ _)    = 0
 instr-consumed-slots (imul1 _)        = 0
 instr-consumed-slots (sar _ _)        = 0
 instr-consumed-slots (leax _ _ _ _ _) = 0
+instr-consumed-slots (leai _ _ _)     = 0
 instr-consumed-slots cqto             = 0
 instr-consumed-slots (idiv _)         = 0
 instr-consumed-slots (setcc _ _)      = 0

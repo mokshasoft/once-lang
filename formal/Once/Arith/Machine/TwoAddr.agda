@@ -161,13 +161,18 @@ module TwoAddr (A : TwoAddrArch) where
   chainInto rs d t (chain f os) = firstOn rs t (opnd rs f) (regOf (opnd rs f)) (steps os) ++ movIn d (regO t)
 
   -- whether `d` is read once it is written: past the first operation where the chain starts in `d` itself
-  -- (`d ∘ d` reads both before it writes: `imulq %rcx, %rcx`), else by any
+  -- (`d ∘ d` reads both before it writes: `imulq %rcx, %rcx`), else by any (a first operand in memory based at `d`
+  -- is loaded into `d` before the first operation reads)
+  startsIn : Reg → Maybe Reg → Bool
+  startsIn d (just r) = eqR r d
+  startsIn d nothing  = false
+
   past1 : List (COp × Leaf) → List (COp × Leaf)
   past1 []       = []
   past1 (_ ∷ os) = os
 
   readLate : List Opnd → Reg → Leaf → List (COp × Leaf) → Bool
-  readLate rs d f os = readsR rs d (if readsL rs d f then past1 os else os)
+  readLate rs d f os = readsR rs d (if startsIn d (regOf (opnd rs f)) then past1 os else os)
 
   chainSwapped : List Opnd → Reg → Chain → List Ins
   chainSwapped rs d (chain f os) = chainInto rs d (if readLate rs d f os then spare else d) (chain f os)

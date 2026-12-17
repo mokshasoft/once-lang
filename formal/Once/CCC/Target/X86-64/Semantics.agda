@@ -478,6 +478,8 @@ execInstr prog s (sar r n) =
   just (record s { regs = writeReg (regs s) r (W.fromℤ (Data.Integer.DivMod._/ℕ_ (W.toℤ (readReg (regs s) r)) (2 Data.Nat.Base.^ n) {{Data.Nat.Properties.m^n≢0 2 n}})) ; pc = pc s + 1 })
 execInstr prog s (leax d b i sc k) =
   just (record s { regs = writeReg (regs s) d (readReg (regs s) b W.⊕ readReg (regs s) i W.⊗ W.norm sc W.⊕ W.norm k) ; pc = pc s + 1 })
+execInstr prog s (leai d a k) =
+  just (record s { regs = writeReg (regs s) d (readReg (regs s) a W.⊕ W.norm k) ; pc = pc s + 1 })
 execInstr prog s (imul r src) = imul-on s r (readOperand s src)
 
 execInstr prog s (setcc c r) =

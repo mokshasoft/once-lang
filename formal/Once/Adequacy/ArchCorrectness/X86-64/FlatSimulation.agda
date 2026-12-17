@@ -1102,6 +1102,7 @@ block-step-c-ret : ∀ {hv : HeapView} prog fs s b rpc rest f₀ b₀ frs
   → fret fs ≡ rpc ∷ rest
   -- THE BRACKET (D095): the budget a return releases IS the reservation in
   -- force — `ir-to-trace'` emits `c-thunk ℓ bb … c-ret bb`.
+  → Once.CCC.Machine.Flat.FlatMachine.by-call {FS} (AllocState.marks (falloc fs)) ≡ true
   → b ≡ frame-slots (falloc fs)
   -- …and the frame it returns INTO, from the same `RetMatch` pairing
   → saved-frames (falloc fs) ≡ (f₀ , b₀) ∷ frs
@@ -1117,7 +1118,7 @@ block-step-c-ret : ∀ {hv : HeapView} prog fs s b rpc rest f₀ b₀ frs
   -- engine derives it from `run-link-at-thunk`: this branch fetched a `c-ret`.
   → flink fs ≡ nothing
   → BlockStep hv prog fs s (instr-ctrl (c-ret b))
-block-step-c-ret {hv} prog fs s b rpc rest f₀ b₀ frs cc h ft req beq feq no-wrap-suc no-link =
+block-step-c-ret {hv} prog fs s b rpc rest f₀ b₀ frs cc h ft req ceq beq feq no-wrap-suc no-link =
   post-ret , exec-eq , record { dataCorr = dataPost ; pc-off = pco' ; ret-eq = retPost ; code-eq = code-eq cc }
   where
     dc = dataCorr cc ; po = pc-off cc
@@ -1184,9 +1185,9 @@ block-step-c-ret {hv} prog fs s b rpc rest f₀ b₀ frs cc h ft req beq feq no-
              ≡ frame-base FS (current-frame (leave-frame (falloc fs)))
     restores = trans (cong (_+ slot-size) addr-s) (trans gap (sym (base-leave feq)))
     dataPost : C.FlatCorrespondence.FlatCorr hv (flat-exec-instr (instr-ctrl (c-ret b)) prog fs) post-ret
-    dataPost = C.FlatCorrespondence.sim-ret b rpc rest fs s _ dc req beq restores (sp-role-ret s (blk-off prog rpc) b)
+    dataPost = C.FlatCorrespondence.sim-ret b rpc rest fs s _ dc req ceq beq restores (sp-role-ret s (blk-off prog rpc) b)
     pco' : X.State.pc post-ret ≡ blk-off prog (fpc (flat-exec-instr (instr-ctrl (c-ret b)) prog fs))
-    pco' = cong (blk-off prog) (sym (do-ret-pc-∷ b fs rpc rest req beq))
+    pco' = cong (blk-off prog) (sym (do-ret-pc-∷ b fs rpc rest req ceq beq))
     retPost : C.FlatCorrespondence.RetAddrs (blk-off prog) (X.State.memory post-ret) (x86-64-link-claim post-ret)
                          (flink (flat-exec-instr (instr-ctrl (c-ret b)) prog fs))
                          (C.FlatCorrespondence.frames-of (falloc (flat-exec-instr (instr-ctrl (c-ret b)) prog fs)))
@@ -1201,8 +1202,8 @@ block-step-c-ret {hv} prog fs s b rpc rest f₀ b₀ frs cc h ft req beq feq no-
                               (fret (flat-exec-instr (instr-ctrl (c-ret b)) prog fs)))
                     (sym lk-post)
                     (subst₂ (C.FlatCorrespondence.RetAddrs (blk-off prog) (X.State.memory s) (x86-64-link-claim s) nothing)
-                            (sym (trans (cong C.FlatCorrespondence.frames-of (do-ret-alloc b fs rpc rest req beq)) (frames-leave feq)))
-                            (sym (do-ret-fret-∷ b fs rpc rest req beq))
+                            (sym (trans (cong C.FlatCorrespondence.frames-of (do-ret-alloc b fs rpc rest req ceq beq)) (frames-leave feq)))
+                            (sym (do-ret-fret-∷ b fs rpc rest req ceq beq))
                             (proj₂ (proj₂ comp))))
       where frames-leave : saved-frames (falloc fs) ≡ (f₀ , b₀) ∷ frs
                          → C.FlatCorrespondence.frames-of (leave-frame (falloc fs)) ≡ saved-frames (falloc fs)

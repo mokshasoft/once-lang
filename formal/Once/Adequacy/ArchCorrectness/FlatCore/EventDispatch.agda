@@ -190,9 +190,9 @@ open FrameSemantics FS using (Frame)
 -- D377: the site facts the engine uses are the LOWERED run's (`RunLow`), each
 -- `RunWF`'s at the image state the lift is of.
 open import Once.Adequacy.ArchCorrectness.FlatCore.RunWF o FS slot-size word-eq
-  hiding (branch-reg-wf; branch-cmp-wf; branch-zf-wf; slot-read-written; out-nz-output-word; out-nz-out-ok; save-closure-in1-ok; branch-tag-in1-ok; branch-tag-scrutinee-wf; entry-empty; entry-link; entry-ret; ret-site-owes; ret-budget-matches; run-link-nothing; frame-op-absurd; slot-read-in-frame; free-gate; run-ptr-bounds; emitted-call-fn-resolves; call-site-shape; step-ok; load-at-target-ptr; heap-load-at-written; store-at-target-ptr; store-at-in-block; store-at-inbounds; addr-at-target-ptr; addr-at-in-block; addr-at-inbounds; load-regs; load-ok-go; store-regs; store-ok-go)
+  hiding (branch-reg-wf; branch-cmp-wf; branch-zf-wf; slot-read-written; out-nz-output-word; out-nz-out-ok; save-closure-in1-ok; branch-tag-in1-ok; branch-tag-scrutinee-wf; entry-empty; entry-link; entry-ret; ret-site-owes; ret-by-call; ret-budget-matches; run-link-nothing; frame-op-absurd; slot-read-in-frame; free-gate; run-ptr-bounds; emitted-call-fn-resolves; call-site-shape; step-ok; load-at-target-ptr; heap-load-at-written; store-at-target-ptr; store-at-in-block; store-at-inbounds; addr-at-target-ptr; addr-at-in-block; addr-at-inbounds; load-regs; load-ok-go; store-regs; store-ok-go)
 open import Once.Adequacy.ArchCorrectness.FlatCore.RunLow o FS slot-size word-eq
-  using (branch-reg-wf; branch-cmp-wf; branch-zf-wf; load-at-target-ptr; heap-load-at-written; load-at-gate; store-at-gate; stack-load-at-written; addr-at-not-stack; store-at-target-ptr; store-at-in-block; store-at-inbounds; addr-at-target-ptr; addr-at-in-block; addr-at-inbounds; slot-read-written; out-nz-output-word; out-nz-out-ok; save-closure-in1-ok; branch-tag-in1-ok; branch-tag-scrutinee-wf; entry-empty; entry-link; entry-ret; ret-site-owes; ret-budget-matches; run-link-nothing; frame-op-absurd; slot-read-in-frame; free-gate; run-ptr-bounds; emitted-call-fn-resolves; call-site-shape; step-ok; start-behind; ret-saved; code-addr-has-body; low-step-image; low-step; load-regs; load-ok-go; store-regs)
+  using (branch-reg-wf; branch-cmp-wf; branch-zf-wf; load-at-target-ptr; heap-load-at-written; load-at-gate; store-at-gate; stack-load-at-written; addr-at-not-stack; store-at-target-ptr; store-at-in-block; store-at-inbounds; addr-at-target-ptr; addr-at-in-block; addr-at-inbounds; slot-read-written; out-nz-output-word; out-nz-out-ok; save-closure-in1-ok; branch-tag-in1-ok; branch-tag-scrutinee-wf; entry-empty; entry-link; entry-ret; ret-site-owes; ret-by-call; ret-budget-matches; run-link-nothing; frame-op-absurd; slot-read-in-frame; free-gate; run-ptr-bounds; emitted-call-fn-resolves; call-site-shape; step-ok; start-behind; ret-saved; code-addr-has-body; low-step-image; low-step; load-regs; load-ok-go; store-regs)
   renaming (RunLow to RunAt)
 open import Once.Adequacy.FlatEvents using (module FlatEventTrace)
 open FlatEventTrace {FS} using (flat-events; flat-events-step; flat-events-fetch; event-of; flat-ctrls; flat-ctrls-step; flat-ctrls-fetch; ctrl-of)
@@ -434,13 +434,6 @@ module Dispatch (sup : Supply) where
                    ▹ flat-events n prog (flat-exec-instr (instr-ctrl (c-ret b)) prog fs)) (ctrl-of (instr-ctrl (c-ret b)) + flat-ctrls n prog (flat-exec-instr (instr-ctrl (c-ret b)) prog fs)) M)
   ret-step {hv} n IH ev env prog fs s b cc bg wf h ftq = go (ret-site-owes prog fs b (inv-run wf) h ftq)
     where
-      -- `RetMatch` pairs the two stacks, so a cons `fret` forces a cons frame
-      -- stack — J-style, because the pairing is data.
-      saved-cons : ∀ {frs' rs'} → RetMatch prog frs' rs'
-                 → ∀ rpc rest → rs' ≡ rpc ∷ rest
-                 → Σ Frame (λ f₀ → Σ ℕ (λ b₀ → Σ (List (Frame × ℕ)) (λ frs → frs' ≡ (f₀ , b₀) ∷ frs)))
-      saved-cons rm-[] rpc rest ()
-      saved-cons (rm-∷ {f} {b'} {rpc'} {frs} {rs} _ _) rpc rest e = f , b' , frs , refl
       go : Σ ℕ (λ rpc → Σ (List ℕ) (λ rest → fret fs ≡ rpc ∷ rest))
          → Σ ℕ (λ M → AgreeAt (RT.run-events ev env (LocState.ev-log (floc fs)) M (compile-trace prog) s)
                (event-of (instr-ctrl (c-ret b)) fs
@@ -455,7 +448,7 @@ module Dispatch (sup : Supply) where
           go-sv (f₀ , b₀ , frs , feq) =
             ccc-step-bs n IH ev env prog fs s (instr-ctrl (c-ret b))
               (bs-c-ret bss prog fs s b rpc rest f₀ b₀ frs cc h ftq req
-                 (ret-budget-matches prog fs b (inv-run wf) h ftq) feq
+                 ce (ret-budget-matches prog fs b (inv-run wf) h ftq) feq
                  (ret-range b rpc rest f₀ b₀ frs cc req be feq
                     (run-link-nothing prog fs (inv-run wf) ftq (λ _ ())
                        (λ ℓ bb teq → ret≢thunk (trans (sym ftq) teq))))
@@ -463,13 +456,15 @@ module Dispatch (sup : Supply) where
                     (λ ℓ bb teq → ret≢thunk (trans (sym ftq) teq))))
               -- one past a call, a check is there
               (λ cc′ → bg-ret bg (inv-run wf) req feq refl refl refl pc′ fb′ rq′ sq′) wf ftq h refl tt tt hpost
-            where be : b ≡ frame-slots (falloc fs)
+            where ce : Once.CCC.Machine.Flat.FlatMachine.by-call {FS} (AllocState.marks (falloc fs)) ≡ true
+                  ce = ret-by-call prog fs b (inv-run wf) h ftq
+                  be : b ≡ frame-slots (falloc fs)
                   be = ret-budget-matches prog fs b (inv-run wf) h ftq
                   hpost : halted (floc (flat-exec-instr (instr-ctrl (c-ret b)) prog fs)) ≡ false
-                  hpost = subst (λ t → halted (floc t) ≡ false) (sym (ret-pass b fs rpc rest req be)) h
+                  hpost = subst (λ t → halted (floc t) ≡ false) (sym (ret-pass b fs rpc rest req ce be)) h
                   pc′ : fpc (flat-exec-instr (instr-ctrl (c-ret b)) prog fs) ≡ rpc
-                  pc′ = do-ret-pc-∷ b fs rpc rest req be
-                  post = ret-pass b fs rpc rest req be
+                  pc′ = do-ret-pc-∷ b fs rpc rest req ce be
+                  post = ret-pass b fs rpc rest req ce be
                   -- the caller's frame, back
                   fb′ : FrameSemantics.frame-base FS (current-frame (falloc (flat-exec-instr (instr-ctrl (c-ret b)) prog fs)))
                       ≡ FrameSemantics.frame-base FS f₀

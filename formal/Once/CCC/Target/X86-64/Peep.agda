@@ -41,6 +41,7 @@ keeps r (mov (reg d) _)     = not (eqR d r)
 keeps r (mov (mem _) _)     = true
 keeps r (lea d _)           = not (eqR d r)
 keeps r (leax d _ _ _ _)    = not (eqR d r)
+keeps r (leai d _ _)        = not (eqR d r)
 {-# CATCHALL #-}
 keeps r i                   = false
 

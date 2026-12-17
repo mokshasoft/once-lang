@@ -17,16 +17,19 @@ open import Data.Bool.Base using (Bool; true; false; if_then_else_; _∨_)
 open import Data.List.Base using (List; []; _∷_; _++_)
 open import Data.Product.Base using (_×_; _,_)
 
--- the reciprocal of `suc m` at `bits` and its shift (the rounds: the shift is below the divisor's bits)
-reciprocal : ℕ → ℕ → ℕ × ℕ
-reciprocal bits m = go bits 0
-  where
-    M : ℕ → ℕ
-    M s = suc (2 ^ (bits + s) / suc m)
+-- the reciprocal of `suc m` at `bits` and the shift `s`
+recipAt : ℕ → ℕ → ℕ → ℕ
+recipAt bits m s = suc (2 ^ (bits + s) / suc m)
 
-    go : ℕ → ℕ → ℕ × ℕ
-    go zero    s = M s , s
-    go (suc r) s = if (M s * suc m ∸ 2 ^ (bits + s)) ≤ᵇ 2 ^ suc s then (M s , s) else go r (suc s)
+-- the least shift from `s` on whose error is small enough (the rounds: the shift is below the divisor's bits)
+recipFrom : ℕ → ℕ → ℕ → ℕ → ℕ × ℕ
+recipFrom bits m zero    s = recipAt bits m s , s
+recipFrom bits m (suc r) s =
+  if (recipAt bits m s * suc m ∸ 2 ^ (bits + s)) ≤ᵇ 2 ^ suc s then (recipAt bits m s , s) else recipFrom bits m r (suc s)
+
+-- the reciprocal of `suc m` at `bits` and its shift
+reciprocal : ℕ → ℕ → ℕ × ℕ
+reciprocal bits m = recipFrom bits m bits 0
 
 -- what a target supplies: its word's bits; the product's registers (`mulHi a`: `hi:lo := lo · a`, signed), one
 -- more it may write; and its instructions

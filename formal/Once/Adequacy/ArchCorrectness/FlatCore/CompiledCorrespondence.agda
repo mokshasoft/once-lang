@@ -735,6 +735,7 @@ record BlockSteps (zf-ok : State → Reg → Set) : Set₁ where
       → halted (floc fs) ≡ false
       → fetch prog (fpc fs) ≡ just (instr-ctrl (c-ret b))
       → fret fs ≡ rpc ∷ rest
+      → Once.CCC.Machine.Flat.FlatMachine.by-call {FS} (AllocState.marks (falloc fs)) ≡ true
       → b ≡ frame-slots (falloc fs)
       → saved-frames (falloc fs) ≡ (f₀ , b₀) ∷ frs
       -- the CALLER'S BASE is representable — `suc b`, not `b`; see

@@ -455,6 +455,18 @@ ret-budget-matches : ∀ prog (fs : FlatState) (b : ℕ) → RunLow prog fs → 
                    → b ≡ frame-slots (falloc fs)
 ret-budget-matches prog fs b r h f = proj₂ (ret-ok b fs (step-ok prog fs _ r h f))
 
+-- …and the frame in force is a call's, no pushed word's (plan 0.159)
+ret-by-call : ∀ prog (fs : FlatState) (b : ℕ) → RunLow prog fs → LocState.halted (floc fs) ≡ false
+            → fetch prog (fpc fs) ≡ just (instr-ctrl (c-ret b)) → FlatMachine.by-call {FS} (AllocState.marks (falloc fs)) ≡ true
+ret-by-call prog fs b r h f = go (FlatMachine.retView {FS} b fs)
+  where
+    t≢f : true ≡ false → ⊥
+    t≢f ()
+
+    go : FlatMachine.RetPost {FS} b fs → FlatMachine.by-call {FS} (AllocState.marks (falloc fs)) ≡ true
+    go (FlatMachine.rp-ret _ _ _ ce _ _) = ce
+    go (FlatMachine.rp-fault e)          = ⊥-elim (t≢f (trans (sym (cong (λ z → LocState.faulted (floc z)) e)) (step-ok prog fs _ r h f)))
+
 -- a pending link means a call just happened, and the base run says so at every
 -- instruction that is not an entry; a check is never one either
 run-link-nothing : ∀ prog (fs : FlatState) → RunLow prog fs → ∀ {i : AbstractInstr}

@@ -52,7 +52,7 @@ d_tests_18 v0
   = let v1 = coe MAlonzo.Code.Agda.Builtin.Maybe.C_nothing_18 in
     coe
       (case coe v0 of
-         MAlonzo.Code.Once.CCC.Target.X86Z45Z32.Syntax.C_cmp_76 v2 v3
+         MAlonzo.Code.Once.CCC.Target.X86Z45Z32.Syntax.C_cmp_78 v2 v3
            -> case coe v2 of
                 MAlonzo.Code.Once.CCC.Target.X86Z45Z32.Syntax.C_reg_36 v4
                   -> case coe v3 of
@@ -62,7 +62,7 @@ d_tests_18 v0
                               _ -> coe v1
                        _ -> coe v1
                 _ -> coe v1
-         MAlonzo.Code.Once.CCC.Target.X86Z45Z32.Syntax.C_test_78 v2 v3
+         MAlonzo.Code.Once.CCC.Target.X86Z45Z32.Syntax.C_test_80 v2 v3
            -> case coe v2 of
                 MAlonzo.Code.Once.CCC.Target.X86Z45Z32.Syntax.C_reg_36 v4
                   -> case coe v3 of
@@ -84,16 +84,16 @@ d_zOnly_28 v0
   = let v1 = coe MAlonzo.Code.Agda.Builtin.Bool.C_false_8 in
     coe
       (case coe v0 of
-         MAlonzo.Code.Once.CCC.Target.X86Z45Z32.Syntax.C_jne_82 v2
+         MAlonzo.Code.Once.CCC.Target.X86Z45Z32.Syntax.C_jne_84 v2
            -> coe MAlonzo.Code.Agda.Builtin.Bool.C_true_10
-         MAlonzo.Code.Once.CCC.Target.X86Z45Z32.Syntax.C_jcc_84 v2 v3
+         MAlonzo.Code.Once.CCC.Target.X86Z45Z32.Syntax.C_jcc_86 v2 v3
            -> case coe v2 of
                 MAlonzo.Code.Once.CCC.Target.X86Z45Z32.Syntax.C_cc'45'e_22
                   -> coe MAlonzo.Code.Agda.Builtin.Bool.C_true_10
                 MAlonzo.Code.Once.CCC.Target.X86Z45Z32.Syntax.C_cc'45'ne_24
                   -> coe MAlonzo.Code.Agda.Builtin.Bool.C_true_10
                 _ -> coe v1
-         MAlonzo.Code.Once.CCC.Target.X86Z45Z32.Syntax.C_je_86 v2
+         MAlonzo.Code.Once.CCC.Target.X86Z45Z32.Syntax.C_je_88 v2
            -> coe MAlonzo.Code.Agda.Builtin.Bool.C_true_10
          _ -> coe v1)
 -- Once.CCC.Target.X86-32.Peep.keeps
@@ -127,13 +127,19 @@ d_keeps_32 v0 v1
                 (coe
                    MAlonzo.Code.Once.CCC.Target.X86Z45Z32.RegSigop.d_eqR_12 (coe v3)
                    (coe v0))
+         MAlonzo.Code.Once.CCC.Target.X86Z45Z32.Syntax.C_leai_68 v3 v4 v5
+           -> coe
+                MAlonzo.Code.Data.Bool.Base.d_not_22
+                (coe
+                   MAlonzo.Code.Once.CCC.Target.X86Z45Z32.RegSigop.d_eqR_12 (coe v3)
+                   (coe v0))
          _ -> coe v2)
 -- Once.CCC.Target.X86-32.Peep.fuse
-d_fuse_52 ::
+d_fuse_56 ::
   MAlonzo.Code.Once.CCC.Target.X86Z45Z32.Syntax.T_Instr_42 ->
   MAlonzo.Code.Once.CCC.Target.X86Z45Z32.Syntax.T_Instr_42 ->
   Maybe MAlonzo.Code.Once.CCC.Target.X86Z45Z32.Syntax.T_Instr_42
-d_fuse_52 v0 v1
+d_fuse_56 v0 v1
   = let v2 = coe MAlonzo.Code.Agda.Builtin.Maybe.C_nothing_18 in
     coe
       (case coe v0 of
@@ -167,16 +173,16 @@ d_fuse_52 v0 v1
                 _ -> coe v2
          _ -> coe v2)
 -- Once.CCC.Target.X86-32.Peep.arch
-d_arch_72 :: MAlonzo.Code.Once.CCC.Target.Peephole.T_PeepArch_8
-d_arch_72
+d_arch_76 :: MAlonzo.Code.Once.CCC.Target.Peephole.T_PeepArch_8
+d_arch_76
   = coe
       MAlonzo.Code.Once.CCC.Target.Peephole.C_constructor_42
       MAlonzo.Code.Once.CCC.Target.X86Z45Z32.RegSigop.d_eqR_12 d_sets_10
-      d_tests_18 d_zOnly_28 d_keeps_32 d_fuse_52
+      d_tests_18 d_zOnly_28 d_keeps_32 d_fuse_56
 -- Once.CCC.Target.X86-32.Peep.peep
-d_peep_74 ::
+d_peep_78 ::
   [MAlonzo.Code.Once.CCC.Target.X86Z45Z32.Syntax.T_Instr_42] ->
   [MAlonzo.Code.Once.CCC.Target.X86Z45Z32.Syntax.T_Instr_42]
-d_peep_74
+d_peep_78
   = coe
-      MAlonzo.Code.Once.CCC.Target.Peephole.d_peep_118 (coe d_arch_72)
+      MAlonzo.Code.Once.CCC.Target.Peephole.d_peep_118 (coe d_arch_76)

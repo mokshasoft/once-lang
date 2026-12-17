@@ -31,7 +31,12 @@ open import Once.CCC.Target.X86-64.Syntax
 open import Once.CCC.Target.X86-64.Semantics
 open State
 open import Once.Adequacy.ArchCorrectness.X86-64.StepLemmas using (Steps; []; _∷_; fetch-exec; exec-mov; exec-add; exec-sub; exec-cmp; low-set)
-open import Once.CCC.Target.X86-64.RegSigop using (eqR; arch; readsO; regOf; mvR; divI; cmpI; imm32-bound; ccOf)
+open import Once.CCC.Target.X86-64.RegSigop using (eqR; arch; div-arch; readsO; regOf; immOf; cmpI; imm32-bound; ccOf; scaled; scaleN3; mulN)
+open import Once.Arith.Machine.TwoAddr using (TwoAddrArch)
+open TwoAddrArch arch using (divI)
+open import Once.Arith.Machine.ReciprocalRun using (ReciprocalSem)
+import Once.Arith.Machine.ReciprocalLaws
+import Once.Arith.Machine.AddressWords
 open import Once.Arith.Machine.TwoAddrRun using (TwoAddrSem; module Run; module Regs)
 open Regs arch using (inR; readsK; readsK-eq; divOp)
 open import Once.Arith.Machine.Chain using (COp; cadd; csub; cmul; cdiv; crem; ccmp)
@@ -226,6 +231,11 @@ regOf-just {reg r} refl = refl
 regOf-just {mem _} ()
 regOf-just {imm _} ()
 
+immOf-just : ∀ {o n} → immOf o ≡ just n → o ≡ imm n
+immOf-just {imm n} refl = refl
+immOf-just {reg _} ()
+immOf-just {mem _} ()
+
 ------------------------------------------------------------------------
 -- (plan 0.165, prototype) the divide's and the compare's sequences, over the registers as a model
 -- (`Arith.Machine.RegModel`): each instruction a write, the answer and the kept registers facts about
@@ -243,90 +253,94 @@ rd-wr rf a v r = rd-wr′ rf a v r (eqR r a) refl
 module M (prog : Program) = Once.Arith.Machine.RegModel eqR eqR-true (λ s r → readReg (regs s) r)
                               (λ s s′ → memory s′ ≡ memory s) (λ e₁ e₂ → trans e₂ e₁) (StepsAt prog) steps-at-++
 
--- one instruction writing `vs s` to `a`, its word `vf` in the model
-wr-blk : ∀ prog i a (vs : State → ℕ) f vf
-       → (∀ s → fetch prog (pc s) ≡ just i → step-not-halted prog s ≡ just (record s { regs = writeReg (regs s) a (vs s) ; pc = pc s + 1 }))
+-- one instruction writing `vs s` to `a`, its word `vf` in the model (and the flags as it leaves them)
+wr-blk : ∀ prog i a (vs : State → ℕ) (fl : State → Flags) f vf
+       → (∀ s → fetch prog (pc s) ≡ just i → step-not-halted prog s ≡ just (record s { regs = writeReg (regs s) a (vs s) ; pc = pc s + 1 ; flags = fl s }))
        → (∀ s → M.Rel prog s f → vs s ≡ vf)
        → M.Blk prog (i ∷ []) f (M.upd prog f a vf)
-wr-blk prog i a vs f vf st ve s R =
-  let post = record s { regs = writeReg (regs s) a (vs s) ; pc = pc s + 1 }
+wr-blk prog i a vs fl f vf st ve s R =
+  let post = record s { regs = writeReg (regs s) a (vs s) ; pc = pc s + 1 ; flags = fl s }
   in post
   , step-at {prog} (st s) refl refl
   , M.rel-upd prog {s} {post} {f} a vf R (λ r → trans (rd-wr (regs s) a (vs s) r) (cong (λ q → if eqR r a then q else readReg (regs s) r) (ve s R)))
   , refl
 
-mov-rr : ∀ prog d x f → M.Blk prog (mov (reg d) (reg x) ∷ []) f (M.upd prog f d (f x))
-mov-rr prog d x f = wr-blk prog _ d (λ s → readReg (regs s) x) f (f x) (λ s ft → step-mov-ro {prog} ft refl) (λ s R → R x)
+-- an instruction whose word is a function of the registers it reads
+module Blocks (prog : Program) where
+  private
+    module AW = Once.Arith.Machine.AddressWords 64
+    module RL = Once.Arith.Machine.ReciprocalLaws 64 63 refl
 
-mov-ri : ∀ prog d n f → M.Blk prog (mov (reg d) (imm n) ∷ []) f (M.upd prog f d (W.norm n))
-mov-ri prog d n f = wr-blk prog _ d (λ s → W.norm n) f (W.norm n) (λ s ft → step-mov-ro {prog} ft refl) (λ s R → refl)
+    -- the same model, the written word spelled otherwise
+    to : ∀ d {is f v w} → v ≡ w → M.Blk prog is f (M.upd prog f d v) → M.Blk prog is f (M.upd prog f d w)
+    to d {is} {f} e b = subst (λ q → M.Blk prog is f (M.upd prog f d q)) e b
 
-cqto-blk : ∀ prog f → M.Blk prog (cqto ∷ []) f (M.upd prog f rdx (if f rax W.<ˢ 0 then W.negOne else 0))
-cqto-blk prog f = wr-blk prog _ rdx (λ s → if readReg (regs s) rax W.<ˢ 0 then W.negOne else 0) f _ (λ s ft → fetch-exec {prog} ft)
-                    (λ s R → cong (λ q → if q W.<ˢ 0 then W.negOne else 0) (R rax))
+  mov-rr : ∀ d x f → M.Blk prog (mov (reg d) (reg x) ∷ []) f (M.upd prog f d (f x))
+  mov-rr d x f = wr-blk prog _ d (λ s → readReg (regs s) x) flags f (f x) (λ s ft → step-mov-ro {prog} ft refl) (λ s R → R x)
 
--- a move, nothing where the registers are one
-private
-  mv-blk′ : ∀ prog d x f (b : Bool) → eqR d x ≡ b → M.Blk prog (if b then [] else mov (reg d) (reg x) ∷ []) f (M.upd prog f d (f x))
-  mv-blk′ prog d x f true  e s R = s , steps-at-[] , (λ r → trans (R r) (M.upd-self prog f d x e r)) , refl
-  mv-blk′ prog d x f false e = mov-rr prog d x f
+  mov-ri : ∀ d n f → M.Blk prog (mov (reg d) (imm n) ∷ []) f (M.upd prog f d (W.norm n))
+  mov-ri d n f = wr-blk prog _ d (λ s → W.norm n) flags f (W.norm n) (λ s ft → step-mov-ro {prog} ft refl) (λ s R → refl)
 
-mv-blk : ∀ prog d x f → M.Blk prog (mvR d x) f (M.upd prog f d (f x))
-mv-blk prog d x f = mv-blk′ prog d x f (eqR d x) refl
+  sub-rr : ∀ d x f → M.Blk prog (sub (reg d) (reg x) ∷ []) f (M.upd prog f d (f d W.⊖ f x))
+  sub-rr d x f = wr-blk prog _ d (λ s → readReg (regs s) d W.⊖ readReg (regs s) x) (λ s → updateFlags (readReg (regs s) d W.⊖ readReg (regs s) x) (readReg (regs s) d))
+                   f _ (λ s ft → step-sub-ro {prog} ft refl) (λ s R → cong₂ W._⊖_ (R d) (R x))
 
--- the divide: past its guard (a divisor neither 0 nor −1), the quotient to `rax`, the remainder to `rdx`
-private
-  ∧-false-r : ∀ x → (x Data.Bool.∧ false) ≡ false
-  ∧-false-r true  = refl
-  ∧-false-r false = refl
+  sar-r : ∀ d n f → M.Blk prog (sar d n ∷ []) f (M.upd prog f d (RL.sarW (f d) n))
+  sar-r d n f = wr-blk prog _ d (λ s → RL.sarW (readReg (regs s) d) n) flags f _ (λ s ft → fetch-exec {prog} ft) (λ s R → cong (λ w → RL.sarW w n) (R d))
 
-idiv-blk : ∀ prog f → (f r11 Data.Nat.≡ᵇ 0) ≡ false → (f r11 Data.Nat.≡ᵇ W.negOne) ≡ false
-         → M.Blk prog (idiv (reg r11) ∷ []) f
-                 (M.upd prog (M.upd prog f rax (f rax W./ˢ f r11)) rdx (f rax W.%ˢ f r11))
-idiv-blk prog f z0 z1 s R =
-  let a = readReg (regs s) rax
-      v = readReg (regs s) r11
-      post = record s { regs = writeReg (writeReg (regs s) rax (a W./ˢ v)) rdx (a W.%ˢ v) ; pc = pc s + 1 }
-      g = trans (cong₂ (λ p q → p Data.Bool.∨ ((a Data.Nat.≡ᵇ W.intMin) Data.Bool.∧ q))
-                       (trans (cong (Data.Nat._≡ᵇ 0) (R r11)) z0) (trans (cong (Data.Nat._≡ᵇ W.negOne) (R r11)) z1))
-                (∧-false-r (a Data.Nat.≡ᵇ W.intMin))
-  in post
-   , step-at {prog} (λ ft → trans (fetch-exec {prog} ft) (cong (λ c → if c then nothing else just post) g)) refl refl
-   , (λ r → trans (rd-wr _ rdx _ r)
-                  (cong₂ (λ p q → if eqR r rdx then p else q) (cong₂ W._%ˢ_ (R rax) (R r11))
-                         (trans (rd-wr _ rax _ r) (cong₂ (λ p q → if eqR r rax then p else q) (cong₂ W._/ˢ_ (R rax) (R r11)) (R r)))))
-   , refl
+  lea-r : ∀ d x y c k f → M.Blk prog (leax d x y c k ∷ []) f (M.upd prog f d (f x W.⊕ f y W.⊗ W.norm c W.⊕ W.norm k))
+  lea-r d x y c k f = wr-blk prog _ d (λ s → readReg (regs s) x W.⊕ readReg (regs s) y W.⊗ W.norm c W.⊕ W.norm k) flags f _ (λ s ft → fetch-exec {prog} ft)
+                        (λ s R → cong₂ (λ u v → u W.⊕ v W.⊗ W.norm c W.⊕ W.norm k) (R x) (R y))
 
--- the divisor literal: neither 0 nor −1 (it is below the immediate bound, far below the modulus)
-private
-  ≡ᵇ-false′ : ∀ m n (b : Bool) → (m Data.Nat.≡ᵇ n) ≡ b → m Data.Nat.< n → (m Data.Nat.≡ᵇ n) ≡ false
-  ≡ᵇ-false′ m n false e lt = e
-  ≡ᵇ-false′ m n true  e lt = ⊥-elim (Data.Nat.Properties.<-irrefl (Data.Nat.Properties.≡ᵇ⇒≡ m n (subst T (sym e) tt)) lt)
+  -- a sum in a third register
+  add-r3 : ∀ d x y f → M.Blk prog (leax d x y 1 0 ∷ []) f (M.upd prog f d (f x W.⊕ f y))
+  add-r3 d x y f = to d (AW.sum-form (f x) (f y)) (lea-r d x y 1 0 f)
 
-  ≡ᵇ-false : ∀ m n → m Data.Nat.< n → (m Data.Nat.≡ᵇ n) ≡ false
-  ≡ᵇ-false m n lt = ≡ᵇ-false′ m n (m Data.Nat.≡ᵇ n) refl lt
+  add-n3 : ∀ d x k f → M.Blk prog (leai d x k ∷ []) f (M.upd prog f d (f x W.⊕ W.norm k))
+  add-n3 d x k f = wr-blk prog _ d (λ s → readReg (regs s) x W.⊕ W.norm k) flags f _ (λ s ft → fetch-exec {prog} ft) (λ s R → cong (W._⊕ W.norm k) (R x))
 
-  bound-neg : imm32-bound Data.Nat.≤ W.negOne
-  bound-neg = Data.Nat.Properties.≤ᵇ⇒≤ imm32-bound W.negOne tt
+  -- `x · n + k`, `n` a factor an address takes
+  scale-r : ∀ d x n k f → scaled n ≡ true → M.Blk prog (scaleN3 d x n k ∷ []) f (M.upd prog f d (f x W.⊗ W.norm n W.⊕ W.norm k))
+  scale-r d x 0                   k f ()
+  scale-r d x (Data.Nat.suc p) k f e = to d (cong (W._⊕ W.norm k) (AW.scale-form (f x) p)) (lea-r d x x p k f)
 
-  lit-norm : ∀ k → Data.Nat.suc k Data.Nat.< imm32-bound → W.norm (Data.Nat.suc k) ≡ Data.Nat.suc k
-  lit-norm k b = Once.Word.WidthLaws.norm-id 64 (Data.Nat.Properties.<-≤-trans b (Data.Nat.Properties.≤-trans bound-neg (Data.Nat.Properties.m∸n≤m W.modulus 1)))
+  mul-rn : ∀ d x n f → M.Blk prog (mulN d x n ∷ []) f (M.upd prog f d (f x W.⊗ W.norm n))
+  mul-rn d x n f = go (scaled n) refl
+    where
+      go : ∀ c → scaled n ≡ c → M.Blk prog ((if c then scaleN3 d x n 0 else imul3 d x n) ∷ []) f (M.upd prog f d (f x W.⊗ W.norm n))
+      go true  e = to d (AW.⊕-0 (f x W.⊗ W.norm n) (Once.Word.WidthLaws.norm-range 64 (f x Data.Nat.* W.norm n))) (scale-r d x n 0 f e)
+      go false e = wr-blk prog _ d (λ s → readReg (regs s) x W.⊗ W.norm n) flags f _ (λ s ft → fetch-exec {prog} ft) (λ s R → cong (W._⊗ W.norm n) (R x))
 
-  lit-0 : ∀ k → Data.Nat.suc k Data.Nat.< imm32-bound → (W.norm (Data.Nat.suc k) Data.Nat.≡ᵇ 0) ≡ false
-  lit-0 k b = cong (Data.Nat._≡ᵇ 0) (lit-norm k b)
+  -- the signed product's two words, to `rax` and `rdx`
+  mul-hi : ∀ a f → Σ ℕ (λ l → M.Blk prog (imul1 a ∷ []) f (M.upd prog (M.upd prog f rax l) rdx (RL.highW (f rax) (f a))))
+  mul-hi a f = low (f rax) (f a) , λ s R →
+      let u = readReg (regs s) rax
+          v = readReg (regs s) a
+      in record s { regs = writeReg (writeReg (regs s) rax (low u v)) rdx (RL.highW u v) ; pc = pc s + 1 }
+       , step-at {prog} (λ ft → fetch-exec {prog} ft) refl refl
+       , (λ r → trans (rd-wr _ rdx _ r)
+                  (cong₂ (λ p q → if eqR r rdx then p else q) (cong₂ RL.highW (R rax) (R a))
+                     (trans (rd-wr _ rax _ r) (cong₂ (λ p q → if eqR r rax then p else q) (cong₂ low (R rax) (R a)) (R r)))))
+       , refl
+    where
+      low : ℕ → ℕ → ℕ
+      low u v = W.fromℤ (W.toℤ u Data.Integer.Base.* W.toℤ v)
 
-  lit-1 : ∀ k → Data.Nat.suc k Data.Nat.< imm32-bound → (W.norm (Data.Nat.suc k) Data.Nat.≡ᵇ W.negOne) ≡ false
-  lit-1 k b = trans (cong (Data.Nat._≡ᵇ W.negOne) (lit-norm k b)) (≡ᵇ-false (Data.Nat.suc k) W.negOne (Data.Nat.Properties.<-≤-trans b bound-neg))
+-- ★ x86-64 as the machine the reciprocal's division runs on
+recip-sem : (prog : Program) → ReciprocalSem div-arch
+recip-sem prog = record
+  { b = 63 ; bits-wide = refl ; S = State ; get = λ s r → readReg (regs s) r
+  ; Same = λ s s′ → memory s′ ≡ memory s ; same-refl = refl ; same-trans = λ e₁ e₂ → trans e₂ e₁
+  ; Steps = StepsAt prog ; steps-[] = steps-at-[] ; steps-++ = steps-at-++
+  ; eqR-true = eqR-true ; eqR-refl = eqR-refl ; lo-hi = refl ; tmp-lo = refl ; tmp-hi = refl
+  ; movR-blk = mov-rr ; movN-blk = mov-ri ; mulHi-blk = mul-hi ; subR-blk = sub-rr ; addR-blk = add-r3 ; sarN-blk = sar-r ; mulN-blk = mul-rn }
+  where open Blocks prog
 
--- the registers the divide writes besides `t` (its dividend, the saved `rdx`, the divisor; `rdx` itself only where `t`
--- is `rdi`, which the restore then copies) and the compare's (`r8`)
-rdxIf : Reg → List Reg
-rdxIf t = if eqR rdi t then rdx ∷ [] else []
-
+-- the registers an op's code writes besides its target: the divide's three, the compare's spare
 clob : COp → Reg → List Reg
-clob cdiv     t = rax ∷ rdi ∷ r11 ∷ rdxIf t
-clob crem     t = rax ∷ rdi ∷ r11 ∷ rdxIf t
-clob (ccmp o) t = r8 ∷ []
+clob cdiv     t = rax ∷ rdx ∷ r11 ∷ []
+clob crem     t = rax ∷ rdx ∷ r11 ∷ []
+clob (ccmp o) t = rdx ∷ []
 clob cadd     t = []
 clob csub     t = []
 clob cmul     t = []
@@ -336,171 +350,45 @@ private
   ∨-false {false} e = refl , e
   ∨-false {true}  ()
 
-  -- out of the divide's registers
-  Out3 : Reg → Set
-  Out3 r = (eqR r rax ≡ false) × (eqR r rdi ≡ false) × (eqR r r11 ≡ false)
+-- ★ one written register, as the chain's run reads a step
+WrPost : Program → State → List Instr → Reg → ℕ → Set
+WrPost prog s is t v = Σ State (λ s′ → StepsAt prog s is s′ × (readReg (regs s′) t ≡ v)
+                                     × (∀ r → eqR r t ≡ false → readReg (regs s′) r ≡ readReg (regs s) r) × (memory s′ ≡ memory s))
 
-  out3 : ∀ r t → inR r (rax ∷ rdi ∷ r11 ∷ rdxIf t) ≡ false → Out3 r × (inR r (rdxIf t) ≡ false)
-  out3 r t e =
-    let a = ∨-false e
-        b = ∨-false (proj₂ a)
-        c = ∨-false (proj₂ b)
-    in (proj₁ a , proj₁ b , proj₁ c) , proj₂ c
-
-  -- `rdx` out of the list: `t` is no `rdi`
-  rdx-in : ∀ c r → eqR r rdx ≡ true → inR r (if c then rdx ∷ [] else []) ≡ false → c ≡ false
-  rdx-in false r e i = refl
-  rdx-in true  r e i = ⊥-elim (true≢false (trans (sym (cong (λ q → q Data.Bool.∨ false) e)) i))
-
-  clob-div : ∀ b t → clob (divOp b) t ≡ rax ∷ rdi ∷ r11 ∷ rdxIf t
-  clob-div false t = refl
-  clob-div true  t = refl
-
-  sgn : ℕ → ℕ
-  sgn a = if a W.<ˢ 0 then W.negOne else 0
-
--- what the divide leaves: the run, `t`'s word, the registers kept (outside its four and `t`)
-DivPost : Program → State → Reg → ℕ → Bool → Set
-DivPost prog s t k b =
-  Σ State (λ s′ → StepsAt prog s (divI t (Data.Nat.suc k) b) s′
-                × (readReg (regs s′) t ≡ opW 64 (divOp b) (readReg (regs s) t) (Once.Spec.Word.Width.fromℤ 64 (Data.Integer.Base.+_ (Data.Nat.suc k))))
-                × (∀ r → eqR r t ≡ false → inR r (clob (divOp b) t) ≡ false → readReg (regs s′) r ≡ readReg (regs s) r)
-                × (memory s′ ≡ memory s))
-
--- `t` is `rdx`: the dividend moved out of it, the answer back. The models, in order:
-rdx-f3 : Program → State → ℕ → (Reg → ℕ)
-rdx-f3 prog s n =
-  let f0 = λ r → readReg (regs s) r
-      f1 = M.upd prog f0 rax (f0 rdx)
-      f2 = M.upd prog f1 rdx (sgn (f1 rax))
-  in M.upd prog f2 r11 (W.norm n)
-
-rdx-f4 : Program → State → ℕ → (Reg → ℕ)
-rdx-f4 prog s n = M.upd prog (M.upd prog (rdx-f3 prog s n) rax (rdx-f3 prog s n rax W./ˢ rdx-f3 prog s n r11)) rdx (rdx-f3 prog s n rax W.%ˢ rdx-f3 prog s n r11)
-
-rdx-f5 : Program → State → ℕ → Bool → (Reg → ℕ)
-rdx-f5 prog s n b = M.upd prog (rdx-f4 prog s n) rdx (rdx-f4 prog s n (if b then rdx else rax))
-
-private
-  div-rdx-run : ∀ prog s k b → Data.Nat.suc k Data.Nat.< imm32-bound
-              → Σ State (λ s′ → StepsAt prog s (mvR rax rdx ++ cqto ∷ mov (reg r11) (imm (Data.Nat.suc k)) ∷ idiv (reg r11) ∷ mvR rdx (if b then rdx else rax)) s′
-                                × M.Rel prog s′ (rdx-f5 prog s (Data.Nat.suc k) b) × (memory s′ ≡ memory s))
-  div-rdx-run prog s k b bd =
-    let f0 = λ r → readReg (regs s) r
-    in M.blk-++ prog (mv-blk prog rax rdx f0) (M.blk-++ prog (cqto-blk prog _) (M.blk-++ prog (mov-ri prog r11 (Data.Nat.suc k) _)
-         (M.blk-++ prog (idiv-blk prog (rdx-f3 prog s (Data.Nat.suc k)) (lit-0 k bd) (lit-1 k bd)) (mv-blk prog rdx (if b then rdx else rax) (rdx-f4 prog s (Data.Nat.suc k)))))) s (λ r → refl)
-
-  rdx-kept : ∀ prog s n b r → eqR r rdx ≡ false → Out3 r → rdx-f5 prog s n b r ≡ readReg (regs s) r
-  rdx-kept prog s n b r erdx o =
-    let f0 = λ r → readReg (regs s) r
-        f1 = M.upd prog f0 rax (f0 rdx)
-        f2 = M.upd prog f1 rdx (sgn (f1 rax))
-        f3 = rdx-f3 prog s n
-        f4′ = M.upd prog f3 rax (f3 rax W./ˢ f3 r11)
-    in trans (M.upd-miss prog (rdx-f4 prog s n) rdx _ r erdx) (trans (M.upd-miss prog f4′ rdx _ r erdx) (trans (M.upd-miss prog f3 rax _ r (proj₁ o))
-         (trans (M.upd-miss prog f2 r11 _ r (proj₂ (proj₂ o))) (trans (M.upd-miss prog f1 rdx _ r erdx) (M.upd-miss prog f0 rax _ r (proj₁ o))))))
-
-  rdx-val : ∀ prog s n b → rdx-f5 prog s n b rdx ≡ opW 64 (divOp b) (readReg (regs s) rdx) (W.norm n)
-  rdx-val prog s n false = refl
-  rdx-val prog s n true  = refl
-
--- any other `t`: the dividend moved to `rax`, `rdx` saved in `rdi` and restored, the answer to `t`
-oth-f4 : Program → State → Reg → ℕ → (Reg → ℕ)
-oth-f4 prog s t n =
-  let f0 = λ r → readReg (regs s) r
-      f1 = M.upd prog f0 rax (f0 t)
-      f2 = M.upd prog f1 rdi (f1 rdx)
-      f3 = M.upd prog f2 rdx (sgn (f2 rax))
-  in M.upd prog f3 r11 (W.norm n)
-
-oth-f5 : Program → State → Reg → ℕ → (Reg → ℕ)
-oth-f5 prog s t n = M.upd prog (M.upd prog (oth-f4 prog s t n) rax (oth-f4 prog s t n rax W./ˢ oth-f4 prog s t n r11)) rdx (oth-f4 prog s t n rax W.%ˢ oth-f4 prog s t n r11)
-
-oth-f7 : Program → State → Reg → ℕ → Bool → (Reg → ℕ)
-oth-f7 prog s t n b =
-  let f6 = M.upd prog (oth-f5 prog s t n) t (oth-f5 prog s t n (if b then rdx else rax))
-  in M.upd prog f6 rdx (f6 rdi)
-
-private
-  div-oth-run : ∀ prog s t k b → Data.Nat.suc k Data.Nat.< imm32-bound
-              → Σ State (λ s′ → StepsAt prog s (mvR rax t ++ mov (reg rdi) (reg rdx) ∷ cqto ∷ mov (reg r11) (imm (Data.Nat.suc k)) ∷ idiv (reg r11)
-                                                 ∷ mvR t (if b then rdx else rax) ++ mov (reg rdx) (reg rdi) ∷ []) s′
-                                × M.Rel prog s′ (oth-f7 prog s t (Data.Nat.suc k) b) × (memory s′ ≡ memory s))
-  div-oth-run prog s t k b bd =
-    let f0 = λ r → readReg (regs s) r
-    in M.blk-++ prog (mv-blk prog rax t f0) (M.blk-++ prog (mov-rr prog rdi rdx _) (M.blk-++ prog (cqto-blk prog _) (M.blk-++ prog (mov-ri prog r11 (Data.Nat.suc k) _)
-         (M.blk-++ prog (idiv-blk prog (oth-f4 prog s t (Data.Nat.suc k)) (lit-0 k bd) (lit-1 k bd))
-            (M.blk-++ prog (mv-blk prog t (if b then rdx else rax) (oth-f5 prog s t (Data.Nat.suc k))) (mov-rr prog rdx rdi _)))))) s (λ r → refl)
-
-  oth-kept : ∀ prog s t n b r → eqR r t ≡ false → eqR r rdx ≡ false → Out3 r → oth-f7 prog s t n b r ≡ readReg (regs s) r
-  oth-kept prog s t n b r et erdx o =
-    let f0 = λ r → readReg (regs s) r
-        f1 = M.upd prog f0 rax (f0 t)
-        f2 = M.upd prog f1 rdi (f1 rdx)
-        f3 = M.upd prog f2 rdx (sgn (f2 rax))
-        f4 = oth-f4 prog s t n
-        f5′ = M.upd prog f4 rax (f4 rax W./ˢ f4 r11)
-        f5 = oth-f5 prog s t n
-        f6 = M.upd prog f5 t (f5 (if b then rdx else rax))
-    in trans (M.upd-miss prog f6 rdx _ r erdx) (trans (M.upd-miss prog f5 t _ r et)
-         (trans (M.upd-miss prog f5′ rdx _ r erdx) (trans (M.upd-miss prog f4 rax _ r (proj₁ o))
-         (trans (M.upd-miss prog f3 r11 _ r (proj₂ (proj₂ o))) (trans (M.upd-miss prog f2 rdx _ r erdx)
-         (trans (M.upd-miss prog f1 rdi _ r (proj₁ (proj₂ o))) (M.upd-miss prog f0 rax _ r (proj₁ o))))))))
-
-  -- `rdx` restored from `rdi`, which kept it where `t` is no `rdi`
-  oth-kept-rdx : ∀ prog s t n b → eqR rdi t ≡ false → oth-f7 prog s t n b rdx ≡ readReg (regs s) rdx
-  oth-kept-rdx prog s t n b e = M.upd-miss prog (oth-f5 prog s t n) t (oth-f5 prog s t n (if b then rdx else rax)) rdi e
-
-  oth-kept-at : ∀ prog s t n b r → eqR r t ≡ false → Out3 r → inR r (rdxIf t) ≡ false → (c : Bool) → eqR r rdx ≡ c
-              → oth-f7 prog s t n b r ≡ readReg (regs s) r
-  oth-kept-at prog s t n b r et o tl false e = oth-kept prog s t n b r et e o
-  oth-kept-at prog s t n b r et o tl true  e =
-    subst (λ q → oth-f7 prog s t n b q ≡ readReg (regs s) q) (sym (eqR-true {r} {rdx} e))
-          (oth-kept-rdx prog s t n b (rdx-in (eqR rdi t) r e tl))
-
-  oth-val′ : ∀ prog s t n b → oth-f5 prog s t n (if b then rdx else rax) ≡ opW 64 (divOp b) (readReg (regs s) t) (W.norm n)
-  oth-val′ prog s t n false = refl
-  oth-val′ prog s t n true  = refl
-
-  oth-val : ∀ prog s t n b → eqR t rdx ≡ false → oth-f7 prog s t n b t ≡ opW 64 (divOp b) (readReg (regs s) t) (W.norm n)
-  oth-val prog s t n b e =
-    let f5 = oth-f5 prog s t n
-        f6 = M.upd prog f5 t (f5 (if b then rdx else rax))
-    in trans (M.upd-miss prog f6 rdx _ t e) (trans (M.upd-hit prog f5 t _ t (eqR-refl t)) (oth-val′ prog s t n b))
-
-  -- the two cases of `divI`
-  div-at : ∀ prog s t k b → Data.Nat.suc k Data.Nat.< imm32-bound → (c : Bool) → eqR t rdx ≡ c
-         → Σ State (λ s′ → StepsAt prog s (if c then mvR rax rdx ++ cqto ∷ mov (reg r11) (imm (Data.Nat.suc k)) ∷ idiv (reg r11) ∷ mvR rdx (if b then rdx else rax)
-                                          else mvR rax t ++ mov (reg rdi) (reg rdx) ∷ cqto ∷ mov (reg r11) (imm (Data.Nat.suc k)) ∷ idiv (reg r11)
-                                               ∷ mvR t (if b then rdx else rax) ++ mov (reg rdx) (reg rdi) ∷ []) s′
-                × (readReg (regs s′) t ≡ opW 64 (divOp b) (readReg (regs s) t) (Once.Spec.Word.Width.fromℤ 64 (Data.Integer.Base.+_ (Data.Nat.suc k))))
-                × (∀ r → eqR r t ≡ false → Out3 r → inR r (rdxIf t) ≡ false → readReg (regs s′) r ≡ readReg (regs s) r)
-                × (memory s′ ≡ memory s))
-  div-at prog s t k b bd true e =
-    let x = div-rdx-run prog s k b bd
-        T = eqR-true {t} {rdx} e
-    in proj₁ x , proj₁ (proj₂ x)
-     , subst (λ q → readReg (regs (proj₁ x)) q ≡ opW 64 (divOp b) (readReg (regs s) q) (Once.Spec.Word.Width.fromℤ 64 (Data.Integer.Base.+_ (Data.Nat.suc k)))) (sym T)
-             (trans (proj₁ (proj₂ (proj₂ x)) rdx) (rdx-val prog s (Data.Nat.suc k) b))
-     , (λ r et o tl → trans (proj₁ (proj₂ (proj₂ x)) r) (rdx-kept prog s (Data.Nat.suc k) b r (subst (λ q → eqR r q ≡ false) T et) o))
-     , proj₂ (proj₂ (proj₂ x))
-  div-at prog s t k b bd false e =
-    let x = div-oth-run prog s t k b bd
-    in proj₁ x , proj₁ (proj₂ x)
-     , trans (proj₁ (proj₂ (proj₂ x)) t) (oth-val prog s t (Data.Nat.suc k) b e)
-     , (λ r et o tl → trans (proj₁ (proj₂ (proj₂ x)) r) (oth-kept-at prog s t (Data.Nat.suc k) b r et o tl (eqR r rdx) refl))
-     , proj₂ (proj₂ (proj₂ x))
+wr-post : ∀ prog s t {is v} → M.Blk prog is (readReg (regs s)) (M.upd prog (readReg (regs s)) t v) → WrPost prog s is t v
+wr-post prog s t {is} {v} b =
+  let f = λ r → readReg (regs s) r
+      x = b s (λ r → refl)
+      R = proj₁ (proj₂ (proj₂ x))
+  in proj₁ x , proj₁ (proj₂ x) , trans (R t) (M.upd-hit prog f t v t (eqR-refl t)) , (λ r e → trans (R r) (M.upd-miss prog f t v r e)) , proj₂ (proj₂ (proj₂ x))
 
 -- ★ the divide by a literal
-div-step : ∀ prog s t k b → Data.Nat.suc k Data.Nat.< imm32-bound → DivPost prog s t k b
-div-step prog s t k b bd =
-  let x = div-at prog s t k b bd (eqR t rdx) refl
-  in proj₁ x , proj₁ (proj₂ x) , proj₁ (proj₂ (proj₂ x))
-   , (λ r et ic → let p = out3 r t (subst (λ K → inR r K ≡ false) (clob-div b t) ic)
-                  in proj₁ (proj₂ (proj₂ (proj₂ x))) r et (proj₁ p) (proj₂ p))
-   , proj₂ (proj₂ (proj₂ (proj₂ x)))
+div-step : ∀ prog s t a k b → Data.Nat.suc k Data.Nat.< imm32-bound → readReg (regs s) a Data.Nat.< W.modulus
+         → Σ State (λ s′ → StepsAt prog s (divI t a (Data.Nat.suc k) b) s′
+                × (readReg (regs s′) t ≡ opW 64 (divOp b) (readReg (regs s) a) (W.fromℤ (Data.Integer.Base.+_ (Data.Nat.suc k))))
+                × (∀ r → eqR r t ≡ false → inR r (clob (divOp b) t) ≡ false → readReg (regs s′) r ≡ readReg (regs s) r)
+                × (memory s′ ≡ memory s))
+div-step prog s t a k b bd ab =
+  let (g , bl , gt , kp) = Once.Arith.Machine.ReciprocalRun.Run.divide-blk (recip-sem prog) t a k b (λ r → readReg (regs s) r) (Data.Nat.Properties.<-≤-trans bd below-half) ab
+      (s′ , st , R , sm) = bl s (λ r → refl)
+  in s′ , st , trans (R t) (trans gt (ans-op b)) , (λ r et ic → trans (R r) (kp r et (out b r ic))) , sm
+  where
+    below-half : imm32-bound Data.Nat.≤ (Once.Spec.Word.Width.half 64)
+    below-half = Data.Nat.Properties.≤ᵇ⇒≤ imm32-bound (Once.Spec.Word.Width.half 64) tt
 
--- the compare: `cmp t, src` sets ZF and SF, `setcc` writes the condition to `r8`'s low byte, `movzb` widens it into `t`
+    ans-op : ∀ b → Once.Arith.Machine.ReciprocalRun.Run.ans (recip-sem prog) b (readReg (regs s) a) (Data.Nat.suc k)
+                 ≡ opW 64 (divOp b) (readReg (regs s) a) (W.fromℤ (Data.Integer.Base.+_ (Data.Nat.suc k)))
+    ans-op false = refl
+    ans-op true  = refl
+
+    three : ∀ r → inR r (rax ∷ rdx ∷ r11 ∷ []) ≡ false → (eqR r rax ≡ false) × (eqR r rdx ≡ false) × (eqR r r11 ≡ false)
+    three r e = let x = ∨-false e ; y = ∨-false (proj₂ x) ; z = ∨-false (proj₂ y) in proj₁ x , proj₁ y , proj₁ z
+
+    out : ∀ b r → inR r (clob (divOp b) t) ≡ false → (eqR r rax ≡ false) × (eqR r rdx ≡ false) × (eqR r r11 ≡ false)
+    out false r e = three r e
+    out true  r e = three r e
+
+-- the compare: `cmp t, src` sets ZF and SF, `setcc` writes the condition to `rdx`'s low byte, `movzb` widens it into `t`
 private
   cc-false : ∀ o a v → a Data.Nat.< W.modulus → v Data.Nat.< W.modulus → ∀ c
            → ccHolds (ccOf o false) (mkflags (a Data.Nat.≡ᵇ v) c (a W.<ˢ v)) ≡ Once.Arith.CmpOp.cmp-word 64 o a v
@@ -522,19 +410,19 @@ cmp-step prog s t o src v rv ta vb =
   let a = readReg (regs s) t
       F = mkflags (a Data.Nat.≡ᵇ v) (a <ᵇ v) (a W.<ˢ v)
       s₁ = record s { pc = pc s + 1 ; flags = F }
-      w = setLow (readReg (regs s) r8) (ccHolds (ccOf o false) F)
-      s₂ = record s₁ { regs = writeReg (regs s) r8 w ; pc = pc s + 1 + 1 }
-      s₃ = record s₂ { regs = writeReg (regs s₂) t (lowByte (readReg (regs s₂) r8)) ; pc = pc s + 1 + 1 + 1 }
+      w = setLow (readReg (regs s) rdx) (ccHolds (ccOf o false) F)
+      s₂ = record s₁ { regs = writeReg (regs s) rdx w ; pc = pc s + 1 + 1 }
+      s₃ = record s₂ { regs = writeReg (regs s₂) t (lowByte (readReg (regs s₂) rdx)) ; pc = pc s + 1 + 1 + 1 }
   in s₃
    , steps-at-++ {prog} {s} {s₁} {s₃} {cmp (reg t) src ∷ []}
        (step-at {prog} (λ ft → trans (fetch-exec {prog} ft) (exec-cmp {prog} {s} {reg t} {src} refl rv)) refl refl)
-       (steps-at-++ {prog} {s₁} {s₂} {s₃} {setcc (ccOf o false) r8 ∷ []}
+       (steps-at-++ {prog} {s₁} {s₂} {s₃} {setcc (ccOf o false) rdx ∷ []}
           (step-at {prog} (λ ft → fetch-exec {prog} ft) refl refl)
           (step-at {prog} (λ ft → fetch-exec {prog} ft) refl refl))
    , trans (wr-same (regs s₂) t _)
-       (trans (cong lowByte (wr-same (regs s) r8 w))
-         (trans (low-set (readReg (regs s) r8) (ccHolds (ccOf o false) F)) (bit≡ (cc-false o a v ta vb (a <ᵇ v)))))
-   , (λ r et ic → trans (wr-other (regs s₂) t _ r et) (wr-other (regs s) r8 w r (proj₁ (∨-false ic))))
+       (trans (cong lowByte (wr-same (regs s) rdx w))
+         (trans (low-set (readReg (regs s) rdx) (ccHolds (ccOf o false) F)) (bit≡ (cc-false o a v ta vb (a <ᵇ v)))))
+   , (λ r et ic → trans (wr-other (regs s₂) t _ r et) (wr-other (regs s) rdx w r (proj₁ (∨-false ic))))
    , refl
 
 ------------------------------------------------------------------------
@@ -574,6 +462,11 @@ x86-64-sem prog = record
       record s { regs = writeReg (regs s) t (readReg (regs s) t W.⊗ v) ; pc = pc s + 1
                ; flags = updateFlags (readReg (regs s) t W.⊗ v) (readReg (regs s) t) }
       , step-at {prog} (λ f → step-imul-ro {prog} f rv) refl refl , wr-same (regs s) t _ , (λ r e → wr-other (regs s) t _ r e) , refl
+  ; immOf-just = immOf-just
+  ; addR3-step = λ s t a b → wr-post prog s t (Blocks.add-r3 prog t a b _)
+  ; addN3-step = λ s t a k → wr-post prog s t (Blocks.add-n3 prog t a k _)
+  ; mulN3-step = λ s t a n → wr-post prog s t (Blocks.mul-rn prog t a n _)
+  ; scaleN3-step = λ s t a n k e → wr-post prog s t (Blocks.scale-r prog t a n k _ e)
   ; clob = clob
   ; div-step = div-step prog
   ; cmp-step = cmp-step prog

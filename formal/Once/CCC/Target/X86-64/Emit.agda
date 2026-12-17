@@ -82,6 +82,7 @@ showInstr (imul r src) =
 showInstr (imul3 d a n) = "    imulq $" ++ showNat n ++ ", " ++ showReg a ++ ", " ++ showReg d
 showInstr (imul1 r) = "    imulq " ++ showReg r
 showInstr (sar r n) = "    sarq $" ++ showNat n ++ ", " ++ showReg r
+showInstr (leai d a k) = "    leaq " ++ showMem (base+disp a k) ++ ", " ++ showReg d
 showInstr (leax d b i s k) =
   "    leaq " ++ showNat k ++ "(" ++ showReg b ++ "," ++ showReg i ++ "," ++ showNat s ++ "), " ++ showReg d
 showInstr (cmp op1 op2) =

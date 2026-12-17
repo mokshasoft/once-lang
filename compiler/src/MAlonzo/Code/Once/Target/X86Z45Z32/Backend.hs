@@ -38,7 +38,7 @@ d_backend_8
          coe
            MAlonzo.Code.Once.CCC.Target.X86Z45Z32.File.C_mkImage_30
            (coe
-              MAlonzo.Code.Once.CCC.Target.X86Z45Z32.Peep.d_peep_74
+              MAlonzo.Code.Once.CCC.Target.X86Z45Z32.Peep.d_peep_78
               (MAlonzo.Code.Agda.Builtin.Sigma.d_snd_30
                  (coe
                     MAlonzo.Code.Once.CCC.Target.X86Z45Z32.AbstractToX86Z45Z32.du_compile'45'trace'45'cnt_328
@@ -52,4 +52,4 @@ d_backend_8
          (coe MAlonzo.Code.Agda.Builtin.Maybe.C_nothing_18)
          (coe MAlonzo.Code.Agda.Builtin.List.C_'91''93'_16)
          (coe MAlonzo.Code.Agda.Builtin.List.C_'91''93'_16))
-      MAlonzo.Code.Once.CCC.Target.X86Z45Z32.RegSigop.d_reg'45'ops_120
+      MAlonzo.Code.Once.CCC.Target.X86Z45Z32.RegSigop.d_reg'45'ops_114

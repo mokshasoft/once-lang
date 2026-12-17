@@ -2881,12 +2881,13 @@ block-step-c-ret : ∀ {hv : HeapView} prog fs s b rpc rest f₀ b₀ frs
   → CompiledCorr hv prog fs s → halted (floc fs) ≡ false
   → fetch prog (fpc fs) ≡ just (instr-ctrl (c-ret b))
   → fret fs ≡ rpc ∷ rest
+  → Once.CCC.Machine.Flat.FlatMachine.by-call {FS} (AllocState.marks (falloc fs)) ≡ true
   → b ≡ frame-slots (falloc fs)
   → saved-frames (falloc fs) ≡ (f₀ , b₀) ∷ frs
   → R.readReg (R.State.regs s) sp + slots (suc b) < R.W.modulus
   → flink fs ≡ nothing
   → BlockStep hv prog fs s (instr-ctrl (c-ret b))
-block-step-c-ret {hv} prog fs s b rpc rest f₀ b₀ frs cc h ft req bslots feq no-wrap no-link =
+block-step-c-ret {hv} prog fs s b rpc rest f₀ b₀ frs cc h ft req ceq bslots feq no-wrap no-link =
   post-ret , exec-eq , record { dataCorr = dataPost ; pc-off = pco'
                               ; ret-eq = retPost ; code-eq = code-eq cc }
   where
@@ -2984,10 +2985,10 @@ block-step-c-ret {hv} prog fs s b rpc rest f₀ b₀ frs cc h ft req bslots feq 
              ≡ frame-base FS (current-frame (leave-frame (falloc fs)))
     restores = trans (cong (_+ slot-size) addr-eq) (trans gap (sym (base-leave feq)))
     dataPost : C.FlatCorrespondence.FlatCorr hv (flat-exec-instr (instr-ctrl (c-ret b)) prog fs) post-ret
-    dataPost = C.FlatCorrespondence.sim-ret b rpc rest fs post-ld post-ret dc-ld req bslots restores
+    dataPost = C.FlatCorrespondence.sim-ret b rpc rest fs post-ld post-ret dc-ld req ceq bslots restores
                  (C.sets-role-riscv64 post-ld role-sp _ _)
     pco' : R.State.pc post-ret ≡ blk-off prog (fpc (flat-exec-instr (instr-ctrl (c-ret b)) prog fs))
-    pco' = cong (blk-off prog) (sym (do-ret-pc-∷ b fs rpc rest req bslots))
+    pco' = cong (blk-off prog) (sym (do-ret-pc-∷ b fs rpc rest req ceq bslots))
     -- THE TAIL IS THE POST-STATE'S COMPONENT. Memory never moved; only `ra` and
     -- `sp` did, and the rows below the head are memory reads.
     lk-post : flink (flat-exec-instr (instr-ctrl (c-ret b)) prog fs) ≡ nothing
@@ -3006,8 +3007,8 @@ block-step-c-ret {hv} prog fs s b rpc rest f₀ b₀ frs cc h ft req bslots feq 
                     (sym lk-post)
                     (subst₂ (C.FlatCorrespondence.RetAddrs (blk-off prog) (R.State.memory s)
                                (riscv64-link-claim post-ret) nothing)
-                            (sym (trans (cong C.FlatCorrespondence.frames-of (do-ret-alloc b fs rpc rest req bslots)) (frames-leave feq)))
-                            (sym (do-ret-fret-∷ b fs rpc rest req bslots))
+                            (sym (trans (cong C.FlatCorrespondence.frames-of (do-ret-alloc b fs rpc rest req ceq bslots)) (frames-leave feq)))
+                            (sym (do-ret-fret-∷ b fs rpc rest req ceq bslots))
                             -- `ra` changed, so the CLAIM changed — but at a
                             -- `nothing`-headed component it is never read.
                             (C.FlatCorrespondence.ret-agree-nothing (blk-off prog)

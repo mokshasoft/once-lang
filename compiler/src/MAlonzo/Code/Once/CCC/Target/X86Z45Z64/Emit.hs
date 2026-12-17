@@ -242,13 +242,28 @@ d_showInstr_36 v0
                                      ("), " :: Data.Text.Text)
                                      (MAlonzo.Code.Once.Target.X86Z45Z64.PhysReg.d_showReg_42
                                         (coe v1))))))))))
-      MAlonzo.Code.Once.CCC.Target.X86Z45Z64.Syntax.C_cqto_66
+      MAlonzo.Code.Once.CCC.Target.X86Z45Z64.Syntax.C_leai_66 v1 v2 v3
+        -> coe
+             MAlonzo.Code.Data.String.Base.d__'43''43'__20
+             ("    leaq " :: Data.Text.Text)
+             (coe
+                MAlonzo.Code.Data.String.Base.d__'43''43'__20
+                (d_showMem_10
+                   (coe
+                      MAlonzo.Code.Once.CCC.Target.X86Z45Z64.Syntax.C_base'43'disp_14
+                      (coe v2) (coe v3)))
+                (coe
+                   MAlonzo.Code.Data.String.Base.d__'43''43'__20
+                   (", " :: Data.Text.Text)
+                   (MAlonzo.Code.Once.Target.X86Z45Z64.PhysReg.d_showReg_42
+                      (coe v1))))
+      MAlonzo.Code.Once.CCC.Target.X86Z45Z64.Syntax.C_cqto_68
         -> coe ("    cqto" :: Data.Text.Text)
-      MAlonzo.Code.Once.CCC.Target.X86Z45Z64.Syntax.C_idiv_68 v1
+      MAlonzo.Code.Once.CCC.Target.X86Z45Z64.Syntax.C_idiv_70 v1
         -> coe
              MAlonzo.Code.Data.String.Base.d__'43''43'__20
              ("    idivq " :: Data.Text.Text) (d_showOperand_26 (coe v1))
-      MAlonzo.Code.Once.CCC.Target.X86Z45Z64.Syntax.C_setcc_70 v1 v2
+      MAlonzo.Code.Once.CCC.Target.X86Z45Z64.Syntax.C_setcc_72 v1 v2
         -> coe
              MAlonzo.Code.Data.String.Base.d__'43''43'__20
              ("    set" :: Data.Text.Text)
@@ -260,7 +275,7 @@ d_showInstr_36 v0
                    (" " :: Data.Text.Text)
                    (MAlonzo.Code.Once.Target.X86Z45Z64.PhysReg.d_showReg8_44
                       (coe v2))))
-      MAlonzo.Code.Once.CCC.Target.X86Z45Z64.Syntax.C_movzb_72 v1 v2
+      MAlonzo.Code.Once.CCC.Target.X86Z45Z64.Syntax.C_movzb_74 v1 v2
         -> coe
              MAlonzo.Code.Data.String.Base.d__'43''43'__20
              ("    movzbq " :: Data.Text.Text)
@@ -272,7 +287,7 @@ d_showInstr_36 v0
                    (", " :: Data.Text.Text)
                    (MAlonzo.Code.Once.Target.X86Z45Z64.PhysReg.d_showReg_42
                       (coe v1))))
-      MAlonzo.Code.Once.CCC.Target.X86Z45Z64.Syntax.C_cmp_74 v1 v2
+      MAlonzo.Code.Once.CCC.Target.X86Z45Z64.Syntax.C_cmp_76 v1 v2
         -> coe
              MAlonzo.Code.Data.String.Base.d__'43''43'__20
              ("    cmpq " :: Data.Text.Text)
@@ -282,7 +297,7 @@ d_showInstr_36 v0
                 (coe
                    MAlonzo.Code.Data.String.Base.d__'43''43'__20
                    (", " :: Data.Text.Text) (d_showOperand_26 (coe v1))))
-      MAlonzo.Code.Once.CCC.Target.X86Z45Z64.Syntax.C_test_76 v1 v2
+      MAlonzo.Code.Once.CCC.Target.X86Z45Z64.Syntax.C_test_78 v1 v2
         -> coe
              MAlonzo.Code.Data.String.Base.d__'43''43'__20
              ("    testq " :: Data.Text.Text)
@@ -292,22 +307,22 @@ d_showInstr_36 v0
                 (coe
                    MAlonzo.Code.Data.String.Base.d__'43''43'__20
                    (", " :: Data.Text.Text) (d_showOperand_26 (coe v1))))
-      MAlonzo.Code.Once.CCC.Target.X86Z45Z64.Syntax.C_jmp_78 v1
+      MAlonzo.Code.Once.CCC.Target.X86Z45Z64.Syntax.C_jmp_80 v1
         -> coe
              MAlonzo.Code.Data.String.Base.d__'43''43'__20
              ("    jmp " :: Data.Text.Text)
              (MAlonzo.Code.Once.CCC.Label.d_labelSym_198 (coe v1))
-      MAlonzo.Code.Once.CCC.Target.X86Z45Z64.Syntax.C_je_80 v1
+      MAlonzo.Code.Once.CCC.Target.X86Z45Z64.Syntax.C_je_82 v1
         -> coe
              MAlonzo.Code.Data.String.Base.d__'43''43'__20
              ("    je " :: Data.Text.Text)
              (MAlonzo.Code.Once.CCC.Label.d_labelSym_198 (coe v1))
-      MAlonzo.Code.Once.CCC.Target.X86Z45Z64.Syntax.C_jne_82 v1
+      MAlonzo.Code.Once.CCC.Target.X86Z45Z64.Syntax.C_jne_84 v1
         -> coe
              MAlonzo.Code.Data.String.Base.d__'43''43'__20
              ("    jne " :: Data.Text.Text)
              (MAlonzo.Code.Once.CCC.Label.d_labelSym_198 (coe v1))
-      MAlonzo.Code.Once.CCC.Target.X86Z45Z64.Syntax.C_jcc_84 v1 v2
+      MAlonzo.Code.Once.CCC.Target.X86Z45Z64.Syntax.C_jcc_86 v1 v2
         -> coe
              MAlonzo.Code.Data.String.Base.d__'43''43'__20
              ("    j" :: Data.Text.Text)
@@ -318,7 +333,7 @@ d_showInstr_36 v0
                    MAlonzo.Code.Data.String.Base.d__'43''43'__20
                    (" " :: Data.Text.Text)
                    (MAlonzo.Code.Once.CCC.Label.d_labelSym_198 (coe v2))))
-      MAlonzo.Code.Once.CCC.Target.X86Z45Z64.Syntax.C_call_86 v1
+      MAlonzo.Code.Once.CCC.Target.X86Z45Z64.Syntax.C_call_88 v1
         -> case coe v1 of
              MAlonzo.Code.Once.CCC.Target.X86Z45Z64.Syntax.C_reg_38 v2
                -> coe
@@ -335,18 +350,18 @@ d_showInstr_36 v0
                     ("    call " :: Data.Text.Text)
                     (coe MAlonzo.Code.Data.Nat.Show.d_show_56 v2)
              _ -> MAlonzo.RTE.mazUnreachableError
-      MAlonzo.Code.Once.CCC.Target.X86Z45Z64.Syntax.C_call'45'sym_88 v1
+      MAlonzo.Code.Once.CCC.Target.X86Z45Z64.Syntax.C_call'45'sym_90 v1
         -> coe
              MAlonzo.Code.Data.String.Base.d__'43''43'__20
              ("    call " :: Data.Text.Text) v1
-      MAlonzo.Code.Once.CCC.Target.X86Z45Z64.Syntax.C_call'45'l_90 v1
+      MAlonzo.Code.Once.CCC.Target.X86Z45Z64.Syntax.C_call'45'l_92 v1
         -> coe
              MAlonzo.Code.Data.String.Base.d__'43''43'__20
              ("    call " :: Data.Text.Text)
              (MAlonzo.Code.Once.CCC.Label.d_labelSym_198 (coe v1))
-      MAlonzo.Code.Once.CCC.Target.X86Z45Z64.Syntax.C_ret_92
+      MAlonzo.Code.Once.CCC.Target.X86Z45Z64.Syntax.C_ret_94
         -> coe ("    ret" :: Data.Text.Text)
-      MAlonzo.Code.Once.CCC.Target.X86Z45Z64.Syntax.C_push_94 v1
+      MAlonzo.Code.Once.CCC.Target.X86Z45Z64.Syntax.C_push_96 v1
         -> case coe v1 of
              MAlonzo.Code.Once.CCC.Target.X86Z45Z64.Syntax.C_reg_38 v2
                -> coe
@@ -363,55 +378,55 @@ d_showInstr_36 v0
                     ("    pushq $" :: Data.Text.Text)
                     (coe MAlonzo.Code.Data.Nat.Show.d_show_56 v2)
              _ -> MAlonzo.RTE.mazUnreachableError
-      MAlonzo.Code.Once.CCC.Target.X86Z45Z64.Syntax.C_pop_96 v1
+      MAlonzo.Code.Once.CCC.Target.X86Z45Z64.Syntax.C_pop_98 v1
         -> coe
              MAlonzo.Code.Data.String.Base.d__'43''43'__20
              ("    popq " :: Data.Text.Text)
              (MAlonzo.Code.Once.Target.X86Z45Z64.PhysReg.d_showReg_42 (coe v1))
-      MAlonzo.Code.Once.CCC.Target.X86Z45Z64.Syntax.C_nop_98
+      MAlonzo.Code.Once.CCC.Target.X86Z45Z64.Syntax.C_nop_100
         -> coe ("    nop" :: Data.Text.Text)
-      MAlonzo.Code.Once.CCC.Target.X86Z45Z64.Syntax.C_ud2_100
+      MAlonzo.Code.Once.CCC.Target.X86Z45Z64.Syntax.C_ud2_102
         -> coe ("    ud2" :: Data.Text.Text)
-      MAlonzo.Code.Once.CCC.Target.X86Z45Z64.Syntax.C_syscall_102
+      MAlonzo.Code.Once.CCC.Target.X86Z45Z64.Syntax.C_syscall_104
         -> coe ("    syscall" :: Data.Text.Text)
-      MAlonzo.Code.Once.CCC.Target.X86Z45Z64.Syntax.C_jbe'45'fwd_104
+      MAlonzo.Code.Once.CCC.Target.X86Z45Z64.Syntax.C_jbe'45'fwd_106
         -> coe ("    jbe 1f" :: Data.Text.Text)
-      MAlonzo.Code.Once.CCC.Target.X86Z45Z64.Syntax.C_local'45'1_106
+      MAlonzo.Code.Once.CCC.Target.X86Z45Z64.Syntax.C_local'45'1_108
         -> coe ("1:" :: Data.Text.Text)
-      MAlonzo.Code.Once.CCC.Target.X86Z45Z64.Syntax.C_jbe'45'fwd2_108
+      MAlonzo.Code.Once.CCC.Target.X86Z45Z64.Syntax.C_jbe'45'fwd2_110
         -> coe ("    jbe 2f" :: Data.Text.Text)
-      MAlonzo.Code.Once.CCC.Target.X86Z45Z64.Syntax.C_jb'45'fwd2_110
+      MAlonzo.Code.Once.CCC.Target.X86Z45Z64.Syntax.C_jb'45'fwd2_112
         -> coe ("    jb 2f" :: Data.Text.Text)
-      MAlonzo.Code.Once.CCC.Target.X86Z45Z64.Syntax.C_je'45'fwd3_112
+      MAlonzo.Code.Once.CCC.Target.X86Z45Z64.Syntax.C_je'45'fwd3_114
         -> coe ("    je 3f" :: Data.Text.Text)
-      MAlonzo.Code.Once.CCC.Target.X86Z45Z64.Syntax.C_local'45'3_114
+      MAlonzo.Code.Once.CCC.Target.X86Z45Z64.Syntax.C_local'45'3_116
         -> coe ("3:" :: Data.Text.Text)
-      MAlonzo.Code.Once.CCC.Target.X86Z45Z64.Syntax.C_local'45'2_116
+      MAlonzo.Code.Once.CCC.Target.X86Z45Z64.Syntax.C_local'45'2_118
         -> coe ("2:" :: Data.Text.Text)
-      MAlonzo.Code.Once.CCC.Target.X86Z45Z64.Syntax.C_label_118 v1
+      MAlonzo.Code.Once.CCC.Target.X86Z45Z64.Syntax.C_label_120 v1
         -> coe
              MAlonzo.Code.Data.String.Base.d__'43''43'__20
              (MAlonzo.Code.Once.CCC.Label.d_labelSym_198 (coe v1))
              (":" :: Data.Text.Text)
       _ -> MAlonzo.RTE.mazUnreachableError
 -- Once.CCC.Target.X86-64.Emit.instrToLine
-d_instrToLine_132 ::
+d_instrToLine_138 ::
   MAlonzo.Code.Once.CCC.Target.X86Z45Z64.Syntax.T_Instr_44 ->
   MAlonzo.Code.Agda.Builtin.String.T_String_6
-d_instrToLine_132 v0
+d_instrToLine_138 v0
   = coe
       MAlonzo.Code.Data.String.Base.d__'43''43'__20
       (d_showInstr_36 (coe v0)) ("\n" :: Data.Text.Text)
 -- Once.CCC.Target.X86-64.Emit.programToText
-d_programToText_136 ::
+d_programToText_142 ::
   [MAlonzo.Code.Once.CCC.Target.X86Z45Z64.Syntax.T_Instr_44] ->
   MAlonzo.Code.Agda.Builtin.String.T_String_6
-d_programToText_136
+d_programToText_142
   = coe
       MAlonzo.Code.Data.List.Base.du_foldr_216
       (coe
          (\ v0 ->
             coe
               MAlonzo.Code.Data.String.Base.d__'43''43'__20
-              (d_instrToLine_132 (coe v0))))
+              (d_instrToLine_138 (coe v0))))
       (coe ("" :: Data.Text.Text))
