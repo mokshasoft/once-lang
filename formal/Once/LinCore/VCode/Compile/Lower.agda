@@ -2007,7 +2007,41 @@ module Lowering (U : Univ)
           fn : VFun ℕ → VFun ℕ → VFun ℕ
           fn nils cons = mkFun (e-fn (nameOf j)) prs (W.entry , st 0 W.blocks)
             where
-              module W = Once.LinCore.VCode.Compile.ListBack.Walk fmt x n c₀ Ts
+              module W = Once.LinCore.VCode.Compile.ListBack.Walk fmt Once.LinCore.VCode.Compile.ListBack.consumed x n c₀ Ts
+                           (suc (Once.LinCore.VCode.Compile.Simplify.maxF fmt cons Data.Nat.⊔ Once.LinCore.VCode.Compile.Simplify.maxF fmt nils)) nils cons
+
+  -- a value of words alone: nothing in it points to a cell
+  wordsT : LTy → Bool
+  wordsT One      = Data.Bool.true
+  wordsT (Bt b)   = Data.Bool.true
+  wordsT (A ⊗t C) = wordsT A Data.Bool.∧ wordsT C
+  wordsT (A ⊕t C) = wordsT A Data.Bool.∧ wordsT C
+  {-# CATCHALL #-}
+  wordsT A        = Data.Bool.false
+
+  -- ★ the same for a LENT list: its links turned and put back. While they are turned the list is read from the cell in hand on
+  -- only, so the environment is words alone; the layer's fields too (`shapeF` drops a pointer)
+  anyLent : ∀ {Γ} (ds : Defs Γ) (j : ℕ) F {E A} (alg : Tm Γ (LF∙ F (μt F) ⊗t E) (LF∙ (shapeF F) A) A) → CIn (compᴵ ds alg {[]} {[]} end) → Maybe (VFun ℕ)
+  anyLent ds j F {E} {A} alg ev = headOf F Data.Maybe.>>= λ G → at (proj₂ (layIn G 0))
+    where
+      x c₀ : ℕ
+      x = wsz E ; c₀ = 2 + x
+      at : ℕ → Maybe (VFun ℕ)
+      at n = if wordsT E Data.Bool.∧ (cellW (muLay F) (wsz (LF∙ F (μt F))) ≡ᵇ suc n) Data.Bool.∧ (wsz (LF∙ (shapeF F) A) ≡ᵇ suc (n + wsz A))
+             then just (fn (algC 0) (algC 1)) else nothing
+        where
+          Ts ws prs : Nm
+          Ts  = Data.List.map (λ i → c₀ + n + i) (Data.List.upTo (wsz A))
+          ws  = suc x ∷ Data.List.map (λ i → c₀ + i) (Data.List.upTo n)
+          prs = x ∷ Data.List.upTo x
+          p : ℕ
+          p = c₀ + n + wsz A
+          algC : ℕ → VFun ℕ
+          algC t = algAt ds alg ev j prs ((ws ++ p ∷ []) ++ Data.List.upTo x) (ws ++ Ts) t (suc p)
+          fn : VFun ℕ → VFun ℕ → VFun ℕ
+          fn nils cons = mkFun (e-fn (nameOf j)) prs (W.entry , st 0 W.blocks)
+            where
+              module W = Once.LinCore.VCode.Compile.ListBack.Walk fmt (Once.LinCore.VCode.Compile.ListBack.putBack p) x n c₀ Ts
                            (suc (Once.LinCore.VCode.Compile.Simplify.maxF fmt cons Data.Nat.⊔ Once.LinCore.VCode.Compile.Simplify.maxF fmt nils)) nils cons
 
   -- ★ D623 (3), plan 0.159 C12: THE ALGEBRA IN THE LOOP, OR CALLED. `g` has the algebra's whole code in the loop, read
@@ -2066,7 +2100,11 @@ module Lowering (U : Univ)
       or []       = formOf (one? (anyMap ds j F alg ev <∣> (if armed κ then nothing else anyList ds j F alg ev)))
       or (g ∷ []) = shorter g (anyMap ds j F alg ev)
       or (g ∷ h ∷ gs) = g ∷ h ∷ gs
-  loopFun j (kbfold ds F {E} {A} p alg) ev = foldForm Data.Bool.false j (wsz E) (wsz E ∷ Data.List.upTo (wsz E)) ds F A alg
+  loopFun j κ@(kbfold ds F {E} {A} p alg) ev = or (foldForm Data.Bool.false j (wsz E) (wsz E ∷ Data.List.upTo (wsz E)) ds F A alg)
+    where
+      or : List (VFun ℕ) → List (VFun ℕ)
+      or []       = formOf (one? (if armed κ then nothing else anyLent ds j F alg ev))
+      or (g ∷ gs) = g ∷ gs
   {-# CATCHALL #-}
   loopFun j κ ev           = []
 
