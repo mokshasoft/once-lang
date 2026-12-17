@@ -2,14 +2,11 @@
 -- Copyright (C) 2025-2026 Jonas Claesson
 
 ------------------------------------------------------------------------
--- Once.LinCore.CoreOpt.Recognise.Store — the store arm's reader, stage 1:
--- a MAP (prototype, plan 0.159 list-build SA; docs/compiler/cata-levers/list-build.md L2).
---
--- `cata (nil ▽ λ(x,r). In (inr (h x , r)))` over a list of words, into a list of words of the
--- same cell shape, is `map h`: the free monoid's homomorphism `concatMap ([_] ∘ h)` at one cell
--- per element. Owned, each cell is rewritten in place (its head `h x`, its link kept). Read on
--- the algebra's normal forms (`CoreOpt.Normalise`): nil a nil node, cons a cons node whose head is
--- a pure expression of the head `v0` alone and whose tail is the folded tail `v1`.
+-- Once.LinCore.CoreOpt.Recognise.Store — the reader of THE WALK BACK over a list (plan 0.159): a right fold into a
+-- word, over heads of one word or a flat product of words, and a scan (the list kept, each head rewritten).
+-- Read on the algebra's normal forms (`CoreOpt.Normalise`). A list written element by element (a map, a filter, an
+-- expand) is `Recognise.ListWrite`'s; its older readers here were deleted on 2026-12-17 with their loops (no build of
+-- the freeze used them).
 ------------------------------------------------------------------------
 
 open import Once.Spec.Numerics using (TargetNum)
@@ -24,14 +21,8 @@ open import Data.List using (List; []; _∷_)
 open import Once.LinCore.Core.Syntax fmt
 open import Once.LinCore.CoreOpt.Normalise fmt using (normal; envOf; SV; sv-unit; sv-pair; sv-inl; sv-inr; sv-var; sv-lit; sv-op; sv-in; sv-cond; pureSig)
 
--- ★ what a map is read as: the new head, a normal form of the head `v0`
+-- ★ what such a fold is read as, in normal forms of the head `v0`
 data StoreMap : Set where
-  smap : SV → StoreMap
-  -- (stage 2) a FILTER: the test (a normal form of the head; its inl side first), whether its inr side keeps
-  -- the cell (else its inl side), and the kept cell's new head
-  sfilter : SV → Bool → SV → StoreMap
-  -- (stage 3) an EXPAND: the heads of the k ≥ 2 cells each element becomes, first first
-  sexpand : List SV → StoreMap
   -- (prototype, the general consumer) a RIGHT FOLD into a word: nil's constant, the cons's expression of the head
   -- (`v0`) and the folded tail (`v1`, a word: read any number of times): reversed in place, then folded forward,
   -- freed whole
@@ -49,81 +40,6 @@ wordList : LF → Bool
 wordList (Kone ⊕f (Kb b ⊗f Idf)) = true
 {-# CATCHALL #-}
 wordList _ = false
-
--- the result a list of one word per cell (the same cell shape: rewritten in place)
-wordListT : LTy → Bool
-wordListT (μt G) = wordList G
-{-# CATCHALL #-}
-wordListT _ = false
-
--- a pure expression of the head alone
-headOnly : SV → Bool
-headOnly (sv-var zero)    = true
-headOnly (sv-lit v)       = true
-headOnly sv-unit          = true
-headOnly (sv-pair a b)    = headOnly a ∧ headOnly b
-headOnly (sv-op s a)      = pureSig s ∧ headOnly a
-{-# CATCHALL #-}
-headOnly _                = false
-
-isNilN : Maybe SV → Bool
-isNilN (just (sv-in (sv-inl sv-unit))) = true
-{-# CATCHALL #-}
-isNilN _ = false
-
--- a cons node of a new head and the folded tail: its head
-keptOf : SV → Maybe SV
-keptOf (sv-in (sv-inr (sv-pair h (sv-var (suc zero))))) = just h
-{-# CATCHALL #-}
-keptOf _ = nothing
-
-isTailV : SV → Bool
-isTailV (sv-var (suc zero)) = true
-{-# CATCHALL #-}
-isTailV _ = false
-
--- a chain of cons nodes ending in the folded tail: their heads
-chainOf : SV → Maybe (List SV)
-chainT : SV → Bool → SV → Maybe (List SV)
-chainOf (sv-in (sv-inr (sv-pair h t))) = chainT h (isTailV t) t
-{-# CATCHALL #-}
-chainOf _ = nothing
-
-chainT h true  t = just (h ∷ [])
-chainT h false t = chainOf t >>= λ hs → just (h ∷ hs)
-
-allHead : List SV → Bool
-allHead []       = true
-allHead (h ∷ hs) = headOnly h ∧ allHead hs
-
-expIf : Bool → List SV → Maybe StoreMap
-expIf true  hs = just (sexpand hs)
-expIf false hs = nothing
-
-mapIf : Bool → SV → Maybe StoreMap
-mapIf true  h = just (smap h)
-mapIf false h = nothing
-
-filtH : Bool → SV → Bool → SV → Maybe StoreMap
-filtH true  c k h = just (sfilter c k h)
-filtH false c k h = nothing
-
--- a filter: the test and the kept cell's head pure expressions of the head
-filtIf : Bool → SV → Bool → Maybe SV → Maybe StoreMap
-filtIf true  c k (just h) = filtH (headOnly h) c k h
-filtIf true  c k nothing  = nothing
-filtIf false c k m        = nothing
-
--- the cons layer's normal form: a node (a map), or a test whose one side keeps the cell, the other the tail
-consOf : SV → Maybe StoreMap
-consOf (sv-cond c a b) = filtIf (headOnly c ∧ isTailV a) c true (keptOf b) <∣> filtIf (headOnly c ∧ isTailV b) c false (keptOf a)
-{-# CATCHALL #-}
-consOf v = (keptOf v >>= λ h → mapIf (headOnly h) h) <∣> (chainOf v >>= λ hs → expIf (allHead hs) hs)
-
-readStore : Bool → Maybe SV → Maybe StoreMap
-readStore true  (just v) = consOf v
-readStore true  nothing  = nothing
-readStore false m        = nothing
 
 -- a pure expression of the head and the tail; how often it reads the tail
 pureHT : SV → Bool
@@ -223,10 +139,7 @@ rightFold? {E = E} {A = A} ds F alg =
 -- ★ the reader
 storeFold? : ∀ {Γ E A} (ds : Defs Γ) (F : LF) → Tm Γ E (LF∙ F A) A → Maybe StoreMap
 storeFold? {E = E} {A = A} ds F alg =
-  readStore (wordList F ∧ wordListT A ∧ isNilN (normal ds alg (envOf E) (sv-inl sv-unit)))
-            (normal ds alg (envOf E) (sv-inr (sv-pair (sv-var 0) (sv-var 1))))
-  <∣> rightFold? ds F alg
-  <∣> scanOf (wordList F ∧ scanT A) (normal ds alg (envOf E) (sv-inl sv-unit))
+  scanOf (wordList F ∧ scanT A) (normal ds alg (envOf E) (sv-inl sv-unit))
              (normal ds alg (envOf E) (sv-inr (sv-pair (sv-var 0) (sv-pair (sv-var 1) (sv-var 2)))))
   <∣> rfW ds F alg (listHead F)
 

@@ -58,11 +58,11 @@ du_report'45'rooms_4 :: Integer
 du_report'45'rooms_4 = coe (64 :: Integer)
 -- Once.Measure._.room-checks
 d_room'45'checks_8 ::
-  [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3694] ->
-  [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3694]
+  [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3698] ->
+  [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3698]
 d_room'45'checks_8
   = coe
-      MAlonzo.Code.Once.CCC.Codegen.RoomChecks.d_room'45'checks_228
+      MAlonzo.Code.Once.CCC.Codegen.RoomChecks.d_room'45'checks_232
       (\ v0 -> coe du_report'45'rooms_4)
 -- Once.Measure.kind-name
 d_kind'45'name_10 ::
@@ -90,13 +90,15 @@ d_kind'45'name_10 v0
         -> coe ("start" :: Data.Text.Text)
       MAlonzo.Code.Once.CCC.Codegen.StackDepth.C_k'45'none_162
         -> coe ("other" :: Data.Text.Text)
+      MAlonzo.Code.Once.CCC.Codegen.StackDepth.C_k'45'top_164
+        -> coe ("top-call" :: Data.Text.Text)
       _ -> MAlonzo.RTE.mazUnreachableError
 -- Once.Measure.first-fail
 d_first'45'fail_12 ::
-  MAlonzo.Code.Once.CCC.Codegen.StackDepth.T_Depths_370 ->
+  MAlonzo.Code.Once.CCC.Codegen.StackDepth.T_Depths_374 ->
   MAlonzo.Code.Once.CCC.Codegen.StackDepth.T_Owner_118 ->
   Integer ->
-  [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3694] ->
+  [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3698] ->
   MAlonzo.Code.Agda.Builtin.String.T_String_6
 d_first'45'fail_12 v0 v1 v2 v3
   = case coe v3 of
@@ -105,15 +107,15 @@ d_first'45'fail_12 v0 v1 v2 v3
         -> coe
              MAlonzo.Code.Data.Bool.Base.du_if_then_else__44
              (coe
-                MAlonzo.Code.Once.CCC.Codegen.StackDepth.d_ok'45'at_542 (coe v0)
+                MAlonzo.Code.Once.CCC.Codegen.StackDepth.d_ok'45'at_554 (coe v0)
                 (coe
-                   MAlonzo.Code.Once.CCC.Codegen.StackDepth.d_own_222 (coe v1)
+                   MAlonzo.Code.Once.CCC.Codegen.StackDepth.d_own_226 (coe v1)
                    (coe v4))
                 (coe v4))
              (coe
                 d_first'45'fail_12 (coe v0)
                 (coe
-                   MAlonzo.Code.Once.CCC.Codegen.StackDepth.d_own_222 (coe v1)
+                   MAlonzo.Code.Once.CCC.Codegen.StackDepth.d_own_226 (coe v1)
                    (coe v4))
                 (coe addInt (coe (1 :: Integer)) (coe v2)) (coe v5))
              (coe
@@ -125,7 +127,7 @@ d_first'45'fail_12 v0 v1 v2 v3
                    (coe
                       MAlonzo.Code.Data.String.Base.d__'43''43'__20
                       (d_kind'45'name_10
-                         (coe MAlonzo.Code.Once.CCC.Codegen.StackDepth.d_kind_192 (coe v4)))
+                         (coe MAlonzo.Code.Once.CCC.Codegen.StackDepth.d_kind_194 (coe v4)))
                       (coe
                          MAlonzo.Code.Data.String.Base.d__'43''43'__20
                          (" cost=" :: Data.Text.Text)
@@ -133,10 +135,10 @@ d_first'45'fail_12 v0 v1 v2 v3
                             MAlonzo.Code.Data.String.Base.d__'43''43'__20
                             (coe
                                MAlonzo.Code.Data.Nat.Show.d_show_56
-                               (MAlonzo.Code.Once.CCC.Codegen.StackDepth.d_cost_472
+                               (MAlonzo.Code.Once.CCC.Codegen.StackDepth.d_cost_480
                                   (coe v0)
                                   (coe
-                                     MAlonzo.Code.Once.CCC.Codegen.StackDepth.d_own_222 (coe v1)
+                                     MAlonzo.Code.Once.CCC.Codegen.StackDepth.d_own_226 (coe v1)
                                      (coe v4))
                                   (coe v4)))
                             (coe
@@ -144,17 +146,17 @@ d_first'45'fail_12 v0 v1 v2 v3
                                (" past=" :: Data.Text.Text)
                                (coe
                                   MAlonzo.Code.Data.Nat.Show.d_show_56
-                                  (MAlonzo.Code.Once.CCC.Codegen.StackDepth.d_pastO_410
+                                  (MAlonzo.Code.Once.CCC.Codegen.StackDepth.d_pastO_414
                                      (coe v0)
                                      (coe
-                                        MAlonzo.Code.Once.CCC.Codegen.StackDepth.d_own_222 (coe v1)
+                                        MAlonzo.Code.Once.CCC.Codegen.StackDepth.d_own_226 (coe v1)
                                         (coe v4))))))))))
       _ -> MAlonzo.RTE.mazUnreachableError
 -- Once.Measure.counts
 d_counts_30 ::
-  MAlonzo.Code.Once.CCC.Codegen.StackDepth.T_Depths_370 ->
+  MAlonzo.Code.Once.CCC.Codegen.StackDepth.T_Depths_374 ->
   MAlonzo.Code.Once.CCC.Codegen.StackDepth.T_Owner_118 ->
-  [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3694] ->
+  [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3698] ->
   Integer ->
   Integer -> Integer -> MAlonzo.Code.Agda.Builtin.String.T_String_6
 d_counts_30 v0 v1 v2 v3 v4 v5
@@ -180,32 +182,32 @@ d_counts_30 v0 v1 v2 v3 v4 v5
         -> coe
              d_go_62 (coe v0) (coe v1) (coe v6) (coe v7) (coe v3) (coe v4)
              (coe v5)
-             (coe MAlonzo.Code.Once.CCC.Codegen.StackDepth.d_kind_192 (coe v6))
+             (coe MAlonzo.Code.Once.CCC.Codegen.StackDepth.d_kind_194 (coe v6))
       _ -> MAlonzo.RTE.mazUnreachableError
 -- Once.Measure._.o′
 d_o'8242'_60 ::
-  MAlonzo.Code.Once.CCC.Codegen.StackDepth.T_Depths_370 ->
+  MAlonzo.Code.Once.CCC.Codegen.StackDepth.T_Depths_374 ->
   MAlonzo.Code.Once.CCC.Codegen.StackDepth.T_Owner_118 ->
-  MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3694 ->
-  [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3694] ->
+  MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3698 ->
+  [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3698] ->
   Integer ->
   Integer ->
   Integer -> MAlonzo.Code.Once.CCC.Codegen.StackDepth.T_Owner_118
 d_o'8242'_60 ~v0 v1 v2 ~v3 ~v4 ~v5 ~v6 = du_o'8242'_60 v1 v2
 du_o'8242'_60 ::
   MAlonzo.Code.Once.CCC.Codegen.StackDepth.T_Owner_118 ->
-  MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3694 ->
+  MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3698 ->
   MAlonzo.Code.Once.CCC.Codegen.StackDepth.T_Owner_118
 du_o'8242'_60 v0 v1
   = coe
-      MAlonzo.Code.Once.CCC.Codegen.StackDepth.d_own_222 (coe v0)
+      MAlonzo.Code.Once.CCC.Codegen.StackDepth.d_own_226 (coe v0)
       (coe v1)
 -- Once.Measure._.go
 d_go_62 ::
-  MAlonzo.Code.Once.CCC.Codegen.StackDepth.T_Depths_370 ->
+  MAlonzo.Code.Once.CCC.Codegen.StackDepth.T_Depths_374 ->
   MAlonzo.Code.Once.CCC.Codegen.StackDepth.T_Owner_118 ->
-  MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3694 ->
-  [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3694] ->
+  MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3698 ->
+  [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3698] ->
   Integer ->
   Integer ->
   Integer ->
@@ -225,7 +227,7 @@ d_go_62 v0 v1 v2 v3 v4 v5 v6 v7
                 (coe
                    MAlonzo.Code.Data.Bool.Base.du_if_then_else__44
                    (coe
-                      MAlonzo.Code.Once.CCC.Codegen.StackDepth.d_chk_418 (coe v0)
+                      MAlonzo.Code.Once.CCC.Codegen.StackDepth.d_chk_422 (coe v0)
                       (coe du_o'8242'_60 (coe v1) (coe v2)) (coe v9))
                    (coe addInt (coe (1 :: Integer)) (coe v5)) (coe v5))
                 (coe addInt (coe (1 :: Integer)) (coe v6))
@@ -236,7 +238,7 @@ d_go_62 v0 v1 v2 v3 v4 v5 v6 v7
                 (coe
                    MAlonzo.Code.Data.Bool.Base.du_if_then_else__44
                    (coe
-                      MAlonzo.Code.Once.CCC.Codegen.StackDepth.d_clo'45'chk_398 v0
+                      MAlonzo.Code.Once.CCC.Codegen.StackDepth.d_clo'45'chk_402 v0
                       (coe du_o'8242'_60 (coe v1) (coe v2)))
                    (coe addInt (coe (1 :: Integer)) (coe v5)) (coe v5))
                 (coe addInt (coe (1 :: Integer)) (coe v6))
@@ -245,13 +247,13 @@ d_go_62 v0 v1 v2 v3 v4 v5 v6 v7
                 d_counts_30 (coe v0) (coe du_o'8242'_60 (coe v1) (coe v2)) (coe v3)
                 (coe
                    MAlonzo.Code.Data.Bool.Base.du_if_then_else__44
-                   (coe MAlonzo.Code.Once.CCC.Codegen.StackDepth.d_bnd_390 v0 v9)
+                   (coe MAlonzo.Code.Once.CCC.Codegen.StackDepth.d_bnd_394 v0 v9)
                    (coe v4) (coe addInt (coe (1 :: Integer)) (coe v4)))
                 (coe v5) (coe v6)
          _ -> coe v8)
 -- Once.Measure.depth-diag
 d_depth'45'diag_68 ::
-  [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3694] ->
+  [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3698] ->
   MAlonzo.Code.Agda.Builtin.String.T_String_6
 d_depth'45'diag_68 v0
   = coe
@@ -261,8 +263,8 @@ d_depth'45'diag_68 v0
          (\ v1 -> coe du_report'45'rooms_4) (coe v0))
 -- Once.Measure._.go
 d_go_76 ::
-  [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3694] ->
-  MAlonzo.Code.Once.CCC.Codegen.StackDepth.T_Depths_370 ->
+  [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3698] ->
+  MAlonzo.Code.Once.CCC.Codegen.StackDepth.T_Depths_374 ->
   MAlonzo.Code.Agda.Builtin.String.T_String_6
 d_go_76 v0 v1
   = coe
@@ -273,7 +275,7 @@ d_go_76 v0 v1
          (coe
             MAlonzo.Code.Data.Bool.Base.du_if_then_else__44
             (coe
-               MAlonzo.Code.Once.CCC.Codegen.StackDepth.d_consistent'63'_582
+               MAlonzo.Code.Once.CCC.Codegen.StackDepth.d_consistent'63'_594
                (coe v1) (coe d_P_84 (coe v0) (coe v1)))
             (coe ("certified" :: Data.Text.Text))
             (coe ("FALLBACK" :: Data.Text.Text)))
@@ -284,7 +286,7 @@ d_go_76 v0 v1
                MAlonzo.Code.Data.String.Base.d__'43''43'__20
                (coe
                   MAlonzo.Code.Data.Nat.Show.d_show_56
-                  (MAlonzo.Code.Once.CCC.Codegen.StackDepth.d_past'8320'_396
+                  (MAlonzo.Code.Once.CCC.Codegen.StackDepth.d_past'8320'_400
                      (coe v1)))
                (coe
                   MAlonzo.Code.Data.String.Base.d__'43''43'__20
@@ -305,12 +307,12 @@ d_go_76 v0 v1
                            (coe (0 :: Integer)) (coe d_P_84 (coe v0) (coe v1)))))))))
 -- Once.Measure._._.P
 d_P_84 ::
-  [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3694] ->
-  MAlonzo.Code.Once.CCC.Codegen.StackDepth.T_Depths_370 ->
-  [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3694]
+  [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3698] ->
+  MAlonzo.Code.Once.CCC.Codegen.StackDepth.T_Depths_374 ->
+  [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3698]
 d_P_84 v0 v1
   = coe
-      MAlonzo.Code.Once.CCC.Codegen.RoomChecks.d_checks_108 (coe v1)
+      MAlonzo.Code.Once.CCC.Codegen.RoomChecks.d_checks_112 (coe v1)
       (coe MAlonzo.Code.Once.CCC.Codegen.StackDepth.C_o'45'start_120)
       (coe v0)
 -- Once.Measure.at
@@ -331,7 +333,7 @@ d_at_88 v0 v1 v2
                        (MAlonzo.Code.Once.Measure.Image.d_show'45'stats_108
                           (coe
                              MAlonzo.Code.Once.Measure.Image.d_image'45'stats_106
-                             (MAlonzo.Code.Once.CCC.Codegen.RoomChecks.d_room'45'checks_228
+                             (MAlonzo.Code.Once.CCC.Codegen.RoomChecks.d_room'45'checks_232
                                 (\ v6 -> coe du_report'45'rooms_4)
                                 (coe d_im_112 (coe v0) (coe v1) (coe v4) (coe v5)))))
                        (coe
@@ -567,7 +569,7 @@ d_im_112 ::
   [MAlonzo.Code.Once.Compile.Source.T_CompiledSrc_58] ->
   MAlonzo.Code.Once.Spec.Type.T_Ty_8 ->
   MAlonzo.Code.Once.Spec.Sub.T__'60''58'__8 ->
-  [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3694]
+  [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3698]
 d_im_112 v0 v1 v2 v3
   = coe
       MAlonzo.Code.Once.LinCore.Compile.Driver.d_settingImage_606
@@ -583,7 +585,7 @@ d_imc_114 ::
   [MAlonzo.Code.Once.Compile.Source.T_CompiledSrc_58] ->
   MAlonzo.Code.Once.Spec.Type.T_Ty_8 ->
   MAlonzo.Code.Once.Spec.Sub.T__'60''58'__8 ->
-  [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3694]
+  [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3698]
 d_imc_114 v0 v1 v2 v3
   = coe
       MAlonzo.Code.Once.LinCore.Compile.ImageAndFile.du_expandV_268

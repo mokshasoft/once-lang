@@ -866,7 +866,7 @@ du_inI_760 v0 v1 v2 v3 v4
                           MAlonzo.Code.Once.LinCore.VCode.Syntax.C__'10814'__192
                           (coe
                              MAlonzo.Code.Once.LinCore.VCode.Syntax.C_vst_50 (coe v6)
-                             (coe MAlonzo.Code.Once.CCC.Machine.SMCore.d_free'45'link_3724)
+                             (coe MAlonzo.Code.Once.CCC.Machine.SMCore.d_free'45'link_3728)
                              (coe du_hd_732 (coe v0) (coe v2) (coe v7)))
                           (coe
                              MAlonzo.Code.Once.LinCore.VCode.Syntax.C__'10814'__192
@@ -885,7 +885,7 @@ du_inI_760 v0 v1 v2 v3 v4
                           MAlonzo.Code.Once.LinCore.VCode.Syntax.C__'10814'__192
                           (coe
                              MAlonzo.Code.Once.LinCore.VCode.Syntax.C_vst_50 (coe v7)
-                             (coe MAlonzo.Code.Once.CCC.Machine.SMCore.d_free'45'link_3724)
+                             (coe MAlonzo.Code.Once.CCC.Machine.SMCore.d_free'45'link_3728)
                              (coe du_hd_732 (coe v0) (coe v2) (coe v8)))
                           (coe
                              MAlonzo.Code.Once.LinCore.VCode.Syntax.C__'10814'__192
@@ -1020,7 +1020,7 @@ du_splitJ_790 v0 v1 v2 v3 v4 v5
                          (coe
                             MAlonzo.Code.Once.LinCore.VCode.Syntax.C_vld_42
                             (coe du_hd_732 (coe v0) (coe v2) (coe v4)) (coe v3)
-                            (coe MAlonzo.Code.Once.CCC.Machine.SMCore.d_free'45'link_3724))
+                            (coe MAlonzo.Code.Once.CCC.Machine.SMCore.d_free'45'link_3728))
                          (coe
                             MAlonzo.Code.Once.LinCore.VCode.Syntax.C_jmp_196 (coe v6)
                             (coe MAlonzo.Code.Agda.Builtin.List.C_'91''93'_16)))))

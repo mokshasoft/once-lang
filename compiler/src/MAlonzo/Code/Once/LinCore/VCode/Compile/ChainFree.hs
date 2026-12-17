@@ -171,7 +171,7 @@ du_loadOf_426 v0 v1
                           (coe eqInt (coe v6) (coe v0))
                           (coe
                              eqInt (coe v7)
-                             (coe MAlonzo.Code.Once.CCC.Machine.SMCore.d_free'45'link_3724)))
+                             (coe MAlonzo.Code.Once.CCC.Machine.SMCore.d_free'45'link_3728)))
                        (coe MAlonzo.Code.Agda.Builtin.Maybe.C_just_16 (coe v5))
                        (coe du_loadOf_426 (coe v0) (coe v3))
                 _ -> coe v4)

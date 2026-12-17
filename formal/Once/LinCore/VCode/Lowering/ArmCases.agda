@@ -37,43 +37,19 @@ open import Once.LinCore.VCode.Syntax fmt using (VFun; vfun)
 open import Once.LinCore.VCode.Compile.Lower fmt bw using (module Lowering; needC; needB; cellW; muLay; verdictOf; treeOf)
 open import Once.LinCore.CoreOpt.Recognise.Monoid fmt using (mfold; mcase)
 open import Once.LinCore.CoreOpt.Recognise.Verdict fmt using (forward-monoid; general; store-map)
-open import Once.LinCore.CoreOpt.Recognise.Store fmt using (smap; sfilter; sexpand; srfold; srscan; srfoldW)
+open import Once.LinCore.CoreOpt.Recognise.Store fmt using (srfold; srscan; srfoldW)
 open import Once.SourcePath using (SrcPath)
 
 module Arms (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S) ∈ Univ.cts U) where
   open In U using (CIn)
-  open Lowering U ncty using (lowBlock; armOr; storeCode; filtCode; filtH2; expCode; scCode; scCode2; scCode3;
-                              rfCode; rfCode2; rfCodeW; rfCodeW2; lentArmOr; lentStoreOr; lentBackCode; lentBack2; treeFreeOr; blockFun; svC; svCA; svCE; svAll; envW; isHd)
+  open Lowering U ncty using (lowBlock; armOr; scCode; scCode2; scCode3;
+                              rfCode; rfCode2; rfCodeW; rfCodeW2; lentArmOr; lentStoreOr; lentBackCode; lentBack2; treeFreeOr; blockFun; svC; svCA; svCE; envW)
 
   -- a property of every function block `j`'s schemas make (`mkFun (e-fn (nameOf j))`, unfolded)
   Named : ℕ → (VFun ℕ → Set) → Set
   Named j P = ∀ ps c bs → P (vfun (e-fn (nameOf j)) (1 ⊔ (needC c ⊔ needB bs)) ps c bs 1)
 
   -- each store arm: its schema where the expressions lowered to one word, else the fallback `d`
-  storeCode-p : ∀ {P} j wE m d → Named j P → P d → P (storeCode j wE m d)
-  storeCode-p j wE nothing                       d n h = h
-  storeCode-p j wE (just (is , [] , fr))          d n h = h
-  storeCode-p j wE (just (is , r ∷ [] , fr))      d n h = n _ _ _
-  storeCode-p j wE (just (is , r ∷ r′ ∷ rs , fr)) d n h = h
-
-  filtH2-p : ∀ {P} j wE wC k ti tr b m fr d → Named j P → P d → P (filtH2 j wE wC k ti tr b m fr d)
-  filtH2-p j wE wC k ti tr true  m                              fr d n h = n _ _ _
-  filtH2-p j wE wC k ti tr false nothing                        fr d n h = h
-  filtH2-p j wE wC k ti tr false (just (hi , [] , f))           fr d n h = h
-  filtH2-p j wE wC k ti tr false (just (hi , hr ∷ [] , f))      fr d n h = n _ _ _
-  filtH2-p j wE wC k ti tr false (just (hi , hr ∷ h′ ∷ hs , f)) fr d n h = h
-
-  filtCode-p : ∀ {P} j wE wC k m c d → Named j P → P d → P (filtCode j wE wC k m c d)
-  filtCode-p j wE wC k nothing                         c d n h = h
-  filtCode-p j wE wC k (just (ti , [] , fr))           c d n h = h
-  filtCode-p {P} j wE wC k (just (ti , tr ∷ [] , fr))      c d n h = filtH2-p {P} j wE wC k ti tr (isHd c) (svC c (wE + 30) fr) fr d n h
-  filtCode-p j wE wC k (just (ti , tr ∷ t′ ∷ ts , fr)) c d n h = h
-
-  expCode-p : ∀ {P} j wE wC m d → Named j P → P d → P (expCode j wE wC m d)
-  expCode-p j wE wC (just (is , [] , fr))     d n h = n _ _ _
-  expCode-p j wE wC (just (is , r ∷ rs , fr)) d n h = n _ _ _
-  expCode-p j wE wC nothing                   d n h = h
-
   scCode3-p : ∀ {P} j wE ni na ci cr m d → Named j P → P d → P (scCode3 j wE ni na ci cr m d)
   scCode3-p j wE ni na ci cr nothing                         d n h = h
   scCode3-p j wE ni na ci cr (just (hi , [] , fr))           d n h = h
@@ -123,18 +99,12 @@ module Arms (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F ,
   armOr-p {P} j ds′ F alg e (just (forward-monoid (mfold c g s hf))) n h = n _ _ _
   armOr-p {P} j ds′ F alg e (just (forward-monoid (mcase c z)))      n h = n _ _ _
   armOr-p {P} j ds′ F alg e (just (general _))                       n h = h
-  armOr-p {P} j ds′ F {E} {pa = pa} alg e (just (store-map (smap c))) n h =
-    storeCode-p {P} j (wsz E) (svC c (wsz E + 3) (wsz E + 10)) (lowBlock j (kfold {at = pa} ds′ F alg) e) n h
   armOr-p {P} j ds′ F {E} {pa = pa} alg e (just (store-map (srscan m x c))) n h =
     scCode-p {P} j (wsz E) (svC m (wsz E + 20) (wsz E + 30)) x c (lowBlock j (kfold {at = pa} ds′ F alg) e) n h
   armOr-p {P} j ds′ F {E} {pa = pa} alg e (just (store-map (srfoldW k m c))) n h =
     rfCodeW-p {P} j (wsz E) (cellW (muLay F) (wsz (LF∙ F (μt F)))) k (svC m (wsz E + 20) (wsz E + 40)) c (lowBlock j (kfold {at = pa} ds′ F alg) e) n h
   armOr-p {P} j ds′ F {E} {pa = pa} alg e (just (store-map (srfold m c))) n h =
     rfCode-p {P} j (wsz E) (cellW (muLay F) (wsz (LF∙ F (μt F)))) (svC m (wsz E + 20) (wsz E + 30)) c (lowBlock j (kfold {at = pa} ds′ F alg) e) n h
-  armOr-p {P} j ds′ F {E} {pa = pa} alg e (just (store-map (sexpand hs))) n h =
-    expCode-p {P} j (wsz E) (cellW (muLay F) (wsz (LF∙ F (μt F)))) (svAll hs (wsz E + 3) (wsz E + 10)) (lowBlock j (kfold {at = pa} ds′ F alg) e) n h
-  armOr-p {P} j ds′ F {E} {pa = pa} alg e (just (store-map (sfilter c k t))) n h =
-    filtCode-p {P} j (wsz E) (cellW (muLay F) (wsz (LF∙ F (μt F)))) k (svC c (wsz E + 30) (wsz E + 40)) t (lowBlock j (kfold {at = pa} ds′ F alg) e) n h
   armOr-p {P} j ds′ F alg e nothing n h = h
 
   -- a lent fold's: the same
@@ -152,11 +122,8 @@ module Arms (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F ,
 
   lentStoreOr-p : ∀ {P} j wE m d → Named j P → P d → P (lentStoreOr j wE m d)
   lentStoreOr-p {P} j wE (srfold m c) d n h = lentBackCode-p {P} j wE (svC m (wE + 20) (wE + 30)) c d n h
-  lentStoreOr-p j wE (smap c)        d n h = h
   lentStoreOr-p j wE (srscan m x c)  d n h = h
   lentStoreOr-p j wE (srfoldW k m c) d n h = h
-  lentStoreOr-p j wE (sexpand hs)    d n h = h
-  lentStoreOr-p j wE (sfilter c k t) d n h = h
 
   lentArmOr-p : ∀ {P} j {Γ′} (ds′ : Defs Γ′) F {E A} {pa : SrcPath} p alg e v
               → Named j P → P (lowBlock j (kbfold {at = pa} ds′ F {E} {A} p alg) e) → P (lentArmOr ds′ j F {E} {A} {pa = pa} p alg e v)
