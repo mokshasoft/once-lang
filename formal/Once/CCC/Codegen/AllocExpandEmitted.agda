@@ -19,7 +19,7 @@ open import Once.CCC.FrameSemantics using (FrameSemantics)
 module Once.CCC.Codegen.AllocExpandEmitted {FS : FrameSemantics} where
 
 open import Data.List.Base using (List; []; _∷_; _++_; length)
-open import Data.Maybe using (Maybe; just)
+open import Data.Maybe using (Maybe; just; nothing)
 open import Data.Nat using (ℕ; zero; suc; _+_)
 import Data.Nat.Properties
 open import Data.Product.Base using (Σ; _×_; _,_)
@@ -29,7 +29,8 @@ import Data.Maybe
 open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; trans; cong; subst)
 open import Once.CCC.Machine.SMCore
 open import Once.CCC.Machine.Flat using (module FlatMachine)
-open FlatMachine {FS} using (fetch; ZfGuard)
+open FlatMachine {FS} using (fetch)
+open import Once.CCC.Machine.ZeroFlag using (Guard; ZfGuard; NoZf; Knows; zfBranch; after; forgets; guard-++)
 open import Once.CCC.Codegen.AllocExpand
 open Classes
 open import Once.CCC.Codegen.AllocExpandPc {FS} using (off; exp-view; ExpView; ev-alloc; ev-free; ev-chain; ev-list; ev-start; ev-same)
@@ -293,6 +294,45 @@ module Code (C : Classes) (small : 3 + count C ≤ rec-size) (in-range : ∀ k �
       one (ev-start b _) i a = kq _ i a ∷ All′.map gq setup-gen
       one (ev-same eq) i a = subst (All Q) (sym eq) (kq x i a ∷ [])
 
+  -- (decision B) the expansion's own code has no branch on the flags, and past each instruction it replaces nothing was
+  -- known of them: so what the guard says of the program's own it says in the expansion
+  gen-nozf : ∀ {j} → Gen ⊤ j → NoZf j
+  gen-nozf g-out = refl
+  gen-nozf g-in = refl
+  gen-nozf (g-srec w lt) = refl
+  gen-nozf (g-lrec w lt) = refl
+  gen-nozf g-lat0 = refl
+  gen-nozf g-sat0 = refl
+  gen-nozf g-tag0 = refl
+  gen-nozf (g-alloc d n _) = refl
+  gen-nozf (g-lrecᵣ w d lt) = refl
+  gen-nozf (g-srecᵣ w r lt) = refl
+  gen-nozf (g-list _ o lt) = refl
+  gen-nozf (g-mov d) = refl
+  gen-nozf (g-dead d) = refl
+  gen-nozf (g-ctrl _ (gc-br s)) = refl
+  gen-nozf (g-ctrl _ (gc-jmp s)) = refl
+  gen-nozf (g-ctrl _ (gc-lbl l)) = refl
+
+  exp-guard : ∀ s z P → All AllocMinI P → Guard z P → Guard z (expand-from C s P)
+  exp-guard s z []      []        g       = tt
+  exp-guard s z (x ∷ P) (ax ∷ as) (k , g) = one (exp-view C s x) ax k (exp-guard (suc s) (after z x) P as g)
+    where
+      none : ∀ z′ xs → All (Gen ⊤) xs → Guard nothing (expand-from C (suc s) P) → Guard z′ (xs ++ expand-from C (suc s) P)
+      none z′ xs gs = guard-++ z′ xs _ (All′.map gen-nozf gs)
+
+      past : ∀ i → after z i ≡ nothing → Guard (after z i) (expand-from C (suc s) P) → Guard nothing (expand-from C (suc s) P)
+      past i e = subst (λ m → Guard m (expand-from C (suc s) P)) e
+
+      one : ExpView C s x → AllocMinI x → Knows z (zfBranch x) → Guard (after z x) (expand-from C (suc s) P)
+          → Guard z (expand-at C s x ++ expand-from C (suc s) P)
+      one (ev-alloc d n) a k′ r = none z _ (alloc-gen s d n a) (past (instr-alloc-heap d n) (forgets (instr-alloc-heap d n) refl (λ _ → refl) z) r)
+      one (ev-free n)    _ k′ r = none z _ (free-gen n) (past (instr-free-heap n) (forgets (instr-free-heap n) refl (λ _ → refl) z) r)
+      one (ev-chain n)   _ k′ r = none z _ (chain-gen n) (past (instr-free-chain n) (forgets (instr-free-chain n) refl (λ _ → refl) z) r)
+      one (ev-list o)    a k′ r = none z _ (list-gen tt o a) (past (instr-list o) (forgets (instr-list o) refl (λ _ → refl) z) r)
+      one (ev-start b w) _ k′ r = k′ , none (after z x) _ setup-gen (past (instr-ctrl (c-start b w)) (forgets (instr-ctrl (c-start b w)) refl (λ _ → refl) z) r)
+      one (ev-same eq)   _ k′ r = subst (λ xs → Guard z (xs ++ expand-from C (suc s) P)) (sym eq) (k′ , r)
+
   ------------------------------------------------------------------------
   -- ★ The expansion of an emitted program is emitted
   ------------------------------------------------------------------------
@@ -336,28 +376,8 @@ module Code (C : Classes) (small : 3 + count C ≤ rec-size) (in-range : ∀ k �
       found : ∀ (e : EntryId) j → find-entry P e ≡ just j → find-entry E e ≡ just (0 + off C 0 P j)
       found e j f = trans (ft-exp C 0 P e 0) (cong (Data.Maybe.map (λ p → 0 + off C 0 P p)) f)
 
-      -- (decision B) a compare with 0 as a condition is the program's own (the expansion generates none),
-      -- its writer before it there; the writer is kept as one instruction, so nothing lands between
-      private
-        ZfBefore : ℕ → AbstractReg → Set
-        ZfBefore p r = Σ ℕ (λ q → (p ≡ suc q) × Σ AbstractInstr (λ w → (fetch E q ≡ just w) × ZfWriter w r))
-
-        zf-gen : ∀ {r z ℓ} → Gen ⊤ (instr-ctrl (c-branch-reg (cd-zf r) z ℓ)) → Data.Empty.⊥
-        zf-gen (g-ctrl _ ())
-
-        zf-writer : ∀ n r → Σ ℕ (λ q → (n ≡ suc q) × Σ AbstractInstr (λ w → (fetch P q ≡ just w) × ZfWriter w r))
-                  → ZfBefore (off C 0 P n) r
-        zf-writer .(suc q) r (q , refl , .(instr-reg-op (r-sigop si as (Gp g))) , fw , zw si as g e) =
-          off C 0 P q
-          , trans (off-suc C 0 P q _ fw) (Data.Nat.Properties.+-comm (off C 0 P q) 1)
-          , _ , kept-at q _ fw refl , zw si as g e
-
-        zf-by : ∀ p r z ℓ → Cls p (instr-ctrl (c-branch-reg (cd-zf r) z ℓ)) ⊎ Gen ⊤ (instr-ctrl (c-branch-reg (cd-zf r) z ℓ)) → ZfBefore p r
-        zf-by p r z ℓ (inj₂ g) = Data.Empty.⊥-elim (zf-gen g)
-        zf-by p r z ℓ (inj₁ (n , fP , refl , _)) = zf-writer n r (em-zf n r z ℓ fP)
-
       zf : ZfGuard E
-      zf p r z ℓ e = zf-by p r z ℓ (classify p e)
+      zf = exp-guard 0 nothing P em-alloc em-zf
 
       -- (its leaf points: `AllocExpandLeaves`)
       emitted : Leaves (FrameSemantics.frame-align FS) E → Emitted E

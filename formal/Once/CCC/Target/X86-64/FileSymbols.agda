@@ -25,6 +25,7 @@ open import Once.CCC.Target.X86-64.Syntax using (Program; Operand; reg; mem; imm
 import Once.CCC.Target.X86-64.Syntax
 import Once.CCC.Target.X86-64.RegSigop as RSig
 import Once.Target.X86-64.PhysReg
+import Once.Arith.Machine.ReciprocalEach
 open import Once.CCC.Target.X86-64.RegSigop using (rsigop-x86)
 open import Once.Arith.Machine.TwoAddr using (module TwoAddr)
 open import Data.List using (map)
@@ -85,39 +86,35 @@ private
   ropnd-ns (ro-at r k) = ns-at _ _
   ropnd-ns (ro-lit n)  = ns-imm _
 
-  -- (prototype levers, plan 0.165 steps 1 and 3) the comparison's and the division's instructions
-  ifNil-clean : ∀ (b : Bool) x → Clean x → All Clean (if b then [] else x ∷ [])
-  ifNil-clean true  x c = []
-  ifNil-clean false x c = c ∷ []
-
-  ifL-clean : ∀ (b : Bool) {xs ys} → All Clean xs → All Clean ys → All Clean (if b then xs else ys)
-  ifL-clean true  p q = p
-  ifL-clean false p q = q
-
-  mvR-clean : ∀ d s → All Clean (RSig.mvR d s)
-  mvR-clean d s = ifNil-clean (RSig.eqR d s) (Once.CCC.Target.X86-64.Syntax.mov (reg d) (reg s)) ((λ _ → refl) , refl)
-
-  divI-clean : ∀ t n b → All Clean (RSig.divI t n b)
-  divI-clean t n b =
-    ifL-clean (RSig.eqR t Once.Target.X86-64.PhysReg.rdx)
-      (Data.List.Relation.Unary.All.Properties.++⁺ (mvR-clean Once.Target.X86-64.PhysReg.rax Once.Target.X86-64.PhysReg.rdx)
-        (((λ _ → refl) , refl) ∷ ((λ _ → refl) , refl) ∷ ((λ _ → refl) , refl) ∷ mvR-clean Once.Target.X86-64.PhysReg.rdx _))
-      (Data.List.Relation.Unary.All.Properties.++⁺ (mvR-clean Once.Target.X86-64.PhysReg.rax t)
-        (((λ _ → refl) , refl) ∷ ((λ _ → refl) , refl) ∷ ((λ _ → refl) , refl) ∷ ((λ _ → refl) , refl)
-         ∷ Data.List.Relation.Unary.All.Properties.++⁺ (mvR-clean t _) (((λ _ → refl) , refl) ∷ [])))
-
   cmp-clean : ∀ t b → NoSym b → Clean (Once.CCC.Target.X86-64.Syntax.cmp (reg t) b)
   cmp-clean _ _ (ns-reg _)  = (λ _ → refl) , refl
   cmp-clean _ _ (ns-at _ _) = (λ _ → refl) , refl
   cmp-clean _ _ (ns-imm _)  = (λ _ → refl) , refl
 
-  cmpI-clean : ∀ o t b → NoSym b → All Clean (RSig.cmpI o t b)
-  cmpI-clean o t b q = cmp-clean t b q ∷ ((λ _ → refl) , refl) ∷ ((λ _ → refl) , refl) ∷ []
+  mul-clean : ∀ d a n → Clean (RSig.mulN d a n)
+  mul-clean d a n = go (RSig.scaled n)
+    where
+      go : ∀ c → Clean (if c then RSig.scaleN3 d a n 0 else Once.CCC.Target.X86-64.Syntax.imul3 d a n)
+      go true  = (λ _ → refl) , refl
+      go false = (λ _ → refl) , refl
+
+  div-clean : Once.Arith.Machine.ReciprocalEach.Each RSig.div-arch Clean
+  div-clean = record
+    { mr = λ _ _ → (λ _ → refl) , refl ; mn = λ _ _ → (λ _ → refl) , refl ; mh = λ _ → (λ _ → refl) , refl
+    ; sb = λ _ _ → (λ _ → refl) , refl ; ad = λ _ _ _ → (λ _ → refl) , refl ; sr = λ _ _ → (λ _ → refl) , refl ; ml = mul-clean }
+
+  each-clean : TwoAddr.Each RSig.arch NoSym Clean
+  each-clean = record
+    { qr = ns-reg ; qi = ns-imm
+    ; pm = mov-clean ; pa = λ _ _ _ _ → (λ _ → refl) , refl ; ps = λ _ _ _ _ → (λ _ → refl) , refl ; pml = λ _ _ _ → (λ _ → refl) , refl
+    ; par = λ _ _ _ → (λ _ → refl) , refl ; pan = λ _ _ _ → (λ _ → refl) , refl ; pmn = mul-clean ; psc = λ _ _ _ _ → (λ _ → refl) , refl
+    ; pt = (λ _ → refl) , refl
+    ; pdv = Once.Arith.Machine.ReciprocalEach.Only.divide-all RSig.div-arch Clean div-clean
+    ; pcm = λ o t b q → cmp-clean t b q ∷ ((λ _ → refl) , refl) ∷ ((λ _ → refl) , refl) ∷ [] }
 
   chain-clean : ∀ {A B} (si : Once.SigOp.Info.SigOpInfo A B) as d → All Clean (rsigop-x86 si (map ropnd-of as) (reg-for d))
   chain-clean si as d =
-    TwoAddr.Only.rsigop-all RSig.arch NoSym ns-reg ns-imm Clean mov-clean
-      (λ _ _ _ _ → (λ _ → refl) , refl) (λ _ _ _ _ → (λ _ → refl) , refl) (λ _ _ _ → (λ _ → refl) , refl) ((λ _ → refl) , refl) divI-clean cmpI-clean si _ _
+    TwoAddr.Only.rsigop-all RSig.arch each-clean si _ _
       (Data.List.Relation.Unary.All.Properties.map⁺ (Data.List.Relation.Unary.All.universal ropnd-ns as))
 
   defs-clean : ∀ (xs r : Program) → All Clean xs → label-defs (xs ++ r) ≡ label-defs r
@@ -173,6 +170,19 @@ defs-step (instr-free-heap k) r = refl
 defs-step (instr-free-chain k) r = refl
 defs-step (instr-room q) r = room-defs (Room.room-h q) (Room.room-s q) r
 defs-step instr-call-closure r = refl
+defs-step (instr-list (l-take _ _)) r = refl
+defs-step (instr-list (l-give _ _)) r = refl
+defs-step (instr-list (l-bump _ _)) r = refl
+defs-step (instr-list (l-bumpt _ _)) r = refl
+defs-step (instr-list (l-fits)) r = refl
+defs-step (instr-list (l-room _)) r = refl
+defs-step (instr-ctrl (c-push _)) r = refl
+defs-step (instr-ctrl (c-pop _)) r = refl
+defs-step (instr-ctrl (c-push-at _ _)) r = refl
+defs-step (instr-ctrl (c-keep _)) r = refl
+defs-step (instr-ctrl (c-call-top _)) r = refl
+defs-step (instr-ctrl (c-branch-reg (cd-mem _ _) true _)) r = refl
+defs-step (instr-ctrl (c-branch-reg (cd-mem _ _) false _)) r = refl
 defs-step (instr-sigop si) r = sigop-defs (Once.SigOp.Info.sigop-owner (Once.SigOp.Info.SigOpInfo.sem si)) _ _ r
 defs-step instr-save-closure-reg r = refl
 defs-step (instr-alloc-heap ar k) r = refl
@@ -216,6 +226,19 @@ refs-step (instr-free-heap k) r = refl
 refs-step (instr-free-chain k) r = refl
 refs-step (instr-room q) r = room-refs (Room.room-h q) (Room.room-s q) r
 refs-step instr-call-closure r = refl
+refs-step (instr-list (l-take _ _)) r = refl
+refs-step (instr-list (l-give _ _)) r = refl
+refs-step (instr-list (l-bump _ _)) r = refl
+refs-step (instr-list (l-bumpt _ _)) r = refl
+refs-step (instr-list (l-fits)) r = refl
+refs-step (instr-list (l-room _)) r = refl
+refs-step (instr-ctrl (c-push _)) r = refl
+refs-step (instr-ctrl (c-pop _)) r = refl
+refs-step (instr-ctrl (c-push-at _ _)) r = refl
+refs-step (instr-ctrl (c-keep _)) r = refl
+refs-step (instr-ctrl (c-call-top _)) r = refl
+refs-step (instr-ctrl (c-branch-reg (cd-mem _ _) true _)) r = refl
+refs-step (instr-ctrl (c-branch-reg (cd-mem _ _) false _)) r = refl
 refs-step (instr-sigop si) r = sigop-refs (Once.SigOp.Info.sigop-owner (Once.SigOp.Info.SigOpInfo.sem si)) _ _ r
 refs-step instr-save-closure-reg r = refl
 refs-step (instr-alloc-heap ar k) r = refl

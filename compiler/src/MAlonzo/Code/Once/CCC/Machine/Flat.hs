@@ -120,7 +120,7 @@ d_load'45'ok'63'_110 ::
   MAlonzo.Code.Once.CCC.Machine.SMCore.T_LocState_1044 -> Bool
 d_load'45'ok'63'_110 v0
   = coe
-      MAlonzo.Code.Once.CCC.Machine.SMCore.d_load'45'ok'63'_6726 (coe v0)
+      MAlonzo.Code.Once.CCC.Machine.SMCore.d_load'45'ok'63'_6752 (coe v0)
 -- Once.CCC.Machine.Flat.FlatMachine._.load-src
 d_load'45'src_112 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
@@ -131,7 +131,7 @@ d_load'45'src_112 ::
   MAlonzo.Code.Once.CCC.Machine.SMCore.T_LocState_1044
 d_load'45'src_112 v0
   = coe
-      MAlonzo.Code.Once.CCC.Machine.SMCore.d_load'45'src_6766 (coe v0)
+      MAlonzo.Code.Once.CCC.Machine.SMCore.d_load'45'src_6792 (coe v0)
 -- Once.CCC.Machine.Flat.FlatMachine._.store-ok?
 d_store'45'ok'63'_116 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
@@ -140,7 +140,7 @@ d_store'45'ok'63'_116 ::
   MAlonzo.Code.Once.CCC.Machine.SMCore.T_LocState_1044 -> Bool
 d_store'45'ok'63'_116 v0
   = coe
-      MAlonzo.Code.Once.CCC.Machine.SMCore.d_store'45'ok'63'_6748
+      MAlonzo.Code.Once.CCC.Machine.SMCore.d_store'45'ok'63'_6774
       (coe v0)
 -- Once.CCC.Machine.Flat.FlatMachine._.store-place
 d_store'45'place_118 ::
@@ -152,7 +152,7 @@ d_store'45'place_118 ::
   MAlonzo.Code.Once.CCC.Machine.SMCore.T_LocState_1044
 d_store'45'place_118 v0
   = coe
-      MAlonzo.Code.Once.CCC.Machine.SMCore.d_store'45'place_6846 (coe v0)
+      MAlonzo.Code.Once.CCC.Machine.SMCore.d_store'45'place_6872 (coe v0)
 -- Once.CCC.Machine.Flat.FlatMachine.FlatState
 d_FlatState_120 a0 = ()
 data T_FlatState_120
@@ -1435,7 +1435,7 @@ du_block'45'base'63'_1060 ::
   MAlonzo.Code.Once.CCC.Machine.SMCore.T_AllocState_1430 -> Bool
 du_block'45'base'63'_1060 v0 v1 v2
   = coe
-      MAlonzo.Code.Once.CCC.Machine.SMCore.du_baseOk_5468 (coe v0)
+      MAlonzo.Code.Once.CCC.Machine.SMCore.du_baseOk_5494 (coe v0)
       (coe v1) (coe v2)
 -- Once.CCC.Machine.Flat.FlatMachine.present
 d_present_1070 ::
@@ -1805,13 +1805,13 @@ d_straight'45'go_1258 v0 v1 v2
       (coe
          MAlonzo.Code.Agda.Builtin.Sigma.d_fst_28
          (coe
-            MAlonzo.Code.Once.CCC.Machine.SMCore.d_exec'45'abstract_6874
+            MAlonzo.Code.Once.CCC.Machine.SMCore.d_exec'45'abstract_6900
             (coe v0) (coe v1) (coe d_floc_134 (coe v2))
             (coe d_falloc_136 (coe v2))))
       (coe
          MAlonzo.Code.Agda.Builtin.Sigma.d_snd_30
          (coe
-            MAlonzo.Code.Once.CCC.Machine.SMCore.d_exec'45'abstract_6874
+            MAlonzo.Code.Once.CCC.Machine.SMCore.d_exec'45'abstract_6900
             (coe v0) (coe v1) (coe d_floc_134 (coe v2))
             (coe d_falloc_136 (coe v2))))
       (coe addInt (coe (1 :: Integer)) (coe d_fpc_138 (coe v2)))
@@ -2217,14 +2217,14 @@ d_flat'45'step'45'frame_1542 v0 v1 v2 v3
       (coe
          MAlonzo.Code.Agda.Builtin.Sigma.d_fst_28
          (coe
-            MAlonzo.Code.Once.CCC.Machine.SMCore.d_exec'45'abstract_6874
+            MAlonzo.Code.Once.CCC.Machine.SMCore.d_exec'45'abstract_6900
             (coe v0) (coe v1) (coe d_floc_134 (coe v3))
             (coe d_falloc_136 (coe v3))))
       (coe
          v2
          (MAlonzo.Code.Agda.Builtin.Sigma.d_snd_30
             (coe
-               MAlonzo.Code.Once.CCC.Machine.SMCore.d_exec'45'abstract_6874
+               MAlonzo.Code.Once.CCC.Machine.SMCore.d_exec'45'abstract_6900
                (coe v0) (coe v1) (coe d_floc_134 (coe v3))
                (coe d_falloc_136 (coe v3)))))
       (coe addInt (coe (1 :: Integer)) (coe d_fpc_138 (coe v3)))

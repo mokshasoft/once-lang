@@ -67,6 +67,7 @@ open import Once.Type using (FitsInReg)
 open import Once.Semantics.Machine using (module Value)
 open Value using (⟦_⟧)
 open import Once.CCC.Machine.Flat
+open import Once.CCC.Machine.ZeroFlag using (ZfGuard)
 open import Once.CCC.Codegen.FlatStepLemmas using (module FlatStepsAPI)
 open FlatStepsAPI {FS} using (Sound; sound-step)
 open FlatMachine {FS}
@@ -189,8 +190,8 @@ record Emitted (prog : AbstractTrace) : Set where
     em-guard  : GuardAt prog
     -- every frame rounded, so that the stack pointer is aligned at an external call (D772)
     em-leaves : Leaves (FrameSemantics.frame-align FS) prog
-    -- (decision B) each compare with 0 as a condition right after its writer (`VCode.Compile.ZfJoin`
-    -- places them so): the flags fact the x86 lowering reads
+    -- (decision B) each compare with 0 as a condition is of the register whose zero test the flags hold there
+    -- (`ZeroFlag`'s walk; `VCode.Compile.ZfJoin` places them so): the flags fact the x86 lowering reads
     em-zf     : ZfGuard prog
     -- (B1.7b, D458: a slot in the frame, a closure call's cell, a return owed and its budget
     -- were run fields here; they are the machine's gates now, read off a sound run:

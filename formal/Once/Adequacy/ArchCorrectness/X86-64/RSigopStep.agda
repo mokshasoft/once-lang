@@ -61,6 +61,7 @@ open FlatState using (floc; falloc; fpc; flink; fret)
 open import Once.Arith.Machine.Chain using (Chain; chain; chainSem; safeL; safeDiv; divL; divides; cadd; csub; cmul; cdiv; crem; ccmp)
 import Once.Arith.Machine.Chain as Chain
 import Once.Arith.Machine.ChainLits as ChainLits
+import Once.Arith.Machine.ZeroWalk
 open import Once.Arith.Machine.ChainSem using (chainW; ChainOK; chainOK-map)
 open import Once.CCC.Machine.RSigopChain using (LitAt; rsig-leavesL; rsig-chainL; lits-words; opAt; words-at; wordAt)
 open import Once.Arith.Machine.TwoAddrRun using (module Regs)
@@ -75,7 +76,7 @@ import Once.Adequacy.ArchCorrectness.X86-64.StepLemmas as SL
 open import Once.Adequacy.ArchCorrectness.X86-64.FlatComposition FS using (module FlatComposition)
 open FlatComposition using (blk-off; blk-off-suc; fetch-block-nth)
 import Once.Adequacy.ArchCorrectness.X86-64.FlatSimulation as FSim
-open FSim o FS word-eq fmt-eq using (xrreg; module C; module CompiledCorrespondence)
+open FSim o FS word-eq fmt-eq using (ZeroFlag; xrreg; module C; module CompiledCorrespondence)
 open CompiledCorrespondence using (RSigopStep; CompiledCorr; module CompiledCorr)
 open C.FlatCorrespondence using (HeapView; FlatCorr; enc-sv; RetAddrs; frames-of; module FlatCorr)
 import Once.Adequacy.ArchCorrectness.FlatCore.RSigopCorr
@@ -257,9 +258,17 @@ private
     trans (cong (X.fetch cp) (sym (+-identityʳ p))) (h zero)
     , at-code cp (p + 1) is R (λ n → trans (cong (X.fetch cp) (+-assoc p 1 n)) (h (suc n)))
 
--- ★ the block step
-block-step-r-sigop : RSigopStep
-block-step-r-sigop {hv} prog fs s {A} {B} si as d cc h ft rl rr gk = go
+-- ★ the block step; and where the body's root writes the flags (`SMCore.zfRoot`), the zero flag past it is the
+-- answer's zero test (`RSigopRun.chain-zero`)
+block-step-zero : ∀ {hv : HeapView} prog fs s {A B} (si : SigOpInfo A B) as d → CompiledCorr hv prog fs s
+  → LocState.halted (floc fs) ≡ false
+  → FlatMachine.fetch {FS} prog (fpc fs) ≡ just (instr-reg-op (r-sigop si as d))
+  → Once.Adequacy.ArchCorrectness.FlatCore.RunLow.RunLow o FS slot-size word-eq prog fs
+  → RC.FC.RegsReal
+  → FlatMachine.gate-ok {FS} (instr-reg-op (r-sigop si as d)) (floc fs) (falloc fs) ≡ true
+  → Σ (CompiledCorrespondence.BlockStep hv prog fs s (instr-reg-op (r-sigop si as d)))
+      (λ b → zfRoot (SigOpInfo.sem si) (litsOf as) ≡ true → RR.ZeroOf (proj₁ b) (reg-for d))
+block-step-zero {hv} prog fs s {A} {B} si as d cc h ft rl rr gk = go , zero-at
   where
     i = instr-reg-op (r-sigop si as d)
     b = SigOpInfo.baseA si
@@ -363,7 +372,7 @@ block-step-r-sigop {hv} prog fs s {A} {B} si as d cc h ft rl rr gk = go
     kept = proj₁ (proj₂ (proj₂ (proj₂ run)))
     same : memory s′ ≡ memory s
     same = proj₂ (proj₂ (proj₂ (proj₂ run)))
-    st = proj₁ (proj₂ run) halt-s atpc
+    st = proj₁ (proj₁ (proj₂ run)) halt-s atpc
     -- the answer
     v = rSigopVal si (effect si) (fits-in-reg? B) (decodeM (SigOpInfo.baseA si) (opndWords (floc fs) as))
     vEq : v ≡ SV-Lit fits-int (chainW (8 * frame-word FS) lv c)
@@ -401,3 +410,21 @@ block-step-r-sigop {hv} prog fs s {A} {B} si as d cc h ft rl rr gk = go
                    (sym same) (CompiledCorr.ret-eq cc)
       ; code-eq = CompiledCorr.code-eq cc }
     go = s′ , exe , subst (λ f → CompiledCorr hv prog f s′) (sym (straight-pass i fs gk)) cc′
+    zero-at : zfRoot (SigOpInfo.sem si) ls ≡ true → RR.ZeroOf s′ d′
+    zero-at z =
+      subst (λ m → RR.ZeroM m s′)
+            (RR.chain-zero cp rs d′ c (Once.Arith.Machine.ZeroWalk.root-last imm32-bound ls (SigOpInfo.sem si) z (trans ext ec) sf))
+            (proj₂ (proj₁ (proj₂ run)) nothing tt)
+
+block-step-r-sigop : RSigopStep
+block-step-r-sigop prog fs s si as d cc h ft rl rr gk = proj₁ (block-step-zero prog fs s si as d cc h ft rl rr gk)
+
+-- ★ what the engine's flags fact asks (`CompiledCorrespondence.RSigopZf`)
+block-step-r-sigop-zf : CompiledCorrespondence.RSigopZf ZeroFlag
+block-step-r-sigop-zf prog fs s w r (zw si as g z) cc h ft rl rr gk s′ ex =
+  subst (ZeroFlag s′) (C.reg-for-areg (Gp g))
+    (subst (λ q → RR.ZeroOf q (reg-for (Gp g))) (just-inj (trans (sym (proj₁ (proj₂ (proj₁ b)))) ex)) (proj₂ b z))
+  where
+    b = block-step-zero prog fs s si as (Gp g) cc h ft rl rr gk
+    just-inj : ∀ {a c : X.State} → just a ≡ just c → a ≡ c
+    just-inj refl = refl

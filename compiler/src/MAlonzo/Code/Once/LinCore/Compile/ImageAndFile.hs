@@ -830,7 +830,7 @@ du_joinV_298 ::
   [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3698]
 du_joinV_298 v0 v1
   = coe
-      MAlonzo.Code.Once.LinCore.VCode.Compile.Z90ZfJoin.d_zfJoin_170
+      MAlonzo.Code.Once.LinCore.VCode.Compile.Z90ZfJoin.d_zfJoin_138
       (coe
          MAlonzo.Code.Once.CCC.Machine.SMCore.d_mem'45'opnd_918
          (coe MAlonzo.Code.Once.Target.Backend.d_reg'45'ops_38 (coe v0)))

@@ -45,6 +45,8 @@ open import Once.Arith.CmpOp using (CmpOp; cmp-word; c-eq)
 import Data.Maybe
 import Once.Arith.Type
 import Once.Arith.Machine.IR
+import Once.Arith.Machine.Shape
+import Data.Integer.Base
 open import Once.CCC.FrameSemantics using (FrameSemantics; fs-numerics; fs-ffi; module FrameSemantics)
 open FrameSemantics using (fs-interp)
 open import Once.IR.Semantics.Event using (SigOpEvent; mk-event)
@@ -1894,17 +1896,28 @@ cmp-opnd (instr-ctrl (c-branch-reg (cd-cmp o a x) z n)) = just x
 {-# CATCHALL #-}
 cmp-opnd _                                              = nothing
 
--- (decision B) A WRITER WHOSE ZERO FLAG IS ITS ANSWER'S: a register SigOp into a general register, its
--- block's root an `Int` add or subtract on the full word (`VCode.Compile.ZfJoin` puts `cd-zf` right after
--- one; the x86 lowering's flags fact reads it)
-zfRoot : ∀ {A B} → SigOpSem A B → Bool
-zfRoot (blockV {n = Once.Arith.Type.NInt} (Once.Arith.Machine.IR.aadd _ _) _ _) = true
-zfRoot (blockV {n = Once.Arith.Type.NInt} (Once.Arith.Machine.IR.asub _ _) _ _) = true
+-- (decision B) A WRITER WHOSE ZERO FLAG IS ITS ANSWER'S: a register SigOp into a general register, its block's root an
+-- `Int` subtract, or a remainder by a literal ≥ 2 (its last operation subtracts): a two-address target subtracts in
+-- place, whatever its registers. An add is none: it may be an address sum (x86 `lea`), which writes no flag.
+divisor : (ℕ → Maybe ℕ) → ∀ {sh} → Once.Arith.Machine.IR.MArithIR sh Once.Arith.Type.NInt → Maybe ℕ
+divisor ls (Once.Arith.Machine.IR.alit (Data.Integer.Base.+ n)) = just n
+divisor ls (Once.Arith.Machine.IR.ainput p)                = ls (Once.Arith.Machine.Shape.flat-off p)
 {-# CATCHALL #-}
-zfRoot _                                                                      = false
+divisor ls e                                               = nothing
+
+two≤ : Maybe ℕ → Bool
+two≤ (just (suc (suc _))) = true
+{-# CATCHALL #-}
+two≤ _                    = false
+
+zfRoot : ∀ {A B} → SigOpSem A B → (ℕ → Maybe ℕ) → Bool
+zfRoot (blockV {n = Once.Arith.Type.NInt} (Once.Arith.Machine.IR.asub _ _) _ _) ls = true
+zfRoot (blockV {n = Once.Arith.Type.NInt} (Once.Arith.Machine.IR.amod _ y) _ _) ls = two≤ (divisor ls y)
+{-# CATCHALL #-}
+zfRoot _                                                                        ls = false
 
 data ZfWriter : AbstractInstr → AbstractReg → Set where
-  zw : ∀ {A B} (si : SigOpInfo A B) (as : List ROpnd) (g : ℕ) → zfRoot (SigOpInfo.sem si) ≡ true
+  zw : ∀ {A B} (si : SigOpInfo A B) (as : List ROpnd) (g : ℕ) → zfRoot (SigOpInfo.sem si) (ropndLits as) ≡ true
      → ZfWriter (instr-reg-op (r-sigop si as (Gp g))) (Gp g)
 
 FitAt : Bool → Maybe ROpnd → Set

@@ -2,22 +2,22 @@
 -- Copyright (C) 2025-2026 Jonas Claesson
 
 ------------------------------------------------------------------------
--- Once.Adequacy.ArchCorrectness.FlatCore.ZfArrive — decision B: a compare with
--- 0 is reached only from its writer.
+-- Once.Adequacy.ArchCorrectness.FlatCore.ZfArrive — decision B: where the flags are known, how the
+-- run came there.
 --
--- A target may lower `cd-zf r` as a branch on the flags its writer left
--- (`SMCore.ZfWriter`, right before it: `Flat.ZfGuard`, `Emitted.em-zf`). That
--- the flags are still the writer's is a fact of the RUN: the branch is reached
--- by falling through from the writer, and by no other way. Here, on the image
--- the machine runs (the room checks', `RunLow`):
+-- A target may lower `cd-zf r` as a branch on the flags a subtraction before it left
+-- (`CCC.Machine.ZeroFlag`: the walk `at`, the guard `ZfGuard`, `Emitted.em-zf`). That the flags are
+-- still its is a fact of the RUN: the branch, and each move before it, is reached by falling through
+-- from the instruction before, and by no other way. Here, on the image the machine runs (the room
+-- checks', `RunLow`):
 --
---   * the room checks keep the guard (`zg-room`): a check follows a boundary
---     instruction only, and a writer is no boundary;
---   * a step goes one on, halts, or lands on a label, an entry or a return
---     address (`Lands`, read off `RunWF.pcView`);
---   * so a step that lands on a compare with 0 and goes on running WAS its
---     writer (`zf-arrive`): a label and an entry are no branch, and a return
---     lands on a check (`RunLow.ret-lands-check`).
+--   * the room checks keep the guard (`zg-room`): a check follows a boundary instruction only, past
+--     which nothing is known;
+--   * a step goes one on, halts, or lands on a label, an entry or a return address (`Lands`, read off
+--     `RunWF.pcView`);
+--   * so a step onto an instruction that reads the flags (`Reads`), and goes on running, wrote them or
+--     kept them (`zf-arrive`): a label and an entry read none, and a return lands on a check
+--     (`RunLow.ret-lands-check`).
 ------------------------------------------------------------------------
 
 open import Once.CCC.FrameSemantics using (FrameSemantics; module FrameSemantics)
@@ -36,11 +36,11 @@ open import Data.Empty using (⊥; ⊥-elim)
 open import Data.Bool.Base using (Bool; true; false; if_then_else_)
 open import Data.List.Base using (List; []; _∷_)
 open import Data.Maybe.Base using (Maybe; just; nothing)
-import Data.Maybe.Base
-open import Data.Nat.Properties using (suc-injective)
 open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.Sum using (_⊎_; inj₁; inj₂)
+open import Data.Unit.Base using (tt)
 open import Once.CCC.Machine.SMCore
+open import Once.CCC.Machine.ZeroFlag
 open import Once.CCC.Machine.FnCall using (FnCall)
 open import Once.CCC.Label using (LabelId; e-fn; e-thunk)
 open import Once.CCC.Machine.Flat
@@ -50,8 +50,7 @@ open LocState using (halted)
 open import Once.CCC.Codegen.StackDepth using (Depths; Owner; own; o-start)
 open import Once.CCC.Codegen.RoomChecks using (boundary?; stretch; checks; re; reserve; module Rooms)
 open Rooms (FrameSemantics.fs-rooms FS) using (room-checks; room-checks-def; pick; rsv-of)
-open import Once.CCC.Codegen.RoomReserve using (module ReserveRun; re-keep)
-open ReserveRun {FS} using (fetch-reserve; fetch-back)
+open import Once.CCC.Codegen.RoomReserve using (re-inv)
 open import Once.Adequacy.ArchCorrectness.FlatCore.RunContext o FS slot-size word-eq
   using (module Emitted; module RunAt)
 import Once.Adequacy.ArchCorrectness.FlatCore.RunWF
@@ -65,104 +64,86 @@ open import Once.Adequacy.ArchCorrectness.FlatCore.RunLow o FS slot-size word-eq
 CZ : AbstractReg → Bool → LabelId → AbstractInstr
 CZ r z ℓ = instr-ctrl (c-branch-reg (cd-zf r) z ℓ)
 
--- what the guard says of one position: its writer right before it
-ZfAt : AbstractTrace → ℕ → AbstractReg → Set
-ZfAt t p r = Σ ℕ (λ q → (p ≡ suc q) × Σ AbstractInstr (λ w → (fetch t q ≡ just w) × ZfWriter w r))
+-- what reads the flags' register at its place: the branch, and a move that keeps it
+data Reads : AbstractInstr → ℕ → Set where
+  rd-br   : ∀ g z ℓ → Reads (CZ (Gp g) z ℓ) g
+  rd-keep : ∀ {i g} → ZfKeep i g → Reads i g
 
 ------------------------------------------------------------------------
 -- THE ROOM CHECKS KEEP THE GUARD.
 ------------------------------------------------------------------------
 private
-  -- the guard past the first position: closed under the tail, which the guard is not
-  ZG′ : AbstractTrace → Set
-  ZG′ t = ∀ q r z ℓ → fetch t (suc q) ≡ just (CZ r z ℓ) → Σ AbstractInstr (λ w → (fetch t q ≡ just w) × ZfWriter w r)
+  f≢t′ : false ≡ true → ⊥
+  f≢t′ ()
 
-  -- one position on: its writer at the position before
-  zf-pred : ∀ t q r → ZfAt t (suc q) r → Σ AbstractInstr (λ w → (fetch t q ≡ just w) × ZfWriter w r)
-  zf-pred t q r (q′ , e , w , fw , W) = w , subst (λ n → fetch t n ≡ just w) (sym (suc-injective e)) fw , W
+  -- past a boundary instruction nothing is known
+  bound-forgets : ∀ i → boundary? i ≡ true → Forgets i
+  bound-forgets (instr-ctrl c)          b = forgets (instr-ctrl c) refl (λ _ → refl)
+  bound-forgets instr-call-closure      b = forgets instr-call-closure refl (λ _ → refl)
+  bound-forgets (instr-sigop si)        b = forgets (instr-sigop si) refl (λ _ → refl)
+  bound-forgets (instr-room r)          b = forgets (instr-room r) refl (λ _ → refl)
+  bound-forgets instr-save-closure-reg  b = forgets instr-save-closure-reg refl (λ _ → refl)
+  bound-forgets (instr-alloc-heap d k)  b = forgets (instr-alloc-heap d k) refl (λ _ → refl)
+  bound-forgets (instr-free-heap k)     b = forgets (instr-free-heap k) refl (λ _ → refl)
+  bound-forgets (instr-free-chain k)    b = forgets (instr-free-chain k) refl (λ _ → refl)
+  bound-forgets (instr-store r p)       b = forgets (instr-store r p) refl (λ _ → refl)
+  bound-forgets (instr-list o)          b = forgets (instr-list o) refl (λ _ → refl)
+  bound-forgets (instr-load s d)        b = ⊥-elim (f≢t′ b)
+  bound-forgets (instr-reg-op o)        b = ⊥-elim (f≢t′ b)
 
-  zf-succ : ∀ t q r → Σ AbstractInstr (λ w → (fetch t q ≡ just w) × ZfWriter w r) → ZfAt t (suc q) r
-  zf-succ t q r (w , fw , W) = q , refl , w , fw , W
+zg-checks : ∀ (T : Depths) (o′ : Owner) z (t : AbstractTrace) → Guard z t → Guard z (checks T o′ t)
+zg-checks T o′ z []      g       = tt
+zg-checks T o′ z (i ∷ t) (k , g) = k , by (boundary? i) refl
+  where
+    ih : Guard (after z i) (checks T (own o′ i) t)
+    ih = zg-checks T (own o′ i) (after z i) t g
 
-  zf-zero : ∀ t r {A : Set} → ZfAt t zero r → A
-  zf-zero t r (q , () , _)
+    by : ∀ b → boundary? i ≡ b
+       → Guard (after z i) (if b then instr-room (stretch T (own o′ i) t) ∷ checks T (own o′ i) t else checks T (own o′ i) t)
+    by true  e = subst (λ m → Guard m (instr-room (stretch T (own o′ i) t) ∷ checks T (own o′ i) t)) (sym (bound-forgets i e z))
+                   (tt , subst (λ m → Guard m (checks T (own o′ i) t)) (bound-forgets i e z) ih)
+    by false e = ih
 
-  zg-pos : ∀ t → ZfGuard t → ZG′ t
-  zg-pos t g q r z ℓ f = zf-pred t q r (g (suc q) r z ℓ f)
-
-  zg-tail : ∀ x t → ZG′ (x ∷ t) → ZG′ t
-  zg-tail x t g q r z ℓ f = g (suc q) r z ℓ f
-
-  -- a writer is no boundary, and the reserve leaves it
-  writer-nb : ∀ {w r} → ZfWriter w r → boundary? w ≡ false
-  writer-nb (zw _ _ _ _) = refl
-
-  re-w : ∀ (n : ℕ) {w r} → ZfWriter w r → re n w ≡ w
-  re-w n (zw _ _ _ _) = refl
-
-  t≢f : true ≡ false → ⊥
-  t≢f ()
-
-  just-inj : ∀ {a b : AbstractInstr} → just a ≡ just b → a ≡ b
-  just-inj refl = refl
-
-  -- the first instruction the writer: then it is no boundary
-  head-nb : ∀ x₀ t r → Σ AbstractInstr (λ w → (fetch (x₀ ∷ t) zero ≡ just w) × ZfWriter w r) → boundary? x₀ ≡ false
-  head-nb x₀ t r (w , fw , W) = subst (λ y → boundary? y ≡ false) (sym (just-inj fw)) (writer-nb W)
-
-  -- the checks' first instruction is the image's
-  first : ∀ (T : Depths) (o′ : Owner) (t : AbstractTrace) → fetch (checks T o′ t) 0 ≡ fetch t 0
-  first T o′ []      = refl
-  first T o′ (y ∷ r) = refl
-
-  -- the position right after the image's first instruction, by whether it is a boundary
-  zg-after : ∀ (T : Depths) (o′ : Owner) (x₀ : AbstractInstr) (t : AbstractTrace)
-           → ZG′ (x₀ ∷ t) → ZG′ (checks T (own o′ x₀) t)
-           → ∀ b → boundary? x₀ ≡ b → ∀ q r z ℓ
-           → fetch (x₀ ∷ (if b then instr-room (stretch T (own o′ x₀) t) ∷ checks T (own o′ x₀) t else checks T (own o′ x₀) t)) (suc q) ≡ just (CZ r z ℓ)
-           → Σ AbstractInstr (λ w → (fetch (x₀ ∷ (if b then instr-room (stretch T (own o′ x₀) t) ∷ checks T (own o′ x₀) t else checks T (own o′ x₀) t)) q ≡ just w) × ZfWriter w r)
-  -- right after a boundary, its check: no compare
-  zg-after T o′ x₀ t g ih true  bd zero          r z ℓ ()
-  -- the image's first after a boundary `x₀`: a compare there would make `x₀` its writer
-  zg-after T o′ x₀ t g ih true  bd (suc zero)    r z ℓ f =
-    ⊥-elim (t≢f (trans (sym bd) (head-nb x₀ t r (g zero r z ℓ (trans (sym (first T (own o′ x₀) t)) f)))))
-  zg-after T o′ x₀ t g ih true  bd (suc (suc q)) r z ℓ f = ih q r z ℓ f
-  zg-after T o′ x₀ t g ih false bd zero          r z ℓ f = g zero r z ℓ (trans (sym (first T (own o′ x₀) t)) f)
-  zg-after T o′ x₀ t g ih false bd (suc q)       r z ℓ f = ih q r z ℓ f
-
-  zg-checks′ : ∀ (T : Depths) (o′ : Owner) (t : AbstractTrace) → ZG′ t → ZG′ (checks T o′ t)
-  zg-checks′ T o′ []       g q r z ℓ ()
-  zg-checks′ T o′ (x₀ ∷ t) g q r z ℓ f =
-    zg-after T o′ x₀ t g (zg-checks′ T (own o′ x₀) t (zg-tail x₀ t g)) (boundary? x₀) refl q r z ℓ f
-
-  zg-checks-at : ∀ (T : Depths) (o′ : Owner) (t : AbstractTrace) → ZfGuard t → ∀ p r z ℓ
-               → fetch (checks T o′ t) p ≡ just (CZ r z ℓ) → ZfAt (checks T o′ t) p r
-  zg-checks-at T o′ t g zero    r z ℓ f = zf-zero t r (g zero r z ℓ (trans (sym (first T o′ t)) f))
-  zg-checks-at T o′ t g (suc q) r z ℓ f = zf-succ (checks T o′ t) q r (zg-checks′ T o′ t (zg-pos t g) q r z ℓ f)
-
-  -- the reserve: the start's count, and a writer is no start
-  zg-res-w : ∀ (n : ℕ) (t : AbstractTrace) p r → ZfAt t p r → ZfAt (reserve n t) p r
-  zg-res-w n t p r (q , e , w , fw , W) =
-    q , e , w , trans (fetch-reserve n t q) (trans (cong (Data.Maybe.Base.map (re n)) fw) (cong just (re-w n W))) , W
-
-  zg-res-at : ∀ (n : ℕ) (t : AbstractTrace) → ZfGuard t → ∀ p r z ℓ
-            → Σ AbstractInstr (λ y → (fetch t p ≡ just y) × (re n y ≡ CZ r z ℓ)) → ZfAt (reserve n t) p r
-  zg-res-at n t g p r z ℓ (y , fy , ey) =
-    zg-res-w n t p r (g p r z ℓ (trans fy (cong just (re-keep n y (CZ r z ℓ) ey (λ b r′ ())))))
-
-zg-checks : ∀ (T : Depths) (o′ : Owner) (t : AbstractTrace) → ZfGuard t → ZfGuard (checks T o′ t)
-zg-checks T o′ t g = zg-checks-at T o′ t g
-
-zg-reserve : ∀ (n : ℕ) (t : AbstractTrace) → ZfGuard t → ZfGuard (reserve n t)
-zg-reserve n t g p r z ℓ f = zg-res-at n t g p r z ℓ (fetch-back n t p f)
+-- the reserve: the start's count
+zg-reserve : ∀ (n : ℕ) z (t : AbstractTrace) → Guard z t → Guard z (reserve n t)
+zg-reserve n z []      g       = tt
+zg-reserve n z (i ∷ t) (k , g) =
+  subst (Knows z) (sym (re-inv zfBranch (λ _ _ _ → refl) n i)) k
+  , subst (λ m → Guard m (reserve n t)) (sym (re-inv (after z) (λ b r r′ → trans (start-forgets b r) (sym (start-forgets b r′))) n i)) (zg-reserve n (after z i) t g)
+  where
+    start-forgets : ∀ b r → after z (instr-ctrl (c-start b r)) ≡ nothing
+    start-forgets b r = forgets (instr-ctrl (c-start b r)) refl (λ _ → refl) z
 
 -- …so the pass keeps it
 zg-room : ∀ (t : AbstractTrace) → ZfGuard t → ZfGuard (room-checks t)
-zg-room t g = subst ZfGuard (sym (room-checks-def t)) (zg-reserve (rsv-of t) (checks (pick t) o-start t) (zg-checks (pick t) o-start t g))
+zg-room t g = subst ZfGuard (sym (room-checks-def t)) (zg-reserve (rsv-of t) nothing (checks (pick t) o-start t) (zg-checks (pick t) o-start nothing t g))
 
 -- the image the machine runs keeps it: its source's (`Emitted.em-zf`) through the pass
 zg-low : ∀ {prog fs} → RunLow prog fs → ZfGuard prog
 zg-low run = subst ZfGuard (sym (RunLow.run-prog run)) (zg-room (RunLow.run-src run) (Emitted.em-zf (RunAt.run-em (RunLow.run-img run))))
+
+------------------------------------------------------------------------
+-- The walk at a position the machine fetches
+------------------------------------------------------------------------
+private
+  just-inj : ∀ {A : Set} {a b : A} → just a ≡ just b → a ≡ b
+  just-inj refl = refl
+
+at-suc : ∀ z t p {i} → fetch t p ≡ just i → at z t (suc p) ≡ after (at z t p) i
+at-suc z (j ∷ t) zero    refl = refl
+at-suc z (j ∷ t) (suc p) e    = at-suc (after z j) t p e
+
+guard-at : ∀ z t p {i} → Guard z t → fetch t p ≡ just i → Knows (at z t p) (zfBranch i)
+guard-at z (j ∷ t) zero    (k , g) refl = k
+guard-at z (j ∷ t) (suc p) (k , g) e    = guard-at (after z j) t p g e
+
+-- at a branch on the flags alone: the register known there is its
+at-branch : ∀ prog fs r z ℓ → RunLow prog fs → fetch prog (fpc fs) ≡ just (CZ r z ℓ)
+          → Σ ℕ (λ g → (r ≡ Gp g) × (at nothing prog (fpc fs) ≡ just g))
+at-branch prog fs r z ℓ run e = go (at nothing prog (fpc fs)) refl (guard-at nothing prog (fpc fs) (zg-low run) e)
+  where
+    go : ∀ m → at nothing prog (fpc fs) ≡ m → Knows m (just r) → Σ ℕ (λ g → (r ≡ Gp g) × (at nothing prog (fpc fs) ≡ just g))
+    go (just g) q k = g , k , q
 
 ------------------------------------------------------------------------
 -- WHERE A STEP LANDS.
@@ -241,45 +222,45 @@ lands : ∀ prog fs i → RunLow prog fs → fetch prog (fpc fs) ≡ just i → 
 lands prog fs i run ftq = lands-at prog fs i run ftq (roomV i)
 
 ------------------------------------------------------------------------
--- THE ARRIVAL: a running step onto a compare with 0 was its writer.
+-- THE ARRIVAL: a running step onto an instruction that reads the flags wrote them, or kept them.
 ------------------------------------------------------------------------
 private
   f≢t : false ≡ true → ⊥
   f≢t ()
 
-  lab≢ : ∀ {m r z ℓ} → just (instr-ctrl (c-label m)) ≡ just (CZ r z ℓ) → ⊥
-  lab≢ ()
+  lab≢ : ∀ {m g} → Reads (instr-ctrl (c-label m)) g → ⊥
+  lab≢ (rd-keep ())
 
-  ent≢ : ∀ {e b r z ℓ} → just (instr-ctrl (c-entry e b)) ≡ just (CZ r z ℓ) → ⊥
-  ent≢ ()
+  ent≢ : ∀ {e b g} → Reads (instr-ctrl (c-entry e b)) g → ⊥
+  ent≢ (rd-keep ())
 
-  room≢ : ∀ {k r z ℓ} → just (instr-room k) ≡ just (CZ r z ℓ) → ⊥
-  room≢ ()
+  room≢ : ∀ {k g} → Reads (instr-room k) g → ⊥
+  room≢ (rd-keep ())
 
-  -- a return lands on a check: no compare
-  ret≢ : ∀ prog n r z ℓ → Σ Room (λ k → fetch prog n ≡ just (instr-room k)) → fetch prog n ≡ just (CZ r z ℓ) → ⊥
-  ret≢ prog n r z ℓ (k , fk) fz = room≢ (trans (sym fk) fz)
+  at-is : ∀ prog n {i j : AbstractInstr} {g} → fetch prog n ≡ just i → fetch prog n ≡ just j → Reads j g → Reads i g
+  at-is prog n {g = g} e e′ rd = subst (λ y → Reads y g) (just-inj (trans (sym e′) e)) rd
 
-  -- one on: the guard's writer is the position before, the step's own instruction
-  arrive-suc : ∀ prog fs i r → fetch prog (fpc fs) ≡ just i → fpc (flat-exec-instr i prog fs) ≡ suc (fpc fs)
-             → ZfAt prog (fpc (flat-exec-instr i prog fs)) r → ZfWriter i r
-  arrive-suc prog fs i r ftq a (q , e , w , fw , W) =
-    subst (λ y → ZfWriter y r) (just-inj (trans (sym fw) (subst (λ n → fetch prog n ≡ just i) (suc-injective (trans (sym a) e)) ftq))) W
+  arrive-suc : ∀ prog fs i g → fetch prog (fpc fs) ≡ just i → fpc (flat-exec-instr i prog fs) ≡ suc (fpc fs)
+             → at nothing prog (fpc (flat-exec-instr i prog fs)) ≡ just g → Known (at nothing prog (fpc fs)) i g
+  arrive-suc prog fs i g ftq a k =
+    known _ i g (trans (sym (at-suc nothing prog (fpc fs) ftq)) (trans (cong (at nothing prog) (sym a)) k))
 
-  arrive-by : ∀ prog fs i → ZfGuard prog → fetch prog (fpc fs) ≡ just i
+  arrive-by : ∀ prog fs i → fetch prog (fpc fs) ≡ just i
             → halted (floc (flat-exec-instr i prog fs)) ≡ false
-            → ∀ r z ℓ → fetch prog (fpc (flat-exec-instr i prog fs)) ≡ just (CZ r z ℓ)
+            → ∀ j g → fetch prog (fpc (flat-exec-instr i prog fs)) ≡ just j → Reads j g
+            → at nothing prog (fpc (flat-exec-instr i prog fs)) ≡ just g
             → (∀ rpc rest → fret fs ≡ rpc ∷ rest → Σ Room (λ k → fetch prog rpc ≡ just (instr-room k)))
-            → Lands prog fs i → ZfWriter i r
-  arrive-by prog fs i G ftq hp r z ℓ fz rl (ld-suc a)       = arrive-suc prog fs i r ftq a (G (fpc (flat-exec-instr i prog fs)) r z ℓ fz)
-  arrive-by prog fs i G ftq hp r z ℓ fz rl (ld-halt hl)     = ⊥-elim (f≢t (trans (sym hp) hl))
-  arrive-by prog fs i G ftq hp r z ℓ fz rl (ld-label m f)   = ⊥-elim (lab≢ (trans (sym f) fz))
-  arrive-by prog fs i G ftq hp r z ℓ fz rl (ld-entry e b f) = ⊥-elim (ent≢ (trans (sym f) fz))
-  arrive-by prog fs i G ftq hp r z ℓ fz rl (ld-ret rest fr) = ⊥-elim (ret≢ prog (fpc (flat-exec-instr i prog fs)) r z ℓ (rl _ rest fr) fz)
+            → Lands prog fs i → Known (at nothing prog (fpc fs)) i g
+  arrive-by prog fs i ftq hp j g fj rd k rl (ld-suc a)       = arrive-suc prog fs i g ftq a k
+  arrive-by prog fs i ftq hp j g fj rd k rl (ld-halt hl)     = ⊥-elim (f≢t (trans (sym hp) hl))
+  arrive-by prog fs i ftq hp j g fj rd k rl (ld-label m f)   = ⊥-elim (lab≢ (at-is prog _ f fj rd))
+  arrive-by prog fs i ftq hp j g fj rd k rl (ld-entry e b f) = ⊥-elim (ent≢ (at-is prog _ f fj rd))
+  arrive-by prog fs i ftq hp j g fj rd k rl (ld-ret rest fr) = ⊥-elim (room≢ (at-is prog _ (proj₂ (rl _ rest fr)) fj rd))
 
 zf-arrive : ∀ prog fs i → RunLow prog fs → fetch prog (fpc fs) ≡ just i
           → halted (floc (flat-exec-instr i prog fs)) ≡ false
-          → ∀ r z ℓ → fetch prog (fpc (flat-exec-instr i prog fs)) ≡ just (CZ r z ℓ)
-          → ZfWriter i r
-zf-arrive prog fs i run ftq hp r z ℓ fz =
-  arrive-by prog fs i (zg-low run) ftq hp r z ℓ fz (ret-lands-check prog fs run) (lands prog fs i run ftq)
+          → ∀ j g → fetch prog (fpc (flat-exec-instr i prog fs)) ≡ just j → Reads j g
+          → at nothing prog (fpc (flat-exec-instr i prog fs)) ≡ just g
+          → Known (at nothing prog (fpc fs)) i g
+zf-arrive prog fs i run ftq hp j g fj rd k =
+  arrive-by prog fs i ftq hp j g fj rd k (ret-lands-check prog fs run) (lands prog fs i run ftq)

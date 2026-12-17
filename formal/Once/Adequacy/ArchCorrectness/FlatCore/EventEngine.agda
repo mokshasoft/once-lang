@@ -123,7 +123,8 @@ module RunContext′ = Once.Adequacy.ArchCorrectness.FlatCore.RunContext o FS sl
 open import Once.Adequacy.ArchCorrectness.FlatCore.RunLow o FS slot-size word-eq
   using (module RunLow; low-step-past)
   renaming (RunLow to RunAt)
-open import Once.Adequacy.ArchCorrectness.FlatCore.ZfArrive o FS slot-size word-eq using (zf-arrive)
+open import Once.Adequacy.ArchCorrectness.FlatCore.ZfArrive o FS slot-size word-eq using (zf-arrive; Reads)
+open import Once.CCC.Machine.ZeroFlag using (at; ZfKeep; Known; kn-set; kn-keep; zk)
 
 -- …and the data correspondence itself, which `CompiledCorrespondence` keeps
 -- private (an instance re-opened publicly would clash with the `C` every arch
@@ -216,27 +217,36 @@ flat-inv-step i prog fs ftq h lf inv = record
 -- (decision B) THE FLAGS AT A COMPARE WITH 0, and how a step leaves them.
 -- Not a fact of the correspondence (`CompiledCorr`, which a block step
 -- re-establishes from its pre-state alone): it is the RUN's, that the compare
--- is reached from its writer (`ZfArrive.zf-arrive`), so the induction carries it.
+-- is reached from its writer, over moves (`ZfArrive.zf-arrive`), so the
+-- induction carries it.
 ------------------------------------------------------------------------
--- a running state at a compare with 0: the flags hold its register's zero test
+-- the flags hold general register `g`'s zero test, `g` one of the target's
+Held : State → ℕ → Set
+Held s g = (regIn FS (Gp g) ≡ true) × zf-ok s (RegRoles.areg roles (Gp g))
+
+-- a running state at an instruction that reads the flags: they hold the zero test of the register the image's walk
+-- knows there (`ZeroFlag.at`)
 FlagsAt : AbstractTrace → FlatState → State → Set
-FlagsAt prog fs s = halted (floc fs) ≡ false → ∀ r z ℓ
-                  → fetch prog (fpc fs) ≡ just (instr-ctrl (c-branch-reg (cd-zf r) z ℓ))
-                  → zf-ok s (RegRoles.areg roles r)
+FlagsAt prog fs s = halted (floc fs) ≡ false → ∀ i g → fetch prog (fpc fs) ≡ just i → Reads i g
+                  → at nothing prog (fpc fs) ≡ just g → Held s g
 
--- what a step owes the flags past it: nothing, unless it is a register SigOp (a writer, `ZfWriter`)
-ZfPost : AbstractInstr → State → Set
-ZfPost (instr-reg-op (r-sigop si as d)) s′ = ∀ r → ZfWriter (instr-reg-op (r-sigop si as d)) r → zf-ok s′ (RegRoles.areg roles r)
+-- what a step owes the flags past it: nothing, unless it is a register SigOp (a writer, `ZfWriter`), or a move between
+-- registers, which keeps what is known at it
+ZfPost : AbstractTrace → FlatState → AbstractInstr → State → Set
+ZfPost prog fs (instr-reg-op (r-sigop si as d)) s′ = ∀ g → ZfWriter (instr-reg-op (r-sigop si as d)) (Gp g) → Held s′ g
+ZfPost prog fs (instr-load (s-reg a) d)         s′ =
+  ∀ g → ZfKeep (instr-load (s-reg a) d) g → at nothing prog (fpc fs) ≡ just g → Held s′ g
 {-# CATCHALL #-}
-ZfPost _                                s′ = ⊤
+ZfPost prog fs _                                s′ = ⊤
 
-zf-post : ∀ i s′ → ZfPost i s′ → ∀ r → ZfWriter i r → zf-ok s′ (RegRoles.areg roles r)
-zf-post .(instr-reg-op (r-sigop si as (Gp g))) s′ zp .(Gp g) (zw si as g e) = zp (Gp g) (zw si as g e)
+zf-post : ∀ prog fs i s′ → ZfPost prog fs i s′ → ∀ g → Known (at nothing prog (fpc fs)) i g → Held s′ g
+zf-post prog fs .(instr-reg-op (r-sigop si as (Gp g))) s′ zp g (kn-set (zw si as .g e))    = zp g (zw si as g e)
+zf-post prog fs .(instr-load (s-reg a) d)              s′ zp g (kn-keep k (zk a d .g e)) = zp g (zk a d g e) k
 
 -- …so past any step, by the arrival
-flags-post : ∀ prog fs i s′ → RunAt prog fs → fetch prog (fpc fs) ≡ just i → ZfPost i s′
+flags-post : ∀ prog fs i s′ → RunAt prog fs → fetch prog (fpc fs) ≡ just i → ZfPost prog fs i s′
            → FlagsAt prog (flat-exec-instr i prog fs) s′
-flags-post prog fs i s′ run ftq zp hp r z ℓ fz = zf-post i s′ zp r (zf-arrive prog fs i run ftq hp r z ℓ fz)
+flags-post prog fs i s′ run ftq zp hp j g fj rd k = zf-post prog fs i s′ zp g (zf-arrive prog fs i run ftq hp j g fj rd k)
 
 ------------------------------------------------------------------------
 -- WITNESS-FREE BLOCK CHAINING: if `exec L` reaches a NON-halted `s'`, then

@@ -37,13 +37,12 @@ import Once.Spec.Numerics
 import Once.CCC.Label
 import Data.Nat.Properties
 import Data.Unit.Base
-open import Data.Empty using (⊥; ⊥-elim)
-open import Data.Sum.Base using (_⊎_; inj₁; inj₂)
 open import Data.List.Relation.Unary.All using (All; []; _∷_)
 open import Data.List.Membership.Propositional using (_∈_)
 open import Data.List.Relation.Unary.Any using (here; there)
 open import Once.LinCore.VCode.Compile.ZfJoin
-  using (zfJoin; zfNext; zfAt; zfAtV; zfFire; zfIf; zfMk; zfPol; NotCmpI; NotZfI; SigInto; si-gp; sigInto; CmpZero; cz; cmpZero)
+  using (zfJoin; zfFrom; zfAt; zfAtV; zfFire; zfIf; zfMk; zfPol; NotCmpI; NotZfI; CmpZero; cz; cmpZero)
+open import Once.CCC.Machine.ZeroFlag using (after; zfBranch; Knows; Guard; ZfGuard)
 
 open FlatMachine {FS}
 open FlatState using (floc; fpc; falloc)
@@ -80,26 +79,24 @@ private
   zfIf-same m true  g o z ℓ f = zfMk-same m g o z ℓ (zfPol o z) refl (f refl)
   zfIf-same m false g o z ℓ f = same-≡
 
-  zfFire-same : ∀ m {i} (w : SigInto i) {j} (c : CmpZero j) → Same m j (zfFire m w c)
-  zfFire-same m (si-gp si as g) (cz o g′ z ℓ) =
-    zfIf-same m (Data.Nat.Base._≡ᵇ_ g g′ ∧ zfRoot (Once.SigOp.Info.SigOpInfo.sem si) ∧ ropnds-fit m (ro-lit zero ∷ [])) g′ o z ℓ
-      (λ e → ∧-r (zfRoot (Once.SigOp.Info.SigOpInfo.sem si)) _ (∧-r (Data.Nat.Base._≡ᵇ_ g g′) _ e))
+  zfFire-same : ∀ m g {j} (c : CmpZero j) → Same m j (zfFire m g c)
+  zfFire-same m g (cz o g′ z ℓ) =
+    zfIf-same m (Data.Nat.Base._≡ᵇ_ g g′ ∧ ropnds-fit m (ro-lit zero ∷ [])) g′ o z ℓ (∧-r (Data.Nat.Base._≡ᵇ_ g g′) _)
 
-  zfAtV-same : ∀ m {i} (v : Maybe (SigInto i)) j (c : Maybe (CmpZero j)) → Same m j (zfAtV m v j c)
-  zfAtV-same m (just w) j (just c) = zfFire-same m w c
-  zfAtV-same m (just w) j nothing  = same-≡
+  zfAtV-same : ∀ m k j (c : Maybe (CmpZero j)) → Same m j (zfAtV m k j c)
+  zfAtV-same m (just g) j (just c) = zfFire-same m g c
+  zfAtV-same m (just g) j nothing  = same-≡
   zfAtV-same m nothing  j c        = same-≡
 
-zfAt-same : ∀ m i j → Same m j (zfAt m i j)
-zfAt-same m i j = zfAtV-same m (sigInto i) j (cmpZero j)
+zfAt-same : ∀ m k j → Same m j (zfAt m k j)
+zfAt-same m k j = zfAtV-same m k j (cmpZero j)
 
-zfNext-pw : ∀ m i t → Pointwise (Same m) t (zfNext m i t)
-zfNext-pw m i []      = []
-zfNext-pw m i (j ∷ t) = zfAt-same m i j ∷ zfNext-pw m j t
+zfFrom-pw : ∀ m k t → Pointwise (Same m) t (zfFrom m k t)
+zfFrom-pw m k []      = []
+zfFrom-pw m k (j ∷ t) = zfAt-same m k j ∷ zfFrom-pw m (after k j) t
 
 zfJoin-pw : ∀ m t → Pointwise (Same m) t (zfJoin m t)
-zfJoin-pw m []      = []
-zfJoin-pw m (i ∷ t) = same-≡ ∷ zfNext-pw m i t
+zfJoin-pw m t = zfFrom-pw m nothing t
 
 ------------------------------------------------------------------------
 -- WHAT IT KEEPS: labels, entries, the instruction at each position up to `Same`
@@ -324,92 +321,43 @@ module Run {t t′ : AbstractTrace} (pw : Pointwise (Same M) t t′) where
   ctrls-same (suc n) fs = ctrls-step (LocState.halted (floc fs)) n fs (ctrls-same n)
 
 ------------------------------------------------------------------------
--- THE PLACEMENT, by construction: each compare with 0 as a condition right after its writer
--- (`Flat.ZfGuard`) in the rewrite of an image where it is so (the emitter's has none)
+-- THE PLACEMENT, by construction: each compare with 0 as a condition is of the register whose zero test the flags hold
+-- (`ZeroFlag.ZfGuard`) in the rewrite of an image where it is so (the emitter's has none)
 ------------------------------------------------------------------------
 
 private
-  CDZF : AbstractReg → Bool → LabelId → AbstractInstr
-  CDZF r z ℓ = instr-ctrl (c-branch-reg (cd-zf r) z ℓ)
+  -- nothing is known past a branch, so the walk over the rewrite is the original's
+  after-same : ∀ {m i i′} → Same m i i′ → ∀ k → after k i′ ≡ after k i
+  after-same same-≡        k        = refl
+  after-same (same-zf _ _) (just g) = refl
+  after-same (same-zf _ _) nothing  = refl
 
-  just-inj : ∀ {a b : AbstractInstr} → just a ≡ just b → a ≡ b
-  just-inj refl = refl
+  mk-knows : ∀ g g′ p ℓ J → g ≡ g′ → Knows (just g) (zfBranch J) → Knows (just g) (zfBranch (zfMk g′ p ℓ J))
+  mk-knows g .g (just z) ℓ J refl k = refl
+  mk-knows g g′ nothing  ℓ J e    k = k
 
-  atV-nothing : ∀ m {i} (v : Maybe (SigInto i)) j → zfAtV m v j nothing ≡ j
-  atV-nothing m (just w) j = refl
-  atV-nothing m nothing  j = refl
+  if-knows : ∀ g g′ p ℓ J (b : Bool) → (b ≡ true → g ≡ g′) → Knows (just g) (zfBranch J) → Knows (just g) (zfBranch (zfIf b g′ p ℓ J))
+  if-knows g g′ p ℓ J true  e k = mk-knows g g′ p ℓ J (e refl) k
+  if-knows g g′ p ℓ J false e k = k
 
-  -- a writer is kept
-  writer-fixed : ∀ m i {j r} → ZfWriter j r → zfAt m i j ≡ j
-  writer-fixed m i (zw si as g _) = atV-nothing m (sigInto i) _
+  ∧-l : ∀ a b → (a ∧ b) ≡ true → a ≡ true
+  ∧-l true  b e = refl
+  ∧-l false b ()
 
-  mk-zf : ∀ g′ (p : Maybe Bool) ℓ J {r z₁ ℓ₁} → zfMk g′ p ℓ J ≡ CDZF r z₁ ℓ₁ → (J ≡ CDZF r z₁ ℓ₁) ⊎ (r ≡ Gp g′)
-  mk-zf g′ (just z′) ℓ J refl = inj₂ refl
-  mk-zf g′ nothing   ℓ J e    = inj₁ e
+  fire-knows : ∀ m g {j} (c : CmpZero j) → Knows (just g) (zfBranch j) → Knows (just g) (zfBranch (zfFire m g c))
+  fire-knows m g (cz o g′ z ℓ) k =
+    if-knows g g′ (zfPol o z) ℓ (instr-ctrl (c-branch-reg (cd-cmp o (Gp g′) (ro-lit zero)) z ℓ)) (Data.Nat.Base._≡ᵇ_ g g′ ∧ ropnds-fit m (ro-lit zero ∷ []))
+      (λ e → Data.Nat.Properties.≡ᵇ⇒≡ g g′ (subst Data.Bool.Base.T (sym (∧-l (Data.Nat.Base._≡ᵇ_ g g′) _ e)) Data.Unit.Base.tt)) k
 
-  fire-by : ∀ {A B} (si : Once.SigOp.Info.SigOpInfo A B) as g g′ {J X : AbstractInstr} {r} → Data.Nat.Base._≡ᵇ_ g g′ ≡ true
-          → zfRoot (Once.SigOp.Info.SigOpInfo.sem si) ≡ true → (J ≡ X) ⊎ (r ≡ Gp g′)
-          → (J ≡ X) ⊎ ZfWriter (instr-reg-op (r-sigop si as (Gp g))) r
-  fire-by si as g g′ ex ey (inj₁ e′)   = inj₁ e′
-  fire-by si as g g′ ex ey (inj₂ refl) =
-    inj₂ (subst (λ h → ZfWriter (instr-reg-op (r-sigop si as (Gp g))) (Gp h)) (Data.Nat.Properties.≡ᵇ⇒≡ g g′ (subst Data.Bool.Base.T (sym ex) Data.Unit.Base.tt)) (zw si as g ey))
+  atV-knows : ∀ m k j (c : Maybe (CmpZero j)) → Knows k (zfBranch j) → Knows k (zfBranch (zfAtV m k j c))
+  atV-knows m (just g) j (just c) q = fire-knows m g c q
+  atV-knows m (just g) j nothing  q = q
+  atV-knows m nothing  j c        q = q
 
-  fire-zf : ∀ {A B} (si : Once.SigOp.Info.SigOpInfo A B) as g g′ o z ℓ {r z₁ ℓ₁} (x y f : Bool)
-          → Data.Nat.Base._≡ᵇ_ g g′ ≡ x → zfRoot (Once.SigOp.Info.SigOpInfo.sem si) ≡ y
-          → zfIf (x ∧ y ∧ f) g′ (zfPol o z) ℓ (instr-ctrl (c-branch-reg (cd-cmp o (Gp g′) (ro-lit zero)) z ℓ)) ≡ CDZF r z₁ ℓ₁
-          → (instr-ctrl (c-branch-reg (cd-cmp o (Gp g′) (ro-lit zero)) z ℓ) ≡ CDZF r z₁ ℓ₁) ⊎ ZfWriter (instr-reg-op (r-sigop si as (Gp g))) r
-  fire-zf si as g g′ o z ℓ true  true  true  ex ey e = fire-by si as g g′ ex ey (mk-zf g′ (zfPol o z) ℓ _ e)
-  fire-zf si as g g′ o z ℓ true  true  false ex ey e = inj₁ e
-  fire-zf si as g g′ o z ℓ true  false f     ex ey e = inj₁ e
-  fire-zf si as g g′ o z ℓ false y     f     ex ey e = inj₁ e
-
-  fireV-zf : ∀ m {i} (w : SigInto i) {j} (c : CmpZero j) {r z₁ ℓ₁} → zfFire m w c ≡ CDZF r z₁ ℓ₁
-           → (j ≡ CDZF r z₁ ℓ₁) ⊎ ZfWriter i r
-  fireV-zf m (si-gp si as g) (cz o g′ z ℓ) e =
-    fire-zf si as g g′ o z ℓ (Data.Nat.Base._≡ᵇ_ g g′) (zfRoot (Once.SigOp.Info.SigOpInfo.sem si)) (ropnds-fit m (ro-lit zero ∷ [])) refl refl e
-
-  atV-zf : ∀ m {i} (v : Maybe (SigInto i)) j (c : Maybe (CmpZero j)) {r z₁ ℓ₁} → zfAtV m v j c ≡ CDZF r z₁ ℓ₁
-         → (j ≡ CDZF r z₁ ℓ₁) ⊎ ZfWriter i r
-  atV-zf m (just w) j (just c) e = fireV-zf m w c e
-  atV-zf m (just w) j nothing  e = inj₁ e
-  atV-zf m nothing  j c        e = inj₁ e
-
-  -- the original's guard past `i`, at the tail's positions
-  Before : AbstractInstr → AbstractTrace → Set
-  Before i t = ∀ p r z ℓ → fetch t p ≡ just (CDZF r z ℓ) → Σ AbstractInstr (λ w → (fetch (i ∷ t) p ≡ just w) × ZfWriter w r)
-
-  here-by : ∀ i j t {r z ℓ} → Before i (j ∷ t) → (j ≡ CDZF r z ℓ) ⊎ ZfWriter i r
-          → Σ AbstractInstr (λ w → (just i ≡ just w) × ZfWriter w r)
-  here-by i j t {r} {z} {ℓ} g (inj₁ e′)  = g 0 r z ℓ (cong just e′)
-  here-by i j t           g (inj₂ zw′) = i , refl , zw′
-
-  -- each compare with 0 of the rewrite's tail past `i`: its predecessor in the original a writer
-  next-guard : ∀ m i t → Before i t → ∀ p {r z ℓ} → fetch (zfNext m i t) p ≡ just (CDZF r z ℓ)
-             → Σ AbstractInstr (λ w → (fetch (i ∷ t) p ≡ just w) × ZfWriter w r)
-  next-guard m i []      g p       ()
-  next-guard m i (j ∷ t) g zero    e = here-by i j t g (atV-zf m (sigInto i) j (cmpZero j) (just-inj e))
-  next-guard m i (j ∷ t) g (suc p) e = next-guard m j t (λ p′ → g (suc p′)) p e
-
-  keeps-writer : ∀ m i t p {w r} → fetch (i ∷ t) p ≡ just w → ZfWriter w r → fetch (i ∷ zfNext m i t) p ≡ just w
-  keeps-writer m i t       zero          e    zw′ = e
-  keeps-writer m i []      (suc p)       ()   zw′
-  keeps-writer m i (j ∷ t) (suc zero)    refl zw′ = cong just (writer-fixed m i zw′)
-  keeps-writer m i (j ∷ t) (suc (suc p)) e    zw′ = keeps-writer m j t (suc p) e zw′
-
-  zero-suc : ∀ {q : ℕ} → zero ≡ suc q → ⊥
-  zero-suc ()
-
-  suc-inj : ∀ {p q : ℕ} → suc p ≡ suc q → p ≡ q
-  suc-inj refl = refl
-
-  before-of : ∀ i t → ZfGuard (i ∷ t) → Before i t
-  before-of i t g p′ r′ z′ ℓ′ e′ =
-    let (q , eq , w , fw , zw′) = g (suc p′) r′ z′ ℓ′ e′
-    in w , subst (λ k → fetch (i ∷ t) k ≡ just w) (sym (suc-inj eq)) fw , zw′
+zfFrom-guard : ∀ m k t → Guard k t → Guard k (zfFrom m k t)
+zfFrom-guard m k []      g       = Data.Unit.Base.tt
+zfFrom-guard m k (j ∷ t) (q , g) =
+  atV-knows m k j (cmpZero j) q , subst (λ k′ → Guard k′ (zfFrom m (after k j) t)) (sym (after-same (zfAt-same m k j) k)) (zfFrom-guard m (after k j) t g)
 
 zfJoin-guard : ∀ m t → ZfGuard t → ZfGuard (zfJoin m t)
-zfJoin-guard m []      g p       r z ℓ ()
-zfJoin-guard m (i ∷ t) g zero    r z ℓ e = ⊥-elim (zero-suc (proj₁ (proj₂ (g 0 r z ℓ e))))
-zfJoin-guard m (i ∷ t) g (suc p) r z ℓ e =
-  let (w , fw , zw′) = next-guard m i t (before-of i t g) p e
-  in p , refl , w , keeps-writer m i t p fw zw′ , zw′
+zfJoin-guard m t g = zfFrom-guard m nothing t g

@@ -29,9 +29,9 @@ open import Data.List.Membership.Propositional using (_∈_)
 import Data.List.Relation.Unary.Any
 open import Data.List.Relation.Unary.All using (All; []; _∷_)
 import Data.List.Relation.Unary.All.Properties
-open import Data.Maybe using (Maybe; just)
+open import Data.Maybe using (Maybe; just; nothing)
 import Data.Maybe
-open import Data.Product.Base using (Σ; _×_; _,_)
+open import Data.Product.Base using (Σ; _×_; _,_; proj₂)
 open import Data.Sum.Base using (_⊎_; inj₁; inj₂)
 open import Data.Empty using (⊥; ⊥-elim)
 open import Data.Unit.Base using (tt)
@@ -44,7 +44,8 @@ open import Once.CCC.Machine.FrameFree using (ImageI; CoveredI)
 open import Once.CCC.Machine.AllocMin using (AllocMinI)
 open import Once.CCC.Machine.TagBound using (TagI)
 open import Once.CCC.Machine.Flat using (module FlatMachine)
-open FlatMachine {FS} using (fetch; find-fn; find-thunk; find-entry; ZfGuard)
+open FlatMachine {FS} using (fetch; find-fn; find-thunk; find-entry)
+open import Once.CCC.Machine.ZeroFlag using (Guard; ZfGuard; NoZf; Knows; zfBranch; after; forgets; guard-++)
 open import Once.Adequacy.ArchCorrectness.FlatCore.RunContext o FS slot-size word-eq using (Emitted; module Emitted; GuardAt)
 open import Once.CCC.Codegen.AllocExpand using (site-call; site-none; prim-routines; skip; skip-label)
 open import Once.CCC.Machine.Footprint using (HeapOpView; heapOpView; ho-alloc; ho-free; ho-chain; ho-none)
@@ -140,31 +141,31 @@ module _ (ks : List ℕ) (b rsv : ℕ) (T : AbstractTrace) where
                → All Q (skip ks)
       skip-all qj qr ql = qj ∷ Data.List.Relation.Unary.All.Properties.++⁺ qr (ql ∷ [])
 
-    -- (decision B) a compare with 0 as a condition is the program's own, its writer before it there and so here
-    -- (the outlining inserts nothing between two of the program's instructions)
+    -- (decision B) a compare with 0 as a condition is the program's own: the routines have none, and a called site's
+    -- call leaves as little known of the flags as the site did
     private
-      ZfBefore : ℕ → AbstractReg → Set
-      ZfBefore p r = Σ ℕ (λ q → (p ≡ suc q) × Σ AbstractInstr (λ w → (fetch P′ q ≡ just w) × ZfWriter w r))
+      rou-nozf : ∀ ks′ → All NoZf (prim-routines ks′)
+      rou-nozf []        = []
+      rou-nozf (k ∷ ks′) = refl ∷ refl ∷ refl ∷ refl ∷ refl ∷ refl ∷ rou-nozf ks′
 
-      zf-own : ∀ p q r → p ≡ d + suc q
-             → Σ ℕ (λ q₀ → (suc q ≡ suc q₀) × Σ AbstractInstr (λ w → (fetch P q₀ ≡ just w) × ZfWriter w r)) → ZfBefore p r
-      zf-own p q r pq (zero , refl , w , refl , ())
-      zf-own p (suc q₁) r pq (suc q₁ , refl , w , fw , zw si as g e) =
-        d + suc q₁ , trans pq (Data.Nat.Properties.+-suc d (suc q₁)) , w
-        , trans (fetch-out q₁) (cong (Data.Maybe.map site-call) fw) , zw si as g e
+      guard-site : ∀ z i {t} → Knows z (zfBranch i) → Guard (after z i) t → Guard z (site-call i ∷ t)
+      guard-site z i {t} = go (called i)
+        where
+          moved : ∀ j j′ → after z j ≡ nothing → after z j′ ≡ nothing → Guard (after z j) t → Guard (after z j′) t
+          moved j j′ e e′ = subst (λ m → Guard m t) (trans e (sym e′))
 
-      zf-no-rou : ∀ {r z ℓ} → RouI ks (instr-ctrl (c-branch-reg (cd-zf r) z ℓ)) → ⊥
-      zf-no-rou ()
+          go : ∀ {j} → Called j → Knows z (zfBranch j) → Guard (after z j) t → Guard z (site-call j ∷ t)
+          go (c-alloc {ar} k) q g = tt , moved (instr-alloc-heap ar k) (site-call (instr-alloc-heap ar k)) (forgets (instr-alloc-heap ar k) refl (λ _ → refl) z) (forgets (site-call (instr-alloc-heap ar k)) refl (λ _ → refl) z) g
+          go (c-free k)       q g = tt , moved (instr-free-heap k) (site-call (instr-free-heap k)) (forgets (instr-free-heap k) refl (λ _ → refl) z) (forgets (site-call (instr-free-heap k)) refl (λ _ → refl) z) g
+          go {j} (c-same s)   q g = subst (λ x → Guard z (x ∷ t)) (sym s) (q , g)
 
-      zf-at : ∀ p r z ℓ → WhereP′ p (instr-ctrl (c-branch-reg (cd-zf r) z ℓ)) → ZfBefore p r
-      zf-at p r z ℓ (w-start _ ())
-      zf-at p r z ℓ (w-jmp _ ())
-      zf-at p r z ℓ (w-rou j _ rj) = ⊥-elim (zf-no-rou (rou ks j _ rj))
-      zf-at p r z ℓ (w-lab _ ())
-      zf-at p r z ℓ (w-own q i′ pq ft ei) = zf-own p q r pq (E.em-zf (suc q) r z ℓ (trans ft (cong just (site-same ei (λ f ())))))
+      guard-map : ∀ z xs → Guard z xs → Guard z (map site-call xs)
+      guard-map z []       g       = tt
+      guard-map z (x ∷ xs) (q , g) = guard-site z x q (guard-map (after z x) xs g)
 
       zf : ZfGuard P′
-      zf p r z ℓ fe = zf-at p r z ℓ (where-P′ p _ fe)
+      zf = tt , guard-++ nothing (skip ks) (map site-call T)
+                  (skip-all {NoZf} refl (rou-nozf ks) refl) (guard-map nothing T (proj₂ E.em-zf))
 
     -- ★ the outlined program is emitted
     emitted : Emitted P′

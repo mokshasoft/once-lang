@@ -44,6 +44,7 @@ open import Once.CCC.FrameSemantics using (FrameSemantics; module FrameSemantics
 open FrameSemantics using (frame-word)
 open import Once.Adequacy.ArchCorrectness.FlatCore.RegRoles using (RegRoles)
 open import Data.Nat.Base using (NonZero)
+open import Once.CCC.Machine.ZeroFlag using (ZfKeep)
 open import Once.CCC.Machine.SMCore
 import Once.SigOp.Info
 import Once.SigOp.Words
@@ -369,12 +370,27 @@ RSigopZf Z =
   → ∀ s′ → exec (blk-len w) (compile-trace prog) s ≡ just s′
   → Z s′ (RegRoles.areg roles r)
 
+-- …and a move between registers that writes another one keeps them
+MoveZf : (State → Reg → Set) → Set₁
+MoveZf Z =
+  ∀ {hv : HeapView} prog fs s a d g → ZfKeep (instr-load (s-reg a) d) g → CompiledCorr hv prog fs s
+  → halted (floc fs) ≡ false
+  → fetch prog (fpc fs) ≡ just (instr-load (s-reg a) d)
+  → CFC.RegsReal
+  → AbstractExec.load-ok? {FS} (s-reg a) d (floc fs) ≡ true
+  → regIn FS (Gp g) ≡ true   -- the kept register is one of the target's
+  → ∀ s′ → exec (blk-len (instr-load (s-reg a) d)) (compile-trace prog) s ≡ just s′
+  → Z s (RegRoles.areg roles (Gp g)) → Z s′ (RegRoles.areg roles (Gp g))
+
 -- …which a target that reads no flags (`zf-ok` `⊤`) owes nothing
 NoFlags : State → Reg → Set
 NoFlags _ _ = ⊤
 
 rsigop-zf-none : RSigopZf NoFlags
 rsigop-zf-none _ _ _ _ _ _ _ _ _ _ _ _ _ _ = tt
+
+move-zf-none : MoveZf NoFlags
+move-zf-none _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ = tt
 
 ------------------------------------------------------------------------
 -- THE BLOCK-STEP SUPPLY (plan 0.65 G2 item 4, slice 2).
@@ -453,6 +469,7 @@ record BlockSteps (zf-ok : State → Reg → Set) : Set₁ where
     bs-r-sigop : RSigopStep
     -- (decision B) …past one that writes the flags, they hold its destination's zero test
     bs-r-sigop-zf : RSigopZf zf-ok
+    bs-load-reg-zf : MoveZf zf-ok
     ------------------------------------------------------------------
     -- GROUP 2 — the three that still take (cc, h, ft) at the DISPATCH SITE,
     -- read off the engine's calls rather than either arch's declaration.

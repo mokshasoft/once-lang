@@ -874,35 +874,15 @@ d_compile'45'abstract_124 v0
                            then coe
                                   MAlonzo.Code.Agda.Builtin.List.C__'8759'__22
                                   (coe
-                                     MAlonzo.Code.Once.CCC.Target.X86Z45Z64.Syntax.C_test_78
-                                     (coe
-                                        MAlonzo.Code.Once.CCC.Target.X86Z45Z64.Syntax.C_reg_38
-                                        (coe d_reg'45'for_50 (coe v5)))
-                                     (coe
-                                        MAlonzo.Code.Once.CCC.Target.X86Z45Z64.Syntax.C_reg_38
-                                        (coe d_reg'45'for_50 (coe v5))))
-                                  (coe
-                                     MAlonzo.Code.Agda.Builtin.List.C__'8759'__22
-                                     (coe
-                                        MAlonzo.Code.Once.CCC.Target.X86Z45Z64.Syntax.C_jne_84
-                                        (coe MAlonzo.Code.Once.CCC.Label.C_once_30 (coe v4)))
-                                     (coe MAlonzo.Code.Agda.Builtin.List.C_'91''93'_16))
+                                     MAlonzo.Code.Once.CCC.Target.X86Z45Z64.Syntax.C_jne_84
+                                     (coe MAlonzo.Code.Once.CCC.Label.C_once_30 (coe v4)))
+                                  (coe MAlonzo.Code.Agda.Builtin.List.C_'91''93'_16)
                            else coe
                                   MAlonzo.Code.Agda.Builtin.List.C__'8759'__22
                                   (coe
-                                     MAlonzo.Code.Once.CCC.Target.X86Z45Z64.Syntax.C_test_78
-                                     (coe
-                                        MAlonzo.Code.Once.CCC.Target.X86Z45Z64.Syntax.C_reg_38
-                                        (coe d_reg'45'for_50 (coe v5)))
-                                     (coe
-                                        MAlonzo.Code.Once.CCC.Target.X86Z45Z64.Syntax.C_reg_38
-                                        (coe d_reg'45'for_50 (coe v5))))
-                                  (coe
-                                     MAlonzo.Code.Agda.Builtin.List.C__'8759'__22
-                                     (coe
-                                        MAlonzo.Code.Once.CCC.Target.X86Z45Z64.Syntax.C_je_82
-                                        (coe MAlonzo.Code.Once.CCC.Label.C_once_30 (coe v4)))
-                                     (coe MAlonzo.Code.Agda.Builtin.List.C_'91''93'_16))
+                                     MAlonzo.Code.Once.CCC.Target.X86Z45Z64.Syntax.C_je_82
+                                     (coe MAlonzo.Code.Once.CCC.Label.C_once_30 (coe v4)))
+                                  (coe MAlonzo.Code.Agda.Builtin.List.C_'91''93'_16)
                     MAlonzo.Code.Once.CCC.Machine.SMCore.C_cd'45'mem_842 v5 v6
                       -> if coe v3
                            then coe

@@ -12,7 +12,7 @@
 
 module Once.Adequacy.ArchCorrectness.X86-64.RSigopRun where
 
-open import Data.Nat.Base using (ℕ; _+_)
+open import Data.Nat.Base using (ℕ; _+_; _≡ᵇ_)
 open import Data.Nat.Properties using (+-assoc; +-identityʳ)
 open import Data.Bool using (Bool; true; false; T)
 open import Data.Unit.Base using (⊤; tt)
@@ -45,6 +45,8 @@ open import Once.Arith.CmpOp using (c-eq; c-ne; c-lt; c-ge; c-gt; c-le)
 import Once.Arith.CmpOp
 import Once.Arith.Machine.CmpFlags
 import Once.Arith.Machine.RegModel
+import Once.Arith.Machine.ZeroWalk
+open Once.Arith.Machine.ZeroWalk using (ZeroAct; sets; moves; clears)
 import Once.Word
 import Once.Spec.Word
 import Data.Nat
@@ -159,29 +161,76 @@ steps-cat : ∀ {prog k₁ k₂ a b c} → Steps prog k₁ a b → Steps prog k�
 steps-cat []       t = t
 steps-cat (x ∷ st) t = x ∷ steps-cat st t
 
--- from a running state, the code at the pc runs to `s′`, the pc past it, running
+regOf-just : ∀ {o r} → regOf o ≡ just r → o ≡ reg r
+regOf-just {reg r} refl = refl
+regOf-just {mem _} ()
+regOf-just {imm _} ()
+
+-- (plan 0.159) what an instruction does to whose zero test the flag holds (`Arith.Machine.ZeroWalk`)
+zero-act : Instr → ZeroAct Reg
+zero-act (mov (reg d) o) = moves d (regOf o)
+zero-act (sub (reg d) o) = sets d
+{-# CATCHALL #-}
+zero-act i               = clears
+
+open Once.Arith.Machine.ZeroWalk.Walk eqR zero-act using (walk; walk-++; moved)
+
+-- the zero flag is register `r`'s zero test
+ZeroOf : State → Reg → Set
+ZeroOf s r = Flags.zf (flags s) ≡ (readReg (regs s) r ≡ᵇ 0)
+
+ZeroM : Maybe Reg → State → Set
+ZeroM nothing  s = ⊤
+ZeroM (just r) s = ZeroOf s r
+
+-- the code at the pc runs, from a running state, to `s′`, the pc past it, running
+RunsAt : Program → State → List Instr → State → Set
+RunsAt prog s is s′ = halted s ≡ false → AtPC prog (pc s) is
+                    → Steps prog (length is) s s′ × (pc s′ ≡ pc s + length is) × (halted s′ ≡ false)
+
+-- …and the flag holds the zero test the walk says
 StepsAt : Program → State → List Instr → State → Set
-StepsAt prog s is s′ = halted s ≡ false → AtPC prog (pc s) is
-                     → Steps prog (length is) s s′ × (pc s′ ≡ pc s + length is) × (halted s′ ≡ false)
+StepsAt prog s is s′ = RunsAt prog s is s′ × (∀ m → ZeroM m s → ZeroM (walk m is) s′)
 
 steps-at-[] : ∀ {prog s} → StepsAt prog s [] s
-steps-at-[] {s = s} h _ = [] , sym (+-identityʳ (pc s)) , h
+steps-at-[] {s = s} = (λ h _ → [] , sym (+-identityʳ (pc s)) , h) , (λ m z → z)
 
 steps-at-++ : ∀ {prog s₁ s₂ s₃ is js} → StepsAt prog s₁ is s₂ → StepsAt prog s₂ js s₃ → StepsAt prog s₁ (is ++ js) s₃
-steps-at-++ {prog} {s₁} {s₂} {s₃} {is} {js} f₁ f₂ h a =
-  subst (λ k → Steps prog k s₁ s₃) (sym (length-++ is)) (steps-cat (proj₁ r₁) (proj₁ r₂))
-  , trans (proj₁ (proj₂ r₂)) (trans (cong (_+ length js) (proj₁ (proj₂ r₁)))
-      (trans (+-assoc (pc s₁) (length is) (length js)) (cong (pc s₁ +_) (sym (length-++ is)))))
-  , proj₂ (proj₂ r₂)
-  where
-    sp = at-split prog (pc s₁) is js a
-    r₁ = f₁ h (proj₁ sp)
-    r₂ = f₂ (proj₂ (proj₂ r₁)) (subst (λ q → AtPC prog q js) (sym (proj₁ (proj₂ r₁))) (proj₂ sp))
+steps-at-++ {prog} {s₁} {s₂} {s₃} {is} {js} (f₁ , z₁) (f₂ , z₂) =
+  (λ h a →
+    let sp = at-split prog (pc s₁) is js a
+        r₁ = f₁ h (proj₁ sp)
+        r₂ = f₂ (proj₂ (proj₂ r₁)) (subst (λ q → AtPC prog q js) (sym (proj₁ (proj₂ r₁))) (proj₂ sp))
+    in subst (λ k → Steps prog k s₁ s₃) (sym (length-++ is)) (steps-cat (proj₁ r₁) (proj₁ r₂))
+       , trans (proj₁ (proj₂ r₂)) (trans (cong (_+ length js) (proj₁ (proj₂ r₁)))
+           (trans (+-assoc (pc s₁) (length is) (length js)) (cong (pc s₁ +_) (sym (length-++ is)))))
+       , proj₂ (proj₂ r₂))
+  , (λ m z → subst (λ q → ZeroM q s₃) (sym (walk-++ m is js)) (z₂ (walk m is) (z₁ m z)))
 
--- one non-halting step
+-- one non-halting step, and what it does to the flag
 step-at : ∀ {prog s s′ i} → (fetch prog (pc s) ≡ just i → step-not-halted prog s ≡ just s′)
-        → halted s′ ≡ halted s → pc s′ ≡ pc s + 1 → StepsAt prog s (i ∷ []) s′
-step-at st hh pp h (f , _) = ((h , st f , trans hh h) ∷ []) , pp , trans hh h
+        → halted s′ ≡ halted s → pc s′ ≡ pc s + 1 → (∀ m → ZeroM m s → ZeroM (walk m (i ∷ [])) s′) → StepsAt prog s (i ∷ []) s′
+step-at st hh pp z = (λ h (f , _) → ((h , st f , trans hh h) ∷ []) , pp , trans hh h) , z
+
+-- a move: from the register the flag is of, the fact moves along
+zero-mov : ∀ s t o v p → readOperand s o ≡ just v → ∀ m → ZeroM m s
+         → ZeroM (walk m (mov (reg t) o ∷ [])) (record s { regs = writeReg (regs s) t v ; pc = p })
+zero-mov s t o v p rv m z = go (regOf o) m refl z
+  where
+    from : ∀ x r b → regOf o ≡ just x → eqR x r ≡ b → ZeroOf s r
+         → ZeroM (if b then just t else nothing) (record s { regs = writeReg (regs s) t v ; pc = p })
+    from x r false e q z = tt
+    from x r true  e q z = trans z (cong (_≡ᵇ 0) (sym (trans (wr-same (regs s) t v)
+      (trans (just-inj (trans (sym rv) (cong (readOperand s) (regOf-just e)))) (cong (readReg (regs s)) (eqR-true {x} {r} q))))))
+
+    go : ∀ mx m → regOf o ≡ mx → ZeroM m s → ZeroM (moved t mx m) (record s { regs = writeReg (regs s) t v ; pc = p })
+    go (just x) (just r) e z = from x r (eqR x r) e refl z
+    go (just x) nothing  e z = tt
+    go nothing  m        e z = tt
+
+-- a subtraction sets it
+zero-sub : ∀ s t w d p → ZeroOf (record s { regs = writeReg (regs s) t w ; pc = p ; flags = updateFlags w d }) t
+zero-sub s t w d p = cong (_≡ᵇ 0) (sym (wr-same (regs s) t w))
 
 ------------------------------------------------------------------------
 -- the three instructions into a register
@@ -226,11 +275,6 @@ val-keep (imm n)                K _ rd sm kp = refl
 val-keep (mem (base b))         K _ rd sm kp = cong₂ readMem sm (kp b (trans (sym (readsK-eq (mem (base b)) b (λ _ → refl) K)) rd))
 val-keep (mem (base+disp b d))  K _ rd sm kp = cong₂ readMem sm (cong (_+ d) (kp b (trans (sym (readsK-eq (mem (base+disp b d)) b (λ _ → refl) K)) rd)))
 
-regOf-just : ∀ {o r} → regOf o ≡ just r → o ≡ reg r
-regOf-just {reg r} refl = refl
-regOf-just {mem _} ()
-regOf-just {imm _} ()
-
 immOf-just : ∀ {o n} → immOf o ≡ just n → o ≡ imm n
 immOf-just {imm n} refl = refl
 immOf-just {reg _} ()
@@ -257,11 +301,12 @@ module M (prog : Program) = Once.Arith.Machine.RegModel eqR eqR-true (λ s r →
 wr-blk : ∀ prog i a (vs : State → ℕ) (fl : State → Flags) f vf
        → (∀ s → fetch prog (pc s) ≡ just i → step-not-halted prog s ≡ just (record s { regs = writeReg (regs s) a (vs s) ; pc = pc s + 1 ; flags = fl s }))
        → (∀ s → M.Rel prog s f → vs s ≡ vf)
+       → (∀ s m → ZeroM m s → ZeroM (walk m (i ∷ [])) (record s { regs = writeReg (regs s) a (vs s) ; pc = pc s + 1 ; flags = fl s }))
        → M.Blk prog (i ∷ []) f (M.upd prog f a vf)
-wr-blk prog i a vs fl f vf st ve s R =
+wr-blk prog i a vs fl f vf st ve z s R =
   let post = record s { regs = writeReg (regs s) a (vs s) ; pc = pc s + 1 ; flags = fl s }
   in post
-  , step-at {prog} (st s) refl refl
+  , step-at {prog} (st s) refl refl (z s)
   , M.rel-upd prog {s} {post} {f} a vf R (λ r → trans (rd-wr (regs s) a (vs s) r) (cong (λ q → if eqR r a then q else readReg (regs s) r) (ve s R)))
   , refl
 
@@ -276,28 +321,29 @@ module Blocks (prog : Program) where
     to d {is} {f} e b = subst (λ q → M.Blk prog is f (M.upd prog f d q)) e b
 
   mov-rr : ∀ d x f → M.Blk prog (mov (reg d) (reg x) ∷ []) f (M.upd prog f d (f x))
-  mov-rr d x f = wr-blk prog _ d (λ s → readReg (regs s) x) flags f (f x) (λ s ft → step-mov-ro {prog} ft refl) (λ s R → R x)
+  mov-rr d x f = wr-blk prog _ d (λ s → readReg (regs s) x) flags f (f x) (λ s ft → step-mov-ro {prog} ft refl) (λ s R → R x) (λ s → zero-mov s d (reg x) (readReg (regs s) x) (pc s + 1) refl)
 
   mov-ri : ∀ d n f → M.Blk prog (mov (reg d) (imm n) ∷ []) f (M.upd prog f d (W.norm n))
-  mov-ri d n f = wr-blk prog _ d (λ s → W.norm n) flags f (W.norm n) (λ s ft → step-mov-ro {prog} ft refl) (λ s R → refl)
+  mov-ri d n f = wr-blk prog _ d (λ s → W.norm n) flags f (W.norm n) (λ s ft → step-mov-ro {prog} ft refl) (λ s R → refl) (λ s → zero-mov s d (imm n) (W.norm n) (pc s + 1) refl)
 
   sub-rr : ∀ d x f → M.Blk prog (sub (reg d) (reg x) ∷ []) f (M.upd prog f d (f d W.⊖ f x))
   sub-rr d x f = wr-blk prog _ d (λ s → readReg (regs s) d W.⊖ readReg (regs s) x) (λ s → updateFlags (readReg (regs s) d W.⊖ readReg (regs s) x) (readReg (regs s) d))
                    f _ (λ s ft → step-sub-ro {prog} ft refl) (λ s R → cong₂ W._⊖_ (R d) (R x))
+                   (λ s m _ → zero-sub s d (readReg (regs s) d W.⊖ readReg (regs s) x) (readReg (regs s) d) (pc s + 1))
 
   sar-r : ∀ d n f → M.Blk prog (sar d n ∷ []) f (M.upd prog f d (RL.sarW (f d) n))
-  sar-r d n f = wr-blk prog _ d (λ s → RL.sarW (readReg (regs s) d) n) flags f _ (λ s ft → fetch-exec {prog} ft) (λ s R → cong (λ w → RL.sarW w n) (R d))
+  sar-r d n f = wr-blk prog _ d (λ s → RL.sarW (readReg (regs s) d) n) flags f _ (λ s ft → fetch-exec {prog} ft) (λ s R → cong (λ w → RL.sarW w n) (R d)) (λ _ _ _ → tt)
 
   lea-r : ∀ d x y c k f → M.Blk prog (leax d x y c k ∷ []) f (M.upd prog f d (f x W.⊕ f y W.⊗ W.norm c W.⊕ W.norm k))
   lea-r d x y c k f = wr-blk prog _ d (λ s → readReg (regs s) x W.⊕ readReg (regs s) y W.⊗ W.norm c W.⊕ W.norm k) flags f _ (λ s ft → fetch-exec {prog} ft)
-                        (λ s R → cong₂ (λ u v → u W.⊕ v W.⊗ W.norm c W.⊕ W.norm k) (R x) (R y))
+                        (λ s R → cong₂ (λ u v → u W.⊕ v W.⊗ W.norm c W.⊕ W.norm k) (R x) (R y)) (λ _ _ _ → tt)
 
   -- a sum in a third register
   add-r3 : ∀ d x y f → M.Blk prog (leax d x y 1 0 ∷ []) f (M.upd prog f d (f x W.⊕ f y))
   add-r3 d x y f = to d (AW.sum-form (f x) (f y)) (lea-r d x y 1 0 f)
 
   add-n3 : ∀ d x k f → M.Blk prog (leai d x k ∷ []) f (M.upd prog f d (f x W.⊕ W.norm k))
-  add-n3 d x k f = wr-blk prog _ d (λ s → readReg (regs s) x W.⊕ W.norm k) flags f _ (λ s ft → fetch-exec {prog} ft) (λ s R → cong (W._⊕ W.norm k) (R x))
+  add-n3 d x k f = wr-blk prog _ d (λ s → readReg (regs s) x W.⊕ W.norm k) flags f _ (λ s ft → fetch-exec {prog} ft) (λ s R → cong (W._⊕ W.norm k) (R x)) (λ _ _ _ → tt)
 
   -- `x · n + k`, `n` a factor an address takes
   scale-r : ∀ d x n k f → scaled n ≡ true → M.Blk prog (scaleN3 d x n k ∷ []) f (M.upd prog f d (f x W.⊗ W.norm n W.⊕ W.norm k))
@@ -309,7 +355,7 @@ module Blocks (prog : Program) where
     where
       go : ∀ c → scaled n ≡ c → M.Blk prog ((if c then scaleN3 d x n 0 else imul3 d x n) ∷ []) f (M.upd prog f d (f x W.⊗ W.norm n))
       go true  e = to d (AW.⊕-0 (f x W.⊗ W.norm n) (Once.Word.WidthLaws.norm-range 64 (f x Data.Nat.* W.norm n))) (scale-r d x n 0 f e)
-      go false e = wr-blk prog _ d (λ s → readReg (regs s) x W.⊗ W.norm n) flags f _ (λ s ft → fetch-exec {prog} ft) (λ s R → cong (W._⊗ W.norm n) (R x))
+      go false e = wr-blk prog _ d (λ s → readReg (regs s) x W.⊗ W.norm n) flags f _ (λ s ft → fetch-exec {prog} ft) (λ s R → cong (W._⊗ W.norm n) (R x)) (λ _ _ _ → tt)
 
   -- the signed product's two words, to `rax` and `rdx`
   mul-hi : ∀ a f → Σ ℕ (λ l → M.Blk prog (imul1 a ∷ []) f (M.upd prog (M.upd prog f rax l) rdx (RL.highW (f rax) (f a))))
@@ -317,7 +363,7 @@ module Blocks (prog : Program) where
       let u = readReg (regs s) rax
           v = readReg (regs s) a
       in record s { regs = writeReg (writeReg (regs s) rax (low u v)) rdx (RL.highW u v) ; pc = pc s + 1 }
-       , step-at {prog} (λ ft → fetch-exec {prog} ft) refl refl
+       , step-at {prog} (λ ft → fetch-exec {prog} ft) refl refl (λ _ _ → tt)
        , (λ r → trans (rd-wr _ rdx _ r)
                   (cong₂ (λ p q → if eqR r rdx then p else q) (cong₂ RL.highW (R rax) (R a))
                      (trans (rd-wr _ rax _ r) (cong₂ (λ p q → if eqR r rax then p else q) (cong₂ low (R rax) (R a)) (R r)))))
@@ -415,10 +461,10 @@ cmp-step prog s t o src v rv ta vb =
       s₃ = record s₂ { regs = writeReg (regs s₂) t (lowByte (readReg (regs s₂) rdx)) ; pc = pc s + 1 + 1 + 1 }
   in s₃
    , steps-at-++ {prog} {s} {s₁} {s₃} {cmp (reg t) src ∷ []}
-       (step-at {prog} (λ ft → trans (fetch-exec {prog} ft) (exec-cmp {prog} {s} {reg t} {src} refl rv)) refl refl)
+       (step-at {prog} (λ ft → trans (fetch-exec {prog} ft) (exec-cmp {prog} {s} {reg t} {src} refl rv)) refl refl (λ _ _ → tt))
        (steps-at-++ {prog} {s₁} {s₂} {s₃} {setcc (ccOf o false) rdx ∷ []}
-          (step-at {prog} (λ ft → fetch-exec {prog} ft) refl refl)
-          (step-at {prog} (λ ft → fetch-exec {prog} ft) refl refl))
+          (step-at {prog} (λ ft → fetch-exec {prog} ft) refl refl (λ _ _ → tt))
+          (step-at {prog} (λ ft → fetch-exec {prog} ft) refl refl (λ _ _ → tt)))
    , trans (wr-same (regs s₂) t _)
        (trans (cong lowByte (wr-same (regs s) rdx w))
          (trans (low-set (readReg (regs s) rdx) (ccHolds (ccOf o false) F)) (bit≡ (cc-false o a v ta vb (a <ᵇ v)))))
@@ -449,19 +495,19 @@ x86-64-sem prog = record
   ; val-keep = val-keep
   ; mov-step = λ s t o v rv →
       record s { regs = writeReg (regs s) t v ; pc = pc s + 1 }
-      , step-at {prog} (λ f → step-mov-ro {prog} f rv) refl refl , wr-same (regs s) t v , (λ r e → wr-other (regs s) t v r e) , refl
+      , step-at {prog} (λ f → step-mov-ro {prog} f rv) refl refl (zero-mov s t o v (pc s + 1) rv) , wr-same (regs s) t v , (λ r e → wr-other (regs s) t v r e) , refl
   ; add-step = λ s t o v rv →
       record s { regs = writeReg (regs s) t (readReg (regs s) t W.⊕ v) ; pc = pc s + 1
                ; flags = updateFlags (readReg (regs s) t W.⊕ v) (readReg (regs s) t) }
-      , step-at {prog} (λ f → step-add-ro {prog} f rv) refl refl , wr-same (regs s) t _ , (λ r e → wr-other (regs s) t _ r e) , refl
+      , step-at {prog} (λ f → step-add-ro {prog} f rv) refl refl (λ _ _ → tt) , wr-same (regs s) t _ , (λ r e → wr-other (regs s) t _ r e) , refl
   ; sub-step = λ s t o v rv →
       record s { regs = writeReg (regs s) t (readReg (regs s) t W.⊖ v) ; pc = pc s + 1
                ; flags = updateFlags (readReg (regs s) t W.⊖ v) (readReg (regs s) t) }
-      , step-at {prog} (λ f → step-sub-ro {prog} f rv) refl refl , wr-same (regs s) t _ , (λ r e → wr-other (regs s) t _ r e) , refl
+      , step-at {prog} (λ f → step-sub-ro {prog} f rv) refl refl (λ _ _ → zero-sub s t (readReg (regs s) t W.⊖ v) (readReg (regs s) t) (pc s + 1)) , wr-same (regs s) t _ , (λ r e → wr-other (regs s) t _ r e) , refl
   ; mul-step = λ s t o v rv →
       record s { regs = writeReg (regs s) t (readReg (regs s) t W.⊗ v) ; pc = pc s + 1
                ; flags = updateFlags (readReg (regs s) t W.⊗ v) (readReg (regs s) t) }
-      , step-at {prog} (λ f → step-imul-ro {prog} f rv) refl refl , wr-same (regs s) t _ , (λ r e → wr-other (regs s) t _ r e) , refl
+      , step-at {prog} (λ f → step-imul-ro {prog} f rv) refl refl (λ _ _ → tt) , wr-same (regs s) t _ , (λ r e → wr-other (regs s) t _ r e) , refl
   ; immOf-just = immOf-just
   ; addR3-step = λ s t a b → wr-post prog s t (Blocks.add-r3 prog t a b _)
   ; addN3-step = λ s t a k → wr-post prog s t (Blocks.add-n3 prog t a k _)
@@ -473,3 +519,11 @@ x86-64-sem prog = record
   }
 
 module x86-64-chain (prog : Program) = Run (x86-64-sem prog)
+
+-- ★ (plan 0.159) past the code of a chain whose last operation subtracts, the zero flag is the answer's zero test
+chain-zero : ∀ prog rs d c → Once.Arith.Machine.ZeroWalk.LastZ (Once.Arith.Machine.Chain.Chain.rest c)
+           → walk nothing (Once.Arith.Machine.TwoAddr.TwoAddr.chainCode arch rs d c) ≡ just d
+chain-zero prog = CZ.chainCode-zero
+  where
+    module DZ = Once.Arith.Machine.ZeroWalk.DivideZero.Ends div-arch zero-act eqR-refl (λ {a} {b} → eqR-true {a} {b}) (λ _ _ → refl) (λ _ _ → refl)
+    module CZ = Once.Arith.Machine.ZeroWalk.ChainZero.Ends (x86-64-sem prog) zero-act eqR-refl (λ _ → refl) (λ _ _ → refl) (λ _ _ → refl) DZ.divide-zero

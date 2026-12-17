@@ -26,6 +26,7 @@ module Once.LinCore.VCode.Image.Emitted (o : CanonicalName) (FS : FrameSemantics
 
 open import Data.Bool.Base using (Bool; true; false)
 open import Once.CCC.Label using (EntryId)
+open import Once.CCC.Machine.FrameFree using (CoveredI)
 open import Data.List using (List)
 open import Data.List.Relation.Unary.All using (All)
 open import Once.CCC.Machine.SMCore using (AbstractInstr; RegOps)

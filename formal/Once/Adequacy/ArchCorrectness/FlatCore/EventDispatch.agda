@@ -76,7 +76,7 @@ module Once.Adequacy.ArchCorrectness.FlatCore.EventDispatch
 open import Once.Adequacy.ArchCorrectness.FlatCore.EventEngine
   o FS slot-size word-eq Reg roles modulus E M T
 open CompiledCorrespondence using (CompiledCorr; BlockStep; store-guard; slot-heap-disj; condM; opndM; CondW; CondF)
-open CompiledCorrespondence.BlockSteps using (bs-c-thunk; bs-c-ret; bs-call; bs-call-fn; bs-c-jmp; bs-c-branch-tag-zero; bs-c-branch-tag-nz; bs-c-branch-reg; bs-out-nz; bs-out-z; bs-r-dead; bs-r-bit; bs-load-slot; bs-load-at; bs-addr-at; bs-store-at; bs-load-reg; bs-store-slot; bs-alloc-heap; bs-load-const; bs-load-const-float; bs-lea-slot; bs-load-code-addr; bs-save-closure-reg; bs-load-tag; bs-c-label; bs-load-at-stack; bs-store-at-stack; bs-free-heap; bs-free-chain; bs-r-sigop; bs-r-sigop-zf; bs-load-rec; bs-load-rec-dead; bs-store-rec)
+open CompiledCorrespondence.BlockSteps using (bs-c-thunk; bs-c-ret; bs-call; bs-call-fn; bs-c-jmp; bs-c-branch-tag-zero; bs-c-branch-tag-nz; bs-c-branch-reg; bs-out-nz; bs-out-z; bs-r-dead; bs-r-bit; bs-load-slot; bs-load-at; bs-addr-at; bs-store-at; bs-load-reg; bs-store-slot; bs-alloc-heap; bs-load-const; bs-load-const-float; bs-lea-slot; bs-load-code-addr; bs-save-closure-reg; bs-load-tag; bs-c-label; bs-load-at-stack; bs-store-at-stack; bs-free-heap; bs-free-chain; bs-r-sigop; bs-r-sigop-zf; bs-load-reg-zf; bs-load-rec; bs-load-rec-dead; bs-store-rec)
 open CompiledCorrespondence.CompiledCorr using (dataCorr)
 open FlatComposition using (blk-len; blk-off; find-thunk-corr)
 open FlatInv using (inv-run; inv-ev; inv-env; inv-wf; inv-closure; inv-started; inv-left)
@@ -99,6 +99,7 @@ open import Once.CCC.Machine.FlatLog using (LogFree)
 open import Once.CCC.Machine.FlatLeft using (LeftFree)
 import Once.CCC.Machine.FlatLeft
 import Once.CCC.Machine.FlatLog
+open import Once.Adequacy.ArchCorrectness.FlatCore.ZfArrive o FS slot-size word-eq using (at-branch; rd-br; rd-keep)
 open import Once.CCC.Machine.SMCore using (LocState)
 import Once.CCC.Machine.SMCore
 import Once.CCC.FrameSemantics
@@ -295,7 +296,7 @@ module Dispatch (sup : Supply) where
               → (bs : Σ State (λ s' → (exec c (compile-trace prog) s ≡ just s')
                          × CompiledCorr hv' prog (flat-exec-instr i prog fs) s'))
               -- (decision B) what the flags owe past it (`ZfPost`: `⊤`, solved by eta, but past a SigOp)
-              → {zp : ZfPost i (proj₁ bs)}
+              → {zp : ZfPost prog fs i (proj₁ bs)}
               -- plan 0.123 A.4 step 5: the budget past the step, given where it
               -- landed (most steps ignore the post-correspondence; a landing
               -- right before a check reads the layout separation off it)
@@ -338,7 +339,7 @@ module Dispatch (sup : Supply) where
           result rewrite ev[] = agree-pre [] pre-eq bound (proj₂ rec)
 
   ccc-step-bs : ∀ {hv' : HeapView} n → EventsIH n → ∀ (ev : RT.EvExtractor) (env : RT.ArithEnv)
-                  prog fs s i → (bs : BlockStep hv' prog fs s i) → {zp : ZfPost i (proj₁ bs)}
+                  prog fs s i → (bs : BlockStep hv' prog fs s i) → {zp : ZfPost prog fs i (proj₁ bs)}
               → (∀ {s' : State} → CompiledCorr hv' prog (flat-exec-instr i prog fs) s'
                                 → Budget hv' prog (flat-exec-instr i prog fs))
               → FlatInv ev env prog fs
@@ -930,13 +931,29 @@ module Dispatch (sup : Supply) where
       w-eq = trans (cong (λ x → FlatMachine.polar {FS} z (just (x ≡ᵇ 0))) w-enc) (trans (cong (λ q → FlatMachine.polar {FS} z (just q)) (proj₂ (proj₂ A))) (polar-just z b))
 
   -- (decision 3) a comparison's machine words are words of the target: the store invariant's (D397)
+  -- a register SigOp past its gate writes one of the target's registers
+  gate-dst : ∀ fs {A B} (si : SigOpInfo A B) as d g → ZfWriter (instr-reg-op (r-sigop si as d)) (Gp g)
+           → FlatMachine.gate-ok {FS} (instr-reg-op (r-sigop si as d)) (floc fs) (falloc fs) ≡ true → regIn FS (Gp g) ≡ true
+  gate-dst fs si as .(Gp g) .g (zw .si .as g e) gk =
+    ∧-fst (regIn FS (Gp g)) (∧-snd (FlatMachine.present {FS} (SMC.decodeM (SigOpInfo.baseA si) (SMC.opndWords (floc fs) as))) (∧-snd (FlatMachine.opnds-gated {FS} (falloc fs) (floc fs) as) gk))
+    where
+      ∧-fst : ∀ a {b} → (a Data.Bool.Base.∧ b) ≡ true → a ≡ true
+      ∧-fst true  _ = refl
+      ∧-fst false ()
+      ∧-snd : ∀ a {b} → (a Data.Bool.Base.∧ b) ≡ true → b ≡ true
+      ∧-snd true  e = e
+      ∧-snd false ()
+
   -- (decision B) …and the flags at a compare with 0: the run's (`FlagsAt`)
-  cond-flags : ∀ prog fs s c z m → FlagsAt prog fs s → halted (floc fs) ≡ false
+  cond-flags : ∀ prog fs s c z m → RunAt prog fs → FlagsAt prog fs s → halted (floc fs) ≡ false
              → fetch prog (fpc fs) ≡ just (instr-ctrl (c-branch-reg c z m)) → CondF zf-ok s c
-  cond-flags prog fs s (cd-tag r)     z m zfl h ftq = tt
-  cond-flags prog fs s (cd-mem r k)   z m zfl h ftq = tt
-  cond-flags prog fs s (cd-cmp o r x) z m zfl h ftq = tt
-  cond-flags prog fs s (cd-zf r)      z m zfl h ftq = zfl h r z m ftq
+  cond-flags prog fs s (cd-tag r)     z m run zfl h ftq = tt
+  cond-flags prog fs s (cd-mem r k)   z m run zfl h ftq = tt
+  cond-flags prog fs s (cd-cmp o r x) z m run zfl h ftq = tt
+  cond-flags prog fs s (cd-zf r)      z m run zfl h ftq =
+    let (g , r≡ , k) = at-branch prog fs r z m run ftq
+    in subst (λ x → zf-ok s (RegRoles.areg roles x)) (sym r≡)
+         (zfl h _ g (subst (λ x → fetch prog (fpc fs) ≡ just (instr-ctrl (c-branch-reg (cd-zf x) z m))) r≡ ftq) (rd-br g z m) k .proj₂)
 
   cond-words : ∀ {hv : HeapView} prog fs s c z m → CompiledCorr hv prog fs s → RunAt prog fs → FlatWF fs → halted (floc fs) ≡ false
              → fetch prog (fpc fs) ≡ just (instr-ctrl (c-branch-reg c z m)) → CondW s c
@@ -981,7 +998,7 @@ module Dispatch (sup : Supply) where
                       (event-of I fs ▹ flat-events n prog (flat-exec-instr I prog fs)) (ctrl-of I + flat-ctrls n prog (flat-exec-instr I prog fs)) M)
       on-answer true ae we (just j) fl =
         ccc-step-bs {hv} n IH ev env prog fs s I
-          (bs-c-branch-reg bss prog fs s c z m true cc h ftq ae we (cond-words prog fs s c z m cc (inv-run wf) (inv-wf wf) h ftq) (cond-flags prog fs s c z m zfl h ftq) (λ _ → j , fl))
+          (bs-c-branch-reg bss prog fs s c z m true cc h ftq ae we (cond-words prog fs s c z m cc (inv-run wf) (inv-wf wf) h ftq) (cond-flags prog fs s c z m (inv-run wf) zfl h ftq) (λ _ → j , fl))
           (λ cc′ → bg-label bg (inv-run wf) ftq refl fl refl refl refl (cong fpc post) (cong (λ f → FrameSemantics.frame-base FS (current-frame (falloc f))) post)
                      (cong fret post) (cong (λ f → saved-frames (falloc f)) post))
           wf ftq h refl tt tt (subst (λ f → halted (floc f) ≡ false) (sym post) h)
@@ -989,7 +1006,7 @@ module Dispatch (sup : Supply) where
               post = trans (cong (λ q → FlatMachine.do-branch-test {FS} q m prog fs) ae) (cong (λ q → FlatMachine.do-jump {FS} q fs) fl)
       on-answer false ae we mj fl =
         ccc-step-bs {hv} n IH ev env prog fs s I
-          (bs-c-branch-reg bss prog fs s c z m false cc h ftq ae we (cond-words prog fs s c z m cc (inv-run wf) (inv-wf wf) h ftq) (cond-flags prog fs s c z m zfl h ftq) (λ ()))
+          (bs-c-branch-reg bss prog fs s c z m false cc h ftq ae we (cond-words prog fs s c z m cc (inv-run wf) (inv-wf wf) h ftq) (cond-flags prog fs s c z m (inv-run wf) zfl h ftq) (λ ()))
           (λ _ → bg-plain bg ftq refl refl (cong fpc post) (cong (λ f → FrameSemantics.frame-base FS (current-frame (falloc f))) post)
                    (cong fret post) (cong (λ f → saved-frames (falloc f)) post))
           wf ftq h refl tt tt (subst (λ f → halted (floc f) ≡ false) (sym post) h)
@@ -997,7 +1014,7 @@ module Dispatch (sup : Supply) where
               post = cong (λ q → FlatMachine.do-branch-test {FS} q m prog fs) ae
       on-answer true ae we nothing fl =
         agree-eq (stuck-result ev env (LocState.ev-log (floc fs)) n prog fs s I hpost (left-post I prog fs tt wf) refl
-          (st-c-branch-reg sts ev env prog fs s c z m cc h ftq we (cond-words prog fs s c z m cc (inv-run wf) (inv-wf wf) h ftq) (cond-flags prog fs s c z m zfl h ftq) fl))
+          (st-c-branch-reg sts ev env prog fs s c z m cc h ftq we (cond-words prog fs s c z m cc (inv-run wf) (inv-wf wf) h ftq) (cond-flags prog fs s c z m (inv-run wf) zfl h ftq) fl))
         where hpost : halted (floc (flat-exec-instr I prog fs)) ≡ true
               hpost = cong (λ f → halted (floc f)) (trans (cong (λ q → FlatMachine.do-branch-test {FS} q m prog fs) ae) (cong (λ q → FlatMachine.do-jump {FS} q fs) fl))
 
@@ -1377,7 +1394,12 @@ module Dispatch (sup : Supply) where
     -- leave `halted` untouched (exec-abstract is a `record {regs=…}` or flat-exec-instr
     -- just bumps fpc), so halted-post = h and event-of = [] (refl). Each feeds its PROVEN
     -- block-step lemma directly to ccc-step-bs (no block-step-any dispatcher — deleted).
-    events-running-fetch {hv} n ev env prog fs s (instr-load (s-reg r′) r) cc bg wf h ftq fl = ccc-step-bs n (events-agree n) ev env prog fs s (instr-load (s-reg r′) r) (bs-load-reg bss prog fs s r′ r cc h ftq regs-real (load-regs prog fs (s-reg r′) r (inv-run wf) h ftq refl)) (λ _ → bg-str _ bg ftq refl refl refl) wf ftq h refl tt tt
+    events-running-fetch {hv} n ev env prog fs s (instr-load (s-reg r′) r) cc bg wf h ftq fl = ccc-step-bs n (events-agree n) ev env prog fs s (instr-load (s-reg r′) r) (bs-load-reg bss prog fs s r′ r cc h ftq regs-real (load-regs prog fs (s-reg r′) r (inv-run wf) h ftq refl))
+         {let B = bs-load-reg bss prog fs s r′ r cc h ftq regs-real (load-regs prog fs (s-reg r′) r (inv-run wf) h ftq refl)
+              ok = load-regs prog fs (s-reg r′) r (inv-run wf) h ftq refl
+          in λ g q k → let z = fl h _ g ftq (rd-keep q) k
+                       in proj₁ z , bs-load-reg-zf bss prog fs s r′ r g q cc h ftq regs-real ok (proj₁ z) (proj₁ B) (proj₁ (proj₂ B)) (proj₂ z)}
+         (λ _ → bg-str _ bg ftq refl refl refl) wf ftq h refl tt tt
          (load-halt (s-reg r′) r fs (load-regs prog fs (s-reg r′) r (inv-run wf) h ftq refl) h)
     events-running-fetch {hv} n ev env prog fs s (instr-reg-op out-nz) cc bg wf h ftq fl = out-nz-step n (events-agree n) ev env prog fs s cc bg wf h ftq
     -- (plan 0.159) `out-z` and the scratch drop: past their gates (the run's: `straight-ok`), the arch's step
@@ -1517,7 +1539,8 @@ module Dispatch (sup : Supply) where
     -- D643/D644: a register SigOp: past its gate (the run's), its block step
     events-running-fetch {hv} n ev env prog fs s (instr-reg-op (r-sigop si as d)) cc bg wf h ftq fl =
       ccc-step-bs n (events-agree n) ev env prog fs s (instr-reg-op (r-sigop si as d)) B
-        {λ r w → bs-r-sigop-zf bss prog fs s (instr-reg-op (r-sigop si as d)) r w cc h ftq (inv-run wf) regs-real gk (proj₁ B) (proj₁ (proj₂ B))}
+        {λ g w → gate-dst fs si as d g w gk
+                 , bs-r-sigop-zf bss prog fs s (instr-reg-op (r-sigop si as d)) (Gp g) w cc h ftq (inv-run wf) regs-real gk (proj₁ B) (proj₁ (proj₂ B))}
         (λ _ → bg-str _ bg ftq refl refl refl) wf ftq h refl tt tt hpost
       where ok = step-ok prog fs (instr-reg-op (r-sigop si as d)) (inv-run wf) h ftq
             g-of : ∀ b → LocState.faulted (floc (FlatMachine.straight-at {FS} b (instr-reg-op (r-sigop si as d)) fs)) ≡ false → b ≡ true

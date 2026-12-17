@@ -358,12 +358,12 @@ du_run_356 v0 v1 v2
                 (coe
                    MAlonzo.Code.Agda.Builtin.Sigma.d_fst_28
                    (coe
-                      MAlonzo.Code.Once.CCC.Machine.SMCore.d_exec'45'abstract_6874
+                      MAlonzo.Code.Once.CCC.Machine.SMCore.d_exec'45'abstract_6900
                       (coe v0) (coe v1) (coe v3) (coe v4)))
                 (coe
                    MAlonzo.Code.Agda.Builtin.Sigma.d_snd_30
                    (coe
-                      MAlonzo.Code.Once.CCC.Machine.SMCore.d_exec'45'abstract_6874
+                      MAlonzo.Code.Once.CCC.Machine.SMCore.d_exec'45'abstract_6900
                       (coe v0) (coe v1) (coe v3) (coe v4))))
              (coe
                 C_mem_348

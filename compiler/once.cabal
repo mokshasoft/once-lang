@@ -180,6 +180,7 @@ library
       MAlonzo.Code.Once.CCC.FrameSemantics
       MAlonzo.Code.Once.CCC.Label
       MAlonzo.Code.Once.CCC.Machine.Flat
+      MAlonzo.Code.Once.CCC.Machine.Z90ZeroFlag
       MAlonzo.Code.Once.CCC.Machine.Footprint
       MAlonzo.Code.Once.CCC.Machine.InstrSlot
       MAlonzo.Code.Once.CCC.Machine.Locations
@@ -193,9 +194,6 @@ library
       MAlonzo.Code.Once.CCC.Target.X86Z45Z32.File
       MAlonzo.Code.Once.CCC.Target.X86Z45Z32.Syntax
       MAlonzo.Code.Once.CCC.Target.X86Z45Z64.AbstractToX86
-      MAlonzo.Code.Once.CCC.Target.Peephole
-      MAlonzo.Code.Once.CCC.Target.X86Z45Z64.Peep
-      MAlonzo.Code.Once.CCC.Target.X86Z45Z32.Peep
       MAlonzo.Code.Once.CCC.Target.X86Z45Z64.RegSigop
       MAlonzo.Code.Once.CCC.Target.X86Z45Z32.RegSigop
       MAlonzo.Code.Once.CCC.Target.RiscV64.RegSigop

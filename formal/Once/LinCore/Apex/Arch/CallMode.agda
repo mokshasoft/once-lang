@@ -21,6 +21,7 @@ import Data.Nat
 
 module Once.LinCore.Apex.Arch.CallMode (o : CanonicalName) {B : Backend} (A : ArchSim o B) where
 
+open import Data.Unit.Base using (tt)
 open import Data.List.Base using (List)
 open import Data.String.Base using (String)
 open import Data.Maybe.Base using (just)

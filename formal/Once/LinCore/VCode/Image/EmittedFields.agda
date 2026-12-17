@@ -53,7 +53,8 @@ open import Once.LinCore.VCode.Compile.ZfJoin using (NotZfI)
 import Once.LinCore.VCode.Compile.Emit
 import Once.LinCore.VCode.Emit.ImageFacts
 
-open FlatMachine {FS} using (fetch; fetch-All; find-fn; find-thunk; find-entry; entry-of?; ZfGuard)
+open FlatMachine {FS} using (fetch; fetch-All; find-fn; find-thunk; find-entry; entry-of?)
+open import Once.CCC.Machine.ZeroFlag using (ZfGuard; NoZf; zfBranch; guard-none)
 
 ------------------------------------------------------------------------
 -- ★ the properties
@@ -290,10 +291,37 @@ module E (ldConst : ∀ {b} → Lit b → AbstractInstr) (ld : LdC ldConst) (k :
   -- (decision B) no compare with 0 as a condition (`VCode.Compile.ZfJoin` writes them, in the file's image), so
   -- the guard holds vacuously
   em-zf : ∀ mainF fs → ZfGuard (progC mainF fs)
-  em-zf mainF fs zero    r z ℓ ()
-  em-zf mainF fs (suc p) r z ℓ e =
-    ⊥-elim (fetch-All {NotZfI} {tailOf mainF fs} {p} (Data.List.Relation.Unary.All.map Shape.zf (shapes′ mainF fs)) e)
-
+  em-zf mainF fs = tt , guard-none nothing (tailOf mainF fs) (Data.List.Relation.Unary.All.map (λ {i} s → none i (Shape.zf s)) (shapes′ mainF fs))
+    where
+      none : ∀ i → NotZfI i → NoZf i
+      none (instr-ctrl (c-branch-reg (cd-zf r) _ _))    ()
+      none (instr-ctrl (c-branch-reg (cd-tag r) _ _))   _ = refl
+      none (instr-ctrl (c-branch-reg (cd-cmp _ _ _) _ _)) _ = refl
+      none (instr-ctrl (c-branch-reg (cd-mem _ _) _ _)) _ = refl
+      none (instr-ctrl (c-label _))           _ = refl
+      none (instr-ctrl (c-jmp _))             _ = refl
+      none (instr-ctrl (c-branch-tag-zero _)) _ = refl
+      none (instr-ctrl (c-entry _ _))         _ = refl
+      none (instr-ctrl (c-ret _))             _ = refl
+      none (instr-ctrl (c-call-fn _))         _ = refl
+      none (instr-ctrl (c-start _ _))         _ = refl
+      none (instr-ctrl c-leave)               _ = refl
+      none (instr-ctrl (c-push _))            _ = refl
+      none (instr-ctrl (c-pop _))             _ = refl
+      none (instr-ctrl (c-push-at _ _))       _ = refl
+      none (instr-ctrl (c-keep _))            _ = refl
+      none (instr-ctrl (c-call-top _))        _ = refl
+      none (instr-load _ _)        _ = refl
+      none (instr-store _ _)       _ = refl
+      none (instr-free-heap _)     _ = refl
+      none (instr-free-chain _)    _ = refl
+      none instr-call-closure      _ = refl
+      none (instr-sigop _)         _ = refl
+      none instr-save-closure-reg  _ = refl
+      none (instr-alloc-heap _ _)  _ = refl
+      none (instr-reg-op _)        _ = refl
+      none (instr-room _)          _ = refl
+      none (instr-list _)          _ = refl
   -- (plan 0.159) an allocation's register: any where the target's allocator writes any, else Output
   em-to : ∀ mainF fs → All (AllocTo (RegOps.alloc-any ro)) (progC mainF fs)
   em-to mainF fs = tt ∷ Data.List.Relation.Unary.All.map Shape.to (shapes′ mainF fs)

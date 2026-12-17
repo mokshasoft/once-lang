@@ -266,12 +266,6 @@ module FlatMachine {FS : FrameSemantics} where
   fetch (i ∷ _)  zero    = just i
   fetch (_ ∷ is) (suc n) = fetch is n
 
-  -- (decision B) every compare with 0 as a condition right after its writer (`SMCore.ZfWriter`): what the
-  -- lowering's flags fact reads (`VCode.Compile.ZfJoin` places them so)
-  ZfGuard : AbstractTrace → Set
-  ZfGuard prog = ∀ p r z ℓ → fetch prog p ≡ just (instr-ctrl (c-branch-reg (cd-zf r) z ℓ))
-               → Σ ℕ (λ q → (p ≡ suc q) × Σ AbstractInstr (λ w → (fetch prog q ≡ just w) × ZfWriter w r))
-
   ------------------------------------------------------------------------
   -- D152 / plan 0.88 A1: RELOCATION, the fetch half.
   --

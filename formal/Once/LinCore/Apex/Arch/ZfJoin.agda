@@ -9,8 +9,8 @@
 -- machine's memop flag: the rewrite is pointwise (`ZfJoinLaws.Same`), so
 --   * the flat theorem: its run is the original's, state for state (`ZfJoinLaws.Run`);
 --   * `Emitted`: an instruction of the result that is no compare with 0 is the original's, and back
---     (`fetch-back`, `fetch-fwd`); labels and entries are kept; the compare with 0 is right after its
---     writer (`zfJoin-guard`);
+--     (`fetch-back`, `fetch-fwd`); labels and entries are kept; the compare with 0 is of the register whose zero
+--     test the flags hold (`zfJoin-guard`);
 --   * its op calls, record words, symbols and compares' operands the original's.
 ------------------------------------------------------------------------
 
@@ -46,7 +46,7 @@ open import Once.IR.Semantics.Trace using (module Interp)
 open import Once.Denotation.Program using (IRFun; irProgram)
 open import Once.LinCore.Compile.Loader using (bw)
 open import Once.LinCore.Apex.ImageInterface using (ImageCore; module ImageCore; shaped)
-open import Once.LinCore.VCode.Compile.ZfJoin using (zfJoin; zfNext; NotZfI)
+open import Once.LinCore.VCode.Compile.ZfJoin using (zfJoin; zfFrom; NotZfI)
 import Once.CCC.Machine.LeafPoints
 import Once.Adequacy.ArchCorrectness.FlatCore.RunContext
 import Once.CCC.Codegen.AllocExpandEmitted
@@ -68,9 +68,10 @@ private
   FS = ArchSim.FS A
   M  = FrameSemantics.fs-memop FS
 
-open FlatMachine {FS} using (fetch; find-entry; find-fn; find-thunk; find-label; label-of?; entry-of?; ZfGuard)
+open FlatMachine {FS} using (fetch; find-entry; find-fn; find-thunk; find-label; label-of?; entry-of?)
+open import Once.CCC.Machine.ZeroFlag using (ZfGuard; after)
 open Once.LinCore.VCode.Compile.ZfJoinLaws {FS}
-  using (Same; same-≡; same-zf; zfNext-pw; zfJoin-pw; fetch-back; fetch-fwd; fetch-pair; all-pw; sig-back; zfJoin-guard; module Run)
+  using (Same; same-≡; same-zf; zfFrom-pw; zfJoin-pw; fetch-back; fetch-fwd; fetch-pair; all-pw; sig-back; zfJoin-guard; module Run)
 open Once.Adequacy.ArchCorrectness.FlatCore.RunContext o FS (ArchSim.slot-size A) (ArchSim.word-eq A) using (Emitted; module Emitted; GuardAt)
 open Once.CCC.Machine.LeafPoints {FS} using (Leaves; module Leaves; Falls; Words; wd-push; wd-pop)
 open import Once.CCC.Machine.FrameStep {FS} using (p-push; p-keep; p-at)
@@ -288,10 +289,10 @@ module _ (tbl : List IRFun) (ir : Once.IR.IR Once.IRTy.Unit Once.IRTy.Unit)
 
   -- the rewrite's tail (the start is no writer: the rewrite of `shaped b t` is `shaped b` of it)
   joinTail : ℕ → AbstractTrace → AbstractTrace
-  joinTail b t = zfNext M (instr-ctrl (c-start b start-stack-words)) t
+  joinTail b t = zfFrom M (after nothing (instr-ctrl (c-start b start-stack-words))) t
 
   joinCore-pw : ∀ b t → Pointwise (Same M) (shaped b t) (shaped b (joinTail b t))
-  joinCore-pw b t = same-≡ ∷ zfNext-pw M (instr-ctrl (c-start b start-stack-words)) t
+  joinCore-pw b t = same-≡ ∷ zfFrom-pw M (after nothing (instr-ctrl (c-start b start-stack-words))) t
 
   private
     named-pw : ∀ b t t′ → Pointwise (Same M) (shaped b t) (shaped b t′) → ∀ {X Y} (si : Once.SigOp.Info.SigOpInfo X Y)
@@ -316,7 +317,7 @@ module _ (tbl : List IRFun) (ir : Once.IR.IR Once.IRTy.Unit Once.IRTy.Unit)
     ; no-srec    = λ k w r e → ImageCore.no-srec C k w r (fetch-back (joinCore-pw (ImageCore.budget C) (ImageCore.tail C)) k e tt)
     ; no-list    = λ k l e → ImageCore.no-list C k l (fetch-back (joinCore-pw (ImageCore.budget C) (ImageCore.tail C)) k e tt)
     ; sym-inv    = Syms.syms-pw (Once.LinCore.Compile.ImageAndFile.blocksAt (fs-numerics FS) BF.tl BF.mpm) (ImageCore.budget C)
-                     (zfNext-pw M (instr-ctrl (c-start (ImageCore.budget C) start-stack-words)) (ImageCore.tail C)) (ImageCore.sym-inv C)
+                     (zfFrom-pw M (after nothing (instr-ctrl (c-start (ImageCore.budget C) start-stack-words))) (ImageCore.tail C)) (ImageCore.sym-inv C)
     ; core-fit   = all-pw (λ _ _ _ → tt) (joinCore-pw (ImageCore.budget C) (ImageCore.tail C)) (ImageCore.core-fit C)
     ; alloc-to   = all-pw (λ _ _ _ → tt) (joinCore-pw (ImageCore.budget C) (ImageCore.tail C)) (ImageCore.alloc-to C)
     }
