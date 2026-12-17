@@ -20,9 +20,9 @@ module Once.LinCore.VCode.Compile.LoopNames (fmt : TargetNum) (k : ℕ) where
 open import Data.Bool using (Bool; true; false; not; _∧_; if_then_else_)
 open import Data.Bool.ListAction using (any; all)
 open import Data.List using (List; []; _∷_; _++_; length; map; foldr; upTo; filterᵇ; null)
-open import Data.Product using (_×_; _,_)
+open import Data.Product using (_×_; _,_; proj₁)
 open import Once.LinCore.VCode.Syntax fmt
-open import Once.LinCore.VCode.Compile.Alloc fmt using (memN; unionN; minusN; namesC; defI; livesF; lookupL; paramsOf; loud; module Walk)
+open import Once.LinCore.VCode.Compile.Alloc fmt using (memN; unionN; minusN; namesC; defI; livesF; lookupL; paramsOf; Writes; both; module Walk)
 open import Once.LinCore.VCode.Compile.Simplify fmt using (renK; defsK; maxF)
 open import Once.LinCore.VCode.Compile.LoopHeads fmt (λ c → c) using (New; new; put; reaches; allSuccs; loopOf; codeAt; callsK)
 
@@ -37,9 +37,16 @@ quietLoops bs rs seen (l ∷ ls) = if memN l seen then quietLoops bs rs seen ls 
                    else (m ∷ R) ∷ quietLoops bs rs (m ∷ R ++ seen) ls
 
 -- the names of a function live across a call
+calls : Writes
+calls _ (vcall f as rs ⨾ c)    = 1
+calls _ (vcallt f as rs ⨾ c)   = 1
+calls _ (vcallc x w as rs ⨾ c) = 1
+{-# CATCHALL #-}
+calls _ c                      = 0
+
 crossF : (ℕ → List ℕ) → VFun ℕ → List ℕ
-crossF LI f = foldr (λ b acc → unionN (Walk.cross loud LI (paramsOf (VFun.blocks f)) (VBlock.body b)) acc)
-                    (Walk.cross loud LI (paramsOf (VFun.blocks f)) (VFun.entry f)) (VFun.blocks f)
+crossF LI f = map proj₁ (foldr (λ b acc → both (Walk.cross calls LI (paramsOf (VFun.blocks f)) (VBlock.body b)) acc)
+                               (Walk.cross calls LI (paramsOf (VFun.blocks f)) (VFun.entry f)) (VFun.blocks f))
 
 -- one loop `R`: `N` the names renamed, `D` those of them it writes, `M` above every name
 module One (LI P : ℕ → List ℕ) (R N D : List ℕ) (M : ℕ) where

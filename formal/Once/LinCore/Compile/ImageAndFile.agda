@@ -39,6 +39,7 @@ import Once.LinCore.Bridge.Program.Build
 import Once.LinCore.VCode.Compile.Lower
 import Once.LinCore.VCode.Compile.Accumulate
 import Once.LinCore.VCode.Compile.Emit
+import Once.LinCore.VCode.Compile.High
 import Once.LinCore.VCode.Compile.Sink
 import Once.LinCore.VCode.Compile.Simplify
 import Once.LinCore.VCode.Compile.LiveFunctions
@@ -154,7 +155,7 @@ imageU : InlineOp → ℕ → ∀ {Γ} (ds : Once.LinCore.Core.Syntax.Defs fmt �
 imageU io k ds f U e =
   passB k (Once.CCC.Machine.SMCore.RegOps.one-list io)
     (Once.LinCore.VCode.Compile.Emit.Emit.pickLoops fmt ldConst k io)
-    (Once.LinCore.VCode.Compile.Emit.Emit.Prog.progC fmt ldConst k io (Once.LinCore.VCode.Compile.Lower.ProgramV.freeFns fmt bw ds f U e))
+    (Once.LinCore.VCode.Compile.High.Search.progH fmt ldConst k io (Once.LinCore.VCode.Compile.Lower.ProgramV.freeFns fmt bw ds f U e))
     (Once.LinCore.VCode.Compile.Accumulate.ProgramA.aloops fmt bw ds f U e)
     (passA (Once.LinCore.VCode.Compile.Accumulate.ProgramA.mainA fmt bw ds f U e))
     (Data.List.map passA (Once.LinCore.VCode.Compile.Accumulate.ProgramA.aprog fmt bw ds f U e))

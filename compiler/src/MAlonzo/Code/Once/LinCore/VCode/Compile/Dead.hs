@@ -245,10 +245,10 @@ du_deadAt_428 v0 v1
          (coe
             du_dc_406
             (coe
-               MAlonzo.Code.Once.LinCore.VCode.Compile.Alloc.du_lookupL_746
+               MAlonzo.Code.Once.LinCore.VCode.Compile.Alloc.du_lookupL_718
                (coe v1))
             (coe
-               MAlonzo.Code.Once.LinCore.VCode.Compile.Alloc.du_paramsOf_760
+               MAlonzo.Code.Once.LinCore.VCode.Compile.Alloc.du_paramsOf_732
                (coe MAlonzo.Code.Once.LinCore.VCode.Syntax.d_blocks_252 (coe v0)))
             (coe MAlonzo.Code.Once.LinCore.VCode.Syntax.d_entry_250 (coe v0))))
       (coe
@@ -263,10 +263,10 @@ du_deadAt_428 v0 v1
                     (coe
                        du_dc_406
                        (coe
-                          MAlonzo.Code.Once.LinCore.VCode.Compile.Alloc.du_lookupL_746
+                          MAlonzo.Code.Once.LinCore.VCode.Compile.Alloc.du_lookupL_718
                           (coe v1))
                        (coe
-                          MAlonzo.Code.Once.LinCore.VCode.Compile.Alloc.du_paramsOf_760
+                          MAlonzo.Code.Once.LinCore.VCode.Compile.Alloc.du_paramsOf_732
                           (coe MAlonzo.Code.Once.LinCore.VCode.Syntax.d_blocks_252 (coe v0)))
                        (coe
                           MAlonzo.Code.Once.LinCore.VCode.Syntax.d_body_222 (coe v2))))))
@@ -281,7 +281,7 @@ d_deadOnce_436 v0 v1
   = coe
       du_deadAt_428 (coe v1)
       (coe
-         MAlonzo.Code.Once.LinCore.VCode.Compile.Alloc.d_livesF_964 (coe v0)
+         MAlonzo.Code.Once.LinCore.VCode.Compile.Alloc.d_livesF_932 (coe v0)
          (coe v1))
 -- Once.LinCore.VCode.Compile.Dead.deadF
 d_deadF_440 ::
@@ -329,7 +329,7 @@ d_deadB_448 v0 v1 v2 v3
   = coe
       MAlonzo.Code.Once.LinCore.VCode.Compile.Order.d_orderF_640 (coe v0)
       (coe
-         MAlonzo.Code.Once.LinCore.VCode.Compile.LoopNames.d_namesF_722
+         MAlonzo.Code.Once.LinCore.VCode.Compile.LoopNames.d_namesF_748
          (coe v0) (coe v1)
          (coe
             MAlonzo.Code.Once.LinCore.VCode.Compile.LoopHeads.d_headsF_1050

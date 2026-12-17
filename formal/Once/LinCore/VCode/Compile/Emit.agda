@@ -51,7 +51,7 @@ module Once.LinCore.VCode.Compile.Emit (fmt : TargetNum) where
 open import Once.LinCore.Core.Syntax fmt using (Sig; sig; module Sig)
 open import Once.LinCore.VCode.Syntax fmt
 open import Once.LinCore.VCode.Compile.Check fmt using (allocV)
-open import Once.LinCore.VCode.Compile.Alloc fmt using (useI; memN; Quiet)
+open import Once.LinCore.VCode.Compile.Alloc fmt using (useI; memN; Writes)
 
 -- `k`: the target's registers (`Target.Arch.arch-gp`; D537: colours `< k` in `Gp`, 0 every name in a slot)
 -- ★ D552: a function's block and stub labels, unique in the image: a function `f`'s under `f`, a thunk
@@ -62,7 +62,8 @@ labOf (e-thunk ℓ) l = mkLabelId (LabelId.owner ℓ) (LabelId.path ℓ ++ Label
 
 -- `ro`: the arch's register SigOps (`Target.Backend.reg-ops`): those it computes inline on register
 -- words (D628), and whether an operand may be a word in memory (D635)
-module Emit (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : RegOps) where
+-- `H`: how many registers, from the first, a function may write with those it calls (`High`)
+module EmitH (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : RegOps) (H : CanonicalName → ℕ) where
 
   inlOp : ∀ {A B} → SigOpInfo A B → Bool
   inlOp si = RegOps.inline ro si
@@ -823,7 +824,7 @@ module Emit (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : RegO
   colA : (ℕ → ℕ) × ℕ → ℕ → ℕ
   colA a n = if proj₁ a n <ᵇ proj₂ a then proj₁ a n else 0
 
-  -- ★ the ops the emitter computes in line whatever the path it takes (`Alloc.Quiet`), by the function's uses `us`
+  -- ★ the ops the emitter computes in line whatever the path it takes (`quiet`), by the function's uses `us`
   -- and which names are in registers: a register sigop (`regSig`), or one that is at its literal (`regSigL`: the
   -- literal just before it, its one use: `seqC`'s immediate), its other operands placed. Where the target's code for
   -- it writes the roles (`RegOps.rkill`, x86's divide) no operand may be in a slot (`spillFor`), else up to two
@@ -852,18 +853,27 @@ module Emit (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : RegO
   {-# CATCHALL #-}
   quietL us reg p s as c = false
 
-  quiet : List ℕ → (ℕ → Bool) → Quiet
+  quiet : List ℕ → (ℕ → Bool) → Maybe (VIns ℕ) → VCode ℕ → Bool
   quiet us reg p (vop s as (r ∷ []) ⨾ c) =
     (regSig s ∧ placed reg s (λ _ → nothing) as) Data.Bool.∨ quietL us reg p s as c
   {-# CATCHALL #-}
   quiet us reg p c = false
+
+  -- ★ what an instruction may write besides its results (`Alloc.Writes`): `q` says which ops are computed in line
+  writesAt : (Maybe (VIns ℕ) → VCode ℕ → Bool) → Writes
+  writesAt q p (vop s as rs ⨾ c)      = if q p (vop s as rs ⨾ c) then 0 else RegOps.sig-clob ro
+  writesAt q p (vcall f as rs ⨾ c)    = H f
+  writesAt q p (vcallt f as rs ⨾ c)   = H f
+  writesAt q p (vcallc x w as rs ⨾ c) = k
+  {-# CATCHALL #-}
+  writesAt q p c                      = 0
 
   -- (the uses an argument: counted once)
   allocOf : VFun ℕ → (ℕ → ℕ) × ℕ
   allocOf f = allocU (usesF f) f
     where
       allocU : List ℕ → VFun ℕ → (ℕ → ℕ) × ℕ
-      allocU us f = allocV k (RegOps.sig-clob ro) (quiet us) f
+      allocU us f = allocV k (writesAt (λ _ _ → false)) (λ reg → writesAt (quiet us reg)) f
 
   colOf : VFun ℕ → ℕ → ℕ
   colOf f = colA (allocOf f)
@@ -956,3 +966,6 @@ module Emit (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : RegO
     progC mainF fs =
       instr-ctrl (c-start (frOf mainF) start-stack-words) ∷ InFun.bodyC (VFun.name mainF) (bufOf mainF) (frOf mainF) (colOf mainF) (usesF mainF) mainF
       ++ funsC fs
+
+-- every call taken to write every register
+module Emit (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : RegOps) = EmitH ldConst k ro (λ _ → k)

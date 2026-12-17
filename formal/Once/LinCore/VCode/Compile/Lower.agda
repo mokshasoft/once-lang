@@ -1988,6 +1988,43 @@ module Lowering (U : Univ)
       {-# CATCHALL #-}
       at n B = nothing
 
+  -- ★ D623 (3), plan 0.159 C12: THE ALGEBRA IN THE LOOP, OR CALLED. `g` has the algebra's whole code in the loop, read
+  -- from its normal form; `m` what the program's lowering gives, which calls a function used in several places (under
+  -- `--inline` none is, so the two are as large). The call is taken where it spares more than it costs to make.
+  -- (the instructions that work: no copy, no tag)
+  worksK : VCode ℕ → ℕ
+  worksK (vmov d s ⨾ c) = worksK c
+  worksK (vtag d t ⨾ c) = worksK c
+  worksK (vlit d v ⨾ c) = worksK c
+  {-# CATCHALL #-}
+  worksK (i ⨾ c)        = suc (worksK c)
+  {-# CATCHALL #-}
+  worksK c              = 0
+
+  -- no cell made and no closure called: what it calls it calls by name
+  directK : VCode ℕ → Bool
+  directK (valloc d k ⨾ c)      = Data.Bool.false
+  directK (vcallc x w as rs ⨾ c) = Data.Bool.false
+  {-# CATCHALL #-}
+  directK (i ⨾ c)               = directK c
+  {-# CATCHALL #-}
+  directK c                     = Data.Bool.true
+
+  bodiesF : VFun ℕ → List (VCode ℕ)
+  bodiesF f = VFun.entry f ∷ Data.List.map VBlock.body (VFun.blocks f)
+
+  -- what a call takes: itself and its return, the frame made and left, a word in and one out
+  callCost : ℕ
+  callCost = 6
+
+  shorter : VFun ℕ → Maybe (VFun ℕ) → List (VFun ℕ)
+  shorter g nothing  = g ∷ []
+  shorter g (just m) =
+    if Data.Bool.ListAction.all directK (bodiesF m) Data.Bool.∧ (works m + callCost <ᵇ works g) then m ∷ [] else g ∷ []
+    where
+      works : VFun ℕ → ℕ
+      works f = Data.List.foldr (λ c n → worksK c + n) 0 (bodiesF f)
+
   -- block `j`'s loop form, where its shape has one: the function in its place, and those it calls
   loopFun : ∀ {σ} (j : ℕ) (κ : Key σ) → AIn (σ , κ) → List (VFun ℕ)
   loopFun j (kcopy (μt F)) ev = formOf (one? (treeCopy? j F (treeOf F)))
@@ -1995,7 +2032,8 @@ module Lowering (U : Univ)
     where
       or : List (VFun ℕ) → List (VFun ℕ)
       or []       = formOf (one? (anyMap ds j F alg ev))
-      or (g ∷ gs) = g ∷ gs
+      or (g ∷ []) = shorter g (anyMap ds j F alg ev)
+      or (g ∷ h ∷ gs) = g ∷ h ∷ gs
   loopFun j (kbfold ds F {E} {A} p alg) ev = foldForm Data.Bool.false j (wsz E) (wsz E ∷ Data.List.upTo (wsz E)) ds F A alg
   {-# CATCHALL #-}
   loopFun j κ ev           = []

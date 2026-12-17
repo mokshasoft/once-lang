@@ -38,7 +38,7 @@ module Once.LinCore.VCode.Compile.Check (fmt : TargetNum) where
 
 open import Once.LinCore.VCode.Syntax fmt using (VFun; module VFun; VBlock; module VBlock; VCode; _⨾_; jmp; brt; ret; leave)
 open import Once.LinCore.VCode.Compile.Alloc fmt
-  using (memN; unionN; minusN; useI; defI; Edges; Quiet; loud; module Walk; lookupL; paramsOf; livesF; graphOf; Graph; module Graph; allocF)
+  using (memN; unionN; minusN; useI; defI; Edges; Writes; none; module Walk; lookupL; paramsOf; livesF; graphOf; Graph; module Graph; allocF)
 
 -- `xs ⊆ ys`
 subN : List ℕ → List ℕ → Bool
@@ -47,7 +47,7 @@ subN xs ys = all (λ x → memN x ys) xs
 -- ★ the live-in sets a fixpoint: block `l`'s body, walked from them, needs at most block `l`'s set
 fixB : (ℕ → List ℕ) → (ℕ → List ℕ) → ℕ → List (VBlock ℕ) → Bool
 fixB LI P l []       = true
-fixB LI P l (b ∷ bs) = subN (proj₁ (Walk.walk loud LI P (VBlock.body b))) (LI l) ∧ fixB LI P (suc l) bs
+fixB LI P l (b ∷ bs) = subN (proj₁ (Walk.walk none LI P (VBlock.body b))) (LI l) ∧ fixB LI P (suc l) bs
 
 -- ★ the colouring separates the conflicts
 apart : (ℕ → ℕ) → Edges → Bool
@@ -80,22 +80,20 @@ definedL f LI = Defd.codeD LI (paramsOf (VFun.blocks f)) (VFun.params f) (VFun.e
 definedF : VFun ℕ → Bool
 definedF f = definedL f (lookupL (livesF f))
 
--- ★ plan 0.166 (D786, D787): `cs`, the colours a SigOp's code may write (`RegOps.sig-clob`, the arch's caller-saved
--- block `[0, cs)`): a name live across a SigOp sits at or above it, or in a slot (`cs ⊓ k`: past the registers a
--- colour is a slot, which no code but the name's own writes)
-checkG : ℕ → ℕ → VFun ℕ → (ℕ → ℕ) → ℕ → (ℕ → List ℕ) → Graph → Bool
-checkG k cs f col m LI g =
+-- ★ a name live across an instruction that writes the first `w` registers sits at or above them, or in a slot (`w ⊓ k`:
+-- past the registers a colour is a slot, which no code but the name's own writes; D537, D786, D787, plan 0.159 C12)
+checkG : ℕ → VFun ℕ → (ℕ → ℕ) → ℕ → (ℕ → List ℕ) → Graph → Bool
+checkG k f col m LI g =
   fixB LI (paramsOf (VFun.blocks f)) 0 (VFun.blocks f)
   ∧ apart col (Graph.confl g)
-  ∧ all (λ n → k ≤ᵇ col n) (Graph.cross g)
-  ∧ all (λ n → (cs ⊓ k) ≤ᵇ col n) (Graph.xcross g)
+  ∧ all (λ e → (proj₂ e ⊓ k) ≤ᵇ col (proj₁ e)) (Graph.cross g)
   ∧ all (λ n → col n <ᵇ m) (Graph.names g)
   ∧ definedL f LI
 
 -- ★ THE CHECK: a function's allocation `col` (of `m` colours) on a target with `k` registers
--- (`Q`: the ops computed in line where the names lie at `col`)
-checkF : ℕ → ℕ → Quiet → VFun ℕ → (ℕ → ℕ) → ℕ → Bool
-checkF k cs Q f col m = checkG k cs f col m (lookupL (livesF f)) (graphOf Q f)
+-- (`Q`: what each instruction writes, where the names lie at `col`)
+checkF : ℕ → Writes → VFun ℕ → (ℕ → ℕ) → ℕ → Bool
+checkF k Q f col m = checkG k f col m (lookupL (livesF f)) (graphOf Q f)
 
 -- the fallback: each name its own location, past the registers
 maxN : List ℕ → ℕ
@@ -106,17 +104,17 @@ maxN (n ∷ ns) = maxStep n (maxN ns)
     maxStep n r = if n <ᵇ r then r else suc n
 
 fallback : ℕ → VFun ℕ → (ℕ → ℕ) × ℕ
-fallback k f = (λ n → k + n) , k + maxN (Graph.names (graphOf loud f))
+fallback k f = (λ n → k + n) , k + maxN (Graph.names (graphOf none f))
 
 -- ★ the allocation used: the allocator's where it checks, taking the ops the target computes in line (`Q`, at
 -- which names are in registers) to write nothing but their result; else its allocation with every op taken for a
--- call of the caller-saved block; else the fallback
-allocV : ℕ → ℕ → ((ℕ → Bool) → Quiet) → VFun ℕ → (ℕ → ℕ) × ℕ
-allocV k cs Q f = allocQ k cs Q f (allocF k cs (Q (λ _ → true)) f)
+-- call of the caller-saved block (`L`); else the fallback
+allocV : ℕ → Writes → ((ℕ → Bool) → Writes) → VFun ℕ → (ℕ → ℕ) × ℕ
+allocV k L Q f = allocQ k L Q f (allocF k (Q (λ _ → true)) f)
   where
-    allocL : ℕ → ℕ → VFun ℕ → (ℕ → ℕ) × ℕ → (ℕ → ℕ) × ℕ
-    allocL k cs f a = if checkF k cs loud f (proj₁ a) (proj₂ a) then a else fallback k f
+    allocL : ℕ → Writes → VFun ℕ → (ℕ → ℕ) × ℕ → (ℕ → ℕ) × ℕ
+    allocL k L f a = if checkF k L f (proj₁ a) (proj₂ a) then a else fallback k f
 
-    allocQ : ℕ → ℕ → ((ℕ → Bool) → Quiet) → VFun ℕ → (ℕ → ℕ) × ℕ → (ℕ → ℕ) × ℕ
-    allocQ k cs Q f a =
-      if checkF k cs (Q (λ n → proj₁ a n <ᵇ k)) f (proj₁ a) (proj₂ a) then a else allocL k cs f (allocF k cs loud f)
+    allocQ : ℕ → Writes → ((ℕ → Bool) → Writes) → VFun ℕ → (ℕ → ℕ) × ℕ → (ℕ → ℕ) × ℕ
+    allocQ k L Q f a =
+      if checkF k (Q (λ n → proj₁ a n <ᵇ k)) f (proj₁ a) (proj₂ a) then a else allocL k L f (allocF k L f)

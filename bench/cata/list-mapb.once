@@ -1,0 +1,17 @@
+-- list-mapb: list-map whose algebra BRANCHES on the element. The same loop, each
+-- side of the test ending in the step to the next cell (hand/list-mapb.s).
+
+h : Int -> Int
+h x = case (\_ -> x * 3 + 1) (\_ -> x - 5) (x < 1000)
+
+mapCons : Int * Mu (K Unit + K Int * Id) -> Mu (K Unit + K Int * Id)
+mapCons p = In (inr (h (fst p), snd p))
+
+mapL : Mu (K Unit + K Int * Id) -> Mu (K Unit + K Int * Id)
+mapL = cata (case nilL mapCons)
+
+owned : Mu (K Unit + K Int * Id) -> Int
+owned xs = chkL (mapL xs)
+
+borrowed : Mu (K Unit + K Int * Id) -> Int
+borrowed xs = chkL (mapL xs) + 1000 * sumL xs
