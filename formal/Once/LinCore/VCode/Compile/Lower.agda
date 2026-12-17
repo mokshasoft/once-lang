@@ -1989,9 +1989,15 @@ module Lowering (U : Univ)
       {-# CATCHALL #-}
       at n B = nothing
 
+  -- the words of a list's element: none for a counter (`1 + X`), whose cells are links alone
+  elemW : LF → Maybe ℕ
+  elemW (Kone ⊕f Idf) = just 0
+  {-# CATCHALL #-}
+  elemW F             = Data.Maybe.map (λ G → proj₂ (layIn G 0)) (headOf F)
+
   -- ★ plan 0.159 C13: AN OWNED LIST'S FOLD, ANY ALGEBRA, ANY ANSWER (`Compile.ListBack`), where no other loop has it
   anyList : ∀ {Γ} (ds : Defs Γ) (j : ℕ) F {E A} (alg : Tm Γ E (LF∙ F A) A) → CIn (compᴵ ds alg {[]} {[]} end) → Maybe (VFun ℕ)
-  anyList ds j F {E} {A} alg ev = headOf F Data.Maybe.>>= λ G → at (proj₂ (layIn G 0))
+  anyList ds j F {E} {A} alg ev = elemW F Data.Maybe.>>= at
     where
       x c₀ : ℕ
       x = wsz E ; c₀ = 2 + x
@@ -2022,7 +2028,7 @@ module Lowering (U : Univ)
   -- ★ the same for a LENT list: its links turned and put back. While they are turned the list is read from the cell in hand on
   -- only, so the environment is words alone; the layer's fields too (`shapeF` drops a pointer)
   anyLent : ∀ {Γ} (ds : Defs Γ) (j : ℕ) F {E A} (alg : Tm Γ (LF∙ F (μt F) ⊗t E) (LF∙ (shapeF F) A) A) → CIn (compᴵ ds alg {[]} {[]} end) → Maybe (VFun ℕ)
-  anyLent ds j F {E} {A} alg ev = headOf F Data.Maybe.>>= λ G → at (proj₂ (layIn G 0))
+  anyLent ds j F {E} {A} alg ev = elemW F Data.Maybe.>>= at
     where
       x c₀ : ℕ
       x = wsz E ; c₀ = 2 + x
