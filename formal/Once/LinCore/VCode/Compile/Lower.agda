@@ -57,6 +57,9 @@ open import Once.LinCore.Lower fmt bw using (nameOf; tl; idx; lentW; cmpOf; opSi
 import Once.Arith.SigOp.Compare
 open import Once.LinCore.VCode.Syntax fmt
 import Once.LinCore.VCode.Compile.FreeFunctions
+import Once.LinCore.VCode.Compile.InPlace
+import Once.LinCore.VCode.Compile.Simplify
+open import Once.LinCore.CoreOpt.Silent fmt using (silent)
 open import Once.LinCore.CoreOpt.Rewrite fmt using (wordsOnly)
 open import Once.LinCore.CoreOpt.Recognise.Entry using (Gen; g-head; g-lit)
 open import Once.LinCore.CoreOpt.Recognise.Monoid fmt using (MonoidFold; mfold; mcase; monoidFold?; monoidWhy; lent-no-arm)
@@ -65,7 +68,7 @@ open import Once.LinCore.CoreOpt.Recognise.Store fmt using (StoreMap; walk-back)
 open import Once.LinCore.CoreOpt.Recognise.Tree fmt using (TreeFold; tsum; thgt; tnode; treeFold?; layIn)
 open import Once.LinCore.CoreOpt.Rewrite fmt using (isAdd; isMul)
 open import Once.LinCore.CoreOpt.Recognise.Recursion fmt using (Recursion; recursion; recursion?)
-open import Once.LinCore.CoreOpt.Recognise.ListWrite fmt using (ListWrite; lwrite; lwork; Work; write; branch; listWrite?)
+open import Once.LinCore.CoreOpt.Recognise.ListWrite fmt using (ListWrite; lwrite; lwork; Work; write; branch; listWrite?; headOf; headT)
 open import Once.LinCore.CoreOpt.Recognise.Verdict fmt using (Verdict; forward-monoid; general; store-map; foldVerdict; monoidVerdict)
 open import Once.SourcePath using (SrcPath)
 import Data.Bool
@@ -1952,13 +1955,50 @@ module Lowering (U : Univ)
             <∣> one? (listLoop own j x ps F A (listWrite? ds F alg))
             <∣> treeRecursion own j x ps F (recursion? ds F alg))
 
+  -- ★ plan 0.159 C12: AN OWNED LIST'S MAP, ANY ALGEBRA (`Compile.InPlace`): the algebra's step as the lowering gives it,
+  -- at nil and at an element. The names: the lent words, the list `x`, the layer (its tag, its words, its tail)
+  algAt : ∀ {Γ} (ds : Defs Γ) {E B A} (alg : Tm Γ E B A) → CIn (compᴵ ds alg {[]} {[]} end) → ℕ → Nm → Nm → Nm → ℕ → ℕ → VFun ℕ
+  algAt ds alg ev j ps es ls t fr =
+    Once.LinCore.VCode.Compile.Simplify.simpF fmt
+      (mkFun (e-fn (nameOf j)) ps
+        (pre (vtag (hd ls) t ∷ []) (lowC ((es ∷ []) ∥ₙ (ls ∷ [])) (compᴵ ds alg {[]} {[]} end) ev (λ nT σ → ret (topO nT) , σ) (st fr []))))
+
+  anyMap : ∀ {Γ} (ds : Defs Γ) (j : ℕ) F {E A} (alg : Tm Γ E (LF∙ F A) A) → CIn (compᴵ ds alg {[]} {[]} end) → Maybe (VFun ℕ)
+  anyMap ds j F {E} {A} alg ev = headOf F Data.Maybe.>>= λ G → headT A Data.Maybe.>>= λ H → at (proj₂ (layIn G 0)) A
+    where
+      x c₀ : ℕ
+      x = wsz E ; c₀ = 2 + x
+      es prs : Nm
+      es = Data.List.upTo x ; prs = es ++ x ∷ []
+      at : ℕ → LTy → Maybe (VFun ℕ)
+      at n (μt F′) =
+        if (cellW (muLay F) (wsz (LF∙ F (μt F))) ≡ᵇ suc n) Data.Bool.∧ (cellW (muLay F′) (wsz (LF∙ F′ (μt F′))) ≡ᵇ suc n)
+        then step (Once.LinCore.VCode.Compile.InPlace.straight fmt (algC 0)) (algC 1) else nothing
+        where
+          T : ℕ
+          T = c₀ + n
+          algC : ℕ → VFun ℕ
+          algC t = algAt ds alg ev j prs es (suc x ∷ Data.List.map (λ i → c₀ + i) (Data.List.upTo n) ++ T ∷ []) t (suc T)
+          step : Maybe (VCode ℕ) → VFun ℕ → Maybe (VFun ℕ)
+          step nothing     cons = nothing
+          step (just nils) cons =
+            Data.Maybe.map (λ q → mkFun (e-fn (nameOf j)) prs (proj₁ q , st 0 (proj₂ q)))
+              (Once.LinCore.VCode.Compile.InPlace.Loops.loop fmt x (suc n) T c₀ (suc (Once.LinCore.VCode.Compile.Simplify.maxF fmt cons))
+                 nils cons (silent ds alg))
+      {-# CATCHALL #-}
+      at n B = nothing
+
   -- block `j`'s loop form, where its shape has one: the function in its place, and those it calls
-  loopFun : ∀ {σ} (j : ℕ) (κ : Key σ) → List (VFun ℕ)
-  loopFun j (kcopy (μt F)) = formOf (one? (treeCopy? j F (treeOf F)))
-  loopFun j (kfold ds F {E} {A} alg) = foldForm Data.Bool.true j (wsz E) (Data.List.upTo (wsz E) ++ wsz E ∷ []) ds F A alg
-  loopFun j (kbfold ds F {E} {A} p alg) = foldForm Data.Bool.false j (wsz E) (wsz E ∷ Data.List.upTo (wsz E)) ds F A alg
+  loopFun : ∀ {σ} (j : ℕ) (κ : Key σ) → AIn (σ , κ) → List (VFun ℕ)
+  loopFun j (kcopy (μt F)) ev = formOf (one? (treeCopy? j F (treeOf F)))
+  loopFun j (kfold ds F {E} {A} alg) ev = or (foldForm Data.Bool.true j (wsz E) (Data.List.upTo (wsz E) ++ wsz E ∷ []) ds F A alg)
+    where
+      or : List (VFun ℕ) → List (VFun ℕ)
+      or []       = formOf (one? (anyMap ds j F alg ev))
+      or (g ∷ gs) = g ∷ gs
+  loopFun j (kbfold ds F {E} {A} p alg) ev = foldForm Data.Bool.false j (wsz E) (wsz E ∷ Data.List.upTo (wsz E)) ds F A alg
   {-# CATCHALL #-}
-  loopFun j κ              = []
+  loopFun j κ ev           = []
 
   treeFreeOr : ℕ → LF → Maybe (ℕ × List ℕ) → VFun ℕ → VFun ℕ
   treeFreeOr j F (just (p , qs)) dflt =
@@ -2067,9 +2107,9 @@ module Lowering (U : Univ)
 ------------------------------------------------------------------------
 
 module ProgramV {Γ} (ds : Defs Γ) (f : LTm Γ One One) (V : Univ) (eV : univ ds f ≡ V) where
-  open ProgramW ds f V eV using (U; blocks-all; start-in; ncty)
+  open ProgramW ds f V eV using (U; blocks-all; algs-all; start-in; ncty)
   open Lowering U ncty
-  open In U using (BIn)
+  open In U using (BIn; BAIn)
 
   -- (over the evidence LIST, walked beside the keys: `blocks-all` computed once per program, not a
   -- lookup per block, which MAlonzo recomputes from the module's parameters each time)
@@ -2078,12 +2118,12 @@ module ProgramV {Γ} (ds : Defs Γ) (f : LTm Γ One One) (V : Univ) (eV : univ d
   funsOf ((σ , κ) ∷ ks) (e ∷ es) j = blockFun j κ e ∷ tramp j κ ++ funsOf ks es (suc j)
 
   -- ★ plan 0.159 C4: the functions' loop forms, in `vprog`'s order
-  loopsOf : List AKey → ℕ → List (List (VFun ℕ))
-  loopsOf []             j = []
-  loopsOf ((σ , κ) ∷ ks) j = loopFun j κ ∷ Data.List.map (λ _ → []) (tramp j κ) ++ loopsOf ks (suc j)
+  loopsOf : (ks : List AKey) → All BAIn ks → ℕ → List (List (VFun ℕ))
+  loopsOf []             []       j = []
+  loopsOf ((σ , κ) ∷ ks) (e ∷ es) j = loopFun j κ (proj₂ e) ∷ Data.List.map (λ _ → []) (tramp j κ) ++ loopsOf ks es (suc j)
 
   vloops : List (List (VFun ℕ))
-  vloops = loopsOf (allK U) 0
+  vloops = loopsOf (allK U) algs-all 0
 
   -- main, under a name no block has
   mainV : VFun ℕ

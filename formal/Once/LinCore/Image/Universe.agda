@@ -803,6 +803,17 @@ module In (U : Univ) where
   BIn : AKey → Set
   BIn (σ , κ) = CIn (blockᴵ κ)
 
+  -- (plan 0.159 C12) a fold's algebra's own code is inside: a loop form lowers it by itself, one layer's step
+  AIn : AKey → Set
+  AIn (_ , kfold ds F alg)    = CIn (compᴵ ds alg {[]} {[]} end)
+  AIn (_ , kbfold ds F p alg) = CIn (compᴵ ds alg {[]} {[]} end)
+  {-# CATCHALL #-}
+  AIn (_ , κ)                 = ⊤
+
+  -- a key's block, with its algebra's code
+  BAIn : AKey → Set
+  BAIn κ = BIn κ × AIn κ
+
   travI-in : ∀ {Γ} {ds : Defs Γ} {F E A} {pa : SrcPath} {alg : Tm Γ E (LF∙ F A) A} G {Es S T} {k : Codeᴵ (E ∷ Es ∣ LF∙ G A ∷ S) T}
            → (_ , kfold {at = pa} ds F alg) ∈ allK U → CIn k → CIn (travᴵ ds F pa alg G k)
   travI-in Idf      m ck = m , ck
@@ -967,6 +978,17 @@ module In (U : Univ) where
   keyω-in {ds = ds ▸ bω _ _} g (there p) = keyω-in (⊹ˡ g) p
   keyω-in {ds = ds ▸ bω b γ} g here      = bodyω-in {ds = ds} {b = b} {γ = γ} (⊹ʳ (⊹ʳ g))
 
+  -- a label's body is no fold
+  key1-no : ∀ {Γ l g X A B} (ds : Defs Γ) (p : Γ ∋[ l ] sg once g X A B) → AIn (_ , key1 ds p)
+  key1-no (ds ▸ b1 b γ) here      = tt
+  key1-no (ds ▸ b1 _ _) (there p) = key1-no ds p
+  key1-no (ds ▸ bω _ _) (there p) = key1-no ds p
+
+  keyω-no : ∀ {Γ l g X A B} (ds : Defs Γ) (p : Γ ∋[ l ] sg many g X A B) → AIn (_ , keyω ds p)
+  keyω-no (ds ▸ bω b γ) here      = tt
+  keyω-no (ds ▸ b1 _ _) (there p) = keyω-no ds p
+  keyω-no (ds ▸ bω _ _) (there p) = keyω-no ds p
+
   -- ★ D507: a fold's block, the loop or a call per child
   fold-in : ∀ {Γ} {ds : Defs Γ} F {E A} {pa : SrcPath} {alg : Tm Γ E (LF∙ F A) A} (m : Maybe (LoopL F))
           → (_ , kfold {at = pa} ds F alg) ∈ allK U
@@ -981,29 +1003,31 @@ module In (U : Univ) where
   -- ★ D488: the same evidence for EVERY key at once, in one pass over the term (what the compiler
   -- runs: a block's evidence is looked up in it, not searched for from its membership proof, which
   -- rebuilt every enclosing subterm's key list per block; docs/performance-patterns.md B1, B2)
-  tm-all : ∀ {Γ} {ds : Defs Γ} {E A B c₀} (t : Tm Γ E A B) → defsGot ds ⊑U → tmGot ds t ⊑[ c₀ ] → All BIn (ks (tmGot ds t))
+  tm-all : ∀ {Γ} {ds : Defs Γ} {E A B c₀} (t : Tm Γ E A B) → defsGot ds ⊑U → tmGot ds t ⊑[ c₀ ] → All BAIn (ks (tmGot ds t))
   tm-all (f ∘l h) d g     = ++⁺ (tm-all f d (⊹ˡ g)) (tm-all h d (⊹ʳ g))
   tm-all (f ⊗l h) d g     = ++⁺ (tm-all f d (⊹ˡ g)) (tm-all h d (⊹ʳ g))
   tm-all (lcase f h) d g  = ++⁺ (tm-all f d (⊹ˡ g)) (tm-all h d (⊹ʳ g))
   tm-all (bcaseE f h) d g = ++⁺ (tm-all f d (⊹ˡ g)) (tm-all h d (⊹ʳ g))
-  tm-all (lcata F owns alg) d g = fold-in F (foldPick F) (inK (gk g (here refl))) (comp-in _ alg (!!-⊑ (⊹ʳ g))) ∷ tm-all alg d (!!-⊑ (⊹ʳ g))
-  tm-all (lcata F (borrows p) alg) d g = bfold-in F (inK (gk g (here refl))) (comp-in _ alg (!!-⊑ (⊹ʳ g))) ∷ tm-all alg d (!!-⊑ (⊹ʳ g))
+  tm-all (lcata F owns alg) d g =
+    (fold-in F (foldPick F) (inK (gk g (here refl))) (comp-in _ alg (!!-⊑ (⊹ʳ g))) , comp-in _ alg (!!-⊑ (⊹ʳ g)) tt) ∷ tm-all alg d (!!-⊑ (⊹ʳ g))
+  tm-all (lcata F (borrows p) alg) d g =
+    (bfold-in F (inK (gk g (here refl))) (comp-in _ alg (!!-⊑ (⊹ʳ g))) , comp-in _ alg (!!-⊑ (⊹ʳ g)) tt) ∷ tm-all alg d (!!-⊑ (⊹ʳ g))
   tm-all (liter f φ) d g  = tm-all f d g
   tm-all (lend b) d g     = tm-all b d g
   tm-all (blift f) d g    = tm-all f d g
   tm-all (bfst f) d g     = tm-all f d g
   tm-all (bsnd f) d g     = tm-all f d g
   tm-all (bout f) d g     = tm-all f d g
-  tm-all (lapp p) d g     = key1-in d p ∷ []
-  tm-all (bapp p) d g     = keyω-in d p ∷ []
-  tm-all {ds = ds} (llam b γ) d g = body1-in {ds = ds} {b = b} {γ = γ} (!!-⊑ (⊹ʳ (⊹ʳ g))) ∷ tm-all b d (!!-⊑ (⊹ʳ (⊹ʳ g)))
+  tm-all {ds = ds} (lapp p) d g     = (key1-in d p , key1-no ds p) ∷ []
+  tm-all {ds = ds} (bapp p) d g     = (keyω-in d p , keyω-no ds p) ∷ []
+  tm-all {ds = ds} (llam b γ) d g = (body1-in {ds = ds} {b = b} {γ = γ} (!!-⊑ (⊹ʳ (⊹ʳ g))) , tt) ∷ tm-all b d (!!-⊑ (⊹ʳ (⊹ʳ g)))
   tm-all {ds = ds} (llamω b γ) d g =
     ++⁺ (tm-all b d (?!-⊑ (⊹ˡ (⊹ʳ (⊹ʳ g)))))
-          (body1-in {ds = ds} {b = ownω b} {γ = own-gdb b γ}
+          ((body1-in {ds = ds} {b = ownω b} {γ = own-gdb b γ}
              (subst (λ t → tmGot ds t ⊑U) (sym (ownω-≡ b))
-                    (ownBody-⊑ (ownOf b) (?!-⊑ (⊹ˡ (⊹ʳ (⊹ʳ g)))) (ct⊑ (⊹ˡ (⊹ʳ g))) (⊹ʳ (⊹ʳ (⊹ʳ (⊹ʳ g)))))) ∷ [])
+                    (ownBody-⊑ (ownOf b) (?!-⊑ (⊹ˡ (⊹ʳ (⊹ʳ g)))) (ct⊑ (⊹ˡ (⊹ʳ g))) (⊹ʳ (⊹ʳ (⊹ʳ (⊹ʳ g)))))) , tt) ∷ [])
   tm-all {ds = ds} (llamωᶜ b₀ γ) d g =
-    ++⁺ (tm-all b₀ d (!!-⊑ (⊹ˡ (⊹ʳ (⊹ʳ g))))) (body1-in {ds = ds} {b = b₀} {γ = γ} (!!-⊑ (⊹ˡ (⊹ʳ (⊹ʳ g)))) ∷ [])
+    ++⁺ (tm-all b₀ d (!!-⊑ (⊹ˡ (⊹ʳ (⊹ʳ g))))) ((body1-in {ds = ds} {b = b₀} {γ = γ} (!!-⊑ (⊹ˡ (⊹ʳ (⊹ʳ g)))) , tt) ∷ [])
   tm-all lid d g       = []
   tm-all ρl d g        = []
   tm-all ρl⁻ d g       = []
@@ -1030,17 +1054,17 @@ module In (U : Univ) where
   tm-all (lconst v) d g = []
   tm-all (lop s) d g   = []
 
-  defs-all : ∀ {Γ} {ds : Defs Γ} → defsGot ds ⊑U → All BIn (ks (defsGot ds))
+  defs-all : ∀ {Γ} {ds : Defs Γ} → defsGot ds ⊑U → All BAIn (ks (defsGot ds))
   defs-all {ds = ε} g = []
   defs-all {ds = ds ▸ b1 b γ} g =
-    ++⁺ (defs-all (⊹ˡ g)) (body1-in {ds = ds} {b = b} {γ = γ} (⊹ʳ (⊹ʳ g)) ∷ tm-all b (⊹ˡ g) (⊹ʳ (⊹ʳ g)))
+    ++⁺ (defs-all (⊹ˡ g)) ((body1-in {ds = ds} {b = b} {γ = γ} (⊹ʳ (⊹ʳ g)) , tt) ∷ tm-all b (⊹ˡ g) (⊹ʳ (⊹ʳ g)))
   defs-all {ds = ds ▸ bω b γ} g =
-    ++⁺ (defs-all (⊹ˡ g)) (bodyω-in {ds = ds} {b = b} {γ = γ} (⊹ʳ (⊹ʳ g)) ∷ tm-all b (⊹ˡ g) (⊹ʳ (⊹ʳ g)))
+    ++⁺ (defs-all (⊹ˡ g)) ((bodyω-in {ds = ds} {b = b} {γ = γ} (⊹ʳ (⊹ʳ g)) , tt) ∷ tm-all b (⊹ˡ g) (⊹ʳ (⊹ʳ g)))
 
   -- ★ D498: every lent entry a term names has its block inside (needed only where its type is
   -- lent-called, but inside at any: its body's names are)
   BInL : LTy × AKey → Set
-  BInL (T , κ) = lct U T ≡ true → BIn κ
+  BInL (T , κ) = lct U T ≡ true → BAIn κ
 
   tm-allL : ∀ {Γ} {ds : Defs Γ} {E A B c₀} (t : Tm Γ E A B) → defsGot ds ⊑U → tmGot ds t ⊑[ c₀ ] → All BInL (lentsOf (tmGot ds t))
   tm-allL (f ∘l h) d g     = ++⁺ (tm-allL f d (⊹ˡ g)) (tm-allL h d (⊹ʳ g))
@@ -1057,11 +1081,11 @@ module In (U : Univ) where
   tm-allL (bout f) d g     = tm-allL f d g
   tm-allL (llam b γ) d g   = tm-allL b d (!!-⊑ (⊹ʳ (⊹ʳ g)))
   tm-allL {ds = ds} (llamω b γ) d g =
-    (λ e → bodyω-in {ds = ds} {b = b} {γ = γ} (unguard (?!-⊑ (⊹ˡ (⊹ʳ (⊹ʳ g)))) e))
+    (λ e → bodyω-in {ds = ds} {b = b} {γ = γ} (unguard (?!-⊑ (⊹ˡ (⊹ʳ (⊹ʳ g)))) e) , tt)
     ∷ ++⁺ (tm-allL b d (?!-⊑ (⊹ˡ (⊹ʳ (⊹ʳ g))))) []
   tm-allL {ds = ds} (llamωᶜ b₀ γ) d g =
     (λ e → bodyω-in {ds = ds} {b = cin b₀} {γ = cin-gd b₀ γ}
-             (⊹-join (!!-⊑ (⊹ˡ (⊹ʳ (⊹ʳ g)))) (⊹-join (⊹-join (ct⊑ (⊹ˡ (⊹ʳ g))) ∅⊑) ∅⊑)))
+             (⊹-join (!!-⊑ (⊹ˡ (⊹ʳ (⊹ʳ g)))) (⊹-join (⊹-join (ct⊑ (⊹ˡ (⊹ʳ g))) ∅⊑) ∅⊑)) , tt)
     ∷ ++⁺ (tm-allL b₀ d (!!-⊑ (⊹ˡ (⊹ʳ (⊹ʳ g))))) []
   tm-allL (lapp p) d g     = []
   tm-allL (bapp p) d g     = []
@@ -1097,7 +1121,7 @@ module In (U : Univ) where
   defs-allL {ds = ds ▸ bω b γ} g = ++⁺ (defs-allL (⊹ˡ g)) (tm-allL b (⊹ˡ g) (⊹ʳ (⊹ʳ g)))
 
   -- those at a lent-called type: the universe's lent keys
-  lks-all : ∀ lc → lc ≡ lct U → ∀ G → All BInL (lentsOf G) → All BIn (lks lc G)
+  lks-all : ∀ lc → lc ≡ lct U → ∀ G → All BInL (lentsOf G) → All BAIn (lks lc G)
   lks-all lc refl G a = lks-All lc G a
 
   -- a key's evidence, looked up
@@ -1181,16 +1205,19 @@ module ProgramW {Γ} (ds : Defs Γ) (f : LTm Γ One One) (V : Univ) (eV : univ d
   -- ★ EVERY BLOCK OF THE UNIVERSE IS INSIDE IT
   -- ★ D487: every block's evidence, in one pass (the keys' by `defs-all`/`tm-all`; a type's copy
   -- and free, an observer's, each once), looked up per block
-  blocks-all : All BIn (allK U)
-  blocks-all =
-    ++⁺ (subst (λ W → All BIn (keys W)) eV
+  algs-all : All BAIn (allK U)
+  algs-all =
+    ++⁺ (subst (λ W → All BAIn (keys W)) eV
            (++⁺ (++⁺ (defs-all (⊹ˡ g₀⊑)) (tm-all f (⊹ˡ g₀⊑) (⊹ʳ g₀⊑)))
                 (lks-all (lct (univ ds f)) (cong lct eV) g₀ (++⁺ (defs-allL (⊹ˡ g₀⊑)) (tm-allL f (⊹ˡ g₀⊑) (⊹ʳ g₀⊑))))))
-        (++⁺ (map⁺ (tabulate (λ {T} t → copy-in T (ts-closed t))))
-             (++⁺ (map⁺ (tabulate (λ {T} t → free-in T (ts-closed t))))
+        (++⁺ (map⁺ (tabulate (λ {T} t → copy-in T (ts-closed t) , tt)))
+             (++⁺ (map⁺ (tabulate (λ {T} t → free-in T (ts-closed t) , tt)))
                   (tabulate (λ r → let ((Δ , d) , o , s) = ∈-cmap⁻ (obs U) r
                                        ((F , S) , n , e) = ∈-map⁻ (λ n → _ , kobs d (proj₁ n) (proj₂ n)) s
-                                   in subst BIn (sym e) (obs-in d F S n (ns-coalg n) (mv obs (here refl)) (ns-lent n))))))
+                                   in subst BAIn (sym e) (obs-in d F S n (ns-coalg n) (mv obs (here refl)) (ns-lent n) , tt)))))
+
+  blocks-all : All BIn (allK U)
+  blocks-all = Data.List.Relation.Unary.All.map proj₁ algs-all
 
   -- (opaque: a proof; sealed, two spellings of a block's evidence compare as one stuck term)
   opaque
