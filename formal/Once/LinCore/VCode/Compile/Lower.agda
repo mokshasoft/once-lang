@@ -58,6 +58,7 @@ import Once.Arith.SigOp.Compare
 open import Once.LinCore.VCode.Syntax fmt
 import Once.LinCore.VCode.Compile.FreeFunctions
 import Once.LinCore.VCode.Compile.InPlace
+import Once.LinCore.VCode.Compile.ListBack
 import Once.LinCore.VCode.Compile.Simplify
 open import Once.LinCore.CoreOpt.Silent fmt using (silent)
 open import Once.LinCore.CoreOpt.Rewrite fmt using (wordsOnly)
@@ -1988,6 +1989,27 @@ module Lowering (U : Univ)
       {-# CATCHALL #-}
       at n B = nothing
 
+  -- ★ plan 0.159 C13: AN OWNED LIST'S FOLD, ANY ALGEBRA, ANY ANSWER (`Compile.ListBack`), where no other loop has it
+  anyList : ∀ {Γ} (ds : Defs Γ) (j : ℕ) F {E A} (alg : Tm Γ E (LF∙ F A) A) → CIn (compᴵ ds alg {[]} {[]} end) → Maybe (VFun ℕ)
+  anyList ds j F {E} {A} alg ev = headOf F Data.Maybe.>>= λ G → at (proj₂ (layIn G 0))
+    where
+      x c₀ : ℕ
+      x = wsz E ; c₀ = 2 + x
+      es prs : Nm
+      es = Data.List.upTo x ; prs = es ++ x ∷ []
+      at : ℕ → Maybe (VFun ℕ)
+      at n = if cellW (muLay F) (wsz (LF∙ F (μt F))) ≡ᵇ suc n then just (fn (algC 0) (algC 1)) else nothing
+        where
+          Ts : Nm
+          Ts = Data.List.map (λ i → c₀ + n + i) (Data.List.upTo (wsz A))
+          algC : ℕ → VFun ℕ
+          algC t = algAt ds alg ev j prs es (suc x ∷ Data.List.map (λ i → c₀ + i) (Data.List.upTo n) ++ Ts) t (c₀ + n + wsz A)
+          fn : VFun ℕ → VFun ℕ → VFun ℕ
+          fn nils cons = mkFun (e-fn (nameOf j)) prs (W.entry , st 0 W.blocks)
+            where
+              module W = Once.LinCore.VCode.Compile.ListBack.Walk fmt x n c₀ Ts
+                           (suc (Once.LinCore.VCode.Compile.Simplify.maxF fmt cons Data.Nat.⊔ Once.LinCore.VCode.Compile.Simplify.maxF fmt nils)) nils cons
+
   -- ★ D623 (3), plan 0.159 C12: THE ALGEBRA IN THE LOOP, OR CALLED. `g` has the algebra's whole code in the loop, read
   -- from its normal form; `m` what the program's lowering gives, which calls a function used in several places (under
   -- `--inline` none is, so the two are as large). The call is taken where it spares more than it costs to make.
@@ -2025,13 +2047,23 @@ module Lowering (U : Univ)
       works : VFun ℕ → ℕ
       works f = Data.List.foldr (λ c n → worksK c + n) 0 (bodiesF f)
 
+  -- a fold that an arm of `blockFun` has already (a forward loop, a store-map's walk back)
+  armed : ∀ {σ} → Key σ → Bool
+  armed κ = by (verdictOf κ)
+    where
+      by : Maybe Verdict → Bool
+      by (just (forward-monoid r)) = Data.Bool.true
+      by (just (store-map m))      = Data.Bool.true
+      by (just (general w))        = Data.Bool.false
+      by nothing                   = Data.Bool.false
+
   -- block `j`'s loop form, where its shape has one: the function in its place, and those it calls
   loopFun : ∀ {σ} (j : ℕ) (κ : Key σ) → AIn (σ , κ) → List (VFun ℕ)
   loopFun j (kcopy (μt F)) ev = formOf (one? (treeCopy? j F (treeOf F)))
-  loopFun j (kfold ds F {E} {A} alg) ev = or (foldForm Data.Bool.true j (wsz E) (Data.List.upTo (wsz E) ++ wsz E ∷ []) ds F A alg)
+  loopFun j κ@(kfold ds F {E} {A} alg) ev = or (foldForm Data.Bool.true j (wsz E) (Data.List.upTo (wsz E) ++ wsz E ∷ []) ds F A alg)
     where
       or : List (VFun ℕ) → List (VFun ℕ)
-      or []       = formOf (one? (anyMap ds j F alg ev))
+      or []       = formOf (one? (anyMap ds j F alg ev <∣> (if armed κ then nothing else anyList ds j F alg ev)))
       or (g ∷ []) = shorter g (anyMap ds j F alg ev)
       or (g ∷ h ∷ gs) = g ∷ h ∷ gs
   loopFun j (kbfold ds F {E} {A} p alg) ev = foldForm Data.Bool.false j (wsz E) (wsz E ∷ Data.List.upTo (wsz E)) ds F A alg
