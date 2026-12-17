@@ -28,7 +28,6 @@ open import Data.Unit.Base using (⊤; tt)
 open import Data.Empty using (⊥-elim)
 open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; trans; cong; subst)
 open import Once.Spec.Name using (CanonicalName)
-open import Once.CCC.Label using (EntryId; e-fn; e-thunk)
 open import Once.CCC.Machine.SMCore
 open import Once.CCC.Machine.Locations using (ValueLocation; AtStack; AtDynamic)
 open import Once.CCC.Machine.Flat using (module FlatMachine)
@@ -236,13 +235,26 @@ runS-above {h} (i ∷ t) fs (b ∷ bs) = go (LocState.halted (floc fs))
 -- ★ A FUNCTION'S CODE: what it writes and whom it calls
 ------------------------------------------------------------------------
 
+-- ★ names have the first `k` registers (the slots past them), so a bound `h` of `k` or more says nothing: the
+-- registers from `h` up, kept when it is less. (The program's bounds not found, a closure, main: `k`.)
+Kept : ℕ → ℕ → Registers FS → Registers FS → Set
+Kept k h r r′ = h < k → Above h r r′
+
+kept-refl : ∀ {k} h r → Kept k h r r
+kept-refl h r _ = above-refl h r
+
+kept-trans : ∀ {k h} r₀ r₁ r₂ → Kept k h r₀ r₁ → Kept k h r₁ r₂ → Kept k h r₀ r₂
+kept-trans r₀ r₁ r₂ p q lt = above-trans r₀ r₁ r₂ (p lt) (q lt)
+
+-- a bound no larger than another's, where the other says something
+Within : ℕ → ℕ → ℕ → Set
+Within k h h′ = h′ < k → h ≤ h′
+
+kept-up : ∀ {k h h′} r r′ → Within k h h′ → Kept k h r r′ → Kept k h′ r r′
+kept-up r r′ w p lt = above-up {r = r} {r′} (w lt) (p (NP.≤-<-trans (w lt) lt))
+
 -- `H`: the bound of a function called by name (`Compile.High`); a closure's callee may write any of the `k` registers
 module Bounded (H : CanonicalName → ℕ) (k : ℕ) where
-  -- a callee's bound, by its entry
-  boundE : EntryId → ℕ
-  boundE (e-fn g)    = H g
-  boundE (e-thunk _) = k
-
   -- whom the instruction calls is within the bound
   CallsIn : ℕ → AbstractInstr → Set
   CallsIn h (instr-ctrl (c-call-fn g)) = H g ≤ h
@@ -251,18 +263,23 @@ module Bounded (H : CanonicalName → ℕ) (k : ℕ) where
   CallsIn h _                          = ⊤
 
   Bl : ℕ → AbstractInstr → Set
-  Bl h i = Below h i × CallsIn h i
+  Bl h i = h < k → Below h i × CallsIn h i
 
-  bl-below : ∀ {h} t → All (Bl h) t → All (Below h) t
-  bl-below []      []       = []
-  bl-below (i ∷ t) (b ∷ bs) = proj₁ b ∷ bl-below t bs
+  bl-below : ∀ {h} t → h < k → All (Bl h) t → All (Below h) t
+  bl-below []      lt []       = []
+  bl-below (i ∷ t) lt (b ∷ bs) = proj₁ (b lt) ∷ bl-below t lt bs
 
--- ★ a colour above what is written (`h ⊓ k ≤ c`, the allocator's check): a register from `h` up, or a slot
-reg-above : ∀ h k c → h ⊓ k ≤ c → (c <ᵇ k) ≡ true → h ≤ c
-reg-above h k c le lt = go (NP.≤-total h k)
+  -- ★ the function's code keeps the registers from its bound up
+  kept-run : ∀ {h} t fs → All (Bl h) t → Kept k h (regs (floc fs)) (regs (floc (runS t fs)))
+  kept-run t fs b lt = runS-above t fs (bl-below t lt b)
+
+-- ★ a colour above what is written (`h ⊓ k ≤ c`, the allocator's check), when a register: one kept
+reg-kept : ∀ {k h c} r r′ → h ⊓ k ≤ c → (c <ᵇ k) ≡ true → Kept k h r r′
+         → (Registers.gp r′ c ≡ Registers.gp r c) × (Registers.gp-ok r′ c ≡ Registers.gp-ok r c)
+reg-kept {k} {h} {c} r r′ le lt K = go (NP.≤-total k h)
   where
     c<k : c < k
     c<k = NP.<ᵇ⇒< c k (subst T (sym lt) tt)
-    go : (h ≤ k) ⊎ (k ≤ h) → h ≤ c
-    go (inj₁ a) = subst (_≤ c) (NP.m≤n⇒m⊓n≡m a) le
-    go (inj₂ b) = ⊥-elim (NP.<⇒≱ c<k (subst (_≤ c) (NP.m≥n⇒m⊓n≡n b) le))
+    go : (k ≤ h) ⊎ (h ≤ k) → _
+    go (inj₁ a) = ⊥-elim (NP.<⇒≱ c<k (subst (_≤ c) (NP.m≥n⇒m⊓n≡n a) le))
+    go (inj₂ b) = let h≤c = subst (_≤ c) (NP.m≤n⇒m⊓n≡m b) le in K (NP.≤-<-trans h≤c c<k) c h≤c

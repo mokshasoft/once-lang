@@ -58,7 +58,8 @@ open import Once.LinCore.VCode.Compile.Alloc fmt using (memN; minusN; unionN; no
 open import Once.LinCore.VCode.Emit.Stop fmt {FS} using (NS)
 open import Once.LinCore.VCode.Emit.Straight {FS} using (At)
 open import Once.LinCore.VCode.Emit.Frames {FS} using (Other; SlotKept)
-open import Once.LinCore.VCode.Emit.RegsKept {FS} using (Above; above-up; reg-above; module Bounded)
+import Once.LinCore.VCode.Compile.Bounds
+open import Once.LinCore.VCode.Emit.RegsKept {FS} using (Kept; Within; kept-up; reg-kept; module Bounded)
 open FlatMachine {FS} using (FlatState; module FlatState; fetch)
 open FlatState using (floc; falloc; fpc; fret)
 open LocState using (stackMem)
@@ -75,7 +76,7 @@ module Calls (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → 
 
   -- ★ the names live across a call of `q`: at or above its bound, or in a slot
   Across : (LI Pm : ℕ → List ℕ) (col : ℕ → ℕ) (q : EntryId) → VCode ℕ → List ℕ → Set
-  Across LI Pm col q c rs = ∀ n → memN n (minusN (proj₁ (Walk.walk none LI Pm c)) rs) ≡ true → Bounded.boundE H k q ⊓ k ≤ col n
+  Across LI Pm col q c rs = ∀ n → memN n (minusN (proj₁ (Walk.walk none LI Pm c)) rs) ≡ true → Once.LinCore.VCode.Compile.Bounds.Held.boundE H k q ⊓ k ≤ col n
 
   -- ★ what a colour's location holds, in the frame `f`: its register, or the slot
   rdIn : ℕ → Frame → ℕ → FlatState → Maybe W
@@ -83,7 +84,7 @@ module Calls (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → 
                   else stackMem (floc fs) f (Once.LinCore.VCode.Compile.Slot.slot k B c)
 
   -- ★ kept by what keeps its own cell and the registers from `h` up
-  rdIn-keep : ∀ {h} B f c {fs fs′} → h ⊓ k ≤ c → Above h (LocState.regs (floc fs)) (LocState.regs (floc fs′))
+  rdIn-keep : ∀ {h} B f c {fs fs′} → h ⊓ k ≤ c → Kept k h (LocState.regs (floc fs)) (LocState.regs (floc fs′))
             → stackMem (floc fs′) f (Once.LinCore.VCode.Compile.Slot.slot k B c) ≡ stackMem (floc fs) f (Once.LinCore.VCode.Compile.Slot.slot k B c)
             → rdIn B f c fs′ ≡ rdIn B f c fs
   rdIn-keep {h} B f c {fs} {fs′} le ab e = go (c <ᵇ k) refl
@@ -93,7 +94,7 @@ module Calls (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → 
             else stackMem (floc fs′) f (Once.LinCore.VCode.Compile.Slot.slot k B c))
            ≡ (if b then (if reg-ok (LocState.regs (floc fs)) (Gp c) then just (readReg (LocState.regs (floc fs)) (Gp c)) else nothing)
               else stackMem (floc fs) f (Once.LinCore.VCode.Compile.Slot.slot k B c))
-      go true  q = let a = ab c (reg-above h k c le q) in cong₂ (λ t w → if t then just w else nothing) (proj₂ a) (proj₁ a)
+      go true  q = let a = reg-kept (LocState.regs (floc fs)) (LocState.regs (floc fs′)) le q ab in cong₂ (λ t w → if t then just w else nothing) (proj₂ a) (proj₁ a)
       go false q = e
 
   -- ★ one function's emission parameters (`Joint`'s, but the program's)
@@ -204,11 +205,11 @@ module Calls (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → 
   keepsA P = inRegsN (retsF (FunP.fn P))
 
   -- (the saved frames with their marks: a suspended caller's frame is under a call's)
-  -- (`h`: the running function's bound; each caller's is as large, so what runs writes below every one of them)
+  -- (`h`: the running function's bound; each caller's is as large, where it says something, so what runs writes below every one of them)
   data Chain : Frame → ℕ → Bool → ℕ → List Susp → Saved → List ℕ → FlatState → Set where
     bottom : ∀ g b a h sv fs → Chain g b a h [] sv [] fs
     above  : ∀ {g b a h sp st f sl sv rpc rets fs} (P : FunP)
-           → h ≤ FunP.h P
+           → Within k h (FunP.h P)
            → g ≺ f
            → SlotAt g b a sp f fs
            → SavedAt P h sp f sl rpc fs
@@ -225,7 +226,7 @@ module Calls (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → 
   -- ★ kept by what keeps its cells
   ----------------------------------------------------------------------
 
-  saved-keep : ∀ {P h sp f sl rpc fs fs′} → Above h (LocState.regs (floc fs)) (LocState.regs (floc fs′))
+  saved-keep : ∀ {P h sp f sl rpc fs fs′} → Kept k h (LocState.regs (floc fs)) (LocState.regs (floc fs′))
              → (∀ j → stackMem (floc fs′) f j ≡ stackMem (floc fs) f j)
              → SavedAt P h sp f sl rpc fs → SavedAt P h sp f sl rpc fs′
   saved-keep {P} {h} {sp} {f} {fs = fs} {fs′} ab e S = record
@@ -236,14 +237,14 @@ module Calls (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → 
     where open SavedAt S
 
   chain-keep : ∀ {g b a h st sv rets fs fs′}
-             → Above h (LocState.regs (floc fs)) (LocState.regs (floc fs′))
+             → Kept k h (LocState.regs (floc fs)) (LocState.regs (floc fs′))
              → stackMem (floc fs′) g b ≡ stackMem (floc fs) g b
              → (∀ f j → g ≺ f → stackMem (floc fs′) f j ≡ stackMem (floc fs) f j)
              → Chain g b a h st sv rets fs → Chain g b a h st sv rets fs′
   chain-keep ab eb ea (bottom g b a h sv fs) = bottom g b a h sv _
   chain-keep {fs = fs} {fs′} ab eb ea (above P le lt sb S rk C) =
     above P le lt (λ x y → trans eb (sb x y)) (saved-keep ab (λ j → ea _ j lt) S) rk
-         (chain-keep (above-up {r = LocState.regs (floc fs)} {LocState.regs (floc fs′)} le ab) (ea _ _ lt) (λ f′ j lt′ → ea f′ j (≺-trans lt lt′)) C)
+         (chain-keep (kept-up (LocState.regs (floc fs)) (LocState.regs (floc fs′)) le ab) (ea _ _ lt) (λ f′ j lt′ → ea f′ j (≺-trans lt lt′)) C)
 
   private
     ≺-≢ : ∀ {f g} → f ≺ g → f ≢ g
@@ -252,7 +253,7 @@ module Calls (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → 
   -- ★ a body's straight run keeps the frames: the current frame, the saved ones and the returns kept, every
   -- other frame's cells and the current one's slot `b`
   frames-straight : ∀ {b a h st fs fs′}
-                  → Above h (LocState.regs (floc fs)) (LocState.regs (floc fs′))
+                  → Kept k h (LocState.regs (floc fs)) (LocState.regs (floc fs′))
                   → current-frame (falloc fs′) ≡ current-frame (falloc fs)
                   → savedOf (falloc fs′) ≡ savedOf (falloc fs)
                   → fret fs′ ≡ fret fs
@@ -277,7 +278,7 @@ module Calls (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → 
       sv-eq : sv ≡ callOver f sl sv′
       rt-eq : rets ≡ rpc ∷ rets′
       lt    : g ≺ f
-      hle   : h ≤ FunP.h P
+      hle   : Within k h (FunP.h P)
       slot  : SlotAt g b a sp f fs
       saved : SavedAt P h sp f sl rpc fs
       rok   : RetOK (FunP.fn P) st

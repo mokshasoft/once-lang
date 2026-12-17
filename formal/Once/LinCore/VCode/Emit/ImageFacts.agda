@@ -32,6 +32,9 @@ open import Data.List using (List; []; _∷_; _++_)
 open import Data.List.Relation.Unary.All using (All; []; _∷_)
 open import Data.List.Relation.Unary.All.Properties using (++⁺)
 open import Data.Maybe.Base using (Maybe; just; nothing)
+open import Data.List.Membership.Propositional.Properties using (∈-++⁺ˡ; ∈-++⁺ʳ)
+open import Data.List.Relation.Binary.Subset.Propositional using (_⊆_)
+open import Data.List.Relation.Unary.Any using (there)
 open import Data.Product.Base using (Σ; _×_; _,_; proj₁; proj₂)
 open import Relation.Binary.PropositionalEquality.Core using (_≡_; _≢_; refl; sym; trans; cong; cong₂; subst)
 open import Once.CCC.Label using (EntryId; LabelId; _≡ᵇᴵ_)
@@ -309,6 +312,7 @@ module BlockLabels (ldConst : ∀ {b} → Lit b → AbstractInstr) (ld : LdC ldC
                 × At img pcB (instr-ctrl (c-label (lab t)) ∷ proj₁ (codeC ps (suc t) labB (VBlock.body b)))
                 × (suc t < nb → fetch img (suc pcB + Data.List.length (proj₁ (codeC ps (suc t) labB (VBlock.body b))))
                                 ≡ just (instr-ctrl (c-label (lab (suc t)))))
+                × proj₁ (codeC ps (suc t) labB (VBlock.body b)) ⊆ blocksC ps l m bs
   blocks-go {img} ps nb l m (b ∷ bs) zero t pc refl e ln hm at = subst G (sym tl) (here bs ln at)
     where
       tl : t ≡ l
@@ -318,17 +322,20 @@ module BlockLabels (ldConst : ∀ {b} → Lit b → AbstractInstr) (ld : LdC ldC
               × At img pcB (instr-ctrl (c-label (lab z)) ∷ proj₁ (codeC ps (suc z) labB (VBlock.body b)))
               × (suc z < nb → fetch img (suc pcB + Data.List.length (proj₁ (codeC ps (suc z) labB (VBlock.body b))))
                               ≡ just (instr-ctrl (c-label (lab (suc z)))))
+              × proj₁ (codeC ps (suc z) labB (VBlock.body b)) ⊆ blocksC ps l m (b ∷ bs)
       r = codeC ps (suc l) m (VBlock.body b)
       R = proj₁ r
       here : ∀ bs′ → l + Data.List.length (b ∷ bs′) ≡ nb → At img pc (blocksC ps l m (b ∷ bs′)) → Σ ℕ λ pcB → Σ ℕ λ labB → fl-go (blocksC ps l m (b ∷ bs′)) (lab l) pc ≡ just pcB
               × At img pcB (instr-ctrl (c-label (lab l)) ∷ proj₁ (codeC ps (suc l) labB (VBlock.body b)))
               × (suc l < nb → fetch img (suc pcB + Data.List.length (proj₁ (codeC ps (suc l) labB (VBlock.body b))))
                               ≡ just (instr-ctrl (c-label (lab (suc l)))))
+              × proj₁ (codeC ps (suc l) labB (VBlock.body b)) ⊆ blocksC ps l m (b ∷ bs′)
       here bs′ ln′ at′ =
         pc , m
         , cong (λ x → fl-label-match x (R ++ blocksC ps (suc l) (proj₂ r) bs′) (lab l) pc) (≡ᵇᴵ-refl (lab l))
         , At-++ˡ img pc (instr-ctrl (c-label (lab l)) ∷ R) (blocksC ps (suc l) (proj₂ r) bs′) at′
         , nxt bs′ ln′ at′
+        , (λ x∈ → there (∈-++⁺ˡ x∈))
         where
           nxt : ∀ bs″ → l + Data.List.length (b ∷ bs″) ≡ nb → At img pc (blocksC ps l m (b ∷ bs″))
               → suc l < nb → fetch img (suc pc + Data.List.length R) ≡ just (instr-ctrl (c-label (lab (suc l))))
@@ -360,7 +367,8 @@ module BlockLabels (ldConst : ∀ {b} → Lit b → AbstractInstr) (ld : LdC ldC
     in proj₁ IH , proj₁ (proj₂ IH)
        , trans (cong (λ x → fl-label-match x (R ++ blocksC ps (suc l) (proj₂ r) bs) (lab t) pc) ne)
            (trans (fl-go-++-miss R (blocksC ps (suc l) (proj₂ r) bs) (lab t) (suc pc) miss) (proj₁ (proj₂ (proj₂ IH))))
-       , proj₂ (proj₂ (proj₂ IH))
+       , proj₁ (proj₂ (proj₂ (proj₂ IH))) , proj₁ (proj₂ (proj₂ (proj₂ (proj₂ IH))))
+       , (λ x∈ → there (∈-++⁺ʳ R (proj₂ (proj₂ (proj₂ (proj₂ (proj₂ IH)))) x∈)))
 
 -- a block found: its index below the blocks' count
 blockAt-< : ∀ bs t {b} → Once.LinCore.VCode.Compile.Alloc.blockAt fmt bs t ≡ just b → t Data.Nat.< Data.List.length bs
@@ -400,13 +408,14 @@ module FunLabels (ldConst : ∀ {b} → Lit b → AbstractInstr) (ld : LdC ldCon
   psOf f = IF.paramsAt f (VFun.blocks f)
 
   -- ★ block `t` of `F` (its owner `o`): its label then its code at `pcB` (laid out before block `t+1`), block
-  -- `t+1`'s label after it when there is one
+  -- `t+1`'s label after it when there is one; its code part of `F`'s body
   LabTail : AbstractTrace → VFun ℕ → EntryId → ℕ → VBlock ℕ → ℕ → ℕ → Set
   LabTail img F o t b pcB labB =
     At img pcB (instr-ctrl (c-label (labOf o t)) ∷ proj₁ (IF.codeC F (psOf F) (suc t) labB (VBlock.body b)))
     × (suc t Data.Nat.< Data.List.length (VFun.blocks F)
        → fetch img (suc pcB + Data.List.length (proj₁ (IF.codeC F (psOf F) (suc t) labB (VBlock.body b))))
          ≡ just (instr-ctrl (c-label (labOf o (suc t)))))
+    × proj₁ (IF.codeC F (psOf F) (suc t) labB (VBlock.body b)) ⊆ IF.bodyC F F
 
   -- ★ a function of another owner: none of `o`'s labels
   bodyNL-other : ∀ g o t → VFun.name g ≢ o → All (NL (labOf o t)) (IF.bodyC g g)
@@ -448,7 +457,8 @@ module FunLabels (ldConst : ∀ {b} → Lit b → AbstractInstr) (ld : LdC ldCon
         G   = BL.blocks-go f {img} (psOf f) n 0 (proj₂ r) bs t t (Data.List.length E + pc) e refl refl hm′ at₁
     in proj₁ G , proj₁ (proj₂ G)
        , trans (fl-go-++-miss E (IF.blocksC f (psOf f) 0 (proj₂ r) bs) L pc miss) (proj₁ (proj₂ (proj₂ G)))
-       , proj₂ (proj₂ (proj₂ G))
+       , proj₁ (proj₂ (proj₂ (proj₂ G))) , proj₁ (proj₂ (proj₂ (proj₂ (proj₂ G))))
+       , (λ x∈ → ∈-++⁺ʳ E (proj₂ (proj₂ (proj₂ (proj₂ (proj₂ G)))) x∈))
 
   -- a scan that finds in a prefix finds in the whole
   fl-go-++-hit : ∀ xs ys L i j → fl-go xs L i ≡ just j → fl-go (xs ++ ys) L i ≡ just j

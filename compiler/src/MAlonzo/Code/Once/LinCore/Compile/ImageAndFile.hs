@@ -455,7 +455,7 @@ du_imageU_156 v0 v1 v2 v3 v4 v5 v6
          (coe MAlonzo.Code.Once.LinCore.Compile.Loader.d_ldConst_12)
          (coe v2) (coe v1) (coe (\ v7 -> v2)))
       (coe
-         MAlonzo.Code.Once.LinCore.VCode.Compile.High.d_progH_572 (coe v0)
+         MAlonzo.Code.Once.LinCore.VCode.Compile.High.d_progH_624 (coe v0)
          (coe MAlonzo.Code.Once.LinCore.Compile.Loader.d_ldConst_12)
          (coe v2) (coe v1)
          (coe

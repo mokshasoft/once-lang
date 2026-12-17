@@ -46,7 +46,7 @@ open import Once.LinCore.VCode.Emit.Joint fmt {FS} using (Keeps; runS-keeps)
 open import Once.LinCore.VCode.Emit.Frames {FS} using (OkRun; OkBRun; Free; FreeB; runS-other; runS-slot; runS-saved; runS-fret)
 open import Once.LinCore.VCode.Emit.Return fmt {FS} using (keeps-cur)
 open import Once.LinCore.VCode.Emit.SuspendedCallers fmt {FS} using (module Calls)
-open import Once.LinCore.VCode.Emit.RegsKept {FS} using (above-refl)
+open import Once.LinCore.VCode.Emit.RegsKept {FS} using (kept-refl)
 open import Data.Sum.Base using (_⊎_; inj₁; inj₂)
 open import Data.Maybe.Base using (just; nothing; maybe′)
 open import Data.Product.Base using (Σ)
@@ -122,8 +122,8 @@ module AssembleJmp (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun �
   frames-kept : ∀ P st → CBK.Kept P (Frames (FunP.B P) (keepsA P) (FunP.h P) st)
   frames-kept P st = record
     { k-run = λ t fs₀ K F FB b fr₀ → frames-run t K b (free-run t F fs₀) (freeB-run (FunP.B P) t FB fs₀) fr₀
-    ; k-pc  = λ fs₀ n fr₀ → frames-straight (above-refl (FunP.h P) (LocState.regs (FlatMachine.FlatState.floc fs₀))) refl refl refl (other-refl _ (FlatMachine.FlatState.floc fs₀)) refl fr₀
-    ; k-flt = λ fs₀ fr₀ → frames-straight (above-refl (FunP.h P) (LocState.regs (FlatMachine.FlatState.floc fs₀))) refl refl refl (other-refl _ (FlatMachine.FlatState.floc fs₀)) refl fr₀ }
+    ; k-pc  = λ fs₀ n fr₀ → frames-straight (kept-refl (FunP.h P) (LocState.regs (FlatMachine.FlatState.floc fs₀))) refl refl refl (other-refl _ (FlatMachine.FlatState.floc fs₀)) refl fr₀
+    ; k-flt = λ fs₀ fr₀ → frames-straight (kept-refl (FunP.h P) (LocState.regs (FlatMachine.FlatState.floc fs₀))) refl refl refl (other-refl _ (FlatMachine.FlatState.floc fs₀)) refl fr₀ }
 
   -- ★ the jump: its joint (hypotheses: the target block, its arity, the buffer's size), the frames kept
   step-jmp : ∀ {l as frm bl e m st fs b} (L : Live (vstate frm bl (jmp l as) e m st) fs)
@@ -213,7 +213,7 @@ module AssembleBrt (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun �
     proj₁ J , proj₁ (proj₂ J) , proj₁ (proj₂ (proj₂ J))
     , lift L (proj₁ (proj₂ (proj₂ (proj₂ J))))
            (subst (λ st₀ → Frames (FunP.B P) (keepsA P) (FunP.h P) st₀ (proj₁ (proj₂ J))) (sym (proj₂ sf))
-                  (frames-straight (above-refl (FunP.h P) (LocState.regs (FlatMachine.FlatState.floc fs))) refl refl refl (other-refl _ (FlatMachine.FlatState.floc fs)) refl (Live.frames L)))
+                  (frames-straight (kept-refl (FunP.h P) (LocState.regs (FlatMachine.FlatState.floc fs))) refl refl refl (other-refl _ (FlatMachine.FlatState.floc fs)) refl (Live.frames L)))
            (proj₁ sf) (stays L tt)
     , proj₂ (proj₂ (proj₂ (proj₂ J)))
     where

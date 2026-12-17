@@ -20,6 +20,7 @@ open import Once.CCC.FrameSemantics using (FrameSemantics)
 
 module Once.LinCore.VCode.Image.EveryInstruction (fmt : TargetNum) {FS : FrameSemantics} where
 
+import Once.Spec.Name
 open import Data.Nat.Base using (ℕ; suc; _≡ᵇ_)
 open import Data.Bool.Base using (Bool; true; false; if_then_else_; _∧_)
 open import Data.Unit.Base using (⊤; tt)
@@ -199,10 +200,11 @@ ite1 false p q = q
 -- ★★ at the emission
 ------------------------------------------------------------------------
 
-module Forms (ldConst : ∀ {b} → Lit b → AbstractInstr) (ld : LdC ldConst) (k : ℕ) (ro : RegOps) (free : EntryId → Bool) where
+module Forms (ldConst : ∀ {b} → Lit b → AbstractInstr) (ld : LdC ldConst) (k : ℕ) (ro : RegOps) (H : Once.Spec.Name.CanonicalName → ℕ) (free : EntryId → Bool) where
   open Once.LinCore.VCode.Compile.Emit.Emit fmt ldConst k ro
-    using (module InFun; Loc; lr; ls; lo; moveL; movesL; pmSeq; pmOK; regSig; kind; Kind; k-reg; k-mem; k-none; bufOf; colOf; usesF; inRegsN; retsF; saveIf)
-  open Once.LinCore.VCode.Compile.Emit.Emit.Prog fmt ldConst k ro free using (funC; funsC; progC; frOf)
+    using (module InFun; Loc; lr; ls; lo; moveL; movesL; pmSeq; pmOK; regSig; kind; Kind; k-reg; k-mem; k-none; bufOf; usesF; inRegsN; retsF; saveIf)
+  open Once.LinCore.VCode.Compile.Emit.EmitAt fmt ldConst k ro H using (colOf)
+  open Once.LinCore.VCode.Compile.Emit.EmitAt.Prog fmt ldConst k ro H free using (funC; funsC; progC; frOf)
 
   -- (`progC mainF fs` is its start, then this)
   tailOf : VFun ℕ → List (VFun ℕ) → AbstractTrace

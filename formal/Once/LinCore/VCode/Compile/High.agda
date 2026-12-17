@@ -2,7 +2,7 @@
 -- Copyright (C) 2025-2026 Jonas Claesson
 
 ------------------------------------------------------------------------
--- Once.LinCore.VCode.Compile.High — plan 0.159 C12 (2026-12-17), unproved: HOW MANY REGISTERS A FUNCTION MAY WRITE.
+-- Once.LinCore.VCode.Compile.High — plan 0.159 C12 (2026-12-17): HOW MANY REGISTERS A FUNCTION MAY WRITE.
 --
 -- The register file is global and a callee writes it (D537), but it writes only the registers its own names have, those
 -- the convention passes its words in, and those of the functions it calls. A function's bound is the first register above
@@ -11,12 +11,15 @@
 --
 -- The callees first, each function allocated once for it: its bound rests on its callees'. One whose bound is still being
 -- found (a recursion) counts as writing every register, and so does every function on the way round to it.
+--
+-- How they are found is not proved: the program emitted at them is checked against them (`Compile.Bounds`), and emitted
+-- with every bound `k` if it fails.
 ------------------------------------------------------------------------
 
 {-# OPTIONS --guardedness #-}
 
-open import Data.Nat using (ℕ; zero; suc; _⊔_; _⊓_; _<ᵇ_)
-open import Data.Bool using (Bool; if_then_else_)
+open import Data.Nat using (ℕ; zero; suc; _⊔_; _⊓_; _<ᵇ_; _≤ᵇ_)
+open import Data.Bool using (Bool; if_then_else_; _∧_)
 open import Data.List using (List; []; _∷_; _++_; foldr; length; concatMap; map)
 open import Data.Maybe using (Maybe; just; nothing; maybe′)
 open import Data.Product using (_×_; _,_; proj₁; proj₂)
@@ -33,6 +36,8 @@ open import Once.LinCore.VCode.Syntax fmt
 open import Once.LinCore.VCode.Compile.Alloc fmt using (defI)
 open import Once.LinCore.VCode.Compile.FreeFunctions fmt using (eqName)
 import Once.LinCore.VCode.Compile.Emit
+import Once.LinCore.VCode.Compile.Bounds
+import Data.Bool.ListAction
 
 -- the functions a code calls by name
 calleesK : VCode ℕ → List CanonicalName
@@ -118,9 +123,28 @@ module Search (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : Re
   found : VFun ℕ → List (VFun ℕ) → Found
   found mainF fs = visits (suc (length fs)) fs (concatMap callees (mainF ∷ fs)) []
 
-  -- ★ the program emitted at them
+  -- ★ the bounds checked on the program they give (`Compile.Bounds`): its code, and each function's parameters
+  heldP : (CanonicalName → ℕ) → VFun ℕ → List (VFun ℕ) → AbstractTrace → Bool
+  heldP H mainF fs p =
+    Data.Bool.ListAction.all (λ f → (length (VFun.params f) ⊓ k) ≤ᵇ boundE (VFun.name f)) fs ∧ heldT (RegOps.sig-clob ro) (boundE (VFun.name mainF)) p
+    where open Once.LinCore.VCode.Compile.Bounds.Held H k using (boundE; heldT)
+
+  -- ★ the program at them when the check holds, else every call writing all
+  module Emitted (free : EntryId → Bool) (mainF : VFun ℕ) (fs : List (VFun ℕ)) where
+    progAt : (CanonicalName → ℕ) → AbstractTrace
+    progAt H = Once.LinCore.VCode.Compile.Emit.EmitAt.Prog.progC fmt ldConst k ro H free mainF fs
+
+    all-k : CanonicalName → ℕ
+    all-k _ = k
+
+    pick : Bool → AbstractTrace → AbstractTrace
+    pick b p = if b then p else progAt all-k
+
+    emitAt : (CanonicalName → ℕ) → AbstractTrace → AbstractTrace
+    emitAt H p = pick (heldP H mainF fs p) p
+
+    emitted : Found → AbstractTrace
+    emitted bs = emitAt (look bs) (progAt (look bs))
+
   progH : (EntryId → Bool) → VFun ℕ → List (VFun ℕ) → AbstractTrace
-  progH free mainF fs = at (found mainF fs)
-    where
-      at : Found → AbstractTrace
-      at bs = Once.LinCore.VCode.Compile.Emit.EmitAt.Prog.progC fmt ldConst k ro (look bs) free mainF fs
+  progH free mainF fs = Emitted.emitted free mainF fs (found mainF fs)

@@ -56,7 +56,7 @@ open import Once.LinCore.VCode.Emit.Joint fmt {FS} using (Keeps; runS-keeps)
 open import Once.LinCore.VCode.Emit.Frames {FS} using (OkRun; OkBRun; Free; FreeB; runS-other; runS-slot; runS-saved; runS-fret)
 open import Once.LinCore.VCode.Emit.Return fmt {FS} using (keeps-cur)
 open import Once.LinCore.VCode.Emit.SuspendedCallers fmt {FS} using (module Calls)
-open import Once.LinCore.VCode.Emit.RegsKept {FS} using (above-refl; runS-above; module Bounded)
+open import Once.LinCore.VCode.Emit.RegsKept {FS} using (kept-refl; module Bounded)
 
 -- ★ a straight trace keeps the frames: what keeps the current one's other frames and its slot `b`
 -- a constant's load: the machine's load of that literal (plan 0.159: the payload the literal itself)
@@ -70,7 +70,7 @@ module RunFrames (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ 
   -- (`Bl h`: each instruction's writes are below the running function's bound, plan 0.159 C12.4)
   frames-run : ∀ t → All Keeps t → ∀ {b a h st fs} → All (Bounded.Bl H k h) t → OkRun t fs → OkBRun b t fs → Frames b a h st fs → Frames b a h st (runS t fs)
   frames-run t K {b} {a} {h} {st} {fs} bl ok okb F =
-    frames-straight (runS-above t fs (Bounded.bl-below H k t bl)) (proj₂ (runS-keeps t K fs)) (runS-saved t fs) (runS-fret t fs)
+    frames-straight (Bounded.kept-run H k t fs bl) (proj₂ (runS-keeps t K fs)) (runS-saved t fs) (runS-fret t fs)
                     (runS-other t fs (keeps-cur K) ok) (runS-slot b t fs (keeps-cur K) okb) F
 
 -- ★ the forms of most instructions' code: loads, stores into names' slots, the heap's and the register ops
@@ -382,12 +382,12 @@ module Assemble (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ �
   frames-nz {b} {a} {bd} {st} {fs} F = go (LocState.halted (floc fs)) refl
     where
       flt : Frames b a bd st (flat-fault (record fs { fpc = suc (fpc fs) }))
-      flt = frames-straight (above-refl bd (LocState.regs (floc fs))) refl refl refl (other-refl _ (floc fs)) refl F
+      flt = frames-straight (kept-refl bd (LocState.regs (floc fs))) refl refl refl (other-refl _ (floc fs)) refl F
       one : LocState.halted (floc fs) ≡ false → runS (instr-reg-op out-nz ∷ []) fs ≡ flat-step-straight (instr-reg-op out-nz) fs
       one h = cong (λ x → if x then fs else flat-step-straight (instr-reg-op out-nz) fs) h
       nzv : ∀ v → LocState.halted (floc fs) ≡ false → Frames b a bd st (do-nz v fs)
       nzv (SV-Lit fits-int _)   h = subst (Frames b a bd st) (one h)
-                                      (frames-run (instr-reg-op out-nz ∷ []) (keeps-of (instr-reg-op out-nz) (λ _ _ → refl) (λ _ _ → refl) ∷ []) ((tt , tt) ∷ [])
+                                      (frames-run (instr-reg-op out-nz ∷ []) (keeps-of (instr-reg-op out-nz) (λ _ _ → refl) (λ _ _ → refl) ∷ []) ((λ _ → tt , tt) ∷ [])
                                                   (free-run (instr-reg-op out-nz ∷ []) ((λ _ _ → tt) ∷ []) fs) (freeB-run b (instr-reg-op out-nz ∷ []) ((λ _ _ → tt) ∷ []) fs) F)
       nzv (SV-Lit fits-float _) h = flt
       nzv (SV-Tag _)            h = flt

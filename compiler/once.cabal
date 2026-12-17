@@ -117,6 +117,7 @@ library
       MAlonzo.Code.Once.LinCore.VCode.Compile.Accumulate
       MAlonzo.Code.Once.LinCore.VCode.Compile.InPlace
       MAlonzo.Code.Once.LinCore.VCode.Compile.ListBack
+      MAlonzo.Code.Once.LinCore.VCode.Compile.Bounds
       MAlonzo.Code.Once.LinCore.VCode.Compile.High
       MAlonzo.Code.Once.LinCore.CoreOpt.Silent
       MAlonzo.Code.Once.LinCore.VCode.Compile.ChainFree
