@@ -4,8 +4,8 @@
 ------------------------------------------------------------------------
 -- Once.LinCore.VCode.Lowering.ArmCases — plan 0.159 (prototype store arms): ★ AN OWNED FOLD'S ARM IS ITS
 -- FALLBACK OR A FUNCTION NAMED BY ITS BLOCK. `Compile.Lower.armOr` picks, by the fold's verdict, the monoid
--- arm, one of the store arms (`storeCode`, `scCode`, `rfCodeW`, `rfCode`, `expCode`, `filtCode`: each its
--- schema where the cons's expression lowers, else the fallback) or the image's code (`lowBlock`). Every schema is
+-- arm, the walk back (`backCode`: its function where the expressions lower to a word each, else the fallback) or the
+-- image's code (`lowBlock`). Every schema is
 -- `mkFun (e-fn (nameOf j)) …`, so any property of such a function (`Named`) and of the fallback holds of the arm:
 -- proved here once, for every property (its name, `FindFunction`; its return word, `FunctionsWalk`). So for a lent
 -- fold's arm (`lentArmOr`) and a tree's free (`treeFreeOr`), and for any block's function: `blockFun-p`.
@@ -15,7 +15,7 @@
 
 open import Data.Nat using (ℕ; _+_; _⊔_)
 open import Data.Bool using (true; false)
-open import Data.List using ([]; _∷_)
+open import Data.List using ([]; _∷_; _++_; upTo)
 open import Data.List.Membership.Propositional using (_∈_)
 open import Data.Maybe.Base using (just; nothing)
 open import Data.Product.Base using (_,_)
@@ -37,60 +37,32 @@ open import Once.LinCore.VCode.Syntax fmt using (VFun; vfun)
 open import Once.LinCore.VCode.Compile.Lower fmt bw using (module Lowering; needC; needB; cellW; muLay; verdictOf; treeOf)
 open import Once.LinCore.CoreOpt.Recognise.Monoid fmt using (mfold; mcase)
 open import Once.LinCore.CoreOpt.Recognise.Verdict fmt using (forward-monoid; general; store-map)
-open import Once.LinCore.CoreOpt.Recognise.Store fmt using (srfold; srscan; srfoldW)
+open import Once.LinCore.CoreOpt.Recognise.Store fmt using (walk-back)
 open import Once.SourcePath using (SrcPath)
 
 module Arms (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S) ∈ Univ.cts U) where
   open In U using (CIn)
-  open Lowering U ncty using (lowBlock; armOr; scCode; scCode2; scCode3;
-                              rfCode; rfCode2; rfCodeW; rfCodeW2; lentArmOr; lentStoreOr; lentBackCode; lentBack2; treeFreeOr; blockFun; svC; svCA; svCE; envW)
+  open Lowering U ncty using (lowBlock; armOr; svCE; module WalkBack; backStep; oneWord; backCode; restored; ownedAfter; lentArmOr; lentBackOr; treeFreeOr; blockFun)
 
   -- a property of every function block `j`'s schemas make (`mkFun (e-fn (nameOf j))`, unfolded)
   Named : ℕ → (VFun ℕ → Set) → Set
   Named j P = ∀ ps c bs → P (vfun (e-fn (nameOf j)) (1 ⊔ (needC c ⊔ needB bs)) ps c bs 1)
 
   -- each store arm: its schema where the expressions lowered to one word, else the fallback `d`
-  scCode3-p : ∀ {P} j wE ni na ci cr m d → Named j P → P d → P (scCode3 j wE ni na ci cr m d)
-  scCode3-p j wE ni na ci cr nothing                         d n h = h
-  scCode3-p j wE ni na ci cr (just (hi , [] , fr))           d n h = h
-  scCode3-p j wE ni na ci cr (just (hi , hr ∷ [] , fr))      d n h = n _ _ _
-  scCode3-p j wE ni na ci cr (just (hi , hr ∷ h′ ∷ hs , fr)) d n h = h
+  oneWord-p : ∀ {P : VFun ℕ → Set} m {k d} → (∀ is r fr → P (k is r fr)) → P d → P (oneWord m k d)
+  oneWord-p nothing                       n h = h
+  oneWord-p (just (is , [] , fr))         n h = h
+  oneWord-p (just (is , r ∷ [] , fr))     n h = n is r fr
+  oneWord-p (just (is , r ∷ _ ∷ _ , fr))  n h = h
 
-  scCode2-p : ∀ {P} j wE ni na c m d → Named j P → P d → P (scCode2 j wE ni na c m d)
-  scCode2-p j wE ni na c nothing                         d n h = h
-  scCode2-p j wE ni na c (just (ci , [] , fr))           d n h = h
-  scCode2-p {P} j wE ni na c (just (ci , cr ∷ [] , fr))      d n h = scCode3-p {P} j wE ni na ci cr (svCA c (wE + 20) (just (wE + 21)) fr) d n h
-  scCode2-p j wE ni na c (just (ci , cr ∷ c′ ∷ cs , fr)) d n h = h
+  backStep-p : ∀ {P} j wE ps aft k c v d ni na fr → Named j P → P d → P (backStep j wE ps aft k c v d ni na fr)
+  backStep-p {P} j wE ps aft k c nothing  d ni na fr nm h = oneWord-p {P} (svCE c (WalkBack.env wE) fr) (λ _ _ _ → nm _ _ _) h
+  backStep-p {P} j wE ps aft k c (just v) d ni na fr nm h =
+    oneWord-p {P} (svCE c (WalkBack.env wE) fr) (λ _ _ fr′ → oneWord-p {P} (svCE v (WalkBack.env wE) fr′) (λ _ _ _ → nm _ _ _) h) h
 
-  scCode-p : ∀ {P} j wE m e c d → Named j P → P d → P (scCode j wE m e c d)
-  scCode-p j wE nothing                         e c d n h = h
-  scCode-p j wE (just (ni , [] , fr))           e c d n h = h
-  scCode-p {P} j wE (just (ni , na ∷ [] , fr))      e c d n h = scCode2-p {P} j wE ni na c (svCA e (wE + 20) (just (wE + 21)) fr) d n h
-  scCode-p j wE (just (ni , na ∷ n′ ∷ ns , fr)) e c d n h = h
-
-  rfCode2-p : ∀ {P} j wE wC ni na m d → Named j P → P d → P (rfCode2 j wE wC ni na m d)
-  rfCode2-p j wE wC ni na nothing                         d n h = h
-  rfCode2-p j wE wC ni na (just (ci , [] , fr))           d n h = h
-  rfCode2-p j wE wC ni na (just (ci , cr ∷ [] , fr))      d n h = n _ _ _
-  rfCode2-p j wE wC ni na (just (ci , cr ∷ c′ ∷ cs , fr)) d n h = h
-
-  rfCode-p : ∀ {P} j wE wC m c d → Named j P → P d → P (rfCode j wE wC m c d)
-  rfCode-p j wE wC nothing                         c d n h = h
-  rfCode-p j wE wC (just (ni , [] , fr))           c d n h = h
-  rfCode-p {P} j wE wC (just (ni , na ∷ [] , fr))      c d n h = rfCode2-p {P} j wE wC ni na (svCA c (wE + 20) (just (wE + 21)) fr) d n h
-  rfCode-p j wE wC (just (ni , na ∷ n′ ∷ ns , fr)) c d n h = h
-
-  rfCodeW2-p : ∀ {P} j wE wC k ni na m d → Named j P → P d → P (rfCodeW2 j wE wC k ni na m d)
-  rfCodeW2-p j wE wC k ni na nothing                         d n h = h
-  rfCodeW2-p j wE wC k ni na (just (ci , [] , fr))           d n h = h
-  rfCodeW2-p j wE wC k ni na (just (ci , cr ∷ [] , fr))      d n h = n _ _ _
-  rfCodeW2-p j wE wC k ni na (just (ci , cr ∷ c′ ∷ cs , fr)) d n h = h
-
-  rfCodeW-p : ∀ {P} j wE wC k m c d → Named j P → P d → P (rfCodeW j wE wC k m c d)
-  rfCodeW-p j wE wC k nothing                         c d n h = h
-  rfCodeW-p j wE wC k (just (ni , [] , fr))           c d n h = h
-  rfCodeW-p {P} j wE wC k (just (ni , na ∷ [] , fr))      c d n h = rfCodeW2-p {P} j wE wC k ni na (svCE c (envW wE) fr) d n h
-  rfCodeW-p j wE wC k (just (ni , na ∷ n′ ∷ ns , fr)) c d n h = h
+  backCode-p : ∀ {P} j wE ps aft m d → Named j P → P d → P (backCode j wE ps aft m d)
+  backCode-p {P} j wE ps aft (walk-back k n c v) d nm h =
+    oneWord-p {P} (svCE n (WalkBack.env wE) (WalkBack.fresh wE k)) (λ ni na fr → backStep-p {P} j wE ps aft k c v d ni na fr nm h) h
 
   -- ★ an owned fold's block function, whatever its verdict: a property of block `j`'s schemas and of the image's
   -- code holds of it
@@ -99,31 +71,14 @@ module Arms (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F ,
   armOr-p {P} j ds′ F alg e (just (forward-monoid (mfold c g s hf))) n h = n _ _ _
   armOr-p {P} j ds′ F alg e (just (forward-monoid (mcase c z)))      n h = n _ _ _
   armOr-p {P} j ds′ F alg e (just (general _))                       n h = h
-  armOr-p {P} j ds′ F {E} {pa = pa} alg e (just (store-map (srscan m x c))) n h =
-    scCode-p {P} j (wsz E) (svC m (wsz E + 20) (wsz E + 30)) x c (lowBlock j (kfold {at = pa} ds′ F alg) e) n h
-  armOr-p {P} j ds′ F {E} {pa = pa} alg e (just (store-map (srfoldW k m c))) n h =
-    rfCodeW-p {P} j (wsz E) (cellW (muLay F) (wsz (LF∙ F (μt F)))) k (svC m (wsz E + 20) (wsz E + 40)) c (lowBlock j (kfold {at = pa} ds′ F alg) e) n h
-  armOr-p {P} j ds′ F {E} {pa = pa} alg e (just (store-map (srfold m c))) n h =
-    rfCode-p {P} j (wsz E) (cellW (muLay F) (wsz (LF∙ F (μt F)))) (svC m (wsz E + 20) (wsz E + 30)) c (lowBlock j (kfold {at = pa} ds′ F alg) e) n h
+  armOr-p {P} j ds′ F {E} {pa = pa} alg e (just (store-map m)) n h =
+    backCode-p {P} j (wsz E) (upTo (wsz E) ++ wsz E ∷ []) (ownedAfter (cellW (muLay F) (wsz (LF∙ F (μt F)))) m) m (lowBlock j (kfold {at = pa} ds′ F alg) e) n h
   armOr-p {P} j ds′ F alg e nothing n h = h
 
   -- a lent fold's: the same
-  lentBack2-p : ∀ {P} j wE ni na m d → Named j P → P d → P (lentBack2 j wE ni na m d)
-  lentBack2-p j wE ni na nothing                         d n h = h
-  lentBack2-p j wE ni na (just (ci , [] , fr))           d n h = h
-  lentBack2-p j wE ni na (just (ci , cr ∷ [] , fr))      d n h = n _ _ _
-  lentBack2-p j wE ni na (just (ci , cr ∷ c′ ∷ cs , fr)) d n h = h
-
-  lentBackCode-p : ∀ {P} j wE m c d → Named j P → P d → P (lentBackCode j wE m c d)
-  lentBackCode-p j wE nothing                         c d n h = h
-  lentBackCode-p j wE (just (ni , [] , fr))           c d n h = h
-  lentBackCode-p {P} j wE (just (ni , na ∷ [] , fr))  c d n h = lentBack2-p {P} j wE ni na (svCA c (wE + 20) (just (wE + 21)) fr) d n h
-  lentBackCode-p j wE (just (ni , na ∷ n′ ∷ ns , fr)) c d n h = h
-
-  lentStoreOr-p : ∀ {P} j wE m d → Named j P → P d → P (lentStoreOr j wE m d)
-  lentStoreOr-p {P} j wE (srfold m c) d n h = lentBackCode-p {P} j wE (svC m (wE + 20) (wE + 30)) c d n h
-  lentStoreOr-p j wE (srscan m x c)  d n h = h
-  lentStoreOr-p j wE (srfoldW k m c) d n h = h
+  lentBackOr-p : ∀ {P} j wE m d → Named j P → P d → P (lentBackOr j wE m d)
+  lentBackOr-p {P} j wE m@(walk-back k n c nothing)  d nm h = backCode-p {P} j wE (wE ∷ upTo wE) (restored false) m d nm h
+  lentBackOr-p     j wE   (walk-back k n c (just v)) d nm h = h
 
   lentArmOr-p : ∀ {P} j {Γ′} (ds′ : Defs Γ′) F {E A} {pa : SrcPath} p alg e v
               → Named j P → P (lowBlock j (kbfold {at = pa} ds′ F {E} {A} p alg) e) → P (lentArmOr ds′ j F {E} {A} {pa = pa} p alg e v)
@@ -131,7 +86,7 @@ module Arms (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F ,
   lentArmOr-p j ds′ F p alg e (just (forward-monoid (mcase c z)))      n h = n _ _ _
   lentArmOr-p j ds′ F p alg e (just (general _))                       n h = h
   lentArmOr-p {P} j ds′ F {E} {pa = pa} p alg e (just (store-map m))   n h =
-    lentStoreOr-p {P} j (wsz E) m (lowBlock j (kbfold {at = pa} ds′ F p alg) e) n h
+    lentBackOr-p {P} j (wsz E) m (lowBlock j (kbfold {at = pa} ds′ F p alg) e) n h
   lentArmOr-p j ds′ F p alg e nothing                                  n h = h
 
   -- a tree's free

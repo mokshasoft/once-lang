@@ -120,7 +120,7 @@ data T_Own_106 = C_owned_108 | C_borrowed_110
 d_Line_112 a0 a1 = ()
 data T_Line_112
   = C_line_126 MAlonzo.Code.Once.SourcePath.T_SrcPath_60 T_Own_106
-               MAlonzo.Code.Once.LinCore.CoreOpt.Recognise.Verdict.T_Verdict_862
+               MAlonzo.Code.Once.LinCore.CoreOpt.Recognise.Verdict.T_Verdict_854
 -- Once.LinCore.Compile.Report.Line.path
 d_path_120 ::
   T_Line_112 -> MAlonzo.Code.Once.SourcePath.T_SrcPath_60
@@ -137,7 +137,7 @@ d_own_122 v0
 -- Once.LinCore.Compile.Report.Line.verdict
 d_verdict_124 ::
   T_Line_112 ->
-  MAlonzo.Code.Once.LinCore.CoreOpt.Recognise.Verdict.T_Verdict_862
+  MAlonzo.Code.Once.LinCore.CoreOpt.Recognise.Verdict.T_Verdict_854
 d_verdict_124 v0
   = case coe v0 of
       C_line_126 v1 v2 v3 -> coe v3
@@ -198,13 +198,13 @@ d_lineOf_136 ::
   (MAlonzo.Code.Once.LinCore.Core.FlatTypes.T_Base_48 -> Integer) ->
   Maybe MAlonzo.Code.Agda.Builtin.Sigma.T_Σ_14 ->
   Maybe
-    MAlonzo.Code.Once.LinCore.CoreOpt.Recognise.Verdict.T_Verdict_862 ->
+    MAlonzo.Code.Once.LinCore.CoreOpt.Recognise.Verdict.T_Verdict_854 ->
   Maybe T_Line_112
 d_lineOf_136 ~v0 ~v1 v2 v3 = du_lineOf_136 v2 v3
 du_lineOf_136 ::
   Maybe MAlonzo.Code.Agda.Builtin.Sigma.T_Σ_14 ->
   Maybe
-    MAlonzo.Code.Once.LinCore.CoreOpt.Recognise.Verdict.T_Verdict_862 ->
+    MAlonzo.Code.Once.LinCore.CoreOpt.Recognise.Verdict.T_Verdict_854 ->
   Maybe T_Line_112
 du_lineOf_136 v0 v1
   = let v2 = coe MAlonzo.Code.Agda.Builtin.Maybe.C_nothing_18 in
@@ -236,7 +236,7 @@ du_foldLine_144 v0 v1
         -> coe
              du_lineOf_136 (coe du_placeOf_130 (coe v2) (coe v3))
              (coe
-                MAlonzo.Code.Once.LinCore.VCode.Compile.Lower.du_verdictOf_2442
+                MAlonzo.Code.Once.LinCore.VCode.Compile.Lower.du_verdictOf_2434
                 (coe v0) (coe v2) (coe v3))
       _ -> MAlonzo.RTE.mazUnreachableError
 -- Once.LinCore.Compile.Report.consM
@@ -321,7 +321,7 @@ du_showLine_198 v0
                          MAlonzo.Code.Data.String.Base.d__'43''43'__20
                          (" " :: Data.Text.Text)
                          (coe
-                            MAlonzo.Code.Once.LinCore.CoreOpt.Recognise.Verdict.du_showVerdict_1108
+                            MAlonzo.Code.Once.LinCore.CoreOpt.Recognise.Verdict.du_showVerdict_1100
                             (coe v3))))))
       _ -> MAlonzo.RTE.mazUnreachableError
 -- Once.LinCore.Compile.Report.insertS

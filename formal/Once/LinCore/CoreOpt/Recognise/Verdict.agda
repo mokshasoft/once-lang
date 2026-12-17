@@ -34,7 +34,7 @@ open import Once.Arith.Machine.IR using (MArithIR; alit; aflit; ainput; aadd; as
 open import Once.Arith.Type using (NumType; NInt; NFloat)
 open import Once.LinCore.Core.Syntax fmt
 open import Once.LinCore.CoreOpt.Recognise.Entry using (Gen; g-head; g-lit)
-open import Once.LinCore.CoreOpt.Recognise.Store fmt using (StoreMap; storeFold?; rightFold?; srfold; srscan; srfoldW)
+open import Once.LinCore.CoreOpt.Recognise.Store fmt using (StoreMap; storeFold?; rightFold?; walk-back)
 open import Once.LinCore.CoreOpt.Recognise.Monoid fmt using (MonoidFold; mfold; mcase; monoidFold?; natFold?; monoidWhy; Reason; not-word-list; result-not-head;
   alg-unreadable; nil-not-constant; tail-unused; tail-twice; not-op; op-not-monoid; case-not-arm; lent-no-arm)
 
@@ -86,7 +86,7 @@ lentRead : ∀ {Γ E A} (ds : Defs Γ) (F : LF) → Tm Γ E (LF∙ (shapeF F) A)
 lentRead ds F alg = lentVia ds (lent? F) alg
 
 -- ★ plan 0.159 C10: a lent fold that no forward arm takes, its algebra a word's step of the head and the tail's answer
--- (a right fold): the list's links reversed, then restored on the way back (`VCode.Compile.Lower.lentBackFun`)
+-- (a right fold): the list's links reversed, then restored on the way back (`VCode.Compile.Lower.backFun`)
 lentBack : ∀ {Γ E A} (ds : Defs Γ) {F} → Maybe (LentV F) → Tm Γ E (LF∙ (shapeF F) A) A → Maybe StoreMap
 lentBack ds (just (is-list b)) alg = rightFold? ds (Kone ⊕f (Kb b ⊗f Idf)) alg
 lentBack ds (just is-blist)    alg = nothing
@@ -188,6 +188,5 @@ showVerdict (forward-monoid (mcase c z)) = "forward-monoid(" ++ opName z ++ nilT
     nilT false false = ", nil=false"
     nilT true  true  = ", nil=true"
 showVerdict (general r) = "general(" ++ showReason r ++ ")"
-showVerdict (store-map (srfold n c))    = "right-fold(reversed in place)"
-showVerdict (store-map (srscan n e h))  = "scan(reversed in place)"
-showVerdict (store-map (srfoldW k n c)) = "right-fold(reversed in place)"
+showVerdict (store-map (walk-back k n c nothing))  = "right-fold(reversed in place)"
+showVerdict (store-map (walk-back k n c (just h))) = "scan(reversed in place)"

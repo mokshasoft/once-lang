@@ -61,7 +61,7 @@ open import Once.LinCore.CoreOpt.Rewrite fmt using (wordsOnly)
 open import Once.LinCore.CoreOpt.Recognise.Entry using (Gen; g-head; g-lit)
 open import Once.LinCore.CoreOpt.Recognise.Monoid fmt using (MonoidFold; mfold; mcase; monoidFold?; monoidWhy; lent-no-arm)
 open import Once.LinCore.CoreOpt.Normalise fmt using (SV; sv-var; sv-lit; sv-unit; sv-pair; sv-op)
-open import Once.LinCore.CoreOpt.Recognise.Store fmt using (StoreMap; srfold; srscan; srfoldW)
+open import Once.LinCore.CoreOpt.Recognise.Store fmt using (StoreMap; walk-back)
 open import Once.LinCore.CoreOpt.Recognise.Tree fmt using (TreeFold; tsum; thgt; tnode; treeFold?; layIn)
 open import Once.LinCore.CoreOpt.Rewrite fmt using (isAdd; isMul)
 open import Once.LinCore.CoreOpt.Recognise.Recursion fmt using (Recursion; recursion; recursion?)
@@ -948,115 +948,101 @@ module Lowering (U : Univ)
   svCat is as (just (js , bs , fr″)) = just (is ++ js , as ++ bs , fr″)
   svCat is as nothing = nothing
 
-  -- the head `v0` and the folded tail `v1` (if any)
-  envHA : ℕ → Maybe ℕ → ℕ → Maybe ℕ
-  envHA hd ac zero          = just hd
-  envHA hd ac (suc zero)    = ac
-  envHA hd ac (suc (suc n)) = nothing
-
-  svCA : SV → ℕ → Maybe ℕ → ℕ → Maybe (List (VIns ℕ) × List ℕ × ℕ)
-  svCA v hd ac fr = svCE v (envHA hd ac) fr
-
-  svC : SV → ℕ → ℕ → Maybe (List (VIns ℕ) × List ℕ × ℕ)
-  svC v hd fr = svCA v hd nothing fr
   svOp s (just (is , as , fr)) = svOpC (opCode s as fr (cmpOf s)) is
   svOp s nothing = nothing
 
-  -- ★ (prototype, the general consumer) a RIGHT FOLD into a word: the list reversed in place (each link pointed
-  -- back), then walked from its last cell, the accumulator (nil's constant, `ni`/`na`) stepped by the cons's
-  -- expression (`ci`/`cr`, the head `wE + 20`, the accumulator `wE + 21`), the chain freed whole at the end (D633)
+  -- ★★ plan 0.159: THE WALK BACK over a list, once, for every fold read so (`CoreOpt.Recognise.Store.walk-back`;
+  -- bench/cata/hand/list-general.s, list-scan.s). Down: each link pointed back, to the cell before. Back, from the last
+  -- cell: its head loaded, the accumulator (nil's answer first) stepped, its new head written where there is one.
+  -- What becomes of the cells on the way back is all that the uses differ in:
+  data After : Set where
+    freed    : ℕ → After      -- consumed: freed whole at the end (D633), their words given
+    restored : Bool → After   -- each link pointed forward again, so the list is as it was, or its heads rewritten in
+                              -- place; returned beside the answer (a scan), or the lender's still (C10: between, only
+                              -- this loop runs: no call, no allocation, no external SigOp)
+
   -- (a cell's head words, loaded into `hs`)
   loadsH : ℕ → ℕ → List ℕ → List (VIns ℕ)
   loadsH c i []       = []
   loadsH c i (h ∷ hs) = vld h c (consHead + i) ∷ loadsH c (suc i) hs
 
-  rfFun : ℕ → ℕ → ℕ → List ℕ → List (VIns ℕ) → ℕ → List (VIns ℕ) → ℕ → ℕ → VFun ℕ
-  rfFun j wE wC hs ni na ci cr fr =
-    -- (names are variables, D: a loop block reassigns its own parameters and jumps back with them, so its back
-    -- edge moves nothing and its test branches straight back; the pointer reloaded in place, `c := [c]`)
-    let x = wE ; z = wE + 1
-        c₁ = wE + 4 ; p₁ = wE + 5 ; n₁ = wE + 6
-        p₂ = wE + 7
-        c₃ = wE + 8 ; f₃ = wE + 9 ; l₃ = wE + 10
-        r₄ = wE + 11 ; f₄ = wE + 12 ; l₄ = wE + 13
-        a₅ = wE + 14
-        a = wE + 21
-        revcL = 0 ; up0L = 1 ; upL = 2 ; doneL = 3 ; nilL = 4
-        revc = vblock (c₁ ∷ p₁ ∷ []) (vld n₁ c₁ cellLink ⨾ vst c₁ cellLink p₁ ⨾ vmov p₁ c₁ ⨾ vmov c₁ n₁
-                 ⨾ brt c₁ up0L (p₁ ∷ []) revcL (c₁ ∷ p₁ ∷ []))
-        up0  = vblock (p₂ ∷ []) (seqI ni (brt p₂ nilL (na ∷ []) upL (p₂ ∷ na ∷ p₂ ∷ [])))
-        up   = vblock (c₃ ∷ a ∷ f₃ ∷ []) (seqI (loadsH c₃ 0 hs) (seqI ci (vmov a cr ⨾ vmov l₃ c₃ ⨾ vld c₃ c₃ cellLink
-                 ⨾ brt c₃ doneL (a ∷ f₃ ∷ l₃ ∷ []) upL (c₃ ∷ a ∷ f₃ ∷ []))))
-        done = vblock (r₄ ∷ f₄ ∷ l₄ ∷ []) (vfreec f₄ l₄ wC ⨾ ret (r₄ ∷ []))
-        nil  = vblock (a₅ ∷ []) (ret (a₅ ∷ []))
-    in mkFun (e-fn (nameOf j)) (Data.List.upTo wE ++ x ∷ [])
-             (vlit {b = int} z (+_ zero) ⨾ brt x up0L (z ∷ []) revcL (x ∷ z ∷ []) , st fr (revc ∷ up0 ∷ up ∷ done ∷ nil ∷ []))
+  -- (names are variables, D: a loop block reassigns its own parameters and jumps back with them, so its back edge
+  -- moves nothing and its test branches straight back)
+  module WalkBack (wE : ℕ) where
+    x z c₁ p₁ n₁ p₂ q₂ c₃ f₃ t₃ r₄ f₄ l₄ a₅ e₅ a : ℕ
+    x = wE ; z = wE + 1
+    c₁ = wE + 4 ; p₁ = wE + 5 ; n₁ = wE + 6
+    p₂ = wE + 7 ; q₂ = wE + 15
+    c₃ = wE + 8 ; f₃ = wE + 9 ; t₃ = wE + 10
+    r₄ = wE + 11 ; f₄ = wE + 12 ; l₄ = wE + 13
+    a₅ = wE + 14 ; e₅ = wE + 16
+    a = wE + 21
 
-  -- ★ (prototype) a SCAN in place: as `rfFun`, but walking back each cell's head is written (`hi`/`hr`) and its
-  -- link pointed forward again (to the cell walked before, `q`), so the list comes back in order, nothing freed
-  -- (the head first, written at once, then the word: nothing is live across the second's SigOp, so no slot)
-  scanFun : ℕ → ℕ → List (VIns ℕ) → ℕ → List (VIns ℕ) → ℕ → List (VIns ℕ) → ℕ → ℕ → VFun ℕ
-  scanFun j wE ni na ci cr hi hr fr =
-    -- (as `rfFun`: loop blocks reassign their parameters, so back edges move nothing)
-    let x = wE ; z = wE + 1
-        c₁ = wE + 4 ; p₁ = wE + 5 ; n₁ = wE + 6
-        p₂ = wE + 7 ; q₂ = wE + 15
-        c₃ = wE + 8 ; q₃ = wE + 9 ; n₃ = wE + 10
-        r₄ = wE + 11 ; l₄ = wE + 12
-        a₅ = wE + 14 ; e₅ = wE + 13
-        h = wE + 20 ; a = wE + 21
-        revcL = 0 ; up0L = 1 ; upL = 2 ; doneL = 3 ; nilL = 4
-        revc = vblock (c₁ ∷ p₁ ∷ []) (vld n₁ c₁ cellLink ⨾ vst c₁ cellLink p₁ ⨾ vmov p₁ c₁ ⨾ vmov c₁ n₁
-                 ⨾ brt c₁ up0L (p₁ ∷ []) revcL (c₁ ∷ p₁ ∷ []))
-        up0  = vblock (p₂ ∷ []) (seqI ni (vlit {b = int} q₂ (+_ zero) ⨾ brt p₂ nilL (na ∷ p₂ ∷ []) upL (p₂ ∷ na ∷ q₂ ∷ [])))
-        up   = vblock (c₃ ∷ a ∷ q₃ ∷ []) (vld h c₃ consHead ⨾ seqI hi (vst c₃ consHead hr ⨾ seqI ci (vld n₃ c₃ cellLink
-                 ⨾ vst c₃ cellLink q₃ ⨾ vmov a cr ⨾ vmov q₃ c₃ ⨾ vmov c₃ n₃ ⨾ brt c₃ doneL (a ∷ q₃ ∷ []) upL (c₃ ∷ a ∷ q₃ ∷ []))))
-        done = vblock (r₄ ∷ l₄ ∷ []) (ret (r₄ ∷ l₄ ∷ []))
-        nil  = vblock (a₅ ∷ e₅ ∷ []) (ret (a₅ ∷ e₅ ∷ []))
-    in mkFun (e-fn (nameOf j)) (Data.List.upTo wE ++ x ∷ [])
-             (vlit {b = int} z (+_ zero) ⨾ brt x up0L (z ∷ []) revcL (x ∷ z ∷ []) , st fr (revc ∷ up0 ∷ up ∷ done ∷ nil ∷ []))
+    revcL up0L upL doneL nilL : ℕ
+    revcL = 0 ; up0L = 1 ; upL = 2 ; doneL = 3 ; nilL = 4
 
-  scCode3 : ℕ → ℕ → List (VIns ℕ) → ℕ → List (VIns ℕ) → ℕ → Maybe (List (VIns ℕ) × List ℕ × ℕ) → VFun ℕ → VFun ℕ
-  scCode3 j wE ni na ci cr (just (hi , (hr ∷ []) , fr)) dflt = scanFun j wE ni na ci cr hi hr fr
+    -- the head's words `v2 …` named from here on, the accumulator `v1`; the first name free after `k` of them
+    env : ℕ → Maybe ℕ
+    env zero          = nothing
+    env (suc zero)    = just a
+    env (suc (suc i)) = just (wE + 22 + i)
+
+    heads : ℕ → List ℕ
+    heads k = Data.List.map (λ i → wE + 22 + i) (Data.List.upTo k)
+
+    fresh : ℕ → ℕ
+    fresh k = wE + 22 + k
+
+    entryC revcC : VCode ℕ
+    entryC = vlit {b = int} z (+_ zero) ⨾ brt x up0L (z ∷ []) revcL (x ∷ z ∷ [])
+    revcC  = vld n₁ c₁ cellLink ⨾ vst c₁ cellLink p₁ ⨾ vmov p₁ c₁ ⨾ vmov c₁ n₁ ⨾ brt c₁ up0L (p₁ ∷ []) revcL (c₁ ∷ p₁ ∷ [])
+
+    -- from the last cell on, nil's answer `ni`/`na`; a cell `c₃`, its code `is`, the answer in `cr`
+    up0C upC : After → List (VIns ℕ) → ℕ → VCode ℕ
+    up0C (freed wC)       ni na = seqI ni (brt p₂ nilL (na ∷ []) upL (p₂ ∷ na ∷ p₂ ∷ []))
+    up0C (restored true)  ni na = seqI ni (vlit {b = int} q₂ (+_ zero) ⨾ brt p₂ nilL (na ∷ p₂ ∷ []) upL (p₂ ∷ na ∷ q₂ ∷ []))
+    up0C (restored false) ni na = seqI ni (vlit {b = int} q₂ (+_ zero) ⨾ brt p₂ doneL (na ∷ []) upL (p₂ ∷ na ∷ q₂ ∷ []))
+
+    nextR : List ℕ → ℕ → VCode ℕ
+    nextR as cr = vld t₃ c₃ cellLink ⨾ vst c₃ cellLink f₃ ⨾ vmov a cr ⨾ vmov f₃ c₃ ⨾ vmov c₃ t₃ ⨾ brt c₃ doneL as upL (c₃ ∷ a ∷ f₃ ∷ [])
+
+    upC (freed wC)       is cr = seqI is (vmov a cr ⨾ vmov t₃ c₃ ⨾ vld c₃ c₃ cellLink ⨾ brt c₃ doneL (a ∷ f₃ ∷ t₃ ∷ []) upL (c₃ ∷ a ∷ f₃ ∷ []))
+    upC (restored true)  is cr = seqI is (nextR (a ∷ f₃ ∷ []) cr)
+    upC (restored false) is cr = seqI is (nextR (a ∷ []) cr)
+
+    ends : After → List (VBlock ℕ)
+    ends (freed wC)       = vblock (r₄ ∷ f₄ ∷ l₄ ∷ []) (vfreec f₄ l₄ wC ⨾ ret (r₄ ∷ [])) ∷ vblock (a₅ ∷ []) (ret (a₅ ∷ [])) ∷ []
+    ends (restored true)  = vblock (r₄ ∷ l₄ ∷ []) (ret (r₄ ∷ l₄ ∷ [])) ∷ vblock (a₅ ∷ e₅ ∷ []) (ret (a₅ ∷ e₅ ∷ [])) ∷ []
+    ends (restored false) = vblock (r₄ ∷ []) (ret (r₄ ∷ [])) ∷ []
+
+    blocks : After → List (VIns ℕ) → ℕ → List (VIns ℕ) → ℕ → List (VBlock ℕ)
+    blocks aft ni na is cr =
+      vblock (c₁ ∷ p₁ ∷ []) revcC ∷ vblock (p₂ ∷ []) (up0C aft ni na) ∷ vblock (c₃ ∷ a ∷ f₃ ∷ []) (upC aft is cr) ∷ ends aft
+
+  backFun : ℕ → ℕ → Nm → After → List (VIns ℕ) → ℕ → List (VIns ℕ) → ℕ → ℕ → VFun ℕ
+  backFun j wE ps aft ni na is cr fr = mkFun (e-fn (nameOf j)) ps (WalkBack.entryC wE , st fr (WalkBack.blocks wE aft ni na is cr))
+
+  -- an expression's code of one word, given on; else `d`
+  oneWord : Maybe (List (VIns ℕ) × List ℕ × ℕ) → (List (VIns ℕ) → ℕ → ℕ → VFun ℕ) → VFun ℕ → VFun ℕ
+  oneWord (just (is , (r ∷ []) , fr)) k d = k is r fr
   {-# CATCHALL #-}
-  scCode3 j wE ni na ci cr m dflt = dflt
+  oneWord m k d = d
 
-  scCode2 : ℕ → ℕ → List (VIns ℕ) → ℕ → SV → Maybe (List (VIns ℕ) × List ℕ × ℕ) → VFun ℕ → VFun ℕ
-  scCode2 j wE ni na h (just (ci , (cr ∷ []) , fr)) dflt = scCode3 j wE ni na ci cr (svCA h (wE + 20) (just (wE + 21)) fr) dflt
-  {-# CATCHALL #-}
-  scCode2 j wE ni na h m dflt = dflt
+  -- (a new head first, written at once, then the answer: nothing is live across the second's SigOp, so no slot)
+  backStep : ℕ → ℕ → Nm → After → ℕ → SV → Maybe SV → VFun ℕ → List (VIns ℕ) → ℕ → ℕ → VFun ℕ
+  backStep j wE ps aft k c nothing  d ni na fr =
+    oneWord (svCE c (WalkBack.env wE) fr) (λ ci cr → backFun j wE ps aft ni na (loadsH (WalkBack.c₃ wE) 0 (WalkBack.heads wE k) ++ ci) cr) d
+  backStep j wE ps aft k c (just h) d ni na fr =
+    oneWord (svCE c (WalkBack.env wE) fr) (λ ci cr fr′ → oneWord (svCE h (WalkBack.env wE) fr′)
+      (λ hi hr → backFun j wE ps aft ni na (loadsH (WalkBack.c₃ wE) 0 (WalkBack.heads wE k) ++ hi ++ vst (WalkBack.c₃ wE) consHead hr ∷ ci) cr) d) d
 
-  scCode : ℕ → ℕ → Maybe (List (VIns ℕ) × List ℕ × ℕ) → SV → SV → VFun ℕ → VFun ℕ
-  scCode j wE (just (ni , (na ∷ []) , fr)) e h dflt = scCode2 j wE ni na h (svCA e (wE + 20) (just (wE + 21)) fr) dflt
-  {-# CATCHALL #-}
-  scCode j wE m e h dflt = dflt
+  backCode : ℕ → ℕ → Nm → After → StoreMap → VFun ℕ → VFun ℕ
+  backCode j wE ps aft (walk-back k n c h) d = oneWord (svCE n (WalkBack.env wE) (WalkBack.fresh wE k)) (backStep j wE ps aft k c h d) d
 
-  rfCode2 : ℕ → ℕ → ℕ → List (VIns ℕ) → ℕ → Maybe (List (VIns ℕ) × List ℕ × ℕ) → VFun ℕ → VFun ℕ
-  rfCode2 j wE wC ni na (just (ci , (cr ∷ []) , fr)) dflt = rfFun j wE wC ((wE + 20) ∷ []) ni na ci cr fr
-  {-# CATCHALL #-}
-  rfCode2 j wE wC ni na m dflt = dflt
-
-  rfCode : ℕ → ℕ → ℕ → Maybe (List (VIns ℕ) × List ℕ × ℕ) → SV → VFun ℕ → VFun ℕ
-  rfCode j wE wC (just (ni , (na ∷ []) , fr)) c dflt = rfCode2 j wE wC ni na (svCA c (wE + 20) (just (wE + 21)) fr) dflt
-  {-# CATCHALL #-}
-  rfCode j wE wC m c dflt = dflt
-
-  -- ★ (prototype) the right fold over k-word heads: the head's words `v2 …` named `wE + 22 …`, the tail `wE + 21`
-  envW : ℕ → ℕ → Maybe ℕ
-  envW wE zero          = nothing
-  envW wE (suc zero)    = just (wE + 21)
-  envW wE (suc (suc i)) = just (wE + 22 + i)
-
-  rfCodeW2 : ℕ → ℕ → ℕ → ℕ → List (VIns ℕ) → ℕ → Maybe (List (VIns ℕ) × List ℕ × ℕ) → VFun ℕ → VFun ℕ
-  rfCodeW2 j wE wC k ni na (just (ci , (cr ∷ []) , fr)) dflt =
-    rfFun j wE wC (Data.List.map (λ i → wE + 22 + i) (Data.List.upTo k)) ni na ci cr fr
-  {-# CATCHALL #-}
-  rfCodeW2 j wE wC k ni na m dflt = dflt
-
-  rfCodeW : ℕ → ℕ → ℕ → ℕ → Maybe (List (VIns ℕ) × List ℕ × ℕ) → SV → VFun ℕ → VFun ℕ
-  rfCodeW j wE wC k (just (ni , (na ∷ []) , fr)) c dflt = rfCodeW2 j wE wC k ni na (svCE c (envW wE) fr) dflt
-  {-# CATCHALL #-}
-  rfCodeW j wE wC k m c dflt = dflt
+  -- an owned fold's cells: freed, or given back beside the answer; a lent one's: restored, no head changed
+  ownedAfter : ℕ → StoreMap → After
+  ownedAfter wC (walk-back k n c nothing)  = freed wC
+  ownedAfter wC (walk-back k n c (just h)) = restored true
 
   -- ★ plan 0.159 T3b S6b (D768; design §5, bench/cata/hand/monoid-target.md §2a): a BORROWED (lent) fold's
   -- arms. Nothing is freed: the list stays the lender's. The function's parameters are the lent value's words
@@ -1130,42 +1116,9 @@ module Lowering (U : Univ)
   lentFoldFun j wE (mcase c z) =
     mkFun (e-fn (nameOf j)) (wE ∷ Data.List.upTo wE) (LentCaseCode.entryC wE c z , st (wE + 9) (LentCaseCode.blocks wE c z))
 
-  -- ★ plan 0.159 C10 (bench/cata/hand/list-general.s, borrowed; PROTOTYPE): a lent list's RIGHT FOLD into a word: as
-  -- `rfFun`, the links reversed and the list walked from its last cell, but each link pointed forward again as its
-  -- cell is left (to the cell walked before, `q`). The list is the lender's again, unchanged, when the fold returns;
-  -- between, only this loop runs (its step is pure: no call, no allocation, no external SigOp).
-  lentBackFun : ℕ → ℕ → List (VIns ℕ) → ℕ → List (VIns ℕ) → ℕ → ℕ → VFun ℕ
-  lentBackFun j wE ni na ci cr fr =
-    let x = wE ; z = wE + 1
-        c₁ = wE + 4 ; p₁ = wE + 5 ; n₁ = wE + 6
-        p₂ = wE + 7 ; q₂ = wE + 15
-        c₃ = wE + 8 ; q₃ = wE + 9 ; n₃ = wE + 10
-        r₄ = wE + 11
-        h = wE + 20 ; a = wE + 21
-        revcL = 0 ; up0L = 1 ; upL = 2 ; doneL = 3
-        revc = vblock (c₁ ∷ p₁ ∷ []) (vld n₁ c₁ cellLink ⨾ vst c₁ cellLink p₁ ⨾ vmov p₁ c₁ ⨾ vmov c₁ n₁
-                 ⨾ brt c₁ up0L (p₁ ∷ []) revcL (c₁ ∷ p₁ ∷ []))
-        up0  = vblock (p₂ ∷ []) (seqI ni (vlit {b = int} q₂ (+_ zero) ⨾ brt p₂ doneL (na ∷ []) upL (p₂ ∷ na ∷ q₂ ∷ [])))
-        up   = vblock (c₃ ∷ a ∷ q₃ ∷ []) (vld h c₃ consHead ⨾ seqI ci (vld n₃ c₃ cellLink ⨾ vst c₃ cellLink q₃
-                 ⨾ vmov a cr ⨾ vmov q₃ c₃ ⨾ vmov c₃ n₃ ⨾ brt c₃ doneL (a ∷ []) upL (c₃ ∷ a ∷ q₃ ∷ [])))
-        done = vblock (r₄ ∷ []) (ret (r₄ ∷ []))
-    in mkFun (e-fn (nameOf j)) (wE ∷ Data.List.upTo wE)
-             (vlit {b = int} z (+_ zero) ⨾ brt x up0L (z ∷ []) revcL (x ∷ z ∷ []) , st fr (revc ∷ up0 ∷ up ∷ done ∷ []))
-
-  lentBack2 : ℕ → ℕ → List (VIns ℕ) → ℕ → Maybe (List (VIns ℕ) × List ℕ × ℕ) → VFun ℕ → VFun ℕ
-  lentBack2 j wE ni na (just (ci , (cr ∷ []) , fr)) dflt = lentBackFun j wE ni na ci cr fr
-  {-# CATCHALL #-}
-  lentBack2 j wE ni na m dflt = dflt
-
-  lentBackCode : ℕ → ℕ → Maybe (List (VIns ℕ) × List ℕ × ℕ) → SV → VFun ℕ → VFun ℕ
-  lentBackCode j wE (just (ni , (na ∷ []) , fr)) c dflt = lentBack2 j wE ni na (svCA c (wE + 20) (just (wE + 21)) fr) dflt
-  {-# CATCHALL #-}
-  lentBackCode j wE m c dflt = dflt
-
-  lentStoreOr : ℕ → ℕ → StoreMap → VFun ℕ → VFun ℕ
-  lentStoreOr j wE (srfold n c) dflt = lentBackCode j wE (svC n (wE + 20) (wE + 30)) c dflt
-  {-# CATCHALL #-}
-  lentStoreOr j wE m dflt = dflt
+  lentBackOr : ℕ → ℕ → StoreMap → VFun ℕ → VFun ℕ
+  lentBackOr j wE m@(walk-back k n c nothing)  d = backCode j wE (wE ∷ Data.List.upTo wE) (restored false) m d
+  lentBackOr j wE   (walk-back k n c (just h)) d = d
 
   -- ★ plan 0.159 T3b S2 (D768): a fold block's function, by its key's verdict (`verdictOf`): the arm
   -- where it is `forward-monoid`, else the image's code (D695: top level, so a proof names it)
@@ -1173,12 +1126,8 @@ module Lowering (U : Univ)
         → Maybe Verdict → VFun ℕ
   armOr ds j F {E} alg ev (just (forward-monoid r)) = monoidFoldFun j (wsz E) (cellW (muLay F) (wsz (LF∙ F (μt F)))) r
   armOr ds j F {pa = pa} alg ev (just (general _))  = lowBlock j (kfold {at = pa} ds F alg) ev
-  armOr ds j F {E} {pa = pa} alg ev (just (store-map (srscan n e h))) =
-    scCode j (wsz E) (svC n (wsz E + 20) (wsz E + 30)) e h (lowBlock j (kfold {at = pa} ds F alg) ev)
-  armOr ds j F {E} {pa = pa} alg ev (just (store-map (srfoldW k n c))) =
-    rfCodeW j (wsz E) (cellW (muLay F) (wsz (LF∙ F (μt F)))) k (svC n (wsz E + 20) (wsz E + 40)) c (lowBlock j (kfold {at = pa} ds F alg) ev)
-  armOr ds j F {E} {pa = pa} alg ev (just (store-map (srfold n c))) =
-    rfCode j (wsz E) (cellW (muLay F) (wsz (LF∙ F (μt F)))) (svC n (wsz E + 20) (wsz E + 30)) c (lowBlock j (kfold {at = pa} ds F alg) ev)
+  armOr ds j F {E} {pa = pa} alg ev (just (store-map m)) =
+    backCode j (wsz E) (Data.List.upTo (wsz E) ++ wsz E ∷ []) (ownedAfter (cellW (muLay F) (wsz (LF∙ F (μt F)))) m) m (lowBlock j (kfold {at = pa} ds F alg) ev)
   armOr ds j F {pa = pa} alg ev nothing             = lowBlock j (kfold {at = pa} ds F alg) ev
 
   -- the same, by what `CoreOpt.Recognise.Monoid.monoidFold?` read (the verdict it gives, `Recognise.Verdict.foldVerdict`):
@@ -1193,7 +1142,7 @@ module Lowering (U : Univ)
             → Maybe Verdict → VFun ℕ
   lentArmOr ds j F {E} p alg ev (just (forward-monoid r)) = lentFoldFun j (wsz E) r
   lentArmOr ds j F {pa = pa} p alg ev (just (general _))  = lowBlock j (kbfold {at = pa} ds F p alg) ev
-  lentArmOr ds j F {E} {pa = pa} p alg ev (just (store-map m)) = lentStoreOr j (wsz E) m (lowBlock j (kbfold {at = pa} ds F p alg) ev)
+  lentArmOr ds j F {E} {pa = pa} p alg ev (just (store-map m)) = lentBackOr j (wsz E) m (lowBlock j (kbfold {at = pa} ds F p alg) ev)
   lentArmOr ds j F {pa = pa} p alg ev nothing             = lowBlock j (kbfold {at = pa} ds F p alg) ev
 
   -- the same, by what `Recognise.Verdict.lentRead` read: the proofs case on `lentRead`, and `blockFun` of a lent
