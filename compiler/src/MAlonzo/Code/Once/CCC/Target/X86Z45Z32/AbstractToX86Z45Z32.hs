@@ -1139,7 +1139,7 @@ d_compile'45'abstract_190 v0
                -> coe MAlonzo.Code.Agda.Builtin.List.C_'91''93'_16
              MAlonzo.Code.Once.CCC.Machine.SMCore.C_r'45'sigop_858 v2 v3 v4 v5 v6
                -> coe
-                    MAlonzo.Code.Once.CCC.Target.X86Z45Z32.RegSigop.du_rsigop'45'x86'45'32_120
+                    MAlonzo.Code.Once.CCC.Target.X86Z45Z32.RegSigop.du_rsigop'45'x86'45'32_128
                     (coe v4)
                     (coe
                        MAlonzo.Code.Data.List.Base.du_map_22 (coe d_ropnd'45'of_172)

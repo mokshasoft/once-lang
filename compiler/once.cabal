@@ -127,6 +127,7 @@ library
       MAlonzo.Code.Once.LinCore.VCode.Compile.LiveFunctions
       MAlonzo.Code.Once.LinCore.VCode.Compile.SameOp
       MAlonzo.Code.Once.LinCore.VCode.Compile.Z90ZfJoin
+      MAlonzo.Code.Once.LinCore.VCode.Compile.LitFuse
       MAlonzo.Code.Once.LinCore.VCode.Show
       MAlonzo.Code.Once.LinCore.VCode.Compile.FrameSize
       MAlonzo.Code.Once.LinCore.VCode.Compile.Slot

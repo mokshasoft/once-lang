@@ -105,7 +105,7 @@ arch = record
   { Reg = Reg ; Opnd = Operand ; Ins = Instr
   ; eqR = eqR ; regO = reg ; immO = imm ; regOf = regOf ; immOf = immOf ; readsO = readsO
   ; movI = mov ; addI = add ; subI = sub ; mulI = imul ; divI = Divide.divide div-arch
-  ; addR3 = λ t a b → leax t a b 1 0 ; addN3 = leai ; mulN3 = mulN
+  ; addR3 = λ t a b → leax t a b 1 0 ; addRK3 = λ t a b k → leax t a b 1 k ; addN3 = leai ; mulN3 = mulN
   ; scaled = scaled ; scaleN3 = scaleN3 ; cmpI = cmpI ; trapI = ud2
   ; spare = edx ; imm-bound = imm32-bound }
 

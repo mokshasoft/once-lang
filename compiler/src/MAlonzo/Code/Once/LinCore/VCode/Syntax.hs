@@ -351,7 +351,7 @@ du_run_356 v0 v1 v2
         -> coe
              MAlonzo.Code.Data.Bool.Base.du_if_then_else__44
              (coe
-                MAlonzo.Code.Once.CCC.Machine.Flat.d_gate'45'ok_1250 (coe v0)
+                MAlonzo.Code.Once.CCC.Machine.Flat.d_gate'45'ok_1234 (coe v0)
                 (coe v1) (coe v3) (coe v4))
              (coe
                 C_mem_348
@@ -1032,14 +1032,14 @@ du_pushM_534 v0 v1 v2
         -> coe
              C_mem_348
              (coe
-                MAlonzo.Code.Once.CCC.Machine.Flat.d_push'45'mem_2388 (coe v0)
+                MAlonzo.Code.Once.CCC.Machine.Flat.d_push'45'mem_2372 (coe v0)
                 (coe v1)
                 (coe
-                   MAlonzo.Code.Once.CCC.Machine.Flat.d_enter'45'frame_1354 (coe v0)
+                   MAlonzo.Code.Once.CCC.Machine.Flat.d_enter'45'frame_1338 (coe v0)
                    (coe (1 :: Integer)) (coe v4))
                 (coe v3))
              (coe
-                MAlonzo.Code.Once.CCC.Machine.Flat.d_enter'45'frame_1354 (coe v0)
+                MAlonzo.Code.Once.CCC.Machine.Flat.d_enter'45'frame_1338 (coe v0)
                 (coe (1 :: Integer)) (coe v4))
       _ -> MAlonzo.RTE.mazUnreachableError
 -- Once.LinCore.VCode.Syntax.Step.pushIf
@@ -1186,7 +1186,7 @@ du_popM_568 v0
                       (coe v2))
                    (coe (1 :: Integer)))
                 (coe
-                   MAlonzo.Code.Once.CCC.Machine.Flat.du_by'45'push_1372
+                   MAlonzo.Code.Once.CCC.Machine.Flat.du_by'45'push_1356
                    (coe
                       MAlonzo.Code.Once.CCC.Machine.SMCore.d_saved'45'frames_1564
                       (coe v2))
@@ -1194,7 +1194,7 @@ du_popM_568 v0
              (coe
                 C_mem_348
                 (coe
-                   MAlonzo.Code.Once.CCC.Machine.Flat.du_pop'45'mem_2434
+                   MAlonzo.Code.Once.CCC.Machine.Flat.du_pop'45'mem_2418
                    (coe MAlonzo.Code.Once.CCC.Machine.SMCore.C_Output_58)
                    (coe
                       MAlonzo.Code.Once.CCC.Machine.SMCore.d_stackMem_1066 v1
@@ -1203,7 +1203,7 @@ du_popM_568 v0
                       (0 :: Integer))
                    v1)
                 (coe
-                   MAlonzo.Code.Once.CCC.Machine.Flat.du_leave'45'frame_1386
+                   MAlonzo.Code.Once.CCC.Machine.Flat.du_leave'45'frame_1370
                    (coe v2)))
              (coe
                 C_mem_348
@@ -2433,10 +2433,10 @@ du_enterM_1042 v0 v1 v2
                 (coe MAlonzo.Code.Once.CCC.Machine.SMCore.d_faulted_1076 (coe v3))
                 (coe MAlonzo.Code.Once.CCC.Machine.SMCore.d_rdead_1078 (coe v3)))
              (coe
-                MAlonzo.Code.Once.CCC.Machine.Flat.d_grow'45'frame_1862 (coe v0)
+                MAlonzo.Code.Once.CCC.Machine.Flat.d_grow'45'frame_1846 (coe v0)
                 (coe v1)
                 (coe
-                   MAlonzo.Code.Once.CCC.Machine.Flat.d_enter'45'call_1360 (coe v0)
+                   MAlonzo.Code.Once.CCC.Machine.Flat.d_enter'45'call_1344 (coe v0)
                    (coe v4)))
       _ -> MAlonzo.RTE.mazUnreachableError
 -- Once.LinCore.VCode.Syntax.Machine.leaveM
@@ -2461,7 +2461,7 @@ du_leaveM_1052 v0 v1
              (coe
                 MAlonzo.Code.Data.Bool.Base.d__'8743'__24
                 (coe
-                   MAlonzo.Code.Once.CCC.Machine.Flat.du_by'45'call_1368
+                   MAlonzo.Code.Once.CCC.Machine.Flat.du_by'45'call_1352
                    (coe MAlonzo.Code.Once.CCC.Machine.SMCore.d_marks_1576 (coe v3)))
                 (coe
                    eqInt (coe v0)
@@ -2471,7 +2471,7 @@ du_leaveM_1052 v0 v1
              (coe
                 C_mem_348 (coe v2)
                 (coe
-                   MAlonzo.Code.Once.CCC.Machine.Flat.du_leave'45'frame_1386
+                   MAlonzo.Code.Once.CCC.Machine.Flat.du_leave'45'frame_1370
                    (coe v3)))
              (coe
                 C_mem_348

@@ -109,6 +109,11 @@ record TwoAddrSem (A : TwoAddrArch) : Set₁ where
                  → Σ S (λ s′ → Steps s (scaleN3 t a n k ∷ []) s′
                              × (get s′ t ≡ OnceWord.Width._⊕_ bits (OnceWord.Width._⊗_ bits (get s a) (OnceWord.Width.fromℤ bits (+ n))) (OnceWord.Width.fromℤ bits (+ k)))
                              × (∀ r → eqR r t ≡ false → get s′ r ≡ get s r) × Same s s′)
+    -- `t := a + b + k`
+    addRK3-step : ∀ s t a b k
+                → Σ S (λ s′ → Steps s (addRK3 t a b k ∷ []) s′
+                            × (get s′ t ≡ OnceWord.Width._⊕_ bits (OnceWord.Width._⊕_ bits (get s a) (get s b)) (OnceWord.Width.fromℤ bits (+ k)))
+                            × (∀ r → eqR r t ≡ false → get s′ r ≡ get s r) × Same s s′)
     -- `t := a / n` or `a % n`, `n` a literal ≥ 1 below the bound, of a word (D397)
     div-step : ∀ s t a k b → suc k < imm-bound → get s a < OnceWord.Width.modulus bits
              → Σ S (λ s′ → Steps s (divI t a (suc k) b) s′ × (get s′ t ≡ opW bits (divOp b) (get s a) (OnceWord.Width.fromℤ bits (+ suc k)))
@@ -123,7 +128,7 @@ module Run {A : TwoAddrArch} (M : TwoAddrSem A) where
   open TwoAddrArch A
   open Regs A
   open TwoAddrSem M
-  open TwoAddr A using (nth; opnd; readsL; readsR; swap1; swap; movReg; movIn; Step; op; scale; steps; addOn; mulOn; opOn; stepOn; stepsOn; firstOn; chainInto; startsIn; past1; readLate; chainSwapped; chainCode)
+  open TwoAddr A using (nth; opnd; readsL; readsR; swap1; swap; movReg; movIn; Step; op; scale; sum; steps; addOn; sumOn; mulOn; opOn; stepOn; stepsOn; firstOn; chainInto; startsIn; past1; readLate; chainSwapped; chainCode)
 
   -- the registers but `t` and those of `K`, as in `s`
   Kept : S → S → Reg → List Reg → Set
@@ -240,6 +245,8 @@ module Run {A : TwoAddrArch} (M : TwoAddrSem A) where
     -- a product by a factor an address takes, alone or with the literal added to it
     m-sc  : ∀ {n os ss} → scaled n ≡ true → Merge os ss → Merge ((cmul , limm n) ∷ os) (scale n 0 ∷ ss)
     m-sca : ∀ {n k os ss} → scaled n ≡ true → Merge os ss → Merge ((cmul , limm n) ∷ (cadd , limm k) ∷ os) (scale n k ∷ ss)
+    -- a sum and the literal added to it
+    m-sum : ∀ {i k os ss} → Merge os ss → Merge ((cadd , lword i) ∷ (cadd , limm k) ∷ os) (sum i k ∷ ss)
 
   private
     mul-merge : ∀ n {os ss} b → scaled n ≡ b → Merge os ss → Merge ((cmul , limm n) ∷ os) ((if b then scale n 0 else op cmul (limm n)) ∷ ss)
@@ -253,7 +260,15 @@ module Run {A : TwoAddrArch} (M : TwoAddrSem A) where
 
   merge : ∀ os → Merge os (steps os)
   merge []                                    = m-[]
-  merge ((cadd , l) ∷ os)                     = m-op (merge os)
+  merge ((cadd , limm n) ∷ os)                = m-op (merge os)
+  merge ((cadd , lword i) ∷ [])               = m-op m-[]
+  merge ((cadd , lword i) ∷ (cadd , limm k) ∷ os)  = m-sum (merge os)
+  merge ((cadd , lword i) ∷ (cadd , lword j) ∷ os) = m-op (merge ((cadd , lword j) ∷ os))
+  merge ((cadd , lword i) ∷ (csub , l) ∷ os)  = m-op (merge ((csub , l) ∷ os))
+  merge ((cadd , lword i) ∷ (cmul , l) ∷ os)  = m-op (merge ((cmul , l) ∷ os))
+  merge ((cadd , lword i) ∷ (cdiv , l) ∷ os)  = m-op (merge ((cdiv , l) ∷ os))
+  merge ((cadd , lword i) ∷ (crem , l) ∷ os)  = m-op (merge ((crem , l) ∷ os))
+  merge ((cadd , lword i) ∷ (ccmp o , l) ∷ os) = m-op (merge ((ccmp o , l) ∷ os))
   merge ((csub , l) ∷ os)                     = m-op (merge os)
   merge ((cdiv , l) ∷ os)                     = m-op (merge os)
   merge ((crem , l) ∷ os)                     = m-op (merge os)
@@ -327,6 +342,23 @@ module Run {A : TwoAddrArch} (M : TwoAddrSem A) where
       go nothing  (just k) er en = by K (eqR a t) here′ (λ _ → at K (cong (opW bits cadd (get s a)) (imm-word s en v)) (wide K (addN3-step s t a k)))
       go nothing  nothing  er en = by K (eqR a t) here′ (λ _ → moved′ s t a K (λ s′ m →
         at K (cong (λ q → opW bits cadd q w) (proj₁ (proj₂ m))) (wide K (add-step s′ t o w (v′ s′ m)))))
+
+  private
+    -- then the literal added in place
+    plusK : ∀ K {s is t v} k → Into s s is t K v → Into s s (is ++ addI (regO t) (immO k) ∷ []) t K (opW bits cadd v (OnceWord.Width.fromℤ bits (+ k)))
+    plusK K {s} {t = t} {v} k (s₁ , st₁ , w₁ , kp₁ , sm₁) =
+      let (s₂ , st₂ , w₂ , kp₂ , sm₂) = add-step s₁ t (immO k) (OnceWord.Width.fromℤ bits (+ k)) (val-imm s₁ k)
+      in s₂ , steps-++ st₁ st₂ , trans w₂ (cong (λ q → opW bits cadd q (OnceWord.Width.fromℤ bits (+ k))) w₁)
+         , (λ r e c → trans (kp₂ r e) (kp₁ r e c)) , same-trans sm₁ sm₂
+
+  -- `t := a + o + k`
+  sumOn-run : ∀ rs s t a K o w k → Holds s t a o w → ∀ mr → regOf o ≡ mr
+            → Into s s (sumOn rs t a o mr k) t K (opW bits cadd (opW bits cadd (get s a) w) (OnceWord.Width.fromℤ bits (+ k)))
+  sumOn-run rs s t a K o w k (v , v′) (just b) er =
+    by K (eqR a t)
+      (λ e → plusK K k (at K (cong (λ q → opW bits cadd (get s q) w) (sym (eqR-true e))) (wide K (add-step s t o w v))))
+      (λ _ → at K (cong (λ q → opW bits cadd (opW bits cadd (get s a) q) (OnceWord.Width.fromℤ bits (+ k))) (reg-word s er v)) (wide K (addRK3-step s t a b k)))
+  sumOn-run rs s t a K o w k h nothing er = plusK K k (addOn-run rs s t a K o w h nothing (immOf o) er refl)
 
   mulOn-run : ∀ s t a K o w → Holds s t a o w → ∀ mn → immOf o ≡ mn → Into s s (mulOn t a o mn) t K (opW bits cmul (get s a) w)
   mulOn-run s t a K o w (v , v′) mn en = go mn en
@@ -426,6 +458,11 @@ module Run {A : TwoAddrArch} (M : TwoAddrSem A) where
       let x = scale-run lv s t a K n k e
       in then {K = K} sm kp x (λ sm′ kp′ g → stepsOn-run rs lv s₀ (I.post K x) t K m sm′ kp′ g
                                  (wordB cadd (wordB cmul ga (litB lv n)) (litB lv k)) rd (tailO (tailO p)))
+    from-run rs lv s₀ s t a K (m-sum {i} {k} {os} m) sm kp ga hv rd p =
+      let lb = leafB s₀ rs lv (lword i) (proj₁ (Ops.words p))
+          x = sumOn-run rs s t a K (nth rs i) (lv i) k hv (regOf (nth rs i)) refl
+      in then {K = K} sm kp x (λ sm′ kp′ g → stepsOn-run rs lv s₀ (I.post K x) t K m sm′ kp′ g
+                                 (wordB cadd (wordB cadd ga lb) (litB lv k)) rd (tailO (tailO p)))
 
     stepsOn-run : ∀ rs lv s₀ s t K {os ss acc} → Merge os ss → Same s₀ s → Kept s₀ s t K → get s t ≡ acc → acc < Mod
                 → readsR rs t os ≡ false → Ops rs lv s₀ t K os

@@ -49,6 +49,8 @@ record TwoAddrArch : Set₁ where
     addN3 mulN3 : Reg → Reg → ℕ → Ins
     scaled    : ℕ → Bool
     scaleN3   : Reg → Reg → ℕ → ℕ → Ins
+    -- (plan 0.159 P1) `t := a + b + k`: a sum and the literal added to it, one instruction (x86's `lea k(a,b)`)
+    addRK3    : Reg → Reg → Reg → ℕ → Ins
     -- PROTOTYPE (plan 0.165 step 1): `t := (t o src)` as a 0/1 word (x86: `cmp; setcc` into the spare's low
     -- byte, `movzx`)
     cmpI      : CmpOp → Reg → Opnd → List Ins
@@ -98,10 +100,12 @@ module TwoAddr (A : TwoAddrArch) where
   movIn : Reg → Opnd → List Ins
   movIn t o = movReg t (regOf o) o
 
-  -- a product by a factor an address takes and the literal added to it are one operation
+  -- a product by a factor an address takes and the literal added to it are one operation; so are a sum and the
+  -- literal added to it (operand `i`, the literal `k`)
   data Step : Set where
     op    : COp → Leaf → Step
     scale : ℕ → ℕ → Step
+    sum   : ℕ → ℕ → Step
 
   stepOf : COp × Leaf → Step
   stepOf (cmul , limm n) = if scaled n then scale n 0 else op cmul (limm n)
@@ -111,6 +115,7 @@ module TwoAddr (A : TwoAddrArch) where
   steps : List (COp × Leaf) → List Step
   steps ((cmul , limm n) ∷ (cadd , limm k) ∷ os) =
     if scaled n then scale n k ∷ steps os else op cmul (limm n) ∷ op cadd (limm k) ∷ steps os
+  steps ((cadd , lword i) ∷ (cadd , limm k) ∷ os) = sum i k ∷ steps os
   {-# CATCHALL #-}
   steps (o ∷ os) = stepOf o ∷ steps os
   steps []       = []
@@ -142,9 +147,15 @@ module TwoAddr (A : TwoAddrArch) where
   opOn rs t a crem (lword i) = trapI ∷ []
   opOn rs t a (ccmp o) l     = movIn t (regO a) ++ cmpI o t (opnd rs l)
 
+  -- `t := a + o + k`: one instruction where `o` is a register and `a` is not `t`; else the sum, then the literal
+  sumOn : List Opnd → Reg → Reg → Opnd → Maybe Reg → ℕ → List Ins
+  sumOn rs t a o (just b) k = if eqR a t then addI (regO t) o ∷ addI (regO t) (immO k) ∷ [] else addRK3 t a b k ∷ []
+  sumOn rs t a o nothing  k = addOn rs t a o nothing (immOf o) ++ addI (regO t) (immO k) ∷ []
+
   stepOn : List Opnd → Reg → Reg → Step → List Ins
   stepOn rs t a (op o l)    = opOn rs t a o l
   stepOn rs t a (scale n k) = scaleN3 t a n k ∷ []
+  stepOn rs t a (sum i k)   = sumOn rs t a (nth rs i) (regOf (nth rs i)) k
 
   stepsOn : List Opnd → Reg → List Step → List Ins
   stepsOn rs t []       = []
@@ -226,6 +237,7 @@ module TwoAddr (A : TwoAddrArch) where
       pan : ∀ t a k → P (addN3 t a k)
       pmn : ∀ t a n → P (mulN3 t a n)
       psc : ∀ t a n k → P (scaleN3 t a n k)
+      prk : ∀ t a b k → P (addRK3 t a b k)
       pt  : P trapI
       pdv : ∀ t a n b → All P (divI t a n b)
       pcm : ∀ o t b → Q b → All P (cmpI o t b)
@@ -273,9 +285,14 @@ module TwoAddr (A : TwoAddrArch) where
     opOn-all qs t a crem (lword i) = pt ∷ []
     opOn-all qs t a (ccmp o) l     = ++⁺ (movIn-all t _ (qr a)) (pcm o t _ (opndQ qs l))
 
+    sumOn-all : ∀ rs t a o → Q o → ∀ mr k → All P (sumOn rs t a o mr k)
+    sumOn-all rs t a o q (just b) k = either (eqR a t) (pa _ _ (qr t) q ∷ pa _ _ (qr t) (qi k) ∷ []) (prk t a b k ∷ [])
+    sumOn-all rs t a o q nothing  k = ++⁺ (addOn-all rs t a o q nothing (immOf o)) (pa _ _ (qr t) (qi k) ∷ [])
+
     stepOn-all : ∀ {rs} → All Q rs → ∀ t a s → All P (stepOn rs t a s)
     stepOn-all qs t a (op o l)    = opOn-all qs t a o l
     stepOn-all qs t a (scale n k) = psc t a n k ∷ []
+    stepOn-all {rs} qs t a (sum i k) = sumOn-all rs t a (nth rs i) (nthQ qs i) (regOf (nth rs i)) k
 
     stepsOn-all : ∀ {rs} → All Q rs → ∀ t os → All P (stepsOn rs t os)
     stepsOn-all qs t []       = []

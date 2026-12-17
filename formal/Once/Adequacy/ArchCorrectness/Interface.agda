@@ -52,6 +52,8 @@ open import Once.Adequacy.MachineTrace using (Step; module Machine)
 open import Once.Denotation.ProgramTrace using (⟦_⟧IRᵗ)
 open import Once.Arith.Machine.IR using (ArithBlock)
 open import Once.Adequacy.BlockTable using (SigNamed)
+import Once.SigOp.Info
+import Data.Bool.Base
 open import Once.Target.Backend using (Backend; module Backend; file-table)
 open import Once.CCC.Codegen.ImageExterns using (ImageWF)
 open import Once.SigOp.Info using (SigOpInfo; External; module SigOpInfo)
@@ -100,6 +102,11 @@ record ArchSim (o : CanonicalName) (B : Backend) : Set₁ where
     -- …and its register ops read a compare's operand from memory as the machine does (decision B: the
     -- file's `Compile.ImageAndFile.joinV` fires at the backend's flag, the route's laws at the machine's)
     memop-eq    : RegOps.mem-opnd (Backend.reg-ops B) ≡ FrameSemantics.fs-memop FS
+    -- …computes inline and kills as the machine says (plan 0.159 P1: the file's `VCode.Compile.LitFuse` decides at the
+    -- backend's ops, its laws read the machine's gate)
+    rsig-eq     : ∀ {X Y} (si : Once.SigOp.Info.SigOpInfo X Y) ls
+                → FrameSemantics.fs-rsig FS si ls ≡ Data.Bool.Base._∨_ (RegOps.inline (Backend.reg-ops B) si) (RegOps.inlineL (Backend.reg-ops B) si ls)
+    rkill-eq    : ∀ {X Y} (si : Once.SigOp.Info.SigOpInfo X Y) ls → FrameSemantics.fs-rkill FS si ls ≡ RegOps.rkill (Backend.reg-ops B) si ls
     entry-frame : FrameSemantics.Frame FS
     entry-regs  : Registers FS
 

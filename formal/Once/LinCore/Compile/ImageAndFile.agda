@@ -30,6 +30,7 @@ import Data.Nat.Properties
 import Once.LinCore.VCode.Syntax
 open import Once.CCC.Machine.SMCore using (AbstractTrace)
 import Once.LinCore.VCode.Compile.ZfJoin
+import Once.LinCore.VCode.Compile.LitFuse
 open import Once.CCC.Codegen.RoomChecks using (module Rooms)
 open import Once.Spec.Name using (CanonicalName)
 open import Once.Arith.Machine.IR using (ArithBlock)
@@ -225,10 +226,12 @@ expandV : Bool → Once.CCC.Codegen.AllocExpandClasses.Alloc → AbstractTrace �
 expandV true  a im = expandO a im
 expandV false a im = expandO a (Once.CCC.Codegen.AllocExpand.outline (Once.CCC.Codegen.AllocExpandClasses.dsizes im) im)
 
--- ★ decision B: the file's first pass, the compare with 0 the arithmetic before it made (`VCode.Compile.ZfJoin`),
--- at the backend's memop flag (proved: `Apex.Arch.ZfJoin`)
+-- ★ decision B: the file's passes: a literal added to an answer as part of its op (`VCode.Compile.LitFuse`, plan 0.159
+-- P1), then the compare with 0 the arithmetic before it made (`VCode.Compile.ZfJoin`), at the backend's memop flag
+-- (proved: `Apex.Arch.LitFuse`, `Apex.Arch.ZfJoin`)
 joinV : Backend → AbstractTrace → AbstractTrace
-joinV B im = Once.LinCore.VCode.Compile.ZfJoin.zfJoin (Once.CCC.Machine.SMCore.RegOps.mem-opnd (Backend.reg-ops B)) im
+joinV B im = Once.LinCore.VCode.Compile.ZfJoin.zfJoin (Once.CCC.Machine.SMCore.RegOps.mem-opnd (Backend.reg-ops B))
+               (Once.LinCore.VCode.Compile.LitFuse.Pass.fuse (Once.CCC.Machine.SMCore.RegOps.mem-opnd (Backend.reg-ops B)) (Backend.reg-ops B) (Backend.code-size B) im)
 
 -- ★ the file of an image `im` (`imageAtV`), its externs `ex`
 fileAtᵛ : (CanonicalName → ℕ) → (B : Backend) → Once.CCC.Codegen.AllocExpandClasses.Alloc → Bool → List CompiledSrc → ∀ {T : Type} → T <: EffUU

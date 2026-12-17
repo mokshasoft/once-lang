@@ -126,7 +126,7 @@ module ChainZero {A : TwoAddrArch} (M : TwoAddrSem A) (act : TwoAddrArch.Ins A �
   open TwoAddrArch A
   open TwoAddrSem M using (eqR-true)
   open TwoAddr A using (opnd; movIn; op; scale; stepOn; stepsOn; firstOn; chainInto; readLate; chainSwapped; swap; chainCode)
-  open Run M using (Merge; m-[]; m-op; m-sc; m-sca; merge)
+  open Run M using (Merge; m-[]; m-op; m-sc; m-sca; m-sum; merge)
   open Walk eqR act
 
   module Ends (eqR-refl : ∀ r → eqR r r ≡ true) (regOf-reg : ∀ r → regOf (regO r) ≡ just r)
@@ -138,6 +138,7 @@ module ChainZero {A : TwoAddrArch} (M : TwoAddrSem A) (act : TwoAddrArch.Ins A �
       from-zero rs t a m             (m-op mg)    l               = op-zero rs t a m l mg
       from-zero rs t a m {st = st} {ss} (m-sc _ mg)  (lz-∷ l)        = past rs t a m st ss mg l
       from-zero rs t a m {st = st} {ss} (m-sca _ mg) (lz-∷ (lz-∷ l)) = past rs t a m st ss mg l
+      from-zero rs t a m {st = st} {ss} (m-sum mg)   (lz-∷ (lz-∷ l)) = past rs t a m st ss mg l
 
       op-zero : ∀ rs t a m {o x os ss} → LastZ ((o , x) ∷ os) → Merge os ss → walk m (stepOn rs t a (op o x) ++ stepsOn rs t ss) ≡ just t
       op-zero rs t a m (lz-sub {x}) m-[] =

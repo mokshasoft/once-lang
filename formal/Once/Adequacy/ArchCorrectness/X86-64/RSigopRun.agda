@@ -342,6 +342,10 @@ module Blocks (prog : Program) where
   add-r3 : ∀ d x y f → M.Blk prog (leax d x y 1 0 ∷ []) f (M.upd prog f d (f x W.⊕ f y))
   add-r3 d x y f = to d (AW.sum-form (f x) (f y)) (lea-r d x y 1 0 f)
 
+  -- a sum and a literal in a third register
+  add-rk3 : ∀ d x y k f → M.Blk prog (leax d x y 1 k ∷ []) f (M.upd prog f d (f x W.⊕ f y W.⊕ W.norm k))
+  add-rk3 d x y k f = to d (AW.sum-k-form (f x) (f y) k) (lea-r d x y 1 k f)
+
   add-n3 : ∀ d x k f → M.Blk prog (leai d x k ∷ []) f (M.upd prog f d (f x W.⊕ W.norm k))
   add-n3 d x k f = wr-blk prog _ d (λ s → readReg (regs s) x W.⊕ W.norm k) flags f _ (λ s ft → fetch-exec {prog} ft) (λ s R → cong (W._⊕ W.norm k) (R x)) (λ _ _ _ → tt)
 
@@ -513,6 +517,7 @@ x86-64-sem prog = record
   ; addN3-step = λ s t a k → wr-post prog s t (Blocks.add-n3 prog t a k _)
   ; mulN3-step = λ s t a n → wr-post prog s t (Blocks.mul-rn prog t a n _)
   ; scaleN3-step = λ s t a n k e → wr-post prog s t (Blocks.scale-r prog t a n k _ e)
+  ; addRK3-step = λ s t a b k → wr-post prog s t (Blocks.add-rk3 prog t a b k _)
   ; clob = clob
   ; div-step = div-step prog
   ; cmp-step = cmp-step prog

@@ -29,10 +29,17 @@ private
 ⊕-0 : ∀ w → w < modulus → w ⊕ norm 0 ≡ w
 ⊕-0 w lt = trans (L.⊕-normʳ w 0) (trans (cong norm (+-identityʳ w)) (L.norm-id lt))
 
+-- `b + i·1`
+sum-1 : ∀ x y → x ⊕ y ⊗ norm 1 ≡ x ⊕ y
+sum-1 x y = trans (cong (x ⊕_) (trans (⊗-normʳ y 1) (cong norm (*-identityʳ y)))) (L.⊕-normʳ x y)
+
 -- `b + i·1 + 0`
 sum-form : ∀ x y → x ⊕ y ⊗ norm 1 ⊕ norm 0 ≡ x ⊕ y
-sum-form x y = trans (⊕-0 (x ⊕ y ⊗ norm 1) (L.norm-range (x + y ⊗ norm 1)))
-                 (trans (cong (x ⊕_) (trans (⊗-normʳ y 1) (cong norm (*-identityʳ y)))) (L.⊕-normʳ x y))
+sum-form x y = trans (⊕-0 (x ⊕ y ⊗ norm 1) (L.norm-range (x + y ⊗ norm 1))) (sum-1 x y)
+
+-- `b + i·1 + k`
+sum-k-form : ∀ x y k → x ⊕ y ⊗ norm 1 ⊕ norm k ≡ x ⊕ y ⊕ norm k
+sum-k-form x y k = cong (_⊕ norm k) (sum-1 x y)
 
 -- `a + a·p` is `a·(1+p)`
 scale-form : ∀ x p → x ⊕ x ⊗ norm p ≡ x ⊗ norm (suc p)

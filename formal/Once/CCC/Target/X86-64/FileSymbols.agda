@@ -107,7 +107,7 @@ private
   each-clean = record
     { qr = ns-reg ; qi = ns-imm
     ; pm = mov-clean ; pa = λ _ _ _ _ → (λ _ → refl) , refl ; ps = λ _ _ _ _ → (λ _ → refl) , refl ; pml = λ _ _ _ → (λ _ → refl) , refl
-    ; par = λ _ _ _ → (λ _ → refl) , refl ; pan = λ _ _ _ → (λ _ → refl) , refl ; pmn = mul-clean ; psc = λ _ _ _ _ → (λ _ → refl) , refl
+    ; par = λ _ _ _ → (λ _ → refl) , refl ; pan = λ _ _ _ → (λ _ → refl) , refl ; pmn = mul-clean ; psc = λ _ _ _ _ → (λ _ → refl) , refl ; prk = λ _ _ _ _ → (λ _ → refl) , refl
     ; pt = (λ _ → refl) , refl
     ; pdv = Once.Arith.Machine.ReciprocalEach.Only.divide-all RSig.div-arch Clean div-clean
     ; pcm = λ o t b q → cmp-clean t b q ∷ ((λ _ → refl) , refl) ∷ ((λ _ → refl) , refl) ∷ [] }

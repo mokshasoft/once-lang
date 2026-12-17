@@ -153,7 +153,7 @@ du_fileOf'7515''8321'_88 v0 v1 v2 v3 v4 v5 v6 v7 v8
          (coe
             MAlonzo.Code.Once.LinCore.Compile.ImageAndFile.du_opsAt_52 (coe v3)
             (coe v2)
-            (coe MAlonzo.Code.Once.Target.Backend.d_reg'45'ops_38 (coe v1)))
+            (coe MAlonzo.Code.Once.Target.Backend.d_reg'45'ops_40 (coe v1)))
          (coe v5) (coe v6) (coe v7) (coe v8))
 -- Once.LinCore.Compile.Driver.mainAtᵛ
 d_mainAt'7515'_108 ::
@@ -315,7 +315,7 @@ d_coreAt'7515'_226 v0 v1 v2 v3 v4 v5 v6
              (coe
                 d_toFileOf_10 (coe v0)
                 (coe
-                   MAlonzo.Code.Once.Target.Backend.d_empty_34
+                   MAlonzo.Code.Once.Target.Backend.d_empty_36
                    (coe MAlonzo.Code.Once.Target.Backends.d_backend_6 (coe v0))))
       _ -> MAlonzo.RTE.mazUnreachableError
 -- Once.LinCore.Compile.Driver.coreAfterᵛ
@@ -418,7 +418,7 @@ du_fileOf'7515''7512''8321'_318 v0 v1 v2 v3 v4 v5 v6 v7
          (coe
             MAlonzo.Code.Once.LinCore.Compile.ImageAndFile.du_opsAt_52 (coe v2)
             (coe v1)
-            (coe MAlonzo.Code.Once.Target.Backend.d_reg'45'ops_38 (coe v0)))
+            (coe MAlonzo.Code.Once.Target.Backend.d_reg'45'ops_40 (coe v0)))
          (coe v4) (coe v7) (coe v5) (coe v6))
 -- Once.LinCore.Compile.Driver.mainAtᵛᵘ
 d_mainAt'7515''7512'_326 ::
@@ -494,7 +494,7 @@ d_coreAt'7515''7512'_374 v0 v1 v2 v3 v4 v5
              (coe
                 d_toFileOf_10 (coe v0)
                 (coe
-                   MAlonzo.Code.Once.Target.Backend.d_empty_34
+                   MAlonzo.Code.Once.Target.Backend.d_empty_36
                    (coe MAlonzo.Code.Once.Target.Backends.d_backend_6 (coe v0))))
       _ -> MAlonzo.RTE.mazUnreachableError
 -- Once.LinCore.Compile.Driver.coreAfterᵛᵘ

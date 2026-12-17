@@ -189,7 +189,7 @@ private
   chain-nl = record
     { qr = λ _ → Data.Unit.tt ; qi = λ _ → Data.Unit.tt
     ; pm = λ _ _ _ _ → refl ; pa = λ _ _ _ _ → refl ; ps = λ _ _ _ _ → refl ; pml = λ _ _ _ → refl
-    ; par = λ _ _ _ → refl ; pan = λ _ _ _ → refl ; pmn = mul-nl ; psc = λ _ _ _ _ → refl ; pt = refl
+    ; par = λ _ _ _ → refl ; pan = λ _ _ _ → refl ; pmn = mul-nl ; psc = λ _ _ _ _ → refl ; prk = λ _ _ _ _ → refl ; pt = refl
     ; pdv = Once.Arith.Machine.ReciprocalEach.Only.divide-all RSig.div-arch NL div-nl
     ; pcm = λ _ _ _ _ → refl Data.List.Relation.Unary.All.∷ refl Data.List.Relation.Unary.All.∷ refl Data.List.Relation.Unary.All.∷ Data.List.Relation.Unary.All.[] }
 

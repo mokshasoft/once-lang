@@ -15,6 +15,7 @@ open import Data.List.Base using ([])
 open import Data.Product.Base using (proj₂)
 open import Once.Target.Backend using (Backend)
 open import Once.Compile.Emit using (entry-owner)
+import Data.List.Base
 import Once.CCC.Target.X86-64.File as F
 import Once.CCC.Target.X86-64.AbstractToX86 as L
 import Once.Arith.Backend.X86-64.Emit as A
@@ -28,4 +29,5 @@ backend = record
   ; empty = F.mkImage [] nothing [] []
   ; AsmWF = F.AsmWF
   ; reg-ops = R.reg-ops
+  ; code-size = λ i → Data.List.Base.length (L.compile-abstract i)
   }

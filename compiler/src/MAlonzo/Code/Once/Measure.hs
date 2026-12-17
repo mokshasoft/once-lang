@@ -575,7 +575,7 @@ d_im_112 v0 v1 v2 v3
       MAlonzo.Code.Once.LinCore.Compile.Driver.d_settingImage_606
       (coe du_dflt_108) (coe du_fmt_106 (coe v0))
       (coe
-         MAlonzo.Code.Once.Target.Backend.d_reg'45'ops_38
+         MAlonzo.Code.Once.Target.Backend.d_reg'45'ops_40
          (coe MAlonzo.Code.Once.Target.Backends.d_backend_6 (coe v0)))
       (coe MAlonzo.Code.Once.Target.Arch.d_arch'45'gp_64 (coe v0))
       (coe v1) (coe v2) (coe v3)
