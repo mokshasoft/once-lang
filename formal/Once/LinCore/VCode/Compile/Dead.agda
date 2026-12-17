@@ -85,6 +85,3 @@ deadA f = deadF (Once.LinCore.VCode.Compile.SameStore.sameF fmt (Once.LinCore.VC
 -- (`k`: the target's registers; a loop then has its own names for what calls outside it keep in the frame)
 deadB : ℕ → (ℕ → ℕ) → VFun ℕ → VFun ℕ
 deadB k cls f = Once.LinCore.VCode.Compile.Order.orderF fmt (Once.LinCore.VCode.Compile.LoopNames.namesF fmt k (Once.LinCore.VCode.Compile.LoopHeads.headsF fmt cls f))
-
-deadC : ℕ → (ℕ → ℕ) → VFun ℕ → VFun ℕ
-deadC k cls f = deadB k cls (deadA f)

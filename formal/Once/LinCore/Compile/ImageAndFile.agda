@@ -199,8 +199,17 @@ vcodeT et pm =
   vcodeV (Once.LinCore.CoreOpt.Pipeline.coreDefs fmt (Once.LinCore.Bridge.Program.Build.ETProg.defs et))
          (Once.LinCore.CoreOpt.Pipeline.coreTm fmt (Once.LinCore.Bridge.Program.Build.ETProg.defs et) (Once.LinCore.Bridge.Program.Build.mainCore fmt (Once.LinCore.Bridge.Program.Build.ETProg.rs et) pm))
 
+-- (which of its keys have a loop form)
+loopedV : ∀ {Γ} → Once.LinCore.Core.Syntax.Defs fmt Γ → Once.LinCore.Core.Syntax.LTm fmt Γ Once.LinCore.Core.Syntax.One Once.LinCore.Core.Syntax.One → List Bool
+loopedV ds f = Once.LinCore.VCode.Compile.Lower.ProgramV.looped fmt bw ds f (Once.LinCore.Image.Universe.univ fmt bw ds f) refl
+
+loopedT : Once.LinCore.Bridge.Program.Build.ETProg fmt → ∀ {T : Type} → T <: EffUU → List Bool
+loopedT et pm =
+  loopedV (Once.LinCore.CoreOpt.Pipeline.coreDefs fmt (Once.LinCore.Bridge.Program.Build.ETProg.defs et))
+          (Once.LinCore.CoreOpt.Pipeline.coreTm fmt (Once.LinCore.Bridge.Program.Build.ETProg.defs et) (Once.LinCore.Bridge.Program.Build.mainCore fmt (Once.LinCore.Bridge.Program.Build.ETProg.rs et) pm))
+
 reportAtV : List CompiledSrc → ∀ {T : Type} → T <: EffUU → String
-reportAtV tl pm = Once.LinCore.Compile.Report.reportText fmt bw (univT (Once.LinCore.Bridge.Program.Build.exprTable fmt tl) pm)
+reportAtV tl pm = Once.LinCore.Compile.Report.reportText fmt bw (univT (Once.LinCore.Bridge.Program.Build.exprTable fmt tl) pm) (loopedT (Once.LinCore.Bridge.Program.Build.exprTable fmt tl) pm)
   Data.String.++ vcodeT (Once.LinCore.Bridge.Program.Build.exprTable fmt tl) pm
 
 imageAtV : InlineOp → ℕ → List CompiledSrc → ∀ {T : Type} → T <: EffUU → AbstractTrace

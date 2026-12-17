@@ -334,14 +334,3 @@ d_deadB_448 v0 v1 v2 v3
          (coe
             MAlonzo.Code.Once.LinCore.VCode.Compile.LoopHeads.d_headsF_1050
             (coe v0) (coe v2) (coe v3)))
--- Once.LinCore.VCode.Compile.Dead.deadC
-d_deadC_456 ::
-  MAlonzo.Code.Once.Spec.Numerics.T_TargetNum_6 ->
-  Integer ->
-  (Integer -> Integer) ->
-  MAlonzo.Code.Once.LinCore.VCode.Syntax.T_VFun_228 ->
-  MAlonzo.Code.Once.LinCore.VCode.Syntax.T_VFun_228
-d_deadC_456 v0 v1 v2 v3
-  = coe
-      d_deadB_448 (coe v0) (coe v1) (coe v2)
-      (coe d_deadA_444 (coe v0) (coe v3))

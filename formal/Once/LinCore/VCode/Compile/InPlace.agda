@@ -39,14 +39,6 @@ meets : List ℕ → List ℕ → Bool
 meets []       ys = false
 meets (x ∷ xs) ys = memN x ys ∨ meets xs ys
 
--- the code's labels moved up by `b`
-upK : ℕ → VCode ℕ → VCode ℕ
-upK b (i ⨾ c)             = i ⨾ upK b c
-upK b (jmp l as)          = jmp (b + l) as
-upK b (brt t l₀ a₀ l₁ a₁) = brt t (b + l₀) a₀ (b + l₁) a₁
-upK b (ret xs)            = ret xs
-upK b leave               = leave
-
 ------------------------------------------------------------------------
 -- 1. ★ The step, in place: `x` the element's cell of `wC` words, `T` the folded tail's name, `c₀` its words' first name
 ------------------------------------------------------------------------

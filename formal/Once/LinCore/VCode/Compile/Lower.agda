@@ -431,10 +431,6 @@ module Lowering (U : Univ)
   seqI (i ∷ is) c = i ⨾ seqI is c
 
   -- a call's result: fresh names, the call, the continuation on them
-  -- (the join block filled with what follows; the code's state an argument: computed once)
-  joinK : ℕ → Nm → VCode ℕ → VCode ℕ × St → VCode ℕ × St
-  joinK K ys c (a , σ) = c , fill K (vblock ys a) σ
-
   callK : (Nm → VIns ℕ) → ℕ → (Nm → St → VCode ℕ × St) → St → VCode ℕ × St
   callK i w k σ = let r = freshN w σ in pre (i (proj₁ r) ∷ []) (k (proj₁ r) (proj₂ r))
 
@@ -1133,12 +1129,6 @@ module Lowering (U : Univ)
   armOr ds j F {E} {pa = pa} alg ev (just (store-map m)) =
     backCode j (wsz E) (Data.List.upTo (wsz E) ++ wsz E ∷ []) (ownedAfter (cellW (muLay F) (wsz (LF∙ F (μt F)))) m) m (lowBlock j (kfold {at = pa} ds F alg) ev)
   armOr ds j F {pa = pa} alg ev nothing             = lowBlock j (kfold {at = pa} ds F alg) ev
-
-  -- the same, by what `CoreOpt.Recognise.Monoid.monoidFold?` read (the verdict it gives, `Recognise.Verdict.foldVerdict`):
-  -- the arm proofs case on `monoidFold?`, and `blockFun` of a fold unfolds to this at `monoidFold? F alg`
-  monoidFoldOr : ∀ {Γ} (ds : Defs Γ) (j : ℕ) F {E A} {pa : SrcPath} (alg : Tm Γ E (LF∙ F A) A) → CIn (blockᴵ (kfold {at = pa} ds F alg))
-            → Maybe MonoidFold → VFun ℕ
-  monoidFoldOr ds j F alg ev m = armOr ds j F alg ev (just (monoidVerdict m (monoidWhy ds F alg)))
 
   -- ★ T3b S6b (D768): a lent fold block's function, by its key's verdict: the lent arm, else the image's code
   lentArmOr : ∀ {Γ} (ds : Defs Γ) (j : ℕ) F {E A} {pa : SrcPath} (p : lentOn ≡ Data.Bool.true)
@@ -2130,12 +2120,6 @@ module Lowering (U : Univ)
   {-# CATCHALL #-}
   blockFun j κ ev = lowBlock j κ ev
 
-  -- ★ the verdict picks the arm (a substitution into `blockFun`'s clause, not `refl` on the code)
-  pick-arm : ∀ {Γ} (ds : Defs Γ) (j : ℕ) F {E A} {pa : SrcPath} (alg : Tm Γ E (LF∙ F A) A) (ev : CIn (blockᴵ (kfold {at = pa} ds F alg))) {r}
-           → verdictOf (kfold {at = pa} ds F alg) ≡ just (forward-monoid r)
-           → blockFun j (kfold {at = pa} ds F alg) ev ≡ monoidFoldFun j (wsz E) (cellW (muLay F) (wsz (LF∙ F (μt F)))) r
-  pick-arm ds j F alg ev q = Relation.Binary.PropositionalEquality.cong (armOr ds j F alg ev) q
-
   -- a trampoline's code from its fresh names: the cell `c`, a list of others
   tfun : ℕ → ℕ → (ℕ → Nm → Nm → VCode ℕ) → ℕ → VFun ℕ
   tfun j nArgs body nOther =
@@ -2235,6 +2219,14 @@ module ProgramV {Γ} (ds : Defs Γ) (f : LTm Γ One One) (V : Univ) (eV : univ d
   loopsOf : (ks : List AKey) → All BAIn ks → ℕ → List (List (VFun ℕ))
   loopsOf []             []       j = []
   loopsOf ((σ , κ) ∷ ks) (e ∷ es) j = loopFun j κ (proj₂ e) ∷ Data.List.map (λ _ → []) (tramp j κ) ++ loopsOf ks es (suc j)
+
+  -- which keys have a loop form (`Compile.Report`)
+  loopedOf : (ks : List AKey) → All BAIn ks → ℕ → List Bool
+  loopedOf []             []       j = []
+  loopedOf ((σ , κ) ∷ ks) (e ∷ es) j = Data.Bool.not (Data.List.null (loopFun j κ (proj₂ e))) ∷ loopedOf ks es (suc j)
+
+  looped : List Bool
+  looped = loopedOf (allK U) algs-all 0
 
   vloops : List (List (VFun ℕ))
   vloops = loopsOf (allK U) algs-all 0
