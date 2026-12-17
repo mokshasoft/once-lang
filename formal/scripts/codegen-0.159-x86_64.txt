@@ -1,4 +1,4 @@
-# plan 0.159: the branch's baseline of the emitted x86-64 code (codegen-freeze.sh --build, CODEGEN_ONLY=' x86_64 ', compiler of f81f68e78; loop-forever-list refrozen and layer5-cata-emit-dropped added with the sv-hidden fix of 2026-12-16); ten programs with an owned tree sum taken again 2026-12-17: one null, not two, before the loop, approved by the user; deleted at the merge
+# plan 0.159: the branch's baseline of the emitted x86-64 code (codegen-freeze.sh --build, CODEGEN_ONLY=' x86_64 ', compiler of f81f68e78; loop-forever-list refrozen and layer5-cata-emit-dropped added with the sv-hidden fix of 2026-12-16); ten programs with an owned tree sum taken again 2026-12-17: one null, not two, before the loop, approved by the user, and tree-height.owned for the same; deleted at the merge
 bench_cata_bool-and.borrowed x86_64 vcode.pool ac5be3fe9860ca2d0bbe5624a7b150a4bf89bd55fed9fd627079e35af43bbb9d 247 979 0
 bench_cata_bool-and.borrowed x86_64 vcode.pool.ia 3032026bfaff1ad761a741bcb1f470627eb61c2cd84ad5423907e99230b1b66b 204 798 0
 bench_cata_bool-and.borrowed x86_64 vcode.pool.ia.inl 1cc61655f42e75bae21fa0315b530ea28059d14273d55fb7d70a276324d17db3 480 1931 0
@@ -527,22 +527,22 @@ bench_cata_tree-height.borrowed x86_64 vcode.slab.ia.u.inl 2a5c731a5652abc6bb7d4
 bench_cata_tree-height.borrowed x86_64 vcode.slab.inl 6846edf6d7f881812146736102b815bf76363f859feed292ce5a283e9e13b360 478 1817 0
 bench_cata_tree-height.borrowed x86_64 vcode.slab.u 17f7e6392398d7f9a0ec6c02be5365a167db89c823d215a96eb152e3737f52f6 462 1745 0
 bench_cata_tree-height.borrowed x86_64 vcode.slab.u.inl 17f7e6392398d7f9a0ec6c02be5365a167db89c823d215a96eb152e3737f52f6 462 1745 0
-bench_cata_tree-height.owned x86_64 vcode.pool ac75738169f351e311a3ab2cdae5c579b81e57612618025aeb516dde9fe84b38 462 1763 0
-bench_cata_tree-height.owned x86_64 vcode.pool.ia c503da38d3ea9fed0085681d054e47f67ac6fb46a84c91d321353a14fb7d3034 446 1728 0
-bench_cata_tree-height.owned x86_64 vcode.pool.ia.inl c503da38d3ea9fed0085681d054e47f67ac6fb46a84c91d321353a14fb7d3034 446 1728 0
-bench_cata_tree-height.owned x86_64 vcode.pool.ia.u 6ad74bf342149eda2284f02b823421ccc55af2a78b2475456b6f13cadb348a83 426 1638 0
-bench_cata_tree-height.owned x86_64 vcode.pool.ia.u.inl 6ad74bf342149eda2284f02b823421ccc55af2a78b2475456b6f13cadb348a83 426 1638 0
-bench_cata_tree-height.owned x86_64 vcode.pool.inl ac75738169f351e311a3ab2cdae5c579b81e57612618025aeb516dde9fe84b38 462 1763 0
-bench_cata_tree-height.owned x86_64 vcode.pool.u 7490615df5ace620656bd71ab7c6401011e822952c0ec52ad0480de0cc5791fa 442 1673 0
-bench_cata_tree-height.owned x86_64 vcode.pool.u.inl 7490615df5ace620656bd71ab7c6401011e822952c0ec52ad0480de0cc5791fa 442 1673 0
-bench_cata_tree-height.owned x86_64 vcode.slab 063c39bdea77e8bbe1876879f4f7dc0217c218c0066ad7c62920874648104aff 443 1689 0
-bench_cata_tree-height.owned x86_64 vcode.slab.ia cedaff7f235f4b1cf778efef4206c1403f143243546600f583eb901350c07c60 448 1742 0
-bench_cata_tree-height.owned x86_64 vcode.slab.ia.inl cedaff7f235f4b1cf778efef4206c1403f143243546600f583eb901350c07c60 448 1742 0
-bench_cata_tree-height.owned x86_64 vcode.slab.ia.u 246539dcfb6e55912d0f332e9ebef995c10adf2a33e55de30b240f1b6899e6f4 428 1652 0
-bench_cata_tree-height.owned x86_64 vcode.slab.ia.u.inl 246539dcfb6e55912d0f332e9ebef995c10adf2a33e55de30b240f1b6899e6f4 428 1652 0
-bench_cata_tree-height.owned x86_64 vcode.slab.inl 063c39bdea77e8bbe1876879f4f7dc0217c218c0066ad7c62920874648104aff 443 1689 0
-bench_cata_tree-height.owned x86_64 vcode.slab.u d134314bd4a2b91e1de166d00d4775aae09a6c3668463cb709b50e06545eb8a1 427 1617 0
-bench_cata_tree-height.owned x86_64 vcode.slab.u.inl d134314bd4a2b91e1de166d00d4775aae09a6c3668463cb709b50e06545eb8a1 427 1617 0
+bench_cata_tree-height.owned x86_64 vcode.pool 7a1a2c92f560dd6c0c39fcd500186b6b4fad3c80d5ba37cf587803df567f6cf1 461 1757 0
+bench_cata_tree-height.owned x86_64 vcode.pool.ia 2b90d2aa859906880499b81ae8b22e6f73bd69f5c24c4667b70c5037c9e67676 445 1722 0
+bench_cata_tree-height.owned x86_64 vcode.pool.ia.inl 2b90d2aa859906880499b81ae8b22e6f73bd69f5c24c4667b70c5037c9e67676 445 1722 0
+bench_cata_tree-height.owned x86_64 vcode.pool.ia.u ed868cbd2c998fb9741764284e39d177f6e1c75daad9c6a1d6bd5e6c07456153 425 1632 0
+bench_cata_tree-height.owned x86_64 vcode.pool.ia.u.inl ed868cbd2c998fb9741764284e39d177f6e1c75daad9c6a1d6bd5e6c07456153 425 1632 0
+bench_cata_tree-height.owned x86_64 vcode.pool.inl 7a1a2c92f560dd6c0c39fcd500186b6b4fad3c80d5ba37cf587803df567f6cf1 461 1757 0
+bench_cata_tree-height.owned x86_64 vcode.pool.u ed495af4558e91269124157c6a57dc940978016918e2798c0f0002ec8f1e539f 441 1667 0
+bench_cata_tree-height.owned x86_64 vcode.pool.u.inl ed495af4558e91269124157c6a57dc940978016918e2798c0f0002ec8f1e539f 441 1667 0
+bench_cata_tree-height.owned x86_64 vcode.slab ea8e2b4cdd7944824b170a8355263b21314b0f872c23746542838836dd1e3d17 442 1683 0
+bench_cata_tree-height.owned x86_64 vcode.slab.ia 66e338ebc34eb0c6a4f16a127a8fa660e05e610d3014c7fac42aca04d438ff61 447 1736 0
+bench_cata_tree-height.owned x86_64 vcode.slab.ia.inl 66e338ebc34eb0c6a4f16a127a8fa660e05e610d3014c7fac42aca04d438ff61 447 1736 0
+bench_cata_tree-height.owned x86_64 vcode.slab.ia.u 6d8571733f477c8f39e30e75ee80205db1345f3ca97f0041b2c453441ae2264b 427 1646 0
+bench_cata_tree-height.owned x86_64 vcode.slab.ia.u.inl 6d8571733f477c8f39e30e75ee80205db1345f3ca97f0041b2c453441ae2264b 427 1646 0
+bench_cata_tree-height.owned x86_64 vcode.slab.inl ea8e2b4cdd7944824b170a8355263b21314b0f872c23746542838836dd1e3d17 442 1683 0
+bench_cata_tree-height.owned x86_64 vcode.slab.u 4f58c52f25d3abc8b814f7230a9df8f72e96d61e2040051947bdc5e2e1c2c205 426 1611 0
+bench_cata_tree-height.owned x86_64 vcode.slab.u.inl 4f58c52f25d3abc8b814f7230a9df8f72e96d61e2040051947bdc5e2e1c2c205 426 1611 0
 bench_cata_tree-map.borrowed x86_64 vcode.pool 677635ddacd4c6ab6c59333d9482843caa876c1ccfae7a9fc5209518a6e35e39 505 1915 0
 bench_cata_tree-map.borrowed x86_64 vcode.pool.ia fe9104033cd79df738e8f9a22d108816e85294cc7457e89e7b4206e022d9c400 489 1880 0
 bench_cata_tree-map.borrowed x86_64 vcode.pool.ia.inl fe9104033cd79df738e8f9a22d108816e85294cc7457e89e7b4206e022d9c400 489 1880 0
