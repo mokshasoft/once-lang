@@ -44,6 +44,7 @@ open import Once.IR.Semantics.Trace using (FFIAnswers)
 open import Once.LinCore.Core.FlatTypes using (Base; ⟦_⟧b; Lit)
 open import Once.CCC.FrameSemantics using (FrameSemantics)
 open import Once.CCC.Machine.SMCore
+open import Once.CCC.Machine.SavedFrames using (savedOf)
 
 module Once.LinCore.VCode.Sim.Exchange.OldCons
   (fmt : TargetNum) (ans : FFIAnswers)
@@ -169,7 +170,7 @@ module XKS {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
                    (XT.stkT fm1 growId fm2 O1 (agOf 0) O0′ nr os GS)
                    (XT.krT fm1 growId fm2 O1 (agOf 0) O0′ GR kr)
                    (inj-less (ext-inj0 i inj) less) h₃ (trans LG₃ LG₁)
-                   (freeOK fm1 lb (trans SL (cong AllocState.frame-slots AL₁)) (trans SV (cong AllocState.saved-frames AL₁)))
+                   (freeOK fm1 lb (trans SL (cong AllocState.frame-slots AL₁)) (trans SV (cong savedOf AL₁)))
 
     ------------------------------------------------------------------
     -- old cons, new cons (D803): the layer loaded, the new payload stored over it, the node the same cell

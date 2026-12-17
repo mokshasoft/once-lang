@@ -3,17 +3,14 @@
 
 ------------------------------------------------------------------------
 -- Once.LinCore.VCode.Image.EmittedFields (was `VImgEm`, T4b) — plan 0.159 (D743 item 7, the VCode image's shape
--- facts): ★ `Emitted`'s instruction-wise fields and the expansion's
--- record-word facts OF `progC mainF fs`, for ANY main and functions (no
--- program evaluated, D700), by `VCode.Image.EveryInstruction.Forms.progQ`:
---   * held by every emitted program: its start at pc 0 and nowhere else
---     (`em-zero`, `em-start`), every instruction `ImageI` (`em-image`), no
---     record word read or written (`no-lrec`, `no-srec`);
---   * from the VCode's own facts: a cell's size one word at least
---     (`em-alloc`, from `AllF SzI`); a direct call's callee found (`em-calls`,
---     from each function's `callsF`, the shape's); a code word's thunk found
---     (`em-code`, from `AllF (CodeP VP)`: a `vcode`'s label a trampoline of
---     the program).
+-- facts): ★ `Emitted`'s instruction-wise fields and the expansion's record-word facts OF `progC mainF fs`, for ANY
+-- main and functions (no program evaluated, D700), read off the emitted forms (`VCode.Image.EveryInstruction`):
+--   * `Shape`, from the form alone: its start at pc 0 and nowhere else (`em-zero`, `em-start`), every instruction
+--     `ImageI` (`em-image`), no record word read or written (`no-lrec`, `no-srec`), an allocation's register
+--     (`em-to`), a compare's operand (`em-fit`);
+--   * `Meant`, from what is known of the instruction it is emitted for (`Known`): a cell's size one word at least
+--     (`em-alloc`), a tag an injection's (`em-tags`), a direct call's callee found (`em-calls`), a code word's
+--     thunk found (`em-code`: a `vcode`'s label a trampoline of the program).
 ------------------------------------------------------------------------
 
 {-# OPTIONS --guardedness #-}
@@ -48,26 +45,14 @@ open import Once.CCC.Machine.AllocMin using (AllocMinI)
 open import Once.CCC.Machine.AllocTo using (AllocTo)
 open import Once.CCC.Machine.TagBound using (TagW; TagI)
 open import Once.LinCore.Core.FlatTypes using (Lit; int; float)
-open import Once.LinCore.VCode.Syntax fmt using (VFun; module VFun; VBlock; module VBlock; VIns; _⨾_; jmp; brt; ret; leave; valloc; vfree; vfreec; vcode; vtag)
-open import Once.LinCore.VCode.Check.Soundness fmt using (lookupF; lookupF-eq; callI; callsC; callsF)
-open import Once.LinCore.VCode.Image.EveryInstruction fmt {FS} using (AllC; AllF; allF-any; module Forms; OpndOk; EmitCond; ec-tag; ec-cmp)
-import Once.LinCore.Compile.Loader
+open import Once.LinCore.VCode.Syntax fmt using (VFun; module VFun; VBlock; module VBlock; VIns; _⨾_; jmp; brt; ret; leave; valloc; vfree; vfreec; vtake; vgive; vbump; vbumpt; vcode; vtag)
+open import Once.LinCore.VCode.Check.Soundness fmt using (lookupF; lookupF-eq; callI; callOK; callsC; callsF)
+open import Once.LinCore.VCode.Image.EveryInstruction fmt {FS}
 open import Once.LinCore.VCode.Compile.ZfJoin using (NotZfI)
 import Once.LinCore.VCode.Compile.Emit
 import Once.LinCore.VCode.Emit.ImageFacts
 
 open FlatMachine {FS} using (fetch; fetch-All; find-fn; find-thunk; find-entry; entry-of?; ZfGuard)
-
-------------------------------------------------------------------------
--- ★ the literal loader's form (as `ImageAll.LoadConst`), the compiler's
-------------------------------------------------------------------------
-
-LdC : (∀ {b} → Lit b → AbstractInstr) → Set
-LdC ldConst = ∀ {b} (v : Lit b) → Σ _ λ A → Σ (FitsInReg A) λ p → Σ (LitPayload p) λ x → ldConst v ≡ instr-load-const p x
-
-ld-loader : LdC Once.LinCore.Compile.Loader.ldConst
-ld-loader {int}   v = _ , _ , v , refl
-ld-loader {float} v = _ , _ , v , refl
 
 ------------------------------------------------------------------------
 -- ★ the properties
@@ -89,6 +74,10 @@ SzI : VIns ℕ → Set
 SzI (valloc d j)   = 1 ≤ j
 SzI (vfree p j)    = 1 ≤ j
 SzI (vfreec f l j) = 1 ≤ j
+SzI (vtake d j)    = 1 ≤ j
+SzI (vgive s j)    = 1 ≤ j
+SzI (vbump d j)    = 1 ≤ j
+SzI (vbumpt d j)   = 1 ≤ j
 {-# CATCHALL #-}
 SzI _              = ⊤
 
@@ -106,9 +95,7 @@ CodeP VP _           = ⊤
 
 -- in an image: a direct call's callee found, a code word's thunk found
 CallR : AbstractTrace → AbstractInstr → Set
-CallR img (instr-ctrl (c-call-fn f)) = Σ ℕ λ j → find-fn img f ≡ just j
-{-# CATCHALL #-}
-CallR img _                          = ⊤
+CallR img i = ∀ f → FnCall i f → Σ ℕ λ j → find-fn img f ≡ just j
 
 CodeR : AbstractTrace → AbstractInstr → Set
 CodeR img (instr-load (s-code ℓ) _) = Σ ℕ λ j → find-thunk img ℓ ≡ just j
@@ -149,34 +136,137 @@ callsAllF VP f e =
 -- ★★ AT THE EMISSION
 ------------------------------------------------------------------------
 
+-- what is known of an instruction of the program `VP`: from how it is made, and its call checked
+record Made (VP : List (VFun ℕ)) (i : VIns ℕ) : Set where
+  constructor made
+  field
+    size : SzI i
+    tag  : TgI i
+    code : CodeP VP i
+
+record Known (VP : List (VFun ℕ)) (i : VIns ℕ) : Set where
+  constructor known
+  field
+    is   : Made VP i
+    call : callI VP i ≡ true
+  open Made is public
+
+knownF : ∀ VP f → AllF (Made VP) f → callsF VP f ≡ true → AllF (Known VP) f
+knownF VP f m c = allF-map (λ i (m , c) → known m c) f (allF-zip f m (callsAllF VP f c))
+
+-- ★ of an image's instruction: from its form alone (`any`: the target's allocator writes any register; `ro`'s
+-- memory and immediate operands `m`'s)
+record Shape (any m : Bool) (i : AbstractInstr) : Set where
+  constructor shp
+  field
+    vs  : VS i
+    zf  : NotZfI i
+    to  : AllocTo any i
+    fit : CmpFit m i
+
+-- …and from what is known of the instruction it is emitted for
+record Meant (img : AbstractTrace) (i : AbstractInstr) : Set where
+  constructor mnt
+  field
+    min  : AllocMinI i
+    tag  : TagI i
+    call : CallR img i
+    code : CodeR img i
+
+private
+  triv : ∀ {any m i} → EmittableI i → NoRecI i → NotZfI i → AllocTo any i → CmpFit m i → Shape any m i
+  triv a b c d e = shp (a , b) c d e
+
+plain-shape : ∀ {any m i} → Plain i → Shape any m i
+plain-shape (p-lreg _ _)    = triv tt tt tt tt tt
+plain-shape (p-lslot _ _)   = triv tt tt tt tt tt
+plain-shape (p-lat _ _ _)   = triv tt tt tt tt tt
+plain-shape (p-const _ _ _) = triv tt tt tt tt tt
+plain-shape (p-lads _ _)    = triv tt tt tt tt tt
+plain-shape (p-lada _ _ _)  = triv tt tt tt tt tt
+plain-shape (p-sslot _ _)   = triv tt tt tt tt tt
+plain-shape (p-sat _ _ _)   = triv tt tt tt tt tt
+plain-shape (p-op _)        = triv tt tt tt tt tt
+plain-shape p-sv            = triv tt tt tt tt tt
+
+plain-meant : ∀ {img i} → Plain i → Meant img i
+plain-meant (p-lreg _ _)    = mnt tt tt (λ _ ()) tt
+plain-meant (p-lslot _ _)   = mnt tt tt (λ _ ()) tt
+plain-meant (p-lat _ _ _)   = mnt tt tt (λ _ ()) tt
+plain-meant (p-const _ _ _) = mnt tt tt (λ _ ()) tt
+plain-meant (p-lads _ _)    = mnt tt tt (λ _ ()) tt
+plain-meant (p-lada _ _ _)  = mnt tt tt (λ _ ()) tt
+plain-meant (p-sslot _ _)   = mnt tt tt (λ _ ()) tt
+plain-meant (p-sat _ _ _)   = mnt tt tt (λ _ ()) tt
+plain-meant (p-op _)        = mnt tt tt (λ _ ()) tt
+plain-meant p-sv            = mnt tt tt (λ _ ()) tt
+
+-- (decision c) a compare's operand is one a machine at memop flag `m` reads, where the emission leaves a
+-- memory or immediate operand only on a target that has them
+Opnds : RegOps → Bool → Set
+Opnds ro m = (RegOps.mem-opnd ro ≡ true → m ≡ true) × (RegOps.imm-opnd ro ≡ true → m ≡ true)
+
+private
+  fit-true : ∀ {m} x → m ≡ true → ropnds-fit m (x ∷ []) ≡ true
+  fit-true x refl = refl
+
+  fit-reg : ∀ b r → ropnds-fit b (ro-reg r ∷ []) ≡ true
+  fit-reg true  r = refl
+  fit-reg false r = refl
+
+  fit-of : ∀ {ro m} → Opnds ro m → ∀ x → OpndOk ro x → ropnds-fit m (x ∷ []) ≡ true
+  fit-of {m = m} o (ro-reg r)  k = fit-reg m r
+  fit-of         o (ro-at r j) k = fit-true (ro-at r j) (proj₁ o k)
+  fit-of         o (ro-lit n)  k = fit-true (ro-lit n) (proj₂ o k)
+
+br-shape : ∀ {ro any m cd} → Opnds ro m → EmitCond ro cd → ∀ z ℓ → Shape any m (instr-ctrl (c-branch-reg cd z ℓ))
+br-shape o (ec-tag _)       z ℓ = triv tt tt tt tt tt
+br-shape o (ec-cmp _ _ x k) z ℓ = triv tt tt tt tt (fit-of o x k)
+br-shape o (ec-mem _ _ _)   z ℓ = triv tt tt tt tt tt
+
+straight-shape : ∀ {ro m P i} → SForm ro P i → Shape (RegOps.alloc-any ro) m i
+straight-shape (x-plain p)                  = plain-shape p
+straight-shape (x-tag _ _)                  = triv tt tt tt tt tt
+straight-shape (x-code _ _)                 = triv tt tt tt tt tt
+straight-shape (x-alloc _ _ a)              = triv tt tt tt a tt
+straight-shape (x-free _)                   = triv tt tt tt tt tt
+straight-shape (x-chain _)                  = triv tt tt tt tt tt
+straight-shape (x-sig _)                    = triv tt tt tt tt tt
+straight-shape (x-fn _)                     = triv tt tt tt tt tt
+straight-shape (x-top _)                    = triv tt tt tt tt tt
+straight-shape (x-clos _)                   = triv tt tt tt tt tt
+straight-shape (x-stack _ (so-push _ _))    = triv tt tt tt tt tt
+straight-shape (x-stack _ (so-pushz _ _ _)) = triv tt tt tt tt tt
+straight-shape (x-stack _ (so-keep _ _))    = triv tt tt tt tt tt
+straight-shape (x-stack _ (so-pop _ _))     = triv tt tt tt tt tt
+straight-shape (x-list _ _)                 = triv tt tt tt tt tt
+
+shape : ∀ {ro m P i} → Opnds ro m → PForm ro P i → Shape (RegOps.alloc-any ro) m i
+shape o (x-b (x-s s))      = straight-shape s
+shape o (x-b (x-jmp _))    = triv tt tt tt tt tt
+shape o (x-b (x-br c z ℓ)) = br-shape o c z ℓ
+shape o (x-b (x-ret _))    = triv tt tt tt tt tt
+shape o (x-b x-lv)         = triv tt tt tt tt tt
+shape o (x-b (x-lab _))    = triv tt tt tt tt tt
+shape o (x-ent _ _)        = triv tt tt tt tt tt
+
 module E (ldConst : ∀ {b} → Lit b → AbstractInstr) (ld : LdC ldConst) (k : ℕ) (ro : RegOps) (free : EntryId → Bool) where
-  open Forms ldConst k ro free using (QR; tailOf; progQ)
+  open Forms ldConst ld k ro free using (tailOf; progF)
   open Once.LinCore.VCode.Compile.Emit.Emit.Prog fmt ldConst k ro free using (progC; frOf)
-
-  -- a literal's load, by its form
-  litQ : ∀ {Q : AbstractInstr → Set} → (∀ {A} (p : FitsInReg A) (x : LitPayload p) → Q (instr-load-const p x)) → ∀ {b} (v : Lit b) → Q (ldConst v)
-  litQ {Q} qk v = subst Q (sym (proj₂ (proj₂ (proj₂ (ld v))))) (qk (proj₁ (proj₂ (ld v))) (proj₁ (proj₂ (proj₂ (ld v)))))
-
-  ldNE : ∀ {b} (v : Lit b) → entry-of? (ldConst v) ≡ nothing
-  ldNE = litQ {λ i → entry-of? i ≡ nothing} (λ p x → refl)
 
   ----------------------------------------------------------------------
   -- held by every emitted program
   ----------------------------------------------------------------------
 
-  QS : QR VS (λ _ → ⊤)
-  QS = record
-    { q-lreg = λ _ _ → tt , tt ; q-lconst = λ _ _ → tt , tt ; q-lslot = λ _ _ → tt , tt ; q-lat = λ _ _ _ → tt , tt ; q-lads = λ _ _ → tt , tt
-    ; q-lada = λ _ _ _ → tt , tt ; q-ltag = λ _ _ _ _ → tt , tt ; q-lcode = λ _ _ _ _ → tt , tt
-    ; q-sslot = λ _ _ → tt , tt ; q-sat = λ _ _ _ → tt , tt
-    ; q-alloc = λ _ _ _ _ → tt , tt ; q-free = λ _ _ _ → tt , tt ; q-chain = λ _ _ _ _ → tt , tt
-    ; q-op = λ _ → tt , tt ; q-sig = λ _ _ _ _ → tt , tt ; q-lit = λ d v _ → litQ {VS} (λ p x → tt , tt) v
-    ; q-call = λ _ _ _ _ → tt , tt ; q-cc = λ _ _ _ _ _ → tt , tt ; q-sv = tt , tt
-    ; q-jmp = λ _ → tt , tt ; q-br = λ _ _ _ → tt , tt ; q-lab = λ _ → tt , tt ; q-ret = λ _ → tt , tt
-    ; q-lv = tt , tt ; q-ent = λ _ _ → tt , tt }
+  shapes : ∀ {m} → Opnds ro m → ∀ mainF fs → All (Shape (RegOps.alloc-any ro) m) (tailOf mainF fs)
+  shapes o mainF fs = Data.List.Relation.Unary.All.map (shape o) (progF mainF fs (anyF mainF) (anyFs fs))
+
+  private
+    shapes′ : ∀ mainF fs → All (Shape (RegOps.alloc-any ro) true) (tailOf mainF fs)
+    shapes′ = shapes ((λ _ → refl) , (λ _ → refl))
 
   tailS : ∀ mainF fs → All VS (tailOf mainF fs)
-  tailS mainF fs = progQ QS mainF fs (allF-any (λ _ → tt) mainF) (Data.List.Relation.Unary.All.tabulate (λ {f} _ → allF-any (λ _ → tt) f))
+  tailS mainF fs = Data.List.Relation.Unary.All.map Shape.vs (shapes′ mainF fs)
 
   em-zero : ∀ mainF fs → fetch (progC mainF fs) 0 ≡ just (instr-ctrl (c-start (frOf mainF) start-stack-words))
   em-zero mainF fs = refl
@@ -196,150 +286,86 @@ module E (ldConst : ∀ {b} → Lit b → AbstractInstr) (ld : LdC ldConst) (k :
   no-srec mainF fs zero    w r ()
   no-srec mainF fs (suc p) w r e = proj₂ (fetch-All {VS} {tailOf mainF fs} {p} (tailS mainF fs) e)
 
-  -- (decision B) no compare with 0 as a condition: the emission writes a tag's or a compare's
-  -- (`VCode.Compile.ZfJoin` writes them, in the file's image), so the guard holds vacuously
-  notZf-br : ∀ {r} → EmitCond ro r → ∀ z ℓ → NotZfI (instr-ctrl (c-branch-reg r z ℓ))
-  notZf-br (ec-tag _)     z ℓ = tt
-  notZf-br (ec-cmp _ _ _ _) z ℓ = tt
-
-  QZ : QR NotZfI (λ _ → ⊤)
-  QZ = record
-    { q-lreg = λ _ _ → tt ; q-lconst = λ _ _ → tt ; q-lslot = λ _ _ → tt ; q-lat = λ _ _ _ → tt ; q-lads = λ _ _ → tt
-    ; q-lada = λ _ _ _ → tt ; q-ltag = λ _ _ _ _ → tt ; q-lcode = λ _ _ _ _ → tt
-    ; q-sslot = λ _ _ → tt ; q-sat = λ _ _ _ → tt
-    ; q-alloc = λ _ _ _ _ → tt ; q-free = λ _ _ _ → tt ; q-chain = λ _ _ _ _ → tt
-    ; q-op = λ _ → tt ; q-sig = λ _ _ _ _ → tt ; q-lit = λ d v _ → litQ {NotZfI} (λ p x → tt) v
-    ; q-call = λ _ _ _ _ → tt ; q-cc = λ _ _ _ _ _ → tt ; q-sv = tt
-    ; q-jmp = λ _ → tt ; q-br = λ r z ℓ {c} → notZf-br c z ℓ ; q-lab = λ _ → tt ; q-ret = λ _ → tt
-    ; q-lv = tt ; q-ent = λ _ _ → tt }
-
+  -- (decision B) no compare with 0 as a condition (`VCode.Compile.ZfJoin` writes them, in the file's image), so
+  -- the guard holds vacuously
   em-zf : ∀ mainF fs → ZfGuard (progC mainF fs)
   em-zf mainF fs zero    r z ℓ ()
   em-zf mainF fs (suc p) r z ℓ e =
-    ⊥-elim (fetch-All {NotZfI} {tailOf mainF fs} {p}
-              (progQ QZ mainF fs (allF-any (λ _ → tt) mainF) (Data.List.Relation.Unary.All.tabulate (λ {f} _ → allF-any (λ _ → tt) f))) e)
+    ⊥-elim (fetch-All {NotZfI} {tailOf mainF fs} {p} (Data.List.Relation.Unary.All.map Shape.zf (shapes′ mainF fs)) e)
+
+  -- (plan 0.159) an allocation's register: any where the target's allocator writes any, else Output
+  em-to : ∀ mainF fs → All (AllocTo (RegOps.alloc-any ro)) (progC mainF fs)
+  em-to mainF fs = tt ∷ Data.List.Relation.Unary.All.map Shape.to (shapes′ mainF fs)
+
+  em-fit : ∀ {m} → Opnds ro m → ∀ mainF fs → All (CmpFit m) (progC mainF fs)
+  em-fit o mainF fs = tt ∷ Data.List.Relation.Unary.All.map Shape.fit (shapes o mainF fs)
 
   ----------------------------------------------------------------------
   -- from the VCode's facts
   ----------------------------------------------------------------------
 
-  QA : QR AllocMinI SzI
-  QA = record
-    { q-lreg = λ _ _ → tt ; q-lconst = λ _ _ → tt ; q-lslot = λ _ _ → tt ; q-lat = λ _ _ _ → tt ; q-lads = λ _ _ → tt
-    ; q-lada = λ _ _ _ → tt ; q-ltag = λ _ _ _ _ → tt ; q-lcode = λ _ _ _ _ → tt
-    ; q-sslot = λ _ _ → tt ; q-sat = λ _ _ _ → tt
-    ; q-alloc = λ _ _ s _ → s ; q-free = λ _ _ s → s ; q-chain = λ _ _ _ s → s
-    ; q-op = λ _ → tt ; q-sig = λ _ _ _ _ → tt ; q-lit = λ d v _ → litQ {AllocMinI} (λ p x → tt) v
-    ; q-call = λ _ _ _ _ → tt ; q-cc = λ _ _ _ _ _ → tt ; q-sv = tt
-    ; q-jmp = λ _ → tt ; q-br = λ _ _ _ → tt ; q-lab = λ _ → tt ; q-ret = λ _ → tt
-    ; q-lv = tt ; q-ent = λ _ _ → tt }
-
-  em-alloc : ∀ mainF fs → AllF SzI mainF → All (AllF SzI) fs → All AllocMinI (progC mainF fs)
-  em-alloc mainF fs am afs = tt ∷ progQ QA mainF fs am afs
-
-  -- (plan 0.159) an allocation's register: any where the target's allocator writes any, else Output
-  QO : QR (AllocTo (RegOps.alloc-any ro)) (λ _ → ⊤)
-  QO = record
-    { q-lreg = λ _ _ → tt ; q-lconst = λ _ _ → tt ; q-lslot = λ _ _ → tt ; q-lat = λ _ _ _ → tt ; q-lads = λ _ _ → tt
-    ; q-lada = λ _ _ _ → tt ; q-ltag = λ _ _ _ _ → tt ; q-lcode = λ _ _ _ _ → tt
-    ; q-sslot = λ _ _ → tt ; q-sat = λ _ _ _ → tt
-    ; q-alloc = λ _ _ _ _ {a} → a ; q-free = λ _ _ _ → tt ; q-chain = λ _ _ _ _ → tt
-    ; q-op = λ _ → tt ; q-sig = λ _ _ _ _ → tt ; q-lit = λ d v _ → litQ {AllocTo (RegOps.alloc-any ro)} (λ p x → tt) v
-    ; q-call = λ _ _ _ _ → tt ; q-cc = λ _ _ _ _ _ → tt ; q-sv = tt
-    ; q-jmp = λ _ → tt ; q-br = λ _ _ _ → tt ; q-lab = λ _ → tt ; q-ret = λ _ → tt
-    ; q-lv = tt ; q-ent = λ _ _ → tt }
-
-  em-to : ∀ mainF fs → All (AllocTo (RegOps.alloc-any ro)) (progC mainF fs)
-  em-to mainF fs = tt ∷ progQ QO mainF fs (allF-any (λ _ → tt) mainF) (Data.List.Relation.Unary.All.tabulate (λ {f} _ → allF-any (λ _ → tt) f))
-
-  -- (decision c) a compare's operand is one a machine at memop flag `m` reads, where the emission leaves a
-  -- memory or immediate operand only on a target that has them
-  module _ {m : Bool} (mo : RegOps.mem-opnd ro ≡ true → m ≡ true) (im : RegOps.imm-opnd ro ≡ true → m ≡ true) where
-    private
-      fit-true : ∀ x → m ≡ true → ropnds-fit m (x ∷ []) ≡ true
-      fit-true x refl = refl
-
-      fit-reg : ∀ b r → ropnds-fit b (ro-reg r ∷ []) ≡ true
-      fit-reg true  r = refl
-      fit-reg false r = refl
-
-      fit-of : ∀ x → OpndOk ro x → ropnds-fit m (x ∷ []) ≡ true
-      fit-of (ro-reg r)  k = fit-reg m r
-      fit-of (ro-at r j) k = fit-true (ro-at r j) (mo k)
-      fit-of (ro-lit n)  k = fit-true (ro-lit n) (im k)
-
-      fit-br : ∀ {r} → EmitCond ro r → ∀ z ℓ → CmpFit m (instr-ctrl (c-branch-reg r z ℓ))
-      fit-br (ec-tag _)       z ℓ = tt
-      fit-br (ec-cmp _ _ x k) z ℓ = fit-of x k
-
-      QF : QR (CmpFit m) (λ _ → ⊤)
-      QF = record
-        { q-lreg = λ _ _ → tt ; q-lconst = λ _ _ → tt ; q-lslot = λ _ _ → tt ; q-lat = λ _ _ _ → tt ; q-lads = λ _ _ → tt
-        ; q-lada = λ _ _ _ → tt ; q-ltag = λ _ _ _ _ → tt ; q-lcode = λ _ _ _ _ → tt
-        ; q-sslot = λ _ _ → tt ; q-sat = λ _ _ _ → tt
-        ; q-alloc = λ _ _ _ _ → tt ; q-free = λ _ _ _ → tt ; q-chain = λ _ _ _ _ → tt
-        ; q-op = λ _ → tt ; q-sig = λ _ _ _ _ → tt ; q-lit = λ d v _ → litQ {CmpFit m} (λ p x → tt) v
-        ; q-call = λ _ _ _ _ → tt ; q-cc = λ _ _ _ _ _ → tt ; q-sv = tt
-        ; q-jmp = λ _ → tt ; q-br = λ r z ℓ {c} → fit-br c z ℓ ; q-lab = λ _ → tt ; q-ret = λ _ → tt
-        ; q-lv = tt ; q-ent = λ _ _ → tt }
-
-    em-fit : ∀ mainF fs → All (CmpFit m) (progC mainF fs)
-    em-fit mainF fs = tt ∷ progQ QF mainF fs (allF-any (λ _ → tt) mainF) (Data.List.Relation.Unary.All.tabulate (λ {f} _ → allF-any (λ _ → tt) f))
-
-  -- D765 continued: a tag the image loads is a `vtag`'s, so a coproduct injection's when the VCode's is
-  QT : QR TagI TgI
-  QT = record
-    { q-lreg = λ _ _ → tt ; q-lconst = λ _ _ → tt ; q-lslot = λ _ _ → tt ; q-lat = λ _ _ _ → tt ; q-lads = λ _ _ → tt
-    ; q-lada = λ _ _ _ → tt ; q-ltag = λ _ _ w _ → w ; q-lcode = λ _ _ _ _ → tt
-    ; q-sslot = λ _ _ → tt ; q-sat = λ _ _ _ → tt
-    ; q-alloc = λ _ _ _ _ → tt ; q-free = λ _ _ _ → tt ; q-chain = λ _ _ _ _ → tt
-    ; q-op = λ _ → tt ; q-sig = λ _ _ _ _ → tt ; q-lit = λ d v _ → litQ {TagI} (λ p x → tt) v
-    ; q-call = λ _ _ _ _ → tt ; q-cc = λ _ _ _ _ _ → tt ; q-sv = tt
-    ; q-jmp = λ _ → tt ; q-br = λ _ _ _ → tt ; q-lab = λ _ → tt ; q-ret = λ _ → tt
-    ; q-lv = tt ; q-ent = λ _ _ → tt }
-
-  em-tags : ∀ mainF fs → AllF TgI mainF → All (AllF TgI) fs → All TagI (progC mainF fs)
-  em-tags mainF fs tm tfs = tt ∷ progQ QT mainF fs tm tfs
-
   -- the call's scan, by `VCode.Emit.ImageFacts.Entries` (`fr`: any frame, `findFn`'s is not read)
-  module EN = Once.LinCore.VCode.Emit.ImageFacts.Entries fmt {FS} ldConst k ro free ldNE VFun.frame
+  module EN = Once.LinCore.VCode.Emit.ImageFacts.Entries fmt {FS} ldConst ld k ro free VFun.frame
 
   found : ∀ mainF VP q {F} → lookupF VP q ≡ just F → Σ ℕ λ j → find-entry (progC mainF VP) q ≡ just j
   found mainF VP q {F} e =
     let r = EN.entryAt mainF VP q {F} (trans (lookupF-eq {FS} Data.Nat._≟_ ldConst VFun.frame VP q) e)
     in proj₁ r , proj₁ (proj₂ r)
 
-  QC : ∀ mainF VP → QR (CallR (progC mainF VP)) (λ i → callI VP i ≡ true)
-  QC mainF VP = record
-    { q-lreg = λ _ _ → tt ; q-lconst = λ _ _ → tt ; q-lslot = λ _ _ → tt ; q-lat = λ _ _ _ → tt ; q-lads = λ _ _ → tt
-    ; q-lada = λ _ _ _ → tt ; q-ltag = λ _ _ _ _ → tt ; q-lcode = λ _ _ _ _ → tt
-    ; q-sslot = λ _ _ → tt ; q-sat = λ _ _ _ → tt
-    ; q-alloc = λ _ _ _ _ → tt ; q-free = λ _ _ _ → tt ; q-chain = λ _ _ _ _ → tt
-    ; q-op = λ _ → tt ; q-sig = λ _ _ _ _ → tt ; q-lit = λ d v _ → litQ {CallR (progC mainF VP)} (λ p x → tt) v
-    ; q-call = λ f as rs e → let F = just-of _ (lookupF VP (e-fn f)) e in found mainF VP (e-fn f) (proj₂ F)
-    ; q-cc = λ _ _ _ _ _ → tt ; q-sv = tt
-    ; q-jmp = λ _ → tt ; q-br = λ _ _ _ → tt ; q-lab = λ _ → tt ; q-ret = λ _ → tt
-    ; q-lv = tt ; q-ent = λ _ _ → tt }
+  module _ (mainF : VFun ℕ) (VP : List (VFun ℕ)) where
+    private
+      img = progC mainF VP
 
-  em-calls : ∀ mainF VP → callsF VP mainF ≡ true → All (λ f → callsF VP f ≡ true) VP
-           → ∀ p f → fetch (progC mainF VP) p ≡ just (instr-ctrl (c-call-fn f)) → Σ ℕ λ j → find-fn (progC mainF VP) f ≡ just j
-  em-calls mainF VP cm cs zero    f ()
-  em-calls mainF VP cm cs (suc p) f e =
-    fetch-All {CallR (progC mainF VP)} {tailOf mainF VP} {p}
-      (progQ (QC mainF VP) mainF VP (callsAllF VP mainF cm) (Data.List.Relation.Unary.All.map (λ {g} → callsAllF VP g) cs)) e
+      callee : ∀ f as rs → callOK VP f as rs ≡ true → Σ ℕ λ j → find-fn img f ≡ just j
+      callee f as rs e = found mainF VP (e-fn f) (proj₂ (just-of _ (lookupF VP (e-fn f)) e))
 
-  QK : ∀ mainF VP → QR (CodeR (progC mainF VP)) (CodeP VP)
-  QK mainF VP = record
-    { q-lreg = λ _ _ → tt ; q-lconst = λ _ _ → tt ; q-lslot = λ _ _ → tt ; q-lat = λ _ _ _ → tt ; q-lads = λ _ _ → tt
-    ; q-lada = λ _ _ _ → tt ; q-ltag = λ _ _ _ _ → tt ; q-lcode = λ d ℓ c r → found mainF VP (e-thunk ℓ) (proj₂ c)
-    ; q-sslot = λ _ _ → tt ; q-sat = λ _ _ _ → tt
-    ; q-alloc = λ _ _ _ _ → tt ; q-free = λ _ _ _ → tt ; q-chain = λ _ _ _ _ → tt
-    ; q-op = λ _ → tt ; q-sig = λ _ _ _ _ → tt ; q-lit = λ d v _ → litQ {CodeR (progC mainF VP)} (λ p x → tt) v
-    ; q-call = λ _ _ _ _ → tt ; q-cc = λ _ _ _ _ _ → tt ; q-sv = tt
-    ; q-jmp = λ _ → tt ; q-br = λ _ _ _ → tt ; q-lab = λ _ → tt ; q-ret = λ _ → tt
-    ; q-lv = tt ; q-ent = λ _ _ → tt }
+    meant-s : ∀ {i} → SForm ro (Known VP) i → Meant img i
+    meant-s (x-plain p)                    = plain-meant p
+    meant-s (x-tag w _)                    = mnt tt (Known.tag w) (λ _ ()) tt
+    meant-s (x-code {ℓ = ℓ} w _)           = mnt tt tt (λ _ ()) (found mainF VP (e-thunk ℓ) (proj₂ (Known.code w)))
+    meant-s (x-alloc w _ _)                = mnt (Known.size w) tt (λ _ ()) tt
+    meant-s (x-free w)                     = mnt (Known.size w) tt (λ _ ()) tt
+    meant-s (x-chain w)                    = mnt (Known.size w) tt (λ _ ()) tt
+    meant-s (x-sig _)                      = mnt tt tt (λ _ ()) tt
+    meant-s (x-fn {f} {as} {rs} w)         = mnt tt tt (λ { _ fc-fn → callee f as rs (Known.call w) }) tt
+    meant-s (x-top {f} {as} {rs} w)        = mnt tt tt (λ { _ fc-top → callee f as rs (Known.call w) }) tt
+    meant-s (x-clos _)                     = mnt tt tt (λ _ ()) tt
+    meant-s (x-stack _ (so-push _ _))      = mnt tt tt (λ _ ()) tt
+    meant-s (x-stack _ (so-pushz _ _ _))   = mnt tt tt (λ _ ()) tt
+    meant-s (x-stack _ (so-keep _ _))      = mnt tt tt (λ _ ()) tt
+    meant-s (x-stack _ (so-pop _ _))       = mnt tt tt (λ _ ()) tt
+    meant-s (x-list w (lo-take _ _ _))     = mnt (Known.size w) tt (λ _ ()) tt
+    meant-s (x-list w (lo-give _ _ _))     = mnt (Known.size w) tt (λ _ ()) tt
+    meant-s (x-list w (lo-bump _ _ _))     = mnt (Known.size w) tt (λ _ ()) tt
+    meant-s (x-list w (lo-bumpt _ _ _))    = mnt (Known.size w) tt (λ _ ()) tt
+    meant-s (x-list w lo-fits)             = mnt tt tt (λ _ ()) tt
+    meant-s (x-list w (lo-room _))         = mnt tt tt (λ _ ()) tt
 
-  em-code : ∀ mainF VP → AllF (CodeP VP) mainF → All (AllF (CodeP VP)) VP
-          → ∀ p ℓ r → fetch (progC mainF VP) p ≡ just (instr-load (s-code ℓ) r) → Σ ℕ λ j → find-thunk (progC mainF VP) ℓ ≡ just j
-  em-code mainF VP cm cs zero    ℓ r ()
-  em-code mainF VP cm cs (suc p) ℓ r e = fetch-All {CodeR (progC mainF VP)} {tailOf mainF VP} {p} (progQ (QK mainF VP) mainF VP cm cs) e
+    meant : ∀ {i} → PForm ro (Known VP) i → Meant img i
+    meant (x-b (x-s s))      = meant-s s
+    meant (x-b (x-jmp _))    = mnt tt tt (λ _ ()) tt
+    meant (x-b (x-br _ _ _)) = mnt tt tt (λ _ ()) tt
+    meant (x-b (x-ret _))    = mnt tt tt (λ _ ()) tt
+    meant (x-b x-lv)         = mnt tt tt (λ _ ()) tt
+    meant (x-b (x-lab _))    = mnt tt tt (λ _ ()) tt
+    meant (x-ent _ _)        = mnt tt tt (λ _ ()) tt
+
+    module Facts (km : AllF (Known VP) mainF) (ks : All (AllF (Known VP)) VP) where
+
+      meants : All (Meant img) (tailOf mainF VP)
+      meants = Data.List.Relation.Unary.All.map meant (progF mainF VP km ks)
+
+      em-alloc : All AllocMinI img
+      em-alloc = tt ∷ Data.List.Relation.Unary.All.map Meant.min meants
+
+      -- D765 continued: a tag the image loads is a `vtag`'s, so a coproduct injection's when the VCode's is
+      em-tags : All TagI img
+      em-tags = tt ∷ Data.List.Relation.Unary.All.map Meant.tag meants
+
+      em-calls : ∀ p i f → fetch img p ≡ just i → FnCall i f → Σ ℕ λ j → find-fn img f ≡ just j
+      em-calls zero    ._ f refl ()
+      em-calls (suc p) i  f e    c = Meant.call (fetch-All {Meant img} {tailOf mainF VP} {p} meants e) f c
+
+      em-code : ∀ p ℓ r → fetch img p ≡ just (instr-load (s-code ℓ) r) → Σ ℕ λ j → find-thunk img ℓ ≡ just j
+      em-code zero    ℓ r ()
+      em-code (suc p) ℓ r e = Meant.code (fetch-All {Meant img} {tailOf mainF VP} {p} meants e)

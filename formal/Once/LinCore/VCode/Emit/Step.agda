@@ -311,7 +311,3 @@ module Steps {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInst
   -- its block's `BlockAt` — the checker's facts (VCheckSound) and the label's (EmitImage)
   ----------------------------------------------------------------------
 
-  -- (D653) a function's fused-load check, over its own emission parameters
-  FzD : VFun ℕ → VIns ℕ → VCode ℕ → Bool
-  FzD f = Once.LinCore.VCode.Emit.Joint.FuseCheck.fzDeadI fmt {FS} ldConst k ro (VFun.name f) (bufOf f) (frOf f) (colOf f) (usesF f)
-            (Once.LinCore.VCode.Compile.Alloc.lookupL fmt (Once.LinCore.VCode.Compile.Alloc.livesF fmt f)) (Once.LinCore.VCode.Compile.Alloc.paramsOf fmt (VFun.blocks f))

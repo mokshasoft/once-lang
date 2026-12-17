@@ -47,6 +47,7 @@ open import Once.LinCore.VCode.Compile.Lower fmt bw
 open import Once.LinCore.CoreOpt.Recognise.Monoid fmt using (monoidFold?; monoidWhy; lent-no-arm)
 open import Once.LinCore.CoreOpt.Recognise.Verdict fmt using (lentRead; lentBack; lent?; storeOr; monoidVerdict; forward-monoid)
 open import Once.LinCore.CoreOpt.Recognise.Store fmt using (storeFold?)
+import Once.LinCore.VCode.Lowering.BlockChoice
 open import Once.LinCore.VCode.Lowering.ArmCases fmt bw using (module Arms)
 
 private
@@ -66,6 +67,7 @@ module FB {Γ} (ds : Defs Γ) (f : LTm Γ One One) {FS : FrameSemantics}
   open Lowering U ncty using (blockFun; lentArmOr; lowBlock; tramp; monoidFoldFun; lentFoldFun; trampCm; trampFm;
                               armOr)
   open In U using (BIn; lookupA)
+  open Once.LinCore.VCode.Lowering.BlockChoice.Choice fmt ans bw U ncty using (block-sum)
   open Machine {FS} {ℕ} Data.Nat._≟_ ldConst fr using (findFn)
 
   -- a block's function is named by its index
@@ -136,28 +138,6 @@ module FB {Γ} (ds : Defs Γ) (f : LTm Γ One One) {FS : FrameSemantics}
     where
       ne : ¬ j ≡ j + suc (idx p)
       ne q = <-irrefl q (m<m+n j (Data.Nat.s≤s Data.Nat.z≤n))
-
-  -- the monoid arm is read before a store arm
-  storeOr-fm : ∀ m r → storeOr m (forward-monoid r) ≡ forward-monoid r
-  storeOr-fm (just _) r = refl
-  storeOr-fm nothing  r = refl
-
-  -- ★ a recognised fold's block function is the arm's
-  block-sum : ∀ j {Γ′} (ds′ : Defs Γ′) F {E A} {pa : SrcPath} (alg : Tm Γ′ E (LF∙ F A) A) e {r}
-            → monoidFold? ds′ F alg ≡ just r
-            → blockFun j (kfold {at = pa} ds′ F alg) e
-              ≡ monoidFoldFun j (wsz E) (cellW (muLay F) (wsz (LF∙ F (μt F)))) r
-  block-sum j ds′ F {pa = pa} alg e {r} q =
-    trans (cong (λ m → armOr ds′ j F {pa = pa} alg e (just (storeOr (storeFold? ds′ F alg) (monoidVerdict m (monoidWhy ds′ F alg))))) q)
-          (cong (λ v → armOr ds′ j F {pa = pa} alg e (just v)) (storeOr-fm (storeFold? ds′ F alg) r))
-
-  -- ★ (T3b S6b) a lent fold read as an arm: its block function is the lent arm's
-  block-lent : ∀ j {Γ′} (ds′ : Defs Γ′) F {E A} {pa : SrcPath} (p : lentOn ≡ true) (alg : Tm Γ′ (LF∙ F (μt F) ⊗t E) (LF∙ (shapeF F) A) A) e {r}
-             → lentRead ds′ F alg ≡ just r
-             → blockFun j (kbfold {at = pa} ds′ F p alg) e ≡ lentFoldFun j (wsz E) r
-  block-lent j ds′ F {pa = pa} p alg e {r} q =
-    trans (cong (λ m → lentArmOr ds′ j F {pa = pa} p alg e (just (storeOr (lentBack ds′ (lent? F) alg) (monoidVerdict m lent-no-arm)))) q)
-          (cong (λ v → lentArmOr ds′ j F {pa = pa} p alg e (just v)) (storeOr-fm (lentBack ds′ (lent? F) alg) r))
 
   private
     idx< : ∀ {A : Set} {x : A} {xs} (p : x ∈ xs) → idx p < Data.List.length xs

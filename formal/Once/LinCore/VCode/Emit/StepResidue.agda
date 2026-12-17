@@ -73,7 +73,7 @@ open import Once.LinCore.VCode.Emit.Stop fmt using (heap-same; NS; ldOut; heapOf
 module Steps {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → ℕ) (VP : List (VFun ℕ))
              (k : ℕ) (ro : RegOps) (free : EntryId → Bool) (image : AbstractTrace)
              (I : Once.LinCore.VCode.Emit.RegisterResidue.Inst fmt {FS} ro) where
-  open Once.LinCore.VCode.Emit.Step.Steps fmt ans bw {FS} ldConst fr VP k ro free image I using (FzD; stepLive; stepStop; obsRel)
+  open Once.LinCore.VCode.Emit.Step.Steps fmt ans bw {FS} ldConst fr VP k ro free image I using (stepLive; stepStop; obsRel)
   open Once.LinCore.VCode.Emit.Segment.Segments fmt ans bw {FS} ldConst fr VP k ro image I using (HypI; regSigL)
   open FlatMachine {FS} using (FlatState; module FlatState)
   open FlatStepsAPI {FS} using (FlatSteps)
@@ -113,8 +113,7 @@ module Steps {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInst
                     (frq : ∀ f → fr f ≡ Once.LinCore.VCode.Compile.Emit.Emit.Prog.frOf fmt ldConst k ro free f)
                     (pv : All (λ f → Once.LinCore.VCode.Check.Soundness.Valid.validF fmt ldConst k ro f ≡ true
                                      × Once.LinCore.VCode.Check.Soundness.callsF fmt VP f ≡ true
-                                     × Once.LinCore.VCode.Check.Soundness.allIF fmt (Once.LinCore.VCode.Emit.Vop.VopShape.vopI fmt {FS} ldConst) f ≡ true
-                                     × Once.LinCore.VCode.Check.Soundness.allSF fmt (FzD f) f ≡ true) VP) where
+                                     × Once.LinCore.VCode.Check.Soundness.allIF fmt (Once.LinCore.VCode.Emit.Vop.VopShape.vopI fmt {FS} ldConst) f ≡ true) VP) where
     open Once.LinCore.VCode.Emit.StepImageFacts.Steps.ImageFacts fmt ans bw {FS} ldConst fr VP k ro free image I kg lc mainF img nu frq pv
       using (HypR; hypOf; calleeOfE)
 

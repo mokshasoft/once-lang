@@ -36,6 +36,7 @@ open import Once.IR.Semantics.Trace using (FFIAnswers)
 open import Once.LinCore.Core.FlatTypes using (Base; ⟦_⟧b; Lit)
 open import Once.CCC.FrameSemantics using (FrameSemantics)
 open import Once.CCC.Machine.SMCore using (StoredValue; AbstractInstr; AllocState; module AllocState; LocState; module LocState)
+open import Once.CCC.Machine.SavedFrames using (savedOf)
 open import Once.Memory.HeapAddress using (HeapLocation)
 open import Once.CCC.Codegen.AllocExpandRen using (ref-of)
 
@@ -175,7 +176,7 @@ module LR {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
       hi   : ∀ hl → nxOf m′ ≤ ref-of {FS} hl → hpM m′ hl ≡ hpM (VState.vmem σ) hl
       gr   : Grow (Mem.alloc (VState.vmem σ)) (Mem.alloc m′)
       sl   : AllocState.frame-slots (Mem.alloc m′) ≡ AllocState.frame-slots (Mem.alloc (VState.vmem σ))
-      sv   : AllocState.saved-frames (Mem.alloc m′) ≡ AllocState.saved-frames (Mem.alloc (VState.vmem σ))
+      sv   : savedOf (Mem.alloc m′) ≡ savedOf (Mem.alloc (VState.vmem σ))
       ctr  : Ctr (Mem.alloc m′)
       hal  : LocState.halted (Mem.loc m′) ≡ false
       lg   : LocState.ev-log (Mem.loc m′) ≡ LocState.ev-log (Mem.loc (VState.vmem σ))

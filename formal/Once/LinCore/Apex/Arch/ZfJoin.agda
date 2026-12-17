@@ -198,6 +198,12 @@ module Syms (bs : List Once.Arith.Machine.IR.ArithBlock) (b : ℕ) {T T′ : Abs
   -- an instruction's references, in the original, are the result's (by the instruction's form, as `RefI`)
   refI : ∀ i → I.RefI i → I′.RefI i
   refI (instr-ctrl (c-call-fn f))          (n , (k , e)) = n , (k , trans (sym (fe (e-fn f))) e)
+  refI (instr-ctrl (c-call-top f))         (n , (k , e)) = n , (k , trans (sym (fe (e-fn f))) e)
+  refI (instr-ctrl (c-push _))             x = x
+  refI (instr-ctrl (c-pop _))              x = x
+  refI (instr-ctrl (c-push-at _ _))        x = x
+  refI (instr-ctrl (c-keep _))             x = x
+  refI (instr-list _)                      x = x
   refI (instr-ctrl (c-label _))            x = x
   refI (instr-ctrl (c-jmp _))              x = x
   refI (instr-ctrl (c-branch-tag-zero _))  x = x

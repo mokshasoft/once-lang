@@ -16,7 +16,7 @@
 ------------------------------------------------------------------------
 
 open import Data.Nat using (ℕ; suc; _+_; _<_; _≤_; _<ᵇ_; _≡ᵇ_)
-open import Data.Bool using (Bool; true; false; if_then_else_; _∨_)
+open import Data.Bool using (_∧_; Bool; true; false; if_then_else_; _∨_)
 open import Data.List using (List; []; _∷_; _++_; length)
 open import Data.Maybe using (Maybe; just)
 open import Data.Product.Base using (Σ; _×_; _,_; proj₁; proj₂)

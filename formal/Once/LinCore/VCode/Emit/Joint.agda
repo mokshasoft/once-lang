@@ -187,6 +187,7 @@ open import Data.Nat using (_<ᵇ_)
 open import Once.LinCore.VCode.Syntax fmt using (VFun; VIns; VCode; _⨾_; module Step; module Machine; vmov; vld; vst; vaddr; valloc; vfree; vfreec; vlit; vtag; vcode; vop; vnz; vz; vcall; vcallc; jmp; brt; ret; leave)
 open import Once.LinCore.VCode.Compile.Check fmt using (apart; module Defd)
 import Once.LinCore.VCode.Compile.Emit
+import Once.LinCore.VCode.Emit.View
 open import Once.LinCore.VCode.Emit.Lit fmt {FS} using (module Rel)
 open import Once.LinCore.VCode.Emit.StraightPost fmt {FS} using (module P)
 open import Once.LinCore.VCode.Emit.Names fmt using (module Def; module OnWalk; not-one; ∧-r; mem-unionˡ; mem-unionʳ; mem-minus; refl-ᵇ; ≡ᵇ⇒≡′)
@@ -197,152 +198,6 @@ open import Once.LinCore.Core.Syntax fmt using (Sig; module Sig)
 open import Once.SigOp.Info using (module SigOpInfo)
 open import Once.LinCore.Core.FlatTypes using (int; float)
 import Data.Integer
-
--- ★ (D652) where the emission fuses a load into the register SigOp after it (D635's `fuse?`, its operands
--- placed, one answer): the load's code is not its own there
-module Fusion (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : RegOps) (owner : EntryId) (B fb : ℕ) (col : ℕ → ℕ) (us : List ℕ) where
-  private
-    module IF = Once.LinCore.VCode.Compile.Emit.Emit.InFun fmt ldConst k ro owner B fb col us
-    module E = Once.LinCore.VCode.Compile.Emit.Emit fmt ldConst k ro
-
-  isJ : ∀ {A : Set} → Maybe A → Bool
-  isJ (just _) = true
-  isJ nothing  = false
-
-  fz : List ℕ → Bool → Maybe (AbstractTrace × List ROpnd) → Bool
-  fz (r ∷ []) b M = b ∧ isJ M
-  {-# CATCHALL #-}
-  fz rs       b M = false
-
-  fusedAt : ℕ → ℕ → ℕ → VCode ℕ → Bool
-  fusedAt h p j (vop s as rs ⨾ c) = fz rs (IF.fuse? h p s as) (IF.opRegs (IF.atH h (ro-at (IF.gp p) j)) (IF.spillFor s (IF.litsM (IF.atH h (ro-at (IF.gp p) j)) as)) as)
-  {-# CATCHALL #-}
-  fusedAt h p j c                 = false
-
-  -- ★ (plan 0.165 C1, prototype) the emission's other fusions, decided as it decides them: a compare whose
-  -- flag is the branch's (`cmpC`: a compare op, its operands a register and one more), a literal the sigop's
-  -- immediate (`litM`: the compare's, or a register sigop's, `regM`)
-  cmpK : Maybe CmpOp → Maybe (AbstractTrace × List ROpnd) → Bool
-  cmpK (just o) (just (pre , ro-reg r ∷ x ∷ [])) = true
-  {-# CATCHALL #-}
-  cmpK _ _ = false
-
-  regK : List ℕ → Maybe (AbstractTrace × List ROpnd) → Bool
-  regK (r ∷ []) (just oc) = true
-  {-# CATCHALL #-}
-  regK rs M = false
-
-  cmpD : (ℕ → IF.Mem′) → Sig → List ℕ → ℕ → ℕ → ℕ → ℕ → Bool
-  cmpD mf s as a t a′ t′ =
-    cmpK (if (a Data.Nat.≡ᵇ a′) ∧ (t Data.Nat.≡ᵇ t′) ∧ IF.once a ∧ IF.once t then IF.cmpOfE (SigOpInfo.sem (Sig.info s)) else nothing)
-         (IF.opRegs mf IF.spillRegs as)
-
-  litK : (ℕ → IF.Mem′) → Sig → List ℕ → List ℕ → VCode ℕ → Bool
-  litK mf s as (a ∷ []) (vnz t a′ ⨾ brt t′ l₀ a₀ l₁ a₁) = cmpD mf s as a t a′ t′
-  {-# CATCHALL #-}
-  litK mf s as rs c = regK rs (if E.regSigL s (IF.litsM mf as) then IF.opRegs mf (IF.spillFor s (IF.litsM mf as)) as else nothing)
-
-  litD : ℕ → ℕ → Sig → List ℕ → List ℕ → VCode ℕ → Bool
-  litD d n s as rs c = (IF.once d ∧ memN d as ∧ (n <ᵇ 2147483648)) ∧ litK (IF.atH d (ro-lit n)) s as rs c
-
-  -- an instruction whose code is its own, then the rest's (the emission's own clauses, `seqC`'s, and its
-  -- decisions: its fusions not taken)
-  seqI : VIns ℕ → VCode ℕ → Bool
-  seqI (vld h p j) (vop s as rs ⨾ c) = Data.Bool.not (fusedAt h p j (vop s as rs ⨾ c))
-  seqI (vtag t c) (brt t′ l₀ a₀ l₁ a₁) = Data.Bool.not (t Data.Nat.≡ᵇ t′)
-  seqI (vop s as (a ∷ [])) (vnz t a′ ⨾ brt t′ l₀ a₀ l₁ a₁) = Data.Bool.not (cmpD IF.noMem s as a t a′ t′)
-  seqI (vlit {int} d (Data.Integer.+ n)) (vop s as rs ⨾ c) = Data.Bool.not (litD d n s as rs c)
-  {-# CATCHALL #-}
-  seqI i c           = true
-
-  -- the emission's decisions not taken: its code its own
-  nt : ∀ {b} → Data.Bool.not b ≡ true → b ≡ false
-  nt {false} _ = refl
-
-  cmp-no : ∀ ps nx m O M l₀ a₀ l₁ a₁ → cmpK O M ≡ false → IF.cmpC ps nx m O M l₀ a₀ l₁ a₁ ≡ nothing
-  cmp-no ps nx m nothing  M l₀ a₀ l₁ a₁ q = refl
-  cmp-no ps nx m (just o) nothing l₀ a₀ l₁ a₁ q = refl
-  cmp-no ps nx m (just o) (just (pre , [])) l₀ a₀ l₁ a₁ q = refl
-  cmp-no ps nx m (just o) (just (pre , ro-reg r ∷ [])) l₀ a₀ l₁ a₁ q = refl
-  cmp-no ps nx m (just o) (just (pre , ro-reg r ∷ x ∷ [])) l₀ a₀ l₁ a₁ ()
-  cmp-no ps nx m (just o) (just (pre , ro-reg r ∷ x ∷ y ∷ xs)) l₀ a₀ l₁ a₁ q = refl
-  cmp-no ps nx m (just o) (just (pre , ro-at r j ∷ xs)) l₀ a₀ l₁ a₁ q = refl
-  cmp-no ps nx m (just o) (just (pre , ro-lit n ∷ xs)) l₀ a₀ l₁ a₁ q = refl
-
-  reg-no : ∀ ps nx m s as rs c M → regK rs M ≡ false → IF.regM ps nx m s as rs c M ≡ nothing
-  reg-no ps nx m s as []            c M         q = refl
-  reg-no ps nx m s as (r ∷ [])      c nothing   q = refl
-  reg-no ps nx m s as (r ∷ [])      c (just oc) ()
-  reg-no ps nx m s as (r ∷ r′ ∷ rs) c M         q = refl
-
-  -- ★ the literal's fusion taken apart: the compare's shape (`cmpM`), or the register SigOp's (`regM`)
-  data LitV (mf : ℕ → IF.Mem′) (s : Sig) (as : List ℕ) : List ℕ → VCode ℕ → Set where
-    lv-cmp : ∀ a t a′ t′ l₀ a₀ l₁ a₁ → LitV mf s as (a ∷ []) (vnz t a′ ⨾ brt t′ l₀ a₀ l₁ a₁)
-    lv-reg : ∀ {rs c} → (∀ ps nx m → IF.litM ps nx m mf s as rs c ≡ IF.regM ps nx m s as rs c (if E.regSigL s (IF.litsM mf as) then IF.opRegs mf (IF.spillFor s (IF.litsM mf as)) as else nothing))
-           → litK mf s as rs c ≡ regK rs (if E.regSigL s (IF.litsM mf as) then IF.opRegs mf (IF.spillFor s (IF.litsM mf as)) as else nothing) → LitV mf s as rs c
-
-  litV : ∀ mf s as rs c → LitV mf s as rs c
-  litV mf s as [] c = lv-reg (λ _ _ _ → refl) refl
-  litV mf s as (a ∷ b ∷ rs) c = lv-reg (λ _ _ _ → refl) refl
-  litV mf s as (a ∷ []) (vnz t a′ ⨾ brt t′ l₀ a₀ l₁ a₁) = lv-cmp a t a′ t′ l₀ a₀ l₁ a₁
-  litV mf s as (a ∷ []) (vnz t a′ ⨾ i″ ⨾ c″) = lv-reg (λ _ _ _ → refl) refl
-  litV mf s as (a ∷ []) (vnz t a′ ⨾ jmp l′ as′) = lv-reg (λ _ _ _ → refl) refl
-  litV mf s as (a ∷ []) (vnz t a′ ⨾ ret xs′) = lv-reg (λ _ _ _ → refl) refl
-  litV mf s as (a ∷ []) (vnz t a′ ⨾ leave) = lv-reg (λ _ _ _ → refl) refl
-  litV mf s as (a ∷ []) (vmov d′ s′ ⨾ c′) = lv-reg (λ _ _ _ → refl) refl
-  litV mf s as (a ∷ []) (vld d′ p′ j′ ⨾ c′) = lv-reg (λ _ _ _ → refl) refl
-  litV mf s as (a ∷ []) (vst p′ j′ s′ ⨾ c′) = lv-reg (λ _ _ _ → refl) refl
-  litV mf s as (a ∷ []) (vaddr d′ p′ j′ ⨾ c′) = lv-reg (λ _ _ _ → refl) refl
-  litV mf s as (a ∷ []) (valloc d′ j′ ⨾ c′) = lv-reg (λ _ _ _ → refl) refl
-  litV mf s as (a ∷ []) (vfree p′ j′ ⨾ c′) = lv-reg (λ _ _ _ → refl) refl
-  litV mf s as (a ∷ []) (vfreec f′ l′ j′ ⨾ c′) = lv-reg (λ _ _ _ → refl) refl
-  litV mf s as (a ∷ []) (vlit d′ v′ ⨾ c′) = lv-reg (λ _ _ _ → refl) refl
-  litV mf s as (a ∷ []) (vtag d′ t″ ⨾ c′) = lv-reg (λ _ _ _ → refl) refl
-  litV mf s as (a ∷ []) (vcode d′ ℓ′ ⨾ c′) = lv-reg (λ _ _ _ → refl) refl
-  litV mf s as (a ∷ []) (vop s′ as′ rs′ ⨾ c′) = lv-reg (λ _ _ _ → refl) refl
-  litV mf s as (a ∷ []) (vz d′ s′ ⨾ c′) = lv-reg (λ _ _ _ → refl) refl
-  litV mf s as (a ∷ []) (vcall g′ as′ rs′ ⨾ c′) = lv-reg (λ _ _ _ → refl) refl
-  litV mf s as (a ∷ []) (vcallc x′ w′ as′ rs′ ⨾ c′) = lv-reg (λ _ _ _ → refl) refl
-  litV mf s as (a ∷ []) (jmp l′ as′) = lv-reg (λ _ _ _ → refl) refl
-  litV mf s as (a ∷ []) (brt t″ l₀′ a₀′ l₁′ a₁′) = lv-reg (λ _ _ _ → refl) refl
-  litV mf s as (a ∷ []) (ret xs′) = lv-reg (λ _ _ _ → refl) refl
-  litV mf s as (a ∷ []) (leave) = lv-reg (λ _ _ _ → refl) refl
-
-  lit-noV : ∀ ps nx m mf s as {rs c} → LitV mf s as rs c → litK mf s as rs c ≡ false → IF.litM ps nx m mf s as rs c ≡ nothing
-  lit-noV ps nx m mf s as (lv-cmp a t a′ t′ l₀ a₀ l₁ a₁) q = cmp-no ps nx m _ _ l₀ a₀ l₁ a₁ q
-  lit-noV ps nx m mf s as {rs} {c} (lv-reg lq kq) q = trans (lq ps nx m) (reg-no ps nx m s as rs c (if E.regSigL s (IF.litsM mf as) then IF.opRegs mf (IF.spillFor s (IF.litsM mf as)) as else nothing) (trans (sym kq) q))
-
-  lit-no : ∀ ps nx m mf s as rs c → litK mf s as rs c ≡ false → IF.litM ps nx m mf s as rs c ≡ nothing
-  lit-no ps nx m mf s as rs c = lit-noV ps nx m mf s as (litV mf s as rs c)
-
-
-  litD-no : ∀ ps nx m d n s as rs c b → (b ∧ litK (IF.atH d (ro-lit n)) s as rs c) ≡ false
-          → (if b then IF.litM ps nx m (IF.atH d (ro-lit n)) s as rs c else nothing) ≡ nothing
-  litD-no ps nx m d n s as rs c false q = refl
-  litD-no ps nx m d n s as rs c true  q = lit-no ps nx m (IF.atH d (ro-lit n)) s as rs c q
-
--- ★ (D653) THE PROGRAM CHECK at a fused load: its name dead after the SigOp (its word has no location)
-module FuseCheck (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : RegOps) (owner : EntryId) (B fb : ℕ) (col : ℕ → ℕ) (us : List ℕ)
-                 (LI Pm : ℕ → List ℕ) where
-  open Fusion ldConst k ro owner B fb col us using (fusedAt)
-  open Walk loud LI Pm using (walk)
-
-  restDead : ℕ → VCode ℕ → Bool
-  restDead h (i ⨾ c) = Data.Bool.not (memN h (proj₁ (walk c)))
-  {-# CATCHALL #-}
-  restDead h c       = true
-
-  fzDeadI : VIns ℕ → VCode ℕ → Bool
-  fzDeadI (vld h p j) c = Data.Bool.not (fusedAt h p j c) ∨ restDead h c
-  {-# CATCHALL #-}
-  fzDeadI i c           = true
-
-  fz-dead : ∀ h p j s as rs c → fzDeadI (vld h p j) (vop s as rs ⨾ c) ≡ true → fusedAt h p j (vop s as rs ⨾ c) ≡ true
-          → memN h (proj₁ (walk c)) ≡ false
-  fz-dead h p j s as rs c q f = nt (memN h (proj₁ (walk c))) (subst (λ b → Data.Bool.not b ∨ Data.Bool.not (memN h (proj₁ (walk c))) ≡ true) f q)
-    where
-      nt : ∀ b → Data.Bool.not b ≡ true → b ≡ false
-      nt false _ = refl
 
 module Joint (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → ℕ) (VP : List (VFun ℕ))
              (k : ℕ) (ro : RegOps) (B : ℕ) (owner : EntryId) (fb : ℕ) (col : ℕ → ℕ) (us : List ℕ) (LI Pm ps : ℕ → List ℕ) (nb : ℕ)
@@ -374,113 +229,11 @@ module Joint (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → 
   ins-vop : ∀ s as rs → regSig s ≡ false → insC (vop s as rs) ≡ IF.vopBuf s as rs
   ins-vop s as rs rg = cong (λ b → if b then IF.vopReg s as rs (IF.opRegs IF.noMem (IF.spillFor s (IF.litsM IF.noMem as)) as) else IF.vopBuf s as rs) rg
 
-  open Fusion ldConst k ro owner B fb col us
+  open Once.LinCore.VCode.Emit.View.View fmt ldConst k ro owner B fb col us using (seqI; segV; own-code)
 
-  private
-    vld-seq : ∀ nx m h p j s as rs c → Data.Bool.not (fusedAt h p j (vop s as rs ⨾ c)) ≡ true
-            → proj₁ (codeC ps nx m (vld h p j ⨾ vop s as rs ⨾ c)) ≡ insC (vld h p j) ++ proj₁ (codeC ps nx m (vop s as rs ⨾ c))
-    vld-seq nx m h p j s as rs c q = fq rs (IF.fuse? h p s as) (IF.opRegs (IF.atH h (ro-at (IF.gp p) j)) (IF.spillFor s (IF.litsM (IF.atH h (ro-at (IF.gp p) j)) as)) as) q
-      where
-        c₀ = vop s as rs ⨾ c
-        fq : ∀ rs′ b M → Data.Bool.not (fz rs′ b M) ≡ true
-           → proj₁ (if b then IF.fuseC ps nx m (vld h p j) s as rs′ c c₀ M else IF.consT (insC (vld h p j)) (codeC ps nx m c₀))
-             ≡ insC (vld h p j) ++ proj₁ (codeC ps nx m c₀)
-        fq rs′            false M        q′ = refl
-        fq []             true  M        q′ = refl
-        fq (r ∷ [])       true  nothing  q′ = refl
-        fq (r ∷ [])       true  (just x) ()
-        fq (r ∷ r′ ∷ rs′) true  M        q′ = refl
-
+  -- an instruction that folds nothing: its own code, then the rest's
   seq-code : ∀ nx m i c → seqI i c ≡ true → proj₁ (codeC ps nx m (i ⨾ c)) ≡ insC i ++ proj₁ (codeC ps nx m c)
-  seq-code nx m (vld h p j) (vop s as rs ⨾ c) q = vld-seq nx m h p j s as rs c q
-  seq-code nx m (vtag t c) (brt t′ l₀ a₀ l₁ a₁) q =
-    cong (λ b → proj₁ (if b then IF.litC ps nx m t c (IF.pickL c l₀ l₁) (IF.pickL c a₀ a₁)
-                       else IF.consT (insC (vtag t c)) (codeC ps nx m (brt t′ l₀ a₀ l₁ a₁)))) (nt q)
-  seq-code nx m (vop s as (a ∷ [])) (vnz t a′ ⨾ brt t′ l₀ a₀ l₁ a₁) q =
-    cong (λ M → proj₁ (IF.orC M (IF.consT (insC (vop s as (a ∷ []))) (codeC ps nx m (vnz t a′ ⨾ brt t′ l₀ a₀ l₁ a₁)))))
-         (cmp-no ps nx m _ _ l₀ a₀ l₁ a₁ (nt q))
-  seq-code nx m (vlit {int} d (Data.Integer.+ n)) (vop s as rs ⨾ c) q =
-    cong (λ M → proj₁ (IF.orC M (IF.consT (insC (vlit d (Data.Integer.+ n))) (codeC ps nx m (vop s as rs ⨾ c)))))
-         (litD-no ps nx m d n s as rs c _ (nt q))
-  -- (the rest, each case where the emission's `seqC` takes its own code: its splits, exactly)
-  seq-code nx m (vld h p j) (vmov d′ s′ ⨾ c′) q = refl
-  seq-code nx m (vld h p j) (vld d′ p′ j′ ⨾ c′) q = refl
-  seq-code nx m (vld h p j) (vst p′ j′ s′ ⨾ c′) q = refl
-  seq-code nx m (vld h p j) (vaddr d′ p′ j′ ⨾ c′) q = refl
-  seq-code nx m (vld h p j) (valloc d′ j′ ⨾ c′) q = refl
-  seq-code nx m (vld h p j) (vfree p′ j′ ⨾ c′) q = refl
-  seq-code nx m (vld h p j) (vfreec f′ l′ j′ ⨾ c′) q = refl
-  seq-code nx m (vld h p j) (vlit d′ v′ ⨾ c′) q = refl
-  seq-code nx m (vld h p j) (vtag d′ t″ ⨾ c′) q = refl
-  seq-code nx m (vld h p j) (vcode d′ ℓ′ ⨾ c′) q = refl
-  seq-code nx m (vld h p j) (vnz d′ s′ ⨾ c′) q = refl
-  seq-code nx m (vld h p j) (vz d′ s′ ⨾ c′) q = refl
-  seq-code nx m (vld h p j) (vcall g′ as′ rs′ ⨾ c′) q = refl
-  seq-code nx m (vld h p j) (vcallc x′ w′ as′ rs′ ⨾ c′) q = refl
-  seq-code nx m (vld h p j) (jmp l′ as′) q = refl
-  seq-code nx m (vld h p j) (brt t″ l₀′ a₀′ l₁′ a₁′) q = refl
-  seq-code nx m (vld h p j) (ret xs′) q = refl
-  seq-code nx m (vld h p j) (leave) q = refl
-  seq-code nx m (vtag t k) (i′ ⨾ c′) q = refl
-  seq-code nx m (vtag t k) (jmp l′ as′) q = refl
-  seq-code nx m (vtag t k) (ret xs′) q = refl
-  seq-code nx m (vtag t k) (leave) q = refl
-  seq-code nx m (vop s as []) c q = refl
-  seq-code nx m (vop s as (a ∷ b ∷ rs)) c q = refl
-  seq-code nx m (vop s as (a ∷ [])) (vmov d′ s′ ⨾ c′) q = refl
-  seq-code nx m (vop s as (a ∷ [])) (vld d′ p′ j′ ⨾ c′) q = refl
-  seq-code nx m (vop s as (a ∷ [])) (vst p′ j′ s′ ⨾ c′) q = refl
-  seq-code nx m (vop s as (a ∷ [])) (vaddr d′ p′ j′ ⨾ c′) q = refl
-  seq-code nx m (vop s as (a ∷ [])) (valloc d′ j′ ⨾ c′) q = refl
-  seq-code nx m (vop s as (a ∷ [])) (vfree p′ j′ ⨾ c′) q = refl
-  seq-code nx m (vop s as (a ∷ [])) (vfreec f′ l′ j′ ⨾ c′) q = refl
-  seq-code nx m (vop s as (a ∷ [])) (vlit d′ v′ ⨾ c′) q = refl
-  seq-code nx m (vop s as (a ∷ [])) (vtag d′ t″ ⨾ c′) q = refl
-  seq-code nx m (vop s as (a ∷ [])) (vcode d′ ℓ′ ⨾ c′) q = refl
-  seq-code nx m (vop s as (a ∷ [])) (vop s′ as′ rs′ ⨾ c′) q = refl
-  seq-code nx m (vop s as (a ∷ [])) (vz d′ s′ ⨾ c′) q = refl
-  seq-code nx m (vop s as (a ∷ [])) (vcall g′ as′ rs′ ⨾ c′) q = refl
-  seq-code nx m (vop s as (a ∷ [])) (vcallc x′ w′ as′ rs′ ⨾ c′) q = refl
-  seq-code nx m (vop s as (a ∷ [])) (jmp l′ as′) q = refl
-  seq-code nx m (vop s as (a ∷ [])) (brt t″ l₀′ a₀′ l₁′ a₁′) q = refl
-  seq-code nx m (vop s as (a ∷ [])) (ret xs′) q = refl
-  seq-code nx m (vop s as (a ∷ [])) (leave) q = refl
-  seq-code nx m (vop s as (a ∷ [])) (vnz t a′ ⨾ i″ ⨾ c″) q = refl
-  seq-code nx m (vop s as (a ∷ [])) (vnz t a′ ⨾ jmp l′ as′) q = refl
-  seq-code nx m (vop s as (a ∷ [])) (vnz t a′ ⨾ ret xs′) q = refl
-  seq-code nx m (vop s as (a ∷ [])) (vnz t a′ ⨾ leave) q = refl
-  seq-code nx m (vlit {int} d (Data.Integer.+ n)) (vmov d′ s′ ⨾ c′) q = refl
-  seq-code nx m (vlit {int} d (Data.Integer.+ n)) (vld d′ p′ j′ ⨾ c′) q = refl
-  seq-code nx m (vlit {int} d (Data.Integer.+ n)) (vst p′ j′ s′ ⨾ c′) q = refl
-  seq-code nx m (vlit {int} d (Data.Integer.+ n)) (vaddr d′ p′ j′ ⨾ c′) q = refl
-  seq-code nx m (vlit {int} d (Data.Integer.+ n)) (valloc d′ j′ ⨾ c′) q = refl
-  seq-code nx m (vlit {int} d (Data.Integer.+ n)) (vfree p′ j′ ⨾ c′) q = refl
-  seq-code nx m (vlit {int} d (Data.Integer.+ n)) (vfreec f′ l′ j′ ⨾ c′) q = refl
-  seq-code nx m (vlit {int} d (Data.Integer.+ n)) (vlit d′ v′ ⨾ c′) q = refl
-  seq-code nx m (vlit {int} d (Data.Integer.+ n)) (vtag d′ t″ ⨾ c′) q = refl
-  seq-code nx m (vlit {int} d (Data.Integer.+ n)) (vcode d′ ℓ′ ⨾ c′) q = refl
-  seq-code nx m (vlit {int} d (Data.Integer.+ n)) (vnz d′ s′ ⨾ c′) q = refl
-  seq-code nx m (vlit {int} d (Data.Integer.+ n)) (vz d′ s′ ⨾ c′) q = refl
-  seq-code nx m (vlit {int} d (Data.Integer.+ n)) (vcall g′ as′ rs′ ⨾ c′) q = refl
-  seq-code nx m (vlit {int} d (Data.Integer.+ n)) (vcallc x′ w′ as′ rs′ ⨾ c′) q = refl
-  seq-code nx m (vlit {int} d (Data.Integer.+ n)) (jmp l′ as′) q = refl
-  seq-code nx m (vlit {int} d (Data.Integer.+ n)) (brt t″ l₀′ a₀′ l₁′ a₁′) q = refl
-  seq-code nx m (vlit {int} d (Data.Integer.+ n)) (ret xs′) q = refl
-  seq-code nx m (vlit {int} d (Data.Integer.+ n)) (leave) q = refl
-  seq-code nx m (vlit {int} d (Data.Integer.-[1+ n ])) c q = refl
-  seq-code nx m (vlit {float} d v) c q = refl
-  seq-code nx m (vmov d s) c q = refl
-  seq-code nx m (vst p j s) c q = refl
-  seq-code nx m (vaddr d p j) c q = refl
-  seq-code nx m (valloc d j) c q = refl
-  seq-code nx m (vfree p j) c q = refl
-  seq-code nx m (vfreec f l j) c q = refl
-  seq-code nx m (vcode d ℓ) c q = refl
-  seq-code nx m (vnz d s) c q = refl
-  seq-code nx m (vz d s) c q = refl
-  seq-code nx m (vcall g as rs) c q = refl
-  seq-code nx m (vcallc x w as rs) c q = refl
-
+  seq-code nx m i c q = cong proj₁ (own-code (segV i c) q ps nx m)
 
   -- ★ (D627) the code at the pc, and the label after it, past a sequential instruction's code
   at-seq : ∀ p nx m i c → seqI i c ≡ true → At image p (proj₁ (codeC ps nx m (i ⨾ c)))
@@ -776,11 +529,21 @@ module Joint (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → 
   vm-runs : ∀ {σ fs} → Run σ fs → LocState.halted (Mem.loc (VState.vmem σ)) ≡ false
   vm-runs Rn = trans (MemRel.hlt-eq (Run.rel Rn)) (Run.runs Rn)
 
+  -- `into d src`'s instructions
+  open InFun owner B fb col us using (into; litInto)
+  into-all : ∀ {Q : AbstractInstr → Set} d src → Q (instr-load src (Gp (col d))) → Q (instr-load src Output) → Q (store-at-slot (slot k B (col d)))
+           → All Q (into d src)
+  into-all {Q} d src q₁ q₂ q₃ = go (col d <ᵇ k)
+    where
+      go : ∀ b → All Q (if b then instr-load src (Gp (col d)) ∷ [] else instr-load src Output ∷ store-at-slot (slot k B (col d)) ∷ [])
+      go true  = q₁ ∷ []
+      go false = q₂ ∷ q₃ ∷ []
+
   -- ★★ `vlit d v`
   open import Once.Type using (FitsInReg)
   open import Once.Semantics.Machine using (LitPayload)
-  open import Once.LinCore.VCode.Emit.Lit fmt {FS} using (module LitStep)
-  open LitStep ldConst k ro B owner fb col us using (vlit-step)
+  open import Once.LinCore.VCode.Emit.Into fmt {FS} using (module IntoStep)
+  open IntoStep ldConst k ro B owner fb col us using (vlit-step; vtag-step; vcode-step)
 
   joint-vlit : ∀ {b} (v : Lit b) {A} {p : FitsInReg A} {x : LitPayload p} → ldConst v ≡ instr-load-const p x
              → ∀ d c frm bl e m st fs → Run (vstate frm bl (vlit d v ⨾ c) e m st) fs → seqI (vlit d v) c ≡ true
@@ -793,27 +556,15 @@ module Joint (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → 
       facts = record
         { f-def  = refl
         ; f-copy = refl
-        ; f-str  = subst Straight (sym eq) (st-load (s-const p x) Output) ∷ put-all d (st-load (s-reg Output) (Gp (col d))) (st-store Output (p-slot (slot k B (col d))))
-        ; f-keep = subst Keeps (sym eq) (kp-load (s-const p x) Output) ∷ put-all d (kp-load (s-reg Output) (Gp (col d))) (kp-store Output (p-slot (slot k B (col d))))
+        ; f-str  = subst (λ I → All Straight (litInto d I)) (sym eq) (into-all d (s-const p x) (st-load (s-const p x) (Gp (col d))) (st-load (s-const p x) Output) (st-store Output (p-slot (slot k B (col d)))))
+        ; f-keep = subst (λ I → All Keeps (litInto d I)) (sym eq) (into-all d (s-const p x) (kp-load (s-const p x) (Gp (col d))) (kp-load (s-const p x) Output) (kp-store Output (p-slot (slot k B (col d)))))
         ; f-step = λ {Lin} {out} _ _ nm live sep → inj₁ (vlit-step v eq d e m fs {Lin} {out} (Run.rel Rn) (Run.runs Rn) (fits fs (Run.slots Rn) d) nm live sep)
         ; f-env  = λ n ne → set-other e d (outOf (run (ldConst v) m)) n ne
         ; f-dn   = outOf (run (ldConst v) m) , set-same e d (outOf (run (ldConst v) m))
         ; f-ns   = λ _ _ → subst (λ I → OutNS (run I m)) (sym eq) (run-ns (instr-load-const p x) (Mem.loc m) (Mem.alloc m) (λ _ → ns-lit))
         ; f-hns  = λ _ H → subst (λ I → HeapNS (Mem.loc (run I m))) (sym eq) (run-hns (instr-load-const p x) (Mem.loc m) (Mem.alloc m) H (λ H′ → H′)) }
 
-  -- `into d src`'s instructions
-  open InFun owner B fb col us using (into)
-  into-all : ∀ {Q : AbstractInstr → Set} d src → Q (instr-load src (Gp (col d))) → Q (instr-load src Output) → Q (store-at-slot (slot k B (col d)))
-           → All Q (into d src)
-  into-all {Q} d src q₁ q₂ q₃ = go (col d <ᵇ k)
-    where
-      go : ∀ b → All Q (if b then instr-load src (Gp (col d)) ∷ [] else instr-load src Output ∷ store-at-slot (slot k B (col d)) ∷ [])
-      go true  = q₁ ∷ []
-      go false = q₂ ∷ q₃ ∷ []
-
   -- ★★ `vtag d t`, `vcode d ℓ`: a constant
-  open import Once.LinCore.VCode.Emit.Into fmt {FS} using (module IntoStep)
-  open IntoStep ldConst k ro B owner fb col us using (vtag-step; vcode-step)
 
   joint-vtag : ∀ d t c frm bl e m st fs → Run (vstate frm bl (vtag d t ⨾ c) e m st) fs → seqI (vtag d t) c ≡ true
              → Σ ℕ λ M → Σ (FlatSteps image M fs (runS (insC (vtag d t)) fs)) λ ch

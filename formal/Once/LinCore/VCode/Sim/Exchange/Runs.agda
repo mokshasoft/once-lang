@@ -42,6 +42,7 @@ open import Once.IR.Semantics.Trace using (FFIAnswers)
 open import Once.LinCore.Core.FlatTypes using (Base; ⟦_⟧b; Lit)
 open import Once.CCC.FrameSemantics using (FrameSemantics)
 open import Once.CCC.Machine.SMCore
+open import Once.CCC.Machine.SavedFrames using (savedOf)
 open import Once.CCC.Codegen.AllocExpandRen using (ref-of)
 
 module Once.LinCore.VCode.Sim.Exchange.Runs
@@ -445,7 +446,7 @@ module XR {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
           → Σ Mem λ m₃ → Lands (vstate frm bl cA e m sk) (SV-Tag 0 ∷ wsO) m₃
               × Frm (LocState.heapMem (Mem.loc m)) (LocState.heapMem (Mem.loc m₃)) (Mem.alloc m) (Mem.alloc m₃) (b ∷ [])
               × (AllocState.frame-slots (Mem.alloc m₃) ≡ AllocState.frame-slots (Mem.alloc m))
-              × (AllocState.saved-frames (Mem.alloc m₃) ≡ AllocState.saved-frames (Mem.alloc m))
+              × (savedOf (Mem.alloc m₃) ≡ savedOf (Mem.alloc m))
               × (LocState.halted (Mem.loc m₃) ≡ false) × (LocState.ev-log (Mem.loc m₃) ≡ LocState.ev-log (Mem.loc m))
     xFree frm bl sk hb e m b {wsO} gl gp go lw bs fz ru =
       let σa = vstate frm bl cA e m sk

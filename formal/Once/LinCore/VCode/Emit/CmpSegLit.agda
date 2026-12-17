@@ -18,6 +18,7 @@ open import Data.Nat using (ℕ; _<ᵇ_; _≡ᵇ_)
 open import Data.Bool using (Bool; true; false; _∧_; if_then_else_)
 open import Data.List using (List; []; _∷_)
 open import Data.Product.Base using (_×_; _,_; proj₁; proj₂)
+open import Data.Maybe.Base using (just)
 open import Data.Empty using (⊥; ⊥-elim)
 open import Data.Integer using (+_)
 import Data.Nat
@@ -25,6 +26,7 @@ open import Relation.Nullary using (Dec; yes; no)
 open import Relation.Binary.PropositionalEquality.Core using (_≡_; _≢_; refl; sym; trans; cong; subst; subst₂)
 open import Once.Spec.Numerics using (TargetNum)
 open import Once.CCC.FrameSemantics using (FrameSemantics)
+open import Once.Arith.CmpOp using (CmpOp)
 open import Once.CCC.Machine.SMCore
 open import Once.LinCore.Core.FlatTypes using (Lit; int)
 
@@ -64,15 +66,18 @@ module CmpSegLitJ (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ
 
   module CmpSegL (I : Inst ro) (lc : LitC) {d n s as a t a′ t′ l₀ a₀ l₁ a₁ frm bl e m st fs}
                  (L : Live (vstate frm bl (vlit {b = int} d (+ n) ⨾ vop s as (a ∷ []) ⨾ vnz t a′ ⨾ brt t′ l₀ a₀ l₁ a₁) e m st) fs)
-                 (cd : (CE.once (Live.P L) d ∧ memN d as ∧ (n <ᵇ 2147483648)) ≡ true)
-                 (cq : CFu.cmpD (Live.P L) (CE.atH (Live.P L) d (ro-lit n)) s as a t a′ t′ ≡ true)
+                 (cd : CFu.litOk (Live.P L) d n as ≡ true)
+                 {o : CmpOp} {pre : AbstractTrace} {r : AbstractReg} {x : ROpnd}
+                 (oq : CFu.cmpOk (Live.P L) a t a′ t′ ≡ true) (co : CFu.semOf (Live.P L) s ≡ just o)
+                 (oe : CE.opRegs (Live.P L) (CE.atH (Live.P L) d (ro-lit n)) (CE.spillRegs (Live.P L)) as ≡ just (pre , ro-reg r ∷ x ∷ []))
+                 (E : CC.Cmp (Live.P L) (vlit {b = int} d (+ n)) (vop s as (a ∷ []) ⨾ vnz t a′ ⨾ brt t′ l₀ a₀ l₁ a₁) o pre r x l₀ a₀ l₁ a₁)
                  (Z : CFz.LitEx (Live.P L) e d n (vop s as (a ∷ []) ⨾ vnz t a′ ⨾ brt t′ l₀ a₀ l₁ a₁)) where
     P  = Live.P L
     Rn = Live.run L
     mf = CE.atH P d (ro-lit n)
     pos = proj₂ (Live.place L)
     pos₁ = Once.LinCore.VCode.Emit.Placed.pos-tail fmt {ℕ} {FunP.fn P} {vlit {b = int} d (+ n)} {vop s as (a ∷ []) ⨾ vnz t a′ ⨾ brt t′ l₀ a₀ l₁ a₁} pos
-    open CmpFacts P {s} {as} {a} {t} {a′} {t′} {l₀} {a₀} {l₁} {a₁} mf cq pos₁
+    open CmpFacts P {s} {as} {a} {t} {a′} {t′} {l₀} {a₀} {l₁} {a₁} oq co pos₁
     -- the operands' words at the literal's state
     private
       module LS = LitStep I lc L
@@ -103,4 +108,4 @@ module CmpSegLitJ (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ
     s₀ = CFz.Known.k-step {P} LS.K frm bl (vop s as (a ∷ []) ⨾ vnz t a′ ⨾ brt t′ l₀ a₀ l₁ a₁) st
     out : CmpOut P σ₁ frm bl st fs t a′ t′ l₀ a₀ l₁ a₁ (CJ.Run.lab {P} Rn)
     out = StepCmp.out L (proj₁ (Live.place L) , pos₁) mf o pre r x
-            (CL.ofLit P Rn LS.K refl cd oq co oe (proj₂ LS.G) deadD) oq co oe (proj₂ LS.G) X deadA deadT
+            (CL.ofLit P Rn LS.K refl E (proj₂ LS.G) deadD) oq co oe (proj₂ LS.G) X deadA deadT

@@ -2,14 +2,14 @@
 -- Copyright (C) 2025-2026 Jonas Claesson
 
 ------------------------------------------------------------------------
--- Once.LinCore.VCode.Emit.Into (was `EmitInto`, T4b) — plan 0.159 R4 (g) (D547): ★ `vtag`, `vcode`: A
--- CONSTANT INTO A NAME.
+-- Once.LinCore.VCode.Emit.Into (was `EmitInto`, T4b) — plan 0.159 R4 (g) (D547): ★ `vlit`, `vtag`,
+-- `vcode`: A CONSTANT INTO A NAME.
 --
--- The emission writes a tag or a code address as `into d src`: one load
+-- The emission writes a literal, a tag or a code address as `into d src`: one load
 -- into `d`'s register, or into `Output` and stored at `d`'s slot. A CONSTANT
 -- source (`Const src w`: no slot, always readable, its load writes `w`, read
 -- off no state) does the same on the VCode machine, which loads it into
--- `Output` and names that word `d` (`vtag-step`, `vcode-step`).
+-- `Output` and names that word `d` (`vlit-step`, `vtag-step`, `vcode-step`).
 ------------------------------------------------------------------------
 
 {-# OPTIONS --guardedness #-}
@@ -34,7 +34,7 @@ open import Once.LinCore.VCode.Compile.Slot using (slot)
 
 module Once.LinCore.VCode.Emit.Into (fmt : TargetNum) {FS : FrameSemantics} where
 
-open import Once.LinCore.VCode.Syntax fmt using (module Step; vtag; vcode)
+open import Once.LinCore.VCode.Syntax fmt using (module Step; vlit; vtag; vcode)
 import Once.LinCore.VCode.Compile.Emit
 import Once.CCC.Machine.InstrSlot
 open import Once.LinCore.VCode.Emit.Straight {FS} using (runS)
@@ -68,7 +68,7 @@ module IntoStep (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : 
   open Rel ldConst using (MemRel; module MemRel; cur; module Names)
   open Names k B using (rdC)
   open Once.LinCore.VCode.Compile.Emit.Emit fmt ldConst k ro using (module InFun)
-  open InFun owner B fb col us using (into)
+  open InFun owner B fb col us using (into; litInto)
   open P ldConst k ro B col using (Post; module Post; FitsC; module At; rel-regs)
 
   -- ★ the VCode machine's load of a constant: `Output` holds it
@@ -148,7 +148,18 @@ module IntoStep (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : 
       out-eq : outOf m′ ≡ w
       out-eq = cong outOf (run-const C m)
 
-  -- ★ the two constant instructions
+  -- ★ the three constant instructions (a literal's load as `ldConst` writes it)
+  vlit-step : ∀ {b} (v : Lit b) {A} {p : FitsInReg A} {x : LitPayload p} → ldConst v ≡ instr-load-const p x
+            → ∀ d (e : Env) m fs {Lin out : List ℕ}
+            → MemRel B m fs → LocState.halted (floc fs) ≡ false → FitsC (col d) fs → NamesAt e fs Lin
+            → (∀ n → memN n out ≡ true → n ≢ d → memN n Lin ≡ true) → (∀ n → memN n out ≡ true → n ≢ d → col n ≢ col d)
+            → let r = stepI (vlit d v) e m ; fs′ = runS (insC (vlit d v)) fs in
+              MemRel B (proj₂ r) fs′ × NamesAt (proj₁ r) fs′ out × LocState.halted (floc fs′) ≡ false
+  vlit-step v {p = p} {x} eq d e m fs {Lin} {out} R h F nm live sep =
+    subst (λ i → let m′ = run i m ; fs′ = runS (litInto d i) fs in
+                 MemRel B m′ fs′ × NamesAt (set e d (outOf m′)) fs′ out × LocState.halted (floc fs′) ≡ false)
+          (sym eq) (const-step (c-lit p x) d e m fs {Lin} {out} R h F nm live sep)
+
   vtag-step : ∀ d t (e : Env) m fs {Lin out : List ℕ}
             → MemRel B m fs → LocState.halted (floc fs) ≡ false → FitsC (col d) fs → NamesAt e fs Lin
             → (∀ n → memN n out ≡ true → n ≢ d → memN n Lin ≡ true) → (∀ n → memN n out ≡ true → n ≢ d → col n ≢ col d)

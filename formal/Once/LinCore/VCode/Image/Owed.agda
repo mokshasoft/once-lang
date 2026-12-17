@@ -35,7 +35,8 @@ open import Data.Nat using (suc; _+_)
 import Data.Nat
 open import Data.Nat.Properties using (+-identityʳ; +-suc; <-irrefl; m<m+n)
 open import Data.Bool using (Bool; true; false; if_then_else_)
-open import Data.Unit.Base using (tt)
+open import Data.Unit.Base using (⊤; tt)
+open import Data.Empty using (⊥; ⊥-elim)
 open import Data.List using (List; []; _∷_; _++_; length)
 open import Data.List.Relation.Unary.All using (All; []; _∷_)
 import Data.List.Relation.Unary.All
@@ -62,10 +63,10 @@ open import Once.LinCore.Image.Machine (fs-numerics FS) bw using (Key; compᴵ; 
 open import Once.LinCore.Image.Universe (fs-numerics FS) bw using (Univ; module Univ; univ; allK; module In; module ProgramW)
 open import Once.LinCore.Lower (fs-numerics FS) bw using (nameOf; idx; tl; cmpOf; opSig)
 open import Once.LinCore.VCode.Compile.Lower (fs-numerics FS) bw using (module ProgramV; module Lowering)
-open import Once.LinCore.VCode.Syntax (fs-numerics FS) using (VFun; module VFun; VBlock; module VBlock; VIns; vmov; vld; vst; vaddr; valloc; vfree; vfreec; vlit; vtag; vcode; vop; vnz; vz; vcall; vcallc; _⨾_; jmp; brt; ret; leave)
+open import Once.LinCore.VCode.Syntax (fs-numerics FS)
 open import Once.LinCore.VCode.Check.Soundness (fs-numerics FS) using (lookupF)
-open import Once.LinCore.VCode.Image.EveryInstruction (fs-numerics FS) {FS} using (AllC; AllF; module Forms)
-open import Once.LinCore.VCode.Image.EmittedFields (fs-numerics FS) {FS} using (LdC; SzI; TgI; CodeP; module E)
+open import Once.LinCore.VCode.Image.EveryInstruction (fs-numerics FS) {FS}
+open import Once.LinCore.VCode.Image.EmittedFields (fs-numerics FS) {FS} using (Made; made)
 open import Once.LinCore.LabelsI (fs-numerics FS) (fs-ffi FS) bw using (nameOf-inj)
 import Once.LinCore.VCode.Image.Refers
 import Once.LinCore.VCode.Image.AtProgram
@@ -86,20 +87,6 @@ private
 
   head1 : ∀ {A : Set} {P : A → Set} {x : A} → All P (x ∷ []) → P x
   head1 (px ∷ []) = px
-
-------------------------------------------------------------------------
--- ★ properties of every instruction, and of every function
-------------------------------------------------------------------------
-
-allC-map : ∀ {P Q : VIns ℕ → Set} → (∀ i → P i → Q i) → ∀ c → AllC P c → AllC Q c
-allC-map h (i ⨾ c)             (p , a) = h i p , allC-map h c a
-allC-map h (jmp l as)          a = tt
-allC-map h (brt t l₀ a₀ l₁ a₁) a = tt
-allC-map h (ret xs)            a = tt
-allC-map h leave               a = tt
-
-allF-map : ∀ {P Q : VIns ℕ → Set} → (∀ i → P i → Q i) → ∀ f → AllF P f → AllF Q f
-allF-map h f (ae , ab) = allC-map h (VFun.entry f) ae , Data.List.Relation.Unary.All.map (λ {b} → allC-map h (VBlock.body b)) ab
 
 module P {Γ} (ds : Defs Γ) (f : LTm Γ One One) (ldConst : ∀ {b} → Lit b → AbstractInstr) (ld : LdC ldConst) (k : ℕ) (ro : RegOps)
          (es : All (In.BIn (univ ds f)) (allK (univ ds f))) where
@@ -221,67 +208,39 @@ module P {Γ} (ds : Defs Γ) (f : LTm Γ One One) (ldConst : ∀ {b} → Lit b �
   -- ★★ `Owed`
   ----------------------------------------------------------------------
 
-  sz-of : ∀ i → RI i → SzI i
-  sz-of (valloc d j)       r = r
-  sz-of (vfree p j)        r = r
-  sz-of (vfreec f l j)     r = r
-  sz-of (vmov d s)         r = tt
-  sz-of (vld d p j)        r = tt
-  sz-of (vst p j s)        r = tt
-  sz-of (vaddr d p j)      r = tt
-  sz-of (vlit d v)         r = tt
-  sz-of (vtag d t)         r = tt
-  sz-of (vcode d ℓ)        r = tt
-  sz-of (vop s as rs)      r = tt
-  sz-of (vnz d s)          r = tt
-  sz-of (vz d s)           r = tt
-  sz-of (vcall g as rs)    r = tt
-  sz-of (vcallc c w as rs) r = tt
-
-  -- D765 continued: `RI`'s tag is a coproduct injection's
-  tg-of : ∀ i → RI i → TgI i
-  tg-of (vtag d t)         r = r
-  tg-of (valloc d j)       r = tt
-  tg-of (vfree p j)        r = tt
-  tg-of (vfreec f l j)     r = tt
-  tg-of (vmov d s)         r = tt
-  tg-of (vld d p j)        r = tt
-  tg-of (vst p j s)        r = tt
-  tg-of (vaddr d p j)      r = tt
-  tg-of (vlit d v)         r = tt
-  tg-of (vcode d ℓ)        r = tt
-  tg-of (vop s as rs)      r = tt
-  tg-of (vnz d s)          r = tt
-  tg-of (vz d s)           r = tt
-  tg-of (vcall g as rs)    r = tt
-  tg-of (vcallc c w as rs) r = tt
-
-  code-of : ∀ i → RI i → CodeP VP i
-  code-of (vcode d ℓ) (a , p , e , (g , q)) = g , subst (λ l → lookupF VP (e-thunk l) ≡ just g) (sym e) (find-tr (allK U) es 0 p q)
-  code-of (valloc d j)       r = tt
-  code-of (vfree p j)        r = tt
-  code-of (vfreec f l j)     r = tt
-  code-of (vmov d s)         r = tt
-  code-of (vld d p j)        r = tt
-  code-of (vst p j s)        r = tt
-  code-of (vaddr d p j)      r = tt
-  code-of (vlit d v)         r = tt
-  code-of (vtag d t)         r = tt
-  code-of (vop s as rs)      r = tt
-  code-of (vnz d s)          r = tt
-  code-of (vz d s)           r = tt
-  code-of (vcall g as rs)    r = tt
-  code-of (vcallc c w as rs) r = tt
+  made-of : ∀ i → RI i → Made VP i
+  made-of (valloc d j) r = made r tt tt
+  made-of (vfree p j) r = made r tt tt
+  made-of (vfreec f l j) r = made r tt tt
+  made-of (vtag d t) r = made tt r tt   -- D765 continued: `RI`'s tag is a coproduct injection's
+  made-of (vcode d ℓ) (a , p , e , (g , q)) = made tt tt (g , subst (λ l → lookupF VP (e-thunk l) ≡ just g) (sym e) (find-tr (allK U) es 0 p q))
+  made-of (vmov d s) r = made tt tt tt
+  made-of (vld d p j) r = made tt tt tt
+  made-of (vst p j s) r = made tt tt tt
+  made-of (vaddr d p j) r = made tt tt tt
+  made-of (vlit d v) r = made tt tt tt
+  made-of (vop s as rs) r = made tt tt tt
+  made-of (vnz d s) r = made tt tt tt
+  made-of (vz d s) r = made tt tt tt
+  made-of (vcall g as rs) r = made tt tt tt
+  made-of (vcallc c w as rs) r = made tt tt tt
+  made-of (vpush s) r = made tt tt tt
+  made-of (vpop d) r = made tt tt tt
+  made-of (vpushz p j) r = made tt tt tt
+  made-of (vkeep s) r = made tt tt tt
+  made-of (vtake d j) r = made r tt tt
+  made-of (vgive s j) r = made r tt tt
+  made-of (vbump d j) r = made r tt tt
+  made-of (vbumpt d j) r = made r tt tt
+  made-of vfits r = made tt tt tt
+  made-of (vroom n) r = made tt tt tt
+  made-of (vcallt g as rs) r = made tt tt tt
 
   -- ★★ what the lowering owed of its VCode (`VCode.Image.AtProgram.P.Owed`)
   owed : IP.Owed
   owed = record
-    { sizes-main = allF-map sz-of mainV main-RI
-    ; sizes      = Data.List.Relation.Unary.All.map (λ {g} → allF-map sz-of g) all-RI
-    ; tags-main  = allF-map tg-of mainV main-RI
-    ; tags       = Data.List.Relation.Unary.All.map (λ {g} → allF-map tg-of g) all-RI
-    ; codes-main = allF-map code-of mainV main-RI
-    ; codes      = Data.List.Relation.Unary.All.map (λ {g} → allF-map code-of g) all-RI }
+    { made-main = allF-map made-of mainV main-RI
+    ; mades     = Data.List.Relation.Unary.All.map (λ {g} → allF-map made-of g) all-RI }
 
   ----------------------------------------------------------------------
   -- ★★ the op calls
@@ -291,30 +250,53 @@ module P {Γ} (ds : Defs Γ) (f : LTm Γ One One) (ldConst : ∀ {b} → Lit b �
   SigIn : AbstractInstr → Set
   SigIn i = ∀ {A B} (si : SigOpInfo A B) → i ≡ instr-sigop si → Σ Sig λ s → s ∈ Univ.ops U × sig si ≡ opSig s (cmpOf s)
 
-  open Forms ldConst k ro free using (QR; tailOf; progQ)
-  open E ldConst ld k ro free using (litQ)
+  open Forms ldConst ld k ro free using (tailOf; progF)
 
   private
-    sig-at : ∀ s → OpK s → SigIn (instr-sigop (Sig.info s))
-    sig-at s (s′ , m , e) si refl = s′ , m , e
+    none : ∀ {i} → (∀ {A B} (si : SigOpInfo A B) → i ≡ instr-sigop si → ⊥) → SigIn i
+    none h si e = ⊥-elim (h si e)
 
-  QSig : QR SigIn RI
-  QSig = record
-    { q-lreg = λ _ _ si () ; q-lconst = λ _ _ si () ; q-lslot = λ _ _ si () ; q-lat = λ _ _ _ si () ; q-lads = λ _ _ si ()
-    ; q-lada = λ _ _ _ si () ; q-ltag = λ _ _ _ _ si () ; q-lcode = λ _ _ _ _ si ()
-    ; q-sslot = λ _ _ si () ; q-sat = λ _ _ _ si ()
-    ; q-alloc = λ _ _ _ _ si () ; q-free = λ _ _ _ si () ; q-chain = λ _ _ _ _ si ()
-    ; q-op = λ _ si () ; q-sig = λ s _ _ r → sig-at s r ; q-lit = λ d v _ → litQ {SigIn} (λ p x si ()) v
-    ; q-call = λ _ _ _ _ si () ; q-cc = λ _ _ _ _ _ si () ; q-sv = λ si ()
-    ; q-jmp = λ _ si () ; q-br = λ _ _ _ si () ; q-lab = λ _ si () ; q-ret = λ _ si ()
-    ; q-lv = λ si () ; q-ent = λ _ _ si () }
+    plain-sig : ∀ {i} → Plain i → SigIn i
+    plain-sig (p-lreg _ _)    = none (λ _ ())
+    plain-sig (p-lslot _ _)   = none (λ _ ())
+    plain-sig (p-lat _ _ _)   = none (λ _ ())
+    plain-sig (p-const _ _ _) = none (λ _ ())
+    plain-sig (p-lads _ _)    = none (λ _ ())
+    plain-sig (p-lada _ _ _)  = none (λ _ ())
+    plain-sig (p-sslot _ _)   = none (λ _ ())
+    plain-sig (p-sat _ _ _)   = none (λ _ ())
+    plain-sig (p-op _)        = none (λ _ ())
+    plain-sig p-sv            = none (λ _ ())
+
+    straight-sig : ∀ {i} → SForm ro RI i → SigIn i
+    straight-sig (x-plain p)       = plain-sig p
+    straight-sig (x-sig (s′ , m , e)) si refl = s′ , m , e
+    straight-sig (x-tag _ _)       = none (λ _ ())
+    straight-sig (x-code _ _)      = none (λ _ ())
+    straight-sig (x-alloc _ _ _)   = none (λ _ ())
+    straight-sig (x-free _)        = none (λ _ ())
+    straight-sig (x-chain _)       = none (λ _ ())
+    straight-sig (x-fn _)          = none (λ _ ())
+    straight-sig (x-top _)         = none (λ _ ())
+    straight-sig (x-clos _)        = none (λ _ ())
+    straight-sig (x-stack _ _)     = none (λ _ ())
+    straight-sig (x-list _ _)      = none (λ _ ())
+
+    sig-of : ∀ {i} → PForm ro RI i → SigIn i
+    sig-of (x-b (x-s s))      = straight-sig s
+    sig-of (x-b (x-jmp _))    = none (λ _ ())
+    sig-of (x-b (x-br _ _ _)) = none (λ _ ())
+    sig-of (x-b (x-ret _))    = none (λ _ ())
+    sig-of (x-b x-lv)         = none (λ _ ())
+    sig-of (x-b (x-lab _))    = none (λ _ ())
+    sig-of (x-ent _ _)        = none (λ _ ())
 
   private
     sig-re : ∀ n i → SigIn i → SigIn (Once.CCC.Codegen.RoomChecks.re n i)
     sig-re n i s {A} {B} si e = s si (Once.CCC.Codegen.RoomReserve.re-keep n i (instr-sigop si) e (λ _ _ ()))
 
     image-sig : All SigIn image
-    image-sig = (λ si ()) ∷ progQ QSig mainV VP main-RI all-RI
+    image-sig = (λ si ()) ∷ Data.List.Relation.Unary.All.map sig-of (progF mainV VP main-RI all-RI)
 
   -- ★ every op call of the room-checked image: an op of the universe, lowered
   sigops : ∀ {A B} (si : SigOpInfo A B) → instr-sigop si ∈ Rooms.room-checks (FrameSemantics.fs-rooms FS) image → Σ Sig λ s → s ∈ Univ.ops U × sig si ≡ opSig s (cmpOf s)

@@ -47,7 +47,7 @@ module Once.LinCore.VCode.Emit.StepSimulationWindowed (fmt : TargetNum) (ans : F
 
 open import Once.LinCore.VCode.Syntax fmt using (VFun; VCode; _⨾_; jmp; brt; ret; leave; vmov; vld; vaddr; valloc; vfree; vfreec; vlit; vtag; vcode; vnz; vz; vst; vop; vcall; vcallc; module Machine; module Step)
 open import Once.LinCore.VCode.Layers fmt ans bw using (locOf; Obs; vctrl; vctrls)
-open import Once.LinCore.VCode.Emit.StepSimulation fmt ans bw using (Seg; module Seg)
+open import Once.LinCore.VCode.Emit.StepSimulation fmt ans bw using (Ran; inside; Seg; module Seg)
 
 ------------------------------------------------------------------------
 -- 1. ★ THE FUSED PAIR'S HEAD, VCode alone
@@ -227,37 +227,20 @@ module _ {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInstr) (
       vctrls-+ (suc a) b σ = trans (cong (vctrl {FS} ldConst fr σ +_) (vctrls-+ a b (stepS P σ)))
                                    (sym (+-assoc (vctrl {FS} ldConst fr σ) (vctrls {FS} ldConst fr P a (stepS P σ)) _))
 
-      vctrls-mono : ∀ a b σ → a ≤ b → vctrls {FS} ldConst fr P a σ ≤ vctrls {FS} ldConst fr P b σ
-      vctrls-mono zero    b       σ le        = z≤n
-      vctrls-mono (suc a) (suc b) σ (s≤s le) = +-monoʳ-≤ (vctrl {FS} ldConst fr σ) (vctrls-mono a b (stepS P σ) le)
-
       -- the window at a run's first state: the next state's residue, from the trace or the last window
       win₀ : ∀ N σ → Tr (suc N) σ → Win P (suc N) σ → Fz σ → VResR (stepS P σ)
       win₀ zero    σ t w = w
       win₀ (suc N) σ t w = λ _ → t 1 (s≤s (s≤s z≤n))
 
-    Ran : ℕ → VState → FlatState → Set
-    Ran N σ fs = Σ ℕ λ M → Σ FlatState λ fs′ → Σ (FlatSteps image M fs fs′) λ ch
-                 → Obs {FS} ldConst fr (floc fs′) ≡ O (stepsS P N σ) × vctrls {FS} ldConst fr P N σ ≤ chain-ctrls ch
-
     -- ★ `N` VCode steps from related states, their trace and last window given: as `VCode.Emit.StepSimulation.run`
-    runG : ∀ fuel N {σ fs} → N ≤ fuel → R σ fs → Tr N σ → Win P N σ → Ran N σ fs
+    runG : ∀ fuel N {σ fs} → N ≤ fuel → R σ fs → Tr N σ → Win P N σ → Ran {FS} ldConst fr P image N σ fs
     runG fuel       zero    le r t w = 0 , _ , [] , obs r , z≤n
     runG (suc fuel) (suc N) {σ} {fs} (s≤s le) r t w = go (N ≤? Seg.K sg)
       where
         sg = step r (t 0 (s≤s z≤n)) (win₀ N σ t w)
-        open Seg sg using (K; M; fs′; ch; rel; ctl; qt)
-        inside : N ≤ K → O (stepsS P (suc N) σ) ≡ O (stepsS P (suc K) σ)
-        inside le′ = cases (≤⇒≤′ le′) qt
-          where
-            Oₙ : ℕ → _
-            Oₙ n = O (stepsS P (suc n) σ)
-            cases : ∀ {k} → N ≤′ k → (∀ j → j < k → Oₙ j ≡ Oₙ k) → Oₙ N ≡ Oₙ k
-            cases ≤′-refl       q = refl
-            cases (≤′-step lt) q = q N (s≤s (≤′⇒≤ lt))
-        go : Dec (N ≤ K) → Ran (suc N) σ fs
-        go (yes le′) = M , fs′ , ch , trans (obs rel) (sym (inside le′))
-                     , ≤-trans (vctrls-mono (suc N) (suc K) σ (s≤s le′)) ctl
+        open Seg sg using (K; M; fs′; ch; rel; ctl)
+        go : Dec (N ≤ K) → Ran {FS} ldConst fr P image (suc N) σ fs
+        go (yes le′) = inside {FS} ldConst fr sg (obs r) (obs rel) (≤⇒≤′ le′)
         go (no gt) =
           let K<N = ≰⇒> gt
               d   = N ∸ suc K

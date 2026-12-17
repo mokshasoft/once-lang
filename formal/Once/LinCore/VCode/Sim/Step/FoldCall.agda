@@ -48,6 +48,7 @@ open import Once.IR.Semantics.Trace using (FFIAnswers)
 open import Once.LinCore.Core.FlatTypes using (Base; ⟦_⟧b; Lit; int)
 open import Once.CCC.FrameSemantics using (FrameSemantics)
 open import Once.CCC.Machine.SMCore
+open import Once.CCC.Machine.SavedFrames using (savedOf)
 open import Once.Memory.HeapAddress using (HeapLocation)
 open import Once.Spec.Word using (module Width)
 open import Once.CCC.Label using (e-fn)
@@ -253,7 +254,7 @@ module SS {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
                             , trans (cong (λ cd → stepsS Pv N (vstate (VState.frame σ) (VState.blocks σ) cd (VState.env σ) (VState.vmem σ) (VState.stack σ))) at-code)
                                     (trans RUN (cong (λ w → vstate (VState.frame σ) (VState.blocks σ) cK (set (VState.env σ) cc w) m′ (VState.stack σ)) ANS))
                             , (REL m′ FD , REL-θ m′ FD) , Freed.f-log FD
-                            , (fk (cong AllocState.frame-slots (Freed.f-al FD)) (cong AllocState.saved-frames (Freed.f-al FD)) refl refl (cong AllocState.next-heap-ref (Freed.f-al FD)) (KFREE m′ FD))
+                            , (fk (cong AllocState.frame-slots (Freed.f-al FD)) (cong savedOf (Freed.f-al FD)) refl refl (cong AllocState.next-heap-ref (Freed.f-al FD)) (KFREE m′ FD))
                             , subst (λ cd → Tr N (vstate (VState.frame σ) (VState.blocks σ) cd (VState.env σ) (VState.vmem σ) (VState.stack σ))) (sym at-code) T
       where
         θ = VRelated.v-θ V

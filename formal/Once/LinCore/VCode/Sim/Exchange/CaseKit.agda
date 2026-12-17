@@ -42,6 +42,7 @@ open import Once.IR.Semantics.Trace using (FFIAnswers)
 open import Once.LinCore.Core.FlatTypes using (Base; ⟦_⟧b; Lit)
 open import Once.CCC.FrameSemantics using (FrameSemantics)
 open import Once.CCC.Machine.SMCore
+open import Once.CCC.Machine.SavedFrames using (savedOf)
 open import Once.Memory.HeapAddress using (HeapLocation)
 open import Once.CCC.Codegen.AllocExpandRen using (ref-of)
 
@@ -285,7 +286,7 @@ module XK {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
 
     -- the frames (`FrameOK`) over the allocator alone: the current function's, the saved ones
     FOKa : AllocState {FS} → Set
-    FOKa a = Ctr a × AllocState.frame-slots a ≡ frm × SavedOK (AllocState.saved-frames a) sk
+    FOKa a = Ctr a × AllocState.frame-slots a ≡ frm × SavedOK (savedOf a) sk
 
     -- ★ the exchange's end: the join reached, the new node at its first name, the old layer at the rest
     finish : ∀ {a v : MV (LF∙ (Kone ⊕f G) (μt (Kone ⊕f G)))} {wN : W} {wsO : List W} {mX : Mem}
@@ -332,7 +333,7 @@ module XK {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
 
     -- kept by a free below the counter
     freeOK : ∀ {H′ : HeapLocation → Maybe W} {a′ : AllocState {FS}} → Frm H H′ al a′ (θ i ∷ []) → LiveB al (θ i) K
-           → AllocState.frame-slots a′ ≡ AllocState.frame-slots al → AllocState.saved-frames a′ ≡ AllocState.saved-frames al
+           → AllocState.frame-slots a′ ≡ AllocState.frame-slots al → savedOf a′ ≡ savedOf al
            → FOKa a′
     freeOK fm lb SL SV =
         ( subst (1 ≤_) (sym (Frm.a-next fm)) (proj₁ (proj₁ fok))

@@ -60,7 +60,7 @@ open import Once.LinCore.Core.Values fmt bw using (wsz; hdr)
 open import Once.LinCore.Image.Universe fmt bw using (Univ; module Univ; AKey; allK; cty; module In)
 open import Once.LinCore.Lower fmt bw using (nameOf; tl; idx; lentW; cmpOf; opSig)
 open import Once.LinCore.VCode.Syntax fmt using (VFun; module VFun; VBlock; vblock; module VBlock; VCode; VIns; _⨾_; jmp; brt; ret; leave;
-  vmov; vld; vst; vaddr; valloc; vfree; vfreec; vlit; vtag; vcode; vop; vnz; vz; vcall; vcallc)
+  vmov; vld; vst; vaddr; valloc; vfree; vfreec; vlit; vtag; vcode; vop; vnz; vz; vcall; vcallc; vpush; vpop; vpushz; vkeep; vtake; vgive; vbump; vbumpt; vfits; vroom; vcallt)
 open import Once.LinCore.VCode.Compile.Lower fmt bw
 open import Once.LinCore.Core.BoolSwap fmt using (sw; nsw; swapV)
 open import Once.LinCore.CoreOpt.Rewrite fmt using (isAddSem)
@@ -69,6 +69,9 @@ open import Once.LinCore.CoreOpt.Recognise.Monoid fmt using (MonoidFold; mfold; 
 open import Once.LinCore.CoreOpt.Recognise.MonoidInversion fmt using (LIST; BLIST; NAT; monoidFold-inv; MonoidInv; monoid-inv; monoid-case; monoid-nat; module MonoidAlg; module NatAlg)
 open import Once.LinCore.CoreOpt.Recognise.Verdict fmt using (lentRead)
 open import Once.LinCore.CoreOpt.Recognise.LentInversion fmt using (LentInv; lentRead-inv; lent-case; lent-op; lent-nat)
+open import Data.Sum.Base using (_⊎_; inj₁; inj₂)
+open import Once.LinCore.VCode.Sim.Base.WhichCall fmt ans bw using (ArmKey; NotArm; arm?)
+import Once.LinCore.VCode.Lowering.BlockChoice
 open import Once.LinCore.VCode.Image.EveryInstruction fmt {FSm} using (AllC; AllF)
 import Once.LinCore.VCode.Arm.Monoid.AddInUniverse
 
@@ -96,6 +99,7 @@ module R (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S)
          (kin : ∀ {κ} → κ ∈ allK U → In.BIn U κ) where   -- every block inside (`Image.Universe.ProgramW.blocks-in`)
   open Lowering U ncty
   open In U using (BIn; CIn; IIn; PrimIn; inCc; inFc; inO)
+  open Once.LinCore.VCode.Lowering.BlockChoice.Choice fmt ans bw U ncty using (block-sum; block-lent; fold-rest; lent-rest; free-rest)
   open Once.LinCore.VCode.Arm.Monoid.AddInUniverse.S fmt bw U kin using (sum-op; nat-op; lent-sum-op; lent-nat-op)
 
   ----------------------------------------------------------------------
@@ -134,6 +138,18 @@ module R (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S)
   RI (vnz d s)       = ⊤
   RI (vz d s)        = ⊤
   RI (vcallc c w as rs) = ⊤
+  -- (plan 0.159: the loop forms')
+  RI (vcallt f as rs) = CallK f
+  RI (vtake d j)    = 1 ≤ j
+  RI (vgive s j)    = 1 ≤ j
+  RI (vbump d j)    = 1 ≤ j
+  RI (vbumpt d j)   = 1 ≤ j
+  RI (vpush s)      = ⊤
+  RI (vpop d)       = ⊤
+  RI (vpushz p j)   = ⊤
+  RI (vkeep s)      = ⊤
+  RI vfits          = ⊤
+  RI (vroom n)      = ⊤
 
   -- the builder's blocks, a run's result, a continuation's
   Gs : St → Set
@@ -747,30 +763,46 @@ module R (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S)
     lent-opK ds′ .NAT {pa = pa} {p = p} alg ev {mfold c _ s hf} (lent-nat _ na) =
       s , lent-nat-op ds′ {pa = pa} {p = p} alg ev (NatAlg.consS na) , sym (cong (opSig s) (add-cmp (SigOpInfo.sem (Sig.info s)) (NatAlg.addS na)))
 
-  -- ★ a key's function
-  blockFun-ok : ∀ {σ} j (κ : Key σ) ev → AllF RI (blockFun j κ ev)
-  blockFun-ok j κ@(kfold ds′ F {E} {A} alg) ev = go (monoidFold? ds′ F alg) refl
-    where
-      go : ∀ m → monoidFold? ds′ F alg ≡ m → AllF RI (monoidFoldOr ds′ j F alg ev m)
-      go (just r) q =
-        monoidFold-ok j (wsz E) (cellW (muLay F) (wsz (LF∙ F (μt F)))) r (cellW-ok (muLay F) _)
-                   (sum-opK ds′ F alg ev (monoidFold-inv ds′ F alg q))
-      go nothing q = lowBlock-ok j κ ev
-  blockFun-ok j κ@(kbody1 _ _ _) ev = lowBlock-ok j κ ev
-  blockFun-ok j κ@(kbodyω _ _ _) ev = lowBlock-ok j κ ev
-  blockFun-ok j κ@(kbfold ds′ F {E} {A} p alg) ev = go (lentRead ds′ F alg) refl
-    where
-      go : ∀ m → lentRead ds′ F alg ≡ m → AllF RI (lentFoldOr ds′ j F p alg ev m)
-      go (just r) q = lentFold-ok j (wsz E) r (lent-opK ds′ F {p = p} alg ev (lentRead-inv ds′ F alg q))
-      go nothing                 q = lowBlock-ok j κ ev
-  blockFun-ok j κ@(kobs _ _ _) ev = lowBlock-ok j κ ev
-  blockFun-ok j κ@(kcopy _) ev = lowBlock-ok j κ ev
-  blockFun-ok j κ@(kfree _) ev = lowBlock-ok j κ ev
-  blockFun-ok j κ@(ktr1 _ _ _) ev = lowBlock-ok j κ ev
-  blockFun-ok j κ@(ktrω _ _ _) ev = lowBlock-ok j κ ev
-  blockFun-ok j κ@(ktro _ _ _) ev = lowBlock-ok j κ ev
-  blockFun-ok j κ@(ktrc _ _) ev = lowBlock-ok j κ ev
-  blockFun-ok j κ@(ktrf _ _) ev = lowBlock-ok j κ ev
+  -- ★ a key's function, an arm's but the monoid's owed to that arm's proof (`Arm`)
+  Arm : Set
+  Arm = ∀ {σ} j (κ : Key σ) ev → ArmKey κ → AllF RI (blockFun j κ ev)
+
+  private
+    at-fun : ∀ {f g} → f ≡ g → AllF RI g → AllF RI f
+    at-fun refl a = a
+
+  module _ (arm : Arm) where
+
+    blockFun-ok : ∀ {σ} j (κ : Key σ) ev → AllF RI (blockFun j κ ev)
+    blockFun-ok j κ@(kfold ds′ F {E} {A} alg) ev = go (monoidFold? ds′ F alg) refl (arm? κ)
+      where
+        go : ∀ m → monoidFold? ds′ F alg ≡ m → ArmKey κ ⊎ NotArm κ → AllF RI (blockFun j κ ev)
+        go (just r) q _ =
+          at-fun (block-sum j ds′ F alg ev q)
+            (monoidFold-ok j (wsz E) (cellW (muLay F) (wsz (LF∙ F (μt F)))) r (cellW-ok (muLay F) _)
+                           (sum-opK ds′ F alg ev (monoidFold-inv ds′ F alg q)))
+        go nothing  q (inj₁ a)  = arm j κ ev a
+        go nothing  q (inj₂ na) = at-fun (fold-rest j ds′ F alg ev q na) (lowBlock-ok j κ ev)
+    blockFun-ok j κ@(kbfold ds′ F {E} {A} p alg) ev = go (lentRead ds′ F alg) refl (arm? κ)
+      where
+        go : ∀ m → lentRead ds′ F alg ≡ m → ArmKey κ ⊎ NotArm κ → AllF RI (blockFun j κ ev)
+        go (just r) q _ = at-fun (block-lent j ds′ F p alg ev q) (lentFold-ok j (wsz E) r (lent-opK ds′ F {p = p} alg ev (lentRead-inv ds′ F alg q)))
+        go nothing  q (inj₁ a)  = arm j κ ev a
+        go nothing  q (inj₂ na) = at-fun (lent-rest j ds′ F p alg ev q na) (lowBlock-ok j κ ev)
+    blockFun-ok j κ@(kfree T) ev = go (arm? κ)
+      where
+        go : ArmKey κ ⊎ NotArm κ → AllF RI (blockFun j κ ev)
+        go (inj₁ a)  = arm j κ ev a
+        go (inj₂ na) = at-fun (free-rest j T ev na) (lowBlock-ok j κ ev)
+    blockFun-ok j κ@(kbody1 _ _ _) ev = lowBlock-ok j κ ev
+    blockFun-ok j κ@(kbodyω _ _ _) ev = lowBlock-ok j κ ev
+    blockFun-ok j κ@(kobs _ _ _) ev = lowBlock-ok j κ ev
+    blockFun-ok j κ@(kcopy _) ev = lowBlock-ok j κ ev
+    blockFun-ok j κ@(ktr1 _ _ _) ev = lowBlock-ok j κ ev
+    blockFun-ok j κ@(ktrω _ _ _) ev = lowBlock-ok j κ ev
+    blockFun-ok j κ@(ktro _ _ _) ev = lowBlock-ok j κ ev
+    blockFun-ok j κ@(ktrc _ _) ev = lowBlock-ok j κ ev
+    blockFun-ok j κ@(ktrf _ _) ev = lowBlock-ok j κ ev
 
   -- ★ a key's trampolines (block `idx p`'s, calling it)
   private

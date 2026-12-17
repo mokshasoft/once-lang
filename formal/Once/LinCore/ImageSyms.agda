@@ -239,6 +239,12 @@ module DL {FS : FrameSemantics} where
   ilab-sv (instr-ctrl (c-branch-tag-zero _)) = refl
   ilab-sv (instr-ctrl (c-ret _)) = refl
   ilab-sv (instr-ctrl (c-call-fn _)) = refl
+  ilab-sv (instr-ctrl (c-push _)) = refl
+  ilab-sv (instr-ctrl (c-pop _)) = refl
+  ilab-sv (instr-ctrl (c-push-at _ _)) = refl
+  ilab-sv (instr-ctrl (c-keep _)) = refl
+  ilab-sv (instr-ctrl (c-call-top _)) = refl
+  ilab-sv (instr-list _) = refl
   ilab-sv (instr-ctrl (c-start _ _)) = refl
   ilab-sv (instr-ctrl c-leave) = refl
   ilab-sv (instr-free-heap _) = refl
@@ -383,6 +389,7 @@ module Inv {FS : FrameSemantics} (bs : List ArithBlock) (b : ℕ) (t : AbstractT
   -- an instruction's references, as the image has them
   RefI : AbstractInstr → Set
   RefI (instr-ctrl (c-call-fn f))        = (Σ ℕ λ j → f ≡ nameOf j) × Σ ℕ (λ k → FlatMachine.find-entry {FS} image (e-fn f) ≡ just k)
+  RefI (instr-ctrl (c-call-top f))       = (Σ ℕ λ j → f ≡ nameOf j) × Σ ℕ (λ k → FlatMachine.find-entry {FS} image (e-fn f) ≡ just k)
   RefI (instr-load (s-code ℓ) _)         = Σ ℕ λ k → FlatMachine.find-entry {FS} image (e-thunk ℓ) ≡ just k
   RefI (instr-load (s-word (p-rec _)) _) = ⊥
   RefI (instr-store _ (p-rec _))         = ⊥
@@ -557,18 +564,22 @@ module Inv {FS : FrameSemantics} (bs : List ArithBlock) (b : ℕ) (t : AbstractT
         (λ n r z m′ f′ → skip-of (Data.List.Relation.Unary.All.lookup (jmp-pt image jumps-in) (fetch-∈ {FS} image n f′) m′ refl))
         (suc q) i m f ol
 
-    calls-apart : ∀ q i f → fetch t q ≡ just i → i ≡ instr-ctrl (c-call-fn f)
+    calls-apart : ∀ q i f → fetch t q ≡ just i → FnCall i f
                 → ∀ k → (¬ e-fn (Once.CCC.Codegen.AllocExpand.alloc-fn k) ≡ e-fn f) × (¬ e-fn (Once.CCC.Codegen.AllocExpand.free-fn k) ≡ e-fn f)
-    calls-apart q i f ft refl k = ap (Data.List.Relation.Unary.All.lookup (SymInv.refs S) (fetch-∈ {FS} t q ft))
+    calls-apart q i f ft c k = ap c (Data.List.Relation.Unary.All.lookup (SymInv.refs S) (fetch-∈ {FS} t q ft))
       where
         e-fn-inj : ∀ {x y} → e-fn x ≡ e-fn y → x ≡ y
         e-fn-inj refl = refl
-        ap : RefI (instr-ctrl (c-call-fn f))
+        a≢l : ¬ ("once-alloc" ∷ []) ≡ ("once-lincore" ∷ [])
+        a≢l ()
+        own : ∀ j → f ≡ nameOf j
+            → (¬ e-fn (Once.CCC.Codegen.AllocExpand.alloc-fn k) ≡ e-fn f) × (¬ e-fn (Once.CCC.Codegen.AllocExpand.free-fn k) ≡ e-fn f)
+        own j refl = (λ e → a≢l (trans (cong first (e-fn-inj e)) (nameOf-lead j)))
+                   , (λ e → a≢l (trans (cong first (e-fn-inj e)) (nameOf-lead j)))
+        ap : ∀ {i} → FnCall i f → RefI i
            → (¬ e-fn (Once.CCC.Codegen.AllocExpand.alloc-fn k) ≡ e-fn f) × (¬ e-fn (Once.CCC.Codegen.AllocExpand.free-fn k) ≡ e-fn f)
-        ap ((j , refl) , _) = (λ e → a≢l (trans (cong first (e-fn-inj e)) (nameOf-lead j)))
-                            , (λ e → a≢l (trans (cong first (e-fn-inj e)) (nameOf-lead j)))
-          where a≢l : ¬ ("once-alloc" ∷ []) ≡ ("once-lincore" ∷ [])
-                a≢l ()
+        ap fc-fn  ((j , q) , _) = own j q
+        ap fc-top ((j , q) , _) = own j q
 
     ----------------------------------------------------------------------
     -- D482: THE OUTLINED IMAGE'S LABELS AND ENTRIES — the skip label then the
@@ -688,6 +699,17 @@ module Inv {FS : FrameSemantics} (bs : List ArithBlock) (b : ℕ) (t : AbstractT
       refs-ok (instr-ctrl (c-branch-tag-zero n)) r jin m = lab-G (jin n refl) ∷ []
       refs-ok (instr-ctrl (c-ret _)) r jin m = []
       refs-ok (instr-ctrl (c-call-fn f)) (_ , (_ , fe)) jin m = ent-from (e-fn f) fe ∷ []
+      refs-ok (instr-ctrl (c-call-top f)) (_ , (_ , fe)) jin m = ent-from (e-fn f) fe ∷ []
+      refs-ok (instr-ctrl (c-push _)) r jin m = inj₂ (there (here refl)) ∷ []
+      refs-ok (instr-ctrl (c-push-at _ _)) r jin m = inj₂ (there (here refl)) ∷ []
+      refs-ok (instr-ctrl (c-keep _)) r jin m = []
+      refs-ok (instr-ctrl (c-pop _)) r jin m = []
+      refs-ok (instr-list (l-take _ _)) r jin m = []
+      refs-ok (instr-list (l-give _ _)) r jin m = []
+      refs-ok (instr-list (l-bump _ _)) r jin m = []
+      refs-ok (instr-list (l-bumpt _ _)) r jin m = inj₂ (there (here refl)) ∷ []
+      refs-ok (instr-list l-fits) r jin m = inj₁ (there (here refl)) ∷ inj₂ (there (here refl)) ∷ []
+      refs-ok (instr-list (l-room _)) r jin m = inj₂ (there (here refl)) ∷ []
       refs-ok (instr-ctrl (c-start _ _)) r jin m = inj₂ (there (here refl)) ∷ inj₁ (there (here refl)) ∷ []
       refs-ok (instr-ctrl c-leave) r jin m = inj₂ (here refl) ∷ []
       refs-ok (instr-free-heap _) r jin m = []
@@ -863,9 +885,9 @@ module Inv {FS : FrameSemantics} (bs : List ArithBlock) (b : ℕ) (t : AbstractT
         list-refs (Once.CCC.Machine.SMCore.l-take d k)  = (rec-G ∷ []) ∷ []
         list-refs (Once.CCC.Machine.SMCore.l-give d k)  = (rec-G ∷ []) ∷ []
         list-refs (Once.CCC.Machine.SMCore.l-bump d k)  = [] ∷ []
-        list-refs (Once.CCC.Machine.SMCore.l-bumpt d k) = [] ∷ []
-        list-refs Once.CCC.Machine.SMCore.l-fits        = [] ∷ []
-        list-refs (Once.CCC.Machine.SMCore.l-room n)    = [] ∷ []
+        list-refs (Once.CCC.Machine.SMCore.l-bumpt d k) = (inj₂ (there (here refl)) ∷ []) ∷ []
+        list-refs Once.CCC.Machine.SMCore.l-fits        = (rec-G ∷ inj₂ (there (here refl)) ∷ []) ∷ []
+        list-refs (Once.CCC.Machine.SMCore.l-room n)    = (inj₂ (there (here refl)) ∷ []) ∷ []
 
         heads-refs : ∀ c → All AllR (Once.CCC.Codegen.AllocExpand.heads C c)
         heads-refs zero    = []
@@ -1074,9 +1096,9 @@ module Inv {FS : FrameSemantics} (bs : List ArithBlock) (b : ℕ) (t : AbstractT
         list-refs (Once.CCC.Machine.SMCore.l-take d k)  = (rec-G ∷ []) ∷ []
         list-refs (Once.CCC.Machine.SMCore.l-give d k)  = (rec-G ∷ []) ∷ []
         list-refs (Once.CCC.Machine.SMCore.l-bump d k)  = [] ∷ []
-        list-refs (Once.CCC.Machine.SMCore.l-bumpt d k) = [] ∷ []
-        list-refs Once.CCC.Machine.SMCore.l-fits        = [] ∷ []
-        list-refs (Once.CCC.Machine.SMCore.l-room n)    = [] ∷ []
+        list-refs (Once.CCC.Machine.SMCore.l-bumpt d k) = (inj₂ (there (here refl)) ∷ []) ∷ []
+        list-refs Once.CCC.Machine.SMCore.l-fits        = (rec-G ∷ inj₂ (there (here refl)) ∷ []) ∷ []
+        list-refs (Once.CCC.Machine.SMCore.l-room n)    = (inj₂ (there (here refl)) ∷ []) ∷ []
 
         heads-refs : ∀ c → All AllR (Once.CCC.Codegen.AllocExpand.heads C c)
         heads-refs zero    = []

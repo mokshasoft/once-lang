@@ -25,7 +25,7 @@
 open import Data.Nat using (ℕ; zero; suc; _≡ᵇ_)
 open import Data.List using (List; []; _∷_; length)
 open import Data.Maybe using (Maybe; just; nothing; maybe′)
-open import Data.Bool using (Bool; true; false; if_then_else_)
+open import Data.Bool using (Bool; true; false; if_then_else_; _∧_)
 open import Relation.Nullary.Decidable using (does)
 open import Relation.Binary.Definitions using (DecidableEquality)
 open import Once.CCC.Machine.Flat using (module FlatMachine)
@@ -143,7 +143,7 @@ record VFun (N : Set) : Set where
 module Step {FS : FrameSemantics} {N : Set} (_≟_ : DecidableEquality N)
             (ldConst : ∀ {b} → Lit b → AbstractInstr) where
   open AbstractExec {FS} using (exec-abstract)
-  open FlatMachine {FS} using (gate-ok; enter-frame; leave-frame; push-mem; pop-mem; tag-test)
+  open FlatMachine {FS} using (gate-ok; enter-frame; leave-frame; push-mem; pop-mem; tag-test; by-push)
 
   W : Set
   W = StoredValue FS
@@ -278,7 +278,8 @@ module Step {FS : FrameSemantics} {N : Set} (_≟_ : DecidableEquality N)
 
   popM : Mem → Mem
   popM (mem s al) =
-    if AllocState.frame-slots al ≡ᵇ 1 then mem (pop-mem Output (LocState.stackMem s (AllocState.current-frame al) 0) s) (leave-frame al)
+    if (AllocState.frame-slots al ≡ᵇ 1) ∧ by-push (AllocState.saved-frames al) (AllocState.marks al)
+    then mem (pop-mem Output (LocState.stackMem s (AllocState.current-frame al) 0) s) (leave-frame al)
     else faultM (mem s al)
 
   -- ★ ONE STRAIGHT-LINE INSTRUCTION (the calls are control: `Machine`, below): each the flat
@@ -325,7 +326,7 @@ module Step {FS : FrameSemantics} {N : Set} (_≟_ : DecidableEquality N)
 module Machine {FS : FrameSemantics} {N : Set} (_≟_ : DecidableEquality N)
                (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun N → ℕ) where
   open Step {FS} {N} _≟_ ldConst
-  open FlatMachine {FS} using (enter-call; grow-frame; leave-frame; tag-test)
+  open FlatMachine {FS} using (enter-call; grow-frame; leave-frame; tag-test; by-call)
   open MemOps {FS} using (clear-frame)
 
   -- a program: its functions
@@ -375,7 +376,7 @@ module Machine {FS : FrameSemantics} {N : Set} (_≟_ : DecidableEquality N)
 
   -- the return's: the reservation in force released (the flat machine's gate), or a fault
   leaveM : ℕ → Mem → Mem
-  leaveM b (mem s al) = if b ≡ᵇ AllocState.frame-slots al then mem s (leave-frame al) else faultM (mem s al)
+  leaveM b (mem s al) = if by-call (AllocState.marks al) ∧ (b ≡ᵇ AllocState.frame-slots al) then mem s (leave-frame al) else faultM (mem s al)
 
   faultS : VState → VState
   faultS σ = record σ { vmem = faultM (VState.vmem σ) }

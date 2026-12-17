@@ -102,11 +102,9 @@ module AssembleLitJ (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun �
     t  = λ c₀ ars → c₀ ++ CRS.tailR P s ars r
 
     step-lit : ∀ {c₀ ars}
-             → (CE.once P d ∧ memN d as ∧ (n <ᵇ 2147483648)) ≡ true
-             → (∀ nx lb → CE.litM P (FunP.ps P) nx lb mf s as (r ∷ []) c′
-                          ≡ CE.regM P (FunP.ps P) nx lb s as (r ∷ []) c′ (if CRS.E.regSigL P s (CE.litsM P mf as) then CE.opRegs P mf (CE.spillFor P s (CE.litsM P mf as)) as else nothing))
              → CRS.E.regSigL P s (CE.litsM P mf as) ≡ true
              → CE.opRegs P mf (CE.spillFor P s (CE.litsM P mf as)) as ≡ just (c₀ , ars)
+             → CFz.Folded P (vlit {b = int} d (+ n)) s as r c′ c₀ ars
              → memN d (proj₁ (Walk.walk loud (FunP.LI P) (FunP.Pm P) c′)) ≡ false
              → CFz.LitEx P e d n c₁
              → length as ≤ FunP.B P
@@ -115,14 +113,14 @@ module AssembleLitJ (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun �
                × stepS VP (vstate frm bl c₁ e₁ m₁ st) ≡ vstate frm bl c′ (set e₁ r (RegAns.rAns ldConst s ws)) (proj₂ (opRun s ws 1 m₁)) st
                × Σ ℕ λ M → Σ (FlatSteps image M fs (runS (t c₀ ars) fs)) λ ch → chain-ctrls ch ≡ 0
                  × Rel (vstate frm bl c′ (set e₁ r (RegAns.rAns ldConst s ws)) (proj₂ (opRun s ws 1 m₁)) st) (runS (t c₀ ars) fs)
-    step-lit {c₀} {ars} cd lq rg oe dead Z la =
+    step-lit {c₀} {ars} rg oe E dead Z la =
       let si = Sig.info s
           il = ∧-l (CRS.E.inlOp P si ∨ RegOps.inlineL ro si (CE.litsM P mf as)) rg
           rs = Inst.inl I si (litsOf ars) (trans (cong (RegOps.inline ro si ∨_) (inlL-ops I si P mf _ as oe)) il)
           X  = regXby L s as ws e₁ m₁ (∧-r (CRS.E.inlOp P si ∨ RegOps.inlineL ro si (CE.litsM P mf as)) rg) (proj₂ G) (Z (proj₂ G))
                       (CFz.Known.k-runs {P} K) (cong Mem.alloc (CFz.LitAt.mq P d n c₁ frm bl e m st fs Rn (lc (+ n)) (Inst.immop I))) la
           C  = CFz.KnownAt.result P (vlit {b = int} d (+ n)) d s as r c′ c₀ ars frm bl e m st fs {ws} Rn K
-                 (λ nx lb → CFz.lt-code P nx lb d n s as r c′ c₀ ars cd lq rg oe) oe dead (proj₂ G) X rs (rk-by I si P mf _ as oe)
+                 (λ nx lb → cong proj₁ (E (FunP.ps P) nx lb)) oe dead (proj₂ G) X rs (rk-by I si P mf _ as oe)
           Kp : All Keeps (t c₀ ars)
           Kp = CRS.vopR-allM P {Keeps} kp-load kp-rsig mf s as r c₀ ars (kp-store Output _) oe
           Fr : All Free (t c₀ ars)

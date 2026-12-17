@@ -74,7 +74,7 @@ module Steps {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInst
              (k : ℕ) (ro : RegOps) (free : EntryId → Bool) (image : AbstractTrace)
              -- (D656) the instantiation: what the emission inlines and where it reads, the arch computes and reads
              (I : Once.LinCore.VCode.Emit.RegisterResidue.Inst fmt {FS} ro) where
-  open Once.LinCore.VCode.Emit.Step.Steps fmt ans bw {FS} ldConst fr VP k ro free image I using (FzD; stepLive; btl; clamp-<; ltb; obsRel; stepSim; stepStop; t-true)
+  open Once.LinCore.VCode.Emit.Step.Steps fmt ans bw {FS} ldConst fr VP k ro free image I using (stepLive; btl; clamp-<; ltb; obsRel; stepSim; stepStop; t-true)
   open Once.LinCore.VCode.Emit.Segment.Segments fmt ans bw {FS} ldConst fr VP k ro image I using (HypI; Hyp; ArmSeg)
   open FlatMachine {FS} using (FlatState; module FlatState)
   open FlatStepsAPI {FS} using (FlatSteps; [])
@@ -97,8 +97,7 @@ module Steps {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInst
                     (frq : ∀ f → fr f ≡ Once.LinCore.VCode.Compile.Emit.Emit.Prog.frOf fmt ldConst k ro free f)
                     (pv : All (λ f → Once.LinCore.VCode.Check.Soundness.Valid.validF fmt ldConst k ro f ≡ true
                                      × Once.LinCore.VCode.Check.Soundness.callsF fmt VP f ≡ true
-                                     × Once.LinCore.VCode.Check.Soundness.allIF fmt (Once.LinCore.VCode.Emit.Vop.VopShape.vopI fmt {FS} ldConst) f ≡ true
-                                     × Once.LinCore.VCode.Check.Soundness.allSF fmt (FzD f) f ≡ true) VP) where
+                                     × Once.LinCore.VCode.Check.Soundness.allIF fmt (Once.LinCore.VCode.Emit.Vop.VopShape.vopI fmt {FS} ldConst) f ≡ true) VP) where
     open Machine {FS} {ℕ} Data.Nat._≟_ ldConst fr using (findFn)
     open Once.LinCore.VCode.Check.Soundness.Valid fmt ldConst k ro using (validF; module OfValid)
 
@@ -196,9 +195,8 @@ module Steps {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInst
     -- ★ the running function's parameters, from its layout (the target's registers no more than its own), its blocks
     -- placed and checked (D598)
     funP : ∀ f → validF f ≡ true → Home f → Once.LinCore.VCode.Check.Soundness.callsF fmt VP f ≡ true
-         → Once.LinCore.VCode.Check.Soundness.allIF fmt (Once.LinCore.VCode.Emit.Vop.VopShape.vopI fmt {FS} ldConst) f ≡ true
-         → Once.LinCore.VCode.Check.Soundness.allSF fmt (FzD f) f ≡ true → FunP
-    funP f ok h cf vf zf = record
+         → Once.LinCore.VCode.Check.Soundness.allIF fmt (Once.LinCore.VCode.Emit.Vop.VopShape.vopI fmt {FS} ldConst) f ≡ true → FunP
+    funP f ok h cf vf = record
       { B = bufOf f ; fb = frOf f ; FR = frOf f ; owner = VFun.name f ; col = colOf f ; us = usesF f ; nb = length (VFun.blocks f)
       ; LI = Once.LinCore.VCode.Compile.Alloc.lookupL fmt (Once.LinCore.VCode.Compile.Alloc.livesF fmt f) ; Pm = Once.LinCore.VCode.Compile.Alloc.paramsOf fmt (VFun.blocks f)
       ; ps = InFun.paramsAt (VFun.name f) (bufOf f) (frOf f) (colOf f) (usesF f) (VFun.blocks f)
@@ -213,7 +211,7 @@ module Steps {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInst
       ; crossS = λ p n q → sclob-at (colOf f n) (OfValid.S.cross-sig f ok p n q)
       ; callT = λ p → let r = Once.LinCore.VCode.Check.Soundness.call-at fmt VP f p cf
                       in proj₁ r , trans (Once.LinCore.VCode.Check.Soundness.lookupF-eq fmt {FS} Data.Nat._≟_ ldConst fr VP _) (proj₁ (proj₂ r)) , proj₂ (proj₂ r)
-      ; vopT = vf ; fzT = zf ; usE = refl ; liE = refl ; pmE = refl }
+      ; vopT = vf ; usE = refl ; liE = refl ; pmE = refl }
 
     ----------------------------------------------------------------------
     -- ★★ (D605) THE CALLEE of a direct call, from the program: found by `findFn`, its code where the call's scan lands
@@ -245,7 +243,7 @@ module Steps {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInst
            , trans (cong (findFn VP) (found-name VP q e)) e )
 
     funOf : ∀ q {F} → findFn VP q ≡ just F → FunP
-    funOf q {F} e = let v = found-all VP q pv e in funP F (proj₁ v) (homeOf q e) (proj₁ (proj₂ v)) (proj₁ (proj₂ (proj₂ v))) (proj₂ (proj₂ (proj₂ v)))
+    funOf q {F} e = let v = found-all VP q pv e in funP F (proj₁ v) (homeOf q e) (proj₁ (proj₂ v)) (proj₂ (proj₂ v))
 
 
     private

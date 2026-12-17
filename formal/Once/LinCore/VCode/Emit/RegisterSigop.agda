@@ -52,6 +52,7 @@ module Once.LinCore.VCode.Emit.RegisterSigop (fmt : TargetNum) {FS : FrameSemant
 
 open import Once.LinCore.VCode.Syntax fmt using (module Step; vop)
 open import Once.LinCore.Core.Syntax fmt using (Sig; module Sig)
+import Once.LinCore.VCode.Emit.View
 import Once.LinCore.VCode.Compile.Emit
 open import Once.LinCore.VCode.Emit.Straight {FS} using (runS; runS-++)
 open import Once.LinCore.VCode.Emit.Lit fmt {FS} using (Pub; module Rel)
@@ -629,7 +630,7 @@ module RSigStep (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : 
 
 open import Once.LinCore.VCode.Syntax fmt using (module Machine; VFun; _⨾_)
 open import Once.LinCore.VCode.Emit.Straight {FS} using (Straight; st-load; st-store)
-open import Once.LinCore.VCode.Emit.Joint fmt {FS} using (module Joint; module Fusion; Keeps; keeps-of; kp-load; kp-store)
+open import Once.LinCore.VCode.Emit.Joint fmt {FS} using (module Joint; Keeps; keeps-of; kp-load; kp-store)
 open import Once.CCC.Codegen.FlatStepLemmas using (module FlatStepsAPI)
 open import Once.Adequacy.FlatEvents using (module FlatEventTrace)
 open FlatStepsAPI {FS} using (FlatSteps)
@@ -650,7 +651,7 @@ module JointRSig (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ 
   open Machine {FS} {ℕ} Data.Nat._≟_ ldConst fr using (VState; vstate; stepS)
   open Joint ldConst fr VP k ro B owner fb col us LI Pm ps nb image FR gpfit slfit
     using (Run; module Run; fits; straight; InsFacts; step-eq; vm-runs; Ends; set-other; set-same)
-  open Fusion ldConst k ro owner B fb col us using (seqI)
+  open Once.LinCore.VCode.Emit.View.View fmt ldConst k ro owner B fb col us using (seqI)
   open RSigStep ldConst k ro B owner fb col us using (vopR-step; vopR-all; st-reg; module E)
   open RegAns ldConst using (RegEx; rAns; rv-ns)
   open Once.LinCore.VCode.Compile.Emit.Emit fmt ldConst k ro using (module InFun)

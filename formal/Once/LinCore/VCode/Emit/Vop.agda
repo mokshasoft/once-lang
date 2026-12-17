@@ -44,6 +44,7 @@ module Once.LinCore.VCode.Emit.Vop (fmt : TargetNum) {FS : FrameSemantics} where
 
 open import Once.LinCore.VCode.Syntax fmt using (module Step; module Machine; VFun; VIns; vop; _⨾_)
 open import Once.LinCore.Core.Syntax fmt using (Sig; module Sig)
+import Once.LinCore.VCode.Emit.View
 import Once.LinCore.VCode.Compile.Emit
 open import Once.LinCore.VCode.Emit.Straight {FS} using (runS; runS-++)
 open import Once.LinCore.VCode.Emit.Lit fmt {FS} using (module Rel)
@@ -51,7 +52,7 @@ open import Once.LinCore.VCode.Emit.Op fmt {FS} using (module OpStep; module Kin
 open import Once.LinCore.VCode.Emit.Buffer fmt {FS} using (module BufStep)
 open import Once.LinCore.VCode.Emit.Names fmt using (module Def; module OnWalk; mem-unionˡ; mem-minus)
 open import Once.LinCore.VCode.Compile.Alloc fmt using (memN; minusN; loud; module Walk)
-open import Once.LinCore.VCode.Emit.Joint fmt {FS} using (module Joint; module Fusion)
+open import Once.LinCore.VCode.Emit.Joint fmt {FS} using (module Joint)
 open import Once.LinCore.VCode.Emit.Straight {FS} using (Straight; st-load; st-store; st-sigop)
 open import Once.LinCore.VCode.Emit.Joint fmt {FS} using (Keeps; keeps-of; kp-load; kp-store)
 open import Once.CCC.Codegen.FlatStepLemmas using (module FlatStepsAPI)
@@ -317,7 +318,7 @@ module JointVop (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ �
   open Machine {FS} {ℕ} Data.Nat._≟_ ldConst fr using (VState; vstate; stepS)
   open Joint ldConst fr VP k ro B owner fb col us LI Pm ps nb image FR gpfit slfit
     using (Run; module Run; fits; steps-core; DefsFacts; straight-flat; step-eq; vm-runs; Ends)
-  open Fusion ldConst k ro owner B fb col us using (seqI)
+  open Once.LinCore.VCode.Emit.View.View fmt ldConst k ro owner B fb col us using (seqI)
   open VopStep ldConst k ro B owner fb col us using (ArgOK; AnsOK; AnsEx; vop-step; vop-env; vop-dn; vop-hns)
   private
     module VV = Step {FS} {ℕ} Data.Nat._≟_ ldConst

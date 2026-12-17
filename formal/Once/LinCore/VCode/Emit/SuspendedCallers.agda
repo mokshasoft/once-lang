@@ -59,7 +59,8 @@ open import Once.LinCore.VCode.Emit.Frames {FS} using (Other; SlotKept)
 open FlatMachine {FS} using (FlatState; module FlatState; fetch)
 open FlatState using (floc; falloc; fpc; fret)
 open LocState using (stackMem)
-open AllocState using (current-frame; saved-frames)
+open AllocState using (current-frame)
+open import Once.CCC.Machine.SavedFrames {FS} using (Saved; savedOf; callOver)
 open FrameSemantics FS using (Frame; _≺_; ≺-trans; ≺-irrefl)
 
 module Calls (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → ℕ) (VP : List (VFun ℕ)) (k : ℕ) (ro : RegOps) (image : AbstractTrace) where
@@ -111,8 +112,6 @@ module Calls (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → 
       -- machine's buffer SigOp clears (the checker's `cross-sig` and the arch's `Inst.sclob`)
       crossS   : ∀ {s as rs c} → Pos fn (vop s as rs ⨾ c) → ∀ n → memN n (minusN (proj₁ (Walk.walk loud LI Pm c)) rs) ≡ true
                → (col n <ᵇ k) ≡ true → (FrameSemantics.fs-sclob FS Data.Nat.≤ᵇ col n) ≡ true
-      -- (D653) a fused load's name dead after its SigOp
-      fzT      : Once.LinCore.VCode.Check.Soundness.allSF fmt (Once.LinCore.VCode.Emit.Joint.FuseCheck.fzDeadI fmt {FS} ldConst k ro owner B fb col us LI Pm) fn ≡ true
       -- (plan 0.159) the uses, the live-in names and the parameters are the function's own: what
       -- `VCode.Check.UsedOnce` counts and walks (a name used once, right after its definition, dead past it)
       usE      : us ≡ usesF fn
@@ -170,7 +169,8 @@ module Calls (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → 
   keepsA : FunP → Bool
   keepsA P = inRegsN (retsF (FunP.fn P))
 
-  data Chain : Frame → ℕ → Bool → List Susp → List (Frame × ℕ) → List ℕ → FlatState → Set where
+  -- (the saved frames with their marks: a suspended caller's frame is under a call's)
+  data Chain : Frame → ℕ → Bool → List Susp → Saved → List ℕ → FlatState → Set where
     bottom : ∀ g b a sv fs → Chain g b a [] sv [] fs
     above  : ∀ {g b a sp st f sl sv rpc rets fs} (P : FunP)
            → g ≺ f
@@ -178,12 +178,12 @@ module Calls (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → 
            → SavedAt P sp f sl rpc fs
            → RetOK (FunP.fn P) st
            → Chain f (FunP.B P) (keepsA P) st sv rets fs
-           → Chain g b a (sp ∷ st) ((f , sl) ∷ sv) (rpc ∷ rets) fs
+           → Chain g b a (sp ∷ st) (callOver f sl sv) (rpc ∷ rets) fs
 
   -- ★ the VCode machine's stack against the flat state, from its current frame (slot `b` its own `B`, `a` whether
   -- its returns fit)
   Frames : ℕ → Bool → List Susp → FlatState → Set
-  Frames b a st fs = Chain (current-frame (falloc fs)) b a st (saved-frames (falloc fs)) (fret fs) fs
+  Frames b a st fs = Chain (current-frame (falloc fs)) b a st (savedOf (falloc fs)) (fret fs) fs
 
   ----------------------------------------------------------------------
   -- ★ kept by what keeps its cells
@@ -215,27 +215,27 @@ module Calls (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → 
   -- other frame's cells and the current one's slot `b`
   frames-straight : ∀ {b a st fs fs′}
                   → current-frame (falloc fs′) ≡ current-frame (falloc fs)
-                  → saved-frames (falloc fs′) ≡ saved-frames (falloc fs)
+                  → savedOf (falloc fs′) ≡ savedOf (falloc fs)
                   → fret fs′ ≡ fret fs
                   → Other (current-frame (falloc fs)) (floc fs) (floc fs′)
                   → SlotKept (current-frame (falloc fs)) b (floc fs) (floc fs′)
                   → Frames b a st fs → Frames b a st fs′
   frames-straight {b} {a} {st} {fs} {fs′} ec es er O K F =
-    subst (λ g → Chain g b a st (saved-frames (falloc fs′)) (fret fs′) fs′) (sym ec)
+    subst (λ g → Chain g b a st (savedOf (falloc fs′)) (fret fs′) fs′) (sym ec)
       (subst (λ sv → Chain (current-frame (falloc fs)) b a st sv (fret fs′) fs′) (sym es)
-        (subst (λ rs → Chain (current-frame (falloc fs)) b a st (saved-frames (falloc fs)) rs fs′) (sym er)
+        (subst (λ rs → Chain (current-frame (falloc fs)) b a st (savedOf (falloc fs)) rs fs′) (sym er)
           (chain-keep K (λ f j lt → O f j (≺-≢ lt)) F)))
 
   -- ★ a chain above a suspended caller, taken apart (its indices are no constructors in `Frames`)
-  record Top (g : Frame) (b : ℕ) (a : Bool) (sp : Susp) (st : List Susp) (sv : List (Frame × ℕ)) (rets : List ℕ) (fs : FlatState) : Set where
+  record Top (g : Frame) (b : ℕ) (a : Bool) (sp : Susp) (st : List Susp) (sv : Saved) (rets : List ℕ) (fs : FlatState) : Set where
     field
       P     : FunP
       f     : Frame
       sl    : ℕ
-      sv′   : List (Frame × ℕ)
+      sv′   : Saved
       rpc   : ℕ
       rets′ : List ℕ
-      sv-eq : sv ≡ (f , sl) ∷ sv′
+      sv-eq : sv ≡ callOver f sl sv′
       rt-eq : rets ≡ rpc ∷ rets′
       lt    : g ≺ f
       slot  : SlotAt g b a sp f fs

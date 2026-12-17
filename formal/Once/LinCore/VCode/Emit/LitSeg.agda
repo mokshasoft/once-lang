@@ -47,23 +47,12 @@ module LitSegJ (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ �
   private
     module UO = Once.LinCore.VCode.Check.UsedOnce.Gen fmt {FS} ldConst k ro
 
-  -- the register SigOp's decision: one answer, the body inline at the literals seen, the operands placed
-  RegK : FunP → List ℕ → Bool → Maybe (AbstractTrace × List ROpnd) → Set
-  RegK P rs b M = Σ ℕ λ r → Σ AbstractTrace λ c₀ → Σ (List ROpnd) λ ars → rs ≡ r ∷ [] × b ≡ true × M ≡ just (c₀ , ars)
-
-  regK-inv : ∀ P rs b M → CFu.regK P rs (if b then M else nothing) ≡ true → RegK P rs b M
-  regK-inv P (r ∷ [])      true  (just (c₀ , ars)) q = r , c₀ , ars , refl , refl , refl
-  regK-inv P (r ∷ [])      true  nothing           ()
-  regK-inv P (r ∷ [])      false M                 ()
-  regK-inv P []            b     M                 ()
-  regK-inv P (r ∷ r′ ∷ rs) b     M                 ()
-
   module _ (P : FunP) {d n s as rs c′}
            (pos : Once.LinCore.VCode.Emit.Placed.Pos fmt (FunP.fn P) (vlit {b = int} d (+ n) ⨾ vop s as rs ⨾ c′)) where
     private
       fn = FunP.fn P
 
-    dead : (CE.once P d ∧ memN d as ∧ (n <ᵇ 2147483648)) ≡ true → memN d (proj₁ (Walk.walk loud (FunP.LI P) (FunP.Pm P) c′)) ≡ false
+    dead : CFu.litOk P d n as ≡ true → memN d (proj₁ (Walk.walk loud (FunP.LI P) (FunP.Pm P) c′)) ≡ false
     dead cd = subst₂ (λ LI′ Pm′ → memN d (proj₁ (Walk.walk loud LI′ Pm′ c′)) ≡ false) (sym (FunP.liE P)) (sym (FunP.pmE P))
                 (UO.H.dead-seq d fn pos
                   (subst (λ u → countN d u ≡ 1) (FunP.usE P) (≡ᵇ⇒≡′ (∧-l {CE.once P d} cd)))

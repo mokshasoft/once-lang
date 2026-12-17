@@ -102,7 +102,7 @@ module JointBrt (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ �
   open Stopped ldConst using (Stop)
 
   open JointBrK ldConst fr VP k ro B owner fb col us LI Pm ps nb image FR gpfit slfit bufit
-    using (rel-pc; Arm; module Arm; Kept; module Kept; moves-kept; one-≤; armOfB; tgtOf; module BrK)
+    using (rel-pc; Arm; module Arm; Kept; module Kept; moves-kept; one-≤; armOfB; tgtOf; brIn; module BrK)
 
   W = StoredValue FS
 
@@ -224,13 +224,13 @@ module JointBrt (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ �
           → At image a (proj₁ (brtC nx mL t l₀ l₁ J₀ J₁)) → FallAt a nx (proj₁ (brtC nx mL t l₀ l₁ J₀ J₁))
           → ∀ r → tag-test (just x) ≡ r
           → Σ ℕ λ M → Σ FlatState λ fs′ → Σ (FlatSteps image M fs fs′) λ ch → Ends (stepS VP σ) fs′ × 1 ≤ chain-ctrls ch × Q fs′
-    shape = BrK.shape (testC t) (cd-tag (if inReg t then gp t else Output)) (tag-test (just x)) l₀ a₀ l₁ a₁ frm bl e m st fs (stepS VP σ) nx mL D
+    shape = BrK.shape (brIn (testC t) (cd-tag (if inReg t then gp t else Output)) (tag-test (just x)) l₀ a₀ l₁ a₁ frm bl e m st fs (stepS VP σ) nx mL D
               (∧-l (jumpD D l₀ a₀) (∧-r (memN t D) dd)) (∧-r (jumpD D l₀ a₀) (∧-r (memN t D) dd)) (Run.dfn Rn) (Run.ns Rn) (Run.hns Rn) (Run.slots Rn)
               (testC-all st-load t) (testC-all kp-load t) (testC-all (λ _ _ _ _ → tt) t) (testC-all (λ _ _ _ _ → tt) t)
               (TagR.rel TR) hT (TagR.alloc TR) A₀ A₁
               (λ b → keep-step {e} {fs} {fsT} {Lin = Lb} {out = jlive (lB b) (aB b)} (Run.names Rn) (TagR.others TR) (sbB b))
               (λ z ℓ → cong (λ v → do-branch-test (polar z v) ℓ image fsT) (TagR.test TR))
-              v-eq (λ q → cong VState.vmem (trans s-eq (cong (Data.Maybe.maybe′ K (faultS σ)) q))) flU KQ q₀ bp
+              v-eq (λ q → cong VState.vmem (trans s-eq (cong (Data.Maybe.maybe′ K (faultS σ)) q))) flU KQ q₀ bp)
 
   joint-brt : ∀ t l₀ a₀ l₁ a₁ frm bl e m st fs (Rn : Run (vstate frm bl (brt t l₀ a₀ l₁ a₁) e m st) fs)
             → (∀ p → fetch image p ≡ just (instr-ctrl (c-label (lab (Run.lab Rn)))) → find-label image (lab (Run.lab Rn)) ≡ just p)

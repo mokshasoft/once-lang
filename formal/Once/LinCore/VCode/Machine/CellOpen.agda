@@ -30,6 +30,7 @@ open import Once.IR.Semantics.Trace using (FFIAnswers)
 open import Once.LinCore.Core.FlatTypes using (Base; ⟦_⟧b; Lit)
 open import Once.CCC.FrameSemantics using (FrameSemantics)
 open import Once.CCC.Machine.SMCore using (StoredValue; AbstractInstr; AllocState; module AllocState; LocState; module LocState)
+open import Once.CCC.Machine.SavedFrames using (savedOf)
 open import Data.List.Membership.Propositional using (_∈_)
 
 module Once.LinCore.VCode.Machine.CellOpen
@@ -74,7 +75,7 @@ module CO {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
       k-halted : LocState.halted (Mem.loc m′) ≡ LocState.halted (Mem.loc m)
       k-log    : LocState.ev-log (Mem.loc m′) ≡ LocState.ev-log (Mem.loc m)
       k-slots  : AllocState.frame-slots (Mem.alloc m′) ≡ AllocState.frame-slots (Mem.alloc m)
-      k-saved  : AllocState.saved-frames (Mem.alloc m′) ≡ AllocState.saved-frames (Mem.alloc m)
+      k-saved  : savedOf (Mem.alloc m′) ≡ savedOf (Mem.alloc m)
 
   -- ★★ the contents loaded, the cell freed
   open-free : ∀ fb bl (c : VCode ℕ) st p (ι : Id) xs wx w (e : Env) m
@@ -118,8 +119,8 @@ module CO {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
       LG = trans (cong LocState.ev-log (proj₂ LOC)) (proj₂ (proj₂ (proj₂ (proj₂ (proj₂ R1)))))
       SL : AllocState.frame-slots (proj₂ FA) ≡ AllocState.frame-slots (Mem.alloc m)
       SL = trans (cong AllocState.frame-slots (proj₂ ALC)) (cong AllocState.frame-slots AL1)
-      SV : AllocState.saved-frames (proj₂ FA) ≡ AllocState.saved-frames (Mem.alloc m)
-      SV = trans (cong AllocState.saved-frames (proj₂ ALC)) (cong AllocState.saved-frames AL1)
+      SV : savedOf (proj₂ FA) ≡ savedOf (Mem.alloc m)
+      SV = trans (cong savedOf (proj₂ ALC)) (cong savedOf AL1)
       fm : Frm (LocState.heapMem (Mem.loc m)) (LocState.heapMem (proj₁ FA)) (Mem.alloc m) (proj₂ FA) (b ∷ [])
       fm = record
         { h-miss = λ hl q → trans (freeAll-miss (b ∷ []) s′ (Mem.alloc m₁) hl q) (cong (λ G → G hl) HP1)

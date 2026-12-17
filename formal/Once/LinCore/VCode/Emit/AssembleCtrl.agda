@@ -58,7 +58,7 @@ open import Once.LinCore.VCode.Emit.Stop fmt {FS} using (module Stopped)
 open import Once.LinCore.VCode.Emit.Frames {FS} using (free-run; freeB-run; other-refl)
 import Once.LinCore.VCode.Emit.Nz
 open import Once.LinCore.VCode.Emit.Straight {FS} using (Straight; st-load; st-store)
-open import Once.LinCore.VCode.Emit.Joint fmt {FS} using (module Joint; module Fusion; kp-load; kp-store; keeps-of; kp-chain)
+open import Once.LinCore.VCode.Emit.Joint fmt {FS} using (module Joint; kp-load; kp-store; keeps-of; kp-chain)
 open import Once.CCC.Machine.Flat using (module FlatMachine)
 open import Once.CCC.Codegen.FlatStepLemmas using (module FlatStepsAPI)
 open import Once.Adequacy.FlatEvents using (module FlatEventTrace)
@@ -287,7 +287,7 @@ module AssembleCall (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun �
   open Once.LinCore.VCode.Emit.Placed.Placed fmt {FS} {ℕ} Data.Nat._≟_ ldConst fr VP using (At)
   module CC (P : FunP) = JointCall ldConst fr VP k ro image P
   private
-    module CW′ (P : FunP) = Once.LinCore.VCode.Compile.Alloc.Walk fmt (FunP.LI P) (FunP.Pm P)
+    module CW′ (P : FunP) = Once.LinCore.VCode.Compile.Alloc.Walk fmt (Once.LinCore.VCode.Compile.Alloc.loud fmt) (FunP.LI P) (FunP.Pm P)
 
   -- the names live across the call, but its results: in slots (R3b's checker, D537)
   Cross : FunP → VCode ℕ → List ℕ → Set

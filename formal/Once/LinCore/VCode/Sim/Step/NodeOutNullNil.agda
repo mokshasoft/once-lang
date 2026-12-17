@@ -37,6 +37,7 @@ open import Once.IR.Semantics.Trace using (FFIAnswers)
 open import Once.LinCore.Core.FlatTypes using (Base; ⟦_⟧b; Lit)
 open import Once.CCC.FrameSemantics using (FrameSemantics)
 open import Once.CCC.Machine.SMCore
+open import Once.CCC.Machine.SavedFrames using (savedOf)
 
 module Once.LinCore.VCode.Sim.Step.NodeOutNullNil
   (fmt : TargetNum) (ans : FFIAnswers)
@@ -181,7 +182,7 @@ module SMN {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
                × logOf σ′ ≡ logOf σ × FrameKeep σ σ′ × Tr N σ
   outμ-nil {G} {Es} {S} {c = c} {r} {es} {os} {n} {σ} {θ} {F} ρ np en ns₀ ec {kk} kg σL fi hc hb hf pe po be bo kr ru gn =
     N , σ₃ , EQ , (W₃ , refl) , LG
-      , fk (cong AllocState.frame-slots AL) (cong AllocState.saved-frames AL) refl refl (cong AllocState.next-heap-ref AL) (λ x _ → cong (λ a → AllocState.freed a x) AL)
+      , fk (cong AllocState.frame-slots AL) (cong savedOf AL) refl refl (cong AllocState.next-heap-ref AL) (λ x _ → cong (λ a → AllocState.freed a x) AL)
       , TRC
     where
       w′ = wsz (LF∙ G (μt (Kone ⊕f G)))
@@ -284,7 +285,7 @@ module SMN {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   outμ-cons {G} {Es} {S} {c = c} {r} {es} {os} {n} {σ} {θ} {F} ρ np en ns₀ ec {kk} kg σL {i} {pl} {wp} {h}
             fi hc hb hf pe po be bo kr ru inv inj gn pb vvp atc lb =
     N , σ₅ , EQ , (W₅ , refl) , LOG
-      , fk (cong AllocState.frame-slots AL) (cong AllocState.saved-frames AL) refl refl (cong AllocState.next-heap-ref AL) KFREE
+      , fk (cong AllocState.frame-slots AL) (cong savedOf AL) refl refl (cong AllocState.next-heap-ref AL) KFREE
       , TRC
     where
       w′ = wsz (LF∙ G (μt (Kone ⊕f G)))

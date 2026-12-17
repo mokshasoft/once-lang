@@ -51,6 +51,7 @@ open import Once.LinCore.CoreOpt.Recognise.Store fmt using (StoreMap; storeFold?
 open import Once.LinCore.CoreOpt.Recognise.LentInversion fmt using (LentInv; lent-case; lent-op; lent-nat; lentRead-inv)
 open import Once.LinCore.LabelsI fmt ans bw using (nameOf-inj)
 import Once.LinCore.VCode.Lowering.FindFunction
+import Once.LinCore.VCode.Lowering.BlockChoice
 import Once.LinCore.VCode.Sim.Relation
 
 -- ★ D749: the program over the evidence is `vprog`, at a VARIABLE universe equation `eV` (the evidence
@@ -67,81 +68,12 @@ module F {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
          (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → ℕ)
          (wordOf : ∀ {b} → ⟦ b ⟧b → StoredValue FS) where
   open ProgramW ds f (univ ds f) refl using (U; ncty; blocks-all; blocks-in)
-  open Lowering U ncty using (blockFun; armOr; lentArmOr; treeFreeOr; lowBlock)
+  open Lowering U ncty using (blockFun; lowBlock)
   open In U using (CIn; lookupA)
   open ProgramV ds f (univ ds f) refl using (funsOf; mainV; vprog)
-  open Once.LinCore.VCode.Lowering.FindFunction.FB fmt ans bw ds f {FS} ldConst fr using (skip1; find-block0; block-sum; block-lent)
+  open Once.LinCore.VCode.Lowering.FindFunction.FB fmt ans bw ds f {FS} ldConst fr using (skip1; find-block0)
+  open Once.LinCore.VCode.Lowering.BlockChoice.Choice fmt ans bw U ncty using (block-sum; block-lent; block-low)
   open Once.LinCore.VCode.Sim.Relation.R fmt ans bw {FS} ds f ldConst fr wordOf using (rootFun; r-blk)
-
-  private
-    -- a fold the recogniser reads is a sum fold's key
-    sumKey : ∀ {Γ′} (ds′ : Defs Γ′) F {E A} {pa : SrcPath} (alg : Tm Γ′ E (LF∙ F A) A) {c g s hf}
-           → monoidFold? ds′ F alg ≡ just (mfold c g s hf) → MonoidInv ds′ F alg (mfold c g s hf) → SumKey (kfold {at = pa} ds′ F alg)
-    sumKey ds′ F alg q (monoid-inv _) = sk q
-    sumKey ds′ F alg q (monoid-nat _) = sn q
-
-    -- (S6a) a fold read as the case form is one too
-    caseKey : ∀ {Γ′} (ds′ : Defs Γ′) F {E A} {pa : SrcPath} (alg : Tm Γ′ E (LF∙ F A) A) {c z}
-            → monoidFold? ds′ F alg ≡ just (mcase c z) → MonoidInv ds′ F alg (mcase c z) → SumKey (kfold {at = pa} ds′ F alg)
-    caseKey ds′ F alg q (monoid-case _) = ck q
-
-    -- neither: the monoid recogniser and the store recogniser read nothing, the block is the image's code
-    foldLow : ∀ j {Γ′} (ds′ : Defs Γ′) F {E A} {pa : SrcPath} (alg : Tm Γ′ E (LF∙ F A) A) (e : CIn _) {w}
-            → NotSum (kfold {at = pa} ds′ F alg) → (m : Maybe MonoidFold) → monoidFold? ds′ F alg ≡ m
-            → (s : Maybe StoreMap) → (∀ {x} → storeOr s (monoidVerdict m w) ≡ store-map x → ⊥)
-            → armOr ds′ j F {pa = pa} alg e (just (storeOr s (monoidVerdict m w))) ≡ lowBlock j (kfold {at = pa} ds′ F alg) e
-    foldLow j ds′ F alg e ns nothing          q nothing  na = refl
-    foldLow j ds′ F alg e ns nothing          q (just x) na = ⊥-elim (na refl)
-    foldLow j ds′ F alg e ns (just (mfold c g s hf)) q _ na = ⊥-elim (ns (sumKey ds′ F alg q (monoidFold-inv ds′ F alg q)))
-    foldLow j ds′ F alg e ns (just (mcase c z))      q _ na = ⊥-elim (ns (caseKey ds′ F alg q (monoidFold-inv ds′ F alg q)))
-
-    -- (S6b) a lent fold read as an arm is a sum fold's key
-    lentKey : ∀ {Γ′} (ds′ : Defs Γ′) F {E A} {pa : SrcPath} (p : lentOn ≡ Data.Bool.Base.true) (alg : Tm Γ′ (LF∙ F (μt F) ⊗t E) (LF∙ (shapeF F) A) A) {r}
-            → lentRead ds′ F alg ≡ just r → LentInv ds′ F alg r → SumKey (kbfold {at = pa} ds′ F p alg)
-    lentKey ds′ F p alg q (lent-case _ _) = lk q
-    lentKey ds′ F p alg q (lent-op _ _)   = lo q
-    lentKey ds′ F p alg q (lent-nat _ _)  = ln q
-
-    -- neither: `lentRead` and `lentBack` read nothing, the block is the image's code
-    lentLow : ∀ j {Γ′} (ds′ : Defs Γ′) F {E A} {pa : SrcPath} (p : lentOn ≡ Data.Bool.Base.true) (alg : Tm Γ′ (LF∙ F (μt F) ⊗t E) (LF∙ (shapeF F) A) A)
-              (e : CIn (blockᴵ (kbfold {at = pa} ds′ F p alg))) {w}
-            → NotSum (kbfold {at = pa} ds′ F p alg) → (m : Maybe MonoidFold) → lentRead ds′ F alg ≡ m
-            → (s : Maybe StoreMap) → (∀ {x} → storeOr s (monoidVerdict m w) ≡ store-map x → ⊥)
-            → lentArmOr ds′ j F {pa = pa} p alg e (just (storeOr s (monoidVerdict m w))) ≡ lowBlock j (kbfold {at = pa} ds′ F p alg) e
-    lentLow j ds′ F p alg e ns nothing  q nothing  na = refl
-    lentLow j ds′ F p alg e ns nothing  q (just x) na = ⊥-elim (na refl)
-    lentLow j ds′ F p alg e ns (just r) q _        na = ⊥-elim (ns (lentKey ds′ F p alg q (lentRead-inv ds′ F alg q)))
-
-    -- a type's free that is no tree's loop
-    freeLow : ∀ j T (e : CIn (blockᴵ (kfree T))) → NotArm (kfree T) → blockFun j (kfree T) e ≡ lowBlock j (kfree T) e
-    freeLow j (μt F) e na = go (treeOf F) refl
-      where
-        go : ∀ m → treeOf F ≡ m → treeFreeOr j F m (lowBlock j (kfree (μt F)) e) ≡ lowBlock j (kfree (μt F)) e
-        go nothing   q = refl
-        go (just pq) q = ⊥-elim (na (tree-key q))
-    freeLow j One          e na = refl
-    freeLow j Zero         e na = refl
-    freeLow j (A ⊗t B)     e na = refl
-    freeLow j (A ⊕t B)     e na = refl
-    freeLow j (Ct l X)     e na = refl
-    freeLow j (Fn m g A B) e na = refl
-    freeLow j (Nu F)       e na = refl
-    freeLow j (Bt b)       e na = refl
-
-  -- ★ a key no sum fold's nor another arm's: its block function is its block's own lowering
-  block-low : ∀ j {σ} (κ : Key σ) (e : CIn _) → NotSum κ → NotArm κ → blockFun j κ e ≡ lowBlock j κ e
-  block-low j (kfold ds′ F alg) e ns na = foldLow j ds′ F alg e ns (monoidFold? ds′ F alg) refl (storeFold? ds′ F alg) (λ q → na (store-key (cong just q)))
-  block-low j (kbody1 _ _ _)   e ns na = refl
-  block-low j (kbodyω _ _ _)   e ns na = refl
-  block-low j (kbfold ds′ F p alg) e ns na = lentLow j ds′ F p alg e ns (lentRead ds′ F alg) refl (lentBack ds′ (lent? F) alg) (λ q → na (store-key (cong just q)))
-  block-low j (kobs _ _ _)     e ns na = refl
-  block-low j (kcopy _)        e ns na = refl
-  block-low j (kfree T)        e ns na = freeLow j T e na
-  block-low j (ktr1 _ _ _)     e ns na = refl
-  block-low j (ktrω _ _ _)     e ns na = refl
-  block-low j (ktro _ _ _)     e ns na = refl
-  block-low j (ktrc _ _)       e ns na = refl
-  block-low j (ktrf _ _)       e ns na = refl
 
   -- the sealed evidence lookup is the program's (`Image.Universe.ProgramW.blocks-in` is opaque)
   opaque

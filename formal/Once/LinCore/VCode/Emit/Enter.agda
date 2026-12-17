@@ -94,7 +94,9 @@ open import Once.LinCore.VCode.Emit.Buffer fmt {FS} using (module BufStep)
 open import Once.LinCore.VCode.Emit.Op fmt {FS} using (module OpStep)
 open import Once.LinCore.VCode.Emit.Vop fmt {FS} using (module VopStep)
 open import Once.LinCore.VCode.Emit.SuspendedCallers fmt {FS} using (module Calls)
-open import Once.LinCore.VCode.Emit.Return fmt {FS} using (win-saved; keeps-cur; module FromBufFrames)
+open import Once.CCC.Machine.SavedFrames {FS} using (savedOf; callOver)
+open import Once.LinCore.VCode.Emit.ResultsOut fmt {FS} using (win-saved)
+open import Once.LinCore.VCode.Emit.Return fmt {FS} using (keeps-cur; module FromBufFrames)
 open import Once.LinCore.VCode.Emit.RegPass fmt {FS} using (RegsHold; regs-hold-pt; rdG; module RegStep; module RegForms)
 open import Once.LinCore.VCode.Emit.Stop fmt {FS} using (NS; HeapNS)
 open import Once.LinCore.VCode.Emit.Frames {FS} using (runS-other; runS-slot; runS-fret; free-run; freeB-run)
@@ -532,11 +534,11 @@ module JointCall (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ 
   frames-in : ∀ {q ws rs} (Ce : Callee q ws rs) {fsB fsP sp st} → EnterKeep Ce fsB fsP
             → SavedAt Pc sp (cur (falloc fsB)) (AllocState.frame-slots (falloc fsB)) (suc (fpc fsB)) fsP
             → RetOK (FunP.fn Pc) st
-            → Chain (cur (falloc fsB)) B (keepsA Pc) st (AllocState.saved-frames (falloc fsB)) (fret fsB) fsP
+            → Chain (cur (falloc fsB)) B (keepsA Pc) st (savedOf (falloc fsB)) (fret fsB) fsP
             → Frames (FunP.B (Callee.P Ce)) (keepsA (Callee.P Ce)) (sp ∷ st) fsP
   frames-in Ce {fsB} {fsP} {sp} {st} K S rk rest =
-    subst (λ q′ → Chain (AllocState.current-frame q′) B′ a′ (sp ∷ st) (AllocState.saved-frames q′) (fret fsP) fsP) (sym (EnterKeep.alloc K))
-      (subst (λ rr → Chain g′ B′ a′ (sp ∷ st) ((fB , AllocState.frame-slots alB) ∷ AllocState.saved-frames alB) rr fsP) (sym (EnterKeep.rets K))
+    subst (λ q′ → Chain (AllocState.current-frame q′) B′ a′ (sp ∷ st) (savedOf q′) (fret fsP) fsP) (sym (EnterKeep.alloc K))
+      (subst (λ rr → Chain g′ B′ a′ (sp ∷ st) (callOver fB (AllocState.frame-slots alB) (savedOf alB)) rr fsP) (sym (EnterKeep.rets K))
         (above Pc (callee-≺ Ce fB) (λ x _ → EnterKeep.slot K x) S rk rest))
     where
       B′ = FunP.B (Callee.P Ce)
@@ -848,9 +850,9 @@ module JointCall (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ 
       ea f₁ j₁ lt = trans (EnterKeep.other K f₁ j₁ (neB f₁ (inj₂ (subst (_≺ f₁) eqC lt))))
                           (trans (Passed.other PS f₁ j₁ (λ q′ → ≺-irrefl (subst (_≺ f₁) (trans (cong cur (sym alE)) q′) lt)))
                                  (stE f₁ j₁))
-      rest : Chain fB B (keepsA Pc) st (AllocState.saved-frames alB) (fret fsB) fsP
-      rest = subst (λ q′ → Chain (cur q′) B (keepsA Pc) st (AllocState.saved-frames q′) (fret fsB) fsP) (sym (trans eBal alE))
-               (subst (λ rr → Chain (cur al) B (keepsA Pc) st (AllocState.saved-frames al) rr fsP) (sym (trans (Passed.rets PS) fretE))
+      rest : Chain fB B (keepsA Pc) st (savedOf alB) (fret fsB) fsP
+      rest = subst (λ q′ → Chain (cur q′) B (keepsA Pc) st (savedOf q′) (fret fsB) fsP) (sym (trans eBal alE))
+               (subst (λ rr → Chain (cur al) B (keepsA Pc) st (savedOf al) rr fsP) (sym (trans (Passed.rets PS) fretE))
                  (chain-keep eb ea Fr))
       frames′ : Frames (FunP.B (Callee.P Ce)) (keepsA (Callee.P Ce)) (sp ∷ st) fsP
       frames′ = frames-in Ce K saved rk rest

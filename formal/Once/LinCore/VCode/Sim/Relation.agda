@@ -41,6 +41,7 @@ open import Once.IR.Semantics.Trace using (FFIAnswers)
 open import Once.LinCore.Core.FlatTypes using (Base; ⟦_⟧b; Lit)
 open import Once.CCC.FrameSemantics using (FrameSemantics)
 open import Once.CCC.Machine.SMCore
+open import Once.CCC.Machine.SavedFrames using (savedOf)
 open import Once.Memory.HeapAddress using (HeapLocation)
 import Data.Nat
 import Data.Empty
@@ -241,10 +242,13 @@ module R {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   -- `leaveM`), the saved ones the suspensions' (what each return restores)
   ----------------------------------------------------------------------
 
-  SavedOK : ∀ {X : Set} → List (X × ℕ) → List Susp → Set
-  SavedOK fs             []       = ⊤
-  SavedOK []             (_ ∷ _)  = Data.Empty.⊥
-  SavedOK ((f , b) ∷ fs) (s ∷ ss) = b ≡ Susp.sframe s × SavedOK fs ss
+  -- (each entered by a call: a return finds its address)
+  SavedOK : ∀ {X : Set} → List (X × ℕ) × List Data.Bool.Bool → List Susp → Set
+  SavedOK fs                                     []       = ⊤
+  SavedOK ([] , _)                               (_ ∷ _)  = Data.Empty.⊥
+  SavedOK (_ ∷ _ , [])                           (_ ∷ _)  = Data.Empty.⊥
+  SavedOK (_ ∷ _ , Data.Bool.false ∷ _)          (_ ∷ _)  = Data.Empty.⊥
+  SavedOK ((f , b) ∷ fs , Data.Bool.true ∷ ms)   (s ∷ ss) = b ≡ Susp.sframe s × SavedOK (fs , ms) ss
 
   -- (D728) the allocation counter past block 0 (the allocator's record): a fresh cell's block is ≥ 1;
   -- (D729) no block from the counter on freed: a fresh cell's block is live
@@ -254,14 +258,14 @@ module R {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   FrameOK : VState → Set
   FrameOK σ = Ctr (Mem.alloc (VState.vmem σ))
             × AllocState.frame-slots (Mem.alloc (VState.vmem σ)) ≡ VState.frame σ
-            × SavedOK (AllocState.saved-frames (Mem.alloc (VState.vmem σ))) (VState.stack σ)
+            × SavedOK (savedOf (Mem.alloc (VState.vmem σ))) (VState.stack σ)
 
   -- what a step that enters and leaves no frame keeps
   record FrameKeep (σ τ : VState) : Set where
     constructor fk
     field
       k-slots : AllocState.frame-slots (Mem.alloc (VState.vmem τ)) ≡ AllocState.frame-slots (Mem.alloc (VState.vmem σ))
-      k-saved : AllocState.saved-frames (Mem.alloc (VState.vmem τ)) ≡ AllocState.saved-frames (Mem.alloc (VState.vmem σ))
+      k-saved : savedOf (Mem.alloc (VState.vmem τ)) ≡ savedOf (Mem.alloc (VState.vmem σ))
       k-frame : VState.frame τ ≡ VState.frame σ
       k-stack : VState.stack τ ≡ VState.stack σ
       k-next  : AllocState.next-heap-ref (Mem.alloc (VState.vmem τ)) ≡ AllocState.next-heap-ref (Mem.alloc (VState.vmem σ))

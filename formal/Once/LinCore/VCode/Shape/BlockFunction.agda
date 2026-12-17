@@ -52,6 +52,9 @@ open import Once.LinCore.VCode.Check.Soundness fmt using (retF)
 open import Once.LinCore.CoreOpt.Recognise.MonoidInversion fmt using (monoidFold-inv; MonoidInv; monoid-inv; monoid-case; monoid-nat; module MonoidAlg; module NatAlg)
 open import Once.LinCore.CoreOpt.Recognise.Verdict fmt using (lentRead)
 open import Once.LinCore.CoreOpt.Recognise.LentInversion fmt using (LentInv; lent-case; lent-op; lent-nat; lentRead-inv)
+open import Data.Sum.Base using (_⊎_; inj₁; inj₂)
+open import Once.LinCore.VCode.Sim.Base.WhichCall fmt ans bw using (ArmKey; NotArm; arm?)
+import Once.LinCore.VCode.Lowering.BlockChoice
 import Once.LinCore.VCode.Check.FromShape
 import Once.LinCore.VCode.Check.LivenessConverges
 import Once.LinCore.VCode.Arm.Monoid.Shape
@@ -69,7 +72,8 @@ private
   len-freshV (suc n) c = cong suc (len-freshV n (suc c))
 
 module BFv (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S) ∈ Univ.cts U) where
-  open Lowering U ncty using (blockFun; lowBlock; monoidFoldFun; monoidFoldOr; lentFoldFun; lentFoldOr)
+  open Lowering U ncty using (blockFun; lowBlock; monoidFoldFun; lentFoldFun)
+  open Once.LinCore.VCode.Lowering.BlockChoice.Choice fmt ans bw U ncty using (block-sum; block-lent; fold-rest; lent-rest; free-rest)
   open In U using (BIn)
   module SS = Once.LinCore.VCode.Arm.Monoid.Shape.Sum fmt {FS} bw U ncty
   module SC = Once.LinCore.VCode.Arm.Monoid.ShapeCase.Case fmt {FS} bw U ncty
@@ -82,6 +86,8 @@ module BFv (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , 
 
   data BF {σ} (j : ℕ) (κ : Key σ) (e : BIn (σ , κ)) : Set where
     bf-low : blockFun j κ e ≡ lowBlock j κ e → BF j κ e
+    -- (plan 0.159) another arm's: its function's facts are that arm's proof's (`ArmRet`, `Sh.ArmSh`)
+    bf-arm : ArmKey κ → BF j κ e
     bf-sum : ∀ {Γ′} {ds′ : Defs Γ′} {F E A} {pa : SrcPath} {alg : Tm Γ′ E (LF∙ F A) A} (c : ℤ) (g : Gen) (s : Sig) (hf : Bool)
            → monoidFold? ds′ F alg ≡ just (mfold c g s hf)
            → _≡_ {A = AKey} (σ , κ) (bsig (just E) (μt F) A , kfold {at = pa} ds′ F alg)
@@ -104,23 +110,29 @@ module BFv (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , 
            → blockFun j κ e ≡ lentFoldFun j (wsz E) (mfold c g s hf) → BF j κ e
 
   bf : ∀ {σ} j (κ : Key σ) e → BF j κ e
-  bf j κ@(kfold ds′ F alg) e = go (monoidFold? ds′ F alg) refl
+  bf j κ@(kfold ds′ F alg) e = go (monoidFold? ds′ F alg) refl (arm? κ)
     where
-      go : ∀ m → monoidFold? ds′ F alg ≡ m → BF j κ e
-      go (just (mfold c g s hf)) q = bf-sum {ds′ = ds′} {F = F} {alg = alg} c g s hf q refl (cong (monoidFoldOr ds′ j F alg e) q)
-      go (just (mcase c z))      q = bf-case {ds′ = ds′} {F = F} {alg = alg} c z q refl (cong (monoidFoldOr ds′ j F alg e) q)
-      go nothing             q = bf-low (cong (monoidFoldOr ds′ j F alg e) q)
+      go : ∀ m → monoidFold? ds′ F alg ≡ m → ArmKey κ ⊎ NotArm κ → BF j κ e
+      go (just (mfold c g s hf)) q _         = bf-sum {ds′ = ds′} {F = F} {alg = alg} c g s hf q refl (block-sum j ds′ F alg e q)
+      go (just (mcase c z))      q _         = bf-case {ds′ = ds′} {F = F} {alg = alg} c z q refl (block-sum j ds′ F alg e q)
+      go nothing                 q (inj₁ a)  = bf-arm a
+      go nothing                 q (inj₂ na) = bf-low (fold-rest j ds′ F alg e q na)
+  bf j κ@(kbfold ds′ F p alg) e = go (lentRead ds′ F alg) refl (arm? κ)
+    where
+      go : ∀ m → lentRead ds′ F alg ≡ m → ArmKey κ ⊎ NotArm κ → BF j κ e
+      go (just (mcase c z))      q _         = bf-lent {ds′ = ds′} {F = F} {alg = alg} c z q refl (block-lent j ds′ F p alg e q)
+      go (just (mfold c g s hf)) q _         = bf-lop {ds′ = ds′} {F = F} {alg = alg} c g s hf q refl (block-lent j ds′ F p alg e q)
+      go nothing                 q (inj₁ a)  = bf-arm a
+      go nothing                 q (inj₂ na) = bf-low (lent-rest j ds′ F p alg e q na)
+  bf j κ@(kfree T) e = go (arm? κ)
+    where
+      go : ArmKey κ ⊎ NotArm κ → BF j κ e
+      go (inj₁ a)  = bf-arm a
+      go (inj₂ na) = bf-low (free-rest j T e na)
   bf j (kbody1 _ _ _)   e = bf-low refl
   bf j (kbodyω _ _ _)   e = bf-low refl
-  bf j κ@(kbfold ds′ F p alg) e = go (lentRead ds′ F alg) refl
-    where
-      go : ∀ m → lentRead ds′ F alg ≡ m → BF j κ e
-      go (just (mcase c z))      q = bf-lent {ds′ = ds′} {F = F} {alg = alg} c z q refl (cong (lentFoldOr ds′ j F p alg e) q)
-      go (just (mfold c g s hf)) q = bf-lop {ds′ = ds′} {F = F} {alg = alg} c g s hf q refl (cong (lentFoldOr ds′ j F p alg e) q)
-      go nothing                 q = bf-low (cong (lentFoldOr ds′ j F p alg e) q)
   bf j (kobs _ _ _)     e = bf-low refl
   bf j (kcopy _)        e = bf-low refl
-  bf j (kfree _)        e = bf-low refl
   bf j (ktr1 _ _ _)     e = bf-low refl
   bf j (ktrω _ _ _)     e = bf-low refl
   bf j (ktro _ _ _)     e = bf-low refl
@@ -148,6 +160,10 @@ module BFv (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , 
   -- ★ what the image code owes as a callee: every return the key's result words
   LowRet : Set
   LowRet = ∀ {σ} j (κ : Key σ) e → retF (just (wsz (BSig.cod σ))) (lowBlock j κ e) ≡ true
+
+  -- …and what another arm's function owes as one
+  ArmRet : Set
+  ArmRet = ∀ {σ} j (κ : Key σ) e → ArmKey κ → Callee j κ e
 
   -- (`monoidFold?` read a list of words into an `Int`: the schema's widths are the key's; over the
   -- cell's width a variable, so each user's spelling of it is substituted, never compared)
@@ -219,8 +235,9 @@ module BFv (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , 
   calleeF-eq : ∀ σ {g h : VFun ℕ} → g ≡ h → CalleeF σ h → CalleeF σ g
   calleeF-eq σ refl x = x
 
-  callee-of : LowRet → ∀ {σ} j {κ : Key σ} {e} → BF j κ e → Callee j κ e
-  callee-of R {σ} j {κ} {e} (bf-low q) = calleeF-eq σ q (params-low j κ e , R j κ e)
+  callee-of : LowRet × ArmRet → ∀ {σ} j {κ : Key σ} {e} → BF j κ e → Callee j κ e
+  callee-of (R , _) {σ} j {κ} {e} (bf-low q) = calleeF-eq σ q (params-low j κ e , R j κ e)
+  callee-of (_ , A) j {κ} {e} (bf-arm a) = A j κ e a
   callee-of R j (bf-sum {ds′ = ds′} {F = F} {E = E} {A = A} {alg = alg} c g s hf q refl eq) =
     calleeF-eq (bsig (just E) (μt F) A) eq
       (sum-callee ds′ F {E} {A} alg j (cellW (muLay F) (wsz (LF∙ F (μt F)))) c g s hf (monoidFold-inv {E = E} {A = A} ds′ F alg q))
@@ -236,7 +253,7 @@ module BFv (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , 
     calleeF-eq (bsig (just (μt F ⊗t E)) One A) eq (lop-callee ds′ F {E} {A} alg j c g s hf (lentRead-inv ds′ F alg q))
 
   -- ★★ every block's function a callee of its key's widths
-  callee-all : LowRet → ∀ {σ} j (κ : Key σ) e → Callee j κ e
+  callee-all : LowRet × ArmRet → ∀ {σ} j (κ : Key σ) e → Callee j κ e
   callee-all R j κ e = callee-of R j (bf j κ e)
 
   ----------------------------------------------------------------------
@@ -292,11 +309,16 @@ module BFv (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , 
     LowSh : Set
     LowSh = ∀ {σ} j (κ : Key σ) e → Shape (lowBlock j κ e)
 
+    -- …and another arm's function
+    ArmSh : Set
+    ArmSh = ∀ {σ} j (κ : Key σ) e → ArmKey κ → Shape (blockFun j κ e)
+
     shape-eq : ∀ {g h : VFun ℕ} → g ≡ h → ShR h → ShR g
     shape-eq refl x = x
 
-    shape-of : LowSh → ∀ {σ} j {κ : Key σ} {e} → BF j κ e → ShR (blockFun j κ e)
-    shape-of L j {κ} {e} (bf-low q) = shape-eq q ⟪ L j κ e ⟫
+    shape-of : LowSh × ArmSh → ∀ {σ} j {κ : Key σ} {e} → BF j κ e → ShR (blockFun j κ e)
+    shape-of (L , _) j {κ} {e} (bf-low q) = shape-eq q ⟪ L j κ e ⟫
+    shape-of (_ , A) j {κ} {e} (bf-arm a) = ⟪ A j κ e a ⟫
     shape-of L j (bf-sum {ds′ = ds′} {F = F} {E = E} {A = A} {alg = alg} c g s hf q eκ eq) =
       shape-eq eq (sum-shape ds′ F {E} {A} alg j (cellW (muLay F) (wsz (LF∙ F (μt F)))) c g s hf q)
 
@@ -310,5 +332,5 @@ module BFv (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , 
       shape-eq eq (lop-shape ds′ F {E} {A} alg j c g s hf q)
 
     -- ★★ every key's block function
-    block-shape : LowSh → ∀ {σ} j (κ : Key σ) e → Shape (blockFun j κ e)
+    block-shape : LowSh × ArmSh → ∀ {σ} j (κ : Key σ) e → Shape (blockFun j κ e)
     block-shape L j κ e = ShR.sh (shape-of L j (bf j κ e))

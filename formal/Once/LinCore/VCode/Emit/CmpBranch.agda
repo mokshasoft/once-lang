@@ -47,6 +47,7 @@ open import Once.Arith.CmpOp using (CmpOp; cmp-word; cmp-bit)
 open import Once.SigOp.Info using (SigOpInfo; module SigOpInfo)
 open import Once.LinCore.Core.FlatTypes using (Lit)
 open import Once.LinCore.VCode.Compile.Slot using (slot)
+import Once.LinCore.VCode.Emit.View
 import Once.LinCore.VCode.Compile.Emit
 open import Once.CCC.Codegen.FlatStepLemmas using (module FlatStepsAPI)
 open import Once.Adequacy.FlatEvents using (module FlatEventTrace)
@@ -56,7 +57,7 @@ open import Once.LinCore.VCode.Emit.Frames {FS} using (Free; FreeB)
 open import Once.LinCore.VCode.Emit.Straight {FS} using (runS; At; st-load; Straight)
 
 open import Once.LinCore.Core.Syntax fmt using (Sig; module Sig)
-open import Once.LinCore.VCode.Syntax fmt using (module Step; module Machine; VFun; VBlock; module VBlock; vop; vnz; brt; _⨾_)
+open import Once.LinCore.VCode.Syntax fmt using (VIns; VCode; module Step; module Machine; VFun; VBlock; module VBlock; vop; vnz; brt; _⨾_)
 open import Once.LinCore.VCode.Compile.Check fmt using (module Defd; subN)
 open import Once.LinCore.VCode.Compile.Alloc fmt using (memN; unionN; minusN; loud; module Walk)
 open import Once.LinCore.VCode.Emit.Lit fmt {FS} using (module Rel)
@@ -109,7 +110,7 @@ module JointCmpJ (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ 
     using (Run; module Run; fits; step-eq; vm-runs; Ends; FallAt; Defined; set-same; set-other)
   open JointJmp ldConst fr VP k ro B owner fb col us LI Pm ps nb image FR gpfit slfit bufit using (jump-eq)
   open JointBrK ldConst fr VP k ro B owner fb col us LI Pm ps nb image FR gpfit slfit bufit
-    using (Arm; module Arm; Kept; tgtOf; armOfB; module BrK)
+    using (Arm; module Arm; Kept; tgtOf; armOfB; brIn; module BrK)
   open Rel ldConst using (MemRel; module Names)
   open Names k B using (rdC)
   open P ldConst k ro B col using (rel-regs)
@@ -120,7 +121,8 @@ module JointCmpJ (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ 
   open NzStep ldConst k ro B owner fb col us using (nz-hns)
   open CmpInv ldConst k ro owner B fb col us using (cmp-inv)
   open Once.LinCore.VCode.Compile.Emit.Emit fmt ldConst k ro using (module InFun)
-  open InFun owner B fb col us using (codeC; insC; consT; orC; cmpC; once; Mem′; noMem; spillRegs; opRegs; cmpOfE; movesTo; brc; brtK; lab)
+  open InFun owner B fb col us using (codeC; once; Mem′; noMem; spillRegs; opRegs; cmpOfE; movesTo; brtK; lab)
+  open Once.LinCore.VCode.Emit.View.View fmt ldConst k ro owner B fb col us using (brI; cmpOk; semOf)
   open Def {FlatState} {StoredValue FS} rdC col using (NamesAt)
   open Defd LI Pm using (codeD; jumpD)
   open Walk loud LI Pm using (walk; jlive)
@@ -160,16 +162,20 @@ module JointCmpJ (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ 
       ns    : ∀ n w → e n ≡ just w → NS w
       hns   : HeapNS (Mem.loc m)
       nx lb : ℕ
-      at    : At image (fpc fs) (proj₁ (brtK nx lb pre (brc o r x) l₀ l₁ (movesTo ps l₀ a₀) (movesTo ps l₁ a₁)))
-      fall  : FallAt (fpc fs) nx (proj₁ (brtK nx lb pre (brc o r x) l₀ l₁ (movesTo ps l₀ a₀) (movesTo ps l₁ a₁)))
+      at    : At image (fpc fs) (proj₁ (brtK nx lb pre (brI (cd-cmp o r x)) l₀ l₁ (movesTo ps l₀ a₀) (movesTo ps l₁ a₁)))
+      fall  : FallAt (fpc fs) nx (proj₁ (brtK nx lb pre (brI (cd-cmp o r x)) l₀ l₁ (movesTo ps l₀ a₀) (movesTo ps l₁ a₁)))
+
+  -- the emission folded the comparison and its branch (`Emit.View`'s `v-brk`)
+  Cmp : VIns ℕ → VCode ℕ → CmpOp → AbstractTrace → AbstractReg → ROpnd → ℕ → List ℕ → ℕ → List ℕ → Set
+  Cmp i c o pre r x l₀ a₀ l₁ a₁ =
+    ∀ ps′ nx lb → codeC ps′ nx lb (i ⨾ c) ≡ brtK nx lb pre (brI (cd-cmp o r x)) l₀ l₁ (movesTo ps′ l₀ a₀) (movesTo ps′ l₁ a₁)
 
   -- ★ the run at the SigOp gives it: the operands at their locations, the code `cmpM`'s (the emission's choice)
   ofRun : ∀ {s as a t a′ t′ l₀ a₀ l₁ a₁ frm bl e m st fs}
         → (Rn : Run (vstate frm bl (vop s as (a ∷ []) ⨾ vnz t a′ ⨾ brt t′ l₀ a₀ l₁ a₁) e m st) fs)
-        → ∀ {o pre r x ws} → ((a ≡ᵇ a′) ∧ (t ≡ᵇ t′) ∧ once a ∧ once t) ≡ true → cmpOfE (SigOpInfo.sem (Sig.info s)) ≡ just o
-        → opRegs noMem spillRegs as ≡ just (pre , ro-reg r ∷ x ∷ []) → gets e as ≡ just ws
+        → ∀ {o pre r x ws} → Cmp (vop s as (a ∷ [])) (vnz t a′ ⨾ brt t′ l₀ a₀ l₁ a₁) o pre r x l₀ a₀ l₁ a₁ → gets e as ≡ just ws
         → CmpIn noMem s as a t a′ t′ l₀ a₀ l₁ a₁ e m fs ws o pre r x
-  ofRun {s} {as} {a} {t} {a′} {t′} {l₀} {a₀} {l₁} {a₁} {frm} {bl} {e} {m} {st} {fs} Rn {o} {pre} {r} {x} {ws} oq co oe g = record
+  ofRun {s} {as} {a} {t} {a′} {t′} {l₀} {a₀} {l₁} {a₁} {frm} {bl} {e} {m} {st} {fs} Rn {o} {pre} {r} {x} {ws} E g = record
     { vruns = vm-runs Rn ; rel = Run.rel Rn ; runs = Run.runs Rn ; slots = Run.slots Rn
     ; rd    = rd-noMem fs as ws (gets-rd e as {ws} {fs} {AN.Lσ} g (λ n mn → mem-unionˡ n as (minusN AN.W₁ (a ∷ [])) mn) (Run.names Rn))
     ; names = λ b n mn nt na → Run.names Rn n (AN.lσ b n mn nt na)
@@ -179,21 +185,15 @@ module JointCmpJ (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ 
     ; fall = subst (FallAt (fpc fs) (Run.nx Rn)) code-eq (Run.fall Rn) }
     where
       module AN = ArmNames as a t a′ t′ l₀ a₀ l₁ a₁
-      c₁ = vnz t a′ ⨾ brt t′ l₀ a₀ l₁ a₁
-      O-eq : (if (a ≡ᵇ a′) ∧ (t ≡ᵇ t′) ∧ once a ∧ once t then cmpOfE (SigOpInfo.sem (Sig.info s)) else nothing) ≡ just o
-      O-eq = trans (cong (λ b → if b then cmpOfE (SigOpInfo.sem (Sig.info s)) else nothing) oq) co
-      code-eq : proj₁ (codeC ps (Run.nx Rn) (Run.lab Rn) (vop s as (a ∷ []) ⨾ c₁))
-                ≡ proj₁ (brtK (Run.nx Rn) (Run.lab Rn) pre (brc o r x) l₀ l₁ (movesTo ps l₀ a₀) (movesTo ps l₁ a₁))
-      code-eq = cong₂ (λ O′ M′ → proj₁ (orC (cmpC ps (Run.nx Rn) (Run.lab Rn) O′ M′ l₀ a₀ l₁ a₁)
-                                             (consT (insC (vop s as (a ∷ []))) (codeC ps (Run.nx Rn) (Run.lab Rn) c₁)))) O-eq oe
+      code-eq = cong proj₁ (E ps (Run.nx Rn) (Run.lab Rn))
 
   -- ★ the three steps, the loads, the compare-and-branch, an arm
   module CmpAt (s : Sig) (as : List ℕ) (a t a′ t′ l₀ : ℕ) (a₀ : List ℕ) (l₁ : ℕ) (a₁ : List ℕ)
                (frm : ℕ) (bl : List (VBlock ℕ)) (e : Env) (m : Mem) (st : List Susp) (fs : FlatState)
                (mf : ℕ → Mem′) {ws : List (StoredValue FS)} (o : CmpOp) (pre : AbstractTrace) (r : AbstractReg) (x : ROpnd)
                (Rn : CmpIn mf s as a t a′ t′ l₀ a₀ l₁ a₁ e m fs ws o pre r x)
-               (oq : ((a ≡ᵇ a′) ∧ (t ≡ᵇ t′) ∧ once a ∧ once t) ≡ true)
-               (co : cmpOfE (SigOpInfo.sem (Sig.info s)) ≡ just o)
+               (oq : cmpOk a t a′ t′ ≡ true)
+               (co : semOf s ≡ just o)
                (oe : opRegs mf spillRegs as ≡ just (pre , ro-reg r ∷ x ∷ []))
                (g : gets e as ≡ just ws) (X : RegEx s ws m)
                (deadA : ∀ b → memN a (jlive (if b then l₀ else l₁) (if b then a₀ else a₁)) ≡ false)
@@ -361,6 +361,6 @@ module JointCmpJ (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ 
       seg : (flU : ∀ p → fetch image p ≡ just (instr-ctrl (c-label (lab mL))) → find-label image (lab mL) ≡ just p)
           → ∀ {Q} → Kept Q → Q fs → 0 < B → Goal Q
       seg flU {Q} KQ q₀ bp =
-        BrK.shape pre (cd-cmp o r x) (just (not cw)) l₀ a₀ l₁ a₁ frm bl e₂ m₂ st fs (stepS VP σ₂) nx mL D₂ jd₀ jd₁ dfn ns hns (CmpIn.slots Rn)
-          (allP st-load) (allP kp-load) (allP (λ _ _ _ _ → tt)) (allP (λ _ _ _ _ → tt)) rl hT al A₀ A₁ nms tst vJ (λ ()) flU KQ q₀ bp
+        BrK.shape (brIn pre (cd-cmp o r x) (just (not cw)) l₀ a₀ l₁ a₁ frm bl e₂ m₂ st fs (stepS VP σ₂) nx mL D₂ jd₀ jd₁ dfn ns hns (CmpIn.slots Rn)
+          (allP st-load) (allP kp-load) (allP (λ _ _ _ _ → tt)) (allP (λ _ _ _ _ → tt)) rl hT al A₀ A₁ nms tst vJ (λ ()) flU KQ q₀ bp)
           J₀ J₁ refl refl (CmpIn.at Rn) (CmpIn.fall Rn) (just (not cw)) refl

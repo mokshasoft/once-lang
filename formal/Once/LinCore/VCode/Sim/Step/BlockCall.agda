@@ -32,6 +32,7 @@ open import Once.IR.Semantics.Trace using (FFIAnswers)
 open import Once.LinCore.Core.FlatTypes using (Base; ⟦_⟧b; Lit)
 open import Once.CCC.FrameSemantics using (FrameSemantics)
 open import Once.CCC.Machine.SMCore
+open import Once.CCC.Machine.SavedFrames using (savedOf)
 open import Once.CCC.Machine.Flat using (module FlatMachine)
 open import Once.CCC.Label using (e-fn)
 open import Once.Memory.HeapAddress using (HeapLocation)
@@ -123,7 +124,7 @@ module SB {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
          → findFn P (e-fn (nameOf (idx p))) ≡ just (rootFun (r-blk p))
          → ∀ fb₀ bl₀ (e : Env) s (al : AllocState {FS}) sk
          → fb₀ ≡ fr (rootFun ρ) → bl₀ ≡ St.blks F → LocState.halted s ≡ false
-         → Ctr al → AllocState.frame-slots al ≡ fb₀ → SavedOK (AllocState.saved-frames al) sk
+         → Ctr al → AllocState.frame-slots al ≡ fb₀ → SavedOK (savedOf al) sk
          → ∀ (nE : Nm) (nEs : All (λ _ → Nm) Es) (nV : Nm)
          → EnvN (θ , LocState.heapMem s , al) e (nE ∷ nEs) es → gets e nV ≡ just wsV → VV (θ , LocState.heapMem s , al) a wsV
          → (L′ : VLow F k) → ∀ rs cs → Rsm L′ rs cs
@@ -192,7 +193,7 @@ module SB {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
          → findFn P (e-fn (nameOf (idx p))) ≡ just (rootFun (r-blk p))
          → ∀ fb₀ bl₀ (e : Env) s (al : AllocState {FS}) sk
          → fb₀ ≡ fr (rootFun ρ) → bl₀ ≡ St.blks F → LocState.halted s ≡ false
-         → Ctr al → AllocState.frame-slots al ≡ fb₀ → SavedOK (AllocState.saved-frames al) sk
+         → Ctr al → AllocState.frame-slots al ≡ fb₀ → SavedOK (savedOf al) sk
          → ∀ (nV : Nm) → gets e nV ≡ just wsV → VV (θ , LocState.heapMem s , al) a wsV
          → (L′ : VLow F k) → ∀ rs cs → Rsm L′ rs cs
          → EnvN (θ , LocState.heapMem s , al) e (Nms.envN (VLow.nm L′)) es

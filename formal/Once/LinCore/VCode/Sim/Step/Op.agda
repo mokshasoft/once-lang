@@ -36,6 +36,7 @@ open import Once.IR.Semantics.Event using (SigOpEvent)
 open import Once.LinCore.Core.FlatTypes using (Base; ⟦_⟧b; Lit; FTy; funit; fvoid; fw; _f*_; _f+_)
 open import Once.CCC.FrameSemantics using (FrameSemantics)
 open import Once.CCC.Machine.SMCore using (StoredValue; SV-Lit; sv-nz; writeReg; Output; AbstractInstr; LocState; module LocState; AllocState; module AllocState)
+open import Once.CCC.Machine.SavedFrames using (savedOf)
 open import Once.CCC.Machine.Flat using (module FlatMachine)
 
 module Once.LinCore.VCode.Sim.Step.Op
@@ -149,7 +150,7 @@ module SO {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   private
     keep-al : ∀ {σ σ′} → VState.frame σ′ ≡ VState.frame σ → VState.stack σ′ ≡ VState.stack σ
             → Mem.alloc (VState.vmem σ′) ≡ Mem.alloc (VState.vmem σ) → FrameKeep σ σ′
-    keep-al ef es ea = fk (cong AllocState.frame-slots ea) (cong AllocState.saved-frames ea) ef es
+    keep-al ef es ea = fk (cong AllocState.frame-slots ea) (cong savedOf ea) ef es
                           (cong AllocState.next-heap-ref ea) (λ x _ → cong (λ a → AllocState.freed a x) ea)
 
   step-op : ∀ {Δ} {ds′ : Defs Δ} {s : Sig} {Es S U′} {k : Codeᴵ (Es ∣ ⌜ scod s ⌝ ∷ S) U′} {r : Ret U′ T₀}

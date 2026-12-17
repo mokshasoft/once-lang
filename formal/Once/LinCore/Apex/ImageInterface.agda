@@ -29,7 +29,7 @@ open import Data.List.Membership.Propositional using (_∈_)
 open import Once.CCC.FrameSemantics using (FrameSemantics; fs-numerics; fs-ffi; module FrameSemantics)
 open import Once.CCC.Machine.SMCore
   using ( AbstractTrace; instr-ctrl; c-start; c-label; c-jmp; c-branch-tag-zero; c-call-fn; start-stack-words
-        ; instr-load; instr-store; s-word; p-rec; instr-sigop; CmpFit; module LocState; module AllocState )
+        ; instr-load; instr-store; s-word; p-rec; instr-sigop; instr-list; CmpFit; module LocState; module AllocState )
 open import Once.CCC.Machine.AllocTo using (AllocTo)
 open import Once.CCC.Machine.Flat using (module FlatMachine)
 open import Once.CCC.Codegen.FlatStepLemmas using (module FlatStepsAPI)

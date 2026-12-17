@@ -42,6 +42,7 @@ open import Once.IR.Semantics.Trace using (FFIAnswers)
 open import Once.LinCore.Core.FlatTypes using (Base; ⟦_⟧b; Lit)
 open import Once.CCC.FrameSemantics using (FrameSemantics)
 open import Once.CCC.Machine.SMCore using (StoredValue; AbstractInstr; AllocState; module AllocState; LocState; module LocState; SV-Code)
+open import Once.CCC.Machine.SavedFrames using (savedOf)
 open import Once.CCC.Label using (e-thunk)
 
 module Once.LinCore.VCode.Sim.Land.CellCopy
@@ -258,7 +259,7 @@ module LC {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
       FOK = ( (subst (1 ≤_) (sym (Frm.a-next fmT)) (proj₁ nx)
               , λ y le → trans (Frm.a-free fmT y []) (proj₂ nx y (subst (_≤ y) (Frm.a-next fmT) le)))
             , cong AllocState.frame-slots AL
-            , subst (λ z → SavedOK z st₁) (sym (cong AllocState.saved-frames AL)) (fsl , so) )
+            , subst (λ z → SavedOK z st₁) (sym (cong savedOf AL)) (fsl , so) )
       -- the image: the call (a temporary), then the view (a read)
       inH = InvI.i-h inv
       inv₁ = proj₂ (inv-stepH stp inH)

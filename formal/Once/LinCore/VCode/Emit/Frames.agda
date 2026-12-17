@@ -37,6 +37,7 @@ open import Relation.Nullary using (¬_; Dec; yes; no)
 open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; trans; cong; subst)
 open import Once.CCC.FrameSemantics using (FrameSemantics; module FrameSemantics)
 open import Once.CCC.Machine.SMCore
+open import Once.CCC.Machine.SavedFrames using (savedOf)
 open import Once.CCC.Machine.Locations using (ValueLocation; AtStack; AtDynamic)
 open import Once.CCC.Machine.Flat using (module FlatMachine)
 import Once.Spec.Type as Ty
@@ -506,10 +507,10 @@ freeB-run b []      []       fs = tt
 freeB-run b (i ∷ t) (F ∷ Fs) fs = F (floc fs) _ , freeB-run b t Fs _
 
 ----------------------------------------------------------------------
--- ★ (D570) the saved frames and the return stack: no straight step moves them
+-- ★ (D570) the saved frames, their marks and the return stack: no straight step moves them
 ----------------------------------------------------------------------
 
-exec-saved : ∀ i s al → AllocState.saved-frames (proj₂ (exec-abstract i s al)) ≡ AllocState.saved-frames al
+exec-saved : ∀ i s al → savedOf (proj₂ (exec-abstract i s al)) ≡ savedOf al
 exec-saved (instr-load src r)     s al = refl
 exec-saved (instr-store r p)      s al = refl
 exec-saved instr-call-closure     s al = refl
@@ -519,14 +520,14 @@ exec-saved (instr-alloc-heap ar n)   s al = refl
 exec-saved (instr-reg-op op)      s al = refl
 exec-saved (instr-ctrl c)         s al = refl
 exec-saved (instr-free-heap n)    s al = refl
-exec-saved (instr-free-chain n)   s al = cong AllocState.saved-frames (proj₂ (chain-alloc n (AllocState.next-heap-ref al) (readReg (regs s) Output) (readReg (regs s) Input1) s al))
+exec-saved (instr-free-chain n)   s al = cong savedOf (proj₂ (chain-alloc n (AllocState.next-heap-ref al) (readReg (regs s) Output) (readReg (regs s) Input1) s al))
 exec-saved (instr-room k)         s al = refl
-exec-saved (instr-list k)      s al = Once.CCC.Machine.ListOpKeeps.list-keepsᵃ AllocState.saved-frames (λ _ _ _ → refl) k s al
+exec-saved (instr-list k)      s al = Once.CCC.Machine.ListOpKeeps.list-keepsᵃ savedOf (λ _ _ _ → refl) k s al
 
-step-saved : ∀ i fs → AllocState.saved-frames (falloc (flat-step-straight i fs)) ≡ AllocState.saved-frames (falloc fs)
+step-saved : ∀ i fs → savedOf (falloc (flat-step-straight i fs)) ≡ savedOf (falloc fs)
 step-saved i fs = go (gate-ok i (floc fs) (falloc fs))
   where
-    go : ∀ c → AllocState.saved-frames (falloc (straight-at c i fs)) ≡ AllocState.saved-frames (falloc fs)
+    go : ∀ c → savedOf (falloc (straight-at c i fs)) ≡ savedOf (falloc fs)
     go true  = exec-saved i (floc fs) (falloc fs)
     go false = refl
 
@@ -537,11 +538,11 @@ step-fret i fs = go (gate-ok i (floc fs) (falloc fs))
     go true  = refl
     go false = refl
 
-runS-saved : ∀ t fs → AllocState.saved-frames (falloc (runS t fs)) ≡ AllocState.saved-frames (falloc fs)
+runS-saved : ∀ t fs → savedOf (falloc (runS t fs)) ≡ savedOf (falloc fs)
 runS-saved []      fs = refl
 runS-saved (i ∷ t) fs = go (LocState.halted (floc fs))
   where
-    go : ∀ c → AllocState.saved-frames (falloc (if c then fs else runS t (flat-step-straight i fs))) ≡ AllocState.saved-frames (falloc fs)
+    go : ∀ c → savedOf (falloc (if c then fs else runS t (flat-step-straight i fs))) ≡ savedOf (falloc fs)
     go true  = refl
     go false = trans (runS-saved t (flat-step-straight i fs)) (step-saved i fs)
 

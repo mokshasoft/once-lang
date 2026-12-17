@@ -34,6 +34,7 @@ open import Once.IR.Semantics.Trace using (FFIAnswers)
 open import Once.LinCore.Core.FlatTypes using (Base; ⟦_⟧b; Lit)
 open import Once.CCC.FrameSemantics using (FrameSemantics)
 open import Once.CCC.Machine.SMCore
+open import Once.CCC.Machine.SavedFrames using (savedOf)
 
 module Once.LinCore.VCode.Sim.Step.NodeIn
   (fmt : TargetNum) (ans : FFIAnswers)
@@ -281,7 +282,7 @@ module SI {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
         ; v-kr   = kr-frame fm (allR-map OFw r HR) (kr-grow gr (allR-map AGw r HR) kr)
         ; v-run  = proj₁ (proj₂ (proj₂ (proj₂ (proj₂ R2)))) }
       FO : FrameOK σ′
-      FO = subst (λ a → Ctr a × AllocState.frame-slots a ≡ VState.frame σ × SavedOK (AllocState.saved-frames a) (VState.stack σ)) (sym ALL)
+      FO = subst (λ a → Ctr a × AllocState.frame-slots a ≡ VState.frame σ × SavedOK (savedOf a) (VState.stack σ)) (sym ALL)
              ( (s≤s z≤n , λ x le → proj₂ (proj₁ fok) x (Data.Nat.Properties.≤-trans (Data.Nat.Properties.n≤1+n nx) le))
              , proj₁ (proj₂ fok) , proj₂ (proj₂ fok))
 

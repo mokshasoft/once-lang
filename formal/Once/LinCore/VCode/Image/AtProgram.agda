@@ -31,7 +31,7 @@ open import Data.Bool.Base using (Bool; true; false)
 open import Once.CCC.Label using (EntryId)
 open import Data.Empty using (⊥)
 open import Data.Product.Base using (_,_)
-open import Once.CCC.Machine.SMCore using (AbstractInstr; AbstractTrace; RegOps; instr-load; instr-store; s-word; p-rec; CmpFit)
+open import Once.CCC.Machine.SMCore using (AbstractInstr; AbstractTrace; RegOps; instr-load; instr-store; s-word; p-rec; instr-list; CmpFit)
 open import Once.CCC.Machine.AllocTo using (AllocTo)
 open import Once.CCC.Machine.Flat using (module FlatMachine)
 open import Once.LinCore.Core.FlatTypes using (Lit)
@@ -40,7 +40,7 @@ open import Once.LinCore.Image.Universe (fs-numerics FS) bw using (univ; allK; m
 open import Once.LinCore.VCode.Compile.Lower (fs-numerics FS) bw using (module ProgramV)
 open import Once.LinCore.VCode.Syntax (fs-numerics FS) using (VFun)
 open import Once.LinCore.VCode.Image.EveryInstruction (fs-numerics FS) {FS} using (AllF; module Forms)
-open import Once.LinCore.VCode.Image.EmittedFields (fs-numerics FS) {FS} using (LdC; SzI; TgI; CodeP; module E)
+open import Once.LinCore.VCode.Image.EmittedFields (fs-numerics FS) {FS} using (Made; module E)
 open import Once.LinCore.Apex.ImageInterface using (shaped)
 import Once.LinCore.VCode.Shape.Program
 import Once.LinCore.VCode.Image.Emitted
@@ -75,7 +75,7 @@ module P {Γ} (ds : Defs Γ) (f : LTm Γ One One) (ldConst : ∀ {b} → Lit b �
     module FL = Once.LinCore.VCode.Image.FreeLeaves.F (fs-numerics FS) (fs-ffi FS) bw {FS} ldConst ld k ro free
     module EE = E ldConst ld k ro free
   open Once.LinCore.VCode.Compile.Emit.Emit.Prog (fs-numerics FS) ldConst k ro free using (progC; frOf)
-  open Forms ldConst k ro free using (tailOf)
+  open Forms ldConst ld k ro free using (tailOf)
 
   -- ★ the image, shaped at main's frame
   image : AbstractTrace
@@ -84,25 +84,20 @@ module P {Γ} (ds : Defs Γ) (f : LTm Γ One One) (ldConst : ∀ {b} → Lit b �
   image-shaped : image ≡ shaped (frOf mainV) (tailOf mainV VP)
   image-shaped = refl
 
-  -- ★ what the lowering still owes of its VCode (beyond O1–O4): each cell of a word at least, each code word
-  -- a trampoline of the program
+  -- ★ what the lowering still owes of its VCode (beyond O1–O4): each cell of a word at least, each tag a coproduct
+  -- injection's (D765), each code word a trampoline of the program
   record Owed : Set where
     field
-      sizes-main : AllF SzI mainV
-      sizes      : All (AllF SzI) VP
-      -- D765 continued: every tag a coproduct injection's
-      tags-main  : AllF TgI mainV
-      tags       : All (AllF TgI) VP
-      codes-main : AllF (CodeP VP) mainV
-      codes      : All (AllF (CodeP VP)) VP
+      made-main : AllF (Made VP) mainV
+      mades     : All (AllF (Made VP)) VP
 
   private
-    vf : ∀ {g} → SG.ShapeE g → AllF SzI g → AllF TgI g → AllF (CodeP VP) g → EM.VFacts VP g
-    vf (cl , uq , tg , cs , ai) s t c = record { targets = tg ; calls = cs ; sizes = s ; tags = t ; codes = c }
+    vf : ∀ {g} → SG.ShapeE g → AllF (Made VP) g → EM.VFacts VP g
+    vf (cl , uq , tg , cs , ai) m = record { targets = tg ; calls = cs ; mades = m }
 
-    vfs : ∀ gs → All SG.ShapeE gs → All (AllF SzI) gs → All (AllF TgI) gs → All (AllF (CodeP VP)) gs → All (EM.VFacts VP) gs
-    vfs []       []       []       []       []       = []
-    vfs (g ∷ gs) (h ∷ hs) (s ∷ ss) (t ∷ ts) (c ∷ cs) = vf h s t c ∷ vfs gs hs ss ts cs
+    vfs : ∀ gs → All SG.ShapeE gs → All (AllF (Made VP)) gs → All (EM.VFacts VP) gs
+    vfs []       []       []       = []
+    vfs (g ∷ gs) (h ∷ hs) (m ∷ ms) = vf h m ∷ vfs gs hs ms
 
   -- every function but main is entered by a call
   private
@@ -116,8 +111,8 @@ module P {Γ} (ds : Defs Γ) (f : LTm Γ One One) (ldConst : ∀ {b} → Lit b �
           → RegOps.align-1 ro ≡ FrameSemantics.frame-align FS
           → Once.Adequacy.ArchCorrectness.FlatCore.RunContext.Emitted o FS slot-size word-eq image
   emitted LS LR SM ow vd al =
-    let fm = vf SM (Owed.sizes-main ow) (Owed.tags-main ow) (Owed.codes-main ow)
-        fs = vfs VP (SG.all-shape-of LS LR) (Owed.sizes ow) (Owed.tags ow) (Owed.codes ow)
+    let fm = vf SM (Owed.made-main ow)
+        fs = vfs VP (SG.all-shape-of LS LR) (Owed.mades ow)
     in EM.emitted mainV VP
          (subst (λ a → Once.CCC.Machine.LeafPoints.Leaves {FS} a image) al
                 (FL.At.leaves mainV VP vd (EM.VFacts.targets fm) (Data.List.Relation.Unary.All.map EM.VFacts.targets fs) refl entered))
@@ -140,4 +135,4 @@ module P {Γ} (ds : Defs Γ) (f : LTm Γ One One) (ldConst : ∀ {b} → Lit b �
   alloc-to = EE.em-to mainV VP
 
   core-fit : ∀ {m} → (RegOps.mem-opnd ro ≡ true → m ≡ true) → (RegOps.imm-opnd ro ≡ true → m ≡ true) → All (CmpFit m) image
-  core-fit mo im = EE.em-fit mo im mainV VP
+  core-fit mo im = EE.em-fit (mo , im) mainV VP

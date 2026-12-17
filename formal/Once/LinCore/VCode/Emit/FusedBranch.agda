@@ -125,7 +125,7 @@ module FusedBranches {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → Abst
     Ar = armEnv L TA.e′ TA.D′ TA.dfn TA.l TA.a (tqBy t) (TA.jdBy t) (lbBy t)
     -- the name's one use the branch: dead in both arms
     JL : (ℕ → List ℕ) → (ℕ → List ℕ) → ℕ → List ℕ → List ℕ
-    JL = Once.LinCore.VCode.Compile.Alloc.Walk.jlive fmt
+    JL = Once.LinCore.VCode.Compile.Alloc.Walk.jlive fmt (Once.LinCore.VCode.Compile.Alloc.loud fmt)
     private
       module UO = Once.LinCore.VCode.Check.UsedOnce.Gen fmt {FS} ldConst k ro
     posD : Pos fn (vtag d t ⨾ brt d l₀ a₀ l₁ a₁)

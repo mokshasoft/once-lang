@@ -33,8 +33,8 @@ open import Once.LinCore.Core.FlatTypes using (Lit)
 open import Once.CCC.FrameSemantics using (fs-numerics)
 open import Once.LinCore.VCode.Syntax (fs-numerics FS) using (VFun; module VFun)
 open import Once.LinCore.VCode.Check.Soundness (fs-numerics FS) using (targetsF; callsF)
-open import Once.LinCore.VCode.Image.EveryInstruction (fs-numerics FS) {FS} using (AllF)
-open import Once.LinCore.VCode.Image.EmittedFields (fs-numerics FS) {FS} using (LdC; SzI; TgI; CodeP; module E)
+open import Once.LinCore.VCode.Image.EveryInstruction (fs-numerics FS) {FS} using (AllF; LdC)
+open import Once.LinCore.VCode.Image.EmittedFields (fs-numerics FS) {FS} using (Made; Known; knownF; module E)
 open import Once.LinCore.VCode.Image.Guarded (fs-numerics FS) {FS} using (module G)
 open import Once.CCC.Machine.LeafPoints {FS} using (Leaves)
 import Once.LinCore.VCode.Compile.Emit
@@ -52,21 +52,13 @@ module Em (ldConst : ∀ {b} → Lit b → AbstractInstr) (ld : LdC ldConst) (k 
     field
       targets : targetsF f ≡ true
       calls   : callsF VP f ≡ true
-      sizes   : AllF SzI f
-      tags    : AllF TgI f      -- D765 continued: every tag a coproduct injection's
-      codes   : AllF (CodeP VP) f
+      mades   : AllF (Made VP) f      -- its cells of a word at least, its tags injections', its code words trampolines
 
   private
     tg : ∀ {VP} → All (VFacts VP) VP → All (λ f → targetsF f ≡ true) VP
     tg = Data.List.Relation.Unary.All.map VFacts.targets
-    cl : ∀ {VP} → All (VFacts VP) VP → All (λ f → callsF VP f ≡ true) VP
-    cl = Data.List.Relation.Unary.All.map VFacts.calls
-    sz : ∀ {VP} → All (VFacts VP) VP → All (AllF SzI) VP
-    sz = Data.List.Relation.Unary.All.map VFacts.sizes
-    tgs : ∀ {VP} → All (VFacts VP) VP → All (AllF TgI) VP
-    tgs = Data.List.Relation.Unary.All.map VFacts.tags
-    cd : ∀ {VP} → All (VFacts VP) VP → All (AllF (CodeP VP)) VP
-    cd = Data.List.Relation.Unary.All.map VFacts.codes
+    kn : ∀ {VP f} → VFacts VP f → AllF (Known VP) f
+    kn {VP} {f} v = knownF VP f (VFacts.mades v) (VFacts.calls v)
 
   -- ★★ the emitted program's `Emitted`
   emitted : ∀ mainF VP → Leaves (FrameSemantics.frame-align FS) (progC mainF VP)
@@ -77,10 +69,11 @@ module Em (ldConst : ∀ {b} → Lit b → AbstractInstr) (ld : LdC ldConst) (k 
     ; em-zero   = EE.em-zero mainF VP
     ; em-start  = EE.em-start mainF VP
     ; em-image  = EE.em-image mainF VP
-    ; em-alloc  = EE.em-alloc mainF VP (VFacts.sizes fm) (sz fs)
-    ; em-tags   = EE.em-tags mainF VP (VFacts.tags fm) (tgs fs)
-    ; em-calls  = EE.em-calls mainF VP (VFacts.calls fm) (cl fs)
-    ; em-code   = EE.em-code mainF VP (VFacts.codes fm) (cd fs)
+    ; em-alloc  = F.em-alloc
+    ; em-tags   = F.em-tags
+    ; em-calls  = F.em-calls
+    ; em-code   = F.em-code
     ; em-guard  = GG.em-guard mainF VP (VFacts.targets fm) (tg fs)
     ; em-leaves = lv
     ; em-zf     = EE.em-zf mainF VP }
+    where module F = EE.Facts mainF VP (kn fm) (Data.List.Relation.Unary.All.map kn fs)

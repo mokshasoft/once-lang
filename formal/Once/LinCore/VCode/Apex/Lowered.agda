@@ -107,7 +107,7 @@ module L {Γ} (ds : Defs Γ) (f : LTm Γ One One)
 
   -- ★ the checker's results over the instance's program (`VCode.Check.FromShape.P.Pv`, as `pv-of` gives them)
   PvAt : VFun ℕ → Set
-  PvAt = Once.LinCore.VCode.Check.FromShape.P.V.Pv (fs-numerics Mach) {Mach} ldConst k ro Pv (Once.LinCore.VCode.Check.LivenessConverges.fix-ok (fs-numerics Mach)) (ProgramV.freeFns ds f (univ ds f) refl)
+  PvAt = Once.LinCore.VCode.Check.FromShape.P.Pv (fs-numerics Mach) {Mach} ldConst k ro Pv (Once.LinCore.VCode.Check.LivenessConverges.fix-ok (fs-numerics Mach))
 
   -- main's (`VShMain.M.MainFacts` at `Pv`; main has no parameters by definition)
   MainAt : Set
@@ -117,8 +117,7 @@ module L {Γ} (ds : Defs Γ) (f : LTm Γ One One)
     private
       okM = proj₁ (proj₁ mf)
       cfM = proj₁ (proj₂ (proj₁ mf))
-      vfM = proj₁ (proj₂ (proj₂ (proj₁ mf)))
-      zfM = proj₂ (proj₂ (proj₂ (proj₁ mf)))
+      vfM = proj₂ (proj₂ (proj₁ mf))
       rtM = proj₂ mf
 
       frq = Once.LinCore.VCode.Apex.EmissionFacts.At.frq Mach bw ds f k ro entry-frame entry-regs
@@ -133,7 +132,7 @@ module L {Γ} (ds : Defs Γ) (f : LTm Γ One One)
     -- main's parameters, every field its own
     PM : Once.LinCore.VCode.Emit.SuspendedCallers.Calls.FunP (fs-numerics Mach) {Mach} ldConst fr Pv k ro image
     PM = Once.LinCore.VCode.Emit.StepImageFacts.Steps.ImageFacts.funP (fs-numerics Mach) (fs-ffi Mach) bw {Mach} ldConst fr Pv k ro (ProgramV.freeFns ds f (univ ds f) refl) image I
-           kg lc mainV refl nu frq pv mainV okM (inj₁ refl) cfM vfM zfM
+           kg lc mainV refl nu frq pv mainV okM (inj₁ refl) cfM vfM
 
     MM : Once.LinCore.VCode.Emit.Start.Init.MainP (fs-numerics Mach) (fs-ffi Mach) bw {Mach} ldConst fr Pv k ro (ProgramV.freeFns ds f (univ ds f) refl) image entry-frame entry-regs mainV
            refl (frq mainV) okM rtM refl PM

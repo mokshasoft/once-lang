@@ -51,7 +51,9 @@ module Once.LinCore.VCode.Trace.Residue (fmt : TargetNum) where
 
 open import Once.LinCore.Core.Syntax fmt using (Sig; module Sig)
 open import Once.LinCore.VCode.Syntax fmt using (VFun; module VFun; VIns; VCode; module Step; module Machine; _⨾_; jmp; brt; ret; leave;
-                                          vmov; vld; vaddr; valloc; vfree; vfreec; vlit; vtag; vcode; vnz; vz; vst; vop; vcall; vcallc)
+                                          vmov; vld; vaddr; valloc; vfree; vfreec; vlit; vtag; vcode; vnz; vz; vst; vop; vcall; vcallt; vcallc;
+                                          vpush; vpop; vpushz; vtake; vgive; vbump; vbumpt; vfits; vroom; vkeep)
+open import Once.LinCore.VCode.Machine.Straight fmt using (Straight; module Straight; Headed; hd-call; hd-callt; hd-callc; hd-straight; headed)
 import Once.LinCore.VCode.Check.Soundness
 import Once.LinCore.VCode.Emit.Stop
 import Once.LinCore.VCode.Compile.Emit
@@ -223,6 +225,7 @@ module VR {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInstr) 
   PlainI : VIns ℕ → VCode ℕ → Set
   PlainI (vop _ _ _)      c = ⊥
   PlainI (vcall _ _ _)    c = ⊥
+  PlainI (vcallt _ _ _)   c = ⊥
   PlainI (vcallc _ _ _ _) c = ⊥
   PlainI (vld _ _ _)      c = NotVop c
   {-# CATCHALL #-}
@@ -234,68 +237,81 @@ module VR {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInstr) 
   Str (i ∷ is) K = PlainI i (pre is K) × Str is K
 
   private
+    -- what an instruction owes: a sigop, a cell call, a load, or nothing (and nothing to a load before it)
+    data Owes : VIns ℕ → Set₁ where
+      ow-op   : ∀ {s as rs} → Owes (vop s as rs)
+      ow-cell : ∀ {x w as rs} → Owes (vcallc x w as rs)
+      ow-ld   : ∀ {h p j} → Owes (vld h p j)
+      ow-no   : ∀ {i} → (∀ c e m → ResI i c e m) → (∀ c p j e m → ResL p j (i ⨾ c) e m) → Owes i
+
+    owes : ∀ i → Owes i
+    owes (vop _ _ _)      = ow-op
+    owes (vcallc _ _ _ _) = ow-cell
+    owes (vld _ _ _)      = ow-ld
+    owes (vmov _ _)       = ow-no (λ _ _ _ → tt) (λ _ _ _ _ _ → tt)
+    owes (vst _ _ _)      = ow-no (λ _ _ _ → tt) (λ _ _ _ _ _ → tt)
+    owes (vaddr _ _ _)    = ow-no (λ _ _ _ → tt) (λ _ _ _ _ _ → tt)
+    owes (valloc _ _)     = ow-no (λ _ _ _ → tt) (λ _ _ _ _ _ → tt)
+    owes (vfree _ _)      = ow-no (λ _ _ _ → tt) (λ _ _ _ _ _ → tt)
+    owes (vfreec _ _ _)   = ow-no (λ _ _ _ → tt) (λ _ _ _ _ _ → tt)
+    owes (vpush _)        = ow-no (λ _ _ _ → tt) (λ _ _ _ _ _ → tt)
+    owes (vpop _)         = ow-no (λ _ _ _ → tt) (λ _ _ _ _ _ → tt)
+    owes (vpushz _ _)     = ow-no (λ _ _ _ → tt) (λ _ _ _ _ _ → tt)
+    owes (vtake _ _)      = ow-no (λ _ _ _ → tt) (λ _ _ _ _ _ → tt)
+    owes (vgive _ _)      = ow-no (λ _ _ _ → tt) (λ _ _ _ _ _ → tt)
+    owes (vbump _ _)      = ow-no (λ _ _ _ → tt) (λ _ _ _ _ _ → tt)
+    owes (vbumpt _ _)     = ow-no (λ _ _ _ → tt) (λ _ _ _ _ _ → tt)
+    owes vfits            = ow-no (λ _ _ _ → tt) (λ _ _ _ _ _ → tt)
+    owes (vroom _)        = ow-no (λ _ _ _ → tt) (λ _ _ _ _ _ → tt)
+    owes (vkeep _)        = ow-no (λ _ _ _ → tt) (λ _ _ _ _ _ → tt)
+    owes (vlit _ _)       = ow-no (λ _ _ _ → tt) (λ _ _ _ _ _ → tt)
+    owes (vtag _ _)       = ow-no (λ _ _ _ → tt) (λ _ _ _ _ _ → tt)
+    owes (vcode _ _)      = ow-no (λ _ _ _ → tt) (λ _ _ _ _ _ → tt)
+    owes (vnz _ _)        = ow-no (λ _ _ _ → tt) (λ _ _ _ _ _ → tt)
+    owes (vz _ _)         = ow-no (λ _ _ _ → tt) (λ _ _ _ _ _ → tt)
+    owes (vcall _ _ _)    = ow-no (λ _ _ _ → tt) (λ _ _ _ _ _ → tt)
+    owes (vcallt _ _ _)   = ow-no (λ _ _ _ → tt) (λ _ _ _ _ _ → tt)
+
+    nv-ins : ∀ {i} p j c e m → Owes i → NotVop (i ⨾ c) → ResL p j (i ⨾ c) e m
+    nv-ins p j c e m ow-op       ()
+    nv-ins p j c e m ow-cell     _ = tt
+    nv-ins p j c e m ow-ld       _ = tt
+    nv-ins p j c e m (ow-no _ l) _ = l c p j e m
+
     nv-res : ∀ p j c e m → NotVop c → ResL p j c e m
-    nv-res p j (vop _ _ _ ⨾ _) e m ()
-    nv-res p j (vmov _ _ ⨾ _) e m _ = tt
-    nv-res p j (vld _ _ _ ⨾ _) e m _ = tt
-    nv-res p j (vst _ _ _ ⨾ _) e m _ = tt
-    nv-res p j (vaddr _ _ _ ⨾ _) e m _ = tt
-    nv-res p j (valloc _ _ ⨾ _) e m _ = tt
-    nv-res p j (vfree _ _ ⨾ _) e m _ = tt
-    nv-res p j (vlit _ _ ⨾ _) e m _ = tt
-    nv-res p j (vtag _ _ ⨾ _) e m _ = tt
-    nv-res p j (vcode _ _ ⨾ _) e m _ = tt
-    nv-res p j (vnz _ _ ⨾ _) e m _ = tt
-    nv-res p j (vz _ _ ⨾ _) e m _ = tt
-    nv-res p j (vcall _ _ _ ⨾ _) e m _ = tt
-    nv-res p j (vcallc _ _ _ _ ⨾ _) e m _ = tt
-    nv-res p j (vfreec _ _ _ ⨾ _) e m _ = tt
-    nv-res p j (jmp _ _) e m _ = tt
+    nv-res p j (i ⨾ c)         e m n = nv-ins p j c e m (owes i) n
+    nv-res p j (jmp _ _)       e m _ = tt
     nv-res p j (brt _ _ _ _ _) e m _ = tt
-    nv-res p j (ret _) e m _ = tt
-    nv-res p j leave e m _ = tt
+    nv-res p j (ret _)         e m _ = tt
+    nv-res p j leave           e m _ = tt
+
+    plain-ins : ∀ {i} → Owes i → ∀ c → PlainI i c → ∀ e m → ResI i c e m
+    plain-ins ow-op       c () e m
+    plain-ins ow-cell     c () e m
+    plain-ins (ow-ld {h} {p} {j}) c pl e m = nv-res p j c e m pl
+    plain-ins (ow-no n _) c _  e m = n c e m
 
   -- ★ a plain instruction's residue: nothing
   plain-res : ∀ i c → PlainI i c → ∀ e m → ResI i c e m
-  plain-res (vop _ _ _) c () e m
-  plain-res (vcall _ _ _) c () e m
-  plain-res (vcallc _ _ _ _) c () e m
-  plain-res (vld _ p j) c pl e m = nv-res p j c e m pl
-  plain-res (vmov _ _) c _ e m = tt
-  plain-res (vst _ _ _) c _ e m = tt
-  plain-res (vaddr _ _ _) c _ e m = tt
-  plain-res (valloc _ _) c _ e m = tt
-  plain-res (vfree _ _) c _ e m = tt
-  plain-res (vlit _ _) c _ e m = tt
-  plain-res (vtag _ _) c _ e m = tt
-  plain-res (vcode _ _) c _ e m = tt
-  plain-res (vnz _ _) c _ e m = tt
-  plain-res (vz _ _) c _ e m = tt
-  plain-res (vfreec _ _ _) c _ e m = tt
+  plain-res i = plain-ins (owes i)
 
   private
     step-if : ∀ {σ X : VState} → stepS P σ ≡ (if LocState.halted (Mem.loc (VState.vmem σ)) then σ else X)
             → LocState.halted (Mem.loc (VState.vmem σ)) ≡ false → stepS P σ ≡ X
     step-if {σ} {X} e h = trans e (cong (λ b → if b then σ else X) h)
 
+    code-ins : ∀ {i c frm bl e m st} → Headed i → PlainI i c → LocState.halted (Mem.loc m) ≡ false
+             → VState.code (stepS P (vstate frm bl (i ⨾ c) e m st)) ≡ c
+    code-ins hd-call  ()
+    code-ins hd-callt ()
+    code-ins hd-callc ()
+    code-ins {c = c} {frm} {bl} {e} {m} {st} (hd-straight S) _ h =
+      cong VState.code (step-if (Straight.steps S Data.Nat._≟_ ldConst fr P frm bl c e m st) h)
+
   -- ★ a running plain step: the code is the rest
   plain-code : ∀ i c {frm bl e m st} → PlainI i c → LocState.halted (Mem.loc m) ≡ false
              → VState.code (stepS P (vstate frm bl (i ⨾ c) e m st)) ≡ c
-  plain-code (vop _ _ _) c () h
-  plain-code (vcall _ _ _) c () h
-  plain-code (vcallc _ _ _ _) c () h
-  plain-code (vld _ _ _) c _ h = cong VState.code (step-if refl h)
-  plain-code (vmov _ _) c _ h = cong VState.code (step-if refl h)
-  plain-code (vst _ _ _) c _ h = cong VState.code (step-if refl h)
-  plain-code (vaddr _ _ _) c _ h = cong VState.code (step-if refl h)
-  plain-code (valloc _ _) c _ h = cong VState.code (step-if refl h)
-  plain-code (vfree _ _) c _ h = cong VState.code (step-if refl h)
-  plain-code (vlit _ _) c _ h = cong VState.code (step-if refl h)
-  plain-code (vtag _ _) c _ h = cong VState.code (step-if refl h)
-  plain-code (vcode _ _) c _ h = cong VState.code (step-if refl h)
-  plain-code (vnz _ _) c _ h = cong VState.code (step-if refl h)
-  plain-code (vz _ _) c _ h = cong VState.code (step-if refl h)
-  plain-code (vfreec _ _ _) c _ h = cong VState.code (step-if refl h)
+  plain-code i c = code-ins (headed i)
 
   -- ★ the residue at a state, by an equation for its code (D700: the code named abstractly)
   res-code : ∀ σ {c} → VState.code σ ≡ c → ResC c (VState.env σ) (VState.vmem σ) → VRes σ

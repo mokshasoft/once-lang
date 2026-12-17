@@ -110,8 +110,8 @@ module JointFuse (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ 
   open Names k B using (rdC)
   open RSigStep ldConst k ro B owner fb col us using (rsig-run; vopR-allM; tailR; st-reg; OpRd; RdM; MemW)
   open RegAns ldConst using (RegEx; rAns; rv-ns)
-  open Once.LinCore.VCode.Compile.Emit.Emit fmt ldConst k ro using (module InFun; regSig; regSigL)
-  open InFun owner B fb col us using (insC; codeC; opRegs; spillRegs; spillFor; atH; gp; inReg; fuse?; fuseC; consT; once; litM; regM; orC; litsM)
+  open Once.LinCore.VCode.Compile.Emit.Emit fmt ldConst k ro using (module InFun; regSig)
+  open InFun owner B fb col us using (insC; codeC; opRegs; spillRegs; spillFor; atH; gp; inReg; fuse?; consT; vopReg; litsM)
   open IntoStep ldConst k ro B owner fb col us using (run-const)
   open Words ldConst using (run-hns)
   open LoadStep ldConst k ro B owner fb col us using (vldM; vld-eq; vld-hns)
@@ -125,8 +125,7 @@ module JointFuse (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ 
 
   -- ★ THE RESIDUE at a fused load (VCode alone): the load reads a word; the SigOp's words decode (D656: the
   -- target's memory operands and inline bodies are the instantiation's, `Inst`; D655: its answer, `RegEx`,
-  -- from the VCode run, `VCode.Emit.RegisterResidue`; D653: the name's deadness after the SigOp is the program's check,
-  -- `FuseCheck`)
+  -- from the VCode run, `VCode.Emit.RegisterResidue`; the name's deadness after the SigOp: its one use, `Check.UsedOnce`)
   FzEx : Env → Mem → ℕ → ℕ → ℕ → VCode ℕ → Set
   FzEx e m h p j (vop s as rs ⨾ c′) =
     ∀ {x} → e p ≡ just x → Σ _ λ w → ldOut j (heapOf x) (Mem.loc m) ≡ just w
@@ -144,27 +143,10 @@ module JointFuse (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ 
   {-# CATCHALL #-}
   LitEx e d n c = ⊤
 
-  -- the folded code: the SigOp's (the literal its immediate), then the rest's
-  lt-code : ∀ nx lb d n s as r c′ c₀ ars → (once d ∧ memN d as ∧ (n <ᵇ 2147483648)) ≡ true
-          → (∀ nx′ lb′ → litM ps nx′ lb′ (atH d (ro-lit n)) s as (r ∷ []) c′
-                         ≡ regM ps nx′ lb′ s as (r ∷ []) c′ (if regSigL s (litsM (atH d (ro-lit n)) as) then opRegs (atH d (ro-lit n)) (spillFor s (litsM (atH d (ro-lit n)) as)) as else nothing))
-          → regSigL s (litsM (atH d (ro-lit n)) as) ≡ true → opRegs (atH d (ro-lit n)) (spillFor s (litsM (atH d (ro-lit n)) as)) as ≡ just (c₀ , ars)
-          → proj₁ (codeC ps nx lb (vlit {b = int} d (+ n) ⨾ vop s as (r ∷ []) ⨾ c′)) ≡ (c₀ ++ tailR s ars r) ++ proj₁ (codeC ps nx lb c′)
-  lt-code nx lb d n s as r c′ c₀ ars cd lq rg oe =
-    let mf   = atH d (ro-lit n)
-        dflt = consT (insC (vlit {b = int} d (+ n))) (codeC ps nx lb (vop s as (r ∷ []) ⨾ c′))
-    in trans (cong (λ b → proj₁ (orC (if b then litM ps nx lb mf s as (r ∷ []) c′ else nothing) dflt)) cd)
-         (trans (cong (λ z → proj₁ (orC z dflt)) (lq nx lb))
-           (trans (cong (λ b → proj₁ (orC (regM ps nx lb s as (r ∷ []) c′ (if b then opRegs mf (spillFor s (litsM mf as)) as else nothing)) dflt)) rg)
-                  (cong (λ M → proj₁ (orC (regM ps nx lb s as (r ∷ []) c′ M) dflt)) oe)))
-
-  -- the fused code: the SigOp's (its `h` operand read from memory), then the rest's
-  fz-code : ∀ nx lb h p j s as r c′ c₀ ars → fuse? h p s as ≡ true → opRegs (atH h (ro-at (gp p) j)) (spillFor s (litsM (atH h (ro-at (gp p) j)) as)) as ≡ just (c₀ , ars)
-          → proj₁ (codeC ps nx lb (vld h p j ⨾ vop s as (r ∷ []) ⨾ c′)) ≡ (c₀ ++ tailR s ars r) ++ proj₁ (codeC ps nx lb c′)
-  fz-code nx lb h p j s as r c′ c₀ ars fq oe =
-    trans (cong (λ b → proj₁ (if b then fuseC ps nx lb (vld h p j) s as (r ∷ []) c′ (vop s as (r ∷ []) ⨾ c′) (opRegs (atH h (ro-at (gp p) j)) (spillFor s (litsM (atH h (ro-at (gp p) j)) as)) as)
-                             else consT (insC (vld h p j)) (codeC ps nx lb (vop s as (r ∷ []) ⨾ c′)))) fq)
-          (cong (λ M → proj₁ (fuseC ps nx lb (vld h p j) s as (r ∷ []) c′ (vop s as (r ∷ []) ⨾ c′) M)) oe)
+  -- the emission folded `i` into the register SigOp after it: the SigOp's code, then the rest's (`Emit.View`)
+  Folded : VIns ℕ → Sig → List ℕ → ℕ → VCode ℕ → AbstractTrace → List ROpnd → Set
+  Folded i s as r c′ cc ars =
+    ∀ ps′ nx lb → codeC ps′ nx lb (i ⨾ vop s as (r ∷ []) ⨾ c′) ≡ consT (vopReg s as (r ∷ []) (just (cc , ars))) (codeC ps′ nx lb c′)
 
   -- a definition keeps the defined names defined, and their words no stack pointers
   def-set : ∀ (e : Env) d w D → Defined e D → Defined (set e d w) (unionN (d ∷ []) D)
@@ -394,6 +376,7 @@ module JointFuse (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ 
   fused-core : ∀ h p j s as r c′ c₀ ars frm bl e m st fs {x w ws}
              → Run (vstate frm bl (vld h p j ⨾ vop s as (r ∷ []) ⨾ c′) e m st) fs
              → fuse? h p s as ≡ true → opRegs (atH h (ro-at (gp p) j)) (spillFor s (litsM (atH h (ro-at (gp p) j)) as)) as ≡ just (c₀ , ars)
+             → Folded (vld h p j) s as r c′ c₀ ars
              → memN h (proj₁ (walk c′)) ≡ false
              → e p ≡ just x → ldOut j (heapOf x) (Mem.loc m) ≡ just w → (RegOps.mem-opnd ro ≡ true → FrameSemantics.fs-memop FS ≡ true)
              → gets (set e h w) as ≡ just ws → RegEx s ws (vldM x j m) → FrameSemantics.fs-rsig FS (Sig.info s) (litsOf ars) ≡ true
@@ -404,7 +387,7 @@ module JointFuse (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ 
                  ≡ vstate frm bl c′ (set (set e h w) r (rAns s ws)) (proj₂ (opRun s ws 1 (vldM x j m))) st
                × Σ ℕ λ M → Σ (FlatSteps image M fs (runS (c₀ ++ tailR s ars r) fs)) λ ch → chain-ctrls ch ≡ 0
                  × Run (vstate frm bl c′ (set (set e h w) r (rAns s ws)) (proj₂ (opRun s ws 1 (vldM x j m))) st) (runS (c₀ ++ tailR s ars r) fs)
-  fused-core h p j s as r c′ c₀ ars frm bl e m st fs {x} {w} {ws} Rn fq oe dead ep lw mo g X rs rk =
+  fused-core h p j s as r c′ c₀ ars frm bl e m st fs {x} {w} {ws} Rn fq oe E dead ep lw mo g X rs rk =
     KnownAt.result (vld h p j) h s as r c′ c₀ ars frm bl e m st fs {ws} Rn
       (LoadAt.K h p j s as r c′ frm bl e m st fs {x} {w} Rn fq ep lw mo)
-      (λ nx lb → fz-code nx lb h p j s as r c′ c₀ ars fq oe) oe dead g X rs rk
+      (λ nx lb → cong proj₁ (E ps nx lb)) oe dead g X rs rk
