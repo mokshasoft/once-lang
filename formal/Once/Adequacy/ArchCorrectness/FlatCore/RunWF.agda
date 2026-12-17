@@ -1516,6 +1516,16 @@ branch-reg-wf : ∀ prog (fs : FlatState) r z m → RunAt prog fs → halted (fl
 branch-reg-wf prog fs r z m run h ftq =
   branch-reg-ok prog fs m z (regRd (floc fs) r) (readReg (regs (floc fs)) r) (step-ok prog fs (instr-ctrl (c-branch-reg (cd-tag r) z m)) run h ftq)
 
+-- (plan 0.159 C13) THE BRANCH ON A CELL'S WORD that did not fault: the cell's gate passed, and its word is there, a tag cell
+branch-mem-ok : ∀ prog (fs : FlatState) m z g (w : Maybe (StoredValue FS))
+        → LocState.faulted (floc (do-branch-test (polar z (ifRd g (tag-test w))) m prog fs)) ≡ false
+        → (g ≡ true) × Σ (StoredValue FS) λ v → (w ≡ just v) × TagCell v
+branch-mem-ok prog fs m z     true  (just v) e = refl , v , refl , proj₂ (branch-reg-ok prog fs m z true v e)
+branch-mem-ok prog fs m true  true  nothing  ()
+branch-mem-ok prog fs m false true  nothing  ()
+branch-mem-ok prog fs m true  false w        ()
+branch-mem-ok prog fs m false false w        ()
+
 -- (plan 0.165 C1) THE COMPARE-AND-BRANCH that did not fault: its register passed the check, and both its
 -- words are `Int`s (the only words the comparison answers)
 IntW : StoredValue FS → ℕ → Set

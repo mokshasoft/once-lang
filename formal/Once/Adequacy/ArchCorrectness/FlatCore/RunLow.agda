@@ -153,7 +153,8 @@ open import Data.Nat using (_<_)
 open import Once.Type using (fits-int)
 open import Once.CCC.Machine.FlatStoreWF FS using (FlatWF)
 open import Once.CCC.Machine.FlatPtrBounds FS using (PtrBoundsWF)
-open import Once.CCC.Machine.FrameFree using (ImageI)
+open import Data.Unit.Base using (tt)
+open import Once.CCC.Machine.FrameFree using (ImageI; CoveredI)
 open import Once.CCC.Machine.TagBound using (tagW-<)
 open import Once.CCC.Machine.InstrSlot using (slot-of)
 open AllocState using (frame-slots; saved-frames; block-size; current-frame)
@@ -287,6 +288,15 @@ branch-reg-wf : ∀ prog (fs : FlatState) r z m → RunLow prog fs → LocState.
               → (regRd (floc fs) r ≡ true) × RW.TagCell (readReg (LocState.regs (floc fs)) r)
 branch-reg-wf prog fs r z m run h ftq =
   RW.branch-reg-ok prog fs m z (regRd (floc fs) r) (readReg (LocState.regs (floc fs)) r) (step-ok prog fs (instr-ctrl (c-branch-reg (cd-tag r) z m)) run h ftq)
+
+-- (plan 0.159 C13) the branch on a cell's word, of the run (`RunWF.branch-mem-ok`)
+branch-mem-wf : ∀ prog (fs : FlatState) r k z m → RunLow prog fs → LocState.halted (floc fs) ≡ false
+              → fetch prog (fpc fs) ≡ just (instr-ctrl (c-branch-reg (cd-mem r k) z m))
+              → (FlatMachine.opnds-gated {FS} (falloc fs) (floc fs) (ro-at r k ∷ []) ≡ true)
+                × Σ (StoredValue FS) λ v → (opndWord (floc fs) (ro-at r k) ≡ just v) × RW.TagCell v
+branch-mem-wf prog fs r k z m run h ftq =
+  RW.branch-mem-ok prog fs m z (FlatMachine.opnds-gated {FS} (falloc fs) (floc fs) (ro-at r k ∷ [])) (opndWord (floc fs) (ro-at r k))
+    (step-ok prog fs (instr-ctrl (c-branch-reg (cd-mem r k) z m)) run h ftq)
 
 -- (plan 0.165 C1) the compare-and-branch of the run: its words `Int`s (`RunWF.branch-cmp-ok`)
 branch-cmp-wf : ∀ prog (fs : FlatState) o r x z m → RunLow prog fs → LocState.halted (floc fs) ≡ false
@@ -500,6 +510,16 @@ frame-op-absurd .(room-checks src) .(L.lift src fs₀ p) i (mkRunLow src fs₀ p
 ... | at-check k e _ = ⊥-elim (nr k e)
 ... | at-image y _ fy ey =
   subst ImageI ey (subst (λ X → X) (sym (re-inv ImageI (λ _ _ _ → refl) (rsv-of src) y)) (RW.frame-op-absurd src fs₀ y (run-emitted r) fy))
+
+-- (plan 0.159 P1) …one the arch layer covers: no push, no free list a loop holds
+covered-at : ∀ prog (fs : FlatState) (i : AbstractInstr) → RunLow prog fs → fetch prog (fpc fs) ≡ just i → CoveredI i
+covered-at .(room-checks src) .(L.lift src fs₀ p) i (mkRunLow src fs₀ p refl r refl pc) f = go (low-view src fs₀ p pc f)
+  where
+    go : LowView src fs₀ p i → CoveredI i
+    go (at-check k refl _) = tt
+    go (at-image y _ fy ey) =
+      subst CoveredI ey (subst (λ X → X) (sym (re-inv CoveredI (λ _ _ _ → refl) (rsv-of src) y))
+        (fetch-All {prog = src} {k = fpc fs₀} (Emitted.em-covered (run-emitted r)) fy))
 
 -- a slot an instruction names is in the frame: the machine's slot gate (B1.7b)
 slot-read-in-frame : ∀ prog (fs : FlatState) (slot : Slot) (i : AbstractInstr) → RunLow prog fs

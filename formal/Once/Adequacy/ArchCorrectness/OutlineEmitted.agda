@@ -40,7 +40,7 @@ import Data.Nat.Properties
 open import Once.CCC.Machine.FnCall using (FnCall; fc-fn; fc-top)
 open import Once.CCC.Machine.SMCore
 open import Once.CCC.Label using (LabelId; e-fn; e-thunk)
-open import Once.CCC.Machine.FrameFree using (ImageI)
+open import Once.CCC.Machine.FrameFree using (ImageI; CoveredI)
 open import Once.CCC.Machine.AllocMin using (AllocMinI)
 open import Once.CCC.Machine.TagBound using (TagI)
 open import Once.CCC.Machine.Flat using (module FlatMachine)
@@ -78,6 +78,13 @@ private
           go (c-free k)  _  = tt
           go {j} (c-same s) im′ = subst ImageI (sym s) im′
 
+  covered-site : ∀ i → CoveredI i → CoveredI (site-call i)
+  covered-site i im = go (called i) im
+    where go : ∀ {j} → Called j → CoveredI j → CoveredI (site-call j)
+          go (c-alloc k) _  = tt
+          go (c-free k)  _  = tt
+          go {j} (c-same s) im′ = subst CoveredI (sym s) im′
+
   -- D765 continued: a site's call loads no tag
   tag-site : ∀ i → TagI i → TagI (site-call i)
   tag-site i t = go (called i) t
@@ -108,6 +115,10 @@ module _ (ks : List ℕ) (b rsv : ℕ) (T : AbstractTrace) where
       rou-image : ∀ ks′ → All ImageI (prim-routines ks′)
       rou-image []        = []
       rou-image (k ∷ ks′) = tt ∷ tt ∷ tt ∷ tt ∷ tt ∷ tt ∷ rou-image ks′
+
+      rou-covered : ∀ ks′ → All CoveredI (prim-routines ks′)
+      rou-covered []        = []
+      rou-covered (k ∷ ks′) = tt ∷ tt ∷ tt ∷ tt ∷ tt ∷ tt ∷ rou-covered ks′
 
       rou-tags : ∀ ks′ → All TagI (prim-routines ks′)
       rou-tags []        = []
@@ -162,6 +173,7 @@ module _ (ks : List ℕ) (b rsv : ℕ) (T : AbstractTrace) where
       ; em-zero   = E.em-zero
       ; em-start  = start
       ; em-image  = tt ∷ Data.List.Relation.Unary.All.Properties.++⁺ (skip-all tt (rou-image ks) tt) (map-all image-site T (tail-all E.em-image))
+      ; em-covered = tt ∷ Data.List.Relation.Unary.All.Properties.++⁺ (skip-all tt (rou-covered ks) tt) (map-all covered-site T (tail-all E.em-covered))
       ; em-alloc  = tt ∷ Data.List.Relation.Unary.All.Properties.++⁺ (skip-all tt (rou-min ks ks-pos) tt) (map-all min-site T (tail-all E.em-alloc))
       ; em-tags   = tt ∷ Data.List.Relation.Unary.All.Properties.++⁺ (skip-all tt (rou-tags ks) tt) (map-all tag-site T (tail-all E.em-tags))
       ; em-calls  = calls

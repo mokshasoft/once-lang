@@ -146,7 +146,7 @@ import Once.Adequacy.ArchCorrectness.FlatCore.RunLow as RL
 -- application is by alias), so the two `RunAt`s are one type.
 private
   module CFC = FC FS slot-size word-eq Reg roles State rreg memory xhalted heap-base
-    using (chain-corr; FlatCorr; HeapView; RetAddrs; descend-view; Floor; Fresh; extend-view; frames-of; sep; slots; RegsReal; StackWindows; amap; readMem; slot-to-disp; sim-dead; module FlatCorr; module HeapView)
+    using (chain-corr; FlatCorr; HeapView; RetAddrs; descend-view; Floor; Fresh; extend-view; frames-of; sep; slots; RegsReal; StackWindows; amap; readMem; slot-to-disp; sim-dead; sim-set; same-role; reg-eq; reg-rd-valid; enc-sv; module FlatCorr; module HeapView)
   module CRC = RC o FS slot-size word-eq
   module CRL = RL o FS slot-size word-eq
     using (RunLow)
@@ -173,6 +173,8 @@ condM s (cd-cmp o r x) =
                       (opndM s x)
 -- (decision B) the compare with 0, as the machine reads it
 condM s (cd-zf r)      = condM s (cd-cmp Once.Arith.CmpOp.c-eq r (ro-lit 0))
+-- (plan 0.159 C13) the tag test of a word in memory
+condM s (cd-mem r k)   = Data.Maybe.Base.map (_≡ᵇ 0) (opndM s (ro-at r k))
 
 -- (decision 3) a comparison's two machine words are words of the target (the run's store invariant, D397):
 -- what makes its flags' order total; and its operand one the target reads (`opnds-fit`, D646: on a
@@ -185,6 +187,7 @@ CondW s (cd-cmp o r x) =
   × (FlatMachine.opnds-fit {FS} (FrameSemantics.fs-memop FS) (x ∷ []) ≡ true)
 -- (bit equality with 0 needs no bound)
 CondW s (cd-zf r)      = ⊤
+CondW s (cd-mem r k)   = ⊤
 
 -- (decision B) what a branch reads besides its words: at a compare with 0, the flags, which the
 -- machine's `zf-ok` (`EngineInterface.Machine`) says hold its register's zero test
@@ -192,6 +195,7 @@ CondF : (State → Reg → Set) → State → Cond → Set
 CondF Z s (cd-tag r)     = ⊤
 CondF Z s (cd-cmp o r x) = ⊤
 CondF Z s (cd-zf r)      = Z s (RegRoles.areg roles r)
+CondF Z s (cd-mem r k)   = ⊤
 
 ------------------------------------------------------------------------
 -- THE COMPILED CORRESPONDENCE.
@@ -234,6 +238,35 @@ dead-compiled {hv} prog fs s d cc pc′ = record
   ; pc-off = pc′
   ; ret-eq = ret-eq cc
   ; code-eq = code-eq cc }
+
+-- (plan 0.159 C11) a comparison's answer read as the tag it is (`r-bit`): no code; the word 0 or 1 encodes both
+bit-enc : ∀ (hv : CFC.HeapView) (v : StoredValue FS) → FlatMachine.bit-dom {FS} v ≡ true → CFC.enc-sv hv (Once.CCC.Machine.SMCore.sv-nz v) ≡ CFC.enc-sv hv v
+bit-enc hv (SV-Lit fits-int zero)          _ = refl
+bit-enc hv (SV-Lit fits-int (suc zero))    _ = refl
+bit-enc hv (SV-Lit fits-int (suc (suc _))) ()
+bit-enc hv (SV-Lit fits-float _) ()
+bit-enc hv (SV-Tag _)            ()
+bit-enc hv (SV-Ptr _)            ()
+bit-enc hv (SV-Code _)           ()
+
+bit-compiled : ∀ {hv : HeapView} prog fs s d → CompiledCorr hv prog fs s → CFC.RegsReal
+             → FlatMachine.gate-ok {FS} (instr-reg-op (r-bit d)) (floc fs) (falloc fs) ≡ true
+             → xpc s ≡ blk-off prog (suc (fpc fs))
+             → CompiledCorr hv prog (FlatMachine.straight-go {FS} (instr-reg-op (r-bit d)) fs) s
+bit-compiled {hv} prog fs s d cc rr gk pc′ = record
+  { dataCorr = CFC.sim-set fs s s (suc (fpc fs)) d (Once.CCC.Machine.SMCore.sv-nz (readReg (LocState.regs (floc fs)) d)) (dataCorr cc)
+                 (CFC.same-role s (Once.Adequacy.ArchCorrectness.FlatCore.RegRoles.role-of d))
+                 (Relation.Binary.PropositionalEquality.trans (CFC.reg-eq (dataCorr cc) d {CFC.reg-rd-valid rr (floc fs) d (and-l {Once.CCC.Machine.SMCore.regRd {FS} (floc fs) d} gk)}) (Relation.Binary.PropositionalEquality.sym (bit-enc hv (readReg (LocState.regs (floc fs)) d) (and-r {Once.CCC.Machine.SMCore.regRd {FS} (floc fs) d} gk))))
+  ; pc-off = pc′
+  ; ret-eq = ret-eq cc
+  ; code-eq = code-eq cc }
+  where
+    and-l : ∀ {a b} → (a Data.Bool.Base.∧ b) ≡ true → a ≡ true
+    and-l {true}  _ = refl
+    and-l {false} ()
+    and-r : ∀ {a b} → (a Data.Bool.Base.∧ b) ≡ true → b ≡ true
+    and-r {true}  e = e
+    and-r {false} ()
 
 ------------------------------------------------------------------------
 -- THE ARCH-FREE HELPERS from `ConcFlatSim` (plan 0.65 G2 item 4, slice 1).
@@ -690,6 +723,13 @@ record BlockSteps (zf-ok : State → Reg → Set) : Set₁ where
       → halted (floc fs) ≡ false
       → fetch prog (fpc fs) ≡ just (instr-reg-op (r-dead d))
       → BlockStep hv prog fs s (instr-reg-op (r-dead d))
+    -- (plan 0.159 C11) …a comparison's answer read as a tag: a ghost, no code (`bit-compiled`)
+    bs-r-bit :
+      ∀ {hv : HeapView} prog fs s d → CompiledCorr hv prog fs s
+      → halted (floc fs) ≡ false
+      → fetch prog (fpc fs) ≡ just (instr-reg-op (r-bit d))
+      → CFC.RegsReal → FlatMachine.gate-ok {FS} (instr-reg-op (r-bit d)) (floc fs) (falloc fs) ≡ true
+      → BlockStep hv prog fs s (instr-reg-op (r-bit d))
     -- …AND THE TWO FRAME MARKERS, the band's top end.
     --
     -- `c-thunk` is the first field whose RESULT is not the diagonal: it

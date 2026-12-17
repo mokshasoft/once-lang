@@ -161,7 +161,7 @@ module CompiledCorrespondence = Once.Adequacy.ArchCorrectness.FlatCore.CompiledC
        x86-32-link-claim
        X.State.pc Program compile-trace X.find-label blk-off blk-len X.exec
        X.W.modulus
-  using (chain-compiled; dead-compiled; condM; opndM; CondW; BlockStep; BlockStepAt; BlockSteps; RSigopStep; RSigopZf; CondF; NoFlags; rsigop-zf-none; CompiledCorr; store-guard; module CompiledCorr)
+  using (chain-compiled; dead-compiled; bit-compiled; condM; opndM; CondW; BlockStep; BlockStepAt; BlockSteps; RSigopStep; RSigopZf; CondF; NoFlags; rsigop-zf-none; CompiledCorr; store-guard; module CompiledCorr)
 open CompiledCorrespondence
 open CompiledCorrespondence.CompiledCorr using (dataCorr; ret-eq; code-eq; pc-off)
 
@@ -2218,6 +2218,15 @@ block-step-r-dead : ∀ {hv : HeapView} prog fs s d → CompiledCorr hv prog fs 
 block-step-r-dead {hv} prog fs s d cc h ft =
   s , refl , dead-compiled prog fs s d cc (trans (pc-off cc) (sym (trans (blk-off-suc prog (fpc fs) (instr-reg-op (r-dead d)) ft) (+-identityʳ _))))
 
+-- (plan 0.159 C11) a comparison's answer read as a tag: no code; the generic `bit-compiled`
+block-step-r-bit : ∀ {hv : HeapView} prog fs s d → CompiledCorr hv prog fs s → halted (floc fs) ≡ false
+  → fetch prog (fpc fs) ≡ just (instr-reg-op (r-bit d))
+  → C.FlatCorrespondence.RegsReal → FlatMachine.gate-ok {FS} (instr-reg-op (r-bit d)) (floc fs) (falloc fs) ≡ true
+  → BlockStep hv prog fs s (instr-reg-op (r-bit d))
+block-step-r-bit {hv} prog fs s d cc h ft rr gk =
+  s , refl , subst (λ g → CompiledCorr hv prog g s) (sym (FlatMachine.straight-pass {FS} (instr-reg-op (r-bit d)) fs gk))
+    (bit-compiled prog fs s d cc rr gk (trans (pc-off cc) (sym (trans (blk-off-suc prog (fpc fs) (instr-reg-op (r-bit d)) ft) (+-identityʳ _)))))
+
 -- (plan 0.159 bool L1) `out-z` ↔ `test eax,eax ; sete al ; movzbl al, eax`: ZF is `eax = 0`, the `set`
 -- writes it to the low byte, the `movzb` clears the rest (`StepLemmas.low-set`). Past its gate the value is a
 -- tag or an `Int` word, whose machine word is itself, so the flipped tag is the machine's bit (`z-enc`).
@@ -3509,6 +3518,7 @@ x86-32-block-steps rsig = record
   ; bs-out-nz                  = block-step-out-nz
   ; bs-out-z                   = block-step-out-z
   ; bs-r-dead                  = block-step-r-dead
+  ; bs-r-bit                   = block-step-r-bit
   ; bs-c-thunk                  = block-step-c-thunk
   ; bs-c-ret                    = block-step-c-ret
   ; bs-load-const               = block-step-load-const

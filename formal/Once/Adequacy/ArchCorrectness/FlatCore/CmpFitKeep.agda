@@ -23,7 +23,7 @@ open import Data.List.Relation.Unary.All using (All; []; _∷_; tabulate; lookup
 open import Data.List.Relation.Unary.All.Properties using (++⁺)
 open import Data.Maybe using (Maybe; just; nothing)
 open import Data.Nat using (ℕ)
-open import Data.Unit using (tt)
+open import Data.Unit using (tt; ⊤)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; subst)
 open import Once.Spec.Name using (CanonicalName)
 open import Once.CCC.Machine.SMCore
@@ -79,7 +79,7 @@ room-fit rooms t ft = fit-back t (Rooms.room-checks rooms t) (room-cmp rooms t) 
 ------------------------------------------------------------------------
 -- the allocator's expansion: its own code has no compare (`AllocExpandEmitted.Code.exp-all` at it)
 ------------------------------------------------------------------------
-gen-fit : ∀ {m j} → Gen j → CmpFit m j
+gen-fit : ∀ {m j} → Gen ⊤ j → CmpFit m j
 gen-fit g-out                  = tt
 gen-fit g-in                   = tt
 gen-fit (g-srec w _)           = tt
@@ -90,7 +90,7 @@ gen-fit g-tag0                 = tt
 gen-fit (g-alloc d n _)        = tt
 gen-fit (g-lrecᵣ w d _)        = tt
 gen-fit (g-srecᵣ w r _)        = tt
-gen-fit (g-list o _)           = tt
+gen-fit (g-list _ o _)           = tt
 gen-fit (g-mov d)              = tt
 gen-fit (g-dead d)             = tt
 gen-fit (g-ctrl _ (gc-br s))   = tt

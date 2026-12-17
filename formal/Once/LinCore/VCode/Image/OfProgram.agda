@@ -43,6 +43,7 @@ open import Once.CCC.Machine.AllocTo using (AllocTo)
 open import Once.CCC.Machine.Flat using (module FlatMachine)
 open import Once.CCC.Machine.SMCore using (AbstractInstr; AbstractTrace; RegOps; instr-load; instr-store; instr-sigop; s-word; p-rec; instr-list; CmpFit)
 open import Once.SigOp.Info using (SigOpInfo)
+open import Once.CCC.Machine.FrameFree using (CoveredI)
 open import Once.LinCore.Apex.ImageInterface using (shaped)
 open import Once.LinCore.Core.FlatTypes using (Lit)
 open import Once.LinCore.Core.Syntax (fs-numerics FS) using (Sig; sig; module Sig)
@@ -149,6 +150,49 @@ module P (ldConst : ∀ {b} → Lit b → AbstractInstr) (ld : LdC ldConst) (k :
     no-stack (vkeep _)        () _
     no-stack (vcallt _ _ _)   () _
 
+  -- ★ it pushes no word and holds no free list: its instructions are the covered ones
+  private
+    cv-of : ∀ {i} → PForm ro (λ j → vopI j ≡ true) i → CoveredI i
+    cv-of (x-b (x-s (x-plain (p-lreg _ _))))            = tt
+    cv-of (x-b (x-s (x-plain (p-lslot _ _))))           = tt
+    cv-of (x-b (x-s (x-plain (p-lat _ _ _))))           = tt
+    cv-of (x-b (x-s (x-plain (p-const _ _ _))))         = tt
+    cv-of (x-b (x-s (x-plain (p-lads _ _))))            = tt
+    cv-of (x-b (x-s (x-plain (p-lada _ _ _))))          = tt
+    cv-of (x-b (x-s (x-plain (p-sslot _ _))))           = tt
+    cv-of (x-b (x-s (x-plain (p-sat _ _ _))))           = tt
+    cv-of (x-b (x-s (x-plain (p-op _))))                = tt
+    cv-of (x-b (x-s (x-plain p-sv)))                    = tt
+    cv-of (x-b (x-s (x-tag _ _)))                       = tt
+    cv-of (x-b (x-s (x-code _ _)))                      = tt
+    cv-of (x-b (x-s (x-alloc _ _ _)))                   = tt
+    cv-of (x-b (x-s (x-free _)))                        = tt
+    cv-of (x-b (x-s (x-chain _)))                       = tt
+    cv-of (x-b (x-s (x-sig _)))                         = tt
+    cv-of (x-b (x-s (x-fn _)))                          = tt
+    cv-of (x-b (x-s (x-top ())))
+    cv-of (x-b (x-s (x-clos _)))                        = tt
+    cv-of (x-b (x-s (x-list () (lo-take _ _ _))))
+    cv-of (x-b (x-s (x-list () (lo-give _ _ _))))
+    cv-of (x-b (x-s (x-list () (lo-bump _ _ _))))
+    cv-of (x-b (x-s (x-list () (lo-bumpt _ _ _))))
+    cv-of (x-b (x-s (x-list () lo-fits)))
+    cv-of (x-b (x-s (x-list () (lo-room _))))
+    cv-of (x-b (x-jmp _))                               = tt
+    cv-of (x-b (x-br _ _ _))                            = tt
+    cv-of (x-b (x-ret _))                               = tt
+    cv-of (x-b x-lv)                                    = tt
+    cv-of (x-b (x-lab _))                               = tt
+    cv-of (x-ent _ _)                                   = tt
+    cv-of (x-b (x-s (x-stack () (so-push _ _))))
+    cv-of (x-b (x-s (x-stack () (so-pushz _ _ _))))
+    cv-of (x-b (x-s (x-stack () (so-keep _ _))))
+    cv-of (x-b (x-s (x-stack () (so-pop _ _))))
+
+    img-covered : All CoveredI image
+    img-covered = tt ∷ Data.List.Relation.Unary.All.map cv-of
+                    (progF mainF VP (covered main-is) (Data.List.Relation.Unary.All.map covered funs-are))
+
   -- ★★ what the arch layer reads of it
   emitted : RegOps.align-1 ro ≡ FrameSemantics.frame-align FS
           → Once.Adequacy.ArchCorrectness.FlatCore.RunContext.Emitted o FS slot-size word-eq image
@@ -157,6 +201,7 @@ module P (ldConst : ∀ {b} → Lit b → AbstractInstr) (ld : LdC ldConst) (k :
       (subst (λ a → Once.CCC.Machine.LeafPoints.Leaves {FS} a image) al
              (FL.At.leaves mainF VP free-ok (FunIs.targets main-is) tgs main-retw funs-retw
                 (stackless main-is) (Data.List.Relation.Unary.All.map stackless funs-are)))
+      img-covered
       (vf main-is) vfs
     where
       stackless : ∀ {g} → FunIs g → FL.StackFree g
@@ -177,51 +222,9 @@ module P (ldConst : ∀ {b} → Lit b → AbstractInstr) (ld : LdC ldConst) (k :
   core-fit : ∀ {m} → (RegOps.mem-opnd ro ≡ true → m ≡ true) → (RegOps.imm-opnd ro ≡ true → m ≡ true) → All (CmpFit m) image
   core-fit mo im = EE.em-fit (mo , im) mainF VP
 
-  -- ★ no loop of it holds a free list: the instructions are the covered ones
-  private
-    NoListI : AbstractInstr → Set
-    NoListI i = ∀ l → i ≡ instr-list l → ⊥
-
-    nl-of : ∀ {i} → PForm ro (λ j → vopI j ≡ true) i → NoListI i
-    nl-of (x-b (x-s (x-plain (p-lreg _ _))))    _ ()
-    nl-of (x-b (x-s (x-plain (p-lslot _ _))))   _ ()
-    nl-of (x-b (x-s (x-plain (p-lat _ _ _))))   _ ()
-    nl-of (x-b (x-s (x-plain (p-const _ _ _)))) _ ()
-    nl-of (x-b (x-s (x-plain (p-lads _ _))))    _ ()
-    nl-of (x-b (x-s (x-plain (p-lada _ _ _))))  _ ()
-    nl-of (x-b (x-s (x-plain (p-sslot _ _))))   _ ()
-    nl-of (x-b (x-s (x-plain (p-sat _ _ _))))   _ ()
-    nl-of (x-b (x-s (x-plain (p-op _))))        _ ()
-    nl-of (x-b (x-s (x-plain p-sv)))            _ ()
-    nl-of (x-b (x-s (x-tag _ _)))               _ ()
-    nl-of (x-b (x-s (x-code _ _)))              _ ()
-    nl-of (x-b (x-s (x-alloc _ _ _)))           _ ()
-    nl-of (x-b (x-s (x-free _)))                _ ()
-    nl-of (x-b (x-s (x-chain _)))               _ ()
-    nl-of (x-b (x-s (x-sig _)))                 _ ()
-    nl-of (x-b (x-s (x-fn _)))                  _ ()
-    nl-of (x-b (x-s (x-top _)))                 _ ()
-    nl-of (x-b (x-s (x-clos _)))                _ ()
-    nl-of (x-b (x-s (x-stack _ _)))             _ ()
-    nl-of (x-b (x-s (x-list c (lo-take _ _ _))))  _ _ = t≢f (sym c)
-    nl-of (x-b (x-s (x-list c (lo-give _ _ _))))  _ _ = t≢f (sym c)
-    nl-of (x-b (x-s (x-list c (lo-bump _ _ _))))  _ _ = t≢f (sym c)
-    nl-of (x-b (x-s (x-list c (lo-bumpt _ _ _)))) _ _ = t≢f (sym c)
-    nl-of (x-b (x-s (x-list c lo-fits)))          _ _ = t≢f (sym c)
-    nl-of (x-b (x-s (x-list c (lo-room _))))      _ _ = t≢f (sym c)
-    nl-of (x-b (x-jmp _))                       _ ()
-    nl-of (x-b (x-br _ _ _))                    _ ()
-    nl-of (x-b (x-ret _))                       _ ()
-    nl-of (x-b x-lv)                            _ ()
-    nl-of (x-b (x-lab _))                       _ ()
-    nl-of (x-ent _ _)                           _ ()
-
-    img-nl : All NoListI image
-    img-nl = (λ _ ()) ∷ Data.List.Relation.Unary.All.map nl-of
-               (progF mainF VP (covered main-is) (Data.List.Relation.Unary.All.map covered funs-are))
-
+  -- ★ no loop of it holds a free list
   no-list : ∀ p l → fetch image p ≡ just (instr-list l) → ⊥
-  no-list p l e = fetch-All {NoListI} {image} {p} img-nl e l refl
+  no-list p l e = fetch-All {CoveredI} {image} {p} img-covered e
 
   ----------------------------------------------------------------------
   -- ★★ given its ops: the op calls, the symbols

@@ -180,6 +180,19 @@ emittable-image (instr-ctrl (c-push-at _ _)) e = e
 emittable-image (instr-ctrl (c-keep _)) e = e
 emittable-image (instr-ctrl (c-call-top _)) e = e
 
+-- (plan 0.159 P1) WHAT THE ARCH LAYER COVERS of the instructions an image may hold: not yet a word pushed (a frame of its
+-- own, with no return address in it) nor a free list a loop holds itself. A program with one is owed whole
+-- (`VCode.Top.Uncovered`); of a covered program it is what its check says (`VCode.Emit.Vop.VopShape.vopI`).
+CoveredI : AbstractInstr → Set
+CoveredI (instr-list _)               = ⊥
+CoveredI (instr-ctrl (c-push _))      = ⊥
+CoveredI (instr-ctrl (c-pop _))       = ⊥
+CoveredI (instr-ctrl (c-push-at _ _)) = ⊥
+CoveredI (instr-ctrl (c-keep _))      = ⊥
+CoveredI (instr-ctrl (c-call-top _))  = ⊥
+{-# CATCHALL #-}
+CoveredI _                            = ⊤
+
 -- …and the fence is WEAKER, so every consumer that only needs "no fossil"
 -- can still be fed a frame-free witness. ENUMERATED on the ⊥ set (the
 -- catch-alls do not reduce on a variable).

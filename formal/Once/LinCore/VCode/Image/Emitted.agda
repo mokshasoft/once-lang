@@ -61,14 +61,15 @@ module Em (ldConst : ∀ {b} → Lit b → AbstractInstr) (ld : LdC ldConst) (k 
     kn {VP} {f} v = knownF VP f (VFacts.mades v) (VFacts.calls v)
 
   -- ★★ the emitted program's `Emitted`
-  emitted : ∀ mainF VP → Leaves (FrameSemantics.frame-align FS) (progC mainF VP)
+  emitted : ∀ mainF VP → Leaves (FrameSemantics.frame-align FS) (progC mainF VP) → All CoveredI (progC mainF VP)
           → VFacts VP mainF → All (VFacts VP) VP
           → Once.Adequacy.ArchCorrectness.FlatCore.RunContext.Emitted o FS slot-size word-eq (progC mainF VP)
-  emitted mainF VP lv fm fs = record
+  emitted mainF VP lv cv fm fs = record
     { em-budget = frOf mainF
     ; em-zero   = EE.em-zero mainF VP
     ; em-start  = EE.em-start mainF VP
     ; em-image  = EE.em-image mainF VP
+    ; em-covered = cv
     ; em-alloc  = F.em-alloc
     ; em-tags   = F.em-tags
     ; em-calls  = F.em-calls

@@ -16,7 +16,7 @@ module Once.CCC.Codegen.AllocExpandLeaves {FS : FrameSemantics} where
 
 open import Data.Bool.Base using (Bool; true; false; T)
 open import Data.Empty using (⊥; ⊥-elim)
-open import Data.Unit.Base using (tt)
+open import Data.Unit.Base using (tt; ⊤)
 open import Data.List.Base using ([]; _∷_; length)
 open import Data.List.Relation.Unary.All using (All; []; _∷_)
 open import Data.List.Relation.Unary.All.Properties using (++⁺)
@@ -200,14 +200,14 @@ module _ (C : Classes) where
       leaf-at f = cong L.leaf (point f)
 
       -- one of the program's own, or of the expansion's code
-      pick : ∀ {k j} (f : Fr k j) → (fetch P (From.n f) ≡ just j) ⊎ Gen j
+      pick : ∀ {k j} (f : Fr k j) → (fetch P (From.n f) ≡ just j) ⊎ Gen ⊤ j
       pick (from n i r fP fk fe) = go (Code.gen-of C small in-range fits (n + 0) i r (all-fetch P n mins fP) fe)
         where
-          go : ∀ {j r} → ((r ≡ 0) × (j ≡ i) × Code.Kept C small in-range fits (n + 0) i) ⊎ Gen j → (fetch P n ≡ just j) ⊎ Gen j
+          go : ∀ {j r} → ((r ≡ 0) × (j ≡ i) × Code.Kept C small in-range fits (n + 0) i) ⊎ Gen ⊤ j → (fetch P n ≡ just j) ⊎ Gen ⊤ j
           go (inj₁ (_ , refl , _)) = inj₁ fP
           go (inj₂ g)              = inj₂ g
 
-      no-call : ∀ {j} → Gen j → CallI j → ⊥
+      no-call : ∀ {j} → Gen ⊤ j → CallI j → ⊥
       no-call (g-ctrl _ (gc-br _))  ()
       no-call (g-ctrl _ (gc-jmp _)) ()
       no-call (g-ctrl _ (gc-lbl _)) ()
@@ -276,7 +276,7 @@ module _ (C : Classes) where
               on (inj₁ q) = own-jump f (trans fP (cong just (fetch-one r (subst (λ t → fetch t r ≡ just i) q fe)))) lb fl
               on (inj₂ a) = gen-jump f (all-fetch (expand-at C (n + 0) i′) r a fe l lb) fl
 
-    no-gen-call : ∀ {i g} → FnCall i g → Gen i → ⊥
+    no-gen-call : ∀ {i g} → FnCall i g → Gen ⊤ i → ⊥
     no-gen-call fc-fn  (g-ctrl _ ())
     no-gen-call fc-top (g-ctrl _ ())
 
@@ -293,25 +293,25 @@ module _ (C : Classes) where
       ; lf-fall  = fall
       ; lf-jump  = jump }
       where
-        no-gen-words : ∀ {i} → Words i → Gen i → ⊥
+        no-gen-words : ∀ {i} → Words i → Gen ⊤ i → ⊥
         no-gen-words (wd-push p-push) (g-ctrl _ ())
         no-gen-words (wd-push p-keep) (g-ctrl _ ())
         no-gen-words (wd-push p-at)   (g-ctrl _ ())
         no-gen-words (wd-pop r refl)  (g-ctrl _ ())
-        words : ∀ {k j} (f : Fr k j) → (fetch P (From.n f) ≡ just j) ⊎ Gen j → Words j → leafE k ≡ true
+        words : ∀ {k j} (f : Fr k j) → (fetch P (From.n f) ≡ just j) ⊎ Gen ⊤ j → Words j → leafE k ≡ true
         words f (inj₁ fP) w = trans (leaf-at f) (L.lf-words (From.n f) _ fP w)
         words f (inj₂ g)  w = ⊥-elim (no-gen-words w g)
-        entry : ∀ {k j} (f : Fr k j) → (fetch P (From.n f) ≡ just j) ⊎ Gen j → ∀ m b → j ≡ instr-ctrl (c-entry m b) → L.leaf (From.n f) ≡ false → Multiple (suc A) (suc b)
+        entry : ∀ {k j} (f : Fr k j) → (fetch P (From.n f) ≡ just j) ⊎ Gen ⊤ j → ∀ m b → j ≡ instr-ctrl (c-entry m b) → L.leaf (From.n f) ≡ false → Multiple (suc A) (suc b)
         entry f (inj₁ fP)            m b refl lk = L.lf-entry (From.n f) m b fP lk
         entry f (inj₂ (g-ctrl _ ())) m b refl lk
-        start : ∀ {k j} (f : Fr k j) → (fetch P (From.n f) ≡ just j) ⊎ Gen j → ∀ b r → j ≡ instr-ctrl (c-start b r) → (leafE k ≡ false) × Multiple (suc A) b
+        start : ∀ {k j} (f : Fr k j) → (fetch P (From.n f) ≡ just j) ⊎ Gen ⊤ j → ∀ b r → j ≡ instr-ctrl (c-start b r) → (leafE k ≡ false) × Multiple (suc A) b
         start f (inj₁ fP)            b r refl = let (l , m) = L.lf-start (From.n f) b r fP in trans (leaf-at f) l , m
         start f (inj₂ (g-ctrl _ ())) b r refl
-        clos : ∀ {k j} (f : Fr k j) → (fetch P (From.n f) ≡ just j) ⊎ Gen j → j ≡ instr-call-closure → leafE k ≡ false
+        clos : ∀ {k j} (f : Fr k j) → (fetch P (From.n f) ≡ just j) ⊎ Gen ⊤ j → j ≡ instr-call-closure → leafE k ≡ false
         clos f (inj₁ fP) refl = trans (leaf-at f) (L.lf-clos (From.n f) fP)
         clos f (inj₂ g)  refl = ⊥-elim (no-call g tt)
         -- the entry a direct call finds is the expansion of the one the program's finds
-        fn : ∀ {k j} (f : Fr k j) → (fetch P (From.n f) ≡ just j) ⊎ Gen j → ∀ g → FnCall j g → leafE k ≡ true
+        fn : ∀ {k j} (f : Fr k j) → (fetch P (From.n f) ≡ just j) ⊎ Gen ⊤ j → ∀ g → FnCall j g → leafE k ≡ true
            → ∀ {t} → find-fn E g ≡ just t → leafE t ≡ true
         fn f (inj₂ gn) g c l fe = ⊥-elim (no-gen-call c gn)
         fn {k} f (inj₁ fP) g c l {t} fe = by (find-fn P g) refl
@@ -324,7 +324,7 @@ module _ (C : Classes) where
               trans (cong L.leaf (trans (cong (src 0 P) (just-of (trans (sym fe) (ex e))))
                                         (src-off 0 P jP (<⇒≤ (fetch-< P jP (proj₂ (find-entry-sound P (e-fn g) jP e)))))))
                     (L.lf-fn (From.n f) _ g jP fP c (trans (sym (leaf-at f)) l) e)
-        sigop : ∀ {k j} (f : Fr k j) → (fetch P (From.n f) ≡ just j) ⊎ Gen j → ∀ {X Y} (si : SigOpInfo X Y) → External (SigOpInfo.sem si)
+        sigop : ∀ {k j} (f : Fr k j) → (fetch P (From.n f) ≡ just j) ⊎ Gen ⊤ j → ∀ {X Y} (si : SigOpInfo X Y) → External (SigOpInfo.sem si)
               → j ≡ instr-sigop si → leafE k ≡ false
         sigop f (inj₁ fP) si ext refl = trans (leaf-at f) (L.lf-sigop (From.n f) si ext fP)
         sigop f (inj₂ ()) si ext refl

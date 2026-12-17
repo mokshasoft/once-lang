@@ -52,7 +52,7 @@ open import Data.List.Base using ([])
 open import Data.List.Relation.Unary.All using (All)
 open import Data.Sum.Base using (_⊎_)
 open import Data.Nat.Base using (suc; _*_)
-open import Once.CCC.Machine.FrameFree using (ImageI)
+open import Once.CCC.Machine.FrameFree using (ImageI; CoveredI)
 open import Once.CCC.Machine.AllocMin using (AllocMinI)
 open import Once.CCC.Machine.FnCall using (FnCall)
 open import Once.CCC.Machine.TagBound using (TagI)
@@ -176,6 +176,8 @@ record Emitted (prog : AbstractTrace) : Set where
     em-start  : ∀ k b r → fetch prog k ≡ just (instr-ctrl (c-start b r)) → k ≡ 0
     -- every instruction the arch layer covers, a heap block of two words at least
     em-image  : All ImageI prog
+    -- (plan 0.159 P1) …of them the ones it proves today: no word pushed, no free list a loop holds (`CoveredI`)
+    em-covered : All CoveredI prog
     em-alloc  : All AllocMinI prog
     -- D765 continued: every tag it loads is a coproduct injection's (0 or 1)
     em-tags   : All TagI prog

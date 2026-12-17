@@ -155,7 +155,7 @@ module CompiledCorrespondence = Once.Adequacy.ArchCorrectness.FlatCore.CompiledC
        riscv64-link-claim
        R.State.pc Program compile-trace R.find-label blk-off blk-len R.exec
        R.W.modulus
-  using (chain-compiled; dead-compiled; condM; CondW; BlockStep; BlockStepAt; BlockSteps; RSigopStep; RSigopZf; CondF; NoFlags; rsigop-zf-none; CompiledCorr; store-guard; module CompiledCorr)
+  using (chain-compiled; dead-compiled; bit-compiled; condM; CondW; BlockStep; BlockStepAt; BlockSteps; RSigopStep; RSigopZf; CondF; NoFlags; rsigop-zf-none; CompiledCorr; store-guard; module CompiledCorr)
 open CompiledCorrespondence
 open CompiledCorrespondence.CompiledCorr using (ret-eq; code-eq; dataCorr; pc-off)
 
@@ -2540,6 +2540,15 @@ block-step-r-dead : ∀ {hv : HeapView} prog fs s d → CompiledCorr hv prog fs 
   → BlockStep hv prog fs s (instr-reg-op (r-dead d))
 block-step-r-dead {hv} prog fs s d cc h ft =
   s , refl , dead-compiled prog fs s d cc (trans (pc-off cc) (sym (trans (blk-off-suc prog (fpc fs) (instr-reg-op (r-dead d)) ft) (+-identityʳ _))))
+
+-- (plan 0.159 C11) a comparison's answer read as a tag: no code; the generic `bit-compiled`
+block-step-r-bit : ∀ {hv : HeapView} prog fs s d → CompiledCorr hv prog fs s → halted (floc fs) ≡ false
+  → fetch prog (fpc fs) ≡ just (instr-reg-op (r-bit d))
+  → C.FlatCorrespondence.RegsReal → FlatMachine.gate-ok {FS} (instr-reg-op (r-bit d)) (floc fs) (falloc fs) ≡ true
+  → BlockStep hv prog fs s (instr-reg-op (r-bit d))
+block-step-r-bit {hv} prog fs s d cc h ft rr gk =
+  s , refl , subst (λ g → CompiledCorr hv prog g s) (sym (FlatMachine.straight-pass {FS} (instr-reg-op (r-bit d)) fs gk))
+    (bit-compiled prog fs s d cc rr gk (trans (pc-off cc) (sym (trans (blk-off-suc prog (fpc fs) (instr-reg-op (r-bit d)) ft) (+-identityʳ _)))))
 
 -- (plan 0.159 bool L1) `out-z` ↔ `seqz a0, a0`. Past its gate the value is a tag or an `Int` word, whose
 -- machine word is itself, so the flipped tag is the machine's bit (`z-enc`).

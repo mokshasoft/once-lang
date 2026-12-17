@@ -145,6 +145,7 @@ emitted-pw pw E zg = record
   ; em-zero   = fetch-fwd pw 0 (Emitted.em-zero E) tt
   ; em-start  = λ k b r e → Emitted.em-start E k b r (fetch-back pw k e tt)
   ; em-image  = all-pw (λ _ _ _ → tt) pw (Emitted.em-image E)
+  ; em-covered = all-pw (λ _ _ _ → tt) pw (Emitted.em-covered E)
   ; em-alloc  = all-pw (λ _ _ _ → tt) pw (Emitted.em-alloc E)
   ; em-tags   = all-pw (λ _ _ _ → tt) pw (Emitted.em-tags E)
   ; em-calls  = λ { k i f e fc-fn  → let (j , fj) = Emitted.em-calls E k i f (fetch-back pw k e tt) fc-fn in j , trans (sym (Run.fe pw (e-fn f))) fj

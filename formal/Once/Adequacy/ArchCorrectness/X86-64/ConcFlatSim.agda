@@ -170,7 +170,7 @@ open import Once.Adequacy.ArchCorrectness.X86-64.StepLemmas using (fetch-exec; e
 -- the correspondence it re-exports) into this interface.
 import Once.Adequacy.ArchCorrectness.X86-64.FlatSimulation
 module FlatSimulation = Once.Adequacy.ArchCorrectness.X86-64.FlatSimulation o FS word-eq fmt-eq
-  using (b-cmp-reg-imm; room-step-x86; brc-taken; zf-taken; start-step-x86; x86-64-block-steps; x86-64-link-claim; xrreg; module C; module CompiledCorrespondence)
+  using (b-cmp-reg-imm; room-step-x86; brc-taken; mem-taken; zf-taken; start-step-x86; x86-64-block-steps; x86-64-link-claim; xrreg; module C; module CompiledCorrespondence)
 open FlatSimulation
 open FlatSimulation.CompiledCorrespondence using (CompiledCorr; module CompiledCorr)
 import Once.Adequacy.ArchCorrectness.X86-64.RSigopStep
@@ -424,6 +424,13 @@ ctrl-len-arch (c-ret b) = len-snoc (Once.CCC.Target.X86-64.AbstractToX86.spAdj (
 ctrl-len-arch (c-call-fn _) = s≤s z≤n
 ctrl-len-arch (c-start _ _) = s≤s z≤n
 ctrl-len-arch c-leave = s≤s z≤n
+ctrl-len-arch (c-branch-reg (cd-mem _ _) true _) = s≤s z≤n
+ctrl-len-arch (c-branch-reg (cd-mem _ _) false _) = s≤s z≤n
+ctrl-len-arch (c-push _) = s≤s z≤n
+ctrl-len-arch (c-pop _) = s≤s z≤n
+ctrl-len-arch (c-push-at _ _) = s≤s z≤n
+ctrl-len-arch (c-keep _) = s≤s z≤n
+ctrl-len-arch (c-call-top _) = s≤s z≤n
 
 x86-64-emitter : EI.Emitter FS Reg
 x86-64-emitter = record
@@ -706,6 +713,31 @@ stuck-c-branch-reg ev env prog fs s (cd-zf r) false m cc h ftq w0 _ fl-eq =
     (steps-to ev env (compile-trace prog) post (je (once m)) (record post { halted = true }) (running cc h)
       (trans (cong (λ p → X.fetch (compile-trace prog) (p + 1)) (pc-off cc)) (fetch-block-2nd prog (fpc fs) (instr-ctrl (c-branch-reg (cd-zf r) false m)) ftq)) refl
       (trans (je-exec {compile-trace prog} {post} {once m} (just-injective (zf-taken s r false w0))) (cong (land post) (find-label-none-corr prog m fl-eq)))
+      (stops ev env (compile-trace prog) (record post { halted = true }) refl))
+-- (plan 0.159 C13) the branch on a cell's word taken to a missing label
+stuck-c-branch-reg ev env prog fs s (cd-mem r k) true m cc h ftq w0 _ fl-eq =
+  let O    = Once.CCC.Target.X86-64.AbstractToX86.ropnd-of (ro-at r k)
+      mt   = FlatSimulation.mem-taken s r k true w0
+      v    = proj₁ mt
+      post = record s { pc = X.State.pc s + 1 ; flags = X.mkflags (v ≡ᵇ 0) (v X.<ᵇ 0) (v X.W.<ˢ 0) } in
+  steps-to ev env (compile-trace prog) s (cmp O (imm 0)) post (running cc h)
+    (trans (cong (X.fetch (compile-trace prog)) (pc-off cc)) (fetch-block-head prog (fpc fs) (instr-ctrl (c-branch-reg (cd-mem r k) true m)) ftq)) refl
+    (exec-cmp {compile-trace prog} {s} {O} {imm 0} (proj₁ (proj₂ mt)) refl)
+    (steps-to ev env (compile-trace prog) post (je (once m)) (record post { halted = true }) (running cc h)
+      (trans (cong (λ p → X.fetch (compile-trace prog) (p + 1)) (pc-off cc)) (fetch-block-2nd prog (fpc fs) (instr-ctrl (c-branch-reg (cd-mem r k) true m)) ftq)) refl
+      (trans (je-exec {compile-trace prog} {post} {once m} (just-injective (proj₂ (proj₂ mt)))) (cong (land post) (find-label-none-corr prog m fl-eq)))
+      (stops ev env (compile-trace prog) (record post { halted = true }) refl))
+stuck-c-branch-reg ev env prog fs s (cd-mem r k) false m cc h ftq w0 _ fl-eq =
+  let O    = Once.CCC.Target.X86-64.AbstractToX86.ropnd-of (ro-at r k)
+      mt   = FlatSimulation.mem-taken s r k false w0
+      v    = proj₁ mt
+      post = record s { pc = X.State.pc s + 1 ; flags = X.mkflags (v ≡ᵇ 0) (v X.<ᵇ 0) (v X.W.<ˢ 0) } in
+  steps-to ev env (compile-trace prog) s (cmp O (imm 0)) post (running cc h)
+    (trans (cong (X.fetch (compile-trace prog)) (pc-off cc)) (fetch-block-head prog (fpc fs) (instr-ctrl (c-branch-reg (cd-mem r k) false m)) ftq)) refl
+    (exec-cmp {compile-trace prog} {s} {O} {imm 0} (proj₁ (proj₂ mt)) refl)
+    (steps-to ev env (compile-trace prog) post (jne (once m)) (record post { halted = true }) (running cc h)
+      (trans (cong (λ p → X.fetch (compile-trace prog) (p + 1)) (pc-off cc)) (fetch-block-2nd prog (fpc fs) (instr-ctrl (c-branch-reg (cd-mem r k) false m)) ftq)) refl
+      (trans (jne-exec {compile-trace prog} {post} {once m} (not-t _ (proj₂ (proj₂ mt)))) (cong (land post) (find-label-none-corr prog m fl-eq)))
       (stops ev env (compile-trace prog) (record post { halted = true }) refl))
 -- (plan 0.165 C1) the compare-and-branch taken to a missing label: `cmp`, then the `jcc` halts
 stuck-c-branch-reg ev env prog fs s (cd-cmp o r x) z m cc h ftq w0 cw fl-eq =
