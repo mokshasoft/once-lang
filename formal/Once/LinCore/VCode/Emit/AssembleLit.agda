@@ -62,7 +62,7 @@ open FlatEventTrace {FS} using (chain-ctrls)
 open FlatMachine {FS} using (FlatState)
 
 module AssembleLitJ (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → ℕ) (VP : List (VFun ℕ)) (k : ℕ) (ro : RegOps) (H : Once.Spec.Name.CanonicalName → ℕ) (image : AbstractTrace) where
-  open Assemble ldConst fr VP k ro H image using (Live; module Live; Rel; lift; module CJ; module CE; LitC)
+  open Assemble ldConst fr VP k ro H image using (Live; module Live; Rel; lift; past₂; after; module CJ; module CE; LitC)
   open AssembleOp ldConst fr VP k ro H image using (regXby; module CRS; module CFz; rk-by)
   open RunFrames ldConst fr VP k ro H image using (frames-run)
   open Step {FS} {ℕ} Data.Nat._≟_ ldConst using (Mem; module Mem; Env; set; run; opRun)
@@ -133,7 +133,6 @@ module AssembleLitJ (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun �
           blT : All (FunP.Bl P) (t c₀ ars)
           blT = ++⁻ˡ (t c₀ ars) (subst (All (FunP.Bl P)) (cong proj₁ (E (FunP.ps P) (CJ.Run.nx {P} Rn) (CJ.Run.lab {P} Rn))) (CJ.Run.bel {P} Rn))
           frames′ = frames-run (t c₀ ars) Kp blT (free-run (t c₀ ars) Fr fs) (freeB-run (FunP.B P) (t c₀ ars) FB fs) (Live.frames L)
-          pos2 = Once.LinCore.VCode.Emit.Placed.pos-tail fmt {F = FunP.fn P} (Once.LinCore.VCode.Emit.Placed.pos-tail fmt {F = FunP.fn P} (proj₂ (Live.place L)))
           R  = proj₂ (proj₂ (proj₂ (proj₂ (proj₂ C))))
       in X , proj₁ C , proj₁ (proj₂ C) , proj₁ (proj₂ (proj₂ C)) , proj₁ (proj₂ (proj₂ (proj₂ C))) , proj₁ (proj₂ (proj₂ (proj₂ (proj₂ C))))
-         , lift L (inj₁ R) frames′ refl ((proj₁ (Live.place L) , pos2) , refl)
+         , lift L (inj₁ R) frames′ refl (past₂ P {bl} {vlit {b = int} d (+ n)} {vop s as (r ∷ [])} {frm = frm} {e} {m} (proj₁ (Live.place L)) (proj₂ (Live.place L)) (after P (just (vop s as (r ∷ []))) (λ _ _ _ → refl) c′))

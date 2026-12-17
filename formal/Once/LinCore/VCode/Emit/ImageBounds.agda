@@ -21,7 +21,7 @@ open import Data.List.Base using (List; []; _∷_; drop; _++_)
 open import Data.List.Relation.Unary.All using (All)
 open import Data.List.Relation.Unary.All.Properties using (++⁻ʳ)
 open import Data.Maybe.Base using (just)
-open import Data.Product.Base using (_,_; proj₁; proj₂)
+open import Data.Product.Base using (_×_; _,_; proj₁; proj₂)
 open import Relation.Nullary using (does)
 open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; subst)
 open import Once.Spec.Name using (CanonicalName)
@@ -35,6 +35,10 @@ import Once.LinCore.VCode.Emit.BoundsHeld
 import Once.LinCore.VCode.Emit.ImageFacts
 import Once.LinCore.VCode.Compile.Emit
 import Once.LinCore.VCode.Compile.Bounds
+import Once.LinCore.VCode.Compile.High
+import Data.Bool.ListAction
+open import Data.Empty using (⊥)
+open import Data.Sum.Base using (_⊎_; inj₁; inj₂)
 
 module ImageHeld (ldConst : ∀ {b} → Lit b → AbstractInstr) (ld : LdC ldConst) (k : ℕ) (ro : RegOps) (H : CanonicalName → ℕ) (free : EntryId → Bool)
                  (fr : VFun ℕ → ℕ) (sclob : FrameSemantics.fs-sclob FS ≤ RegOps.sig-clob ro) where
@@ -44,6 +48,7 @@ module ImageHeld (ldConst : ∀ {b} → Lit b → AbstractInstr) (ld : LdC ldCon
   open Once.LinCore.VCode.Compile.Bounds.Held H k using (boundE; heldT; instrᵇ; enter)
   open Once.LinCore.VCode.Emit.BoundsHeld.Sound {FS} H k (RegOps.sig-clob ro) sclob using (held-run; held-past)
   open Once.LinCore.VCode.Emit.ImageFacts.Entries fmt {FS} ldConst ld k ro H free fr using (bodyNE; restNE)
+  open Once.LinCore.VCode.Compile.High.Search fmt ldConst k ro using (heldP)
   open Machine {FS} {ℕ} Data.Nat._≟_ ldConst fr using (findFn)
 
   cs : ℕ
@@ -61,6 +66,9 @@ module ImageHeld (ldConst : ∀ {b} → Lit b → AbstractInstr) (ld : LdC ldCon
     ∧-r : ∀ a {b} → (a Data.Bool.∧ b) ≡ true → b ≡ true
     ∧-r true e = e
 
+    ∧-l : ∀ a {b} → (a Data.Bool.∧ b) ≡ true → a ≡ true
+    ∧-l true e = refl
+
     -- past one instruction
     tl : ∀ h i t → heldT cs h (i ∷ t) ≡ true → heldT cs (enter h i) t ≡ true
     tl h i t = ∧-r ((k Data.Nat.≤ᵇ enter h i) ∨ instrᵇ cs (enter h i) i)
@@ -75,9 +83,21 @@ module ImageHeld (ldConst : ∀ {b} → Lit b → AbstractInstr) (ld : LdC ldCon
       go true  refl = held-run (boundE (VFun.name f)) (rest f) (funsC fs) (restNE f) hd₁
       go false e′   = let p = held-past (boundE (VFun.name f)) (rest f) (funsC fs) hd₁ in funs-held (proj₁ p) fs q (proj₂ p) e′
 
-  -- ★★ the program: main's body, and a function's code
-  module At (mainF : VFun ℕ) (VP : List (VFun ℕ)) (hd : heldT cs (boundE (VFun.name mainF)) (progC mainF VP) ≡ true) where
+  -- ★ the bounds checked (`Compile.High.heldP`), at any code: each function's parameters, and the code itself
+  fits : VFun ℕ → Bool
+  fits f = (Data.List.Base.length (VFun.params f) Data.Nat.⊓ k) Data.Nat.≤ᵇ boundE (VFun.name f)
+
+  params-of : ∀ mainF VP p → heldP H mainF VP p ≡ true → Data.Bool.ListAction.all fits VP ≡ true
+  params-of mainF VP p = ∧-l (Data.Bool.ListAction.all fits VP)
+
+  code-of : ∀ mainF VP p → heldP H mainF VP p ≡ true → heldT cs (boundE (VFun.name mainF)) p ≡ true
+  code-of mainF VP p = ∧-r (Data.Bool.ListAction.all fits VP)
+
+  -- ★★ the program, an image and its equation: main's body, and a function's code
+  module At (mainF : VFun ℕ) (VP : List (VFun ℕ)) (img : AbstractTrace) (eq : img ≡ progC mainF VP) (hp : heldP H mainF VP img ≡ true) where
     private
+      hd : heldT cs (boundE (VFun.name mainF)) (progC mainF VP) ≡ true
+      hd = subst (λ p → heldT cs (boundE (VFun.name mainF)) p ≡ true) eq (code-of mainF VP img hp)
       hd₁ : heldT cs (boundE (VFun.name mainF)) (body mainF ++ funsC VP) ≡ true
       hd₁ = tl (boundE (VFun.name mainF)) (instr-ctrl (c-start (frOf mainF) start-stack-words)) (body mainF ++ funsC VP) hd
 
@@ -93,3 +113,24 @@ module ImageHeld (ldConst : ∀ {b} → Lit b → AbstractInstr) (ld : LdC ldCon
             then InFun.regsToNames (VFun.name F) (bufOf F) (frOf F) (colOf F) [] (VFun.params F)
             else InFun.paramsIn (VFun.name F) (bufOf F) (frOf F) (colOf F) [] 0 (VFun.params F))
         (++⁻ʳ (saveIf (inRegsN (retsF F)) (bufOf F)) (fun-held q e))
+
+  -- ★ the same facts opaque, as `ImageFacts.LabelIn`: compared by the function, never by its code
+  opaque
+    BodyIn RestIn : VFun ℕ → Set
+    BodyIn f = Within f (body f)
+    RestIn f = Within f (rest f)
+
+    bodyIn : ∀ f → BodyIn f → Within f (body f)
+    bodyIn f w = w
+
+    restIn : ∀ f → RestIn f → Within f (rest f)
+    restIn f w = w
+
+    -- where the image holds a function: main's body first, the called ones after (main named apart)
+    body-home : ∀ mainF VP img → img ≡ progC mainF VP → heldP H mainF VP img ≡ true → ∀ F
+              → F ≡ mainF ⊎ ((VFun.name mainF ≡ VFun.name F → ⊥) × findFn VP (VFun.name F) ≡ just F) → BodyIn F
+    body-home mainF VP img eq hp F (inj₁ refl)     = At.main-held mainF VP img eq hp
+    body-home mainF VP img eq hp F (inj₂ (_ , fe)) = At.body-held mainF VP img eq hp (VFun.name F) {F} fe
+
+    rest-found : ∀ mainF VP img → img ≡ progC mainF VP → heldP H mainF VP img ≡ true → ∀ q F → findFn VP q ≡ just F → RestIn F
+    rest-found mainF VP img eq hp q F fe = At.fun-held mainF VP img eq hp q {F} fe

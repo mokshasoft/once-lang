@@ -40,7 +40,7 @@ open FlatEventTrace {FS} using (chain-ctrls)
 open FlatMachine {FS} using (FlatState)
 
 module AssembleTagJ (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → ℕ) (VP : List (VFun ℕ)) (k : ℕ) (ro : RegOps) (H : Once.Spec.Name.CanonicalName → ℕ) (image : AbstractTrace) where
-  open Assemble ldConst fr VP k ro H image using (Live; module Live; Rel; lift; module CJ; module CE)
+  open Assemble ldConst fr VP k ro H image using (Live; module Live; Rel; lift; AtO; stayO; module CJ; module CE)
   open AssembleJmp ldConst fr VP k ro H image using (frames-kept)
   open AssembleBrt ldConst fr VP k ro H image using (SF; jump-SF)
   open Step {FS} {ℕ} Data.Nat._≟_ ldConst using (Mem; Env; set; run; outOf)
@@ -75,8 +75,8 @@ module AssembleTagJ (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun �
                (jump-SF σ₁ (CE.pickL P t l₀ l₁) (CE.pickL P t a₀ a₁))
         a₁′ : AtS (FunP.fn P) st σ₁
         a₁′ = subst (AtS (FunP.fn P) st) s₁ (stayS (FunP.fn P) (vstate frm bl (vtag d t ⨾ brt d′ l₀ a₀ l₁ a₁) e m st) (Live.place L) tt)
-        a₂ : AtS (FunP.fn P) st (stepS VP σ₁)
-        a₂ = subst (λ z → AtS (FunP.fn P) z (stepS VP σ₁)) (proj₂ a₁′) (stayS (FunP.fn P) σ₁ (proj₁ a₁′) tt)
+        a₂ : AtO P st (stepS VP σ₁)
+        a₂ = subst (λ z → AtO P z (stepS VP σ₁)) (proj₂ a₁′) (stayO P σ₁ (proj₁ a₁′) tt refl tt)
         R : Rel (stepS VP σ₁) (proj₁ (proj₂ J))
         R = lift L (proj₁ (proj₂ (proj₂ (proj₂ J))))
                  (subst (λ st₀ → Frames (FunP.B P) (keepsA P) (FunP.h P) st₀ (proj₁ (proj₂ J))) (sym (proj₂ sf)) (proj₂ (proj₂ (proj₂ (proj₂ (proj₂ J))))))

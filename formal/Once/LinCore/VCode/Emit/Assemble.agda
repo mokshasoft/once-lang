@@ -28,6 +28,7 @@ import Data.List.Relation.Unary.All
 open import Data.List.Relation.Unary.All.Properties using (++⁺)
 open import Data.Product.Base using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.Unit.Base using (tt)
+import Once.LinCore.VCode.Check.QuietOps
 import Once.LinCore.VCode.Emit.View
 import Once.LinCore.VCode.Emit.Placed
 import Once.LinCore.VCode.Compile.Check
@@ -222,13 +223,14 @@ gets-total {ldConst} e (n ∷ ns) d =
 module Assemble (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → ℕ) (VP : List (VFun ℕ)) (k : ℕ) (ro : RegOps) (H : Once.Spec.Name.CanonicalName → ℕ) (image : AbstractTrace) where
   open Step {FS} {ℕ} Data.Nat._≟_ ldConst using (Mem; Env; stepI)
   open Machine {FS} {ℕ} Data.Nat._≟_ ldConst fr using (VState; vstate; module VState; stepS; susp)
-  open Calls ldConst fr VP k ro H image using (FunP; module FunP; Frames; keepsA; frames-straight; RetOK)
+  open Calls ldConst fr VP k ro H image using (FunP; module FunP; Frames; keepsA; frames-straight; RetOK; OwnP)
   open Once.LinCore.VCode.Emit.Nz fmt {FS} using (nzF; module NzStep)
   open FlatMachine {FS} using (do-nz; flat-fault; flat-step-straight)
   open FlatMachine.FlatState using (floc; fpc)
   open Stopped ldConst using (Stop)
   open RunFrames ldConst fr VP k ro H image using (frames-run)
-  open Once.LinCore.VCode.Emit.Placed.Placed fmt {FS} {ℕ} Data.Nat._≟_ ldConst fr VP using (At; AtS; Stays; stayS)
+  open Once.LinCore.VCode.Emit.Placed fmt using (Pos; prevP; pos-tail)
+  open Once.LinCore.VCode.Emit.Placed.Placed fmt {FS} {ℕ} Data.Nat._≟_ ldConst fr VP using (At; AtS; AtG; Stays; Past; stayG; past-tail)
 
   module CJ (P : FunP) = Joint ldConst fr VP k ro (FunP.B P) (FunP.owner P) (FunP.fb P) (FunP.col P) (FunP.us P) (FunP.LI P) (FunP.Pm P) (FunP.ps P) (FunP.nb P) image (FunP.FR P) (FunP.Bl P) (FunP.gpfit P) (FunP.slfit P)
   module CFu (P : FunP) = Once.LinCore.VCode.Emit.View.View fmt ldConst k ro (FunP.owner P) (FunP.B P) (FunP.fb P) (FunP.col P) (FunP.us P)
@@ -247,6 +249,8 @@ module Assemble (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ �
       frm    : VState.frame σ ≡ FunP.FR P
       -- (D587) its code placed in its function
       place  : At (FunP.fn P) σ
+      -- (plan 0.159 C12.4) … where a step may start
+      own    : OwnP P (prevP {F = FunP.fn P} (proj₂ place)) (VState.code σ)
       -- (D606) its returns against the stack
       rok    : RetOK (FunP.fn P) (VState.stack σ)
 
@@ -254,16 +258,33 @@ module Assemble (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ �
   Rel : VState → FlatState → Set
   Rel σ fs = Live σ fs ⊎ Stop (VState.vmem σ) fs
 
+  -- where a step of `P` ends (`OwnP`): after anything but a literal, and at a block's start, of any code
+  after : ∀ P i → (∀ s as c → Once.LinCore.VCode.Compile.Emit.Emit.quietL fmt ldConst k ro (FunP.us P) (λ n → FunP.col P n <ᵇ k) i s as c ≡ false) → ∀ c → OwnP P i c
+  after P i h c = Once.LinCore.VCode.Check.QuietOps.Regs.after-none fmt ldConst k ro H (FunP.us P) (λ n → FunP.col P n <ᵇ k) i h c
+
+  AtO : FunP → List (Machine.Susp {FS} {ℕ} Data.Nat._≟_ ldConst fr) → VState → Set
+  AtO P = AtG (OwnP P) (FunP.fn P)
+
+  stayO : ∀ P σ (a : At (FunP.fn P) σ) → Stays (VState.code σ) → OwnP P (prevP {F = FunP.fn P} (proj₂ a)) (VState.code σ)
+        → Past (OwnP P) (VState.code σ) → AtO P (VState.stack σ) (stepS VP σ)
+  stayO P = stayG (OwnP P) (after P nothing (λ _ _ _ → refl)) (FunP.fn P)
+
+  -- two instructions on, the second no literal
+  past₂ : ∀ P {bl i i′ c frm e m st} → bl ≡ VFun.blocks (FunP.fn P) → (p : Pos (FunP.fn P) (i ⨾ i′ ⨾ c)) → OwnP P (just i′) c
+        → AtO P st (vstate frm bl c e m st)
+  past₂ P q p o = ((q , pos-tail {F = FunP.fn P} (pos-tail {F = FunP.fn P} p)) , refl)
+                  , past-tail (OwnP P) (after P nothing (λ _ _ _ → refl)) {FunP.fn P} (pos-tail {F = FunP.fn P} p) o
+
   -- a step in the running function: its end, the frames kept
   lift : ∀ {σ σ′ fs fs′} (L : Live σ fs) → CJ.Ends (Live.P L) σ′ fs′ → Frames (FunP.B (Live.P L)) (keepsA (Live.P L)) (FunP.h (Live.P L)) (VState.stack σ′) fs′
-       → VState.frame σ′ ≡ VState.frame σ → AtS (FunP.fn (Live.P L)) (VState.stack σ) σ′ → Rel σ′ fs′
-  lift L (inj₁ Rn) F e a = inj₁ record { P = Live.P L ; run = Rn ; frames = F ; frm = trans e (Live.frm L) ; place = proj₁ a
-                                       ; rok = subst (RetOK (FunP.fn (Live.P L))) (sym (proj₂ a)) (Live.rok L) }
+       → VState.frame σ′ ≡ VState.frame σ → AtO (Live.P L) (VState.stack σ) σ′ → Rel σ′ fs′
+  lift L (inj₁ Rn) F e a = inj₁ record { P = Live.P L ; run = Rn ; frames = F ; frm = trans e (Live.frm L) ; place = proj₁ (proj₁ a) ; own = proj₂ a
+                                       ; rok = subst (RetOK (FunP.fn (Live.P L))) (sym (proj₂ (proj₁ a))) (Live.rok L) }
   lift L (inj₂ S)  F e a = inj₂ S
 
   -- (D587) a step but a call or a return: in the same function
-  stays : ∀ {σ fs} (L : Live σ fs) → Stays (VState.code σ) → AtS (FunP.fn (Live.P L)) (VState.stack σ) (stepS VP σ)
-  stays {σ} L t = stayS (FunP.fn (Live.P L)) σ (Live.place L) t
+  stays : ∀ {σ fs} (L : Live σ fs) → Stays (VState.code σ) → Past (OwnP (Live.P L)) (VState.code σ) → AtO (Live.P L) (VState.stack σ) (stepS VP σ)
+  stays {σ} L t n = stayO (Live.P L) σ (Live.place L) t (Live.own L) n
 
   syn-stays : ∀ {P i c} → CF.SynI P i → Stays (i ⨾ c)
   syn-stays (CF.s-mov d s)    = tt
@@ -306,11 +327,11 @@ module Assemble (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ �
 
   -- ★ a straight step of the forms (`SynI` but `vnz`, which ends at its own `vnzF`): its joint, the frames kept
   step-syn : LitC → ∀ {i c frm bl e m st fs} (L : Live (vstate frm bl (i ⨾ c) e m st) fs) → CF.SynI (Live.P L) i
-           → (∀ d s → ¬ i ≡ vnz d s) → CFu.seqI (Live.P L) i c ≡ true
+           → (∀ d s → ¬ i ≡ vnz d s) → CFu.seqI (Live.P L) i c ≡ true → OwnP (Live.P L) (just i) c
            → Σ ℕ λ M → Σ (FlatSteps image M fs (runS (CE.insC (Live.P L) i) fs)) λ ch
              → chain-ctrls ch ≡ 0 × Rel (stepS VP (vstate frm bl (i ⨾ c) e m st)) (runS (CE.insC (Live.P L) i) fs)
-  step-syn lc {i} {c} {frm} {bl} {e} {m} {st} {fs} L sy nnz sq =
-    proj₁ J , proj₁ (proj₂ J) , proj₁ (proj₂ (proj₂ J)) , lift L (proj₂ (proj₂ (proj₂ J))) frames′ (proj₁ G) (stays L (syn-stays {P} sy))
+  step-syn lc {i} {c} {frm} {bl} {e} {m} {st} {fs} L sy nnz sq ow =
+    proj₁ J , proj₁ (proj₂ J) , proj₁ (proj₂ (proj₂ J)) , lift L (proj₂ (proj₂ (proj₂ J))) frames′ (proj₁ G) (stays L (syn-stays {P} sy) ow)
     where
       P = Live.P L
       W = StoredValue FS
@@ -351,7 +372,7 @@ module Assemble (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ �
               → Σ ℕ λ M → Σ (FlatSteps image M fs (runS (CE.insC (Live.P L) (vfreec f l j)) fs)) λ ch
                 → chain-ctrls ch ≡ 0 × Rel (stepS VP (vstate frm bl (vfreec f l j ⨾ c) e m st)) (runS (CE.insC (Live.P L) (vfreec f l j)) fs)
   step-vfreec {f} {l} {j} {c} {frm} {bl} {e} {m} {st} {fs} L =
-    proj₁ J , proj₁ (proj₂ J) , proj₁ (proj₂ (proj₂ J)) , lift L (proj₂ (proj₂ (proj₂ J))) frames′ fe′ (stays L tt)
+    proj₁ J , proj₁ (proj₂ J) , proj₁ (proj₂ (proj₂ J)) , lift L (proj₂ (proj₂ (proj₂ J))) frames′ fe′ (stays L tt (after P (just (vfreec f l j)) (λ _ _ _ → refl) c))
     where
       P  = Live.P L
       Rn = Live.run L
@@ -415,7 +436,7 @@ module Assemble (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ �
              → chain-ctrls ch ≡ 0 × Rel (stepS VP (vstate frm bl (vnz d s ⨾ c) e m st)) (CZ.vnzF (Live.P L) d s fs)
   step-vnz lc {d} {s} {c} {frm} {bl} {e} {m} {st} {fs} L =
     proj₁ J , proj₁ (proj₂ J) , proj₁ (proj₂ (proj₂ J))
-    , lift L (proj₂ (proj₂ (proj₂ J))) (subst (λ st₀ → Frames (FunP.B P) (keepsA P) (FunP.h P) st₀ (CZ.vnzF P d s fs)) (sym sq) F₃) (step-frame P refl (CJ.vm-runs P Rn)) (stays L tt)
+    , lift L (proj₂ (proj₂ (proj₂ J))) (subst (λ st₀ → Frames (FunP.B P) (keepsA P) (FunP.h P) st₀ (CZ.vnzF P d s fs)) (sym sq) F₃) (step-frame P refl (CJ.vm-runs P Rn)) (stays L tt (after P (just (vnz d s)) (λ _ _ _ → refl) c))
     where
       P = Live.P L
       Rn = Live.run L

@@ -26,7 +26,7 @@
 import Once.Spec.Name
 open import Data.Nat using (ℕ; _≤_)
 import Data.Nat
-open import Data.Bool.Base using (Bool; true; false; if_then_else_)
+open import Data.Bool.Base using (Bool; true; false; if_then_else_; _∨_)
 open import Data.List.Base using (List; []; _∷_)
 open import Data.Product.Base using (_×_; _,_; proj₁; proj₂)
 open import Data.Sum.Base using (inj₁; inj₂)
@@ -56,6 +56,7 @@ import Once.LinCore.VCode.Emit.RegisterResidue
 import Once.LinCore.VCode.Emit.Step
 import Once.LinCore.VCode.Emit.Segment
 import Once.LinCore.VCode.Emit.StepImageFacts
+import Once.LinCore.VCode.Compile.High
 import Once.LinCore.VCode.Trace.Residue
 
 module Once.LinCore.VCode.Emit.StepResidue (fmt : TargetNum) (ans : FFIAnswers) (bw : Base → ℕ) where
@@ -112,8 +113,9 @@ module Steps {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInst
                     (frq : ∀ f → fr f ≡ Once.LinCore.VCode.Compile.Emit.EmitAt.Prog.frOf fmt ldConst k ro H free f)
                     (pv : All (λ f → Once.LinCore.VCode.Check.Soundness.Valid.validF fmt ldConst k ro H f ≡ true
                                      × Once.LinCore.VCode.Check.Soundness.callsF fmt VP f ≡ true
-                                     × Once.LinCore.VCode.Check.Soundness.allIF fmt (Once.LinCore.VCode.Emit.Vop.VopShape.vopI fmt {FS} ldConst) f ≡ true) VP) where
-    open Once.LinCore.VCode.Emit.StepImageFacts.Steps.ImageFacts fmt ans bw {FS} ldConst fr VP k ro H free image I kg lc mainF img nu frq pv
+                                     × Once.LinCore.VCode.Check.Soundness.allIF fmt (Once.LinCore.VCode.Emit.Vop.VopShape.vopI fmt {FS} ldConst) f ≡ true) VP)
+                    (hp : Once.LinCore.VCode.Compile.High.Search.heldP fmt ldConst k ro H mainF VP image ≡ true) where
+    open Once.LinCore.VCode.Emit.StepImageFacts.Steps.ImageFacts fmt ans bw {FS} ldConst fr VP k ro H free image I kg lc mainF img nu frq pv hp
       using (Left; HypR; hypOf; calleeOfE)
 
     private
@@ -205,7 +207,8 @@ module Steps {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInst
             → (v : CFu.SegV (Live.P L) i c) → CFu.own (Live.P L) v ≡ false → Fold (Live.P L) i c e m
       foldG L r w (CFu.v-seq _) ()
       foldG L r w (CFu.v-ld {s = s} fq _ _) _ = ldV L r (w refl) (∧-l {regS s} fq)
-      foldG L r w (CFu.v-im {s = s} _ rg _ _) _ = liV L (w refl) (∧-r rg)
+      foldG {vlit {int} d (+ n)} L r w (CFu.v-im {s = s} {as = as} _ rg _ _) _ =
+        liV L (w refl) (∧-r {RegOps.inline ro (Sig.info s) ∨ RegOps.inlineL ro (Sig.info s) (CE.litsM (Live.P L) (CE.atH (Live.P L) d (ro-lit n)) as)} rg)
       foldG L r w (CFu.v-tag CFu.l-none _ _ _ _ _) _ = tt
       foldG L r w (CFu.v-tag {s = s} {a = a} {t} {a′} {z} (CFu.l-lit _) _ tq _ _ _) _ = liV L (w refl) (tag-shape (Live.P L) z s a t a′ tq)
       foldG L r w (CFu.v-brk CFu.l-none _ _ _ _) _ = tt

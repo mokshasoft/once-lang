@@ -27,7 +27,7 @@ import Once.LinCore.Machine.LabelCount
 import Once.LinCore.VCode.Emit.Vop
 import Once.LinCore.VCode.Emit.Jump
 import Once.LinCore.VCode.Emit.Joint
-open import Data.Bool using (Bool; true; false; if_then_else_; _∧_)
+open import Data.Bool using (Bool; true; false; if_then_else_; _∧_; _∨_)
 open import Data.List.Base using (List; []; _∷_; _++_; length)
 open import Data.Product.Base using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.Sum.Base using (inj₁; inj₂)
@@ -73,6 +73,7 @@ open import Once.LinCore.VCode.Emit.Stop fmt using (module Stopped)
 open import Once.LinCore.VCode.Emit.RegisterSigop fmt using (module RegAns)
 open import Once.LinCore.VCode.Compile.Alloc fmt using (memN)
 import Once.LinCore.VCode.Emit.Segment
+import Once.LinCore.VCode.Emit.Absorbed
 import Once.LinCore.VCode.Emit.Fusions
 import Once.LinCore.VCode.Emit.Names
 
@@ -98,7 +99,9 @@ module Steps {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInst
   open Once.LinCore.VCode.Emit.Segment.Segments fmt ans bw {FS} ldConst fr VP k ro H image I
     using (HypI; Hyp; ArmSeg; codeB; tgtB; tgtQ; armOf; brtLab; insB; posB; callB)
   open Once.LinCore.VCode.Emit.Fusions.Fused fmt ans bw {FS} ldConst fr VP k ro H image I using (unseq)
-  open Once.LinCore.VCode.Compile.Emit.Emit fmt ldConst k ro using (sizeC)
+  open Once.LinCore.VCode.Compile.Emit.Emit fmt ldConst k ro using (sizeC; placed)
+  private
+    module AB (P : FunP) = Once.LinCore.VCode.Emit.Absorbed.Ops.At fmt {FS} ldConst k ro H (FunP.owner P) (FunP.B P) (FunP.fb P) (FunP.col P) (FunP.us P) I
 
   -- what a step from a related state gives
   Out : VState → FlatState → Set
@@ -137,25 +140,48 @@ module Steps {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInst
   spillOf : (P : FunP) → Sig → List ℕ → _
   spillOf P s as = CE.spillFor P s (CE.litsM P (CE.noMem P) as)
 
+  -- in line by itself
+  quietN : FunP → VCode ℕ → Bool
+  quietN P = Once.LinCore.VCode.Compile.Emit.Emit.quiet fmt ldConst k ro (FunP.us P) (λ n → FunP.col P n <ᵇ k) nothing
+
   data VopK (P : FunP) (s : Sig) (as : List ℕ) : List ℕ → Set where
-    kb : ∀ {rs} → CE.insC P (vop s as rs) ≡ CE.vopBuf P s as rs → VopK P s as rs
+    kb : ∀ {rs} → CE.insC P (vop s as rs) ≡ CE.vopBuf P s as rs → (∀ c → quietN P (vop s as rs ⨾ c) ≡ false) → VopK P s as rs
     kr : ∀ {r c₀ ars} → regSig s ≡ true → CE.opRegs P (CE.noMem P) (spillOf P s as) as ≡ just (c₀ , ars) → VopK P s as (r ∷ [])
 
   private
     insReg : ∀ P s as rs → regSig s ≡ true → CE.insC P (vop s as rs) ≡ CE.vopReg P s as rs (CE.opRegs P (CE.noMem P) (spillOf P s as) as)
     insReg P s as rs rg = cong (λ b → if b then CE.vopReg P s as rs (CE.opRegs P (CE.noMem P) (spillOf P s as) as) else CE.vopBuf P s as rs) rg
 
+    -- not a register SigOp, or its operands not found: not in line
+    not-reg : ∀ P s as rs → regSig s ≡ false → ∀ c → quietN P (vop s as rs ⨾ c) ≡ false
+    not-reg P s as []            rg c = refl
+    not-reg P s as (r ∷ [])      rg c = subst (λ b → ((b ∧ placed (λ n → FunP.col P n <ᵇ k) s (λ _ → nothing) as) ∨ false) ≡ false) (sym rg) refl
+    not-reg P s as (r ∷ r′ ∷ rs) rg c = refl
+
+    not-found : ∀ P s as r → CE.opRegs P (CE.noMem P) (spillOf P s as) as ≡ nothing → ∀ c → quietN P (vop s as (r ∷ []) ⨾ c) ≡ false
+    not-found P s as r eq c = go (regSig s) (placed (λ n → FunP.col P n <ᵇ k) s (λ _ → nothing) as) refl
+      where
+        none : ∀ {A : Set} {oc} → CE.opRegs P (CE.noMem P) (spillOf P s as) as ≡ just oc → A
+        none q = absurd (trans (sym eq) q)
+          where
+            absurd : ∀ {A B : Set} {x : B} → nothing ≡ just x → A
+            absurd ()
+        go : ∀ g b → placed (λ n → FunP.col P n <ᵇ k) s (λ _ → nothing) as ≡ b → ((g ∧ b) ∨ false) ≡ false
+        go false b     q = refl
+        go true  false q = refl
+        go true  true  q = none (proj₂ (AB.own-ops P s as q))
+
     vopKR : ∀ P s as rs M → regSig s ≡ true → CE.opRegs P (CE.noMem P) (spillOf P s as) as ≡ M → VopK P s as rs
-    vopKR P s as []            M                 rg eq = kb (insReg P s as [] rg)
+    vopKR P s as []            M                 rg eq = kb (insReg P s as [] rg) (λ _ → refl)
     vopKR P s as (r ∷ [])      (just (c₀ , ars)) rg eq = kr rg eq
-    vopKR P s as (r ∷ [])      nothing           rg eq = kb (trans (insReg P s as (r ∷ []) rg) (cong (CE.vopReg P s as (r ∷ [])) eq))
-    vopKR P s as (r ∷ r′ ∷ rs) M                 rg eq = kb (insReg P s as (r ∷ r′ ∷ rs) rg)
+    vopKR P s as (r ∷ [])      nothing           rg eq = kb (trans (insReg P s as (r ∷ []) rg) (cong (CE.vopReg P s as (r ∷ [])) eq)) (not-found P s as r eq)
+    vopKR P s as (r ∷ r′ ∷ rs) M                 rg eq = kb (insReg P s as (r ∷ r′ ∷ rs) rg) (λ _ → refl)
 
   vopK : ∀ P s as rs → VopK P s as rs
   vopK P s as rs = go (regSig s) refl
     where
       go : ∀ b → regSig s ≡ b → VopK P s as rs
-      go false rg = kb (CJ.ins-vop P s as rs rg)
+      go false rg = kb (CJ.ins-vop P s as rs rg) (not-reg P s as rs rg)
       go true  rg = vopKR P s as rs _ rg refl
 
   -- (D608) the instruction's shape, checked: covered by this simulation, a vop shaped by its kinds
@@ -164,7 +190,7 @@ module Steps {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInst
 
   vopGo : ∀ {s as rs c frm bl e m st fs} (L : Live (vstate frm bl (vop s as rs ⨾ c) e m st) fs) → VopK (Live.P L) s as rs
         → HypI (Live.P L) (vop s as rs) c e m fs → CFu.seqI (Live.P L) (vop s as rs) c ≡ true → Out (vstate frm bl (vop s as rs ⨾ c) e m st) fs
-  vopGo {s} {as} {rs} L (kb bv) (ex , _) sqi =
+  vopGo {s} {as} {rs} {c} L (kb bv nq) (ex , _) sqi =
     let P   = Live.P L
         ok  = insOK L
         kA  = kind (SigOpInfo.baseA (Sig.info s))
@@ -173,7 +199,7 @@ module Steps {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInst
                 (Once.LinCore.VCode.Check.Soundness.∧-l fmt {Once.LinCore.VCode.Emit.Vop.VopShape.argOKb fmt {FS} ldConst (Sig.sA s) kA as} ok)
         nok = CVS.ansOK-of P (Sig.sB s) kB as rs
                 (Once.LinCore.VCode.Check.Soundness.∧-r fmt {Once.LinCore.VCode.Emit.Vop.VopShape.argOKb fmt {FS} ldConst (Sig.sA s) kA as} ok) (insB L)
-        r   = step-vop L bv (insB L) aok nok ex sqi
+        r   = step-vop L bv (insB L) aok nok ex sqi (nq c)
     in wrap0 L refl (proj₁ (proj₂ r)) (proj₂ (proj₂ (proj₂ r)))
   vopGo {s} {as} {_} {c} {frm} {bl} {e} {m} L (kr rg oe) (_ , rx) sqi =
     let la = Data.Nat.Properties.≤-trans (Data.Nat.Properties.m≤m+n (length as) 1) (insB L)
@@ -186,7 +212,7 @@ module Steps {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInst
     private
       syn : ∀ {i c frm bl e m st fs} (L : Live (vstate frm bl (i ⨾ c) e m st) fs) → CF.SynI (Live.P L) i
           → (∀ d s → ¬ i ≡ vnz d s) → CFu.seqI (Live.P L) i c ≡ true → ctrlC {FS} ldConst fr (i ⨾ c) ≡ 0 → Out (vstate frm bl (i ⨾ c) e m st) fs
-      syn L sy nnz sq z = let r = step-syn lc L sy nnz sq in wrap0 L z (proj₁ (proj₂ r)) (proj₂ (proj₂ (proj₂ r)))
+      syn {i} {c} L sy nnz sq z = let r = step-syn lc L sy nnz sq (AB.own-ins (Live.P L) i c sq) in wrap0 L z (proj₁ (proj₂ r)) (proj₂ (proj₂ (proj₂ r)))
 
     -- (D652) an instruction whose code is its own
     stepIns : ∀ i {c frm bl e m st fs} (L : Live (vstate frm bl (i ⨾ c) e m st) fs) → Once.LinCore.VCode.Emit.Vop.VopShape.vopI fmt {FS} ldConst i ≡ true → HypI (Live.P L) i c e m fs

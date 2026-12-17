@@ -133,7 +133,7 @@ module AssembleJmp (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun �
              → Rel (stepS VP (vstate frm bl (jmp l as) e m st)) fs′ × 1 ≤ chain-ctrls ch
   step-jmp {l} {as} {frm} {bl} {e} {m} {st} {fs} {b} L bq BA lp lb bp =
     proj₁ J , proj₁ (proj₂ J) , proj₁ (proj₂ (proj₂ J))
-    , lift L (proj₁ (proj₂ (proj₂ (proj₂ J)))) (subst (λ st₀ → Frames (FunP.B P) (keepsA P) (FunP.h P) st₀ (proj₁ (proj₂ J))) (sym sq) F₃) fq (stays L tt)
+    , lift L (proj₁ (proj₂ (proj₂ (proj₂ J)))) (subst (λ st₀ → Frames (FunP.B P) (keepsA P) (FunP.h P) st₀ (proj₁ (proj₂ J))) (sym sq) F₃) fq (stays L tt tt)
     , proj₁ (proj₂ (proj₂ (proj₂ (proj₂ J))))
     where
       P = Live.P L
@@ -188,7 +188,7 @@ module AssembleBrt (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun �
   step-brt {t} {l₀} {a₀} {l₁} {a₁} {frm} {bl} {e} {m} {st} {fs} L fl A₀ A₁ bp =
     proj₁ J , proj₁ (proj₂ J) , proj₁ (proj₂ (proj₂ J))
     , lift L (proj₁ (proj₂ (proj₂ (proj₂ J)))) (subst (λ st₀ → Frames (FunP.B P) (keepsA P) (FunP.h P) st₀ (proj₁ (proj₂ J))) (sym (proj₂ sf)) (proj₂ (proj₂ (proj₂ (proj₂ (proj₂ J))))))
-           (proj₁ sf) (stays L tt)
+           (proj₁ sf) (stays L tt tt)
     , proj₁ (proj₂ (proj₂ (proj₂ (proj₂ J))))
     where
       P = Live.P L
@@ -214,7 +214,7 @@ module AssembleBrt (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun �
     , lift L (proj₁ (proj₂ (proj₂ (proj₂ J))))
            (subst (λ st₀ → Frames (FunP.B P) (keepsA P) (FunP.h P) st₀ (proj₁ (proj₂ J))) (sym (proj₂ sf))
                   (frames-straight (kept-refl (FunP.h P) (LocState.regs (FlatMachine.FlatState.floc fs))) refl refl refl (other-refl _ (FlatMachine.FlatState.floc fs)) refl (Live.frames L)))
-           (proj₁ sf) (stays L tt)
+           (proj₁ sf) (stays L tt tt)
     , proj₂ (proj₂ (proj₂ (proj₂ J)))
     where
       P = Live.P L
@@ -250,7 +250,7 @@ module AssembleRet (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun �
     proj₁ J , proj₁ (proj₂ J) , proj₁ (proj₂ (proj₂ J))
     , inj₁ (subst (λ σ₀ → Live σ₀ (proj₁ (proj₂ J))) (sym v-eq)
              record { P = P′ ; run = proj₁ (proj₂ R) ; frames = proj₁ (proj₂ (proj₂ R)) ; frm = SavedAt.fr-eq (Top.saved T)
-                    ; place = SavedAt.sblk (Top.saved T) , SavedAt.spos (Top.saved T) ; rok = Top.rok T })
+                    ; place = SavedAt.sblk (Top.saved T) , SavedAt.spos (Top.saved T) ; own = SavedAt.sown (Top.saved T) ; rok = Top.rok T })
     , proj₂ (proj₂ (proj₂ R))
     where
       P = Live.P L
@@ -285,8 +285,8 @@ module AssembleCall (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun �
   open Assemble ldConst fr VP k ro H image
   open Step {FS} {ℕ} Data.Nat._≟_ ldConst using (Mem; mem; module Mem; Env; gets)
   open Machine {FS} {ℕ} Data.Nat._≟_ ldConst fr using (VState; vstate; module VState; stepS; susp)
-  open Calls ldConst fr VP k ro H image using (FunP; module FunP; Frames; keepsA; RetOK; Across)
-  open Once.LinCore.VCode.Emit.Placed.Placed fmt {FS} {ℕ} Data.Nat._≟_ ldConst fr VP using (At)
+  open Calls ldConst fr VP k ro H image using (FunP; module FunP; Frames; keepsA; RetOK; Across; OwnP)
+  open Once.LinCore.VCode.Emit.Placed.Placed fmt {FS} {ℕ} Data.Nat._≟_ ldConst fr VP using (At; past-tail)
   module CC (P : FunP) = JointCall ldConst fr VP k ro H image P
 
   -- the names live across the call of `q`, but its results: above its bound, or in slots (plan 0.159 C12.4)
@@ -295,16 +295,24 @@ module AssembleCall (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun �
 
   -- (D587) the callee's place: its entry, under its blocks
   entered : ∀ P {q ws rs′} (Ce : CC.Callee P q ws rs′) {frm bl e c rs m st}
-          → At (FunP.fn (CC.Callee.P {P} Ce)) (CC.called P Ce frm bl e c rs m st)
-  entered P Ce {frm} {bl} {e} {c} {rs} {m} {st} = subst (λ G → At G (CC.called P Ce frm bl e c rs m st)) (sym (CC.Callee.fnF {P} Ce)) (refl , inj₁ Once.LinCore.VCode.Emit.Placed.here)
+          → Σ (At (FunP.fn (CC.Callee.P {P} Ce)) (CC.called P Ce frm bl e c rs m st)) λ a
+            → OwnP (CC.Callee.P {P} Ce) (Once.LinCore.VCode.Emit.Placed.prevP fmt {F = FunP.fn (CC.Callee.P {P} Ce)} (proj₂ a)) (VState.code (CC.called P Ce frm bl e c rs m st))
+  entered P Ce {frm} {bl} {e} {c} {rs} {m} {st} =
+    subst (λ G → Σ (At G σ) λ a → OwnP Q (Once.LinCore.VCode.Emit.Placed.prevP fmt {F = G} (proj₂ a)) (VState.code σ)) (sym (CC.Callee.fnF {P} Ce))
+          ((refl , inj₁ Once.LinCore.VCode.Emit.Placed.here) , after Q nothing (λ _ _ _ → refl) (VState.code σ))
+    where
+      Q = CC.Callee.P {P} Ce
+      σ = CC.called P Ce frm bl e c rs m st
 
   -- (D587) a call's place: the caller's continuation, its results within its buffer (the call's buffer need)
   CallRs : VIns ℕ → List ℕ → Set
   CallRs i rs = length rs ≤ Once.LinCore.VCode.Compile.Emit.Emit.bufI fmt ldConst k ro i
 
-  callPl : ∀ {i c frm bl e m st fs rs} (L : Live (vstate frm bl (i ⨾ c) e m st) fs) → {ci : CallRs i rs} → CC.CallPl (Live.P L) bl c rs
-  callPl {i} {c} L {ci} =
-    proj₁ (Live.place L) , Once.LinCore.VCode.Emit.Placed.pos-tail fmt {F = FunP.fn (Live.P L)} (proj₂ (Live.place L))
+  callPl : ∀ {i c frm bl e m st fs rs} (L : Live (vstate frm bl (i ⨾ c) e m st) fs) → {ci : CallRs i rs} → OwnP (Live.P L) (just i) c → CC.CallPl (Live.P L) bl c rs
+  callPl {i} {c} L {ci} ow =
+    proj₁ (Live.place L)
+    , (Once.LinCore.VCode.Emit.Placed.pos-tail fmt {F = FunP.fn (Live.P L)} (proj₂ (Live.place L))
+      , past-tail (OwnP (Live.P L)) (after (Live.P L) nothing (λ _ _ _ → refl)) {FunP.fn (Live.P L)} (proj₂ (Live.place L)) ow)
     , Data.Nat.Properties.≤-trans ci (Data.Nat.Properties.≤-trans (Once.LinCore.VCode.Emit.Placed.Sizes.ins-buf fmt ldConst k ro (FunP.fn (Live.P L)) (proj₂ (Live.place L)))
                                                                   (FunP.fnbuf (Live.P L)))
 
@@ -318,7 +326,7 @@ module AssembleCall (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun �
     proj₁ J , proj₁ (proj₂ J) , proj₁ (proj₂ (proj₂ J))
     , inj₁ (subst (λ σ₀ → Live σ₀ (proj₁ (proj₂ J))) (sym (proj₁ R))
              record { P = Callee.P Ce ; run = proj₁ (proj₂ R) ; frames = proj₁ (proj₂ (proj₂ R)) ; frm = Callee.frF Ce
-                    ; place = entered P Ce {frm} {bl} {e} {c} {rs} {m} {st}
+                    ; place = proj₁ (entered P Ce {frm} {bl} {e} {c} {rs} {m} {st}) ; own = proj₂ (entered P Ce {frm} {bl} {e} {c} {rs} {m} {st})
                     ; rok = subst (λ G → RetOK G (susp frm bl e c rs ∷ st)) (sym (Callee.fnF Ce)) (Callee.rets Ce) })
     , proj₂ (proj₂ (proj₂ R))
     where
@@ -327,7 +335,7 @@ module AssembleCall (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun �
       G = gets-total e as (λ n mn → def-use P (vcall fn as rs) Rn n mn)
       Ce = ce (proj₂ G)
       open CC P using (module Callee)
-      J = CC.joint-call P fn as rs c frm bl e m st fs Rn (Live.frames L) (proj₂ G) (Live.frm L) la (callPl {rs = rs} L {Data.Nat.Properties.m≤n⊔m (length as) (length rs)}) xc (Live.rok L) Ce
+      J = CC.joint-call P fn as rs c frm bl e m st fs Rn (Live.frames L) (proj₂ G) (Live.frm L) la (callPl {rs = rs} L {Data.Nat.Properties.m≤n⊔m (length as) (length rs)} (after P (just (vcall fn as rs)) (λ _ _ _ → refl) c)) xc (Live.rok L) Ce
       R = proj₂ (proj₂ (proj₂ J))
 
   -- ★ a closure's call: its joint (hypotheses as a function's, and the closure's: a heap pointer, its code word
@@ -344,7 +352,7 @@ module AssembleCall (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun �
     proj₁ J , proj₁ (proj₂ J) , proj₁ (proj₂ (proj₂ J))
     , inj₁ (subst (λ σ₀ → Live σ₀ (proj₁ (proj₂ J))) (sym (proj₁ R))
              record { P = Callee.P Ce ; run = proj₁ (proj₂ R) ; frames = proj₁ (proj₂ (proj₂ R)) ; frm = Callee.frF Ce
-                    ; place = entered P Ce {frm} {bl} {e} {c} {rs} {m} {st}
+                    ; place = proj₁ (entered P Ce {frm} {bl} {e} {c} {rs} {m} {st}) ; own = proj₂ (entered P Ce {frm} {bl} {e} {c} {rs} {m} {st})
                     ; rok = subst (λ G → RetOK G (susp frm bl e c rs ∷ st)) (sym (Callee.fnF Ce)) (Callee.rets Ce) })
     , proj₂ (proj₂ (proj₂ R))
     where
@@ -354,5 +362,5 @@ module AssembleCall (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun �
                                      (trans (cong (λ b → (n Data.Nat.≡ᵇ x) Data.Bool.∨ b) mn) (Data.Bool.Properties.∨-zeroʳ (n Data.Nat.≡ᵇ x))))
       Ce = ce (proj₂ G)
       open CC P using (module Callee)
-      J = CC.joint-callc P x w as rs c frm bl e m st fs Rn (Live.frames L) ex w1 cw ib (proj₂ G) (Live.frm L) la (callPl {rs = rs} L {Data.Nat.Properties.m≤n⊔m (length as) (length rs)}) xc (Live.rok L) Ce
+      J = CC.joint-callc P x w as rs c frm bl e m st fs Rn (Live.frames L) ex w1 cw ib (proj₂ G) (Live.frm L) la (callPl {rs = rs} L {Data.Nat.Properties.m≤n⊔m (length as) (length rs)} (after P (just (vcallc x w as rs)) (λ _ _ _ → refl) c)) xc (Live.rok L) Ce
       R = proj₂ (proj₂ (proj₂ J))

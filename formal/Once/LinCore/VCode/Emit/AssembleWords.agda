@@ -188,7 +188,7 @@ module AssembleSt (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ
              → chain-ctrls ch ≡ 0 × Rel (stepS VP (vstate frm bl (vst p j s ⨾ c) e m st)) (runS (CE.insC (Live.P L) (vst p j s)) fs)
   step-vst lc {p} {j} {s} {c} {frm} {bl} {e} {m} {st} {fs} L =
     proj₁ J , proj₁ (proj₂ J) , proj₁ (proj₂ (proj₂ J))
-    , lift L (proj₂ (proj₂ (proj₂ J))) frames′ (step-frame P refl (CJ.vm-runs P Rn)) (stays L tt)
+    , lift L (proj₂ (proj₂ (proj₂ J))) frames′ (step-frame P refl (CJ.vm-runs P Rn)) (stays L tt (after P (just (vst p j s)) (λ _ _ _ → refl) c))
     where
       P = Live.P L
       Rn = Live.run L
@@ -366,11 +366,12 @@ module AssembleOp (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ
            → CVS.AnsOK (Live.P L) (Sig.sB s) (kind (SigOpInfo.conB (Sig.info s))) (length as) rs
            → (∀ {ws} → gets e as ≡ just ws → CVS.AnsEx (Live.P L) s ws m)
            → CFu.seqI (Live.P L) (vop s as rs) c ≡ true
+           → Once.LinCore.VCode.Compile.Emit.Emit.quiet fmt ldConst k ro (FunP.us (Live.P L)) (λ n → FunP.col (Live.P L) n <ᵇ k) nothing (vop s as rs ⨾ c) ≡ false
            → Σ ℕ λ M → Σ (FlatSteps image M fs (runS (CE.insC (Live.P L) (vop s as rs)) fs)) λ ch
              → chain-ctrls ch ≡ 0 × Rel (stepS VP (vstate frm bl (vop s as rs ⨾ c) e m st)) (runS (CE.insC (Live.P L) (vop s as rs)) fs)
-  step-vop {s} {as} {rs} {c} {frm} {bl} {e} {m} {st} {fs} L bv vb aok nok ex sqi =
+  step-vop {s} {as} {rs} {c} {frm} {bl} {e} {m} {st} {fs} L bv vb aok nok ex sqi nq =
     proj₁ J , proj₁ (proj₂ J) , proj₁ (proj₂ (proj₂ J))
-    , lift L (proj₂ (proj₂ (proj₂ J))) frames′ (step-frame P refl (CJ.vm-runs P Rn)) (stays L tt)
+    , lift L (proj₂ (proj₂ (proj₂ J))) frames′ (step-frame P refl (CJ.vm-runs P Rn)) (stays L tt (after P (just (vop s as rs)) (λ _ _ _ → refl) c))
     where
       P = Live.P L
       Rn = Live.run L
@@ -385,7 +386,7 @@ module AssembleOp (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ
       J = CV.joint-vop P s as rs c frm bl e m st fs bv (proj₂ G) Rn sqi
             (subst (_≤ suc (FunP.B P)) ln (Data.Nat.Properties.m≤n⇒m≤1+n la)) aok
             (subst (λ a → CVS.AnsOK P (Sig.sB s) (kind (SigOpInfo.conB (Sig.info s))) a rs) ln nok) (ex (proj₂ G))
-            (FunP.crossS P (proj₂ (Live.place L)))
+            (FunP.crossS P (proj₂ (Live.place L)) nq (Live.own L))
       K : All Keeps t
       K = CV.vop-all P (CV.LK P) s as rs bv
       gt : (length as <ᵇ AllocState.frame-slots (FlatMachine.FlatState.falloc fs)) ≡ true
@@ -454,7 +455,7 @@ module AssembleOp (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ
               → chain-ctrls ch ≡ 0 × Rel (stepS VP (vstate frm bl (vop s as (r ∷ []) ⨾ c) e m st)) (runS (CE.insC (Live.P L) (vop s as (r ∷ []))) fs)
   step-vopR I {s} {as} {r} {c₀} {ars} {c} {frm} {bl} {e} {m} {st} {fs} L rg oe ex sqi =
     proj₁ J , proj₁ (proj₂ J) , proj₁ (proj₂ (proj₂ J))
-    , lift L (proj₂ (proj₂ (proj₂ J))) frames′ (step-frame P refl (CJ.vm-runs P Rn)) (stays L tt)
+    , lift L (proj₂ (proj₂ (proj₂ J))) frames′ (step-frame P refl (CJ.vm-runs P Rn)) (stays L tt (after P (just (vop s as (r ∷ []))) (λ _ _ _ → refl) c))
     where
       P  = Live.P L
       Rn = Live.run L
@@ -499,7 +500,7 @@ module AssembleOp (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ
   step-fused I {h} {p} {j} {s} {as} {r} {c′} {c₀} {ars} {frm} {bl} {e} {m} {st} {fs} L fq oe E dead Z la =
     x , w , ws , X , proj₁ C , proj₁ (proj₂ C) , proj₁ (proj₂ (proj₂ C)) , runS t fs , proj₁ (proj₂ (proj₂ (proj₂ C)))
     , proj₁ (proj₂ (proj₂ (proj₂ (proj₂ C))))
-    , lift L (inj₁ (proj₂ (proj₂ (proj₂ (proj₂ (proj₂ C)))))) frames′ refl ((proj₁ (Live.place L) , pos2) , refl)
+    , lift L (inj₁ (proj₂ (proj₂ (proj₂ (proj₂ (proj₂ C)))))) frames′ refl (past₂ P {bl} {vld h p j} {vop s as (r ∷ [])} {frm = frm} {e} {m} (proj₁ (Live.place L)) (proj₂ (Live.place L)) (after P (just (vop s as (r ∷ []))) (λ _ _ _ → refl) c′))
     where
       P  = Live.P L
       Rn = Live.run L
@@ -532,4 +533,3 @@ module AssembleOp (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ
       blT : All (FunP.Bl P) t
       blT = ++⁻ˡ t (subst (All (FunP.Bl P)) (cong proj₁ (E (FunP.ps P) (CJ.Run.nx {P} Rn) (CJ.Run.lab {P} Rn))) (CJ.Run.bel {P} Rn))
       frames′ = frames-run t K blT (free-run t Fr fs) (freeB-run (FunP.B P) t FB fs) (Live.frames L)
-      pos2 = Once.LinCore.VCode.Emit.Placed.pos-tail fmt {F = FunP.fn P} (Once.LinCore.VCode.Emit.Placed.pos-tail fmt {F = FunP.fn P} (proj₂ (Live.place L)))

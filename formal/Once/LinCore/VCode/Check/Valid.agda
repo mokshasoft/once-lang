@@ -475,12 +475,15 @@ module Col (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : RegOp
           B n = bnd n (Graph.cross (graphOf (Ql (λ n → colA fb n <ᵇ k)) f))
 
     -- ★ the colouring used passes: the allocator's where it checks, the fallback where not
-    good : Good (allocOf f)
-    good = if-dep Good (checkF k (Ql (λ n → proj₁ a₀ n <ᵇ k)) f (proj₁ a₀) (proj₂ a₀)) (goodQ a₀)
-             (λ _ → if-dep Good (checkF k L f (proj₁ a₁) (proj₂ a₁)) (goodL a₁) (λ _ → goodF))
-      where
-        a₀ = allocF k (Ql (λ _ → true)) f
-        a₁ = allocF k L f
+    opaque
+      unfolding allocOf
+      good : Good (allocOf f)
+      good = if-dep Good (checkF k (Ql (λ n → proj₁ a₀ n <ᵇ k)) f (proj₁ a₀) (proj₂ a₀)) (goodQ a₀)
+               (λ _ → if-dep Good (checkF k L f (proj₁ a₁) (proj₂ a₁)) (goodL a₁) (λ _ → goodF))
+        where
+          a₀ a₁ : (ℕ → ℕ) × ℕ
+          a₀ = allocF k (Ql (λ _ → true)) f
+          a₁ = allocF k L f
 
     -- ★★ `validF` from the four structural facts
     validF-of : fixB LI P 0 bs ≡ true → Closed LI f → all (λ b → uniqB (VBlock.params b)) bs ≡ true → targetsF f ≡ true

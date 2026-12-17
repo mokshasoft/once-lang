@@ -38,7 +38,7 @@ open FlatEventTrace {FS} using (chain-ctrls)
 open FlatMachine {FS} using (FlatState; tag-test; fetch; find-label)
 
 module AssembleLdBrJ (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → ℕ) (VP : List (VFun ℕ)) (k : ℕ) (ro : RegOps) (H : Once.Spec.Name.CanonicalName → ℕ) (image : AbstractTrace) where
-  open Assemble ldConst fr VP k ro H image using (Live; module Live; Rel; lift; module CJ; module CE; module CFu)
+  open Assemble ldConst fr VP k ro H image using (Live; module Live; Rel; lift; AtO; stayO; module CJ; module CE; module CFu)
   open AssembleJmp ldConst fr VP k ro H image using (frames-kept)
   open AssembleBrt ldConst fr VP k ro H image using (SF; maybe-SF; jump-SF)
   open Machine {FS} {ℕ} Data.Nat._≟_ ldConst fr using (VState; vstate; module VState; stepS; faultS)
@@ -67,8 +67,8 @@ module AssembleLdBrJ (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun 
       τ = LB.S₁ LB.mw
       at₁ : AtS (FunP.fn P) st τ
       at₁ = subst (AtS (FunP.fn P) st) LB.s₁ (stayS (FunP.fn P) LB.σ (Live.place L) tt)
-      at₂ : AtS (FunP.fn P) st (stepS VP τ)
-      at₂ = subst (λ z → AtS (FunP.fn P) z (stepS VP τ)) (proj₂ at₁) (stayS (FunP.fn P) τ (proj₁ at₁) tt)
+      at₂ : AtO P st (stepS VP τ)
+      at₂ = subst (λ z → AtO P z (stepS VP τ)) (proj₂ at₁) (stayO P τ (proj₁ at₁) tt refl tt)
 
     -- ★ two VCode steps, one flat stretch
     step-ldBr : (∀ q → fetch image q ≡ just (instr-ctrl (c-label (CE.lab P (CJ.Run.lab {P} Rn)))) → find-label image (CE.lab P (CJ.Run.lab {P} Rn)) ≡ just q)

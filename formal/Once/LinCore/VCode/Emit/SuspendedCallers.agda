@@ -51,14 +51,15 @@ import Once.LinCore.VCode.Check.Soundness
 import Once.LinCore.Machine.LabelCount
 import Once.LinCore.VCode.Emit.Vop
 import Once.LinCore.VCode.Emit.Joint
-open import Once.LinCore.VCode.Syntax fmt using (module Step; module Machine; VFun; module VFun; VCode; _⨾_; vcall; vcallc; vop)
-open import Once.LinCore.VCode.Emit.Placed fmt using (Pos)
+open import Once.LinCore.VCode.Syntax fmt using (module Step; module Machine; VFun; module VFun; VCode; VIns; _⨾_; vcall; vcallc; vop)
+open import Once.LinCore.VCode.Emit.Placed fmt using (Pos; prevP)
 open import Once.LinCore.VCode.Compile.Check fmt using (apart; module Defd)
 open import Once.LinCore.VCode.Compile.Alloc fmt using (memN; minusN; unionN; none; module Walk; lookupL; livesF; paramsOf)
 open import Once.LinCore.VCode.Emit.Stop fmt {FS} using (NS)
 open import Once.LinCore.VCode.Emit.Straight {FS} using (At)
 open import Once.LinCore.VCode.Emit.Frames {FS} using (Other; SlotKept)
 import Once.LinCore.VCode.Compile.Bounds
+import Once.LinCore.VCode.Check.QuietOps
 open import Once.LinCore.VCode.Emit.RegsKept {FS} using (Kept; Within; kept-up; reg-kept; module Bounded)
 open FlatMachine {FS} using (FlatState; module FlatState; fetch)
 open FlatState using (floc; falloc; fpc; fret)
@@ -141,15 +142,22 @@ module Calls (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → 
       -- (D608) its vops' shapes checked
       vopT     : Once.LinCore.VCode.Check.Soundness.allIF fmt (Once.LinCore.VCode.Emit.Vop.VopShape.vopI fmt {FS} ldConst) fn ≡ true
       crossCc  : ∀ {x w as rs c ℓ} → Pos fn (vcallc x w as rs ⨾ c) → Across LI Pm col (e-thunk ℓ) c rs
-      -- plan 0.166 (D788) at each of its vops, a name live across in a register keeps it: above the block the
-      -- machine's buffer SigOp clears (the checker's `cross-sig` and the arch's `Inst.sclob`)
-      crossS   : ∀ {s as rs c} → Pos fn (vop s as rs ⨾ c) → ∀ n → memN n (minusN (proj₁ (Walk.walk none LI Pm c)) rs) ≡ true
+      -- plan 0.166 (D788) at each of its vops that is called, not in line by itself nor with a literal before it
+      -- (`QuietOps.absorbed`), a name live across in a register keeps it: above the block the machine's buffer SigOp clears
+      crossS   : ∀ {s as rs c} (p : Pos fn (vop s as rs ⨾ c))
+               → Once.LinCore.VCode.Compile.Emit.Emit.quiet fmt ldConst k ro us (λ n → col n <ᵇ k) nothing (vop s as rs ⨾ c) ≡ false
+               → Once.LinCore.VCode.Check.QuietOps.Regs.absorbed fmt ldConst k ro H us (λ n → col n <ᵇ k) (prevP {F = fn} p) (vop s as rs ⨾ c) ≡ false
+               → ∀ n → memN n (minusN (proj₁ (Walk.walk none LI Pm c)) rs) ≡ true
                → (col n <ᵇ k) ≡ true → (FrameSemantics.fs-sclob FS Data.Nat.≤ᵇ col n) ≡ true
       -- (plan 0.159) the uses, the live-in names and the parameters are the function's own: what
       -- `VCode.Check.UsedOnce` counts and walks (a name used once, right after its definition, dead past it)
       usE      : us ≡ usesF fn
       liE      : LI ≡ lookupL (livesF fn)
       pmE      : Pm ≡ paramsOf (VFun.blocks fn)
+
+  -- ★ where a step of `P` may start, after `q`: the op there is no part of a literal before it (`QuietOps.absorbed`)
+  OwnP : FunP → Maybe (VIns ℕ) → VCode ℕ → Set
+  OwnP P q c = Once.LinCore.VCode.Check.QuietOps.Regs.absorbed fmt ldConst k ro H (FunP.us P) (λ n → FunP.col P n <ᵇ k) q c ≡ false
 
   -- ★ a suspended caller, at a saved frame `f` (its reservation `sl`) and a return address `rpc`
   -- (`h`: the bound of the function it called, and so of everything that runs before it is resumed)
@@ -184,6 +192,7 @@ module Calls (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → 
       -- (D587) the caller's place in its function, its results' words within its buffer
       sblk   : sblocks ≡ VFun.blocks (FunP.fn P)
       spos   : Pos (FunP.fn P) scode
+      sown   : OwnP P (prevP {F = FunP.fn P} spos) scode
       rbuf   : length sres ≤ B
 
   -- ★ the frames from `g` (its slot `b` the address of the next caller's buffer) up
@@ -233,7 +242,7 @@ module Calls (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → 
     { fr-eq = fr-eq ; sl-eq = sl-eq ; nx = nx ; lab = lab ; at = at ; bel = bel ; fall = fall ; cross = cross
     ; names = λ n m w q → trans (rdIn-keep {h} (FunP.B P) f (FunP.col P n) {fs} {fs′} (cross n m) ab (e _)) (names n m w q)
     ; apartC = apartC ; rsep = rsep ; rdist = rdist ; D = D ; defd = defd ; dfn = dfn ; ns = ns
-    ; sblk = sblk ; spos = spos ; rbuf = rbuf }
+    ; sblk = sblk ; spos = spos ; sown = sown ; rbuf = rbuf }
     where open SavedAt S
 
   chain-keep : ∀ {g b a h st sv rets fs fs′}

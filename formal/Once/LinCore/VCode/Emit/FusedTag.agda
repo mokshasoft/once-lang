@@ -67,8 +67,8 @@ module FusedTags {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → Abstract
   open FlatStepsAPI {FS} using (FlatSteps)
   open Step {FS} {ℕ} Data.Nat._≟_ ldConst using (Mem; module Mem; Env; gets; set)
   open Machine {FS} {ℕ} Data.Nat._≟_ ldConst fr using (VState; vstate; stepS; stepsS)
-  open Calls {FS} ldConst fr VP k ro H image using (FunP; module FunP)
-  open Assemble {FS} ldConst fr VP k ro H image using (Live; module Live; Rel; lift; LitC; module CE; module CFu; module CJ)
+  open Calls {FS} ldConst fr VP k ro H image using (FunP; module FunP; OwnP)
+  open Assemble {FS} ldConst fr VP k ro H image using (Live; module Live; Rel; lift; past₂; after; LitC; module CE; module CFu; module CJ)
   open AssembleOp {FS} ldConst fr VP k ro H image using (regXby; rk-by; module CRS; module CRX; module CFz)
   open RunFrames {FS} ldConst fr VP k ro H image using (frames-run)
   open AssembleLitJ {FS} ldConst fr VP k ro H image using (inlL-ops; ne-B; module LitStep)
@@ -130,10 +130,11 @@ module FusedTags {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → Abstract
     FB : All (FreeB {FS} (FunP.B P)) TA.t₀
     FB = ++⁺ (CRS.vopR-allM P {FreeB {FS} (FunP.B P)} (λ _ _ _ _ → tt) (λ _ _ _ _ _ → tt) mf s′ as t cc ars (λ _ _ → ne-B (FunP.B P) (FunP.col P t)) oe) ((λ _ _ → tt) ∷ [])
     frames′ = frames-run TA.t₀ TA.Kp (++⁻ˡ TA.t₀ (CT.OpIn.bel {P} In)) (free-run TA.t₀ Fr fs) (freeB-run (FunP.B P) TA.t₀ FB fs) (Live.frames L)
-    pos2 : Once.LinCore.VCode.Emit.Placed.Pos fmt (FunP.fn P) c
-    pos2 = Once.LinCore.VCode.Emit.Placed.pos-tail fmt {F = FunP.fn P} (Once.LinCore.VCode.Emit.Placed.pos-tail fmt {F = FunP.fn P} posS)
+    tagAfter : ∀ {z T} → CFu.TagI P t a′ z T → OwnP P (just T) c
+    tagAfter CFu.t-nz = after P (just (vnz t a′)) (λ _ _ _ → refl) c
+    tagAfter CFu.t-z  = after P (just (vz t a′)) (λ _ _ _ → refl) c
     R : Rel TA.σ₂ (runS {FS} TA.t₀ fs)
-    R = lift L (inj₁ TA.run₂) frames′ refl ((proj₁ (Live.place L) , pos2) , refl)
+    R = lift L (inj₁ TA.run₂) frames′ refl (past₂ P {bl} {vop s as (a ∷ [])} {T} {frm = frm} {e} {m} (proj₁ (Live.place L)) posS (tagAfter TI))
 
     z₀ : vctrl {FS} ldConst fr TA.σ₀ ≡ 0
     z₀ = ite0 (LocState.halted (Mem.loc m))

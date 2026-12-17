@@ -249,28 +249,28 @@ module View (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : RegO
     tagC : ∀ {mf s as a T t a′ z c i c₀} → Lead s as (a ∷ []) (T ⨾ c) mf i c₀ → TagI t a′ z T → (R : Res)
          → (∀ ps nx m → codeC ps nx m (i ⨾ c₀) ≡ orC (orM (tagM ps nx m mf as t c (tagS z s a t a′)) (R ps nx m)) (Own i c₀ ps nx m))
          → ((∀ ps nx m → codeC ps nx m (i ⨾ c₀) ≡ orC (R ps nx m) (Own i c₀ ps nx m)) → SegV i c₀)
-         → SegV i c₀
-    tagC {mf} {s} {as} {a} {T} {t} {a′} {z} {c} {i} {c₀} L TI R e K = go (tagD mf z s as a t a′)
-      where
-        go : TagD mf z s as a t a′ → SegV i c₀
-        go (t-yes se rg oe q) = v-tag L TI se rg oe (λ ps nx m → trans (e ps nx m) (cong (λ M → orC (orM M (R ps nx m)) (Own i c₀ ps nx m)) (q ps nx m c)))
-        go (t-no q)           = K (λ ps nx m → trans (e ps nx m) (cong (λ M → orC (orM M (R ps nx m)) (Own i c₀ ps nx m)) (q ps nx m c)))
+         → TagD mf z s as a t a′ → SegV i c₀
+    tagC {c = c} {i} {c₀} L TI R e K (t-yes se rg oe q) =
+      v-tag L TI se rg oe (λ ps nx m → trans (e ps nx m) (cong (λ M → orC (orM M (R ps nx m)) (Own i c₀ ps nx m)) (q ps nx m c)))
+    tagC {c = c} {i} {c₀} L TI R e K (t-no q) =
+      K (λ ps nx m → trans (e ps nx m) (cong (λ M → orC (orM M (R ps nx m)) (Own i c₀ ps nx m)) (q ps nx m c)))
+
+    casB : ∀ {mf s as a t a′ t′ l₀ a₀ l₁ a₁ i c₀} → Lead s as (a ∷ []) (vnz t a′ ⨾ brt t′ l₀ a₀ l₁ a₁) mf i c₀ → (R : Res)
+         → (∀ ps nx m → codeC ps nx m (i ⨾ c₀) ≡ orC (orM (cmpM ps nx m mf s as a t a′ t′ l₀ a₀ l₁ a₁) (R ps nx m)) (Own i c₀ ps nx m))
+         → ((∀ ps nx m → codeC ps nx m (i ⨾ c₀) ≡ orC (R ps nx m) (Own i c₀ ps nx m)) → SegV i c₀)
+         → CmpD mf s as a t a′ t′ → SegV i c₀
+    casB {l₀ = l₀} {a₀} {l₁} {a₁} {i} {c₀} L R e K (c-yes ok se oe q) =
+      v-brk L ok se oe (λ ps nx m → trans (e ps nx m) (cong (λ M → orC (orM M (R ps nx m)) (Own i c₀ ps nx m)) (q ps nx m l₀ a₀ l₁ a₁)))
+    casB {l₀ = l₀} {a₀} {l₁} {a₁} {i} {c₀} L R e K (c-not q) =
+      K (λ ps nx m → trans (e ps nx m) (cong (λ M → orC (orM M (R ps nx m)) (Own i c₀ ps nx m)) (q ps nx m l₀ a₀ l₁ a₁)))
 
     casC : ∀ {mf s as a t a′ c i c₀} → Lead s as (a ∷ []) (vnz t a′ ⨾ c) mf i c₀ → (R : Res)
          → (∀ ps nx m → codeC ps nx m (i ⨾ c₀) ≡ orC (orM (casedM ps nx m mf s as a t a′ c) (R ps nx m)) (Own i c₀ ps nx m))
          → ((∀ ps nx m → codeC ps nx m (i ⨾ c₀) ≡ orC (R ps nx m) (Own i c₀ ps nx m)) → SegV i c₀)
-         → SegV i c₀
-    casC {mf} {s} {as} {a} {t} {a′} {c} {i} {c₀} L R e K = go (cased c) L
-      where
-        to : ∀ {X} ps nx m → casedM ps nx m mf s as a t a′ c ≡ X → codeC ps nx m (i ⨾ c₀) ≡ orC (orM X (R ps nx m)) (Own i c₀ ps nx m)
-        to ps nx m q = trans (e ps nx m) (cong (λ M → orC (orM M (R ps nx m)) (Own i c₀ ps nx m)) q)
-        go : Cased c → Lead s as (a ∷ []) (vnz t a′ ⨾ c) mf i c₀ → SegV i c₀
-        go (c-no q)                   L′ = K (λ ps nx m → to ps nx m (cong (λ f → f ps nx m mf s as a t a′) q))
-        go (c-br t′ l₀ a₀ l₁ a₁ refl) L′ = by (cmpD mf s as a t a′ t′)
-          where
-            by : CmpD mf s as a t a′ t′ → SegV i c₀
-            by (c-yes ok se oe q) = v-brk L′ ok se oe (λ ps nx m → to ps nx m (q ps nx m l₀ a₀ l₁ a₁))
-            by (c-not q)          = K (λ ps nx m → to ps nx m (q ps nx m l₀ a₀ l₁ a₁))
+         → Cased c → SegV i c₀
+    casC {mf} {s} {as} {a} {t} {a′} {c} {i} {c₀} L R e K (c-no q) =
+      K (λ ps nx m → trans (e ps nx m) (cong (λ f → orC (orM (f ps nx m mf s as a t a′) (R ps nx m)) (Own i c₀ ps nx m)) q))
+    casC {mf} {s} {as} {a} {t} {a′} L R e K (c-br t′ l₀ a₀ l₁ a₁ refl) = casB L R e K (cmpD mf s as a t a′ t′)
 
     ----------------------------------------------------------------------
     -- the four instructions that fold
@@ -324,16 +324,19 @@ module View (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : RegO
     opV s as a _ (n-br t l₀ a₀ l₁ a₁)  = v-seq (λ _ _ _ → refl)
     opV s as a _ (n-z t a′ c)          =
       tagC l-none t-z (λ _ _ _ → nothing) (λ ps nx m → cong (λ M → orC M (Own (vop s as (a ∷ [])) (vz t a′ ⨾ c) ps nx m)) (sym (orM-r (tagM ps nx m noMem as t c (tagS true s a t a′))))) v-seq
+        (tagD noMem true s as a t a′)
     opV s as a _ (n-nz t a′ c)         =
       casC l-none (λ ps nx m → tagM ps nx m noMem as t c (tagS false s a t a′)) (λ _ _ _ → refl)
-        (λ e → tagC l-none t-nz (λ _ _ _ → nothing) (λ ps nx m → trans (e ps nx m) (cong (λ M → orC M (Own (vop s as (a ∷ [])) (vnz t a′ ⨾ c) ps nx m)) (sym (orM-r (tagM ps nx m noMem as t c (tagS false s a t a′)))))) v-seq)
+        (λ e → tagC l-none t-nz (λ _ _ _ → nothing) (λ ps nx m → trans (e ps nx m) (cong (λ M → orC M (Own (vop s as (a ∷ [])) (vnz t a′ ⨾ c) ps nx m)) (sym (orM-r (tagM ps nx m noMem as t c (tagS false s a t a′)))))) v-seq
+                (tagD noMem false s as a t a′))
+        (cased c)
 
     -- a literal and the register SigOp after it (the last fold tried)
     litReg : ∀ d n s as r c → litOk d n as ≡ true
            → (∀ ps nx m → codeC ps nx m (vlit {b = int} d (+ n) ⨾ vop s as (r ∷ []) ⨾ c)
                           ≡ orC (regM ps nx m s as (r ∷ []) c (regO (atH d (ro-lit n)) s as)) (Own (vlit {b = int} d (+ n)) (vop s as (r ∷ []) ⨾ c) ps nx m))
-           → SegV (vlit {b = int} d (+ n)) (vop s as (r ∷ []) ⨾ c)
-    litReg d n s as r c cd e = by (regD (atH d (ro-lit n)) s as)
+           → RegD (atH d (ro-lit n)) s as → SegV (vlit {b = int} d (+ n)) (vop s as (r ∷ []) ⨾ c)
+    litReg d n s as r c cd e = by
       where
         i  = vlit {b = int} d (+ n)
         c₀ = vop s as (r ∷ []) ⨾ c
@@ -351,24 +354,29 @@ module View (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : RegO
            → SegV (vlit {b = int} d (+ n)) (vop s as (a ∷ []) ⨾ c)
     litOne d n s as a c (n-ap A)            cd e =
       litReg d n s as a c cd (λ ps nx m → trans (e ps nx m)
-        (cong (λ f → orC (f ps nx m (atH d (ro-lit n)) s as a) (Own (vlit {b = int} d (+ n)) (vop s as (a ∷ []) ⨾ c) ps nx m)) (Apart.a-im A)))
-    litOne d n s as a _ (n-op s′ as′ rs′ c) cd e = litReg d n s as a _ cd e
-    litOne d n s as a _ (n-br t l₀ a₀ l₁ a₁) cd e = litReg d n s as a _ cd e
+        (cong (λ f → orC (f ps nx m (atH d (ro-lit n)) s as a) (Own (vlit {b = int} d (+ n)) (vop s as (a ∷ []) ⨾ c) ps nx m)) (Apart.a-im A))) (regD (atH d (ro-lit n)) s as)
+    litOne d n s as a _ (n-op s′ as′ rs′ c) cd e = litReg d n s as a _ cd e (regD (atH d (ro-lit n)) s as)
+    litOne d n s as a _ (n-br t l₀ a₀ l₁ a₁) cd e = litReg d n s as a _ cd e (regD (atH d (ro-lit n)) s as)
     litOne d n s as a _ (n-z t a′ c)        cd e =
-      tagC (l-lit cd) t-z (λ ps nx m → regM ps nx m s as (a ∷ []) (vz t a′ ⨾ c) (regO (atH d (ro-lit n)) s as)) e (litReg d n s as a _ cd)
+      tagC (l-lit cd) t-z (λ ps nx m → regM ps nx m s as (a ∷ []) (vz t a′ ⨾ c) (regO (atH d (ro-lit n)) s as)) e
+        (λ e′ → litReg d n s as a _ cd e′ (regD (atH d (ro-lit n)) s as)) (tagD (atH d (ro-lit n)) true s as a t a′)
     litOne d n s as a _ (n-nz t a′ c)       cd e =
       casC (l-lit cd) (λ ps nx m → orM (tagM ps nx m (atH d (ro-lit n)) as t c (tagS false s a t a′)) (R ps nx m)) e
-        (λ e′ → tagC (l-lit cd) t-nz R e′ (litReg d n s as a _ cd))
+        (λ e′ → tagC (l-lit cd) t-nz R e′ (λ e″ → litReg d n s as a _ cd e″ (regD (atH d (ro-lit n)) s as)) (tagD (atH d (ro-lit n)) false s as a t a′))
+        (cased c)
       where
         R : Res
         R ps nx m = regM ps nx m s as (a ∷ []) (vnz t a′ ⨾ c) (regO (atH d (ro-lit n)) s as)
 
+    litOp : ∀ d n s as rs c b → litOk d n as ≡ b → SegV (vlit {b = int} d (+ n)) (vop s as rs ⨾ c)
     litV : ∀ d n c → Next c → SegV (vlit {b = int} d (+ n)) c
     litV d n c (n-ap A)              = v-seq (λ ps nx m → cong (λ f → f ps nx m d n) (Apart.a-lit A))
     litV d n _ (n-nz t a c)          = v-seq (λ _ _ _ → refl)
     litV d n _ (n-z t a c)           = v-seq (λ _ _ _ → refl)
     litV d n _ (n-br t l₀ a₀ l₁ a₁)  = v-seq (λ _ _ _ → refl)
-    litV d n _ (n-op s as rs c)      = go rs (litOk d n as) refl
+    litV d n _ (n-op s as rs c)      = litOp d n s as rs c (litOk d n as) refl
+
+    litOp d n s as rs c = go rs
       where
         at : ∀ rs {b} → litOk d n as ≡ b → ∀ ps nx m → codeC ps nx m (vlit {b = int} d (+ n) ⨾ vop s as rs ⨾ c)
            ≡ orC (if b then litM ps nx m (atH d (ro-lit n)) s as rs c else nothing) (Own (vlit {b = int} d (+ n)) (vop s as rs ⨾ c) ps nx m)
@@ -493,3 +501,53 @@ module View (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : RegO
 
   own-code : ∀ {i c} (v : SegV i c) → own v ≡ true → ∀ ps nx m → codeC ps nx m (i ⨾ c) ≡ consT (insC i) (codeC ps nx m c)
   own-code (v-seq e) _ = e
+
+  ----------------------------------------------------------------------
+  -- ★ a literal the SigOp after it can take: the two are one step
+  ----------------------------------------------------------------------
+
+  private
+    tagC-own : ∀ {mf s as a T t a′ z c i c₀} (L : Lead s as (a ∷ []) (T ⨾ c) mf i c₀) (TI : TagI t a′ z T) R e K
+             → (∀ e′ → own (K e′) ≡ false) → ∀ D → own (tagC L TI R e K D) ≡ false
+    tagC-own L TI R e K h (t-yes _ _ _ _) = refl
+    tagC-own L TI R e K h (t-no _)        = h _
+
+    casB-own : ∀ {mf s as a t a′ t′ l₀ a₀ l₁ a₁ i c₀} (L : Lead s as (a ∷ []) (vnz t a′ ⨾ brt t′ l₀ a₀ l₁ a₁) mf i c₀) R e K
+             → (∀ e′ → own (K e′) ≡ false) → ∀ D → own (casB L R e K D) ≡ false
+    casB-own L R e K h (c-yes _ _ _ _) = refl
+    casB-own L R e K h (c-not _)       = h _
+
+    casC-own : ∀ {mf s as a t a′ c i c₀} (L : Lead s as (a ∷ []) (vnz t a′ ⨾ c) mf i c₀) R e K
+             → (∀ e′ → own (K e′) ≡ false) → ∀ D → own (casC L R e K D) ≡ false
+    casC-own L R e K h (c-no _)                 = h _
+    casC-own L R e K h (c-br t′ l₀ a₀ l₁ a₁ refl) = casB-own L R e K h (cmpD _ _ _ _ _ _ t′)
+
+    litReg-own : ∀ d n s as r c {oc} cd e → regO (atH d (ro-lit n)) s as ≡ just oc → ∀ D → own (litReg d n s as r c cd e D) ≡ false
+    litReg-own d n s as r c cd e j (r-yes _ _ _) = refl
+    litReg-own d n s as r c cd e j (r-no q)      = absurd (trans (sym q) j)
+      where
+        absurd : ∀ {A : Set} {x : A} {B : Set} → nothing ≡ just x → B
+        absurd ()
+
+    litOne-own : ∀ d n s as a c {oc} (N : Next c) cd e → regO (atH d (ro-lit n)) s as ≡ just oc → own (litOne d n s as a c N cd e) ≡ false
+    litOne-own d n s as a c (n-ap A)               cd e j = litReg-own d n s as a c cd _ j (regD (atH d (ro-lit n)) s as)
+    litOne-own d n s as a _ (n-op s′ as′ rs′ c)    cd e j = litReg-own d n s as a _ cd _ j (regD (atH d (ro-lit n)) s as)
+    litOne-own d n s as a _ (n-br t l₀ a₀ l₁ a₁)   cd e j = litReg-own d n s as a _ cd _ j (regD (atH d (ro-lit n)) s as)
+    litOne-own d n s as a _ (n-z t a′ c)           cd e j =
+      tagC-own (l-lit cd) t-z _ e _ (λ e′ → litReg-own d n s as a _ cd e′ j (regD (atH d (ro-lit n)) s as)) (tagD (atH d (ro-lit n)) true s as a t a′)
+    litOne-own d n s as a _ (n-nz t a′ c)          cd e j =
+      casC-own (l-lit cd) _ e _
+        (λ e′ → tagC-own (l-lit cd) t-nz _ e′ _ (λ e″ → litReg-own d n s as a _ cd e″ j (regD (atH d (ro-lit n)) s as)) (tagD (atH d (ro-lit n)) false s as a t a′))
+        (cased c)
+
+    litOp-own : ∀ d n s as r c {oc} b (q : litOk d n as ≡ b) → litOk d n as ≡ true → regO (atH d (ro-lit n)) s as ≡ just oc
+              → own (litOp d n s as (r ∷ []) c b q) ≡ false
+    litOp-own d n s as r c true  q cd j = litOne-own d n s as r c (next c) q _ j
+    litOp-own d n s as r c false q cd j = absurd (trans (sym q) cd)
+      where
+        absurd : ∀ {B : Set} → false ≡ true → B
+        absurd ()
+
+  lit-folds : ∀ d n s as r c {oc} → litOk d n as ≡ true → regO (atH d (ro-lit n)) s as ≡ just oc
+            → seqI (vlit {b = int} d (+ n)) (vop s as (r ∷ []) ⨾ c) ≡ false
+  lit-folds d n s as r c cd j = litOp-own d n s as r c (litOk d n as) refl cd j

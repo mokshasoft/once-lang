@@ -83,7 +83,7 @@ open import Once.Memory.HeapAddress using (heap-loc; sucHL; offsetHL)
 open ExecFinal {FS} using (in-block?; heap-gate; exec-addr-at-resolved; exec-addr-in-block)
 open import Data.Nat using (_∸_)
 open import Once.LinCore.VCode.Syntax fmt using (module Machine; VFun; module VFun; VBlock; module VBlock; VCode; VIns; vcall; vcallc; _⨾_)
-open import Once.LinCore.VCode.Emit.Placed fmt using (Pos)
+open import Once.LinCore.VCode.Emit.Placed fmt using (Pos; prevP)
 import Once.LinCore.VCode.Emit.Placed
 import Data.List.Properties
 import Data.Bool
@@ -114,7 +114,7 @@ open FlatMachine {FS} using (fetch; flat-exec-instr; do-call-at; find-fn; enter-
 module JointCall (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → ℕ) (VP : List (VFun ℕ))
                  (k : ℕ) (ro : RegOps) (H : Once.Spec.Name.CanonicalName → ℕ) (image : AbstractTrace)
                  (Pc : Calls.FunP ldConst fr VP k ro H image) where
-  open Calls ldConst fr VP k ro H image using (FunP; module FunP; SavedAt; Chain; above; Frames; keepsA; chain-keep; RetOK; Across; rdIn; rdIn-keep)
+  open Calls ldConst fr VP k ro H image using (FunP; module FunP; SavedAt; Chain; above; Frames; keepsA; chain-keep; RetOK; Across; OwnP; rdIn; rdIn-keep)
   open FunP Pc using (Bl; B; fb; FR; owner; col; us; LI; Pm; ps; nb; gpfit; slfit; bufit)
   open Step {FS} {ℕ} Data.Nat._≟_ ldConst using (Mem; mem; module Mem; Env; gets; sets)
   open Machine {FS} {ℕ} Data.Nat._≟_ ldConst fr using (VState; vstate; module VState; stepS; callS; faultS; findFn; Susp; susp; enterM; ∅)
@@ -155,7 +155,7 @@ module JointCall (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ 
 
   -- (D587) a call's place: the caller's blocks its function's, its continuation in it, its results within its buffer
   CallPl : List (VBlock ℕ) → VCode ℕ → List ℕ → Set
-  CallPl bl c rs = bl ≡ VFun.blocks (FunP.fn Pc) × Pos (FunP.fn Pc) c × length rs ≤ B
+  CallPl bl c rs = bl ≡ VFun.blocks (FunP.fn Pc) × Σ (Pos (FunP.fn Pc) c) (λ p → OwnP Pc (prevP {F = FunP.fn Pc} p) c) × length rs ≤ B
 
   -- (D778) the callee's parameters in: from the registers when they fit, else through the caller's buffer
   entryIn : FunP → List ℕ → AbstractTrace
@@ -863,7 +863,7 @@ module JointCall (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ 
         ; apartC = proj₂ (proj₂ DS) ; rsep = proj₁ DS ; rdist = proj₁ (proj₂ DS)
         ; D = Run.D Rn ; defd = subst (λ d → CD.codeD Pc (unionN d (Run.D Rn)) c ≡ true) dI (∧-r _ (Run.defd Rn))
         ; dfn = Run.dfn Rn ; ns = Run.ns Rn
-        ; sblk = proj₁ pl ; spos = proj₁ (proj₂ pl) ; rbuf = proj₂ (proj₂ pl) }
+        ; sblk = proj₁ pl ; spos = proj₁ (proj₁ (proj₂ pl)) ; sown = proj₂ (proj₁ (proj₂ pl)) ; rbuf = proj₂ (proj₂ pl) }
       eqC : cur al ≡ fB
       eqC = sym (cong cur (trans eBal alE))
       eb : LocState.stackMem (floc fsP) (cur al) B ≡ LocState.stackMem (floc fs) (cur al) B

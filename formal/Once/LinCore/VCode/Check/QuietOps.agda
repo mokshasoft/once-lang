@@ -19,7 +19,7 @@ open import Data.Nat.Base using (ℕ; _≤_; _≤ᵇ_; _≡ᵇ_; _<ᵇ_; _⊔_)
 import Data.Nat.Properties
 open import Data.Bool using (Bool; true; false; _∧_; _∨_; if_then_else_; T)
 open import Data.List.Base using (List; []; _∷_)
-open import Data.Maybe.Base using (Maybe; just; nothing)
+open import Data.Maybe.Base using (Maybe; just; nothing; maybe′)
 open import Data.Product.Base using (_×_; _,_; proj₁; proj₂)
 open import Data.Sum.Base using (_⊎_; inj₁; inj₂)
 open import Data.Unit.Base using (tt)
@@ -28,6 +28,7 @@ open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; 
 open import Once.Spec.Name using (CanonicalName)
 open import Once.LinCore.Core.FlatTypes using (Lit; int; float)
 open import Once.CCC.Machine.SMCore using (AbstractInstr; RegOps)
+open import Once.LinCore.Core.Syntax fmt using (Sig)
 open import Once.LinCore.VCode.Syntax fmt
 open import Once.LinCore.VCode.Compile.Alloc fmt using (memN; unionN; minusN; useI; defI; namesC; Edges; Writes; module Walk)
 open import Once.LinCore.VCode.Check.Bounds fmt using (on; bnd; bnd-walk)
@@ -83,44 +84,62 @@ module Regs (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : RegO
   open Once.LinCore.VCode.Compile.Emit.EmitAt fmt ldConst k ro H using (writesAt)
   open Once.LinCore.VCode.Compile.Emit.Emit fmt ldConst k ro using (quiet; quietL; placed; slots; regSig; countN; brNext; regSigL; litAt)
 
+  -- the op of one result a code starts with
+  opOf : VCode ℕ → Maybe (Sig × List ℕ × VCode ℕ)
+  opOf (vop s as (r ∷ []) ⨾ c) = just (s , as , c)
+  {-# CATCHALL #-}
+  opOf c                       = nothing
+
+  -- in line with what comes before it
+  absorbed : List ℕ → (ℕ → Bool) → Maybe (VIns ℕ) → VCode ℕ → Bool
+  absorbed us reg p c = maybe′ (λ o → quietL us reg p (proj₁ o) (proj₁ (proj₂ o)) (proj₂ (proj₂ o))) false (opOf c)
+
+  -- after anything but a literal, nothing is
+  after-none : ∀ us reg p → (∀ s as c → quietL us reg p s as c ≡ false) → ∀ c → absorbed us reg p c ≡ false
+  after-none us reg p h c = go (opOf c)
+    where
+      go : ∀ o → maybe′ (λ o → quietL us reg p (proj₁ o) (proj₁ (proj₂ o)) (proj₂ (proj₂ o))) false o ≡ false
+      go (just (s , as , c′)) = h s as c′
+      go nothing              = refl
+
   -- a code starting with an op of one result, or never in line
   data OpV : VCode ℕ → Set where
     an-op : ∀ {s as r c} → OpV (vop s as (r ∷ []) ⨾ c)
-    no-op : ∀ {c} → (∀ us reg p → quiet us reg p c ≡ false) → OpV c
+    no-op : ∀ {c} → (∀ us reg p → quiet us reg p c ≡ false) → opOf c ≡ nothing → OpV c
 
   opV : ∀ c → OpV c
   opV (vop s as (r ∷ []) ⨾ c)       = an-op
-  opV (vop s as [] ⨾ c)             = no-op λ _ _ _ → refl
-  opV (vop s as (_ ∷ _ ∷ _) ⨾ c)    = no-op λ _ _ _ → refl
-  opV (vmov _ _ ⨾ c) = no-op λ _ _ _ → refl
-  opV (vld _ _ _ ⨾ c) = no-op λ _ _ _ → refl
-  opV (vst _ _ _ ⨾ c) = no-op λ _ _ _ → refl
-  opV (vaddr _ _ _ ⨾ c) = no-op λ _ _ _ → refl
-  opV (valloc _ _ ⨾ c) = no-op λ _ _ _ → refl
-  opV (vfree _ _ ⨾ c) = no-op λ _ _ _ → refl
-  opV (vfreec _ _ _ ⨾ c) = no-op λ _ _ _ → refl
-  opV (vpush _ ⨾ c) = no-op λ _ _ _ → refl
-  opV (vpop _ ⨾ c) = no-op λ _ _ _ → refl
-  opV (vpushz _ _ ⨾ c) = no-op λ _ _ _ → refl
-  opV (vtake _ _ ⨾ c) = no-op λ _ _ _ → refl
-  opV (vgive _ _ ⨾ c) = no-op λ _ _ _ → refl
-  opV (vbump _ _ ⨾ c) = no-op λ _ _ _ → refl
-  opV (vbumpt _ _ ⨾ c) = no-op λ _ _ _ → refl
-  opV (vfits ⨾ c) = no-op λ _ _ _ → refl
-  opV (vroom _ ⨾ c) = no-op λ _ _ _ → refl
-  opV (vkeep _ ⨾ c) = no-op λ _ _ _ → refl
-  opV (vcallt _ _ _ ⨾ c) = no-op λ _ _ _ → refl
-  opV (vtag _ _ ⨾ c) = no-op λ _ _ _ → refl
-  opV (vcode _ _ ⨾ c) = no-op λ _ _ _ → refl
-  opV (vnz _ _ ⨾ c) = no-op λ _ _ _ → refl
-  opV (vz _ _ ⨾ c) = no-op λ _ _ _ → refl
-  opV (vcall _ _ _ ⨾ c) = no-op λ _ _ _ → refl
-  opV (vcallc _ _ _ _ ⨾ c) = no-op λ _ _ _ → refl
-  opV (vlit _ _ ⨾ c) = no-op λ _ _ _ → refl
-  opV (jmp _ _)          = no-op λ _ _ _ → refl
-  opV (brt _ _ _ _ _)    = no-op λ _ _ _ → refl
-  opV (ret _)            = no-op λ _ _ _ → refl
-  opV leave              = no-op λ _ _ _ → refl
+  opV (vop s as [] ⨾ c)             = no-op (λ _ _ _ → refl) refl
+  opV (vop s as (_ ∷ _ ∷ _) ⨾ c)    = no-op (λ _ _ _ → refl) refl
+  opV (vmov _ _ ⨾ c) = no-op (λ _ _ _ → refl) refl
+  opV (vld _ _ _ ⨾ c) = no-op (λ _ _ _ → refl) refl
+  opV (vst _ _ _ ⨾ c) = no-op (λ _ _ _ → refl) refl
+  opV (vaddr _ _ _ ⨾ c) = no-op (λ _ _ _ → refl) refl
+  opV (valloc _ _ ⨾ c) = no-op (λ _ _ _ → refl) refl
+  opV (vfree _ _ ⨾ c) = no-op (λ _ _ _ → refl) refl
+  opV (vfreec _ _ _ ⨾ c) = no-op (λ _ _ _ → refl) refl
+  opV (vpush _ ⨾ c) = no-op (λ _ _ _ → refl) refl
+  opV (vpop _ ⨾ c) = no-op (λ _ _ _ → refl) refl
+  opV (vpushz _ _ ⨾ c) = no-op (λ _ _ _ → refl) refl
+  opV (vtake _ _ ⨾ c) = no-op (λ _ _ _ → refl) refl
+  opV (vgive _ _ ⨾ c) = no-op (λ _ _ _ → refl) refl
+  opV (vbump _ _ ⨾ c) = no-op (λ _ _ _ → refl) refl
+  opV (vbumpt _ _ ⨾ c) = no-op (λ _ _ _ → refl) refl
+  opV (vfits ⨾ c) = no-op (λ _ _ _ → refl) refl
+  opV (vroom _ ⨾ c) = no-op (λ _ _ _ → refl) refl
+  opV (vkeep _ ⨾ c) = no-op (λ _ _ _ → refl) refl
+  opV (vcallt _ _ _ ⨾ c) = no-op (λ _ _ _ → refl) refl
+  opV (vtag _ _ ⨾ c) = no-op (λ _ _ _ → refl) refl
+  opV (vcode _ _ ⨾ c) = no-op (λ _ _ _ → refl) refl
+  opV (vnz _ _ ⨾ c) = no-op (λ _ _ _ → refl) refl
+  opV (vz _ _ ⨾ c) = no-op (λ _ _ _ → refl) refl
+  opV (vcall _ _ _ ⨾ c) = no-op (λ _ _ _ → refl) refl
+  opV (vcallc _ _ _ _ ⨾ c) = no-op (λ _ _ _ → refl) refl
+  opV (vlit _ _ ⨾ c) = no-op (λ _ _ _ → refl) refl
+  opV (jmp _ _)          = no-op (λ _ _ _ → refl) refl
+  opV (brt _ _ _ _ _)    = no-op (λ _ _ _ → refl) refl
+  opV (ret _)            = no-op (λ _ _ _ → refl) refl
+  opV leave              = no-op (λ _ _ _ → refl) refl
 
   -- what came before: a literal an op may take as its immediate, or not
   data LitV : Maybe (VIns ℕ) → Set where
@@ -213,7 +232,7 @@ module Regs (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : RegO
       go p _ (an-op {s} {as} {r} {c}) cc e =
         ∨-up (regSig s ∧ placed reg s (λ _ → nothing) as) (regSig s ∧ placed reg′ s (λ _ → nothing) as)
              (∧-up (regSig s) (placed-up reg reg′ s (λ _ → nothing) as (up _ _ _ _ cc))) (lit p (litV p) (up _ _ _ _ cc)) e
-      go p c (no-op q) cc e = no (subst (_≡ true) (q us reg p) e)
+      go p c (no-op q _) cc e = no (subst (_≡ true) (q us reg p) e)
 
   -- ★ and the less is written
   writes-le : ∀ (q q′ : Maybe (VIns ℕ) → VCode ℕ → Bool) p c → (q p c ≡ true → q′ p c ≡ true) → writesAt q′ p c ≤ writesAt q p c

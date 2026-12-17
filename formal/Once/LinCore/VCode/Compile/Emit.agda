@@ -911,12 +911,14 @@ module EmitAt (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : Re
   {-# CATCHALL #-}
   writesAt q p c                      = 0
 
-  -- (the uses an argument: counted once)
-  allocOf : VFun ℕ → (ℕ → ℕ) × ℕ
-  allocOf f = allocU (usesF f) f
-    where
-      allocU : List ℕ → VFun ℕ → (ℕ → ℕ) × ℕ
-      allocU us f = allocV k (writesAt (λ _ _ → false)) (λ reg → writesAt (quiet us reg)) f
+  -- (the uses an argument: counted once; opaque: a proof compares two colourings by their functions, and the allocator
+  -- run on an unknown function does not come to an end)
+  opaque
+    allocOf : VFun ℕ → (ℕ → ℕ) × ℕ
+    allocOf f = allocU (usesF f) f
+      where
+        allocU : List ℕ → VFun ℕ → (ℕ → ℕ) × ℕ
+        allocU us f = allocV k (writesAt (λ _ _ → false)) (λ reg → writesAt (quiet us reg)) f
 
   colOf : VFun ℕ → ℕ → ℕ
   colOf f = colA (allocOf f)

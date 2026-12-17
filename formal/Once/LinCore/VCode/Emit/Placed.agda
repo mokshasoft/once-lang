@@ -19,7 +19,7 @@ open import Data.Bool using (Bool; true; false; if_then_else_; T)
 open import Data.List.Base using (List; []; _∷_; length)
 open import Data.List.Relation.Unary.All using (All; []; _∷_)
 open import Data.Maybe.Base using (Maybe; just; nothing; maybe′)
-open import Data.Product.Base using (Σ; _×_; _,_; proj₂)
+open import Data.Product.Base using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.Sum.Base using (_⊎_; inj₁; inj₂)
 open import Data.Unit.Base using (⊤; tt)
 open import Data.Empty using (⊥)
@@ -226,6 +226,50 @@ module Placed {FS : FrameSemantics} {N : Set} (_≟_ : DecidableEquality N)
       (λ x _ → maybeP (AtS F st) (tag-test (just x)) (λ z _ → ifP (AtS F st) {z} (jumpAS {F} l₀ a₀ a) (jumpAS {F} l₁ a₁ a)) (a , refl))
       (a , refl))
   stayS F (vstate f bl leave e m st)                a _ = ifP (AtS F st) {LocState.halted (Mem.loc m)} (a , refl) (a , refl)
+
+  -- ★ plan 0.159 C12.4: … and what holds of where a step starts (`G`, of the instruction before it and the code): at a
+  -- block's start of any code, past an instruction as given
+  AtG : (Maybe (VIns N) → VCode N → Set) → VFun N → List Susp → VState → Set
+  AtG G F st σ = Σ (AtS F st σ) λ a → G (prevP {F = F} (proj₂ (proj₁ a))) (VState.code σ)
+
+  Past : (Maybe (VIns N) → VCode N → Set) → VCode N → Set
+  Past G (i ⨾ c) = G (just i) c
+  {-# CATCHALL #-}
+  Past G c       = ⊤
+
+  module _ (G : Maybe (VIns N) → VCode N → Set) (g₀ : ∀ c → G nothing c) where
+    past-tail : ∀ {F i c} (p : Pos F (i ⨾ c)) → G (just i) c → G (prevP {F = F} (pos-tail {F = F} p)) c
+    past-tail (inj₁ s)            g = g
+    past-tail (inj₂ (b , bi , s)) g = g
+
+    private
+      jumpAG : ∀ {F σ} l as (a : At F σ) → G (prevP {F = F} (proj₂ a)) (VState.code σ) → AtG G F (VState.stack σ) (jumpS σ l as)
+      jumpAG {F} {vstate f bl c e m st} l as (q , p) g =
+        maybeP (AtG G F st) (blockAt bl l)
+          (λ b eb → maybeP (AtG G F st) (gets e as)
+                      (λ ws _ → ((q , inj₂ (b , subst (BlockIn b) q (blockAt-in bl l eb) , here)) , refl) , g₀ (VBlock.body b))
+                      (((q , p) , refl) , g))
+          (((q , p) , refl) , g)
+
+    stayG : ∀ F σ (a : At F σ) → Stays (VState.code σ) → G (prevP {F = F} (proj₂ a)) (VState.code σ) → Past G (VState.code σ)
+          → AtG G F (VState.stack σ) (stepS VP σ)
+    stayG F (vstate f bl (i ⨾ c) e m st) (q , p) t g n = go (headed i) p t g n
+      where
+        go : ∀ {i} → Headed i → (p : Pos F (i ⨾ c)) → Stays (i ⨾ c) → G (prevP {F = F} p) (i ⨾ c) → G (just i) c
+           → AtG G F st (stepS VP (vstate f bl (i ⨾ c) e m st))
+        go hd-call  p ()
+        go hd-callt p ()
+        go hd-callc p ()
+        go (hd-straight s) p _ g n =
+          subst (AtG G F st) (sym (Straight.steps s _≟_ ldConst fr VP f bl c e m st))
+                (ifP (AtG G F st) {LocState.halted (Mem.loc m)} (((q , p) , refl) , g) (((q , pos-tail {F = F} p) , refl) , past-tail {F} p n))
+    stayG F (vstate f bl (ret xs) e m st) a ()
+    stayG F (vstate f bl (jmp l as) e m st)           a _ g n = ifP (AtG G F st) {LocState.halted (Mem.loc m)} ((a , refl) , g) (jumpAG {F} l as a g)
+    stayG F (vstate f bl (brt t l₀ a₀ l₁ a₁) e m st)  a _ g n =
+      ifP (AtG G F st) {LocState.halted (Mem.loc m)} ((a , refl) , g) (maybeP (AtG G F st) (e t)
+        (λ x _ → maybeP (AtG G F st) (tag-test (just x)) (λ z _ → ifP (AtG G F st) {z} (jumpAG {F} l₀ a₀ a g) (jumpAG {F} l₁ a₁ a g)) ((a , refl) , g))
+        ((a , refl) , g))
+    stayG F (vstate f bl leave e m st)                a _ g n = ifP (AtG G F st) {LocState.halted (Mem.loc m)} ((a , refl) , g) ((a , refl) , g)
 
 ------------------------------------------------------------------------
 -- ★★ (D585, moved D587) the buffer's size over a function's code: a placed code's needs within the function's

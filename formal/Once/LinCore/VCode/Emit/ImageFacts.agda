@@ -188,6 +188,11 @@ module Entries (ldConst : ∀ {b} → Lit b → AbstractInstr) (ld : LdC ldConst
         mB  = bodyNE mainF
     in proj₁ r , trans (ft-go-++-miss bm (funsC VP) q 1 (ne-go bm 1 mB)) (proj₁ (proj₂ r)) , proj₂ (proj₂ r)
 
+  -- (over an image and its equation, matched here, as `FunLabels.label-main`)
+  entry-in : ∀ img mainF VP q {F} → img ≡ progC mainF VP → findFn VP q ≡ just F
+           → Σ ℕ λ j → find-entry img q ≡ just j × At img j (funC F)
+  entry-in _ mainF VP q {F} refl e = entryAt mainF VP q {F} e
+
 ----------------------------------------------------------------------
 -- ★★ (D593) THE LABELS, part 1: a code's output has no label but its branches' stubs (`lab m′`, `m′` at least
 -- the counter it starts from), and its counter only grows
@@ -557,18 +562,29 @@ module FunLabels (ldConst : ∀ {b} → Lit b → AbstractInstr) (ld : LdC ldCon
        , fl-go-++-hit bm (funsC VP) (labOf (VFun.name mainF) t) 1 _ (proj₁ (proj₂ (proj₂ G)))
        , proj₂ (proj₂ (proj₂ G))
 
-  -- ★ the same facts as one `Landed`: block `t` of `F` in `img`
-  LabelIn : AbstractTrace → VFun ℕ → ℕ → VBlock ℕ → Set
-  LabelIn img F t b = Landed img (labOf (VFun.name F) t) (LabTail img F (VFun.name F) t b)
+  -- ★ the same facts as one `Landed`: block `t` of `F` in `img`. Opaque: two of them are compared by what they are of,
+  -- never by the code emitted (which does not come to an end for an unknown function); read by `landedOf`
+  opaque
+    LabelIn : AbstractTrace → VFun ℕ → ℕ → VBlock ℕ → Set
+    LabelIn img F t b = Landed img (labOf (VFun.name F) t) (LabTail img F (VFun.name F) t b)
 
-  -- (over an image and its equation, matched here: a `subst` at the use has the two images to solve, and unfolds them)
-  label-main : ∀ img mainF VP t b → img ≡ progC mainF VP → Once.LinCore.VCode.Compile.Alloc.blockAt fmt (VFun.blocks mainF) t ≡ just b
-             → LabelIn img mainF t b
-  label-main _ mainF VP t b refl eb = to-landed (labelAt-main mainF VP t {b} eb)
+    -- (over an image and its equation, matched here: a `subst` at the use has the two images to solve, and unfolds them)
+    label-main : ∀ img mainF VP t b → img ≡ progC mainF VP → Once.LinCore.VCode.Compile.Alloc.blockAt fmt (VFun.blocks mainF) t ≡ just b
+               → LabelIn img mainF t b
+    label-main _ mainF VP t b refl eb = to-landed (labelAt-main mainF VP t {b} eb)
 
-  label-called : ∀ img mainF VP F t b → img ≡ progC mainF VP → VFun.name mainF ≢ VFun.name F → findFn VP (VFun.name F) ≡ just F
+    label-called : ∀ img mainF VP F t b → img ≡ progC mainF VP → VFun.name mainF ≢ VFun.name F → findFn VP (VFun.name F) ≡ just F
+                 → Once.LinCore.VCode.Compile.Alloc.blockAt fmt (VFun.blocks F) t ≡ just b → LabelIn img F t b
+    label-called _ mainF VP F t b refl ne e eb = to-landed (labelAt mainF VP (VFun.name F) {F} t {b} ne e eb)
+
+    -- where the image holds a function: main's body first, the called ones after (main named apart)
+    label-home : ∀ img mainF VP F t b → img ≡ progC mainF VP → F ≡ mainF ⊎ ((VFun.name mainF ≡ VFun.name F → ⊥) × findFn VP (VFun.name F) ≡ just F)
                → Once.LinCore.VCode.Compile.Alloc.blockAt fmt (VFun.blocks F) t ≡ just b → LabelIn img F t b
-  label-called _ mainF VP F t b refl ne e eb = to-landed (labelAt mainF VP (VFun.name F) {F} t {b} ne e eb)
+    label-home img mainF VP F t b e (inj₁ refl)      eb = label-main img mainF VP t b e eb
+    label-home img mainF VP F t b e (inj₂ (ne , fe)) eb = label-called img mainF VP F t b e ne fe eb
+
+    landedOf : ∀ img F t b → LabelIn img F t b → Landed img (labOf (VFun.name F) t) (LabTail img F (VFun.name F) t b)
+    landedOf img F t b l = l
 
 ----------------------------------------------------------------------
 -- ★★ (D601) LABELS COUNTED: a label occurring once is where the scan lands
@@ -794,3 +810,6 @@ module ImageCnt (ldConst : ∀ {b} → Lit b → AbstractInstr) (ld : LdC ldCons
             (subst (λ z → cnt (labOf z t) (FL.IF.bodyC mainF mainF) ≤ 1) q (CN.bodyCnt mainF t mainF)))
       go (Relation.Nullary.no n) =
         subst (λ z → z + cnt (labOf o t) (funsC VP) ≤ 1) (sym (cnt-NL _ _ (FL.bodyNL-other mainF o t n))) (funsCnt VP o t nu)
+
+  cnt-in : ∀ img mainF VP o t → img ≡ progC mainF VP → NamesU (mainF ∷ VP) → cnt (labOf o t) img ≤ 1
+  cnt-in _ mainF VP o t refl nu = imageCnt mainF VP o t nu
