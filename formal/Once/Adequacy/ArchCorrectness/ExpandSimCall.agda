@@ -279,5 +279,5 @@ module _ (C : Classes) (small : 3 + count C ≤ rec-size)
         sz-alloc′ sz-free′ sz-chain′ (lab′ ImgL skip-img img) (jmp′ ImgL skip-img jmp-lbl) br′ brr′ no-lrec′ no-srec′ no-list′ em′ snd′ tb shows′
       where
         shows′ : FlatShows FS P′ start q
-        shows′ k = let (N , e , c) = fl k ; (m , ee , ec) = R.start-ev start refl refl refl G₁ N
-                   in m , trans ee e , λ z → Data.Nat.Properties.≤-trans (c z) ec
+        shows′ k = let (j , kj , N , e , c) = fl k ; (m , ee , ec) = R.start-ev start refl refl refl G₁ N
+                   in j , kj , m , trans ee e , λ z → Data.Nat.Properties.≤-trans (c z) ec

@@ -16,7 +16,7 @@
 
 {-# OPTIONS --guardedness #-}
 
-open import Data.Nat using (ℕ; zero; suc; _≤_; _+_)
+open import Data.Nat using (ℕ; zero; suc; _≤_; _+_; _*_)
 open import Data.Empty using (⊥; ⊥-elim)
 open import Data.List.Base using (List; []; _∷_; _++_; map)
 open import Data.Maybe using (Maybe; just; nothing)
@@ -37,7 +37,7 @@ open import Once.CCC.Machine.Flat using (module FlatMachine)
 open import Once.CCC.Codegen.FlatStepLemmas using (module FlatStepsAPI)
 import Once.IR.Semantics.Trace as TM
 open import Once.IR.Semantics.Out using (end-of-left; _▹_)
-open import Data.Nat.Properties using (+-comm; +-identityʳ; ≤-trans; m≤m+n)
+open import Data.Nat.Properties using (+-comm; +-identityʳ; ≤-trans; m≤m+n; m≤n*m; *-cancelˡ-≤)
 open import Data.List.Properties using (++-identityʳ)
 open import Once.Spec.Trace using (End; returned)
 import Once.Spec.Trace
@@ -133,7 +133,7 @@ module Gen {Γ} (ds : Defs Γ) (f₀ : LTm Γ One One) (Lw : Lowered {Mach} ds f
   open FlatState using (floc)
   open FlatStepsAPI {Mach} using (FlatSteps; Sound)
   open FlatEventTrace {Mach} using (flat-events; flat-ctrls; flat-events-steps; flat-events-step; chain-events; chain-log; chain-left; chain-ctrls; flat-ctrls-steps; chain-ctrls-≤)
-  open Lowered Lw using (image; start-fs; start-ending; start-log; ends; from-startC)
+  open Lowered Lw using (image; start-fs; start-ending; start-log; ends; rate; from-startC)
 
   obs : ℕ → TM.Run (Once.Denotation.Approx.Ap Data.Unit.⊤)
   obs = obsP ds f₀
@@ -180,9 +180,9 @@ module Gen {Γ} (ds : Defs Γ) (f₀ : LTm Γ One One) (Lw : Lowered {Mach} ds f
   -- ★★ THE FLAT THEOREM, relative to what is owed: at some fuel the flat run shows the meaning's
   -- events and end at the budget, and, where the budget cut it, a control step per unit
   -- (master's `flat-ends` and `flat-cut`, at one fuel)
-  Shows : ℕ → ℕ → Set
-  Shows k N = (flat-events (suc N) image start-fs ≡ (proj₁ (obs k) , endAp (proj₂ (obs k))))
-              × (endAp (proj₂ (obs k)) ≡ nothing → k ≤ flat-ctrls (suc N) image start-fs)
+  Shows : ℕ → ℕ → ℕ → Set
+  Shows j k N = (flat-events (suc N) image start-fs ≡ (proj₁ (obs j) , endAp (proj₂ (obs j))))
+              × (endAp (proj₂ (obs j)) ≡ nothing → k ≤ flat-ctrls (suc N) image start-fs)
 
   -- the flat run at a chain's length: its events, cut; its control steps
   private
@@ -196,19 +196,23 @@ module Gen {Γ} (ds : Defs Γ) (f₀ : LTm Γ One One) (Lw : Lowered {Mach} ds f
       subst (chain-ctrls fl ≤_) (trans (sym (flat-ctrls-steps fl 0)) (cong (λ z → flat-ctrls z image start-fs) (+-identityʳ N)))
             (m≤m+n (chain-ctrls fl) 0)
 
-  flat-top : ∀ k → Σ ℕ (Shows k)
-  flat-top k = by (Ran.run (R K)) refl (spends-plain (Ran.run (R K)) (Ran.spends (R K)) (o-uncut K)) (λ {mt} st e → BudgetSound.W.wtr-ios ι (Ran.trace (R K)) mt (sym e) (Ran.world (R K))) eE eO
+  -- (the budget the machine is to run for, at the lowering's rate)
+  scaled : ℕ → ℕ
+  scaled k = suc rate * k
+
+  flat-top : ∀ k → Σ ℕ λ j → k ≤ j × Σ ℕ (Shows j k)
+  flat-top k = scaled k , m≤n*m k (suc rate) , by (Ran.run (R K)) refl (spends-plain (Ran.run (R K)) (Ran.spends (R K)) (o-uncut K)) (λ {mt} st e → BudgetSound.W.wtr-ios ι (Ran.trace (R K)) mt (sym e) (Ran.world (R K))) eE eO
                     (λ ex → subst (K ≤_) (trans (cong (rounds (Ran.run (R K)) +_) (cut-zero (Ran.run (R K)) (Ran.spends (R K)) (o-uncut K) ex)) (+-identityʳ _))
                                   (spent-rounds (Ran.run (R K)) (Ran.spends (R K))))
     where
-      K  = k
-      eE = proj₁ (run-shows k)
-      eO = proj₂ (run-shows k)
+      K  = scaled k
+      eE = proj₁ (run-shows K)
+      eO = proj₂ (run-shows K)
       by : ∀ {o t} (run : Run ds f₀ mone mone 1 o t) → Ran.out (R K) ≡ o → Plain run
          → (∀ {mt sh U′} {c′ : Codeᴵ sh U′} {r′ : Ret U′ (One ∷ [] ∣ One ∷ [])} {m′ n′}
               (st : StepsI (mainᴵ ds f₀) []ʳ start 1 mt c′ r′ m′ n′) → ios mt ≡ ios t → WTr Wι [] mt (Ran.after (R K)))
-         → evsOf t ≡ proj₁ (obs k) → endO o ≡ endAp (proj₂ (obs k)) → (Exh o → k ≤ rounds run)
-         → Σ ℕ (Shows k)
+         → evsOf t ≡ proj₁ (obs K) → endO o ≡ endAp (proj₂ (obs K)) → (Exh o → K ≤ rounds run)
+         → Σ ℕ (Shows K k)
       -- (each `let` a record pattern: projections, no pattern-λ to infer — `case … of λ where` here cost ~8 s a clause)
       by {gives mone n′} {t} run _ pl ag ee eo _ =
         let (mt , st , _ , _ , _ , eio)       = image-noleak run pl
@@ -230,7 +234,7 @@ module Gen {Γ} (ds : Defs Γ) (f₀ : LTm Γ One One) (Lw : Lowered {Mach} ds f
         let (mt , sh , U′ , c′ , r′ , m′ , n′ , st , eio , rl) = image-cut run pl
             (N , fs′ , fl , lg , cc)                         = from-startC st (ag st eio)
         in N , trans (cut-events fl) (cong₂ _,_ (trans lg (trans (cong (map ioEvent) eio) ee)) eo) ,
-           λ _ → ≤-trans (kr tt) (≤-trans rl (≤-trans cc (cut-ctrls fl)))
+           λ _ → ≤-trans (*-cancelˡ-≤ (suc rate) (≤-trans (kr tt) (≤-trans rl cc))) (cut-ctrls fl)
 
   -- ★★ THE MACHINE NEVER FAULTS (master's `start-sound`): a running state the start reaches has not
   -- (`chain-left`); a halted one is where the world's run at a budget past it ends, unfaulted — were that
@@ -286,15 +290,16 @@ module Gen {Γ} (ds : Defs Γ) (f₀ : LTm Γ One One) (Lw : Lowered {Mach} ds f
               ⊎ (Σ ℕ λ N → Σ FlatState λ fs → Σ (FlatSteps image N start-fs fs) λ W → K ≤ chain-ctrls W)
 
     witness : ∀ K → Witness K
-    witness K = wb (Ran.run (R K)) (spends-plain (Ran.run (R K)) (Ran.spends (R K)) (o-uncut K))
+    witness k = wb (Ran.run (R K)) (spends-plain (Ran.run (R K)) (Ran.spends (R K)) (o-uncut K))
                     (λ {mt} st e → BudgetSound.W.wtr-ios ι (Ran.trace (R K)) mt (sym e) (Ran.world (R K)))
                     (λ ex → subst (K ≤_) (trans (cong (rounds (Ran.run (R K)) +_) (cut-zero (Ran.run (R K)) (Ran.spends (R K)) (o-uncut K) ex)) (+-identityʳ _))
                                   (spent-rounds (Ran.run (R K)) (Ran.spends (R K))))
       where
+        K = scaled k
         wb : ∀ {o t} (run : Run ds f₀ mone mone 1 o t) → Plain run
            → (∀ {mt sh U′} {c′ : Codeᴵ sh U′} {r′ : Ret U′ (One ∷ [] ∣ One ∷ [])} {m′ n′}
                 (st : StepsI (mainᴵ ds f₀) []ʳ start 1 mt c′ r′ m′ n′) → ios mt ≡ ios t → WTr Wι [] mt (Ran.after (R K)))
-           → (Exh o → K ≤ rounds run) → Witness K
+           → (Exh o → K ≤ rounds run) → Witness k
         wb {gives mone n′} run pl ag kr = case image-noleak run pl of λ where
           (mt , st , _ , _ , _ , eio) → case ends st (ag st eio) f-end of λ where
             (N , fs′ , fst , hlt , lg , (fs₀ , M , st₀ , r₀ , e)) → inj₁ (N , fs′ , fst , hlt , unfaulted {fs′ = fs′} st₀ r₀ (cong proj₂ e))
@@ -304,7 +309,7 @@ module Gen {Γ} (ds : Defs Γ) (f₀ : LTm Γ One One) (Lw : Lowered {Mach} ds f
         wb {stop Once.LinCore.Events.Semantics.exhausted} run pl ag kr = case image-cut run pl of λ where
           (mt , sh , U′ , c′ , r′ , m′ , n′ , st , eio , rl) →
             case from-startC st (ag st eio) of λ where
-              (N , fs′ , fl , lg , cc) → inj₂ (suc N , fs′ , fl , ≤-trans (kr tt) (≤-trans rl cc))
+              (N , fs′ , fl , lg , cc) → inj₂ (suc N , fs′ , fl , *-cancelˡ-≤ (suc rate) (≤-trans (kr tt) (≤-trans rl cc)))
 
   o-sound : Sound image start-fs
   o-sound {n} {fs′} P = by-halt (LocState.halted (floc fs′)) refl
@@ -386,11 +391,12 @@ module ExprApexL (tbl : List IRFun) (ir : Once.IR.IR Once.IRTy.Unit Once.IRTy.Un
       module G = Gen ds f₀ Lw (Linked.o-uncut ds f₀ wordOf w-int w-float decl)
 
     -- ★★ THE FLAT THEOREM AT MASTER'S MEANING, of the lowering's image from its start
-    flat-ir : ∀ k → Σ ℕ λ N → (flat-events (suc N) (Lowered.image Lw) (Lowered.start-fs Lw) ≡ (proj₁ (obsᴹ k) , endAp (proj₂ (obsᴹ k))))
-                             × (endAp (proj₂ (obsᴹ k)) ≡ nothing → k ≤ flat-ctrls (suc N) (Lowered.image Lw) (Lowered.start-fs Lw))
+    flat-ir : ∀ k → Σ ℕ λ j → k ≤ j × Σ ℕ λ N →
+                             (flat-events (suc N) (Lowered.image Lw) (Lowered.start-fs Lw) ≡ (proj₁ (obsᴹ j) , endAp (proj₂ (obsᴹ j))))
+                             × (endAp (proj₂ (obsᴹ j)) ≡ nothing → k ≤ flat-ctrls (suc N) (Lowered.image Lw) (Lowered.start-fs Lw))
     flat-ir k = case G.flat-top k of λ where
-      (N , e , c) → N , trans e (cong (λ r → (proj₁ r , endAp (proj₂ r))) (o-bridge k))
-                      , λ z → c (trans (cong (λ r → endAp (proj₂ r)) (o-bridge k)) z)
+      (j , kj , N , e , c) → j , kj , N , trans e (cong (λ r → (proj₁ r , endAp (proj₂ r))) (o-bridge j))
+                      , λ z → c (trans (cong (λ r → endAp (proj₂ r)) (o-bridge j)) z)
 
     -- ★ the machine never faults
     flat-sound : FlatStepsAPI.Sound {Mach} (Lowered.image Lw) (Lowered.start-fs Lw)

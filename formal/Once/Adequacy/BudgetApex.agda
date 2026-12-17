@@ -23,6 +23,8 @@ module Once.Adequacy.BudgetApex (tn : TargetNum) where
 open import Data.List.Base using ([]; _++_; map)
 open import Data.List.Properties using (map-++)
 open import Data.Maybe.Base using (nothing; just)
+open import Function.Base using (case_of_)
+import Data.Nat.Properties
 open import Data.Nat using (ℕ; suc; _≤_; s≤s)
 open import Data.Nat.Properties using (≤-pred; ≤-trans)
 open import Data.Product.Base using (Σ-syntax; ∃-syntax; _×_; _,_; proj₁; proj₂)
@@ -57,8 +59,9 @@ RanOutOf o₁ o₂ = proj₂ o₁ ≡ just exhausted × ∃[ rest ] (proj₁ o�
 
 BudgetFact⊑ : ∀ {S : Set} (δ : S → Step S) (c₀ : S) (ι : Interp) {X : Set} (m : T∞ X) → Set
 BudgetFact⊑ δ c₀ ι m =
-  ∀ k → Σ[ M ∈ ℕ ] ((Fuel.runN δ M c₀ ≡ obsAp (run ι [] (approx k m)))
-                     ⊎ RanOutOf (Fuel.runN δ M c₀) (obsAp (run ι [] (approx k m))))
+  ∀ k → Σ[ j ∈ ℕ ] k ≤ j ×
+        Σ[ M ∈ ℕ ] ((Fuel.runN δ M c₀ ≡ obsAp (run ι [] (approx j m)))
+                     ⊎ RanOutOf (Fuel.runN δ M c₀) (obsAp (run ι [] (approx j m))))
                   × (proj₂ (Fuel.runN δ M c₀) ≡ nothing → k ≤ suc M)
 
 budget-apex-⊑ : ∀ {S : Set} (δ : S → Step S) (c₀ : S) (ι : Interp) {X : Set} (m : T∞ X)
@@ -66,37 +69,39 @@ budget-apex-⊑ : ∀ {S : Set} (δ : S → Step S) (c₀ : S) (ι : Interp) {X 
               → Machine.trace δ c₀ ⊑ᵗ⟨ _≡_ ⟩ trT∞ ι [] m
 budget-apex-⊑ δ c₀ ι {X} m fact = Agree.agree-⊑ δ (δ∞ ι {X}) ag
   where
+    ≤-pred′ : ∀ {a b} → suc a ≤ b → a ≤ b
+    ≤-pred′ {b = suc b} (s≤s p) = Data.Nat.Properties.m≤n⇒m≤1+n p
+    rel′ : ∀ {j M n} → Fuel.runN (δ∞ ι {X}) n ([] , force m) ≡ obsAp (run ι [] (approx j m))
+         → (Fuel.runN δ M c₀ ≡ obsAp (run ι [] (approx j m)))
+           ⊎ RanOutOf (Fuel.runN δ M c₀) (obsAp (run ι [] (approx j m)))
+         → (Fuel.runN δ M c₀ ≡ Fuel.runN (δ∞ ι {X}) n ([] , force m))
+           ⊎ Agree.RanOutAt δ (δ∞ ι {X}) (Fuel.runN δ M c₀) (Fuel.runN (δ∞ ι {X}) n ([] , force m))
+    rel′ eN (inj₁ eM)                = inj₁ (trans eM (sym eN))
+    rel′ eN (inj₂ (ex , rest , req)) = inj₂ (ex , rest , trans req (sym (cong proj₁ eN)))
+
     ag : Agree.BudgetSub δ (δ∞ ι {X}) c₀ ([] , force m)
-    ag k with fact (suc k) | approx-run ι (suc k) [] m
-    ... | M , rel , cM | n , eN , cN =
-      M , n , rel′ rel , (λ c → ≤-pred (cM c)) , (λ c → ≤-pred′ (cN (trans (sym (cong proj₂ eN)) c)))
-      where
-        ≤-pred′ : ∀ {a b} → suc a ≤ b → a ≤ b
-        ≤-pred′ {b = suc b} (s≤s p) = Data.Nat.Properties.m≤n⇒m≤1+n p
-        rel′ : (Fuel.runN δ M c₀ ≡ obsAp (run ι [] (approx (suc k) m)))
-               ⊎ RanOutOf (Fuel.runN δ M c₀) (obsAp (run ι [] (approx (suc k) m)))
-             → (Fuel.runN δ M c₀ ≡ Fuel.runN (δ∞ ι {X}) n ([] , force m))
-               ⊎ Agree.RanOutAt δ (δ∞ ι {X}) (Fuel.runN δ M c₀) (Fuel.runN (δ∞ ι {X}) n ([] , force m))
-        rel′ (inj₁ eM)                = inj₁ (trans eM (sym eN))
-        rel′ (inj₂ (ex , rest , req)) = inj₂ (ex , rest , trans req (sym (cong proj₁ eN)))
+    ag k = case fact (suc k) of λ where
+      (j , kj , M , rel , cM) → case approx-run ι j [] m of λ where
+        (n , eN , cN) → M , n , rel′ {j} {M} {n} eN rel , (λ c → ≤-pred (cM c))
+                      , (λ c → ≤-pred′ (≤-trans kj (cN (trans (sym (cong proj₂ eN)) c))))
 
 -- THE FACT AT A BUDGET, from a run that agrees with the flat run or ran out
 -- after a prefix of its calls (the engine's `AgreeAt`, spelled out): the
 -- machine's fuelled run is the concrete run read as the Spec's calls, and the
 -- flat run so read is the meaning's budgeted run. One proof for every arch.
-budget-fact-of : ∀ {S : Set} (δ : S → Step S) (c₀ : S) (ι : Interp) {X : Set} (m : T∞ X) (k M c : ℕ)
+budget-fact-of : ∀ {S : Set} (δ : S → Step S) (c₀ : S) (ι : Interp) {X : Set} (m : T∞ X) (j k M c : ℕ)
                → (conc flatO : Out)
                → Fuel.runN δ M c₀ ≡ (map toEvent (proj₁ conc) , proj₂ conc)
-               → (map toEvent (proj₁ flatO) , proj₂ flatO) ≡ obsAp (run ι [] (approx k m))
-               → (proj₂ (obsAp (run ι [] (approx k m))) ≡ nothing → k ≤ c)
+               → (map toEvent (proj₁ flatO) , proj₂ flatO) ≡ obsAp (run ι [] (approx j m))
+               → (proj₂ (obsAp (run ι [] (approx j m))) ≡ nothing → k ≤ c)
                → ((conc ≡ flatO × c ≤ suc M) ⊎ Out.RanOutOf conc flatO)
-               → Σ[ M′ ∈ ℕ ] ((Fuel.runN δ M′ c₀ ≡ obsAp (run ι [] (approx k m)))
-                              ⊎ RanOutOf (Fuel.runN δ M′ c₀) (obsAp (run ι [] (approx k m))))
+               → Σ[ M′ ∈ ℕ ] ((Fuel.runN δ M′ c₀ ≡ obsAp (run ι [] (approx j m)))
+                              ⊎ RanOutOf (Fuel.runN δ M′ c₀) (obsAp (run ι [] (approx j m))))
                            × (proj₂ (Fuel.runN δ M′ c₀) ≡ nothing → k ≤ suc M′)
-budget-fact-of δ c₀ ι m k M c conc flatO eR eF cut (inj₁ (eq , b)) =
+budget-fact-of δ c₀ ι m j k M c conc flatO eR eF cut (inj₁ (eq , b)) =
   M , inj₁ E , λ nc → ≤-trans (cut (trans (sym (cong proj₂ E)) nc)) b
   where E = trans eR (trans (cong (λ o → map toEvent (proj₁ o) , proj₂ o) eq) eF)
-budget-fact-of δ c₀ ι m k M c conc flatO eR eF cut (inj₂ (ex , rest , req)) =
+budget-fact-of δ c₀ ι m j k M c conc flatO eR eF cut (inj₂ (ex , rest , req)) =
   M , inj₂ ( trans (cong proj₂ eR) ex
            , map toEvent rest
            , trans (cong (λ o → proj₁ o ++ map toEvent rest) eR)

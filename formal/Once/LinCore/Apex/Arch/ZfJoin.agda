@@ -84,8 +84,8 @@ open Once.LinCore.Jumps (fs-numerics FS) (fs-ffi FS) bw using (jump-of; jmp; Jmp
 
 shows-pw : ∀ {t t′} → Pointwise (Same M) t t′ → ∀ {s q} → FlatShows FS t s q → FlatShows FS t′ s q
 shows-pw {t} {t′} pw {s} fi k =
-  let (N , ev , ct) = fi k
-  in N , trans (Run.events-same pw (suc N) s) ev , (λ e → subst (k ≤_) (sym (Run.ctrls-same pw (suc N) s)) (ct e))
+  let (j , kj , N , ev , ct) = fi k
+  in j , kj , N , trans (Run.events-same pw (suc N) s) ev , (λ e → subst (k ≤_) (sym (Run.ctrls-same pw (suc N) s)) (ct e))
 
 ------------------------------------------------------------------------
 -- `Emitted`

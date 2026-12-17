@@ -76,11 +76,13 @@ obs-at : ∀ (FS : FrameSemantics) → IRProgram → ℕ → TM.Run (Ap ⊤)
 obs-at FS q k = TM.run (FrameSemantics.fs-interp FS) [] (approx k (runIR (fs-numerics FS) (fs-ffi FS) q))
 
 -- ★ the flat theorem of an image for a program: at every budget its flat run
--- shows the program's meaning, and runs as long as it does
+-- shows the program's meaning at that budget or a larger one, and runs as long as the budget (plan 0.159 P1: the
+-- larger one, since a round of the program may cost the machine less than a control step: the passes over VCode join blocks)
 FlatShows : ∀ (FS : FrameSemantics) → AbstractTrace → FlatMachine.FlatState {FS} → IRProgram → Set
 FlatShows FS image start q =
-  ∀ k → Σ ℕ λ N → (FlatEventTrace.flat-events {FS} (suc N) image start ≡ (proj₁ (obs-at FS q k) , endAp (proj₂ (obs-at FS q k))))
-                × (endAp (proj₂ (obs-at FS q k)) ≡ nothing → k ≤ FlatEventTrace.flat-ctrls {FS} (suc N) image start)
+  ∀ k → Σ ℕ λ j → k ≤ j × Σ ℕ λ N →
+      (FlatEventTrace.flat-events {FS} (suc N) image start ≡ (proj₁ (obs-at FS q j) , endAp (proj₂ (obs-at FS q j))))
+    × (endAp (proj₂ (obs-at FS q j)) ≡ nothing → k ≤ FlatEventTrace.flat-ctrls {FS} (suc N) image start)
 
 -- an external op's symbol is no block's (the file's table misses it), and the op is declared (plan 0.111 S4)
 ExtMiss : ∀ (FS : FrameSemantics) {P : Set} → (String → Maybe P) → AbstractTrace → Set

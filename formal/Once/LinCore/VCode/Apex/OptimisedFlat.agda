@@ -88,11 +88,12 @@ module ExprApexO (tbl : List IRFun) (ir : Once.IR.IR Once.IRTy.Unit Once.IRTy.Un
 
     -- ★★ THE FLAT THEOREM AT MASTER'S MEANING of the original program, of the
     -- optimised program's lowering (`ExprApexL.flat-ir`'s type)
-    flat-ir : ∀ k → Σ ℕ λ N → (flat-events (suc N) (Lowered.image Lw) (Lowered.start-fs Lw) ≡ (proj₁ (XL.obsᴹ k) , endAp (proj₂ (XL.obsᴹ k))))
-                             × (endAp (proj₂ (XL.obsᴹ k)) ≡ nothing → k ≤ flat-ctrls (suc N) (Lowered.image Lw) (Lowered.start-fs Lw))
+    flat-ir : ∀ k → Σ ℕ λ j → k ≤ j × Σ ℕ λ N →
+                             (flat-events (suc N) (Lowered.image Lw) (Lowered.start-fs Lw) ≡ (proj₁ (XL.obsᴹ j) , endAp (proj₂ (XL.obsᴹ j))))
+                             × (endAp (proj₂ (XL.obsᴹ j)) ≡ nothing → k ≤ flat-ctrls (suc N) (Lowered.image Lw) (Lowered.start-fs Lw))
     flat-ir k = case G.flat-top k of λ where
-      (N , e , c) → N , trans e (cong (λ r → (proj₁ r , endAp (proj₂ r))) (o-optᴹ k))
-                      , λ z → c (trans (cong (λ r → endAp (proj₂ r)) (o-optᴹ k)) z)
+      (j , kj , N , e , c) → j , kj , N , trans e (cong (λ r → (proj₁ r , endAp (proj₂ r))) (o-optᴹ j))
+                      , λ z → c (trans (cong (λ r → endAp (proj₂ r)) (o-optᴹ j)) z)
 
     -- ★ the machine never faults
     flat-sound : FlatStepsAPI.Sound {Mach} (Lowered.image Lw) (Lowered.start-fs Lw)

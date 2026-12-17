@@ -132,5 +132,5 @@ module _ (C : Classes) (small : 3 + count C ≤ rec-size)
                              (Once.CCC.Codegen.AllocExpandLeaves.img-labels {FS} {P} img jmp-lbl br-lbl brr-lbl))) tb (St.sound-start refl refl) shows
       where
         shows : FlatShows FS E start q
-        shows k = let (N , e , c) = fl k ; (m , ee , ec) = St.ev-start N
-                  in m , trans ee e , λ z → Data.Nat.Properties.≤-trans (c z) ec
+        shows k = let (j , kj , N , e , c) = fl k ; (m , ee , ec) = St.ev-start N
+                  in j , kj , m , trans ee e , λ z → Data.Nat.Properties.≤-trans (c z) ec
