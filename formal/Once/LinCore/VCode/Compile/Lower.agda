@@ -1206,24 +1206,77 @@ module Lowering (U : Univ)
   freeK true  x wC k = vpop (TreeNames.r x) ⨾ vfreec (TreeNames.l x) (TreeNames.r x) wC ⨾ k
   freeK false x wC k = k
 
-  -- ★★ THE WALK DOWN a tree, once (C2's): what is done at a node is the caller's (`nodeC`, ending in `nextC`), and so is
-  -- what is computed before the first. `cs`: the words carried beside each waiting child (pushed under it, popped after
-  -- it); `leaf`: what is done where a left branch ends, its blocks from `leafL` on, ending in a jump to `popL`; `rs`: the
-  -- answer's names
-  module TreeDown (own : Bool) (x wC p : ℕ) (qs cs : List ℕ) (leaf : ℕ → ℕ → List (VBlock ℕ)) (rs : List ℕ) where
-    open TreeNames x using (l; t)
+  -- how a node's other children wait: pushed in line where not null, or by blocks of their own (`load`: the child into
+  -- `t`; `push`: what waits for it, the child, words beside it, or the address it is at)
+  data Waiting : Set where
+    inLine : (wC : ℕ) → Waiting
+    apart  : (load push : ℕ → VCode ℕ → VCode ℕ) → Waiting
 
-    carries : Bool
-    carries = Data.Bool.not (Data.List.null cs)
+  -- ★★ THE WALK DOWN a tree, once (C2's): a node's work, its other children `qs` left waiting on the stack, on to the
+  -- first (`step`), and where that is null to the one that waits last (popped into `w`; `take`: from `w` to the child,
+  -- where it is not the child itself), until the null pushed at the start. The caller's: the start, which ends at the
+  -- node's work; `hs` blocks before a node's work (a test, its copy's cell), not run for the root; the work, ending in
+  -- `nextC`; `leaf`, the blocks where a left branch ends, and `fill`, done there and at a cut node; the end. The labels
+  -- are from `b` on, `afterL` the first free
+  module TreeDown (x b hs : ℕ) (wt : Waiting) (step fill : VCode ℕ → VCode ℕ) (w : ℕ) (take : Maybe (VCode ℕ → VCode ℕ))
+                  (qs : List ℕ) (leaf : ℕ → ℕ → List (VBlock ℕ)) where
+    open TreeNames x using (t)
 
-    -- (a child with words beside it is tested and pushed by blocks of its own, two for each)
-    waitsN leavesN : ℕ
-    waitsN  = if carries then 2 * Data.List.length qs else 0
+    waitsN : Waiting → ℕ
+    waitsN (inLine wC)       = 0
+    waitsN (apart load push) = 2 * Data.List.length qs
+
+    leavesN takeN : ℕ
     leavesN = Data.List.length (leaf 0 0)
+    takeN   = Data.Maybe.maybe′ (λ _ → 1) 0 take
 
-    startL nodeL leafL popL takeL endL nullL′ : ℕ
-    startL = 0 ; nodeL = 1 ; leafL = 2 + waitsN ; popL = leafL + leavesN ; takeL = suc popL
-    endL = if carries then suc takeL else takeL ; nullL′ = suc endL
+    headL nodeL waitL leafL popL takeL endL afterL : ℕ
+    headL = suc b ; nodeL = headL + hs ; waitL = suc nodeL ; leafL = waitL + waitsN wt ; popL = leafL + leavesN
+    takeL = suc popL ; endL = takeL + takeN ; afterL = suc endL
+
+    stepC popC : VCode ℕ
+    stepC = step (brt x (if leavesN ≡ᵇ 0 then popL else leafL) [] headL [])
+    popC  = fill (vpop w ⨾ brt w endL [] (if takeN ≡ᵇ 0 then headL else takeL) [])
+
+    inLines : ℕ → List ℕ → VCode ℕ
+    inLines wC []       = stepC
+    inLines wC (q ∷ qs) = vpushz x (cellOff wC q) ⨾ inLines wC qs
+
+    module Apart (load push : ℕ → VCode ℕ → VCode ℕ) where
+      waits : ℕ → List ℕ → VCode ℕ
+      waits n []       = stepC
+      waits n (q ∷ qs) = load q (brt t (suc n) [] n [])
+      blocks : ℕ → List ℕ → List (VCode ℕ)
+      blocks n []       = []
+      blocks n (q ∷ qs) = push q (jmp (suc n) []) ∷ waits (2 + n) qs ∷ blocks (2 + n) qs
+
+    waitC : Waiting → VCode ℕ
+    waitC (inLine wC)       = inLines wC qs
+    waitC (apart load push) = Apart.waits load push waitL qs
+
+    waitBs : Waiting → List (VCode ℕ)
+    waitBs (inLine wC)       = []
+    waitBs (apart load push) = Apart.blocks load push waitL qs
+
+    nextC : VCode ℕ
+    nextC = waitC wt
+
+    blocks : (ℕ → VCode ℕ) → List (VCode ℕ) → VCode ℕ → VCode ℕ → List (VBlock ℕ)
+    blocks start heads nodeC endC =
+      Data.List.map (vblock []) (start nodeL ∷ heads ++ nodeC ∷ waitBs wt)
+      ++ leaf leafL popL
+      ++ Data.List.map (vblock []) (popC ∷ Data.Maybe.maybe′ (λ f → f (jmp headL []) ∷ []) [] take ++ endC ∷ [])
+
+  noLeaf : ℕ → ℕ → List (VBlock ℕ)
+  noLeaf _ _ = []
+
+  asIs : VCode ℕ → VCode ℕ
+  asIs k = k
+
+  -- the walk over a tree only read, or freed on the way (`own`: each node linked, the chain freed at the end). `cs`: the
+  -- words carried beside each waiting child (pushed under it, popped after it); `rs`: the answer's names
+  module TreeRead (own : Bool) (x wC p : ℕ) (qs cs : List ℕ) (leaf : ℕ → ℕ → List (VBlock ℕ)) (rs : List ℕ) where
+    open TreeNames x using (l; t)
 
     pushes pops : List ℕ → VCode ℕ → VCode ℕ
     pushes []       k = k
@@ -1231,45 +1284,33 @@ module Lowering (U : Univ)
     pops   []       k = k
     pops   (c ∷ cs) k = pops cs (vpop c ⨾ k)
 
+    waiting : List ℕ → Waiting
+    waiting []       = inLine wC
+    waiting (c ∷ cs) = apart (λ q k → vld t x (cellOff wC q) ⨾ k) (λ q k → pushes (c ∷ cs) (vpush t ⨾ k))
+
+    taken : List ℕ → Maybe (VCode ℕ → VCode ℕ)
+    taken []       = nothing
+    taken (c ∷ cs) = just (pops (c ∷ cs))
+
+    module D = TreeDown x 0 0 (waiting cs) (λ k → linkK own x wC (vld x x (cellOff wC p) ⨾ k)) asIs x (taken cs) qs leaf
+
     -- (the null that ends the walk: owned, the link of the first node met, a null too)
     stopK : Bool → VCode ℕ → VCode ℕ
     stopK true  k = vpush l ⨾ k
     stopK false k = vtag t nullTag ⨾ vpush t ⨾ k
 
-    entryC stepC nextC popC endC : VCode ℕ
-    entryC = brt x nullL′ [] startL []
-    stepC  = linkK own x wC (vld x x (cellOff wC p) ⨾ brt x (if leavesN ≡ᵇ 0 then popL else leafL) [] nodeL [])
-    popC   = vpop x ⨾ brt x endL [] (if carries then takeL else nodeL) []
-    endC   = freeK own x wC (ret rs)
+    entryC nextC : VCode ℕ
+    entryC = brt x D.afterL [] 0 []
+    nextC  = D.nextC
 
-    -- the children that wait, the next block `n`
-    waits : List ℕ → VCode ℕ → VCode ℕ
-    waits []       k = k
-    waits (q ∷ qs) k = vpushz x (cellOff wC q) ⨾ waits qs k
-    waitAt : ℕ → List ℕ → VCode ℕ
-    waitAt n []       = stepC
-    waitAt n (q ∷ qs) = vld t x (cellOff wC q) ⨾ brt t (suc n) [] n []
-    waitBs : ℕ → List ℕ → List (VCode ℕ)
-    waitBs n []       = []
-    waitBs n (q ∷ qs) = pushes cs (vpush t ⨾ jmp (suc n) []) ∷ waitAt (2 + n) qs ∷ waitBs (2 + n) qs
-
-    nextC = if carries then waitAt 2 qs else waits qs stepC
-
-    startC : (VCode ℕ → VCode ℕ) → VCode ℕ
-    startC first = rootK own x wC (first (stopK own (jmp nodeL [])))
-
+    -- `first`: what is computed before the first node
     blocks : (VCode ℕ → VCode ℕ) → VCode ℕ → List (VBlock ℕ)
     blocks first nodeC =
-      Data.List.map (vblock []) (startC first ∷ nodeC ∷ (if carries then waitBs 2 qs else []))
-      ++ leaf leafL popL
-      ++ Data.List.map (vblock []) (popC ∷ (if carries then pops cs (jmp nodeL []) ∷ [] else []) ++ endC ∷ ret rs ∷ [])
-
-  noLeaf : ℕ → ℕ → List (VBlock ℕ)
-  noLeaf _ _ = []
+      D.blocks (λ n → rootK own x wC (first (stopK own (jmp n [])))) [] nodeC (freeK own x wC (ret rs)) ++ vblock [] (ret rs) ∷ []
 
   module TreeSumCode (own : Bool) (x wC p : ℕ) (qs : List ℕ) (add : SV) where
     open TreeNames x
-    open module D = TreeDown own x wC p qs [] noLeaf (acc ∷ []) using (nextC)
+    open module D = TreeRead own x wC p qs [] noLeaf (acc ∷ []) using (nextC)
 
     loads : List ℕ → VCode ℕ → VCode ℕ
     loads []       k = k
@@ -1291,7 +1332,7 @@ module Lowering (U : Univ)
 
     -- the function, its parameters given
     fn : ℕ → Nm → ℕ → List SV → Maybe (VFun ℕ)
-    fn j ps n es = Data.Maybe.map (λ q → mkFun (e-fn (nameOf j)) ps (vlit {b = int} acc (+_ zero) ⨾ D.entryC , st (proj₂ q) (D.blocks (λ k → k) (proj₁ q))))
+    fn j ps n es = Data.Maybe.map (λ q → mkFun (e-fn (nameOf j)) ps (vlit {b = int} acc (+_ zero) ⨾ D.entryC , st (proj₂ q) (D.blocks asIs (proj₁ q))))
                                   (terms es (flds + n) (λ _ → nextC))
 
   -- the depth carried: a level down at a node (`is`, its answer `dr`), the greatest kept where a branch ends (`gs`, its
@@ -1302,7 +1343,7 @@ module Lowering (U : Univ)
     deepest : ℕ → ℕ → List (VBlock ℕ)
     deepest n popL = vblock [] (seqI gs (brt g popL [] (suc n) [])) ∷ vblock [] (vmov acc d ⨾ jmp popL []) ∷ []
 
-    module D = TreeDown own x wC p (q ∷ []) (d ∷ []) deepest (acc ∷ [])
+    module D = TreeRead own x wC p (q ∷ []) (d ∷ []) deepest (acc ∷ [])
 
     fn : ℕ → Nm → ℕ → VFun ℕ
     fn j ps fr = mkFun (e-fn (nameOf j)) ps
@@ -1385,21 +1426,6 @@ module Lowering (U : Univ)
       Data.Maybe.map (λ q → loads (missing have (readsF e [])) ++ proj₁ q , proj₂ q)
                      (put m i (svCE e (envF flds) fr) (intoCopy (have ++ readsF e []) ws))
 
-    -- WAITING children `qs`: each block ends at the next's push or past it, at `nextL` after the last; their labels
-    -- from `w₀` on, two each
-    module Waits (w₀ nextL : ℕ) (wait : ℕ → VCode ℕ → VCode ℕ) (push : ℕ → VCode ℕ → VCode ℕ) where
-      pushL : ℕ → ℕ
-      pushL zero    = w₀
-      pushL (suc i) = suc (suc (pushL i))
-
-      waits : ℕ → List ℕ → VCode ℕ
-      waits i []       = jmp nextL []
-      waits i (q ∷ qs) = wait q (brt t (suc (pushL i)) [] (pushL i) [])
-
-      blocks : ℕ → List ℕ → List (VBlock ℕ)
-      blocks i []       = []
-      blocks i (q ∷ qs) = vblock [] (push q (jmp (suc (pushL i)) [])) ∷ vblock [] (waits (suc i) qs) ∷ blocks (suc i) qs
-
     -- the address of the word of cell `c` for field `q`, pushed
     pushAddr : ℕ → ℕ → VCode ℕ → VCode ℕ
     pushAddr c q k = at (off q)
@@ -1419,64 +1445,45 @@ module Lowering (U : Univ)
     fun : ℕ → Nm → VCode ℕ → ℕ → List (VBlock ℕ) → VFun ℕ
     fun j ps e fr blocks = mkFun (e-fn (nameOf j)) ps (e , st fr blocks)
 
+    -- an owned node's children, where the node's words are written already: child `q` into `y`
+    childK : ℕ → ℕ → VCode ℕ → VCode ℕ
+    childK y q k = if src q ≡ᵇ q then vld y x (off q) ⨾ k else vmov y (flds + src q) ⨾ k
+
     -- ★ OWNED, every node kept (bench/cata/hand/tree-map.s, tree-mirror.s, at CHAIN): the waiting children pushed
     mapOwned : ℕ → Nm → Maybe (VFun ℕ)
     mapOwned j ps = Data.Maybe.map mk (inPlace [] (flds + wC))
       where
-        startL nodeL nextL popL endL nullL′ : ℕ
-        startL = 0 ; nodeL = 1 ; nextL = 2 ; popL = 3 ; endL = 4 ; nullL′ = 5
-        wait : ℕ → VCode ℕ → VCode ℕ
-        wait q k = if src q ≡ᵇ q then vld t x (off q) ⨾ k else vmov t (flds + src q) ⨾ k
-        open module W = Waits 6 nextL wait (λ q k → vpush t ⨾ k)
-        first : VCode ℕ → VCode ℕ
-        first k = if src p ≡ᵇ p then vld x x (off p) ⨾ k else vmov x (flds + src p) ⨾ k
+        module D = TreeDown x 0 0 (apart (childK t) (λ q k → vpush t ⨾ k)) (childK x p) asIs x nothing qs noLeaf
         mk : List (VIns ℕ) × ℕ → VFun ℕ
-        mk (is , fr) = fun j ps (brt x nullL′ [] startL []) fr
-          (bs ( (vmov m x ⨾ vtag t nullTag ⨾ vpush t ⨾ jmp nodeL [])
-              ∷ seqI is (W.waits 0 qs)
-              ∷ first (brt x popL [] nodeL [])
-              ∷ (vpop x ⨾ brt x endL [] nodeL [])
-              ∷ ret (m ∷ [])
-              ∷ ret (x ∷ []) ∷ []) ++ W.blocks 0 qs)
+        mk (is , fr) = fun j ps (brt x D.afterL [] 0 []) fr
+          (D.blocks (λ n → vmov m x ⨾ vtag t nullTag ⨾ vpush t ⨾ jmp n []) [] (seqI is D.nextC) (ret (m ∷ []))
+           ++ bs (ret (x ∷ []) ∷ []))
 
     -- ★ OWNED, under a test (tree-prune.s at CHAIN): a waiting child is pushed as its link's address, so that a cut one
-    -- is nulled there. A cut tree is freed by C2's walk in line, over a null of its own. The root has no link: it is
-    -- tested before the loop.
+    -- is nulled there. A cut tree is freed by the walk again (`F`), in line, over a null of its own. The root has no link:
+    -- it is tested before the loop.
     pruneOwned : ℕ → Nm → SV → Bool → Maybe (VFun ℕ)
     pruneOwned j ps c inr =
       code1 (svCE c (envF flds) (flds + wC)) λ rs rg fr →
       code1 (svCE c (envF flds) fr) λ ts g fr′ →
       Data.Maybe.map (mk rs rg ts g) (inPlace (readsF c []) fr′)
       where
-        startL rcutL testL nodeL nextL popL takeL cutL freeL fnodeL fpopL fendL endL nullL′ : ℕ
-        startL = 0 ; rcutL = 1 ; testL = 2 ; nodeL = 3 ; nextL = 4 ; popL = 5 ; takeL = 6 ; cutL = 7
-        freeL = 8 ; fnodeL = 9 ; fpopL = 10 ; fendL = 11 ; endL = 12 ; nullL′ = 13
-        wait : ℕ → VCode ℕ → VCode ℕ
-        wait q k = if src q ≡ᵇ q then vld t x (off q) ⨾ k else vmov t (flds + src q) ⨾ k
-        open module W = Waits 14 nextL wait (pushAddr x)
-        first : VCode ℕ → VCode ℕ
-        first k = vaddr h x (off p) ⨾ (if src p ≡ᵇ p then vld x x (off p) ⨾ k else vmov x (flds + src p) ⨾ k)
-        fwaits : List ℕ → VCode ℕ → VCode ℕ
-        fwaits []       k = k
-        fwaits (q ∷ qs) k = vpushz x (off q) ⨾ fwaits qs k
+        module D = TreeDown x 0 1 (apart (childK t) (pushAddr x)) (λ k → vaddr h x (off p) ⨾ childK x p k) asIs
+                            h (just (λ k → vld x h 0 ⨾ k)) qs noLeaf
+        nullL′ rcutL cutL freeL : ℕ
+        nullL′ = D.afterL ; rcutL = suc nullL′ ; cutL = suc rcutL ; freeL = suc cutL
+        module F = TreeDown x freeL 0 (inLine wC) (λ k → vst x cellLink l ⨾ vmov l x ⨾ vld x x (off p) ⨾ k) asIs x nothing qs noLeaf
         -- (the root's test `rs`, the loop's again under names of its own: an op takes a literal in line where the
         -- literal's name is used once)
         mk : List (VIns ℕ) → ℕ → List (VIns ℕ) → ℕ → List (VIns ℕ) × ℕ → VFun ℕ
-        mk rs rg ts g (is , fr) = fun j ps (brt x nullL′ [] startL []) fr
-          (bs ( (vmov m x ⨾ vtag t nullTag ⨾ vpush t ⨾ seqI (tests rs) (way inr rg nodeL rcutL))
-              ∷ (vtag m nullTag ⨾ jmp freeL [])
-              ∷ seqI (tests ts) (way inr g nodeL cutL)
-              ∷ seqI is (W.waits 0 qs)
-              ∷ first (brt x popL [] testL [])
-              ∷ (vpop h ⨾ brt h endL [] takeL [])
-              ∷ (vld x h 0 ⨾ jmp testL [])
-              ∷ (vtag t nullTag ⨾ vst h 0 t ⨾ jmp freeL [])
-              ∷ (vmov r x ⨾ vtag l nullTag ⨾ vpush l ⨾ jmp fnodeL [])
-              ∷ fwaits qs (vst x cellLink l ⨾ vmov l x ⨾ vld x x (off p) ⨾ brt x fpopL [] fnodeL [])
-              ∷ (vpop x ⨾ brt x fendL [] fnodeL [])
-              ∷ (vfreec l r wC ⨾ jmp popL [])
-              ∷ ret (m ∷ [])
-              ∷ ret (x ∷ []) ∷ []) ++ W.blocks 0 qs)
+        mk rs rg ts g (is , fr) = fun j ps (brt x nullL′ [] 0 []) fr
+          (D.blocks (λ n → vmov m x ⨾ vtag t nullTag ⨾ vpush t ⨾ seqI (tests rs) (way inr rg n rcutL))
+                    (seqI (tests ts) (way inr g D.nodeL cutL) ∷ [])
+                    (seqI is D.nextC) (ret (m ∷ []))
+           ++ bs ( ret (x ∷ [])
+                 ∷ (vtag m nullTag ⨾ jmp freeL [])
+                 ∷ (vtag t nullTag ⨾ vst h 0 t ⨾ jmp freeL []) ∷ [])
+           ++ F.blocks (λ n → vmov r x ⨾ vtag l nullTag ⨾ vpush l ⨾ jmp n []) [] F.nextC (vfreec l r wC ⨾ jmp D.popL []))
           where
             tests : List (VIns ℕ) → List (VIns ℕ)
             tests ts = loads (readsF c []) ++ ts
@@ -1489,37 +1496,32 @@ module Lowering (U : Univ)
     copied : ℕ → Nm → Maybe (SV × Bool) → Maybe (VFun ℕ)
     copied j ps keep = by keep
       where
-        startL nodeL bodyL nextL popL takeL endL nullL′ w₀ : ℕ
-        startL = 0 ; nodeL = 1 ; bodyL = 2 ; nextL = 3 ; popL = 4 ; takeL = 5 ; endL = 6 ; nullL′ = 7 ; w₀ = 8
-        wait : ℕ → VCode ℕ → VCode ℕ
-        wait q k = vld t x (off (src q)) ⨾ vst m (off q) t ⨾ k
-        open module W = Waits w₀ nextL wait (pushAddr m)
-        rtestL testL cutL rcutL : ℕ
-        rtestL = W.pushL (Data.List.length qs) ; testL = suc rtestL ; cutL = 2 + rtestL ; rcutL = 3 + rtestL
-        mk : ℕ → ℕ → List (VBlock ℕ) → List (VIns ℕ) × ℕ → VFun ℕ
-        mk rootL headL more (is , fr) = fun j ps (brt x nullL′ [] rootL []) fr
-          (bs ( (valloc m wC ⨾ vpush m ⨾ vtag t nullTag ⨾ vpush t ⨾ jmp bodyL [])
-              ∷ (valloc m wC ⨾ vst h 0 m ⨾ jmp bodyL [])
-              ∷ seqI is (W.waits 0 qs)
-              ∷ (vaddr h m (off p) ⨾ vld x x (off (src p)) ⨾ brt x popL [] headL [])
-              ∷ (vst h 0 x ⨾ vpop h ⨾ brt h endL [] takeL [])
-              ∷ (vld x h 0 ⨾ jmp headL [])
-              ∷ (vpop m ⨾ ret (m ∷ []))
-              ∷ ret (x ∷ []) ∷ []) ++ W.blocks 0 qs ++ more)
+        module D (hs : ℕ) = TreeDown x 0 hs (apart (λ q k → vld t x (off (src q)) ⨾ vst m (off q) t ⨾ k) (pushAddr m))
+                                     (λ k → vaddr h m (off p) ⨾ vld x x (off (src p)) ⨾ k) (λ k → vst h 0 x ⨾ k)
+                                     h (just (λ k → vld x h 0 ⨾ k)) qs noLeaf
+        -- `tests`: the blocks before a node's copy, `root`: the first label, `more`: the blocks after
+        mk : (tests : List (VCode ℕ)) → (root : ℕ) → List (VCode ℕ) → List (VIns ℕ) × ℕ → VFun ℕ
+        mk tests rootL more (is , fr) = fun j ps (brt x W.afterL [] rootL []) fr
+          (W.blocks (λ n → valloc m wC ⨾ vpush m ⨾ vtag t nullTag ⨾ vpush t ⨾ jmp n [])
+                    (tests ++ (valloc m wC ⨾ vst h 0 m ⨾ jmp W.nodeL []) ∷ [])
+                    (seqI is W.nextC) (vpop m ⨾ ret (m ∷ []))
+           ++ bs (ret (x ∷ []) ∷ more))
+          where module W = D (suc (Data.List.length tests))
         tested : SV → Bool → Maybe (VFun ℕ)
         tested c inr =
           code1 (svCE c (envF flds) (flds + wC)) λ rs rg fr →
           code1 (svCE c (envF flds) fr) λ ts g fr′ →
-          Data.Maybe.map (mk rtestL testL (more rs rg ts g)) (intoCopy (readsF c []) words fr′)
+          Data.Maybe.map (mk (test ts g 2 cutL ∷ []) rtestL (more rs rg)) (intoCopy (readsF c []) words fr′)
           where
-            more : List (VIns ℕ) → ℕ → List (VIns ℕ) → ℕ → List (VBlock ℕ)
-            more rs rg ts g =
-              bs ( seqI (loads (readsF c []) ++ rs) (way inr rg startL rcutL)
-                 ∷ seqI (loads (readsF c []) ++ ts) (way inr g nodeL cutL)
-                 ∷ (vtag x nullTag ⨾ jmp popL [])
-                 ∷ (vtag x nullTag ⨾ ret (x ∷ [])) ∷ [])
+            module W = D 2
+            rtestL cutL rcutL : ℕ
+            rtestL = suc W.afterL ; cutL = suc rtestL ; rcutL = suc cutL
+            test : List (VIns ℕ) → ℕ → ℕ → ℕ → VCode ℕ
+            test ts g keepL cutL = seqI (loads (readsF c []) ++ ts) (way inr g keepL cutL)
+            more : List (VIns ℕ) → ℕ → List (VCode ℕ)
+            more rs rg = test rs rg 0 rcutL ∷ (vtag x nullTag ⨾ jmp W.popL []) ∷ (vtag x nullTag ⨾ ret (x ∷ [])) ∷ []
         by : Maybe (SV × Bool) → Maybe (VFun ℕ)
-        by nothing          = Data.Maybe.map (mk startL nodeL []) (intoCopy [] words (flds + wC))
+        by nothing          = Data.Maybe.map (mk [] 0 []) (intoCopy [] words (flds + wC))
         by (just (c , inr)) = tested c inr
 
     written : Bool → ℕ → Nm → Maybe (SV × Bool) → Maybe (VFun ℕ)
@@ -1897,8 +1899,8 @@ module Lowering (U : Univ)
   treeFreeOr : ℕ → LF → Maybe (ℕ × List ℕ) → VFun ℕ → VFun ℕ
   treeFreeOr j F (just (p , qs)) dflt =
     let wC = cellW (muLay F) (wsz (LF∙ F (μt F)))
-        module D = TreeDown true 0 wC p qs [] noLeaf []
-    in mkFun (e-fn (nameOf j)) (0 ∷ []) (D.entryC , st 3 (D.blocks (λ k → k) D.nextC))
+        module D = TreeRead true 0 wC p qs [] noLeaf []
+    in mkFun (e-fn (nameOf j)) (0 ∷ []) (D.entryC , st 3 (D.blocks asIs D.nextC))
   treeFreeOr j F nothing         dflt = dflt
 
   -- ★ block `j`'s function: a schema where its fold's verdict is an arm (T1 c), else the image's code.
