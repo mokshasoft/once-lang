@@ -47,6 +47,7 @@ import qualified MAlonzo.Code.Once.LinCore.Linearity.Linear
 import qualified MAlonzo.Code.Once.LinCore.VCode.Compile.Accumulate
 import qualified MAlonzo.Code.Once.LinCore.VCode.Compile.Dead
 import qualified MAlonzo.Code.Once.LinCore.VCode.Compile.Emit
+import qualified MAlonzo.Code.Once.LinCore.VCode.Compile.EntryTest
 import qualified MAlonzo.Code.Once.LinCore.VCode.Compile.High
 import qualified MAlonzo.Code.Once.LinCore.VCode.Compile.LiveFunctions
 import qualified MAlonzo.Code.Once.LinCore.VCode.Compile.Lower
@@ -294,12 +295,15 @@ d_passA_110 ::
   MAlonzo.Code.Once.LinCore.VCode.Syntax.T_VFun_228
 d_passA_110 v0 v1
   = coe
-      MAlonzo.Code.Once.LinCore.VCode.Compile.Dead.d_deadA_444 (coe v0)
+      MAlonzo.Code.Once.LinCore.VCode.Compile.EntryTest.d_testF_556
+      (coe v0)
       (coe
-         MAlonzo.Code.Once.LinCore.VCode.Compile.Sink.d_sinkF_658 (coe v0)
+         MAlonzo.Code.Once.LinCore.VCode.Compile.Dead.d_deadA_444 (coe v0)
          (coe
-            MAlonzo.Code.Once.LinCore.VCode.Compile.Simplify.d_simpF_2428
-            (coe v0) (coe v1)))
+            MAlonzo.Code.Once.LinCore.VCode.Compile.Sink.d_sinkF_658 (coe v0)
+            (coe
+               MAlonzo.Code.Once.LinCore.VCode.Compile.Simplify.d_simpF_2428
+               (coe v0) (coe v1))))
 -- Once.LinCore.Compile.ImageAndFile.passB
 d_passB_116 ::
   MAlonzo.Code.Once.Spec.Numerics.T_TargetNum_6 ->

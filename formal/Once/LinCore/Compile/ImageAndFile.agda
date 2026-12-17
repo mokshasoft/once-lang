@@ -40,6 +40,7 @@ import Once.LinCore.VCode.Compile.Lower
 import Once.LinCore.VCode.Compile.Accumulate
 import Once.LinCore.VCode.Compile.Emit
 import Once.LinCore.VCode.Compile.High
+import Once.LinCore.VCode.Compile.EntryTest
 import Once.LinCore.VCode.Compile.Sink
 import Once.LinCore.VCode.Compile.Simplify
 import Once.LinCore.VCode.Compile.LiveFunctions
@@ -131,7 +132,8 @@ ownLists one fs = Data.Bool.not one Data.Bool.∧ Once.CCC.Codegen.AllocExpandCl
 
 -- the VCode passes of one function; then those that read the target's registers and the lists' choice
 passA : Once.LinCore.VCode.Syntax.VFun fmt ℕ → Once.LinCore.VCode.Syntax.VFun fmt ℕ
-passA g = Once.LinCore.VCode.Compile.Dead.deadA fmt (Once.LinCore.VCode.Compile.Sink.sinkF fmt (Once.LinCore.VCode.Compile.Simplify.simpF fmt g))
+-- (the entry's test read once the copies before it are gone)
+passA g = Once.LinCore.VCode.Compile.EntryTest.testF fmt (Once.LinCore.VCode.Compile.Dead.deadA fmt (Once.LinCore.VCode.Compile.Sink.sinkF fmt (Once.LinCore.VCode.Compile.Simplify.simpF fmt g)))
 
 -- (each of the functions after `passA` and the lists' choice an ARGUMENT, so computed once, not per function: an
 -- Agda `let` is substituted, B8)

@@ -109,6 +109,7 @@ library
       MAlonzo.Code.Once.LinCore.VCode.Compile.Check
       MAlonzo.Code.Once.LinCore.VCode.Syntax
       MAlonzo.Code.Once.LinCore.VCode.Compile.Emit
+      MAlonzo.Code.Once.LinCore.VCode.Compile.EntryTest
       MAlonzo.Code.Once.LinCore.VCode.Compile.Sink
       MAlonzo.Code.Once.LinCore.VCode.Compile.Simplify
       MAlonzo.Code.Once.LinCore.VCode.Compile.Dead
