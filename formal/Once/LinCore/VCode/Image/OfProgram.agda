@@ -53,6 +53,7 @@ open import Once.LinCore.VCode.Check.Soundness (fs-numerics FS) using (lookupF; 
 import Once.LinCore.VCode.Check.Program
 open import Once.LinCore.VCode.Image.EveryInstruction (fs-numerics FS) {FS}
 open import Once.LinCore.VCode.Image.EmittedFields (fs-numerics FS) {FS} using (Made; made; Known; known; knownF; module E)
+open import Once.LinCore.VCode.Image.Ops (fs-numerics FS) bw {FS} using (OpIn; OpsIn)
 open import Once.LinCore.VCode.Image.SymbolsAny (fs-numerics FS) (fs-ffi FS) bw {FS} using (FunOK)
 open import Once.LinCore.VCode.Image.FreeLeaves (fs-numerics FS) (fs-ffi FS) bw {FS} using (StackI)
 import Data.Bool.ListAction
@@ -72,15 +73,6 @@ import Once.LinCore.VCode.Image.FreeLeaves
 import Once.LinCore.VCode.Image.SymbolsAny
 
 open FlatMachine {FS} using (fetch; fetch-All; find-entry)
-
--- ★ every op one of `U`'s, as the lowering writes it (a comparison as its block)
-OpIn : Univ → VIns ℕ → Set
-OpIn U (vop s as rs) = Σ Sig λ s′ → s′ ∈ Univ.ops U × s ≡ opSig s′ (cmpOf s′)
-{-# CATCHALL #-}
-OpIn U _             = ⊤
-
-OpsIn : Univ → VFun ℕ → List (VFun ℕ) → Set
-OpsIn U mainF VP = AllF (OpIn U) mainF × All (AllF (OpIn U)) VP
 
 private
   ∧-l : ∀ {a b} → a ∧ b ≡ true → a ≡ true

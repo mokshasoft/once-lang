@@ -1,0 +1,63 @@
+-- SPDX-License-Identifier: AGPL-3.0-or-later
+-- Copyright (C) 2025-2026 Jonas Claesson
+
+------------------------------------------------------------------------
+-- Once.LinCore.VCode.Passes.Owed — plan 0.159 (P1–P11): ★★ WHAT THE PASSES OWE, as postulates in one place.
+--
+-- Between the lowering's program (simulated from the source, `VCode.Apex.MachineWorld`) and the one emitted
+-- (`VCode.Passes.Compiled`) stand the passes: simplify, sink, dead code, entry test, the loops taken, live functions.
+--   * `ops-kept`: they add no op;
+--   * `follows`: a covered program still follows the source: its run, from its start, gives the source's events.
+-- Each pass's proof discharges its part; the module goes with the last, before the branch lands on master.
+------------------------------------------------------------------------
+
+{-# OPTIONS --guardedness #-}
+
+open import Once.CCC.FrameSemantics using (FrameSemantics; fs-numerics; fs-ffi)
+
+module Once.LinCore.VCode.Passes.Owed (FS : FrameSemantics) where
+
+open import Data.List.Base using ([])
+open import Data.List.Membership.Propositional using (_∈_)
+open import Data.Nat.Base using (ℕ; _≤_)
+open import Data.Product.Base using (Σ; _×_)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_)
+open import Once.CCC.Machine.SMCore using (RegOps; Registers)
+open import Once.Denotation.Program using (Declared-at)
+open import Once.SigOp.Info using (SigOpInfo)
+open import Once.LinCore.Compile.Loader using (bw; ldConst)
+open import Once.LinCore.Core.Syntax (fs-numerics FS) using (One; Defs; LTm; module Sig)
+open import Once.LinCore.Image.Universe (fs-numerics FS) bw using (univ; module Univ; module Program)
+import Once.IR.Semantics.Trace
+import Once.LinCore.Events.BudgetSound
+import Once.LinCore.VCode.Apex.Lowered
+import Once.LinCore.VCode.Emit.RegisterResidue
+import Once.LinCore.VCode.Image.Ops
+import Once.LinCore.VCode.Layers
+import Once.LinCore.VCode.Passes.Compiled
+import Once.LinCore.VCode.Trace.LoweredWithTrace
+
+module G {Γ} (ds : Defs Γ) (f : LTm Γ One One) (k : ℕ) (ro : RegOps) where
+  private
+    c = Once.LinCore.VCode.Passes.Compiled.compiled FS ds f k ro
+  open Once.LinCore.VCode.Passes.Compiled.Compiled c using (mainF; VP; H; free; N)
+
+  postulate
+    ops-kept : Once.LinCore.VCode.Image.Ops.OpsIn (fs-numerics FS) bw {FS} (univ ds f) mainF VP
+
+  module _ (ok : Once.LinCore.VCode.Passes.Compiled.Covered FS c) (entry-frame : FrameSemantics.Frame FS) (entry-regs : Registers FS)
+           (I : Once.LinCore.VCode.Emit.RegisterResidue.Inst (fs-numerics FS) {FS} ro) (kg : k ≤ FrameSemantics.fs-gp FS) where
+    private
+      module L = Once.LinCore.VCode.Apex.Lowered.L FS bw k ro H free N mainF VP ok entry-frame entry-regs I kg
+      module T = Once.LinCore.VCode.Trace.LoweredWithTrace.T (fs-numerics FS) (fs-ffi FS) bw {FS} ldConst L.fr
+      module V = Once.LinCore.VCode.Layers (fs-numerics FS) (fs-ffi FS) bw
+
+    -- the source's run followed, by this program from this start
+    Follows : Set₁
+    Follows = Σ (T.VLoweredT ds f (Once.LinCore.Events.BudgetSound.W.Wι (fs-numerics FS) (fs-ffi FS) bw (FrameSemantics.fs-interp FS)) [])
+                λ VT → V.VLowered.vprog (T.VLoweredT.V VT) ≡ VP × V.VLowered.v-start (T.VLoweredT.V VT) ≡ L.v₀
+
+    postulate
+      follows : (∀ {s} → s ∈ Univ.ops (Program.U ds f)
+                  → Declared-at (Once.IR.Semantics.Trace.Interp.sig (FrameSemantics.fs-interp FS)) (Sig.info s) (SigOpInfo.sem (Sig.info s)))
+              → Follows

@@ -4,7 +4,7 @@
 -- name distinct registers" are generic, not enumerated.
 --
 -- Before: every arch listed role PAIRS (`sets-role-x86.off`: one clause per
--- pair of realised roles; `keeps-r11-x86.kr`, `RSigopStep.role-r8`, … one per
+-- pair of realised roles; `keeps-r11-x86.kr`, `RSigopStep.role-rdx`, … one per
 -- role), because `Reg` has no decidable equality. That is quadratic in the
 -- roles, and growing the allocatable set (x86-64 4 → 9, riscv64 2 → 11) grows
 -- it again. Here the arch supplies LINEAR facts:

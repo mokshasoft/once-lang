@@ -138,19 +138,21 @@ passA g = Once.LinCore.VCode.Compile.EntryTest.testF fmt (Once.LinCore.VCode.Com
 -- (each of the functions after `passA` and the lists' choice an ARGUMENT, so computed once, not per function: an
 -- Agda `let` is substituted, B8)
 -- (`regs`: the target's registers; `pick`: the loop forms taken, plan 0.159 C4)
-passB : ∀ {A : Set} → ℕ → Bool → (List (Once.LinCore.VCode.Syntax.VFun fmt ℕ) → List (List (Once.LinCore.VCode.Syntax.VFun fmt ℕ)) → List (Once.LinCore.VCode.Syntax.VFun fmt ℕ))
-      → (Once.LinCore.VCode.Syntax.VFun fmt ℕ → List (Once.LinCore.VCode.Syntax.VFun fmt ℕ) → A)
-      → List (List (Once.LinCore.VCode.Syntax.VFun fmt ℕ)) → Once.LinCore.VCode.Syntax.VFun fmt ℕ → List (Once.LinCore.VCode.Syntax.VFun fmt ℕ) → A
-passB regs one pick k gs m fs = choose (ownLists one (m ∷ fs))
-  where
-    -- (then the functions main reaches, only: `LiveFunctions`)
-    live : Once.LinCore.VCode.Syntax.VFun fmt ℕ → List (Once.LinCore.VCode.Syntax.VFun fmt ℕ) → _
-    live m′ fs′ = k m′ (Once.LinCore.VCode.Compile.LiveFunctions.liveFns fmt m′ fs′)
+-- (opaque: a proof reads the pair it hands on, `VCode.Passes.Compiled.passB-pair`, and never runs the passes)
+opaque
+  passB : ∀ {A : Set} → ℕ → Bool → (List (Once.LinCore.VCode.Syntax.VFun fmt ℕ) → List (List (Once.LinCore.VCode.Syntax.VFun fmt ℕ)) → List (Once.LinCore.VCode.Syntax.VFun fmt ℕ))
+        → (Once.LinCore.VCode.Syntax.VFun fmt ℕ → List (Once.LinCore.VCode.Syntax.VFun fmt ℕ) → A)
+        → List (List (Once.LinCore.VCode.Syntax.VFun fmt ℕ)) → Once.LinCore.VCode.Syntax.VFun fmt ℕ → List (Once.LinCore.VCode.Syntax.VFun fmt ℕ) → A
+  passB {A} regs one pick k gs m fs = choose (ownLists one (m ∷ fs))
+    where
+      -- (then the functions main reaches, only: `LiveFunctions`)
+      live : Once.LinCore.VCode.Syntax.VFun fmt ℕ → List (Once.LinCore.VCode.Syntax.VFun fmt ℕ) → A
+      live m′ fs′ = k m′ (Once.LinCore.VCode.Compile.LiveFunctions.liveFns fmt m′ fs′)
 
-    choose : Bool → _
-    choose own = live (Once.LinCore.VCode.Compile.Dead.deadB fmt regs (listAt own) m)
-                   (pick (Data.List.map (Once.LinCore.VCode.Compile.Dead.deadB fmt regs (listAt own)) fs)
-                         (Data.List.map (Data.List.map (λ g → Once.LinCore.VCode.Compile.Dead.deadB fmt regs (listAt own) (passA g))) gs))
+      choose : Bool → A
+      choose own = live (Once.LinCore.VCode.Compile.Dead.deadB fmt regs (listAt own) m)
+                     (pick (Data.List.map (Once.LinCore.VCode.Compile.Dead.deadB fmt regs (listAt own)) fs)
+                           (Data.List.map (Data.List.map (λ g → Once.LinCore.VCode.Compile.Dead.deadB fmt regs (listAt own) (passA g))) gs))
 
 imageU : InlineOp → ℕ → ∀ {Γ} (ds : Once.LinCore.Core.Syntax.Defs fmt Γ) (f : Once.LinCore.Core.Syntax.LTm fmt Γ Once.LinCore.Core.Syntax.One Once.LinCore.Core.Syntax.One)
        → (U : Once.LinCore.Image.Universe.Univ fmt bw) → Once.LinCore.Image.Universe.univ fmt bw ds f ≡ U → AbstractTrace

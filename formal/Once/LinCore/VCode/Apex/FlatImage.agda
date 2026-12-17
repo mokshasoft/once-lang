@@ -2,18 +2,10 @@
 -- Copyright (C) 2025-2026 Jonas Claesson
 
 ------------------------------------------------------------------------
--- Once.LinCore.VCode.Apex.FlatImage (was `VFlatI`, T4b) — plan 0.159 (D743 items 4, 7, D749): ★ THE
--- REGISTER LOWERING, ITS IMAGE THE COMPILER'S `Compile.ImageAndFile.imageV`, ITS
--- START THE ENTRY.
---
--- `Lw`: `VCode.Apex.LoweredFromObligations.O.lowered` at the shape unit's O1–O4 (`VCode.Apex.LoweredDischarged.S`'s `LS`,
--- `LR`, `SM`; `VCode.Shape.LoweredProgram.R.mainRetW`), as `VCode.Apex.LoweredDischarged.S.lowered` unfolds, over
--- ANY program `ds`/`f` (a variable: nothing evaluated, D700). Its image is
--- `Compile.ImageAndFile.imageV ro k ds f` (`VCode.Apex.LoweredFromObligations.O.lowered-image`, then
--- `VCode.Apex.LoweredImageEquation.L.image-eqL`, D749) and its start `Interface.start-at` at the
--- entry frame/registers (`VCode.Apex.LoweredFromObligations.O.lowered-start`; `VCode.Emit.Start`'s start is
--- spelled as `start-at`). `VCode.Apex.FlatTheorem` takes exactly these three at the
--- compiler's optimised core; `Target/<arch>/VFlat` meets the two.
+-- Once.LinCore.VCode.Apex.FlatImage — plan 0.159 P1: ★ THE COMPILER'S IMAGE IS A LOWERING OF ITS CORE (`Lw`), where the
+-- program it is emitted from is covered (`VCode.Passes.Compiled.Covered`): the emission simulates that program
+-- (`VCode.Apex.Lowered`), which follows the source (`VCode.Passes.Owed.follows`, the passes'); its image the
+-- compiler's (`low-image`), its start the entry (`low-start`).
 ------------------------------------------------------------------------
 
 {-# OPTIONS --guardedness #-}
@@ -37,11 +29,10 @@ import Once.LinCore.Compile.ImageAndFile
 import Once.LinCore.VCode.Emit.RegisterResidue
 import Once.LinCore.Apex.Lowered
 import Once.LinCore.Events.BudgetSound
-import Once.LinCore.VCode.Shape.LoweredProgram
+open import Data.Product.Base using (proj₁; proj₂)
+import Once.LinCore.VCode.Passes.Compiled
+import Once.LinCore.VCode.Passes.Owed
 import Once.LinCore.VCode.Apex.Lowered
-import Once.LinCore.VCode.Apex.LoweredFromObligations
-import Once.LinCore.VCode.Apex.LoweredDischarged
-import Once.LinCore.VCode.Apex.LoweredImageEquation
 
 module Once.LinCore.VCode.Apex.FlatImage (Mach : FrameSemantics) where
 
@@ -52,27 +43,22 @@ module F {Γ} (ds : Once.LinCore.Core.Syntax.Defs (fs-numerics Mach) Γ) (f : On
                → Declared-at (Once.IR.Semantics.Trace.Interp.sig (FrameSemantics.fs-interp Mach)) (Once.LinCore.Core.Syntax.Sig.info s) (SigOpInfo.sem (Once.LinCore.Core.Syntax.Sig.info s)))
          (I : Once.LinCore.VCode.Emit.RegisterResidue.Inst (fs-numerics Mach) {Mach} ro)
          (kg : k ≤ FrameSemantics.fs-gp Mach)
-         (np : Once.LinCore.VCode.Apex.LoweredFromObligations.O.NoPush Mach bw ds f k ro entry-frame entry-regs decl I kg) where
+         (ok : Once.LinCore.VCode.Passes.Compiled.Covered Mach (Once.LinCore.VCode.Passes.Compiled.compiled Mach ds f k ro)) where
 
   private
-    LS = Once.LinCore.VCode.Apex.LoweredDischarged.S.LS Mach bw ds f k ro entry-frame entry-regs decl I kg np
-    LR = Once.LinCore.VCode.Apex.LoweredDischarged.S.LR Mach bw ds f k ro entry-frame entry-regs decl I kg
-    SM = Once.LinCore.VCode.Apex.LoweredDischarged.S.SM Mach bw ds f k ro entry-frame entry-regs decl I kg
-    RM = Once.LinCore.VCode.Shape.LoweredProgram.R.mainRetW (fs-numerics Mach) (fs-ffi Mach) bw {Mach} ds f (Once.LinCore.Machine.Literals.ldConst Mach bw) k ro
+    c = Once.LinCore.VCode.Passes.Compiled.compiled Mach ds f k ro
+    module L = Once.LinCore.VCode.Apex.Lowered.L Mach bw k ro (Once.LinCore.VCode.Passes.Compiled.Compiled.H c) (Once.LinCore.VCode.Passes.Compiled.Compiled.free c) (Once.LinCore.VCode.Passes.Compiled.Compiled.N c)
+                 (Once.LinCore.VCode.Passes.Compiled.Compiled.mainF c) (Once.LinCore.VCode.Passes.Compiled.Compiled.VP c) ok entry-frame entry-regs I kg
+    fo = Once.LinCore.VCode.Passes.Owed.G.follows Mach ds f k ro ok entry-frame entry-regs I kg decl
 
-  -- ★ the register lowering, O1–O4 discharged
   Lw : Once.LinCore.Apex.Lowered.Lowered (fs-numerics Mach) (fs-ffi Mach) bw {Mach} ds f
          (Once.LinCore.Events.BudgetSound.W.Wι (fs-numerics Mach) (fs-ffi Mach) bw (FrameSemantics.fs-interp Mach)) []
-  Lw = Once.LinCore.VCode.Apex.LoweredFromObligations.O.lowered Mach bw ds f k ro entry-frame entry-regs decl I kg LS LR SM RM
+  Lw = L.lowered (proj₁ fo) (proj₁ (proj₂ fo)) (proj₂ (proj₂ fo))
 
-  -- ★ its image is the compiler's (`Compile.ImageAndFile.imageV`, D749)
+  -- ★ its image is the compiler's
   low-image : Once.LinCore.Apex.Lowered.Lowered.image Lw ≡ Once.LinCore.Compile.ImageAndFile.imageV (fs-numerics Mach) ro k ds f
-  low-image = trans {i = Once.LinCore.Apex.Lowered.Lowered.image Lw}
-                    {j = Once.LinCore.VCode.Apex.Lowered.L.image Mach bw ds f k ro entry-frame entry-regs decl I kg}
-                    {k = Once.LinCore.Compile.ImageAndFile.imageV (fs-numerics Mach) ro k ds f}
-                (Once.LinCore.VCode.Apex.LoweredFromObligations.O.lowered-image Mach bw ds f k ro entry-frame entry-regs decl I kg LS LR SM RM)
-                (Once.LinCore.VCode.Apex.LoweredImageEquation.L.image-eqL Mach ds f k ro entry-frame entry-regs decl I kg)
+  low-image = Once.LinCore.VCode.Passes.Compiled.Compiled.image≡ c
 
   -- ★ its start is the entry (`ArchSim.start`)
   low-start : Once.LinCore.Apex.Lowered.Lowered.start-fs Lw ≡ start-at Mach entry-frame entry-regs
-  low-start = trans (Once.LinCore.VCode.Apex.LoweredFromObligations.O.lowered-start Mach bw ds f k ro entry-frame entry-regs decl I kg LS LR SM RM) refl
+  low-start = refl

@@ -4,7 +4,7 @@
 ------------------------------------------------------------------------
 -- Once.Adequacy.ArchCorrectness.X86-64.RegFacts — plan 0.166 step 5, design §10 A, at x86-64: the
 -- instance of `FlatCore.RegFacts.RegFacts` (one `refl` clause per register for `ix-from`, `write-as`,
--- `read-from`; no hard-wired register), and the computed facts (`distinct`, `no-r11`, `no-r8`: `tt`),
+-- `read-from`; no hard-wired register), and the computed facts (`distinct`, `no-r11`, `no-rdx`: `tt`),
 -- so "a write to one register leaves the others" needs no clause per role pair.
 ------------------------------------------------------------------------
 module Once.Adequacy.ArchCorrectness.X86-64.RegFacts where
@@ -70,8 +70,8 @@ distinct = tt
 no-r11 : RF.Roles.NoRole x86-64-roles regIx r11
 no-r11 = tt
 
-no-r8 : RF.Roles.NoRole x86-64-roles regIx r8
-no-r8 = tt
+no-rdx : RF.Roles.NoRole x86-64-roles regIx rdx
+no-rdx = tt
 
 -- the generic consequences at this arch
 module F = RF.RegFacts facts

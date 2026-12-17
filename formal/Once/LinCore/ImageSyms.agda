@@ -375,7 +375,7 @@ private
 -- references (`RefI`) — a call names a block's entry the image has, a code word
 -- a thunk the image has, an op a block of `bs` (or an extern), no record word.
 -- The image's file, its expansion's and its outlining's are well-formed from
--- these alone (`With`); `VCode.Image.Symbols` gives them for the register lowering's image.
+-- these alone (`With`); `VCode.Image.OfProgram` gives them for the register lowering's image.
 ------------------------------------------------------------------------
 
 module Inv {FS : FrameSemantics} (bs : List ArithBlock) (b : ℕ) (t : AbstractTrace) where

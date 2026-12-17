@@ -10,10 +10,7 @@
 -- `Apex.Arch.CallMode`'s) take the VCode image unchanged once an `Apex.ImageInterface`-like record
 -- holds of it.
 --
--- (The rest of the VCode `ApexOf` from `VCode.Apex.LoweredFromObligations.O.lowered`: its image is
--- shaped, `VCode.Apex.Lowered.L.image-shaped`; its start is master's,
--- `VCode.Apex.LoweredFromObligations.O.lowered-start`, `ArchSim.start` by definition at the arch's
--- `entry-frame`/`entry-regs`.)
+-- (The rest of the VCode `ApexOf`: `VCode.Apex.FlatImage`'s lowering, its image and start.)
 ------------------------------------------------------------------------
 
 {-# OPTIONS --guardedness #-}

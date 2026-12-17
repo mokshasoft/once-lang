@@ -8,9 +8,9 @@
 -- Past the gate the operand words are there (through the frame gate), decode as the argument, the
 -- destination is a register the target has, and the body is a chain the target computes inline
 -- (`rsig-eq`: the frame semantics' `fs-rsig` is this arch's `inline?`). So the code is the chain's
--- (`chainCode`); each operand holds its word's literal (`RSigopCorr.opnd-at`) and reads no `r8`, the
+-- (`chainCode`); each operand holds its word's literal (`RSigopCorr.opnd-at`) and reads no `rdx`, the
 -- spare; `TwoAddrRun.chain-run` runs it to `chainW` in the destination, the other registers but the
--- spare and memory kept; that is the SigOp's answer (`rsig-chain-lit`), and no role is `r8`, so the
+-- spare and memory kept; that is the SigOp's answer (`rsig-chain-lit`), and no role is `rdx`, so the
 -- write is the destination role's alone (`sim-set`).
 ------------------------------------------------------------------------
 
@@ -48,7 +48,7 @@ open import Data.Product.Base using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.Unit.Base using (tt)
 open import Relation.Nullary.Negation.Core using (¬_)
 open import Once.Type using (fits-int; fits-in-reg?)
-open import Once.Target.X86-64.PhysReg using (Reg; r8; r11; rax; rdi; rdx)
+open import Once.Target.X86-64.PhysReg using (Reg; r11; rax; rdi; rdx)
 import Once.CCC.Target.X86-64.Semantics as X
 open X.State using (memory; pc) renaming (regs to xregs; halted to xhalted)
 open import Once.CCC.Target.X86-64.Syntax using (Program)
@@ -106,16 +106,16 @@ private
   nth-map (q ∷ qs) zero    refl = refl
   nth-map (q ∷ qs) (suc i) e    = nth-map qs i e
 
-  -- no realised role's register is `r8` (the spare) or `r11` (the divisor): computed (`RegFacts`), not enumerated
-  role-r8 : ∀ ρ → Realised ρ → eqR (reg-of ρ) r8 ≡ false
-  role-r8 ρ re = RR.eqR-false (reg-of ρ) r8 (XF.no-role r8 XF.no-r8 ρ re)
+  -- no realised role's register is `rdx` (the spare) or `r11` (the divisor): computed (`RegFacts`), not enumerated
+  role-rdx : ∀ ρ → Realised ρ → eqR (reg-of ρ) rdx ≡ false
+  role-rdx ρ re = RR.eqR-false (reg-of ρ) rdx (XF.no-role rdx XF.no-rdx ρ re)
 
   role-r11 : ∀ ρ → Realised ρ → eqR (reg-of ρ) r11 ≡ false
   role-r11 ρ re = RR.eqR-false (reg-of ρ) r11 (XF.no-role r11 XF.no-r11 ρ re)
 
   -- nor is a realised register of the flat machine's
-  no-r8 : ∀ r → Realised (role-of r) → eqR (reg-for r) r8 ≡ false
-  no-r8 r re = trans (cong (λ x → eqR x r8) (C.reg-for-areg r)) (role-r8 (role-of r) re)
+  no-rdx : ∀ r → Realised (role-of r) → eqR (reg-for r) rdx ≡ false
+  no-rdx r re = trans (cong (λ x → eqR x rdx) (C.reg-for-areg r)) (role-rdx (role-of r) re)
 
   -- an operand's register is realised (a literal reads none)
   OpRe : ROpnd → Set
@@ -123,10 +123,10 @@ private
   OpRe (ro-at r k) = Realised (role-of r)
   OpRe (ro-lit n)  = ⊤
 
-  reads-r8 : ∀ q → OpRe q → readsO (ropnd-of q) r8 ≡ false
-  reads-r8 (ro-reg r)  re = no-r8 r re
-  reads-r8 (ro-at r k) re = no-r8 r re
-  reads-r8 (ro-lit n)  re = refl
+  reads-rdx : ∀ q → OpRe q → readsO (ropnd-of q) rdx ≡ false
+  reads-rdx (ro-reg r)  re = no-rdx r re
+  reads-rdx (ro-at r k) re = no-rdx r re
+  reads-rdx (ro-lit n)  re = refl
 
   -- an operand with a word passed the register check (`regRd`)
   rd-in : ∀ b c {X : Set} {m : Maybe X} {w} → ifRd (b ∧ c) m ≡ just w → b ≡ true
@@ -184,7 +184,7 @@ private
   io-roles Input1 ()
   io-roles Output ()
 
-  -- the chain's clobbers (`RegSigop.clob`): `r8` alone where it divides not; else `rax`, `rdi`, `r11`, and `rdx` where
+  -- the chain's clobbers (`RegSigop.clob`): `rdx` alone where it divides not; else `rax`, `rdi`, `r11`, and `rdx` where
   -- the target is `rdi`
   Out3 : Reg → Set
   Out3 x = (eqR x rax ≡ false) × (eqR x rdi ≡ false) × (eqR x r11 ≡ false)
@@ -193,7 +193,7 @@ private
   out3-role ρ re no ni = off-eqR ρ role-out re tt no , off-eqR ρ role-in1 re tt ni , role-r11 ρ re
 
   -- out of the divide's registers, with the target no `rdi`: out of every op's clobbers
-  clobs-all : ∀ prog x t os → Out3 x → eqR rdi t ≡ false → eqR x r8 ≡ false → inR x (RR.x86-64-chain.clobs prog t os) ≡ false
+  clobs-all : ∀ prog x t os → Out3 x → eqR rdi t ≡ false → eqR x rdx ≡ false → inR x (RR.x86-64-chain.clobs prog t os) ≡ false
   clobs-all prog x t []                  o et n8 = refl
   clobs-all prog x t ((cadd , l) ∷ os)   o et n8 = clobs-all prog x t os o et n8
   clobs-all prog x t ((csub , l) ∷ os)   o et n8 = clobs-all prog x t os o et n8
@@ -206,7 +206,7 @@ private
     cong₂ Data.Bool._∨_ (proj₁ o) (cong₂ Data.Bool._∨_ (proj₁ (proj₂ o)) (cong₂ Data.Bool._∨_ (proj₂ (proj₂ o))
       (trans (cong (λ c → inR x ((if c then rdx ∷ [] else []) ++ RR.x86-64-chain.clobs prog t os)) et) (clobs-all prog x t os o et n8))))
 
-  clobs-at : ∀ prog x t os (b : Bool) → divL os ≡ b → eqR x r8 ≡ false → (b ≡ true → Out3 x × (eqR rdi t ≡ false))
+  clobs-at : ∀ prog x t os (b : Bool) → divL os ≡ b → eqR x rdx ≡ false → (b ≡ true → Out3 x × (eqR rdi t ≡ false))
            → inR x (RR.x86-64-chain.clobs prog t os) ≡ false
   clobs-at prog x t []                   b e n8 h = refl
   clobs-at prog x t ((cadd , l) ∷ os)    b e n8 h = clobs-at prog x t os b e n8 h
@@ -219,7 +219,7 @@ private
   clobs-at prog x t ((crem , l) ∷ os)    false () n8 h
 
   -- ★ a register the chain's code keeps: no spare, and where it divides none of the divide's
-  clobs-free : ∀ prog x t os → eqR x r8 ≡ false → (divL os ≡ true → Out3 x × (eqR rdi t ≡ false))
+  clobs-free : ∀ prog x t os → eqR x rdx ≡ false → (divL os ≡ true → Out3 x × (eqR rdi t ≡ false))
              → inR x (RR.x86-64-chain.clobs prog t os) ≡ false
   clobs-free prog x t os n8 h = clobs-at prog x t os (divL os) refl n8 h
 
@@ -241,17 +241,17 @@ private
   op-free : ∀ prog q t os → OpRe q → (divL os ≡ true → ioOpnd q ≡ false × (eqR rdi t ≡ false))
           → OpFree q (RR.x86-64-chain.clobs prog t os)
   op-free prog (ro-reg r)  t os re h =
-    clobs-free prog (reg-for r) t os (no-r8 r re)
+    clobs-free prog (reg-for r) t os (no-rdx r re)
       (λ dv → let p = h dv ; ir = io-roles r (proj₁ p)
               in subst Out3 (sym (C.reg-for-areg r)) (out3-role (role-of r) re (proj₁ ir) (proj₂ ir)) , proj₂ p)
   op-free prog (ro-at r k) t os re h =
-    clobs-free prog (reg-for r) t os (no-r8 r re)
+    clobs-free prog (reg-for r) t os (no-rdx r re)
       (λ dv → let p = h dv ; ir = io-roles r (proj₁ p)
               in subst Out3 (sym (C.reg-for-areg r)) (out3-role (role-of r) re (proj₁ ir) (proj₂ ir)) , proj₂ p)
   op-free prog (ro-lit n)  t os re h = tt
 
   -- the target is no `rdi` where the answer is no `Input1`
-  rdi-tgt : ∀ (b : Bool) d′ → eqR rdi d′ ≡ false → eqR rdi (if b then r8 else d′) ≡ false
+  rdi-tgt : ∀ (b : Bool) d′ → eqR rdi d′ ≡ false → eqR rdi (if b then rdx else d′) ≡ false
   rdi-tgt true  d′ e = refl
   rdi-tgt false d′ e = e
 
@@ -373,7 +373,7 @@ block-step-r-sigop {hv} prog fs s {A} {B} si as d cc h ft rl rr gk = go
     nsOK : ∀ j → LitAt ws j → K.NoSpare rs j
     nsOK j L =
       let w = words-at (floc fs) as j ew L
-      in trans (cong (λ q → readsO q r8) (nth-map as j (proj₁ (proj₂ w)))) (reads-r8 (proj₁ w) (opnd-re rr (floc fs) (proj₁ w) (proj₂ (proj₂ w))))
+      in trans (cong (λ q → readsO q rdx) (nth-map as j (proj₁ (proj₂ w)))) (reads-rdx (proj₁ w) (opnd-re rr (floc fs) (proj₁ w) (proj₂ (proj₂ w))))
     ncOK : ∀ j → LitAt ws j → K.NoClob rs (K.clobC rs d′ c) j
     ncOK j L =
       let w = words-at (floc fs) as j ew L
@@ -402,8 +402,8 @@ block-step-r-sigop {hv} prog fs s {A} {B} si as d cc h ft rl rr gk = go
     off : ∀ ρ′ → Realised ρ′ → ¬ (ρ′ ≡ role-of d) → RC.FC.Spared k ρ′ → X.readReg (xregs s′) (reg-of ρ′) ≡ X.readReg (xregs s) (reg-of ρ′)
     off ρ′ re′ ne sp =
       kept (reg-of ρ′) (subst (λ q → eqR (reg-of ρ′) q ≡ false) (sym (C.reg-for-areg d)) (off-eqR ρ′ (role-of d) re′ reD ne))
-           (role-r8 ρ′ re′)
-           (clobs-free cp (reg-of ρ′) t os (role-r8 ρ′ re′)
+           (role-rdx ρ′ re′)
+           (clobs-free cp (reg-of ρ′) t os (role-rdx ρ′ re′)
               (λ dv → let io = spared-io ρ′ (subst (λ q → RC.FC.Spared q ρ′) (trans kq dv) sp)
                       in out3-role ρ′ re′ (proj₁ io) (proj₂ io) , rdi-t dv))
     sr : RC.FC.SetsRoleK k s s′ (role-of d) (chainW 64 lv c)

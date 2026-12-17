@@ -9,7 +9,7 @@
 --     lowering's `Shape`, `VCode.Check.FromShape.P.Shape`, so `VCode.Shape.Program.G` gives them);
 --   * each cell's size one word at least (`AllF SzI`) and each code word's
 --     label a trampoline of the program (`AllF (CodeP VP)`): the VCode's
---     own, owed by the lowering (`VCode.Image.Owed`).
+--     own, decided (`VCode.Check.Program`).
 -- The fields: `VCode.Image.EmittedFields.E` (start, image, alloc, calls, code), `VCode.Image.Guarded.G`
 -- (guard).
 ------------------------------------------------------------------------

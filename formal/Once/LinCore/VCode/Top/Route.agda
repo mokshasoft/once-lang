@@ -11,7 +11,7 @@
 -- simulation's start (`VCode.Top.Flat`'s spelling: `imageAtV (fs-numerics FS)
 -- (Once.LinCore.Compile.ImageAndFile.opsAt (fs-numerics (ArchSim.FS A)) inl al (Backend.reg-ops B)) k tl mpm`, `start-at FS entry-frame entry-regs`)
 -- moved to the record's image along the facts' own image equation
--- (`ImgFactsV.image-eq`; `VCode.Top.ImageFacts.factsT` gives them). Not through
+-- (`ImgFactsV.image-eq`; `VCode.Image.Facts.factsV` gives them). Not through
 -- `ApexOfV` (whose `Lowered` field would bring `FlatTop`'s cone).
 --
 -- `file-tr`/`file-wf`: `VCode.Apex.FileRoute.NewImageV`'s at `apexV`, the owed
@@ -66,7 +66,7 @@ module _ (budget : ℕ) (tail : AbstractTrace)
          -- the flat theorem at the compiler's image, from the simulation's start (`VCode.Top.Flat`)
          (fs : FlatStepsAPI.Sound {ArchSim.FS A} (Once.LinCore.Compile.ImageAndFile.imageAtV (fs-numerics (ArchSim.FS A)) (Once.LinCore.Compile.ImageAndFile.opsAt (fs-numerics (ArchSim.FS A)) inl al (Backend.reg-ops B)) k (Once.LinCore.Bridge.Program.Build.Bridged.tl bf) (Once.LinCore.Bridge.Program.Build.Bridged.mpm bf)) (start-at (ArchSim.FS A) (ArchSim.entry-frame A) (ArchSim.entry-regs A)))
          (fi : FlatShows (ArchSim.FS A) (Once.LinCore.Compile.ImageAndFile.imageAtV (fs-numerics (ArchSim.FS A)) (Once.LinCore.Compile.ImageAndFile.opsAt (fs-numerics (ArchSim.FS A)) inl al (Backend.reg-ops B)) k (Once.LinCore.Bridge.Program.Build.Bridged.tl bf) (Once.LinCore.Bridge.Program.Build.Bridged.mpm bf)) (start-at (ArchSim.FS A) (ArchSim.entry-frame A) (ArchSim.entry-regs A)) (irProgram tbl ir))
-         -- the image's facts at `shaped budget tail` (`VCode.Top.ImageFacts`)
+         -- the image's facts at `shaped budget tail` (`VCode.Image.Facts`)
          (F : ImgFactsV A tbl ir bf inl (imageV A tbl ir bf k inl al) budget tail) where
 
   private

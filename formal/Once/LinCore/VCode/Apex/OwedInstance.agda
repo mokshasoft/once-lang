@@ -59,7 +59,7 @@ module Once.LinCore.VCode.Apex.OwedInstance
 open import Once.LinCore.Core.Syntax fmt using (One; Defs; LTm; Sig; sig; LF∙; μt)
 open import Once.LinCore.Core.Values fmt bw using (wsz)
 import Once.LinCore.VCode.Compile.FrameSize
-open import Once.LinCore.VCode.Syntax fmt using (VFun; vfun; module VFun; VBlock; module VBlock; _⨾_; jmp; brt; ret; leave; vmov; vld; vst; vaddr; valloc; vfree; vlit; vtag; vcode; vop; vnz; vz; vcall; vcallc; vfreec; module Step)
+open import Once.LinCore.VCode.Syntax fmt using (VFun; vfun; module VFun; VBlock; module VBlock; _⨾_; jmp; brt; ret; leave; vmov; vld; vst; vaddr; valloc; vfree; vlit; vtag; vcode; vop; vnz; vz; vcall; vcallc; vfreec; module Step; vcallt; vpush; vpop; vpushz; vkeep; vtake; vgive; vbump; vbumpt; vfits; vroom)
 open import Once.LinCore.VCode.Compile.Lower fmt bw using (needC; needB; needOp; module Lowering; module ProgramV; cellW; muLay; flatK?)
 open import Once.LinCore.Image.Universe fmt bw using (allK; univ; module ProgramW; module In; Univ; module Univ; cty)
 open import Once.SourcePath using (SrcPath)
@@ -118,6 +118,17 @@ module Fr (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : RegOps
   needC-le (i@(vz _ _) ⨾ c)           = rest c (bufI i) (needC-le c)
   needC-le (i@(vcall _ _ _) ⨾ c)      = rest c (bufI i) (needC-le c)
   needC-le (i@(vcallc _ _ _ _) ⨾ c)   = rest c (bufI i) (needC-le c)
+  needC-le (i@(vcallt _ _ _) ⨾ c)      = rest c (bufI i) (needC-le c)
+  needC-le (i@(vpush _) ⨾ c)           = rest c (bufI i) (needC-le c)
+  needC-le (i@(vpop _) ⨾ c)            = rest c (bufI i) (needC-le c)
+  needC-le (i@(vpushz _ _) ⨾ c)        = rest c (bufI i) (needC-le c)
+  needC-le (i@(vkeep _) ⨾ c)           = rest c (bufI i) (needC-le c)
+  needC-le (i@(vtake _ _) ⨾ c)         = rest c (bufI i) (needC-le c)
+  needC-le (i@(vgive _ _) ⨾ c)         = rest c (bufI i) (needC-le c)
+  needC-le (i@(vbump _ _) ⨾ c)         = rest c (bufI i) (needC-le c)
+  needC-le (i@(vbumpt _ _) ⨾ c)        = rest c (bufI i) (needC-le c)
+  needC-le (i@(vroom _) ⨾ c)           = rest c (bufI i) (needC-le c)
+  needC-le (i@vfits ⨾ c)              = rest c (bufI i) (needC-le c)
   needC-le (jmp l as)                 = z≤n
   needC-le (brt t l₀ a₀ l₁ a₁)        = z≤n
   needC-le (ret xs)                   = z≤n
