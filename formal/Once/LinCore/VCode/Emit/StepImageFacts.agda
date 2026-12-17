@@ -123,11 +123,6 @@ module Steps {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInst
         not-t (Once.LinCore.VCode.Check.Soundness.∧-l fmt {Data.Bool.not (Once.LinCore.VCode.Compile.Alloc.memN fmt p ps)} q)
         , uniq-of o B′ fb′ col′ us′ ps (Once.LinCore.VCode.Check.Soundness.∧-r fmt {Data.Bool.not (Once.LinCore.VCode.Compile.Alloc.memN fmt p ps)} q)
 
-      -- the label's facts, over an image
-      LabAtIn : AbstractTrace → VFun ℕ → ℕ → VBlock ℕ → Set
-      LabAtIn image f l b = Σ ℕ λ pcB → Σ ℕ λ labB → FlatMachine.find-label {FS} image (Once.LinCore.VCode.Compile.Emit.labOf fmt (VFun.name f) l) ≡ just pcB
-                    × FL.LabTail image f (VFun.name f) l b pcB labB
-
       -- a function's labels: each once in the image
       cntOf : ∀ (f : VFun ℕ) j → Once.LinCore.Machine.LabelCount.cnt {FS} (Once.LinCore.VCode.Compile.Emit.labOf fmt (VFun.name f) j) image Data.Nat.≤ 1
       cntOf f j = subst (λ im → Once.LinCore.Machine.LabelCount.cnt {FS} (Once.LinCore.VCode.Compile.Emit.labOf fmt (VFun.name f) j) im Data.Nat.≤ 1) (sym img)
@@ -136,15 +131,9 @@ module Steps {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInst
       just-inj : ∀ {a b : ℕ} → just a ≡ just b → a ≡ b
       just-inj refl = refl
 
-      labAt : ∀ f → Home f → ∀ l {b} → Once.LinCore.VCode.Compile.Alloc.blockAt fmt (VFun.blocks f) l ≡ just b → LabAtIn image f l b
-      labAt f (inj₁ refl) l {b} eb = subst (λ im → LabAtIn im f l b) (sym img) r
-        where
-          r : LabAtIn (Once.LinCore.VCode.Compile.Emit.Emit.Prog.progC fmt ldConst k ro free mainF VP) mainF l b
-          r = FL.labelAt-main mainF VP l eb
-      labAt f (inj₂ (ne , fe)) l {b} eb = subst (λ im → LabAtIn im f l b) (sym img) r
-        where
-          r : LabAtIn (Once.LinCore.VCode.Compile.Emit.Emit.Prog.progC fmt ldConst k ro free mainF VP) f l b
-          r = FL.labelAt mainF VP (VFun.name f) {f} l {b} ne fe eb
+      labAt : ∀ f → Home f → ∀ l {b} → Once.LinCore.VCode.Compile.Alloc.blockAt fmt (VFun.blocks f) l ≡ just b → FL.LabelIn image f l b
+      labAt f (inj₁ refl)      l {b} eb = FL.label-main image mainF VP l b img eb
+      labAt f (inj₂ (ne , fe)) l {b} eb = FL.label-called image mainF VP f l b img ne fe eb
 
     -- ★ the jump's block, from the program
     blockAtOf : ∀ f → validF f ≡ true → Home f → ∀ l {b} → blockAt (VFun.blocks f) l ≡ just b
@@ -153,7 +142,7 @@ module Steps {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInst
                   (InFun.paramsAt (VFun.name f) (bufOf f) (frOf f) (colOf f) (usesF f) (VFun.blocks f)) (length (VFun.blocks f)) image l b
     blockAtOf f ok h l {b} e =
       let eb = trans (sym (Once.LinCore.VCode.Check.Soundness.blockAt-eq fmt {FS} Data.Nat._≟_ ldConst fr (VFun.blocks f) l)) e
-          la = labAt f h l eb
+          module La = Once.LinCore.VCode.Emit.ImageFacts.Landed (labAt f h l eb)
           module V = OfValid f ok
       in record
         { ps-eq  = ps-at (VFun.name f) (bufOf f) (frOf f) (colOf f) (usesF f) (VFun.blocks f) l eb
@@ -163,13 +152,13 @@ module Steps {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInst
         ; head   = V.S.headB eb
         ; uniq   = uniq-of (VFun.name f) (bufOf f) (frOf f) (colOf f) (usesF f) (VBlock.params b) (V.uniqAt eb)
         ; defdB  = V.S.defdB eb
-        ; labB   = proj₁ (proj₂ la)
-        ; pcB    = proj₁ la
-        ; found  = proj₁ (proj₂ (proj₂ la))
-        ; atB    = proj₁ (proj₂ (proj₂ (proj₂ la)))
+        ; labB   = La.labB
+        ; pcB    = La.pcB
+        ; found  = La.found
+        ; atB    = proj₁ La.tail
         ; ltB    = Once.LinCore.VCode.Emit.ImageFacts.blockAt-< fmt {FS} (VFun.blocks f) l eb
-        ; onlyB  = λ p fq → just-inj (trans (sym (Once.LinCore.Machine.LabelCount.cnt-find {FS} _ image 0 p (cntOf f l) fq)) (proj₁ (proj₂ (proj₂ la))))
-        ; fallB  = proj₂ (proj₂ (proj₂ (proj₂ la))) }
+        ; onlyB  = λ p fq → just-inj (trans (sym (Once.LinCore.Machine.LabelCount.cnt-find {FS} _ image 0 p (cntOf f l) fq)) La.found)
+        ; fallB  = proj₂ La.tail }
 
     -- (plan 0.111 S2.4b) the rounded frame holds the buffer and the name slots
     need-≤ : ∀ f → suc (bufOf f) Data.Nat.+ ((proj₂ (allocV k (RegOps.sig-clob ro) f) ⊔ (1 ∸ k)) ∸ k) Data.Nat.≤ frOf f

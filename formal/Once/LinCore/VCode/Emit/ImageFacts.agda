@@ -372,6 +372,18 @@ blockAt-< (b ∷ bs) (suc t) e = Data.Nat.s≤s (blockAt-< bs t e)
 
 open import Once.CCC.Label using (≡ᵇᴱ-true; ≡ᵇᴱ-refl)
 
+-- ★ a label's scan in an image, with what holds where it lands. `T` a parameter: a record's declaration normalises its
+-- fields' types, and a block's emission in one (the allocator's result for an unknown function) does not come to an end
+record Landed (img : AbstractTrace) (L : LabelId) (T : ℕ → ℕ → Set) : Set where
+  constructor landed
+  field
+    pcB labB : ℕ
+    found    : find-label img L ≡ just pcB
+    tail     : T pcB labB
+
+to-landed : ∀ {img L T} → (Σ ℕ λ pcB → Σ ℕ λ labB → find-label img L ≡ just pcB × T pcB labB) → Landed img L T
+to-landed (pc , lb , fd , tl) = landed pc lb fd tl
+
 module FunLabels (ldConst : ∀ {b} → Lit b → AbstractInstr) (ld : LdC ldConst) (k : ℕ) (ro : RegOps) (free : EntryId → Bool)
                  (fr : VFun ℕ → ℕ) where
   open Once.LinCore.VCode.Compile.Emit.Emit fmt ldConst k ro using (bufOf; colOf; usesF; module InFun; inRegsN; retsF; saveIf)
@@ -531,6 +543,19 @@ module FunLabels (ldConst : ∀ {b} → Lit b → AbstractInstr) (ld : LdC ldCon
     in proj₁ G , proj₁ (proj₂ G)
        , fl-go-++-hit bm (funsC VP) (labOf (VFun.name mainF) t) 1 _ (proj₁ (proj₂ (proj₂ G)))
        , proj₂ (proj₂ (proj₂ G))
+
+  -- ★ the same facts as one `Landed`: block `t` of `F` in `img`
+  LabelIn : AbstractTrace → VFun ℕ → ℕ → VBlock ℕ → Set
+  LabelIn img F t b = Landed img (labOf (VFun.name F) t) (LabTail img F (VFun.name F) t b)
+
+  -- (over an image and its equation, matched here: a `subst` at the use has the two images to solve, and unfolds them)
+  label-main : ∀ img mainF VP t b → img ≡ progC mainF VP → Once.LinCore.VCode.Compile.Alloc.blockAt fmt (VFun.blocks mainF) t ≡ just b
+             → LabelIn img mainF t b
+  label-main _ mainF VP t b refl eb = to-landed (labelAt-main mainF VP t {b} eb)
+
+  label-called : ∀ img mainF VP F t b → img ≡ progC mainF VP → VFun.name mainF ≢ VFun.name F → findFn VP (VFun.name F) ≡ just F
+               → Once.LinCore.VCode.Compile.Alloc.blockAt fmt (VFun.blocks F) t ≡ just b → LabelIn img F t b
+  label-called _ mainF VP F t b refl ne e eb = to-landed (labelAt mainF VP (VFun.name F) {F} t {b} ne e eb)
 
 ----------------------------------------------------------------------
 -- ★★ (D601) LABELS COUNTED: a label occurring once is where the scan lands
