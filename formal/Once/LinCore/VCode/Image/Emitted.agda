@@ -40,12 +40,12 @@ open import Once.CCC.Machine.LeafPoints {FS} using (Leaves)
 import Once.LinCore.VCode.Compile.Emit
 import Once.Adequacy.ArchCorrectness.FlatCore.RunContext
 
-module Em (ldConst : ∀ {b} → Lit b → AbstractInstr) (ld : LdC ldConst) (k : ℕ) (ro : RegOps) (free : EntryId → Bool) where
-  open Once.LinCore.VCode.Compile.Emit.Emit.Prog (fs-numerics FS) ldConst k ro free using (progC; frOf)
+module Em (ldConst : ∀ {b} → Lit b → AbstractInstr) (ld : LdC ldConst) (k : ℕ) (ro : RegOps) (H : Once.Spec.Name.CanonicalName → ℕ) (free : EntryId → Bool) where
+  open Once.LinCore.VCode.Compile.Emit.EmitAt.Prog (fs-numerics FS) ldConst k ro H free using (progC; frOf)
   private
-    module EE = E ldConst ld k ro free
+    module EE = E ldConst ld k ro H free
   private
-    module GG = G ldConst ld k ro free
+    module GG = G ldConst ld k ro H free
 
   -- ★ the VCode's facts `Emitted` reads, per function
   record VFacts (VP : List (VFun ℕ)) (f : VFun ℕ) : Set where

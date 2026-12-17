@@ -99,7 +99,7 @@ module L {Γ} (ds : Defs Γ) (f : LTm Γ One One)
 
   -- the image the emission makes of main and the program
   image : AbstractTrace
-  image = Once.LinCore.VCode.Compile.Emit.Emit.Prog.progC (fs-numerics Mach) ldConst k ro (ProgramV.freeFns ds f (univ ds f) refl) mainV Pv
+  image = Once.LinCore.VCode.Compile.Emit.EmitAt.Prog.progC (fs-numerics Mach) ldConst k ro (ProgramV.freeFns ds f (univ ds f) refl) mainV Pv
 
   -- it is shaped: `c-start` at main's budget first (as the arch's simulation takes it, `Apex.ImageInterface.shaped`)
   image-shaped : Σ ℕ λ b → Σ AbstractTrace λ t → image ≡ instr-ctrl (c-start b start-stack-words) ∷ t
@@ -130,7 +130,7 @@ module L {Γ} (ds : Defs Γ) (f : LTm Γ One One)
     VT = Once.LinCore.VCode.Apex.MachineWorld.W.vloweredT Mach bw ds f k ro entry-frame entry-regs decl
 
     -- main's parameters, every field its own
-    PM : Once.LinCore.VCode.Emit.SuspendedCallers.Calls.FunP (fs-numerics Mach) {Mach} ldConst fr Pv k ro image
+    PM : Once.LinCore.VCode.Emit.SuspendedCallers.Calls.FunP (fs-numerics Mach) {Mach} ldConst fr Pv k ro H image
     PM = Once.LinCore.VCode.Emit.StepImageFacts.Steps.ImageFacts.funP (fs-numerics Mach) (fs-ffi Mach) bw {Mach} ldConst fr Pv k ro (ProgramV.freeFns ds f (univ ds f) refl) image I
            kg lc mainV refl nu frq pv mainV okM (inj₁ refl) cfM vfM
 
@@ -141,8 +141,8 @@ module L {Γ} (ds : Defs Γ) (f : LTm Γ One One)
 
     -- ★ the start: master's state, and after `c-start`
     fs₀ fs₁ : FlatMachine.FlatState {Mach}
-    fs₀ = Once.LinCore.VCode.Emit.Start.Start.start-fs (fs-numerics Mach) (fs-ffi Mach) bw {Mach} ldConst fr Pv k ro image mainV entry-frame entry-regs
-    fs₁ = Once.LinCore.VCode.Emit.Start.Start.fs₁ (fs-numerics Mach) (fs-ffi Mach) bw {Mach} ldConst fr Pv k ro image mainV entry-frame entry-regs
+    fs₀ = Once.LinCore.VCode.Emit.Start.Start.start-fs (fs-numerics Mach) (fs-ffi Mach) bw {Mach} ldConst fr Pv k ro H image mainV entry-frame entry-regs
+    fs₁ = Once.LinCore.VCode.Emit.Start.Start.fs₁ (fs-numerics Mach) (fs-ffi Mach) bw {Mach} ldConst fr Pv k ro H image mainV entry-frame entry-regs
 
     -- the VCode machine's start (VBase's)
     v₀ : Machine.VState {Mach} {ℕ} Data.Nat._≟_ ldConst fr
@@ -150,9 +150,9 @@ module L {Γ} (ds : Defs Γ) (f : LTm Γ One One)
            (Once.LinCore.VCode.Apex.Instance.I.m₀ Mach bw ds f k ro entry-frame entry-regs image₀)
 
     -- main's frame related there
-    ini : Once.LinCore.VCode.Emit.Assemble.Assemble.Rel (fs-numerics Mach) {Mach} ldConst fr Pv k ro image v₀ fs₁
-    ini = subst (λ v → Once.LinCore.VCode.Emit.Assemble.Assemble.Rel (fs-numerics Mach) {Mach} ldConst fr Pv k ro image v fs₁)
-                {Once.LinCore.VCode.Emit.Start.Start.v₀ (fs-numerics Mach) (fs-ffi Mach) bw {Mach} ldConst fr Pv k ro image mainV entry-frame entry-regs} {v₀}
+    ini : Once.LinCore.VCode.Emit.Assemble.Assemble.Rel (fs-numerics Mach) {Mach} ldConst fr Pv k ro H image v₀ fs₁
+    ini = subst (λ v → Once.LinCore.VCode.Emit.Assemble.Assemble.Rel (fs-numerics Mach) {Mach} ldConst fr Pv k ro H image v fs₁)
+                {Once.LinCore.VCode.Emit.Start.Start.v₀ (fs-numerics Mach) (fs-ffi Mach) bw {Mach} ldConst fr Pv k ro H image mainV entry-frame entry-regs} {v₀}
                 (sym (Once.LinCore.VCode.Apex.InstanceUnsealed.Q.vstart≡ Mach bw ds f k ro entry-frame entry-regs image₀ image mainV refl))
                 (Once.LinCore.VCode.Apex.InstanceUnsealed.S.ini Mach bw {Mach} ldConst fr Pv k ro (ProgramV.freeFns ds f (univ ds f) refl) image entry-frame entry-regs mainV
                    refl (frq mainV) okM rtM refl PM MM)
@@ -162,9 +162,9 @@ module L {Γ} (ds : Defs Γ) (f : LTm Γ One One)
     E = Once.LinCore.VCode.Emit.StepSimulationWindowed.emitSimG (fs-numerics Mach) (fs-ffi Mach) bw {Mach} ldConst fr
           (Once.LinCore.VCode.Emit.StepResidue.Steps.ImageFacts.stepSimG (fs-numerics Mach) (fs-ffi Mach) bw {Mach} ldConst fr Pv k ro (ProgramV.freeFns ds f (univ ds f) refl) image I
              kg lc mainV refl nu frq pv
-             (Once.LinCore.VCode.Emit.Start.Start.se (fs-numerics Mach) (fs-ffi Mach) bw {Mach} ldConst fr Pv k ro image mainV entry-frame entry-regs)
-             (Once.LinCore.VCode.Emit.Start.Start.sl (fs-numerics Mach) (fs-ffi Mach) bw {Mach} ldConst fr Pv k ro image mainV entry-frame entry-regs)
-             (Once.LinCore.VCode.Emit.Start.Start.fst (fs-numerics Mach) (fs-ffi Mach) bw {Mach} ldConst fr Pv k ro image mainV entry-frame entry-regs (ProgramV.freeFns ds f (univ ds f) refl) refl (frq mainV))
+             (Once.LinCore.VCode.Emit.Start.Start.se (fs-numerics Mach) (fs-ffi Mach) bw {Mach} ldConst fr Pv k ro H image mainV entry-frame entry-regs)
+             (Once.LinCore.VCode.Emit.Start.Start.sl (fs-numerics Mach) (fs-ffi Mach) bw {Mach} ldConst fr Pv k ro H image mainV entry-frame entry-regs)
+             (Once.LinCore.VCode.Emit.Start.Start.fst (fs-numerics Mach) (fs-ffi Mach) bw {Mach} ldConst fr Pv k ro H image mainV entry-frame entry-regs (ProgramV.freeFns ds f (univ ds f) refl) refl (frq mainV))
              ini)
 
     -- ★★ THE REGISTER PATH'S `Lowered`, at the instance

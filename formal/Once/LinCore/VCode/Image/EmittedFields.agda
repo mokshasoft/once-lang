@@ -15,6 +15,7 @@
 
 {-# OPTIONS --guardedness #-}
 
+import Once.Spec.Name
 open import Once.Spec.Numerics using (TargetNum)
 open import Once.CCC.FrameSemantics using (FrameSemantics)
 
@@ -250,9 +251,9 @@ shape o (x-b x-lv)         = triv tt tt tt tt tt
 shape o (x-b (x-lab _))    = triv tt tt tt tt tt
 shape o (x-ent _ _)        = triv tt tt tt tt tt
 
-module E (ldConst : ∀ {b} → Lit b → AbstractInstr) (ld : LdC ldConst) (k : ℕ) (ro : RegOps) (free : EntryId → Bool) where
-  open Forms ldConst ld k ro free using (tailOf; progF)
-  open Once.LinCore.VCode.Compile.Emit.Emit.Prog fmt ldConst k ro free using (progC; frOf)
+module E (ldConst : ∀ {b} → Lit b → AbstractInstr) (ld : LdC ldConst) (k : ℕ) (ro : RegOps) (H : Once.Spec.Name.CanonicalName → ℕ) (free : EntryId → Bool) where
+  open Forms ldConst ld k ro H free using (tailOf; progF)
+  open Once.LinCore.VCode.Compile.Emit.EmitAt.Prog fmt ldConst k ro H free using (progC; frOf)
 
   ----------------------------------------------------------------------
   -- held by every emitted program
@@ -305,7 +306,7 @@ module E (ldConst : ∀ {b} → Lit b → AbstractInstr) (ld : LdC ldConst) (k :
   ----------------------------------------------------------------------
 
   -- the call's scan, by `VCode.Emit.ImageFacts.Entries` (`fr`: any frame, `findFn`'s is not read)
-  module EN = Once.LinCore.VCode.Emit.ImageFacts.Entries fmt {FS} ldConst ld k ro free VFun.frame
+  module EN = Once.LinCore.VCode.Emit.ImageFacts.Entries fmt {FS} ldConst ld k ro H free VFun.frame
 
   found : ∀ mainF VP q {F} → lookupF VP q ≡ just F → Σ ℕ λ j → find-entry (progC mainF VP) q ≡ just j
   found mainF VP q {F} e =

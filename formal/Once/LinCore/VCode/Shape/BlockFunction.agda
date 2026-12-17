@@ -55,6 +55,7 @@ open import Once.LinCore.CoreOpt.Recognise.LentInversion fmt using (LentInv; len
 open import Data.Sum.Base using (_⊎_; inj₁; inj₂)
 open import Once.LinCore.VCode.Sim.Base.WhichCall fmt ans bw using (ArmKey; NotArm; arm?)
 import Once.LinCore.VCode.Lowering.BlockChoice
+import Once.LinCore.VCode.Emit.Vop
 import Once.LinCore.VCode.Check.FromShape
 import Once.LinCore.VCode.Check.LivenessConverges
 import Once.LinCore.VCode.Arm.Monoid.Shape

@@ -78,7 +78,7 @@ module I {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   -- through the lowering when a record field's type is elaborated: past 3.5 GB in `VCode.Apex.BaseSimulation`)
   opaque
     fr : VFun ℕ → ℕ
-    fr = Once.LinCore.VCode.Compile.Emit.Emit.Prog.frOf (fs-numerics Mach) ldConst k ro (ProgramV.freeFns ds f (univ ds f) refl)
+    fr = Once.LinCore.VCode.Compile.Emit.EmitAt.Prog.frOf (fs-numerics Mach) ldConst k ro (ProgramV.freeFns ds f (univ ds f) refl)
 
     Pv : List (VFun ℕ)
     Pv = Once.LinCore.VCode.Sim.Owed.Function.F.Prog (fs-numerics Mach) (fs-ffi Mach) bw {Mach} ds f ldConst fr wordOf

@@ -23,6 +23,7 @@
 
 {-# OPTIONS --guardedness #-}
 
+import Once.Spec.Name
 open import Data.Nat using (ℕ; suc; _+_; _≤_; _<_; _⊔_; _<ᵇ_; z≤n; s≤s)
 import Data.Nat
 import Data.Bool
@@ -84,9 +85,9 @@ import Once.LinCore.VCode.Arm.Monoid.Loop
 -- ★ o-fr: the emission's sizing covers a made function's reservation
 ------------------------------------------------------------------------
 
-module Fr (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : RegOps) (free : EntryId → Bool) where
+module Fr (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : RegOps) (H : Once.Spec.Name.CanonicalName → ℕ) (free : EntryId → Bool) where
   open Once.LinCore.VCode.Compile.Emit.Emit fmt ldConst k ro using (sizeC; sizeBs; sizeF; bufOf; bufI; maxN)
-  open Once.LinCore.VCode.Compile.Emit.Emit.Prog fmt ldConst k ro free using (frOf)
+  open Once.LinCore.VCode.Compile.Emit.EmitAt.Prog fmt ldConst k ro H free using (frOf)
 
   private
     if-le : ∀ (b : Bool) a r → (if b then suc a else 0) ≤ suc (a + r)
@@ -156,7 +157,7 @@ module Fr (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : RegOps
     -- the buffer's slot and the save slot, in the frame's need, and so in the rounded frame
     buf-le : ∀ g → suc (bufOf g) ≤ frOf g
     buf-le g = ≤-trans (m≤m+n (suc (bufOf g)) _)
-                       (Once.LinCore.VCode.Compile.FrameSize.round-≥ (Once.LinCore.VCode.Compile.Emit.Emit.Prog.alignOf fmt ldConst k ro free g) (VFun.retw g) _)
+                       (Once.LinCore.VCode.Compile.FrameSize.round-≥ (Once.LinCore.VCode.Compile.Emit.EmitAt.Prog.alignOf fmt ldConst k ro H free g) (VFun.retw g) _)
 
     top-le : ∀ g → suc (proj₂ (sizeF g)) ≤ frOf g
     top-le g = ≤-trans (s≤s (m≤n⊔m 1 (proj₂ (sizeF g)))) (buf-le g)

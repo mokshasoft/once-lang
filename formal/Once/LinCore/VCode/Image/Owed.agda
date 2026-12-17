@@ -250,7 +250,7 @@ module P {Γ} (ds : Defs Γ) (f : LTm Γ One One) (ldConst : ∀ {b} → Lit b �
   SigIn : AbstractInstr → Set
   SigIn i = ∀ {A B} (si : SigOpInfo A B) → i ≡ instr-sigop si → Σ Sig λ s → s ∈ Univ.ops U × sig si ≡ opSig s (cmpOf s)
 
-  open Forms ldConst ld k ro free using (tailOf; progF)
+  open Forms ldConst ld k ro H free using (tailOf; progF)
 
   private
     none : ∀ {i} → (∀ {A B} (si : SigOpInfo A B) → i ≡ instr-sigop si → ⊥) → SigIn i

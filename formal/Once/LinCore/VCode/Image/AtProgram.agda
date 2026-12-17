@@ -71,11 +71,11 @@ module P {Γ} (ds : Defs Γ) (f : LTm Γ One One) (ldConst : ∀ {b} → Lit b �
 
 
   private
-    module EM = Once.LinCore.VCode.Image.Emitted.Em o FS slot-size word-eq ldConst ld k ro free
-    module FL = Once.LinCore.VCode.Image.FreeLeaves.F (fs-numerics FS) (fs-ffi FS) bw {FS} ldConst ld k ro free
-    module EE = E ldConst ld k ro free
-  open Once.LinCore.VCode.Compile.Emit.Emit.Prog (fs-numerics FS) ldConst k ro free using (progC; frOf)
-  open Forms ldConst ld k ro free using (tailOf)
+    module EM = Once.LinCore.VCode.Image.Emitted.Em o FS slot-size word-eq ldConst ld k ro H free
+    module FL = Once.LinCore.VCode.Image.FreeLeaves.F (fs-numerics FS) (fs-ffi FS) bw {FS} ldConst ld k ro H free
+    module EE = E ldConst ld k ro H free
+  open Once.LinCore.VCode.Compile.Emit.EmitAt.Prog (fs-numerics FS) ldConst k ro H free using (progC; frOf)
+  open Forms ldConst ld k ro H free using (tailOf)
 
   -- ★ the image, shaped at main's frame
   image : AbstractTrace
@@ -109,13 +109,15 @@ module P {Γ} (ds : Defs Γ) (f : LTm Γ One One) (ldConst : ∀ {b} → Lit b �
   emitted : SG.LowShE → SG.LowRetE → SG.ShapeE mainV → Owed
           → Once.LinCore.VCode.Compile.FreeFunctions.valid (fs-numerics FS) free mainV VP ≡ true
           → RegOps.align-1 ro ≡ FrameSemantics.frame-align FS
+          -- plan 0.159 C9: a function that pushes or pops is free (`FreeLeaves`)
+          → FL.StackFree mainV → All FL.StackFree VP
           → Once.Adequacy.ArchCorrectness.FlatCore.RunContext.Emitted o FS slot-size word-eq image
-  emitted LS LR SM ow vd al =
+  emitted LS LR SM ow vd al sm ss =
     let fm = vf SM (Owed.made-main ow)
         fs = vfs VP (SG.all-shape-of LS LR) (Owed.mades ow)
     in EM.emitted mainV VP
          (subst (λ a → Once.CCC.Machine.LeafPoints.Leaves {FS} a image) al
-                (FL.At.leaves mainV VP vd (EM.VFacts.targets fm) (Data.List.Relation.Unary.All.map EM.VFacts.targets fs) refl entered))
+                (FL.At.leaves mainV VP vd (EM.VFacts.targets fm) (Data.List.Relation.Unary.All.map EM.VFacts.targets fs) refl entered sm ss))
          fm fs
 
   -- ★ no record word (any emitted program)

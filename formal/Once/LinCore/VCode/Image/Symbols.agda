@@ -65,7 +65,7 @@ open import Once.LinCore.Core.Values (fs-numerics FS) bw using (wsz; hdr)
 open import Once.LinCore.VCode.Syntax (fs-numerics FS) using (VFun; module VFun; VCode; _⨾_; ret; vfree; vcall; vcode)
 open import Once.LinCore.VCode.Compile.Lower (fs-numerics FS) bw using (module ProgramV; module Lowering; ldN; flatK?)
 open import Once.LinCore.VCode.Check.Soundness (fs-numerics FS) using (lookupF)
-open import Once.LinCore.VCode.Image.EmittedFields (fs-numerics FS) {FS} using (LdC; module E)
+open import Once.LinCore.VCode.Image.EmittedFields (fs-numerics FS) {FS} using (module E)
 import Once.LinCore.VCode.Image.EveryInstruction
 import Once.LinCore.VCode.Compile.Emit
 import Once.LinCore.VCode.Image.Owed
@@ -139,12 +139,12 @@ module P {Γ} (ds : Defs Γ) (f : LTm Γ One One) (ldConst : ∀ {b} → Lit b �
   module IP = IO.IP
   module SG = IO.SG
   open IP using (free)
-  open Once.LinCore.VCode.Image.SymbolsAny.F (fs-numerics FS) (fs-ffi FS) bw {FS} ldConst ld k ro free
+  open Once.LinCore.VCode.Image.SymbolsAny.F (fs-numerics FS) (fs-ffi FS) bw {FS} ldConst ld k ro H free
     using (labsShape; entsShape; labsDst; entsDst; jumpsIn)
   private
-    module EE = E ldConst ld k ro free
-  open Once.LinCore.VCode.Image.EveryInstruction.Forms (fs-numerics FS) {FS} ldConst k ro free using (QR; tailOf; progQ; progC-tail)
-  open Once.LinCore.VCode.Compile.Emit.Emit.Prog (fs-numerics FS) ldConst k ro free using (funC; frOf)
+    module EE = E ldConst ld k ro H free
+  open Once.LinCore.VCode.Image.EveryInstruction.Forms (fs-numerics FS) {FS} ldConst k ro H free using (QR; tailOf; progQ; progC-tail)
+  open Once.LinCore.VCode.Compile.Emit.EmitAt.Prog (fs-numerics FS) ldConst k ro H free using (funC; frOf)
   open IP using (VP; mainV)
 
   ----------------------------------------------------------------------
