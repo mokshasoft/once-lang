@@ -156,7 +156,7 @@ imageU : InlineOp → ℕ → ∀ {Γ} (ds : Once.LinCore.Core.Syntax.Defs fmt �
        → (U : Once.LinCore.Image.Universe.Univ fmt bw) → Once.LinCore.Image.Universe.univ fmt bw ds f ≡ U → AbstractTrace
 imageU io k ds f U e =
   passB k (Once.CCC.Machine.SMCore.RegOps.one-list io)
-    (Once.LinCore.VCode.Compile.Emit.Emit.pickLoops fmt ldConst k io)
+    (Once.LinCore.VCode.Compile.Emit.EmitAt.pickLoops fmt ldConst k io (λ _ → k))
     (Once.LinCore.VCode.Compile.High.Search.progH fmt ldConst k io (Once.LinCore.VCode.Compile.Lower.ProgramV.freeFns fmt bw ds f U e))
     (Once.LinCore.VCode.Compile.Accumulate.ProgramA.aloops fmt bw ds f U e)
     (passA (Once.LinCore.VCode.Compile.Accumulate.ProgramA.mainA fmt bw ds f U e))

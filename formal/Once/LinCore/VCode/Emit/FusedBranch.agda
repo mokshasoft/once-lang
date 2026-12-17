@@ -130,7 +130,7 @@ module FusedBranches {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → Abst
     -- the name's one use the branch: dead in both arms
     posD : Pos fn (vtag d t ⨾ brt d l₀ a₀ l₁ a₁)
     posD = subst (λ z → Pos fn (vtag d t ⨾ brt z l₀ a₀ l₁ a₁)) (sym TA.dq) pos
-    JL = Once.LinCore.VCode.Compile.Alloc.Walk.jlive fmt (Once.LinCore.VCode.Compile.Alloc.loud fmt) (FunP.LI P) (FunP.Pm P)
+    JL = Once.LinCore.VCode.Compile.Alloc.Walk.jlive fmt (Once.LinCore.VCode.Compile.Alloc.none fmt) (FunP.LI P) (FunP.Pm P)
     deadBy : ∀ t′ → CE.once P d ≡ true → memN d (JL (CE.pickL P t′ l₀ l₁) (CE.pickL P t′ a₀ a₁)) ≡ false
     deadBy zero    od = OD.dead-arms P od posD (self {FS} d) true
     deadBy (suc _) od = OD.dead-arms P od posD (self {FS} d) false

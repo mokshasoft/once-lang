@@ -35,7 +35,7 @@ open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; 
 open import Once.CCC.Machine.SMCore using (AbstractInstr; RegOps)
 open import Once.LinCore.Core.FlatTypes using (Lit)
 open import Once.LinCore.VCode.Syntax fmt using (VFun; module VFun; VBlock; module VBlock; VCode; VIns; _⨾_; jmp; brt; ret; leave)
-open import Once.LinCore.VCode.Compile.Alloc fmt using (memN; unionN; minusN; useI; defI; loud; module Walk; lookupL; paramsOf; livesF)
+open import Once.LinCore.VCode.Compile.Alloc fmt using (memN; unionN; minusN; useI; defI; none; module Walk; lookupL; paramsOf; livesF)
 open import Once.LinCore.VCode.Emit.Placed fmt using (Suffix; here; there; BlockIn; bhere; bthere; Pos)
 open import Once.LinCore.VCode.Check.LivenessRounds fmt using (stepL; rounds-ind)
 open import Once.LinCore.VCode.Emit.Names fmt using (minus-mem; refl-ᵇ)
@@ -205,9 +205,9 @@ module Gen (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : RegOp
     -- ★ the bound, at live-in names `LI` that never hold `h`
     module HL (LI P : ℕ → List ℕ) (free : ∀ l → memN h (LI l) ≡ false) where
       live : VCode ℕ → List ℕ
-      live c = proj₁ (Walk.walk loud LI P c)
+      live c = proj₁ (Walk.walk none LI P c)
 
-      ind-jl : ∀ l as → ind (memN h (Walk.jlive loud LI P l as)) ≤ countN h as
+      ind-jl : ∀ l as → ind (memN h (Walk.jlive none LI P l as)) ≤ countN h as
       ind-jl l as =
         ≤-trans (ind-union h as (minusN (LI l) (P l)))
           (≤-trans (+-monoʳ-≤ (ind (memN h as)) (≤-trans (ind-minus h (LI l) (P l)) (≤-reflexive (ind-0 (free l)))))
@@ -237,8 +237,8 @@ module Gen (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : RegOp
       W (i ⨾ c)             = Wby i c (W c) (memN h (defI i) ∧ memN h (headU c)) refl
       W (jmp l as)          = ind-jl l as
       W (brt t l₀ a₀ l₁ a₁) =
-        ≤-trans (ind-union h (t ∷ []) (unionN (Walk.jlive loud LI P l₀ a₀) (Walk.jlive loud LI P l₁ a₁)))
-          (≤-trans (+-mono-≤ (ind-mem h (t ∷ [])) (≤-trans (ind-union h (Walk.jlive loud LI P l₀ a₀) (Walk.jlive loud LI P l₁ a₁))
+        ≤-trans (ind-union h (t ∷ []) (unionN (Walk.jlive none LI P l₀ a₀) (Walk.jlive none LI P l₁ a₁)))
+          (≤-trans (+-mono-≤ (ind-mem h (t ∷ [])) (≤-trans (ind-union h (Walk.jlive none LI P l₀ a₀) (Walk.jlive none LI P l₁ a₁))
                                                      (+-mono-≤ (ind-jl l₀ a₀) (ind-jl l₁ a₁))))
             (≤-reflexive (sym (trans (countN-++ h (t ∷ []) (a₀ ++ a₁)) (cong (countN h (t ∷ []) +_) (countN-++ h a₀ a₁))))))
       W (ret xs)            = ind-mem h xs
@@ -319,7 +319,7 @@ module Gen (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : RegOp
 
     -- ★ the name dead past its use, an instruction
     dead-seq : ∀ (f : VFun ℕ) {i i′ c₁} → Pos f (i ⨾ i′ ⨾ c₁) → countN h (usesF f) ≡ 1 → memN h (defI i) ≡ true → memN h (useI i′) ≡ true
-             → memN h (proj₁ (Walk.walk loud (lookupL (livesF f)) (paramsOf (VFun.blocks f)) c₁)) ≡ false
+             → memN h (proj₁ (Walk.walk none (lookupL (livesF f)) (paramsOf (VFun.blocks f)) c₁)) ≡ false
     dead-seq f {i} {i′} {c₁} pos once d u =
       let O = once-at f pos once d u
           module L = HL (lookupL (livesF f)) (paramsOf (VFun.blocks f)) (Once1.free O)
@@ -332,8 +332,8 @@ module Gen (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : RegOp
 
     -- ★ the name dead past its use, a branch on it: in neither arm's jump
     dead-brt : ∀ (f : VFun ℕ) {i l₀ a₀ l₁ a₁} → Pos f (i ⨾ brt h l₀ a₀ l₁ a₁) → countN h (usesF f) ≡ 1 → memN h (defI i) ≡ true
-             → (memN h (Walk.jlive loud (lookupL (livesF f)) (paramsOf (VFun.blocks f)) l₀ a₀) ≡ false)
-             × (memN h (Walk.jlive loud (lookupL (livesF f)) (paramsOf (VFun.blocks f)) l₁ a₁) ≡ false)
+             → (memN h (Walk.jlive none (lookupL (livesF f)) (paramsOf (VFun.blocks f)) l₀ a₀) ≡ false)
+             × (memN h (Walk.jlive none (lookupL (livesF f)) (paramsOf (VFun.blocks f)) l₁ a₁) ≡ false)
     dead-brt f {i} {l₀} {a₀} {l₁} {a₁} pos once d =
       let O = once-at f pos once d (∨-i (memN h (a₀ ++ a₁)) (refl-ᵇ h))
           module L = HL (lookupL (livesF f)) (paramsOf (VFun.blocks f)) (Once1.free O)

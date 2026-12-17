@@ -51,7 +51,7 @@ open import Once.LinCore.VCode.Emit.Lit fmt {FS} using (module Rel)
 open import Once.LinCore.VCode.Emit.Op fmt {FS} using (module OpStep; module Kinds)
 open import Once.LinCore.VCode.Emit.Buffer fmt {FS} using (module BufStep)
 open import Once.LinCore.VCode.Emit.Names fmt using (module Def; module OnWalk; mem-unionˡ; mem-minus)
-open import Once.LinCore.VCode.Compile.Alloc fmt using (memN; minusN; loud; module Walk)
+open import Once.LinCore.VCode.Compile.Alloc fmt using (memN; minusN; none; module Walk)
 open import Once.LinCore.VCode.Emit.Joint fmt {FS} using (module Joint)
 open import Once.LinCore.VCode.Emit.Straight {FS} using (Straight; st-load; st-store; st-sigop)
 open import Once.LinCore.VCode.Emit.Joint fmt {FS} using (Keeps; keeps-of; kp-load; kp-store)
@@ -344,7 +344,7 @@ module JointVop (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ �
   open InFun owner B fb col us using (insC)
   module E = Once.LinCore.VCode.Compile.Emit.Emit fmt ldConst k ro
   open OnWalk LI Pm col using (defs-live; defs-sep)
-  open Walk loud LI Pm using (walk)
+  open Walk none LI Pm using (walk)
 
   -- a vop's code: loads, stores and the sigop
   vop-all : ∀ {Q : AbstractInstr → Set} → LSQ Q → ∀ s as rs → insC (vop s as rs) ≡ E.InFun.vopBuf owner B fb col us s as rs → All Q (insC (vop s as rs))

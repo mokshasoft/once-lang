@@ -43,7 +43,7 @@ open import Once.LinCore.VCode.Emit.Buffer fmt {FS} using (module BufStep; Holds
 open import Once.LinCore.VCode.Emit.Names fmt using (module Def; module Sets; mem-minus; minus-mem; ≢⇒≡ᵇ; ≡ᵇ⇒≡′; refl-ᵇ; ∨-l; mem-unionˡ; mem-unionʳ; ∧-l; ∧-r)
 open import Once.LinCore.VCode.Emit.ParallelMove fmt {FS} using (module PMove)
 import Data.List.Properties
-open import Once.LinCore.VCode.Compile.Alloc fmt using (memN; minusN; unionN; loud; module Walk)
+open import Once.LinCore.VCode.Compile.Alloc fmt using (memN; minusN; unionN; none; module Walk)
 open import Data.Maybe.Properties using (just-injective)
 open FlatMachine {FS} using (FlatState; module FlatState; find-label; fetch; flat-exec-instr; do-jump)
 import Data.Maybe
@@ -335,7 +335,7 @@ module JumpBlock (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro :
   open InFun owner B fb col us using (codeC; lab)
   open JumpStep ldConst k ro B owner fb col us using (Uniq; Head)
   open Defd LI Pm using (codeD)
-  open Walk loud LI Pm using (walk)
+  open Walk none LI Pm using (walk)
 
   record BlockAt (l : ℕ) (b : VBlock ℕ) : Set where
     field
@@ -380,7 +380,7 @@ module JointJmp (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ �
   open JumpStep ldConst k ro B owner fb col us using (Uniq; Head; dwords; rd-differ; len-differ; co-init; par; rd-keep; PVal; bindAll; rd-mem)
   open Sets {FlatState} {StoredValue FS} rdC col using (setsE)
   open Defd LI Pm using (codeD; jumpD)
-  open Walk loud LI Pm using (walk; jlive)
+  open Walk none LI Pm using (walk; jlive)
   open import Once.LinCore.VCode.Emit.Stop fmt {FS} using (HeapNS)
 
   open JumpBlock ldConst k ro B owner fb col us LI Pm ps nb image using (BlockAt; module BlockAt)

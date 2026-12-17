@@ -60,7 +60,7 @@ open import Once.LinCore.VCode.Syntax fmt using (module Step; module Machine; VF
 open import Once.LinCore.Core.Syntax fmt using (Sig; module Sig)
 import Once.LinCore.VCode.Compile.Emit
 import Once.LinCore.VCode.Compile.Check
-open import Once.LinCore.VCode.Compile.Alloc fmt using (memN; unionN; minusN; loud; module Walk; defI; copyOf)
+open import Once.LinCore.VCode.Compile.Alloc fmt using (memN; unionN; minusN; none; module Walk; defI; copyOf)
 open import Once.LinCore.VCode.Emit.Straight {FS} using (runS; At; At-++ˡ; At-++ʳ; run-straight; st-load; st-store)
 open import Once.LinCore.VCode.Emit.Lit fmt {FS} using (module Rel)
 open import Once.LinCore.VCode.Emit.StraightPost fmt {FS} using (okval; ∧-t; module P)
@@ -119,7 +119,7 @@ module JointFuse (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ 
   open RegExOf ldConst k ro B owner fb col us using (RegIn)
   open P ldConst k ro B col using (rel-regs; rd-regs)
   open Def {FlatState} {StoredValue FS} rdC col using (NamesAt)
-  open Walk loud LI Pm using (walk)
+  open Walk none LI Pm using (walk)
   open OnWalk LI Pm col using (def-live; def-sep)
   open Once.LinCore.VCode.Compile.Check.Defd fmt LI Pm using (codeD)
 

@@ -39,7 +39,7 @@ import Once.LinCore.VCode.Emit.View
 import Once.LinCore.VCode.Emit.Straight
 open import Once.LinCore.VCode.Syntax fmt using (module Step; module Machine; VFun; VBlock; vld; brt; _⨾_)
 open import Once.LinCore.VCode.Compile.Check fmt using (module Defd; subN)
-open import Once.LinCore.VCode.Compile.Alloc fmt using (memN; unionN; minusN; loud; module Walk)
+open import Once.LinCore.VCode.Compile.Alloc fmt using (memN; unionN; minusN; none; module Walk)
 open import Once.LinCore.VCode.Emit.Lit fmt {FS} using (module Rel)
 open import Once.LinCore.VCode.Emit.StraightPost fmt {FS} using (okval; ∧-t; module P)
 open import Once.LinCore.VCode.Emit.Names fmt using (module Def; mem-unionˡ; mem-unionʳ; ≡ᵇ⇒≡′; live-def; ∧-l; ∧-r)
@@ -100,7 +100,7 @@ module JointLdBr (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ 
   open Once.LinCore.VCode.Emit.View.View fmt ldConst k ro owner B fb col us using (memOk; brI)
   open Def {FlatState} {StoredValue FS} rdC col using (NamesAt)
   open Defd LI Pm using (codeD; jumpD)
-  open Walk loud LI Pm using (walk; jlive)
+  open Walk none LI Pm using (walk; jlive)
 
   -- the emission made the load and the branch one branch (`Emit.View`'s `v-mem`)
   MemBr : ℕ → ℕ → ℕ → ℕ → ℕ → List ℕ → ℕ → List ℕ → Set

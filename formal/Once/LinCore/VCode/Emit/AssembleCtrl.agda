@@ -287,7 +287,7 @@ module AssembleCall (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun �
   open Once.LinCore.VCode.Emit.Placed.Placed fmt {FS} {ℕ} Data.Nat._≟_ ldConst fr VP using (At)
   module CC (P : FunP) = JointCall ldConst fr VP k ro image P
   private
-    module CW′ (P : FunP) = Once.LinCore.VCode.Compile.Alloc.Walk fmt (Once.LinCore.VCode.Compile.Alloc.loud fmt) (FunP.LI P) (FunP.Pm P)
+    module CW′ (P : FunP) = Once.LinCore.VCode.Compile.Alloc.Walk fmt (Once.LinCore.VCode.Compile.Alloc.none fmt) (FunP.LI P) (FunP.Pm P)
 
   -- the names live across the call, but its results: in slots (R3b's checker, D537)
   Cross : FunP → VCode ℕ → List ℕ → Set

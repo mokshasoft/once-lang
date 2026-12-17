@@ -129,14 +129,14 @@ Writes = Maybe (VIns ℕ) → VCode ℕ → ℕ
 none : Writes
 none _ _ = 0
 
--- each of `ns` at `w` or above
+-- name `n` at `w` or above; then each of `ns`
+put : ℕ → ℕ → Edges → Edges
+put n w []             = (n , w) ∷ []
+put n w ((m , v) ∷ es) = if m ≡ᵇ n then (m , v ⊔ w) ∷ es else (m , v) ∷ put n w es
+
 raise : ℕ → List ℕ → Edges → Edges
 raise w []       cr = cr
-raise w (n ∷ ns) cr = put (raise w ns cr)
-  where
-    put : Edges → Edges
-    put []             = (n , w) ∷ []
-    put ((m , v) ∷ es) = if m ≡ᵇ n then (m , v ⊔ w) ∷ es else (m , v) ∷ put es
+raise w (n ∷ ns) cr = put n w (raise w ns cr)
 
 module Walk (Q : Writes) (LI : ℕ → List ℕ) (P : ℕ → List ℕ) where
   -- a jump's live names: its arguments, and what is live through the target's head
@@ -273,7 +273,7 @@ livesF f = let bs = VFun.blocks f in liveIns bs (suc (suc (length bs + length bs
 -- (`Q`: what each instruction writes)
 both : Edges → Edges → Edges
 both []             cr = cr
-both ((n , w) ∷ es) cr = raise w (n ∷ []) (both es cr)
+both ((n , w) ∷ es) cr = put n w (both es cr)
 
 graphOf : Writes → VFun ℕ → Graph
 graphOf Q f = graphL f (livesF f)

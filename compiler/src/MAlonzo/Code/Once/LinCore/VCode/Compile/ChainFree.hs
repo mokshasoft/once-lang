@@ -976,7 +976,7 @@ du_hdrX_970 v0 v1 v2 v3 v4 v5
                 (coe
                    du_psOf_924
                    (coe
-                      MAlonzo.Code.Once.LinCore.VCode.Compile.Alloc.du_blockAt_704
+                      MAlonzo.Code.Once.LinCore.VCode.Compile.Alloc.du_blockAt_708
                       (coe MAlonzo.Code.Once.LinCore.VCode.Syntax.d_blocks_252 (coe v2))
                       (coe v0)))
                 (coe v5)
@@ -1064,7 +1064,7 @@ du_cand3_1048 v0 v1 v2 v3 v4 v5
                     du_back_1016 (coe v1) (coe v0) (coe v2) (coe v3) (coe v4) (coe v7)
                     (coe v8)
                     (coe
-                       MAlonzo.Code.Once.LinCore.VCode.Compile.Alloc.du_blockAt_704
+                       MAlonzo.Code.Once.LinCore.VCode.Compile.Alloc.du_blockAt_708
                        (coe MAlonzo.Code.Once.LinCore.VCode.Syntax.d_blocks_252 (coe v0))
                        (coe v7))
              _ -> MAlonzo.RTE.mazUnreachableError

@@ -24,7 +24,7 @@ module Once.LinCore.VCode.Emit.AssembleLoadBranch (fmt : TargetNum) {FS : FrameS
 
 import Once.LinCore.VCode.Emit.Placed
 open import Once.LinCore.VCode.Syntax fmt using (module Step; module Machine; VFun; vld; brt; _⨾_)
-open import Once.LinCore.VCode.Compile.Alloc fmt using (memN; loud; module Walk)
+open import Once.LinCore.VCode.Compile.Alloc fmt using (memN; none; module Walk)
 open import Once.LinCore.VCode.Emit.SuspendedCallers fmt {FS} using (module Calls)
 open import Once.LinCore.VCode.Emit.Assemble fmt {FS} using (module Assemble)
 open import Once.LinCore.VCode.Emit.AssembleCtrl fmt {FS} using (module AssembleJmp; module AssembleBrt)
@@ -48,7 +48,7 @@ module AssembleLdBrJ (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun 
 
   module _ {h p j t l₀ a₀ l₁ a₁ frm bl e m st fs} (L : Live (vstate frm bl (vld h p j ⨾ brt t l₀ a₀ l₁ a₁) e m st) fs)
            {x} (ep : e p ≡ just x) (ok : CFu.memOk (Live.P L) h t p ≡ true) (E : CLB.MemBr (Live.P L) h p j t l₀ a₀ l₁ a₁)
-           (dead : ∀ b → memN h (Walk.jlive loud (FunP.LI (Live.P L)) (FunP.Pm (Live.P L)) (if b then l₀ else l₁) (if b then a₀ else a₁)) ≡ false) where
+           (dead : ∀ b → memN h (Walk.jlive none (FunP.LI (Live.P L)) (FunP.Pm (Live.P L)) (if b then l₀ else l₁) (if b then a₀ else a₁)) ≡ false) where
     private
       P  = Live.P L
       Rn = Live.run L

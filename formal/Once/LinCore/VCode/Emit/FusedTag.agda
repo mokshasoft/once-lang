@@ -41,7 +41,7 @@ import Once.LinCore.VCode.Compile.Emit
 open import Once.LinCore.Core.Syntax fmt using (Sig; module Sig)
 open import Once.LinCore.VCode.Syntax fmt using (module Step; module Machine; VFun; module VFun; VIns; VCode; vlit; vop; vnz; vz; _⨾_)
 open import Once.LinCore.VCode.Layers fmt ans bw using (vctrl)
-open import Once.LinCore.VCode.Compile.Alloc fmt using (memN; useI; loud; module Walk)
+open import Once.LinCore.VCode.Compile.Alloc fmt using (memN; useI; none; module Walk)
 open import Once.LinCore.VCode.Emit.SuspendedCallers fmt using (module Calls)
 open import Once.LinCore.VCode.Emit.Assemble fmt using (module Assemble; module AssembleOp; module RunFrames; gets-total)
 open import Once.LinCore.VCode.Emit.AssembleLit fmt using (module AssembleLitJ)
@@ -117,7 +117,7 @@ module FusedTags {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → Abstract
     usT : ∀ {z′ T′} → CFu.TagI P t a′ z′ T′ → memN a (useI T′) ≡ true
     usT CFu.t-nz = subst (λ y → memN a (y ∷ []) ≡ true) (proj₁ TV) (self {FS} a)
     usT CFu.t-z  = subst (λ y → memN a (y ∷ []) ≡ true) (proj₁ TV) (self {FS} a)
-    dead : memN a (proj₁ (Walk.walk loud (FunP.LI P) (FunP.Pm P) c)) ≡ false
+    dead : memN a (proj₁ (Walk.walk none (FunP.LI P) (FunP.Pm P) c)) ≡ false
     dead = OD.dead-past P (proj₁ (proj₂ TV)) posS (self {FS} a) (usT TI)
 
     module TA = CT.TagAt P frm bl st In TI tq oe g X X′ rs (rk-by I si′ P mf _ as oe) dead
@@ -188,5 +188,5 @@ module FusedTags {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → Abstract
         module LS = LitStep I lc L
         pos  = proj₂ (Live.place L)
         pos₁ = Once.LinCore.VCode.Emit.Placed.pos-tail fmt {ℕ} {FunP.fn P} {vlit {b = int} d (+ n)} {vop s as (a ∷ []) ⨾ T ⨾ c} pos
-        dead : memN d (proj₁ (Walk.walk loud (FunP.LI P) (FunP.Pm P) (T ⨾ c))) ≡ false
+        dead : memN d (proj₁ (Walk.walk none (FunP.LI P) (FunP.Pm P) (T ⨾ c))) ≡ false
         dead = OD.dead-past P (∧-l {CE.once P d} cd) pos (self {FS} d) (∧-l {memN d as} (∧-r {CE.once P d} cd))

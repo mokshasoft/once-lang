@@ -15,7 +15,7 @@ open import Once.Spec.Numerics using (TargetNum)
 
 module Once.LinCore.VCode.Check.QuietOps (fmt : TargetNum) where
 
-open import Data.Nat.Base using (ℕ; _≤_; _≤ᵇ_; _≡ᵇ_; _<ᵇ_)
+open import Data.Nat.Base using (ℕ; _≤_; _≤ᵇ_; _≡ᵇ_; _<ᵇ_; _⊔_)
 import Data.Nat.Properties
 open import Data.Bool using (Bool; true; false; _∧_; _∨_; if_then_else_; T)
 open import Data.List.Base using (List; []; _∷_)
@@ -24,11 +24,13 @@ open import Data.Product.Base using (_×_; _,_; proj₁; proj₂)
 open import Data.Sum.Base using (_⊎_; inj₁; inj₂)
 open import Data.Unit.Base using (tt)
 import Data.Integer
-open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; cong; subst)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; trans; cong; subst; subst₂)
+open import Once.Spec.Name using (CanonicalName)
 open import Once.LinCore.Core.FlatTypes using (Lit; int; float)
 open import Once.CCC.Machine.SMCore using (AbstractInstr; RegOps)
 open import Once.LinCore.VCode.Syntax fmt
-open import Once.LinCore.VCode.Compile.Alloc fmt using (memN; unionN; minusN; useI; defI; namesC; Quiet; loud; module Walk)
+open import Once.LinCore.VCode.Compile.Alloc fmt using (memN; unionN; minusN; useI; defI; namesC; Edges; Writes; module Walk)
+open import Once.LinCore.VCode.Check.Bounds fmt using (on; bnd; bnd-walk)
 import Once.LinCore.VCode.Compile.Emit
 
 private
@@ -39,142 +41,46 @@ private
 -- 1. The walk
 ------------------------------------------------------------------------
 
-module _ {Q : Quiet} {LI P : ℕ → List ℕ} where
-  open Walk Q LI P using (atCall; atSig)
+-- the live names do not depend on what is written
+live-any : ∀ Q Q′ LI P w w′ c → proj₁ (Walk.walkQ Q LI P w c) ≡ proj₁ (Walk.walkQ Q′ LI P w′ c)
+live-any Q Q′ LI P w w′ (i ⨾ c)             = cong (λ out → unionN (useI i) (minusN out (defI i))) (live-any Q Q′ LI P (Q (just i) c) (Q′ (just i) c) c)
+live-any Q Q′ LI P w w′ (jmp l as)          = refl
+live-any Q Q′ LI P w w′ (brt t l₀ a₀ l₁ a₁) = refl
+live-any Q Q′ LI P w w′ (ret xs)            = refl
+live-any Q Q′ LI P w w′ leave               = refl
 
-  -- the names kept at an instruction: none, or the live ones but its results
-  atCall-sel : ∀ (X : List ℕ → Set) i out → X [] → (∀ rs → X (minusN out rs)) → X (atCall i out)
-  atCall-sel X (vmov _ _) out z m = z
-  atCall-sel X (vld _ _ _) out z m = z
-  atCall-sel X (vst _ _ _) out z m = z
-  atCall-sel X (vaddr _ _ _) out z m = z
-  atCall-sel X (valloc _ _) out z m = z
-  atCall-sel X (vfree _ _) out z m = z
-  atCall-sel X (vfreec _ _ _) out z m = z
-  atCall-sel X (vpush _) out z m = z
-  atCall-sel X (vpop _) out z m = z
-  atCall-sel X (vpushz _ _) out z m = z
-  atCall-sel X (vtake _ _) out z m = z
-  atCall-sel X (vgive _ _) out z m = z
-  atCall-sel X (vbump _ _) out z m = z
-  atCall-sel X (vbumpt _ _) out z m = z
-  atCall-sel X vfits out z m = z
-  atCall-sel X (vroom _) out z m = z
-  atCall-sel X (vkeep _) out z m = z
-  atCall-sel X (vtag _ _) out z m = z
-  atCall-sel X (vcode _ _) out z m = z
-  atCall-sel X (vnz _ _) out z m = z
-  atCall-sel X (vz _ _) out z m = z
-  atCall-sel X (vlit _ _) out z m = z
-  atCall-sel X (vop _ _ _) out z m = z
-  atCall-sel X (vcall _ _ rs) out z m = m rs
-  atCall-sel X (vcallt _ _ rs) out z m = m rs
-  atCall-sel X (vcallc _ _ _ rs) out z m = m rs
+-- what the walk records of the names live across the instructions that write (`w`: the first one's)
+crossW : Writes → (ℕ → List ℕ) → (ℕ → List ℕ) → ℕ → VCode ℕ → Edges
+crossW Q LI P w c = proj₂ (proj₂ (Walk.walkQ Q LI P w c))
 
-  atSig-sel : ∀ (X : List ℕ → Set) q i out → X [] → (∀ rs → X (minusN out rs)) → X (atSig q i out)
-  atSig-sel X true  i out z m = z
-  atSig-sel X false (vmov _ _) out z m = z
-  atSig-sel X false (vld _ _ _) out z m = z
-  atSig-sel X false (vst _ _ _) out z m = z
-  atSig-sel X false (vaddr _ _ _) out z m = z
-  atSig-sel X false (valloc _ _) out z m = z
-  atSig-sel X false (vfree _ _) out z m = z
-  atSig-sel X false (vfreec _ _ _) out z m = z
-  atSig-sel X false (vpush _) out z m = z
-  atSig-sel X false (vpop _) out z m = z
-  atSig-sel X false (vpushz _ _) out z m = z
-  atSig-sel X false (vtake _ _) out z m = z
-  atSig-sel X false (vgive _ _) out z m = z
-  atSig-sel X false (vbump _ _) out z m = z
-  atSig-sel X false (vbumpt _ _) out z m = z
-  atSig-sel X false vfits out z m = z
-  atSig-sel X false (vroom _) out z m = z
-  atSig-sel X false (vkeep _) out z m = z
-  atSig-sel X false (vcallt _ _ _) out z m = z
-  atSig-sel X false (vtag _ _) out z m = z
-  atSig-sel X false (vcode _ _) out z m = z
-  atSig-sel X false (vnz _ _) out z m = z
-  atSig-sel X false (vz _ _) out z m = z
-  atSig-sel X false (vcall _ _ _) out z m = z
-  atSig-sel X false (vcallc _ _ _ _) out z m = z
-  atSig-sel X false (vlit _ _) out z m = z
-  atSig-sel X false (vop _ _ rs) out z m = m rs
-
--- the live names do not depend on the ops in line
-live-any : ∀ Q Q′ LI P q q′ c → proj₁ (Walk.walkQ Q LI P q c) ≡ proj₁ (Walk.walkQ Q′ LI P q′ c)
-live-any Q Q′ LI P q q′ (i ⨾ c)             = cong (λ out → unionN (useI i) (minusN out (defI i))) (live-any Q Q′ LI P (Q (just i) c) (Q′ (just i) c) c)
-live-any Q Q′ LI P q q′ (jmp l as)          = refl
-live-any Q Q′ LI P q q′ (brt t l₀ a₀ l₁ a₁) = refl
-live-any Q Q′ LI P q q′ (ret xs)            = refl
-live-any Q Q′ LI P q q′ leave               = refl
-
--- the names live across an op not in line
-xs : Quiet → (ℕ → List ℕ) → (ℕ → List ℕ) → Bool → VCode ℕ → List ℕ
-xs Q LI P q c = proj₂ (proj₂ (proj₂ (Walk.walkQ Q LI P q c)))
-
--- ★ more ops in line, at the codes `C` holds of: fewer such names
-Le : (VCode ℕ → Set) → Quiet → Quiet → Set
-Le C Q Q′ = ∀ p c → C c → Q p c ≡ true → Q′ p c ≡ true
+-- ★ less written, at the codes `C` holds of
+Le : (VCode ℕ → Set) → Writes → Writes → Set
+Le C Q Q′ = ∀ p c → C c → Q′ p c ≤ Q p c
 
 private
-  atSig-mono : ∀ {Q Q′ LI P} n q q′ i {out out′} → (q ≡ true → q′ ≡ true) → out ≡ out′
-             → memN n (Walk.atSig Q′ LI P q′ i out′) ≡ true → memN n (Walk.atSig Q LI P q i out) ≡ true
-  atSig-mono n q     true  i h e ()
-  atSig-mono {Q} {Q′} {LI} {P} n false false i {out} h refl m = same i m
-    where
-      same : ∀ i → memN n (Walk.atSig Q′ LI P false i out) ≡ true → memN n (Walk.atSig Q LI P false i out) ≡ true
-      same (vop s as rs) m = m
-      same (vmov _ _) ()
-      same (vld _ _ _) ()
-      same (vst _ _ _) ()
-      same (vaddr _ _ _) ()
-      same (valloc _ _) ()
-      same (vfree _ _) ()
-      same (vfreec _ _ _) ()
-      same (vpush _) ()
-      same (vpop _) ()
-      same (vpushz _ _) ()
-      same (vtake _ _) ()
-      same (vgive _ _) ()
-      same (vbump _ _) ()
-      same (vbumpt _ _) ()
-      same vfits ()
-      same (vroom _) ()
-      same (vkeep _) ()
-      same (vcallt _ _ _) ()
-      same (vtag _ _) ()
-      same (vcode _ _) ()
-      same (vnz _ _) ()
-      same (vz _ _) ()
-      same (vcall _ _ _) ()
-      same (vcallc _ _ _ _) ()
-      same (vlit _ _) ()
-  atSig-mono n true false i h e m = no (h refl)
+  on-mono : ∀ t {v w} → v ≤ w → on t v ≤ on t w
+  on-mono true  le = le
+  on-mono false le = Data.Nat.Base.z≤n
 
-xs-mono : ∀ (mem-union′ : ∀ n xs ys → memN n (unionN xs ys) ≡ true → (memN n xs ≡ true) ⊎ (memN n ys ≡ true))
-            (unionˡ : ∀ n xs ys → memN n xs ≡ true → memN n (unionN xs ys) ≡ true)
-            (unionʳ : ∀ n xs ys → memN n ys ≡ true → memN n (unionN xs ys) ≡ true)
-            {C : VCode ℕ → Set} (tl : ∀ i c → C (i ⨾ c) → C c) {Q Q′} → Le C Q Q′ → ∀ LI P n q q′ c → (q ≡ true → q′ ≡ true) → C c
-        → memN n (xs Q′ LI P q′ c) ≡ true → memN n (xs Q LI P q c) ≡ true
-xs-mono mu ul ur tl {Q} {Q′} le LI P n q q′ (i ⨾ c) h cc m = side (mu n A′ R′ m)
-  where
-    A  = Walk.atSig Q LI P q i (proj₁ (Walk.walkQ Q LI P (Q (just i) c) c))
-    R  = xs Q LI P (Q (just i) c) c
-    A′ = Walk.atSig Q′ LI P q′ i (proj₁ (Walk.walkQ Q′ LI P (Q′ (just i) c) c))
-    R′ = xs Q′ LI P (Q′ (just i) c) c
-    side : (memN n A′ ≡ true) ⊎ (memN n R′ ≡ true) → memN n (unionN A R) ≡ true
-    side (inj₁ a) = ul n A R (atSig-mono {Q} {Q′} {LI} {P} n q q′ i h (live-any Q Q′ LI P (Q (just i) c) (Q′ (just i) c) c) a)
-    side (inj₂ r) = ur n A R (xs-mono mu ul ur tl le LI P n (Q (just i) c) (Q′ (just i) c) c (le (just i) c (tl i c cc)) (tl i c cc) r)
-xs-mono mu ul ur tl le LI P n q q′ (jmp l as) h cc ()
-xs-mono mu ul ur tl le LI P n q q′ (brt t l₀ a₀ l₁ a₁) h cc ()
-xs-mono mu ul ur tl le LI P n q q′ (ret xs) h cc ()
-xs-mono mu ul ur tl le LI P n q q′ leave h cc ()
+-- ★ and each name's bound is less
+cross-mono : ∀ {C : VCode ℕ → Set} (tl : ∀ i c → C (i ⨾ c) → C c) {Q Q′} → Le C Q Q′ → ∀ LI P n w w′ c → w′ ≤ w → C c
+           → bnd n (crossW Q′ LI P w′ c) ≤ bnd n (crossW Q LI P w c)
+cross-mono tl {Q} {Q′} le LI P n w w′ (i ⨾ c) h cc =
+  subst₂ _≤_ (sym (trans (bnd-walk Q′ LI P n w′ i c) (cong (λ l → on (memN n (minusN l (defI i))) w′ ⊔ _) (live-any Q′ Q LI P (Q′ (just i) c) (Q (just i) c) c))))
+             (sym (bnd-walk Q LI P n w i c))
+    (Data.Nat.Properties.⊔-mono-≤ (on-mono (memN n (minusN (proj₁ (Walk.walkQ Q LI P (Q (just i) c) c)) (defI i))) h)
+                                  (cross-mono tl le LI P n (Q (just i) c) (Q′ (just i) c) c (le (just i) c (tl i c cc)) (tl i c cc)))
+cross-mono tl le LI P n w w′ (jmp l as) h cc = Data.Nat.Base.z≤n
+cross-mono tl le LI P n w w′ (brt t l₀ a₀ l₁ a₁) h cc = Data.Nat.Base.z≤n
+cross-mono tl le LI P n w w′ (ret xs) h cc = Data.Nat.Base.z≤n
+cross-mono tl le LI P n w w′ leave h cc = Data.Nat.Base.z≤n
 
 ------------------------------------------------------------------------
 -- 2. The emitter's ops in line (`Emit.quiet`)
 ------------------------------------------------------------------------
 
-module Regs (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : RegOps) where
+module Regs (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : RegOps) (H : CanonicalName → ℕ) where
+  open Once.LinCore.VCode.Compile.Emit.EmitAt fmt ldConst k ro H using (writesAt)
   open Once.LinCore.VCode.Compile.Emit.Emit fmt ldConst k ro using (quiet; quietL; placed; slots; regSig; countN; brNext; regSigL; litAt)
 
   -- a code starting with an op of one result, or never in line
@@ -295,7 +201,7 @@ module Regs (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : RegO
 
   -- ★ the more names in registers, the more ops in line
   quiet-mono : ∀ us (reg reg′ : ℕ → Bool) (C : VCode ℕ → Set) → (∀ s as rs c → C (vop s as rs ⨾ c) → ∀ a → memN a as ≡ true → reg a ≡ true → reg′ a ≡ true)
-             → Le C (quiet us reg) (quiet us reg′)
+             → ∀ p c → C c → quiet us reg p c ≡ true → quiet us reg′ p c ≡ true
   quiet-mono us reg reg′ C up p c cc e = go p c (opV c) cc e
     where
       lit : ∀ p {s as c} → LitV p → (∀ a → memN a as ≡ true → reg a ≡ true → reg′ a ≡ true) → quietL us reg p s as c ≡ true → quietL us reg′ p s as c ≡ true
@@ -308,3 +214,51 @@ module Regs (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : RegO
         ∨-up (regSig s ∧ placed reg s (λ _ → nothing) as) (regSig s ∧ placed reg′ s (λ _ → nothing) as)
              (∧-up (regSig s) (placed-up reg reg′ s (λ _ → nothing) as (up _ _ _ _ cc))) (lit p (litV p) (up _ _ _ _ cc)) e
       go p c (no-op q) cc e = no (subst (_≡ true) (q us reg p) e)
+
+  -- ★ and the less is written
+  writes-le : ∀ (q q′ : Maybe (VIns ℕ) → VCode ℕ → Bool) p c → (q p c ≡ true → q′ p c ≡ true) → writesAt q′ p c ≤ writesAt q p c
+  writes-le q q′ p = go
+    where
+      less : ∀ b b′ w → (b ≡ true → b′ ≡ true) → (if b′ then 0 else w) ≤ (if b then 0 else w)
+      less b     true  w h = Data.Nat.Base.z≤n
+      less false false w h = Data.Nat.Properties.≤-refl
+      less true  false w h = no (h refl)
+      go : ∀ c → (q p c ≡ true → q′ p c ≡ true) → writesAt q′ p c ≤ writesAt q p c
+      go (vop s as rs ⨾ c)      h = less (q p (vop s as rs ⨾ c)) (q′ p (vop s as rs ⨾ c)) (RegOps.sig-clob ro) h
+      go (vmov _ _ ⨾ c) h = Data.Nat.Properties.≤-refl
+      go (vld _ _ _ ⨾ c) h = Data.Nat.Properties.≤-refl
+      go (vst _ _ _ ⨾ c) h = Data.Nat.Properties.≤-refl
+      go (vaddr _ _ _ ⨾ c) h = Data.Nat.Properties.≤-refl
+      go (valloc _ _ ⨾ c) h = Data.Nat.Properties.≤-refl
+      go (vfree _ _ ⨾ c) h = Data.Nat.Properties.≤-refl
+      go (vfreec _ _ _ ⨾ c) h = Data.Nat.Properties.≤-refl
+      go (vpush _ ⨾ c) h = Data.Nat.Properties.≤-refl
+      go (vpop _ ⨾ c) h = Data.Nat.Properties.≤-refl
+      go (vpushz _ _ ⨾ c) h = Data.Nat.Properties.≤-refl
+      go (vtake _ _ ⨾ c) h = Data.Nat.Properties.≤-refl
+      go (vgive _ _ ⨾ c) h = Data.Nat.Properties.≤-refl
+      go (vbump _ _ ⨾ c) h = Data.Nat.Properties.≤-refl
+      go (vbumpt _ _ ⨾ c) h = Data.Nat.Properties.≤-refl
+      go (vfits ⨾ c) h = Data.Nat.Properties.≤-refl
+      go (vroom _ ⨾ c) h = Data.Nat.Properties.≤-refl
+      go (vkeep _ ⨾ c) h = Data.Nat.Properties.≤-refl
+      go (vcallt _ _ _ ⨾ c) h = Data.Nat.Properties.≤-refl
+      go (vtag _ _ ⨾ c) h = Data.Nat.Properties.≤-refl
+      go (vcode _ _ ⨾ c) h = Data.Nat.Properties.≤-refl
+      go (vnz _ _ ⨾ c) h = Data.Nat.Properties.≤-refl
+      go (vz _ _ ⨾ c) h = Data.Nat.Properties.≤-refl
+      go (vcall _ _ _ ⨾ c) h = Data.Nat.Properties.≤-refl
+      go (vcallc _ _ _ _ ⨾ c) h = Data.Nat.Properties.≤-refl
+      go (vlit _ _ ⨾ c) h = Data.Nat.Properties.≤-refl
+      go (jmp _ _) h = Data.Nat.Properties.≤-refl
+      go (brt _ _ _ _ _) h = Data.Nat.Properties.≤-refl
+      go (ret _) h = Data.Nat.Properties.≤-refl
+      go leave h = Data.Nat.Properties.≤-refl
+
+  writes-mono : ∀ us (reg reg′ : ℕ → Bool) (C : VCode ℕ → Set) → (∀ s as rs c → C (vop s as rs ⨾ c) → ∀ a → memN a as ≡ true → reg a ≡ true → reg′ a ≡ true)
+              → Le C (writesAt (quiet us reg)) (writesAt (quiet us reg′))
+  writes-mono us reg reg′ C up p c cc = writes-le (quiet us reg) (quiet us reg′) p c (quiet-mono us reg reg′ C up p c cc)
+
+  -- every op taken for a call: the most
+  writes-most : ∀ q (C : VCode ℕ → Set) → Le C (writesAt (λ _ _ → false)) (writesAt q)
+  writes-most q C p c cc = writes-le (λ _ _ → false) q p c (λ ())

@@ -6,7 +6,7 @@
 --
 -- The register file is global and a callee writes it (D537), but it writes only the registers its own names have, those
 -- the convention passes its words in, and those of the functions it calls. A function's bound is the first register above
--- all of these; a name live across its call takes a register from there on (`Emit.EmitH.writesAt`, as one live across a
+-- all of these; a name live across its call takes a register from there on (`Emit.EmitAt.writesAt`, as one live across a
 -- SigOp does, D785), and only where there is none a slot of the frame.
 --
 -- The callees first, each function allocated once for it: its bound rests on its callees'. One whose bound is still being
@@ -69,7 +69,8 @@ module Search (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : Re
 
   -- ★ a function's bound, given its callees' (`H`)
   module Top (H : CanonicalName → ℕ) where
-    open Once.LinCore.VCode.Compile.Emit.EmitH fmt ldConst k ro H using (allocOf; usesF; quiet; writesAt)
+    open Once.LinCore.VCode.Compile.Emit.Emit fmt ldConst k ro using (usesF; quiet)
+    open Once.LinCore.VCode.Compile.Emit.EmitAt fmt ldConst k ro H using (allocOf; writesAt)
 
     maxL : List ℕ → ℕ
     maxL = foldr _⊔_ 0
@@ -122,4 +123,4 @@ module Search (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : Re
   progH free mainF fs = at (found mainF fs)
     where
       at : Found → AbstractTrace
-      at bs = Once.LinCore.VCode.Compile.Emit.EmitH.Prog.progC fmt ldConst k ro (look bs) free mainF fs
+      at bs = Once.LinCore.VCode.Compile.Emit.EmitAt.Prog.progC fmt ldConst k ro (look bs) free mainF fs

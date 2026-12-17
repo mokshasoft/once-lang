@@ -62,8 +62,8 @@ labOf (e-thunk ℓ) l = mkLabelId (LabelId.owner ℓ) (LabelId.path ℓ ++ Label
 
 -- `ro`: the arch's register SigOps (`Target.Backend.reg-ops`): those it computes inline on register
 -- words (D628), and whether an operand may be a word in memory (D635)
--- `H`: how many registers, from the first, a function may write with those it calls (`High`)
-module EmitH (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : RegOps) (H : CanonicalName → ℕ) where
+-- What is here does not depend on where the names lie: a colouring is an argument of it. `EmitAt` below chooses one.
+module Emit (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : RegOps) where
 
   inlOp : ∀ {A B} → SigOpInfo A B → Bool
   inlOp si = RegOps.inline ro si
@@ -859,25 +859,6 @@ module EmitH (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : Reg
   {-# CATCHALL #-}
   quiet us reg p c = false
 
-  -- ★ what an instruction may write besides its results (`Alloc.Writes`): `q` says which ops are computed in line
-  writesAt : (Maybe (VIns ℕ) → VCode ℕ → Bool) → Writes
-  writesAt q p (vop s as rs ⨾ c)      = if q p (vop s as rs ⨾ c) then 0 else RegOps.sig-clob ro
-  writesAt q p (vcall f as rs ⨾ c)    = H f
-  writesAt q p (vcallt f as rs ⨾ c)   = H f
-  writesAt q p (vcallc x w as rs ⨾ c) = k
-  {-# CATCHALL #-}
-  writesAt q p c                      = 0
-
-  -- (the uses an argument: counted once)
-  allocOf : VFun ℕ → (ℕ → ℕ) × ℕ
-  allocOf f = allocU (usesF f) f
-    where
-      allocU : List ℕ → VFun ℕ → (ℕ → ℕ) × ℕ
-      allocU us f = allocV k (writesAt (λ _ _ → false)) (λ reg → writesAt (quiet us reg)) f
-
-  colOf : VFun ℕ → ℕ → ℕ
-  colOf f = colA (allocOf f)
-
   -- ★ plan 0.159 C4: a loop form of a function (`Lower.ProgramV.vloops`) pushes words, and while any is pushed the stack
   -- pointer is below the frame: such a function may reach no slot of it, neither for a name with no register nor for
   -- the arguments of an op that is not in line, and it may call nothing that takes its arguments there. So it is taken
@@ -906,6 +887,40 @@ module EmitH (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : Reg
   pushesF : VFun ℕ → Bool
   pushesF g = any pushesV (VFun.entry g ∷ Data.List.map VBlock.body (VFun.blocks g))
 
+  -- (D778 stage B) a function keeps the area's address (in its slot `B`) only when a return of it goes through
+  -- the area
+  saveIf : Bool → ℕ → AbstractTrace
+  saveIf true  B = []
+  saveIf false B = mov-to-output ∷ store-at-slot B ∷ []
+
+------------------------------------------------------------------------
+-- ★ WHERE THE NAMES LIE, and the program emitted there
+------------------------------------------------------------------------
+
+-- `H`: how many registers, from the first, a function may write with those it calls (`High`; `λ _ → k`: every call
+-- taken to write every register)
+module EmitAt (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : RegOps) (H : CanonicalName → ℕ) where
+  open Emit ldConst k ro
+
+  -- ★ what an instruction may write besides its results (`Alloc.Writes`): `q` says which ops are computed in line
+  writesAt : (Maybe (VIns ℕ) → VCode ℕ → Bool) → Writes
+  writesAt q p (vop s as rs ⨾ c)      = if q p (vop s as rs ⨾ c) then 0 else RegOps.sig-clob ro
+  writesAt q p (vcall f as rs ⨾ c)    = H f
+  writesAt q p (vcallt f as rs ⨾ c)   = H f
+  writesAt q p (vcallc x w as rs ⨾ c) = k
+  {-# CATCHALL #-}
+  writesAt q p c                      = 0
+
+  -- (the uses an argument: counted once)
+  allocOf : VFun ℕ → (ℕ → ℕ) × ℕ
+  allocOf f = allocU (usesF f) f
+    where
+      allocU : List ℕ → VFun ℕ → (ℕ → ℕ) × ℕ
+      allocU us f = allocV k (writesAt (λ _ _ → false)) (λ reg → writesAt (quiet us reg)) f
+
+  colOf : VFun ℕ → ℕ → ℕ
+  colOf f = colA (allocOf f)
+
   -- (a form: the function in the place of `f`, then those it calls; taken whole or not at all)
   fits : VFun ℕ → Bool
   fits g = not (pushesF g) ∨ all frameless (InFun.bodyC (VFun.name g) 0 0 (colOf g) (usesF g) g)
@@ -919,12 +934,6 @@ module EmitH (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : Reg
   pickLoops []       gs       = []
   pickLoops (f ∷ fs) []       = f ∷ fs
   pickLoops (f ∷ fs) (g ∷ gs) = pickLoop f g ++ pickLoops fs gs
-
-  -- (D778 stage B) a function keeps the area's address (in its slot `B`) only when a return of it goes through
-  -- the area
-  saveIf : Bool → ℕ → AbstractTrace
-  saveIf true  B = []
-  saveIf false B = mov-to-output ∷ store-at-slot B ∷ []
 
   -- ★ THE PROGRAM, given which functions are FREE (plan 0.111): a free function reaches no external call
   -- (`Compile.FreeFunctions`), so its frame need not keep the stack pointer aligned for one
@@ -966,6 +975,3 @@ module EmitH (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : Reg
     progC mainF fs =
       instr-ctrl (c-start (frOf mainF) start-stack-words) ∷ InFun.bodyC (VFun.name mainF) (bufOf mainF) (frOf mainF) (colOf mainF) (usesF mainF) mainF
       ++ funsC fs
-
--- every call taken to write every register
-module Emit (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : RegOps) = EmitH ldConst k ro (λ _ → k)

@@ -30,6 +30,7 @@ import Data.List.Relation.Unary.All
 open import Data.Product.Base using (_×_; _,_)
 open import Relation.Binary.PropositionalEquality.Core using (_≡_)
 open import Once.CCC.Machine.SMCore using (AbstractInstr; RegOps)
+open import Once.Spec.Name using (CanonicalName)
 open import Once.LinCore.Core.FlatTypes using (Lit)
 open import Once.LinCore.VCode.Syntax fmt using (VFun; module VFun; VBlock; module VBlock)
 open import Once.LinCore.VCode.Compile.Alloc fmt using (lookupL; paramsOf; livesF)
@@ -39,9 +40,9 @@ open import Once.LinCore.VCode.Check.DefinedBeforeUse fmt using (Closed)
 open import Once.LinCore.VCode.Check.Valid fmt using (module Col)
 import Once.LinCore.VCode.Emit.Vop
 
-module P (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : RegOps) (VP : List (VFun ℕ))
+module P (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : RegOps) (H : CanonicalName → ℕ) (VP : List (VFun ℕ))
          (fixAll : ∀ f → fixB (lookupL (livesF f)) (paramsOf (VFun.blocks f)) 0 (VFun.blocks f) ≡ true) where
-  open Valid ldConst k ro using (validF)
+  open Valid ldConst k ro H using (validF)
   open Once.LinCore.VCode.Emit.Vop.VopShape fmt {FS} ldConst using (vopI)
 
   -- ★ the lowering's facts, per function
@@ -58,7 +59,7 @@ module P (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : RegOps)
 
   pv-one : ∀ f → Shape f → Pv f
   pv-one f (cl , uq , tg , cs , ai) =
-    Col.V.validF-of ldConst k ro f (fixAll f) cl uq tg , cs , ai
+    Col.V.validF-of ldConst k ro H f (fixAll f) cl uq tg , cs , ai
 
   -- ★★ `pv` over the program
   pv-of : All Shape VP → All Pv VP

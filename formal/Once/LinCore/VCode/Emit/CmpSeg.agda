@@ -41,7 +41,7 @@ import Once.LinCore.VCode.Check.Soundness
 import Once.LinCore.VCode.Compile.Emit
 open import Once.LinCore.Core.Syntax fmt using (Sig; module Sig)
 open import Once.LinCore.VCode.Syntax fmt using (module Step; module Machine; VFun; module VFun; vop; vnz; brt; _⨾_)
-open import Once.LinCore.VCode.Compile.Alloc fmt using (memN; unionN; lookupL; livesF; paramsOf; loud; module Walk)
+open import Once.LinCore.VCode.Compile.Alloc fmt using (memN; unionN; lookupL; livesF; paramsOf; none; module Walk)
 open import Once.LinCore.VCode.Compile.Check fmt using (subN)
 open import Once.LinCore.VCode.Emit.Names fmt using (≡ᵇ⇒≡′; refl-ᵇ; mem-unionˡ; mem-unionʳ)
 open import Once.LinCore.VCode.Emit.Jump fmt {FS} using (subN-mem)
@@ -83,7 +83,7 @@ module CmpSegJ (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ �
   open Once.LinCore.VCode.Compile.Emit.Emit fmt ldConst k ro using (pureE; wordsB; regK; kind; sizeC; bufI; countN; usesF)
   module UO = Once.LinCore.VCode.Check.UsedOnce.Gen fmt {FS} ldConst k ro
   module CI (P : FunP) = CmpInv ldConst k ro (FunP.owner P) (FunP.B P) (FunP.fb P) (FunP.col P) (FunP.us P)
-  module CW (P : FunP) = Walk loud (FunP.LI P) (FunP.Pm P)
+  module CW (P : FunP) = Walk none (FunP.LI P) (FunP.Pm P)
 
   -- the register shape (no arch part): pure, argument words, its answer a register's
   RShape : Sig → Bool
@@ -120,9 +120,9 @@ module CmpSegJ (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ �
     one : ∀ n → memN n (n ∷ []) ≡ true
     one n = cong (λ b → b ∨ false) (refl-ᵇ n)
 
-    JL = Walk.jlive loud (lookupL (livesF fn)) (paramsOf bls)
+    JL = Walk.jlive none (lookupL (livesF fn)) (paramsOf bls)
     trN : ∀ n l′ a″ → memN n (JL l′ a″) ≡ false → memN n (CW.jlive P l′ a″) ≡ false
-    trN n l′ a″ q = subst₂ (λ LI′ Pm′ → memN n (Walk.jlive loud LI′ Pm′ l′ a″) ≡ false) (sym (FunP.liE P)) (sym (FunP.pmE P)) q
+    trN n l′ a″ q = subst₂ (λ LI′ Pm′ → memN n (Walk.jlive none LI′ Pm′ l′ a″) ≡ false) (sym (FunP.liE P)) (sym (FunP.pmE P)) q
 
     dA : memN a (unionN (JL l₀ a₀) (JL l₁ a₁)) ≡ false
     dA = unF-r a (t′ ∷ []) (unionN (JL l₀ a₀) (JL l₁ a₁))

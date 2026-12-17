@@ -15,7 +15,7 @@ open import Once.Spec.Numerics using (TargetNum)
 
 module Once.LinCore.VCode.Check.Soundness (fmt : TargetNum) where
 
-open import Data.Nat using (ℕ; zero; suc; _+_; _⊓_; _≡ᵇ_; _<ᵇ_; _≤ᵇ_)
+open import Data.Nat using (ℕ; zero; suc; _+_; _⊓_; _⊔_; _≤_; _≡ᵇ_; _<ᵇ_; _≤ᵇ_)
 open import Data.Maybe using (Maybe; just; nothing)
 import Data.Nat.Properties
 import Data.Maybe
@@ -41,9 +41,10 @@ open import Once.CCC.FrameSemantics using (FrameSemantics)
 open import Relation.Binary.PropositionalEquality.Core using (_≡_; _≢_; refl; sym; cong; subst)
 open import Once.LinCore.VCode.Syntax fmt using (VFun; module VFun; VBlock; module VBlock; VCode; VIns; _⨾_; jmp; brt; ret; leave;
   vop; vcall; vcallt; vcallc)
-open import Once.LinCore.VCode.Compile.Alloc fmt using (memN; unionN; minusN; pairs; Quiet; loud; module Walk; lookupL; paramsOf; livesF; blkG; blockAt; graphOf; module Graph)
+open import Once.LinCore.VCode.Compile.Alloc fmt using (memN; unionN; minusN; pairs; Writes; none; module Walk; both; lookupL; paramsOf; livesF; blkG; blockAt; graphOf; defI; Edges; module Graph)
 open import Once.LinCore.VCode.Compile.Check fmt using (apart; checkF; definedF; fixB; subN; module Defd)
-open import Once.LinCore.VCode.Check.QuietOps fmt using (xs; live-any)
+open import Once.LinCore.VCode.Check.QuietOps fmt using (crossW; live-any)
+open import Once.LinCore.VCode.Check.Bounds fmt using (on; bnd; bnd-walk; bnd-both; module Holds)
 open import Once.LinCore.VCode.Emit.Names fmt using (mem-unionʳ; mem-unionˡ)
 open import Once.LinCore.VCode.Emit.Placed fmt using (Suffix; here; there; BlockIn; bhere; bthere; Pos; prevS; prevP)
 
@@ -152,8 +153,8 @@ module UnionFold (X : VBlock ℕ → List ℕ) where
 -- ★★ THE CHECK'S CONSEQUENCES, for one function
 ----------------------------------------------------------------------
 
--- (`Q`: the ops computed in line, at the colours `col`)
-module Sound (k cs : ℕ) (Q : Quiet) (f : VFun ℕ) (col : ℕ → ℕ) (m : ℕ) (ok : checkF k cs Q f col m ≡ true) where
+-- (`Q`: how many of the first registers each instruction writes, at the colours `col`)
+module Sound (k : ℕ) (Q : Writes) (f : VFun ℕ) (col : ℕ → ℕ) (m : ℕ) (ok : checkF k Q f col m ≡ true) where
   private
     bs = VFun.blocks f
     ps = VFun.params f
@@ -161,14 +162,13 @@ module Sound (k cs : ℕ) (Q : Quiet) (f : VFun ℕ) (col : ℕ → ℕ) (m : �
   LI = lookupL (livesF f)
   Pm : ℕ → List ℕ
   Pm = paramsOf bs
-  open Walk loud LI Pm using (walk; cross; atCall)
+  open Walk none LI Pm using (walk)
 
   -- the check's parts
   private
     A₁ = fixB LI Pm 0 bs
     A₂ = apart col (Graph.confl (graphOf Q f))
-    A₃ = all (λ n → k ≤ᵇ col n) (Graph.cross (graphOf Q f))
-    A₃ˣ = all (λ n → (cs ⊓ k) ≤ᵇ col n) (Graph.xcross (graphOf Q f))
+    A₃ = all (Holds.ok k col) (Graph.cross (graphOf Q f))
     A₄ = all (λ n → col n <ᵇ m) (Graph.names (graphOf Q f))
 
   fix-ok : A₁ ≡ true
@@ -177,12 +177,10 @@ module Sound (k cs : ℕ) (Q : Quiet) (f : VFun ℕ) (col : ℕ → ℕ) (m : �
   apart-ok = ∧-l {A₂} (∧-r {A₁} ok)
   cross-ok : A₃ ≡ true
   cross-ok = ∧-l {A₃} (∧-r {A₂} (∧-r {A₁} ok))
-  xcross-ok : A₃ˣ ≡ true
-  xcross-ok = ∧-l {A₃ˣ} (∧-r {A₃} (∧-r {A₂} (∧-r {A₁} ok)))
   names-ok : A₄ ≡ true
-  names-ok = ∧-l {A₄} (∧-r {A₃ˣ} (∧-r {A₃} (∧-r {A₂} (∧-r {A₁} ok))))
+  names-ok = ∧-l {A₄} (∧-r {A₃} (∧-r {A₂} (∧-r {A₁} ok)))
   def-ok : definedF f ≡ true
-  def-ok = ∧-r {A₄} (∧-r {A₃ˣ} (∧-r {A₃} (∧-r {A₂} (∧-r {A₁} ok))))
+  def-ok = ∧-r {A₄} (∧-r {A₃} (∧-r {A₂} (∧-r {A₁} ok)))
 
   private
     ap = λ (e : ℕ × ℕ) → not (col (proj₁ e) ≡ᵇ col (proj₂ e))
@@ -201,65 +199,48 @@ module Sound (k cs : ℕ) (Q : Quiet) (f : VFun ℕ) (col : ℕ → ℕ) (m : �
   dfE : Defd.codeD LI Pm ps (VFun.entry f) ≡ true
   dfE = ∧-l def-ok
 
-  -- ★ a call in the function: the names live across it in slots
+  -- ★ plan 0.159 C12.4: an instruction in the function, a call, a closure call or a SigOp alike: a name live across it sits
+  -- above the registers it writes (`Q`, at the instruction before it), or past the registers
   private
-    open UnionFold (λ b → cross (VBlock.body b)) using (U; u-base; u-elem)
+    X : Maybe (VIns ℕ) → VCode ℕ → Edges
+    X p c = crossW Q LI Pm (Q p c) c
 
-    cross-tail : ∀ n i c → memN n (cross c) ≡ true → memN n (cross (i ⨾ c)) ≡ true
-    cross-tail n i c q = mem-unionʳ n (atCall i (proj₁ (walk c))) (cross c) q
+    blocksX : List (VBlock ℕ) → Edges → Edges
+    blocksX bs a = foldr (λ b a → both (X nothing (VBlock.body b)) a) a bs
 
-    cross-suffix : ∀ {c c₀} n → Suffix c c₀ → memN n (cross c) ≡ true → memN n (cross c₀) ≡ true
-    cross-suffix n here             q = q
-    cross-suffix n (there {i} {c} s) q = cross-suffix n s (cross-tail n i c q)
+    suffix-le : ∀ {c c₀} n (s : Suffix c c₀) → bnd n (X (prevS s) c) ≤ bnd n (X nothing c₀)
+    suffix-le n here              = Data.Nat.Properties.≤-refl
+    suffix-le n (there {i} {c} s) =
+      Data.Nat.Properties.≤-trans
+        (subst (bnd n (X (just i) c) ≤_) (sym (bnd-walk Q LI Pm n (Q (prevS s) (i ⨾ c)) i c)) (Data.Nat.Properties.m≤n⊔m _ (bnd n (X (just i) c))))
+        (suffix-le n s)
 
-    in-graph : ∀ {c} n → Pos f c → memN n (cross c) ≡ true → memN n (Graph.cross (graphOf Q f)) ≡ true
-    in-graph n (inj₁ s)            q = u-base n (cross (VFun.entry f)) bs (cross-suffix n s q)
-    in-graph n (inj₂ (b , bi , s)) q = u-elem n (cross (VFun.entry f)) bs bi (cross-suffix n s q)
+    base-le : ∀ n bs a → bnd n a ≤ bnd n (blocksX bs a)
+    base-le n []       a = Data.Nat.Properties.≤-refl
+    base-le n (b ∷ bs) a = subst (bnd n a ≤_) (sym (bnd-both n (X nothing (VBlock.body b)) (blocksX bs a)))
+                             (Data.Nat.Properties.≤-trans (base-le n bs a) (Data.Nat.Properties.m≤n⊔m (bnd n (X nothing (VBlock.body b))) _))
 
-    slot : ∀ n → memN n (Graph.cross (graphOf Q f)) ≡ true → (col n <ᵇ k) ≡ false
-    slot n q = ge-not-lt k (col n) (all-mem (λ x → k ≤ᵇ col x) (Graph.cross (graphOf Q f)) n cross-ok q)
+    elem-le : ∀ n {b} bs a → BlockIn b bs → bnd n (X nothing (VBlock.body b)) ≤ bnd n (blocksX bs a)
+    elem-le n {b} (b ∷ bs) a bhere       = subst (bnd n (X nothing (VBlock.body b)) ≤_) (sym (bnd-both n (X nothing (VBlock.body b)) (blocksX bs a))) (Data.Nat.Properties.m≤m⊔n _ _)
+    elem-le n (b′ ∷ bs)    a (bthere bi) = subst (_ ≤_) (sym (bnd-both n (X nothing (VBlock.body b′)) (blocksX bs a)))
+                                             (Data.Nat.Properties.≤-trans (elem-le n bs a bi) (Data.Nat.Properties.m≤n⊔m (bnd n (X nothing (VBlock.body b′))) _))
 
-  cross-call : ∀ {fn as rs c} → Pos f (vcall fn as rs ⨾ c)
-             → ∀ n → memN n (minusN (proj₁ (walk c)) rs) ≡ true → (col n <ᵇ k) ≡ false
-  cross-call {fn} {as} {rs} {c} p n q = slot n (in-graph n p (mem-unionˡ n (minusN (proj₁ (walk c)) rs) (cross c) q))
+    pos-le : ∀ {c} n (p : Pos f c) → bnd n (X (prevP {F = f} p) c) ≤ bnd n (Graph.cross (graphOf Q f))
+    pos-le n (inj₁ s)            = Data.Nat.Properties.≤-trans (suffix-le n s) (base-le n bs (X nothing (VFun.entry f)))
+    pos-le n (inj₂ (b , bi , s)) = Data.Nat.Properties.≤-trans (suffix-le n s) (elem-le n bs (X nothing (VFun.entry f)) bi)
 
-  cross-callt : ∀ {fn as rs c} → Pos f (vcallt fn as rs ⨾ c)
-              → ∀ n → memN n (minusN (proj₁ (walk c)) rs) ≡ true → (col n <ᵇ k) ≡ false
-  cross-callt {fn} {as} {rs} {c} p n q = slot n (in-graph n p (mem-unionˡ n (minusN (proj₁ (walk c)) rs) (cross c) q))
-
-  cross-callc : ∀ {x w as rs c} → Pos f (vcallc x w as rs ⨾ c)
-              → ∀ n → memN n (minusN (proj₁ (walk c)) rs) ≡ true → (col n <ᵇ k) ≡ false
-  cross-callc {x} {w} {as} {rs} {c} p n q = slot n (in-graph n p (mem-unionˡ n (minusN (proj₁ (walk c)) rs) (cross c) q))
-
-  -- ★ plan 0.166 (D785): a SigOp in the function that is not computed in line (`Q`, at the instruction before it):
-  -- the names live across it above the caller-saved block
-  private
-    open Walk Q LI Pm using (walkQ; atSig)
-
-    X : Bool → VCode ℕ → List ℕ
-    X = xs Q LI Pm
-
-    module UX = UnionFold (λ b → X (Q nothing (VBlock.body b)) (VBlock.body b))
-
-    xcross-suffix : ∀ {c c₀} n (s : Suffix c c₀) → memN n (X (Q (prevS s) c) c) ≡ true → memN n (X (Q nothing c₀) c₀) ≡ true
-    xcross-suffix n here              q = q
-    xcross-suffix n (there {i} {c} s) q =
-      xcross-suffix n s (mem-unionʳ n (atSig (Q (prevS s) (i ⨾ c)) i (proj₁ (walkQ (Q (just i) c) c))) (X (Q (just i) c) c) q)
-
-    in-graphˣ : ∀ {c} n (p : Pos f c) → memN n (X (Q (prevP {F = f} p) c) c) ≡ true → memN n (Graph.xcross (graphOf Q f)) ≡ true
-    in-graphˣ n (inj₁ s)            q = UX.u-base n (X (Q nothing (VFun.entry f)) (VFun.entry f)) bs (xcross-suffix n s q)
-    in-graphˣ n (inj₂ (b , bi , s)) q = UX.u-elem n (X (Q nothing (VFun.entry f)) (VFun.entry f)) bs bi (xcross-suffix n s q)
-
-    at-op : ∀ {s′ as rs} c n q → q ≡ false → memN n (minusN (proj₁ (walk c)) rs) ≡ true → memN n (X q (vop s′ as rs ⨾ c)) ≡ true
-    at-op {s′} {as} {rs} c n q refl m =
-      mem-unionˡ n (minusN (proj₁ (walkQ q′ c)) rs) (X q′ c)
-        (subst (λ l → memN n (minusN l rs) ≡ true) (live-any loud Q LI Pm false q′ c) m)
-      where q′ = Q (just (vop s′ as rs)) c
-
-  cross-sig : ∀ {s′ as rs c} (p : Pos f (vop s′ as rs ⨾ c)) → Q (prevP {F = f} p) (vop s′ as rs ⨾ c) ≡ false
-            → ∀ n → memN n (minusN (proj₁ (walk c)) rs) ≡ true → ((cs ⊓ k) ≤ᵇ col n) ≡ true
-  cross-sig {s′} {as} {rs} {c} p nq n q =
-    all-mem (λ x → (cs ⊓ k) ≤ᵇ col x) (Graph.xcross (graphOf Q f)) n xcross-ok (in-graphˣ n p (at-op {s′} {as} {rs} c n _ nq q))
+  across : ∀ {i c} (p : Pos f (i ⨾ c)) → ∀ n → memN n (minusN (proj₁ (walk c)) (defI i)) ≡ true
+         → Q (prevP {F = f} p) (i ⨾ c) ⊓ k ≤ col n
+  across {i} {c} p n q =
+    Data.Nat.Properties.≤-trans (Data.Nat.Properties.⊓-monoˡ-≤ k (Data.Nat.Properties.≤-trans at (pos-le n p)))
+      (Holds.held k col (Graph.cross (graphOf Q f)) cross-ok n)
+    where
+      w = Q (prevP {F = f} p) (i ⨾ c)
+      live : memN n (minusN (proj₁ (Walk.walkQ Q LI Pm (Q (just i) c) c)) (defI i)) ≡ true
+      live = subst (λ l → memN n (minusN l (defI i)) ≡ true) (live-any none Q LI Pm 0 (Q (just i) c) c) q
+      at : w ≤ bnd n (X (prevP {F = f} p) (i ⨾ c))
+      at = subst (w ≤_) (sym (bnd-walk Q LI Pm n w i c))
+             (subst (λ t → w ≤ on t w ⊔ bnd n (X (just i) c)) (sym live) (Data.Nat.Properties.m≤m⊔n w _))
 
   ----------------------------------------------------------------------
   -- ★ (D589) a block's facts: block `l` of the function, `b`
@@ -539,27 +520,29 @@ allI-at p f {i} {c} (inj₁ s)            q = ∧-l {p i} (allI-suffix p s (∧-
 allI-at p f {i} {c} (inj₂ (b , bi , s)) q =
   ∧-l {p i} (allI-suffix p s (all-in (λ b → allI p (VBlock.body b)) (VFun.blocks f) bi (∧-r {allI p (VFun.entry f)} q)))
 
-module Valid (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : RegOps) where
-  open Once.LinCore.VCode.Compile.Emit.Emit fmt ldConst k ro using (colOf; allocOf; quiet; usesF)
+-- (`H`: the registers each function may write, with those it calls: `Compile.High`)
+module Valid (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : RegOps) (H : CanonicalName → ℕ) where
+  open Once.LinCore.VCode.Compile.Emit.Emit fmt ldConst k ro using (quiet; usesF)
+  open Once.LinCore.VCode.Compile.Emit.EmitAt fmt ldConst k ro H using (colOf; allocOf; writesAt)
 
   -- the colours the check counts to: every clamped colour below it
   mOf : VFun ℕ → ℕ
   mOf f = suc (proj₂ (allocOf f))
 
-  -- the ops the emitter computes in line, at the colours it emits
-  quietOf : VFun ℕ → Quiet
-  quietOf f = quiet (usesF f) (λ n → colOf f n <ᵇ k)
+  -- what each instruction writes, at the colours the emitter emits
+  writesOf : VFun ℕ → Writes
+  writesOf f = writesAt (quiet (usesF f) (λ n → colOf f n <ᵇ k))
 
   validF : VFun ℕ → Bool
-  validF f = checkF k (RegOps.sig-clob ro) (quietOf f) f (colOf f) (mOf f) ∧ (all (λ b → uniqB (VBlock.params b)) (VFun.blocks f) ∧ targetsF f)
+  validF f = checkF k (writesOf f) f (colOf f) (mOf f) ∧ (all (λ b → uniqB (VBlock.params b)) (VFun.blocks f) ∧ targetsF f)
 
   module OfValid (f : VFun ℕ) (ok : validF f ≡ true) where
     -- the check's facts at this function, as one named instance (plan 0.152 A(2b)): importers use `OfValid.S`
-    module S = Sound k (RegOps.sig-clob ro) (quietOf f) f (colOf f) (mOf f) (∧-l {checkF k (RegOps.sig-clob ro) (quietOf f) f (colOf f) (mOf f)} ok)
+    module S = Sound k (writesOf f) f (colOf f) (mOf f) (∧-l {checkF k (writesOf f) f (colOf f) (mOf f)} ok)
 
     uniqAt : ∀ {l b} → blockAt (VFun.blocks f) l ≡ just b → uniqB (VBlock.params b) ≡ true
     uniqAt {l} e = all-at (λ b → uniqB (VBlock.params b)) (VFun.blocks f) l
-                     (∧-l {all (λ b → uniqB (VBlock.params b)) (VFun.blocks f)} (∧-r {checkF k (RegOps.sig-clob ro) (quietOf f) f (colOf f) (mOf f)} ok)) e
+                     (∧-l {all (λ b → uniqB (VBlock.params b)) (VFun.blocks f)} (∧-r {checkF k (writesOf f) f (colOf f) (mOf f)} ok)) e
 
     targetsOK : targetsF f ≡ true
-    targetsOK = ∧-r {all (λ b → uniqB (VBlock.params b)) (VFun.blocks f)} (∧-r {checkF k (RegOps.sig-clob ro) (quietOf f) f (colOf f) (mOf f)} ok)
+    targetsOK = ∧-r {all (λ b → uniqB (VBlock.params b)) (VFun.blocks f)} (∧-r {checkF k (writesOf f) f (colOf f) (mOf f)} ok)

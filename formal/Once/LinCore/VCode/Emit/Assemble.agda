@@ -539,7 +539,7 @@ module AssembleSt (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ
   open Calls ldConst fr VP k ro image using (FunP; module FunP; Frames; keepsA; RetOK)
   open RunFrames ldConst fr VP k ro image using (frames-run)
   module CT (P : FunP) = StoreOk ldConst k ro (FunP.B P) (FunP.owner P) (FunP.fb P) (FunP.col P) (FunP.us P)
-  module CW (P : FunP) = Once.LinCore.VCode.Compile.Alloc.Walk fmt (Once.LinCore.VCode.Compile.Alloc.loud fmt) (FunP.LI P) (FunP.Pm P)
+  module CW (P : FunP) = Once.LinCore.VCode.Compile.Alloc.Walk fmt (Once.LinCore.VCode.Compile.Alloc.none fmt) (FunP.LI P) (FunP.Pm P)
 
   step-vst : LitC → ∀ {p j s c frm bl e m st fs} (L : Live (vstate frm bl (vst p j s ⨾ c) e m st) fs)
            → Σ ℕ λ M → Σ (FlatSteps image M fs (runS (CE.insC (Live.P L) (vst p j s)) fs)) λ ch
@@ -841,7 +841,7 @@ module AssembleOp (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ
              → CE.fuse? (Live.P L) h p s as ≡ true
              → CE.opRegs (Live.P L) (CE.atH (Live.P L) h (ro-at (CE.gp (Live.P L) p) j)) (CE.spillFor (Live.P L) s (CE.litsM (Live.P L) (CE.atH (Live.P L) h (ro-at (CE.gp (Live.P L) p) j)) as)) as ≡ just (c₀ , ars)
              → CFz.Folded (Live.P L) (vld h p j) s as r c′ c₀ ars
-             → memN h (proj₁ (Once.LinCore.VCode.Compile.Alloc.Walk.walk fmt (Once.LinCore.VCode.Compile.Alloc.loud fmt) (FunP.LI (Live.P L)) (FunP.Pm (Live.P L)) c′)) ≡ false
+             → memN h (proj₁ (Once.LinCore.VCode.Compile.Alloc.Walk.walk fmt (Once.LinCore.VCode.Compile.Alloc.none fmt) (FunP.LI (Live.P L)) (FunP.Pm (Live.P L)) c′)) ≡ false
              → CFz.FzEx (Live.P L) e m h p j (vop s as (r ∷ []) ⨾ c′)
              → length as ≤ FunP.B (Live.P L)
              → Σ (StoredValue FS) λ x → Σ (StoredValue FS) λ w → Σ (List (StoredValue FS)) λ ws

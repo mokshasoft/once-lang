@@ -128,7 +128,7 @@ module Init {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInstr
   open Once.LinCore.VCode.Compile.Emit.Emit fmt ldConst k ro using (bufOf; colOf; usesF; module InFun)
   open Once.LinCore.VCode.Compile.Emit.Emit.Prog fmt ldConst k ro free using (progC; funsC; frOf)
   open Once.LinCore.VCode.Check.Soundness.Valid fmt ldConst k ro using (module OfValid)
-  open Once.LinCore.VCode.Compile.Alloc fmt using (loud; module Walk)
+  open Once.LinCore.VCode.Compile.Alloc fmt using (none; module Walk)
   open Once.LinCore.VCode.Compile.Check fmt using (apart; module Defd)
   open Start {FS} ldConst fr VP k ro image mainF entry-frame entry-regs using (start-fs; fs₁; v₀; se; sl; fst)
 
@@ -190,7 +190,7 @@ module Init {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInstr
     fallG refl refl refl refl refl refl refl = fallE
 
     apG : ∀ {col LI Pm} → col ≡ colOf mainF → LI ≡ LIM → Pm ≡ PmM
-        → apart col (proj₂ (Walk.walk loud LI Pm (VFun.entry mainF))) ≡ true
+        → apart col (proj₂ (Walk.walk none LI Pm (VFun.entry mainF))) ≡ true
     apG refl refl refl = OfValid.S.apE mainF okM
 
     dfG : ∀ {LI Pm} → LI ≡ LIM → Pm ≡ PmM → Defd.codeD LI Pm (VFun.params mainF) (VFun.entry mainF) ≡ true

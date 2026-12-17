@@ -46,7 +46,7 @@ import Once.Spec.Type
 open import Once.LinCore.Core.Syntax fmt using (Sig; module Sig)
 open import Once.LinCore.VCode.Syntax fmt using (module Step; module Machine; VFun; VCode; VIns; VBlock; vlit; vop; vnz; vz; _⨾_)
 open import Once.LinCore.VCode.Compile.Check fmt using (module Defd; subN; apart)
-open import Once.LinCore.VCode.Compile.Alloc fmt using (memN; unionN; minusN; loud; module Walk; defI; useI; copyOf)
+open import Once.LinCore.VCode.Compile.Alloc fmt using (memN; unionN; minusN; none; module Walk; defI; useI; copyOf)
 open import Once.LinCore.VCode.Emit.Lit fmt {FS} using (module Rel)
 open import Once.LinCore.VCode.Emit.StraightPost fmt {FS} using (okval; ∧-t; module P)
 open import Once.LinCore.VCode.Emit.Names fmt using (module Def; module OnWalk; ≡ᵇ⇒≡′; mem-unionˡ; minus-mem; mem-minus; not-one; refl-ᵇ; ∧-l; ∧-r)
@@ -119,7 +119,7 @@ module JointTagOp (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ
   open Once.LinCore.VCode.Emit.View.View fmt ldConst k ro owner B fb col us using (TagI; t-nz; t-z; tagT)
   open Def {FlatState} {StoredValue FS} rdC col using (NamesAt; def-step)
   open Defd LI Pm using (codeD)
-  open Walk loud LI Pm using (walk)
+  open Walk none LI Pm using (walk)
   open OnWalk LI Pm col using (def-live; def-sep)
 
   -- ★ what the tag's fold says: the answer's one reader, its register, the two comparisons

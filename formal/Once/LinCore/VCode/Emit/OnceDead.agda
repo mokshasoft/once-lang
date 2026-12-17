@@ -24,7 +24,7 @@ import Once.LinCore.VCode.Check.UsedOnce
 import Once.LinCore.VCode.Compile.Emit
 open import Once.LinCore.VCode.Emit.Placed fmt using (Pos)
 open import Once.LinCore.VCode.Syntax fmt using (VFun; brt; _⨾_)
-open import Once.LinCore.VCode.Compile.Alloc fmt using (memN; useI; defI; loud; module Walk)
+open import Once.LinCore.VCode.Compile.Alloc fmt using (memN; useI; defI; none; module Walk)
 open import Once.LinCore.VCode.Emit.Names fmt using (≡ᵇ⇒≡′; refl-ᵇ)
 open import Once.LinCore.VCode.Emit.SuspendedCallers fmt {FS} using (module Calls)
 open import Once.LinCore.VCode.Emit.Assemble fmt {FS} using (module Assemble)
@@ -47,19 +47,19 @@ module OnceDeadJ (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ 
 
     -- past the instruction that uses it
     dead-past : ∀ {i i′ c} → Pos (FunP.fn P) (i ⨾ i′ ⨾ c) → memN h (defI i) ≡ true → memN h (useI i′) ≡ true
-              → memN h (proj₁ (Walk.walk loud (FunP.LI P) (FunP.Pm P) c)) ≡ false
+              → memN h (proj₁ (Walk.walk none (FunP.LI P) (FunP.Pm P) c)) ≡ false
     dead-past {c = c} pos d u =
-      subst₂ (λ LI′ Pm′ → memN h (proj₁ (Walk.walk loud LI′ Pm′ c)) ≡ false) (sym (FunP.liE P)) (sym (FunP.pmE P))
+      subst₂ (λ LI′ Pm′ → memN h (proj₁ (Walk.walk none LI′ Pm′ c)) ≡ false) (sym (FunP.liE P)) (sym (FunP.pmE P))
              (UO.H.dead-seq h (FunP.fn P) pos cnt d u)
 
     -- in both arms of the branch that tests it
     dead-arms : ∀ {i l₀ a₀ l₁ a₁} → Pos (FunP.fn P) (i ⨾ brt h l₀ a₀ l₁ a₁) → memN h (defI i) ≡ true
-              → ∀ b → memN h (Walk.jlive loud (FunP.LI P) (FunP.Pm P) (if b then l₀ else l₁) (if b then a₀ else a₁)) ≡ false
+              → ∀ b → memN h (Walk.jlive none (FunP.LI P) (FunP.Pm P) (if b then l₀ else l₁) (if b then a₀ else a₁)) ≡ false
     dead-arms {l₀ = l₀} {a₀} {l₁} {a₁} pos d = by
       where
         D = UO.H.dead-brt h (FunP.fn P) pos cnt d
-        tr : ∀ l a → _ → memN h (Walk.jlive loud (FunP.LI P) (FunP.Pm P) l a) ≡ false
-        tr l a q = subst₂ (λ LI′ Pm′ → memN h (Walk.jlive loud LI′ Pm′ l a) ≡ false) (sym (FunP.liE P)) (sym (FunP.pmE P)) q
-        by : ∀ b → memN h (Walk.jlive loud (FunP.LI P) (FunP.Pm P) (if b then l₀ else l₁) (if b then a₀ else a₁)) ≡ false
+        tr : ∀ l a → _ → memN h (Walk.jlive none (FunP.LI P) (FunP.Pm P) l a) ≡ false
+        tr l a q = subst₂ (λ LI′ Pm′ → memN h (Walk.jlive none LI′ Pm′ l a) ≡ false) (sym (FunP.liE P)) (sym (FunP.pmE P)) q
+        by : ∀ b → memN h (Walk.jlive none (FunP.LI P) (FunP.Pm P) (if b then l₀ else l₁) (if b then a₀ else a₁)) ≡ false
         by true  = tr l₀ a₀ (proj₁ D)
         by false = tr l₁ a₁ (proj₂ D)

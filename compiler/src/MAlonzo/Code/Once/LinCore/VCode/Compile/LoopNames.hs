@@ -222,19 +222,19 @@ du_crossF_460 v0 v1
          (coe
             (\ v2 ->
                coe
-                 MAlonzo.Code.Once.LinCore.VCode.Compile.Alloc.du_both_940
+                 MAlonzo.Code.Once.LinCore.VCode.Compile.Alloc.du_both_944
                  (coe
-                    MAlonzo.Code.Once.LinCore.VCode.Compile.Alloc.du_cross_700
+                    MAlonzo.Code.Once.LinCore.VCode.Compile.Alloc.du_cross_704
                     (\ v3 v4 -> coe du_calls_430 v4) (coe v0)
                     (coe
-                       MAlonzo.Code.Once.LinCore.VCode.Compile.Alloc.du_paramsOf_732
+                       MAlonzo.Code.Once.LinCore.VCode.Compile.Alloc.du_paramsOf_736
                        (coe MAlonzo.Code.Once.LinCore.VCode.Syntax.d_blocks_252 (coe v1)))
                     (coe MAlonzo.Code.Once.LinCore.VCode.Syntax.d_body_222 (coe v2)))))
          (coe
-            MAlonzo.Code.Once.LinCore.VCode.Compile.Alloc.du_cross_700
+            MAlonzo.Code.Once.LinCore.VCode.Compile.Alloc.du_cross_704
             (\ v2 v3 -> coe du_calls_430 v3) (coe v0)
             (coe
-               MAlonzo.Code.Once.LinCore.VCode.Compile.Alloc.du_paramsOf_732
+               MAlonzo.Code.Once.LinCore.VCode.Compile.Alloc.du_paramsOf_736
                (coe MAlonzo.Code.Once.LinCore.VCode.Syntax.d_blocks_252 (coe v1)))
             (coe MAlonzo.Code.Once.LinCore.VCode.Syntax.d_entry_250 (coe v1)))
          (coe MAlonzo.Code.Once.LinCore.VCode.Syntax.d_blocks_252 (coe v1)))
@@ -863,7 +863,7 @@ du_namesB_678 v0 v1 v2
       MAlonzo.Code.Once.LinCore.VCode.Compile.Alloc.du_unionN_332
       (coe v1 v2)
       (coe
-         MAlonzo.Code.Once.LinCore.VCode.Compile.Alloc.du_namesC_850
+         MAlonzo.Code.Once.LinCore.VCode.Compile.Alloc.du_namesC_854
          (coe
             MAlonzo.Code.Once.LinCore.VCode.Compile.LoopHeads.du_codeAt_534
             (coe v0) (coe v2)))
@@ -902,12 +902,12 @@ d_splitL_694 v0 v1 v2 v3
              (coe
                 du_at_740 (coe v0) (coe v1) (coe v4) (coe v3)
                 (coe
-                   MAlonzo.Code.Once.LinCore.VCode.Compile.Alloc.du_lookupL_718
+                   MAlonzo.Code.Once.LinCore.VCode.Compile.Alloc.du_lookupL_722
                    (coe
-                      MAlonzo.Code.Once.LinCore.VCode.Compile.Alloc.d_livesF_932 (coe v0)
+                      MAlonzo.Code.Once.LinCore.VCode.Compile.Alloc.d_livesF_936 (coe v0)
                       (coe v3)))
                 (coe
-                   MAlonzo.Code.Once.LinCore.VCode.Compile.Alloc.du_paramsOf_732
+                   MAlonzo.Code.Once.LinCore.VCode.Compile.Alloc.du_paramsOf_736
                    (coe
                       MAlonzo.Code.Once.LinCore.VCode.Syntax.d_blocks_252 (coe v3))))
       _ -> MAlonzo.RTE.mazUnreachableError

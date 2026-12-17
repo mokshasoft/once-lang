@@ -30,7 +30,7 @@ import Once.LinCore.VCode.Check.Soundness
 import Once.LinCore.VCode.Compile.Emit
 import Once.LinCore.VCode.Emit.Placed
 open import Once.LinCore.VCode.Syntax fmt using (VFun; module VFun; vlit; vop; _⨾_)
-open import Once.LinCore.VCode.Compile.Alloc fmt using (memN; loud; module Walk)
+open import Once.LinCore.VCode.Compile.Alloc fmt using (memN; none; module Walk)
 open import Once.LinCore.VCode.Emit.OnceDead fmt {FS} using (self; module OnceDeadJ)
 open import Once.LinCore.VCode.Emit.SuspendedCallers fmt {FS} using (module Calls)
 open import Once.LinCore.VCode.Emit.Assemble fmt {FS} using (module Assemble)
@@ -51,7 +51,7 @@ module LitSegJ (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ �
     private
       fn = FunP.fn P
 
-    dead : CFu.litOk P d n as ≡ true → memN d (proj₁ (Walk.walk loud (FunP.LI P) (FunP.Pm P) c′)) ≡ false
+    dead : CFu.litOk P d n as ≡ true → memN d (proj₁ (Walk.walk none (FunP.LI P) (FunP.Pm P) c′)) ≡ false
     dead cd = OD.dead-past P (∧-l {CE.once P d} cd) pos (self d) (∧-l {memN d as} (∧-r {CE.once P d} cd))
 
     buf : length as ≤ FunP.B P

@@ -44,7 +44,7 @@ module Once.LinCore.VCode.Emit.Branch (fmt : TargetNum) {FS : FrameSemantics} wh
 import Once.LinCore.VCode.Compile.Emit
 open import Once.LinCore.VCode.Syntax fmt using (module Step; module Machine; VFun; VBlock; module VBlock; brt; leave)
 open import Once.LinCore.VCode.Compile.Check fmt using (module Defd)
-open import Once.LinCore.VCode.Compile.Alloc fmt using (memN; unionN; loud; module Walk)
+open import Once.LinCore.VCode.Compile.Alloc fmt using (memN; unionN; none; module Walk)
 open import Once.LinCore.VCode.Emit.Lit fmt {FS} using (module Rel)
 open import Once.LinCore.VCode.Emit.StraightPost fmt {FS} using (module P; okval)
 open import Once.LinCore.VCode.Emit.ParallelMove fmt {FS} using (module PMove)
@@ -98,7 +98,7 @@ module JointBrt (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ �
   open FromBufFrames ldConst k ro B owner fb col us using (fromBuf-free; fromBuf-freeB)
   open Differ ldConst k ro B owner fb col us using (differ-len)
   open Defd LI Pm using (codeD; jumpD)
-  open Walk loud LI Pm using (walk; jlive)
+  open Walk none LI Pm using (walk; jlive)
   open Stopped ldConst using (Stop)
 
   open JointBrK ldConst fr VP k ro B owner fb col us LI Pm ps nb image FR gpfit slfit bufit

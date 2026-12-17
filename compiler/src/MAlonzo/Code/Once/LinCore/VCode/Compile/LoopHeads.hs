@@ -228,7 +228,7 @@ du_quietSuccs_460 v0
       (coe
          MAlonzo.Code.Once.LinCore.VCode.Compile.Alloc.du_unionN_332
          (coe
-            MAlonzo.Code.Once.LinCore.VCode.Compile.Alloc.du_succsC_1272
+            MAlonzo.Code.Once.LinCore.VCode.Compile.Alloc.du_succsC_1276
             (coe v0))
          (coe MAlonzo.Code.Agda.Builtin.List.C_'91''93'_16))
 -- Once.LinCore.VCode.Compile.LoopHeads.allSuccs
@@ -243,7 +243,7 @@ du_allSuccs_464 v0
   = coe
       MAlonzo.Code.Once.LinCore.VCode.Compile.Alloc.du_unionN_332
       (coe
-         MAlonzo.Code.Once.LinCore.VCode.Compile.Alloc.du_succsC_1272
+         MAlonzo.Code.Once.LinCore.VCode.Compile.Alloc.du_succsC_1276
          (coe v0))
       (coe MAlonzo.Code.Agda.Builtin.List.C_'91''93'_16)
 -- Once.LinCore.VCode.Compile.LoopHeads.reaches
@@ -461,7 +461,7 @@ du_into_576 v0 v1
          coe
            MAlonzo.Code.Once.LinCore.VCode.Compile.Alloc.du_memN_326 v2 v0)
       (coe
-         MAlonzo.Code.Once.LinCore.VCode.Compile.Alloc.du_succsC_1272
+         MAlonzo.Code.Once.LinCore.VCode.Compile.Alloc.du_succsC_1276
          (coe v1))
 -- Once.LinCore.VCode.Compile.LoopHeads.holds
 d_holds_586 ::

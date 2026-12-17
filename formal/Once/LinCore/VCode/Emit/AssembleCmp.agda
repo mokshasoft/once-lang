@@ -36,7 +36,7 @@ import Once.LinCore.VCode.Emit.Placed
 import Once.LinCore.VCode.Compile.Check
 open import Once.LinCore.Core.Syntax fmt using (Sig; module Sig)
 open import Once.LinCore.VCode.Syntax fmt using (module Step; module Machine; VFun; VBlock; vop; vnz; brt; _⨾_)
-open import Once.LinCore.VCode.Compile.Alloc fmt using (memN; loud; module Walk)
+open import Once.LinCore.VCode.Compile.Alloc fmt using (memN; none; module Walk)
 open import Once.LinCore.VCode.Emit.SuspendedCallers fmt {FS} using (module Calls)
 open import Once.LinCore.VCode.Emit.Assemble fmt {FS} using (module Assemble)
 open import Once.LinCore.VCode.Emit.AssembleCtrl fmt {FS} using (module AssembleJmp; module AssembleBrt)
@@ -60,7 +60,7 @@ module AssembleCmpJ (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun �
   open Once.LinCore.VCode.Emit.Placed.Placed fmt {FS} {ℕ} Data.Nat._≟_ ldConst fr VP using (At; AtS; stayS)
   module CC (P : FunP) = JointCmpJ ldConst fr VP k ro (FunP.B P) (FunP.owner P) (FunP.fb P) (FunP.col P) (FunP.us P) (FunP.LI P) (FunP.Pm P) (FunP.ps P) (FunP.nb P) image (FunP.FR P) (FunP.gpfit P) (FunP.slfit P) (FunP.bufit P)
   module CBK (P : FunP) = JointBrK ldConst fr VP k ro (FunP.B P) (FunP.owner P) (FunP.fb P) (FunP.col P) (FunP.us P) (FunP.LI P) (FunP.Pm P) (FunP.ps P) (FunP.nb P) image (FunP.FR P) (FunP.gpfit P) (FunP.slfit P) (FunP.bufit P)
-  module CW (P : FunP) = Walk loud (FunP.LI P) (FunP.Pm P)
+  module CW (P : FunP) = Walk none (FunP.LI P) (FunP.Pm P)
 
   -- ★ what the step reads of the segment: the VCode machine's three states (the comparison's word and the flag
   -- in names the arms do not read, the memory's registers alone changed), the arms' definedness, the flat
