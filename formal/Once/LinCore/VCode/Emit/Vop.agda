@@ -42,7 +42,7 @@ open import Once.LinCore.VCode.Compile.Slot using (slot)
 
 module Once.LinCore.VCode.Emit.Vop (fmt : TargetNum) {FS : FrameSemantics} where
 
-open import Once.LinCore.VCode.Syntax fmt using (module Step; module Machine; VFun; VIns; vop; _⨾_)
+open import Once.LinCore.VCode.Syntax fmt using (module Step; module Machine; VFun; VIns; vop; vpush; vpop; vpushz; vkeep; vcallt; vtake; vgive; vbump; vbumpt; vfits; vroom; _⨾_)
 open import Once.LinCore.Core.Syntax fmt using (Sig; module Sig)
 import Once.LinCore.VCode.Emit.View
 import Once.LinCore.VCode.Compile.Emit
@@ -90,8 +90,21 @@ module VopShape (ldConst : ∀ {b} → Lit b → AbstractInstr) where
   vopOK s as rs = argOKb (Sig.sA s) (V.kind (SigOpInfo.baseA (Sig.info s))) as
                   Data.Bool.∧ ansOKb (Sig.sB s) (V.kind (SigOpInfo.conB (Sig.info s))) rs
 
+  -- ★ … and the instructions the function's simulation covers: a word pushed moves the stack pointer, and the code
+  -- that pushes keeps no frame slots (plan 0.159: the walks' and the list loops' instructions, owed apart)
   vopI : VIns ℕ → Bool
-  vopI (vop s as rs) = vopOK s as rs
+  vopI (vop s as rs)     = vopOK s as rs
+  vopI (vpush s)         = false
+  vopI (vpop d)          = false
+  vopI (vpushz p j)      = false
+  vopI (vkeep s)         = false
+  vopI (vcallt f as rs)  = false
+  vopI (vtake d j)       = false
+  vopI (vgive s j)       = false
+  vopI (vbump d j)       = false
+  vopI (vbumpt d j)      = false
+  vopI vfits             = false
+  vopI (vroom n)         = false
   {-# CATCHALL #-}
   vopI i             = true
 

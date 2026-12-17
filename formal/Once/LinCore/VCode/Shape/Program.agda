@@ -38,7 +38,7 @@ module Once.LinCore.VCode.Shape.Program (fmt : TargetNum) (ans : FFIAnswers) (bw
 open import Data.Bool.Base using (true; false; _∧_; T)
 open import Data.List.Base using (List; []; _∷_; length)
 open import Data.List.Relation.Unary.All using (All; []; _∷_)
-open import Data.List.Relation.Unary.All.Properties using (++⁺)
+open import Data.List.Relation.Unary.All.Properties using (++⁺; ++⁻ʳ)
 open import Data.List.Membership.Propositional using (_∈_)
 open import Data.List.Relation.Unary.Any using (here; there)
 open import Data.Maybe using (Maybe; just; nothing)
@@ -58,11 +58,12 @@ open import Once.LinCore.Image.Universe fmt bw
 open import Once.LinCore.Lower fmt bw using (nameOf; idx)
 open import Once.LinCore.VCode.Syntax fmt using (VFun; module VFun)
 open import Once.LinCore.VCode.Compile.Lower fmt bw
-open import Once.LinCore.VCode.Check.Soundness fmt using (lookupF; lookupF-eq; callOK; retF)
+open import Once.LinCore.VCode.Check.Soundness fmt using (lookupF; lookupF-eq; callOK; retF; allIF)
 import Once.LinCore.VCode.Lowering.FindFunction
 import Once.LinCore.VCode.Check.FromShape
 import Once.LinCore.VCode.Check.LivenessConverges
 import Once.LinCore.VCode.Shape.BlockFunction
+import Once.LinCore.VCode.Emit.Vop
 import Once.LinCore.VCode.Shape.Trampolines
 open import Once.LinCore.VCode.Shape.BlockFunction fmt ans bw {FS} using (argW)
 open import Once.LinCore.VCode.Shape.Lowering fmt ans bw {FS} using (argWs; module L)
@@ -87,16 +88,17 @@ module G {Γ} (ds : Defs Γ) (f : LTm Γ One One) (ldConst : ∀ {b} → Lit b �
   open Lowering U ncty using (blockFun; tramp)
   open In U using (BIn; lookupA)
   module FB = Once.LinCore.VCode.Lowering.FindFunction.FB fmt ans bw ds f {FS} ldConst VFun.frame
-  open Once.LinCore.VCode.Shape.BlockFunction.BFv fmt ans bw {FS} U ncty using (Callee; LowRet; callee-all; module Sh)
+  open Once.LinCore.VCode.Shape.BlockFunction.BFv fmt ans bw {FS} U ncty using (Callee; LowRet; ArmRet; callee-all; module Sh)
 
   -- the program, over the evidence `es₀`
   VP : List (VFun ℕ)
   VP = funsOf (allK U) es₀ 0
 
-  open Sh ldConst k ro VP using (LowSh; block-shape)
+  open Sh ldConst k ro VP using (LowSh; ArmSh; block-shape)
   open L U ncty ldConst VP nothing using (CallH)
 
-  open Once.LinCore.VCode.Check.FromShape.P fmt {FS} ldConst k ro VP (Once.LinCore.VCode.Check.LivenessConverges.fix-ok fmt) using (Shape; module V)
+  open Once.LinCore.VCode.Check.FromShape.P fmt {FS} ldConst k ro VP (Once.LinCore.VCode.Check.LivenessConverges.fix-ok fmt) using (Shape; Pv; pv-of; pv-one)
+  open Once.LinCore.VCode.Emit.Vop.VopShape fmt {FS} ldConst using (vopI)
 
   -- block `idx p`'s name finds its function, in the program
   lookup-block : ∀ {σ} {κ : Key σ} (p : (σ , κ) ∈ allK U)
@@ -118,17 +120,22 @@ module G {Γ} (ds : Defs Γ) (f : LTm Γ One One) (ldConst : ∀ {b} → Lit b �
   -- ★★ THE PROGRAM: every block's function and every trampoline
   ----------------------------------------------------------------------
 
-  all-shape′ : (BS : ∀ {σ} (κ : Key σ) (p : (σ , κ) ∈ allK U) e → Shape (blockFun (idx p) κ e))
+  -- (plan 0.159) the program's instructions are the ones the proofs cover
+  NoPush : List (VFun ℕ) → Set
+  NoPush = All (λ g → allIF vopI g ≡ true)
+
+  all-shape′ : (BS : ∀ {σ} (κ : Key σ) (p : (σ , κ) ∈ allK U) e → allIF vopI (blockFun (idx p) κ e) ≡ true → Shape (blockFun (idx p) κ e))
+            → NoPush VP
             → (TS : ∀ {σ} (κ : Key σ) (p : (σ , κ) ∈ allK U) → All Shape (tramp (idx p) κ))
             → All Shape VP
-  all-shape′ BS TS = go (allK U) es₀ 0 (λ q → q , refl)
+  all-shape′ BS np TS = go (allK U) es₀ 0 (λ q → q , refl) np
     where
       go : ∀ (ks : List AKey) (es : All BIn ks) j → (∀ {a} (q : a ∈ ks) → Σ (a ∈ allK U) λ p → idx p ≡ j + idx q)
-         → All Shape (funsOf ks es j)
-      go []             []       j at = []
-      go ((σ , κ) ∷ ks) (e ∷ es) j at =
-        subst (λ i → Shape (blockFun i κ e)) ep (BS κ p e)
-        ∷ ++⁺ (subst (λ i → All Shape (tramp i κ)) ep (TS κ p)) (go ks es (suc j) at′)
+         → NoPush (funsOf ks es j) → All Shape (funsOf ks es j)
+      go []             []       j at np = []
+      go ((σ , κ) ∷ ks) (e ∷ es) j at (n ∷ np) =
+        subst (λ i → Shape (blockFun i κ e)) ep (BS κ p e (subst (λ i → allIF vopI (blockFun i κ e) ≡ true) (sym ep) n))
+        ∷ ++⁺ (subst (λ i → All Shape (tramp i κ)) ep (TS κ p)) (go ks es (suc j) at′ (++⁻ʳ (tramp j κ) np))
         where
           p = proj₁ (at (here refl))
           ep : idx p ≡ j
@@ -138,37 +145,32 @@ module G {Γ} (ds : Defs Γ) (f : LTm Γ One One) (ldConst : ∀ {b} → Lit b �
 
   ----------------------------------------------------------------------
 
-  -- ★★ the program's shape: the image code's owed (`LowSh`), and every trampoline's
-  all-shape : LowSh → (TS : ∀ {σ} (κ : Key σ) (p : (σ , κ) ∈ allK U) → All Shape (tramp (idx p) κ))
-            → All Shape VP
-  all-shape L TS = all-shape′ (λ κ p e → block-shape L (idx p) κ e) TS
-
-  -- ★ every direct call of a block passes the check, by its callee's widths
-  callH-of : LowRet → CallH
-  callH-of R {σ} {κ} p as rs la lr = callOK-at {σ} {κ} p (callee-all R {σ} (idx p) κ (lookupA es₀ p)) as rs (trans la (argW≡ σ)) lr
-
-  -- ★ every trampoline: its block's call passes
-  tramps : LowRet → ∀ {σ} (κ : Key σ) (p : (σ , κ) ∈ allK U) → All Shape (tramp (idx p) κ)
-  tramps R κ p = Once.LinCore.VCode.Shape.Trampolines.T.tr-shape fmt ans bw {FS} U ncty ldConst k ro VP (idx p) κ
-                   (callH-of R p) (λ {σ′} {κ′} → callH-of R {σ′} {κ′})
-
-  -- ★★★ `All Shape VP`, from the image code's two obligations alone
-  all-shape-of : LowSh → LowRet → All Shape VP
-  all-shape-of L R = all-shape L (tramps R)
-
-  -- ★★★ `pv` (`VCode.Check.FromShape.P.pv-of`), and main's (`VShMain.M.MainFacts` but the no-parameters conjunct, `refl`)
-  pv-all : ∀ free → LowSh → LowRet → All (V.Pv free) VP
-  pv-all free L R = V.pv-of free (all-shape-of L R)
-
-  main-at : ∀ free g → Shape g → retF nothing g ≡ true → V.Pv free g × retF nothing g ≡ true
-  main-at free g sh rt = V.pv-one free g sh , rt
-
-  -- (the obligations, named here for a user over this module's spelling)
+  -- ★ what the functions owe: the image code's shape, another arm's, the instructions covered; their returns
   LowShE : Set
-  LowShE = LowSh
+  LowShE = LowSh × ArmSh × NoPush VP
 
   LowRetE : Set
-  LowRetE = LowRet
+  LowRetE = LowRet × ArmRet
 
   ShapeE : VFun ℕ → Set
   ShapeE = Shape
+
+  -- ★ every direct call of a block passes the check, by its callee's widths
+  callH-of : LowRetE → CallH
+  callH-of R {σ} {κ} p as rs la lr = callOK-at {σ} {κ} p (callee-all R {σ} (idx p) κ (lookupA es₀ p)) as rs (trans la (argW≡ σ)) lr
+
+  -- ★ every trampoline: its block's call passes
+  tramps : LowRetE → ∀ {σ} (κ : Key σ) (p : (σ , κ) ∈ allK U) → All Shape (tramp (idx p) κ)
+  tramps R κ p = Once.LinCore.VCode.Shape.Trampolines.T.tr-shape fmt ans bw {FS} U ncty ldConst k ro VP (idx p) κ
+                   (callH-of R p) (λ {σ′} {κ′} → callH-of R {σ′} {κ′})
+
+  -- ★★★ `All Shape VP`, from what the functions owe alone
+  all-shape-of : LowShE → LowRetE → All Shape VP
+  all-shape-of (L , A , np) R = all-shape′ (λ κ p e → block-shape (L , A) (idx p) κ e) np (tramps R)
+
+  -- ★★★ `pv` (`VCode.Check.FromShape.P.pv-of`), and main's (`VShMain.M.MainFacts` but the no-parameters conjunct, `refl`)
+  pv-all : LowShE → LowRetE → All Pv VP
+  pv-all L R = pv-of (all-shape-of L R)
+
+  main-at : ∀ g → Shape g → retF nothing g ≡ true → Pv g × retF nothing g ≡ true
+  main-at g sh rt = pv-one g sh , rt

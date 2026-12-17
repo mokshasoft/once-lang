@@ -45,7 +45,7 @@ import Once.LinCore.VCode.Trace.Residue
 
 module Once.LinCore.VCode.Emit.StepSimulationWindowed (fmt : TargetNum) (ans : FFIAnswers) (bw : Base → ℕ) where
 
-open import Once.LinCore.VCode.Syntax fmt using (VFun; VCode; _⨾_; jmp; brt; ret; leave; vmov; vld; vaddr; valloc; vfree; vfreec; vlit; vtag; vcode; vnz; vz; vst; vop; vcall; vcallc; module Machine; module Step)
+open import Once.LinCore.VCode.Syntax fmt using (VFun; VCode; _⨾_; jmp; brt; ret; leave; vmov; vld; vaddr; valloc; vfree; vfreec; vlit; vtag; vcode; vnz; vz; vst; vop; vcall; vcallt; vcallc; vpush; vpop; vpushz; vkeep; vtake; vgive; vbump; vbumpt; vfits; vroom; module Machine; module Step)
 open import Once.LinCore.VCode.Layers fmt ans bw using (locOf; Obs; vctrl; vctrls)
 open import Once.LinCore.VCode.Emit.StepSimulation fmt ans bw using (Ran; inside; Seg; module Seg)
 
@@ -87,6 +87,17 @@ fz-shape (vz _ _ ⨾ _) ()
 fz-shape (vop _ _ _ ⨾ _) ()
 fz-shape (vcall _ _ _ ⨾ _) ()
 fz-shape (vcallc _ _ _ _ ⨾ _) ()
+fz-shape (vpush _ ⨾ _) ()
+fz-shape (vpop _ ⨾ _) ()
+fz-shape (vpushz _ _ ⨾ _) ()
+fz-shape (vkeep _ ⨾ _) ()
+fz-shape (vcallt _ _ _ ⨾ _) ()
+fz-shape (vtake _ _ ⨾ _) ()
+fz-shape (vgive _ _ ⨾ _) ()
+fz-shape (vbump _ _ ⨾ _) ()
+fz-shape (vbumpt _ _ ⨾ _) ()
+fz-shape (vfits ⨾ _) ()
+fz-shape (vroom _ ⨾ _) ()
 fz-shape (jmp _ _) ()
 fz-shape (brt _ _ _ _ _) ()
 fz-shape (ret _) ()

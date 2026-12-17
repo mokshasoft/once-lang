@@ -48,7 +48,7 @@ open import Once.LinCore.VCode.Compile.Lower fmt bw
 open import Once.LinCore.CoreOpt.Rewrite fmt using (isAdd)
 open import Once.LinCore.CoreOpt.Recognise.Entry using (Gen; g-head; g-lit)
 open import Once.LinCore.CoreOpt.Recognise.Monoid fmt using (monoidFold?; mfold; mcase)
-open import Once.LinCore.VCode.Check.Soundness fmt using (retF)
+open import Once.LinCore.VCode.Check.Soundness fmt using (retF; allIF)
 open import Once.LinCore.CoreOpt.Recognise.MonoidInversion fmt using (monoidFold-inv; MonoidInv; monoid-inv; monoid-case; monoid-nat; module MonoidAlg; module NatAlg)
 open import Once.LinCore.CoreOpt.Recognise.Verdict fmt using (lentRead)
 open import Once.LinCore.CoreOpt.Recognise.LentInversion fmt using (LentInv; lent-case; lent-op; lent-nat; lentRead-inv)
@@ -262,6 +262,7 @@ module BFv (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , 
 
   module Sh (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : RegOps) (VP : List (VFun ℕ)) where
     open Once.LinCore.VCode.Check.FromShape.P fmt {FS} ldConst k ro VP (Once.LinCore.VCode.Check.LivenessConverges.fix-ok fmt) using (Shape)
+    open Once.LinCore.VCode.Emit.Vop.VopShape fmt {FS} ldConst using (vopI)
 
     -- (`Shape` wrapped in a record: a record type is injective, so a `Shape` of an unknown function is
     -- solved by unification, never unfolded into the liveness rounds of a stuck one)
@@ -309,28 +310,29 @@ module BFv (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , 
     LowSh : Set
     LowSh = ∀ {σ} j (κ : Key σ) e → Shape (lowBlock j κ e)
 
-    -- …and another arm's function
+    -- …and another arm's function, where its instructions are the ones covered (`vopI`: no word pushed, no free list
+    -- held in a register; the programs with those are owed whole)
     ArmSh : Set
-    ArmSh = ∀ {σ} j (κ : Key σ) e → ArmKey κ → Shape (blockFun j κ e)
+    ArmSh = ∀ {σ} j (κ : Key σ) e → ArmKey κ → allIF vopI (blockFun j κ e) ≡ true → Shape (blockFun j κ e)
 
     shape-eq : ∀ {g h : VFun ℕ} → g ≡ h → ShR h → ShR g
     shape-eq refl x = x
 
-    shape-of : LowSh × ArmSh → ∀ {σ} j {κ : Key σ} {e} → BF j κ e → ShR (blockFun j κ e)
-    shape-of (L , _) j {κ} {e} (bf-low q) = shape-eq q ⟪ L j κ e ⟫
-    shape-of (_ , A) j {κ} {e} (bf-arm a) = ⟪ A j κ e a ⟫
-    shape-of L j (bf-sum {ds′ = ds′} {F = F} {E = E} {A = A} {alg = alg} c g s hf q eκ eq) =
+    shape-of : LowSh × ArmSh → ∀ {σ} j {κ : Key σ} {e} → BF j κ e → allIF vopI (blockFun j κ e) ≡ true → ShR (blockFun j κ e)
+    shape-of (L , _) j {κ} {e} (bf-low q) np = shape-eq q ⟪ L j κ e ⟫
+    shape-of (_ , A) j {κ} {e} (bf-arm a) np = ⟪ A j κ e a np ⟫
+    shape-of L j (bf-sum {ds′ = ds′} {F = F} {E = E} {A = A} {alg = alg} c g s hf q eκ eq) np =
       shape-eq eq (sum-shape ds′ F {E} {A} alg j (cellW (muLay F) (wsz (LF∙ F (μt F)))) c g s hf q)
 
-    shape-of L j (bf-case {F = F} {E = E} c z q eκ eq) =
+    shape-of L j (bf-case {F = F} {E = E} c z q eκ eq) np =
       shape-eq eq (case-shape j (wsz E) (cellW (muLay F) (wsz (LF∙ F (μt F)))) c z)
 
-    shape-of L j (bf-lent {E = E} c z q eκ eq) =
+    shape-of L j (bf-lent {E = E} c z q eκ eq) np =
       shape-eq eq (lent-shape j (wsz E) c z)
 
-    shape-of L j (bf-lop {ds′ = ds′} {F = F} {E = E} {A = A} {alg = alg} c g s hf q eκ eq) =
+    shape-of L j (bf-lop {ds′ = ds′} {F = F} {E = E} {A = A} {alg = alg} c g s hf q eκ eq) np =
       shape-eq eq (lop-shape ds′ F {E} {A} alg j c g s hf q)
 
     -- ★★ every key's block function
-    block-shape : LowSh × ArmSh → ∀ {σ} j (κ : Key σ) e → Shape (blockFun j κ e)
-    block-shape L j κ e = ShR.sh (shape-of L j (bf j κ e))
+    block-shape : LowSh × ArmSh → ∀ {σ} j (κ : Key σ) e → allIF vopI (blockFun j κ e) ≡ true → Shape (blockFun j κ e)
+    block-shape L j κ e np = ShR.sh (shape-of L j (bf j κ e) np)

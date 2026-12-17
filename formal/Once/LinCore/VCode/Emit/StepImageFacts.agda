@@ -4,7 +4,7 @@
 ------------------------------------------------------------------------
 -- Once.LinCore.VCode.Emit.StepImageFacts (was `EmitStepSimI`, T4b) — plan 0.159 R4 (g): the image facts half of
 -- EmitStepSim (`Steps.ImageFacts`: a function's layout facts, the jump's
--- block, the residue `HypR` and `stepSimR`), split off for the module time
+-- block, what is left to assume `HypR`, `hypOf`), split off for the module time
 -- cap (EmitStepSim was 130 s fresh; now 44 s + 36 s, D744). Same parameters as `VCode.Emit.Step.Steps`.
 ------------------------------------------------------------------------
 
@@ -34,11 +34,11 @@ open import Data.Empty using (⊥)
 open import Data.Maybe.Base using (just; nothing)
 open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; trans; cong; subst)
 import Relation.Nullary
-import Relation.Nullary
 import Once.CCC.Label
 open import Once.Spec.Numerics using (TargetNum)
 open import Once.IR.Semantics.Trace using (FFIAnswers)
-open import Once.LinCore.Core.FlatTypes using (Base; Lit)
+open import Once.LinCore.Core.FlatTypes using (Base; Lit; int)
+open import Data.Integer using (+_)
 open import Once.CCC.FrameSemantics using (FrameSemantics)
 open import Once.CCC.Machine.SMCore
 open import Once.CCC.Machine.Flat using (module FlatMachine)
@@ -57,7 +57,7 @@ module Once.LinCore.VCode.Emit.StepImageFacts (fmt : TargetNum) (ans : FFIAnswer
 open Once.LinCore.VCode.Emit.Placed fmt using (Suffix; here; there; BlockIn; bhere; bthere; Pos)
 
 open import Once.LinCore.VCode.Syntax fmt using (module VFun; VFun; VIns; VCode; VBlock; module VBlock; module Step; module Machine; _⨾_; jmp; brt; ret; leave;
-                                          vmov; vld; vaddr; valloc; vfree; vfreec; vlit; vtag; vcode; vnz; vz; vst; vop; vcall; vcallc)
+                                          vlit; vld; vop; vcall; vcallc)
 open import Once.LinCore.VCode.Layers fmt ans bw using (vctrl; vctrls; ctrlC; Obs; locOf)
 open import Once.LinCore.VCode.Emit.Lit fmt using (module Rel)
 open import Once.LinCore.VCode.Emit.StepSimulation fmt ans bw using (StepSim; one; Seg; module Seg)
@@ -74,8 +74,8 @@ module Steps {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInst
              (k : ℕ) (ro : RegOps) (free : EntryId → Bool) (image : AbstractTrace)
              -- (D656) the instantiation: what the emission inlines and where it reads, the arch computes and reads
              (I : Once.LinCore.VCode.Emit.RegisterResidue.Inst fmt {FS} ro) where
-  open Once.LinCore.VCode.Emit.Step.Steps fmt ans bw {FS} ldConst fr VP k ro free image I using (stepLive; btl; clamp-<; ltb; obsRel; stepSim; stepStop; t-true)
-  open Once.LinCore.VCode.Emit.Segment.Segments fmt ans bw {FS} ldConst fr VP k ro image I using (HypI; Hyp; ArmSeg)
+  open Once.LinCore.VCode.Emit.Step.Steps fmt ans bw {FS} ldConst fr VP k ro free image I using (btl; clamp-<; ltb; t-true)
+  open Once.LinCore.VCode.Emit.Segment.Segments fmt ans bw {FS} ldConst fr VP k ro image I using (HypI; Hyp; HypV; hypV; hv-op; hv-call; hv-callc; hv-ld; hv-lit; hv-no)
   open FlatMachine {FS} using (FlatState; module FlatState)
   open FlatStepsAPI {FS} using (FlatSteps; [])
   open FlatEventTrace {FS} using (chain-ctrls)
@@ -106,10 +106,7 @@ module Steps {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInst
     Home f = f ≡ mainF ⊎ ((VFun.name mainF ≡ VFun.name f → ⊥) × findFn VP (VFun.name f) ≡ just f)
 
     private
-      lit-nl : ∀ {b} (v : Lit b) → FlatMachine.label-of? {FS} (ldConst v) ≡ nothing
-      lit-nl v = cong (FlatMachine.label-of? {FS}) (proj₂ (proj₂ (proj₂ (lcEx lc v))))
-
-      module FL = Once.LinCore.VCode.Emit.ImageFacts.FunLabels fmt {FS} ldConst k ro free lit-nl fr
+      module FL = Once.LinCore.VCode.Emit.ImageFacts.FunLabels fmt {FS} ldConst (lcEx lc) k ro free fr
 
       ps-at : ∀ o B′ fb′ col′ us′ bs l {b} → Once.LinCore.VCode.Compile.Alloc.blockAt fmt bs l ≡ just b
             → Once.LinCore.VCode.Compile.Emit.Emit.InFun.paramsAt fmt ldConst k ro o B′ fb′ col′ us′ bs l ≡ VBlock.params b
@@ -134,7 +131,7 @@ module Steps {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInst
       -- a function's labels: each once in the image
       cntOf : ∀ (f : VFun ℕ) j → Once.LinCore.Machine.LabelCount.cnt {FS} (Once.LinCore.VCode.Compile.Emit.labOf fmt (VFun.name f) j) image Data.Nat.≤ 1
       cntOf f j = subst (λ im → Once.LinCore.Machine.LabelCount.cnt {FS} (Once.LinCore.VCode.Compile.Emit.labOf fmt (VFun.name f) j) im Data.Nat.≤ 1) (sym img)
-                        (Once.LinCore.VCode.Emit.ImageFacts.ImageCnt.imageCnt fmt {FS} ldConst k ro free lit-nl fr mainF VP (VFun.name f) j nu)
+                        (Once.LinCore.VCode.Emit.ImageFacts.ImageCnt.imageCnt fmt {FS} ldConst (lcEx lc) k ro free fr mainF VP (VFun.name f) j nu)
 
       just-inj : ∀ {a b : ℕ} → just a ≡ just b → a ≡ b
       just-inj refl = refl
@@ -233,9 +230,6 @@ module Steps {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInst
           go true  d refl = Once.CCC.Label.≡ᵇᴱ-true (VFun.name f) q d
           go false d e′   = found-name fs q e′
 
-      lit-ne : ∀ {b} (v : Lit b) → FlatMachine.entry-of? {FS} (ldConst v) ≡ nothing
-      lit-ne v = cong (FlatMachine.entry-of? {FS}) (proj₂ (proj₂ (proj₂ (lcEx lc v))))
-
     -- a function `findFn` finds: at home
     homeOf : ∀ q {F} → findFn VP q ≡ just F → Home F
     homeOf q {F} e =
@@ -262,7 +256,7 @@ module Steps {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInst
       let v   = found-all VP q pv e
           ok  = proj₁ v
           P   = funOf q e
-          EA  = Once.LinCore.VCode.Emit.ImageFacts.Entries.entryAt fmt {FS} ldConst k ro free lit-ne fr mainF VP q e
+          EA  = Once.LinCore.VCode.Emit.ImageFacts.Entries.entryAt fmt {FS} ldConst (lcEx lc) k ro free fr mainF VP q e
           j   = proj₁ EA
           IF  = if Once.LinCore.VCode.Compile.Emit.Emit.inRegsN fmt ldConst k ro (length (VFun.params F))
                 then InFun.regsToNames (VFun.name F) (bufOf F) (frOf F) (colOf F) (usesF F) (VFun.params F)
@@ -315,86 +309,34 @@ module Steps {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInst
     -- (the heap's closure, its callee); every other case of `Hyp` proved
     ----------------------------------------------------------------------
 
-    HypRI : FunP → VIns ℕ → VCode ℕ → Env → Mem → FlatState → Set
-    HypRI P (vcall g as rs) c e m fs = ⊤
-    {-# CATCHALL #-}
-    HypRI P i               c e m fs = HypI P i c e m fs
+    Left : ∀ {i} → HypV i → FunP → VCode ℕ → Env → Mem → FlatState → Set
+    Left hv-call           P c e m fs = ⊤
+    Left (hv-no _)         P c e m fs = ⊤
+    Left (hv-op {s} {as} {rs}) P c e m fs = HypI P (vop s as rs) c e m fs
+    Left (hv-callc {x} {w} {as} {rs}) P c e m fs = HypI P (vcallc x w as rs) c e m fs
+    Left (hv-ld {h} {p} {j}) P c e m fs = HypI P (vld h p j) c e m fs
+    Left (hv-lit {d} {n})  P c e m fs = HypI P (vlit {b = int} d (+ n)) c e m fs
 
     HypR : ∀ {σ fs} → Live σ fs → Set
-    HypR {vstate frm bl (i ⨾ c) e m st} {fs} L = HypRI (Live.P L) i c e m fs
+    HypR {vstate frm bl (i ⨾ c) e m st} {fs} L = Left (hypV i) (Live.P L) c e m fs
     HypR {vstate frm bl (jmp l as) e m st} L          = ⊤
     HypR {vstate frm bl (brt t l₀ a₀ l₁ a₁) e m st} L = ⊤
     HypR {vstate frm bl (ret xs) e m st} L            = ⊤
     HypR {vstate frm bl leave e m st} L               = ⊤
 
+    private
+      hypI : ∀ {i} (v : HypV i) {c frm bl e m st fs} (L : Live (vstate frm bl (i ⨾ c) e m st) fs) → Left v (Live.P L) c e m fs → HypI (Live.P L) i c e m fs
+      hypI hv-call   L _ = hypCall L
+      hypI (hv-no t) L _ = t
+      hypI hv-op     L h = h
+      hypI hv-callc  L h = h
+      hypI hv-ld     L h = h
+      hypI hv-lit    L h = h
+
     hypOf : ∀ {σ fs} (L : Live σ fs) → HypR L → Hyp L
-    hypOf {vstate frm bl (vcall g as rs ⨾ c) e m st} L _ = hypCall L
-    hypOf {vstate frm bl (vmov d s ⨾ c) e m st} L h = h
-    hypOf {vstate frm bl (vld d p j ⨾ c) e m st} L h = h
-    hypOf {vstate frm bl (vaddr d p j ⨾ c) e m st} L h = h
-    hypOf {vstate frm bl (valloc d j ⨾ c) e m st} L h = h
-    hypOf {vstate frm bl (vfree p j ⨾ c) e m st} L h = h
-    hypOf {vstate frm bl (vlit d v ⨾ c) e m st} L h = h
-    hypOf {vstate frm bl (vtag d t ⨾ c) e m st} L h = h
-    hypOf {vstate frm bl (vcode d ℓ ⨾ c) e m st} L h = h
-    hypOf {vstate frm bl (vnz d s ⨾ c) e m st} L h = h
-    hypOf {vstate frm bl (vz d s ⨾ c) e m st} L h = h
-    hypOf {vstate frm bl (vst p j s ⨾ c) e m st} L h = h
-    hypOf {vstate frm bl (vop s as rs ⨾ c) e m st} L h = h
-    hypOf {vstate frm bl (vcallc x w as rs ⨾ c) e m st} L h = h
-    hypOf {vstate frm bl (vfreec f l j ⨾ c) e m st} L h = h
+    hypOf {vstate frm bl (i ⨾ c) e m st} L h             = hypI (hypV i) L h
     hypOf {vstate frm bl (jmp l as) e m st} L h          = tt
     hypOf {vstate frm bl (brt t l₀ a₀ l₁ a₁) e m st} L h = tt
     hypOf {vstate frm bl (ret xs) e m []} L h            = tt
     hypOf {vstate frm bl (ret xs) e m (sp ∷ st)} L h     = tt
     hypOf {vstate frm bl leave e m st} L h               = tt
-
-    -- ★★ the step simulation over the program, only the residue assumed
-    stepSimP : ∀ {v₀ fs₀ fs₁} → (∀ {σ fs} (L : Live σ fs) → HypR L)
-             → ending (FlatState.floc fs₀) ≡ (false , false) → LocState.ev-log (FlatState.floc fs₀) ≡ []
-             → FlatSteps image 1 fs₀ fs₁ → Rel v₀ fs₁
-             → StepSim {FS} ldConst fr VP v₀ image fs₀
-    stepSimP ob = stepSim lc (λ L → hypOf L (ob L))
-
-    ----------------------------------------------------------------------
-    -- ★★ (D609) REACHABLE STATES: the relation paired with "σ is reached from the start", so the residue's dynamic
-    -- facts (a sigop's answer, a closure's heap word and callee) are asked only of states the program reaches —
-    -- R2b's typing gives them there (D607's flaw fixed)
-    ----------------------------------------------------------------------
-
-
-    Reach : VState → VState → Set
-    Reach v₀ σ = Σ ℕ λ N → stepsS VP N v₀ ≡ σ
-
-    private
-      steps-suc : ∀ N v → stepsS VP (suc N) v ≡ stepS VP (stepsS VP N v)
-      steps-suc zero    v = refl
-      steps-suc (suc N) v = steps-suc N (stepS VP v)
-
-    reach-step : ∀ {v₀ σ} → Reach v₀ σ → Reach v₀ (stepS VP σ)
-    reach-step (N , e) = suc N , trans (steps-suc N _) (cong (stepS VP) e)
-
-    reach-steps : ∀ {v₀ σ} n → Reach v₀ σ → Reach v₀ (stepsS VP n σ)
-    reach-steps zero    r = r
-    reach-steps (suc n) r = reach-steps n (reach-step r)
-
-    RelR : VState → VState → FlatState → Set
-    RelR v₀ σ fs = Rel σ fs × Reach v₀ σ
-
-    -- ★★ the step simulation over the program: the residue asked only of reached states
-    stepSimR : ∀ {v₀ fs₀ fs₁} → (∀ {σ fs} (L : Live σ fs) → Reach v₀ σ → HypR L)
-             → ending (FlatState.floc fs₀) ≡ (false , false) → LocState.ev-log (FlatState.floc fs₀) ≡ []
-             → FlatSteps image 1 fs₀ fs₁ → Rel v₀ fs₁
-             → StepSim {FS} ldConst fr VP v₀ image fs₀
-    stepSimR {v₀} {fs₁ = fs₁} ob se sl fst ini = record
-      { R = RelR v₀ ; start-ending = se ; start-log = sl ; fs₁ = fs₁ ; first = fst ; init = ini , (0 , refl)
-      ; obs = λ r → obsRel (proj₁ r) ; step = st }
-      where
-        -- a segment from a reached state: its end reached
-        reached : ∀ {σ fs} → Reach v₀ σ → ArmSeg σ fs → Seg {FS} ldConst fr VP image (RelR v₀) σ fs
-        reached {σ} r g = record
-          { K = Seg.K g ; M = Seg.M g ; fs′ = Seg.fs′ g ; ch = Seg.ch g
-          ; rel = Seg.rel g , reach-steps (suc (Seg.K g)) r ; ctl = Seg.ctl g ; qt = Seg.qt g }
-        st : ∀ {σ fs} → RelR v₀ σ fs → Seg {FS} ldConst fr VP image (RelR v₀) σ fs
-        st (inj₁ L , r) = reached r (stepLive lc L (hypOf L (ob L r)))
-        st (inj₂ S , r) = reached r (one {FS} ldConst fr (stepStop S))

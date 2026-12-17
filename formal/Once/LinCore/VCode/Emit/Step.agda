@@ -57,7 +57,7 @@ module Once.LinCore.VCode.Emit.Step (fmt : TargetNum) (ans : FFIAnswers) (bw : B
 open Once.LinCore.VCode.Emit.Placed fmt using (Suffix; here; there; BlockIn; bhere; bthere; Pos)
 
 open import Once.LinCore.VCode.Syntax fmt using (module VFun; VFun; VIns; VCode; VBlock; module VBlock; module Step; module Machine; _⨾_; jmp; brt; ret; leave;
-                                          vmov; vld; vaddr; valloc; vfree; vfreec; vlit; vtag; vcode; vnz; vz; vst; vop; vcall; vcallc)
+                                          vmov; vpush; vpop; vpushz; vkeep; vcallt; vtake; vgive; vbump; vbumpt; vfits; vroom; vld; vaddr; valloc; vfree; vfreec; vlit; vtag; vcode; vnz; vz; vst; vop; vcall; vcallc)
 open import Once.LinCore.VCode.Layers fmt ans bw using (vctrl; vctrls; ctrlC; Obs; locOf)
 open import Once.LinCore.VCode.Emit.Lit fmt using (module Rel)
 open import Once.LinCore.VCode.Emit.StepSimulation fmt ans bw using (StepSim; one; Seg; module Seg)
@@ -156,11 +156,15 @@ module Steps {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInst
       go false rg = kb (CJ.ins-vop P s as rs rg)
       go true  rg = vopKR P s as rs _ rg refl
 
+  -- (D608) the instruction's shape, checked: covered by this simulation, a vop shaped by its kinds
+  insOK : ∀ {i c frm bl e m st fs} (L : Live (vstate frm bl (i ⨾ c) e m st) fs) → Once.LinCore.VCode.Emit.Vop.VopShape.vopI fmt {FS} ldConst i ≡ true
+  insOK L = Once.LinCore.VCode.Check.Soundness.allI-at fmt (Once.LinCore.VCode.Emit.Vop.VopShape.vopI fmt {FS} ldConst) (FunP.fn (Live.P L)) (proj₂ (Live.place L)) (FunP.vopT (Live.P L))
+
   vopGo : ∀ {s as rs c frm bl e m st fs} (L : Live (vstate frm bl (vop s as rs ⨾ c) e m st) fs) → VopK (Live.P L) s as rs
         → HypI (Live.P L) (vop s as rs) c e m fs → CFu.seqI (Live.P L) (vop s as rs) c ≡ true → Out (vstate frm bl (vop s as rs ⨾ c) e m st) fs
   vopGo {s} {as} {rs} L (kb bv) (ex , _) sqi =
     let P   = Live.P L
-        ok  = Once.LinCore.VCode.Check.Soundness.allI-at fmt (Once.LinCore.VCode.Emit.Vop.VopShape.vopI fmt {FS} ldConst) (FunP.fn P) (proj₂ (Live.place L)) (FunP.vopT P)
+        ok  = insOK L
         kA  = kind (SigOpInfo.baseA (Sig.info s))
         kB  = kind (SigOpInfo.conB (Sig.info s))
         aok = CVS.argOK-of P (Sig.sA s) kA as
@@ -183,31 +187,42 @@ module Steps {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInst
       syn L sy nnz sq z = let r = step-syn lc L sy nnz sq in wrap0 L z (proj₁ (proj₂ r)) (proj₂ (proj₂ (proj₂ r)))
 
     -- (D652) an instruction whose code is its own
-    stepIns : ∀ i {c frm bl e m st fs} (L : Live (vstate frm bl (i ⨾ c) e m st) fs) → HypI (Live.P L) i c e m fs
+    stepIns : ∀ i {c frm bl e m st fs} (L : Live (vstate frm bl (i ⨾ c) e m st) fs) → Once.LinCore.VCode.Emit.Vop.VopShape.vopI fmt {FS} ldConst i ≡ true → HypI (Live.P L) i c e m fs
             → CFu.seqI (Live.P L) i c ≡ true → Out (vstate frm bl (i ⨾ c) e m st) fs
-    stepIns (vmov d s)    L _ q = syn L (CF.s-mov {Live.P L} d s) (λ _ _ ()) q refl
-    stepIns (vld d p j)   L _ q = syn L (CF.s-ld {Live.P L} d p j) (λ _ _ ()) q refl
-    stepIns (vaddr d p j) L _ q = syn L (CF.s-addr {Live.P L} d p j) (λ _ _ ()) q refl
-    stepIns (valloc d j)  L _ q = syn L (CF.s-alloc {Live.P L} d j) (λ _ _ ()) q refl
-    stepIns (vfree p j)   L _ q = syn L (CF.s-free {Live.P L} p j) (λ _ _ ()) q refl
-    stepIns (vlit d v)    L _ q = syn L (CF.s-lit {Live.P L} d v) (λ _ _ ()) q refl
-    stepIns (vtag d t)    L _ q = syn L (CF.s-tag {Live.P L} d t) (λ _ _ ()) q refl
-    stepIns (vcode d ℓ)   L _ q = syn L (CF.s-code {Live.P L} d ℓ) (λ _ _ ()) q refl
-    stepIns (vnz d s)     L _ q = let r = step-vnz lc L in wrap0 L refl (proj₁ (proj₂ r)) (proj₂ (proj₂ (proj₂ r)))
-    stepIns (vz d s)      L _ q = syn L (CF.s-z {Live.P L} d s) (λ _ _ ()) q refl
-    stepIns (vst p j s)   L _ q = let r = step-vst lc L in wrap0 L refl (proj₁ (proj₂ r)) (proj₂ (proj₂ (proj₂ r)))
-    stepIns (vop s as rs) L h q = vopGo L (vopK (Live.P L) s as rs) h q
-    stepIns (vfreec f l j) L _ q = let r = step-vfreec L in wrap0 L refl (proj₁ (proj₂ r)) (proj₂ (proj₂ (proj₂ r)))
-    stepIns (vcall fn as rs) L ce q = wrap1 L refl (step-vcall L (callB L as rs refl) (FunP.crossC (Live.P L) (proj₂ (Live.place L))) ce)
-    stepIns (vcallc x w as rs) L (hl , ℓ , ex , w1 , cw , ib , ce) q =
+    stepIns (vmov d s)    L _ _ q = syn L (CF.s-mov {Live.P L} d s) (λ _ _ ()) q refl
+    stepIns (vld d p j)   L _ _ q = syn L (CF.s-ld {Live.P L} d p j) (λ _ _ ()) q refl
+    stepIns (vaddr d p j) L _ _ q = syn L (CF.s-addr {Live.P L} d p j) (λ _ _ ()) q refl
+    stepIns (valloc d j)  L _ _ q = syn L (CF.s-alloc {Live.P L} d j) (λ _ _ ()) q refl
+    stepIns (vfree p j)   L _ _ q = syn L (CF.s-free {Live.P L} p j) (λ _ _ ()) q refl
+    stepIns (vlit d v)    L _ _ q = syn L (CF.s-lit {Live.P L} d v) (λ _ _ ()) q refl
+    stepIns (vtag d t)    L _ _ q = syn L (CF.s-tag {Live.P L} d t) (λ _ _ ()) q refl
+    stepIns (vcode d ℓ)   L _ _ q = syn L (CF.s-code {Live.P L} d ℓ) (λ _ _ ()) q refl
+    stepIns (vnz d s)     L _ _ q = let r = step-vnz lc L in wrap0 L refl (proj₁ (proj₂ r)) (proj₂ (proj₂ (proj₂ r)))
+    stepIns (vz d s)      L _ _ q = syn L (CF.s-z {Live.P L} d s) (λ _ _ ()) q refl
+    stepIns (vst p j s)   L _ _ q = let r = step-vst lc L in wrap0 L refl (proj₁ (proj₂ r)) (proj₂ (proj₂ (proj₂ r)))
+    stepIns (vop s as rs) L _ h q = vopGo L (vopK (Live.P L) s as rs) h q
+    stepIns (vfreec f l j) L _ _ q = let r = step-vfreec L in wrap0 L refl (proj₁ (proj₂ r)) (proj₂ (proj₂ (proj₂ r)))
+    stepIns (vcall fn as rs) L _ ce q = wrap1 L refl (step-vcall L (callB L as rs refl) (FunP.crossC (Live.P L) (proj₂ (Live.place L))) ce)
+    stepIns (vcallc x w as rs) L _ (hl , ℓ , ex , w1 , cw , ib , ce) q =
       wrap1 L refl (step-vcallc L ex w1 cw ib (callB L as rs refl) (FunP.crossCc (Live.P L) (proj₂ (Live.place L))) ce)
+    stepIns (vpush _) L ()
+    stepIns (vpop _) L ()
+    stepIns (vpushz _ _) L ()
+    stepIns (vkeep _) L ()
+    stepIns (vcallt _ _ _) L ()
+    stepIns (vtake _ _) L ()
+    stepIns (vgive _ _) L ()
+    stepIns (vbump _ _) L ()
+    stepIns (vbumpt _ _) L ()
+    stepIns (vroom _) L ()
+    stepIns vfits L ()
 
     -- ★ a running state's step, its case's assumptions given (D652: a fused load and SigOp, their segment)
     stepLive : ∀ {σ fs} (L : Live σ fs) → Hyp L → ArmSeg σ fs
     stepLive {vstate frm bl (i ⨾ c) e m st} {fs} L H = go (CFu.seqI (Live.P L) i c) refl
       where
         go : ∀ x → CFu.seqI (Live.P L) i c ≡ x → ArmSeg (vstate frm bl (i ⨾ c) e m st) fs
-        go true  q = one {FS} ldConst fr (stepIns i L H q)
+        go true  q = one {FS} ldConst fr (stepIns i L (insOK L) H q)
         go false q = unseq lc i L H q
     stepLive {vstate frm bl (jmp l as) e m st} {fs} L H =
       one {FS} ldConst fr (wrap1 L refl (step-jmp L bq (FunP.blk P l (subst (λ bs → blockAt bs l ≡ just b) bF bq)) (proj₂ (proj₂ t)) (codeB L) (posB L)))
@@ -245,11 +260,6 @@ module Steps {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInst
     0 , fs , [] , subst (λ σ₀ → Rel σ₀ fs) (sym (ite {x = σ} (Stop.v-halted S))) (inj₂ S)
     , subst (λ b → (if b then 0 else ctrlC {FS} ldConst fr (VState.code σ)) ≤ 0) (sym (Stop.v-halted S)) z≤n
 
-  -- ★★ THE STEP: any related state, the obligations given
-  stepRel : LitC → (∀ {σ fs} (L : Live σ fs) → Hyp L) → ∀ {σ fs} → Rel σ fs → ArmSeg σ fs
-  stepRel lc ob (inj₁ L) = stepLive lc L (ob L)
-  stepRel lc ob (inj₂ S) = one {FS} ldConst fr (stepStop S)
-
   ----------------------------------------------------------------------
   -- ★ related states show the same: halted, how it ended, the events
   ----------------------------------------------------------------------
@@ -262,18 +272,6 @@ module Steps {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInst
   obsRel (inj₁ L) = tri (sym (MemRel.hlt-eq R)) (sym (cong₂ _,_ (MemRel.lft-eq R) (MemRel.flt-eq R))) (sym (MemRel.log-eq R))
     where R = CJ.Run.rel {Live.P L} (Live.run L)
   obsRel (inj₂ S) = tri (trans (Stop.f-halted S) (sym (Stop.v-halted S))) (sym (Stop.end-eq S)) (sym (Stop.log-eq S))
-
-  ----------------------------------------------------------------------
-  -- ★★ THE STEP SIMULATION: from the start's facts, the first state related, and the obligations
-  ----------------------------------------------------------------------
-
-  stepSim : ∀ {v₀ fs₀ fs₁} → LitC → (∀ {σ fs} (L : Live σ fs) → Hyp L)
-          → ending (FlatState.floc fs₀) ≡ (false , false) → LocState.ev-log (FlatState.floc fs₀) ≡ []
-          → FlatSteps image 1 fs₀ fs₁ → Rel v₀ fs₁
-          → StepSim {FS} ldConst fr VP v₀ image fs₀
-  stepSim {fs₁ = fs₁} lc ob se sl fst ini = record
-    { R = Rel ; start-ending = se ; start-log = sl ; fs₁ = fs₁ ; first = fst ; init = ini
-    ; obs = obsRel ; step = stepRel lc ob }
 
   ----------------------------------------------------------------------
   -- ★★ (D584) a function's layout facts, from VEmit's layout (the clamped colours)

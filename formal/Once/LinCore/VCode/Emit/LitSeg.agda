@@ -27,12 +27,11 @@ open import Once.LinCore.Core.FlatTypes using (Lit; int)
 module Once.LinCore.VCode.Emit.LitSeg (fmt : TargetNum) {FS : FrameSemantics} where
 
 import Once.LinCore.VCode.Check.Soundness
-import Once.LinCore.VCode.Check.UsedOnce
 import Once.LinCore.VCode.Compile.Emit
 import Once.LinCore.VCode.Emit.Placed
 open import Once.LinCore.VCode.Syntax fmt using (VFun; module VFun; vlit; vop; _⨾_)
-open import Once.LinCore.VCode.Compile.Alloc fmt using (memN; lookupL; livesF; paramsOf; loud; module Walk)
-open import Once.LinCore.VCode.Emit.Names fmt using (≡ᵇ⇒≡′; refl-ᵇ)
+open import Once.LinCore.VCode.Compile.Alloc fmt using (memN; loud; module Walk)
+open import Once.LinCore.VCode.Emit.OnceDead fmt {FS} using (self; module OnceDeadJ)
 open import Once.LinCore.VCode.Emit.SuspendedCallers fmt {FS} using (module Calls)
 open import Once.LinCore.VCode.Emit.Assemble fmt {FS} using (module Assemble)
 
@@ -43,9 +42,9 @@ private
 module LitSegJ (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → ℕ) (VP : List (VFun ℕ)) (k : ℕ) (ro : RegOps) (image : AbstractTrace) where
   open Assemble ldConst fr VP k ro image using (module CE; module CFu)
   open Calls ldConst fr VP k ro image using (FunP; module FunP)
-  open Once.LinCore.VCode.Compile.Emit.Emit fmt ldConst k ro using (sizeC; bufI; countN; usesF)
+  open Once.LinCore.VCode.Compile.Emit.Emit fmt ldConst k ro using (sizeC; bufI)
   private
-    module UO = Once.LinCore.VCode.Check.UsedOnce.Gen fmt {FS} ldConst k ro
+    module OD = OnceDeadJ ldConst fr VP k ro image
 
   module _ (P : FunP) {d n s as rs c′}
            (pos : Once.LinCore.VCode.Emit.Placed.Pos fmt (FunP.fn P) (vlit {b = int} d (+ n) ⨾ vop s as rs ⨾ c′)) where
@@ -53,11 +52,7 @@ module LitSegJ (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ �
       fn = FunP.fn P
 
     dead : CFu.litOk P d n as ≡ true → memN d (proj₁ (Walk.walk loud (FunP.LI P) (FunP.Pm P) c′)) ≡ false
-    dead cd = subst₂ (λ LI′ Pm′ → memN d (proj₁ (Walk.walk loud LI′ Pm′ c′)) ≡ false) (sym (FunP.liE P)) (sym (FunP.pmE P))
-                (UO.H.dead-seq d fn pos
-                  (subst (λ u → countN d u ≡ 1) (FunP.usE P) (≡ᵇ⇒≡′ (∧-l {CE.once P d} cd)))
-                  (cong (λ b → b ∨ false) (refl-ᵇ d))
-                  (∧-l {memN d as} (∧-r {CE.once P d} cd)))
+    dead cd = OD.dead-past P (∧-l {CE.once P d} cd) pos (self d) (∧-l {memN d as} (∧-r {CE.once P d} cd))
 
     buf : length as ≤ FunP.B P
     buf = Data.Nat.Properties.≤-trans (Data.Nat.Properties.m≤m+n (length as) (length rs))

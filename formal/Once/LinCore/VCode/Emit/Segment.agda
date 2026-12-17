@@ -53,7 +53,8 @@ module Once.LinCore.VCode.Emit.Segment (fmt : TargetNum) (ans : FFIAnswers) (bw 
 open Once.LinCore.VCode.Emit.Placed fmt using (Suffix; here; there; BlockIn; bhere; bthere; Pos)
 
 open import Once.LinCore.VCode.Syntax fmt using (module VFun; VFun; VIns; VCode; VBlock; module VBlock; module Step; module Machine; _⨾_; jmp; brt; ret; leave;
-                                          vmov; vld; vaddr; valloc; vfree; vfreec; vlit; vtag; vcode; vnz; vz; vst; vop; vcall; vcallc)
+                                          vmov; vld; vaddr; valloc; vfree; vfreec; vlit; vtag; vcode; vnz; vz; vst; vop; vcall; vcallt; vcallc;
+                                          vpush; vpop; vpushz; vkeep; vtake; vgive; vbump; vbumpt; vfits; vroom)
 open import Once.LinCore.VCode.Layers fmt ans bw using (vctrl; vctrls; ctrlC; Obs; locOf)
 open import Once.LinCore.VCode.Emit.Lit fmt using (module Rel)
 open import Once.LinCore.VCode.Emit.StepSimulation fmt ans bw using (StepSim; one; Seg; module Seg)
@@ -97,21 +98,15 @@ module Segments {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractI
   regSigL : Sig → (ℕ → Maybe ℕ) → Bool
   regSigL = Once.LinCore.VCode.Compile.Emit.Emit.regSigL fmt ldConst k ro
 
-  -- the emission folds the literal into the SigOp after it (`litD`)
-  litAt : FunP → ℕ → ℕ → VCode ℕ → Bool
-  litAt P d n (vop s as rs ⨾ c) = CFu.litD P d n s as rs c
-  {-# CATCHALL #-}
-  litAt P d n c = false
-
   HypI : FunP → VIns ℕ → VCode ℕ → Env → Mem → FlatState → Set
   HypI P (vop s as rs)      c e m fs = (∀ {ws} → gets e as ≡ just ws → CVS.AnsEx P s ws m)
                                        -- the words decode at the register shape (no arch part: the register SigOp's, the compare's)
                                        × (RShape s ≡ true → ∀ {ws} → gets e as ≡ just ws → CRX.RegIn P s ws)
   HypI P (vcall fn as rs)   c e m fs = ∀ {ws} → gets e as ≡ just ws → CC.Callee P (e-fn fn) ws rs
-  -- (D652) a load the emission fuses into the register SigOp after it: the pair's residue
-  HypI P (vld h p j)        c e m fs = CFu.fusedAt P h p j c ≡ true → CFz.FzEx P e m h p j c
+  -- (D652) a load the emission fuses into the register SigOp after it: the pair's residue (none before a branch)
+  HypI P (vld h p j)        c e m fs = CFu.seqI P (vld h p j) c ≡ false → CFz.FzEx P e m h p j c
   -- (plan 0.159) a literal the emission folds into the SigOp after it, as its immediate: the SigOp's words decode
-  HypI P (vlit {int} d (+ n)) c e m fs = litAt P d n c ≡ true → CFz.LitEx P e d n c
+  HypI P (vlit {int} d (+ n)) c e m fs = CFu.seqI P (vlit {b = int} d (+ n)) c ≡ false → CFz.LitEx P e d n c
   HypI P (vcallc x w as rs) c e m fs =
     Σ _ λ hl → Σ _ λ ℓ → e x ≡ just (SV-Ptr (AtDynamic hl)) × 1 ≤ w
     × LocState.heapMem (FlatState.floc fs) (offsetHL hl w) ≡ just (SV-Code ℓ)
@@ -119,6 +114,45 @@ module Segments {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractI
     × (∀ {ws} → gets e as ≡ just ws → CC.Callee P (e-thunk ℓ) ws rs)
   {-# CATCHALL #-}
   HypI P i                  c e m fs = ⊤
+
+  -- ★ … which instructions assume something (the one enumeration: `HypI` by this view)
+  data HypV : VIns ℕ → Set where
+    hv-op    : ∀ {s as rs} → HypV (vop s as rs)
+    hv-call  : ∀ {g as rs} → HypV (vcall g as rs)
+    hv-callc : ∀ {x w as rs} → HypV (vcallc x w as rs)
+    hv-ld    : ∀ {h p j} → HypV (vld h p j)
+    hv-lit   : ∀ {d n} → HypV (vlit {b = int} d (+ n))
+    hv-no    : ∀ {i} → (∀ {P c e m fs} → HypI P i c e m fs) → HypV i
+
+  hypV : ∀ i → HypV i
+  hypV (vop s as rs)           = hv-op
+  hypV (vcall g as rs)         = hv-call
+  hypV (vcallc x w as rs)      = hv-callc
+  hypV (vld h p j)             = hv-ld
+  hypV (vlit {int} d (+ n))    = hv-lit
+  hypV (vlit {int} d -[1+ n ]) = hv-no tt
+  hypV (vlit {float} d v)      = hv-no tt
+  hypV (vmov d s)              = hv-no tt
+  hypV (vst p j s)             = hv-no tt
+  hypV (vaddr d p j)           = hv-no tt
+  hypV (valloc d j)            = hv-no tt
+  hypV (vfree p j)             = hv-no tt
+  hypV (vfreec f l j)          = hv-no tt
+  hypV (vtag d t)              = hv-no tt
+  hypV (vcode d ℓ)             = hv-no tt
+  hypV (vnz d s)               = hv-no tt
+  hypV (vz d s)                = hv-no tt
+  hypV (vpush s)               = hv-no tt
+  hypV (vpop d)                = hv-no tt
+  hypV (vpushz p j)            = hv-no tt
+  hypV (vkeep s)               = hv-no tt
+  hypV (vcallt f as rs)        = hv-no tt
+  hypV (vtake d j)             = hv-no tt
+  hypV (vgive s j)             = hv-no tt
+  hypV (vbump d j)             = hv-no tt
+  hypV (vbumpt d j)            = hv-no tt
+  hypV vfits                   = hv-no tt
+  hypV (vroom n)               = hv-no tt
 
   -- ★ (D649) a segment: from a state to a related state
   ArmSeg : VState → FlatState → Set
@@ -199,13 +233,6 @@ module Segments {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractI
         → length as Data.Nat.≤ FunP.B (Live.P L)
   callB L as rs q = Data.Nat.Properties.≤-trans (Data.Nat.Properties.m≤m⊔n (length as) (length rs)) (subst (Data.Nat._≤ _) q (insB L))
 
-  not-f : ∀ {b} → Data.Bool.not b ≡ false → b ≡ true
-  not-f {true} _ = refl
-
-  isJ-eq : ∀ P {A : Set} (M : Maybe A) → CFu.isJ P M ≡ true → Σ A λ a → M ≡ just a
-  isJ-eq P (just a) _ = a , refl
-  isJ-eq P nothing  ()
-
   ite0 : ∀ b → (if b then 0 else 0) ≡ 0
   ite0 true  = refl
   ite0 false = refl
@@ -232,7 +259,7 @@ module Segments {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractI
        → (Σ ℕ λ M → Σ FlatState λ fs′ → Σ (FlatSteps image M fs fs′) λ ch → Rel τ₂ fs′) → ArmSeg σ fs
   seg2 {σ} refl refl ob v0 v1 (M , fs′ , ch , r) = record
     { K = 1 ; M = M ; fs′ = fs′ ; ch = ch ; rel = r
-    ; ctl = subst (_≤ chain-ctrls ch) (sym (cong₂ (λ u w → u + (w + 0)) v0 v1)) z≤n ; qt = qt2 {σ} refl refl ob }
+    ; ctl = subst (_≤ chain-ctrls ch) (sym (cong₂ (λ u w → u + (w + 0)) v0 v1)) z≤n ; qt = λ j lt → inj₁ (qt2 {σ} refl refl ob j lt) }
 
   -- what is observed of a state
   obV : VState → Data.Bool.Bool × (Data.Bool.Bool × Data.Bool.Bool) × List SigOpEvent
@@ -263,16 +290,17 @@ module Segments {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractI
        → ArmSeg σ fs
   seg3 {σ} s₁ s₂ k o v0 v1 v2 (M , fs′ , ch , r , c) = record
     { K = 2 ; M = M ; fs′ = fs′ ; ch = ch ; rel = r
-    ; ctl = Data.Nat.Properties.≤-trans (ctl3 {σ} s₁ s₂ v0 v1 v2) c ; qt = obs3 {σ} s₁ s₂ k o }
+    ; ctl = Data.Nat.Properties.≤-trans (ctl3 {σ} s₁ s₂ v0 v1 v2) c ; qt = λ j lt → inj₁ (obs3 {σ} s₁ s₂ k o j lt) }
 
-  -- ★ a straight step before a segment, observed as the segment's end
+  -- ★ a straight step before a segment whose states all show its end, observed as that end too
   consSeg : ∀ {σ₀ σ : VState} {fs} → stepS VP σ₀ ≡ σ → vctrl {FS} ldConst fr σ₀ ≡ 0 → (g : ArmSeg σ fs)
+          → (∀ j → j < Seg.K g → obV (stepsS VP (suc j) σ) ≡ obV (stepsS VP (suc (Seg.K g)) σ))
           → obV σ ≡ obV (stepsS VP (suc (Seg.K g)) σ) → ArmSeg σ₀ fs
-  consSeg {σ₀} refl z₀ g o = record
+  consSeg {σ₀} refl z₀ g qi o = record
     { K = suc (Seg.K g) ; M = Seg.M g ; fs′ = Seg.fs′ g ; ch = Seg.ch g ; rel = Seg.rel g
     ; ctl = subst (λ u → u + vctrls {FS} ldConst fr VP (suc (Seg.K g)) (stepS VP σ₀) ≤ chain-ctrls (Seg.ch g)) (sym z₀) (Seg.ctl g)
-    ; qt = q }
+    ; qt = λ j lt → inj₁ (q j lt) }
     where
       q : ∀ j → j < suc (Seg.K g) → obV (stepsS VP (suc j) σ₀) ≡ obV (stepsS VP (suc (suc (Seg.K g))) σ₀)
       q zero    _        = o
-      q (suc j) (s≤s lt) = Seg.qt g j lt
+      q (suc j) (s≤s lt) = qi j lt

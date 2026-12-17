@@ -54,7 +54,7 @@ open import Once.LinCore.VCode.Syntax fmt using (module VFun; VFun; VIns; VCode;
                                           vmov; vld; vaddr; valloc; vfree; vfreec; vlit; vtag; vcode; vnz; vz; vst; vop; vcall; vcallc)
 open import Once.LinCore.VCode.Layers fmt ans bw using (vctrl; vctrls; ctrlC; Obs; locOf)
 open import Once.LinCore.VCode.Emit.Lit fmt using (module Rel)
-open import Once.LinCore.VCode.Emit.StepSimulation fmt ans bw using (StepSim; one; Seg; module Seg)
+open import Once.LinCore.VCode.Emit.StepSimulation fmt ans bw using (Seg; module Seg; Quiet)
 open import Once.LinCore.Core.Syntax fmt using (Sig; module Sig)
 open import Once.SigOp.Info using (module SigOpInfo)
 import Once.LinCore.VCode.Emit.RegisterResidue
@@ -67,8 +67,9 @@ open import Once.LinCore.VCode.Emit.CmpSeg fmt using (module CmpSegJ)
 open import Once.LinCore.VCode.Emit.CmpSegLit fmt using (module CmpSegLitJ)
 open import Once.LinCore.VCode.Compile.Alloc fmt using (memN)
 open import Once.LinCore.VCode.Emit.AssembleCmp fmt using (module AssembleCmpJ)
-import Once.LinCore.VCode.Check.UsedOnce
+open import Once.LinCore.VCode.Emit.OnceDead fmt using (self; module OnceDeadJ)
 import Once.LinCore.VCode.Emit.Segment
+import Once.LinCore.VCode.Emit.FusedLoadBranch
 import Once.LinCore.VCode.Emit.Names
 
 module FusedBranches {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → ℕ) (VP : List (VFun ℕ))
@@ -86,11 +87,14 @@ module FusedBranches {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → Abst
   open AssembleOp {FS} ldConst fr VP k ro image using (step-vop; step-vopR; step-fused; regX; module CVS; module CRS; module CFz; module CL; module CRX)
   open AssembleBrt {FS} ldConst fr VP k ro image using (step-brt; step-leave; module CBK)
   open AssembleTagJ {FS} ldConst fr VP k ro image using (step-tagJ; module CT)
+  private
+    module OD = OnceDeadJ {FS} ldConst fr VP k ro image
   open CmpSegJ {FS} ldConst fr VP k ro image using (module CmpSeg; RShape)
   open CmpSegLitJ {FS} ldConst fr VP k ro image using (module CmpSegL)
-  open AssembleCmpJ {FS} ldConst fr VP k ro image using (CmpOut; module CmpOut)
+  open AssembleCmpJ {FS} ldConst fr VP k ro image using (CmpOut; module CmpOut; module CC)
 
   open Once.LinCore.VCode.Emit.Segment.Segments fmt ans bw {FS} ldConst fr VP k ro image I
+  open Once.LinCore.VCode.Emit.FusedLoadBranch.FusedLoadBranches fmt ans bw {FS} ldConst fr VP k ro image I using (module BrArms)
   open Once.LinCore.VCode.Emit.Placed.Sizes fmt ldConst k ro using (code-buf)
   open Once.LinCore.VCode.Compile.Emit.Emit fmt ldConst k ro using (sizeC)
   private
@@ -124,24 +128,14 @@ module FusedBranches {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → Abst
     Ar : CBK.Arm P bl TA.e′ TA.l TA.a
     Ar = armEnv L TA.e′ TA.D′ TA.dfn TA.l TA.a (tqBy t) (TA.jdBy t) (lbBy t)
     -- the name's one use the branch: dead in both arms
-    JL : (ℕ → List ℕ) → (ℕ → List ℕ) → ℕ → List ℕ → List ℕ
-    JL = Once.LinCore.VCode.Compile.Alloc.Walk.jlive fmt (Once.LinCore.VCode.Compile.Alloc.loud fmt)
-    private
-      module UO = Once.LinCore.VCode.Check.UsedOnce.Gen fmt {FS} ldConst k ro
     posD : Pos fn (vtag d t ⨾ brt d l₀ a₀ l₁ a₁)
     posD = subst (λ z → Pos fn (vtag d t ⨾ brt z l₀ a₀ l₁ a₁)) (sym TA.dq) pos
-    dfD : Once.LinCore.VCode.Compile.Alloc.memN fmt d (d ∷ []) ≡ true
-    dfD = cong (λ b → b Data.Bool.∨ false) (Once.LinCore.VCode.Emit.Names.refl-ᵇ fmt d)
-    tr : ∀ l′ a′ → Once.LinCore.VCode.Compile.Alloc.memN fmt d (JL (Once.LinCore.VCode.Compile.Alloc.lookupL fmt (Once.LinCore.VCode.Compile.Alloc.livesF fmt fn)) (Once.LinCore.VCode.Compile.Alloc.paramsOf fmt bls) l′ a′) ≡ false
-       → Once.LinCore.VCode.Compile.Alloc.memN fmt d (JL (FunP.LI P) (FunP.Pm P) l′ a′) ≡ false
-    tr l′ a′ q = subst₂ (λ LI′ Pm′ → Once.LinCore.VCode.Compile.Alloc.memN fmt d (JL LI′ Pm′ l′ a′) ≡ false) (sym (FunP.liE P)) (sym (FunP.pmE P)) q
-    deadBy : ∀ t′ → (Once.LinCore.VCode.Compile.Alloc.memN fmt d (JL (Once.LinCore.VCode.Compile.Alloc.lookupL fmt (Once.LinCore.VCode.Compile.Alloc.livesF fmt fn)) (Once.LinCore.VCode.Compile.Alloc.paramsOf fmt bls) l₀ a₀) ≡ false)
-                  × (Once.LinCore.VCode.Compile.Alloc.memN fmt d (JL (Once.LinCore.VCode.Compile.Alloc.lookupL fmt (Once.LinCore.VCode.Compile.Alloc.livesF fmt fn)) (Once.LinCore.VCode.Compile.Alloc.paramsOf fmt bls) l₁ a₁) ≡ false)
-           → Once.LinCore.VCode.Compile.Alloc.memN fmt d (JL (FunP.LI P) (FunP.Pm P) (CE.pickL P t′ l₀ l₁) (CE.pickL P t′ a₀ a₁)) ≡ false
-    deadBy zero    q = tr l₀ a₀ (proj₁ q)
-    deadBy (suc _) q = tr l₁ a₁ (proj₂ q)
-    dead : CE.once P d ≡ true → Once.LinCore.VCode.Compile.Alloc.memN fmt d (JL (FunP.LI P) (FunP.Pm P) TA.l TA.a) ≡ false
-    dead od = deadBy t (UO.H.dead-brt d fn posD (subst (λ u → Once.LinCore.VCode.Compile.Emit.Emit.countN fmt ldConst k ro d u ≡ 1) (FunP.usE P) (Once.LinCore.VCode.Emit.Names.≡ᵇ⇒≡′ fmt od)) dfD)
+    JL = Once.LinCore.VCode.Compile.Alloc.Walk.jlive fmt (Once.LinCore.VCode.Compile.Alloc.loud fmt) (FunP.LI P) (FunP.Pm P)
+    deadBy : ∀ t′ → CE.once P d ≡ true → memN d (JL (CE.pickL P t′ l₀ l₁) (CE.pickL P t′ a₀ a₁)) ≡ false
+    deadBy zero    od = OD.dead-arms P od posD (self {FS} d) true
+    deadBy (suc _) od = OD.dead-arms P od posD (self {FS} d) false
+    dead : CE.once P d ≡ true → memN d (JL TA.l TA.a) ≡ false
+    dead = deadBy t
     S = step-tagJ L dd dead Ar (posB L)
     le-h : ∀ b → 0 + ((if b then 0 else 1) + 0) ≤ 1
     le-h true  = z≤n
@@ -152,7 +146,7 @@ module FusedBranches {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → Abst
     seg : ArmSeg σ fs
     seg = record { K = 1 ; M = proj₁ S ; fs′ = proj₁ (proj₂ S) ; ch = proj₁ (proj₂ (proj₂ S)) ; rel = proj₁ (proj₂ (proj₂ (proj₂ S)))
                  ; ctl = Data.Nat.Properties.≤-trans le1 (proj₂ (proj₂ (proj₂ (proj₂ S))))
-                 ; qt = qt2 {σ} TA.s₁ (TA.s₂ Ar) refl }
+                 ; qt = λ j lt → inj₁ (qt2 {σ} TA.s₁ (TA.s₂ Ar) refl j lt) }
 
   -- ★ (plan 0.165 C1) the comparison cased at once, one compare-and-branch, from any running state `L` of the
   -- frame: the arms, the counts and the quiet inner states over what the segment gives (`CmpOut`)
@@ -164,18 +158,11 @@ module FusedBranches {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → Abst
     σ   = vstate frm bl (vop s as (a ∷ []) ⨾ vnz t a′ ⨾ brt t′ l₀ a₀ l₁ a₁) e m st
     P   = Live.P L
     fn  = FunP.fn P
-    bls = VFun.blocks fn
     posBr : Pos fn (brt t′ l₀ a₀ l₁ a₁)
     posBr = Once.LinCore.VCode.Emit.Placed.pos-tail fmt {ℕ} {fn} {vnz t a′} {brt t′ l₀ a₀ l₁ a₁}
               (Once.LinCore.VCode.Emit.Placed.pos-tail fmt {ℕ} {fn} {vop s as (a ∷ [])} {vnz t a′ ⨾ brt t′ l₀ a₀ l₁ a₁} posS)
-    tg : Once.LinCore.VCode.Check.Soundness.codeT fmt bls (brt t′ l₀ a₀ l₁ a₁) ≡ true
-    tg = Once.LinCore.VCode.Check.Soundness.codeT-pos fmt fn posBr (FunP.tgts P)
-    tq₀ = Once.LinCore.VCode.Check.Soundness.∧-l fmt {Once.LinCore.VCode.Check.Soundness.tgtOK fmt bls l₀ a₀} tg
-    tq₁ = Once.LinCore.VCode.Check.Soundness.∧-r fmt {Once.LinCore.VCode.Check.Soundness.tgtOK fmt bls l₀ a₀} tg
-    bB : length a₀ ⊔ length a₁ ≤ FunP.B P
-    bB = Data.Nat.Properties.≤-trans (code-buf fn posBr) (FunP.fnbuf P)
-    A₀ = armEnv L e₂ D₂ (CmpOut.dfn O) l₀ a₀ tq₀ (CmpOut.jd₀ O) (Data.Nat.Properties.≤-trans (Data.Nat.Properties.m≤m⊔n (length a₀) (length a₁)) bB)
-    A₁ = armEnv L e₂ D₂ (CmpOut.dfn O) l₁ a₁ tq₁ (CmpOut.jd₁ O) (Data.Nat.Properties.≤-trans (Data.Nat.Properties.m≤n⊔m (length a₀) (length a₁)) bB)
+    A₀ = BrArms.arm₀ L posBr e₂ D₂ (CmpOut.dfn O) (CmpOut.jd₀ O)
+    A₁ = BrArms.arm₁ L posBr e₂ D₂ (CmpOut.dfn O) (CmpOut.jd₁ O)
     S = CmpOut.result O (brtLab L) A₀ A₁ (posB L)
     τ₁ = vstate frm bl (vnz t a′ ⨾ brt t′ l₀ a₀ l₁ a₁) (CmpOut.e₁ O) m₁ st
     τ₂ = vstate frm bl (brt t′ l₀ a₀ l₁ a₁) e₂ m₂ st
@@ -192,54 +179,18 @@ module FusedBranches {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → Abst
             (ite0 (LocState.halted (Mem.loc m))) (ite0 (LocState.halted (Mem.loc m₁))) (le-h (LocState.halted (Mem.loc m₂))) S
     -- … after a literal's step to it (K = 3)
     segL : ∀ {σ₀} → stepS VP σ₀ ≡ σ → vctrl {FS} ldConst fr σ₀ ≡ 0 → ArmSeg σ₀ fs
-    segL {σ₀} s₀ z₀ = consSeg {σ₀} {σ} s₀ z₀ seg (obs0 {σ} {τ₁} {τ₂} (CmpOut.s₁ O) (CmpOut.s₂ O) (CmpOut.jumpM O A₀ A₁) m₁₂ m₀₁)
-
-  -- the emission's decision taken apart: a compare-and-branch after the SigOp
-  cmpOf : ∀ {s as rs c frm bl e m st fs} (L : Live (vstate frm bl (vop s as rs ⨾ c) e m st) fs) → HypI (Live.P L) (vop s as rs) c e m fs
-        → CFu.seqI (Live.P L) (vop s as rs) c ≡ false → ArmSeg (vstate frm bl (vop s as rs ⨾ c) e m st) fs
-  cmpOf {rs = a ∷ []} {c = vnz t a′ ⨾ brt t′ l₀ a₀ l₁ a₁} L H q = CmpS.seg L (proj₂ (Live.place L)) (CmpSeg.out L (not-f q) (proj₂ H))
-  cmpOf {rs = []} L H ()
-  cmpOf {rs = r ∷ r′ ∷ rs} L H ()
-  cmpOf {rs = a ∷ []} {c = vnz t a′ ⨾ i ⨾ c′} L H ()
-  cmpOf {rs = a ∷ []} {c = vnz t a′ ⨾ jmp l as} L H ()
-  cmpOf {rs = a ∷ []} {c = vnz t a′ ⨾ ret xs} L H ()
-  cmpOf {rs = a ∷ []} {c = vnz t a′ ⨾ leave} L H ()
-  cmpOf {rs = a ∷ []} {c = vmov d s′ ⨾ c′} L H ()
-  cmpOf {rs = a ∷ []} {c = vld d p j ⨾ c′} L H ()
-  cmpOf {rs = a ∷ []} {c = vst p j s′ ⨾ c′} L H ()
-  cmpOf {rs = a ∷ []} {c = vaddr d p j ⨾ c′} L H ()
-  cmpOf {rs = a ∷ []} {c = valloc d j ⨾ c′} L H ()
-  cmpOf {rs = a ∷ []} {c = vfree p j ⨾ c′} L H ()
-  cmpOf {rs = a ∷ []} {c = vfreec f l j ⨾ c′} L H ()
-  cmpOf {rs = a ∷ []} {c = vlit d v ⨾ c′} L H ()
-  cmpOf {rs = a ∷ []} {c = vtag d t ⨾ c′} L H ()
-  cmpOf {rs = a ∷ []} {c = vcode d ℓ ⨾ c′} L H ()
-  cmpOf {rs = a ∷ []} {c = vz d s′ ⨾ c′} L H ()
-  cmpOf {rs = a ∷ []} {c = vop s′ as′ rs′ ⨾ c′} L H ()
-  cmpOf {rs = a ∷ []} {c = vcall g as′ rs′ ⨾ c′} L H ()
-  cmpOf {rs = a ∷ []} {c = vcallc x w as′ rs′ ⨾ c′} L H ()
-  cmpOf {rs = a ∷ []} {c = jmp l as′} L H ()
-  cmpOf {rs = a ∷ []} {c = brt t l₀ a₀ l₁ a₁} L H ()
-  cmpOf {rs = a ∷ []} {c = ret xs} L H ()
-  cmpOf {rs = a ∷ []} {c = leave} L H ()
-
-  -- the emission's decision taken apart: a branch after the tag, on its name
-  tagSeg : ∀ {d t c frm bl e m st fs} (L : Live (vstate frm bl (vtag d t ⨾ c) e m st) fs)
-         → CFu.seqI (Live.P L) (vtag d t) c ≡ false → ArmSeg (vstate frm bl (vtag d t ⨾ c) e m st) fs
-  tagSeg {c = brt d′ l₀ a₀ l₁ a₁} L q = TgAt.seg L (not-f q)
-  tagSeg {c = i ⨾ c′} L ()
-  tagSeg {c = jmp l as} L ()
-  tagSeg {c = ret xs} L ()
-  tagSeg {c = leave} L ()
+    segL {σ₀} s₀ z₀ = consSeg {σ₀} {σ} s₀ z₀ seg (obs3 {σ} {τ₁} {τ₂} (CmpOut.s₁ O) (CmpOut.s₂ O) (CmpOut.jumpM O A₀ A₁) m₁₂) (obs0 {σ} {τ₁} {τ₂} (CmpOut.s₁ O) (CmpOut.s₂ O) (CmpOut.jumpM O A₀ A₁) m₁₂ m₀₁)
 
   module _ (lc : LitC) where
     -- ★ (plan 0.165 C1) the literal and the comparison cased at once it is folded into: four VCode steps (K = 3)
     cmpLSeg : ∀ {d n s as a t a′ t′ l₀ a₀ l₁ a₁ frm bl e m st fs}
               (L : Live (vstate frm bl (vlit {b = int} d (+ n) ⨾ vop s as (a ∷ []) ⨾ vnz t a′ ⨾ brt t′ l₀ a₀ l₁ a₁) e m st) fs)
-            → (CE.once (Live.P L) d ∧ memN d as ∧ (n <ᵇ 2147483648)) ≡ true
-            → CFu.cmpD (Live.P L) (CE.atH (Live.P L) d (ro-lit n)) s as a t a′ t′ ≡ true
+            → CFu.litOk (Live.P L) d n as ≡ true
+            → ∀ {o pre r x} → CFu.cmpOk (Live.P L) a t a′ t′ ≡ true → CFu.semOf (Live.P L) s ≡ just o
+            → CE.opRegs (Live.P L) (CE.atH (Live.P L) d (ro-lit n)) (CE.spillRegs (Live.P L)) as ≡ just (pre , ro-reg r ∷ x ∷ [])
+            → CC.Cmp (Live.P L) (vlit {b = int} d (+ n)) (vop s as (a ∷ []) ⨾ vnz t a′ ⨾ brt t′ l₀ a₀ l₁ a₁) o pre r x l₀ a₀ l₁ a₁
             → CFz.LitEx (Live.P L) e d n (vop s as (a ∷ []) ⨾ vnz t a′ ⨾ brt t′ l₀ a₀ l₁ a₁)
             → ArmSeg (vstate frm bl (vlit {b = int} d (+ n) ⨾ vop s as (a ∷ []) ⨾ vnz t a′ ⨾ brt t′ l₀ a₀ l₁ a₁) e m st) fs
-    cmpLSeg {m = m} L cd cq Z =
-      CmpS.segL L (CmpSegL.pos₁ I lc L cd cq Z) (CmpSegL.out I lc L cd cq Z) (CmpSegL.s₀ I lc L cd cq Z)
+    cmpLSeg {m = m} L cd oq co oe E Z =
+      CmpS.segL L (CmpSegL.pos₁ I lc L cd oq co oe E Z) (CmpSegL.out I lc L cd oq co oe E Z) (CmpSegL.s₀ I lc L cd oq co oe E Z)
         (ite0 (LocState.halted (Mem.loc m)))

@@ -3,7 +3,7 @@
 
 ------------------------------------------------------------------------
 -- Once.LinCore.VCode.Emit.Start (was `VEmitStart`, T4b) — plan 0.159 (D743 item 5): ★ THE EMISSION'S
--- START for `VCode.Emit.Step.Steps.ImageFacts.stepSimR`. The flat run begins at
+-- START for `VCode.Emit.StepResidue.Steps.ImageFacts.stepSimG`. The flat run begins at
 -- master's start (`start-fs`: outside every frame, nothing in the heap or
 -- the log), the image's first instruction (`c-start`, fetched at 0 of
 -- `progC`) opens main's frame, and there the VCode machine's start
@@ -18,7 +18,7 @@
 -- (as `pv` is for `VP`). `P` is a parameter with `MainP P` (its fields
 -- main's): at `ImageFacts.funP mainF okM (inj₁ refl) …` every field is
 -- `refl`. This module does not import `VCode.Emit.Step` (whose own check runs
--- past the 60 s cap); the call `stepSimR ob se sl (fst img fq) (ini P M)`
+-- past the 60 s cap); the call `stepSimG se sl (fst img fq) (ini P M)`
 -- sits where `ImageFacts` is opened.
 ------------------------------------------------------------------------
 

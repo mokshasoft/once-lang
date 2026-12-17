@@ -48,9 +48,11 @@ module S {Γ} (ds : Defs Γ) (f : LTm Γ One One)
          (I : Once.LinCore.VCode.Emit.RegisterResidue.Inst (fs-numerics Mach) {Mach} ro)
          (kg : k ≤ FrameSemantics.fs-gp Mach) where
 
-  -- (O1) every key's image code shaped, over any evidence
-  LS : Once.LinCore.VCode.Apex.LoweredFromObligations.O.LowSh Mach bw ds f k ro entry-frame entry-regs decl I kg
-  LS es = Once.LinCore.VCode.Shape.LoweredProgram.W.lowShW (fs-numerics Mach) (fs-ffi Mach) bw {Mach} ds f ldConst k ro es
+  -- (O1) every key's image code shaped, at the instance's own evidence, the program's instructions covered
+  LS : Once.LinCore.VCode.Apex.LoweredFromObligations.O.NoPush Mach bw ds f k ro entry-frame entry-regs decl I kg
+     → Once.LinCore.VCode.Apex.LoweredFromObligations.O.LowSh Mach bw ds f k ro entry-frame entry-regs decl I kg
+  LS = Once.LinCore.VCode.Shape.LoweredProgram.W.lowShW (fs-numerics Mach) (fs-ffi Mach) bw {Mach} ds f ldConst k ro
+         (proj₁ (Once.LinCore.VCode.Apex.LoweredFromObligations.O.ev Mach bw ds f k ro entry-frame entry-regs decl I kg))
 
   -- (O2) its returns of the key's widths, at the instance's own evidence
   LR : Once.LinCore.VCode.Apex.LoweredFromObligations.O.LowRet Mach bw ds f k ro entry-frame entry-regs decl I kg
@@ -62,6 +64,7 @@ module S {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   SM = Once.LinCore.VCode.Apex.MainShape.M.SM Mach bw ds f k ro
 
   -- ★★ THE REGISTER PATH'S `Lowered`, O1–O4 discharged
-  lowered : Lowered {Mach} ds f (Once.LinCore.Events.BudgetSound.W.Wι (fs-numerics Mach) (fs-ffi Mach) bw (FrameSemantics.fs-interp Mach)) []
-  lowered = Once.LinCore.VCode.Apex.LoweredFromObligations.O.lowered Mach bw ds f k ro entry-frame entry-regs decl I kg LS LR SM
+  lowered : Once.LinCore.VCode.Apex.LoweredFromObligations.O.NoPush Mach bw ds f k ro entry-frame entry-regs decl I kg
+          → Lowered {Mach} ds f (Once.LinCore.Events.BudgetSound.W.Wι (fs-numerics Mach) (fs-ffi Mach) bw (FrameSemantics.fs-interp Mach)) []
+  lowered np = Once.LinCore.VCode.Apex.LoweredFromObligations.O.lowered Mach bw ds f k ro entry-frame entry-regs decl I kg (LS np) LR SM
               (Once.LinCore.VCode.Shape.LoweredProgram.R.mainRetW (fs-numerics Mach) (fs-ffi Mach) bw {Mach} ds f ldConst k ro)

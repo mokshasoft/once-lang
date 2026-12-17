@@ -51,10 +51,11 @@ module F {Γ} (ds : Once.LinCore.Core.Syntax.Defs (fs-numerics Mach) Γ) (f : On
          (decl : ∀ {s} → s ∈ Once.LinCore.Image.Universe.Univ.ops (Once.LinCore.Image.Universe.Program.U (fs-numerics Mach) bw ds f)
                → Declared-at (Once.IR.Semantics.Trace.Interp.sig (FrameSemantics.fs-interp Mach)) (Once.LinCore.Core.Syntax.Sig.info s) (SigOpInfo.sem (Once.LinCore.Core.Syntax.Sig.info s)))
          (I : Once.LinCore.VCode.Emit.RegisterResidue.Inst (fs-numerics Mach) {Mach} ro)
-         (kg : k ≤ FrameSemantics.fs-gp Mach) where
+         (kg : k ≤ FrameSemantics.fs-gp Mach)
+         (np : Once.LinCore.VCode.Apex.LoweredFromObligations.O.NoPush Mach bw ds f k ro entry-frame entry-regs decl I kg) where
 
   private
-    LS = Once.LinCore.VCode.Apex.LoweredDischarged.S.LS Mach bw ds f k ro entry-frame entry-regs decl I kg
+    LS = Once.LinCore.VCode.Apex.LoweredDischarged.S.LS Mach bw ds f k ro entry-frame entry-regs decl I kg np
     LR = Once.LinCore.VCode.Apex.LoweredDischarged.S.LR Mach bw ds f k ro entry-frame entry-regs decl I kg
     SM = Once.LinCore.VCode.Apex.LoweredDischarged.S.SM Mach bw ds f k ro entry-frame entry-regs decl I kg
     RM = Once.LinCore.VCode.Shape.LoweredProgram.R.mainRetW (fs-numerics Mach) (fs-ffi Mach) bw {Mach} ds f (Once.LinCore.Machine.Literals.ldConst Mach bw) k ro

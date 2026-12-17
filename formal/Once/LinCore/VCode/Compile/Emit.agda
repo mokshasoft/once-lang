@@ -691,15 +691,14 @@ module Emit (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : RegO
 
     -- (plan 0.159 C11) the comparison whose answer `a` is read once, as the tag `t` (`z`: flipped, so the opposite
     -- one), `t` in a register
+    flipS : Bool → Sig → CmpOp → Sig
+    flipS true  s o = sig (cmp-block-info (int-c (c-not o)))
+    flipS false s o = s
+    viaS : Bool → Sig → Maybe CmpOp → Maybe Sig
+    viaS z s (just o) = just (flipS z s o)
+    viaS z s nothing  = nothing
     tagS : Bool → Sig → ℕ → ℕ → ℕ → Maybe Sig
-    tagS z s a t a′ = if (a ≡ᵇ a′) ∧ once a ∧ inReg t then via (cmpOfE (SigOpInfo.sem (Sig.info s))) else nothing
-      where
-        at : Bool → CmpOp → Sig
-        at true  o = sig (cmp-block-info (int-c (c-not o)))
-        at false o = s
-        via : Maybe CmpOp → Maybe Sig
-        via (just o) = just (at z o)
-        via nothing  = nothing
+    tagS z s a t a′ = if (a ≡ᵇ a′) ∧ once a ∧ inReg t then viaS z s (cmpOfE (SigOpInfo.sem (Sig.info s))) else nothing
 
     -- the arm a tag picks (`tag-test`: 0 the first, any other the second)
     pickL : ∀ {A : Set} → ℕ → A → A → A

@@ -31,8 +31,9 @@ module Once.LinCore.VCode.Top.Obligations (o : CanonicalName) (FS : FrameSemanti
 module G {Γ} (ds : Once.LinCore.Core.Syntax.Defs (fs-numerics FS) Γ)
          (f : Once.LinCore.Core.Syntax.LTm (fs-numerics FS) Γ Once.LinCore.Core.Syntax.One Once.LinCore.Core.Syntax.One)
          (k : ℕ) (ro : RegOps) where
-  -- (O1) every key's code shaped
-  ls : Once.LinCore.VCode.Image.Equation.G.IP.SG.LowShE o FS slot-size word-eq ds f k ro
+  -- (O1) every key's code shaped, the program's instructions covered (plan 0.159)
+  ls : Once.LinCore.VCode.Image.Equation.G.IP.SG.NoPush o FS slot-size word-eq ds f k ro (Once.LinCore.VCode.Image.Equation.G.IP.VP o FS slot-size word-eq ds f k ro)
+     → Once.LinCore.VCode.Image.Equation.G.IP.SG.LowShE o FS slot-size word-eq ds f k ro
   ls = Once.LinCore.VCode.Shape.LoweredProgram.W.lowShW (fs-numerics FS) (fs-ffi FS) bw {FS} ds f Once.LinCore.Compile.Loader.ldConst k ro
          (Once.LinCore.Image.Universe.ProgramW.blocks-all (fs-numerics FS) bw ds f (Once.LinCore.Image.Universe.univ (fs-numerics FS) bw ds f) refl)
   -- (O2) its returns of the key's widths

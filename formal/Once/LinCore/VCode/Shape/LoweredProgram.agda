@@ -26,6 +26,7 @@ open import Data.List.Base using ([]; _∷_; length)
 open import Data.List.Relation.Unary.All using (All)
 open import Data.Unit.Base using (tt)
 open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl)
+open import Data.Product.Base using (_,_)
 open import Once.CCC.Machine.SMCore using (AbstractInstr; RegOps)
 open import Once.CCC.Label using (e-fn)
 open import Once.LinCore.Core.Syntax fmt using (Defs; LTm; One)
@@ -36,27 +37,28 @@ open import Once.LinCore.VCode.Compile.Lower fmt bw using (module ProgramV)
 open import Once.LinCore.VCode.Check.Soundness fmt using (retF)
 open import Once.LinCore.Image.NoCellPart fmt ans bw using (comp-nc)
 import Once.LinCore.VCode.Shape.Program
+open import Once.LinCore.VCode.Shape.OwedArms fmt ans bw {FSm} using (arm-ret; arm-sh)
 open import Once.LinCore.VCode.Shape.Lowering fmt ans bw {FSm} using (module L; module Ob)
 
 module W {Γ} (ds : Defs Γ) (f : LTm Γ One One) (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : RegOps)
          (es : All (In.BIn (univ ds f)) (allK (univ ds f))) where
   open ProgramW ds f (univ ds f) refl using (U; ncty; start-in)
   open ProgramV ds f (univ ds f) refl using (funsOf; mainV)
-  open Once.LinCore.VCode.Shape.Program.G fmt ans bw {FSm} ds f ldConst k ro es using (callH-of; LowShE; LowRetE; ShapeE)
+  open Once.LinCore.VCode.Shape.Program.G fmt ans bw {FSm} ds f ldConst k ro es using (callH-of; LowShE; LowRetE; ShapeE; NoPush)
   open Ob U ncty ldConst k ro (funsOf (allK U) es 0) using (lowSh; lowRet; mainSh; mainRet)
   open L U ncty ldConst (funsOf (allK U) es 0) nothing using (CallH)
 
   -- (O2)
   lowRetW : LowRetE
-  lowRetW = lowRet
+  lowRetW = lowRet , arm-ret U ncty
 
   -- ★ every direct call of a block passes the check, by its callee's widths (from (O2) alone)
   callH : CallH
-  callH {σ} {κ} = callH-of lowRet {σ} {κ}
+  callH {σ} {κ} = callH-of lowRetW {σ} {κ}
 
   -- (O1)
-  lowShW : LowShE
-  lowShW = lowSh callH
+  lowShW : NoPush (funsOf (allK U) es 0) → LowShE
+  lowShW np = lowSh callH , arm-sh U ncty ldConst k ro (funsOf (allK U) es 0) , np
 
   -- (O3): main's shape
   mainShW : ShapeE mainV
