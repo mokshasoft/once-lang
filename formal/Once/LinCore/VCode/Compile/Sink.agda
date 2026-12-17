@@ -74,8 +74,17 @@ memW i              = callI i
 anyIn : List ℕ → List ℕ → Bool
 anyIn xs ys = any (λ x → memN x ys) xs
 
+-- the name of a constant: a literal, a tag, a code word
+constI : VIns ℕ → List ℕ
+constI (vlit d v)  = d ∷ []
+constI (vtag d t)  = d ∷ []
+constI (vcode d ℓ) = d ∷ []
+{-# CATCHALL #-}
+constI i           = []
+
+-- (a constant passes a call too, C14: above one it is kept across it, and is no longer the immediate of its sigop)
 passK : Kind → VIns ℕ → VIns ℕ → Bool
-passK k-pure i j = not (anyIn (defI i) (useI j)) ∧ not (anyIn (defI j) (useI i)) ∧ not (anyIn (defI j) (defI i)) ∧ not (callI j)
+passK k-pure i j = not (anyIn (defI i) (useI j)) ∧ not (anyIn (defI j) (useI i)) ∧ not (anyIn (defI j) (defI i)) ∧ not (callI j ∧ Data.List.null (constI i))
 passK k-load i j = passK k-pure i j ∧ not (memW j)
 passK k-no   i j = false
 
@@ -91,13 +100,6 @@ usesK leave               = []
 -- (a constant's name — a literal, a tag, a code word, `ks` — is free to keep: an immediate, or made again)
 keeps : List ℕ → VIns ℕ → VIns ℕ → VCode ℕ → Bool
 keeps ks i j c = Data.Bool.ListAction.all (λ a → memN a ks ∨ memN a (useI j) ∨ memN a (usesK c)) (useI i)
-
-constI : VIns ℕ → List ℕ
-constI (vlit d v)  = d ∷ []
-constI (vtag d t)  = d ∷ []
-constI (vcode d ℓ) = d ∷ []
-{-# CATCHALL #-}
-constI i           = []
 
 constK : VCode ℕ → List ℕ
 constK (i ⨾ c)             = constI i ++ constK c
