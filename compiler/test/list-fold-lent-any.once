@@ -1,9 +1,9 @@
 -- SPDX-License-Identifier: AGPL-3.0-or-later
 -- Copyright (C) 2025-2026 Jonas Claesson
 
--- Plan 0.159 C13: a LENT list's fold (the list is used again after it) by an algebra no other loop has: it holds a fold of
--- its own, reads a captured word, captures the very list it folds over, or answers with two words. The list must be whole
--- afterwards: its checksum is taken last.
+-- Plan 0.159 C13: a list folded and used again after, by algebras no other loop has. `nFold` (a fold inside) is the LENT
+-- fold: the list is lent and must be whole afterwards, its checksum taken last. The others, a captured word, the folded
+-- list itself captured, an answer of two words, are compiled today as owned folds over a copy.
 -- Expected: exit 247
 
 import I.Linux.Syscalls as S
