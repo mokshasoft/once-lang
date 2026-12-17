@@ -1162,33 +1162,6 @@ module Lowering (U : Univ)
   cellOff : ℕ → ℕ → ℕ
   cellOff w i = if suc i ≡ᵇ w then cellLink else suc i
 
-  module TreeFreeCode (wC p : ℕ) (qs : List ℕ) where
-    -- (one set of variables for every block, each jump passing the target's own parameters: no edge moves anything.
-    -- While anything is pushed two names live at most, the node and the one met before it: in registers on every
-    -- target (x86-32 has two), so no slot is reached for past the words pushed. The root waits under the null)
-    c l r : ℕ
-    c = 0 ; l = 1 ; r = 2
-
-    cl : Nm
-    cl = c ∷ l ∷ []
-
-    startL nodeL popL endL nullL′ : ℕ
-    startL = 0 ; nodeL = 1 ; popL = 2 ; endL = 3 ; nullL′ = 4
-
-    waits : List ℕ → VCode ℕ → VCode ℕ
-    waits []       k = k
-    waits (q ∷ qs) k = vpushz c (cellOff wC q) ⨾ waits qs k
-
-    entryC startC nodeC popC endC : VCode ℕ
-    entryC = brt c nullL′ [] startL (c ∷ [])
-    startC = vpush c ⨾ vtag l nullTag ⨾ vpush l ⨾ jmp nodeL cl
-    nodeC  = waits qs (vst c cellLink l ⨾ vmov l c ⨾ vld c c (cellOff wC p) ⨾ brt c popL (l ∷ []) nodeL cl)
-    popC   = vpop c ⨾ brt c endL (l ∷ []) nodeL cl
-    endC   = vpop r ⨾ vfreec l r wC ⨾ ret []
-
-    blocks : List (VBlock ℕ)
-    blocks = vblock (c ∷ []) startC ∷ vblock cl nodeC ∷ vblock (l ∷ []) popC ∷ vblock (l ∷ []) endC ∷ vblock [] (ret []) ∷ []
-
   -- ★ plan 0.159 C5 (bench/cata/hand/tree-common.s `sumT`, `sumB`, tree-height.s, at CHAIN): A TREE WALKED, its fold's
   -- answer gathered on the way down (`CoreOpt.Recognise.Tree`). C2's walk; owned, the nodes linked as they are met
   -- and freed whole at the end (`own`), borrowed, only read.
@@ -1233,8 +1206,10 @@ module Lowering (U : Univ)
   freeK true  x wC k = vpop (TreeNames.r x) ⨾ vfreec (TreeNames.l x) (TreeNames.r x) wC ⨾ k
   freeK false x wC k = k
 
-  module TreeSumCode (own : Bool) (x wC p : ℕ) (qs : List ℕ) (add : SV) where
-    open TreeNames x
+  -- ★★ THE WALK DOWN a tree, once (C2's): what is done at a node is the caller's (`nodeC`, ending in `nextC`), and so is
+  -- what is computed before the first (`entryC`'s). `rs`: the answer's names
+  module TreeDown (own : Bool) (x wC p : ℕ) (qs rs : List ℕ) where
+    open TreeNames x using (l; t)
 
     startL nodeL popL endL nullL′ : ℕ
     startL = 0 ; nodeL = 1 ; popL = 2 ; endL = 3 ; nullL′ = 4
@@ -1242,6 +1217,25 @@ module Lowering (U : Univ)
     waits : List ℕ → VCode ℕ → VCode ℕ
     waits []       k = k
     waits (q ∷ qs) k = vpushz x (cellOff wC q) ⨾ waits qs k
+
+    -- (the null that ends the walk: owned, the link of the first node met, a null too)
+    stopK : Bool → VCode ℕ → VCode ℕ
+    stopK true  k = vpush l ⨾ k
+    stopK false k = vtag t nullTag ⨾ vpush t ⨾ k
+
+    entryC startC nextC popC endC : VCode ℕ
+    entryC = brt x nullL′ [] startL []
+    startC = rootK own x wC (stopK own (jmp nodeL []))
+    nextC  = waits qs (linkK own x wC (vld x x (cellOff wC p) ⨾ brt x popL [] nodeL []))
+    popC   = vpop x ⨾ brt x endL [] nodeL []
+    endC   = freeK own x wC (ret rs)
+
+    blocks : VCode ℕ → List (VBlock ℕ)
+    blocks nodeC = Data.List.map (vblock []) (startC ∷ nodeC ∷ popC ∷ endC ∷ ret rs ∷ [])
+
+  module TreeSumCode (own : Bool) (x wC p : ℕ) (qs : List ℕ) (add : SV) where
+    open TreeNames x
+    open module D = TreeDown own x wC p qs (acc ∷ []) using (nextC)
 
     loads : List ℕ → VCode ℕ → VCode ℕ
     loads []       k = k
@@ -1261,20 +1255,10 @@ module Lowering (U : Univ)
         {-# CATCHALL #-}
         term m = nothing
 
-    entryC startC popC endC nextC : VCode ℕ
-    entryC = vlit {b = int} acc (+_ zero) ⨾ brt x nullL′ [] startL []
-    startC = rootK own x wC (vtag t nullTag ⨾ vpush t ⨾ jmp nodeL [])
-    nextC  = waits qs (linkK own x wC (vld x x (cellOff wC p) ⨾ brt x popL [] nodeL []))
-    popC   = vpop x ⨾ brt x endL [] nodeL []
-    endC   = freeK own x wC (ret (acc ∷ []))
-
     -- the function, its parameters given
     fn : ℕ → Nm → ℕ → List SV → Maybe (VFun ℕ)
-    fn j ps n es = Data.Maybe.map mk (terms es (flds + n) (λ _ → nextC))
-      where
-        mk : VCode ℕ × ℕ → VFun ℕ
-        mk (nodeC , fr) =
-          mkFun (e-fn (nameOf j)) ps (entryC , st fr (Data.List.map (vblock []) (startC ∷ nodeC ∷ popC ∷ endC ∷ ret (acc ∷ []) ∷ [])))
+    fn j ps n es = Data.Maybe.map (λ q → mkFun (e-fn (nameOf j)) ps (vlit {b = int} acc (+_ zero) ⨾ D.entryC , st (proj₂ q) (D.blocks (proj₁ q))))
+                                  (terms es (flds + n) (λ _ → nextC))
 
   module TreeHeightCode (own : Bool) (x wC p q : ℕ) (c : ℤ) where
     open TreeNames x
@@ -1887,7 +1871,7 @@ module Lowering (U : Univ)
   treeFreeOr : ℕ → LF → Maybe (ℕ × List ℕ) → VFun ℕ → VFun ℕ
   treeFreeOr j F (just (p , qs)) dflt =
     let wC = cellW (muLay F) (wsz (LF∙ F (μt F)))
-    in mkFun (e-fn (nameOf j)) (0 ∷ []) (TreeFreeCode.entryC wC p qs , st 3 (TreeFreeCode.blocks wC p qs))
+    in mkFun (e-fn (nameOf j)) (0 ∷ []) (TreeDown.entryC true 0 wC p qs [] , st 3 (TreeDown.blocks true 0 wC p qs [] (TreeDown.nextC true 0 wC p qs [])))
   treeFreeOr j F nothing         dflt = dflt
 
   -- ★ block `j`'s function: a schema where its fold's verdict is an arm (T1 c), else the image's code.

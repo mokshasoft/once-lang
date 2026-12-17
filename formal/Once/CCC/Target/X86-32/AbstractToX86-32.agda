@@ -165,7 +165,7 @@ lower-slow c h k =
 
 -- ★ plan 0.159 C2: a push's check, for its one word: there is room iff the frontier is below the stack pointer (both are
 -- words' addresses), against the frontier's own register. The limit `L` is not asked, nor lowered: a function that
--- pushes allocates nothing and calls nothing while a pushed word is there (`VCode.Compile.Lower.TreeFreeCode`), and
+-- pushes allocates nothing and calls nothing while a pushed word is there (`VCode.Compile.Lower.TreeDown`), and
 -- has popped them all when it ends, so nothing reads `L` meanwhile and the stack is above it again after.
 push-room : Program
 push-room = cmp (reg esi) (reg esp) ∷ jb-fwd2 ∷ call-sym host-exhausted-symbol ∷ local-2 ∷ []
