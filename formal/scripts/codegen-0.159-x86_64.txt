@@ -1,4 +1,4 @@
-# plan 0.159: the branch's baseline of the emitted x86-64 code (codegen-freeze.sh --build, CODEGEN_ONLY=' x86_64 ', compiler of f81f68e78; loop-forever-list refrozen and layer5-cata-emit-dropped added with the sv-hidden fix of 2026-12-16); ten programs with an owned tree sum taken again 2026-12-17: one null, not two, before the loop, approved by the user, and tree-height.owned for the same; the prunes' cut block placed after the returns; deleted at the merge
+# plan 0.159: the branch's baseline of the emitted x86-64 code (codegen-freeze.sh --build, CODEGEN_ONLY=' x86_64 ', compiler of f81f68e78; loop-forever-list refrozen and layer5-cata-emit-dropped added with the sv-hidden fix of 2026-12-16); ten programs with an owned tree sum taken again 2026-12-17: one null, not two, before the loop, approved by the user, and tree-height.owned for the same; the prunes' cut block placed after the returns; list-map-branch added (C12); deleted at the merge
 bench_cata_bool-and.borrowed x86_64 vcode.pool ac5be3fe9860ca2d0bbe5624a7b150a4bf89bd55fed9fd627079e35af43bbb9d 247 979 0
 bench_cata_bool-and.borrowed x86_64 vcode.pool.ia 3032026bfaff1ad761a741bcb1f470627eb61c2cd84ad5423907e99230b1b66b 204 798 0
 bench_cata_bool-and.borrowed x86_64 vcode.pool.ia.inl 1cc61655f42e75bae21fa0315b530ea28059d14273d55fb7d70a276324d17db3 480 1931 0
@@ -2431,6 +2431,22 @@ compiler_test_list-lent x86_64 vcode.slab.ia.u.inl ae318f03b454b5d1282eda6fca44b
 compiler_test_list-lent x86_64 vcode.slab.inl c1b2029de25225fac33230682c8c8eadd7ecfbd34ab3f663ff20d3eb91b67cd8 1350 5223 0
 compiler_test_list-lent x86_64 vcode.slab.u e97e874c30bd946319eb1d0fc3910368855de657dd5ff65bc818c6308ea5819a 1302 5004 0
 compiler_test_list-lent x86_64 vcode.slab.u.inl 5fb1fb7e359d1f4da1255fdd8f8570945ae03bda448476c15a8991d10a2c2517 1302 5004 0
+compiler_test_list-map-branch x86_64 vcode.pool bbd46ee3bf6b49dda1eb0b7dc90f02d233bef08d994c0269af4d7ad622a0effc 1501 5588 0
+compiler_test_list-map-branch x86_64 vcode.pool.ia 79944e17fd60ae1bb2a9f0991dc1f49cfd949a24ce0df5d1a1cf45e0730f7ccd 2007 7610 0
+compiler_test_list-map-branch x86_64 vcode.pool.ia.inl a503a0f877c3d1eddb0b4fa75daa3c09edd2907e8f0dde7569bc3b247b93d17a 2007 7610 0
+compiler_test_list-map-branch x86_64 vcode.pool.ia.u fb9804f0c186dd99b56e21649f0a0c673291cf6522d0c8c9b4ce4d572003750f 1815 6746 0
+compiler_test_list-map-branch x86_64 vcode.pool.ia.u.inl 9b101b32162ca6ae114f800b3219b82c925dc76b13c3e17e59fef8ea111bcfed 1815 6746 0
+compiler_test_list-map-branch x86_64 vcode.pool.inl 1ac0740fd241abb48a7baec9d2187b5b0777b5ea142a75fc8e761fe9dcb00fde 1501 5588 0
+compiler_test_list-map-branch x86_64 vcode.pool.u 1f31c8b8f2acc188c66e14578ccefe45b4e1a8b4f5d08fba78bff133093133b0 1497 5570 0
+compiler_test_list-map-branch x86_64 vcode.pool.u.inl e25f2ebeee3bbd965fab2772b35688fb6e0e2cdcce92352938bc433f667b32e9 1497 5570 0
+compiler_test_list-map-branch x86_64 vcode.slab dbbdc7733fd5c368dff8b41d55256387753f3da3c473ac33a33d7de7d96b0c36 1502 5595 0
+compiler_test_list-map-branch x86_64 vcode.slab.ia ad893b6421b1311d189781f6945e619e417a0092c93233900b8bc3db46bdb2b2 2008 7617 0
+compiler_test_list-map-branch x86_64 vcode.slab.ia.inl 655e7da61f1acab60afda4fb0b7845a61787f6f12b8702ce3ef6ebeae23c1f35 2008 7617 0
+compiler_test_list-map-branch x86_64 vcode.slab.ia.u 3cfa25225e52bf63df2921c1dc5cb9229492e5c49e5da250188a85b8c747069e 1816 6753 0
+compiler_test_list-map-branch x86_64 vcode.slab.ia.u.inl 45f6dc36e422a6cb5555a3c4e3272fd17fcc9f2ea281ea0292bdc6dafd9679af 1816 6753 0
+compiler_test_list-map-branch x86_64 vcode.slab.inl 8970ba2952b18ab5a5f02788d1da5a92f35b41a0ea868fa58d6c7c3a020aeb92 1502 5595 0
+compiler_test_list-map-branch x86_64 vcode.slab.u a2bc52aa9c104b7243f4dcda4fdb05aca295d9dea3864b11c94767990ed595e8 1498 5577 0
+compiler_test_list-map-branch x86_64 vcode.slab.u.inl 8d8b40f32c08d43f2c23d60841cb531a0b3fcd396bd4d2fdcb36b15f87143f53 1498 5577 0
 compiler_test_list-write x86_64 vcode.pool d2cd2d17a228433cf212e69b949ee116999f0b995a9b203dfec3da3ba9c1db36 3516 13909 0
 compiler_test_list-write x86_64 vcode.pool.ia cbd2b64904c61774e71598a6907cff0ffb5403ec2c655ccc7fdefead5ee17f4a 3657 14744 0
 compiler_test_list-write x86_64 vcode.pool.ia.inl 41c3fd0207862c487edbabc67238e33353efef9b76d91e062472f93150c769fd 3657 14744 0

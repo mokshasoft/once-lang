@@ -1,0 +1,77 @@
+-- SPDX-License-Identifier: AGPL-3.0-or-later
+-- Copyright (C) 2025-2026 Jonas Claesson
+
+-- Plan 0.159 C12: an owned list's map whose algebra branches: one test, a test under a test, a test inside a sum; each over
+-- the empty list, one element and more, and one over a list read again after
+-- Expected: exit 104
+
+import I.Linux.Syscalls as S
+
+zeroI : Unit -> Int
+zeroI _ = 0
+
+nilL : Unit -> Mu (K Unit + K Int * Id)
+nilL _ = In (inl unit)
+
+chkCons : Int * Int -> Int
+chkCons p = (snd p * 31 + fst p) % 10007
+
+chkL : Mu (K Unit + K Int * Id) -> Int
+chkL = cata (case zeroI chkCons)
+
+addPair : Int * Int -> Int
+addPair p = fst p + snd p
+
+sumL : Mu (K Unit + K Int * Id) -> Int
+sumL = cata (case zeroI addPair)
+
+f : Int -> Int
+f x = case (\_ -> x * 3 + 1) (\_ -> x - 5) (x < 5)
+
+g : Int -> Int
+g x = case (\_ -> case (\_ -> x - 1) (\_ -> x + 100) (x < 9)) (\_ -> case (\_ -> x * x) (\_ -> 7) (x < 2)) (x < 6)
+
+h : Int -> Int
+h x = case (\_ -> 2) (\_ -> 1) (x < 4) * 10 + x
+
+fCons : Int * Mu (K Unit + K Int * Id) -> Mu (K Unit + K Int * Id)
+fCons p = In (inr (f (fst p), snd p))
+
+fMap : Mu (K Unit + K Int * Id) -> Mu (K Unit + K Int * Id)
+fMap = cata (case nilL fCons)
+
+gCons : Int * Mu (K Unit + K Int * Id) -> Mu (K Unit + K Int * Id)
+gCons p = In (inr (g (fst p), snd p))
+
+gMap : Mu (K Unit + K Int * Id) -> Mu (K Unit + K Int * Id)
+gMap = cata (case nilL gCons)
+
+hCons : Int * Mu (K Unit + K Int * Id) -> Mu (K Unit + K Int * Id)
+hCons p = In (inr (h (fst p), snd p))
+
+hMap : Mu (K Unit + K Int * Id) -> Mu (K Unit + K Int * Id)
+hMap = cata (case nilL hCons)
+
+thrice : Mu (K Unit + K Int * Id) -> Int
+thrice xs = chkL (hMap xs) + 3 * sumL xs
+
+l0 : Unit -> Mu (K Unit + K Int * Id)
+l0 _ = In (inl unit)
+
+l1 : Unit -> Mu (K Unit + K Int * Id)
+l1 _ = In (inr (1, In (inl unit)))
+
+l2 : Unit -> Mu (K Unit + K Int * Id)
+l2 _ = In (inr (4, In (inr (5, In (inr (6, In (inl unit)))))))
+
+l3 : Unit -> Mu (K Unit + K Int * Id)
+l3 _ = In (inr (1, In (inr (2, In (inr (3, In (inr (4, In (inr (5, In (inr (6, In (inr (7, In (inr (8, In (inr (9, In (inr (10, In (inr (11, In (inr (12, In (inl unit)))))))))))))))))))))))))
+
+total : Unit -> Int
+total _ = (chkL (fMap (l0 unit)) + chkL (gMap (l0 unit)) + thrice (l0 unit)
+  + chkL (fMap (l1 unit)) + chkL (gMap (l1 unit)) + thrice (l1 unit)
+  + chkL (fMap (l2 unit)) + chkL (gMap (l2 unit)) + thrice (l2 unit)
+  + chkL (fMap (l3 unit)) + chkL (gMap (l3 unit)) + thrice (l3 unit)) % 251
+
+main : Act Unit Void
+main = exit@S . total

@@ -23,19 +23,35 @@ open import Data.Bool using (Bool; true; false; _∧_; if_then_else_)
 open import Data.Bool.ListAction using (all)
 open import Data.List using (List; []; _∷_)
 open import Data.Maybe using (Maybe; just; nothing; _>>=_; _<∣>_)
-open import Data.Nat using (ℕ; _∸_)
+import Data.Maybe
+open import Data.Nat using (ℕ; zero; suc; _∸_)
 open import Data.Product using (_×_; _,_; proj₁; proj₂)
 open import Once.LinCore.Core.Syntax fmt
 open import Once.LinCore.CoreOpt.Normalise fmt
-  using (normal; envOf; SV; sv-unit; sv-pair; sv-inl; sv-inr; sv-in; sv-cond)
+  using (normal; envOf; SV; sv-unit; sv-pair; sv-inl; sv-inr; sv-in; sv-op; sv-cond)
 open import Once.LinCore.CoreOpt.Recognise.Tree fmt using (layIn; fieldsOf; own; isVar; isNil)
 
 -- ★ the test under which the element is kept, if any (and whether at its inr); each cell's words, in order
-record ListWrite : Set where
-  constructor lwrite
-  field
-    keep  : Maybe (SV × Bool)
-    cells : List (List SV)
+-- an element's work where its words ask a test: each side's cells, the test's inl's first (plan 0.159 C12)
+data Work : Set where
+  write  : List (List SV) → Work
+  branch : SV → Work → Work → Work
+
+data ListWrite : Set where
+  lwrite : (keep : Maybe (SV × Bool)) → (cells : List (List SV)) → ListWrite
+  lwork  : Work → ListWrite
+
+-- the first case a value asks, with the value at its inl and at its inr: what is computed around it goes to each side
+splitV : SV → Maybe (SV × SV × SV)
+splitV (sv-cond c a b) = just (c , a , b)
+splitV (sv-op s a)     = Data.Maybe.map (λ q → proj₁ q , sv-op s (proj₁ (proj₂ q)) , sv-op s (proj₂ (proj₂ q))) (splitV a)
+splitV (sv-in a)       = Data.Maybe.map (λ q → proj₁ q , sv-in (proj₁ (proj₂ q)) , sv-in (proj₂ (proj₂ q))) (splitV a)
+splitV (sv-inr a)      = Data.Maybe.map (λ q → proj₁ q , sv-inr (proj₁ (proj₂ q)) , sv-inr (proj₂ (proj₂ q))) (splitV a)
+splitV (sv-pair a b)   =
+  Data.Maybe.map (λ q → proj₁ q , sv-pair (proj₁ (proj₂ q)) b , sv-pair (proj₂ (proj₂ q)) b) (splitV a)
+  <∣> Data.Maybe.map (λ q → proj₁ q , sv-pair a (proj₁ (proj₂ q)) , sv-pair a (proj₂ (proj₂ q))) (splitV b)
+{-# CATCHALL #-}
+splitV v               = nothing
 
 -- a flat product of words, one at least
 headL : LF → Bool
@@ -70,13 +86,24 @@ module Read (n : ℕ) (H : LF) where
   kept : Maybe (SV × Bool) → SV → Maybe ListWrite
   kept t v = cellsOf v >>= λ cs → just (lwrite t cs)
 
+  -- the tests one under the other, `k` at most (each doubles the code after it)
+  workOf : ℕ → SV → Maybe Work
+  workOf zero    v = Data.Maybe.map write (cellsOf v)
+  workOf (suc k) v = Data.Maybe.map write (cellsOf v) <∣> (splitV v >>= sides)
+    where
+      sides : SV × SV × SV → Maybe Work
+      sides (c , a , b) = if own [] n c then (workOf k a >>= λ x → Data.Maybe.map (branch c x) (workOf k b)) else nothing
+
+  plainOr : SV → Maybe ListWrite
+  plainOr v = kept nothing v <∣> Data.Maybe.map lwork (workOf 3 v)
+
   consOf : SV → Maybe ListWrite
-  consOf (sv-cond t x y) =
+  consOf v@(sv-cond t x y) =
     if own [] n t
-    then (if isVar n y then kept (just (t , false)) x else if isVar n x then kept (just (t , true)) y else nothing)
+    then (if isVar n y then kept (just (t , false)) x else if isVar n x then kept (just (t , true)) y else plainOr v)
     else nothing
   {-# CATCHALL #-}
-  consOf v = kept nothing v
+  consOf v = plainOr v
 
 -- ★ the reader (the algebra's input type open, as `Recognise.Tree.treeFold?`'s)
 listWrite? : ∀ {Γ E X A} → Defs Γ → LF → Tm Γ E X A → Maybe ListWrite

@@ -65,7 +65,7 @@ open import Once.LinCore.CoreOpt.Recognise.Store fmt using (StoreMap; walk-back)
 open import Once.LinCore.CoreOpt.Recognise.Tree fmt using (TreeFold; tsum; thgt; tnode; treeFold?; layIn)
 open import Once.LinCore.CoreOpt.Rewrite fmt using (isAdd; isMul)
 open import Once.LinCore.CoreOpt.Recognise.Recursion fmt using (Recursion; recursion; recursion?)
-open import Once.LinCore.CoreOpt.Recognise.ListWrite fmt using (ListWrite; lwrite; listWrite?)
+open import Once.LinCore.CoreOpt.Recognise.ListWrite fmt using (ListWrite; lwrite; lwork; Work; write; branch; listWrite?)
 open import Once.LinCore.CoreOpt.Recognise.Verdict fmt using (Verdict; forward-monoid; general; store-map; foldVerdict; monoidVerdict)
 open import Once.SourcePath using (SrcPath)
 import Data.Bool
@@ -1668,6 +1668,56 @@ module Lowering (U : Univ)
           ∷ ret []
           ∷ ends (Data.Bool.not inpl))
 
+    -- ★ C12 (bench/cata/hand/list-mapb.s): an element's work that asks tests. Each side ends in the step itself, so a
+    -- round takes one jump back and no join; the sides' blocks stand after the others, from `lab` on. In place, a side
+    -- has an end of its own to fall into, and its one written word goes by the name its element was read into (`w`)
+    work : Work → List ℕ → ℕ → ℕ → Maybe (VCode ℕ × List (VCode ℕ) × ℕ)
+    work (write cs) have fr lab = Data.Maybe.map (λ q → side inpl (by (readsAll cs) (proj₁ q)) (proj₂ q)) (body false have cs fr)
+      where
+        into : ℕ → List (VIns ℕ) → List (VIns ℕ)
+        into w []                = []
+        into w (vst c k v ∷ is)  = if w ≡ᵇ v then vst c k v ∷ is else vmov w v ∷ vst c k w ∷ is
+        {-# CATCHALL #-}
+        into w (i ∷ is)          = i ∷ into w is
+        stores : List (VIns ℕ) → ℕ
+        stores []               = 0
+        stores (vst c k v ∷ is) = suc (stores is)
+        {-# CATCHALL #-}
+        stores (i ∷ is)         = stores is
+        by : List ℕ → List (VIns ℕ) → List (VIns ℕ)
+        by (i ∷ []) is = if (if inpl then stores is ≡ᵇ 1 else false) then into (flds + i) is else is
+        {-# CATCHALL #-}
+        by rs is       = is
+        side : Bool → List (VIns ℕ) → ℕ → VCode ℕ × List (VCode ℕ) × ℕ
+        side true  is fr = seqI is (brt x lab [] bodyL []) , ret (r ∷ []) ∷ [] , fr
+        side false is fr = seqI is (brt x endL [] linkL []) , [] , fr
+    work (branch c a b) have fr lab = tests (svCE c (envF flds) fr)
+      where
+        reads : List ℕ
+        reads = readsF c []
+        tests : Maybe Code → Maybe (VCode ℕ × List (VCode ℕ) × ℕ)
+        tests (just (is , (g ∷ []) , fr′)) =
+          work a (have ++ reads) fr′ (2 + lab) Data.Maybe.>>= λ p →
+          Data.Maybe.map (λ q → seqI (loads have reads ++ is) (brt g lab [] (suc lab) [])
+                              , proj₁ p ∷ proj₁ q ∷ proj₁ (proj₂ p) ++ proj₁ (proj₂ q) , proj₂ (proj₂ q))
+                         (work b (have ++ reads) (proj₂ (proj₂ p)) (2 + lab + length (proj₁ (proj₂ p))))
+        {-# CATCHALL #-}
+        tests m = nothing
+
+    branching : ℕ → Nm → Work → Maybe (VFun ℕ)
+    branching j ps w = Data.Maybe.map mk (work w [] (flds + wI) (suc nullL′))
+      where
+        mk : VCode ℕ × List (VCode ℕ) × ℕ → VFun ℕ
+        mk (c , more , fr) = fun j ps fr
+          (( when chain (vmov x₀ x ∷ []) (jmp firstL [])
+           ∷ ret [] ∷ ret []
+           ∷ firstC (jmp bodyL [])
+           ∷ when chain (vmov z x ∷ []) c
+           ∷ ret []
+           ∷ linkC (jmp bodyL [])
+           ∷ ret []
+           ∷ ends (Data.Bool.not inpl)) ++ more)
+
     -- (the test of the first loop `rs`, the second's under names of its own: see `TreeWrite.pruneOwned`)
     tested : ℕ → Nm → SV → Bool → List (List SV) → Maybe (VFun ℕ)
     tested j ps c inr cs =
@@ -1703,6 +1753,20 @@ module Lowering (U : Univ)
       go : Maybe (SV × Bool) → Maybe (VFun ℕ)
       go nothing          = L.plain j ps (fs ∷ css)
       go (just (c , inr)) = L.tested j ps c inr (fs ∷ css)
+  listLoop own j x ps F (μt F′) (just (lwork w)) =
+    if (cellW (muLay F) (wsz (LF∙ F (μt F))) ≡ᵇ suc (wordsL F)) Data.Bool.∧ (wO ≡ᵇ suc (firstW w))
+    then ListWriteCode.branching own x (suc (wordsL F)) wO j ps w else nothing
+    where
+      wO : ℕ
+      wO = cellW (muLay F′) (wsz (LF∙ F′ (μt F′)))
+      wordsL : LF → ℕ
+      wordsL (Kone ⊕f (G ⊗f Idf)) = proj₂ (layIn G 0)
+      {-# CATCHALL #-}
+      wordsL G                    = 0
+      firstW : Work → ℕ
+      firstW (write (fs ∷ css)) = length fs
+      firstW (write [])         = 0
+      firstW (branch c a b)     = firstW a
   {-# CATCHALL #-}
   listLoop own j x ps F A m = nothing
 
