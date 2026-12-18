@@ -31110,3 +31110,35 @@ with a digit, so no emitted symbol changes.
   simulation that keeps `Obs` (halted, ending, the SigOp log) and the control steps. M-Reuse and
   ChainFree relate heaps by a block renaming (`CCC.Codegen.AllocExpandStep.LRel`'s shape). The rest keep
   every heap instruction and so an equal `Mem`. No pass may change `Obs`.
+
+### D804 — Plan 0.159 P1: the x86 peephole's two rules as proved image passes (2026-12-17)
+
+- **What was found.** Both x86 backends ran `Peep.peep` over finished assembly: after the program the
+  file theorem is about, so outside it. Its rules: (1) `add $k, r` after an op whose answer is `r` folded
+  into one `lea`; (2) `cmp $0, r` / `test r, r` dropped where the flags already hold `r`'s zero test.
+- **Decided.** Each rule becomes a pass over the image (the abstract trace), proved like any pass; the
+  peephole is deleted. The emitted code stays the frozen compiler's (once-c16); a proof that wants a
+  different instruction changes the model, not the code.
+  - Rule 2: `VCode.Compile.ZfJoin` over the walk `CCC.Machine.ZeroFlag` (what is known about the flags
+    at each instruction). A move to another register and a store keep what is known (`keeps`; the store
+    case needed for x86-32, where a spill sits between `sub` and the branch). The arch proves that its
+    code for such an instruction writes no flag: `CompiledCorrespondence.MoveZf`, `StoreZf` (x86-64 in
+    `FlatSimulation`; a target that reads no flags owes nothing: `store-zf-none`, `move-zf-none`).
+  - Rule 1: `VCode.Compile.LitFuse`. `g := e(as) ; g := g + k` becomes `g := e(as)+k ; g := g`, a 1:1
+    rewrite (so labels, entries and call returns keep their index); the identity emits no code on x86.
+    It fires only where the arch's code for the pair gets shorter (`Backend.code-size`, the length of
+    `compile-abstract`) and the four ops are inline, kill no fixed register and read operands the target
+    reads (`good`). The emitter gained the step `sum` (`x + y + k` in one three-address op, `addRK3`,
+    `lea k(a,b,1)` on both x86), proved in `TwoAddrRun`, `ZeroWalk`, `AddressWords`, `X86-64.RSigopRun`.
+- **Proof of LitFuse** (`LitFuseLaws`, `Apex.Arch.LitFuse`). The rewrite is a relation `Fz` over the two
+  images. A fired pair's two steps end in one state (`two-step`: a register written twice is written once;
+  uses `Postulates.extensionality`, already in the root's cone). The runs are related step by step
+  (`Run.Rel`: equal, or between a pair's two steps); no run arrives between them, since a jump or entry
+  lands on a label or entry and a return one past a call (`RunWF.RetMatch`, over the original's reachable
+  run). So the rewritten image is sound with the same events and controls; `fz-zf` keeps the zero-flag
+  guard. `ArchSim` gains `rsig-eq`, `rkill-eq` (refl in all three arch records).
+- **Checks.** `make agda` on the edited modules; `Adequacy.VCodeCorrect.X86-64` exit 0; build;
+  list/tree/fold tests 118/118; the emitted code equals once-c16 on x86-64 (220 programs), x86-32 and
+  riscv64 at vcode.pool.
+- **Not checked:** `X86-32/Sim`, `RiscV64/Sim`: inherited failures in their arch layers
+  (`X86-32/RegFacts`, `RiscV64/FlatComposition`), not touched here.
