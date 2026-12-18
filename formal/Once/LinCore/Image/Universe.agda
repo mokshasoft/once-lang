@@ -23,7 +23,9 @@
 
 {-# OPTIONS --guardedness #-}
 
-open import Data.Nat using (ℕ)
+open import Data.Nat using (ℕ; zero; suc)
+import Data.Nat
+import Data.Bool.Properties
 open import Data.List using (List; []; _∷_; _++_; map; deduplicateᵇ)
 import Data.Bool
 open import Data.Bool using (Bool; true; false)
@@ -216,6 +218,8 @@ data Got : Set where
   !!  : Got → Got
   -- (only its lent calls, at no guard: an owned entry's, whose names its body's already are)
   #!  : Got → Got
+  -- ★ D808: a label of the table called (`lapp`, `bapp`): its body is collected where it is called (`reachD`)
+  d!  : ℕ → Got
   _⊹_ : Got → Got → Got
 
 ks : Got → List AKey
@@ -258,6 +262,16 @@ cs⊆ts (?! _ G) m = cs⊆ts G m
 cs⊆ts (!! G) m   = cs⊆ts G m
 cs⊆ts (b! _) ()
 cs⊆ts (#! _) ()
+cs⊆ts (d! _) ()
+
+-- ★ D808: the labels a collection calls
+dls : Got → List ℕ
+dls (d! l)   = l ∷ []
+dls (G ⊹ H)  = dls G ++ dls H
+dls (?! _ G) = dls G
+dls (!! G)   = dls G
+{-# CATCHALL #-}
+dls _        = []
 
 -- ★ D498: the lent entries a collection names, at their closures' types; those at a lent-called type
 lentsOf : Got → List (LTy × AKey)
@@ -294,6 +308,7 @@ lks-All lc (?! _ G) a = lks-All lc G a
 lks-All lc (!! G) a   = lks-All lc G a
 lks-All lc (b! _) a   = []
 lks-All lc (#! _) a   = []
+lks-All lc (d! _) a   = []
 lks-All lc ∅ a       = []
 lks-All lc (k! _) a  = []
 lks-All lc (t! _) a  = []
@@ -386,7 +401,7 @@ tmGot ds (lcase f g)         = tmGot ds f ⊹ tmGot ds g
 tmGot ds (lcata F {at = pa} owns alg)       = k! (_ , kfold {at = pa} ds F alg) ⊹ !! (tmGot ds alg)
 tmGot ds (lcata F {at = pa} (borrows p) alg) = k! (_ , kbfold {at = pa} ds F p alg) ⊹ !! (tmGot ds alg)
 tmGot ds (liter f φ)         = tmGot ds f
-tmGot ds (lapp p)            = k! (_ , key1 ds p)
+tmGot ds (lapp {l = l} p)    = k! (_ , key1 ds p) ⊹ d! l
 tmGot ds (lend b)            = tmGot ds b
 tmGot ds (blift f)           = tmGot ds f
 tmGot ds (bfst f)            = tmGot ds f
@@ -394,7 +409,7 @@ tmGot ds (bsnd f)            = tmGot ds f
 tmGot ds (bcaseE f g)        = tmGot ds f ⊹ tmGot ds g
 tmGot ds (bout f)            = tmGot ds f
 tmGot ds (bcopy {E = E})     = t! E
-tmGot ds (bapp p)            = k! (_ , keyω ds p)
+tmGot ds (bapp {l = l} p)    = k! (_ , keyω ds p) ⊹ d! l
 tmGot ds (bev {g = g} {A} {B}) = b! (Fn many g A B)
 tmGot ds (dup {A = A})       = t! A
 tmGot ds (drop {A = A})      = t! A
@@ -433,11 +448,94 @@ ownT-got ds (o-fork p q)  = cong₂ (λ x y → (x ⊹ y) ⊹ _) (ownT-got ds p)
 ownT-got ds (o-lift p)    = cong (_ ⊹_) (ownT-got ds p)
 ownT-got ds (o-pre p)     = cong (_⊹ _) (ownT-got ds p)
 
+-- (lists: a join's parts, a list with nothing after it)
+⊆++ : ∀ {A : Set} {xs xs′ ys ys′ : List A} → xs ⊆ xs′ → ys ⊆ ys′ → xs ++ ys ⊆ xs′ ++ ys′
+⊆++ {xs = xs} {xs′} f g m = [ (λ p → ∈-++⁺ˡ (f p)) , (λ q → ∈-++⁺ʳ xs′ (g q)) ]′ (∈-++⁻ xs m)
+
+∈-++[] : ∀ {A : Set} {x : A} xs → x ∈ xs ++ [] → x ∈ xs
+∈-++[] xs m = [ (λ p → p) , (λ ()) ]′ (∈-++⁻ xs m)
+
+-- ★ D808: the owned entry calls what its term calls
+dls-own : ∀ {Γ} (ds : Defs Γ) {X A B} {b : Tm Γ X A B} (o : Own b) → dls (tmGotO ds b o) ⊆ dls (tmGot ds b)
+dls-own ds o-bg          m = m
+dls-own ds o-ev          ()
+dls-own ds (o-fst o)     m = dls-own ds o (∈-++[] _ m)
+dls-own ds (o-snd o)     m = dls-own ds o (∈-++[] _ m)
+dls-own ds (o-split p q)   = ⊆++ (dls-own ds p) (λ m → dls-own ds q (∈-++[] _ m))
+dls-own ds (o-case p q)  m = ⊆++ (dls-own ds p) (dls-own ds q) (∈-++[] _ m)
+dls-own ds (o-fork p q)    = ⊆++ (⊆++ (dls-own ds p) (dls-own ds q)) (λ m → m)
+dls-own ds (o-lift p)      = ⊆++ (λ m → m) (dls-own ds p)
+dls-own ds (o-pre p)       = ⊆++ (dls-own ds p) (λ m → m)
+
 -- a table's: each body's key and what the body names, at its own prefix
 defsGot : ∀ {Γ} → Defs Γ → Got
 defsGot ε                = ∅
 defsGot (ds ▸ b1 b γ)    = defsGot ds ⊹ k! (_ , kbody1 ds b γ) ⊹ tmGot ds b
 defsGot (ds ▸ bω b γ)    = defsGot ds ⊹ k! (_ , kbodyω ds b γ) ⊹ tmGot ds b
+
+-- ★ D808 (plan 0.159 THE CLEANUP step 2): the table's bodies CALLED, from those labels `L` down: a body over the labels
+-- before it, so one walk from the last label collects a called body with what it calls (no clean-up after the image).
+-- What a body names, not its key: the call names that (`key1`, `keyω`: the body's key, `Simulation.look-key1`)
+bodyGot : ∀ {Γ σ} → Defs Γ → Body Γ σ → Got
+bodyGot ds (b1 b γ) = tmGot ds b
+bodyGot ds (bω b γ) = tmGot ds b
+
+memL : ℕ → List ℕ → Bool
+memL l []       = false
+memL l (x ∷ xs) = (x Data.Nat.≡ᵇ l) Data.Bool.∨ memL l xs
+
+-- (a label in the list is found by `memL`)
+≡ᵇ-refl : ∀ n → (n Data.Nat.≡ᵇ n) ≡ true
+≡ᵇ-refl zero    = refl
+≡ᵇ-refl (suc n) = ≡ᵇ-refl n
+
+mem-in : ∀ {l L} → l ∈ L → memL l L ≡ true
+mem-in {l} {_ ∷ xs} (here refl) = cong (Data.Bool._∨ memL l xs) (≡ᵇ-refl l)
+mem-in {l} {x ∷ xs} (there m) = trans (cong ((x Data.Nat.≡ᵇ l) Data.Bool.∨_) (mem-in m)) (Data.Bool.Properties.∨-zeroʳ _)
+
+reachD : ∀ {Γ} → Defs Γ → List ℕ → Got
+reachAt : ∀ {Γ σ} → Bool → Defs Γ → Body Γ σ → List ℕ → Got
+reachD ε                L = ∅
+reachD (_▸_ {Γ} ds b) L = reachAt (memL (len Γ) L) ds b L
+reachAt true  ds b L = reachD ds (dls (bodyGot ds b) ++ L) ⊹ bodyGot ds b
+reachAt false ds b L = reachD ds L
+
+≡ᵇ-sound : ∀ m n → (m Data.Nat.≡ᵇ n) ≡ true → m ≡ n
+≡ᵇ-sound zero    zero    e = refl
+≡ᵇ-sound (suc m) (suc n) e = cong suc (≡ᵇ-sound m n e)
+≡ᵇ-sound zero    (suc n) ()
+≡ᵇ-sound (suc m) zero    ()
+
+mem-sound : ∀ {l} L → memL l L ≡ true → l ∈ L
+mem-at : ∀ {l} x xs (b : Bool) → (x Data.Nat.≡ᵇ l) ≡ b → (b Data.Bool.∨ memL l xs) ≡ true → l ∈ x ∷ xs
+mem-sound []       ()
+mem-sound {l} (x ∷ xs) e = mem-at x xs (x Data.Nat.≡ᵇ l) refl e
+mem-at {l} x xs true  q e = here (sym (≡ᵇ-sound x l q))
+mem-at     x xs false q e = there (mem-sound xs e)
+
+-- ★ the walk collects bodies of the table (its ops are the table's)
+reach-defs : ∀ {Γ} (ds : Defs Γ) L → ps (reachD ds L) ⊆ ps (defsGot ds)
+reach-defsAt : ∀ {Γ σ} (ds : Defs Γ) (b : Body Γ σ) L x → ps (reachAt x ds b L) ⊆ ps (defsGot (ds ▸ b))
+reach-defs ε L ()
+reach-defs (_▸_ {Γ} ds b) L = reach-defsAt ds b L (memL (len Γ) L)
+reach-defsAt ds (b1 b γ) L true  = ⊆++ (reach-defs ds _) (λ m → m)
+reach-defsAt ds (bω b γ) L true  = ⊆++ (reach-defs ds _) (λ m → m)
+reach-defsAt ds (b1 b γ) L false m = ∈-++⁺ˡ (reach-defs ds L m)
+reach-defsAt ds (bω b γ) L false m = ∈-++⁺ˡ (reach-defs ds L m)
+
+-- ★ the walk from more labels collects more
+reach-mono : ∀ {Γ} (ds : Defs Γ) {L L′} → L′ ⊆ L → ps (reachD ds L′) ⊆ ps (reachD ds L)
+reach-monoAt : ∀ {Γ σ} (ds : Defs Γ) (b : Body Γ σ) {L L′} → L′ ⊆ L → ∀ x y → memL (len Γ) L′ ≡ x → memL (len Γ) L ≡ y
+             → ps (reachAt x ds b L′) ⊆ ps (reachAt y ds b L)
+reach-mono ε s ()
+reach-mono (_▸_ {Γ} ds b) {L} {L′} s = reach-monoAt ds b s (memL (len Γ) L′) (memL (len Γ) L) refl refl
+reach-monoAt ds b s true  true  e₁ e₂ = ⊆++ (reach-mono ds (⊆++ (λ m → m) s)) (λ m → m)
+reach-monoAt {Γ} ds b {L} {L′} s true false e₁ e₂ = ⊥-elim (t≢f (trans (sym (mem-in (s (mem-sound L′ e₁)))) e₂))
+  where
+    t≢f : true ≡ false → ⊥
+    t≢f ()
+reach-monoAt ds b s false true  e₁ e₂ m = ∈-++⁺ˡ (reach-mono ds (λ q → ∈-++⁺ʳ (dls (bodyGot ds b)) (s q)) m)
+reach-monoAt ds b s false false e₁ e₂ = reach-mono ds s
 
 -- a ν's cell holds its coalgebra and its seed
 cty : NS → LTy
@@ -559,9 +657,9 @@ close lc g = closeD (ks g ++ lks lc g) (dd ((cmap subs (ts g) ++ cmap (λ n → 
 allK : Univ → List AKey
 allK U = keys U ++ map kc (tys U) ++ map kf (tys U) ++ obsK (obs U) (nus U)
 
--- a program's: its table's and its main term's
+-- a program's: its main term's and the bodies it calls (D808)
 univ : ∀ {Γ} → Defs Γ → ∀ {E A B} → Tm Γ E A B → Univ
-univ ds f = close (lcOf (defsGot ds ⊹ tmGot ds f)) (defsGot ds ⊹ tmGot ds f)
+univ ds f = close (lcOf (reachD ds (dls (tmGot ds f)) ⊹ tmGot ds f)) (reachD ds (dls (tmGot ds f)) ⊹ tmGot ds f)
 
 module In (U : Univ) where
 
@@ -968,15 +1066,37 @@ module In (U : Univ) where
            → tmGot ds b ⊑U → BIn (_ , kbodyω ds b γ)
   bodyω-in {ds = ds} {b = b} g = comp-in ds b g tt
 
-  key1-in : ∀ {Γ} {ds : Defs Γ} {l g X A B} → defsGot ds ⊑U → (p : Γ ∋[ l ] sg once g X A B) → BIn (_ , key1 ds p)
-  key1-in {ds = ds ▸ b1 _ _} g (there p) = key1-in (⊹ˡ g) p
-  key1-in {ds = ds ▸ bω _ _} g (there p) = key1-in (⊹ˡ g) p
-  key1-in {ds = ds ▸ b1 b γ} g here      = body1-in {ds = ds} {b = b} {γ = γ} (⊹ʳ (⊹ʳ g))
+  -- ★ D808: past a label the walk goes on with more labels called, or the same
+  reach-there : ∀ {Γ σ} (x : Bool) {ds : Defs Γ} {b : Body Γ σ} {L} → reachAt x ds b L ⊑U
+              → Σ (List ℕ) λ L′ → reachD ds L′ ⊑U × L ⊆ L′
+  reach-there true  {ds} {b} g = _ , ⊹ˡ g , ∈-++⁺ʳ (dls (bodyGot ds b))
+  reach-there false          g = _ , g , λ m → m
 
-  keyω-in : ∀ {Γ} {ds : Defs Γ} {l g X A B} → defsGot ds ⊑U → (p : Γ ∋[ l ] sg many g X A B) → BIn (_ , keyω ds p)
-  keyω-in {ds = ds ▸ b1 _ _} g (there p) = keyω-in (⊹ˡ g) p
-  keyω-in {ds = ds ▸ bω _ _} g (there p) = keyω-in (⊹ˡ g) p
-  keyω-in {ds = ds ▸ bω b γ} g here      = bodyω-in {ds = ds} {b = b} {γ = γ} (⊹ʳ (⊹ʳ g))
+  -- a label called: its body is inside
+  key1-in : ∀ {Γ} {ds : Defs Γ} {L l g X A B} → reachD ds L ⊑U → (p : Γ ∋[ l ] sg once g X A B) → l ∈ L → BIn (_ , key1 ds p)
+  key1-in {ds = _▸_ {Γ} ds b} {L} g (there p) m =
+    let (L′ , g′ , s) = reach-there (memL (len Γ) L) {ds} {b} g in key1-in {ds = ds} g′ p (s m)
+  key1-in {ds = _▸_ {Γ} ds (b1 b γ)} {L} g here m =
+    body1-in {ds = ds} {b = b} {γ = γ} (⊹ʳ (subst (λ x → reachAt x ds (b1 b γ) L ⊑U) (mem-in m) g))
+
+  keyω-in : ∀ {Γ} {ds : Defs Γ} {L l g X A B} → reachD ds L ⊑U → (p : Γ ∋[ l ] sg many g X A B) → l ∈ L → BIn (_ , keyω ds p)
+  keyω-in {ds = _▸_ {Γ} ds b} {L} g (there p) m =
+    let (L′ , g′ , s) = reach-there (memL (len Γ) L) {ds} {b} g in keyω-in {ds = ds} g′ p (s m)
+  keyω-in {ds = _▸_ {Γ} ds (bω b γ)} {L} g here m =
+    bodyω-in {ds = ds} {b = b} {γ = γ} (⊹ʳ (subst (λ x → reachAt x ds (bω b γ) L ⊑U) (mem-in m) g))
+
+  -- every label of `L` has its body inside
+  record Calls {Γ} (ds : Defs Γ) (L : List ℕ) : Set where
+    constructor calls
+    field
+      call1 : ∀ {l g X A B} (p : Γ ∋[ l ] sg once g X A B) → l ∈ L → BIn (_ , key1 ds p)
+      callω : ∀ {l g X A B} (p : Γ ∋[ l ] sg many g X A B) → l ∈ L → BIn (_ , keyω ds p)
+
+  calls-⊆ : ∀ {Γ} {ds : Defs Γ} {L L′} → Calls ds L → L′ ⊆ L → Calls ds L′
+  calls-⊆ c s = calls (λ p m → Calls.call1 c p (s m)) (λ p m → Calls.callω c p (s m))
+
+  reach-calls : ∀ {Γ} (ds : Defs Γ) {L} → reachD ds L ⊑U → Calls ds L
+  reach-calls ds g = calls (λ p m → key1-in {ds = ds} g p m) (λ p m → keyω-in {ds = ds} g p m)
 
   -- a label's body is no fold
   key1-no : ∀ {Γ l g X A B} (ds : Defs Γ) (p : Γ ∋[ l ] sg once g X A B) → AIn (_ , key1 ds p)
@@ -1003,11 +1123,11 @@ module In (U : Univ) where
   -- ★ D488: the same evidence for EVERY key at once, in one pass over the term (what the compiler
   -- runs: a block's evidence is looked up in it, not searched for from its membership proof, which
   -- rebuilt every enclosing subterm's key list per block; docs/performance-patterns.md B1, B2)
-  tm-all : ∀ {Γ} {ds : Defs Γ} {E A B c₀} (t : Tm Γ E A B) → defsGot ds ⊑U → tmGot ds t ⊑[ c₀ ] → All BAIn (ks (tmGot ds t))
-  tm-all (f ∘l h) d g     = ++⁺ (tm-all f d (⊹ˡ g)) (tm-all h d (⊹ʳ g))
-  tm-all (f ⊗l h) d g     = ++⁺ (tm-all f d (⊹ˡ g)) (tm-all h d (⊹ʳ g))
-  tm-all (lcase f h) d g  = ++⁺ (tm-all f d (⊹ˡ g)) (tm-all h d (⊹ʳ g))
-  tm-all (bcaseE f h) d g = ++⁺ (tm-all f d (⊹ˡ g)) (tm-all h d (⊹ʳ g))
+  tm-all : ∀ {Γ} {ds : Defs Γ} {E A B c₀} (t : Tm Γ E A B) → Calls ds (dls (tmGot ds t)) → tmGot ds t ⊑[ c₀ ] → All BAIn (ks (tmGot ds t))
+  tm-all (f ∘l h) d g     = ++⁺ (tm-all f (calls-⊆ d ∈-++⁺ˡ) (⊹ˡ g)) (tm-all h (calls-⊆ d (∈-++⁺ʳ _)) (⊹ʳ g))
+  tm-all (f ⊗l h) d g     = ++⁺ (tm-all f (calls-⊆ d ∈-++⁺ˡ) (⊹ˡ g)) (tm-all h (calls-⊆ d (∈-++⁺ʳ _)) (⊹ʳ g))
+  tm-all (lcase f h) d g  = ++⁺ (tm-all f (calls-⊆ d ∈-++⁺ˡ) (⊹ˡ g)) (tm-all h (calls-⊆ d (∈-++⁺ʳ _)) (⊹ʳ g))
+  tm-all (bcaseE f h) d g = ++⁺ (tm-all f (calls-⊆ d ∈-++⁺ˡ) (⊹ˡ g)) (tm-all h (calls-⊆ d (∈-++⁺ʳ _)) (⊹ʳ g))
   tm-all (lcata F owns alg) d g =
     (fold-in F (foldPick F) (inK (gk g (here refl))) (comp-in _ alg (!!-⊑ (⊹ʳ g))) , comp-in _ alg (!!-⊑ (⊹ʳ g)) tt) ∷ tm-all alg d (!!-⊑ (⊹ʳ g))
   tm-all (lcata F (borrows p) alg) d g =
@@ -1018,16 +1138,16 @@ module In (U : Univ) where
   tm-all (bfst f) d g     = tm-all f d g
   tm-all (bsnd f) d g     = tm-all f d g
   tm-all (bout f) d g     = tm-all f d g
-  tm-all {ds = ds} (lapp p) d g     = (key1-in d p , key1-no ds p) ∷ []
-  tm-all {ds = ds} (bapp p) d g     = (keyω-in d p , keyω-no ds p) ∷ []
+  tm-all {ds = ds} (lapp p) d g     = (Calls.call1 d p (here refl) , key1-no ds p) ∷ []
+  tm-all {ds = ds} (bapp p) d g     = (Calls.callω d p (here refl) , keyω-no ds p) ∷ []
   tm-all {ds = ds} (llam b γ) d g = (body1-in {ds = ds} {b = b} {γ = γ} (!!-⊑ (⊹ʳ (⊹ʳ g))) , tt) ∷ tm-all b d (!!-⊑ (⊹ʳ (⊹ʳ g)))
   tm-all {ds = ds} (llamω b γ) d g =
-    ++⁺ (tm-all b d (?!-⊑ (⊹ˡ (⊹ʳ (⊹ʳ g)))))
+    ++⁺ (tm-all b (calls-⊆ d ∈-++⁺ˡ) (?!-⊑ (⊹ˡ (⊹ʳ (⊹ʳ g)))))
           ((body1-in {ds = ds} {b = ownω b} {γ = own-gdb b γ}
              (subst (λ t → tmGot ds t ⊑U) (sym (ownω-≡ b))
                     (ownBody-⊑ (ownOf b) (?!-⊑ (⊹ˡ (⊹ʳ (⊹ʳ g)))) (ct⊑ (⊹ˡ (⊹ʳ g))) (⊹ʳ (⊹ʳ (⊹ʳ (⊹ʳ g)))))) , tt) ∷ [])
   tm-all {ds = ds} (llamωᶜ b₀ γ) d g =
-    ++⁺ (tm-all b₀ d (!!-⊑ (⊹ˡ (⊹ʳ (⊹ʳ g))))) ((body1-in {ds = ds} {b = b₀} {γ = γ} (!!-⊑ (⊹ˡ (⊹ʳ (⊹ʳ g)))) , tt) ∷ [])
+    ++⁺ (tm-all b₀ (calls-⊆ d ∈-++⁺ˡ) (!!-⊑ (⊹ˡ (⊹ʳ (⊹ʳ g))))) ((body1-in {ds = ds} {b = b₀} {γ = γ} (!!-⊑ (⊹ˡ (⊹ʳ (⊹ʳ g)))) , tt) ∷ [])
   tm-all lid d g       = []
   tm-all ρl d g        = []
   tm-all ρl⁻ d g       = []
@@ -1054,23 +1174,28 @@ module In (U : Univ) where
   tm-all (lconst v) d g = []
   tm-all (lop s) d g   = []
 
-  defs-all : ∀ {Γ} {ds : Defs Γ} → defsGot ds ⊑U → All BAIn (ks (defsGot ds))
-  defs-all {ds = ε} g = []
-  defs-all {ds = ds ▸ b1 b γ} g =
-    ++⁺ (defs-all (⊹ˡ g)) ((body1-in {ds = ds} {b = b} {γ = γ} (⊹ʳ (⊹ʳ g)) , tt) ∷ tm-all b (⊹ˡ g) (⊹ʳ (⊹ʳ g)))
-  defs-all {ds = ds ▸ bω b γ} g =
-    ++⁺ (defs-all (⊹ˡ g)) ((bodyω-in {ds = ds} {b = b} {γ = γ} (⊹ʳ (⊹ʳ g)) , tt) ∷ tm-all b (⊹ˡ g) (⊹ʳ (⊹ʳ g)))
+  -- ★ D808: every body the walk collects, its block and its names' blocks inside
+  body-all : ∀ {Γ σ} {ds : Defs Γ} (b : Body Γ σ) → bodyGot ds b ⊑U → Calls ds (dls (bodyGot ds b)) → All BAIn (ks (bodyGot ds b))
+  body-all (b1 b γ) g c = tm-all b c g
+  body-all (bω b γ) g c = tm-all b c g
+
+  reach-all : ∀ {Γ} {ds : Defs Γ} {L} → reachD ds L ⊑U → All BAIn (ks (reachD ds L))
+  reach-allAt : ∀ {Γ σ} (x : Bool) {ds : Defs Γ} {b : Body Γ σ} {L} → reachAt x ds b L ⊑U → All BAIn (ks (reachAt x ds b L))
+  reach-all {ds = ε} g = []
+  reach-all {ds = _▸_ {Γ} ds b} {L} g = reach-allAt (memL (len Γ) L) {ds} {b} g
+  reach-allAt true  {ds} {b} g = ++⁺ (reach-all {ds = ds} (⊹ˡ g)) (body-all b (⊹ʳ g) (calls-⊆ (reach-calls ds (⊹ˡ g)) ∈-++⁺ˡ))
+  reach-allAt false {ds}     g = reach-all {ds = ds} g
 
   -- ★ D498: every lent entry a term names has its block inside (needed only where its type is
   -- lent-called, but inside at any: its body's names are)
   BInL : LTy × AKey → Set
   BInL (T , κ) = lct U T ≡ true → BAIn κ
 
-  tm-allL : ∀ {Γ} {ds : Defs Γ} {E A B c₀} (t : Tm Γ E A B) → defsGot ds ⊑U → tmGot ds t ⊑[ c₀ ] → All BInL (lentsOf (tmGot ds t))
-  tm-allL (f ∘l h) d g     = ++⁺ (tm-allL f d (⊹ˡ g)) (tm-allL h d (⊹ʳ g))
-  tm-allL (f ⊗l h) d g     = ++⁺ (tm-allL f d (⊹ˡ g)) (tm-allL h d (⊹ʳ g))
-  tm-allL (lcase f h) d g  = ++⁺ (tm-allL f d (⊹ˡ g)) (tm-allL h d (⊹ʳ g))
-  tm-allL (bcaseE f h) d g = ++⁺ (tm-allL f d (⊹ˡ g)) (tm-allL h d (⊹ʳ g))
+  tm-allL : ∀ {Γ} {ds : Defs Γ} {E A B c₀} (t : Tm Γ E A B) → Calls ds (dls (tmGot ds t)) → tmGot ds t ⊑[ c₀ ] → All BInL (lentsOf (tmGot ds t))
+  tm-allL (f ∘l h) d g     = ++⁺ (tm-allL f (calls-⊆ d ∈-++⁺ˡ) (⊹ˡ g)) (tm-allL h (calls-⊆ d (∈-++⁺ʳ _)) (⊹ʳ g))
+  tm-allL (f ⊗l h) d g     = ++⁺ (tm-allL f (calls-⊆ d ∈-++⁺ˡ) (⊹ˡ g)) (tm-allL h (calls-⊆ d (∈-++⁺ʳ _)) (⊹ʳ g))
+  tm-allL (lcase f h) d g  = ++⁺ (tm-allL f (calls-⊆ d ∈-++⁺ˡ) (⊹ˡ g)) (tm-allL h (calls-⊆ d (∈-++⁺ʳ _)) (⊹ʳ g))
+  tm-allL (bcaseE f h) d g = ++⁺ (tm-allL f (calls-⊆ d ∈-++⁺ˡ) (⊹ˡ g)) (tm-allL h (calls-⊆ d (∈-++⁺ʳ _)) (⊹ʳ g))
   tm-allL (lcata F owns alg) d g = tm-allL alg d (!!-⊑ (⊹ʳ g))
   tm-allL (lcata F (borrows p) alg) d g = tm-allL alg d (!!-⊑ (⊹ʳ g))
   tm-allL (liter f φ) d g  = tm-allL f d g
@@ -1082,11 +1207,11 @@ module In (U : Univ) where
   tm-allL (llam b γ) d g   = tm-allL b d (!!-⊑ (⊹ʳ (⊹ʳ g)))
   tm-allL {ds = ds} (llamω b γ) d g =
     (λ e → bodyω-in {ds = ds} {b = b} {γ = γ} (unguard (?!-⊑ (⊹ˡ (⊹ʳ (⊹ʳ g)))) e) , tt)
-    ∷ ++⁺ (tm-allL b d (?!-⊑ (⊹ˡ (⊹ʳ (⊹ʳ g))))) []
+    ∷ ++⁺ (tm-allL b (calls-⊆ d ∈-++⁺ˡ) (?!-⊑ (⊹ˡ (⊹ʳ (⊹ʳ g))))) []
   tm-allL {ds = ds} (llamωᶜ b₀ γ) d g =
     (λ e → bodyω-in {ds = ds} {b = cin b₀} {γ = cin-gd b₀ γ}
              (⊹-join (!!-⊑ (⊹ˡ (⊹ʳ (⊹ʳ g)))) (⊹-join (⊹-join (ct⊑ (⊹ˡ (⊹ʳ g))) ∅⊑) ∅⊑)) , tt)
-    ∷ ++⁺ (tm-allL b₀ d (!!-⊑ (⊹ˡ (⊹ʳ (⊹ʳ g))))) []
+    ∷ ++⁺ (tm-allL b₀ (calls-⊆ d ∈-++⁺ˡ) (!!-⊑ (⊹ˡ (⊹ʳ (⊹ʳ g))))) []
   tm-allL (lapp p) d g     = []
   tm-allL (bapp p) d g     = []
   tm-allL lid d g          = []
@@ -1115,10 +1240,17 @@ module In (U : Univ) where
   tm-allL (lconst v) d g   = []
   tm-allL (lop s) d g      = []
 
-  defs-allL : ∀ {Γ} {ds : Defs Γ} → defsGot ds ⊑U → All BInL (lentsOf (defsGot ds))
-  defs-allL {ds = ε} g = []
-  defs-allL {ds = ds ▸ b1 b γ} g = ++⁺ (defs-allL (⊹ˡ g)) (tm-allL b (⊹ˡ g) (⊹ʳ (⊹ʳ g)))
-  defs-allL {ds = ds ▸ bω b γ} g = ++⁺ (defs-allL (⊹ˡ g)) (tm-allL b (⊹ˡ g) (⊹ʳ (⊹ʳ g)))
+  body-allL : ∀ {Γ σ} {ds : Defs Γ} (b : Body Γ σ) → bodyGot ds b ⊑U → Calls ds (dls (bodyGot ds b)) → All BInL (lentsOf (bodyGot ds b))
+  body-allL (b1 b γ) g c = tm-allL b c g
+  body-allL (bω b γ) g c = tm-allL b c g
+
+  reach-allL : ∀ {Γ} {ds : Defs Γ} {L} → reachD ds L ⊑U → All BInL (lentsOf (reachD ds L))
+  reach-allLAt : ∀ {Γ σ} (x : Bool) {ds : Defs Γ} {b : Body Γ σ} {L} → reachAt x ds b L ⊑U → All BInL (lentsOf (reachAt x ds b L))
+  reach-allL {ds = ε} g = []
+  reach-allL {ds = _▸_ {Γ} ds b} {L} g = reach-allLAt (memL (len Γ) L) {ds} {b} g
+  reach-allLAt true  {ds} {b} g = ++⁺ (reach-allL {ds = ds} (⊹ˡ g)) (body-allL b (⊹ʳ g) (calls-⊆ (reach-calls ds (⊹ˡ g)) ∈-++⁺ˡ))
+  reach-allLAt false {ds}     g = reach-allL {ds = ds} g
+
 
   -- those at a lent-called type: the universe's lent keys
   lks-all : ∀ lc → lc ≡ lct U → ∀ G → All BInL (lentsOf G) → All BAIn (lks lc G)
@@ -1141,7 +1273,7 @@ module In (U : Univ) where
 module ProgramW {Γ} (ds : Defs Γ) (f : LTm Γ One One) (V : Univ) (eV : univ ds f ≡ V) where
 
   g₀ : Got
-  g₀ = defsGot ds ⊹ tmGot ds f
+  g₀ = reachD ds (dls (tmGot ds f)) ⊹ tmGot ds f
 
   U : Univ
   U = V
@@ -1208,8 +1340,8 @@ module ProgramW {Γ} (ds : Defs Γ) (f : LTm Γ One One) (V : Univ) (eV : univ d
   algs-all : All BAIn (allK U)
   algs-all =
     ++⁺ (subst (λ W → All BAIn (keys W)) eV
-           (++⁺ (++⁺ (defs-all (⊹ˡ g₀⊑)) (tm-all f (⊹ˡ g₀⊑) (⊹ʳ g₀⊑)))
-                (lks-all (lct (univ ds f)) (cong lct eV) g₀ (++⁺ (defs-allL (⊹ˡ g₀⊑)) (tm-allL f (⊹ˡ g₀⊑) (⊹ʳ g₀⊑))))))
+           (++⁺ (++⁺ (reach-all {ds = ds} (⊹ˡ g₀⊑)) (tm-all f (reach-calls ds (⊹ˡ g₀⊑)) (⊹ʳ g₀⊑)))
+                (lks-all (lct (univ ds f)) (cong lct eV) g₀ (++⁺ (reach-allL {ds = ds} (⊹ˡ g₀⊑)) (tm-allL f (reach-calls ds (⊹ˡ g₀⊑)) (⊹ʳ g₀⊑))))))
         (++⁺ (map⁺ (tabulate (λ {T} t → copy-in T (ts-closed t) , tt)))
              (++⁺ (map⁺ (tabulate (λ {T} t → free-in T (ts-closed t) , tt)))
                   (tabulate (λ r → let ((Δ , d) , o , s) = ∈-cmap⁻ (obs U) r

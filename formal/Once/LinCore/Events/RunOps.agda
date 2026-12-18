@@ -18,11 +18,12 @@ open import Data.List.Base using (List; []; _++_)
 open import Data.List.Membership.Propositional using (_∈_)
 open import Data.List.Membership.Propositional.Properties using (∈-++⁻; ∈-++⁺ˡ; ∈-++⁺ʳ)
 open import Data.List.Relation.Unary.Any using (here)
-open import Data.Product.Base using (_×_; _,_; proj₁; proj₂)
+open import Data.Product.Base using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.Sum.Base using (_⊎_; inj₁; inj₂)
 open import Data.Unit.Base using (⊤; tt)
-open import Data.Bool.Base using (true; false)
+open import Data.Bool.Base using (Bool; true; false)
 open import Relation.Binary.PropositionalEquality.Core using (refl; subst; sym)
+open import Data.List.Relation.Binary.Subset.Propositional using (_⊆_)
 open import Once.Spec.Numerics using (TargetNum)
 open import Once.IR.Semantics.Trace using (FFIAnswers)
 open import Once.LinCore.Core.FlatTypes using (Base)
@@ -35,7 +36,7 @@ open import Once.LinCore.Core.FlatTypes using (funit; fvoid; fw; _f*_; _f+_; Bas
 open import Once.LinCore.Core.Meaning fmt ans
 open import Once.LinCore.Events.Semantics fmt ans bw
 open import Once.LinCore.Core.Values fmt bw
-open import Once.LinCore.Image.Universe fmt bw using (Got; _⊹_; ∅; k!; ps; tmGot; defsGot)
+open import Once.LinCore.Image.Universe fmt bw using (Got; _⊹_; ∅; k!; ps; tmGot; dls; reachD; reachAt; bodyGot; memL; mem-in; reach-mono; dls-own; ownT-got; ∈-++[])
 open import Once.LinCore.Image.Machine fmt bw using (kbody1)
 open import Once.LinCore.Events.Spends fmt ans bw using (CutsIn; CutsInM; CutsInMB)
 open import Once.LinCore.Events.Total fmt ans bw using (_~_; ~one; ~pair; ~inl; ~inr; ~base; ~mu; ~ct; ~fn; ~nu; copy-~)
@@ -96,9 +97,13 @@ module _ (D : Sig → Set) where
      ok-⊹ (tmGot ds (ownT p)) (∅ ⊹ tmGot ds f) (ok-own ds p (okˡ {tmGot ds t} {tmGot ds f} k))
        (ok-⊹ ∅ (tmGot ds f) (λ ()) (okʳ {tmGot ds t} {tmGot ds f} k))
 
-  -- a term with its table
+  -- a term with the bodies it calls (D808: the table's bodies a run can reach, `Image.Universe.reachD`)
   TmOK : ∀ {Γ} → Defs Γ → ∀ {E A B} → Tm Γ E A B → Set
-  TmOK ds t = Ok (tmGot ds t) × Ok (defsGot ds)
+  TmOK ds t = Ok (tmGot ds t) × Ok (reachD ds (dls (tmGot ds t)))
+
+  -- (fewer labels: fewer bodies)
+  sub-d : ∀ {Γ} (ds : Defs Γ) {L L′} → L′ ⊆ L → Ok (reachD ds L) → Ok (reachD ds L′)
+  sub-d ds s k m = k (reach-mono ds s m)
 
   LamOk : ∀ {k g X A B} → Lam k g X A B → Set
   LamOk (c1 ds b γ) = TmOK ds b
@@ -152,15 +157,27 @@ module _ (D : Sig → Set) where
   BodyOK ds (bω b γ) = Ok (tmGot ds b)
 
   private
-    here-ok : ∀ {Γ σ} (ds : Defs Γ) (b : Body Γ σ) → Ok (defsGot (ds ▸ b)) → Ok (defsGot ds) × BodyOK ds b
-    here-ok ds (b1 b γ) k = (λ m → k (∈-++⁺ˡ m)) , (λ m → k (∈-++⁺ʳ (ps (defsGot ds)) m))
-    here-ok ds (bω b γ) k = (λ m → k (∈-++⁺ˡ m)) , (λ m → k (∈-++⁺ʳ (ps (defsGot ds)) m))
+    body-ok : ∀ {Γ σ} (ds : Defs Γ) (b : Body Γ σ) → Ok (bodyGot ds b) → BodyOK ds b
+    body-ok ds (b1 b γ) k = k
+    body-ok ds (bω b γ) k = k
 
-  look-ok : ∀ {Γ Δ l σ} {ds : Defs Γ} {p : Γ ∋[ l ] σ} {ds′ : Defs Δ} {b : Body Δ σ}
-          → Look ds p ds′ b → Ok (defsGot ds) → Ok (defsGot ds′) × BodyOK ds′ b
-  look-ok (lk-here {ds = ds} {b = b}) k = here-ok ds b k
-  look-ok (lk-there {ds = ds} {c = b1 _ _} l) k = look-ok l (λ m → k (∈-++⁺ˡ m))
-  look-ok (lk-there {ds = ds} {c = bω _ _} l) k = look-ok l (λ m → k (∈-++⁺ˡ m))
+    here-ok : ∀ {Γ σ} (ds : Defs Γ) (b : Body Γ σ) {L} → Ok (reachD ds (dls (bodyGot ds b) ++ L) ⊹ bodyGot ds b)
+            → Ok (reachD ds (dls (bodyGot ds b))) × BodyOK ds b
+    here-ok ds b {L} k = sub-d ds ∈-++⁺ˡ (okˡ {reachD ds (dls (bodyGot ds b) ++ L)} {bodyGot ds b} k)
+                       , body-ok ds b (okʳ {reachD ds (dls (bodyGot ds b) ++ L)} {bodyGot ds b} k)
+
+    -- (past a label the walk goes on with more labels, or the same)
+    ok-there : ∀ {Γ σ} (x : Bool) (ds : Defs Γ) (c : Body Γ σ) {L} → Ok (reachAt x ds c L)
+             → Σ (List ℕ) λ L′ → Ok (reachD ds L′) × L ⊆ L′
+    ok-there true  ds c {L} k = _ , okˡ {reachD ds (dls (bodyGot ds c) ++ L)} {bodyGot ds c} k , ∈-++⁺ʳ (dls (bodyGot ds c))
+    ok-there false ds c k = _ , k , λ m → m
+
+  -- ★ a label called: its body, and the bodies it calls
+  look-ok : ∀ {Γ Δ l σ} {ds : Defs Γ} {p : Γ ∋[ l ] σ} {ds′ : Defs Δ} {b : Body Δ σ} {L}
+          → Look ds p ds′ b → l ∈ L → Ok (reachD ds L) → Ok (reachD ds′ (dls (bodyGot ds′ b))) × BodyOK ds′ b
+  look-ok {L = L} (lk-here {ds = ds} {b = b}) m k = here-ok ds b (subst (λ x → Ok (reachAt x ds b L)) (mem-in m) k)
+  look-ok {L = L} (lk-there {Γ} {ds = ds} {c = c} q) m k =
+    let (L′ , k′ , s) = ok-there (memL (len Γ) L) ds c k in look-ok q (s m) k′
 
   -- the observation's code names no op
   strL-ok : ∀ {Γ} (ds : Defs Γ) F G S → Ok (tmGot ds (strL F G S))
@@ -221,31 +238,33 @@ module _ (D : Sig → Set) where
   leaf-ok (lf-copy {e = e} {n}) _ ek vk = vok-~ (copy-~ e n) ek
   leaf-ok lf-lam (tf , td) ek vk = (tf , td) , vk
   leaf-ok {ds = ds} (lf-lamω {b = b} {γ = γ}) (tf , td) ek vk =
-    (okˡ {tmGot ds b} {k! (_ , kbody1 ds (ownω b) (own-gdb b γ))} tf , td) , vk
-  leaf-ok {ds = ds} (lf-lamωᶜ {b₀ = b₀} {γ = γ}) (tf , td) ek vk = (okˡ {tmGot ds b₀} {k! (_ , kbody1 ds b₀ γ)} tf , td) , vk
+    (okˡ {tmGot ds b} {k! (_ , kbody1 ds (ownω b) (own-gdb b γ))} tf , sub-d ds ∈-++⁺ˡ td) , vk
+  leaf-ok {ds = ds} (lf-lamωᶜ {b₀ = b₀} {γ = γ}) (tf , td) ek vk = (okˡ {tmGot ds b₀} {k! (_ , kbody1 ds b₀ γ)} tf , sub-d ds ∈-++⁺ˡ td) , vk
   leaf-ok lf-unf _ ek vk = vk
 
   view-tm : ∀ {Γ} {ds : Defs Γ} {E A B E′ A′} {f : Tm Γ E A B} {g : Tm Γ E′ A′ B} {e v e′ v′ t₀}
           → View f e v g e′ v′ t₀ → TmOK ds f → TmOK ds g
-  view-tm {ds = ds} (vw-case₁ {f = f} {g = g}) (tf , td) = okˡ {tmGot ds f} {tmGot ds g} tf , td
-  view-tm {ds = ds} (vw-case₂ {f = f} {g = g}) (tf , td) = okʳ {tmGot ds f} {tmGot ds g} tf , td
+  view-tm {ds = ds} (vw-case₁ {f = f} {g = g}) (tf , td) = okˡ {tmGot ds f} {tmGot ds g} tf , sub-d ds ∈-++⁺ˡ td
+  view-tm {ds = ds} (vw-case₂ {f = f} {g = g}) (tf , td) = okʳ {tmGot ds f} {tmGot ds g} tf , sub-d ds (∈-++⁺ʳ (dls (tmGot ds f))) td
   view-tm vw-lift tm = tm
   view-tm vw-fst tm = tm
   view-tm vw-snd tm = tm
-  view-tm {ds = ds} (vw-caseE₁ {f = f} {g = g}) (tf , td) = okˡ {tmGot ds f} {tmGot ds g} tf , td
-  view-tm {ds = ds} (vw-caseE₂ {f = f} {g = g}) (tf , td) = okʳ {tmGot ds f} {tmGot ds g} tf , td
+  view-tm {ds = ds} (vw-caseE₁ {f = f} {g = g}) (tf , td) = okˡ {tmGot ds f} {tmGot ds g} tf , sub-d ds ∈-++⁺ˡ td
+  view-tm {ds = ds} (vw-caseE₂ {f = f} {g = g}) (tf , td) = okʳ {tmGot ds f} {tmGot ds g} tf , sub-d ds (∈-++⁺ʳ (dls (tmGot ds f))) td
   view-tm vw-out tm = tm
 
   call-tm : ∀ {Γ} {ds : Defs Γ} {E A B Δ E′ A′} {f : Tm Γ E A B} {ds′ : Defs Δ} {g : Tm Δ E′ A′ B} {e v e′ v′ t₀}
           → Call ds f e v ds′ g e′ v′ t₀ → TmOK ds f → VOk e → VOk v → TmOK ds′ g
-  call-tm (cl-app q) (_ , td) ek vk = let (td′ , tb) = look-ok q td in tb , td′
-  call-tm (cl-bapp q) (_ , td) ek vk = let (td′ , tb) = look-ok q td in tb , td′
+  call-tm (cl-app q) (_ , td) ek vk = let (td′ , tb) = look-ok q (here refl) td in tb , td′
+  call-tm (cl-bapp q) (_ , td) ek vk = let (td′ , tb) = look-ok q (here refl) td in tb , td′
   call-tm cl-ev _ ek ((lk , _) , _) = lk
   call-tm cl-bev _ (lk , _) va = lk
-  call-tm (cl-bevᶜ {ds′ = ds′} {b₀ = b₀}) _ ((ok₀ , td) , _) va = ok-cin ds′ b₀ ok₀ , td
+  call-tm (cl-bevᶜ {ds′ = ds′} {b₀ = b₀}) _ ((ok₀ , td) , _) va = ok-cin ds′ b₀ ok₀ , sub-d ds′ (∈-++[] (dls (tmGot ds′ b₀))) td
   call-tm cl-evωᶜ _ ek ((lk , _) , _) = lk
   call-tm (cl-evω {ds′ = ds′} {b = b}) _ ek (((ok₀ , td) , _) , _) =
-    subst (λ t → Ok (tmGot ds′ t)) (sym (ownω-≡ b)) (ok-own ds′ (ownOf b) ok₀) , td
+    subst (λ t → Ok (tmGot ds′ t)) (sym (ownω-≡ b)) (ok-own ds′ (ownOf b) ok₀)
+    , sub-d ds′ (λ m → dls-own ds′ (ownOf b) (subst (λ G → _ ∈ dls G) (ownT-got ds′ (ownOf b))
+                                                (subst (λ t → _ ∈ dls (tmGot ds′ t)) (ownω-≡ b) m))) td
   call-tm (cl-nout {F = F} {S = S}) (_ , td) ek vk = obsT-ok ε F S , (λ ())
 
   mutual
@@ -253,19 +272,19 @@ module _ (D : Sig → Set) where
            → TmOK ds f → VOk e → VOk v → CutsIn D r × OutOK o
     run-ok (r-move π) _ ek vk = tt , pw-mv vokAt π vk
     run-ok {ds = ds} (r-∘ {f = f} {g = g} rg (go-on rf)) (tf , td) ek vk =
-      let (c₁ , ou) = run-ok rg (okʳ {tmGot ds f} {tmGot ds g} tf , td) ek vk
-          (c₂ , ow) = run-ok rf (okˡ {tmGot ds f} {tmGot ds g} tf , td) ek ou
+      let (c₁ , ou) = run-ok rg (okʳ {tmGot ds f} {tmGot ds g} tf , sub-d ds (∈-++⁺ʳ (dls (tmGot ds f))) td) ek vk
+          (c₂ , ow) = run-ok rf (okˡ {tmGot ds f} {tmGot ds g} tf , sub-d ds ∈-++⁺ˡ td) ek ou
       in (c₁ , c₂) , ow
     run-ok {ds = ds} (r-∘ {f = f} {g = g} rg stopped) (tf , td) ek vk =
-      proj₁ (run-ok rg (okʳ {tmGot ds f} {tmGot ds g} tf , td) ek vk) , tt
+      proj₁ (run-ok rg (okʳ {tmGot ds f} {tmGot ds g} tf , sub-d ds (∈-++⁺ʳ (dls (tmGot ds f))) td) ek vk) , tt
     run-ok {ds = ds} (r-⊗ {f = f} {g = g} rf (go-on (fm-gives rg))) (tf , td) ek (va , vc) =
-      let (c₁ , oa) = run-ok rf (okˡ {tmGot ds f} {tmGot ds g} tf , td) ek va
-          (c₂ , oc) = run-ok rg (okʳ {tmGot ds f} {tmGot ds g} tf , td) ek vc
+      let (c₁ , oa) = run-ok rf (okˡ {tmGot ds f} {tmGot ds g} tf , sub-d ds ∈-++⁺ˡ td) ek va
+          (c₂ , oc) = run-ok rg (okʳ {tmGot ds f} {tmGot ds g} tf , sub-d ds (∈-++⁺ʳ (dls (tmGot ds f))) td) ek vc
       in (c₁ , c₂) , (oa , oc)
     run-ok {ds = ds} (r-⊗ {f = f} {g = g} rf (go-on (fm-stop rg))) (tf , td) ek (va , vc) =
-      (proj₁ (run-ok rf (okˡ {tmGot ds f} {tmGot ds g} tf , td) ek va) , proj₁ (run-ok rg (okʳ {tmGot ds f} {tmGot ds g} tf , td) ek vc)) , tt
+      (proj₁ (run-ok rf (okˡ {tmGot ds f} {tmGot ds g} tf , sub-d ds ∈-++⁺ˡ td) ek va) , proj₁ (run-ok rg (okʳ {tmGot ds f} {tmGot ds g} tf , sub-d ds (∈-++⁺ʳ (dls (tmGot ds f))) td) ek vc)) , tt
     run-ok {ds = ds} (r-⊗ {f = f} {g = g} rf stopped) (tf , td) ek (va , vc) =
-      proj₁ (run-ok rf (okˡ {tmGot ds f} {tmGot ds g} tf , td) ek va) , tt
+      proj₁ (run-ok rf (okˡ {tmGot ds f} {tmGot ds g} tf , sub-d ds ∈-++⁺ˡ td) ek va) , tt
     run-ok (r-leaf l) tm ek vk = tt , leaf-ok l tm ek vk
     run-ok (r-view vw r) tm ek vk = let (ek′ , vk′) = pw-view vokAt vw ek vk in run-ok r (view-tm vw tm) ek′ vk′
     run-ok (r-call c r) tm ek vk = let (ek′ , vk′) = pw-call vokAt c ek vk in run-ok r (call-tm c tm ek vk) ek′ vk′

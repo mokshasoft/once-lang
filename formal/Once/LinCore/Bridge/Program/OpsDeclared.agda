@@ -29,7 +29,7 @@ open import Once.LinCore.Core.Syntax fmt
 open import Once.LinCore.Core.FlatTypes using (Base)
 open import Once.IR.Semantics.Trace using (T)
 open Sig using (info)
-open import Once.LinCore.Image.Universe fmt bw using (ps; tmGot; defsGot; univ; module Univ)
+open import Once.LinCore.Image.Universe fmt bw using (ps; tmGot; defsGot; dls; reachD; reach-defs; univ; module Univ)
 open Univ using (ops)
 
 module _ (D : Sig → Set) where
@@ -120,7 +120,7 @@ module _ (D : Sig → Set) where
 
   -- ★ a program's universe's ops
   univ-ok : ∀ {Γ} (ds : Defs Γ) {E A B} (f : Tm Γ E A B) → DefsOK ds → OK f → ∀ {s} → s ∈ ops (univ ds f) → D s
-  univ-ok ds f od of m = either (ps (defsGot ds)) m (defs-ok ds od) (ok-ps ds f of)
+  univ-ok ds f od of m = either (ps (reachD ds (dls (tmGot ds f)))) m (λ p → defs-ok ds od (reach-defs ds _ p)) (ok-ps ds f of)
 
 ------------------------------------------------------------------------
 -- 2. ★ THE BRIDGE'S OPS are its IR's SigOp leaves (and the halting

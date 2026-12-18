@@ -75,7 +75,7 @@ import Once.LinCore.Events.BudgetSound
 import Once.LinCore.Machine.Op
 open import Once.LinCore.Events.Total fmt ans bw using (WTr)
 open import Once.LinCore.Machine.OpStep fmt ans bw using (module Agree)
-open import Once.LinCore.Image.Universe fmt bw using (module Program; ps; defsGot; module Univ)
+open import Once.LinCore.Image.Universe fmt bw using (module Program; ps; tmGot; dls; reachD; module Univ)
 open Univ using (ops)
 open import Data.List.Membership.Propositional.Properties using (∈-++⁺ˡ; ∈-++⁺ʳ)
 open import Data.List.Membership.Propositional using (_∈_)
@@ -339,7 +339,7 @@ module Linked {Γ} (ds : Defs Γ) (f₀ : LTm Γ One One)
   -- the world's run cuts only at the program's ops: it stays inside the universe (`Events.RunOps.run-ok`)
   o-cutsin : ∀ k → CutsIn (λ s → s ∈ ops (Program.U ds f₀)) (Ran.run (RP ds f₀ k))
   o-cutsin k = proj₁ (RunOps.run-ok (λ s → s ∈ ops (Program.U ds f₀)) (Ran.run (RP ds f₀ k))
-                       ((λ m → ∈-++⁺ʳ (ps (defsGot ds)) m) , (λ m → ∈-++⁺ˡ m)) tt tt)
+                       ((λ m → ∈-++⁺ʳ (ps (reachD ds (dls (tmGot ds f₀)))) m) , (λ m → ∈-++⁺ˡ m)) tt tt)
 
   -- …and meets no call the interpretation leaves unanswered (`Machine.Op.Linked.no-cut`)
   o-uncut : ∀ k → UnCut (Ran.run (RP ds f₀ k))

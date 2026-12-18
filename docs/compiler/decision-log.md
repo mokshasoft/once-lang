@@ -31203,3 +31203,25 @@ with a digit, so no emitted symbol changes.
   2). Instructions 14691 -> 24384 over the 48 cata rows. Exit tests x86-64: all pass (17 compile timeouts under a
   loaded machine rerun by hand: same exit codes, same output with and without the optimizer; the old compiler times
   the same), seL4 x86-64 passed. For approval at the master merge; no Spec change.
+
+### D808 — Plan 0.159 THE CLEANUP step 2(a): the universe collects the bodies called, as it is made (2026-12-18)
+
+- `Image.Universe`: `Got` gains `d! l` (a table label called; `tmGot` at `lapp`/`bapp`) and `dls`; `reachD ds L` walks the
+  table from its last label and collects a body (`bodyGot`: what it names, not its key: the call names that,
+  `Simulation.look-key1`) only when its label is in `L`, adding the labels it calls; `univ ds f` is over
+  `reachD ds (dls (tmGot ds f)) ⊹ tmGot ds f`. No clean-up after the image; no whole-program pass beyond the universe
+  itself (the Spec's `Source` is the compilation unit).
+- Proofs: `tm-all`/`tm-allL` take `Calls ds (dls (tmGot ds t))` (every label called has its block inside) in place of
+  `defsGot ds ⊑U`; `key1-in`/`keyω-in` read it from the walk (`reach-there`, `mem-in`); `reach-all`/`reach-allL` replace
+  `defs-all`/`defs-allL`; general facts `reach-mono`, `reach-defs` (the walk's ops are the table's), `dls-own`.
+  `Events.RunOps.TmOK` is a term with the bodies IT calls (`Ok (reachD ds (dls (tmGot ds t)))`): `look-ok` finds the
+  callee's body and its calls in the walk. `OpsDeclared.univ-ok` and `FlatTheorem.o-cutsin` through `reach-defs`.
+  `OpsKept`/`LentOpsKept` unchanged (stated over the whole table).
+- Found: the old collection named a called body's key twice (the call's `key1` and the table's `kbody1`, the same
+  key): two functions of one definition, the second never called (`LiveFunctions` had hidden it).
+- Emitted (x86-64 vcode.pool, read per function): the unreached definitions and duplicates gone; left beyond the base
+  only the flat types' copy/free stubs (step 2(b)) and the shapes' loops (step 4). Instructions over the 48 cata rows:
+  base (D806, with passes) 14691, D807 24384, now 19304; other rows 61953 / 127687 / 90867. Exit tests x86-64 all pass
+  (compile timeouts under another project's load rerun by hand: same exits and output), seL4 x86-64 passed.
+- Checks: make agda on Universe, RunOps, OpsDeclared, FlatTheorem exit 0 (`Events.BudgetSound`, untouched, rechecked
+  in FlatTheorem's cone at 177 s under load: watch it). No Spec change; emitted code for approval at the master merge.
