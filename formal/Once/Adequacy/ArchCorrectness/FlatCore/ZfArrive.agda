@@ -86,7 +86,7 @@ private
   bound-forgets (instr-alloc-heap d k)  b = forgets (instr-alloc-heap d k) refl (λ _ → refl)
   bound-forgets (instr-free-heap k)     b = forgets (instr-free-heap k) refl (λ _ → refl)
   bound-forgets (instr-free-chain k)    b = forgets (instr-free-chain k) refl (λ _ → refl)
-  bound-forgets (instr-store r p)       b = forgets (instr-store r p) refl (λ _ → refl)
+  bound-forgets (instr-store r p)       b = ⊥-elim (f≢t′ b)
   bound-forgets (instr-list o)          b = forgets (instr-list o) refl (λ _ → refl)
   bound-forgets (instr-load s d)        b = ⊥-elim (f≢t′ b)
   bound-forgets (instr-reg-op o)        b = ⊥-elim (f≢t′ b)

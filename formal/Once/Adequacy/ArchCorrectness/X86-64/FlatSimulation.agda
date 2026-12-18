@@ -117,7 +117,7 @@ open import Once.Adequacy.ArchCorrectness.X86-64.FlatComposition FS
   using (module FlatComposition)
 open FlatComposition using (blk-off; blk-len; fetch-block-head; blk-off-suc; find-label-corr; fetch-block-2nd; find-thunk-corr; fetch-block-3rd; fetch-block-nth)
 open import Once.Adequacy.ArchCorrectness.X86-64.StepLemmas using (low-set; fetch-exec; exec-cmp; exec-1; step-mov-rr; step-mov-ri; step-label; step-jmp; step-mov-rm; step-mov-mr; step-add-ri; step-sub-ri; step-sbb-rr; nz-val; step-cmp-ri; step-cmp-mi; step-je-taken; step-jne-taken; step-jne-not; step-test-rr; step-je-not; step-lea; step-lea-label; step-ret; step-call; step-call-l; step-cmp-rr; step-cmp-rm; step-jbe-taken; step-jbe-not; step-local-1; find-local-1-past-call; find-local-2-past-lower; step-jbe2-taken; step-jbe2-not; step-local-2)
-open import Once.CCC.Target.X86-64.AbstractToX86 using (compile-trace; compile-abstract; slot-to-disp; heap-code; stack-code; lower-code; room-code; reg-for)
+open import Once.CCC.Target.X86-64.AbstractToX86 using (compile-trace; compile-abstract; slot-to-disp; place-of; heap-code; stack-code; lower-code; room-code; reg-for)
 open import Data.List.Properties using (++-assoc)
 import Data.List
 open import Data.Empty using (⊥)
@@ -161,7 +161,7 @@ module CompiledCorrespondence = Once.Adequacy.ArchCorrectness.FlatCore.CompiledC
        x86-64-link-claim
        X.State.pc Program compile-trace X.find-label blk-off blk-len X.exec
        X.W.modulus
-  using (chain-compiled; dead-compiled; bit-compiled; condM; opndM; CondW; BlockStep; BlockStepAt; BlockSteps; RSigopStep; RSigopZf; MoveZf; CondF; CompiledCorr; store-guard; module CompiledCorr)
+  using (chain-compiled; dead-compiled; bit-compiled; condM; opndM; CondW; BlockStep; BlockStepAt; BlockSteps; RSigopStep; RSigopZf; MoveZf; StoreZf; CondF; CompiledCorr; store-guard; module CompiledCorr)
 open CompiledCorrespondence
 open CompiledCorrespondence.CompiledCorr using (dataCorr; ret-eq; code-eq; pc-off)
 
@@ -367,6 +367,28 @@ block-step-load-reg {hv} prog fs s r′ r cc h ft rr ok =
 -- (plan 0.159) the zero flag is register `r`'s zero test
 ZeroFlag : X.State → Reg → Set
 ZeroFlag s r = X.Flags.zf (flags s) ≡ (xreadReg (xregs s) r ≡ᵇ 0)
+
+-- …which a store keeps: its code is one `mov` to memory, which writes no flag and no register
+block-step-store-zf : CompiledCorrespondence.StoreZf ZeroFlag
+block-step-store-zf prog fs s r p g cc h ft s′ ex zf = go p ft ex
+  where
+    areg′ = Once.Adequacy.ArchCorrectness.FlatCore.RegRoles.RegRoles.areg x86-64-roles
+    just-inj′ : ∀ {x y : X.State} → just x ≡ just y → x ≡ y
+    just-inj′ refl = refl
+    hs = trans (C.FlatCorrespondence.FlatCorr.halt-eq (dataCorr cc)) h
+
+    fin : ∀ m → X.fetch (compile-trace prog) (pc s) ≡ just (mov (mem m) (reg (reg-for r))) → X.exec 1 (compile-trace prog) s ≡ just s′
+        → ZeroFlag s′ (areg′ (Gp g))
+    fin m fx e = subst (λ q → ZeroFlag q (areg′ (Gp g)))
+                   (just-inj′ (trans (sym (exec-1 {compile-trace prog} {0} {s} {_} hs (step-mov-mr {compile-trace prog} {s} {m} {reg-for r} fx) hs)) e)) zf
+
+    hd : ∀ q → fetch prog (fpc fs) ≡ just (instr-store r q) → X.fetch (compile-trace prog) (pc s) ≡ just (mov (place-of q) (reg (reg-for r)))
+    hd q f = trans (cong (X.fetch (compile-trace prog)) (pc-off cc)) (fetch-block-head prog (fpc fs) (instr-store r q) f)
+
+    go : ∀ q → fetch prog (fpc fs) ≡ just (instr-store r q) → X.exec 1 (compile-trace prog) s ≡ just s′ → ZeroFlag s′ (areg′ (Gp g))
+    go (p-slot k)  f e = fin (base+disp rsp (slot-to-disp k)) (hd (p-slot k) f) e
+    go (p-at a k)  f e = fin (base+disp (reg-for a) (slot-to-disp k)) (hd (p-at a k) f) e
+    go (p-rec k)   f e = fin (rip+sym alloc-record-symbol (slot-to-disp k)) (hd (p-rec k) f) e
 
 -- …which a move to another register keeps: `mov` writes no flag
 block-step-load-reg-zf : CompiledCorrespondence.MoveZf ZeroFlag
@@ -3349,6 +3371,7 @@ x86-64-block-steps rsig rsig-zf = record
   ; bs-r-sigop              = rsig
   ; bs-r-sigop-zf           = rsig-zf
   ; bs-load-reg-zf          = block-step-load-reg-zf
+  ; bs-store-zf             = block-step-store-zf
   ; bs-c-label              = block-step-c-label
   ; bs-free-heap            = block-step-free-heap
   ; bs-free-chain           = block-step-free-chain

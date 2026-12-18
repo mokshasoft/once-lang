@@ -533,7 +533,7 @@ module FlatSimulation = Once.Adequacy.ArchCorrectness.RiscV64.FlatSimulation o F
   -- real source is the `FlatCorrespondence` import just below.
   ; module CompiledCorrespondence)
 open FlatSimulation
-open FlatSimulation.CompiledCorrespondence using (CompiledCorr; BlockStep; BlockSteps; condM; CondW; NoFlags; rsigop-zf-none)
+open FlatSimulation.CompiledCorrespondence using (CompiledCorr; BlockStep; BlockSteps; condM; CondW; NoFlags; rsigop-zf-none; store-zf-none)
 import Once.Adequacy.ArchCorrectness.RiscV64.RSigopStep
 module RSigopStep = Once.Adequacy.ArchCorrectness.RiscV64.RSigopStep o FS word-eq fmt-eq rsig-eq memop-eq using (block-step-r-sigop)
 open FlatSimulation.CompiledCorrespondence.CompiledCorr using (dataCorr; pc-off)
@@ -762,6 +762,7 @@ riscv64-block-steps = record
   { bs-load-reg             = block-step-load-reg
   ; bs-r-sigop              = RSigopStep.block-step-r-sigop
   ; bs-r-sigop-zf           = rsigop-zf-none
+  ; bs-store-zf             = store-zf-none
   ; bs-c-label              = block-step-c-label
   ; bs-free-heap            = block-step-free-heap
   ; bs-free-chain           = block-step-free-chain

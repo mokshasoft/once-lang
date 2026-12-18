@@ -124,7 +124,7 @@ open import Once.Adequacy.ArchCorrectness.FlatCore.RunLow o FS slot-size word-eq
   using (module RunLow; low-step-past)
   renaming (RunLow to RunAt)
 open import Once.Adequacy.ArchCorrectness.FlatCore.ZfArrive o FS slot-size word-eq using (zf-arrive; Reads)
-open import Once.CCC.Machine.ZeroFlag using (at; ZfKeep; Known; kn-set; kn-keep; zk)
+open import Once.CCC.Machine.ZeroFlag using (at; ZfKeep; Known; kn-set; kn-keep; zk; zk-st)
 
 -- …and the data correspondence itself, which `CompiledCorrespondence` keeps
 -- private (an instance re-opened publicly would clash with the `C` every arch
@@ -231,17 +231,20 @@ FlagsAt prog fs s = halted (floc fs) ≡ false → ∀ i g → fetch prog (fpc f
                   → at nothing prog (fpc fs) ≡ just g → Held s g
 
 -- what a step owes the flags past it: nothing, unless it is a register SigOp (a writer, `ZfWriter`), or a move between
--- registers, which keeps what is known at it
+-- registers or a store, which keeps what is known at it
 ZfPost : AbstractTrace → FlatState → AbstractInstr → State → Set
 ZfPost prog fs (instr-reg-op (r-sigop si as d)) s′ = ∀ g → ZfWriter (instr-reg-op (r-sigop si as d)) (Gp g) → Held s′ g
 ZfPost prog fs (instr-load (s-reg a) d)         s′ =
   ∀ g → ZfKeep (instr-load (s-reg a) d) g → at nothing prog (fpc fs) ≡ just g → Held s′ g
+ZfPost prog fs (instr-store r p)                s′ =
+  ∀ g → ZfKeep (instr-store r p) g → at nothing prog (fpc fs) ≡ just g → Held s′ g
 {-# CATCHALL #-}
 ZfPost prog fs _                                s′ = ⊤
 
 zf-post : ∀ prog fs i s′ → ZfPost prog fs i s′ → ∀ g → Known (at nothing prog (fpc fs)) i g → Held s′ g
 zf-post prog fs .(instr-reg-op (r-sigop si as (Gp g))) s′ zp g (kn-set (zw si as .g e))    = zp g (zw si as g e)
 zf-post prog fs .(instr-load (s-reg a) d)              s′ zp g (kn-keep k (zk a d .g e)) = zp g (zk a d g e) k
+zf-post prog fs .(instr-store r p)                     s′ zp g (kn-keep k (zk-st r p .g)) = zp g (zk-st r p g) k
 
 -- …so past any step, by the arrival
 flags-post : ∀ prog fs i s′ → RunAt prog fs → fetch prog (fpc fs) ≡ just i → ZfPost prog fs i s′

@@ -191,7 +191,7 @@ d_zfFrom_124 v0 v1 v2
              (coe
                 d_zfFrom_124 (coe v0)
                 (coe
-                   MAlonzo.Code.Once.CCC.Machine.Z90ZeroFlag.d_after_50 (coe v1)
+                   MAlonzo.Code.Once.CCC.Machine.Z90ZeroFlag.d_after_56 (coe v1)
                    (coe v3))
                 (coe v4))
       _ -> MAlonzo.RTE.mazUnreachableError

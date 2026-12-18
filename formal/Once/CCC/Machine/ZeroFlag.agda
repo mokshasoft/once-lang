@@ -26,7 +26,7 @@ open import Data.Sum.Base using (_⊎_; inj₁; inj₂)
 open import Data.Unit.Base using (⊤; tt)
 open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; trans; subst; cong)
 open import Once.CCC.Machine.SMCore
-  using (AbstractInstr; AbstractTrace; AbstractReg; Input1; Output; Gp; instr-load; s-reg; instr-reg-op; r-sigop; instr-ctrl
+  using (AbstractInstr; AbstractTrace; AbstractReg; Input1; Output; Gp; instr-load; s-reg; instr-store; instr-reg-op; r-sigop; instr-ctrl
         ; c-branch-reg; cd-zf; ropndLits; zfRoot; ZfWriter; zw)
 open import Once.SigOp.Info using (module SigOpInfo)
 
@@ -43,6 +43,8 @@ sets _                                     = nothing
 
 keeps : ℕ → AbstractInstr → Bool
 keeps g (instr-load (s-reg a) d) = not (isGp g d)
+-- (a store writes memory alone: x86's `mov` to memory, which writes no flag)
+keeps g (instr-store r p)        = true
 {-# CATCHALL #-}
 keeps g _                        = false
 
@@ -131,7 +133,8 @@ forgets i s k z = trans (cong (λ m → step m z i) s) (go z)
 ------------------------------------------------------------------------
 
 data ZfKeep : AbstractInstr → ℕ → Set where
-  zk : ∀ a d g → isGp g d ≡ false → ZfKeep (instr-load (s-reg a) d) g
+  zk    : ∀ a d g → isGp g d ≡ false → ZfKeep (instr-load (s-reg a) d) g
+  zk-st : ∀ r p g → ZfKeep (instr-store r p) g
 
 data Known (z : Maybe ℕ) (i : AbstractInstr) (g : ℕ) : Set where
   kn-set  : ZfWriter i (Gp g) → Known z i g
@@ -150,6 +153,7 @@ private
       go false r ()
 
   keep-view : ∀ g i → keeps g i ≡ true → ZfKeep i g
+  keep-view g (instr-store r p)        e = zk-st r p g
   keep-view g (instr-load (s-reg a) d) e = zk a d g (not-f (isGp g d) e)
     where
       not-f : ∀ b → not b ≡ true → b ≡ false

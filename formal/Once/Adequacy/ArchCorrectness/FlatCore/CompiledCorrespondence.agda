@@ -382,6 +382,15 @@ MoveZf Z =
   → ∀ s′ → exec (blk-len (instr-load (s-reg a) d)) (compile-trace prog) s ≡ just s′
   → Z s (RegRoles.areg roles (Gp g)) → Z s′ (RegRoles.areg roles (Gp g))
 
+-- …and so does a store (it writes memory alone)
+StoreZf : (State → Reg → Set) → Set₁
+StoreZf Z =
+  ∀ {hv : HeapView} prog fs s r p g → CompiledCorr hv prog fs s
+  → halted (floc fs) ≡ false
+  → fetch prog (fpc fs) ≡ just (instr-store r p)
+  → ∀ s′ → exec (blk-len (instr-store r p)) (compile-trace prog) s ≡ just s′
+  → Z s (RegRoles.areg roles (Gp g)) → Z s′ (RegRoles.areg roles (Gp g))
+
 -- …which a target that reads no flags (`zf-ok` `⊤`) owes nothing
 NoFlags : State → Reg → Set
 NoFlags _ _ = ⊤
@@ -391,6 +400,9 @@ rsigop-zf-none _ _ _ _ _ _ _ _ _ _ _ _ _ _ = tt
 
 move-zf-none : MoveZf NoFlags
 move-zf-none _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ = tt
+
+store-zf-none : StoreZf NoFlags
+store-zf-none _ _ _ _ _ _ _ _ _ _ _ _ = tt
 
 ------------------------------------------------------------------------
 -- THE BLOCK-STEP SUPPLY (plan 0.65 G2 item 4, slice 2).
@@ -470,6 +482,7 @@ record BlockSteps (zf-ok : State → Reg → Set) : Set₁ where
     -- (decision B) …past one that writes the flags, they hold its destination's zero test
     bs-r-sigop-zf : RSigopZf zf-ok
     bs-load-reg-zf : MoveZf zf-ok
+    bs-store-zf    : StoreZf zf-ok
     ------------------------------------------------------------------
     -- GROUP 2 — the three that still take (cc, h, ft) at the DISPATCH SITE,
     -- read off the engine's calls rather than either arch's declaration.
