@@ -237,16 +237,16 @@ d_top_428 v0 v1 v2 v3 v4 v5
   = coe
       MAlonzo.Code.Data.Bool.Base.du_if_then_else__44
       (coe
-         MAlonzo.Code.Once.LinCore.VCode.Compile.Emit.d_regFramed_2998
+         MAlonzo.Code.Once.LinCore.VCode.Compile.Emit.d_regFramed_3018
          (coe v0) (coe v1) (coe v2) (coe v3) (coe v4) (coe v5))
       (coe v2)
       (coe
          du_at_436 (coe v2) (coe v3) (coe v4) (coe v5)
          (coe
-            MAlonzo.Code.Once.LinCore.VCode.Compile.Emit.du_allocOf_2934
+            MAlonzo.Code.Once.LinCore.VCode.Compile.Emit.du_allocOf_2954
             (coe v0) (coe v2) (coe v3) (coe v4) (coe v5))
          (coe
-            MAlonzo.Code.Once.LinCore.VCode.Compile.Emit.du_usesF_888
+            MAlonzo.Code.Once.LinCore.VCode.Compile.Emit.du_usesF_890
             (coe v5)))
 -- Once.LinCore.VCode.Compile.High.Search.Top._.at
 d_at_436 ::
@@ -409,10 +409,10 @@ du_code_470 v0 v1 v2 v3 v4 v5 v6
                             (coe v8)))
                       (coe du_conv_454 (coe v8)))
                    (coe
-                      MAlonzo.Code.Once.LinCore.VCode.Compile.Emit.du_writesAt_2876
+                      MAlonzo.Code.Once.LinCore.VCode.Compile.Emit.du_writesAt_2896
                       (coe v0) (coe v1) (coe v2)
                       (coe
-                         MAlonzo.Code.Once.LinCore.VCode.Compile.Emit.du_quiet_2474 (coe v1)
+                         MAlonzo.Code.Once.LinCore.VCode.Compile.Emit.du_quiet_2492 (coe v1)
                          (coe v4) (coe (\ v10 -> ltInt (coe v3 v10) (coe v0))))
                       (coe v5) (coe v6)))
                 (coe
@@ -618,7 +618,7 @@ d_progAt_604 ::
   [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3700]
 d_progAt_604 v0 v1 v2 v3 v4 v5 v6 v7
   = coe
-      MAlonzo.Code.Once.LinCore.VCode.Compile.Emit.d_progR_3106 (coe v0)
+      MAlonzo.Code.Once.LinCore.VCode.Compile.Emit.d_progR_3126 (coe v0)
       (coe v1) (coe v2) (coe v3) (coe v7) (coe v4) (coe v5) (coe v6)
 -- Once.LinCore.VCode.Compile.High.Search.Emitted.all-k
 d_all'45'k_608 ::

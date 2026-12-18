@@ -51,7 +51,7 @@ module Once.LinCore.VCode.Compile.Emit (fmt : TargetNum) where
 open import Once.LinCore.Core.Syntax fmt using (Sig; sig; module Sig)
 open import Once.LinCore.VCode.Syntax fmt
 open import Once.LinCore.VCode.Compile.Check fmt using (allocV)
-open import Once.LinCore.VCode.Compile.Alloc fmt using (useI; memN; Writes)
+open import Once.LinCore.VCode.Compile.Alloc fmt using (useI; memN; Writes; argBase)
 
 -- `k`: the target's registers (`Target.Arch.arch-gp`; D537: colours `< k` in `Gp`, 0 every name in a slot)
 -- ★ D552: a function's block and stub labels, unique in the image: a function `f`'s under `f`, a thunk
@@ -323,6 +323,10 @@ module Emit (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : RegO
   inRegsN : ℕ → Bool
   inRegsN a = a ≤ᵇ k
 
+  -- D814: a call's `a` arguments fit from `Gp argBase`
+  argsInRegs : ℕ → Bool
+  argsInRegs a = inRegsN (argBase + a)
+
   -- (D778 stage B) the most words any `ret` of a code returns, and of a function (its entry, its blocks):
   -- a callee keeps the area's address only when this does not fit, the only case a return goes through it
   retsC : VCode ℕ → ℕ
@@ -484,38 +488,40 @@ module Emit (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : RegO
     dropSame ((s , d) ∷ ms) = pairStep s d (dropSame ms)
 
     -- (the buffer's slot `j` and `Gp j`, pairwise: the fallback's moves, which `movesL` runs one by one)
-    regPairs : ℕ → ℕ → List (Loc × Loc)
-    regPairs j zero    = []
-    regPairs j (suc n) = (lr j , ls j) ∷ regPairs (suc j) n
+    -- (D814: `Gp (o + j)` with the buffer's slot `j`, `o` the registers' base)
+    regPairs : ℕ → ℕ → ℕ → List (Loc × Loc)
+    regPairs o j zero    = []
+    regPairs o j (suc n) = (lr (o + j) , ls j) ∷ regPairs o (suc j) n
 
-    bufPairs : ℕ → ℕ → List (Loc × Loc)
-    bufPairs j zero    = []
-    bufPairs j (suc n) = (ls j , lr j) ∷ bufPairs (suc j) n
+    bufPairs : ℕ → ℕ → ℕ → List (Loc × Loc)
+    bufPairs o j zero    = []
+    bufPairs o j (suc n) = (ls j , lr (o + j)) ∷ bufPairs o (suc j) n
 
     regsToBuf : ℕ → ℕ → AbstractTrace
-    regsToBuf j n = movesL (regPairs j n)
+    regsToBuf o n = movesL (regPairs o 0 n)
 
     bufToRegs : ℕ → ℕ → AbstractTrace
-    bufToRegs j n = movesL (bufPairs j n)
+    bufToRegs o n = movesL (bufPairs o 0 n)
 
     viaQ : List (Loc × Loc) → List (Loc × Loc) → AbstractTrace → AbstractTrace
     viaQ al q fb = if pmOK al q then movesL q else fb
 
     -- names into `Gp 0 …` (a call's arguments, a return's results)
-    namesToRegs : List ℕ → AbstractTrace
-    namesToRegs ns = viaQ (toRegsP 0 ns) (pmSeq (dropSame (toRegsP 0 ns))) (toBuf 0 ns ++ bufToRegs 0 (length ns))
+    -- (D814: from `Gp o`: `argBase` for a call's arguments, 0 for a return's results)
+    namesToRegs : ℕ → List ℕ → AbstractTrace
+    namesToRegs o ns = viaQ (toRegsP o ns) (pmSeq (dropSame (toRegsP o ns))) (toBuf 0 ns ++ bufToRegs o (length ns))
 
     -- `Gp 0 …` into names (a call's results, a function's parameters)
-    regsToNames : List ℕ → AbstractTrace
-    regsToNames ns = viaQ (fromRegsP 0 ns) (pmSeq (dropSame (fromRegsP 0 ns))) (regsToBuf 0 (length ns) ++ fromBuf 0 ns)
+    regsToNames : ℕ → List ℕ → AbstractTrace
+    regsToNames o ns = viaQ (fromRegsP o ns) (pmSeq (dropSame (fromRegsP o ns))) (regsToBuf o (length ns) ++ fromBuf 0 ns)
 
     -- a call's code before its control transfer: the arguments in registers or the area, `Input1` at the area
     -- (stage B: the area's address only when the results go through it)
     callPass : List ℕ → List ℕ → AbstractTrace
-    callPass as rs = if inRegsN (length as) then namesToRegs as ++ areaIf (inRegsN (length rs)) else callArea as
+    callPass as rs = if argsInRegs (length as) then namesToRegs argBase as ++ areaIf (inRegsN (length rs)) else callArea as
 
     callBack : List ℕ → AbstractTrace
-    callBack rs = if inRegsN (length rs) then regsToNames rs else fromBuf 0 rs
+    callBack rs = if inRegsN (length rs) then regsToNames 0 rs else fromBuf 0 rs
 
     -- a sigop through the buffer: its argument's words stored, `Input1` at them (a scalar in it), the call
     vopBuf : Sig → List ℕ → List ℕ → AbstractTrace
@@ -788,7 +794,7 @@ module Emit (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : RegO
     codeC ps nx m (brt t l₀ a₀ l₁ a₁) = brtC nx m t l₀ l₁ (movesTo ps l₀ a₀) (movesTo ps l₁ a₁)
     -- the results through the saved area, then the return
     codeC ps nx m (ret xs) =
-      (if inRegsN (length xs) then namesToRegs xs else restore-input B ∷ retOut 0 xs) ++ instr-ctrl (c-ret fb) ∷ [] , m
+      (if inRegsN (length xs) then namesToRegs 0 xs else restore-input B ∷ retOut 0 xs) ++ instr-ctrl (c-ret fb) ∷ [] , m
     codeC ps nx m leave = instr-ctrl c-leave ∷ [] , m
 
     -- the parameters of block `l`
@@ -963,8 +969,8 @@ module EmitAt (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : Re
   -- (plan 0.159 C9) a function that reaches no slot and calls nothing has no frame (D812, arm 1 list-sum A: every such
   -- function, the leaf's frame elided as the hand's `sumL`; C9 took only those that push)
   bareAt : VFun ℕ → Bool
-  bareAt f = inRegsN (retsF f) ∧ inRegsN (length (VFun.params f))
-             ∧ all frameless (InFun.regsToNames (VFun.name f) 0 0 (colOf f) [] (VFun.params f) ++ InFun.bodyC (VFun.name f) 0 0 (colOf f) (usesF f) f)
+  bareAt f = inRegsN (retsF f) ∧ argsInRegs (length (VFun.params f))
+             ∧ all frameless (InFun.regsToNames (VFun.name f) 0 0 (colOf f) [] argBase (VFun.params f) ++ InFun.bodyC (VFun.name f) 0 0 (colOf f) (usesF f) f)
 
   regFramed : VFun ℕ → Bool
   regFramed f = pushesF f ∧ Data.Bool.not (bareAt f)
@@ -1016,8 +1022,8 @@ module EmitAt (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : Re
     funC f =
       instr-ctrl (c-entry (VFun.name f) (frOf f))
       ∷ saveIf (inRegsN (retsF f)) (bufOf f)
-      ++ (if inRegsN (length (VFun.params f))
-          then InFun.regsToNames (VFun.name f) (bufOf f) (frOf f) (colOf f) [] (VFun.params f)
+      ++ (if argsInRegs (length (VFun.params f))
+          then InFun.regsToNames (VFun.name f) (bufOf f) (frOf f) (colOf f) [] argBase (VFun.params f)
           else InFun.paramsIn (VFun.name f) (bufOf f) (frOf f) (colOf f) [] 0 (VFun.params f))
       ++ InFun.bodyC (VFun.name f) (bufOf f) (frOf f) (colOf f) (usesF f) f
 
@@ -1041,8 +1047,8 @@ module EmitAt (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : Re
     framedC f =
       instr-ctrl (c-entry (VFun.name f) (frF f))
       ∷ saveIf (inRegsN (retsF f)) (bufOf f)
-      ++ (if inRegsN (length (VFun.params f))
-          then InFun.regsToNames (VFun.name f) (bufOf f) (frF f) (colF f) [] (VFun.params f)
+      ++ (if argsInRegs (length (VFun.params f))
+          then InFun.regsToNames (VFun.name f) (bufOf f) (frF f) (colF f) [] argBase (VFun.params f)
           else InFun.paramsIn (VFun.name f) (bufOf f) (frF f) (colF f) [] 0 (VFun.params f))
       ++ instr-load (s-addr-slot 0) rF
       ∷ Data.List.concatMap viaF (InFun.bodyC (VFun.name f) (bufOf f) (frF f) (colF f) (usesF f) f)

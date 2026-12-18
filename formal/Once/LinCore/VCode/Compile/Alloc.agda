@@ -348,14 +348,20 @@ wanted cs g ba n = concatMap (wantM cs g ba) (ends (Graph.confl g) n)
 -- ★ (plan 0.159 C11) THE CONVENTION'S REGISTERS AS WISHES: a call's i-th argument and result, a function's i-th
 -- parameter and result are in `Gp i`, so a name that is one of them asks for colour `i`; and so does a name whose
 -- word flows into such a name (`flows`: a copy, an op's first operand into its answer, a jump's argument)
+-- D814 (PROTOTYPE, plan 0.159 arm 1 lever 2): THE ARGUMENTS' BASE. A call's arguments and a function's parameters
+-- are in `Gp argBase …`, its results and returns in `Gp 0 …` (SysV's split, the hand's `%rdi` in, `%rax` out): a
+-- function that walks its argument into a result of its own needs no move to free `Gp 0`
+argBase : ℕ
+argBase = 1
+
 wishes : ℕ → List ℕ → Edges
 wishes i []       = []
 wishes i (n ∷ ns) = (n , i) ∷ wishes (suc i) ns
 
 wishI : VIns ℕ → Edges
-wishI (vcall f as rs)    = wishes 0 as ++ wishes 0 rs
-wishI (vcallt f as rs)   = wishes 0 as ++ wishes 0 rs
-wishI (vcallc x w as rs) = wishes 0 as ++ wishes 0 rs
+wishI (vcall f as rs)    = wishes argBase as ++ wishes 0 rs
+wishI (vcallt f as rs)   = wishes argBase as ++ wishes 0 rs
+wishI (vcallc x w as rs) = wishes argBase as ++ wishes 0 rs
 {-# CATCHALL #-}
 wishI i                  = []
 
@@ -384,7 +390,7 @@ wishOf W F zero    n = from W n
 wishOf W F (suc d) n = from W n ++ concatMap (wishOf W F d) (from F n)
 
 wishF : VFun ℕ → ℕ → List ℕ
-wishF f = wishOf (wishes 0 (VFun.params f) ++ wishK (VFun.entry f) ++ concatMap (λ b → wishK (VBlock.body b)) (VFun.blocks f))
+wishF f = wishOf (wishes argBase (VFun.params f) ++ wishK (VFun.entry f) ++ concatMap (λ b → wishK (VBlock.body b)) (VFun.blocks f))
                  (flowK (paramsOf (VFun.blocks f)) (VFun.entry f) ++ concatMap (λ b → flowK (paramsOf (VFun.blocks f)) (VBlock.body b)) (VFun.blocks f))
                  3
 

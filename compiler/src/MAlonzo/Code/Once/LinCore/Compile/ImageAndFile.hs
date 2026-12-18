@@ -273,7 +273,7 @@ du_imageU_82 v0 v1 v2 v3 v4 v5 v6
   = coe
       du_passB_62
       (coe
-         MAlonzo.Code.Once.LinCore.VCode.Compile.Emit.du_pickLoops_3040)
+         MAlonzo.Code.Once.LinCore.VCode.Compile.Emit.du_pickLoops_3060)
       (coe
          MAlonzo.Code.Once.LinCore.VCode.Compile.High.d_progH_626 (coe v0)
          (coe MAlonzo.Code.Once.LinCore.Compile.Loader.d_ldConst_12)

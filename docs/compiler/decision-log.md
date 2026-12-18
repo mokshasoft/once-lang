@@ -31333,3 +31333,22 @@ make agda on SMCore, AllocExpand, AllocExpandClasses, Footprint, Flat, InstrSlot
 ImageSymbols), RoomChecks, VCode/Syntax, Compile/Emit and the three `AbstractTo*`; MAlonzo regenerated, cabal build.
 Emitted code changes (every x86-64 program: a register fewer to colour, the head in `%r14`), for approval at the master
 merge. No Spec change.
+
+### D814 — Plan 0.159, arm 1 (list-sum) A: arguments from `Gp 1`, results at `Gp 0` — the sums are `sumL`/`sumB` (PROTOTYPE) (2026-12-18)
+
+The last difference from the hand: parameter 0 and return 0 shared `Gp 0` (x86-64 `%rcx`), so a function that walks its
+argument into a result of its own moved the argument away first (`movq %rcx,%rsi`). The internal convention now splits
+them as SysV does (`%rdi` in, `%rax` out): a call's arguments and a function's parameters are in `Gp argBase …`
+(`Alloc.argBase = 1`), its results and returns in `Gp 0 …`. `Emit`: `namesToRegs o`/`regsToNames o` and the buffer
+fallback's pairs (`regPairs`/`bufPairs`: `Gp (o + j)` with the buffer's slot `j`) take the base; `callPass` and a
+function's entry use `argBase`, `callBack` and `ret` 0; whether arguments fit is `argsInRegs n = inRegsN (argBase + n)`
+(caller and callee alike; `bareAt` too). `Alloc`: the convention's wishes ask a parameter or argument for its register
+at `argBase`. Emitted (x86-64 vcode.pool), owned sum: `xorl %ecx,%ecx; testq %rsi,%rsi; je; movq %rsi,%r9; L: addq
+8(%rsi),%rcx; movq %rsi,%r8; movq 0(%rsi),%rsi; testq; jne L; movq %r14,0(%r8); movq %r9,%r14; ret` — `sumL` instruction
+for instruction (register names, and the cell's payload/link at 8/0 where the hand's are 0/8, cost nothing); borrowed
+`sumB` likewise. Weighed both ways over the whole bench/cata suite (48 programs, D813's compiler vs this one, x86-64
+vcode.pool): every exit code equal; instructions retired equal or fewer (foldl borrowed, mapc, mapf −50k = one per
+element; tree rows −8k to −45k) but for list-drop owned +50k (+2.3%, one per element: not an arm of the plan, recorded);
+code size ±6 instructions per program, either way. Taken. PROTOTYPE: proofs owed in the plan (the emitter's register
+passing `RegPass`/`Return`/`View` at the two bases, `StepImageFacts`). Checks: make agda on Compile/Alloc, Compile/Emit;
+MAlonzo regenerated, cabal build. Emitted code changes, for approval at the master merge. No Spec change.
