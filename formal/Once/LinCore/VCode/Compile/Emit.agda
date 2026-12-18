@@ -953,9 +953,10 @@ module EmitAt (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : Re
   rF : AbstractReg
   rF = Gp (k ∸ 1)
 
-  -- (plan 0.159 C9) a function that pushes reaches no slot: it has no frame
+  -- (plan 0.159 C9) a function that reaches no slot and calls nothing has no frame (D812, arm 1 list-sum A: every such
+  -- function, the leaf's frame elided as the hand's `sumL`; C9 took only those that push)
   bareAt : VFun ℕ → Bool
-  bareAt f = pushesF f ∧ inRegsN (retsF f) ∧ inRegsN (length (VFun.params f))
+  bareAt f = inRegsN (retsF f) ∧ inRegsN (length (VFun.params f))
              ∧ all frameless (InFun.regsToNames (VFun.name f) 0 0 (colOf f) [] (VFun.params f) ++ InFun.bodyC (VFun.name f) 0 0 (colOf f) (usesF f) f)
 
   regFramed : VFun ℕ → Bool

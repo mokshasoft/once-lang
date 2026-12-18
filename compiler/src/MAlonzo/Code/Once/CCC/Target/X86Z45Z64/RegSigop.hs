@@ -223,21 +223,21 @@ d_cmpI_98 v0 v1 v2
   = coe
       MAlonzo.Code.Agda.Builtin.List.C__'8759'__22
       (coe
-         MAlonzo.Code.Once.CCC.Target.X86Z45Z64.Syntax.C_cmp_76
+         MAlonzo.Code.Once.CCC.Target.X86Z45Z64.Syntax.C_cmp_78
          (coe
             MAlonzo.Code.Once.CCC.Target.X86Z45Z64.Syntax.C_reg_38 (coe v1))
          (coe v2))
       (coe
          MAlonzo.Code.Agda.Builtin.List.C__'8759'__22
          (coe
-            MAlonzo.Code.Once.CCC.Target.X86Z45Z64.Syntax.C_setcc_72
+            MAlonzo.Code.Once.CCC.Target.X86Z45Z64.Syntax.C_setcc_74
             (coe
                d_ccOf_96 (coe v0) (coe MAlonzo.Code.Agda.Builtin.Bool.C_false_8))
             (coe MAlonzo.Code.Once.Target.X86Z45Z64.PhysReg.C_rdx_16))
          (coe
             MAlonzo.Code.Agda.Builtin.List.C__'8759'__22
             (coe
-               MAlonzo.Code.Once.CCC.Target.X86Z45Z64.Syntax.C_movzb_74 (coe v1)
+               MAlonzo.Code.Once.CCC.Target.X86Z45Z64.Syntax.C_movzb_76 (coe v1)
                (coe MAlonzo.Code.Once.Target.X86Z45Z64.PhysReg.C_rdx_16))
             (coe MAlonzo.Code.Agda.Builtin.List.C_'91''93'_16)))
 -- Once.CCC.Target.X86-64.RegSigop.arch
@@ -266,7 +266,7 @@ d_arch_106
            MAlonzo.Code.Once.CCC.Target.X86Z45Z64.Syntax.C_leax_64 (coe v0)
            (coe v1) (coe v2) (coe (1 :: Integer)))
       d_cmpI_98
-      (coe MAlonzo.Code.Once.CCC.Target.X86Z45Z64.Syntax.C_ud2_102)
+      (coe MAlonzo.Code.Once.CCC.Target.X86Z45Z64.Syntax.C_ud2_104)
       (coe MAlonzo.Code.Once.Target.X86Z45Z64.PhysReg.C_rdx_16)
       d_imm32'45'bound_10
 -- Once.CCC.Target.X86-64.RegSigop.reg-ops
@@ -290,7 +290,7 @@ d_reg'45'ops_122
       (coe MAlonzo.Code.Data.Nat.Base.d_pred_196 (coe (2 :: Integer)))
       (coe
          MAlonzo.Code.Once.Target.GpOrder.du_sclob_94
-         (coe MAlonzo.Code.Once.Target.X86Z45Z64.PhysReg.d_gp'45'order_52))
+         (coe MAlonzo.Code.Once.Target.X86Z45Z64.PhysReg.d_gp'45'order_54))
       (\ v0 v1 v2 v3 ->
          coe
            MAlonzo.Code.Once.Arith.Machine.TwoAddr.du_killsL_590

@@ -480,6 +480,8 @@ execInstr prog s (leax d b i sc k) =
   just (record s { regs = writeReg (regs s) d (readReg (regs s) b W.⊕ readReg (regs s) i W.⊗ W.norm sc W.⊕ W.norm k) ; pc = pc s + 1 })
 execInstr prog s (leai d a k) =
   just (record s { regs = writeReg (regs s) d (readReg (regs s) a W.⊕ W.norm k) ; pc = pc s + 1 })
+execInstr prog s (clr r) =
+  just (record s { regs = writeReg (regs s) r 0 ; flags = mkflags true false false ; pc = pc s + 1 })
 execInstr prog s (imul r src) = imul-on s r (readOperand s src)
 
 execInstr prog s (setcc c r) =

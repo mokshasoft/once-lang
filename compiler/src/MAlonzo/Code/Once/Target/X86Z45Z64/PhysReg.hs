@@ -73,10 +73,32 @@ d_showReg8_44 v0
       C_r14_38 -> coe ("%r14b" :: Data.Text.Text)
       C_r15_40 -> coe ("%r15b" :: Data.Text.Text)
       _ -> MAlonzo.RTE.mazUnreachableError
+-- Once.Target.X86-64.PhysReg.showReg32
+d_showReg32_46 ::
+  T_Reg_8 -> MAlonzo.Code.Agda.Builtin.String.T_String_6
+d_showReg32_46 v0
+  = case coe v0 of
+      C_rax_10 -> coe ("%eax" :: Data.Text.Text)
+      C_rbx_12 -> coe ("%ebx" :: Data.Text.Text)
+      C_rcx_14 -> coe ("%ecx" :: Data.Text.Text)
+      C_rdx_16 -> coe ("%edx" :: Data.Text.Text)
+      C_rsi_18 -> coe ("%esi" :: Data.Text.Text)
+      C_rdi_20 -> coe ("%edi" :: Data.Text.Text)
+      C_rbp_22 -> coe ("%ebp" :: Data.Text.Text)
+      C_rsp_24 -> coe ("%esp" :: Data.Text.Text)
+      C_r8_26 -> coe ("%r8d" :: Data.Text.Text)
+      C_r9_28 -> coe ("%r9d" :: Data.Text.Text)
+      C_r10_30 -> coe ("%r10d" :: Data.Text.Text)
+      C_r11_32 -> coe ("%r11d" :: Data.Text.Text)
+      C_r12_34 -> coe ("%r12d" :: Data.Text.Text)
+      C_r13_36 -> coe ("%r13d" :: Data.Text.Text)
+      C_r14_38 -> coe ("%r14d" :: Data.Text.Text)
+      C_r15_40 -> coe ("%r15d" :: Data.Text.Text)
+      _ -> MAlonzo.RTE.mazUnreachableError
 -- Once.Target.X86-64.PhysReg.owner
-d_owner_46 ::
+d_owner_48 ::
   T_Reg_8 -> MAlonzo.Code.Once.Target.RegConvention.T_RegClass_6
-d_owner_46 v0
+d_owner_48 v0
   = case coe v0 of
       C_rax_10 -> coe MAlonzo.Code.Once.Target.RegConvention.C_io_8
       C_rbx_12 -> coe MAlonzo.Code.Once.Target.RegConvention.C_ccc_10
@@ -96,8 +118,8 @@ d_owner_46 v0
       C_r15_40 -> coe MAlonzo.Code.Once.Target.RegConvention.C_ccc_10
       _ -> MAlonzo.RTE.mazUnreachableError
 -- Once.Target.X86-64.PhysReg.arith-budget
-d_arith'45'budget_48 :: [T_Reg_8]
-d_arith'45'budget_48
+d_arith'45'budget_50 :: [T_Reg_8]
+d_arith'45'budget_50
   = coe
       MAlonzo.Code.Agda.Builtin.List.C__'8759'__22 (coe C_r8_26)
       (coe
@@ -108,12 +130,12 @@ d_arith'45'budget_48
                MAlonzo.Code.Agda.Builtin.List.C__'8759'__22 (coe C_r11_32)
                (coe MAlonzo.Code.Agda.Builtin.List.C_'91''93'_16))))
 -- Once.Target.X86-64.PhysReg.convention
-d_convention_50 ::
+d_convention_52 ::
   MAlonzo.Code.Once.Target.RegConvention.T_RegConvention_16
-d_convention_50
+d_convention_52
   = coe
       MAlonzo.Code.Once.Target.RegConvention.C_constructor_42
-      d_showReg_42 d_owner_46 d_arith'45'budget_48
+      d_showReg_42 d_owner_48 d_arith'45'budget_50
       (coe
          MAlonzo.Code.Data.List.Relation.Unary.All.C__'8759'__60 erased
          (coe
@@ -124,8 +146,8 @@ d_convention_50
                   MAlonzo.Code.Data.List.Relation.Unary.All.C__'8759'__60 erased
                   (coe MAlonzo.Code.Data.List.Relation.Unary.All.C_'91''93'_50)))))
 -- Once.Target.X86-64.PhysReg.gp-order
-d_gp'45'order_52 :: MAlonzo.Code.Once.Target.GpOrder.T_GpOrder_8
-d_gp'45'order_52
+d_gp'45'order_54 :: MAlonzo.Code.Once.Target.GpOrder.T_GpOrder_8
+d_gp'45'order_54
   = coe
       MAlonzo.Code.Once.Target.GpOrder.C_gp'45'order_24
       (coe

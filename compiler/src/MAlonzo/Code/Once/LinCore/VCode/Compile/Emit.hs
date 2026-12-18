@@ -10318,32 +10318,29 @@ d_bareAt_2978 ::
 d_bareAt_2978 v0 v1 v2 v3 v4 v5
   = coe
       MAlonzo.Code.Data.Bool.Base.d__'8743'__24
-      (coe du_pushesF_2520 (coe v5))
+      (coe du_inRegsN_906 (coe v2) (coe du_retsF_932 (coe v5)))
       (coe
          MAlonzo.Code.Data.Bool.Base.d__'8743'__24
-         (coe du_inRegsN_906 (coe v2) (coe du_retsF_932 (coe v5)))
          (coe
-            MAlonzo.Code.Data.Bool.Base.d__'8743'__24
+            du_inRegsN_906 (coe v2)
             (coe
-               du_inRegsN_906 (coe v2)
-               (coe
-                  MAlonzo.Code.Data.List.Base.du_length_268
-                  (MAlonzo.Code.Once.LinCore.VCode.Syntax.d_params_248 (coe v5))))
+               MAlonzo.Code.Data.List.Base.du_length_268
+               (MAlonzo.Code.Once.LinCore.VCode.Syntax.d_params_248 (coe v5))))
+         (coe
+            MAlonzo.Code.Data.Bool.ListAction.du_all_18 (coe du_frameless_2488)
             (coe
-               MAlonzo.Code.Data.Bool.ListAction.du_all_18 (coe du_frameless_2488)
+               MAlonzo.Code.Data.List.Base.du__'43''43'__32
                (coe
-                  MAlonzo.Code.Data.List.Base.du__'43''43'__32
-                  (coe
-                     du_regsToNames_1232 (coe v0) (coe v1) (coe v2) (coe v3)
-                     (coe (0 :: Integer))
-                     (coe du_colOf_2938 (coe v0) (coe v2) (coe v3) (coe v4) (coe v5))
-                     (coe MAlonzo.Code.Once.LinCore.VCode.Syntax.d_params_248 (coe v5)))
-                  (coe
-                     d_bodyC_2322 (coe v0) (coe v1) (coe v2) (coe v3)
-                     (coe MAlonzo.Code.Once.LinCore.VCode.Syntax.d_name_244 (coe v5))
-                     (coe (0 :: Integer)) (coe (0 :: Integer))
-                     (coe du_colOf_2938 (coe v0) (coe v2) (coe v3) (coe v4) (coe v5))
-                     (coe du_usesF_888 (coe v5)) (coe v5))))))
+                  du_regsToNames_1232 (coe v0) (coe v1) (coe v2) (coe v3)
+                  (coe (0 :: Integer))
+                  (coe du_colOf_2938 (coe v0) (coe v2) (coe v3) (coe v4) (coe v5))
+                  (coe MAlonzo.Code.Once.LinCore.VCode.Syntax.d_params_248 (coe v5)))
+               (coe
+                  d_bodyC_2322 (coe v0) (coe v1) (coe v2) (coe v3)
+                  (coe MAlonzo.Code.Once.LinCore.VCode.Syntax.d_name_244 (coe v5))
+                  (coe (0 :: Integer)) (coe (0 :: Integer))
+                  (coe du_colOf_2938 (coe v0) (coe v2) (coe v3) (coe v4) (coe v5))
+                  (coe du_usesF_888 (coe v5)) (coe v5)))))
 -- Once.LinCore.VCode.Compile.Emit.EmitAt.regFramed
 d_regFramed_2982 ::
   MAlonzo.Code.Once.Spec.Numerics.T_TargetNum_6 ->

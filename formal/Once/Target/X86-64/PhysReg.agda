@@ -96,6 +96,25 @@ showReg8 r13 = "%r13b"
 showReg8 r14 = "%r14b"
 showReg8 r15 = "%r15b"
 
+-- (D812) a register's low double word (`clr`'s `xorl`, which zeroes the whole register)
+showReg32 : Reg → String
+showReg32 rax = "%eax"
+showReg32 rbx = "%ebx"
+showReg32 rcx = "%ecx"
+showReg32 rdx = "%edx"
+showReg32 rsi = "%esi"
+showReg32 rdi = "%edi"
+showReg32 rbp = "%ebp"
+showReg32 rsp = "%esp"
+showReg32 r8  = "%r8d"
+showReg32 r9  = "%r9d"
+showReg32 r10 = "%r10d"
+showReg32 r11 = "%r11d"
+showReg32 r12 = "%r12d"
+showReg32 r13 = "%r13d"
+showReg32 r14 = "%r14d"
+showReg32 r15 = "%r15d"
+
 ------------------------------------------------------------------------
 -- Ownership partition — makes CCC/arith disjointness definitional
 ------------------------------------------------------------------------

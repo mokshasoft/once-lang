@@ -24,7 +24,7 @@ open import Once.CCC.Label using (thunkSym; labelSym)
 ------------------------------------------------------------------------
 
 -- Register rendering is shared with the arith backend (Plan 0.55).
-open import Once.Target.X86-64.PhysReg using (showReg; showReg8)
+open import Once.Target.X86-64.PhysReg using (showReg; showReg8; showReg32)
 
 ------------------------------------------------------------------------
 -- Memory operands (AT&T syntax)
@@ -83,6 +83,7 @@ showInstr (imul3 d a n) = "    imulq $" ++ showNat n ++ ", " ++ showReg a ++ ", 
 showInstr (imul1 r) = "    imulq " ++ showReg r
 showInstr (sar r n) = "    sarq $" ++ showNat n ++ ", " ++ showReg r
 showInstr (leai d a k) = "    leaq " ++ showMem (base+disp a k) ++ ", " ++ showReg d
+showInstr (clr r) = "    xorl " ++ showReg32 r ++ ", " ++ showReg32 r
 showInstr (leax d b i s k) =
   "    leaq " ++ showNat k ++ "(" ++ showReg b ++ "," ++ showReg i ++ "," ++ showNat s ++ "), " ++ showReg d
 showInstr (cmp op1 op2) =

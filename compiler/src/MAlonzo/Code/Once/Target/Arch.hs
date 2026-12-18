@@ -100,7 +100,7 @@ d_arch'45'gp_64 v0
       C_x86'45'64_8
         -> coe
              MAlonzo.Code.Once.Target.GpOrder.du_size_92
-             (coe MAlonzo.Code.Once.Target.X86Z45Z64.PhysReg.d_gp'45'order_52)
+             (coe MAlonzo.Code.Once.Target.X86Z45Z64.PhysReg.d_gp'45'order_54)
       C_x86'45'32_10
         -> coe
              MAlonzo.Code.Once.Target.GpOrder.du_size_92

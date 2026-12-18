@@ -265,6 +265,7 @@ nonhalt-noncall prog s (imul1 _) eq hnh = refl
 nonhalt-noncall prog s (sar _ _) eq hnh = refl
 nonhalt-noncall prog s (leax _ _ _ _ _) eq hnh = refl
 nonhalt-noncall prog s (leai _ _ _) eq hnh = refl
+nonhalt-noncall prog s (clr _) eq hnh = refl
 nonhalt-noncall prog s jb-fwd2 eq hnh = refl
 nonhalt-noncall prog s je-fwd3 eq hnh = refl
 nonhalt-noncall prog s local-3 eq hnh = refl

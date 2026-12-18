@@ -31296,3 +31296,17 @@ The import closure of `Once.Certified` (1219 modules) holds three of the postula
 `VCode.Shape.LoweredProgram` (D743 item 4, the lowering's Shape at the program), has no importer. Both deleted (dead
 LinCore code). The postulates on a program's root are now those three. No codegen change, no Spec change, nothing
 imported them, so no check is affected.
+
+### D812 — Plan 0.159, arm 1 (list-sum) A: no frame for a leaf that reaches no slot; the zero by `xorl` (PROTOTYPE) (2026-12-18)
+
+Read against `bench/cata/hand/list-common.s` (`sumL`, `sumB`), the emitted sum functions had a frame
+(`subq/addq $32,%rsp`) and loaded the zero by `movq $0` (7 bytes). (1) `Emit.bareAt`: a function whose parameters and
+returns are in registers and whose code reaches no slot and calls nothing (`frameless`) has no frame — every such
+function, the leaf frame elision; C9 took only those that push. (2) x86-64 `clr r` (`xorl r32, r32`: r := 0, the
+flags of a zero result) in the syntax, its semantics, its text (`PhysReg.showReg32`), and `CodeGen.Primitives.
+compile-const` at the word 0. Built and run on the bench rows (x86-64 vcode.pool): owned exits 40, borrowed 104; the
+borrowed sum is the hand's `sumB` but for the argument move. PROTOTYPE per "prototype to hand before proving": the
+proofs it owes are listed in the plan's list-sum status (`NoPush.Covered.progR≡`, the x86-64 load-const simulation, the
+instance's frame facts at a frame of 0). Checks: make agda on Compile/Emit, X86-64 Emit, CodeGen/Primitives; MAlonzo
+regenerated (also brings the D809 `blocksAt` lag in), cabal build. Emitted code changes, for approval at the master
+merge. No Spec change.

@@ -15,11 +15,13 @@
 module Once.CCC.Target.X86-64.CodeGen.Primitives where
 
 open import Data.Nat.Base using (ℕ)
+import Data.Nat
+open import Data.Bool.Base using (if_then_else_)
 open import Data.List.Base using ([]; _∷_; length)
 open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl)
 
 open import Once.CCC.Target.X86-64.Syntax
-  using (reg; imm; mov; call-sym; Program)
+  using (reg; imm; mov; clr; Instr; call-sym; Program)
 open import Once.Target.X86-64.PhysReg using (Reg)
 open import Once.Target.Symbol using (once-symbol-path)
 open import Once.Spec.Name using (CanonicalName)
@@ -55,7 +57,11 @@ compile-const : ∀ {A} → Reg → (p : FitsInReg A) → LitPayload p → Progr
 -- MATERIALISES it at this target's width — two's complement, 64 bits. Exactly
 -- what the float case beside it does with `round`; before D115 the int case
 -- could skip this only because literals were never negative.
-compile-const R fits-int   n = mov (reg R) (imm (IntW.fromℤ n)) ∷ []
+compile-const R fits-int   n = constW R (IntW.fromℤ n) ∷ []
+  where
+    -- (D812, arm 1 list-sum A) the word 0 by the zeroing idiom (`clr`, `xorl`), as the hand's `sumL`
+    constW : Reg → ℕ → Instr
+    constW R w = if w Data.Nat.≡ᵇ 0 then clr R else mov (reg R) (imm w)
 -- D079 (2026-08-03): a float CONSTANT is a 64-bit pattern, so it loads as
 -- an ordinary immediate (gas promotes `movq $big` to `movabs`) — no FPU
 -- needed. Was `ud2`, which made the machines diverge on this route.
