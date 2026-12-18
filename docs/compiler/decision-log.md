@@ -31279,3 +31279,12 @@ with a digit, so no emitted symbol changes.
   root (`Certified.file-at`), so it is an item of list-sum's B (plan 0.159 ★★★). Design B's binary: exit
   tests 260/260 and seL4 on x86-64. The committed MAlonzo lags by the `blocksAt` change (proved: `named-op`);
   regenerated with the full gate at step 3's end.
+
+### D810 — Plan 0.159, arm 1 (list-sum) B: the CLI's file is the setting image's through the file passes (2026-12-18)
+
+`Compile.SettingImage.file-at` (`Certified.driver-image`, on every program's root) did not check since the file
+passes `joinV` (LitFuse, ZfJoin) entered the file (`4a676bcaa`): `FileFrom` built the file from the setting's image
+without them. `FileFrom` now passes `joinV` of the image to `fileOfImage`, the externs the image's before them, exactly
+`VCode.Apex.FileWrapper.file-eqᵛ`'s form; `file-at` is `refl` again. The claims stay about the setting's image; the
+file is built from it through the file's stages (the allocator's expansion, and now `joinV`). Checks: `make agda`
+on Compile/SettingImage. No codegen change, no Spec change.
