@@ -7,7 +7,9 @@
 -- Between the lowering's program (simulated from the source, `VCode.Apex.MachineWorld`) and the one emitted
 -- (`VCode.Passes.Compiled`) stand the passes: simplify, sink, dead code, entry test, the loops taken, live functions.
 --   * `ops-kept`: they add no op;
---   * `follows`: a covered program still follows the source: its run, from its start, gives the source's events.
+--   * `pass-sim`: the lowering's program, run (`VCode.Apex.MachineWorld`, from the source), is the emitted program,
+--     run: the same observables, the control steps within a factor, the residue's trace (`VCode.Passes.Follow.PassSim`).
+--     `follows` (a covered program follows the source) is proved from it (`Follow.follow`).
 -- Each pass's proof discharges its part; the module goes with the last, before the branch lands on master.
 ------------------------------------------------------------------------
 
@@ -20,8 +22,8 @@ module Once.LinCore.VCode.Passes.Owed (FS : FrameSemantics) where
 open import Data.List.Base using ([])
 open import Data.List.Membership.Propositional using (_∈_)
 open import Data.Nat.Base using (ℕ; _≤_)
-open import Data.Product.Base using (Σ; _×_)
-open import Relation.Binary.PropositionalEquality.Core using (_≡_)
+open import Data.Product.Base using (Σ; _×_; _,_)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl)
 open import Once.CCC.Machine.SMCore using (RegOps; Registers)
 open import Once.Denotation.Program using (Declared-at)
 open import Once.SigOp.Info using (SigOpInfo)
@@ -36,6 +38,10 @@ import Once.LinCore.VCode.Image.Ops
 import Once.LinCore.VCode.Layers
 import Once.LinCore.VCode.Passes.Compiled
 import Once.LinCore.VCode.Trace.LoweredWithTrace
+import Once.LinCore.VCode.Passes.Follow
+import Once.LinCore.VCode.Apex.MachineWorld
+import Once.LinCore.VCode.Apex.Instance
+import Once.LinCore.VCode.Syntax
 
 module G {Γ} (ds : Defs Γ) (f : LTm Γ One One) (k : ℕ) (ro : RegOps) where
   private
@@ -57,7 +63,26 @@ module G {Γ} (ds : Defs Γ) (f : LTm Γ One One) (k : ℕ) (ro : RegOps) where
     Follows = Σ (T.VLoweredT ds f (Once.LinCore.Events.BudgetSound.W.Wι (fs-numerics FS) (fs-ffi FS) bw (FrameSemantics.fs-interp FS)) [])
                 λ VT → V.VLowered.vprog (T.VLoweredT.V VT) ≡ VP × V.VLowered.v-start (T.VLoweredT.V VT) ≡ L.v₀
 
+    -- this program's ops declared by the machine's world
+    Decl : Set
+    Decl = ∀ {s} → s ∈ Univ.ops (Program.U ds f)
+         → Declared-at (Once.IR.Semantics.Trace.Interp.sig (FrameSemantics.fs-interp FS)) (Sig.info s) (SigOpInfo.sem (Sig.info s))
+
+    private
+      module MW = Once.LinCore.VCode.Apex.MachineWorld.W FS bw ds f k ro entry-frame entry-regs
+      -- the lowering's frames (the machine is frame-polymorphic: a size is gated, never observed)
+      fr₀ : Once.LinCore.VCode.Syntax.VFun (fs-numerics FS) ℕ → ℕ
+      fr₀ = Once.LinCore.VCode.Apex.Instance.I.fr FS bw ds f k ro entry-frame entry-regs
+              []
+      Vw : Decl → V.VLowered {FS} ldConst fr₀ ds f (Once.LinCore.Events.BudgetSound.W.Wι (fs-numerics FS) (fs-ffi FS) bw (FrameSemantics.fs-interp FS)) []
+      Vw decl = Once.LinCore.VCode.Trace.LoweredWithTrace.T.VLoweredT.V (MW.vloweredT decl)
+
+    -- ★★ WHAT THE PASSES OWE: the lowering's program, run, is the emitted one, run (`VCode.Passes.Follow`)
     postulate
-      follows : (∀ {s} → s ∈ Univ.ops (Program.U ds f)
-                  → Declared-at (Once.IR.Semantics.Trace.Interp.sig (FrameSemantics.fs-interp FS)) (Sig.info s) (SigOpInfo.sem (Sig.info s)))
-              → Follows
+      pass-sim : (decl : Decl) → Once.LinCore.VCode.Passes.Follow.PassSim (fs-numerics FS) (fs-ffi FS) bw {FS} ldConst fr₀ L.fr
+                                   (V.VLowered.vprog (Vw decl)) VP (V.VLowered.v-start (Vw decl)) L.v₀
+
+    -- ★ so the source's run is followed (the lowering's simulation, `VCode.Apex.MachineWorld`, and the passes')
+    follows : Decl → Follows
+    follows decl = Once.LinCore.VCode.Passes.Follow.follow (fs-numerics FS) (fs-ffi FS) bw {FS} ldConst fr₀ L.fr (MW.vloweredT decl) VP L.v₀ (pass-sim decl)
+                 , refl , refl

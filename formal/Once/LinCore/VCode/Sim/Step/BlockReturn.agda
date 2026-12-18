@@ -18,7 +18,7 @@
 open import Data.Nat using (ℕ; zero; suc; _≤_)
 import Data.Nat
 open import Data.Nat.Properties using (m≤n+m)
-open import Data.Bool using (true; if_then_else_)
+open import Data.Bool using (true; false; if_then_else_)
 open import Data.List.Base using (List; []; _∷_)
 open import Data.List.Properties using (++-identityʳ)
 open import Data.List.Relation.Unary.All using ([]; _∷_)
@@ -142,6 +142,7 @@ module SR {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
       al′ = FlatMachine.leave-frame {FS} al
       H = LocState.heapMem (Mem.loc m)
       m′ = mem (Mem.loc m) al′
+      SL = saved-leave (AllocState.saved-frames al) (AllocState.marks al) al so refl
       e″ = sets ec rs ws
       σ′ = vstate fb bl (codeOf _ L) e″ m′ st
       Eq : stepS P σ ≡ σ′
@@ -156,7 +157,6 @@ module SR {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
       W′ : VRelated k r (es ∥ b ∷ˢ os) n σ′
       W′ = record { v-θ = θ ; v-pt = vp-low ρ L ; v-here = refl , bl≡ , fb≡ , cfg , blw
                   ; v-kr = kr-frame fm (offR[] r) kr ; v-run = ru }
-      SL = saved-leave (AllocState.saved-frames al) (AllocState.marks al) al so refl
       FO : FrameOK σ′
       FO = ( subst (1 ≤_) (sym (Frm.a-next fm)) (proj₁ nx)
            , λ x le → trans (Frm.a-free fm x []) (proj₂ nx x (subst (_≤ x) (Frm.a-next fm) le)) )
@@ -190,6 +190,7 @@ module SR {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
       al′ = FlatMachine.leave-frame {FS} al
       H = LocState.heapMem (Mem.loc m)
       m′ = mem (Mem.loc m) al′
+      SL = saved-leave (AllocState.saved-frames al) (AllocState.marks al) al so refl
       e″ = sets ec rs ws
       e‴ = sets e″ js ws
       σJ = vstate fb bl (jmp J rs) e″ m′ st
@@ -218,7 +219,6 @@ module SR {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
       W′ : VRelated k r (es ∥ b ∷ˢ os) n σ′
       W′ = record { v-θ = θ ; v-pt = vp-low ρ L ; v-here = refl , bl≡ , fb≡ , cfg , blw
                   ; v-kr = kr-frame fm (offR[] r) kr ; v-run = ru }
-      SL = saved-leave (AllocState.saved-frames al) (AllocState.marks al) al so refl
       FO : FrameOK σ′
       FO = ( subst (1 ≤_) (sym (Frm.a-next fm)) (proj₁ nx)
            , λ x le → trans (Frm.a-free fm x []) (proj₂ nx x (subst (_≤ x) (Frm.a-next fm) le)) )

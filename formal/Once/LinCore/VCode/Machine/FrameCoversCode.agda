@@ -208,7 +208,7 @@ module F {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInstr) (
     in Data.Nat.Properties.≤-trans (Data.Nat.Properties.m≤m⊔n (needC (VFun.entry g)) (needB (VFun.blocks g))) up
      , Data.Nat.Properties.≤-trans (Data.Nat.Properties.m≤n⊔m (needC (VFun.entry g)) (needB (VFun.blocks g))) up
 
-  -- (D739) the sizing covers each made function's reservation (not every function's: `VCode.Apex.OwedInstance.Fr.frOf-not-all`)
+  -- (D739) the sizing covers each made function's reservation (the lowering's covers every function's: `VCode.Apex.OwedInstance.Fr.frL-covers`)
   all-fit : ∀ P → All Made P → (∀ g → Made g → VFun.frame g ≤ fr g) → All FitF P
   all-fit []       []         le = []
   all-fit (g ∷ gs) (mg ∷ ms) le = made-fit g mg (le g mg) ∷ all-fit gs ms le

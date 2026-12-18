@@ -91,7 +91,7 @@ module T (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S)
          (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : RegOps) (VP : List (VFun ℕ)) where
   open Lowering U ncty using (seqI; tfun; tramp; liveT; trampCm; trampFm)
   open Once.LinCore.VCode.Emit.Vop.VopShape fmt {FS} ldConst using (vopI)
-  open Once.LinCore.VCode.Check.FromShape.P fmt {FS} ldConst k ro VP (Once.LinCore.VCode.Check.LivenessConverges.fix-ok fmt) using (Shape)
+  open Once.LinCore.VCode.Check.FromShape.Sh fmt {FS} ldConst VP using (Shape)
 
   open Once.LinCore.VCode.Shape.CellTrampolines.CT fmt ans bw {FS} U ncty ldConst VP using (copyR; freeR; copy-run; free-run)
   open Once.LinCore.VCode.Shape.Lowering.L fmt ans bw {FS} U ncty ldConst VP nothing using (CallH)

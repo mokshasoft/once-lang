@@ -2129,7 +2129,7 @@ module Tp (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S
   open L U ncty ldConst VP mr
   open Rt U ncty ldConst VP mr using (goodR-at; goodR-all; run-good; fun-ret; kret-ok)
   open Lowering U ncty
-  open Once.LinCore.VCode.Check.FromShape.P fmt {FSm} ldConst k ro VP (Once.LinCore.VCode.Check.LivenessConverges.fix-ok fmt) using (Shape)
+  open Once.LinCore.VCode.Check.FromShape.Sh fmt {FSm} ldConst VP using (Shape)
 
   -- ★★ a function the builder made, from no blocks: its shape (under `CallH`), its returns
   fun-ok : ∀ w x ps (r : VCode ℕ × St) → Run (λ _ _ → ⊤) [] ps r → (CallH → Shape (mkFunW w x ps r)) × retF mr (mkFunW w x ps r) ≡ true
@@ -2199,7 +2199,7 @@ module Tp (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S
 module Ob (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S) ∈ Univ.cts U)
           (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : RegOps) (VP : List (VFun ℕ)) where
   open Lowering U ncty
-  open Once.LinCore.VCode.Check.FromShape.P fmt {FSm} ldConst k ro VP (Once.LinCore.VCode.Check.LivenessConverges.fix-ok fmt) using (Shape)
+  open Once.LinCore.VCode.Check.FromShape.Sh fmt {FSm} ldConst VP using (Shape)
   -- (`CallH` does not read the return width: any instance's)
   open L U ncty ldConst VP nothing using (CallH)
 

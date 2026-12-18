@@ -40,18 +40,22 @@ open import Once.LinCore.VCode.Check.DefinedBeforeUse fmt using (Closed)
 open import Once.LinCore.VCode.Check.Valid fmt using (module Col)
 import Once.LinCore.VCode.Emit.Vop
 
-module P (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : RegOps) (H : CanonicalName → ℕ) (VP : List (VFun ℕ))
-         (fixAll : ∀ f → fixB (lookupL (livesF f)) (paramsOf (VFun.blocks f)) 0 (VFun.blocks f) ≡ true) where
-  open Valid ldConst k ro H using (validF)
+-- ★ the lowering's facts, per function (no register bounds: the lowering's program is not emitted)
+module Sh (ldConst : ∀ {b} → Lit b → AbstractInstr) (VP : List (VFun ℕ)) where
   open Once.LinCore.VCode.Emit.Vop.VopShape fmt {FS} ldConst using (vopI)
 
-  -- ★ the lowering's facts, per function
   Shape : VFun ℕ → Set
   Shape f = Closed (lookupL (livesF f)) f
             × all (λ b → uniqB (VBlock.params b)) (VFun.blocks f) ≡ true
             × targetsF f ≡ true
             × callsF VP f ≡ true
             × allIF vopI f ≡ true
+
+module P (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : RegOps) (H : CanonicalName → ℕ) (VP : List (VFun ℕ))
+         (fixAll : ∀ f → fixB (lookupL (livesF f)) (paramsOf (VFun.blocks f)) 0 (VFun.blocks f) ≡ true) where
+  open Valid ldConst k ro H using (validF)
+  open Once.LinCore.VCode.Emit.Vop.VopShape fmt {FS} ldConst using (vopI)
+  open Sh ldConst VP using (Shape)
 
   -- ★ `pv`'s conjuncts, per function (as `ImageFacts` states them)
   Pv : VFun ℕ → Set

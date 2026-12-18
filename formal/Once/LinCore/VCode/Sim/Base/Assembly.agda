@@ -39,7 +39,7 @@ open import Once.LinCore.Core.Syntax fmt using (One; Defs; LTm; Tm; LF∙; μt; 
 open import Once.LinCore.CoreOpt.Recognise.Monoid fmt using (monoidFold?)
 open import Once.LinCore.CoreOpt.Recognise.Verdict fmt using (lentRead)
 open import Once.LinCore.Core.Meaning fmt ans using (opF)
-open import Once.LinCore.Image.Machine fmt bw using (Codeᴵ; Insᴵ; _⨾_; case; halted; kfold; kbfold; bsig; Key; BSig; prim)
+open import Once.LinCore.Image.Machine fmt bw using (Codeᴵ; Insᴵ; _⨾_; case; halted; kfold; kbfold; bsig; Key; BSig; prim; _⊳_; call)
 open import Once.SourcePath using (SrcPath)
 open BSig using (top; dom; cod)
 open import Once.LinCore.Image.Run fmt ans bw using (Ret; StepI; Shuffle; Xchg)
@@ -76,7 +76,7 @@ import Once.LinCore.VCode.Sim.Step.BlockReturn
 import Once.LinCore.VCode.Sim.Land.NullCall
 import Once.LinCore.VCode.Sim.Step.FoldCall
 open import Once.LinCore.Image.Simulation fmt ans bw using (isLoop)
-open import Once.LinCore.Image.Configurations fmt bw using (_∣_; _∥_; _∷ˢ_; Cfg)
+open import Once.LinCore.Image.Configurations fmt bw using (_∣_; _∥_; _∷ˢ_; Cfg; Slots; Stk)
 open import Once.LinCore.Image.Universe fmt bw using (allK; univ; Univ; module Univ; module In; module Program; module ProgramW)
 open import Once.LinCore.Core.Values fmt bw using (MV; mvF; mone)
 open import Once.LinCore.Events.Semantics fmt ans bw using (er; OpPath; halted; Run; gives)
@@ -207,6 +207,14 @@ module BB {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
            {m′ : Cfg sh′} {n′ : ℕ} {st : StepI c r m n t c′ r′ m′ n′} → Case st → Step st
   lift o {σ = σ} inv kin b ag _ = toAhead (o inv kin b (ag (flatOf σ) refl))
 
+  -- ★ plan 0.159 P2–P11: a call of a key whose block is another arm lands (one proof per shape; owed at the apex by
+  -- `VCode.Shape.OwedArms.Lands`)
+  ArmLands : Set
+  ArmLands = ∀ {σ′ : BSig} {Es S U′} {κ : Key σ′} {k : Codeᴵ (top σ′ ⊳ Es ∣ cod σ′ ∷ S) U′} {r : Ret U′ T₀}
+               {es : Slots (top σ′ ⊳ Es)} {a : MV (dom σ′)} {os : Stk S} {n σ h k₀}
+           → ArmKey κ → InvI (es ∥ a ∷ˢ os) r n h → CIn (call κ ⨾ k) → BaseR (call κ ⨾ k) r (es ∥ a ∷ˢ os) n σ k₀
+           → Land (StepI.i-call {κ = κ} {k = k} {r = r} {es = es} {a = a} {os = os} {n = n}) σ k₀
+
   -- ★ the cases owed
   record Owed : Set₁ where
     field
@@ -221,11 +229,7 @@ module BB {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
       -- functions are the lowering's (`mkFun`: the reservation their code's need), so the frame covers the code
       o-fr        : ∀ g → Made g → VFun.frame g ≤ fr g
       o-made      : All Made Pv
-      -- ★ plan 0.159 P2–P11: a call of a key whose block is another arm lands (one proof per shape)
-      o-arm : ∀ {σ′ : BSig} {Es S U′} {κ : Key σ′} {k : Codeᴵ (top σ′ ⊳ Es ∣ cod σ′ ∷ S) U′} {r : Ret U′ T₀}
-                {es : Slots (top σ′ ⊳ Es)} {a : MV (dom σ′)} {os : Stk S} {n σ h k₀}
-            → ArmKey κ → InvI (es ∥ a ∷ˢ os) r n h → CIn (call κ ⨾ k) → BaseR (call κ ⨾ k) r (es ∥ a ∷ˢ os) n σ k₀
-            → Land (StepI.i-call {κ = κ} {k = k} {r = r} {es = es} {a = a} {os = os} {n = n}) σ k₀
+      o-arm : ArmLands
       -- (D724) a key no recognised sum fold's, nor another arm's: the functions hold its block's own lowering under its index's name
       o-fn : ∀ {σ′ : BSig} {κ : Key σ′} (p : (σ′ , κ) ∈ allK (univ ds f)) → NotSum κ → NotArm κ
            → Machine.findFn {FS} {ℕ} Data.Nat._≟_ ldConst fr Pv (e-fn (nameOf (idx p))) ≡ just (rootFun (r-blk p))

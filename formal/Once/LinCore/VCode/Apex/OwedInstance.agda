@@ -4,21 +4,17 @@
 ------------------------------------------------------------------------
 -- Once.LinCore.VCode.Apex.OwedInstance (was `VOwedApex`, T4b) — plan 0.159 R2b: ★ THE INSTANCE'S FACTS that
 -- `VCode.Sim.Base.Assembly.BB.Owed` asks at the apex, for the concrete instance: the program
--- `VCode.Lowering.FindFunction.FB.Prog` (main, then `ProgramV.funsOf`'s functions), the emission's
--- sizing `VCode.Compile.Emit.Emit.frOf`, and main's start memory after the emission's
+-- `VCode.Lowering.FindFunction.FB.Prog` (main, then `ProgramV.funsOf`'s functions), the lowering's own
+-- sizing `Fr.frL` (plan 0.159 P1: not the emission's), and main's start memory after the emission's
 -- first instruction (`c-start`, over master's start state).
 --
 --   * `o-made` (D736): every function of the program is `mkFun`'s
 --     (`made-prog`), by refl per builder.
---   * `o-fr` (D541/D736): the emission's sizing covers a made function's
---     reservation (`made-frOf`): the buffer `bufOf` bounds every sigop's
---     need (`needC-le`, `needB-le`). As stated in `Owed` (∀ g, made or
---     not) it is false at `frOf` (`frOf-not-all`): the field must take
---     `Made g` (see the result's wiring).
+--   * `o-fr` (D541/D736): the sizing covers every function's reservation (`frL-covers`).
 --   * `o-run₀`, `o-start-log`, `o-fs₀` (D721/D722/D728/D729): at the start
 --     memory `Start.m₀`, by refl.
 --   * `arch`'s register add (`MonoidArch.rx`) at a frame of two slots or more
---     (`Rx.rx2`); every `frOf` frame has two (`frOf-2`).
+--     (`Rx.rx2`); every `frL` frame has two (`frL-2`).
 ------------------------------------------------------------------------
 
 {-# OPTIONS --guardedness #-}
@@ -82,118 +78,22 @@ import Once.LinCore.VCode.Arm.Monoid.Op
 import Once.LinCore.VCode.Arm.Monoid.Loop
 
 ------------------------------------------------------------------------
--- ★ o-fr: the emission's sizing covers a made function's reservation
+-- ★ o-fr: the lowering's sizing covers every function's reservation, and has the two slots the register add reads
 ------------------------------------------------------------------------
 
-module Fr (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : RegOps) (H : Once.Spec.Name.CanonicalName → ℕ) (free : EntryId → Bool) where
-  open Once.LinCore.VCode.Compile.Emit.Emit fmt ldConst k ro using (sizeC; sizeBs; sizeF; bufOf; bufI; maxN)
-  open Once.LinCore.VCode.Compile.Emit.EmitAt.Prog fmt ldConst k ro H free using (frOf)
+-- (plan 0.159 P1) the lowering's machine runs at its own sizing, not the emission's: the machine is frame-polymorphic,
+-- and the emission's sizing (`VCode.Compile.Emit.EmitAt.Prog.frOf`) gives a function that pushes no frame at all, so it
+-- covers no reservation. The emitted program's run is related to this one by the passes' `VCode.Passes.Follow.PassSim`,
+-- each at its own sizing.
+module Fr where
+  frL : VFun ℕ → ℕ
+  frL g = 2 ⊔ VFun.frame g
 
-  private
-    if-le : ∀ (b : Bool) a r → (if b then suc a else 0) ≤ suc (a + r)
-    if-le true  a r = s≤s (m≤m+n a r)
-    if-le false a r = z≤n
+  frL-2 : ∀ g → 2 ≤ frL g
+  frL-2 g = m≤m⊔n 2 (VFun.frame g)
 
-    op-le : ∀ s a r → needOp s a r ≤ suc (a + r)
-    op-le s a r = ⊔-lub (⊔-lub (s≤s z≤n) (n≤1+n (a + r))) (if-le _ a r)
-
-    rest : ∀ c b → needC c ≤ suc (proj₂ (sizeC c)) → needC c ≤ suc (b ⊔ proj₂ (sizeC c))
-    rest c b ih = ≤-trans ih (s≤s (m≤n⊔m b (proj₂ (sizeC c))))
-
-  -- a code's sigop need: at most one past its buffer
-  needC-le : ∀ c → needC c ≤ suc (proj₂ (sizeC c))
-  needC-le (vop s as rs ⨾ c) =
-    ⊔-lub (≤-trans (op-le s (length as) (length rs)) (s≤s (m≤m⊔n (length as + length rs) (proj₂ (sizeC c))))) (rest c (length as + length rs) (needC-le c))
-  needC-le (i@(vmov _ _) ⨾ c)         = rest c (bufI i) (needC-le c)
-  needC-le (i@(vld _ _ _) ⨾ c)        = rest c (bufI i) (needC-le c)
-  needC-le (i@(vst _ _ _) ⨾ c)        = rest c (bufI i) (needC-le c)
-  needC-le (i@(vaddr _ _ _) ⨾ c)      = rest c (bufI i) (needC-le c)
-  needC-le (i@(valloc _ _) ⨾ c)       = rest c (bufI i) (needC-le c)
-  needC-le (i@(vfree _ _) ⨾ c)        = rest c (bufI i) (needC-le c)
-  needC-le (i@(vfreec _ _ _) ⨾ c)     = rest c (bufI i) (needC-le c)
-  needC-le (i@(vlit _ _) ⨾ c)         = rest c (bufI i) (needC-le c)
-  needC-le (i@(vtag _ _) ⨾ c)         = rest c (bufI i) (needC-le c)
-  needC-le (i@(vcode _ _) ⨾ c)        = rest c (bufI i) (needC-le c)
-  needC-le (i@(vnz _ _) ⨾ c)          = rest c (bufI i) (needC-le c)
-  needC-le (i@(vz _ _) ⨾ c)           = rest c (bufI i) (needC-le c)
-  needC-le (i@(vcall _ _ _) ⨾ c)      = rest c (bufI i) (needC-le c)
-  needC-le (i@(vcallc _ _ _ _) ⨾ c)   = rest c (bufI i) (needC-le c)
-  needC-le (i@(vcallt _ _ _) ⨾ c)      = rest c (bufI i) (needC-le c)
-  needC-le (i@(vpush _) ⨾ c)           = rest c (bufI i) (needC-le c)
-  needC-le (i@(vpop _) ⨾ c)            = rest c (bufI i) (needC-le c)
-  needC-le (i@(vpushz _ _) ⨾ c)        = rest c (bufI i) (needC-le c)
-  needC-le (i@(vkeep _) ⨾ c)           = rest c (bufI i) (needC-le c)
-  needC-le (i@(vtake _ _) ⨾ c)         = rest c (bufI i) (needC-le c)
-  needC-le (i@(vgive _ _) ⨾ c)         = rest c (bufI i) (needC-le c)
-  needC-le (i@(vbump _ _) ⨾ c)         = rest c (bufI i) (needC-le c)
-  needC-le (i@(vbumpt _ _) ⨾ c)        = rest c (bufI i) (needC-le c)
-  needC-le (i@(vroom _) ⨾ c)           = rest c (bufI i) (needC-le c)
-  needC-le (i@vfits ⨾ c)              = rest c (bufI i) (needC-le c)
-  needC-le (jmp l as)                 = z≤n
-  needC-le (brt t l₀ a₀ l₁ a₁)        = z≤n
-  needC-le (ret xs)                   = z≤n
-  needC-le leave                      = z≤n
-
-  -- the blocks' accumulator, one block on
-  nxt : VBlock ℕ → ℕ × ℕ → ℕ × ℕ
-  nxt b acc = ( maxN (VBlock.params b) ⊔ proj₁ (sizeC (VBlock.body b)) ⊔ proj₁ acc
-              , length (VBlock.params b) ⊔ proj₂ (sizeC (VBlock.body b)) ⊔ proj₂ acc )
-
-  acc-le : ∀ bs acc → proj₂ acc ≤ proj₂ (sizeBs bs acc)
-  acc-le []       acc = ≤-refl
-  acc-le (b ∷ bs) acc =
-    ≤-trans (m≤n⊔m (length (VBlock.params b) ⊔ proj₂ (sizeC (VBlock.body b))) (proj₂ acc)) (acc-le bs (nxt b acc))
-
-  private
-    body-le : ∀ b bs acc → needC (VBlock.body b) ≤ suc (proj₂ (sizeBs bs (nxt b acc)))
-    body-le b bs acc =
-      ≤-trans (needC-le (VBlock.body b))
-        (s≤s (≤-trans (m≤n⊔m (length (VBlock.params b)) (proj₂ (sizeC (VBlock.body b))))
-               (≤-trans (m≤m⊔n (length (VBlock.params b) ⊔ proj₂ (sizeC (VBlock.body b))) (proj₂ acc)) (acc-le bs (nxt b acc)))))
-
-  needB-le : ∀ bs acc → needB bs ≤ suc (proj₂ (sizeBs bs acc))
-  needB-le []       acc = z≤n
-  needB-le (b ∷ bs) acc = ⊔-lub (body-le b bs acc) (needB-le bs (nxt b acc))
-
-  -- the entry's accumulator
-  acc₀ : VFun ℕ → ℕ × ℕ
-  acc₀ g = (maxN (VFun.params g) ⊔ proj₁ (sizeC (VFun.entry g)) , length (VFun.params g) ⊔ proj₂ (sizeC (VFun.entry g)))
-
-  private
-    entry-le : ∀ g → needC (VFun.entry g) ≤ suc (proj₂ (sizeF g))
-    entry-le g =
-      ≤-trans (needC-le (VFun.entry g))
-        (s≤s (≤-trans (m≤n⊔m (length (VFun.params g)) (proj₂ (sizeC (VFun.entry g)))) (acc-le (VFun.blocks g) (acc₀ g))))
-
-    -- the buffer's slot and the save slot, in the frame's need, and so in the rounded frame
-    buf-le : ∀ g → suc (bufOf g) ≤ frOf g
-    buf-le g = ≤-trans (m≤m+n (suc (bufOf g)) _)
-                       (Once.LinCore.VCode.Compile.FrameSize.round-≥ (Once.LinCore.VCode.Compile.Emit.EmitAt.Prog.alignOf fmt ldConst k ro H free g) (VFun.retw g) _)
-
-    top-le : ∀ g → suc (proj₂ (sizeF g)) ≤ frOf g
-    top-le g = ≤-trans (s≤s (m≤n⊔m 1 (proj₂ (sizeF g)))) (buf-le g)
-
-  -- ★ (D541/D736) a function made as VLower makes it (`VCode.Machine.FrameCoversCode.Made`, unfolded): the emission's frame covers its reservation
-  made-frOf : ∀ g → VFun.frame g ≡ 1 ⊔ (needC (VFun.entry g) ⊔ needB (VFun.blocks g)) → VFun.frame g ≤ frOf g
-  made-frOf g mg =
-    ≤-trans (≤-reflexive mg)
-      (≤-trans (⊔-lub (s≤s z≤n) (⊔-lub (entry-le g) (needB-le (VFun.blocks g) (acc₀ g)))) (top-le g))
-
-  -- every emitted frame has the buffer's slot and the save slot: two at least
-  frOf-2 : ∀ g → 2 ≤ frOf g
-  frOf-2 g = ≤-trans (s≤s (m≤m⊔n 1 (proj₂ (sizeF g)))) (buf-le g)
-
-  -- ★ `Owed.o-fr` as stated (every function, made or not) is FALSE at `frOf`: the emission's sizing
-  -- reads the code, not the field `VFun.frame`; a function whose field exceeds it is a counterexample
-  private
-    g-at : ℕ → VFun ℕ
-    g-at N = vfun (e-fn (nameOf 0)) N [] leave [] 1
-
-    fr-same : ∀ N → frOf (g-at N) ≡ frOf (g-at 0)
-    fr-same N = refl
-
-  frOf-not-all : ¬ (∀ g → VFun.frame g ≤ frOf g)
-  frOf-not-all h = 1+n≰n (subst (suc (frOf (g-at 0)) ≤_) (fr-same (suc (frOf (g-at 0)))) (h (g-at (suc (frOf (g-at 0))))))
+  frL-covers : ∀ g → VFun.frame g ≤ frL g
+  frL-covers g = m≤n⊔m 2 (VFun.frame g)
 
 ------------------------------------------------------------------------
 -- ★ o-made: the program's functions are `mkFun`'s

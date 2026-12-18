@@ -262,7 +262,7 @@ module BFv (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , 
   ----------------------------------------------------------------------
 
   module Sh (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : RegOps) (VP : List (VFun ℕ)) where
-    open Once.LinCore.VCode.Check.FromShape.P fmt {FS} ldConst k ro VP (Once.LinCore.VCode.Check.LivenessConverges.fix-ok fmt) using (Shape)
+    open Once.LinCore.VCode.Check.FromShape.Sh fmt {FS} ldConst VP using (Shape)
     open Once.LinCore.VCode.Emit.Vop.VopShape fmt {FS} ldConst using (vopI)
 
     -- (`Shape` wrapped in a record: a record type is injective, so a `Shape` of an unknown function is

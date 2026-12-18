@@ -159,7 +159,7 @@ module SS {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
       -- (D739) in a frame of the add's two buffer slots: at fewer the gate faults (`VCode.Apex.OwedInstance.Rx.rx2`)
       rx       : ∀ o (s : Sig) (hf : Bool) (fsF : ℕ) (h a : W) (m : Mem) → 2 ≤ fsF → isOp o s ≡ true → IntW h → IntW a
                → LocState.halted (Mem.loc m) ≡ false → AllocState.frame-slots (Mem.alloc m) ≡ fsF → RegEx s (argsOf hf h a) m
-      -- every function's frame has them (the emission's `frOf`: `VCode.Apex.OwedInstance.Fr.frOf-2`)
+      -- every function's frame has them (the lowering's sizing: `VCode.Apex.OwedInstance.Fr.frL-2`)
       fr2      : ∀ g → 2 ≤ fr g
       -- a literal's load
       litW     : ∀ {b} → Lit b → W

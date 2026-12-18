@@ -5,12 +5,12 @@
 -- Once.LinCore.VCode.Apex.BaseSimulation (was `VApex`, T4b) — plan 0.159 R2b: ★ THE BASE SIMULATION AT THE APEX
 -- INSTANCE. `VCode.Sim.Base.Assembly.BB` applied where the accepted apex facts (D739) are
 -- proved: a machine `Mach` (the core's format and answers its own), its
--- literal load and words (`Machine.Literals`), the emission's sizing
--- (`VCode.Compile.Emit.Emit.frOf`), the lowering's program (`VCode.Sim.Owed.Function.F.Prog`, the
+-- literal load and words (`Machine.Literals`), the lowering's own sizing
+-- (`VCode.Apex.OwedInstance.Fr.frL`), the lowering's program (`VCode.Sim.Owed.Function.F.Prog`, the
 -- recognised folds found by `find-fold`) and main's start memory after
 -- `c-start` (`VCode.Apex.OwedInstance.Start.m₀`).
 --
--- `owed` builds `BB.Owed` from the proved pieces.
+-- `owed` builds `BB.Owed` from the proved pieces, and the arms' landings owed by P2–P11 (`VCode.Shape.OwedArmLands`).
 --
 -- ★★ `vlowered`: the lowering's run as `VCode.Layers` takes it
 -- (`VLowered ds f Wι []`) at this instance.
@@ -47,6 +47,7 @@ import Once.LinCore.Events.BudgetSound
 import Once.LinCore.VCode.Layers
 import Once.LinCore.VCode.Sim.Base.Assembly
 import Once.LinCore.VCode.Apex.Instance
+import Once.LinCore.VCode.Shape.OwedArmLands
 import Once.LinCore.VCode.Trace.LoweredWithTrace
 
 module Apex {Γ} (ds : Defs Γ) (f : LTm Γ One One)
@@ -95,7 +96,8 @@ module Apex {Γ} (ds : Defs Γ) (f : LTm Γ One One)
     ; o-fr        = Once.LinCore.VCode.Apex.Instance.I.o-fr Mach bw ds f k ro entry-frame entry-regs image
     ; o-made      = Once.LinCore.VCode.Apex.Instance.I.o-made Mach bw ds f k ro entry-frame entry-regs image
     ; o-fn        = Once.LinCore.VCode.Apex.Instance.I.o-fn Mach bw ds f k ro entry-frame entry-regs image
-    ; o-tfn       = Once.LinCore.VCode.Apex.Instance.I.o-tfn Mach bw ds f k ro entry-frame entry-regs image }
+    ; o-tfn       = Once.LinCore.VCode.Apex.Instance.I.o-tfn Mach bw ds f k ro entry-frame entry-regs image
+    ; o-arm       = Once.LinCore.VCode.Shape.OwedArmLands.Lands.arm-lands Mach bw ds f k ro ι (λ {s} {x} {y₀} {tp} {L} {L′} → o-op {s} {x} {y₀} {tp} {L} {L′}) (λ {s} {x} {tp} {L} {L′} → o-opend {s} {x} {tp} {L} {L′}) entry-frame entry-regs image }
 
   -- ★★ the lowering's run as LayerSim takes it, at this instance (`VCode.Sim.Base.Assembly.BB.Sim.vlowered`)
   vlowered : Once.LinCore.VCode.Layers.VLowered (fs-numerics Mach) (fs-ffi Mach) bw {Mach} ldConst (Once.LinCore.VCode.Apex.Instance.I.fr Mach bw ds f k ro entry-frame entry-regs image) ds f

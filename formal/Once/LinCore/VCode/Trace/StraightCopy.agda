@@ -30,7 +30,7 @@ open import Once.LinCore.Core.FlatTypes using (Base; Lit)
 
 module Once.LinCore.VCode.Trace.StraightCopy (fmt : TargetNum) (bw : Base → ℕ) where
 
-open import Once.LinCore.VCode.Syntax fmt using (VFun; module Machine; module Step; _⨾_; vmov; vld; vaddr; valloc; vfree; vlit; vtag; vcode; vnz; vz; vst; vop; vcall; vcallc; vfreec)
+open import Once.LinCore.VCode.Syntax fmt using (VFun; module Machine; module Step; _⨾_; vmov; vld; vaddr; valloc; vfree; vlit; vtag; vcode; vnz; vz; vst; vop; vcall; vcallc; vfreec; vcallt; vpush; vpop; vpushz; vtake; vgive; vbump; vbumpt; vfits; vroom; vkeep)
 open import Once.LinCore.VCode.Compile.Lower fmt bw using (Nm; ldN; stN)
 import Once.LinCore.VCode.Trace.Residue
 
@@ -110,6 +110,17 @@ module TS {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInstr) 
     pl-code (vnz _ _) c _ h = cong VState.code (step-if refl h)
     pl-code (vz _ _) c _ h = cong VState.code (step-if refl h)
     pl-code (vfreec _ _ _) c _ h = cong VState.code (step-if refl h)
+    pl-code (vcallt _ _ _) c () h
+    pl-code (vpush _) c _ h = cong VState.code (step-if refl h)
+    pl-code (vpop _) c _ h = cong VState.code (step-if refl h)
+    pl-code (vpushz _ _) c _ h = cong VState.code (step-if refl h)
+    pl-code (vtake _ _) c _ h = cong VState.code (step-if refl h)
+    pl-code (vgive _ _) c _ h = cong VState.code (step-if refl h)
+    pl-code (vbump _ _) c _ h = cong VState.code (step-if refl h)
+    pl-code (vbumpt _ _) c _ h = cong VState.code (step-if refl h)
+    pl-code vfits c _ h = cong VState.code (step-if refl h)
+    pl-code (vroom _) c _ h = cong VState.code (step-if refl h)
+    pl-code (vkeep _) c _ h = cong VState.code (step-if refl h)
 
     t≢f : true ≡ false → ⊥
     t≢f ()
