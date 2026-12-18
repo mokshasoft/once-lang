@@ -25,7 +25,7 @@ AllocMinI : AbstractInstr → Set
 AllocMinI (instr-alloc-heap ar n) = 1 ≤ n
 AllocMinI (instr-free-heap n)  = 1 ≤ n
 -- (D640: a chain free's too: it is that many frees)
-AllocMinI (instr-free-chain n) = 1 ≤ n
+AllocMinI (instr-free-chain n _ _) = 1 ≤ n
 -- (plan 0.159: a loop that holds a size's list)
 AllocMinI (instr-list (l-take _ n))  = 1 ≤ n
 AllocMinI (instr-list (l-give _ n))  = 1 ≤ n

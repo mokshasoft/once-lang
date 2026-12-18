@@ -497,18 +497,18 @@ module L {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ
 
   -- ★ the chain free's step
   freec-step : ∀ frm bl c st f l k (e : Env) m {x y} → e f ≡ just x → e l ≡ just y → LocState.halted (Mem.loc m) ≡ false
-             → stepS P (vstate frm bl (vfreec f l k ⨾ c) e m st) ≡ vstate frm bl c e (run (instr-free-chain k) (withI y (withO x m))) st
+             → stepS P (vstate frm bl (vfreec f l k ⨾ c) e m st) ≡ vstate frm bl c e (run (instr-free-chain k Output Input1) (withI y (withO x m))) st
   freec-step frm bl c st f l k e m {x} {y} ef el h =
     trans (step-run refl h)
       (cong (λ q → vstate frm bl c (proj₁ q) (proj₂ q) st)
-        (trans (cong (maybe′ (λ x′ → maybe′ (λ y′ → e , run (instr-free-chain k) (withI y′ (withO x′ m))) (e , _) (e l)) (e , _)) ef)
-               (cong (maybe′ (λ y′ → e , run (instr-free-chain k) (withI y′ (withO x m))) (e , _)) el)))
+        (trans (cong (maybe′ (λ x′ → maybe′ (λ y′ → e , run (instr-free-chain k Output Input1) (withI y′ (withO x′ m))) (e , _) (e l)) (e , _)) ef)
+               (cong (maybe′ (λ y′ → e , run (instr-free-chain k Output Input1) (withI y′ (withO x m))) (e , _)) el)))
 
   -- ★ the chain free run on the machine: the segment's blocks freed, no fault
   chain-run : ∀ k (m : Mem) b bs t → Lnk (LocState.heapMem (Mem.loc m)) b bs t
             → All (λ x → (AllocState.block-size (Mem.alloc m) x ≡ k) × (AllocState.freed (Mem.alloc m) x ≡ false)) (b ∷ bs) → 0 Data.Nat.< k
             → Unique (b ∷ bs) → All (λ x → x Data.Nat.< AllocState.next-heap-ref (Mem.alloc m)) (b ∷ bs)
-            → run (instr-free-chain k) (withI (blk t) (withO (blk b) m))
+            → run (instr-free-chain k Output Input1) (withI (blk t) (withO (blk b) m))
               ≡ mem (proj₁ (freeAll (b ∷ bs) (Mem.loc (withI (blk t) (withO (blk b) m))) (Mem.alloc m)))
                     (proj₂ (freeAll (b ∷ bs) (Mem.loc (withI (blk t) (withO (blk b) m))) (Mem.alloc m)))
   chain-run k (mem s al) b bs t lk lv pos u lt =
@@ -518,7 +518,7 @@ module L {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ
       s′ = Mem.loc (withI (blk t) (withO (blk b) (mem s al)))
       C = AbstractExec.chainFree {FS} k (AllocState.next-heap-ref al) (blk b) (blk t) s′ al
       lvt = Data.List.Relation.Unary.All.lookup lv (lnk-last (LocState.heapMem s) b bs t lk)
-      gate : FlatMachine.gate-ok {FS} (instr-free-chain k) s′ al ≡ true
+      gate : FlatMachine.gate-ok {FS} (instr-free-chain k Output Input1) s′ al ≡ true
       gate = cong₂ Data.Bool._∧_ (base-t k b al (proj₁ (Data.List.Relation.Unary.All.head lv)) (proj₂ (Data.List.Relation.Unary.All.head lv)) pos)
                                  (cong (Data.Bool._∧ true) (base-t k t al (proj₁ lvt) (proj₂ lvt) pos))
 
@@ -573,7 +573,7 @@ module L {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ
       s′ = Mem.loc (withI (blk t) (withO (blk b) m))
       FA = freeAll (b ∷ serials is) s′ (Mem.alloc m)
       m₁ = mem (proj₁ FA) (proj₂ FA)
-      cr : run (instr-free-chain wC) (withI (cellPtr (lastI i is)) (withO (cellPtr i) m)) ≡ m₁
+      cr : run (instr-free-chain wC Output Input1) (withI (cellPtr (lastI i is)) (withO (cellPtr i) m)) ≡ m₁
       cr = chain-run wC m b (serials is) t (lseg-lnk g i h hs is sg) (Cells.c-live C) (Cells.c-pos C) (Cells.c-uniq C) (Cells.c-below C)
       HL = freeAll-loc (b ∷ serials is) s′ (Mem.alloc m)
       AL = freeAll-al (b ∷ serials is) s′ (Mem.alloc m)

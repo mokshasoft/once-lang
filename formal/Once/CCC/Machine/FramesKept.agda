@@ -56,8 +56,8 @@ frames-ea (instr-alloc-heap ar n) s a = refl
 frames-ea (instr-reg-op r) s a = refl
 frames-ea (instr-ctrl c) s a = refl
 frames-ea (instr-free-heap n) s a = refl
-frames-ea (instr-free-chain n) s a =
-  cong frames (proj₂ (AbstractExec.chain-alloc {FS} _ (AllocState.next-heap-ref a) (readReg (regs s) Output) (readReg (regs s) Input1) s a))
+frames-ea (instr-free-chain n cf cl) s a =
+  cong frames (proj₂ (AbstractExec.chain-alloc {FS} _ (AllocState.next-heap-ref a) (readReg (regs s) cf) (readReg (regs s) cl) s a))
 frames-ea (instr-room k) s a = refl
 frames-ea (instr-list k) s a = Once.CCC.Machine.ListOpKeeps.list-keepsᵃ frames (λ _ _ _ → refl) k s a
 
@@ -148,7 +148,7 @@ module Keep (Q : Frame × ℕ → Set) (sh : Shifts Q) where
   step-live (instr-reg-op (r-dead d₀))   prog fs L = straight-live (instr-reg-op (r-dead d₀)) fs L
   step-live (instr-reg-op (r-sigop si as d)) prog fs L = straight-live (instr-reg-op (r-sigop si as d)) fs L
   step-live (instr-free-heap n)    prog fs L = straight-live (instr-free-heap n) fs L
-  step-live (instr-free-chain n)   prog fs L = straight-live (instr-free-chain n) fs L
+  step-live (instr-free-chain n cf cl)   prog fs L = straight-live (instr-free-chain n cf cl) fs L
   step-live (instr-room n)         prog fs L = straight-live (instr-room n) fs L
   step-live (instr-ctrl (c-push r))      prog fs L = PP.push-keeps Live r fs (λ v _ → push-live v fs L) L
   step-live (instr-ctrl (c-keep r))      prog fs L = PP.push-keeps Live r fs (λ v _ → push-live v fs L) L

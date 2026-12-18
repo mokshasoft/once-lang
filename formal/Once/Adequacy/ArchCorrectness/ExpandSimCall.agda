@@ -72,7 +72,7 @@ module _ (C : Classes) (small : 3 + count C ≤ rec-size)
            (ks-pos : ∀ k → k ∈ ks → 1 ≤ k)
            (ks-sz  : ∀ k → k ∈ ks → Sz k)
            (sz     : ∀ q′ k → (Σ AbstractReg λ ar → fetch T q′ ≡ just (instr-alloc-heap ar k)) ⊎ (fetch T q′ ≡ just (instr-free-heap k)) → k ∈ ks)
-           (szc    : ∀ q′ k → fetch T q′ ≡ just (instr-free-chain k) → k ∈ ks)
+           (szc    : ∀ q′ k {cf cl} → fetch T q′ ≡ just (instr-free-chain k cf cl) → k ∈ ks)
            (nj     : ∀ q′ i m → fetch T q′ ≡ just i → JumpsTo i m → ¬ skip-label ≡ m)
            (nc     : ∀ q′ i f → fetch T q′ ≡ just i → FnCall i f → NotR (e-fn f))
            -- (plan 0.159) by call, an allocation writes Output, the routine's (Emit's `alloc-any` false)
@@ -216,7 +216,7 @@ module _ (C : Classes) (small : 3 + count C ≤ rec-size)
         where nope : ∀ {y} → HeapOpView y → ¬ instr-alloc-heap ar k ≡ site-call y
               nope (ho-alloc r′ k′) ()
               nope (ho-free k′)  ()
-              nope (ho-chain k′) ()
+              nope (ho-chain k′ _ _) ()
               nope {y} (ho-none h) e′ = clash (subst (λ z → site-call z ≡ z) (sym (trans e′ (site-none h))) (site-none h))
                 where clash : ¬ site-call (instr-alloc-heap ar k) ≡ instr-alloc-heap ar k
                       clash ()
@@ -226,7 +226,7 @@ module _ (C : Classes) (small : 3 + count C ≤ rec-size)
         where nope : ∀ {y} → HeapOpView y → ¬ instr-free-heap k ≡ site-call y
               nope (ho-alloc r′ k′) ()
               nope (ho-free k′)  ()
-              nope (ho-chain k′) ()
+              nope (ho-chain k′ _ _) ()
               nope {y} (ho-none h) e′ = clash (subst (λ z → site-call z ≡ z) (sym (trans e′ (site-none h))) (site-none h))
                 where clash : ¬ site-call (instr-free-heap k) ≡ instr-free-heap k
                       clash ()
@@ -255,13 +255,13 @@ module _ (C : Classes) (small : 3 + count C ≤ rec-size)
               go (w-own q′ i′ _ ft ei) = ⊥-elim (no-free k i′ ei)
 
       -- its chain frees: the program's own, at the sizes of `ks` (D640)
-      sz-chain′ : ∀ n k → fetch P′ n ≡ just (instr-free-chain k) → Sz k
-      sz-chain′ n k f = go (where-P′ n _ f)
-        where go : WhereP′ n (instr-free-chain k) → Sz k
+      sz-chain′ : ∀ n k {cf cl} → fetch P′ n ≡ just (instr-free-chain k cf cl) → Sz k
+      sz-chain′ n k {cf} {cl} f = go (where-P′ n _ f)
+        where go : WhereP′ n (instr-free-chain k cf cl) → Sz k
               go (w-start _ ())
               go (w-jmp _ ())
               go (w-rou j _ r) = ⊥-elim (no (rou ks j _ r))
-                where no : RouI ks (instr-free-chain k) → ⊥
+                where no : RouI ks (instr-free-chain k cf cl) → ⊥
                       no ()
               go (w-lab _ ())
               go (w-own q′ i′ _ ft ei) = ks-sz k (szc q′ k (trans ft (cong just (site-same ei (λ f ())))))

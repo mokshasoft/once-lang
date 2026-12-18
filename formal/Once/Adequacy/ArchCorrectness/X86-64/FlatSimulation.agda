@@ -2425,14 +2425,14 @@ block-step-out-z {hv} prog fs s cc h ft gk =
                ; pc-off = pco ; ret-eq = ret-eq cc ; code-eq = code-eq cc })
 
 -- D642: the chain free: no code; the correspondence is the generic `chain-compiled`
-block-step-free-chain : ∀ {hv : HeapView} prog fs s n → CompiledCorr hv prog fs s → halted (floc fs) ≡ false
-  → fetch prog (fpc fs) ≡ just (instr-free-chain n)
-  → FlatMachine.gate-ok {FS} (instr-free-chain n) (floc fs) (falloc fs) ≡ true
-  → LocState.faulted (floc (FlatMachine.straight-go {FS} (instr-free-chain n) fs)) ≡ false
-  → BlockStep hv prog fs s (instr-free-chain n)
-block-step-free-chain {hv} prog fs s n cc h ft g nf =
-  s , refl , subst (λ z → CompiledCorr hv prog z s) (sym (FlatMachine.straight-pass {FS} (instr-free-chain n) fs g))
-    (chain-compiled prog fs s n cc nf (trans (pc-off cc) (sym (trans (blk-off-suc prog (fpc fs) (instr-free-chain n) ft) (+-identityʳ _)))))
+block-step-free-chain : ∀ {hv : HeapView} prog fs s n {cf cl : AbstractReg} → CompiledCorr hv prog fs s → halted (floc fs) ≡ false
+  → fetch prog (fpc fs) ≡ just (instr-free-chain n cf cl)
+  → FlatMachine.gate-ok {FS} (instr-free-chain n cf cl) (floc fs) (falloc fs) ≡ true
+  → LocState.faulted (floc (FlatMachine.straight-go {FS} (instr-free-chain n cf cl) fs)) ≡ false
+  → BlockStep hv prog fs s (instr-free-chain n cf cl)
+block-step-free-chain {hv} prog fs s n {cf} {cl} cc h ft g nf =
+  s , refl , subst (λ z → CompiledCorr hv prog z s) (sym (FlatMachine.straight-pass {FS} (instr-free-chain n cf cl) fs g))
+    (chain-compiled prog fs s n {cf} {cl} cc nf (trans (pc-off cc) (sym (trans (blk-off-suc prog (fpc fs) (instr-free-chain n cf cl) ft) (+-identityʳ _)))))
 
 -- alloc-heap: `mov rax, r15 ; add r15, n*8` (2 steps) ↔ the abstract fresh block.
 -- THE view-EXTENDING step: the post-state correspondence holds at

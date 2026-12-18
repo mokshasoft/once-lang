@@ -670,6 +670,21 @@ wf-place r (p-at r′ k) ls alloc wf =
 wf-place r (p-rec k) ls alloc wf =
   wf-rec-store k (rec-gate alloc k) (reg-ok (regs ls) r) (readReg (regs ls) r) wf (rec-below (next-heap-ref alloc) k) (wf-regs wf r)
 
+-- D813: `l-link` stores the record's head word, a heap word, at the free cell's link: the head below the
+-- frontier (a well-formed record word), the cell a gated heap location of a register's pointer
+wf-link-val : ∀ {n ls} (r : AbstractReg) (mv : Maybe (StoredValue FS)) (bs : ℕ → ℕ)
+            → StoreWF n ls → svm-below n mv → StoreWF n (linkVal r mv ls bs)
+wf-link-val {n} {ls} r (just v) bs wf bv =
+  guard-keeps (StoreWF n) (reg-rd ls r) ls _ (wf-fault wf)
+    (wf-store-at-resolved bs free-link (heap-gate (sv-as-loc (readReg (regs ls) r))) v wf
+      (heap-gate-below n (sv-as-loc (readReg (regs ls) r)) (sv-as-loc-below n (readReg (regs ls) r) (wf-regs wf r))) bv)
+wf-link-val r nothing bs wf _ = wf-fault wf
+
+wf-link : ∀ {n ls} (r : AbstractReg) h (mloc : Maybe (ValueLocation FS)) (bs : ℕ → ℕ)
+        → StoreWF n ls → mloc-below n mloc → StoreWF n (linkRec r h mloc ls bs)
+wf-link r h (just loc) bs wf _ = wf-link-val r (readLoc _ loc) bs wf (readLoc-below loc wf)
+wf-link r h nothing    bs wf _ = wf-fault wf
+
 ------------------------------------------------------------------------
 -- ★ D628/D635: a register SigOp's answer is below the frontier. Its operands' words are (a register's,
 -- or a word in memory: a cell of a well-formed store), so their decoding's `Int` leaves are words, so
@@ -837,6 +852,7 @@ mutual
   wf-abstract (instr-list (l-bumpt r n)) ls alloc wf = wf-fresh-block r n ls alloc wf
   wf-abstract (instr-list l-fits) ls alloc wf = wf , ≤-refl
   wf-abstract (instr-list (l-room n)) ls alloc wf = wf , ≤-refl
+  wf-abstract (instr-list (l-link r h)) ls alloc wf = wf-link r h (rec-gate alloc h) (live-size alloc) wf (rec-below (next-heap-ref alloc) h) , ≤-refl
   wf-abstract (instr-reg-op (r-bit d)) ls alloc wf =
     wf-write-reg d (sv-nz (readReg (regs ls) d)) wf (sv-nz-below (next-heap-ref alloc) (readReg (regs ls) d)) , ≤-refl
   wf-abstract (instr-reg-op out-nz) ls alloc wf =
@@ -853,8 +869,8 @@ mutual
   wf-abstract (instr-reg-op (r-sigop {B = B} si as d)) ls alloc wf =
     wf-write-reg d _ (wf-rkill (FrameSemantics.fs-rkill FS si (ropndLits as)) wf) (rsig-below (next-heap-ref alloc) si (effect si) (fits-in-reg? B) (decodeM (SigOpInfo.baseA si) (opndWords ls as))
                           (dec-okM (SigOpInfo.baseA si) (opndWords ls as) (words-below ls as wf))) , ≤-refl
-  wf-abstract (instr-free-chain n) ls alloc wf =
-    wf-chainFree n (next-heap-ref alloc) (readReg (regs ls) Output) (readReg (regs ls) Input1) ls alloc wf
+  wf-abstract (instr-free-chain n f l) ls alloc wf =
+    wf-chainFree n (next-heap-ref alloc) (readReg (regs ls) f) (readReg (regs ls) l) ls alloc wf
 
   wf-trace : ∀ (t : AbstractTrace) (ls : LocState FS) (alloc : AllocState {FS})
            → StoreWF (next-heap-ref alloc) ls → Preserves ls alloc (exec-trace t ls alloc)
@@ -1046,7 +1062,7 @@ cl-step (instr-room n)           prog fs wf b = sv-mono (fclosure fs) (proj₂ (
 cl-step (instr-ctrl (c-branch-reg r z m)) prog fs wf b =
   cl-test (polar z (reg-test (falloc fs) (floc fs) r)) m prog fs b
 cl-step (instr-reg-op (r-sigop si as d)) prog fs wf b = cl-slot (instr-reg-op (r-sigop si as d)) fs wf b
-cl-step (instr-free-chain n)     prog fs wf b = cl-slot (instr-free-chain n) fs wf b
+cl-step (instr-free-chain n f l)     prog fs wf b = cl-slot (instr-free-chain n f l) fs wf b
 cl-step (instr-ctrl (c-push r))      prog fs wf b = PP.push-keeps (λ t → sv-below (next-heap-ref (falloc t)) (fclosure t)) r fs (λ _ _ → b) b
 cl-step (instr-ctrl (c-keep r))      prog fs wf b = PP.push-keeps (λ t → sv-below (next-heap-ref (falloc t)) (fclosure t)) r fs (λ _ _ → b) b
 cl-step (instr-ctrl (c-push-at r k)) prog fs wf b =
@@ -1090,7 +1106,7 @@ flat-wf-step (instr-room n)           prog fs wf = proj₁ (wf-abstract (instr-r
 flat-wf-step (instr-ctrl (c-branch-reg r z m)) prog fs wf =
   wf-test (polar z (reg-test (falloc fs) (floc fs) r)) m prog fs wf
 flat-wf-step (instr-reg-op (r-sigop si as d)) prog fs wf = wf-slot (instr-reg-op (r-sigop si as d)) fs wf
-flat-wf-step (instr-free-chain n)     prog fs wf = wf-slot (instr-free-chain n) fs wf
+flat-wf-step (instr-free-chain n f l)     prog fs wf = wf-slot (instr-free-chain n f l) fs wf
 flat-wf-step (instr-ctrl (c-push r))      prog fs wf =
   PP.push-keeps FlatWF r fs
     (λ v e → wf-push v fs (subst (svm-below (next-heap-ref (falloc fs))) e (opnd-below (floc fs) (ro-reg r) wf)) wf) (wf-fault wf)

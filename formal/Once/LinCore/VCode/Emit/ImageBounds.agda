@@ -36,6 +36,7 @@ import Once.LinCore.VCode.Emit.ImageFacts
 import Once.LinCore.VCode.Compile.Emit
 import Once.LinCore.VCode.Compile.Bounds
 import Once.LinCore.VCode.Compile.High
+import Once.LinCore.VCode.Compile.Alloc
 import Data.Bool.ListAction
 open import Data.Empty using (⊥)
 open import Data.Sum.Base using (_⊎_; inj₁; inj₂)
@@ -83,9 +84,9 @@ module ImageHeld (ldConst : ∀ {b} → Lit b → AbstractInstr) (ld : LdC ldCon
       go true  refl = held-run (boundE (VFun.name f)) (rest f) (funsC fs) (restNE f) hd₁
       go false e′   = let p = held-past (boundE (VFun.name f)) (rest f) (funsC fs) hd₁ in funs-held (proj₁ p) fs q (proj₂ p) e′
 
-  -- ★ the bounds checked (`Compile.High.heldP`), at any code: each function's parameters, and the code itself
+  -- ★ the bounds checked (`Compile.High.heldP`), at any code: each function's parameters (D814: from `Gp argBase`), and the code itself
   fits : VFun ℕ → Bool
-  fits f = (Data.List.Base.length (VFun.params f) Data.Nat.⊓ k) Data.Nat.≤ᵇ boundE (VFun.name f)
+  fits f = ((Once.LinCore.VCode.Compile.Alloc.argBase fmt Data.Nat.+ Data.List.Base.length (VFun.params f)) Data.Nat.⊓ k) Data.Nat.≤ᵇ boundE (VFun.name f)
 
   params-of : ∀ mainF VP p → heldP H mainF VP p ≡ true → Data.Bool.ListAction.all fits VP ≡ true
   params-of mainF VP p = ∧-l (Data.Bool.ListAction.all fits VP)
@@ -109,8 +110,8 @@ module ImageHeld (ldConst : ∀ {b} → Lit b → AbstractInstr) (ld : LdC ldCon
 
     body-held : ∀ q {F} → findFn VP q ≡ just F → Within F (body F)
     body-held q {F} e =
-      ++⁻ʳ (if inRegsN (Data.List.Base.length (VFun.params F))
-            then InFun.regsToNames (VFun.name F) (bufOf F) (frOf F) (colOf F) [] (VFun.params F)
+      ++⁻ʳ (if Once.LinCore.VCode.Compile.Emit.Emit.argsInRegs fmt ldConst k ro (Data.List.Base.length (VFun.params F))
+            then InFun.regsToNames (VFun.name F) (bufOf F) (frOf F) (colOf F) [] (Once.LinCore.VCode.Compile.Alloc.argBase fmt) (VFun.params F)
             else InFun.paramsIn (VFun.name F) (bufOf F) (frOf F) (colOf F) [] 0 (VFun.params F))
         (++⁻ʳ (saveIf (inRegsN (retsF F)) (bufOf F)) (fun-held q e))
 

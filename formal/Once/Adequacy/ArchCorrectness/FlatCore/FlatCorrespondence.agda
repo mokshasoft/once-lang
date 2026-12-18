@@ -3239,10 +3239,10 @@ sim-store-rec-dead {hv} r k fs s s' {w} corr rg nok lt sm =
 -- (`chain-heap`): a cell it leaves is one it was given. Its code is none, so the
 -- machine state is the one before.
 ------------------------------------------------------------------------
-chain-corr : ∀ {hv : HeapView} {fs : FlatState} {s : State} n → FlatCorr hv fs s
-           → LocState.faulted (floc (straight-go (instr-free-chain n) fs)) ≡ false
-           → FlatCorr hv (straight-go (instr-free-chain n) fs) s
-chain-corr {hv} {fs} {s} n corr nf = record
+chain-corr : ∀ {hv : HeapView} {fs : FlatState} {s : State} n {cf cl} → FlatCorr hv fs s
+           → LocState.faulted (floc (straight-go (instr-free-chain n cf cl) fs)) ≡ false
+           → FlatCorr hv (straight-go (instr-free-chain n cf cl) fs) s
+chain-corr {hv} {fs} {s} n {cf} {cl} corr nf = record
   { in1-eq = λ ok → trans (in1-eq corr (subst (λ R → reg-ok R Input1 ≡ true) r-eq ok)) (cong (λ R → enc-sv hv (readReg R Input1)) (sym r-eq))
   ; out-eq = λ ok → trans (out-eq corr (subst (λ R → reg-ok R Output ≡ true) r-eq ok)) (cong (λ R → enc-sv hv (readReg R Output)) (sym r-eq))
   ; gp-eq = λ i re ok → trans (gp-eq corr i re (subst (λ R → reg-ok R (Gp i) ≡ true) r-eq ok))
@@ -3263,8 +3263,8 @@ chain-corr {hv} {fs} {s} n corr nf = record
   where
     al = falloc fs
     N = next-heap-ref al
-    O = readReg (regs (floc fs)) Output
-    I = readReg (regs (floc fs)) Input1
+    O = readReg (regs (floc fs)) cf
+    I = readReg (regs (floc fs)) cl
     r-eq : regs (proj₁ (AbstractExec.chainFree {FS} n N O I (floc fs) al)) ≡ regs (floc fs)
     r-eq = AbstractExec.chain-keeps {FS} regs (λ _ _ → refl) (λ _ → refl) n N O I (floc fs) al
     st-eq : stackMem (proj₁ (AbstractExec.chainFree {FS} n N O I (floc fs) al)) ≡ stackMem (floc fs)

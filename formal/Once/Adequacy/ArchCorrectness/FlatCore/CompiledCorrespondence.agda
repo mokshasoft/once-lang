@@ -215,17 +215,17 @@ open CompiledCorr
 
 -- ★ D642: a chain free that did not fault keeps the correspondence at the same
 -- machine state (no code), its pc the next block's
-chain-compiled : ∀ {hv : HeapView} prog fs s n → CompiledCorr hv prog fs s
-               → LocState.faulted (floc (FlatMachine.straight-go {FS} (instr-free-chain n) fs)) ≡ false
+chain-compiled : ∀ {hv : HeapView} prog fs s n {cf cl : AbstractReg} → CompiledCorr hv prog fs s
+               → LocState.faulted (floc (FlatMachine.straight-go {FS} (instr-free-chain n cf cl) fs)) ≡ false
                → xpc s ≡ blk-off prog (suc (fpc fs))
-               → CompiledCorr hv prog (FlatMachine.straight-go {FS} (instr-free-chain n) fs) s
-chain-compiled {hv} prog fs s n cc nf pc′ = record
-  { dataCorr = CFC.chain-corr n (dataCorr cc) nf
+               → CompiledCorr hv prog (FlatMachine.straight-go {FS} (instr-free-chain n cf cl) fs) s
+chain-compiled {hv} prog fs s n {cf} {cl} cc nf pc′ = record
+  { dataCorr = CFC.chain-corr n {cf} {cl} (dataCorr cc) nf
   ; pc-off = pc′
   ; ret-eq = Relation.Binary.PropositionalEquality.subst
                (λ a → RetAddrs (blk-off prog) (memory s) (link-claim s) (flink fs) (frames-of a) (fret fs))
                (sym (Data.Product.proj₂ (AbstractExec.chain-alloc {FS} n (next-heap-ref (falloc fs))
-                       (readReg (regs (floc fs)) Output) (readReg (regs (floc fs)) Input1) (floc fs) (falloc fs))))
+                       (readReg (regs (floc fs)) cf) (readReg (regs (floc fs)) cl) (floc fs) (falloc fs))))
                (ret-eq cc)
   ; code-eq = code-eq cc }
 
@@ -470,12 +470,12 @@ record BlockSteps (zf-ok : State → Reg → Set) : Set₁ where
       → BlockStep hv prog fs s (instr-free-heap n)
     -- D642: a chain free past its gate that did not fault (no code on any arch)
     bs-free-chain :
-      ∀ {hv : HeapView} prog fs s n → CompiledCorr hv prog fs s
+      ∀ {hv : HeapView} prog fs s n {cf cl} → CompiledCorr hv prog fs s
       → halted (floc fs) ≡ false
-      → fetch prog (fpc fs) ≡ just (instr-free-chain n)
-      → FlatMachine.gate-ok {FS} (instr-free-chain n) (floc fs) (falloc fs) ≡ true
-      → LocState.faulted (floc (FlatMachine.straight-go {FS} (instr-free-chain n) fs)) ≡ false
-      → BlockStep hv prog fs s (instr-free-chain n)
+      → fetch prog (fpc fs) ≡ just (instr-free-chain n cf cl)
+      → FlatMachine.gate-ok {FS} (instr-free-chain n cf cl) (floc fs) (falloc fs) ≡ true
+      → LocState.faulted (floc (FlatMachine.straight-go {FS} (instr-free-chain n cf cl) fs)) ≡ false
+      → BlockStep hv prog fs s (instr-free-chain n cf cl)
     -- D643/D644: a register SigOp past its gate: its operand words decode as its argument, its
     -- destination is a register the target has, and its body is a chain the target computes inline
     bs-r-sigop : RSigopStep
@@ -747,6 +747,14 @@ record BlockSteps (zf-ok : State → Reg → Set) : Set₁ where
       → fetch prog (fpc fs) ≡ just (instr-reg-op out-z)
       → FlatMachine.gate-ok {FS} (instr-reg-op out-z) (floc fs) (falloc fs) ≡ true
       → BlockStep hv prog fs s (instr-reg-op out-z)
+    -- D813: the chain's link — the record's word `w` (the free list's head) into the freed cell's link, past its gate
+    -- (the cell's register read, D641)
+    bs-link :
+      ∀ {hv : HeapView} prog fs s r w → CompiledCorr hv prog fs s
+      → halted (floc fs) ≡ false
+      → fetch prog (fpc fs) ≡ just (instr-list (l-link r w))
+      → FlatMachine.gate-ok {FS} (instr-list (l-link r w)) (floc fs) (falloc fs) ≡ true
+      → BlockStep hv prog fs s (instr-list (l-link r w))
     -- (plan 0.159) the scratch registers other than `d` dropped: a ghost, no code (`dead-compiled`)
     bs-r-dead :
       ∀ {hv : HeapView} prog fs s d → CompiledCorr hv prog fs s

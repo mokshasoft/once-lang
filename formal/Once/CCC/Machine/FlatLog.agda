@@ -142,9 +142,9 @@ module LogPres {FS : FrameSemantics} where
   exec-abstract-log (instr-free-heap n)      _ s alloc = refl
   exec-abstract-log (instr-room n)      _ s alloc = refl
   -- D633: the chain free writes the heap, or faults
-  exec-abstract-log (instr-free-chain n) _ s alloc = chain-keeps log (λ _ _ → refl) (λ _ → refl) n (AllocState.next-heap-ref alloc) (readReg (regs s) Output) (readReg (regs s) Input1) s alloc
+  exec-abstract-log (instr-free-chain n cf cl) _ s alloc = chain-keeps log (λ _ _ → refl) (λ _ → refl) n (AllocState.next-heap-ref alloc) (readReg (regs s) cf) (readReg (regs s) cl) s alloc
   exec-abstract-log (instr-ctrl c)           _ s alloc = refl
-  exec-abstract-log (instr-list k)           _ s alloc = Once.CCC.Machine.ListOpKeeps.list-keeps log (λ _ _ → refl) k s alloc
+  exec-abstract-log (instr-list k)           _ s alloc = Once.CCC.Machine.ListOpKeeps.list-keeps log (λ _ _ → refl) (λ _ _ _ → refl) (λ _ → refl) k s alloc
 
   -- The control helpers of the flat machine, by their own cases.
   private
@@ -224,9 +224,9 @@ module LogPres {FS : FrameSemantics} where
   flat-exec-instr-log (instr-reg-op (r-sigop si as d)) lf prog fs =
     straight-keeps (λ t → flog t ≡ flog fs) (instr-reg-op (r-sigop si as d)) fs
       (exec-abstract-log (instr-reg-op (r-sigop si as d)) lf (floc fs) (falloc fs)) refl
-  flat-exec-instr-log (instr-free-chain n)     lf prog fs =
-    straight-keeps (λ t → flog t ≡ flog fs) (instr-free-chain n) fs
-      (exec-abstract-log (instr-free-chain n) lf (floc fs) (falloc fs)) refl
+  flat-exec-instr-log (instr-free-chain n cf cl)     lf prog fs =
+    straight-keeps (λ t → flog t ≡ flog fs) (instr-free-chain n cf cl) fs
+      (exec-abstract-log (instr-free-chain n cf cl) lf (floc fs) (falloc fs)) refl
   -- plan 0.159: the words pushed, the free list held in the loop's registers
   flat-exec-instr-log (instr-ctrl (c-push r))      _ prog fs = PP.push-keeps (λ t → flog t ≡ flog fs) r fs (λ _ _ → refl) refl
   flat-exec-instr-log (instr-ctrl (c-keep r))      _ prog fs = PP.push-keeps (λ t → flog t ≡ flog fs) r fs (λ _ _ → refl) refl

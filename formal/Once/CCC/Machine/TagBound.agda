@@ -62,5 +62,5 @@ tag-load (instr-reg-op _)               t = tt
 tag-load (instr-ctrl _)                 t = tt
 tag-load (instr-free-heap _)            t = tt
 tag-load (instr-room _)                 t = tt
-tag-load (instr-free-chain _)           t = tt
+tag-load (instr-free-chain _ _ _)           t = tt
 tag-load (instr-list _)                 t = tt

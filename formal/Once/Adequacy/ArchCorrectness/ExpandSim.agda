@@ -70,7 +70,7 @@ module _ (C : Classes) (small : 3 + count C ≤ rec-size)
 
   module _ (sz-alloc : ∀ n r k → fetch P n ≡ just (instr-alloc-heap r k) → Sz k)
            (sz-free  : ∀ n k → fetch P n ≡ just (instr-free-heap k) → Sz k)
-           (sz-chain : ∀ n k → fetch P n ≡ just (instr-free-chain k) → Sz k)
+           (sz-chain : ∀ n k {cf cl} → fetch P n ≡ just (instr-free-chain k cf cl) → Sz k)
            (img      : ∀ n m → fetch P n ≡ just (instr-ctrl (c-label m)) → ImgL m)
            (jmp-lbl  : ∀ n m → fetch P n ≡ just (instr-ctrl (c-jmp m)) → ImgL m)
            (br-lbl   : ∀ n m → fetch P n ≡ just (instr-ctrl (c-branch-tag-zero m)) → ImgL m)

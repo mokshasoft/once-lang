@@ -69,7 +69,7 @@ private
     where go : ∀ {j} → HeapOpView j → Called j
           go (ho-alloc ar k) = c-alloc k
           go (ho-free k)  = c-free k
-          go (ho-chain k) = c-same refl
+          go (ho-chain k _ _) = c-same refl
           go (ho-none h)  = c-same (site-none h)
 
   image-site : ∀ i → ImageI i → ImageI (site-call i)

@@ -269,7 +269,7 @@ headView (instr-ctrl (c-branch-reg (cd-zf r) true m)) = hv-plain refl (λ _ _ _ 
 headView (instr-ctrl (c-branch-reg (cd-zf r) false m)) = hv-plain refl (λ _ _ _ → refl) (λ _ _ _ → refl)
 -- (plan 0.165 C1) the compare-and-branch: `cmp; jcc`
 headView (instr-ctrl (c-branch-reg (cd-cmp o r x) z m)) = hv-plain refl (λ _ _ _ → refl) (λ _ _ _ → refl)
-headView (instr-free-chain _) = hv-plain refl (λ _ _ _ → refl) (λ _ _ _ → refl)
+headView (instr-free-chain _ _ _) = hv-plain refl (λ _ _ _ → refl) (λ _ _ _ → refl)
 
 ------------------------------------------------------------------------
 -- …and that is the whole arch-specific surface. The block-offset machinery,

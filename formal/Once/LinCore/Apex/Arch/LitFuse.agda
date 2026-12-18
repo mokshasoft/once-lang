@@ -238,7 +238,7 @@ module Syms (bs : List Once.Arith.Machine.IR.ArithBlock) (b : ℕ) {T T′ : Abs
   refI (instr-reg-op _)                    x = x
   refI (instr-free-heap _)                 x = x
   refI (instr-room _)                      x = x
-  refI (instr-free-chain _)                x = x
+  refI (instr-free-chain _ _ _)                x = x
 
   private
     refs-kin : ∀ {t t′} → Pointwise Kin t t′ → All I.RefI t → All I′.RefI t′

@@ -264,8 +264,8 @@ module JointRet (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ �
 
   -- the caller's code after the call, of its results' count
   callBack-eq : ∀ (P : FunP) rs b → inRegsN (length rs) ≡ b
-              → CE.callBack P rs ≡ (if b then CE.regsToNames P rs else CE.fromBuf P 0 rs)
-  callBack-eq P rs b q = cong (λ c → if c then CE.regsToNames P rs else CE.fromBuf P 0 rs) q
+              → CE.callBack P rs ≡ (if b then CE.regsToNames P 0 rs else CE.fromBuf P 0 rs)
+  callBack-eq P rs b q = cong (λ c → if c then CE.regsToNames P 0 rs else CE.fromBuf P 0 rs) q
 
   ≤ᵇ-≤ : ∀ a b → (a Data.Nat.≤ᵇ b) ≡ true → a ≤ b
   ≤ᵇ-≤ a b q = Data.Nat.Properties.≤ᵇ⇒≤ a b (subst Data.Bool.T (sym q) tt)
@@ -275,8 +275,8 @@ module JointRet (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ �
             → gets e xs ≡ just ws → frm ≡ FR → fb ≡ FR
             → length (Susp.sres sp) ≡ length ws → length ws ≤ FunP.B (Top.P (chain-inv Fr))
             → length xs ≤ B → 0 < FunP.B (Top.P (chain-inv Fr)) → inRegsN (length xs) ≡ true
-            → At image (fpc fs) (namesToRegs xs ++ instr-ctrl (c-ret fb) ∷ [])
-            → All (Bounded.Bl H k h₀) (namesToRegs xs ++ instr-ctrl (c-ret fb) ∷ [])
+            → At image (fpc fs) (namesToRegs 0 xs ++ instr-ctrl (c-ret fb) ∷ [])
+            → All (Bounded.Bl H k h₀) (namesToRegs 0 xs ++ instr-ctrl (c-ret fb) ∷ [])
             → Σ ℕ λ M → Σ FlatState λ fs′ → Σ (FlatSteps image M fs fs′) λ ch
               → stepS VP (vstate frm bl (ret xs) e m (sp ∷ st)) ≡ back sp ws m st
                 × CJ.Run (Top.P (chain-inv Fr)) (back sp ws m st) fs′ × Frames (FunP.B (Top.P (chain-inv Fr))) (keepsA (Top.P (chain-inv Fr))) (FunP.h (Top.P (chain-inv Fr))) st fs′
@@ -293,23 +293,23 @@ module JointRet (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ �
       BP = FunP.B P
       al = falloc fs
       cr = instr-ctrl (c-ret fb)
-      t₂ = namesToRegs xs
+      t₂ = namesToRegs 0 xs
       lw : length xs ≡ length ws
       lw = gets-len e xs g
       bf : ∀ j′ → j′ < suc B → (j′ <ᵇ AllocState.frame-slots al) ≡ true
       bf j′ lt = subst (λ z → (j′ <ᵇ z) ≡ true) (sym (Run.slots Rn)) (bufit j′ lt)
-      TR = RegStep.toRegs-core ldConst k ro B owner fb col us xs ws m fs (Run.rel Rn) (Run.runs Rn) (fits fs (Run.slots Rn)) bf lxB (≤ᵇ-≤ (length xs) k rq) (FunP.kgp P)
+      TR = RegStep.toRegs-core ldConst k ro B owner fb col us 0 xs ws m fs (Run.rel Rn) (Run.runs Rn) (fits fs (Run.slots Rn)) bf lxB (≤ᵇ-≤ (length xs) k rq) (FunP.kgp P)
                           (gets-rd e xs {ws} {fs} {xs} g (λ n mn → mn) (Run.names Rn))
       fs₂ = runS t₂ fs
       F₂ : Flat fs fs₂ (length t₂)
-      F₂ = straight-flat t₂ fs (λ _ → At-++ˡ image (fpc fs) t₂ (cr ∷ []) at₀) (RegForms.toRegs-all ldConst k ro B owner fb col us LS xs) (RegForms.toRegs-all ldConst k ro B owner fb col us LK xs)
+      F₂ = straight-flat t₂ fs (λ _ → At-++ˡ image (fpc fs) t₂ (cr ∷ []) at₀) (RegForms.toRegs-all ldConst k ro B owner fb col us LS 0 xs) (RegForms.toRegs-all ldConst k ro B owner fb col us LK 0 xs)
       h₂ = RegStep.ToRegs.runs TR
       al₂ : falloc fs₂ ≡ al
       al₂ = RegStep.ToRegs.alloc TR
       ne′ : ¬ cur al ≡ f
       ne′ q = ≺-irrefl (subst (cur al ≺_) (sym q) (Top.lt T))
       oth₂ : Other (cur al) (floc fs) (floc fs₂)
-      oth₂ = runS-other t₂ fs (keeps-cur (RegForms.toRegs-all ldConst k ro B owner fb col us LK xs)) (free-run t₂ (RegStep.toRegs-free ldConst k ro B owner fb col us (TB.toBuf-free 0) xs) fs)
+      oth₂ = runS-other t₂ fs (keeps-cur (RegForms.toRegs-all ldConst k ro B owner fb col us LK 0 xs)) (free-run t₂ (RegStep.toRegs-free ldConst k ro B owner fb col us (TB.toBuf-free 0) 0 xs) fs)
       -- ★ the return
       fetch-ret : fetch image (fpc fs₂) ≡ just cr
       fetch-ret = subst (λ p → fetch image p ≡ just cr) (trans (Data.Nat.Properties.+-identityʳ _) (sym (Flat.e-pc F₂ h₂)))
@@ -349,10 +349,10 @@ module JointRet (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ �
       ab₃ : Kept k h₀ (LocState.regs (floc fs)) (LocState.regs (floc fs₃))
       ab₃ = Bounded.kept-run H k t₂ fs (++⁻ˡ t₂ bl₀)
       nmC = names-back {fs = fs} T fs₃ cur₃ ab₃ (λ c₁ → wkf _)
-      FR′ = RegStep.fromRegs-core ldConst k ro (FunP.B P) (FunP.owner P) (FunP.fb P) (FunP.col P) (FunP.us P) rs ws m″ fs₃ e′ (minusN (proj₁ (CW.walk P c)) rs) (proj₁ (CW.walk P c)) R₃ h₂ (CJ.fits P fs₃ slt₃) bf₃
+      FR′ = RegStep.fromRegs-core ldConst k ro (FunP.B P) (FunP.owner P) (FunP.fb P) (FunP.col P) (FunP.us P) 0 rs ws m″ fs₃ e′ (minusN (proj₁ (CW.walk P c)) rs) (proj₁ (CW.walk P c)) R₃ h₂ (CJ.fits P fs₃ slt₃) bf₃
               lrB (subst (_≤ k) (sym lrw) (≤ᵇ-≤ (length xs) k rq)) (FunP.kgp P) lr (regs-hold fs₂ fs₃ refl 0 ws (RegStep.ToRegs.held TR)) nmC
               (λ n m₁ nd → mem-minus n (proj₁ (CW.walk P c)) rs m₁ nd) (SavedAt.rsep S) (SavedAt.rdist S)
-      t₄ = CE.regsToNames P rs
+      t₄ = CE.regsToNames P 0 rs
       fs₄ = runS t₄ fs₃
       code = proj₁ (CE.codeC P (FunP.ps P) (SavedAt.nx S) (SavedAt.lab S) c)
       at₃ : At image rpc (t₄ ++ code)
@@ -366,17 +366,17 @@ module JointRet (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ �
       LKP : CO.LSQ P Keeps
       LKP = record { q-ld = kp-load ; q-st = kp-store ; q-sig = λ si → keeps-of (instr-sigop si) (λ _ _ → refl) (λ _ _ → refl) }
       F₄ : CJ.Flat P fs₃ fs₄ (length t₄)
-      F₄ = CJ.straight-flat P t₄ fs₃ (λ _ → At-++ˡ image rpc t₄ _ at₃) (RegForms.fromRegs-all ldConst k ro (FunP.B P) (FunP.owner P) (FunP.fb P) (FunP.col P) (FunP.us P) LSP rs) (RegForms.fromRegs-all ldConst k ro (FunP.B P) (FunP.owner P) (FunP.fb P) (FunP.col P) (FunP.us P) LKP rs)
+      F₄ = CJ.straight-flat P t₄ fs₃ (λ _ → At-++ˡ image rpc t₄ _ at₃) (RegForms.fromRegs-all ldConst k ro (FunP.B P) (FunP.owner P) (FunP.fb P) (FunP.col P) (FunP.us P) LSP 0 rs) (RegForms.fromRegs-all ldConst k ro (FunP.B P) (FunP.owner P) (FunP.fb P) (FunP.col P) (FunP.us P) LKP 0 rs)
       h₄ = RegStep.FromRegs.runs FR′
       al₄ : falloc fs₄ ≡ falloc fs₃
       al₄ = RegStep.FromRegs.alloc FR′
-      Kc = keeps-cur (RegForms.fromRegs-all ldConst k ro (FunP.B P) (FunP.owner P) (FunP.fb P) (FunP.col P) (FunP.us P) LKP rs)
+      Kc = keeps-cur (RegForms.fromRegs-all ldConst k ro (FunP.B P) (FunP.owner P) (FunP.fb P) (FunP.col P) (FunP.us P) LKP 0 rs)
       eb : LocState.stackMem (floc fs₄) f BP ≡ LocState.stackMem (floc fs) f BP
       eb = trans (subst (λ q → LocState.stackMem (floc fs₄) q BP ≡ LocState.stackMem (floc fs₃) q BP) cur₃
-                        (runS-slot BP t₄ fs₃ Kc (freeB-run BP t₄ (RegStep.fromRegs-freeB ldConst k ro (FunP.B P) (FunP.owner P) (FunP.fb P) (FunP.col P) (FunP.us P) bpP rs lrB (CF.fromBuf-freeB P 0 rs)) fs₃)))
+                        (runS-slot BP t₄ fs₃ Kc (freeB-run BP t₄ (RegStep.fromRegs-freeB ldConst k ro (FunP.B P) (FunP.owner P) (FunP.fb P) (FunP.col P) (FunP.us P) bpP 0 rs lrB (CF.fromBuf-freeB P 0 rs)) fs₃)))
                  (wkf BP)
       ea : ∀ g′ j → f ≺ g′ → LocState.stackMem (floc fs₄) g′ j ≡ LocState.stackMem (floc fs) g′ j
-      ea g′ j lt = trans (runS-other t₄ fs₃ Kc (free-run t₄ (RegStep.fromRegs-free ldConst k ro (FunP.B P) (FunP.owner P) (FunP.fb P) (FunP.col P) (FunP.us P) (CF.fromBuf-free P 0) rs) fs₃) g′ j
+      ea g′ j lt = trans (runS-other t₄ fs₃ Kc (free-run t₄ (RegStep.fromRegs-free ldConst k ro (FunP.B P) (FunP.owner P) (FunP.fb P) (FunP.col P) (FunP.us P) (CF.fromBuf-free P 0) 0 rs) fs₃) g′ j
                                      (λ q → ≺-irrefl (subst (_≺ g′) (trans (sym cur₃) q) lt)))
                          (oth₂ g′ j (λ q → ≺-irrefl (subst (_≺ g′) q (≺-trans (Top.lt T) lt))))
       CB = caller-back xs frm bl e m sp st fs Rn T g lr t₄ fs₃ fs₄ refl at₃ fall₃ bl₃ ab₃ refl F₄ (RegStep.FromRegs.rel FR′) h₄
@@ -535,8 +535,8 @@ module JointRet (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ �
            → length (Susp.sres sp) ≡ length ws → length ws ≤ FunP.B (Top.P (chain-inv Fr))
            → length xs ≤ B → 0 < FunP.B (Top.P (chain-inv Fr)) → (inRegsN (length xs) ≡ false → a ≡ false)
            → ∀ b → inRegsN (length xs) ≡ b
-           → At image (fpc fs) ((if b then namesToRegs xs else instr-load (s-word (p-slot B)) Input1 ∷ retOut 0 xs) ++ instr-ctrl (c-ret fb) ∷ [])
-           → All (Bounded.Bl H k h₀) ((if b then namesToRegs xs else instr-load (s-word (p-slot B)) Input1 ∷ retOut 0 xs) ++ instr-ctrl (c-ret fb) ∷ [])
+           → At image (fpc fs) ((if b then namesToRegs 0 xs else instr-load (s-word (p-slot B)) Input1 ∷ retOut 0 xs) ++ instr-ctrl (c-ret fb) ∷ [])
+           → All (Bounded.Bl H k h₀) ((if b then namesToRegs 0 xs else instr-load (s-word (p-slot B)) Input1 ∷ retOut 0 xs) ++ instr-ctrl (c-ret fb) ∷ [])
             → Σ ℕ λ M → Σ FlatState λ fs′ → Σ (FlatSteps image M fs fs′) λ ch
               → stepS VP (vstate frm bl (ret xs) e m (sp ∷ st)) ≡ back sp ws m st
                 × CJ.Run (Top.P (chain-inv Fr)) (back sp ws m st) fs′ × Frames (FunP.B (Top.P (chain-inv Fr))) (keepsA (Top.P (chain-inv Fr))) (FunP.h (Top.P (chain-inv Fr))) st fs′

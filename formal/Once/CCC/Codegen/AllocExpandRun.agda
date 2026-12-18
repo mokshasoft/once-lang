@@ -189,6 +189,50 @@ module _ (prog : AbstractTrace) where
                                          ; fpc = suc (fpc x) }) ib)
                    (cong (λ l → record x { floc = l ; fpc = suc (fpc x) }) (dyn-write (floc x) (heap-loc (mkHeapRef b) 0) (readReg (LocState.regs (floc x)) Output))))))
 
+  -- D813: the record's word `k`, written from any register `r` the machine has and the run wrote
+  run-store-rec-r : ∀ x r k n → AllocState.next-heap-ref (falloc x) ≡ suc n → regRd (floc x) r ≡ true
+                  → LocState.halted (floc x) ≡ false → fetch prog (fpc x) ≡ just (instr-store r (p-rec k))
+                  → FlatSteps prog 1 x (record x { floc = writeLocToHeap (floc x) (rec-loc k) (readReg (LocState.regs (floc x)) r)
+                                                 ; fpc = suc (fpc x) })
+  run-store-rec-r x r k n nx rd h f =
+    one h f (trans (cong (λ g → record x { floc = AbstractExec.reg-guard {FS} g (floc x) (AbstractExec.store-place {FS} r (p-rec k) (floc x) (falloc x))
+                                         ; fpc = suc (fpc x) }) (cong (Data.Bool.Base._∧ true) (∧-l (regIn FS r) _ rd)))
+            (trans (cong (λ m → record x { floc = ExecFinal.rec-store {FS} k (ExecFinal.rec-at {FS} m k) (reg-ok (LocState.regs (floc x)) r) (readReg (LocState.regs (floc x)) r) (floc x)
+                                         ; fpc = suc (fpc x) }) nx)
+            (trans (cong (λ b → record x { floc = ExecFinal.rec-store {FS} k (just (AtDynamic (rec-loc k))) b (readReg (LocState.regs (floc x)) r) (floc x)
+                                         ; fpc = suc (fpc x) }) (∧-r (regIn FS r) _ rd))
+                   (cong (λ l → record x { floc = l ; fpc = suc (fpc x) }) (rs-put (floc x) k true (readReg (LocState.regs (floc x)) r))))))
+    where
+      ∧-l : ∀ a b → (a Data.Bool.Base.∧ b) ≡ true → a ≡ true
+      ∧-l true b _ = refl
+      ∧-r : ∀ a b → (a Data.Bool.Base.∧ b) ≡ true → b ≡ true
+      ∧-r true b e = e
+
+  -- D813: `l-link r h`: the record's word `h` (holding `v`) into the first word of `r`'s block (live to the store gate)
+  run-link : ∀ x r h n b v → AllocState.next-heap-ref (falloc x) ≡ suc n → LocState.halted (floc x) ≡ false
+           → fetch prog (fpc x) ≡ just (instr-list (l-link r h)) → LocState.heapMem (floc x) (rec-loc h) ≡ just v
+           → regRd (floc x) r ≡ true → readReg (LocState.regs (floc x)) r ≡ blk b
+           → ExecFinal.in-block? {FS} (ExecFinal.live-size {FS} (falloc x)) (AtDynamic (heap-loc (mkHeapRef b) 0)) ≡ true
+           → FlatSteps prog 1 x (record x { floc = writeLocToHeap (floc x) (heap-loc (mkHeapRef b) 0) v ; fpc = suc (fpc x) })
+  run-link x r h n b v nx h₀ f hd rd ir ib =
+    one h₀ f (trans (cong (λ g → FlatMachine.straight-at {FS} g (instr-list (l-link r h)) x) (∧-r (regIn FS r) _ rd))
+             (trans (cong (λ m → record x { floc = AbstractExec.linkRec {FS} r h (ExecFinal.rec-at {FS} m h) (floc x) (ExecFinal.live-size {FS} (falloc x))
+                                          ; fpc = suc (fpc x) }) nx)
+             (trans (cong (λ mv → record x { floc = AbstractExec.linkVal {FS} r mv (floc x) (ExecFinal.live-size {FS} (falloc x)) ; fpc = suc (fpc x) }) hd)
+             (trans (cong (λ g → record x { floc = AbstractExec.reg-guard {FS} g (floc x)
+                                                     (ExecFinal.exec-store-at-resolved {FS} (ExecFinal.live-size {FS} (falloc x)) free-link
+                                                        (ExecFinal.heap-gate {FS} (sv-as-loc (readReg (LocState.regs (floc x)) r))) v (floc x))
+                                          ; fpc = suc (fpc x) }) rd)
+             (trans (cong (λ w → record x { floc = ExecFinal.exec-store-at-resolved {FS} (ExecFinal.live-size {FS} (falloc x)) free-link
+                                                     (ExecFinal.heap-gate {FS} (sv-as-loc w)) v (floc x)
+                                          ; fpc = suc (fpc x) }) ir)
+             (trans (cong (λ g → record x { floc = ExecFinal.exec-store-in-block {FS} g (AtDynamic (heap-loc (mkHeapRef b) 0)) v (floc x)
+                                          ; fpc = suc (fpc x) }) ib)
+                    (cong (λ l → record x { floc = l ; fpc = suc (fpc x) }) (dyn-write (floc x) (heap-loc (mkHeapRef b) 0) v))))))))
+    where
+      ∧-r : ∀ a b → (a Data.Bool.Base.∧ b) ≡ true → b ≡ true
+      ∧-r true b e = e
+
   -- a register's branch, by its test's answer
   run-branch-taken : ∀ x c z l j → FlatMachine.polar {FS} z (FlatMachine.reg-test {FS} (falloc x) (floc x) c) ≡ just true
                    → find-label prog l ≡ just j

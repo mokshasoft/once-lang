@@ -88,7 +88,7 @@ private
     where go : ∀ {x} → HeapOpView x → i ≡ site-call x → Falls x
           go (ho-alloc r k) _  = (λ _ ()) , (λ _ ()) , (λ ())
           go (ho-free k)  _  = (λ _ ()) , (λ _ ()) , (λ ())
-          go (ho-chain k) _  = (λ _ ()) , (λ _ ()) , (λ ())
+          go (ho-chain k _ _) _ = (λ _ ()) , (λ _ ()) , (λ ())
           go (ho-none h)  e′ = subst Falls (trans e′ (site-none h)) fa
 
   ol-call : ∀ {i l f} → i ≡ instr-ctrl (c-call-fn f) → once-label-of i ≡ just l → ⊥
@@ -231,10 +231,10 @@ module _ (ks : List ℕ) (b₀ rsv : ℕ) (T₀ : AbstractTrace) where
         trans (cong lf (just-of (trans (sym fj) (find-free k (sz q k (inj₂ ft))))))
               (on-rou L.leaf (suc (suc (suc (rpos ks k))))
                       (≤-trans (s≤s (s≤s (s≤s (s≤s (m≤n+m (rpos ks k) 2))))) (rpos-in ks k (sz q k (inj₂ ft)))))
-      fn-own (ho-chain k) q ft fc-fn  () l fj
+      fn-own (ho-chain k _ _) q ft fc-fn  () l fj
       fn-own (ho-alloc r k) q ft fc-top () l fj
       fn-own (ho-free k)  q ft fc-top () l fj
-      fn-own (ho-chain k) q ft fc-top () l fj
+      fn-own (ho-chain k _ _) q ft fc-top () l fj
       fn-own {x} {i} {f} {j} (ho-none h) q ft c e l fj =
         let e₀ = trans ft (cong just (trans (sym (site-none h)) (sym e)))
             (j₀ , fj₀ , jd) = map-inv (trans (sym (find-entry-out (e-fn f) (nc q i f e₀ c))) fj)

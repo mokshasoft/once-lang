@@ -153,7 +153,7 @@ Ok (instr-alloc-heap ar _)           s f = ⊤
 Ok (instr-reg-op _)               s f = ⊤
 Ok (instr-ctrl _)                 s f = ⊤
 Ok (instr-free-heap _)            s f = ⊤
-Ok (instr-free-chain _)           s f = ⊤
+Ok (instr-free-chain _ _ _)           s f = ⊤
 Ok (instr-room _)                 s f = ⊤
 Ok (instr-list _)                 s f = ⊤
 
@@ -268,9 +268,9 @@ exec-other (instr-alloc-heap ar n)     s al o = other-refl _ s
 exec-other (instr-reg-op op)        s al o = other-refl _ s
 exec-other (instr-ctrl c)           s al o = other-refl _ s
 exec-other (instr-free-heap n)      s al o = other-refl _ s
-exec-other (instr-free-chain n)     s al o = by-eq _ s (proj₁ (exec-abstract (instr-free-chain n) s al)) (chain-stack n (AllocState.next-heap-ref al) (readReg (regs s) Output) (readReg (regs s) Input1) s al)
+exec-other (instr-free-chain n cf cl)     s al o = by-eq _ s (proj₁ (exec-abstract (instr-free-chain n cf cl) s al)) (chain-stack n (AllocState.next-heap-ref al) (readReg (regs s) cf) (readReg (regs s) cl) s al)
 exec-other (instr-room k)           s al o = other-refl _ s
-exec-other (instr-list k)           s al o = by-eq _ s (proj₁ (exec-abstract (instr-list k) s al)) (Once.CCC.Machine.ListOpKeeps.list-keeps stackMem (λ _ _ → refl) k s al)
+exec-other (instr-list k)           s al o = by-eq _ s (proj₁ (exec-abstract (instr-list k) s al)) (Once.CCC.Machine.ListOpKeeps.list-keeps stackMem (λ _ _ → refl) (λ _ _ _ → refl) (λ _ → refl) k s al)
 
 -- …a flat straight step, on its fault as well
 step-other : ∀ i fs → Ok i (floc fs) (current-frame (falloc fs)) → Other (current-frame (falloc fs)) (floc fs) (floc (flat-step-straight i fs))
@@ -417,7 +417,7 @@ OkB (instr-alloc-heap ar _)           s f b = ⊤
 OkB (instr-reg-op _)               s f b = ⊤
 OkB (instr-ctrl _)                 s f b = ⊤
 OkB (instr-free-heap _)            s f b = ⊤
-OkB (instr-free-chain _)           s f b = ⊤
+OkB (instr-free-chain _ _ _)           s f b = ⊤
 OkB (instr-room _)                 s f b = ⊤
 OkB (instr-list _)                 s f b = ⊤
 
@@ -472,9 +472,9 @@ exec-slot b (instr-alloc-heap ar n)     s al o = refl
 exec-slot b (instr-reg-op op)        s al o = refl
 exec-slot b (instr-ctrl c)           s al o = refl
 exec-slot b (instr-free-heap n)      s al o = refl
-exec-slot b (instr-free-chain n)     s al o = cong (λ m → m (current-frame al) b) (chain-stack n (AllocState.next-heap-ref al) (readReg (regs s) Output) (readReg (regs s) Input1) s al)
+exec-slot b (instr-free-chain n cf cl)     s al o = cong (λ m → m (current-frame al) b) (chain-stack n (AllocState.next-heap-ref al) (readReg (regs s) cf) (readReg (regs s) cl) s al)
 exec-slot b (instr-room k)           s al o = refl
-exec-slot b (instr-list k)           s al o = cong (λ m → m (current-frame al) b) (Once.CCC.Machine.ListOpKeeps.list-keeps stackMem (λ _ _ → refl) k s al)
+exec-slot b (instr-list k)           s al o = cong (λ m → m (current-frame al) b) (Once.CCC.Machine.ListOpKeeps.list-keeps stackMem (λ _ _ → refl) (λ _ _ _ → refl) (λ _ → refl) k s al)
 
 step-slot : ∀ b i fs → OkB i (floc fs) (current-frame (falloc fs)) b
           → SlotKept (current-frame (falloc fs)) b (floc fs) (floc (flat-step-straight i fs))
@@ -520,7 +520,7 @@ exec-saved (instr-alloc-heap ar n)   s al = refl
 exec-saved (instr-reg-op op)      s al = refl
 exec-saved (instr-ctrl c)         s al = refl
 exec-saved (instr-free-heap n)    s al = refl
-exec-saved (instr-free-chain n)   s al = cong savedOf (proj₂ (chain-alloc n (AllocState.next-heap-ref al) (readReg (regs s) Output) (readReg (regs s) Input1) s al))
+exec-saved (instr-free-chain n cf cl)   s al = cong savedOf (proj₂ (chain-alloc n (AllocState.next-heap-ref al) (readReg (regs s) cf) (readReg (regs s) cl) s al))
 exec-saved (instr-room k)         s al = refl
 exec-saved (instr-list k)      s al = Once.CCC.Machine.ListOpKeeps.list-keepsᵃ savedOf (λ _ _ _ → refl) k s al
 

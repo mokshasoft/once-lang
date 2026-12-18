@@ -28,6 +28,7 @@ open import Data.Unit.Base using (⊤; tt)
 open import Data.Empty using (⊥-elim)
 open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; trans; cong; subst)
 open import Once.Spec.Name using (CanonicalName)
+import Once.CCC.Machine.ListOpKeeps
 open import Once.CCC.Machine.SMCore
 open import Once.CCC.Machine.Locations using (ValueLocation; AtStack; AtDynamic)
 open import Once.CCC.Machine.Flat using (module FlatMachine)
@@ -204,8 +205,8 @@ exec-above (instr-reg-op (r-bit d))  s al b = above-write (regs s) d _ b
 exec-above (instr-reg-op (r-sigop si as d)) s al b = above-write (rkill _ (regs s)) d _ b
 exec-above (instr-ctrl c)         s al b = above-refl _ (regs s)
 exec-above (instr-free-heap n)    s al b = above-refl _ (regs s)
-exec-above (instr-free-chain n)   s al b =
-  by-eq (chain-keeps regs (λ _ _ → refl) (λ _ → refl) n (AllocState.next-heap-ref al) (readReg (regs s) Output) (readReg (regs s) Input1) s al)
+exec-above (instr-free-chain n cf cl)   s al b =
+  by-eq (chain-keeps regs (λ _ _ → refl) (λ _ → refl) n (AllocState.next-heap-ref al) (readReg (regs s) cf) (readReg (regs s) cl) s al)
 exec-above (instr-room k)         s al b = above-refl _ (regs s)
 exec-above (instr-list (l-take d n))  s al b = above-write (regs s) d _ b
 exec-above (instr-list (l-give r n))  s al b = above-refl _ (regs s)
@@ -213,6 +214,7 @@ exec-above (instr-list (l-bump r n))  s al b = above-fresh (regs s) r _ b
 exec-above (instr-list (l-bumpt r n)) s al b = above-fresh (regs s) r _ b
 exec-above (instr-list l-fits)        s al b = above-refl _ (regs s)
 exec-above (instr-list (l-room n))    s al b = above-refl _ (regs s)
+exec-above (instr-list (l-link r h))  s al b = by-eq (Once.CCC.Machine.ListOpKeeps.Link.link-keeps {FS} regs (λ _ _ _ → refl) (λ _ → refl) r h s al)
 
 -- … a flat straight step, on its fault as well
 step-above : ∀ {h} i fs → Below h i → Above h (regs (floc fs)) (regs (floc (flat-step-straight i fs)))

@@ -168,11 +168,11 @@ flat-same-frames (instr-list k) prog fs ff =
     ca = Once.CCC.Machine.ListOpKeeps.list-keepsᵃ (λ a → record (falloc fs) { current-frame = current-frame a ; frame-slots = frame-slots a ; saved-frames = saved-frames a ; marks = marks a })
            (λ _ _ _ → refl) k (floc fs) (falloc fs)
 -- D633: the chain free marks blocks freed alone
-flat-same-frames (instr-free-chain n) prog fs ff =
-  straight-keeps (λ t → SameFrames t fs) (instr-free-chain n) fs
+flat-same-frames (instr-free-chain n cf cl) prog fs ff =
+  straight-keeps (λ t → SameFrames t fs) (instr-free-chain n cf cl) fs
     (mkSameFrames (cong frame-slots ca) (cong saved-frames ca) refl (cong current-frame ca) (cong marks ca)) (mkSameFrames refl refl refl refl refl)
   where
-    ca = proj₂ (chain-alloc _ (AllocState.next-heap-ref (falloc fs)) (readReg (regs (floc fs)) Output) (readReg (regs (floc fs)) Input1) (floc fs) (falloc fs))
+    ca = proj₂ (chain-alloc _ (AllocState.next-heap-ref (falloc fs)) (readReg (regs (floc fs)) cf) (readReg (regs (floc fs)) cl) (floc fs) (falloc fs))
 
 -- (`flat-stack-slot`, the single-field projection, is GONE: `SegWF` carries the
 -- whole frame stack now, so every consumer wants `flat-same-frames` itself.)

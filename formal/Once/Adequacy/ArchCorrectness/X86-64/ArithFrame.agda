@@ -227,7 +227,7 @@ module _ (val : XInstr → State → Reg → Word) where
 
     -- the kept allocatable registers, in `PhysReg.gp-order`'s order (D791)
     sub-kept : Kept (λ r → readReg (regs s′) r ≡ readReg (regs s) r) gp-order
-    sub-kept = kept-by sub-rbx (sub-rbp ∷ sub-r13 ∷ sub-r14 ∷ [])
+    sub-kept = kept-by sub-rbx (sub-rbp ∷ sub-r13 ∷ [])   -- (D813: `r14` out of the order, the head's; `sub-r14` stays)
 
     sub-halt : halted s′ ≡ halted s
     sub-halt = block-halt val (8 * n) blk (s₁ n s)

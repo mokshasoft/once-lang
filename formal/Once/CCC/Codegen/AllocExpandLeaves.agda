@@ -99,6 +99,7 @@ module _ (C : Classes) where
     list-pos (l-bumpt _ _) = s≤s z≤n
     list-pos l-fits = s≤s z≤n
     list-pos (l-room _) = s≤s z≤n
+    list-pos (l-link _ _) = s≤s z≤n
 
     pos : ∀ s x → 0 < length (expand-at C s x)
     pos s x = go (exp-view C s x)
@@ -106,7 +107,7 @@ module _ (C : Classes) where
         go : ∀ {x} → ExpView C s x → 0 < length (expand-at C s x)
         go (ev-alloc d k) = s≤s z≤n
         go (ev-free k)    = s≤s z≤n
-        go (ev-chain k)   = s≤s z≤n
+        go (ev-chain k _ _) = s≤s z≤n
         go (ev-list o)    = list-pos o
         go (ev-start b r) = s≤s z≤n
         go (ev-same e)    = subst (λ t → 0 < length t) (sym e) (s≤s z≤n)
@@ -151,6 +152,7 @@ module _ (C : Classes) where
     list-own s (l-bumpt _ _) = (λ _ ()) ∷ []
     list-own s l-fits = (λ _ ()) ∷ []
     list-own s (l-room _) = (λ _ ()) ∷ []
+    list-own s (l-link _ _) = (λ _ ()) ∷ []
 
     own-view : ∀ s i → (expand-at C s i ≡ i ∷ []) ⊎ All (Own s) (expand-at C s i)
     own-view s i = go (exp-view C s i)
@@ -159,7 +161,7 @@ module _ (C : Classes) where
         go (ev-alloc d k) = inj₂ ( (λ _ ()) ∷ (λ _ → bump s) ∷ (λ _ ()) ∷ (λ _ ()) ∷ (λ _ ()) ∷ (λ _ ()) ∷ (λ _ → done s)
                                  ∷ (λ _ → bump s) ∷ (λ _ ()) ∷ (λ _ → done s) ∷ [])
         go (ev-free k)  = inj₂ ((λ _ ()) ∷ (λ _ ()) ∷ (λ _ ()) ∷ (λ _ ()) ∷ (λ _ ()) ∷ (λ _ ()) ∷ [])
-        go (ev-chain k) = inj₂ ((λ _ ()) ∷ (λ _ ()) ∷ (λ _ ()) ∷ (λ _ ()) ∷ (λ _ ()) ∷ [])
+        go (ev-chain k _ _) = inj₂ ((λ _ ()) ∷ (λ _ ()) ∷ [])
         go (ev-list o) = inj₂ (list-own s o)
         go (ev-start b r) = inj₂ ((λ _ ()) ∷ (λ _ ()) ∷ (λ _ ()) ∷ ++⁺ (heads-own s (count C)) ((λ _ ()) ∷ []))
         go (ev-same e)  = inj₁ e
@@ -171,7 +173,7 @@ module _ (C : Classes) where
         go : ∀ {i} → ExpView C s i → fetch (expand-at C s i) r ≡ just j → Falls i
         go (ev-alloc d k) _ = (λ _ ()) , (λ _ ()) , (λ ())
         go (ev-free k)    _ = (λ _ ()) , (λ _ ()) , (λ ())
-        go (ev-chain k)   _ = (λ _ ()) , (λ _ ()) , (λ ())
+        go (ev-chain k _ _) _ = (λ _ ()) , (λ _ ()) , (λ ())
         go (ev-list o)    _ = (λ _ ()) , (λ _ ()) , (λ ())
         go (ev-start b x) _ = (λ _ ()) , (λ _ ()) , (λ ())
         go (ev-same e)    f′ = subst Falls (sym (fetch-one r (subst (λ t → fetch t r ≡ just j) e f′))) fj
@@ -353,7 +355,7 @@ labels-of a b c d n instr-save-closure-reg     l f ()
 labels-of a b c d n (instr-alloc-heap ar _)       l f ()
 labels-of a b c d n (instr-reg-op _)           l f ()
 labels-of a b c d n (instr-free-heap _)        l f ()
-labels-of a b c d n (instr-free-chain _)       l f ()
+labels-of a b c d n (instr-free-chain _ _ _)       l f ()
 labels-of a b c d n (instr-room _)             l f ()
 
 -- every label an image names is no expansion's (as `ExpandSim` has it)

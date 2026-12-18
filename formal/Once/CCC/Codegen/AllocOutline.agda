@@ -168,7 +168,7 @@ shifted-instrᵍ d (instr-ctrl (c-branch-tag-zero t))     p p′ fs fs' a sh@(lo
 shifted-instrᵍ d instr-call-closure                     p p′ fs fs' a sh =
   shifted-call-closureᵍ d p p′ fs fs' a sh
 shifted-instrᵍ d (instr-reg-op (r-sigop si as o))       p p′ fs fs' _ sh = shifted-straight d (instr-reg-op (r-sigop si as o)) fs fs' sh
-shifted-instrᵍ d (instr-free-chain k)                   p p′ fs fs' _ sh = shifted-straight d (instr-free-chain k) fs fs' sh
+shifted-instrᵍ d (instr-free-chain k cf cl)                   p p′ fs fs' _ sh = shifted-straight d (instr-free-chain k cf cl) fs fs' sh
 shifted-instrᵍ d (instr-ctrl (c-branch-reg r z t))      p p′ fs fs' a sh@(lo , la , _) =
   shifted-test d t p p′ _ _ fs fs' sh
     (cong₂ (λ A L → polar z (reg-test A L r)) la lo) a
@@ -221,7 +221,7 @@ site-same {i′} {j} e nc = go (heapOpView i′) e
   where go : ∀ {x} → HeapOpView x → j ≡ site-call x → x ≡ j
         go (ho-alloc r k) e′ = ⊥-elim (nc _ e′)
         go (ho-free k)  e′ = ⊥-elim (nc _ e′)
-        go (ho-chain k) e′ = sym e′
+        go (ho-chain k _ _) e′ = sym e′
         go (ho-none h)  e′ = trans (sym (site-none h)) (sym e′)
 
 -- a site, called, is no label and no entry
@@ -230,7 +230,7 @@ label-site i = go (heapOpView i)
   where go : ∀ {i} → HeapOpView i → label-of? (site-call i) ≡ label-of? i
         go (ho-alloc r k) = refl
         go (ho-free k)  = refl
-        go (ho-chain k) = refl
+        go (ho-chain k _ _) = refl
         go {i} (ho-none h) = cong label-of? (site-none h)
 
 entry-site : ∀ i → entry-of? (site-call i) ≡ entry-of? i
@@ -238,7 +238,7 @@ entry-site i = go (heapOpView i)
   where go : ∀ {i} → HeapOpView i → entry-of? (site-call i) ≡ entry-of? i
         go (ho-alloc r k) = refl
         go (ho-free k)  = refl
-        go (ho-chain k) = refl
+        go (ho-chain k _ _) = refl
         go {i} (ho-none h) = cong entry-of? (site-none h)
 
 ------------------------------------------------------------------------
@@ -693,7 +693,7 @@ module Out (ks : List ℕ) (b rsv : ℕ) (T : AbstractTrace) where
   agree (instr-ctrl (c-jmp m))             nj nc = find-label-out m (nj m (inj₁ refl))
   agree (instr-ctrl (c-branch-tag-zero m)) nj nc = find-label-out m (nj m (inj₂ (inj₁ refl)))
   agree (instr-ctrl (c-branch-reg r z m))  nj nc = find-label-out m (nj m (inj₂ (inj₂ (r , z , refl))))
-  agree (instr-free-chain k)                  nj nc = tt
+  agree (instr-free-chain k cf cl)                  nj nc = tt
   agree (instr-ctrl (c-entry e b))            nj nc = tt
   agree (instr-ctrl (c-call-fn f))         nj nc = find-entry-out (e-fn f) (nc f fc-fn)
   agree (instr-ctrl (c-call-top f))        nj nc = find-entry-out (e-fn f) (nc f fc-top)
@@ -847,10 +847,10 @@ module Out (ks : List ℕ) (b rsv : ℕ) (T : AbstractTrace) where
               let g = gate-true (gate-ok (instr-free-heap k) (floc fs) (falloc fs)) (instr-free-heap k) fs (g-nf G h (fP e))
                   (fs″ , c , ce , sh′) = free-site fs fs′ q k (sz q k (inj₂ e)) sh pq e h (g-link G (fP e) (not-entry-f k)) g
               in go h (fP e) c ce z≤n sh′
-            view (ho-chain k) e =
-              let (c , sh′) = plain-step fs fs′ q (instr-free-chain k) sh pq e refl h (λ m w → nj q _ m e w) (λ f w → nc q _ f e w)
-              in go h (fP e) c (trans (Data.List.Properties.++-identityʳ _) (cong (λ L → FlatEventTrace.ev-of-loc {FS} (instr-free-chain k) L) lo))
-                    (subst (_≤ ctrl-of (instr-free-chain k) + 0) refl (Data.Nat.Properties.m≤m+n (ctrl-of (instr-free-chain k)) 0)) sh′
+            view (ho-chain k cf cl) e =
+              let (c , sh′) = plain-step fs fs′ q (instr-free-chain k cf cl) sh pq e refl h (λ m w → nj q _ m e w) (λ f w → nc q _ f e w)
+              in go h (fP e) c (trans (Data.List.Properties.++-identityʳ _) (cong (λ L → FlatEventTrace.ev-of-loc {FS} (instr-free-chain k cf cl) L) lo))
+                    (subst (_≤ ctrl-of (instr-free-chain k cf cl) + 0) refl (Data.Nat.Properties.m≤m+n (ctrl-of (instr-free-chain k cf cl)) 0)) sh′
             view {j} (ho-none hn) e =
               let (c , sh′) = plain-step fs fs′ q j sh pq e (site-none hn) h (λ m w → nj q j m e w) (λ f w → nc q j f e w)
               in go h (fP e) c (trans (Data.List.Properties.++-identityʳ _) (cong (λ L → FlatEventTrace.ev-of-loc {FS} j L) lo))
@@ -912,8 +912,8 @@ module Out (ks : List ℕ) (b rsv : ℕ) (T : AbstractTrace) where
               let g = gate-true (gate-ok (instr-free-heap k) (floc fs) (falloc fs)) (instr-free-heap k) fs (g-nf G h fP)
                   (fs″ , c , _ , sh′) = free-site fs fs′ q k (sz q k (inj₂ t)) sh e t h (g-link G fP (λ e′ bb ())) g
               in 3 , fs″ , c , sh′
-            view (ho-chain k) t fP =
-              let (c , sh′) = plain-step fs fs′ q (instr-free-chain k) sh e t refl h (λ m w → nj q _ m t w) (λ f′ w → nc q _ f′ t w)
+            view (ho-chain k cf cl) t fP =
+              let (c , sh′) = plain-step fs fs′ q (instr-free-chain k cf cl) sh e t refl h (λ m w → nj q _ m t w) (λ f′ w → nc q _ f′ t w)
               in 0 , _ , c , sh′
             view {j} (ho-none hn) t fP =
               let (c , sh′) = plain-step fs fs′ q j sh e t (site-none hn) h (λ m w → nj q j m t w) (λ f′ w → nc q j f′ t w)

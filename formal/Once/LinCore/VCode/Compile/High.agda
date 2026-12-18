@@ -18,7 +18,7 @@
 
 {-# OPTIONS --guardedness #-}
 
-open import Data.Nat using (ℕ; zero; suc; _⊔_; _⊓_; _<ᵇ_; _≤ᵇ_)
+open import Data.Nat using (ℕ; zero; suc; _+_; _⊔_; _⊓_; _<ᵇ_; _≤ᵇ_)
 open import Data.Bool using (Bool; if_then_else_; _∧_)
 open import Data.List using (List; []; _∷_; _++_; foldr; length; concatMap; map)
 open import Data.Maybe using (Maybe; just; nothing; maybe′)
@@ -33,7 +33,7 @@ module Once.LinCore.VCode.Compile.High (fmt : TargetNum) where
 
 open import Once.CCC.Label using (EntryId)
 open import Once.LinCore.VCode.Syntax fmt
-open import Once.LinCore.VCode.Compile.Alloc fmt using (defI)
+open import Once.LinCore.VCode.Compile.Alloc fmt using (defI; argBase)
 open import Once.LinCore.VCode.Compile.FreeFunctions fmt using (eqName)
 import Once.LinCore.VCode.Compile.Emit
 import Once.LinCore.VCode.Compile.Bounds
@@ -85,16 +85,16 @@ module Search (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : Re
     top f = if regFramed f then k else at (allocOf f) (usesF f)
       where
         at : (ℕ → ℕ) × ℕ → List ℕ → ℕ
-        at (col , m) us = k ⊓ (length (VFun.params f) ⊔ regs (VFun.params f) ⊔ maxL (map (λ c → code nothing c) (bodies f))
+        at (col , m) us = k ⊓ ((argBase + length (VFun.params f)) ⊔ regs (VFun.params f) ⊔ maxL (map (λ c → code nothing c) (bodies f))
                               ⊔ maxL (map (λ b → regs (VBlock.params b)) (VFun.blocks f)))
           where
             -- the registers of names written
             regs : List ℕ → ℕ
             regs ns = maxL (map (λ n → if col n <ᵇ k then suc (col n) else 0) ns)
-            -- the words passed in registers at a call
+            -- the registers a call writes: its arguments from `Gp argBase` (D814), its results from `Gp 0`
             conv : VIns ℕ → ℕ
-            conv (vcall f as rs)    = length as ⊔ length rs
-            conv (vcallt f as rs)   = length as ⊔ length rs
+            conv (vcall f as rs)    = (argBase + length as) ⊔ length rs
+            conv (vcallt f as rs)   = (argBase + length as) ⊔ length rs
             {-# CATCHALL #-}
             conv i                  = 0
             code : Maybe (VIns ℕ) → VCode ℕ → ℕ
@@ -127,7 +127,7 @@ module Search (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : Re
   -- ★ the bounds checked on the program they give (`Compile.Bounds`): its code, and each function's parameters
   heldP : (CanonicalName → ℕ) → VFun ℕ → List (VFun ℕ) → AbstractTrace → Bool
   heldP H mainF fs p =
-    Data.Bool.ListAction.all (λ f → (length (VFun.params f) ⊓ k) ≤ᵇ boundE (VFun.name f)) fs ∧ heldT (RegOps.sig-clob ro) (boundE (VFun.name mainF)) p
+    Data.Bool.ListAction.all (λ f → ((argBase + length (VFun.params f)) ⊓ k) ≤ᵇ boundE (VFun.name f)) fs ∧ heldT (RegOps.sig-clob ro) (boundE (VFun.name mainF)) p
     where open Once.LinCore.VCode.Compile.Bounds.Held H k using (boundE; heldT)
 
   -- ★ the program at them when the check holds, else every call writing all

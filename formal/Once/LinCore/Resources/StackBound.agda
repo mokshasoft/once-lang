@@ -74,8 +74,8 @@ slots-ea (instr-reg-op r) s a = refl
 slots-ea (instr-ctrl c) s a = refl
 slots-ea (instr-free-heap n) s a = refl
 -- D633: the chain free marks blocks freed alone
-slots-ea (instr-free-chain n) s a =
-  cong frame-slots (proj₂ (AbstractExec.chain-alloc {FS} _ (AllocState.next-heap-ref a) (readReg (LocState.regs s) Output) (readReg (LocState.regs s) Input1) s a))
+slots-ea (instr-free-chain n f l) s a =
+  cong frame-slots (proj₂ (AbstractExec.chain-alloc {FS} _ (AllocState.next-heap-ref a) (readReg (LocState.regs s) f) (readReg (LocState.regs s) l) s a))
 slots-ea (instr-room k) s a = refl
 slots-ea (instr-list k) s a = Once.CCC.Machine.ListOpKeeps.list-keepsᵃ frame-slots (λ _ _ _ → refl) k s a
 
@@ -346,7 +346,7 @@ module Steps (prog : AbstractTrace) (S : Seg prog) where
   step (instr-reg-op out-z)     fs I fe = straight (instr-reg-op out-z) fs I fe refl refl
   step (instr-reg-op (r-dead d)) fs I fe = straight (instr-reg-op (r-dead d)) fs I fe refl refl
   step (instr-free-heap n)      fs I fe = straight (instr-free-heap n) fs I fe refl refl
-  step (instr-free-chain n)     fs I fe = straight (instr-free-chain n) fs I fe refl refl
+  step (instr-free-chain n f l) fs I fe = straight (instr-free-chain n f l) fs I fe refl refl
   step (instr-reg-op (r-sigop si as d)) fs I fe = straight (instr-reg-op (r-sigop si as d)) fs I fe refl refl
   step (instr-ctrl (c-branch-reg r z n)) fs I fe =
     br-reg fs r z n (polar z (reg-test (falloc fs) (floc fs) r)) I fe

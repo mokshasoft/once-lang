@@ -161,7 +161,7 @@ module Run (FS : FrameSemantics) (prog : AbstractTrace) where
   FreedBy (instr-ctrl _)         fs r = ⊥
   FreedBy (instr-free-heap _)    fs r = PointsTo (readReg (regs (floc fs)) Input1) r
   FreedBy (instr-room _)         fs r = ⊥
-  FreedBy (instr-free-chain _)   fs r = InChain (floc fs) (readReg (regs (floc fs)) Input1) (readReg (regs (floc fs)) Output) r
+  FreedBy (instr-free-chain _ f l) fs r = InChain (floc fs) (readReg (regs (floc fs)) l) (readReg (regs (floc fs)) f) r
 
   -- Step k frees block r: the instruction it executes frees r.
   Frees : FlatState → ℕ → ℕ → Set

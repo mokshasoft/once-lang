@@ -29,6 +29,7 @@ open import Data.List.Base using (List; []; _∷_; _++_; length)
 open import Data.List.Relation.Unary.All using (All; []; _∷_)
 import Data.List.Relation.Unary.All
 open import Data.List.Relation.Unary.All.Properties using (++⁺)
+open import Once.LinCore.VCode.Compile.Alloc fmt using (argBase)
 open import Data.Maybe.Base using (just; nothing)
 open import Data.Product.Base using (Σ; _×_; _,_; proj₁; proj₂)
 open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; trans; cong; subst)
@@ -167,7 +168,7 @@ data SForm (ro : RegOps) (P : VIns ℕ → Set) : AbstractInstr → Set where
   -- (its register: any where the target's allocator writes any, else Output)
   x-alloc : ∀ {d j} → P (valloc d j) → ∀ r → (RegOps.alloc-any ro ≡ false → r ≡ Output) → SForm ro P (instr-alloc-heap r j)
   x-free  : ∀ {p j} → P (vfree p j) → SForm ro P (instr-free-heap j)
-  x-chain : ∀ {f l j} → P (vfreec f l j) → SForm ro P (instr-free-chain j)
+  x-chain : ∀ {f l j} → P (vfreec f l j) → ∀ cf cl → SForm ro P (instr-free-chain j cf cl)
   x-sig   : ∀ {s as rs} → P (vop s as rs) → SForm ro P (instr-sigop (Sig.info s))
   x-fn    : ∀ {f as rs} → P (vcall f as rs) → SForm ro P (instr-ctrl (c-call-fn f))
   x-top   : ∀ {f as rs} → P (vcallt f as rs) → SForm ro P (instr-ctrl (c-call-top f))
@@ -202,7 +203,7 @@ ite1 false p q = q
 
 module Forms (ldConst : ∀ {b} → Lit b → AbstractInstr) (ld : LdC ldConst) (k : ℕ) (ro : RegOps) (H : Once.Spec.Name.CanonicalName → ℕ) (free : EntryId → Bool) where
   open Once.LinCore.VCode.Compile.Emit.Emit fmt ldConst k ro
-    using (module InFun; Loc; lr; ls; lo; moveL; movesL; pmSeq; pmOK; regSig; kind; Kind; k-reg; k-mem; k-none; bufOf; usesF; inRegsN; retsF; saveIf)
+    using (module InFun; Loc; lr; ls; lo; moveL; movesL; pmSeq; pmOK; regSig; kind; Kind; k-reg; k-mem; k-none; bufOf; usesF; inRegsN; argsInRegs; retsF; saveIf)
   open Once.LinCore.VCode.Compile.Emit.EmitAt fmt ldConst k ro H using (colOf)
   open Once.LinCore.VCode.Compile.Emit.EmitAt.Prog fmt ldConst k ro H free using (funC; funsC; progC; frOf)
 
@@ -302,24 +303,25 @@ module Forms (ldConst : ∀ {b} → Lit b → AbstractInstr) (ld : LdC ldConst) 
     outCF k-none a rs       = []
 
     -- (D778) words through the registers: the checked parallel move, or the buffer
-    toRegsF : ∀ ns → All Plain (namesToRegs ns)
-    toRegsF ns = ite (pmOK (toRegsP 0 ns) (pmSeq (dropSame (toRegsP 0 ns)))) (movesF (pmSeq (dropSame (toRegsP 0 ns))))
-                     (++⁺ (toBufF 0 ns) (movesF (bufPairs 0 (length ns))))
+    -- (D814: from `Gp o`)
+    toRegsF : ∀ o ns → All Plain (namesToRegs o ns)
+    toRegsF o ns = ite (pmOK (toRegsP o ns) (pmSeq (dropSame (toRegsP o ns)))) (movesF (pmSeq (dropSame (toRegsP o ns))))
+                       (++⁺ (toBufF 0 ns) (movesF (bufPairs o 0 (length ns))))
 
-    fromRegsF : ∀ rs → All Plain (regsToNames rs)
-    fromRegsF rs = ite (pmOK (fromRegsP 0 rs) (pmSeq (dropSame (fromRegsP 0 rs)))) (movesF (pmSeq (dropSame (fromRegsP 0 rs))))
-                       (++⁺ (movesF (regPairs 0 (length rs))) (fromBufF 0 rs))
+    fromRegsF : ∀ o rs → All Plain (regsToNames o rs)
+    fromRegsF o rs = ite (pmOK (fromRegsP o rs) (pmSeq (dropSame (fromRegsP o rs)))) (movesF (pmSeq (dropSame (fromRegsP o rs))))
+                         (++⁺ (movesF (regPairs o 0 (length rs))) (fromBufF 0 rs))
 
     areaF : ∀ r → All Plain (areaIf r)
     areaF true  = []
     areaF false = p-lads _ _ ∷ p-lreg _ _ ∷ []
 
     passF : ∀ as rs → All Plain (callPass as rs)
-    passF as rs = ite (inRegsN (length as)) (++⁺ (toRegsF as) (areaF (inRegsN (length rs))))
+    passF as rs = ite (argsInRegs (length as)) (++⁺ (toRegsF argBase as) (areaF (inRegsN (length rs))))
                       (++⁺ (toBufF 0 as) (p-lads _ _ ∷ p-lreg _ _ ∷ []))
 
     backF : ∀ rs → All Plain (callBack rs)
-    backF rs = ite (inRegsN (length rs)) (fromRegsF rs) (fromBufF 0 rs)
+    backF rs = ite (inRegsN (length rs)) (fromRegsF 0 rs) (fromBufF 0 rs)
 
     -- the operands' loads (D628, D635/D637), and the operands they leave: each one the target takes
     Loaded : AbstractTrace → List ROpnd → Set
@@ -372,15 +374,15 @@ module Forms (ldConst : ∀ {b} → Lit b → AbstractInstr) (ld : LdC ldConst) 
     retOutF j []       = []
     retOutF j (n ∷ ns) = ++⁺ (ite (inReg n) (p-sat _ _ _ ∷ []) (p-lslot _ _ ∷ p-sat _ _ _ ∷ [])) (retOutF (suc j) ns)
 
-    retF : ∀ xs → All Plain (if inRegsN (length xs) then namesToRegs xs else restore-input B ∷ retOut 0 xs)
-    retF xs = ite (inRegsN (length xs)) (toRegsF xs) (p-lslot _ _ ∷ retOutF 0 xs)
+    retF : ∀ xs → All Plain (if inRegsN (length xs) then namesToRegs 0 xs else restore-input B ∷ retOut 0 xs)
+    retF xs = ite (inRegsN (length xs)) (toRegsF 0 xs) (p-lslot _ _ ∷ retOutF 0 xs)
 
     paramsF : ∀ j ns → All Plain (paramsIn j ns)
     paramsF j []       = []
     paramsF j (n ∷ ns) = ++⁺ (intoF n _ (p-lat _ _)) (paramsF (suc j) ns)
 
-    entryF : ∀ prs → All Plain (if inRegsN (length prs) then regsToNames prs else paramsIn 0 prs)
-    entryF prs = ite (inRegsN (length prs)) (fromRegsF prs) (paramsF 0 prs)
+    entryF : ∀ prs → All Plain (if argsInRegs (length prs) then regsToNames argBase prs else paramsIn 0 prs)
+    entryF prs = ite (argsInRegs (length prs)) (fromRegsF argBase prs) (paramsF 0 prs)
 
     ----------------------------------------------------------------------
     -- ★ an instruction's own code
@@ -435,7 +437,7 @@ module Forms (ldConst : ∀ {b} → Lit b → AbstractInstr) (ld : LdC ldConst) 
       insF (vaddr d q j)      p = pl (baseG (λ x → x) q (λ r → into d (s-addr-at r j)) (λ r → intoF d _ (p-lada _ _)))
       insF (valloc d j)       p = allocF d j p (RegOps.alloc-any ro) (inReg d) refl
       insF (vfree q j)        p = x-plain (getF Input1 q) ∷ x-free p ∷ []
-      insF (vfreec f l j)     p = x-plain (getF Output f) ∷ x-plain (getF Input1 l) ∷ x-chain p ∷ []
+      insF (vfreec f l j)     p = ++⁺ (ite (inReg f) [] (x-plain (getF Output f) ∷ [])) (++⁺ (ite (inReg l) [] (x-plain (getF Input1 l) ∷ [])) (x-chain p _ _ ∷ []))
       insF (vpush s)          p = inF s (λ r → x-stack p (so-push s r))
       insF (vpop d)           p = outF d (λ r → x-stack p (so-pop d r))
       insF (vpushz q j)       p = baseG x-plain q (λ r → instr-ctrl (c-push-at r j) ∷ []) (λ r → x-stack p (so-pushz q j r) ∷ [])
@@ -529,7 +531,7 @@ module Forms (ldConst : ∀ {b} → Lit b → AbstractInstr) (ld : LdC ldConst) 
 
   -- a function's code before its body: the entry's keep, the parameters in
   headF : ∀ f → All Plain (saveIf (inRegsN (retsF f)) (bufOf f)
-                           ++ (if inRegsN (length (VFun.params f)) then InFun.regsToNames (VFun.name f) (bufOf f) (frOf f) (colOf f) [] (VFun.params f)
+                           ++ (if argsInRegs (length (VFun.params f)) then InFun.regsToNames (VFun.name f) (bufOf f) (frOf f) (colOf f) [] argBase (VFun.params f)
                                else InFun.paramsIn (VFun.name f) (bufOf f) (frOf f) (colOf f) [] 0 (VFun.params f)))
   headF f = ++⁺ (saveF (inRegsN (retsF f)) (bufOf f)) (In.entryF (VFun.name f) (bufOf f) (frOf f) (colOf f) [] (VFun.params f))
 

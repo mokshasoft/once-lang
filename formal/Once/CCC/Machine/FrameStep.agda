@@ -76,8 +76,8 @@ frames-ea (instr-alloc-heap ar n) s a = refl
 frames-ea (instr-reg-op r) s a = refl
 frames-ea (instr-ctrl c) s a = refl
 frames-ea (instr-free-heap n) s a = refl
-frames-ea (instr-free-chain n) s a =
-  cong frames (proj₂ (AbstractExec.chain-alloc {FS} _ (AllocState.next-heap-ref a) (readReg (regs s) Output) (readReg (regs s) Input1) s a))
+frames-ea (instr-free-chain n cf cl) s a =
+  cong frames (proj₂ (AbstractExec.chain-alloc {FS} _ (AllocState.next-heap-ref a) (readReg (regs s) cf) (readReg (regs s) cl) s a))
 frames-ea (instr-room k) s a = refl
 frames-ea (instr-list k) s a = Once.CCC.Machine.ListOpKeeps.list-keepsᵃ frames (λ _ _ _ → refl) k s a
 
@@ -166,7 +166,7 @@ frame-step (instr-reg-op out-z)   prog fs = straight (instr-reg-op out-z) fs
 frame-step (instr-reg-op (r-dead d₀))   prog fs = straight (instr-reg-op (r-dead d₀)) fs
 frame-step (instr-reg-op (r-sigop si as d)) prog fs = straight (instr-reg-op (r-sigop si as d)) fs
 frame-step (instr-free-heap n)    prog fs = straight (instr-free-heap n) fs
-frame-step (instr-free-chain n)   prog fs = straight (instr-free-chain n) fs
+frame-step (instr-free-chain n cf cl)   prog fs = straight (instr-free-chain n cf cl) fs
 frame-step (instr-room n)         prog fs = straight (instr-room n) fs
 frame-step (instr-ctrl (c-push r))      prog fs = push p-push r fs
 frame-step (instr-ctrl (c-keep r))      prog fs = push p-keep r fs

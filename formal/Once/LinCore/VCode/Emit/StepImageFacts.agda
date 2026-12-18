@@ -164,9 +164,9 @@ module Steps {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInst
       rest-in : ∀ q F → findFn VP q ≡ just F → Once.LinCore.VCode.Emit.ImageBounds.ImageHeld.RestIn fmt {FS} ldConst (lcEx lc) k ro H free fr (Once.LinCore.VCode.Emit.RegisterResidue.Inst.sclob I) F
       rest-in q F e = Once.LinCore.VCode.Emit.ImageBounds.ImageHeld.rest-found fmt {FS} ldConst (lcEx lc) k ro H free fr (Once.LinCore.VCode.Emit.RegisterResidue.Inst.sclob I) mainF VP image img hp q F e
 
-      params-in : ∀ q {F} → findFn VP q ≡ just F → length (VFun.params F) Data.Nat.⊓ k ≤ boundE (VFun.name F)
+      params-in : ∀ q {F} → findFn VP q ≡ just F → (Once.LinCore.VCode.Compile.Alloc.argBase fmt Data.Nat.+ length (VFun.params F)) Data.Nat.⊓ k ≤ boundE (VFun.name F)
       params-in q {F} e =
-        Data.Nat.Properties.≤ᵇ⇒≤ (length (VFun.params F) Data.Nat.⊓ k) (boundE (VFun.name F))
+        Data.Nat.Properties.≤ᵇ⇒≤ ((Once.LinCore.VCode.Compile.Alloc.argBase fmt Data.Nat.+ length (VFun.params F)) Data.Nat.⊓ k) (boundE (VFun.name F))
           (found-all {λ f → Data.Bool.T (Once.LinCore.VCode.Emit.ImageBounds.ImageHeld.fits fmt {FS} ldConst (lcEx lc) k ro H free fr (Once.LinCore.VCode.Emit.RegisterResidue.Inst.sclob I) f)} VP q {F} (Data.List.Relation.Unary.All.Properties.all⁺ (Once.LinCore.VCode.Emit.ImageBounds.ImageHeld.fits fmt {FS} ldConst (lcEx lc) k ro H free fr (Once.LinCore.VCode.Emit.RegisterResidue.Inst.sclob I)) VP
             (subst Data.Bool.T (sym (Once.LinCore.VCode.Emit.ImageBounds.ImageHeld.params-of fmt {FS} ldConst (lcEx lc) k ro H free fr (Once.LinCore.VCode.Emit.RegisterResidue.Inst.sclob I) mainF VP image hp)) tt)) e)
 

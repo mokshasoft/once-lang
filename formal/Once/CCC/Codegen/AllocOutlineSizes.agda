@@ -42,7 +42,7 @@ open import Once.CCC.Codegen.AllocExpandClasses using (module Fetch)
 data SizeV : AbstractInstr → Set where
   szv-a    : ∀ {ar} k → SizeV (instr-alloc-heap ar k)
   szv-f    : ∀ k → SizeV (instr-free-heap k)
-  szv-c    : ∀ k → SizeV (instr-free-chain k)
+  szv-c    : ∀ k {cf cl} → SizeV (instr-free-chain k cf cl)
   -- (plan 0.159: a loop's hold on a size's list)
   szv-l    : ∀ {o} k → size-of (instr-list o) ≡ k ∷ [] → SizeV (instr-list o)
   szv-none : ∀ {i} → size-of i ≡ [] → SizeV i
@@ -66,13 +66,14 @@ size-view (instr-ctrl (c-ret b))             = szv-none refl
 size-view (instr-ctrl (c-start b rsv))           = szv-none refl
 size-view (instr-ctrl c-leave)               = szv-none refl
 size-view (instr-ctrl (c-branch-reg r z l))  = szv-none refl
-size-view (instr-free-chain k)               = szv-c k
+size-view (instr-free-chain k cf cl)               = szv-c k
 size-view (instr-list (l-take _ k))          = szv-l k refl
 size-view (instr-list (l-give _ k))          = szv-l k refl
 size-view (instr-list (l-bump _ k))          = szv-l k refl
 size-view (instr-list (l-bumpt _ k))         = szv-l k refl
 size-view (instr-list l-fits)                = szv-none refl
 size-view (instr-list (l-room _))            = szv-none refl
+size-view (instr-list (l-link _ _))          = szv-none refl
 size-view (instr-ctrl (c-push _)) = szv-none refl
 size-view (instr-ctrl (c-pop _)) = szv-none refl
 size-view (instr-ctrl (c-push-at _ _)) = szv-none refl
@@ -155,5 +156,5 @@ in-dsizes P n k (inj₁ (r , f)) = ∈-deduplicate⁺ Data.Nat.Properties._≟_ 
 in-dsizes P n k (inj₂ f) = ∈-deduplicate⁺ Data.Nat.Properties._≟_ (Fetch.sz-free {FS} P n k f)
 
 -- …a chain free's too (D640)
-in-dsizes-chain : ∀ P n k → fetch P n ≡ just (instr-free-chain k) → k ∈ dsizes P
+in-dsizes-chain : ∀ P n k {cf cl} → fetch P n ≡ just (instr-free-chain k cf cl) → k ∈ dsizes P
 in-dsizes-chain P n k f = ∈-deduplicate⁺ Data.Nat.Properties._≟_ (Fetch.sz-chain {FS} P n k f)

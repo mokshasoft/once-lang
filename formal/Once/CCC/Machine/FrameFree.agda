@@ -172,7 +172,7 @@ emittable-image (instr-ctrl (c-start _ _)) ()
 emittable-image (instr-free-heap _) e = e
 emittable-image (instr-room _) e = e
 emittable-image (instr-ctrl (c-branch-reg _ _ _)) e = e
-emittable-image (instr-free-chain _) e = e
+emittable-image (instr-free-chain _ _ _) e = e
 emittable-image (instr-list _) e = e
 emittable-image (instr-ctrl (c-push _)) e = e
 emittable-image (instr-ctrl (c-pop _)) e = e
@@ -184,7 +184,14 @@ emittable-image (instr-ctrl (c-call-top _)) e = e
 -- own, with no return address in it) nor a free list a loop holds itself. A program with one is owed whole
 -- (`VCode.Top.Uncovered`); of a covered program it is what its check says (`VCode.Emit.Vop.VopShape.vopI`).
 CoveredI : AbstractInstr → Set
-CoveredI (instr-list _)               = ⊥
+-- (D813: a chain's splice, the head into its last block's link, is any program's that frees a chain)
+CoveredI (instr-list (l-link _ w))    = RecW w
+CoveredI (instr-list (l-take _ _))    = ⊥
+CoveredI (instr-list (l-give _ _))    = ⊥
+CoveredI (instr-list (l-bump _ _))    = ⊥
+CoveredI (instr-list (l-bumpt _ _))   = ⊥
+CoveredI (instr-list l-fits)          = ⊥
+CoveredI (instr-list (l-room _))      = ⊥
 CoveredI (instr-ctrl (c-push _))      = ⊥
 CoveredI (instr-ctrl (c-pop _))       = ⊥
 CoveredI (instr-ctrl (c-push-at _ _)) = ⊥
@@ -215,7 +222,7 @@ frame-free-emittable instr-save-closure-reg    _ = tt
 frame-free-emittable (instr-alloc-heap ar _)      _ = tt
 frame-free-emittable (instr-reg-op _)          _ = tt
 frame-free-emittable (instr-ctrl (c-branch-reg _ _ _)) _ = tt
-frame-free-emittable (instr-free-chain _)      _ = tt
+frame-free-emittable (instr-free-chain _ _ _)      _ = tt
 frame-free-emittable (instr-list _)            _ = tt
 frame-free-emittable (instr-ctrl (c-push _)) ()
 frame-free-emittable (instr-ctrl (c-keep _)) ()
@@ -297,9 +304,9 @@ module _ {FS : FrameSemantics} where
   exec-abstract-preserves-next-slot (instr-ctrl _)           s alloc _ = refl
   exec-abstract-preserves-next-slot (instr-list k)           s alloc _ = Once.CCC.Machine.ListOpKeeps.list-keepsᵃ next-slot (λ _ _ _ → refl) k s alloc
   -- D633: the chain free marks blocks freed, nothing else of the allocator
-  exec-abstract-preserves-next-slot (instr-free-chain _)     s alloc _ =
+  exec-abstract-preserves-next-slot (instr-free-chain _ cf cl)   s alloc _ =
     Relation.Binary.PropositionalEquality.cong next-slot
-      (proj₂ (chain-alloc _ (AllocState.next-heap-ref alloc) (readReg (LocState.regs s) Output) (readReg (LocState.regs s) Input1) s alloc))
+      (proj₂ (chain-alloc _ (AllocState.next-heap-ref alloc) (readReg (LocState.regs s) cf) (readReg (LocState.regs s) cl) s alloc))
 
   -- …and the trace-level statement, by induction. The `halted` split mirrors
   -- `exec-trace`'s own: a halted state is returned untouched, so `next-slot`
@@ -397,9 +404,9 @@ module _ {FS : FrameSemantics} where
   exec-abstract-state-nsi (instr-reg-op _)         s alloc k _ = refl
   exec-abstract-state-nsi (instr-ctrl _)           s alloc k _ = refl
   exec-abstract-state-nsi (instr-list o)           s alloc k _ = Relation.Binary.PropositionalEquality.sym (Relation.Binary.PropositionalEquality.cong proj₁ (Once.CCC.Machine.ListOpKeeps.list-slot o s alloc k))
-  exec-abstract-state-nsi (instr-free-chain _)     s alloc k _ =
+  exec-abstract-state-nsi (instr-free-chain _ cf cl)   s alloc k _ =
     Relation.Binary.PropositionalEquality.sym
-      (chain-state _ (AllocState.next-heap-ref alloc) (readReg (LocState.regs s) Output) (readReg (LocState.regs s) Input1) s
+      (chain-state _ (AllocState.next-heap-ref alloc) (readReg (LocState.regs s) cf) (readReg (LocState.regs s) cl) s
                    alloc (ns-keeps k))
 
   -- The alloc half: re-threading with a different `next-slot` gives back the
@@ -421,8 +428,8 @@ module _ {FS : FrameSemantics} where
   exec-abstract-alloc-nsi (instr-reg-op _)         s alloc k _ = refl
   exec-abstract-alloc-nsi (instr-ctrl _)           s alloc k _ = refl
   exec-abstract-alloc-nsi (instr-list o)           s alloc k _ = Relation.Binary.PropositionalEquality.cong proj₂ (Once.CCC.Machine.ListOpKeeps.list-slot o s alloc k)
-  exec-abstract-alloc-nsi (instr-free-chain _)     s alloc k _ =
-    chain-alloc-upd _ (AllocState.next-heap-ref alloc) (readReg (LocState.regs s) Output) (readReg (LocState.regs s) Input1) s
+  exec-abstract-alloc-nsi (instr-free-chain _ cf cl)   s alloc k _ =
+    chain-alloc-upd _ (AllocState.next-heap-ref alloc) (readReg (LocState.regs s) cf) (readReg (LocState.regs s) cl) s
                     alloc (ns-keeps k)
 
   ------------------------------------------------------------------------

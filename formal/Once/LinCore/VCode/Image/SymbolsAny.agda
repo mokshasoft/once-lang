@@ -64,6 +64,7 @@ open import Once.LinCore.LabelsC fmt ans bw using (module LabsC)
 open import Once.LinCore.Jumps fmt ans bw using (jump-of; Jmps; Jmps-++; NoJ; Jmps-nj; module Closed)
 open import Once.LinCore.Machine.LabelCount {FS} using (cnt; labN; bit)
 import Once.LinCore.VCode.Compile.Emit
+import Once.LinCore.VCode.Compile.Alloc
 import Once.LinCore.VCode.Emit.View
 import Once.LinCore.VCode.Emit.ImageFacts
 
@@ -132,7 +133,7 @@ own-b (x-s s)           = noneO (go s)
     go (x-code _ _)                 = refl
     go (x-alloc _ _ _)              = refl
     go (x-free _)                   = refl
-    go (x-chain _)                  = refl
+    go (x-chain _ _ _)                  = refl
     go (x-sig _)                    = refl
     go (x-fn _)                     = refl
     go (x-top _)                    = refl
@@ -166,7 +167,7 @@ nj-s (x-tag _ _)                  = refl
 nj-s (x-code _ _)                 = refl
 nj-s (x-alloc _ _ _)              = refl
 nj-s (x-free _)                   = refl
-nj-s (x-chain _)                  = refl
+nj-s (x-chain _ _ _)                  = refl
 nj-s (x-sig _)                    = refl
 nj-s (x-fn _)                     = refl
 nj-s (x-top _)                    = refl
@@ -283,7 +284,7 @@ module F (ldConst : ∀ {b} → Lit b → AbstractInstr) (ld : LdC ldConst) (k :
       module FI = FO.In owner B fb col us using (insF; opRegsF; regF; tagF; brF; movesToF; retF)
 
     retC : List ℕ → AbstractTrace
-    retC xs = (if inRegsN (length xs) then namesToRegs xs else restore-input B ∷ retOut 0 xs) ++ instr-ctrl (c-ret fb) ∷ []
+    retC xs = (if inRegsN (length xs) then namesToRegs 0 xs else restore-input B ∷ retOut 0 xs) ++ instr-ctrl (c-ret fb) ∷ []
 
     movesJ : ∀ ps l as → NoJ (movesTo ps l as)
     movesJ ps l as = noJ (FI.movesToF ps l as)
@@ -411,8 +412,8 @@ module F (ldConst : ∀ {b} → Lit b → AbstractInstr) (ld : LdC ldConst) (k :
 
   -- a function's parameters' copy-in, its body
   paramsF : VFun ℕ → AbstractTrace
-  paramsF f = if inRegsN (length (VFun.params f))
-              then InFun.regsToNames (VFun.name f) (bufOf f) (frOf f) (colOf f) [] (VFun.params f)
+  paramsF f = if Once.LinCore.VCode.Compile.Emit.Emit.argsInRegs fmt ldConst k ro (length (VFun.params f))
+              then InFun.regsToNames (VFun.name f) (bufOf f) (frOf f) (colOf f) [] (Once.LinCore.VCode.Compile.Alloc.argBase fmt) (VFun.params f)
               else InFun.paramsIn (VFun.name f) (bufOf f) (frOf f) (colOf f) [] 0 (VFun.params f)
 
   bodyF : VFun ℕ → AbstractTrace

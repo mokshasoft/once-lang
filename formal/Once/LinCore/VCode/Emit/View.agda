@@ -455,7 +455,7 @@ module View (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : RegO
       w-jmp   : ∀ {l as} → H (jmp l as) → P (jumpTo ps nx l as , m)
       w-brt   : ∀ {t l₀ a₀ l₁ a₁ pre cd} → H (brt t l₀ a₀ l₁ a₁) → Br pre cd
               → P (brtK nx m pre (brI cd) l₀ l₁ (movesTo ps l₀ a₀) (movesTo ps l₁ a₁))
-      w-ret   : ∀ xs → H (ret xs) → P ((if inRegsN (length xs) then namesToRegs xs else restore-input B ∷ retOut 0 xs) ++ instr-ctrl (c-ret fb) ∷ [] , m)
+      w-ret   : ∀ xs → H (ret xs) → P ((if inRegsN (length xs) then namesToRegs 0 xs else restore-input B ∷ retOut 0 xs) ++ instr-ctrl (c-ret fb) ∷ [] , m)
       w-leave : P (instr-ctrl c-leave ∷ [] , m)
 
   module _ {ps : ℕ → List ℕ} {nx m : ℕ} {H : VCode ℕ → Set} {P : AbstractTrace × ℕ → Set} (W : Ways ps nx m H P) where

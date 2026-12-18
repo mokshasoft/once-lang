@@ -390,12 +390,20 @@ module Assemble (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ �
           go : ∀ b → Q (if b then instr-load (s-reg (CE.gp P n)) r else instr-load (s-word (p-slot (CE.sl P n))) r)
           go true  = ql _ _
           go false = ql _ _
+      -- (D813: a name in a register is no load, the chain's end its register)
+      fq : ∀ {Q : AbstractInstr → Set} → (∀ src r → Q (instr-load src r)) → (∀ cf cl → Q (instr-free-chain j cf cl))
+         → ∀ bf bl → All Q ((if bf then [] else CE.get P Output f ∷ []) ++ ((if bl then [] else CE.get P Input1 l ∷ [])
+                              ++ (instr-free-chain j (if bf then CE.gp P f else Output) (if bl then CE.gp P l else Input1) ∷ [])))
+      fq {Q} ql qc true  true  = qc _ _ ∷ []
+      fq {Q} ql qc true  false = gq {Q} ql Input1 l ∷ qc _ _ ∷ []
+      fq {Q} ql qc false true  = gq {Q} ql Output f ∷ qc _ _ ∷ []
+      fq {Q} ql qc false false = gq {Q} ql Output f ∷ gq {Q} ql Input1 l ∷ qc _ _ ∷ []
       K : All Keeps t
-      K = gq {Keeps} kp-load Output f ∷ gq {Keeps} kp-load Input1 l ∷ kp-chain j ∷ []
+      K = fq {Keeps} kp-load (kp-chain j) (CE.inReg P f) (CE.inReg P l)
       frames′ : Frames (FunP.B P) (keepsA P) (FunP.h P) (VState.stack (stepS VP σ₀)) (runS t fs)
       frames′ = subst (λ st₀ → Frames (FunP.B P) (keepsA P) (FunP.h P) st₀ (runS t fs)) (sym se′)
-                  (frames-run t K (bl-own L refl) (free-run t (gq {Free} (λ _ _ _ _ → tt) Output f ∷ gq {Free} (λ _ _ _ _ → tt) Input1 l ∷ (λ _ _ → tt) ∷ []) fs)
-                     (freeB-run (FunP.B P) t (gq {FreeB (FunP.B P)} (λ _ _ _ _ → tt) Output f ∷ gq {FreeB (FunP.B P)} (λ _ _ _ _ → tt) Input1 l ∷ (λ _ _ → tt) ∷ []) fs)
+                  (frames-run t K (bl-own L refl) (free-run t (fq {Free} (λ _ _ _ _ → tt) (λ _ _ _ _ → tt) (CE.inReg P f) (CE.inReg P l)) fs)
+                     (freeB-run (FunP.B P) t (fq {FreeB (FunP.B P)} (λ _ _ _ _ → tt) (λ _ _ _ _ → tt) (CE.inReg P f) (CE.inReg P l)) fs)
                      (Live.frames L))
 
   -- ★ `out-nz` keeps the frames, faulting or not

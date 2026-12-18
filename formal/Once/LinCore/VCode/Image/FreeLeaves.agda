@@ -192,7 +192,7 @@ keep (instr-alloc-heap ar _)                  ne h o = refl
 keep (instr-reg-op _)                      ne h o = refl
 keep (instr-free-heap _)                   ne h o = refl
 keep (instr-room _)                        ne h o = refl
-keep (instr-free-chain _)                  ne h o = refl
+keep (instr-free-chain _ _ _)                ne h o = refl
 keep (instr-ctrl (c-push _)) ne h o = refl
 keep (instr-ctrl (c-pop _)) ne h o = refl
 keep (instr-ctrl (c-push-at _ _)) ne h o = refl
@@ -220,7 +220,7 @@ entry-dec (instr-alloc-heap ar _)               = inj₁ refl
 entry-dec (instr-reg-op _)                   = inj₁ refl
 entry-dec (instr-free-heap _)                = inj₁ refl
 entry-dec (instr-room _)                     = inj₁ refl
-entry-dec (instr-free-chain _)               = inj₁ refl
+entry-dec (instr-free-chain _ _ _)             = inj₁ refl
 entry-dec (instr-ctrl (c-push _)) = inj₁ refl
 entry-dec (instr-ctrl (c-pop _)) = inj₁ refl
 entry-dec (instr-ctrl (c-push-at _ _)) = inj₁ refl
@@ -248,7 +248,7 @@ ol-names (instr-alloc-heap ar _)               ()
 ol-names (instr-reg-op _)                   ()
 ol-names (instr-free-heap _)                ()
 ol-names (instr-room _)                     ()
-ol-names (instr-free-chain _)               ()
+ol-names (instr-free-chain _ _ _)             ()
 ol-names (instr-ctrl (c-push _)) ()
 ol-names (instr-ctrl (c-pop _)) ()
 ol-names (instr-ctrl (c-push-at _ _)) ()
@@ -275,7 +275,7 @@ lab-ol (instr-alloc-heap ar _)               ()
 lab-ol (instr-reg-op _)                   ()
 lab-ol (instr-free-heap _)                ()
 lab-ol (instr-room _)                     ()
-lab-ol (instr-free-chain _)               ()
+lab-ol (instr-free-chain _ _ _)             ()
 lab-ol (instr-ctrl (c-push _)) ()
 lab-ol (instr-ctrl (c-pop _)) ()
 lab-ol (instr-ctrl (c-push-at _ _)) ()
@@ -417,7 +417,7 @@ module F (ldConst : ∀ {b} → Lit b → AbstractInstr) (ld : LdC ldConst) (k :
   q-s n (x-code _ _)                 = tt
   q-s n (x-alloc _ _ _)              = tt
   q-s n (x-free _)                   = tt
-  q-s n (x-chain _)                  = tt
+  q-s n (x-chain _ _ _)                  = tt
   q-s n (x-sig (p , _))              = λ ext → not-true (free n) (λ e → t≢f (trans (sym (p e)) (external-not-internal ext)))
   q-s n (x-fn (p , _))               = (λ { _ fc-fn → p }) , (λ { (wd-push ()) ; (wd-pop _ ()) })
   q-s n (x-top (p , w))              = (λ { _ fc-top → p }) , (λ _ → w refl)

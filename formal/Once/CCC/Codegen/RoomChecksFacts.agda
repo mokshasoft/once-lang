@@ -549,7 +549,7 @@ imageI-noroom (instr-alloc-heap ar _)     _ = refl
 imageI-noroom (instr-reg-op _)         _ = refl
 imageI-noroom (instr-ctrl _)           _ = refl
 imageI-noroom (instr-free-heap _)      _ = refl
-imageI-noroom (instr-free-chain _)      _ = refl
+imageI-noroom (instr-free-chain _ _ _)      _ = refl
 imageI-noroom (instr-list _)            _ = refl
 imageI-noroom (instr-room _)           ()
 

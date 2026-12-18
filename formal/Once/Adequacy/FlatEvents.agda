@@ -230,7 +230,7 @@ module FlatEventTrace {FS : FrameSemantics} where
   ctrl-of (instr-alloc-heap ar _) = 0
   ctrl-of (instr-reg-op _) = 0
   ctrl-of (instr-free-heap _) = 0
-  ctrl-of (instr-free-chain _) = 0
+  ctrl-of (instr-free-chain _ _ _) = 0
   ctrl-of (instr-room _) = 0
   ctrl-of (instr-list _) = 0
   ctrl-of (instr-ctrl _) = 1
@@ -244,7 +244,7 @@ module FlatEventTrace {FS : FrameSemantics} where
   ctrl-≤1 (instr-alloc-heap ar _) = z≤n
   ctrl-≤1 (instr-reg-op _) = z≤n
   ctrl-≤1 (instr-free-heap _) = z≤n
-  ctrl-≤1 (instr-free-chain _) = z≤n
+  ctrl-≤1 (instr-free-chain _ _ _) = z≤n
   ctrl-≤1 (instr-room _) = z≤n
   ctrl-≤1 (instr-list _) = z≤n
   ctrl-≤1 (instr-ctrl _) = s≤s z≤n
@@ -326,7 +326,7 @@ module FlatEventTrace {FS : FrameSemantics} where
   step-log (SMC.instr-alloc-heap ar n) prog fs = silent (SMC.instr-alloc-heap ar n) tt prog fs refl
   step-log (SMC.instr-reg-op op) prog fs = silent (SMC.instr-reg-op op) tt prog fs refl
   step-log (SMC.instr-free-heap n) prog fs = silent (SMC.instr-free-heap n) tt prog fs refl
-  step-log (SMC.instr-free-chain n) prog fs = silent (SMC.instr-free-chain n) tt prog fs refl
+  step-log (SMC.instr-free-chain n f l) prog fs = silent (SMC.instr-free-chain n f l) tt prog fs refl
   step-log (SMC.instr-room n) prog fs = silent (SMC.instr-room n) tt prog fs refl
   step-log (SMC.instr-list n) prog fs = silent (SMC.instr-list n) tt prog fs refl
   step-log (SMC.instr-ctrl c) prog fs = silent (SMC.instr-ctrl c) tt prog fs refl
@@ -361,7 +361,7 @@ module FlatEventTrace {FS : FrameSemantics} where
     leave-or-free (SMC.instr-alloc-heap _ _) = inj₂ tt
     leave-or-free (SMC.instr-reg-op _) = inj₂ tt
     leave-or-free (SMC.instr-free-heap _) = inj₂ tt
-    leave-or-free (SMC.instr-free-chain _) = inj₂ tt
+    leave-or-free (SMC.instr-free-chain _ _ _) = inj₂ tt
     leave-or-free (SMC.instr-ctrl (SMC.c-branch-reg _ _ _)) = inj₂ tt
     leave-or-free (SMC.instr-room _) = inj₂ tt
     leave-or-free (SMC.instr-list _) = inj₂ tt

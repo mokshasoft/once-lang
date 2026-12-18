@@ -16,7 +16,9 @@
 
 open import Data.Nat using (ℕ; zero; suc; _+_; _<ᵇ_)
 open import Data.Bool using (true; false; if_then_else_; _∧_)
+import Data.Bool
 open import Data.List.Base using (List; []; _∷_)
+import Data.List.Base
 open import Data.Maybe using (Maybe; just; nothing)
 import Data.Maybe
 open import Data.Product.Base using (_×_; _,_; proj₁; proj₂)
@@ -247,12 +249,12 @@ module FreeStep (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : 
 
   -- ★ the VCode machine's chain free
   vfcM : StoredValue FS → StoredValue FS → ℕ → Mem → Mem
-  vfcM x y j m = run (instr-free-chain j) (withI y (withO x m))
+  vfcM x y j m = run (instr-free-chain j Output Input1) (withI y (withO x m))
 
   -- ★ the chain only clears cells
   vfreec-hns : ∀ x y j m → HeapNS (Mem.loc m) → HeapNS (Mem.loc (vfcM x y j m))
   vfreec-hns x y j m H =
-    run-hns (instr-free-chain j) s′ alm H
+    run-hns (instr-free-chain j Output Input1) s′ alm H
       (λ H′ hl w e → H′ hl w (chain-heap j (AllocState.next-heap-ref alm) (readReg (LocState.regs s′) Output) (readReg (LocState.regs s′) Input1) s′ alm hl {w} e))
     where
       alm = Mem.alloc m
@@ -302,19 +304,20 @@ module FreeStep (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : 
             (cong₂ (λ sm f′ → if c <ᵇ k then (if reg-ok (LocState.regs (floc fs₂)) (Gp c) then just (readReg (LocState.regs (floc fs₂)) (Gp c)) else nothing)
                               else sm f′ (slot k B c)) es ef)
 
-  -- ★★ from a state whose `Output` and `Input1` hold the chain's ends: the chain free
-  fc-core : ∀ j m fsB → MemRel B m fsB → LocState.halted (floc fsB) ≡ false
-          → Registers.out-ok (LocState.regs (floc fsB)) ≡ true → Registers.in1-ok (LocState.regs (floc fsB)) ≡ true
-          → Res (vfcM (readReg (LocState.regs (floc fsB)) Output) (readReg (LocState.regs (floc fsB)) Input1) j m) fsB
-                (runS (instr-free-chain j ∷ []) fsB)
-  fc-core j m fsB R h oo io =
+  -- ★★ from a state whose registers `rf`, `rl` hold the chain's ends: the chain free (D813: the ends where
+  -- the names live, a colour's register or the one loaded)
+  fc-core : ∀ j rf rl m fsB → MemRel B m fsB → LocState.halted (floc fsB) ≡ false
+          → regRd (floc fsB) rf ≡ true → regRd (floc fsB) rl ≡ true
+          → Res (vfcM (readReg (LocState.regs (floc fsB)) rf) (readReg (LocState.regs (floc fsB)) rl) j m) fsB
+                (runS (instr-free-chain j rf rl ∷ []) fsB)
+  fc-core j rf rl m fsB R h oo io =
     subst (λ b′ → Res V fsB (if b′ then fsB else flat-step-straight i fsB)) (sym h) (go (block-base? j x alm ∧ block-base? j y alm) refl)
     where
       sB  = floc fsB
       al  = falloc fsB
-      x   = readReg (LocState.regs sB) Output
-      y   = readReg (LocState.regs sB) Input1
-      i   = instr-free-chain j
+      x   = readReg (LocState.regs sB) rf
+      y   = readReg (LocState.regs sB) rl
+      i   = instr-free-chain j rf rl
       lm  = Mem.loc m
       alm = Mem.alloc m
       s₁  = record lm { regs = writeReg (LocState.regs lm) Output x }
@@ -351,7 +354,7 @@ module FreeStep (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : 
         ; end-eq = cong (λ b → b , true) (MemRel.lft-eq R) ; log-eq = MemRel.log-eq R })
       -- D769: the gate also checks both registers' bits (set by the VCode writes, `oo`/`io` on the flat side)
       rgB = LocState.regs sB
-      gB  = block-base? j x al ∧ (block-base? j y al ∧ (Registers.out-ok rgB ∧ Registers.in1-ok rgB))
+      gB  = block-base? j x al ∧ (block-base? j y al ∧ (regRd sB rf ∧ regRd sB rl))
       go : ∀ b → (block-base? j x alm ∧ block-base? j y alm) ≡ b → Res V fsB (straight-at gB i fsB)
       go b eb =
         subst (λ b′ → Res (if b′ then V₁ else faultM (mem s′ alm)) fsB (straight-at gB i fsB)) (sym eb′)
@@ -362,41 +365,83 @@ module FreeStep (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : 
           eb′ : (block-base? j x alm ∧ (block-base? j y alm ∧ true)) ≡ b
           eb′ = trans (cong (block-base? j x alm ∧_) (Data.Bool.Properties.∧-identityʳ _)) eb
           flat-eq : gB ≡ (block-base? j x alm ∧ (block-base? j y alm ∧ true))
-          flat-eq = trans (cong (λ a → block-base? j x a ∧ (block-base? j y a ∧ (Registers.out-ok rgB ∧ Registers.in1-ok rgB))) (sym (MemRel.al-eq R)))
+          flat-eq = trans (cong (λ a → block-base? j x a ∧ (block-base? j y a ∧ (regRd sB rf ∧ regRd sB rl))) (sym (MemRel.al-eq R)))
                           (cong₂ (λ u v → block-base? j x alm ∧ (block-base? j y alm ∧ (u ∧ v))) oo io)
 
-  -- ★★ `vfreec f l j`'s code: `f`'s word into `Output`, `l`'s into `Input1`, the chain free
-  vfreec-core : ∀ f l j x y m fs → MemRel B m fs → LocState.halted (floc fs) ≡ false → FitsC (col f) fs → FitsC (col l) fs
+  -- a name in a colour's register: that register holds its word
+  in-reg : ∀ n x fs → (col n <ᵇ k) ≡ true → rdC fs (col n) ≡ just x
+         → (reg-ok (LocState.regs (floc fs)) (Gp (col n)) ≡ true) × (readReg (LocState.regs (floc fs)) (Gp (col n)) ≡ x)
+  in-reg n x fs ep rn =
+    okval (Registers.gp-ok rg (col n)) (Registers.gp rg (col n)) x
+          (subst (λ b → (if b then (if Registers.gp-ok rg (col n) then just (Registers.gp rg (col n)) else nothing)
+                          else readLoc (floc fs) (AtStack (cur (falloc fs)) (slot k B (col n)))) ≡ just x) ep rn)
+    where rg = LocState.regs (floc fs)
+
+  -- ★★ `vfreec f l j`'s code (D813): a name in a register is the chain's end there, one on the stack loaded into
+  -- `Output` (`f`) or `Input1` (`l`) first; four cases, each the chain free from the state the loads leave
+  vfreec-core : (∀ n → (col n <ᵇ k) ≡ true → (col n <ᵇ FrameSemantics.fs-gp FS) ≡ true)
+              → ∀ f l j x y m fs → MemRel B m fs → LocState.halted (floc fs) ≡ false → FitsC (col f) fs → FitsC (col l) fs
               → rdC fs (col f) ≡ just x → rdC fs (col l) ≡ just y → Res (vfcM x y j m) fs (runS (insC (vfreec f l j)) fs)
-  vfreec-core f l j x y m fs R h Ff Fl rf rl =
-    subst (Res (vfcM x y j m) fs) (sym (trans e₁ e₂))
-      (from-fs {fsB = fs₂} {fs = fs} (λ c → refl) (fc-core j m fs₂ (rel-flat R (writeReg (writeReg rg Output x) Input1 y) (suc (suc (fpc fs)))) h refl refl))
+  vfreec-core gpfit f l j x y m fs R h Ff Fl rf rl = go (col f <ᵇ k) (col l <ᵇ k) refl refl
     where
       s₀  = floc fs
       rg  = LocState.regs s₀
-      C   = instr-free-chain j ∷ []
-      fs₁ = record fs { floc = record s₀ { regs = writeReg rg Output x } ; fpc = suc (fpc fs) }
-      fs₂ = record fs { floc = record s₀ { regs = writeReg (writeReg rg Output x) Input1 y } ; fpc = suc (suc (fpc fs)) }
-      e₁ : runS (get Output f ∷ get Input1 l ∷ C) fs ≡ runS (get Input1 l ∷ C) fs₁
-      e₁ = get-eq Output f x fs (get Input1 l ∷ C) refl h Ff rf
-      e₂ : runS (get Input1 l ∷ C) fs₁ ≡ runS C fs₂
-      e₂ = get-eq Input1 l y fs₁ C refl h Fl rl
+      V   = vfcM x y j m
+      Code : Data.Bool.Bool → Data.Bool.Bool → List AbstractInstr
+      Code bf bl = Data.List.Base._++_ (if bf then [] else get Output f ∷ [])
+                     (Data.List.Base._++_ (if bl then [] else get Input1 l ∷ [])
+                       (instr-free-chain j (if bf then Gp (col f) else Output) (if bl then Gp (col l) else Input1) ∷ []))
+      -- the chain from a state `fsB` whose colours read as `fs`'s, its ends `rF`, `rL` holding `x`, `y`
+      fin : ∀ fsB rF rL → MemRel B m fsB → LocState.halted (floc fsB) ≡ false → (∀ c → rdC fsB c ≡ rdC fs c)
+          → regRd (floc fsB) rF ≡ true → regRd (floc fsB) rL ≡ true
+          → readReg (LocState.regs (floc fsB)) rF ≡ x → readReg (LocState.regs (floc fsB)) rL ≡ y
+          → Res V fs (runS (instr-free-chain j rF rL ∷ []) fsB)
+      fin fsB rF rL RB hB kc oF oL ex ey =
+        from-fs {fsB = fsB} {fs = fs} kc
+          (subst (λ a → Res (vfcM a y j m) fsB (runS (instr-free-chain j rF rL ∷ []) fsB)) ex
+            (subst (λ b → Res (vfcM (readReg (LocState.regs (floc fsB)) rF) b j m) fsB (runS (instr-free-chain j rF rL ∷ []) fsB)) ey
+              (fc-core j rF rL m fsB RB hB oF oL)))
+      fsO = record fs { floc = record s₀ { regs = writeReg rg Output x } ; fpc = suc (fpc fs) }
+      -- (D641: a colour's register is the machine's, `gpfit`)
+      rd-gp : ∀ n z fs′ → (col n <ᵇ k) ≡ true → rdC fs′ (col n) ≡ just z → regRd (floc fs′) (Gp (col n)) ≡ true
+      rd-gp n z fs′ ep rn = cong₂ _∧_ (gpfit n ep) (proj₁ (in-reg n z fs′ ep rn))
+      body : ∀ bf bl → (col f <ᵇ k) ≡ bf → (col l <ᵇ k) ≡ bl → Res V fs (runS (Code bf bl) fs)
+      body true true ef el =
+        fin fs (Gp (col f)) (Gp (col l)) R h (λ _ → refl)
+            (rd-gp f x fs ef rf) (rd-gp l y fs el rl) (proj₂ (in-reg f x fs ef rf)) (proj₂ (in-reg l y fs el rl))
+      body false true ef el =
+        subst (Res V fs) (sym (get-eq Output f x fs (instr-free-chain j Output (Gp (col l)) ∷ []) refl h Ff rf))
+          (fin fsO Output (Gp (col l)) (rel-flat R (writeReg rg Output x) (suc (fpc fs))) h (λ _ → refl)
+               refl (rd-gp l y fs el rl) refl (proj₂ (in-reg l y fs el rl)))
+      body true false ef el =
+        subst (Res V fs) (sym (get-eq Input1 l y fs (instr-free-chain j (Gp (col f)) Input1 ∷ []) refl h Fl rl))
+          (fin (record fs { floc = record s₀ { regs = writeReg rg Input1 y } ; fpc = suc (fpc fs) }) (Gp (col f)) Input1
+               (rel-flat R (writeReg rg Input1 y) (suc (fpc fs))) h (λ _ → refl)
+               (rd-gp f x fs ef rf) refl (proj₂ (in-reg f x fs ef rf)) refl)
+      body false false ef el =
+        subst (Res V fs) (sym (trans (get-eq Output f x fs (get Input1 l ∷ C) refl h Ff rf) (get-eq Input1 l y fsO C refl h Fl rl)))
+          (fin (record fs { floc = record s₀ { regs = writeReg (writeReg rg Output x) Input1 y } ; fpc = suc (suc (fpc fs)) }) Output Input1
+               (rel-flat R (writeReg (writeReg rg Output x) Input1 y) (suc (suc (fpc fs)))) h (λ _ → refl) refl refl refl refl)
+        where C = instr-free-chain j Output Input1 ∷ []
+      go : ∀ bf bl → (col f <ᵇ k) ≡ bf → (col l <ᵇ k) ≡ bl → Res V fs (runS (insC (vfreec f l j)) fs)
+      go bf bl ef el = subst (λ c → Res V fs (runS c fs)) (sym (cong₂ Code ef el)) (body bf bl ef el)
 
   -- ★★ `vfreec f l j` with the names: all kept, or both stopped alike
-  vfreec-step : ∀ f l j (e : Env) m fs {Lin out : List ℕ} {x y} → e f ≡ just x → e l ≡ just y
+  vfreec-step : (∀ n → (col n <ᵇ k) ≡ true → (col n <ᵇ FrameSemantics.fs-gp FS) ≡ true)
+              → ∀ f l j (e : Env) m fs {Lin out : List ℕ} {x y} → e f ≡ just x → e l ≡ just y
               → memN f Lin ≡ true → memN l Lin ≡ true
               → MemRel B m fs → LocState.halted (floc fs) ≡ false → FitsC (col f) fs → FitsC (col l) fs
               → NamesAt e fs Lin → (∀ n → memN n out ≡ true → memN n Lin ≡ true)
               → let r = stepI (vfreec f l j) e m ; fs′ = runS (insC (vfreec f l j)) fs in
                 (MemRel B (proj₂ r) fs′ × NamesAt (proj₁ r) fs′ out × LocState.halted (floc fs′) ≡ false) ⊎ Stop (proj₂ r) fs′
-  vfreec-step f l j e m fs {Lin} {out} {x} {y} ef el fL lL R h Ff Fl nm live =
+  vfreec-step gpfit f l j e m fs {Lin} {out} {x} {y} ef el fL lL R h Ff Fl nm live =
     subst (λ o → let r = Data.Maybe.maybe′ (λ x′ → use e l m (λ y′ → e , vfcM x′ y′ j m) (e ,_)) (e , faultM m) o in
                  (MemRel B (proj₂ r) fs′ × NamesAt (proj₁ r) fs′ out × LocState.halted (floc fs′) ≡ false) ⊎ Stop (proj₂ r) fs′)
           (sym ef)
       (subst (λ o → let r = Data.Maybe.maybe′ (λ y′ → e , vfcM x y′ j m) (e , faultM m) o in
                     (MemRel B (proj₂ r) fs′ × NamesAt (proj₁ r) fs′ out × LocState.halted (floc fs′) ≡ false) ⊎ Stop (proj₂ r) fs′)
              (sym el)
-             (fin (vfreec-core f l j x y m fs R h Ff Fl (nm f fL x ef) (nm l lL y el))))
+             (fin (vfreec-core gpfit f l j x y m fs R h Ff Fl (nm f fL x ef) (nm l lL y el))))
     where
       fs′ = runS (insC (vfreec f l j)) fs
       m′ = vfcM x y j m

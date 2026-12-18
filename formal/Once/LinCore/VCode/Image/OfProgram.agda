@@ -167,7 +167,7 @@ module P (ldConst : ∀ {b} → Lit b → AbstractInstr) (ld : LdC ldConst) (k :
     cv-of (x-b (x-s (x-code _ _)))                      = tt
     cv-of (x-b (x-s (x-alloc _ _ _)))                   = tt
     cv-of (x-b (x-s (x-free _)))                        = tt
-    cv-of (x-b (x-s (x-chain _)))                       = tt
+    cv-of (x-b (x-s (x-chain _ _ _)))                       = tt
     cv-of (x-b (x-s (x-sig _)))                         = tt
     cv-of (x-b (x-s (x-fn _)))                          = tt
     cv-of (x-b (x-s (x-top ())))
@@ -259,7 +259,7 @@ module P (ldConst : ∀ {b} → Lit b → AbstractInstr) (ld : LdC ldConst) (k :
       straight-sig (x-code _ _)      = none (λ _ ())
       straight-sig (x-alloc _ _ _)   = none (λ _ ())
       straight-sig (x-free _)        = none (λ _ ())
-      straight-sig (x-chain _)       = none (λ _ ())
+      straight-sig (x-chain _ _ _)       = none (λ _ ())
       straight-sig (x-fn _)          = none (λ _ ())
       straight-sig (x-top _)         = none (λ _ ())
       straight-sig (x-clos _)        = none (λ _ ())
@@ -357,7 +357,7 @@ module P (ldConst : ∀ {b} → Lit b → AbstractInstr) (ld : LdC ldConst) (k :
         ref-s (x-code {ℓ = ℓ} (w , _) _)      = found′ (e-thunk ℓ) (proj₂ (Known.code w))
         ref-s (x-alloc _ _ _)           = tt
         ref-s (x-free _)                = tt
-        ref-s (x-chain _)               = tt
+        ref-s (x-chain _ _ _)               = tt
         ref-s (x-sig {s = s} (_ , p , m , e))        = Once.LinCore.ImageOwned.named-call (fs-numerics FS) bw Uo canon (Sig.info s) (p , incl m , e)
         ref-s (x-fn {f} {as} {rs} (w , _))    = callRef f as rs (Known.call w)
         ref-s (x-top {f} {as} {rs} (w , _))   = callRef f as rs (Known.call w)

@@ -255,7 +255,7 @@ module DL {FS : FrameSemantics} where
   ilab-sv (instr-alloc-heap _ _) = refl
   ilab-sv (instr-reg-op _) = refl
   ilab-sv (instr-ctrl (c-branch-reg _ _ _)) = refl
-  ilab-sv (instr-free-chain _) = refl
+  ilab-sv (instr-free-chain _ _ _) = refl
   private
     -- a jump label apart from a trace's is no defined label of it
     not-once : ∀ {xs l y} → All (l ≢_) (Labs xs) → once l ≡ y
@@ -710,6 +710,7 @@ module Inv {FS : FrameSemantics} (bs : List ArithBlock) (b : ℕ) (t : AbstractT
       refs-ok (instr-list (l-bumpt _ _)) r jin m = inj₂ (there (here refl)) ∷ []
       refs-ok (instr-list l-fits) r jin m = inj₁ (there (here refl)) ∷ inj₂ (there (here refl)) ∷ []
       refs-ok (instr-list (l-room _)) r jin m = inj₂ (there (here refl)) ∷ []
+      refs-ok (instr-list (l-link _ _)) r jin m = inj₁ (there (here refl)) ∷ []
       refs-ok (instr-ctrl (c-start _ _)) r jin m = inj₂ (there (here refl)) ∷ inj₁ (there (here refl)) ∷ []
       refs-ok (instr-ctrl c-leave) r jin m = inj₂ (here refl) ∷ []
       refs-ok (instr-free-heap _) r jin m = []
@@ -720,7 +721,7 @@ module Inv {FS : FrameSemantics} (bs : List ArithBlock) (b : ℕ) (t : AbstractT
       refs-ok (instr-alloc-heap _ _) r jin m = []
       refs-ok (instr-reg-op _) r jin m = []
       refs-ok (instr-ctrl (c-branch-reg _ _ n)) r jin m = lab-G (jin n refl) ∷ []
-      refs-ok (instr-free-chain _) r jin m = []
+      refs-ok (instr-free-chain _ _ _) r jin m = []
     -- ★★ the file's references resolve
     resolved : All G (arefs P′)
     resolved =
@@ -852,7 +853,7 @@ module Inv {FS : FrameSemantics} (bs : List ArithBlock) (b : ℕ) (t : AbstractT
             from-dl ym = pick (dl-in image ym)
               where
                 pick : ∀ {y} → (Σ LabelId λ l → y ≡ once l × l ∈ Labs image) ⊎ (Σ EntryId λ e → y ≡ callee e × e ∈ Ents image) → Gˣ (labelSym y)
-                pick (inj₁ (l , refl , ml)) = lab-Gˣ (XX.kept-in 0 image (XX.lab-mem image ml) (λ r k ()) (λ k ()) (λ k ()) (λ o ()))
+                pick (inj₁ (l , refl , ml)) = lab-Gˣ (XX.kept-in 0 image (XX.lab-mem image ml) (λ r k ()) (λ k ()) (λ k f l ()) (λ o ()))
                 pick (inj₂ (e , refl , me)) = inj₁ (inDˣ (ent-dl imageˣ (subst (e ∈_) (sym (XX.ents-exp 0 image)) me)))
             by : (s ∈ adefs P′) ⊎ (s ∈ block-syms bs) → Gˣ s
             by (inj₂ b) = inj₁ (there (there (∈-++⁺ʳ (adefs P″) b)))
@@ -878,8 +879,8 @@ module Inv {FS : FrameSemantics} (bs : List ArithBlock) (b : ℕ) (t : AbstractT
         free-refs : ∀ k → All AllR (Once.CCC.Codegen.AllocExpand.free-code C k)
         free-refs k = (rec-G ∷ []) ∷ (rec-G ∷ []) ∷ [] ∷ [] ∷ (rec-G ∷ []) ∷ (rec-G ∷ []) ∷ []
 
-        chain-refs : ∀ k → All AllR (Once.CCC.Codegen.AllocExpand.chain-code C k)
-        chain-refs k = (rec-G ∷ []) ∷ (rec-G ∷ []) ∷ [] ∷ (rec-G ∷ []) ∷ (rec-G ∷ []) ∷ []
+        chain-refs : ∀ k f l → All AllR (Once.CCC.Codegen.AllocExpand.chain-code C k f l)
+        chain-refs k f l = (rec-G ∷ []) ∷ (rec-G ∷ []) ∷ []
 
         list-refs : ∀ o → All AllR (Once.CCC.Codegen.AllocExpand.list-code C o)
         list-refs (Once.CCC.Machine.SMCore.l-take d k)  = (rec-G ∷ []) ∷ []
@@ -888,6 +889,7 @@ module Inv {FS : FrameSemantics} (bs : List ArithBlock) (b : ℕ) (t : AbstractT
         list-refs (Once.CCC.Machine.SMCore.l-bumpt d k) = (inj₂ (there (here refl)) ∷ []) ∷ []
         list-refs Once.CCC.Machine.SMCore.l-fits        = (rec-G ∷ inj₂ (there (here refl)) ∷ []) ∷ []
         list-refs (Once.CCC.Machine.SMCore.l-room n)    = (inj₂ (there (here refl)) ∷ []) ∷ []
+        list-refs (Once.CCC.Machine.SMCore.l-link r h)  = (rec-G ∷ []) ∷ []
 
         heads-refs : ∀ c → All AllR (Once.CCC.Codegen.AllocExpand.heads C c)
         heads-refs zero    = []
@@ -903,7 +905,7 @@ module Inv {FS : FrameSemantics} (bs : List ArithBlock) (b : ℕ) (t : AbstractT
             by (XX.in-kept q _ _ _) = Data.List.Relation.Unary.All.map toˣ (refs-ok i (ref-of q) (Data.List.Relation.Unary.All.lookup (jmp-pt image jumps-in) q) q)
             by (XX.in-alloc n r k f q) = Data.List.Relation.Unary.All.lookup (alloc-refs n r k f) q
             by (XX.in-free k q) = Data.List.Relation.Unary.All.lookup (free-refs k) q
-            by (XX.in-chain k q) = Data.List.Relation.Unary.All.lookup (chain-refs k) q
+            by (XX.in-chain k f l q) = Data.List.Relation.Unary.All.lookup (chain-refs k f l) q
             by (XX.in-list o q) = Data.List.Relation.Unary.All.lookup (list-refs o) q
             by (XX.in-setup q) = Data.List.Relation.Unary.All.lookup setup-refs q
 
@@ -1043,7 +1045,7 @@ module Inv {FS : FrameSemantics} (bs : List ArithBlock) (b : ℕ) (t : AbstractT
 
         -- a label of the outlined image's, kept
         labᵒ-Gᶜ : ∀ {l} → l ∈ Labs imageᵒ → Gᶜ (labelSym (once l))
-        labᵒ-Gᶜ ml = lab-Gᶜ (XX.kept-in 0 imageᵒ (XX.lab-mem imageᵒ ml) (λ r k ()) (λ k ()) (λ k ()) (λ o ()))
+        labᵒ-Gᶜ ml = lab-Gᶜ (XX.kept-in 0 imageᵒ (XX.lab-mem imageᵒ ml) (λ r k ()) (λ k ()) (λ k f l ()) (λ o ()))
 
         -- an entry of the outlined image's
         entᵒ-Gᶜ : ∀ {e} → e ∈ Ents imageᵒ → Gᶜ (labelSym (callee e))
@@ -1089,8 +1091,8 @@ module Inv {FS : FrameSemantics} (bs : List ArithBlock) (b : ℕ) (t : AbstractT
         free-refs : ∀ k → All AllR (Once.CCC.Codegen.AllocExpand.free-code C k)
         free-refs k = (rec-G ∷ []) ∷ (rec-G ∷ []) ∷ [] ∷ [] ∷ (rec-G ∷ []) ∷ (rec-G ∷ []) ∷ []
 
-        chain-refs : ∀ k → All AllR (Once.CCC.Codegen.AllocExpand.chain-code C k)
-        chain-refs k = (rec-G ∷ []) ∷ (rec-G ∷ []) ∷ [] ∷ (rec-G ∷ []) ∷ (rec-G ∷ []) ∷ []
+        chain-refs : ∀ k f l → All AllR (Once.CCC.Codegen.AllocExpand.chain-code C k f l)
+        chain-refs k f l = (rec-G ∷ []) ∷ (rec-G ∷ []) ∷ []
 
         list-refs : ∀ o → All AllR (Once.CCC.Codegen.AllocExpand.list-code C o)
         list-refs (Once.CCC.Machine.SMCore.l-take d k)  = (rec-G ∷ []) ∷ []
@@ -1099,6 +1101,7 @@ module Inv {FS : FrameSemantics} (bs : List ArithBlock) (b : ℕ) (t : AbstractT
         list-refs (Once.CCC.Machine.SMCore.l-bumpt d k) = (inj₂ (there (here refl)) ∷ []) ∷ []
         list-refs Once.CCC.Machine.SMCore.l-fits        = (rec-G ∷ inj₂ (there (here refl)) ∷ []) ∷ []
         list-refs (Once.CCC.Machine.SMCore.l-room n)    = (inj₂ (there (here refl)) ∷ []) ∷ []
+        list-refs (Once.CCC.Machine.SMCore.l-link r h)  = (rec-G ∷ []) ∷ []
 
         heads-refs : ∀ c → All AllR (Once.CCC.Codegen.AllocExpand.heads C c)
         heads-refs zero    = []
@@ -1159,7 +1162,7 @@ module Inv {FS : FrameSemantics} (bs : List ArithBlock) (b : ℕ) (t : AbstractT
                 site : ∀ {x} → HeapOpView x → x ∈ t → AllR (site-call x)
                 site (ho-alloc r k) mx = entᵒ-Gᶜ (proj₁ (rents-in k (sz-of mx (inj₁ (r , refl))))) ∷ []
                 site (ho-free k) mx  = entᵒ-Gᶜ (proj₂ (rents-in k (sz-of mx (inj₂ refl)))) ∷ []
-                site {x} (ho-chain k) mx = Data.List.Relation.Unary.All.map toᶜ (refs-ok x (ref-of (there mx)) (Data.List.Relation.Unary.All.lookup (jmp-pt image jumps-in) (there mx)) (there mx))
+                site {x} (ho-chain k _ _) mx = Data.List.Relation.Unary.All.map toᶜ (refs-ok x (ref-of (there mx)) (Data.List.Relation.Unary.All.lookup (jmp-pt image jumps-in) (there mx)) (there mx))
                 site {x} (ho-none h) mx = subst AllR (sym (site-none h))
                   (Data.List.Relation.Unary.All.map toᶜ (refs-ok x (ref-of (there mx)) (Data.List.Relation.Unary.All.lookup (jmp-pt image jumps-in) (there mx)) (there mx)))
         refs-c : ∀ i → i ∈ imageᶜ → AllR i
@@ -1169,7 +1172,7 @@ module Inv {FS : FrameSemantics} (bs : List ArithBlock) (b : ℕ) (t : AbstractT
             by (XX.in-kept q nA nF _) = kept-refs i q nA nF
             by (XX.in-alloc n r k f q) = Data.List.Relation.Unary.All.lookup (alloc-refs n r k f) q
             by (XX.in-free k q) = Data.List.Relation.Unary.All.lookup (free-refs k) q
-            by (XX.in-chain k q) = Data.List.Relation.Unary.All.lookup (chain-refs k) q
+            by (XX.in-chain k f l q) = Data.List.Relation.Unary.All.lookup (chain-refs k f l) q
             by (XX.in-list o q) = Data.List.Relation.Unary.All.lookup (list-refs o) q
             by (XX.in-setup q) = Data.List.Relation.Unary.All.lookup setup-refs q
 

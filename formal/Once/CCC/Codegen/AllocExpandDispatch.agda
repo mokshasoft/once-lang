@@ -50,7 +50,7 @@ module _ (C : Classes) (P : AbstractTrace) (Sz : ℕ → Set)
          (in-range : ∀ k → cls C k < count C)
          (sz-alloc : ∀ n r k → fetch P n ≡ just (instr-alloc-heap r k) → Sz k)
          (sz-free  : ∀ n k → fetch P n ≡ just (instr-free-heap k) → Sz k)
-         (sz-chain : ∀ n k → fetch P n ≡ just (instr-free-chain k) → Sz k)
+         (sz-chain : ∀ n k {cf cl} → fetch P n ≡ just (instr-free-chain k cf cl) → Sz k)
          (img      : ∀ n m → fetch P n ≡ just (instr-ctrl (c-label m)) → ImgL m)
          (jmp-lbl  : ∀ n m → fetch P n ≡ just (instr-ctrl (c-jmp m)) → ImgL m)
          (br-lbl   : ∀ n m → fetch P n ≡ just (instr-ctrl (c-branch-tag-zero m)) → ImgL m)
@@ -132,10 +132,10 @@ module _ (C : Classes) (P : AbstractTrace) (Sz : ℕ → Set)
       free-run : ∀ {fs gs} → Σ FlatState (λ gs′ → FlatSteps E 6 gs gs′ × Rel C P Sz fs gs′)
                → Σ FlatState λ gs′ → Σ (FlatSteps E 6 gs gs′) λ c → (0 ≤ chain-ctrls c) × Rel C P Sz fs gs′
       free-run (gs′ , c , R′) = gs′ , c , z≤n , R′
-  dispatch R (instr-free-chain k) f em ns nr h nf wf cw = 4 , chain-run (CH.step-chain R k f h nf)
+  dispatch R (instr-free-chain k cf cl) f em ns nr h nf wf cw = 1 , chain-run (CH.step-chain R k f h nf)
     where
-      chain-run : ∀ {fs gs} → Σ FlatState (λ gs′ → FlatSteps E 5 gs gs′ × Rel C P Sz fs gs′)
-                → Σ FlatState λ gs′ → Σ (FlatSteps E 5 gs gs′) λ c → (0 ≤ chain-ctrls c) × Rel C P Sz fs gs′
+      chain-run : ∀ {fs gs} → Σ FlatState (λ gs′ → FlatSteps E 2 gs gs′ × Rel C P Sz fs gs′)
+                → Σ FlatState λ gs′ → Σ (FlatSteps E 2 gs gs′) λ c → (0 ≤ chain-ctrls c) × Rel C P Sz fs gs′
       chain-run (gs′ , c , R′) = gs′ , c , z≤n , R′
   dispatch {fs} R (instr-ctrl (c-label l)) f em ns nr h nf wf cw = kept R _ f refl h (S.step-label C P Sz R l f)
   dispatch {fs} R (instr-ctrl (c-jmp l)) f em ns nr h nf wf cw = kept R _ f refl h (S.step-jmp C P Sz R l (jmp-lbl (fpc fs) l f) f)

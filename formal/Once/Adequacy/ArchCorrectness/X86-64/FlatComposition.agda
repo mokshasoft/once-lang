@@ -38,10 +38,13 @@ open import Once.Type using (fits-int; fits-float)
 import Once.CCC.Target.X86-64.Semantics as X
 import Once.CCC.Target.X86-64.Syntax as XS
 open import Once.CCC.Target.X86-64.Syntax
-  using (Program; mov; lea; add; sub; sbb; imul; imul3; imul1; sar; leax; leai; jb-fwd2; je-fwd3; local-3; cqto; idiv; setcc; movzb; jcc; cmp; test; jmp; je; jne; call; call-sym; call-l; ret; push; pop; nop; ud2; syscall; jbe-fwd; local-1; jbe-fwd2; local-2; label; reg; imm; slots)
+  using (Program; mov; lea; add; sub; sbb; imul; imul3; imul1; sar; leax; leai; clr; jb-fwd2; je-fwd3; local-3; cqto; idiv; setcc; movzb; jcc; cmp; test; jmp; je; jne; call; call-sym; call-l; ret; push; pop; nop; ud2; syscall; jbe-fwd; local-1; jbe-fwd2; local-2; label; reg; imm; slots)
 open import Once.Target.X86-64.PhysReg using (rsp; rax; rdx; rdi; r11)
 open import Once.CCC.Target.X86-64.AbstractToX86 using (compile-abstract; compile-trace; room-code; sigop-code)
 import Once.CCC.Target.X86-64.AbstractToX86
+import Data.Nat
+import Once.CCC.Target.X86-64.CodeGen.Primitives
+open import Data.Bool.Base using (if_then_else_)
 open import Once.CCC.Codegen.SigOpCall using (block-answer)
 open import Once.SigOp.Info using (SigOpInfo; SigOpSem; Internal; External; sigop-owner)
 open import Data.Sum using (_⊎_; inj₁; inj₂)
@@ -230,6 +233,19 @@ list-no-label (l-bump _ _)  = refl
 list-no-label (l-bumpt _ _) = refl
 list-no-label l-fits        = refl
 list-no-label (l-room _)    = refl
+list-no-label (l-link r h)  = ln (h Data.Nat.≡ᵇ Once.CCC.Target.X86-64.AbstractToX86.head-reg-word)
+  where -- (D813: the head's word a register or the record's, one move or two, no label)
+        ln : ∀ b → has-label (Once.CCC.Target.X86-64.AbstractToX86.linkCode (Once.CCC.Target.X86-64.AbstractToX86.recOf b h) (Once.CCC.Target.X86-64.AbstractToX86.place-of (p-at r free-link))) ≡ false
+        ln true  = refl
+        ln false = refl
+
+-- (D812: an integer literal is one instruction, `clr` at the word 0, else `mov`: no label either way)
+const-no-label : ∀ n d → has-label (compile-abstract (instr-load (s-const fits-int n) d)) ≡ false
+const-no-label n d = cw (Once.CCC.Target.X86-64.CodeGen.Primitives.IntW.fromℤ n Data.Nat.≡ᵇ 0)
+  where cw : ∀ b → has-label ((if b then clr (Once.CCC.Target.X86-64.AbstractToX86.reg-for d)
+                                else mov (reg (Once.CCC.Target.X86-64.AbstractToX86.reg-for d)) (imm (Once.CCC.Target.X86-64.CodeGen.Primitives.IntW.fromℤ n))) ∷ []) ≡ false
+        cw true  = refl
+        cw false = refl
 
 headView : ∀ (i : AbstractInstr) → HeadView i
 headView (instr-load (s-reg _) _) = hv-plain refl (λ _ _ _ → refl) (λ _ _ _ → refl)
@@ -239,7 +255,7 @@ headView (instr-load (s-word (p-rec _)) _) = hv-plain refl (λ _ _ _ → refl) (
 headView (instr-load (s-addr-slot _) _) = hv-plain refl (λ _ _ _ → refl) (λ _ _ _ → refl)
 headView (instr-load (s-addr-at _ _) _) = hv-plain refl (λ _ _ _ → refl) (λ _ _ _ → refl)
 headView (instr-load (s-tag _) _) = hv-plain refl (λ _ _ _ → refl) (λ _ _ _ → refl)
-headView (instr-load (s-const fits-int _) _) = hv-plain refl (λ _ _ _ → refl) (λ _ _ _ → refl)
+headView (instr-load (s-const fits-int n) d) = hv-plain (const-no-label n d) (λ _ _ _ → refl) (λ _ _ _ → refl)
 headView (instr-load (s-const fits-float _) _) = hv-plain refl (λ _ _ _ → refl) (λ _ _ _ → refl)
 headView (instr-load (s-code _) _) = hv-plain refl (λ _ _ _ → refl) (λ _ _ _ → refl)
 headView (instr-store _ (p-slot _)) = hv-plain refl (λ _ _ _ → refl) (λ _ _ _ → refl)
@@ -269,7 +285,7 @@ headView (instr-ctrl (c-branch-reg (cd-zf r) true m)) = hv-plain refl (λ _ _ _ 
 headView (instr-ctrl (c-branch-reg (cd-zf r) false m)) = hv-plain refl (λ _ _ _ → refl) (λ _ _ _ → refl)
 -- (plan 0.165 C1) the compare-and-branch: `cmp; jcc`
 headView (instr-ctrl (c-branch-reg (cd-cmp o r x) z m)) = hv-plain refl (λ _ _ _ → refl) (λ _ _ _ → refl)
-headView (instr-free-chain _) = hv-plain refl (λ _ _ _ → refl) (λ _ _ _ → refl)
+headView (instr-free-chain _ _ _) = hv-plain refl (λ _ _ _ → refl) (λ _ _ _ → refl)
 -- (plan 0.159) the push and the pop, a branch on a cell's word, a list's cells taken and given
 headView (instr-ctrl (c-branch-reg (cd-mem _ _) true _)) = hv-plain refl (λ _ _ _ → refl) (λ _ _ _ → refl)
 headView (instr-ctrl (c-branch-reg (cd-mem _ _) false _)) = hv-plain refl (λ _ _ _ → refl) (λ _ _ _ → refl)

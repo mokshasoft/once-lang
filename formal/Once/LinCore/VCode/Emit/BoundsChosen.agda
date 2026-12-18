@@ -16,7 +16,7 @@ module Once.LinCore.VCode.Emit.BoundsChosen (fmt : TargetNum) where
 open import Data.Bool.Base using (Bool; true; false; _∧_; _∨_; if_then_else_; T)
 open import Data.Bool.ListAction using (all)
 open import Data.List.Base using (List; []; _∷_; length)
-open import Data.Nat.Base using (ℕ; _≤ᵇ_; _⊓_)
+open import Data.Nat.Base using (ℕ; _+_; _≤ᵇ_; _⊓_)
 open import Data.Product.Base using (Σ; _×_; _,_)
 open import Data.Unit.Base using (tt)
 open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; cong; cong₂; trans)
@@ -29,6 +29,7 @@ import Data.Nat.Properties
 import Once.LinCore.VCode.Compile.Bounds
 import Once.LinCore.VCode.Compile.Emit
 import Once.LinCore.VCode.Compile.High
+open import Once.LinCore.VCode.Compile.Alloc fmt using (argBase)
 
 private
   to-≡ : ∀ {b} → T b → b ≡ true
@@ -66,7 +67,7 @@ module AllK (k : ℕ) where
   enter-k (instr-ctrl (c-call-top _))        = refl
   enter-k (instr-free-heap _)                = refl
   enter-k (instr-room _)                     = refl
-  enter-k (instr-free-chain _)               = refl
+  enter-k (instr-free-chain _ _ _)               = refl
   enter-k (instr-list _)                     = refl
 
   held-k : ∀ cs h p → h ≡ k → heldT cs h p ≡ true
@@ -76,12 +77,12 @@ module AllK (k : ℕ) where
       at : ∀ h′ → h′ ≡ k → ((k ≤ᵇ h′) ∨ instrᵇ cs h′ i) ≡ true
       at h′ refl = cong (_∨ instrᵇ cs k i) (to-≡ (Data.Nat.Properties.≤⇒≤ᵇ (Data.Nat.Properties.≤-refl {k})))
 
-  fits-k : ∀ (fs : List (VFun ℕ)) → all (λ f → (length (VFun.params f) ⊓ k) ≤ᵇ boundE (VFun.name f)) fs ≡ true
+  fits-k : ∀ (fs : List (VFun ℕ)) → all (λ f → ((argBase + length (VFun.params f)) ⊓ k) ≤ᵇ boundE (VFun.name f)) fs ≡ true
   fits-k []       = refl
   fits-k (f ∷ fs) = cong₂ _∧_ (at (boundE (VFun.name f)) (bound-k (VFun.name f))) (fits-k fs)
     where
-      at : ∀ b → b ≡ k → ((length (VFun.params f) ⊓ k) ≤ᵇ b) ≡ true
-      at b refl = to-≡ (Data.Nat.Properties.≤⇒≤ᵇ (Data.Nat.Properties.m⊓n≤n (length (VFun.params f)) k))
+      at : ∀ b → b ≡ k → (((argBase + length (VFun.params f)) ⊓ k) ≤ᵇ b) ≡ true
+      at b refl = to-≡ (Data.Nat.Properties.≤⇒≤ᵇ (Data.Nat.Properties.m⊓n≤n (argBase + length (VFun.params f)) k))
 
 module C (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : RegOps) (free : EntryId → Bool) where
   open Once.LinCore.VCode.Compile.High.Search fmt ldConst k ro using (heldP; progH; found; look; module Emitted)

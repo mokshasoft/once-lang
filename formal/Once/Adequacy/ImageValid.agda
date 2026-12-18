@@ -75,7 +75,7 @@ instr-defs-asm (instr-reg-op out-z) = []
 instr-defs-asm (instr-reg-op (r-dead d₀)) = []
 instr-defs-asm (instr-reg-op (r-bit d₀)) = []
 instr-defs-asm (instr-reg-op (r-sigop _ _ _)) = []
-instr-defs-asm (instr-free-chain k) = []
+instr-defs-asm (instr-free-chain k _ _) = []
 instr-defs-asm (instr-list _) = []
 
 adefs-asm : ∀ (t : AbstractTrace) → All AsmSym (adefs t)

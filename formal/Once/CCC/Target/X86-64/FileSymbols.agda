@@ -23,6 +23,7 @@ open import Data.List.Properties using (++-assoc)
 open import Once.CCC.Target.X86-64.File using (label-defs; refs; ref-syms)
 open import Once.CCC.Target.X86-64.Syntax using (Program; Operand; reg; mem; imm; base+disp; mov)
 import Once.CCC.Target.X86-64.Syntax
+import Once.Spec.Word
 import Once.CCC.Target.X86-64.RegSigop as RSig
 import Once.Target.X86-64.PhysReg
 import Once.Arith.Machine.ReciprocalEach
@@ -30,6 +31,14 @@ open import Once.CCC.Target.X86-64.RegSigop using (rsigop-x86)
 open import Once.Arith.Machine.TwoAddr using (module TwoAddr)
 open import Data.List using (map)
 open import Data.List.Relation.Unary.All using (All; []; _∷_)
+open import Data.List.Relation.Unary.Any using (there)
+open import Data.List.Membership.Propositional using (_∈_)
+open import Data.List.Relation.Binary.Subset.Propositional using (_⊆_)
+import Data.List.Membership.Propositional.Properties
+import Data.Sum.Base
+open import Data.String using (String)
+open import Data.List using (List)
+open import Once.Target.SymbolFresh using (alloc-record-symbol)
 import Data.List.Relation.Unary.All
 import Data.List.Relation.Unary.All.Properties
 open import Data.Product.Base using (_×_; _,_; proj₁; proj₂)
@@ -160,14 +169,18 @@ defs-step (instr-load (s-word (p-rec _)) _) r = refl
 defs-step (instr-load (s-addr-slot _) _) r = refl
 defs-step (instr-load (s-addr-at _ _) _) r = refl
 defs-step (instr-load (s-tag _) _) r = refl
-defs-step (instr-load (s-const fits-int _) _) r = refl
+defs-step (instr-load (s-const fits-int n) d) r = cw (Once.Spec.Word.Width.fromℤ 64 n Data.Nat.≡ᵇ 0)
+  where -- (D812: the word 0 by `clr`, either way no label)
+        cw : ∀ b → label-defs ((if b then Once.CCC.Target.X86-64.Syntax.clr (reg-for d) else mov (reg (reg-for d)) (imm (Once.Spec.Word.Width.fromℤ 64 n))) ∷ r) ≡ label-defs r
+        cw true  = refl
+        cw false = refl
 defs-step (instr-load (s-const fits-float _) _) r = refl
 defs-step (instr-load (s-code _) _) r = refl
 defs-step (instr-store _ (p-slot _)) r = refl
 defs-step (instr-store _ (p-at _ _)) r = refl
 defs-step (instr-store _ (p-rec _)) r = refl
 defs-step (instr-free-heap k) r = refl
-defs-step (instr-free-chain k) r = refl
+defs-step (instr-free-chain k cf cl) r = refl
 defs-step (instr-room q) r = room-defs (Room.room-h q) (Room.room-s q) r
 defs-step instr-call-closure r = refl
 defs-step (instr-list (l-take _ _)) r = refl
@@ -176,6 +189,11 @@ defs-step (instr-list (l-bump _ _)) r = refl
 defs-step (instr-list (l-bumpt _ _)) r = refl
 defs-step (instr-list (l-fits)) r = refl
 defs-step (instr-list (l-room _)) r = refl
+defs-step (instr-list (l-link q h)) r = go (h Data.Nat.≡ᵇ Once.CCC.Target.X86-64.AbstractToX86.head-reg-word)
+  where go : ∀ b → label-defs (Once.CCC.Target.X86-64.AbstractToX86.linkCode (Once.CCC.Target.X86-64.AbstractToX86.recOf b h)
+                                (Once.CCC.Target.X86-64.AbstractToX86.place-of (p-at q free-link)) ++ r) ≡ label-defs r
+        go true  = refl
+        go false = refl
 defs-step (instr-ctrl (c-push _)) r = refl
 defs-step (instr-ctrl (c-pop _)) r = refl
 defs-step (instr-ctrl (c-push-at _ _)) r = refl
@@ -207,66 +225,100 @@ defs-step (instr-ctrl (c-call-fn f)) r = refl
 defs-step (instr-ctrl (c-start b rsv)) r = refl
 defs-step (instr-ctrl c-leave) r = refl
 
+-- ★ D813: x86-64's code names the record's symbol where the generic image does, but where the record's word is in
+-- `%r14` (`AbstractToX86.recOf`): a sublist of the image's (the file defines the symbol either way, `CoreFileWF.X86-64`)
+≡⇒⊆ : ∀ {xs ys : List String} → xs ≡ ys → xs ⊆ ys
+≡⇒⊆ refl m = m
+
+++-mono-r : ∀ (zs : List String) {xs ys : List String} → xs ⊆ ys → zs ++ xs ⊆ zs ++ ys
+++-mono-r zs h m = by (Data.List.Membership.Propositional.Properties.∈-++⁻ zs m)
+  where by : ∀ {x} → (x ∈ zs) Data.Sum.Base.⊎ (x ∈ _) → x ∈ zs ++ _
+        by (Data.Sum.Base.inj₁ a) = Data.List.Membership.Propositional.Properties.∈-++⁺ˡ a
+        by (Data.Sum.Base.inj₂ b) = Data.List.Membership.Propositional.Properties.∈-++⁺ʳ zs (h b)
+
+rec-load-refs : ∀ k d r → refs (compile-abstract (instr-load (s-word (p-rec k)) d) ++ r) ⊆ instr-refs (instr-load (s-word (p-rec k)) d) ++ refs r
+rec-load-refs k d r = go (k Data.Nat.≡ᵇ Once.CCC.Target.X86-64.AbstractToX86.head-reg-word)
+  where go : ∀ b → refs (mov (reg (reg-for d)) (Once.CCC.Target.X86-64.AbstractToX86.recOf b k) ∷ r) ⊆ alloc-record-symbol ∷ refs r
+        go true  m = there m
+        go false m = m
+
+rec-store-refs : ∀ k d r → refs (compile-abstract (instr-store d (p-rec k)) ++ r) ⊆ instr-refs (instr-store d (p-rec k)) ++ refs r
+rec-store-refs k d r = go (k Data.Nat.≡ᵇ Once.CCC.Target.X86-64.AbstractToX86.head-reg-word)
+  where go : ∀ b → refs (mov (Once.CCC.Target.X86-64.AbstractToX86.recOf b k) (reg (reg-for d)) ∷ r) ⊆ alloc-record-symbol ∷ refs r
+        go true  m = there m
+        go false m = m
+
+link-refs : ∀ q h r → refs (compile-abstract (instr-list (l-link q h)) ++ r) ⊆ instr-refs (instr-list (l-link q h)) ++ refs r
+link-refs q h r = go (h Data.Nat.≡ᵇ Once.CCC.Target.X86-64.AbstractToX86.head-reg-word)
+  where go : ∀ b → refs (Once.CCC.Target.X86-64.AbstractToX86.linkCode (Once.CCC.Target.X86-64.AbstractToX86.recOf b h)
+                          (Once.CCC.Target.X86-64.AbstractToX86.place-of (p-at q free-link)) ++ r) ⊆ alloc-record-symbol ∷ refs r
+        go true  m = there m
+        go false m = m
+
 refs-step : ∀ (i : AbstractInstr) (r : Program)
-          → refs (compile-abstract i ++ r) ≡ instr-refs i ++ refs r
-refs-step (instr-load (s-reg _) _) r = refl
-refs-step (instr-load (s-word (p-slot _)) _) r = refl
-refs-step (instr-load (s-word (p-at _ _)) _) r = refl
-refs-step (instr-load (s-word (p-rec _)) _) r = refl
-refs-step (instr-load (s-addr-slot _) _) r = refl
-refs-step (instr-load (s-addr-at _ _) _) r = refl
-refs-step (instr-load (s-tag _) _) r = refl
-refs-step (instr-load (s-const fits-int _) _) r = refl
-refs-step (instr-load (s-const fits-float _) _) r = refl
-refs-step (instr-load (s-code _) _) r = refl
-refs-step (instr-store _ (p-slot _)) r = refl
-refs-step (instr-store _ (p-at _ _)) r = refl
-refs-step (instr-store _ (p-rec _)) r = refl
-refs-step (instr-free-heap k) r = refl
-refs-step (instr-free-chain k) r = refl
-refs-step (instr-room q) r = room-refs (Room.room-h q) (Room.room-s q) r
-refs-step instr-call-closure r = refl
-refs-step (instr-list (l-take _ _)) r = refl
-refs-step (instr-list (l-give _ _)) r = refl
-refs-step (instr-list (l-bump _ _)) r = refl
-refs-step (instr-list (l-bumpt _ _)) r = refl
-refs-step (instr-list (l-fits)) r = refl
-refs-step (instr-list (l-room _)) r = refl
-refs-step (instr-ctrl (c-push _)) r = refl
-refs-step (instr-ctrl (c-pop _)) r = refl
-refs-step (instr-ctrl (c-push-at _ _)) r = refl
-refs-step (instr-ctrl (c-keep _)) r = refl
-refs-step (instr-ctrl (c-call-top _)) r = refl
-refs-step (instr-ctrl (c-branch-reg (cd-mem _ _) true _)) r = refl
-refs-step (instr-ctrl (c-branch-reg (cd-mem _ _) false _)) r = refl
-refs-step (instr-sigop si) r = sigop-refs (Once.SigOp.Info.sigop-owner (Once.SigOp.Info.SigOpInfo.sem si)) _ _ r
-refs-step instr-save-closure-reg r = refl
-refs-step (instr-alloc-heap ar k) r = refl
-refs-step (instr-reg-op out-nz) r = refl
-refs-step (instr-reg-op out-z) r = refl
-refs-step (instr-reg-op (r-dead d₀)) r = refl
-refs-step (instr-reg-op (r-bit d₀)) r = refl
-refs-step (instr-reg-op (r-sigop si as d)) r = refs-clean _ r (chain-clean si as d)
-refs-step (instr-ctrl (c-branch-reg (cd-tag _) true n)) r = refl
-refs-step (instr-ctrl (c-branch-reg (cd-tag _) false n)) r = refl
-refs-step (instr-ctrl (c-branch-reg (cd-cmp o _ (ro-reg _)) z n)) r = refl
-refs-step (instr-ctrl (c-branch-reg (cd-cmp o _ (ro-at _ _)) z n)) r = refl
-refs-step (instr-ctrl (c-branch-reg (cd-cmp o _ (ro-lit _)) z n)) r = refl
-refs-step (instr-ctrl (c-branch-reg (cd-zf _) true n)) r = refl
-refs-step (instr-ctrl (c-branch-reg (cd-zf _) false n)) r = refl
-refs-step (instr-ctrl (c-label n)) r = refl
-refs-step (instr-ctrl (c-jmp n)) r = refl
-refs-step (instr-ctrl (c-branch-tag-zero n)) r = refl
-refs-step (instr-ctrl (c-entry e b)) r = spAdj-refs (λ n → Once.CCC.Target.X86-64.Syntax.sub (reg Once.Target.X86-64.PhysReg.rsp) (imm n)) (λ _ → refl) (b Data.Nat.* Once.CCC.Target.X86-64.Syntax.slot-size) r
-refs-step (instr-ctrl (c-ret b)) r = trans (cong refs (++-assoc (Once.CCC.Target.X86-64.AbstractToX86.spAdj (λ n → Once.CCC.Target.X86-64.Syntax.add (reg Once.Target.X86-64.PhysReg.rsp) (imm n)) (b Data.Nat.* Once.CCC.Target.X86-64.Syntax.slot-size)) (Once.CCC.Target.X86-64.Syntax.ret ∷ []) r)) (spAdj-refs (λ n → Once.CCC.Target.X86-64.Syntax.add (reg Once.Target.X86-64.PhysReg.rsp) (imm n)) (λ _ → refl) (b Data.Nat.* Once.CCC.Target.X86-64.Syntax.slot-size) (Once.CCC.Target.X86-64.Syntax.ret ∷ r))
-refs-step (instr-ctrl (c-call-fn f)) r = refl
-refs-step (instr-ctrl (c-start b rsv)) r = refl
-refs-step (instr-ctrl c-leave) r = refl
+          → refs (compile-abstract i ++ r) ⊆ instr-refs i ++ refs r
+refs-step (instr-load (s-reg _) _) r = λ m → m
+refs-step (instr-load (s-word (p-slot _)) _) r = λ m → m
+refs-step (instr-load (s-word (p-at _ _)) _) r = λ m → m
+refs-step (instr-load (s-word (p-rec k)) d) r = rec-load-refs k d r
+refs-step (instr-load (s-addr-slot _) _) r = λ m → m
+refs-step (instr-load (s-addr-at _ _) _) r = λ m → m
+refs-step (instr-load (s-tag _) _) r = λ m → m
+refs-step (instr-load (s-const fits-int n) d) r = ≡⇒⊆ (cw (Once.Spec.Word.Width.fromℤ 64 n Data.Nat.≡ᵇ 0))
+  where cw : ∀ b → refs ((if b then Once.CCC.Target.X86-64.Syntax.clr (reg-for d) else mov (reg (reg-for d)) (imm (Once.Spec.Word.Width.fromℤ 64 n))) ∷ r) ≡ refs r
+        cw true  = refl
+        cw false = refl
+refs-step (instr-load (s-const fits-float _) _) r = λ m → m
+refs-step (instr-load (s-code _) _) r = λ m → m
+refs-step (instr-store _ (p-slot _)) r = λ m → m
+refs-step (instr-store _ (p-at _ _)) r = λ m → m
+refs-step (instr-store d (p-rec k)) r = rec-store-refs k d r
+refs-step (instr-free-heap k) r = λ m → m
+refs-step (instr-free-chain k cf cl) r = λ m → m
+refs-step (instr-room q) r = ≡⇒⊆ (room-refs (Room.room-h q) (Room.room-s q) r)
+refs-step instr-call-closure r = λ m → m
+refs-step (instr-list (l-take _ _)) r = λ m → m
+refs-step (instr-list (l-give _ _)) r = λ m → m
+refs-step (instr-list (l-bump _ _)) r = λ m → m
+refs-step (instr-list (l-bumpt _ _)) r = λ m → m
+refs-step (instr-list (l-fits)) r = λ m → m
+refs-step (instr-list (l-room _)) r = λ m → m
+refs-step (instr-list (l-link q h)) r = link-refs q h r
+refs-step (instr-ctrl (c-push _)) r = λ m → m
+refs-step (instr-ctrl (c-pop _)) r = λ m → m
+refs-step (instr-ctrl (c-push-at _ _)) r = λ m → m
+refs-step (instr-ctrl (c-keep _)) r = λ m → m
+refs-step (instr-ctrl (c-call-top _)) r = λ m → m
+refs-step (instr-ctrl (c-branch-reg (cd-mem _ _) true _)) r = λ m → m
+refs-step (instr-ctrl (c-branch-reg (cd-mem _ _) false _)) r = λ m → m
+refs-step (instr-sigop si) r = ≡⇒⊆ (sigop-refs (Once.SigOp.Info.sigop-owner (Once.SigOp.Info.SigOpInfo.sem si)) _ _ r)
+refs-step instr-save-closure-reg r = λ m → m
+refs-step (instr-alloc-heap ar k) r = λ m → m
+refs-step (instr-reg-op out-nz) r = λ m → m
+refs-step (instr-reg-op out-z) r = λ m → m
+refs-step (instr-reg-op (r-dead d₀)) r = λ m → m
+refs-step (instr-reg-op (r-bit d₀)) r = λ m → m
+refs-step (instr-reg-op (r-sigop si as d)) r = ≡⇒⊆ (refs-clean _ r (chain-clean si as d))
+refs-step (instr-ctrl (c-branch-reg (cd-tag _) true n)) r = λ m → m
+refs-step (instr-ctrl (c-branch-reg (cd-tag _) false n)) r = λ m → m
+refs-step (instr-ctrl (c-branch-reg (cd-cmp o _ (ro-reg _)) z n)) r = λ m → m
+refs-step (instr-ctrl (c-branch-reg (cd-cmp o _ (ro-at _ _)) z n)) r = λ m → m
+refs-step (instr-ctrl (c-branch-reg (cd-cmp o _ (ro-lit _)) z n)) r = λ m → m
+refs-step (instr-ctrl (c-branch-reg (cd-zf _) true n)) r = λ m → m
+refs-step (instr-ctrl (c-branch-reg (cd-zf _) false n)) r = λ m → m
+refs-step (instr-ctrl (c-label n)) r = λ m → m
+refs-step (instr-ctrl (c-jmp n)) r = λ m → m
+refs-step (instr-ctrl (c-branch-tag-zero n)) r = λ m → m
+refs-step (instr-ctrl (c-entry e b)) r = ≡⇒⊆ (spAdj-refs (λ n → Once.CCC.Target.X86-64.Syntax.sub (reg Once.Target.X86-64.PhysReg.rsp) (imm n)) (λ _ → refl) (b Data.Nat.* Once.CCC.Target.X86-64.Syntax.slot-size) r)
+refs-step (instr-ctrl (c-ret b)) r = ≡⇒⊆ (trans (cong refs (++-assoc (Once.CCC.Target.X86-64.AbstractToX86.spAdj (λ n → Once.CCC.Target.X86-64.Syntax.add (reg Once.Target.X86-64.PhysReg.rsp) (imm n)) (b Data.Nat.* Once.CCC.Target.X86-64.Syntax.slot-size)) (Once.CCC.Target.X86-64.Syntax.ret ∷ []) r)) (spAdj-refs (λ n → Once.CCC.Target.X86-64.Syntax.add (reg Once.Target.X86-64.PhysReg.rsp) (imm n)) (λ _ → refl) (b Data.Nat.* Once.CCC.Target.X86-64.Syntax.slot-size) (Once.CCC.Target.X86-64.Syntax.ret ∷ r)))
+refs-step (instr-ctrl (c-call-fn f)) r = λ m → m
+refs-step (instr-ctrl (c-start b rsv)) r = λ m → m
+refs-step (instr-ctrl c-leave) r = λ m → m
 
 defs-lower : ∀ (t : AbstractTrace) → label-defs (compile-trace t) ≡ adefs t
 defs-lower []       = refl
 defs-lower (i ∷ is) = trans (defs-step i (compile-trace is)) (cong (instr-defs i ++_) (defs-lower is))
 
-refs-lower : ∀ (t : AbstractTrace) → refs (compile-trace t) ≡ arefs t
-refs-lower []       = refl
-refs-lower (i ∷ is) = trans (refs-step i (compile-trace is)) (cong (instr-refs i ++_) (refs-lower is))
+refs-lower : ∀ (t : AbstractTrace) → refs (compile-trace t) ⊆ arefs t
+refs-lower []       = λ m → m
+refs-lower (i ∷ is) = λ m → ++-mono-r (instr-refs i) (refs-lower is) (refs-step i (compile-trace is) m)

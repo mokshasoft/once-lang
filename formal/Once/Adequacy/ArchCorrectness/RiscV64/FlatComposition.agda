@@ -300,7 +300,7 @@ headView (instr-ctrl (c-branch-reg (cd-zf r) true m)) = hv-plain refl (λ _ _ _ 
 headView (instr-ctrl (c-branch-reg (cd-zf r) false m)) = hv-plain refl (λ _ _ _ → refl) (λ _ _ _ → refl)
 -- (plan 0.165 C1) the compare-and-branch
 headView (instr-ctrl (c-branch-reg (cd-cmp o r x) z m)) = hv-plain (cmpBr-nl o z (reg-for r) x (once m)) (λ _ _ _ → refl) (λ _ _ _ → refl)
-headView (instr-free-chain _) = hv-plain refl (λ _ _ _ → refl) (λ _ _ _ → refl)
+headView (instr-free-chain _ _ _) = hv-plain refl (λ _ _ _ → refl) (λ _ _ _ → refl)
 
 ------------------------------------------------------------------------
 -- …and the whole block-offset and scan-preservation development comes back.

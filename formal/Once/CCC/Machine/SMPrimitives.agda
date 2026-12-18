@@ -378,8 +378,8 @@ module InstrPrimitives {FS : FrameSemantics} where
   exec-abstract-preserves-frame (instr-free-heap _) s alloc = refl
   exec-abstract-preserves-frame (instr-room _) s alloc = refl
   -- D633: the chain free marks blocks freed alone
-  exec-abstract-preserves-frame (instr-free-chain _) s alloc =
-    cong current-frame (proj₂ (chain-alloc _ (AllocState.next-heap-ref alloc) (readReg (LocState.regs s) Output) (readReg (LocState.regs s) Input1) s alloc))
+  exec-abstract-preserves-frame (instr-free-chain _ cf cl) s alloc =
+    cong current-frame (proj₂ (chain-alloc _ (AllocState.next-heap-ref alloc) (readReg (LocState.regs s) cf) (readReg (LocState.regs s) cl) s alloc))
   exec-abstract-preserves-frame (instr-ctrl _) s alloc = refl
   -- D527: a load or a store leaves the allocator as it is
   exec-abstract-preserves-frame (instr-load _ _) s alloc = refl
@@ -429,8 +429,8 @@ module InstrPrimitives {FS : FrameSemantics} where
   exec-abstract-preserves-saved (instr-free-heap _)      s alloc = refl
   exec-abstract-preserves-saved (instr-room _)           s alloc = refl
   exec-abstract-preserves-saved (instr-list k)           s alloc = Once.CCC.Machine.ListOpKeeps.list-keepsᵃ saved-frames (λ _ _ _ → refl) k s alloc
-  exec-abstract-preserves-saved (instr-free-chain _)     s alloc =
-    cong saved-frames (proj₂ (chain-alloc _ (AllocState.next-heap-ref alloc) (readReg (LocState.regs s) Output) (readReg (LocState.regs s) Input1) s alloc))
+  exec-abstract-preserves-saved (instr-free-chain _ cf cl)   s alloc =
+    cong saved-frames (proj₂ (chain-alloc _ (AllocState.next-heap-ref alloc) (readReg (LocState.regs s) cf) (readReg (LocState.regs s) cl) s alloc))
 
   exec-trace-preserves-saved [] s alloc = refl
   exec-trace-preserves-saved (i ∷ is) s alloc with halted s

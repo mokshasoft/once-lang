@@ -81,13 +81,14 @@ module Sound (H : CanonicalName → ℕ) (k cs : ℕ) (sclob : FrameSemantics.fs
   instr-ok h (instr-ctrl (c-call-top _))        e = tt , tt
   instr-ok h (instr-free-heap _)                e = tt , tt
   instr-ok h (instr-room _)                     e = tt , tt
-  instr-ok h (instr-free-chain _)               e = tt , tt
+  instr-ok h (instr-free-chain _ _ _)               e = tt , tt
   instr-ok h (instr-list (l-take d _))          e = rbelow-ok h d e , tt
   instr-ok h (instr-list (l-give _ _))          e = tt , tt
   instr-ok h (instr-list (l-bump d _))          e = rbelow-ok h d e , tt
   instr-ok h (instr-list (l-bumpt d _))         e = rbelow-ok h d e , tt
   instr-ok h (instr-list l-fits)                e = tt , tt
   instr-ok h (instr-list (l-room _))            e = tt , tt
+  instr-ok h (instr-list (l-link _ _))          e = tt , tt
 
   -- a bound of `k` or more says nothing
   bl-ok : ∀ h i → ((k ≤ᵇ h) ∨ instrᵇ cs h i) ≡ true → Bl h i
@@ -121,7 +122,7 @@ module Sound (H : CanonicalName → ℕ) (k cs : ℕ) (sclob : FrameSemantics.fs
   enter-ne h (instr-ctrl (c-call-top _))        e = refl
   enter-ne h (instr-free-heap _)                e = refl
   enter-ne h (instr-room _)                     e = refl
-  enter-ne h (instr-free-chain _)               e = refl
+  enter-ne h (instr-free-chain _ _ _)               e = refl
   enter-ne h (instr-list _)                     e = refl
 
   -- ★ code with no entry, walked at `h`: all of it within `h`

@@ -539,7 +539,7 @@ pcView (instr-reg-op out-z)                   _ = pv-suc tt tt (λ _ fs → slot
 pcView (instr-reg-op (r-dead d))              _ = pv-suc tt tt (λ _ fs → slot-adv (instr-reg-op (r-dead d)) fs)
 pcView (instr-reg-op out-nz)                  _ = pv-suc tt tt (λ _ fs → nz-pc (readReg (regs (floc fs)) Output) fs)
 pcView (instr-reg-op (r-sigop si as d))       _ = pv-suc tt tt (λ _ fs → slot-adv (instr-reg-op (r-sigop si as d)) fs)
-pcView (instr-free-chain n)                   _ = pv-suc tt tt (λ _ fs → slot-adv (instr-free-chain n) fs)
+pcView (instr-free-chain n cf cl)                   _ = pv-suc tt tt (λ _ fs → slot-adv (instr-free-chain n cf cl) fs)
 -- D629: a register's test, the branch-tag's shape
 pcView (instr-ctrl (c-branch-reg r z m))      _ = pv-jump tt m refl go
   where

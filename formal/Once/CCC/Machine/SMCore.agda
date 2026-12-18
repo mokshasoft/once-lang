@@ -2990,16 +2990,17 @@ module AbstractExec {FS : FrameSemantics} where
     exec-store-at-resolved (live-size al) k (frame-gate al k (sv-as-loc (readReg (regs s) r′))) (readReg (regs s) r) s
   store-place r (p-rec k)   s al = rec-store k (rec-gate al k) (reg-ok (regs s) r) (readReg (regs s) r) s
 
-  -- D813 (PROTOTYPE): `l-link r h`, the record's word `h` into the word `free-link` of `r`'s block (gated as a
+  -- D813 (PROTOTYPE): `l-link r h`, the record's word `h` into the word `free-link` of `r`'s heap block (gated as a
   -- store there); a head holding no word, or `r` not readable, faults
-  linkVal : AbstractReg → Maybe (StoredValue FS) → LocState FS → AllocState {FS} → LocState FS
-  linkVal r (just v) s al = reg-guard (reg-rd s r) s
-    (exec-store-at-resolved (live-size al) free-link (frame-gate al free-link (sv-as-loc (readReg (regs s) r))) v s)
-  linkVal r nothing  s al = record s { halted = true ; faulted = true }
+  -- (`bs`: the blocks' live sizes, `live-size`, all it reads of the allocator)
+  linkVal : AbstractReg → Maybe (StoredValue FS) → LocState FS → (ℕ → ℕ) → LocState FS
+  linkVal r (just v) s bs = reg-guard (reg-rd s r) s
+    (exec-store-at-resolved bs free-link (heap-gate (sv-as-loc (readReg (regs s) r))) v s)
+  linkVal r nothing  s bs = record s { halted = true ; faulted = true }
 
-  linkRec : AbstractReg → ℕ → Maybe (ValueLocation FS) → LocState FS → AllocState {FS} → LocState FS
-  linkRec r h (just loc) s al = linkVal r (readLoc s loc) s al
-  linkRec r h nothing    s al = record s { halted = true ; faulted = true }
+  linkRec : AbstractReg → ℕ → Maybe (ValueLocation FS) → LocState FS → (ℕ → ℕ) → LocState FS
+  linkRec r h (just loc) s bs = linkVal r (readLoc s loc) s bs
+  linkRec r h nothing    s bs = record s { halted = true ; faulted = true }
 
   -- | Execute one abstract instruction, and a trace. (Plan 0.13.1 made
   -- them mutually recursive for the nested case-on-tag/loop; plan 0.135
@@ -3030,7 +3031,7 @@ module AbstractExec {FS : FrameSemantics} where
   exec-abstract (instr-list (l-give r n)) s alloc = s , alloc
   exec-abstract (instr-list l-fits) s alloc = s , alloc
   exec-abstract (instr-list (l-room n)) s alloc = s , alloc
-  exec-abstract (instr-list (l-link r h)) s alloc = linkRec r h (rec-gate alloc h) s alloc , alloc
+  exec-abstract (instr-list (l-link r h)) s alloc = linkRec r h (rec-gate alloc h) s (live-size alloc) , alloc
   exec-abstract (instr-list (l-bumpt r n)) s alloc = exec-abstract (instr-list (l-bump r n)) s alloc
   exec-abstract (instr-list (l-bump r n)) s alloc =
     record s { regs = writeReg (dropScratch r (regs s)) r (SV-Ptr (AtDynamic (proj₁ (AI.alloc-impl n (next-heap-ref alloc))))) } ,

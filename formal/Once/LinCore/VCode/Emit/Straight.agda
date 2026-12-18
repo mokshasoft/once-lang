@@ -149,7 +149,7 @@ st-alloc n = record { s-exec = λ _ _ → refl ; s-ctrl = refl }
 st-free : ∀ n → Straight (instr-free-heap n)
 st-free n = record { s-exec = λ _ _ → refl ; s-ctrl = refl }
 
-st-free-chain : ∀ n → Straight (instr-free-chain n)
+st-free-chain : ∀ n {cf cl} → Straight (instr-free-chain n cf cl)
 st-free-chain n = record { s-exec = λ _ _ → refl ; s-ctrl = refl }
 
 st-sigop : ∀ {A B : Type} (si : SigOpInfo A B) → Straight (instr-sigop si)

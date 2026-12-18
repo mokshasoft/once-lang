@@ -73,13 +73,6 @@ module Covered (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : R
       blocks []       q = refl
       blocks (b ∷ bs) q = ∨-f (code (VBlock.body b) (∧-l (allI vopI (VBlock.body b)) q)) (blocks bs (∧-r (allI vopI (VBlock.body b)) q))
 
-  -- ★ … so it has its frame
-  framed : ∀ H free f → allIF vopI f ≡ true → Once.LinCore.VCode.Compile.Emit.EmitAt.Prog.bare fmt ldConst k ro H free f ≡ false
-  framed H free f q = go (fun f q)
-    where
-      go : ∀ {b r} → b ≡ false → (b ∧ r) ≡ false
-      go refl = refl
-
   -- ★ D809: …and no frame register (`Compile.Emit.EmitAt.regFramed`), so on a program whose functions are all covered
   -- the program emitted (`Prog.progR`) is the one the proofs are of (`Prog.progC`)
   regFramed-no : ∀ H f → allIF vopI f ≡ true → Once.LinCore.VCode.Compile.Emit.EmitAt.regFramed fmt ldConst k ro H f ≡ false

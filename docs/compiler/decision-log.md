@@ -31352,3 +31352,27 @@ element; tree rows −8k to −45k) but for list-drop owned +50k (+2.3%, one per
 code size ±6 instructions per program, either way. Taken. PROTOTYPE: proofs owed in the plan (the emitter's register
 passing `RegPass`/`Return`/`View` at the two bases, `StepImageFacts`). Checks: make agda on Compile/Alloc, Compile/Emit;
 MAlonzo regenerated, cabal build. Emitted code changes, for approval at the master merge. No Spec change.
+
+### D815 — Plan 0.159, arm 1 (list-sum): D813/D814's proofs over the x86-64 cone; a callee's bound covers its arguments' registers (2026-12-18)
+
+THE PROOF FOUND A BUG IN D814. A callee's bound `H g` (`Compile.High.top`: the registers a call to it writes, from the first)
+counted `length params`, and the check (`heldP`, `ImageBounds.fits`) asked `length params ⊓ k ≤ H g`; but since D814 the
+caller writes the arguments into `Gp argBase … Gp (argBase + arity − 1)`. A caller's name kept across the call sits at or
+above `H g ⊓ k` (the checker's across rule), so at `H g = arity` the name at colour `arity` was overwritten by the last
+argument before the call. Found where `Emit.Enter` keeps the caller's names through the pass (`Passed.cols`). Fixed at the
+bound: `top` counts `argBase + length params` and its own calls' passes `argBase + length as` (`conv`), the check asks
+`(argBase + length params) ⊓ k ≤ H g`. Emitted code may change (a bound one higher where it equalled the arity), for
+approval at the master merge.
+
+The proofs owed by D813/D814 over the x86-64 root's cone, done: `instr-free-chain n f l`'s registers through every
+consumer (the machine's chain gate reads them by `regRd`, D641; `Emit.Free`'s `vfreec` at the registers the code reads,
+four cases); `l-link` across the machine's facts (`ListOpKeeps.Link`/`LinkOr`, the latter over the flag a fault sets,
+`halted` or `faulted`; FlatLeft/FlatStoreWF/FlatPtrBounds/RegsKept), the allocator's expansion (`AllocExpandChain` over
+the two-instruction `chain-code`, `AllocExpandEmitted.g-link`, `FrameFree.CoveredI (l-link _ w) = RecW w`), the image's
+symbols (ImageSyms, x86-64 FileSymbols over `head-reg-word`), and the arch interface (`BlockSteps.bs-link`, dispatched by
+`EventDispatch`); the register passes at a base (`Emit.RegPass`: `ToRegs.held` from `Gp o`, the colours past `o + len`
+kept; `Return` at 0; `Enter`, `ImageFacts`, `ImageBounds`, `SymbolsAny`, `Guarded` at `argBase` and `argsInRegs`).
+STILL OWED for arm 1 (the plan): the x86-64 `FlatSimulation` (`%r14` as the record's word 3, `bs-link`, `clr`) and the
+frame of 0 (D812's bare functions: `StepImageFacts.need-≤`; `NoPush.framed` deleted, it is false now). Broken before this
+work and off the x86-64 root: `Implementation`, `NoLeakFrees`, `StackBound`, the riscv64/x86-32 proofs. Checks: make agda
+on the edited modules (all exit 0 but `StepImageFacts` and the x86-64 `FlatSimulation`, the two owed). No Spec change.

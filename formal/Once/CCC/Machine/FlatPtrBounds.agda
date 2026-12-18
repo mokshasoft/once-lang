@@ -345,6 +345,17 @@ pb-store-at-resolved bs bs′ ls k nothing    v ok wf = pb-fault bs ls wf
 pb-store-at-resolved bs bs′ ls k (just loc) v ok wf =
   pb-store-in-block bs ls (in-block? bs′ (offsetLoc loc k)) (offsetLoc loc k) v ok wf
 
+-- D813: `l-link` stores a heap word (the record's head), bounded as every word the state holds
+pb-link : ∀ (bs bs′ : ℕ → ℕ) (ls : LocState FS) r h (ml : Maybe (ValueLocation FS))
+        → PBInv bs ls → PBInv bs (linkRec r h ml ls bs′)
+pb-link bs bs′ ls r h nothing    wf = pb-fault bs ls wf
+pb-link bs bs′ ls r h (just loc) wf = go (readLoc ls loc) (pb-read-loc bs ls wf loc)
+  where
+    go : ∀ mv → PtrB? bs mv → PBInv bs (linkVal r mv ls bs′)
+    go (just v) ok = guard-keeps (PBInv bs) (reg-rd ls r) ls _ (pb-fault bs ls wf)
+                       (pb-store-at-resolved bs bs′ ls free-link (heap-gate (sv-as-loc (readReg (regs ls) r))) v ok wf)
+    go nothing  _  = pb-fault bs ls wf
+
 -- D385: an address at an offset is a cell of its block, or a fault
 pb-addr-in-block : ∀ (bs : ℕ → ℕ) (ls : LocState FS) (dst : AbstractReg) (ok : Bool) (loc : ValueLocation FS)
                  → ok ≡ in-block? bs loc → PBInv bs ls
@@ -565,11 +576,11 @@ pb-abstract (instr-free-heap n)     ls alloc ff am wfS wf =
               (λ hl → freeMem-keeps (PtrB? (block-size alloc)) (readReg (regs ls) Input1) (heapMem ls) hl tt (pb-heap wf hl))
               (pb-stack wf)
 -- D633: a chain free is block frees and a fault; each keeps every size (`freed` alone moves)
-pb-abstract (instr-free-chain n)    ls alloc ff am wfS wf =
+pb-abstract (instr-free-chain n cf cl)    ls alloc ff am wfS wf =
   chain-ind (λ s al → PBInv (block-size al) s)
     (λ v s al p → mkPtrBounds (pb-regs p) (λ hl → freeMem-keeps (PtrB? (block-size al)) v (heapMem s) hl tt (pb-heap p hl)) (pb-stack p))
     (λ s al p → mkPtrBounds (pb-regs p) (pb-heap p) (pb-stack p))
-    n (next-heap-ref alloc) (readReg (regs ls) Output) (readReg (regs ls) Input1) ls alloc wf
+    n (next-heap-ref alloc) (readReg (regs ls) cf) (readReg (regs ls) cl) ls alloc wf
 pb-abstract (instr-room n)     ls alloc ff am wfS wf = wf
 -- the case is unemittable since item 6 (`case` compiles to flat control)
 pb-abstract instr-call-closure    ls alloc ff am wfS wf = wf
@@ -585,6 +596,7 @@ pb-abstract (instr-list (l-bump r n))  ls alloc ff am wfS wf = pb-fresh-block r 
 pb-abstract (instr-list (l-bumpt r n)) ls alloc ff am wfS wf = pb-fresh-block r n ls alloc am wfS wf
 pb-abstract (instr-list l-fits)        ls alloc ff am wfS wf = wf
 pb-abstract (instr-list (l-room n))    ls alloc ff am wfS wf = wf
+pb-abstract (instr-list (l-link r h))  ls alloc ff am wfS wf = pb-link (block-size alloc) (live-size alloc) ls r h (rec-gate alloc h) wf
 pb-abstract (instr-reg-op op)        ls alloc ff am wfS wf =
   pb-reg-op _ ls op wf
 pb-abstract (instr-ctrl c)           ls alloc ff am wfS wf = wf
@@ -764,7 +776,7 @@ flat-ptr-bounds (instr-ctrl (c-pop r))       prog fs ff am wfS wf =
 flat-ptr-bounds (instr-ctrl (c-call-top f))  prog fs ff am wfS wf = pb-call-at (find-fn prog f) fs wf
 flat-ptr-bounds (instr-ctrl (c-branch-reg r z m)) prog fs ff am wfS wf =
   pb-test (polar z (reg-test (falloc fs) (floc fs) r)) m prog fs wf
-flat-ptr-bounds (instr-free-chain n)     prog fs ff am wfS wf =
-  straight-keeps PtrBoundsWF (instr-free-chain n) fs
-    (pb-abstract (instr-free-chain n) (floc fs) (falloc fs) ff am wfS wf)
+flat-ptr-bounds (instr-free-chain n cf cl)     prog fs ff am wfS wf =
+  straight-keeps PtrBoundsWF (instr-free-chain n cf cl) fs
+    (pb-abstract (instr-free-chain n cf cl) (floc fs) (falloc fs) ff am wfS wf)
     (pb-fault (block-size (falloc fs)) (floc fs) wf)

@@ -76,7 +76,7 @@ module Once.Adequacy.ArchCorrectness.FlatCore.EventDispatch
 open import Once.Adequacy.ArchCorrectness.FlatCore.EventEngine
   o FS slot-size word-eq Reg roles modulus E M T
 open CompiledCorrespondence using (CompiledCorr; BlockStep; store-guard; slot-heap-disj; condM; opndM; CondW; CondF)
-open CompiledCorrespondence.BlockSteps using (bs-c-thunk; bs-c-ret; bs-call; bs-call-fn; bs-c-jmp; bs-c-branch-tag-zero; bs-c-branch-tag-nz; bs-c-branch-reg; bs-out-nz; bs-out-z; bs-r-dead; bs-r-bit; bs-load-slot; bs-load-at; bs-addr-at; bs-store-at; bs-load-reg; bs-store-slot; bs-alloc-heap; bs-load-const; bs-load-const-float; bs-lea-slot; bs-load-code-addr; bs-save-closure-reg; bs-load-tag; bs-c-label; bs-load-at-stack; bs-store-at-stack; bs-free-heap; bs-free-chain; bs-r-sigop; bs-r-sigop-zf; bs-load-reg-zf; bs-store-zf; bs-load-rec; bs-load-rec-dead; bs-store-rec)
+open CompiledCorrespondence.BlockSteps using (bs-c-thunk; bs-c-ret; bs-call; bs-call-fn; bs-c-jmp; bs-c-branch-tag-zero; bs-c-branch-tag-nz; bs-c-branch-reg; bs-out-nz; bs-out-z; bs-link; bs-r-dead; bs-r-bit; bs-load-slot; bs-load-at; bs-addr-at; bs-store-at; bs-load-reg; bs-store-slot; bs-alloc-heap; bs-load-const; bs-load-const-float; bs-lea-slot; bs-load-code-addr; bs-save-closure-reg; bs-load-tag; bs-c-label; bs-load-at-stack; bs-store-at-stack; bs-free-heap; bs-free-chain; bs-r-sigop; bs-r-sigop-zf; bs-load-reg-zf; bs-store-zf; bs-load-rec; bs-load-rec-dead; bs-store-rec)
 open CompiledCorrespondence.CompiledCorr using (dataCorr)
 open FlatComposition using (blk-len; blk-off; find-thunk-corr)
 open FlatInv using (inv-run; inv-ev; inv-env; inv-wf; inv-closure; inv-started; inv-left)
@@ -92,6 +92,7 @@ open import Data.Nat.Properties using (≤-reflexive; ≤-trans; m≤n+m; m⊓n�
 open import Data.Nat.Base using (s≤s; z≤n)
 open import Once.Type using (fits-int; fits-float)
 open import Data.Sum.Base using (_⊎_; inj₁; inj₂)
+import Once.CCC.Machine.ListOpKeeps
 open import Data.Unit.Base using (tt)
 open import Data.Empty using (⊥; ⊥-elim)
 open import Data.List.Properties using (++-identityʳ)
@@ -245,7 +246,7 @@ module Dispatch (sup : Supply) where
   ctrl-le (instr-load _ _) = z≤n
   ctrl-le (instr-store _ _) = z≤n
   ctrl-le (instr-free-heap _) = z≤n
-  ctrl-le (instr-free-chain _) = z≤n
+  ctrl-le (instr-free-chain _ _ _) = z≤n
   ctrl-le (instr-list _) = z≤n
   ctrl-le (instr-room _) = z≤n
   ctrl-le instr-call-closure = z≤n
@@ -1422,8 +1423,31 @@ module Dispatch (sup : Supply) where
         (λ _ → bg-str _ bg ftq refl refl refl) wf ftq h refl tt tt
         (subst (λ t → halted (floc t) ≡ false) (sym (FlatMachine.straight-pass (instr-reg-op (r-bit d)) fs gk)) h)
       where gk = FlatMachine.straight-ok (instr-reg-op (r-bit d)) fs (step-ok prog fs (instr-reg-op (r-bit d)) (inv-run wf) h ftq)
+    -- D813: the chain's link, past its gate, the arch's step
+    events-running-fetch {hv} n ev env prog fs s (instr-list (l-link r w)) cc bg wf h ftq fl =
+      ccc-step-bs n (events-agree n) ev env prog fs s (instr-list (l-link r w)) (bs-link bss prog fs s r w cc h ftq gk)
+        (λ _ → bg-str _ bg ftq refl refl refl) wf ftq h refl tt tt hpost
+      where ok = step-ok prog fs (instr-list (l-link r w)) (inv-run wf) h ftq
+            gk = FlatMachine.straight-ok (instr-list (l-link r w)) fs ok
+            nf : LocState.faulted (floc (FlatMachine.straight-go {FS} (instr-list (l-link r w)) fs)) ≡ false
+            nf = subst (λ t → LocState.faulted (floc t) ≡ false) (FlatMachine.straight-pass {FS} (instr-list (l-link r w)) fs gk) ok
+            t≢f : true ≡ false → ⊥
+            t≢f ()
+            -- (it faults, or keeps the halt flag: `ListOpKeeps.LinkOr` at `faulted`)
+            kept : ∀ {x : LocState FS} → (LocState.faulted x ≡ true) ⊎ (halted x ≡ halted (floc fs)) → LocState.faulted x ≡ false
+                 → halted x ≡ halted (floc fs)
+            kept (inj₁ t) f = ⊥-elim (t≢f (trans (sym t) f))
+            kept (inj₂ e) f = e
+            hpost : halted (floc (flat-exec-instr (instr-list (l-link r w)) prog fs)) ≡ false
+            hpost = subst (λ t → halted (floc t) ≡ false) (sym (FlatMachine.straight-pass {FS} (instr-list (l-link r w)) fs gk))
+                      (trans (kept {proj₁ (AbstractExec.exec-abstract {FS} (instr-list (l-link r w)) (floc fs) (falloc fs))} (Once.CCC.Machine.ListOpKeeps.LinkOr.link-or {FS} LocState.faulted (λ _ → refl) halted (λ _ _ _ → refl) r w (floc fs) (falloc fs)) nf) h)
     -- (plan 0.159 P1) what the arch layer does not cover: no covered program holds one (`RunLow.covered-at`)
-    events-running-fetch {hv} n ev env prog fs s (instr-list o) cc bg wf h ftq fl = ⊥-elim (covered-at prog fs (instr-list o) (inv-run wf) ftq)
+    events-running-fetch {hv} n ev env prog fs s (instr-list (l-take d k)) cc bg wf h ftq fl = ⊥-elim (covered-at prog fs (instr-list (l-take d k)) (inv-run wf) ftq)
+    events-running-fetch {hv} n ev env prog fs s (instr-list (l-give d k)) cc bg wf h ftq fl = ⊥-elim (covered-at prog fs (instr-list (l-give d k)) (inv-run wf) ftq)
+    events-running-fetch {hv} n ev env prog fs s (instr-list (l-bump d k)) cc bg wf h ftq fl = ⊥-elim (covered-at prog fs (instr-list (l-bump d k)) (inv-run wf) ftq)
+    events-running-fetch {hv} n ev env prog fs s (instr-list (l-bumpt d k)) cc bg wf h ftq fl = ⊥-elim (covered-at prog fs (instr-list (l-bumpt d k)) (inv-run wf) ftq)
+    events-running-fetch {hv} n ev env prog fs s (instr-list l-fits) cc bg wf h ftq fl = ⊥-elim (covered-at prog fs (instr-list l-fits) (inv-run wf) ftq)
+    events-running-fetch {hv} n ev env prog fs s (instr-list (l-room k)) cc bg wf h ftq fl = ⊥-elim (covered-at prog fs (instr-list (l-room k)) (inv-run wf) ftq)
     events-running-fetch {hv} n ev env prog fs s (instr-ctrl (c-push r)) cc bg wf h ftq fl = ⊥-elim (covered-at prog fs (instr-ctrl (c-push r)) (inv-run wf) ftq)
     events-running-fetch {hv} n ev env prog fs s (instr-ctrl (c-pop r)) cc bg wf h ftq fl = ⊥-elim (covered-at prog fs (instr-ctrl (c-pop r)) (inv-run wf) ftq)
     events-running-fetch {hv} n ev env prog fs s (instr-ctrl (c-push-at r k)) cc bg wf h ftq fl = ⊥-elim (covered-at prog fs (instr-ctrl (c-push-at r k)) (inv-run wf) ftq)
@@ -1532,19 +1556,19 @@ module Dispatch (sup : Supply) where
             hpost : halted (floc (flat-exec-instr (instr-free-heap k) prog fs)) ≡ false
             hpost = subst (λ t → halted (floc t) ≡ false) (sym (FlatMachine.straight-pass (instr-free-heap k) fs gk)) h
     -- D642: the chain free: past its gate and not faulting (the run's), its block step
-    events-running-fetch {hv} n ev env prog fs s (instr-free-chain k) cc bg wf h ftq fl =
-      ccc-step-bs n (events-agree n) ev env prog fs s (instr-free-chain k) (bs-free-chain bss prog fs s k cc h ftq gk nf)
+    events-running-fetch {hv} n ev env prog fs s (instr-free-chain k cf cl) cc bg wf h ftq fl =
+      ccc-step-bs n (events-agree n) ev env prog fs s (instr-free-chain k cf cl) (bs-free-chain bss prog fs s k cc h ftq gk nf)
         (λ _ → bg-str _ bg ftq refl refl refl) wf ftq h refl tt tt hpost
-      where ok = step-ok prog fs (instr-free-chain k) (inv-run wf) h ftq
-            g-of : ∀ b → LocState.faulted (floc (FlatMachine.straight-at {FS} b (instr-free-chain k) fs)) ≡ false → b ≡ true
+      where ok = step-ok prog fs (instr-free-chain k cf cl) (inv-run wf) h ftq
+            g-of : ∀ b → LocState.faulted (floc (FlatMachine.straight-at {FS} b (instr-free-chain k cf cl) fs)) ≡ false → b ≡ true
             g-of true  _ = refl
             g-of false ()
-            gk = g-of (FlatMachine.gate-ok {FS} (instr-free-chain k) (floc fs) (falloc fs)) ok
-            nf : LocState.faulted (floc (FlatMachine.straight-go {FS} (instr-free-chain k) fs)) ≡ false
-            nf = subst (λ t → LocState.faulted (floc t) ≡ false) (FlatMachine.straight-pass {FS} (instr-free-chain k) fs gk) ok
-            hpost : halted (floc (flat-exec-instr (instr-free-chain k) prog fs)) ≡ false
-            hpost = subst (λ t → halted (floc t) ≡ false) (sym (FlatMachine.straight-pass {FS} (instr-free-chain k) fs gk))
-                      (trans (AbstractExec.chain-halt {FS} k (next-heap-ref (falloc fs)) (readReg (regs (floc fs)) Output) (readReg (regs (floc fs)) Input1) (floc fs) (falloc fs) nf) h)
+            gk = g-of (FlatMachine.gate-ok {FS} (instr-free-chain k cf cl) (floc fs) (falloc fs)) ok
+            nf : LocState.faulted (floc (FlatMachine.straight-go {FS} (instr-free-chain k cf cl) fs)) ≡ false
+            nf = subst (λ t → LocState.faulted (floc t) ≡ false) (FlatMachine.straight-pass {FS} (instr-free-chain k cf cl) fs gk) ok
+            hpost : halted (floc (flat-exec-instr (instr-free-chain k cf cl) prog fs)) ≡ false
+            hpost = subst (λ t → halted (floc t) ≡ false) (sym (FlatMachine.straight-pass {FS} (instr-free-chain k cf cl) fs gk))
+                      (trans (AbstractExec.chain-halt {FS} k (next-heap-ref (falloc fs)) (readReg (regs (floc fs)) cf) (readReg (regs (floc fs)) cl) (floc fs) (falloc fs) nf) h)
     -- D643/D644: a register SigOp: past its gate (the run's), its block step
     events-running-fetch {hv} n ev env prog fs s (instr-reg-op (r-sigop si as d)) cc bg wf h ftq fl =
       ccc-step-bs n (events-agree n) ev env prog fs s (instr-reg-op (r-sigop si as d)) B

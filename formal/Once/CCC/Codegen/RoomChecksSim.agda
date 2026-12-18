@@ -279,7 +279,7 @@ module RoomSim {FS : FrameSemantics} (t : AbstractTrace) where
   step-lift fs (instr-ctrl (Once.CCC.Machine.SMCore.c-pop r)) = pop-lift fs (FlatMachine.pop-ok {FS} r (falloc fs)) r
   step-lift fs (instr-ctrl (Once.CCC.Machine.SMCore.c-call-top f)) = call-lift fs f
   step-lift fs i@(instr-free-heap _) = gated′ fs i (λ _ _ → refl)
-  step-lift fs i@(instr-free-chain _) = gated′ fs i (λ _ _ → refl)
+  step-lift fs i@(instr-free-chain _ _ _) = gated′ fs i (λ _ _ → refl)
   step-lift fs i@(instr-reg-op (r-sigop _ _ _)) = gated′ fs i (λ _ _ → refl)
   step-lift fs (instr-ctrl (c-branch-reg r z n)) = branch-at fs n (polar z (reg-test (falloc fs) (floc fs) r))
   step-lift fs i@(instr-room _) = on fs i refl refl
