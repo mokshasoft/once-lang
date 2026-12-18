@@ -31162,3 +31162,24 @@ with a digit, so no emitted symbol changes.
   rows), 0 differences against the branch baseline. No Spec change.
 - **Next:** the pipeline stages exposed in `Passes.Compiled` so `pass-sim` splits per stage, the order's
   stage proved; then a pure symbolic check for the rest of stages 2 and 4, the heap facts, the sizing.
+
+### D806 — Plan 0.159: the cleanup first — no VCode passes, one shape decision from the source, a universe of what the chosen code needs (2026-12-18, the user)
+
+- **Found.** Fifteen general VCode passes (every function of every program) had made the rows match their hand
+  loops; the loop was chosen late (`Emit.pickLoops` by a register test `fits`, `Lower.loopFun` by an instruction count
+  `shorter`) and a whole-program pass (`LiveFunctions`) removed what that left. P1 had become proving every pass
+  (D804's joint, D805's order), which plan 0.159 §4d had stopped on 2026-12-16.
+- **Measured** (each pass off alone, x86-64 vcode.pool, the loops read): dead-once and entry test change no cata
+  row; chain-free, same-store, reuse, same-op, zero-fuse and dead each serve one shape; order, loop heads, loop names,
+  sink, simplify and coalesce change every row (they tidy loop forms built from general pieces); `LiveFunctions`
+  removes unreached definitions, both copy and free blocks of every type, and what loops do in line.
+- **Read against the Spec.** A cata is the unique fold (`Spec.Metatheory` `cata-βᶜ`, `cata-uniqueᶜ`), so the shape is
+  decided from functor and algebra alone; the Spec has no registers or sizes; a run follows its meaning up to running
+  out (D374); `Source` is a whole compilation unit.
+- **Decided** (the user: "clean out all this muck first", then strictly top-down): plan 0.159's THE CLEANUP. The
+  target statement first; the universe collects what the chosen code needs (reached definitions, copy and free apart,
+  an arm's needs); one shape decision from the verdict (`pickLoops`/`fits`/`shorter` deleted; a pushing loop may have a
+  frame); each shape's emitter writes its hand loop; every VCode pass and `LiveFunctions` deleted, with the pass layer.
+  General code may get slower. The freeze stays whole, read per function. No Spec change.
+- **Supersedes** the pass-layer route of D804/D805 (`Passes.Follow`, `Relabel`, `Order`, `Compile.Order.permOK`): they
+  go with the passes.
