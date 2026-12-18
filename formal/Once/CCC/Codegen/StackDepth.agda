@@ -215,7 +215,7 @@ entry-plain (instr-reg-op (r-sigop _ _ _)) = refl
 entry-plain (instr-ctrl _)         = refl
 entry-plain (instr-free-heap _)    = refl
 entry-plain (instr-room _)         = refl
-entry-plain (instr-free-chain _)   = refl
+entry-plain (instr-free-chain _ _ _)   = refl
 entry-plain (instr-list _)   = refl
 
 entry-other : ∀ i → ctrl-of i ≡ nothing → entry-k (kind i) ≡ false

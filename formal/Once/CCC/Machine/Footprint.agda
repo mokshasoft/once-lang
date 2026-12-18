@@ -50,13 +50,13 @@ ctrl-of (instr-alloc-heap _ _)   = nothing
 ctrl-of (instr-reg-op _)       = nothing
 ctrl-of (instr-free-heap _)    = nothing
 ctrl-of (instr-room _)         = nothing
-ctrl-of (instr-free-chain _)   = nothing
+ctrl-of (instr-free-chain _ _ _)   = nothing
 ctrl-of (instr-list _)   = nothing
 
 heap-of : AbstractInstr → Maybe HeapOp
 heap-of (instr-alloc-heap _ n) = just (h-alloc n)
 heap-of (instr-free-heap n)    = just (h-free n)
-heap-of (instr-free-chain n)   = just (h-chain n)
+heap-of (instr-free-chain n f l)   = just (h-chain n)
 heap-of (instr-list _)       = nothing
 heap-of (instr-load _ _)       = nothing
 heap-of (instr-store _ _)      = nothing
@@ -78,7 +78,7 @@ room-of (instr-alloc-heap _ _)   = nothing
 room-of (instr-reg-op _)       = nothing
 room-of (instr-ctrl _)         = nothing
 room-of (instr-free-heap _)    = nothing
-room-of (instr-free-chain _)   = nothing
+room-of (instr-free-chain _ _ _)   = nothing
 room-of (instr-list _)   = nothing
 
 -- ★ THE VIEW: an instruction is a control op, a heap op, a room check, or other
@@ -87,7 +87,7 @@ data FpView : AbstractInstr → Set where
   fv-alloc : ∀ r n → FpView (instr-alloc-heap r n)
   fv-free  : ∀ n → FpView (instr-free-heap n)
   fv-room  : ∀ q → FpView (instr-room q)
-  fv-chain : ∀ n → FpView (instr-free-chain n)
+  fv-chain : ∀ n f l → FpView (instr-free-chain n f l)
   fv-other : ∀ {i} → ctrl-of i ≡ nothing → heap-of i ≡ nothing → room-of i ≡ nothing → FpView i
 
 fpView : ∀ i → FpView i
@@ -95,7 +95,7 @@ fpView (instr-ctrl c)         = fv-ctrl c
 fpView (instr-alloc-heap r n) = fv-alloc r n
 fpView (instr-free-heap n)    = fv-free n
 fpView (instr-room q)         = fv-room q
-fpView (instr-free-chain n)   = fv-chain n
+fpView (instr-free-chain n f l)   = fv-chain n f l
 fpView (instr-list _)       = fv-other refl refl refl
 fpView (instr-load _ _)       = fv-other refl refl refl
 fpView (instr-store _ _)      = fv-other refl refl refl
@@ -120,7 +120,7 @@ no-free-of h n refl = just≢nothing h
 data HeapOpView : AbstractInstr → Set where
   ho-alloc : ∀ r n → HeapOpView (instr-alloc-heap r n)
   ho-free  : ∀ n → HeapOpView (instr-free-heap n)
-  ho-chain : ∀ n → HeapOpView (instr-free-chain n)
+  ho-chain : ∀ n f l → HeapOpView (instr-free-chain n f l)
   ho-none  : ∀ {i} → heap-of i ≡ nothing → HeapOpView i
 
 heapOpView : ∀ i → HeapOpView i
@@ -128,7 +128,7 @@ heapOpView i = go (fpView i)
   where go : ∀ {i} → FpView i → HeapOpView i
         go (fv-alloc r n)     = ho-alloc r n
         go (fv-free n)        = ho-free n
-        go (fv-chain n)       = ho-chain n
+        go (fv-chain n f l)   = ho-chain n f l
         go (fv-ctrl c)        = ho-none refl
         go (fv-room q)        = ho-none refl
         go (fv-other _ h _)   = ho-none h

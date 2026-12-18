@@ -34,7 +34,7 @@ module Once.CCC.Codegen.AllocExpand where
 open import Data.List using (List; []; _∷_; _++_; map; length)
 open import Data.Nat using (ℕ; zero; suc; _+_; _≤_)
 open import Once.CCC.Machine.SMCore
-  using (AbstractInstr; AbstractTrace; instr-ctrl; instr-alloc-heap; instr-reg-op; r-dead; instr-free-heap; instr-free-chain; instr-list; ListOp; l-take; l-give; l-bump; l-bumpt; l-fits; l-room; instr-store; free-link; instr-load-tag-lit
+  using (AbstractInstr; AbstractTrace; instr-ctrl; instr-alloc-heap; instr-reg-op; r-dead; instr-free-heap; instr-free-chain; instr-list; ListOp; l-take; l-give; l-bump; l-bumpt; l-fits; l-room; l-link; instr-store; free-link; instr-load-tag-lit
         ; load-rec; store-rec; load-at; store-at; mov-to-input; mov-to-output; AbstractReg; Output; s-reg
         ; c-label; c-jmp; c-branch-reg; cd-tag; c-start; c-call-fn; c-entry; c-ret; instr-load; s-word; p-rec; Input1)
 open import Once.CCC.Label using (LabelId; mkLabelId; module LabelId; e-fn)
@@ -132,11 +132,12 @@ module _ (C : Classes) where
   -- ★ D633: a chain of size-`k` blocks freed whole (Output := its first, Input1 := its last; both
   -- kept): its last block's link := the head, the head := its first. The chain already links at
   -- `free-link`, its list's word, so the blocks between are not touched (the hand code's `SPLICE2`).
-  chain-code : ℕ → AbstractTrace
-  chain-code k =
-      store-rec w-s1                                         -- the first, aside
-    ∷ load-rec h ∷ store-at free-link                        -- the last's link := the head
-    ∷ load-rec w-s1 ∷ store-rec h                            -- head := the first (Output kept)
+  -- D813 (PROTOTYPE): the first and the last in registers `f`, `l` (operands), the head where the arch keeps the
+  -- record's word (x86-64: `%r14`): two moves, the hand's `SPLICE2`; no register but the head written
+  chain-code : ℕ → AbstractReg → AbstractReg → AbstractTrace
+  chain-code k f l =
+      instr-list (l-link l h)                                -- the last's link := the head
+    ∷ instr-store f (p-rec h)                                -- head := the first
     ∷ []
     where h = head-word (cls C k)
 
@@ -160,12 +161,13 @@ module _ (C : Classes) where
   list-code (l-bumpt d k) = instr-list (l-bumpt d (bsz C k)) ∷ []
   list-code l-fits        = instr-list l-fits ∷ []
   list-code (l-room n)    = instr-list (l-room n) ∷ []
+  list-code (l-link r h)  = instr-list (l-link r h) ∷ []
 
   -- one instruction at its site (its index in the program)
   expand-at : ℕ → AbstractInstr → AbstractTrace
   expand-at site (instr-alloc-heap d k)   = alloc-code site d k
   expand-at site (instr-free-heap k)      = free-code k
-  expand-at site (instr-free-chain k)     = chain-code k
+  expand-at site (instr-free-chain k f l) = chain-code k f l
   expand-at site (instr-list o)           = list-code o
   expand-at site (instr-ctrl (c-start b rsv)) = instr-ctrl (c-start b rsv) ∷ setup
   {-# CATCHALL #-}

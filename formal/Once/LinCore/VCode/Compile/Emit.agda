@@ -357,6 +357,13 @@ module Emit (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : RegO
     get : AbstractReg → ℕ → AbstractInstr
     get r n = if inReg n then instr-load (s-reg (gp n)) r else instr-load (s-word (p-slot (sl n))) r
 
+    -- D813 (PROTOTYPE): a name as an operand register: its own, or the role register `r` it is loaded into
+    regOr : AbstractReg → ℕ → AbstractReg
+    regOr r n = if inReg n then gp n else r
+
+    ldOr : AbstractReg → ℕ → AbstractTrace
+    ldOr r n = if inReg n then [] else get r n ∷ []
+
     put : ℕ → AbstractTrace
     put n = if inReg n then instr-load (s-reg Output) (gp n) ∷ [] else store-at-slot (sl n) ∷ []
 
@@ -596,7 +603,7 @@ module Emit (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : RegO
     insC (vaddr d p j)  = let b = base p in proj₁ b ++ into d (s-addr-at (proj₂ b) j)
     insC (valloc d j)   = if RegOps.alloc-any ro ∧ inReg d then instr-alloc-heap (gp d) j ∷ [] else instr-alloc-heap Output j ∷ put d
     insC (vfree p j)    = get Input1 p ∷ instr-free-heap j ∷ []
-    insC (vfreec f l j) = get Output f ∷ get Input1 l ∷ instr-free-chain j ∷ []
+    insC (vfreec f l j) = ldOr Output f ++ ldOr Input1 l ++ instr-free-chain j (regOr Output f) (regOr Input1 l) ∷ []
     insC (vpush s)      = if inReg s then instr-ctrl (c-push (gp s)) ∷ [] else load-from-slot (sl s) ∷ instr-ctrl (c-push Output) ∷ []
     insC (vpushz p j)   = let b = base p in proj₁ b ++ instr-ctrl (c-push-at (proj₂ b) j) ∷ []
     insC (vtake d j)    = if inReg d then instr-list (l-take (gp d) j) ∷ [] else instr-list (l-take Output j) ∷ store-at-slot (sl d) ∷ []

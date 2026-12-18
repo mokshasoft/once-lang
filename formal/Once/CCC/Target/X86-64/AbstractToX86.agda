@@ -163,6 +163,22 @@ sigop-code-ext : ∀ {A B} {σ : SigOpSem A B} → External σ → ∀ d sym
                → sigop-code (sigop-owner σ) d sym ≡ ext-move d ++ call-sym sym ∷ []
 sigop-code-ext = SigOpLower.sigop-code-ext
 
+-- D813 (PROTOTYPE, plan 0.159 arm 1 lever 4): the record's word `head-reg-word` (the first list's head,
+-- `AllocExpand.head-word 0`; the pool's only one) lives in `%r14` for the whole program, as the frontier in
+-- `%r15` (the hand's `%r14`); `%r14` is out of `gp-order`, so no name is coloured there
+head-reg-word : ℕ
+head-reg-word = 3
+
+recOf : Bool → ℕ → Operand
+recOf true  k = reg r14
+recOf false k = mem (rip+sym alloc-record-symbol (slot-to-disp k))
+
+-- a move of a word from `s` to `d`, one of them a register (else through `%r11`)
+linkCode : Operand → Operand → Program
+linkCode (reg q) d = mov d (reg q) ∷ []
+{-# CATCHALL #-}
+linkCode s       d = mov (reg r11) s ∷ mov d (reg r11) ∷ []
+
 -- a place's memory operand. Plan 0.2.4.5 D1 (frameless): a slot is
 -- %rsp-relative, private to its function's frame; a flat value's word k is at
 -- 8k from its pointer (plan 0.123 B.4); the allocator record's word k at the
@@ -170,7 +186,7 @@ sigop-code-ext = SigOpLower.sigop-code-ext
 place-of : Place → Operand
 place-of (p-slot k)  = mem (base+disp rsp (slot-to-disp k))
 place-of (p-at r k)  = mem (base+disp (reg-for r) (slot-to-disp k))
-place-of (p-rec k)   = mem (rip+sym alloc-record-symbol (slot-to-disp k))
+place-of (p-rec k)   = recOf (k ℕ.≡ᵇ head-reg-word) k
 
 -- ★ D635: a register SigOp's operand: its register, or a word in memory as a place's
 ropnd-of : ROpnd → Operand
@@ -251,7 +267,10 @@ compile-abstract instr-call-closure =
 -- reuses a block; the free-list and pop code come with M3)
 compile-abstract (instr-free-heap n) = []
 -- (D633: the chain free is the allocator's: `AllocExpand.chain-code`, expanded before)
-compile-abstract (instr-free-chain n) = []
+compile-abstract (instr-free-chain n _ _) = []
+-- D813 (PROTOTYPE): a block linked to a list: one move where the head is in `%r14` (the hand's `SPLICE2`, its
+-- first half), else through the scratch `%r11`
+compile-abstract (instr-list (l-link r h))  = linkCode (place-of (p-rec h)) (place-of (p-at r free-link))
 -- (plan 0.159 C3: the others are expanded before this, `AllocExpand`)
 compile-abstract (instr-list (l-bumpt r n)) = top-room n ++ mov (reg (reg-for r)) (reg r15) ∷ add (reg r15) (imm (slots n)) ∷ []
 compile-abstract (instr-list l-fits)        = fits-code

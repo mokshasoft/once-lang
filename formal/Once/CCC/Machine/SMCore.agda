@@ -631,6 +631,10 @@ data ListOp : Set where
   -- plan 0.159 C9 (a recursion with words pushed): the room for `n` words asked of the stack pointer, once, where the
   -- function is entered: its pushes (`c-keep`) and calls (`c-call-top`) ask nothing
   l-room  : ℕ → ListOp
+  -- D813 (PROTOTYPE, plan 0.159 arm 1 lever 4): the block at the register linked to a list: its word `free-link` :=
+  -- the record's word `h` (the head). A chain free's expansion (`AllocExpand.chain-code`), compiled by the arch in
+  -- one move where the head is in a register (x86-64 `%r14`): the hand's `SPLICE2`, its first half
+  l-link  : AbstractReg → ℕ → ListOp
 
 -- ★ D635: what an arch's register SigOps admit (`Backend.reg-ops`): the SigOps it computes inline on
 -- register words (D628), and whether an operand may be a word in memory
@@ -1846,7 +1850,9 @@ data AbstractInstr : Set where
   -- cells link there is already a free list's chain, so the allocator frees it whole in one splice
   -- (`AllocExpand.chain-code`), as the hand code's `SPLICE2`. Added LAST for MAlonzo ctor-index
   -- stability.
-  instr-free-chain : ℕ → AbstractInstr
+  -- D813 (PROTOTYPE): the first and the last block in registers, its operands (no marshalling through
+  -- Output/Input1).
+  instr-free-chain : ℕ → AbstractReg → AbstractReg → AbstractInstr
 
   -- plan 0.159 C3: a loop's own hold on a free list (`ListOp`). Added LAST for MAlonzo ctor-index stability.
   instr-list : ListOp → AbstractInstr
@@ -2984,6 +2990,17 @@ module AbstractExec {FS : FrameSemantics} where
     exec-store-at-resolved (live-size al) k (frame-gate al k (sv-as-loc (readReg (regs s) r′))) (readReg (regs s) r) s
   store-place r (p-rec k)   s al = rec-store k (rec-gate al k) (reg-ok (regs s) r) (readReg (regs s) r) s
 
+  -- D813 (PROTOTYPE): `l-link r h`, the record's word `h` into the word `free-link` of `r`'s block (gated as a
+  -- store there); a head holding no word, or `r` not readable, faults
+  linkVal : AbstractReg → Maybe (StoredValue FS) → LocState FS → AllocState {FS} → LocState FS
+  linkVal r (just v) s al = reg-guard (reg-rd s r) s
+    (exec-store-at-resolved (live-size al) free-link (frame-gate al free-link (sv-as-loc (readReg (regs s) r))) v s)
+  linkVal r nothing  s al = record s { halted = true ; faulted = true }
+
+  linkRec : AbstractReg → ℕ → Maybe (ValueLocation FS) → LocState FS → AllocState {FS} → LocState FS
+  linkRec r h (just loc) s al = linkVal r (readLoc s loc) s al
+  linkRec r h nothing    s al = record s { halted = true ; faulted = true }
+
   -- | Execute one abstract instruction, and a trace. (Plan 0.13.1 made
   -- them mutually recursive for the nested case-on-tag/loop; plan 0.135
   -- retired both, so `exec-abstract` no longer calls `exec-trace`.)
@@ -3004,8 +3021,8 @@ module AbstractExec {FS : FrameSemantics} where
   exec-abstract (instr-free-heap n) s alloc = freeBlock (readReg (regs s) Input1) s alloc
 
   -- D633: the chain free, its walk's fuel the blocks so far
-  exec-abstract (instr-free-chain n) s alloc =
-    chainFree n (AllocState.next-heap-ref alloc) (readReg (regs s) Output) (readReg (regs s) Input1) s alloc
+  exec-abstract (instr-free-chain n f l) s alloc =
+    chainFree n (AllocState.next-heap-ref alloc) (readReg (regs s) f) (readReg (regs s) l) s alloc
 
   -- plan 0.159 C3: this machine reuses no block, so its free lists are empty: the head taken is null, the one
   -- given back is dropped; the bump is the allocation
@@ -3013,6 +3030,7 @@ module AbstractExec {FS : FrameSemantics} where
   exec-abstract (instr-list (l-give r n)) s alloc = s , alloc
   exec-abstract (instr-list l-fits) s alloc = s , alloc
   exec-abstract (instr-list (l-room n)) s alloc = s , alloc
+  exec-abstract (instr-list (l-link r h)) s alloc = linkRec r h (rec-gate alloc h) s alloc , alloc
   exec-abstract (instr-list (l-bumpt r n)) s alloc = exec-abstract (instr-list (l-bump r n)) s alloc
   exec-abstract (instr-list (l-bump r n)) s alloc =
     record s { regs = writeReg (dropScratch r (regs s)) r (SV-Ptr (AtDynamic (proj₁ (AI.alloc-impl n (next-heap-ref alloc))))) } ,

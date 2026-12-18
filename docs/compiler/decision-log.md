@@ -31310,3 +31310,26 @@ proofs it owes are listed in the plan's list-sum status (`NoPush.Covered.progR�
 instance's frame facts at a frame of 0). Checks: make agda on Compile/Emit, X86-64 Emit, CodeGen/Primitives; MAlonzo
 regenerated (also brings the D809 `blocksAt` lag in), cabal build. Emitted code changes, for approval at the master
 merge. No Spec change.
+
+### D813 — Plan 0.159, arm 1 (list-sum) A: the owned splice is the hand's `SPLICE2` — the pool's head in `%r14`, the chain free's registers as operands (PROTOTYPE) (2026-12-18)
+
+The owned sum's splice was 7 instructions where `sumL`'s `SPLICE2` is 2: `instr-free-chain` read its ends from the
+fixed `Output`/`Input1` (two marshalling moves), and its expansion kept `Output` through the record's scratch word with
+the head in memory (`once_alloc_record+24`). (1) `SMCore.instr-free-chain n f l`: the first and the last block's
+registers are its operands (its semantics `chainFree … f l`, `Flat.free-ok` gates them); `Emit.insC (vfreec …)` passes
+a name's own register (`regOr`), loading only a name in a slot (`ldOr`). (2) A new `ListOp`, `l-link r h`: the record's
+word `h` into the word `free-link` of `r`'s block (`SMCore.linkRec`); `AllocExpand.chain-code k f l` = `l-link l h`, then
+`instr-store f (p-rec h)`: no register but the head is written, so nothing is saved. (3) x86-64 keeps the record's
+word 3 (`head-word 0`: the first list's head, the pool's only one) in `%r14` for the whole program, as the frontier in
+`%r15` (`AbstractToX86.place-of`/`recOf`); `%r14` leaves `PhysReg.gp-order` (k 9 → 8; design B's `rF = Gp (k ∸ 1)` is
+now `%r13`); `l-link` is one move from a register head (`linkCode`), else through `%r11`. x86-32 (`edx`) and riscv64
+(`t2`) compile `l-link` through their scratch, the head in the record. The abstract machine keeps the head in the record:
+the register is the arch's realisation, so the expansion's proofs keep their invariant and the x86-64 simulation owes
+`%r14` = the record's word 3. Emitted (owned `sum`): `movq %r14,0(%r8); movq %r9,%r14` — the hand's two; the sum
+functions now differ from `sumL`/`sumB` by the argument move alone. Built and run on the bench rows (x86-64
+vcode.pool): owned exits 40, borrowed 104. The Haskell bridge names the allocator choice's MAlonzo constructors by number
+(`Compile/Bridge.hs` `toMAlloc`), renumbered. PROTOTYPE: the proofs owed are in the plan's list-sum status. Checks:
+make agda on SMCore, AllocExpand, AllocExpandClasses, Footprint, Flat, InstrSlot, StackDepth, ImageExterns (with
+ImageSymbols), RoomChecks, VCode/Syntax, Compile/Emit and the three `AbstractTo*`; MAlonzo regenerated, cabal build.
+Emitted code changes (every x86-64 program: a register fewer to colour, the head in `%r14`), for approval at the master
+merge. No Spec change.

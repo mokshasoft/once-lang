@@ -28,7 +28,7 @@ open SigOpInfo using (name)
 open import Once.Target.Symbol using (once-symbol-path)
 import Data.Nat
 open import Once.CCC.Machine.SMCore
-  using (AbstractInstr; AbstractTrace; FlatCtrl; module Room; instr-ctrl; instr-sigop; instr-room; Place; p-slot; p-at; p-rec; Src; s-reg; s-word; s-addr-slot; s-addr-at; s-tag; s-const; s-code; instr-load; instr-store; c-label; c-jmp; c-branch-tag-zero; c-branch-reg; c-entry; c-ret; c-call-fn; c-start; c-leave; c-push; c-pop; c-push-at; c-keep; c-call-top; instr-reg-op; r-sigop; ListOp; l-take; l-give; l-bump; l-bumpt; l-fits; l-room; instr-list)
+  using (AbstractInstr; AbstractTrace; FlatCtrl; module Room; instr-ctrl; instr-sigop; instr-room; Place; p-slot; p-at; p-rec; Src; s-reg; s-word; s-addr-slot; s-addr-at; s-tag; s-const; s-code; instr-load; instr-store; c-label; c-jmp; c-branch-tag-zero; c-branch-reg; c-entry; c-ret; c-call-fn; c-start; c-leave; c-push; c-pop; c-push-at; c-keep; c-call-top; instr-reg-op; r-sigop; ListOp; l-take; l-give; l-bump; l-bumpt; l-fits; l-room; l-link; instr-list)
 open import Once.Target.SymbolFresh using (host-leave-symbol; host-exhausted-symbol; alloc-record-symbol)
 
 -- The program's portable entry (plan 0.123 C.5): the Host's `enter` (Linux:
@@ -113,6 +113,7 @@ list-refs (l-room _)    = host-exhausted-symbol ∷ []
 list-refs (l-take _ _)  = []
 list-refs (l-give _ _)  = []
 list-refs (l-bump _ _)  = []
+list-refs (l-link _ h)  = place-refs (p-rec h)
 
 instr-refs : AbstractInstr → List String
 instr-refs (instr-ctrl c)           = ctrl-refs c

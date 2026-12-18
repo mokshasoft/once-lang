@@ -115,7 +115,7 @@ private
   ext-sym-asm (instr-ctrl (c-keep _)) = []
   ext-sym-asm (instr-ctrl (c-call-top _)) = []
   ext-sym-asm (instr-free-heap _) = []
-  ext-sym-asm (instr-free-chain _) = []
+  ext-sym-asm (instr-free-chain _ _ _) = []
   ext-sym-asm (instr-list _) = []
   ext-sym-asm (instr-room _) = []
   ext-sym-asm instr-call-closure = []

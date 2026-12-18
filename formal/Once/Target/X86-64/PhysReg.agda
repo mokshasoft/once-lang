@@ -167,6 +167,7 @@ convention = record
 -- (D785). Kept: `rbx rbp r13 r14`, callee-saved for C. Within each part the registers an instruction
 -- names without a REX prefix come first (`rcx rsi`, `rbx rbp`): the low colours are the most used
 -- (the freeze: `rbx` -> `r10` cost `monoid-or` 1.3 KB). `rdx` (the inline SigOps' spare: the multiply and the divide write it, plan 0.159 C11) and `r11`
--- (the room checks') are not allocatable.
+-- (the room checks') are not allocatable. D813 (PROTOTYPE): nor `r14`, the first free list's head for the whole
+-- program (`AbstractToX86.place-of`, the hand's register), so design B's frame register `Gp (k ∸ 1)` is `r13`.
 gp-order : GpOrder Reg
-gp-order = record { block = rcx ∷ rsi ∷ r8 ∷ r9 ∷ r10 ∷ [] ; kept₀ = rbx ; kept = rbp ∷ r13 ∷ r14 ∷ [] }
+gp-order = record { block = rcx ∷ rsi ∷ r8 ∷ r9 ∷ r10 ∷ [] ; kept₀ = rbx ; kept = rbp ∷ r13 ∷ [] }

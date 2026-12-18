@@ -38,7 +38,7 @@ size-of : AbstractInstr → List ℕ
 size-of (instr-alloc-heap _ k) = k ∷ []
 size-of (instr-free-heap k)  = k ∷ []
 -- (D640: a chain free's blocks are its size's)
-size-of (instr-free-chain k) = k ∷ []
+size-of (instr-free-chain k _ _) = k ∷ []
 -- (plan 0.159 C3: a loop's hold on a list is of its size's list)
 size-of (instr-list (l-take _ k)) = k ∷ []
 size-of (instr-list (l-give _ k)) = k ∷ []
@@ -68,7 +68,7 @@ module Fetch {FS : FrameSemantics} where
   sz-free : ∀ P n k → fetch P n ≡ just (instr-free-heap k) → Sz P k
   sz-free P n k f = sz-at P n _ k f refl
 
-  sz-chain : ∀ P n k → fetch P n ≡ just (instr-free-chain k) → Sz P k
+  sz-chain : ∀ P n k {f l} → fetch P n ≡ just (instr-free-chain k f l) → Sz P k
   sz-chain P n k f = sz-at P n _ k f refl
 
 ------------------------------------------------------------------------

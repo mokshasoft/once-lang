@@ -58,7 +58,7 @@ data T_Runs_6
                       [MAlonzo.Code.Agda.Builtin.String.T_String_6])
                      (Bool ->
                       Bool ->
-                      MAlonzo.Code.Once.CCC.Codegen.AllocExpandClasses.T_Alloc_412 ->
+                      MAlonzo.Code.Once.CCC.Codegen.AllocExpandClasses.T_Alloc_416 ->
                       Bool ->
                       Bool ->
                       MAlonzo.Code.Once.Target.Arch.T_Arch_6 ->
@@ -166,7 +166,7 @@ d_assembly_52 ::
   T_Runs_6 ->
   Bool ->
   Bool ->
-  MAlonzo.Code.Once.CCC.Codegen.AllocExpandClasses.T_Alloc_412 ->
+  MAlonzo.Code.Once.CCC.Codegen.AllocExpandClasses.T_Alloc_416 ->
   Bool ->
   Bool ->
   MAlonzo.Code.Once.Target.Arch.T_Arch_6 ->

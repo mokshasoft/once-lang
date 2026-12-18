@@ -166,6 +166,4 @@ d_gp'45'order_54
          MAlonzo.Code.Agda.Builtin.List.C__'8759'__22 (coe C_rbp_22)
          (coe
             MAlonzo.Code.Agda.Builtin.List.C__'8759'__22 (coe C_r13_36)
-            (coe
-               MAlonzo.Code.Agda.Builtin.List.C__'8759'__22 (coe C_r14_38)
-               (coe MAlonzo.Code.Agda.Builtin.List.C_'91''93'_16))))
+            (coe MAlonzo.Code.Agda.Builtin.List.C_'91''93'_16)))
