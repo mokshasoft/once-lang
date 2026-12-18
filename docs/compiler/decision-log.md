@@ -31142,3 +31142,23 @@ with a digit, so no emitted symbol changes.
   riscv64 at vcode.pool.
 - **Not checked:** `X86-32/Sim`, `RiscV64/Sim`: inherited failures in their arch layers
   (`X86-32/RegFacts`, `RiscV64/FlatComposition`), not touched here.
+
+### D805 — Plan 0.159 P1: the pass layer's joint, and the block order as its first proved pass (2026-12-18)
+
+- **The joint.** `VCode.Passes.Follow.PassSim P P′ σ σ′`: the run of `P′` from `σ′` keeps up with the run of
+  `P` from `σ`, at most `K` steps of `P′` per step of `P` (`at N`), the same observable state, control and
+  residue trace. `pass-refl`, `pass-trans` compose passes; `follow` carries a `VLoweredT` of `P` over to `P′`
+  (rate `K + rate · suc K`). `Passes.Owed.follows` is `follow` over one postulate, `pass-sim` (`Pv` → `VP`).
+- **A relabelling pass** (`VCode.Passes.Relabel`): `φ` that keeps names, params and frame, maps a function's
+  labels by `ρ` (entry relabelled, the block at `ρ l` block `l`'s relabelled) and keeps the returns
+  (`retF n g ≡ true → retF n (φ g) ≡ true`) runs step for step (`relabel-sim`, `K = 0`), states related by
+  the relabelling of the code, the blocks and every suspended caller's (`StR`).
+- **The block order is checked, not proved** (`Compile.Order`): the walk's order `orderOf f` is applied only
+  where `permOK` accepts it (every position a block's, as many as the blocks, every block placed); else the
+  function stays. `VCode.Passes.Order`: an accepted order permutes the blocks (`perm-block`), so `orderF` is
+  a `Relabels` (`order-relabels`, the fallback with `ρ = id`) and `order-sim` its simulation. The walk itself
+  carries no proof. Principle: as `FreeFunctions` and `LiveFunctions`, a search and a checked answer.
+- **Emitted code unchanged** (the walk's orders always pass the check): freeze, x86-64 all 16 settings (3,472
+  rows), 0 differences against the branch baseline. No Spec change.
+- **Next:** the pipeline stages exposed in `Passes.Compiled` so `pass-sim` splits per stage, the order's
+  stage proved; then a pure symbolic check for the rest of stages 2 and 4, the heap facts, the sizing.

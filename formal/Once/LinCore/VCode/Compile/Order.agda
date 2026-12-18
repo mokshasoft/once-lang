@@ -22,9 +22,9 @@ open import Once.Spec.Numerics using (TargetNum)
 
 module Once.LinCore.VCode.Compile.Order (fmt : TargetNum) where
 
-open import Data.Nat using (ℕ; zero; suc; _+_; _≡ᵇ_)
+open import Data.Nat using (ℕ; zero; suc; _+_; _≡ᵇ_; _<ᵇ_)
 open import Data.Bool using (Bool; true; false; _∧_; not; if_then_else_)
-open import Data.Bool.ListAction using (any)
+open import Data.Bool.ListAction using (any; all)
 open import Data.List using (List; []; _∷_; _++_; length; reverse; upTo; filterᵇ)
 open import Data.Maybe using (Maybe; just; nothing; maybe′; _<∣>_; _>>=_)
 open import Data.Product using (_×_; _,_; proj₁; proj₂)
@@ -142,7 +142,20 @@ orderWith f os =
   vfun (VFun.name f) (VFun.frame f) (VFun.params f) (relK (posOf os 0) (VFun.entry f))
        (blocksIn (posOf os 0) (VFun.blocks f) os) (VFun.retw f)
 
+-- the order the walk finds
+orderOf : VFun ℕ → List ℕ
+orderOf f = walk (suc (length (VFun.blocks f))) (VFun.blocks f) []
+                 (firstFree [] (succsK (VFun.entry f) ++ upTo (length (VFun.blocks f))))
+
+-- ★ (plan 0.159 P1) the check the proof reads (`VCode.Passes.Order`): every position a block's, as many as the blocks,
+-- every block placed. So the blocks are permuted and the pass only relabels (`VCode.Passes.Relabel`); where the check
+-- fails the function stays as it was
+permOK : ℕ → List ℕ → Bool
+permOK n os = all (λ o → o <ᵇ n) os ∧ (length os ≡ᵇ n) ∧ all (λ l → memN l os) (upTo n)
+
+orderIf : VFun ℕ → List ℕ → VFun ℕ
+orderIf f os = if permOK (length (VFun.blocks f)) os then orderWith f os else f
+
 -- ★ the pass
 orderF : VFun ℕ → VFun ℕ
-orderF f = orderWith f (walk (suc (length (VFun.blocks f))) (VFun.blocks f) []
-                             (firstFree [] (succsK (VFun.entry f) ++ upTo (length (VFun.blocks f)))))
+orderF f = orderIf f (orderOf f)

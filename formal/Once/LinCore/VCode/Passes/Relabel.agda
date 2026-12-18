@@ -7,7 +7,7 @@
 --
 -- `Relabels φ`: a map of functions that keeps each function's name and parameters, and moves its blocks by a label map
 -- `ρ g` (its entry and every block's body relabelled by `Simplify.relK`; the block at `ρ g l` is block `l`'s, relabelled;
--- its returns as they were). `Order` is one (a permutation of the blocks), and so is the part of `Simplify` that drops
+-- its returns kept). `Order` is one (a permutation of the blocks), and so is the part of `Simplify` that drops
 -- the blocks the entry does not reach.
 --
 -- `relabel-sim`: the program `map φ P` runs as `P` does, step for step (`K = 0`, `at N = N`): a state of `P` and one of
@@ -61,7 +61,7 @@ record Relabels (φ : VFun ℕ → VFun ℕ) : Set where
     params : ∀ g → VFun.params (φ g) ≡ VFun.params g
     entry  : ∀ g → VFun.entry (φ g) ≡ relK (ρ g) (VFun.entry g)
     block  : ∀ g l → bodyAt (VFun.blocks (φ g)) (ρ g l) ≡ Data.Maybe.Base.map (relB (ρ g)) (bodyAt (VFun.blocks g) l)
-    rets   : ∀ n g → retF n (φ g) ≡ retF n g
+    rets   : ∀ n g → retF n g ≡ true → retF n (φ g) ≡ true
 
 -- ★ the instructions' kinds are the same under a relabelling (a code's head is kept)
 module _ (ρ : ℕ → ℕ) where
@@ -323,7 +323,7 @@ module Sim {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInstr)
       hl , ℓ , φ F , ex , le , hm , ib
          , trans (find-map P (e-thunk ℓ)) (cong (Data.Maybe.Base.map φ) fd)
          , trans la (sym (cong length (params F)))
-         , trans (rets _ F) rt
+         , rets _ F rt
 
     -- (a register SigOp's shape is the module's, under its program parameter: equal at any two)
     pureS-eq : ∀ {B} (x : EffectShape B) → VR.pureS P x ≡ VR.pureS P′ x
@@ -401,3 +401,10 @@ module Sim {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInstr)
                          (≤-reflexive (sym (ctrls-eq N r)))
     ; tr   = λ N t → tr-r N r t
     }
+
+  -- ★ the starts at a function and at its relabelled one are related (any memory)
+  start-r : ∀ g m → StR (vstate (fr g) (VFun.blocks g) (VFun.entry g) ∅ m []) (vstate (fr (φ g)) (VFun.blocks (φ g)) (VFun.entry (φ g)) ∅ m [])
+  start-r g m =
+    subst (λ x → StR (vstate (fr g) (VFun.blocks g) (VFun.entry g) ∅ m []) (vstate x (VFun.blocks (φ g)) (VFun.entry (φ g)) ∅ m [])) (sym (fr-eq g))
+      (subst (λ c → StR (vstate (fr g) (VFun.blocks g) (VFun.entry g) ∅ m []) (vstate (fr g) (VFun.blocks (φ g)) c ∅ m [])) (sym (entry g))
+        (st-r g []ʳ))

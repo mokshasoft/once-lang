@@ -650,32 +650,78 @@ du_orderWith_634 v0 v1
          (coe MAlonzo.Code.Once.LinCore.VCode.Syntax.d_blocks_252 (coe v0))
          (coe v1))
       (coe MAlonzo.Code.Once.LinCore.VCode.Syntax.d_retw_254 (coe v0))
+-- Once.LinCore.VCode.Compile.Order.orderOf
+d_orderOf_640 ::
+  MAlonzo.Code.Once.Spec.Numerics.T_TargetNum_6 ->
+  MAlonzo.Code.Once.LinCore.VCode.Syntax.T_VFun_228 -> [Integer]
+d_orderOf_640 v0 v1
+  = coe
+      d_walk_572 (coe v0)
+      (coe
+         addInt (coe (1 :: Integer))
+         (coe
+            MAlonzo.Code.Data.List.Base.du_length_268
+            (MAlonzo.Code.Once.LinCore.VCode.Syntax.d_blocks_252 (coe v1))))
+      (coe MAlonzo.Code.Once.LinCore.VCode.Syntax.d_blocks_252 (coe v1))
+      (coe MAlonzo.Code.Agda.Builtin.List.C_'91''93'_16)
+      (coe
+         du_firstFree_366 (coe MAlonzo.Code.Agda.Builtin.List.C_'91''93'_16)
+         (coe
+            MAlonzo.Code.Data.List.Base.du__'43''43'__32
+            (coe
+               du_succsK_336
+               (coe MAlonzo.Code.Once.LinCore.VCode.Syntax.d_entry_250 (coe v1)))
+            (coe
+               MAlonzo.Code.Data.List.Base.d_upTo_402
+               (coe
+                  MAlonzo.Code.Data.List.Base.du_length_268
+                  (MAlonzo.Code.Once.LinCore.VCode.Syntax.d_blocks_252 (coe v1))))))
+-- Once.LinCore.VCode.Compile.Order.permOK
+d_permOK_644 ::
+  MAlonzo.Code.Once.Spec.Numerics.T_TargetNum_6 ->
+  Integer -> [Integer] -> Bool
+d_permOK_644 ~v0 v1 v2 = du_permOK_644 v1 v2
+du_permOK_644 :: Integer -> [Integer] -> Bool
+du_permOK_644 v0 v1
+  = coe
+      MAlonzo.Code.Data.Bool.Base.d__'8743'__24
+      (coe
+         MAlonzo.Code.Data.Bool.ListAction.du_all_18
+         (coe (\ v2 -> ltInt (coe v2) (coe v0))) (coe v1))
+      (coe
+         MAlonzo.Code.Data.Bool.Base.d__'8743'__24
+         (coe
+            eqInt (coe MAlonzo.Code.Data.List.Base.du_length_268 v1) (coe v0))
+         (coe
+            MAlonzo.Code.Data.Bool.ListAction.du_all_18
+            (coe
+               (\ v2 ->
+                  coe
+                    MAlonzo.Code.Once.LinCore.VCode.Compile.Alloc.du_memN_326 v2 v1))
+            (coe MAlonzo.Code.Data.List.Base.d_upTo_402 v0)))
+-- Once.LinCore.VCode.Compile.Order.orderIf
+d_orderIf_654 ::
+  MAlonzo.Code.Once.Spec.Numerics.T_TargetNum_6 ->
+  MAlonzo.Code.Once.LinCore.VCode.Syntax.T_VFun_228 ->
+  [Integer] -> MAlonzo.Code.Once.LinCore.VCode.Syntax.T_VFun_228
+d_orderIf_654 ~v0 v1 v2 = du_orderIf_654 v1 v2
+du_orderIf_654 ::
+  MAlonzo.Code.Once.LinCore.VCode.Syntax.T_VFun_228 ->
+  [Integer] -> MAlonzo.Code.Once.LinCore.VCode.Syntax.T_VFun_228
+du_orderIf_654 v0 v1
+  = coe
+      MAlonzo.Code.Data.Bool.Base.du_if_then_else__44
+      (coe
+         du_permOK_644
+         (coe
+            MAlonzo.Code.Data.List.Base.du_length_268
+            (MAlonzo.Code.Once.LinCore.VCode.Syntax.d_blocks_252 (coe v0)))
+         (coe v1))
+      (coe du_orderWith_634 (coe v0) (coe v1)) (coe v0)
 -- Once.LinCore.VCode.Compile.Order.orderF
-d_orderF_640 ::
+d_orderF_660 ::
   MAlonzo.Code.Once.Spec.Numerics.T_TargetNum_6 ->
   MAlonzo.Code.Once.LinCore.VCode.Syntax.T_VFun_228 ->
   MAlonzo.Code.Once.LinCore.VCode.Syntax.T_VFun_228
-d_orderF_640 v0 v1
-  = coe
-      du_orderWith_634 (coe v1)
-      (coe
-         d_walk_572 (coe v0)
-         (coe
-            addInt (coe (1 :: Integer))
-            (coe
-               MAlonzo.Code.Data.List.Base.du_length_268
-               (MAlonzo.Code.Once.LinCore.VCode.Syntax.d_blocks_252 (coe v1))))
-         (coe MAlonzo.Code.Once.LinCore.VCode.Syntax.d_blocks_252 (coe v1))
-         (coe MAlonzo.Code.Agda.Builtin.List.C_'91''93'_16)
-         (coe
-            du_firstFree_366 (coe MAlonzo.Code.Agda.Builtin.List.C_'91''93'_16)
-            (coe
-               MAlonzo.Code.Data.List.Base.du__'43''43'__32
-               (coe
-                  du_succsK_336
-                  (coe MAlonzo.Code.Once.LinCore.VCode.Syntax.d_entry_250 (coe v1)))
-               (coe
-                  MAlonzo.Code.Data.List.Base.d_upTo_402
-                  (coe
-                     MAlonzo.Code.Data.List.Base.du_length_268
-                     (MAlonzo.Code.Once.LinCore.VCode.Syntax.d_blocks_252 (coe v1)))))))
+d_orderF_660 v0 v1
+  = coe du_orderIf_654 (coe v1) (coe d_orderOf_640 (coe v0) (coe v1))
