@@ -31288,3 +31288,11 @@ without them. `FileFrom` now passes `joinV` of the image to `fileOfImage`, the e
 `VCode.Apex.FileWrapper.file-eqᵛ`'s form; `file-at` is `refl` again. The claims stay about the setting's image; the
 file is built from it through the file's stages (the allocator's expansion, and now `joinV`). Checks: `make agda`
 on Compile/SettingImage. No codegen change, no Spec change.
+
+### D811 — Plan 0.159, arm 1 (list-sum) B: `Shape.OwedArms` was on no root — deleted with `Shape.LoweredProgram` (2026-12-18)
+
+The import closure of `Once.Certified` (1219 modules) holds three of the postulate modules (`VCode.Passes.Owed`,
+`VCode.Shape.OwedArmLands`, `VCode.Top.Uncovered`), not `VCode.Shape.OwedArms` (`arm-ret`, `arm-sh`): its only importer,
+`VCode.Shape.LoweredProgram` (D743 item 4, the lowering's Shape at the program), has no importer. Both deleted (dead
+LinCore code). The postulates on a program's root are now those three. No codegen change, no Spec change, nothing
+imported them, so no check is affected.

@@ -18,7 +18,7 @@
 --   * § All — the lowering keeps it (`Lw`: `lowI-ok`, `lowC-ok`);
 --   * § Obligations — a finished run's code, blocks and returns (`Rt`), O1–O4 over an abstract universe
 --     (`Tp`, `Ob`).
--- At the program (`W`, `R`, what the apex and the top read): `VCode.Shape.LoweredProgram`.
+-- (D811: the program-level form, `VCode.Shape.LoweredProgram`, was dead code and is deleted.)
 ------------------------------------------------------------------------
 
 {-# OPTIONS --guardedness #-}

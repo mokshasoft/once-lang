@@ -3,7 +3,7 @@
 
 ------------------------------------------------------------------------
 -- Once.LinCore.VCode.Shape.OwedArmLands — plan 0.159 (P2–P11): ★ WHAT THE LOOPS NOT YET PROVED OWE THE LOWERING'S
--- SIMULATION, as one postulate (beside `VCode.Shape.OwedArms`, which holds their functions' facts).
+-- SIMULATION, as one postulate.
 --
 -- A call of a key whose block is its own loop (`VCode.Sim.Base.WhichCall.ArmKey`: a store map, a tree's walk) lands
 -- (`VCode.Sim.Base.Assembly.BB.ArmLands`), at the apex's instance (`VCode.Apex.Instance`): the lowering's program and

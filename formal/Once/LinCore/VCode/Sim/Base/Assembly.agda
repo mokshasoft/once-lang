@@ -207,7 +207,7 @@ module BB {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
            {m′ : Cfg sh′} {n′ : ℕ} {st : StepI c r m n t c′ r′ m′ n′} → Case st → Step st
   lift o {σ = σ} inv kin b ag _ = toAhead (o inv kin b (ag (flatOf σ) refl))
 
-  -- ★ plan 0.159 P2–P11: a call of a key whose block is another arm lands (one proof per shape; owed at the apex by
+  -- `VCode.Shape.OwedArmLands`)
   -- `VCode.Shape.OwedArms.Lands`)
   ArmLands : Set
   ArmLands = ∀ {σ′ : BSig} {Es S U′} {κ : Key σ′} {k : Codeᴵ (top σ′ ⊳ Es ∣ cod σ′ ∷ S) U′} {r : Ret U′ T₀}
