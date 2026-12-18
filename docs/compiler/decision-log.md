@@ -31183,3 +31183,23 @@ with a digit, so no emitted symbol changes.
   General code may get slower. The freeze stays whole, read per function. No Spec change.
 - **Supersedes** the pass-layer route of D804/D805 (`Passes.Follow`, `Relabel`, `Order`, `Compile.Order.permOK`): they
   go with the passes.
+
+### D807 — Plan 0.159 THE CLEANUP step 1: the compiler emits the lowering's program, no VCode pass (2026-12-18)
+
+- `Compile.ImageAndFile.passB` is the loops taken and nothing more: `passA` (simplify, sink, dead, entry test) and
+  `deadB` (loop heads, loop names, order) and `LiveFunctions` are out of the compiler; deleted with their modules:
+  `VCode.Compile.{Dead, EntryTest, LiveFunctions, ChainFree, SameStore, SameOp, LoopHeads, LoopNames, Order}` and the
+  pass layer `VCode.Passes.{Order, Relabel}` (D805's proof goes with them). `ownLists` (the slab/pool choice by sizes)
+  goes too: the lists are the allocator's, as `opsAt` already sets.
+- The root over `VCode.Passes.Compiled.compiled` is now the file theorem over the lowering's program; what it owes is
+  `VCode.Passes.Owed`: `ops-kept`, and `pass-sim` over what is left between the lowering and the emission — the
+  accumulating loops (`Compile.Accumulate`, a call-site rewrite `siteF`, cleanup step 2/3: an accumulating fold
+  becomes a universe key) and the loops taken (`Emit.pickLoops`, cleanup step 3).
+- Still a pass inside the lowering: `Lower.algAt` (C12's any-map) tidies the algebra's step with `Simplify.simpF`;
+  goes with step 4 (that emitter writes its step). `Simplify`, `Sink` stay for it.
+- Emitted code (x86-64 vcode.pool, read per function against D806's base): list-sum's loop unchanged (one unused
+  label more): its emitter writes the hand loop. Regress, each its shape's step-4 item: foldl's loop 69 -> 81, rev's
+  49 -> 87, list-map's 17 -> 33 / 40 -> 47, tree-sum's mixed; every row gains the unreached functions (cleanup step
+  2). Instructions 14691 -> 24384 over the 48 cata rows. Exit tests x86-64: all pass (17 compile timeouts under a
+  loaded machine rerun by hand: same exit codes, same output with and without the optimizer; the old compiler times
+  the same), seL4 x86-64 passed. For approval at the master merge; no Spec change.

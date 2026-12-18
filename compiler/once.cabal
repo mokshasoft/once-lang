@@ -109,23 +109,14 @@ library
       MAlonzo.Code.Once.LinCore.VCode.Compile.Check
       MAlonzo.Code.Once.LinCore.VCode.Syntax
       MAlonzo.Code.Once.LinCore.VCode.Compile.Emit
-      MAlonzo.Code.Once.LinCore.VCode.Compile.EntryTest
       MAlonzo.Code.Once.LinCore.VCode.Compile.Sink
       MAlonzo.Code.Once.LinCore.VCode.Compile.Simplify
-      MAlonzo.Code.Once.LinCore.VCode.Compile.Dead
-      MAlonzo.Code.Once.LinCore.VCode.Compile.Order
       MAlonzo.Code.Once.LinCore.VCode.Compile.Accumulate
       MAlonzo.Code.Once.LinCore.VCode.Compile.InPlace
       MAlonzo.Code.Once.LinCore.VCode.Compile.ListBack
       MAlonzo.Code.Once.LinCore.VCode.Compile.Bounds
       MAlonzo.Code.Once.LinCore.VCode.Compile.High
       MAlonzo.Code.Once.LinCore.CoreOpt.Silent
-      MAlonzo.Code.Once.LinCore.VCode.Compile.ChainFree
-      MAlonzo.Code.Once.LinCore.VCode.Compile.LoopHeads
-      MAlonzo.Code.Once.LinCore.VCode.Compile.LoopNames
-      MAlonzo.Code.Once.LinCore.VCode.Compile.SameStore
-      MAlonzo.Code.Once.LinCore.VCode.Compile.LiveFunctions
-      MAlonzo.Code.Once.LinCore.VCode.Compile.SameOp
       MAlonzo.Code.Once.LinCore.VCode.Compile.Z90ZfJoin
       MAlonzo.Code.Once.LinCore.VCode.Compile.LitFuse
       MAlonzo.Code.Once.LinCore.VCode.Show

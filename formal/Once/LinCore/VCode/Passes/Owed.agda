@@ -5,7 +5,8 @@
 -- Once.LinCore.VCode.Passes.Owed — plan 0.159 (P1–P11): ★★ WHAT THE PASSES OWE, as postulates in one place.
 --
 -- Between the lowering's program (simulated from the source, `VCode.Apex.MachineWorld`) and the one emitted
--- (`VCode.Passes.Compiled`) stand the passes: simplify, sink, dead code, entry test, the loops taken, live functions.
+-- (`VCode.Passes.Compiled`) stand the accumulating loops (`Compile.Accumulate`) and the loops taken (`Emit.pickLoops`);
+-- no VCode pass since D806 (plan 0.159 THE CLEANUP: the shapes are decided where the lowering makes them).
 --   * `ops-kept`: they add no op;
 --   * `pass-sim`: the lowering's program, run (`VCode.Apex.MachineWorld`, from the source), is the emitted program,
 --     run: the same observables, the control steps within a factor, the residue's trace (`VCode.Passes.Follow.PassSim`).

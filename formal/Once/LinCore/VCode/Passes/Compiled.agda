@@ -4,7 +4,7 @@
 ------------------------------------------------------------------------
 -- Once.LinCore.VCode.Passes.Compiled — plan 0.159 P1: ★★ THE PROGRAM AN IMAGE IS EMITTED FROM (`Compiled`): its main and
 -- functions, its free set, the register bounds it is emitted at; and the compiler's image has one (`compiled`): what the
--- passes leave of the lowering's program.
+-- lowering emits (D806: no VCode pass).
 --
 -- Every fact past here takes a VARIABLE `c : Compiled k ro im` and the program's own facts (`Covered c`, decided by
 -- `covered?`); `compiled` is opaque and the one place that names the compiler, so no type runs a pass or the lowering
@@ -69,16 +69,16 @@ opaque
   unfolding Once.LinCore.Compile.ImageAndFile.passB
 
   -- the passes hand their program on, whatever reads it (a variable `K`, so nothing is compared by running the reader)
-  handed : ∀ {A : Set} regs one pick (K : VFun ℕ → List (VFun ℕ) → A) gs m fs
-         → Σ (VFun ℕ × List (VFun ℕ)) λ q → Once.LinCore.Compile.ImageAndFile.passB (fs-numerics FS) regs one pick K gs m fs ≡ K (proj₁ q) (proj₂ q)
-  handed regs one pick K gs m fs = Once.LinCore.Compile.ImageAndFile.passB (fs-numerics FS) regs one pick _,_ gs m fs , refl
+  handed : ∀ {A : Set} pick (K : VFun ℕ → List (VFun ℕ) → A) gs m fs
+         → Σ (VFun ℕ × List (VFun ℕ)) λ q → Once.LinCore.Compile.ImageAndFile.passB (fs-numerics FS) pick K gs m fs ≡ K (proj₁ q) (proj₂ q)
+  handed pick K gs m fs = Once.LinCore.Compile.ImageAndFile.passB (fs-numerics FS) pick _,_ gs m fs , refl
 
 -- ★ so the emission of what they leave has one (at a variable program)
-passed : ∀ k ro one pick free N gs m fs
-       → Compiled k ro (Once.LinCore.Compile.ImageAndFile.passB (fs-numerics FS) k one pick
+passed : ∀ k ro pick free N gs m fs
+       → Compiled k ro (Once.LinCore.Compile.ImageAndFile.passB (fs-numerics FS) pick
                           (Once.LinCore.VCode.Compile.High.Search.progH (fs-numerics FS) ldConst k ro free) gs m fs)
-passed k ro one pick free N gs m fs =
-  let (q , e) = handed k one pick (Once.LinCore.VCode.Compile.High.Search.progH (fs-numerics FS) ldConst k ro free) gs m fs
+passed k ro pick free N gs m fs =
+  let (q , e) = handed pick (Once.LinCore.VCode.Compile.High.Search.progH (fs-numerics FS) ldConst k ro free) gs m fs
   in subst (Compiled k ro) (sym e) (searched k ro free N (proj₁ q) (proj₂ q))
 
 opaque
@@ -86,7 +86,7 @@ opaque
   compiled : ∀ {Γ} (ds : Once.LinCore.Core.Syntax.Defs (fs-numerics FS) Γ)
                (f : Once.LinCore.Core.Syntax.LTm (fs-numerics FS) Γ Once.LinCore.Core.Syntax.One Once.LinCore.Core.Syntax.One) k ro
            → Compiled k ro (Once.LinCore.Compile.ImageAndFile.imageV (fs-numerics FS) ro k ds f)
-  compiled ds f k ro = passed k ro _ _ _ (2 + (n + n)) _ _ _
+  compiled ds f k ro = passed k ro _ _ (2 + (n + n)) _ _ _
     where
       n : ℕ
       n = length (Once.LinCore.Image.Universe.allK (fs-numerics FS) bw (Once.LinCore.Image.Universe.univ (fs-numerics FS) bw ds f))
