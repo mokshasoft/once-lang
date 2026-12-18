@@ -59,12 +59,15 @@ import Data.Product
 import Once.CCC.Codegen.AllocExpand
 import Once.CCC.Codegen.AllocExpandClasses
 
--- its arith blocks: its ops' own and their comparisons' (D464)
+-- its arith blocks: its ops' own and their comparisons' (D464); (D809) of the program the lowering receives, the
+-- core passes' (`CoreOpt.Pipeline`): the universe collects the bodies it calls (D808), so a block is a called op's
 blocksAt : List CompiledSrc → ∀ {T : Type} → T <: EffUU → List ArithBlock
 blocksAt tl pm =
   Once.LinCore.Image.ArithBlocks.imageBlocks fmt bw
-    (Once.LinCore.Image.Universe.univ fmt bw (Once.LinCore.Bridge.Program.Build.ETProg.defs (Once.LinCore.Bridge.Program.Build.exprTable fmt tl))
-      (Once.LinCore.Bridge.Program.Build.mainCore fmt (Once.LinCore.Bridge.Program.Build.ETProg.rs (Once.LinCore.Bridge.Program.Build.exprTable fmt tl)) pm))
+    (Once.LinCore.Image.Universe.univ fmt bw
+      (Once.LinCore.CoreOpt.Pipeline.coreDefs fmt (Once.LinCore.Bridge.Program.Build.ETProg.defs (Once.LinCore.Bridge.Program.Build.exprTable fmt tl)))
+      (Once.LinCore.CoreOpt.Pipeline.coreTm fmt (Once.LinCore.Bridge.Program.Build.ETProg.defs (Once.LinCore.Bridge.Program.Build.exprTable fmt tl))
+        (Once.LinCore.Bridge.Program.Build.mainCore fmt (Once.LinCore.Bridge.Program.Build.ETProg.rs (Once.LinCore.Bridge.Program.Build.exprTable fmt tl)) pm)))
 
 -- ★ D533: an image with its cells: inlined (`true`, `--inline-alloc`; D470: through the allocator's
 -- free lists, `--alloc`: `AllocExpandClasses.classes`) or the allocator a call, one routine per size

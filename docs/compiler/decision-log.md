@@ -31225,3 +31225,57 @@ with a digit, so no emitted symbol changes.
   (compile timeouts under another project's load rerun by hand: same exits and output), seL4 x86-64 passed.
 - Checks: make agda on Universe, RunOps, OpsDeclared, FlatTheorem exit 0 (`Events.BudgetSound`, untouched, rechecked
   in FlatTheorem's cone at 177 s under load: watch it). No Spec change; emitted code for approval at the master merge.
+
+### D809 — Plan 0.159 THE CLEANUP step 3, part 1: every loop form taken, a pushing function's frame through a register (design B); the algebra called where the program shares it (2026-12-18)
+
+- Why: `Emit.fits` chose a loop form after register allocation (a pushing form was taken only where its code reaches no
+  slot) and `Lower.shorter` by an instruction count: two late choices, against the Spec (no registers, no counts; a
+  cata is decided from its functor and algebra, D806). Measured first, each forced the other way (x86-64 vcode.pool,
+  per function): `fits` alone kept 5 functions of `compiler_test_tree-walk` in the general form (forcing the loop
+  segfaulted: a lent tree walk whose step calls the guarded division out of line, its buffer at slot 0 under the pushed
+  words); `shorter` alone kept `bench_cata_list-mapc` (and 2 tests) called and `list-map`/`list-mapb` inlined.
+- Design B (as D806 planned, no machine change): a function that pushes and reaches its frame (`Emit.EmitAt.regFramed`:
+  pushes, not `bare`) holds slot 0's address in `rF = Gp (k ∸ 1)` (the arch's last register, a kept one: no arith block
+  or external call writes it), set after its entry (`lea-slot 0`, before any push, so the entry's own slot moves are as
+  before); its body's slot words and addresses go through it (`viaF`: `p-slot s` → `p-at rF s`, `lea-slot 0` → the
+  register); a call that may write it keeps it pushed across (`keepF`: the callee's bound `H`, a closure's `k`, an
+  out-of-line SigOp's `sig-clob`). Its names are coloured in `k ∸ 1` (`allocF`), the colours from `k ∸ 1` on shifted one
+  up (`colF`, `countF`), so no name is in the register and `k`'s calling convention holds. The flat machine reads any
+  live frame through a stack pointer (`SMCore.atWord`, `frame-gate`), so nothing new is modelled. A form past slot 0
+  (`s-addr-at rF (suc s)`, an answer area) would meet D453's gate (a stack address from `lea-slot` alone): none is
+  emitted in the corpus; it is the one extension B may need when a framed function is proved.
+  `fits` deleted; `pickLoop` takes every form (until step 3(a) moves the forms into the lowering's program).
+  `High.Top.top`: a framed function's bound is `k` (it writes the register).
+- Emission: `Prog.funR` (`framedC` where `regFramed`, else `funC`), `funsR`, `progR` — the compiler's (`High.progAt`,
+  `BoundsChosen`, `Compiled.imageR`). `progC` and every proof of it are unchanged: on a covered program no function pushes
+  (`NoPush.Covered.fun`), so `progR ≡ progC` (`NoPush.Covered.progR≡`), and `Compiled.image≡ : Covered → progC ≡ im` is
+  what the apex reads (`FlatImage`, `Image.Facts`, `Image.ExternalMiss`).
+- `shorter`: the called form `m` where the program's lowering of the algebra calls a definition the program shares
+  (`callsK`: a `vcall`), as every other use of it does; else the shape's own `g`. Under `--inline` nothing is shared.
+  `worksK`/`callCost` deleted.
+- Emitted (x86-64 vcode.pool vs D808, per row): 2 rows of 217 change, no cata row: `compiler_test_tree-walk`
+  (2923 -> 2815, its 5 lent walks now loops through `%r14`; exits 146 as expected) and `compiler_test_list-map-branch`
+  (2876 -> 2846, the rule; exits 104).
+- Fixing D808: its universe collects the bodies called (`reachD`), so the core passes' universe is no longer among the
+  original's by the old proof (`CoreOpt.OpsKept.ops-opt` failed; its cone is outside `FlatTheorem`'s, which D808 checked,
+  and D808's "OpsKept/LentOpsKept unchanged" was wrong). Op-keeping is now stated over the tables
+  (`Image.Universe.tabOps` = every definition's ops and the term's, `univ⊆tab`): `OpsKept.ops-tab`,
+  `LentOpsKept.ops-lent`, `ops-core : ops (univ core) ⊆ tabOps original`; the bridge's facts at the table
+  (`OpsDeclared.table-ok`/`decl-tab`, `ExternalOps.ext-tab`, `FlatTheorem.ExprApexL.declT`). The image's arith blocks
+  (`ImageAndFile.blocksAt`) are those of the program the lowering receives, the core's universe, so a block is a called
+  op's (`Image.Facts`' `named-op` at the identity inclusion).
+- `VCode.Apex.FlatImage` takes `Follows` as a parameter (stated over `Trace.LoweredWithTrace`/`Layers`) instead of
+  computing it with `Passes.Owed.G.follows`; `VCode.Top.Flat`, which composes, gives it. Its import closure 529 -> 359
+  modules: loading the source's whole simulation (`Apex.MachineWorld`) exhausted the 2.7 GB heap with no definition left
+  (bisected). The rule: an apex piece states its theorem over its hypotheses' types; only `Top` composes. `image≡` is
+  opaque (its users read the equation).
+- Checks: `make agda` on the edited modules (NoPush, BoundsChosen, Passes/Compiled, OpsKept, LentOpsKept, Image/Facts,
+  Image/ExternalMiss, VCode/Apex/FlatImage, VCode/Apex/OptimisedFlat, VCode/Top/Flat). `VCode/Top/Flat` composes every proof its theorem needs (647 modules): its
+  loading alone exceeds the 2.7 GB heap (bisected, with no definition left); it checks at `AGDA_SAFE_MEM_MAX=4000M`
+  (3.22 GB peak, 87 s), as `Certified` at 5500M: a `Top` composition module gets the raised cap, every other module
+  keeps 3300M. `Compile/SettingImage` fails, INHERITED (not
+  this entry's): `FileFrom` builds the file without the file passes `joinV` (LitFuse, ZfJoin) that the compiler's
+  `fileAtᵛ` applies, since they entered the file (`4a676bcaa`); D807/D808 did not check it. It is on every program's
+  root (`Certified.file-at`), so it is an item of list-sum's B (plan 0.159 ★★★). Design B's binary: exit
+  tests 260/260 and seL4 on x86-64. The committed MAlonzo lags by the `blocksAt` change (proved: `named-op`);
+  regenerated with the full gate at step 3's end.

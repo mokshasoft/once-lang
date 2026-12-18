@@ -661,6 +661,14 @@ allK U = keys U ++ map kc (tys U) ++ map kf (tys U) ++ obsK (obs U) (nus U)
 univ : ∀ {Γ} → Defs Γ → ∀ {E A B} → Tm Γ E A B → Univ
 univ ds f = close (lcOf (reachD ds (dls (tmGot ds f)) ⊹ tmGot ds f)) (reachD ds (dls (tmGot ds f)) ⊹ tmGot ds f)
 
+-- ★ (D809, fixing D808) THE TABLE'S OPS: every definition's and the term's. A program's universe collects the bodies
+-- called (`reachD`), so its ops are among its table's (`univ⊆tab`); the core passes keep a table's (`CoreOpt.OpsKept`)
+tabOps : ∀ {Γ} → Defs Γ → ∀ {E A B} → Tm Γ E A B → List Sig
+tabOps ds f = ps (defsGot ds) ++ ps (tmGot ds f)
+
+univ⊆tab : ∀ {Γ} (ds : Defs Γ) {E A B} (f : Tm Γ E A B) → Univ.ops (univ ds f) ⊆ tabOps ds f
+univ⊆tab ds f = ⊆++ (reach-defs ds (dls (tmGot ds f))) (λ m → m)
+
 module In (U : Univ) where
 
   inK : ∀ {κ} → κ ∈ keys U → κ ∈ allK U

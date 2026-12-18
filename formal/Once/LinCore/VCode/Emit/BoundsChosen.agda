@@ -4,7 +4,7 @@
 ------------------------------------------------------------------------
 -- Once.LinCore.VCode.Emit.BoundsChosen — plan 0.159 P1: ★ THE REGISTER BOUNDS THE COMPILER EMITS AT, HELD (`chosen`).
 -- `Compile.High.progH` emits at the bounds it found where their check holds, and at `k` everywhere otherwise; there the
--- check holds of any code (`held-all`), so in both cases the image is a `progC` at bounds that pass it.
+-- check holds of any code (`held-all`), so in both cases the image is a `progR` at bounds that pass it.
 ------------------------------------------------------------------------
 
 {-# OPTIONS --guardedness #-}
@@ -87,22 +87,22 @@ module C (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : RegOps)
   open Once.LinCore.VCode.Compile.High.Search fmt ldConst k ro using (heldP; progH; found; look; module Emitted)
 
   private
-    progC : (CanonicalName → ℕ) → VFun ℕ → List (VFun ℕ) → AbstractTrace
-    progC H = Once.LinCore.VCode.Compile.Emit.EmitAt.Prog.progC fmt ldConst k ro H free
+    progR : (CanonicalName → ℕ) → VFun ℕ → List (VFun ℕ) → AbstractTrace
+    progR H = Once.LinCore.VCode.Compile.Emit.EmitAt.Prog.progR fmt ldConst k ro H free
 
   held-all : ∀ mainF fs p → heldP (λ _ → k) mainF fs p ≡ true
   held-all mainF fs p = cong₂ _∧_ (AllK.fits-k k fs) (AllK.held-k k (RegOps.sig-clob ro) _ p (AllK.bound-k k (VFun.name mainF)))
 
   -- ★★ the image is the program's at bounds that hold
   Chosen : VFun ℕ → List (VFun ℕ) → AbstractTrace → Set
-  Chosen mainF fs im = Σ (CanonicalName → ℕ) λ H → im ≡ progC H mainF fs × heldP H mainF fs (progC H mainF fs) ≡ true
+  Chosen mainF fs im = Σ (CanonicalName → ℕ) λ H → im ≡ progR H mainF fs × heldP H mainF fs (progR H mainF fs) ≡ true
 
   chosen : ∀ mainF fs → Chosen mainF fs (progH free mainF fs)
   chosen mainF fs = go (look (found mainF fs))
     where
-      at : ∀ H b → heldP H mainF fs (progC H mainF fs) ≡ b → Chosen mainF fs (Emitted.pick free mainF fs b (progC H mainF fs))
+      at : ∀ H b → heldP H mainF fs (progR H mainF fs) ≡ b → Chosen mainF fs (Emitted.pick free mainF fs b (progR H mainF fs))
       at H true  h = H , refl , h
-      at H false _ = (λ _ → k) , refl , held-all mainF fs (progC (λ _ → k) mainF fs)
+      at H false _ = (λ _ → k) , refl , held-all mainF fs (progR (λ _ → k) mainF fs)
 
-      go : ∀ H → Chosen mainF fs (Emitted.emitAt free mainF fs H (progC H mainF fs))
-      go H = at H (heldP H mainF fs (progC H mainF fs)) refl
+      go : ∀ H → Chosen mainF fs (Emitted.emitAt free mainF fs H (progR H mainF fs))
+      go H = at H (heldP H mainF fs (progR H mainF fs)) refl

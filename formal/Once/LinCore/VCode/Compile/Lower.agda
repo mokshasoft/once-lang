@@ -2042,17 +2042,7 @@ module Lowering (U : Univ)
 
   -- ★ D623 (3), plan 0.159 C12: THE ALGEBRA IN THE LOOP, OR CALLED. `g` has the algebra's whole code in the loop, read
   -- from its normal form; `m` what the program's lowering gives, which calls a function used in several places (under
-  -- `--inline` none is, so the two are as large). The call is taken where it spares more than it costs to make.
-  -- (the instructions that work: no copy, no tag)
-  worksK : VCode ℕ → ℕ
-  worksK (vmov d s ⨾ c) = worksK c
-  worksK (vtag d t ⨾ c) = worksK c
-  worksK (vlit d v ⨾ c) = worksK c
-  {-# CATCHALL #-}
-  worksK (i ⨾ c)        = suc (worksK c)
-  {-# CATCHALL #-}
-  worksK c              = 0
-
+  -- `--inline` none is, so the two are as large). D809: the call is taken where the program shares it (`shorter`).
   -- no cell made and no closure called: what it calls it calls by name
   directK : VCode ℕ → Bool
   directK (valloc d k ⨾ c)      = Data.Bool.false
@@ -2065,17 +2055,21 @@ module Lowering (U : Univ)
   bodiesF : VFun ℕ → List (VCode ℕ)
   bodiesF f = VFun.entry f ∷ Data.List.map VBlock.body (VFun.blocks f)
 
-  -- what a call takes: itself and its return, the frame made and left, a word in and one out
-  callCost : ℕ
-  callCost = 6
+  -- (a definition called by name: one the program shares, which `CoreOpt` did not put in place; under `--inline` none)
+  callsK : VCode ℕ → Bool
+  callsK (vcall f as rs ⨾ c) = Data.Bool.true
+  {-# CATCHALL #-}
+  callsK (i ⨾ c)             = callsK c
+  {-# CATCHALL #-}
+  callsK c                   = Data.Bool.false
 
+  -- ★ D809 (plan 0.159 THE CLEANUP step 3): THE ALGEBRA CALLED WHERE THE PROGRAM SHARES IT. `m` (the program's lowering
+  -- of the algebra, in the map's loop) is taken where it calls a definition the program shares, as every other use of
+  -- it does; else `g` (the shape's own loop, the algebra read from its normal form). No count decides it.
   shorter : VFun ℕ → Maybe (VFun ℕ) → List (VFun ℕ)
   shorter g nothing  = g ∷ []
   shorter g (just m) =
-    if Data.Bool.ListAction.all directK (bodiesF m) Data.Bool.∧ (works m + callCost <ᵇ works g) then m ∷ [] else g ∷ []
-    where
-      works : VFun ℕ → ℕ
-      works f = Data.List.foldr (λ c n → worksK c + n) 0 (bodiesF f)
+    if Data.Bool.ListAction.all directK (bodiesF m) Data.Bool.∧ Data.Bool.ListAction.any callsK (bodiesF m) then m ∷ [] else g ∷ []
 
   -- a fold that an arm of `blockFun` has already (a forward loop, a store-map's walk back)
   armed : ∀ {σ} → Key σ → Bool

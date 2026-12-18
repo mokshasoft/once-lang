@@ -29,7 +29,7 @@ open import Once.LinCore.Core.Syntax fmt
 open import Once.LinCore.Core.FlatTypes using (Base)
 open import Once.IR.Semantics.Trace using (T)
 open Sig using (info)
-open import Once.LinCore.Image.Universe fmt bw using (ps; tmGot; defsGot; dls; reachD; reach-defs; univ; module Univ)
+open import Once.LinCore.Image.Universe fmt bw using (ps; tmGot; defsGot; univ; tabOps; univ⊆tab; module Univ)
 open Univ using (ops)
 
 module _ (D : Sig → Set) where
@@ -118,9 +118,13 @@ module _ (D : Sig → Set) where
   defs-ok (ds ▸ b1 b γ) (od ▸₁ ob) m = either (ps (defsGot ds)) m (defs-ok ds od) (ok-ps ds b ob)
   defs-ok (ds ▸ bω b γ) (od ▸ω ob) m = either (ps (defsGot ds)) m (defs-ok ds od) (ok-ps ds b ob)
 
+  -- (D809) every op of the table: a definition's or the term's
+  table-ok : ∀ {Γ} (ds : Defs Γ) {E A B} (f : Tm Γ E A B) → DefsOK ds → OK f → ∀ {s} → s ∈ tabOps ds f → D s
+  table-ok ds f od of m = either (ps (defsGot ds)) m (defs-ok ds od) (ok-ps ds f of)
+
   -- ★ a program's universe's ops
   univ-ok : ∀ {Γ} (ds : Defs Γ) {E A B} (f : Tm Γ E A B) → DefsOK ds → OK f → ∀ {s} → s ∈ ops (univ ds f) → D s
-  univ-ok ds f od of m = either (ps (reachD ds (dls (tmGot ds f)))) m (λ p → defs-ok ds od (reach-defs ds _ p)) (ok-ps ds f of)
+  univ-ok ds f od of m = table-ok ds f od of (univ⊆tab ds f m)
 
 ------------------------------------------------------------------------
 -- 2. ★ THE BRIDGE'S OPS are its IR's SigOp leaves (and the halting
@@ -684,3 +688,9 @@ module Table (Σι : ISig) where
           → ∀ {s} → s ∈ ops (univ (ET.ETProg.defs (ET.exprTable cs)) (ET.mainCore (ET.ETProg.rs (ET.exprTable cs)) pm)) → Dc s
   decl-ok cs ok pm = univ-ok Dc (ET.ETProg.defs (ET.exprTable cs)) (ET.mainCore (ET.ETProg.rs (ET.exprTable cs)) pm)
                              (ok-table cs ok) (ok-main (ET.ETProg.rs (ET.exprTable cs)) pm)
+
+  -- (D809) …every op of its table
+  decl-tab : ∀ cs → ET.SrcsDecl Σι cs → ∀ {T : Type} (pm : T <: EffUU)
+           → ∀ {s} → s ∈ tabOps (ET.ETProg.defs (ET.exprTable cs)) (ET.mainCore (ET.ETProg.rs (ET.exprTable cs)) pm) → Dc s
+  decl-tab cs ok pm = table-ok Dc (ET.ETProg.defs (ET.exprTable cs)) (ET.mainCore (ET.ETProg.rs (ET.exprTable cs)) pm)
+                               (ok-table cs ok) (ok-main (ET.ETProg.rs (ET.exprTable cs)) pm)

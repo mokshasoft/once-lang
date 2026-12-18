@@ -54,7 +54,7 @@ open import Once.LinCore.CoreOpt.Recognise.Tree fmt using (layerOf)
 open import Once.LinCore.CoreOpt.ExpMap fmt using (Mp; mp-ev; mp-lift; mp-pre; MpV; mpv; mp?; mpSub; expG; expMap)
 import Data.Bool
 open import Once.LinCore.CoreOpt.MaybeLaws fmt using (OkM; okTriv; m1-ok; m2-ok; bind-ok)
-open import Once.LinCore.Image.Universe fmt bw using (ps; tmGot; defsGot; module Program; module Univ)
+open import Once.LinCore.Image.Universe fmt bw using (ps; tmGot; defsGot; tabOps; univ⊆tab; module Program; module Univ)
 
 ------------------------------------------------------------------------
 -- Lists inside `Z`
@@ -1110,14 +1110,17 @@ defs-ok (ds ▸ bω {g = g} b γ) h =
   bodyωP-ok (optDefs ds) b γ (optR b) (gd? g (optR b)) (defs-ok ds (l⊆ h)) (ps-ds ds (optDefs ds) b (r⊆ {xs = ps (defsGot ds)} h))
             (root-ok (optDefs ds) (opt b) (opt-ok ds (optDefs ds) b (r⊆ {xs = ps (defsGot ds)} h)))
 
--- ★ D745 item 1: the optimised program's ops are among the original's
-ops-opt : ∀ {Γ} (ds : Defs Γ) (f : LTm Γ One One)
-        → Univ.ops (Program.U (optDefs ds) (opt f)) ⊆ Univ.ops (Program.U ds f)
-ops-opt ds f = ⊆++ (defs-ok ds (l⊆ (λ m → m))) (opt-ok ds (optDefs ds) f (r⊆ {xs = ps (defsGot ds)} (λ m → m)))
+-- ★ D745 item 1: the optimised program's table's ops are among the original's (D809: of the tables; a universe
+-- collects the bodies called, so its ops are among its table's, `Image.Universe.univ⊆tab`)
+ops-tab : ∀ {Γ} (ds : Defs Γ) (f : LTm Γ One One) → tabOps (optDefs ds) (opt f) ⊆ tabOps ds f
+ops-tab ds f = ⊆++ (defs-ok ds (l⊆ (λ m → m))) (opt-ok ds (optDefs ds) f (r⊆ {xs = ps (defsGot ds)} (λ m → m)))
 
--- ★ so whatever holds of every op of the original holds of every op of the optimised program
--- (`FlatTop.ExprApexL.decl`: each declared)
+ops-opt : ∀ {Γ} (ds : Defs Γ) (f : LTm Γ One One) → Univ.ops (Program.U (optDefs ds) (opt f)) ⊆ tabOps ds f
+ops-opt ds f m = ops-tab ds f (univ⊆tab (optDefs ds) (opt f) m)
+
+-- ★ so whatever holds of every op of the original's table holds of every op of the optimised one's
+-- (`FlatTop.ExprApexL.declT`: each declared)
 ops-transfer : ∀ {Γ} (ds : Defs Γ) (f : LTm Γ One One) {D : Sig → Set}
-             → (∀ {s} → s ∈ Univ.ops (Program.U ds f) → D s)
-             → ∀ {s} → s ∈ Univ.ops (Program.U (optDefs ds) (opt f)) → D s
-ops-transfer ds f d m = d (ops-opt ds f m)
+             → (∀ {s} → s ∈ tabOps ds f → D s)
+             → ∀ {s} → s ∈ tabOps (optDefs ds) (opt f) → D s
+ops-transfer ds f d m = d (ops-tab ds f m)

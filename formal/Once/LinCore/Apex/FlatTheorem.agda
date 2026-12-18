@@ -75,7 +75,7 @@ import Once.LinCore.Events.BudgetSound
 import Once.LinCore.Machine.Op
 open import Once.LinCore.Events.Total fmt ans bw using (WTr)
 open import Once.LinCore.Machine.OpStep fmt ans bw using (module Agree)
-open import Once.LinCore.Image.Universe fmt bw using (module Program; ps; tmGot; dls; reachD; module Univ)
+open import Once.LinCore.Image.Universe fmt bw using (module Program; ps; tmGot; dls; reachD; tabOps; module Univ)
 open Univ using (ops)
 open import Data.List.Membership.Propositional.Properties using (∈-++⁺ˡ; ∈-++⁺ʳ)
 open import Data.List.Membership.Propositional using (_∈_)
@@ -369,6 +369,10 @@ module ExprApexL (tbl : List IRFun) (ir : Once.IR.IR Once.IRTy.Unit Once.IRTy.Un
   -- its ops are declared (`Bridge.Program.OpsDeclared`)
   decl : ∀ {s} → s ∈ ops (Program.U ds f₀) → Declared-at (TM.Interp.sig ι) (info s) (SigOpInfo.sem (info s))
   decl m = proj₁ (Once.LinCore.Bridge.Program.OpsDeclared.Table.decl-ok fmt bw (TM.Interp.sig ι) BF.tl BF.sd BF.mpm m)
+
+  -- (D809) …and its table's: what the core passes keep (`CoreOpt.AtApex.decl-opt`)
+  declT : ∀ {s} → s ∈ tabOps ds f₀ → Declared-at (TM.Interp.sig ι) (info s) (SigOpInfo.sem (info s))
+  declT m = proj₁ (Once.LinCore.Bridge.Program.OpsDeclared.Table.decl-tab fmt bw (TM.Interp.sig ι) BF.tl BF.sd BF.mpm m)
 
   -- (plan 0.159 imf-cl) the world answers each declared FFI value at once: its pure half answers its own
   -- signatures' value keys (`EffectSoundness.World.pureHalf-ok`), and `ans` is that half

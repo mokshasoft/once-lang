@@ -32,9 +32,9 @@ open import Data.List.Membership.Propositional using (_∈_)
 open import Once.LinCore.Core.Syntax fmt
 open import Once.IR.Semantics.Trace using (T)
 open Sig using (info)
-open import Once.LinCore.Image.Universe fmt bw using (univ; module Univ)
+open import Once.LinCore.Image.Universe fmt bw using (univ; tabOps; module Univ)
 open Univ using (ops)
-open import Once.LinCore.Bridge.Program.OpsDeclared fmt bw using (OK; DefsOK; ε; _▸₁_; univ-ok)
+open import Once.LinCore.Bridge.Program.OpsDeclared fmt bw using (OK; DefsOK; ε; _▸₁_; univ-ok; table-ok)
 open import Once.LinCore.Bridge.Program.ExternalNames using (ExtOK; ext-declared; ext-as-block)
 
 ------------------------------------------------------------------------
@@ -585,3 +585,9 @@ module Table (Σι : ISig) where
          → ∀ {s} → s ∈ ops (univ (ET.ETProg.defs (ET.exprTable cs)) (ET.mainCore (ET.ETProg.rs (ET.exprTable cs)) pm)) → De s
   ext-ok cs ok pm n = univ-ok De (ET.ETProg.defs (ET.exprTable cs)) (ET.mainCore (ET.ETProg.rs (ET.exprTable cs)) pm)
                             (ok-table cs ok) (ok-main (ET.ETProg.rs (ET.exprTable cs)) pm n)
+
+  -- (D809) …every op of its table
+  ext-tab : ∀ cs → ET.SrcsDecl Σι cs → ∀ {T : Type} (pm : T <: EffUU) → ET.MainFound (ET.ETProg.rs (ET.exprTable cs)) pm
+          → ∀ {s} → s ∈ tabOps (ET.ETProg.defs (ET.exprTable cs)) (ET.mainCore (ET.ETProg.rs (ET.exprTable cs)) pm) → De s
+  ext-tab cs ok pm n = table-ok De (ET.ETProg.defs (ET.exprTable cs)) (ET.mainCore (ET.ETProg.rs (ET.exprTable cs)) pm)
+                              (ok-table cs ok) (ok-main (ET.ETProg.rs (ET.exprTable cs)) pm n)

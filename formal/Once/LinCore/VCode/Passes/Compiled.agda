@@ -21,7 +21,7 @@ open import Data.Bool.Base using (Bool)
 open import Data.List.Base using (List; length; map)
 open import Data.Nat.Base using (ℕ; suc; _+_)
 open import Data.Product.Base using (Σ; _×_; _,_; proj₁; proj₂)
-open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; subst)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; subst; trans)
 open import Relation.Nullary using (Dec)
 open import Once.CCC.Label using (EntryId)
 open import Once.CCC.Machine.SMCore using (AbstractTrace; RegOps)
@@ -37,6 +37,8 @@ import Once.LinCore.VCode.Compile.Emit
 import Once.LinCore.VCode.Compile.High
 import Once.LinCore.VCode.Compile.Lower
 import Once.LinCore.VCode.Emit.BoundsChosen
+import Once.LinCore.VCode.Emit.NoPush
+import Data.List.Relation.Unary.All
 
 -- ★ a program `im` is the emission of, at bounds it keeps (`N`: past its names' numbers)
 record Compiled (k : ℕ) (ro : RegOps) (im : AbstractTrace) : Set where
@@ -47,7 +49,8 @@ record Compiled (k : ℕ) (ro : RegOps) (im : AbstractTrace) : Set where
     free   : EntryId → Bool
     N      : ℕ
     H      : CanonicalName → ℕ
-    image≡ : Once.LinCore.VCode.Compile.Emit.EmitAt.Prog.progC (fs-numerics FS) ldConst k ro H free mainF VP ≡ im
+    -- (D809: the program emitted, `progR`: a function that pushes and reaches its frame through the frame register)
+    imageR : Once.LinCore.VCode.Compile.Emit.EmitAt.Prog.progR (fs-numerics FS) ldConst k ro H free mainF VP ≡ im
 
 module _ {k : ℕ} {ro : RegOps} {im : AbstractTrace} (c : Compiled k ro im) where
   open Compiled c
@@ -58,6 +61,17 @@ module _ {k : ℕ} {ro : RegOps} {im : AbstractTrace} (c : Compiled k ro im) whe
 
   covered? : Dec Covered
   covered? = Once.LinCore.VCode.Check.Program.P.progOK? (fs-numerics FS) (fs-ffi FS) bw {FS} ldConst k ro H free N mainF VP
+
+  -- ★ D809: a covered program's image is the program the proofs are of: none of its functions pushes, so none has a
+  -- frame register (`VCode.Emit.NoPush.Covered.progR≡`)
+  -- (opaque: its users read the equation, never its proof — unfolded, checking `Apex.FlatImage` exhausted the heap)
+  opaque
+    image≡ : Covered → Once.LinCore.VCode.Compile.Emit.EmitAt.Prog.progC (fs-numerics FS) ldConst k ro H free mainF VP ≡ im
+    image≡ ok = trans (sym (Once.LinCore.VCode.Emit.NoPush.Covered.progR≡ (fs-numerics FS) {FS} ldConst k ro H free mainF VP
+                             (Data.List.Relation.Unary.All.map
+                               Once.LinCore.VCode.Check.Program.P.FunIs.covered
+                               (Once.LinCore.VCode.Check.Program.P.ProgOK.funs-are ok))))
+                      imageR
 
 -- ★ what the bounds' search gives has one
 searched : ∀ k ro free N mainF VP → Compiled k ro (Once.LinCore.VCode.Compile.High.Search.progH (fs-numerics FS) ldConst k ro free mainF VP)

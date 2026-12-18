@@ -14,11 +14,12 @@ open import Once.CCC.FrameSemantics using (FrameSemantics)
 module Once.LinCore.VCode.Emit.NoPush (fmt : TargetNum) {FS : FrameSemantics} where
 
 open import Data.Nat using (ℕ)
-open import Data.Bool using (Bool; true; false; _∧_; _∨_)
-open import Data.List using (List; []; _∷_)
-open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; trans; cong)
+open import Data.Bool using (Bool; true; false; _∧_; _∨_; if_then_else_)
+open import Data.List using (List; []; _∷_; _++_)
+open import Data.List.Relation.Unary.All using (All; []; _∷_)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; trans; cong; cong₂)
 open import Once.CCC.Label using (EntryId)
-open import Once.CCC.Machine.SMCore using (AbstractInstr; RegOps)
+open import Once.CCC.Machine.SMCore using (AbstractInstr; RegOps; instr-ctrl; c-start; start-stack-words)
 open import Once.LinCore.Core.FlatTypes using (Lit)
 open import Once.Spec.Name using (CanonicalName)
 open import Once.LinCore.VCode.Syntax fmt
@@ -78,3 +79,29 @@ module Covered (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : R
     where
       go : ∀ {b r} → b ≡ false → (b ∧ r) ≡ false
       go refl = refl
+
+  -- ★ D809: …and no frame register (`Compile.Emit.EmitAt.regFramed`), so on a program whose functions are all covered
+  -- the program emitted (`Prog.progR`) is the one the proofs are of (`Prog.progC`)
+  regFramed-no : ∀ H f → allIF vopI f ≡ true → Once.LinCore.VCode.Compile.Emit.EmitAt.regFramed fmt ldConst k ro H f ≡ false
+  regFramed-no H f q = go (fun f q)
+    where
+      go : ∀ {b r} → b ≡ false → (b ∧ r) ≡ false
+      go refl = refl
+
+  module _ (H : CanonicalName → ℕ) (free : EntryId → Bool) where
+    open Once.LinCore.VCode.Compile.Emit.EmitAt.Prog fmt ldConst k ro H free using (funC; framedC; funR; funsC; funsR; progC; progR; frOf)
+    open Once.LinCore.VCode.Compile.Emit.EmitAt fmt ldConst k ro H using (colOf)
+    open Once.LinCore.VCode.Compile.Emit.Emit fmt ldConst k ro using (module InFun; bufOf; usesF)
+
+    funR≡ : ∀ f → allIF vopI f ≡ true → funR f ≡ funC f
+    funR≡ f q = cong (λ b → if b then framedC f else funC f) (regFramed-no H f q)
+
+    funsR≡ : ∀ fs → All (λ f → allIF vopI f ≡ true) fs → funsR fs ≡ funsC fs
+    funsR≡ []       []       = refl
+    funsR≡ (f ∷ fs) (q ∷ qs) = cong₂ _++_ (funR≡ f q) (funsR≡ fs qs)
+
+    progR≡ : ∀ mainF fs → All (λ f → allIF vopI f ≡ true) fs → progR mainF fs ≡ progC mainF fs
+    progR≡ mainF fs qs =
+      cong (λ t → instr-ctrl (c-start (frOf mainF) start-stack-words)
+                  ∷ InFun.bodyC (VFun.name mainF) (bufOf mainF) (frOf mainF) (colOf mainF) (usesF mainF) mainF ++ t)
+           (funsR≡ fs qs)

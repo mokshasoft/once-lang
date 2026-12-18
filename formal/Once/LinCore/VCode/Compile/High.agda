@@ -75,13 +75,14 @@ module Search (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : Re
   -- ★ a function's bound, given its callees' (`H`)
   module Top (H : CanonicalName → ℕ) where
     open Once.LinCore.VCode.Compile.Emit.Emit fmt ldConst k ro using (usesF; quiet)
-    open Once.LinCore.VCode.Compile.Emit.EmitAt fmt ldConst k ro H using (allocOf; writesAt)
+    open Once.LinCore.VCode.Compile.Emit.EmitAt fmt ldConst k ro H using (allocOf; writesAt; regFramed)
 
     maxL : List ℕ → ℕ
     maxL = foldr _⊔_ 0
 
+    -- (D809: a function with a frame register writes it, the last: all)
     top : VFun ℕ → ℕ
-    top f = at (allocOf f) (usesF f)
+    top f = if regFramed f then k else at (allocOf f) (usesF f)
       where
         at : (ℕ → ℕ) × ℕ → List ℕ → ℕ
         at (col , m) us = k ⊓ (length (VFun.params f) ⊔ regs (VFun.params f) ⊔ maxL (map (λ c → code nothing c) (bodies f))
@@ -132,7 +133,7 @@ module Search (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : Re
   -- ★ the program at them when the check holds, else every call writing all
   module Emitted (free : EntryId → Bool) (mainF : VFun ℕ) (fs : List (VFun ℕ)) where
     progAt : (CanonicalName → ℕ) → AbstractTrace
-    progAt H = Once.LinCore.VCode.Compile.Emit.EmitAt.Prog.progC fmt ldConst k ro H free mainF fs
+    progAt H = Once.LinCore.VCode.Compile.Emit.EmitAt.Prog.progR fmt ldConst k ro H free mainF fs
 
     all-k : CanonicalName → ℕ
     all-k _ = k

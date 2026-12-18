@@ -75,7 +75,7 @@ module ExprApexO (tbl : List IRFun) (ir : Once.IR.IR Once.IRTy.Unit Once.IRTy.Un
 
   -- ★ its ops are declared (for `VCode.Apex.MachineWorld.W`'s `decl` at the optimised program)
   declO : ∀ {s} → s ∈ Univ.ops (Program.U dsO fO) → Declared-at (TM.Interp.sig ι) (info s) (SigOpInfo.sem (info s))
-  declO {s} m = CO.decl-opt XL.ds XL.f₀ XL.decl {s} m
+  declO {s} m = CO.decl-opt XL.ds XL.f₀ XL.declT {s} m
 
   -- ★ its meaning is master's (the pass's, then the bridge's)
   o-optᴹ : ∀ k → obsP dsO fO k ≡ XL.obsᴹ k

@@ -923,14 +923,60 @@ module EmitAt (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : Re
   colOf : VFun ℕ → ℕ → ℕ
   colOf f = colA (allocOf f)
 
-  -- (a form: the function in the place of `f`, then those it calls; taken whole or not at all)
-  fits : VFun ℕ → Bool
-  fits g = not (pushesF g) ∨ all frameless (InFun.bodyC (VFun.name g) 0 0 (colOf g) (usesF g) g)
-    where open import Data.Bool using (not; _∨_)
-
+  -- (a form: the function in the place of `f`, then those it calls; D809: every one taken, a function that pushes and
+  -- reaches its frame reaching it through the frame register, `Prog.funR`)
   pickLoop : VFun ℕ → List (VFun ℕ) → List (VFun ℕ)
   pickLoop f []       = f ∷ []
-  pickLoop f (g ∷ gs) = if all fits (g ∷ gs) then g ∷ gs else f ∷ []
+  pickLoop f (g ∷ gs) = g ∷ gs
+
+  -- ★ D809 (plan 0.159 THE CLEANUP step 3, design B): A FUNCTION THAT PUSHES AND REACHES ITS FRAME has a frame register,
+  -- `Gp (k ∸ 1)`, the arch's last (a kept one: neither an arith block nor an external call writes it). While words are
+  -- pushed the stack pointer is below the frame, so its slots are reached through the register, which holds slot 0's
+  -- address (`SV-Ptr (AtStack f 0)`: the flat machine reads any live frame through it, `SMCore.frame-gate`). Its names
+  -- are coloured in the others (`allocF`), the colours from `k ∸ 1` on one up (`colF`), so no name is in the register
+  -- and the calling convention (`inRegsN`, `k`'s) is unchanged. A function that pushes and reaches no slot has no
+  -- frame (`bare`, plan 0.159 C9); one that pushes nothing is as it was.
+  opaque
+    allocF : VFun ℕ → (ℕ → ℕ) × ℕ
+    allocF f = allocV (k ∸ 1) (writesAt (λ _ _ → false)) (λ reg → writesAt (quiet (usesF f) reg)) f
+
+  skipF : ℕ → ℕ
+  skipF c = if c <ᵇ k ∸ 1 then c else suc c
+
+  colF : VFun ℕ → ℕ → ℕ
+  colF f n = skipF (colA (allocF f) n)
+
+  -- (its colours' count, as `allocOf`'s second: one more where any is past the register)
+  countF : VFun ℕ → ℕ
+  countF f = if proj₂ (allocF f) ≤ᵇ k ∸ 1 then proj₂ (allocF f) else suc (proj₂ (allocF f))
+
+  rF : AbstractReg
+  rF = Gp (k ∸ 1)
+
+  -- (plan 0.159 C9) a function that pushes reaches no slot: it has no frame
+  bareAt : VFun ℕ → Bool
+  bareAt f = pushesF f ∧ inRegsN (retsF f) ∧ inRegsN (length (VFun.params f))
+             ∧ all frameless (InFun.regsToNames (VFun.name f) 0 0 (colOf f) [] (VFun.params f) ++ InFun.bodyC (VFun.name f) 0 0 (colOf f) (usesF f) f)
+
+  regFramed : VFun ℕ → Bool
+  regFramed f = pushesF f ∧ Data.Bool.not (bareAt f)
+
+  -- an instruction of its body, through the register: a slot's word or address; a call that may write the register keeps
+  -- it on the stack across (the callee's bound `H`; a closure's, any; an out-of-line SigOp's, the block it writes)
+  keepF : ℕ → AbstractInstr → AbstractTrace
+  keepF h i = if k ≤ᵇ h then instr-ctrl (c-push rF) ∷ i ∷ instr-ctrl (c-pop rF) ∷ [] else i ∷ []
+
+  viaF : AbstractInstr → AbstractTrace
+  viaF (instr-load (s-word (p-slot s)) r)  = instr-load (s-word (p-at rF s)) r ∷ []
+  viaF (instr-store r (p-slot s))          = instr-store r (p-at rF s) ∷ []
+  viaF (instr-load (s-addr-slot zero) r)   = instr-load (s-reg rF) r ∷ []
+  viaF (instr-load (s-addr-slot (suc s)) r) = instr-load (s-addr-at rF (suc s)) r ∷ []
+  viaF i@(instr-ctrl (c-call-fn g))        = keepF (H g) i
+  viaF i@(instr-ctrl (c-call-top g))       = keepF (H g) i
+  viaF i@instr-call-closure                = keepF k i
+  viaF i@(instr-sigop si)                  = keepF (RegOps.sig-clob ro) i
+  {-# CATCHALL #-}
+  viaF i                                   = i ∷ []
 
   pickLoops : List (VFun ℕ) → List (List (VFun ℕ)) → List (VFun ℕ)
   pickLoops []       gs       = []
@@ -948,10 +994,9 @@ module EmitAt (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : Re
     alignOf : VFun ℕ → ℕ
     alignOf f = if free (VFun.name f) then 0 else RegOps.align-1 ro
 
-    -- (plan 0.159 C9) a function that pushes reaches no slot (`fits`): it has no frame
+    -- (plan 0.159 C9) a function that pushes reaches no slot: it has no frame
     bare : VFun ℕ → Bool
-    bare f = pushesF f ∧ inRegsN (retsF f) ∧ inRegsN (length (VFun.params f))
-             ∧ all frameless (InFun.regsToNames (VFun.name f) 0 0 (colOf f) [] (VFun.params f) ++ InFun.bodyC (VFun.name f) 0 0 (colOf f) (usesF f) f)
+    bare f = bareAt f
 
     frOf : VFun ℕ → ℕ
     frOf f = if bare f then 0 else Once.LinCore.VCode.Compile.FrameSize.round (alignOf f) (VFun.retw f)
@@ -977,3 +1022,33 @@ module EmitAt (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : Re
     progC mainF fs =
       instr-ctrl (c-start (frOf mainF) start-stack-words) ∷ InFun.bodyC (VFun.name mainF) (bufOf mainF) (frOf mainF) (colOf mainF) (usesF mainF) mainF
       ++ funsC fs
+
+    -- ★ D809: a function that pushes and reaches its frame (`regFramed`): its frame as `frOf`'s, at its own colouring;
+    -- its entry (before any word is pushed: the slots where the stack pointer has them) as `funC`'s, then the register
+    -- set to slot 0's address, then its body through it
+    frF : VFun ℕ → ℕ
+    frF f = Once.LinCore.VCode.Compile.FrameSize.round (alignOf f) (VFun.retw f) (suc (bufOf f) + ((countF f ⊔ (1 ∸ k)) ∸ k))
+
+    framedC : VFun ℕ → AbstractTrace
+    framedC f =
+      instr-ctrl (c-entry (VFun.name f) (frF f))
+      ∷ saveIf (inRegsN (retsF f)) (bufOf f)
+      ++ (if inRegsN (length (VFun.params f))
+          then InFun.regsToNames (VFun.name f) (bufOf f) (frF f) (colF f) [] (VFun.params f)
+          else InFun.paramsIn (VFun.name f) (bufOf f) (frF f) (colF f) [] 0 (VFun.params f))
+      ++ instr-load (s-addr-slot 0) rF
+      ∷ Data.List.concatMap viaF (InFun.bodyC (VFun.name f) (bufOf f) (frF f) (colF f) (usesF f) f)
+
+    funR : VFun ℕ → AbstractTrace
+    funR f = if regFramed f then framedC f else funC f
+
+    funsR : List (VFun ℕ) → AbstractTrace
+    funsR []       = []
+    funsR (f ∷ fs) = funR f ++ funsR fs
+
+    -- ★ THE PROGRAM EMITTED (`Compile.High.progH`): `progC`'s where no function pushes and reaches its frame, so on
+    -- every program the proofs cover (`VCode.Emit.NoPush.Covered.progR≡`)
+    progR : VFun ℕ → List (VFun ℕ) → AbstractTrace
+    progR mainF fs =
+      instr-ctrl (c-start (frOf mainF) start-stack-words) ∷ InFun.bodyC (VFun.name mainF) (bufOf mainF) (frOf mainF) (colOf mainF) (usesF mainF) mainF
+      ++ funsR fs
