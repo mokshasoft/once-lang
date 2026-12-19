@@ -72,7 +72,7 @@ import Once.LinCore.Machine.AnswerWrite
 
 module O {FS : FrameSemantics} (U : Univ) (wordOf : ∀ {b} → ⟦ b ⟧b → StoredValue FS)
          (ldConst : ∀ {b} → Lit b → AbstractInstr) where
-  open Step {FS} {ℕ} Data.Nat._≟_ ldConst using (Mem; mem; module Mem; run; withI; outOf; bufIn; bufOut; argM; ansM; ansOut; opRun; kind; k-mem; faultM
+  open Step {FS} {ℕ} Data.Nat._≟_ ldConst using (Mem; mem; module Mem; wAns; run; withI; outOf; bufIn; bufOut; argM; ansM; ansOut; opRun; kind; k-mem; faultM
                                                  ; k-reg; k-none; pureS; regA; pureW; wordRun; vopRun)
   open Rel {FS} U wordOf using (W; VW; SlotsAt; vone; vpair; vinl; vinr; vbase; vw-len)
   open Agree {FS} U wordOf using (OpValN; OpValM; arg; argD)
@@ -580,6 +580,33 @@ module O {FS : FrameSemantics} (U : Univ) (wordOf : ∀ {b} → ⟦ b ⟧b → S
                             (subst (λ r → OpOut s y E m (opRun s ws r m)) one O)
         where
           one = reg-wsz s (reg-of s q)
+
+  -- ★ (plan 0.159 route 1) …and a WORD SigOp needs no frame: its value is the buffered run's in a GHOST memory, `m`
+  -- with the buffer's slots (`OpValN` holds at every flat state of the same log), and its run at `m` leaves `m`
+  op-runW : ∀ (s : Sig) {x : MV ⌜ sdom s ⌝} {y : MV ⌜ scod s ⌝} {E} ws m
+          → LocState.halted (Mem.loc m) ≡ false
+          → VW (LocState.heapMem (Mem.loc m)) x ws
+          → (∀ fs → LocState.ev-log (floc fs) ≡ LocState.ev-log (Mem.loc m) → OpValN (inMem (SigOpInfo.conB (Sig.info s))) s x y E fs)
+          → pureW s ≡ true → present (decodeWs (SigOpInfo.baseA (Sig.info s)) ws) ≡ true
+          → OpOut s y E m (vopRun s ws (wsz ⌜ scod s ⌝) m)
+  op-runW s {x} {y} {E} ws m hm vx C q d =
+    subst (λ b → OpOut s y E m (if b then wordRun s ws m else opRun s ws (wsz ⌜ scod s ⌝) m)) (sym q) at-m
+    where
+      m′ : Mem
+      m′ = record m { alloc = record (Mem.alloc m) { frame-slots = needOp s (length ws) (wsz ⌜ scod s ⌝) } }
+      O′ : OpOut s y E m′ (vopRun s ws (wsz ⌜ scod s ⌝) m′)
+      O′ = op-runV s ws m′ hm Data.Nat.Properties.≤-refl vx C (λ _ → d)
+      W′ : OpOut s y E m′ (wordRun s ws m′)
+      W′ = subst (λ b → OpOut s y E m′ (if b then wordRun s ws m′ else opRun s ws (wsz ⌜ scod s ⌝) m′)) q O′
+      -- the run at either memory is the word, the memory as it was
+      run-at : ∀ (n : Mem) → wordRun s ws n ≡ (wAns s ws ∷ [] , n)
+      run-at n = cong (λ b → wAns s ws ∷ [] , (if b then n else faultM n)) d
+      M′ : OpOut s y E m′ (wAns s ws ∷ [] , m′)
+      M′ = subst (OpOut s y E m′) (run-at m′) W′
+      at-m′ : OpOut s y E m (wAns s ws ∷ [] , m)
+      at-m′ = record { o-val = OpOut.o-val M′ ; o-log = OpOut.o-log M′ ; o-hlt = OpOut.o-hlt M′ ; o-hp = OpOut.o-hp M′ ; o-al = refl }
+      at-m : OpOut s y E m (wordRun s ws m)
+      at-m = subst (OpOut s y E m) (sym (run-at m)) at-m′
 
   cmp-runV : ∀ (s : Sig) (o : CmpAt (Sig.sA s)) {x : MV ⌜ sdom s ⌝} {y : MV ⌜ scod s ⌝} {E} ws m
            → LocState.halted (Mem.loc m) ≡ false
