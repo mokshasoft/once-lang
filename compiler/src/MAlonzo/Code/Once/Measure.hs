@@ -492,7 +492,7 @@ d_at_88 v0 v1 v2
                                                                    v6 v7)))
                                                         (coe ("" :: Data.Text.Text))
                                                         (coe
-                                                           MAlonzo.Code.Once.LinCore.Compile.ImageAndFile.d_linearSites_272
+                                                           MAlonzo.Code.Once.LinCore.Compile.ImageAndFile.d_linearSites_276
                                                            (coe du_fmt_106 (coe v0))
                                                            (coe
                                                               MAlonzo.Code.Once.LinCore.Bridge.Program.Build.du_srcOrder_1710
@@ -588,7 +588,7 @@ d_imc_114 ::
   [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3700]
 d_imc_114 v0 v1 v2 v3
   = coe
-      MAlonzo.Code.Once.LinCore.Compile.ImageAndFile.du_expandV_212
+      MAlonzo.Code.Once.LinCore.Compile.ImageAndFile.du_expandV_216
       (coe MAlonzo.Code.Agda.Builtin.Bool.C_false_8)
       (coe
          MAlonzo.Code.Once.CCC.Codegen.AllocExpandClasses.C_alloc'45'pool_420)

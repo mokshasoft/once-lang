@@ -37,6 +37,7 @@ open import Once.Target.Backend using (Backend; module Backend; file-table)
 open import Once.LinCore.Compile.Loader using (bw; ldConst)
 import Once.LinCore.Bridge.Program.Build
 import Once.LinCore.VCode.Compile.Lower
+import Once.LinCore.VCode.Compile.FreeFunctions
 import Once.LinCore.VCode.Compile.Accumulate
 import Once.LinCore.VCode.Compile.Emit
 import Once.LinCore.VCode.Compile.High
@@ -105,6 +106,9 @@ opsAt inl a io = record io { alloc-any = inl ; one-list = isPool a }
 
 -- ★ (plan 0.159 THE CLEANUP, D806) the lowering's program as it is: no VCode pass, no clean-up after it. `pick`: the
 -- loop forms taken (plan 0.159 C4; goes to the lowering's one shape decision, the cleanup's step 3).
+-- (D820: the free functions, plan 0.111, are those of the program emitted — its loop forms and the accumulating loops'
+-- entries in it — `FreeFunctions.freeSet` over what `pick` leaves; over the lowering's program a loop form, named as
+-- its block, and an entry, named past every block, were never free, so D817's `free ∧ bareAt` framed them)
 -- (opaque: a proof reads the pair it hands on, `VCode.Passes.Compiled.handed`, and never runs the choice)
 opaque
   passB : ∀ {A : Set} → (List (Once.LinCore.VCode.Syntax.VFun fmt ℕ) → List (List (Once.LinCore.VCode.Syntax.VFun fmt ℕ)) → List (Once.LinCore.VCode.Syntax.VFun fmt ℕ))
@@ -117,7 +121,7 @@ imageU : InlineOp → ℕ → ∀ {Γ} (ds : Once.LinCore.Core.Syntax.Defs fmt �
 imageU io k ds f U e =
   passB
     (Once.LinCore.VCode.Compile.Emit.EmitAt.pickLoops fmt ldConst k io (λ _ → k))
-    (Once.LinCore.VCode.Compile.High.Search.progH fmt ldConst k io (Once.LinCore.VCode.Compile.Lower.ProgramV.freeFns fmt bw ds f U e))
+    (λ m fs → Once.LinCore.VCode.Compile.High.Search.progH fmt ldConst k io (Once.LinCore.VCode.Compile.FreeFunctions.freeSet fmt m fs) m fs)
     (Once.LinCore.VCode.Compile.Accumulate.ProgramA.aloops fmt bw ds f U e)
     (Once.LinCore.VCode.Compile.Accumulate.ProgramA.mainA fmt bw ds f U e)
     (Once.LinCore.VCode.Compile.Accumulate.ProgramA.aprog fmt bw ds f U e)

@@ -35,6 +35,7 @@ import Once.LinCore.Image.Universe
 import Once.LinCore.VCode.Check.Program
 import Once.LinCore.VCode.Compile.Accumulate
 import Once.LinCore.VCode.Compile.Emit
+import Once.LinCore.VCode.Compile.FreeFunctions
 import Once.LinCore.VCode.Compile.High
 import Once.LinCore.VCode.Compile.Lower
 import Once.LinCore.VCode.Emit.BoundsChosen
@@ -92,20 +93,24 @@ opaque
          → Σ (VFun ℕ × List (VFun ℕ)) λ q → Once.LinCore.Compile.ImageAndFile.passB (fs-numerics FS) pick K gs m fs ≡ K (proj₁ q) (proj₂ q)
   handed pick K gs m fs = Once.LinCore.Compile.ImageAndFile.passB (fs-numerics FS) pick _,_ gs m fs , refl
 
--- ★ so the emission of what they leave has one (at a variable program)
-passed : ∀ k ro pick free N gs m fs
+-- ★ so the emission of what they leave has one (at a variable program), at the free functions of the program emitted
+-- (D820: `FreeFunctions.freeSet` over it)
+passed : ∀ k ro pick N gs m fs
        → Compiled k ro (Once.LinCore.Compile.ImageAndFile.passB (fs-numerics FS) pick
-                          (Once.LinCore.VCode.Compile.High.Search.progH (fs-numerics FS) ldConst k ro free) gs m fs)
-passed k ro pick free N gs m fs =
-  let (q , e) = handed pick (Once.LinCore.VCode.Compile.High.Search.progH (fs-numerics FS) ldConst k ro free) gs m fs
-  in subst (Compiled k ro) (sym e) (searched k ro free N (proj₁ q) (proj₂ q))
+                          (λ m′ fs′ → Once.LinCore.VCode.Compile.High.Search.progH (fs-numerics FS) ldConst k ro
+                                        (Once.LinCore.VCode.Compile.FreeFunctions.freeSet (fs-numerics FS) m′ fs′) m′ fs′) gs m fs)
+passed k ro pick N gs m fs =
+  let (q , e) = handed pick (λ m′ fs′ → Once.LinCore.VCode.Compile.High.Search.progH (fs-numerics FS) ldConst k ro
+                                          (Once.LinCore.VCode.Compile.FreeFunctions.freeSet (fs-numerics FS) m′ fs′) m′ fs′) gs m fs
+  in subst (Compiled k ro) (sym e)
+       (searched k ro (Once.LinCore.VCode.Compile.FreeFunctions.freeSet (fs-numerics FS) (proj₁ q) (proj₂ q)) N (proj₁ q) (proj₂ q))
 
 opaque
   -- ★★ the compiler's image has one. Names: the keys' blocks, main, the entries the accumulating loops add (one a key)
   compiled : ∀ {Γ} (ds : Once.LinCore.Core.Syntax.Defs (fs-numerics FS) Γ)
                (f : Once.LinCore.Core.Syntax.LTm (fs-numerics FS) Γ Once.LinCore.Core.Syntax.One Once.LinCore.Core.Syntax.One) k ro
            → Compiled k ro (Once.LinCore.Compile.ImageAndFile.imageV (fs-numerics FS) ro k ds f)
-  compiled ds f k ro = passed k ro _ _ (2 + (n + n)) _ _ _
+  compiled ds f k ro = passed k ro _ (2 + (n + n)) _ _ _
     where
       n : ℕ
       n = length (Once.LinCore.Image.Universe.allK (fs-numerics FS) bw (Once.LinCore.Image.Universe.univ (fs-numerics FS) bw ds f))

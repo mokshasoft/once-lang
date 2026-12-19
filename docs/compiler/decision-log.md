@@ -31475,3 +31475,21 @@ instantiate `V`/`eV` (`Sim.Owed.Function.F.Prog-at`, `Sim.Base.MainEnd.EB.vstart
 `Image.ProgramOps.P.ops-at`); a big record's projection (`vprog (V vloweredT) ≡ I.Pv`) is refl where generic in `bw`
 (`MachineWorld.W.vprog-is`) but not at Loader's `bw`. No codegen change (owed: the cmp), no Spec change.
 Open for list-sum: the three decisions confirmed `yes` on its bench program.
+
+### D820 — Plan 0.159, arm 1 (list-sum) B: the free functions are those of the program emitted (2026-12-19)
+
+The free functions (plan 0.111: a function whose frame is not rounded) were computed over the lowering's program
+(`VCode.Compile.Lower.ProgramV.freeFns`), but the emission takes what the passes leave: its loop forms (named as their
+block) and the accumulating loops' entries (named past every block). Over the lowering's program those were never
+free, so D817's `free ∧ bareAt` gave them a frame they do not use. Now `Compile.ImageAndFile.imageU` hands `progH`
+`FreeFunctions.freeSet` over the program it is about to emit (`m fs`, after `pick`), and `Passes.Compiled.passed`
+states `Compiled` at that set (no `free` parameter; `searched` at `freeSet (proj₁ q) (proj₂ q)`). `freeFns` and
+`freeFns-valid` are gone from `Lower`. The obligation closed: `Compiled`'s free set is the program the compiler writes,
+not a neighbour of it.
+
+Emitted code: list-sum unchanged (its 48 rows hash-equal to D819's). Elsewhere, freeze vs D819: x86-64 344 builds
+differ, all smaller (643,296 → 639,104 instructions); riscv64 344 differ at equal counts; x86-32 328 differ, 32
+smaller (756,316 → 756,028); no exit-code changes. On x86-64 the change is a dead `subq/addq $N, %rsp` removed from one
+loop function per row of foldl/rev borrowed and the tree walks (14 functions). Those arms' loops may change: the user,
+2026-12-19, "if we touch the other arms its fine … The other arms codegens will be completely replaced later with the
+hand optimized versions". For approval at the master merge; no Spec change.
