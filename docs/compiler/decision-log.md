@@ -31448,3 +31448,30 @@ flag across the `%r14` move. D813's `l-link` step: `link-view` reads the step's 
 written record word, a readable heap pointer, a cell of its block), `sim-link` the correspondence, x86-64's
 `block-step-link` the one move from `%r14` or two through `%r11` (`bs-link` takes the no-fault and `RegsReal`). D812's
 `clr` for the word 0: `block-step-load-const-clr` (`xorl` writes the flags, which nothing reads there).
+
+### D819 — Plan 0.159, arm 1 (list-sum) B: the lowering runs at the emitted sizing (route 1); the owed postulates decided per program (2026-12-19)
+
+`Passes.Owed.pass-sim` related the lowering's run (`Apex.MachineWorld`) to the emitted program's. Between them stood the
+accumulating loops (`Compile.Accumulate`), the loops taken (`Emit.pickLoops`) and a SIZING stage: the lowering ran at
+its own frames (`frL g = 2 ⊔ frame g`), the emission at `frOf` (0 for a bare function, D812). Route 1 removes the
+sizing stage: the lowering's machine runs at `frOf` (`Apex.Instance.I.fr`, `fr-eq`). That needs (R1a) the arm's add at
+any frame — a word SigOp runs frameless (D816's `wordRun`; `MonoidArch.rx` over `RegX`, `fr2` gone); (R1b) `FitF` over
+a semantic need `needS` that counts no word SigOp (`needC`, the compiler's, unchanged); (R1c) `FitF` at `frOf` for every
+function (`Machine.FrameOf.fit-frOf`: a bare function's code needs 0, `bareAt` gains "no slot-using SigOp",
+`wordC`/`wordB`, which a bare function already met: no code changes, owed an asm cmp at the extraction). Then where
+no pass acts — `Passes.Compiled.NoPass`: no accumulating entry, no loop form, DECIDED (`noPass?`) — the emitted
+program and start ARE the lowering's (`compiled-vp-eq`/`-main-eq` over `Passes.AccId`), and `pass-sim` is
+`Follow.pass-eq`. The other postulates follow the same narrowing: `ops-kept` (the lowering writes only the universe's
+ops: `Image.ProgramOps` over `Image.Refers`; `Passes.OpsKept`) and `Shape.OwedArmLands.arm-lands` (a call of an arm
+key is never made where no key is one: `Shape.NoArm.noArm?`); `Top.Uncovered` was already split by `covered?`. Each
+postulate now takes the negation of its condition (`pass-sim-owed`, `ops-kept-owed`, `arm-lands-owed`), so a program
+meeting every condition — list-sum's kind: one forward monoid fold — has no postulate on its root's path.
+
+D700 across modules: an equation of the program between two modules' spellings (`F.Prog` vs `Compiled`'s `vprog`, the
+start's `mainV`) was >200 s or out of heap however it was spelled — each module's `open … fmt` copies `One`, `univ`, so
+the two `univ ds f` are not syntactically equal and conversion evaluates the program. The pattern that works: state
+the fact at a VARIABLE universe equation in the module whose copies it speaks of, match `eV` there, and let the user
+instantiate `V`/`eV` (`Sim.Owed.Function.F.Prog-at`, `Sim.Base.MainEnd.EB.vstart-at`, `Apex.OwedInstance.Start.start-at`,
+`Image.ProgramOps.P.ops-at`); a big record's projection (`vprog (V vloweredT) ≡ I.Pv`) is refl where generic in `bw`
+(`MachineWorld.W.vprog-is`) but not at Loader's `bw`. No codegen change (owed: the cmp), no Spec change.
+Open for list-sum: the three decisions confirmed `yes` on its bench program.

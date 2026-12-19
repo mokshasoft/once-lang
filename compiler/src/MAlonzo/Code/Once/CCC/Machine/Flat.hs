@@ -1730,12 +1730,10 @@ d_free'45'ok_1130 v0 v1 v2 v3
                    (coe
                       MAlonzo.Code.Data.Bool.Base.d__'8743'__24
                       (coe
-                         MAlonzo.Code.Once.CCC.Machine.SMCore.du_reg'45'ok_202
-                         (coe MAlonzo.Code.Once.CCC.Machine.SMCore.d_regs_1066 (coe v2))
+                         MAlonzo.Code.Once.CCC.Machine.SMCore.d_regRd_1224 (coe v0) (coe v2)
                          (coe v6))
                       (coe
-                         MAlonzo.Code.Once.CCC.Machine.SMCore.du_reg'45'ok_202
-                         (coe MAlonzo.Code.Once.CCC.Machine.SMCore.d_regs_1066 (coe v2))
+                         MAlonzo.Code.Once.CCC.Machine.SMCore.d_regRd_1224 (coe v0) (coe v2)
                          (coe v7))))
          MAlonzo.Code.Once.CCC.Machine.SMCore.C_instr'45'list_3728 v5
            -> case coe v5 of

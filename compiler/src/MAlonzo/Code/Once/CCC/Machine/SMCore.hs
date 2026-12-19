@@ -7455,7 +7455,7 @@ d_linkVal_6902 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
   T_AbstractReg_54 ->
   Maybe T_StoredValue_64 ->
-  T_LocState_1046 -> T_AllocState_1432 -> T_LocState_1046
+  T_LocState_1046 -> (Integer -> Integer) -> T_LocState_1046
 d_linkVal_6902 v0 v1 v2
   = case coe v2 of
       MAlonzo.Code.Agda.Builtin.Maybe.C_just_16 v3
@@ -7465,15 +7465,9 @@ d_linkVal_6902 v0 v1 v2
                   du_reg'45'guard_6784 (d_reg'45'rd_6690 (coe v0) (coe v4) (coe v1))
                   v4
                   (coe
-                     d_exec'45'store'45'at'45'resolved_2646 v0
-                     (\ v6 ->
-                        coe
-                          MAlonzo.Code.Data.Bool.Base.du_if_then_else__44
-                          (coe d_freed_1576 v5 v6) (coe (0 :: Integer))
-                          (coe d_block'45'size_1574 v5 v6))
-                     d_free'45'link_3730
-                     (d_frame'45'gate_2736
-                        (coe v0) (coe v5) (coe d_free'45'link_3730)
+                     d_exec'45'store'45'at'45'resolved_2646 v0 v5 d_free'45'link_3730
+                     (coe
+                        du_heap'45'gate_2756
                         (coe
                            du_sv'45'as'45'loc_2404
                            (coe du_readReg_172 (coe d_regs_1066 (coe v4)) (coe v1))))
@@ -7495,13 +7489,13 @@ d_linkRec_6918 ::
   T_AbstractReg_54 ->
   Integer ->
   Maybe MAlonzo.Code.Once.CCC.Machine.Locations.T_ValueLocation_12 ->
-  T_LocState_1046 -> T_AllocState_1432 -> T_LocState_1046
+  T_LocState_1046 -> (Integer -> Integer) -> T_LocState_1046
 d_linkRec_6918 v0 v1 ~v2 v3 = du_linkRec_6918 v0 v1 v3
 du_linkRec_6918 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
   T_AbstractReg_54 ->
   Maybe MAlonzo.Code.Once.CCC.Machine.Locations.T_ValueLocation_12 ->
-  T_LocState_1046 -> T_AllocState_1432 -> T_LocState_1046
+  T_LocState_1046 -> (Integer -> Integer) -> T_LocState_1046
 du_linkRec_6918 v0 v1 v2
   = case coe v2 of
       MAlonzo.Code.Agda.Builtin.Maybe.C_just_16 v3
@@ -7731,7 +7725,12 @@ d_exec'45'abstract_6938 v0 v1 v2 v3
                     MAlonzo.Code.Agda.Builtin.Sigma.C__'44'__32
                     (coe
                        du_linkRec_6918 v0 v5 (coe du_rec'45'gate_2730 (coe v3) (coe v6))
-                       v2 v3)
+                       v2
+                       (\ v7 ->
+                          coe
+                            MAlonzo.Code.Data.Bool.Base.du_if_then_else__44
+                            (coe d_freed_1576 v3 v7) (coe (0 :: Integer))
+                            (coe d_block'45'size_1574 v3 v7)))
                     (coe v3)
              _ -> MAlonzo.RTE.mazUnreachableError
       _ -> MAlonzo.RTE.mazUnreachableError
