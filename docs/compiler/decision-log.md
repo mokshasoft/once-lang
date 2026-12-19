@@ -31493,3 +31493,27 @@ smaller (756,316 → 756,028); no exit-code changes. On x86-64 the change is a d
 loop function per row of foldl/rev borrowed and the tree walks (14 functions). Those arms' loops may change: the user,
 2026-12-19, "if we touch the other arms its fine … The other arms codegens will be completely replaced later with the
 hand optimized versions". For approval at the master merge; no Spec change.
+
+### D821 — Plan 0.159, arm 1 (list-sum) B: the root's three decisions run on list-sum — all `yes` (2026-12-19)
+
+D819 made every postulate on a root's path conditional on a decision the root itself takes per program:
+`Passes.Compiled.noPass?` (`Passes.Owed.pass-sim`, `ops-kept`), `Shape.NoArm.noArm?` (`ops-kept`,
+`Shape.OwedArmLands.arm-lands`), `Passes.Compiled.covered?` (`Top.Uncovered`, via `Top.File.file-tr`/`file-wf`). What
+was owed was to confirm that list-sum's program takes the `yes` branch of all three. `VCode.Passes.Decided` applies the
+root's own `Dec`s to the terms the root applies them to (`Top.FlatFacts.emits`: the core defs and main of
+`exprTable tl`, `opsAt inl al` at the backend's ops, `arch-gp`), for every allocator setting the root quantifies over,
+as text. `Target.ArchFrames.arch-frames` gives each arch's frame semantics at the empty interpretation and no rooms: the
+decisions read neither (`Check.Program`, `noPass?` and `noArm?` use the frame semantics for its numerics and in types;
+`WhichCall`'s `ans` is a parameter `arm?` does not read).
+
+The decisions are NOT in the shipped compiler: `covered?`'s module imports the emission's proof modules for their
+types, and extracting them adds 112 modules / ~262k lines of Haskell (the binary 29 → 36 MB), on every MAlonzo + cabal
+build. `formal/scripts/decided/decided-check.sh TARGET PROGRAMS` applies `driver-report.patch` (the decisions appended
+to `--report`), extracts, builds in `compiler/dist-decided`, runs `--report` (plain and `--inline`) and restores the
+tree; run once per arm.
+
+Result, x86-64, list-sum's bench programs (owned and borrowed, plain and `--inline`), each of slab, pool, slab.ia,
+pool.ia: `noPass yes noArm yes covered yes` — 16 lines, all `yes`. So list-sum's root passes through none of
+`Passes.Owed`, `Shape.OwedArmLands`, `Top.Uncovered`. Also: `CCC/Target/X86-64/Peephole.hs`, MAlonzo output of an Agda
+module deleted at b59855dc5 and listed in no cabal stanza, removed (`make malonzo` copied it back from a stale
+`_build/malonzo`). No codegen change, no Spec change.
