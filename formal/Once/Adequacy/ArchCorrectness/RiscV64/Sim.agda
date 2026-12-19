@@ -107,7 +107,7 @@ riscv64-sim = record
             let open RoomEvents {rv64-frame-semantics} image using (ev-start)
                 boot = ev-start N start-flat
                 agree₀ = events-agree-start (proj₁ boot) (ev-riscv64 callees) env P′ start-flat X.initState _ _ (entry-corr P′)
-                           (entry-wf 0) tt refl tb run₀ refl (cong (λ p → FlatMachine.fetch {rv64-frame-semantics} p 0) (Rooms.room-checks-∷ rooms _ tail)) refl refl refl refl refl
+                           (entry-wf 0) tt tt refl tb run₀ refl (cong (λ p → FlatMachine.fetch {rv64-frame-semantics} p 0) (Rooms.room-checks-∷ rooms _ tail)) refl refl refl refl refl
                 agree = retarget (proj₁ (proj₂ boot)) (proj₂ (proj₂ boot)) agree₀
             in j , kj , budget-fact-of (run-of env (compile-trace P′)) ([] , X.initState) ι (runIR (arch-numerics riscv64) (pureHalf ι) q) j k (proj₁ agree) _
                  -- (the run's events named, so they are matched, not computed)

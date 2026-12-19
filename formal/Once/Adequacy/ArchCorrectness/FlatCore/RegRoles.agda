@@ -60,6 +60,8 @@ data Role : Set where
   role-in1     : Role
   -- plan 0.159 R4 (D529, D530): the register file's `Gp i`
   role-gp      : ℕ → Role
+  -- D818: the allocator record's word an arch keeps in a register (`RegRoles.hd-on`/`hd-word`; x86-64's `%r14`)
+  role-hd      : Role
 
 -- D527: the role an abstract register plays (the moves are generic in it)
 role-of : AbstractReg → Role
@@ -79,6 +81,12 @@ sp≢role Output ()
 sp≢role Input1 ()
 sp≢role (Gp _) ()
 
+-- D818: …nor the record head's
+hd≢role : ∀ d → ¬ (role-hd ≡ role-of d)
+hd≢role Output ()
+hd≢role Input1 ()
+hd≢role (Gp _) ()
+
 clos≢role : ∀ d → ¬ (role-clos ≡ role-of d)
 clos≢role Output ()
 clos≢role Input1 ()
@@ -94,6 +102,7 @@ Clob n role-clos   = ⊥
 Clob n role-heap   = ⊥
 Clob n role-out    = ⊥
 Clob n role-in1    = ⊥
+Clob n role-hd     = ⊥
 
 -- a bit still set after a buffer SigOp is above the block (`SMCore.sclob-ok`), so its role is not clobbered
 and-true-l : ∀ a b → (a ∧ b) ≡ true → a ≡ true
@@ -115,12 +124,16 @@ record RegRoles (Reg : Set) : Set where
     -- `i < gp-k` are its allocatable registers, distinct from every other
     -- role's and each other's; a larger `i` maps somewhere, unrelated)
     gp-k   : ℕ
+    -- D818: whether the arch keeps a word of the allocator record in a register (`reg-of role-hd`), and which
+    hd-on   : Bool
+    hd-word : ℕ
 
   sp-reg      = reg-of role-sp
   clos-reg    = reg-of role-clos
   heap-reg    = reg-of role-heap
   out-reg     = reg-of role-out
   in1-reg     = reg-of role-in1
+  hd-reg      = reg-of role-hd
 
   -- a role the arch realises: every fixed role, and `Gp i` below `gp-k`
   Realised : Role → Set
@@ -130,6 +143,7 @@ record RegRoles (Reg : Set) : Set where
   Realised role-heap   = ⊤
   Realised role-out    = ⊤
   Realised role-in1    = ⊤
+  Realised role-hd     = T hd-on
 
   -- the machine register an abstract one lives in
   areg : AbstractReg → Reg

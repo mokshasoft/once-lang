@@ -215,7 +215,8 @@ entry-corr prog = record
       -- (`dom-sized`'s is `offset < 0`). Both absurd, both `λ _ ()`.
       ; dom-written = λ _ ()
       ; dom-sized = λ _ ()
-      ; heap-eq = λ _ ()
+      ; heap-eq = λ _ _ ()
+      ; head-eq = λ _ ()          -- D818: …the head word too
       -- LAYOUT SEPARATION at entry: the heap frontier is 0 and both the mark and
       -- %rsp are the loader's `stack-top`, so the heap is (vacuously) below the
       -- stack. This is the base case of the invariant that replaced the
@@ -237,7 +238,7 @@ entry-corr prog = record
       ; stack-eq = ≤-reflexive (sym entry-frame-base) , (λ _ _ _ ()) , tt
       -- D488: the limit is not set before the start
       ; lim-eq = λ ()
-      ; rdead-def = λ _ ()
+      ; rdead-def = λ _ _ ()
       }
   ; pc-off = refl
   -- NOTHING IS OWED AT ENTRY (D093): `mkFlat` starts the ghost return stack

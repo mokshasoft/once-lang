@@ -79,7 +79,7 @@ open CompiledCorrespondence using (CompiledCorr; BlockStep; store-guard; slot-he
 open CompiledCorrespondence.BlockSteps using (bs-c-thunk; bs-c-ret; bs-call; bs-call-fn; bs-c-jmp; bs-c-branch-tag-zero; bs-c-branch-tag-nz; bs-c-branch-reg; bs-out-nz; bs-out-z; bs-link; bs-r-dead; bs-r-bit; bs-load-slot; bs-load-at; bs-addr-at; bs-store-at; bs-load-reg; bs-store-slot; bs-alloc-heap; bs-load-const; bs-load-const-float; bs-lea-slot; bs-load-code-addr; bs-save-closure-reg; bs-load-tag; bs-c-label; bs-load-at-stack; bs-store-at-stack; bs-free-heap; bs-free-chain; bs-r-sigop; bs-r-sigop-zf; bs-load-reg-zf; bs-store-zf; bs-load-rec; bs-load-rec-dead; bs-store-rec)
 open CompiledCorrespondence.CompiledCorr using (dataCorr)
 open FlatComposition using (blk-len; blk-off; find-thunk-corr)
-open FlatInv using (inv-run; inv-ev; inv-env; inv-wf; inv-closure; inv-started; inv-left)
+open FlatInv using (inv-run; inv-ev; inv-env; inv-wf; inv-closure; inv-clb; inv-started; inv-left)
 open StuckSteps using (st-c-jmp; st-c-branch-tag-zero; st-c-branch-reg)
 open EI.Emitter   {FS} {Reg} E
 open EI.Machine   {FS} {Reg} {E} M
@@ -178,7 +178,7 @@ open MemOps {FS} using (readLoc; writeLoc-halted)
 open import Once.CCC.Machine.FlatStoreWF FS using
   (FlatWF; flat-wf-step; cl-step; sv-below; svm-below; opnd-below; module StoreWF)
 open StoreWF using (wf-regs; wf-heap; wf-stack; wf-fresh)
-open import Once.CCC.Machine.FlatPtrBounds FS using (PtrB; PtrB?; pb-word-at; module PBInv)
+open import Once.CCC.Machine.FlatPtrBounds FS using (PtrB; PtrB?; pb-word-at; module PBInv; ClosB; clb-step)
 open PBInv using (pb-heap; pb-stack)
 open import Once.CCC.Label using (thunk; EntryId; LabelId; e-fn; e-thunk)
 open import Once.CCC.FrameSemantics using (module FrameSemantics)
@@ -511,6 +511,7 @@ module Dispatch (sup : Supply) where
         ccc-step-bs n IH ev env prog fs s instr-call-closure
           (bs-call bss prog fs s hl ℓ j cc h ftq ceq heq
              (CFC.FlatCorr.dom-written (dataCorr cc) (sucHL hl) heq)
+             (CFC.ptr-inmem-suc (dataCorr cc) hl (subst (PtrB (block-size (falloc fs))) ceq (inv-clb wf)))
              fteq lo' lo'≤lo front-lo' lo'≤rsp fits
              (sp-range (dataCorr cc))
              (run-link-nothing prog fs (inv-run wf) ftq (λ _ ())
@@ -805,7 +806,7 @@ module Dispatch (sup : Supply) where
                            (trans (CFC.FlatCorr.in1-eq dc (branch-tag-in1-ok prog fs m (inv-run wf) h ftq)) (cong (CFC.enc-sv hv) i-eq))
           rd-heap : memory s (rreg s in1-reg + 0) ≡ just (CFC.enc-sv hv v)
           rd-heap = trans (cong (memory s) addr-val)
-                          (CFC.FlatCorr.heap-eq dc hl r-eq)
+                          (CFC.FlatCorr.heap-eq dc hl (CFC.inmem-0 hl (CFC.regs-off dc pbwf Input1 hl i-eq 0)) r-eq)
       -- STACK: the tag cell is a slot of a live window (the gate's outcome),
       -- read there (D454)
       go-loc (AtStack f k') v i-eq r-eq tc g =
@@ -878,7 +879,7 @@ module Dispatch (sup : Supply) where
         oy = proj₂ (proj₂ (proj₂ (proj₂ (proj₂ W))))
         q = not (cmp-word (TargetNum.int-bits (Once.CCC.FrameSemantics.fs-numerics FS)) o a y)
         ra = trans (CFC.reg-eq (dataCorr cc) r {CFC.reg-rd-valid regs-real (floc fs) r (proj₁ (proj₂ W))}) (cong (CFC.enc-sv hv) ia)
-        oat = RSC.opnd-at (dataCorr cc) regs-real (x ∷ []) 0 x (SV-Lit fits-int y) (∧-l (proj₁ W)) refl oy
+        oat = RSC.opnd-at (dataCorr cc) regs-real (CFC.regs-off (dataCorr cc) (run-ptr-bounds prog fs run)) (x ∷ []) 0 x (SV-Lit fits-int y) (∧-l (proj₁ W)) refl oy
     in polB z q
      , trans (cong (FlatMachine.polar {FS} z)
                    (cmp-abs o _ _ (readReg (regs (floc fs)) r) (opndWord (floc fs) x) a y (proj₁ W) (proj₁ (proj₂ W)) ia oy))
@@ -893,7 +894,7 @@ module Dispatch (sup : Supply) where
         pb = subst (PtrB? (block-size (falloc fs))) oy
                (pb-word-at (block-size (falloc fs)) (floc fs) r k (run-ptr-bounds prog fs run))
         A = tag-ans cc u (proj₂ (proj₂ (proj₂ W))) pb
-        oat = RSC.opnd-at (dataCorr cc) regs-real (ro-at r k ∷ []) 0 (ro-at r k) u (proj₁ W) refl oy
+        oat = RSC.opnd-at (dataCorr cc) regs-real (CFC.regs-off (dataCorr cc) (run-ptr-bounds prog fs run)) (ro-at r k ∷ []) 0 (ro-at r k) u (proj₁ W) refl oy
     in polB z (proj₁ A)
      , trans (cong (FlatMachine.polar {FS} z) (mem-abs _ (opndWord (floc fs) (ro-at r k)) u (proj₁ A) (proj₁ W) oy (proj₁ (proj₂ A))))
              (polar-just z (proj₁ A))
@@ -908,7 +909,7 @@ module Dispatch (sup : Supply) where
         oy = proj₂ (proj₂ (proj₂ (proj₂ W)))
         q = not (cmp-word (TargetNum.int-bits (Once.CCC.FrameSemantics.fs-numerics FS)) c-eq a y)
         ra = trans (CFC.reg-eq (dataCorr cc) r {CFC.reg-rd-valid regs-real (floc fs) r (proj₁ W)}) (cong (CFC.enc-sv hv) ia)
-        oat = RSC.opnd-at (dataCorr cc) regs-real (ro-lit 0 ∷ []) 0 (ro-lit 0) (SV-Lit fits-int y) refl refl oy
+        oat = RSC.opnd-at (dataCorr cc) regs-real (CFC.regs-off (dataCorr cc) (run-ptr-bounds prog fs run)) (ro-lit 0 ∷ []) 0 (ro-lit 0) (SV-Lit fits-int y) refl refl oy
     in polB z q
      , trans (cong (FlatMachine.polar {FS} z)
                    (cmp-abs c-eq true _ (readReg (regs (floc fs)) r) (opndWord (floc fs) (ro-lit 0)) a y refl (proj₁ W) ia oy))
@@ -968,7 +969,7 @@ module Dispatch (sup : Supply) where
         ia = proj₁ (proj₂ (proj₂ (proj₂ (proj₂ W))))
         oy = proj₂ (proj₂ (proj₂ (proj₂ (proj₂ W))))
         ra = trans (CFC.reg-eq (dataCorr cc) r {CFC.reg-rd-valid regs-real (floc fs) r (proj₁ (proj₂ W))}) (cong (CFC.enc-sv hv) ia)
-        oat = RSC.opnd-at (dataCorr cc) regs-real (x ∷ []) 0 x (SV-Lit fits-int y) (∧-l (proj₁ W)) refl oy
+        oat = RSC.opnd-at (dataCorr cc) regs-real (CFC.regs-off (dataCorr cc) (run-ptr-bounds prog fs run)) (x ∷ []) 0 x (SV-Lit fits-int y) (∧-l (proj₁ W)) refl oy
         oM = opndM-at s x (SV-Lit fits-int y) oat
         aB = subst (sv-below (next-heap-ref (falloc fs))) ia (wf-regs fw r)
         yB = subst (svm-below (next-heap-ref (falloc fs))) oy (opnd-below (floc fs) x fw)
@@ -1121,7 +1122,8 @@ module Dispatch (sup : Supply) where
           go-mem hl i-eq (just w) h-eq =
             ccc-step-bs {hv} n IH ev env prog fs s (instr-load (s-word (p-at r′ k)) r)
               (bs-load-at bss prog fs s r′ r k hl w cc h ftq i-eq
-                 (CFC.FlatCorr.dom-written (dataCorr cc) (offsetHL hl k) h-eq) h-eq regs-real ok)
+                 (CFC.FlatCorr.dom-written (dataCorr cc) (offsetHL hl k) h-eq)
+                 (CFC.regs-off (dataCorr cc) (run-ptr-bounds prog fs (inv-run wf)) r′ hl i-eq k) h-eq regs-real ok)
               (λ _ → bg-str _ bg ftq refl refl refl) wf ftq h refl tt tt hpost
             where hp′ : halted (AbstractExec.load-src {FS} (s-word (p-at r′ k)) r (floc fs) (falloc fs)) ≡ false
                   hp′ rewrite i-eq | h-eq = h
@@ -1203,6 +1205,7 @@ module Dispatch (sup : Supply) where
             where ib = store-at-in-block prog fs r′ r k hl (inv-run wf) h ftq i-eq
                   B  = bs-store-at bss prog fs s r r′ k hl cc h ftq i-eq
                          (CFC.FlatCorr.dom-sized (dataCorr cc) (offsetHL hl k) (store-at-inbounds prog fs r′ r k hl (inv-run wf) h ftq i-eq))
+                         (CFC.regs-off (dataCorr cc) (run-ptr-bounds prog fs (inv-run wf)) r′ hl i-eq k)
                          ib (store-guard fs r (offsetHL hl k)) regs-real ok
                   hp′ : halted (AbstractExec.store-place {FS} r (p-at r′ k) (floc fs) (falloc fs)) ≡ false
                   hp′ rewrite i-eq | ib = trans (writeLoc-halted (floc fs) (AtDynamic (offsetHL hl k)) (readReg (regs (floc fs)) r)) h
@@ -1425,7 +1428,7 @@ module Dispatch (sup : Supply) where
       where gk = FlatMachine.straight-ok (instr-reg-op (r-bit d)) fs (step-ok prog fs (instr-reg-op (r-bit d)) (inv-run wf) h ftq)
     -- D813: the chain's link, past its gate, the arch's step
     events-running-fetch {hv} n ev env prog fs s (instr-list (l-link r w)) cc bg wf h ftq fl =
-      ccc-step-bs n (events-agree n) ev env prog fs s (instr-list (l-link r w)) (bs-link bss prog fs s r w cc h ftq gk)
+      ccc-step-bs n (events-agree n) ev env prog fs s (instr-list (l-link r w)) (bs-link bss prog fs s r w cc h ftq gk nf regs-real)
         (λ _ → bg-str _ bg ftq refl refl refl) wf ftq h refl tt tt hpost
       where ok = step-ok prog fs (instr-list (l-link r w)) (inv-run wf) h ftq
             gk = FlatMachine.straight-ok (instr-list (l-link r w)) fs ok
@@ -1694,7 +1697,7 @@ module Dispatch (sup : Supply) where
   -- `exhausted` before any event — a run that RAN OUT of the flat one.
   events-agree-start : ∀ {hv : HeapView} N (ev : RT.EvExtractor) (env : RT.ArithEnv) prog fs s b rsv
     → CompiledCorr hv prog fs s
-    → FlatWF fs → sv-below (next-heap-ref (falloc fs)) (fclosure fs)
+    → FlatWF fs → sv-below (next-heap-ref (falloc fs)) (fclosure fs) → ClosB fs
     → ev ≡ ev-arch → ArithTable prog env → RunAt prog fs
     → halted (floc fs) ≡ false
     → fetch prog (fpc fs) ≡ just (instr-ctrl (c-start b rsv))
@@ -1705,7 +1708,7 @@ module Dispatch (sup : Supply) where
     → CFC.HeapView.lo hv ≡ rreg s sp-reg
     → Σ ℕ (λ M → AgreeAt (RT.run-events ev env (LocState.ev-log (floc fs)) M (compile-trace prog) s)
                  (flat-events (suc N) prog fs) (flat-ctrls (suc N) prog fs) M)
-  events-agree-start {hv} N ev env prog fs s b rsv cc wf cl evq envq run h ftq h0 nf lf0 nst lo-eq
+  events-agree-start {hv} N ev env prog fs s b rsv cc wf cl clb evq envq run h ftq h0 nf lf0 nst lo-eq
     with start-step prog fs s b rsv run cc h ftq h0 nf nst lo-eq
   ... | inj₁ (c , s′ , ex , hv′ , st′ , lim′ , cc′) =
     suc c + proj₁ rec
@@ -1722,6 +1725,7 @@ module Dispatch (sup : Supply) where
       inv₁ = record
         { inv-wf      = flat-wf-step i prog fs wf
         ; inv-closure = cl-step i prog fs wf cl
+        ; inv-clb     = clb-step i prog fs (run-ptr-bounds prog fs run) cl clb
         ; inv-ev      = evq
         ; inv-env     = envq
         ; inv-run     = proj₁ nxt

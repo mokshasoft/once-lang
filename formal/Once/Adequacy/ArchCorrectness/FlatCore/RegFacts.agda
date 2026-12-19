@@ -31,7 +31,8 @@ module Once.Adequacy.ArchCorrectness.FlatCore.RegFacts
 
 open import Data.Bool.Base using (Bool; true; false; T; not; _∧_; _∨_; if_then_else_)
 open import Data.Empty using (⊥; ⊥-elim)
-open import Data.List.Base using (List; []; _∷_)
+open import Data.List.Base using (List; []; _∷_; _++_)
+open import Data.List.Membership.Propositional.Properties using (∈-++⁺ˡ; ∈-++⁺ʳ)
 open import Data.List.Membership.Propositional using (_∈_)
 open import Data.List.Relation.Unary.Any using (here; there)
 open import Data.Maybe.Base using (Maybe; just; nothing; fromMaybe; is-nothing)
@@ -44,7 +45,7 @@ open import Relation.Nullary.Negation.Core using (¬_)
 
 import Once.Target.RegIndex
 open import Once.Adequacy.ArchCorrectness.FlatCore.RegRoles
-  using (Role; role-sp; role-clos; role-heap; role-out; role-in1; role-gp; RegRoles)
+  using (Role; role-sp; role-clos; role-heap; role-out; role-in1; role-gp; role-hd; RegRoles)
 
 ------------------------------------------------------------------------
 -- Booleans and lists: the decisions' soundness.
@@ -96,7 +97,8 @@ roleIx role-clos  = 1
 roleIx role-heap  = 2
 roleIx role-out   = 3
 roleIx role-in1   = 4
-roleIx (role-gp i) = suc (suc (suc (suc (suc i))))
+roleIx role-hd    = 5
+roleIx (role-gp i) = suc (suc (suc (suc (suc (suc i)))))
 
 fromRoleIx : ℕ → Role
 fromRoleIx 0 = role-sp
@@ -104,7 +106,8 @@ fromRoleIx 1 = role-clos
 fromRoleIx 2 = role-heap
 fromRoleIx 3 = role-out
 fromRoleIx 4 = role-in1
-fromRoleIx (suc (suc (suc (suc (suc i))))) = role-gp i
+fromRoleIx 5 = role-hd
+fromRoleIx (suc (suc (suc (suc (suc (suc i)))))) = role-gp i
 
 from-roleIx : ∀ ρ → fromRoleIx (roleIx ρ) ≡ ρ
 from-roleIx role-sp     = refl
@@ -112,6 +115,7 @@ from-roleIx role-clos   = refl
 from-roleIx role-heap   = refl
 from-roleIx role-out    = refl
 from-roleIx role-in1    = refl
+from-roleIx role-hd     = refl
 from-roleIx (role-gp i) = refl
 
 roleIx-inj : ∀ ρ ρ′ → roleIx ρ ≡ roleIx ρ′ → ρ ≡ ρ′
@@ -133,10 +137,18 @@ gp-∈′ n (inj₁ lt)   = there (gp-∈ n lt)
 gp-∈′ n (inj₂ refl) = here refl
 
 module Roles (R : RegRoles Reg) where
-  open RegRoles R using (reg-of; gp-k; Realised)
+  open RegRoles R using (reg-of; gp-k; Realised; hd-on)
+
+  -- D818: the head word's register, when the arch keeps one
+  hdL : Bool → List Role
+  hdL true  = role-hd ∷ []
+  hdL false = []
+
+  hd-∈ : ∀ b → T b → role-hd ∈ hdL b
+  hd-∈ true _ = here refl
 
   realisedL : List Role
-  realisedL = role-sp ∷ role-clos ∷ role-heap ∷ role-out ∷ role-in1 ∷ gps gp-k
+  realisedL = role-sp ∷ role-clos ∷ role-heap ∷ role-out ∷ role-in1 ∷ hdL hd-on ++ gps gp-k
 
   ∈-realised : ∀ ρ → Realised ρ → ρ ∈ realisedL
   ∈-realised role-sp     _  = here refl
@@ -144,7 +156,8 @@ module Roles (R : RegRoles Reg) where
   ∈-realised role-heap   _  = there (there (here refl))
   ∈-realised role-out    _  = there (there (there (here refl)))
   ∈-realised role-in1    _  = there (there (there (there (here refl))))
-  ∈-realised (role-gp i) lt = there (there (there (there (there (gp-∈ gp-k lt)))))
+  ∈-realised role-hd     t  = there (there (there (there (there (∈-++⁺ˡ (hd-∈ hd-on t))))))
+  ∈-realised (role-gp i) lt = there (there (there (there (there (∈-++⁺ʳ (hdL hd-on) (gp-∈ gp-k lt))))))
 
   -- a decision over the realised roles holds at each of them
   realised-all : ∀ (p : Role → Bool) → T (allᵇ p realisedL) → ∀ ρ → Realised ρ → T (p ρ)

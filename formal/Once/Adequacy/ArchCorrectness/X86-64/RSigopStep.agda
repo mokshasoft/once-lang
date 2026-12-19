@@ -244,6 +244,7 @@ private
   spared-io role-clos   _ = (λ ()) , (λ ())
   spared-io role-heap   _ = (λ ()) , (λ ())
   spared-io (role-gp i) _ = (λ ()) , (λ ())
+  spared-io role-hd     _ = (λ ()) , (λ ())
   spared-io role-out    ()
   spared-io role-in1    ()
 
@@ -351,7 +352,7 @@ block-step-zero {hv} prog fs s {A} {B} si as d cc h ft rl rr gk = go , zero-at
     lvOK j L =
       let w = words-at (floc fs) as j ew L
           op = subst (λ q → Stable q × (X.readOperand s q ≡ just (lv j))) (sym (nth-map as j (proj₁ (proj₂ w))))
-                 (opnd-lv s (proj₁ w) (lv j) (RC.opnd-at dc rr as j (proj₁ w) _ gT (proj₁ (proj₂ w)) (proj₂ (proj₂ w))))
+                 (opnd-lv s (proj₁ w) (lv j) (RC.opnd-at dc rr (C.FlatCorrespondence.regs-off dc (Once.Adequacy.ArchCorrectness.FlatCore.RunLow.run-ptr-bounds o FS slot-size word-eq prog fs rl)) as j (proj₁ w) _ gT (proj₁ (proj₂ w)) (proj₂ (proj₂ w))))
       in proj₁ op , proj₂ op , lvB j L
     nsOK : ∀ j → LitAt ws j → K.NoSpare rs j
     nsOK j L =

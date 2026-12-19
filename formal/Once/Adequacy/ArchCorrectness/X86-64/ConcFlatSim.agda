@@ -25,7 +25,7 @@ open import Once.CCC.FrameSemantics using (FrameSemantics; module FrameSemantics
 open FrameSemantics using (frame-word)
 open import Once.CCC.Label using (once)
 open import Once.CCC.Target.X86-64.Syntax using
-  (slot-size; slots; reg; imm; mem; base+disp; mov; lea; add; sub; sbb; imul; imul3; imul1; sar; leax; leai; jb-fwd2; je-fwd3; local-3; cmp; test; jmp; je; jne; call; call-sym; ret; push; pop; nop; ud2; syscall; label; call-l; jbe-fwd; local-1; jbe-fwd2; local-2; cqto; idiv; setcc; movzb; jcc)
+  (slot-size; slots; reg; imm; mem; base+disp; mov; lea; add; sub; sbb; imul; imul3; imul1; sar; leax; leai; jb-fwd2; je-fwd3; local-3; cmp; test; jmp; je; jne; call; call-sym; ret; push; pop; nop; ud2; syscall; label; call-l; jbe-fwd; local-1; jbe-fwd2; local-2; cqto; idiv; setcc; movzb; jcc; clr)
 open import Once.Target.X86-64.PhysReg using (Reg; rsp; rdi; rax; rsi)
 import Once.Target.GpOrder
 import Once.Target.X86-64.PhysReg
@@ -218,7 +218,7 @@ open import Once.Arith.Machine.Compile using (compile-abs; required-scratch; nor
 open import Once.Arith.Machine.IR using (mk-block)
 open import Once.Arith.Type using (NInt; NFloat)
 open import Once.CCC.Codegen.StackDepth using (sigop-need; words-of; owner-need)
-open import Once.Adequacy.ArchCorrectness.FlatCore.RegRoles using (role-sp; role-clos; role-heap; role-in1; role-out; role-gp; outside-block)
+open import Once.Adequacy.ArchCorrectness.FlatCore.RegRoles using (role-sp; role-clos; role-heap; role-in1; role-out; role-gp; role-hd; outside-block)
 open import Data.Nat.Properties using (*-distribʳ-+; *-comm; +-monoˡ-≤; m≤m+n; m+n≤o⇒n≤o; ≤-trans; +-monoʳ-≤)
 open import Data.Nat using (_*_)
 open import Data.Empty using (⊥-elim)
@@ -869,7 +869,7 @@ private
             → ArithRun s (dispatch-arith val-x86-64 blk n s) W v
   frame-run s n blk W v ok fits rm out = record
     { ar-out  = out
-    ; ar-role = λ { role-sp _ _ → Sub.sub-rsp ; role-clos _ _ → Sub.sub-r12 ; role-heap _ _ → Sub.sub-r15
+    ; ar-role = λ { role-sp _ _ → Sub.sub-rsp ; role-clos _ _ → Sub.sub-r12 ; role-heap _ _ → Sub.sub-r15 ; role-hd _ _ → Sub.sub-r14
                   ; role-in1 _ _ → Sub.sub-rdi ; role-out ne _ → ⊥-elim (ne refl)
                   ; (role-gp i) _ nc → Once.Target.GpOrder.kept-at Once.Target.X86-64.PhysReg.gp-order Sub.sub-kept i (outside-block sclob-eq i nc) }
     ; ar-mem  = Sub.sub-mem

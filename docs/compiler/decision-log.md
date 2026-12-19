@@ -31435,3 +31435,16 @@ likewise (a dead head word is whatever the register holds). The record is never 
 pointer is in bounds of its block (`FlatPtrBounds`), and block 0, the record, has size 0 (the entry's sizes are all 0,
 an allocation sizes the fresh block, `next-heap-ref ≥ 1`), so a pointer's cell is never the head word. No codegen
 change, no Spec change.
+
+Done (the proofs, x86-64 root): the in-bounds premise reaches every read and store through a pointer. `RegsOff` (no
+register points into the record, from `PtrBoundsWF` and the record's size of 0: `regs-off`, `ptr-inmem`) feeds the
+heap reads of `opnd-at`, `ArgumentAsked` and the tag branch, and the `bs-load-at`/`bs-store-at` premises. The closure
+register is not a `LocState` register, so it gets its own bound, `FlatPtrBounds.ClosB` (`clb-step`; its one writer
+takes `Input1`, an allocation sizes only the fresh block: `bs-keep`), carried as `FlatInv.inv-clb`, which gives the
+closure call's code cell `InMem` (`ptr-inmem-suc`). x86-64's steps split on `k ≡ᵇ head-reg-word`: at the head, the
+load, the dead load and the store are `mov` to or from `%r14` (`block-step-load-rec-hd`, `…-dead-hd`, `…-store-rec-hd`,
+the flat side `sim-store-rec-hd`/`…-dead`), elsewhere the memory proofs with `rec-inmem`; `store-zf` keeps the zero
+flag across the `%r14` move. D813's `l-link` step: `link-view` reads the step's no-fault as the flat reading (a
+written record word, a readable heap pointer, a cell of its block), `sim-link` the correspondence, x86-64's
+`block-step-link` the one move from `%r14` or two through `%r11` (`bs-link` takes the no-fault and `RegsReal`). D812's
+`clr` for the word 0: `block-step-load-const-clr` (`xorl` writes the flags, which nothing reads there).

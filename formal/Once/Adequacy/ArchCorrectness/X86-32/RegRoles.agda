@@ -35,8 +35,9 @@ module Once.Adequacy.ArchCorrectness.X86-32.RegRoles where
 
 open import Once.Target.X86-32.PhysReg using (Reg; esp; ebx; esi; eax; ecx; gp-order)
 import Once.Target.GpOrder
+open import Data.Bool.Base using (false)
 open import Once.Adequacy.ArchCorrectness.FlatCore.RegRoles
-  using (RegRoles; Role; role-sp; role-clos; role-heap; role-out; role-in1; role-gp)
+  using (RegRoles; Role; role-sp; role-clos; role-heap; role-out; role-in1; role-gp; role-hd)
 
 x86-32-reg-of : Role → Reg
 x86-32-reg-of role-sp      = esp
@@ -46,8 +47,10 @@ x86-32-reg-of role-out     = eax
 x86-32-reg-of role-in1     = ecx
 -- the allocatable registers: `Gp i` is the i-th of the allocation order (`PhysReg.gp-order`, D791)
 x86-32-reg-of (role-gp i) = Once.Target.GpOrder.at gp-order i
+-- D818: no record word in a register (`hd-on = false`); the role is unrealised
+x86-32-reg-of role-hd     = esp
 
 x86-32-roles : RegRoles Reg
-x86-32-roles = record { reg-of = x86-32-reg-of ; gp-k = Once.Target.GpOrder.size gp-order }
+x86-32-roles = record { reg-of = x86-32-reg-of ; gp-k = Once.Target.GpOrder.size gp-order ; hd-on = false ; hd-word = 0 }
 
 module RegRoles′ = RegRoles x86-32-roles

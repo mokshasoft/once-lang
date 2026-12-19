@@ -20,7 +20,7 @@ open import Data.Maybe.Base using (Maybe)
 open import Relation.Binary.PropositionalEquality.Core using (_≡_)
 open import Once.CCC.FrameSemantics using (FrameSemantics; module FrameSemantics)
 open FrameSemantics using (frame-word)
-open import Once.Adequacy.ArchCorrectness.FlatCore.RegRoles using (RegRoles; role-sp; role-clos; role-heap; role-out; role-in1; role-gp; above-block)
+open import Once.Adequacy.ArchCorrectness.FlatCore.RegRoles using (RegRoles; role-sp; role-clos; role-heap; role-out; role-in1; role-gp; role-hd; above-block)
 open import Once.CCC.Machine.SMCore
 open import Once.CCC.Label using (Label)
 open import Once.Spec.Name using (CanonicalName)
@@ -308,12 +308,13 @@ carried-corr {hv} prog fs s s′ v stk′ ob hb fb lg {top} cc lk pv off sw′ r
       ; dom-fresh   = CFC.FlatCorr.dom-fresh corr
       ; dom-written = CFC.FlatCorr.dom-written corr
       ; dom-sized   = CFC.FlatCorr.dom-sized corr
-      ; heap-eq     = λ hl′ d → trans (cell (dom-slotted hv (wr hl′ d)) (dom-below hv (wr hl′ d))) (CFC.FlatCorr.heap-eq corr hl′ d)
+      ; heap-eq     = λ hl′ im d → trans (cell (dom-slotted hv (wr hl′ d)) (dom-below hv (wr hl′ d))) (CFC.FlatCorr.heap-eq corr hl′ im d)
+      ; head-eq     = λ on e → trans (pv-role pv role-hd {on} (λ ()) (λ ()) (λ ())) (CFC.FlatCorr.head-eq corr on e)
       ; lo-le       = subst (lo hv ≤_) (sym spk) (CFC.FlatCorr.lo-le corr)
       ; stack-eq    = windows-lower sp (lo hv) (frames-of (falloc fs)) (CFC.FlatCorr.lo-le corr)
                         sw′
       ; lim-eq      = λ e → trans (cell base-slotted (base-front hv)) (CFC.FlatCorr.lim-eq corr e)
-      ; rdead-def   = λ k e → rec-keep k (CFC.FlatCorr.rdead-def corr k e)
+      ; rdead-def   = λ k im e → rec-keep k (CFC.FlatCorr.rdead-def corr k im e)
       }
   ; pc-off  = pc′
   ; ret-eq  = subst (λ l → RetAddrs (blk-off prog) (memory s′) (link-claim s′) l (frames-of (falloc fs)) (fret fs)) (sym lk)

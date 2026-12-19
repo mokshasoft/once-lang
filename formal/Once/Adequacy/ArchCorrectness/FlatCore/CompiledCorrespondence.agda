@@ -147,7 +147,7 @@ import Once.Adequacy.ArchCorrectness.FlatCore.RunLow as RL
 -- application is by alias), so the two `RunAt`s are one type.
 private
   module CFC = FC FS slot-size word-eq Reg roles State rreg memory xhalted heap-base
-    using (chain-corr; FlatCorr; HeapView; RetAddrs; descend-view; Floor; Fresh; extend-view; frames-of; sep; slots; RegsReal; StackWindows; amap; readMem; slot-to-disp; sim-dead; sim-set; same-role; reg-eq; reg-rd-valid; enc-sv; module FlatCorr; module HeapView)
+    using (chain-corr; FlatCorr; HeapView; RetAddrs; descend-view; Floor; Fresh; extend-view; frames-of; sep; slots; RegsReal; InMem; StackWindows; amap; readMem; slot-to-disp; sim-dead; sim-set; same-role; reg-eq; reg-rd-valid; enc-sv; module FlatCorr; module HeapView)
   module CRC = RC o FS slot-size word-eq
   module CRL = RL o FS slot-size word-eq
     using (RunLow)
@@ -594,6 +594,7 @@ record BlockSteps (zf-ok : State → Reg → Set) : Set₁ where
       → fetch prog (fpc fs) ≡ just (instr-load (s-word (p-at r′ k)) r)
       → readReg (regs (floc fs)) r′ ≡ SV-Ptr (AtDynamic hl)
       → HDom hv (offsetHL hl k)
+      → CFC.InMem (offsetHL hl k)
       → heapMem (floc fs) (offsetHL hl k) ≡ just w
       → CFC.RegsReal → AbstractExec.load-ok? {FS} (s-word (p-at r′ k)) r (floc fs) ≡ true
       → BlockStep hv prog fs s (instr-load (s-word (p-at r′ k)) r)
@@ -603,6 +604,7 @@ record BlockSteps (zf-ok : State → Reg → Set) : Set₁ where
       → fetch prog (fpc fs) ≡ just (instr-store r (p-at r′ k))
       → readReg (regs (floc fs)) r′ ≡ SV-Ptr (AtDynamic hl)
       → HDom hv (offsetHL hl k)
+      → CFC.InMem (offsetHL hl k)
       → in-block? (live-size (falloc fs)) (AtDynamic (offsetHL hl k)) ≡ true
       → writeLoc (floc fs) (AtDynamic (offsetHL hl k)) (readReg (regs (floc fs)) r)
         ≡ writeLocToHeap (floc fs) (offsetHL hl k) (readReg (regs (floc fs)) r)
@@ -754,6 +756,8 @@ record BlockSteps (zf-ok : State → Reg → Set) : Set₁ where
       → halted (floc fs) ≡ false
       → fetch prog (fpc fs) ≡ just (instr-list (l-link r w))
       → FlatMachine.gate-ok {FS} (instr-list (l-link r w)) (floc fs) (falloc fs) ≡ true
+      → LocState.faulted (floc (FlatMachine.straight-go {FS} (instr-list (l-link r w)) fs)) ≡ false
+      → CFC.RegsReal
       → BlockStep hv prog fs s (instr-list (l-link r w))
     -- (plan 0.159) the scratch registers other than `d` dropped: a ghost, no code (`dead-compiled`)
     bs-r-dead :
@@ -878,6 +882,7 @@ record BlockSteps (zf-ok : State → Reg → Set) : Set₁ where
       → fclosure fs ≡ SV-Ptr (AtDynamic hl)
       → heapMem (floc fs) (sucHL hl) ≡ just (SV-Code ℓ)
       → HDom hv (sucHL hl)
+      → CFC.InMem (sucHL hl)                     -- D818: not the record's head cell
       → FlatMachine.find-thunk {FS} prog ℓ ≡ just j
       → (lo' : ℕ) (lo'≤lo : lo' ≤ lo hv) (front-lo' : Floor hv lo')
       → lo' ≤ rreg s sp-reg ∸ slot-size

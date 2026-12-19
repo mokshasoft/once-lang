@@ -39,7 +39,7 @@ module Once.Adequacy.ArchCorrectness.FlatCore.RSigopCorr
 
 import Once.Adequacy.ArchCorrectness.FlatCore.FlatCorrespondence
 module FC = Once.Adequacy.ArchCorrectness.FlatCore.FlatCorrespondence FS slot-size word-eq Reg roles State rreg memory xhalted heap-base
-open FC using (HeapView; FlatCorr; enc-sv; reg-eq; reg-rd-valid; RegsReal; stack-read; haddr-offset; slot-to-disp; readMem; module FlatCorr)
+open FC using (HeapView; FlatCorr; enc-sv; reg-eq; reg-rd-valid; RegsReal; RegsOff; stack-read; haddr-offset; slot-to-disp; readMem; module FlatCorr)
 open RegRoles roles using (areg)
 open import Once.CCC.Machine.SMCore
 open LocState using (regs; heapMem; stackMem)
@@ -90,13 +90,13 @@ gated-at al loc (ro-lit n ∷ os)    Data.Nat.zero    r k g ()
 gated-at al loc (ro-lit n ∷ os)    (Data.Nat.suc i) r k g e    = gated-at al loc os i r k g e
 
 -- ★ an operand past the gate: its word on the machine
-opnd-at : ∀ {hv : HeapView} {fs : FlatState} {s : State} → FlatCorr hv fs s → RegsReal
+opnd-at : ∀ {hv : HeapView} {fs : FlatState} {s : State} → FlatCorr hv fs s → RegsReal → RegsOff fs
         → ∀ as i o w → opnds-gated (falloc fs) (floc fs) as ≡ true → opAt as i ≡ just o
         → opndWord (floc fs) o ≡ just w → OpndAt hv s o w
-opnd-at {hv} {fs} {s} corr rr as i (ro-reg r) w g oa e =
+opnd-at {hv} {fs} {s} corr rr ro as i (ro-reg r) w g oa e =
   trans (reg-eq corr r {reg-rd-valid rr (floc fs) r (proj₁ inv)}) (cong (enc-sv hv) (just-inj (proj₂ inv)))
   where inv = ifRd-inv (regRd (floc fs) r) (just (readReg (regs (floc fs)) r)) e
-opnd-at {hv} {fs} {s} corr rr as i (ro-at r k) w g oa e =
+opnd-at {hv} {fs} {s} corr rr ro as i (ro-at r k) w g oa e =
   at (readReg (regs (floc fs)) r) refl (proj₂ inv)
   where
     inv = ifRd-inv (regRd (floc fs) r) (atWord (floc fs) k (readReg (regs (floc fs)) r)) e
@@ -107,11 +107,11 @@ opnd-at {hv} {fs} {s} corr rr as i (ro-at r k) w g oa e =
       trans (cong (readMem (memory s))
                (trans (cong (_+ slot-to-disp k) (trans (reg-eq corr r {valid}) (cong (enc-sv hv) i-eq)))
                       (sym (haddr-offset hv hl k))))
-            (FlatCorr.heap-eq corr (offsetHL hl k) h-eq)
+            (FlatCorr.heap-eq corr (offsetHL hl k) (ro r hl i-eq k) h-eq)
     at (SV-Ptr (AtStack f j)) i-eq h-eq =
       stack-read r {valid} k f j w corr i-eq
         (gate-just _ (AtStack f j) (trans (cong (λ v → present (frame-gate (falloc fs) k (sv-as-loc v))) (sym i-eq)) gk)) h-eq
     at (SV-Tag _)   i-eq ()
     at (SV-Lit _ _) i-eq ()
     at (SV-Code _)  i-eq ()
-opnd-at {hv} corr rr as i (ro-lit n) w g oa e = cong (enc-sv hv) (just-inj e)
+opnd-at {hv} corr rr ro as i (ro-lit n) w g oa e = cong (enc-sv hv) (just-inj e)

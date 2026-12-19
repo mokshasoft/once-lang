@@ -57,7 +57,7 @@ open import Once.Adequacy.CPU.Observed M κ using (ty; argument)
 import Once.Adequacy.ArchCorrectness.FlatCore.FlatCorrespondence as FC
 private
   module C = FC FS word-bytes word-eq P roles State xreg (Machine.load M) xhalted heap-base
-    using (HeapView; module HeapView; FlatCorr; module FlatCorr; enc-sv; haddr-offset; range-win; stack-arg-read)
+    using (HeapView; module HeapView; FlatCorr; module FlatCorr; enc-sv; haddr-offset; range-win; stack-arg-read; RegsOff)
 open C using (HeapView; FlatCorr; enc-sv)
 open C.HeapView using (haddr)
 
@@ -65,7 +65,9 @@ module _ {hv : HeapView} {fs : FlatState} {s s₁ : State} (corr : FlatCorr hv f
          -- the SigOp's gate checked `Input1`'s bit (`gate-io`)
          (io : reg-ok (regs (floc fs)) Input1 ≡ true)
          -- `s₁`: the machine at the call, past the move of the argument into its register
-         (at : reg s₁ arg ≡ xreg s in1-reg) (mem : ∀ x → Machine.load M s₁ x ≡ Machine.load M s x) where
+         (at : reg s₁ arg ≡ xreg s in1-reg) (mem : ∀ x → Machine.load M s₁ x ≡ Machine.load M s x)
+         -- D818: no register points into the record (`FlatCorrespondence.regs-off`)
+         (roff : C.RegsOff fs) where
 
   open import Once.Adequacy.ArchCorrectness.FlatCore.ArgumentEncoded FS M κ tn
     (enc-sv hv) (λ _ → refl) (λ _ → refl) (λ _ → refl)
@@ -82,7 +84,7 @@ module _ {hv : HeapView} {fs : FlatState} {s s₁ : State} (corr : FlatCorr hv f
     heap-words : ∀ hl n → in1 ≡ SV-Ptr (AtDynamic hl) → Encodes s₁ ls (AtDynamic hl) (reg s₁ arg) n
     heap-words hl n e = encodes λ i lt r →
       trans (mem _) (trans (cong (Machine.load M s) (trans (cong (_+ i * word-bytes) (holds e)) (sym (C.haddr-offset hv hl i))))
-            (C.FlatCorr.heap-eq corr (offsetHL hl i) r))
+            (C.FlatCorr.heap-eq corr (offsetHL hl i) (roff Input1 hl e i) r))
 
     -- …a live frame's slots
     stack-words-at : ∀ f j n → in1 ≡ SV-Ptr (AtStack f j) → range-ok (live-frames (falloc fs)) n (SV-Ptr (AtStack f j)) ≡ true

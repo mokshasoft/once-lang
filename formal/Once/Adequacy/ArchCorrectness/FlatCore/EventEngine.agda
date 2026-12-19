@@ -121,7 +121,7 @@ import Once.Adequacy.ArchCorrectness.FlatCore.RunContext
 module RunContext′ = Once.Adequacy.ArchCorrectness.FlatCore.RunContext o FS slot-size word-eq
   hiding (RunAt; module RunAt; mkRunAt; run-sound; run-emitted)
 open import Once.Adequacy.ArchCorrectness.FlatCore.RunLow o FS slot-size word-eq
-  using (module RunLow; low-step-past)
+  using (module RunLow; low-step-past; run-ptr-bounds)
   renaming (RunLow to RunAt)
 open import Once.Adequacy.ArchCorrectness.FlatCore.ZfArrive o FS slot-size word-eq using (zf-arrive; Reads)
 open import Once.CCC.Machine.ZeroFlag using (at; ZfKeep; Known; kn-set; kn-keep; zk; zk-st)
@@ -131,7 +131,7 @@ open import Once.CCC.Machine.ZeroFlag using (at; ZfKeep; Known; kn-set; kn-keep;
 -- already binds). Same application, hence the same types.
 import Once.Adequacy.ArchCorrectness.FlatCore.FlatCorrespondence as FC
 module CFC = FC FS slot-size word-eq Reg roles State rreg memory xhalted heap-base
-  using (HeapView; Floor; Fresh; mkFloor; mkFresh; enc-sv; reg-eq; reg-rd-valid; slots; stack-eq-cur; stack-read; rec-gate-open; RegsReal; module FlatCorr; module HeapView)
+  using (HeapView; Floor; Fresh; mkFloor; mkFresh; enc-sv; reg-eq; reg-rd-valid; slots; stack-eq-cur; stack-read; rec-gate-open; RegsReal; regs-off; inmem-0; ptr-inmem-suc; module FlatCorr; module HeapView)
 open CFC using (HeapView; slots)
 
 ------------------------------------------------------------------------
@@ -161,6 +161,7 @@ open FlatMachine {FS} using (FlatState; fetch; flat-exec-instr; module FlatState
 open FlatState using (falloc; fclosure; fpc; floc; fret)
 open MemOps {FS} using (readLoc)
 open import Once.CCC.Machine.FlatStoreWF FS using (FlatWF; flat-wf-step; cl-step; sv-below)
+open import Once.CCC.Machine.FlatPtrBounds FS using (ClosB; clb-step)
 
 ------------------------------------------------------------------------
 -- THE FLAT-MACHINE INVARIANT carried through the event-trace induction.
@@ -184,6 +185,8 @@ record FlatInv (ev : RT.EvExtractor) (env : RT.ArithEnv)
     -- saying separately — load-bearing because the closure register's encoding
     -- must survive an allocation extending the heap view.
     inv-closure : sv-below (next-heap-ref (falloc fs)) (fclosure fs)
+    -- D818: …and in bounds of its block (`FlatPtrBounds.ClosB`), so a closure call reads no record word
+    inv-clb     : ClosB fs
     inv-ev      : ev ≡ ev-arch
     inv-env     : ArithTable prog env
     inv-run     : RunAt prog fs
@@ -205,6 +208,7 @@ flat-inv-step : ∀ {ev env} (i : AbstractInstr) (prog : AbstractTrace) (fs : Fl
 flat-inv-step i prog fs ftq h lf inv = record
   { inv-wf      = flat-wf-step i prog fs (inv-wf inv)
   ; inv-closure = cl-step i prog fs (inv-wf inv) (inv-closure inv)
+  ; inv-clb     = clb-step i prog fs (run-ptr-bounds prog fs (inv-run inv)) (inv-closure inv) (inv-clb inv)
   ; inv-ev      = inv-ev inv
   ; inv-env     = inv-env inv
   ; inv-run     = proj₁ nxt
