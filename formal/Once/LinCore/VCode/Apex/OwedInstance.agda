@@ -13,8 +13,7 @@
 --   * `o-fr` (D541/D736): the sizing covers every function's reservation (`frL-covers`).
 --   * `o-run₀`, `o-start-log`, `o-fs₀` (D721/D722/D728/D729): at the start
 --     memory `Start.m₀`, by refl.
---   * `arch`'s register add (`MonoidArch.rx`) at a frame of two slots or more
---     (`Rx.rx2`); every `frL` frame has two (`frL-2`).
+--   * `arch`'s register add (`MonoidArch.rx`): a word SigOp, at any frame (`Rx.rxW`, route 1).
 ------------------------------------------------------------------------
 
 {-# OPTIONS --guardedness #-}
@@ -30,6 +29,7 @@ open import Data.List.Relation.Unary.All using (All; []; _∷_)
 open import Data.List.Relation.Unary.All.Properties using (++⁺)
 open import Data.Maybe.Base using (Maybe; just; nothing)
 open import Data.Product.Base using (_×_; _,_; proj₁; proj₂)
+open import Data.Sum.Base using (inj₁)
 open import Data.Unit.Base using (tt)
 open import Relation.Nullary.Negation.Core using (¬_)
 open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; subst)
@@ -88,9 +88,6 @@ import Once.LinCore.VCode.Arm.Monoid.Loop
 module Fr where
   frL : VFun ℕ → ℕ
   frL g = 2 ⊔ VFun.frame g
-
-  frL-2 : ∀ g → 2 ≤ frL g
-  frL-2 g = m≤m⊔n 2 (VFun.frame g)
 
   frL-covers : ∀ g → VFun.frame g ≤ frL g
   frL-covers g = m≤n⊔m 2 (VFun.frame g)
@@ -157,7 +154,7 @@ module Start {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   fs₀-of m c e s = c , e , tt
 
 ------------------------------------------------------------------------
--- ★ arch's register add (`VCode.Sim.Step.FoldCall.MonoidArch.rx`) at a frame of two slots or more
+-- ★ arch's register add (`VCode.Sim.Step.FoldCall.MonoidArch.rx`): a word SigOp, at any frame (route 1)
 ------------------------------------------------------------------------
 
 module Rx {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S) ∈ Univ.cts U)
@@ -165,37 +162,23 @@ module Rx {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
           (Pv : List (VFun ℕ)) (k : ℕ) (ro : RegOps) where
   open Once.LinCore.VCode.Arm.Monoid.Loop.L fmt ans bw {FS} U ncty wordOf ldConst fr Pv using (argsOf)
   open Step {FS} {ℕ} Data.Nat._≟_ ldConst using (Mem; module Mem; kind; k-reg)
-  open Once.LinCore.VCode.Emit.RegisterResidue fmt {FS} using (module RegExAt)
-  open RegExAt ldConst 1 using (regEx)
   open Once.LinCore.VCode.Emit.RegisterSigop fmt {FS} using (module RegAns)
-  open RegAns ldConst using (RegEx)
+  open RegAns ldConst using (RegX)
 
   IntW : StoredValue FS → Set
   IntW = Once.LinCore.VCode.Arm.Monoid.Op.IntW fmt {FS} ldConst
 
   private
-    T-true : ∀ b → Data.Bool.T b → b ≡ true
-    T-true true _ = refl
+    -- the add, by its two forms, either operand order: a word SigOp, its argument decoding (route 1: at any frame)
+    rx-add : ∀ {A B} n (e : SigOpSem A B) bA cB → IsAdd e → ∀ (hf : Bool) x y (m : Mem)
+           → RegX (sig (mk-info' n e bA cB)) (argsOf hf (SV-Lit fits-int x) (SV-Lit fits-int y)) m
+    rx-add n _ (ST.b-* ST.b-Int ST.b-Int) ST.b-Int add-01 true  x y m = inj₁ (refl , refl)
+    rx-add n _ (ST.b-* ST.b-Int ST.b-Int) ST.b-Int add-01 false x y m = inj₁ (refl , refl)
+    rx-add n _ (ST.b-* ST.b-Int ST.b-Int) ST.b-Int add-10 true  x y m = inj₁ (refl , refl)
+    rx-add n _ (ST.b-* ST.b-Int ST.b-Int) ST.b-Int add-10 false x y m = inj₁ (refl , refl)
 
-    kind-int : (cB : ST.Base ST.∅ₖ (numtype-as-type NInt)) → kind cB ≡ k-reg
-    kind-int ST.b-Int = refl
-
-    win : ∀ (m : Mem) fsF → 2 ≤ fsF → AllocState.frame-slots (Mem.alloc m) ≡ fsF
-        → ∀ j′ → j′ < 2 → (j′ <ᵇ AllocState.frame-slots (Mem.alloc m)) ≡ true
-    win m fsF le refl j′ lt = T-true (j′ <ᵇ fsF) (<⇒<ᵇ (≤-trans lt le))
-
-    -- the add, by its two forms, either operand order
-    rx-add : ∀ {A B} n (e : SigOpSem A B) bA cB → IsAdd e
-           → ∀ (hf : Bool) x y (m : Mem) → LocState.halted (Mem.loc m) ≡ false
-           → (∀ j′ → j′ < 2 → (j′ <ᵇ AllocState.frame-slots (Mem.alloc m)) ≡ true)
-           → RegEx (sig (mk-info' n e bA cB)) (argsOf hf (SV-Lit fits-int x) (SV-Lit fits-int y)) m
-    rx-add n _ (ST.b-* ST.b-Int ST.b-Int) cB add-01 true  x y m hm bf = regEx _ _ m refl (kind-int cB) refl hm bf ≤-refl
-    rx-add n _ (ST.b-* ST.b-Int ST.b-Int) cB add-01 false x y m hm bf = regEx _ _ m refl (kind-int cB) refl hm bf ≤-refl
-    rx-add n _ (ST.b-* ST.b-Int ST.b-Int) cB add-10 true  x y m hm bf = regEx _ _ m refl (kind-int cB) refl hm bf ≤-refl
-    rx-add n _ (ST.b-* ST.b-Int ST.b-Int) cB add-10 false x y m hm bf = regEx _ _ m refl (kind-int cB) refl hm bf ≤-refl
-
-  -- ★ `MonoidArch.rx` with the frame's two slots assumed (the arch's fact: it computes the add inline)
-  rx2 : ∀ e (s : Sig) (hf : Bool) (fsF : ℕ) (h a : StoredValue FS) (m : Mem) → 2 ≤ fsF → isOp e s ≡ true → IntW h → IntW a
-      → LocState.halted (Mem.loc m) ≡ false → AllocState.frame-slots (Mem.alloc m) ≡ fsF → RegEx s (argsOf hf h a) m
-  rx2 plus (sig (mk-info' n e bA cB)) hf fsF h a m le iso (x , refl) (y , refl) hm fs =
-    rx-add n e bA cB (isOp-inv plus (sig (mk-info' n e bA cB)) iso) hf x y m hm (win m fsF le fs)
+  -- ★ `MonoidArch.rx`: the arch's add is a word SigOp (D816), so at any frame
+  rxW : ∀ e (s : Sig) (hf : Bool) (fsF : ℕ) (h a : StoredValue FS) (m : Mem) → isOp e s ≡ true → IntW h → IntW a
+      → LocState.halted (Mem.loc m) ≡ false → AllocState.frame-slots (Mem.alloc m) ≡ fsF → RegX s (argsOf hf h a) m
+  rxW plus (sig (mk-info' n e bA cB)) hf fsF h a m iso (x , refl) (y , refl) hm fs =
+    rx-add n e bA cB (isOp-inv plus (sig (mk-info' n e bA cB)) iso) hf x y m

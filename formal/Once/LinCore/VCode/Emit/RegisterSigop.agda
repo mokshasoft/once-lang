@@ -31,7 +31,7 @@ open import Data.Product.Base using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.Unit.Base using (⊤; tt)
 open import Data.Empty using (⊥; ⊥-elim)
 import Data.Nat
-open import Data.Sum.Base using (inj₁)
+open import Data.Sum.Base using (_⊎_; inj₁)
 open import Data.List.Relation.Unary.All using (All; []; _∷_)
 import Data.List.Relation.Unary.All.Properties
 open import Relation.Binary.PropositionalEquality.Core using (_≡_; _≢_; refl; sym; trans; cong; cong₂; subst)
@@ -98,6 +98,11 @@ module RegAns (ldConst : ∀ {b} → Lit b → AbstractInstr) where
   -- memory untouched: `VCode.Syntax.Step.wordRun`)
   RegD : Sig → List (StoredValue FS) → Set
   RegD s ws = present (decodeWs (SigOpInfo.baseA (Sig.info s)) ws) ≡ true
+
+  -- (plan 0.159 route 1) the add at the VCode step, at any frame: a word SigOp whose argument decodes (it steps with no
+  -- frame, D816), or the buffered run's facts (`RegEx`, in a frame holding its buffer)
+  RegX : Sig → List (StoredValue FS) → Mem → Set
+  RegX s ws m = (Step.pureW {FS} {ℕ} Data.Nat._≟_ ldConst s ≡ true × RegD s ws) ⊎ RegEx s ws m
 
   -- the answer is a literal
   private

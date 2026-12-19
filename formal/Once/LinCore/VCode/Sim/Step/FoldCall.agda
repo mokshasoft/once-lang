@@ -126,7 +126,7 @@ module SS {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   open Step {FS} {ℕ} Data.Nat._≟_ ldConst using (Env; Mem; module Mem; set; sets; gets; run; outOf)
   open Machine {FS} {ℕ} Data.Nat._≟_ ldConst fr using (VState; vstate; module VState; stepsS; findFn)
   open Once.LinCore.VCode.Emit.RegisterSigop fmt {FS} using (module RegAns)
-  open RegAns ldConst using (RegEx; rAns)
+  open RegAns ldConst using (RegX; rAns)
   open Once.LinCore.VCode.Arm.Monoid.Op fmt {FS} using (bitsF)
   open Width bitsF using (fromℤ)
 
@@ -155,12 +155,10 @@ module SS {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
 
   record MonoidArch : Set₁ where
     field
-      -- each table entry's register run (`VCode.Emit.RegisterResidue.regEx`: the arch's inline add, the buffer in the arm's frame)
-      -- (D739) in a frame of the add's two buffer slots: at fewer the gate faults (`VCode.Apex.OwedInstance.Rx.rx2`)
-      rx       : ∀ o (s : Sig) (hf : Bool) (fsF : ℕ) (h a : W) (m : Mem) → 2 ≤ fsF → isOp o s ≡ true → IntW h → IntW a
-               → LocState.halted (Mem.loc m) ≡ false → AllocState.frame-slots (Mem.alloc m) ≡ fsF → RegEx s (argsOf hf h a) m
-      -- every function's frame has them (the lowering's sizing: `VCode.Apex.OwedInstance.Fr.frL-2`)
-      fr2      : ∀ g → 2 ≤ fr g
+      -- each table entry's register run: a word SigOp, at any frame (route 1, `VCode.Apex.OwedInstance.Rx.rxW`), or the
+      -- buffered run's facts in a frame holding its buffer (`RegisterSigop.RegAns.RegX`)
+      rx       : ∀ o (s : Sig) (hf : Bool) (fsF : ℕ) (h a : W) (m : Mem) → isOp o s ≡ true → IntW h → IntW a
+               → LocState.halted (Mem.loc m) ≡ false → AllocState.frame-slots (Mem.alloc m) ≡ fsF → RegX s (argsOf hf h a) m
       -- a literal's load
       litW     : ∀ {b} → Lit b → W
       lit-out  : ∀ {b} (v : Lit b) m → LocState.halted (Mem.loc m) ≡ false → outOf (run (ldConst v) m) ≡ litW v
@@ -269,8 +267,8 @@ module SS {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
         wC = cellW (muLay F′) (wsz (LF∙ F′ (μt F′)))
         F  = monoidFoldFun (idx κ∈) wE wC (mfold c g₀ s hf)
         rx′ : ∀ h′ a m → IntW h′ → IntW a → LocState.halted (Mem.loc m) ≡ false → AllocState.frame-slots (Mem.alloc m) ≡ fr F
-            → RegEx s (argsOf hf h′ a) m
-        rx′ h′ a m ih ia hm fs = rx o s hf (fr F) h′ a m (fr2 F) iso ih ia hm fs
+            → RegX s (argsOf hf h′ a) m
+        rx′ h′ a m ih ia hm fs = rx o s hf (fr F) h′ a m iso ih ia hm fs
         rint′ : ∀ h′ a → IntW h′ → IntW a → IntW (rAns s (argsOf hf h′ a))
         rint′ h′ a = rint o s hf h′ a iso
         fF : findFn Pv (e-fn g) ≡ just F

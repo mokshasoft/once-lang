@@ -48,7 +48,7 @@ module B {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ
   open Machine {FS} {ℕ} Data.Nat._≟_ ldConst fr using (VState; vstate; stepsS; blockAt)
   open Once.LinCore.VCode.Sim.Names.N fmt ans bw {FS} ldConst using (set-miss; set-hit)
   open Once.LinCore.VCode.Emit.RegisterSigop fmt {FS} using (module RegAns)
-  open RegAns ldConst using (RegEx; rAns)
+  open RegAns ldConst using (RegX; rAns)
   open L {FS} U ncty wordOf ldConst fr P
 
   ----------------------------------------------------------------------
@@ -58,7 +58,7 @@ module B {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ
 
   module Body (s : Sig) (hFirst : Bool) (wE : ℕ) (g : Gen) (kW : W) (IntW : W → Set) (fsF : ℕ)
               (rx : ∀ h a m → IntW h → IntW a → LocState.halted (Mem.loc m) ≡ false → AllocState.frame-slots (Mem.alloc m) ≡ fsF
-                  → RegEx s (argsOf hFirst h a) m)
+                  → RegX s (argsOf hFirst h a) m)
               (rint : ∀ h a → IntW h → IntW a → IntW (rAns s (argsOf hFirst h a)))
               (frm : ℕ) (bl : List (VBlock ℕ)) (st : List (Machine.Susp {FS} {ℕ} Data.Nat._≟_ ldConst fr)) (wC : ℕ) (nb : VCode ℕ) where
     open Arm s hFirst wE g kW IntW fsF rx rint

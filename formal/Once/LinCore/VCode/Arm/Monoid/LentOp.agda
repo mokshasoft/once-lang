@@ -64,7 +64,7 @@ module LO {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
   open Once.LinCore.VCode.Sim.Names.N fmt ans bw {FS} ldConst using (set-miss; set-hit)
   open Once.LinCore.VCode.Machine.LoadCell.L fmt ans bw {FS} U ncty wordOf ldConst fr P using (ldM; ld-step)
   open Once.LinCore.VCode.Emit.RegisterSigop fmt {FS} using (module RegAns)
-  open RegAns ldConst using (RegEx; rAns)
+  open RegAns ldConst using (RegX; rAns)
   open Once.LinCore.VCode.Trace.Residue.VR fmt {FS} ldConst fr P using (Tr; tr-1; tr-straight)
   open Once.LinCore.VCode.Arm.Monoid.Trace.T fmt ans bw {FS} U ncty wordOf ldConst fr P using (tr-at; tr-then; op-res; gen-tr)
   open Lowering U ncty using (consHead; genNm; genRound)
@@ -76,7 +76,7 @@ module LO {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
 
   module LArm (s : Sig) (hFirst : Bool) (wE : ℕ) (g : Gen) (kW : W) (IntW : W → Set) (fsF : ℕ)
               (rx : ∀ h a m → IntW h → IntW a → LocState.halted (Mem.loc m) ≡ false → AllocState.frame-slots (Mem.alloc m) ≡ fsF
-                  → RegEx s (argsOf hFirst h a) m)
+                  → RegX s (argsOf hFirst h a) m)
               (rint : ∀ h a → IntW h → IntW a → IntW (rAns s (argsOf hFirst h a))) where
     open Arm s hFirst wE g kW IntW fsF rx rint using (ne; gen; accOf; gset; steps-then)
 

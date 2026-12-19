@@ -29,6 +29,7 @@ import Data.List.Relation.Unary.All
 open import Data.List.Relation.Unary.All using (All; []; _∷_)
 open import Data.Maybe.Base using (Maybe; just; nothing; maybe′)
 open import Data.Product.Base using (Σ; _×_; _,_; proj₁; proj₂)
+open import Data.Sum.Base using (inj₁; inj₂)
 open import Data.Empty using (⊥)
 open import Data.Unit.Base using (⊤; tt)
 open import Relation.Binary.PropositionalEquality.Core using (_≡_; _≢_; refl; sym; trans; cong; cong₂; subst)
@@ -80,7 +81,7 @@ module L {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ
   open Once.LinCore.VCode.Machine.LoadCell fmt ans bw using (module L)
   open Once.LinCore.VCode.Machine.LoadCell.L fmt ans bw {FS} U ncty wordOf ldConst fr P using (ldM; ld-step; step-run)
   open Once.LinCore.VCode.Emit.RegisterSigop fmt {FS} using (module RegAns)
-  open RegAns ldConst using (RegEx; rAns; module RegEx)
+  open RegAns ldConst using (RegEx; RegX; rAns; module RegEx)
   open FlatMachine {FS} using (tag-test)
   open Lowering U ncty using (consHead; genNm; genRound)
 
@@ -154,8 +155,9 @@ module L {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ
           (cong (maybe′ (λ ws → just (_ ∷ ws)) nothing) (trans (cong (maybe′ (λ w → maybe′ (λ ws → just (w ∷ ws)) nothing (gets e [])) nothing) ey) refl))
 
   -- (D816) the add's answer at the VCode step: the register value, a word SigOp's or the buffered run's (`RegEx`)
-  vr-word : ∀ s ws m → RegEx s ws m → proj₁ (vopRun s ws 1 m) ≡ rAns s ws ∷ []
-  vr-word s ws m X = go (pureW s) refl
+  vr-word : ∀ s ws m → RegX s ws m → proj₁ (vopRun s ws 1 m) ≡ rAns s ws ∷ []
+  vr-word s ws m (inj₁ (pw , _)) = cong (λ b → proj₁ (if b then wordRun s ws m else opRun s ws 1 m)) pw
+  vr-word s ws m (inj₂ X) = go (pureW s) refl
     where
       go : ∀ b → pureW s ≡ b → proj₁ (if b then wordRun s ws m else opRun s ws 1 m) ≡ rAns s ws ∷ []
       go true  _ = refl
@@ -163,7 +165,7 @@ module L {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ
 
   -- ★ the add: its answer named, the machine as the step leaves it
   op-step : ∀ frm bl c st s as r ws (e : Env) m → gets e as ≡ just ws → LocState.halted (Mem.loc m) ≡ false
-          → RegEx s ws m
+          → RegX s ws m
           → stepS P (vstate frm bl (vop s as (r ∷ []) ⨾ c) e m st) ≡ vstate frm bl c (set e r (rAns s ws)) (proj₂ (vopRun s ws 1 m)) st
   op-step frm bl c st s as r ws e m g h X =
     trans (step-run refl h)
@@ -240,8 +242,11 @@ module L {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ
   kept-ld m x w h = record { k-heap = λ _ → refl ; k-al = refl ; k-hlt = h ; k-log = refl ; k-flt = refl ; k-lft = refl }
 
   -- the add keeps it (a word SigOp leaves the memory, D816; the buffered run: `RegEx`, its buffer the frame's, the heap public)
-  kept-op : ∀ {s ws} m → LocState.halted (Mem.loc m) ≡ false → (X : RegEx s ws m) → Kept m (proj₂ (vopRun s ws 1 m))
-  kept-op {s} {ws} m h X = go (pureW s) refl
+  kept-op : ∀ {s ws} m → LocState.halted (Mem.loc m) ≡ false → (X : RegX s ws m) → Kept m (proj₂ (vopRun s ws 1 m))
+  kept-op {s} {ws} m h (inj₁ (pw , d)) =
+    subst (λ b → Kept m (proj₂ (if b then wordRun s ws m else opRun s ws 1 m))) (sym pw)
+      (subst (Kept m) (sym (cong (λ b → if b then m else faultM m) d)) (kept-refl m h))
+  kept-op {s} {ws} m h (inj₂ X) = go (pureW s) refl
     where
       open import Data.Unit using (tt)
       go : ∀ b → pureW s ≡ b → Kept m (proj₂ (if b then wordRun s ws m else opRun s ws 1 m))
@@ -301,7 +306,7 @@ module L {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ
 
   module Arm (s : Sig) (hFirst : Bool) (wE : ℕ) (g : Gen) (kW : W) (IntW : W → Set) (fsF : ℕ)
              (rx : ∀ h a m → IntW h → IntW a → LocState.halted (Mem.loc m) ≡ false → AllocState.frame-slots (Mem.alloc m) ≡ fsF
-                 → RegEx s (argsOf hFirst h a) m)
+                 → RegX s (argsOf hFirst h a) m)
              (rint : ∀ h a → IntW h → IntW a → IntW (rAns s (argsOf hFirst h a))) where
 
     ne : ∀ {a b} → a ≢ b → wE + a ≢ wE + b

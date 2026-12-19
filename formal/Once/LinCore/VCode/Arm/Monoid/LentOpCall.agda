@@ -67,7 +67,7 @@ module LOC {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Un
   open Machine {FS} {ℕ} Data.Nat._≟_ ldConst fr using (VState; vstate; stepS; stepsS; blockAt; findFn; susp; ∅; enterM)
   open Once.LinCore.VCode.Sim.Names.N fmt ans bw {FS} ldConst using (set-miss; set-hit)
   open Once.LinCore.VCode.Emit.RegisterSigop fmt {FS} using (module RegAns)
-  open RegAns ldConst using (RegEx; rAns)
+  open RegAns ldConst using (RegX; rAns)
   open Lowering U ncty using (genEntry; lentFoldFun)
   open L {FS} U ncty wordOf ldConst fr P
   open C {FS} U ncty wordOf ldConst fr P using (module NC; module Fn; litOf; ret-step; call-step)
@@ -81,7 +81,7 @@ module LOC {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Un
 
   module LFn (s : Sig) (hFirst : Bool) (wE : ℕ) (u : ℤ) (g : Gen) (IntW : W → Set) (fsF : ℕ)
              (rx : ∀ h a m → IntW h → IntW a → LocState.halted (Mem.loc m) ≡ false → AllocState.frame-slots (Mem.alloc m) ≡ fsF
-                 → RegEx s (argsOf hFirst h a) m)
+                 → RegX s (argsOf hFirst h a) m)
              (rint : ∀ h a → IntW h → IntW a → IntW (rAns s (argsOf hFirst h a)))
              (litW : ∀ {b} → Lit b → W)
              (lit-out  : ∀ {b} (v : Lit b) m → LocState.halted (Mem.loc m) ≡ false → outOf (run (ldConst v) m) ≡ litW v)
@@ -193,7 +193,7 @@ module LOC {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Un
 
   module Call (s : Sig) (hFirst : Bool) (wE : ℕ) (u : ℤ) (g : Gen) (IntW : W → Set) (F : VFun ℕ)
               (rx : ∀ h a m → IntW h → IntW a → LocState.halted (Mem.loc m) ≡ false → AllocState.frame-slots (Mem.alloc m) ≡ fr F
-                  → RegEx s (argsOf hFirst h a) m)
+                  → RegX s (argsOf hFirst h a) m)
               (rint : ∀ h a → IntW h → IntW a → IntW (rAns s (argsOf hFirst h a)))
               (litW : ∀ {b} → Lit b → W)
               (lit-out  : ∀ {b} (v : Lit b) m → LocState.halted (Mem.loc m) ≡ false → outOf (run (ldConst v) m) ≡ litW v)

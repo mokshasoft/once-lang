@@ -11,9 +11,8 @@
 -- start memory after `c-start` (`VCode.Apex.OwedInstance.Start.m₀`). Each fact below is
 -- `VCode.Sim.Base.Assembly.BB.Owed`'s field of its name, at this instance:
 --
---   * `arch` (`VCode.Sim.Step.FoldCall.MonoidArch`): the add on registers in a frame of two
---     (`Rx.rx2`), every `frL` frame
---     has two (`Fr.frL-2`), the literals and an `Int`'s word (`VCode.Arm.Monoid.Literal`),
+--   * `arch` (`VCode.Sim.Step.FoldCall.MonoidArch`): the add on registers, a word SigOp at any frame
+--     (`Rx.rxW`), the literals and an `Int`'s word (`VCode.Arm.Monoid.Literal`),
 --     the widths (`VCode.Apex.OwedMachine.bits`);
 --   * `o-lit`, `o-run₀`, `o-fs₀`, `o-start-log`, `o-fr`, `o-made`, `o-fn`
 --     (D739).
@@ -112,9 +111,8 @@ module I {Γ} (ds : Defs Γ) (f : LTm Γ One One)
 
     arch : MonoidArch
     arch = record
-      { rx       = Once.LinCore.VCode.Apex.OwedInstance.Rx.rx2 (fs-numerics Mach) (fs-ffi Mach) bw {Mach} (univ ds f) (ProgramW.ncty ds f (univ ds f) refl)
+      { rx       = Once.LinCore.VCode.Apex.OwedInstance.Rx.rxW (fs-numerics Mach) (fs-ffi Mach) bw {Mach} (univ ds f) (ProgramW.ncty ds f (univ ds f) refl)
                      wordOf ldConst fr Pv k ro
-      ; fr2      = Once.LinCore.VCode.Apex.OwedInstance.Fr.frL-2 (fs-numerics Mach) (fs-ffi Mach) bw
       ; litW     = Once.LinCore.VCode.Arm.Monoid.Literal.LL.litW Mach bw (univ ds f) (ProgramW.ncty ds f (univ ds f) refl) fr Pv
       ; lit-out  = Once.LinCore.VCode.Arm.Monoid.Literal.LL.lit-out Mach bw (univ ds f) (ProgramW.ncty ds f (univ ds f) refl) fr Pv
       ; lit-kept = Once.LinCore.VCode.Arm.Monoid.Literal.LL.lit-kept Mach bw (univ ds f) (ProgramW.ncty ds f (univ ds f) refl) fr Pv

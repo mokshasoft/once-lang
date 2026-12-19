@@ -109,7 +109,7 @@ module LOK {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   open Step {FS} {ℕ} Data.Nat._≟_ ldConst using (Env; Mem; module Mem; set; sets; gets)
   open Machine {FS} {ℕ} Data.Nat._≟_ ldConst fr using (VState; vstate; module VState; stepsS; findFn)
   open Once.LinCore.VCode.Emit.RegisterSigop fmt {FS} using (module RegAns)
-  open RegAns ldConst using (RegEx; rAns)
+  open RegAns ldConst using (RegX; rAns)
   open Once.LinCore.VCode.Arm.Monoid.Op fmt {FS} using (bitsF)
   open Once.LinCore.VCode.Arm.Monoid.Loop.L fmt ans bw {FS} U ncty wordOf ldConst fr Pv using (argsOf; genW; LSeg; LSegG; lseg-g; Freed; module Freed)
   open Once.LinCore.VCode.Arm.Monoid.Segment.S fmt ans bw {FS} U ncty wordOf ldConst fr Pv using (heads; vv-lseg; vv-nseg; freed-frm)
@@ -192,8 +192,8 @@ module LOK {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
         wE = wsz E
         Fn = lentFoldFun (idx κ∈) wE (mfold c g₀ s hf)
         rx′ : ∀ h′ a m → IntW h′ → IntW a → LocState.halted (Mem.loc m) ≡ false → AllocState.frame-slots (Mem.alloc m) ≡ fr Fn
-            → RegEx s (argsOf hf h′ a) m
-        rx′ h′ a m ih ia hm fs = rx o s hf (fr Fn) h′ a m (fr2 Fn) iso ih ia hm fs
+            → RegX s (argsOf hf h′ a) m
+        rx′ h′ a m ih ia hm fs = rx o s hf (fr Fn) h′ a m iso ih ia hm fs
         rint′ : ∀ h′ a → IntW h′ → IntW a → IntW (rAns s (argsOf hf h′ a))
         rint′ h′ a = rint o s hf h′ a iso
         fF : findFn Pv (e-fn g) ≡ just Fn
