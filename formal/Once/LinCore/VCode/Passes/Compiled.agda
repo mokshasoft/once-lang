@@ -18,10 +18,10 @@ open import Once.CCC.FrameSemantics using (FrameSemantics; fs-numerics; fs-ffi)
 module Once.LinCore.VCode.Passes.Compiled (FS : FrameSemantics) where
 
 open import Data.Bool.Base using (Bool)
-open import Data.List.Base using (List; length; map)
+open import Data.List.Base using (List; []; _∷_; length; map)
 open import Data.Nat.Base using (ℕ; suc; _+_)
 open import Data.Product.Base using (Σ; _×_; _,_; proj₁; proj₂)
-open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; subst; trans)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; subst; trans; cong₂)
 open import Relation.Nullary using (Dec)
 open import Once.CCC.Label using (EntryId)
 open import Once.CCC.Machine.SMCore using (AbstractTrace; RegOps)
@@ -38,6 +38,9 @@ import Once.LinCore.VCode.Compile.High
 import Once.LinCore.VCode.Compile.Lower
 import Once.LinCore.VCode.Emit.BoundsChosen
 import Once.LinCore.VCode.Emit.NoPush
+import Once.LinCore.VCode.Passes.AccId
+import Data.Maybe
+import Once.LinCore.VCode.Compile.Lower
 import Data.List.Relation.Unary.All
 
 -- ★ a program `im` is the emission of, at bounds it keeps (`N`: past its names' numbers)
@@ -104,3 +107,36 @@ opaque
     where
       n : ℕ
       n = length (Once.LinCore.Image.Universe.allK (fs-numerics FS) bw (Once.LinCore.Image.Universe.univ (fs-numerics FS) bw ds f))
+
+-- ★ (plan 0.159 route 1) what the compiler's image is the emission of: the loops taken over the accumulated program
+-- (`ImageAndFile.imageU`), its main the accumulated main — what `Passes.Owed` narrows `pass-sim` by
+opaque
+  unfolding compiled handed
+
+  compiled-VP : ∀ {Γ} (ds : Once.LinCore.Core.Syntax.Defs (fs-numerics FS) Γ)
+                  (f : Once.LinCore.Core.Syntax.LTm (fs-numerics FS) Γ Once.LinCore.Core.Syntax.One Once.LinCore.Core.Syntax.One) k ro
+              → Compiled.VP (compiled ds f k ro)
+                ≡ Once.LinCore.VCode.Compile.Emit.EmitAt.pickLoops (fs-numerics FS) ldConst k ro (λ _ → k)
+                    (Once.LinCore.VCode.Compile.Accumulate.ProgramA.aprog (fs-numerics FS) bw ds f (Once.LinCore.Image.Universe.univ (fs-numerics FS) bw ds f) refl)
+                    (Once.LinCore.VCode.Compile.Accumulate.ProgramA.aloops (fs-numerics FS) bw ds f (Once.LinCore.Image.Universe.univ (fs-numerics FS) bw ds f) refl)
+  compiled-VP ds f k ro = refl
+
+  compiled-main : ∀ {Γ} (ds : Once.LinCore.Core.Syntax.Defs (fs-numerics FS) Γ)
+                    (f : Once.LinCore.Core.Syntax.LTm (fs-numerics FS) Γ Once.LinCore.Core.Syntax.One Once.LinCore.Core.Syntax.One) k ro
+                → Compiled.mainF (compiled ds f k ro)
+                  ≡ Once.LinCore.VCode.Compile.Accumulate.ProgramA.mainA (fs-numerics FS) bw ds f (Once.LinCore.Image.Universe.univ (fs-numerics FS) bw ds f) refl
+  compiled-main ds f k ro = refl
+
+  -- ★ where no pass acts (no accumulating loop's entry, no loop form: decided in `Passes.Narrow`), the emitted program is
+  -- the lowering's (stated here, in the block that unfolds `compiled`: D700, no spelling compared from outside)
+  compiled-vp-eq : ∀ {Γ} (ds : Once.LinCore.Core.Syntax.Defs (fs-numerics FS) Γ) (f : Once.LinCore.Core.Syntax.LTm (fs-numerics FS) Γ Once.LinCore.Core.Syntax.One Once.LinCore.Core.Syntax.One) k ro
+                 → (Once.LinCore.VCode.Compile.Accumulate.ProgramA.entries (fs-numerics FS) bw ds f (Once.LinCore.Image.Universe.univ (fs-numerics FS) bw ds f) refl) ≡ [] → Once.LinCore.VCode.Passes.AccId.NoForms FS k ro (Once.LinCore.VCode.Compile.Lower.ProgramV.vloops (fs-numerics FS) bw ds f (Once.LinCore.Image.Universe.univ (fs-numerics FS) bw ds f) refl)
+                 → Compiled.VP (compiled ds f k ro) ≡ (Once.LinCore.VCode.Compile.Lower.ProgramV.vprog (fs-numerics FS) bw ds f (Once.LinCore.Image.Universe.univ (fs-numerics FS) bw ds f) refl)
+  compiled-vp-eq ds f k ro ne nf =
+    trans (cong₂ (Once.LinCore.VCode.Compile.Emit.EmitAt.pickLoops (fs-numerics FS) ldConst k ro (λ _ → k)) (Once.LinCore.VCode.Compile.Accumulate.ProgramA.aprog-eq (fs-numerics FS) bw ds f (Once.LinCore.Image.Universe.univ (fs-numerics FS) bw ds f) refl) (Once.LinCore.VCode.Compile.Accumulate.ProgramA.aloops-eq (fs-numerics FS) bw ds f (Once.LinCore.Image.Universe.univ (fs-numerics FS) bw ds f) refl))
+      (Once.LinCore.VCode.Passes.AccId.Gen.acc-id FS k ro proj₁ (λ e → proj₁ (proj₂ e)) (λ e → Data.Maybe.maybe′ (_∷ []) [] (proj₂ (proj₂ e))) (Once.LinCore.VCode.Compile.Lower.ProgramV.vprog (fs-numerics FS) bw ds f (Once.LinCore.Image.Universe.univ (fs-numerics FS) bw ds f) refl) (Once.LinCore.VCode.Compile.Lower.ProgramV.vloops (fs-numerics FS) bw ds f (Once.LinCore.Image.Universe.univ (fs-numerics FS) bw ds f) refl) (Once.LinCore.VCode.Compile.Accumulate.ProgramA.entries (fs-numerics FS) bw ds f (Once.LinCore.Image.Universe.univ (fs-numerics FS) bw ds f) refl) ne nf)
+
+  compiled-main-eq : ∀ {Γ} (ds : Once.LinCore.Core.Syntax.Defs (fs-numerics FS) Γ) (f : Once.LinCore.Core.Syntax.LTm (fs-numerics FS) Γ Once.LinCore.Core.Syntax.One Once.LinCore.Core.Syntax.One) k ro
+                   → (Once.LinCore.VCode.Compile.Accumulate.ProgramA.entries (fs-numerics FS) bw ds f (Once.LinCore.Image.Universe.univ (fs-numerics FS) bw ds f) refl) ≡ [] → Compiled.mainF (compiled ds f k ro) ≡ (Once.LinCore.VCode.Compile.Lower.ProgramV.mainV (fs-numerics FS) bw ds f (Once.LinCore.Image.Universe.univ (fs-numerics FS) bw ds f) refl)
+  compiled-main-eq ds f k ro ne =
+    trans (Once.LinCore.VCode.Compile.Accumulate.ProgramA.mainA-eq (fs-numerics FS) bw ds f (Once.LinCore.Image.Universe.univ (fs-numerics FS) bw ds f) refl) (Once.LinCore.VCode.Passes.AccId.Gen.main-id FS k ro proj₁ (λ e → proj₁ (proj₂ e)) (λ e → Data.Maybe.maybe′ (_∷ []) [] (proj₂ (proj₂ e))) (Once.LinCore.VCode.Compile.Lower.ProgramV.mainV (fs-numerics FS) bw ds f (Once.LinCore.Image.Universe.univ (fs-numerics FS) bw ds f) refl) (Once.LinCore.VCode.Compile.Accumulate.ProgramA.entries (fs-numerics FS) bw ds f (Once.LinCore.Image.Universe.univ (fs-numerics FS) bw ds f) refl) ne)

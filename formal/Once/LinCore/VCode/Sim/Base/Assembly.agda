@@ -143,7 +143,7 @@ module BB {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   open Once.LinCore.VCode.Sim.Contract.VR fmt ans bw {FS} ds f ldConst fr wordOf ι
          (λ {s} {x} {y₀} {tp} {L} {L′} → o-op {s} {x} {y₀} {tp} {L} {L′})
          (λ {s} {x} {tp} {L} {L′} → o-opend {s} {x} {tp} {L} {L′}) using (lo; VHalt; flatOf; AgAt; KIn; module Whole)
-  open Once.LinCore.VCode.Machine.FrameCoversCode.F fmt bw {FS} ldConst fr using (FitS; FitF; Made; made-fit; all-fit; start-fit)
+  open Once.LinCore.VCode.Machine.FrameCoversCode.F fmt bw {FS} ldConst fr using (FitS; FitF; fit-all; start-fit)
   open Agree {FS} (Program.U ds f) wordOf using (Agrees)
   open Once.LinCore.VCode.Sim.Base.Relation.BR fmt ans bw {FS} ds f ldConst fr wordOf using (BaseR; base; module BaseR; module L)
   open L Pv using (Land; land)
@@ -225,10 +225,8 @@ module BB {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
       -- (D722) the start's reservation is main's frame
       o-fs₀       : FrameOK v₀
       o-start-log : LocState.ev-log (lo v₀) ≡ []
-      -- (D736/D541) the sizing gives each function at least its own reservation, and the program's
-      -- functions are the lowering's (`mkFun`: the reservation their code's need), so the frame covers the code
-      o-fr        : ∀ g → Made g → VFun.frame g ≤ fr g
-      o-made      : All Made Pv
+      -- (route 1) the sizing covers every function's code (the emitted one: `VCode.Machine.FrameOf.fit-frOf`)
+      o-fit       : ∀ g → FitF g
       o-arm : ArmLands
       -- (D724) a key no recognised sum fold's, nor another arm's: the functions hold its block's own lowering under its index's name
       o-fn : ∀ {σ′ : BSig} {κ : Key σ′} (p : (σ′ , κ) ∈ allK (univ ds f)) → NotSum κ → NotArm κ
@@ -335,8 +333,8 @@ module BB {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
     baseSim = record
       { start₀     = start-base m₀ o-run₀ o-fs₀
       ; start-log₀ = o-start-log
-      ; start-fit₀ = start-fit (rootFun r-main) (made-fit (rootFun r-main) refl (o-fr (rootFun r-main) refl))
-      ; prog-fit₀  = all-fit Pv o-made o-fr
+      ; start-fit₀ = start-fit (rootFun r-main) (o-fit (rootFun r-main))
+      ; prog-fit₀  = fit-all o-fit Pv
       ; step₀      = λ st inv kin b ag fσ → step-elim cases st inv kin b ag fσ
       ; end-out₀   = end-out
       ; no-halted₀ = no-halted₀ }

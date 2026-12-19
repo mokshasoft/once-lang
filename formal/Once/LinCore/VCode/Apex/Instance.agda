@@ -14,7 +14,7 @@
 --   * `arch` (`VCode.Sim.Step.FoldCall.MonoidArch`): the add on registers, a word SigOp at any frame
 --     (`Rx.rxW`), the literals and an `Int`'s word (`VCode.Arm.Monoid.Literal`),
 --     the widths (`VCode.Apex.OwedMachine.bits`);
---   * `o-lit`, `o-run₀`, `o-fs₀`, `o-start-log`, `o-fr`, `o-made`, `o-fn`
+--   * `o-lit`, `o-run₀`, `o-fs₀`, `o-start-log`, `o-fit` (route 1: at the emitted sizing), `o-fn`
 --     (D739).
 ------------------------------------------------------------------------
 
@@ -61,6 +61,8 @@ import Once.LinCore.VCode.Apex.OwedInstance
 import Once.LinCore.VCode.Apex.OwedMachine
 import Once.LinCore.VCode.Arm.Monoid.Literal
 import Once.LinCore.VCode.Sim.Step.FoldCall
+import Once.LinCore.VCode.Passes.Compiled
+import Once.LinCore.VCode.Machine.FrameOf
 
 module I {Γ} (ds : Defs Γ) (f : LTm Γ One One)
          -- the emission's register count and the arch's register SigOps (`VCode.Compile.Emit.Emit`)
@@ -76,8 +78,17 @@ module I {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   -- `VCode.Sim.Base.Assembly.BB`'s statements (`Case`: `Land … Pv`, `KIn`) at the concrete names would otherwise reduce
   -- through the lowering when a record field's type is elaborated: past 3.5 GB in `VCode.Apex.BaseSimulation`)
   opaque
+    -- (plan 0.159 route 1) the lowering's program runs at the EMITTED sizing (`EmitAt.Prog.frOf` over the compiler's
+    -- bounds and free functions, `Passes.Compiled.compiled`): no sizing stage stands between it and the emitted program
     fr : VFun ℕ → ℕ
-    fr = Once.LinCore.VCode.Apex.OwedInstance.Fr.frL (fs-numerics Mach) (fs-ffi Mach) bw
+    fr = Once.LinCore.VCode.Compile.Emit.EmitAt.Prog.frOf (fs-numerics Mach) ldConst k ro
+           (Once.LinCore.VCode.Passes.Compiled.Compiled.H (Once.LinCore.VCode.Passes.Compiled.compiled Mach ds f k ro))
+           (Once.LinCore.VCode.Passes.Compiled.Compiled.free (Once.LinCore.VCode.Passes.Compiled.compiled Mach ds f k ro))
+
+    fr-eq : fr ≡ Once.LinCore.VCode.Compile.Emit.EmitAt.Prog.frOf (fs-numerics Mach) ldConst k ro
+                   (Once.LinCore.VCode.Passes.Compiled.Compiled.H (Once.LinCore.VCode.Passes.Compiled.compiled Mach ds f k ro))
+                   (Once.LinCore.VCode.Passes.Compiled.Compiled.free (Once.LinCore.VCode.Passes.Compiled.compiled Mach ds f k ro))
+    fr-eq = refl
 
     Pv : List (VFun ℕ)
     Pv = Once.LinCore.VCode.Sim.Owed.Function.F.Prog (fs-numerics Mach) (fs-ffi Mach) bw {Mach} ds f ldConst fr wordOf
@@ -136,14 +147,11 @@ module I {Γ} (ds : Defs Γ) (f : LTm Γ One One)
     o-start-log : LocState.ev-log (locOf {Mach} ldConst fr (Once.LinCore.VCode.Sim.Base.MainEnd.EB.vstart (fs-numerics Mach) (fs-ffi Mach) bw {Mach} ds f ldConst fr wordOf Pv m₀)) ≡ []
     o-start-log = Once.LinCore.VCode.Apex.OwedInstance.Start.o-start-log (fs-numerics Mach) (fs-ffi Mach) bw {Mach} ds f ldConst fr wordOf Pv entry-frame entry-regs image
 
-    o-fr : ∀ g → Once.LinCore.VCode.Machine.FrameCoversCode.F.Made (fs-numerics Mach) bw {Mach} ldConst fr g → VFun.frame g ≤ fr g
-    o-fr g _ = Once.LinCore.VCode.Apex.OwedInstance.Fr.frL-covers (fs-numerics Mach) (fs-ffi Mach) bw g
-
-    o-made : All (Once.LinCore.VCode.Machine.FrameCoversCode.F.Made (fs-numerics Mach) bw {Mach} ldConst fr) Pv
-    -- (D700: `made-prog`'s list is spelled over `VCode.Apex.OwedInstance.Made`'s module copies, `Pv` over `VCode.Sim.Owed.Function.F`'s;
-    -- comparing the two spellings evaluates the universe's evidence, 148 s. `made-funs` at metas unifies
-    -- with `Pv`'s own `funsOf` term instead: 77 ms)
-    o-made = Once.LinCore.VCode.Apex.OwedInstance.Made.made-funs (fs-numerics Mach) (fs-ffi Mach) bw {Mach} ds f ldConst fr _ _ _
+    -- (route 1) the emitted sizing covers every function's code (`VCode.Machine.FrameOf.fit-frOf`)
+    o-fit : ∀ g → Once.LinCore.VCode.Machine.FrameCoversCode.F.FitF (fs-numerics Mach) bw {Mach} ldConst fr g
+    o-fit = Once.LinCore.VCode.Machine.FrameOf.FO.fit-frOf (fs-numerics Mach) bw {Mach} ldConst k ro
+              (Once.LinCore.VCode.Passes.Compiled.Compiled.H (Once.LinCore.VCode.Passes.Compiled.compiled Mach ds f k ro))
+              (Once.LinCore.VCode.Passes.Compiled.Compiled.free (Once.LinCore.VCode.Passes.Compiled.compiled Mach ds f k ro))
 
     o-fn : ∀ {σ′ : BSig} {κ : Key σ′} (p : (σ′ , κ) ∈ allK (univ ds f)) → NotSum κ → NotArm κ
          → Machine.findFn {Mach} {ℕ} Data.Nat._≟_ ldConst fr Pv (e-fn (nameOf (idx p)))

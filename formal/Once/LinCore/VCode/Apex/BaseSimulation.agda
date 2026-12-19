@@ -93,8 +93,7 @@ module Apex {Γ} (ds : Defs Γ) (f : LTm Γ One One)
     ; o-run₀      = Once.LinCore.VCode.Apex.Instance.I.o-run₀ Mach bw ds f k ro entry-frame entry-regs image
     ; o-fs₀       = Once.LinCore.VCode.Apex.Instance.I.o-fs₀ Mach bw ds f k ro entry-frame entry-regs image
     ; o-start-log = Once.LinCore.VCode.Apex.Instance.I.o-start-log Mach bw ds f k ro entry-frame entry-regs image
-    ; o-fr        = Once.LinCore.VCode.Apex.Instance.I.o-fr Mach bw ds f k ro entry-frame entry-regs image
-    ; o-made      = Once.LinCore.VCode.Apex.Instance.I.o-made Mach bw ds f k ro entry-frame entry-regs image
+    ; o-fit       = Once.LinCore.VCode.Apex.Instance.I.o-fit Mach bw ds f k ro entry-frame entry-regs image
     ; o-fn        = Once.LinCore.VCode.Apex.Instance.I.o-fn Mach bw ds f k ro entry-frame entry-regs image
     ; o-tfn       = Once.LinCore.VCode.Apex.Instance.I.o-tfn Mach bw ds f k ro entry-frame entry-regs image
     ; o-arm       = Once.LinCore.VCode.Shape.OwedArmLands.Lands.arm-lands Mach bw ds f k ro ι (λ {s} {x} {y₀} {tp} {L} {L′} → o-op {s} {x} {y₀} {tp} {L} {L′}) (λ {s} {x} {tp} {L} {L′} → o-opend {s} {x} {tp} {L} {L′}) entry-frame entry-regs image }

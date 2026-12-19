@@ -279,5 +279,10 @@ module F {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInstr) (
   all-fit (g ∷ gs) (mg ∷ ms) le = made-fit g mg (le g mg) ∷ all-fit gs ms le
 
   -- the start: a function at its entry, nothing suspended
+  -- (route 1) a sizing covering every function's code covers every program's (`VCode.Machine.FrameOf.fit-frOf`)
+  fit-all : (∀ g → FitF g) → ∀ P → All FitF P
+  fit-all fa []       = []
+  fit-all fa (g ∷ gs) = fa g ∷ fit-all fa gs
+
   start-fit : ∀ g {e : Env} {m : Mem} → FitF g → FitS (vstate (fr g) (VFun.blocks g) (VFun.entry g) e m [])
   start-fit g (ne , nb) = fitS ne nb []

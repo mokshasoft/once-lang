@@ -28,7 +28,7 @@ open import Data.List.Membership.Propositional using (_∈_)
 open import Data.List using (List; []; _∷_; _++_; length; map; upTo)
 open import Data.Maybe using (Maybe; just; nothing; _>>=_)
 open import Data.Product using (_×_; _,_; proj₁; proj₂)
-open import Relation.Binary.PropositionalEquality using (_≡_)
+open import Relation.Binary.PropositionalEquality using (_≡_; refl)
 open import Once.Spec.Name using (CanonicalName)
 open import Once.CCC.Label using (e-fn)
 open import Once.LinCore.Core.Syntax fmt
@@ -232,3 +232,14 @@ module ProgramA {Γ} (ds : Defs Γ) (f : LTm Γ One One) (V : Univ) (eV : univ d
 
   aloops : List (List (VFun ℕ))
   aloops = vloops ++ map (λ e → Data.Maybe.maybe′ (_∷ []) [] (proj₂ (proj₂ e))) entries
+
+  -- (plan 0.159 route 1, `VCode.Passes.Narrow`) their spellings, at a variable universe (D700: instantiated, never
+  -- compared by evaluating the concrete program)
+  aprog-eq : aprog ≡ map (siteF (map proj₁ entries)) vprog ++ map (λ e → proj₁ (proj₂ e)) entries
+  aprog-eq = refl
+
+  aloops-eq : aloops ≡ vloops ++ map (λ e → Data.Maybe.maybe′ (_∷ []) [] (proj₂ (proj₂ e))) entries
+  aloops-eq = refl
+
+  mainA-eq : mainA ≡ siteF (map proj₁ entries) mainV
+  mainA-eq = refl
