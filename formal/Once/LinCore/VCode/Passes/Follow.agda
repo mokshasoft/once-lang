@@ -87,7 +87,7 @@ module _ {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInstr) w
                                   ; ctrl = λ N → subst (λ x → CtrlsAt fr P N v ≤ x) (sym (Data.Nat.Properties.+-identityʳ (CtrlsAt fr P N v))) (Data.Nat.Properties.≤-refl)
                                   ; tr = λ N t → t }
 
-  -- (plan 0.159 route 1) no pass: the same sizing, program and start, up to equations (`Passes.Owed`, over `Passes.Narrow`)
+  -- (plan 0.159 route 1) no pass: the same sizing, program and start, up to equations (`Passes.Owed`, where `Passes.Compiled.noPass?` holds)
   pass-eq : ∀ {fr fr′ P P′ v v′} (e : fr ≡ fr′) → P ≡ P′ → subst St e v ≡ v′ → PassSim fr fr′ P P′ v v′
   pass-eq refl refl refl = pass-refl
 

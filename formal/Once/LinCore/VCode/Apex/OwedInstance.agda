@@ -4,15 +4,12 @@
 ------------------------------------------------------------------------
 -- Once.LinCore.VCode.Apex.OwedInstance (was `VOwedApex`, T4b) — plan 0.159 R2b: ★ THE INSTANCE'S FACTS that
 -- `VCode.Sim.Base.Assembly.BB.Owed` asks at the apex, for the concrete instance: the program
--- `VCode.Lowering.FindFunction.FB.Prog` (main, then `ProgramV.funsOf`'s functions), the lowering's own
--- sizing `Fr.frL` (plan 0.159 P1: not the emission's), and main's start memory after the emission's
--- first instruction (`c-start`, over master's start state).
+-- `VCode.Lowering.FindFunction.FB.Prog` (main, then `ProgramV.funsOf`'s functions) and main's start memory after the
+-- emission's first instruction (`c-start`, over master's start state). (Route 1: the sizing is the emission's,
+-- `Apex.Instance.I.fr`, its fit `Machine.FrameOf.fit-frOf`.)
 --
---   * `o-made` (D736): every function of the program is `mkFun`'s
---     (`made-prog`), by refl per builder.
---   * `o-fr` (D541/D736): the sizing covers every function's reservation (`frL-covers`).
 --   * `o-run₀`, `o-start-log`, `o-fs₀` (D721/D722/D728/D729): at the start
---     memory `Start.m₀`, by refl.
+--     memory `Start.m₀`, by refl; `start-at`: it is the emission's start (`Emit.Start.Start.v₀`).
 --   * `arch`'s register add (`MonoidArch.rx`): a word SigOp, at any frame (`Rx.rxW`, route 1).
 ------------------------------------------------------------------------
 
@@ -68,10 +65,11 @@ open import Once.LinCore.CoreOpt.Recognise.Table fmt using (isOp; isOp-inv)
 open import Once.LinCore.CoreOpt.IsAdd fmt using (IsAdd; add-01; add-10)
 open import Once.LinCore.VCode.Layers fmt ans bw using (locOf)
 import Once.LinCore.VCode.Compile.Emit
-import Once.LinCore.VCode.Image.FunctionsWalk
 import Once.LinCore.VCode.Machine.FrameCoversCode
 import Once.LinCore.VCode.Sim.Relation
 import Once.LinCore.VCode.Sim.Base.MainEnd
+import Once.LinCore.VCode.Emit.Start
+import Once.LinCore.VCode.Compile.Lower
 import Once.LinCore.VCode.Emit.RegisterResidue
 import Once.LinCore.VCode.Emit.RegisterSigop
 import Once.LinCore.VCode.Arm.Monoid.Op
@@ -80,36 +78,6 @@ import Once.LinCore.VCode.Arm.Monoid.Loop
 ------------------------------------------------------------------------
 -- ★ o-fr: the lowering's sizing covers every function's reservation, and has the two slots the register add reads
 ------------------------------------------------------------------------
-
--- (plan 0.159 P1) the lowering's machine runs at its own sizing, not the emission's: the machine is frame-polymorphic,
--- and the emission's sizing (`VCode.Compile.Emit.EmitAt.Prog.frOf`) gives a function that pushes no frame at all, so it
--- covers no reservation. The emitted program's run is related to this one by the passes' `VCode.Passes.Follow.PassSim`,
--- each at its own sizing.
-module Fr where
-  frL : VFun ℕ → ℕ
-  frL g = 2 ⊔ VFun.frame g
-
-  frL-covers : ∀ g → VFun.frame g ≤ frL g
-  frL-covers g = m≤n⊔m 2 (VFun.frame g)
-
-------------------------------------------------------------------------
--- ★ o-made: the program's functions are `mkFun`'s
-------------------------------------------------------------------------
-
-module Made {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
-            (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → ℕ) where
-  open ProgramW ds f (univ ds f) refl using (U; ncty; blocks-all)
-  open ProgramV ds f (univ ds f) refl using (funsOf; mainV)
-  open In U using (BIn)
-  open Once.LinCore.VCode.Machine.FrameCoversCode.F fmt bw {FS} ldConst fr using (Made)
-
-  -- (the walk over the program's functions: `VCode.Image.FunctionsWalk`)
-  made-funs : ∀ ks (es : All BIn ks) j → All Made (funsOf ks es j)
-  made-funs = Once.LinCore.VCode.Image.FunctionsWalk.Walk.q-funs fmt bw ds f Made (λ _ _ _ _ → refl)
-
-  -- ★★ o-made, at `Pv = VCode.Lowering.FindFunction.FB.Prog` (= `mainV ∷ funsOf (allK U) blocks-all 0`)
-  made-prog : All Made (mainV ∷ funsOf (allK U) blocks-all 0)
-  made-prog = refl ∷ made-funs (allK U) blocks-all 0
 
 ------------------------------------------------------------------------
 -- ★ o-run₀, o-start-log, o-fs₀: main's start memory
@@ -122,7 +90,7 @@ module Start {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   open ProgramV ds f (univ ds f) refl using (mainV)
   open FlatMachine {FS} using (FlatState; module FlatState; mkFlat; flat-exec-instr)
   open Step {FS} {ℕ} Data.Nat._≟_ ldConst using (Mem; mem; module Mem)
-  open Once.LinCore.VCode.Sim.Base.MainEnd.EB fmt ans bw {FS} ds f ldConst fr wordOf Pv using (vstart)
+  open Once.LinCore.VCode.Sim.Base.MainEnd.EB fmt ans bw {FS} ds f ldConst fr wordOf Pv using (vstart; vstart-at)
   open Once.LinCore.VCode.Sim.Relation.R fmt ans bw {FS} ds f ldConst fr wordOf using (FrameOK; Ctr)
 
   -- master's start (`Start.StartR.start-fs`): outside every frame, nothing in the heap or the log,
@@ -138,6 +106,13 @@ module Start {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   -- ★ the VCode machine's start memory: the flat machine's after its first step
   m₀ : Mem
   m₀ = mem (FlatState.floc fs₁) (FlatState.falloc fs₁)
+
+  -- ★ (plan 0.159 route 1) the start is the emission's (`Emit.Start.Start.v₀`) at main = any universe equation's `mainV`
+  -- and this image (a user at another spelling of the universe instantiates `eV` only, D700)
+  start-at : ∀ V (eV : univ ds f ≡ V) (VP : List (VFun ℕ)) (k : ℕ) (ro : RegOps) (H : Once.Spec.Name.CanonicalName → ℕ)
+           → vstart m₀ ≡ Once.LinCore.VCode.Emit.Start.Start.v₀ fmt ans bw {FS} ldConst fr VP k ro H image
+                           (Once.LinCore.VCode.Compile.Lower.ProgramV.mainV fmt bw ds f V eV) entry-frame entry-regs
+  start-at .(univ ds f) refl VP k ro H = vstart-at (univ ds f) refl m₀
 
   o-run₀ : LocState.halted (locOf {FS} ldConst fr (vstart m₀)) ≡ false
   o-run₀ = refl

@@ -112,6 +112,18 @@ module Start {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInst
                              (cong (λ b → just (instr-ctrl (c-start b start-stack-words))) (sym fq))) ∷ []
 
 ------------------------------------------------------------------------
+-- ★ (plan 0.159 route 1) the start at another sizing equal to this one's, another image (`c-start` reads none), program
+-- and names (unread): `Apex.Instance.I.start-eq`
+------------------------------------------------------------------------
+
+resize : ∀ {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInstr) {fr₁ fr₂ : VFun ℕ → ℕ} (e : fr₁ ≡ fr₂)
+           (VP VP′ : List (VFun ℕ)) (k : ℕ) (ro : RegOps) (H H′ : Once.Spec.Name.CanonicalName → ℕ) (image image′ : AbstractTrace)
+           (mF : VFun ℕ) (ef : FrameSemantics.Frame FS) (er : Registers FS)
+       → subst (Machine.VState {FS} {ℕ} Data.Nat._≟_ ldConst) e (Start.v₀ {FS} ldConst fr₁ VP k ro H image mF ef er)
+         ≡ Start.v₀ {FS} ldConst fr₂ VP′ k ro H′ image′ mF ef er
+resize ldConst refl VP VP′ k ro H H′ image image′ mF ef er = refl
+
+------------------------------------------------------------------------
 -- ★ the initial `Live`: main's frame related at the start
 ------------------------------------------------------------------------
 

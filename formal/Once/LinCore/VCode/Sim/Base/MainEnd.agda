@@ -48,6 +48,7 @@ open import Once.LinCore.VCode.Syntax fmt using (VFun; module VFun; leave; modul
 open import Once.LinCore.VCode.Lowering.PointLowering fmt bw using (module At)
 open import Once.LinCore.VCode.Layers fmt ans bw using (locOf)
 import Once.LinCore.VCode.Sim.Relation
+import Once.LinCore.VCode.Compile.Lower
 import Once.LinCore.VCode.Sim.Base.Relation
 import Once.LinCore.VCode.Machine.LoadCell
 import Once.LinCore.VCode.Sim.Words
@@ -93,6 +94,14 @@ module EB {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   -- ★ the start: main's function at its entry, nothing bound, nothing suspended
   vstart : Mem → VState
   vstart m₀ = vstate (fr mainV) (VFun.blocks mainV) (VFun.entry mainV) ∅ m₀ []
+
+  -- (plan 0.159 route 1) the start at ANY universe equation's main (`Compile.Lower.ProgramV`'s, the original): a user at
+  -- another spelling of the universe instantiates `eV` only (D700; `Apex.OwedInstance.Start.start-at`)
+  vstart-at : ∀ V (eV : univ ds f ≡ V) (m : Mem)
+            → vstart m ≡ vstate (fr (Once.LinCore.VCode.Compile.Lower.ProgramV.mainV fmt bw ds f V eV))
+                                (VFun.blocks (Once.LinCore.VCode.Compile.Lower.ProgramV.mainV fmt bw ds f V eV))
+                                (VFun.entry (Once.LinCore.VCode.Compile.Lower.ProgramV.mainV fmt bw ds f V eV)) ∅ m []
+  vstart-at .(univ ds f) refl m = refl
 
   private
     no-le : 1 ≤ 0 → ⊥

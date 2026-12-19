@@ -6,7 +6,7 @@
 -- FACTS, named once, away from `VCode.Sim.Base.Assembly`'s cone (loading it leaves `VCode.Apex.BaseSimulation`
 -- no heap to spare). The instance: a machine `Mach` (the core's format and
 -- answers its own), its literal load and words (`Machine.Literals`), the
--- lowering's own sizing (`VCode.Apex.OwedInstance.Fr.frL`), the lowering's program
+-- emitted sizing (`EmitAt.Prog.frOf`, route 1: `fr`, `fr-eq`), the lowering's program
 -- (`VCode.Sim.Owed.Function.F.Prog`, the recognised folds found by `find-fold`) and main's
 -- start memory after `c-start` (`VCode.Apex.OwedInstance.Start.m₀`). Each fact below is
 -- `VCode.Sim.Base.Assembly.BB.Owed`'s field of its name, at this instance:
@@ -28,7 +28,7 @@ open import Data.List.Membership.Propositional using (_∈_)
 open import Data.List.Relation.Unary.All using (All; _∷_)
 open import Data.Maybe.Base using (just)
 open import Data.Product.Base using (_,_)
-open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; trans; cong; subst)
 open import Once.LinCore.Core.FlatTypes using (Base)
 open import Once.CCC.FrameSemantics using (FrameSemantics; fs-numerics; fs-ffi)
 open import Once.CCC.Machine.SMCore
@@ -63,6 +63,8 @@ import Once.LinCore.VCode.Arm.Monoid.Literal
 import Once.LinCore.VCode.Sim.Step.FoldCall
 import Once.LinCore.VCode.Passes.Compiled
 import Once.LinCore.VCode.Machine.FrameOf
+import Once.LinCore.VCode.Emit.Start
+import Once.LinCore.VCode.Compile.Lower
 
 module I {Γ} (ds : Defs Γ) (f : LTm Γ One One)
          -- the emission's register count and the arch's register SigOps (`VCode.Compile.Emit.Emit`)
@@ -111,6 +113,28 @@ module I {Γ} (ds : Defs Γ) (f : LTm Γ One One)
        → Machine.findFn {Mach} {ℕ} Data.Nat._≟_ ldConst fr Pv (e-fn (nameOf (idx q)))
          ≡ just (Lowering.lentFoldFun (univ ds f) (ProgramW.ncty ds f (univ ds f) refl) (idx q) (wsz E) r)
     fL = Once.LinCore.VCode.Sim.Owed.Function.F.find-lent (fs-numerics Mach) (fs-ffi Mach) bw {Mach} ds f ldConst fr wordOf
+
+  -- ★ (plan 0.159 route 1) the lowering's program is the simulation's (`Sim.Owed.Function.F.Prog`; `Passes.Compiled.prog-vp`
+  -- relates it to the emitted one) and its start the emission's at the emitted sizing, at any image and any main that is a
+  -- universe equation's `mainV` (`Passes.Compiled.compiled-main-eq` gives one): `Passes.Owed.pass-sim`'s `pass-eq fr-eq …`.
+  -- (D700: nothing here compares the program across two spellings of the universe; `fr` stays sealed)
+  opaque
+    unfolding Pv m₀
+
+    Pv-def : Pv ≡ Once.LinCore.VCode.Sim.Owed.Function.F.Prog (fs-numerics Mach) (fs-ffi Mach) bw {Mach} ds f ldConst fr wordOf
+    Pv-def = refl
+
+    start-eq : ∀ (VP′ : List (VFun ℕ)) (image′ : AbstractTrace) V (eV : univ ds f ≡ V) (mainF′ : VFun ℕ) → mainF′ ≡ (Once.LinCore.VCode.Compile.Lower.ProgramV.mainV (fs-numerics Mach) bw ds f V eV)
+             → subst (Machine.VState {Mach} {ℕ} Data.Nat._≟_ ldConst) fr-eq
+                 (Once.LinCore.VCode.Sim.Base.MainEnd.EB.vstart (fs-numerics Mach) (fs-ffi Mach) bw {Mach} ds f ldConst fr wordOf Pv m₀)
+               ≡ Once.LinCore.VCode.Emit.Start.Start.v₀ (fs-numerics Mach) (fs-ffi Mach) bw {Mach} ldConst (Once.LinCore.VCode.Compile.Emit.EmitAt.Prog.frOf (fs-numerics Mach) ldConst k ro (Once.LinCore.VCode.Passes.Compiled.Compiled.H (Once.LinCore.VCode.Passes.Compiled.compiled Mach ds f k ro)) (Once.LinCore.VCode.Passes.Compiled.Compiled.free (Once.LinCore.VCode.Passes.Compiled.compiled Mach ds f k ro)))
+                   VP′ k ro (Once.LinCore.VCode.Passes.Compiled.Compiled.H (Once.LinCore.VCode.Passes.Compiled.compiled Mach ds f k ro)) image′ mainF′ entry-frame entry-regs
+    start-eq VP′ image′ V eV .(Once.LinCore.VCode.Compile.Lower.ProgramV.mainV (fs-numerics Mach) bw ds f V eV) refl =
+      trans (cong (subst (Machine.VState {Mach} {ℕ} Data.Nat._≟_ ldConst) fr-eq)
+                  (Once.LinCore.VCode.Apex.OwedInstance.Start.start-at (fs-numerics Mach) (fs-ffi Mach) bw {Mach} ds f ldConst fr wordOf Pv
+                     entry-frame entry-regs image V eV VP′ k ro (Once.LinCore.VCode.Passes.Compiled.Compiled.H (Once.LinCore.VCode.Passes.Compiled.compiled Mach ds f k ro))))
+            (Once.LinCore.VCode.Emit.Start.resize (fs-numerics Mach) (fs-ffi Mach) bw {Mach} ldConst fr-eq VP′ VP′ k ro
+               (Once.LinCore.VCode.Passes.Compiled.Compiled.H (Once.LinCore.VCode.Passes.Compiled.compiled Mach ds f k ro)) (Once.LinCore.VCode.Passes.Compiled.Compiled.H (Once.LinCore.VCode.Passes.Compiled.compiled Mach ds f k ro)) image image′ (Once.LinCore.VCode.Compile.Lower.ProgramV.mainV (fs-numerics Mach) bw ds f V eV) entry-frame entry-regs)
 
   -- the fold arm's target facts' record, at the instance
   MonoidArch : Set₁

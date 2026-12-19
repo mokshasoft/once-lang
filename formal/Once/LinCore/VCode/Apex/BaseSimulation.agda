@@ -5,8 +5,8 @@
 -- Once.LinCore.VCode.Apex.BaseSimulation (was `VApex`, T4b) — plan 0.159 R2b: ★ THE BASE SIMULATION AT THE APEX
 -- INSTANCE. `VCode.Sim.Base.Assembly.BB` applied where the accepted apex facts (D739) are
 -- proved: a machine `Mach` (the core's format and answers its own), its
--- literal load and words (`Machine.Literals`), the lowering's own sizing
--- (`VCode.Apex.OwedInstance.Fr.frL`), the lowering's program (`VCode.Sim.Owed.Function.F.Prog`, the
+-- literal load and words (`Machine.Literals`), the emitted sizing
+-- (`EmitAt.Prog.frOf`, route 1: `Apex.Instance.I.fr`), the lowering's program (`VCode.Sim.Owed.Function.F.Prog`, the
 -- recognised folds found by `find-fold`) and main's start memory after
 -- `c-start` (`VCode.Apex.OwedInstance.Start.m₀`).
 --

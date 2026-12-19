@@ -51,6 +51,7 @@ open import Once.LinCore.CoreOpt.Recognise.Store fmt using (StoreMap; storeFold?
 open import Once.LinCore.CoreOpt.Recognise.LentInversion fmt using (LentInv; lent-case; lent-op; lent-nat; lentRead-inv)
 open import Once.LinCore.LabelsI fmt ans bw using (nameOf-inj)
 import Once.LinCore.VCode.Lowering.FindFunction
+import Once.LinCore.VCode.Compile.Lower
 import Once.LinCore.VCode.Lowering.BlockChoice
 import Once.LinCore.VCode.Sim.Relation
 
@@ -94,6 +95,12 @@ module F {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   -- ★ D749: it is the compiler's `ProgramV.vprog` (`GV.prog≡` at `refl`)
   Prog≡vprog : Prog ≡ vprog
   Prog≡vprog = GV.prog≡ ds f (univ ds f) refl
+
+  -- ★ (plan 0.159 route 1) the same at ANY universe equation, its `vprog` the original's (`Compile.Lower.ProgramV`):
+  -- a user at another spelling of the universe (`Passes.Compiled.prog-vp`) instantiates it, comparing `eV`'s `refl`
+  -- only — the program is never compared across two spellings of `univ` (D700)
+  Prog-at : ∀ V (eV : univ ds f ≡ V) → Prog ≡ Once.LinCore.VCode.Compile.Lower.ProgramV.vprog fmt bw ds f V eV
+  Prog-at .(univ ds f) refl = Prog≡vprog
 
   private
     e-fn-inj : ∀ {a b} → e-fn a ≡ e-fn b → a ≡ b

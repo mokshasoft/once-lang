@@ -27,7 +27,7 @@ open import Data.Nat.Base using (ℕ)
 open import Data.List.Base using ([])
 open import Data.List.Membership.Propositional using (_∈_)
 open import Data.Bool.Base using (true)
-open import Relation.Binary.PropositionalEquality.Core using (_≡_)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl)
 open import Once.SigOp.Info using (SigOpInfo)
 open import Once.LinCore.Core.FlatTypes using (Base)
 open import Once.CCC.FrameSemantics using (FrameSemantics; fs-numerics; fs-ffi)
@@ -45,6 +45,7 @@ import Once.LinCore.Events.BudgetSound
 import Once.LinCore.VCode.Layers
 import Once.LinCore.VCode.Apex.BaseSimulation
 import Once.LinCore.VCode.Apex.Instance
+import Once.LinCore.VCode.Sim.Base.MainEnd
 import Once.LinCore.VCode.Trace.LoweredWithTrace
 
 module W {Γ} (ds : Defs Γ) (f : LTm Γ One One)
@@ -73,3 +74,15 @@ module W {Γ} (ds : Defs Γ) (f : LTm Γ One One)
                (λ {s} {x} {y₀} {tp} {L} {L′} → Once.LinCore.Machine.Op.OM.Dispatch.o-op Mach bw (Program.U ds f) wordOf w-int w-float decl {s} {x} {y₀} {tp} {L} {L′})
                (λ {s} {x} {tp} {L} {L′} → Once.LinCore.Machine.Op.OM.Dispatch.o-opend Mach bw (Program.U ds f) wordOf w-int w-float decl {s} {x} {tp} {L} {L′})
                entry-frame entry-regs []
+
+  -- (plan 0.159 route 1) the run's program and start: the instance's (`Passes.Owed.pass-sim` narrows by them)
+  vprog-is : Once.LinCore.VCode.Layers.VLowered.vprog (Once.LinCore.VCode.Trace.LoweredWithTrace.T.VLoweredT.V vloweredT)
+           ≡ Once.LinCore.VCode.Apex.Instance.I.Pv Mach bw ds f k ro entry-frame entry-regs []
+  vprog-is = refl
+
+  v-start-is : Once.LinCore.VCode.Layers.VLowered.v-start (Once.LinCore.VCode.Trace.LoweredWithTrace.T.VLoweredT.V vloweredT)
+             ≡ Once.LinCore.VCode.Sim.Base.MainEnd.EB.vstart (fs-numerics Mach) (fs-ffi Mach) bw {Mach} ds f ldConst
+                 (Once.LinCore.VCode.Apex.Instance.I.fr Mach bw ds f k ro entry-frame entry-regs []) wordOf
+                 (Once.LinCore.VCode.Apex.Instance.I.Pv Mach bw ds f k ro entry-frame entry-regs [])
+                 (Once.LinCore.VCode.Apex.Instance.I.m₀ Mach bw ds f k ro entry-frame entry-regs [])
+  v-start-is = refl

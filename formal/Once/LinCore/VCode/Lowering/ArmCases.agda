@@ -7,7 +7,7 @@
 -- arm, the walk back (`backCode`: its function where the expressions lower to a word each, else the fallback) or the
 -- image's code (`lowBlock`). Every schema is
 -- `mkFun (e-fn (nameOf j)) …`, so any property of such a function (`Named`) and of the fallback holds of the arm:
--- proved here once, for every property (its name, `FindFunction`; its return word, `FunctionsWalk`). So for a lent
+-- proved here once, for every property (its name, `FindFunction`). So for a lent
 -- fold's arm (`lentArmOr`) and a tree's free (`treeFreeOr`), and for any block's function: `blockFun-p`.
 ------------------------------------------------------------------------
 

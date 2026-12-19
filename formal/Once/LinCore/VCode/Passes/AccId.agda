@@ -3,7 +3,7 @@
 
 ------------------------------------------------------------------------
 -- Once.LinCore.VCode.Passes.AccId — plan 0.159 route 1: the accumulation and the loops taken are the identity where no
--- pass acts (over ANY program: `Passes.Compiled.compiled-vp-eq` instantiates it, `Passes.Narrow` decides it).
+-- pass acts (over ANY program: `Passes.Compiled.compiled-vp-eq` instantiates it, `Passes.Compiled.noPass?` decides it).
 ------------------------------------------------------------------------
 
 {-# OPTIONS --guardedness #-}
