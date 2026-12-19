@@ -41,7 +41,8 @@ import Once.CCC.Codegen.AllocExpandChain
 open LocState using (heapMem)
 open AllocState using (block-size; freed)
 
-module AE = AbstractExec {FS}
+private
+  module AE = AbstractExec {FS}
 
 private
   ≡ᵇ-refl : ∀ r → (r ≡ᵇ r) ≡ true

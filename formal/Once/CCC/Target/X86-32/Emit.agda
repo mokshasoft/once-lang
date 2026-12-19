@@ -23,7 +23,7 @@ open import Once.CCC.Target.X86-32.Syntax
 ------------------------------------------------------------------------
 
 -- Register rendering is shared with the arith backend (Plan 0.55).
-open import Once.Target.X86-32.PhysReg using (showReg)
+open import Once.Target.X86-32.PhysReg using (showReg; showReg8)
 
 ------------------------------------------------------------------------
 -- Memory operands (AT&T syntax)
@@ -57,6 +57,14 @@ showOperand (imm n) = "$" ++ showNat n
 -- Instructions (AT&T syntax: src, dst order; `l` = 32-bit operand size)
 ------------------------------------------------------------------------
 
+showCc : Cc → String
+showCc cc-e  = "e"
+showCc cc-ne = "ne"
+showCc cc-l  = "l"
+showCc cc-ge = "ge"
+showCc cc-g  = "g"
+showCc cc-le = "le"
+
 showInstr : Instr → String
 showInstr (mov dst src)  = "    movl " ++ showOperand src ++ ", " ++ showOperand dst
 showInstr (lea r m)      = "    leal " ++ showMem m ++ ", " ++ showReg r
@@ -64,13 +72,24 @@ showInstr (add dst src)  = "    addl " ++ showOperand src ++ ", " ++ showOperand
 showInstr (sub dst src)  = "    subl " ++ showOperand src ++ ", " ++ showOperand dst
 showInstr (sbb dst src)  = "    sbbl " ++ showOperand src ++ ", " ++ showOperand dst
 -- D762: `imull src, dst` (an immediate source: GNU as's `imul $n, r` = `imul $n, r, r`)
+showInstr cltd           = "    cltd"
+showInstr (setcc c r)    = "    set" ++ showCc c ++ " " ++ showReg8 r
+showInstr (movzb d s)    = "    movzbl " ++ showReg8 s ++ ", " ++ showReg d
+showInstr (idiv src)     = "    idivl " ++ showOperand src
 showInstr (imul r src)   = "    imull " ++ showOperand src ++ ", " ++ showReg r
+showInstr (imul3 d a n) = "    imull $" ++ showNat n ++ ", " ++ showReg a ++ ", " ++ showReg d
+showInstr (imul1 r) = "    imull " ++ showReg r
+showInstr (sar r n) = "    sarl $" ++ showNat n ++ ", " ++ showReg r
+showInstr (leai d a k) = "    leal " ++ showMem (base+disp a k) ++ ", " ++ showReg d
+showInstr (leax d b i s k) =
+  "    leal " ++ showNat k ++ "(" ++ showReg b ++ "," ++ showReg i ++ "," ++ showNat s ++ "), " ++ showReg d
 showInstr (cmp op1 op2)  = "    cmpl " ++ showOperand op2 ++ ", " ++ showOperand op1
 showInstr (test op1 op2) = "    testl " ++ showOperand op2 ++ ", " ++ showOperand op1
 showInstr (jmp (reg r))  = "    jmp *" ++ showReg r
 showInstr (jmp (mem m))  = "    jmp *" ++ showMem m
 showInstr (jmp (imm n))  = "    jmp " ++ showNat n
 showInstr (jne n)        = "    jne " ++ labelSym n
+showInstr (jcc c n)      = "    j" ++ showCc c ++ " " ++ labelSym n
 showInstr (je n)         = "    je "  ++ labelSym n
 showInstr (call (reg r)) = "    call *" ++ showReg r
 showInstr (call (mem m)) = "    call *" ++ showMem m
@@ -87,6 +106,9 @@ showInstr ud2            = "    ud2"
 showInstr jbe-fwd        = "    jbe 1f"
 showInstr local-1        = "1:"
 showInstr jbe-fwd2       = "    jbe 2f"
+showInstr jb-fwd2        = "    jb 2f"
+showInstr je-fwd3        = "    je 3f"
+showInstr local-3        = "3:"
 showInstr local-2        = "2:"
 showInstr (label n)      = labelSym n ++ ":"
 showInstr (mov-code r n) = "    movl $" ++ thunkSym n ++ ", " ++ showReg r

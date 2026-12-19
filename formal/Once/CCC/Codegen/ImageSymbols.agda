@@ -28,7 +28,7 @@ open SigOpInfo using (name)
 open import Once.Target.Symbol using (once-symbol-path)
 import Data.Nat
 open import Once.CCC.Machine.SMCore
-  using (AbstractInstr; AbstractTrace; FlatCtrl; module Room; instr-ctrl; instr-sigop; instr-room; Place; p-slot; p-at; p-rec; Src; s-reg; s-word; s-addr-slot; s-addr-at; s-tag; s-const; s-code; instr-load; instr-store; c-label; c-jmp; c-branch-tag-zero; c-branch-reg; c-entry; c-ret; c-call-fn; c-start; c-leave; instr-reg-op; r-sigop)
+  using (AbstractInstr; AbstractTrace; FlatCtrl; module Room; instr-ctrl; instr-sigop; instr-room; Place; p-slot; p-at; p-rec; Src; s-reg; s-word; s-addr-slot; s-addr-at; s-tag; s-const; s-code; instr-load; instr-store; c-label; c-jmp; c-branch-tag-zero; c-branch-reg; c-entry; c-ret; c-call-fn; c-start; c-leave; c-push; c-pop; c-push-at; c-keep; c-call-top; instr-reg-op; r-sigop; ListOp; l-take; l-give; l-bump; l-bumpt; l-fits; l-room; l-link; instr-list)
 open import Once.Target.SymbolFresh using (host-leave-symbol; host-exhausted-symbol; alloc-record-symbol)
 
 -- The program's portable entry (plan 0.123 C.5): the Host's `enter` (Linux:
@@ -47,6 +47,11 @@ ctrl-defs (c-ret _)                 = []
 ctrl-defs (c-call-fn _)             = []
 ctrl-defs (c-start _ _)               = []
 ctrl-defs c-leave                   = []
+ctrl-defs (c-push _)                = []
+ctrl-defs (c-pop _)                 = []
+ctrl-defs (c-push-at _ _)           = []
+ctrl-defs (c-keep _)                = []
+ctrl-defs (c-call-top _)            = []
 
 ctrl-refs : FlatCtrl → List String
 ctrl-refs (c-jmp n)                 = labelSym (once n) ∷ []
@@ -60,6 +65,12 @@ ctrl-refs c-leave                   = host-leave-symbol ∷ []
 ctrl-refs (c-label _)               = []
 ctrl-refs (c-entry _ _)             = []
 ctrl-refs (c-ret _)                 = []
+-- (a push's own check, against the frontier's register)
+ctrl-refs (c-push _)                = host-exhausted-symbol ∷ []
+ctrl-refs (c-push-at _ _)           = host-exhausted-symbol ∷ []
+ctrl-refs (c-keep _)                = []
+ctrl-refs (c-call-top f)            = labelSym (callee (e-fn f)) ∷ []
+ctrl-refs (c-pop _)                 = []
 
 instr-defs : AbstractInstr → List String
 instr-defs (instr-ctrl c) = ctrl-defs c
@@ -93,11 +104,23 @@ src-refs (s-tag _)       = []
 src-refs (s-const _ _)   = []
 src-refs (s-code n)      = thunkSym n ∷ []
 
+-- plan 0.159 C3: a list instruction that checks room calls the Host's `once_exhausted` when there is
+-- none (the fit at a loop's end reads the limit in the record); the others are expanded before
+list-refs : ListOp → List String
+list-refs (l-bumpt _ _) = host-exhausted-symbol ∷ []
+list-refs l-fits        = alloc-record-symbol ∷ host-exhausted-symbol ∷ []
+list-refs (l-room _)    = host-exhausted-symbol ∷ []
+list-refs (l-take _ _)  = []
+list-refs (l-give _ _)  = []
+list-refs (l-bump _ _)  = []
+list-refs (l-link _ h)  = place-refs (p-rec h)
+
 instr-refs : AbstractInstr → List String
 instr-refs (instr-ctrl c)           = ctrl-refs c
 instr-refs (instr-sigop si)         = once-symbol-path (name si) ∷ []
 instr-refs (instr-load s _)         = src-refs s
 instr-refs (instr-store _ p)        = place-refs p
+instr-refs (instr-list o)           = list-refs o
 -- plan 0.123 A.4: the room check calls the Host's `once_exhausted` when it fails.
 -- (D488 (a3): each part of a check reads the limit in the record, then may call; a part of
 -- no words has no code, D485. D491: the stack part first, as it may lower the limit

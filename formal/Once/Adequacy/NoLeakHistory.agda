@@ -95,7 +95,7 @@ import Data.Bool
 module NF = Once.Adequacy.NoLeakFrees FS
 
 Allocates : FlatState → ℕ → ℕ → Set
-Allocates fs₀ k r = Σ ℕ (λ n → Executes fs₀ k (instr-alloc-heap n)) × next-heap-ref (falloc (at fs₀ k)) ≡ r
+Allocates fs₀ k r = Σ ℕ (λ n → Executes fs₀ k (instr-alloc-heap ar n)) × next-heap-ref (falloc (at fs₀ k)) ≡ r
 
 Frees : FlatState → ℕ → ℕ → Set
 Frees fs₀ k r = Σ ℕ (λ n → Executes fs₀ k (instr-free-heap n)) × heapRefOf (readReg (LocState.regs (floc (at fs₀ k))) Input1) ≡ just r

@@ -8,28 +8,32 @@
 -- riscv64's `zero` ignores one), a run of a list of instructions (`Steps`), what a run keeps besides
 -- the registers (`Same`), and one lemma per instruction. ★ `chain-run`: from a state whose operand
 -- registers hold the chain's words, the code leaves the chain in `d`. It keeps every register but
--- `d`, the spare and the literal register `spareL` (D762: a `*` by a literal is formed there).
+-- `d`, the spare and the literal register `spareL` (D762: a `*`, and (prototype) a `/`, `%` or compare, by a
+-- literal is formed there): riscv's ops write no other register, so no per-op clobber set.
 -- riscv64 instantiates it.
 ------------------------------------------------------------------------
 
 module Once.Arith.Machine.ThreeAddrRun where
 
-open import Data.Nat.Base using (ℕ)
+open import Data.Nat.Base using (ℕ; suc; _<_)
 open import Data.Integer.Base using (+_)
 open import Data.Bool using (true; false; if_then_else_; _∨_)
 open import Data.Unit.Base using (tt)
 open import Data.List.Base using (List; []; _∷_; _++_)
 open import Data.Product.Base using (Σ; _×_; _,_; proj₁; proj₂)
-open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; cong; cong₂; sym; trans)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; cong; cong₂; sym; trans; subst)
 import Once.Spec.Word as OnceWord
-open import Once.Arith.Machine.Chain using (chain; cadd; csub; cmul; lword; limm)
-open import Once.Arith.Machine.ChainSem using (leafW; opW; restW; chainW; LeafOK; RestOK; ChainOK)
+open import Once.Arith.Machine.Chain using (chain; cadd; csub; cmul; cdiv; crem; ccmp; lword; limm)
+open import Once.Arith.CmpOp using (cmp-bit)
+open import Once.Arith.Machine.ChainSem using (leafW; opW; restW; chainW; LeafOK; RestOK; ChainOK; leafW-below; opW-below)
 open import Once.Arith.Machine.ThreeAddr using (ThreeAddrArch; module ThreeAddr)
 
 record ThreeAddrSem (A : ThreeAddrArch) : Set₁ where
   open ThreeAddrArch A
   field
     bits  : ℕ
+    -- (decision 3) the width is at least a bit, so a chain's words stay words (`ChainSem.opW-below`)
+    bits-wide : Σ ℕ (λ b → bits ≡ suc b)
     S     : Set
     get   : S → Reg → ℕ
     Dst   : Reg → Set
@@ -57,6 +61,14 @@ record ThreeAddrSem (A : ThreeAddrArch) : Set₁ where
                 × (get s′ t ≡ get s a) × (∀ r → eqR r t ≡ false → get s′ r ≡ get s r) × Same s s′)
     mulR-step : ∀ s t a b → Dst t → Σ S (λ s′ → Steps s (mulR t a b ∷ []) s′
                 × (get s′ t ≡ OnceWord.Width._⊗_ bits (get s a) (get s b)) × (∀ r → eqR r t ≡ false → get s′ r ≡ get s r) × Same s s′)
+    -- (prototype, plan 0.165) `div`, `rem` (total: D055's `/ˢ`, `%ˢ`) and the compare's sequence, into `t`
+    divR-step : ∀ s t a b → Dst t → Σ S (λ s′ → Steps s (divR t a b ∷ []) s′
+                × (get s′ t ≡ OnceWord.Width._/ˢ_ bits (get s a) (get s b)) × (∀ r → eqR r t ≡ false → get s′ r ≡ get s r) × Same s s′)
+    remR-step : ∀ s t a b → Dst t → Σ S (λ s′ → Steps s (remR t a b ∷ []) s′
+                × (get s′ t ≡ OnceWord.Width._%ˢ_ bits (get s a) (get s b)) × (∀ r → eqR r t ≡ false → get s′ r ≡ get s r) × Same s s′)
+    -- (decision 3) on words (D397): `sub; seqz` and the signed compares read them at the width
+    cmpR-step : ∀ s o t a b → Dst t → get s a < OnceWord.Width.modulus bits → get s b < OnceWord.Width.modulus bits → Σ S (λ s′ → Steps s (cmpR o t a b) s′
+                × (get s′ t ≡ cmp-bit bits o (get s a) (get s b)) × (∀ r → eqR r t ≡ false → get s′ r ≡ get s r) × Same s s′)
     -- the literal register takes a write, and is not the spare
     dst-spareL   : Dst spareL
     spare-spareL : eqR spare spareL ≡ false
@@ -101,9 +113,18 @@ module Run {A : ThreeAddrArch} (M : ThreeAddrSem A) where
     same : Same s post
     same = proj₂ (proj₂ (proj₂ (proj₂ x)))
 
-  -- operand register `i` holds the word `lv i`
+  -- operand register `i` holds the word `lv i`, a word (D397: below the modulus)
   LV : S → List Reg → (ℕ → ℕ) → ℕ → Set
-  LV s rs lv i = get s (nth rs i) ≡ lv i
+  LV s rs lv i = (get s (nth rs i) ≡ lv i) × (lv i < OnceWord.Width.modulus bits)
+
+  -- a leaf's word is a word
+  leafB : ∀ s rs lv l → LeafOK (LV s rs lv) l → leafW bits lv l < OnceWord.Width.modulus bits
+  leafB s rs lv (lword i) h = leafW-below bits (proj₁ bits-wide) (proj₂ bits-wide) lv (lword i) (proj₂ h)
+  leafB s rs lv (limm n)  h = leafW-below bits (proj₁ bits-wide) (proj₂ bits-wide) lv (limm n) tt
+
+  -- the bound, carried over an equal word
+  below≡ : ∀ {x y} → x ≡ y → y < OnceWord.Width.modulus bits → x < OnceWord.Width.modulus bits
+  below≡ e h = subst (λ z → z < OnceWord.Width.modulus bits) (sym e) h
 
   NoSpare : List Reg → ℕ → Set
   NoSpare rs i = eqR (nth rs i) spare ≡ false
@@ -128,42 +149,55 @@ module Run {A : ThreeAddrArch} (M : ThreeAddrSem A) where
   mvIn-run : ∀ s t a → Dst t → Into s s (mvIn t a) t (get s a)
   mvIn-run s t a dt = mvJ s t a (eqR a t) dt refl
 
-  -- one operation, `t := a op l`, with `l`'s word read in `s` (`a` not the literal register)
-  opOn-run : ∀ rs lv s t a o l → Dst t → eqR a spareL ≡ false → LeafOK (LV s rs lv) l
-           → Into s s (opOn rs t a (o , l)) t (opW bits o (get s a) (leafW bits lv l))
-  opOn-run rs lv s t a cadd (lword j) dt na h = one (cong (OnceWord.Width._⊕_ bits (get s a)) h) (addR-step s t a (nth rs j) dt)
-  opOn-run rs lv s t a csub (lword j) dt na h = one (cong (OnceWord.Width._⊖_ bits (get s a)) h) (subR-step s t a (nth rs j) dt)
-  opOn-run rs lv s t a cmul (lword j) dt na h = one (cong (OnceWord.Width._⊗_ bits (get s a)) h) (mulR-step s t a (nth rs j) dt)
-  opOn-run rs lv s t a cadd (limm n)  dt na h = one refl (addN-step s t a n dt)
-  opOn-run rs lv s t a csub (limm n)  dt na h = one refl (subN-step s t a n dt)
-  opOn-run rs lv s t a cmul (limm n)  dt na h =
-    O.post x₂ , steps-++ (O.run x₁) (O.run x₂)
-      , trans (O.wrote x₂) (cong₂ (OnceWord.Width._⊗_ bits) (O.kept x₁ a na) (O.wrote x₁))
+  -- the literal into the literal register, then an op of `a` and it into `t`
+  lit-op : ∀ s t a n (f : ℕ → ℕ → ℕ) {is} → Dst t → eqR a spareL ≡ false
+         → (∀ s′ → get s′ a ≡ get s a → get s′ spareL ≡ OnceWord.Width.fromℤ bits (+ n) → One s′ is t (f (get s′ a) (get s′ spareL)))
+         → Into s s (liN spareL n ∷ is) t (f (get s a) (OnceWord.Width.fromℤ bits (+ n)))
+  lit-op s t a n f dt na k =
+    let x₁ = liN-step s spareL n dst-spareL
+        x₂ = k (O.post x₁) (O.kept x₁ a na) (O.wrote x₁)
+    in O.post x₂ , steps-++ (O.run x₁) (O.run x₂)
+      , trans (O.wrote x₂) (cong₂ f (O.kept x₁ a na) (O.wrote x₁))
       , (λ r et el → trans (O.kept x₂ r et) (O.kept x₁ r el)) , same-trans (O.same x₁) (O.same x₂)
-    where
-      x₁ = liN-step s spareL n dst-spareL
-      x₂ = mulR-step (O.post x₁) t a spareL dt
+
+  -- one operation, `t := a op l`, with `l`'s word read in `s` (`a` not the literal register)
+  opOn-run : ∀ rs lv s t a o l → Dst t → eqR a spareL ≡ false → get s a < OnceWord.Width.modulus bits → LeafOK (LV s rs lv) l
+           → Into s s (opOn rs t a (o , l)) t (opW bits o (get s a) (leafW bits lv l))
+  opOn-run rs lv s t a cadd (lword j) dt na ba h = one (cong (OnceWord.Width._⊕_ bits (get s a)) (proj₁ h)) (addR-step s t a (nth rs j) dt)
+  opOn-run rs lv s t a csub (lword j) dt na ba h = one (cong (OnceWord.Width._⊖_ bits (get s a)) (proj₁ h)) (subR-step s t a (nth rs j) dt)
+  opOn-run rs lv s t a cmul (lword j) dt na ba h = one (cong (OnceWord.Width._⊗_ bits (get s a)) (proj₁ h)) (mulR-step s t a (nth rs j) dt)
+  opOn-run rs lv s t a cadd (limm n)  dt na ba h = one refl (addN-step s t a n dt)
+  opOn-run rs lv s t a csub (limm n)  dt na ba h = one refl (subN-step s t a n dt)
+  opOn-run rs lv s t a cmul (limm n)  dt na ba h = lit-op s t a n (OnceWord.Width._⊗_ bits) dt na (λ s′ _ _ → mulR-step s′ t a spareL dt)
+  opOn-run rs lv s t a cdiv (lword j) dt na ba h = one (cong (OnceWord.Width._/ˢ_ bits (get s a)) (proj₁ h)) (divR-step s t a (nth rs j) dt)
+  opOn-run rs lv s t a crem (lword j) dt na ba h = one (cong (OnceWord.Width._%ˢ_ bits (get s a)) (proj₁ h)) (remR-step s t a (nth rs j) dt)
+  opOn-run rs lv s t a cdiv (limm n)  dt na ba h = lit-op s t a n (OnceWord.Width._/ˢ_ bits) dt na (λ s′ _ _ → divR-step s′ t a spareL dt)
+  opOn-run rs lv s t a crem (limm n)  dt na ba h = lit-op s t a n (OnceWord.Width._%ˢ_ bits) dt na (λ s′ _ _ → remR-step s′ t a spareL dt)
+  opOn-run rs lv s t a (ccmp o) (lword j) dt na ba h = one (cong (cmp-bit bits o (get s a)) (proj₁ h)) (cmpR-step s o t a (nth rs j) dt ba (below≡ (proj₁ h) (proj₂ h)))
+  opOn-run rs lv s t a (ccmp o) (limm n)  dt na ba h = lit-op s t a n (cmp-bit bits o) dt na (λ s′ ea el → cmpR-step s′ o t a spareL dt (below≡ ea ba) (below≡ el (leafB s rs lv (limm n) tt)))
 
   -- a leaf that does not read `t`, after a run that wrote only `t` and the literal register
   leaf-kept : ∀ rs lv s₀ s t l → Kept s₀ s t → readsL rs t l ≡ false → LeafOK (NoSpL rs) l → LeafOK (LV s₀ rs lv) l
             → LeafOK (LV s rs lv) l
-  leaf-kept rs lv s₀ s t (lword i) kp rl nl h = trans (kp (nth rs i) rl nl) h
+  leaf-kept rs lv s₀ s t (lword i) kp rl nl h = trans (kp (nth rs i) rl nl) (proj₁ h) , proj₂ h
   leaf-kept rs lv s₀ s t (limm n)  kp rl nl h = tt
 
   opsOn-run : ∀ rs lv s₀ s t os acc → Dst t → eqR t spareL ≡ false → Same s₀ s → Kept s₀ s t → get s t ≡ acc
+            → acc < OnceWord.Width.modulus bits
             → RestOK (LV s₀ rs lv) os → RestOK (NoSpL rs) os → readsR rs t os ≡ false
             → Into s₀ s (opsOn rs t os) t (restW bits lv acc os)
-  opsOn-run rs lv s₀ s t []             acc dt tl sm kp g _          _          _  = s , steps-[] , g , kp , sm
-  opsOn-run rs lv s₀ s t ((o , l) ∷ os) acc dt tl sm kp g (hl , hos) (nl , nos) rd =
+  opsOn-run rs lv s₀ s t []             acc dt tl sm kp g ab _          _          _  = s , steps-[] , g , kp , sm
+  opsOn-run rs lv s₀ s t ((o , l) ∷ os) acc dt tl sm kp g ab (hl , hos) (nl , nos) rd =
     M₂.post , steps-++ M₁.run M₂.run , M₂.wrote , M₂.kept , M₂.same
     where
       rl = proj₁ (∨-false (readsL rs t l) (readsR rs t os) rd)
       ros = proj₂ (∨-false (readsL rs t l) (readsR rs t os) rd)
-      m₁ = opOn-run rs lv s t t o l dt tl (leaf-kept rs lv s₀ s t l kp rl nl hl)
+      m₁ = opOn-run rs lv s t t o l dt tl (below≡ g ab) (leaf-kept rs lv s₀ s t l kp rl nl hl)
       module M₁ = I m₁
       m₂ = opsOn-run rs lv s₀ M₁.post t os (opW bits o acc (leafW bits lv l)) dt tl
              (same-trans sm M₁.same) (λ r e el → trans (M₁.kept r e el) (kp r e el))
-             (trans M₁.wrote (cong (λ x → opW bits o x (leafW bits lv l)) g)) hos nos ros
+             (trans M₁.wrote (cong (λ x → opW bits o x (leafW bits lv l)) g))
+             (opW-below bits (proj₁ bits-wide) (proj₂ bits-wide) o acc (leafW bits lv l) ab (leafB s₀ rs lv l hl)) hos nos ros
       module M₂ = I m₂
 
   -- the chain's first operand and its operations, into `t`
@@ -172,21 +206,22 @@ module Run {A : ThreeAddrArch} (M : ThreeAddrSem A) where
              → Into s s (firstC rs t f os) t (chainW bits lv (chain f os))
   firstC-run rs lv s t (lword i) [] dt tl hf _ _ _ _ =
     let x = mvIn-run s t (nth rs i) dt
-    in proj₁ x , proj₁ (proj₂ x) , trans (proj₁ (proj₂ (proj₂ x))) hf , proj₂ (proj₂ (proj₂ x))
+    in proj₁ x , proj₁ (proj₂ x) , trans (proj₁ (proj₂ (proj₂ x))) (proj₁ hf) , proj₂ (proj₂ (proj₂ x))
   firstC-run rs lv s t (lword i) ((o , l) ∷ os) dt tl hf (hl , hos) nf (nl , nos) rd =
     M₂.post , steps-++ M₁.run M₂.run , M₂.wrote , M₂.kept , M₂.same
     where
-      m₁ = opOn-run rs lv s t (nth rs i) o l dt nf hl
+      m₁ = opOn-run rs lv s t (nth rs i) o l dt nf (below≡ (proj₁ hf) (proj₂ hf)) hl
       module M₁ = I m₁
       m₂ = opsOn-run rs lv s M₁.post t os (opW bits o (lv i) (leafW bits lv l)) dt tl M₁.same M₁.kept
-             (trans M₁.wrote (cong (λ x → opW bits o x (leafW bits lv l)) hf)) hos nos rd
+             (trans M₁.wrote (cong (λ x → opW bits o x (leafW bits lv l)) (proj₁ hf)))
+             (opW-below bits (proj₁ bits-wide) (proj₂ bits-wide) o (lv i) (leafW bits lv l) (proj₂ hf) (leafB s rs lv l hl)) hos nos rd
       module M₂ = I m₂
   firstC-run rs lv s t (limm n) os dt tl _ hos _ nos rd =
     M₂.post , steps-++ M₁.run M₂.run , M₂.wrote , M₂.kept , M₂.same
     where
       m₁ = one refl (liN-step s t n dt)
       module M₁ = I m₁
-      m₂ = opsOn-run rs lv s M₁.post t os (leafW bits lv (limm n)) dt tl M₁.same M₁.kept M₁.wrote hos nos rd
+      m₂ = opsOn-run rs lv s M₁.post t os (leafW bits lv (limm n)) dt tl M₁.same M₁.kept M₁.wrote (leafB s rs lv (limm n) tt) hos nos rd
       module M₂ = I m₂
 
   -- the chain into `t`, then `t` into `d`

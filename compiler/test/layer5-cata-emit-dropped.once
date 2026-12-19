@@ -1,0 +1,45 @@
+-- SPDX-License-Identifier: AGPL-3.0-or-later
+-- Copyright (C) 2025-2026 Jonas Claesson
+
+-- Plan 0.159: folds that call `emit` on each element and DROP ITS RESULT. The
+-- call's result is in no value the fold builds, so a recogniser that reads the
+-- fold as a plain loop from its result alone loses the call (it did: the
+-- normaliser read an algebra's captured name as a word). Both builds lost it,
+-- so the output is stated: 3, 2, 1 of `bump` (the tail is folded first), then
+-- 4, 3, 2 of `total`; the sum is the exit code.
+--
+-- Expected: exit 9
+--  trace: 3 2 1 4 3 2
+
+import I.Test.Emit as E
+import I.Linux.Syscalls as L
+
+nil : Unit -> Mu (K Unit + K Int * Id)
+nil _ = In (inl unit)
+
+cons : Int * Mu (K Unit + K Int * Id) -> Mu (K Unit + K Int * Id)
+cons p = In (inr (fst p + 1, snd p))
+
+-- a list map: emit the element, then the node with it plus one
+bumpCons : Act (Int * Mu (K Unit + K Int * Id)) (Mu (K Unit + K Int * Id))
+bumpCons = cons . (snd . pair (emit@E . fst) id)
+
+bump : Act (Mu (K Unit + K Int * Id)) (Mu (K Unit + K Int * Id))
+bump = cata (case nil bumpCons)
+
+zero : Unit -> Int
+zero _ = 0
+
+add : Int * Int -> Int
+add p = fst p + snd p
+
+-- a sum: emit the element, then add it
+addCons : Act (Int * Int) Int
+addCons = add . (snd . pair (emit@E . fst) id)
+
+total : Act (Mu (K Unit + K Int * Id)) Int
+total = cata (case zero addCons)
+
+-- [1, 2, 3]
+main : Act Unit Void
+main = exit@L . (total . (bump . (\_ -> In (inr (1, In (inr (2, In (inr (3, In (inl unit))))))))))

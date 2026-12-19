@@ -26,6 +26,8 @@ import qualified MAlonzo.Code.Data.Integer.Base
 import qualified MAlonzo.Code.Data.List.Base
 import qualified MAlonzo.Code.Data.Maybe.Base
 import qualified MAlonzo.Code.Data.Sum.Base
+import qualified MAlonzo.Code.Once.Arith.CmpOp
+import qualified MAlonzo.Code.Once.Arith.Machine.ThreeAddr
 import qualified MAlonzo.Code.Once.CCC.Codegen.SigOpCall
 import qualified MAlonzo.Code.Once.CCC.Label
 import qualified MAlonzo.Code.Once.CCC.Machine.SMCore
@@ -57,7 +59,8 @@ d_slot'45'to'45'disp_16 :: Integer -> Integer
 d_slot'45'to'45'disp_16 v0
   = coe
       mulInt (coe v0)
-      (coe MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.d_slot'45'size_80)
+      (coe
+         MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.d_slot'45'size_102)
 -- Once.CCC.Target.RiscV64.AbstractToRiscV.room-code
 d_room'45'code_20 ::
   Integer -> [MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.T_Instr_10]
@@ -72,25 +75,25 @@ d_room'45'code_20 v0
       (coe
          MAlonzo.Code.Agda.Builtin.List.C__'8759'__22
          (coe
-            MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.C_li_26
+            MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.C_li_38
             (coe MAlonzo.Code.Once.Target.RiscV64.PhysReg.C_t2_46)
             (coe
-               MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.d_slots_82 (coe v0)))
+               MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.d_slots_104 (coe v0)))
          (coe
             MAlonzo.Code.Agda.Builtin.List.C__'8759'__22
             (coe
-               MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.C_bgeu'45'fwd_40
+               MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.C_bgeu'45'fwd_56
                (coe MAlonzo.Code.Once.Target.RiscV64.PhysReg.C_t1_44)
                (coe MAlonzo.Code.Once.Target.RiscV64.PhysReg.C_t2_46))
             (coe
                MAlonzo.Code.Agda.Builtin.List.C__'8759'__22
                (coe
-                  MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.C_call'45'sym_58
+                  MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.C_call'45'sym_80
                   (coe
                      MAlonzo.Code.Once.Target.SymbolFresh.d_host'45'exhausted'45'symbol_170))
                (coe
                   MAlonzo.Code.Agda.Builtin.List.C__'8759'__22
-                  (coe MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.C_local'45'1_42)
+                  (coe MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.C_local'45'1_58)
                   (coe MAlonzo.Code.Agda.Builtin.List.C_'91''93'_16)))))
 -- Once.CCC.Target.RiscV64.AbstractToRiscV.fits-or-out
 d_fits'45'or'45'out_24 ::
@@ -103,7 +106,7 @@ d_fits'45'or'45'out_24 v0 v1
       else coe
              MAlonzo.Code.Agda.Builtin.List.C__'8759'__22
              (coe
-                MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.C_call'45'sym_58
+                MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.C_call'45'sym_80
                 (coe
                    MAlonzo.Code.Once.Target.SymbolFresh.d_host'45'exhausted'45'symbol_170))
              (coe MAlonzo.Code.Agda.Builtin.List.C_'91''93'_16)
@@ -113,7 +116,7 @@ d_room'45'fits'63'_28 v0
   = coe
       ltInt
       (coe
-         MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.d_slots_82 (coe v0))
+         MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.d_slots_104 (coe v0))
       (coe
          MAlonzo.Code.Once.Spec.Word.d_modulus_12 (coe (64 :: Integer)))
 -- Once.CCC.Target.RiscV64.AbstractToRiscV.out-code
@@ -123,14 +126,14 @@ d_out'45'code_36
   = coe
       MAlonzo.Code.Agda.Builtin.List.C__'8759'__22
       (coe
-         MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.C_lla'45'sym_32
+         MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.C_lla'45'sym_44
          (coe MAlonzo.Code.Once.Target.RiscV64.PhysReg.C_t1_44)
          (coe
             MAlonzo.Code.Once.Target.SymbolFresh.d_alloc'45'record'45'symbol_178))
       (coe
          MAlonzo.Code.Agda.Builtin.List.C__'8759'__22
          (coe
-            MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.C_call'45'sym_58
+            MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.C_call'45'sym_80
             (coe
                MAlonzo.Code.Once.Target.SymbolFresh.d_host'45'exhausted'45'symbol_170))
          (coe MAlonzo.Code.Agda.Builtin.List.C_'91''93'_16))
@@ -147,7 +150,7 @@ d_heap'45'room_42 v0
   = coe
       MAlonzo.Code.Agda.Builtin.List.C__'8759'__22
       (coe
-         MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.C_lla'45'sym_32
+         MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.C_lla'45'sym_44
          (coe MAlonzo.Code.Once.Target.RiscV64.PhysReg.C_t1_44)
          (coe
             MAlonzo.Code.Once.Target.SymbolFresh.d_alloc'45'record'45'symbol_178))
@@ -168,25 +171,25 @@ d_heap'45'room_42 v0
             (coe
                MAlonzo.Code.Agda.Builtin.List.C__'8759'__22
                (coe
-                  MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.C_li_26
+                  MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.C_li_38
                   (coe MAlonzo.Code.Once.Target.RiscV64.PhysReg.C_t2_46)
                   (coe
-                     MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.d_slots_82 (coe v0)))
+                     MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.d_slots_104 (coe v0)))
                (coe
                   MAlonzo.Code.Agda.Builtin.List.C__'8759'__22
                   (coe
-                     MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.C_bgeu'45'fwd_40
+                     MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.C_bgeu'45'fwd_56
                      (coe MAlonzo.Code.Once.Target.RiscV64.PhysReg.C_t1_44)
                      (coe MAlonzo.Code.Once.Target.RiscV64.PhysReg.C_t2_46))
                   (coe
                      MAlonzo.Code.Agda.Builtin.List.C__'8759'__22
                      (coe
-                        MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.C_call'45'sym_58
+                        MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.C_call'45'sym_80
                         (coe
                            MAlonzo.Code.Once.Target.SymbolFresh.d_host'45'exhausted'45'symbol_170))
                      (coe
                         MAlonzo.Code.Agda.Builtin.List.C__'8759'__22
-                        (coe MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.C_local'45'1_42)
+                        (coe MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.C_local'45'1_58)
                         (coe MAlonzo.Code.Agda.Builtin.List.C_'91''93'_16)))))))
 -- Once.CCC.Target.RiscV64.AbstractToRiscV.stack-room
 d_stack'45'room_46 ::
@@ -195,7 +198,7 @@ d_stack'45'room_46 v0
   = coe
       MAlonzo.Code.Agda.Builtin.List.C__'8759'__22
       (coe
-         MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.C_lla'45'sym_32
+         MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.C_lla'45'sym_44
          (coe MAlonzo.Code.Once.Target.RiscV64.PhysReg.C_t1_44)
          (coe
             MAlonzo.Code.Once.Target.SymbolFresh.d_alloc'45'record'45'symbol_178))
@@ -216,25 +219,25 @@ d_stack'45'room_46 v0
             (coe
                MAlonzo.Code.Agda.Builtin.List.C__'8759'__22
                (coe
-                  MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.C_li_26
+                  MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.C_li_38
                   (coe MAlonzo.Code.Once.Target.RiscV64.PhysReg.C_t2_46)
                   (coe
-                     MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.d_slots_82 (coe v0)))
+                     MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.d_slots_104 (coe v0)))
                (coe
                   MAlonzo.Code.Agda.Builtin.List.C__'8759'__22
                   (coe
-                     MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.C_bgeu'45'fwd_40
+                     MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.C_bgeu'45'fwd_56
                      (coe MAlonzo.Code.Once.Target.RiscV64.PhysReg.C_t1_44)
                      (coe MAlonzo.Code.Once.Target.RiscV64.PhysReg.C_t2_46))
                   (coe
                      MAlonzo.Code.Agda.Builtin.List.C__'8759'__22
                      (coe
-                        MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.C_call'45'sym_58
+                        MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.C_call'45'sym_80
                         (coe
                            MAlonzo.Code.Once.Target.SymbolFresh.d_host'45'exhausted'45'symbol_170))
                      (coe
                         MAlonzo.Code.Agda.Builtin.List.C__'8759'__22
-                        (coe MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.C_local'45'1_42)
+                        (coe MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.C_local'45'1_58)
                         (coe MAlonzo.Code.Agda.Builtin.List.C_'91''93'_16)))))))
 -- Once.CCC.Target.RiscV64.AbstractToRiscV.heap-code
 d_heap'45'code_50 ::
@@ -254,16 +257,149 @@ d_stack'45'code_54 v0
       _ -> coe
              d_part_38 (coe d_room'45'fits'63'_28 (coe v0))
              (coe d_stack'45'room_46 (coe v0))
--- Once.CCC.Target.RiscV64.AbstractToRiscV.lower-room-c
-d_lower'45'room'45'c_58 ::
+-- Once.CCC.Target.RiscV64.AbstractToRiscV.lower-slow
+d_lower'45'slow_58 ::
   Bool ->
   Integer ->
   Integer -> [MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.T_Instr_10]
-d_lower'45'room'45'c_58 v0 v1 v2
+d_lower'45'slow_58 v0 v1 v2
+  = coe
+      MAlonzo.Code.Data.List.Base.du__'43''43'__32
+      (coe
+         d_fits'45'or'45'out_24 (coe v0)
+         (coe d_room'45'code_20 (coe addInt (coe v1) (coe v2))))
+      (coe
+         MAlonzo.Code.Agda.Builtin.List.C__'8759'__22
+         (coe
+            MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.C_li_38
+            (coe MAlonzo.Code.Once.Target.RiscV64.PhysReg.C_t2_46)
+            (coe
+               MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.d_slots_104 (coe v2)))
+         (coe
+            MAlonzo.Code.Agda.Builtin.List.C__'8759'__22
+            (coe
+               MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.C_sub_18
+               (coe MAlonzo.Code.Once.Target.RiscV64.PhysReg.C_t2_46)
+               (coe MAlonzo.Code.Once.Target.RiscV64.PhysReg.C_sp_14)
+               (coe MAlonzo.Code.Once.Target.RiscV64.PhysReg.C_t2_46))
+            (coe
+               MAlonzo.Code.Agda.Builtin.List.C__'8759'__22
+               (coe
+                  MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.C_lla'45'sym_44
+                  (coe MAlonzo.Code.Once.Target.RiscV64.PhysReg.C_t1_44)
+                  (coe
+                     MAlonzo.Code.Once.Target.SymbolFresh.d_alloc'45'record'45'symbol_178))
+               (coe
+                  MAlonzo.Code.Agda.Builtin.List.C__'8759'__22
+                  (coe
+                     MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.C_sd_14
+                     (coe MAlonzo.Code.Once.Target.RiscV64.PhysReg.C_t2_46)
+                     (coe MAlonzo.Code.Once.Target.RiscV64.PhysReg.C_t1_44)
+                     (coe (0 :: Integer)))
+                  (coe
+                     MAlonzo.Code.Agda.Builtin.List.C__'8759'__22
+                     (coe MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.C_local'45'2_62)
+                     (coe MAlonzo.Code.Agda.Builtin.List.C_'91''93'_16))))))
+-- Once.CCC.Target.RiscV64.AbstractToRiscV.push-room
+d_push'45'room_66 ::
+  [MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.T_Instr_10]
+d_push'45'room_66
   = coe
       MAlonzo.Code.Agda.Builtin.List.C__'8759'__22
       (coe
-         MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.C_lla'45'sym_32
+         MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.C_bltu'45'fwd2_64
+         (coe MAlonzo.Code.Once.Target.RiscV64.PhysReg.C_s2_36)
+         (coe MAlonzo.Code.Once.Target.RiscV64.PhysReg.C_sp_14))
+      (coe
+         MAlonzo.Code.Agda.Builtin.List.C__'8759'__22
+         (coe
+            MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.C_call'45'sym_80
+            (coe
+               MAlonzo.Code.Once.Target.SymbolFresh.d_host'45'exhausted'45'symbol_170))
+         (coe
+            MAlonzo.Code.Agda.Builtin.List.C__'8759'__22
+            (coe MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.C_local'45'2_62)
+            (coe MAlonzo.Code.Agda.Builtin.List.C_'91''93'_16)))
+-- Once.CCC.Target.RiscV64.AbstractToRiscV.top-code
+d_top'45'code_68 ::
+  Integer -> [MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.T_Instr_10]
+d_top'45'code_68 v0
+  = coe
+      d_part_38 (coe d_room'45'fits'63'_28 (coe v0))
+      (coe
+         MAlonzo.Code.Agda.Builtin.List.C__'8759'__22
+         (coe
+            MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.C_sub_18
+            (coe MAlonzo.Code.Once.Target.RiscV64.PhysReg.C_t1_44)
+            (coe MAlonzo.Code.Once.Target.RiscV64.PhysReg.C_sp_14)
+            (coe MAlonzo.Code.Once.Target.RiscV64.PhysReg.C_s2_36))
+         (coe
+            MAlonzo.Code.Agda.Builtin.List.C__'8759'__22
+            (coe
+               MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.C_li_38
+               (coe MAlonzo.Code.Once.Target.RiscV64.PhysReg.C_t2_46)
+               (coe
+                  MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.d_slots_104 (coe v0)))
+            (coe
+               MAlonzo.Code.Agda.Builtin.List.C__'8759'__22
+               (coe
+                  MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.C_bgeu'45'fwd_56
+                  (coe MAlonzo.Code.Once.Target.RiscV64.PhysReg.C_t1_44)
+                  (coe MAlonzo.Code.Once.Target.RiscV64.PhysReg.C_t2_46))
+               (coe
+                  MAlonzo.Code.Agda.Builtin.List.C__'8759'__22
+                  (coe
+                     MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.C_call'45'sym_80
+                     (coe
+                        MAlonzo.Code.Once.Target.SymbolFresh.d_host'45'exhausted'45'symbol_170))
+                  (coe
+                     MAlonzo.Code.Agda.Builtin.List.C__'8759'__22
+                     (coe MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.C_local'45'1_58)
+                     (coe MAlonzo.Code.Agda.Builtin.List.C_'91''93'_16))))))
+-- Once.CCC.Target.RiscV64.AbstractToRiscV.fits-code
+d_fits'45'code_72 ::
+  [MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.T_Instr_10]
+d_fits'45'code_72
+  = coe
+      MAlonzo.Code.Agda.Builtin.List.C__'8759'__22
+      (coe
+         MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.C_lla'45'sym_44
+         (coe MAlonzo.Code.Once.Target.RiscV64.PhysReg.C_t1_44)
+         (coe
+            MAlonzo.Code.Once.Target.SymbolFresh.d_alloc'45'record'45'symbol_178))
+      (coe
+         MAlonzo.Code.Agda.Builtin.List.C__'8759'__22
+         (coe
+            MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.C_ld_12
+            (coe MAlonzo.Code.Once.Target.RiscV64.PhysReg.C_t1_44)
+            (coe MAlonzo.Code.Once.Target.RiscV64.PhysReg.C_t1_44)
+            (coe (0 :: Integer)))
+         (coe
+            MAlonzo.Code.Agda.Builtin.List.C__'8759'__22
+            (coe
+               MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.C_bgeu'45'fwd_56
+               (coe MAlonzo.Code.Once.Target.RiscV64.PhysReg.C_t1_44)
+               (coe MAlonzo.Code.Once.Target.RiscV64.PhysReg.C_s2_36))
+            (coe
+               MAlonzo.Code.Agda.Builtin.List.C__'8759'__22
+               (coe
+                  MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.C_call'45'sym_80
+                  (coe
+                     MAlonzo.Code.Once.Target.SymbolFresh.d_host'45'exhausted'45'symbol_170))
+               (coe
+                  MAlonzo.Code.Agda.Builtin.List.C__'8759'__22
+                  (coe MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.C_local'45'1_58)
+                  (coe MAlonzo.Code.Agda.Builtin.List.C_'91''93'_16)))))
+-- Once.CCC.Target.RiscV64.AbstractToRiscV.lower-room-c
+d_lower'45'room'45'c_74 ::
+  Bool ->
+  Integer ->
+  Integer -> [MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.T_Instr_10]
+d_lower'45'room'45'c_74 v0 v1 v2
+  = coe
+      MAlonzo.Code.Agda.Builtin.List.C__'8759'__22
+      (coe
+         MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.C_lla'45'sym_44
          (coe MAlonzo.Code.Once.Target.RiscV64.PhysReg.C_t1_44)
          (coe
             MAlonzo.Code.Once.Target.SymbolFresh.d_alloc'45'record'45'symbol_178))
@@ -284,138 +420,101 @@ d_lower'45'room'45'c_58 v0 v1 v2
             (coe
                MAlonzo.Code.Agda.Builtin.List.C__'8759'__22
                (coe
-                  MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.C_li_26
+                  MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.C_li_38
                   (coe MAlonzo.Code.Once.Target.RiscV64.PhysReg.C_t2_46)
                   (coe
-                     MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.d_slots_82 (coe v2)))
+                     MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.d_slots_104 (coe v2)))
                (coe
                   MAlonzo.Code.Agda.Builtin.List.C__'8759'__22
                   (coe
-                     MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.C_bgeu'45'fwd2_44
+                     MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.C_bgeu'45'fwd2_60
                      (coe MAlonzo.Code.Once.Target.RiscV64.PhysReg.C_t1_44)
                      (coe MAlonzo.Code.Once.Target.RiscV64.PhysReg.C_t2_46))
-                  (coe
-                     MAlonzo.Code.Data.List.Base.du__'43''43'__32
-                     (coe
-                        d_fits'45'or'45'out_24 (coe v0)
-                        (coe d_room'45'code_20 (coe addInt (coe v1) (coe v2))))
-                     (coe
-                        MAlonzo.Code.Agda.Builtin.List.C__'8759'__22
-                        (coe
-                           MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.C_li_26
-                           (coe MAlonzo.Code.Once.Target.RiscV64.PhysReg.C_t2_46)
-                           (coe
-                              MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.d_slots_82 (coe v2)))
-                        (coe
-                           MAlonzo.Code.Agda.Builtin.List.C__'8759'__22
-                           (coe
-                              MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.C_sub_18
-                              (coe MAlonzo.Code.Once.Target.RiscV64.PhysReg.C_t2_46)
-                              (coe MAlonzo.Code.Once.Target.RiscV64.PhysReg.C_sp_14)
-                              (coe MAlonzo.Code.Once.Target.RiscV64.PhysReg.C_t2_46))
-                           (coe
-                              MAlonzo.Code.Agda.Builtin.List.C__'8759'__22
-                              (coe
-                                 MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.C_lla'45'sym_32
-                                 (coe MAlonzo.Code.Once.Target.RiscV64.PhysReg.C_t1_44)
-                                 (coe
-                                    MAlonzo.Code.Once.Target.SymbolFresh.d_alloc'45'record'45'symbol_178))
-                              (coe
-                                 MAlonzo.Code.Agda.Builtin.List.C__'8759'__22
-                                 (coe
-                                    MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.C_sd_14
-                                    (coe MAlonzo.Code.Once.Target.RiscV64.PhysReg.C_t2_46)
-                                    (coe MAlonzo.Code.Once.Target.RiscV64.PhysReg.C_t1_44)
-                                    (coe (0 :: Integer)))
-                                 (coe
-                                    MAlonzo.Code.Agda.Builtin.List.C__'8759'__22
-                                    (coe
-                                       MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.C_local'45'2_46)
-                                    (coe MAlonzo.Code.Agda.Builtin.List.C_'91''93'_16)))))))))))
+                  (coe d_lower'45'slow_58 (coe v0) (coe v1) (coe v2))))))
 -- Once.CCC.Target.RiscV64.AbstractToRiscV.lower-room
-d_lower'45'room_66 ::
+d_lower'45'room_82 ::
   Integer ->
   Integer -> [MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.T_Instr_10]
-d_lower'45'room_66 v0 v1
+d_lower'45'room_82 v0 v1
   = coe
-      d_lower'45'room'45'c_58
+      d_lower'45'room'45'c_74
       (coe d_room'45'fits'63'_28 (coe addInt (coe v0) (coe v1))) (coe v0)
       (coe v1)
 -- Once.CCC.Target.RiscV64.AbstractToRiscV.lower-out
-d_lower'45'out_72 ::
+d_lower'45'out_88 ::
   [MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.T_Instr_10]
-d_lower'45'out_72
+d_lower'45'out_88
   = coe
       MAlonzo.Code.Agda.Builtin.List.C__'8759'__22
       (coe
-         MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.C_lla'45'sym_32
+         MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.C_lla'45'sym_44
          (coe MAlonzo.Code.Once.Target.RiscV64.PhysReg.C_t1_44)
          (coe
             MAlonzo.Code.Once.Target.SymbolFresh.d_alloc'45'record'45'symbol_178))
       (coe
          MAlonzo.Code.Agda.Builtin.List.C__'8759'__22
          (coe
-            MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.C_call'45'sym_58
+            MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.C_call'45'sym_80
             (coe
                MAlonzo.Code.Once.Target.SymbolFresh.d_host'45'exhausted'45'symbol_170))
          (coe
             MAlonzo.Code.Agda.Builtin.List.C__'8759'__22
             (coe
-               MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.C_lla'45'sym_32
+               MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.C_lla'45'sym_44
                (coe MAlonzo.Code.Once.Target.RiscV64.PhysReg.C_t1_44)
                (coe
                   MAlonzo.Code.Once.Target.SymbolFresh.d_alloc'45'record'45'symbol_178))
             (coe MAlonzo.Code.Agda.Builtin.List.C_'91''93'_16)))
 -- Once.CCC.Target.RiscV64.AbstractToRiscV.lower-pick
-d_lower'45'pick_74 ::
+d_lower'45'pick_90 ::
   Bool ->
   Integer ->
   Integer -> [MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.T_Instr_10]
-d_lower'45'pick_74 v0 v1 v2
+d_lower'45'pick_90 v0 v1 v2
   = if coe v0
-      then coe d_lower'45'room_66 (coe v1) (coe v2)
-      else coe d_lower'45'out_72
+      then coe d_lower'45'room_82 (coe v1) (coe v2)
+      else coe d_lower'45'out_88
 -- Once.CCC.Target.RiscV64.AbstractToRiscV.lower-code
-d_lower'45'code_84 ::
+d_lower'45'code_100 ::
   Integer ->
   Integer -> [MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.T_Instr_10]
-d_lower'45'code_84 v0 v1
+d_lower'45'code_100 v0 v1
   = coe
-      d_lower'45'pick_74 (coe d_room'45'fits'63'_28 (coe v1)) (coe v0)
+      d_lower'45'pick_90 (coe d_room'45'fits'63'_28 (coe v1)) (coe v0)
       (coe v1)
 -- Once.CCC.Target.RiscV64.AbstractToRiscV.room-code′
-d_room'45'code'8242'_90 ::
+d_room'45'code'8242'_106 ::
   Integer ->
   Integer -> [MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.T_Instr_10]
-d_room'45'code'8242'_90 v0 v1
+d_room'45'code'8242'_106 v0 v1
   = case coe v1 of
       0 -> coe d_heap'45'code_50 (coe v0)
       _ -> coe
              MAlonzo.Code.Data.List.Base.du__'43''43'__32
-             (coe d_lower'45'code_84 (coe v0) (coe v1))
+             (coe d_lower'45'code_100 (coe v0) (coe v1))
              (coe d_heap'45'code_50 (coe v0))
 -- Once.CCC.Target.RiscV64.AbstractToRiscV.start-tail
-d_start'45'tail_98 ::
+d_start'45'tail_114 ::
   Integer ->
   Integer -> [MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.T_Instr_10]
-d_start'45'tail_98 v0 v1
+d_start'45'tail_114 v0 v1
   = coe
       MAlonzo.Code.Agda.Builtin.List.C__'8759'__22
       (coe
-         MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.C_addi_24
+         MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.C_addi_34
          (coe MAlonzo.Code.Once.Target.RiscV64.PhysReg.C_sp_14)
          (coe MAlonzo.Code.Once.Target.RiscV64.PhysReg.C_sp_14)
          (coe
             MAlonzo.Code.Data.Integer.Base.d_'45'__260
             (coe
-               MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.d_slots_82 (coe v0))))
+               MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.d_slots_104 (coe v0))))
       (coe
          MAlonzo.Code.Agda.Builtin.List.C__'8759'__22
          (coe
-            MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.C_li_26
+            MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.C_li_38
             (coe MAlonzo.Code.Once.Target.RiscV64.PhysReg.C_t2_46)
             (coe
-               MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.d_slots_82 (coe v1)))
+               MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.d_slots_104 (coe v1)))
          (coe
             MAlonzo.Code.Agda.Builtin.List.C__'8759'__22
             (coe
@@ -426,7 +525,7 @@ d_start'45'tail_98 v0 v1
             (coe
                MAlonzo.Code.Agda.Builtin.List.C__'8759'__22
                (coe
-                  MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.C_lla'45'sym_32
+                  MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.C_lla'45'sym_44
                   (coe MAlonzo.Code.Once.Target.RiscV64.PhysReg.C_t1_44)
                   (coe
                      MAlonzo.Code.Once.Target.SymbolFresh.d_alloc'45'record'45'symbol_178))
@@ -439,10 +538,10 @@ d_start'45'tail_98 v0 v1
                      (coe (0 :: Integer)))
                   (coe MAlonzo.Code.Agda.Builtin.List.C_'91''93'_16)))))
 -- Once.CCC.Target.RiscV64.AbstractToRiscV.reg-for
-d_reg'45'for_108 ::
+d_reg'45'for_124 ::
   MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractReg_54 ->
   MAlonzo.Code.Once.Target.RiscV64.PhysReg.T_Reg_8
-d_reg'45'for_108 v0
+d_reg'45'for_124 v0
   = case coe v0 of
       MAlonzo.Code.Once.CCC.Machine.SMCore.C_Input1_56
         -> coe MAlonzo.Code.Once.Target.RiscV64.PhysReg.C_t0_42
@@ -454,32 +553,32 @@ d_reg'45'for_108 v0
              MAlonzo.Code.Once.Target.RiscV64.PhysReg.d_gp'45'order_60 v1
       _ -> MAlonzo.RTE.mazUnreachableError
 -- Once.CCC.Target.RiscV64.AbstractToRiscV.ext-move
-d_ext'45'move_112 ::
+d_ext'45'move_128 ::
   Bool -> [MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.T_Instr_10]
-d_ext'45'move_112 v0
+d_ext'45'move_128 v0
   = if coe v0
       then coe
              MAlonzo.Code.Agda.Builtin.List.C__'8759'__22
              (coe
-                MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.C_mv_34
+                MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.C_mv_46
                 (coe MAlonzo.Code.Once.Target.RiscV64.PhysReg.C_a1_20)
                 (coe MAlonzo.Code.Once.Target.RiscV64.PhysReg.C_a0_18))
              (coe
                 MAlonzo.Code.Agda.Builtin.List.C__'8759'__22
                 (coe
-                   MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.C_mv_34
+                   MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.C_mv_46
                    (coe MAlonzo.Code.Once.Target.RiscV64.PhysReg.C_a0_18)
                    (coe MAlonzo.Code.Once.Target.RiscV64.PhysReg.C_t0_42))
                 (coe MAlonzo.Code.Agda.Builtin.List.C_'91''93'_16))
       else coe
              MAlonzo.Code.Agda.Builtin.List.C__'8759'__22
              (coe
-                MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.C_mv_34
+                MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.C_mv_46
                 (coe MAlonzo.Code.Once.Target.RiscV64.PhysReg.C_a0_18)
                 (coe MAlonzo.Code.Once.Target.RiscV64.PhysReg.C_t0_42))
              (coe MAlonzo.Code.Agda.Builtin.List.C_'91''93'_16)
 -- Once.CCC.Target.RiscV64.AbstractToRiscV.SigOpLower.sigop-code
-d_sigop'45'code_116 ::
+d_sigop'45'code_132 ::
   MAlonzo.Code.Once.Spec.Type.T_Ty_8 ->
   MAlonzo.Code.Once.Spec.Type.T_Ty_8 ->
   MAlonzo.Code.Once.SigOp.Info.T_SigOpSem_74 ->
@@ -487,13 +586,13 @@ d_sigop'45'code_116 ::
   Bool ->
   MAlonzo.Code.Agda.Builtin.String.T_String_6 ->
   [MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.T_Instr_10]
-d_sigop'45'code_116 v0 v1 v2 v3 v4 v5
+d_sigop'45'code_132 v0 v1 v2 v3 v4 v5
   = coe
       MAlonzo.Code.Once.CCC.Codegen.SigOpCall.du_sigop'45'code_26
-      (coe MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.C_call'45'sym_58)
-      (coe d_ext'45'move_112) v3 v4 v5
+      (coe MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.C_call'45'sym_80)
+      (coe d_ext'45'move_128) v3 v4 v5
 -- Once.CCC.Target.RiscV64.AbstractToRiscV.SigOpLower.sigop-code-ext
-d_sigop'45'code'45'ext_118 ::
+d_sigop'45'code'45'ext_134 ::
   MAlonzo.Code.Once.Spec.Type.T_Ty_8 ->
   MAlonzo.Code.Once.Spec.Type.T_Ty_8 ->
   MAlonzo.Code.Once.SigOp.Info.T_SigOpSem_74 ->
@@ -501,9 +600,9 @@ d_sigop'45'code'45'ext_118 ::
   Bool ->
   MAlonzo.Code.Agda.Builtin.String.T_String_6 ->
   MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12
-d_sigop'45'code'45'ext_118 = erased
+d_sigop'45'code'45'ext_134 = erased
 -- Once.CCC.Target.RiscV64.AbstractToRiscV.SigOpLower.sigop-code-int
-d_sigop'45'code'45'int_120 ::
+d_sigop'45'code'45'int_136 ::
   MAlonzo.Code.Once.Spec.Type.T_Ty_8 ->
   MAlonzo.Code.Once.Spec.Type.T_Ty_8 ->
   MAlonzo.Code.Once.SigOp.Info.T_SigOpSem_74 ->
@@ -511,9 +610,9 @@ d_sigop'45'code'45'int_120 ::
   Bool ->
   MAlonzo.Code.Agda.Builtin.String.T_String_6 ->
   MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12
-d_sigop'45'code'45'int_120 = erased
+d_sigop'45'code'45'int_136 = erased
 -- Once.CCC.Target.RiscV64.AbstractToRiscV.sigop-code
-d_sigop'45'code_128 ::
+d_sigop'45'code_144 ::
   MAlonzo.Code.Once.Spec.Type.T_Ty_8 ->
   MAlonzo.Code.Once.Spec.Type.T_Ty_8 ->
   MAlonzo.Code.Once.SigOp.Info.T_SigOpSem_74 ->
@@ -521,19 +620,19 @@ d_sigop'45'code_128 ::
   Bool ->
   MAlonzo.Code.Agda.Builtin.String.T_String_6 ->
   [MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.T_Instr_10]
-d_sigop'45'code_128 ~v0 ~v1 ~v2 = du_sigop'45'code_128
-du_sigop'45'code_128 ::
+d_sigop'45'code_144 ~v0 ~v1 ~v2 = du_sigop'45'code_144
+du_sigop'45'code_144 ::
   MAlonzo.Code.Data.Sum.Base.T__'8846'__30 ->
   Bool ->
   MAlonzo.Code.Agda.Builtin.String.T_String_6 ->
   [MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.T_Instr_10]
-du_sigop'45'code_128
+du_sigop'45'code_144
   = coe
       MAlonzo.Code.Once.CCC.Codegen.SigOpCall.du_sigop'45'code_26
-      (coe MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.C_call'45'sym_58)
-      (coe d_ext'45'move_112)
+      (coe MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.C_call'45'sym_80)
+      (coe d_ext'45'move_128)
 -- Once.CCC.Target.RiscV64.AbstractToRiscV.sigop-code-int
-d_sigop'45'code'45'int_140 ::
+d_sigop'45'code'45'int_156 ::
   MAlonzo.Code.Once.Spec.Type.T_Ty_8 ->
   MAlonzo.Code.Once.Spec.Type.T_Ty_8 ->
   MAlonzo.Code.Once.SigOp.Info.T_SigOpSem_74 ->
@@ -541,9 +640,9 @@ d_sigop'45'code'45'int_140 ::
   Bool ->
   MAlonzo.Code.Agda.Builtin.String.T_String_6 ->
   MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12
-d_sigop'45'code'45'int_140 = erased
+d_sigop'45'code'45'int_156 = erased
 -- Once.CCC.Target.RiscV64.AbstractToRiscV.sigop-code-ext
-d_sigop'45'code'45'ext_152 ::
+d_sigop'45'code'45'ext_168 ::
   MAlonzo.Code.Once.Spec.Type.T_Ty_8 ->
   MAlonzo.Code.Once.Spec.Type.T_Ty_8 ->
   MAlonzo.Code.Once.SigOp.Info.T_SigOpSem_74 ->
@@ -551,156 +650,293 @@ d_sigop'45'code'45'ext_152 ::
   Bool ->
   MAlonzo.Code.Agda.Builtin.String.T_String_6 ->
   MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12
-d_sigop'45'code'45'ext_152 = erased
+d_sigop'45'code'45'ext_168 = erased
 -- Once.CCC.Target.RiscV64.AbstractToRiscV.regs-of
-d_regs'45'of_154 ::
-  [MAlonzo.Code.Once.CCC.Machine.SMCore.T_ROpnd_772] ->
-  Maybe [MAlonzo.Code.Once.Target.RiscV64.PhysReg.T_Reg_8]
-d_regs'45'of_154 v0
+d_regs'45'of_170 ::
+  [MAlonzo.Code.Once.CCC.Machine.SMCore.T_ROpnd_784] ->
+  Maybe [MAlonzo.Code.Once.Arith.Machine.ThreeAddr.T_Opnd_138]
+d_regs'45'of_170 v0
   = case coe v0 of
       [] -> coe MAlonzo.Code.Agda.Builtin.Maybe.C_just_16 (coe v0)
       (:) v1 v2
         -> case coe v1 of
-             MAlonzo.Code.Once.CCC.Machine.SMCore.C_ro'45'reg_774 v3
+             MAlonzo.Code.Once.CCC.Machine.SMCore.C_ro'45'reg_786 v3
                -> coe
                     MAlonzo.Code.Data.Maybe.Base.du_map_64
                     (coe
                        MAlonzo.Code.Agda.Builtin.List.C__'8759'__22
-                       (coe d_reg'45'for_108 (coe v3)))
-                    (d_regs'45'of_154 (coe v2))
-             MAlonzo.Code.Once.CCC.Machine.SMCore.C_ro'45'at_776 v3 v4
+                       (coe
+                          MAlonzo.Code.Once.Arith.Machine.ThreeAddr.C_rg_140
+                          (coe d_reg'45'for_124 (coe v3))))
+                    (d_regs'45'of_170 (coe v2))
+             MAlonzo.Code.Once.CCC.Machine.SMCore.C_ro'45'at_788 v3 v4
                -> coe MAlonzo.Code.Agda.Builtin.Maybe.C_nothing_18
+             MAlonzo.Code.Once.CCC.Machine.SMCore.C_ro'45'lit_790 v3
+               -> coe
+                    MAlonzo.Code.Data.Maybe.Base.du_map_64
+                    (coe
+                       MAlonzo.Code.Agda.Builtin.List.C__'8759'__22
+                       (coe MAlonzo.Code.Once.Arith.Machine.ThreeAddr.C_li_142 (coe v3)))
+                    (d_regs'45'of_170 (coe v2))
              _ -> MAlonzo.RTE.mazUnreachableError
       _ -> MAlonzo.RTE.mazUnreachableError
 -- Once.CCC.Target.RiscV64.AbstractToRiscV.rsigop-or
-d_rsigop'45'or_166 ::
+d_rsigop'45'or_188 ::
   MAlonzo.Code.Once.Spec.Type.T_Ty_8 ->
   MAlonzo.Code.Once.Spec.Type.T_Ty_8 ->
   MAlonzo.Code.Once.SigOp.Info.T_SigOpInfo_102 ->
   MAlonzo.Code.Once.Target.RiscV64.PhysReg.T_Reg_8 ->
-  Maybe [MAlonzo.Code.Once.Target.RiscV64.PhysReg.T_Reg_8] ->
+  Maybe [MAlonzo.Code.Once.Arith.Machine.ThreeAddr.T_Opnd_138] ->
   [MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.T_Instr_10]
-d_rsigop'45'or_166 ~v0 ~v1 v2 v3 v4 = du_rsigop'45'or_166 v2 v3 v4
-du_rsigop'45'or_166 ::
+d_rsigop'45'or_188 ~v0 ~v1 v2 v3 v4 = du_rsigop'45'or_188 v2 v3 v4
+du_rsigop'45'or_188 ::
   MAlonzo.Code.Once.SigOp.Info.T_SigOpInfo_102 ->
   MAlonzo.Code.Once.Target.RiscV64.PhysReg.T_Reg_8 ->
-  Maybe [MAlonzo.Code.Once.Target.RiscV64.PhysReg.T_Reg_8] ->
+  Maybe [MAlonzo.Code.Once.Arith.Machine.ThreeAddr.T_Opnd_138] ->
   [MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.T_Instr_10]
-du_rsigop'45'or_166 v0 v1 v2
+du_rsigop'45'or_188 v0 v1 v2
   = case coe v2 of
       MAlonzo.Code.Agda.Builtin.Maybe.C_just_16 v3
         -> coe
-             MAlonzo.Code.Once.CCC.Target.RiscV64.RegSigop.du_rsigop'45'riscv_42
+             MAlonzo.Code.Once.CCC.Target.RiscV64.RegSigop.du_rsigop'45'riscv_84
              (coe v0) (coe v3) (coe v1)
       MAlonzo.Code.Agda.Builtin.Maybe.C_nothing_18
         -> coe
              MAlonzo.Code.Agda.Builtin.List.C__'8759'__22
-             (coe MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.C_unimp_62)
+             (coe MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.C_unimp_84)
              (coe MAlonzo.Code.Agda.Builtin.List.C_'91''93'_16)
       _ -> MAlonzo.RTE.mazUnreachableError
 -- Once.CCC.Target.RiscV64.AbstractToRiscV.place-setup
-d_place'45'setup_178 ::
-  MAlonzo.Code.Once.CCC.Machine.SMCore.T_Place_3440 ->
+d_place'45'setup_200 ::
+  MAlonzo.Code.Once.CCC.Machine.SMCore.T_Place_3672 ->
   [MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.T_Instr_10]
-d_place'45'setup_178 v0
+d_place'45'setup_200 v0
   = case coe v0 of
-      MAlonzo.Code.Once.CCC.Machine.SMCore.C_p'45'slot_3442 v1
+      MAlonzo.Code.Once.CCC.Machine.SMCore.C_p'45'slot_3674 v1
         -> coe MAlonzo.Code.Agda.Builtin.List.C_'91''93'_16
-      MAlonzo.Code.Once.CCC.Machine.SMCore.C_p'45'at_3444 v1 v2
+      MAlonzo.Code.Once.CCC.Machine.SMCore.C_p'45'at_3676 v1 v2
         -> coe MAlonzo.Code.Agda.Builtin.List.C_'91''93'_16
-      MAlonzo.Code.Once.CCC.Machine.SMCore.C_p'45'rec_3446 v1
+      MAlonzo.Code.Once.CCC.Machine.SMCore.C_p'45'rec_3678 v1
         -> coe
              MAlonzo.Code.Agda.Builtin.List.C__'8759'__22
              (coe
-                MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.C_lla'45'sym_32
+                MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.C_lla'45'sym_44
                 (coe MAlonzo.Code.Once.Target.RiscV64.PhysReg.C_t1_44)
                 (coe
                    MAlonzo.Code.Once.Target.SymbolFresh.d_alloc'45'record'45'symbol_178))
              (coe MAlonzo.Code.Agda.Builtin.List.C_'91''93'_16)
       _ -> MAlonzo.RTE.mazUnreachableError
 -- Once.CCC.Target.RiscV64.AbstractToRiscV.place-base
-d_place'45'base_180 ::
-  MAlonzo.Code.Once.CCC.Machine.SMCore.T_Place_3440 ->
+d_place'45'base_202 ::
+  MAlonzo.Code.Once.CCC.Machine.SMCore.T_Place_3672 ->
   MAlonzo.Code.Once.Target.RiscV64.PhysReg.T_Reg_8
-d_place'45'base_180 v0
+d_place'45'base_202 v0
   = case coe v0 of
-      MAlonzo.Code.Once.CCC.Machine.SMCore.C_p'45'slot_3442 v1
+      MAlonzo.Code.Once.CCC.Machine.SMCore.C_p'45'slot_3674 v1
         -> coe MAlonzo.Code.Once.Target.RiscV64.PhysReg.C_sp_14
-      MAlonzo.Code.Once.CCC.Machine.SMCore.C_p'45'at_3444 v1 v2
-        -> coe d_reg'45'for_108 (coe v1)
-      MAlonzo.Code.Once.CCC.Machine.SMCore.C_p'45'rec_3446 v1
+      MAlonzo.Code.Once.CCC.Machine.SMCore.C_p'45'at_3676 v1 v2
+        -> coe d_reg'45'for_124 (coe v1)
+      MAlonzo.Code.Once.CCC.Machine.SMCore.C_p'45'rec_3678 v1
         -> coe MAlonzo.Code.Once.Target.RiscV64.PhysReg.C_t1_44
       _ -> MAlonzo.RTE.mazUnreachableError
 -- Once.CCC.Target.RiscV64.AbstractToRiscV.place-off
-d_place'45'off_184 ::
-  MAlonzo.Code.Once.CCC.Machine.SMCore.T_Place_3440 -> Integer
-d_place'45'off_184 v0
+d_place'45'off_206 ::
+  MAlonzo.Code.Once.CCC.Machine.SMCore.T_Place_3672 -> Integer
+d_place'45'off_206 v0
   = case coe v0 of
-      MAlonzo.Code.Once.CCC.Machine.SMCore.C_p'45'slot_3442 v1
+      MAlonzo.Code.Once.CCC.Machine.SMCore.C_p'45'slot_3674 v1
         -> coe d_slot'45'to'45'disp_16 (coe v1)
-      MAlonzo.Code.Once.CCC.Machine.SMCore.C_p'45'at_3444 v1 v2
+      MAlonzo.Code.Once.CCC.Machine.SMCore.C_p'45'at_3676 v1 v2
         -> coe d_slot'45'to'45'disp_16 (coe v2)
-      MAlonzo.Code.Once.CCC.Machine.SMCore.C_p'45'rec_3446 v1
+      MAlonzo.Code.Once.CCC.Machine.SMCore.C_p'45'rec_3678 v1
         -> coe d_slot'45'to'45'disp_16 (coe v1)
       _ -> MAlonzo.RTE.mazUnreachableError
--- Once.CCC.Target.RiscV64.AbstractToRiscV.compile-abstract
-d_compile'45'abstract_192 ::
-  MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3468 ->
+-- Once.CCC.Target.RiscV64.AbstractToRiscV.cmpBr
+d_cmpBr_214 ::
+  MAlonzo.Code.Once.Arith.CmpOp.T_CmpOp_6 ->
+  Bool ->
+  MAlonzo.Code.Once.Target.RiscV64.PhysReg.T_Reg_8 ->
+  MAlonzo.Code.Once.Target.RiscV64.PhysReg.T_Reg_8 ->
+  MAlonzo.Code.Once.CCC.Label.T_Label_28 ->
   [MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.T_Instr_10]
-d_compile'45'abstract_192 v0
+d_cmpBr_214 v0 v1 v2 v3 v4
   = case coe v0 of
-      MAlonzo.Code.Once.CCC.Machine.SMCore.C_instr'45'load_3470 v1 v2
+      MAlonzo.Code.Once.Arith.CmpOp.C_c'45'lt_8
+        -> if coe v1
+             then coe
+                    MAlonzo.Code.Agda.Builtin.List.C__'8759'__22
+                    (coe
+                       MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.C_bge_54 (coe v2)
+                       (coe v3) (coe v4))
+                    (coe MAlonzo.Code.Agda.Builtin.List.C_'91''93'_16)
+             else coe
+                    MAlonzo.Code.Agda.Builtin.List.C__'8759'__22
+                    (coe
+                       MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.C_blt_52 (coe v2)
+                       (coe v3) (coe v4))
+                    (coe MAlonzo.Code.Agda.Builtin.List.C_'91''93'_16)
+      MAlonzo.Code.Once.Arith.CmpOp.C_c'45'le_10
+        -> if coe v1
+             then coe
+                    MAlonzo.Code.Agda.Builtin.List.C__'8759'__22
+                    (coe
+                       MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.C_blt_52 (coe v3)
+                       (coe v2) (coe v4))
+                    (coe MAlonzo.Code.Agda.Builtin.List.C_'91''93'_16)
+             else coe
+                    MAlonzo.Code.Agda.Builtin.List.C__'8759'__22
+                    (coe
+                       MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.C_bge_54 (coe v3)
+                       (coe v2) (coe v4))
+                    (coe MAlonzo.Code.Agda.Builtin.List.C_'91''93'_16)
+      MAlonzo.Code.Once.Arith.CmpOp.C_c'45'gt_12
+        -> if coe v1
+             then coe
+                    MAlonzo.Code.Agda.Builtin.List.C__'8759'__22
+                    (coe
+                       MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.C_bge_54 (coe v3)
+                       (coe v2) (coe v4))
+                    (coe MAlonzo.Code.Agda.Builtin.List.C_'91''93'_16)
+             else coe
+                    MAlonzo.Code.Agda.Builtin.List.C__'8759'__22
+                    (coe
+                       MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.C_blt_52 (coe v3)
+                       (coe v2) (coe v4))
+                    (coe MAlonzo.Code.Agda.Builtin.List.C_'91''93'_16)
+      MAlonzo.Code.Once.Arith.CmpOp.C_c'45'ge_14
+        -> if coe v1
+             then coe
+                    MAlonzo.Code.Agda.Builtin.List.C__'8759'__22
+                    (coe
+                       MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.C_blt_52 (coe v2)
+                       (coe v3) (coe v4))
+                    (coe MAlonzo.Code.Agda.Builtin.List.C_'91''93'_16)
+             else coe
+                    MAlonzo.Code.Agda.Builtin.List.C__'8759'__22
+                    (coe
+                       MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.C_bge_54 (coe v2)
+                       (coe v3) (coe v4))
+                    (coe MAlonzo.Code.Agda.Builtin.List.C_'91''93'_16)
+      MAlonzo.Code.Once.Arith.CmpOp.C_c'45'eq_16
+        -> if coe v1
+             then coe
+                    MAlonzo.Code.Agda.Builtin.List.C__'8759'__22
+                    (coe
+                       MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.C_bne_50 (coe v2)
+                       (coe v3) (coe v4))
+                    (coe MAlonzo.Code.Agda.Builtin.List.C_'91''93'_16)
+             else coe
+                    MAlonzo.Code.Agda.Builtin.List.C__'8759'__22
+                    (coe
+                       MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.C_beq_48 (coe v2)
+                       (coe v3) (coe v4))
+                    (coe MAlonzo.Code.Agda.Builtin.List.C_'91''93'_16)
+      MAlonzo.Code.Once.Arith.CmpOp.C_c'45'ne_18
+        -> if coe v1
+             then coe
+                    MAlonzo.Code.Agda.Builtin.List.C__'8759'__22
+                    (coe
+                       MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.C_beq_48 (coe v2)
+                       (coe v3) (coe v4))
+                    (coe MAlonzo.Code.Agda.Builtin.List.C_'91''93'_16)
+             else coe
+                    MAlonzo.Code.Agda.Builtin.List.C__'8759'__22
+                    (coe
+                       MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.C_bne_50 (coe v2)
+                       (coe v3) (coe v4))
+                    (coe MAlonzo.Code.Agda.Builtin.List.C_'91''93'_16)
+      _ -> MAlonzo.RTE.mazUnreachableError
+-- Once.CCC.Target.RiscV64.AbstractToRiscV.cmpBrO
+d_cmpBrO_288 ::
+  MAlonzo.Code.Once.Arith.CmpOp.T_CmpOp_6 ->
+  Bool ->
+  MAlonzo.Code.Once.Target.RiscV64.PhysReg.T_Reg_8 ->
+  MAlonzo.Code.Once.CCC.Machine.SMCore.T_ROpnd_784 ->
+  MAlonzo.Code.Once.CCC.Label.T_Label_28 ->
+  [MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.T_Instr_10]
+d_cmpBrO_288 v0 v1 v2 v3 v4
+  = case coe v3 of
+      MAlonzo.Code.Once.CCC.Machine.SMCore.C_ro'45'reg_786 v5
+        -> coe
+             d_cmpBr_214 (coe v0) (coe v1) (coe v2)
+             (coe d_reg'45'for_124 (coe v5)) (coe v4)
+      MAlonzo.Code.Once.CCC.Machine.SMCore.C_ro'45'at_788 v5 v6
+        -> coe
+             MAlonzo.Code.Agda.Builtin.List.C__'8759'__22
+             (coe MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.C_unimp_84)
+             (coe MAlonzo.Code.Agda.Builtin.List.C_'91''93'_16)
+      MAlonzo.Code.Once.CCC.Machine.SMCore.C_ro'45'lit_790 v5
+        -> case coe v5 of
+             0 -> coe
+                    d_cmpBr_214 (coe v0) (coe v1) (coe v2)
+                    (coe MAlonzo.Code.Once.Target.RiscV64.PhysReg.C_zero_10) (coe v4)
+             _ -> coe
+                    MAlonzo.Code.Agda.Builtin.List.C__'8759'__22
+                    (coe
+                       MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.C_li_38
+                       (coe MAlonzo.Code.Once.Target.RiscV64.PhysReg.C_t3_48) (coe v5))
+                    (coe
+                       d_cmpBr_214 (coe v0) (coe v1) (coe v2)
+                       (coe MAlonzo.Code.Once.Target.RiscV64.PhysReg.C_t3_48) (coe v4))
+      _ -> MAlonzo.RTE.mazUnreachableError
+-- Once.CCC.Target.RiscV64.AbstractToRiscV.compile-abstract
+d_compile'45'abstract_326 ::
+  MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3700 ->
+  [MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.T_Instr_10]
+d_compile'45'abstract_326 v0
+  = case coe v0 of
+      MAlonzo.Code.Once.CCC.Machine.SMCore.C_instr'45'load_3702 v1 v2
         -> case coe v1 of
-             MAlonzo.Code.Once.CCC.Machine.SMCore.C_s'45'reg_3450 v3
+             MAlonzo.Code.Once.CCC.Machine.SMCore.C_s'45'reg_3682 v3
                -> coe
                     MAlonzo.Code.Agda.Builtin.List.C__'8759'__22
                     (coe
-                       MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.C_mv_34
-                       (coe d_reg'45'for_108 (coe v2)) (coe d_reg'45'for_108 (coe v3)))
+                       MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.C_mv_46
+                       (coe d_reg'45'for_124 (coe v2)) (coe d_reg'45'for_124 (coe v3)))
                     (coe MAlonzo.Code.Agda.Builtin.List.C_'91''93'_16)
-             MAlonzo.Code.Once.CCC.Machine.SMCore.C_s'45'word_3452 v3
+             MAlonzo.Code.Once.CCC.Machine.SMCore.C_s'45'word_3684 v3
                -> coe
                     MAlonzo.Code.Data.List.Base.du__'43''43'__32
-                    (coe d_place'45'setup_178 (coe v3))
+                    (coe d_place'45'setup_200 (coe v3))
                     (coe
                        MAlonzo.Code.Agda.Builtin.List.C__'8759'__22
                        (coe
                           MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.C_ld_12
-                          (coe d_reg'45'for_108 (coe v2)) (coe d_place'45'base_180 (coe v3))
-                          (coe d_place'45'off_184 (coe v3)))
+                          (coe d_reg'45'for_124 (coe v2)) (coe d_place'45'base_202 (coe v3))
+                          (coe d_place'45'off_206 (coe v3)))
                        (coe MAlonzo.Code.Agda.Builtin.List.C_'91''93'_16))
-             MAlonzo.Code.Once.CCC.Machine.SMCore.C_s'45'addr'45'slot_3454 v3
+             MAlonzo.Code.Once.CCC.Machine.SMCore.C_s'45'addr'45'slot_3686 v3
                -> coe
                     MAlonzo.Code.Agda.Builtin.List.C__'8759'__22
                     (coe
-                       MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.C_addi_24
-                       (coe d_reg'45'for_108 (coe v2))
+                       MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.C_addi_34
+                       (coe d_reg'45'for_124 (coe v2))
                        (coe MAlonzo.Code.Once.Target.RiscV64.PhysReg.C_sp_14)
                        (coe d_slot'45'to'45'disp_16 (coe v3)))
                     (coe MAlonzo.Code.Agda.Builtin.List.C_'91''93'_16)
-             MAlonzo.Code.Once.CCC.Machine.SMCore.C_s'45'addr'45'at_3456 v3 v4
+             MAlonzo.Code.Once.CCC.Machine.SMCore.C_s'45'addr'45'at_3688 v3 v4
                -> coe
                     MAlonzo.Code.Agda.Builtin.List.C__'8759'__22
                     (coe
-                       MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.C_addi_24
-                       (coe d_reg'45'for_108 (coe v2)) (coe d_reg'45'for_108 (coe v3))
+                       MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.C_addi_34
+                       (coe d_reg'45'for_124 (coe v2)) (coe d_reg'45'for_124 (coe v3))
                        (coe d_slot'45'to'45'disp_16 (coe v4)))
                     (coe MAlonzo.Code.Agda.Builtin.List.C_'91''93'_16)
-             MAlonzo.Code.Once.CCC.Machine.SMCore.C_s'45'tag_3458 v3
+             MAlonzo.Code.Once.CCC.Machine.SMCore.C_s'45'tag_3690 v3
                -> coe
                     MAlonzo.Code.Agda.Builtin.List.C__'8759'__22
                     (coe
-                       MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.C_li_26
-                       (coe d_reg'45'for_108 (coe v2)) (coe v3))
+                       MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.C_li_38
+                       (coe d_reg'45'for_124 (coe v2)) (coe v3))
                     (coe MAlonzo.Code.Agda.Builtin.List.C_'91''93'_16)
-             MAlonzo.Code.Once.CCC.Machine.SMCore.C_s'45'const_3464 v3 v4 v5
+             MAlonzo.Code.Once.CCC.Machine.SMCore.C_s'45'const_3696 v3 v4 v5
                -> case coe v4 of
                     MAlonzo.Code.Once.Type.C_fits'45'int_26
                       -> coe
                            MAlonzo.Code.Agda.Builtin.List.C__'8759'__22
                            (coe
-                              MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.C_li_26
-                              (coe d_reg'45'for_108 (coe v2))
+                              MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.C_li_38
+                              (coe d_reg'45'for_124 (coe v2))
                               (coe
                                  MAlonzo.Code.Once.Spec.Word.d_fromℤ_22 (coe (64 :: Integer))
                                  (coe v5)))
@@ -709,33 +945,33 @@ d_compile'45'abstract_192 v0
                       -> coe
                            MAlonzo.Code.Agda.Builtin.List.C__'8759'__22
                            (coe
-                              MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.C_li_26
-                              (coe d_reg'45'for_108 (coe v2))
+                              MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.C_li_38
+                              (coe d_reg'45'for_124 (coe v2))
                               (coe
                                  MAlonzo.Code.Once.Float.Word.d_round_58
                                  (coe MAlonzo.Code.Once.Spec.Float.Dyadic.d_binary64_52) (coe v5)))
                            (coe MAlonzo.Code.Agda.Builtin.List.C_'91''93'_16)
                     _ -> MAlonzo.RTE.mazUnreachableError
-             MAlonzo.Code.Once.CCC.Machine.SMCore.C_s'45'code_3466 v3
+             MAlonzo.Code.Once.CCC.Machine.SMCore.C_s'45'code_3698 v3
                -> coe
                     MAlonzo.Code.Agda.Builtin.List.C__'8759'__22
                     (coe
-                       MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.C_lla_30
-                       (coe d_reg'45'for_108 (coe v2)) (coe v3))
+                       MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.C_lla_42
+                       (coe d_reg'45'for_124 (coe v2)) (coe v3))
                     (coe MAlonzo.Code.Agda.Builtin.List.C_'91''93'_16)
              _ -> MAlonzo.RTE.mazUnreachableError
-      MAlonzo.Code.Once.CCC.Machine.SMCore.C_instr'45'store_3472 v1 v2
+      MAlonzo.Code.Once.CCC.Machine.SMCore.C_instr'45'store_3704 v1 v2
         -> coe
              MAlonzo.Code.Data.List.Base.du__'43''43'__32
-             (coe d_place'45'setup_178 (coe v2))
+             (coe d_place'45'setup_200 (coe v2))
              (coe
                 MAlonzo.Code.Agda.Builtin.List.C__'8759'__22
                 (coe
                    MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.C_sd_14
-                   (coe d_reg'45'for_108 (coe v1)) (coe d_place'45'base_180 (coe v2))
-                   (coe d_place'45'off_184 (coe v2)))
+                   (coe d_reg'45'for_124 (coe v1)) (coe d_place'45'base_202 (coe v2))
+                   (coe d_place'45'off_206 (coe v2)))
                 (coe MAlonzo.Code.Agda.Builtin.List.C_'91''93'_16))
-      MAlonzo.Code.Once.CCC.Machine.SMCore.C_instr'45'call'45'closure_3474
+      MAlonzo.Code.Once.CCC.Machine.SMCore.C_instr'45'call'45'closure_3706
         -> coe
              MAlonzo.Code.Agda.Builtin.List.C__'8759'__22
              (coe
@@ -743,28 +979,28 @@ d_compile'45'abstract_192 v0
                 (coe MAlonzo.Code.Once.Target.RiscV64.PhysReg.C_t1_44)
                 (coe MAlonzo.Code.Once.Target.RiscV64.PhysReg.C_s1_34)
                 (coe
-                   MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.d_slot'45'size_80))
+                   MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.d_slot'45'size_102))
              (coe
                 MAlonzo.Code.Agda.Builtin.List.C__'8759'__22
                 (coe
-                   MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.C_addi_24
+                   MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.C_addi_34
                    (coe MAlonzo.Code.Once.Target.RiscV64.PhysReg.C_sp_14)
                    (coe MAlonzo.Code.Once.Target.RiscV64.PhysReg.C_sp_14)
                    (coe
                       MAlonzo.Code.Data.Integer.Base.d_'45'__260
                       (coe
-                         MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.d_slot'45'size_80)))
+                         MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.d_slot'45'size_102)))
                 (coe
                    MAlonzo.Code.Agda.Builtin.List.C__'8759'__22
                    (coe
-                      MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.C_jalr_50
+                      MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.C_jalr_72
                       (coe MAlonzo.Code.Once.Target.RiscV64.PhysReg.C_ra_12)
                       (coe MAlonzo.Code.Once.Target.RiscV64.PhysReg.C_t1_44)
                       (coe (0 :: Integer)))
                    (coe MAlonzo.Code.Agda.Builtin.List.C_'91''93'_16)))
-      MAlonzo.Code.Once.CCC.Machine.SMCore.C_instr'45'sigop_3480 v1 v2 v3
+      MAlonzo.Code.Once.CCC.Machine.SMCore.C_instr'45'sigop_3712 v1 v2 v3
         -> coe
-             du_sigop'45'code_128
+             du_sigop'45'code_144
              (coe
                 MAlonzo.Code.Once.SigOp.Info.du_sigop'45'owner_274
                 (coe MAlonzo.Code.Once.SigOp.Info.d_sem_118 (coe v3)))
@@ -773,63 +1009,75 @@ d_compile'45'abstract_192 v0
                 (coe MAlonzo.Code.Once.SigOp.Info.d_conB_122 (coe v3)))
              (MAlonzo.Code.Once.Target.Symbol.d_once'45'symbol'45'path_74
                 (coe MAlonzo.Code.Once.SigOp.Info.d_name_116 (coe v3)))
-      MAlonzo.Code.Once.CCC.Machine.SMCore.C_instr'45'save'45'closure'45'reg_3482
+      MAlonzo.Code.Once.CCC.Machine.SMCore.C_instr'45'save'45'closure'45'reg_3714
         -> coe
              MAlonzo.Code.Agda.Builtin.List.C__'8759'__22
              (coe
-                MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.C_mv_34
+                MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.C_mv_46
                 (coe MAlonzo.Code.Once.Target.RiscV64.PhysReg.C_s1_34)
                 (coe MAlonzo.Code.Once.Target.RiscV64.PhysReg.C_t0_42))
              (coe MAlonzo.Code.Agda.Builtin.List.C_'91''93'_16)
-      MAlonzo.Code.Once.CCC.Machine.SMCore.C_instr'45'alloc'45'heap_3484 v1
+      MAlonzo.Code.Once.CCC.Machine.SMCore.C_instr'45'alloc'45'heap_3716 v1 v2
         -> coe
              MAlonzo.Code.Agda.Builtin.List.C__'8759'__22
              (coe
-                MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.C_mv_34
-                (coe MAlonzo.Code.Once.Target.RiscV64.PhysReg.C_a0_18)
+                MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.C_mv_46
+                (coe d_reg'45'for_124 (coe v1))
                 (coe MAlonzo.Code.Once.Target.RiscV64.PhysReg.C_s2_36))
              (coe
                 MAlonzo.Code.Agda.Builtin.List.C__'8759'__22
                 (coe
-                   MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.C_addi_24
+                   MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.C_addi_34
                    (coe MAlonzo.Code.Once.Target.RiscV64.PhysReg.C_s2_36)
                    (coe MAlonzo.Code.Once.Target.RiscV64.PhysReg.C_s2_36)
                    (coe
-                      MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.d_slots_82 (coe v1)))
+                      MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.d_slots_104 (coe v2)))
                 (coe MAlonzo.Code.Agda.Builtin.List.C_'91''93'_16))
-      MAlonzo.Code.Once.CCC.Machine.SMCore.C_instr'45'reg'45'op_3486 v1
+      MAlonzo.Code.Once.CCC.Machine.SMCore.C_instr'45'reg'45'op_3718 v1
         -> case coe v1 of
-             MAlonzo.Code.Once.CCC.Machine.SMCore.C_out'45'nz_780
+             MAlonzo.Code.Once.CCC.Machine.SMCore.C_out'45'nz_846
                -> coe
                     MAlonzo.Code.Agda.Builtin.List.C__'8759'__22
                     (coe
-                       MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.C_sltu_22
+                       MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.C_sltu_26
                        (coe MAlonzo.Code.Once.Target.RiscV64.PhysReg.C_a0_18)
                        (coe MAlonzo.Code.Once.Target.RiscV64.PhysReg.C_zero_10)
                        (coe MAlonzo.Code.Once.Target.RiscV64.PhysReg.C_a0_18))
                     (coe MAlonzo.Code.Agda.Builtin.List.C_'91''93'_16)
-             MAlonzo.Code.Once.CCC.Machine.SMCore.C_r'45'sigop_786 v2 v3 v4 v5 v6
+             MAlonzo.Code.Once.CCC.Machine.SMCore.C_out'45'z_848
                -> coe
-                    du_rsigop'45'or_166 (coe v4) (coe d_reg'45'for_108 (coe v6))
-                    (coe d_regs'45'of_154 (coe v5))
+                    MAlonzo.Code.Agda.Builtin.List.C__'8759'__22
+                    (coe
+                       MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.C_seqz_30
+                       (coe MAlonzo.Code.Once.Target.RiscV64.PhysReg.C_a0_18)
+                       (coe MAlonzo.Code.Once.Target.RiscV64.PhysReg.C_a0_18))
+                    (coe MAlonzo.Code.Agda.Builtin.List.C_'91''93'_16)
+             MAlonzo.Code.Once.CCC.Machine.SMCore.C_r'45'dead_850 v2
+               -> coe MAlonzo.Code.Agda.Builtin.List.C_'91''93'_16
+             MAlonzo.Code.Once.CCC.Machine.SMCore.C_r'45'bit_852 v2
+               -> coe MAlonzo.Code.Agda.Builtin.List.C_'91''93'_16
+             MAlonzo.Code.Once.CCC.Machine.SMCore.C_r'45'sigop_858 v2 v3 v4 v5 v6
+               -> coe
+                    du_rsigop'45'or_188 (coe v4) (coe d_reg'45'for_124 (coe v6))
+                    (coe d_regs'45'of_170 (coe v5))
              _ -> MAlonzo.RTE.mazUnreachableError
-      MAlonzo.Code.Once.CCC.Machine.SMCore.C_instr'45'ctrl_3488 v1
+      MAlonzo.Code.Once.CCC.Machine.SMCore.C_instr'45'ctrl_3720 v1
         -> case coe v1 of
-             MAlonzo.Code.Once.CCC.Machine.SMCore.C_c'45'label_3388 v2
+             MAlonzo.Code.Once.CCC.Machine.SMCore.C_c'45'label_3610 v2
                -> coe
                     MAlonzo.Code.Agda.Builtin.List.C__'8759'__22
                     (coe
-                       MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.C_label_64
+                       MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.C_label_86
                        (coe MAlonzo.Code.Once.CCC.Label.C_once_30 (coe v2)))
                     (coe MAlonzo.Code.Agda.Builtin.List.C_'91''93'_16)
-             MAlonzo.Code.Once.CCC.Machine.SMCore.C_c'45'jmp_3390 v2
+             MAlonzo.Code.Once.CCC.Machine.SMCore.C_c'45'jmp_3612 v2
                -> coe
                     MAlonzo.Code.Agda.Builtin.List.C__'8759'__22
                     (coe
-                       MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.C_j_52
+                       MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.C_j_74
                        (coe MAlonzo.Code.Once.CCC.Label.C_once_30 (coe v2)))
                     (coe MAlonzo.Code.Agda.Builtin.List.C_'91''93'_16)
-             MAlonzo.Code.Once.CCC.Machine.SMCore.C_c'45'branch'45'tag'45'zero_3392 v2
+             MAlonzo.Code.Once.CCC.Machine.SMCore.C_c'45'branch'45'tag'45'zero_3614 v2
                -> coe
                     MAlonzo.Code.Agda.Builtin.List.C__'8759'__22
                     (coe
@@ -840,45 +1088,102 @@ d_compile'45'abstract_192 v0
                     (coe
                        MAlonzo.Code.Agda.Builtin.List.C__'8759'__22
                        (coe
-                          MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.C_beq_36
+                          MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.C_beq_48
                           (coe MAlonzo.Code.Once.Target.RiscV64.PhysReg.C_t1_44)
                           (coe MAlonzo.Code.Once.Target.RiscV64.PhysReg.C_zero_10)
                           (coe MAlonzo.Code.Once.CCC.Label.C_once_30 (coe v2)))
                        (coe MAlonzo.Code.Agda.Builtin.List.C_'91''93'_16))
-             MAlonzo.Code.Once.CCC.Machine.SMCore.C_c'45'branch'45'reg_3394 v2 v3 v4
-               -> if coe v3
-                    then coe
-                           MAlonzo.Code.Agda.Builtin.List.C__'8759'__22
-                           (coe
-                              MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.C_beq_36
-                              (coe d_reg'45'for_108 (coe v2))
-                              (coe MAlonzo.Code.Once.Target.RiscV64.PhysReg.C_zero_10)
-                              (coe MAlonzo.Code.Once.CCC.Label.C_once_30 (coe v4)))
-                           (coe MAlonzo.Code.Agda.Builtin.List.C_'91''93'_16)
-                    else coe
-                           MAlonzo.Code.Agda.Builtin.List.C__'8759'__22
-                           (coe
-                              MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.C_bne_38
-                              (coe d_reg'45'for_108 (coe v2))
-                              (coe MAlonzo.Code.Once.Target.RiscV64.PhysReg.C_zero_10)
-                              (coe MAlonzo.Code.Once.CCC.Label.C_once_30 (coe v4)))
-                           (coe MAlonzo.Code.Agda.Builtin.List.C_'91''93'_16)
-             MAlonzo.Code.Once.CCC.Machine.SMCore.C_c'45'entry_3396 v2 v3
+             MAlonzo.Code.Once.CCC.Machine.SMCore.C_c'45'branch'45'reg_3616 v2 v3 v4
+               -> case coe v2 of
+                    MAlonzo.Code.Once.CCC.Machine.SMCore.C_cd'45'tag_836 v5
+                      -> if coe v3
+                           then coe
+                                  MAlonzo.Code.Agda.Builtin.List.C__'8759'__22
+                                  (coe
+                                     MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.C_beq_48
+                                     (coe d_reg'45'for_124 (coe v5))
+                                     (coe MAlonzo.Code.Once.Target.RiscV64.PhysReg.C_zero_10)
+                                     (coe MAlonzo.Code.Once.CCC.Label.C_once_30 (coe v4)))
+                                  (coe MAlonzo.Code.Agda.Builtin.List.C_'91''93'_16)
+                           else coe
+                                  MAlonzo.Code.Agda.Builtin.List.C__'8759'__22
+                                  (coe
+                                     MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.C_bne_50
+                                     (coe d_reg'45'for_124 (coe v5))
+                                     (coe MAlonzo.Code.Once.Target.RiscV64.PhysReg.C_zero_10)
+                                     (coe MAlonzo.Code.Once.CCC.Label.C_once_30 (coe v4)))
+                                  (coe MAlonzo.Code.Agda.Builtin.List.C_'91''93'_16)
+                    MAlonzo.Code.Once.CCC.Machine.SMCore.C_cd'45'cmp_838 v5 v6 v7
+                      -> coe
+                           d_cmpBrO_288 (coe v5) (coe v3) (coe d_reg'45'for_124 (coe v6))
+                           (coe v7) (coe MAlonzo.Code.Once.CCC.Label.C_once_30 (coe v4))
+                    MAlonzo.Code.Once.CCC.Machine.SMCore.C_cd'45'zf_840 v5
+                      -> if coe v3
+                           then coe
+                                  MAlonzo.Code.Agda.Builtin.List.C__'8759'__22
+                                  (coe
+                                     MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.C_bne_50
+                                     (coe d_reg'45'for_124 (coe v5))
+                                     (coe MAlonzo.Code.Once.Target.RiscV64.PhysReg.C_zero_10)
+                                     (coe MAlonzo.Code.Once.CCC.Label.C_once_30 (coe v4)))
+                                  (coe MAlonzo.Code.Agda.Builtin.List.C_'91''93'_16)
+                           else coe
+                                  MAlonzo.Code.Agda.Builtin.List.C__'8759'__22
+                                  (coe
+                                     MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.C_beq_48
+                                     (coe d_reg'45'for_124 (coe v5))
+                                     (coe MAlonzo.Code.Once.Target.RiscV64.PhysReg.C_zero_10)
+                                     (coe MAlonzo.Code.Once.CCC.Label.C_once_30 (coe v4)))
+                                  (coe MAlonzo.Code.Agda.Builtin.List.C_'91''93'_16)
+                    MAlonzo.Code.Once.CCC.Machine.SMCore.C_cd'45'mem_842 v5 v6
+                      -> if coe v3
+                           then coe
+                                  MAlonzo.Code.Agda.Builtin.List.C__'8759'__22
+                                  (coe
+                                     MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.C_ld_12
+                                     (coe MAlonzo.Code.Once.Target.RiscV64.PhysReg.C_t3_48)
+                                     (coe d_reg'45'for_124 (coe v5))
+                                     (coe d_slot'45'to'45'disp_16 (coe v6)))
+                                  (coe
+                                     MAlonzo.Code.Agda.Builtin.List.C__'8759'__22
+                                     (coe
+                                        MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.C_beq_48
+                                        (coe MAlonzo.Code.Once.Target.RiscV64.PhysReg.C_t3_48)
+                                        (coe MAlonzo.Code.Once.Target.RiscV64.PhysReg.C_zero_10)
+                                        (coe MAlonzo.Code.Once.CCC.Label.C_once_30 (coe v4)))
+                                     (coe MAlonzo.Code.Agda.Builtin.List.C_'91''93'_16))
+                           else coe
+                                  MAlonzo.Code.Agda.Builtin.List.C__'8759'__22
+                                  (coe
+                                     MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.C_ld_12
+                                     (coe MAlonzo.Code.Once.Target.RiscV64.PhysReg.C_t3_48)
+                                     (coe d_reg'45'for_124 (coe v5))
+                                     (coe d_slot'45'to'45'disp_16 (coe v6)))
+                                  (coe
+                                     MAlonzo.Code.Agda.Builtin.List.C__'8759'__22
+                                     (coe
+                                        MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.C_bne_50
+                                        (coe MAlonzo.Code.Once.Target.RiscV64.PhysReg.C_t3_48)
+                                        (coe MAlonzo.Code.Once.Target.RiscV64.PhysReg.C_zero_10)
+                                        (coe MAlonzo.Code.Once.CCC.Label.C_once_30 (coe v4)))
+                                     (coe MAlonzo.Code.Agda.Builtin.List.C_'91''93'_16))
+                    _ -> MAlonzo.RTE.mazUnreachableError
+             MAlonzo.Code.Once.CCC.Machine.SMCore.C_c'45'entry_3618 v2 v3
                -> coe
                     MAlonzo.Code.Agda.Builtin.List.C__'8759'__22
                     (coe
-                       MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.C_label_64
+                       MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.C_label_86
                        (coe MAlonzo.Code.Once.CCC.Label.C_callee_34 (coe v2)))
                     (coe
                        MAlonzo.Code.Agda.Builtin.List.C__'8759'__22
                        (coe
-                          MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.C_addi_24
+                          MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.C_addi_34
                           (coe MAlonzo.Code.Once.Target.RiscV64.PhysReg.C_sp_14)
                           (coe MAlonzo.Code.Once.Target.RiscV64.PhysReg.C_sp_14)
                           (coe
                              MAlonzo.Code.Data.Integer.Base.d_'45'__260
                              (coe
-                                MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.d_slots_82 (coe v3))))
+                                MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.d_slots_104 (coe v3))))
                        (coe
                           MAlonzo.Code.Agda.Builtin.List.C__'8759'__22
                           (coe
@@ -886,9 +1191,9 @@ d_compile'45'abstract_192 v0
                              (coe MAlonzo.Code.Once.Target.RiscV64.PhysReg.C_ra_12)
                              (coe MAlonzo.Code.Once.Target.RiscV64.PhysReg.C_sp_14)
                              (coe
-                                MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.d_slots_82 (coe v3)))
+                                MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.d_slots_104 (coe v3)))
                           (coe MAlonzo.Code.Agda.Builtin.List.C_'91''93'_16)))
-             MAlonzo.Code.Once.CCC.Machine.SMCore.C_c'45'ret_3398 v2
+             MAlonzo.Code.Once.CCC.Machine.SMCore.C_c'45'ret_3620 v2
                -> coe
                     MAlonzo.Code.Agda.Builtin.List.C__'8759'__22
                     (coe
@@ -896,95 +1201,270 @@ d_compile'45'abstract_192 v0
                        (coe MAlonzo.Code.Once.Target.RiscV64.PhysReg.C_ra_12)
                        (coe MAlonzo.Code.Once.Target.RiscV64.PhysReg.C_sp_14)
                        (coe
-                          MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.d_slots_82 (coe v2)))
+                          MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.d_slots_104 (coe v2)))
                     (coe
                        MAlonzo.Code.Agda.Builtin.List.C__'8759'__22
                        (coe
-                          MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.C_addi_24
+                          MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.C_addi_34
                           (coe MAlonzo.Code.Once.Target.RiscV64.PhysReg.C_sp_14)
                           (coe MAlonzo.Code.Once.Target.RiscV64.PhysReg.C_sp_14)
                           (coe
-                             MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.d_slots_82
+                             MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.d_slots_104
                              (coe addInt (coe (1 :: Integer)) (coe v2))))
                        (coe
                           MAlonzo.Code.Agda.Builtin.List.C__'8759'__22
-                          (coe MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.C_ret_54)
+                          (coe MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.C_ret_76)
                           (coe MAlonzo.Code.Agda.Builtin.List.C_'91''93'_16)))
-             MAlonzo.Code.Once.CCC.Machine.SMCore.C_c'45'call'45'fn_3400 v2
+             MAlonzo.Code.Once.CCC.Machine.SMCore.C_c'45'call'45'fn_3622 v2
                -> coe
                     MAlonzo.Code.Agda.Builtin.List.C__'8759'__22
                     (coe
-                       MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.C_addi_24
+                       MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.C_addi_34
                        (coe MAlonzo.Code.Once.Target.RiscV64.PhysReg.C_sp_14)
                        (coe MAlonzo.Code.Once.Target.RiscV64.PhysReg.C_sp_14)
                        (coe
                           MAlonzo.Code.Data.Integer.Base.d_'45'__260
                           (coe
-                             MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.d_slot'45'size_80)))
+                             MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.d_slot'45'size_102)))
                     (coe
                        MAlonzo.Code.Agda.Builtin.List.C__'8759'__22
                        (coe
-                          MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.C_jal_48
+                          MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.C_jal_70
                           (coe MAlonzo.Code.Once.Target.RiscV64.PhysReg.C_ra_12)
                           (coe
                              MAlonzo.Code.Once.CCC.Label.C_callee_34
                              (coe MAlonzo.Code.Once.CCC.Label.C_e'45'fn_26 (coe v2))))
                        (coe MAlonzo.Code.Agda.Builtin.List.C_'91''93'_16))
-             MAlonzo.Code.Once.CCC.Machine.SMCore.C_c'45'start_3402 v2 v3
+             MAlonzo.Code.Once.CCC.Machine.SMCore.C_c'45'start_3624 v2 v3
                -> coe
                     MAlonzo.Code.Data.List.Base.du__'43''43'__32
                     (coe
                        d_fits'45'or'45'out_24
                        (coe d_room'45'fits'63'_28 (coe addInt (coe v2) (coe v3)))
                        (coe d_room'45'code_20 (coe addInt (coe v2) (coe v3))))
-                    (coe d_start'45'tail_98 (coe v2) (coe v3))
-             MAlonzo.Code.Once.CCC.Machine.SMCore.C_c'45'leave_3404
+                    (coe d_start'45'tail_114 (coe v2) (coe v3))
+             MAlonzo.Code.Once.CCC.Machine.SMCore.C_c'45'leave_3626
                -> coe
                     MAlonzo.Code.Agda.Builtin.List.C__'8759'__22
                     (coe
-                       MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.C_call'45'sym_58
+                       MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.C_call'45'sym_80
                        (coe
                           MAlonzo.Code.Once.Target.SymbolFresh.d_host'45'leave'45'symbol_164))
                     (coe MAlonzo.Code.Agda.Builtin.List.C_'91''93'_16)
+             MAlonzo.Code.Once.CCC.Machine.SMCore.C_c'45'push_3628 v2
+               -> coe
+                    MAlonzo.Code.Data.List.Base.du__'43''43'__32
+                    (coe d_push'45'room_66)
+                    (coe
+                       MAlonzo.Code.Agda.Builtin.List.C__'8759'__22
+                       (coe
+                          MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.C_addi_34
+                          (coe MAlonzo.Code.Once.Target.RiscV64.PhysReg.C_sp_14)
+                          (coe MAlonzo.Code.Once.Target.RiscV64.PhysReg.C_sp_14)
+                          (coe
+                             MAlonzo.Code.Data.Integer.Base.d_'45'__260
+                             (coe
+                                MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.d_slot'45'size_102)))
+                       (coe
+                          MAlonzo.Code.Agda.Builtin.List.C__'8759'__22
+                          (coe
+                             MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.C_sd_14
+                             (coe d_reg'45'for_124 (coe v2))
+                             (coe MAlonzo.Code.Once.Target.RiscV64.PhysReg.C_sp_14)
+                             (coe (0 :: Integer)))
+                          (coe MAlonzo.Code.Agda.Builtin.List.C_'91''93'_16)))
+             MAlonzo.Code.Once.CCC.Machine.SMCore.C_c'45'pop_3630 v2
+               -> coe
+                    MAlonzo.Code.Agda.Builtin.List.C__'8759'__22
+                    (coe
+                       MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.C_ld_12
+                       (coe d_reg'45'for_124 (coe v2))
+                       (coe MAlonzo.Code.Once.Target.RiscV64.PhysReg.C_sp_14)
+                       (coe (0 :: Integer)))
+                    (coe
+                       MAlonzo.Code.Agda.Builtin.List.C__'8759'__22
+                       (coe
+                          MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.C_addi_34
+                          (coe MAlonzo.Code.Once.Target.RiscV64.PhysReg.C_sp_14)
+                          (coe MAlonzo.Code.Once.Target.RiscV64.PhysReg.C_sp_14)
+                          (coe
+                             MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.d_slot'45'size_102))
+                       (coe MAlonzo.Code.Agda.Builtin.List.C_'91''93'_16))
+             MAlonzo.Code.Once.CCC.Machine.SMCore.C_c'45'push'45'at_3632 v2 v3
+               -> coe
+                    MAlonzo.Code.Agda.Builtin.List.C__'8759'__22
+                    (coe
+                       MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.C_ld_12
+                       (coe MAlonzo.Code.Once.Target.RiscV64.PhysReg.C_t1_44)
+                       (coe d_reg'45'for_124 (coe v2))
+                       (coe
+                          MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.d_slots_104 (coe v3)))
+                    (coe
+                       MAlonzo.Code.Agda.Builtin.List.C__'8759'__22
+                       (coe
+                          MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.C_beqz'45'fwd3_66
+                          (coe MAlonzo.Code.Once.Target.RiscV64.PhysReg.C_t1_44))
+                       (coe
+                          MAlonzo.Code.Data.List.Base.du__'43''43'__32
+                          (coe d_push'45'room_66)
+                          (coe
+                             MAlonzo.Code.Agda.Builtin.List.C__'8759'__22
+                             (coe
+                                MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.C_addi_34
+                                (coe MAlonzo.Code.Once.Target.RiscV64.PhysReg.C_sp_14)
+                                (coe MAlonzo.Code.Once.Target.RiscV64.PhysReg.C_sp_14)
+                                (coe
+                                   MAlonzo.Code.Data.Integer.Base.d_'45'__260
+                                   (coe
+                                      MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.d_slot'45'size_102)))
+                             (coe
+                                MAlonzo.Code.Agda.Builtin.List.C__'8759'__22
+                                (coe
+                                   MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.C_sd_14
+                                   (coe MAlonzo.Code.Once.Target.RiscV64.PhysReg.C_t1_44)
+                                   (coe MAlonzo.Code.Once.Target.RiscV64.PhysReg.C_sp_14)
+                                   (coe (0 :: Integer)))
+                                (coe
+                                   MAlonzo.Code.Agda.Builtin.List.C__'8759'__22
+                                   (coe MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.C_local'45'3_68)
+                                   (coe MAlonzo.Code.Agda.Builtin.List.C_'91''93'_16))))))
+             MAlonzo.Code.Once.CCC.Machine.SMCore.C_c'45'keep_3634 v2
+               -> coe
+                    MAlonzo.Code.Agda.Builtin.List.C__'8759'__22
+                    (coe
+                       MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.C_addi_34
+                       (coe MAlonzo.Code.Once.Target.RiscV64.PhysReg.C_sp_14)
+                       (coe MAlonzo.Code.Once.Target.RiscV64.PhysReg.C_sp_14)
+                       (coe
+                          MAlonzo.Code.Data.Integer.Base.d_'45'__260
+                          (coe
+                             MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.d_slot'45'size_102)))
+                    (coe
+                       MAlonzo.Code.Agda.Builtin.List.C__'8759'__22
+                       (coe
+                          MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.C_sd_14
+                          (coe d_reg'45'for_124 (coe v2))
+                          (coe MAlonzo.Code.Once.Target.RiscV64.PhysReg.C_sp_14)
+                          (coe (0 :: Integer)))
+                       (coe MAlonzo.Code.Agda.Builtin.List.C_'91''93'_16))
+             MAlonzo.Code.Once.CCC.Machine.SMCore.C_c'45'call'45'top_3636 v2
+               -> coe
+                    MAlonzo.Code.Agda.Builtin.List.C__'8759'__22
+                    (coe
+                       MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.C_addi_34
+                       (coe MAlonzo.Code.Once.Target.RiscV64.PhysReg.C_sp_14)
+                       (coe MAlonzo.Code.Once.Target.RiscV64.PhysReg.C_sp_14)
+                       (coe
+                          MAlonzo.Code.Data.Integer.Base.d_'45'__260
+                          (coe
+                             MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.d_slot'45'size_102)))
+                    (coe
+                       MAlonzo.Code.Agda.Builtin.List.C__'8759'__22
+                       (coe
+                          MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.C_jal_70
+                          (coe MAlonzo.Code.Once.Target.RiscV64.PhysReg.C_ra_12)
+                          (coe
+                             MAlonzo.Code.Once.CCC.Label.C_callee_34
+                             (coe MAlonzo.Code.Once.CCC.Label.C_e'45'fn_26 (coe v2))))
+                       (coe MAlonzo.Code.Agda.Builtin.List.C_'91''93'_16))
              _ -> MAlonzo.RTE.mazUnreachableError
-      MAlonzo.Code.Once.CCC.Machine.SMCore.C_instr'45'free'45'heap_3490 v1
+      MAlonzo.Code.Once.CCC.Machine.SMCore.C_instr'45'free'45'heap_3722 v1
         -> coe MAlonzo.Code.Agda.Builtin.List.C_'91''93'_16
-      MAlonzo.Code.Once.CCC.Machine.SMCore.C_instr'45'room_3492 v1
+      MAlonzo.Code.Once.CCC.Machine.SMCore.C_instr'45'room_3724 v1
         -> coe
-             d_room'45'code'8242'_90
+             d_room'45'code'8242'_106
              (coe
-                MAlonzo.Code.Once.CCC.Machine.SMCore.d_room'45'h_3434 (coe v1))
+                MAlonzo.Code.Once.CCC.Machine.SMCore.d_room'45'h_3666 (coe v1))
              (coe
-                MAlonzo.Code.Once.CCC.Machine.SMCore.d_room'45's_3436 (coe v1))
-      MAlonzo.Code.Once.CCC.Machine.SMCore.C_instr'45'free'45'chain_3494 v1
+                MAlonzo.Code.Once.CCC.Machine.SMCore.d_room'45's_3668 (coe v1))
+      MAlonzo.Code.Once.CCC.Machine.SMCore.C_instr'45'free'45'chain_3726 v1 v2 v3
         -> coe MAlonzo.Code.Agda.Builtin.List.C_'91''93'_16
+      MAlonzo.Code.Once.CCC.Machine.SMCore.C_instr'45'list_3728 v1
+        -> let v2 = coe MAlonzo.Code.Agda.Builtin.List.C_'91''93'_16 in
+           coe
+             (case coe v1 of
+                MAlonzo.Code.Once.CCC.Machine.SMCore.C_l'45'bumpt_868 v3 v4
+                  -> coe
+                       MAlonzo.Code.Data.List.Base.du__'43''43'__32
+                       (coe d_top'45'code_68 (coe v4))
+                       (coe
+                          MAlonzo.Code.Agda.Builtin.List.C__'8759'__22
+                          (coe
+                             MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.C_mv_46
+                             (coe d_reg'45'for_124 (coe v3))
+                             (coe MAlonzo.Code.Once.Target.RiscV64.PhysReg.C_s2_36))
+                          (coe
+                             MAlonzo.Code.Agda.Builtin.List.C__'8759'__22
+                             (coe
+                                MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.C_addi_34
+                                (coe MAlonzo.Code.Once.Target.RiscV64.PhysReg.C_s2_36)
+                                (coe MAlonzo.Code.Once.Target.RiscV64.PhysReg.C_s2_36)
+                                (coe
+                                   MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.d_slots_104
+                                   (coe v4)))
+                             (coe MAlonzo.Code.Agda.Builtin.List.C_'91''93'_16)))
+                MAlonzo.Code.Once.CCC.Machine.SMCore.C_l'45'fits_870
+                  -> coe d_fits'45'code_72
+                MAlonzo.Code.Once.CCC.Machine.SMCore.C_l'45'room_872 v3
+                  -> coe d_top'45'code_68 (coe v3)
+                MAlonzo.Code.Once.CCC.Machine.SMCore.C_l'45'link_874 v3 v4
+                  -> coe
+                       MAlonzo.Code.Data.List.Base.du__'43''43'__32
+                       (coe
+                          d_place'45'setup_200
+                          (coe
+                             MAlonzo.Code.Once.CCC.Machine.SMCore.C_p'45'rec_3678 (coe v4)))
+                       (coe
+                          MAlonzo.Code.Agda.Builtin.List.C__'8759'__22
+                          (coe
+                             MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.C_ld_12
+                             (coe MAlonzo.Code.Once.Target.RiscV64.PhysReg.C_t2_46)
+                             (coe
+                                d_place'45'base_202
+                                (coe
+                                   MAlonzo.Code.Once.CCC.Machine.SMCore.C_p'45'rec_3678 (coe v4)))
+                             (coe
+                                d_place'45'off_206
+                                (coe
+                                   MAlonzo.Code.Once.CCC.Machine.SMCore.C_p'45'rec_3678 (coe v4))))
+                          (coe
+                             MAlonzo.Code.Agda.Builtin.List.C__'8759'__22
+                             (coe
+                                MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.C_sd_14
+                                (coe MAlonzo.Code.Once.Target.RiscV64.PhysReg.C_t2_46)
+                                (coe d_reg'45'for_124 (coe v3))
+                                (coe
+                                   d_slot'45'to'45'disp_16
+                                   (coe MAlonzo.Code.Once.CCC.Machine.SMCore.d_free'45'link_3730)))
+                             (coe MAlonzo.Code.Agda.Builtin.List.C_'91''93'_16)))
+                _ -> coe v2)
       _ -> MAlonzo.RTE.mazUnreachableError
 -- Once.CCC.Target.RiscV64.AbstractToRiscV.compile-trace
-d_compile'45'trace_286 ::
-  [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3468] ->
+d_compile'45'trace_492 ::
+  [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3700] ->
   [MAlonzo.Code.Once.CCC.Target.RiscV64.Syntax.T_Instr_10]
-d_compile'45'trace_286 v0
+d_compile'45'trace_492 v0
   = case coe v0 of
       [] -> coe v0
       (:) v1 v2
         -> coe
              MAlonzo.Code.Data.List.Base.du__'43''43'__32
-             (coe d_compile'45'abstract_192 (coe v1))
-             (coe d_compile'45'trace_286 (coe v2))
+             (coe d_compile'45'abstract_326 (coe v1))
+             (coe d_compile'45'trace_492 (coe v2))
       _ -> MAlonzo.RTE.mazUnreachableError
 -- Once.CCC.Target.RiscV64.AbstractToRiscV.compile-trace-cnt
-d_compile'45'trace'45'cnt_292 ::
+d_compile'45'trace'45'cnt_498 ::
   MAlonzo.Code.Once.Spec.Name.T_CanonicalName_6 ->
   Integer ->
-  [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3468] ->
+  [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3700] ->
   MAlonzo.Code.Agda.Builtin.Sigma.T_Σ_14
-d_compile'45'trace'45'cnt_292 ~v0 v1 v2
-  = du_compile'45'trace'45'cnt_292 v1 v2
-du_compile'45'trace'45'cnt_292 ::
+d_compile'45'trace'45'cnt_498 ~v0 v1 v2
+  = du_compile'45'trace'45'cnt_498 v1 v2
+du_compile'45'trace'45'cnt_498 ::
   Integer ->
-  [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3468] ->
+  [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3700] ->
   MAlonzo.Code.Agda.Builtin.Sigma.T_Σ_14
-du_compile'45'trace'45'cnt_292 v0 v1
+du_compile'45'trace'45'cnt_498 v0 v1
   = case coe v1 of
       []
         -> coe
@@ -994,18 +1474,18 @@ du_compile'45'trace'45'cnt_292 v0 v1
              MAlonzo.Code.Agda.Builtin.Sigma.C__'44'__32
              (coe
                 MAlonzo.Code.Agda.Builtin.Sigma.d_fst_28
-                (coe du_compile'45'trace'45'cnt_292 (coe v0) (coe v3)))
+                (coe du_compile'45'trace'45'cnt_498 (coe v0) (coe v3)))
              (coe
                 MAlonzo.Code.Data.List.Base.du__'43''43'__32
-                (coe d_compile'45'abstract_192 (coe v2))
+                (coe d_compile'45'abstract_326 (coe v2))
                 (coe
                    MAlonzo.Code.Agda.Builtin.Sigma.d_snd_30
-                   (coe du_compile'45'trace'45'cnt_292 (coe v0) (coe v3))))
+                   (coe du_compile'45'trace'45'cnt_498 (coe v0) (coe v3))))
       _ -> MAlonzo.RTE.mazUnreachableError
 -- Once.CCC.Target.RiscV64.AbstractToRiscV.compile-trace-cnt-agrees
-d_compile'45'trace'45'cnt'45'agrees_316 ::
+d_compile'45'trace'45'cnt'45'agrees_522 ::
   MAlonzo.Code.Once.Spec.Name.T_CanonicalName_6 ->
   Integer ->
-  [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3468] ->
+  [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3700] ->
   MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12
-d_compile'45'trace'45'cnt'45'agrees_316 = erased
+d_compile'45'trace'45'cnt'45'agrees_522 = erased

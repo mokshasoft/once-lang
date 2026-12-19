@@ -34,6 +34,7 @@ import Once.IR
 import Once.IRTy
 import Once.LinCore.Bridge.Program.Build
 import Once.LinCore.VCode.Top.File
+import Once.LinCore.VCode.Top.FlatFacts
 import Once.CCC.Target.X86-64.VCode.TopLink
 import Once.CCC.Target.X86-64.ExtMissArch
 import Once.Adequacy.ArchCorrectness.X86-64.ResourceBounds
@@ -48,16 +49,19 @@ module At (o : CanonicalName) (tbl₀ : List IRFun) (ι : Interp)
           (callees : Once.Adequacy.CPU.X86-64.ABIMachine.Callees) (implements : Once.Adequacy.CPU.Implements.Implements ι callees)
           (tbl : List IRFun) (ir : Once.IR.IR Once.IRTy.Unit Once.IRTy.Unit)
           (bf : Once.LinCore.Bridge.Program.Build.Bridged (fs-numerics (ArchSim.FS (Once.Adequacy.ArchCorrectness.X86-64.Sim.x86-64-sim o tbl₀ ι callees implements)))
-                  (Interp.sig (FrameSemantics.fs-interp (ArchSim.FS (Once.Adequacy.ArchCorrectness.X86-64.Sim.x86-64-sim o tbl₀ ι callees implements)))) tbl ir) where
+                  (Interp.sig (FrameSemantics.fs-interp (ArchSim.FS (Once.Adequacy.ArchCorrectness.X86-64.Sim.x86-64-sim o tbl₀ ι callees implements)))) tbl ir)
+          -- the flat theorem at the compiler's image (given at the root, `VCode.Top.FlatFacts`)
+          (fs : Once.LinCore.VCode.Top.FlatFacts.FlatSound (Once.Adequacy.ArchCorrectness.X86-64.Sim.x86-64-sim o tbl₀ ι callees implements) tbl ir bf (arch-gp x86-64))
+          (fi : Once.LinCore.VCode.Top.FlatFacts.FlatIr (Once.Adequacy.ArchCorrectness.X86-64.Sim.x86-64-sim o tbl₀ ι callees implements) tbl ir bf (arch-gp x86-64)) where
 
   -- ★★ the compiler's `--vcode` file (`Emit.fileOfᵛ`, at the image's externs `ex`), either allocator mode,
   -- runs on the CPU with master's meaning of the program (`VTop.FileTr`)…
   file-tr : Once.LinCore.VCode.Top.File.FileTr (Once.Adequacy.ArchCorrectness.X86-64.Sim.x86-64-sim o tbl₀ ι callees implements) tbl ir bf (arch-gp x86-64)
   file-tr = Once.LinCore.VCode.Top.File.file-tr (Once.Adequacy.ArchCorrectness.X86-64.Sim.x86-64-sim o tbl₀ ι callees implements) tbl ir bf (arch-gp x86-64)
-              (Once.CCC.Target.X86-64.VCode.TopLink.At.rsig o tbl₀ ι callees implements) (Once.CCC.Target.X86-64.VCode.TopLink.At.I o tbl₀ ι callees implements) (Once.CCC.Target.X86-64.VCode.TopLink.At.kg o tbl₀ ι callees implements)
+              (Once.CCC.Target.X86-64.VCode.TopLink.At.I o tbl₀ ι callees implements) fs fi
               (Once.CCC.Target.X86-64.ExtMissArch.At.bes o tbl₀ ι callees implements)
 
   -- ★★ …and is what the assembler demands (`VTop.FileWf`)
   file-wf : Once.LinCore.VCode.Top.File.FileWf (Once.Adequacy.ArchCorrectness.X86-64.Sim.x86-64-sim o tbl₀ ι callees implements) tbl ir bf (arch-gp x86-64)
   file-wf = Once.LinCore.VCode.Top.File.file-wf (Once.Adequacy.ArchCorrectness.X86-64.Sim.x86-64-sim o tbl₀ ι callees implements) tbl ir bf (arch-gp x86-64)
-              (Once.CCC.Target.X86-64.VCode.TopLink.At.rsig o tbl₀ ι callees implements) (Once.CCC.Target.X86-64.VCode.TopLink.At.I o tbl₀ ι callees implements) (Once.CCC.Target.X86-64.VCode.TopLink.At.kg o tbl₀ ι callees implements)
+              (Once.CCC.Target.X86-64.VCode.TopLink.At.I o tbl₀ ι callees implements) fs fi

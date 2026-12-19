@@ -20,6 +20,7 @@ open import Once.Target.Backend using (Backend; module Backend; file-table)
 
 module Once.LinCore.Apex.Arch.Expansion (o : CanonicalName) {B : Backend} (A : ArchSim o B) where
 
+open import Data.Unit.Base using (tt)
 open import Data.List using (List)
 open import Data.String.Base using (String)
 open import Data.Maybe.Base using (just)
@@ -35,8 +36,9 @@ open import Once.IR.Semantics.Trace using (module Interp)
 open import Once.CCC.FrameSemantics using (fs-numerics; module FrameSemantics)
 open import Once.CCC.Codegen.RoomChecks using (module Rooms)
 open import Once.CCC.Machine.SMCore
-  using (AbstractTrace; AbstractInstr; instr-ctrl; c-ret; c-start; start-stack-words; instr-call-closure; instr-sigop; instr-alloc-heap; instr-free-heap; SV-Ptr; SV-Code; module LocState; module AllocState)
-open import Data.Bool.Base using (true)
+  using (AbstractTrace; AbstractInstr; instr-ctrl; c-ret; c-start; start-stack-words; instr-call-closure; instr-sigop; instr-alloc-heap; instr-free-heap; SV-Ptr; SV-Code; module LocState; module AllocState; CmpFit)
+import Once.Adequacy.ArchCorrectness.FlatCore.CmpFitKeep
+open import Data.Bool.Base using (Bool; true)
 open import Once.CCC.Machine.Flat using (module FlatMachine)
 import Once.Adequacy.BlockTable as BT
 import Once.Adequacy.ArchCorrectness.FlatCore.RunContext
@@ -65,7 +67,7 @@ open import Once.LinCore.Apex.Arch.Image o A
 
 module NewImageX (tbl : List IRFun) (ir : Once.IR.IR Once.IRTy.Unit Once.IRTy.Unit)
   (bf : Once.LinCore.Bridge.Program.Build.Bridged (fs-numerics FS) (Interp.sig (FrameSemantics.fs-interp FS)) tbl ir)
-  (L : ImageCore A tbl ir bf) where
+  {inl : Bool} (L : ImageCore A tbl ir bf inl) where
   open Core tbl ir bf L
 
   ------------------------------------------------------------------------
@@ -75,12 +77,13 @@ module NewImageX (tbl : List IRFun) (ir : Once.IR.IR Once.IRTy.Unit Once.IRTy.Un
 
   -- (the compiler's choice of allocator, `--alloc`)
   module _ (a : Once.CCC.Codegen.AllocExpandClasses.Alloc) where
-    module XS = Once.Adequacy.ArchCorrectness.ExpandSim o A
-    module PL = Once.CCC.Codegen.AllocExpandClasses.Choice a image
-    module CL = Once.CCC.Codegen.AllocExpandClasses
-    module CLF = Once.CCC.Codegen.AllocExpandClasses.Fetch {FS}
-    module CD = Once.CCC.Codegen.AllocExpandEmitted.Code {FS} PL.C PL.small PL.in-range PL.fits
-    module EM = Once.CCC.Codegen.AllocExpandEmitted {FS}
+    private
+      module XS = Once.Adequacy.ArchCorrectness.ExpandSim o A
+      module PL = Once.CCC.Codegen.AllocExpandClasses.Choice a image
+      module CL = Once.CCC.Codegen.AllocExpandClasses
+      module CLF = Once.CCC.Codegen.AllocExpandClasses.Fetch {FS}
+      module CD = Once.CCC.Codegen.AllocExpandEmitted.Code {FS} PL.C PL.small PL.in-range PL.fits
+      module EM = Once.CCC.Codegen.AllocExpandEmitted {FS}
 
     imageˣ : AbstractTrace
     imageˣ = Once.CCC.Codegen.AllocExpand.expand PL.C image
@@ -106,7 +109,7 @@ module NewImageX (tbl : List IRFun) (ir : Once.IR.IR Once.IRTy.Unit Once.IRTy.Un
              → Machine.trace (δ env (compile P″)) init ⊑ᵗ⟨ _≡_ ⟩ ⟦ just (irProgram tbl ir) ⟧IRᵗ (fs-numerics FS) (FrameSemantics.fs-interp FS)
     conc-trˣ O = XS.sim-exp PL.C PL.small PL.in-range PL.fits (irProgram tbl ir) LI.budget start-stack-words LI.tail env
                    (CL.Sz image) PL.uniform (CLF.sz-alloc image) (CLF.sz-free image) (CLF.sz-chain image)
-                   SW.img-path SW.jmp-path SW.br-path SW.brr-path LI.no-lrec LI.no-srec emitted
+                   SW.img-path SW.jmp-path SW.br-path SW.brr-path LI.no-lrec LI.no-srec LI.no-list emitted
                    LI.flat-sound
                    (table P″ bs namedˣ (ext-missˣ O)) LI.flat-ir
 
@@ -125,6 +128,8 @@ module NewImageX (tbl : List IRFun) (ir : Once.IR.IR Once.IRTy.Unit Once.IRTy.Un
     -- (in the image's own names: the file's shape is the room-checked expansion's)
     file-wfˣ : Backend.AsmWF B (Backend.file B P″ (file-table (Backend.payload B) bs) (image-externs image))
     file-wfˣ = wf-room _ _ _ bs (image-externs image) (SW.Xp.image-wfˣ PL.C)
+                 (Once.Adequacy.ArchCorrectness.FlatCore.CmpFitKeep.room-fit {FS} (FrameSemantics.fs-rooms FS) imageˣ
+                    (CD.exp-all (Once.Adequacy.ArchCorrectness.FlatCore.CmpFitKeep.gen-fit {FS}) (λ o _ a → CD.list-gen tt o a) (λ i f _ → f) 0 image LI.core-fit (Emitted.em-alloc emitted)))
     file-wf-imgˣ : Backend.AsmWF B (Once.LinCore.Compile.ImageAndFile.fileOfImage (fs-numerics FS) (FrameSemantics.fs-rooms FS) B a true image bs (image-externs image))
     file-wf-imgˣ = file-wfˣ
 

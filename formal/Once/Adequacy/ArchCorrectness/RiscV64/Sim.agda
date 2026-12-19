@@ -58,7 +58,7 @@ import Once.Target.RiscV64.Backend
 open import Once.Adequacy.ArchCorrectness.RiscV64.Entry o ι callees implements
   using (rooms; rv64-frame-semantics; entry-frame-riscv64; entry-regs; start-flat; entry-corr; entry-wf; entry-like)
 open import Once.Adequacy.ArchCorrectness.RiscV64.ConcFlatSim o
-  rv64-frame-semantics refl refl refl refl (λ si → refl) refl
+  rv64-frame-semantics refl refl refl refl (λ si ls → refl) refl
   (RB.frame-range o ι rooms) (RB.in-stack o ι rooms) refl refl
   (RB.tag-fits o ι rooms) (RB.lit-fits o ι rooms) (RB.float-fits o ι rooms) callees implements refl
   using (module Dispatch′; riscv64-arith-table)
@@ -76,7 +76,7 @@ private
 -- ★ riscv64
 riscv64-sim : ArchSim o Once.Target.RiscV64.Backend.backend
 riscv64-sim = record
-  { FS = rv64-frame-semantics ; slot-size = slot-size ; word-eq = refl ; align-eq = refl
+  { FS = rv64-frame-semantics ; slot-size = slot-size ; word-eq = refl ; align-eq = refl ; memop-eq = refl ; rsig-eq = λ _ _ → refl ; rkill-eq = λ _ _ → refl
   ; entry-frame = entry-frame-riscv64 ; entry-regs = entry-regs
   ; block-env = block-env
   ; ArithTable = riscv64-arith-table
@@ -103,13 +103,13 @@ riscv64-sim = record
         run₀ : RunLow P′ start-flat
         run₀ = low-start image start-flat (mkRunAt em (reach-start start-flat (entry-like 0) refl snd)) refl
         fact = λ k → case fl k of λ where
-          (N , e , c) →
+          (j , kj , N , e , c) →
             let open RoomEvents {rv64-frame-semantics} image using (ev-start)
                 boot = ev-start N start-flat
                 agree₀ = events-agree-start (proj₁ boot) (ev-riscv64 callees) env P′ start-flat X.initState _ _ (entry-corr P′)
-                           (entry-wf 0) tt refl tb run₀ refl (cong (λ p → FlatMachine.fetch {rv64-frame-semantics} p 0) (Rooms.room-checks-∷ rooms _ tail)) refl refl refl refl refl
+                           (entry-wf 0) tt tt refl tb run₀ refl (cong (λ p → FlatMachine.fetch {rv64-frame-semantics} p 0) (Rooms.room-checks-∷ rooms _ tail)) refl refl refl refl refl
                 agree = retarget (proj₁ (proj₂ boot)) (proj₂ (proj₂ boot)) agree₀
-            in budget-fact-of (run-of env (compile-trace P′)) ([] , X.initState) ι (runIR (arch-numerics riscv64) (pureHalf ι) q) k (proj₁ agree) _
+            in j , kj , budget-fact-of (run-of env (compile-trace P′)) ([] , X.initState) ι (runIR (arch-numerics riscv64) (pureHalf ι) q) j k (proj₁ agree) _
                  -- (the run's events named, so they are matched, not computed)
                  (RTx.RunTrace.run-events val-riscv64 (RTx.ret-call-by callees) (ev-riscv64 callees) env [] (proj₁ agree) (compile-trace P′) X.initState) _
                  (RTx.Run.runN-events val-riscv64 (RTx.ret-call-by callees) (ev-riscv64 callees) env (compile-trace P′) (proj₁ agree) [] X.initState)

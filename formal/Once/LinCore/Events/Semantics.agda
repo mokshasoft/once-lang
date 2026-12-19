@@ -76,7 +76,8 @@ module Once.LinCore.Events.Semantics
 open import Once.LinCore.Core.Syntax fmt
 open import Once.LinCore.Core.FlatTypes using (funit; fvoid; fw; _f*_; _f+_; Base; Lit)
 open import Once.IR.Semantics.Trace using (T; ret; call; halt; CallOp; HaltOp)
-open import Once.IR.Semantics.Iterative using (T∞; return∞; bindBlock; iterBlock)
+open import Once.IR.Semantics.Iterative using (T∞; return∞; bindBlock; iterBlock; iter∞)
+open import Once.LinCore.CoreOpt.Rewrite fmt using (WalkV; wv-L; wv-N; wv-no; walkV)
 open import Once.LinCore.Core.Meaning fmt ans
 open Sem using (Lᶜ; travC; travS; Lg)
 open import Once.LinCore.Events.Bisimilarity fmt ans using (≈-trans; Bl; ≈ret; ≈step; ≈call; ≈halt; module _≈_; ownω-≈)
@@ -581,6 +582,65 @@ iter-end (b-call h) = b-call (iter-end h)
 iter-end b-halt     = b-halt
 iter-end b-cut      = b-cut
 
+-- ★ (AccLoop, decision (a)) a walk runs its rounds as `iter∞` does, its silent steps elsewhere (`Meaning.walkIterL`:
+-- none between rounds); `RB` skips silent steps, so the two answer alike. One step each way, over any round's
+-- block `m`, given that the continuation `k` and `iter∞` answer alike at every state; the walks by their list.
+iter→bind : ∀ {A B : Set} {r : A → T∞ (B ⊎ A)} {k : A → T∞ B} (m : T ((B ⊎ A) ⊎ T∞ (B ⊎ A))) {p res}
+          → (∀ a {p′ res′} → RB (block (iter∞ r a)) p′ res′ → RB (block (k a)) p′ res′)
+          → RB (iterBlock r m) p res → RB (bindBlock m (next k)) p res
+iter→bind (ret (inj₁ (inj₁ b))) h b-ret      = b-ret
+iter→bind (ret (inj₁ (inj₁ b))) h b-cut      = b-cut
+iter→bind (ret (inj₁ (inj₂ a))) h (b-next d) = h a d
+iter→bind (ret (inj₁ (inj₂ a))) h b-cut      = b-cut
+iter→bind (ret (inj₂ m))        h (b-next d) = b-next (iter→bind (block m) h d)
+iter→bind (ret (inj₂ m))        h b-cut      = b-cut
+iter→bind (call o x c)          h (b-call {y = y} d) = b-call (iter→bind (c y) h d)
+iter→bind (call o x c)          h b-cut      = b-cut
+iter→bind (halt o x)            h b-halt     = b-halt
+iter→bind (halt o x)            h b-cut      = b-cut
+
+bind→iter : ∀ {A B : Set} {r : A → T∞ (B ⊎ A)} {k : A → T∞ B} (m : T ((B ⊎ A) ⊎ T∞ (B ⊎ A))) {p res}
+          → (∀ a {p′ res′} → RB (block (k a)) p′ res′ → RB (block (iter∞ r a)) p′ res′)
+          → RB (bindBlock m (next k)) p res → RB (iterBlock r m) p res
+bind→iter (ret (inj₁ (inj₁ b))) h b-ret      = b-ret
+bind→iter (ret (inj₁ (inj₁ b))) h b-cut      = b-cut
+bind→iter (ret (inj₁ (inj₂ a))) h d          = b-next (h a d)
+bind→iter (ret (inj₂ m))        h (b-next d) = b-next (bind→iter (block m) h d)
+bind→iter (ret (inj₂ m))        h b-cut      = b-cut
+bind→iter (call o x c)          h (b-call {y = y} d) = b-call (bind→iter (c y) h d)
+bind→iter (call o x c)          h b-cut      = b-cut
+bind→iter (halt o x)            h b-halt     = b-halt
+bind→iter (halt o x)            h b-cut      = b-cut
+
+iter→walkL : ∀ {b} {S B : Set} {r} l (s : _ × S) {p res} → RB (block (iter∞ {B = B} r s)) p res → RB (block (walkIterL {b} l r s)) p res
+iter→walkL {r = r} (inμ (inj₁ u))       s d = iter→bind (block (r s)) (λ a d′ → d′) d
+iter→walkL {r = r} (inμ (inj₂ (h , t))) s d = iter→bind (block (r s)) (λ a d′ → iter→walkL t a d′) d
+
+walk→iterL : ∀ {b} {S B : Set} {r} l (s : _ × S) {p res} → RB (block (walkIterL {b} {S} {B} l r s)) p res → RB (block (iter∞ r s)) p res
+walk→iterL {r = r} (inμ (inj₁ u))       s d = bind→iter (block (r s)) (λ a d′ → d′) d
+walk→iterL {r = r} (inμ (inj₂ (h , t))) s d = bind→iter (block (r s)) (λ a d′ → walk→iterL t a d′) d
+
+iter→walkN : ∀ {S B : Set} {r} l (s : _ × S) {p res} → RB (block (iter∞ {B = B} r s)) p res → RB (block (walkIterN l r s)) p res
+iter→walkN {r = r} (inμ (inj₁ u)) s d = iter→bind (block (r s)) (λ a d′ → d′) d
+iter→walkN {r = r} (inμ (inj₂ t)) s d = iter→bind (block (r s)) (λ a d′ → iter→walkN t a d′) d
+
+walk→iterN : ∀ {S B : Set} {r} l (s : _ × S) {p res} → RB (block (walkIterN {S} {B} l r s)) p res → RB (block (iter∞ r s)) p res
+walk→iterN {r = r} (inμ (inj₁ u)) s d = bind→iter (block (r s)) (λ a d′ → d′) d
+walk→iterN {r = r} (inμ (inj₂ t)) s d = bind→iter (block (r s)) (λ a d′ → walk→iterN t a d′) d
+
+-- the loop's meaning (`Meaning.loopM`, by its round's evidence) answers as `iter∞` of its round
+toLoop : ∀ {Γ E A B} {f : Tm Γ E A (B ⊕t A)} {β : Blk f} (w : WalkV β) (r : ⟦ A ⟧ → T∞ ⟦ B ⊕t A ⟧) v {p res}
+       → RB (block (iter∞ r v)) p res → RB (block (loopM w r v)) p res
+toLoop (wv-L βn βs) r (l , a) d = iter→walkL l (l , a) d
+toLoop (wv-N βn βs) r (l , a) d = iter→walkN l (l , a) d
+toLoop wv-no        r v       d = d
+
+fromLoop : ∀ {Γ E A B} {f : Tm Γ E A (B ⊕t A)} {β : Blk f} (w : WalkV β) (r : ⟦ A ⟧ → T∞ ⟦ B ⊕t A ⟧) v {p res}
+         → RB (block (loopM w r v)) p res → RB (block (iter∞ r v)) p res
+fromLoop (wv-L βn βs) r (l , a) d = walk→iterL l (l , a) d
+fromLoop (wv-N βn βs) r (l , a) d = walk→iterN l (l , a) d
+fromLoop wv-no        r v       d = d
+
 -- following a prefix of a path is running out on the way
 cut-pre : ∀ {X} {m : T (X ⊎ T∞ X)} {p r} → RB m p r → ∀ {p′} → p′ ≼ p → RB m p′ (ended exhausted)
 cut-pre b-ret      []≼      = b-cut
@@ -851,9 +911,12 @@ sound (r-lend (fm-gives r)) = fmap-ret (sound r)
 sound (r-lend (fm-stop r))  = bind-end (sound r)
 sound (r-op {s = s} {y = y} p) = subst (λ z → RB _ _ (returns z)) (sym (er-mvF (scod s) y)) (op-ret p)
 sound (r-opend p) = op-halt p
-sound (r-iter {t₁ = t₁} {t₂} r (go-on done))       = rb-++ t₁ t₂ (++[] (iter-done (sound r)))
-sound (r-iter {t₁ = t₁} {t₂} r (go-on (again rn))) = rb-++ t₁ t₂ (iter-next (sound r) (sound rn))
-sound (r-iter {t₁ = t₁} {t₂} r stopped)          = rb-++ t₁ t₂ (++[] (iter-end (sound r)))
+sound (r-iter {f = f} {φ} {e} {a} {t₁ = t₁} {t₂} r (go-on done)) =
+  rb-++ t₁ t₂ (++[] (toLoop (walkV φ) (Lᶜ _ f (er e)) (er a) (iter-done (sound r))))
+sound (r-iter {f = f} {φ} {e} {a} {t₁ = t₁} {t₂} r (go-on (again rn))) =
+  rb-++ t₁ t₂ (toLoop (walkV φ) (Lᶜ _ f (er e)) (er a) (iter-next (sound r) (fromLoop (walkV φ) (Lᶜ _ f (er e)) _ (sound rn))))
+sound (r-iter {f = f} {φ} {e} {a} {t₁ = t₁} {t₂} r stopped) =
+  rb-++ t₁ t₂ (++[] (toLoop (walkV φ) (Lᶜ _ f (er e)) (er a) (iter-end (sound r))))
 sound r-exh = b-cut
 sound (r-cut r q) = cut-pre (sound r) (ios-≼ q)
 sound {f = f} {e = e} {v = v} {o = o} (r-tmp r w p) =

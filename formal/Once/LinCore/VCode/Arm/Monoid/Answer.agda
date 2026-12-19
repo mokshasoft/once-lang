@@ -50,7 +50,7 @@ module A {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ
          (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → ℕ) (P : List (VFun ℕ)) where
   open Rel {FS} U wordOf using (W)
   open Once.LinCore.VCode.Emit.RegisterSigop fmt {FS} using (module RegAns)
-  open RegAns ldConst using (RegEx; rAns)
+  open RegAns ldConst using (RegX; rAns)
   open Step {FS} {ℕ} Data.Nat._≟_ ldConst using (Mem; module Mem)
   open L {FS} U ncty wordOf ldConst fr P using (module Arm; argsOf)
   open C {FS} U ncty wordOf ldConst fr P using (module NC)
@@ -63,7 +63,7 @@ module A {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ
 
   module Ans (o : Entry) (s : Sig) (iso : isOp o s ≡ true) (hFirst : Bool) (wE : ℕ) (g : Gen) (kW : W) (IntW : W → Set) (fsF : ℕ)
              (rx : ∀ h a m → IntW h → IntW a → LocState.halted (Mem.loc m) ≡ false → AllocState.frame-slots (Mem.alloc m) ≡ fsF
-                 → RegEx s (argsOf hFirst h a) m)
+                 → RegX s (argsOf hFirst h a) m)
              (rint : ∀ h a → IntW h → IntW a → IntW (rAns s (argsOf hFirst h a)))
              (litW : ∀ {b} → Lit b → W)
              (lit-int : ∀ (c : ℤ) → litW {int} c ≡ lit (fromℤ c)) where

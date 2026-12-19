@@ -1,0 +1,73 @@
+-- SPDX-License-Identifier: AGPL-3.0-or-later
+-- Copyright (C) 2025-2026 Jonas Claesson
+
+-- Plan 0.159 C13: a list folded and used again after, by algebras no other loop has. `nFold` (a fold inside) is the LENT
+-- fold: the list is lent and must be whole afterwards, its checksum taken last. The others, a captured word, the folded
+-- list itself captured, an answer of two words, are compiled today as owned folds over a copy.
+-- Expected: exit 247
+
+import I.Linux.Syscalls as S
+
+nilL : Unit -> Mu (K Unit + K Int * Id)
+nilL _ = In (inl unit)
+
+zeroI : Unit -> Int
+zeroI _ = 0
+
+addPair : Int * Int -> Int
+addPair p = fst p + snd p
+
+sumL : Mu (K Unit + K Int * Id) -> Int
+sumL = cata (case zeroI addPair)
+
+chkCons : Int * Int -> Int
+chkCons p = (snd p * 31 + fst p) % 10007
+
+chkL : Mu (K Unit + K Int * Id) -> Int
+chkL = cata (case zeroI chkCons)
+
+upTo : Int -> Mu (K Unit + K Int * Id)
+upTo x = In (inr (x, In (inr (7, In (inl unit)))))
+
+-- a fold inside, the answer so far live across it
+nCons : Int * Int -> Int
+nCons p = (snd p * snd p + chkL (upTo (fst p))) % 1009
+
+nFold : Mu (K Unit + K Int * Id) -> Int
+nFold = cata (case zeroI nCons)
+
+-- a word captured, beside a fold
+wCons : Int -> Int * Int -> Int
+wCons k p = (snd p * k + chkL (upTo (fst p + k))) % 1013
+
+wFold : Int -> Mu (K Unit + K Int * Id) -> Int
+wFold k = cata (case zeroI (wCons k))
+
+-- the list folded over, captured: read from its first cell at every element
+sCons : Mu (K Unit + K Int * Id) -> Int * Int -> Int
+sCons ys p = (snd p * 3 + fst p * chkL ys) % 2003
+
+sOver : Mu (K Unit + K Int * Id) -> Mu (K Unit + K Int * Id) -> Int
+sOver ys = cata (case zeroI (sCons ys))
+
+sFold : Mu (K Unit + K Int * Id) -> Int
+sFold xs = sOver xs xs
+
+-- an answer of two words
+pNil : Unit -> Int * Int
+pNil _ = (1, 2)
+
+pCons : Int * (Int * Int) -> Int * Int
+pCons p = ((snd (snd p) * 5 + fst p) % 997, fst (snd p) + chkL (upTo (fst p)))
+
+pFold : Mu (K Unit + K Int * Id) -> Int * Int
+pFold = cata (case pNil pCons)
+
+all : Mu (K Unit + K Int * Id) -> Int
+all xs = nFold xs + 3 * wFold 4 xs + 5 * sFold xs + 7 * fst (pFold xs) + 11 * snd (pFold xs) + 13 * chkL xs
+
+l : Unit -> Mu (K Unit + K Int * Id)
+l _ = In (inr (4, In (inr (9, In (inr (2, In (inr (30, In (inl unit)))))))))
+
+main : Act Unit Void
+main = exit@S ((all (l unit) + 17 * all (nilL unit) + 19 * all (upTo 5)) % 251)

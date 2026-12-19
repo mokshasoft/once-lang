@@ -41,6 +41,12 @@ import Relation.Nullary.Decidable
 
 -- Import FrameSemantics for Frame type
 open import Once.Spec.Numerics using (module TargetNum)
+open import Once.Arith.CmpOp using (CmpOp; cmp-word; c-eq)
+import Data.Maybe
+import Once.Arith.Type
+import Once.Arith.Machine.IR
+import Once.Arith.Machine.Shape
+import Data.Integer.Base
 open import Once.CCC.FrameSemantics using (FrameSemantics; fs-numerics; fs-ffi; module FrameSemantics)
 open FrameSemantics using (fs-interp)
 open import Once.IR.Semantics.Event using (SigOpEvent; mk-event)
@@ -469,6 +475,15 @@ drop-bit rg Input1 = record rg { in1-ok = false }
 drop-bit rg Output = record rg { out-ok = false }
 drop-bit rg (Gp i) = record rg { gp-ok = gp-upd i false (gp-ok rg) }
 
+-- (plan 0.159) THE SCRATCH REGISTERS OTHER THAN `d`, DROPPED: their words not to be read (their bits
+-- cleared, the words kept). An allocation's contract (`instr-alloc-heap d`): its inline code uses
+-- Input1 and Output as it goes and leaves them holding words of its own; a later read of either
+-- before a write faults on the read check (D641), so the contract changes no run that does not.
+dropScratch : ∀ {FS} → AbstractReg → Registers FS → Registers FS
+dropScratch Input1 rg = drop-bit rg Output
+dropScratch Output rg = drop-bit rg Input1
+dropScratch (Gp i) rg = drop-bit (drop-bit rg Input1) Output
+
 private
   ≡ᵇ-refl : ∀ i → (i ≡ᵇ i) ≡ true
   ≡ᵇ-refl zero    = refl
@@ -534,6 +549,46 @@ writeReg-read regs dst r v = by (r ≟R dst)
 data ROpnd : Set where
   ro-reg : AbstractReg → ROpnd
   ro-at  : AbstractReg → ℕ → ROpnd
+  -- (plan 0.159 build-loop prototype) a literal `Int` word, the instruction's immediate (x86 `$n`)
+  ro-lit : ℕ → ROpnd
+
+-- (0.159 build-proto, task 2b) a register SigOp's operands' literals: the literal at each operand position
+-- (`ro-lit n` ↦ `just n`), what the target's inline decision reads (`FrameSemantics.fs-rsig`, `fs-rkill`).
+-- `Flat.litOf`/`Flat.litsOf` name these.
+ropndLit : ROpnd → Maybe ℕ
+ropndLit (ro-reg r)  = nothing
+ropndLit (ro-at r k) = nothing
+ropndLit (ro-lit n)  = just n
+
+ropndLits : List ROpnd → ℕ → Maybe ℕ
+ropndLits []       i       = nothing
+ropndLits (o ∷ os) zero    = ropndLit o
+ropndLits (o ∷ os) (suc i) = ropndLits os i
+
+-- D646: operands the target reads: on a target that reads no word in memory (memop false), registers
+-- alone (prototype: an immediate likewise, until the fit flag says the target takes one). Here, not in
+-- `Flat`, so that the file's symbol walk (`Target/<arch>/FileSymbols`) states its premise over it.
+ropnds-fit : Bool → List ROpnd → Bool
+ropnds-fit true  as                = true
+ropnds-fit false []                = true
+ropnds-fit false (ro-reg r ∷ os)   = ropnds-fit false os
+ropnds-fit false (ro-at r k ∷ os)  = false
+ropnds-fit false (ro-lit n ∷ os)   = false
+
+-- ★ (plan 0.165 C1) A BRANCH'S CONDITION: a register's word as a tag (D629: the tag 0 or not), or a
+-- comparison of two words, signed at the target's width (`CmpOp.cmp-word`) — a compare whose `Bool` is
+-- cased at once, `cmp; jcc` (x86), `beq`/`blt` (riscv), no 0/1 word and no tag. Its "tag 0" is the
+-- comparison false (`Bool`'s `inl`, D263), so a branch's polarity reads the same over both.
+-- (decision B) `cd-zf r`: the register's word compared with 0 (`zfTest`, `cd-cmp c-eq r (ro-lit 0)`'s answer
+-- with no operand to gate), the compare a target whose arithmetic sets a zero flag need not repeat
+-- after an arithmetic block into `r` (x86 a lone `jcc`; riscv `beqz`/`bnez`); the flags are the
+-- arch's own fact (`CompiledCorrespondence`), not this machine's.
+data Cond : Set where
+  cd-tag : AbstractReg → Cond
+  cd-cmp : CmpOp → AbstractReg → ROpnd → Cond
+  cd-zf  : AbstractReg → Cond
+  -- (plan 0.159 C11) the word `k` of the block the register points at, as a tag (x86 `cmp $0, k(r)`)
+  cd-mem : AbstractReg → ℕ → Cond
 
 -- Plan 0.29 (M5): register pokes for recursion-scheme loop bodies.
 data RegOp : Set where
@@ -546,6 +601,17 @@ data RegOp : Set where
   -- the block itself just wrote — so the word is never behind a pointer.
   -- Lowered as real instructions (x86 `cmp; sbb; add`, riscv `snez`).
   out-nz             : RegOp
+  -- (plan 0.159 bool L1 PROTOTYPE) A TAG FLIPPED: `Output := SV-Tag (Output = 0)`, the coproduct's braiding
+  -- on `Bool = Unit + Unit` (inl ↔ inr) branch-free (x86 `cmp; sbb; imul`, riscv `addi -1; sltu`: on a tag)
+  out-z              : RegOp
+  -- (plan 0.159) A GHOST: the scratch registers other than `d` dropped (`dropScratch`), no machine code on
+  -- any arch. The inline allocation's pop path ends with it, so both its paths leave the bits as the
+  -- primitive does (`AllocExpand.alloc-code`)
+  r-dead             : AbstractReg → RegOp
+  -- (plan 0.159 C11) A GHOST: a comparison's answer, a word that is 0 or 1, READ AS THE TAG IT IS (inl, inr: the
+  -- same word), where the comparison left it; no machine code on any arch. So a comparison whose `Bool` is kept is
+  -- the comparison alone (x86 `cmp; setcc; movzx`)
+  r-bit              : AbstractReg → RegOp
   -- ★ D628 (plan 0.159): a PURE SigOp on register words — its argument's words, in order, are the
   -- registers `as`, its answer is written to `d`. A sigop's code at the site, its operands where the
   -- register allocator put them (`VEmit`): an arith block is its body inline, `addq %rbp, %rbx` for
@@ -553,18 +619,50 @@ data RegOp : Set where
   -- (D635: an operand a register or a word in memory, `ROpnd`)
   r-sigop            : ∀ {A B : Type} → SigOpInfo A B → List ROpnd → AbstractReg → RegOp
 
+-- ★ plan 0.159 C3: what a loop that holds its free list's head in a register does with the allocator
+-- (`VCode.Compile.LoopHeads`): the head of the list of `k`-word blocks taken into a register, given back from one,
+-- and the next fresh block at the frontier into a register, the list not asked
+data ListOp : Set where
+  l-take l-give l-bump : AbstractReg → ℕ → ListOp
+  -- plan 0.159 C4: the same in a loop with words pushed: the fresh block checked against the stack pointer itself (the
+  -- limit is above the words pushed), and, where the loop is left, the frontier against the limit
+  l-bumpt : AbstractReg → ℕ → ListOp
+  l-fits  : ListOp
+  -- plan 0.159 C9 (a recursion with words pushed): the room for `n` words asked of the stack pointer, once, where the
+  -- function is entered: its pushes (`c-keep`) and calls (`c-call-top`) ask nothing
+  l-room  : ℕ → ListOp
+  -- D813 (PROTOTYPE, plan 0.159 arm 1 lever 4): the block at the register linked to a list: its word `free-link` :=
+  -- the record's word `h` (the head). A chain free's expansion (`AllocExpand.chain-code`), compiled by the arch in
+  -- one move where the head is in a register (x86-64 `%r14`): the hand's `SPLICE2`, its first half
+  l-link  : AbstractReg → ℕ → ListOp
+
 -- ★ D635: what an arch's register SigOps admit (`Backend.reg-ops`): the SigOps it computes inline on
 -- register words (D628), and whether an operand may be a word in memory
 record RegOps : Set₁ where
   field
     inline   : ∀ {A B} → SigOpInfo A B → Bool
+    -- PROTOTYPE (plan 0.165 step 3): inline at the operands known to be literals (by input word)
+    inlineL  : ∀ {A B} → SigOpInfo A B → (ℕ → Maybe ℕ) → Bool
     mem-opnd : Bool
+    -- (plan 0.159 build-loop prototype) an operand may be an immediate (`ro-lit`)
+    imm-opnd : Bool
+    -- (plan 0.159) an allocation may write any register: true in the inline mode (`--inline-alloc`, the
+    -- bump writes it), false by call (the routine answers in Output; the emitter moves it). Set where the
+    -- image is built, from the mode; the arch's own record says false
+    alloc-any : Bool
+    -- (plan 0.159 C3) one free list for every size (`--alloc=pool`), so a loop that holds a head holds that one.
+    -- Set where the image is built, as `alloc-any`
+    one-list : Bool
     -- the stack alignment an external call needs, in words, less one (`Convention.sp-align-words`,
     -- plan 0.111 S2.4b): what a frame's size is rounded to
     align-1  : ℕ
     -- plan 0.166 (D786, D787): the allocatable colours a buffer SigOp's code may write (an arith block, an external
     -- call), the caller-saved block `[0, sig-clob)` of the arch's register order; a name live across a SigOp sits above it
     sig-clob : ℕ
+    -- (plan 0.159 build-proto, decision b) whether a register SigOp's code, at the operands' literals, writes the
+    -- `Output`/`Input1` registers (x86's divide: `idiv` has fixed registers, `Chain.divides`): the flat machine
+    -- kills both (`setReg`), and its gate keeps the operands out of them (`Flat.free-ok`)
+    rkill    : ∀ {A B} → SigOpInfo A B → (ℕ → Maybe ℕ) → Bool
 
 -- plan 0.108: a word's truth as a tag — 0 is false (inl), anything else true
 -- (inr). Defined on the two value shapes a register word can be; `out-nz`
@@ -575,6 +673,14 @@ sv-nz (SV-Tag n)          = SV-Tag (if n ℕ.≡ᵇ 0 then 0 else 1)
 sv-nz (SV-Lit fits-float _) = SV-Tag 1
 sv-nz (SV-Ptr _)          = SV-Tag 1
 sv-nz (SV-Code _)         = SV-Tag 1
+
+-- (plan 0.159 bool L1 PROTOTYPE) a tag flipped: 0 (inl) ↦ 1 (inr), anything else ↦ 0
+sv-z : ∀ {FS} → StoredValue FS → StoredValue FS
+sv-z (SV-Lit fits-int w) = SV-Tag (if w ℕ.≡ᵇ 0 then 1 else 0)
+sv-z (SV-Tag n)          = SV-Tag (if n ℕ.≡ᵇ 0 then 1 else 0)
+sv-z (SV-Lit fits-float _) = SV-Tag 0
+sv-z (SV-Ptr _)          = SV-Tag 0
+sv-z (SV-Code _)         = SV-Tag 0
 
 -- plan 0.111 (D773): WHAT `out-nz` MAY TEST: the register was written since the last external
 -- call, and an `Int` in it is a word of the target (a wider number is in no register).
@@ -710,6 +816,28 @@ ifRd false m = nothing
 opndWord : ∀ {FS} → LocState FS → ROpnd → Maybe (StoredValue FS)
 opndWord s (ro-reg r)  = ifRd (regRd s r) (just (readReg (regs s) r))
 opndWord s (ro-at r k) = ifRd (regRd s r) (atWord s k (readReg (regs s) r))
+-- (an immediate's word is the literal read at the target, as the arch reads an immediate: x86 `W.norm n`)
+opndWord {FS} s (ro-lit n)  = just (SV-Lit fits-int (atTarget (fs-numerics FS) {0} Int n))
+
+-- ★ (plan 0.165 C1) a COMPARISON'S TEST (`cd-cmp`): both words `Int`s, the comparison at the target's
+-- width FALSE (the branch's "tag 0", as `Cond` says); a word of another shape, or one not read, no
+-- answer (the gate faults it, as the tag test's does)
+intOf : ∀ {FS} → StoredValue FS → Maybe ℕ
+intOf (SV-Lit fits-int w)   = just w
+intOf (SV-Lit fits-float _) = nothing
+intOf (SV-Ptr _)            = nothing
+intOf (SV-Tag _)            = nothing
+intOf (SV-Code _)           = nothing
+
+cmpTest : ∀ {FS} → CmpOp → Maybe (StoredValue FS) → Maybe (StoredValue FS) → Maybe Bool
+cmpTest {FS} o a b =
+  Data.Maybe.maybe′ (λ x → Data.Maybe.maybe′ (λ y → just (not (cmp-word (TargetNum.int-bits (fs-numerics FS)) o x y))) nothing
+                             (Data.Maybe.maybe′ intOf nothing b))
+                    nothing (Data.Maybe.maybe′ intOf nothing a)
+
+-- (decision B) `cd-zf`'s test, the compare's with 0: true (the "tag 0", the comparison false) when the word is not 0
+zfTest : ∀ {FS} → LocState FS → AbstractReg → Maybe Bool
+zfTest s r = cmpTest c-eq (opndWord s (ro-reg r)) (opndWord s (ro-lit 0))
 
 consW : ∀ {FS} → Maybe (StoredValue FS) → Maybe (List (StoredValue FS)) → Maybe (List (StoredValue FS))
 consW (just w) (just ws) = just (w ∷ ws)
@@ -724,10 +852,24 @@ decodeM : ∀ {FS A} → Base ∅ₖ A → Maybe (List (StoredValue FS)) → May
 decodeM b (just ws) = decodeWs b ws
 decodeM b nothing   = nothing
 
+-- (decision b) a register SigOp whose code writes `Output`/`Input1` (`FrameSemantics.fs-rkill`) kills them, as an
+-- external call kills `Input1` (`ExternalCall.ext-regs`); its answer is written after
+-- (the bits alone, so the words stay the registers' whatever the flag)
+rkill : ∀ {FS} → Bool → Registers FS → Registers FS
+rkill k r = record r { in1-ok = if k then false else in1-ok r ; out-ok = if k then false else out-ok r }
+
+rkill-read : ∀ {FS} k (r : Registers FS) x → readReg (rkill k r) x ≡ readReg r x
+rkill-read k r Input1 = refl
+rkill-read k r Output = refl
+rkill-read k r (Gp i) = refl
+
 setReg : ∀ {FS} → RegOp → LocState FS → Registers FS
 setReg out-nz             s = writeReg (regs s) Output (sv-nz (readReg (regs s) Output))
-setReg (r-sigop {B = B} si as d) s =
-  writeReg (regs s) d (rSigopVal si (effect si) (fits-in-reg? B) (decodeM (baseA si) (opndWords s as)))
+setReg out-z              s = writeReg (regs s) Output (sv-z (readReg (regs s) Output))
+setReg (r-dead d)         s = dropScratch d (regs s)
+setReg (r-bit d)          s = writeReg (regs s) d (sv-nz (readReg (regs s) d))
+setReg {FS} (r-sigop {B = B} si as d) s =
+  writeReg (rkill (FrameSemantics.fs-rkill FS si (ropndLits as)) (regs s)) d (rSigopVal si (effect si) (fits-in-reg? B) (decodeM (baseA si) (opndWords s as)))
 
 -- Uniform record-update on `regs`: heapMem/stackMem/halted preserved
 -- definitionally for ANY op (the op case-split lives inside setReg; D635: it reads the state, an
@@ -821,6 +963,10 @@ record AllocState {FS : FrameSemantics} : Set where
     -- address still encodes. Read by the free gate (no double free, `Flat.free-ok`)
     -- and by the correspondence (an address is reused only by a live block).
     freed : ℕ → Bool
+    -- plan 0.159 (P1): WHAT ENTERED EACH FRAME above a saved one, innermost first: a call (`true`) or a push
+    -- (`false`, the frame of the pushed word). A push owes no return address, so a return under a pushed word
+    -- and a pop of a call's frame fault (`Flat.do-ret`, `Flat.do-pop`). Read only where frames are saved.
+    marks : List Bool
   -- Note: frame-capacity removed in Phase 3 of core invariants refactoring.
   -- Capacity bounds are now enforced per-closure via scratch-bounded invariant.
 
@@ -1505,7 +1651,7 @@ data FlatCtrl : Set where
   -- ★ D629 (plan 0.159): a branch on a REGISTER's word — jump when its being the tag 0 is `z` (as
   -- `c-branch-tag-zero`'s test: a tag, or a heap pointer (not 0); else a fault). x86 `test r, r; je/jne`.
   -- Either polarity, so the emitter falls into whichever side is laid out next.
-  c-branch-reg          : AbstractReg → Bool → LabelId → FlatCtrl
+  c-branch-reg          : Cond → Bool → LabelId → FlatCtrl
   -- Plan 0.63: the call/return half of flat control. A RETURN is pure
   -- control flow, so it belongs here rather than as a top-level
   -- AbstractInstr (which would force a clause at the 13 sites that treat
@@ -1546,6 +1692,18 @@ data FlatCtrl : Set where
   -- Host's `leave` (`enter ; main ; leave`). The compiler never knows the Host:
   -- every target lowers it to a call of the one fixed symbol the Host defines.
   c-leave               : FlatCtrl
+  -- ★ plan 0.159 shape 1 (a tree freed): A WORD PUSHED, AND POPPED — how a loop keeps the subtrees that wait, its
+  -- depth the data's, without a call. A push enters a frame of one word and writes it there, a pop reads it and
+  -- leaves the frame (`Flat.do-push`/`do-pop`: `enter-frame`/`leave-frame`, as an entry and a return), so a
+  -- function with words pushed has no slots of its own in reach. Like `c-start`, a push checks its own room.
+  c-push                : AbstractReg → FlatCtrl
+  c-pop                 : AbstractReg → FlatCtrl
+  -- …and the word `k` past the one a register points at, pushed UNLESS IT IS THE TAG 0 (a null child does not wait)
+  c-push-at             : AbstractReg → ℕ → FlatCtrl
+  -- ★ plan 0.159 C9 (a tree's fold): a word pushed, and a function called while words are pushed, the room for both asked
+  -- before (`l-room`)
+  c-keep                : AbstractReg → FlatCtrl
+  c-call-top            : CanonicalName → FlatCtrl
 
 -- A closure-body entry, the marker's original form (Plan 0.63, D082).
 pattern c-thunk ℓ b = c-entry (e-thunk ℓ) b
@@ -1657,7 +1815,7 @@ data AbstractInstr : Set where
   -- the abstract semantics treats every `instr-alloc-heap _` as a single
   -- fresh `AtDynamic` whose `sucLoc` chains give access to all n cells
   -- (HeapLocation already supports this).
-  instr-alloc-heap : ℕ → AbstractInstr
+  instr-alloc-heap : AbstractReg → ℕ → AbstractInstr   -- PROTOTYPE (0.159 build loop): the block into the register given
 
   -- Plan 0.29 (M5): register-only ops (plan 0.135: just `out-nz` now).
   -- No heap, no slot, frame-preserving — its whole cascade mirrors
@@ -1692,7 +1850,12 @@ data AbstractInstr : Set where
   -- cells link there is already a free list's chain, so the allocator frees it whole in one splice
   -- (`AllocExpand.chain-code`), as the hand code's `SPLICE2`. Added LAST for MAlonzo ctor-index
   -- stability.
-  instr-free-chain : ℕ → AbstractInstr
+  -- D813 (PROTOTYPE): the first and the last block in registers, its operands (no marshalling through
+  -- Output/Input1).
+  instr-free-chain : ℕ → AbstractReg → AbstractReg → AbstractInstr
+
+  -- plan 0.159 C3: a loop's own hold on a free list (`ListOp`). Added LAST for MAlonzo ctor-index stability.
+  instr-list : ListOp → AbstractInstr
 
 -- the word a free block links its list through (the allocator's lists, `AllocExpand`, and a chain)
 free-link : ℕ
@@ -1724,11 +1887,51 @@ pattern instr-load-code-addr ℓ = instr-load (s-code ℓ) Output
 CallI : AbstractInstr → Set
 CallI instr-call-closure         = ⊤
 CallI (instr-ctrl (c-call-fn _)) = ⊤
+CallI (instr-ctrl (c-call-top _)) = ⊤
 {-# CATCHALL #-}
 CallI _                          = ⊥
 
 AbstractTrace : Set
 AbstractTrace = List AbstractInstr
+
+-- (decision c) a compare-and-branch's operand is one the target reads (`ropnds-fit` at its memop flag;
+-- the run's check, `Flat.reg-test`): what the image owes so that the lowering is the branch and not the
+-- trap (riscv64's `cmpBr` catch-all `unimp`, which references no label). The view: the compare's operand.
+cmp-opnd : AbstractInstr → Maybe ROpnd
+cmp-opnd (instr-ctrl (c-branch-reg (cd-cmp o a x) z n)) = just x
+{-# CATCHALL #-}
+cmp-opnd _                                              = nothing
+
+-- (decision B) A WRITER WHOSE ZERO FLAG IS ITS ANSWER'S: a register SigOp into a general register, its block's root an
+-- `Int` subtract, or a remainder by a literal ≥ 2 (its last operation subtracts): a two-address target subtracts in
+-- place, whatever its registers. An add is none: it may be an address sum (x86 `lea`), which writes no flag.
+divisor : (ℕ → Maybe ℕ) → ∀ {sh} → Once.Arith.Machine.IR.MArithIR sh Once.Arith.Type.NInt → Maybe ℕ
+divisor ls (Once.Arith.Machine.IR.alit (Data.Integer.Base.+ n)) = just n
+divisor ls (Once.Arith.Machine.IR.ainput p)                = ls (Once.Arith.Machine.Shape.flat-off p)
+{-# CATCHALL #-}
+divisor ls e                                               = nothing
+
+two≤ : Maybe ℕ → Bool
+two≤ (just (suc (suc _))) = true
+{-# CATCHALL #-}
+two≤ _                    = false
+
+zfRoot : ∀ {A B} → SigOpSem A B → (ℕ → Maybe ℕ) → Bool
+zfRoot (blockV {n = Once.Arith.Type.NInt} (Once.Arith.Machine.IR.asub _ _) _ _) ls = true
+zfRoot (blockV {n = Once.Arith.Type.NInt} (Once.Arith.Machine.IR.amod _ y) _ _) ls = two≤ (divisor ls y)
+{-# CATCHALL #-}
+zfRoot _                                                                        ls = false
+
+data ZfWriter : AbstractInstr → AbstractReg → Set where
+  zw : ∀ {A B} (si : SigOpInfo A B) (as : List ROpnd) (g : ℕ) → zfRoot (SigOpInfo.sem si) (ropndLits as) ≡ true
+     → ZfWriter (instr-reg-op (r-sigop si as (Gp g))) (Gp g)
+
+FitAt : Bool → Maybe ROpnd → Set
+FitAt m nothing  = ⊤
+FitAt m (just x) = ropnds-fit m (x ∷ []) ≡ true
+
+CmpFit : Bool → AbstractInstr → Set
+CmpFit m i = FitAt m (cmp-opnd i)
 
 ------------------------------------------------------------------------
 -- D159 / plan 0.89 Phase B: A PROGRAM IS A COMPILATION UNIT.
@@ -2787,6 +2990,18 @@ module AbstractExec {FS : FrameSemantics} where
     exec-store-at-resolved (live-size al) k (frame-gate al k (sv-as-loc (readReg (regs s) r′))) (readReg (regs s) r) s
   store-place r (p-rec k)   s al = rec-store k (rec-gate al k) (reg-ok (regs s) r) (readReg (regs s) r) s
 
+  -- D813 (PROTOTYPE): `l-link r h`, the record's word `h` into the word `free-link` of `r`'s heap block (gated as a
+  -- store there); a head holding no word, or `r` not readable, faults
+  -- (`bs`: the blocks' live sizes, `live-size`, all it reads of the allocator)
+  linkVal : AbstractReg → Maybe (StoredValue FS) → LocState FS → (ℕ → ℕ) → LocState FS
+  linkVal r (just v) s bs = reg-guard (reg-rd s r) s
+    (exec-store-at-resolved bs free-link (heap-gate (sv-as-loc (readReg (regs s) r))) v s)
+  linkVal r nothing  s bs = record s { halted = true ; faulted = true }
+
+  linkRec : AbstractReg → ℕ → Maybe (ValueLocation FS) → LocState FS → (ℕ → ℕ) → LocState FS
+  linkRec r h (just loc) s bs = linkVal r (readLoc s loc) s bs
+  linkRec r h nothing    s bs = record s { halted = true ; faulted = true }
+
   -- | Execute one abstract instruction, and a trace. (Plan 0.13.1 made
   -- them mutually recursive for the nested case-on-tag/loop; plan 0.135
   -- retired both, so `exec-abstract` no longer calls `exec-trace`.)
@@ -2807,8 +3022,21 @@ module AbstractExec {FS : FrameSemantics} where
   exec-abstract (instr-free-heap n) s alloc = freeBlock (readReg (regs s) Input1) s alloc
 
   -- D633: the chain free, its walk's fuel the blocks so far
-  exec-abstract (instr-free-chain n) s alloc =
-    chainFree n (AllocState.next-heap-ref alloc) (readReg (regs s) Output) (readReg (regs s) Input1) s alloc
+  exec-abstract (instr-free-chain n f l) s alloc =
+    chainFree n (AllocState.next-heap-ref alloc) (readReg (regs s) f) (readReg (regs s) l) s alloc
+
+  -- plan 0.159 C3: this machine reuses no block, so its free lists are empty: the head taken is null, the one
+  -- given back is dropped; the bump is the allocation
+  exec-abstract (instr-list (l-take d n)) s alloc = record s { regs = writeReg (regs s) d (SV-Tag 0) } , alloc
+  exec-abstract (instr-list (l-give r n)) s alloc = s , alloc
+  exec-abstract (instr-list l-fits) s alloc = s , alloc
+  exec-abstract (instr-list (l-room n)) s alloc = s , alloc
+  exec-abstract (instr-list (l-link r h)) s alloc = linkRec r h (rec-gate alloc h) s (live-size alloc) , alloc
+  exec-abstract (instr-list (l-bumpt r n)) s alloc = exec-abstract (instr-list (l-bump r n)) s alloc
+  exec-abstract (instr-list (l-bump r n)) s alloc =
+    record s { regs = writeReg (dropScratch r (regs s)) r (SV-Ptr (AtDynamic (proj₁ (AI.alloc-impl n (next-heap-ref alloc))))) } ,
+    record alloc { next-heap-ref = proj₁ (proj₂ (AI.alloc-impl n (next-heap-ref alloc)))
+                 ; block-size = size-with n (next-heap-ref alloc) (block-size alloc) }
 
   -- instr-room: a no-op on the unbounded abstract memory (plan 0.123 A.4).
   exec-abstract (instr-room k) s alloc = s , alloc
@@ -2867,11 +3095,11 @@ module AbstractExec {FS : FrameSemantics} where
   -- the allocation call returns a fresh HeapLocation and an updated
   -- counter. Disjointness is then a consequence of the interface's
   -- `blocks-disjoint`, not a parallel inline derivation.
-  exec-abstract (instr-alloc-heap n) s alloc =
+  exec-abstract (instr-alloc-heap r n) s alloc =
     let result = AI.alloc-impl n (next-heap-ref alloc)
         addr = proj₁ result
         new-state = proj₁ (proj₂ result)
-    in record s { regs = writeReg (regs s) Output (SV-Ptr (AtDynamic addr)) } ,
+    in record s { regs = writeReg (dropScratch r (regs s)) r (SV-Ptr (AtDynamic addr)) } ,
        record alloc { next-heap-ref = new-state
                     -- the fresh block gets `n` slots; older refs keep theirs
                     ; block-size = size-with n (next-heap-ref alloc) (block-size alloc) }

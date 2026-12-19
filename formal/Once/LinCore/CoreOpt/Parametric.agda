@@ -37,6 +37,8 @@ open import Once.LinCore.Events.Bisimilarity fmt ans
   using (_≈_; ≈-refl; ≈-sym; _≈[_]_; ret≈R; >>=-congR; fmap-congR; iter-congR; ≈-≈R; ≈R-≈; ≈→≈R; TR-emb; emb-TR; TR-bind; tret)
 open import Once.LinCore.Bridge.IR.PassMeaning fmt ans using (V; VNu; module VNu; VEnv; lookupV; VL≡; VL-refl; Vf≡; Vf-refl; LR→V; ana-V; cata-congR)
 open import Once.LinCore.CoreOpt.Laws fmt ans using (lg-coh)
+open import Once.LinCore.CoreOpt.Rewrite fmt using (WalkV; walkV)
+open import Once.LinCore.CoreOpt.WalkLaws fmt ans using (Same; s-L; s-N; s-no; same-refl; idx; walkL-congR; walkN-congR)
 
 ------------------------------------------------------------------------
 -- A layer's environments, tagged (`lclo`), are related as they were
@@ -167,8 +169,19 @@ module RelAt {Γ : Cx} {ρ ρ′ : Env Γ} (vρ : VEnv ρ ρ′) where
   lamωᶜ-R {g = g} b γ n γ′ rbn = rel λ {e} {e′} {x} {x′} re rx →
     ret≈R (λ {a} {a′} ra → ≈-≈R (lg-coh ρ g b γ tt (x , a)) (≈R-≈ (app rbn tt (rx , ra)) (≈-sym (lg-coh ρ′ g n γ′ tt (x′ , a′)))))
 
-  iter-R : ∀ {E A B} {f f′ : Tm Γ E A (B ⊕t A)} (β : Blk f) (β′ : Blk f′) → Rel f f′ → Rel (liter f β) (liter f′ β′)
-  iter-R {A = A} {B} β β′ rf = rel λ re rx → iter-congR {RA = V A} {RB = V B} (λ ra → app rf re ra) (app rf re rx)
+  -- (a loop's meaning over related rounds, its two readings the same)
+  loop-R : ∀ {E A B} {f f′ : Tm Γ E A (B ⊕t A)} {β : Blk f} {β′ : Blk f′} {v : WalkV β} {v′ : WalkV β′} → Same v v′
+         → {r r′ : ⟦ A ⟧ → T∞ ⟦ B ⊕t A ⟧} → (∀ {a a′} → V A a a′ → r a ≈[ V (B ⊕t A) ] r′ a′)
+         → ∀ {x x′} → V A x x′ → loopM v r x ≈[ V B ] loopM v′ r′ x′
+  loop-R {A = A} {B} s-L  rr {l , a} {.l , a′} (refl , ra) = walkL-congR {RS = V A} {RB = V B} l rr (refl , ra)
+  loop-R {A = A} {B} s-N  rr {l , a} {.l , a′} (refl , ra) = walkN-congR {RS = V A} {RB = V B} l rr (refl , ra)
+  loop-R {A = A} {B} s-no rr rx = iter-congR {RA = V A} {RB = V B} rr (rr rx)
+
+  -- loops read the same way (`WalkLaws.Same`: walks of one kind, by their list, or both `iter∞`) over related rounds
+  iter-R : ∀ {E A B} {f f′ : Tm Γ E A (B ⊕t A)} (β : Blk f) (β′ : Blk f′) → Same (walkV β) (walkV β′) → Rel f f′
+         → Rel (liter f β) (liter f′ β′)
+  iter-R β β′ sm rf = rel λ re rx → loop-R sm (λ ra → app rf re ra) rx
+
 
   ----------------------------------------------------------------------
   -- ★ THE GENERATORS, each related to itself
@@ -270,6 +283,36 @@ module RelAt {Γ : Cx} {ρ ρ′ : Env Γ} (vρ : VEnv ρ ρ′) where
   lop-R s = rel λ {e} {e′} {x} {x′} re r →
     subst (λ z → emb (opB s x) ≈[ V ⌜ scod s ⌝ ] emb (opB s z)) (Vf≡ (sdom s) r) (≈→≈R (Vf-refl (scod s)) ≈-refl)
 
+  -- a walk's round over related parts (its fixed structure, `Syntax.k-roundL`'s index, by the congruences)
+  roundL-R : ∀ {E b A B} {nc nc′ : Tm Γ E (One ⊗t A) B} {st st′ : Tm Γ E ((Bt b ⊗t One) ⊗t A) A}
+             (βn : Blk nc) (βs : Blk st) (βn′ : Blk nc′) (βs′ : Blk st′)
+           → Rel nc nc′ → Rel st st′ → Rel (idx (k-roundL βn βs)) (idx (k-roundL βn′ βs′))
+  roundL-R βn βs βn′ βs′ rn rs =
+    comp-R (case-R (comp-R linl-R (comp-R rn lswap-R))
+                   (comp-R linr-R (comp-R (tens-R lid-R (comp-R rs lswap-R))
+                     (comp-R lswap-R (comp-R lassoc⁻-R (tens-R lid-R (comp-R lassoc⁻-R (tens-R lid-R lul⁻-R))))))))
+           (comp-R ldist-R (comp-R lswap-R (tens-R lOutμ-R lid-R)))
+
+  roundN-R : ∀ {E A B} {nc nc′ : Tm Γ E (One ⊗t A) B} {st st′ : Tm Γ E (One ⊗t A) A}
+             (βn : Blk nc) (βs : Blk st) (βn′ : Blk nc′) (βs′ : Blk st′)
+           → Rel nc nc′ → Rel st st′ → Rel (idx (k-roundN βn βs)) (idx (k-roundN βn′ βs′))
+  roundN-R βn βs βn′ βs′ rn rs =
+    comp-R (case-R (comp-R linl-R (comp-R rn lswap-R))
+                   (comp-R linr-R (comp-R (tens-R lid-R (comp-R rs lswap-R))
+                     (comp-R lswap-R (comp-R lassoc⁻-R (tens-R lid-R lul⁻-R))))))
+           (comp-R ldist-R (comp-R lswap-R (tens-R lOutμ-R lid-R)))
+
+  -- ★ two walks over related parts
+  walkL-R : ∀ {E b A B} {nc nc′ : Tm Γ E (One ⊗t A) B} {st st′ : Tm Γ E ((Bt b ⊗t One) ⊗t A) A}
+            (βn : Blk nc) (βs : Blk st) (βn′ : Blk nc′) (βs′ : Blk st′)
+          → Rel nc nc′ → Rel st st′ → Rel (liter _ (k-roundL βn βs)) (liter _ (k-roundL βn′ βs′))
+  walkL-R βn βs βn′ βs′ rn rs = iter-R (k-roundL βn βs) (k-roundL βn′ βs′) s-L (roundL-R βn βs βn′ βs′ rn rs)
+
+  walkN-R : ∀ {E A B} {nc nc′ : Tm Γ E (One ⊗t A) B} {st st′ : Tm Γ E (One ⊗t A) A}
+            (βn : Blk nc) (βs : Blk st) (βn′ : Blk nc′) (βs′ : Blk st′)
+          → Rel nc nc′ → Rel st st′ → Rel (liter _ (k-roundN βn βs)) (liter _ (k-roundN βn′ βs′))
+  walkN-R βn βs βn′ βs′ rn rs = iter-R (k-roundN βn βs) (k-roundN βn′ βs′) s-N (roundN-R βn βs βn′ βs′ rn rs)
+
   ----------------------------------------------------------------------
   -- ★ EVERY TERM IS RELATED TO ITSELF
   ----------------------------------------------------------------------
@@ -316,4 +359,4 @@ module RelAt {Γ : Cx} {ρ ρ′ : Env Γ} (vρ : VEnv ρ ρ′) where
   fund lout            = lout-R
   fund (lconst v)      = lconst-R v
   fund (lop s)         = lop-R s
-  fund (liter f β)     = iter-R β β (fund f)
+  fund (liter f β)     = iter-R β β (same-refl (walkV β)) (fund f)

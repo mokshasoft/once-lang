@@ -16,8 +16,9 @@
 {-# OPTIONS --guardedness #-}
 
 open import Agda.Builtin.Sigma using (_,_; fst; snd)
-open import Data.Unit.Base using (tt)
-open import Data.Sum.Base using (inj₁; inj₂)
+open import Data.Unit.Base using (⊤; tt)
+open import Data.Sum.Base using (_⊎_; inj₁; inj₂)
+open import Data.Product using (_×_)
 open import Agda.Builtin.Equality using (_≡_; refl)
 open import Once.Spec.Numerics using (TargetNum)
 open import Once.Spec.Word using (Carrier)
@@ -32,6 +33,7 @@ module Once.LinCore.Core.Meaning (fmt : TargetNum) (ans : FFIAnswers) where
 open import Once.LinCore.Core.Syntax fmt
 open import Once.IR.Semantics.Trace using (T; ret)
 open import Once.IR.Semantics.Iterative using (T∞; return∞; _>>=∞_; fmap∞; iter∞)
+open import Once.LinCore.CoreOpt.Rewrite fmt using (WalkV; wv-L; wv-N; wv-no; walkV)
 open Sg using (gr; env; dom; cod)
 open Sig using (info)
 open Nuᵐ using (outν)
@@ -46,6 +48,58 @@ opF s x = fmapT (fromV (SigOpInfo.conB (info s)))
 -- the same, on the core's values
 opB : (s : Sig) → ⟦ ⌜ sdom s ⌝ ⟧ → T ⟦ ⌜ scod s ⌝ ⟧
 opB s x = fmapT (fromF (scod s)) (opF s (toF (sdom s) x))
+
+------------------------------------------------------------------------
+-- 5½. (plan 0.159 M-Acc) A LIST WALK, by its parts' meanings: `mn` the nil part's (at the unit and the
+-- accumulator), `ms` the cons part's (at the head and the accumulator). The round opens the list's layer:
+-- at nil it is done with the nil part's answer, at a node it goes round again with the tail, untouched,
+-- and the accumulator the cons part gave (`Syntax.k-roundL`'s constructors, read through). The walk is
+-- the loop of rounds, by the list's induction (a finite block: `Syntax.k-walkL`).
+------------------------------------------------------------------------
+
+-- a list of words (`Kone ⊕f (Kb b ⊗f Idf)`)
+roundL : ∀ {b} {A B : Set} → (⊤ × A → T B) → ((⟦ Bt b ⟧ × ⊤) × A → T A) → A
+       → FS (Kone ⊕f (Kb b ⊗f Idf)) (Mu (Kone ⊕f (Kb b ⊗f Idf))) → T (B ⊎ (Mu (Kone ⊕f (Kb b ⊗f Idf)) × A))
+roundL mn ms a (inj₁ u)       = fmapT inj₁ (mn (u , a))
+roundL mn ms a (inj₂ (h , t)) = fmapT inj₂ (fmapT (t ,_) (ms ((h , tt) , a)))
+
+walkL : ∀ {b} {A B : Set} → (⊤ × A → T B) → ((⟦ Bt b ⟧ × ⊤) × A → T A) → Mu (Kone ⊕f (Kb b ⊗f Idf)) → A → T B
+walkL mn ms (inμ (inj₁ u))       a = mn (u , a)
+walkL mn ms (inμ (inj₂ (h , t))) a = bindT (ms ((h , tt) , a)) (walkL mn ms t)
+
+-- a counter (`Kone ⊕f Idf`)
+roundN : ∀ {A B : Set} → (⊤ × A → T B) → (⊤ × A → T A) → A → FS (Kone ⊕f Idf) (Mu (Kone ⊕f Idf)) → T (B ⊎ (Mu (Kone ⊕f Idf) × A))
+roundN mn ms a (inj₁ u) = fmapT inj₁ (mn (u , a))
+roundN mn ms a (inj₂ t) = fmapT inj₂ (fmapT (t ,_) (ms (tt , a)))
+
+walkN : ∀ {A B : Set} → (⊤ × A → T B) → (⊤ × A → T A) → Mu (Kone ⊕f Idf) → A → T B
+walkN mn ms (inμ (inj₁ u)) a = mn (u , a)
+walkN mn ms (inμ (inj₂ t)) a = bindT (ms (tt , a)) (walkN mn ms t)
+
+-- ★ (plan 0.159 M-Acc, decision (a) 2026-12-15) A LOOP AT WALK EVIDENCE runs its rounds by the list's
+-- induction: one round per layer, the next on the tail the round gave, no silent step between them, so it is
+-- one block as its grade says (`Syntax.k-walkL`; `GradeMeaning.blk-coh`); the strong `≈` is kept. Any other
+-- loop is `iter∞` (a silent step a round: it may not end). The evidence is read by `CoreOpt.Rewrite.WalkV`.
+-- (A nil round answers; a round past the walk's length, which a walk's round never asks for, is `iter∞`'s.)
+next : ∀ {X B : Set} → (X → T∞ B) → B ⊎ X → T∞ B
+next k (inj₁ b) = return∞ b
+next k (inj₂ x) = k x
+
+walkIterL : ∀ {b} {S B : Set} → Mu (Kone ⊕f (Kb b ⊗f Idf))
+          → (Mu (Kone ⊕f (Kb b ⊗f Idf)) × S → T∞ (B ⊎ (Mu (Kone ⊕f (Kb b ⊗f Idf)) × S)))
+          → Mu (Kone ⊕f (Kb b ⊗f Idf)) × S → T∞ B
+walkIterL (inμ (inj₁ u))       r s = r s >>=∞ next (iter∞ r)
+walkIterL (inμ (inj₂ (h , t))) r s = r s >>=∞ next (walkIterL t r)
+
+walkIterN : ∀ {S B : Set} → Mu (Kone ⊕f Idf) → (Mu (Kone ⊕f Idf) × S → T∞ (B ⊎ (Mu (Kone ⊕f Idf) × S)))
+          → Mu (Kone ⊕f Idf) × S → T∞ B
+walkIterN (inμ (inj₁ u)) r s = r s >>=∞ next (iter∞ r)
+walkIterN (inμ (inj₂ t)) r s = r s >>=∞ next (walkIterN t r)
+
+loopM : ∀ {Γ E A B} {f : Tm Γ E A (B ⊕t A)} {β : Blk f} → WalkV β → (⟦ A ⟧ → T∞ ⟦ B ⊕t A ⟧) → ⟦ A ⟧ → T∞ ⟦ B ⟧
+loopM (wv-L βn βs) r (l , a) = walkIterL l r (l , a)
+loopM (wv-N βn βs) r (l , a) = walkIterN l r (l , a)
+loopM wv-no        r a       = iter∞ r a
 
 ------------------------------------------------------------------------
 -- 6. ★ THE MEANING, mutual with the recursion operators (`evalᴰ`'s shape).
@@ -112,7 +166,7 @@ module Sem {Γ : Cx} (ρ : Env Γ) where
     Lᶜ (lout {F})     e         v              = emb (fmapT (coh⁻¹ F (Nu F)) (outν v))
     Lᶜ (lconst v)     e         _              = return∞ (lit v)
     Lᶜ (lop s)        e         x              = emb (opB s x)
-    Lᶜ (liter f _)    e         a              = iter∞ (Lᶜ f e) a
+    Lᶜ (liter f β)    e         a              = loopM (walkV β) (Lᶜ f e) a
 
     cataC : ∀ F {X : Set} → (FS F X → T∞ X) → Mu F → T∞ X
     cataC F alg (inμ w) = travC F F alg w >>=∞ alg
@@ -194,6 +248,11 @@ module Sem {Γ : Cx} (ρ : Env Γ) where
     Lᴮ (k-nout {F})  e         v             = fmapT (coh⁻¹ F (Nu F)) (outν v)
     Lᴮ (k-const {v = v}) e     _             = ret (lit v)
     Lᴮ (k-op {s})    e         x             = opB s x
+    -- (plan 0.159 M-Acc) a list walk's round, and its loop
+    Lᴮ (k-roundL βn βs) e      (l , a)       = roundL (Lᴮ βn e) (Lᴮ βs e) a (outμ l)
+    Lᴮ (k-roundN βn βs) e      (l , a)       = roundN (Lᴮ βn e) (Lᴮ βs e) a (outμ l)
+    Lᴮ (k-walkL {βn = βn} {βs}) e (l , a)    = walkL (Lᴮ βn e) (Lᴮ βs e) l a
+    Lᴮ (k-walkN {βn = βn} {βs}) e (l , a)    = walkN (Lᴮ βn e) (Lᴮ βs e) l a
 
     cataB : ∀ F {X : Set} → (FS F X → T X) → Mu F → T X
     cataB F alg (inμ w) = bindT (travB F F alg w) alg

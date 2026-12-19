@@ -585,6 +585,30 @@ data Blk {Γ} where
   k-nout   : ∀ {F E} → Blk (lout {F = F} {E})
   k-const  : ∀ {b E} {v : Lit b} → Blk (lconst {E = E} v)
   k-op     : ∀ {s E} → Blk (lop s {E})
+  -- ★ (plan 0.159 M-Acc; a `liter` whose state walks down a list, decided 2026-12-14) a LIST WALK's round: the
+  -- state a list beside an accumulator; the round opens the list's next layer, at nil leaves by the nil part
+  -- (`nc`), at a node goes round again with the node's TAIL, untouched, and the accumulator stepped by the cons
+  -- part (`st`, of the head and the accumulator). Written out, constructors only (`CoreOpt.AccLoop.roundX`'s
+  -- shape); finite as its parts are. `k-roundL` for a list of words (`l-list`), `k-roundN` for a counter
+  k-roundL : ∀ {b A B E} {nc : Tm Γ E (One ⊗t A) B} {st : Tm Γ E ((Bt b ⊗t One) ⊗t A) A}
+           → Blk nc → Blk st → Blk (lcase (linl ∘l (nc ∘l lswap))
+                     (linr ∘l ((lid ⊗l (st ∘l lswap)) ∘l (lswap ∘l (lassoc⁻ ∘l (lid ⊗l (lassoc⁻ ∘l (lid ⊗l lul⁻)))))))
+               ∘l (ldist ∘l (lswap ∘l (lOutμ {F = Kone ⊕f (Kb b ⊗f Idf)} ⊗l lid))))
+  k-roundN : ∀ {A B E} {nc : Tm Γ E (One ⊗t A) B} {st : Tm Γ E (One ⊗t A) A}
+           → Blk nc → Blk st → Blk (lcase (linl ∘l (nc ∘l lswap))
+                     (linr ∘l ((lid ⊗l (st ∘l lswap)) ∘l (lswap ∘l (lassoc⁻ ∘l (lid ⊗l lul⁻)))))
+               ∘l (ldist ∘l (lswap ∘l (lOutμ {F = Kone ⊕f Idf} ⊗l lid))))
+  -- ★ a loop whose round is a list walk (its evidence `k-roundL`/`k-roundN`, kept in the term, so a later
+  -- decision reads it: `Rewrite.blk?`) is a finite block: the state's list shrinks every round, so the loop
+  -- ends by the list's induction
+  k-walkL  : ∀ {b A B E} {nc : Tm Γ E (One ⊗t A) B} {st : Tm Γ E ((Bt b ⊗t One) ⊗t A) A} {βn : Blk nc} {βs : Blk st}
+           → Blk (liter (lcase (linl ∘l (nc ∘l lswap))
+                     (linr ∘l ((lid ⊗l (st ∘l lswap)) ∘l (lswap ∘l (lassoc⁻ ∘l (lid ⊗l (lassoc⁻ ∘l (lid ⊗l lul⁻)))))))
+               ∘l (ldist ∘l (lswap ∘l (lOutμ {F = Kone ⊕f (Kb b ⊗f Idf)} ⊗l lid)))) (k-roundL βn βs))
+  k-walkN  : ∀ {A B E} {nc : Tm Γ E (One ⊗t A) B} {st : Tm Γ E (One ⊗t A) A} {βn : Blk nc} {βs : Blk st}
+           → Blk (liter (lcase (linl ∘l (nc ∘l lswap))
+                     (linr ∘l ((lid ⊗l (st ∘l lswap)) ∘l (lswap ∘l (lassoc⁻ ∘l (lid ⊗l lul⁻)))))
+               ∘l (ldist ∘l (lswap ∘l (lOutμ {F = Kone ⊕f Idf} ⊗l lid)))) (k-roundN βn βs))
 
 -- a term with nothing lent
 LTm : Cx → LTy → LTy → Set

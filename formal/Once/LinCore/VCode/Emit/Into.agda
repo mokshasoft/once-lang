@@ -2,14 +2,14 @@
 -- Copyright (C) 2025-2026 Jonas Claesson
 
 ------------------------------------------------------------------------
--- Once.LinCore.VCode.Emit.Into (was `EmitInto`, T4b) — plan 0.159 R4 (g) (D547): ★ `vtag`, `vcode`: A
--- CONSTANT INTO A NAME.
+-- Once.LinCore.VCode.Emit.Into (was `EmitInto`, T4b) — plan 0.159 R4 (g) (D547): ★ `vlit`, `vtag`,
+-- `vcode`: A CONSTANT INTO A NAME.
 --
--- The emission writes a tag or a code address as `into d src`: one load
+-- The emission writes a literal, a tag or a code address as `into d src`: one load
 -- into `d`'s register, or into `Output` and stored at `d`'s slot. A CONSTANT
 -- source (`Const src w`: no slot, always readable, its load writes `w`, read
 -- off no state) does the same on the VCode machine, which loads it into
--- `Output` and names that word `d` (`vtag-step`, `vcode-step`).
+-- `Output` and names that word `d` (`vlit-step`, `vtag-step`, `vcode-step`).
 ------------------------------------------------------------------------
 
 {-# OPTIONS --guardedness #-}
@@ -27,12 +27,14 @@ open import Once.CCC.FrameSemantics using (FrameSemantics)
 open import Once.CCC.Machine.SMCore
 open import Once.CCC.Machine.Flat using (module FlatMachine)
 open import Once.LinCore.Core.FlatTypes using (Lit)
+open import Once.Type using (FitsInReg)
+open import Once.Semantics.Machine using (LitPayload)
 
 open import Once.LinCore.VCode.Compile.Slot using (slot)
 
 module Once.LinCore.VCode.Emit.Into (fmt : TargetNum) {FS : FrameSemantics} where
 
-open import Once.LinCore.VCode.Syntax fmt using (module Step; vtag; vcode)
+open import Once.LinCore.VCode.Syntax fmt using (module Step; vlit; vtag; vcode)
 import Once.LinCore.VCode.Compile.Emit
 import Once.CCC.Machine.InstrSlot
 open import Once.LinCore.VCode.Emit.Straight {FS} using (runS)
@@ -41,7 +43,7 @@ open import Once.LinCore.VCode.Emit.StraightPost fmt {FS} using (∧-t; module P
 open FlatMachine {FS} using (FlatState; module FlatState; flat-step-straight; straight-at)
 open FlatState using (floc; falloc; fpc)
 open MemOps {FS} using (readLoc; writeLocToStack)
-open AbstractExec {FS} using (load-src; reg-guard; src-rd-to)
+open AbstractExec {FS} using (load-src; reg-guard; src-rd-to; lit-value)
 open ExecFinal {FS} using (exec-load-with-value)
 
 -- ★ a constant source: no slot, readable on any state, its load writing `w` alone
@@ -54,6 +56,10 @@ record Const (src : Src) (w : StoredValue FS) : Set where
 c-tag : ∀ t → Const (s-tag t) (SV-Tag t)
 c-tag t = record { c-slot = refl ; c-rd = λ _ _ → refl ; c-ld = λ _ _ _ → refl }
 
+-- (plan 0.159) a literal: its word at the target's width
+c-lit : ∀ {A} (p : FitsInReg A) (x : LitPayload p) → Const (s-const p x) (SV-Lit p (lit-value p x))
+c-lit p x = record { c-slot = refl ; c-rd = λ _ _ → refl ; c-ld = λ _ _ _ → refl }
+
 c-code : ∀ ℓ → Const (s-code ℓ) (SV-Code ℓ)
 c-code ℓ = record { c-slot = refl ; c-rd = λ _ _ → refl ; c-ld = λ _ _ _ → refl }
 
@@ -62,7 +68,7 @@ module IntoStep (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : 
   open Rel ldConst using (MemRel; module MemRel; cur; module Names)
   open Names k B using (rdC)
   open Once.LinCore.VCode.Compile.Emit.Emit fmt ldConst k ro using (module InFun)
-  open InFun owner B fb col us using (into)
+  open InFun owner B fb col us using (into; litInto)
   open P ldConst k ro B col using (Post; module Post; FitsC; module At; rel-regs)
 
   -- ★ the VCode machine's load of a constant: `Output` holds it
@@ -142,7 +148,18 @@ module IntoStep (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : 
       out-eq : outOf m′ ≡ w
       out-eq = cong outOf (run-const C m)
 
-  -- ★ the two constant instructions
+  -- ★ the three constant instructions (a literal's load as `ldConst` writes it)
+  vlit-step : ∀ {b} (v : Lit b) {A} {p : FitsInReg A} {x : LitPayload p} → ldConst v ≡ instr-load-const p x
+            → ∀ d (e : Env) m fs {Lin out : List ℕ}
+            → MemRel B m fs → LocState.halted (floc fs) ≡ false → FitsC (col d) fs → NamesAt e fs Lin
+            → (∀ n → memN n out ≡ true → n ≢ d → memN n Lin ≡ true) → (∀ n → memN n out ≡ true → n ≢ d → col n ≢ col d)
+            → let r = stepI (vlit d v) e m ; fs′ = runS (insC (vlit d v)) fs in
+              MemRel B (proj₂ r) fs′ × NamesAt (proj₁ r) fs′ out × LocState.halted (floc fs′) ≡ false
+  vlit-step v {p = p} {x} eq d e m fs {Lin} {out} R h F nm live sep =
+    subst (λ i → let m′ = run i m ; fs′ = runS (litInto d i) fs in
+                 MemRel B m′ fs′ × NamesAt (set e d (outOf m′)) fs′ out × LocState.halted (floc fs′) ≡ false)
+          (sym eq) (const-step (c-lit p x) d e m fs {Lin} {out} R h F nm live sep)
+
   vtag-step : ∀ d t (e : Env) m fs {Lin out : List ℕ}
             → MemRel B m fs → LocState.halted (floc fs) ≡ false → FitsC (col d) fs → NamesAt e fs Lin
             → (∀ n → memN n out ≡ true → n ≢ d → memN n Lin ≡ true) → (∀ n → memN n out ≡ true → n ≢ d → col n ≢ col d)

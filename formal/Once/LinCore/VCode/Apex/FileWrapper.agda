@@ -10,10 +10,7 @@
 -- `Apex.Arch.CallMode`'s) take the VCode image unchanged once an `Apex.ImageInterface`-like record
 -- holds of it.
 --
--- (The rest of the VCode `ApexOf` from `VCode.Apex.LoweredFromObligations.O.lowered`: its image is
--- shaped, `VCode.Apex.Lowered.L.image-shaped`; its start is master's,
--- `VCode.Apex.LoweredFromObligations.O.lowered-start`, `ArchSim.start` by definition at the arch's
--- `entry-frame`/`entry-regs`.)
+-- (The rest of the VCode `ApexOf`: `VCode.Apex.FlatImage`'s lowering, its image and start.)
 ------------------------------------------------------------------------
 
 {-# OPTIONS --guardedness #-}
@@ -36,10 +33,10 @@ open import Data.Nat.Base using (ℕ)
 
 module Once.LinCore.VCode.Apex.FileWrapper where
 
--- ★ the `--vcode` file of an image is the default path's file of it
+-- ★ the `--vcode` file of an image is the default path's file of its rewrite (`joinV`, decision B)
 file-eqᵛ : ∀ (fmt : TargetNum) (rooms : CanonicalName → ℕ) (B : Backend) (a : Once.CCC.Codegen.AllocExpandClasses.Alloc) (inl : Bool) (tl : List CompiledSrc)
              {T : Type} (pm : T <: EffUU) (im : AbstractTrace) (ex : List String)
          → Once.LinCore.Compile.ImageAndFile.fileAtᵛ fmt rooms B a inl tl pm im ex
-           ≡ Once.LinCore.Compile.ImageAndFile.fileOfImage fmt rooms B a inl im (Once.LinCore.Compile.ImageAndFile.blocksAt fmt tl pm) ex
+           ≡ Once.LinCore.Compile.ImageAndFile.fileOfImage fmt rooms B a inl (Once.LinCore.Compile.ImageAndFile.joinV fmt B im) (Once.LinCore.Compile.ImageAndFile.blocksAt fmt tl pm) ex
 file-eqᵛ fmt rooms B a true  tl pm im ex = refl
 file-eqᵛ fmt rooms B a false tl pm im ex = refl

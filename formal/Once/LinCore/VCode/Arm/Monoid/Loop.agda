@@ -29,9 +29,10 @@ import Data.List.Relation.Unary.All
 open import Data.List.Relation.Unary.All using (All; []; _∷_)
 open import Data.Maybe.Base using (Maybe; just; nothing; maybe′)
 open import Data.Product.Base using (Σ; _×_; _,_; proj₁; proj₂)
+open import Data.Sum.Base using (inj₁; inj₂)
 open import Data.Empty using (⊥)
 open import Data.Unit.Base using (⊤; tt)
-open import Relation.Binary.PropositionalEquality.Core using (_≡_; _≢_; refl; sym; trans; cong; cong₂)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; _≢_; refl; sym; trans; cong; cong₂; subst)
 open import Relation.Nullary.Negation.Core using (¬_)
 open import Once.Spec.Numerics using (TargetNum)
 open import Once.IR.Semantics.Trace using (FFIAnswers)
@@ -74,13 +75,13 @@ nm-ne w ne eq = ne (Data.Nat.Properties.+-cancelˡ-≡ w _ _ eq)
 module L {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S) ∈ Univ.cts U) (wordOf : ∀ {b} → ⟦ b ⟧b → StoredValue FS)
          (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → ℕ) (P : List (VFun ℕ)) where
   open Rel {FS} U wordOf using (W; cellLoc; cellPtr)
-  open Step {FS} {ℕ} Data.Nat._≟_ ldConst using (Env; Mem; mem; module Mem; run; set; sets; gets; stepI; opRun; withI; withO)
+  open Step {FS} {ℕ} Data.Nat._≟_ ldConst using (Env; Mem; mem; module Mem; run; set; sets; gets; stepI; opRun; withI; withO; vopRun; wordRun; pureW; faultM)
   open Machine {FS} {ℕ} Data.Nat._≟_ ldConst fr using (VState; vstate; module VState; stepS; stepsS; blockAt; jumpS)
   open Once.LinCore.VCode.Sim.Names.N fmt ans bw {FS} ldConst using (set-miss; set-hit)
   open Once.LinCore.VCode.Machine.LoadCell fmt ans bw using (module L)
   open Once.LinCore.VCode.Machine.LoadCell.L fmt ans bw {FS} U ncty wordOf ldConst fr P using (ldM; ld-step; step-run)
   open Once.LinCore.VCode.Emit.RegisterSigop fmt {FS} using (module RegAns)
-  open RegAns ldConst using (RegEx; rAns; module RegEx)
+  open RegAns ldConst using (RegEx; RegX; rAns; module RegEx)
   open FlatMachine {FS} using (tag-test)
   open Lowering U ncty using (consHead; genNm; genRound)
 
@@ -153,15 +154,24 @@ module L {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ
     trans (cong (maybe′ (λ w → maybe′ (λ ws → just (w ∷ ws)) nothing (gets e (y ∷ []))) nothing) ex)
           (cong (maybe′ (λ ws → just (_ ∷ ws)) nothing) (trans (cong (maybe′ (λ w → maybe′ (λ ws → just (w ∷ ws)) nothing (gets e [])) nothing) ey) refl))
 
-  -- ★ the add: its answer named, the machine as `opRun` leaves it
+  -- (D816) the add's answer at the VCode step: the register value, a word SigOp's or the buffered run's (`RegEx`)
+  vr-word : ∀ s ws m → RegX s ws m → proj₁ (vopRun s ws 1 m) ≡ rAns s ws ∷ []
+  vr-word s ws m (inj₁ (pw , _)) = cong (λ b → proj₁ (if b then wordRun s ws m else opRun s ws 1 m)) pw
+  vr-word s ws m (inj₂ X) = go (pureW s) refl
+    where
+      go : ∀ b → pureW s ≡ b → proj₁ (if b then wordRun s ws m else opRun s ws 1 m) ≡ rAns s ws ∷ []
+      go true  _ = refl
+      go false _ = RegEx.r-word X
+
+  -- ★ the add: its answer named, the machine as the step leaves it
   op-step : ∀ frm bl c st s as r ws (e : Env) m → gets e as ≡ just ws → LocState.halted (Mem.loc m) ≡ false
-          → RegEx s ws m
-          → stepS P (vstate frm bl (vop s as (r ∷ []) ⨾ c) e m st) ≡ vstate frm bl c (set e r (rAns s ws)) (proj₂ (opRun s ws 1 m)) st
+          → RegX s ws m
+          → stepS P (vstate frm bl (vop s as (r ∷ []) ⨾ c) e m st) ≡ vstate frm bl c (set e r (rAns s ws)) (proj₂ (vopRun s ws 1 m)) st
   op-step frm bl c st s as r ws e m g h X =
     trans (step-run refl h)
       (cong (λ q → vstate frm bl c (proj₁ q) (proj₂ q) st)
-        (trans (cong (maybe′ (λ ws′ → let q = opRun s ws′ 1 m in sets e (r ∷ []) (proj₁ q) , proj₂ q) (e , _)) g)
-               (cong (λ a → sets e (r ∷ []) a , proj₂ (opRun s ws 1 m)) (RegEx.r-word X))))
+        (trans (cong (maybe′ (λ ws′ → let q = vopRun s ws′ 1 m in sets e (r ∷ []) (proj₁ q) , proj₂ q) (e , _)) g)
+               (cong (λ a → sets e (r ∷ []) a , proj₂ (vopRun s ws 1 m)) (vr-word s ws m X))))
 
   -- a step, then the rest (the states explicit: `stepS` does not invert)
   step+ : ∀ n σ σ′ {τ} → stepS P σ ≡ σ′ → stepsS P n σ′ ≡ τ → stepsS P (suc n) σ ≡ τ
@@ -231,11 +241,18 @@ module L {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ
   kept-ld : ∀ m x w → LocState.halted (Mem.loc m) ≡ false → Kept m (ldM m x w)
   kept-ld m x w h = record { k-heap = λ _ → refl ; k-al = refl ; k-hlt = h ; k-log = refl ; k-flt = refl ; k-lft = refl }
 
-  -- the add keeps it (`RegEx`: its buffer is the frame's, the heap is public)
-  kept-op : ∀ {s ws} m → LocState.halted (Mem.loc m) ≡ false → (X : RegEx s ws m) → Kept m (proj₂ (opRun s ws 1 m))
-  kept-op m h X = record { k-heap = λ l → RegEx.r-pub X (AtDynamic l) tt ; k-al = RegEx.r-al X ; k-hlt = trans (RegEx.r-hlt X) h
-                         ; k-log = RegEx.r-log X ; k-flt = RegEx.r-flt X ; k-lft = RegEx.r-lft X }
-    where open import Data.Unit using (tt)
+  -- the add keeps it (a word SigOp leaves the memory, D816; the buffered run: `RegEx`, its buffer the frame's, the heap public)
+  kept-op : ∀ {s ws} m → LocState.halted (Mem.loc m) ≡ false → (X : RegX s ws m) → Kept m (proj₂ (vopRun s ws 1 m))
+  kept-op {s} {ws} m h (inj₁ (pw , d)) =
+    subst (λ b → Kept m (proj₂ (if b then wordRun s ws m else opRun s ws 1 m))) (sym pw)
+      (subst (Kept m) (sym (cong (λ b → if b then m else faultM m) d)) (kept-refl m h))
+  kept-op {s} {ws} m h (inj₂ X) = go (pureW s) refl
+    where
+      open import Data.Unit using (tt)
+      go : ∀ b → pureW s ≡ b → Kept m (proj₂ (if b then wordRun s ws m else opRun s ws 1 m))
+      go true  _ = subst (Kept m) (sym (cong (λ b → if b then m else faultM m) (RegEx.r-dec X))) (kept-refl m h)
+      go false _ = record { k-heap = λ l → RegEx.r-pub X (AtDynamic l) tt ; k-al = RegEx.r-al X ; k-hlt = trans (RegEx.r-hlt X) h
+                          ; k-log = RegEx.r-log X ; k-flt = RegEx.r-flt X ; k-lft = RegEx.r-lft X }
 
   ----------------------------------------------------------------------
   -- 4. ★ THE CONS BLOCK (`VCode.Compile.Lower.monoidFoldFun`'s block 1, D630/D633): a
@@ -289,7 +306,7 @@ module L {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ
 
   module Arm (s : Sig) (hFirst : Bool) (wE : ℕ) (g : Gen) (kW : W) (IntW : W → Set) (fsF : ℕ)
              (rx : ∀ h a m → IntW h → IntW a → LocState.halted (Mem.loc m) ≡ false → AllocState.frame-slots (Mem.alloc m) ≡ fsF
-                 → RegEx s (argsOf hFirst h a) m)
+                 → RegX s (argsOf hFirst h a) m)
              (rint : ∀ h a → IntW h → IntW a → IntW (rAns s (argsOf hFirst h a))) where
 
     ne : ∀ {a b} → a ≢ b → wE + a ≢ wE + b
@@ -391,7 +408,7 @@ module L {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ
         gs : gets e₁ (argsOf hFirst h₁ a₁) ≡ just ws
         gs = gets-args e₁ hFirst (GenMade.made M) (trans (GenMade.old M a₁ (ne (λ ()))) ea)
         e₂ = set e₁ r₁ a′
-        m₂ = proj₂ (opRun s ws 1 m₁)
+        m₂ = proj₂ (vopRun s ws 1 m₁)
         K₂ : Kept m m₂
         K₂ = kept-trans K₁ (kept-op m₁ h₁m X)
         e₃ = set e₂ p₁ (cellPtr i)
@@ -497,18 +514,18 @@ module L {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ
 
   -- ★ the chain free's step
   freec-step : ∀ frm bl c st f l k (e : Env) m {x y} → e f ≡ just x → e l ≡ just y → LocState.halted (Mem.loc m) ≡ false
-             → stepS P (vstate frm bl (vfreec f l k ⨾ c) e m st) ≡ vstate frm bl c e (run (instr-free-chain k) (withI y (withO x m))) st
+             → stepS P (vstate frm bl (vfreec f l k ⨾ c) e m st) ≡ vstate frm bl c e (run (instr-free-chain k Output Input1) (withI y (withO x m))) st
   freec-step frm bl c st f l k e m {x} {y} ef el h =
     trans (step-run refl h)
       (cong (λ q → vstate frm bl c (proj₁ q) (proj₂ q) st)
-        (trans (cong (maybe′ (λ x′ → maybe′ (λ y′ → e , run (instr-free-chain k) (withI y′ (withO x′ m))) (e , _) (e l)) (e , _)) ef)
-               (cong (maybe′ (λ y′ → e , run (instr-free-chain k) (withI y′ (withO x m))) (e , _)) el)))
+        (trans (cong (maybe′ (λ x′ → maybe′ (λ y′ → e , run (instr-free-chain k Output Input1) (withI y′ (withO x′ m))) (e , _) (e l)) (e , _)) ef)
+               (cong (maybe′ (λ y′ → e , run (instr-free-chain k Output Input1) (withI y′ (withO x m))) (e , _)) el)))
 
   -- ★ the chain free run on the machine: the segment's blocks freed, no fault
   chain-run : ∀ k (m : Mem) b bs t → Lnk (LocState.heapMem (Mem.loc m)) b bs t
             → All (λ x → (AllocState.block-size (Mem.alloc m) x ≡ k) × (AllocState.freed (Mem.alloc m) x ≡ false)) (b ∷ bs) → 0 Data.Nat.< k
             → Unique (b ∷ bs) → All (λ x → x Data.Nat.< AllocState.next-heap-ref (Mem.alloc m)) (b ∷ bs)
-            → run (instr-free-chain k) (withI (blk t) (withO (blk b) m))
+            → run (instr-free-chain k Output Input1) (withI (blk t) (withO (blk b) m))
               ≡ mem (proj₁ (freeAll (b ∷ bs) (Mem.loc (withI (blk t) (withO (blk b) m))) (Mem.alloc m)))
                     (proj₂ (freeAll (b ∷ bs) (Mem.loc (withI (blk t) (withO (blk b) m))) (Mem.alloc m)))
   chain-run k (mem s al) b bs t lk lv pos u lt =
@@ -518,7 +535,7 @@ module L {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ
       s′ = Mem.loc (withI (blk t) (withO (blk b) (mem s al)))
       C = AbstractExec.chainFree {FS} k (AllocState.next-heap-ref al) (blk b) (blk t) s′ al
       lvt = Data.List.Relation.Unary.All.lookup lv (lnk-last (LocState.heapMem s) b bs t lk)
-      gate : FlatMachine.gate-ok {FS} (instr-free-chain k) s′ al ≡ true
+      gate : FlatMachine.gate-ok {FS} (instr-free-chain k Output Input1) s′ al ≡ true
       gate = cong₂ Data.Bool._∧_ (base-t k b al (proj₁ (Data.List.Relation.Unary.All.head lv)) (proj₂ (Data.List.Relation.Unary.All.head lv)) pos)
                                  (cong (Data.Bool._∧ true) (base-t k t al (proj₁ lvt) (proj₂ lvt) pos))
 
@@ -573,7 +590,7 @@ module L {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ
       s′ = Mem.loc (withI (blk t) (withO (blk b) m))
       FA = freeAll (b ∷ serials is) s′ (Mem.alloc m)
       m₁ = mem (proj₁ FA) (proj₂ FA)
-      cr : run (instr-free-chain wC) (withI (cellPtr (lastI i is)) (withO (cellPtr i) m)) ≡ m₁
+      cr : run (instr-free-chain wC Output Input1) (withI (cellPtr (lastI i is)) (withO (cellPtr i) m)) ≡ m₁
       cr = chain-run wC m b (serials is) t (lseg-lnk g i h hs is sg) (Cells.c-live C) (Cells.c-pos C) (Cells.c-uniq C) (Cells.c-below C)
       HL = freeAll-loc (b ∷ serials is) s′ (Mem.alloc m)
       AL = freeAll-al (b ∷ serials is) s′ (Mem.alloc m)

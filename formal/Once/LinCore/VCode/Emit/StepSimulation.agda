@@ -24,6 +24,7 @@ open import Relation.Nullary using (Dec; yes; no)
 open import Data.List.Base using ([])
 open import Data.Bool.Base using (false)
 open import Data.Product.Base using (Σ; _×_; _,_)
+open import Data.Sum.Base using (_⊎_; inj₁; inj₂)
 open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; subst; sym; trans; cong)
 open import Once.Spec.Numerics using (TargetNum)
 open import Once.IR.Semantics.Trace using (FFIAnswers)
@@ -47,8 +48,14 @@ module _ {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInstr) (
   open FlatEventTrace {FS} using (chain-ctrls; chain-ctrls-++; ctrls-≤ʳ)
   open Machine {FS} {ℕ} Data.Nat._≟_ ldConst fr using (VProg; VState; stepS; stepsS)
 
+  -- a state after `j + 1` of a segment's `K + 1` steps shows what the last shows, or what the first did, no control
+  -- step made (a load before the branch on its word, emitted as one instruction: the branch may fault)
+  Quiet : VProg → ℕ → VState → ℕ → Set
+  Quiet P K σ j = (Obs ldConst fr (locOf ldConst fr (stepsS P (suc j) σ)) ≡ Obs ldConst fr (locOf ldConst fr (stepsS P (suc K) σ)))
+                ⊎ (Obs ldConst fr (locOf ldConst fr σ) ≡ Obs ldConst fr (locOf ldConst fr (stepsS P (suc j) σ)) × vctrls ldConst fr P (suc j) σ ≡ 0)
+
   -- ★ (D649) a segment: `K + 1` VCode steps (`K = 0` a plain step, more an arm's loop), a flat run to a related
-  -- state, no fewer control steps; the VCode observables of every state before the last the last's
+  -- state, no fewer control steps; every VCode state before the last quiet
   record Seg (P : VProg) (image : AbstractTrace) (R : VState → FlatState → Set) (σ : VState) (fs : FlatState) : Set where
     field
       K   : ℕ
@@ -57,7 +64,7 @@ module _ {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInstr) (
       ch  : FlatSteps image M fs fs′
       rel : R (stepsS P (suc K) σ) fs′
       ctl : vctrls ldConst fr P (suc K) σ ≤ chain-ctrls ch
-      qt  : ∀ j → j < K → Obs ldConst fr (locOf ldConst fr (stepsS P (suc j) σ)) ≡ Obs ldConst fr (locOf ldConst fr (stepsS P (suc K) σ))
+      qt  : ∀ j → j < K → Quiet P K σ j
 
   -- one VCode step: a segment
   one : ∀ {P image R σ fs} → (Σ ℕ λ M → Σ FlatState λ fs′ → Σ (FlatSteps image M fs fs′) λ ch → R (stepS P σ) fs′ × vctrl ldConst fr σ ≤ chain-ctrls ch)
@@ -65,6 +72,30 @@ module _ {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInstr) (
   one {σ = σ} (M , fs′ , ch , r , c) = record
     { K = 0 ; M = M ; fs′ = fs′ ; ch = ch ; rel = r
     ; ctl = subst (_≤ chain-ctrls ch) (sym (+-identityʳ (vctrl ldConst fr σ))) c ; qt = λ j () }
+
+  -- the control steps of a prefix are no more
+  vctrls-mono : ∀ {P} a b σ → a ≤ b → vctrls ldConst fr P a σ ≤ vctrls ldConst fr P b σ
+  vctrls-mono zero    b       σ le       = z≤n
+  vctrls-mono {P} (suc a) (suc b) σ (s≤s le) = +-monoʳ-≤ (vctrl ldConst fr σ) (vctrls-mono a b (stepS P σ) le)
+
+  -- `N` VCode steps answered: a flat run to their observables, with no fewer control steps
+  Ran : VProg → AbstractTrace → ℕ → VState → FlatState → Set
+  Ran P image N σ fs = Σ ℕ λ M → Σ FlatState λ fs′ → Σ (FlatSteps image M fs fs′) λ ch
+                       → Obs ldConst fr (floc fs′) ≡ Obs ldConst fr (locOf ldConst fr (stepsS P N σ)) × vctrls ldConst fr P N σ ≤ chain-ctrls ch
+
+  -- ★ a run ending inside a segment: answered by the segment's end, or by the state it starts from
+  inside : ∀ {P image R σ fs} (g : Seg P image R σ fs) → Obs ldConst fr (floc fs) ≡ Obs ldConst fr (locOf ldConst fr σ)
+         → Obs ldConst fr (floc (Seg.fs′ g)) ≡ Obs ldConst fr (locOf ldConst fr (stepsS P (suc (Seg.K g)) σ))
+         → ∀ {N} → N ≤′ Seg.K g → Ran P image (suc N) σ fs
+  inside {P} {image} {R} {σ} {fs} g o₀ o₁ {N} le = by (at le (Seg.qt g))
+    where
+      open Seg g using (K; M; fs′; ch; ctl)
+      at : ∀ {k} → N ≤′ k → (∀ j → j < k → Quiet P k σ j) → Quiet P k σ N
+      at ≤′-refl      q = inj₁ refl
+      at (≤′-step lt) q = q N (s≤s (≤′⇒≤ lt))
+      by : Quiet P K σ N → Ran P image (suc N) σ fs
+      by (inj₁ e)       = M , fs′ , ch , trans o₁ (sym e) , ≤-trans (vctrls-mono (suc N) (suc K) σ (s≤s (≤′⇒≤ le))) ctl
+      by (inj₂ (e , z)) = 0 , fs , [] , trans o₀ e , subst (_≤ 0) (sym z) z≤n
 
   -- ★ a step simulation of program `P` from `v₀` by `image` from `fs₀`
   record StepSim (P : VProg) (v₀ : VState) (image : AbstractTrace) (fs₀ : FlatState) : Set₁ where
@@ -94,34 +125,16 @@ module _ {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInstr) (
       vctrls-+ (suc a) b σ = trans (cong (vctrl ldConst fr σ +_) (vctrls-+ a b (stepS P σ)))
                                    (sym (+-assoc (vctrl ldConst fr σ) (vctrls ldConst fr P a (stepS P σ)) _))
 
-      vctrls-mono : ∀ a b σ → a ≤ b → vctrls ldConst fr P a σ ≤ vctrls ldConst fr P b σ
-      vctrls-mono zero    b       σ le        = z≤n
-      vctrls-mono (suc a) (suc b) σ (s≤s le) = +-monoʳ-≤ (vctrl ldConst fr σ) (vctrls-mono a b (stepS P σ) le)
-
-    Ran : ℕ → VState → FlatState → Set
-    Ran N σ fs = Σ ℕ λ M → Σ FlatState λ fs′ → Σ (FlatSteps image M fs fs′) λ ch
-                 → Obs ldConst fr (floc fs′) ≡ Obs ldConst fr (locOf ldConst fr (stepsS P N σ)) × vctrls ldConst fr P N σ ≤ chain-ctrls ch
-
     -- `N` VCode steps from related states (`N ≤ fuel`): a flat run to their observables, with no fewer control
     -- steps; inside a segment, its end
-    run : ∀ fuel N {σ fs} → N ≤ fuel → R σ fs → Ran N σ fs
+    run : ∀ fuel N {σ fs} → N ≤ fuel → R σ fs → Ran P image N σ fs
     run fuel       zero    le r = 0 , _ , [] , obs r , z≤n
     run (suc fuel) (suc N) {σ} {fs} (s≤s le) r = go (N ≤? Seg.K sg)
       where
         sg = step r
-        open Seg sg using (K; M; fs′; ch; rel; ctl; qt)
-        -- `N` inside the segment (or its end): the segment's end
-        inside : N ≤ K → Obs ldConst fr (locOf ldConst fr (stepsS P (suc N) σ)) ≡ Obs ldConst fr (locOf ldConst fr (stepsS P (suc K) σ))
-        inside le′ = cases (≤⇒≤′ le′) qt
-          where
-            O : ℕ → _
-            O n = Obs ldConst fr (locOf ldConst fr (stepsS P (suc n) σ))
-            cases : ∀ {k} → N ≤′ k → (∀ j → j < k → O j ≡ O k) → O N ≡ O k
-            cases ≤′-refl       q = refl
-            cases (≤′-step lt) q = q N (s≤s (≤′⇒≤ lt))
-        go : Dec (N ≤ K) → Ran (suc N) σ fs
-        go (yes le′) = M , fs′ , ch , trans (obs rel) (sym (inside le′))
-                     , ≤-trans (vctrls-mono (suc N) (suc K) σ (s≤s le′)) ctl
+        open Seg sg using (K; M; fs′; ch; rel; ctl)
+        go : Dec (N ≤ K) → Ran P image (suc N) σ fs
+        go (yes le′) = inside sg (obs r) (obs rel) (≤⇒≤′ le′)
         go (no gt) =
           let K<N = ≰⇒> gt
               N′  = N ∸ K

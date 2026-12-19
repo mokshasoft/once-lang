@@ -1,0 +1,119 @@
+-- SPDX-License-Identifier: AGPL-3.0-or-later
+-- Copyright (C) 2025-2026 Jonas Claesson
+
+-- Plan 0.159 C7: trees folded into a function of an accumulator: words before, between and after the children, a number
+-- and lists of one and of two words gathered; the tree consumed, and read again after
+-- Expected: exit 91
+
+import I.Linux.Syscalls as S
+
+zeroI : Unit -> Int
+zeroI _ = 0
+
+nilT : Unit -> Mu (K Unit + Id * (K Int * Id))
+nilT _ = In (inl unit)
+
+nilL : Unit -> Mu (K Unit + K Int * Id)
+nilL _ = In (inl unit)
+
+nilW : Unit -> Mu (K Unit + K (Int * Int) * Id)
+nilW _ = In (inl unit)
+
+chkCons : Int * Int -> Int
+chkCons p = (snd p * 31 + fst p) % 10007
+
+chkL : Mu (K Unit + K Int * Id) -> Int
+chkL = cata (case zeroI chkCons)
+
+chkWCons : (Int * Int) * Int -> Int
+chkWCons p = (snd p * 31 + (fst (fst p) + 7 * snd (fst p))) % 10007
+
+chkW : Mu (K Unit + K (Int * Int) * Id) -> Int
+chkW = cata (case zeroI chkWCons)
+
+leafL : Unit -> Mu (K Unit + K Int * Id) -> Mu (K Unit + K Int * Id)
+leafL _ acc = acc
+
+leafW : Unit -> Mu (K Unit + K (Int * Int) * Id) -> Mu (K Unit + K (Int * Int) * Id)
+leafW _ acc = acc
+
+leafI : Unit -> Int -> Int
+leafI _ acc = acc
+
+-- in order, backwards, the word first, last
+inON : (Mu (K Unit + K Int * Id) -> Mu (K Unit + K Int * Id)) * (Int * (Mu (K Unit + K Int * Id) -> Mu (K Unit + K Int * Id))) -> Mu (K Unit + K Int * Id) -> Mu (K Unit + K Int * Id)
+inON t acc = fst t (In (inr (fst (snd t), snd (snd t) acc)))
+
+inO : Mu (K Unit + Id * (K Int * Id)) -> Mu (K Unit + K Int * Id) -> Mu (K Unit + K Int * Id)
+inO = cata (case leafL inON)
+
+bwdN : (Mu (K Unit + K Int * Id) -> Mu (K Unit + K Int * Id)) * (Int * (Mu (K Unit + K Int * Id) -> Mu (K Unit + K Int * Id))) -> Mu (K Unit + K Int * Id) -> Mu (K Unit + K Int * Id)
+bwdN t acc = snd (snd t) (In (inr (fst (snd t) + 1, fst t acc)))
+
+bwd : Mu (K Unit + Id * (K Int * Id)) -> Mu (K Unit + K Int * Id) -> Mu (K Unit + K Int * Id)
+bwd = cata (case leafL bwdN)
+
+preN : (Mu (K Unit + K Int * Id) -> Mu (K Unit + K Int * Id)) * (Int * (Mu (K Unit + K Int * Id) -> Mu (K Unit + K Int * Id))) -> Mu (K Unit + K Int * Id) -> Mu (K Unit + K Int * Id)
+preN t acc = In (inr (fst (snd t), fst t (snd (snd t) acc)))
+
+pre : Mu (K Unit + Id * (K Int * Id)) -> Mu (K Unit + K Int * Id) -> Mu (K Unit + K Int * Id)
+pre = cata (case leafL preN)
+
+postN : (Mu (K Unit + K Int * Id) -> Mu (K Unit + K Int * Id)) * (Int * (Mu (K Unit + K Int * Id) -> Mu (K Unit + K Int * Id))) -> Mu (K Unit + K Int * Id) -> Mu (K Unit + K Int * Id)
+postN t acc = fst t (snd (snd t) (In (inr (fst (snd t), acc))))
+
+post : Mu (K Unit + Id * (K Int * Id)) -> Mu (K Unit + K Int * Id) -> Mu (K Unit + K Int * Id)
+post = cata (case leafL postN)
+
+-- a number, changed before and between
+numN : (Int -> Int) * (Int * (Int -> Int)) -> Int -> Int
+numN t acc = fst t ((snd (snd t) acc * 31 + fst (snd t)) % 10007)
+
+num : Mu (K Unit + Id * (K Int * Id)) -> Int -> Int
+num = cata (case leafI numN)
+
+numBN : (Int -> Int) * (Int * (Int -> Int)) -> Int -> Int
+numBN t acc = snd (snd t) ((fst t ((acc * 3 + fst (snd t)) % 1009) * 7 + 2) % 1013)
+
+numB : Mu (K Unit + Id * (K Int * Id)) -> Int -> Int
+numB = cata (case leafI numBN)
+
+-- cells of two words
+widN : (Mu (K Unit + K (Int * Int) * Id) -> Mu (K Unit + K (Int * Int) * Id)) * (Int * (Mu (K Unit + K (Int * Int) * Id) -> Mu (K Unit + K (Int * Int) * Id))) -> Mu (K Unit + K (Int * Int) * Id) -> Mu (K Unit + K (Int * Int) * Id)
+widN t acc = fst t (In (inr ((fst (snd t), fst (snd t) * 2 + 1), snd (snd t) acc)))
+
+wid : Mu (K Unit + Id * (K Int * Id)) -> Mu (K Unit + K (Int * Int) * Id) -> Mu (K Unit + K (Int * Int) * Id)
+wid = cata (case leafW widN)
+
+growT : Int * Mu (K Unit + Id * (K Int * Id)) -> Int * Mu (K Unit + Id * (K Int * Id))
+growT p = (fst p + 1, In (inr (In (inr (snd p, (fst p * 2, nilT unit))), (fst p, In (inr (nilT unit, (fst p + 4, In (inr (nilT unit, (9, nilT unit))))))))))
+
+startT : Unit -> Int * Mu (K Unit + Id * (K Int * Id))
+startT _ = (1, nilT unit)
+
+pairT : Mu (K Unit + Id) -> Int * Mu (K Unit + Id * (K Int * Id))
+pairT = cata (case startT growT)
+
+treeT : Mu (K Unit + Id) -> Mu (K Unit + Id * (K Int * Id))
+treeT n = snd (pairT n)
+
+lent : Mu (K Unit + Id * (K Int * Id)) -> Int
+lent t = chkL (inO t (nilL unit)) + (chkL (bwd t (nilL unit)) * 3 + (chkL (pre t (nilL unit)) * 5 + (chkL (post t (nilL unit)) * 7 + (num t 1 * 11 + (numB t 2 * 13 + (chkW (wid t (nilW unit)) * 17 + num t 0))))))
+
+run : Mu (K Unit + Id) -> Int
+run n = lent (treeT n)
+
+stop : Int * (Mu (K Unit + Id)) -> Unit -> Int + Void
+stop p _ = inl (((run (snd p) + run (In (inr (snd p)))) % 251 + 251) % 251)
+
+next : Int * Mu (K Unit + Id) -> Unit -> Void + Int * Mu (K Unit + Id)
+next p _ = inr (fst p - 1, In (inr (snd p)))
+
+step : Int * Mu (K Unit + Id) -> Int + Int * Mu (K Unit + Id)
+step p = case (next p) (stop p) (fst p == 0)
+
+build : Eff (Int * Mu (K Unit + Id)) Int
+build = ana step
+
+main : Eff Unit Void
+main = exit@S . (build . (\_ -> (9, In (inl unit))))

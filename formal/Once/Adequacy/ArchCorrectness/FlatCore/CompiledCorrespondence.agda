@@ -44,8 +44,11 @@ open import Once.CCC.FrameSemantics using (FrameSemantics; module FrameSemantics
 open FrameSemantics using (frame-word)
 open import Once.Adequacy.ArchCorrectness.FlatCore.RegRoles using (RegRoles)
 open import Data.Nat.Base using (NonZero)
+open import Once.CCC.Machine.ZeroFlag using (ZfKeep)
 open import Once.CCC.Machine.SMCore
 import Once.SigOp.Info
+import Once.SigOp.Words
+open import Data.Unit.Base using (⊤; tt)
 open AllocState using (current-frame; frame-slots; saved-frames; next-heap-ref)
 open LocState using (regs; halted; heapMem; stackMem)
 open import Once.CCC.Machine.Locations using (AtDynamic; AtStack; Slot)
@@ -124,6 +127,12 @@ open import Once.CCC.Label using (LabelId; thunk)
 -- (arch-free, parameterised by `FS`) and the two literal shapes.
 open import Once.CCC.Machine.FlatStoreWF FS using (sv-below; svm-below)
 open import Once.Type using (fits-int; fits-float)
+import Once.IR.Semantics.Boundary
+import Once.CCC.FrameSemantics
+import Once.Spec.Type
+import Once.Arith.CmpOp
+import Once.Spec.Numerics
+import Data.Maybe.Base
 
 import Once.Adequacy.ArchCorrectness.FlatCore.FlatCorrespondence as FC
 import Once.Adequacy.ArchCorrectness.FlatCore.RunContext as RC
@@ -138,7 +147,7 @@ import Once.Adequacy.ArchCorrectness.FlatCore.RunLow as RL
 -- application is by alias), so the two `RunAt`s are one type.
 private
   module CFC = FC FS slot-size word-eq Reg roles State rreg memory xhalted heap-base
-    using (chain-corr; FlatCorr; HeapView; RetAddrs; descend-view; Floor; Fresh; extend-view; frames-of; sep; slots; RegsReal; StackWindows; amap; module FlatCorr; module HeapView)
+    using (chain-corr; FlatCorr; HeapView; RetAddrs; descend-view; Floor; Fresh; extend-view; frames-of; sep; slots; RegsReal; InMem; StackWindows; amap; readMem; slot-to-disp; sim-dead; sim-set; same-role; reg-eq; reg-rd-valid; enc-sv; module FlatCorr; module HeapView)
   module CRC = RC o FS slot-size word-eq
   module CRL = RL o FS slot-size word-eq
     using (RunLow)
@@ -147,6 +156,47 @@ open CFC using (HeapView; FlatCorr; RetAddrs; frames-of; descend-view; Floor; Fr
 open CFC.FlatCorr using (dom-fresh)
 open CFC.HeapView using (caddr; HDom; haddr; lo; hfront)
 open RegRoles roles using (sp-reg; in1-reg; out-reg)
+
+------------------------------------------------------------------------
+-- (plan 0.165 C1) A BRANCH'S CONDITION ON THE MACHINE: a register's word 0 (the tag test), or the
+-- comparison of a register's word and an operand's FALSE (`Cond`'s "tag 0"), the operand read where the
+-- arch reads it: a register, a word in memory at the slot's displacement, an immediate at the target.
+------------------------------------------------------------------------
+opndM : State → ROpnd → Maybe ℕ
+opndM s (ro-reg r)  = just (rreg s (RegRoles.areg roles r))
+opndM s (ro-at r k) = CFC.readMem (memory s) (rreg s (RegRoles.areg roles r) + CFC.slot-to-disp k)
+opndM s (ro-lit n)  = just (Once.IR.Semantics.Boundary.atTarget (Once.CCC.FrameSemantics.fs-numerics FS) {0} Once.Spec.Type.Int n)
+
+condM : State → Cond → Maybe Bool
+condM s (cd-tag r)     = just (rreg s (RegRoles.areg roles r) ≡ᵇ 0)
+condM s (cd-cmp o r x) =
+  Data.Maybe.Base.map (λ w → Data.Bool.Base.not (Once.Arith.CmpOp.cmp-word (Once.Spec.Numerics.TargetNum.int-bits (Once.CCC.FrameSemantics.fs-numerics FS)) o (rreg s (RegRoles.areg roles r)) w))
+                      (opndM s x)
+-- (decision B) the compare with 0, as the machine reads it
+condM s (cd-zf r)      = condM s (cd-cmp Once.Arith.CmpOp.c-eq r (ro-lit 0))
+-- (plan 0.159 C13) the tag test of a word in memory
+condM s (cd-mem r k)   = Data.Maybe.Base.map (_≡ᵇ 0) (opndM s (ro-at r k))
+
+-- (decision 3) a comparison's two machine words are words of the target (the run's store invariant, D397):
+-- what makes its flags' order total; and its operand one the target reads (`opnds-fit`, D646: on a
+-- target that reads no word in memory, a register — the run's check)
+CondW : State → Cond → Set
+CondW s (cd-tag r)     = ⊤
+CondW s (cd-cmp o r x) =
+  (rreg s (RegRoles.areg roles r) < Once.SigOp.Words.IM (Once.CCC.FrameSemantics.fs-numerics FS))
+  × (∀ w → opndM s x ≡ just w → w < Once.SigOp.Words.IM (Once.CCC.FrameSemantics.fs-numerics FS))
+  × (FlatMachine.opnds-fit {FS} (FrameSemantics.fs-memop FS) (x ∷ []) ≡ true)
+-- (bit equality with 0 needs no bound)
+CondW s (cd-zf r)      = ⊤
+CondW s (cd-mem r k)   = ⊤
+
+-- (decision B) what a branch reads besides its words: at a compare with 0, the flags, which the
+-- machine's `zf-ok` (`EngineInterface.Machine`) says hold its register's zero test
+CondF : (State → Reg → Set) → State → Cond → Set
+CondF Z s (cd-tag r)     = ⊤
+CondF Z s (cd-cmp o r x) = ⊤
+CondF Z s (cd-zf r)      = Z s (RegRoles.areg roles r)
+CondF Z s (cd-mem r k)   = ⊤
 
 ------------------------------------------------------------------------
 -- THE COMPILED CORRESPONDENCE.
@@ -165,19 +215,59 @@ open CompiledCorr
 
 -- ★ D642: a chain free that did not fault keeps the correspondence at the same
 -- machine state (no code), its pc the next block's
-chain-compiled : ∀ {hv : HeapView} prog fs s n → CompiledCorr hv prog fs s
-               → LocState.faulted (floc (FlatMachine.straight-go {FS} (instr-free-chain n) fs)) ≡ false
+chain-compiled : ∀ {hv : HeapView} prog fs s n {cf cl : AbstractReg} → CompiledCorr hv prog fs s
+               → LocState.faulted (floc (FlatMachine.straight-go {FS} (instr-free-chain n cf cl) fs)) ≡ false
                → xpc s ≡ blk-off prog (suc (fpc fs))
-               → CompiledCorr hv prog (FlatMachine.straight-go {FS} (instr-free-chain n) fs) s
-chain-compiled {hv} prog fs s n cc nf pc′ = record
-  { dataCorr = CFC.chain-corr n (dataCorr cc) nf
+               → CompiledCorr hv prog (FlatMachine.straight-go {FS} (instr-free-chain n cf cl) fs) s
+chain-compiled {hv} prog fs s n {cf} {cl} cc nf pc′ = record
+  { dataCorr = CFC.chain-corr n {cf} {cl} (dataCorr cc) nf
   ; pc-off = pc′
   ; ret-eq = Relation.Binary.PropositionalEquality.subst
                (λ a → RetAddrs (blk-off prog) (memory s) (link-claim s) (flink fs) (frames-of a) (fret fs))
                (sym (Data.Product.proj₂ (AbstractExec.chain-alloc {FS} n (next-heap-ref (falloc fs))
-                       (readReg (regs (floc fs)) Output) (readReg (regs (floc fs)) Input1) (floc fs) (falloc fs))))
+                       (readReg (regs (floc fs)) cf) (readReg (regs (floc fs)) cl) (floc fs) (falloc fs))))
                (ret-eq cc)
   ; code-eq = code-eq cc }
+
+-- (plan 0.159) the scratch drop: no code; the correspondence at the same machine state (`sim-dead`), its pc
+-- the next block's
+dead-compiled : ∀ {hv : HeapView} prog fs s d → CompiledCorr hv prog fs s
+              → xpc s ≡ blk-off prog (suc (fpc fs))
+              → CompiledCorr hv prog (FlatMachine.straight-go {FS} (instr-reg-op (r-dead d)) fs) s
+dead-compiled {hv} prog fs s d cc pc′ = record
+  { dataCorr = CFC.sim-dead fs s (suc (fpc fs)) d (dataCorr cc)
+  ; pc-off = pc′
+  ; ret-eq = ret-eq cc
+  ; code-eq = code-eq cc }
+
+-- (plan 0.159 C11) a comparison's answer read as the tag it is (`r-bit`): no code; the word 0 or 1 encodes both
+bit-enc : ∀ (hv : CFC.HeapView) (v : StoredValue FS) → FlatMachine.bit-dom {FS} v ≡ true → CFC.enc-sv hv (Once.CCC.Machine.SMCore.sv-nz v) ≡ CFC.enc-sv hv v
+bit-enc hv (SV-Lit fits-int zero)          _ = refl
+bit-enc hv (SV-Lit fits-int (suc zero))    _ = refl
+bit-enc hv (SV-Lit fits-int (suc (suc _))) ()
+bit-enc hv (SV-Lit fits-float _) ()
+bit-enc hv (SV-Tag _)            ()
+bit-enc hv (SV-Ptr _)            ()
+bit-enc hv (SV-Code _)           ()
+
+bit-compiled : ∀ {hv : HeapView} prog fs s d → CompiledCorr hv prog fs s → CFC.RegsReal
+             → FlatMachine.gate-ok {FS} (instr-reg-op (r-bit d)) (floc fs) (falloc fs) ≡ true
+             → xpc s ≡ blk-off prog (suc (fpc fs))
+             → CompiledCorr hv prog (FlatMachine.straight-go {FS} (instr-reg-op (r-bit d)) fs) s
+bit-compiled {hv} prog fs s d cc rr gk pc′ = record
+  { dataCorr = CFC.sim-set fs s s (suc (fpc fs)) d (Once.CCC.Machine.SMCore.sv-nz (readReg (LocState.regs (floc fs)) d)) (dataCorr cc)
+                 (CFC.same-role s (Once.Adequacy.ArchCorrectness.FlatCore.RegRoles.role-of d))
+                 (Relation.Binary.PropositionalEquality.trans (CFC.reg-eq (dataCorr cc) d {CFC.reg-rd-valid rr (floc fs) d (and-l {Once.CCC.Machine.SMCore.regRd {FS} (floc fs) d} gk)}) (Relation.Binary.PropositionalEquality.sym (bit-enc hv (readReg (LocState.regs (floc fs)) d) (and-r {Once.CCC.Machine.SMCore.regRd {FS} (floc fs) d} gk))))
+  ; pc-off = pc′
+  ; ret-eq = ret-eq cc
+  ; code-eq = code-eq cc }
+  where
+    and-l : ∀ {a b} → (a Data.Bool.Base.∧ b) ≡ true → a ≡ true
+    and-l {true}  _ = refl
+    and-l {false} ()
+    and-r : ∀ {a b} → (a Data.Bool.Base.∧ b) ≡ true → b ≡ true
+    and-r {true}  e = e
+    and-r {false} ()
 
 ------------------------------------------------------------------------
 -- THE ARCH-FREE HELPERS from `ConcFlatSim` (plan 0.65 G2 item 4, slice 1).
@@ -262,9 +352,57 @@ RSigopStep =
   ∀ {hv : HeapView} prog fs s {A B} (si : Once.SigOp.Info.SigOpInfo A B) as d → CompiledCorr hv prog fs s
   → halted (floc fs) ≡ false
   → fetch prog (fpc fs) ≡ just (instr-reg-op (r-sigop si as d))
+  → CRL.RunLow prog fs   -- (decision 3) the run: its store invariant bounds the operand words (D397)
   → CFC.RegsReal
   → FlatMachine.gate-ok {FS} (instr-reg-op (r-sigop si as d)) (floc fs) (falloc fs) ≡ true
   → BlockStep hv prog fs s (instr-reg-op (r-sigop si as d))
+
+-- (decision B) …and one whose root writes the flags (`SMCore.ZfWriter`): past its block, the flags
+-- hold its destination's zero test (the compare with 0 right after it reads them, `CondF`)
+RSigopZf : (State → Reg → Set) → Set₁
+RSigopZf Z =
+  ∀ {hv : HeapView} prog fs s w r → ZfWriter w r → CompiledCorr hv prog fs s
+  → halted (floc fs) ≡ false
+  → fetch prog (fpc fs) ≡ just w
+  → CRL.RunLow prog fs
+  → CFC.RegsReal
+  → FlatMachine.gate-ok {FS} w (floc fs) (falloc fs) ≡ true
+  → ∀ s′ → exec (blk-len w) (compile-trace prog) s ≡ just s′
+  → Z s′ (RegRoles.areg roles r)
+
+-- …and a move between registers that writes another one keeps them
+MoveZf : (State → Reg → Set) → Set₁
+MoveZf Z =
+  ∀ {hv : HeapView} prog fs s a d g → ZfKeep (instr-load (s-reg a) d) g → CompiledCorr hv prog fs s
+  → halted (floc fs) ≡ false
+  → fetch prog (fpc fs) ≡ just (instr-load (s-reg a) d)
+  → CFC.RegsReal
+  → AbstractExec.load-ok? {FS} (s-reg a) d (floc fs) ≡ true
+  → regIn FS (Gp g) ≡ true   -- the kept register is one of the target's
+  → ∀ s′ → exec (blk-len (instr-load (s-reg a) d)) (compile-trace prog) s ≡ just s′
+  → Z s (RegRoles.areg roles (Gp g)) → Z s′ (RegRoles.areg roles (Gp g))
+
+-- …and so does a store (it writes memory alone)
+StoreZf : (State → Reg → Set) → Set₁
+StoreZf Z =
+  ∀ {hv : HeapView} prog fs s r p g → CompiledCorr hv prog fs s
+  → halted (floc fs) ≡ false
+  → fetch prog (fpc fs) ≡ just (instr-store r p)
+  → ∀ s′ → exec (blk-len (instr-store r p)) (compile-trace prog) s ≡ just s′
+  → Z s (RegRoles.areg roles (Gp g)) → Z s′ (RegRoles.areg roles (Gp g))
+
+-- …which a target that reads no flags (`zf-ok` `⊤`) owes nothing
+NoFlags : State → Reg → Set
+NoFlags _ _ = ⊤
+
+rsigop-zf-none : RSigopZf NoFlags
+rsigop-zf-none _ _ _ _ _ _ _ _ _ _ _ _ _ _ = tt
+
+move-zf-none : MoveZf NoFlags
+move-zf-none _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ = tt
+
+store-zf-none : StoreZf NoFlags
+store-zf-none _ _ _ _ _ _ _ _ _ _ _ _ = tt
 
 ------------------------------------------------------------------------
 -- THE BLOCK-STEP SUPPLY (plan 0.65 G2 item 4, slice 2).
@@ -305,7 +443,9 @@ RSigopStep =
 -- the field — the three-premise form was refutable).
 ------------------------------------------------------------------------
 -- `Set₁`: the fields quantify over `HeapView`, which is itself `Set₁`.
-record BlockSteps : Set₁ where
+-- (decision B: over what the machine's flags say, `zf-ok`, which a branch on
+-- them reads and the flags' writer provides)
+record BlockSteps (zf-ok : State → Reg → Set) : Set₁ where
   field
     -- D527: a register's value into another
     bs-load-reg :
@@ -330,15 +470,19 @@ record BlockSteps : Set₁ where
       → BlockStep hv prog fs s (instr-free-heap n)
     -- D642: a chain free past its gate that did not fault (no code on any arch)
     bs-free-chain :
-      ∀ {hv : HeapView} prog fs s n → CompiledCorr hv prog fs s
+      ∀ {hv : HeapView} prog fs s n {cf cl} → CompiledCorr hv prog fs s
       → halted (floc fs) ≡ false
-      → fetch prog (fpc fs) ≡ just (instr-free-chain n)
-      → FlatMachine.gate-ok {FS} (instr-free-chain n) (floc fs) (falloc fs) ≡ true
-      → LocState.faulted (floc (FlatMachine.straight-go {FS} (instr-free-chain n) fs)) ≡ false
-      → BlockStep hv prog fs s (instr-free-chain n)
+      → fetch prog (fpc fs) ≡ just (instr-free-chain n cf cl)
+      → FlatMachine.gate-ok {FS} (instr-free-chain n cf cl) (floc fs) (falloc fs) ≡ true
+      → LocState.faulted (floc (FlatMachine.straight-go {FS} (instr-free-chain n cf cl) fs)) ≡ false
+      → BlockStep hv prog fs s (instr-free-chain n cf cl)
     -- D643/D644: a register SigOp past its gate: its operand words decode as its argument, its
     -- destination is a register the target has, and its body is a chain the target computes inline
     bs-r-sigop : RSigopStep
+    -- (decision B) …past one that writes the flags, they hold its destination's zero test
+    bs-r-sigop-zf : RSigopZf zf-ok
+    bs-load-reg-zf : MoveZf zf-ok
+    bs-store-zf    : StoreZf zf-ok
     ------------------------------------------------------------------
     -- GROUP 2 — the three that still take (cc, h, ft) at the DISPATCH SITE,
     -- read off the engine's calls rather than either arch's declaration.
@@ -450,6 +594,7 @@ record BlockSteps : Set₁ where
       → fetch prog (fpc fs) ≡ just (instr-load (s-word (p-at r′ k)) r)
       → readReg (regs (floc fs)) r′ ≡ SV-Ptr (AtDynamic hl)
       → HDom hv (offsetHL hl k)
+      → CFC.InMem (offsetHL hl k)
       → heapMem (floc fs) (offsetHL hl k) ≡ just w
       → CFC.RegsReal → AbstractExec.load-ok? {FS} (s-word (p-at r′ k)) r (floc fs) ≡ true
       → BlockStep hv prog fs s (instr-load (s-word (p-at r′ k)) r)
@@ -459,6 +604,7 @@ record BlockSteps : Set₁ where
       → fetch prog (fpc fs) ≡ just (instr-store r (p-at r′ k))
       → readReg (regs (floc fs)) r′ ≡ SV-Ptr (AtDynamic hl)
       → HDom hv (offsetHL hl k)
+      → CFC.InMem (offsetHL hl k)
       → in-block? (live-size (falloc fs)) (AtDynamic (offsetHL hl k)) ≡ true
       → writeLoc (floc fs) (AtDynamic (offsetHL hl k)) (readReg (regs (floc fs)) r)
         ≡ writeLocToHeap (floc fs) (offsetHL hl k) (readReg (regs (floc fs)) r)
@@ -579,8 +725,10 @@ record BlockSteps : Set₁ where
       ∀ {hv : HeapView} prog fs s r z m t → CompiledCorr hv prog fs s
       → halted (floc fs) ≡ false
       → fetch prog (fpc fs) ≡ just (instr-ctrl (c-branch-reg r z m))
-      → FlatMachine.polar {FS} z (FlatMachine.reg-test {FS} (floc fs) r) ≡ just t
-      → FlatMachine.polar {FS} z (just (rreg s (RegRoles.areg roles r) ≡ᵇ 0)) ≡ just t
+      → FlatMachine.polar {FS} z (FlatMachine.reg-test {FS} (falloc fs) (floc fs) r) ≡ just t
+      → FlatMachine.polar {FS} z (condM s r) ≡ just t
+      → CondW s r
+      → CondF zf-ok s r
       → (t ≡ true → Σ ℕ (λ j → FlatMachine.find-label {FS} prog m ≡ just j))
       → BlockStep hv prog fs s (instr-ctrl (c-branch-reg r z m))
     -- plan 0.108: a word's truth as a tag, given (from the shape discipline)
@@ -594,6 +742,36 @@ record BlockSteps : Set₁ where
       → nz-gate (regs (floc fs)) ≡ true
       → rreg s out-reg < modulus
       → BlockStep hv prog fs s (instr-reg-op out-nz)
+    -- (plan 0.159 bool L1) `out-z`: a tag flipped, past its gate (Output written, a tag or an `Int` word)
+    bs-out-z :
+      ∀ {hv : HeapView} prog fs s → CompiledCorr hv prog fs s
+      → halted (floc fs) ≡ false
+      → fetch prog (fpc fs) ≡ just (instr-reg-op out-z)
+      → FlatMachine.gate-ok {FS} (instr-reg-op out-z) (floc fs) (falloc fs) ≡ true
+      → BlockStep hv prog fs s (instr-reg-op out-z)
+    -- D813: the chain's link — the record's word `w` (the free list's head) into the freed cell's link, past its gate
+    -- (the cell's register read, D641)
+    bs-link :
+      ∀ {hv : HeapView} prog fs s r w → CompiledCorr hv prog fs s
+      → halted (floc fs) ≡ false
+      → fetch prog (fpc fs) ≡ just (instr-list (l-link r w))
+      → FlatMachine.gate-ok {FS} (instr-list (l-link r w)) (floc fs) (falloc fs) ≡ true
+      → LocState.faulted (floc (FlatMachine.straight-go {FS} (instr-list (l-link r w)) fs)) ≡ false
+      → CFC.RegsReal
+      → BlockStep hv prog fs s (instr-list (l-link r w))
+    -- (plan 0.159) the scratch registers other than `d` dropped: a ghost, no code (`dead-compiled`)
+    bs-r-dead :
+      ∀ {hv : HeapView} prog fs s d → CompiledCorr hv prog fs s
+      → halted (floc fs) ≡ false
+      → fetch prog (fpc fs) ≡ just (instr-reg-op (r-dead d))
+      → BlockStep hv prog fs s (instr-reg-op (r-dead d))
+    -- (plan 0.159 C11) …a comparison's answer read as a tag: a ghost, no code (`bit-compiled`)
+    bs-r-bit :
+      ∀ {hv : HeapView} prog fs s d → CompiledCorr hv prog fs s
+      → halted (floc fs) ≡ false
+      → fetch prog (fpc fs) ≡ just (instr-reg-op (r-bit d))
+      → CFC.RegsReal → FlatMachine.gate-ok {FS} (instr-reg-op (r-bit d)) (floc fs) (falloc fs) ≡ true
+      → BlockStep hv prog fs s (instr-reg-op (r-bit d))
     -- …AND THE TWO FRAME MARKERS, the band's top end.
     --
     -- `c-thunk` is the first field whose RESULT is not the diagonal: it
@@ -639,6 +817,7 @@ record BlockSteps : Set₁ where
       → halted (floc fs) ≡ false
       → fetch prog (fpc fs) ≡ just (instr-ctrl (c-ret b))
       → fret fs ≡ rpc ∷ rest
+      → Once.CCC.Machine.Flat.FlatMachine.by-call {FS} (AllocState.marks (falloc fs)) ≡ true
       → b ≡ frame-slots (falloc fs)
       → saved-frames (falloc fs) ≡ (f₀ , b₀) ∷ frs
       -- the CALLER'S BASE is representable — `suc b`, not `b`; see
@@ -703,6 +882,7 @@ record BlockSteps : Set₁ where
       → fclosure fs ≡ SV-Ptr (AtDynamic hl)
       → heapMem (floc fs) (sucHL hl) ≡ just (SV-Code ℓ)
       → HDom hv (sucHL hl)
+      → CFC.InMem (sucHL hl)                     -- D818: not the record's head cell
       → FlatMachine.find-thunk {FS} prog ℓ ≡ just j
       → (lo' : ℕ) (lo'≤lo : lo' ≤ lo hv) (front-lo' : Floor hv lo')
       → lo' ≤ rreg s sp-reg ∸ slot-size
@@ -749,9 +929,12 @@ record BlockSteps : Set₁ where
     -- `cc` is NAMED because the result type uses it: the extended view is
     -- built from the correspondence's own `dom-fresh`.
     bs-alloc-heap :
-      ∀ {hv : HeapView} prog fs s n → (cc : CompiledCorr hv prog fs s)
+      ∀ {hv : HeapView} prog fs s ar n → (cc : CompiledCorr hv prog fs s)
       → halted (floc fs) ≡ false
-      → fetch prog (fpc fs) ≡ just (instr-alloc-heap n)
+      → fetch prog (fpc fs) ≡ just (instr-alloc-heap ar n)
+      -- (plan 0.159) its destination past the gate, a register of the arch (`regIn`), realised
+      → FlatMachine.gate-ok {FS} (instr-alloc-heap ar n) (floc fs) (falloc fs) ≡ true
+      → CFC.RegsReal
       → sv-below (next-heap-ref (falloc fs)) (readReg (regs (floc fs)) Input1)
       → sv-below (next-heap-ref (falloc fs)) (fclosure fs)
       → (∀ i → sv-below (next-heap-ref (falloc fs)) (readReg (regs (floc fs)) (Gp i)))
@@ -764,7 +947,7 @@ record BlockSteps : Set₁ where
       → rreg s sp-reg < modulus
       → BlockStep (extend-view hv (next-heap-ref (falloc fs)) n
                                (dom-fresh (dataCorr cc)) rm)
-                  prog fs s (instr-alloc-heap n)
+                  prog fs s (instr-alloc-heap ar n)
 
 ------------------------------------------------------------------------
 -- D765 (plan 0.159, "Certified has no unproved parameters"): THE STACK IS IN

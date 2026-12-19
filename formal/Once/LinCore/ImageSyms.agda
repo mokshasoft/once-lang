@@ -20,6 +20,7 @@
 {-# OPTIONS --guardedness #-}
 
 open import Data.Nat using (ℕ; zero; suc; _+_; _∸_; _⊔_; _≤_)
+import Data.Nat.Properties
 open import Data.List using (List; []; _∷_; _++_; map; length)
 import Data.List.Properties
 open import Data.List.Relation.Unary.All using (All; []; _∷_)
@@ -52,6 +53,7 @@ open import Once.Type using (FitsInReg)
 open import Once.Semantics.Machine using (LitPayload)
 open import Once.SigOp.Info using (SigOpInfo; sigop-owner; module SigOpInfo)
 open import Once.CCC.FrameSemantics using (FrameSemantics; module FrameSemantics)
+open import Once.CCC.Machine.FnCall using (FnCall; fc-fn; fc-top)
 open import Once.CCC.Machine.SMCore
 open import Once.CCC.Machine.Flat using (module FlatMachine)
 open import Once.CCC.Label using (Label; once; callee; LabelId; EntryId; e-thunk; e-fn; labelSym)
@@ -69,7 +71,7 @@ open import Once.Arith.SigOp.AsBlock using (Canonical)
 open import Once.Compile.Emit using (block-symbol; block-syms)
 import Once.Adequacy.BlockTable as BT
 open import Once.Adequacy.LabelSymbols using (DefL; head-of; once-head; thunk-head; fn-head)
-open import Once.Adequacy.LabelSymInj using (GoodL; syms-dst)
+open import Once.Adequacy.LabelSymInj using (GoodId; g-own; g-sub; GoodL; syms-dst)
 open import Once.Adequacy.ImageLabelsDistinct using (ilab; dlabs; adefs-labs; dlabs-def; entry≢osp; BlockSym; blocks-unique; blocks-sym)
 
 module Once.LinCore.ImageSyms
@@ -85,6 +87,7 @@ open import Once.LinCore.Image.Universe fmt bw
 open Univ using (ops)
 open import Once.LinCore.Lower fmt bw
 open import Once.LinCore.LabelsC fmt ans bw using (module LabsC)
+open import Once.LinCore.LabelsI fmt ans bw using (ImgLab; i-jl; i-tr; img-owner)
 open import Once.LinCore.Jumps fmt ans bw using (jump-of; jmp; Jmps)
 import Once.CCC.Codegen.AllocOutline
 
@@ -119,6 +122,10 @@ opaque
   nameOf-lead : ∀ j → Data.List.take 1 (CanonicalName.parts (nameOf j)) ≡ "once-lincore" ∷ []
   nameOf-lead j = refl
 
+-- an image label's owner has two parts
+own-two : ∀ {l} → ImgLab l → length (CanonicalName.parts (LabelId.owner l)) ≡ 2
+own-two i = trans (cong (λ c → length (CanonicalName.parts c)) (proj₂ (img-owner i))) (nameOf-two (proj₁ (img-owner i)))
+
 -- ★ a block's symbol is no arith block's
 name≢block : ∀ j d → once-symbol-path (nameOf j) ≢ once-symbol-path (bare ("arith.block." ++ˢ d))
 name≢block j d e = two≢one (trans (sym (nameOf-two j)) (cong (λ c → length (CanonicalName.parts c))
@@ -136,25 +143,34 @@ routine≢block cn two d e = two≢one (trans (sym two) (cong (λ c → length (
 
 -- the labels and entries of the image (D482: and of the outlined image's skip and routines)
 data ShapeL : Label → Set where
-  s-jl : ∀ j k → ShapeL (once (jl j k))
+  s-jl : ∀ {l} → ImgLab l → ShapeL (once l)
   s-fn : ∀ j → ShapeL (callee (e-fn (nameOf j)))
   s-tl : ∀ j → ShapeL (callee (e-thunk (tl j)))
   s-sk : ShapeL (once Once.CCC.Codegen.AllocExpand.skip-label)
   s-ra : ∀ k → ShapeL (callee (e-fn (Once.CCC.Codegen.AllocExpand.alloc-fn k)))
   s-rf : ∀ k → ShapeL (callee (e-fn (Once.CCC.Codegen.AllocExpand.free-fn k)))
 
-shape-lab : ∀ {y l} → y ≡ once l → (Σ ℕ λ j → Σ ℕ λ k → l ≡ jl j k) → ShapeL y
-shape-lab refl (j , k , refl) = s-jl j k
+shape-lab : ∀ {y l} → y ≡ once l → ImgLab l → ShapeL y
+shape-lab refl i = s-jl i
 
 shape-ent : ∀ {y e} → y ≡ callee e → (Σ ℕ λ j → e ≡ e-fn (nameOf j) ⊎ e ≡ e-thunk (tl j)) → ShapeL y
 shape-ent refl (j , inj₁ refl) = s-fn j
 shape-ent refl (j , inj₂ refl) = s-tl j
 
+private
+  one≤two : 1 Data.Nat.≤ 2
+  one≤two = Data.Nat.s≤s Data.Nat.z≤n
+
+-- an image's label reads back off its symbol
+img-good : ∀ {l} → ImgLab l → GoodId l
+img-good (i-jl j k) = g-own (Data.Nat.Properties.≤-reflexive (nameOf-two j))
+img-good (i-tr j k) = g-sub (nameOf-two j)
+
 shape-good : ∀ {y} → ShapeL y → GoodL y
-shape-good (s-jl j k) = refl
+shape-good (s-jl i)   = img-good i
 shape-good (s-fn j)   = tt
-shape-good (s-tl j)   = refl
-shape-good s-sk       = refl
+shape-good (s-tl j)   = g-own (Data.Nat.Properties.≤-reflexive (nameOf-two j))
+shape-good s-sk       = g-own one≤two
 shape-good (s-ra k)   = tt
 shape-good (s-rf k)   = tt
 
@@ -164,7 +180,7 @@ private
 
 -- ★ a label's symbol is no arith block's, and not the entry's
 shape≢block : ∀ {y t} → ShapeL y → BlockSym t → labelSym y ≢ t
-shape≢block (s-jl j k) (d , refl) = head≢ (once-head (jl j k)) (fn-head (bare ("arith.block." ++ˢ d)))
+shape≢block (s-jl {l} _) (d , refl) = head≢ (once-head l) (fn-head (bare ("arith.block." ++ˢ d)))
 shape≢block (s-fn j)   (d , refl) = name≢block j d
 shape≢block (s-tl j)   (d , refl) = head≢ (thunk-head (tl j)) (fn-head (bare ("arith.block." ++ˢ d)))
 shape≢block s-sk       (d , refl) = head≢ (once-head Once.CCC.Codegen.AllocExpand.skip-label) (fn-head (bare ("arith.block." ++ˢ d)))
@@ -172,7 +188,7 @@ shape≢block (s-ra k)   (d , refl) = routine≢block (Once.CCC.Codegen.AllocExp
 shape≢block (s-rf k)   (d , refl) = routine≢block (Once.CCC.Codegen.AllocExpand.free-fn k) refl d
 
 entry≢shape : ∀ {y} → ShapeL y → entry-symbol ≢ labelSym y
-entry≢shape (s-jl j k) e = head≢ (once-head (jl j k)) refl (sym e)
+entry≢shape (s-jl {l} _) e = head≢ (once-head l) refl (sym e)
 entry≢shape (s-fn j)   e = entry≢osp (nameOf j) e
 entry≢shape (s-tl j)   e = head≢ (thunk-head (tl j)) refl (sym e)
 entry≢shape s-sk       e = head≢ (once-head Once.CCC.Codegen.AllocExpand.skip-label) refl (sym e)
@@ -184,7 +200,7 @@ entry≢block (d , refl) = entry≢osp (bare ("arith.block." ++ˢ d))
 
 -- D472: the allocator record's symbol is no label's, no block's, not the entry's
 record≢shape : ∀ {y} → ShapeL y → alloc-record-symbol ≢ labelSym y
-record≢shape (s-jl j k) e = head≢ (once-head (jl j k)) refl (sym e)
+record≢shape (s-jl {l} _) e = head≢ (once-head l) refl (sym e)
 record≢shape (s-fn j)   e = record≢osp (nameOf j) e
 record≢shape (s-tl j)   e = head≢ (thunk-head (tl j)) refl (sym e)
 record≢shape s-sk       e = head≢ (once-head Once.CCC.Codegen.AllocExpand.skip-label) refl (sym e)
@@ -223,6 +239,12 @@ module DL {FS : FrameSemantics} where
   ilab-sv (instr-ctrl (c-branch-tag-zero _)) = refl
   ilab-sv (instr-ctrl (c-ret _)) = refl
   ilab-sv (instr-ctrl (c-call-fn _)) = refl
+  ilab-sv (instr-ctrl (c-push _)) = refl
+  ilab-sv (instr-ctrl (c-pop _)) = refl
+  ilab-sv (instr-ctrl (c-push-at _ _)) = refl
+  ilab-sv (instr-ctrl (c-keep _)) = refl
+  ilab-sv (instr-ctrl (c-call-top _)) = refl
+  ilab-sv (instr-list _) = refl
   ilab-sv (instr-ctrl (c-start _ _)) = refl
   ilab-sv (instr-ctrl c-leave) = refl
   ilab-sv (instr-free-heap _) = refl
@@ -230,10 +252,10 @@ module DL {FS : FrameSemantics} where
   ilab-sv instr-call-closure = refl
   ilab-sv (instr-sigop _) = refl
   ilab-sv instr-save-closure-reg = refl
-  ilab-sv (instr-alloc-heap _) = refl
+  ilab-sv (instr-alloc-heap _ _) = refl
   ilab-sv (instr-reg-op _) = refl
   ilab-sv (instr-ctrl (c-branch-reg _ _ _)) = refl
-  ilab-sv (instr-free-chain _) = refl
+  ilab-sv (instr-free-chain _ _ _) = refl
   private
     -- a jump label apart from a trace's is no defined label of it
     not-once : ∀ {xs l y} → All (l ≢_) (Labs xs) → once l ≡ y
@@ -348,12 +370,12 @@ private
 
 ------------------------------------------------------------------------
 -- ★ D535 (plan 0.159 R0″): THE SYMBOL FACTS OF ANY IMAGE WITH THE INVARIANTS
--- (`SymInv`): its labels and entries a block's or a trampoline's (`jl`,
+-- (`SymInv`): its labels and entries a block's or a trampoline's (`ImgLab`,
 -- `nameOf`, `tl`), apart; its jumps to its own labels; each instruction's
 -- references (`RefI`) — a call names a block's entry the image has, a code word
 -- a thunk the image has, an op a block of `bs` (or an extern), no record word.
 -- The image's file, its expansion's and its outlining's are well-formed from
--- these alone (`With`); `VCode.Image.Symbols` gives them for the register lowering's image.
+-- these alone (`With`); `VCode.Image.OfProgram` gives them for the register lowering's image.
 ------------------------------------------------------------------------
 
 module Inv {FS : FrameSemantics} (bs : List ArithBlock) (b : ℕ) (t : AbstractTrace) where
@@ -367,6 +389,7 @@ module Inv {FS : FrameSemantics} (bs : List ArithBlock) (b : ℕ) (t : AbstractT
   -- an instruction's references, as the image has them
   RefI : AbstractInstr → Set
   RefI (instr-ctrl (c-call-fn f))        = (Σ ℕ λ j → f ≡ nameOf j) × Σ ℕ (λ k → FlatMachine.find-entry {FS} image (e-fn f) ≡ just k)
+  RefI (instr-ctrl (c-call-top f))       = (Σ ℕ λ j → f ≡ nameOf j) × Σ ℕ (λ k → FlatMachine.find-entry {FS} image (e-fn f) ≡ just k)
   RefI (instr-load (s-code ℓ) _)         = Σ ℕ λ k → FlatMachine.find-entry {FS} image (e-thunk ℓ) ≡ just k
   RefI (instr-load (s-word (p-rec _)) _) = ⊥
   RefI (instr-store _ (p-rec _))         = ⊥
@@ -376,7 +399,7 @@ module Inv {FS : FrameSemantics} (bs : List ArithBlock) (b : ℕ) (t : AbstractT
 
   record SymInv : Set where
     field
-      labs-shape : All (λ l → Σ ℕ λ j → Σ ℕ λ k → l ≡ jl j k) (Labs image)
+      labs-shape : All ImgLab (Labs image)
       ents-shape : All (λ e → Σ ℕ λ j → e ≡ e-fn (nameOf j) ⊎ e ≡ e-thunk (tl j)) (Ents image)
       labs-dst   : AllPairs _≢_ (Labs image)
       ents-dst   : AllPairs _≢_ (Ents image)
@@ -477,7 +500,7 @@ module Inv {FS : FrameSemantics} (bs : List ArithBlock) (b : ℕ) (t : AbstractT
         (inj₂ isE) → inj₂ (ext-in image si m isE)
 
     ----------------------------------------------------------------------
-    -- D470: THE IMAGE'S LABELS HAVE AN EMPTY PATH (its own: `jl`, `tl`), apart
+    -- D470: THE IMAGE'S LABELS ARE OWNED BY A BLOCK'S NAME (two parts), apart
     -- from the allocator expansion's (`AllocExpand.lb-bump`/`lb-done`)
     ----------------------------------------------------------------------
 
@@ -491,8 +514,8 @@ module Inv {FS : FrameSemantics} (bs : List ArithBlock) (b : ℕ) (t : AbstractT
 
       path-of : ∀ {m} → m ∈ Labs image → Once.CCC.Codegen.AllocExpand.ImgL m
       path-of p = path-jl (Data.List.Relation.Unary.All.lookup labs-shape p)
-        where path-jl : ∀ {m} → (Σ ℕ λ j → Σ ℕ λ k → m ≡ jl j k) → Once.CCC.Codegen.AllocExpand.ImgL m
-              path-jl (j , _ , refl) e = two≢one (trans (sym (nameOf-two j)) (cong (λ c → length (CanonicalName.parts c)) e))
+        where path-jl : ∀ {m} → ImgLab m → Once.CCC.Codegen.AllocExpand.ImgL m
+              path-jl i e = two≢one (trans (sym (own-two i)) (cong (λ c → length (CanonicalName.parts c)) e))
                 where two≢one : 2 ≡ 1 → ⊥
                       two≢one ()
 
@@ -517,8 +540,8 @@ module Inv {FS : FrameSemantics} (bs : List ArithBlock) (b : ℕ) (t : AbstractT
     private
       skip-of : ∀ {m} → m ∈ Labs image → ¬ Once.CCC.Codegen.AllocExpand.skip-label ≡ m
       skip-of p = sk (Data.List.Relation.Unary.All.lookup labs-shape p)
-        where sk : ∀ {m} → (Σ ℕ λ j → Σ ℕ λ k → m ≡ jl j k) → ¬ Once.CCC.Codegen.AllocExpand.skip-label ≡ m
-              sk (j , _ , refl) e = one≢two (trans (cong (λ l → length (CanonicalName.parts (LabelId.owner l))) e) (nameOf-two j))
+        where sk : ∀ {m} → ImgLab m → ¬ Once.CCC.Codegen.AllocExpand.skip-label ≡ m
+              sk i e = one≢two (trans (cong (λ l → length (CanonicalName.parts (LabelId.owner l))) e) (own-two i))
                 where one≢two : 1 ≡ 2 → ⊥
                       one≢two ()
 
@@ -541,18 +564,22 @@ module Inv {FS : FrameSemantics} (bs : List ArithBlock) (b : ℕ) (t : AbstractT
         (λ n r z m′ f′ → skip-of (Data.List.Relation.Unary.All.lookup (jmp-pt image jumps-in) (fetch-∈ {FS} image n f′) m′ refl))
         (suc q) i m f ol
 
-    calls-apart : ∀ q i f → fetch t q ≡ just i → i ≡ instr-ctrl (c-call-fn f)
+    calls-apart : ∀ q i f → fetch t q ≡ just i → FnCall i f
                 → ∀ k → (¬ e-fn (Once.CCC.Codegen.AllocExpand.alloc-fn k) ≡ e-fn f) × (¬ e-fn (Once.CCC.Codegen.AllocExpand.free-fn k) ≡ e-fn f)
-    calls-apart q i f ft refl k = ap (Data.List.Relation.Unary.All.lookup (SymInv.refs S) (fetch-∈ {FS} t q ft))
+    calls-apart q i f ft c k = ap c (Data.List.Relation.Unary.All.lookup (SymInv.refs S) (fetch-∈ {FS} t q ft))
       where
         e-fn-inj : ∀ {x y} → e-fn x ≡ e-fn y → x ≡ y
         e-fn-inj refl = refl
-        ap : RefI (instr-ctrl (c-call-fn f))
+        a≢l : ¬ ("once-alloc" ∷ []) ≡ ("once-lincore" ∷ [])
+        a≢l ()
+        own : ∀ j → f ≡ nameOf j
+            → (¬ e-fn (Once.CCC.Codegen.AllocExpand.alloc-fn k) ≡ e-fn f) × (¬ e-fn (Once.CCC.Codegen.AllocExpand.free-fn k) ≡ e-fn f)
+        own j refl = (λ e → a≢l (trans (cong first (e-fn-inj e)) (nameOf-lead j)))
+                   , (λ e → a≢l (trans (cong first (e-fn-inj e)) (nameOf-lead j)))
+        ap : ∀ {i} → FnCall i f → RefI i
            → (¬ e-fn (Once.CCC.Codegen.AllocExpand.alloc-fn k) ≡ e-fn f) × (¬ e-fn (Once.CCC.Codegen.AllocExpand.free-fn k) ≡ e-fn f)
-        ap ((j , refl) , _) = (λ e → a≢l (trans (cong first (e-fn-inj e)) (nameOf-lead j)))
-                            , (λ e → a≢l (trans (cong first (e-fn-inj e)) (nameOf-lead j)))
-          where a≢l : ¬ ("once-alloc" ∷ []) ≡ ("once-lincore" ∷ [])
-                a≢l ()
+        ap fc-fn  ((j , q) , _) = own j q
+        ap fc-top ((j , q) , _) = own j q
 
     ----------------------------------------------------------------------
     -- D482: THE OUTLINED IMAGE'S LABELS AND ENTRIES — the skip label then the
@@ -563,7 +590,6 @@ module Inv {FS : FrameSemantics} (bs : List ArithBlock) (b : ℕ) (t : AbstractT
       open import Once.CCC.Codegen.AllocExpand using (alloc-fn; free-fn; site-call; prim-routines; skip; skip-label; outline)
       open import Once.CCC.Codegen.AllocOutline {FS} using (label-site; entry-site; alloc-fn-inj; free-fn-inj; alloc≢free)
       import Data.List.Relation.Unary.Unique.DecPropositional.Properties
-      import Data.Nat.Properties
 
       ksᵒ : List ℕ
       ksᵒ = Once.CCC.Codegen.AllocExpandClasses.dsizes image
@@ -613,8 +639,8 @@ module Inv {FS : FrameSemantics} (bs : List ArithBlock) (b : ℕ) (t : AbstractT
         e-fn-inj : ∀ {x y} → e-fn x ≡ e-fn y → x ≡ y
         e-fn-inj refl = refl
 
-        skip≢img : ∀ {l} → (Σ ℕ λ j → Σ ℕ λ k → l ≡ jl j k) → skip-label ≢ l
-        skip≢img (j , _ , refl) e = one≢two (trans (cong (λ l → length (CanonicalName.parts (LabelId.owner l))) e) (nameOf-two j))
+        skip≢img : ∀ {l} → ImgLab l → skip-label ≢ l
+        skip≢img i e = one≢two (trans (cong (λ l → length (CanonicalName.parts (LabelId.owner l))) e) (own-two i))
           where one≢two : 1 ≡ 2 → ⊥
                 one≢two ()
 
@@ -673,6 +699,18 @@ module Inv {FS : FrameSemantics} (bs : List ArithBlock) (b : ℕ) (t : AbstractT
       refs-ok (instr-ctrl (c-branch-tag-zero n)) r jin m = lab-G (jin n refl) ∷ []
       refs-ok (instr-ctrl (c-ret _)) r jin m = []
       refs-ok (instr-ctrl (c-call-fn f)) (_ , (_ , fe)) jin m = ent-from (e-fn f) fe ∷ []
+      refs-ok (instr-ctrl (c-call-top f)) (_ , (_ , fe)) jin m = ent-from (e-fn f) fe ∷ []
+      refs-ok (instr-ctrl (c-push _)) r jin m = inj₂ (there (here refl)) ∷ []
+      refs-ok (instr-ctrl (c-push-at _ _)) r jin m = inj₂ (there (here refl)) ∷ []
+      refs-ok (instr-ctrl (c-keep _)) r jin m = []
+      refs-ok (instr-ctrl (c-pop _)) r jin m = []
+      refs-ok (instr-list (l-take _ _)) r jin m = []
+      refs-ok (instr-list (l-give _ _)) r jin m = []
+      refs-ok (instr-list (l-bump _ _)) r jin m = []
+      refs-ok (instr-list (l-bumpt _ _)) r jin m = inj₂ (there (here refl)) ∷ []
+      refs-ok (instr-list l-fits) r jin m = inj₁ (there (here refl)) ∷ inj₂ (there (here refl)) ∷ []
+      refs-ok (instr-list (l-room _)) r jin m = inj₂ (there (here refl)) ∷ []
+      refs-ok (instr-list (l-link _ _)) r jin m = inj₁ (there (here refl)) ∷ []
       refs-ok (instr-ctrl (c-start _ _)) r jin m = inj₂ (there (here refl)) ∷ inj₁ (there (here refl)) ∷ []
       refs-ok (instr-ctrl c-leave) r jin m = inj₂ (here refl) ∷ []
       refs-ok (instr-free-heap _) r jin m = []
@@ -680,10 +718,10 @@ module Inv {FS : FrameSemantics} (bs : List ArithBlock) (b : ℕ) (t : AbstractT
       refs-ok instr-call-closure r jin m = []
       refs-ok (instr-sigop si) r jin m = sig-G si r m ∷ []
       refs-ok instr-save-closure-reg r jin m = []
-      refs-ok (instr-alloc-heap _) r jin m = []
+      refs-ok (instr-alloc-heap _ _) r jin m = []
       refs-ok (instr-reg-op _) r jin m = []
       refs-ok (instr-ctrl (c-branch-reg _ _ n)) r jin m = lab-G (jin n refl) ∷ []
-      refs-ok (instr-free-chain _) r jin m = []
+      refs-ok (instr-free-chain _ _ _) r jin m = []
     -- ★★ the file's references resolve
     resolved : All G (arefs P′)
     resolved =
@@ -710,8 +748,9 @@ module Inv {FS : FrameSemantics} (bs : List ArithBlock) (b : ℕ) (t : AbstractT
 
     module Xp (C : Once.CCC.Codegen.AllocExpand.Classes) where
       open import Data.List.Membership.Propositional.Properties using (∈-++⁻; ∈-map⁻)
-      module XX = Once.LinCore.Image.ExpansionSymbols.X fmt ans bw {FS} C
-      module DLX = DL {FS}
+      private
+        module XX = Once.LinCore.Image.ExpansionSymbols.X fmt ans bw {FS} C
+        module DLX = DL {FS}
 
       imageˣ : AbstractTrace
       imageˣ = Once.CCC.Codegen.AllocExpand.expand C image
@@ -747,7 +786,7 @@ module Inv {FS : FrameSemantics} (bs : List ArithBlock) (b : ℕ) (t : AbstractT
 
         good-x : ∀ {y} → ShapeX y → GoodL y
         good-x (sx sh) = shape-good sh
-        good-x (sa s b) = refl
+        good-x (sa s b) = g-own one≤two
 
         shapes-x : All ShapeX (dlabs imageˣ)
         shapes-x = Data.List.Relation.Unary.All.tabulate shape-x
@@ -814,7 +853,7 @@ module Inv {FS : FrameSemantics} (bs : List ArithBlock) (b : ℕ) (t : AbstractT
             from-dl ym = pick (dl-in image ym)
               where
                 pick : ∀ {y} → (Σ LabelId λ l → y ≡ once l × l ∈ Labs image) ⊎ (Σ EntryId λ e → y ≡ callee e × e ∈ Ents image) → Gˣ (labelSym y)
-                pick (inj₁ (l , refl , ml)) = lab-Gˣ (XX.kept-in 0 image (XX.lab-mem image ml) (λ k ()) (λ k ()) (λ k ()))
+                pick (inj₁ (l , refl , ml)) = lab-Gˣ (XX.kept-in 0 image (XX.lab-mem image ml) (λ r k ()) (λ k ()) (λ k f l ()) (λ o ()))
                 pick (inj₂ (e , refl , me)) = inj₁ (inDˣ (ent-dl imageˣ (subst (e ∈_) (sym (XX.ents-exp 0 image)) me)))
             by : (s ∈ adefs P′) ⊎ (s ∈ block-syms bs) → Gˣ s
             by (inj₂ b) = inj₁ (there (there (∈-++⁺ʳ (adefs P″) b)))
@@ -830,37 +869,44 @@ module Inv {FS : FrameSemantics} (bs : List ArithBlock) (b : ℕ) (t : AbstractT
         AllR : AbstractInstr → Set
         AllR i = All Gˣ (instr-refs i)
 
-        alloc-refs : ∀ n k → fetch image n ≡ just (instr-alloc-heap k) → All AllR (Once.CCC.Codegen.AllocExpand.alloc-code C (n + 0) k)
-        alloc-refs n k f =
-            [] ∷ (rec-G ∷ []) ∷ (rec-G ∷ []) ∷ [] ∷ (bump ∷ []) ∷ [] ∷ (rec-G ∷ []) ∷ [] ∷ (rec-G ∷ []) ∷ (rec-G ∷ []) ∷ []
-          ∷ (rec-G ∷ []) ∷ (done ∷ []) ∷ [] ∷ (rec-G ∷ []) ∷ [] ∷ [] ∷ [] ∷ []
+        alloc-refs : ∀ n r k → fetch image n ≡ just (instr-alloc-heap r k) → All AllR (Once.CCC.Codegen.AllocExpand.alloc-code C (n + 0) r k)
+        alloc-refs n r k f =
+            (rec-G ∷ []) ∷ (bump ∷ []) ∷ [] ∷ (rec-G ∷ []) ∷ [] ∷ [] ∷ (done ∷ []) ∷ [] ∷ [] ∷ [] ∷ []
           where
-            bump = lab-Gˣ (XX.alloc-in 0 image n k f (there (there (there (there (there (there (there (there (there (there (there (there (there (here refl)))))))))))))))
-            done = lab-Gˣ (XX.alloc-in 0 image n k f (there (there (there (there (there (there (there (there (there (there (there (there (there (there (there (there (there (here refl)))))))))))))))))))
+            bump = lab-Gˣ (XX.alloc-in 0 image n r k f (there (there (there (there (there (there (there (here refl)))))))))
+            done = lab-Gˣ (XX.alloc-in 0 image n r k f (there (there (there (there (there (there (there (there (there (here refl)))))))))))
 
         free-refs : ∀ k → All AllR (Once.CCC.Codegen.AllocExpand.free-code C k)
         free-refs k = (rec-G ∷ []) ∷ (rec-G ∷ []) ∷ [] ∷ [] ∷ (rec-G ∷ []) ∷ (rec-G ∷ []) ∷ []
 
-        chain-refs : ∀ k → All AllR (Once.CCC.Codegen.AllocExpand.chain-code C k)
-        chain-refs k = (rec-G ∷ []) ∷ (rec-G ∷ []) ∷ [] ∷ (rec-G ∷ []) ∷ (rec-G ∷ []) ∷ []
+        chain-refs : ∀ k f l → All AllR (Once.CCC.Codegen.AllocExpand.chain-code C k f l)
+        chain-refs k f l = (rec-G ∷ []) ∷ (rec-G ∷ []) ∷ []
+
+        list-refs : ∀ o → All AllR (Once.CCC.Codegen.AllocExpand.list-code C o)
+        list-refs (Once.CCC.Machine.SMCore.l-take d k)  = (rec-G ∷ []) ∷ []
+        list-refs (Once.CCC.Machine.SMCore.l-give d k)  = (rec-G ∷ []) ∷ []
+        list-refs (Once.CCC.Machine.SMCore.l-bump d k)  = [] ∷ []
+        list-refs (Once.CCC.Machine.SMCore.l-bumpt d k) = (inj₂ (there (here refl)) ∷ []) ∷ []
+        list-refs Once.CCC.Machine.SMCore.l-fits        = (rec-G ∷ inj₂ (there (here refl)) ∷ []) ∷ []
+        list-refs (Once.CCC.Machine.SMCore.l-room n)    = (inj₂ (there (here refl)) ∷ []) ∷ []
+        list-refs (Once.CCC.Machine.SMCore.l-link r h)  = (rec-G ∷ []) ∷ []
 
         heads-refs : ∀ c → All AllR (Once.CCC.Codegen.AllocExpand.heads C c)
         heads-refs zero    = []
         heads-refs (suc c) = (rec-G ∷ []) ∷ heads-refs c
 
         setup-refs : All AllR (Once.CCC.Codegen.AllocExpand.setup C)
-        setup-refs = (rec-G ∷ []) ∷ [] ∷ (rec-G ∷ []) ∷ []
-                   ∷ ++⁺ (heads-refs (Once.CCC.Codegen.AllocExpand.Classes.count C))
-                         ([] ∷ [] ∷ [] ∷ (rec-G ∷ []) ∷ [] ∷ (rec-G ∷ []) ∷ [])
+        setup-refs = (rec-G ∷ []) ∷ [] ∷ ++⁺ (heads-refs (Once.CCC.Codegen.AllocExpand.Classes.count C)) ((rec-G ∷ []) ∷ [])
 
         refs-x : ∀ i → i ∈ imageˣ → AllR i
         refs-x i m = by (XX.in-exp 0 image m)
           where
             by : XX.InExp 0 image i → AllR i
             by (XX.in-kept q _ _ _) = Data.List.Relation.Unary.All.map toˣ (refs-ok i (ref-of q) (Data.List.Relation.Unary.All.lookup (jmp-pt image jumps-in) q) q)
-            by (XX.in-alloc n k f q) = Data.List.Relation.Unary.All.lookup (alloc-refs n k f) q
+            by (XX.in-alloc n r k f q) = Data.List.Relation.Unary.All.lookup (alloc-refs n r k f) q
             by (XX.in-free k q) = Data.List.Relation.Unary.All.lookup (free-refs k) q
-            by (XX.in-chain k q) = Data.List.Relation.Unary.All.lookup (chain-refs k) q
+            by (XX.in-chain k f l q) = Data.List.Relation.Unary.All.lookup (chain-refs k f l) q
+            by (XX.in-list o q) = Data.List.Relation.Unary.All.lookup (list-refs o) q
             by (XX.in-setup q) = Data.List.Relation.Unary.All.lookup setup-refs q
 
       resolvedˣ : All Gˣ (arefs P″)
@@ -886,8 +932,9 @@ module Inv {FS : FrameSemantics} (bs : List ArithBlock) (b : ℕ) (t : AbstractT
       open import Once.CCC.Codegen.AllocOutline {FS} using (RouI; ri-ae; ri-a; ri-r; ri-fe; ri-f; rou)
       open import Once.CCC.Machine.Footprint using (HeapOpView; heapOpView; ho-alloc; ho-free; ho-chain; ho-none)
       import Once.CCC.Codegen.AllocOutlineSizes
-      module XX = Once.LinCore.Image.ExpansionSymbols.X fmt ans bw {FS} C
-      module DLX = DL {FS}
+      private
+        module XX = Once.LinCore.Image.ExpansionSymbols.X fmt ans bw {FS} C
+        module DLX = DL {FS}
       open Ol
 
       imageᶜ : AbstractTrace
@@ -943,7 +990,7 @@ module Inv {FS : FrameSemantics} (bs : List ArithBlock) (b : ℕ) (t : AbstractT
 
         good-c : ∀ {y} → ShapeC y → GoodL y
         good-c (cx sh) = shape-good sh
-        good-c (ca s b) = refl
+        good-c (ca s b) = g-own one≤two
 
         shapes-c : All ShapeC (dlabs imageᶜ)
         shapes-c = Data.List.Relation.Unary.All.tabulate shape-c
@@ -998,7 +1045,7 @@ module Inv {FS : FrameSemantics} (bs : List ArithBlock) (b : ℕ) (t : AbstractT
 
         -- a label of the outlined image's, kept
         labᵒ-Gᶜ : ∀ {l} → l ∈ Labs imageᵒ → Gᶜ (labelSym (once l))
-        labᵒ-Gᶜ ml = lab-Gᶜ (XX.kept-in 0 imageᵒ (XX.lab-mem imageᵒ ml) (λ k ()) (λ k ()) (λ k ()))
+        labᵒ-Gᶜ ml = lab-Gᶜ (XX.kept-in 0 imageᵒ (XX.lab-mem imageᵒ ml) (λ r k ()) (λ k ()) (λ k f l ()) (λ o ()))
 
         -- an entry of the outlined image's
         entᵒ-Gᶜ : ∀ {e} → e ∈ Ents imageᵒ → Gᶜ (labelSym (callee e))
@@ -1034,28 +1081,34 @@ module Inv {FS : FrameSemantics} (bs : List ArithBlock) (b : ℕ) (t : AbstractT
         AllR : AbstractInstr → Set
         AllR i = All Gᶜ (instr-refs i)
 
-        alloc-refs : ∀ n k → fetch imageᵒ n ≡ just (instr-alloc-heap k) → All AllR (Once.CCC.Codegen.AllocExpand.alloc-code C (n + 0) k)
-        alloc-refs n k f =
-            [] ∷ (rec-G ∷ []) ∷ (rec-G ∷ []) ∷ [] ∷ (bump ∷ []) ∷ [] ∷ (rec-G ∷ []) ∷ [] ∷ (rec-G ∷ []) ∷ (rec-G ∷ []) ∷ []
-          ∷ (rec-G ∷ []) ∷ (done ∷ []) ∷ [] ∷ (rec-G ∷ []) ∷ [] ∷ [] ∷ [] ∷ []
+        alloc-refs : ∀ n r k → fetch imageᵒ n ≡ just (instr-alloc-heap r k) → All AllR (Once.CCC.Codegen.AllocExpand.alloc-code C (n + 0) r k)
+        alloc-refs n r k f =
+            (rec-G ∷ []) ∷ (bump ∷ []) ∷ [] ∷ (rec-G ∷ []) ∷ [] ∷ [] ∷ (done ∷ []) ∷ [] ∷ [] ∷ [] ∷ []
           where
-            bump = lab-Gᶜ (XX.alloc-in 0 imageᵒ n k f (there (there (there (there (there (there (there (there (there (there (there (there (there (here refl)))))))))))))))
-            done = lab-Gᶜ (XX.alloc-in 0 imageᵒ n k f (there (there (there (there (there (there (there (there (there (there (there (there (there (there (there (there (there (here refl)))))))))))))))))))
+            bump = lab-Gᶜ (XX.alloc-in 0 imageᵒ n r k f (there (there (there (there (there (there (there (here refl)))))))))
+            done = lab-Gᶜ (XX.alloc-in 0 imageᵒ n r k f (there (there (there (there (there (there (there (there (there (here refl)))))))))))
 
         free-refs : ∀ k → All AllR (Once.CCC.Codegen.AllocExpand.free-code C k)
         free-refs k = (rec-G ∷ []) ∷ (rec-G ∷ []) ∷ [] ∷ [] ∷ (rec-G ∷ []) ∷ (rec-G ∷ []) ∷ []
 
-        chain-refs : ∀ k → All AllR (Once.CCC.Codegen.AllocExpand.chain-code C k)
-        chain-refs k = (rec-G ∷ []) ∷ (rec-G ∷ []) ∷ [] ∷ (rec-G ∷ []) ∷ (rec-G ∷ []) ∷ []
+        chain-refs : ∀ k f l → All AllR (Once.CCC.Codegen.AllocExpand.chain-code C k f l)
+        chain-refs k f l = (rec-G ∷ []) ∷ (rec-G ∷ []) ∷ []
+
+        list-refs : ∀ o → All AllR (Once.CCC.Codegen.AllocExpand.list-code C o)
+        list-refs (Once.CCC.Machine.SMCore.l-take d k)  = (rec-G ∷ []) ∷ []
+        list-refs (Once.CCC.Machine.SMCore.l-give d k)  = (rec-G ∷ []) ∷ []
+        list-refs (Once.CCC.Machine.SMCore.l-bump d k)  = [] ∷ []
+        list-refs (Once.CCC.Machine.SMCore.l-bumpt d k) = (inj₂ (there (here refl)) ∷ []) ∷ []
+        list-refs Once.CCC.Machine.SMCore.l-fits        = (rec-G ∷ inj₂ (there (here refl)) ∷ []) ∷ []
+        list-refs (Once.CCC.Machine.SMCore.l-room n)    = (inj₂ (there (here refl)) ∷ []) ∷ []
+        list-refs (Once.CCC.Machine.SMCore.l-link r h)  = (rec-G ∷ []) ∷ []
 
         heads-refs : ∀ c → All AllR (Once.CCC.Codegen.AllocExpand.heads C c)
         heads-refs zero    = []
         heads-refs (suc c) = (rec-G ∷ []) ∷ heads-refs c
 
         setup-refs : All AllR (Once.CCC.Codegen.AllocExpand.setup C)
-        setup-refs = (rec-G ∷ []) ∷ [] ∷ (rec-G ∷ []) ∷ []
-                   ∷ ++⁺ (heads-refs (Once.CCC.Codegen.AllocExpand.Classes.count C))
-                         ([] ∷ [] ∷ [] ∷ (rec-G ∷ []) ∷ [] ∷ (rec-G ∷ []) ∷ [])
+        setup-refs = (rec-G ∷ []) ∷ [] ∷ ++⁺ (heads-refs (Once.CCC.Codegen.AllocExpand.Classes.count C)) ((rec-G ∷ []) ∷ [])
 
         -- a size of the image's has its routines
         rents-in : ∀ k → k ∈ ksᵒ → (e-fn (alloc-fn k) ∈ Ents imageᵒ) × (e-fn (free-fn k) ∈ Ents imageᵒ)
@@ -1069,13 +1122,13 @@ module Inv {FS : FrameSemantics} (bs : List ArithBlock) (b : ℕ) (t : AbstractT
             rf (k′ ∷ ks) (there q)   = there (there (rf ks q))
 
         -- what a kept instruction of the outlined image references
-        kept-refs : ∀ i → i ∈ imageᵒ → (∀ k → i ≡ instr-alloc-heap k → ⊥) → (∀ k → i ≡ instr-free-heap k → ⊥) → AllR i
+        kept-refs : ∀ i → i ∈ imageᵒ → (∀ r k → i ≡ instr-alloc-heap r k → ⊥) → (∀ k → i ≡ instr-free-heap k → ⊥) → AllR i
         kept-refs i (here refl) _ _ = inj₂ (there (here refl)) ∷ rec-G ∷ []
         kept-refs i (there q) nA nF = by (∈-++⁻ (skip ksᵒ) q)
           where
-            rou-refs : ∀ {j} → RouI ksᵒ j → (∀ k → j ≡ instr-alloc-heap k → ⊥) → (∀ k → j ≡ instr-free-heap k → ⊥) → AllR j
+            rou-refs : ∀ {j} → RouI ksᵒ j → (∀ r k → j ≡ instr-alloc-heap r k → ⊥) → (∀ k → j ≡ instr-free-heap k → ⊥) → AllR j
             rou-refs (ri-ae k _) _ _ = []
-            rou-refs (ri-a k _) nA′ _ = ⊥-elim (nA′ k refl)
+            rou-refs (ri-a k _) nA′ _ = ⊥-elim (nA′ Output k refl)
             rou-refs ri-r _ _ = []
             rou-refs (ri-fe k _) _ _ = []
             rou-refs (ri-f k _) _ nF′ = ⊥-elim (nF′ k refl)
@@ -1094,22 +1147,22 @@ module Inv {FS : FrameSemantics} (bs : List ArithBlock) (b : ℕ) (t : AbstractT
                     in-skip (inj₂ (there ()))
             by (inj₂ r) = let (x , mx , e) = ∈-map⁻ site-call r in subst AllR (sym e) (site (heapOpView x) mx)
               where
-                sz-of : ∀ {x k} → x ∈ t → (x ≡ instr-alloc-heap k) ⊎ (x ≡ instr-free-heap k) → k ∈ ksᵒ
+                sz-of : ∀ {x k} → x ∈ t → (Σ AbstractReg λ r → x ≡ instr-alloc-heap r k) ⊎ (x ≡ instr-free-heap k) → k ∈ ksᵒ
                 sz-of {x} {k} mx e = let (n , f) = ∈-fetchᵗ t mx in
                   Once.CCC.Codegen.AllocOutlineSizes.in-dsizes {FS} image (suc n) k (cases e f)
                   where
                     ∈-fetchᵗ : ∀ (xs : AbstractTrace) {y} → y ∈ xs → Σ ℕ λ n → fetch xs n ≡ just y
                     ∈-fetchᵗ (y ∷ xs) (here refl) = 0 , refl
                     ∈-fetchᵗ (y ∷ xs) (there m′)  = let (n , f′) = ∈-fetchᵗ xs m′ in suc n , f′
-                    cases : ∀ {n} → (x ≡ instr-alloc-heap k) ⊎ (x ≡ instr-free-heap k) → fetch t n ≡ just x
-                          → (fetch image (suc n) ≡ just (instr-alloc-heap k)) ⊎ (fetch image (suc n) ≡ just (instr-free-heap k))
-                    cases (inj₁ refl) f′ = inj₁ f′
+                    cases : ∀ {n} → (Σ AbstractReg λ r → x ≡ instr-alloc-heap r k) ⊎ (x ≡ instr-free-heap k) → fetch t n ≡ just x
+                          → (Σ AbstractReg λ r → fetch image (suc n) ≡ just (instr-alloc-heap r k)) ⊎ (fetch image (suc n) ≡ just (instr-free-heap k))
+                    cases (inj₁ (r , refl)) f′ = inj₁ (r , f′)
                     cases (inj₂ refl) f′ = inj₂ f′
 
                 site : ∀ {x} → HeapOpView x → x ∈ t → AllR (site-call x)
-                site (ho-alloc k) mx = entᵒ-Gᶜ (proj₁ (rents-in k (sz-of mx (inj₁ refl)))) ∷ []
+                site (ho-alloc r k) mx = entᵒ-Gᶜ (proj₁ (rents-in k (sz-of mx (inj₁ (r , refl))))) ∷ []
                 site (ho-free k) mx  = entᵒ-Gᶜ (proj₂ (rents-in k (sz-of mx (inj₂ refl)))) ∷ []
-                site {x} (ho-chain k) mx = Data.List.Relation.Unary.All.map toᶜ (refs-ok x (ref-of (there mx)) (Data.List.Relation.Unary.All.lookup (jmp-pt image jumps-in) (there mx)) (there mx))
+                site {x} (ho-chain k _ _) mx = Data.List.Relation.Unary.All.map toᶜ (refs-ok x (ref-of (there mx)) (Data.List.Relation.Unary.All.lookup (jmp-pt image jumps-in) (there mx)) (there mx))
                 site {x} (ho-none h) mx = subst AllR (sym (site-none h))
                   (Data.List.Relation.Unary.All.map toᶜ (refs-ok x (ref-of (there mx)) (Data.List.Relation.Unary.All.lookup (jmp-pt image jumps-in) (there mx)) (there mx)))
         refs-c : ∀ i → i ∈ imageᶜ → AllR i
@@ -1117,9 +1170,10 @@ module Inv {FS : FrameSemantics} (bs : List ArithBlock) (b : ℕ) (t : AbstractT
           where
             by : XX.InExp 0 imageᵒ i → AllR i
             by (XX.in-kept q nA nF _) = kept-refs i q nA nF
-            by (XX.in-alloc n k f q) = Data.List.Relation.Unary.All.lookup (alloc-refs n k f) q
+            by (XX.in-alloc n r k f q) = Data.List.Relation.Unary.All.lookup (alloc-refs n r k f) q
             by (XX.in-free k q) = Data.List.Relation.Unary.All.lookup (free-refs k) q
-            by (XX.in-chain k q) = Data.List.Relation.Unary.All.lookup (chain-refs k) q
+            by (XX.in-chain k f l q) = Data.List.Relation.Unary.All.lookup (chain-refs k f l) q
+            by (XX.in-list o q) = Data.List.Relation.Unary.All.lookup (list-refs o) q
             by (XX.in-setup q) = Data.List.Relation.Unary.All.lookup setup-refs q
 
       resolvedᶜ : All Gᶜ (arefs Pᶜ)

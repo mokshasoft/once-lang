@@ -80,7 +80,7 @@ entry-regs : Registers x86-64-frame-semantics
 entry-regs = mkRegs (SV-Tag 0) (SV-Tag 0) (λ _ → SV-Tag 0) (λ _ → false) false false
 
 entry-alloc : ℕ → AllocState {x86-64-frame-semantics}
-entry-alloc slots = mkAllocState entry-frame-x86-64 [] slots 0 1 (λ _ → 0) (λ _ → false)
+entry-alloc slots = mkAllocState entry-frame-x86-64 [] slots 0 1 (λ _ → 0) (λ _ → false) []
 
 entry-s : LocState x86-64-frame-semantics
 entry-s = mkLocState entry-regs (λ _ _ → nothing) (λ _ → nothing) false [] false false (λ _ → false)
@@ -101,7 +101,7 @@ open FlatMachine {x86-64-frame-semantics} using (mkFlat)
 -- instantiated (it is one of its arguments).
 
 open import Once.Adequacy.ArchCorrectness.X86-64.ConcFlatSim o
-  x86-64-frame-semantics refl refl refl refl (λ si → refl)
+  x86-64-frame-semantics refl refl refl refl (λ si ls → refl) (λ si ls → refl)
   (RB.frame-range o ι rooms) (RB.in-stack o ι rooms) refl refl
   (RB.tag-fits o ι rooms) (RB.lit-fits o ι rooms) (RB.float-fits o ι rooms) callees implements refl
   using (module RunContext′; module FlatSimulation)
@@ -215,7 +215,8 @@ entry-corr prog = record
       -- (`dom-sized`'s is `offset < 0`). Both absurd, both `λ _ ()`.
       ; dom-written = λ _ ()
       ; dom-sized = λ _ ()
-      ; heap-eq = λ _ ()
+      ; heap-eq = λ _ _ ()
+      ; head-eq = λ _ ()          -- D818: …the head word too
       -- LAYOUT SEPARATION at entry: the heap frontier is 0 and both the mark and
       -- %rsp are the loader's `stack-top`, so the heap is (vacuously) below the
       -- stack. This is the base case of the invariant that replaced the
@@ -237,7 +238,7 @@ entry-corr prog = record
       ; stack-eq = ≤-reflexive (sym entry-frame-base) , (λ _ _ _ ()) , tt
       -- D488: the limit is not set before the start
       ; lim-eq = λ ()
-      ; rdead-def = λ _ ()
+      ; rdead-def = λ _ _ ()
       }
   ; pc-off = refl
   -- NOTHING IS OWED AT ENTRY (D093): `mkFlat` starts the ghost return stack

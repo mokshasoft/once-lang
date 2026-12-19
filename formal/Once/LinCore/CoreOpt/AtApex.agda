@@ -41,12 +41,12 @@ private
 open import Once.LinCore.Core.Syntax fmt using (Defs; LTm; One; module Sig)
 open Sig using (info)
 open import Once.LinCore.Apex.FlatTheorem Mach bw using (obsP)
-open import Once.LinCore.Image.Universe fmt bw using (module Program; module Univ)
+open import Once.LinCore.Image.Universe fmt bw using (tabOps; module Program; module Univ)
 open import Once.LinCore.CoreOpt.Pipeline fmt using (coreDefs; coreTm)
 
 -- ★ item 1: the optimised program's ops are declared, as the original's are
 decl-opt : ∀ {Γ} (ds : Defs Γ) (f₀ : LTm Γ One One)
-         → (∀ {s} → s ∈ Univ.ops (Program.U ds f₀) → Declared-at (TM.Interp.sig ι) (info s) (SigOpInfo.sem (info s)))
+         → (∀ {s} → s ∈ tabOps ds f₀ → Declared-at (TM.Interp.sig ι) (info s) (SigOpInfo.sem (info s)))
          → ∀ {s} → s ∈ Univ.ops (Program.U (coreDefs ds) (coreTm ds f₀)) → Declared-at (TM.Interp.sig ι) (info s) (SigOpInfo.sem (info s))
 decl-opt ds f₀ d = Once.LinCore.CoreOpt.PipelineSound.core-transfer fmt ans bw ds f₀ d
 

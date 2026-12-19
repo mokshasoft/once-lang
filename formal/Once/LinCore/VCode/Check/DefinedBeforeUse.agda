@@ -24,7 +24,7 @@ open import Data.List.Base using (List; []; _∷_)
 open import Data.Product.Base using (proj₁)
 open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl)
 open import Once.LinCore.VCode.Syntax fmt using (VFun; module VFun; VBlock; module VBlock; _⨾_; jmp; brt; ret; leave)
-open import Once.LinCore.VCode.Compile.Alloc fmt using (memN; unionN; minusN; useI; defI; module Walk; paramsOf)
+open import Once.LinCore.VCode.Compile.Alloc fmt using (memN; unionN; minusN; useI; defI; none; module Walk; paramsOf)
 open import Once.LinCore.VCode.Compile.Check fmt using (subN; fixB; module Defd; definedL)
 open import Once.LinCore.VCode.Check.Soundness fmt using (all-mem)
 open import Once.LinCore.VCode.Emit.Names fmt using (mem-unionˡ; mem-unionʳ; mem-minus; refl-ᵇ)
@@ -55,7 +55,7 @@ subN-of []       D q = refl
 subN-of (x ∷ xs) D q = ∧-i (q x (∨-i _ (refl-ᵇ x))) (subN-of xs D (λ n m → q n (∨-r (n ≡ᵇ x) m)))
 
 module _ (LI P : ℕ → List ℕ) where
-  open Walk LI P using (walk; jlive)
+  open Walk none LI P using (walk; jlive)
   open Defd LI P using (codeD; jumpD; blocksD)
 
   jumpD-of : ∀ D l as → Sub (jlive l as) D → jumpD D l as ≡ true
@@ -95,7 +95,7 @@ module _ (LI P : ℕ → List ℕ) where
 
 -- ★ the lowering's fact: the entry's live-in names are the function's parameters
 Closed : (ℕ → List ℕ) → VFun ℕ → Set
-Closed LI f = Sub (proj₁ (Walk.walk LI (paramsOf (VFun.blocks f)) (VFun.entry f))) (VFun.params f)
+Closed LI f = Sub (proj₁ (Walk.walk none LI (paramsOf (VFun.blocks f)) (VFun.entry f))) (VFun.params f)
 
 -- ★★ a function defines every name before its use: the liveness a fixpoint, the entry closed
 definedL-of : ∀ (f : VFun ℕ) (LI : ℕ → List ℕ) → fixB LI (paramsOf (VFun.blocks f)) 0 (VFun.blocks f) ≡ true → Closed LI f

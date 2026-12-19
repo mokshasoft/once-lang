@@ -43,8 +43,9 @@ empty-wf = record { defined-once = [] ; resolved = [] ; entry-in = tt ; defs-val
 
 core-wf : ∀ b rsv (t″ : AbstractTrace) (bs : List ArithBlock) (ex : List String)
         → ImageWF (instr-ctrl (c-start b rsv) ∷ t″) bs ex
+        → All (CmpFit false) (instr-ctrl (c-start b rsv) ∷ t″)
         → F.AsmWF (F.mkImage (proj₂ (L.compile-trace-cnt C.entry-owner 0 (instr-ctrl (c-start b rsv) ∷ t″))) (just 0) (file-table A.block-payload bs) ex)
-core-wf b rsv t″ bs ex (u , r , ev) = record
+core-wf b rsv t″ bs ex (u , r , ev) fit = record
   { defined-once  = subst Unique (sym defs≡) u
   ; resolved      = subst₂′ r
   ; entry-in      = ent (L.room-fits? (rsv Data.Nat.+ b))
@@ -64,7 +65,7 @@ core-wf b rsv t″ bs ex (u , r , ev) = record
     defs≡ : F.defs G ≡ Defs t bs
     defs≡ = cong (λ z → "once_main" ∷ "once_alloc_record" ∷ z) (cong₂ _++_ (trans (cong F.label-defs code≡) (defs-lower t)) (map-fst _ _))
     refs≡ : F.refs (F.Image.code G) ≡ arefs t
-    refs≡ = trans (cong F.refs code≡) (refs-lower t)
+    refs≡ = trans (cong F.refs code≡) (refs-lower t fit)
     subst₂′ : All (λ s → s ∈ Defs t bs ⊎ s ∈ ex) (arefs t) → All (λ s → s ∈ F.defs G ⊎ s ∈ ex) (F.refs (F.Image.code G))
     subst₂′ a = subst (λ rs → All (λ s → s ∈ F.defs G ⊎ s ∈ ex) rs) (sym refs≡)
                   (subst (λ ds → All (λ s → s ∈ ds ⊎ s ∈ ex) (arefs t)) (sym defs≡) a)

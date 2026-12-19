@@ -10,7 +10,7 @@
 --   * its commutative monoid on the target's words (`VCode.Arm.Monoid.WordOp`);
 --   * its value and its register answer, that op (`VCode.Arm.Monoid.ImageValue.cons-val`,
 --     `VCode.Arm.Monoid.Op.op-ans`);
---   * each arch's register run (`VCode.Arm.Monoid.RegisterOp`, `VCode.Sim.Step.FoldCall.MonoidArch.rx`).
+--   * each arch's register run (`VCode.Sim.Step.FoldCall.MonoidArch.rx`).
 ------------------------------------------------------------------------
 
 module Once.LinCore.CoreOpt.Recognise.Entry where

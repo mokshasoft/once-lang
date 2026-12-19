@@ -536,7 +536,7 @@ open import Once.CCC.Machine.FrameFree using (ImageI)
 open import Once.CCC.Machine.SMCore
   using ( instr-load; instr-store; mov-to-output; mov-to-input; load-from-slot; store-at-slot
         ; lea-slot; restore-input; instr-call-closure; instr-sigop; instr-load-const; instr-load-code-addr
-        ; instr-save-closure-reg; instr-load-tag-lit; instr-alloc-heap; instr-reg-op; instr-ctrl; instr-free-heap; instr-free-chain
+        ; instr-save-closure-reg; instr-load-tag-lit; instr-alloc-heap; instr-reg-op; instr-ctrl; instr-free-heap; instr-free-chain; instr-list
         ; load-at; store-at; addr-at )
 
 imageI-noroom : ∀ (i : AbstractInstr) → ImageI i → room? i ≡ false
@@ -545,11 +545,12 @@ imageI-noroom (instr-store _ _) _ = refl
 imageI-noroom instr-call-closure       _ = refl
 imageI-noroom (instr-sigop _)          _ = refl
 imageI-noroom instr-save-closure-reg   _ = refl
-imageI-noroom (instr-alloc-heap _)     _ = refl
+imageI-noroom (instr-alloc-heap ar _)     _ = refl
 imageI-noroom (instr-reg-op _)         _ = refl
 imageI-noroom (instr-ctrl _)           _ = refl
 imageI-noroom (instr-free-heap _)      _ = refl
-imageI-noroom (instr-free-chain _)      _ = refl
+imageI-noroom (instr-free-chain _ _ _)      _ = refl
+imageI-noroom (instr-list _)            _ = refl
 imageI-noroom (instr-room _)           ()
 
 image-noroom : ∀ (t : AbstractTrace) → All ImageI t → NoRoom t
@@ -619,12 +620,13 @@ module NeedFacts {FS : FrameSemantics} where
   entry-le (x ∷ P) (suc j) m b f    = ≤-trans (entry-le P j m b f) (m≤n⊔m (entry-frame x) (max-entry P))
 
   -- a call is a boundary instruction (the pass checks past every one)
-  open import Once.CCC.Machine.SMCore using (CallI; c-label; c-jmp; c-branch-tag-zero; c-ret; c-call-fn; c-start; c-leave)
+  open import Once.CCC.Machine.SMCore using (CallI; c-label; c-jmp; c-branch-tag-zero; c-ret; c-call-fn; c-call-top; c-start; c-leave)
   call-boundary : ∀ (c : AbstractInstr) → CallI c → boundary? c ≡ true
   call-boundary (instr-load _ _) ()
   call-boundary (instr-store _ _) ()
   call-boundary instr-call-closure                 _  = refl
   call-boundary (instr-ctrl (c-call-fn _))         _  = refl
+  call-boundary (instr-ctrl (c-call-top _))        _  = refl
   call-boundary (instr-ctrl (c-label _))           ()
   call-boundary (instr-ctrl (c-jmp _))             ()
   call-boundary (instr-ctrl (c-branch-tag-zero _)) ()
@@ -634,7 +636,7 @@ module NeedFacts {FS : FrameSemantics} where
   call-boundary (instr-ctrl c-leave)               ()
   call-boundary (instr-sigop _)          ()
   call-boundary instr-save-closure-reg   ()
-  call-boundary (instr-alloc-heap _)     ()
+  call-boundary (instr-alloc-heap ar _)     ()
   call-boundary (instr-reg-op _)         ()
   call-boundary (instr-free-heap _)      ()
   call-boundary (instr-room _)           ()
@@ -699,7 +701,7 @@ module NoFall {FS : FrameSemantics} where
   open import Data.Empty using (⊥-elim)
   open import Relation.Binary.PropositionalEquality using (sym; trans; cong; subst)
   open import Once.CCC.Machine.SMCore using (instr-ctrl; c-jmp; c-ret; c-leave)
-  open import Once.CCC.Codegen.StackDepth using (kind; entry-k; falls-k; Kind; k-start; k-label; k-entry; k-call; k-clo)
+  open import Once.CCC.Codegen.StackDepth using (kind; entry-k; falls-k; Kind; k-start; k-label; k-entry; k-call; k-clo; k-top)
   open import Once.CCC.Codegen.RoomChecks using (boundary-k)
   open import Data.Bool.Base using (not)
 
@@ -736,6 +738,7 @@ module NoFall {FS : FrameSemantics} where
     leaves-bnd-k (k-entry _ _) _ = refl
     leaves-bnd-k (k-call _)    _ = refl
     leaves-bnd-k k-clo         _ = refl
+    leaves-bnd-k k-top         _ = refl
 
     leaves-bnd : ∀ (z : AbstractInstr) → boundary? z ≡ true → leaves? z ≡ false
     leaves-bnd z bz = leaves-bnd-k (kind z) bz

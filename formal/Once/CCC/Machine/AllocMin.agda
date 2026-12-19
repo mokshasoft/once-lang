@@ -17,15 +17,20 @@ module Once.CCC.Machine.AllocMin where
 open import Data.Nat.Base using (_≤_)
 open import Data.Unit.Base using (⊤)
 open import Data.List.Relation.Unary.All using (All)
-open import Once.CCC.Machine.SMCore using (AbstractInstr; AbstractTrace; instr-alloc-heap; instr-free-heap; instr-free-chain)
+open import Once.CCC.Machine.SMCore using (AbstractInstr; AbstractTrace; instr-alloc-heap; instr-free-heap; instr-free-chain; instr-list; l-take; l-give; l-bump; l-bumpt)
 
 -- D482: a free's size too (the call mode gives each size of the program an
 -- allocation routine, so a size only ever freed must be a cell's as well)
 AllocMinI : AbstractInstr → Set
-AllocMinI (instr-alloc-heap n) = 1 ≤ n
+AllocMinI (instr-alloc-heap ar n) = 1 ≤ n
 AllocMinI (instr-free-heap n)  = 1 ≤ n
 -- (D640: a chain free's too: it is that many frees)
-AllocMinI (instr-free-chain n) = 1 ≤ n
+AllocMinI (instr-free-chain n _ _) = 1 ≤ n
+-- (plan 0.159: a loop that holds a size's list)
+AllocMinI (instr-list (l-take _ n))  = 1 ≤ n
+AllocMinI (instr-list (l-give _ n))  = 1 ≤ n
+AllocMinI (instr-list (l-bump _ n))  = 1 ≤ n
+AllocMinI (instr-list (l-bumpt _ n)) = 1 ≤ n
 {-# CATCHALL #-}
 AllocMinI _                    = ⊤
 

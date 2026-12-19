@@ -39,6 +39,7 @@ module Once.LinCore.Image.NoCellPart
   where
 
 open import Once.LinCore.Core.Syntax fmt
+open import Once.LinCore.Core.BoolSwap fmt using (SwapV; sw; nsw; swapV)
 open import Once.LinCore.Core.FlatTypes using (Base)
 open import Once.IR.Semantics.Trace using (T)
 open import Once.LinCore.Core.Meaning fmt ans
@@ -84,12 +85,16 @@ NoCellC halted        = ⊥
 right-nc : ∀ {Γ} (ds : Defs Γ) {E B B′} (g : Tm Γ E B B′) (m : Maybe (IsLid g)) {Es A S T}
            {k : Codeᴵ (E ∷ Es ∣ A ∷ B′ ∷ S) T} → NoCellC k → NoCellC (rightᴵ ds g m k)
 
+-- (a case: Bool's braiding is one prim)
+case-nc : ∀ {Γ} (ds : Defs Γ) {E A B C} (f : Tm Γ E A C) (g : Tm Γ E B C) {Es S T} {k : Codeᴵ (E ∷ Es ∣ C ∷ S) T}
+        → NoCellC k → (s : SwapV f g) → NoCellC (caseᴵ ds f g k s)
+
 comp-nc : ∀ {Γ} (ds : Defs Γ) {E A B} (t : Tm Γ E A B) {Es S T} {k : Codeᴵ (E ∷ Es ∣ B ∷ S) T}
         → NoCellC k → NoCellC (compᴵ ds t k)
 comp-nc ds lid           n = n
 comp-nc ds (f ∘l g)      n = comp-nc ds g (comp-nc ds f n)
 comp-nc ds (f ⊗l g)      n = tt , comp-nc ds f (right-nc ds g (isLid? g) (tt , n))
-comp-nc ds (lcase f g)   n = comp-nc ds f n , comp-nc ds g n
+comp-nc ds (lcase f g)   n = case-nc ds f g n (swapV f g)
 comp-nc ds (lcata F owns alg) n = tt , n
 comp-nc ds (lcata F (borrows p) alg) n = tt , n
 comp-nc ds (liter f φ)   n = comp-nc ds f tt , n
@@ -129,6 +134,9 @@ comp-nc ds levω          n = tt , (tt , n)
 comp-nc ds lunf          n = tt , n
 comp-nc ds lout          n = tt , n
 
+case-nc ds f g n (sw _ _) = tt , n
+case-nc ds f g n nsw      = comp-nc ds f n , comp-nc ds g n
+
 right-nc ds g (just is-lid) n = n
 right-nc ds g nothing       n = tt , comp-nc ds g (tt , n)
 
@@ -142,6 +150,29 @@ trav-nc ds F alg (Kμ _)   n = n
 trav-nc ds F alg (G ⊕f H) n = trav-nc ds F alg G (tt , n) , trav-nc ds F alg H (tt , n)
 trav-nc ds F alg (G ⊗f H) n = tt , trav-nc ds F alg G (tt , trav-nc ds F alg H (tt , tt , n))
 
+-- a copy and a free inline, by the type, around what follows
+cpyK-nc : ∀ A {Es S T} {k : Codeᴵ (A ∷ Es ∣ A ∷ S) T} → NoCellC k → NoCellC (cpyK A k)
+cpyK-nc One          n = n
+cpyK-nc Zero         n = tt , n
+cpyK-nc (A ⊗t B)     n = tt , cpyK-nc A (tt , tt , tt , cpyK-nc B (tt , tt , tt , n))
+cpyK-nc (A ⊕t B)     n = cpyK-nc A (tt , tt , n) , cpyK-nc B (tt , tt , n)
+cpyK-nc (Bt b)       n = tt , n
+cpyK-nc (μt F)       n = tt , n
+cpyK-nc (Ct l X)     n = tt , n
+cpyK-nc (Fn k g A B) n = tt , n
+cpyK-nc (Nu F)       n = tt , n
+
+frK-nc : ∀ A {Es S T} {k : Codeᴵ (Es ∣ One ∷ S) T} → NoCellC k → NoCellC (frK A k)
+frK-nc One          n = n
+frK-nc Zero         n = tt , n
+frK-nc (A ⊗t B)     n = tt , frK-nc A (tt , frK-nc B (tt , tt , n))
+frK-nc (A ⊕t B)     n = frK-nc A n , frK-nc B n
+frK-nc (Bt b)       n = tt , n
+frK-nc (μt F)       n = tt , n
+frK-nc (Ct l X)     n = tt , n
+frK-nc (Fn k g A B) n = tt , n
+frK-nc (Nu F)       n = tt , n
+
 copy-nc : ∀ A → NoCellC (copyᴵ A)
 copy-nc One          = tt
 copy-nc Zero         = tt , tt
@@ -153,7 +184,7 @@ copy-nc (μt F)       = copyμ-nc (copyPick F)
     -- (D513: a list's one step, or the layer copied and a node built)
     copyμ-nc : ∀ mp → NoCellC (copyμ F mp)
     copyμ-nc (just l) = tt , tt
-    copyμ-nc nothing  = tt , tt , tt , tt , tt
+    copyμ-nc nothing  = tt , cpyK-nc (LF∙ F (μt F)) (tt , tt , tt)
 copy-nc (Ct l X)     = tt , tt , tt , tt , tt
 copy-nc (Fn k g A B) = tt , tt
 copy-nc (Nu F)       = tt , tt
@@ -170,7 +201,7 @@ peel-nc (G ⊕f H) (t-sum a b)  ck = peel-nc G a ck , peel-nc H b ck
 
 freeμ-nc : ∀ F (t : Data.Maybe.Maybe (Tail F)) → NoCellC (freeμ F t)
 freeμ-nc F (Data.Maybe.just t) = tt , (tt , peel-nc F t tt) , tt , tt
-freeμ-nc F Data.Maybe.nothing  = tt , tt , tt
+freeμ-nc F Data.Maybe.nothing  = tt , frK-nc (LF∙ F (μt F)) tt
 
 free-nc : ∀ A → NoCellC (freeᴵ A)
 free-nc One          = tt

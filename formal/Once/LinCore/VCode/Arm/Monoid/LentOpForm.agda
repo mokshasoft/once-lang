@@ -46,7 +46,7 @@ open import Once.LinCore.Core.Values fmt bw using (MV; mone; mpair; minl; minr; 
 open import Once.LinCore.Events.Semantics fmt ans bw using (Run; gives; go-on; fm-gives; er; ios; ios-weave; r-bcata; b-id; b-one; b-b; b-inl; b-inr; b-pair)
 open import Once.LinCore.Image.PlainRuns fmt ans bw using (Plain)
 open import Once.LinCore.Events.Spends fmt ans bw using (rounds)
-open import Once.LinCore.VCode.Arm.Monoid.ImageRun fmt ans bw using (FoldR; f-nil; f-cons; elems; nels; σL; σT; env-mt)
+open import Once.LinCore.VCode.Arm.Monoid.ImageRun fmt ans bw using (FoldR; f-nil; f-cons; elems; nels; σL; noL; σT; noT; env-mt)
 open import Once.LinCore.Image.Configurations fmt bw using (_∥_; _∷ˢ_)
 open import Once.LinCore.Image.Machine fmt bw using (compᴵ)
 open import Once.LinCore.Image.Simulation fmt ans bw using (OutI)
@@ -90,13 +90,13 @@ private
 lentOpListRun : ∀ {Γ} {ds : Defs Γ} {b E} {at} {p} {alg : LAlgL {Γ} b E} {c g s hf}
               → MonoidAlg ds alg c g s hf → (v : MV (μt (LIST b))) (e : MV E) (n : ℕ) → LOOut ds at p alg g s hf c {b} (elems v) (mpair v e) n
 lentOpListRun {ds = ds} {alg = alg} sa (mmu i (minl mone)) e n =
-  let o = normal-sound {σ = σT} {ds = ds} alg {e = mpair (minl mone) e} {v = minl mone} n (MonoidAlg.nilS sa)
-            (env-mt (λ _ _ → tt) (mpair (minl mone) e)) (m-inl m-unit)
+  let o = normal-sound {σ = σT} {ds = ds} noT alg {e = mpair (minl mone) e} {v = minl mone} n (MonoidAlg.nilS sa)
+            (env-mt (mpair (minl mone) e)) (m-inl m-unit)
   in loout (r-bcata (b-inl (fm-gives b-one)) (go-on (Out.run o))) (nilR (Out.mt o)) (Out.nio o) (tt , Out.pl o) (Out.r0 o)
 lentOpListRun {ds = ds} {at = a₀} {p = p} {alg = alg} sa (mmu i (minr (mpair (mbase h) tl))) e n =
   let r = lentOpListRun {at = a₀} {p = p} sa tl e n
-      o = normal-sound {σ = σL h (er (LOOut.w r))} {ds = ds} alg {e = mpair (minr (mpair (mbase h) tl)) e} {v = minr (mpair (mbase h) (LOOut.w r))}
-            (LOOut.n′ r) (MonoidAlg.consS sa) (env-mt (λ _ _ → tt) (mpair (minr (mpair (mbase h) tl)) e))
+      o = normal-sound {σ = σL h (er (LOOut.w r))} {ds = ds} (noL h (er (LOOut.w r))) alg {e = mpair (minr (mpair (mbase h) tl)) e} {v = minr (mpair (mbase h) (LOOut.w r))}
+            (LOOut.n′ r) (MonoidAlg.consS sa) (env-mt (mpair (minr (mpair (mbase h) tl)) e))
             (m-inr (m-pair (m-var refl) (m-var refl)))
   in loout (r-bcata (b-inr (fm-gives (b-pair b-b (go-on (fm-gives (b-id (LOOut.run r))))))) (go-on (Out.run o)))
            (f-cons (LOOut.fr r) (Out.mt o))
@@ -111,13 +111,13 @@ lentOpRun {at = a₀} {p = p} sa (mpair v e) n = lentOpListRun {at = a₀} {p = 
 lentNatCounterRun : ∀ {Γ} {ds : Defs Γ} {E} {at} {p} {alg : LAlg {Γ} NAT E} {c k s hf}
                   → NatAlg ds alg c k s hf → (v : MV (μt NAT)) (e : MV E) (n : ℕ) → LOOut ds at p alg (g-lit k) s hf c {int} (nels k v) (mpair v e) n
 lentNatCounterRun {ds = ds} {alg = alg} na (mmu i (minl mone)) e n =
-  let o = normal-sound {σ = σT} {ds = ds} alg {e = mpair (minl mone) e} {v = minl mone} n (NatAlg.nilS na)
-            (env-mt (λ _ _ → tt) (mpair (minl mone) e)) (m-inl m-unit)
+  let o = normal-sound {σ = σT} {ds = ds} noT alg {e = mpair (minl mone) e} {v = minl mone} n (NatAlg.nilS na)
+            (env-mt (mpair (minl mone) e)) (m-inl m-unit)
   in loout (r-bcata (b-inl (fm-gives b-one)) (go-on (Out.run o))) (nilR (Out.mt o)) (Out.nio o) (tt , Out.pl o) (Out.r0 o)
 lentNatCounterRun {ds = ds} {at = a₀} {p = p} {alg = alg} {k = k} na (mmu i (minr tl)) e n =
   let r = lentNatCounterRun {at = a₀} {p = p} na tl e n
-      o = normal-sound {σ = σL (lit {int} k) (er (LOOut.w r))} {ds = ds} alg {e = mpair (minr tl) e} {v = minr (LOOut.w r)}
-            (LOOut.n′ r) (NatAlg.consS na) (env-mt (λ _ _ → tt) (mpair (minr tl) e))
+      o = normal-sound {σ = σL (lit {int} k) (er (LOOut.w r))} {ds = ds} (noL (lit {int} k) (er (LOOut.w r))) alg {e = mpair (minr tl) e} {v = minr (LOOut.w r)}
+            (LOOut.n′ r) (NatAlg.consS na) (env-mt (mpair (minr tl) e))
             (m-inr (m-var refl))
   in loout (r-bcata (b-inr (fm-gives (b-id (LOOut.run r)))) (go-on (Out.run o)))
            (f-cons (LOOut.fr r) (Out.mt o))

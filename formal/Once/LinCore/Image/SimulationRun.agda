@@ -34,17 +34,18 @@ module Once.LinCore.Image.SimulationRun
   (bw : Base → ℕ)
   where
 
-open import Once.LinCore.Core.Syntax fmt using (Defs; LF∙; LTm; One; Tm; ε; cin; cin-gd; lid; ρl; _⊗t_; lcata; owns; borrows; shapeF; μt; Kone; Idf; _⊕f_; _⊗f_; LoopL; l-list; l-nat; foldPick)
+open import Once.LinCore.Core.BoolSwap fmt using (SwapV; sw; nsw; swapV; is-inr; is-inl)
+open import Once.LinCore.Core.Syntax fmt using (Defs; LF∙; LTm; One; Tm; ε; lcase; cin; cin-gd; lid; ρl; _⊗t_; lcata; owns; borrows; shapeF; μt; Kone; Idf; _⊕f_; _⊗f_; LoopL; l-list; l-nat; foldPick)
 open import Once.LinCore.Events.Semantics fmt ans bw using (now; late; lateFree; Outcome; Run; RunMap; gives; stop; go-on; stopped; again; done; fm-gives; fm-stop; m-id; m-one; m-b; m-μ; m-inl; m-inr; m-pair; RunMapB; r-bcata; b-id; b-one; b-b; b-μ; b-inl; b-inr; b-pair; r-id; r-∘; r-⊗; r-ρ; r-ρ⁻; r-λ; r-λ⁻; r-α; r-α⁻; r-swap; r-dup; r-drop; r-inl; r-inr; r-dist₁; r-dist₂; r-case₁; r-case₂; r-In; r-Outμ; r-clo; r-app; r-cata; r-cata-reuse; r-lend; r-lift; r-fst; r-snd; r-caseE₁; r-caseE₂; r-out; r-copy; r-bapp; r-lam; r-lamω; r-unf; r-nout; r-ev; r-bev; r-lamωᶜ; r-bevᶜ; r-evωᶜ; r-evω; r-const; r-op; r-opend; r-iter; r-exh; r-cut; r-tmp; halted; exhausted; ios; ios-weave; io-call; io-halt; OK; OK-weave; Pre; play; play-weave; lent₀)
 open import Once.LinCore.Events.FrameRule fmt ans bw using (exchange; noleak)
-open import Once.LinCore.Core.Values fmt bw using (MV; mpair; mmu; mbase; Trace; TBal; TEv; TLeg; alloc; free; peek; io; stp; tmp; mone)
+open import Once.LinCore.Core.Values fmt bw using (MV; mpair; mmu; mbase; minl; minr; Trace; TBal; TEv; TLeg; alloc; free; peek; io; stp; tmp; mone)
 open import Once.LinCore.Events.Temporaries fmt ans bw using (NoT-Bal; TOK-≼; erase; erase-NoT; erase-clean; k-alloc; k-free; k-peek; op-NoT; plain; weave-post)
 open import Once.LinCore.Image.PlainRuns fmt ans bw using (Plain; PlainM; PlainMB)
 open import Once.LinCore.Image.Configurations fmt bw using (Sh; _∣_; Stk; []ˢ; _∷ˢ_; Slots; []ᵉ; vw; ln; see; seeAt; tailˢ; Cfg; _∥_; start)
 open import Data.List.Membership.Propositional using (_∈_)
 import Data.List.Relation.Unary.Any as Any
 open import Once.LinCore.Events.Spends fmt ans bw using (rounds; roundsM; roundsMB)
-open import Once.LinCore.Image.Machine fmt bw using (Codeᴵ; compᴵ; travᴵ; foldᴵ; travBᴵ; prim; fold-loop; floop; downᴵ; baseᴵ; baseKᴵ; backKᴵ; _⨾_; end; halted; call; untag; eapp; epop; eout; openω; kbodyω; pair; swap; IsLid; is-lid; isLid?; rightᴵ)
+open import Once.LinCore.Image.Machine fmt bw using (Codeᴵ; compᴵ; travᴵ; foldᴵ; travBᴵ; prim; fold-loop; floop; downᴵ; baseᴵ; baseKᴵ; backKᴵ; _⨾_; end; halted; call; untag; eapp; epop; eout; openω; kbodyω; pair; swap; IsLid; is-lid; isLid?; rightᴵ; caseᴵ)
 open import Once.SourcePath using (SrcPath)
 open import Once.LinCore.Image.Run fmt ans bw using (Ret; []ʳ; frm;
   i-unpair; i-pair; i-swap; i-unit; i-prim; i-opend; i-untag; i-case₁; i-case₂; i-elend; i-eunlend; i-elift; i-efst; i-esnd;
@@ -146,6 +147,24 @@ mutual
     preH _ (i-efst ex) (thenH _ (simMBI r p (Any.there q) refl eq os _ ρ) (preH _ i-epop (preH _ (i-esnd ex) (simMBI r′ p′ (Any.there q) refl eq (y ∷ˢ os) _ ρ))))
   simMBI (b-pair r stopped) p q ex eq os k ρ = P-[]H _ (preH _ (i-efst ex) (simMBI r p (Any.there q) refl eq os _ ρ))
 
+  -- (plan 0.159 bool L1) a case: `Bool`'s braiding one step (its arms `inr`, `inl`: the round's run is the
+  -- injection's), else the arm's code after the branch
+  caseI₁ : ∀ {Γ} {ds : Defs Γ} {E A B C} {f : Tm Γ E A C} {g : Tm Γ E B C} (sv : SwapV f g) {e v o n t}
+         → (r : Run ds f e v n o t) → Plain r → (κ : Ctx e C) → SimK o (λ k → caseᴵ ds f g k sv) (minl v) n t (rounds r) κ
+  caseI₁ (sw is-inr is-inl) r-inr fr (ctx es eq os k ρ) = leaf (i-prim (r-case₁ r-inr)) []
+  caseI₁ (sw is-inr is-inl) (r-tmp {o = o} r w p) fr (ctx es eq os k ρ) = tmpR o w (caseI₁ (sw is-inr is-inl) r fr (ctx es eq os k ρ))
+  caseI₁ (sw is-inr is-inl) r-exh fr (ctx es eq os k ρ) = (paused _ ρ _ _ [] [] [] done w-[] []≼ [] tt refl , refl)
+  caseI₁ (sw is-inr is-inl) (r-cut r q) () (ctx es eq os k ρ)
+  caseI₁ nsw {o = o} r p (ctx es eq os k ρ) = preR o i-case₁ (simI r p (ctx es eq os k ρ))
+
+  caseI₂ : ∀ {Γ} {ds : Defs Γ} {E A B C} {f : Tm Γ E A C} {g : Tm Γ E B C} (sv : SwapV f g) {e v o n t}
+         → (r : Run ds g e v n o t) → Plain r → (κ : Ctx e C) → SimK o (λ k → caseᴵ ds f g k sv) (minr v) n t (rounds r) κ
+  caseI₂ (sw is-inr is-inl) r-inl fr (ctx es eq os k ρ) = leaf (i-prim (r-case₂ r-inl)) []
+  caseI₂ (sw is-inr is-inl) (r-tmp {o = o} r w p) fr (ctx es eq os k ρ) = tmpR o w (caseI₂ (sw is-inr is-inl) r fr (ctx es eq os k ρ))
+  caseI₂ (sw is-inr is-inl) r-exh fr (ctx es eq os k ρ) = (paused _ ρ _ _ [] [] [] done w-[] []≼ [] tt refl , refl)
+  caseI₂ (sw is-inr is-inl) (r-cut r q) () (ctx es eq os k ρ)
+  caseI₂ nsw {o = o} r p (ctx es eq os k ρ) = preR o i-case₂ (simI r p (ctx es eq os k ρ))
+
   simI : ∀ {Γ} {ds : Defs Γ} {E A B} {f : Tm Γ E A B} {e v o n t}
        → (r : Run ds f e v n o t) → Plain r
        → (κ : Ctx e B) → SimK o (compᴵ ds f) v n t (rounds r) κ
@@ -175,8 +194,8 @@ mutual
   simI (r-drop {v = v} {n}) fr (ctx es eq os k ρ) = freeS v os n
   simI r-inl fr (ctx es eq os k ρ) = leaf (i-prim r-inl) []
   simI r-inr fr (ctx es eq os k ρ) = leaf (i-prim r-inr) []
-  simI (r-case₁ {o = o} r) p (ctx es eq os k ρ) = preR o i-case₁ (simI r p (ctx es eq os k ρ))
-  simI (r-case₂ {o = o} r) p (ctx es eq os k ρ) = preR o i-case₂ (simI r p (ctx es eq os k ρ))
+  simI {f = lcase f g} (r-case₁ r) p κ = caseI₁ (swapV f g) r p κ
+  simI {f = lcase f g} (r-case₂ r) p κ = caseI₂ (swapV f g) r p κ
   simI r-In fr (ctx es eq os k ρ) = leaf (i-prim r-In) (k-alloc ∷ [])
   simI r-Outμ fr (ctx es eq os k ρ) = leaf (i-prim r-Outμ) (k-free ∷ [])
   simI r-clo fr (ctx es eq os k ρ) = leaf (i-prim r-clo) []

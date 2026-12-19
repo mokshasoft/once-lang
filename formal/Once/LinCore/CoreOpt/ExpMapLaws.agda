@@ -30,8 +30,8 @@ open import Once.LinCore.CoreOpt.Rewrite fmt using (kωᶜ)
 open import Once.LinCore.CoreOpt.Laws fmt ans using (lg-coh; KT)
 open import Once.LinCore.CoreOpt.KnownTag fmt using (kt)
 open import Once.LinCore.CoreOpt.KnownTagLaws fmt ans using (kt-sound)
-open import Once.LinCore.CoreOpt.KnownClosure fmt using (Kc; kc-c; kc-l; Pos; here; Fd; fd-k; fd-f; fd-g; fd-l; fd-r; fd-b; fdX; fdRest; fdBody; fdOne; enTm)
-open import Once.LinCore.CoreOpt.KnownClosureLaws fmt ans using (fnD; putF; fd-sound; fd-call)
+open import Once.LinCore.CoreOpt.KnownClosure fmt using (Kc; kc-c; kc-l; kc-loop; Pos; here; Fd; fd-k; fd-f; fd-g; fd-l; fd-r; fd-b; fdX; fdRest; fdBody; fdOne; enTm)
+open import Once.LinCore.CoreOpt.KnownClosureLaws fmt ans using (fnD; putF; fd-sound; fd-call; module Found)
 open import Once.LinCore.CoreOpt.ExpMap fmt
 
 module _ {Γ : Cx} (ρ : Env Γ) where
@@ -41,6 +41,7 @@ module _ {Γ : Cx} (ρ : Env Γ) where
            → Lᶜ ρ (fdBody d) e (z , a) ≈ Lᶜ ρ (fdOne d) tt (z , a)
   one-call (fd-k (kc-c b₀ γ)) e z a = ≈-refl
   one-call (fd-k (kc-l t γ)) e z a  = >>=-cong (>>=-cong ≈-refl (λ { (u , v) → ≈-refl })) (λ { (u , v) → ≈-refl })
+  one-call (fd-k (kc-loop c b)) e z a = ≈-refl
   one-call (fd-f d g) e z a         = one-call d e z a
   one-call (fd-g p d) e z a         = one-call d e z a
   one-call (fd-l d g) e z a         = one-call d e z a
@@ -48,11 +49,11 @@ module _ {Γ : Cx} (ρ : Env Γ) where
   one-call (fd-b d) e z a           = one-call d tt z a
 
   -- ★ the operand computes the found closure, whose calls are that body on what is left of the operand
-  fd-K : ∀ {E S g A B} {q : Tm Γ E S (Fn many g A B)} (d : Fd q here) e x
+  fd-K : ∀ {E S g A B} {q : Tm Γ E S (Fn many g A B)} (d : Fd q here) → Found.FOk ρ d → ∀ e x
        → Lᶜ ρ q e x ≈[ KT ρ (kωᶜ {g = g} (fdOne d)) ] Lᶜ ρ (enTm (fdRest d)) e x
-  fd-K {g = g} {A} {B} d e x =
-    ≈-≈R (fd-sound ρ d e x)
-      (fmap-R (putF ρ {Fn many g A B} {Fn many g A B} (fdX d) here (fnD ρ d e)) (Lᶜ ρ (enTm (fdRest d)) e x) (λ z a → ≈-trans (fd-call ρ d e z a) (one-call d e z a)))
+  fd-K {g = g} {A} {B} d o e x =
+    ≈-≈R (fd-sound ρ d o e x)
+      (fmap-R (putF ρ {Fn many g A B} {Fn many g A B} (fdX d) here (fnD ρ d o e)) (Lᶜ ρ (enTm (fdRest d)) e x) (λ z a → ≈-trans (fd-call ρ d o e z a) (one-call d e z a)))
 
   private
     -- a pair whose left half is a value, then a continuation

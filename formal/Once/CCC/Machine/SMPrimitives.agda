@@ -43,6 +43,7 @@ open import Relation.Nullary using (yes; no)
 
 open import Once.CCC.FrameSemantics using (FrameSemantics; module FrameSemantics)
 open import Once.CCC.Machine.SMCore
+import Once.CCC.Machine.ListOpKeeps
 open AllocState using (current-frame; next-heap-ref; saved-frames)
 open LocState using (heapMem; regs; stackMem; halted; ev-log; left; faulted)
 open import Once.CCC.Machine.Locations using (AtStack; AtDynamic; ValueLocation)
@@ -377,8 +378,8 @@ module InstrPrimitives {FS : FrameSemantics} where
   exec-abstract-preserves-frame (instr-free-heap _) s alloc = refl
   exec-abstract-preserves-frame (instr-room _) s alloc = refl
   -- D633: the chain free marks blocks freed alone
-  exec-abstract-preserves-frame (instr-free-chain _) s alloc =
-    cong current-frame (proj₂ (chain-alloc _ (AllocState.next-heap-ref alloc) (readReg (LocState.regs s) Output) (readReg (LocState.regs s) Input1) s alloc))
+  exec-abstract-preserves-frame (instr-free-chain _ cf cl) s alloc =
+    cong current-frame (proj₂ (chain-alloc _ (AllocState.next-heap-ref alloc) (readReg (LocState.regs s) cf) (readReg (LocState.regs s) cl) s alloc))
   exec-abstract-preserves-frame (instr-ctrl _) s alloc = refl
   -- D527: a load or a store leaves the allocator as it is
   exec-abstract-preserves-frame (instr-load _ _) s alloc = refl
@@ -387,7 +388,8 @@ module InstrPrimitives {FS : FrameSemantics} where
   -- OCP-0003: Worklist instructions
   exec-abstract-preserves-frame (instr-sigop _)       s alloc = refl
   exec-abstract-preserves-frame instr-save-closure-reg   s alloc = refl
-  exec-abstract-preserves-frame (instr-alloc-heap _)     s alloc = refl
+  exec-abstract-preserves-frame (instr-alloc-heap ar _)     s alloc = refl
+  exec-abstract-preserves-frame (instr-list k)              s alloc = Once.CCC.Machine.ListOpKeeps.list-keepsᵃ current-frame (λ _ _ _ → refl) k s alloc
 
   -- Plan 0.30: trace-level frame preservation (mutual with the per-instr
   -- and dispatch versions). Folds the per-instruction guarantee along the
@@ -423,11 +425,12 @@ module InstrPrimitives {FS : FrameSemantics} where
   exec-abstract-preserves-saved instr-call-closure s alloc = refl
   exec-abstract-preserves-saved (instr-sigop _)       s alloc = refl
   exec-abstract-preserves-saved instr-save-closure-reg   s alloc = refl
-  exec-abstract-preserves-saved (instr-alloc-heap _)     s alloc = refl
+  exec-abstract-preserves-saved (instr-alloc-heap ar _)     s alloc = refl
   exec-abstract-preserves-saved (instr-free-heap _)      s alloc = refl
   exec-abstract-preserves-saved (instr-room _)           s alloc = refl
-  exec-abstract-preserves-saved (instr-free-chain _)     s alloc =
-    cong saved-frames (proj₂ (chain-alloc _ (AllocState.next-heap-ref alloc) (readReg (LocState.regs s) Output) (readReg (LocState.regs s) Input1) s alloc))
+  exec-abstract-preserves-saved (instr-list k)           s alloc = Once.CCC.Machine.ListOpKeeps.list-keepsᵃ saved-frames (λ _ _ _ → refl) k s alloc
+  exec-abstract-preserves-saved (instr-free-chain _ cf cl)   s alloc =
+    cong saved-frames (proj₂ (chain-alloc _ (AllocState.next-heap-ref alloc) (readReg (LocState.regs s) cf) (readReg (LocState.regs s) cl) s alloc))
 
   exec-trace-preserves-saved [] s alloc = refl
   exec-trace-preserves-saved (i ∷ is) s alloc with halted s

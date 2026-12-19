@@ -1,0 +1,72 @@
+-- SPDX-License-Identifier: AGPL-3.0-or-later
+-- Copyright (C) 2025-2026 Jonas Claesson
+
+-- Plan 0.159 C4: a tree of three children copied (two wait), each child alone and all; the copy and the original both read
+-- Expected: exit 209
+
+import I.Linux.Syscalls as S
+
+zeroI : Unit -> Int
+zeroI _ = 0
+
+leafT : Unit -> Mu (K Unit + Id * (K Int * (Id * Id)))
+leafT _ = In (inl unit)
+
+sumNode : Int * (Int * (Int * Int)) -> Int
+sumNode t = fst t + (fst (snd t) + (fst (snd (snd t)) + snd (snd (snd t))))
+
+sumT : Mu (K Unit + Id * (K Int * (Id * Id))) -> Int
+sumT = cata (case zeroI sumNode)
+
+-- the order-sensitive checksum: the copy is read in its order
+chkNode : Int * (Int * (Int * Int)) -> Int
+chkNode t = fst t * 2 + (fst (snd t) + (fst (snd (snd t)) * 3 + snd (snd (snd t)) * 5))
+
+chkT : Mu (K Unit + Id * (K Int * (Id * Id))) -> Int
+chkT = cata (case zeroI chkNode)
+
+-- the tree used twice: one use is a copy
+twice : Mu (K Unit + Id * (K Int * (Id * Id))) -> Int
+twice t = (chkT t * 3 + sumT t) % 101
+
+firstS : Mu (K Unit + Id * (K Int * (Id * Id))) -> Mu (K Unit + Id * (K Int * (Id * Id)))
+firstS t = In (inr (t, (3, (leafT unit, leafT unit))))
+
+first : Mu (K Unit + Id) -> Mu (K Unit + Id * (K Int * (Id * Id)))
+first = cata (case leafT firstS)
+
+secondS : Mu (K Unit + Id * (K Int * (Id * Id))) -> Mu (K Unit + Id * (K Int * (Id * Id)))
+secondS t = In (inr (leafT unit, (4, (t, leafT unit))))
+
+second : Mu (K Unit + Id) -> Mu (K Unit + Id * (K Int * (Id * Id)))
+second = cata (case leafT secondS)
+
+thirdS : Mu (K Unit + Id * (K Int * (Id * Id))) -> Mu (K Unit + Id * (K Int * (Id * Id)))
+thirdS t = In (inr (leafT unit, (5, (leafT unit, t))))
+
+third : Mu (K Unit + Id) -> Mu (K Unit + Id * (K Int * (Id * Id)))
+third = cata (case leafT thirdS)
+
+fullS : Mu (K Unit + Id * (K Int * (Id * Id))) -> Mu (K Unit + Id * (K Int * (Id * Id)))
+fullS t = In (inr (t, (7, (t, t))))
+
+full : Mu (K Unit + Id) -> Mu (K Unit + Id * (K Int * (Id * Id)))
+full = cata (case leafT fullS)
+
+run : Mu (K Unit + Id) -> Int
+run n = twice (first n) + twice (second n) + twice (third n) + twice (full n)
+
+stop : Int * Mu (K Unit + Id) -> Unit -> Int + Void
+stop p _ = inl (run (snd p) % 256)
+
+next : Int * Mu (K Unit + Id) -> Unit -> Void + Int * Mu (K Unit + Id)
+next p _ = inr (fst p - 1, In (inr (snd p)))
+
+step : Int * Mu (K Unit + Id) -> Int + Int * Mu (K Unit + Id)
+step p = case (next p) (stop p) (fst p == 0)
+
+build : Eff (Int * Mu (K Unit + Id)) Int
+build = ana step
+
+main : Eff Unit Void
+main = exit@S . (build . (\_ -> (8, In (inl unit))))

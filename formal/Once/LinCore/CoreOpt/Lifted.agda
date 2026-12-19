@@ -17,8 +17,8 @@
 -- ★ G4 (plan 0.159 T4d): this pass is no longer only `CoreOpt.Rewrite`'s. A composite whose
 -- head is not a many-use closure takes the known-tag rules (`CoreOpt.KnownTag.ktC`: a case
 -- after a producer of a known tag takes its arm), and a known closure's substituted body is
--- rewritten by them throughout (`kt`) before its grade is decided again. `CoreOpt.Rewrite.opt`
--- is no longer compiled (the driver's `--dump-core` prints this pass).
+-- rewritten by them throughout (`kt`) before its grade is decided again. (`CoreOpt.Rewrite`'s
+-- own `opt` was deleted; the driver's `--dump-core` prints this pass.)
 ------------------------------------------------------------------------
 
 open import Once.Spec.Numerics using (TargetNum)
@@ -29,9 +29,10 @@ open import Data.Maybe using (Maybe; just; nothing)
 import Data.Bool
 open import Data.Product using (Σ; _,_)
 open import Once.LinCore.Core.Syntax fmt
-open import Once.LinCore.CoreOpt.Rewrite fmt using (blk?; gd?; wordsOnly; KEnv; kωᶜ; kω; k⊗; sub)
+open import Once.LinCore.CoreOpt.Rewrite fmt using (blk?; gd?; wordsOnly; KEnv; kωᶜ; kω; k⊗; sub; WalkV; wv-L; wv-N; wv-no; walkV; reroundL; reroundN; keepL; keepN)
 open import Once.LinCore.CoreOpt.KnownTag fmt using (CompV; cv-lamω; compV; ktC; kt)
-open import Once.LinCore.CoreOpt.KnownClosure fmt using (Ev; lv-id; betaE; evAt; at-tail; at-fuse; fd?; here)
+open import Once.LinCore.CoreOpt.KnownClosure fmt using (Ev; lv-id; betaE; at-tail; at-fuse; fd?; here)
+open import Once.LinCore.CoreOpt.AccLoop fmt using (accAt)
 open import Once.LinCore.CoreOpt.ExpMap fmt using (mp?; expMap)
 
 ------------------------------------------------------------------------
@@ -133,6 +134,13 @@ optV f q v             = ktC f q v
 
 optComp f q = optV f q (compV f)
 
+-- a loop: a list walk over its rewritten parts, the walk kept (`Rewrite.reroundL`: the round's skeleton is
+-- fixed structure; the rewrites belong inside its parts); any other loop over its rewritten round
+optIt : ∀ {Γ E A B} (f : Tm Γ E A (B ⊕t A)) (β : Blk f) → WalkV β → Tm Γ E A B
+optIt _ _ (wv-L {nc = nc} {st = st} βn βs) = keepL βn βs (reroundL (opt nc) (opt st))
+optIt _ _ (wv-N {nc = nc} {st = st} βn βs) = keepN βn βs (reroundN (opt nc) (opt st))
+optIt f β wv-no                            = iter′ f β (opt f)
+
 opt (f ∘l g)       = optComp (opt f) (opt g)
 opt (f ⊗l g)       = opt f ⊗l opt g
 opt (lcase f g)    = lcase (opt f) (opt g)
@@ -146,7 +154,7 @@ opt (bout f)       = bout (opt f)
 opt (llam b γ)     = lam′ b γ (opt b)
 opt (llamω b γ)    = lamω′ b γ (opt b)
 opt (llamωᶜ b₀ γ)  = lamωᶜ′ b₀ γ (opt b₀)
-opt (liter f β)    = iter′ f β (opt f)
+opt (liter f β)    = optIt f β (walkV β)
 {-# CATCHALL #-}
 opt t              = t
 
@@ -171,7 +179,7 @@ rootC : ∀ {Γ E A B C} (f : Tm Γ E B C) (g : Tm Γ E A B) → Maybe (Ev lv-id
 rootC f g (just e) = betaE e
 rootC f g nothing  = root f ∘l g
 
-rootBy _ (rv-∘ f g)    = rootC f g (evAt at-tail lv-id f g)
+rootBy _ (rv-∘ f g)    = rootC f g (accAt at-tail lv-id f g)
 rootBy _ (rv-case f g) = lcase (root f) (root g)
 rootBy t rv-other      = t
 

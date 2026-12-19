@@ -110,7 +110,7 @@ import Once.Adequacy.ArchCorrectness.FlatCore.CompiledCorrespondence as CC
 import Once.Adequacy.ArchCorrectness.FlatCore.RunLow as RL
 private
   module CFC = FC FS word-bytes word-eq P roles State xreg (Machine.load M) xhalted heap-base
-    using (HeapView; module HeapView; enc-sv)
+    using (HeapView; module HeapView; enc-sv; regs-off)
   module CCC = CC o FS word-bytes word-eq P roles State xreg (Machine.load M) xhalted heap-base link-claim
                  xpc Program compile-trace find-label blk-off blk-len exec modulus
     using (CompiledCorr; module CompiledCorr)
@@ -122,7 +122,7 @@ private
   module X = EX o FS M κ tn roles xreg word-eq xhalted heap-base sp-is saved align limit owned below
     using (module Caller)
   module AAo = AA FS M κ tn roles xreg word-eq xhalted heap-base using (argument-asked; argument-read)
-  module RLo = RL o FS word-bytes word-eq using (RunLow; sigop-gated; sigop-decodes)
+  module RLo = RL o FS word-bytes word-eq using (RunLow; sigop-gated; sigop-decodes; run-ptr-bounds)
 open CFC using (HeapView; enc-sv)
 open CCC using (CompiledCorr)
 open import Once.Adequacy.ArchCorrectness.FlatCore.ExternalMove M κ roles xreg using (Moved; module Moved)
@@ -219,7 +219,8 @@ module _ {hv : HeapView} {prog fs} {s s₁ : State} {X} {b : BTy} (si : SigOpInf
     ; callee  = callee
     ; found   = found
     ; tracked = tracked
-    ; asks    = C.asks fits (AAo.argument-asked (CCC.CompiledCorr.dataCorr cc) C.in-ok (Moved.mo-arg mv) (Moved.mo-mem mv) (baseA si) C.arg-range (proj₂ D))
+    ; asks    = C.asks fits (AAo.argument-asked (CCC.CompiledCorr.dataCorr cc) C.in-ok (Moved.mo-arg mv) (Moved.mo-mem mv)
+                   (CFC.regs-off (CCC.CompiledCorr.dataCorr cc) (RLo.run-ptr-bounds prog fs rl)) (baseA si) C.arg-range (proj₂ D))
     ; top     = C.top
     ; corr    = cc
     ; frames  = C.frames
@@ -245,4 +246,5 @@ module _ {hv : HeapView} {prog fs} {s s₁ : State} {X} {b : BTy} (si : SigOpInf
 
   -- ★ the event's argument is held
   held : Held fs s₁ si
-  held = C.arg-range , D , λ a bt g d → AAo.argument-read (CCC.CompiledCorr.dataCorr cc) C.in-ok (Moved.mo-arg mv) (Moved.mo-mem mv) a bt g d
+  held = C.arg-range , D , λ a bt g d → AAo.argument-read (CCC.CompiledCorr.dataCorr cc) C.in-ok (Moved.mo-arg mv) (Moved.mo-mem mv)
+                   (CFC.regs-off (CCC.CompiledCorr.dataCorr cc) (RLo.run-ptr-bounds prog fs rl)) a bt g d

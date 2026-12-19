@@ -41,6 +41,7 @@ open import Once.IR.Semantics.Trace using (FFIAnswers)
 open import Once.LinCore.Core.FlatTypes using (Base; ⟦_⟧b; Lit)
 open import Once.CCC.FrameSemantics using (FrameSemantics)
 open import Once.CCC.Machine.SMCore using (StoredValue; AbstractInstr; AllocState; module AllocState; LocState; module LocState; SV-Code)
+open import Once.CCC.Machine.SavedFrames using (savedOf)
 open import Once.CCC.Label using (e-thunk)
 
 module Once.LinCore.VCode.Sim.Land.NuCopy
@@ -74,7 +75,7 @@ import Once.LinCore.VCode.Sim.Trampoline
 import Once.LinCore.VCode.Machine.CellCall
 import Once.LinCore.VCode.Machine.CellOpen
 import Once.LinCore.VCode.Trace.CellCall
-import Once.LinCore.VCode.Sim.Land.OneShotCall
+import Once.LinCore.VCode.Sim.Land.CellKit
 
 module LN {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
           (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → ℕ)
@@ -94,38 +95,19 @@ module LN {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   open Once.LinCore.VCode.Sim.FreeKeepsWords.N fmt ans bw {FS} U wordOf ldConst using (envN-frame; stkN-frame)
   open Once.LinCore.VCode.Sim.FreeKeepsReturnStack.K fmt ans bw {FS} ds f ldConst fr wordOf using (kr-frame; off[]; offE[]; offS[]; offR[])
   open Once.LinCore.VCode.Sim.Base.Relation.BR fmt ans bw {FS} ds f ldConst fr wordOf using (BaseR; base; module L)
-  open Once.LinCore.VCode.Sim.Trampoline.Copy fmt ans bw {FS} ds f ldConst fr wordOf using (xsC; rsC; qsC; gC; trampC-eq; entryC; codeTC; FC; FCm; LtC; atC; belowC)
+  open Once.LinCore.VCode.Sim.Trampoline.Copy fmt ans bw {FS} ds f ldConst fr wordOf using (xsC; gC; trampC-eq; entryC; codeTC; stC; LtC; atC; belowC; retTC)
   open Once.LinCore.VCode.Machine.CellCall.CC fmt ans bw {FS} U ncty wordOf ldConst fr P using (cell-call; callM; frm-call)
   open Once.LinCore.VCode.Machine.CellOpen.CO fmt ans bw {FS} U ncty wordOf ldConst fr P using (open-keep)
-  open Once.LinCore.VCode.Sim.Land.OneShotCall.LI fmt ans bw {FS} ds f ldConst fr wordOf P using (OTfn)
   open L P using (Land; land)
+  open Once.LinCore.VCode.Sim.Land.CellKit.CK fmt ans bw {FS} ds f ldConst fr wordOf P using (OTfn; hd-get; up-fresh; rebase; nd-lem)
   open Lowering U ncty using (recloseIs; nth)
-  open Once.LinCore.VCode.Trace.CellCall.CT fmt ans bw {FS} U ncty wordOf ldConst fr P using (tr-cell; tr-ldN; callOK-cell; retF-of; retC-seqI; ≡ᵇ-eq)
+  open Once.LinCore.VCode.Trace.CellCall.CT fmt ans bw {FS} U ncty wordOf ldConst fr P using (tr-cell; tr-ldN; callOK-cell)
 
   private
-    up-fresh : ∀ w c → c ≤ proj₂ (freshV w c)
-    up-fresh w c = subst (c ≤_) (sym (freshV-end w c)) (m≤n+m c w)
-
-    -- the base, moved back along the machine's run (the run an opaque equation: no whnf of it)
-    rebase : ∀ {sh U′} {c : Codeᴵ sh U′} {r : Ret U′ T₀} {m n} {σ₁ σ₂ : VState} {k₀}
-           → σ₁ ≡ σ₂ → (V : VRelated c r m n σ₂) → HFree c
-           → (∀ {h} → InvH m r n h → Inj (VRelated.v-θ V) h) → HFreeR r → FrameOK σ₂ → BaseR c r m n σ₁ k₀
-    rebase refl V hf ij hfr fok = base V hf ij hfr fok
-
-    -- the prologue's facts, over the width only (not elaborated in the landing's context)
-    nd-lem : ∀ w → All (λ d → ¬ 0 ≡ d) (xsC w)
-    nd-lem w = Data.List.Relation.Unary.All.map (λ le → <⇒≢ le) (freshV-ge w 1)
-
     -- the run: the call, then the prologue (over an abstract count: no unfolding of `stepsS`)
     run-eq : ∀ N (σ τ τ′ σ₂ : VState) → Machine.stepS {FS} {ℕ} Data.Nat._≟_ ldConst fr P σ ≡ τ → τ ≡ τ′
            → stepsS P N τ′ ≡ σ₂ → stepsS P (suc N) σ ≡ σ₂
     run-eq N σ τ τ′ σ₂ s₁ e₁ r = trans (cong (stepsS P N) (trans s₁ e₁)) r
-
-    hd-get : ∀ (e : Env) ns {w ws} → gets e ns ≡ just (w ∷ ws) → e (hd ns) ≡ just w
-    hd-get e []       ()
-    hd-get e (n ∷ ns) g =
-      let (w′ , ws′ , eq , en , _) = gets-∷ e n ns g
-      in trans en (cong just (sym (Data.List.Properties.∷-injectiveˡ eq)))
 
   ----------------------------------------------------------------------
   -- ★★ a ν's copy
@@ -197,12 +179,7 @@ module LN {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
       -- ★ (D744) the trace: the cell call (its arity, its one result), then the prologue
       ar : length (ptr ∷ []) ≡ length (VFun.params gT)
       ar = refl
-      bq : VFun.blocks gT ≡ []
-      bq = refl
-      rt = retF-of gT (length rs₀) _ bq (entryC X j mF)
-             (trans (retC-seqI (just (length rs₀)) (ldN 0 hdr xs) _)
-                    (trans (retC-seqI (just (length rs₀)) (recloseIs 0 w (rsC w) (qsC w)) _)
-                           (≡ᵇ-eq 1 (length rs₀) (sym (freshV-len 1 c₀)))))
+      rt = retTC X mo mF
       OKc = callOK-cell e (mem s al) (hd nc) 2 nc rs₀ ι (tl j) gT w (ptr ∷ []) ep (s≤s z≤n) (s≤s (s≤s z≤n))
                         hw (proj₁ (proj₂ lb)) fg gV ar rt
       TR = tr-cell fb₀ bl₀ cK sk e (mem s al) (hd nc) 2 nc rs₀
@@ -250,12 +227,12 @@ module LN {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
       W′ : VRelated (call (kcopy X) ⨾ epop ⨾ reclose ⨾ end) (frm k es₀ os r) m₂′ n σ₂
       W′ = record
         { v-θ    = θ
-        ; v-pt   = vp-low (r-tr gT (FCm X mF)) (LtC X C mo)
+        ; v-pt   = vp-low (r-tr gT (stC X j mF)) (LtC X C mo)
         ; v-here = sym (atC X C mo) , refl , refl
                  , ( ((wx , gx , vv-frame fmT (off[] p) vx) , ((ptr ∷ [] , g0 , vv-frame fmT (off[] v) cellV) , tt))
                    , (([] , refl , vone) , tt))
                  , belowC X C
-        ; v-kr   = kr-call ρ L′ hf hb refl
+        ; v-kr   = kr-call ρ L′ hf hb (rsm-at refl)
                      (envN-frame fmT (nc ∷ en) es₀ (offE[] es₀) ((ptr ∷ [] , gV , cellV) , pe))
                      (stkN-frame fmT ns₀ os (offS[] os) pOs)
                      c₀ refl (bc , be) bOs
@@ -268,7 +245,7 @@ module LN {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
       FOK = ( (subst (1 ≤_) (sym (Frm.a-next fmT)) (proj₁ nx)
               , λ y le → trans (Frm.a-free fmT y []) (proj₂ nx y (subst (_≤ y) (Frm.a-next fmT) le)))
             , cong AllocState.frame-slots AL
-            , subst (λ z → SavedOK z st₁) (sym (cong AllocState.saved-frames AL)) (fsl , so) )
+            , subst (λ z → SavedOK z st₁) (sym (cong savedOf AL)) (fsl , so) )
       -- the image: the call (a temporary), then the view (a read)
       inH = InvI.i-h inv
       inv₁ = proj₂ (inv-stepH stp inH)

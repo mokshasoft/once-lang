@@ -4,25 +4,18 @@
 ------------------------------------------------------------------------
 -- Once.LinCore.VCode.Apex.OwedInstance (was `VOwedApex`, T4b) — plan 0.159 R2b: ★ THE INSTANCE'S FACTS that
 -- `VCode.Sim.Base.Assembly.BB.Owed` asks at the apex, for the concrete instance: the program
--- `VCode.Lowering.FindFunction.FB.Prog` (main, then `ProgramV.funsOf`'s functions), the emission's
--- sizing `VCode.Compile.Emit.Emit.frOf`, and main's start memory after the emission's
--- first instruction (`c-start`, over master's start state).
+-- `VCode.Lowering.FindFunction.FB.Prog` (main, then `ProgramV.funsOf`'s functions) and main's start memory after the
+-- emission's first instruction (`c-start`, over master's start state). (Route 1: the sizing is the emission's,
+-- `Apex.Instance.I.fr`, its fit `Machine.FrameOf.fit-frOf`.)
 --
---   * `o-made` (D736): every function of the program is `mkFun`'s
---     (`made-prog`), by refl per builder.
---   * `o-fr` (D541/D736): the emission's sizing covers a made function's
---     reservation (`made-frOf`): the buffer `bufOf` bounds every sigop's
---     need (`needC-le`, `needB-le`). As stated in `Owed` (∀ g, made or
---     not) it is false at `frOf` (`frOf-not-all`): the field must take
---     `Made g` (see the result's wiring).
 --   * `o-run₀`, `o-start-log`, `o-fs₀` (D721/D722/D728/D729): at the start
---     memory `Start.m₀`, by refl.
---   * `arch`'s register add (`MonoidArch.rx`) at a frame of two slots or more
---     (`Rx.rx2`); every `frOf` frame has two (`frOf-2`).
+--     memory `Start.m₀`, by refl; `start-at`: it is the emission's start (`Emit.Start.Start.v₀`).
+--   * `arch`'s register add (`MonoidArch.rx`): a word SigOp, at any frame (`Rx.rxW`, route 1).
 ------------------------------------------------------------------------
 
 {-# OPTIONS --guardedness #-}
 
+import Once.Spec.Name
 open import Data.Nat using (ℕ; suc; _+_; _≤_; _<_; _⊔_; _<ᵇ_; z≤n; s≤s)
 import Data.Nat
 import Data.Bool
@@ -33,6 +26,7 @@ open import Data.List.Relation.Unary.All using (All; []; _∷_)
 open import Data.List.Relation.Unary.All.Properties using (++⁺)
 open import Data.Maybe.Base using (Maybe; just; nothing)
 open import Data.Product.Base using (_×_; _,_; proj₁; proj₂)
+open import Data.Sum.Base using (inj₁)
 open import Data.Unit.Base using (tt)
 open import Relation.Nullary.Negation.Core using (¬_)
 open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; subst)
@@ -58,7 +52,7 @@ module Once.LinCore.VCode.Apex.OwedInstance
 open import Once.LinCore.Core.Syntax fmt using (One; Defs; LTm; Sig; sig; LF∙; μt)
 open import Once.LinCore.Core.Values fmt bw using (wsz)
 import Once.LinCore.VCode.Compile.FrameSize
-open import Once.LinCore.VCode.Syntax fmt using (VFun; vfun; module VFun; VBlock; module VBlock; _⨾_; jmp; brt; ret; leave; vmov; vld; vst; vaddr; valloc; vfree; vlit; vtag; vcode; vop; vnz; vcall; vcallc; vfreec; module Step)
+open import Once.LinCore.VCode.Syntax fmt using (VFun; vfun; module VFun; VBlock; module VBlock; _⨾_; jmp; brt; ret; leave; vmov; vld; vst; vaddr; valloc; vfree; vlit; vtag; vcode; vop; vnz; vz; vcall; vcallc; vfreec; module Step; vcallt; vpush; vpop; vpushz; vkeep; vtake; vgive; vbump; vbumpt; vfits; vroom)
 open import Once.LinCore.VCode.Compile.Lower fmt bw using (needC; needB; needOp; module Lowering; module ProgramV; cellW; muLay; flatK?)
 open import Once.LinCore.Image.Universe fmt bw using (allK; univ; module ProgramW; module In; Univ; module Univ; cty)
 open import Once.SourcePath using (SrcPath)
@@ -71,135 +65,19 @@ open import Once.LinCore.CoreOpt.Recognise.Table fmt using (isOp; isOp-inv)
 open import Once.LinCore.CoreOpt.IsAdd fmt using (IsAdd; add-01; add-10)
 open import Once.LinCore.VCode.Layers fmt ans bw using (locOf)
 import Once.LinCore.VCode.Compile.Emit
-import Once.LinCore.VCode.Image.FunctionsWalk
 import Once.LinCore.VCode.Machine.FrameCoversCode
 import Once.LinCore.VCode.Sim.Relation
 import Once.LinCore.VCode.Sim.Base.MainEnd
+import Once.LinCore.VCode.Emit.Start
+import Once.LinCore.VCode.Compile.Lower
 import Once.LinCore.VCode.Emit.RegisterResidue
 import Once.LinCore.VCode.Emit.RegisterSigop
 import Once.LinCore.VCode.Arm.Monoid.Op
 import Once.LinCore.VCode.Arm.Monoid.Loop
 
 ------------------------------------------------------------------------
--- ★ o-fr: the emission's sizing covers a made function's reservation
+-- ★ o-fr: the lowering's sizing covers every function's reservation, and has the two slots the register add reads
 ------------------------------------------------------------------------
-
-module Fr (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : RegOps) (free : EntryId → Bool) where
-  open Once.LinCore.VCode.Compile.Emit.Emit fmt ldConst k ro using (sizeC; sizeBs; sizeF; bufOf; bufI; maxN)
-  open Once.LinCore.VCode.Compile.Emit.Emit.Prog fmt ldConst k ro free using (frOf)
-
-  private
-    if-le : ∀ (b : Bool) a r → (if b then suc a else 0) ≤ suc (a + r)
-    if-le true  a r = s≤s (m≤m+n a r)
-    if-le false a r = z≤n
-
-    op-le : ∀ s a r → needOp s a r ≤ suc (a + r)
-    op-le s a r = ⊔-lub (⊔-lub (s≤s z≤n) (n≤1+n (a + r))) (if-le _ a r)
-
-    rest : ∀ c b → needC c ≤ suc (proj₂ (sizeC c)) → needC c ≤ suc (b ⊔ proj₂ (sizeC c))
-    rest c b ih = ≤-trans ih (s≤s (m≤n⊔m b (proj₂ (sizeC c))))
-
-  -- a code's sigop need: at most one past its buffer
-  needC-le : ∀ c → needC c ≤ suc (proj₂ (sizeC c))
-  needC-le (vop s as rs ⨾ c) =
-    ⊔-lub (≤-trans (op-le s (length as) (length rs)) (s≤s (m≤m⊔n (length as + length rs) (proj₂ (sizeC c))))) (rest c (length as + length rs) (needC-le c))
-  needC-le (i@(vmov _ _) ⨾ c)         = rest c (bufI i) (needC-le c)
-  needC-le (i@(vld _ _ _) ⨾ c)        = rest c (bufI i) (needC-le c)
-  needC-le (i@(vst _ _ _) ⨾ c)        = rest c (bufI i) (needC-le c)
-  needC-le (i@(vaddr _ _ _) ⨾ c)      = rest c (bufI i) (needC-le c)
-  needC-le (i@(valloc _ _) ⨾ c)       = rest c (bufI i) (needC-le c)
-  needC-le (i@(vfree _ _) ⨾ c)        = rest c (bufI i) (needC-le c)
-  needC-le (i@(vfreec _ _ _) ⨾ c)     = rest c (bufI i) (needC-le c)
-  needC-le (i@(vlit _ _) ⨾ c)         = rest c (bufI i) (needC-le c)
-  needC-le (i@(vtag _ _) ⨾ c)         = rest c (bufI i) (needC-le c)
-  needC-le (i@(vcode _ _) ⨾ c)        = rest c (bufI i) (needC-le c)
-  needC-le (i@(vnz _ _) ⨾ c)          = rest c (bufI i) (needC-le c)
-  needC-le (i@(vcall _ _ _) ⨾ c)      = rest c (bufI i) (needC-le c)
-  needC-le (i@(vcallc _ _ _ _) ⨾ c)   = rest c (bufI i) (needC-le c)
-  needC-le (jmp l as)                 = z≤n
-  needC-le (brt t l₀ a₀ l₁ a₁)        = z≤n
-  needC-le (ret xs)                   = z≤n
-  needC-le leave                      = z≤n
-
-  -- the blocks' accumulator, one block on
-  nxt : VBlock ℕ → ℕ × ℕ → ℕ × ℕ
-  nxt b acc = ( maxN (VBlock.params b) ⊔ proj₁ (sizeC (VBlock.body b)) ⊔ proj₁ acc
-              , length (VBlock.params b) ⊔ proj₂ (sizeC (VBlock.body b)) ⊔ proj₂ acc )
-
-  acc-le : ∀ bs acc → proj₂ acc ≤ proj₂ (sizeBs bs acc)
-  acc-le []       acc = ≤-refl
-  acc-le (b ∷ bs) acc =
-    ≤-trans (m≤n⊔m (length (VBlock.params b) ⊔ proj₂ (sizeC (VBlock.body b))) (proj₂ acc)) (acc-le bs (nxt b acc))
-
-  private
-    body-le : ∀ b bs acc → needC (VBlock.body b) ≤ suc (proj₂ (sizeBs bs (nxt b acc)))
-    body-le b bs acc =
-      ≤-trans (needC-le (VBlock.body b))
-        (s≤s (≤-trans (m≤n⊔m (length (VBlock.params b)) (proj₂ (sizeC (VBlock.body b))))
-               (≤-trans (m≤m⊔n (length (VBlock.params b) ⊔ proj₂ (sizeC (VBlock.body b))) (proj₂ acc)) (acc-le bs (nxt b acc)))))
-
-  needB-le : ∀ bs acc → needB bs ≤ suc (proj₂ (sizeBs bs acc))
-  needB-le []       acc = z≤n
-  needB-le (b ∷ bs) acc = ⊔-lub (body-le b bs acc) (needB-le bs (nxt b acc))
-
-  -- the entry's accumulator
-  acc₀ : VFun ℕ → ℕ × ℕ
-  acc₀ g = (maxN (VFun.params g) ⊔ proj₁ (sizeC (VFun.entry g)) , length (VFun.params g) ⊔ proj₂ (sizeC (VFun.entry g)))
-
-  private
-    entry-le : ∀ g → needC (VFun.entry g) ≤ suc (proj₂ (sizeF g))
-    entry-le g =
-      ≤-trans (needC-le (VFun.entry g))
-        (s≤s (≤-trans (m≤n⊔m (length (VFun.params g)) (proj₂ (sizeC (VFun.entry g)))) (acc-le (VFun.blocks g) (acc₀ g))))
-
-    -- the buffer's slot and the save slot, in the frame's need, and so in the rounded frame
-    buf-le : ∀ g → suc (bufOf g) ≤ frOf g
-    buf-le g = ≤-trans (m≤m+n (suc (bufOf g)) _)
-                       (Once.LinCore.VCode.Compile.FrameSize.round-≥ (Once.LinCore.VCode.Compile.Emit.Emit.Prog.alignOf fmt ldConst k ro free g) (VFun.retw g) _)
-
-    top-le : ∀ g → suc (proj₂ (sizeF g)) ≤ frOf g
-    top-le g = ≤-trans (s≤s (m≤n⊔m 1 (proj₂ (sizeF g)))) (buf-le g)
-
-  -- ★ (D541/D736) a function made as VLower makes it (`VCode.Machine.FrameCoversCode.Made`, unfolded): the emission's frame covers its reservation
-  made-frOf : ∀ g → VFun.frame g ≡ 1 ⊔ (needC (VFun.entry g) ⊔ needB (VFun.blocks g)) → VFun.frame g ≤ frOf g
-  made-frOf g mg =
-    ≤-trans (≤-reflexive mg)
-      (≤-trans (⊔-lub (s≤s z≤n) (⊔-lub (entry-le g) (needB-le (VFun.blocks g) (acc₀ g)))) (top-le g))
-
-  -- every emitted frame has the buffer's slot and the save slot: two at least
-  frOf-2 : ∀ g → 2 ≤ frOf g
-  frOf-2 g = ≤-trans (s≤s (m≤m⊔n 1 (proj₂ (sizeF g)))) (buf-le g)
-
-  -- ★ `Owed.o-fr` as stated (every function, made or not) is FALSE at `frOf`: the emission's sizing
-  -- reads the code, not the field `VFun.frame`; a function whose field exceeds it is a counterexample
-  private
-    g-at : ℕ → VFun ℕ
-    g-at N = vfun (e-fn (nameOf 0)) N [] leave [] 1
-
-    fr-same : ∀ N → frOf (g-at N) ≡ frOf (g-at 0)
-    fr-same N = refl
-
-  frOf-not-all : ¬ (∀ g → VFun.frame g ≤ frOf g)
-  frOf-not-all h = 1+n≰n (subst (suc (frOf (g-at 0)) ≤_) (fr-same (suc (frOf (g-at 0)))) (h (g-at (suc (frOf (g-at 0))))))
-
-------------------------------------------------------------------------
--- ★ o-made: the program's functions are `mkFun`'s
-------------------------------------------------------------------------
-
-module Made {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
-            (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → ℕ) where
-  open ProgramW ds f (univ ds f) refl using (U; ncty; blocks-all)
-  open ProgramV ds f (univ ds f) refl using (funsOf; mainV)
-  open In U using (BIn)
-  open Once.LinCore.VCode.Machine.FrameCoversCode.F fmt bw {FS} ldConst fr using (Made)
-
-  -- (the walk over the program's functions: `VCode.Image.FunctionsWalk`)
-  made-funs : ∀ ks (es : All BIn ks) j → All Made (funsOf ks es j)
-  made-funs = Once.LinCore.VCode.Image.FunctionsWalk.Walk.q-funs fmt bw ds f Made (λ _ _ _ _ → refl)
-
-  -- ★★ o-made, at `Pv = VCode.Lowering.FindFunction.FB.Prog` (= `mainV ∷ funsOf (allK U) blocks-all 0`)
-  made-prog : All Made (mainV ∷ funsOf (allK U) blocks-all 0)
-  made-prog = refl ∷ made-funs (allK U) blocks-all 0
 
 ------------------------------------------------------------------------
 -- ★ o-run₀, o-start-log, o-fs₀: main's start memory
@@ -212,14 +90,14 @@ module Start {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   open ProgramV ds f (univ ds f) refl using (mainV)
   open FlatMachine {FS} using (FlatState; module FlatState; mkFlat; flat-exec-instr)
   open Step {FS} {ℕ} Data.Nat._≟_ ldConst using (Mem; mem; module Mem)
-  open Once.LinCore.VCode.Sim.Base.MainEnd.EB fmt ans bw {FS} ds f ldConst fr wordOf Pv using (vstart)
+  open Once.LinCore.VCode.Sim.Base.MainEnd.EB fmt ans bw {FS} ds f ldConst fr wordOf Pv using (vstart; vstart-at)
   open Once.LinCore.VCode.Sim.Relation.R fmt ans bw {FS} ds f ldConst fr wordOf using (FrameOK; Ctr)
 
   -- master's start (`Start.StartR.start-fs`): outside every frame, nothing in the heap or the log,
   -- the heap counter past the one ref master reserves
   start-fs : FlatState
   start-fs = mkFlat (mkLocState entry-regs (λ _ _ → nothing) (λ _ → nothing) false [] false false (λ _ → false))
-                    (mkAllocState entry-frame [] 0 0 1 (λ _ → 0) (λ _ → false)) 0
+                    (mkAllocState entry-frame [] 0 0 1 (λ _ → 0) (λ _ → false) []) 0
 
   -- the emission's first instruction (`VCode.Compile.Emit.Emit.progC`: `c-start (frOf mainF) start-stack-words`), at the sizing
   fs₁ : FlatState
@@ -228,6 +106,13 @@ module Start {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   -- ★ the VCode machine's start memory: the flat machine's after its first step
   m₀ : Mem
   m₀ = mem (FlatState.floc fs₁) (FlatState.falloc fs₁)
+
+  -- ★ (plan 0.159 route 1) the start is the emission's (`Emit.Start.Start.v₀`) at main = any universe equation's `mainV`
+  -- and this image (a user at another spelling of the universe instantiates `eV` only, D700)
+  start-at : ∀ V (eV : univ ds f ≡ V) (VP : List (VFun ℕ)) (k : ℕ) (ro : RegOps) (H : Once.Spec.Name.CanonicalName → ℕ)
+           → vstart m₀ ≡ Once.LinCore.VCode.Emit.Start.Start.v₀ fmt ans bw {FS} ldConst fr VP k ro H image
+                           (Once.LinCore.VCode.Compile.Lower.ProgramV.mainV fmt bw ds f V eV) entry-frame entry-regs
+  start-at .(univ ds f) refl VP k ro H = vstart-at (univ ds f) refl m₀
 
   o-run₀ : LocState.halted (locOf {FS} ldConst fr (vstart m₀)) ≡ false
   o-run₀ = refl
@@ -244,7 +129,7 @@ module Start {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   fs₀-of m c e s = c , e , tt
 
 ------------------------------------------------------------------------
--- ★ arch's register add (`VCode.Sim.Step.FoldCall.MonoidArch.rx`) at a frame of two slots or more
+-- ★ arch's register add (`VCode.Sim.Step.FoldCall.MonoidArch.rx`): a word SigOp, at any frame (route 1)
 ------------------------------------------------------------------------
 
 module Rx {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S) ∈ Univ.cts U)
@@ -252,39 +137,23 @@ module Rx {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
           (Pv : List (VFun ℕ)) (k : ℕ) (ro : RegOps) where
   open Once.LinCore.VCode.Arm.Monoid.Loop.L fmt ans bw {FS} U ncty wordOf ldConst fr Pv using (argsOf)
   open Step {FS} {ℕ} Data.Nat._≟_ ldConst using (Mem; module Mem; kind; k-reg)
-  open Once.LinCore.VCode.Emit.RegisterResidue fmt {FS} using (module RegExOf)
-  open RegExOf ldConst k ro 1 (e-fn (nameOf 0)) 0 (λ _ → 0) [] using (regEx)
   open Once.LinCore.VCode.Emit.RegisterSigop fmt {FS} using (module RegAns)
-  open RegAns ldConst using (RegEx)
+  open RegAns ldConst using (RegX)
 
   IntW : StoredValue FS → Set
   IntW = Once.LinCore.VCode.Arm.Monoid.Op.IntW fmt {FS} ldConst
 
   private
-    T-true : ∀ b → Data.Bool.T b → b ≡ true
-    T-true true _ = refl
+    -- the add, by its two forms, either operand order: a word SigOp, its argument decoding (route 1: at any frame)
+    rx-add : ∀ {A B} n (e : SigOpSem A B) bA cB → IsAdd e → ∀ (hf : Bool) x y (m : Mem)
+           → RegX (sig (mk-info' n e bA cB)) (argsOf hf (SV-Lit fits-int x) (SV-Lit fits-int y)) m
+    rx-add n _ (ST.b-* ST.b-Int ST.b-Int) ST.b-Int add-01 true  x y m = inj₁ (refl , refl)
+    rx-add n _ (ST.b-* ST.b-Int ST.b-Int) ST.b-Int add-01 false x y m = inj₁ (refl , refl)
+    rx-add n _ (ST.b-* ST.b-Int ST.b-Int) ST.b-Int add-10 true  x y m = inj₁ (refl , refl)
+    rx-add n _ (ST.b-* ST.b-Int ST.b-Int) ST.b-Int add-10 false x y m = inj₁ (refl , refl)
 
-    kind-int : (cB : ST.Base ST.∅ₖ (numtype-as-type NInt)) → kind cB ≡ k-reg
-    kind-int ST.b-Int = refl
-
-    win : ∀ (m : Mem) fsF → 2 ≤ fsF → AllocState.frame-slots (Mem.alloc m) ≡ fsF
-        → ∀ j′ → j′ < 2 → (j′ <ᵇ AllocState.frame-slots (Mem.alloc m)) ≡ true
-    win m fsF le refl j′ lt = T-true (j′ <ᵇ fsF) (<⇒<ᵇ (≤-trans lt le))
-
-    -- the add, by its two forms, either operand order
-    rx-add : ∀ {A B} n (e : SigOpSem A B) bA cB → IsAdd e
-           → FrameSemantics.fs-rsig FS (mk-info' n e bA cB) ≡ true
-           → ∀ (hf : Bool) x y (m : Mem) → LocState.halted (Mem.loc m) ≡ false
-           → (∀ j′ → j′ < 2 → (j′ <ᵇ AllocState.frame-slots (Mem.alloc m)) ≡ true)
-           → RegEx (sig (mk-info' n e bA cB)) (argsOf hf (SV-Lit fits-int x) (SV-Lit fits-int y)) m
-    rx-add n _ (ST.b-* ST.b-Int ST.b-Int) cB add-01 rs true  x y m hm bf = regEx _ _ m refl (kind-int cB) refl rs hm bf ≤-refl
-    rx-add n _ (ST.b-* ST.b-Int ST.b-Int) cB add-01 rs false x y m hm bf = regEx _ _ m refl (kind-int cB) refl rs hm bf ≤-refl
-    rx-add n _ (ST.b-* ST.b-Int ST.b-Int) cB add-10 rs true  x y m hm bf = regEx _ _ m refl (kind-int cB) refl rs hm bf ≤-refl
-    rx-add n _ (ST.b-* ST.b-Int ST.b-Int) cB add-10 rs false x y m hm bf = regEx _ _ m refl (kind-int cB) refl rs hm bf ≤-refl
-
-  -- ★ `MonoidArch.rx` with the frame's two slots assumed (the arch's fact: it computes the add inline)
-  rx2 : (rsig : ∀ e (s : Sig) → isOp e s ≡ true → FrameSemantics.fs-rsig FS (Sig.info s) ≡ true)
-      → ∀ e (s : Sig) (hf : Bool) (fsF : ℕ) (h a : StoredValue FS) (m : Mem) → 2 ≤ fsF → isOp e s ≡ true → IntW h → IntW a
-      → LocState.halted (Mem.loc m) ≡ false → AllocState.frame-slots (Mem.alloc m) ≡ fsF → RegEx s (argsOf hf h a) m
-  rx2 rsig plus (sig (mk-info' n e bA cB)) hf fsF h a m le iso (x , refl) (y , refl) hm fs =
-    rx-add n e bA cB (isOp-inv plus (sig (mk-info' n e bA cB)) iso) (rsig plus (sig (mk-info' n e bA cB)) iso) hf x y m hm (win m fsF le fs)
+  -- ★ `MonoidArch.rx`: the arch's add is a word SigOp (D816), so at any frame
+  rxW : ∀ e (s : Sig) (hf : Bool) (fsF : ℕ) (h a : StoredValue FS) (m : Mem) → isOp e s ≡ true → IntW h → IntW a
+      → LocState.halted (Mem.loc m) ≡ false → AllocState.frame-slots (Mem.alloc m) ≡ fsF → RegX s (argsOf hf h a) m
+  rxW plus (sig (mk-info' n e bA cB)) hf fsF h a m iso (x , refl) (y , refl) hm fs =
+    rx-add n e bA cB (isOp-inv plus (sig (mk-info' n e bA cB)) iso) hf x y m

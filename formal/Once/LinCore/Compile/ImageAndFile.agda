@@ -24,7 +24,12 @@ open import Once.Compile.Source using (CompiledSrc; module CompiledSrc)
 import Once.Compile.Source
 import Once.Spec.Name
 import Data.Nat
+import Data.Maybe
+open import Data.Maybe using (Maybe)
+import Once.LinCore.VCode.Syntax
 open import Once.CCC.Machine.SMCore using (AbstractTrace)
+import Once.LinCore.VCode.Compile.ZfJoin
+import Once.LinCore.VCode.Compile.LitFuse
 open import Once.CCC.Codegen.RoomChecks using (module Rooms)
 open import Once.Spec.Name using (CanonicalName)
 open import Once.Arith.Machine.IR using (ArithBlock)
@@ -32,7 +37,14 @@ open import Once.Target.Backend using (Backend; module Backend; file-table)
 open import Once.LinCore.Compile.Loader using (bw; ldConst)
 import Once.LinCore.Bridge.Program.Build
 import Once.LinCore.VCode.Compile.Lower
+import Once.LinCore.VCode.Compile.FreeFunctions
+import Once.LinCore.VCode.Compile.Accumulate
 import Once.LinCore.VCode.Compile.Emit
+import Once.LinCore.VCode.Compile.High
+import Once.LinCore.VCode.Show
+import Data.String
+import Data.List
+open import Data.List using (List; []; _∷_)
 import Once.LinCore.CoreOpt.Pipeline
 import Once.LinCore.Core.Syntax
 import Once.SigOp.Info
@@ -48,12 +60,15 @@ import Data.Product
 import Once.CCC.Codegen.AllocExpand
 import Once.CCC.Codegen.AllocExpandClasses
 
--- its arith blocks: its ops' own and their comparisons' (D464)
+-- its arith blocks: its ops' own and their comparisons' (D464); (D809) of the program the lowering receives, the
+-- core passes' (`CoreOpt.Pipeline`): the universe collects the bodies it calls (D808), so a block is a called op's
 blocksAt : List CompiledSrc → ∀ {T : Type} → T <: EffUU → List ArithBlock
 blocksAt tl pm =
   Once.LinCore.Image.ArithBlocks.imageBlocks fmt bw
-    (Once.LinCore.Image.Universe.univ fmt bw (Once.LinCore.Bridge.Program.Build.ETProg.defs (Once.LinCore.Bridge.Program.Build.exprTable fmt tl))
-      (Once.LinCore.Bridge.Program.Build.mainCore fmt (Once.LinCore.Bridge.Program.Build.ETProg.rs (Once.LinCore.Bridge.Program.Build.exprTable fmt tl)) pm))
+    (Once.LinCore.Image.Universe.univ fmt bw
+      (Once.LinCore.CoreOpt.Pipeline.coreDefs fmt (Once.LinCore.Bridge.Program.Build.ETProg.defs (Once.LinCore.Bridge.Program.Build.exprTable fmt tl)))
+      (Once.LinCore.CoreOpt.Pipeline.coreTm fmt (Once.LinCore.Bridge.Program.Build.ETProg.defs (Once.LinCore.Bridge.Program.Build.exprTable fmt tl))
+        (Once.LinCore.Bridge.Program.Build.mainCore fmt (Once.LinCore.Bridge.Program.Build.ETProg.rs (Once.LinCore.Bridge.Program.Build.exprTable fmt tl)) pm)))
 
 -- ★ D533: an image with its cells: inlined (`true`, `--inline-alloc`; D470: through the allocator's
 -- free lists, `--alloc`: `AllocExpandClasses.classes`) or the allocator a call, one routine per size
@@ -79,10 +94,37 @@ fileOfImage rooms B a inl im bs ex = Backend.file B (Rooms.room-checks rooms (of
 InlineOp : Set₁
 InlineOp = Once.CCC.Machine.SMCore.RegOps
 
+-- (plan 0.159) the arch's register ops at an allocator mode: an allocation may write any register in
+-- the inline mode only (`RegOps.alloc-any`; by call the routine answers in Output)
+-- (plan 0.159 C3: and whether the allocator has one list)
+isPool : Once.CCC.Codegen.AllocExpandClasses.Alloc → Bool
+isPool Once.CCC.Codegen.AllocExpandClasses.alloc-pool = true
+isPool Once.CCC.Codegen.AllocExpandClasses.alloc-slab = false
+
+opsAt : Bool → Once.CCC.Codegen.AllocExpandClasses.Alloc → InlineOp → InlineOp
+opsAt inl a io = record io { alloc-any = inl ; one-list = isPool a }
+
+-- ★ (plan 0.159 THE CLEANUP, D806) the lowering's program as it is: no VCode pass, no clean-up after it. `pick`: the
+-- loop forms taken (plan 0.159 C4; goes to the lowering's one shape decision, the cleanup's step 3).
+-- (D820: the free functions, plan 0.111, are those of the program emitted — its loop forms and the accumulating loops'
+-- entries in it — `FreeFunctions.freeSet` over what `pick` leaves; over the lowering's program a loop form, named as
+-- its block, and an entry, named past every block, were never free, so D817's `free ∧ bareAt` framed them)
+-- (opaque: a proof reads the pair it hands on, `VCode.Passes.Compiled.handed`, and never runs the choice)
+opaque
+  passB : ∀ {A : Set} → (List (Once.LinCore.VCode.Syntax.VFun fmt ℕ) → List (List (Once.LinCore.VCode.Syntax.VFun fmt ℕ)) → List (Once.LinCore.VCode.Syntax.VFun fmt ℕ))
+        → (Once.LinCore.VCode.Syntax.VFun fmt ℕ → List (Once.LinCore.VCode.Syntax.VFun fmt ℕ) → A)
+        → List (List (Once.LinCore.VCode.Syntax.VFun fmt ℕ)) → Once.LinCore.VCode.Syntax.VFun fmt ℕ → List (Once.LinCore.VCode.Syntax.VFun fmt ℕ) → A
+  passB pick k gs m fs = k m (pick fs gs)
+
 imageU : InlineOp → ℕ → ∀ {Γ} (ds : Once.LinCore.Core.Syntax.Defs fmt Γ) (f : Once.LinCore.Core.Syntax.LTm fmt Γ Once.LinCore.Core.Syntax.One Once.LinCore.Core.Syntax.One)
        → (U : Once.LinCore.Image.Universe.Univ fmt bw) → Once.LinCore.Image.Universe.univ fmt bw ds f ≡ U → AbstractTrace
 imageU io k ds f U e =
-  Once.LinCore.VCode.Compile.Emit.Emit.Prog.progC fmt ldConst k io (Once.LinCore.VCode.Compile.Lower.ProgramV.freeFns fmt bw ds f U e) (Once.LinCore.VCode.Compile.Lower.ProgramV.mainV fmt bw ds f U e) (Once.LinCore.VCode.Compile.Lower.ProgramV.vprog fmt bw ds f U e)
+  passB
+    (Once.LinCore.VCode.Compile.Emit.EmitAt.pickLoops fmt ldConst k io (λ _ → k))
+    (λ m fs → Once.LinCore.VCode.Compile.High.Search.progH fmt ldConst k io (Once.LinCore.VCode.Compile.FreeFunctions.freeSet fmt m fs) m fs)
+    (Once.LinCore.VCode.Compile.Accumulate.ProgramA.aloops fmt bw ds f U e)
+    (Once.LinCore.VCode.Compile.Accumulate.ProgramA.mainA fmt bw ds f U e)
+    (Once.LinCore.VCode.Compile.Accumulate.ProgramA.aprog fmt bw ds f U e)
 
 imageV : InlineOp → ℕ → ∀ {Γ} → Once.LinCore.Core.Syntax.Defs fmt Γ → Once.LinCore.Core.Syntax.LTm fmt Γ Once.LinCore.Core.Syntax.One Once.LinCore.Core.Syntax.One → AbstractTrace
 imageV io k ds f = imageU io k ds f (Once.LinCore.Image.Universe.univ fmt bw ds f) refl
@@ -106,8 +148,33 @@ univT et pm =
 
 -- ★ the `--report` text of the `--vcode` image over the sources `tl` (`Compile.Report.reportText` of
 -- `univT`, the universe `imageAtV`'s image is lowered from)
+
+-- PROTOTYPE (plan 0.159, debug): the simplified VCode of each function, after the report
+vcodeV : ∀ {Γ} → Once.LinCore.Core.Syntax.Defs fmt Γ → Once.LinCore.Core.Syntax.LTm fmt Γ Once.LinCore.Core.Syntax.One Once.LinCore.Core.Syntax.One → String
+vcodeV ds f = passB (λ fs gs → Data.List.concat (Data.List.zipWith (λ { f [] → f ∷ [] ; f (g ∷ hs) → g ∷ hs }) fs gs)) (λ m fs → "\n-- VCode\n" Data.String.++ sh m Data.String.++ Data.String.concat (Data.List.map sh fs))
+                (Once.LinCore.VCode.Compile.Accumulate.ProgramA.aloops fmt bw ds f (Once.LinCore.Image.Universe.univ fmt bw ds f) refl)
+                (Once.LinCore.VCode.Compile.Accumulate.ProgramA.mainA fmt bw ds f (Once.LinCore.Image.Universe.univ fmt bw ds f) refl)
+                (Once.LinCore.VCode.Compile.Accumulate.ProgramA.aprog fmt bw ds f (Once.LinCore.Image.Universe.univ fmt bw ds f) refl)
+  where
+    sh = Once.LinCore.VCode.Show.showF fmt
+
+vcodeT : Once.LinCore.Bridge.Program.Build.ETProg fmt → ∀ {T : Type} → T <: EffUU → String
+vcodeT et pm =
+  vcodeV (Once.LinCore.CoreOpt.Pipeline.coreDefs fmt (Once.LinCore.Bridge.Program.Build.ETProg.defs et))
+         (Once.LinCore.CoreOpt.Pipeline.coreTm fmt (Once.LinCore.Bridge.Program.Build.ETProg.defs et) (Once.LinCore.Bridge.Program.Build.mainCore fmt (Once.LinCore.Bridge.Program.Build.ETProg.rs et) pm))
+
+-- (which of its keys have a loop form)
+loopedV : ∀ {Γ} → Once.LinCore.Core.Syntax.Defs fmt Γ → Once.LinCore.Core.Syntax.LTm fmt Γ Once.LinCore.Core.Syntax.One Once.LinCore.Core.Syntax.One → List Bool
+loopedV ds f = Once.LinCore.VCode.Compile.Lower.ProgramV.looped fmt bw ds f (Once.LinCore.Image.Universe.univ fmt bw ds f) refl
+
+loopedT : Once.LinCore.Bridge.Program.Build.ETProg fmt → ∀ {T : Type} → T <: EffUU → List Bool
+loopedT et pm =
+  loopedV (Once.LinCore.CoreOpt.Pipeline.coreDefs fmt (Once.LinCore.Bridge.Program.Build.ETProg.defs et))
+          (Once.LinCore.CoreOpt.Pipeline.coreTm fmt (Once.LinCore.Bridge.Program.Build.ETProg.defs et) (Once.LinCore.Bridge.Program.Build.mainCore fmt (Once.LinCore.Bridge.Program.Build.ETProg.rs et) pm))
+
 reportAtV : List CompiledSrc → ∀ {T : Type} → T <: EffUU → String
-reportAtV tl pm = Once.LinCore.Compile.Report.reportText fmt bw (univT (Once.LinCore.Bridge.Program.Build.exprTable fmt tl) pm)
+reportAtV tl pm = Once.LinCore.Compile.Report.reportText fmt bw (univT (Once.LinCore.Bridge.Program.Build.exprTable fmt tl) pm) (loopedT (Once.LinCore.Bridge.Program.Build.exprTable fmt tl) pm)
+  Data.String.++ vcodeT (Once.LinCore.Bridge.Program.Build.exprTable fmt tl) pm
 
 imageAtV : InlineOp → ℕ → List CompiledSrc → ∀ {T : Type} → T <: EffUU → AbstractTrace
 imageAtV io k tl pm = imageT io k (Once.LinCore.Bridge.Program.Build.exprTable fmt tl) pm
@@ -120,17 +187,24 @@ expandV : Bool → Once.CCC.Codegen.AllocExpandClasses.Alloc → AbstractTrace �
 expandV true  a im = expandO a im
 expandV false a im = expandO a (Once.CCC.Codegen.AllocExpand.outline (Once.CCC.Codegen.AllocExpandClasses.dsizes im) im)
 
+-- ★ decision B: the file's passes: a literal added to an answer as part of its op (`VCode.Compile.LitFuse`, plan 0.159
+-- P1), then the compare with 0 the arithmetic before it made (`VCode.Compile.ZfJoin`), at the backend's memop flag
+-- (proved: `Apex.Arch.LitFuse`, `Apex.Arch.ZfJoin`)
+joinV : Backend → AbstractTrace → AbstractTrace
+joinV B im = Once.LinCore.VCode.Compile.ZfJoin.zfJoin (Once.CCC.Machine.SMCore.RegOps.mem-opnd (Backend.reg-ops B))
+               (Once.LinCore.VCode.Compile.LitFuse.Pass.fuse (Once.CCC.Machine.SMCore.RegOps.mem-opnd (Backend.reg-ops B)) (Backend.reg-ops B) (Backend.code-size B) im)
+
 -- ★ the file of an image `im` (`imageAtV`), its externs `ex`
 fileAtᵛ : (CanonicalName → ℕ) → (B : Backend) → Once.CCC.Codegen.AllocExpandClasses.Alloc → Bool → List CompiledSrc → ∀ {T : Type} → T <: EffUU
         → AbstractTrace → List String → Backend.File B
-fileAtᵛ rooms B a inl tl pm im ex = Backend.file B (Rooms.room-checks rooms (expandV inl a im)) (file-table (Backend.payload B) (blocksAt tl pm)) ex
+fileAtᵛ rooms B a inl tl pm im ex = Backend.file B (Rooms.room-checks rooms (expandV inl a (joinV B im))) (file-table (Backend.payload B) (blocksAt tl pm)) ex
 
 -- ★ D489 on the register lowering (`--unchecked`, plan 0.159 T5): the same file WITHOUT its room checks. OUTSIDE
 -- the proof: no theorem is about this file, and running out of memory (stack or cells) is not
 -- detected; the compiler says so when it writes one.
 fileAtᵛᵘ : (B : Backend) → Once.CCC.Codegen.AllocExpandClasses.Alloc → Bool → List CompiledSrc → ∀ {T : Type} → T <: EffUU
          → AbstractTrace → List String → Backend.File B
-fileAtᵛᵘ B a inl tl pm im ex = Backend.file B (expandV inl a im) (file-table (Backend.payload B) (blocksAt tl pm)) ex
+fileAtᵛᵘ B a inl tl pm im ex = Backend.file B (expandV inl a (joinV B im)) (file-table (Backend.payload B) (blocksAt tl pm)) ex
 
 -- ★ D500: where the program is not linear (`Linearity.Linear.sites`), by definition, at the program's
 -- lent-called closure types (D498: its universe's)

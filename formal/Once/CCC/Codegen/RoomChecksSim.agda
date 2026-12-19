@@ -99,7 +99,7 @@ module RoomSim {FS : FrameSemantics} (t : AbstractTrace) where
   open import Once.CCC.Machine.SMCore
     using ( instr-load; instr-store; mov-to-output; mov-to-input; load-from-slot; store-at-slot
           ; lea-slot; restore-input; instr-call-closure; instr-sigop; instr-load-const; instr-load-code-addr
-          ; instr-save-closure-reg; instr-load-tag-lit; instr-alloc-heap; instr-reg-op; out-nz; instr-ctrl
+          ; instr-save-closure-reg; instr-load-tag-lit; instr-alloc-heap; instr-reg-op; out-nz; out-z; r-dead; instr-ctrl
           ; instr-free-heap; instr-free-chain; r-sigop; c-branch-reg; load-at; store-at; addr-at; c-label; c-jmp; c-branch-tag-zero; c-entry; c-ret; c-call-fn; c-start; c-leave; SV-Ptr; SV-Tag; SV-Lit; SV-Code; readReg; Output; module LocState )
   open import Once.CCC.Label using (e-thunk; e-fn)
   open import Once.CCC.Machine.Locations using (AtDynamic; AtStack)
@@ -146,7 +146,7 @@ module RoomSim {FS : FrameSemantics} (t : AbstractTrace) where
            → Σ ℕ (λ p → (do-ret b (map ret-map rs) (lift fs (φ t (fpc fs))) ≡ lift (do-ret b rs fs) p)
                       × PcRel (fpc (do-ret b rs fs)) p)
     ret-to b fs []       = φ t (fpc fs) , refl , inj₁ refl
-    ret-to b fs (r ∷ rs) = land (b ≡ᵇ AllocState.frame-slots (falloc fs))
+    ret-to b fs (r ∷ rs) = land (FlatMachine.by-call {FS} (AllocState.marks (falloc fs)) Data.Bool.Base.∧ (b ≡ᵇ AllocState.frame-slots (falloc fs)))
       where
         land : ∀ tb → Σ ℕ (λ p → (ret-land tb (ret-map r) (map ret-map rs) (lift fs (φ t (fpc fs))) ≡ lift (ret-land tb r rs fs) p)
                                 × PcRel (fpc (ret-land tb r rs fs)) p)
@@ -179,6 +179,19 @@ module RoomSim {FS : FrameSemantics} (t : AbstractTrace) where
     save-lift fs true  = suc (φ t (fpc fs)) , refl , pcRel-after (fpc fs)
     save-lift fs false = suc (φ t (fpc fs)) , refl , pcRel-after (fpc fs)
 
+    -- plan 0.159: a push of a word in memory, by its test and its word; a pop, by the frame it is in
+    push-lift : ∀ (fs : FlatState) mt mw
+              → Σ ℕ (λ p → (push-if mt mw (lift fs (φ t (fpc fs))) ≡ lift (push-if mt mw fs) p) × PcRel (fpc (push-if mt mw fs)) p)
+    push-lift fs (just true)  mw       = suc (φ t (fpc fs)) , refl , pcRel-after (fpc fs)
+    push-lift fs (just false) (just v) = suc (φ t (fpc fs)) , refl , pcRel-after (fpc fs)
+    push-lift fs (just false) nothing  = φ t (fpc fs) , refl , inj₁ refl
+    push-lift fs nothing      mw       = φ t (fpc fs) , refl , inj₁ refl
+
+    pop-lift : ∀ (fs : FlatState) b r
+             → Σ ℕ (λ p → (pop-at b r (lift fs (φ t (fpc fs))) ≡ lift (pop-at b r fs) p) × PcRel (fpc (pop-at b r fs)) p)
+    pop-lift fs true  r = suc (φ t (fpc fs)) , refl , pcRel-after (fpc fs)
+    pop-lift fs false r = φ t (fpc fs) , refl , inj₁ refl
+
     -- the tag branch, by what its test found
     branch-at : ∀ (fs : FlatState) (n : _) (mb : Maybe Bool)
               → Σ ℕ (λ p → (do-branch-test mb n P′ (lift fs (φ t (fpc fs))) ≡ lift (do-branch-test mb n t fs) p)
@@ -187,6 +200,13 @@ module RoomSim {FS : FrameSemantics} (t : AbstractTrace) where
     branch-at fs n (just false) = suc (φ t (fpc fs)) , refl , pcRel-after (fpc fs)
     branch-at fs n (just true)  with jump-to fs (find-label t n)
     ... | p , e , r = p , trans (cong (λ z → do-jump z (lift fs (φ t (fpc fs)))) (find-label-room t n)) e , r
+
+    -- a direct call
+    call-lift : ∀ (fs : FlatState) (f : _)
+              → Σ ℕ (λ p → (do-call-at (find-entry P′ (e-fn f)) (lift fs (φ t (fpc fs))) ≡ lift (do-call-at (find-entry t (e-fn f)) fs) p)
+                         × PcRel (fpc (do-call-at (find-entry t (e-fn f)) fs)) p)
+    call-lift fs f = let (p , e , r) = call-to fs (find-entry t (e-fn f))
+                     in p , trans (cong (λ z → do-call-at z (lift fs (φ t (fpc fs)))) (find-entry-room t (e-fn f))) e , r
 
     -- `out-nz`, by the value it reads
     nz-at : ∀ (fs : FlatState) v
@@ -247,12 +267,21 @@ module RoomSim {FS : FrameSemantics} (t : AbstractTrace) where
   step-lift fs instr-call-closure       = sv-at fs (fclosure fs)
   step-lift fs i@(instr-sigop _) = on fs i refl refl
   step-lift fs instr-save-closure-reg = save-lift fs (Once.CCC.Machine.SMCore.regRd (floc fs) Once.CCC.Machine.SMCore.Input1)
-  step-lift fs i@(instr-alloc-heap _) = on fs i refl refl
+  step-lift fs i@(instr-alloc-heap _ _) = gated′ fs i (λ _ _ → refl)
+  step-lift fs i@(instr-reg-op out-z) = gated′ fs i (λ _ _ → refl)
+  step-lift fs i@(instr-reg-op (r-dead _)) = gated′ fs i (λ _ _ → refl)
   step-lift fs (instr-reg-op out-nz)    = nz-at fs (readReg (LocState.regs (floc fs)) Output)
+  step-lift fs i@(instr-reg-op (Once.CCC.Machine.SMCore.r-bit _)) = gated′ fs i (λ _ _ → refl)
+  step-lift fs i@(Once.CCC.Machine.SMCore.instr-list _) = gated′ fs i (λ _ _ → refl)
+  step-lift fs (instr-ctrl (Once.CCC.Machine.SMCore.c-push r)) = push-lift fs (just false) (Once.CCC.Machine.SMCore.opndWord (floc fs) (Once.CCC.Machine.SMCore.ro-reg r))
+  step-lift fs (instr-ctrl (Once.CCC.Machine.SMCore.c-keep r)) = push-lift fs (just false) (Once.CCC.Machine.SMCore.opndWord (floc fs) (Once.CCC.Machine.SMCore.ro-reg r))
+  step-lift fs (instr-ctrl (Once.CCC.Machine.SMCore.c-push-at r k)) = push-lift fs (tag-test (Once.CCC.Machine.SMCore.opndWord (floc fs) (Once.CCC.Machine.SMCore.ro-at r k))) (Once.CCC.Machine.SMCore.opndWord (floc fs) (Once.CCC.Machine.SMCore.ro-at r k))
+  step-lift fs (instr-ctrl (Once.CCC.Machine.SMCore.c-pop r)) = pop-lift fs (FlatMachine.pop-ok {FS} r (falloc fs)) r
+  step-lift fs (instr-ctrl (Once.CCC.Machine.SMCore.c-call-top f)) = call-lift fs f
   step-lift fs i@(instr-free-heap _) = gated′ fs i (λ _ _ → refl)
-  step-lift fs i@(instr-free-chain _) = gated′ fs i (λ _ _ → refl)
+  step-lift fs i@(instr-free-chain _ _ _) = gated′ fs i (λ _ _ → refl)
   step-lift fs i@(instr-reg-op (r-sigop _ _ _)) = gated′ fs i (λ _ _ → refl)
-  step-lift fs (instr-ctrl (c-branch-reg r z n)) = branch-at fs n (polar z (reg-test (floc fs) r))
+  step-lift fs (instr-ctrl (c-branch-reg r z n)) = branch-at fs n (polar z (reg-test (falloc fs) (floc fs) r))
   step-lift fs i@(instr-room _) = on fs i refl refl
   step-lift fs i@(instr-ctrl (c-label _)) = on fs i refl refl
   step-lift fs i@(instr-ctrl (c-entry _ _)) = on fs i refl refl
@@ -262,8 +291,7 @@ module RoomSim {FS : FrameSemantics} (t : AbstractTrace) where
   step-lift fs (instr-ctrl (c-jmp n)) with jump-to fs (find-label t n)
   ... | p , e , r = p , trans (cong (λ z → do-jump z (lift fs (φ t (fpc fs)))) (find-label-room t n)) e , r
   step-lift fs (instr-ctrl (c-branch-tag-zero n)) = branch-at fs n (tag-test (flat-read-tag (falloc fs) (floc fs)))
-  step-lift fs (instr-ctrl (c-call-fn f)) with call-to fs (find-entry t (e-fn f))
-  ... | p , e , r = p , trans (cong (λ z → do-call-at z (lift fs (φ t (fpc fs)))) (find-entry-room t (e-fn f))) e , r
+  step-lift fs (instr-ctrl (c-call-fn f)) = call-lift fs f
 
   ------------------------------------------------------------------------
   -- THE RUN NEVER FAULTS, with checks too (D367 carried across the pass). A run

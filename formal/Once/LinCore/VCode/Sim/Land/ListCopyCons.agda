@@ -32,6 +32,7 @@ open import Once.IR.Semantics.Trace using (FFIAnswers)
 open import Once.LinCore.Core.FlatTypes using (Base; ⟦_⟧b; Lit)
 open import Once.CCC.FrameSemantics using (FrameSemantics)
 open import Once.CCC.Machine.SMCore using (StoredValue; AbstractInstr; AllocState; module AllocState; LocState; module LocState)
+open import Once.CCC.Machine.SavedFrames using (savedOf)
 open import Once.CCC.Codegen.AllocExpandRen using (ref-of)
 
 module Once.LinCore.VCode.Sim.Land.ListCopyCons
@@ -143,8 +144,8 @@ module LL {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
       sl-of : ∀ (al a′ : AllocState {FS}) kO → a′ ≡ alN kO (alA cw al) → AllocState.frame-slots a′ ≡ AllocState.frame-slots al
       sl-of al a′ kO eq = trans (cong AllocState.frame-slots eq) (sl-alN kO (alA cw al))
 
-      sv-of : ∀ (al a′ : AllocState {FS}) kO → a′ ≡ alN kO (alA cw al) → AllocState.saved-frames a′ ≡ AllocState.saved-frames al
-      sv-of al a′ kO eq = trans (cong AllocState.saved-frames eq) (sv-alN kO (alA cw al))
+      sv-of : ∀ (al a′ : AllocState {FS}) kO → a′ ≡ alN kO (alA cw al) → savedOf a′ ≡ savedOf al
+      sv-of al a′ kO eq = trans (cong savedOf eq) (sv-alN kO (alA cw al))
 
       -- two runs and the point's code, one run
       eq-of : ∀ {σ σ₀ s₁ s₂ : VState} N₁ N₂ → σ ≡ σ₀ → stepsS P N₁ σ₀ ≡ s₁ → stepsS P N₂ s₁ ≡ s₂ → stepsS P (N₁ + N₂) σ ≡ s₂
@@ -301,7 +302,7 @@ module LL {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
         vvC = MM.Out.vv oC
         slC : AllocState.frame-slots (Mem.alloc m′) ≡ AllocState.frame-slots al
         slC = sl-of al (Mem.alloc m′) kO alk′
-        svC : AllocState.saved-frames (Mem.alloc m′) ≡ AllocState.saved-frames al
+        svC : savedOf (Mem.alloc m′) ≡ savedOf al
         svC = sv-of al (Mem.alloc m′) kO alk′
         lgC : LocState.ev-log (Mem.loc m′) ≡ LocState.ev-log (Mem.loc m)
         lgC = trans (MM.Out.lg oC) (EH.First.lg FR)

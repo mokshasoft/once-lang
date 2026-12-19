@@ -31,7 +31,7 @@ open import Relation.Binary.PropositionalEquality using (_≡_; refl; cong; tran
 open import Once.CCC.Machine.SMCore
   using (AbstractInstr; FlatCtrl; Room; instr-load; instr-store; instr-call-closure; instr-sigop;
          instr-save-closure-reg; instr-alloc-heap; instr-reg-op; instr-ctrl; instr-free-heap; instr-room;
-         instr-free-chain)
+         instr-free-chain; instr-list)
 
 -- a heap operation and its size in words (D633: a chain's, its blocks')
 data HeapOp : Set where
@@ -46,16 +46,18 @@ ctrl-of (instr-store _ _)      = nothing
 ctrl-of instr-call-closure     = nothing
 ctrl-of (instr-sigop _)        = nothing
 ctrl-of instr-save-closure-reg = nothing
-ctrl-of (instr-alloc-heap _)   = nothing
+ctrl-of (instr-alloc-heap _ _)   = nothing
 ctrl-of (instr-reg-op _)       = nothing
 ctrl-of (instr-free-heap _)    = nothing
 ctrl-of (instr-room _)         = nothing
-ctrl-of (instr-free-chain _)   = nothing
+ctrl-of (instr-free-chain _ _ _)   = nothing
+ctrl-of (instr-list _)   = nothing
 
 heap-of : AbstractInstr → Maybe HeapOp
-heap-of (instr-alloc-heap n)   = just (h-alloc n)
+heap-of (instr-alloc-heap _ n) = just (h-alloc n)
 heap-of (instr-free-heap n)    = just (h-free n)
-heap-of (instr-free-chain n)   = just (h-chain n)
+heap-of (instr-free-chain n f l)   = just (h-chain n)
+heap-of (instr-list _)       = nothing
 heap-of (instr-load _ _)       = nothing
 heap-of (instr-store _ _)      = nothing
 heap-of instr-call-closure     = nothing
@@ -72,27 +74,29 @@ room-of (instr-store _ _)      = nothing
 room-of instr-call-closure     = nothing
 room-of (instr-sigop _)        = nothing
 room-of instr-save-closure-reg = nothing
-room-of (instr-alloc-heap _)   = nothing
+room-of (instr-alloc-heap _ _)   = nothing
 room-of (instr-reg-op _)       = nothing
 room-of (instr-ctrl _)         = nothing
 room-of (instr-free-heap _)    = nothing
-room-of (instr-free-chain _)   = nothing
+room-of (instr-free-chain _ _ _)   = nothing
+room-of (instr-list _)   = nothing
 
 -- ★ THE VIEW: an instruction is a control op, a heap op, a room check, or other
 data FpView : AbstractInstr → Set where
   fv-ctrl  : ∀ c → FpView (instr-ctrl c)
-  fv-alloc : ∀ n → FpView (instr-alloc-heap n)
+  fv-alloc : ∀ r n → FpView (instr-alloc-heap r n)
   fv-free  : ∀ n → FpView (instr-free-heap n)
   fv-room  : ∀ q → FpView (instr-room q)
-  fv-chain : ∀ n → FpView (instr-free-chain n)
+  fv-chain : ∀ n f l → FpView (instr-free-chain n f l)
   fv-other : ∀ {i} → ctrl-of i ≡ nothing → heap-of i ≡ nothing → room-of i ≡ nothing → FpView i
 
 fpView : ∀ i → FpView i
 fpView (instr-ctrl c)         = fv-ctrl c
-fpView (instr-alloc-heap n)   = fv-alloc n
+fpView (instr-alloc-heap r n) = fv-alloc r n
 fpView (instr-free-heap n)    = fv-free n
 fpView (instr-room q)         = fv-room q
-fpView (instr-free-chain n)   = fv-chain n
+fpView (instr-free-chain n f l)   = fv-chain n f l
+fpView (instr-list _)       = fv-other refl refl refl
 fpView (instr-load _ _)       = fv-other refl refl refl
 fpView (instr-store _ _)      = fv-other refl refl refl
 fpView instr-call-closure     = fv-other refl refl refl
@@ -105,8 +109,8 @@ private
   just≢nothing : ∀ {A : Set} {x : A} → just x ≡ nothing → ⊥
   just≢nothing ()
 
-no-alloc-of : ∀ {i} → heap-of i ≡ nothing → ∀ n → i ≡ instr-alloc-heap n → ⊥
-no-alloc-of h n refl = just≢nothing h
+no-alloc-of : ∀ {i} → heap-of i ≡ nothing → ∀ r n → i ≡ instr-alloc-heap r n → ⊥
+no-alloc-of h r n refl = just≢nothing h
 
 no-free-of : ∀ {i} → heap-of i ≡ nothing → ∀ n → i ≡ instr-free-heap n → ⊥
 no-free-of h n refl = just≢nothing h
@@ -114,17 +118,17 @@ no-free-of h n refl = just≢nothing h
 -- ★ …and the view of the heap field alone: an allocation, a free, or neither
 -- (what `AllocOutline`'s calls of the sites and `NoLeakFrees`' counts split on)
 data HeapOpView : AbstractInstr → Set where
-  ho-alloc : ∀ n → HeapOpView (instr-alloc-heap n)
+  ho-alloc : ∀ r n → HeapOpView (instr-alloc-heap r n)
   ho-free  : ∀ n → HeapOpView (instr-free-heap n)
-  ho-chain : ∀ n → HeapOpView (instr-free-chain n)
+  ho-chain : ∀ n f l → HeapOpView (instr-free-chain n f l)
   ho-none  : ∀ {i} → heap-of i ≡ nothing → HeapOpView i
 
 heapOpView : ∀ i → HeapOpView i
 heapOpView i = go (fpView i)
   where go : ∀ {i} → FpView i → HeapOpView i
-        go (fv-alloc n)       = ho-alloc n
+        go (fv-alloc r n)     = ho-alloc r n
         go (fv-free n)        = ho-free n
-        go (fv-chain n)       = ho-chain n
+        go (fv-chain n f l)   = ho-chain n f l
         go (fv-ctrl c)        = ho-none refl
         go (fv-room q)        = ho-none refl
         go (fv-other _ h _)   = ho-none h

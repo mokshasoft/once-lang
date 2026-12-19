@@ -22,6 +22,8 @@ open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; 
 open import Once.Type using (fits-int; fits-float)
 open import Once.Memory.HeapAddress using (sucHL)
 open import Once.CCC.Machine.SMCore
+import Once.CCC.Machine.ListOpKeeps
+import Once.CCC.Machine.PushPop as PP
 open import Once.CCC.Machine.Locations using (AtStack; AtDynamic)
 open import Once.CCC.Machine.Flat using (module FlatMachine)
 open FrameSemantics FS using (Frame; shift-frame)
@@ -44,6 +46,13 @@ data Enters : AbstractInstr → ℕ → Set where
 data Calls : AbstractInstr → Set where
   c-clos : Calls instr-call-closure
   c-fn   : ∀ {f} → Calls (instr-ctrl (c-call-fn f))
+  c-top  : ∀ {f} → Calls (instr-ctrl (c-call-top f))
+
+-- an instruction that pushes a word (plan 0.159)
+data Pushes : AbstractInstr → Set where
+  p-push : ∀ {r} → Pushes (instr-ctrl (c-push r))
+  p-keep : ∀ {r} → Pushes (instr-ctrl (c-keep r))
+  p-at   : ∀ {r k} → Pushes (instr-ctrl (c-push-at r k))
 
 data FrameStep (i : AbstractInstr) (fs fs′ : FlatState) : Set where
   kept     : frames (falloc fs′) ≡ frames (falloc fs) → flink fs′ ≡ flink fs → FrameStep i fs fs′
@@ -52,6 +61,9 @@ data FrameStep (i : AbstractInstr) (fs fs′ : FlatState) : Set where
   entered  : ∀ b → Enters i b → frames (falloc fs′) ≡ (shift-frame (current-frame (falloc fs)) b , b) ∷ saved-frames (falloc fs)
            → flink fs′ ≡ nothing → FrameStep i fs fs′
   returned : ∀ b → i ≡ instr-ctrl (c-ret b) → frames (falloc fs′) ≡ saved-frames (falloc fs) → flink fs′ ≡ flink fs → FrameStep i fs fs′
+  pushed   : Pushes i → frames (falloc fs′) ≡ (shift-frame (current-frame (falloc fs)) 1 , 1) ∷ frames (falloc fs)
+           → flink fs′ ≡ flink fs → FrameStep i fs fs′
+  popped   : ∀ r → i ≡ instr-ctrl (c-pop r) → frames (falloc fs′) ≡ saved-frames (falloc fs) → flink fs′ ≡ flink fs → FrameStep i fs fs′
 
 -- a straight instruction keeps the frames
 frames-ea : ∀ (i : AbstractInstr) s (a : AllocState {FS}) → frames (proj₂ (exec-abstract i s a)) ≡ frames a
@@ -60,13 +72,14 @@ frames-ea (instr-store _ _) s a = refl
 frames-ea instr-call-closure s a = refl
 frames-ea (instr-sigop si) s a = refl
 frames-ea instr-save-closure-reg s a = refl
-frames-ea (instr-alloc-heap n) s a = refl
+frames-ea (instr-alloc-heap ar n) s a = refl
 frames-ea (instr-reg-op r) s a = refl
 frames-ea (instr-ctrl c) s a = refl
 frames-ea (instr-free-heap n) s a = refl
-frames-ea (instr-free-chain n) s a =
-  cong frames (proj₂ (AbstractExec.chain-alloc {FS} _ (AllocState.next-heap-ref a) (readReg (regs s) Output) (readReg (regs s) Input1) s a))
+frames-ea (instr-free-chain n cf cl) s a =
+  cong frames (proj₂ (AbstractExec.chain-alloc {FS} _ (AllocState.next-heap-ref a) (readReg (regs s) cf) (readReg (regs s) cl) s a))
 frames-ea (instr-room k) s a = refl
+frames-ea (instr-list k) s a = Once.CCC.Machine.ListOpKeeps.list-keepsᵃ frames (λ _ _ _ → refl) k s a
 
 private
   straight : ∀ {i₀} i fs → FrameStep i₀ fs (flat-step-straight i fs)
@@ -117,6 +130,20 @@ private
       leave []      e = kept refl refl
       leave (_ ∷ _) e = returned b refl (sym e) refl
 
+  push : ∀ {i} → Pushes i → ∀ r fs → FrameStep i fs (do-push r fs)
+  push {i} p r fs = PP.push-keeps (FrameStep i fs) r fs (λ _ _ → pushed p refl refl) (kept refl refl)
+
+  push-at : ∀ r k fs → FrameStep (instr-ctrl (c-push-at r k)) fs (do-push-at r k fs)
+  push-at r k fs = PP.push-at-keeps (FrameStep (instr-ctrl (c-push-at r k)) fs) r k fs (λ _ _ → pushed p-at refl refl) (kept refl refl) (kept refl refl)
+
+  pop : ∀ r fs → FrameStep (instr-ctrl (c-pop r)) fs (do-pop r fs)
+  pop r fs = PP.pop-keeps (FrameStep (instr-ctrl (c-pop r)) fs) r fs (λ _ → leave (saved-frames (falloc fs)) refl) (kept refl refl)
+    where
+      leave : ∀ (fr : List (Frame × ℕ)) → saved-frames (falloc fs) ≡ fr → ∀ {l p}
+            → FrameStep (instr-ctrl (c-pop r)) fs (record fs { floc = l ; falloc = leave-frame-aux fr (falloc fs) ; fpc = p })
+      leave []      e = kept refl refl
+      leave (_ ∷ _) e = popped r refl (sym e) refl
+
 -- ★ the view
 frame-step : ∀ (i : AbstractInstr) prog fs → FrameStep i fs (flat-exec-instr i prog fs)
 frame-step (instr-load src r)  prog fs = straight (instr-load src r) fs
@@ -129,13 +156,22 @@ frame-step (instr-ctrl (c-call-fn f))   prog fs = call c-fn (find-fn prog f) fs
 frame-step (instr-ctrl (c-ret b))       prog fs = ret b fs
 frame-step (instr-ctrl (c-jmp n))       prog fs = jump (find-label prog n) fs
 frame-step (instr-ctrl (c-branch-tag-zero n)) prog fs = test (tag-test (flat-read-tag (falloc fs) (floc fs))) n prog fs
-frame-step (instr-ctrl (c-branch-reg r z n))  prog fs = test (polar z (reg-test (floc fs) r)) n prog fs
+frame-step (instr-ctrl (c-branch-reg r z n))  prog fs = test (polar z (reg-test (falloc fs) (floc fs) r)) n prog fs
 frame-step instr-call-closure     prog fs = closure c-clos prog (fclosure fs) fs
 frame-step instr-save-closure-reg prog fs = save-keeps (FrameStep instr-save-closure-reg fs) (regRd (floc fs) Input1) fs (kept refl refl) (kept refl refl)
 frame-step (instr-sigop si)       prog fs = straight (instr-sigop si) fs
-frame-step (instr-alloc-heap n)   prog fs = straight (instr-alloc-heap n) fs
+frame-step (instr-alloc-heap ar n)   prog fs = straight (instr-alloc-heap ar n) fs
 frame-step (instr-reg-op out-nz)  prog fs = nz (readReg (regs (floc fs)) Output) fs
+frame-step (instr-reg-op out-z)   prog fs = straight (instr-reg-op out-z) fs
+frame-step (instr-reg-op (r-dead d₀))   prog fs = straight (instr-reg-op (r-dead d₀)) fs
 frame-step (instr-reg-op (r-sigop si as d)) prog fs = straight (instr-reg-op (r-sigop si as d)) fs
 frame-step (instr-free-heap n)    prog fs = straight (instr-free-heap n) fs
-frame-step (instr-free-chain n)   prog fs = straight (instr-free-chain n) fs
+frame-step (instr-free-chain n cf cl)   prog fs = straight (instr-free-chain n cf cl) fs
 frame-step (instr-room n)         prog fs = straight (instr-room n) fs
+frame-step (instr-ctrl (c-push r))      prog fs = push p-push r fs
+frame-step (instr-ctrl (c-keep r))      prog fs = push p-keep r fs
+frame-step (instr-ctrl (c-push-at r k)) prog fs = push-at r k fs
+frame-step (instr-ctrl (c-pop r))       prog fs = pop r fs
+frame-step (instr-ctrl (c-call-top f))  prog fs = call c-top (find-fn prog f) fs
+frame-step (instr-reg-op (r-bit d₀))    prog fs = straight (instr-reg-op (r-bit d₀)) fs
+frame-step (instr-list k)               prog fs = straight (instr-list k) fs

@@ -135,7 +135,7 @@ module Run (FS : FrameSemantics) (prog : AbstractTrace) where
 
   -- Step k allocates block r: the counter at k names it (`alloc-impl`).
   Allocates : FlatState → ℕ → ℕ → Set
-  Allocates fs₀ k r = Σ ℕ (λ n → Executes fs₀ k (instr-alloc-heap n))
+  Allocates fs₀ k r = Σ ℕ (λ n → Executes fs₀ k (instr-alloc-heap ar n))
                     × next-heap-ref (falloc (at fs₀ k)) ≡ r
 
   -- D761: block r is on the chain `instr-free-chain` frees in state s: from `v`'s block (`Output`'s)
@@ -156,12 +156,12 @@ module Run (FS : FrameSemantics) (prog : AbstractTrace) where
   FreedBy instr-call-closure     fs r = ⊥
   FreedBy (instr-sigop _)        fs r = ⊥
   FreedBy instr-save-closure-reg fs r = ⊥
-  FreedBy (instr-alloc-heap _)   fs r = ⊥
+  FreedBy (instr-alloc-heap ar _)   fs r = ⊥
   FreedBy (instr-reg-op _)       fs r = ⊥
   FreedBy (instr-ctrl _)         fs r = ⊥
   FreedBy (instr-free-heap _)    fs r = PointsTo (readReg (regs (floc fs)) Input1) r
   FreedBy (instr-room _)         fs r = ⊥
-  FreedBy (instr-free-chain _)   fs r = InChain (floc fs) (readReg (regs (floc fs)) Input1) (readReg (regs (floc fs)) Output) r
+  FreedBy (instr-free-chain _ f l) fs r = InChain (floc fs) (readReg (regs (floc fs)) l) (readReg (regs (floc fs)) f) r
 
   -- Step k frees block r: the instruction it executes frees r.
   Frees : FlatState → ℕ → ℕ → Set

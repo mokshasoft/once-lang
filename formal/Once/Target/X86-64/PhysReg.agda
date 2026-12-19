@@ -77,6 +77,44 @@ showReg r13 = "%r13"
 showReg r14 = "%r14"
 showReg r15 = "%r15"
 
+-- (plan 0.165 step 1 PROTOTYPE) a register's low byte (`setcc`'s destination)
+showReg8 : Reg → String
+showReg8 rax = "%al"
+showReg8 rbx = "%bl"
+showReg8 rcx = "%cl"
+showReg8 rdx = "%dl"
+showReg8 rsi = "%sil"
+showReg8 rdi = "%dil"
+showReg8 rbp = "%bpl"
+showReg8 rsp = "%spl"
+showReg8 r8  = "%r8b"
+showReg8 r9  = "%r9b"
+showReg8 r10 = "%r10b"
+showReg8 r11 = "%r11b"
+showReg8 r12 = "%r12b"
+showReg8 r13 = "%r13b"
+showReg8 r14 = "%r14b"
+showReg8 r15 = "%r15b"
+
+-- (D812) a register's low double word (`clr`'s `xorl`, which zeroes the whole register)
+showReg32 : Reg → String
+showReg32 rax = "%eax"
+showReg32 rbx = "%ebx"
+showReg32 rcx = "%ecx"
+showReg32 rdx = "%edx"
+showReg32 rsi = "%esi"
+showReg32 rdi = "%edi"
+showReg32 rbp = "%ebp"
+showReg32 rsp = "%esp"
+showReg32 r8  = "%r8d"
+showReg32 r9  = "%r9d"
+showReg32 r10 = "%r10d"
+showReg32 r11 = "%r11d"
+showReg32 r12 = "%r12d"
+showReg32 r13 = "%r13d"
+showReg32 r14 = "%r14d"
+showReg32 r15 = "%r15d"
+
 ------------------------------------------------------------------------
 -- Ownership partition — makes CCC/arith disjointness definitional
 ------------------------------------------------------------------------
@@ -125,10 +163,11 @@ convention = record
 ------------------------------------------------------------------------
 -- The register lowering's allocatable registers, in allocation order (plan 0.166 step 5, D791;
 -- `Once.Target.GpOrder`): the caller-saved block a buffer SigOp may write, then the kept ones.
--- The block: `rdx r9 r10` (the arith blocks write them) and `rcx rsi` (an external call's), spike 2b
+-- The block: `r8 r9 r10` (the arith blocks write them) and `rcx rsi` (an external call's), spike 2b
 -- (D785). Kept: `rbx rbp r13 r14`, callee-saved for C. Within each part the registers an instruction
--- names without a REX prefix come first (`rdx rcx rsi`, `rbx rbp`): the low colours are the most used
--- (the freeze: `rbx` -> `r10` cost `monoid-or` 1.3 KB). `r8` (the inline SigOps' spare) and `r11`
--- (the room checks') are not allocatable.
+-- names without a REX prefix come first (`rcx rsi`, `rbx rbp`): the low colours are the most used
+-- (the freeze: `rbx` -> `r10` cost `monoid-or` 1.3 KB). `rdx` (the inline SigOps' spare: the multiply and the divide write it, plan 0.159 C11) and `r11`
+-- (the room checks') are not allocatable. D813 (PROTOTYPE): nor `r14`, the first free list's head for the whole
+-- program (`AbstractToX86.place-of`, the hand's register), so design B's frame register `Gp (k ∸ 1)` is `r13`.
 gp-order : GpOrder Reg
-gp-order = record { block = rdx ∷ rcx ∷ rsi ∷ r9 ∷ r10 ∷ [] ; kept₀ = rbx ; kept = rbp ∷ r13 ∷ r14 ∷ [] }
+gp-order = record { block = rcx ∷ rsi ∷ r8 ∷ r9 ∷ r10 ∷ [] ; kept₀ = rbx ; kept = rbp ∷ r13 ∷ [] }

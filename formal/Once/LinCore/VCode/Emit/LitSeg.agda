@@ -1,0 +1,64 @@
+-- SPDX-License-Identifier: AGPL-3.0-or-later
+-- Copyright (C) 2025-2026 Jonas Claesson
+
+{-# OPTIONS --guardedness #-}
+
+------------------------------------------------------------------------
+-- Once.LinCore.VCode.Emit.LitSeg — plan 0.159: the program's facts of a literal folded into the register SigOp
+-- after it (`vlit d n ⨾ vop s as (r ∷ []) ⨾ c′`), for `VCode.Emit.Step`: the emission's decision taken apart
+-- (`regK-inv`), the literal's name dead past the SigOp (`dead`: used once, there, `UsedOnce.dead-seq`), the
+-- SigOp's operands within the buffer (`buf`). The two steps are `AssembleLit.LitStep`'s.
+------------------------------------------------------------------------
+
+import Once.Spec.Name
+open import Data.Nat using (ℕ; _≤_; _<ᵇ_)
+open import Data.Bool using (Bool; true; false; _∧_; _∨_; if_then_else_)
+open import Data.List using (List; []; _∷_; length)
+open import Data.Maybe using (Maybe; just; nothing)
+open import Data.Product.Base using (Σ; _×_; _,_; proj₁; proj₂)
+open import Data.Integer using (+_)
+import Data.Nat
+import Data.Nat.Properties
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; cong; subst; subst₂)
+open import Once.Spec.Numerics using (TargetNum)
+open import Once.CCC.FrameSemantics using (FrameSemantics)
+open import Once.CCC.Machine.SMCore
+open import Once.LinCore.Core.FlatTypes using (Lit; int)
+
+module Once.LinCore.VCode.Emit.LitSeg (fmt : TargetNum) {FS : FrameSemantics} where
+
+import Once.LinCore.VCode.Check.Soundness
+import Once.LinCore.VCode.Compile.Emit
+import Once.LinCore.VCode.Emit.Placed
+open import Once.LinCore.VCode.Syntax fmt using (VFun; module VFun; vlit; vop; _⨾_)
+open import Once.LinCore.VCode.Compile.Alloc fmt using (memN; none; module Walk)
+open import Once.LinCore.VCode.Emit.OnceDead fmt {FS} using (self; module OnceDeadJ)
+open import Once.LinCore.VCode.Emit.SuspendedCallers fmt {FS} using (module Calls)
+open import Once.LinCore.VCode.Emit.Assemble fmt {FS} using (module Assemble)
+
+private
+  ∧-l = Once.LinCore.VCode.Check.Soundness.∧-l fmt
+  ∧-r = Once.LinCore.VCode.Check.Soundness.∧-r fmt
+
+module LitSegJ (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → ℕ) (VP : List (VFun ℕ)) (k : ℕ) (ro : RegOps) (H : Once.Spec.Name.CanonicalName → ℕ) (image : AbstractTrace) where
+  open Assemble ldConst fr VP k ro H image using (module CE; module CFu)
+  open Calls ldConst fr VP k ro H image using (FunP; module FunP)
+  open Once.LinCore.VCode.Compile.Emit.Emit fmt ldConst k ro using (sizeC; bufI)
+  private
+    module OD = OnceDeadJ ldConst fr VP k ro H image
+
+  module _ (P : FunP) {d n s as rs c′}
+           (pos : Once.LinCore.VCode.Emit.Placed.Pos fmt (FunP.fn P) (vlit {b = int} d (+ n) ⨾ vop s as rs ⨾ c′)) where
+    private
+      fn = FunP.fn P
+
+    dead : CFu.litOk P d n as ≡ true → memN d (proj₁ (Walk.walk none (FunP.LI P) (FunP.Pm P) c′)) ≡ false
+    dead cd = OD.dead-past P (∧-l {CE.once P d} cd) pos (self d) (∧-l {memN d as} (∧-r {CE.once P d} cd))
+
+    buf : length as ≤ FunP.B P
+    buf = Data.Nat.Properties.≤-trans (Data.Nat.Properties.m≤m+n (length as) (length rs))
+            (Data.Nat.Properties.≤-trans (Data.Nat.Properties.m≤m⊔n (bufI (vop s as rs)) (proj₂ (sizeC c′)))
+              (Data.Nat.Properties.≤-trans
+                (Once.LinCore.VCode.Emit.Placed.Sizes.code-buf fmt ldConst k ro fn
+                  (Once.LinCore.VCode.Emit.Placed.pos-tail fmt {ℕ} {fn} {vlit {b = int} d (+ n)} {vop s as rs ⨾ c′} pos))
+                (FunP.fnbuf P)))

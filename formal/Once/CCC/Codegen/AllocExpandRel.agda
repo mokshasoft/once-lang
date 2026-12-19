@@ -15,10 +15,9 @@
 --     values (`rv ρ`: a heap pointer's ref renamed); a live block's cells by
 --     `ρ`, its size at most the expanded block's;
 --   * the renaming is injective on the live blocks, and misses the record
---     (ref 0), the sentinel, and every block on a free list;
+--     (ref 0) and every block on a free list;
 --   * the free lists: the record's head word of each class points along a
---     chain of free blocks (each block's word 0 the next) to the sentinel, whose
---     word is the tag 0;
+--     chain of free blocks (each block's word 0 the next) to null (the tag 0);
 --   * the primitive side: a freed block's cells are all empty (the clearing
 --     free), and the expanded run frees nothing.
 ------------------------------------------------------------------------
@@ -30,13 +29,14 @@ module Once.CCC.Codegen.AllocExpandRel {FS : FrameSemantics} where
 open import Data.Bool.Base using (false)
 open import Data.List.Base using (List; []; _∷_; map)
 open import Data.List.Membership.Propositional using (_∈_)
+open import Data.List.Relation.Unary.Any using (here; there)
 open import Data.List.Relation.Unary.Unique.Propositional using (Unique)
 open import Data.Maybe using (Maybe; just)
 import Data.Maybe
 open import Data.Nat.Base using (ℕ; _<_; _≤_)
-open import Data.Product.Base using (Σ; _×_)
+open import Data.Product.Base using (Σ; _×_; _,_)
 open import Relation.Nullary.Negation.Core using (¬_)
-open import Relation.Binary.PropositionalEquality.Core using (_≡_)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; trans)
 open import Once.Memory.HeapAddress using (heap-loc; mkHeapRef)
 open import Once.CCC.Machine.SMCore
 open import Once.CCC.Machine.Flat using (module FlatMachine)
@@ -56,12 +56,20 @@ Live : AllocState {FS} → ℕ → Set
 Live al r = 0 < r × r < AllocState.next-heap-ref al × AllocState.freed al r ≡ false
 
 ------------------------------------------------------------------------
--- A free list: the chain from a head word, through the blocks' word 0, to the sentinel
+-- A free list: the chain from a head word, through the blocks' word 0, to null
 ------------------------------------------------------------------------
 
-Chain : HeapMem FS → ℕ → List ℕ → StoredValue FS → Set
-Chain h σ []       v = v ≡ blk σ
-Chain h σ (b ∷ bs) v = v ≡ blk b × Σ (StoredValue FS) λ w → h (heap-loc (mkHeapRef b) 0) ≡ just w × Chain h σ bs w
+Chain : HeapMem FS → List ℕ → StoredValue FS → Set
+Chain h []       v = v ≡ SV-Tag 0
+Chain h (b ∷ bs) v = v ≡ blk b × Σ (StoredValue FS) λ w → h (heap-loc (mkHeapRef b) 0) ≡ just w × Chain h bs w
+
+-- a chain read through a heap that agrees on its cells
+chain-frame : ∀ (h h′ : HeapMem FS) (bs : List ℕ) v
+            → (∀ b → b ∈ bs → h′ (heap-loc (mkHeapRef b) 0) ≡ h (heap-loc (mkHeapRef b) 0))
+            → Chain h bs v → Chain h′ bs v
+chain-frame h h′ []       v same c = c
+chain-frame h h′ (b ∷ bs) v same (e , w , hw , c) =
+  e , w , trans (same b (here refl)) hw , chain-frame h h′ bs w (λ b′ m → same b′ (there m)) c
 
 ------------------------------------------------------------------------
 -- ★ The relation
@@ -72,9 +80,8 @@ module _ (C : Classes) (P : AbstractTrace) (Sz : ℕ → Set) where
 
   record Rel (fs gs : FlatState) : Set where
     field
-      -- the renaming, the sentinel, the free lists
+      -- the renaming, the free lists
       ρ     : ℕ → ℕ
-      σ     : ℕ
       lists : ℕ → List ℕ
 
       -- control
@@ -85,9 +92,10 @@ module _ (C : Classes) (P : AbstractTrace) (Sz : ℕ → Set) where
       r-saved : AllocState.saved-frames (falloc gs) ≡ AllocState.saved-frames (falloc fs)
       r-slots : AllocState.frame-slots (falloc gs) ≡ AllocState.frame-slots (falloc fs)
       r-next-slot : AllocState.next-slot (falloc gs) ≡ AllocState.next-slot (falloc fs)
+      r-marks : AllocState.marks (falloc gs) ≡ AllocState.marks (falloc fs)
 
       -- the renaming's image: injective on the live blocks, apart from the
-      -- record, the sentinel and the free lists, below the expanded counter
+      -- record and the free lists, below the expanded counter
       r-inj   : ∀ r r′ → Live (falloc fs) r → Live (falloc fs) r′ → ρ r ≡ ρ r′ → r ≡ r′
 
       -- data, by the renaming (`LRel`: registers, stack, the live heap, a held
@@ -97,22 +105,19 @@ module _ (C : Classes) (P : AbstractTrace) (Sz : ℕ → Set) where
       -- every block handed out, at least its size (a reused block is its class's size)
       r-size  : ∀ r → r < AllocState.next-heap-ref (falloc fs) → AllocState.block-size (falloc fs) r ≤ AllocState.block-size (falloc gs) (ρ r)
       r-below : ∀ r → Live (falloc fs) r → 0 < ρ r × ρ r < AllocState.next-heap-ref (falloc gs)
-      r-not-σ : ∀ r → Live (falloc fs) r → ¬ ρ r ≡ σ
       r-not-free : ∀ r c b → Live (falloc fs) r → b ∈ lists c → ¬ ρ r ≡ b
 
       -- the free lists, in the record and the blocks
       r-heads : ∀ c → c < count C → Σ (StoredValue FS) λ v → LocState.heapMem (floc gs) (rec-loc (head-word c)) ≡ just v
-                                                       × Chain (LocState.heapMem (floc gs)) σ (lists c) v
-      r-sent  : LocState.heapMem (floc gs) (heap-loc (mkHeapRef σ) 0) ≡ just (SV-Tag 0)
-      -- the free blocks and the sentinel are past the record
+                                                       × Chain (LocState.heapMem (floc gs)) (lists c) v
+      -- the free blocks are past the record
       r-lpos  : ∀ c b → b ∈ lists c → 0 < b
-      r-σpos  : 0 < σ
-      -- the free blocks: handed out, not the sentinel, each on one list once
+      -- the free blocks: handed out, each on one list once
       r-lbelow : ∀ c b → b ∈ lists c → b < AllocState.next-heap-ref (falloc gs)
-      r-lσ     : ∀ c b → b ∈ lists c → ¬ b ≡ σ
       r-luniq  : ∀ c → Unique (lists c)
       r-lone   : ∀ c c′ b → b ∈ lists c → b ∈ lists c′ → c ≡ c′
-      r-σbelow : σ < AllocState.next-heap-ref (falloc gs)
+      -- the expanded counter is past the record
+      r-next   : 0 < AllocState.next-heap-ref (falloc gs)
       -- the primitive's counter is past the record
       r-pnext  : 0 < AllocState.next-heap-ref (falloc fs)
       -- a block the primitive has not handed out is not freed

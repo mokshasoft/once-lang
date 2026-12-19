@@ -39,13 +39,13 @@ open import Once.LinCore.Core.Syntax fmt using (One; Defs; LTm; Tm; LF∙; μt; 
 open import Once.LinCore.CoreOpt.Recognise.Monoid fmt using (monoidFold?)
 open import Once.LinCore.CoreOpt.Recognise.Verdict fmt using (lentRead)
 open import Once.LinCore.Core.Meaning fmt ans using (opF)
-open import Once.LinCore.Image.Machine fmt bw using (Codeᴵ; Insᴵ; _⨾_; case; halted; kfold; kbfold; bsig; Key; BSig; prim)
+open import Once.LinCore.Image.Machine fmt bw using (Codeᴵ; Insᴵ; _⨾_; case; halted; kfold; kbfold; bsig; Key; BSig; prim; _⊳_; call)
 open import Once.SourcePath using (SrcPath)
 open BSig using (top; dom; cod)
 open import Once.LinCore.Image.Run fmt ans bw using (Ret; StepI; Shuffle; Xchg)
 open import Once.LinCore.Apex.Lowered fmt ans bw using (mainᴵ)
 open import Once.LinCore.VCode.Sim.Step.Eliminator fmt ans bw using (StepCases; step-elim)
-open import Once.LinCore.VCode.Sim.Base.WhichCall fmt ans bw using (NotSum)
+open import Once.LinCore.VCode.Sim.Base.WhichCall fmt ans bw using (NotSum; ArmKey; NotArm)
 open import Once.LinCore.VCode.Sim.Base.Shuffle fmt ans bw using (plumb?; NpCases; np-elim)
 import Once.LinCore.VCode.Sim.Base.Shuffle
 import Once.LinCore.VCode.Sim.Base.FoldCall
@@ -73,10 +73,10 @@ import Once.LinCore.VCode.Sim.Base.MainEnd
 import Once.LinCore.VCode.Sim.Step.LoopEntry
 import Once.LinCore.VCode.Sim.Step.LoopDispatch
 import Once.LinCore.VCode.Sim.Step.BlockReturn
-import Once.LinCore.VCode.Sim.Step.BlockCall
+import Once.LinCore.VCode.Sim.Land.NullCall
 import Once.LinCore.VCode.Sim.Step.FoldCall
 open import Once.LinCore.Image.Simulation fmt ans bw using (isLoop)
-open import Once.LinCore.Image.Configurations fmt bw using (_∣_; _∥_; _∷ˢ_; Cfg)
+open import Once.LinCore.Image.Configurations fmt bw using (_∣_; _∥_; _∷ˢ_; Cfg; Slots; Stk)
 open import Once.LinCore.Image.Universe fmt bw using (allK; univ; Univ; module Univ; module In; module Program; module ProgramW)
 open import Once.LinCore.Core.Values fmt bw using (MV; mvF; mone)
 open import Once.LinCore.Events.Semantics fmt ans bw using (er; OpPath; halted; Run; gives)
@@ -143,7 +143,7 @@ module BB {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   open Once.LinCore.VCode.Sim.Contract.VR fmt ans bw {FS} ds f ldConst fr wordOf ι
          (λ {s} {x} {y₀} {tp} {L} {L′} → o-op {s} {x} {y₀} {tp} {L} {L′})
          (λ {s} {x} {tp} {L} {L′} → o-opend {s} {x} {tp} {L} {L′}) using (lo; VHalt; flatOf; AgAt; KIn; module Whole)
-  open Once.LinCore.VCode.Machine.FrameCoversCode.F fmt bw {FS} ldConst fr using (FitS; FitF; Made; made-fit; all-fit; start-fit)
+  open Once.LinCore.VCode.Machine.FrameCoversCode.F fmt bw {FS} ldConst fr using (FitS; FitF; fit-all; start-fit)
   open Agree {FS} (Program.U ds f) wordOf using (Agrees)
   open Once.LinCore.VCode.Sim.Base.Relation.BR fmt ans bw {FS} ds f ldConst fr wordOf using (BaseR; base; module BaseR; module L)
   open L Pv using (Land; land)
@@ -165,7 +165,7 @@ module BB {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   open Once.LinCore.VCode.Sim.Step.LoopEntry.SL fmt ans bw {FS} ds f ldConst fr wordOf Pv using (land-loop; land-reti; land-disp₂)
   open Once.LinCore.VCode.Sim.Step.LoopDispatch.SD fmt ans bw {FS} ds f ldConst fr wordOf Pv using (land-disp₁)
   open Once.LinCore.VCode.Sim.Step.BlockReturn.SR fmt ans bw {FS} ds f ldConst fr wordOf Pv using (land-ret)
-  open Once.LinCore.VCode.Sim.Step.BlockCall.SB fmt ans bw {FS} ds f ldConst fr wordOf Pv using (land-callB)
+  open Once.LinCore.VCode.Sim.Land.NullCall.LN fmt ans bw {FS} ds f ldConst fr wordOf Pv using (land-callT)
   open Once.LinCore.VCode.Sim.Step.FoldCall.SS fmt ans bw {FS} ds f ldConst fr wordOf Pv fP using (MonoidArch)
   open Once.LinCore.VCode.Sim.Base.FoldCall.SM fmt ans bw {FS} ds f ldConst fr wordOf Pv fP fL using (land-call)
   open Once.LinCore.VCode.Sim.Land.FlatCall.LF fmt ans bw {FS} ds f ldConst fr wordOf Pv using (land-flatOr)
@@ -207,6 +207,14 @@ module BB {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
            {m′ : Cfg sh′} {n′ : ℕ} {st : StepI c r m n t c′ r′ m′ n′} → Case st → Step st
   lift o {σ = σ} inv kin b ag _ = toAhead (o inv kin b (ag (flatOf σ) refl))
 
+  -- `VCode.Shape.OwedArmLands`)
+  -- `VCode.Shape.OwedArms.Lands`)
+  ArmLands : Set
+  ArmLands = ∀ {σ′ : BSig} {Es S U′} {κ : Key σ′} {k : Codeᴵ (top σ′ ⊳ Es ∣ cod σ′ ∷ S) U′} {r : Ret U′ T₀}
+               {es : Slots (top σ′ ⊳ Es)} {a : MV (dom σ′)} {os : Stk S} {n σ h k₀}
+           → ArmKey κ → InvI (es ∥ a ∷ˢ os) r n h → CIn (call κ ⨾ k) → BaseR (call κ ⨾ k) r (es ∥ a ∷ˢ os) n σ k₀
+           → Land (StepI.i-call {κ = κ} {k = k} {r = r} {es = es} {a = a} {os = os} {n = n}) σ k₀
+
   -- ★ the cases owed
   record Owed : Set₁ where
     field
@@ -217,12 +225,11 @@ module BB {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
       -- (D722) the start's reservation is main's frame
       o-fs₀       : FrameOK v₀
       o-start-log : LocState.ev-log (lo v₀) ≡ []
-      -- (D736/D541) the sizing gives each function at least its own reservation, and the program's
-      -- functions are the lowering's (`mkFun`: the reservation their code's need), so the frame covers the code
-      o-fr        : ∀ g → Made g → VFun.frame g ≤ fr g
-      o-made      : All Made Pv
-      -- (D724) a key no recognised sum fold's: the functions hold its block's own lowering under its index's name
-      o-fn : ∀ {σ′ : BSig} {κ : Key σ′} (p : (σ′ , κ) ∈ allK (univ ds f)) → NotSum κ
+      -- (route 1) the sizing covers every function's code (the emitted one: `VCode.Machine.FrameOf.fit-frOf`)
+      o-fit       : ∀ g → FitF g
+      o-arm : ArmLands
+      -- (D724) a key no recognised sum fold's, nor another arm's: the functions hold its block's own lowering under its index's name
+      o-fn : ∀ {σ′ : BSig} {κ : Key σ′} (p : (σ′ , κ) ∈ allK (univ ds f)) → NotSum κ → NotArm κ
            → Machine.findFn {FS} {ℕ} Data.Nat._≟_ ldConst fr Pv (e-fn (nameOf (idx p))) ≡ just (rootFun (r-blk p))
       -- (D740) a key's trampoline (`Lowering.tramp`, made by `tfun j`): the functions hold it under its index's thunk name
       o-tfn : ∀ {σ′ : BSig} {κ : Key σ′} (p : (σ′ , κ) ∈ allK (univ ds f)) {g}
@@ -299,7 +306,8 @@ module BB {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
       ; s-ecase₁  = λ q → lift (λ inv kin b ag → land-ecase₁ q inv b)
       ; s-ecase₂  = λ q → lift (λ inv kin b ag → land-ecase₂ q inv b)
       ; s-call    = lift (λ inv kin b ag → land-call arch
-                       (λ ns → land-flatOr (flatK? _) refl (λ nf → land-callB nf (λ p → o-fn p ns) inv b) inv (proj₁ kin) b)
+                       (λ a → o-arm a inv (proj₁ kin) b)
+                       (λ ns na → land-flatOr (flatK? _) refl (λ nf → land-callT nf (λ p → o-fn p ns na) inv (proj₁ kin) b) inv (proj₁ kin) b)
                        inv (proj₁ kin) b)
       ; s-ret     = lift (λ inv kin b ag → land-ret inv b)
       ; s-reti    = lift (λ inv kin b ag → land-reti inv b)
@@ -325,8 +333,8 @@ module BB {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
     baseSim = record
       { start₀     = start-base m₀ o-run₀ o-fs₀
       ; start-log₀ = o-start-log
-      ; start-fit₀ = start-fit (rootFun r-main) (made-fit (rootFun r-main) refl (o-fr (rootFun r-main) refl))
-      ; prog-fit₀  = all-fit Pv o-made o-fr
+      ; start-fit₀ = start-fit (rootFun r-main) (o-fit (rootFun r-main))
+      ; prog-fit₀  = fit-all o-fit Pv
       ; step₀      = λ st inv kin b ag fσ → step-elim cases st inv kin b ag fσ
       ; end-out₀   = end-out
       ; no-halted₀ = no-halted₀ }

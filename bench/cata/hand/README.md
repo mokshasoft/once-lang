@@ -103,6 +103,29 @@ row where the shape matters: lists 0.76–0.96, trees 0.56–0.90. Plain forward
 foldl, filter) sit at 0.89–1.04: gcc already emits the same loop there, and the ideal is the
 dependent-load chain (or the `% 1009` chain).
 
+**A tree freed without a stack** (`--defsym THREAD=1`, 2026-12-16): a node being freed is dead memory, so one whose
+right child is not null can wait in a list through its own left field. 12.0 instructions per node against `freeT`'s
+12.5, no stack and no room check at any depth, but 13–20 % more time at depths 8 to 16 (3.8 → 4.5 TSC ticks per node
+at 14: a taken node's children are loaded again). So `freeT` stays the target (D517: speed first, an explicit
+stack); this form is its fallback where the stack is full (D517's 3: a free never fails).
+
+**A tree freed, the target** (`--defsym CHAIN=1`, 2026-12-16): 10.0 instructions per node against `freeT`'s 12.5, in two
+registers. Four changes: a 0 pushed first ends the walk (a waiting subtree is never null), so the stack's base is
+neither kept nor compared; the freed nodes are linked to each other as they are met and handed to the free list once,
+the root (met first, waiting under the 0) the chain's end (the allocator's `vfreec`, as a consumed list's), so the loop
+needs no free-list head in a register; the child that waits is the one whose word the link takes, so the other is
+loaded straight into the node's register; and the waiting child is tested and pushed from memory, never loaded.
+Time, user cycles, least of 150 interleaved runs, whole tree-drop per freed node, `freeT` / the target: 33.37 / 34.25
+at depth 8, 24.14 / 23.94 at 11, 23.43 / 23.53 at 14, 27.01 / 26.78 at 16: the same. (Once's program: 37.55 before the
+loop, 34.09 with it; the rest of the distance is the tree's copy and its allocation.) The
+compiler's layout is part of it, the RIGHT child at the link's word: with the left one there the walk is right first,
+against the order the trees were built in, and 50 % slower at depth 16.
+
+**A tree summed, the target** (`--defsym CHAIN=1`, 2026-12-16): the same walk, the node's value added where it is met:
+11.0 instructions per node owned (the tree freed in the same pass; 13.5 before), 9.0 borrowed (10.5). Time as before
+or slightly less (47.26 against 47.90 cycles per element owned, 53.41 against 53.84 borrowed, whole row at depth 14).
+Once emits 30.5 + 7.0 owned (a call per child, the free routine per node) and 28.5 + 16.0 borrowed.
+
 ### Transformations found beyond list-map's, and the fact each rests on
 
 8. **Null nil / null leaf** for every μ type with one payload-free constructor (lists and trees

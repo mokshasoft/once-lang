@@ -32,6 +32,7 @@ open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; 
 open import Once.SigOp.Info using (SigOpInfo; module SigOpInfo; External)
 open import Once.CCC.Label using (LabelId; e-fn)
 open import Once.CCC.Codegen.LabelSeg using (once-label-of)
+open import Once.CCC.Machine.FnCall using (FnCall; fc-fn; fc-top)
 open import Once.CCC.Machine.SMCore
 open import Once.CCC.Machine.Flat using (module FlatMachine)
 open FlatMachine {FS} using (fetch; find-label; find-fn)
@@ -39,7 +40,8 @@ open import Once.CCC.Codegen.AllocExpand using (site-call; site-none; prim-routi
 open import Once.CCC.Machine.Footprint using (HeapOpView; heapOpView; ho-alloc; ho-free; ho-chain; ho-none)
 open import Once.CCC.Codegen.AllocOutline {FS}
   using (RouI; ri-ae; ri-a; ri-r; ri-fe; ri-f; rou; site-same; NotR; rpos; rpos-at; module Out)
-open import Once.CCC.Machine.LeafPoints {FS} using (Multiple; Falls; Leaves)
+open import Once.CCC.Machine.LeafPoints {FS} using (Multiple; Falls; Leaves; Words; wd-push; wd-pop)
+open import Once.CCC.Machine.FrameStep {FS} using (p-push; p-keep; p-at)
 
 private
   just-of : ∀ {X : Set} {x y : X} → just x ≡ just y → x ≡ y
@@ -84,9 +86,9 @@ private
   falls-site : ∀ {i i′} → i ≡ site-call i′ → Falls i → Falls i′
   falls-site {i} {i′} e fa = go (heapOpView i′) e
     where go : ∀ {x} → HeapOpView x → i ≡ site-call x → Falls x
-          go (ho-alloc k) _  = (λ _ ()) , (λ _ ()) , (λ ())
+          go (ho-alloc r k) _  = (λ _ ()) , (λ _ ()) , (λ ())
           go (ho-free k)  _  = (λ _ ()) , (λ _ ()) , (λ ())
-          go (ho-chain k) _  = (λ _ ()) , (λ _ ()) , (λ ())
+          go (ho-chain k _ _) _ = (λ _ ()) , (λ _ ()) , (λ ())
           go (ho-none h)  e′ = subst Falls (trans e′ (site-none h)) fa
 
   ol-call : ∀ {i l f} → i ≡ instr-ctrl (c-call-fn f) → once-label-of i ≡ just l → ⊥
@@ -164,16 +166,17 @@ module _ (ks : List ℕ) (b₀ rsv : ℕ) (T₀ : AbstractTrace) where
   -- ★ the outlined program's leaf points, from the program's: its sites call routines of `ks`,
   -- name no skip label and call no routine by name
   leaves : ∀ {A} → Leaves A P
-         → (∀ q k → (fetch T₀ q ≡ just (instr-alloc-heap k)) ⊎ (fetch T₀ q ≡ just (instr-free-heap k)) → k ∈ ks)
+         → (∀ q k → (Σ AbstractReg λ r → fetch T₀ q ≡ just (instr-alloc-heap r k)) ⊎ (fetch T₀ q ≡ just (instr-free-heap k)) → k ∈ ks)
          → (∀ q i m → fetch T₀ q ≡ just i → once-label-of i ≡ just m → ¬ skip-label ≡ m)
-         → (∀ q i f → fetch T₀ q ≡ just i → i ≡ instr-ctrl (c-call-fn f) → NotR (e-fn f))
+         → (∀ q i f → fetch T₀ q ≡ just i → FnCall i f → NotR (e-fn f))
          → Leaves A P′
   leaves {A} L sz nl nc = record
     { leaf     = lf
     ; lf-entry = λ k m b e l → entry k (where-P′ k _ e) m b refl l
     ; lf-start = λ k b r e → start k (where-P′ k _ e) b r refl
     ; lf-clos  = λ k e → clos k (where-P′ k _ e) refl
-    ; lf-fn    = λ k f j e l fj → fn k (where-P′ k _ e) f j refl l fj
+    ; lf-fn    = λ k i f j e c l fj → fn k (where-P′ k _ e) f j c l fj
+    ; lf-words = λ k i e w → words k (where-P′ k _ e) w
     ; lf-sigop = λ k si ext e → sig k si ext (where-P′ k _ e) refl
     ; lf-fall  = λ k i e fa → fall k i (where-P′ k i e) fa
     ; lf-jump  = λ k i l j e ol fl → jump k i l j (where-P′ k i e) ol fl }
@@ -219,27 +222,57 @@ module _ (ks : List ℕ) (b₀ rsv : ℕ) (T₀ : AbstractTrace) where
       sig k si ext (w-own q i′ pe ft ei) refl = trans (at-own q pe) (L.lf-sigop (suc q) si ext (own-i ft ei (λ f ())))
 
       -- a call at an own point: a routine's (a leaf point), or the program's, `d` on
-      fn-own : ∀ {x f j} → HeapOpView x → ∀ q → fetch T₀ q ≡ just x → instr-ctrl (c-call-fn f) ≡ site-call x
+      fn-own : ∀ {x i f j} → HeapOpView x → ∀ q → fetch T₀ q ≡ just x → FnCall i f → i ≡ site-call x
              → L.leaf (suc q) ≡ true → find-fn P′ f ≡ just j → lf j ≡ true
-      fn-own (ho-alloc k) q ft refl l fj =
-        trans (cong lf (just-of (trans (sym fj) (find-alloc k (sz q k (inj₁ ft))))))
-              (on-rou L.leaf (rpos ks k) (≤-trans (s≤s (m≤n+m (rpos ks k) 5)) (rpos-in ks k (sz q k (inj₁ ft)))))
-      fn-own (ho-free k)  q ft refl l fj =
+      fn-own (ho-alloc r k) q ft fc-fn refl l fj =
+        trans (cong lf (just-of (trans (sym fj) (find-alloc k (sz q k (inj₁ (r , ft)))))))
+              (on-rou L.leaf (rpos ks k) (≤-trans (s≤s (m≤n+m (rpos ks k) 5)) (rpos-in ks k (sz q k (inj₁ (r , ft))))))
+      fn-own (ho-free k)  q ft fc-fn refl l fj =
         trans (cong lf (just-of (trans (sym fj) (find-free k (sz q k (inj₂ ft))))))
               (on-rou L.leaf (suc (suc (suc (rpos ks k))))
                       (≤-trans (s≤s (s≤s (s≤s (s≤s (m≤n+m (rpos ks k) 2))))) (rpos-in ks k (sz q k (inj₂ ft)))))
-      fn-own (ho-chain k) q ft () l fj
-      fn-own {x} {f} {j} (ho-none h) q ft e l fj =
-        let x≡ = trans (sym (site-none h)) (sym e)
-            (j₀ , fj₀ , jd) = map-inv (trans (sym (find-entry-out (e-fn f) (nc q x f ft x≡))) fj)
-        in trans (cong lf jd) (trans (own L.leaf j₀) (L.lf-fn (suc q) f j₀ (trans ft (cong just x≡)) l fj₀))
+      fn-own (ho-chain k _ _) q ft fc-fn  () l fj
+      fn-own (ho-alloc r k) q ft fc-top () l fj
+      fn-own (ho-free k)  q ft fc-top () l fj
+      fn-own (ho-chain k _ _) q ft fc-top () l fj
+      fn-own {x} {i} {f} {j} (ho-none h) q ft c e l fj =
+        let e₀ = trans ft (cong just (trans (sym (site-none h)) (sym e)))
+            (j₀ , fj₀ , jd) = map-inv (trans (sym (find-entry-out (e-fn f) (nc q i f e₀ c))) fj)
+        in trans (cong lf jd) (trans (own L.leaf j₀) (L.lf-fn (suc q) i f j₀ e₀ c l fj₀))
 
-      fn : ∀ k {i} → WhereP′ k i → ∀ f j → i ≡ instr-ctrl (c-call-fn f) → lf k ≡ true → find-fn P′ f ≡ just j → lf j ≡ true
+      callI : ∀ {i f} → FnCall i f → CallI i
+      callI fc-fn  = tt
+      callI fc-top = tt
+
+      fn : ∀ k {i} → WhereP′ k i → ∀ f j → FnCall i f → lf k ≡ true → find-fn P′ f ≡ just j → lf j ≡ true
       fn k (w-start _ refl)      f j () l fj
       fn k (w-jmp _ refl)        f j () l fj
-      fn k (w-rou q _ r)         f j refl l fj = ⊥-elim (no-call (rou ks q _ r) tt)
+      fn k (w-rou q _ r)         f j c l fj = ⊥-elim (no-call (rou ks q _ r) (callI c))
       fn k (w-lab _ refl)        f j () l fj
-      fn k (w-own q i′ pe ft ei) f j refl l fj = fn-own (heapOpView i′) q ft ei (trans (sym (at-own q pe)) l) fj
+      fn k (w-own q i′ pe ft ei) f j c l fj = fn-own (heapOpView i′) q ft c ei (trans (sym (at-own q pe)) l) fj
+
+      no-words : ∀ {i} → Words i → RouI ks i → ⊥
+      no-words (wd-push p-push) ()
+      no-words (wd-push p-keep) ()
+      no-words (wd-push p-at)   ()
+      no-words (wd-pop r refl)  ()
+
+      not-call : ∀ {i} → Words i → ∀ f → i ≡ instr-ctrl (c-call-fn f) → ⊥
+      not-call (wd-push p-push) f ()
+      not-call (wd-push p-keep) f ()
+      not-call (wd-push p-at)   f ()
+      not-call (wd-pop r refl)  f ()
+
+      words : ∀ k {i} → WhereP′ k i → Words i → lf k ≡ true
+      words k (w-start _ refl)      (wd-push ())
+      words k (w-start _ refl)      (wd-pop r ())
+      words k (w-jmp _ refl)        (wd-push ())
+      words k (w-jmp _ refl)        (wd-pop r ())
+      words k (w-rou q _ r)         w = ⊥-elim (no-words w (rou ks q _ r))
+      words k (w-lab _ refl)        (wd-push ())
+      words k (w-lab _ refl)        (wd-pop r ())
+      words k (w-own q i′ pe ft ei) w =
+        trans (at-own q pe) (L.lf-words (suc q) _ (trans ft (cong just (site-same ei (not-call w)))) w)
 
       fall : ∀ k i → WhereP′ k i → Falls i → lf (suc k) ≡ lf k
       fall k i (w-start refl _)       fa = refl

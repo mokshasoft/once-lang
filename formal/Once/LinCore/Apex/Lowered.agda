@@ -17,7 +17,7 @@
 
 {-# OPTIONS --guardedness #-}
 
-open import Data.Nat.Base using (ℕ; suc; _≤_)
+open import Data.Nat.Base using (ℕ; suc; _≤_; _*_)
 open import Data.Bool.Base using (true; false)
 open import Data.List.Base using ([]; _∷_)
 open import Data.Product.Base using (Σ; _×_; _,_)
@@ -78,8 +78,10 @@ module _ {FS : FrameSemantics} where
            → (run : StepsI (mainᴵ ds f) []ʳ start 1 t c′ r′ m′ n′) → WTr W σ₀ t L′ → (fin : Final c′ r′)
            → Σ ℕ λ N → Σ FlatState λ fs′ → FlatSteps image N start-fs fs′
                × LocState.halted (floc fs′) ≡ true × LocState.ev-log (floc fs′) ≡ evsOf t × EndLeft image start-fs fin fs′
-      -- ★ a run cut anywhere: its events, and a control step for every loop entry
+      -- ★ a run cut anywhere: its events, and for every `suc rate` loop entries a control step at least (the passes over
+      -- VCode join blocks: a loop's round may take no jump where the source's takes some, but never without bound)
+      rate : ℕ
       from-startC : ∀ {sh U′ t L′} {c′ : Codeᴵ sh U′} {r′ : Ret U′ (One ∷ [] ∣ One ∷ [])} {m′ n′}
                   → (run : StepsI (mainᴵ ds f) []ʳ start 1 t c′ r′ m′ n′) → WTr W σ₀ t L′
                   → Σ ℕ λ N → Σ FlatState λ fs′ → Σ (FlatSteps image (suc N) start-fs fs′) λ fl
-                    → (LocState.ev-log (floc fs′) ≡ evsOf t) × (loops run ≤ chain-ctrls fl)
+                    → (LocState.ev-log (floc fs′) ≡ evsOf t) × (loops run ≤ suc rate * chain-ctrls fl)

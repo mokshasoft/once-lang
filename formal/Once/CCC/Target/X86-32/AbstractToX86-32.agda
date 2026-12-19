@@ -20,7 +20,8 @@
 --   - eax: Output register (return value)
 --   - ecx: Input1 register (first logical argument)
 --   - ebp: unused by the slot machine (slots are esp-relative)
---   - ebx: closure/environment pointer (callee-saved)
+--   - ebx: a name's register (callee-saved), the third of `gp-order`
+--   - edx: the closure pointer, from `instr-save-closure-reg` to the call
 ------------------------------------------------------------------------
 
 module Once.CCC.Target.X86-32.AbstractToX86-32 where
@@ -36,11 +37,11 @@ open import Once.Target.Symbol using (once-symbol-path)
 
 -- Import x86-32 syntax
 open import Once.CCC.Target.X86-32.Syntax
-  using (Operand; base; base+disp; abs-sym; reg; mem; imm; mov; lea; add; sub; sbb; cmp; push; pop; call; call-sym; ret; je; jbe-fwd; local-1; jbe-fwd2; local-2; label; call-l; mov-code; jmp-l; ud2; test; jne; Program; slot-size; slots)
+  using (Operand; Instr; base; base+disp; abs-sym; reg; mem; imm; mov; lea; add; sub; sbb; imul; cmp; push; pop; call; call-sym; ret; je; jbe-fwd; local-1; jbe-fwd2; jb-fwd2; je-fwd3; local-3; local-2; label; call-l; mov-code; jmp-l; ud2; test; jne; jcc; Cc; cc-e; cc-ne; cc-l; cc-ge; cc-g; cc-le; setcc; movzb; Program; slot-size; slots)
 open import Once.CCC.Label using (once; callee; e-fn)
-open import Once.Target.X86-32.PhysReg using (Reg; eax; ecx; edx; esp; esi; ebp; ebx; edi; gp-order)
+open import Once.Target.X86-32.PhysReg using (Reg; eax; ecx; edx; esp; esi; ebp; edi; gp-order)
 import Once.Target.GpOrder
-open import Once.CCC.Target.X86-32.RegSigop using (rsigop-x86-32)
+open import Once.CCC.Target.X86-32.RegSigop using (rsigop-x86-32; ccOf)
 import Data.List
 open import Once.Spec.Name using (CanonicalName)
 open import Once.SigOp.Info using (SigOpInfo; SigOpSem; Internal; External; sigop-owner)
@@ -56,8 +57,9 @@ module IntW = OnceWord.Width 32
   using (fromℤ; modulus)
 
 -- Import AbstractInstr from SMCore
+open import Once.Arith.CmpOp using (CmpOp; c-lt; c-le; c-gt; c-ge; c-eq; c-ne)
 open import Once.CCC.Machine.SMCore
-  using (start-stack-words; module Room; AbstractInstr; AbstractTrace; AbstractReg; Input1; Output; Gp; Place; p-slot; p-at; p-rec; Src; s-reg; s-word; s-addr-slot; s-addr-at; s-tag; s-const; s-code; instr-load; instr-store; instr-alloc-heap; instr-call-closure; instr-sigop; instr-save-closure-reg; instr-reg-op; instr-free-heap; instr-free-chain; instr-room; instr-ctrl; out-nz; r-sigop; ROpnd; ro-reg; ro-at; c-label; c-jmp; c-branch-tag-zero; c-branch-reg; c-ret; c-entry; c-call-fn; c-start; c-leave)
+  using (start-stack-words; module Room; AbstractInstr; AbstractTrace; AbstractReg; Input1; Output; Gp; Place; p-slot; p-at; p-rec; Src; s-reg; s-word; s-addr-slot; s-addr-at; s-tag; s-const; s-code; instr-load; instr-store; instr-alloc-heap; instr-call-closure; instr-sigop; instr-save-closure-reg; instr-reg-op; instr-free-heap; instr-free-chain; instr-list; l-bumpt; l-fits; l-room; l-link; free-link; instr-room; instr-ctrl; out-nz; out-z; r-dead; r-bit; r-sigop; ROpnd; ro-reg; ro-at; ro-lit; c-label; c-jmp; c-branch-tag-zero; c-branch-reg; cd-tag; cd-cmp; cd-zf; cd-mem; c-ret; c-entry; c-call-fn; c-start; c-leave; c-push; c-pop; c-push-at; c-keep; c-call-top)
 open import Once.CCC.Machine.Locations using (Slot)
 
 ------------------------------------------------------------------------
@@ -80,7 +82,7 @@ slot-to-disp n = n ℕ.* slot-size
 --   Input1  → ecx
 --   Output → eax
 --   Frame  → esp (slots are ESP-relative, as on x86-64 — plan 0.69)
---   Closure → ebx (environment pointer)
+--   Closure → edx (live from its load to the call only)
 ------------------------------------------------------------------------
 
 -- D378: the room check's code for a need of `k` words (see `instr-room` below)
@@ -152,18 +154,39 @@ stack-code k@(suc _) = part (room-fits? k) (stack-room k)
 -- `L := esp − 4s` (`2:`). A stack part whose words are no word cannot fit: it reads the
 -- record, calls, and writes the record (the references in their order), never past the call.
 -- (the region's part given whether its need is a word)
+-- (the slow side, from the region's test on, to `2:`)
+lower-slow : Bool → ℕ → ℕ → Program
+lower-slow c h k =
+  fits-or-out c (room-code (h + k)) ++
+  (mov (reg edx) (reg esp) ∷
+   sub (reg edx) (imm (slots k)) ∷
+   mov (mem (abs-sym alloc-record-symbol 0)) (reg edx) ∷
+   local-2 ∷ [])
+
+-- ★ plan 0.159 C2: a push's check, for its one word: there is room iff the frontier is below the stack pointer (both are
+-- words' addresses), against the frontier's own register. The limit `L` is not asked, nor lowered: a function that
+-- pushes allocates nothing and calls nothing while a pushed word is there (`VCode.Compile.Lower.TreeDown`), and
+-- has popped them all when it ends, so nothing reads `L` meanwhile and the stack is above it again after.
+push-room : Program
+push-room = cmp (reg esi) (reg esp) ∷ jb-fwd2 ∷ call-sym host-exhausted-symbol ∷ local-2 ∷ []
+
+-- ★ plan 0.159 C4: a fresh block's room in a loop with words pushed: the frontier past it at or below the stack pointer
+top-code : ℕ → Program
+top-code h = part (room-fits? h)
+  (mov (reg edx) (reg esi) ∷ sub (reg edx) (reg esp) ∷ sub (reg edx) (imm 1) ∷ cmp (reg edx) (imm (IntW.modulus ∸ suc (slots h)))
+   ∷ jbe-fwd ∷ call-sym host-exhausted-symbol ∷ local-1 ∷ [])
+
+-- …and where the loop is left, its words popped: the frontier at or below the limit, as all other code has it
+fits-code : Program
+fits-code = cmp (reg esi) (mem (abs-sym alloc-record-symbol 0)) ∷ jbe-fwd ∷ call-sym host-exhausted-symbol ∷ local-1 ∷ []
+
 lower-room-c : Bool → ℕ → ℕ → Program
 lower-room-c c h k =
   mov (reg edx) (mem (abs-sym alloc-record-symbol 0)) ∷
   sub (reg edx) (reg esp) ∷
   sub (reg edx) (imm 1) ∷
   cmp (reg edx) (imm (IntW.modulus ∸ suc (slots k))) ∷
-  jbe-fwd2 ∷
-  (fits-or-out c (room-code (h + k)) ++
-  (mov (reg edx) (reg esp) ∷
-   sub (reg edx) (imm (slots k)) ∷
-   mov (mem (abs-sym alloc-record-symbol 0)) (reg edx) ∷
-   local-2 ∷ []))
+  jbe-fwd2 ∷ lower-slow c h k
 
 lower-room : ℕ → ℕ → Program
 lower-room h k = lower-room-c (room-fits? (h + k)) h k
@@ -197,7 +220,7 @@ start-tail b rsv =
 reg-for : AbstractReg → Reg
 reg-for Input1 = ecx
 reg-for Output = eax
--- D636/D791: `Gp i` is the i-th of the arch's allocation order (`PhysReg.gp-order`: edi and ebp,
+-- D636/D791: `Gp i` is the i-th of the arch's allocation order (`PhysReg.gp-order`: edi, ebp and ebx,
 -- callee-saved for C; not edx, the arith blocks' and the room checks' scratch, the chains' spare)
 reg-for (Gp i) = Once.Target.GpOrder.at gp-order i
 
@@ -236,6 +259,13 @@ place-of (p-rec k)   = mem (abs-sym alloc-record-symbol (slot-to-disp k))
 ropnd-of : ROpnd → Operand
 ropnd-of (ro-reg r)  = reg (reg-for r)
 ropnd-of (ro-at r k) = place-of (p-at r k)
+ropnd-of (ro-lit n)  = imm n
+
+
+-- (cata roadmap PROTOTYPE) a frame of no words adjusts nothing: `sub/add $0` elided (the allocator's routines)
+spAdj : (ℕ → Instr) → ℕ → Program
+spAdj f zero    = []
+spAdj f (suc n) = f (suc n) ∷ []
 
 compile-abstract : AbstractInstr → Program
 
@@ -259,8 +289,8 @@ compile-abstract (instr-store r p)                      = mov (place-of p) (reg 
 -- esi = heap top (set by the Host's `enter` to the region's bottom, C.5):
 --   mov eax, esi       ; Output := current heap top
 --   add esi, n*4       ; bump by n words (4-byte i386 words)
-compile-abstract (instr-alloc-heap n) =
-  mov (reg eax) (reg esi) ∷
+compile-abstract (instr-alloc-heap r n) =
+  mov (reg (reg-for r)) (reg esi) ∷
   add (reg esi) (imm (slots n)) ∷ []
 
 -- instr-dealloc-stack: deallocate N slots from stack
@@ -273,10 +303,10 @@ compile-abstract (instr-alloc-heap n) =
 -- x86-32: mov esp, ebp; pop ebp
 
 -- instr-call-closure: jump to closure code (via indirect call)
--- Closure in ebx, code-ptr at [ebx + 4]
--- x86-32: call [ebx + 4]
+-- Closure in edx, code-ptr at [edx + 4]
+-- x86-32: call [edx + 4]
 compile-abstract instr-call-closure =
-  call (mem (base+disp ebx slot-size)) ∷ []
+  call (mem (base+disp edx slot-size)) ∷ []
 
 ------------------------------------------------------------------------
 -- Worklist operations (for Cata/recursion scheme support)
@@ -303,7 +333,15 @@ compile-abstract instr-call-closure =
 -- reuses a block; the free-list and pop code come with M3)
 compile-abstract (instr-free-heap n) = []
 -- (D633: the chain free is the allocator's: `AllocExpand.chain-code`, expanded before)
-compile-abstract (instr-free-chain n) = []
+compile-abstract (instr-free-chain n _ _) = []
+-- (plan 0.159 C3: the others are expanded before this, `AllocExpand`)
+compile-abstract (instr-list (l-bumpt r n)) = top-code n ++ mov (reg (reg-for r)) (reg esi) ∷ add (reg esi) (imm (slots n)) ∷ []
+compile-abstract (instr-list l-fits)        = fits-code
+compile-abstract (instr-list (l-room n))    = top-code n
+-- D813 (PROTOTYPE): a block linked to a list, the head read into the scratch `edx`
+compile-abstract (instr-list (l-link r h))  = mov (reg edx) (place-of (p-rec h)) ∷ mov (place-of (p-at r free-link)) (reg edx) ∷ []
+{-# CATCHALL #-}
+compile-abstract (instr-list o) = []
 -- instr-room k (plan 0.123 A.4): the next k words fit iff the room between the
 -- frontier and the stack pointer holds them; if not, call the Host's
 -- `once_exhausted`, which ends the run. Every register has a role or is the
@@ -334,16 +372,19 @@ compile-abstract (instr-room r) = room-code′ (Room.room-h r) (Room.room-s r)
 compile-abstract (instr-sigop si) =
   sigop-code (sigop-owner (SigOpInfo.sem si)) (block-answer (SigOpInfo.conB si)) (once-symbol-path (SigOpInfo.name si))
 -- Plan 0.2.4.2: save closure-register. On x86-32 the closure pointer
--- lives in ebx (mirror of x86-64's r12); Input1 is in ecx. Move ecx
--- into ebx so the subsequent `call [ebx + 4]` resolves correctly.
+-- lives in edx (x86-64's r12): nothing between this move and the call (the arguments' moves)
+-- uses edx. Input1 is in ecx. Move ecx into edx so the `call [edx + 4]` resolves correctly.
 compile-abstract instr-save-closure-reg =
-  mov (reg ebx) (reg ecx) ∷ []
+  mov (reg edx) (reg ecx) ∷ []
 
 -- Plan 0.53 (mirror x86-64 M5): register ops (plan 0.135: `out-nz` is the
--- one op left; ebx = closure, esi = heap, ecx = Input1, eax = Output,
+-- one op left; edx = closure, esi = heap, ecx = Input1, eax = Output,
 -- ebp = frame).
 -- plan 0.108: `out-nz`, branch-free (see the x86-64 lowering).
 compile-abstract (instr-reg-op out-nz)             = cmp (reg eax) (imm 1) ∷ sbb (reg eax) (reg eax) ∷ add (reg eax) (imm 1) ∷ []
+compile-abstract (instr-reg-op out-z)              = test (reg eax) (reg eax) ∷ setcc cc-e eax ∷ movzb eax eax ∷ []
+compile-abstract (instr-reg-op (r-dead _))         = []
+compile-abstract (instr-reg-op (r-bit _))         = []
 -- D636: a register-operand SigOp: the two-address chain (`RegSigop`)
 compile-abstract (instr-reg-op (r-sigop si as d)) = rsigop-x86-32 si (Data.List.map ropnd-of as) (reg-for d)
 -- Plan 0.53 (mirror x86-64 M3/0.34): flat control. Input1 ptr = ecx (tag at
@@ -360,7 +401,7 @@ compile-abstract (instr-ctrl (c-jmp n))                 = jmp-l (once n) ∷ []
 -- `emit-thunk-body` defined `.L_thunk_<n>` as separate TEXT. With the bodies
 -- inline that text is gone, so the reference had no definition — an undefined
 -- symbol at link, caught by the exit tests, invisible to the proofs.
-compile-abstract (instr-ctrl (c-entry e b))             = label (callee e) ∷ sub (reg esp) (imm (slots b)) ∷ []
+compile-abstract (instr-ctrl (c-entry e b))             = label (callee e) ∷ spAdj (λ n → sub (reg esp) (imm n)) (slots b)
 -- plan 0.107: the start (`once_main`) — the outermost frame. The Host set the
 -- heap register (plan 0.123 C.5).
 -- D488: the start checks that `main`'s frame and the stack it reserves fit
@@ -371,13 +412,30 @@ compile-abstract (instr-ctrl (c-start b rsv))               =
   fits-or-out (room-fits? (rsv + b)) (room-code (rsv + b)) ++ start-tail b rsv
 -- D320: the program leaves by the Host's `leave`, a call of its one fixed symbol.
 compile-abstract (instr-ctrl c-leave)                   = call-sym host-leave-symbol ∷ []
+-- plan 0.159 shape 1: a word pushed, its room checked first; popped
+compile-abstract (instr-ctrl (c-push r))                = push-room ++ push (reg (reg-for r)) ∷ []
+compile-abstract (instr-ctrl (c-pop r))                 = pop (reg-for r) ∷ []
+-- (plan 0.159 C9) pushed, and called, the room asked before
+compile-abstract (instr-ctrl (c-keep r))                = push (reg (reg-for r)) ∷ []
+compile-abstract (instr-ctrl (c-call-top f))            = call-l (callee (e-fn f)) ∷ []
+-- (the word read once, into the scratch register, as on x86-64)
+compile-abstract (instr-ctrl (c-push-at r k))           =
+  mov (reg edx) (place-of (p-at r k)) ∷ test (reg edx) (reg edx) ∷ je-fwd3 ∷ push-room ++ push (reg edx) ∷ local-3 ∷ []
 -- D245: a direct call of a program function is `call once_<f>`.
 compile-abstract (instr-ctrl (c-call-fn f))             = call-l (callee (e-fn f)) ∷ []
-compile-abstract (instr-ctrl (c-ret b))                 = add (reg esp) (imm (slots b)) ∷ ret ∷ []
+compile-abstract (instr-ctrl (c-ret b))                 = spAdj (λ n → add (reg esp) (imm n)) (slots b) ++ ret ∷ []
 compile-abstract (instr-ctrl (c-branch-tag-zero n))     = cmp (mem (base ecx)) (imm 0) ∷ je (once n) ∷ []
 -- D629: a register's word tested
-compile-abstract (instr-ctrl (c-branch-reg r true n))  = test (reg (reg-for r)) (reg (reg-for r)) ∷ je (once n) ∷ []
-compile-abstract (instr-ctrl (c-branch-reg r false n)) = test (reg (reg-for r)) (reg (reg-for r)) ∷ jne (once n) ∷ []
+compile-abstract (instr-ctrl (c-branch-reg (cd-mem r k) true n))  = cmp (place-of (p-at r k)) (imm 0) ∷ je (once n) ∷ []
+compile-abstract (instr-ctrl (c-branch-reg (cd-mem r k) false n)) = cmp (place-of (p-at r k)) (imm 0) ∷ jne (once n) ∷ []
+compile-abstract (instr-ctrl (c-branch-reg (cd-tag r) true n))  = test (reg (reg-for r)) (reg (reg-for r)) ∷ je (once n) ∷ []
+compile-abstract (instr-ctrl (c-branch-reg (cd-tag r) false n)) = test (reg (reg-for r)) (reg (reg-for r)) ∷ jne (once n) ∷ []
+-- (plan 0.165 C1) a comparison's branch: `cmpl x, r` then the jump on its condition (`true`: when the
+-- comparison is false)
+compile-abstract (instr-ctrl (c-branch-reg (cd-cmp o r x) z n)) = cmp (reg (reg-for r)) (ropnd-of x) ∷ jcc (ccOf o z) (once n) ∷ []
+-- (decision B) for now the compare with 0 made again, `test` (x86-64's lone `jcc` once its flags fact is shared)
+compile-abstract (instr-ctrl (c-branch-reg (cd-zf r) true n))   = jne (once n) ∷ []
+compile-abstract (instr-ctrl (c-branch-reg (cd-zf r) false n))  = je (once n) ∷ []
 
 ------------------------------------------------------------------------
 -- Trace compilation: compile a whole trace to x86-32

@@ -4,11 +4,12 @@
 ------------------------------------------------------------------------
 -- Once.LinCore.VCode.Sim.Exchange.Runs (was `VXchgRun`, T4b) — plan 0.159 R2b (D505, D621, D726): the machine
 -- runs of `VCode.Sim.Exchange.NullNil`'s exchange OF A NULL-NIL NODE (`StepI.i-xchg`, `muLay F ≡ lay-null`). The lowering
--- (`VCode.Compile.Lower.xchgL lay-null`) reads the node's old layer out (`muOut … true`:
--- a join; a cons node's cell freed), then builds the new node from the
--- carried layer (`muIn`: a join; a cons layer a fresh cell). The image keeps
+-- (`VCode.Compile.Lower.xchgL lay-null`, D803) is one join over the old node: a null node's
+-- layer is the tag 0 and the new node is built as `muIn` builds it; a cons node's layer is
+-- loaded, then the new tag decides: 0 frees the cell (the null node), a cons stores the new
+-- payload over the old one and keeps the cell (the exchange in place). The image keeps
 -- the node's id `i` (`Xchg`: no event); its place moves to the new node's
--- (`ext θ i 0`: no cell, `ext θ i nx`: the counter's block). Every other
+-- (`ext θ i 0`: no cell, `ext θ i nx`: the counter's block, `θ i`: the cell kept). Every other
 -- value of the configuration and of the frames is held off `i` (the image
 -- counts `i` once, at the top: `Oth i ≡ 0`), so off the old cell, at its
 -- old place, and below the counter.
@@ -31,6 +32,7 @@ open import Data.List.Relation.Unary.All using (All; []; _∷_)
 import Data.List.Relation.Unary.All
 open import Data.Maybe.Base using (just)
 open import Data.Product.Base using (Σ; _×_; _,_; proj₁; proj₂)
+open import Data.Sum.Base using (inj₁)
 open import Data.Bool.Base using (true; false)
 open import Data.Unit.Base using (tt)
 open import Relation.Nullary.Negation.Core using (¬_)
@@ -40,6 +42,8 @@ open import Once.IR.Semantics.Trace using (FFIAnswers)
 open import Once.LinCore.Core.FlatTypes using (Base; ⟦_⟧b; Lit)
 open import Once.CCC.FrameSemantics using (FrameSemantics)
 open import Once.CCC.Machine.SMCore
+open import Once.CCC.Machine.SavedFrames using (savedOf)
+open import Once.CCC.Codegen.AllocExpandRen using (ref-of)
 
 module Once.LinCore.VCode.Sim.Exchange.Runs
   (fmt : TargetNum) (ans : FFIAnswers)
@@ -58,9 +62,9 @@ open import Once.LinCore.Image.Holds fmt ans bw using (own; held; Within)
 open import Once.LinCore.Image.HoldsImage fmt ans bw using (InvH; module InvH; InvI; module InvI; OwnR; envR≤; inv-stepH)
 open import Once.LinCore.Words fmt ans bw using (module Rel)
 open import Once.LinCore.VCode.Sim.Words fmt ans bw using (module VRelW; ordW; lastW; initW)
-open import Once.LinCore.VCode.Syntax fmt using (VFun; VCode; jmp; vtag; vfree; _⨾_; module Machine; module Step)
+open import Once.LinCore.VCode.Syntax fmt using (VFun; VCode; VIns; jmp; vtag; vfree; _⨾_; module Machine; module Step)
 open import Once.LinCore.VCode.Compile.Lower fmt bw
-open import Once.LinCore.VCode.Lowering.BlocksGrow fmt bw using (Fin; module G; bAt; grows-same; freshN-≤)
+open import Once.LinCore.VCode.Lowering.BlocksGrow fmt bw using (Fin; Grows; module G; bAt; grows-same; grows-refl; freshN-≤)
 open import Once.LinCore.VCode.Lowering.PointLowering fmt bw
 open import Once.LinCore.VCode.Sim.TopOperandOwned fmt ans bw using (Inj)
 open import Once.LinCore.VCode.Sim.Base.Relation fmt ans bw using (inj-less; inj-keep)
@@ -87,9 +91,9 @@ module XR {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   open ProgramW ds f (univ ds f) refl using (U; ncty)
   open In U using (CIn)
   open Once.LinCore.VCode.Sim.Relation.R fmt ans bw {FS} ds f ldConst fr wordOf
-  open At U ncty using (VLow; vlow; module VLow; codeOf; JoinAt; module JoinAt; joinAt; bjJ; outZ; outNZ)
-  open Lowering U ncty using (seqI; muIn; muOut; lowC; branchJ)
-  open G U ncty using (KG; KGN; lowC-g; muIn-g)
+  open At U ncty using (JoinAt; module JoinAt; joinAt; bjJ; ArmsAt; module ArmsAt; armsAt; pre-fst; fin-pre; fin-from)
+  open Lowering U ncty using (seqI; muIn; lowC; xchgL; xnNil; xnCons; xnFree; xnKeep; arms)
+  open G U ncty using (KG; KGN; xnNil-g; xnCons-g)
   open Rel {FS} U wordOf using (W; At; cellPtr)
   open VRelW {FS} U wordOf using (VV; vone; vinl; vinr; vv-len; place; vmuC; vnil; vcons; LiveB)
   open Step {FS} {ℕ} Data.Nat._≟_ ldConst using (Env; gets; set; sets; Mem; mem; module Mem; withI)
@@ -113,7 +117,7 @@ module XR {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   open L P using (Land; land)
   open SIN {FS} ds f ldConst fr wordOf P using (inZ; inNZ)
   open Once.LinCore.VCode.Trace.Residue.VR fmt {FS} ldConst fr P using (Tr; res-code; tr-1)
-  open Once.LinCore.VCode.Trace.Exchange.XT fmt bw {FS} ldConst fr P U ncty using (tr-tags; tr-ldN; tr-then; tr-plus)
+  open Once.LinCore.VCode.Trace.Exchange.XT fmt bw {FS} ldConst fr P U ncty using (tr-tags; tr-ldN; tr-stN; tr-then; tr-plus)
 
   logOf : VState → _
   logOf σ = LocState.ev-log (Mem.loc (VState.vmem σ))
@@ -222,194 +226,295 @@ module XR {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   stkN-agr (n ∷ ns) (v ∷ˢ os) a (b , bs) (p , q) = valN-agr n a b p , stkN-agr ns os a bs q
 
   ----------------------------------------------------------------------
-  -- 1. ★ THE MACHINE RUNS, over any continuation
+  -- 1. ★ THE MACHINE RUNS (D803), over any continuation: from the exchange's code (a join, `branchJ`,
+  -- on the old node) to the join (over the new node's word, then the old layer's), the names below
+  -- the exchange's counter untouched
   ----------------------------------------------------------------------
 
-  -- a null node read (the tags), then the join
-  outNil : ∀ {F} (w′ p : ℕ) (kO : Nm → St → VCode ℕ × St) → KGN kO → (σL : St)
-         → Fin σL (proj₂ (muOut lay-null (suc w′) true p kO σL)) F
-         → ∀ frm bl (e : Env) (m : Mem) sk → bl ≡ St.blks F → e p ≡ just (SV-Tag 0) → LocState.halted (Mem.loc m) ≡ false
-         → Σ St λ σJ → Fin σJ (proj₂ (kO (proj₁ (freshV (suc w′) (St.fresh σL))) σJ)) F
-             × proj₂ (freshV (suc w′) (St.fresh σL)) ≤ St.fresh σJ
-             × Σ ℕ λ N → Σ Env λ e′ → Σ Mem λ m′
-               → (stepsS P N (vstate frm bl (proj₁ (muOut lay-null (suc w′) true p kO σL)) e m sk)
-                    ≡ vstate frm bl (proj₁ (kO (proj₁ (freshV (suc w′) (St.fresh σL))) σJ)) e′ m′ sk)
-               × (Σ (List W) λ pad → (length pad ≡ w′) × (gets e′ (proj₁ (freshV (suc w′) (St.fresh σL))) ≡ just (SV-Tag 0 ∷ pad)))
-               × Agr e′ e (St.fresh σL)
-               × (LocState.heapMem (Mem.loc m′) ≡ LocState.heapMem (Mem.loc m)) × (Mem.alloc m′ ≡ Mem.alloc m)
-               × (LocState.halted (Mem.loc m′) ≡ false) × (LocState.ev-log (Mem.loc m′) ≡ LocState.ev-log (Mem.loc m))
-               × Tr N (vstate frm bl (proj₁ (muOut lay-null (suc w′) true p kO σL)) e m sk)
-  outNil {F} w′ p kO kOg σL fi frm bl e m sk hb gn ru =
-    σJ , JoinAt.finJ JA , JoinAt.frJ JA , N , e₃ , m₂ , EQ , (pad , lpad , gz) , AG , HE , AL , h₂ , LG , TRc
-    where
-      w  = suc w′
-      cL = St.fresh σL
-      JA = joinAt F p w (outZ F w) (outNZ F w true p) kO σL (λ J σ₁ → grows-same refl (freshN-≤ w σ₁)) (λ J σ₁ → grows-same refl (freshN-≤ w σ₁)) kOg fi
-      J  = bjJ F σL
-      σz = JoinAt.σz JA
-      σJ = JoinAt.σJ JA
-      js = proj₁ (freshV w cL)
-      cz = proj₂ (freshV w cL)
-      rz = proj₁ (freshV w cz)
-      zw : List W
-      zw = Data.List.map (λ _ → SV-Tag 0) rz
-      lenz : length zw ≡ w
-      lenz = trans (Data.List.Properties.length-map (λ _ → SV-Tag 0) rz) (freshV-len w cz)
-      pad = Data.List.map (λ _ → SV-Tag 0) (proj₁ (freshV w′ (suc cz)))
-      lpad : length pad ≡ w′
-      lpad = trans (Data.List.Properties.length-map (λ _ → SV-Tag 0) (proj₁ (freshV w′ (suc cz)))) (freshV-len w′ (suc cz))
-      σ₀ = vstate frm bl (proj₁ (muOut lay-null w true p kO σL)) e m sk
-      σ₁ = vstate frm bl (proj₁ (outZ F w J σz)) e m sk
-      E₁ : stepS P σ₀ ≡ σ₁
-      E₁ = trans (brt-at σ₀ (JoinAt.at JA) gn refl ru)
-                 (jump-at σ₀ (JoinAt.l₀ JA) [] (blk-at bl {F} hb (JoinAt.l₀ JA) (JoinAt.blk₀ JA)) refl)
-      TR = tagsN-run frm bl (jmp J rz) sk rz 0 e m ru
-      m₂ = proj₁ TR
-      e₂ = sets e rz zw
-      HE = proj₁ (proj₂ (proj₂ TR))
-      h₂ = proj₁ (proj₂ (proj₂ (proj₂ TR)))
-      AL = proj₁ (proj₂ (proj₂ (proj₂ (proj₂ TR))))
-      LG = proj₂ (proj₂ (proj₂ (proj₂ (proj₂ TR))))
-      σ₂ = vstate frm bl (jmp J rz) e₂ m₂ sk
-      e₃ = sets e₂ js zw
-      E₃ : stepS P σ₂ ≡ vstate frm bl (proj₁ (kO js σJ)) e₃ m₂ sk
-      E₃ = trans (jmp-at σ₂ refl h₂)
-                 (jump-at σ₂ J rz (blk-at bl {F} hb J (JoinAt.blkJ JA)) (gets-sets-fresh e w cz zw lenz))
-      N = suc (length rz + 1)
-      EQ : stepsS P N σ₀ ≡ vstate frm bl (proj₁ (kO js σJ)) e₃ m₂ sk
-      EQ = trans (cong (stepsS P (length rz + 1)) E₁)
-             (trans (steps-+ (length rz) 1 σ₁)
-                    (trans (cong (stepsS P 1) (proj₁ (proj₂ TR))) E₃))
-      gz : gets e₃ js ≡ just (SV-Tag 0 ∷ pad)
-      gz = gets-sets-fresh e₂ w cL zw lenz
-      gez : All (cL ≤_) rz
-      gez = Data.List.Relation.Unary.All.map (Data.Nat.Properties.≤-trans (up-fresh w cL)) (freshV-ge w cz)
-      AG : Agr e₃ e cL
-      AG = agr-trans (agr-sets e₂ cL js zw (freshV-ge w cL)) (agr-sets e cL rz zw gez)
-      TRc : Tr N σ₀
-      TRc = tr-then E₁ (λ _ → res-code σ₀ (JoinAt.at JA) tt)
-              (tr-plus {length rz} {1} (proj₁ (proj₂ TR)) (tr-tags frm bl (jmp J rz) sk rz 0 e m) (tr-1 {σ₂} (λ _ → tt)))
+  module XS {F : St} (w′ : ℕ) (np nl : Nm) (k : Nm → Nm → St → VCode ℕ × St) (kg : ∀ a b σ → Grows σ (proj₂ (k a b σ)))
+            (σL : St) (fi : Fin σL (proj₂ (xchgL lay-null (suc w′) np nl k σL)) F) where
+    w : ℕ
+    w = suc w′
 
-  -- a cons node read (the cons tag, the cell's words in its order, the cell freed), then the join
-  outCons : ∀ {F} (w′ p : ℕ) (kO : Nm → St → VCode ℕ × St) → KGN kO → (σL : St)
-          → Fin σL (proj₂ (muOut lay-null (suc w′) true p kO σL)) F
-          → ∀ frm bl (e : Env) (m : Mem) sk → bl ≡ St.blks F → (b : ℕ) {wp : List W}
-          → e p ≡ just (cellPtr (0 , b)) → p < St.fresh σL
-          → At (LocState.heapMem (Mem.loc m)) (0 , b) 0 (ordW wp) → length wp ≡ w′
-          → LiveB (Mem.alloc m) b (cellW lay-null (suc w′)) → LocState.halted (Mem.loc m) ≡ false
-          → Σ St λ σJ → Fin σJ (proj₂ (kO (proj₁ (freshV (suc w′) (St.fresh σL))) σJ)) F
-              × proj₂ (freshV (suc w′) (St.fresh σL)) ≤ St.fresh σJ
-              × Σ ℕ λ N → Σ Env λ e′ → Σ Mem λ m′
-                → (stepsS P N (vstate frm bl (proj₁ (muOut lay-null (suc w′) true p kO σL)) e m sk)
-                     ≡ vstate frm bl (proj₁ (kO (proj₁ (freshV (suc w′) (St.fresh σL))) σJ)) e′ m′ sk)
-                × (gets e′ (proj₁ (freshV (suc w′) (St.fresh σL))) ≡ just (SV-Tag consTag ∷ wp))
-                × Agr e′ e (St.fresh σL)
-                × Frm (LocState.heapMem (Mem.loc m)) (LocState.heapMem (Mem.loc m′)) (Mem.alloc m) (Mem.alloc m′) (b ∷ [])
-                × (AllocState.frame-slots (Mem.alloc m′) ≡ AllocState.frame-slots (Mem.alloc m))
-                × (AllocState.saved-frames (Mem.alloc m′) ≡ AllocState.saved-frames (Mem.alloc m))
-                × (LocState.halted (Mem.loc m′) ≡ false) × (LocState.ev-log (Mem.loc m′) ≡ LocState.ev-log (Mem.loc m))
-                × Tr N (vstate frm bl (proj₁ (muOut lay-null (suc w′) true p kO σL)) e m sk)
-  outCons {F} w′ p kO kOg σL fi frm bl e m sk hb b {wp} gn pb atc lwp lb ru =
-    σJ , JoinAt.finJ JA , JoinAt.frJ JA , N , e₅ , m₄ , EQ , glw′ , AG , fm
-    , cong AllocState.frame-slots AL , cong AllocState.saved-frames AL , h₃ , LOG , TRc
-    where
-      w  = suc w′
-      K  = cellW lay-null w
-      cL = St.fresh σL
-      JA = joinAt F p w (outZ F w) (outNZ F w true p) kO σL (λ J σ₁ → grows-same refl (freshN-≤ w σ₁)) (λ J σ₁ → grows-same refl (freshN-≤ w σ₁)) kOg fi
-      J  = bjJ F σL
-      σn = JoinAt.σn JA
-      σJ = JoinAt.σJ JA
-      js = proj₁ (freshV w cL)
-      cz = proj₂ (freshV w cL)
-      cn = St.fresh σn
-      rn′ = proj₁ (freshV w′ (suc cn))
-      rn = cn ∷ rn′
-      H  = LocState.heapMem (Mem.loc m)
-      al = Mem.alloc m
-      x  = (0 , b)
-      ptr = cellPtr x
-      cn≥ : cL ≤ cn
-      cn≥ = Data.Nat.Properties.≤-trans (up-fresh w cL) (JoinAt.frN JA)
-      lds = ldN p 0 (cellOrd rn′)
-      kF  = vfree p K ⨾ jmp J rn
-      σ₀ = vstate frm bl (proj₁ (muOut lay-null w true p kO σL)) e m sk
-      σ₁ = vstate frm bl (vtag cn consTag ⨾ seqI lds kF) e m sk
-      E₁ : stepS P σ₀ ≡ σ₁
-      E₁ = trans (brt-at σ₀ (JoinAt.at JA) gn refl ru)
-             (trans (jump-at σ₀ (JoinAt.l₁ JA) [] (blk-at bl {F} hb (JoinAt.l₁ JA) (JoinAt.blk₁ JA)) refl)
-                    (cong (λ cd → vstate frm bl (vtag cn consTag ⨾ cd) e m sk) (seqI-++ lds (vfree p K ∷ []) (jmp J rn))))
-      e₁ = set e cn (SV-Tag consTag)
-      m₁ = tagM m consTag
-      σ₂ = vstate frm bl (seqI lds kF) e₁ m₁ sk
-      E₂ : stepS P σ₁ ≡ σ₂
-      E₂ = tag-step frm bl (seqI lds kF) sk cn consTag e m ru
-      geo : All (suc cn ≤_) (cellOrd rn′)
-      geo = subst (All (suc cn ≤_)) (sym (cellOrd-ord rn′)) (all-ord rn′ (freshV-ge w′ (suc cn)))
-      lenL : length (cellOrd rn′) ≡ length (ordW wp)
-      lenL = trans (cong length (cellOrd-ord rn′))
-                   (trans (len-ord rn′) (trans (freshV-len w′ (suc cn)) (trans (sym lwp) (sym (len-ord wp)))))
-      pcn : p < suc cn
-      pcn = Data.Nat.Properties.<-≤-trans pb (Data.Nat.Properties.≤-trans cn≥ (Data.Nat.Properties.n≤1+n cn))
-      ndo : All (λ d → ¬ p ≡ d) (cellOrd rn′)
-      ndo = ne-ge (cellOrd rn′) pcn geo
-      ep₁ : e₁ p ≡ just ptr
-      ep₁ = trans (set-miss e cn (SV-Tag consTag) p (Data.Nat.Properties.<⇒≢ (Data.Nat.Properties.<-≤-trans pb cn≥))) gn
-      LR = ldN-run frm bl kF sk p x 0 (cellOrd rn′) (ordW wp) e₁ m₁ ep₁ ndo atc lenL ru
-      m₃ = proj₁ LR
-      e₂ = sets e₁ (cellOrd rn′) (ordW wp)
-      HE = proj₁ (proj₂ (proj₂ LR))
-      h₃ = proj₁ (proj₂ (proj₂ (proj₂ LR)))
-      AL : Mem.alloc m₃ ≡ al
-      AL = proj₁ (proj₂ (proj₂ (proj₂ (proj₂ LR))))
-      σ₃ = vstate frm bl kF e₂ m₃ sk
-      ep₂ : e₂ p ≡ just ptr
-      ep₂ = trans (sets-miss e₁ (cellOrd rn′) (ordW wp) p ndo) ep₁
-      s′  = Mem.loc (withI ptr m₃)
-      FA  = freeAll (b ∷ []) s′ (Mem.alloc m₃)
-      m₄  = mem (proj₁ FA) (proj₂ FA)
-      R4  = free-run K m₃ b (trans (cong (λ a → AllocState.block-size a b) AL) (proj₁ (proj₂ lb)))
-                     (trans (cong (λ a → AllocState.freed a b) AL) (proj₁ lb)) (Data.Nat.Properties.m≤m⊔n 1 w′)
-      σ₄ = vstate frm bl (jmp J rn) e₂ m₄ sk
-      E₄ : stepS P σ₃ ≡ σ₄
-      E₄ = trans (free-step frm bl (jmp J rn) sk p K e₂ m₃ ep₂ h₃)
-                 (cong (λ q → vstate frm bl (jmp J rn) e₂ q sk) R4)
-      lw = SV-Tag consTag ∷ wp
-      glw : gets e₂ rn ≡ just lw
-      glw = gets-∷⁺ e₂ cn rn′
-              (trans (sets-miss e₁ (cellOrd rn′) (ordW wp) cn (ne-ge (cellOrd rn′) (Data.Nat.Properties.n<1+n cn) geo))
-                     (set-hit e cn (SV-Tag consTag)))
-              (gets-sets-ord e₁ w′ (suc cn) wp lwp)
-      e₅ = sets e₂ js lw
-      E₅ : stepS P σ₄ ≡ vstate frm bl (proj₁ (kO js σJ)) e₅ m₄ sk
-      E₅ = trans (jmp-at σ₄ refl h₃) (jump-at σ₄ J rn (blk-at bl {F} hb J (JoinAt.blkJ JA)) glw)
-      N = suc (suc (length (cellOrd rn′) + 1 + 1))
-      EQ : stepsS P N σ₀ ≡ vstate frm bl (proj₁ (kO js σJ)) e₅ m₄ sk
-      EQ = trans (cong (stepsS P (suc (length (cellOrd rn′) + 1 + 1))) E₁)
-             (trans (cong (stepsS P (length (cellOrd rn′) + 1 + 1)) E₂)
-               (trans (steps-+ (length (cellOrd rn′) + 1) 1 σ₂)
-                 (trans (cong (stepsS P 1) (trans (steps-+ (length (cellOrd rn′)) 1 σ₂) (trans (cong (stepsS P 1) (proj₁ (proj₂ LR))) E₄)))
-                        E₅)))
-      TRc : Tr N σ₀
-      TRc = tr-then E₁ (λ _ → res-code σ₀ (JoinAt.at JA) tt)
-              (tr-then E₂ (λ _ → tt)
-                (tr-plus {length (cellOrd rn′) + 1} {1} (trans (steps-+ (length (cellOrd rn′)) 1 σ₂) (trans (cong (stepsS P 1) (proj₁ (proj₂ LR))) E₄))
-                   (tr-plus {length (cellOrd rn′)} {1} (proj₁ (proj₂ LR)) (tr-ldN frm bl kF sk p 0 (cellOrd rn′) e₁ m₁ tt) (tr-1 {σ₃} (λ _ → tt)))
-                   (tr-1 {σ₄} (λ _ → tt))))
-      LOG : LocState.ev-log (Mem.loc m₄) ≡ LocState.ev-log (Mem.loc m)
-      LOG = proj₂ (proj₂ (proj₂ (proj₂ (proj₂ LR))))
-      glw′ : gets e₅ js ≡ just lw
-      glw′ = gets-sets-fresh e₂ w cL lw (cong suc lwp)
-      ge₁ : All (cL ≤_) (cn ∷ [])
-      ge₁ = cn≥ ∷ []
-      geC : All (cL ≤_) (cellOrd rn′)
-      geC = Data.List.Relation.Unary.All.map (λ g → Data.Nat.Properties.≤-trans (Data.Nat.Properties.≤-trans cn≥ (Data.Nat.Properties.n≤1+n cn)) g) geo
-      AG : Agr e₅ e cL
-      AG = agr-trans (agr-sets e₂ cL js lw (freshV-ge w cL))
-             (agr-trans (agr-sets e₁ cL (cellOrd rn′) (ordW wp) geC) (agr-sets e cL (cn ∷ []) (SV-Tag consTag ∷ []) ge₁))
-      fm : Frm H (LocState.heapMem (proj₁ FA)) al (proj₂ FA) (b ∷ [])
-      fm = record
-        { h-miss = λ hl q → trans (freeAll-miss (b ∷ []) s′ (Mem.alloc m₃) hl q) (cong (λ Hh → Hh hl) HE)
-        ; a-size = λ y → cong (λ a → AllocState.block-size a y) AL
-        ; a-next = cong AllocState.next-heap-ref AL
-        ; a-free = λ y q → trans (freeAll-mark-miss (b ∷ []) s′ (Mem.alloc m₃) y q) (cong (λ a → AllocState.freed a y) AL) }
+    K : ℕ
+    K = cellW lay-null w
+
+    cL : ℕ
+    cL = St.fresh σL
+
+    zX : ℕ → St → VCode ℕ × St
+    zX J σ₁ = xnNil w nl J (freshN w σ₁)
+
+    nzX : ℕ → St → VCode ℕ × St
+    nzX J σ₁ = xnCons w (hd np) nl J (freshN w σ₁)
+
+    kX : Nm → St → VCode ℕ × St
+    kX ns σ′ = k (Data.List.take 1 ns) (Data.List.drop 1 ns) σ′
+
+    JA : JoinAt F (hd np) (suc w) zX nzX kX σL
+    JA = joinAt F (hd np) (suc w) zX nzX kX σL (λ J σ₁ → xnNil-g w nl J σ₁) (λ J σ₁ → xnCons-g w (hd np) nl J σ₁)
+                (λ ns σ′ → kg (Data.List.take 1 ns) (Data.List.drop 1 ns) σ′) fi
+
+    J : ℕ
+    J = bjJ F σL
+
+    -- the join's names (the new node's word, then the old layer's) and its lowering's state
+    js : Nm
+    js = proj₁ (freshV (suc w) cL)
+
+    σJ : St
+    σJ = JoinAt.σJ JA
+
+    -- the exchange's code, and what follows the join
+    cX : VCode ℕ
+    cX = proj₁ (xchgL lay-null w np nl k σL)
+
+    cJ : VCode ℕ
+    cJ = proj₁ (kX js σJ)
+
+    -- the old node null: the old layer's names, then the new node's build (its continuation a jump to the join)
+    σz : St
+    σz = JoinAt.σz JA
+
+    oz : Nm
+    oz = proj₁ (freshN w σz)
+
+    σ₂z : St
+    σ₂z = proj₂ (freshN w σz)
+
+    kJ : Nm → St → VCode ℕ × St
+    kJ r σ₃ = jmp J (r ++ oz) , σ₃
+
+    cB : VCode ℕ
+    cB = proj₁ (muIn lay-null w nl kJ σ₂z)
+
+    finB : Fin σ₂z (proj₂ (muIn lay-null w nl kJ σ₂z)) F
+    finB = fin-from F {σ = σz} refl (fin-pre F (Data.List.map (λ n → vtag n nullTag) oz) (muIn lay-null w nl kJ σ₂z) (JoinAt.finZ JA))
+
+    -- the old node a cell: the old layer's names, its loads, then the two arms on the new tag
+    σn : St
+    σn = JoinAt.σn JA
+
+    oc : Nm
+    oc = proj₁ (freshN w σn)
+
+    σ₂n : St
+    σ₂n = proj₂ (freshN w σn)
+
+    fF : St → VCode ℕ × St
+    fF σ₃ = xnFree w (hd np) J oc (freshN 1 σ₃)
+
+    fK : St → VCode ℕ × St
+    fK = xnKeep w (hd np) nl J oc
+
+    ldC : List (VIns ℕ)
+    ldC = vtag (hd oc) consTag ∷ ldN (hd np) 0 (cellOrd (Data.List.drop 1 oc))
+
+    AA : ArmsAt F (hd nl) fF fK σ₂n
+    AA = armsAt F (hd nl) fF fK σ₂n (λ σ₃ → grows-same refl (freshN-≤ 1 σ₃)) (λ σ₃ → grows-refl)
+                (fin-from F {σ = σn} refl (fin-pre F ldC (arms (hd nl) fF fK σ₂n) (JoinAt.finN JA)))
+
+    cA : VCode ℕ
+    cA = proj₁ (arms (hd nl) fF fK σ₂n)
+
+    -- the counters: the cell side's names past the exchange's
+    cn≥ : cL ≤ St.fresh σn
+    cn≥ = Data.Nat.Properties.≤-trans (up-fresh (suc w) cL) (JoinAt.frN JA)
+
+    ------------------------------------------------------------------
+    -- ★ the join reached from a state: the join's names holding `ws`, the names below the exchange's
+    -- counter as they were, the memory `mX`
+    ------------------------------------------------------------------
+
+    record Lands (σ₀ : VState) (ws : List W) (mX : Mem) : Set where
+      constructor lands
+      field
+        N  : ℕ
+        e′ : Env
+        eq : stepsS P N σ₀ ≡ vstate (VState.frame σ₀) (VState.blocks σ₀) cJ e′ mX (VState.stack σ₀)
+        gj : gets e′ js ≡ just ws
+        ag : Agr e′ (VState.env σ₀) cL
+        tr : Tr N σ₀
+
+    -- a run before a landing
+    lands-pre : ∀ {frm bl sk c₀ e₀ m₀ c₁ e₁ m₁ ws mX} N₁ → stepsS P N₁ (vstate frm bl c₀ e₀ m₀ sk) ≡ vstate frm bl c₁ e₁ m₁ sk
+              → Agr e₁ e₀ cL → Tr N₁ (vstate frm bl c₀ e₀ m₀ sk)
+              → Lands (vstate frm bl c₁ e₁ m₁ sk) ws mX → Lands (vstate frm bl c₀ e₀ m₀ sk) ws mX
+    lands-pre {frm} {bl} {sk} {c₀} {e₀} {m₀} N₁ E A T (lands N e′ eq gj ag tr) =
+      lands (N₁ + N) e′ (trans (steps-+ N₁ N (vstate frm bl c₀ e₀ m₀ sk)) (trans (cong (stepsS P N) E) eq)) gj (agr-trans ag A)
+            (tr-plus {N₁} {N} E T tr)
+
+    -- the jump to the join
+    lands-jmp : ∀ frm bl sk → bl ≡ St.blks F → ∀ (e : Env) m rs ws → gets e rs ≡ just ws → length ws ≡ suc w
+              → LocState.halted (Mem.loc m) ≡ false → Lands (vstate frm bl (jmp J rs) e m sk) ws m
+    lands-jmp frm bl sk hb e m rs ws g lw h =
+      lands 1 (sets e js ws)
+        (trans (jmp-at (vstate frm bl (jmp J rs) e m sk) refl h)
+               (jump-at (vstate frm bl (jmp J rs) e m sk) J rs (blk-at bl {F} hb J (JoinAt.blkJ JA)) g))
+        (gets-sets-fresh e (suc w) cL ws lw) (agr-sets e cL js ws (freshV-ge (suc w) cL)) (tr-1 {vstate frm bl (jmp J rs) e m sk} (λ _ → tt))
+
+    ------------------------------------------------------------------
+    -- ★ the old node null: the branch, its side's tags (the old layer the tag 0), to the build
+    ------------------------------------------------------------------
+
+    xNilHead : ∀ frm bl sk → bl ≡ St.blks F → ∀ (e : Env) m → e (hd np) ≡ just (SV-Tag 0) → LocState.halted (Mem.loc m) ≡ false
+             → Σ Mem λ m₁ → (stepsS P (suc (length oz)) (vstate frm bl cX e m sk)
+                              ≡ vstate frm bl cB (sets e oz (Data.List.map (λ _ → SV-Tag 0) oz)) m₁ sk)
+                 × (LocState.heapMem (Mem.loc m₁) ≡ LocState.heapMem (Mem.loc m)) × (LocState.halted (Mem.loc m₁) ≡ false)
+                 × (Mem.alloc m₁ ≡ Mem.alloc m) × (LocState.ev-log (Mem.loc m₁) ≡ LocState.ev-log (Mem.loc m))
+                 × Tr (suc (length oz)) (vstate frm bl cX e m sk)
+    xNilHead frm bl sk hb e m gn ru =
+      let σ₀ = vstate frm bl cX e m sk
+          tg = Data.List.map (λ n → vtag n nullTag) oz
+          E₁ : stepS P σ₀ ≡ vstate frm bl (seqI tg cB) e m sk
+          E₁ = trans (brt-at σ₀ (JoinAt.at JA) gn refl ru)
+                 (trans (jump-at σ₀ (JoinAt.l₀ JA) [] (blk-at bl {F} hb (JoinAt.l₀ JA) (JoinAt.blk₀ JA)) refl)
+                        (cong (λ cd → vstate frm bl cd e m sk) (pre-fst F tg (muIn lay-null w nl kJ σ₂z))))
+          TR = tagsN-run frm bl cB sk oz 0 e m ru
+          R = proj₂ (proj₂ TR)
+      in proj₁ TR , trans (cong (stepsS P (length oz)) E₁) (proj₁ (proj₂ TR))
+         , proj₁ R , proj₁ (proj₂ R) , proj₁ (proj₂ (proj₂ R)) , proj₂ (proj₂ (proj₂ R))
+         , tr-then E₁ (λ _ → res-code σ₀ (JoinAt.at JA) tt) (tr-tags frm bl cB sk oz 0 e m)
+
+    ------------------------------------------------------------------
+    -- ★ the old node a cell: the branch, its side's loads (the cons tag, the cell's words in its order),
+    -- to the arms
+    ------------------------------------------------------------------
+
+    xConsHead : ∀ frm bl sk → bl ≡ St.blks F → ∀ (e : Env) m (b : ℕ) {wp : List W}
+              → e (hd np) ≡ just (cellPtr (0 , b)) → hd np < cL → At (LocState.heapMem (Mem.loc m)) (0 , b) 0 (ordW wp) → length wp ≡ w′
+              → LocState.halted (Mem.loc m) ≡ false
+              → Σ Env λ e₁ → Σ Mem λ m₁ → (stepsS P (suc (suc (length (cellOrd (Data.List.drop 1 oc))))) (vstate frm bl cX e m sk)
+                                             ≡ vstate frm bl cA e₁ m₁ sk)
+                  × (gets e₁ oc ≡ just (SV-Tag consTag ∷ wp)) × (e₁ (hd np) ≡ just (cellPtr (0 , b))) × Agr e₁ e (St.fresh σn)
+                  × (LocState.heapMem (Mem.loc m₁) ≡ LocState.heapMem (Mem.loc m)) × (LocState.halted (Mem.loc m₁) ≡ false)
+                  × (Mem.alloc m₁ ≡ Mem.alloc m) × (LocState.ev-log (Mem.loc m₁) ≡ LocState.ev-log (Mem.loc m))
+                  × Tr (suc (suc (length (cellOrd (Data.List.drop 1 oc))))) (vstate frm bl cX e m sk)
+    xConsHead frm bl sk hb e m b {wp} gn pb atc lwp ru =
+      let σ₀ = vstate frm bl cX e m sk
+          p = hd np
+          cn = St.fresh σn
+          rn′ = proj₁ (freshV w′ (suc cn))
+          lds = ldN p 0 (cellOrd rn′)
+          E₁ : stepS P σ₀ ≡ vstate frm bl (vtag cn consTag ⨾ seqI lds cA) e m sk
+          E₁ = trans (brt-at σ₀ (JoinAt.at JA) gn refl ru)
+                 (trans (jump-at σ₀ (JoinAt.l₁ JA) [] (blk-at bl {F} hb (JoinAt.l₁ JA) (JoinAt.blk₁ JA)) refl)
+                        (cong (λ cd → vstate frm bl cd e m sk) (pre-fst F ldC (arms (hd nl) fF fK σ₂n))))
+          e₁ = set e cn (SV-Tag consTag)
+          m₁ = tagM m consTag
+          E₂ : stepS P (vstate frm bl (vtag cn consTag ⨾ seqI lds cA) e m sk) ≡ vstate frm bl (seqI lds cA) e₁ m₁ sk
+          E₂ = tag-step frm bl (seqI lds cA) sk cn consTag e m ru
+          geo : All (suc cn ≤_) (cellOrd rn′)
+          geo = subst (All (suc cn ≤_)) (sym (cellOrd-ord rn′)) (all-ord rn′ (freshV-ge w′ (suc cn)))
+          lenL : length (cellOrd rn′) ≡ length (ordW wp)
+          lenL = trans (cong length (cellOrd-ord rn′))
+                       (trans (len-ord rn′) (trans (freshV-len w′ (suc cn)) (trans (sym lwp) (sym (len-ord wp)))))
+          pcn : p < suc cn
+          pcn = Data.Nat.Properties.<-≤-trans pb (Data.Nat.Properties.≤-trans cn≥ (Data.Nat.Properties.n≤1+n cn))
+          ndo : All (λ d → ¬ p ≡ d) (cellOrd rn′)
+          ndo = ne-ge (cellOrd rn′) pcn geo
+          ep₁ : e₁ p ≡ just (cellPtr (0 , b))
+          ep₁ = trans (set-miss e cn (SV-Tag consTag) p (Data.Nat.Properties.<⇒≢ (Data.Nat.Properties.<-≤-trans pb cn≥))) gn
+          LR = ldN-run frm bl cA sk p (0 , b) 0 (cellOrd rn′) (ordW wp) e₁ m₁ ep₁ ndo atc lenL ru
+          e₂ = sets e₁ (cellOrd rn′) (ordW wp)
+          glw : gets e₂ oc ≡ just (SV-Tag consTag ∷ wp)
+          glw = gets-∷⁺ e₂ cn rn′
+                  (trans (sets-miss e₁ (cellOrd rn′) (ordW wp) cn (ne-ge (cellOrd rn′) (Data.Nat.Properties.n<1+n cn) geo))
+                         (set-hit e cn (SV-Tag consTag)))
+                  (gets-sets-ord e₁ w′ (suc cn) wp lwp)
+          geC : All (cn ≤_) (cellOrd rn′)
+          geC = Data.List.Relation.Unary.All.map (Data.Nat.Properties.≤-trans (Data.Nat.Properties.n≤1+n cn)) geo
+      in e₂ , proj₁ LR
+         , trans (cong (stepsS P (suc (length (cellOrd rn′)))) E₁) (trans (cong (stepsS P (length (cellOrd rn′))) E₂) (proj₁ (proj₂ LR)))
+         , glw , trans (sets-miss e₁ (cellOrd rn′) (ordW wp) p ndo) ep₁
+         , agr-trans (agr-sets e₁ cn (cellOrd rn′) (ordW wp) geC) (agr-sets e cn (cn ∷ []) (SV-Tag consTag ∷ []) (Data.Nat.Properties.≤-refl ∷ []))
+         , proj₁ (proj₂ (proj₂ LR)) , proj₁ (proj₂ (proj₂ (proj₂ LR))) , proj₁ (proj₂ (proj₂ (proj₂ (proj₂ LR))))
+         , proj₂ (proj₂ (proj₂ (proj₂ (proj₂ LR))))
+         , tr-then E₁ (λ _ → res-code σ₀ (JoinAt.at JA) tt) (tr-then E₂ (λ _ → tt) (tr-ldN frm bl cA sk p 0 (cellOrd rn′) e₁ m₁ tt))
+
+    ------------------------------------------------------------------
+    -- ★ the arms: the new tag 0 (the cell freed, the null node's tag), or the new payload stored over the old
+    ------------------------------------------------------------------
+
+    -- the cell side's names below its first fresh one (the arms', past them)
+    c₀ : ℕ
+    c₀ = St.fresh σ₂n
+
+    xFree : ∀ frm bl sk → bl ≡ St.blks F → ∀ (e : Env) m (b : ℕ) {wsO : List W}
+          → e (hd nl) ≡ just (SV-Tag 0) → e (hd np) ≡ just (cellPtr (0 , b)) → gets e oc ≡ just wsO → length wsO ≡ w
+          → AllocState.block-size (Mem.alloc m) b ≡ K → AllocState.freed (Mem.alloc m) b ≡ false → LocState.halted (Mem.loc m) ≡ false
+          → Σ Mem λ m₃ → Lands (vstate frm bl cA e m sk) (SV-Tag 0 ∷ wsO) m₃
+              × Frm (LocState.heapMem (Mem.loc m)) (LocState.heapMem (Mem.loc m₃)) (Mem.alloc m) (Mem.alloc m₃) (b ∷ [])
+              × (AllocState.frame-slots (Mem.alloc m₃) ≡ AllocState.frame-slots (Mem.alloc m))
+              × (savedOf (Mem.alloc m₃) ≡ savedOf (Mem.alloc m))
+              × (LocState.halted (Mem.loc m₃) ≡ false) × (LocState.ev-log (Mem.loc m₃) ≡ LocState.ev-log (Mem.loc m))
+    xFree frm bl sk hb e m b {wsO} gl gp go lw bs fz ru =
+      let σa = vstate frm bl cA e m sk
+          p = hd np
+          ptr = cellPtr (0 , b)
+          σ₁ = vstate frm bl (vfree p K ⨾ vtag c₀ nullTag ⨾ jmp J (c₀ ∷ oc)) e m sk
+          E₁ : stepS P σa ≡ σ₁
+          E₁ = trans (brt-at σa (ArmsAt.at AA) gl refl ru)
+                     (jump-at σa (ArmsAt.l₀ AA) [] (blk-at bl {F} hb (ArmsAt.l₀ AA) (ArmsAt.blk₀ AA)) refl)
+          s′ = Mem.loc (withI ptr m)
+          FA = freeAll (b ∷ []) s′ (Mem.alloc m)
+          m₂ = mem (proj₁ FA) (proj₂ FA)
+          σ₂ = vstate frm bl (vtag c₀ nullTag ⨾ jmp J (c₀ ∷ oc)) e m₂ sk
+          E₂ : stepS P σ₁ ≡ σ₂
+          E₂ = trans (free-step frm bl (vtag c₀ nullTag ⨾ jmp J (c₀ ∷ oc)) sk p K e m gp ru)
+                     (cong (λ q → vstate frm bl (vtag c₀ nullTag ⨾ jmp J (c₀ ∷ oc)) e q sk)
+                           (free-run K m b bs fz (Data.Nat.Properties.m≤m⊔n 1 w′)))
+          e₃ = set e c₀ (SV-Tag nullTag)
+          m₃ = tagM m₂ nullTag
+          E₃ : stepS P σ₂ ≡ vstate frm bl (jmp J (c₀ ∷ oc)) e₃ m₃ sk
+          E₃ = tag-step frm bl (jmp J (c₀ ∷ oc)) sk c₀ nullTag e m₂ ru
+          g₃ : gets e₃ (c₀ ∷ oc) ≡ just (SV-Tag 0 ∷ wsO)
+          g₃ = gets-∷⁺ e₃ c₀ oc (set-hit e c₀ (SV-Tag nullTag))
+                 (trans (gets-sets-below e c₀ (c₀ ∷ []) (SV-Tag nullTag ∷ []) oc (freshV-below w (St.fresh σn)) (Data.Nat.Properties.≤-refl ∷ [])) go)
+          cL≤ : cL ≤ c₀
+          cL≤ = Data.Nat.Properties.≤-trans cn≥ (up-fresh w (St.fresh σn))
+          fm : Frm (LocState.heapMem (Mem.loc m)) (LocState.heapMem (proj₁ FA)) (Mem.alloc m) (proj₂ FA) (b ∷ [])
+          fm = record
+            { h-miss = λ hl q → freeAll-miss (b ∷ []) s′ (Mem.alloc m) hl q
+            ; a-size = λ y → refl
+            ; a-next = refl
+            ; a-free = λ y q → freeAll-mark-miss (b ∷ []) s′ (Mem.alloc m) y q }
+      in m₃
+         , lands-pre 3 (steps3 σa E₁ E₂ E₃) (agr-sets e cL (c₀ ∷ []) (SV-Tag nullTag ∷ []) (cL≤ ∷ []))
+             (tr-then E₁ (λ _ → res-code σa (ArmsAt.at AA) tt) (tr-then E₂ (λ _ → tt) (tr-1 {σ₂} (λ _ → tt))))
+             (lands-jmp frm bl sk hb e₃ m₃ (c₀ ∷ oc) (SV-Tag 0 ∷ wsO) g₃ (cong suc lw) ru)
+         , fm , refl , refl , ru , refl
+
+    xKeep : ∀ frm bl sk → bl ≡ St.blks F → ∀ (e : Env) m (b : ℕ) {wq pad wsO : List W}
+          → gets e nl ≡ just (SV-Tag consTag ∷ wq ++ pad) → length wq ≡ w′ → e (hd np) ≡ just (cellPtr (0 , b))
+          → gets e oc ≡ just wsO → length wsO ≡ w
+          → AllocState.block-size (Mem.alloc m) b ≡ K → AllocState.freed (Mem.alloc m) b ≡ false → LocState.halted (Mem.loc m) ≡ false
+          → Σ Mem λ m₃ → Lands (vstate frm bl cA e m sk) (cellPtr (0 , b) ∷ wsO) m₃
+              × (∀ hl → ¬ ref-of {FS} hl ≡ b → LocState.heapMem (Mem.loc m₃) hl ≡ LocState.heapMem (Mem.loc m) hl)
+              × At (LocState.heapMem (Mem.loc m₃)) (0 , b) 0 (ordW wq)
+              × (LocState.halted (Mem.loc m₃) ≡ false) × (Mem.alloc m₃ ≡ Mem.alloc m) × (LocState.ev-log (Mem.loc m₃) ≡ LocState.ev-log (Mem.loc m))
+    xKeep frm bl sk hb e m b {wq} {pad} {wsO} gl lwq gp go lw bs fz ru =
+      let σa = vstate frm bl cA e m sk
+          p = hd np
+          ptr = cellPtr (0 , b)
+          nt′ = Data.List.take w′ (Data.List.drop 1 nl)
+          ys = cellOrd nt′
+          E₁ : stepS P σa ≡ vstate frm bl (seqI (stN p 0 ys) (jmp J (p ∷ oc))) e m sk
+          E₁ = trans (brt-at σa (ArmsAt.at AA) (proj₁ (hd-word nl gl)) refl ru)
+                     (jump-at σa (ArmsAt.l₁ AA) [] (blk-at bl {F} hb (ArmsAt.l₁ AA) (ArmsAt.blk₁ AA)) refl)
+          gt : gets e nt′ ≡ just wq
+          gt = trans (gets-take e w′ (Data.List.drop 1 nl) (proj₂ (hd-word nl gl))) (cong just (take-app wq pad w′ lwq))
+          gc : gets e ys ≡ just (ordW wq)
+          gc = gets-ord e nt′ gt
+          lnc : length ys ≡ w′
+          lnc = trans (sym (gets-len e ys gc)) (trans (len-ord wq) lwq)
+          R2 = stN-run frm bl (jmp J (p ∷ oc)) sk p (0 , b) 0 ys (ordW wq) e m gp gc fz
+                 (subst (length ys ≤_) (sym bs) (subst (_≤ K) (sym lnc) (Data.Nat.Properties.m≤n⊔m 1 w′))) ru
+          m₃ = proj₁ R2
+          h₃ = proj₁ (proj₂ (proj₂ (proj₂ (proj₂ R2))))
+      in m₃
+         , lands-pre (suc (length ys)) (trans (cong (stepsS P (length ys)) E₁) (proj₁ (proj₂ R2))) (λ q _ → refl)
+             (tr-then E₁ (λ _ → res-code σa (ArmsAt.at AA) tt) (tr-stN frm bl (jmp J (p ∷ oc)) sk p 0 ys e m))
+             (lands-jmp frm bl sk hb e m₃ (p ∷ oc) (ptr ∷ wsO) (gets-∷⁺ e p oc gp go) (cong suc lw) h₃)
+         , (λ hl q → proj₁ (proj₂ (proj₂ (proj₂ R2))) hl (inj₁ q)) , proj₁ (proj₂ (proj₂ R2))
+         , h₃ , proj₁ (proj₂ (proj₂ (proj₂ (proj₂ (proj₂ R2))))) , proj₂ (proj₂ (proj₂ (proj₂ (proj₂ (proj₂ R2)))))

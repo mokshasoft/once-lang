@@ -172,6 +172,23 @@ module L (ρ : ℕ → ℕ) (Lv : ℕ → Set) (inj : ∀ r r′ → Lv r → Lv
             → readReg (writeReg (LocState.regs t) r₀ (rv ρ v)) r′ ≡ rv ρ (readReg (writeReg (LocState.regs s) r₀ v) r′)
       regs′ r₀ r′ = by r₀ r′ (r′ ≟R r₀)
 
+  -- (plan 0.159, the x86 divide) a register SigOp's kill on both sides: the role registers' bits cleared alike
+  kill-regs : ∀ {s t} → LRel s t → ∀ k r → reg-ok (rkill k (LocState.regs s)) r ≡ Data.Bool.true
+            → readReg (rkill k (LocState.regs t)) r ≡ rv ρ (readReg (rkill k (LocState.regs s)) r)
+  kill-regs R Data.Bool.false r h = l-regs R r h
+  kill-regs R Data.Bool.true (Gp i) h = l-regs R (Gp i) h
+
+  kill-ok : ∀ {s t} → LRel s t → ∀ k r → reg-ok (rkill k (LocState.regs t)) r ≡ reg-ok (rkill k (LocState.regs s)) r
+  kill-ok R Data.Bool.false r      = l-ok R r
+  kill-ok R Data.Bool.true Input1  = refl
+  kill-ok R Data.Bool.true Output  = refl
+  kill-ok R Data.Bool.true (Gp i)  = l-ok R (Gp i)
+
+  lrel-kill : ∀ {s t} k → LRel s t → LRel (record s { regs = rkill k (LocState.regs s) }) (record t { regs = rkill k (LocState.regs t) })
+  lrel-kill k R = record
+    { l-regs = kill-regs R k ; l-stack = l-stack R ; l-heap = l-heap R ; l-live = l-live R
+    ; l-halt = l-halt R ; l-fault = l-fault R ; l-left = l-left R ; l-log = l-log R ; l-ok = kill-ok R k }
+
   -- a fault on both sides
   lrel-fault : ∀ {s t} → LRel s t → LRel (record s { halted = Data.Bool.true ; faulted = Data.Bool.true })
                                           (record t { halted = Data.Bool.true ; faulted = Data.Bool.true })

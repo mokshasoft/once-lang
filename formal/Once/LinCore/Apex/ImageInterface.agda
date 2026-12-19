@@ -20,6 +20,7 @@ open import Once.Spec.Name using (CanonicalName)
 open import Once.Adequacy.ArchCorrectness.Interface using (ArchSim; module ArchSim; FlatShows)
 open import Once.Target.Backend using (Backend)
 open import Data.Nat.Base using (ℕ)
+open import Data.Bool.Base using (Bool)
 open import Data.List.Base using (List; _∷_)
 open import Data.Maybe.Base using (just)
 open import Data.Empty using (⊥)
@@ -28,7 +29,8 @@ open import Data.List.Membership.Propositional using (_∈_)
 open import Once.CCC.FrameSemantics using (FrameSemantics; fs-numerics; fs-ffi; module FrameSemantics)
 open import Once.CCC.Machine.SMCore
   using ( AbstractTrace; instr-ctrl; c-start; c-label; c-jmp; c-branch-tag-zero; c-call-fn; start-stack-words
-        ; instr-load; instr-store; s-word; p-rec; instr-sigop; module LocState; module AllocState )
+        ; instr-load; instr-store; s-word; p-rec; instr-sigop; instr-list; CmpFit; module LocState; module AllocState )
+open import Once.CCC.Machine.AllocTo using (AllocTo)
 open import Once.CCC.Machine.Flat using (module FlatMachine)
 open import Once.CCC.Codegen.FlatStepLemmas using (module FlatStepsAPI)
 open import Once.CCC.Codegen.RoomChecks using (module Rooms)
@@ -43,6 +45,7 @@ import Once.LinCore.ImageSyms
 open import Once.LinCore.Compile.Loader using (bw)
 import Once.IR
 import Once.IRTy
+import Data.List.Relation.Unary.All
 
 module Once.LinCore.Apex.ImageInterface where
 
@@ -66,7 +69,8 @@ module _ {o : CanonicalName} {B : Backend} (A : ArchSim o B) (tbl : List IRFun) 
   -- equation. The route to the arch's theorem (`Apex.Arch.Image.Core`, `Apex.Arch.Expansion`, `Apex.Arch.CallModeHelpers`, `Apex.Arch.CallMode`,
   -- `Apex.Arch.File.CoreF`) is over it, at the record's own image `shaped budget tail`; the equation to
   -- the compiler's image is the last step, per image: the register path's `--vcode` `imageAtV` (`VCode.Apex.FileRoute`: `VCode.Apex.Image`).
-  record ImageCore : Set where
+  -- (`inl`: the allocator mode the image is emitted for, `Compile.ImageAndFile.opsAt`)
+  record ImageCore (inl : Bool) : Set where
     field
       budget : ℕ
       tail   : AbstractTrace
@@ -77,8 +81,17 @@ module _ {o : CanonicalName} {B : Backend} (A : ArchSim o B) (tbl : List IRFun) 
                → Named (Once.LinCore.Compile.ImageAndFile.blocksAt (fs-numerics FS) BF.tl BF.mpm) si
       no-lrec  : ∀ k w r → fetch (shaped budget tail) k ≡ just (instr-load (s-word (p-rec w)) r) → ⊥
       no-srec  : ∀ k w r → fetch (shaped budget tail) k ≡ just (instr-store r (p-rec w)) → ⊥
+      -- (plan 0.159) no loop of it holds a free list itself
+      no-list  : ∀ k l → fetch (shaped budget tail) k ≡ just (instr-list l) → ⊥
       sym-inv : Once.LinCore.ImageSyms.Inv.SymInv (fs-numerics FS) (fs-ffi FS) bw {FS}
                   (Once.LinCore.Compile.ImageAndFile.blocksAt (fs-numerics FS) BF.tl BF.mpm) budget tail
+      -- (decision c) its compares' operands are ones the target reads (`SMCore.CmpFit`): what the file's
+      -- symbol walk reads (`Interface.file-wf`; riscv64 lowers any other compare to the trap). Owed by the
+      -- emitter, like `Emitted.em-alloc`
+      core-fit : Data.List.Relation.Unary.All.All (CmpFit (FrameSemantics.fs-memop FS)) (shaped budget tail)
+      -- (plan 0.159) by call every allocation writes Output, the register the routine answers in (`AllocTo`):
+      -- what the call mode's simulation reads (`ArchCorrectness.ExpandSimCall`'s `out`)
+      alloc-to : Data.List.Relation.Unary.All.All (AllocTo inl) (shaped budget tail)
 
     image : AbstractTrace
     image = shaped budget tail

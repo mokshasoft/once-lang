@@ -35,10 +35,15 @@ open Classes
 ------------------------------------------------------------------------
 
 size-of : AbstractInstr → List ℕ
-size-of (instr-alloc-heap k) = k ∷ []
+size-of (instr-alloc-heap _ k) = k ∷ []
 size-of (instr-free-heap k)  = k ∷ []
 -- (D640: a chain free's blocks are its size's)
-size-of (instr-free-chain k) = k ∷ []
+size-of (instr-free-chain k _ _) = k ∷ []
+-- (plan 0.159 C3: a loop's hold on a list is of its size's list)
+size-of (instr-list (l-take _ k)) = k ∷ []
+size-of (instr-list (l-give _ k)) = k ∷ []
+size-of (instr-list (l-bump _ k)) = k ∷ []
+size-of (instr-list (l-bumpt _ k)) = k ∷ []
 {-# CATCHALL #-}
 size-of _                    = []
 
@@ -57,13 +62,13 @@ module Fetch {FS : FrameSemantics} where
   sz-at (x ∷ P) zero    i k refl e = ∈-++⁺ˡ (subst (k ∈_) (sym e) (here refl))
   sz-at (x ∷ P) (suc n) i k f e = ∈-++⁺ʳ (size-of x) (sz-at P n i k f e)
 
-  sz-alloc : ∀ P n k → fetch P n ≡ just (instr-alloc-heap k) → Sz P k
-  sz-alloc P n k f = sz-at P n _ k f refl
+  sz-alloc : ∀ P n r k → fetch P n ≡ just (instr-alloc-heap r k) → Sz P k
+  sz-alloc P n r k f = sz-at P n _ k f refl
 
   sz-free : ∀ P n k → fetch P n ≡ just (instr-free-heap k) → Sz P k
   sz-free P n k f = sz-at P n _ k f refl
 
-  sz-chain : ∀ P n k → fetch P n ≡ just (instr-free-chain k) → Sz P k
+  sz-chain : ∀ P n k {f l} → fetch P n ≡ just (instr-free-chain k f l) → Sz P k
   sz-chain P n k f = sz-at P n _ k f refl
 
 ------------------------------------------------------------------------
@@ -147,8 +152,12 @@ slab-of : AbstractTrace → Bool → Classes
 slab-of P true  = record { count = suc (length (dsizes P)) ; cls = λ k → idx-of k (dsizes P) ; bsz = λ k → k }
 slab-of P false = pool P
 
+-- whether `n` sizes have a list each
+fits-slab : ℕ → Bool
+fits-slab n = n ≤ᵇ 60
+
 slab : AbstractTrace → Classes
-slab P = slab-of P (length (dsizes P) ≤ᵇ 60)
+slab P = slab-of P (fits-slab (length (dsizes P)))
 
 module Slab (P : AbstractTrace) where
   private

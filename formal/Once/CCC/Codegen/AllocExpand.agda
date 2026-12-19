@@ -12,13 +12,12 @@
 --   * the RECORD (the reserved ref 0, `load-rec`/`store-rec`): word 0 the
 --     frontier (per arch; the flat bump is `next-heap-ref`), words 1 and 2
 --     scratch, word `3 + c` the head of class `c`'s list;
---   * an empty list is a pointer to a one-cell SENTINEL block whose word is
---     `SV-Tag 0`, so emptiness is `c-branch-tag-zero` on `*Input1`; a free block's
---     first word links the next (a pointer: never a tag);
+--   * a list ends in null (`SV-Tag 0`), an empty one is null: emptiness is a test of the head's register
+--     (plan 0.159 C3, as the hand code's; a sentinel block before); a free block's first word links the next;
 --   * alloc pops its class's head, or bumps the frontier by the class's block
 --     size; free pushes the block on its class's list;
---   * the start (after `c-start`) allocates the sentinel and points every head
---     at it.
+--   * the start (after `c-start`) makes every head null;
+--   * a loop may hold a head itself (`instr-list`, plan 0.159 C3): taken, given back, and its fresh blocks bumped.
 --
 -- Every expansion keeps the registers the primitive keeps (alloc writes Output
 -- only, free nothing): Output and Input1 are saved in the scratch words and put
@@ -35,9 +34,9 @@ module Once.CCC.Codegen.AllocExpand where
 open import Data.List using (List; []; _∷_; _++_; map; length)
 open import Data.Nat using (ℕ; zero; suc; _+_; _≤_)
 open import Once.CCC.Machine.SMCore
-  using (AbstractInstr; AbstractTrace; instr-ctrl; instr-alloc-heap; instr-free-heap; instr-free-chain; free-link; instr-load-tag-lit
-        ; load-rec; store-rec; load-at; store-at; mov-to-input; mov-to-output
-        ; c-label; c-jmp; c-branch-tag-zero; c-start; c-call-fn; c-entry; c-ret)
+  using (AbstractInstr; AbstractTrace; instr-ctrl; instr-alloc-heap; instr-reg-op; r-dead; instr-free-heap; instr-free-chain; instr-list; ListOp; l-take; l-give; l-bump; l-bumpt; l-fits; l-room; l-link; instr-store; free-link; instr-load-tag-lit
+        ; load-rec; store-rec; load-at; store-at; mov-to-input; mov-to-output; AbstractReg; Output; s-reg
+        ; c-label; c-jmp; c-branch-reg; cd-tag; c-start; c-call-fn; c-entry; c-ret; instr-load; s-word; p-rec; Input1)
 open import Once.CCC.Label using (LabelId; mkLabelId; module LabelId; e-fn)
 open import Data.Bool using (Bool; true; false)
 open import Data.String using () renaming (_++_ to _++ˢ_)
@@ -102,20 +101,20 @@ SiteL L s = Σ ℕ λ b → (b ≤ 1) × (L ≡ alloc-label s b)
 
 module _ (C : Classes) where
 
-  -- alloc of size `k` at `site` (Output := the block; Input1 kept)
-  alloc-code : ℕ → ℕ → AbstractTrace
-  alloc-code site k =
-      mov-to-output ∷ store-rec w-s1                         -- save Input1
-    ∷ load-rec h ∷ mov-to-input                              -- Input1 := the head
-    ∷ instr-ctrl (c-branch-tag-zero (lb-bump site))          -- the sentinel: the list is empty
+  -- alloc of size `k` at `site`, the block into `d` (the pop's last move, the bump's own write — the
+  -- hand's `BUMP2 dst`). The scratch registers other than `d` are left dropped, the primitive's contract
+  -- (`SMCore.dropScratch`): the bump path by the primitive itself, the pop path by the ghost `r-dead d`
+  -- after its move (no machine code), so no save and restore through the record's scratch words
+  alloc-code : ℕ → AbstractReg → ℕ → AbstractTrace
+  alloc-code site d k =
+      instr-load (s-word (p-rec h)) Input1                   -- Input1 := the head
+    ∷ instr-ctrl (c-branch-reg (cd-tag Input1) true (lb-bump site)) -- null: the list is empty
     ∷ load-at 0 ∷ store-rec h                                -- head := the block's link
-    ∷ mov-to-output ∷ store-rec w-s2                         -- the block, aside
-    ∷ load-rec w-s1 ∷ mov-to-input                           -- Input1 back
-    ∷ load-rec w-s2                                          -- Output := the block
+    ∷ instr-load (s-reg Input1) d                            -- d := the block
+    ∷ instr-reg-op (r-dead d)                                -- the scratch words not to be read
     ∷ instr-ctrl (c-jmp (lb-done site))
     ∷ instr-ctrl (c-label (lb-bump site))
-    ∷ load-rec w-s1 ∷ mov-to-input                           -- Input1 back
-    ∷ instr-alloc-heap (bsz C k)                             -- the frontier's next block
+    ∷ instr-alloc-heap d (bsz C k)                           -- the frontier's next block
     ∷ instr-ctrl (c-label (lb-done site))
     ∷ []
     where h = head-word (cls C k)
@@ -133,34 +132,43 @@ module _ (C : Classes) where
   -- ★ D633: a chain of size-`k` blocks freed whole (Output := its first, Input1 := its last; both
   -- kept): its last block's link := the head, the head := its first. The chain already links at
   -- `free-link`, its list's word, so the blocks between are not touched (the hand code's `SPLICE2`).
-  chain-code : ℕ → AbstractTrace
-  chain-code k =
-      store-rec w-s1                                         -- the first, aside
-    ∷ load-rec h ∷ store-at free-link                        -- the last's link := the head
-    ∷ load-rec w-s1 ∷ store-rec h                            -- head := the first (Output kept)
+  -- D813 (PROTOTYPE): the first and the last in registers `f`, `l` (operands), the head where the arch keeps the
+  -- record's word (x86-64: `%r14`): two moves, the hand's `SPLICE2`; no register but the head written
+  chain-code : ℕ → AbstractReg → AbstractReg → AbstractTrace
+  chain-code k f l =
+      instr-list (l-link l h)                                -- the last's link := the head
+    ∷ instr-store f (p-rec h)                                -- head := the first
     ∷ []
     where h = head-word (cls C k)
 
-  -- the start's set-up: the sentinel, every head at it (Output and Input1 kept)
+  -- the start's set-up: every head null (Output kept)
   heads : ℕ → AbstractTrace
   heads zero    = []
   heads (suc c) = store-rec (head-word c) ∷ heads c
 
   setup : AbstractTrace
   setup =
-      store-rec w-s1 ∷ mov-to-output ∷ store-rec w-s2        -- save Output, Input1
-    ∷ instr-alloc-heap 1                                     -- the sentinel
+      store-rec w-s1 ∷ instr-load-tag-lit 0                  -- save Output; null
     ∷ heads (count C)
-    ++ mov-to-input ∷ instr-load-tag-lit 0 ∷ store-at 0      -- its word: the tag 0
-    ∷ load-rec w-s2 ∷ mov-to-input                           -- Input1 back
-    ∷ load-rec w-s1                                          -- Output back
+    ++ load-rec w-s1                                         -- Output back
     ∷ []
+
+  -- a loop's hold on a list (plan 0.159 C3)
+  list-code : ListOp → AbstractTrace
+  list-code (l-take d k) = instr-load (s-word (p-rec (head-word (cls C k)))) d ∷ []
+  list-code (l-give r k) = instr-store r (p-rec (head-word (cls C k))) ∷ []
+  list-code (l-bump d k) = instr-alloc-heap d (bsz C k) ∷ []
+  list-code (l-bumpt d k) = instr-list (l-bumpt d (bsz C k)) ∷ []
+  list-code l-fits        = instr-list l-fits ∷ []
+  list-code (l-room n)    = instr-list (l-room n) ∷ []
+  list-code (l-link r h)  = instr-list (l-link r h) ∷ []
 
   -- one instruction at its site (its index in the program)
   expand-at : ℕ → AbstractInstr → AbstractTrace
-  expand-at site (instr-alloc-heap k)     = alloc-code site k
+  expand-at site (instr-alloc-heap d k)   = alloc-code site d k
   expand-at site (instr-free-heap k)      = free-code k
-  expand-at site (instr-free-chain k)     = chain-code k
+  expand-at site (instr-free-chain k f l) = chain-code k f l
+  expand-at site (instr-list o)           = list-code o
   expand-at site (instr-ctrl (c-start b rsv)) = instr-ctrl (c-start b rsv) ∷ setup
   {-# CATCHALL #-}
   expand-at site i                        = i ∷ []
@@ -206,7 +214,7 @@ site-none {i} h = cong (λ m → site-at m i) h
 -- a size's two primitive routines
 prim-routine : ℕ → AbstractTrace
 prim-routine k =
-    instr-ctrl (c-entry (e-fn (alloc-fn k)) 0) ∷ instr-alloc-heap k ∷ instr-ctrl (c-ret 0)
+    instr-ctrl (c-entry (e-fn (alloc-fn k)) 0) ∷ instr-alloc-heap Output k ∷ instr-ctrl (c-ret 0)
   ∷ instr-ctrl (c-entry (e-fn (free-fn k)) 0)  ∷ instr-free-heap k  ∷ instr-ctrl (c-ret 0) ∷ []
 
 prim-routines : List ℕ → AbstractTrace

@@ -55,10 +55,7 @@ library
       MAlonzo.RTE
   other-modules:
       MAlonzo.Code.Once.ResolvedRefs
-      MAlonzo.Code.Once.Adequacy.ElaborateLinked
       MAlonzo.Code.Once.CompileSrc
-      MAlonzo.Code.Once.ContractLaws
-      MAlonzo.Code.Once.Denotation.SurfaceRefs
       MAlonzo.Code.Once.LinCore.Image.Configurations
       MAlonzo.Code.Once.LinCore.Core.Syntax
       MAlonzo.Code.Once.SourcePath
@@ -70,8 +67,8 @@ library
       MAlonzo.Code.Once.LinCore.Compile.ImageAndFile
       MAlonzo.Code.Once.LinCore.Compile.Report
       MAlonzo.Code.Once.LinCore.Core.FlatTypes
-      MAlonzo.Code.Once.LinCore.Events.FreeMonoid
       MAlonzo.Code.Once.LinCore.Bridge.Expr.Translate
+      MAlonzo.Code.Once.LinCore.Bridge.Expr.Total
       MAlonzo.Code.Once.LinCore.Bridge.IR.Translate
       MAlonzo.Code.Once.LinCore.Image.Machine
       MAlonzo.Code.Once.LinCore.Image.ArithBlocks
@@ -81,11 +78,19 @@ library
       MAlonzo.Code.Once.LinCore.CoreOpt.Rewrite
       MAlonzo.Code.Once.LinCore.CoreOpt.Recognise.Entry
       MAlonzo.Code.Once.LinCore.CoreOpt.Recognise.Reads
+      MAlonzo.Code.Once.LinCore.CoreOpt.Recognise.Recursion
       MAlonzo.Code.Once.LinCore.CoreOpt.Recognise.Monoid
+      MAlonzo.Code.Once.LinCore.CoreOpt.Recognise.Store
+      MAlonzo.Code.Once.LinCore.CoreOpt.Recognise.Tree
+      MAlonzo.Code.Once.LinCore.CoreOpt.Recognise.Accumulate
+      MAlonzo.Code.Once.LinCore.CoreOpt.Recognise.ListWrite
       MAlonzo.Code.Once.LinCore.CoreOpt.Recognise.Verdict
+      MAlonzo.Code.Once.LinCore.CoreOpt.AccLoop
       MAlonzo.Code.Once.LinCore.CoreOpt.KnownClosure
       MAlonzo.Code.Once.LinCore.CoreOpt.ExpMap
       MAlonzo.Code.Once.LinCore.CoreOpt.KnownTag
+      MAlonzo.Code.Once.LinCore.CoreOpt.KnownSelect
+      MAlonzo.Code.Once.LinCore.Core.BoolSwap
       MAlonzo.Code.Once.LinCore.CoreOpt.Lifted
       MAlonzo.Code.Once.LinCore.CoreOpt.LentArm
       MAlonzo.Code.Once.LinCore.CoreOpt.LentPass
@@ -100,9 +105,21 @@ library
       MAlonzo.Code.Once.LinCore.Compile.Loader
       MAlonzo.Code.Once.LinCore.Lower
       MAlonzo.Code.Once.LinCore.VCode.Compile.Alloc
+      MAlonzo.Code.Once.LinCore.CoreOpt.Structural
       MAlonzo.Code.Once.LinCore.VCode.Compile.Check
       MAlonzo.Code.Once.LinCore.VCode.Syntax
       MAlonzo.Code.Once.LinCore.VCode.Compile.Emit
+      MAlonzo.Code.Once.LinCore.VCode.Compile.Sink
+      MAlonzo.Code.Once.LinCore.VCode.Compile.Simplify
+      MAlonzo.Code.Once.LinCore.VCode.Compile.Accumulate
+      MAlonzo.Code.Once.LinCore.VCode.Compile.InPlace
+      MAlonzo.Code.Once.LinCore.VCode.Compile.ListBack
+      MAlonzo.Code.Once.LinCore.VCode.Compile.Bounds
+      MAlonzo.Code.Once.LinCore.VCode.Compile.High
+      MAlonzo.Code.Once.LinCore.CoreOpt.Silent
+      MAlonzo.Code.Once.LinCore.VCode.Compile.Z90ZfJoin
+      MAlonzo.Code.Once.LinCore.VCode.Compile.LitFuse
+      MAlonzo.Code.Once.LinCore.VCode.Show
       MAlonzo.Code.Once.LinCore.VCode.Compile.FrameSize
       MAlonzo.Code.Once.LinCore.VCode.Compile.Slot
       MAlonzo.Code.Once.LinCore.VCode.Compile.FreeFunctions
@@ -111,14 +128,12 @@ library
       MAlonzo.Code.Once.LinCore.Bridge.IR.PassSyntax
       MAlonzo.Code.Once.LinCore.Core.Values
       MAlonzo.Code.Once.Surface.Map
-      MAlonzo.Code.Once.Adequacy.SpecTokNames
       MAlonzo.Code.Once.Float.Word
       MAlonzo.Code.Once.Spec.Float.Encoding
       MAlonzo.Code.Once.Spec.Float.Value
       MAlonzo.Code.Once.Spec.Surface.Operator
       MAlonzo.Code.Once.Spec.Theory
       MAlonzo.Code.Once.Surface.Numeric
-      MAlonzo.Code.Once.Surface.OpNames
       MAlonzo.Code.Once.TypeCheck.NumTable
       MAlonzo.Code.Once.TypeCheck.Table
       MAlonzo.Code.Once.Allocator.AbstractInstance
@@ -136,11 +151,11 @@ library
       MAlonzo.Code.Once.Arith.Machine.IR
       MAlonzo.Code.Once.Arith.Machine.Chain
       MAlonzo.Code.Once.Arith.Machine.TwoAddr
+      MAlonzo.Code.Once.Arith.Machine.Reciprocal
       MAlonzo.Code.Once.Arith.Machine.ThreeAddr
       MAlonzo.Code.Once.Arith.Machine.Recognise
       MAlonzo.Code.Once.Arith.Machine.Rewrite
       MAlonzo.Code.Once.Arith.Machine.Shape
-      MAlonzo.Code.Once.Arith.Machine.Size
       MAlonzo.Code.Once.Arith.Prim
       MAlonzo.Code.Once.Arith.SigOp.AsBlock
       MAlonzo.Code.Once.Arith.SigOp.Block
@@ -157,6 +172,7 @@ library
       MAlonzo.Code.Once.CCC.FrameSemantics
       MAlonzo.Code.Once.CCC.Label
       MAlonzo.Code.Once.CCC.Machine.Flat
+      MAlonzo.Code.Once.CCC.Machine.Z90ZeroFlag
       MAlonzo.Code.Once.CCC.Machine.Footprint
       MAlonzo.Code.Once.CCC.Machine.InstrSlot
       MAlonzo.Code.Once.CCC.Machine.Locations
@@ -200,7 +216,6 @@ library
       MAlonzo.Code.Once.Denotation.ValueDomain
       MAlonzo.Code.Once.Extract.Names
       MAlonzo.Code.Once.Functor.Decide
-      MAlonzo.Code.Once.Functor.Translate
       MAlonzo.Code.Once.IR
       MAlonzo.Code.Once.IR.Ref
       MAlonzo.Code.Once.IR.Show
@@ -217,9 +232,6 @@ library
       MAlonzo.Code.Once.IRTy.WF
       MAlonzo.Code.Once.Context
       MAlonzo.Code.Once.Contract
-      MAlonzo.Code.Once.Laws.Grade
-      MAlonzo.Code.Once.Laws.Order
-      MAlonzo.Code.Once.Laws.Sub
       MAlonzo.Code.Once.Name
       MAlonzo.Code.Once.Res
       MAlonzo.Code.Once.Type.Core
@@ -233,15 +245,12 @@ library
       MAlonzo.Code.Once.Type.Concrete
       MAlonzo.Code.Once.TypeCheck.Scope
       MAlonzo.Code.Once.Memory.HeapAddress
-      MAlonzo.Code.Once.Memory.Memory
-      MAlonzo.Code.Once.Memory.MemoryLayoutSemantics
       MAlonzo.Code.Once.Optimize
       MAlonzo.Code.Once.Parser
       MAlonzo.Code.Once.Parser.CharClass
       MAlonzo.Code.Once.Parser.Core
       MAlonzo.Code.Once.Parser.Expr
       MAlonzo.Code.Once.Parser.ExprRelation
-      MAlonzo.Code.Once.Parser.Generic.Complete
       MAlonzo.Code.Once.Parser.Generic.Parser
       MAlonzo.Code.Once.Parser.Generic.PolyInst
       MAlonzo.Code.Once.Parser.Generic.Relation
@@ -262,9 +271,6 @@ library
       MAlonzo.Code.Once.Parser.Token
       MAlonzo.Code.Once.Parser.Type
       MAlonzo.Code.Once.Parser.TypeRelation
-      MAlonzo.Code.Once.Postulates
-      MAlonzo.Code.Once.Semantics.Machine
-      MAlonzo.Code.Once.Semantics.ValueIR
       MAlonzo.Code.Once.SigOp.Info
       MAlonzo.Code.Once.Spec.Bool
       MAlonzo.Code.Once.Spec.Float.Arith
@@ -278,10 +284,8 @@ library
       MAlonzo.Code.Once.Spec.Surface.Lexing
       MAlonzo.Code.Once.Spec.Word
       MAlonzo.Code.Once.Surface.CoerceIR
-      MAlonzo.Code.Once.Surface.Context
       MAlonzo.Code.Once.Surface.Elaborate
       MAlonzo.Code.Once.Surface.LoopWarn
-      MAlonzo.Code.Once.Surface.Properties
       MAlonzo.Code.Once.Surface.Syntax
       MAlonzo.Code.Once.Target.Arch
       MAlonzo.Code.Once.Spec.ABI
@@ -313,7 +317,6 @@ library
       MAlonzo.Code.Once.Type.SubDecide
       MAlonzo.Code.Once.TypeCheck.Classify
       MAlonzo.Code.Once.TypeCheck.Context
-      MAlonzo.Code.Once.TypeCheck.DeciderComplete
       MAlonzo.Code.Once.TypeCheck.Elaborate
       MAlonzo.Code.Once.TypeCheck.Link
       MAlonzo.Code.Once.TypeCheck.Error
@@ -333,44 +336,27 @@ library
       MAlonzo.Code.Once.Measure.Copies
       MAlonzo.Code.Once.Measure.Image
       Paths_once
-      MAlonzo.Code.Data.Maybe.Relation.Binary.Pointwise
       MAlonzo.Code.Agda.Builtin.Bool
       MAlonzo.Code.Agda.Builtin.Char
-      MAlonzo.Code.Agda.Builtin.Char.Properties
       MAlonzo.Code.Agda.Builtin.Equality
-      MAlonzo.Code.Agda.Builtin.Float
-      MAlonzo.Code.Agda.Builtin.Float.Properties
-      MAlonzo.Code.Agda.Builtin.Int
       MAlonzo.Code.Agda.Builtin.List
       MAlonzo.Code.Agda.Builtin.Maybe
       MAlonzo.Code.Agda.Builtin.Nat
       MAlonzo.Code.Agda.Builtin.Sigma
-      MAlonzo.Code.Agda.Builtin.Strict
       MAlonzo.Code.Agda.Builtin.String
-      MAlonzo.Code.Agda.Builtin.String.Properties
       MAlonzo.Code.Agda.Builtin.Unit
-      MAlonzo.Code.Agda.Builtin.Word
-      MAlonzo.Code.Agda.Builtin.Word.Properties
       MAlonzo.Code.Agda.Primitive
-      MAlonzo.Code.Algebra
       MAlonzo.Code.Algebra.Bundles
       MAlonzo.Code.Algebra.Bundles.Raw
       MAlonzo.Code.Algebra.Consequences.Base
-      MAlonzo.Code.Algebra.Consequences.Propositional
       MAlonzo.Code.Algebra.Consequences.Setoid
-      MAlonzo.Code.Algebra.Construct.LiftedChoice
       MAlonzo.Code.Algebra.Construct.NaturalChoice.Base
-      MAlonzo.Code.Algebra.Construct.NaturalChoice.Max
       MAlonzo.Code.Algebra.Construct.NaturalChoice.MaxOp
-      MAlonzo.Code.Algebra.Construct.NaturalChoice.Min
       MAlonzo.Code.Algebra.Construct.NaturalChoice.MinMaxOp
       MAlonzo.Code.Algebra.Construct.NaturalChoice.MinOp
-      MAlonzo.Code.Algebra.Core
-      MAlonzo.Code.Algebra.Definitions
       MAlonzo.Code.Algebra.Definitions.RawMagma
       MAlonzo.Code.Algebra.Lattice.Bundles
       MAlonzo.Code.Algebra.Lattice.Bundles.Raw
-      MAlonzo.Code.Algebra.Lattice.Construct.NaturalChoice.MaxOp
       MAlonzo.Code.Algebra.Lattice.Construct.NaturalChoice.MinMaxOp
       MAlonzo.Code.Algebra.Lattice.Construct.NaturalChoice.MinOp
       MAlonzo.Code.Algebra.Lattice.Properties.BooleanAlgebra
@@ -379,42 +365,25 @@ library
       MAlonzo.Code.Algebra.Lattice.Properties.Semilattice
       MAlonzo.Code.Algebra.Lattice.Structures
       MAlonzo.Code.Algebra.Morphism
-      MAlonzo.Code.Algebra.Morphism.Definitions
       MAlonzo.Code.Algebra.Morphism.Structures
-      MAlonzo.Code.Algebra.Properties.CommutativeSemigroup
-      MAlonzo.Code.Algebra.Properties.Semigroup
       MAlonzo.Code.Algebra.Structures
       MAlonzo.Code.Algebra.Structures.Biased
-      MAlonzo.Code.Axiom.Extensionality.Propositional
-      MAlonzo.Code.Axiom.UniquenessOfIdentityProofs
-      MAlonzo.Code.Data.Bool
       MAlonzo.Code.Data.Bool.Base
       MAlonzo.Code.Data.Bool.ListAction
       MAlonzo.Code.Data.Bool.Properties
-      MAlonzo.Code.Data.Char
       MAlonzo.Code.Data.Char.Base
       MAlonzo.Code.Data.Char.Properties
       MAlonzo.Code.Data.Digit
       MAlonzo.Code.Data.Empty
       MAlonzo.Code.Data.Empty.Polymorphic
-      MAlonzo.Code.Data.Fin
       MAlonzo.Code.Data.Fin.Base
-      MAlonzo.Code.Data.Fin.Patterns
       MAlonzo.Code.Data.Fin.Properties
-      MAlonzo.Code.Data.Float.Base
-      MAlonzo.Code.Data.Float.Properties
-      MAlonzo.Code.Data.Integer
       MAlonzo.Code.Data.Integer.Base
       MAlonzo.Code.Data.Integer.Properties
-      MAlonzo.Code.Data.Integer.Properties.NatLemmas
       MAlonzo.Code.Data.Integer.Show
       MAlonzo.Code.Data.Irrelevant
-      MAlonzo.Code.Data.List
       MAlonzo.Code.Data.List.Base
       MAlonzo.Code.Data.List.Effectful
-      MAlonzo.Code.Data.List.Extrema
-      MAlonzo.Code.Data.List.Extrema.Core
-      MAlonzo.Code.Data.List.Membership.DecPropositional
       MAlonzo.Code.Data.List.Membership.DecSetoid
       MAlonzo.Code.Data.List.Membership.Propositional
       MAlonzo.Code.Data.List.Membership.Propositional.Properties
@@ -431,73 +400,45 @@ library
       MAlonzo.Code.Data.List.Relation.Binary.Pointwise
       MAlonzo.Code.Data.List.Relation.Binary.Pointwise.Base
       MAlonzo.Code.Data.List.Relation.Binary.Pointwise.Properties
-      MAlonzo.Code.Data.List.Relation.Binary.Subset.Propositional
-      MAlonzo.Code.Data.List.Relation.Binary.Subset.Setoid
       MAlonzo.Code.Data.List.Relation.Unary.All
       MAlonzo.Code.Data.List.Relation.Unary.AllPairs
       MAlonzo.Code.Data.List.Relation.Unary.AllPairs.Core
-      MAlonzo.Code.Data.List.Relation.Unary.AllPairs.Properties
       MAlonzo.Code.Data.List.Relation.Unary.All.Properties
       MAlonzo.Code.Data.List.Relation.Unary.All.Properties.Core
       MAlonzo.Code.Data.List.Relation.Unary.Any
       MAlonzo.Code.Data.List.Relation.Unary.Any.Properties
-      MAlonzo.Code.Data.List.Relation.Unary.Unique.Setoid
-      MAlonzo.Code.Data.List.Scans.Base
-      MAlonzo.Code.Data.Maybe
       MAlonzo.Code.Data.Maybe.Base
       MAlonzo.Code.Data.Maybe.Effectful
-      MAlonzo.Code.Data.Maybe.Properties
       MAlonzo.Code.Data.Maybe.Relation.Unary.All
       MAlonzo.Code.Data.Maybe.Relation.Unary.Any
-      MAlonzo.Code.Data.Nat
       MAlonzo.Code.Data.Nat.Base
       MAlonzo.Code.Data.Nat.Divisibility
       MAlonzo.Code.Data.Nat.Divisibility.Core
       MAlonzo.Code.Data.Nat.DivMod
       MAlonzo.Code.Data.Nat.DivMod.Core
-      MAlonzo.Code.Data.Nat.GeneralisedArithmetic
-      MAlonzo.Code.Data.Nat.Induction
       MAlonzo.Code.Data.Nat.Properties
       MAlonzo.Code.Data.Nat.Show
       MAlonzo.Code.Data.Parity.Base
-      MAlonzo.Code.Data.Product
-      MAlonzo.Code.Data.Product.Algebra
       MAlonzo.Code.Data.Product.Base
       MAlonzo.Code.Data.Product.Function.Dependent.Propositional
       MAlonzo.Code.Data.Product.Function.NonDependent.Propositional
       MAlonzo.Code.Data.Product.Function.NonDependent.Setoid
       MAlonzo.Code.Data.Product.Properties
       MAlonzo.Code.Data.Product.Relation.Binary.Pointwise.NonDependent
-      MAlonzo.Code.Data.Product.Relation.Unary.All
-      MAlonzo.Code.Data.Sign
       MAlonzo.Code.Data.Sign.Base
-      MAlonzo.Code.Data.Sign.Properties
-      MAlonzo.Code.Data.String
       MAlonzo.Code.Data.String.Base
       MAlonzo.Code.Data.String.Properties
-      MAlonzo.Code.Data.Sum
-      MAlonzo.Code.Data.Sum.Algebra
       MAlonzo.Code.Data.Sum.Base
       MAlonzo.Code.Data.Sum.Function.Propositional
       MAlonzo.Code.Data.Sum.Function.Setoid
-      MAlonzo.Code.Data.Sum.Properties
       MAlonzo.Code.Data.Sum.Relation.Binary.Pointwise
       MAlonzo.Code.Data.These.Base
-      MAlonzo.Code.Data.Unit
-      MAlonzo.Code.Data.Unit.Base
-      MAlonzo.Code.Data.Unit.Polymorphic
-      MAlonzo.Code.Data.Unit.Polymorphic.Base
-      MAlonzo.Code.Data.Unit.Polymorphic.Properties
-      MAlonzo.Code.Data.Unit.Properties
       MAlonzo.Code.Data.Vec.Base
-      MAlonzo.Code.Data.Word64.Base
-      MAlonzo.Code.Data.Word64.Properties
       MAlonzo.Code.Effect.Applicative
       MAlonzo.Code.Effect.Choice
       MAlonzo.Code.Effect.Empty
       MAlonzo.Code.Effect.Functor
       MAlonzo.Code.Effect.Monad
-      MAlonzo.Code.Function
       MAlonzo.Code.Function.Base
       MAlonzo.Code.Function.Bundles
       MAlonzo.Code.Function.Consequences
@@ -506,18 +447,7 @@ library
       MAlonzo.Code.Function.Construct.Composition
       MAlonzo.Code.Function.Construct.Identity
       MAlonzo.Code.Function.Construct.Symmetry
-      MAlonzo.Code.Function.Core
-      MAlonzo.Code.Function.Definitions
-      MAlonzo.Code.Function.Dependent.Bundles
-      MAlonzo.Code.Function.Indexed.Relation.Binary.Equality
-      MAlonzo.Code.Function.Metric.Bundles
-      MAlonzo.Code.Function.Metric.Core
-      MAlonzo.Code.Function.Metric.Definitions
-      MAlonzo.Code.Function.Metric.Nat
       MAlonzo.Code.Function.Metric.Nat.Bundles
-      MAlonzo.Code.Function.Metric.Nat.Core
-      MAlonzo.Code.Function.Metric.Nat.Definitions
-      MAlonzo.Code.Function.Metric.Nat.Structures
       MAlonzo.Code.Function.Metric.Structures
       MAlonzo.Code.Function.Properties.Bijection
       MAlonzo.Code.Function.Properties.Inverse
@@ -526,173 +456,42 @@ library
       MAlonzo.Code.Function.Properties.Surjection
       MAlonzo.Code.Function.Related.Propositional
       MAlonzo.Code.Function.Related.TypeIsomorphisms
-      MAlonzo.Code.Function.Strict
       MAlonzo.Code.Function.Structures
-      MAlonzo.Code.Function.Structures.Biased
       MAlonzo.Code.Induction
       MAlonzo.Code.Induction.WellFounded
       MAlonzo.Code.Level
-      MAlonzo.Code.Relation.Binary
       MAlonzo.Code.Relation.Binary.Bundles
       MAlonzo.Code.Relation.Binary.Bundles.Raw
       MAlonzo.Code.Relation.Binary.Consequences
       MAlonzo.Code.Relation.Binary.Construct.Closure.Reflexive
       MAlonzo.Code.Relation.Binary.Construct.Closure.Reflexive.Properties
       MAlonzo.Code.Relation.Binary.Construct.Composition
-      MAlonzo.Code.Relation.Binary.Construct.Constant.Core
       MAlonzo.Code.Relation.Binary.Construct.Flip.EqAndOrd
-      MAlonzo.Code.Relation.Binary.Construct.Intersection
       MAlonzo.Code.Relation.Binary.Construct.NaturalOrder.Left
       MAlonzo.Code.Relation.Binary.Construct.NonStrictToStrict
       MAlonzo.Code.Relation.Binary.Construct.On
-      MAlonzo.Code.Relation.Binary.Core
       MAlonzo.Code.Relation.Binary.Definitions
-      MAlonzo.Code.Relation.Binary.Indexed.Heterogeneous
-      MAlonzo.Code.Relation.Binary.Indexed.Heterogeneous.Bundles
-      MAlonzo.Code.Relation.Binary.Indexed.Heterogeneous.Construct.Trivial
-      MAlonzo.Code.Relation.Binary.Indexed.Heterogeneous.Core
-      MAlonzo.Code.Relation.Binary.Indexed.Heterogeneous.Definitions
-      MAlonzo.Code.Relation.Binary.Indexed.Heterogeneous.Structures
-      MAlonzo.Code.Relation.Binary.Lattice
       MAlonzo.Code.Relation.Binary.Lattice.Bundles
-      MAlonzo.Code.Relation.Binary.Lattice.Definitions
       MAlonzo.Code.Relation.Binary.Lattice.Structures
-      MAlonzo.Code.Relation.Binary.Morphism.Definitions
       MAlonzo.Code.Relation.Binary.Morphism.Structures
-      MAlonzo.Code.Relation.Binary.Properties.DecTotalOrder
       MAlonzo.Code.Relation.Binary.Properties.Poset
       MAlonzo.Code.Relation.Binary.Properties.Preorder
       MAlonzo.Code.Relation.Binary.Properties.Setoid
-      MAlonzo.Code.Relation.Binary.Properties.TotalOrder
-      MAlonzo.Code.Relation.Binary.PropositionalEquality
       MAlonzo.Code.Relation.Binary.PropositionalEquality.Algebra
       MAlonzo.Code.Relation.Binary.PropositionalEquality.Core
       MAlonzo.Code.Relation.Binary.PropositionalEquality.Properties
       MAlonzo.Code.Relation.Binary.Reasoning.Base.Double
       MAlonzo.Code.Relation.Binary.Reasoning.Base.Single
       MAlonzo.Code.Relation.Binary.Reasoning.Base.Triple
-      MAlonzo.Code.Relation.Binary.Reasoning.Preorder
-      MAlonzo.Code.Relation.Binary.Reasoning.Setoid
       MAlonzo.Code.Relation.Binary.Reasoning.Syntax
       MAlonzo.Code.Relation.Binary.Structures
       MAlonzo.Code.Relation.Binary.Structures.Biased
-      MAlonzo.Code.Relation.Nullary
       MAlonzo.Code.Relation.Nullary.Decidable
       MAlonzo.Code.Relation.Nullary.Decidable.Core
-      MAlonzo.Code.Relation.Nullary.Indexed
-      MAlonzo.Code.Relation.Nullary.Irrelevant
-      MAlonzo.Code.Relation.Nullary.Negation
       MAlonzo.Code.Relation.Nullary.Negation.Core
-      MAlonzo.Code.Relation.Nullary.Recomputable
-      MAlonzo.Code.Relation.Nullary.Recomputable.Core
       MAlonzo.Code.Relation.Nullary.Reflects
-      MAlonzo.Code.Relation.Unary
-      MAlonzo.Code.Relation.Unary.PredicateTransformer
       MAlonzo.Code.Relation.Unary.Properties
-      MAlonzo.Code.Agda.Builtin.Equality.Erase
-      MAlonzo.Code.Agda.Builtin.Reflection
-      MAlonzo.Code.Agda.Builtin.Reflection.Properties
-      MAlonzo.Code.Agda.Builtin.TrustMe
-      MAlonzo.Code.Algebra.Definitions.RawMonoid
-      MAlonzo.Code.Algebra.Definitions.RawSemiring
-      MAlonzo.Code.Algebra.Properties.AbelianGroup
-      MAlonzo.Code.Algebra.Properties.CommutativeMonoid.Mult
-      MAlonzo.Code.Algebra.Properties.CommutativeMonoid.Mult.TCOptimised
-      MAlonzo.Code.Algebra.Properties.CommutativeSemiring.Exp.TCOptimised
-      MAlonzo.Code.Algebra.Properties.Group
-      MAlonzo.Code.Algebra.Properties.Loop
-      MAlonzo.Code.Algebra.Properties.Monoid.Mult
-      MAlonzo.Code.Algebra.Properties.Monoid.Mult.TCOptimised
-      MAlonzo.Code.Algebra.Properties.QQuasigroup
-      MAlonzo.Code.Algebra.Properties.Ring
-      MAlonzo.Code.Algebra.Properties.RingWithoutOne
-      MAlonzo.Code.Algebra.Properties.Semiring.Exp
-      MAlonzo.Code.Algebra.Properties.Semiring.Exp.TCOptimised
-      MAlonzo.Code.Algebra.Solver.Ring
-      MAlonzo.Code.Algebra.Solver.Ring.AlmostCommutativeRing
-      MAlonzo.Code.Algebra.Solver.Ring.Lemmas
-      MAlonzo.Code.Algebra.Solver.Ring.Simple
-      MAlonzo.Code.Axiom.UniquenessOfIdentityProofs.WithK
-      MAlonzo.Code.Data.Digit.Properties
-      MAlonzo.Code.Data.List.Kleene
-      MAlonzo.Code.Data.List.Kleene.Base
-      MAlonzo.Code.Data.List.Reflection
-      MAlonzo.Code.Data.List.Relation.Binary.Subset.DecPropositional
       MAlonzo.Code.Data.List.Relation.Binary.Subset.DecSetoid
-      MAlonzo.Code.Data.List.Relation.Unary.Unique.Propositional
-      MAlonzo.Code.Data.Nat.ListAction
-      MAlonzo.Code.Data.Nat.Reflection
-      MAlonzo.Code.Data.Nat.Show.Properties
-      MAlonzo.Code.Data.Nat.Solver
-      MAlonzo.Code.Data.Nat.Tactic.RingSolver
-      MAlonzo.Code.Data.Product.Nary.NonDependent
-      MAlonzo.Code.Data.String.Unsafe
-      MAlonzo.Code.Data.Sum.Effectful.Left
-      MAlonzo.Code.Data.Vec.Functional
-      MAlonzo.Code.Data.Vec.Membership.Propositional
-      MAlonzo.Code.Data.Vec.Membership.Setoid
-      MAlonzo.Code.Data.Vec.NZ45Zary
-      MAlonzo.Code.Data.Vec.Properties
-      MAlonzo.Code.Data.Vec.Reflection
-      MAlonzo.Code.Data.Vec.Relation.Binary.Equality.Cast
-      MAlonzo.Code.Data.Vec.Relation.Unary.All
-      MAlonzo.Code.Data.Vec.Relation.Unary.All.Properties
-      MAlonzo.Code.Data.Vec.Relation.Unary.AllPairs
-      MAlonzo.Code.Data.Vec.Relation.Unary.AllPairs.Core
-      MAlonzo.Code.Data.Vec.Relation.Unary.AllPairs.Properties
-      MAlonzo.Code.Data.Vec.Relation.Unary.Any
-      MAlonzo.Code.Data.Vec.Relation.Unary.Unique.Propositional
-      MAlonzo.Code.Data.Vec.Relation.Unary.Unique.Propositional.Properties
-      MAlonzo.Code.Data.Vec.Relation.Unary.Unique.Setoid
-      MAlonzo.Code.Data.Vec.Relation.Unary.Unique.Setoid.Properties
-      MAlonzo.Code.Function.Nary.NonDependent
-      MAlonzo.Code.Function.Nary.NonDependent.Base
-      MAlonzo.Code.Reflection
-      MAlonzo.Code.Reflection.AST
-      MAlonzo.Code.Reflection.AST.Abstraction
-      MAlonzo.Code.Reflection.AST.AlphaEquality
-      MAlonzo.Code.Reflection.AST.Argument
-      MAlonzo.Code.Reflection.AST.Argument.Information
-      MAlonzo.Code.Reflection.AST.Argument.Modality
-      MAlonzo.Code.Reflection.AST.Argument.QQuantity
-      MAlonzo.Code.Reflection.AST.Argument.Relevance
-      MAlonzo.Code.Reflection.AST.Argument.Visibility
-      MAlonzo.Code.Reflection.AST.Definition
-      MAlonzo.Code.Reflection.AST.Literal
-      MAlonzo.Code.Reflection.AST.Meta
-      MAlonzo.Code.Reflection.AST.Name
-      MAlonzo.Code.Reflection.AST.Pattern
-      MAlonzo.Code.Reflection.AST.Show
-      MAlonzo.Code.Reflection.AST.Term
-      MAlonzo.Code.Reflection.TCM
-      MAlonzo.Code.Reflection.TCM.Format
-      MAlonzo.Code.Reflection.TCM.Syntax
-      MAlonzo.Code.Relation.Binary.HeterogeneousEquality
-      MAlonzo.Code.Relation.Binary.HeterogeneousEquality.Core
-      MAlonzo.Code.Relation.Binary.Indexed.Heterogeneous.Construct.At
-      MAlonzo.Code.Relation.Binary.PropositionalEquality.TrustMe
-      MAlonzo.Code.Relation.Binary.Reflection
-      MAlonzo.Code.Tactic.RingSolver
-      MAlonzo.Code.Tactic.RingSolver.Core.AlmostCommutativeRing
-      MAlonzo.Code.Tactic.RingSolver.Core.Expression
-      MAlonzo.Code.Tactic.RingSolver.Core.NatSet
-      MAlonzo.Code.Tactic.RingSolver.Core.Polynomial.Base
-      MAlonzo.Code.Tactic.RingSolver.Core.Polynomial.Homomorphism
-      MAlonzo.Code.Tactic.RingSolver.Core.Polynomial.Homomorphism.Addition
-      MAlonzo.Code.Tactic.RingSolver.Core.Polynomial.Homomorphism.Constants
-      MAlonzo.Code.Tactic.RingSolver.Core.Polynomial.Homomorphism.Exponentiation
-      MAlonzo.Code.Tactic.RingSolver.Core.Polynomial.Homomorphism.Lemmas
-      MAlonzo.Code.Tactic.RingSolver.Core.Polynomial.Homomorphism.Multiplication
-      MAlonzo.Code.Tactic.RingSolver.Core.Polynomial.Homomorphism.Negation
-      MAlonzo.Code.Tactic.RingSolver.Core.Polynomial.Homomorphism.Variables
-      MAlonzo.Code.Tactic.RingSolver.Core.Polynomial.Parameters
-      MAlonzo.Code.Tactic.RingSolver.Core.Polynomial.Reasoning
-      MAlonzo.Code.Tactic.RingSolver.Core.Polynomial.Semantics
-      MAlonzo.Code.Tactic.RingSolver.NonReflective
-      MAlonzo.Code.Text.Format
-      MAlonzo.Code.Text.Format.Generic
-      MAlonzo.Code.Text.Printf
-      MAlonzo.Code.Text.Printf.Generic
       MAlonzo.RTE.Float
   autogen-modules:
       Paths_once

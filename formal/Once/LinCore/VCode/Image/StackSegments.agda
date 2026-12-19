@@ -24,6 +24,7 @@
 
 {-# OPTIONS --guardedness #-}
 
+import Once.Spec.Name
 open import Once.Spec.Numerics using (TargetNum)
 open import Once.IR.Semantics.Trace using (FFIAnswers)
 open import Once.LinCore.Core.FlatTypes using (Base)
@@ -61,7 +62,8 @@ open import Once.LinCore.VCode.Image.EmittedFields fmt {FS} using (LdC; VS; modu
 open import Once.LinCore.LabelsC fmt ans bw using (module LabsC)
 open import Once.LinCore.Jumps fmt ans bw using (jump-of; Jmps; jmp)
 open import Once.LinCore.Resources.StackBound {FS} using (Seg; opens; opens-at; Inv; module Steps)
-open import Once.LinCore.StackTag {FS} using (names; names-at; module Tags; module SegRoom)
+open import Once.LinCore.StackTag {FS} using (module Tags; module SegRoom)
+open import Once.LinCore.VCode.Image.OwnLabels fmt ans bw {FS} using (seg-lab)
 import Once.LinCore.VCode.Compile.Emit
 import Once.LinCore.VCode.Image.SymbolsAny
 import Once.LinCore.VCode.Image.Guarded
@@ -81,68 +83,7 @@ private
   tail-all (_ ∷ a) = a
 
 ------------------------------------------------------------------------
--- 1. What an instruction names: a label it defines, or one it jumps to
-------------------------------------------------------------------------
-
-names-lj : ∀ x {l} → names x ≡ just l → label-of? x ≡ just l ⊎ jump-of x ≡ just l
-names-lj x n = go x (fpView x) n
-  where
-    go : ∀ y {l} → FpView y → names y ≡ just l → label-of? y ≡ just l ⊎ jump-of y ≡ just l
-    go .(instr-ctrl (c-label _)) (fv-ctrl (c-label _)) n′ = inj₁ n′
-    go .(instr-ctrl (c-jmp _)) (fv-ctrl (c-jmp _)) n′ = inj₂ n′
-    go .(instr-ctrl (c-branch-tag-zero _)) (fv-ctrl (c-branch-tag-zero _)) n′ = inj₂ n′
-    go .(instr-ctrl (c-branch-reg _ _ _)) (fv-ctrl (c-branch-reg _ _ _)) n′ = inj₂ n′
-    go .(instr-ctrl (c-entry _ _)) (fv-ctrl (c-entry _ _)) ()
-    go .(instr-ctrl (c-ret _)) (fv-ctrl (c-ret _)) ()
-    go .(instr-ctrl (c-call-fn _)) (fv-ctrl (c-call-fn _)) ()
-    go .(instr-ctrl (c-start _ _)) (fv-ctrl (c-start _ _)) ()
-    go .(instr-ctrl c-leave) (fv-ctrl c-leave) ()
-    go .(instr-room _) (fv-room _) ()
-    go .(instr-alloc-heap _) (fv-alloc _) ()
-    go .(instr-free-heap _) (fv-free _) ()
-    go .(instr-free-chain _) (fv-chain _) ()
-    go y (fv-other ct _ _) n′ = ⊥-elim (just≢nothing (trans (sym n′) (cong names-at ct)))
-
--- a label defined at a place is among the code's labels; a label jumped to there, among its jumps
-lab-at : ∀ xs q {x l} → fetch xs q ≡ just x → label-of? x ≡ just l → l ∈ Labs xs
-lab-at []       q       () e
-lab-at (y ∷ ys) zero    {l = l} refl e = subst (λ m → l ∈ lab m (Labs ys)) (sym e) (here refl)
-lab-at (y ∷ ys) (suc q) {l = l} f e = go (label-of? y)
-  where
-    go : ∀ mo → l ∈ lab mo (Labs ys)
-    go (just _) = there (lab-at ys q f e)
-    go nothing  = lab-at ys q f e
-
-jmp-at : ∀ xs q {x l} → fetch xs q ≡ just x → jump-of x ≡ just l → l ∈ Jmps xs
-jmp-at []       q       () e
-jmp-at (y ∷ ys) zero    {l = l} refl e = subst (λ m → l ∈ jmp m (Jmps ys)) (sym e) (here refl)
-jmp-at (y ∷ ys) (suc q) {l = l} f e = go (jump-of y)
-  where
-    go : ∀ mo → l ∈ jmp mo (Jmps ys)
-    go (just _) = there (jmp-at ys q f e)
-    go nothing  = jmp-at ys q f e
-
--- a label of a code whose labels are an owner's is the owner's
-own-in : ∀ {o} xs → All (OwnL o) xs → ∀ {l} → l ∈ Labs xs → Σ ℕ λ t → l ≡ labOf o t
-own-in {o} []       []      ()
-own-in {o} (x ∷ xs) (h ∷ a) {l} m = go (label-of? x) refl m
-  where
-    go : ∀ mo → label-of? x ≡ mo → l ∈ lab mo (Labs xs) → Σ ℕ λ t → l ≡ labOf o t
-    go nothing   e m′          = own-in xs a m′
-    go (just l′) e (here refl) = OwnL.own-f h l e
-    go (just l′) e (there m′)  = own-in xs a m′
-
--- ★ a function's code: whatever it names is its owner's label
-seg-lab : ∀ {o} xs → All (OwnL o) xs → All (λ L → L ∈ Labs xs) (Jmps xs)
-        → ∀ q {x} l → fetch xs q ≡ just x → names x ≡ just l → Σ ℕ λ t → l ≡ labOf o t
-seg-lab xs ow cl q {x} l e n = own-in xs ow (pick (names-lj x n))
-  where
-    pick : label-of? x ≡ just l ⊎ jump-of x ≡ just l → l ∈ Labs xs
-    pick (inj₁ a) = lab-at xs q e a
-    pick (inj₂ b) = Data.List.Relation.Unary.All.lookup cl (jmp-at xs q e b)
-
-------------------------------------------------------------------------
--- 2. No opener inside a function
+-- 1. No opener inside a function
 ------------------------------------------------------------------------
 
 private
@@ -157,9 +98,9 @@ private
   op-none .(instr-ctrl (c-call-fn _)) (fv-ctrl (c-call-fn _)) _ _ = refl
   op-none .(instr-ctrl c-leave) (fv-ctrl c-leave) _ _ = refl
   op-none .(instr-room _) (fv-room _) _ _ = refl
-  op-none .(instr-alloc-heap _) (fv-alloc _) _ _ = refl
+  op-none .(instr-alloc-heap _ _) (fv-alloc _ _) _ _ = refl
   op-none .(instr-free-heap _) (fv-free _) _ _ = refl
-  op-none .(instr-free-chain _) (fv-chain _) _ _ = refl
+  op-none .(instr-free-chain _ _ _) (fv-chain _ _ _) _ _ = refl
   op-none x (fv-other ct _ _) _ _ = cong opens-at ct
 
 opens-ne : ∀ xs → All (λ x → entry-of? x ≡ nothing) xs → All VS xs → All (λ x → opens x ≡ nothing) xs
@@ -194,12 +135,14 @@ nth-inj (h ∷ hs) nu (suc j) (suc j′) e e′ q = cong suc (nth-inj hs (proj�
 -- 4. ★★ The image: its tags, its segments, its stack bounded
 ------------------------------------------------------------------------
 
-module F (ldConst : ∀ {b} → Lit b → AbstractInstr) (ld : LdC ldConst) (k : ℕ) (ro : RegOps) (free : EntryId → Bool) where
-  open Once.LinCore.VCode.Compile.Emit.Emit fmt ldConst k ro using (module InFun; bufOf; colOf; usesF)
-  open Once.LinCore.VCode.Compile.Emit.Emit.Prog fmt ldConst k ro free using (funC; funsC; progC; frOf)
-  open Once.LinCore.VCode.Image.SymbolsAny.F fmt ans bw {FS} ldConst ld k ro free using (module IF; funOwn; funCl)
-  module EE = E ldConst ld k ro free
-  module GD = Once.LinCore.VCode.Image.Guarded.G fmt {FS} ldConst ld k ro free
+module F (ldConst : ∀ {b} → Lit b → AbstractInstr) (ld : LdC ldConst) (k : ℕ) (ro : RegOps) (H : Once.Spec.Name.CanonicalName → ℕ) (free : EntryId → Bool) where
+  open Once.LinCore.VCode.Compile.Emit.Emit fmt ldConst k ro using (module InFun; bufOf; usesF)
+  open Once.LinCore.VCode.Compile.Emit.EmitAt fmt ldConst k ro H using (colOf)
+  open Once.LinCore.VCode.Compile.Emit.EmitAt.Prog fmt ldConst k ro H free using (funC; funsC; progC; frOf)
+  open Once.LinCore.VCode.Image.SymbolsAny.F fmt ans bw {FS} ldConst ld k ro H free using (module IF; funOwn; funCl)
+  private
+    module EE = E ldConst ld k ro H free
+    module GD = Once.LinCore.VCode.Image.Guarded.G fmt {FS} ldConst ld k ro H free
 
   -- a function's frame, none's 0
   frM : Maybe (VFun ℕ) → ℕ

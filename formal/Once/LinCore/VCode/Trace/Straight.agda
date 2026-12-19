@@ -45,7 +45,7 @@ module Once.LinCore.VCode.Trace.Straight (fmt : TargetNum) (ans : FFIAnswers) (b
 
 open import Once.LinCore.Image.Universe fmt bw using (Univ; module Univ; cty)
 open import Once.LinCore.Words fmt ans bw using (module Rel)
-open import Once.LinCore.VCode.Syntax fmt using (VFun; VIns; _⨾_; module Step; module Machine; jmp; brt; ret; leave; vmov; vld; vaddr; valloc; vfree; vfreec; vlit; vtag; vcode; vnz; vst; vop; vcall; vcallc)
+open import Once.LinCore.VCode.Syntax fmt using (VFun; VIns; _⨾_; module Step; module Machine; jmp; brt; ret; leave; vmov; vld; vaddr; valloc; vfree; vfreec; vlit; vtag; vcode; vnz; vz; vst; vop; vcall; vcallc; vpush; vpop; vpushz; vtake; vgive; vbump; vbumpt; vfits; vroom; vkeep; vcallt)
 open import Once.LinCore.VCode.Compile.Lower fmt bw using (ldN; stN; module Lowering)
 import Once.LinCore.VCode.Machine.LoadCell
 import Once.LinCore.VCode.Sim.Names
@@ -81,11 +81,23 @@ module TS {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
   Smp (vtag _ _)       = ⊤
   Smp (vcode _ _)      = ⊤
   Smp (vnz _ _)        = ⊤
+  Smp (vz _ _)         = ⊤
   Smp (vfreec _ _ _)   = ⊤
+  Smp (vpush _) = ⊤
+  Smp (vpop _) = ⊤
+  Smp (vpushz _ _) = ⊤
+  Smp (vtake _ _) = ⊤
+  Smp (vgive _ _) = ⊤
+  Smp (vbump _ _) = ⊤
+  Smp (vbumpt _ _) = ⊤
+  Smp vfits = ⊤
+  Smp (vroom _) = ⊤
+  Smp (vkeep _) = ⊤
   Smp (vld _ _ _)      = ⊥
   Smp (vop _ _ _)      = ⊥
   Smp (vcall _ _ _)    = ⊥
   Smp (vcallc _ _ _ _) = ⊥
+  Smp (vcallt _ _ _)   = ⊥
 
   smp-plain : ∀ i c → Smp i → PlainI i c
   smp-plain (vmov _ _)     c _ = tt
@@ -97,11 +109,23 @@ module TS {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
   smp-plain (vtag _ _)     c _ = tt
   smp-plain (vcode _ _)    c _ = tt
   smp-plain (vnz _ _)      c _ = tt
+  smp-plain (vz _ _)       c _ = tt
   smp-plain (vfreec _ _ _) c _ = tt
+  smp-plain (vpush _) c _ = tt
+  smp-plain (vpop _) c _ = tt
+  smp-plain (vpushz _ _) c _ = tt
+  smp-plain (vtake _ _) c _ = tt
+  smp-plain (vgive _ _) c _ = tt
+  smp-plain (vbump _ _) c _ = tt
+  smp-plain (vbumpt _ _) c _ = tt
+  smp-plain vfits c _ = tt
+  smp-plain (vroom _) c _ = tt
+  smp-plain (vkeep _) c _ = tt
   smp-plain (vld _ _ _)    c ()
   smp-plain (vop _ _ _)    c ()
   smp-plain (vcall _ _ _)  c ()
   smp-plain (vcallc _ _ _ _) c ()
+  smp-plain (vcallt _ _ _) c ()
 
   str-smp : ∀ is K → All Smp is → Str is K
   str-smp []       K []       = tt
@@ -206,9 +230,21 @@ module TS {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
   resL-any ok (vtag _ _ ⨾ _)         = tt
   resL-any ok (vcode _ _ ⨾ _)        = tt
   resL-any ok (vnz _ _ ⨾ _)          = tt
+  resL-any ok (vz _ _ ⨾ _)           = tt
   resL-any ok (vcall _ _ _ ⨾ _)      = tt
   resL-any ok (vcallc _ _ _ _ ⨾ _)   = tt
   resL-any ok (vfreec _ _ _ ⨾ _)     = tt
+  resL-any ok (vpush _ ⨾ _) = tt
+  resL-any ok (vpop _ ⨾ _) = tt
+  resL-any ok (vpushz _ _ ⨾ _) = tt
+  resL-any ok (vtake _ _ ⨾ _) = tt
+  resL-any ok (vgive _ _ ⨾ _) = tt
+  resL-any ok (vbump _ _ ⨾ _) = tt
+  resL-any ok (vbumpt _ _ ⨾ _) = tt
+  resL-any ok (vfits ⨾ _) = tt
+  resL-any ok (vroom _ ⨾ _) = tt
+  resL-any ok (vkeep _ ⨾ _) = tt
+  resL-any ok (vcallt _ _ _ ⨾ _) = tt
   resL-any ok (jmp _ _)              = tt
   resL-any ok (brt _ _ _ _ _)        = tt
   resL-any ok (ret _)                = tt

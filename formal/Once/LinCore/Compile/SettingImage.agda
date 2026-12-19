@@ -50,11 +50,13 @@ private
   via : ∀ {A B : Set} (f : A → B) {x x′ : A} {y : B} → x ≡ x′ → f x′ ≡ y → f x ≡ y
   via f refl p = p
 
--- the backend's file of a setting's image, for an arch
+-- the backend's file of a setting's image, for an arch: through the file's passes (`joinV`: LitFuse, ZfJoin, proved at
+-- `Apex.Arch.LitFuse`/`ZfJoin`), as `VCode.Apex.FileWrapper.file-eqᵛ` (D809: missing since they entered the file,
+-- `4a676bcaa`; the externs are the image's before them)
 FileFrom : (s : Setting) (arch : Arch) → (CanonicalName → ℕ) → List CompiledSrc → ∀ {T : Type} → T <: EffUU → FileOf arch
 FileFrom s arch needs srcs pm =
   toFileOf arch (Once.LinCore.Compile.ImageAndFile.fileOfImage (arch-numerics arch) (rooms-of arch needs) (backend arch) (Setting.alloc s) (Setting.inlineAlloc s)
-    (settingImage s (arch-numerics arch) (Backend.reg-ops (backend arch)) (arch-gp arch) srcs pm)
+    (Once.LinCore.Compile.ImageAndFile.joinV (arch-numerics arch) (backend arch) (settingImage s (arch-numerics arch) (Backend.reg-ops (backend arch)) (arch-gp arch) srcs pm))
     (Once.LinCore.Compile.ImageAndFile.blocksAt (arch-numerics arch) (settingOrder s (arch-numerics arch) srcs) pm)
     (image-externs (settingImage s (arch-numerics arch) (Backend.reg-ops (backend arch)) (arch-gp arch) srcs pm)))
 

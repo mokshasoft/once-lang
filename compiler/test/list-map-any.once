@@ -1,0 +1,91 @@
+-- SPDX-License-Identifier: AGPL-3.0-or-later
+-- Copyright (C) 2025-2026 Jonas Claesson
+
+-- Plan 0.159 C12: an owned list's map whose algebra is taken as it is lowered: it calls a function, holds a fold, asks
+-- tests four deep, or leaves another list at its end; each over the empty list, one element and more
+-- Expected: exit 150
+
+import I.Linux.Syscalls as S
+
+zeroI : Unit -> Int
+zeroI _ = 0
+
+nilL : Unit -> Mu (K Unit + K Int * Id)
+nilL _ = In (inl unit)
+
+chkCons : Int * Int -> Int
+chkCons p = (snd p * 31 + fst p) % 10007
+
+chkL : Mu (K Unit + K Int * Id) -> Int
+chkL = cata (case zeroI chkCons)
+
+addPair : Int * Int -> Int
+addPair p = fst p + snd p
+
+sumL : Mu (K Unit + K Int * Id) -> Int
+sumL = cata (case zeroI addPair)
+
+two : Int -> Mu (K Unit + K Int * Id)
+two x = In (inr (x, In (inr (7, In (inl unit)))))
+
+-- a fold inside
+nCons : Int * Mu (K Unit + K Int * Id) -> Mu (K Unit + K Int * Id)
+nCons p = In (inr (sumL (two (fst p)), snd p))
+
+nMap : Mu (K Unit + K Int * Id) -> Mu (K Unit + K Int * Id)
+nMap = cata (case nilL nCons)
+
+-- tests four deep
+d : Int -> Int
+d x = case (\_ -> case (\_ -> case (\_ -> case (\_ -> x * 3) (\_ -> x + 50) (x == 10)) (\_ -> 8) (x < 9)) (\_ -> x - 1) (x < 6)) (\_ -> x * x) (x < 3)
+
+dCons : Int * Mu (K Unit + K Int * Id) -> Mu (K Unit + K Int * Id)
+dCons p = In (inr (d (fst p), snd p))
+
+dMap : Mu (K Unit + K Int * Id) -> Mu (K Unit + K Int * Id)
+dMap = cata (case nilL dCons)
+
+-- another end than nil, and a fold inside
+end : Unit -> Mu (K Unit + K Int * Id)
+end _ = In (inr (90, In (inr (91, In (inl unit)))))
+
+eMap : Mu (K Unit + K Int * Id) -> Mu (K Unit + K Int * Id)
+eMap = cata (case end nCons)
+
+-- a fold inside, in one arm of a test
+mCons : Int * Mu (K Unit + K Int * Id) -> Mu (K Unit + K Int * Id)
+mCons p = In (inr (case (\_ -> fst p) (\_ -> sumL (two (fst p))) (fst p < 4), snd p))
+
+mMap : Mu (K Unit + K Int * Id) -> Mu (K Unit + K Int * Id)
+mMap = cata (case nilL mCons)
+
+l0 : Unit -> Mu (K Unit + K Int * Id)
+l0 _ = In (inl unit)
+
+l1 : Unit -> Mu (K Unit + K Int * Id)
+l1 _ = In (inr (1, In (inl unit)))
+
+l2 : Unit -> Mu (K Unit + K Int * Id)
+l2 _ = In (inr (4, In (inr (5, In (inr (6, In (inl unit)))))))
+
+l3 : Unit -> Mu (K Unit + K Int * Id)
+l3 _ = In (inr (1, In (inr (2, In (inr (3, In (inr (4, In (inr (5, In (inr (6, In (inr (7, In (inr (8, In (inr (9, In (inr (10, In (inr (11, In (inr (12, In (inl unit)))))))))))))))))))))))))
+
+-- a large function, also used elsewhere: called
+b : Int -> Int
+b x = (x * 3 + 1) % 1009 + (x * x + 7) % 13 * (x + 5)
+
+bCons : Int * Mu (K Unit + K Int * Id) -> Mu (K Unit + K Int * Id)
+bCons p = In (inr (b (fst p), snd p))
+
+bMap : Mu (K Unit + K Int * Id) -> Mu (K Unit + K Int * Id)
+bMap = cata (case nilL bCons)
+
+all : (Unit -> Mu (K Unit + K Int * Id)) -> Int
+all l = chkL (nMap (l unit)) + 3 * chkL (dMap (l unit)) + 5 * chkL (eMap (l unit)) + 7 * chkL (mMap (l unit)) + 11 * b (chkL (bMap (l unit)))
+
+total : Unit -> Int
+total _ = (all l0 + all l1 + all l2 + all l3) % 251
+
+main : Act Unit Void
+main = exit@S . total

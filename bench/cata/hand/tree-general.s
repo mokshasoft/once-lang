@@ -19,6 +19,38 @@ run:
     addq %rbp, %rax
     ret
 .endif
+.ifdef CHAIN
+# CHAIN: the recursion, one word pushed across each call: the node across its first child's, its part `a * a + v`
+# across its second's. The room for a node's two words is asked once, where it is entered. (Measured 2026-12-16: the
+# same over pushed words with no call, a flag telling the two returns apart, is 50 % slower owned, 20 % borrowed.)
+gen:
+    SCHK
+    pushq %rdi
+    movq L(%rdi), %rdi
+    xorl %eax, %eax
+    testq %rdi, %rdi
+    jz 1f
+    call gen
+1:  popq %rdi
+    imulq %rax, %rax
+    addq V(%rdi), %rax
+    movq R(%rdi), %rsi
+.ifdef OWNED
+    FREE3 %rdi
+.endif
+    pushq %rax
+    movq %rsi, %rdi
+    xorl %eax, %eax
+    testq %rdi, %rdi
+    jz 2f
+    call gen
+2:  popq %rcx
+    leaq (%rax,%rax,2), %rdx
+    addq %rdx, %rcx
+    MOD1009 %rcx
+    movq %rcx, %rax
+    ret
+.else
 gen:
     pushq %rbx
     pushq %rbp
@@ -47,3 +79,4 @@ gen:
     popq %rbp
     popq %rbx
     ret
+.endif

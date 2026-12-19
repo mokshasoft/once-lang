@@ -218,8 +218,8 @@ module PR {FS : FrameSemantics} (U : Univ) (wordOf : ∀ {b} → ⟦ b ⟧b → 
   ren-vals r-copy             () a eq p b
   ren-vals (r-∘ _ _)          () a eq p b
   ren-vals (r-⊗ _ _)          () a eq p b
-  ren-vals (r-case₁ _)        () a eq p b
-  ren-vals (r-case₂ _)        () a eq p b
+  ren-vals (r-case₁ _)        pi a () p b
+  ren-vals (r-case₂ _)        pi a () p b
   ren-vals (r-app _ _)        () a eq p b
   ren-vals (r-cata _ _ _)     () a eq p b
   ren-vals (r-cata-reuse _ _) () a eq p b

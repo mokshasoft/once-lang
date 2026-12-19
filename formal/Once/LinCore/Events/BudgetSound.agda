@@ -44,7 +44,8 @@ module Once.LinCore.Events.BudgetSound
 open import Once.LinCore.Core.Syntax fmt
 open import Once.LinCore.Core.FlatTypes using (Base)
 open import Once.IR.Semantics.Trace using (T; ret; call; halt; CallOp)
-open import Once.IR.Semantics.Iterative using (T∞; return∞; fmap∞; iterRun)
+open import Once.IR.Semantics.Iterative using (T∞; return∞; _>>=∞_; fmap∞; iterRun; iter∞)
+open import Once.LinCore.CoreOpt.Rewrite fmt using (WalkV; wv-L; wv-N; wv-no; walkV)
 open import Once.LinCore.Core.Meaning fmt ans
 open Sem using (Lᶜ; travC; travS; Lg)
 open import Once.LinCore.Events.Semantics fmt ans bw
@@ -52,7 +53,7 @@ open import Once.LinCore.Core.Values fmt bw
 open import Once.LinCore.Events.Bisimilarity fmt ans using (_≈_; ≈-trans; Bl; ≈ret; ≈step; ≈call; ≈halt; module _≈_; ownω-≈)
 open _≈_ using (block≈)
 open import Once.LinCore.Events.Total fmt ans bw using (World; WTr)
-open import Once.LinCore.Events.Spends fmt ans bw using (UnCut; UnCutM; UnCutMB)
+open import Once.LinCore.Events.Spends fmt ans bw using (UnCut; UnCutM; UnCutMB; TailL; TailN)
 open import Once.LinCore.Machine.OpStep fmt ans bw using (evsOf; ioEvent)
 
 module W (ι : Interp) where
@@ -222,7 +223,7 @@ module S (ι : Interp) where
   open import Once.Denotation.Approx using (thenAp; thenIter; run-approx-bind; run-approx-iter)
   open import Once.LinCore.Events.Spends fmt ans bw using (module Budget)
   open import Once.LinCore.Events.Total fmt ans bw using (CutOp)
-  open Budget (λ {s} {x} {t} p → CutOp Wι {s} {x} {t} p) using (Spends; SpendsM; SpendsMB; Again)
+  open Budget (λ {s} {x} {t} p → CutOp Wι {s} {x} {t} p) using (Spends; SpendsM; SpendsMB; Again; AgainV)
 
   -- ★ D507: a fold's free, first or late, shows the world nothing
   private
@@ -257,6 +258,56 @@ module S (ι : Interp) where
     then-stop : ∀ {X Y : Set} h (y : Why) es (g : X → T∞ Y) → thenAp ι h es (stopAp y) g ≡ (es , stopAp y)
     then-stop h halted    es g = refl
     then-stop h exhausted es g = refl
+
+    -- (AccLoop) a walk's meaning, one round unfolded: by the list's head, the walk on its tail after the round
+    KL : ∀ {b S} {X : Set} → MV (μt (Kone ⊕f (Kb b ⊗f Idf)) ⊗t S) → (⟦ μt (Kone ⊕f (Kb b ⊗f Idf)) ⊗t S ⟧ → T∞ (X ⊎ ⟦ μt (Kone ⊕f (Kb b ⊗f Idf)) ⊗t S ⟧)) → ⟦ μt (Kone ⊕f (Kb b ⊗f Idf)) ⊗t S ⟧ → T∞ X
+    KL (mpair (mmu i (minl _)) _)           R = iter∞ R
+    KL (mpair (mmu i (minr (mpair h t))) _) R = walkIterL (er t) R
+
+    KN : ∀ {S} {X : Set} → MV (μt (Kone ⊕f Idf) ⊗t S) → (⟦ μt (Kone ⊕f Idf) ⊗t S ⟧ → T∞ (X ⊎ ⟦ μt (Kone ⊕f Idf) ⊗t S ⟧)) → ⟦ μt (Kone ⊕f Idf) ⊗t S ⟧ → T∞ X
+    KN (mpair (mmu i (minl _)) _) R = iter∞ R
+    KN (mpair (mmu i (minr t)) _) R = walkIterN (er t) R
+
+    unfoldL : ∀ {Γ E b A B} {nc : Tm Γ E (One ⊗t A) B} {st : Tm Γ E ((Bt b ⊗t One) ⊗t A) A} (βn : Blk nc) (βs : Blk st)
+              (a : MV (μt (Kone ⊕f (Kb b ⊗f Idf)) ⊗t A)) (R : ⟦ μt (Kone ⊕f (Kb b ⊗f Idf)) ⊗t A ⟧ → T∞ ⟦ B ⊕t (μt (Kone ⊕f (Kb b ⊗f Idf)) ⊗t A) ⟧)
+            → loopM (wv-L βn βs) R (er a) ≡ (R (er a) >>=∞ next (KL a R))
+    unfoldL βn βs (mpair (mmu i (minl _)) _)           R = refl
+    unfoldL βn βs (mpair (mmu i (minr (mpair h t))) _) R = refl
+
+    unfoldN : ∀ {Γ E A B} {nc : Tm Γ E (One ⊗t A) B} {st : Tm Γ E (One ⊗t A) A} (βn : Blk nc) (βs : Blk st)
+              (a : MV (μt (Kone ⊕f Idf) ⊗t A)) (R : ⟦ μt (Kone ⊕f Idf) ⊗t A ⟧ → T∞ ⟦ B ⊕t (μt (Kone ⊕f Idf) ⊗t A) ⟧)
+            → loopM (wv-N βn βs) R (er a) ≡ (R (er a) >>=∞ next (KN a R))
+    unfoldN βn βs (mpair (mmu i (minl _)) _) R = refl
+    unfoldN βn βs (mpair (mmu i (minr t)) _) R = refl
+
+    againL : ∀ {Γ E b A B} {nc : Tm Γ E (One ⊗t A) B} {st : Tm Γ E ((Bt b ⊗t One) ⊗t A) A} (βn : Blk nc) (βs : Blk st)
+             (a a′ : MV (μt (Kone ⊕f (Kb b ⊗f Idf)) ⊗t A)) {R : ⟦ μt (Kone ⊕f (Kb b ⊗f Idf)) ⊗t A ⟧ → T∞ ⟦ B ⊕t (μt (Kone ⊕f (Kb b ⊗f Idf)) ⊗t A) ⟧}
+           → TailL a a′ → KL a R (er a′) ≡ loopM (wv-L βn βs) R (er a′)
+    againL βn βs (mpair (mmu i (minl _)) _)           _            ()
+    againL βn βs (mpair (mmu i (minr (mpair h t))) _) (mpair _ _) refl = refl
+
+    againN : ∀ {Γ E A B} {nc : Tm Γ E (One ⊗t A) B} {st : Tm Γ E (One ⊗t A) A} (βn : Blk nc) (βs : Blk st)
+             (a a′ : MV (μt (Kone ⊕f Idf) ⊗t A)) {R : ⟦ μt (Kone ⊕f Idf) ⊗t A ⟧ → T∞ ⟦ B ⊕t (μt (Kone ⊕f Idf) ⊗t A) ⟧}
+           → TailN a a′ → KN a R (er a′) ≡ loopM (wv-N βn βs) R (er a′)
+    againN βn βs (mpair (mmu i (minl _)) _) _            ()
+    againN βn βs (mpair (mmu i (minr t)) _) (mpair _ _) refl = refl
+
+    -- (AccLoop) a walk's step: its round, then by its result (`Meaning.next`) — master's bind at the budget
+    seqRet : ∀ {X B : Set} (m₀ : T∞ (B ⊎ X)) (K : X → T∞ B) {h k es b l}
+           → TM.run ι h (approx k m₀) ≡ (es , Once.Res.returns (done (inj₁ b) l))
+           → TM.run ι h (approx k (m₀ >>=∞ next K)) ≡ (es ++ [] , Once.Res.returns (done b l))
+    seqRet m₀ K {h} {k} p = trans (run-approx-bind ι h k m₀ (next K)) (cong (λ R → thenAp ι h (proj₁ R) (proj₂ R) (next K)) p)
+
+    seqStop : ∀ {X B : Set} (m₀ : T∞ (B ⊎ X)) (K : X → T∞ B) {h k es} (y : Why)
+            → TM.run ι h (approx k m₀) ≡ (es , stopAp y) → TM.run ι h (approx k (m₀ >>=∞ next K)) ≡ (es , stopAp y)
+    seqStop m₀ K {h} {k} {es} y p =
+      trans (run-approx-bind ι h k m₀ (next K)) (trans (cong (λ R → thenAp ι h (proj₁ R) (proj₂ R) (next K)) p) (then-stop h y es (next K)))
+
+    seqAgain : ∀ {X B : Set} (m₀ : T∞ (B ⊎ X)) (K : X → T∞ B) {h k es x m Y}
+             → TM.run ι h (approx k m₀) ≡ (es , Once.Res.returns (done (inj₂ x) m))
+             → TM.run ι (h ++ es) (approx m (K x)) ≡ Y → TM.run ι h (approx k (m₀ >>=∞ next K)) ≡ appE es Y
+    seqAgain m₀ K {h} {k} {es} p q =
+      trans (run-approx-bind ι h k m₀ (next K)) (trans (cong (λ R → thenAp ι h (proj₁ R) (proj₂ R) (next K)) p) (cong (appE es) q))
 
     iter-stop : ∀ {A B : Set} h (y : Why) es (g : A → T∞ (B ⊎ A)) → thenIter ι h es (stopAp y) g ≡ (es , stopAp y)
     iter-stop h halted    es g = refl
@@ -472,34 +523,58 @@ module S (ι : Interp) where
               → Spends (r-iter r th) k l → UnCut (r-iter r th) → ∀ {h h′} → WTr Wι h (t₁ ++ t₂) h′
               → (TM.run ι h (approx k (Lᶜ ⟦ ds ⟧D (liter f φ) (er e) (er a))) ≡ (evsOf (t₁ ++ t₂) , outAp o l))
                 × GivesHist o h (t₁ ++ t₂) h′
-    soundIter {ds = ds} {f = f} {e = e} {a = a} {t₁ = t₁} r (go-on (done {b = b} {n = n₁})) {k} {l} s₁ u₁ {h} w =
+    soundIter {φ = φ} r th sp u w = soundIterV (walkV φ) refl r th sp u w
+
+    -- at a loop of no walk evidence, its meaning is master's loop of its round
+    viaNo : ∀ {Γ} {E A B} {f : Tm Γ E A (B ⊕t A)} {φ : Blk f} → walkV φ ≡ wv-no
+          → (R : ⟦ A ⟧ → T∞ ⟦ B ⊕t A ⟧) (v : ⟦ A ⟧) {h : List SigOpEvent} {k : ℕ} {Y : List SigOpEvent × Once.Res.Res (Ap ⟦ B ⟧)} {X : Set}
+          → (TM.run ι h (approx k (iter∞ R v)) ≡ Y) × X → (TM.run ι h (approx k (loopM (walkV φ) R v)) ≡ Y) × X
+    viaNo eq R v {h} {k} {Y} {X} p = subst (λ wv → (TM.run ι h (approx k (loopM wv R v)) ≡ Y) × X) (sym eq) p
+
+    noEq : ∀ {Γ} {E A B} {f : Tm Γ E A (B ⊕t A)} {φ : Blk f} → walkV φ ≡ wv-no
+         → (R : ⟦ A ⟧ → T∞ ⟦ B ⊕t A ⟧) (v : ⟦ A ⟧) {h : List SigOpEvent} {k : ℕ} {Y : List SigOpEvent × Once.Res.Res (Ap ⟦ B ⟧)}
+         → TM.run ι h (approx k (loopM (walkV φ) R v)) ≡ Y → TM.run ι h (approx k (iter∞ R v)) ≡ Y
+    noEq eq R v {h} {k} {Y} p = subst (λ wv → TM.run ι h (approx k (loopM wv R v)) ≡ Y) eq p
+
+    -- the loop, by its round's evidence: a walk by its list (`walkSound`), any other loop by master's loop at
+    -- the budget (`run-approx-iter`): a continuing round spends a unit
+    soundIterV : ∀ {Γ} {ds : Defs Γ} {E A B} {f : Tm Γ E A (B ⊕t A)} {φ : Blk f} {e a o₁ o n t₁ t₂} (wv : WalkV φ) (eq : walkV φ ≡ wv)
+                (r : Run ds f e a n o₁ t₁) (th : Then (Next ds f φ e) o₁ o t₂) {k l}
+              → Spends (r-iter r th) k l → UnCut (r-iter r th) → ∀ {h h′} → WTr Wι h (t₁ ++ t₂) h′
+              → (TM.run ι h (approx k (Lᶜ ⟦ ds ⟧D (liter f φ) (er e) (er a))) ≡ (evsOf (t₁ ++ t₂) , outAp o l))
+                × GivesHist o h (t₁ ++ t₂) h′
+    soundIterV {ds = ds} {f = f} {e = e} {a = a} {t₁ = t₁} wv-no eq r (go-on (done {b = b} {n = n₁})) {k} {l} s₁ u₁ {h} w =
+      viaNo eq (Lᶜ ⟦ ds ⟧D f (er e)) (er a) (
       let (h₁ , w₁ , w₂) = wtr-split t₁ w in
            let (e₁ , hi₁) = soundₖ r s₁ u₁ w₁ in
             
             trans (run-approx-iter ι h k (Lᶜ ⟦ ds ⟧D f (er e) (er a)) (Lᶜ ⟦ ds ⟧D f (er e)))
               (trans (cong (λ R → thenIter ι h (proj₁ R) (proj₂ R) (Lᶜ ⟦ ds ⟧D f (er e))) e₁)
                 (cong (λ z → (z , outAp (gives b n₁) l)) (sym (evs-[] t₁))))
-            , hist-seq (gives b n₁) t₁ [] hi₁ (trans w₂ (sym (++-identityʳ h₁)))
-    soundIter {ds = ds} {f = f} {e = e} {a = a} {t₁ = t₁} {t₂} r (go-on (again {a = a′} rn)) {k} {l} (suc m , s₁ , s₂) (u₁ , u₂) {h} w =
+            , hist-seq (gives b n₁) t₁ [] hi₁ (trans w₂ (sym (++-identityʳ h₁))))
+    soundIterV {ds = ds} {f = f} {e = e} {a = a} {t₁ = t₁} {t₂} wv-no eq r (go-on (again {a = a′} rn)) {k} {l} (suc m , s₁ , s₂) (u₁ , u₂) {h} w =
+      viaNo eq (Lᶜ ⟦ ds ⟧D f (er e)) (er a) (
       let (h₁ , w₁ , w₂) = wtr-split t₁ w in
            let (e₁ , hi₁) = soundₖ r s₁ u₁ w₁ in
-             let (e₂ , hi₂) = soundₖ rn s₂ u₂ w₂ in
+             let (e₂ , hi₂) = soundₖ rn (subst (λ wv → AgainV wv _ _ rn (suc m) l) eq s₂) u₂ w₂ in
               
               trans (run-approx-iter ι h k (Lᶜ ⟦ ds ⟧D f (er e) (er a)) (Lᶜ ⟦ ds ⟧D f (er e)))
                 (trans (cong (λ R → thenIter ι h (proj₁ R) (proj₂ R) (Lᶜ ⟦ ds ⟧D f (er e))) e₁)
                   (trans (cong (λ z → appE (evsOf t₁) (TM.run ι z (approx m (iterRun (Lᶜ ⟦ ds ⟧D f (er e)) (Lᶜ ⟦ ds ⟧D f (er e) (er a′)))))) (sym hi₁))
-                    (trans (cong (appE (evsOf t₁)) e₂)
+                    (trans (cong (appE (evsOf t₁)) (noEq eq (Lᶜ ⟦ ds ⟧D f (er e)) (er a′) e₂))
                       (cong (λ z → (z , _)) (sym (evsOf-++ t₁ t₂))))))
-              , hist-seq _ t₁ t₂ hi₁ hi₂
-    soundIter {ds = ds} {f = f} {e = e} {a = a} {t₁ = t₁} r (go-on (again rn)) {k} {l} (zero , s₁ , a₀) (u₁ , u₂) {h} w =
-      again-zero rn a₀ λ { refl refl → let (h₁ , w₁ , w₂) = wtr-split t₁ w in
+              , hist-seq _ t₁ t₂ hi₁ hi₂)
+    soundIterV {ds = ds} {f = f} {e = e} {a = a} {t₁ = t₁} wv-no eq r (go-on (again rn)) {k} {l} (zero , s₁ , a₀) (u₁ , u₂) {h} w =
+      viaNo eq (Lᶜ ⟦ ds ⟧D f (er e)) (er a) (
+      again-zero rn (subst (λ wv → AgainV wv _ _ rn zero l) eq a₀) λ { refl refl → let (h₁ , w₁ , w₂) = wtr-split t₁ w in
            let (e₁ , _) = soundₖ r s₁ u₁ w₁ in
             
             trans (run-approx-iter ι h k (Lᶜ ⟦ ds ⟧D f (er e) (er a)) (Lᶜ ⟦ ds ⟧D f (er e)))
               (trans (cong (λ R → thenIter ι h (proj₁ R) (proj₂ R) (Lᶜ ⟦ ds ⟧D f (er e))) e₁)
                 (cong (λ z → (z , Once.Res.returns cut)) (sym (evs-[] t₁))))
-            , tt }
-    soundIter {ds = ds} {f = f} {e = e} {a = a} {t₁ = t₁} r (stopped {y = y}) {k} {l} s₁ u₁ {h} w =
+            , tt })
+    soundIterV {ds = ds} {f = f} {e = e} {a = a} {t₁ = t₁} wv-no eq r (stopped {y = y}) {k} {l} s₁ u₁ {h} w =
+      viaNo eq (Lᶜ ⟦ ds ⟧D f (er e)) (er a) (
       let (h₁ , w₁ , w₂) = wtr-split t₁ w in
            let (e₁ , _) = soundₖ r s₁ u₁ w₁ in
             
@@ -507,11 +582,60 @@ module S (ι : Interp) where
               (trans (cong (λ R → thenIter ι h (proj₁ R) (proj₂ R) (Lᶜ ⟦ ds ⟧D f (er e))) e₁)
                 (trans (iter-stop h y (evsOf t₁) (Lᶜ ⟦ ds ⟧D f (er e)))
                   (cong (λ z → (z , stopAp y)) (sym (evs-[] t₁)))))
-            , tt
+            , tt)
+
+    -- ★ (AccLoop, decision (a)) a walk: its meaning is its round, then the walk on the node's tail (`Meaning.walkIterL`:
+    -- no silent step between rounds), so master's bind at the budget (`run-approx-bind`); the round's next
+    -- state's list is the tail (`Spends.TailL`), so the rest is the loop's meaning there
+    -- ★ (AccLoop, decision (a)) a walk: its meaning is its round, then by the round's result the walk on the
+    -- node's tail (`unfoldL`; no silent step between rounds), so master's bind at the budget; the next state's
+    -- list is the tail (`Spends.TailL`), so the rest is the loop's meaning there (`againL`)
+    soundIterV {ds = ds} {f = f} {e = e} {a = a} {t₁ = t₁} (wv-L βn βs) _ r (go-on (done {b = b} {n = n₁})) {k} {l} s₁ u₁ {h} w =
+      let (h₁ , w₁ , w₂) = wtr-split t₁ w in
+       let (e₁ , hi₁) = soundₖ r s₁ u₁ w₁ in
+        trans (cong (λ m₀ → TM.run ι h (approx k m₀)) (unfoldL βn βs a (Lᶜ ⟦ ds ⟧D f (er e)))) (trans (seqRet (Lᶜ ⟦ ds ⟧D f (er e) (er a)) (KL a (Lᶜ ⟦ ds ⟧D f (er e))) e₁)
+          (cong (λ z → (z , outAp (gives b n₁) l)) (trans (++-identityʳ (evsOf t₁)) (sym (evs-[] t₁)))))
+        , hist-seq (gives b n₁) t₁ [] hi₁ (trans w₂ (sym (++-identityʳ h₁)))
+    soundIterV {ds = ds} {f = f} {e = e} {a = a} {t₁ = t₁} (wv-L βn βs) _ r (stopped {y = y}) {k} {l} s₁ u₁ {h} w =
+      let (h₁ , w₁ , w₂) = wtr-split t₁ w in
+       let (e₁ , _) = soundₖ r s₁ u₁ w₁ in
+        trans (cong (λ m₀ → TM.run ι h (approx k m₀)) (unfoldL βn βs a (Lᶜ ⟦ ds ⟧D f (er e)))) (trans (seqStop (Lᶜ ⟦ ds ⟧D f (er e) (er a)) (KL a (Lᶜ ⟦ ds ⟧D f (er e))) y e₁) (cong (λ z → (z , stopAp y)) (sym (evs-[] t₁))))
+        , tt
+    soundIterV {ds = ds} {f = f} {e = e} {a = a} {t₁ = t₁} {t₂} (wv-L βn βs) _ r (go-on (again {a = a′} rn)) {k} {l} (m , s₁ , tf , s₂) (u₁ , u₂) {h} w =
+      let (h₁ , w₁ , w₂) = wtr-split t₁ w in
+       let (e₁ , hi₁) = soundₖ r s₁ u₁ w₁ in
+        let (e₂ , hi₂) = soundₖ rn s₂ u₂ w₂ in
+         trans (cong (λ m₀ → TM.run ι h (approx k m₀)) (unfoldL βn βs a (Lᶜ ⟦ ds ⟧D f (er e))))
+           (trans (seqAgain (Lᶜ ⟦ ds ⟧D f (er e) (er a)) (KL a (Lᶜ ⟦ ds ⟧D f (er e))) e₁
+                    (trans (cong (λ z → TM.run ι z (approx m (KL a (Lᶜ ⟦ ds ⟧D f (er e)) (er a′)))) (sym hi₁))
+                      (trans (cong (λ m₀ → TM.run ι h₁ (approx m m₀)) (againL βn βs a a′ tf)) e₂)))
+             (cong (λ z → (z , _)) (sym (evsOf-++ t₁ t₂))))
+         , hist-seq _ t₁ t₂ hi₁ hi₂
+    soundIterV {ds = ds} {f = f} {e = e} {a = a} {t₁ = t₁} (wv-N βn βs) _ r (go-on (done {b = b} {n = n₁})) {k} {l} s₁ u₁ {h} w =
+      let (h₁ , w₁ , w₂) = wtr-split t₁ w in
+       let (e₁ , hi₁) = soundₖ r s₁ u₁ w₁ in
+        trans (cong (λ m₀ → TM.run ι h (approx k m₀)) (unfoldN βn βs a (Lᶜ ⟦ ds ⟧D f (er e)))) (trans (seqRet (Lᶜ ⟦ ds ⟧D f (er e) (er a)) (KN a (Lᶜ ⟦ ds ⟧D f (er e))) e₁)
+          (cong (λ z → (z , outAp (gives b n₁) l)) (trans (++-identityʳ (evsOf t₁)) (sym (evs-[] t₁)))))
+        , hist-seq (gives b n₁) t₁ [] hi₁ (trans w₂ (sym (++-identityʳ h₁)))
+    soundIterV {ds = ds} {f = f} {e = e} {a = a} {t₁ = t₁} (wv-N βn βs) _ r (stopped {y = y}) {k} {l} s₁ u₁ {h} w =
+      let (h₁ , w₁ , w₂) = wtr-split t₁ w in
+       let (e₁ , _) = soundₖ r s₁ u₁ w₁ in
+        trans (cong (λ m₀ → TM.run ι h (approx k m₀)) (unfoldN βn βs a (Lᶜ ⟦ ds ⟧D f (er e)))) (trans (seqStop (Lᶜ ⟦ ds ⟧D f (er e) (er a)) (KN a (Lᶜ ⟦ ds ⟧D f (er e))) y e₁) (cong (λ z → (z , stopAp y)) (sym (evs-[] t₁))))
+        , tt
+    soundIterV {ds = ds} {f = f} {e = e} {a = a} {t₁ = t₁} {t₂} (wv-N βn βs) _ r (go-on (again {a = a′} rn)) {k} {l} (m , s₁ , tf , s₂) (u₁ , u₂) {h} w =
+      let (h₁ , w₁ , w₂) = wtr-split t₁ w in
+       let (e₁ , hi₁) = soundₖ r s₁ u₁ w₁ in
+        let (e₂ , hi₂) = soundₖ rn s₂ u₂ w₂ in
+         trans (cong (λ m₀ → TM.run ι h (approx k m₀)) (unfoldN βn βs a (Lᶜ ⟦ ds ⟧D f (er e))))
+           (trans (seqAgain (Lᶜ ⟦ ds ⟧D f (er e) (er a)) (KN a (Lᶜ ⟦ ds ⟧D f (er e))) e₁
+                    (trans (cong (λ z → TM.run ι z (approx m (KN a (Lᶜ ⟦ ds ⟧D f (er e)) (er a′)))) (sym hi₁))
+                      (trans (cong (λ m₀ → TM.run ι h₁ (approx m m₀)) (againN βn βs a a′ tf)) e₂)))
+             (cong (λ z → (z , _)) (sym (evsOf-++ t₁ t₂))))
+         , hist-seq _ t₁ t₂ hi₁ hi₂
 
     -- a continuing round with no budget left: the continuation is the cut
     again-zero : ∀ {Γ} {ds : Defs Γ} {E A B} {f : Tm Γ E A (B ⊕t A)} {φ : Blk f} {e a o n t l} {P : Set}
-                 (rn : Run ds (liter f φ) e a n o t) → Again rn zero l
+                 {a₀ : MV A} (rn : Run ds (liter f φ) e a n o t) → AgainV wv-no a₀ a rn zero l
                → (o ≡ stop exhausted → t ≡ [] → P) → P
     again-zero r-exh refl k = k refl refl
     again-zero (r-iter _ _) () k

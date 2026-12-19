@@ -20,7 +20,8 @@ module Once.Target.Backend where
 open import Data.List using (List; map)
 open import Data.Product using (_×_; _,_; proj₁; proj₂)
 open import Data.String using (String)
-open import Once.CCC.Machine.SMCore using (AbstractTrace; RegOps)
+open import Once.CCC.Machine.SMCore using (AbstractTrace; AbstractInstr; RegOps)
+open import Data.Nat.Base using (ℕ)
 open import Once.Arith.Machine.IR using (ArithBlock)
 open import Once.SigOp.Info using (SigOpInfo)
 open import Data.Bool using (Bool)
@@ -45,6 +46,9 @@ record Backend : Set₁ where
     -- (`VEmit`) gives it only those, the others through the buffer and the block's call. D635: and
     -- whether an operand may be a word in memory
     reg-ops : RegOps
+    -- (plan 0.159 P1) how many instructions the arch's code of an image instruction is (what the image's passes weigh
+    -- a rewrite by, `VCode.Compile.LitFuse`)
+    code-size : AbstractInstr → ℕ
 
 -- a block list's table: by symbol, once each (master's `Compile.blocks-<arch>`)
 file-table : ∀ {P : Set} → (ArithBlock → P) → List ArithBlock → List (String × P)

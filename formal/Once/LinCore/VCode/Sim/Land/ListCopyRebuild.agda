@@ -36,6 +36,7 @@ open import Once.IR.Semantics.Trace using (FFIAnswers)
 open import Once.LinCore.Core.FlatTypes using (Base; ⟦_⟧b; Lit)
 open import Once.CCC.FrameSemantics using (FrameSemantics)
 open import Once.CCC.Machine.SMCore using (StoredValue; AbstractInstr; AllocState; module AllocState; LocState; module LocState)
+open import Once.CCC.Machine.SavedFrames using (savedOf)
 open import Once.Memory.HeapAddress using (HeapLocation)
 open import Once.CCC.Codegen.AllocExpandRen using (ref-of)
 
@@ -48,9 +49,9 @@ open import Once.LinCore.Core.Syntax fmt using (One; Defs; LTm; μt; Kone; _⊕f
 open import Once.LinCore.Machine.OpStep fmt ans bw using (ioEvent)
 open import Once.LinCore.Image.Machine fmt bw
 open import Once.LinCore.Image.Run fmt ans bw using (Ret; StepI)
-open import Once.LinCore.Image.Simulation fmt ans bw using (done)
-open import Once.LinCore.Image.HoldsImage fmt ans bw using (InvI; module InvI; inv-stepH)
-open import Once.LinCore.Image.Configurations fmt bw using (_∣_; _∥_; Slots; Stk; _∷ˢ_; vw; ln; []ᵉ; []ˢ)
+open import Once.LinCore.Image.Simulation fmt ans bw using (done; StepsI; isLoop; loops)
+open import Once.LinCore.Image.HoldsImage fmt ans bw using (InvI; module InvI; inv-stepH; InvH)
+open import Once.LinCore.Image.Configurations fmt bw using (_∣_; _∥_; Slots; Stk; _∷ˢ_; vw; ln; []ᵉ; []ˢ; Cfg)
 open import Once.LinCore.Image.Universe fmt bw
 open import Once.LinCore.Core.Values fmt bw using (MV; mone; copy; Id)
 open import Once.LinCore.Events.Semantics fmt ans bw using (play; ios; ios-copy; Heap)
@@ -175,7 +176,7 @@ module LR {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
       hi   : ∀ hl → nxOf m′ ≤ ref-of {FS} hl → hpM m′ hl ≡ hpM (VState.vmem σ) hl
       gr   : Grow (Mem.alloc (VState.vmem σ)) (Mem.alloc m′)
       sl   : AllocState.frame-slots (Mem.alloc m′) ≡ AllocState.frame-slots (Mem.alloc (VState.vmem σ))
-      sv   : AllocState.saved-frames (Mem.alloc m′) ≡ AllocState.saved-frames (Mem.alloc (VState.vmem σ))
+      sv   : savedOf (Mem.alloc m′) ≡ savedOf (Mem.alloc (VState.vmem σ))
       ctr  : Ctr (Mem.alloc m′)
       hal  : LocState.halted (Mem.loc m′) ≡ false
       lg   : LocState.ev-log (Mem.loc m′) ≡ LocState.ev-log (Mem.loc (VState.vmem σ))
@@ -188,9 +189,16 @@ module LR {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   -- ★ the copy step lands
   ----------------------------------------------------------------------
 
-  rebuild : ∀ {G Es S U′} {l : LoopL (Kone ⊕f G)} {k : Codeᴵ (μt (Kone ⊕f G) ∷ Es ∣ μt (Kone ⊕f G) ∷ S) U′} {r : Ret U′ T₀}
+  -- ★ (plan 0.159 tree T4) whatever image steps reach the copy: a first step `st`, then a path (the lcopy's
+  -- none; a null-tested call's, the copy block's run and its return), io-free and entering no loop
+  rebuildBy : ∀ {G Es S U′ sh₁ U₁ sh₀ U₀} {k : Codeᴵ (μt (Kone ⊕f G) ∷ Es ∣ μt (Kone ⊕f G) ∷ S) U′} {r : Ret U′ T₀}
               {t : MV (μt (Kone ⊕f G))} {es′ : Slots Es} {os : Stk S} {n h} {σ : VState} {F} {θ} {k₀}
-          → (q : copyPick (Kone ⊕f G) ≡ just l) (ρ : Root F)
+              {c₀ : Codeᴵ sh₀ U₀} {r₀ : Ret U₀ T₀} {m₀ : Cfg sh₀} {t₀} {c′ : Codeᴵ sh₁ U₁} {r′ : Ret U₁ T₀} {m′ n′ mt}
+              {v : MV (μt (Kone ⊕f G))} {tr nv}
+          → (stI : StepI c₀ r₀ m₀ n t₀ c′ r′ m′ n′) (path : StepsI c′ r′ m′ n′ mt k r (vw t es′ ∥ v ∷ˢ os) nv)
+          → ios t₀ ≡ [] → ios mt ≡ [] → isLoop stI ≡ 0 → loops path ≡ 0
+          → (∀ {h′} → InvH (vw t es′ ∥ v ∷ˢ os) r nv h′ → ∀ i → h′ i ≤ play tr h i)
+          → (ρ : Root F)
           → (na : Nm) (en : All (λ _ → Nm) Es) (o : Nm) (ns₀ : All (λ _ → Nm) S) (ec : CIn k) {K : Kont U′} (kg : KG K)
           → (cL x : ℕ) (σX : St) (finX : Fin σX (proj₂ (lowC ((na ∷ en) ∥ₙ ((x ∷ []) ∷ ns₀)) k ec K σX)) F)
           → cL ≤ St.fresh σX → x < St.fresh σX
@@ -200,21 +208,18 @@ module LR {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
           → KR (rdOf θ σ) (F , ρ) K r (VState.stack σ)
           → InvI (vw t es′ ∥ mone ∷ˢ os) r n h → Inj θ h → FrameOK σ
           → HFree k → HFreeR r
-          → End σ θ h (proj₁ (copy t n)) (proj₂ (proj₂ (copy t n))) cL x (proj₁ (lowC ((na ∷ en) ∥ₙ ((x ∷ []) ∷ ns₀)) k ec K σX))
-          → Land (StepI.i-lcopy {k = k} {r = r} {es = vw t es′} {os = os} {n = n} q) σ k₀
-  rebuild {G} {Es} {k = k} {r} {t} {es′} {os} {n} {h} {σ} {F} {θ} {k₀} q ρ na en o ns₀ ec {K} kg cL x σX finX cX≤ xlt hb hf
-          cfg bn be bo kr inv inj fok hfk hfr E =
+          → End σ θ h v tr cL x (proj₁ (lowC ((na ∷ en) ∥ₙ ((x ∷ []) ∷ ns₀)) k ec K σX))
+          → Land stI σ k₀
+  rebuildBy {G} {Es} {k = k} {r} {t} {es′} {os} {n} {h} {σ} {F} {θ} {k₀} {t₀ = t₀} {v = v} {tr} {nv} stI path io₀ nio il lz hfin
+          ρ na en o ns₀ ec {K} kg cL x σX finX cX≤ xlt hb hf cfg bn be bo kr inv inj fok hfk hfr E =
     case moved (End.eq E) WR of λ where
       (W′ , θW′) →
-        land (End.N E) k₀ done refl
+        land (End.N E) (loops path + k₀) path nio
           (base W′ hfk
-             (λ {h′} inv′ → subst (λ z → Inj z h′) (sym θW′)
-                (inj-less (End.ij E)
-                   (λ i → ≤-reflexive (invH-unique inv′ (proj₂ (inv-stepH stp (InvI.i-h inv))) i))))
+             (λ {h′} inv′ → subst (λ z → Inj z h′) (sym θW′) (inj-less (End.ij E) (hfin inv′)))
              hfr (subst FrameOK (sym (End.eq E)) FO))
-          refl LOG (m≤n+m k₀ _) (End.trc E)
+          refl LOG (subst (λ z → z + (loops path + k₀) ≤ _) (sym il) (subst (λ z → z + k₀ ≤ _) (sym lz) (m≤n+m k₀ _))) (End.trc E)
     where
-      stp = StepI.i-lcopy {k = k} {r = r} {es = vw t es′} {os = os} {n = n} q
       m  = VState.vmem σ
       e  = VState.env σ
       H  = hpM m
@@ -255,7 +260,6 @@ module LR {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
       kp = End.keep E
       pe₀ = proj₁ cfg
       po₀ = proj₂ (proj₂ cfg)
-      v = proj₁ (copy t n)
       top : ValN (rdOf θ′ σ′) e′ (x ∷ []) v
       top = End.wt′ E ∷ [] , gets-∷⁺ e′ x [] (End.ex E) refl , End.vvc E
       cfgR : CfgN (rdOf θ′ σ′) e′ ((na ∷ en) ∥ₙ ((x ∷ []) ∷ ns₀)) (vw t es′ ∥ v ∷ˢ os)
@@ -264,7 +268,7 @@ module LR {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
            , ( top
              , stkN-frame fm ns₀ os (allS-map OFw os HS)
                  (stkN-grow gr ns₀ os (allS-map AGw os HS) (stkN-keep e e′ cL ns₀ os kp bo po₀)) )
-      WR : VRelated k r (vw t es′ ∥ v ∷ˢ os) (proj₁ (proj₂ (copy t n))) σ′
+      WR : VRelated k r (vw t es′ ∥ v ∷ˢ os) nv σ′
       WR = record
         { v-θ    = θ′
         ; v-pt   = vp-low ρ L′
@@ -277,7 +281,29 @@ module LR {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
       FO = End.ctr E
          , trans (End.sl E) (proj₁ (proj₂ fok))
          , subst (λ z → SavedOK z (VState.stack σ)) (sym (End.sv E)) (proj₂ (proj₂ fok))
-      LOG : logOf (stepsS P (End.N E) σ) ≡ logOf σ ++ Data.List.map ioEvent (ios (proj₂ (proj₂ (copy t n))))
+      LOG : logOf (stepsS P (End.N E) σ) ≡ logOf σ ++ Data.List.map ioEvent (ios t₀)
       LOG = trans (cong logOf (End.eq E))
               (trans (End.lg E)
-                (sym (trans (cong (λ z → logOf σ ++ Data.List.map ioEvent z) (ios-copy t n)) (Data.List.Properties.++-identityʳ _))))
+                (sym (trans (cong (λ z → logOf σ ++ Data.List.map ioEvent z) io₀) (Data.List.Properties.++-identityʳ _))))
+
+  -- ★ the copy step lands (the lcopy's one step)
+  rebuild : ∀ {G Es S U′} {l : LoopL (Kone ⊕f G)} {k : Codeᴵ (μt (Kone ⊕f G) ∷ Es ∣ μt (Kone ⊕f G) ∷ S) U′} {r : Ret U′ T₀}
+              {t : MV (μt (Kone ⊕f G))} {es′ : Slots Es} {os : Stk S} {n h} {σ : VState} {F} {θ} {k₀}
+          → (q : copyPick (Kone ⊕f G) ≡ just l) (ρ : Root F)
+          → (na : Nm) (en : All (λ _ → Nm) Es) (o : Nm) (ns₀ : All (λ _ → Nm) S) (ec : CIn k) {K : Kont U′} (kg : KG K)
+          → (cL x : ℕ) (σX : St) (finX : Fin σX (proj₂ (lowC ((na ∷ en) ∥ₙ ((x ∷ []) ∷ ns₀)) k ec K σX)) F)
+          → cL ≤ St.fresh σX → x < St.fresh σX
+          → VState.blocks σ ≡ St.blks F → VState.frame σ ≡ fr (rootFun ρ)
+          → (cfg : CfgN (rdOf θ σ) (VState.env σ) ((na ∷ en) ∥ₙ (o ∷ ns₀)) (vw t es′ ∥ mone ∷ˢ os))
+          → Below cL na → BelowA cL en → BelowA cL ns₀
+          → KR (rdOf θ σ) (F , ρ) K r (VState.stack σ)
+          → InvI (vw t es′ ∥ mone ∷ˢ os) r n h → Inj θ h → FrameOK σ
+          → HFree k → HFreeR r
+          → End σ θ h (proj₁ (copy t n)) (proj₂ (proj₂ (copy t n))) cL x (proj₁ (lowC ((na ∷ en) ∥ₙ ((x ∷ []) ∷ ns₀)) k ec K σX))
+          → Land (StepI.i-lcopy {k = k} {r = r} {es = vw t es′} {os = os} {n = n} q) σ k₀
+  rebuild {k = k} {r} {t} {es′} {os} {n} {h} q ρ na en o ns₀ ec kg cL x σX finX cX≤ xlt hb hf cfg bn be bo kr inv inj fok hfk hfr E =
+    rebuildBy stp done (ios-copy t n) refl refl refl
+      (λ inv′ i → ≤-reflexive (invH-unique inv′ (proj₂ (inv-stepH stp (InvI.i-h inv))) i))
+      ρ na en o ns₀ ec kg cL x σX finX cX≤ xlt hb hf cfg bn be bo kr inv inj fok hfk hfr E
+    where
+      stp = StepI.i-lcopy {k = k} {r = r} {es = vw t es′} {os = os} {n = n} q

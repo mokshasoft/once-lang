@@ -22,12 +22,13 @@ open import Data.List using (List; []; _∷_; _++_; length)
 import Data.List
 open import Data.List.Relation.Unary.All using ([]; _∷_)
 open import Data.Maybe.Base using (just; nothing)
+import Data.Maybe.Base
 open import Data.Product.Base using (_×_; _,_; proj₁; proj₂)
 open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; trans; cong; subst)
 open import Data.List.Membership.Propositional using (_∈_)
 import Data.Empty
 import Data.Unit
-open import Data.Bool.Base using (Bool; true; false)
+open import Data.Bool.Base using (Bool; true; false; if_then_else_)
 open import Once.Spec.Numerics using (TargetNum)
 open import Once.LinCore.Core.FlatTypes using (Base)
 
@@ -41,10 +42,10 @@ open import Once.LinCore.Image.Configurations fmt bw using (_∣_)
 open import Once.LinCore.Image.Machine fmt bw
 open import Once.LinCore.Image.Universe fmt bw
 open import Once.LinCore.Core.Values fmt bw using (wsz)
-open import Once.LinCore.VCode.Syntax fmt using (vblock; VCode; VIns; brt; jmp; _⨾_; valloc; vtag)
+open import Once.LinCore.VCode.Syntax fmt using (vblock; VCode; VIns; brt; jmp; _⨾_; valloc; vtag; vcall)
 open import Once.LinCore.VCode.Compile.Lower fmt bw
 open import Once.LinCore.VCode.Lowering.BlocksGrow fmt bw
-open import Once.LinCore.Lower fmt bw using (idx)
+open import Once.LinCore.Lower fmt bw using (idx; nameOf)
 
 -- a reservation's index is past every earlier block
 res-< : ∀ a → length (St.blks a) < length (St.blks (proj₂ (reserve a)))
@@ -71,6 +72,53 @@ module At (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S
   codeOf {c = c} (vlow nm ev k kg σ _) = proj₁ (lowC nm c ev k σ)
 
   ----------------------------------------------------------------------
+  -- ★ (D803) TWO ARMS (`arms`: a branch to two blocks of their own). The point's code tests `t` (the
+  -- tag 0 / null: block `l₀`, else `l₁`); each arm's block holds its side's code, lowered at `σ₀`
+  -- (`σ₁`), and the blocks that side made reach `F`.
+  ----------------------------------------------------------------------
+
+  record ArmsAt (t : ℕ) (f₀ f₁ : St → VCode ℕ × St) (σ : St) : Set where
+    field
+      l₀ l₁ : ℕ
+      σ₀ σ₁ : St
+      at   : proj₁ (arms t f₀ f₁ σ) ≡ brt t l₀ [] l₁ []
+      blk₀ : bAt (St.blks F) l₀ ≡ just (vblock [] (proj₁ (f₀ σ₀)))
+      blk₁ : bAt (St.blks F) l₁ ≡ just (vblock [] (proj₁ (f₁ σ₁)))
+      fin₀ : Fin σ₀ (proj₂ (f₀ σ₀)) F
+      fin₁ : Fin σ₁ (proj₂ (f₁ σ₁)) F
+      -- the first side at the branch's two reservations; the second's counter past the first's
+      σ₀≡  : σ₀ ≡ proj₂ (reserve (proj₂ (reserve σ)))
+      fr₁  : St.fresh σ₀ ≤ St.fresh σ₁
+
+  armsAt : ∀ t (f₀ f₁ : St → VCode ℕ × St) σ → (∀ σ′ → Grows σ′ (proj₂ (f₀ σ′))) → (∀ σ′ → Grows σ′ (proj₂ (f₁ σ′)))
+         → Fin σ (proj₂ (arms t f₀ f₁ σ)) F → ArmsAt t f₀ f₁ σ
+  armsAt t f₀ f₁ σ g₀ g₁ fi =
+    let s₁ = proj₂ (reserve σ) ; s₂ = proj₂ (reserve s₁)
+        a₁ = f₀ s₂
+        b₁ = vblock [] (proj₁ a₁)
+        σ₁ = fill (length (St.blks σ)) b₁ (proj₂ a₁)
+        a₂ = f₁ σ₁
+        b₂ = vblock [] (proj₁ a₂)
+        σ<s₁ = res-< σ ; s₁<s₂ = res-< s₁ ; σ<s₂ = <-trans σ<s₁ s₁<s₂
+        s₂≤a₁ : length (St.blks s₂) ≤ length (St.blks (proj₂ a₁))
+        s₂≤a₁ = grows-len (g₀ s₂)
+        s₂≤σ₁ = subst (length (St.blks s₂) ≤_) (sym (len-fill (length (St.blks σ)) b₁ (proj₂ a₁))) s₂≤a₁
+        h₂ : Grows σ₁ (proj₂ a₂)
+        h₂ = g₁ σ₁
+        -- the first side: below it the second fill, the second side's growth, the first fill
+        f₃ = fin-fillˡ {σ′ = s₂} (length (St.blks σ)) b₁ (fin-grow {σ′ = s₂} (fin-fillˡ {σ′ = s₂} (length (St.blks s₁)) b₂ fi (<⇒≤ σ<s₂) s₁<s₂) h₂ ≤-refl)
+               ≤-refl σ<s₂
+        -- the second side: below it the second fill
+        f₄ = fin-fillˡ {σ′ = σ₁} (length (St.blks s₁)) b₂ fi (≤-trans (<⇒≤ σ<s₂) s₂≤σ₁) (<-≤-trans s₁<s₂ s₂≤σ₁)
+        σ≢s₁ : length (St.blks σ) ≡ length (St.blks s₁) → Data.Empty.⊥
+        σ≢s₁ e = Data.Nat.Properties.<-irrefl e σ<s₁
+    in record
+      { l₀ = length (St.blks σ) ; l₁ = length (St.blks s₁) ; σ₀ = s₂ ; σ₁ = σ₁ ; at = refl
+      ; blk₀ = fill-final₂ (length (St.blks s₁)) b₂ (length (St.blks σ)) b₁ fi ≤-refl σ≢s₁ (<-≤-trans σ<s₂ s₂≤a₁) h₂
+      ; blk₁ = fill-final (length (St.blks s₁)) b₂ {a = proj₂ a₂} fi (<⇒≤ σ<s₁) (<-≤-trans (<-≤-trans s₁<s₂ s₂≤σ₁) (grows-len h₂)) grows-refl
+      ; fin₀ = f₃ ; fin₁ = f₄ ; σ₀≡ = refl ; fr₁ = Grows.fr (g₀ s₂) }
+
+  ----------------------------------------------------------------------
   -- ★ a case: each arm a block, filled before the other's
   ----------------------------------------------------------------------
 
@@ -94,38 +142,13 @@ module At (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S
 
   caseAt : ∀ {Es A B S T} {c₁ : Codeᴵ (Es ∣ A ∷ S) T} {c₂ : Codeᴵ (Es ∣ B ∷ S) T} (L : VLow (case c₁ c₂)) → CaseAt L
   caseAt {A = A} {B} {c₁ = c₁} {c₂} (vlow nm (e₁ , e₂) k kg σ fi) =
-    let ab = topO nm ; s₁ = proj₂ (reserve σ) ; s₂ = proj₂ (reserve s₁)
+    let ab = topO nm
         n₁ = withTop nm (payload A ab) ; n₂ = withTop nm (payload B ab)
-        a₁ = lowC n₁ c₁ e₁ k s₂
-        b₁ = vblock [] (proj₁ a₁)
-        σ₁ = fill (length (St.blks σ)) b₁ (proj₂ a₁)
-        a₂ = lowC n₂ c₂ e₂ k σ₁
-        b₂ = vblock [] (proj₁ a₂)
-        σ<s₁ = res-< σ ; s₁<s₂ = res-< s₁ ; σ<s₂ = <-trans σ<s₁ s₁<s₂
-        s₂≤a₁ : length (St.blks s₂) ≤ length (St.blks (proj₂ a₁))
-        s₂≤a₁ = grows-len (lowC-g n₁ c₁ e₁ kg s₂)
-        a₁≡σ₁ : length (St.blks σ₁) ≡ length (St.blks (proj₂ a₁))
-        a₁≡σ₁ = len-fill (length (St.blks σ)) b₁ (proj₂ a₁)
-        s₂≤σ₁ = subst (length (St.blks s₂) ≤_) (sym a₁≡σ₁) s₂≤a₁
-        g₂ : Grows σ₁ (proj₂ a₂)
-        g₂ = lowC-g n₂ c₂ e₂ kg σ₁
-        -- arm 1: below it the second fill, the second arm's growth, the first fill
-        f₁ = fin-fillˡ {σ′ = s₂} (length (St.blks s₁)) b₂ fi (<⇒≤ σ<s₂) s₁<s₂
-        f₂ = fin-grow {σ′ = s₂} f₁ g₂ ≤-refl
-        f₃ = fin-fillˡ {σ′ = s₂} (length (St.blks σ)) b₁ f₂ ≤-refl σ<s₂
-        -- arm 2: below it the second fill
-        f₄ = fin-fillˡ {σ′ = σ₁} (length (St.blks s₁)) b₂ fi (≤-trans (<⇒≤ σ<s₂) s₂≤σ₁) (<-≤-trans s₁<s₂ s₂≤σ₁)
-        σ≢s₁ : length (St.blks σ) ≡ length (St.blks s₁) → Data.Empty.⊥
-        σ≢s₁ e = Data.Nat.Properties.<-irrefl e σ<s₁
+        R = armsAt (hd ab) (lowC n₁ c₁ e₁ k) (lowC n₂ c₂ e₂ k) σ (lowC-g n₁ c₁ e₁ kg) (lowC-g n₂ c₂ e₂ kg) fi
     in record
-      { L₁ = vlow n₁ e₁ k kg s₂ f₃ ; L₂ = vlow n₂ e₂ k kg σ₁ f₄
-      ; l₁ = length (St.blks σ) ; l₂ = length (St.blks s₁) ; at = refl
-      ; blk₁ = fill-final₂ (length (St.blks s₁)) b₂ (length (St.blks σ)) b₁ fi ≤-refl σ≢s₁
-                 (<-≤-trans σ<s₂ s₂≤a₁) g₂
-      ; blk₂ = fill-final (length (St.blks s₁)) b₂ {a = proj₂ a₂} fi (<⇒≤ σ<s₁)
-                 (<-≤-trans (<-≤-trans s₁<s₂ s₂≤σ₁) (grows-len g₂)) grows-refl
-      ; nm₁ = refl ; nm₂ = refl
-      ; fr₁ = ≤-refl ; fr₂ = Grows.fr (lowC-g n₁ c₁ e₁ kg s₂) ; k₁ = refl ; k₂ = refl }
+      { L₁ = vlow n₁ e₁ k kg (ArmsAt.σ₀ R) (ArmsAt.fin₀ R) ; L₂ = vlow n₂ e₂ k kg (ArmsAt.σ₁ R) (ArmsAt.fin₁ R)
+      ; l₁ = ArmsAt.l₀ R ; l₂ = ArmsAt.l₁ R ; at = ArmsAt.at R ; blk₁ = ArmsAt.blk₀ R ; blk₂ = ArmsAt.blk₁ R
+      ; nm₁ = refl ; nm₂ = refl ; fr₁ = ≤-refl ; fr₂ = ArmsAt.fr₁ R ; k₁ = refl ; k₂ = refl }
 
   ----------------------------------------------------------------------
   -- ★ an environment case: the same, over the top entry
@@ -151,37 +174,14 @@ module At (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S
   ecaseAt : ∀ {E₁ E₂ Es S T} {c₁ : Codeᴵ (E₁ ∷ (E₁ ⊕t E₂) ∷ Es ∣ S) T} {c₂ : Codeᴵ (E₂ ∷ (E₁ ⊕t E₂) ∷ Es ∣ S) T}
             (L : VLow (ecase c₁ c₂)) → ECaseAt L
   ecaseAt {E₁} {E₂} {c₁ = c₁} {c₂} (vlow nm (e₁ , e₂) k kg σ fi) =
-    let e = topE nm ; s₁ = proj₂ (reserve σ) ; s₂ = proj₂ (reserve s₁)
+    let e = topE nm
         n₁ = (payload E₁ e ∷ Nms.envN nm) ∥ₙ Nms.opdN nm
         n₂ = (payload E₂ e ∷ Nms.envN nm) ∥ₙ Nms.opdN nm
-        a₁ = lowC n₁ c₁ e₁ k s₂
-        b₁ = vblock [] (proj₁ a₁)
-        σ₁ = fill (length (St.blks σ)) b₁ (proj₂ a₁)
-        a₂ = lowC n₂ c₂ e₂ k σ₁
-        b₂ = vblock [] (proj₁ a₂)
-        σ<s₁ = res-< σ ; s₁<s₂ = res-< s₁ ; σ<s₂ = <-trans σ<s₁ s₁<s₂
-        s₂≤a₁ : length (St.blks s₂) ≤ length (St.blks (proj₂ a₁))
-        s₂≤a₁ = grows-len (lowC-g n₁ c₁ e₁ kg s₂)
-        a₁≡σ₁ : length (St.blks σ₁) ≡ length (St.blks (proj₂ a₁))
-        a₁≡σ₁ = len-fill (length (St.blks σ)) b₁ (proj₂ a₁)
-        s₂≤σ₁ = subst (length (St.blks s₂) ≤_) (sym a₁≡σ₁) s₂≤a₁
-        g₂ : Grows σ₁ (proj₂ a₂)
-        g₂ = lowC-g n₂ c₂ e₂ kg σ₁
-        f₁ = fin-fillˡ {σ′ = s₂} (length (St.blks s₁)) b₂ fi (<⇒≤ σ<s₂) s₁<s₂
-        f₂ = fin-grow {σ′ = s₂} f₁ g₂ ≤-refl
-        f₃ = fin-fillˡ {σ′ = s₂} (length (St.blks σ)) b₁ f₂ ≤-refl σ<s₂
-        f₄ = fin-fillˡ {σ′ = σ₁} (length (St.blks s₁)) b₂ fi (≤-trans (<⇒≤ σ<s₂) s₂≤σ₁) (<-≤-trans s₁<s₂ s₂≤σ₁)
-        σ≢s₁ : length (St.blks σ) ≡ length (St.blks s₁) → Data.Empty.⊥
-        σ≢s₁ eq = Data.Nat.Properties.<-irrefl eq σ<s₁
+        R = armsAt (hd e) (lowC n₁ c₁ e₁ k) (lowC n₂ c₂ e₂ k) σ (lowC-g n₁ c₁ e₁ kg) (lowC-g n₂ c₂ e₂ kg) fi
     in record
-      { L₁ = vlow n₁ e₁ k kg s₂ f₃ ; L₂ = vlow n₂ e₂ k kg σ₁ f₄
-      ; l₁ = length (St.blks σ) ; l₂ = length (St.blks s₁) ; at = refl
-      ; blk₁ = fill-final₂ (length (St.blks s₁)) b₂ (length (St.blks σ)) b₁ fi ≤-refl σ≢s₁
-                 (<-≤-trans σ<s₂ s₂≤a₁) g₂
-      ; blk₂ = fill-final (length (St.blks s₁)) b₂ {a = proj₂ a₂} fi (<⇒≤ σ<s₁)
-                 (<-≤-trans (<-≤-trans s₁<s₂ s₂≤σ₁) (grows-len g₂)) grows-refl
-      ; nm₁ = refl ; nm₂ = refl
-      ; fr₁ = ≤-refl ; fr₂ = Grows.fr (lowC-g n₁ c₁ e₁ kg s₂) ; k₁ = refl ; k₂ = refl }
+      { L₁ = vlow n₁ e₁ k kg (ArmsAt.σ₀ R) (ArmsAt.fin₀ R) ; L₂ = vlow n₂ e₂ k kg (ArmsAt.σ₁ R) (ArmsAt.fin₁ R)
+      ; l₁ = ArmsAt.l₀ R ; l₂ = ArmsAt.l₁ R ; at = ArmsAt.at R ; blk₁ = ArmsAt.blk₀ R ; blk₂ = ArmsAt.blk₁ R
+      ; nm₁ = refl ; nm₂ = refl ; fr₁ = ≤-refl ; fr₂ = ArmsAt.fr₁ R ; k₁ = refl ; k₂ = refl }
 
   ----------------------------------------------------------------------
   -- ★ a loop: its head block (the round, over fresh names; its end the dispatch) and its exit block (what follows,
@@ -280,8 +280,26 @@ module At (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S
   Straight (eout {F = F₁})            = muLay F₁ ≡ lay-cell
   Straight (eoutq {F = F₁})           = muLay F₁ ≡ lay-cell
   Straight (xchg {F = F₁} _)          = muLay F₁ ≡ lay-cell
+  -- (plan 0.159 tree T4) a call whose key is tested at the call (a null-nil μ's copy or free) joins at a block
+  Straight (call κ)                   = nullK κ ≡ false
   {-# CATCHALL #-}
   Straight _           = Data.Unit.⊤
+
+  -- (plan 0.159 tree T4) a call that is not a flat copy or free is not tested at the call
+  NK : ∀ {σ′} (κ : Key σ′) → Data.Maybe.Base.Maybe (FlatK κ) → Set
+  NK κ (just _) = Data.Unit.⊤
+  NK κ nothing  = nullK κ ≡ false
+
+  nk-of : ∀ {σ′} {κ : Key σ′} m → nullK κ ≡ false → NK κ m
+  nk-of (just _) _ = Data.Unit.tt
+  nk-of nothing  e = e
+
+  -- a test decided
+  if-false : ∀ {X : Set} b {x y : X} → b ≡ false → (if b then x else y) ≡ y
+  if-false b refl = refl
+
+  if-true : ∀ {X : Set} b {x y : X} → b ≡ true → (if b then x else y) ≡ x
+  if-true b refl = refl
 
   record Next {sh T} (q : VCode ℕ × St) (c : Codeᴵ sh T) (k : Kont T) : Set where
     field
@@ -320,19 +338,23 @@ module At (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S
   -- names only, at the same state
   callNNext : ∀ {Es A B S T} {c : Codeᴵ (Es ∣ B ∷ S) T} (nm : Nms (Es ∣ A ∷ S)) (κ : Key (bsig nothing A B)) j (ec : CIn c)
                 {k : Kont T} (kg : KG k) σ m
-            → Fin σ (proj₂ (callN nm κ j (λ nm′ σ′ → lowC nm′ c ec k σ′) σ m)) F
+            → NK κ m → Fin σ (proj₂ (callN nm κ j (λ nm′ σ′ → lowC nm′ c ec k σ′) σ m)) F
             → Next (callN nm κ j (λ nm′ σ′ → lowC nm′ c ec k σ′) σ m) c k
-  callNNext nm κ j ec {k} kg σ (just (ffree w)) fi = record { L′ = vlow (withTop nm []) ec k kg σ fi ; ins = [] ; at = refl ; kk = refl }
-  callNNext {B = B} nm κ j ec {k} kg σ nothing fi =
-    let r = freshN (wsz B) σ in record { L′ = vlow (withTop nm (proj₁ r)) ec k kg (proj₂ r) (fin-from refl fi) ; ins = _ ∷ [] ; at = refl ; kk = refl }
+  callNNext nm κ j ec {k} kg σ (just (ffree w)) nk fi = record { L′ = vlow (withTop nm []) ec k kg σ fi ; ins = [] ; at = refl ; kk = refl }
+  callNNext {B = B} nm κ j ec {k} kg σ nothing nk fi =
+    let r = freshN (wsz B) σ in
+    record { L′ = vlow (withTop nm (proj₁ r)) ec k kg (proj₂ r) (fin-from refl (subst (λ q → Fin σ (proj₂ q) F) (if-false (nullK κ) nk) fi))
+           ; ins = vcall (nameOf j) (topO nm) (proj₁ r) ∷ [] ; at = cong proj₁ (if-false (nullK κ) nk) ; kk = refl }
 
   callJNext : ∀ {E Es A B S T} {c : Codeᴵ (E ∷ Es ∣ B ∷ S) T} (nm : Nms (E ∷ Es ∣ A ∷ S)) (κ : Key (bsig (just E) A B)) j (ec : CIn c)
                 {k : Kont T} (kg : KG k) σ m
-            → Fin σ (proj₂ (callJ nm κ j (λ nm′ σ′ → lowC nm′ c ec k σ′) σ m)) F
+            → NK κ m → Fin σ (proj₂ (callJ nm κ j (λ nm′ σ′ → lowC nm′ c ec k σ′) σ m)) F
             → Next (callJ nm κ j (λ nm′ σ′ → lowC nm′ c ec k σ′) σ m) c k
-  callJNext nm κ j ec {k} kg σ (just (fcopy w)) fi = record { L′ = vlow (withTop nm (topE nm)) ec k kg σ fi ; ins = [] ; at = refl ; kk = refl }
-  callJNext {B = B} nm κ j ec {k} kg σ nothing fi =
-    let r = freshN (wsz B) σ in record { L′ = vlow (withTop nm (proj₁ r)) ec k kg (proj₂ r) (fin-from refl fi) ; ins = _ ∷ [] ; at = refl ; kk = refl }
+  callJNext nm κ j ec {k} kg σ (just (fcopy w)) nk fi = record { L′ = vlow (withTop nm (topE nm)) ec k kg σ fi ; ins = [] ; at = refl ; kk = refl }
+  callJNext {B = B} nm κ j ec {k} kg σ nothing nk fi =
+    let r = freshN (wsz B) σ in
+    record { L′ = vlow (withTop nm (proj₁ r)) ec k kg (proj₂ r) (fin-from refl (subst (λ q → Fin σ (proj₂ q) F) (if-false (nullK κ) nk) fi))
+           ; ins = vcall (nameOf j) (topE nm ++ topO nm) (proj₁ r) ∷ [] ; at = cong proj₁ (if-false (nullK κ) nk) ; kk = refl }
 
   nextAt : ∀ {sh sh′ T} {i : Insᴵ sh sh′} {c : Codeᴵ sh′ T} (L : VLow (i ⨾ c)) → Straight i
          → Next (lowC (VLow.nm L) (i ⨾ c) (VLow.ev L) (VLow.k L) (VLow.σ L)) c (VLow.k L)
@@ -400,7 +422,7 @@ module At (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S
       codeNext (_ ∘l _) () _ f
       codeNext (_ ⊗l _) () _ f
       codeNext dup () _ f
-      codeNext (lcase _ _) () _ f
+      codeNext g′@(lcase _ _) ei′ _ f = gen g′ ei′ f
       codeNext lzero () _ f
       codeNext (lcata _ _ _) () _ f
       codeNext (lapp _) () _ f
@@ -444,8 +466,8 @@ module At (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S
         preNextEq kg (ldN (hd p) 0 (proj₁ r) ++ stN (hd p) 0 l) (Nms.envN nm ∥ₙ (p ∷ proj₁ r ∷ tlA (tlA o))) ec (proj₂ r)
           (xchgL-cell lay (wsz L₁) p l kk σ e) refl f
   -- a call: the call, its results' fresh names; (G1) a flat copy or free: the names only
-  nextAt {i = call {bsig nothing A B} κ} {c = c} (vlow nm (ei , ec) k kg σ fi) _ = callNNext nm κ (idx ei) ec kg σ (flatK? κ) fi
-  nextAt {i = call {bsig (just E) A B} κ} {c = c} (vlow nm (ei , ec) k kg σ fi) _ = callJNext nm κ (idx ei) ec kg σ (flatK? κ) fi
+  nextAt {i = call {bsig nothing A B} κ} {c = c} (vlow nm (ei , ec) k kg σ fi) nk = callNNext nm κ (idx ei) ec kg σ (flatK? κ) (nk-of (flatK? κ) nk) fi
+  nextAt {i = call {bsig (just E) A B} κ} {c = c} (vlow nm (ei , ec) k kg σ fi) nk = callJNext nm κ (idx ei) ec kg σ (flatK? κ) (nk-of (flatK? κ) nk) fi
   nextAt {i = icall {B = B}} {c = c} (vlow nm (ei , ec) k kg σ fi) _ =
     let r = freshN (wsz B) σ in record { L′ = vlow (withTop nm (proj₁ r)) ec k kg (proj₂ r) (fin-from refl fi) ; ins = _ ∷ [] ; at = refl ; kk = refl }
   nextAt {i = icallω {B = B}} {c = c} (vlow nm (ei , ec) k kg σ fi) _ =
@@ -501,6 +523,9 @@ module At (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S
       -- (D725) the continuation's counter past the zero side's start
       frJ  : St.fresh σz ≤ St.fresh σJ
       frN  : St.fresh σz ≤ St.fresh σn
+      -- (D803) each side's own blocks (a side that branches again) reach `F`
+      finZ : Fin σz (proj₂ (z (bjJ σ) σz)) F
+      finN : Fin σn (proj₂ (nz (bjJ σ) σn)) F
 
   joinAt : ∀ t w (z nz : ℕ → St → VCode ℕ × St) (kk : Nm → St → VCode ℕ × St) σ
          → (∀ J σ′ → Grows σ′ (proj₂ (z J σ′))) → (∀ J σ′ → Grows σ′ (proj₂ (nz J σ′))) → KGN kk
@@ -508,7 +533,8 @@ module At (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S
   joinAt t w z nz kk σ zg nzg kg fi =
     record { l₀ = L₀ ; l₁ = L₁ ; σz = s₄ ; σn = σ₆ ; σJ = σ₈ ; js = js ; at = refl
            ; blk₀ = blk0 ; blk₁ = blk1 ; blkJ = blkJ′ ; finJ = finJ′ ; σz≡ = refl ; js≡ = refl
-           ; frJ = ≤-trans (Grows.fr (zg J s₄)) (Grows.fr (nzg J σ₆)) ; frN = Grows.fr (zg J s₄) }
+           ; frJ = ≤-trans (Grows.fr (zg J s₄)) (Grows.fr (nzg J σ₆)) ; frN = Grows.fr (zg J s₄)
+           ; finZ = finZ′ ; finN = finN′ }
     where
       s₁ = proj₂ (reserve σ) ; s₂ = proj₂ (reserve s₁) ; s₃ = proj₂ (reserve s₂)
       L₀ = length (St.blks σ) ; L₁ = length (St.blks s₁) ; J = length (St.blks s₂)
@@ -578,6 +604,21 @@ module At (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S
       -- what follows the join: below it the join's fill
       finJ′ : Fin σ₈ (proj₂ a₉) F
       finJ′ = fin-fillˡ {σ′ = σ₈} J bJ fi (≤-trans (<⇒≤ (<-trans L₀<L₁ (<-trans L₁<J J<s₃))) s₃≤σ₈) J<σ₈
+      -- (D803) the second side's own blocks: below them the join's fill, the continuation's growth, the side's fill
+      L₁<σ₆ : L₁ < length (St.blks σ₆)
+      L₁<σ₆ = <-≤-trans (<-trans L₁<J J<s₃) s₃≤σ₆
+      finN′ : Fin σ₆ (proj₂ a₇) F
+      finN′ = fin-fillˡ {σ′ = σ₆} L₁ b₁ (fin-grow {σ′ = σ₆} (fin-fillˡ {σ′ = σ₆} J bJ fi (<⇒≤ L₀<σ₆) (<-≤-trans J<s₃ s₃≤σ₆)) g₉ ≤-refl) ≤-refl L₁<σ₆
+      -- the first side's: below them as well the second side's growth and fill, the first side's fill
+      L₁<s₄ : L₁ < length (St.blks s₄)
+      L₁<s₄ = <-trans L₁<J J<s₃
+      L₀<s₄ : L₀ < length (St.blks s₄)
+      L₀<s₄ = <-trans L₀<L₁ L₁<s₄
+      finZ′ : Fin s₄ (proj₂ a₅) F
+      finZ′ = fin-fillˡ {σ′ = s₄} L₀ b₀
+                (fin-grow {σ′ = s₄} (fin-fillˡ {σ′ = s₄} L₁ b₁ (fin-grow {σ′ = s₄} (fin-fillˡ {σ′ = s₄} J bJ fi (<⇒≤ L₀<s₄) J<s₃) g₉ ≤-refl) ≤-refl L₁<s₄)
+                          (nzg J σ₆) ≤-refl)
+                ≤-refl L₀<s₄
 
   ----------------------------------------------------------------------
   -- ★ (D725) a null-nil layer's read (`eout`, `eoutq`: one lowering): a join (`branchJ` on the
@@ -596,6 +637,32 @@ module At (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S
   muOut-null : ∀ lay w fr p (kk : Nm → St → VCode ℕ × St) σ → lay ≡ lay-null
              → muOut lay w fr p kk σ ≡ branchJ p w (outZ w) (outNZ w fr p) kk σ
   muOut-null lay-null w fr p kk σ refl = refl
+
+  -- (plan 0.159 tree T4) at a null-nil μ's free: the null test, its two blocks and the join (`branchJ`'s, `JoinAt`)
+  callNNull : ∀ {Es A B S T} {c : Codeᴵ (Es ∣ B ∷ S) T} (nm : Nms (Es ∣ A ∷ S)) (κ : Key (bsig nothing A B)) j (ec : CIn c)
+                {k : Kont T} (kg : KG k) σ
+            → nullK κ ≡ true → Fin σ (proj₂ (callN nm κ j (λ nm′ σ′ → lowC nm′ c ec k σ′) σ nothing)) F
+            → JoinAt (hd (topO nm)) (wsz B) (nullZ []) (λ J σ₁ → nullNZ (vcall (nameOf j) (topO nm)) J (freshN (wsz B) σ₁))
+                     (λ rs σ′ → lowC (withTop nm rs) c ec k σ′) σ
+  callNNull {B = B} {c = c} nm κ j ec {k} kg σ nk fi =
+    joinAt (hd (topO nm)) (wsz B) (nullZ []) (λ J σ₁ → nullNZ (vcall (nameOf j) (topO nm)) J (freshN (wsz B) σ₁))
+           (λ rs σ′ → lowC (withTop nm rs) c ec k σ′) σ
+           (λ J σ₁ → grows-refl) (λ J σ₁ → grows-same refl (freshN-≤ (wsz B) σ₁))
+           (λ rs σ₁ → lowC-g (withTop nm rs) c ec kg σ₁)
+           (subst (λ q → Fin σ (proj₂ q) F) (if-true (nullK κ) nk) fi)
+
+  -- (plan 0.159 tree T4) at a null-nil μ's copy: the null test (a null copies to itself), its blocks and the join
+  callJNull : ∀ {E Es A B S T} {c : Codeᴵ (E ∷ Es ∣ B ∷ S) T} (nm : Nms (E ∷ Es ∣ A ∷ S)) (κ : Key (bsig (just E) A B)) j (ec : CIn c)
+                {k : Kont T} (kg : KG k) σ
+            → nullK κ ≡ true → Fin σ (proj₂ (callJ nm κ j (λ nm′ σ′ → lowC nm′ c ec k σ′) σ nothing)) F
+            → JoinAt (hd (topE nm)) (wsz B) (nullZ (topE nm)) (λ J σ₁ → nullNZ (vcall (nameOf j) (topE nm ++ topO nm)) J (freshN (wsz B) σ₁))
+                     (λ rs σ′ → lowC (withTop nm rs) c ec k σ′) σ
+  callJNull {B = B} {c = c} nm κ j ec {k} kg σ nk fi =
+    joinAt (hd (topE nm)) (wsz B) (nullZ (topE nm)) (λ J σ₁ → nullNZ (vcall (nameOf j) (topE nm ++ topO nm)) J (freshN (wsz B) σ₁))
+           (λ rs σ′ → lowC (withTop nm rs) c ec k σ′) σ
+           (λ J σ₁ → grows-refl) (λ J σ₁ → grows-same refl (freshN-≤ (wsz B) σ₁))
+           (λ rs σ₁ → lowC-g (withTop nm rs) c ec kg σ₁)
+           (subst (λ q → Fin σ (proj₂ q) F) (if-true (nullK κ) nk) fi)
 
   -- the join's lowering of what follows, over the layer's names then the node's
   outK : ∀ {F₁ Es S T} (nm : Nms (μt F₁ ∷ Es ∣ S)) (c : Codeᴵ (LF∙ F₁ (μt F₁) ∷ μt F₁ ∷ Es ∣ S) T) → CIn c → Kont T

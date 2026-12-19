@@ -68,6 +68,10 @@ data Mem : Set where
 ------------------------------------------------------------------------
 
 -- | Instruction operands
+-- (plan 0.165 C1) the signed conditions a comparison jumps on (`cmpl b, a` then `j<cc>`: a <cc> b)
+data Cc : Set where
+  cc-e cc-ne cc-l cc-ge cc-g cc-le : Cc
+
 data Operand : Set where
   reg : Reg → Operand                -- Register operand
   mem : Mem → Operand                -- Memory operand
@@ -109,6 +113,22 @@ data Instr : Set where
   -- D762: signed multiply, the low word of the product: `imul r, r/m` (and with an
   -- immediate source `imul r, r, imm32`). Its destination is a register.
   imul  : Reg → Operand → Instr       -- imul dst, src
+  -- (plan 0.159 C11) `imul $n, a, d` (d := a · n); the one-operand `imul r` (edx:eax := eax · r, signed);
+  -- `sar $n, r`; `lea k(b,i,s), d` (d := b + i · s + k, `s` one of 1, 2, 4, 8)
+  imul3  : Reg → Reg → ℕ → Instr
+  imul1  : Reg → Instr
+  sar    : Reg → ℕ → Instr
+  leax   : Reg → Reg → Reg → ℕ → ℕ → Instr
+  -- (plan 0.159 P1) `lea k(a), d` as an integer's sum, d := a + k as a word: `lea`'s text, whose own clause is an
+  -- address's (a sum that is not wrapped)
+  leai   : Reg → Reg → ℕ → Instr
+  -- PROTOTYPE (plan 0.165 step 3): `cltd` (edx := eax's sign) and `idiv src` (eax := edx:eax / src, edx := the
+  -- remainder; a zero divisor or an overflowing quotient faults)
+  cltd  : Instr
+  idiv  : Operand → Instr
+  -- PROTOTYPE (plan 0.165 step 1): `set<cc> r8` (the low byte of `r`, one of eax–edx) and `movzbl r8, d`
+  setcc : Cc → Reg → Instr
+  movzb : Reg → Reg → Instr
 
   -- Comparison
   cmp   : Operand → Operand → Instr   -- cmp dst, src
@@ -117,6 +137,8 @@ data Instr : Set where
   -- Control flow
   jmp   : Operand → Instr             -- jmp target
   jne   : Label → Instr               -- jne label
+  -- (plan 0.165 C1) a conditional jump on a `cmp`'s flags, the condition its code (`Cc`)
+  jcc   : Cc → Label → Instr          -- j<cc> label
   je    : Label → Instr               -- je label
   call  : Operand → Instr             -- call target
   -- Plan 0.11: SigOp call by symbolic name. Linker resolves the name.
@@ -136,6 +158,9 @@ data Instr : Set where
   jbe-fwd : Instr                     -- jbe 1f
   local-1 : Instr                     -- 1:
   jbe-fwd2 : Instr                    -- jbe 2f (D491: a second forward label)
+  jb-fwd2  : Instr                      -- jb 2f (plan 0.159 shape 1: a push's one word of room)
+  je-fwd3  : Instr                      -- je 3f (…a null word not pushed)
+  local-3  : Instr                      -- 3:
   local-2 : Instr                     -- 2:
 
   -- Assembly pseudo-instructions

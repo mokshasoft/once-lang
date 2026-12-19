@@ -1,0 +1,77 @@
+-- SPDX-License-Identifier: AGPL-3.0-or-later
+-- Copyright (C) 2025-2026 Jonas Claesson
+
+-- Plan 0.159 C10: a list only lent, folded into a function of an accumulator (a number, the list reversed) and folded
+-- from its end by a step that is no monoid's; the list read again after each
+-- Expected: exit 82
+
+import I.Linux.Syscalls as S
+
+zeroI : Unit -> Int
+zeroI _ = 0
+
+nilL : Unit -> Mu (K Unit + K Int * Id)
+nilL _ = In (inl unit)
+
+chkCons : Int * Int -> Int
+chkCons p = (snd p * 31 + fst p) % 10007
+
+chkL : Mu (K Unit + K Int * Id) -> Int
+chkL = cata (case zeroI chkCons)
+
+leafI : Unit -> Int -> Int
+leafI _ acc = acc
+
+foldN : Int * (Int -> Int) -> Int -> Int
+foldN p acc = snd p ((acc * acc + fst p) % 1009)
+
+foldL : Mu (K Unit + K Int * Id) -> Int -> Int
+foldL = cata (case leafI foldN)
+
+leafL : Unit -> Mu (K Unit + K Int * Id) -> Mu (K Unit + K Int * Id)
+leafL _ acc = acc
+
+revN : Int * (Mu (K Unit + K Int * Id) -> Mu (K Unit + K Int * Id)) -> Mu (K Unit + K Int * Id) -> Mu (K Unit + K Int * Id)
+revN p acc = snd p (In (inr (fst p, acc)))
+
+revL : Mu (K Unit + K Int * Id) -> Mu (K Unit + K Int * Id) -> Mu (K Unit + K Int * Id)
+revL = cata (case leafL revN)
+
+genN : Int * Int -> Int
+genN p = (snd p * snd p + fst p) % 1009
+
+genL : Mu (K Unit + K Int * Id) -> Int
+genL = cata (case zeroI genN)
+
+growL : Int * Mu (K Unit + K Int * Id) -> Int * Mu (K Unit + K Int * Id)
+growL p = (fst p + 1, In (inr (fst p * 7 % 13, snd p)))
+
+startL : Unit -> Int * Mu (K Unit + K Int * Id)
+startL _ = (1, nilL unit)
+
+pairL : Mu (K Unit + Id) -> Int * Mu (K Unit + K Int * Id)
+pairL = cata (case startL growL)
+
+listL : Mu (K Unit + Id) -> Mu (K Unit + K Int * Id)
+listL n = snd (pairL n)
+
+lent : Mu (K Unit + K Int * Id) -> Int
+lent xs = foldL xs 1 + (chkL (revL xs (nilL unit)) * 3 + (genL xs * 5 + (foldL xs 2 * 7 + chkL xs * 11)))
+
+run : Mu (K Unit + Id) -> Int
+run n = lent (listL n) + lent (nilL unit)
+
+stop : Int * (Mu (K Unit + Id)) -> Unit -> Int + Void
+stop p _ = inl (((run (snd p) + run (In (inr (snd p)))) % 251 + 251) % 251)
+
+next : Int * Mu (K Unit + Id) -> Unit -> Void + Int * Mu (K Unit + Id)
+next p _ = inr (fst p - 1, In (inr (snd p)))
+
+step : Int * Mu (K Unit + Id) -> Int + Int * Mu (K Unit + Id)
+step p = case (next p) (stop p) (fst p == 0)
+
+build : Eff (Int * Mu (K Unit + Id)) Int
+build = ana step
+
+main : Eff Unit Void
+main = exit@S . (build . (\_ -> (14, In (inl unit))))

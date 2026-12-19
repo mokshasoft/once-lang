@@ -30,6 +30,15 @@ cmp-word bits c-ne a b = not (Width._≡ʷ_ bits a b)
 
 -- | The comparison as a 0/1 WORD — the form every arith machine level writes
 -- into its destination register.
+-- (plan 0.159 C11) the comparison that holds where `o` does not
+c-not : CmpOp → CmpOp
+c-not c-lt = c-ge
+c-not c-le = c-gt
+c-not c-gt = c-le
+c-not c-ge = c-lt
+c-not c-eq = c-ne
+c-not c-ne = c-eq
+
 cmp-bit : (bits : ℕ) → CmpOp → ℕ → ℕ → ℕ
 cmp-bit bits o a b = if cmp-word bits o a b then 1 else 0
 

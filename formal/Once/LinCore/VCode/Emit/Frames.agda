@@ -24,6 +24,7 @@
 {-# OPTIONS --guardedness #-}
 
 open import Data.Nat using (ℕ; zero; suc; _+_; _≤_; _<_; s≤s; z≤n)
+import Once.CCC.Machine.ListOpKeeps
 import Data.Nat.Properties as NP
 open import Data.Bool using (true; false; if_then_else_)
 open import Data.List.Base using (List; []; _∷_)
@@ -36,6 +37,7 @@ open import Relation.Nullary using (¬_; Dec; yes; no)
 open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; trans; cong; subst)
 open import Once.CCC.FrameSemantics using (FrameSemantics; module FrameSemantics)
 open import Once.CCC.Machine.SMCore
+open import Once.CCC.Machine.SavedFrames using (savedOf)
 open import Once.CCC.Machine.Locations using (ValueLocation; AtStack; AtDynamic)
 open import Once.CCC.Machine.Flat using (module FlatMachine)
 import Once.Spec.Type as Ty
@@ -147,12 +149,13 @@ Ok (instr-store r (p-rec _))      s f = ⊤
 Ok instr-call-closure             s f = ⊤
 Ok (instr-sigop {B = B} si)       s f = in-memory? B ≡ true → InF f (sv-as-loc (readReg (regs s) Output))
 Ok instr-save-closure-reg         s f = ⊤
-Ok (instr-alloc-heap _)           s f = ⊤
+Ok (instr-alloc-heap ar _)           s f = ⊤
 Ok (instr-reg-op _)               s f = ⊤
 Ok (instr-ctrl _)                 s f = ⊤
 Ok (instr-free-heap _)            s f = ⊤
-Ok (instr-free-chain _)           s f = ⊤
+Ok (instr-free-chain _ _ _)           s f = ⊤
 Ok (instr-room _)                 s f = ⊤
+Ok (instr-list _)                 s f = ⊤
 
 private
   guard-other : ∀ f b s x → Other f s x → Other f s (reg-guard b s x)
@@ -261,12 +264,13 @@ exec-other (instr-store r p)        s al o = guard-other _ (store-ok? r p s) s (
 exec-other instr-call-closure       s al o = other-refl _ s
 exec-other (instr-sigop {B = B} si) s al o = sigop-other _ B (in-memory? B) (sv-as-loc (readReg (regs s) Output)) (sigop-answer si s) s o
 exec-other instr-save-closure-reg   s al o = other-refl _ s
-exec-other (instr-alloc-heap n)     s al o = other-refl _ s
+exec-other (instr-alloc-heap ar n)     s al o = other-refl _ s
 exec-other (instr-reg-op op)        s al o = other-refl _ s
 exec-other (instr-ctrl c)           s al o = other-refl _ s
 exec-other (instr-free-heap n)      s al o = other-refl _ s
-exec-other (instr-free-chain n)     s al o = by-eq _ s (proj₁ (exec-abstract (instr-free-chain n) s al)) (chain-stack n (AllocState.next-heap-ref al) (readReg (regs s) Output) (readReg (regs s) Input1) s al)
+exec-other (instr-free-chain n cf cl)     s al o = by-eq _ s (proj₁ (exec-abstract (instr-free-chain n cf cl) s al)) (chain-stack n (AllocState.next-heap-ref al) (readReg (regs s) cf) (readReg (regs s) cl) s al)
 exec-other (instr-room k)           s al o = other-refl _ s
+exec-other (instr-list k)           s al o = by-eq _ s (proj₁ (exec-abstract (instr-list k) s al)) (Once.CCC.Machine.ListOpKeeps.list-keeps stackMem (λ _ _ → refl) (λ _ _ _ → refl) (λ _ → refl) k s al)
 
 -- …a flat straight step, on its fault as well
 step-other : ∀ i fs → Ok i (floc fs) (current-frame (falloc fs)) → Other (current-frame (falloc fs)) (floc fs) (floc (flat-step-straight i fs))
@@ -409,12 +413,13 @@ OkB (instr-store r (p-rec _))      s f b = ⊤
 OkB instr-call-closure             s f b = ⊤
 OkB (instr-sigop {B = B} si)       s f b = in-memory? B ≡ true → ∀ loc → sv-as-loc (readReg (regs s) Output) ≡ just loc → Away f b (tsize B) (just loc)
 OkB instr-save-closure-reg         s f b = ⊤
-OkB (instr-alloc-heap _)           s f b = ⊤
+OkB (instr-alloc-heap ar _)           s f b = ⊤
 OkB (instr-reg-op _)               s f b = ⊤
 OkB (instr-ctrl _)                 s f b = ⊤
 OkB (instr-free-heap _)            s f b = ⊤
-OkB (instr-free-chain _)           s f b = ⊤
+OkB (instr-free-chain _ _ _)           s f b = ⊤
 OkB (instr-room _)                 s f b = ⊤
+OkB (instr-list _)                 s f b = ⊤
 
 private
   guard-slot : ∀ f b c s x → SlotKept f b s x → SlotKept f b s (reg-guard c s x)
@@ -463,12 +468,13 @@ exec-slot b (instr-store r p)        s al o = guard-slot _ b (store-ok? r p s) s
 exec-slot b instr-call-closure       s al o = refl
 exec-slot b (instr-sigop {B = B} si) s al o = sigop-slot _ b B (in-memory? B) (sv-as-loc (readReg (regs s) Output)) (sigop-answer si s) s o
 exec-slot b instr-save-closure-reg   s al o = refl
-exec-slot b (instr-alloc-heap n)     s al o = refl
+exec-slot b (instr-alloc-heap ar n)     s al o = refl
 exec-slot b (instr-reg-op op)        s al o = refl
 exec-slot b (instr-ctrl c)           s al o = refl
 exec-slot b (instr-free-heap n)      s al o = refl
-exec-slot b (instr-free-chain n)     s al o = cong (λ m → m (current-frame al) b) (chain-stack n (AllocState.next-heap-ref al) (readReg (regs s) Output) (readReg (regs s) Input1) s al)
+exec-slot b (instr-free-chain n cf cl)     s al o = cong (λ m → m (current-frame al) b) (chain-stack n (AllocState.next-heap-ref al) (readReg (regs s) cf) (readReg (regs s) cl) s al)
 exec-slot b (instr-room k)           s al o = refl
+exec-slot b (instr-list k)           s al o = cong (λ m → m (current-frame al) b) (Once.CCC.Machine.ListOpKeeps.list-keeps stackMem (λ _ _ → refl) (λ _ _ _ → refl) (λ _ → refl) k s al)
 
 step-slot : ∀ b i fs → OkB i (floc fs) (current-frame (falloc fs)) b
           → SlotKept (current-frame (falloc fs)) b (floc fs) (floc (flat-step-straight i fs))
@@ -501,26 +507,27 @@ freeB-run b []      []       fs = tt
 freeB-run b (i ∷ t) (F ∷ Fs) fs = F (floc fs) _ , freeB-run b t Fs _
 
 ----------------------------------------------------------------------
--- ★ (D570) the saved frames and the return stack: no straight step moves them
+-- ★ (D570) the saved frames, their marks and the return stack: no straight step moves them
 ----------------------------------------------------------------------
 
-exec-saved : ∀ i s al → AllocState.saved-frames (proj₂ (exec-abstract i s al)) ≡ AllocState.saved-frames al
+exec-saved : ∀ i s al → savedOf (proj₂ (exec-abstract i s al)) ≡ savedOf al
 exec-saved (instr-load src r)     s al = refl
 exec-saved (instr-store r p)      s al = refl
 exec-saved instr-call-closure     s al = refl
 exec-saved (instr-sigop si)       s al = refl
 exec-saved instr-save-closure-reg s al = refl
-exec-saved (instr-alloc-heap n)   s al = refl
+exec-saved (instr-alloc-heap ar n)   s al = refl
 exec-saved (instr-reg-op op)      s al = refl
 exec-saved (instr-ctrl c)         s al = refl
 exec-saved (instr-free-heap n)    s al = refl
-exec-saved (instr-free-chain n)   s al = cong AllocState.saved-frames (proj₂ (chain-alloc n (AllocState.next-heap-ref al) (readReg (regs s) Output) (readReg (regs s) Input1) s al))
+exec-saved (instr-free-chain n cf cl)   s al = cong savedOf (proj₂ (chain-alloc n (AllocState.next-heap-ref al) (readReg (regs s) cf) (readReg (regs s) cl) s al))
 exec-saved (instr-room k)         s al = refl
+exec-saved (instr-list k)      s al = Once.CCC.Machine.ListOpKeeps.list-keepsᵃ savedOf (λ _ _ _ → refl) k s al
 
-step-saved : ∀ i fs → AllocState.saved-frames (falloc (flat-step-straight i fs)) ≡ AllocState.saved-frames (falloc fs)
+step-saved : ∀ i fs → savedOf (falloc (flat-step-straight i fs)) ≡ savedOf (falloc fs)
 step-saved i fs = go (gate-ok i (floc fs) (falloc fs))
   where
-    go : ∀ c → AllocState.saved-frames (falloc (straight-at c i fs)) ≡ AllocState.saved-frames (falloc fs)
+    go : ∀ c → savedOf (falloc (straight-at c i fs)) ≡ savedOf (falloc fs)
     go true  = exec-saved i (floc fs) (falloc fs)
     go false = refl
 
@@ -531,11 +538,11 @@ step-fret i fs = go (gate-ok i (floc fs) (falloc fs))
     go true  = refl
     go false = refl
 
-runS-saved : ∀ t fs → AllocState.saved-frames (falloc (runS t fs)) ≡ AllocState.saved-frames (falloc fs)
+runS-saved : ∀ t fs → savedOf (falloc (runS t fs)) ≡ savedOf (falloc fs)
 runS-saved []      fs = refl
 runS-saved (i ∷ t) fs = go (LocState.halted (floc fs))
   where
-    go : ∀ c → AllocState.saved-frames (falloc (if c then fs else runS t (flat-step-straight i fs))) ≡ AllocState.saved-frames (falloc fs)
+    go : ∀ c → savedOf (falloc (if c then fs else runS t (flat-step-straight i fs))) ≡ savedOf (falloc fs)
     go true  = refl
     go false = trans (runS-saved t (flat-step-straight i fs)) (step-saved i fs)
 

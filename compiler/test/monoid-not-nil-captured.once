@@ -7,7 +7,7 @@
 -- list, an arm).
 --
 -- Expected: exit 52 (10 + 20 + 12 + (4 + 6))
---  report: fold main/effApp.1/app.0/app.0/lam.0 owned general(nil not a constant)
+--  report: fold main/effApp.1/app.0/app.0/lam.0 owned general(nil not a constant), in a loop
 
 import I.Linux.Syscalls as S
 

@@ -37,7 +37,7 @@ data T_MArithIR_10
     C_ai2f_44 T_MArithIR_10 |
     C_acmp_46 MAlonzo.Code.Once.Arith.CmpOp.T_CmpOp_6 T_MArithIR_10
               T_MArithIR_10 |
-    C_afcmp_48 MAlonzo.Code.Once.Arith.CmpOp.T_FCmpOp_72 T_MArithIR_10
+    C_afcmp_48 MAlonzo.Code.Once.Arith.CmpOp.T_FCmpOp_74 T_MArithIR_10
                T_MArithIR_10
 -- Once.Arith.Machine.IR.shape-as-type
 d_shape'45'as'45'type_50 ::

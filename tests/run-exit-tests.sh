@@ -25,7 +25,7 @@ ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 TESTDIR="$ROOT/compiler/test"
 STRATA="$ROOT/Strata"
 BUILD="$(mktemp -d)"
-ONCE="$(cd "$ROOT/compiler" && cabal list-bin once 2>/dev/null)"
+ONCE="${ONCE:-$(cd "$ROOT/compiler" && cabal list-bin once 2>/dev/null)}"
 [ -x "$ONCE" ] || { echo "no once binary (run: cd compiler && cabal build exe:once)"; exit 2; }
 
 pass=0; fail=0; skip=0; declare -a failed=()
@@ -60,6 +60,9 @@ for f in "$TESTDIR"/*.once; do
       echo "FAIL $name$tag: expected exit $exp, got $got"
       fail=$((fail+1)); failed+=("$name$tag")
     fi
+    # the test's `--  trace:` line, if it has one (tests/check-trace.sh)
+    "$ROOT/tests/check-trace.sh" "$f" "$BUILD/$name$tag.trace" 8 "$name$tag" \
+      || { fail=$((fail+1)); failed+=("$name$tag(trace)"); }
     # plan 0.159 T3b (D768): on every run, the test's `-- report:` lines (tests/check-report.sh)
     "$ROOT/tests/check-report.sh" "$ONCE" x86_64 "$STRATA" "$f" "$params $opt" "$BUILD/$name$tag-r" "${Iargs[@]}" \
       || { fail=$((fail+1)); failed+=("$name$tag(report)"); }

@@ -44,6 +44,7 @@ open import Once.CCC.Codegen.RoomChecksFacts (FrameSemantics.fs-rooms FS) using 
 
 open FlatMachine {FS}
 open import Once.LinCore.Resources.StackBound {FS}
+open import Once.LinCore.Image.LabelNames {FS} using (names; names-at; fetch-split)
 open NoFall {FS} using (FF; FF-room; leaves?)
 open ReserveRun {FS} using (fetch-reserve)
 
@@ -88,37 +89,10 @@ gf-const : ∀ b {r} → All (λ i → opens i ≡ nothing) r → ∀ q → Gf b
 gf-const b a zero        = refl
 gf-const b {r} a (suc q) = trans (cong (λ m → pickB m (Gf b r q)) (opm-all a q)) (gf-const b a q)
 
-fetch-split : ∀ xs ys q {x} → fetch (xs ++ ys) q ≡ just x
-            → fetch xs q ≡ just x ⊎ Σ ℕ (λ q′ → q ≡ length xs + q′ × fetch ys q′ ≡ just x)
-fetch-split []       ys q       e = inj₂ (q , refl , e)
-fetch-split (y ∷ xs) ys zero    e = inj₁ e
-fetch-split (y ∷ xs) ys (suc q) e = up (fetch-split xs ys q e)
-  where
-    up : ∀ {x} → fetch xs q ≡ just x ⊎ Σ ℕ (λ q′ → q ≡ length xs + q′ × fetch ys q′ ≡ just x)
-       → fetch (y ∷ xs) (suc q) ≡ just x ⊎ Σ ℕ (λ q′ → suc q ≡ length (y ∷ xs) + q′ × fetch ys q′ ≡ just x)
-    up (inj₁ e′)              = inj₁ e′
-    up (inj₂ (q′ , eq , e′)) = inj₂ (q′ , cong suc eq , e′)
-
 ------------------------------------------------------------------------
--- 2. What an instruction names, and a view of the instructions
+-- 2. What names a label (`Image.LabelNames.names`) is no check
 ------------------------------------------------------------------------
 
-namesC : FlatCtrl → Maybe LabelId
-namesC (c-label l)           = just l
-namesC (c-jmp l)             = just l
-namesC (c-branch-tag-zero l) = just l
-namesC (c-branch-reg _ _ l)  = just l
-{-# CATCHALL #-}
-namesC _                     = nothing
-
--- the label a label, a jump or a branch names
--- D528: a function of the footprint's `ctrl-of`
-names-at : Maybe FlatCtrl → Maybe LabelId
-names-at (just c) = namesC c
-names-at nothing  = nothing
-
-names : AbstractInstr → Maybe LabelId
-names i = names-at (ctrl-of i)
 
 -- what names a label is no check
 names-nr : ∀ x {l} → names x ≡ just l → room? x ≡ false
@@ -127,7 +101,7 @@ names-nr x n = go x (fpView x) n
     go : ∀ y {l} → FpView y → names y ≡ just l → room? y ≡ false
     go .(instr-ctrl c) (fv-ctrl c)        n = refl
     go .(instr-room k) (fv-room k)        ()
-    go .(instr-alloc-heap k) (fv-alloc k) ()
+    go .(instr-alloc-heap r k) (fv-alloc r k) ()
     go .(instr-free-heap k) (fv-free k)   ()
     go y               (fv-other ct _ _)  n = ⊥-elim (just≢nothing (trans (sym n) (cong names-at ct)))
 
@@ -296,7 +270,7 @@ private
   is-entry .(instr-ctrl (c-start _ _)) (fv-ctrl (c-start _ _)) ()
   is-entry .(instr-ctrl c-leave) (fv-ctrl c-leave) ()
   is-entry .(instr-room _) (fv-room _) ()
-  is-entry .(instr-alloc-heap _) (fv-alloc _) ()
+  is-entry .(instr-alloc-heap _ _) (fv-alloc _ _) ()
   is-entry .(instr-free-heap _) (fv-free _) ()
   is-entry y (fv-other ct _ _) e = ⊥-elim (t≢f (trans (sym e) (entry-other y ct)))
 

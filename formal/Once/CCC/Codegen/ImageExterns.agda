@@ -109,13 +109,19 @@ private
   ext-sym-asm (instr-ctrl (c-call-fn _)) = []
   ext-sym-asm (instr-ctrl (c-start _ _)) = []
   ext-sym-asm (instr-ctrl c-leave) = []
+  ext-sym-asm (instr-ctrl (c-push _)) = []
+  ext-sym-asm (instr-ctrl (c-pop _)) = []
+  ext-sym-asm (instr-ctrl (c-push-at _ _)) = []
+  ext-sym-asm (instr-ctrl (c-keep _)) = []
+  ext-sym-asm (instr-ctrl (c-call-top _)) = []
   ext-sym-asm (instr-free-heap _) = []
-  ext-sym-asm (instr-free-chain _) = []
+  ext-sym-asm (instr-free-chain _ _ _) = []
+  ext-sym-asm (instr-list _) = []
   ext-sym-asm (instr-room _) = []
   ext-sym-asm instr-call-closure = []
   ext-sym-asm (instr-sigop si) = ext-at-asm (SigOpInfo.sem si) _ (once-symbol-path-asm (SigOpInfo.name si))
   ext-sym-asm instr-save-closure-reg = []
-  ext-sym-asm (instr-alloc-heap _) = []
+  ext-sym-asm (instr-alloc-heap _ _) = []
   ext-sym-asm (instr-reg-op _) = []
 
 -- ★ an image's externs are symbols `as` reads

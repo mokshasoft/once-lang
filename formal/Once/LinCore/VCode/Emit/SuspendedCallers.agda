@@ -24,15 +24,17 @@
 
 {-# OPTIONS --guardedness #-}
 
-open import Data.Nat using (ℕ; suc; _+_; _<ᵇ_; _<_; _≤_)
-open import Data.Bool.Base using (Bool; true; false)
+import Once.Spec.Name
+open import Data.Nat using (ℕ; suc; _+_; _<ᵇ_; _<_; _≤_; _⊓_)
+open import Data.Bool.Base using (Bool; true; false; if_then_else_)
 open import Data.List.Base using (List; []; _∷_; _++_; length)
+open import Data.List.Relation.Unary.All using (All)
 open import Data.Maybe.Base using (Maybe; just; nothing)
 open import Data.Product.Base using (Σ; _×_; _,_; proj₁; proj₂)
-open import Relation.Binary.PropositionalEquality.Core using (_≡_; _≢_; refl; sym; trans; subst)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; _≢_; refl; sym; trans; cong₂; subst)
 import Data.Nat
 open import Once.Spec.Numerics using (TargetNum)
-open import Once.CCC.Label using (EntryId; e-fn)
+open import Once.CCC.Label using (EntryId; e-fn; e-thunk)
 open import Once.CCC.FrameSemantics using (FrameSemantics; module FrameSemantics)
 open import Once.CCC.Machine.SMCore
 open import Once.CCC.Machine.Flat using (module FlatMachine)
@@ -44,30 +46,59 @@ import Once.LinCore.VCode.Compile.Slot
 module Once.LinCore.VCode.Emit.SuspendedCallers (fmt : TargetNum) {FS : FrameSemantics} where
 
 import Once.LinCore.VCode.Compile.Emit
+import Once.LinCore.VCode.Compile.Bounds
 import Once.LinCore.VCode.Emit.Jump
 import Once.LinCore.VCode.Check.Soundness
 import Once.LinCore.Machine.LabelCount
 import Once.LinCore.VCode.Emit.Vop
 import Once.LinCore.VCode.Emit.Joint
-open import Once.LinCore.VCode.Syntax fmt using (module Step; module Machine; VFun; module VFun; _⨾_; vcall; vcallc; vop)
-open import Once.LinCore.VCode.Emit.Placed fmt using (Pos)
+open import Once.LinCore.VCode.Syntax fmt using (module Step; module Machine; VFun; module VFun; VCode; VIns; _⨾_; vcall; vcallc; vop)
+open import Once.LinCore.VCode.Emit.Placed fmt using (Pos; prevP)
 open import Once.LinCore.VCode.Compile.Check fmt using (apart; module Defd)
-open import Once.LinCore.VCode.Compile.Alloc fmt using (memN; minusN; unionN; module Walk)
+open import Once.LinCore.VCode.Compile.Alloc fmt using (memN; minusN; unionN; none; module Walk; lookupL; livesF; paramsOf)
 open import Once.LinCore.VCode.Emit.Stop fmt {FS} using (NS)
 open import Once.LinCore.VCode.Emit.Straight {FS} using (At)
 open import Once.LinCore.VCode.Emit.Frames {FS} using (Other; SlotKept)
+import Once.LinCore.VCode.Compile.Bounds
+import Once.LinCore.VCode.Check.QuietOps
+open import Once.LinCore.VCode.Emit.RegsKept {FS} using (Kept; Within; kept-up; reg-kept; module Bounded)
 open FlatMachine {FS} using (FlatState; module FlatState; fetch)
 open FlatState using (floc; falloc; fpc; fret)
 open LocState using (stackMem)
-open AllocState using (current-frame; saved-frames)
+open AllocState using (current-frame)
+open import Once.CCC.Machine.SavedFrames {FS} using (Saved; savedOf; callOver)
 open FrameSemantics FS using (Frame; _≺_; ≺-trans; ≺-irrefl)
 
-module Calls (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → ℕ) (VP : List (VFun ℕ)) (k : ℕ) (ro : RegOps) (image : AbstractTrace) where
+module Calls (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → ℕ) (VP : List (VFun ℕ)) (k : ℕ) (ro : RegOps) (H : Once.Spec.Name.CanonicalName → ℕ) (image : AbstractTrace) where
   open Step {FS} {ℕ} Data.Nat._≟_ ldConst using (Env)
   open Machine {FS} {ℕ} Data.Nat._≟_ ldConst fr using (Susp; susp; module Susp)
-  open Once.LinCore.VCode.Compile.Emit.Emit fmt ldConst k ro using (module InFun; bufOf; inRegsN; retsF)
+  open Once.LinCore.VCode.Compile.Emit.Emit fmt ldConst k ro using (module InFun; bufOf; inRegsN; retsF; usesF)
+  open Once.LinCore.VCode.Compile.Bounds using (frameless)
 
   W = StoredValue FS
+
+  -- ★ the names live across a call of `q`: at or above its bound, or in a slot
+  Across : (LI Pm : ℕ → List ℕ) (col : ℕ → ℕ) (q : EntryId) → VCode ℕ → List ℕ → Set
+  Across LI Pm col q c rs = ∀ n → memN n (minusN (proj₁ (Walk.walk none LI Pm c)) rs) ≡ true → Once.LinCore.VCode.Compile.Bounds.Held.boundE H k q ⊓ k ≤ col n
+
+  -- ★ what a colour's location holds, in the frame `f`: its register, or the slot
+  rdIn : ℕ → Frame → ℕ → FlatState → Maybe W
+  rdIn B f c fs = if c <ᵇ k then (if reg-ok (LocState.regs (floc fs)) (Gp c) then just (readReg (LocState.regs (floc fs)) (Gp c)) else nothing)
+                  else stackMem (floc fs) f (Once.LinCore.VCode.Compile.Slot.slot k B c)
+
+  -- ★ kept by what keeps its own cell and the registers from `h` up
+  rdIn-keep : ∀ {h} B f c {fs fs′} → h ⊓ k ≤ c → Kept k h (LocState.regs (floc fs)) (LocState.regs (floc fs′))
+            → stackMem (floc fs′) f (Once.LinCore.VCode.Compile.Slot.slot k B c) ≡ stackMem (floc fs) f (Once.LinCore.VCode.Compile.Slot.slot k B c)
+            → rdIn B f c fs′ ≡ rdIn B f c fs
+  rdIn-keep {h} B f c {fs} {fs′} le ab e = go (c <ᵇ k) refl
+    where
+      go : ∀ b → (c <ᵇ k) ≡ b
+         → (if b then (if reg-ok (LocState.regs (floc fs′)) (Gp c) then just (readReg (LocState.regs (floc fs′)) (Gp c)) else nothing)
+            else stackMem (floc fs′) f (Once.LinCore.VCode.Compile.Slot.slot k B c))
+           ≡ (if b then (if reg-ok (LocState.regs (floc fs)) (Gp c) then just (readReg (LocState.regs (floc fs)) (Gp c)) else nothing)
+              else stackMem (floc fs) f (Once.LinCore.VCode.Compile.Slot.slot k B c))
+      go true  q = let a = reg-kept (LocState.regs (floc fs)) (LocState.regs (floc fs′)) le q ab in cong₂ (λ t w → if t then just w else nothing) (proj₂ a) (proj₁ a)
+      go false q = e
 
   -- ★ one function's emission parameters (`Joint`'s, but the program's)
   record FunP : Set where
@@ -83,7 +114,6 @@ module Calls (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → 
       -- the layout: a register colour is the target's, a slot inside the reservation, the buffer too
       gpfit    : ∀ n → (col n <ᵇ k) ≡ true → (col n <ᵇ FrameSemantics.fs-gp FS) ≡ true
       slfit    : ∀ n → (col n <ᵇ k) ≡ false → (Once.LinCore.VCode.Compile.Slot.slot k B (col n) <ᵇ FR) ≡ true
-      bufit    : ∀ j′ → j′ < suc B → (j′ <ᵇ FR) ≡ true
       -- (D778) the words passed in registers: `Gp j` for `j < k`, a register of the target
       kgp      : k ≤ FrameSemantics.fs-gp FS
       -- (D581) the frame its code shifts by is its reservation (both `frOf f`)
@@ -91,34 +121,53 @@ module Calls (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → 
       -- (D587) the function it runs, its buffer within the reserved one
       fn       : VFun ℕ
       fnbuf    : bufOf fn ≤ B
+      -- plan 0.159 C12.4: how many registers, from the first, it may write with those it calls
+      h        : ℕ
+    -- … what each instruction of its code is checked for (D812: at a frame of 0 — a bare function — it reaches no slot)
+    Bl : AbstractInstr → Set
+    Bl = Bounded.Fl H k h FR
+    field
+      -- the buffer inside the reservation, where the code reaches the frame (`i`, of its code)
+      bufit    : ∀ {i} → Bl i → frameless i ≡ false → ∀ j′ → j′ < suc B → (j′ <ᵇ FR) ≡ true
       -- (D598) its blocks, each placed in the image and checked (a jump's target)
       blk      : ∀ l {b} → Machine.blockAt {FS} {ℕ} Data.Nat._≟_ ldConst fr (VFun.blocks fn) l ≡ just b
-               → Once.LinCore.VCode.Emit.Jump.JumpBlock.BlockAt fmt {FS} ldConst k ro B owner fb col us LI Pm ps nb image l b
+               → Once.LinCore.VCode.Emit.Jump.JumpBlock.BlockAt fmt {FS} ldConst k ro B owner fb col us LI Pm ps nb image Bl l b
       -- (D599) its jumps' and branches' targets there, of their arity
       tgts     : Once.LinCore.VCode.Check.Soundness.targetsF fmt fn ≡ true
       -- (D602) each of its labels once at most in the image (where the branch's scan lands)
       labU     : ∀ j → Once.LinCore.Machine.LabelCount.cnt {FS} (Once.LinCore.VCode.Compile.Emit.labOf fmt owner j) image ≤ 1
-      -- (D603) at each of its calls, the names live across in slots (the checker's cross colours)
-      crossC   : ∀ {g as rs c} → Pos fn (vcall g as rs ⨾ c) → ∀ n → memN n (minusN (proj₁ (Walk.walk LI Pm c)) rs) ≡ true → (col n <ᵇ k) ≡ false
+      -- at each of its calls, a name live across sits above all the callee writes, or in a slot (`Soundness.across`)
+      crossC   : ∀ {g as rs c} → Pos fn (vcall g as rs ⨾ c) → Across LI Pm col (e-fn g) c rs
       -- (D604) its direct calls' targets among the program's functions, of their arity
       callT    : ∀ {g as rs c} → Pos fn (vcall g as rs ⨾ c)
                → Σ (VFun ℕ) λ F → Machine.findFn {FS} {ℕ} Data.Nat._≟_ ldConst fr VP (e-fn g) ≡ just F × length as ≡ length (VFun.params F)
                                 × Once.LinCore.VCode.Check.Soundness.retF fmt (just (length rs)) F ≡ true
       -- (D608) its vops' shapes checked
       vopT     : Once.LinCore.VCode.Check.Soundness.allIF fmt (Once.LinCore.VCode.Emit.Vop.VopShape.vopI fmt {FS} ldConst) fn ≡ true
-      crossCc  : ∀ {x w as rs c} → Pos fn (vcallc x w as rs ⨾ c) → ∀ n → memN n (minusN (proj₁ (Walk.walk LI Pm c)) rs) ≡ true → (col n <ᵇ k) ≡ false
-      -- plan 0.166 (D788) at each of its vops, a name live across in a register keeps it: above the block the
-      -- machine's buffer SigOp clears (the checker's `cross-sig` and the arch's `Inst.sclob`)
-      crossS   : ∀ {s as rs c} → Pos fn (vop s as rs ⨾ c) → ∀ n → memN n (minusN (proj₁ (Walk.walk LI Pm c)) rs) ≡ true
+      crossCc  : ∀ {x w as rs c ℓ} → Pos fn (vcallc x w as rs ⨾ c) → Across LI Pm col (e-thunk ℓ) c rs
+      -- plan 0.166 (D788) at each of its vops that is called, not in line by itself nor with a literal before it
+      -- (`QuietOps.absorbed`), a name live across in a register keeps it: above the block the machine's buffer SigOp clears
+      crossS   : ∀ {s as rs c} (p : Pos fn (vop s as rs ⨾ c))
+               → Once.LinCore.VCode.Compile.Emit.Emit.quiet fmt ldConst k ro us (λ n → col n <ᵇ k) nothing (vop s as rs ⨾ c) ≡ false
+               → Once.LinCore.VCode.Check.QuietOps.Regs.absorbed fmt ldConst k ro H us (λ n → col n <ᵇ k) (prevP {F = fn} p) (vop s as rs ⨾ c) ≡ false
+               → ∀ n → memN n (minusN (proj₁ (Walk.walk none LI Pm c)) rs) ≡ true
                → (col n <ᵇ k) ≡ true → (FrameSemantics.fs-sclob FS Data.Nat.≤ᵇ col n) ≡ true
-      -- (D653) a fused load's name dead after its SigOp
-      fzT      : Once.LinCore.VCode.Check.Soundness.allSF fmt (Once.LinCore.VCode.Emit.Joint.FuseCheck.fzDeadI fmt {FS} ldConst k ro owner B fb col us LI Pm) fn ≡ true
+      -- (plan 0.159) the uses, the live-in names and the parameters are the function's own: what
+      -- `VCode.Check.UsedOnce` counts and walks (a name used once, right after its definition, dead past it)
+      usE      : us ≡ usesF fn
+      liE      : LI ≡ lookupL (livesF fn)
+      pmE      : Pm ≡ paramsOf (VFun.blocks fn)
+
+  -- ★ where a step of `P` may start, after `q`: the op there is no part of a literal before it (`QuietOps.absorbed`)
+  OwnP : FunP → Maybe (VIns ℕ) → VCode ℕ → Set
+  OwnP P q c = Once.LinCore.VCode.Check.QuietOps.Regs.absorbed fmt ldConst k ro H (FunP.us P) (λ n → FunP.col P n <ᵇ k) q c ≡ false
 
   -- ★ a suspended caller, at a saved frame `f` (its reservation `sl`) and a return address `rpc`
-  record SavedAt (P : FunP) (sp : Susp) (f : Frame) (sl rpc : ℕ) (fs : FlatState) : Set where
-    open FunP P
+  -- (`h`: the bound of the function it called, and so of everything that runs before it is resumed)
+  record SavedAt (P : FunP) (h : ℕ) (sp : Susp) (f : Frame) (sl rpc : ℕ) (fs : FlatState) : Set where
+    open FunP P hiding (h)
     open InFun owner B fb col us using (callBack; codeC)
-    open Walk LI Pm using (walk)
+    open Walk none LI Pm using (walk)
     open Defd LI Pm using (codeD)
     open Susp sp
     field
@@ -128,12 +177,13 @@ module Calls (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → 
       nx     : ℕ
       lab    : ℕ
       at     : At image rpc (callBack sres ++ proj₁ (codeC ps nx lab scode))
+      bel    : All Bl (callBack sres ++ proj₁ (codeC ps nx lab scode))
       fall   : nx < nb → fetch image (rpc + length (callBack sres ++ proj₁ (codeC ps nx lab scode)))
                          ≡ just (instr-ctrl (c-label (InFun.lab owner B fb col us nx)))
-      -- the names live after the call, but its results: in slots, their words in the saved frame
-      cross  : ∀ n → memN n (minusN (proj₁ (walk scode)) sres) ≡ true → (col n <ᵇ k) ≡ false
+      -- the names live after the call, but its results: above that bound or in slots, their words there
+      cross  : ∀ n → memN n (minusN (proj₁ (walk scode)) sres) ≡ true → h ⊓ k ≤ col n
       names  : ∀ n → memN n (minusN (proj₁ (walk scode)) sres) ≡ true → ∀ w → senv n ≡ just w
-             → stackMem (floc fs) f (Once.LinCore.VCode.Compile.Slot.slot k B (col n)) ≡ just w
+             → rdIn B f (col n) fs ≡ just w
       apartC : apart col (proj₂ (walk scode)) ≡ true
       -- the results' colours: off every name live after the call, and apart (the call's edges)
       rsep   : ∀ n → memN n (proj₁ (walk scode)) ≡ true → memN n sres ≡ false → ∀ d → memN d sres ≡ true → col n ≢ col d
@@ -145,6 +195,7 @@ module Calls (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → 
       -- (D587) the caller's place in its function, its results' words within its buffer
       sblk   : sblocks ≡ VFun.blocks (FunP.fn P)
       spos   : Pos (FunP.fn P) scode
+      sown   : OwnP P (prevP {F = FunP.fn P} spos) scode
       rbuf   : length sres ≤ B
 
   -- ★ the frames from `g` (its slot `b` the address of the next caller's buffer) up
@@ -165,42 +216,47 @@ module Calls (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → 
   keepsA : FunP → Bool
   keepsA P = inRegsN (retsF (FunP.fn P))
 
-  data Chain : Frame → ℕ → Bool → List Susp → List (Frame × ℕ) → List ℕ → FlatState → Set where
-    bottom : ∀ g b a sv fs → Chain g b a [] sv [] fs
-    above  : ∀ {g b a sp st f sl sv rpc rets fs} (P : FunP)
+  -- (the saved frames with their marks: a suspended caller's frame is under a call's)
+  -- (`h`: the running function's bound; each caller's is as large, where it says something, so what runs writes below every one of them)
+  data Chain : Frame → ℕ → Bool → ℕ → List Susp → Saved → List ℕ → FlatState → Set where
+    bottom : ∀ g b a h sv fs → Chain g b a h [] sv [] fs
+    above  : ∀ {g b a h sp st f sl sv rpc rets fs} (P : FunP)
+           → Within k h (FunP.h P)
            → g ≺ f
            → SlotAt g b a sp f fs
-           → SavedAt P sp f sl rpc fs
+           → SavedAt P h sp f sl rpc fs
            → RetOK (FunP.fn P) st
-           → Chain f (FunP.B P) (keepsA P) st sv rets fs
-           → Chain g b a (sp ∷ st) ((f , sl) ∷ sv) (rpc ∷ rets) fs
+           → Chain f (FunP.B P) (keepsA P) (FunP.h P) st sv rets fs
+           → Chain g b a h (sp ∷ st) (callOver f sl sv) (rpc ∷ rets) fs
 
   -- ★ the VCode machine's stack against the flat state, from its current frame (slot `b` its own `B`, `a` whether
-  -- its returns fit)
-  Frames : ℕ → Bool → List Susp → FlatState → Set
-  Frames b a st fs = Chain (current-frame (falloc fs)) b a st (saved-frames (falloc fs)) (fret fs) fs
+  -- its returns fit, `h` its bound)
+  Frames : ℕ → Bool → ℕ → List Susp → FlatState → Set
+  Frames b a h st fs = Chain (current-frame (falloc fs)) b a h st (savedOf (falloc fs)) (fret fs) fs
 
   ----------------------------------------------------------------------
   -- ★ kept by what keeps its cells
   ----------------------------------------------------------------------
 
-  saved-keep : ∀ {P sp f sl rpc fs fs′} → (∀ j → stackMem (floc fs′) f j ≡ stackMem (floc fs) f j)
-             → SavedAt P sp f sl rpc fs → SavedAt P sp f sl rpc fs′
-  saved-keep {P} {sp} {f} e S = record
-    { fr-eq = fr-eq ; sl-eq = sl-eq ; nx = nx ; lab = lab ; at = at ; fall = fall ; cross = cross
-    ; names = λ n m w q → trans (e (Once.LinCore.VCode.Compile.Slot.slot k (FunP.B P) (FunP.col P n))) (names n m w q)
+  saved-keep : ∀ {P h sp f sl rpc fs fs′} → Kept k h (LocState.regs (floc fs)) (LocState.regs (floc fs′))
+             → (∀ j → stackMem (floc fs′) f j ≡ stackMem (floc fs) f j)
+             → SavedAt P h sp f sl rpc fs → SavedAt P h sp f sl rpc fs′
+  saved-keep {P} {h} {sp} {f} {fs = fs} {fs′} ab e S = record
+    { fr-eq = fr-eq ; sl-eq = sl-eq ; nx = nx ; lab = lab ; at = at ; bel = bel ; fall = fall ; cross = cross
+    ; names = λ n m w q → trans (rdIn-keep {h} (FunP.B P) f (FunP.col P n) {fs} {fs′} (cross n m) ab (e _)) (names n m w q)
     ; apartC = apartC ; rsep = rsep ; rdist = rdist ; D = D ; defd = defd ; dfn = dfn ; ns = ns
-    ; sblk = sblk ; spos = spos ; rbuf = rbuf }
+    ; sblk = sblk ; spos = spos ; sown = sown ; rbuf = rbuf }
     where open SavedAt S
 
-  chain-keep : ∀ {g b a st sv rets fs fs′}
+  chain-keep : ∀ {g b a h st sv rets fs fs′}
+             → Kept k h (LocState.regs (floc fs)) (LocState.regs (floc fs′))
              → stackMem (floc fs′) g b ≡ stackMem (floc fs) g b
              → (∀ f j → g ≺ f → stackMem (floc fs′) f j ≡ stackMem (floc fs) f j)
-             → Chain g b a st sv rets fs → Chain g b a st sv rets fs′
-  chain-keep eb ea (bottom g b a sv fs) = bottom g b a sv _
-  chain-keep eb ea (above P lt sb S rk C) =
-    above P lt (λ x y → trans eb (sb x y)) (saved-keep (λ j → ea _ j lt) S) rk
-         (chain-keep (ea _ _ lt) (λ f′ j lt′ → ea f′ j (≺-trans lt lt′)) C)
+             → Chain g b a h st sv rets fs → Chain g b a h st sv rets fs′
+  chain-keep ab eb ea (bottom g b a h sv fs) = bottom g b a h sv _
+  chain-keep {fs = fs} {fs′} ab eb ea (above P le lt sb S rk C) =
+    above P le lt (λ x y → trans eb (sb x y)) (saved-keep ab (λ j → ea _ j lt) S) rk
+         (chain-keep (kept-up (LocState.regs (floc fs)) (LocState.regs (floc fs′)) le ab) (ea _ _ lt) (λ f′ j lt′ → ea f′ j (≺-trans lt lt′)) C)
 
   private
     ≺-≢ : ∀ {f g} → f ≺ g → f ≢ g
@@ -208,36 +264,38 @@ module Calls (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → 
 
   -- ★ a body's straight run keeps the frames: the current frame, the saved ones and the returns kept, every
   -- other frame's cells and the current one's slot `b`
-  frames-straight : ∀ {b a st fs fs′}
+  frames-straight : ∀ {b a h st fs fs′}
+                  → Kept k h (LocState.regs (floc fs)) (LocState.regs (floc fs′))
                   → current-frame (falloc fs′) ≡ current-frame (falloc fs)
-                  → saved-frames (falloc fs′) ≡ saved-frames (falloc fs)
+                  → savedOf (falloc fs′) ≡ savedOf (falloc fs)
                   → fret fs′ ≡ fret fs
                   → Other (current-frame (falloc fs)) (floc fs) (floc fs′)
                   → SlotKept (current-frame (falloc fs)) b (floc fs) (floc fs′)
-                  → Frames b a st fs → Frames b a st fs′
-  frames-straight {b} {a} {st} {fs} {fs′} ec es er O K F =
-    subst (λ g → Chain g b a st (saved-frames (falloc fs′)) (fret fs′) fs′) (sym ec)
-      (subst (λ sv → Chain (current-frame (falloc fs)) b a st sv (fret fs′) fs′) (sym es)
-        (subst (λ rs → Chain (current-frame (falloc fs)) b a st (saved-frames (falloc fs)) rs fs′) (sym er)
-          (chain-keep K (λ f j lt → O f j (≺-≢ lt)) F)))
+                  → Frames b a h st fs → Frames b a h st fs′
+  frames-straight {b} {a} {h} {st} {fs} {fs′} ab ec es er O K F =
+    subst (λ g → Chain g b a h st (savedOf (falloc fs′)) (fret fs′) fs′) (sym ec)
+      (subst (λ sv → Chain (current-frame (falloc fs)) b a h st sv (fret fs′) fs′) (sym es)
+        (subst (λ rs → Chain (current-frame (falloc fs)) b a h st (savedOf (falloc fs)) rs fs′) (sym er)
+          (chain-keep ab K (λ f j lt → O f j (≺-≢ lt)) F)))
 
   -- ★ a chain above a suspended caller, taken apart (its indices are no constructors in `Frames`)
-  record Top (g : Frame) (b : ℕ) (a : Bool) (sp : Susp) (st : List Susp) (sv : List (Frame × ℕ)) (rets : List ℕ) (fs : FlatState) : Set where
+  record Top (g : Frame) (b : ℕ) (a : Bool) (h : ℕ) (sp : Susp) (st : List Susp) (sv : Saved) (rets : List ℕ) (fs : FlatState) : Set where
     field
       P     : FunP
       f     : Frame
       sl    : ℕ
-      sv′   : List (Frame × ℕ)
+      sv′   : Saved
       rpc   : ℕ
       rets′ : List ℕ
-      sv-eq : sv ≡ (f , sl) ∷ sv′
+      sv-eq : sv ≡ callOver f sl sv′
       rt-eq : rets ≡ rpc ∷ rets′
       lt    : g ≺ f
+      hle   : Within k h (FunP.h P)
       slot  : SlotAt g b a sp f fs
-      saved : SavedAt P sp f sl rpc fs
+      saved : SavedAt P h sp f sl rpc fs
       rok   : RetOK (FunP.fn P) st
-      rest  : Chain f (FunP.B P) (keepsA P) st sv′ rets′ fs
+      rest  : Chain f (FunP.B P) (keepsA P) (FunP.h P) st sv′ rets′ fs
 
-  chain-inv : ∀ {g b a sp st sv rets fs} → Chain g b a (sp ∷ st) sv rets fs → Top g b a sp st sv rets fs
-  chain-inv (above P lt sb S rk C) = record
-    { P = P ; f = _ ; sl = _ ; sv′ = _ ; rpc = _ ; rets′ = _ ; sv-eq = refl ; rt-eq = refl ; lt = lt ; slot = sb ; saved = S ; rok = rk ; rest = C }
+  chain-inv : ∀ {g b a h sp st sv rets fs} → Chain g b a h (sp ∷ st) sv rets fs → Top g b a h sp st sv rets fs
+  chain-inv (above P le lt sb S rk C) = record
+    { P = P ; f = _ ; sl = _ ; sv′ = _ ; rpc = _ ; rets′ = _ ; sv-eq = refl ; rt-eq = refl ; lt = lt ; hle = le ; slot = sb ; saved = S ; rok = rk ; rest = C }

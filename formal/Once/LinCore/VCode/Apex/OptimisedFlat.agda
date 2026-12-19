@@ -65,8 +65,9 @@ module ExprApexO (tbl : List IRFun) (ir : Once.IR.IR Once.IRTy.Unit Once.IRTy.Un
                  (wordOf : ∀ {b} → ⟦ b ⟧b → StoredValue Mach)
                  (w-int   : ∀ (n : ⟦ int ⟧b)   → wordOf {int} n ≡ SV-Lit fits-int n)
                  (w-float : ∀ (n : ⟦ float ⟧b) → wordOf {float} n ≡ SV-Lit fits-float n) where
-  module XL = Once.LinCore.Apex.FlatTheorem.ExprApexL Mach bw tbl ir bf wordOf w-int w-float
-  module CO = Once.LinCore.CoreOpt.AtApex Mach bw
+  private
+    module XL = Once.LinCore.Apex.FlatTheorem.ExprApexL Mach bw tbl ir bf wordOf w-int w-float
+    module CO = Once.LinCore.CoreOpt.AtApex Mach bw
 
   -- the core the lowering receives (`Compile.ImageAndFile.imageT`'s)
   dsO = coreDefs XL.ds
@@ -74,7 +75,7 @@ module ExprApexO (tbl : List IRFun) (ir : Once.IR.IR Once.IRTy.Unit Once.IRTy.Un
 
   -- ★ its ops are declared (for `VCode.Apex.MachineWorld.W`'s `decl` at the optimised program)
   declO : ∀ {s} → s ∈ Univ.ops (Program.U dsO fO) → Declared-at (TM.Interp.sig ι) (info s) (SigOpInfo.sem (info s))
-  declO {s} m = CO.decl-opt XL.ds XL.f₀ XL.decl {s} m
+  declO {s} m = CO.decl-opt XL.ds XL.f₀ XL.declT {s} m
 
   -- ★ its meaning is master's (the pass's, then the bridge's)
   o-optᴹ : ∀ k → obsP dsO fO k ≡ XL.obsᴹ k
@@ -82,15 +83,17 @@ module ExprApexO (tbl : List IRFun) (ir : Once.IR.IR Once.IRTy.Unit Once.IRTy.Un
 
   module _ (Lw : Lowered {Mach} dsO fO Wι []) where
     open FlatEventTrace {Mach} using (flat-events; flat-ctrls)
-    module G = Gen dsO fO Lw (Linked.o-uncut dsO fO wordOf w-int w-float declO)
+    private
+      module G = Gen dsO fO Lw (Linked.o-uncut dsO fO wordOf w-int w-float declO)
 
     -- ★★ THE FLAT THEOREM AT MASTER'S MEANING of the original program, of the
     -- optimised program's lowering (`ExprApexL.flat-ir`'s type)
-    flat-ir : ∀ k → Σ ℕ λ N → (flat-events (suc N) (Lowered.image Lw) (Lowered.start-fs Lw) ≡ (proj₁ (XL.obsᴹ k) , endAp (proj₂ (XL.obsᴹ k))))
-                             × (endAp (proj₂ (XL.obsᴹ k)) ≡ nothing → k ≤ flat-ctrls (suc N) (Lowered.image Lw) (Lowered.start-fs Lw))
+    flat-ir : ∀ k → Σ ℕ λ j → k ≤ j × Σ ℕ λ N →
+                             (flat-events (suc N) (Lowered.image Lw) (Lowered.start-fs Lw) ≡ (proj₁ (XL.obsᴹ j) , endAp (proj₂ (XL.obsᴹ j))))
+                             × (endAp (proj₂ (XL.obsᴹ j)) ≡ nothing → k ≤ flat-ctrls (suc N) (Lowered.image Lw) (Lowered.start-fs Lw))
     flat-ir k = case G.flat-top k of λ where
-      (N , e , c) → N , trans e (cong (λ r → (proj₁ r , endAp (proj₂ r))) (o-optᴹ k))
-                      , λ z → c (trans (cong (λ r → endAp (proj₂ r)) (o-optᴹ k)) z)
+      (j , kj , N , e , c) → j , kj , N , trans e (cong (λ r → (proj₁ r , endAp (proj₂ r))) (o-optᴹ j))
+                      , λ z → c (trans (cong (λ r → endAp (proj₂ r)) (o-optᴹ j)) z)
 
     -- ★ the machine never faults
     flat-sound : FlatStepsAPI.Sound {Mach} (Lowered.image Lw) (Lowered.start-fs Lw)

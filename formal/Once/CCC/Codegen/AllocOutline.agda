@@ -49,6 +49,7 @@ open import Once.CCC.FrameSemantics using (module FrameSemantics)
 open import Once.Target.Symbol using (showNat)
 open import Once.Adequacy.LabelSymbols using (showNat-inj)
 open import Once.CCC.Codegen.AllocExpand using (alloc-fn; free-fn; site-call; site-none; prim-routines; skip; skip-label; outline)
+open import Once.CCC.Machine.FnCall using (FnCall; fc-fn; fc-top)
 open import Once.CCC.Machine.SMCore
 open import Once.CCC.Machine.Locations using (AtDynamic; AtStack)
 open import Once.Memory.HeapAddress using (sucHL)
@@ -74,7 +75,7 @@ open LocState
 -- an instruction's jump to a label (D629: the register branch's too)
 JumpsTo : AbstractInstr → LabelId → Set
 JumpsTo i m = (i ≡ instr-ctrl (c-jmp m)) ⊎ (i ≡ instr-ctrl (c-branch-tag-zero m))
-             ⊎ (Σ AbstractReg λ r → Σ Bool λ z → i ≡ instr-ctrl (c-branch-reg r z m))
+             ⊎ (Σ Cond λ r → Σ Bool λ z → i ≡ instr-ctrl (c-branch-reg r z m))
 
 -- what an instruction looks up, agreeing up to `d` (`p` the shifted program)
 Agree : ℕ → AbstractInstr → AbstractTrace → AbstractTrace → Set
@@ -82,6 +83,7 @@ Agree d (instr-ctrl (c-jmp m))             p p′ = find-label p m ≡ Data.Mayb
 Agree d (instr-ctrl (c-branch-tag-zero m)) p p′ = find-label p m ≡ Data.Maybe.map (d +_) (find-label p′ m)
 Agree d (instr-ctrl (c-branch-reg r z m))  p p′ = find-label p m ≡ Data.Maybe.map (d +_) (find-label p′ m)
 Agree d (instr-ctrl (c-call-fn f))         p p′ = find-fn p f ≡ Data.Maybe.map (d +_) (find-fn p′ f)
+Agree d (instr-ctrl (c-call-top f))        p p′ = find-fn p f ≡ Data.Maybe.map (d +_) (find-fn p′ f)
 Agree d instr-call-closure                 p p′ = ∀ tg → find-thunk p tg ≡ Data.Maybe.map (d +_) (find-thunk p′ tg)
 {-# CATCHALL #-}
 Agree d _                                  p p′ = ⊤
@@ -134,7 +136,10 @@ shifted-instrᵍ d instr-save-closure-reg                 p p′ fs fs' _ sh@(lo
   subst (λ b → Shifted d (save-closure-at b fs) (save-closure-at (regRd (floc fs') Input1) fs'))
         (sym (cong (λ L → regRd L Input1) lo))
         (shifted-save-at d (regRd (floc fs') Input1) fs fs' sh)
-shifted-instrᵍ d (instr-alloc-heap k)                   p p′ fs fs' _ sh = shifted-straight d (instr-alloc-heap k) fs fs' sh
+shifted-instrᵍ d (instr-alloc-heap ar k)                   p p′ fs fs' _ sh = shifted-straight d (instr-alloc-heap ar k) fs fs' sh
+shifted-instrᵍ d (instr-reg-op out-z)                   p p′ fs fs' _ sh = shifted-straight d (instr-reg-op out-z) fs fs' sh
+shifted-instrᵍ d (instr-reg-op (r-dead r))              p p′ fs fs' _ sh = shifted-straight d (instr-reg-op (r-dead r)) fs fs' sh
+shifted-instrᵍ d (instr-reg-op (r-bit r))              p p′ fs fs' _ sh = shifted-straight d (instr-reg-op (r-bit r)) fs fs' sh
 shifted-instrᵍ d (instr-reg-op out-nz)                  p p′ fs fs' _ sh@(lo , _) =
   subst (λ v → Shifted d (do-nz v fs) (do-nz (readReg (regs (floc fs')) Output) fs'))
         (sym (cong (λ L → readReg (regs L) Output) lo))
@@ -147,6 +152,13 @@ shifted-instrᵍ d (instr-ctrl (c-start b rsv))               p p′ fs fs' _ sh
 shifted-instrᵍ d (instr-ctrl c-leave)                   p p′ fs fs' _ sh = shifted-leave d fs fs' sh
 shifted-instrᵍ d (instr-ctrl (c-call-fn f))             p p′ fs fs' a sh =
   shifted-call-at d (find-fn p f) (find-fn p′ f) fs fs' sh a
+shifted-instrᵍ d (instr-ctrl (c-call-top f))            p p′ fs fs' a sh =
+  shifted-call-at d (find-fn p f) (find-fn p′ f) fs fs' sh a
+shifted-instrᵍ d (instr-ctrl (c-push r))                p p′ fs fs' _ sh = shifted-push d r fs fs' sh
+shifted-instrᵍ d (instr-ctrl (c-keep r))                p p′ fs fs' _ sh = shifted-push d r fs fs' sh
+shifted-instrᵍ d (instr-ctrl (c-push-at r k))           p p′ fs fs' _ sh = shifted-push-at d r k fs fs' sh
+shifted-instrᵍ d (instr-ctrl (c-pop r))                 p p′ fs fs' _ sh = shifted-pop d r fs fs' sh
+shifted-instrᵍ d (instr-list k)                         p p′ fs fs' _ sh = shifted-straight d (instr-list k) fs fs' sh
 shifted-instrᵍ d (instr-ctrl (c-ret b))                 p p′ fs fs' _ sh = shifted-ret d b fs fs' sh
 shifted-instrᵍ d (instr-ctrl (c-jmp t))                 p p′ fs fs' a sh =
   shifted-jump d (find-label p t) (find-label p′ t) fs fs' sh a
@@ -156,10 +168,10 @@ shifted-instrᵍ d (instr-ctrl (c-branch-tag-zero t))     p p′ fs fs' a sh@(lo
 shifted-instrᵍ d instr-call-closure                     p p′ fs fs' a sh =
   shifted-call-closureᵍ d p p′ fs fs' a sh
 shifted-instrᵍ d (instr-reg-op (r-sigop si as o))       p p′ fs fs' _ sh = shifted-straight d (instr-reg-op (r-sigop si as o)) fs fs' sh
-shifted-instrᵍ d (instr-free-chain k)                   p p′ fs fs' _ sh = shifted-straight d (instr-free-chain k) fs fs' sh
-shifted-instrᵍ d (instr-ctrl (c-branch-reg r z t))      p p′ fs fs' a sh@(lo , _) =
+shifted-instrᵍ d (instr-free-chain k cf cl)                   p p′ fs fs' _ sh = shifted-straight d (instr-free-chain k cf cl) fs fs' sh
+shifted-instrᵍ d (instr-ctrl (c-branch-reg r z t))      p p′ fs fs' a sh@(lo , la , _) =
   shifted-test d t p p′ _ _ fs fs' sh
-    (cong (λ L → polar z (reg-test L r)) lo) a
+    (cong₂ (λ A L → polar z (reg-test A L r)) la lo) a
 
 ------------------------------------------------------------------------
 -- The routines' names: apart by size, and an alloc's from a free's
@@ -207,26 +219,26 @@ alloc≢free k k′ e = a≢f (head-char (trans (sym (toList-++ "a" (showNat k))
 site-same : ∀ {i′ j} → j ≡ site-call i′ → (∀ f → j ≡ instr-ctrl (c-call-fn f) → Data.Empty.⊥) → i′ ≡ j
 site-same {i′} {j} e nc = go (heapOpView i′) e
   where go : ∀ {x} → HeapOpView x → j ≡ site-call x → x ≡ j
-        go (ho-alloc k) e′ = ⊥-elim (nc _ e′)
+        go (ho-alloc r k) e′ = ⊥-elim (nc _ e′)
         go (ho-free k)  e′ = ⊥-elim (nc _ e′)
-        go (ho-chain k) e′ = sym e′
+        go (ho-chain k _ _) e′ = sym e′
         go (ho-none h)  e′ = trans (sym (site-none h)) (sym e′)
 
 -- a site, called, is no label and no entry
 label-site : ∀ i → label-of? (site-call i) ≡ label-of? i
 label-site i = go (heapOpView i)
   where go : ∀ {i} → HeapOpView i → label-of? (site-call i) ≡ label-of? i
-        go (ho-alloc k) = refl
+        go (ho-alloc r k) = refl
         go (ho-free k)  = refl
-        go (ho-chain k) = refl
+        go (ho-chain k _ _) = refl
         go {i} (ho-none h) = cong label-of? (site-none h)
 
 entry-site : ∀ i → entry-of? (site-call i) ≡ entry-of? i
 entry-site i = go (heapOpView i)
   where go : ∀ {i} → HeapOpView i → entry-of? (site-call i) ≡ entry-of? i
-        go (ho-alloc k) = refl
+        go (ho-alloc r k) = refl
         go (ho-free k)  = refl
-        go (ho-chain k) = refl
+        go (ho-chain k _ _) = refl
         go {i} (ho-none h) = cong entry-of? (site-none h)
 
 ------------------------------------------------------------------------
@@ -336,7 +348,7 @@ fl-routines (k ∷ ks) m i = fl-routines ks m (suc (suc (suc (suc (suc (suc i)))
 ft-routines : ∀ ks e i → NotR e → ft-go (prim-routines ks) e i ≡ nothing
 ft-routines []       e i _  = refl
 ft-routines (k ∷ ks) e i nr =
-  trans (cong (λ b → ft-match b (instr-alloc-heap k ∷ instr-ctrl (c-ret 0) ∷ instr-ctrl (c-entry (e-fn (free-fn k)) 0)
+  trans (cong (λ b → ft-match b (instr-alloc-heap Output k ∷ instr-ctrl (c-ret 0) ∷ instr-ctrl (c-entry (e-fn (free-fn k)) 0)
                                  ∷ instr-free-heap k ∷ instr-ctrl (c-ret 0) ∷ prim-routines ks) e i)
               (miss-E (e-fn (alloc-fn k)) e (proj₁ (nr k))))
     (trans (cong (λ b → ft-match b (instr-free-heap k ∷ instr-ctrl (c-ret 0) ∷ prim-routines ks) e (suc (suc (suc i))))
@@ -383,12 +395,12 @@ ft-alloc []        k () rest i
 ft-alloc (k′ ∷ ks) k mem rest i = by (k′ ≡ᵇ k) refl
   where
     by : ∀ c → (k′ ≡ᵇ k) ≡ c → ft-go (prim-routines (k′ ∷ ks) ++ rest) (e-fn (alloc-fn k)) i ≡ just (i + rpos-at c ks k)
-    by true  e = trans (cong (λ z → ft-match z (instr-alloc-heap k′ ∷ instr-ctrl (c-ret 0) ∷ instr-ctrl (c-entry (e-fn (free-fn k′)) 0)
+    by true  e = trans (cong (λ z → ft-match z (instr-alloc-heap Output k′ ∷ instr-ctrl (c-ret 0) ∷ instr-ctrl (c-entry (e-fn (free-fn k′)) 0)
                                                  ∷ instr-free-heap k′ ∷ instr-ctrl (c-ret 0) ∷ prim-routines ks ++ rest) (e-fn (alloc-fn k)) i)
                                (trans (cong (λ z → e-fn (alloc-fn z) ≡ᵇᴱ e-fn (alloc-fn k)) (≡ᵇ⇒≡ k′ k (subst Data.Bool.T (sym e) tt))) (≡ᵇᴱ-refl (e-fn (alloc-fn k)))))
                          (cong just (sym (Data.Nat.Properties.+-identityʳ i)))
     by false e =
-      trans (cong (λ z → ft-match z (instr-alloc-heap k′ ∷ instr-ctrl (c-ret 0) ∷ instr-ctrl (c-entry (e-fn (free-fn k′)) 0)
+      trans (cong (λ z → ft-match z (instr-alloc-heap Output k′ ∷ instr-ctrl (c-ret 0) ∷ instr-ctrl (c-entry (e-fn (free-fn k′)) 0)
                                       ∷ instr-free-heap k′ ∷ instr-ctrl (c-ret 0) ∷ prim-routines ks ++ rest) (e-fn (alloc-fn k)) i)
                   (miss-E (e-fn (alloc-fn k′)) (e-fn (alloc-fn k)) (λ q → ne-of e (alloc-fn-inj {k′} {k} (e-fn-inj {alloc-fn k′} {alloc-fn k} q)))))
         (trans (cong (λ z → ft-match z (instr-free-heap k′ ∷ instr-ctrl (c-ret 0) ∷ prim-routines ks ++ rest) (e-fn (alloc-fn k)) (suc (suc (suc i))))
@@ -408,14 +420,14 @@ ft-free (k′ ∷ ks) k mem rest i = by (k′ ≡ᵇ k) refl
     e-fn-inj refl = refl
     by : ∀ c → (k′ ≡ᵇ k) ≡ c → ft-go (prim-routines (k′ ∷ ks) ++ rest) (e-fn (free-fn k)) i ≡ just (suc (suc (suc (i + rpos-at c ks k))))
     by true  e =
-      trans (cong (λ z → ft-match z (instr-alloc-heap k′ ∷ instr-ctrl (c-ret 0) ∷ instr-ctrl (c-entry (e-fn (free-fn k′)) 0)
+      trans (cong (λ z → ft-match z (instr-alloc-heap Output k′ ∷ instr-ctrl (c-ret 0) ∷ instr-ctrl (c-entry (e-fn (free-fn k′)) 0)
                                       ∷ instr-free-heap k′ ∷ instr-ctrl (c-ret 0) ∷ prim-routines ks ++ rest) (e-fn (free-fn k)) i)
                   (miss-E (e-fn (alloc-fn k′)) (e-fn (free-fn k)) (λ q → alloc≢free k′ k (e-fn-inj {alloc-fn k′} {free-fn k} q))))
         (trans (cong (λ z → ft-match z (instr-free-heap k′ ∷ instr-ctrl (c-ret 0) ∷ prim-routines ks ++ rest) (e-fn (free-fn k)) (suc (suc (suc i))))
                      (trans (cong (λ z → e-fn (free-fn z) ≡ᵇᴱ e-fn (free-fn k)) (≡ᵇ⇒≡ k′ k (subst Data.Bool.T (sym e) tt))) (≡ᵇᴱ-refl (e-fn (free-fn k)))))
                (cong (λ z → just (suc (suc (suc z)))) (sym (Data.Nat.Properties.+-identityʳ i))))
     by false e =
-      trans (cong (λ z → ft-match z (instr-alloc-heap k′ ∷ instr-ctrl (c-ret 0) ∷ instr-ctrl (c-entry (e-fn (free-fn k′)) 0)
+      trans (cong (λ z → ft-match z (instr-alloc-heap Output k′ ∷ instr-ctrl (c-ret 0) ∷ instr-ctrl (c-entry (e-fn (free-fn k′)) 0)
                                       ∷ instr-free-heap k′ ∷ instr-ctrl (c-ret 0) ∷ prim-routines ks ++ rest) (e-fn (free-fn k)) i)
                   (miss-E (e-fn (alloc-fn k′)) (e-fn (free-fn k)) (λ q → alloc≢free k′ k (e-fn-inj {alloc-fn k′} {free-fn k} q))))
         (trans (cong (λ z → ft-match z (instr-free-heap k′ ∷ instr-ctrl (c-ret 0) ∷ prim-routines ks ++ rest) (e-fn (free-fn k)) (suc (suc (suc i))))
@@ -427,7 +439,7 @@ ft-free (k′ ∷ ks) k mem rest i = by (k′ ≡ᵇ k) refl
 record Routines (prog : AbstractTrace) (r k : ℕ) : Set where
   field
     at-ae : fetch prog r ≡ just (instr-ctrl (c-entry (e-fn (alloc-fn k)) 0))
-    at-a  : fetch prog (suc r) ≡ just (instr-alloc-heap k)
+    at-a  : fetch prog (suc r) ≡ just (instr-alloc-heap Output k)
     at-ar : fetch prog (suc (suc r)) ≡ just (instr-ctrl (c-ret 0))
     at-fe : fetch prog (suc (suc (suc r))) ≡ just (instr-ctrl (c-entry (e-fn (free-fn k)) 0))
     at-f  : fetch prog (suc (suc (suc (suc r)))) ≡ just (instr-free-heap k)
@@ -462,7 +474,7 @@ clear0 m f = extensionality (λ f′ → extensionality (λ k′ → clear-aux0 
 
 data RouI (ks : List ℕ) : AbstractInstr → Set where
   ri-ae : ∀ k → k ∈ ks → RouI ks (instr-ctrl (c-entry (e-fn (alloc-fn k)) 0))
-  ri-a  : ∀ k → k ∈ ks → RouI ks (instr-alloc-heap k)
+  ri-a  : ∀ k → k ∈ ks → RouI ks (instr-alloc-heap Output k)
   ri-r  : RouI ks (instr-ctrl (c-ret 0))
   ri-fe : ∀ k → k ∈ ks → RouI ks (instr-ctrl (c-entry (e-fn (free-fn k)) 0))
   ri-f  : ∀ k → k ∈ ks → RouI ks (instr-free-heap k)
@@ -583,9 +595,9 @@ module Out (ks : List ℕ) (b rsv : ℕ) (T : AbstractTrace) where
   -- return reach the program's own step, shifted (the entry's clear of no slot
   -- changes nothing; the return leaves the frame the call entered)
   alloc-site : ∀ (fs fs′ : FlatState) (q k : ℕ) → k ∈ ks
-             → Shifted d fs′ fs → fpc fs ≡ suc q → fetch T q ≡ just (instr-alloc-heap k)
+             → Shifted d fs′ fs → fpc fs ≡ suc q → fetch T q ≡ just (instr-alloc-heap Output k)
              → LocState.halted (floc fs) ≡ false → flink fs ≡ nothing
-             → Σ FlatState λ fs″ → Σ (FlatSteps P′ 4 fs′ fs″) λ c → (chain-events c ≡ []) × Shifted d fs″ (flat-exec-instr (instr-alloc-heap k) P fs)
+             → Σ FlatState λ fs″ → Σ (FlatSteps P′ 4 fs′ fs″) λ c → (chain-events c ≡ []) × Shifted d fs″ (flat-exec-instr (instr-alloc-heap Output k) P fs)
   alloc-site fs fs′ q k mem sh@(lo , al , pc , rt , lk , cl) pq ft h lk0 =
     s₄ , (h₀ , f₀) ∷ subst (λ mj → FlatSteps P′ 3 (do-call-at mj fs′) s₄) (sym (find-alloc k mem)) run
        , ce-subst (λ mj → do-call-at mj fs′) (sym (find-alloc k mem)) run , shifted
@@ -599,17 +611,17 @@ module Out (ks : List ℕ) (b rsv : ℕ) (T : AbstractTrace) where
       s₁ s₂ s₃ s₄ : FlatState
       s₁ = do-call-at (just (rp k)) fs′
       s₂ = flat-exec-instr (instr-ctrl (c-entry (e-fn (alloc-fn k)) 0)) P′ s₁
-      s₃ = flat-exec-instr (instr-alloc-heap k) P′ s₂
+      s₃ = flat-exec-instr (instr-alloc-heap Output k) P′ s₂
       s₄ = flat-exec-instr (instr-ctrl (c-ret 0)) P′ s₃
       run : FlatSteps P′ 3 s₁ s₄
       run = (h₀ , at-ae) ∷ (h₀ , at-a) ∷ (h₀ , at-ar) ∷ []
-      lo′ : floc s₄ ≡ floc (flat-exec-instr (instr-alloc-heap k) P fs)
-      lo′ = trans (cong (λ m → proj₁ (AbstractExec.exec-abstract {FS} (instr-alloc-heap k) (record (floc fs′) { stackMem = m }) (falloc fs′)))
+      lo′ : floc s₄ ≡ floc (flat-exec-instr (instr-alloc-heap Output k) P fs)
+      lo′ = trans (cong (λ m → proj₁ (AbstractExec.exec-abstract {FS} (instr-alloc-heap Output k) (record (floc fs′) { stackMem = m }) (falloc fs′)))
                         (clear0 (LocState.stackMem (floc fs′)) _))
-                  (cong₂ (λ L A → proj₁ (AbstractExec.exec-abstract {FS} (instr-alloc-heap k) L A)) lo al)
-      al′ : falloc s₄ ≡ falloc (flat-exec-instr (instr-alloc-heap k) P fs)
-      al′ = cong₂ (λ L A → proj₂ (AbstractExec.exec-abstract {FS} (instr-alloc-heap k) L A)) lo al
-      shifted : Shifted d s₄ (flat-exec-instr (instr-alloc-heap k) P fs)
+                  (cong₂ (λ L A → proj₁ (AbstractExec.exec-abstract {FS} (instr-alloc-heap Output k) L A)) lo al)
+      al′ : falloc s₄ ≡ falloc (flat-exec-instr (instr-alloc-heap Output k) P fs)
+      al′ = cong₂ (λ L A → proj₂ (AbstractExec.exec-abstract {FS} (instr-alloc-heap Output k) L A)) lo al
+      shifted : Shifted d s₄ (flat-exec-instr (instr-alloc-heap Output k) P fs)
       shifted = lo′ , al′ , trans (cong suc pc) (sym (+-suc d (fpc fs))) , rt , sym (cong (Data.Maybe.map (d +_)) lk0) , cl
 
   -- ★ A FREE, CALLED: as an allocation, the free's gate passed at the program's state
@@ -666,14 +678,14 @@ module Out (ks : List ℕ) (b rsv : ℕ) (T : AbstractTrace) where
   -- what a plain instruction looks up agrees, up to `d`: no jump of the program's
   -- targets the skip label, and no call of its names a routine
   agree : ∀ i → (∀ m → JumpsTo i m → ¬ skip-label ≡ m)
-        → (∀ f → i ≡ instr-ctrl (c-call-fn f) → NotR (e-fn f))
+        → (∀ f → FnCall i f → NotR (e-fn f))
         → Agree d i P′ P
   agree (instr-load s r)                     nj nc = tt
   agree (instr-store r q)                    nj nc = tt
   agree instr-call-closure                 nj nc = λ tg → find-entry-out (e-thunk tg) (λ k → (λ ()) , (λ ()))
   agree (instr-sigop si)                      nj nc = tt
   agree instr-save-closure-reg                nj nc = tt
-  agree (instr-alloc-heap k)                  nj nc = tt
+  agree (instr-alloc-heap ar k)                  nj nc = tt
   agree (instr-reg-op op)                     nj nc = tt
   agree (instr-free-heap k)                   nj nc = tt
   agree (instr-room k)                        nj nc = tt
@@ -681,9 +693,15 @@ module Out (ks : List ℕ) (b rsv : ℕ) (T : AbstractTrace) where
   agree (instr-ctrl (c-jmp m))             nj nc = find-label-out m (nj m (inj₁ refl))
   agree (instr-ctrl (c-branch-tag-zero m)) nj nc = find-label-out m (nj m (inj₂ (inj₁ refl)))
   agree (instr-ctrl (c-branch-reg r z m))  nj nc = find-label-out m (nj m (inj₂ (inj₂ (r , z , refl))))
-  agree (instr-free-chain k)                  nj nc = tt
+  agree (instr-free-chain k cf cl)                  nj nc = tt
   agree (instr-ctrl (c-entry e b))            nj nc = tt
-  agree (instr-ctrl (c-call-fn f))         nj nc = find-entry-out (e-fn f) (nc f refl)
+  agree (instr-ctrl (c-call-fn f))         nj nc = find-entry-out (e-fn f) (nc f fc-fn)
+  agree (instr-ctrl (c-call-top f))        nj nc = find-entry-out (e-fn f) (nc f fc-top)
+  agree (instr-ctrl (c-push r))               nj nc = tt
+  agree (instr-ctrl (c-keep r))               nj nc = tt
+  agree (instr-ctrl (c-push-at r k))          nj nc = tt
+  agree (instr-ctrl (c-pop r))                nj nc = tt
+  agree (instr-list k)                        nj nc = tt
   agree (instr-ctrl (c-ret b))                nj nc = tt
   agree (instr-ctrl (c-start b rsv))              nj nc = tt
   agree (instr-ctrl c-leave)                  nj nc = tt
@@ -693,7 +711,7 @@ module Out (ks : List ℕ) (b rsv : ℕ) (T : AbstractTrace) where
              → Shifted d fs′ fs → fpc fs ≡ suc q → fetch T q ≡ just i → site-call i ≡ i
              → LocState.halted (floc fs) ≡ false
              → (∀ m → JumpsTo i m → ¬ skip-label ≡ m)
-             → (∀ f → i ≡ instr-ctrl (c-call-fn f) → NotR (e-fn f))
+             → (∀ f → FnCall i f → NotR (e-fn f))
              → FlatSteps P′ 1 fs′ (flat-exec-instr i P′ fs′) × Shifted d (flat-exec-instr i P′ fs′) (flat-exec-instr i P fs)
   plain-step fs fs′ q i sh@(lo , al , pc , rt , lk , cl) pq ft e h nj nc =
       ((trans (cong LocState.halted lo) h
@@ -773,9 +791,11 @@ module Out (ks : List ℕ) (b rsv : ℕ) (T : AbstractTrace) where
              (g-link : ∀ {fs i} → Good fs → fetch P (fpc fs) ≡ just i → (∀ e bb → ¬ i ≡ instr-ctrl (c-entry e bb)) → flink fs ≡ nothing)
              (g-nf   : ∀ {fs i} → Good fs → LocState.halted (floc fs) ≡ false → fetch P (fpc fs) ≡ just i
                      → LocState.faulted (floc (flat-exec-instr i P fs)) ≡ false)
-             (sz     : ∀ q k → (fetch T q ≡ just (instr-alloc-heap k)) ⊎ (fetch T q ≡ just (instr-free-heap k)) → k ∈ ks)
+             (sz     : ∀ q k → (Σ AbstractReg λ ar → fetch T q ≡ just (instr-alloc-heap ar k)) ⊎ (fetch T q ≡ just (instr-free-heap k)) → k ∈ ks)
              (nj     : ∀ q i m → fetch T q ≡ just i → JumpsTo i m → ¬ skip-label ≡ m)
-             (nc     : ∀ q i f → fetch T q ≡ just i → i ≡ instr-ctrl (c-call-fn f) → NotR (e-fn f))
+             (nc     : ∀ q i f → fetch T q ≡ just i → FnCall i f → NotR (e-fn f))
+             -- (plan 0.159) by call, an allocation writes Output, the routine's (Emit's `alloc-any` false)
+             (out    : ∀ q r k → fetch T q ≡ just (instr-alloc-heap r k) → r ≡ Output)
              where
 
     private
@@ -802,8 +822,8 @@ module Out (ks : List ℕ) (b rsv : ℕ) (T : AbstractTrace) where
               , subst (_≤ flat-ctrls (N + m′) P′ fs′) (sym (ct-unfold n P fs h f))
                   (subst (ctrl-of i + flat-ctrls n P (flat-exec-instr i P fs) ≤_) (sym (flat-ctrls-steps c m′)) (≤-+ cc ec))
 
-        not-entry-a : ∀ k → ∀ e bb → ¬ instr-alloc-heap k ≡ instr-ctrl (c-entry e bb)
-        not-entry-a k e bb ()
+        not-entry-a : ∀ r k → ∀ e bb → ¬ instr-alloc-heap r k ≡ instr-ctrl (c-entry e bb)
+        not-entry-a r k e bb ()
         not-entry-f : ∀ k → ∀ e bb → ¬ instr-free-heap k ≡ instr-ctrl (c-entry e bb)
         not-entry-f k e bb ()
 
@@ -817,17 +837,20 @@ module Out (ks : List ℕ) (b rsv : ℕ) (T : AbstractTrace) where
             fP : ∀ {j} → fetch T q ≡ just j → fetch P (fpc fs) ≡ just j
             fP e = trans (cong (fetch P) pq) e
             view : ∀ {j} → HeapOpView j → fetch T q ≡ just j → Σ ℕ λ m → Same m fs′ (suc n) fs
-            view (ho-alloc k) e =
-              let (fs″ , c , ce , sh′) = alloc-site fs fs′ q k (sz q k (inj₁ e)) sh pq e h (g-link G (fP e) (not-entry-a k))
+            -- (the allocation writes Output: `out`)
+            alloc-at : ∀ {r} k → r ≡ Output → fetch T q ≡ just (instr-alloc-heap r k) → Σ ℕ λ m → Same m fs′ (suc n) fs
+            alloc-at k refl e =
+              let (fs″ , c , ce , sh′) = alloc-site fs fs′ q k (sz q k (inj₁ (Output , e))) sh pq e h (g-link G (fP e) (not-entry-a Output k))
               in go h (fP e) c ce z≤n sh′
+            view (ho-alloc r k) e = alloc-at k (out q r k e) e
             view (ho-free k) e =
               let g = gate-true (gate-ok (instr-free-heap k) (floc fs) (falloc fs)) (instr-free-heap k) fs (g-nf G h (fP e))
                   (fs″ , c , ce , sh′) = free-site fs fs′ q k (sz q k (inj₂ e)) sh pq e h (g-link G (fP e) (not-entry-f k)) g
               in go h (fP e) c ce z≤n sh′
-            view (ho-chain k) e =
-              let (c , sh′) = plain-step fs fs′ q (instr-free-chain k) sh pq e refl h (λ m w → nj q _ m e w) (λ f w → nc q _ f e w)
-              in go h (fP e) c (trans (Data.List.Properties.++-identityʳ _) (cong (λ L → FlatEventTrace.ev-of-loc {FS} (instr-free-chain k) L) lo))
-                    (subst (_≤ ctrl-of (instr-free-chain k) + 0) refl (Data.Nat.Properties.m≤m+n (ctrl-of (instr-free-chain k)) 0)) sh′
+            view (ho-chain k cf cl) e =
+              let (c , sh′) = plain-step fs fs′ q (instr-free-chain k cf cl) sh pq e refl h (λ m w → nj q _ m e w) (λ f w → nc q _ f e w)
+              in go h (fP e) c (trans (Data.List.Properties.++-identityʳ _) (cong (λ L → FlatEventTrace.ev-of-loc {FS} (instr-free-chain k cf cl) L) lo))
+                    (subst (_≤ ctrl-of (instr-free-chain k cf cl) + 0) refl (Data.Nat.Properties.m≤m+n (ctrl-of (instr-free-chain k cf cl)) 0)) sh′
             view {j} (ho-none hn) e =
               let (c , sh′) = plain-step fs fs′ q j sh pq e (site-none hn) h (λ m w → nj q j m e w) (λ f w → nc q j f e w)
               in go h (fP e) c (trans (Data.List.Properties.++-identityʳ _) (cong (λ L → FlatEventTrace.ev-of-loc {FS} j L) lo))
@@ -879,15 +902,18 @@ module Out (ks : List ℕ) (b rsv : ℕ) (T : AbstractTrace) where
             ft = trans (sym (cong (fetch P) e)) f
             view : ∀ {j} → HeapOpView j → fetch T q ≡ just j → fetch P (fpc fs) ≡ just j
                  → Σ ℕ λ N → Σ FlatState λ fs″ → FlatSteps P′ (suc N) fs′ fs″ × Shifted d fs″ (flat-exec-instr j P fs)
-            view (ho-alloc k) t fP =
-              let (fs″ , c , _ , sh′) = alloc-site fs fs′ q k (sz q k (inj₁ t)) sh e t h (g-link G fP (λ e′ bb ()))
+            alloc-at : ∀ {r} k → r ≡ Output → fetch T q ≡ just (instr-alloc-heap r k) → fetch P (fpc fs) ≡ just (instr-alloc-heap r k)
+                     → Σ ℕ λ N → Σ FlatState λ fs″ → FlatSteps P′ (suc N) fs′ fs″ × Shifted d fs″ (flat-exec-instr (instr-alloc-heap r k) P fs)
+            alloc-at k refl t fP =
+              let (fs″ , c , _ , sh′) = alloc-site fs fs′ q k (sz q k (inj₁ (Output , t))) sh e t h (g-link G fP (λ e′ bb ()))
               in 3 , fs″ , c , sh′
+            view (ho-alloc r k) t fP = alloc-at k (out q r k t) t fP
             view (ho-free k) t fP =
               let g = gate-true (gate-ok (instr-free-heap k) (floc fs) (falloc fs)) (instr-free-heap k) fs (g-nf G h fP)
                   (fs″ , c , _ , sh′) = free-site fs fs′ q k (sz q k (inj₂ t)) sh e t h (g-link G fP (λ e′ bb ())) g
               in 3 , fs″ , c , sh′
-            view (ho-chain k) t fP =
-              let (c , sh′) = plain-step fs fs′ q (instr-free-chain k) sh e t refl h (λ m w → nj q _ m t w) (λ f′ w → nc q _ f′ t w)
+            view (ho-chain k cf cl) t fP =
+              let (c , sh′) = plain-step fs fs′ q (instr-free-chain k cf cl) sh e t refl h (λ m w → nj q _ m t w) (λ f′ w → nc q _ f′ t w)
               in 0 , _ , c , sh′
             view {j} (ho-none hn) t fP =
               let (c , sh′) = plain-step fs fs′ q j sh e t (site-none hn) h (λ m w → nj q j m t w) (λ f′ w → nc q j f′ t w)

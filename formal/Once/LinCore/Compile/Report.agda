@@ -37,7 +37,7 @@ open import Once.SourcePath using (SrcPath; showPath)
 open import Once.LinCore.Image.Machine fmt bw using (BSig; Key; kfold; kbfold)
 open import Once.LinCore.Image.Universe fmt bw using (Univ; allK; AKey)
 open import Once.LinCore.VCode.Compile.Lower fmt bw using (verdictOf)
-open import Once.LinCore.CoreOpt.Recognise.Verdict fmt using (Verdict; showVerdict)
+open import Once.LinCore.CoreOpt.Recognise.Verdict fmt using (Verdict; general; showVerdict)
 
 ------------------------------------------------------------------------
 -- 1. Lines, from the image's keys
@@ -46,13 +46,15 @@ open import Once.LinCore.CoreOpt.Recognise.Verdict fmt using (Verdict; showVerdi
 data Own : Set where
   owned borrowed : Own
 
--- one decided fold block: where it came from, whether it owns its input, its verdict
+-- one decided fold block: where it came from, whether it owns its input, its verdict, whether it has a loop form
+-- (`Lower.loopFun`, plan 0.159 C: most folds no arm takes have one)
 record Line : Set where
   constructor line
   field
     path    : SrcPath
     own     : Own
     verdict : Verdict
+    looped  : Bool
 
 -- a fold key's place (`nothing`: not a fold's key)
 placeOf : ∀ {σ} → Key σ → Maybe (SrcPath × Own)
@@ -61,27 +63,28 @@ placeOf (kbfold {at = pa} _ _ _ _) = just (pa , borrowed)
 {-# CATCHALL #-}
 placeOf _                          = nothing
 
-lineOf : Maybe (SrcPath × Own) → Maybe Verdict → Maybe Line
-lineOf (just (pa , o)) (just v) = just (line pa o v)
+lineOf : Maybe (SrcPath × Own) → Maybe Verdict → Bool → Maybe Line
+lineOf (just (pa , o)) (just v) b = just (line pa o v b)
 {-# CATCHALL #-}
-lineOf _               _        = nothing
+lineOf _               _        b = nothing
 
 -- ★ a key's line: its place and `verdictOf κ`, what `blockFun` decided it by
-foldLine : AKey → Maybe Line
-foldLine (_ , κ) = lineOf (placeOf κ) (verdictOf κ)
+foldLine : AKey → Bool → Maybe Line
+foldLine (_ , κ) b = lineOf (placeOf κ) (verdictOf κ) b
 
 private
   consM : Maybe Line → List Line → List Line
   consM (just l) ls = l ∷ ls
   consM nothing  ls = ls
 
-linesOf : List AKey → List Line
-linesOf []       = []
-linesOf (k ∷ ks) = consM (foldLine k) (linesOf ks)
+linesOf : List AKey → List Bool → List Line
+linesOf []       bs       = []
+linesOf (k ∷ ks) []       = consM (foldLine k false) (linesOf ks [])
+linesOf (k ∷ ks) (b ∷ bs) = consM (foldLine k b) (linesOf ks bs)
 
 -- ★ the report's lines: the image's keys' (in the universe's order)
-foldLines : Univ → List Line
-foldLines U = linesOf (allK U)
+foldLines : Univ → List Bool → List Line
+foldLines U bs = linesOf (allK U) bs
 
 ------------------------------------------------------------------------
 -- 2. Each fold block gives a line, and each line is a block's
@@ -107,9 +110,15 @@ showOwn : Own → String
 showOwn owned    = "owned"
 showOwn borrowed = "borrowed"
 
+-- what no arm takes, in a loop all the same
+showLoop : Verdict → Bool → String
+showLoop (general r) true = ", in a loop"
+{-# CATCHALL #-}
+showLoop v           b    = ""
+
 -- `fold PATH owned|borrowed VERDICT`
 showLine : Line → String
-showLine (line pa o v) = "fold " ++ showPath pa ++ " " ++ showOwn o ++ " " ++ showVerdict v
+showLine (line pa o v b) = "fold " ++ showPath pa ++ " " ++ showOwn o ++ " " ++ showVerdict v ++ showLoop v b
 
 private
   -- into a list sorted bytewise (code points: UTF-8's byte order), a duplicate dropped
@@ -125,5 +134,5 @@ private
   sortUniq (x ∷ xs) = insertS x (sortUniq xs)
 
 -- ★ the report: a header, then one line per distinct `(path, ownership, verdict)`, sorted
-reportText : Univ → String
-reportText U = concat ("# once --report 1\n" ∷ map (λ s → s ++ "\n") (sortUniq (map showLine (foldLines U))))
+reportText : Univ → List Bool → String
+reportText U bs = concat ("# once --report 1\n" ∷ map (λ s → s ++ "\n") (sortUniq (map showLine (foldLines U bs))))

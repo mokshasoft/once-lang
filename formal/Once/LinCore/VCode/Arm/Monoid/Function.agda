@@ -49,6 +49,7 @@ open import Once.LinCore.CoreOpt.Recognise.Entry using (Gen; g-head; g-lit)
 open import Once.LinCore.VCode.Compile.Lower fmt bw using (module Lowering)
 open import Once.LinCore.VCode.Arm.Monoid.Loop fmt ans bw using (module L; nm-ne)
 open import Once.LinCore.VCode.Arm.Monoid.Body fmt ans bw using (module B)
+import Once.LinCore.VCode.Machine.Leave
 import Once.LinCore.VCode.Sim.Names
 import Once.LinCore.VCode.Machine.LoadCell
 import Once.LinCore.VCode.Emit.RegisterSigop
@@ -59,12 +60,13 @@ open import Data.List.Membership.Propositional using (_∈_)
 module C {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S) ∈ Univ.cts U) (wordOf : ∀ {b} → ⟦ b ⟧b → StoredValue FS)
          (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → ℕ) (P : List (VFun ℕ)) where
   open Rel {FS} U wordOf using (W; cellPtr)
-  open Step {FS} {ℕ} Data.Nat._≟_ ldConst using (Env; Mem; mem; module Mem; run; set; sets; gets; outOf; opRun; faultM)
+  open Step {FS} {ℕ} Data.Nat._≟_ ldConst using (Env; Mem; mem; module Mem; run; set; sets; gets; outOf; vopRun; faultM)
+  open Once.LinCore.VCode.Machine.Leave fmt {FS} ldConst fr using (leaveM-ok)
   open Machine {FS} {ℕ} Data.Nat._≟_ ldConst fr using (VState; vstate; stepS; stepsS; blockAt; findFn; Susp; susp; ∅; enterM; leaveM)
   open Once.LinCore.VCode.Sim.Names.N fmt ans bw {FS} ldConst using (set-miss; set-hit)
   open Once.LinCore.VCode.Machine.LoadCell.L fmt ans bw {FS} U ncty wordOf ldConst fr P using (step-run)
   open Once.LinCore.VCode.Emit.RegisterSigop fmt {FS} using (module RegAns)
-  open RegAns ldConst using (RegEx; rAns)
+  open RegAns ldConst using (RegX; rAns)
   open Lowering U ncty using (genEntry)
   open L {FS} U ncty wordOf ldConst fr P
   open B {FS} U ncty wordOf ldConst fr P
@@ -118,7 +120,7 @@ module C {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ
 
   module Fn (s : Sig) (hFirst : Bool) (wE : ℕ) (u : ℤ) (g : Gen) (IntW : W → Set) (fsF : ℕ)
             (rx : ∀ h a m → IntW h → IntW a → LocState.halted (Mem.loc m) ≡ false → AllocState.frame-slots (Mem.alloc m) ≡ fsF
-                → RegEx s (argsOf hFirst h a) m)
+                → RegX s (argsOf hFirst h a) m)
             (rint : ∀ h a → IntW h → IntW a → IntW (rAns s (argsOf hFirst h a)))
             -- a literal's word, and that its load keeps the machine
             (litW : ∀ {b} → Lit b → W)
@@ -171,7 +173,7 @@ module C {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ
         h₁ = Kept.k-hlt K₁
         ws = argsOf hFirst (litW {int} c′) a
         X  = rx (litW {int} c′) a m₁ (ilit c′) ia h₁ (trans (cong AllocState.frame-slots (Kept.k-al K₁)) al)
-        m₂ = proj₂ (opRun s ws 1 m₁)
+        m₂ = proj₂ (vopRun s ws 1 m₁)
 
     -- ★ the nil block: the `ret` at the unit, else the add of the constant
     nilRun : ∀ b c′ (e : Env) m {a} → e a₂ ≡ just a → IntW a → LocState.halted (Mem.loc m) ≡ false
@@ -368,24 +370,13 @@ module C {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ
              (cong (λ q → Machine.callS {FS} {ℕ} Data.Nat._≟_ ldConst fr σ q ws c rs) ef))
     where σ = vstate frm bl (vcall f as rs ⨾ c) e m st
 
-  private
-    ≡ᵇ-refl : ∀ r → (r Data.Nat.≡ᵇ r) ≡ true
-    ≡ᵇ-refl zero    = refl
-    ≡ᵇ-refl (suc r) = ≡ᵇ-refl r
-
-  -- the return's gate passes when the frame in force is the function's
-  leaveM-ok : ∀ b m → AllocState.frame-slots (Mem.alloc m) ≡ b → leaveM b m ≡ mem (Mem.loc m) (FlatMachine.leave-frame {FS} (Mem.alloc m))
-  leaveM-ok b m fs = cong (λ t → if t then mem (Mem.loc m) (FlatMachine.leave-frame {FS} (Mem.alloc m)) else faultM m)
-                          (trans (cong (b Data.Nat.≡ᵇ_) fs) (≡ᵇ-refl b))
-    where open Data.Bool using (if_then_else_)
-
   -- the cells, seen from the callee's frame (the frame changes none of their facts)
   cells-enter : ∀ {k n al is} → Cells k al is → Cells k (FlatMachine.grow-frame {FS} n (FlatMachine.enter-call {FS} al)) is
   cells-enter C = record { c-live = Cells.c-live C ; c-pos = Cells.c-pos C ; c-uniq = Cells.c-uniq C ; c-below = Cells.c-below C }
 
   module Call (s : Sig) (hFirst : Bool) (wE : ℕ) (u : ℤ) (g : Gen) (IntW : W → Set) (F : VFun ℕ)
               (rx : ∀ h a m → IntW h → IntW a → LocState.halted (Mem.loc m) ≡ false → AllocState.frame-slots (Mem.alloc m) ≡ fr F
-                  → RegEx s (argsOf hFirst h a) m)
+                  → RegX s (argsOf hFirst h a) m)
               (rint : ∀ h a → IntW h → IntW a → IntW (rAns s (argsOf hFirst h a)))
               (litW : ∀ {b} → Lit b → W)
               (lit-out  : ∀ {b} (v : Lit b) m → LocState.halted (Mem.loc m) ≡ false → outOf (run (ldConst v) m) ≡ litW v)
@@ -424,7 +415,7 @@ module C {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ
           (trans (steps-+ N₁ 1 σ₁)
             (trans (cong (stepsS P 1) (trans (cong (λ cd → stepsS P N₁ (vstate (fr F) (VFun.blocks F) cd eP mE stF)) eF) (proj₁ (proj₂ (proj₂ (proj₂ FR))))))
               (trans (ret-step (fr F) (VFun.blocks F) _ e′ m′ frm₀ bl₀ e₀ cK (r ∷ []) st₀ (proj₁ (proj₂ (proj₂ (proj₂ (proj₂ FR))))) (Freed.f-hlt FD))
-                     (cong (vstate frm₀ bl₀ cK (set e₀ r (Answer (map gen hs))) ◇ st₀) (leaveM-ok (fr F) m′ fsm)))))
+                     (cong (vstate frm₀ bl₀ cK (set e₀ r (Answer (map gen hs))) ◇ st₀) (leaveM-ok (fr F) m′ mkm fsm)))))
       , record { f-miss = Freed.f-miss FD ; f-hit = Freed.f-hit FD ; f-M = Freed.f-M FD
                ; f-al = cong (FlatMachine.leave-frame {FS}) (Freed.f-al FD) ; f-M-miss = Freed.f-M-miss FD
                ; f-hlt = Freed.f-hlt FD ; f-log = Freed.f-log FD }
@@ -449,4 +440,6 @@ module C {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ
         FD = proj₁ (proj₂ (proj₂ (proj₂ (proj₂ (proj₂ FR)))))
         fsm : AllocState.frame-slots (Mem.alloc m′) ≡ fr F
         fsm = cong AllocState.frame-slots (Freed.f-al FD)
+        mkm : FlatMachine.by-call {FS} (AllocState.marks (Mem.alloc m′)) ≡ true
+        mkm = cong (λ a → FlatMachine.by-call {FS} (AllocState.marks a)) (Freed.f-al FD)
         mF = mem (Mem.loc m′) (FlatMachine.leave-frame {FS} (Mem.alloc m′))

@@ -33,6 +33,7 @@ open import Once.Type using (fits-int; fits-float)
 open import Once.CCC.Machine.SMCore
 open import Once.CCC.Machine.Footprint using (ctrl-of; FpView; fpView; fv-ctrl; fv-alloc; fv-free; fv-chain; fv-room; fv-other)
 open import Once.CCC.Machine.Flat using (module FlatMachine)
+import Once.CCC.Machine.ListOpKeeps
 open import Once.CCC.Machine.SMPrimitives using (module InstrPrimitives)
 
 module Once.LinCore.Resources.StackBound {FS : FrameSemantics} where
@@ -68,14 +69,15 @@ slots-ea (instr-store _ _) s a = refl
 slots-ea instr-call-closure s a = refl
 slots-ea (instr-sigop si) s a = refl
 slots-ea instr-save-closure-reg s a = refl
-slots-ea (instr-alloc-heap n) s a = refl
+slots-ea (instr-alloc-heap ar n) s a = refl
 slots-ea (instr-reg-op r) s a = refl
 slots-ea (instr-ctrl c) s a = refl
 slots-ea (instr-free-heap n) s a = refl
 -- D633: the chain free marks blocks freed alone
-slots-ea (instr-free-chain n) s a =
-  cong frame-slots (proj₂ (AbstractExec.chain-alloc {FS} _ (AllocState.next-heap-ref a) (readReg (LocState.regs s) Output) (readReg (LocState.regs s) Input1) s a))
+slots-ea (instr-free-chain n f l) s a =
+  cong frame-slots (proj₂ (AbstractExec.chain-alloc {FS} _ (AllocState.next-heap-ref a) (readReg (LocState.regs s) f) (readReg (LocState.regs s) l) s a))
 slots-ea (instr-room k) s a = refl
+slots-ea (instr-list k) s a = Once.CCC.Machine.ListOpKeeps.list-keepsᵃ frame-slots (λ _ _ _ → refl) k s a
 
 ------------------------------------------------------------------------
 -- 2. The segments: the frame a point holds
@@ -203,7 +205,7 @@ module Steps (prog : AbstractTrace) (S : Seg prog) where
 
       view : ∀ j → FpView j → fetch prog (suc p) ≡ just j → opens j ≡ nothing
       view _ (fv-ctrl c)        e = viewC c e
-      view _ (fv-alloc _)       e = refl
+      view _ (fv-alloc _ _)     e = refl
       view _ (fv-free _)        e = refl
       view _ (fv-chain _)       e = refl
       view _ (fv-room _)        e = refl
@@ -339,13 +341,15 @@ module Steps (prog : AbstractTrace) (S : Seg prog) where
   step instr-save-closure-reg   fs I fe =
     save-keeps (Good prog) (regRd (floc fs) Input1) fs
       (inj₂ (mkInv (trans (cur I) (sym (fall (fpc fs) instr-save-closure-reg fe refl refl))) (svd I))) (inj₁ refl)
-  step (instr-alloc-heap n)     fs I fe = straight (instr-alloc-heap n) fs I fe refl refl
+  step (instr-alloc-heap ar n)     fs I fe = straight (instr-alloc-heap ar n) fs I fe refl refl
   step (instr-reg-op out-nz)    fs I fe = nz fs (readReg (LocState.regs (floc fs)) Output) I fe
+  step (instr-reg-op out-z)     fs I fe = straight (instr-reg-op out-z) fs I fe refl refl
+  step (instr-reg-op (r-dead d)) fs I fe = straight (instr-reg-op (r-dead d)) fs I fe refl refl
   step (instr-free-heap n)      fs I fe = straight (instr-free-heap n) fs I fe refl refl
-  step (instr-free-chain n)     fs I fe = straight (instr-free-chain n) fs I fe refl refl
+  step (instr-free-chain n f l) fs I fe = straight (instr-free-chain n f l) fs I fe refl refl
   step (instr-reg-op (r-sigop si as d)) fs I fe = straight (instr-reg-op (r-sigop si as d)) fs I fe refl refl
   step (instr-ctrl (c-branch-reg r z n)) fs I fe =
-    br-reg fs r z n (polar z (reg-test (floc fs) r)) I fe
+    br-reg fs r z n (polar z (reg-test (falloc fs) (floc fs) r)) I fe
   step (instr-room k)           fs I fe = straight (instr-room k) fs I fe refl refl
   step (instr-ctrl (c-label n)) fs I fe = inj₂ (next (instr-ctrl (c-label n)) fs I fe refl refl)
   step (instr-ctrl (c-jmp n))   fs I fe =

@@ -253,7 +253,7 @@ module L {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ
   -- ★ (D730) an allocation: the counter's block, of `k` words, its pointer in `Output`, the counter bumped
   allocM : Mem → ℕ → Mem
   allocM m k =
-    mem (record (Mem.loc m) { regs = writeReg (LocState.regs (Mem.loc m)) Output
+    mem (record (Mem.loc m) { regs = writeReg (dropScratch Output (LocState.regs (Mem.loc m))) Output
                                        (cellPtr (0 , AllocState.next-heap-ref (Mem.alloc m))) })
         (record (Mem.alloc m) { next-heap-ref = suc (AllocState.next-heap-ref (Mem.alloc m))
                               ; block-size = size-with k (AllocState.next-heap-ref (Mem.alloc m)) (AllocState.block-size (Mem.alloc m)) })

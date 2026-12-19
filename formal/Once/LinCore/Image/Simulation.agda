@@ -245,29 +245,29 @@ preR (gives _ _) x s = pre x s
 preR (stop y)    x s = preH y x s
 
 -- ★ a loop entered: a round started (D449), counted where it spends the budget (D657: the core's `iter`)
-roundL : Data.Bool.Bool → ℕ → ℕ
-roundL c j = if c then suc j else j
+roundCount : Data.Bool.Bool → ℕ → ℕ
+roundCount c j = if c then suc j else j
 
-roundL-≤ : ∀ c {j x} → x ≡ j → (if c then 1 else 0) + x ≡ roundL c j
-roundL-≤ Data.Bool.true  lp = cong suc lp
-roundL-≤ Data.Bool.false lp = lp
+roundCount-≤ : ∀ c {j x} → x ≡ j → (if c then 1 else 0) + x ≡ roundCount c j
+roundCount-≤ Data.Bool.true  lp = cong suc lp
+roundCount-≤ Data.Bool.false lp = lp
 
 module _ {T E Es A B S V} {c : Data.Bool.Bool} {body : Codeᴵ (E ∷ Es ∣ A ∷ S) (E ∷ Es ∣ (B ⊕t A) ∷ S)} {k : Codeᴵ (E ∷ Es ∣ B ∷ S) V}
          {r : Ret V T} {m n} where
   preL : ∀ {sh″ U″} {c″ : Codeᴵ sh″ U″} {r″ : Ret U″ T} {m″ n″ t j}
-       → OutI body (case k (loop {cnt = c} body ⨾ k) ∷ⁱ r) m n t c″ r″ m″ n″ j → OutI (loop {cnt = c} body ⨾ k) r m n t c″ r″ m″ n″ (roundL c j)
-  preL (out ts mt st w b lp) = out ts mt (i-loop ⟫ st) w b (roundL-≤ c lp)
+       → OutI body (case k (loop {cnt = c} body ⨾ k) ∷ⁱ r) m n t c″ r″ m″ n″ j → OutI (loop {cnt = c} body ⨾ k) r m n t c″ r″ m″ n″ (roundCount c j)
+  preL (out ts mt st w b lp) = out ts mt (i-loop ⟫ st) w b (roundCount-≤ c lp)
 
-  preLP : ∀ {t j} → PausedI body (case k (loop {cnt = c} body ⨾ k) ∷ⁱ r) m n t j → PausedI (loop {cnt = c} body ⨾ k) r m n t (roundL c j)
-  preLP (paused c′ r′ m′ n′ ts mt t₀ st w p cl l lp) = paused c′ r′ m′ n′ ts mt t₀ (i-loop ⟫ st) w p cl l (roundL-≤ c lp)
+  preLP : ∀ {t j} → PausedI body (case k (loop {cnt = c} body ⨾ k) ∷ⁱ r) m n t j → PausedI (loop {cnt = c} body ⨾ k) r m n t (roundCount c j)
+  preLP (paused c′ r′ m′ n′ ts mt t₀ st w p cl l lp) = paused c′ r′ m′ n′ ts mt t₀ (i-loop ⟫ st) w p cl l (roundCount-≤ c lp)
 
   preLH : ∀ (y : Why) {t j} → Σ (PausedI body (case k (loop {cnt = c} body ⨾ k) ∷ⁱ r) m n t j) (HaltIf y)
-        → Σ (PausedI (loop {cnt = c} body ⨾ k) r m n t (roundL c j)) (HaltIf y)
+        → Σ (PausedI (loop {cnt = c} body ⨾ k) r m n t (roundCount c j)) (HaltIf y)
   preLH halted    (p , h) = preLP p , h
   preLH exhausted (p , h) = preLP p , h
 
   preLR : ∀ {Es′ B′ S′ V′} (o : Outcome B′) {t j} {k′ : Codeᴵ (Es′ ∣ B′ ∷ S′) V′} {ρ : Ret V′ T} {es os}
-        → SimRI o body (case k (loop {cnt = c} body ⨾ k) ∷ⁱ r) m n t k′ ρ es os j → SimRI o (loop {cnt = c} body ⨾ k) r m n t k′ ρ es os (roundL c j)
+        → SimRI o body (case k (loop {cnt = c} body ⨾ k) ∷ⁱ r) m n t k′ ρ es os j → SimRI o (loop {cnt = c} body ⨾ k) r m n t k′ ρ es os (roundCount c j)
   preLR (gives _ _) s = preL s
   preLR (stop y)    s = preLH y s
 
@@ -401,6 +401,23 @@ mutual
                k r (es ∥ fst (copy v n) ∷ˢ os) (fst (snd (copy v n))) 0
   copyS v e os n = called (copyB v e n) doneO
 
+  -- (step 7a) a layer's copy inlined (`Machine.cpyK`): structural on the type, a cell's copy by a call
+  cpyS : ∀ {T A} (v : MV A) {Es S U} {es : Slots (A ∷ Es)} → see es ≡ v → (os : Stk S)
+         {k : Codeᴵ (A ∷ Es ∣ A ∷ S) U} {r : Ret U T} (n : ℕ)
+       → OutI (cpyK A k) r (es ∥ mone ∷ˢ os) n (snd (snd (copy v n)))
+              k r (es ∥ fst (copy v n) ∷ˢ os) (fst (snd (copy v n))) 0
+  cpyS mone e os n = doneO
+  cpyS (mbase x) e os n = leaf (i-eword e) []
+  cpyS (mpair a b) e os n =
+    pre (i-efst e) (then (cpyS a refl os n)
+      (pre i-epop (pre i-unit (pre (i-esnd e) (after (after (after (cpyS b refl (fst (copy a n) ∷ˢ os) (fst (snd (copy a n)))) i-epop) i-swap) i-pair)))))
+  cpyS (minl a) e os n = pre (i-ecase₁ e) (after (after (cpyS a refl os n) i-epop) (i-prim r-inl))
+  cpyS (minr b) e os n = pre (i-ecase₂ e) (after (after (cpyS b refl os n) i-epop) (i-prim r-inr))
+  cpyS (mmu i v) e os n = copyS (mmu i v) e os n
+  cpyS (mct x) e os n = copyS (mct x) e os n
+  cpyS (mfn i lam x) e os n = copyS (mfn i lam x) e os n
+  cpyS (mnu i p) e os n = copyS (mnu i p) e os n
+
   -- the copy block, in its own frame: the view, the unit it fills
   copyB : ∀ {T A} (v : MV A) {es : Slots (A ∷ [])} → see es ≡ v → {r : Ret (A ∷ [] ∣ A ∷ []) T} (n : ℕ)
         → OutI (blockᴵ (kcopy A)) r (es ∥ mone ∷ˢ []ˢ) n (snd (snd (copy v n)))
@@ -424,7 +441,7 @@ mutual
                            end r (es ∥ fst (copy V n) ∷ˢ []ˢ) (fst (snd (copy V n))) 0)
                e (leaf (i-lcopy eq) (NoT-copy (see es) n)))
       pick nothing  eq = subst Goal (sym eq)
-        (pre (i-eoutq e) (then (after (copyS v refl []ˢ n) i-epop) (leaf (i-prim r-In) (k-alloc ∷ []))))
+        (pre (i-eoutq e) (then (after (cpyS v refl []ˢ n) i-epop) (leaf (i-prim r-In) (k-alloc ∷ []))))
   copyB (mct x) e n = pre (i-eapp e) (after (after (copyS x refl []ˢ n) i-epop) i-tag₁)
   -- ★ a cell: its trampoline (D436) views the contents, copies them, and
   -- builds a cell with the same code words
@@ -442,6 +459,21 @@ mutual
   freeS : ∀ {T A} (v : MV A) {Es S U} {es : Slots Es} (os : Stk S) {k : Codeᴵ (Es ∣ One ∷ S) U} {r : Ret U T} (n : ℕ)
         → OutI (call (kfree A) ⨾ k) r (es ∥ v ∷ˢ os) n (freeAll v) k r (es ∥ mone ∷ˢ os) n 0
   freeS v os n = called (freeB v n) doneO
+
+  -- (step 7b) a layer's free inlined (`Machine.frK`): structural on the type, a cell's free by a call or
+  -- its trampoline
+  frS : ∀ {T A} (v : MV A) {Es S U} {es : Slots Es} (os : Stk S) {k : Codeᴵ (Es ∣ One ∷ S) U} {r : Ret U T} (n : ℕ)
+      → OutI (frK A k) r (es ∥ v ∷ˢ os) n (freeAll v) k r (es ∥ mone ∷ˢ os) n 0
+  frS mone os n = doneO
+  frS (mbase x) os n = leaf (i-prim r-drop) []
+  frS (mpair a b) os n =
+    pre i-unpair (then (frS a (b ∷ˢ os) n) (pre i-swap (thenL (frS b (mone ∷ˢ os) n) (pre i-pair (leaf (i-prim r-λ) [])))))
+  frS (minl a) os n = pre i-case₁ (frS a os n)
+  frS (minr b) os n = pre i-case₂ (frS b os n)
+  frS (mmu i v) os n = freeS (mmu i v) os n
+  frS (mct x) os n = freeS (mct x) os n
+  frS (mfn i lam x) os n = called′ i-cfree (then (leaf i-fopen (k-free ∷ [])) (freeS x []ˢ n)) doneO
+  frS (mnu i p) os n = called′ i-nfree (then (leaf i-fopenν (k-free ∷ [])) (freeS p []ˢ n)) doneO
 
   -- the free block, in its own frame: no view, the operand
   freeB : ∀ {T A} (v : MV A) {r : Ret ([] ∣ One ∷ []) T} (n : ℕ)
@@ -463,7 +495,7 @@ mutual
   -- what precedes the recursive position, then the next round on the child), else a call per cell
   freeMu : ∀ {T F} (t : Maybe (Tail F)) i (w : MV (LF∙ F (μt F))) {r : Ret ([] ∣ One ∷ []) T} (n : ℕ)
          → OutI (freeμ F t) r ([]ᵉ ∥ mmu i w ∷ˢ []ˢ) n (freeAll (mmu i w)) end r ([]ᵉ ∥ mone ∷ˢ []ˢ) n 0
-  freeMu nothing  i w n = then (leaf (i-prim r-Outμ) (k-free ∷ [])) (freeS w []ˢ n)
+  freeMu nothing  i w n = then (leaf (i-prim r-Outμ) (k-free ∷ [])) (frS w []ˢ n)
   freeMu {F = F} (just t) i w n = pre i-elift (after (roundS F t i w n) i-epop)
 
   roundS : ∀ {T} F (t : Tail F) i (w : MV (LF∙ F (μt F))) {E Es S U} {es : Slots (E ∷ Es)} {os : Stk S}

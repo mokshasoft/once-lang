@@ -40,6 +40,7 @@ open import Once.IR.Semantics.Trace using (FFIAnswers)
 open import Once.LinCore.Core.FlatTypes using (Base; ⟦_⟧b; Lit; int)
 open import Once.CCC.FrameSemantics using (FrameSemantics)
 open import Once.CCC.Machine.SMCore
+open import Once.CCC.Machine.SavedFrames using (savedOf)
 open import Once.CCC.Label using (e-fn)
 open import Once.Memory.HeapAddress using (HeapLocation)
 open import Data.Maybe.Base using (Maybe)
@@ -108,7 +109,7 @@ module LOK {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   open Step {FS} {ℕ} Data.Nat._≟_ ldConst using (Env; Mem; module Mem; set; sets; gets)
   open Machine {FS} {ℕ} Data.Nat._≟_ ldConst fr using (VState; vstate; module VState; stepsS; findFn)
   open Once.LinCore.VCode.Emit.RegisterSigop fmt {FS} using (module RegAns)
-  open RegAns ldConst using (RegEx; rAns)
+  open RegAns ldConst using (RegX; rAns)
   open Once.LinCore.VCode.Arm.Monoid.Op fmt {FS} using (bitsF)
   open Once.LinCore.VCode.Arm.Monoid.Loop.L fmt ans bw {FS} U ncty wordOf ldConst fr Pv using (argsOf; genW; LSeg; LSegG; lseg-g; Freed; module Freed)
   open Once.LinCore.VCode.Arm.Monoid.Segment.S fmt ans bw {FS} U ncty wordOf ldConst fr Pv using (heads; vv-lseg; vv-nseg; freed-frm)
@@ -181,18 +182,18 @@ module LOK {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
                             , trans (cong (λ cd → stepsS Pv N (vstate (VState.frame σ) (VState.blocks σ) cd (VState.env σ) (VState.vmem σ) (VState.stack σ))) at-code)
                                     (trans RUN (cong (λ w → vstate (VState.frame σ) (VState.blocks σ) cK (set (VState.env σ) cc w) m′ (VState.stack σ)) ANS))
                             , (REL m′ FD , REL-θ m′ FD) , Freed.f-log FD
-                            , (fk (cong AllocState.frame-slots (Freed.f-al FD)) (cong AllocState.saved-frames (Freed.f-al FD)) refl refl (cong AllocState.next-heap-ref (Freed.f-al FD)) (KFREE m′ FD))
+                            , (fk (cong AllocState.frame-slots (Freed.f-al FD)) (cong savedOf (Freed.f-al FD)) refl refl (cong AllocState.next-heap-ref (Freed.f-al FD)) (KFREE m′ FD))
                             , subst (λ cd → Tr N (vstate (VState.frame σ) (VState.blocks σ) cd (VState.env σ) (VState.vmem σ) (VState.stack σ))) (sym at-code) T
       where
         θ = VRelated.v-θ V
-        AC = at-call ow-int refl V
+        AC = at-call ow-int refl refl V
         open AtCall AC using (g; κ∈; g-at; aE; aV; cK; at-code; argE; argV; after; after-θ)
         cc = AtCall.c AC
         wE = wsz E
         Fn = lentFoldFun (idx κ∈) wE (mfold c g₀ s hf)
         rx′ : ∀ h′ a m → IntW h′ → IntW a → LocState.halted (Mem.loc m) ≡ false → AllocState.frame-slots (Mem.alloc m) ≡ fr Fn
-            → RegEx s (argsOf hf h′ a) m
-        rx′ h′ a m ih ia hm fs = rx o s hf (fr Fn) h′ a m (fr2 Fn) iso ih ia hm fs
+            → RegX s (argsOf hf h′ a) m
+        rx′ h′ a m ih ia hm fs = rx o s hf (fr Fn) h′ a m iso ih ia hm fs
         rint′ : ∀ h′ a → IntW h′ → IntW a → IntW (rAns s (argsOf hf h′ a))
         rint′ h′ a = rint o s hf h′ a iso
         fF : findFn Pv (e-fn g) ≡ just Fn

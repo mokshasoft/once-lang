@@ -92,8 +92,9 @@ module LL {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   open Once.LinCore.VCode.Sim.Step.Case.SC fmt ans bw {FS} ds f ldConst fr wordOf P using (bAt-blockAt)
   open Once.LinCore.VCode.Sim.Land.ListCopyRebuild.LR fmt ans bw {FS} ds f ldConst fr wordOf P using (End; rebuild; hpM; nxOf)
   open Once.LinCore.VCode.Sim.AllocKeepsWords.F fmt ans bw {FS} U wordOf using (Grow)
-  module NN = Once.LinCore.VCode.Sim.Land.ListCopyNil.LL fmt ans bw {FS} ds f ldConst fr wordOf P
-  module CC = Once.LinCore.VCode.Sim.Land.ListCopyCons.LL fmt ans bw {FS} ds f ldConst fr wordOf P
+  private
+    module NN = Once.LinCore.VCode.Sim.Land.ListCopyNil.LL fmt ans bw {FS} ds f ldConst fr wordOf P
+    module CC = Once.LinCore.VCode.Sim.Land.ListCopyCons.LL fmt ans bw {FS} ds f ldConst fr wordOf P
 
   private
     -- a name list read as one word: its head below the bound

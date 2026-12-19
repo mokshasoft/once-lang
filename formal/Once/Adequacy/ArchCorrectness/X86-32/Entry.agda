@@ -154,7 +154,7 @@ entry-regs : Once.CCC.Machine.SMCore.Registers x86-32-frame-semantics
 entry-regs = Once.CCC.Machine.SMCore.mkRegs (Once.CCC.Machine.SMCore.SV-Tag 0) (Once.CCC.Machine.SMCore.SV-Tag 0) (λ _ → Once.CCC.Machine.SMCore.SV-Tag 0) (λ _ → false) false false
 
 entry-alloc : ℕ → Once.CCC.Machine.SMCore.AllocState {x86-32-frame-semantics}
-entry-alloc slots = Once.CCC.Machine.SMCore.mkAllocState entry-frame-x86-32 [] slots 0 1 (λ _ → 0) (λ _ → false)
+entry-alloc slots = Once.CCC.Machine.SMCore.mkAllocState entry-frame-x86-32 [] slots 0 1 (λ _ → 0) (λ _ → false) []
 
 entry-s : Once.CCC.Machine.SMCore.LocState x86-32-frame-semantics
 entry-s = Once.CCC.Machine.SMCore.mkLocState entry-regs (λ _ _ → nothing) (λ _ → nothing) false [] false false (λ _ → false)
@@ -193,7 +193,7 @@ open FlatMachine {x86-32-frame-semantics} using (mkFlat)
 -- instantiated (it is one of its arguments).
 
 open import Once.Adequacy.ArchCorrectness.X86-32.ConcFlatSim o
-  x86-32-frame-semantics refl refl refl (λ si → refl)
+  x86-32-frame-semantics refl refl refl (λ si ls → refl) (λ si ls → refl)
   (RB.frame-range o ι rooms) (RB.in-stack o ι rooms) refl refl
   (RB.tag-fits o ι rooms) (RB.lit-fits o ι rooms) (RB.float-fits o ι rooms) callees implements refl
  

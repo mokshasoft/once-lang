@@ -16,7 +16,7 @@ module Once.CCC.Codegen.AllocExpandLeaves {FS : FrameSemantics} where
 
 open import Data.Bool.Base using (Bool; true; false; T)
 open import Data.Empty using (⊥; ⊥-elim)
-open import Data.Unit.Base using (tt)
+open import Data.Unit.Base using (tt; ⊤)
 open import Data.List.Base using ([]; _∷_; length)
 open import Data.List.Relation.Unary.All using (All; []; _∷_)
 open import Data.List.Relation.Unary.All.Properties using (++⁺)
@@ -32,15 +32,17 @@ open import Once.SigOp.Info using (SigOpInfo; module SigOpInfo; External)
 open import Once.CCC.Label using (LabelId; module LabelId; e-fn)
 open import Once.CCC.Codegen.LabelSeg using (once-label-of)
 open import Once.CCC.Machine.SMCore
+open import Once.CCC.Machine.FnCall using (FnCall; fc-fn; fc-top)
 open import Once.CCC.Machine.AllocMin using (AllocMinI)
 open import Once.CCC.Machine.Flat using (module FlatMachine)
 open FlatMachine {FS} using (fetch; find-label; find-label-sound; find-fn; find-entry-sound)
 open import Once.CCC.Codegen.AllocExpand
 open Classes
-open import Once.CCC.Codegen.AllocExpandPc {FS} using (off; off-suc; fl-exp; ft-exp; exp-view; ExpView; ev-alloc; ev-free; ev-chain; ev-start; ev-same; site-of)
+open import Once.CCC.Codegen.AllocExpandPc {FS} using (off; off-suc; fl-exp; ft-exp; exp-view; ExpView; ev-alloc; ev-free; ev-chain; ev-list; ev-start; ev-same; site-of)
 open import Once.CCC.Codegen.AllocExpandEmitted {FS}
   using (From; from; fetch-inv; all-fetch; Gen; g-ctrl; gc-br; gc-jmp; gc-lbl; module Code)
-open import Once.CCC.Machine.LeafPoints {FS} using (Multiple; Falls; Leaves; module Leaves)
+open import Once.CCC.Machine.LeafPoints {FS} using (Multiple; Falls; Leaves; module Leaves; Words; wd-push; wd-pop)
+open import Once.CCC.Machine.FrameStep {FS} using (p-push; p-keep; p-at)
 
 private
   just-of : ∀ {X : Set} {x y : X} → just x ≡ just y → x ≡ y
@@ -90,13 +92,23 @@ module _ (C : Classes) where
     here-of : ∀ s x P {r} → r < length (expand-at C s x) → src s (x ∷ P) r ≡ 0
     here-of s x P {r} lt = cong (λ b → src-at b (suc s) P (r ∸ length (expand-at C s x))) (<ᵇ-true lt)
 
+    list-pos : ∀ o → 0 < length (list-code C o)
+    list-pos (l-take _ _) = s≤s z≤n
+    list-pos (l-give _ _) = s≤s z≤n
+    list-pos (l-bump _ _) = s≤s z≤n
+    list-pos (l-bumpt _ _) = s≤s z≤n
+    list-pos l-fits = s≤s z≤n
+    list-pos (l-room _) = s≤s z≤n
+    list-pos (l-link _ _) = s≤s z≤n
+
     pos : ∀ s x → 0 < length (expand-at C s x)
     pos s x = go (exp-view C s x)
       where
         go : ∀ {x} → ExpView C s x → 0 < length (expand-at C s x)
-        go (ev-alloc k)   = s≤s z≤n
+        go (ev-alloc d k) = s≤s z≤n
         go (ev-free k)    = s≤s z≤n
-        go (ev-chain k)   = s≤s z≤n
+        go (ev-chain k _ _) = s≤s z≤n
+        go (ev-list o)    = list-pos o
         go (ev-start b r) = s≤s z≤n
         go (ev-same e)    = subst (λ t → 0 < length t) (sym e) (s≤s z≤n)
 
@@ -133,17 +145,25 @@ module _ (C : Classes) where
     done : ∀ s {l} → just (lb-done s) ≡ just l → SiteL l s
     done s e = 1 , s≤s z≤n , sym (just-of e)
 
+    list-own : ∀ s o → All (Own s) (list-code C o)
+    list-own s (l-take _ _) = (λ _ ()) ∷ []
+    list-own s (l-give _ _) = (λ _ ()) ∷ []
+    list-own s (l-bump _ _) = (λ _ ()) ∷ []
+    list-own s (l-bumpt _ _) = (λ _ ()) ∷ []
+    list-own s l-fits = (λ _ ()) ∷ []
+    list-own s (l-room _) = (λ _ ()) ∷ []
+    list-own s (l-link _ _) = (λ _ ()) ∷ []
+
     own-view : ∀ s i → (expand-at C s i ≡ i ∷ []) ⊎ All (Own s) (expand-at C s i)
     own-view s i = go (exp-view C s i)
       where
         go : ∀ {i} → ExpView C s i → (expand-at C s i ≡ i ∷ []) ⊎ All (Own s) (expand-at C s i)
-        go (ev-alloc k) = inj₂ ( (λ _ ()) ∷ (λ _ ()) ∷ (λ _ ()) ∷ (λ _ ()) ∷ (λ _ → bump s) ∷ (λ _ ()) ∷ (λ _ ())
-                               ∷ (λ _ ()) ∷ (λ _ ()) ∷ (λ _ ()) ∷ (λ _ ()) ∷ (λ _ ()) ∷ (λ _ → done s) ∷ (λ _ → bump s)
-                               ∷ (λ _ ()) ∷ (λ _ ()) ∷ (λ _ ()) ∷ (λ _ → done s) ∷ [])
+        go (ev-alloc d k) = inj₂ ( (λ _ ()) ∷ (λ _ → bump s) ∷ (λ _ ()) ∷ (λ _ ()) ∷ (λ _ ()) ∷ (λ _ ()) ∷ (λ _ → done s)
+                                 ∷ (λ _ → bump s) ∷ (λ _ ()) ∷ (λ _ → done s) ∷ [])
         go (ev-free k)  = inj₂ ((λ _ ()) ∷ (λ _ ()) ∷ (λ _ ()) ∷ (λ _ ()) ∷ (λ _ ()) ∷ (λ _ ()) ∷ [])
-        go (ev-chain k) = inj₂ ((λ _ ()) ∷ (λ _ ()) ∷ (λ _ ()) ∷ (λ _ ()) ∷ (λ _ ()) ∷ [])
-        go (ev-start b r) = inj₂ ((λ _ ()) ∷ (λ _ ()) ∷ (λ _ ()) ∷ (λ _ ()) ∷ (λ _ ())
-                                 ∷ ++⁺ (heads-own s (count C)) ((λ _ ()) ∷ (λ _ ()) ∷ (λ _ ()) ∷ (λ _ ()) ∷ (λ _ ()) ∷ (λ _ ()) ∷ []))
+        go (ev-chain k _ _) = inj₂ ((λ _ ()) ∷ (λ _ ()) ∷ [])
+        go (ev-list o) = inj₂ (list-own s o)
+        go (ev-start b r) = inj₂ ((λ _ ()) ∷ (λ _ ()) ∷ (λ _ ()) ∷ ++⁺ (heads-own s (count C)) ((λ _ ()) ∷ []))
         go (ev-same e)  = inj₁ e
 
     -- what does not fall through is the program's own
@@ -151,9 +171,10 @@ module _ (C : Classes) where
     falls-of s i r {j} f fj = go (exp-view C s i) f
       where
         go : ∀ {i} → ExpView C s i → fetch (expand-at C s i) r ≡ just j → Falls i
-        go (ev-alloc k)   _ = (λ _ ()) , (λ _ ()) , (λ ())
+        go (ev-alloc d k) _ = (λ _ ()) , (λ _ ()) , (λ ())
         go (ev-free k)    _ = (λ _ ()) , (λ _ ()) , (λ ())
-        go (ev-chain k)   _ = (λ _ ()) , (λ _ ()) , (λ ())
+        go (ev-chain k _ _) _ = (λ _ ()) , (λ _ ()) , (λ ())
+        go (ev-list o)    _ = (λ _ ()) , (λ _ ()) , (λ ())
         go (ev-start b x) _ = (λ _ ()) , (λ _ ()) , (λ ())
         go (ev-same e)    f′ = subst Falls (sym (fetch-one r (subst (λ t → fetch t r ≡ just j) e f′))) fj
 
@@ -181,14 +202,14 @@ module _ (C : Classes) where
       leaf-at f = cong L.leaf (point f)
 
       -- one of the program's own, or of the expansion's code
-      pick : ∀ {k j} (f : Fr k j) → (fetch P (From.n f) ≡ just j) ⊎ Gen j
-      pick (from n i r fP fk fe) = go (Code.gen-of C small in-range fits (n + 0) i r (λ m eq → subst AllocMinI eq (all-fetch P n mins fP)) fe)
+      pick : ∀ {k j} (f : Fr k j) → (fetch P (From.n f) ≡ just j) ⊎ Gen ⊤ j
+      pick (from n i r fP fk fe) = go (Code.gen-of C small in-range fits (n + 0) i r (all-fetch P n mins fP) fe)
         where
-          go : ∀ {j r} → ((r ≡ 0) × (j ≡ i) × Code.Kept C small in-range fits (n + 0) i) ⊎ Gen j → (fetch P n ≡ just j) ⊎ Gen j
+          go : ∀ {j r} → ((r ≡ 0) × (j ≡ i) × Code.Kept C small in-range fits (n + 0) i) ⊎ Gen ⊤ j → (fetch P n ≡ just j) ⊎ Gen ⊤ j
           go (inj₁ (_ , refl , _)) = inj₁ fP
           go (inj₂ g)              = inj₂ g
 
-      no-call : ∀ {j} → Gen j → CallI j → ⊥
+      no-call : ∀ {j} → Gen ⊤ j → CallI j → ⊥
       no-call (g-ctrl _ (gc-br _))  ()
       no-call (g-ctrl _ (gc-jmp _)) ()
       no-call (g-ctrl _ (gc-lbl _)) ()
@@ -257,6 +278,10 @@ module _ (C : Classes) where
               on (inj₁ q) = own-jump f (trans fP (cong just (fetch-one r (subst (λ t → fetch t r ≡ just i) q fe)))) lb fl
               on (inj₂ a) = gen-jump f (all-fetch (expand-at C (n + 0) i′) r a fe l lb) fl
 
+    no-gen-call : ∀ {i g} → FnCall i g → Gen ⊤ i → ⊥
+    no-gen-call fc-fn  (g-ctrl _ ())
+    no-gen-call fc-top (g-ctrl _ ())
+
     leaves : Leaves A E
     leaves = record
       { leaf     = leafE
@@ -264,25 +289,34 @@ module _ (C : Classes) where
                      entry f (pick f) m b refl (trans (sym (leaf-at f)) lk)
       ; lf-start = λ k b r e → let f = fetch-inv C 0 P k e in start f (pick f) b r refl
       ; lf-clos  = λ k e → let f = fetch-inv C 0 P k e in clos f (pick f) refl
-      ; lf-fn    = λ k g j e l fe → let f = fetch-inv C 0 P k e in fn f (pick f) g refl l fe
+      ; lf-fn    = λ k i g j e c l fe → let f = fetch-inv C 0 P k e in fn f (pick f) g c l fe
       ; lf-sigop = λ k si ext e → let f = fetch-inv C 0 P k e in sigop f (pick f) si ext refl
+      ; lf-words = λ k i e w → let f = fetch-inv C 0 P k e in words f (pick f) w
       ; lf-fall  = fall
       ; lf-jump  = jump }
       where
-        entry : ∀ {k j} (f : Fr k j) → (fetch P (From.n f) ≡ just j) ⊎ Gen j → ∀ m b → j ≡ instr-ctrl (c-entry m b) → L.leaf (From.n f) ≡ false → Multiple (suc A) (suc b)
+        no-gen-words : ∀ {i} → Words i → Gen ⊤ i → ⊥
+        no-gen-words (wd-push p-push) (g-ctrl _ ())
+        no-gen-words (wd-push p-keep) (g-ctrl _ ())
+        no-gen-words (wd-push p-at)   (g-ctrl _ ())
+        no-gen-words (wd-pop r refl)  (g-ctrl _ ())
+        words : ∀ {k j} (f : Fr k j) → (fetch P (From.n f) ≡ just j) ⊎ Gen ⊤ j → Words j → leafE k ≡ true
+        words f (inj₁ fP) w = trans (leaf-at f) (L.lf-words (From.n f) _ fP w)
+        words f (inj₂ g)  w = ⊥-elim (no-gen-words w g)
+        entry : ∀ {k j} (f : Fr k j) → (fetch P (From.n f) ≡ just j) ⊎ Gen ⊤ j → ∀ m b → j ≡ instr-ctrl (c-entry m b) → L.leaf (From.n f) ≡ false → Multiple (suc A) (suc b)
         entry f (inj₁ fP)            m b refl lk = L.lf-entry (From.n f) m b fP lk
         entry f (inj₂ (g-ctrl _ ())) m b refl lk
-        start : ∀ {k j} (f : Fr k j) → (fetch P (From.n f) ≡ just j) ⊎ Gen j → ∀ b r → j ≡ instr-ctrl (c-start b r) → (leafE k ≡ false) × Multiple (suc A) b
+        start : ∀ {k j} (f : Fr k j) → (fetch P (From.n f) ≡ just j) ⊎ Gen ⊤ j → ∀ b r → j ≡ instr-ctrl (c-start b r) → (leafE k ≡ false) × Multiple (suc A) b
         start f (inj₁ fP)            b r refl = let (l , m) = L.lf-start (From.n f) b r fP in trans (leaf-at f) l , m
         start f (inj₂ (g-ctrl _ ())) b r refl
-        clos : ∀ {k j} (f : Fr k j) → (fetch P (From.n f) ≡ just j) ⊎ Gen j → j ≡ instr-call-closure → leafE k ≡ false
+        clos : ∀ {k j} (f : Fr k j) → (fetch P (From.n f) ≡ just j) ⊎ Gen ⊤ j → j ≡ instr-call-closure → leafE k ≡ false
         clos f (inj₁ fP) refl = trans (leaf-at f) (L.lf-clos (From.n f) fP)
         clos f (inj₂ g)  refl = ⊥-elim (no-call g tt)
         -- the entry a direct call finds is the expansion of the one the program's finds
-        fn : ∀ {k j} (f : Fr k j) → (fetch P (From.n f) ≡ just j) ⊎ Gen j → ∀ g → j ≡ instr-ctrl (c-call-fn g) → leafE k ≡ true
+        fn : ∀ {k j} (f : Fr k j) → (fetch P (From.n f) ≡ just j) ⊎ Gen ⊤ j → ∀ g → FnCall j g → leafE k ≡ true
            → ∀ {t} → find-fn E g ≡ just t → leafE t ≡ true
-        fn f (inj₂ gn) g refl l fe = ⊥-elim (no-call gn tt)
-        fn {k} f (inj₁ fP) g refl l {t} fe = by (find-fn P g) refl
+        fn f (inj₂ gn) g c l fe = ⊥-elim (no-gen-call c gn)
+        fn {k} f (inj₁ fP) g c l {t} fe = by (find-fn P g) refl
           where
             ex : ∀ {m} → find-fn P g ≡ m → find-fn E g ≡ Data.Maybe.Base.map (λ p → 0 + off C 0 P p) m
             ex e = trans (ft-exp C 0 P (e-fn g) 0) (cong (Data.Maybe.Base.map (λ p → 0 + off C 0 P p)) e)
@@ -291,8 +325,8 @@ module _ (C : Classes) where
             by (just jP) e =
               trans (cong L.leaf (trans (cong (src 0 P) (just-of (trans (sym fe) (ex e))))
                                         (src-off 0 P jP (<⇒≤ (fetch-< P jP (proj₂ (find-entry-sound P (e-fn g) jP e)))))))
-                    (L.lf-fn (From.n f) g jP fP (trans (sym (leaf-at f)) l) e)
-        sigop : ∀ {k j} (f : Fr k j) → (fetch P (From.n f) ≡ just j) ⊎ Gen j → ∀ {X Y} (si : SigOpInfo X Y) → External (SigOpInfo.sem si)
+                    (L.lf-fn (From.n f) _ g jP fP c (trans (sym (leaf-at f)) l) e)
+        sigop : ∀ {k j} (f : Fr k j) → (fetch P (From.n f) ≡ just j) ⊎ Gen ⊤ j → ∀ {X Y} (si : SigOpInfo X Y) → External (SigOpInfo.sem si)
               → j ≡ instr-sigop si → leafE k ≡ false
         sigop f (inj₁ fP) si ext refl = trans (leaf-at f) (L.lf-sigop (From.n f) si ext fP)
         sigop f (inj₂ ()) si ext refl
@@ -318,10 +352,10 @@ labels-of a b c d n (instr-store _ _)          l f ()
 labels-of a b c d n instr-call-closure         l f ()
 labels-of a b c d n (instr-sigop _)            l f ()
 labels-of a b c d n instr-save-closure-reg     l f ()
-labels-of a b c d n (instr-alloc-heap _)       l f ()
+labels-of a b c d n (instr-alloc-heap ar _)       l f ()
 labels-of a b c d n (instr-reg-op _)           l f ()
 labels-of a b c d n (instr-free-heap _)        l f ()
-labels-of a b c d n (instr-free-chain _)       l f ()
+labels-of a b c d n (instr-free-chain _ _ _)       l f ()
 labels-of a b c d n (instr-room _)             l f ()
 
 -- every label an image names is no expansion's (as `ExpandSim` has it)

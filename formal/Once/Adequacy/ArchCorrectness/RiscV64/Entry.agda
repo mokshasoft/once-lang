@@ -140,7 +140,7 @@ entry-regs : Once.CCC.Machine.SMCore.Registers rv64-frame-semantics
 entry-regs = Once.CCC.Machine.SMCore.mkRegs (Once.CCC.Machine.SMCore.SV-Tag 0) (Once.CCC.Machine.SMCore.SV-Tag 0) (λ _ → Once.CCC.Machine.SMCore.SV-Tag 0) (λ _ → false) false false
 
 entry-alloc : ℕ → Once.CCC.Machine.SMCore.AllocState {rv64-frame-semantics}
-entry-alloc slots = Once.CCC.Machine.SMCore.mkAllocState entry-frame-riscv64 [] slots 0 1 (λ _ → 0) (λ _ → false)
+entry-alloc slots = Once.CCC.Machine.SMCore.mkAllocState entry-frame-riscv64 [] slots 0 1 (λ _ → 0) (λ _ → false) []
 
 entry-s : Once.CCC.Machine.SMCore.LocState rv64-frame-semantics
 entry-s = Once.CCC.Machine.SMCore.mkLocState entry-regs (λ _ _ → nothing) (λ _ → nothing) false [] false false (λ _ → false)
@@ -163,7 +163,7 @@ asR = arch-semantics
 -- with x86-64's application, field for field.
 ------------------------------------------------------------------------
 open import Once.Adequacy.ArchCorrectness.RiscV64.ConcFlatSim o
-  rv64-frame-semantics refl refl refl refl (λ si → refl) refl
+  rv64-frame-semantics refl refl refl refl (λ si ls → refl) refl
   (RBr.frame-range o ι rooms) (RBr.in-stack o ι rooms) refl refl
   (RBr.tag-fits o ι rooms) (RBr.lit-fits o ι rooms)
   (RBr.float-fits o ι rooms) callees implements refl

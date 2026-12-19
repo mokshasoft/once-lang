@@ -50,10 +50,10 @@ open import Data.Product.Base using (_×_; _,_; proj₁; proj₂)
 open import Data.Sum.Base using (_⊎_; inj₁; inj₂)
 open import Data.Unit.Base using (⊤; tt)
 open import Relation.Nullary using (Dec; yes; no; ¬_)
-open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; subst)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; subst; trans)
 
 open import Once.Memory.HeapAddress
-  using (HeapLocation; heap-loc; mkHeapRef; _≟HL_; module HeapRef; module HeapLocation)
+  using (HeapLocation; heap-loc; mkHeapRef; offsetHL; _≟HL_; module HeapRef; module HeapLocation)
 open HeapLocation using (heap-offset; heap-ref)
 open HeapRef using (ref-id)
 open import Once.SigOp.Info using (SigOpInfo; effect; EffectShape; Pure; Emits; Halts; Answers; semM)
@@ -62,6 +62,7 @@ open import Once.Type using (FitsInReg; fits-in-reg?; fits-int; fits-float)
 open import Once.Semantics.Machine using (module Value)
 open Value using (⟦_⟧)
 open import Once.CCC.Machine.SMCore
+import Once.CCC.Machine.DropScratch
 open AllocState using (block-size; next-heap-ref; current-frame)
 open LocState using (regs; heapMem; stackMem; ev-log)
 open import Once.CCC.Machine.Locations using (AtDynamic; AtStack; Slot; ValueLocation)
@@ -70,9 +71,12 @@ open MemOps {FS}
 open ExecFinal {FS}
 open AbstractExec {FS}
 open import Once.CCC.Machine.FrameFree using (EmittableI; ImageI)
+open import Once.CCC.Machine.AllocMin using (AllocMinI)
 open import Once.CCC.Machine.Flat
 open FlatMachine {FS}
-open FlatState using (falloc; floc; fret)
+import Once.CCC.Machine.PushPop
+private module PP = Once.CCC.Machine.PushPop {FS}
+open FlatState using (falloc; floc; fret; fclosure)
 -- the shared bricks: the register read-after-write enumeration and the
 -- `writeLoc` fold-back
 open import Once.CCC.Machine.FlatStoreWF FS
@@ -341,6 +345,17 @@ pb-store-at-resolved bs bs′ ls k nothing    v ok wf = pb-fault bs ls wf
 pb-store-at-resolved bs bs′ ls k (just loc) v ok wf =
   pb-store-in-block bs ls (in-block? bs′ (offsetLoc loc k)) (offsetLoc loc k) v ok wf
 
+-- D813: `l-link` stores a heap word (the record's head), bounded as every word the state holds
+pb-link : ∀ (bs bs′ : ℕ → ℕ) (ls : LocState FS) r h (ml : Maybe (ValueLocation FS))
+        → PBInv bs ls → PBInv bs (linkRec r h ml ls bs′)
+pb-link bs bs′ ls r h nothing    wf = pb-fault bs ls wf
+pb-link bs bs′ ls r h (just loc) wf = go (readLoc ls loc) (pb-read-loc bs ls wf loc)
+  where
+    go : ∀ mv → PtrB? bs mv → PBInv bs (linkVal r mv ls bs′)
+    go (just v) ok = guard-keeps (PBInv bs) (reg-rd ls r) ls _ (pb-fault bs ls wf)
+                       (pb-store-at-resolved bs bs′ ls free-link (heap-gate (sv-as-loc (readReg (regs ls) r))) v ok wf)
+    go nothing  _  = pb-fault bs ls wf
+
 -- D385: an address at an offset is a cell of its block, or a fault
 pb-addr-in-block : ∀ (bs : ℕ → ℕ) (ls : LocState FS) (dst : AbstractReg) (ok : Bool) (loc : ValueLocation FS)
                  → ok ≡ in-block? bs loc → PBInv bs ls
@@ -379,6 +394,14 @@ pb-nz bs (SV-Lit fits-int x)   = tt
 pb-nz bs (SV-Lit fits-float x) = tt
 pb-nz bs (SV-Code c)           = tt
 
+-- `sv-z` too (a tag flipped)
+pb-z : ∀ (bs : ℕ → ℕ) (v : StoredValue FS) → PtrB bs (sv-z v)
+pb-z bs (SV-Tag m)            = tt
+pb-z bs (SV-Ptr l)            = tt
+pb-z bs (SV-Lit fits-int x)   = tt
+pb-z bs (SV-Lit fits-float x) = tt
+pb-z bs (SV-Code c)           = tt
+
 -- D626: a register SigOp's answer is a literal, whatever it read
 pb-rres : ∀ (bs : ℕ → ℕ) {B} (fitB : FitsInReg B) (r : Res ⟦ B ⟧) → PtrB bs (rSigopRes {FS} fitB r)
 pb-rres bs fitB (returns v) = tt
@@ -399,8 +422,19 @@ pb-reg-op : ∀ (bs : ℕ → ℕ) (ls : LocState FS) (op : RegOp)
 pb-reg-op bs ls out-nz             wf =
   pb-write-reg bs ls Output (sv-nz (readReg (regs ls) Output))
                (pb-nz bs (readReg (regs ls) Output)) wf
+-- the ghost drop: no word changes
+pb-reg-op bs ls (r-dead d) wf = mkPtrBounds (λ r → subst (PtrB bs) (sym (Once.CCC.Machine.DropScratch.drop-read d (regs ls) r)) (pb-regs wf r)) (pb-heap wf) (pb-stack wf)
+-- `out-z` writes a tag to Output
+pb-reg-op bs ls out-z wf =
+  pb-write-reg bs ls Output (sv-z (readReg (regs ls) Output)) (pb-z bs (readReg (regs ls) Output)) wf
+-- `r-bit` writes a tag to its register
+pb-reg-op bs ls (r-bit d) wf =
+  pb-write-reg bs ls d (sv-nz (readReg (regs ls) d)) (pb-nz bs (readReg (regs ls) d)) wf
+-- (decision b) after the kill, which touches the bits alone
 pb-reg-op bs ls (r-sigop {B = B} si as d) wf =
-  pb-write-reg bs ls d _ (pb-rsig bs si (effect si) (fits-in-reg? B) (decodeM (SigOpInfo.baseA si) (opndWords ls as))) wf
+  pb-write-reg bs (record ls { regs = rkill (FrameSemantics.fs-rkill FS si (ropndLits as)) (regs ls) }) d _
+    (pb-rsig bs si (effect si) (fits-in-reg? B) (decodeM (SigOpInfo.baseA si) (opndWords ls as)))
+    (mkPtrBounds (λ r → subst (PtrB bs) (sym (rkill-read (FrameSemantics.fs-rkill FS si (ropndLits as)) (regs ls) r)) (pb-regs wf r)) (pb-heap wf) (pb-stack wf))
 
 ------------------------------------------------------------------------
 -- THE SIGOP OUTPUT: `Emits`/`Halts` produce `unit-storedvalue`; a `Pure`
@@ -493,6 +527,30 @@ pb-place r (p-at r′ k) ls alloc wf =
 pb-place r (p-rec k) ls alloc wf =
   pb-rec-store _ ls k (rec-gate alloc k) (reg-ok (regs ls) r) (readReg (regs ls) r) (pb-regs wf r) wf
 
+-- THE PRODUCER: fresh block start, `n ≥ 1` cells (the emitter premise);
+-- everything old keeps its size (`StoreWF` freshness + `size-with-old`).
+pb-fresh-block : ∀ ar n (ls : LocState FS) (alloc : AllocState {FS}) → 1 ≤ n → StoreWF (next-heap-ref alloc) ls → PBInv (block-size alloc) ls
+               → PBInv (block-size (proj₂ (exec-abstract (instr-alloc-heap ar n) ls alloc)))
+                       (proj₁ (exec-abstract (instr-alloc-heap ar n) ls alloc))
+pb-fresh-block ar n ls alloc am wfS wf = record
+  { pb-regs  = λ r → go r (readReg-write (dropScratch ar (regs ls)) ar r fresh)
+  ; pb-heap  = λ hl → pbm-ext n st bs (heapMem ls hl) (wf-heap wfS hl) (pb-heap wf hl)
+  ; pb-stack = λ f k → pbm-ext n st bs (stackMem ls f k) (wf-stack wfS f k) (pb-stack wf f k) }
+  where
+    st = next-heap-ref alloc
+    bs = block-size alloc
+    fresh : StoredValue FS
+    fresh = SV-Ptr (AtDynamic (heap-loc (mkHeapRef st) 0))
+    fresh-ok : PtrB (size-with n st bs) fresh
+    fresh-ok = subst (0 <_) (sym (size-with-new n st bs)) am
+    go : ∀ (r : AbstractReg)
+       → (readReg (writeReg (dropScratch ar (regs ls)) ar fresh) r ≡ fresh)
+       ⊎ (readReg (writeReg (dropScratch ar (regs ls)) ar fresh) r ≡ readReg (dropScratch ar (regs ls)) r)
+       → PtrB (size-with n st bs) (readReg (writeReg (dropScratch ar (regs ls)) ar fresh) r)
+    go r (inj₁ eq) = subst (PtrB (size-with n st bs)) (sym eq) fresh-ok
+    go r (inj₂ eq) = subst (PtrB (size-with n st bs)) (sym (trans eq (Once.CCC.Machine.DropScratch.drop-read ar (regs ls) r)))
+                       (ptrb-ext n st bs (readReg (regs ls) r) (wf-regs wfS r) (pb-regs wf r))
+
 ------------------------------------------------------------------------
 -- THE PER-INSTRUCTION PRESERVATION over the structured semantics. The one
 -- clause with content is `instr-alloc-heap`: the fresh pointer is the pair
@@ -502,7 +560,7 @@ pb-place r (p-rec k) ls alloc wf =
 ------------------------------------------------------------------------
 pb-abstract : ∀ (i : AbstractInstr) (ls : LocState FS) (alloc : AllocState {FS})
             → EmittableI i
-            → (∀ n → i ≡ instr-alloc-heap n → 1 ≤ n)
+            → AllocMinI i
             → StoreWF (next-heap-ref alloc) ls
             → PBInv (block-size alloc) ls
             → PBInv (block-size (proj₂ (exec-abstract i ls alloc)))
@@ -518,11 +576,11 @@ pb-abstract (instr-free-heap n)     ls alloc ff am wfS wf =
               (λ hl → freeMem-keeps (PtrB? (block-size alloc)) (readReg (regs ls) Input1) (heapMem ls) hl tt (pb-heap wf hl))
               (pb-stack wf)
 -- D633: a chain free is block frees and a fault; each keeps every size (`freed` alone moves)
-pb-abstract (instr-free-chain n)    ls alloc ff am wfS wf =
+pb-abstract (instr-free-chain n cf cl)    ls alloc ff am wfS wf =
   chain-ind (λ s al → PBInv (block-size al) s)
     (λ v s al p → mkPtrBounds (pb-regs p) (λ hl → freeMem-keeps (PtrB? (block-size al)) v (heapMem s) hl tt (pb-heap p hl)) (pb-stack p))
     (λ s al p → mkPtrBounds (pb-regs p) (pb-heap p) (pb-stack p))
-    n (next-heap-ref alloc) (readReg (regs ls) Output) (readReg (regs ls) Input1) ls alloc wf
+    n (next-heap-ref alloc) (readReg (regs ls) cf) (readReg (regs ls) cl) ls alloc wf
 pb-abstract (instr-room n)     ls alloc ff am wfS wf = wf
 -- the case is unemittable since item 6 (`case` compiles to flat control)
 pb-abstract instr-call-closure    ls alloc ff am wfS wf = wf
@@ -530,25 +588,15 @@ pb-abstract (instr-sigop si) ls alloc ff am wfS wf =
   pb-write-reg-halt-on _ ls si Output (exec-sigop-output si ls) (exec-sigop-halts si ls ∨ not (sigop-gate alloc si ls)) (exec-sigop-faults si ls ∨ (not (sigop-gate alloc si ls) ∨ LocState.faulted ls)) (ev-log ls ++ sigop-events si ls)
                     (sigop-output-pb _ si ls wf) wf (pb-sigop-store _ si ls wf)
 pb-abstract instr-save-closure-reg   ls alloc ff am wfS wf = wf
--- THE PRODUCER: fresh block start, `n ≥ 1` cells (the emitter premise);
--- everything old keeps its size (`StoreWF` freshness + `size-with-old`).
-pb-abstract (instr-alloc-heap n) ls alloc ff am wfS wf = record
-  { pb-regs  = λ r → go r (readReg-write (regs ls) Output r fresh)
-  ; pb-heap  = λ hl → pbm-ext n st bs (heapMem ls hl) (wf-heap wfS hl) (pb-heap wf hl)
-  ; pb-stack = λ f k → pbm-ext n st bs (stackMem ls f k) (wf-stack wfS f k) (pb-stack wf f k) }
-  where
-    st = next-heap-ref alloc
-    bs = block-size alloc
-    fresh : StoredValue FS
-    fresh = SV-Ptr (AtDynamic (heap-loc (mkHeapRef st) 0))
-    fresh-ok : PtrB (size-with n st bs) fresh
-    fresh-ok = subst (0 <_) (sym (size-with-new n st bs)) (am n refl)
-    go : ∀ (r : AbstractReg)
-       → (readReg (writeReg (regs ls) Output fresh) r ≡ fresh)
-       ⊎ (readReg (writeReg (regs ls) Output fresh) r ≡ readReg (regs ls) r)
-       → PtrB (size-with n st bs) (readReg (writeReg (regs ls) Output fresh) r)
-    go r (inj₁ eq) rewrite eq = fresh-ok
-    go r (inj₂ eq) rewrite eq = ptrb-ext n st bs (readReg (regs ls) r) (wf-regs wfS r) (pb-regs wf r)
+pb-abstract (instr-alloc-heap ar n) ls alloc ff am wfS wf = pb-fresh-block ar n ls alloc am wfS wf
+-- plan 0.159 C3: a list's head taken is null here, a bump is an allocation
+pb-abstract (instr-list (l-take d n))  ls alloc ff am wfS wf = pb-write-reg _ ls d (SV-Tag 0) tt wf
+pb-abstract (instr-list (l-give r n))  ls alloc ff am wfS wf = wf
+pb-abstract (instr-list (l-bump r n))  ls alloc ff am wfS wf = pb-fresh-block r n ls alloc am wfS wf
+pb-abstract (instr-list (l-bumpt r n)) ls alloc ff am wfS wf = pb-fresh-block r n ls alloc am wfS wf
+pb-abstract (instr-list l-fits)        ls alloc ff am wfS wf = wf
+pb-abstract (instr-list (l-room n))    ls alloc ff am wfS wf = wf
+pb-abstract (instr-list (l-link r h))  ls alloc ff am wfS wf = pb-link (block-size alloc) (live-size alloc) ls r h (rec-gate alloc h) wf
 pb-abstract (instr-reg-op op)        ls alloc ff am wfS wf =
   pb-reg-op _ ls op wf
 pb-abstract (instr-ctrl c)           ls alloc ff am wfS wf = wf
@@ -627,9 +675,38 @@ pb-call-at : ∀ (mj : Maybe ℕ) (fs : FlatState)
 pb-call-at (just j) fs wf = wf
 pb-call-at nothing  fs wf = pb-fault _ (floc fs) wf
 
+-- plan 0.159 P1: a push writes a word of the state to the new frame; a pop reads its frame's one word
+pb-push : ∀ v (fs : FlatState) → PtrB (block-size (falloc fs)) v → PtrBoundsWF fs → PtrBoundsWF (push-word v fs)
+pb-push v fs ok wf = pb-write-stack _ (floc fs) (current-frame (enter-frame 1 (falloc fs))) 0 v ok wf
+
+pb-pop-mem : ∀ (bs : ℕ → ℕ) r (mv : Maybe (StoredValue FS)) (ls : LocState FS) → PtrB? bs mv → PBInv bs ls → PBInv bs (pop-mem r mv ls)
+pb-pop-mem bs r (just v) ls ok wf = pb-write-reg bs ls r v ok wf
+pb-pop-mem bs r nothing  ls ok wf = pb-fault bs ls wf
+
+-- an operand in memory
+pb-word-reg : ∀ (bs : ℕ → ℕ) (ls : LocState FS) r → PBInv bs ls → PtrB? bs (opndWord ls (ro-reg r))
+pb-word-reg bs ls r wf = rd (regRd ls r)
+  where
+    rd : ∀ b → PtrB? bs (ifRd b (just (readReg (regs ls) r)))
+    rd true  = pb-regs wf r
+    rd false = tt
+
+pb-word-at : ∀ (bs : ℕ → ℕ) (ls : LocState FS) r k → PBInv bs ls → PtrB? bs (opndWord ls (ro-at r k))
+pb-word-at bs ls r k wf = rd (regRd ls r) (at (readReg (regs ls) r))
+  where
+    at : ∀ v → PtrB? bs (atWord ls k v)
+    at (SV-Ptr (AtStack f j))  = pb-stack wf f (k Data.Nat.+ j)
+    at (SV-Ptr (AtDynamic hl)) = pb-heap wf (offsetHL hl k)
+    at (SV-Tag _)              = tt
+    at (SV-Lit _ _)            = tt
+    at (SV-Code _)             = tt
+    rd : ∀ b {m} → PtrB? bs m → PtrB? bs (ifRd b m)
+    rd true  p = p
+    rd false p = tt
+
 flat-ptr-bounds : ∀ (i : AbstractInstr) (prog : AbstractTrace) (fs : FlatState)
                 → ImageI i
-                → (∀ n → i ≡ instr-alloc-heap n → 1 ≤ n)
+                → AllocMinI i
                 → StoreWF (next-heap-ref (falloc fs)) (floc fs)
                 → PtrBoundsWF fs → PtrBoundsWF (flat-exec-instr i prog fs)
 flat-ptr-bounds (instr-load src r) prog fs ff am wfS wf = straight-keeps PtrBoundsWF (instr-load src r) fs (pb-abstract (instr-load src r) (floc fs) (falloc fs) ff am wfS wf) (pb-fault (block-size (falloc fs)) (floc fs) wf)
@@ -659,17 +736,147 @@ flat-ptr-bounds (instr-sigop si)         prog fs ff am wfS wf =
   pb-abstract (instr-sigop si) (floc fs) (falloc fs) ff am wfS wf
 flat-ptr-bounds instr-save-closure-reg   prog fs ff am wfS wf =
   save-keeps PtrBoundsWF (regRd (floc fs) Input1) fs (pb-abstract instr-save-closure-reg (floc fs) (falloc fs) ff am wfS wf) (pb-fault _ (floc fs) wf)
-flat-ptr-bounds (instr-alloc-heap k)     prog fs ff am wfS wf =
-  pb-abstract (instr-alloc-heap k) (floc fs) (falloc fs) ff am wfS wf
+flat-ptr-bounds (instr-alloc-heap ar k)     prog fs ff am wfS wf =
+  straight-keeps PtrBoundsWF (instr-alloc-heap ar k) fs (pb-abstract (instr-alloc-heap ar k) (floc fs) (falloc fs) ff am wfS wf) (pb-fault (block-size (falloc fs)) (floc fs) wf)
 flat-ptr-bounds (instr-reg-op out-nz)    prog fs ff am wfS wf =
   pb-nz-step (readReg (regs (floc fs)) Output) fs wf
+flat-ptr-bounds (instr-reg-op out-z)    prog fs ff am wfS wf =
+  straight-keeps PtrBoundsWF (instr-reg-op out-z) fs (pb-abstract (instr-reg-op out-z) (floc fs) (falloc fs) ff am wfS wf) (pb-fault (block-size (falloc fs)) (floc fs) wf)
+flat-ptr-bounds (instr-reg-op (r-dead d₀)) prog fs ff am wfS wf =
+  straight-keeps PtrBoundsWF (instr-reg-op (r-dead d₀)) fs (pb-abstract (instr-reg-op (r-dead d₀)) (floc fs) (falloc fs) ff am wfS wf) (pb-fault (block-size (falloc fs)) (floc fs) wf)
 flat-ptr-bounds (instr-reg-op (r-sigop si as d)) prog fs ff am wfS wf =
   straight-keeps PtrBoundsWF (instr-reg-op (r-sigop si as d)) fs
     (pb-abstract (instr-reg-op (r-sigop si as d)) (floc fs) (falloc fs) ff am wfS wf)
     (pb-fault (block-size (falloc fs)) (floc fs) wf)
-flat-ptr-bounds (instr-ctrl (c-branch-reg r z m)) prog fs ff am wfS wf =
-  pb-test (polar z (reg-test (floc fs) r)) m prog fs wf
-flat-ptr-bounds (instr-free-chain n)     prog fs ff am wfS wf =
-  straight-keeps PtrBoundsWF (instr-free-chain n) fs
-    (pb-abstract (instr-free-chain n) (floc fs) (falloc fs) ff am wfS wf)
+flat-ptr-bounds (instr-reg-op (r-bit d₀)) prog fs ff am wfS wf =
+  straight-keeps PtrBoundsWF (instr-reg-op (r-bit d₀)) fs
+    (pb-abstract (instr-reg-op (r-bit d₀)) (floc fs) (falloc fs) ff am wfS wf)
     (pb-fault (block-size (falloc fs)) (floc fs) wf)
+flat-ptr-bounds (instr-list k) prog fs ff am wfS wf =
+  straight-keeps PtrBoundsWF (instr-list k) fs
+    (pb-abstract (instr-list k) (floc fs) (falloc fs) ff am wfS wf)
+    (pb-fault (block-size (falloc fs)) (floc fs) wf)
+flat-ptr-bounds (instr-ctrl (c-push r))      prog fs ff am wfS wf =
+  PP.push-keeps PtrBoundsWF r fs
+    (λ v e → pb-push v fs (subst (PtrB? (block-size (falloc fs))) e (pb-word-reg _ (floc fs) r wf)) wf)
+    (pb-fault _ (floc fs) wf)
+flat-ptr-bounds (instr-ctrl (c-keep r))      prog fs ff am wfS wf =
+  PP.push-keeps PtrBoundsWF r fs
+    (λ v e → pb-push v fs (subst (PtrB? (block-size (falloc fs))) e (pb-word-reg _ (floc fs) r wf)) wf)
+    (pb-fault _ (floc fs) wf)
+flat-ptr-bounds (instr-ctrl (c-push-at r k)) prog fs ff am wfS wf =
+  PP.push-at-keeps PtrBoundsWF r k fs
+    (λ v e → pb-push v fs (subst (PtrB? (block-size (falloc fs))) e (pb-word-at _ (floc fs) r k wf)) wf)
+    wf (pb-fault _ (floc fs) wf)
+flat-ptr-bounds (instr-ctrl (c-pop r))       prog fs ff am wfS wf =
+  PP.pop-keeps PtrBoundsWF r fs
+    (λ _ → subst (λ bs → PBInv bs _) (sym (leave-frame-block-size (falloc fs)))
+             (pb-pop-mem _ r (stackMem (floc fs) (current-frame (falloc fs)) 0) (floc fs) (pb-stack wf (current-frame (falloc fs)) 0) wf))
+    (pb-fault _ (floc fs) wf)
+flat-ptr-bounds (instr-ctrl (c-call-top f))  prog fs ff am wfS wf = pb-call-at (find-fn prog f) fs wf
+flat-ptr-bounds (instr-ctrl (c-branch-reg r z m)) prog fs ff am wfS wf =
+  pb-test (polar z (reg-test (falloc fs) (floc fs) r)) m prog fs wf
+flat-ptr-bounds (instr-free-chain n cf cl)     prog fs ff am wfS wf =
+  straight-keeps PtrBoundsWF (instr-free-chain n cf cl) fs
+    (pb-abstract (instr-free-chain n cf cl) (floc fs) (falloc fs) ff am wfS wf)
+    (pb-fault (block-size (falloc fs)) (floc fs) wf)
+
+------------------------------------------------------------------------
+-- D818: THE CLOSURE REGISTER'S POINTER IS IN BOUNDS TOO — a closure call reads through it. `fclosure` is a
+-- `FlatState` field, outside `PBInv`'s `LocState`, so it is said separately, as `FlatStoreWF.cl-step` says its
+-- `sv-below`: its one writer takes `Input1` (`pb-regs`), and an allocation sizes only the fresh block, which a value
+-- below the frontier does not reference.
+------------------------------------------------------------------------
+ClosB : FlatState → Set
+ClosB fs = PtrB (block-size (falloc fs)) (fclosure fs)
+
+-- one abstract instruction keeps the bound of a value below the frontier
+bs-keep : ∀ (i : AbstractInstr) (ls : LocState FS) (alloc : AllocState {FS}) v → sv-below (next-heap-ref alloc) v
+        → PtrB (block-size alloc) v → PtrB (block-size (proj₂ (exec-abstract i ls alloc))) v
+bs-keep (instr-load src r)        ls alloc v sb p = p
+bs-keep (instr-store r pl)        ls alloc v sb p = p
+bs-keep (instr-free-heap n)       ls alloc v sb p = p
+bs-keep (instr-free-chain n f l)  ls alloc v sb p =
+  subst (λ a → PtrB (block-size a) v) (sym (proj₂ (chain-alloc n (next-heap-ref alloc) (readReg (regs ls) f) (readReg (regs ls) l) ls alloc))) p
+bs-keep (instr-list (l-take d n)) ls alloc v sb p = p
+bs-keep (instr-list (l-give r n)) ls alloc v sb p = p
+bs-keep (instr-list l-fits)       ls alloc v sb p = p
+bs-keep (instr-list (l-room n))   ls alloc v sb p = p
+bs-keep (instr-list (l-link r h)) ls alloc v sb p = p
+bs-keep (instr-list (l-bump r n)) ls alloc v sb p = ptrb-ext n (next-heap-ref alloc) (block-size alloc) v sb p
+bs-keep (instr-list (l-bumpt r n)) ls alloc v sb p = ptrb-ext n (next-heap-ref alloc) (block-size alloc) v sb p
+bs-keep (instr-room n)            ls alloc v sb p = p
+bs-keep instr-call-closure        ls alloc v sb p = p
+bs-keep (instr-sigop si)          ls alloc v sb p = p
+bs-keep instr-save-closure-reg    ls alloc v sb p = p
+bs-keep (instr-alloc-heap r n)    ls alloc v sb p = ptrb-ext n (next-heap-ref alloc) (block-size alloc) v sb p
+bs-keep (instr-reg-op op)         ls alloc v sb p = p
+bs-keep (instr-ctrl c)            ls alloc v sb p = p
+
+private
+  clb-straight : ∀ i (fs : FlatState) → sv-below (next-heap-ref (falloc fs)) (fclosure fs) → ClosB fs → ClosB (flat-step-straight i fs)
+  clb-straight i fs sb b = straight-keeps ClosB i fs (bs-keep i (floc fs) (falloc fs) (fclosure fs) sb b) b
+
+  clb-jump : ∀ (mpc : Maybe ℕ) (fs : FlatState) → ClosB fs → ClosB (do-jump mpc fs)
+  clb-jump (just _) fs b = b
+  clb-jump nothing  fs b = b
+
+  clb-test : ∀ (mb : Maybe Bool) (m : LabelId) (prog : AbstractTrace) (fs : FlatState) → ClosB fs → ClosB (do-branch-test mb m prog fs)
+  clb-test (just true)  m prog fs b = clb-jump (find-label prog m) fs b
+  clb-test (just false) m prog fs b = b
+  clb-test nothing      m prog fs b = b
+
+  clb-nz : ∀ (v : StoredValue FS) (fs : FlatState) → sv-below (next-heap-ref (falloc fs)) (fclosure fs) → ClosB fs → ClosB (do-nz v fs)
+  clb-nz (SV-Lit fits-int _)   fs sb b = clb-straight (instr-reg-op out-nz) fs sb b
+  clb-nz (SV-Lit fits-float _) fs sb b = b
+  clb-nz (SV-Tag _)            fs sb b = b
+  clb-nz (SV-Ptr _)            fs sb b = b
+  clb-nz (SV-Code _)           fs sb b = b
+
+  clb-ret : ∀ (bb : ℕ) (r : List ℕ) (fs : FlatState) → ClosB fs → ClosB (do-ret bb r fs)
+  clb-ret bb r fs b = do-ret-keeps ClosB bb r fs b
+    (λ _ _ _ _ → subst (λ bs → PtrB bs (fclosure fs)) (sym (leave-frame-block-size (falloc fs))) b)
+
+  clb-call : ∀ (prog : AbstractTrace) (fs : FlatState) → ClosB fs → ClosB (do-call prog fs)
+  clb-call prog fs b = go (callView prog fs)
+    where go : CallPost prog fs → ClosB (do-call prog fs)
+          go (cp-fault e) = subst ClosB (sym e) b
+          go (cp-enter ℓ j hl ce he fq e) = subst ClosB (sym e) b
+
+  clb-call-at : ∀ (mj : Maybe ℕ) (fs : FlatState) → ClosB fs → ClosB (do-call-at mj fs)
+  clb-call-at (just _) fs b = b
+  clb-call-at nothing  fs b = b
+
+clb-step : ∀ (i : AbstractInstr) (prog : AbstractTrace) (fs : FlatState) → PtrBoundsWF fs
+         → sv-below (next-heap-ref (falloc fs)) (fclosure fs) → ClosB fs → ClosB (flat-exec-instr i prog fs)
+clb-step (instr-ctrl (c-label m))           prog fs wf sb b = b
+clb-step (instr-ctrl (c-entry m bb))        prog fs wf sb b = b
+clb-step (instr-ctrl (c-start bb rsv))      prog fs wf sb b = b
+clb-step (instr-ctrl c-leave)               prog fs wf sb b = b
+clb-step (instr-ctrl (c-call-fn f))         prog fs wf sb b = clb-call-at (find-fn prog f) fs b
+clb-step (instr-ctrl (c-call-top f))        prog fs wf sb b = clb-call-at (find-fn prog f) fs b
+clb-step (instr-ctrl (c-ret bb))            prog fs wf sb b = clb-ret bb (fret fs) fs b
+clb-step (instr-ctrl (c-jmp m))             prog fs wf sb b = clb-jump (find-label prog m) fs b
+clb-step (instr-ctrl (c-branch-tag-zero m)) prog fs wf sb b = clb-test (tag-test (flat-read-tag (falloc fs) (floc fs))) m prog fs b
+clb-step (instr-ctrl (c-branch-reg r z m))  prog fs wf sb b = clb-test (polar z (reg-test (falloc fs) (floc fs) r)) m prog fs b
+clb-step (instr-ctrl (c-push r))            prog fs wf sb b = PP.push-keeps ClosB r fs (λ _ _ → b) b
+clb-step (instr-ctrl (c-keep r))            prog fs wf sb b = PP.push-keeps ClosB r fs (λ _ _ → b) b
+clb-step (instr-ctrl (c-push-at r k))       prog fs wf sb b = PP.push-at-keeps ClosB r k fs (λ _ _ → b) b b
+clb-step (instr-ctrl (c-pop r))             prog fs wf sb b =
+  PP.pop-keeps ClosB r fs (λ _ → subst (λ bs → PtrB bs (fclosure fs)) (sym (leave-frame-block-size (falloc fs))) b) b
+clb-step instr-call-closure                 prog fs wf sb b = clb-call prog fs b
+-- the ONE writer: the register takes `Input1`, whose bound is `pb-regs`
+clb-step instr-save-closure-reg             prog fs wf sb b = save-keeps ClosB (regRd (floc fs) Input1) fs (pb-regs wf Input1) b
+clb-step (instr-reg-op out-nz)              prog fs wf sb b = clb-nz (readReg (regs (floc fs)) Output) fs sb b
+clb-step (instr-reg-op out-z)               prog fs wf sb b = clb-straight (instr-reg-op out-z) fs sb b
+clb-step (instr-reg-op (r-dead d))          prog fs wf sb b = clb-straight (instr-reg-op (r-dead d)) fs sb b
+clb-step (instr-reg-op (r-bit d))           prog fs wf sb b = clb-straight (instr-reg-op (r-bit d)) fs sb b
+clb-step (instr-reg-op (r-sigop si as d))   prog fs wf sb b = clb-straight (instr-reg-op (r-sigop si as d)) fs sb b
+clb-step (instr-load src r)                 prog fs wf sb b = clb-straight (instr-load src r) fs sb b
+clb-step (instr-store r pl)                 prog fs wf sb b = clb-straight (instr-store r pl) fs sb b
+clb-step (instr-free-heap n)                prog fs wf sb b = clb-straight (instr-free-heap n) fs sb b
+clb-step (instr-free-chain n f l)           prog fs wf sb b = clb-straight (instr-free-chain n f l) fs sb b
+clb-step (instr-list k)                     prog fs wf sb b = clb-straight (instr-list k) fs sb b
+clb-step (instr-room n)                     prog fs wf sb b = clb-straight (instr-room n) fs sb b
+clb-step (instr-sigop si)                   prog fs wf sb b = clb-straight (instr-sigop si) fs sb b
+clb-step (instr-alloc-heap ar k)            prog fs wf sb b = clb-straight (instr-alloc-heap ar k) fs sb b

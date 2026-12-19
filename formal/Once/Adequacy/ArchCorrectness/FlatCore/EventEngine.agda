@@ -86,6 +86,7 @@ open EI FS Reg using (Moves; moves-none; moves-one)
 open import Data.Product.Base using (Σ; _,_; _×_; proj₁; proj₂)
 open import Once.Type using (fits-int; fits-float)
 open import Data.Empty using (⊥; ⊥-elim)
+open import Data.Unit.Base using (⊤)
 open import Data.Maybe.Properties using (just-injective)
 open import Relation.Binary.PropositionalEquality.Core using (refl; sym; trans; cong)
 
@@ -108,7 +109,7 @@ import Once.Adequacy.ArchCorrectness.FlatCore.CompiledCorrespondence
 module CompiledCorrespondence = Once.Adequacy.ArchCorrectness.FlatCore.CompiledCorrespondence
        o FS slot-size word-eq Reg roles State rreg memory xhalted heap-base link-claim
        xpc (List Instr) compile-trace find-label blk-off blk-len exec modulus
-  using (BlockStep; BlockSteps; CompiledCorr; fetch-just-drop; fetch-nothing-drop; slot-heap-disj; store-guard; module BlockSteps; module CompiledCorr; module InSpace)
+  using (BlockStep; BlockSteps; condM; opndM; CondW; CondF; CompiledCorr; fetch-just-drop; fetch-nothing-drop; slot-heap-disj; store-guard; module BlockSteps; module CompiledCorr; module InSpace)
 open CompiledCorrespondence
 open CompiledCorrespondence.CompiledCorr using (pc-off; dataCorr)
 
@@ -120,15 +121,17 @@ import Once.Adequacy.ArchCorrectness.FlatCore.RunContext
 module RunContext′ = Once.Adequacy.ArchCorrectness.FlatCore.RunContext o FS slot-size word-eq
   hiding (RunAt; module RunAt; mkRunAt; run-sound; run-emitted)
 open import Once.Adequacy.ArchCorrectness.FlatCore.RunLow o FS slot-size word-eq
-  using (module RunLow; low-step-past)
+  using (module RunLow; low-step-past; run-ptr-bounds)
   renaming (RunLow to RunAt)
+open import Once.Adequacy.ArchCorrectness.FlatCore.ZfArrive o FS slot-size word-eq using (zf-arrive; Reads)
+open import Once.CCC.Machine.ZeroFlag using (at; ZfKeep; Known; kn-set; kn-keep; zk; zk-st)
 
 -- …and the data correspondence itself, which `CompiledCorrespondence` keeps
 -- private (an instance re-opened publicly would clash with the `C` every arch
 -- already binds). Same application, hence the same types.
 import Once.Adequacy.ArchCorrectness.FlatCore.FlatCorrespondence as FC
 module CFC = FC FS slot-size word-eq Reg roles State rreg memory xhalted heap-base
-  using (HeapView; Floor; Fresh; mkFloor; mkFresh; enc-sv; reg-eq; reg-rd-valid; slots; stack-eq-cur; stack-read; rec-gate-open; RegsReal; module FlatCorr; module HeapView)
+  using (HeapView; Floor; Fresh; mkFloor; mkFresh; enc-sv; reg-eq; reg-rd-valid; slots; stack-eq-cur; stack-read; rec-gate-open; RegsReal; regs-off; inmem-0; ptr-inmem-suc; module FlatCorr; module HeapView)
 open CFC using (HeapView; slots)
 
 ------------------------------------------------------------------------
@@ -158,6 +161,7 @@ open FlatMachine {FS} using (FlatState; fetch; flat-exec-instr; module FlatState
 open FlatState using (falloc; fclosure; fpc; floc; fret)
 open MemOps {FS} using (readLoc)
 open import Once.CCC.Machine.FlatStoreWF FS using (FlatWF; flat-wf-step; cl-step; sv-below)
+open import Once.CCC.Machine.FlatPtrBounds FS using (ClosB; clb-step)
 
 ------------------------------------------------------------------------
 -- THE FLAT-MACHINE INVARIANT carried through the event-trace induction.
@@ -181,6 +185,8 @@ record FlatInv (ev : RT.EvExtractor) (env : RT.ArithEnv)
     -- saying separately — load-bearing because the closure register's encoding
     -- must survive an allocation extending the heap view.
     inv-closure : sv-below (next-heap-ref (falloc fs)) (fclosure fs)
+    -- D818: …and in bounds of its block (`FlatPtrBounds.ClosB`), so a closure call reads no record word
+    inv-clb     : ClosB fs
     inv-ev      : ev ≡ ev-arch
     inv-env     : ArithTable prog env
     inv-run     : RunAt prog fs
@@ -202,6 +208,7 @@ flat-inv-step : ∀ {ev env} (i : AbstractInstr) (prog : AbstractTrace) (fs : Fl
 flat-inv-step i prog fs ftq h lf inv = record
   { inv-wf      = flat-wf-step i prog fs (inv-wf inv)
   ; inv-closure = cl-step i prog fs (inv-wf inv) (inv-closure inv)
+  ; inv-clb     = clb-step i prog fs (run-ptr-bounds prog fs (inv-run inv)) (inv-closure inv) (inv-clb inv)
   ; inv-ev      = inv-ev inv
   ; inv-env     = inv-env inv
   ; inv-run     = proj₁ nxt
@@ -209,6 +216,44 @@ flat-inv-step i prog fs ftq h lf inv = record
   ; inv-left    = trans (LeftPres.flat-exec-instr-left i lf prog fs) (inv-left inv)
   }
   where nxt = low-step-past prog fs i (inv-run inv) ftq h (inv-started inv)
+
+------------------------------------------------------------------------
+-- (decision B) THE FLAGS AT A COMPARE WITH 0, and how a step leaves them.
+-- Not a fact of the correspondence (`CompiledCorr`, which a block step
+-- re-establishes from its pre-state alone): it is the RUN's, that the compare
+-- is reached from its writer, over moves (`ZfArrive.zf-arrive`), so the
+-- induction carries it.
+------------------------------------------------------------------------
+-- the flags hold general register `g`'s zero test, `g` one of the target's
+Held : State → ℕ → Set
+Held s g = (regIn FS (Gp g) ≡ true) × zf-ok s (RegRoles.areg roles (Gp g))
+
+-- a running state at an instruction that reads the flags: they hold the zero test of the register the image's walk
+-- knows there (`ZeroFlag.at`)
+FlagsAt : AbstractTrace → FlatState → State → Set
+FlagsAt prog fs s = halted (floc fs) ≡ false → ∀ i g → fetch prog (fpc fs) ≡ just i → Reads i g
+                  → at nothing prog (fpc fs) ≡ just g → Held s g
+
+-- what a step owes the flags past it: nothing, unless it is a register SigOp (a writer, `ZfWriter`), or a move between
+-- registers or a store, which keeps what is known at it
+ZfPost : AbstractTrace → FlatState → AbstractInstr → State → Set
+ZfPost prog fs (instr-reg-op (r-sigop si as d)) s′ = ∀ g → ZfWriter (instr-reg-op (r-sigop si as d)) (Gp g) → Held s′ g
+ZfPost prog fs (instr-load (s-reg a) d)         s′ =
+  ∀ g → ZfKeep (instr-load (s-reg a) d) g → at nothing prog (fpc fs) ≡ just g → Held s′ g
+ZfPost prog fs (instr-store r p)                s′ =
+  ∀ g → ZfKeep (instr-store r p) g → at nothing prog (fpc fs) ≡ just g → Held s′ g
+{-# CATCHALL #-}
+ZfPost prog fs _                                s′ = ⊤
+
+zf-post : ∀ prog fs i s′ → ZfPost prog fs i s′ → ∀ g → Known (at nothing prog (fpc fs)) i g → Held s′ g
+zf-post prog fs .(instr-reg-op (r-sigop si as (Gp g))) s′ zp g (kn-set (zw si as .g e))    = zp g (zw si as g e)
+zf-post prog fs .(instr-load (s-reg a) d)              s′ zp g (kn-keep k (zk a d .g e)) = zp g (zk a d g e) k
+zf-post prog fs .(instr-store r p)                     s′ zp g (kn-keep k (zk-st r p .g)) = zp g (zk-st r p g) k
+
+-- …so past any step, by the arrival
+flags-post : ∀ prog fs i s′ → RunAt prog fs → fetch prog (fpc fs) ≡ just i → ZfPost prog fs i s′
+           → FlagsAt prog (flat-exec-instr i prog fs) s′
+flags-post prog fs i s′ run ftq zp hp j g fj rd k = zf-post prog fs i s′ zp g (zf-arrive prog fs i run ftq hp j g fj rd k)
 
 ------------------------------------------------------------------------
 -- WITNESS-FREE BLOCK CHAINING: if `exec L` reaches a NON-halted `s'`, then
@@ -499,7 +544,9 @@ record StuckSteps : Set₁ where
       ∀ {hv : HeapView} ev env prog fs s r z m → CompiledCorr hv prog fs s
       → halted (floc fs) ≡ false
       → fetch prog (fpc fs) ≡ just (instr-ctrl (c-branch-reg r z m))
-      → FlatMachine.polar {FS} z (just (rreg s (RegRoles.areg roles r) ≡ᵇ 0)) ≡ just true
+      → FlatMachine.polar {FS} z (condM s r) ≡ just true
+      → CondW s r
+      → CondF zf-ok s r
       → FlatMachine.find-label {FS} prog m ≡ nothing
       → StuckAt ev env (compile-trace prog) s
 
@@ -604,7 +651,7 @@ StartStep prog fs s b rsv =
 
 record Supply : Set₁ where
   field
-    bss : BlockSteps
+    bss : BlockSteps zf-ok
     -- D488: the start (pc 0): proved per arch
     start-step : ∀ {hv : HeapView} prog fs s b rsv → RunAt prog fs
              → CompiledCorr hv prog fs s

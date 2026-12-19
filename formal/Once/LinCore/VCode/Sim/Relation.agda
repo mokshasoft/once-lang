@@ -41,6 +41,7 @@ open import Once.IR.Semantics.Trace using (FFIAnswers)
 open import Once.LinCore.Core.FlatTypes using (Base; ⟦_⟧b; Lit)
 open import Once.CCC.FrameSemantics using (FrameSemantics)
 open import Once.CCC.Machine.SMCore
+open import Once.CCC.Machine.SavedFrames using (savedOf)
 open import Once.Memory.HeapAddress using (HeapLocation)
 import Data.Nat
 import Data.Empty
@@ -59,7 +60,7 @@ open import Once.LinCore.Image.Universe fmt bw
 open import Once.LinCore.Core.Values fmt bw using (wsz; Id)
 open import Once.LinCore.Words fmt ans bw using (module Rel)
 open import Once.LinCore.VCode.Sim.Words fmt ans bw using (module VRelW)
-open import Once.LinCore.VCode.Syntax fmt using (VFun; module VFun; VCode; leave; ret; module Machine; module Step)
+open import Once.LinCore.VCode.Syntax fmt using (VFun; module VFun; VCode; leave; ret; jmp; vblock; module Machine; module Step)
 open import Once.LinCore.VCode.Compile.Lower fmt bw
 open import Once.LinCore.Lower fmt bw using (idx)
 open import Once.LinCore.VCode.Lowering.BlocksGrow fmt bw
@@ -134,14 +135,14 @@ module R {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   data Root : St → Set where
     r-main : Root mainF
     r-blk  : ∀ {σ} {κ : Key σ} (p : (σ , κ) ∈ allK U) → Root (blkF p)
-    -- (D740) a cell's trampoline (`VCode.Compile.Lower.tramp`'s function) past its cell part: its function, its
-    -- names from `N`, no blocks of its own
-    r-tr   : (g : VFun ℕ) (N : ℕ) → Root (st N [])
+    -- (D740) a cell's trampoline (`VCode.Compile.Lower.tramp`'s function) past its cell part: its function, the
+    -- state its point's lowering ends in (its blocks the function's: a null-tested call's, else none)
+    r-tr   : (g : VFun ℕ) (F : St) → Root F
 
   rootFun : ∀ {F} → Root F → VFun ℕ
   rootFun r-main = mainV
   rootFun (r-blk {κ = κ} p) = lowBlock (idx p) κ (blocks-in p)
-  rootFun (r-tr g N) = g
+  rootFun (r-tr g F) = g
 
   ----------------------------------------------------------------------
   -- 3. ★ POINTS
@@ -172,6 +173,16 @@ module R {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   T₀ = One ∷ [] ∣ One ∷ []
 
   -- (D716: indexed by the current frame's root: a loop's dispatch is in its own function)
+  -- (plan 0.159 tree T4) where a suspended caller resumes, the call's results at `rs`: at its next point, `rs`
+  -- its top's names; or (a null-tested call's cell side, `Lowering.nullC`) at the jump to the join, whose block over
+  -- the point's top names (fresh at `c′`, the point's others below) holds the point
+  data Rsm {F Ts B S V} {k′ : Codeᴵ (Ts ∣ B ∷ S) V} (L : VLow F k′) (rs : Nm) : VCode ℕ → Set where
+    rsm-at  : rs ≡ topO (VLow.nm L) → Rsm L rs (codeOf F L)
+    rsm-jmp : ∀ J c′ → bAt (St.blks F) J ≡ just (vblock (topO (VLow.nm L)) (codeOf F L))
+            → topO (VLow.nm L) ≡ proj₁ (freshV (wsz B) c′)
+            → BelowA c′ (Nms.envN (VLow.nm L)) → BelowA c′ (tlA (Nms.opdN (VLow.nm L)))
+            → Rsm L rs (jmp J rs)
+
   data KR (rd : Rd) : Σ St Root → ∀ {U′} → Kont U′ → Ret U′ T₀ → List Susp → Set where
     kr-main : KR rd (mainF , r-main) mainK []ʳ []
     -- a round's end: the dispatch, the loop's frame; below it, what the loop continues with
@@ -182,15 +193,15 @@ module R {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
                     (case k′ (loop {cnt = cnt} b ⨾ k′) ∷ⁱ r) st
     -- a block's end: the return to the caller, suspended at its next point
     kr-call : ∀ {F t Es B S V} {k′ : Codeᴵ (t ⊳ Es ∣ B ∷ S) V} {es : Slots (t ⊳ Es)} {os : Stk S} {r : Ret V T₀}
-                {fb bl e rs st}
+                {fb bl e rs cs st}
             → (ρ : Root F) (L : VLow F k′)
-            → fb ≡ fr (rootFun ρ) → bl ≡ St.blks F → rs ≡ topO (VLow.nm L)
+            → fb ≡ fr (rootFun ρ) → bl ≡ St.blks F → Rsm L rs cs
             → EnvN rd e (Nms.envN (VLow.nm L)) es → StkN rd e (tlA (Nms.opdN (VLow.nm L))) os
             -- (D723) the results' names fresh at `c`, the caller's others below it; the point's names below its counter
             → ∀ c → rs ≡ proj₁ (freshV (wsz B) c) → BelowA c (Nms.envN (VLow.nm L)) → BelowA c (tlA (Nms.opdN (VLow.nm L)))
             → BelowN (St.fresh (VLow.σ L)) (VLow.nm L)
             → KR rd (F , ρ) (VLow.k L) r st
-            → ∀ {ρ′ : Σ St Root} → KR rd ρ′ (retK {Es = t ⊳ []} {B = B} {S = []}) (frm k′ es os r) (susp fb bl e (codeOf _ L) rs ∷ st)
+            → ∀ {ρ′ : Σ St Root} → KR rd ρ′ (retK {Es = t ⊳ []} {B = B} {S = []}) (frm k′ es os r) (susp fb bl e cs rs ∷ st)
 
   ----------------------------------------------------------------------
   -- 5. ★★ THE RELATION
@@ -231,10 +242,13 @@ module R {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   -- `leaveM`), the saved ones the suspensions' (what each return restores)
   ----------------------------------------------------------------------
 
-  SavedOK : ∀ {X : Set} → List (X × ℕ) → List Susp → Set
-  SavedOK fs             []       = ⊤
-  SavedOK []             (_ ∷ _)  = Data.Empty.⊥
-  SavedOK ((f , b) ∷ fs) (s ∷ ss) = b ≡ Susp.sframe s × SavedOK fs ss
+  -- (each entered by a call: a return finds its address)
+  SavedOK : ∀ {X : Set} → List (X × ℕ) × List Data.Bool.Bool → List Susp → Set
+  SavedOK fs                                     []       = ⊤
+  SavedOK ([] , _)                               (_ ∷ _)  = Data.Empty.⊥
+  SavedOK (_ ∷ _ , [])                           (_ ∷ _)  = Data.Empty.⊥
+  SavedOK (_ ∷ _ , Data.Bool.false ∷ _)          (_ ∷ _)  = Data.Empty.⊥
+  SavedOK ((f , b) ∷ fs , Data.Bool.true ∷ ms)   (s ∷ ss) = b ≡ Susp.sframe s × SavedOK (fs , ms) ss
 
   -- (D728) the allocation counter past block 0 (the allocator's record): a fresh cell's block is ≥ 1;
   -- (D729) no block from the counter on freed: a fresh cell's block is live
@@ -244,14 +258,14 @@ module R {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   FrameOK : VState → Set
   FrameOK σ = Ctr (Mem.alloc (VState.vmem σ))
             × AllocState.frame-slots (Mem.alloc (VState.vmem σ)) ≡ VState.frame σ
-            × SavedOK (AllocState.saved-frames (Mem.alloc (VState.vmem σ))) (VState.stack σ)
+            × SavedOK (savedOf (Mem.alloc (VState.vmem σ))) (VState.stack σ)
 
   -- what a step that enters and leaves no frame keeps
   record FrameKeep (σ τ : VState) : Set where
     constructor fk
     field
       k-slots : AllocState.frame-slots (Mem.alloc (VState.vmem τ)) ≡ AllocState.frame-slots (Mem.alloc (VState.vmem σ))
-      k-saved : AllocState.saved-frames (Mem.alloc (VState.vmem τ)) ≡ AllocState.saved-frames (Mem.alloc (VState.vmem σ))
+      k-saved : savedOf (Mem.alloc (VState.vmem τ)) ≡ savedOf (Mem.alloc (VState.vmem σ))
       k-frame : VState.frame τ ≡ VState.frame σ
       k-stack : VState.stack τ ≡ VState.stack σ
       k-next  : AllocState.next-heap-ref (Mem.alloc (VState.vmem τ)) ≡ AllocState.next-heap-ref (Mem.alloc (VState.vmem σ))

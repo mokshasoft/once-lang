@@ -22,7 +22,7 @@
 {-# OPTIONS --guardedness #-}
 
 open import Data.Nat using (ℕ; zero; suc; _+_; _≤_; _<_; _∸_; _<?_)
-open import Data.Nat.Properties using (≤-trans; ≤-refl; <⇒≤; ≮⇒≥; m+[n∸m]≡n; +-identityʳ; n≤1+n)
+open import Data.Nat.Properties using (≤-trans; ≤-refl; <⇒≤; ≮⇒≥; m+[n∸m]≡n; +-identityʳ; n≤1+n; *-monoʳ-≤)
 open import Data.Bool.Base using (Bool; true; false)
 open import Data.Product.Base using (Σ; _×_; _,_; proj₂)
 open import Data.Unit.Base using (tt)
@@ -50,7 +50,7 @@ open import Once.LinCore.Apex.Lowered fmt ans bw using (Final; f-end; f-halt; En
 open import Once.LinCore.VCode.Syntax fmt using (VFun; module Machine)
 open import Once.LinCore.VCode.Layers fmt ans bw using (locOf; Obs; vctrls; VLowered; module VLowered; VEndLeft; halted-of; ending-of; log-of)
 open import Once.LinCore.VCode.Trace.LoweredWithTrace fmt ans bw using (module T)
-open import Once.LinCore.VCode.Emit.StepSimulationWindowed fmt ans bw using (fzB; Win; EmitSimG; module EmitSimG; fz-log; fz-ctrl; vctrls-snoc; tr-take)
+open import Once.LinCore.VCode.Emit.StepSimulationWindowed fmt ans bw using (fzB; Win; EmitSimG; module EmitSimG; LitLog; fz-log; fz-ctrl; vctrls-snoc; tr-take)
 
 module _ {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → ℕ) where
   open FlatMachine {FS} using (FlatState; module FlatState)
@@ -60,7 +60,7 @@ module _ {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInstr) (
   open Machine {FS} {ℕ} Data.Nat._≟_ ldConst fr using (VProg; VState; module VState; stepS; stepsS)
   open T {FS} ldConst fr using (VLoweredT; module VLoweredT)
 
-  module _ {Γ} {ds : Defs Γ} {f : LTm Γ One One} {W : World} {σ₀ : World.WSt W}
+  module _ (lf : LitLog {FS} ldConst fr) {Γ} {ds : Defs Γ} {f : LTm Γ One One} {W : World} {σ₀ : World.WSt W}
            (VT : VLoweredT ds f W σ₀) {image : AbstractTrace} {fs₀ : FlatState}
            (E : EmitSimG {FS} ldConst fr (VLowered.vprog (VLoweredT.V VT)) (VLowered.v-start (VLoweredT.V VT)) image fs₀) where
     private
@@ -135,7 +135,7 @@ module _ {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInstr) (
       cutB n true e t lq =
         let (M , fs′ , ch , o , c) = match n (tr-take {FS} ldConst fr P (n≤1+n n) t) (winIn n (suc n) ≤-refl t)
             lgq : lg (σ n) ≡ lg (σ (suc n))
-            lgq = trans (sym (fz-log {FS} ldConst fr P (σ n) e)) (cong lg (sym (steps-suc n v₀)))
+            lgq = trans (sym (fz-log {FS} ldConst fr lf P (σ n) e)) (cong lg (sym (steps-suc n v₀)))
             ctq : vctrls {FS} ldConst fr P (suc n) v₀ ≡ vctrls {FS} ldConst fr P n v₀
             ctq = trans (vctrls-snoc {FS} ldConst fr P n v₀)
                         (trans (cong (vctrls {FS} ldConst fr P n v₀ +_) (fz-ctrl {FS} ldConst fr (σ n) e)) (+-identityʳ _))
@@ -160,7 +160,8 @@ module _ {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInstr) (
               t = VLoweredT.ends-tr VT run w fin
               (M , fs′ , ch , o , _) = match N t (winH N h)
           in suc M , fs′ , ch , trans (halted-of {FS} ldConst fr o) h , trans (log-of {FS} ldConst fr o) lgq , endLeft fin h t o el
+      ; rate = VLowered.rate V
       ; from-startC = λ run w →
           let (N , lgq , lp) = VLowered.from-startC V run w
               (M , fs′ , ch , lq , c) = cut N (VLoweredT.from-tr VT run w) lgq
-          in M , fs′ , ch , lq , ≤-trans lp c }
+          in M , fs′ , ch , lq , ≤-trans lp (*-monoʳ-≤ (suc (VLowered.rate V)) c) }

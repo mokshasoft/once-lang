@@ -13,7 +13,8 @@
 -- is not rounded), and the allocation routines (`AllocExpand.outline`, which
 -- reserve nothing). No external call and no closure call (whose code is not
 -- known) is at a leaf point, a direct call there goes to a leaf point, and a
--- step that is no call and no return stays among them.
+-- step that is no call and no return stays among them. A word is pushed and popped
+-- (plan 0.159) at leaf points only: while one is pushed the stack pointer is off.
 ------------------------------------------------------------------------
 
 open import Once.CCC.FrameSemantics using (FrameSemantics)
@@ -29,6 +30,8 @@ open import Relation.Nullary.Negation.Core using (¬_)
 open import Once.SigOp.Info using (SigOpInfo; module SigOpInfo; External)
 open import Once.CCC.Codegen.LabelSeg using (once-label-of)
 open import Once.CCC.Machine.SMCore
+open import Once.CCC.Machine.FnCall using (FnCall)
+open import Once.CCC.Machine.FrameStep {FS} using (Pushes)
 open import Once.CCC.Machine.Flat using (module FlatMachine)
 open FlatMachine {FS} using (fetch; find-label; find-fn)
 
@@ -40,6 +43,11 @@ Multiple m n = Σ ℕ (λ k → n ≡ k * m)
 Falls : AbstractInstr → Set
 Falls i = (∀ l → ¬ i ≡ instr-ctrl (c-jmp l)) × (∀ b → ¬ i ≡ instr-ctrl (c-ret b)) × ¬ i ≡ instr-ctrl c-leave
 
+-- a push or a pop of a word
+data Words (i : AbstractInstr) : Set where
+  wd-push : Pushes i → Words i
+  wd-pop  : ∀ r → i ≡ instr-ctrl (c-pop r) → Words i
+
 record Leaves (A : ℕ) (prog : AbstractTrace) : Set where
   field
     leaf     : ℕ → Bool
@@ -48,19 +56,10 @@ record Leaves (A : ℕ) (prog : AbstractTrace) : Set where
     lf-start : ∀ k b r → fetch prog k ≡ just (instr-ctrl (c-start b r)) → (leaf k ≡ false) × Multiple (suc A) b
     -- no closure and no external code is called at a leaf point, and a direct call there goes to one
     lf-clos  : ∀ k → fetch prog k ≡ just instr-call-closure → leaf k ≡ false
-    lf-fn    : ∀ k f j → fetch prog k ≡ just (instr-ctrl (c-call-fn f)) → leaf k ≡ true → find-fn prog f ≡ just j → leaf j ≡ true
+    lf-fn    : ∀ k i f j → fetch prog k ≡ just i → FnCall i f → leaf k ≡ true → find-fn prog f ≡ just j → leaf j ≡ true
     lf-sigop : ∀ k {X Y} (si : SigOpInfo X Y) → External (SigOpInfo.sem si) → fetch prog k ≡ just (instr-sigop si) → leaf k ≡ false
+    -- a word is pushed or popped at a leaf point
+    lf-words : ∀ k i → fetch prog k ≡ just i → Words i → leaf k ≡ true
     -- and no step that is no return goes in or out
     lf-fall  : ∀ k i → fetch prog k ≡ just i → Falls i → leaf (suc k) ≡ leaf k
     lf-jump  : ∀ k i l j → fetch prog k ≡ just i → once-label-of i ≡ just l → find-label prog l ≡ just j → leaf j ≡ leaf k
-
--- an image every entry of which is rounded, and the start: no leaf point
-record Rounded (A : ℕ) (prog : AbstractTrace) : Set where
-  field
-    r-entry : ∀ k m b → fetch prog k ≡ just (instr-ctrl (c-entry m b)) → Multiple (suc A) (suc b)
-    r-start : ∀ k b r → fetch prog k ≡ just (instr-ctrl (c-start b r)) → Multiple (suc A) b
-
-rounded-leaves : ∀ {A prog} → Rounded A prog → Leaves A prog
-rounded-leaves R = record
-  { leaf = λ _ → false ; lf-entry = λ k m b e _ → Rounded.r-entry R k m b e ; lf-start = λ k b r e → refl , Rounded.r-start R k b r e
-  ; lf-clos = λ _ _ → refl ; lf-fn = λ { _ _ _ _ () _ } ; lf-sigop = λ _ _ _ _ → refl ; lf-fall = λ _ _ _ _ → refl ; lf-jump = λ _ _ _ _ _ _ _ → refl }

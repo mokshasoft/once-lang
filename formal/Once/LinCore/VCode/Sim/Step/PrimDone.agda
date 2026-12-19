@@ -32,11 +32,12 @@ open import Once.LinCore.Events.Semantics fmt ans bw using (Run; gives)
 open import Once.LinCore.VCode.Syntax fmt using (VFun)
 open import Once.LinCore.Image.Universe fmt bw using (module ProgramW; univ)
 open import Relation.Binary.PropositionalEquality.Core using (refl)
-open import Once.LinCore.VCode.Sim.PrimDone fmt bw using (PrimDone; cell-in; cell-out; d-inl; d-inr; d-const; d-lam; d-lamω; d-lamωᶜ; d-unf; d-op)
+open import Once.LinCore.VCode.Sim.PrimDone fmt bw using (PrimDone; cell-in; cell-out; d-inl; d-inr; d-const; d-lam; d-lamω; d-lamωᶜ; d-unf; d-op; d-bsw)
 import Once.LinCore.VCode.Sim.Relation
 import Once.LinCore.VCode.Sim.Base.Relation
 import Once.LinCore.VCode.Sim.Step.NodeIn
 import Once.LinCore.VCode.Sim.Step.SumTag
+import Once.LinCore.VCode.Sim.Step.BoolSwap
 import Once.LinCore.VCode.Sim.Step.NodeOut
 import Once.LinCore.VCode.Sim.Step.Header
 import Once.LinCore.VCode.Sim.Step.HeaderManyUse
@@ -84,3 +85,4 @@ module SP {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   land-done lok d-inr       R ag fit inv b = Once.LinCore.VCode.Sim.Step.SumTag.ST.land-inr fmt ans bw {FS} ds f ldConst fr wordOf P R inv b
   land-done lok d-const     R ag fit inv b = Once.LinCore.VCode.Sim.Step.SumTag.ST.land-lit fmt ans bw {FS} ds f ldConst fr wordOf P lok R inv b
   land-done lok d-op        R ag fit inv b = Once.LinCore.VCode.Sim.Land.Op.LO.land-op fmt ans bw {FS} ds f ldConst fr wordOf P R ag fit inv b
+  land-done lok d-bsw       R ag fit inv b = Once.LinCore.VCode.Sim.Step.BoolSwap.BS.land-bsw fmt ans bw {FS} ds f ldConst fr wordOf P R inv b

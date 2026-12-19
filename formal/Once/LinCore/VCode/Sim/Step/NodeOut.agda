@@ -31,6 +31,7 @@ open import Once.IR.Semantics.Trace using (FFIAnswers)
 open import Once.LinCore.Core.FlatTypes using (Base; ⟦_⟧b; Lit)
 open import Once.CCC.FrameSemantics using (FrameSemantics)
 open import Once.CCC.Machine.SMCore using (StoredValue; AbstractInstr; AllocState; module AllocState; LocState; module LocState)
+open import Once.CCC.Machine.SavedFrames using (savedOf)
 
 module Once.LinCore.VCode.Sim.Step.NodeOut
   (fmt : TargetNum) (ans : FFIAnswers)
@@ -127,7 +128,7 @@ module SM {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
     record { v-θ = θ ; v-pt = vp-low {F} ρ L@(vlow (en ∥ₙ (np ∷ ns₀)) (ei , ec) kk kg σL fi)
            ; v-here = (hc , hb , hf , (pe , (px , po)) , (be , (bp , bo))) ; v-kr = kr ; v-run = ru } inv inj =
     length dn + 1 , σ′ , EQ , (rel′ , refl) , trans (proj₂ (proj₂ (proj₂ (proj₂ (proj₂ R1))))) refl
-    , fk (cong AllocState.frame-slots AL1) (cong AllocState.saved-frames AL1) refl refl (cong AllocState.next-heap-ref AL1) KFREE
+    , fk (cong AllocState.frame-slots AL1) (cong savedOf AL1) refl refl (cong AllocState.next-heap-ref AL1) KFREE
     , tr-+ {length dn} {1} {σ} T1 T2
     where
       c   = St.fresh σL

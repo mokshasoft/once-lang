@@ -20,6 +20,7 @@ open import Data.Nat.Properties using (+-suc; +-identityʳ; +-assoc)
 open import Data.Bool using (Bool; true; false; if_then_else_)
 open import Data.List using (List; []; _∷_; _++_; length)
 open import Data.List.Relation.Unary.All using (All; []; _∷_)
+open import Data.List.Relation.Unary.All.Properties using (++⁻ˡ; ++⁻ʳ)
 open import Data.Product.Base using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.Empty using (⊥; ⊥-elim)
 open import Data.Unit.Base using (⊤; tt)
@@ -51,7 +52,7 @@ open FlatState using (floc; falloc; fpc)
 open import Once.LinCore.VCode.Emit.Straight {FS} using (runS; runS-halted; pc-step; At; At-++ˡ; At-++ʳ; Straight; run-straight)
 open FlatStepsAPI {FS} using (FlatSteps; FlatSteps-++)
 open FlatEventTrace {FS} using (chain-ctrls; chain-ctrls-++)
-open import Once.LinCore.VCode.Compile.Alloc fmt using (memN; unionN; minusN; useI; defI; copyOf; pairs; module Walk)
+open import Once.LinCore.VCode.Compile.Alloc fmt using (memN; unionN; minusN; useI; defI; copyOf; pairs; none; module Walk)
 
 private
   true≢false : true ≡ false → ⊥
@@ -131,17 +132,17 @@ kp-load s r = keeps-of (instr-load s r) (λ _ _ → refl) (λ _ _ → refl)
 kp-store : ∀ r p → Keeps (instr-store r p)
 kp-store r p = keeps-of (instr-store r p) (λ _ _ → refl) (λ _ _ → refl)
 
-kp-alloc : ∀ n → Keeps (instr-alloc-heap n)
-kp-alloc n = keeps-of (instr-alloc-heap n) (λ _ _ → refl) (λ _ _ → refl)
+kp-alloc : ∀ r n → Keeps (instr-alloc-heap r n)
+kp-alloc r n = keeps-of (instr-alloc-heap r n) (λ _ _ → refl) (λ _ _ → refl)
 
 kp-free : ∀ n → Keeps (instr-free-heap n)
 kp-free n = keeps-of (instr-free-heap n) (λ _ _ → refl) (λ _ _ → refl)
 
 -- (D650) the chain free marks blocks alone
-kp-chain : ∀ n → Keeps (instr-free-chain n)
-kp-chain n = keeps-of (instr-free-chain n)
-  (λ s al → cong AllocState.frame-slots (proj₂ (AbstractExec.chain-alloc {FS} n (AllocState.next-heap-ref al) (readReg (LocState.regs s) Output) (readReg (LocState.regs s) Input1) s al)))
-  (λ s al → cong AllocState.current-frame (proj₂ (AbstractExec.chain-alloc {FS} n (AllocState.next-heap-ref al) (readReg (LocState.regs s) Output) (readReg (LocState.regs s) Input1) s al)))
+kp-chain : ∀ n cf cl → Keeps (instr-free-chain n cf cl)
+kp-chain n cf cl = keeps-of (instr-free-chain n cf cl)
+  (λ s al → cong AllocState.frame-slots (proj₂ (AbstractExec.chain-alloc {FS} n (AllocState.next-heap-ref al) (readReg (LocState.regs s) cf) (readReg (LocState.regs s) cl) s al)))
+  (λ s al → cong AllocState.current-frame (proj₂ (AbstractExec.chain-alloc {FS} n (AllocState.next-heap-ref al) (readReg (LocState.regs s) cf) (readReg (LocState.regs s) cl) s al)))
 
 -- ★ D558: the flat `out-nz` — the frame kept; when it runs, the pc on by one
 nz-slots : ∀ v fs → AllocState.frame-slots (falloc (do-nz v fs)) ≡ AllocState.frame-slots (falloc fs)
@@ -184,67 +185,24 @@ mem-union n (x ∷ xs) ys m = go (memN x (unionN xs ys)) refl
         byX false eb = lift (mem-union n xs ys (Once.LinCore.VCode.Emit.Names.∨-r fmt (n Data.Nat.≡ᵇ x) m′ eb))
 
 open import Data.Nat using (_<ᵇ_)
-open import Once.LinCore.VCode.Syntax fmt using (VFun; VIns; VCode; _⨾_; module Step; module Machine; vmov; vld; vst; vaddr; valloc; vfree; vfreec; vlit; vtag; vcode; vop; vnz; vcall; vcallc; jmp; brt; ret; leave)
+open import Once.LinCore.VCode.Syntax fmt using (VFun; VIns; VCode; _⨾_; module Step; module Machine; vmov; vld; vst; vaddr; valloc; vfree; vfreec; vlit; vtag; vcode; vop; vnz; vz; vcall; vcallc; jmp; brt; ret; leave)
 open import Once.LinCore.VCode.Compile.Check fmt using (apart; module Defd)
 import Once.LinCore.VCode.Compile.Emit
+import Once.LinCore.VCode.Emit.View
 open import Once.LinCore.VCode.Emit.Lit fmt {FS} using (module Rel)
 open import Once.LinCore.VCode.Emit.StraightPost fmt {FS} using (module P)
 open import Once.LinCore.VCode.Emit.Names fmt using (module Def; module OnWalk; not-one; ∧-r; mem-unionˡ; mem-unionʳ; mem-minus; refl-ᵇ; ≡ᵇ⇒≡′)
 open import Once.LinCore.VCode.Emit.Stop fmt {FS} using (NS; ns-lit; ns-tag; ns-code; ns-heap; HeapNS; module Stopped; module Words)
 open import Data.Maybe.Properties using (just-injective)
-
--- ★ (D652) where the emission fuses a load into the register SigOp after it (D635's `fuse?`, its operands
--- placed, one answer): the load's code is not its own there
-module Fusion (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : RegOps) (owner : EntryId) (B fb : ℕ) (col : ℕ → ℕ) (us : List ℕ) where
-  private
-    module IF = Once.LinCore.VCode.Compile.Emit.Emit.InFun fmt ldConst k ro owner B fb col us
-
-  isJ : ∀ {A : Set} → Maybe A → Bool
-  isJ (just _) = true
-  isJ nothing  = false
-
-  fz : List ℕ → Bool → Maybe (AbstractTrace × List ROpnd) → Bool
-  fz (r ∷ []) b M = b ∧ isJ M
-  {-# CATCHALL #-}
-  fz rs       b M = false
-
-  fusedAt : ℕ → ℕ → ℕ → VCode ℕ → Bool
-  fusedAt h p j (vop s as rs ⨾ c) = fz rs (IF.fuse? h p s as) (IF.opRegs (IF.atH h (IF.gp p , j)) IF.spillRegs as)
-  {-# CATCHALL #-}
-  fusedAt h p j c                 = false
-
-  -- an instruction whose code is its own, then the rest's
-  seqI : VIns ℕ → VCode ℕ → Bool
-  seqI (vld h p j) c = Data.Bool.not (fusedAt h p j c)
-  {-# CATCHALL #-}
-  seqI i c           = true
-
--- ★ (D653) THE PROGRAM CHECK at a fused load: its name dead after the SigOp (its word has no location)
-module FuseCheck (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : RegOps) (owner : EntryId) (B fb : ℕ) (col : ℕ → ℕ) (us : List ℕ)
-                 (LI Pm : ℕ → List ℕ) where
-  open Fusion ldConst k ro owner B fb col us using (fusedAt)
-  open Walk LI Pm using (walk)
-
-  restDead : ℕ → VCode ℕ → Bool
-  restDead h (i ⨾ c) = Data.Bool.not (memN h (proj₁ (walk c)))
-  {-# CATCHALL #-}
-  restDead h c       = true
-
-  fzDeadI : VIns ℕ → VCode ℕ → Bool
-  fzDeadI (vld h p j) c = Data.Bool.not (fusedAt h p j c) ∨ restDead h c
-  {-# CATCHALL #-}
-  fzDeadI i c           = true
-
-  fz-dead : ∀ h p j s as rs c → fzDeadI (vld h p j) (vop s as rs ⨾ c) ≡ true → fusedAt h p j (vop s as rs ⨾ c) ≡ true
-          → memN h (proj₁ (walk c)) ≡ false
-  fz-dead h p j s as rs c q f = nt (memN h (proj₁ (walk c))) (subst (λ b → Data.Bool.not b ∨ Data.Bool.not (memN h (proj₁ (walk c))) ≡ true) f q)
-    where
-      nt : ∀ b → Data.Bool.not b ≡ true → b ≡ false
-      nt false _ = refl
+open import Once.Arith.CmpOp using (CmpOp)
+open import Once.LinCore.Core.Syntax fmt using (Sig; module Sig)
+open import Once.SigOp.Info using (module SigOpInfo)
+open import Once.LinCore.Core.FlatTypes using (int; float)
+import Data.Integer
 
 module Joint (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → ℕ) (VP : List (VFun ℕ))
              (k : ℕ) (ro : RegOps) (B : ℕ) (owner : EntryId) (fb : ℕ) (col : ℕ → ℕ) (us : List ℕ) (LI Pm ps : ℕ → List ℕ) (nb : ℕ)
-             (image : AbstractTrace) (FR : ℕ)
+             (image : AbstractTrace) (FR : ℕ) (Bl : AbstractInstr → Set)
              (gpfit : ∀ n → (col n <ᵇ k) ≡ true → (col n <ᵇ FrameSemantics.fs-gp FS) ≡ true)
              (slfit : ∀ n → (col n <ᵇ k) ≡ false → (slot k B (col n) <ᵇ FR) ≡ true) where
   open Step {FS} {ℕ} Data.Nat._≟_ ldConst using (Mem; module Mem; Env; stepI)
@@ -256,7 +214,7 @@ module Joint (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → 
   private
     module IF = InFun owner B fb col us
   open Def {FlatState} {StoredValue FS} rdC col using (NamesAt)
-  open Walk LI Pm using (walk)
+  open Walk none LI Pm using (walk)
   open OnWalk LI Pm col using (def-live; def-sep; move-sep; defs-live; defs-sep)
   open Defd LI Pm using (codeD)
   open P ldConst k ro B col using (FitsC)
@@ -270,57 +228,13 @@ module Joint (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → 
   lab′ = InFun.lab owner B fb col us
 
   ins-vop : ∀ s as rs → regSig s ≡ false → insC (vop s as rs) ≡ IF.vopBuf s as rs
-  ins-vop s as rs rg = cong (λ b → if b then IF.vopReg s as rs (IF.opRegs IF.noMem IF.spillRegs as) else IF.vopBuf s as rs) rg
+  ins-vop s as rs rg = cong (λ b → if b then IF.vopReg s as rs (IF.opRegs IF.noMem (IF.spillFor s (IF.litsM IF.noMem as)) as) else IF.vopBuf s as rs) rg
 
-  open Fusion ldConst k ro owner B fb col us
+  open Once.LinCore.VCode.Emit.View.View fmt ldConst k ro owner B fb col us using (seqI; segV; own-code)
 
-  private
-    vld-seq : ∀ nx m h p j c → Data.Bool.not (fusedAt h p j c) ≡ true
-            → proj₁ (codeC ps nx m (vld h p j ⨾ c)) ≡ insC (vld h p j) ++ proj₁ (codeC ps nx m c)
-    vld-seq nx m h p j (vop s as rs ⨾ c) q = fq rs (IF.fuse? h p s as) (IF.opRegs (IF.atH h (IF.gp p , j)) IF.spillRegs as) q
-      where
-        c₀ = vop s as rs ⨾ c
-        fq : ∀ rs′ b M → Data.Bool.not (fz rs′ b M) ≡ true
-           → proj₁ (if b then IF.fuseC ps nx m (vld h p j) s as rs′ c c₀ M else IF.consT (insC (vld h p j)) (codeC ps nx m c₀))
-             ≡ insC (vld h p j) ++ proj₁ (codeC ps nx m c₀)
-        fq rs′            false M        q′ = refl
-        fq []             true  M        q′ = refl
-        fq (r ∷ [])       true  nothing  q′ = refl
-        fq (r ∷ [])       true  (just x) ()
-        fq (r ∷ r′ ∷ rs′) true  M        q′ = refl
-    vld-seq nx m h p j (vmov d s ⨾ c) q        = refl
-    vld-seq nx m h p j (vld d p′ j′ ⨾ c) q     = refl
-    vld-seq nx m h p j (vst p′ j′ s ⨾ c) q     = refl
-    vld-seq nx m h p j (vaddr d p′ j′ ⨾ c) q   = refl
-    vld-seq nx m h p j (valloc d j′ ⨾ c) q     = refl
-    vld-seq nx m h p j (vfree p′ j′ ⨾ c) q     = refl
-    vld-seq nx m h p j (vfreec f l j′ ⨾ c) q   = refl
-    vld-seq nx m h p j (vlit d v ⨾ c) q        = refl
-    vld-seq nx m h p j (vtag d t ⨾ c) q        = refl
-    vld-seq nx m h p j (vcode d ℓ ⨾ c) q       = refl
-    vld-seq nx m h p j (vnz d s ⨾ c) q         = refl
-    vld-seq nx m h p j (vcall g as rs ⨾ c) q   = refl
-    vld-seq nx m h p j (vcallc x w as rs ⨾ c) q = refl
-    vld-seq nx m h p j (jmp l as) q            = refl
-    vld-seq nx m h p j (brt t l₀ a₀ l₁ a₁) q   = refl
-    vld-seq nx m h p j (ret xs) q              = refl
-    vld-seq nx m h p j leave q                 = refl
-
+  -- an instruction that folds nothing: its own code, then the rest's
   seq-code : ∀ nx m i c → seqI i c ≡ true → proj₁ (codeC ps nx m (i ⨾ c)) ≡ insC i ++ proj₁ (codeC ps nx m c)
-  seq-code nx m (vld h p j) c q        = vld-seq nx m h p j c q
-  seq-code nx m (vmov d s) c q         = refl
-  seq-code nx m (vst p j s) c q        = refl
-  seq-code nx m (vaddr d p j) c q      = refl
-  seq-code nx m (valloc d j) c q       = refl
-  seq-code nx m (vfree p j) c q        = refl
-  seq-code nx m (vfreec f l j) c q     = refl
-  seq-code nx m (vlit d v) c q         = refl
-  seq-code nx m (vtag d t) c q         = refl
-  seq-code nx m (vcode d ℓ) c q        = refl
-  seq-code nx m (vop s as rs) c q      = refl
-  seq-code nx m (vnz d s) c q          = refl
-  seq-code nx m (vcall g as rs) c q    = refl
-  seq-code nx m (vcallc x w as rs) c q = refl
+  seq-code nx m i c q = cong proj₁ (own-code (segV i c) q ps nx m)
 
   -- ★ (D627) the code at the pc, and the label after it, past a sequential instruction's code
   at-seq : ∀ p nx m i c → seqI i c ≡ true → At image p (proj₁ (codeC ps nx m (i ⨾ c)))
@@ -330,6 +244,13 @@ module Joint (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → 
   at-tl : ∀ p nx m i c → seqI i c ≡ true → At image p (proj₁ (codeC ps nx m (i ⨾ c)))
         → At image (p + length (insC i)) (proj₁ (codeC ps nx m c))
   at-tl p nx m i c q a = At-++ʳ image p (insC i) (proj₁ (codeC ps nx m c)) (at-seq p nx m i c q a)
+
+  -- (plan 0.159 C12.4) the bound on the code, split as the code is
+  bel-hd : ∀ nx m i c → seqI i c ≡ true → All Bl (proj₁ (codeC ps nx m (i ⨾ c))) → All Bl (insC i)
+  bel-hd nx m i c q b = ++⁻ˡ (insC i) (subst (All Bl) (seq-code nx m i c q) b)
+
+  bel-tl : ∀ nx m i c → seqI i c ≡ true → All Bl (proj₁ (codeC ps nx m (i ⨾ c))) → All Bl (proj₁ (codeC ps nx m c))
+  bel-tl nx m i c q b = ++⁻ʳ (insC i) (subst (All Bl) (seq-code nx m i c q) b)
 
   FallAt : ℕ → ℕ → AbstractTrace → Set
   FallAt p nx t = nx < nb → fetch image (p + length t) ≡ just (instr-ctrl (c-label (lab′ nx)))
@@ -361,6 +282,8 @@ module Joint (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → 
       nx     : ℕ
       lab    : ℕ
       at     : At image (fpc fs) (proj₁ (codeC ps nx lab (VState.code σ)))
+      -- plan 0.159 C12.4: what it writes and calls is within the function's bound (`SuspendedCallers.FunP.Bl`)
+      bel    : All Bl (proj₁ (codeC ps nx lab (VState.code σ)))
       -- (D627) the code falls into block `nx`, when there is one: its label right after the code
       fall   : FallAt (fpc fs) nx (proj₁ (codeC ps nx lab (VState.code σ)))
 
@@ -511,6 +434,7 @@ module Joint (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → 
         ; lab    = Run.lab Rn
         ; at     = subst (λ p → At image p rest) (sym (Flat.e-pc Fl (proj₂ (proj₂ post))))
                          (at-tl (fpc fs) nx (Run.lab Rn) i c pl (Run.at Rn))
+        ; bel    = bel-tl nx (Run.lab Rn) i c pl (Run.bel Rn)
         ; fall   = subst (λ p → FallAt p nx rest) (sym (Flat.e-pc Fl (proj₂ (proj₂ post))))
                          (fall-tl (fpc fs) nx (Run.lab Rn) i c pl (Run.fall Rn)) }
         where
@@ -616,33 +540,8 @@ module Joint (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → 
   vm-runs : ∀ {σ fs} → Run σ fs → LocState.halted (Mem.loc (VState.vmem σ)) ≡ false
   vm-runs Rn = trans (MemRel.hlt-eq (Run.rel Rn)) (Run.runs Rn)
 
-  -- ★★ `vlit d v`
-  open import Once.Type using (FitsInReg)
-  open import Once.Semantics.Machine using (LitPayload)
-  open import Once.LinCore.VCode.Emit.Lit fmt {FS} using (module LitStep)
-  open LitStep ldConst k ro B owner fb col us using (vlit-step)
-
-  joint-vlit : ∀ {b} (v : Lit b) {A} {p : FitsInReg A} {x : LitPayload p} → ldConst v ≡ instr-load-const p x
-             → ∀ d c frm bl e m st fs → Run (vstate frm bl (vlit d v ⨾ c) e m st) fs
-             → Σ ℕ λ M → Σ (FlatSteps image M fs (runS (insC (vlit d v)) fs)) λ ch
-               → chain-ctrls ch ≡ 0 × Ends (stepS VP (vstate frm bl (vlit d v ⨾ c) e m st)) (runS (insC (vlit d v)) fs)
-  joint-vlit v {p = p} {x} eq d c frm bl e m st fs Rn =
-    straight (vlit d v) d c frm bl e m st fs Rn refl facts (step-eq refl (vm-runs Rn))
-    where
-      facts : InsFacts (vlit d v) d e m fs
-      facts = record
-        { f-def  = refl
-        ; f-copy = refl
-        ; f-str  = subst Straight (sym eq) (st-load (s-const p x) Output) ∷ put-all d (st-load (s-reg Output) (Gp (col d))) (st-store Output (p-slot (slot k B (col d))))
-        ; f-keep = subst Keeps (sym eq) (kp-load (s-const p x) Output) ∷ put-all d (kp-load (s-reg Output) (Gp (col d))) (kp-store Output (p-slot (slot k B (col d))))
-        ; f-step = λ {Lin} {out} _ _ nm live sep → inj₁ (vlit-step v eq d e m fs {Lin} {out} (Run.rel Rn) (Run.runs Rn) (fits fs (Run.slots Rn) d) nm live sep)
-        ; f-env  = λ n ne → set-other e d (outOf (run (ldConst v) m)) n ne
-        ; f-dn   = outOf (run (ldConst v) m) , set-same e d (outOf (run (ldConst v) m))
-        ; f-ns   = λ _ _ → subst (λ I → OutNS (run I m)) (sym eq) (run-ns (instr-load-const p x) (Mem.loc m) (Mem.alloc m) (λ _ → ns-lit))
-        ; f-hns  = λ _ H → subst (λ I → HeapNS (Mem.loc (run I m))) (sym eq) (run-hns (instr-load-const p x) (Mem.loc m) (Mem.alloc m) H (λ H′ → H′)) }
-
   -- `into d src`'s instructions
-  open InFun owner B fb col us using (into)
+  open InFun owner B fb col us using (into; litInto)
   into-all : ∀ {Q : AbstractInstr → Set} d src → Q (instr-load src (Gp (col d))) → Q (instr-load src Output) → Q (store-at-slot (slot k B (col d)))
            → All Q (into d src)
   into-all {Q} d src q₁ q₂ q₃ = go (col d <ᵇ k)
@@ -651,15 +550,38 @@ module Joint (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → 
       go true  = q₁ ∷ []
       go false = q₂ ∷ q₃ ∷ []
 
-  -- ★★ `vtag d t`, `vcode d ℓ`: a constant
+  -- ★★ `vlit d v`
+  open import Once.Type using (FitsInReg)
+  open import Once.Semantics.Machine using (LitPayload)
   open import Once.LinCore.VCode.Emit.Into fmt {FS} using (module IntoStep)
-  open IntoStep ldConst k ro B owner fb col us using (vtag-step; vcode-step)
+  open IntoStep ldConst k ro B owner fb col us using (vlit-step; vtag-step; vcode-step)
 
-  joint-vtag : ∀ d t c frm bl e m st fs → Run (vstate frm bl (vtag d t ⨾ c) e m st) fs
+  joint-vlit : ∀ {b} (v : Lit b) {A} {p : FitsInReg A} {x : LitPayload p} → ldConst v ≡ instr-load-const p x
+             → ∀ d c frm bl e m st fs → Run (vstate frm bl (vlit d v ⨾ c) e m st) fs → seqI (vlit d v) c ≡ true
+             → Σ ℕ λ M → Σ (FlatSteps image M fs (runS (insC (vlit d v)) fs)) λ ch
+               → chain-ctrls ch ≡ 0 × Ends (stepS VP (vstate frm bl (vlit d v ⨾ c) e m st)) (runS (insC (vlit d v)) fs)
+  joint-vlit v {p = p} {x} eq d c frm bl e m st fs Rn q =
+    straight (vlit d v) d c frm bl e m st fs Rn q facts (step-eq refl (vm-runs Rn))
+    where
+      facts : InsFacts (vlit d v) d e m fs
+      facts = record
+        { f-def  = refl
+        ; f-copy = refl
+        ; f-str  = subst (λ I → All Straight (litInto d I)) (sym eq) (into-all d (s-const p x) (st-load (s-const p x) (Gp (col d))) (st-load (s-const p x) Output) (st-store Output (p-slot (slot k B (col d)))))
+        ; f-keep = subst (λ I → All Keeps (litInto d I)) (sym eq) (into-all d (s-const p x) (kp-load (s-const p x) (Gp (col d))) (kp-load (s-const p x) Output) (kp-store Output (p-slot (slot k B (col d)))))
+        ; f-step = λ {Lin} {out} _ _ nm live sep → inj₁ (vlit-step v eq d e m fs {Lin} {out} (Run.rel Rn) (Run.runs Rn) (fits fs (Run.slots Rn) d) nm live sep)
+        ; f-env  = λ n ne → set-other e d (outOf (run (ldConst v) m)) n ne
+        ; f-dn   = outOf (run (ldConst v) m) , set-same e d (outOf (run (ldConst v) m))
+        ; f-ns   = λ _ _ → subst (λ I → OutNS (run I m)) (sym eq) (run-ns (instr-load-const p x) (Mem.loc m) (Mem.alloc m) (λ _ → ns-lit))
+        ; f-hns  = λ _ H → subst (λ I → HeapNS (Mem.loc (run I m))) (sym eq) (run-hns (instr-load-const p x) (Mem.loc m) (Mem.alloc m) H (λ H′ → H′)) }
+
+  -- ★★ `vtag d t`, `vcode d ℓ`: a constant
+
+  joint-vtag : ∀ d t c frm bl e m st fs → Run (vstate frm bl (vtag d t ⨾ c) e m st) fs → seqI (vtag d t) c ≡ true
              → Σ ℕ λ M → Σ (FlatSteps image M fs (runS (insC (vtag d t)) fs)) λ ch
                → chain-ctrls ch ≡ 0 × Ends (stepS VP (vstate frm bl (vtag d t ⨾ c) e m st)) (runS (insC (vtag d t)) fs)
-  joint-vtag d t c frm bl e m st fs Rn =
-    straight (vtag d t) d c frm bl e m st fs Rn refl facts (step-eq refl (vm-runs Rn))
+  joint-vtag d t c frm bl e m st fs Rn q =
+    straight (vtag d t) d c frm bl e m st fs Rn q facts (step-eq refl (vm-runs Rn))
     where
       I = instr-load (s-tag t) Output
       w = outOf (run I m)
@@ -700,20 +622,29 @@ module Joint (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → 
   open OutStep ldConst k ro B owner fb col us using (valloc-step)
   open import Once.LinCore.VCode.Emit.Straight {FS} using (st-alloc)
 
+  -- (plan 0.159) the allocation's code, as the emission chooses it: into `d`'s register itself, or into
+  -- `Output` and then `d`'s place
+  alloc-by : ∀ {Q : AbstractInstr → Set} d j b → Q (instr-alloc-heap (Gp (col d)) j) → Q (instr-alloc-heap Output j) → All Q (put d)
+           → All Q (if b then instr-alloc-heap (Gp (col d)) j ∷ [] else instr-alloc-heap Output j ∷ put d)
+  alloc-by d j true  qg qo qp = qg ∷ []
+  alloc-by d j false qg qo qp = qo ∷ qp
+
   joint-valloc : ∀ d j c frm bl e m st fs → Run (vstate frm bl (valloc d j ⨾ c) e m st) fs
                → Σ ℕ λ M → Σ (FlatSteps image M fs (runS (insC (valloc d j)) fs)) λ ch
                  → chain-ctrls ch ≡ 0 × Ends (stepS VP (vstate frm bl (valloc d j ⨾ c) e m st)) (runS (insC (valloc d j)) fs)
   joint-valloc d j c frm bl e m st fs Rn =
     straight (valloc d j) d c frm bl e m st fs Rn refl facts (step-eq refl (vm-runs Rn))
     where
-      I = instr-alloc-heap j
+      I = instr-alloc-heap Output j
       w = outOf (run I m)
       facts : InsFacts (valloc d j) d e m fs
       facts = record
         { f-def  = refl
         ; f-copy = refl
-        ; f-str  = st-alloc j ∷ put-all d (st-load (s-reg Output) (Gp (col d))) (st-store Output (p-slot (slot k B (col d))))
-        ; f-keep = kp-alloc j ∷ put-all d (kp-load (s-reg Output) (Gp (col d))) (kp-store Output (p-slot (slot k B (col d))))
+        ; f-str  = alloc-by d j (RegOps.alloc-any ro ∧ (col d <ᵇ k)) (st-alloc j) (st-alloc j)
+                     (put-all d (st-load (s-reg Output) (Gp (col d))) (st-store Output (p-slot (slot k B (col d)))))
+        ; f-keep = alloc-by d j (RegOps.alloc-any ro ∧ (col d <ᵇ k)) (kp-alloc (Gp (col d)) j) (kp-alloc Output j)
+                     (put-all d (kp-load (s-reg Output) (Gp (col d))) (kp-store Output (p-slot (slot k B (col d)))))
         ; f-step = λ {Lin} {out} _ _ nm live sep → inj₁ (valloc-step d j e m fs {Lin} {out} (Run.rel Rn) (Run.runs Rn) (fits fs (Run.slots Rn) d) nm live sep)
         ; f-env  = λ n ne → set-other e d w n ne
         ; f-dn   = w , set-same e d w
@@ -867,6 +798,7 @@ module Joint (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → 
         ; lab    = Run.lab Rn
         ; at     = subst (λ p → At image p rest) (sym (runS-pc (insC i) fs (proj₂ (proj₂ post))))
                          (at-tl (fpc fs) nx (Run.lab Rn) i c pl (Run.at Rn))
+        ; bel    = bel-tl nx (Run.lab Rn) i c pl (Run.bel Rn)
         ; fall   = subst (λ p → FallAt p nx rest) (sym (runS-pc (insC i) fs (proj₂ (proj₂ post))))
                          (fall-tl (fpc fs) nx (Run.lab Rn) i c pl (Run.fall Rn)) }
       fin : Kept ⊎ Stop (proj₂ r) fs′ → Ends (vstate frm bl c (proj₁ r) (proj₂ r) st) fs′
@@ -935,13 +867,21 @@ module Joint (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → 
           go : ∀ b → Q (if b then instr-load (s-reg (Gp (col n))) r else instr-load (s-word (p-slot (slot k B (col n)))) r)
           go true  = ql _ _
           go false = ql _ _
+      -- (D813: a name in a register is no load, the chain's end its register)
+      fq : ∀ {Q : AbstractInstr → Set} → (∀ src r → Q (instr-load src r)) → (∀ cf cl → Q (instr-free-chain j cf cl))
+         → ∀ bf bl → All Q ((if bf then [] else get Output f ∷ []) ++ ((if bl then [] else get Input1 l ∷ [])
+                              ++ (instr-free-chain j (if bf then Gp (col f) else Output) (if bl then Gp (col l) else Input1) ∷ [])))
+      fq {Q} ql qc true  true  = qc _ _ ∷ []
+      fq {Q} ql qc true  false = gq {Q} ql Input1 l ∷ qc _ _ ∷ []
+      fq {Q} ql qc false true  = gq {Q} ql Output f ∷ qc _ _ ∷ []
+      fq {Q} ql qc false false = gq {Q} ql Output f ∷ gq {Q} ql Input1 l ∷ qc _ _ ∷ []
       facts : KeepFacts (vfreec f l j) e m fs
       facts = record
         { k-def  = refl
-        ; k-str  = gq {Straight} st-load Output f ∷ gq {Straight} st-load Input1 l ∷ st-free-chain j ∷ []
-        ; k-keep = gq {Keeps} kp-load Output f ∷ gq {Keeps} kp-load Input1 l ∷ kp-chain j ∷ []
+        ; k-str  = fq {Straight} st-load (λ _ _ → st-free-chain j) (col f <ᵇ k) (col l <ᵇ k)
+        ; k-keep = fq {Keeps} kp-load (kp-chain j) (col f <ᵇ k) (col l <ᵇ k)
         ; k-step = λ {Lin} {out} nsE us nm live →
-                     vfreec-step f l j e m fs {Lin} {out} {x} {y} ef el (us f (first-mem f l)) (us l (second-mem f l))
+                     vfreec-step gpfit f l j e m fs {Lin} {out} {x} {y} ef el (us f (first-mem f l)) (us l (second-mem f l))
                        (Run.rel Rn) (Run.runs Rn) (fits fs (Run.slots Rn) f) (fits fs (Run.slots Rn) l) nm live
         ; k-env  = λ n → cong (λ r → proj₁ r n) st-eq
         ; k-hns  = λ nsE H → subst (λ r → HeapNS (Mem.loc (proj₂ r))) (sym st-eq) (vfreec-hns x y j m H) }
@@ -1044,6 +984,51 @@ module Joint (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → 
         ; g-dn   = w , trans (cong (λ r → proj₁ r d) st-eq) (set-same e d w)
         ; g-ns   = λ nsE H hv → nz-ns x m (subst (λ r → LocState.halted (Mem.loc (proj₂ r)) ≡ false) st-eq hv)
         ; g-hns  = λ nsE H → subst (λ r → HeapNS (Mem.loc (proj₂ r))) (sym st-eq) (nz-hns x m H) }
+
+  ----------------------------------------------------------------------
+  -- ★★ (plan 0.159, the bool prototype's `vz`) `vz d s` — the load, `out-z`, then `put d`: straight, the
+  -- domain in `out-z`'s gate (`VCode.Emit.Z`)
+  ----------------------------------------------------------------------
+
+  open import Once.LinCore.VCode.Emit.Z fmt {FS} using (module ZStep)
+  open ZStep ldConst k ro B owner fb col us using (vz-step; vzF; z-ns; z-hns)
+  open Step {FS} {ℕ} Data.Nat._≟_ ldConst using (zRun)
+  open import Once.LinCore.VCode.Emit.Straight {FS} using (st-out-z)
+
+  -- the load into `Output`, by where `s` lives
+  getO : ∀ {Q : AbstractInstr → Set} s b → Q (instr-load (s-reg (Gp (col s))) Output) → Q (instr-load (s-word (p-slot (slot k B (col s)))) Output)
+       → Q (if b then instr-load (s-reg (Gp (col s))) Output else instr-load (s-word (p-slot (slot k B (col s)))) Output)
+  getO s true  q₁ q₂ = q₁
+  getO s false q₁ q₂ = q₂
+
+  vz-all : ∀ {Q : AbstractInstr → Set} d s → (∀ src r → Q (instr-load src r)) → (∀ r p → Q (instr-store r p)) → Q (instr-reg-op out-z)
+         → All Q (insC (vz d s))
+  vz-all {Q} d s ql qs qz =
+    getO {Q} s (col s <ᵇ k) (ql _ _) (ql _ _) ∷ qz ∷ put-all {Q} d (ql (s-reg Output) (Gp (col d))) (qs Output (p-slot (slot k B (col d))))
+
+  vzEq : ∀ d s (e : Env) m {x} → e s ≡ just x → stepI (vz d s) e m ≡ (set e d (outOf (zRun x m)) , zRun x m)
+  vzEq d s e m es = cong (Data.Maybe.maybe′ (λ y → set e d (outOf (zRun y m)) , zRun y m) (e , faultM m)) es
+
+  vzFacts : ∀ d s c (e : Env) m fs {x frm bl st} → e s ≡ just x → Run (vstate frm bl (vz d s ⨾ c) e m st) fs
+          → DefFacts (vz d s) d (λ _ → ⊤) e m fs (runS (insC (vz d s)) fs)
+  vzFacts d s c e m fs {x} es Rn = record
+    { g-def  = refl
+    ; g-step = λ {Lin} {out} nsE us nm live sep →
+                 vz-step d s e m fs {Lin} {out} {x} es (us s (self-mem s)) (Run.rel Rn) (Run.runs Rn)
+                   (fits fs (Run.slots Rn) d) (fits fs (Run.slots Rn) s) nm live (λ n mn ne → sep n mn ne tt)
+    ; g-env  = λ n ne → trans (cong (λ r → proj₁ r n) (vzEq d s e m es)) (set-other e d (outOf (zRun x m)) n ne)
+    ; g-dn   = outOf (zRun x m) , trans (cong (λ r → proj₁ r d) (vzEq d s e m es)) (set-same e d (outOf (zRun x m)))
+    ; g-ns   = λ nsE H hv → z-ns x m (subst (λ r → LocState.halted (Mem.loc (proj₂ r)) ≡ false) (vzEq d s e m es) hv)
+    ; g-hns  = λ nsE H → subst (λ r → HeapNS (Mem.loc (proj₂ r))) (sym (vzEq d s e m es)) (z-hns x m H) }
+
+  joint-vz : ∀ d s c frm bl e m st fs {x} → e s ≡ just x → Run (vstate frm bl (vz d s ⨾ c) e m st) fs
+           → Σ ℕ λ M → Σ (FlatSteps image M fs (runS (insC (vz d s)) fs)) λ ch
+             → chain-ctrls ch ≡ 0 × Ends (stepS VP (vstate frm bl (vz d s ⨾ c) e m st)) (runS (insC (vz d s)) fs)
+  joint-vz d s c frm bl e m st fs {x} es Rn =
+    step-core (vz d s) d c frm bl e m st fs (runS (insC (vz d s)) fs) Rn refl
+      (λ a → straight-flat (insC (vz d s)) fs (λ _ → a) (vz-all {Straight} d s st-load st-store st-out-z)
+                           (vz-all {Keeps} d s kp-load kp-store (keeps-of (instr-reg-op out-z) (λ _ _ → refl) (λ _ _ → refl))))
+      (vzFacts d s c e m fs es Rn) (def-ds (vz d s) c d refl refl (Run.apartC Rn)) (step-eq refl (vm-runs Rn))
 
   ----------------------------------------------------------------------
   -- ★★ D559: `vmov d s` — a copy; the source alone may share `d`'s colour

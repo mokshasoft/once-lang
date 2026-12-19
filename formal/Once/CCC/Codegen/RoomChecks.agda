@@ -34,7 +34,7 @@ module Once.CCC.Codegen.RoomChecks where
 
 open import Data.Bool using (Bool; true; false; if_then_else_)
 open import Data.List using (List; []; _∷_)
-open import Data.Nat using (ℕ; suc; _+_; _⊔_)
+open import Data.Nat using (ℕ; zero; suc; _+_; _⊔_; _≤ᵇ_)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl)
 open import Once.CCC.Machine.SMCore
   using (AbstractInstr; AbstractTrace; instr-ctrl; instr-room; instr-alloc-heap; instr-call-closure; instr-sigop
@@ -43,7 +43,7 @@ open import Once.CCC.Machine.Footprint using (room-of)
 open import Data.Maybe using (Maybe; just; nothing)
 open import Once.CCC.Codegen.StackDepth
   using (Depths; module Depths; Owner; o-start; own; before-from; Kind; kind; k-call; k-clo; k-sig; k-entry
-        ; k-label; k-jump; k-branch; k-ret; k-start; k-none; chk; consistent?; T₀; words-of)
+        ; k-label; k-jump; k-branch; k-ret; k-start; k-none; k-top; chk; consistent?; T₀; words-of)
 open import Once.Spec.Name using (CanonicalName)
 open import Once.CCC.Codegen.StackDepthTable using (table)
 
@@ -76,7 +76,7 @@ tot r = Room.room-h r + Room.room-s r
 -- call or SigOp, and an entry, spend nothing here: their stack is in their
 -- function's static depth (`StackDepth.past`), which the budget carries.
 cells : AbstractInstr → ℕ
-cells (instr-alloc-heap n) = n
+cells (instr-alloc-heap _ n) = n
 {-# CATCHALL #-}
 cells _                    = 0
 
@@ -91,6 +91,7 @@ stack-k T o (k-branch _)  = 0
 stack-k T o k-ret         = 0
 stack-k T o (k-start _)   = 0
 stack-k T o k-none        = 0
+stack-k T o k-top         = 0
 
 spend : Depths → Owner → AbstractInstr → Room
 spend T o i = room (cells i) (stack-k T o (kind i))
@@ -108,6 +109,7 @@ boundary-k (k-jump _)    = false
 boundary-k (k-branch _)  = false
 boundary-k k-ret         = false
 boundary-k k-none        = false
+boundary-k k-top         = true
 
 -- (D490: by the instruction's kind — the start, a label, an entry, a call)
 boundary? : AbstractInstr → Bool

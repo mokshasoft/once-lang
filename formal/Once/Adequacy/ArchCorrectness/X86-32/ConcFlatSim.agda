@@ -25,7 +25,7 @@ open import Once.CCC.FrameSemantics using (FrameSemantics; module FrameSemantics
 open FrameSemantics using (frame-word)
 open import Once.CCC.Label using (once)
 open import Once.CCC.Target.X86-32.Syntax using
-  (slot-size; slots; reg; imm; mem; base; mov; lea; add; sub; sbb; imul; cmp; test; jmp; je; jne; call; call-sym; ret; push; pop; nop; ud2; label; mov-code; jmp-l; call-l; jbe-fwd; local-1; jbe-fwd2; local-2)
+  (slot-size; slots; reg; imm; mem; base; mov; lea; add; sub; sbb; imul; cmp; test; jmp; je; jne; call; call-sym; ret; push; pop; nop; ud2; label; mov-code; jmp-l; call-l; jbe-fwd; local-1; jbe-fwd2; local-2; cltd; idiv; setcc; movzb; jcc)
 open import Once.Target.X86-32.PhysReg using (Reg; esp; ecx; eax; edx)
 import Once.Target.GpOrder
 import Once.Target.X86-32.PhysReg
@@ -79,6 +79,7 @@ import Once.Target.ABI.Window
 import Once.CCC.Codegen.StackDepth
 open import Once.CCC.FrameSemantics using (fs-numerics)
 open import Once.Target.Arch using (x86-32; arch-numerics)
+import Data.Bool
 module Once.Adequacy.ArchCorrectness.X86-32.ConcFlatSim (o : CanonicalName)
   (FS : FrameSemantics)
   (word-eq : frame-word FS ≡ slot-size)
@@ -92,7 +93,10 @@ module Once.Adequacy.ArchCorrectness.X86-32.ConcFlatSim (o : CanonicalName)
   (gp-eq : FrameSemantics.fs-gp FS ≡ Once.Target.GpOrder.size Once.Target.X86-32.PhysReg.gp-order)
   -- D643: the frame semantics computes inline the SigOps this arch does (`refl` at x86-32's)
   (rsig-eq : ∀ {A B} (si : Once.SigOp.Info.SigOpInfo A B)
-           → FrameSemantics.fs-rsig FS si ≡ Once.Arith.Machine.TwoAddr.TwoAddr.inline? Once.CCC.Target.X86-32.RegSigop.arch si)
+           → ∀ ls → FrameSemantics.fs-rsig FS si ls ≡ Data.Bool._∨_ (Once.Arith.Machine.TwoAddr.TwoAddr.inline? Once.CCC.Target.X86-32.RegSigop.arch si) (Once.Arith.Machine.TwoAddr.TwoAddr.inlineL Once.CCC.Target.X86-32.RegSigop.arch si ls))
+  -- decision b: the frame semantics kills `Output`/`Input1` where this arch's chain divides (`refl` at x86-32's)
+  (rkill-eq : ∀ {A B} (si : Once.SigOp.Info.SigOpInfo A B)
+           → ∀ ls → FrameSemantics.fs-rkill FS si ls ≡ Once.Arith.Machine.TwoAddr.TwoAddr.killsL Once.CCC.Target.X86-32.RegSigop.arch si ls)
   -- PLAN 0.70 PHASE C: the machine is finite. Spelled out against this
   -- module's own `FS`, as the bounds below are — the `…X86-32.ResourceBounds`
   -- copies pin `x86-32-frame-semantics` and are the types the APEX threads.
@@ -153,7 +157,7 @@ import Data.Nat
 import Data.Nat.Base
 import Once.Spec.Numerics
 import Data.Nat.Properties
-open import Relation.Binary.PropositionalEquality.Core using (refl; sym; trans; cong; subst)
+open import Relation.Binary.PropositionalEquality.Core using (refl; sym; trans; cong; cong₂; subst)
 
 open import Once.CCC.Machine.SMCore
 open LocState using (halted; regs)
@@ -162,16 +166,16 @@ open import Once.CCC.Machine.Flat
 open FlatMachine {FS} using (FlatState; fetch; fetch-All; find-label; flat-exec-instr; module FlatState)
 open FlatState using (floc; fpc)
 import Once.CCC.Target.X86-32.Semantics as X
-open import Once.Adequacy.ArchCorrectness.X86-32.StepLemmas using (fetch-exec; je-exec; jne-exec; land)
+open import Once.Adequacy.ArchCorrectness.X86-32.StepLemmas using (fetch-exec; je-exec; jne-exec; land; exec-cmp)
 
 -- `using`: an unrestricted application copies all of the simulation (and
 -- the correspondence it re-exports) into this interface.
 import Once.Adequacy.ArchCorrectness.X86-32.FlatSimulation
 module FlatSimulation = Once.Adequacy.ArchCorrectness.X86-32.FlatSimulation o FS word-eq fmt-eq
-  using (b-cmp-reg-imm; room-step-x86-32; start-step-x86-32; x86-32-block-steps; x86-32-link-claim; xrreg; module C; module CompiledCorrespondence)
+  using (b-cmp-reg-imm; room-step-x86-32; brc-taken; zf-taken; start-step-x86-32; x86-32-block-steps; x86-32-link-claim; xrreg; module C; module CompiledCorrespondence)
 open FlatSimulation
 import Once.Adequacy.ArchCorrectness.X86-32.RSigopStep
-module RSigopStep = Once.Adequacy.ArchCorrectness.X86-32.RSigopStep o FS word-eq fmt-eq rsig-eq using (block-step-r-sigop)
+module RSigopStep = Once.Adequacy.ArchCorrectness.X86-32.RSigopStep o FS word-eq fmt-eq rsig-eq rkill-eq using (block-step-r-sigop)
 open FlatSimulation.CompiledCorrespondence using (CompiledCorr; module CompiledCorr)
 open FlatSimulation.CompiledCorrespondence.CompiledCorr using (dataCorr; pc-off)
 open import Once.CCC.Machine.FlatStoreWF FS using
@@ -278,6 +282,11 @@ nonhalt-noncall prog s (mov-code _ _) eq hnh = refl
 nonhalt-noncall prog s (jmp-l _)  eq hnh = refl
 nonhalt-noncall prog s (label _)  eq hnh = refl
 nonhalt-noncall prog s (call-l _) eq hnh = refl
+nonhalt-noncall prog s cltd       eq hnh = refl
+nonhalt-noncall prog s (idiv _)   eq hnh = refl
+nonhalt-noncall prog s (setcc _ _) eq hnh = refl
+nonhalt-noncall prog s (movzb _ _) eq hnh = refl
+nonhalt-noncall prog s (jcc _ _)  eq hnh = refl
 
 ------------------------------------------------------------------------
 -- HOW FUEL PEELS, as six premise-free readouts (plan 0.65 G2 item 4, slice 3).
@@ -389,16 +398,25 @@ open import Data.List using (List)
 -- `EngineInterface`; the contents are identical.
 
 -- plan 0.119 D5: every control lowering is non-empty.
-open import Data.List using (length)
+open import Data.List using (length; _++_; []; _∷_)
 open import Data.Nat using (s≤s; z≤n)
+-- (the return's stack adjustment `spAdj` may be empty; the `ret` is there)
+private
+  len-snoc : ∀ (xs : List XS.Instr) y → 1 ≤ length (xs ++ y ∷ [])
+  len-snoc []       y = s≤s z≤n
+  len-snoc (x ∷ xs) y = s≤s z≤n
+
 ctrl-len-arch : ∀ (c : FlatCtrl) → 1 ≤ length (compile-abstract (instr-ctrl c))
 ctrl-len-arch (c-label _) = s≤s z≤n
 ctrl-len-arch (c-jmp _) = s≤s z≤n
 ctrl-len-arch (c-branch-tag-zero _) = s≤s z≤n
-ctrl-len-arch (c-branch-reg _ true _) = s≤s z≤n
-ctrl-len-arch (c-branch-reg _ false _) = s≤s z≤n
+ctrl-len-arch (c-branch-reg (cd-tag _) true _) = s≤s z≤n
+ctrl-len-arch (c-branch-reg (cd-tag _) false _) = s≤s z≤n
+ctrl-len-arch (c-branch-reg (cd-cmp _ _ _) _ _) = s≤s z≤n
+ctrl-len-arch (c-branch-reg (cd-zf _) true _) = s≤s z≤n
+ctrl-len-arch (c-branch-reg (cd-zf _) false _) = s≤s z≤n
 ctrl-len-arch (c-entry _ _) = s≤s z≤n
-ctrl-len-arch (c-ret _) = s≤s z≤n
+ctrl-len-arch (c-ret b) = len-snoc (Once.CCC.Target.X86-32.AbstractToX86-32.spAdj (λ n → add (reg esp) (imm n)) (slots b)) ret
 ctrl-len-arch (c-call-fn _) = s≤s z≤n
 ctrl-len-arch (c-start b rsv) = st-len (AC.room-fits? (rsv Data.Nat.+ b))
   where
@@ -437,6 +455,8 @@ x86-32-machine = record
   ; exec-zero = x-exec-zero ; exec-halted = x-exec-halted ; exec-end = x-exec-end
   ; exec-stuck = x-exec-stuck ; exec-step-halt = x-exec-step-halt
   ; exec-step-run = x-exec-step-run
+  -- (decision B) the flags as yet read by no lowering (`CompiledCorrespondence.NoFlags`)
+  ; zf-ok         = λ _ _ → Data.Unit.⊤
   }
 
 
@@ -554,7 +574,7 @@ open FlatEventTrace {FS} using (event-of)
 execInstr-cmp-mi : ∀ prog (s : X.State) a v
   → X.readMem (X.State.memory s) (X.effectiveAddr s a) ≡ just v
   → X.execInstr prog s (cmp (mem a) (imm 0))
-    ≡ just (record s { flags = X.mkflags (v ≡ᵇ 0) (v X.<ᵇ 0) false
+    ≡ just (record s { flags = X.mkflags (v ≡ᵇ 0) (v X.<ᵇ 0) (v X.W.<ˢ 0)
                      ; pc = X.State.pc s + 1 })
 execInstr-cmp-mi prog s a v rd rewrite rd = refl
 
@@ -656,29 +676,63 @@ stuck-c-branch-tag-zero ev env prog fs s m loc cc h ftq i-eq r-eq rd fl-eq =
 
 -- D641: THE REGISTER BRANCH, TAKEN TO A MISSING LABEL: `test r,r`, then the
 -- jump halts the machine (`find-label-none-corr`), as the flat machine halts.
-stuck-c-branch-reg : ∀ {hv : HeapView} ev env prog fs s r z m → CompiledCorr hv prog fs s
+stuck-c-branch-reg : ∀ {hv : HeapView} ev env prog fs s c z m → CompiledCorr hv prog fs s
   → halted (floc fs) ≡ false
-  → fetch prog (fpc fs) ≡ just (instr-ctrl (c-branch-reg r z m))
-  → FlatMachine.polar {FS} z (just (X.readReg (X.State.regs s) (Once.Adequacy.ArchCorrectness.FlatCore.RegRoles.RegRoles.areg x86-32-roles r) ≡ᵇ 0)) ≡ just true
+  → fetch prog (fpc fs) ≡ just (instr-ctrl (c-branch-reg c z m))
+  → FlatMachine.polar {FS} z (FlatSimulation.CompiledCorrespondence.condM s c) ≡ just true
+  → FlatSimulation.CompiledCorrespondence.CondW s c
   → find-label prog m ≡ nothing
   → EE.StuckAt ev env (compile-trace prog) s
-stuck-c-branch-reg ev env prog fs s r true m cc h ftq w0 fl-eq =
+stuck-c-branch-reg ev env prog fs s (cd-tag r) true m cc h ftq w0 _ fl-eq =
   let R    = Once.CCC.Target.X86-32.AbstractToX86-32.reg-for r
       post = record s { pc = X.State.pc s + 1 ; flags = X.mkflags (X.readReg (X.State.regs s) R ≡ᵇ 0) false false } in
   steps-to ev env (compile-trace prog) s (test (reg R) (reg R)) post (running cc h)
-    (trans (cong (X.fetch (compile-trace prog)) (pc-off cc)) (fetch-block-head prog (fpc fs) (instr-ctrl (c-branch-reg r true m)) ftq)) refl refl
+    (trans (cong (X.fetch (compile-trace prog)) (pc-off cc)) (fetch-block-head prog (fpc fs) (instr-ctrl (c-branch-reg (cd-tag r) true m)) ftq)) refl refl
     (steps-to ev env (compile-trace prog) post (je (once m)) (record post { halted = true }) (running cc h)
-      (trans (cong (λ p → X.fetch (compile-trace prog) (p + 1)) (pc-off cc)) (fetch-block-2nd prog (fpc fs) (instr-ctrl (c-branch-reg r true m)) ftq)) refl
+      (trans (cong (λ p → X.fetch (compile-trace prog) (p + 1)) (pc-off cc)) (fetch-block-2nd prog (fpc fs) (instr-ctrl (c-branch-reg (cd-tag r) true m)) ftq)) refl
       (trans (je-exec {compile-trace prog} {post} {once m} (just-injective (areg-zf s r true w0))) (cong (land post) (find-label-none-corr prog m fl-eq)))
       (stops ev env (compile-trace prog) (record post { halted = true }) refl))
-stuck-c-branch-reg ev env prog fs s r false m cc h ftq w0 fl-eq =
+stuck-c-branch-reg ev env prog fs s (cd-tag r) false m cc h ftq w0 _ fl-eq =
   let R    = Once.CCC.Target.X86-32.AbstractToX86-32.reg-for r
       post = record s { pc = X.State.pc s + 1 ; flags = X.mkflags (X.readReg (X.State.regs s) R ≡ᵇ 0) false false } in
   steps-to ev env (compile-trace prog) s (test (reg R) (reg R)) post (running cc h)
-    (trans (cong (X.fetch (compile-trace prog)) (pc-off cc)) (fetch-block-head prog (fpc fs) (instr-ctrl (c-branch-reg r false m)) ftq)) refl refl
+    (trans (cong (X.fetch (compile-trace prog)) (pc-off cc)) (fetch-block-head prog (fpc fs) (instr-ctrl (c-branch-reg (cd-tag r) false m)) ftq)) refl refl
     (steps-to ev env (compile-trace prog) post (jne (once m)) (record post { halted = true }) (running cc h)
-      (trans (cong (λ p → X.fetch (compile-trace prog) (p + 1)) (pc-off cc)) (fetch-block-2nd prog (fpc fs) (instr-ctrl (c-branch-reg r false m)) ftq)) refl
+      (trans (cong (λ p → X.fetch (compile-trace prog) (p + 1)) (pc-off cc)) (fetch-block-2nd prog (fpc fs) (instr-ctrl (c-branch-reg (cd-tag r) false m)) ftq)) refl
       (trans (jne-exec {compile-trace prog} {post} {once m} (not-t _ (areg-zf s r false w0))) (cong (land post) (find-label-none-corr prog m fl-eq)))
+      (stops ev env (compile-trace prog) (record post { halted = true }) refl))
+-- (decision B) the compare with 0 taken to a missing label: `test r,r`, then the jump at the opposite polarity halts
+stuck-c-branch-reg ev env prog fs s (cd-zf r) true m cc h ftq w0 _ fl-eq =
+  let R    = Once.CCC.Target.X86-32.AbstractToX86-32.reg-for r
+      post = record s { pc = X.State.pc s + 1 ; flags = X.mkflags (X.readReg (X.State.regs s) R ≡ᵇ 0) false false } in
+  steps-to ev env (compile-trace prog) s (test (reg R) (reg R)) post (running cc h)
+    (trans (cong (X.fetch (compile-trace prog)) (pc-off cc)) (fetch-block-head prog (fpc fs) (instr-ctrl (c-branch-reg (cd-zf r) true m)) ftq)) refl refl
+    (steps-to ev env (compile-trace prog) post (jne (once m)) (record post { halted = true }) (running cc h)
+      (trans (cong (λ p → X.fetch (compile-trace prog) (p + 1)) (pc-off cc)) (fetch-block-2nd prog (fpc fs) (instr-ctrl (c-branch-reg (cd-zf r) true m)) ftq)) refl
+      (trans (jne-exec {compile-trace prog} {post} {once m} (not-t _ (zf-taken s r true w0))) (cong (land post) (find-label-none-corr prog m fl-eq)))
+      (stops ev env (compile-trace prog) (record post { halted = true }) refl))
+stuck-c-branch-reg ev env prog fs s (cd-zf r) false m cc h ftq w0 _ fl-eq =
+  let R    = Once.CCC.Target.X86-32.AbstractToX86-32.reg-for r
+      post = record s { pc = X.State.pc s + 1 ; flags = X.mkflags (X.readReg (X.State.regs s) R ≡ᵇ 0) false false } in
+  steps-to ev env (compile-trace prog) s (test (reg R) (reg R)) post (running cc h)
+    (trans (cong (X.fetch (compile-trace prog)) (pc-off cc)) (fetch-block-head prog (fpc fs) (instr-ctrl (c-branch-reg (cd-zf r) false m)) ftq)) refl refl
+    (steps-to ev env (compile-trace prog) post (je (once m)) (record post { halted = true }) (running cc h)
+      (trans (cong (λ p → X.fetch (compile-trace prog) (p + 1)) (pc-off cc)) (fetch-block-2nd prog (fpc fs) (instr-ctrl (c-branch-reg (cd-zf r) false m)) ftq)) refl
+      (trans (je-exec {compile-trace prog} {post} {once m} (just-injective (zf-taken s r false w0))) (cong (land post) (find-label-none-corr prog m fl-eq)))
+      (stops ev env (compile-trace prog) (record post { halted = true }) refl))
+-- (plan 0.165 C1) the compare-and-branch taken to a missing label: `cmp`, then the `jcc` halts
+stuck-c-branch-reg ev env prog fs s (cd-cmp o r x) z m cc h ftq w0 cw fl-eq =
+  let R    = Once.CCC.Target.X86-32.AbstractToX86-32.reg-for r
+      bt   = FlatSimulation.brc-taken s o r x z w0 cw
+      v    = proj₁ bt
+      a    = X.readReg (X.State.regs s) R
+      post = record s { pc = X.State.pc s + 1 ; flags = X.mkflags (a ≡ᵇ v) (a X.<ᵇ v) (a X.W.<ˢ v) } in
+  steps-to ev env (compile-trace prog) s (cmp (reg R) (Once.CCC.Target.X86-32.AbstractToX86-32.ropnd-of x)) post (running cc h)
+    (trans (cong (X.fetch (compile-trace prog)) (pc-off cc)) (fetch-block-head prog (fpc fs) (instr-ctrl (c-branch-reg (cd-cmp o r x) z m)) ftq)) refl
+    (exec-cmp {compile-trace prog} {s} {reg R} {Once.CCC.Target.X86-32.AbstractToX86-32.ropnd-of x} refl (proj₁ (proj₂ bt)))
+    (steps-to ev env (compile-trace prog) post (jcc (Once.CCC.Target.X86-32.RegSigop.ccOf o z) (once m)) (record post { halted = true }) (running cc h)
+      (trans (cong (λ p → X.fetch (compile-trace prog) (p + 1)) (pc-off cc)) (fetch-block-2nd prog (fpc fs) (instr-ctrl (c-branch-reg (cd-cmp o r x) z m)) ftq)) refl
+      (cong₂ (X.jump-fwd post) (proj₂ (proj₂ bt)) (find-label-none-corr prog m fl-eq))
       (stops ev env (compile-trace prog) (record post { halted = true }) refl))
 
 -- …and the supply record itself. Same role as `x86-32-block-steps`: the field
@@ -688,7 +742,7 @@ x86-32-stuck-steps : EE.StuckSteps
 x86-32-stuck-steps = record
   { st-c-jmp                = stuck-c-jmp
   ; st-c-branch-tag-zero     = stuck-c-branch-tag-zero
-  ; st-c-branch-reg          = stuck-c-branch-reg
+  ; st-c-branch-reg          = λ ev env prog fs s r z m cc h ft w cw _ nf → stuck-c-branch-reg ev env prog fs s r z m cc h ft w cw nf
   }
 
 ------------------------------------------------------------------------

@@ -189,25 +189,62 @@ module _ (prog : AbstractTrace) where
                                          ; fpc = suc (fpc x) }) ib)
                    (cong (λ l → record x { floc = l ; fpc = suc (fpc x) }) (dyn-write (floc x) (heap-loc (mkHeapRef b) 0) (readReg (LocState.regs (floc x)) Output))))))
 
-  -- the emptiness test: at the sentinel (tag 0) the branch is taken, at a link (a heap pointer) not
-  run-branch-taken : ∀ x b l j → readReg (LocState.regs (floc x)) Input1 ≡ blk b
-                   → LocState.heapMem (floc x) (heap-loc (mkHeapRef b) 0) ≡ just (SV-Tag 0)
-                   → find-label prog l ≡ just j → Registers.in1-ok (LocState.regs (floc x)) ≡ true
-                   → LocState.halted (floc x) ≡ false → fetch prog (fpc x) ≡ just (instr-ctrl (c-branch-tag-zero l))
-                   → FlatSteps prog 1 x (record x { fpc = j })
-  run-branch-taken x b l j i e fl io h f =
-    one h f (trans (cong (λ g → (FlatMachine.do-branch-test {FS} (FlatMachine.tag-test {FS} (ifRd g (FlatMachine.flat-read-at {FS} (floc x) (ExecFinal.frame-gate {FS} (falloc x) 0 (sv-as-loc (readReg (LocState.regs (floc x)) Input1)))))) l prog x)) io) (trans (cong (λ v → FlatMachine.do-branch-test {FS} (FlatMachine.tag-test {FS} (FlatMachine.flat-read-at {FS} (floc x) (ExecFinal.frame-gate {FS} (falloc x) 0 (sv-as-loc v)))) l prog x) i)
-                   (trans (cong (λ mv → FlatMachine.do-branch-test {FS} (FlatMachine.tag-test {FS} mv) l prog x) e)
-                          (cong (λ mj → FlatMachine.do-jump {FS} mj x) fl))))
+  -- D813: the record's word `k`, written from any register `r` the machine has and the run wrote
+  run-store-rec-r : ∀ x r k n → AllocState.next-heap-ref (falloc x) ≡ suc n → regRd (floc x) r ≡ true
+                  → LocState.halted (floc x) ≡ false → fetch prog (fpc x) ≡ just (instr-store r (p-rec k))
+                  → FlatSteps prog 1 x (record x { floc = writeLocToHeap (floc x) (rec-loc k) (readReg (LocState.regs (floc x)) r)
+                                                 ; fpc = suc (fpc x) })
+  run-store-rec-r x r k n nx rd h f =
+    one h f (trans (cong (λ g → record x { floc = AbstractExec.reg-guard {FS} g (floc x) (AbstractExec.store-place {FS} r (p-rec k) (floc x) (falloc x))
+                                         ; fpc = suc (fpc x) }) (cong (Data.Bool.Base._∧ true) (∧-l (regIn FS r) _ rd)))
+            (trans (cong (λ m → record x { floc = ExecFinal.rec-store {FS} k (ExecFinal.rec-at {FS} m k) (reg-ok (LocState.regs (floc x)) r) (readReg (LocState.regs (floc x)) r) (floc x)
+                                         ; fpc = suc (fpc x) }) nx)
+            (trans (cong (λ b → record x { floc = ExecFinal.rec-store {FS} k (just (AtDynamic (rec-loc k))) b (readReg (LocState.regs (floc x)) r) (floc x)
+                                         ; fpc = suc (fpc x) }) (∧-r (regIn FS r) _ rd))
+                   (cong (λ l → record x { floc = l ; fpc = suc (fpc x) }) (rs-put (floc x) k true (readReg (LocState.regs (floc x)) r))))))
+    where
+      ∧-l : ∀ a b → (a Data.Bool.Base.∧ b) ≡ true → a ≡ true
+      ∧-l true b _ = refl
+      ∧-r : ∀ a b → (a Data.Bool.Base.∧ b) ≡ true → b ≡ true
+      ∧-r true b e = e
 
-  run-branch-not : ∀ x b l hl → readReg (LocState.regs (floc x)) Input1 ≡ blk b
-                 → LocState.heapMem (floc x) (heap-loc (mkHeapRef b) 0) ≡ just (SV-Ptr (AtDynamic hl))
-                 → Registers.in1-ok (LocState.regs (floc x)) ≡ true
-                 → LocState.halted (floc x) ≡ false → fetch prog (fpc x) ≡ just (instr-ctrl (c-branch-tag-zero l))
+  -- D813: `l-link r h`: the record's word `h` (holding `v`) into the first word of `r`'s block (live to the store gate)
+  run-link : ∀ x r h n b v → AllocState.next-heap-ref (falloc x) ≡ suc n → LocState.halted (floc x) ≡ false
+           → fetch prog (fpc x) ≡ just (instr-list (l-link r h)) → LocState.heapMem (floc x) (rec-loc h) ≡ just v
+           → regRd (floc x) r ≡ true → readReg (LocState.regs (floc x)) r ≡ blk b
+           → ExecFinal.in-block? {FS} (ExecFinal.live-size {FS} (falloc x)) (AtDynamic (heap-loc (mkHeapRef b) 0)) ≡ true
+           → FlatSteps prog 1 x (record x { floc = writeLocToHeap (floc x) (heap-loc (mkHeapRef b) 0) v ; fpc = suc (fpc x) })
+  run-link x r h n b v nx h₀ f hd rd ir ib =
+    one h₀ f (trans (cong (λ g → FlatMachine.straight-at {FS} g (instr-list (l-link r h)) x) (∧-r (regIn FS r) _ rd))
+             (trans (cong (λ m → record x { floc = AbstractExec.linkRec {FS} r h (ExecFinal.rec-at {FS} m h) (floc x) (ExecFinal.live-size {FS} (falloc x))
+                                          ; fpc = suc (fpc x) }) nx)
+             (trans (cong (λ mv → record x { floc = AbstractExec.linkVal {FS} r mv (floc x) (ExecFinal.live-size {FS} (falloc x)) ; fpc = suc (fpc x) }) hd)
+             (trans (cong (λ g → record x { floc = AbstractExec.reg-guard {FS} g (floc x)
+                                                     (ExecFinal.exec-store-at-resolved {FS} (ExecFinal.live-size {FS} (falloc x)) free-link
+                                                        (ExecFinal.heap-gate {FS} (sv-as-loc (readReg (LocState.regs (floc x)) r))) v (floc x))
+                                          ; fpc = suc (fpc x) }) rd)
+             (trans (cong (λ w → record x { floc = ExecFinal.exec-store-at-resolved {FS} (ExecFinal.live-size {FS} (falloc x)) free-link
+                                                     (ExecFinal.heap-gate {FS} (sv-as-loc w)) v (floc x)
+                                          ; fpc = suc (fpc x) }) ir)
+             (trans (cong (λ g → record x { floc = ExecFinal.exec-store-in-block {FS} g (AtDynamic (heap-loc (mkHeapRef b) 0)) v (floc x)
+                                          ; fpc = suc (fpc x) }) ib)
+                    (cong (λ l → record x { floc = l ; fpc = suc (fpc x) }) (dyn-write (floc x) (heap-loc (mkHeapRef b) 0) v))))))))
+    where
+      ∧-r : ∀ a b → (a Data.Bool.Base.∧ b) ≡ true → b ≡ true
+      ∧-r true b e = e
+
+  -- a register's branch, by its test's answer
+  run-branch-taken : ∀ x c z l j → FlatMachine.polar {FS} z (FlatMachine.reg-test {FS} (falloc x) (floc x) c) ≡ just true
+                   → find-label prog l ≡ just j
+                   → LocState.halted (floc x) ≡ false → fetch prog (fpc x) ≡ just (instr-ctrl (c-branch-reg c z l))
+                   → FlatSteps prog 1 x (record x { fpc = j })
+  run-branch-taken x c z l j t fl h f =
+    one h f (trans (cong (λ mb → FlatMachine.do-branch-test {FS} mb l prog x) t) (cong (λ mj → FlatMachine.do-jump {FS} mj x) fl))
+
+  run-branch-not : ∀ x c z l → FlatMachine.polar {FS} z (FlatMachine.reg-test {FS} (falloc x) (floc x) c) ≡ just false
+                 → LocState.halted (floc x) ≡ false → fetch prog (fpc x) ≡ just (instr-ctrl (c-branch-reg c z l))
                  → FlatSteps prog 1 x (record x { fpc = suc (fpc x) })
-  run-branch-not x b l hl i e io h f =
-    one h f (trans (cong (λ g → (FlatMachine.do-branch-test {FS} (FlatMachine.tag-test {FS} (ifRd g (FlatMachine.flat-read-at {FS} (floc x) (ExecFinal.frame-gate {FS} (falloc x) 0 (sv-as-loc (readReg (LocState.regs (floc x)) Input1)))))) l prog x)) io) (trans (cong (λ v → FlatMachine.do-branch-test {FS} (FlatMachine.tag-test {FS} (FlatMachine.flat-read-at {FS} (floc x) (ExecFinal.frame-gate {FS} (falloc x) 0 (sv-as-loc v)))) l prog x) i)
-                   (cong (λ mv → FlatMachine.do-branch-test {FS} (FlatMachine.tag-test {FS} mv) l prog x) e)))
+  run-branch-not x c z l t h f = one h f (cong (λ mb → FlatMachine.do-branch-test {FS} mb l prog x) t)
 
   run-jmp : ∀ x l j → find-label prog l ≡ just j → LocState.halted (floc x) ≡ false → fetch prog (fpc x) ≡ just (instr-ctrl (c-jmp l))
           → FlatSteps prog 1 x (record x { fpc = j })
@@ -218,12 +255,42 @@ module _ (prog : AbstractTrace) where
   run-label x l h f = one h f refl
 
   -- the bump: the counter's block, of the size asked
-  run-alloc : ∀ x n → LocState.halted (floc x) ≡ false → fetch prog (fpc x) ≡ just (instr-alloc-heap n)
-            → FlatSteps prog 1 x (record x { floc = record (floc x) { regs = writeReg (LocState.regs (floc x)) Output (blk (AllocState.next-heap-ref (falloc x))) }
+  run-alloc : ∀ x d n → regIn FS d ≡ true → LocState.halted (floc x) ≡ false → fetch prog (fpc x) ≡ just (instr-alloc-heap d n)
+            → FlatSteps prog 1 x (record x { floc = record (floc x) { regs = writeReg (dropScratch d (LocState.regs (floc x))) d (blk (AllocState.next-heap-ref (falloc x))) }
                                            ; falloc = record (falloc x) { next-heap-ref = suc (AllocState.next-heap-ref (falloc x))
                                                                         ; block-size = size-with n (AllocState.next-heap-ref (falloc x)) (AllocState.block-size (falloc x)) }
                                            ; fpc = suc (fpc x) })
-  run-alloc x n h f = one h f refl
+  run-alloc x d n rd h f = one h f (cong (λ b → FlatMachine.straight-at {FS} b (instr-alloc-heap d n) x) rd)
+
+  -- Input1 := the record's word k (which holds a value)
+  run-load-rec-in : ∀ x k n v → AllocState.next-heap-ref (falloc x) ≡ suc n → LocState.halted (floc x) ≡ false
+                  → fetch prog (fpc x) ≡ just (instr-load (s-word (p-rec k)) Input1) → LocState.heapMem (floc x) (rec-loc k) ≡ just v
+                  → FlatSteps prog 1 x (record x { floc = record (floc x) { regs = writeReg (LocState.regs (floc x)) Input1 v }
+                                                 ; fpc = suc (fpc x) })
+  run-load-rec-in x k n v nx h f e =
+    one h f (trans (cong (λ m → record x { floc = ExecFinal.rec-load {FS} Input1 k (ExecFinal.rec-at {FS} m k) (floc x)
+                                         ; fpc = suc (fpc x) }) nx)
+                   (cong (λ mv → record x { floc = ExecFinal.rec-load-value {FS} Input1 mv (LocState.rdead (floc x) k) (floc x) ; fpc = suc (fpc x) }) e))
+
+  -- d := Input1, a written word, into a register of the arch
+  mov-ok : ∀ (s : LocState FS) d → Registers.in1-ok (LocState.regs s) ≡ true → regIn FS d ≡ true
+         → AbstractExec.load-ok? {FS} (s-reg Input1) d s ≡ true
+  mov-ok s Input1 ok rd = cong (λ b → b Data.Bool.Base.∧ true) ok
+  mov-ok s Output ok rd = refl
+  mov-ok s (Gp i) ok rd = cong₂ Data.Bool.Base._∧_ ok rd
+
+  run-mov-to : ∀ x d → Registers.in1-ok (LocState.regs (floc x)) ≡ true → regIn FS d ≡ true
+             → LocState.halted (floc x) ≡ false → fetch prog (fpc x) ≡ just (instr-load (s-reg Input1) d)
+             → FlatSteps prog 1 x (record x { floc = record (floc x) { regs = mv-reg (LocState.regs (floc x)) Input1 d }
+                                            ; fpc = suc (fpc x) })
+  run-mov-to x d ok rd h f =
+    one h f (cong (λ l → record x { floc = l ; fpc = suc (fpc x) }) (AbstractExec.load-pass {FS} (s-reg Input1) d (floc x) (falloc x) (mov-ok (floc x) d ok rd)))
+
+  -- the ghost: the scratch registers other than d dropped
+  run-dead : ∀ x d → LocState.halted (floc x) ≡ false → fetch prog (fpc x) ≡ just (instr-reg-op (r-dead d))
+           → FlatSteps prog 1 x (record x { floc = record (floc x) { regs = dropScratch d (LocState.regs (floc x)) }
+                                          ; fpc = suc (fpc x) })
+  run-dead x d h f = one h f refl
 
   -- Output := a block's first word (Input1 the block, its word a value)
   run-load-at0 : ∀ x b w → readReg (LocState.regs (floc x)) Input1 ≡ blk b

@@ -47,17 +47,19 @@ open import Once.LinCore.VCode.Arm.Monoid.Drain fmt ans bw using (module D)
 open import Once.LinCore.VCode.Arm.Monoid.Function fmt ans bw using (module C)
 open import Once.LinCore.VCode.Arm.Monoid.CaseForm fmt ans bw using (caseOp)
 open import Data.List.Membership.Propositional using (_∈_)
+import Once.LinCore.VCode.Machine.Leave
 import Once.LinCore.VCode.Sim.Names
 
 module DC {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S) ∈ Univ.cts U) (wordOf : ∀ {b} → ⟦ b ⟧b → StoredValue FS)
           (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → ℕ) (P : List (VFun ℕ)) where
   open Rel {FS} U wordOf using (W; cellPtr)
   open Step {FS} {ℕ} Data.Nat._≟_ ldConst using (Env; Mem; mem; module Mem; set; sets; gets)
+  open Once.LinCore.VCode.Machine.Leave fmt {FS} ldConst fr using (leaveM-ok)
   open Machine {FS} {ℕ} Data.Nat._≟_ ldConst fr using (VState; vstate; stepS; stepsS; blockAt; findFn; susp; ∅; enterM; leaveM)
   open L {FS} U ncty wordOf ldConst fr P using (LSeg; lseg-stable; Kept; Cells; Freed; kept-freed; cells-eq; jmp-step; jump-eq; brt-step; gets2; lastI; nilW)
   open D {FS} U ncty wordOf ldConst fr P using (Go; go-0; go-step; go-+; tagW; module CA)
   open Once.LinCore.VCode.Sim.Names.N fmt ans bw {FS} ldConst using (set-hit; set-miss)
-  open C {FS} U ncty wordOf ldConst fr P using (ret-step; call-step; leaveM-ok; cells-enter)
+  open C {FS} U ncty wordOf ldConst fr P using (ret-step; call-step; cells-enter)
   open Lowering U ncty using (module CaseCode)
 
   -- one name's word
@@ -156,7 +158,7 @@ module DC {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
           (go-+ (Fin.N FR) σ₁ σR (subst (λ cd → Go (Fin.N FR) (vstate (fr F) (VFun.blocks F) cd eP mE stF) σR) (sym eF) (Fin.run FR))
              (go-step σR (vstate frm₀ bl₀ cK (set e₀ r (tagW (foldr (caseOp z) c bs))) mF st₀)
                 (trans (ret-step (fr F) (VFun.blocks F) (Fin.res FR) (Fin.e′ FR) (Fin.m′ FR) frm₀ bl₀ e₀ cK (r ∷ []) st₀ (Fin.out FR) (Freed.f-hlt FD))
-                       (cong (λ q → vstate frm₀ bl₀ cK (set e₀ r (tagW (foldr (caseOp z) c bs))) q st₀) (leaveM-ok (fr F) (Fin.m′ FR) fsm)))
+                       (cong (λ q → vstate frm₀ bl₀ cK (set e₀ r (tagW (foldr (caseOp z) c bs))) q st₀) (leaveM-ok (fr F) (Fin.m′ FR) mkm fsm)))
                 (λ _ → tt) (go-0 (vstate frm₀ bl₀ cK (set e₀ r (tagW (foldr (caseOp z) c bs))) mF st₀))))
       , record { f-miss = Freed.f-miss FD ; f-hit = Freed.f-hit FD ; f-M = Freed.f-M FD
                ; f-al = cong (FlatMachine.leave-frame {FS}) (Freed.f-al FD) ; f-M-miss = Freed.f-M-miss FD
@@ -176,4 +178,6 @@ module DC {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
         FD = Fin.fd FR
         fsm : AllocState.frame-slots (Mem.alloc (Fin.m′ FR)) ≡ fr F
         fsm = cong AllocState.frame-slots (Freed.f-al FD)
+        mkm : FlatMachine.by-call {FS} (AllocState.marks (Mem.alloc (Fin.m′ FR))) ≡ true
+        mkm = cong (λ a → FlatMachine.by-call {FS} (AllocState.marks a)) (Freed.f-al FD)
         mF = mem (Mem.loc (Fin.m′ FR)) (FlatMachine.leave-frame {FS} (Mem.alloc (Fin.m′ FR)))

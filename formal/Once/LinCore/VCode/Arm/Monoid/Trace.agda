@@ -25,6 +25,7 @@ open import Data.List.Relation.Unary.All using (All; []; _∷_)
 open import Data.Maybe using (Maybe; just)
 import Data.Maybe.Properties
 open import Data.Product.Base using (_×_; _,_; proj₁; proj₂)
+open import Data.Sum.Base using (inj₁; inj₂)
 open import Data.Unit.Base using (tt)
 open import Data.Empty using (⊥-elim)
 open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; trans; cong; subst)
@@ -60,14 +61,14 @@ open import Once.SigOp.Info using (SigOpSem; mk-info')
 module T {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S) ∈ Univ.cts U) (wordOf : ∀ {b} → ⟦ b ⟧b → StoredValue FS)
          (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → ℕ) (P : List (VFun ℕ)) where
   open Rel {FS} U wordOf using (W; cellLoc; cellPtr)
-  open Step {FS} {ℕ} Data.Nat._≟_ ldConst using (Env; Mem; module Mem; set; sets; gets; opRun)
+  open Step {FS} {ℕ} Data.Nat._≟_ ldConst using (Env; Mem; module Mem; set; sets; gets; vopRun; pureW)
   open Machine {FS} {ℕ} Data.Nat._≟_ ldConst fr using (VState; vstate; module VState; stepS; stepsS; blockAt)
   open Once.LinCore.VCode.Sim.Names.N fmt ans bw {FS} ldConst using (set-miss; set-hit)
   open Once.LinCore.VCode.Machine.LoadCell.L fmt ans bw {FS} U ncty wordOf ldConst fr P using (ldM; ld-step)
   open Once.LinCore.VCode.Emit.RegisterSigop fmt {FS} using (module RegAns)
-  open RegAns ldConst using (RegEx; rAns; module RegEx)
+  open RegAns ldConst using (RegEx; RegX; rAns; module RegEx)
   open Once.LinCore.VCode.Emit.Stop fmt {FS} using (ldOut; heapOf)
-  open Once.LinCore.VCode.Trace.Residue.VR fmt {FS} ldConst fr P using (Tr; VResR; ResOp; RegInV; AnsExV; regShape; LoadOK; tr-0; tr-step; tr-1; tr-+; tr-straight)
+  open Once.LinCore.VCode.Trace.Residue.VR fmt {FS} ldConst fr P using (Tr; VResR; ResOp; RegInV; AnsExV; LoadOK; tr-0; tr-step; tr-1; tr-+; tr-straight)
   open Lowering U ncty using (consHead; genRound)
   open L {FS} U ncty wordOf ldConst fr P
   open B {FS} U ncty wordOf ldConst fr P
@@ -100,11 +101,15 @@ module T {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ
     f≢t ()
 
   -- the add: its answer not in memory, its operands decode (the add's `RegEx`)
-  op-res : ∀ s as (e : Env) m {ws} → in-memory? (Sig.sB s) ≡ false → gets e as ≡ just ws → RegEx s ws m
-         → ∀ {ws′} → gets e as ≡ just ws′ → AnsExV s ws′ m × (regShape s ≡ true → RegInV s ws′)
+  op-res : ∀ s as (e : Env) m {ws} → in-memory? (Sig.sB s) ≡ false → gets e as ≡ just ws → RegX s ws m
+         → ∀ {ws′} → gets e as ≡ just ws′ → AnsExV s ws′ m × (pureW s ≡ true → RegInV s ws′)
   op-res s as e m {ws} nim g X {ws′} g′ =
     (λ t → ⊥-elim (f≢t (trans (sym nim) t)))
-    , λ _ → subst (RegInV s) (Data.Maybe.Properties.just-injective (trans (sym g) g′)) (RegEx.r-dec X)
+    , λ _ → subst (RegInV s) (Data.Maybe.Properties.just-injective (trans (sym g) g′)) (dec X)
+    where
+      dec : RegX s ws m → RegInV s ws
+      dec (inj₁ (_ , d)) = d
+      dec (inj₂ X′)      = RegEx.r-dec X′
 
   ----------------------------------------------------------------------
   -- ★ THE CONS BLOCK'S ROUND AND THE LOOP
@@ -119,7 +124,7 @@ module T {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ
 
   module ArmT (s : Sig) (hFirst : Bool) (wE : ℕ) (g : Gen) (kW : W) (IntW : W → Set) (fsF : ℕ)
               (rx : ∀ h a m → IntW h → IntW a → LocState.halted (Mem.loc m) ≡ false → AllocState.frame-slots (Mem.alloc m) ≡ fsF
-                  → RegEx s (argsOf hFirst h a) m)
+                  → RegX s (argsOf hFirst h a) m)
               (rint : ∀ h a → IntW h → IntW a → IntW (rAns s (argsOf hFirst h a)))
               (nim : in-memory? (Sig.sB s) ≡ false) where
     open Arm s hFirst wE g kW IntW fsF rx rint
@@ -145,7 +150,7 @@ module T {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ
         gs : gets e₁ (argsOf hFirst h₁ a₁) ≡ just ws
         gs = gets-args e₁ hFirst (GenMade.made M) (trans (GenMade.old M a₁ (ne (λ ()))) ea)
         e₂ = set e₁ r₁ (rAns s ws)
-        m₂ = proj₂ (opRun s ws 1 m₁)
+        m₂ = proj₂ (vopRun s ws 1 m₁)
 
     module LoopT (frm : ℕ) (bl : List (VBlock ℕ)) (st : List (Machine.Susp {FS} {ℕ} Data.Nat._≟_ ldConst fr)) (eb : VCode ℕ)
                  (bc : blockAt bl consL ≡ just (vblock (a₁ ∷ cl₁ ∷ f₁ ∷ []) consBody))
@@ -191,7 +196,7 @@ module T {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ
 
   module BodyT (s : Sig) (hFirst : Bool) (wE : ℕ) (g : Gen) (kW : W) (IntW : W → Set) (fsF : ℕ)
                (rx : ∀ h a m → IntW h → IntW a → LocState.halted (Mem.loc m) ≡ false → AllocState.frame-slots (Mem.alloc m) ≡ fsF
-                   → RegEx s (argsOf hFirst h a) m)
+                   → RegX s (argsOf hFirst h a) m)
                (rint : ∀ h a → IntW h → IntW a → IntW (rAns s (argsOf hFirst h a)))
                (frm : ℕ) (bl : List (VBlock ℕ)) (st : List (Machine.Susp {FS} {ℕ} Data.Nat._≟_ ldConst fr)) (wC : ℕ) (nb : VCode ℕ)
                (nim : in-memory? (Sig.sB s) ≡ false) where

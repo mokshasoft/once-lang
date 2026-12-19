@@ -93,6 +93,11 @@ ctrl-clab (c-ret _)                 = nothing
 ctrl-clab (c-call-fn _)             = nothing
 ctrl-clab (c-start _ _)               = nothing
 ctrl-clab c-leave               = nothing
+ctrl-clab (c-push _) = nothing
+ctrl-clab (c-pop _) = nothing
+ctrl-clab (c-push-at _ _) = nothing
+ctrl-clab (c-keep _) = nothing
+ctrl-clab (c-call-top _) = nothing
 
 clab-of : AbstractInstr → Maybe ℕ
 clab-of (instr-ctrl c) = ctrl-clab c

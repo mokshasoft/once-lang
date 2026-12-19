@@ -33,6 +33,7 @@ open import Once.IR.Semantics.Trace using (FFIAnswers)
 open import Once.LinCore.Core.FlatTypes using (Base; ⟦_⟧b; Lit)
 open import Once.CCC.FrameSemantics using (FrameSemantics)
 open import Once.CCC.Machine.SMCore
+open import Once.CCC.Machine.SavedFrames using (savedOf)
 open import Once.CCC.Label using (LabelId)
 
 module Once.LinCore.VCode.Sim.Step.Header
@@ -177,7 +178,7 @@ module SH {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
     ; hlt  = proj₁ (proj₂ (proj₂ (proj₂ (proj₂ R))))
     ; lg   = proj₂ (proj₂ (proj₂ (proj₂ (proj₂ (proj₂ R)))))
     ; fh   = FH
-    ; fo   = subst (λ a′ → Ctr a′ × AllocState.frame-slots a′ ≡ VState.frame σ × SavedOK (AllocState.saved-frames a′) (VState.stack σ)) (sym ALL)
+    ; fo   = subst (λ a′ → Ctr a′ × AllocState.frame-slots a′ ≡ VState.frame σ × SavedOK (savedOf a′) (VState.stack σ)) (sym ALL)
                ( (s≤s z≤n , λ x le → proj₂ (proj₁ fok) x (Data.Nat.Properties.≤-trans (Data.Nat.Properties.n≤1+n nx) le))
                , proj₁ (proj₂ fok) , proj₂ (proj₂ fok))
     ; tr   = tr-smp (valloc c K ∷ vst c 0 c ∷ codeSt c 1 ps ++ stN c (suc (length ps)) na) cK σ hc

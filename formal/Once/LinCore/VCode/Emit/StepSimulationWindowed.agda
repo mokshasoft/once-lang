@@ -8,12 +8,12 @@
 -- `VCode.Emit.StepSimulation.StepSim` asks its step of every related state. Here the step
 -- (`StepSimG.step`) is also given the VCode run's residue at the state
 -- (`VCode.Trace.Residue.VR.VResR`) and, when the state is a fused pair's load
--- (`vld ⨾ vop ⨾ …`, `Fz`), at the next one: the emission fuses the pair into
+-- (`vld ⨾ vop ⨾ …`, `Fz`; a literal's, `vlit ⨾ vop ⨾ …`, folded as its immediate), at the next one: the emission fuses the pair into
 -- one segment and asks the SigOp's residue too. `runG`/`emitSimG` copy
 -- `VCode.Emit.StepSimulation.run`/`emitSim`, passing the window read off the run's trace
 -- (`VR.Tr`); at the run's last state the window is the caller's (`Win`).
 --
--- Also here, VCode alone: a fused pair's load step keeps the log and is no
+-- Also here, VCode alone: a fused pair's load (literal) step keeps the log and is no
 -- control step (`fz-log`, `fz-ctrl`) — what `VCode.LayersWindowed` backs off over when
 -- a fused pair straddles a cut (D744 open question 3).
 ------------------------------------------------------------------------
@@ -45,9 +45,9 @@ import Once.LinCore.VCode.Trace.Residue
 
 module Once.LinCore.VCode.Emit.StepSimulationWindowed (fmt : TargetNum) (ans : FFIAnswers) (bw : Base → ℕ) where
 
-open import Once.LinCore.VCode.Syntax fmt using (VFun; VCode; _⨾_; jmp; brt; ret; leave; vmov; vld; vaddr; valloc; vfree; vfreec; vlit; vtag; vcode; vnz; vst; vop; vcall; vcallc; module Machine; module Step)
+open import Once.LinCore.VCode.Syntax fmt using (VFun; VCode; _⨾_; jmp; brt; ret; leave; vmov; vld; vaddr; valloc; vfree; vfreec; vlit; vtag; vcode; vnz; vz; vst; vop; vcall; vcallt; vcallc; vpush; vpop; vpushz; vkeep; vtake; vgive; vbump; vbumpt; vfits; vroom; module Machine; module Step)
 open import Once.LinCore.VCode.Layers fmt ans bw using (locOf; Obs; vctrl; vctrls)
-open import Once.LinCore.VCode.Emit.StepSimulation fmt ans bw using (Seg; module Seg)
+open import Once.LinCore.VCode.Emit.StepSimulation fmt ans bw using (Ran; inside; Seg; module Seg)
 
 ------------------------------------------------------------------------
 -- 1. ★ THE FUSED PAIR'S HEAD, VCode alone
@@ -59,35 +59,49 @@ isVop (vop _ _ _ ⨾ _) = true
 {-# CATCHALL #-}
 isVop _ = false
 
--- ★ a code that starts with a load, a SigOp after it (the emission may fuse the two)
+-- ★ a code that starts with a load or a literal, a SigOp after it (the emission may fuse the two)
 fzB : VCode ℕ → Bool
 fzB (vld _ _ _ ⨾ c) = isVop c
+fzB (vlit _ _ ⨾ c)  = isVop c
 {-# CATCHALL #-}
 fzB _ = false
 
--- a code that starts with a load
-data VldAt : VCode ℕ → Set where
-  at : ∀ h p j c → VldAt (vld h p j ⨾ c)
+-- a code that starts with a load, or with a literal
+data FzAt : VCode ℕ → Set where
+  at  : ∀ h p j c → FzAt (vld h p j ⨾ c)
+  atL : ∀ {b} d (v : Lit b) c → FzAt (vlit d v ⨾ c)
 
-vld-shape : ∀ c → fzB c ≡ true → VldAt c
-vld-shape (vld h p j ⨾ c) _ = at h p j c
-vld-shape (vmov _ _ ⨾ _) ()
-vld-shape (vst _ _ _ ⨾ _) ()
-vld-shape (vaddr _ _ _ ⨾ _) ()
-vld-shape (valloc _ _ ⨾ _) ()
-vld-shape (vfree _ _ ⨾ _) ()
-vld-shape (vfreec _ _ _ ⨾ _) ()
-vld-shape (vlit _ _ ⨾ _) ()
-vld-shape (vtag _ _ ⨾ _) ()
-vld-shape (vcode _ _ ⨾ _) ()
-vld-shape (vnz _ _ ⨾ _) ()
-vld-shape (vop _ _ _ ⨾ _) ()
-vld-shape (vcall _ _ _ ⨾ _) ()
-vld-shape (vcallc _ _ _ _ ⨾ _) ()
-vld-shape (jmp _ _) ()
-vld-shape (brt _ _ _ _ _) ()
-vld-shape (ret _) ()
-vld-shape leave ()
+fz-shape : ∀ c → fzB c ≡ true → FzAt c
+fz-shape (vld h p j ⨾ c) _ = at h p j c
+fz-shape (vmov _ _ ⨾ _) ()
+fz-shape (vst _ _ _ ⨾ _) ()
+fz-shape (vaddr _ _ _ ⨾ _) ()
+fz-shape (valloc _ _ ⨾ _) ()
+fz-shape (vfree _ _ ⨾ _) ()
+fz-shape (vfreec _ _ _ ⨾ _) ()
+fz-shape (vlit d v ⨾ c) _ = atL d v c
+fz-shape (vtag _ _ ⨾ _) ()
+fz-shape (vcode _ _ ⨾ _) ()
+fz-shape (vnz _ _ ⨾ _) ()
+fz-shape (vz _ _ ⨾ _) ()
+fz-shape (vop _ _ _ ⨾ _) ()
+fz-shape (vcall _ _ _ ⨾ _) ()
+fz-shape (vcallc _ _ _ _ ⨾ _) ()
+fz-shape (vpush _ ⨾ _) ()
+fz-shape (vpop _ ⨾ _) ()
+fz-shape (vpushz _ _ ⨾ _) ()
+fz-shape (vkeep _ ⨾ _) ()
+fz-shape (vcallt _ _ _ ⨾ _) ()
+fz-shape (vtake _ _ ⨾ _) ()
+fz-shape (vgive _ _ ⨾ _) ()
+fz-shape (vbump _ _ ⨾ _) ()
+fz-shape (vbumpt _ _ ⨾ _) ()
+fz-shape (vfits ⨾ _) ()
+fz-shape (vroom _ ⨾ _) ()
+fz-shape (jmp _ _) ()
+fz-shape (brt _ _ _ _ _) ()
+fz-shape (ret _) ()
+fz-shape leave ()
 
 module _ {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → ℕ) where
   open FlatMachine {FS} using (FlatState; module FlatState; gate-ok)
@@ -97,7 +111,8 @@ module _ {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInstr) (
   open Machine {FS} {ℕ} Data.Nat._≟_ ldConst fr using (VProg; VState; vstate; module VState; stepS; stepsS)
   open Step {FS} {ℕ} Data.Nat._≟_ ldConst using (Mem; mem; module Mem; named; run; withI; faultM)
   open AbstractExec {FS} using (exec-abstract)
-  module VRP (P : VProg) = Once.LinCore.VCode.Trace.Residue.VR fmt {FS} ldConst fr P
+  private
+    module VRP (P : VProg) = Once.LinCore.VCode.Trace.Residue.VR fmt {FS} ldConst fr P
 
   -- ★ the state is a fused pair's head
   Fz : VState → Set
@@ -107,6 +122,10 @@ module _ {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInstr) (
   -- ★ a load step keeps the log, and is no control step
   ----------------------------------------------------------------------
 
+  -- what the log of a literal's step asks: its load is no SigOp
+  LitLog : Set
+  LitLog = ∀ {b} (v : Lit b) → Once.CCC.Machine.FlatLog.LogFree (ldConst v)
+
   private
     lg : Mem → _
     lg m = LocState.ev-log (Mem.loc m)
@@ -115,40 +134,46 @@ module _ {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInstr) (
     ite-log true  x y = x
     ite-log false x y = y
 
-    run-log : ∀ j s al b → lg (if b then (mem (proj₁ (exec-abstract (load-at j) s al)) (proj₂ (exec-abstract (load-at j) s al))) else faultM (mem s al))
-                         ≡ LocState.ev-log s
-    run-log j s al true  = Once.CCC.Machine.FlatLog.LogPres.exec-abstract-log {FS} (load-at j) _ s al
-    run-log j s al false = refl
+    run-log : ∀ I → Once.CCC.Machine.FlatLog.LogFree I → ∀ s al b
+            → lg (if b then (mem (proj₁ (exec-abstract I s al)) (proj₂ (exec-abstract I s al))) else faultM (mem s al)) ≡ LocState.ev-log s
+    run-log I lf s al true  = Once.CCC.Machine.FlatLog.LogPres.exec-abstract-log {FS} I lf s al
+    run-log I lf s al false = refl
 
     ld-log : ∀ h j (e : ℕ → Maybe (StoredValue FS)) s al (o : Maybe (StoredValue FS))
            → lg (proj₂ (maybe′ (λ x → named h e (run (load-at j) (withI x (mem s al)))) (e , faultM (mem s al)) o)) ≡ LocState.ev-log s
     ld-log h j e s al nothing  = refl
-    ld-log h j e s al (just x) = run-log j s′ al (gate-ok (load-at j) s′ al)
+    ld-log h j e s al (just x) = run-log (load-at j) _ s′ al (gate-ok (load-at j) s′ al)
       where s′ = record s { regs = Once.CCC.Machine.SMCore.writeReg (LocState.regs s) Once.CCC.Machine.SMCore.Input1 x }
 
     vld-log : ∀ P frm bl h p j c e s al st
             → lg (VState.vmem (stepS P (vstate frm bl (vld h p j ⨾ c) e (mem s al) st))) ≡ LocState.ev-log s
     vld-log P frm bl h p j c e s al st = ite-log (LocState.halted s) refl (ld-log h j e s al (e p))
 
+    vlit-log : LitLog → ∀ P frm bl {b} d (v : Lit b) c e s al st
+             → lg (VState.vmem (stepS P (vstate frm bl (vlit d v ⨾ c) e (mem s al) st))) ≡ LocState.ev-log s
+    vlit-log lf P frm bl d v c e s al st = ite-log (LocState.halted s) refl (run-log (ldConst v) (lf v) s al (gate-ok (ldConst v) s al))
+
     ite0 : ∀ b → (if b then 0 else 0) ≡ 0
     ite0 true  = refl
     ite0 false = refl
 
-    vld-log′ : ∀ P frm bl c e m st → VldAt c → lg (VState.vmem (stepS P (vstate frm bl c e m st))) ≡ lg m
-    vld-log′ P frm bl .(vld h p j ⨾ c) e (mem s al) st (at h p j c) = vld-log P frm bl h p j c e s al st
+    vld-log′ : LitLog → ∀ P frm bl c e m st → FzAt c → lg (VState.vmem (stepS P (vstate frm bl c e m st))) ≡ lg m
+    vld-log′ lf P frm bl .(vld h p j ⨾ c) e (mem s al) st (at h p j c) = vld-log P frm bl h p j c e s al st
+    vld-log′ lf P frm bl .(vlit d v ⨾ c) e (mem s al) st (atL d v c) = vlit-log lf P frm bl d v c e s al st
 
-    vld-ctrl : ∀ frm bl c e m st → VldAt c → vctrl {FS} ldConst fr (vstate frm bl c e m st) ≡ 0
+    vld-ctrl : ∀ frm bl c e m st → FzAt c → vctrl {FS} ldConst fr (vstate frm bl c e m st) ≡ 0
     vld-ctrl frm bl .(vld h p j ⨾ c) e m st (at h p j c) = ite0 (LocState.halted (Mem.loc m))
+    vld-ctrl frm bl .(vlit d v ⨾ c) e m st (atL d v c) = ite0 (LocState.halted (Mem.loc m))
 
   -- ★ (D744 open question 3) a fused pair's load step keeps the log
-  fz-log : ∀ P σ → Fz σ → LocState.ev-log (locOf {FS} ldConst fr (stepS P σ)) ≡ LocState.ev-log (locOf {FS} ldConst fr σ)
-  fz-log P σ z = vld-log′ P (VState.frame σ) (VState.blocks σ) (VState.code σ) (VState.env σ) (VState.vmem σ) (VState.stack σ)
-                   (vld-shape (VState.code σ) z)
+  fz-log : LitLog → ∀ P σ → Fz σ → LocState.ev-log (locOf {FS} ldConst fr (stepS P σ)) ≡ LocState.ev-log (locOf {FS} ldConst fr σ)
+  fz-log lf P σ z = vld-log′ lf P (VState.frame σ) (VState.blocks σ) (VState.code σ) (VState.env σ) (VState.vmem σ) (VState.stack σ)
+                   (fz-shape (VState.code σ) z)
 
   -- …and is no control step
   fz-ctrl : ∀ σ → Fz σ → vctrl {FS} ldConst fr σ ≡ 0
   fz-ctrl σ z = vld-ctrl (VState.frame σ) (VState.blocks σ) (VState.code σ) (VState.env σ) (VState.vmem σ) (VState.stack σ)
-                  (vld-shape (VState.code σ) z)
+                  (fz-shape (VState.code σ) z)
 
   -- the control steps of `n + 1` steps: those of `n`, then the last's
   vctrls-snoc : ∀ P n σ → vctrls {FS} ldConst fr P (suc n) σ ≡ vctrls {FS} ldConst fr P n σ + vctrl {FS} ldConst fr (stepsS P n σ)
@@ -213,37 +238,20 @@ module _ {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInstr) (
       vctrls-+ (suc a) b σ = trans (cong (vctrl {FS} ldConst fr σ +_) (vctrls-+ a b (stepS P σ)))
                                    (sym (+-assoc (vctrl {FS} ldConst fr σ) (vctrls {FS} ldConst fr P a (stepS P σ)) _))
 
-      vctrls-mono : ∀ a b σ → a ≤ b → vctrls {FS} ldConst fr P a σ ≤ vctrls {FS} ldConst fr P b σ
-      vctrls-mono zero    b       σ le        = z≤n
-      vctrls-mono (suc a) (suc b) σ (s≤s le) = +-monoʳ-≤ (vctrl {FS} ldConst fr σ) (vctrls-mono a b (stepS P σ) le)
-
       -- the window at a run's first state: the next state's residue, from the trace or the last window
       win₀ : ∀ N σ → Tr (suc N) σ → Win P (suc N) σ → Fz σ → VResR (stepS P σ)
       win₀ zero    σ t w = w
       win₀ (suc N) σ t w = λ _ → t 1 (s≤s (s≤s z≤n))
 
-    Ran : ℕ → VState → FlatState → Set
-    Ran N σ fs = Σ ℕ λ M → Σ FlatState λ fs′ → Σ (FlatSteps image M fs fs′) λ ch
-                 → Obs {FS} ldConst fr (floc fs′) ≡ O (stepsS P N σ) × vctrls {FS} ldConst fr P N σ ≤ chain-ctrls ch
-
     -- ★ `N` VCode steps from related states, their trace and last window given: as `VCode.Emit.StepSimulation.run`
-    runG : ∀ fuel N {σ fs} → N ≤ fuel → R σ fs → Tr N σ → Win P N σ → Ran N σ fs
+    runG : ∀ fuel N {σ fs} → N ≤ fuel → R σ fs → Tr N σ → Win P N σ → Ran {FS} ldConst fr P image N σ fs
     runG fuel       zero    le r t w = 0 , _ , [] , obs r , z≤n
     runG (suc fuel) (suc N) {σ} {fs} (s≤s le) r t w = go (N ≤? Seg.K sg)
       where
         sg = step r (t 0 (s≤s z≤n)) (win₀ N σ t w)
-        open Seg sg using (K; M; fs′; ch; rel; ctl; qt)
-        inside : N ≤ K → O (stepsS P (suc N) σ) ≡ O (stepsS P (suc K) σ)
-        inside le′ = cases (≤⇒≤′ le′) qt
-          where
-            Oₙ : ℕ → _
-            Oₙ n = O (stepsS P (suc n) σ)
-            cases : ∀ {k} → N ≤′ k → (∀ j → j < k → Oₙ j ≡ Oₙ k) → Oₙ N ≡ Oₙ k
-            cases ≤′-refl       q = refl
-            cases (≤′-step lt) q = q N (s≤s (≤′⇒≤ lt))
-        go : Dec (N ≤ K) → Ran (suc N) σ fs
-        go (yes le′) = M , fs′ , ch , trans (obs rel) (sym (inside le′))
-                     , ≤-trans (vctrls-mono (suc N) (suc K) σ (s≤s le′)) ctl
+        open Seg sg using (K; M; fs′; ch; rel; ctl)
+        go : Dec (N ≤ K) → Ran {FS} ldConst fr P image (suc N) σ fs
+        go (yes le′) = inside {FS} ldConst fr sg (obs r) (obs rel) (≤⇒≤′ le′)
         go (no gt) =
           let K<N = ≰⇒> gt
               d   = N ∸ suc K

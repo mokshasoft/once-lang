@@ -19,6 +19,8 @@ module Once.CCC.Machine.FlatLeft where
 
 open import Data.Unit.Base using (⊤)
 open import Data.Empty using (⊥)
+import Data.Sum.Base
+import Relation.Binary.PropositionalEquality
 open import Data.Maybe.Base using (Maybe; just; nothing)
 open import Data.List.Base using (List; []; _∷_)
 open import Data.Bool.Base using (Bool; true; false; _∨_; not)
@@ -30,6 +32,8 @@ open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; trans
 
 open import Once.CCC.FrameSemantics using (FrameSemantics)
 open import Once.CCC.Machine.SMCore
+import Once.CCC.Machine.ListOpKeeps
+import Once.CCC.Machine.PushPop as PP
 open import Once.Memory.HeapAddress using (sucHL)
 open AllocState using (current-frame)
 open LocState using (regs; heapMem; halted)
@@ -143,13 +147,14 @@ module LeftPres {FS : FrameSemantics} where
   abs-left instr-call-closure s alloc = refl
   abs-left (instr-sigop si) s alloc = refl
   abs-left instr-save-closure-reg s alloc = refl
-  abs-left (instr-alloc-heap n) s alloc = refl
+  abs-left (instr-alloc-heap ar n) s alloc = refl
   abs-left (instr-reg-op op) s alloc = refl
   abs-left (instr-free-heap n) s alloc = refl
   abs-left (instr-room n) s alloc = refl
   -- D633: the chain free writes the heap, or faults
-  abs-left (instr-free-chain n) s alloc = chain-keeps lft (λ _ _ → refl) (λ _ → refl) n (AllocState.next-heap-ref alloc) (readReg (regs s) Output) (readReg (regs s) Input1) s alloc
+  abs-left (instr-free-chain n cf cl) s alloc = chain-keeps lft (λ _ _ → refl) (λ _ → refl) n (AllocState.next-heap-ref alloc) (readReg (regs s) cf) (readReg (regs s) cl) s alloc
   abs-left (instr-ctrl c) s alloc = refl
+  abs-left (instr-list k) s alloc = Once.CCC.Machine.ListOpKeeps.list-keeps lft (λ _ _ → refl) (λ _ _ _ → refl) (λ _ → refl) k s alloc
 
   exec-abstract-left : ∀ (i : AbstractInstr) → LeftFree i → ∀ s alloc → lft (proj₁ (exec-abstract i s alloc)) ≡ lft s
   exec-abstract-left i _ = abs-left i
@@ -217,8 +222,10 @@ module LeftPres {FS : FrameSemantics} where
   flat-exec-instr-left instr-call-closure                     _ prog fs = do-call-sv-left prog (fclosure fs) fs
   flat-exec-instr-left instr-save-closure-reg                 _ prog fs = save-keeps (λ t → flft t ≡ flft fs) (regRd (floc fs) Input1) fs refl refl
   flat-exec-instr-left (instr-sigop si)         lf prog fs = exec-abstract-left (instr-sigop si) lf (floc fs) (falloc fs)
-  flat-exec-instr-left (instr-alloc-heap n)     lf prog fs = exec-abstract-left (instr-alloc-heap n) lf (floc fs) (falloc fs)
+  flat-exec-instr-left (instr-alloc-heap ar n)     lf prog fs = straight-keeps (λ t → flft t ≡ flft fs) (instr-alloc-heap ar n) fs (exec-abstract-left (instr-alloc-heap ar n) lf (floc fs) (falloc fs)) refl
   flat-exec-instr-left (instr-reg-op out-nz)    lf prog fs = do-nz-left (readReg (regs (floc fs)) Output) fs
+  flat-exec-instr-left (instr-reg-op out-z)     lf prog fs = straight-keeps (λ t → flft t ≡ flft fs) (instr-reg-op out-z) fs refl refl
+  flat-exec-instr-left (instr-reg-op (r-dead d₀))     lf prog fs = straight-keeps (λ t → flft t ≡ flft fs) (instr-reg-op (r-dead d₀)) fs refl refl
   flat-exec-instr-left (instr-free-heap n)      lf prog fs =
     straight-keeps (λ t → flft t ≡ flft fs) (instr-free-heap n) fs
       (exec-abstract-left (instr-free-heap n) lf (floc fs) (falloc fs))
@@ -226,13 +233,23 @@ module LeftPres {FS : FrameSemantics} where
   flat-exec-instr-left (instr-room n)           lf prog fs = exec-abstract-left (instr-room n) lf (floc fs) (falloc fs)
   -- D629/D628/D633: a register's test, a register SigOp, the chain free
   flat-exec-instr-left (instr-ctrl (c-branch-reg r z n)) _ prog fs =
-    do-test-left (polar z (reg-test (floc fs) r)) n prog fs
+    do-test-left (polar z (reg-test (falloc fs) (floc fs) r)) n prog fs
   flat-exec-instr-left (instr-reg-op (r-sigop si as d)) lf prog fs =
     straight-keeps (λ t → flft t ≡ flft fs) (instr-reg-op (r-sigop si as d)) fs
       (exec-abstract-left (instr-reg-op (r-sigop si as d)) lf (floc fs) (falloc fs)) refl
-  flat-exec-instr-left (instr-free-chain n)     lf prog fs =
-    straight-keeps (λ t → flft t ≡ flft fs) (instr-free-chain n) fs
-      (exec-abstract-left (instr-free-chain n) lf (floc fs) (falloc fs)) refl
+  flat-exec-instr-left (instr-free-chain n cf cl)     lf prog fs =
+    straight-keeps (λ t → flft t ≡ flft fs) (instr-free-chain n cf cl) fs
+      (exec-abstract-left (instr-free-chain n cf cl) lf (floc fs) (falloc fs)) refl
+  -- plan 0.159: the words pushed, the free list held in the loop's registers
+  flat-exec-instr-left (instr-ctrl (c-push r))      _ prog fs = PP.push-keeps (λ t → flft t ≡ flft fs) r fs (λ _ _ → refl) refl
+  flat-exec-instr-left (instr-ctrl (c-keep r))      _ prog fs = PP.push-keeps (λ t → flft t ≡ flft fs) r fs (λ _ _ → refl) refl
+  flat-exec-instr-left (instr-ctrl (c-push-at r k)) _ prog fs = PP.push-at-keeps (λ t → flft t ≡ flft fs) r k fs (λ _ _ → refl) refl refl
+  flat-exec-instr-left (instr-ctrl (c-pop r))       _ prog fs =
+    PP.pop-keeps (λ t → flft t ≡ flft fs) r fs (λ _ → PP.pop-mem-keeps lft (λ _ _ → refl) (λ _ → refl) r (LocState.stackMem (floc fs) (AllocState.current-frame (falloc fs)) 0) (floc fs)) refl
+  flat-exec-instr-left (instr-ctrl (c-call-top f))  _ prog fs = do-call-at-left (find-fn prog f) fs
+  flat-exec-instr-left (instr-reg-op (r-bit d₀))    lf prog fs = straight-keeps (λ t → flft t ≡ flft fs) (instr-reg-op (r-bit d₀)) fs refl refl
+  flat-exec-instr-left (instr-list k)               lf prog fs =
+    straight-keeps (λ t → flft t ≡ flft fs) (instr-list k) fs (exec-abstract-left (instr-list k) lf (floc fs) (falloc fs)) refl
 
 ------------------------------------------------------------------------
 -- D367: …AND A STEP THAT DOES NOT HALT DOES NOT FAULT. A fault sets `halted`
@@ -361,6 +378,13 @@ module FaultPres {FS : FrameSemantics} where
   guard-flt true  s x f h = f h
   guard-flt false s x f ()
 
+  -- D813: `l-link` halts or keeps the fault flag (`ListOpKeeps.LinkOr`)
+  link-flt : ∀ {s x : LocState FS} → (hlt x ≡ true) Data.Sum.Base.⊎ (flt x ≡ flt s) → hlt x ≡ false → flt x ≡ flt s
+  link-flt (Data.Sum.Base.inj₁ e) h = ⊥-t (Relation.Binary.PropositionalEquality.trans (Relation.Binary.PropositionalEquality.sym e) h)
+    where ⊥-t : ∀ {A : Set} → true ≡ false → A
+          ⊥-t ()
+  link-flt (Data.Sum.Base.inj₂ e) h = e
+
   abs-fault : ∀ (i : AbstractInstr) (s : LocState FS) alloc → hlt (proj₁ (exec-abstract i s alloc)) ≡ false
             → flt (proj₁ (exec-abstract i s alloc)) ≡ flt s
   abs-fault (instr-load src r) s alloc h = guard-flt (load-ok? src r s) s (load-src src r s alloc) (src-fault src r s alloc) h
@@ -368,13 +392,20 @@ module FaultPres {FS : FrameSemantics} where
   abs-fault instr-call-closure s alloc _ = refl
   abs-fault (instr-sigop si) s alloc h = sigop-fault si s (sigop-gate alloc si s) h
   abs-fault instr-save-closure-reg s alloc _ = refl
-  abs-fault (instr-alloc-heap n) s alloc _ = refl
+  abs-fault (instr-alloc-heap ar n) s alloc _ = refl
   abs-fault (instr-free-heap n) s alloc _ = refl
   abs-fault (instr-room n) s alloc _ = refl
-  abs-fault (instr-free-chain n) s alloc h =
-    chain-flt n (AllocState.next-heap-ref alloc) (readReg (regs s) Output) (readReg (regs s) Input1) s alloc h
+  abs-fault (instr-free-chain n cf cl) s alloc h =
+    chain-flt n (AllocState.next-heap-ref alloc) (readReg (regs s) cf) (readReg (regs s) cl) s alloc h
   abs-fault (instr-reg-op op) s alloc _ = refl
   abs-fault (instr-ctrl c) s alloc _ = refl
+  abs-fault (instr-list (l-link r h)) s alloc hp = link-flt {s} {proj₁ (exec-abstract (instr-list (l-link r h)) s alloc)} (Once.CCC.Machine.ListOpKeeps.LinkOr.link-or {FS} LocState.halted (λ _ → refl) flt (λ _ _ _ → refl) r h s alloc) hp
+  abs-fault (instr-list (l-take d n))  s alloc _ = refl
+  abs-fault (instr-list (l-give r n))  s alloc _ = refl
+  abs-fault (instr-list (l-bump r n))  s alloc _ = refl
+  abs-fault (instr-list (l-bumpt r n)) s alloc _ = refl
+  abs-fault (instr-list l-fits)        s alloc _ = refl
+  abs-fault (instr-list (l-room n))    s alloc _ = refl
 
   private
     fflt : FlatState → Bool
@@ -424,6 +455,10 @@ module FaultPres {FS : FrameSemantics} where
   do-call-sv-fault prog (SV-Lit _ _)            fs ()
   do-call-sv-fault prog (SV-Code _)             fs ()
 
+  pop-fault : ∀ r (mv : Maybe (StoredValue FS)) s → hlt (pop-mem r mv s) ≡ false → flt (pop-mem r mv s) ≡ flt s
+  pop-fault r (just v) s _ = refl
+  pop-fault r nothing  s ()
+
   flat-exec-instr-fault : ∀ (i : AbstractInstr) prog fs → fhlt (flat-exec-instr i prog fs) ≡ false
                         → fflt (flat-exec-instr i prog fs) ≡ fflt fs
   flat-exec-instr-fault (instr-load src r) prog fs h = straight-keeps (λ t → fhlt t ≡ false → fflt t ≡ fflt fs) (instr-load src r) fs (abs-fault (instr-load src r) (floc fs) (falloc fs)) (λ ()) h
@@ -440,15 +475,27 @@ module FaultPres {FS : FrameSemantics} where
   flat-exec-instr-fault instr-call-closure                 prog fs h = do-call-sv-fault prog (fclosure fs) fs h
   flat-exec-instr-fault instr-save-closure-reg             prog fs h = save-keeps (λ t → fhlt t ≡ false → fflt t ≡ fflt fs) (regRd (floc fs) Input1) fs (λ _ → refl) (λ ()) h
   flat-exec-instr-fault (instr-sigop si)         prog fs h = abs-fault (instr-sigop si) (floc fs) (falloc fs) h
-  flat-exec-instr-fault (instr-alloc-heap n)     prog fs h = abs-fault (instr-alloc-heap n) (floc fs) (falloc fs) h
+  flat-exec-instr-fault (instr-alloc-heap ar n)     prog fs h = straight-keeps (λ t → fhlt t ≡ false → fflt t ≡ fflt fs) (instr-alloc-heap ar n) fs (abs-fault (instr-alloc-heap ar n) (floc fs) (falloc fs)) (λ ()) h
   flat-exec-instr-fault (instr-reg-op out-nz)    prog fs h = do-nz-fault (readReg (regs (floc fs)) Output) fs h
+  flat-exec-instr-fault (instr-reg-op out-z)     prog fs h = straight-keeps (λ t → fhlt t ≡ false → fflt t ≡ fflt fs) (instr-reg-op out-z) fs (λ _ → refl) (λ ()) h
+  flat-exec-instr-fault (instr-reg-op (r-dead d₀))     prog fs h = straight-keeps (λ t → fhlt t ≡ false → fflt t ≡ fflt fs) (instr-reg-op (r-dead d₀)) fs (λ _ → refl) (λ ()) h
   flat-exec-instr-fault (instr-free-heap n)      prog fs h = straight-keeps (λ t → fhlt t ≡ false → fflt t ≡ fflt fs) (instr-free-heap n) fs (abs-fault (instr-free-heap n) (floc fs) (falloc fs)) (λ ()) h
   flat-exec-instr-fault (instr-room n)           prog fs h = abs-fault (instr-room n) (floc fs) (falloc fs) h
   flat-exec-instr-fault (instr-ctrl (c-branch-reg r z n)) prog fs h =
-    do-test-fault (polar z (reg-test (floc fs) r)) n prog fs h
+    do-test-fault (polar z (reg-test (falloc fs) (floc fs) r)) n prog fs h
   flat-exec-instr-fault (instr-reg-op (r-sigop si as d)) prog fs h =
     straight-keeps (λ t → fhlt t ≡ false → fflt t ≡ fflt fs) (instr-reg-op (r-sigop si as d)) fs
       (abs-fault (instr-reg-op (r-sigop si as d)) (floc fs) (falloc fs)) (λ ()) h
-  flat-exec-instr-fault (instr-free-chain n)     prog fs h =
-    straight-keeps (λ t → fhlt t ≡ false → fflt t ≡ fflt fs) (instr-free-chain n) fs
-      (abs-fault (instr-free-chain n) (floc fs) (falloc fs)) (λ ()) h
+  flat-exec-instr-fault (instr-free-chain n cf cl)     prog fs h =
+    straight-keeps (λ t → fhlt t ≡ false → fflt t ≡ fflt fs) (instr-free-chain n cf cl) fs
+      (abs-fault (instr-free-chain n cf cl) (floc fs) (falloc fs)) (λ ()) h
+  flat-exec-instr-fault (instr-ctrl (c-push r))      prog fs h = PP.push-keeps (λ t → fhlt t ≡ false → fflt t ≡ fflt fs) r fs (λ _ _ _ → refl) (λ ()) h
+  flat-exec-instr-fault (instr-ctrl (c-keep r))      prog fs h = PP.push-keeps (λ t → fhlt t ≡ false → fflt t ≡ fflt fs) r fs (λ _ _ _ → refl) (λ ()) h
+  flat-exec-instr-fault (instr-ctrl (c-push-at r k)) prog fs h =
+    PP.push-at-keeps (λ t → fhlt t ≡ false → fflt t ≡ fflt fs) r k fs (λ _ _ _ → refl) (λ _ → refl) (λ ()) h
+  flat-exec-instr-fault (instr-ctrl (c-pop r))       prog fs h =
+    PP.pop-keeps (λ t → fhlt t ≡ false → fflt t ≡ fflt fs) r fs (λ _ → pop-fault r (LocState.stackMem (floc fs) (AllocState.current-frame (falloc fs)) 0) (floc fs)) (λ ()) h
+  flat-exec-instr-fault (instr-ctrl (c-call-top f))  prog fs h = do-call-at-fault (find-fn prog f) fs h
+  flat-exec-instr-fault (instr-reg-op (r-bit d₀))    prog fs h = straight-keeps (λ t → fhlt t ≡ false → fflt t ≡ fflt fs) (instr-reg-op (r-bit d₀)) fs (λ _ → refl) (λ ()) h
+  flat-exec-instr-fault (instr-list k)               prog fs h =
+    straight-keeps (λ t → fhlt t ≡ false → fflt t ≡ fflt fs) (instr-list k) fs (abs-fault (instr-list k) (floc fs) (falloc fs)) (λ ()) h

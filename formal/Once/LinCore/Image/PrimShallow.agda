@@ -27,6 +27,7 @@ module Once.LinCore.Image.PrimShallow
   where
 
 open import Once.LinCore.Core.Syntax fmt
+open import Once.LinCore.Core.BoolSwap fmt using (bswap)
 open import Once.LinCore.Core.Meaning fmt ans using (opF)
 open import Once.LinCore.Core.Values fmt bw using (MV; mvF)
 open import Once.LinCore.Events.Semantics fmt ans bw using (Run; Move; Leaf; View; Call; OpPath; gives; er;
@@ -58,6 +59,12 @@ data PrimG {Γ} : ∀ {E A B} → Tm Γ E A B → Set where
   pg-lamω  : ∀ {g X A B E} {b : Tm Γ X A B} {γ : Gd g b} → PrimG (llamω {E = E} b γ)
   pg-lamωᶜ : ∀ {g X A B E} {b₀ : Tm Γ One (X ⊗t A) B} {γ : Gd g b₀} → PrimG (llamωᶜ {E = E} b₀ γ)
   pg-unf   : ∀ {F S E} → PrimG (lunf {F = F} {S} {E})
+
+-- ★ an image prim: a generator above, or the braiding of a sum (plan 0.159 bool L1: `BoolSwap.bswap`, a case of the
+-- swapped injections, emitted by `caseᴵ` as one prim; its run is a view, `vw-case₁`/`vw-case₂`, then an injection)
+data PrimI {Γ} : ∀ {E A B} → Tm Γ E A B → Set where
+  pi-g   : ∀ {E A B} {g : Tm Γ E A B} → PrimG g → PrimI g
+  pi-bsw : ∀ {E} → PrimI (bswap {Γ} {E})
 
 -- a prim is no view and no call
 noView : ∀ {Γ E A B E′ A′} {f : Tm Γ E A B} {g : Tm Γ E′ A′ B} {e v e′ v′ t₀}

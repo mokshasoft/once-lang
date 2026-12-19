@@ -25,7 +25,7 @@ open import Data.Maybe.Base using (Maybe)
 open import Relation.Binary.PropositionalEquality.Core using (_≡_)
 open import Once.CCC.FrameSemantics using (FrameSemantics; module FrameSemantics)
 open FrameSemantics using (frame-word)
-open import Once.Adequacy.ArchCorrectness.FlatCore.RegRoles using (RegRoles; Clob; above-block; role-sp; role-clos; role-heap; role-out; role-in1; role-gp)
+open import Once.Adequacy.ArchCorrectness.FlatCore.RegRoles using (RegRoles; Clob; above-block; role-sp; role-clos; role-heap; role-out; role-in1; role-gp; role-hd)
 open import Once.CCC.Machine.SMCore
 open import Once.CCC.Label using (Label)
 open import Once.Spec.Name using (CanonicalName)
@@ -173,14 +173,15 @@ sigop-arith-corr₀ {hv} prog fs s s′ si {W} {v} ob cc rm lk ar val hl pc′ =
       ; dom-fresh   = CFC.FlatCorr.dom-fresh corr
       ; dom-written = CFC.FlatCorr.dom-written corr
       ; dom-sized   = CFC.FlatCorr.dom-sized corr
-      ; heap-eq     = λ hl′ d → trans (ar-mem ar (haddr hv hl′) (inj₁ (below hl′ d))) (CFC.FlatCorr.heap-eq corr hl′ d)
+      ; heap-eq     = λ hl′ im d → trans (ar-mem ar (haddr hv hl′) (inj₁ (below hl′ d))) (CFC.FlatCorr.heap-eq corr hl′ im d)
+      ; head-eq     = λ on e → trans (ar-role ar role-hd {on} (λ ()) (λ ())) (CFC.FlatCorr.head-eq corr on e)
       ; lo-le       = subst (lo hv ≤_) (sym (ar-role ar role-sp (λ ()) (λ ()))) (CFC.FlatCorr.lo-le corr)
       ; stack-eq    = stack′
       -- D488: the limit's word is below the block's frame, as the heap is
       ; lim-eq      = λ e → trans (ar-mem ar heap-base (inj₁ (<-≤-trans (base-front hv) (m+n≤o⇒m≤o∸n (hfront hv) rm))))
                                   (CFC.FlatCorr.lim-eq corr e)
       -- D769: a record word stored dead is a mapped cell's, below the frame too
-      ; rdead-def   = λ k e → rec-keep k (CFC.FlatCorr.rdead-def corr k e)
+      ; rdead-def   = λ k im e → rec-keep k (CFC.FlatCorr.rdead-def corr k im e)
       }
   ; pc-off  = pc′
   ; ret-eq  = subst (λ l → RetAddrs (blk-off prog) (memory s′) (link-claim s′) l

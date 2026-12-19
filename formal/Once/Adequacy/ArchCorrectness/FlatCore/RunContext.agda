@@ -52,8 +52,9 @@ open import Data.List.Base using ([])
 open import Data.List.Relation.Unary.All using (All)
 open import Data.Sum.Base using (_⊎_)
 open import Data.Nat.Base using (suc; _*_)
-open import Once.CCC.Machine.FrameFree using (ImageI)
+open import Once.CCC.Machine.FrameFree using (ImageI; CoveredI)
 open import Once.CCC.Machine.AllocMin using (AllocMinI)
+open import Once.CCC.Machine.FnCall using (FnCall)
 open import Once.CCC.Machine.TagBound using (TagI)
 open import Once.CCC.Label using (LabelId; EntryId)
 open import Relation.Binary.PropositionalEquality.Core using (refl)
@@ -66,6 +67,7 @@ open import Once.Type using (FitsInReg)
 open import Once.Semantics.Machine using (module Value)
 open Value using (⟦_⟧)
 open import Once.CCC.Machine.Flat
+open import Once.CCC.Machine.ZeroFlag using (ZfGuard)
 open import Once.CCC.Codegen.FlatStepLemmas using (module FlatStepsAPI)
 open FlatStepsAPI {FS} using (Sound; sound-step)
 open FlatMachine {FS}
@@ -175,17 +177,22 @@ record Emitted (prog : AbstractTrace) : Set where
     em-start  : ∀ k b r → fetch prog k ≡ just (instr-ctrl (c-start b r)) → k ≡ 0
     -- every instruction the arch layer covers, a heap block of two words at least
     em-image  : All ImageI prog
+    -- (plan 0.159 P1) …of them the ones it proves today: no word pushed, no free list a loop holds (`CoveredI`)
+    em-covered : All CoveredI prog
     em-alloc  : All AllocMinI prog
     -- D765 continued: every tag it loads is a coproduct injection's (0 or 1)
     em-tags   : All TagI prog
     -- a call names an entry; a code address names a body; an entry is guarded:
     -- what precedes it does not fall through (a jump, a return, or the
     -- program's leave, which halts where it stands: D456)
-    em-calls  : ∀ k f → fetch prog k ≡ just (instr-ctrl (c-call-fn f)) → Σ ℕ (λ j → find-fn prog f ≡ just j)
+    em-calls  : ∀ k i f → fetch prog k ≡ just i → FnCall i f → Σ ℕ (λ j → find-fn prog f ≡ just j)
     em-code   : ∀ p (ℓ : LabelId) r → fetch prog p ≡ just (instr-load (s-code ℓ) r) → Σ ℕ (λ j → find-thunk prog ℓ ≡ just j)
     em-guard  : GuardAt prog
     -- every frame rounded, so that the stack pointer is aligned at an external call (D772)
     em-leaves : Leaves (FrameSemantics.frame-align FS) prog
+    -- (decision B) each compare with 0 as a condition is of the register whose zero test the flags hold there
+    -- (`ZeroFlag`'s walk; `VCode.Compile.ZfJoin` places them so): the flags fact the x86 lowering reads
+    em-zf     : ZfGuard prog
     -- (B1.7b, D458: a slot in the frame, a closure call's cell, a return owed and its budget
     -- were run fields here; they are the machine's gates now, read off a sound run:
     -- `RunWF.slot-read-in-frame`, `call-site-shape`, `ret-site-owes`, `ret-budget-matches`)

@@ -88,13 +88,19 @@ idefs (instr-ctrl (c-ret _)) = refl
 idefs (instr-ctrl (c-call-fn _)) = refl
 idefs (instr-ctrl (c-start _ _)) = refl
 idefs (instr-ctrl c-leave) = refl
+idefs (instr-ctrl (c-push _)) = refl
+idefs (instr-ctrl (c-pop _)) = refl
+idefs (instr-ctrl (c-push-at _ _)) = refl
+idefs (instr-ctrl (c-keep _)) = refl
+idefs (instr-ctrl (c-call-top _)) = refl
+idefs (instr-list _) = refl
 idefs (instr-free-heap _) = refl
-idefs (instr-free-chain _) = refl
+idefs (instr-free-chain _ _ _) = refl
 idefs (instr-room _) = refl
 idefs instr-call-closure = refl
 idefs (instr-sigop _) = refl
 idefs instr-save-closure-reg = refl
-idefs (instr-alloc-heap _) = refl
+idefs (instr-alloc-heap ar _) = refl
 idefs (instr-reg-op _) = refl
 
 -- …its labels are definitions…
@@ -111,13 +117,19 @@ idefl (instr-ctrl (c-ret _)) = []
 idefl (instr-ctrl (c-call-fn _)) = []
 idefl (instr-ctrl (c-start _ _)) = []
 idefl (instr-ctrl c-leave) = []
+idefl (instr-ctrl (c-push _)) = []
+idefl (instr-ctrl (c-pop _)) = []
+idefl (instr-ctrl (c-push-at _ _)) = []
+idefl (instr-ctrl (c-keep _)) = []
+idefl (instr-ctrl (c-call-top _)) = []
+idefl (instr-list _) = []
 idefl (instr-free-heap _) = []
-idefl (instr-free-chain _) = []
+idefl (instr-free-chain _ _ _) = []
 idefl (instr-room _) = []
 idefl instr-call-closure = []
 idefl (instr-sigop _) = []
 idefl instr-save-closure-reg = []
-idefl (instr-alloc-heap _) = []
+idefl (instr-alloc-heap ar _) = []
 idefl (instr-reg-op _) = []
 
 -- …its counter labels are `clab-of`'s, its function entries `fdef-of`'s.
@@ -134,13 +146,19 @@ ileft (instr-ctrl (c-ret _)) = refl
 ileft (instr-ctrl (c-call-fn _)) = refl
 ileft (instr-ctrl (c-start _ _)) = refl
 ileft (instr-ctrl c-leave) = refl
+ileft (instr-ctrl (c-push _)) = refl
+ileft (instr-ctrl (c-pop _)) = refl
+ileft (instr-ctrl (c-push-at _ _)) = refl
+ileft (instr-ctrl (c-keep _)) = refl
+ileft (instr-ctrl (c-call-top _)) = refl
+ileft (instr-list _) = refl
 ileft (instr-free-heap _) = refl
-ileft (instr-free-chain _) = refl
+ileft (instr-free-chain _ _ _) = refl
 ileft (instr-room _) = refl
 ileft instr-call-closure = refl
 ileft (instr-sigop _) = refl
 ileft instr-save-closure-reg = refl
-ileft (instr-alloc-heap _) = refl
+ileft (instr-alloc-heap ar _) = refl
 ileft (instr-reg-op _) = refl
 
 iright : ∀ (i : AbstractInstr) → rights (map key (ilab i)) ≡ map once-symbol-path (fdef-of i)
@@ -156,13 +174,19 @@ iright (instr-ctrl (c-ret _)) = refl
 iright (instr-ctrl (c-call-fn _)) = refl
 iright (instr-ctrl (c-start _ _)) = refl
 iright (instr-ctrl c-leave) = refl
+iright (instr-ctrl (c-push _)) = refl
+iright (instr-ctrl (c-pop _)) = refl
+iright (instr-ctrl (c-push-at _ _)) = refl
+iright (instr-ctrl (c-keep _)) = refl
+iright (instr-ctrl (c-call-top _)) = refl
+iright (instr-list _) = refl
 iright (instr-free-heap _) = refl
-iright (instr-free-chain _) = refl
+iright (instr-free-chain _ _ _) = refl
 iright (instr-room _) = refl
 iright instr-call-closure = refl
 iright (instr-sigop _) = refl
 iright instr-save-closure-reg = refl
-iright (instr-alloc-heap _) = refl
+iright (instr-alloc-heap ar _) = refl
 iright (instr-reg-op _) = refl
 
 adefs-labs : ∀ (t : AbstractTrace) → adefs t ≡ map labelSym (dlabs t)

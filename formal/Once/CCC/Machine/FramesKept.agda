@@ -25,6 +25,8 @@ open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; 
 open import Once.Type using (fits-int; fits-float)
 open import Once.Memory.HeapAddress using (sucHL)
 open import Once.CCC.Machine.SMCore
+import Once.CCC.Machine.ListOpKeeps
+import Once.CCC.Machine.PushPop as PP
 open import Once.CCC.Machine.Locations using (AtStack; AtDynamic)
 open import Once.CCC.Machine.Flat using (module FlatMachine)
 open FrameSemantics FS using (Frame; shift-frame)
@@ -50,13 +52,14 @@ frames-ea (instr-store _ _) s a = refl
 frames-ea instr-call-closure s a = refl
 frames-ea (instr-sigop si) s a = refl
 frames-ea instr-save-closure-reg s a = refl
-frames-ea (instr-alloc-heap n) s a = refl
+frames-ea (instr-alloc-heap ar n) s a = refl
 frames-ea (instr-reg-op r) s a = refl
 frames-ea (instr-ctrl c) s a = refl
 frames-ea (instr-free-heap n) s a = refl
-frames-ea (instr-free-chain n) s a =
-  cong frames (proj₂ (AbstractExec.chain-alloc {FS} _ (AllocState.next-heap-ref a) (readReg (regs s) Output) (readReg (regs s) Input1) s a))
+frames-ea (instr-free-chain n cf cl) s a =
+  cong frames (proj₂ (AbstractExec.chain-alloc {FS} _ (AllocState.next-heap-ref a) (readReg (regs s) cf) (readReg (regs s) cl) s a))
 frames-ea (instr-room k) s a = refl
+frames-ea (instr-list k) s a = Once.CCC.Machine.ListOpKeeps.list-keepsᵃ frames (λ _ _ _ → refl) k s a
 
 module Keep (Q : Frame × ℕ → Set) (sh : Shifts Q) where
 
@@ -81,6 +84,14 @@ module Keep (Q : Frame × ℕ → Set) (sh : Shifts Q) where
   ret-live : ∀ b rl fs → Live fs → Live (do-ret b rl fs)
   ret-live b rl fs (q ∷ L) =
     do-ret-keeps Live b rl fs (q ∷ L) (λ _ _ _ _ → leave-live (saved-frames (falloc fs)) (falloc fs) L (q ∷ L))
+
+  -- a word pushed enters a frame of that one slot; a word popped leaves it
+  push-live : ∀ v fs → Live fs → Live (push-word v fs)
+  push-live v fs (q ∷ L) = sh _ _ 1 1 ≤-refl q ∷ q ∷ L
+
+  pop-live : ∀ r fs → Live fs → Live (do-pop r fs)
+  pop-live r fs (q ∷ L) =
+    PP.pop-keeps Live r fs (λ _ → leave-live (saved-frames (falloc fs)) (falloc fs) L (q ∷ L)) (q ∷ L)
 
   jump-live : ∀ (mj : Maybe ℕ) fs → Live fs → Live (do-jump mj fs)
   jump-live (just _) fs L = L
@@ -127,13 +138,22 @@ module Keep (Q : Frame × ℕ → Set) (sh : Shifts Q) where
   step-live (instr-ctrl (c-ret b))       prog fs L = ret-live b (fret fs) fs L
   step-live (instr-ctrl (c-jmp n))       prog fs L = jump-live (find-label prog n) fs L
   step-live (instr-ctrl (c-branch-tag-zero n)) prog fs L = test-live (tag-test (flat-read-tag (falloc fs) (floc fs))) n prog fs L
-  step-live (instr-ctrl (c-branch-reg r z n))  prog fs L = test-live (polar z (reg-test (floc fs) r)) n prog fs L
+  step-live (instr-ctrl (c-branch-reg r z n))  prog fs L = test-live (polar z (reg-test (falloc fs) (floc fs) r)) n prog fs L
   step-live instr-call-closure     prog fs L = sv-live prog (fclosure fs) fs L
   step-live instr-save-closure-reg prog fs L = save-keeps Live (regRd (floc fs) Input1) fs L L
   step-live (instr-sigop si)       prog fs L = straight-live (instr-sigop si) fs L
-  step-live (instr-alloc-heap n)   prog fs L = straight-live (instr-alloc-heap n) fs L
+  step-live (instr-alloc-heap ar n)   prog fs L = straight-live (instr-alloc-heap ar n) fs L
   step-live (instr-reg-op out-nz)  prog fs L = nz-live (readReg (regs (floc fs)) Output) fs L
+  step-live (instr-reg-op out-z)   prog fs L = straight-live (instr-reg-op out-z) fs L
+  step-live (instr-reg-op (r-dead d₀))   prog fs L = straight-live (instr-reg-op (r-dead d₀)) fs L
   step-live (instr-reg-op (r-sigop si as d)) prog fs L = straight-live (instr-reg-op (r-sigop si as d)) fs L
   step-live (instr-free-heap n)    prog fs L = straight-live (instr-free-heap n) fs L
-  step-live (instr-free-chain n)   prog fs L = straight-live (instr-free-chain n) fs L
+  step-live (instr-free-chain n cf cl)   prog fs L = straight-live (instr-free-chain n cf cl) fs L
   step-live (instr-room n)         prog fs L = straight-live (instr-room n) fs L
+  step-live (instr-ctrl (c-push r))      prog fs L = PP.push-keeps Live r fs (λ v _ → push-live v fs L) L
+  step-live (instr-ctrl (c-keep r))      prog fs L = PP.push-keeps Live r fs (λ v _ → push-live v fs L) L
+  step-live (instr-ctrl (c-push-at r k)) prog fs L = PP.push-at-keeps Live r k fs (λ v _ → push-live v fs L) L L
+  step-live (instr-ctrl (c-pop r))       prog fs L = pop-live r fs L
+  step-live (instr-ctrl (c-call-top f))  prog fs L = call-live (find-fn prog f) fs L
+  step-live (instr-reg-op (r-bit d₀))    prog fs L = straight-live (instr-reg-op (r-bit d₀)) fs L
+  step-live (instr-list k)               prog fs L = straight-live (instr-list k) fs L

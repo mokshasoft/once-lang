@@ -25,20 +25,36 @@ open import Data.List.Base using (List; []; _++_)
 open import Data.List.Membership.Propositional using (_∈_)
 open import Data.List.Membership.Propositional.Properties using (∈-++⁺ˡ; ∈-++⁺ʳ; ∈-++⁻)
 open import Data.List.Relation.Binary.Subset.Propositional using (_⊆_)
-open import Data.Maybe.Base using (Maybe; just; nothing)
+open import Data.Maybe.Base using (Maybe; just; nothing; _>>=_)
 import Data.Bool
-open import Data.Product.Base using (_×_; _,_)
+open import Data.Product.Base using (_×_; _,_; proj₁)
 open import Data.Sum using (inj₁; inj₂)
 open import Data.Unit.Base using (⊤; tt)
 open import Once.LinCore.Core.Syntax fmt
-open import Once.LinCore.CoreOpt.Rewrite fmt using (m1; blk?; gd?; wordsOnly; KEnv; kid; kω; kωᶜ; k⊗; sub; go; subBev; subFst; subSnd; onlyId)
+open import Once.LinCore.CoreOpt.Structural fmt using (Still; still?)
+open import Once.LinCore.CoreOpt.Rewrite fmt using (m1; m2; blk?; gd?; wordsOnly; KEnv; kid; kω; kωᶜ; k⊗; kno; sub; go; goIt; subBev; subFst; subSnd; onlyId; WalkV; wv-L; wv-N; wv-no; walkV; evL; evN; reroundL; reroundN; keepL; keepN)
 open import Once.LinCore.CoreOpt.Lifted fmt
-open import Once.LinCore.CoreOpt.KnownTag fmt using (Arm; al; ar; Sd; sk; ss; Pd; pd; afterA; afterSd; afterP; liftA; liftS; combA; combS; distA; fromP; DistV; dv; nv; distV; sd?; pd?; sdComp; pick; foldTm; caseK; CaseV; cv; ncv; caseV; liftCaseK; liftK; CompV; cv-lamω; cv-case; cv-lift; cv-other; compV; ktT; ktE; ktC; ktIter; kt)
-open import Once.LinCore.CoreOpt.KnownClosure fmt using (Kc; kc-c; kc-l; bodyTm; En; en-id; en-tm; enTm; enAfter; enB; Pos; Pl; pl-id; pl-∘; pl-⊗l; pl-⊗r; pl-a₁; pl-a₂; pl-a₃; pl-a⁻₁; pl-a⁻₂; pl-a⁻₃; pl-sl; pl-sr; pl-ρ; pl-ρ⁻; pl-λ; pl-λ⁻; pl-b; plTm; Fd; fd-k; fd-f; fd-g; fd-l; fd-r; fd-b; fdX; fdRest; fdBody; Lv; lv-id; lv-one; atLv; Ev; ev-0; ev-∘; ev-b; betaE; evAt; at-call; at-tail; at-fuse; here; fd?; kcOne; fdOne)
+open import Once.LinCore.CoreOpt.KnownTag fmt using (Arm; al; ar; Sd; sk; ss; Pd; pd; afterA; afterSd; afterP; liftA; liftS; combA; combS; distA; fromP; DistV; dv; nv; distV; sd?; pd?; sdComp; pick; foldTm; caseK; CaseV; cv; ncv; caseV; liftCaseK; liftK; CompV; cv-lamω; cv-case; cv-lift; cv-other; compV; ktT; ktE; ktC; ktIter; ktIt; kt)
+open import Once.LinCore.CoreOpt.KnownClosure fmt using (Kc; kc-c; kc-l; kc-loop; Leaf; fdW?; fdS; fdM; fdK; fdF; fdG; fdL; fdR; fdB; orM; kcC; kcL; kcAt; branchOk; flatOk; ev0; ev∘; evB; evW; pl?; PlAt; at-acc; pl; pr; put; bodyTm; En; en-id; en-tm; enTm; enAfter; enB; Pos; Pl; pl-id; pl-∘; pl-⊗l; pl-⊗r; pl-a₁; pl-a₂; pl-a₃; pl-a⁻₁; pl-a⁻₂; pl-a⁻₃; pl-sl; pl-sr; pl-ρ; pl-ρ⁻; pl-λ; pl-λ⁻; pl-b; plTm; Fd; fd-k; fd-f; fd-g; fd-l; fd-r; fd-b; fdX; fdRest; fdBody; Lv; lv-id; lv-one; atLv; Ev; ev-0; ev-∘; ev-b; betaE; evAt; at-call; at-tail; at-fuse; here; fd?; kcOne; fdOne)
+open import Once.LinCore.CoreOpt.KnownSelect fmt using (SelV; sv; nsv; selV; InjT; selT; selS; selR; pickT; selC; injOf)
+open import Once.LinCore.CoreOpt.KnownClosure fmt using (flatL)
+import Once.LinCore.CoreOpt.LeafInvariant
+open import Once.LinCore.CoreOpt.LeafInvariant fmt using (orM-ok)
+open import Once.LinCore.CoreOpt.AccLoop fmt using (accAt; accLeaf; PureFd; pureFd; purePl; PlS; TlE; te-ev; te-fst; te-snd; te-lend; te-∘; te-other; tlE; tailByE;
+  TlO; to-ev; to-∘; to-b; to-other; tlO; tailByO; ac?; acBy; AcV; av; av-other; acV; acFn; FnV; fv; fv-other; fnV;
+  loopF; loopC; loopR; loopB; roundW; CsV; cs-case; cs-other; csV; castP; consP; consT; armCall; armBy; callFd; RdV; rd-fst;
+  rd-snd; rd-other; rdV; armStep; stepBy; stepFd; stepMv; PlTo; plF?; fdTail; kcTail; tailE; tailO; tailBev; tailFst; tailSnd;
+  callT; builtArms; tailLend; postE; preE; tailEv; moveO; postO; kNo)
+open import Once.SourcePath using (SrcPath)
+open import Once.LinCore.Core.BoolSwap fmt using (isBool)
+open import Relation.Binary.PropositionalEquality using (refl)
+open import Data.Bool.Base using (Bool; true; false; if_then_else_; _∧_)
+open import Data.Maybe.Base using (is-just)
+open import Once.LinCore.CoreOpt.Recognise.Tree fmt using (layerOf)
 open import Once.LinCore.CoreOpt.ExpMap fmt using (Mp; mp-ev; mp-lift; mp-pre; MpV; mpv; mp?; mpSub; expG; expMap)
 import Data.Bool
 open import Once.LinCore.CoreOpt.MaybeLaws fmt using (OkM; okTriv; m1-ok; m2-ok; bind-ok)
-open import Once.LinCore.Image.Universe fmt bw using (ps; tmGot; defsGot; module Program; module Univ)
+open import Once.LinCore.Image.Universe fmt bw using (ps; tmGot; defsGot; tabOps; univ⊆tab; module Program; module Univ)
 
 ------------------------------------------------------------------------
 -- Lists inside `Z`
@@ -113,6 +129,64 @@ ps-ds ds ds′ (lconst v) h   = h
 ps-ds ds ds′ (lop s) h      = h
 
 ------------------------------------------------------------------------
+-- A list walk (`Rewrite.reroundL`): its round's skeleton has no op, so its ops are its parts'
+------------------------------------------------------------------------
+
+module _ {Γ} (ds : Defs Γ) {Z : List Sig} where
+  walkL-nc : ∀ {E b A B} {nc : Tm Γ E (One ⊗t A) B} {st : Tm Γ E ((Bt b ⊗t One) ⊗t A) A} (βn : Blk nc) (βs : Blk st)
+           → P ds (liter _ (k-roundL βn βs)) ⊆ Z → P ds nc ⊆ Z
+  walkL-nc {nc = nc} {st} βn βs h =
+    l⊆ {xs = P ds nc} (l⊆ {xs = P ds nc ++ []} (l⊆ {xs = (P ds nc ++ []) ++ ((P ds st ++ []) ++ [])} h))
+
+  walkL-st : ∀ {E b A B} {nc : Tm Γ E (One ⊗t A) B} {st : Tm Γ E ((Bt b ⊗t One) ⊗t A) A} (βn : Blk nc) (βs : Blk st)
+           → P ds (liter _ (k-roundL βn βs)) ⊆ Z → P ds st ⊆ Z
+  walkL-st {nc = nc} {st} βn βs h =
+    l⊆ {xs = P ds st} (l⊆ {xs = P ds st ++ []} (r⊆ {xs = P ds nc ++ []} (l⊆ {xs = (P ds nc ++ []) ++ ((P ds st ++ []) ++ [])} h)))
+
+  walkL-ok : ∀ {E b A B} {nc : Tm Γ E (One ⊗t A) B} {st : Tm Γ E ((Bt b ⊗t One) ⊗t A) A} (βn : Blk nc) (βs : Blk st)
+           → P ds nc ⊆ Z → P ds st ⊆ Z → P ds (liter _ (k-roundL βn βs)) ⊆ Z
+  walkL-ok {nc = nc} {st} βn βs hn hs =
+    ⊆++ {xs = (P ds nc ++ []) ++ ((P ds st ++ []) ++ [])} (⊆++ {xs = P ds nc ++ []} (⊆++ {xs = P ds nc} hn ⊆[]) (⊆++ {xs = P ds st ++ []} (⊆++ {xs = P ds st} hs ⊆[]) ⊆[])) ⊆[]
+
+  walkN-nc : ∀ {E A B} {nc : Tm Γ E (One ⊗t A) B} {st : Tm Γ E (One ⊗t A) A} (βn : Blk nc) (βs : Blk st)
+           → P ds (liter _ (k-roundN βn βs)) ⊆ Z → P ds nc ⊆ Z
+  walkN-nc {nc = nc} {st} βn βs h =
+    l⊆ {xs = P ds nc} (l⊆ {xs = P ds nc ++ []} (l⊆ {xs = (P ds nc ++ []) ++ ((P ds st ++ []) ++ [])} h))
+
+  walkN-st : ∀ {E A B} {nc : Tm Γ E (One ⊗t A) B} {st : Tm Γ E (One ⊗t A) A} (βn : Blk nc) (βs : Blk st)
+           → P ds (liter _ (k-roundN βn βs)) ⊆ Z → P ds st ⊆ Z
+  walkN-st {nc = nc} {st} βn βs h =
+    l⊆ {xs = P ds st} (l⊆ {xs = P ds st ++ []} (r⊆ {xs = P ds nc ++ []} (l⊆ {xs = (P ds nc ++ []) ++ ((P ds st ++ []) ++ [])} h)))
+
+  walkN-ok : ∀ {E A B} {nc : Tm Γ E (One ⊗t A) B} {st : Tm Γ E (One ⊗t A) A} (βn : Blk nc) (βs : Blk st)
+           → P ds nc ⊆ Z → P ds st ⊆ Z → P ds (liter _ (k-roundN βn βs)) ⊆ Z
+  walkN-ok {nc = nc} {st} βn βs hn hs =
+    ⊆++ {xs = (P ds nc ++ []) ++ ((P ds st ++ []) ++ [])} (⊆++ {xs = P ds nc ++ []} (⊆++ {xs = P ds nc} hn ⊆[]) (⊆++ {xs = P ds st ++ []} (⊆++ {xs = P ds st} hs ⊆[]) ⊆[])) ⊆[]
+
+  evL-ok : ∀ {E b A B} {nc : Tm Γ E (One ⊗t A) B} {st : Tm Γ E ((Bt b ⊗t One) ⊗t A) A} (mn : Maybe (Blk nc)) (ms : Maybe (Blk st))
+         → P ds nc ⊆ Z → P ds st ⊆ Z → OkM (λ t → P ds t ⊆ Z) (evL mn ms)
+  evL-ok (just βn) (just βs) hn hs = walkL-ok βn βs hn hs
+  evL-ok (just βn) nothing   hn hs = tt
+  evL-ok nothing   ms        hn hs = tt
+
+  evN-ok : ∀ {E A B} {nc : Tm Γ E (One ⊗t A) B} {st : Tm Γ E (One ⊗t A) A} (mn : Maybe (Blk nc)) (ms : Maybe (Blk st))
+         → P ds nc ⊆ Z → P ds st ⊆ Z → OkM (λ t → P ds t ⊆ Z) (evN mn ms)
+  evN-ok (just βn) (just βs) hn hs = walkN-ok βn βs hn hs
+  evN-ok (just βn) nothing   hn hs = tt
+  evN-ok nothing   ms        hn hs = tt
+
+  -- a total pass's walk: the rebuilt one, else the old
+  keepL-ok : ∀ {E b A B} {nc : Tm Γ E (One ⊗t A) B} {st : Tm Γ E ((Bt b ⊗t One) ⊗t A) A} (βn : Blk nc) (βs : Blk st) m
+           → P ds (liter _ (k-roundL βn βs)) ⊆ Z → OkM (λ t → P ds t ⊆ Z) m → P ds (keepL βn βs m) ⊆ Z
+  keepL-ok βn βs (just t) h hm = hm
+  keepL-ok βn βs nothing  h hm = h
+
+  keepN-ok : ∀ {E A B} {nc : Tm Γ E (One ⊗t A) B} {st : Tm Γ E (One ⊗t A) A} (βn : Blk nc) (βs : Blk st) m
+           → P ds (liter _ (k-roundN βn βs)) ⊆ Z → OkM (λ t → P ds t ⊆ Z) m → P ds (keepN βn βs m) ⊆ Z
+  keepN-ok βn βs (just t) h hm = hm
+  keepN-ok βn βs nothing  h hm = h
+
+------------------------------------------------------------------------
 -- The substitution: the result's ops among the term's and the known bodies'
 ------------------------------------------------------------------------
 
@@ -122,6 +196,7 @@ KP ds kid         = []
 KP ds (kω b)      = P ds b
 KP ds (kωᶜ b₀)    = P ds b₀
 KP ds (k⊗ k₁ k₂)  = KP ds k₁ ++ KP ds k₂
+KP ds kno         = []
 
 module _ {Γ} (ds : Defs Γ) {Z : List Sig} where
   onlyId-ok : ∀ {Y X A B} (k : KEnv {Γ} Y X) (t : Tm Γ Y A B) → P ds t ⊆ Z → OkM (λ t′ → P ds t′ ⊆ Z) (onlyId k t)
@@ -129,11 +204,13 @@ module _ {Γ} (ds : Defs Γ) {Z : List Sig} where
   onlyId-ok (kω b)     t h = tt
   onlyId-ok (kωᶜ b₀)   t h = tt
   onlyId-ok (k⊗ k₁ k₂) t h = tt
+  onlyId-ok kno        t h = tt
 
   subBev-ok : ∀ {g A B X} (k : KEnv {Γ} (Fn many g A B) X) → KP ds k ⊆ Z → OkM (λ t′ → P ds t′ ⊆ Z) (subBev k)
   subBev-ok kid      hk = ⊆[]
   subBev-ok (kω b)   hk = hk
   subBev-ok (kωᶜ b₀) hk = ⊆++ hk ⊆[]
+  subBev-ok kno      hk = tt
 
   mutual
     go-ok : ∀ {Y X A B} (t : Tm Γ Y A B) (k : KEnv {Γ} Y X) → P ds t ⊆ Z → KP ds k ⊆ Z
@@ -179,18 +256,35 @@ module _ {Γ} (ds : Defs Γ) {Z : List Sig} where
     go-ok lout k h hk         = h
     go-ok (lconst v) k h hk   = h
     go-ok (lop s) k h hk      = h
-    go-ok (liter f β) k h hk  =
+    go-ok (liter f β) k h hk  = goIt-ok f β (walkV β) k h hk
+
+    -- a list walk over its substituted parts; any other loop over its substituted round
+    goIt-ok : ∀ {Y X A B} (f : Tm Γ Y A (B ⊕t A)) (β : Blk f) (v : WalkV β) (k : KEnv {Γ} Y X) → P ds f ⊆ Z → KP ds k ⊆ Z
+            → OkM (λ t′ → P ds t′ ⊆ Z) (goIt f β v k)
+    goIt-ok _ _ (wv-L {nc = nc} {st = st} βn βs) k h hk =
+      bind-ok {Q₁ = λ t′ → P ds t′ ⊆ Z} {Q = λ t′ → P ds t′ ⊆ Z} (go nc k) (λ nc′ → go st k >>= λ st′ → reroundL nc′ st′)
+        (go-ok nc k (walkL-nc ds βn βs h) hk)
+        (λ nc′ qn → bind-ok {Q₁ = λ t′ → P ds t′ ⊆ Z} {Q = λ t′ → P ds t′ ⊆ Z} (go st k) (λ st′ → reroundL nc′ st′)
+          (go-ok st k (walkL-st ds βn βs h) hk) (λ st′ qs → evL-ok ds (blk? nc′) (blk? st′) qn qs))
+    goIt-ok _ _ (wv-N {nc = nc} {st = st} βn βs) k h hk =
+      bind-ok {Q₁ = λ t′ → P ds t′ ⊆ Z} {Q = λ t′ → P ds t′ ⊆ Z} (go nc k) (λ nc′ → go st k >>= λ st′ → reroundN nc′ st′)
+        (go-ok nc k (walkN-nc ds βn βs h) hk)
+        (λ nc′ qn → bind-ok {Q₁ = λ t′ → P ds t′ ⊆ Z} {Q = λ t′ → P ds t′ ⊆ Z} (go st k) (λ st′ → reroundN nc′ st′)
+          (go-ok st k (walkN-st ds βn βs h) hk) (λ st′ qs → evN-ok ds (blk? nc′) (blk? st′) qn qs))
+    goIt-ok f β wv-no k h hk =
       bind-ok {Q₁ = λ t′ → P ds t′ ⊆ Z} {Q = λ t′ → P ds t′ ⊆ Z} (go f k) (λ f′ → m1 (liter f′) (blk? f′)) (go-ok f k h hk) (λ f′ q → m1-ok {Q = λ t′ → P ds t′ ⊆ Z} (blk? f′) (okTriv (blk? f′)) (λ β′ _ → q))
 
     subFst-ok : ∀ {E₁ E₂ A B X} (k : KEnv {Γ} (E₁ ⊗t E₂) X) (f : Tm Γ E₁ A B) → P ds f ⊆ Z → KP ds k ⊆ Z
               → OkM (λ t′ → P ds t′ ⊆ Z) (subFst k f)
     subFst-ok kid f h hk        = h
     subFst-ok (k⊗ k₁ k₂) f h hk = m1-ok {Q = λ t′ → P ds t′ ⊆ Z} (go f k₁) (go-ok f k₁ h (l⊆ hk)) (λ a q → q)
+    subFst-ok kno f h hk        = tt
 
     subSnd-ok : ∀ {E₁ E₂ A B X} (k : KEnv {Γ} (E₁ ⊗t E₂) X) (f : Tm Γ E₂ A B) → P ds f ⊆ Z → KP ds k ⊆ Z
               → OkM (λ t′ → P ds t′ ⊆ Z) (subSnd k f)
     subSnd-ok kid f h hk        = h
     subSnd-ok (k⊗ k₁ k₂) f h hk = m1-ok {Q = λ t′ → P ds t′ ⊆ Z} (go f k₂) (go-ok f k₂ h (r⊆ {xs = KP ds k₁} hk)) (λ a q → q)
+    subSnd-ok kno f h hk        = tt
 
 ------------------------------------------------------------------------
 -- A known producer: its bodies' and its residue's ops are its own
@@ -426,10 +520,39 @@ module _ {Γ} (ds : Defs Γ) {Z : List Sig} where
     fold-ok f g (sk a) hf hg hs = pick-ok f g a hf hg hs
     fold-ok f g (ss a₁ a₂ r) hf hg (h₁ , h₂ , hr) = ⊆++ (⊆++ (pick-ok f g a₁ hf hg h₁) (pick-ok f g a₂ hf hg h₂)) hr
 
+    -- (plan 0.159 bool L1, `KnownSelect`) a select is its test, structure around it: the test's ops
+    selT-ok : ∀ {E S X} a b (r : Tm Γ E S (X ⊗t (One ⊕t One))) → P ds r ⊆ Z → P ds (selT a b r) ⊆ Z
+    selT-ok false true  r h = h
+    selT-ok true  false r h = h
+    selT-ok false false r h = h
+    selT-ok true  true  r h = h
+
+    selS-ok : ∀ {E S X} {f g : Tm Γ E (X ⊗t One) (One ⊕t One)} (mf : Maybe (InjT f)) (mg : Maybe (InjT g)) (r : Tm Γ E S (X ⊗t (One ⊕t One)))
+            → P ds r ⊆ Z → OkM (λ t → P ds t ⊆ Z) (selS mf mg r)
+    selS-ok (just (a , _)) (just (b , _)) r h = selT-ok a b r h
+    selS-ok (just _)       nothing        r h = tt
+    selS-ok nothing        m              r h = tt
+
+    selR-ok : ∀ {E S X C} b (f g : Tm Γ E (X ⊗t One) C) (r : Tm Γ E S (X ⊗t (One ⊕t One))) m → P ds r ⊆ Z
+            → OkM (λ t → P ds t ⊆ Z) (selR b f g r m)
+    selR-ok true  f g r (just refl) h = selS-ok (injOf f) (injOf g) r h
+    selR-ok true  f g r nothing     h = tt
+    selR-ok false f g r m           h = tt
+
+    pickT-ok : ∀ {E S C} (m : Maybe (Tm Γ E S C)) (u : Tm Γ E S C) → OkM (λ t → P ds t ⊆ Z) m → P ds u ⊆ Z → P ds (pickT m u) ⊆ Z
+    pickT-ok (just t) u hm hu = hm
+    pickT-ok nothing  u hm hu = hu
+
+    selC-ok : ∀ {E S A B C} (f : Tm Γ E A C) (g : Tm Γ E B C) (q : Tm Γ E S (A ⊕t B)) (v : SelV q)
+            → P ds f ⊆ Z → P ds g ⊆ Z → P ds q ⊆ Z → P ds (selC f g q v) ⊆ Z
+    selC-ok {C = C} f g _ (sv {X} r) hf hg hq =
+      pickT-ok (selR (flatL X) f g r (isBool C)) (lcase f g ∘l (ldist ∘l r)) (selR-ok (flatL X) f g r (isBool C) hq) (⊆++ (⊆++ hf hg) hq)
+    selC-ok f g q nsv hf hg hq = ⊆++ (⊆++ hf hg) hq
+
     caseK-ok : ∀ {E S A B C} (f : Tm Γ E A C) (g : Tm Γ E B C) (q : Tm Γ E S (A ⊕t B)) m → OkM SdOk m
              → P ds f ⊆ Z → P ds g ⊆ Z → P ds q ⊆ Z → P ds (caseK f g q m) ⊆ Z
     caseK-ok f g q (just s) hm hf hg hq = fold-ok f g s hf hg hm
-    caseK-ok f g q nothing hm hf hg hq  = ⊆++ (⊆++ hf hg) hq
+    caseK-ok f g q nothing hm hf hg hq  = selC-ok f g q (selV q) hf hg hq
 
     liftCaseK-ok : ∀ {E S A B C} (f : Tm Γ One A C) (g : Tm Γ One B C) (q : Tm Γ E S (A ⊕t B)) m → OkM SdOk m
                  → P ds f ⊆ Z → P ds g ⊆ Z → P ds q ⊆ Z → P ds (liftCaseK f g q m) ⊆ Z
@@ -440,11 +563,25 @@ module _ {Γ} (ds : Defs Γ) {Z : List Sig} where
     liftK-ok _ q (cv f g) ht hq = liftCaseK-ok f g q (sd? q) (sd-ok q hq) (l⊆ ht) (r⊆ {xs = P ds f} ht) hq
     liftK-ok t q ncv ht hq      = ⊆++ ht hq
 
+  -- ★ (plan 0.159 M-Acc, prototype) A LEAF'S CLOSURE KEEPS ITS TERM'S OPS. A closure built just now has its
+  -- body in its term; the accumulator loop's (`kc-loop c b`, `CoreOpt.AccLoop.ac?`) is built from the fold's
+  -- algebra by the search, so its ops are the term's by that search (`accLeaf-ok`). A leaf finder whose results
+  -- are so (`LeafOk`) finds only such closures (`fdW?-ok`, `evW-ok`).
+  KOk : ∀ {E X Y} {c : Tm Γ E X Y} → Kc c → Set
+  KOk (kc-c b₀ γ)   = ⊤
+  KOk (kc-l t γ)    = ⊤
+  KOk (kc-loop c b) = P ds c ⊆ Z → P ds b ⊆ Z
+
+  -- (the search finds such closures only: `CoreOpt.LeafInvariant`, at this property)
+  open Once.LinCore.CoreOpt.LeafInvariant.Leaves fmt {Γ} KOk (λ _ _ → tt) (λ _ _ → tt)
+    using (FOk; EOk; LeafOk; fdW?-ok; evW-ok; kcAt-ok; kcLeaf-ok)
+
   private
     -- (G5/A2, D799/D800) the β rule keeps the closure body's ops and the operand's others
-    body-ok : ∀ {E X g A B} {c : Tm Γ E X (Fn many g A B)} (k : Kc c) → P ds c ⊆ Z → P ds (bodyTm k) ⊆ Z
-    body-ok (kc-c b₀ γ) h = l⊆ {xs = P ds b₀} h
-    body-ok (kc-l t γ) h  = ⊆++ {xs = []} ⊆[] (⊆++ {xs = [] ++ []} (⊆++ {xs = []} ⊆[] ⊆[]) (l⊆ {xs = P ds t} h))
+    body-ok : ∀ {E X g A B} {c : Tm Γ E X (Fn many g A B)} (k : Kc c) → KOk k → P ds c ⊆ Z → P ds (bodyTm k) ⊆ Z
+    body-ok (kc-c b₀ γ) ko h = l⊆ {xs = P ds b₀} h
+    body-ok (kc-l t γ) ko h  = ⊆++ {xs = []} ⊆[] (⊆++ {xs = [] ++ []} (⊆++ {xs = []} ⊆[] ⊆[]) (l⊆ {xs = P ds t} h))
+    body-ok (kc-loop c b) ko h = ko h
 
     pl-ok : ∀ {E T U Y} {w : Tm Γ E T U} {π : Pos U Y} {π₀ : Pos T Y} (p : Pl w π π₀) X → P ds w ⊆ Z → P ds (plTm p X) ⊆ Z
     pl-ok pl-id X h               = h
@@ -481,24 +618,236 @@ module _ {Γ} (ds : Defs Γ) {Z : List Sig} where
     rest-ok (fd-r f d) h         = ⊆++ {xs = P ds f} (l⊆ {xs = P ds f} h) (rest-ok d (r⊆ {xs = P ds f} h))
     rest-ok (fd-b d) h           = en-b-ok (fdRest d) (rest-ok d h)
 
-    fdBody-ok : ∀ {E S T g A B} {q : Tm Γ E S T} {π : Pos T (Fn many g A B)} (d : Fd q π) → P ds q ⊆ Z → P ds (fdBody d) ⊆ Z
-    fdBody-ok (fd-k k) h           = body-ok k h
-    fdBody-ok (fd-f {f = f} d g) h = fdBody-ok d (l⊆ {xs = P ds f} h)
-    fdBody-ok (fd-g {f = f} p d) h = fdBody-ok d (r⊆ {xs = P ds f} h)
-    fdBody-ok (fd-l {f = f} d g) h = fdBody-ok d (l⊆ {xs = P ds f} h)
-    fdBody-ok (fd-r f d) h         = fdBody-ok d (r⊆ {xs = P ds f} h)
-    fdBody-ok (fd-b d) h           = fdBody-ok d h
+    fdBody-ok : ∀ {E S T g A B} {q : Tm Γ E S T} {π : Pos T (Fn many g A B)} (d : Fd q π) → FOk d → P ds q ⊆ Z → P ds (fdBody d) ⊆ Z
+    fdBody-ok (fd-k k) fo h           = body-ok k fo h
+    fdBody-ok (fd-f {f = f} d g) fo h = fdBody-ok d fo (l⊆ {xs = P ds f} h)
+    fdBody-ok (fd-g {f = f} p d) fo h = fdBody-ok d fo (r⊆ {xs = P ds f} h)
+    fdBody-ok (fd-l {f = f} d g) fo h = fdBody-ok d fo (l⊆ {xs = P ds f} h)
+    fdBody-ok (fd-r f d) fo h         = fdBody-ok d fo (r⊆ {xs = P ds f} h)
+    fdBody-ok (fd-b d) fo h           = fdBody-ok d fo h
 
     lv-ok : ∀ {E E′ A B} (lv : Lv E′ E) (t : Tm Γ E′ A B) → P ds t ⊆ Z → P ds (atLv lv t) ⊆ Z
     lv-ok lv-id t h  = h
     lv-ok lv-one t h = h
 
-  ev-ok : ∀ {E E′ S B C} {lv : Lv E′ E} {f : Tm Γ E′ B C} {q : Tm Γ E S B} (v : Ev lv f q) → P ds f ⊆ Z → P ds q ⊆ Z
+  -- ★ (plan 0.159 M-Acc, prototype) THE ACCUMULATOR LOOP KEEPS ITS FOLD'S OPS: the loop (`AccLoop.loopF`) is
+  -- built from the algebra's arms, each a closure's call found by the search (`fd? at-acc`) or its tail call
+  -- taken away (`tailE`/`tailO`), and structural maps
+  private
+    m1A-ok : ∀ {E₁ A₁ B₁ E₂ A₂ B₂} (h : Tm Γ E₁ A₁ B₁ → Tm Γ E₂ A₂ B₂) (m : Maybe (Tm Γ E₁ A₁ B₁))
+           → (∀ a → P ds a ⊆ Z → P ds (h a) ⊆ Z) → OkM (λ t → P ds t ⊆ Z) m
+           → OkM (λ t → P ds t ⊆ Z) (m1 h m)
+    m1A-ok h (just a) k q = k a q
+    m1A-ok h nothing  k q = tt
+
+    m2A-ok : ∀ {E₁ A₁ B₁ E₂ A₂ B₂ E₃ A₃ B₃} (h : Tm Γ E₁ A₁ B₁ → Tm Γ E₂ A₂ B₂ → Tm Γ E₃ A₃ B₃)
+             (m : Maybe (Tm Γ E₁ A₁ B₁)) (n : Maybe (Tm Γ E₂ A₂ B₂))
+           → (∀ a b → P ds a ⊆ Z → P ds b ⊆ Z → P ds (h a b) ⊆ Z) → OkM (λ t → P ds t ⊆ Z) m → OkM (λ t → P ds t ⊆ Z) n
+           → OkM (λ t → P ds t ⊆ Z) (m2 h m n)
+    m2A-ok h (just a) (just b) k p q = k a b p q
+    m2A-ok h (just a) nothing  k p q = tt
+    m2A-ok h nothing  n        k p q = tt
+
+    kNo-ok : ∀ {E Y} (π : Pos E Y) → KP ds (kNo {Γ} π) ⊆ Z
+    kNo-ok here   = ⊆[]
+    kNo-ok (pl π) = ⊆++ (kNo-ok π) ⊆[]
+    kNo-ok (pr π) = ⊆++ {xs = []} ⊆[] (kNo-ok π)
+
+    tailBev-ok : ∀ {g A R g′ A′ B′} (π : Pos (Fn many g′ A′ B′) (Fn many g A R)) (σ : Pos B′ R)
+               → OkM (λ t → P ds t ⊆ Z) (tailBev {Γ} π σ)
+    tailBev-ok here here   = ⊆[]
+    tailBev-ok here (pl σ) = tt
+    tailBev-ok here (pr σ) = tt
+
+    tailEv-ok : ∀ {E g A R g′ A′ B′} (π : Pos (Fn many g′ A′ B′ ⊗t A′) (Fn many g A R)) (σ : Pos B′ R)
+              → OkM (λ t → P ds t ⊆ Z) (tailEv {Γ} {E} π σ)
+    tailEv-ok (pl here) here   = ⊆[]
+    tailEv-ok (pl here) (pl σ) = tt
+    tailEv-ok (pl here) (pr σ) = tt
+    tailEv-ok (pr π) σ         = tt
+
+    tailE-ok : ∀ {E S U g A R} (b : Tm Γ E S U) (π : Pos E (Fn many g A R)) (σ : Pos U R) → P ds b ⊆ Z
+             → OkM (λ t → P ds t ⊆ Z) (tailE b π σ)
+    tailByE-ok : ∀ {E S U g A R} (b : Tm Γ E S U) (v : TlE b) (π : Pos E (Fn many g A R)) (σ : Pos U R) → P ds b ⊆ Z
+             → OkM (λ t → P ds t ⊆ Z) (tailByE b v π σ)
+    tailFst-ok : ∀ {E₁ E₂ S U g A R} (π : Pos (E₁ ⊗t E₂) (Fn many g A R)) (f : Tm Γ E₁ S U) (σ : Pos U R) → P ds f ⊆ Z
+               → OkM (λ t → P ds t ⊆ Z) (tailFst π f σ)
+    tailSnd-ok : ∀ {E₁ E₂ S U g A R} (π : Pos (E₁ ⊗t E₂) (Fn many g A R)) (f : Tm Γ E₂ S U) (σ : Pos U R) → P ds f ⊆ Z
+               → OkM (λ t → P ds t ⊆ Z) (tailSnd π f σ)
+    tailLend-ok : ∀ {E X A₁ B₁ g A R} (b : Tm Γ (E ⊗t X) A₁ B₁) (π : Pos E (Fn many g A R)) (σ : Pos (X ⊗t B₁) R) → P ds b ⊆ Z
+                → OkM (λ t → P ds t ⊆ Z) (tailLend b π σ)
+    postE-ok : ∀ {E S T U gk A R} (f : Tm Γ E T U) (g : Tm Γ E S T) (π : Pos E (Fn many gk A R)) (σ : Pos U R) m
+             → P ds f ⊆ Z → P ds g ⊆ Z → OkM (λ t → P ds t ⊆ Z) (postE f g π σ m)
+    preE-ok : ∀ {E S T U gk A R} (f : Tm Γ E T U) (π : Pos E (Fn many gk A R)) (σ : Pos U R) (m : Maybe (Tm Γ (put π One) S T))
+            → P ds f ⊆ Z → OkM (λ t → P ds t ⊆ Z) m → OkM (λ t → P ds t ⊆ Z) (preE f π σ m)
+    tailE-ok b π σ h = tailByE-ok b (tlE b) π σ h
+    tailByE-ok _ te-ev π σ h       = tailBev-ok π σ
+    tailByE-ok _ (te-fst f) π σ h  = tailFst-ok π f σ h
+    tailByE-ok _ (te-snd f) π σ h  = tailSnd-ok π f σ h
+    tailByE-ok _ (te-lend b) π σ h = tailLend-ok b π σ h
+    tailByE-ok b te-other π σ h    = tt
+    tailByE-ok {A = A} _ (te-∘ f g) π σ h =
+      orM-ok (postE f g π σ (purePl A (pl? f σ))) (preE f π σ (sub (kNo π) g))
+             (postE-ok f g π σ (purePl A (pl? f σ)) (l⊆ {xs = P ds f} h) (r⊆ {xs = P ds f} h))
+             (preE-ok f π σ (sub (kNo π) g) (l⊆ {xs = P ds f} h) (go-ok ds g (kNo π) (r⊆ {xs = P ds f} h) (kNo-ok π)))
+    tailFst-ok (pl π) f σ h = m1A-ok bfst (tailE f π σ) (λ _ x → x) (tailE-ok f π σ h)
+    tailFst-ok (pr π) f σ h = tt
+    tailSnd-ok (pl π) f σ h = tt
+    tailSnd-ok (pr π) f σ h = m1A-ok bsnd (tailE f π σ) (λ _ x → x) (tailE-ok f π σ h)
+    tailLend-ok b π here   h = tt
+    tailLend-ok b π (pl σ) h = tt
+    tailLend-ok b π (pr σ) h = m1A-ok lend (tailE b (pl π) σ) (λ _ x → x) (tailE-ok b (pl π) σ h)
+    postE-ok {A = A} f g π σ (just (σ₀ , p , s)) hf hg =
+      m2A-ok _∘l_ (sub (kNo π) (plTm p A)) (tailE g π σ₀) (λ a b ha hb → ⊆++ {xs = P ds a} ha hb)
+             (go-ok ds (plTm p A) (kNo π) (pl-ok p A hf) (kNo-ok π)) (tailE-ok g π σ₀ hg)
+    postE-ok f g π σ nothing hf hg = tt
+    preE-ok f π σ (just g′) hf hg = m1A-ok (_∘l g′) (tailE f π σ) (λ t ht → ⊆++ {xs = P ds t} ht hg) (tailE-ok f π σ hf)
+    preE-ok f π σ nothing   hf hg = tt
+
+    tailO-ok : ∀ {E S U g A R} (b : Tm Γ E S U) (π : Pos S (Fn many g A R)) (σ : Pos U R) → P ds b ⊆ Z
+             → OkM (λ t → P ds t ⊆ Z) (tailO b π σ)
+    tailByO-ok : ∀ {E S U g A R} (b : Tm Γ E S U) (v : TlO b) (π : Pos S (Fn many g A R)) (σ : Pos U R) → P ds b ⊆ Z
+             → OkM (λ t → P ds t ⊆ Z) (tailByO b v π σ)
+    moveO-ok : ∀ {E S T U gk A R} (f : Tm Γ E T U) (g : Tm Γ E S T) (π : Pos S (Fn many gk A R)) (σ : Pos U R) m
+             → P ds f ⊆ Z → P ds g ⊆ Z → OkM (λ t → P ds t ⊆ Z) (moveO f g π σ m)
+    postO-ok : ∀ {E S T U gk A R} (f : Tm Γ E T U) (g : Tm Γ E S T) (π : Pos S (Fn many gk A R)) (σ : Pos U R) m
+             → P ds f ⊆ Z → P ds g ⊆ Z → OkM (λ t → P ds t ⊆ Z) (postO f g π σ m)
+    tailO-ok b π σ h = tailByO-ok b (tlO b) π σ h
+    tailByO-ok _ to-ev π σ h    = tailEv-ok π σ
+    tailByO-ok b to-other π σ h = tt
+    tailByO-ok {A = A} _ (to-∘ f g) π σ h =
+      orM-ok (moveO f g π σ (plF? g π)) (postO f g π σ (purePl A (pl? f σ)))
+             (moveO-ok f g π σ (plF? g π) (l⊆ {xs = P ds f} h) (r⊆ {xs = P ds f} h))
+             (postO-ok f g π σ (purePl A (pl? f σ)) (l⊆ {xs = P ds f} h) (r⊆ {xs = P ds f} h))
+    tailByO-ok _ (to-b f) π σ h = m1A-ok blift (tailO f π σ) (λ _ x → x) (tailO-ok f π σ h)
+    moveO-ok f g π σ (just (π′ , p)) hf hg =
+      m1A-ok (_∘l plTm p One) (tailO f π′ σ) (λ t ht → ⊆++ {xs = P ds t} ht (pl-ok p One hg)) (tailO-ok f π′ σ hf)
+    moveO-ok f g π σ nothing hf hg = tt
+    postO-ok {A = A} f g π σ (just (σ₀ , p , s)) hf hg =
+      m1A-ok (plTm p A ∘l_) (tailO g π σ₀) (λ t ht → ⊆++ {xs = P ds (plTm p A)} (pl-ok p A hf) ht) (tailO-ok g π σ₀ hg)
+    postO-ok f g π σ nothing hf hg = tt
+
+    kcTail-ok : ∀ {E X g A R} {c : Tm Γ E X (Fn many g A R)} (k : Kc c) {g′} (πk : Pos X (Fn many g′ A R)) → P ds c ⊆ Z
+              → OkM (λ t → P ds t ⊆ Z) (kcTail k πk)
+    kcTail-ok (kc-c b₀ γ) πk h   = m1A-ok blift (tailO b₀ (pl πk) here) (λ _ x → x) (tailO-ok b₀ (pl πk) here (l⊆ {xs = P ds b₀} h))
+    kcTail-ok (kc-l t γ) πk h    =
+      m1A-ok (λ t′ → lul ∘l ((drop ⊗l lid) ∘l lend (bsnd t′))) (tailE t πk here)
+             (λ t′ ht′ → ⊆++ {xs = []} ⊆[] (⊆++ {xs = [] ++ []} (⊆++ {xs = []} ⊆[] ⊆[]) ht′))
+             (tailE-ok t πk here (l⊆ {xs = P ds t} h))
+    kcTail-ok (kc-loop c b) πk h = tt
+
+    fdTail-ok : ∀ {E S T g A R} {q : Tm Γ E S T} {π : Pos T (Fn many g A R)} (d : Fd q π) {g′} (πk : Pos (fdX d) (Fn many g′ A R))
+              → P ds q ⊆ Z → OkM (λ t → P ds t ⊆ Z) (fdTail d πk)
+    fdTail-ok (fd-k k) πk h           = kcTail-ok k πk h
+    fdTail-ok (fd-f {f = f} d g) πk h = fdTail-ok d πk (l⊆ {xs = P ds f} h)
+    fdTail-ok (fd-g {f = f} p d) πk h = fdTail-ok d πk (r⊆ {xs = P ds f} h)
+    fdTail-ok (fd-l {f = f} d g) πk h = fdTail-ok d πk (l⊆ {xs = P ds f} h)
+    fdTail-ok (fd-r f d) πk h         = fdTail-ok d πk (r⊆ {xs = P ds f} h)
+    fdTail-ok (fd-b d) πk h           = m1A-ok blift (fdTail d πk) (λ _ x → x) (fdTail-ok d πk h)
+
+    -- (the structural filter keeps what it keeps)
+    pureFd-ok : ∀ {E S T Y} {q : Tm Γ E S T} {π : Pos T Y} {Q : Fd q π → Set} (md : Maybe (Fd q π)) → OkM Q md → OkM (λ r → Q (proj₁ r)) (pureFd md)
+    pureFd-ok (just d) qd = m1-ok {Q₁ = λ _ → ⊤} (still? (enTm (fdRest d))) (okTriv (still? (enTm (fdRest d)))) (λ _ _ → qd)
+    pureFd-ok nothing  qd = tt
+
+    -- the nil arm's call and the cons arm's step
+    callFd-ok : ∀ {X T g A B} {c : Tm Γ X T (Fn many g A B)} (md : Maybe (PureFd c here)) → OkM (λ r → FOk (proj₁ r)) md → P ds c ⊆ Z
+              → OkM (λ t → P ds t ⊆ Z) (callFd md)
+    callFd-ok (just (d , s)) fo h = ⊆++ {xs = P ds (fdBody d)} (fdBody-ok d fo h) (⊆++ {xs = P ds (enTm (fdRest d))} (rest-ok d h) ⊆[])
+    callFd-ok nothing  fo h = tt
+
+    armCall-ok : ∀ {X T g A B} (c : Tm Γ X T (Fn many g A B)) → P ds c ⊆ Z → OkM (λ t → P ds t ⊆ Z) (armCall c)
+    armBy-ok : ∀ {X T g A B} (c : Tm Γ X T (Fn many g A B)) (v : RdV c) → P ds c ⊆ Z → OkM (λ t → P ds t ⊆ Z) (armBy c v)
+    armBy-ok _ (rd-fst f) h = m1A-ok bfst (armCall f) (λ _ x → x) (armCall-ok f h)
+    armBy-ok _ (rd-snd f) h = m1A-ok bsnd (armCall f) (λ _ x → x) (armCall-ok f h)
+    armBy-ok c rd-other h   = callFd-ok (pureFd (fd? at-acc c here)) (pureFd-ok (fd? at-acc c here) (fdW?-ok (λ c′ → kcAt at-acc c′) (kcLeaf-ok at-acc) c here)) h
+    armCall-ok c h = armBy-ok c (rdV c) h
+
+    stepMv-ok : ∀ {X T U g A R} {c : Tm Γ X T U} {π : Pos U (Fn many g A R)} (d : Fd c π) {w : Tm Γ X T (fdX d)}
+                (π₀ : Pos T (Fn many g A R)) (m : Maybe (PlTo w π₀)) → P ds c ⊆ Z → P ds w ⊆ Z
+              → OkM (λ t → P ds t ⊆ Z) (stepMv d {w = w} π₀ m)
+    stepMv-ok d π₀ (just (πk , p)) hc hw =
+      m1A-ok (_∘l (plTm p One ⊗l lid)) (fdTail d πk)
+             (λ t ht → ⊆++ {xs = P ds t} ht (⊆++ {xs = P ds (plTm p One)} (pl-ok p One hw) ⊆[])) (fdTail-ok d πk hc)
+    stepMv-ok d π₀ nothing hc hw = tt
+
+    stepFd-ok : ∀ {X T g A R} {c : Tm Γ X T (Fn many g A R)} (π₀ : Pos T (Fn many g A R)) (md : Maybe (PureFd c here)) → P ds c ⊆ Z
+              → OkM (λ t → P ds t ⊆ Z) (stepFd π₀ md)
+    stepFd-ok π₀ (just (d , s)) h = stepMv-ok d π₀ (plF? (enTm (fdRest d)) π₀) h (rest-ok d h)
+    stepFd-ok π₀ nothing  h = tt
+
+    armStep-ok : ∀ {X T g A R} (π₀ : Pos T (Fn many g A R)) (c : Tm Γ X T (Fn many g A R)) → P ds c ⊆ Z
+               → OkM (λ t → P ds t ⊆ Z) (armStep π₀ c)
+    stepBy-ok : ∀ {X T g A R} (π₀ : Pos T (Fn many g A R)) (c : Tm Γ X T (Fn many g A R)) (v : RdV c) → P ds c ⊆ Z
+              → OkM (λ t → P ds t ⊆ Z) (stepBy π₀ c v)
+    stepBy-ok π₀ _ (rd-fst f) h = m1A-ok bfst (armStep π₀ f) (λ _ x → x) (armStep-ok π₀ f h)
+    stepBy-ok π₀ _ (rd-snd f) h = m1A-ok bsnd (armStep π₀ f) (λ _ x → x) (armStep-ok π₀ f h)
+    stepBy-ok π₀ c rd-other h   = stepFd-ok π₀ (pureFd (fd? at-acc c here)) h
+    armStep-ok π₀ c h = stepBy-ok π₀ c (rdV c) h
+
+    -- the loop: its round's parts the arms' and structural maps
+    castP-ok : ∀ {E F S B} (l : LoopL F) (X Y : LTy) (t : Tm Γ E (put (consP l X) One ⊗t S) B) → P ds t ⊆ Z → P ds (castP l X Y t) ⊆ Z
+    castP-ok l-list X Y t h = h
+    castP-ok l-nat  X Y t h = h
+
+    roundW-ok : ∀ {X F A B} (l : LoopL F) (nc : Tm Γ X (One ⊗t A) B) (st : Tm Γ X (put (consP l (μt F)) One ⊗t A) A)
+              → P ds nc ⊆ Z → P ds st ⊆ Z → OkM (λ t → P ds t ⊆ Z) (roundW l nc st)
+    roundW-ok l-list nc st hn hs = evL-ok ds (blk? nc) (blk? st) hn hs
+    roundW-ok l-nat  nc st hn hs = evN-ok ds (blk? nc) (blk? st) hn hs
+
+    loopB-ok : ∀ {X F A B} (m : Maybe (Tm Γ X (μt F ⊗t A) B)) → OkM (λ t → P ds t ⊆ Z) m → OkM (λ t → P ds t ⊆ Z) (loopB m)
+    loopB-ok (just w) h = ⊆++ {xs = P ds w} h ⊆[]
+    loopB-ok nothing  h = tt
+
+    loopR-ok : ∀ {X F A B} (l : LoopL F) mn ms → OkM (λ t → P ds t ⊆ Z) mn → OkM (λ t → P ds t ⊆ Z) ms
+             → OkM (λ t → P ds t ⊆ Z) (loopR {Γ} {X} {F} {A} {B} l mn ms)
+    loopR-ok l (just nc) (just st) hn hs = loopB-ok (roundW l nc st) (roundW-ok l nc st hn hs)
+    loopR-ok l (just nc) nothing   hn hs = tt
+    loopR-ok l nothing   ms        hn hs = tt
+
+    loopC-ok : ∀ {X F g A B} (l : LoopL F) (alg : Tm Γ X (One ⊕t consT l (Fn many g A B)) (Fn many g A B)) (v : CsV alg)
+             → P ds alg ⊆ Z → OkM (λ t → P ds t ⊆ Z) (loopC l alg v)
+    loopC-ok {F = F} {g} {A} {B} l _ (cs-case n k) h =
+      loopR-ok l (armCall n) (m1 (castP l (Fn many g A B) (μt F)) (armStep (consP l (Fn many g A B)) k))
+        (armCall-ok n (l⊆ {xs = P ds n} h))
+        (m1A-ok (castP l (Fn many g A B) (μt F)) (armStep (consP l (Fn many g A B)) k)
+                (λ t ht → castP-ok l (Fn many g A B) (μt F) t ht) (armStep-ok (consP l (Fn many g A B)) k (r⊆ {xs = P ds n} h)))
+    loopC-ok l alg cs-other h = tt
+
+    -- (a tree's fold, its call beside it: its ops are the algebra's)
+    ifOk : ∀ {X T C} b {t : Tm Γ X T C} → P ds t ⊆ Z → OkM (λ t′ → P ds t′ ⊆ Z) (if b then just t else nothing)
+    ifOk true  q = q
+    ifOk false q = tt
+
+    loopF-ok : ∀ {X F g A B} (ml : Maybe (LoopL F)) pa (alg : Tm Γ X (LF∙ F (Fn many g A B)) (Fn many g A B)) → P ds alg ⊆ Z
+             → OkM (λ t → P ds t ⊆ Z) (loopF ml pa alg)
+    loopF-ok (just l-list) pa alg h = loopC-ok l-list alg (csV alg) h
+    loopF-ok (just l-nat)  pa alg h = loopC-ok l-nat alg (csV alg) h
+    loopF-ok {F = F} nothing pa alg h = ifOk (is-just (layerOf F) ∧ builtArms alg (csV alg)) (⊆++ {xs = P ds alg ++ []} (⊆++ {xs = P ds alg} h ⊆[]) ⊆[])
+
+    loopK-ok : ∀ {E X g A B} (c : Tm Γ E X (Fn many g A B)) (mb : Maybe (LTm Γ (X ⊗t A) B)) → (P ds c ⊆ Z → OkM (λ b → P ds b ⊆ Z) mb)
+             → OkM KOk (m1 (kc-loop c) mb)
+    loopK-ok c (just b) h = λ hc → h hc
+    loopK-ok c nothing  h = tt
+
+    acFn-ok : ∀ {E Xa F C} {at : SrcPath} (alg : Tm Γ Xa (LF∙ F C) C) (v : FnV C) → OkM KOk (acFn {E = E} {at = at} alg v)
+    acFn-ok {F = F} {at = pa} alg (fv g A B) = loopK-ok _ (loopF (loopL? F) pa alg) (λ hc → loopF-ok (loopL? F) pa alg hc)
+    acFn-ok alg fv-other            = tt
+
+    acBy-ok : ∀ {E X Y} (c : Tm Γ E X Y) (v : AcV c) → OkM KOk (acBy c v)
+    acBy-ok _ (av {C = C} alg) = acFn-ok alg (fnV C)
+    acBy-ok c av-other         = tt
+
+  -- ★ the call rule's leaves (`AccLoop.accLeaf`: a closure built just now, else the accumulator loop) are ok
+  accLeaf-ok : ∀ tl → LeafOk (accLeaf tl)
+  accLeaf-ok tl c = orM-ok (kcAt tl c) (ac? c) (kcAt-ok tl c) (acBy-ok c (acV c))
+
+  ev-ok : ∀ {E E′ S B C} {lv : Lv E′ E} {f : Tm Γ E′ B C} {q : Tm Γ E S B} (v : Ev lv f q) → EOk v → P ds f ⊆ Z → P ds q ⊆ Z
         → P ds (betaE v) ⊆ Z
-  ev-ok (ev-0 d) hf hq = ⊆++ {xs = P ds (fdBody d)} (fdBody-ok d hq) (rest-ok d hq)
-  ev-ok {lv = lv} (ev-∘ {f = f} {w} v) hf hq =
-    ev-ok v (l⊆ {xs = P ds f} hf) (⊆++ {xs = P ds (atLv lv w)} (lv-ok lv w (r⊆ {xs = P ds f} hf)) hq)
-  ev-ok (ev-b v) hf hq = ev-ok v hf hq
+  ev-ok (ev-0 d) eo hf hq = ⊆++ {xs = P ds (fdBody d)} (fdBody-ok d eo hq) (rest-ok d hq)
+  ev-ok {lv = lv} (ev-∘ {f = f} {w} v) eo hf hq =
+    ev-ok v eo (l⊆ {xs = P ds f} hf) (⊆++ {xs = P ds (atLv lv w)} (lv-ok lv w (r⊆ {xs = P ds f} hf)) hq)
+  ev-ok (ev-b v) eo hf hq = ev-ok v eo hf hq
 
   private
     ktT-ok : ∀ {E A B C} (f : Tm Γ E B C) (q : Tm Γ E A B) (v : CompV f) → P ds f ⊆ Z → P ds q ⊆ Z → P ds (ktT f q v) ⊆ Z
@@ -507,12 +856,12 @@ module _ {Γ} (ds : Defs Γ) {Z : List Sig} where
     ktT-ok f q (cv-lamω t γ) hf hq = ⊆++ hf hq
     ktT-ok f q cv-other hf hq      = ⊆++ hf hq
 
-    ktE-ok : ∀ {E A B C} (f : Tm Γ E B C) (q : Tm Γ E A B) (v : CompV f) m → P ds f ⊆ Z → P ds q ⊆ Z → P ds (ktE f q v m) ⊆ Z
-    ktE-ok f q v (just w) hf hq = ev-ok w hf hq
-    ktE-ok f q v nothing hf hq  = ktT-ok f q v hf hq
+    ktE-ok : ∀ {E A B C} (f : Tm Γ E B C) (q : Tm Γ E A B) (v : CompV f) m → OkM EOk m → P ds f ⊆ Z → P ds q ⊆ Z → P ds (ktE f q v m) ⊆ Z
+    ktE-ok f q v (just w) hw hf hq = ev-ok w hw hf hq
+    ktE-ok f q v nothing hw hf hq  = ktT-ok f q v hf hq
 
   ktC-ok : ∀ {E A B C} (f : Tm Γ E B C) (q : Tm Γ E A B) (v : CompV f) → P ds f ⊆ Z → P ds q ⊆ Z → P ds (ktC f q v) ⊆ Z
-  ktC-ok f q v hf hq = ktE-ok f q v (evAt at-call lv-id f q) hf hq
+  ktC-ok f q v hf hq = ktE-ok f q v (accAt at-call lv-id f q) (evW-ok (accLeaf at-call) (accLeaf-ok at-call) lv-id f q) hf hq
 
   private
     ktIter-ok : ∀ {E A B} (f : Tm Γ E A (B ⊕t A)) (β : Blk f) (n : Tm Γ E A (B ⊕t A)) m → P ds f ⊆ Z → P ds n ⊆ Z
@@ -521,6 +870,7 @@ module _ {Γ} (ds : Defs Γ) {Z : List Sig} where
     ktIter-ok f β n nothing hf hn   = hf
 
   kt-ok : ∀ {E A B} (t : Tm Γ E A B) → P ds t ⊆ Z → P ds (kt t) ⊆ Z
+  ktIt-ok : ∀ {E A B} (f : Tm Γ E A (B ⊕t A)) (β : Blk f) (v : WalkV β) → P ds f ⊆ Z → P ds (ktIt f β v) ⊆ Z
   kt-ok (f ∘l g) h = ktC-ok (kt f) (kt g) (compV (kt f)) (kt-ok f (l⊆ h)) (kt-ok g (r⊆ {xs = P ds f} h))
   kt-ok (f ⊗l g) h = ⊆++ (kt-ok f (l⊆ h)) (kt-ok g (r⊆ {xs = P ds f} h))
   kt-ok (lcase f g) h = ⊆++ (kt-ok f (l⊆ h)) (kt-ok g (r⊆ {xs = P ds f} h))
@@ -531,7 +881,7 @@ module _ {Γ} (ds : Defs Γ) {Z : List Sig} where
   kt-ok (bsnd f) h = kt-ok f h
   kt-ok (bcaseE f g) h = ⊆++ (kt-ok f (l⊆ h)) (kt-ok g (r⊆ {xs = P ds f} h))
   kt-ok (bout f) h = kt-ok f h
-  kt-ok (liter f β) h = ktIter-ok f β (kt f) (blk? (kt f)) h (kt-ok f h)
+  kt-ok (liter f β) h = ktIt-ok f β (walkV β) h
   kt-ok lid h = h
   kt-ok ρl h = h
   kt-ok ρl⁻ h = h
@@ -564,19 +914,28 @@ module _ {Γ} (ds : Defs Γ) {Z : List Sig} where
   kt-ok (lop s) h = h
   kt-ok (lcata F (borrows p) alg) h = h
 
+  ktIt-ok _ _ (wv-L {nc = nc} {st = st} βn βs) h =
+    keepL-ok ds βn βs (reroundL (kt nc) (kt st)) h
+      (evL-ok ds (blk? (kt nc)) (blk? (kt st)) (kt-ok nc (walkL-nc ds βn βs h)) (kt-ok st (walkL-st ds βn βs h)))
+  ktIt-ok _ _ (wv-N {nc = nc} {st = st} βn βs) h =
+    keepN-ok ds βn βs (reroundN (kt nc) (kt st)) h
+      (evN-ok ds (blk? (kt nc)) (blk? (kt st)) (kt-ok nc (walkN-nc ds βn βs h)) (kt-ok st (walkN-st ds βn βs h)))
+  ktIt-ok f β wv-no h = ktIter-ok f β (kt f) (blk? (kt f)) h (kt-ok f h)
+
   private
     -- (the `ana` lever) the fused closure's body: the found closure's body, the conversions' terms
-    kcOne-ok : ∀ {E X g A B} {c : Tm Γ E X (Fn many g A B)} (k : Kc c) → P ds c ⊆ Z → P ds (kcOne k) ⊆ Z
-    kcOne-ok (kc-c b₀ γ) h = l⊆ {xs = P ds b₀} h
-    kcOne-ok (kc-l t γ) h  = ⊆++ {xs = []} ⊆[] (⊆++ {xs = [] ++ []} (⊆++ {xs = []} ⊆[] ⊆[]) (l⊆ {xs = P ds t} h))
+    kcOne-ok : ∀ {E X g A B} {c : Tm Γ E X (Fn many g A B)} (k : Kc c) → KOk k → P ds c ⊆ Z → P ds (kcOne k) ⊆ Z
+    kcOne-ok (kc-c b₀ γ) ko h   = l⊆ {xs = P ds b₀} h
+    kcOne-ok (kc-l t γ) ko h    = ⊆++ {xs = []} ⊆[] (⊆++ {xs = [] ++ []} (⊆++ {xs = []} ⊆[] ⊆[]) (l⊆ {xs = P ds t} h))
+    kcOne-ok (kc-loop c b) ko h = ko h
 
-    fdOne-ok : ∀ {E S T g A B} {q : Tm Γ E S T} {π : Pos T (Fn many g A B)} (d : Fd q π) → P ds q ⊆ Z → P ds (fdOne d) ⊆ Z
-    fdOne-ok (fd-k k) h           = kcOne-ok k h
-    fdOne-ok (fd-f {f = f} d g) h = fdOne-ok d (l⊆ {xs = P ds f} h)
-    fdOne-ok (fd-g {f = f} p d) h = fdOne-ok d (r⊆ {xs = P ds f} h)
-    fdOne-ok (fd-l {f = f} d g) h = fdOne-ok d (l⊆ {xs = P ds f} h)
-    fdOne-ok (fd-r f d) h         = fdOne-ok d (r⊆ {xs = P ds f} h)
-    fdOne-ok (fd-b d) h           = fdOne-ok d h
+    fdOne-ok : ∀ {E S T g A B} {q : Tm Γ E S T} {π : Pos T (Fn many g A B)} (d : Fd q π) → FOk d → P ds q ⊆ Z → P ds (fdOne d) ⊆ Z
+    fdOne-ok (fd-k k) fo h           = kcOne-ok k fo h
+    fdOne-ok (fd-f {f = f} d g) fo h = fdOne-ok d fo (l⊆ {xs = P ds f} h)
+    fdOne-ok (fd-g {f = f} p d) fo h = fdOne-ok d fo (r⊆ {xs = P ds f} h)
+    fdOne-ok (fd-l {f = f} d g) fo h = fdOne-ok d fo (l⊆ {xs = P ds f} h)
+    fdOne-ok (fd-r f d) fo h         = fdOne-ok d fo (r⊆ {xs = P ds f} h)
+    fdOne-ok (fd-b d) fo h           = fdOne-ok d fo h
 
     mpSub-ok : ∀ {g A₀ B₀ A B Y} {t : Tm Γ (Fn many g A₀ B₀) A B} {o : Own t} (m : Mp g A₀ B₀ o) (b₀ : LTm Γ (Y ⊗t A₀) B₀)
              → P ds t ⊆ Z → P ds b₀ ⊆ Z → P ds (mpSub m b₀) ⊆ Z
@@ -593,16 +952,21 @@ module _ {Γ} (ds : Defs Γ) {Z : List Sig} where
 
   -- ★ (the `ana` lever) the fused closure keeps the converting closure's ops and the operand's
   expMap-ok : ∀ {E S g Y A B} (t : Tm Γ Y A B) (γ : Gd g t) (q : Tm Γ E S Y) {o : Own t} (mv : Maybe (MpV o)) (md : Maybe (Fd q here))
-            → P ds (llamω {E = E} t γ) ⊆ Z → P ds q ⊆ Z → P ds (expMap t γ q mv md) ⊆ Z
-  expMap-ok {g = g} t γ q (just (mpv m)) (just d) hf hq =
+            → OkM FOk md → P ds (llamω {E = E} t γ) ⊆ Z → P ds q ⊆ Z → P ds (expMap t γ q mv md) ⊆ Z
+  expMap-ok {g = g} t γ q (just (mpv m)) (just d) fo hf hq =
     expG-ok t γ q (enTm (fdRest d)) (kt (mpSub m (fdOne d))) (gd? g (kt (mpSub m (fdOne d)))) hf hq (rest-ok d hq)
-      (kt-ok (mpSub m (fdOne d)) (mpSub-ok m (fdOne d) (l⊆ {xs = P ds t} hf) (fdOne-ok d hq)))
-  expMap-ok t γ q (just (mpv m)) nothing hf hq = ⊆++ hf hq
-  expMap-ok t γ q nothing        md      hf hq = ⊆++ hf hq
+      (kt-ok (mpSub m (fdOne d)) (mpSub-ok m (fdOne d) (l⊆ {xs = P ds t} hf) (fdOne-ok d fo hq)))
+  expMap-ok t γ q (just (mpv m)) nothing fo hf hq = ⊆++ hf hq
+  expMap-ok t γ q nothing        md      fo hf hq = ⊆++ hf hq
 
 ------------------------------------------------------------------------
 -- The pass: the optimised term's ops among the original's
 ------------------------------------------------------------------------
+
+-- the search finds closures that keep their term's ops
+private
+  module Kept {Γ : Cx} (ds : Defs Γ) {Z : List Sig} =
+    Once.LinCore.CoreOpt.LeafInvariant.Leaves fmt {Γ} (KOk ds {Z}) (λ _ _ → tt) (λ _ _ → tt)
 
 module _ {Γ} (ds : Defs Γ) {Z : List Sig} where
   private
@@ -621,7 +985,7 @@ module _ {Γ} (ds : Defs Γ) {Z : List Sig} where
               → P ds (llamω {E = E} t γ) ⊆ Z → P ds q ⊆ Z → P ds (relamω t γ q m) ⊆ Z
     relamω-ok t γ q (just (X , k , p)) (kq , pq) hf hq =
       relamS-ok t γ q p (sub k t) hf hq (λ m → hq (pq m)) (go-ok ds t k (l⊆ hf) (λ m → hq (kq m)))
-    relamω-ok t γ q nothing _ hf hq = expMap-ok ds t γ q (mp? (ownOf t)) (fd? at-fuse q here) hf hq
+    relamω-ok t γ q nothing _ hf hq = expMap-ok ds t γ q (mp? (ownOf t)) (fd? at-fuse q here) (Kept.fdW?-ok ds (λ c → kcAt at-fuse c) (Kept.kcLeaf-ok ds at-fuse) q here) hf hq
 
   -- a composite, at its optimised parts (by the head's view, `CoreOpt.KnownTag.compV`)
   optV-ok : ∀ {E A B C} (f : Tm Γ E B C) (q : Tm Γ E A B) (v : CompV f) → P ds f ⊆ Z → P ds q ⊆ Z → P ds (optV f q v) ⊆ Z
@@ -635,12 +999,12 @@ module _ {Γ} (ds : Defs Γ) {Z : List Sig} where
 
   -- (G5, D799) a body's tail rule keeps its ops among the body's
   root-ok : ∀ {E A B} (t : Tm Γ E A B) → P ds t ⊆ Z → P ds (root t) ⊆ Z
-  rootC-ok : ∀ {E A B C} (f : Tm Γ E B C) (g : Tm Γ E A B) m → P ds f ⊆ Z → P ds g ⊆ Z → P ds (rootC f g m) ⊆ Z
-  rootC-ok f g (just w) hf hg = ev-ok ds w hf hg
-  rootC-ok f g nothing hf hg  = ⊆++ {xs = P ds (root f)} (root-ok f hf) hg
+  rootC-ok : ∀ {E A B C} (f : Tm Γ E B C) (g : Tm Γ E A B) m → OkM (Kept.EOk ds {Z = Z}) m → P ds f ⊆ Z → P ds g ⊆ Z → P ds (rootC f g m) ⊆ Z
+  rootC-ok f g (just w) hw hf hg = ev-ok ds w hw hf hg
+  rootC-ok f g nothing hw hf hg  = ⊆++ {xs = P ds (root f)} (root-ok f hf) hg
 
   rootBy-ok : ∀ {E A B} (t : Tm Γ E A B) (v : RootV t) → P ds t ⊆ Z → P ds (rootBy t v) ⊆ Z
-  rootBy-ok _ (rv-∘ f g) h    = rootC-ok f g (evAt at-tail lv-id f g) (l⊆ {xs = P ds f} h) (r⊆ {xs = P ds f} h)
+  rootBy-ok _ (rv-∘ f g) h    = rootC-ok f g (accAt at-tail lv-id f g) (Kept.evW-ok ds (accLeaf at-tail) (accLeaf-ok ds at-tail) lv-id f g) (l⊆ {xs = P ds f} h) (r⊆ {xs = P ds f} h)
   rootBy-ok _ (rv-case f g) h = ⊆++ {xs = P ds (root f)} (root-ok f (l⊆ {xs = P ds f} h)) (root-ok g (r⊆ {xs = P ds f} h))
   rootBy-ok t rv-other h      = h
 
@@ -670,6 +1034,7 @@ module _ {Γ} (ds ds′ : Defs Γ) where
     iterP-ok f β n nothing   hf hn = hf
 
   opt-ok : ∀ {E A B} (t : Tm Γ E A B) {Z} → P ds t ⊆ Z → P ds′ (opt t) ⊆ Z
+  optIt-ok : ∀ {E A B} (f : Tm Γ E A (B ⊕t A)) (β : Blk f) (v : WalkV β) {Z} → P ds f ⊆ Z → P ds′ (optIt f β v) ⊆ Z
   opt-ok (f ∘l g) h     = comp-ok ds′ (opt f) (opt g) (opt-ok f (l⊆ h)) (opt-ok g (r⊆ h))
   opt-ok (f ⊗l g) h     = ⊆++ (opt-ok f (l⊆ h)) (opt-ok g (r⊆ h))
   opt-ok (lcase f g) h  = ⊆++ (opt-ok f (l⊆ h)) (opt-ok g (r⊆ h))
@@ -684,7 +1049,7 @@ module _ {Γ} (ds ds′ : Defs Γ) where
   opt-ok {E = E} (llam {g = g} b γ) h = lamP-ok {E = E} b γ (opt b) (gd? g (opt b)) (ps-ds ds ds′ b h) (opt-ok b h)
   opt-ok {E = E} (llamω {g = g} b γ) h = lamωP-ok {E = E} b γ (opt b) (gd? g (opt b)) (ps-ds ds ds′ b (l⊆ h)) (opt-ok b (l⊆ h))
   opt-ok {E = E} (llamωᶜ {g = g} b γ) h = lamωᶜP-ok {E = E} b γ (opt b) (gd? g (opt b)) (ps-ds ds ds′ b (l⊆ h)) (opt-ok b (l⊆ h))
-  opt-ok (liter f β) h  = iterP-ok f β (opt f) (blk? (opt f)) (ps-ds ds ds′ f h) (opt-ok f h)
+  opt-ok (liter f β) h  = optIt-ok f β (walkV β) h
   opt-ok lid h          = h
   opt-ok ρl h           = h
   opt-ok ρl⁻ h          = h
@@ -713,6 +1078,14 @@ module _ {Γ} (ds ds′ : Defs Γ) where
   opt-ok (lconst v) h   = h
   opt-ok (lop s) h      = h
 
+  optIt-ok _ _ (wv-L {nc = nc} {st = st} βn βs) h =
+    keepL-ok ds′ βn βs (reroundL (opt nc) (opt st)) (ps-ds ds ds′ (liter _ (k-roundL βn βs)) h)
+      (evL-ok ds′ (blk? (opt nc)) (blk? (opt st)) (opt-ok nc (walkL-nc ds βn βs h)) (opt-ok st (walkL-st ds βn βs h)))
+  optIt-ok _ _ (wv-N {nc = nc} {st = st} βn βs) h =
+    keepN-ok ds′ βn βs (reroundN (opt nc) (opt st)) (ps-ds ds ds′ (liter _ (k-roundN βn βs)) h)
+      (evN-ok ds′ (blk? (opt nc)) (blk? (opt st)) (opt-ok nc (walkN-nc ds βn βs h)) (opt-ok st (walkN-st ds βn βs h)))
+  optIt-ok f β wv-no h = iterP-ok f β (opt f) (blk? (opt f)) (ps-ds ds ds′ f h) (opt-ok f h)
+
 ------------------------------------------------------------------------
 -- The table and the program
 ------------------------------------------------------------------------
@@ -737,14 +1110,17 @@ defs-ok (ds ▸ bω {g = g} b γ) h =
   bodyωP-ok (optDefs ds) b γ (optR b) (gd? g (optR b)) (defs-ok ds (l⊆ h)) (ps-ds ds (optDefs ds) b (r⊆ {xs = ps (defsGot ds)} h))
             (root-ok (optDefs ds) (opt b) (opt-ok ds (optDefs ds) b (r⊆ {xs = ps (defsGot ds)} h)))
 
--- ★ D745 item 1: the optimised program's ops are among the original's
-ops-opt : ∀ {Γ} (ds : Defs Γ) (f : LTm Γ One One)
-        → Univ.ops (Program.U (optDefs ds) (opt f)) ⊆ Univ.ops (Program.U ds f)
-ops-opt ds f = ⊆++ (defs-ok ds (l⊆ (λ m → m))) (opt-ok ds (optDefs ds) f (r⊆ {xs = ps (defsGot ds)} (λ m → m)))
+-- ★ D745 item 1: the optimised program's table's ops are among the original's (D809: of the tables; a universe
+-- collects the bodies called, so its ops are among its table's, `Image.Universe.univ⊆tab`)
+ops-tab : ∀ {Γ} (ds : Defs Γ) (f : LTm Γ One One) → tabOps (optDefs ds) (opt f) ⊆ tabOps ds f
+ops-tab ds f = ⊆++ (defs-ok ds (l⊆ (λ m → m))) (opt-ok ds (optDefs ds) f (r⊆ {xs = ps (defsGot ds)} (λ m → m)))
 
--- ★ so whatever holds of every op of the original holds of every op of the optimised program
--- (`FlatTop.ExprApexL.decl`: each declared)
+ops-opt : ∀ {Γ} (ds : Defs Γ) (f : LTm Γ One One) → Univ.ops (Program.U (optDefs ds) (opt f)) ⊆ tabOps ds f
+ops-opt ds f m = ops-tab ds f (univ⊆tab (optDefs ds) (opt f) m)
+
+-- ★ so whatever holds of every op of the original's table holds of every op of the optimised one's
+-- (`FlatTop.ExprApexL.declT`: each declared)
 ops-transfer : ∀ {Γ} (ds : Defs Γ) (f : LTm Γ One One) {D : Sig → Set}
-             → (∀ {s} → s ∈ Univ.ops (Program.U ds f) → D s)
-             → ∀ {s} → s ∈ Univ.ops (Program.U (optDefs ds) (opt f)) → D s
-ops-transfer ds f d m = d (ops-opt ds f m)
+             → (∀ {s} → s ∈ tabOps ds f → D s)
+             → ∀ {s} → s ∈ tabOps (optDefs ds) (opt f) → D s
+ops-transfer ds f d m = d (ops-tab ds f m)

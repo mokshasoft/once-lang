@@ -17,6 +17,7 @@
 open import Data.Nat.Base using (ℕ; zero; suc; _+_)
 open import Data.Bool.Base using (Bool)
 open import Data.Integer.Base using (ℤ)
+open import Data.Empty using (⊥)
 open import Data.Unit.Base using (⊤; tt)
 open import Data.Product.Base using (Σ; _,_)
 open import Data.List.Base using (List; []; _∷_; _++_)
@@ -35,7 +36,7 @@ open import Once.SourcePath using (SrcPath)
 open import Once.LinCore.CoreOpt.Normalise fmt using (sv-lit; sv-op; envOf)
 open import Once.LinCore.CoreOpt.Recognise.Entry using (Gen; g-lit)
 open import Once.LinCore.CoreOpt.Recognise.MonoidInversion fmt using (LIST; NAT; GenAt; at-head; at-lit; opArg; MonoidAlg; module MonoidAlg; NatAlg; module NatAlg)
-open import Once.LinCore.CoreOpt.NormaliseSound fmt ans bw using (Asg; Mt; m-unit; m-pair; m-inl; m-inr; m-var; m-lit; Out; normal-sound; nio-++)
+open import Once.LinCore.CoreOpt.NormaliseSound fmt ans bw using (Asg; NoFn; Mt; m-hidden; m-unit; m-pair; m-inl; m-inr; m-var; m-lit; Out; normal-sound; nio-++)
 open import Once.LinCore.Core.Values fmt bw using (MV; mone; mpair; minl; minr; mbase; mmu; Trace)
 open import Once.LinCore.Events.Semantics fmt ans bw using (Run; gives; go-on; fm-gives; er; ios; ios-late; late;
   r-cata; m-id; m-b; m-one; m-inl; m-inr; m-pair)
@@ -66,27 +67,35 @@ genV (at-lit {k}) h = lit {int} k
 at : ∀ {b} → ⟦ b ⟧b → (A : LTy) → ⟦ A ⟧ → Set
 at {b} h (Bt b′) d = _≡_ {A = Σ Base ⟦_⟧b} (b′ , d) (b , h)
 {-# CATCHALL #-}
-at h _ _ = ⊤
+at h _ _ = ⊥
 
 σL : ∀ {b} → ⟦ b ⟧b → ⟦ int ⟧b → Asg
 σL h a zero             = at h
 σL h a (suc zero)       = at {int} a
-σL h a (suc (suc k))    = λ _ _ → ⊤
+σL h a (suc (suc k))    = λ _ _ → ⊥
+
+noL : ∀ {b} (h : ⟦ b ⟧b) a → NoFn (σL h a)
+noL h a zero          f = f
+noL h a (suc zero)    f = f
+noL h a (suc (suc k)) f = f
 
 σT : Asg
-σT _ _ _ = ⊤
+σT _ _ _ = ⊥
 
--- ★ the lent environment stands for itself, when its opaque leaves stand for anything
-env-mt : ∀ {σ : Asg} → (∀ A d → σ 1000 A d) → ∀ {E} (e : MV E) → Mt σ (envOf E) E e
-env-mt h {One} mone          = m-unit
-env-mt h {A ⊗t B} (mpair a b) = m-pair (env-mt h a) (env-mt h b)
-env-mt h {Zero} e            = m-var (h _ _)
-env-mt h {A ⊕t B} e          = m-var (h _ _)
-env-mt h {Ct l X} e          = m-var (h _ _)
-env-mt h {Fn k g A B} e      = m-var (h _ _)
-env-mt h {Nu F} e            = m-var (h _ _)
-env-mt h {μt F} e            = m-var (h _ _)
-env-mt h {Bt b} e            = m-var (h _ _)
+noT : NoFn σT
+noT _ f = f
+
+-- ★ the lent environment stands for itself, its opaque leaves for anything
+env-mt : ∀ {σ : Asg} {E} (e : MV E) → Mt σ (envOf E) E e
+env-mt {E = One} mone          = m-unit
+env-mt {E = A ⊗t B} (mpair a b) = m-pair (env-mt a) (env-mt b)
+env-mt {E = Zero} e            = m-hidden
+env-mt {E = A ⊕t B} e          = m-hidden
+env-mt {E = Ct l X} e          = m-hidden
+env-mt {E = Fn k g A B} e      = m-hidden
+env-mt {E = Nu F} e            = m-hidden
+env-mt {E = μt F} e            = m-hidden
+env-mt {E = Bt b} e            = m-hidden
 
 -- ★ the fold's value, layer by layer: `c` on nil; on cons, what the op of the generated operand and
 -- the folded tail stands for
@@ -118,12 +127,12 @@ record FOut {Γ} (ds : Defs Γ) {E F} (at : SrcPath) (alg : Tm Γ E (LF∙ F (Bt
 foldRun : ∀ {Γ} {ds : Defs Γ} {E b} {at} {alg : Tm Γ E (LF∙ (LIST b) (Bt int)) (Bt int)} {c g s hf}
        → MonoidAlg ds alg c g s hf → (e : MV E) (v : MV (μt (LIST b))) (n : ℕ) → FOut ds at alg g s hf c {b} (elems v) e v n
 foldRun {ds = ds} {alg = alg} sa e (mmu i (minl mone)) n =
-  let o = normal-sound {σ = σT} {ds = ds} alg {e = e} {v = minl mone} n (MonoidAlg.nilS sa) (env-mt (λ _ _ → tt) e) (m-inl m-unit)
+  let o = normal-sound {σ = σT} {ds = ds} noT alg {e = e} {v = minl mone} n (MonoidAlg.nilS sa) (env-mt e) (m-inl m-unit)
   in fout (r-cata late (m-inl (fm-gives m-one)) (go-on (Out.run o))) (nilR (Out.mt o))
           (trans (ios-late (Out.t o) i (gives (Out.w o) (Out.n′ o))) (Out.nio o)) ((_ , refl) , (tt , Out.pl o)) (Out.r0 o)
 foldRun {ds = ds} {at = a₀} {alg = alg} sa e (mmu i (minr (mpair (mbase h) tl))) n =
   let r = foldRun {at = a₀} sa e tl n
-      o = normal-sound {σ = σL h (er (FOut.w r))} {ds = ds} alg {e = e} {v = minr (mpair (mbase h) (FOut.w r))} (FOut.n′ r) (MonoidAlg.consS sa) (env-mt (λ _ _ → tt) e)
+      o = normal-sound {σ = σL h (er (FOut.w r))} {ds = ds} (noL h (er (FOut.w r))) alg {e = e} {v = minr (mpair (mbase h) (FOut.w r))} (FOut.n′ r) (MonoidAlg.consS sa) (env-mt e)
                 (m-inr (m-pair (m-var refl) (m-var refl)))
   in fout (r-cata late (m-inr (fm-gives (m-pair m-b (go-on (fm-gives (m-id (FOut.run r))))))) (go-on (Out.run o)))
           (f-cons (FOut.fr r) (Out.mt o))
@@ -134,12 +143,12 @@ foldRun {ds = ds} {at = a₀} {alg = alg} sa e (mmu i (minr (mpair (mbase h) tl)
 foldNatRun : ∀ {Γ} {ds : Defs Γ} {E} {at} {alg : Tm Γ E (LF∙ NAT (Bt int)) (Bt int)} {c k s hf}
            → NatAlg ds alg c k s hf → (e : MV E) (v : MV (μt NAT)) (n : ℕ) → FOut ds at alg (g-lit k) s hf c {int} (nels k v) e v n
 foldNatRun {ds = ds} {alg = alg} na e (mmu i (minl mone)) n =
-  let o = normal-sound {σ = σT} {ds = ds} alg {e = e} {v = minl mone} n (NatAlg.nilS na) (env-mt (λ _ _ → tt) e) (m-inl m-unit)
+  let o = normal-sound {σ = σT} {ds = ds} noT alg {e = e} {v = minl mone} n (NatAlg.nilS na) (env-mt e) (m-inl m-unit)
   in fout (r-cata late (m-inl (fm-gives m-one)) (go-on (Out.run o))) (nilR (Out.mt o))
           (trans (ios-late (Out.t o) i (gives (Out.w o) (Out.n′ o))) (Out.nio o)) ((_ , refl) , (tt , Out.pl o)) (Out.r0 o)
 foldNatRun {ds = ds} {at = a₀} {alg = alg} {k = k} na e (mmu i (minr tl)) n =
   let r = foldNatRun {at = a₀} na e tl n
-      o = normal-sound {σ = σL (lit {int} k) (er (FOut.w r))} {ds = ds} alg {e = e} {v = minr (FOut.w r)} (FOut.n′ r) (NatAlg.consS na) (env-mt (λ _ _ → tt) e)
+      o = normal-sound {σ = σL (lit {int} k) (er (FOut.w r))} {ds = ds} (noL (lit {int} k) (er (FOut.w r))) alg {e = e} {v = minr (FOut.w r)} (FOut.n′ r) (NatAlg.consS na) (env-mt e)
                 (m-inr (m-var refl))
   in fout (r-cata late (m-inr (fm-gives (m-id (FOut.run r)))) (go-on (Out.run o)))
           (f-cons (FOut.fr r) (Out.mt o))

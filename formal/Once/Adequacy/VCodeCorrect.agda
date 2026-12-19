@@ -132,8 +132,8 @@ module AtSim {B : Backend} (A : ArchSim entry-owner B) (rooms : CanonicalName �
   FileAtR : (CanonicalName → ℕ) → ∀ {tbl ir} → BridgedAt A tbl ir → List CompiledSrc → Set
   FileAtR r {tbl} {ir} bf tl =
     ArchSim.run-file A (Once.LinCore.Compile.ImageAndFile.fileAtᵛ (fs-numerics (ArchSim.FS A)) r B a inl tl (Once.LinCore.Bridge.Program.Build.Bridged.mpm bf)
-                          (Once.LinCore.Compile.ImageAndFile.imageAtV (fs-numerics (ArchSim.FS A)) (Backend.reg-ops B) k tl (Once.LinCore.Bridge.Program.Build.Bridged.mpm bf))
-                          (image-externs (Once.LinCore.Compile.ImageAndFile.imageAtV (fs-numerics (ArchSim.FS A)) (Backend.reg-ops B) k tl (Once.LinCore.Bridge.Program.Build.Bridged.mpm bf))))
+                          (Once.LinCore.Compile.ImageAndFile.imageAtV (fs-numerics (ArchSim.FS A)) (Once.LinCore.Compile.ImageAndFile.opsAt (fs-numerics (ArchSim.FS A)) inl a (Backend.reg-ops B)) k tl (Once.LinCore.Bridge.Program.Build.Bridged.mpm bf))
+                          (image-externs (Once.LinCore.Compile.ImageAndFile.imageAtV (fs-numerics (ArchSim.FS A)) (Once.LinCore.Compile.ImageAndFile.opsAt (fs-numerics (ArchSim.FS A)) inl a (Backend.reg-ops B)) k tl (Once.LinCore.Bridge.Program.Build.Bridged.mpm bf))))
     ⊑ᵗ⟨ _≡_ ⟩ ⟦ just (irProgram tbl ir) ⟧IRᵗ (fs-numerics (ArchSim.FS A)) (FrameSemantics.fs-interp (ArchSim.FS A))
 
   FileAt : ∀ {tbl ir} → BridgedAt A tbl ir → List CompiledSrc → Set
@@ -142,8 +142,8 @@ module AtSim {B : Backend} (A : ArchSim entry-owner B) (rooms : CanonicalName �
   WfAtR : (CanonicalName → ℕ) → ∀ {tbl ir} → BridgedAt A tbl ir → List CompiledSrc → Set
   WfAtR r bf tl =
     Backend.AsmWF B (Once.LinCore.Compile.ImageAndFile.fileAtᵛ (fs-numerics (ArchSim.FS A)) r B a inl tl (Once.LinCore.Bridge.Program.Build.Bridged.mpm bf)
-                       (Once.LinCore.Compile.ImageAndFile.imageAtV (fs-numerics (ArchSim.FS A)) (Backend.reg-ops B) k tl (Once.LinCore.Bridge.Program.Build.Bridged.mpm bf))
-                       (image-externs (Once.LinCore.Compile.ImageAndFile.imageAtV (fs-numerics (ArchSim.FS A)) (Backend.reg-ops B) k tl (Once.LinCore.Bridge.Program.Build.Bridged.mpm bf))))
+                       (Once.LinCore.Compile.ImageAndFile.imageAtV (fs-numerics (ArchSim.FS A)) (Once.LinCore.Compile.ImageAndFile.opsAt (fs-numerics (ArchSim.FS A)) inl a (Backend.reg-ops B)) k tl (Once.LinCore.Bridge.Program.Build.Bridged.mpm bf))
+                       (image-externs (Once.LinCore.Compile.ImageAndFile.imageAtV (fs-numerics (ArchSim.FS A)) (Once.LinCore.Compile.ImageAndFile.opsAt (fs-numerics (ArchSim.FS A)) inl a (Backend.reg-ops B)) k tl (Once.LinCore.Bridge.Program.Build.Bridged.mpm bf))))
 
   WfAt : ∀ {tbl ir} → BridgedAt A tbl ir → List CompiledSrc → Set
   WfAt = WfAtR rooms
@@ -165,7 +165,7 @@ module AtSim {B : Backend} (A : ArchSim entry-owner B) (rooms : CanonicalName �
   via bf srcs e t =
     moveAt bf {u = Once.LinCore.Bridge.Program.Build.Bridged.tl bf} {v = Once.LinCore.Bridge.Program.Build.srcOrder (fs-numerics (ArchSim.FS A)) (inlineDefs all srcs) []} e
       (subst (λ r → FileAtR r bf (Once.LinCore.Bridge.Program.Build.Bridged.tl bf)) rooms-eq
-        (t a inl (image-externs (Once.LinCore.Compile.ImageAndFile.imageAtV (fs-numerics (ArchSim.FS A)) (Backend.reg-ops B) k (Once.LinCore.Bridge.Program.Build.Bridged.tl bf) (Once.LinCore.Bridge.Program.Build.Bridged.mpm bf)))))
+        (t a inl (image-externs (Once.LinCore.Compile.ImageAndFile.imageAtV (fs-numerics (ArchSim.FS A)) (Once.LinCore.Compile.ImageAndFile.opsAt (fs-numerics (ArchSim.FS A)) inl a (Backend.reg-ops B)) k (Once.LinCore.Bridge.Program.Build.Bridged.tl bf) (Once.LinCore.Bridge.Program.Build.Bridged.mpm bf)))))
 
   -- …and so is its assembler's check
   viaW : ∀ {tbl ir} (bf : BridgedAt A tbl ir) (srcs : List CompiledSrc)
@@ -207,7 +207,9 @@ module AtSim {B : Backend} (A : ArchSim entry-owner B) (rooms : CanonicalName �
       { tl = Once.LinCore.Bridge.Program.Build.Bridged.tl IB ; gb = Once.LinCore.Bridge.Program.Build.Bridged.gb IB ; mty = Once.LinCore.Bridge.Program.Build.Bridged.mty IB
       ; mpm = Once.LinCore.Bridge.Program.Build.Bridged.mpm IB ; mg = Once.LinCore.Bridge.Program.Build.Bridged.mg IB ; mf = Once.LinCore.Bridge.Program.Build.Bridged.mf IB ; tbl-eq = Once.LinCore.Bridge.Program.Build.Bridged.tbl-eq IB
       ; mir = Once.LinCore.Bridge.Program.Build.Bridged.mir IB
-      ; sd = subst (λ σ → Once.LinCore.Bridge.Program.Build.SrcsDecl (fs-numerics (ArchSim.FS A)) σ (Once.LinCore.Bridge.Program.Build.Bridged.tl IB)) ls (Once.LinCore.Bridge.Program.Build.Bridged.sd IB) }
+      ; sd = subst (λ σ → Once.LinCore.Bridge.Program.Build.SrcsDecl (fs-numerics (ArchSim.FS A)) σ (Once.LinCore.Bridge.Program.Build.Bridged.tl IB)) ls (Once.LinCore.Bridge.Program.Build.Bridged.sd IB)
+      ; nd = Once.LinCore.Bridge.Program.Build.Bridged.nd IB
+      ; tb = subst (λ σ → Once.LinCore.Bridge.Program.Build.TypedBodies (fs-numerics (ArchSim.FS A)) σ (Once.LinCore.Bridge.Program.Build.Bridged.tl IB)) ls (Once.LinCore.Bridge.Program.Build.Bridged.tb IB) }
       where IB = Once.LinCore.Inline.Bridged.At.bridged (fs-numerics (ArchSim.FS A)) EP (choose all (Once.LinCore.Bridge.Program.Linked.ExprProgram.srcs EP))
 
     private

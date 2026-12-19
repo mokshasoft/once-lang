@@ -30,7 +30,7 @@ open import Once.Target.Backend using (Backend; module Backend)
 open import Once.CCC.Codegen.RoomChecks using (checks; module Rooms)
 open import Once.CCC.Codegen.StackDepth
   using (Depths; module Depths; Owner; o-start; o-entry; own; ok-at; kind; Kind; k-call; k-clo; k-sig; k-entry
-        ; k-label; k-jump; k-branch; k-ret; k-start; k-none; consistent?; cost; pastO; extra-k; chk)
+        ; k-label; k-jump; k-branch; k-ret; k-start; k-none; k-top; consistent?; cost; pastO; extra-k; chk)
 open import Once.Spec.Name using (CanonicalName)
 import Data.Nat.Base
 
@@ -69,6 +69,7 @@ private
   kind-name k-ret         = "return"
   kind-name (k-start _)   = "start"
   kind-name k-none        = "other"
+  kind-name k-top         = "top-call"
 
   first-fail : Depths → Owner → ℕ → AbstractTrace → String
   first-fail T o n []      = "none"

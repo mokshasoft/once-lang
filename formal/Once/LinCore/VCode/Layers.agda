@@ -29,8 +29,8 @@
 
 {-# OPTIONS --guardedness #-}
 
-open import Data.Nat using (ℕ; zero; suc; _+_; _≤_)
-open import Data.Nat.Properties using (≤-trans)
+open import Data.Nat using (ℕ; zero; suc; _+_; _*_; _≤_)
+open import Data.Nat.Properties using (≤-trans; *-monoʳ-≤)
 open import Data.Bool using (Bool; true; false; if_then_else_)
 open import Data.List.Base using (List; []; _∷_)
 open import Data.Product.Base using (Σ; _×_; _,_; proj₁; proj₂)
@@ -117,10 +117,11 @@ module _ {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInstr) (
            → (run : StepsI (mainᴵ ds f) []ʳ start 1 t c′ r′ m′ n′) → WTr W σ₀ t L′ → (fin : Final c′ r′)
            → Σ ℕ λ N → LocState.halted (locOf (stepsS vprog N v-start)) ≡ true
                × LocState.ev-log (locOf (stepsS vprog N v-start)) ≡ evsOf t × VEndLeft vprog v-start fin N
-      -- ★ a run cut anywhere: its events, and a control step for every loop entry
+      -- ★ a run cut anywhere: its events, and for every `suc rate` loop entries a control step at least
+      rate : ℕ
       from-startC : ∀ {sh U′ t L′} {c′ : Codeᴵ sh U′} {r′ : Ret U′ (One ∷ [] ∣ One ∷ [])} {m′ n′}
                   → (run : StepsI (mainᴵ ds f) []ʳ start 1 t c′ r′ m′ n′) → WTr W σ₀ t L′
-                  → Σ ℕ λ N → (LocState.ev-log (locOf (stepsS vprog N v-start)) ≡ evsOf t) × (loops run ≤ vctrls vprog N v-start)
+                  → Σ ℕ λ N → (LocState.ev-log (locOf (stepsS vprog N v-start)) ≡ evsOf t) × (loops run ≤ suc rate * vctrls vprog N v-start)
 
   ----------------------------------------------------------------------
   -- ★ EmitSim: the flat run of the image follows the VCode run
@@ -179,7 +180,8 @@ module _ {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInstr) (
           let (N , h , lg , el) = VLowered.ends V run w fin
               (M , fs′ , ch , o , _) = match N
           in suc M , fs′ , ch , trans (halted-of o) h , trans (log-of o) lg , endLeft fin o el
+      ; rate = VLowered.rate V
       ; from-startC = λ run w →
           let (N , lg , lp) = VLowered.from-startC V run w
               (M , fs′ , ch , o , c) = match N
-          in M , fs′ , ch , trans (log-of o) lg , ≤-trans lp c }
+          in M , fs′ , ch , trans (log-of o) lg , ≤-trans lp (*-monoʳ-≤ (suc (VLowered.rate V)) c) }

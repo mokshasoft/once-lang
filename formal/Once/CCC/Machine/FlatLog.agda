@@ -29,6 +29,8 @@ open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl)
 
 open import Once.CCC.FrameSemantics using (FrameSemantics)
 open import Once.CCC.Machine.SMCore
+import Once.CCC.Machine.ListOpKeeps
+import Once.CCC.Machine.PushPop as PP
 open import Once.Memory.HeapAddress using (sucHL)
 open AllocState using (current-frame)
 open LocState using (regs; heapMem)
@@ -135,13 +137,14 @@ module LogPres {FS : FrameSemantics} where
   exec-abstract-log instr-call-closure       _ s alloc = refl
   exec-abstract-log (instr-sigop si)         () s alloc
   exec-abstract-log instr-save-closure-reg   _ s alloc = refl
-  exec-abstract-log (instr-alloc-heap n)     _ s alloc = refl
+  exec-abstract-log (instr-alloc-heap ar n)     _ s alloc = refl
   exec-abstract-log (instr-reg-op op)        _ s alloc = refl
   exec-abstract-log (instr-free-heap n)      _ s alloc = refl
   exec-abstract-log (instr-room n)      _ s alloc = refl
   -- D633: the chain free writes the heap, or faults
-  exec-abstract-log (instr-free-chain n) _ s alloc = chain-keeps log (λ _ _ → refl) (λ _ → refl) n (AllocState.next-heap-ref alloc) (readReg (regs s) Output) (readReg (regs s) Input1) s alloc
+  exec-abstract-log (instr-free-chain n cf cl) _ s alloc = chain-keeps log (λ _ _ → refl) (λ _ → refl) n (AllocState.next-heap-ref alloc) (readReg (regs s) cf) (readReg (regs s) cl) s alloc
   exec-abstract-log (instr-ctrl c)           _ s alloc = refl
+  exec-abstract-log (instr-list k)           _ s alloc = Once.CCC.Machine.ListOpKeeps.list-keeps log (λ _ _ → refl) (λ _ _ _ → refl) (λ _ → refl) k s alloc
 
   -- The control helpers of the flat machine, by their own cases.
   private
@@ -206,8 +209,10 @@ module LogPres {FS : FrameSemantics} where
   flat-exec-instr-log instr-call-closure                     _ prog fs = do-call-sv-log prog (fclosure fs) fs
   flat-exec-instr-log instr-save-closure-reg                 _ prog fs = save-keeps (λ t → flog t ≡ flog fs) (regRd (floc fs) Input1) fs refl refl
   flat-exec-instr-log (instr-sigop si)         () prog fs
-  flat-exec-instr-log (instr-alloc-heap n)     lf prog fs = exec-abstract-log (instr-alloc-heap n) lf (floc fs) (falloc fs)
+  flat-exec-instr-log (instr-alloc-heap ar n)     lf prog fs = straight-keeps (λ t → flog t ≡ flog fs) (instr-alloc-heap ar n) fs (exec-abstract-log (instr-alloc-heap ar n) lf (floc fs) (falloc fs)) refl
   flat-exec-instr-log (instr-reg-op out-nz)    lf prog fs = do-nz-log (readReg (regs (floc fs)) Output) fs
+  flat-exec-instr-log (instr-reg-op out-z)     lf prog fs = straight-keeps (λ t → flog t ≡ flog fs) (instr-reg-op out-z) fs refl refl
+  flat-exec-instr-log (instr-reg-op (r-dead d₀))     lf prog fs = straight-keeps (λ t → flog t ≡ flog fs) (instr-reg-op (r-dead d₀)) fs refl refl
   flat-exec-instr-log (instr-free-heap n)      lf prog fs =
     straight-keeps (λ t → flog t ≡ flog fs) (instr-free-heap n) fs
       (exec-abstract-log (instr-free-heap n) lf (floc fs) (falloc fs))
@@ -215,10 +220,20 @@ module LogPres {FS : FrameSemantics} where
   flat-exec-instr-log (instr-room n)           lf prog fs = exec-abstract-log (instr-room n) lf (floc fs) (falloc fs)
   -- D629/D628/D633: a register's test, a register SigOp, the chain free
   flat-exec-instr-log (instr-ctrl (c-branch-reg r z n)) _ prog fs =
-    do-test-log (polar z (reg-test (floc fs) r)) n prog fs
+    do-test-log (polar z (reg-test (falloc fs) (floc fs) r)) n prog fs
   flat-exec-instr-log (instr-reg-op (r-sigop si as d)) lf prog fs =
     straight-keeps (λ t → flog t ≡ flog fs) (instr-reg-op (r-sigop si as d)) fs
       (exec-abstract-log (instr-reg-op (r-sigop si as d)) lf (floc fs) (falloc fs)) refl
-  flat-exec-instr-log (instr-free-chain n)     lf prog fs =
-    straight-keeps (λ t → flog t ≡ flog fs) (instr-free-chain n) fs
-      (exec-abstract-log (instr-free-chain n) lf (floc fs) (falloc fs)) refl
+  flat-exec-instr-log (instr-free-chain n cf cl)     lf prog fs =
+    straight-keeps (λ t → flog t ≡ flog fs) (instr-free-chain n cf cl) fs
+      (exec-abstract-log (instr-free-chain n cf cl) lf (floc fs) (falloc fs)) refl
+  -- plan 0.159: the words pushed, the free list held in the loop's registers
+  flat-exec-instr-log (instr-ctrl (c-push r))      _ prog fs = PP.push-keeps (λ t → flog t ≡ flog fs) r fs (λ _ _ → refl) refl
+  flat-exec-instr-log (instr-ctrl (c-keep r))      _ prog fs = PP.push-keeps (λ t → flog t ≡ flog fs) r fs (λ _ _ → refl) refl
+  flat-exec-instr-log (instr-ctrl (c-push-at r k)) _ prog fs = PP.push-at-keeps (λ t → flog t ≡ flog fs) r k fs (λ _ _ → refl) refl refl
+  flat-exec-instr-log (instr-ctrl (c-pop r))       _ prog fs =
+    PP.pop-keeps (λ t → flog t ≡ flog fs) r fs (λ _ → PP.pop-mem-keeps log (λ _ _ → refl) (λ _ → refl) r (LocState.stackMem (floc fs) (AllocState.current-frame (falloc fs)) 0) (floc fs)) refl
+  flat-exec-instr-log (instr-ctrl (c-call-top f))  _ prog fs = do-call-at-log (find-fn prog f) fs
+  flat-exec-instr-log (instr-reg-op (r-bit d₀))    lf prog fs = straight-keeps (λ t → flog t ≡ flog fs) (instr-reg-op (r-bit d₀)) fs refl refl
+  flat-exec-instr-log (instr-list k)               lf prog fs =
+    straight-keeps (λ t → flog t ≡ flog fs) (instr-list k) fs (exec-abstract-log (instr-list k) lf (floc fs) (falloc fs)) refl

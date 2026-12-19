@@ -1,0 +1,18 @@
+-- list-mapc: list-map whose algebra is CALLED: a function too large to copy, also
+-- used elsewhere. The same loop, its values kept across the call; under --inline
+-- the function's code is in the loop (D623).
+
+f : Int -> Int
+f x = (x * 3 + 1) % 1009 + (x * x + 7) % 13 * (x + 5)
+
+mapCons : Int * Mu (K Unit + K Int * Id) -> Mu (K Unit + K Int * Id)
+mapCons p = In (inr (f (fst p), snd p))
+
+mapL : Mu (K Unit + K Int * Id) -> Mu (K Unit + K Int * Id)
+mapL = cata (case nilL mapCons)
+
+owned : Mu (K Unit + K Int * Id) -> Int
+owned xs = f (chkL (mapL xs))
+
+borrowed : Mu (K Unit + K Int * Id) -> Int
+borrowed xs = f (chkL (mapL xs) + 1000 * sumL xs)

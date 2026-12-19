@@ -134,6 +134,7 @@ open import Once.LinCore.Core.Syntax fmt using (Gr; act)
 open import Once.LinCore.Bridge.IR.Translate fmt using (grade)
 import Once.LinCore.Bridge.Program.Build
 module ET = Once.LinCore.Bridge.Program.Build fmt
+open import Once.LinCore.Bridge.Program.Build fmt using (TypeIn; NamesOK; TypedBodies)
 open import Once.Contract using (ISig)
 open import Once.TypeCheck.Scope using (lookupImport)
 open import Once.TypeCheck.Classify using (ctxAt; baseKinds)
@@ -187,16 +188,8 @@ dcGr-ref (ST.var ())
 GradeIn : List CompiledSrc → ∀ {m} → String → Ty m → Set
 GradeIn pre x A = Any (λ c → (csName c ≡ bare x) × (ET.dcGr (csType c) ≡ refGr A)) pre
 
--- ★ A REFERENCE AT ITS DEFINITION'S TYPE (D753 amended): an earlier definition
--- of the name, at exactly the reference's type. The checker checks exact types
--- (an import's lookup is the definition's own type), so this is what the walk
--- gives; `GradeIn`, the grade class only, follows (`type-grade`). References
--- live at the top level's types (`m = 0`, every definition's `Src.Γ`); at a
--- type with variables there are none.
-TypeIn : List CompiledSrc → ∀ {m} → String → Ty m → Set
-TypeIn pre {zero}  x A = Any (λ c → (csName c ≡ bare x) × (csType c ≡ A)) pre
-TypeIn pre {suc m} x A = ⊥
-
+-- (`TypeIn`, a reference at its definition's type, and `NamesOK` are `Bridge.Program.Build`'s: the table's
+-- now-induction reads them too)
 type-grade : ∀ (pre : List CompiledSrc) {m} {x} {A : Ty m} → TypeIn pre x A → GradeIn pre x A
 type-grade pre {zero}  {x} {A} t = AnyL.map (λ {c} p → proj₁ p , trans (cong ET.dcGr (proj₂ p)) (dcGr-ref A)) t
 type-grade pre {suc m} ()
@@ -437,8 +430,6 @@ tableOf-src cs = tableOf-go-src cs []
 Named : CanonicalName → Gr → CompiledSrc → Set
 Named f g c = (csName c ≡ f) × (ET.dcGr (csType c) ≡ g)
 
-NamesOK : List CompiledSrc → Set
-NamesOK = AP.AllPairs (λ c c′ → csName c ≢ csName c′)
 
 private
   map-just : ∀ {X Y : Set} {f : X → Y} (r : Maybe X) {h : Y} → Data.Maybe.map f r ≡ just h → Σ X (λ h′ → r ≡ just h′)
@@ -556,6 +547,11 @@ main-graded rs sub-void               k = k
 -- ★ the walk's bodies are the bridge's premises
 module Prog (σ : ISig) where
   open Walk σ using (Bodies)
+
+  -- (plan 0.159 imf-cl) the walk's bodies, their references typed (the table's now-induction)
+  typed-bodies : ∀ (tl : List CompiledSrc) → Bodies tl → TypedBodies σ tl
+  typed-bodies []       _               = tt
+  typed-bodies (c ∷ cs) (b , o , r , _) = typed-bodies cs b , o , r
 
   bodies-graded : ∀ (tl : List CompiledSrc) → NamesOK tl → Bodies tl → ET.GradedBodies tl × ET.SrcsDecl σ tl
   bodies-graded []       _            _           = tt , tt
@@ -715,6 +711,6 @@ bridged : ∀ (m : P.Resolved) (ir : IR ⌊ ST.Unit {0} ⌋ ⌊ ST.Unit {0} ⌋)
         → moduleToIR m ≡ just ir → NamesDistinct (moduleTable m) → moduleTable m ≡ tbl
         → ET.Bridged (moduleSig m) tbl ir
 bridged m ir mi nd te = record
-  { tl = ET.srcOrder EPm.srcs [] ; gb = EPm.gb ; sd = EPm.sd ; mty = EPm.mty ; mpm = EPm.mpm ; mg = EPm.mg ; mf = EPm.mf
+  { tl = ET.srcOrder EPm.srcs [] ; gb = EPm.gb ; sd = EPm.sd ; nd = EPm.names ; tb = Prog.typed-bodies (moduleSig m) (ET.srcOrder EPm.srcs []) EPm.bod ; mty = EPm.mty ; mpm = EPm.mpm ; mg = EPm.mg ; mf = EPm.mf
   ; tbl-eq = trans (sym EPm.tbl-eq) te ; mir = EPm.mir }
   where module EPm = ExprProgram (expr-program m ir mi nd)

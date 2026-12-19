@@ -29,7 +29,7 @@ open import Once.LinCore.Core.Syntax fmt
 open import Once.LinCore.Core.FlatTypes using (Base)
 open import Once.IR.Semantics.Trace using (T)
 open Sig using (info)
-open import Once.LinCore.Image.Universe fmt bw using (ps; tmGot; defsGot; univ; module Univ)
+open import Once.LinCore.Image.Universe fmt bw using (ps; tmGot; defsGot; univ; tabOps; univ⊆tab; module Univ)
 open Univ using (ops)
 
 module _ (D : Sig → Set) where
@@ -118,9 +118,13 @@ module _ (D : Sig → Set) where
   defs-ok (ds ▸ b1 b γ) (od ▸₁ ob) m = either (ps (defsGot ds)) m (defs-ok ds od) (ok-ps ds b ob)
   defs-ok (ds ▸ bω b γ) (od ▸ω ob) m = either (ps (defsGot ds)) m (defs-ok ds od) (ok-ps ds b ob)
 
+  -- (D809) every op of the table: a definition's or the term's
+  table-ok : ∀ {Γ} (ds : Defs Γ) {E A B} (f : Tm Γ E A B) → DefsOK ds → OK f → ∀ {s} → s ∈ tabOps ds f → D s
+  table-ok ds f od of m = either (ps (defsGot ds)) m (defs-ok ds od) (ok-ps ds f of)
+
   -- ★ a program's universe's ops
   univ-ok : ∀ {Γ} (ds : Defs Γ) {E A B} (f : Tm Γ E A B) → DefsOK ds → OK f → ∀ {s} → s ∈ ops (univ ds f) → D s
-  univ-ok ds f od of m = either (ps (defsGot ds)) m (defs-ok ds od) (ok-ps ds f of)
+  univ-ok ds f od of m = table-ok ds f od of (univ⊆tab ds f m)
 
 ------------------------------------------------------------------------
 -- 2. ★ THE BRIDGE'S OPS are its IR's SigOp leaves (and the halting
@@ -144,7 +148,7 @@ import Data.Fin
 open import Once.LinCore.Bridge.Expr.Translate fmt
   using (weakR; splitR; vatR; navR; bindR; eraseR; eraseL⁺; navC; lvNav; pthS; pvar; pcOf; pathRd; pathPU; pu; agree; mpath?;
          apω; dist; cast; appS; bind0; atEmpty; Lfst; Lsnd; Lmorph;
-         Pth; p-var; p-fst; p-snd; p-mfst; p-msnd; Rd; rd-path; rd-int; rd-float; rd-num; rd-pair; rd-coe; rd-app; rd-fold; fdc; fdc-coe; fc; fa-path; fa-coe; FDC; foldOf; PairRd; pr-fst; pr-snd; pairRd?; coeRd; rdw?; rdx?; pth?; Rp; Rt; lentS; scrutL; pairL; scrutA; appL; appR; cp?; CP; cp;
+         Pth; p-var; p-fst; p-snd; p-mfst; p-msnd; Rd; rd-path; rd-int; rd-float; rd-num; rd-pair; rd-coe; rd-app; rd-fold; rd-call; rd-foldA; rd-foldN; rd-closed; FDA; fda; CN; cn-unit; cn-closed; cn-coe; cn-app; foldAt; faRt; Lcn; fdc; fdc-coe; fc; fa-path; fa-coe; FDC; foldOf; PairRd; pr-fst; pr-snd; pairRd?; coeRd; rdw?; rdx?; pth?; Rp; Rt; lentS; scrutL; pairL; scrutA; appL; appR; cp?; CP; cp;
          IsPj; pj-id; pj-fst; pj-snd; PjL; pjl; Arm; arm-map; arm-comp; arm?; splitP; ArmD; armOf)
 open import Once.LinCore.Bridge.Expr.PathUse
   using (LU; whole; onlyL; onlyR; bothLR; _⊑ₗ_; ⊑w; ⊑L; ⊑LB; ⊑R; ⊑RB; ⊑B; PUse; []; _∷_; _+ᵖ_; ⊑none; ⊑just; _⊑ᵖ_;
@@ -370,6 +374,25 @@ module Ops (Σι : ISig) where
     ok-foldOf (fdc-coe _ _ _ (fc {F = F} {A = A} wf alg n)) ra =
       tt , ((tt , tt) , (ok-cast {L} (sym (shapeL n (ty A))) refl (ok-cast {L} (layerEq F wf A) refl tt) , (tt , ok-atEmpty (pu alg) (ok-Lq alg ra))))
 
+    -- (plan 0.159 C10) such a fold into a function, called with its accumulator
+    ok-foldAt : ∀ {m n} {Γ : Ctx m n} {Ψ : Usage n} {A B C : Ty m} {f : S.Expr Γ Ψ (A ST.⇒[ G.mk-kind G.Many G.pure ] (B ST.⇒[ G.mk-kind G.Many G.pure ] C))}
+                (c : FDC f) → DRefs f → OK Dc (foldAt rs c)
+    ok-foldAt c ra = tt , ((ok-foldOf c ra , tt) , tt)
+
+    ok-faRt : ∀ {m n} {Γ : Ctx m n} {Ψ : Usage n} {Φ : PUse Γ} {B C : Ty m} {f : S.Expr Γ Ψ (B ST.⇒[ G.mk-kind G.Many G.pure ] C)} (d : FDA f) (q : pu f ⊑ᵖ Φ)
+            → DRefs f → OK Dc (faRt rs {Γ = Γ} d q)
+    ok-faRt {Γ = Γ} (fda {f = g} {x = x} c (fa-path px)) q (ra , rx) =
+      ok-Rp {Γ = Γ} px (pthS {L = L} px (⊑ᵖ-trans (⊑ᵖ-+ʳ (pu g) (pu x)) q)) (ok-foldAt c ra)
+    ok-faRt {Γ = Γ} (fda {f = g} {x = x} c (fa-coe k vf h px)) q (ra , rx) =
+      ok-Rp {Γ = Γ} px (pthS {L = L} px (⊑ᵖ-trans (⊑ᵖ-+ʳ (pu g) (pu x)) q)) (ok-foldAt c ra)
+
+    -- a term that uses nothing of the context
+    ok-Lcn : ∀ {m n} {Γ : Ctx m n} {Ψ : Usage n} {A : Ty m} {e : S.Expr Γ Ψ A} (d : CN e) → DRefs e → OK Dc (Lcn rs d)
+    ok-Lcn cn-unit       r         = tt
+    ok-Lcn (cn-closed e) r         = ok-atEmpty (pu e) (ok-Lq e r)
+    ok-Lcn (cn-coe p d)  r         = ok-coeL p , ok-Lcn d r
+    ok-Lcn (cn-app c d)  (rf , rx) = tt , ((ok-Lcn c rf , ok-Lcn d rx) , tt)
+
     ok-Rt : ∀ {m n} {Γ : Ctx m n} {Ψ : Usage n} {Φ : PUse Γ} {A : Ty m} {e : S.Expr Γ Ψ A} (d : Rd e) (q : pu e ⊑ᵖ Φ)
           → DRefs e → OK Dc (Rt rs {Γ = Γ} d q)
     ok-Rt {Γ = Γ} (rd-path d) q r = ok-Rp {Γ = Γ} d (pthS {L = L} d q) tt
@@ -391,7 +414,20 @@ module Ops (Σι : ISig) where
       ok-Rp {Γ = Γ} px (pthS {L = L} px (⊑ᵖ-trans (⊑ᵖ-+ʳ (pu f) (pu x)) q)) (ok-foldOf c ra)
     ok-Rt {Γ = Γ} (rd-fold {f = f} {x = x} c (fa-coe k vf h px)) q (ra , rx) =
       ok-Rp {Γ = Γ} px (pthS {L = L} px (⊑ᵖ-trans (⊑ᵖ-+ʳ (pu f) (pu x)) q)) (ok-foldOf c ra)
-
+    -- (plan 0.159 M-Bridge (a)) a named definition applied to a read: its label's call, no op
+    ok-Rt (rd-call {A = A} {B} {f = f} {x = x} (cl-def name) d) q (rf , rx) =
+      ok-callM (rs (bare name) ⌊ A ⌋ ⌊ B ⌋ (grade G.pure)) , ok-Rt d (⊑ᵖ-trans (⊑ᵖ-+ʳ (pu f) (pu x)) q) rx
+    ok-Rt (rd-call {A = A} {B} {f = f} {x = x} (cl-poly name _) d) q (rf , rx) =
+      ok-callM (rs (bare name) ⌊ A ⌋ ⌊ B ⌋ (grade G.pure)) , ok-Rt d (⊑ᵖ-trans (⊑ᵖ-+ʳ (pu f) (pu x)) q) rx
+    ok-Rt (rd-call {f = f} {x = x} (cl-coe name {A′} {B′} {π′} p vf _) d) q (rf , rx) =
+      ok-fnCast (cong ⟪_⟫ (erase-eq p vf)) (ok-callM (rs (bare name) ⌊ A′ ⌋ ⌊ B′ ⌋ (grade π′))) , ok-Rt d (⊑ᵖ-trans (⊑ᵖ-+ʳ (pu f) (pu x)) q) rx
+    ok-Rt (rd-call {f = f} {x = x} (cl-coeC name {A′} {B′} {π′} p vf _) d) q (rf , rx) =
+      ok-fnCast (cong ⟪_⟫ (erase-eq p vf)) (ok-callM (rs (bare name) ⌊ A′ ⌋ ⌊ B′ ⌋ (grade π′))) , ok-Rt d (⊑ᵖ-trans (⊑ᵖ-+ʳ (pu f) (pu x)) q) rx
+    ok-Rt {Γ = Γ} (rd-foldA {f = f} {y = y} c d) q (rf , ry) =
+      ok-faRt {Γ = Γ} c (⊑ᵖ-trans (⊑ᵖ-+ˡ (pu f) (pu y)) q) rf , ok-Rt d (⊑ᵖ-trans (⊑ᵖ-+ʳ (pu f) (pu y)) q) ry
+    ok-Rt {Γ = Γ} (rd-foldN {f = f} {y = y} c d) q (rf , ry) = ok-faRt {Γ = Γ} c (⊑ᵖ-trans (⊑ᵖ-+ˡ (pu f) (pu y)) q) rf , ok-Lcn d ry
+    ok-Rt (rd-closed {f = f} {y = y} c d) q (rf , ry) =
+      (tt , ((ok-Lcn c rf , tt) , tt)) , ok-Rt d (⊑ᵖ-trans (⊑ᵖ-+ʳ (pu f) (pu y)) q) ry
 
     ok-lentS : ∀ {m n} {Γ : Ctx m n} {Ψs : Usage n} {Φ : PUse Γ} {S : Ty m} {s : S.Expr Γ Ψs S} (d : Rd s)
              → DRefs s → OK Dc (lentS rs {Γ = Γ} {Φ = Φ} {s = s} d)
@@ -600,7 +636,8 @@ open import Once.Compile.Main using (EffUU)
 
 module Table (Σι : ISig) where
   open Ops Σι
-  module ET = Once.LinCore.Bridge.Program.Build fmt
+  private
+    module ET = Once.LinCore.Bridge.Program.Build fmt
   open import Once.Spec.Sub using (_<:_; sub-arr; sub-unit; sub-void)
   open import Once.Spec.Type using (Type; _⇒[_]_)
   import Once.Spec.Type as ST
@@ -651,3 +688,9 @@ module Table (Σι : ISig) where
           → ∀ {s} → s ∈ ops (univ (ET.ETProg.defs (ET.exprTable cs)) (ET.mainCore (ET.ETProg.rs (ET.exprTable cs)) pm)) → Dc s
   decl-ok cs ok pm = univ-ok Dc (ET.ETProg.defs (ET.exprTable cs)) (ET.mainCore (ET.ETProg.rs (ET.exprTable cs)) pm)
                              (ok-table cs ok) (ok-main (ET.ETProg.rs (ET.exprTable cs)) pm)
+
+  -- (D809) …every op of its table
+  decl-tab : ∀ cs → ET.SrcsDecl Σι cs → ∀ {T : Type} (pm : T <: EffUU)
+           → ∀ {s} → s ∈ tabOps (ET.ETProg.defs (ET.exprTable cs)) (ET.mainCore (ET.ETProg.rs (ET.exprTable cs)) pm) → Dc s
+  decl-tab cs ok pm = table-ok Dc (ET.ETProg.defs (ET.exprTable cs)) (ET.mainCore (ET.ETProg.rs (ET.exprTable cs)) pm)
+                               (ok-table cs ok) (ok-main (ET.ETProg.rs (ET.exprTable cs)) pm)

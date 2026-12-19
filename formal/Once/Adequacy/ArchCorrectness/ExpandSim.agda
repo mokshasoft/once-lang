@@ -68,15 +68,17 @@ module _ (C : Classes) (small : 3 + count C ≤ rec-size)
   E : AbstractTrace
   E = expand C P
 
-  module _ (sz-alloc : ∀ n k → fetch P n ≡ just (instr-alloc-heap k) → Sz k)
+  module _ (sz-alloc : ∀ n r k → fetch P n ≡ just (instr-alloc-heap r k) → Sz k)
            (sz-free  : ∀ n k → fetch P n ≡ just (instr-free-heap k) → Sz k)
-           (sz-chain : ∀ n k → fetch P n ≡ just (instr-free-chain k) → Sz k)
+           (sz-chain : ∀ n k {cf cl} → fetch P n ≡ just (instr-free-chain k cf cl) → Sz k)
            (img      : ∀ n m → fetch P n ≡ just (instr-ctrl (c-label m)) → ImgL m)
            (jmp-lbl  : ∀ n m → fetch P n ≡ just (instr-ctrl (c-jmp m)) → ImgL m)
            (br-lbl   : ∀ n m → fetch P n ≡ just (instr-ctrl (c-branch-tag-zero m)) → ImgL m)
            (brr-lbl  : ∀ n r z m → fetch P n ≡ just (instr-ctrl (c-branch-reg r z m)) → ImgL m)
            (no-lrec  : ∀ n k r → fetch P n ≡ just (instr-load (s-word (p-rec k)) r) → ⊥)
            (no-srec  : ∀ n k r → fetch P n ≡ just (instr-store r (p-rec k)) → ⊥)
+           -- (no loop holds a free list itself: `AllocExpandDispatch.NoRecI`)
+           (no-list  : ∀ n l → fetch P n ≡ just (instr-list l) → ⊥)
            (em : Emitted P) (snd : Sound P start) where
     private
       module Ev = Once.CCC.Codegen.AllocExpandEvents {FS}
@@ -94,7 +96,8 @@ module _ (C : Classes) (small : 3 + count C ≤ rec-size)
       ; g-em   = λ { {fs} {i} (r , _) f → frame-op-absurd P fs i (RunAt.run-em r) f }
       ; g-ns   = λ { {fs} {i} (r , ns , _) f b′ rsv′ e → ns (start-at-zero P (fpc fs) b′ rsv′ (RunAt.run-em r) (subst (λ j → fetch P (fpc fs) ≡ just j) e f)) }
       ; g-nr   = λ { {fs} {i} _ f → (λ k r e → no-lrec (fpc fs) k r (subst (λ j → fetch P (fpc fs) ≡ just j) e f))
-                                   , (λ k r e → no-srec (fpc fs) k r (subst (λ j → fetch P (fpc fs) ≡ just j) e f)) }
+                                   , (λ k r e → no-srec (fpc fs) k r (subst (λ j → fetch P (fpc fs) ≡ just j) e f))
+                                   , (λ l e → no-list (fpc fs) l (subst (λ j → fetch P (fpc fs) ≡ just j) e f)) }
       ; g-nf   = λ { {fs} {i} (r , _) h f → run-sound r ((h , f) ∷ []) }
       ; g-wf   = λ { (_ , _ , wf , _) → wf }
       ; g-cw   = λ { (_ , _ , _ , cl) → cl }
@@ -114,7 +117,8 @@ module _ (C : Classes) (small : 3 + count C ≤ rec-size)
     S₁ : Once.CCC.Codegen.AllocExpandStart.Start {FS} x
     S₁ = record { s-heap = λ _ → refl ; s-next = refl ; s-free = λ _ → refl ; s-size = λ _ → refl ; s-ret = refl ; s-halt = refl }
 
-    module St = Ev.Start′ C P Sz uniform fits in-range sz-alloc sz-free sz-chain img jmp-lbl br-lbl brr-lbl keeps start b rsv refl refl refl S₁ refl refl G₁
+    private
+      module St = Ev.Start′ C P Sz uniform fits in-range sz-alloc sz-free sz-chain img jmp-lbl br-lbl brr-lbl keeps start b rsv refl refl refl S₁ refl refl G₁
 
     -- ★★ THE ARCH RUNS THE EXPANSION, room-checked, with the program's trace: the
     -- expansion is emitted, its flat run never faults (from the start, through the
@@ -128,5 +132,5 @@ module _ (C : Classes) (small : 3 + count C ≤ rec-size)
                              (Once.CCC.Codegen.AllocExpandLeaves.img-labels {FS} {P} img jmp-lbl br-lbl brr-lbl))) tb (St.sound-start refl refl) shows
       where
         shows : FlatShows FS E start q
-        shows k = let (N , e , c) = fl k ; (m , ee , ec) = St.ev-start N
-                  in m , trans ee e , λ z → Data.Nat.Properties.≤-trans (c z) ec
+        shows k = let (j , kj , N , e , c) = fl k ; (m , ee , ec) = St.ev-start N
+                  in j , kj , m , trans ee e , λ z → Data.Nat.Properties.≤-trans (c z) ec

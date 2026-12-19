@@ -32,7 +32,7 @@ open import Once.LinCore.CoreOpt.Sound fmt ans using (opt-run)
 open import Once.LinCore.CoreOpt.LentPassSound fmt ans using (lent-run)
 open import Once.LinCore.CoreOpt.OpsKept fmt bw using (ops-transfer)
 open import Once.LinCore.CoreOpt.LentOpsKept fmt bw using (lent-transfer)
-open import Once.LinCore.Image.Universe fmt bw using (module Program; module Univ)
+open import Once.LinCore.Image.Universe fmt bw using (tabOps; module Program; module Univ)
 
 opaque
   unfolding coreDefs coreTm
@@ -44,6 +44,6 @@ opaque
 
   -- ★ whatever holds of every op of the program holds of every op after both passes
   core-transfer : ∀ {Γ} (ds : Defs Γ) (f : LTm Γ One One) {D : Sig → Set}
-                → (∀ {s} → s ∈ Univ.ops (Program.U ds f) → D s)
+                → (∀ {s} → s ∈ tabOps ds f → D s)
                 → ∀ {s} → s ∈ Univ.ops (Program.U (coreDefs ds) (coreTm ds f)) → D s
   core-transfer ds f d = lent-transfer (optDefs ds) (opt f) (ops-transfer ds f d)

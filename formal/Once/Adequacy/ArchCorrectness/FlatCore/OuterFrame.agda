@@ -49,6 +49,9 @@ open import Relation.Nullary using (Dec; yes; no)
 open import Relation.Binary.PropositionalEquality.Core using (refl; sym; trans; cong; cong₂; subst)
 
 open import Once.CCC.Machine.SMCore
+open import Once.CCC.Machine.FrameStep {FS} using (p-push; p-keep; p-at)
+import Once.CCC.Machine.PushPop
+private module PP = Once.CCC.Machine.PushPop {FS}
 open AllocState using (frame-slots; saved-frames; current-frame)
 open FrameSemantics FS using (Frame; frame-base; shift-frame; shift-base)
 open import Once.CCC.Machine.Flat
@@ -59,7 +62,7 @@ open import Once.CCC.Machine.FlatStackSlot FS using (SameFrames; module SameFram
 open SameFrames using (sf-slots; sf-saved; sf-cur)
 open import Once.Adequacy.ArchCorrectness.FlatCore.RunContext o FS slot-size word-eq
 open import Once.Adequacy.ArchCorrectness.FlatCore.RunWF o FS slot-size word-eq
-  using (PcView; pv-suc; pv-jump; pv-thunk; pv-ret; pv-start; pv-leave; pv-call; pv-call-fn; pcView)
+  using (PcView; pv-suc; pv-jump; pv-thunk; pv-ret; pv-start; pv-leave; pv-call; pv-call-fn; pv-push; pv-pop; fn-step; pcView)
 open import Once.Adequacy.ArchCorrectness.FlatCore.RunLow o FS slot-size word-eq using (RunLow; mkRunLow)
 
 ------------------------------------------------------------------------
@@ -156,13 +159,17 @@ run-outer prog img = go
           where
             ret : RetPost bb fs → OuterEnds (falloc (do-ret bb (fret fs) fs))
             ret (rp-fault e)           = subst (λ t → OuterEnds (falloc t)) (sym e) ih
-            ret (rp-ret rpc rs req be e) = subst (λ t → OuterEnds (falloc t)) (sym e) (oe-leave (falloc fs) ih)
+            ret (rp-ret rpc rs req _ be e) = subst (λ t → OuterEnds (falloc t)) (sym e) (oe-leave (falloc fs) ih)
         step (pv-call ieq)             = at ieq (call (callView prog fs))
           where
             call : CallPost prog fs → OuterEnds (falloc (do-call prog fs))
             call (cp-fault e)                   = subst (λ t → OuterEnds (falloc t)) (sym e) ih
             call (cp-enter ℓ j hl ce he fe e)   = subst (λ t → OuterEnds (falloc t)) (sym e) (oe-enter (falloc fs) ih)
-        step (pv-call-fn f ieq)        = at ieq (call-at (find-fn prog f))
+        step (pv-call-fn f c)          = subst (λ t → OuterEnds (falloc t)) (sym (fn-step c)) (call-at (find-fn prog f))
+        step (pv-push (p-push {r}))    = PP.push-keeps (λ t → OuterEnds (falloc t)) r fs (λ _ _ → ih) ih
+        step (pv-push (p-keep {r}))    = PP.push-keeps (λ t → OuterEnds (falloc t)) r fs (λ _ _ → ih) ih
+        step (pv-push (p-at {r} {k}))  = PP.push-at-keeps (λ t → OuterEnds (falloc t)) r k fs (λ _ _ → ih) ih ih
+        step (pv-pop r refl)           = PP.pop-keeps (λ t → OuterEnds (falloc t)) r fs (λ _ → oe-leave (falloc fs) ih) ih
 
 -- …at a run context
 run-outer-at : ∀ prog (fs : FlatState) → RunAt prog fs → OuterEnds (falloc fs)

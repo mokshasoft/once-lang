@@ -33,30 +33,25 @@ open import Once.Type using (fits-in-reg?; fits-int; fits-float)
 open import Once.CCC.FrameSemantics using (fs-numerics; fs-ffi)
 open import Once.Semantics.Machine using (module Value)
 open Value using (⟦_⟧)
-open import Data.Bool using (true; false)
+open import Data.Bool using (Bool; true; false)
+open import Once.Arith.CmpOp using (CmpOp; cmp-word)
+open import Once.Spec.Numerics using (TargetNum)
 import Data.Empty
 open import Once.CCC.Machine.Locations using (AtStack; AtDynamic)
 open import Once.CCC.Machine.SMCore
+import Once.CCC.Machine.DropScratch
 open import Once.CCC.Machine.Flat using (module FlatMachine)
 open FlatMachine {FS} using (FlatState; module FlatState)
 open FlatState
 open import Once.CCC.Codegen.AllocExpand
 open Classes
 open import Once.CCC.Codegen.AllocExpandRen {FS} using (ref-of; rhl; rv; rec-loc)
-open import Once.CCC.Codegen.AllocExpandRel {FS} using (Rel; module Rel; Live; Chain)
+open import Once.CCC.Codegen.AllocExpandRel {FS} using (Rel; module Rel; Live; Chain; chain-frame)
 open import Once.CCC.Codegen.AllocExpandStep {FS} using (module L)
 open import Once.CCC.Codegen.AllocExpandPc {FS} using (off)
 
 module _ (C : Classes) (P : AbstractTrace) (Sz : ℕ → Set) where
   open Rel
-
-  -- a chain read through a heap that agrees on its cells
-  chain-frame : ∀ (h h′ : HeapMem FS) σ (bs : List ℕ) v
-              → (∀ b → b ∈ bs → h′ (heap-loc (mkHeapRef b) 0) ≡ h (heap-loc (mkHeapRef b) 0))
-              → Chain h σ bs v → Chain h′ σ bs v
-  chain-frame h h′ σ []       v same c = c
-  chain-frame h h′ σ (b ∷ bs) v same (e , w , hw , c) =
-    e , w , trans (same b (here refl)) hw , chain-frame h h′ σ bs w (λ b′ m → same b′ (there m)) c
 
   -- ★ a step that keeps the allocator and moves on
   core-straight : ∀ {fs gs} (R : Rel C P Sz fs gs) (A B : LocState FS)
@@ -65,35 +60,34 @@ module _ (C : Classes) (P : AbstractTrace) (Sz : ℕ → Set) where
                 → off C 0 P (suc (fpc fs)) ≡ suc (fpc gs)
                 → Rel C P Sz (record fs { floc = A ; fpc = suc (fpc fs) }) (record gs { floc = B ; fpc = suc (fpc gs) })
   core-straight {fs} {gs} R A B LR frame pc = record
-    { ρ = ρ R ; σ = σ R ; lists = lists R
+    { ρ = ρ R ; lists = lists R
     ; r-pc = sym pc
     ; r-ret = r-ret R ; r-link = r-link R
-    ; r-frame = r-frame R ; r-saved = r-saved R ; r-slots = r-slots R ; r-next-slot = r-next-slot R
+    ; r-frame = r-frame R ; r-saved = r-saved R ; r-slots = r-slots R ; r-next-slot = r-next-slot R ; r-marks = r-marks R
     ; r-inj = r-inj R
     ; r-loc = LR
     ; r-clo = r-clo R
     ; r-size = r-size R
-    ; r-below = r-below R ; r-not-σ = r-not-σ R ; r-not-free = r-not-free R
+    ; r-below = r-below R ; r-not-free = r-not-free R
     ; r-heads = heads′
-    ; r-sent = trans (frame (heap-loc (mkHeapRef (σ R)) 0) (λ r lv e → r-not-σ R r lv e)) (r-sent R)
     ; r-nofree = r-nofree R
     ; r-unsized = r-unsized R
-    ; r-rec0 = r-rec0 R ; r-csize = r-csize R ; r-lsize = r-lsize R ; r-lpos = r-lpos R ; r-σpos = r-σpos R
-    ; r-lbelow = r-lbelow R ; r-lσ = r-lσ R ; r-luniq = r-luniq R ; r-lone = r-lone R ; r-σbelow = r-σbelow R ; r-pnext = r-pnext R ; r-pfresh = r-pfresh R ; r-ρbelow = r-ρbelow R }
+    ; r-rec0 = r-rec0 R ; r-csize = r-csize R ; r-lsize = r-lsize R ; r-lpos = r-lpos R
+    ; r-lbelow = r-lbelow R ; r-luniq = r-luniq R ; r-lone = r-lone R ; r-next = r-next R ; r-pnext = r-pnext R ; r-pfresh = r-pfresh R ; r-ρbelow = r-ρbelow R }
     where
       -- the record's words: no live block is renamed to ref 0
       rec-free : ∀ k → LocState.heapMem B (rec-loc k) ≡ LocState.heapMem (floc gs) (rec-loc k)
       rec-free k = frame (rec-loc k) (λ r lv e → Data.Nat.Properties.<-irrefl (sym e) (proj₁ (r-below R r lv)))
       heads′ : ∀ c → c < count C → Σ (StoredValue FS) λ v → LocState.heapMem B (rec-loc (head-word c)) ≡ just v
-                                                         × Chain (LocState.heapMem B) (σ R) (lists R c) v
+                                                         × Chain (LocState.heapMem B) (lists R c) v
       heads′ c c< = hd (r-heads R c c<)
         where
           hd : (Σ (StoredValue FS) λ v → LocState.heapMem (floc gs) (rec-loc (head-word c)) ≡ just v
-                                     × Chain (LocState.heapMem (floc gs)) (σ R) (lists R c) v)
+                                     × Chain (LocState.heapMem (floc gs)) (lists R c) v)
              → Σ (StoredValue FS) λ v → LocState.heapMem B (rec-loc (head-word c)) ≡ just v
-                                     × Chain (LocState.heapMem B) (σ R) (lists R c) v
+                                     × Chain (LocState.heapMem B) (lists R c) v
           hd (v , e , ch) = v , trans (rec-free (head-word c)) e
-                          , chain-frame (LocState.heapMem (floc gs)) (LocState.heapMem B) (σ R) (lists R c) v
+                          , chain-frame (LocState.heapMem (floc gs)) (LocState.heapMem B) (lists R c) v
                               (λ b m → frame (heap-loc (mkHeapRef b) 0) (λ r lv e′ → r-not-free R r c b lv m e′)) ch
 
   ------------------------------------------------------------------------
@@ -447,6 +441,7 @@ module _ (C : Classes) (P : AbstractTrace) (Sz : ℕ → Set) where
       m-saved : AllocState.saved-frames (falloc gs′) ≡ AllocState.saved-frames (falloc fs′)
       m-slots : AllocState.frame-slots (falloc gs′) ≡ AllocState.frame-slots (falloc fs′)
       m-nslot : AllocState.next-slot (falloc gs′) ≡ AllocState.next-slot (falloc fs′)
+      m-marks : AllocState.marks (falloc gs′) ≡ AllocState.marks (falloc fs′)
       -- the heaps' counters, sizes and frees as they were
       m-nextP : AllocState.next-heap-ref (falloc fs′) ≡ AllocState.next-heap-ref (falloc fs)
       m-freeP : ∀ r → AllocState.freed (falloc fs′) r ≡ AllocState.freed (falloc fs) r
@@ -462,26 +457,24 @@ module _ (C : Classes) (P : AbstractTrace) (Sz : ℕ → Set) where
            → (∀ q → (∀ r → Live (falloc fs) r → ¬ ρ R r ≡ ref-of q) → LocState.heapMem (floc gs′) q ≡ LocState.heapMem (floc gs) q)
            → Rel C P Sz fs′ gs′
   core-gen {fs} {gs} {fs′} {gs′} R M LR clo frame = record
-    { ρ = ρ R ; σ = σ R ; lists = lists R
+    { ρ = ρ R ; lists = lists R
     ; r-pc = m-pc M ; r-ret = m-ret M ; r-link = m-link M
-    ; r-frame = m-frame M ; r-saved = m-saved M ; r-slots = m-slots M ; r-next-slot = m-nslot M
+    ; r-frame = m-frame M ; r-saved = m-saved M ; r-slots = m-slots M ; r-next-slot = m-nslot M ; r-marks = m-marks M
     ; r-inj = λ r r′ l l′ → r-inj R r r′ (to r l) (to r′ l′)
     ; r-loc = lrel-conv to fro LR
     ; r-clo = clo
     ; r-size = λ r lt → subst₂ _≤_ (sym (m-sizeP M r)) (sym (m-sizeE M (ρ R r))) (r-size R r (subst (r <_) (m-nextP M) lt))
     ; r-below = λ r l → let b = r-below R r (to r l) in proj₁ b , subst (ρ R r <_) (sym (m-nextE M)) (proj₂ b)
-    ; r-not-σ = λ r l → r-not-σ R r (to r l)
     ; r-not-free = λ r c b l → r-not-free R r c b (to r l)
     ; r-heads = heads′
-    ; r-sent = trans (frame (heap-loc (mkHeapRef (σ R)) 0) (λ r lv e → r-not-σ R r lv e)) (r-sent R)
     ; r-nofree = λ r → trans (m-freeE M r) (r-nofree R r)
     ; r-unsized = λ r le → trans (m-sizeP M r) (r-unsized R r (subst (_≤ r) (m-nextP M) le))
     ; r-rec0 = trans (m-sizeP M 0) (r-rec0 R)
     ; r-csize = λ r l → subst₂ (λ a b → bsz C a ≤ b) (sym (m-sizeP M r)) (sym (m-sizeE M (ρ R r))) (r-csize R r (to r l))
     ; r-lsize = λ c b m k z e → subst (bsz C k ≤_) (sym (m-sizeE M b)) (r-lsize R c b m k z e)
-    ; r-lpos = r-lpos R ; r-σpos = r-σpos R
-    ; r-lbelow = λ c b m → subst (b <_) (sym (m-nextE M)) (r-lbelow R c b m) ; r-lσ = r-lσ R ; r-luniq = r-luniq R ; r-lone = r-lone R
-    ; r-σbelow = subst (σ R <_) (sym (m-nextE M)) (r-σbelow R) ; r-pnext = subst (0 <_) (sym (m-nextP M)) (r-pnext R)
+    ; r-lpos = r-lpos R
+    ; r-lbelow = λ c b m → subst (b <_) (sym (m-nextE M)) (r-lbelow R c b m) ; r-luniq = r-luniq R ; r-lone = r-lone R
+    ; r-next = subst (0 <_) (sym (m-nextE M)) (r-next R) ; r-pnext = subst (0 <_) (sym (m-nextP M)) (r-pnext R)
     ; r-pfresh = λ r le → trans (m-freeP M r) (r-pfresh R r (subst (_≤ r) (m-nextP M) le))
     ; r-ρbelow = λ r lt → subst (ρ R r <_) (sym (m-nextE M)) (r-ρbelow R r (subst (r <_) (m-nextP M) lt)) }
     where
@@ -492,15 +485,15 @@ module _ (C : Classes) (P : AbstractTrace) (Sz : ℕ → Set) where
       rec-free : ∀ k → LocState.heapMem (floc gs′) (rec-loc k) ≡ LocState.heapMem (floc gs) (rec-loc k)
       rec-free k = frame (rec-loc k) (λ r lv e → Data.Nat.Properties.<-irrefl (sym e) (proj₁ (r-below R r lv)))
       heads′ : ∀ c → c < count C → Σ (StoredValue FS) λ v → LocState.heapMem (floc gs′) (rec-loc (head-word c)) ≡ just v
-                                                         × Chain (LocState.heapMem (floc gs′)) (σ R) (lists R c) v
+                                                         × Chain (LocState.heapMem (floc gs′)) (lists R c) v
       heads′ c c< = hd (r-heads R c c<)
         where
           hd : (Σ (StoredValue FS) λ v → LocState.heapMem (floc gs) (rec-loc (head-word c)) ≡ just v
-                                     × Chain (LocState.heapMem (floc gs)) (σ R) (lists R c) v)
+                                     × Chain (LocState.heapMem (floc gs)) (lists R c) v)
              → Σ (StoredValue FS) λ v → LocState.heapMem (floc gs′) (rec-loc (head-word c)) ≡ just v
-                                     × Chain (LocState.heapMem (floc gs′)) (σ R) (lists R c) v
+                                     × Chain (LocState.heapMem (floc gs′)) (lists R c) v
           hd (v , e , ch) = v , trans (rec-free (head-word c)) e
-                          , chain-frame (LocState.heapMem (floc gs)) (LocState.heapMem (floc gs′)) (σ R) (lists R c) v
+                          , chain-frame (LocState.heapMem (floc gs)) (LocState.heapMem (floc gs′)) (lists R c) v
                               (λ b m → frame (heap-loc (mkHeapRef b) 0) (λ r lv e′ → r-not-free R r c b lv m e′)) ch
 
   -- the moves of a step that only advances the pc
@@ -517,6 +510,7 @@ module _ (C : Classes) (P : AbstractTrace) (Sz : ℕ → Set) where
     ; m-saved = trans (cong AllocState.saved-frames ag) (trans (r-saved R) (cong AllocState.saved-frames (sym af)))
     ; m-slots = trans (cong AllocState.frame-slots ag) (trans (r-slots R) (cong AllocState.frame-slots (sym af)))
     ; m-nslot = trans (cong AllocState.next-slot ag) (trans (r-next-slot R) (cong AllocState.next-slot (sym af)))
+    ; m-marks = trans (cong AllocState.marks ag) (trans (r-marks R) (cong AllocState.marks (sym af)))
     ; m-nextP = cong AllocState.next-heap-ref af ; m-freeP = λ r → cong (λ a → AllocState.freed a r) af
     ; m-sizeP = λ r → cong (λ a → AllocState.block-size a r) af
     ; m-nextE = cong AllocState.next-heap-ref ag ; m-freeE = λ r → cong (λ a → AllocState.freed a r) ag
@@ -551,7 +545,7 @@ module _ (C : Classes) (P : AbstractTrace) (Sz : ℕ → Set) where
              → Rel C P Sz (flat-exec-instr (instr-ctrl c-leave) P fs) (flat-exec-instr (instr-ctrl c-leave) E gs)
   step-leave {fs} {gs} R f =
     core-gen R (record { m-pc = r-pc R ; m-ret = r-ret R ; m-link = r-link R ; m-frame = r-frame R ; m-saved = r-saved R
-                       ; m-slots = r-slots R ; m-nslot = r-next-slot R
+                       ; m-slots = r-slots R ; m-nslot = r-next-slot R ; m-marks = r-marks R
                        ; m-nextP = refl ; m-freeP = λ _ → refl ; m-sizeP = λ _ → refl
                        ; m-nextE = refl ; m-freeE = λ _ → refl ; m-sizeE = λ _ → refl })
       (halt-loc R true) (r-clo R) (λ q _ → refl)
@@ -569,13 +563,13 @@ module _ (C : Classes) (P : AbstractTrace) (Sz : ℕ → Set) where
   -- the moves of a jump to a mapped pc (or of nothing but a halt)
   moves-at : ∀ {fs gs} (R : Rel C P Sz fs gs) pc′ → Moves fs gs (record fs { fpc = pc′ }) (record gs { fpc = off C 0 P pc′ })
   moves-at R pc′ = record { m-pc = refl ; m-ret = r-ret R ; m-link = r-link R ; m-frame = r-frame R ; m-saved = r-saved R
-                          ; m-slots = r-slots R ; m-nslot = r-next-slot R
+                          ; m-slots = r-slots R ; m-nslot = r-next-slot R ; m-marks = r-marks R
                           ; m-nextP = refl ; m-freeP = λ _ → refl ; m-sizeP = λ _ → refl
                           ; m-nextE = refl ; m-freeE = λ _ → refl ; m-sizeE = λ _ → refl }
 
   moves-stay : ∀ {fs gs} (R : Rel C P Sz fs gs) (A B : LocState FS) → Moves fs gs (record fs { floc = A }) (record gs { floc = B })
   moves-stay R A B = record { m-pc = r-pc R ; m-ret = r-ret R ; m-link = r-link R ; m-frame = r-frame R ; m-saved = r-saved R
-                            ; m-slots = r-slots R ; m-nslot = r-next-slot R
+                            ; m-slots = r-slots R ; m-nslot = r-next-slot R ; m-marks = r-marks R
                             ; m-nextP = refl ; m-freeP = λ _ → refl ; m-sizeP = λ _ → refl
                             ; m-nextE = refl ; m-freeE = λ _ → refl ; m-sizeE = λ _ → refl }
 
@@ -590,7 +584,7 @@ module _ (C : Classes) (P : AbstractTrace) (Sz : ℕ → Set) where
   step-jmp {fs} {gs} R l pe f =
     subst (λ m → Rel C P Sz (do-jump (find-label P l) fs) (do-jump m gs)) (sym (fl-exp C 0 P l 0 pe)) (jump-rel R (find-label P l))
 
-  open FlatMachine {FS} using (polar; reg-test; tag-test; flat-read-tag; flat-read-at; do-branch-test; do-branch; do-branch-at; flat-fault)
+  open FlatMachine {FS} using (polar; reg-test; opnds-fit; tag-test; flat-read-tag; flat-read-at; do-branch-test; do-branch; do-branch-at; flat-fault)
 
   -- the renaming keeps a value's tag test
   tag-rv : ∀ (ρ′ : ℕ → ℕ) mv → tag-test (Data.Maybe.map (rv ρ′) mv) ≡ tag-test mv
@@ -655,26 +649,6 @@ module _ (C : Classes) (P : AbstractTrace) (Sz : ℕ → Set) where
           br false = core-gen R (moves-next R _ _ (next-pc R (instr-ctrl (c-branch-tag-zero l)) f refl) refl refl refl refl refl refl refl refl)
                        (r-loc R) (r-clo R) (λ q _ → refl)
 
-  -- D629: a register's test, the tag branch's shape (the register's word the renamed one, its test the same)
-  step-branch-reg : ∀ {fs gs} (R : Rel C P Sz fs gs) r z l → ImgL l → fetch P (fpc fs) ≡ just (instr-ctrl (c-branch-reg r z l))
-                  → LocState.faulted (floc (flat-exec-instr (instr-ctrl (c-branch-reg r z l)) P fs)) ≡ false
-                  → Rel C P Sz (flat-exec-instr (instr-ctrl (c-branch-reg r z l)) P fs) (flat-exec-instr (instr-ctrl (c-branch-reg r z l)) E gs)
-  step-branch-reg {fs} {gs} R r z l pe f nf =
-    subst (λ m → Rel C P Sz (do-branch-test (polar z (reg-test (floc fs) r)) l P fs) (do-branch-test (polar z m) l E gs))
-          (sym (trans (cong (λ x → ifRd x (tag-test (just (readReg (LocState.regs (floc gs)) r)))) (cong (Data.Bool._∧_ (regIn FS r)) (L.LRel.l-ok (r-loc R) r)))
-                      (ifRd-cong (regIn FS r Data.Bool.∧ reg-ok (LocState.regs (floc fs)) r)
-                         (λ t → trans (cong (λ v → tag-test (just v)) (L.LRel.l-regs (r-loc R) r (∧r (regIn FS r) _ t)))
-                                      (tag-rv (ρ R) (just (readReg (LocState.regs (floc fs)) r)))))))
-          (go (polar z (reg-test (floc fs) r)) nf)
-    where
-      br : ∀ b′ → Rel C P Sz (do-branch b′ l P fs) (do-branch b′ l E gs)
-      br true  = subst (λ m → Rel C P Sz (do-jump (find-label P l) fs) (do-jump m gs)) (sym (fl-exp C 0 P l 0 pe)) (jump-rel R (find-label P l))
-      br false = core-gen R (moves-next R _ _ (next-pc R (instr-ctrl (c-branch-reg r z l)) f refl) refl refl refl refl refl refl refl refl)
-                   (r-loc R) (r-clo R) (λ q _ → refl)
-      go : ∀ mb → LocState.faulted (floc (do-branch-test mb l P fs)) ≡ false → Rel C P Sz (do-branch-test mb l P fs) (do-branch-test mb l E gs)
-      go nothing  ()
-      go (just b) _ = br b
-
   ------------------------------------------------------------------------
   -- Entries, calls and returns
   ------------------------------------------------------------------------
@@ -707,7 +681,7 @@ module _ (C : Classes) (P : AbstractTrace) (Sz : ℕ → Set) where
   step-entry {fs} {gs} R e b f =
     core-gen R
       (record { m-pc = trans (sym (next-pc R (instr-ctrl (c-entry e b)) f refl)) refl ; m-ret = r-ret R ; m-link = refl
-              ; m-frame = cong (λ c → FrameSemantics.shift-frame FS c b) (r-frame R) ; m-saved = r-saved R ; m-slots = refl ; m-nslot = r-next-slot R
+              ; m-frame = cong (λ c → FrameSemantics.shift-frame FS c b) (r-frame R) ; m-saved = r-saved R ; m-slots = refl ; m-nslot = r-next-slot R ; m-marks = r-marks R
               ; m-nextP = refl ; m-freeP = λ _ → refl ; m-sizeP = λ _ → refl
               ; m-nextE = refl ; m-freeE = λ _ → refl ; m-sizeE = λ _ → refl })
       (subst (λ c → L.LRel (ρ R) (Live (falloc fs)) (r-inj R)
@@ -731,7 +705,7 @@ module _ (C : Classes) (P : AbstractTrace) (Sz : ℕ → Set) where
     core-gen R
       (record { m-pc = refl ; m-ret = cong₂ _∷_ (sym pc) (r-ret R) ; m-link = cong just (sym pc)
               ; m-frame = cong (λ c → FrameSemantics.shift-frame FS c 1) (r-frame R) ; m-saved = cong₂ _∷_ (cong₂ _,_ (r-frame R) (r-slots R)) (r-saved R)
-              ; m-slots = refl ; m-nslot = r-next-slot R
+              ; m-slots = refl ; m-nslot = r-next-slot R ; m-marks = cong (true ∷_) (r-marks R)
               ; m-nextP = refl ; m-freeP = λ _ → refl ; m-sizeP = λ _ → refl
               ; m-nextE = refl ; m-freeE = λ _ → refl ; m-sizeE = λ _ → refl })
       (r-loc R) (r-clo R) (λ q _ → refl)
@@ -802,6 +776,51 @@ module _ (C : Classes) (P : AbstractTrace) (Sz : ℕ → Set) where
       go []             = ec , es , esl
       go ((f , b) ∷ fs′) = refl , refl , refl
 
+  -- …and the rest of the allocator as it was
+  next-leave : ∀ al → AllocState.next-heap-ref (leave-frame al) ≡ AllocState.next-heap-ref al
+  next-leave al = go (AllocState.saved-frames al)
+    where
+      go : ∀ sv → AllocState.next-heap-ref (leave-frame-aux sv al) ≡ AllocState.next-heap-ref al
+      go []      = refl
+      go (_ ∷ _) = refl
+  nslot-leave : ∀ al → AllocState.next-slot (leave-frame al) ≡ AllocState.next-slot al
+  nslot-leave al = go (AllocState.saved-frames al)
+    where
+      go : ∀ sv → AllocState.next-slot (leave-frame-aux sv al) ≡ AllocState.next-slot al
+      go []      = refl
+      go (_ ∷ _) = refl
+  free-leave : ∀ al r → AllocState.freed (leave-frame al) r ≡ AllocState.freed al r
+  free-leave al r = go (AllocState.saved-frames al)
+    where
+      go : ∀ sv → AllocState.freed (leave-frame-aux sv al) r ≡ AllocState.freed al r
+      go []      = refl
+      go (_ ∷ _) = refl
+  size-leave : ∀ al r → AllocState.block-size (leave-frame al) r ≡ AllocState.block-size al r
+  size-leave al r = go (AllocState.saved-frames al)
+    where
+      go : ∀ sv → AllocState.block-size (leave-frame-aux sv al) r ≡ AllocState.block-size al r
+      go []      = refl
+      go (_ ∷ _) = refl
+
+  -- the moves of a step that leaves a frame (a return, a pop)
+  leave-moves : ∀ {fs gs} (R : Rel C P Sz fs gs) {A B : LocState FS} {pf pg rf rg}
+              → pg ≡ off C 0 P pf → rg ≡ map (off C 0 P) rf
+              → Moves fs gs (record fs { floc = A ; falloc = leave-frame (falloc fs) ; fpc = pf ; fret = rf })
+                            (record gs { floc = B ; falloc = leave-frame (falloc gs) ; fpc = pg ; fret = rg })
+  leave-moves {fs} {gs} R ep er = record
+    { m-pc = ep ; m-ret = er ; m-link = r-link R
+    ; m-frame = proj₁ lf ; m-saved = proj₁ (proj₂ lf) ; m-slots = proj₂ (proj₂ lf)
+    ; m-nslot = trans (nslot-leave (falloc gs)) (trans (r-next-slot R) (sym (nslot-leave (falloc fs))))
+    ; m-marks = marks-leave (AllocState.saved-frames (falloc fs)) (AllocState.saved-frames (falloc gs)) (r-saved R)
+    ; m-nextP = next-leave (falloc fs) ; m-freeP = free-leave (falloc fs) ; m-sizeP = size-leave (falloc fs)
+    ; m-nextE = next-leave (falloc gs) ; m-freeE = free-leave (falloc gs) ; m-sizeE = size-leave (falloc gs) }
+    where
+      -- (the marks go with the saved frames, which the two runs agree on)
+      marks-leave : ∀ sv sv′ → sv′ ≡ sv → AllocState.marks (leave-frame-aux sv′ (falloc gs)) ≡ AllocState.marks (leave-frame-aux sv (falloc fs))
+      marks-leave []      .[]      refl = r-marks R
+      marks-leave (_ ∷ _) .(_ ∷ _) refl = cong (FlatMachine.under {FS}) (r-marks R)
+      lf = leave-fr (falloc fs) (falloc gs) (r-saved R) (r-frame R) (r-slots R)
+
   step-ret : ∀ {fs gs} (R : Rel C P Sz fs gs) b → fetch P (fpc fs) ≡ just (instr-ctrl (c-ret b))
            → Rel C P Sz (flat-exec-instr (instr-ctrl (c-ret b)) P fs) (flat-exec-instr (instr-ctrl (c-ret b)) E gs)
   step-ret {fs} {gs} R b f =
@@ -810,43 +829,16 @@ module _ (C : Classes) (P : AbstractTrace) (Sz : ℕ → Set) where
       go : ∀ rs → fret fs ≡ rs → Rel C P Sz (do-ret b rs fs) (do-ret b (map (off C 0 P) rs) gs)
       go []           _ = fault-rel R
       go (pc′ ∷ rest) _ =
-        subst (λ bb → Rel C P Sz (ret-land (b Data.Nat.≡ᵇ AllocState.frame-slots (falloc fs)) pc′ rest fs)
+        subst (λ bb → Rel C P Sz (ret-land (gate (falloc fs)) pc′ rest fs)
                               (ret-land bb (off C 0 P pc′) (map (off C 0 P) rest) gs))
-              (sym (cong (b Data.Nat.≡ᵇ_) (r-slots R))) (land (b Data.Nat.≡ᵇ AllocState.frame-slots (falloc fs)))
+              (sym (cong₂ (λ m n → FlatMachine.by-call {FS} m Data.Bool.∧ (b Data.Nat.≡ᵇ n)) (r-marks R) (r-slots R))) (land (gate (falloc fs)))
         where
-          lf = leave-fr (falloc fs) (falloc gs) (r-saved R) (r-frame R) (r-slots R)
+          gate : AllocState {FS} → Bool
+          gate al = FlatMachine.by-call {FS} (AllocState.marks al) Data.Bool.∧ (b Data.Nat.≡ᵇ AllocState.frame-slots al)
           land : ∀ bb → Rel C P Sz (ret-land bb pc′ rest fs) (ret-land bb (off C 0 P pc′) (map (off C 0 P) rest) gs)
           land true  = core-gen R
-            (record { m-pc = refl ; m-ret = refl ; m-link = r-link R
-                    ; m-frame = proj₁ lf ; m-saved = proj₁ (proj₂ lf) ; m-slots = proj₂ (proj₂ lf) ; m-nslot = nslot
-                    ; m-nextP = next-leave (falloc fs) ; m-freeP = free-leave (falloc fs) ; m-sizeP = size-leave (falloc fs)
-                    ; m-nextE = next-leave (falloc gs) ; m-freeE = free-leave (falloc gs) ; m-sizeE = size-leave (falloc gs) })
+            (leave-moves R refl refl)
             (r-loc R) (r-clo R) (λ q _ → refl)
-            where
-              nslot : AllocState.next-slot (leave-frame (falloc gs)) ≡ AllocState.next-slot (leave-frame (falloc fs))
-              nslot = trans (ns (AllocState.saved-frames (falloc gs)) (falloc gs)) (trans (r-next-slot R) (sym (ns (AllocState.saved-frames (falloc fs)) (falloc fs))))
-                where
-                  ns : ∀ sv al → AllocState.next-slot (leave-frame-aux sv al) ≡ AllocState.next-slot al
-                  ns []      al = refl
-                  ns (_ ∷ _) al = refl
-              next-leave : ∀ al → AllocState.next-heap-ref (leave-frame al) ≡ AllocState.next-heap-ref al
-              next-leave al = nl (AllocState.saved-frames al)
-                where
-                  nl : ∀ sv → AllocState.next-heap-ref (leave-frame-aux sv al) ≡ AllocState.next-heap-ref al
-                  nl []      = refl
-                  nl (_ ∷ _) = refl
-              free-leave : ∀ al r → AllocState.freed (leave-frame al) r ≡ AllocState.freed al r
-              free-leave al r = fl (AllocState.saved-frames al)
-                where
-                  fl : ∀ sv → AllocState.freed (leave-frame-aux sv al) r ≡ AllocState.freed al r
-                  fl []      = refl
-                  fl (_ ∷ _) = refl
-              size-leave : ∀ al r → AllocState.block-size (leave-frame al) r ≡ AllocState.block-size al r
-              size-leave al r = sl (AllocState.saved-frames al)
-                where
-                  sl : ∀ sv → AllocState.block-size (leave-frame-aux sv al) r ≡ AllocState.block-size al r
-                  sl []      = refl
-                  sl (_ ∷ _) = refl
           land false = fault-rel R
 
   open FlatMachine {FS} using (do-nz)
@@ -912,6 +904,75 @@ module _ (C : Classes) (P : AbstractTrace) (Sz : ℕ → Set) where
       go (SV-Ptr (AtDynamic _))  _ = flt
       go (SV-Code _) _ = flt
 
+  -- (plan 0.159) `out-z`: the tag flipped; its gate (Output written, a word) the same on both sides, the
+  -- flipped tag a constant the renaming keeps
+  private
+    z-rv : ∀ (ρ′ : ℕ → ℕ) (v : StoredValue FS) → sv-z (rv ρ′ v) ≡ sv-z v
+    z-rv ρ′ (SV-Lit Once.Type.fits-int _)   = refl
+    z-rv ρ′ (SV-Lit Once.Type.fits-float _) = refl
+    z-rv ρ′ (SV-Tag _)  = refl
+    z-rv ρ′ (SV-Ptr (AtStack _ _)) = refl
+    z-rv ρ′ (SV-Ptr (AtDynamic _)) = refl
+    z-rv ρ′ (SV-Code _) = refl
+
+    z-fix : ∀ (ρ′ : ℕ → ℕ) (v : StoredValue FS) → rv ρ′ (sv-z v) ≡ sv-z v
+    z-fix ρ′ (SV-Lit Once.Type.fits-int _)   = refl
+    z-fix ρ′ (SV-Lit Once.Type.fits-float _) = refl
+    z-fix ρ′ (SV-Tag _)  = refl
+    z-fix ρ′ (SV-Ptr _)  = refl
+    z-fix ρ′ (SV-Code _) = refl
+
+    -- (its domain, a tag or an `Int` word, a constant the renaming keeps)
+    z-rvd : ∀ (ρ′ : ℕ → ℕ) (v : StoredValue FS) → FlatMachine.z-dom {FS} (rv ρ′ v) ≡ FlatMachine.z-dom {FS} v
+    z-rvd ρ′ (SV-Lit Once.Type.fits-int _)   = refl
+    z-rvd ρ′ (SV-Lit Once.Type.fits-float _) = refl
+    z-rvd ρ′ (SV-Tag _)  = refl
+    z-rvd ρ′ (SV-Ptr (AtStack _ _)) = refl
+    z-rvd ρ′ (SV-Ptr (AtDynamic _)) = refl
+    z-rvd ρ′ (SV-Code _) = refl
+
+    ∧-l : ∀ {a b} → Data.Bool._∧_ a b ≡ true → a ≡ true
+    ∧-l {true}  e = refl
+    ∧-l {false} ()
+
+    ∧-r : ∀ {a b} → Data.Bool._∧_ a b ≡ true → b ≡ true
+    ∧-r {true}  e = e
+    ∧-r {false} ()
+
+    gate-of : ∀ (i : AbstractInstr) (fs′ : FlatState) b → FlatMachine.gate-ok {FS} i (floc fs′) (falloc fs′) ≡ b
+            → LocState.faulted (floc (straight-at b i fs′)) ≡ false → FlatMachine.gate-ok {FS} i (floc fs′) (falloc fs′) ≡ true
+    gate-of i fs′ true  e _ = e
+    gate-of i fs′ false e ()
+
+  step-z : ∀ {fs gs} (R : Rel C P Sz fs gs) → fetch P (fpc fs) ≡ just (instr-reg-op out-z)
+         → LocState.faulted (floc (flat-exec-instr (instr-reg-op out-z) P fs)) ≡ false
+         → Rel C P Sz (flat-exec-instr (instr-reg-op out-z) P fs) (flat-exec-instr (instr-reg-op out-z) E gs)
+  step-z {fs} {gs} R f nf =
+    let og  = gate-of (instr-reg-op out-z) fs (Data.Bool._∧_ (Registers.out-ok (LocState.regs (floc fs))) (FlatMachine.z-dom {FS} (Registers.output (LocState.regs (floc fs))))) refl nf
+        oo  = ∧-l og
+        oog = nz-both (trans (L.LRel.l-ok (r-loc R) Output) oo)
+                (trans (cong (FlatMachine.z-dom {FS}) (L.LRel.l-regs (r-loc R) Output oo)) (trans (z-rvd (ρ R) (readReg (LocState.regs (floc fs)) Output)) (∧-r og)))
+    in subst₂ (Rel C P Sz) (sym (FlatMachine.straight-pass {FS} (instr-reg-op out-z) fs og)) (sym (FlatMachine.straight-pass {FS} (instr-reg-op out-z) gs oog))
+         (core-straight R _ _
+           (subst (λ u → L.LRel (ρ R) (Live (falloc fs)) (r-inj R) (exec-reg-op out-z (floc fs))
+                           (record (floc gs) { regs = writeReg (LocState.regs (floc gs)) Output u }))
+                  (sym (trans (cong sv-z (L.LRel.l-regs (r-loc R) Output oo)) (z-rv (ρ R) (readReg (LocState.regs (floc fs)) Output))))
+                  (L.const-rel (ρ R) (Live (falloc fs)) (r-inj R) (sv-z (readReg (LocState.regs (floc fs)) Output)) (z-fix (ρ R) (readReg (LocState.regs (floc fs)) Output)) (r-loc R)))
+           (λ q _ → refl) (next-pc R (instr-reg-op out-z) f refl))
+
+  -- (plan 0.159) the ghost drop: the same drop on both sides keeps the relation
+  step-dead : ∀ {fs gs} (R : Rel C P Sz fs gs) d → fetch P (fpc fs) ≡ just (instr-reg-op (r-dead d))
+            → Rel C P Sz (flat-exec-instr (instr-reg-op (r-dead d)) P fs) (flat-exec-instr (instr-reg-op (r-dead d)) E gs)
+  step-dead {fs} {gs} R d f =
+    core-straight R _ _
+      (record { l-regs = λ r t → trans (Once.CCC.Machine.DropScratch.drop-read d (LocState.regs (floc gs)) r)
+                                   (trans (L.LRel.l-regs (r-loc R) r (Once.CCC.Machine.DropScratch.drop-ok-true d (LocState.regs (floc fs)) r t))
+                                          (cong (rv (ρ R)) (sym (Once.CCC.Machine.DropScratch.drop-read d (LocState.regs (floc fs)) r))))
+              ; l-stack = L.LRel.l-stack (r-loc R) ; l-heap = L.LRel.l-heap (r-loc R) ; l-live = L.LRel.l-live (r-loc R)
+              ; l-halt = L.LRel.l-halt (r-loc R) ; l-fault = L.LRel.l-fault (r-loc R) ; l-left = L.LRel.l-left (r-loc R) ; l-log = L.LRel.l-log (r-loc R)
+              ; l-ok = Once.CCC.Machine.DropScratch.drop-ok-cong d (LocState.regs (floc gs)) (LocState.regs (floc fs)) (L.LRel.l-ok (r-loc R)) })
+      (λ q _ → refl) (next-pc R (instr-reg-op (r-dead d)) f refl)
+
   ------------------------------------------------------------------------
   -- ★ D635/D639: a register SigOp. Its operand words are the renamed ones (it passed its gate: each is
   -- there), a renamed word decodes alike, and its answer is a literal.
@@ -937,10 +998,12 @@ module _ (C : Classes) (P : AbstractTrace) (Sz : ℕ → Set) where
     OpOk s₀ []               = ⊤
     OpOk s₀ (ro-reg r ∷ os)  = OpOk s₀ os
     OpOk s₀ (ro-at r k ∷ os) = reg-ok (LocState.regs s₀) r ≡ true × OpOk s₀ os
+    OpOk s₀ (ro-lit n ∷ os)  = OpOk s₀ os
 
     gated-rel : ∀ {fs gs} (R : Rel C P Sz fs gs) as → OpOk (floc fs) as → opnds-gated (falloc gs) (floc gs) as ≡ opnds-gated (falloc fs) (floc fs) as
     gated-rel R []               _ = refl
     gated-rel R (ro-reg r ∷ os)  ok = gated-rel R os ok
+    gated-rel R (ro-lit n ∷ os)  ok = gated-rel R os ok
     gated-rel R (ro-at r k ∷ os) (okr , ok) =
       cong₂ Data.Bool._∧_ (trans (cong present (gate-is R r k okr)) (present-map (rloc (ρ R)) _)) (gated-rel R os ok)
 
@@ -1015,6 +1078,7 @@ module _ (C : Classes) (P : AbstractTrace) (Sz : ℕ → Set) where
     ops-ok : ∀ (s₀ : LocState FS) as {ws} → opndWords s₀ as ≡ just ws → OpOk s₀ as
     ops-ok s₀ []               e = tt
     ops-ok s₀ (ro-reg r ∷ os)  e = ops-ok s₀ os (proj₁ (proj₂ (proj₂ (proj₂ (consW-just e)))))
+    ops-ok s₀ (ro-lit n ∷ os)  e = ops-ok s₀ os (proj₁ (proj₂ (proj₂ (proj₂ (consW-just e)))))
     ops-ok s₀ (ro-at r k ∷ os) e =
       rd-ok s₀ r (ifRd-t (regRd s₀ r) _ (proj₁ (proj₂ (proj₂ (consW-just e))))) , ops-ok s₀ os (proj₁ (proj₂ (proj₂ (proj₂ (consW-just e)))))
 
@@ -1034,6 +1098,7 @@ module _ (C : Classes) (P : AbstractTrace) (Sz : ℕ → Set) where
     ifRd-rel false .false m m′ refl k ()
 
     word-rel : ∀ o {w} → opndWord (floc fs) o ≡ just w → opndWord (floc gs) o ≡ just (rv ρr w)
+    word-rel (ro-lit n) refl = refl
     word-rel (ro-reg r)  e = ifRd-rel (regRd (floc fs) r) _ _ _ (rd-rel r) (λ t → λ { refl → cong just (L.LRel.l-regs LRr r (∧r (regIn FS r) _ t)) }) e
     word-rel (ro-at r k) {w} e =
       ifRd-rel (regRd (floc fs) r) _ _ _ (rd-rel r)
@@ -1054,6 +1119,236 @@ module _ (C : Classes) (P : AbstractTrace) (Sz : ℕ → Set) where
       in subst (λ z → opndWords (floc gs) (o ∷ os) ≡ just (map (rv ρr) z)) (sym eq)
                (cong₂ consW (word-rel o ew) (words-rel os ews))
 
+  ------------------------------------------------------------------------
+  -- Plan 0.159: a word pushed and popped, a word that is 0 or 1 as a tag, a call from the top frame
+  ------------------------------------------------------------------------
+
+  open FlatMachine {FS} using (do-push; do-push-at; do-pop; push-if; push-word; pop-at; pop-mem; enter-frame)
+
+  push-rel : ∀ {fs gs} (R : Rel C P Sz fs gs) → off C 0 P (suc (fpc fs)) ≡ suc (fpc gs) → ∀ v
+           → Rel C P Sz (push-word v fs) (push-word (rv (ρ R) v) gs)
+  push-rel {fs} {gs} R pc v =
+    core-gen R
+      (record { m-pc = sym pc ; m-ret = r-ret R ; m-link = r-link R
+              ; m-frame = cong (λ c → FrameSemantics.shift-frame FS c 1) (r-frame R) ; m-saved = cong₂ _∷_ (cong₂ _,_ (r-frame R) (r-slots R)) (r-saved R)
+              ; m-slots = refl ; m-nslot = r-next-slot R ; m-marks = cong (false ∷_) (r-marks R)
+              ; m-nextP = refl ; m-freeP = λ _ → refl ; m-sizeP = λ _ → refl
+              ; m-nextE = refl ; m-freeE = λ _ → refl ; m-sizeE = λ _ → refl })
+      (subst (λ c → L.LRel (ρ R) (Live (falloc fs)) (r-inj R)
+                      (MemOps.writeLocToStack {FS} (floc fs) (FrameSemantics.shift-frame FS (AllocState.current-frame (falloc fs)) 1) 0 v)
+                      (MemOps.writeLocToStack {FS} (floc gs) (FrameSemantics.shift-frame FS c 1) 0 (rv (ρ R) v)))
+             (sym (r-frame R))
+             (L.lrel-stack-write (ρ R) (Live (falloc fs)) (r-inj R) _ 0 v (r-loc R)))
+      (r-clo R) (λ q _ → refl)
+
+  -- by the test and the word, which the two runs agree on where the primitive's goes on
+  push-if-rel : ∀ {fs gs} (R : Rel C P Sz fs gs) → off C 0 P (suc (fpc fs)) ≡ suc (fpc gs) → ∀ t w
+              → Rel C P Sz (push-if t w fs) (push-if t (Data.Maybe.map (rv (ρ R)) w) gs)
+  push-if-rel R pc (just true)  w        = core-straight R _ _ (r-loc R) (λ q _ → refl) pc
+  push-if-rel R pc (just false) (just v) = push-rel R pc v
+  push-if-rel R pc (just false) nothing  = fault-rel R
+  push-if-rel R pc nothing      w        = fault-rel R
+
+  step-push : ∀ {fs gs} (R : Rel C P Sz fs gs) r → off C 0 P (suc (fpc fs)) ≡ suc (fpc gs)
+            → LocState.faulted (floc (do-push r fs)) ≡ false → Rel C P Sz (do-push r fs) (do-push r gs)
+  step-push {fs} {gs} R r pc nf = go (opndWord (floc fs) (ro-reg r)) refl nf
+    where
+      go : ∀ w → opndWord (floc fs) (ro-reg r) ≡ w → LocState.faulted (floc (push-if (just false) w fs)) ≡ false → Rel C P Sz (do-push r fs) (do-push r gs)
+      go nothing  e ()
+      go (just v) e _ = subst₂ (λ a b → Rel C P Sz (push-if (just false) a fs) (push-if (just false) b gs)) (sym e) (sym (word-rel R (ro-reg r) e))
+                          (push-if-rel R pc (just false) (just v))
+
+  step-push-at : ∀ {fs gs} (R : Rel C P Sz fs gs) r k → off C 0 P (suc (fpc fs)) ≡ suc (fpc gs)
+               → LocState.faulted (floc (do-push-at r k fs)) ≡ false → Rel C P Sz (do-push-at r k fs) (do-push-at r k gs)
+  step-push-at {fs} {gs} R r k pc nf = go (opndWord (floc fs) (ro-at r k)) refl nf
+    where
+      go : ∀ w → opndWord (floc fs) (ro-at r k) ≡ w → LocState.faulted (floc (push-if (tag-test w) w fs)) ≡ false
+         → Rel C P Sz (do-push-at r k fs) (do-push-at r k gs)
+      go nothing  e ()
+      go (just v) e _ =
+        subst₂ (λ a b → Rel C P Sz (push-if (tag-test a) a fs) (push-if (tag-test b) b gs)) (sym e) (sym (word-rel R (ro-at r k) e))
+          (subst (λ t → Rel C P Sz (push-if (tag-test (just v)) (just v) fs) (push-if t (just (rv (ρ R) v)) gs)) (sym (tag-rv (ρ R) (just v)))
+                 (push-if-rel R pc (tag-test (just v)) (just v)))
+
+  step-pop : ∀ {fs gs} (R : Rel C P Sz fs gs) r → off C 0 P (suc (fpc fs)) ≡ suc (fpc gs) → Rel C P Sz (do-pop r fs) (do-pop r gs)
+  step-pop {fs} {gs} R r pc =
+    subst (λ b → Rel C P Sz (do-pop r fs) (pop-at b r gs)) (sym gate-eq) (go (FlatMachine.pop-ok {FS} r (falloc fs)))
+    where
+      gate-eq : FlatMachine.pop-ok {FS} r (falloc gs) ≡ FlatMachine.pop-ok {FS} r (falloc fs)
+      gate-eq = cong₂ (λ n p → regIn FS r Data.Bool.∧ (n Data.Nat.≡ᵇ 1) Data.Bool.∧ p) (r-slots R) (cong₂ (FlatMachine.by-push {FS}) (r-saved R) (r-marks R))
+      word : LocState.stackMem (floc gs) (AllocState.current-frame (falloc gs)) 0
+           ≡ Data.Maybe.map (rv (ρ R)) (LocState.stackMem (floc fs) (AllocState.current-frame (falloc fs)) 0)
+      word = trans (cong (λ f → LocState.stackMem (floc gs) f 0) (r-frame R)) (L.LRel.l-stack (r-loc R) _ 0)
+      mem : ∀ mv → L.LRel (ρ R) (Live (falloc fs)) (r-inj R) (pop-mem r mv (floc fs)) (pop-mem r (Data.Maybe.map (rv (ρ R)) mv) (floc gs))
+      mem (just v) = L.lrel-reg (ρ R) (Live (falloc fs)) (r-inj R) r v (r-loc R)
+      mem nothing  = L.lrel-fault (ρ R) (Live (falloc fs)) (r-inj R) (r-loc R)
+      heap : ∀ mv q → LocState.heapMem (pop-mem r mv (floc gs)) q ≡ LocState.heapMem (floc gs) q
+      heap (just v) q = refl
+      heap nothing  q = refl
+      go : ∀ b → Rel C P Sz (pop-at b r fs) (pop-at b r gs)
+      go true  = core-gen R (leave-moves R (sym pc) (r-ret R))
+                   (subst (λ m → L.LRel (ρ R) (Live (falloc fs)) (r-inj R) (pop-mem r (LocState.stackMem (floc fs) (AllocState.current-frame (falloc fs)) 0) (floc fs))
+                                   (pop-mem r m (floc gs))) (sym word) (mem (LocState.stackMem (floc fs) (AllocState.current-frame (falloc fs)) 0)))
+                   (r-clo R) (λ q _ → heap (LocState.stackMem (floc gs) (AllocState.current-frame (falloc gs)) 0) q)
+      go false = fault-rel R
+
+  step-call-top : ∀ {fs gs} (R : Rel C P Sz fs gs) fn → fetch P (fpc fs) ≡ just (instr-ctrl (c-call-top fn))
+                → Rel C P Sz (flat-exec-instr (instr-ctrl (c-call-top fn)) P fs) (flat-exec-instr (instr-ctrl (c-call-top fn)) E gs)
+  step-call-top {fs} {gs} R fn f =
+    subst (λ m → Rel C P Sz (do-call-at (find-fn P fn) fs) (do-call-at m gs)) (sym (ft-exp C 0 P (Once.CCC.Label.e-fn fn) 0))
+      (call-rel R (next-pc R (instr-ctrl (c-call-top fn)) f refl) (find-fn P fn))
+
+  private
+    -- a word that is 0 or 1 is an `Int`, which the renaming keeps; its tag too
+    bit-rv : ∀ (ρ′ : ℕ → ℕ) (v : StoredValue FS) → FlatMachine.bit-dom {FS} v ≡ true → rv ρ′ v ≡ v
+    bit-rv ρ′ (SV-Lit fits-int w)   e = refl
+    bit-rv ρ′ (SV-Lit fits-float w) ()
+    bit-rv ρ′ (SV-Tag _)  ()
+    bit-rv ρ′ (SV-Ptr _)  ()
+    bit-rv ρ′ (SV-Code _) ()
+
+    nz-tag : ∀ (ρ′ : ℕ → ℕ) (v : StoredValue FS) → rv ρ′ (sv-nz v) ≡ sv-nz v
+    nz-tag ρ′ (SV-Lit fits-int _)   = refl
+    nz-tag ρ′ (SV-Lit fits-float _) = refl
+    nz-tag ρ′ (SV-Tag _)  = refl
+    nz-tag ρ′ (SV-Ptr _)  = refl
+    nz-tag ρ′ (SV-Code _) = refl
+
+  step-bit : ∀ {fs gs} (R : Rel C P Sz fs gs) d → fetch P (fpc fs) ≡ just (instr-reg-op (r-bit d))
+           → LocState.faulted (floc (flat-exec-instr (instr-reg-op (r-bit d)) P fs)) ≡ false
+           → Rel C P Sz (flat-exec-instr (instr-reg-op (r-bit d)) P fs) (flat-exec-instr (instr-reg-op (r-bit d)) E gs)
+  step-bit {fs} {gs} R d f nf =
+    subst₂ (Rel C P Sz) (sym (straight-pass (instr-reg-op (r-bit d)) fs og)) (sym (straight-pass (instr-reg-op (r-bit d)) gs og′))
+      (core-straight R _ _
+        (subst (λ u → L.LRel (ρ R) (Live (falloc fs)) (r-inj R) (exec-reg-op (r-bit d) (floc fs))
+                        (record (floc gs) { regs = writeReg (LocState.regs (floc gs)) d (sv-nz u) }))
+               (sym same)
+               (L.const-to (ρ R) (Live (falloc fs)) (r-inj R) d (sv-nz v) (nz-tag (ρ R) v) (r-loc R)))
+        (λ q _ → refl) (next-pc R (instr-reg-op (r-bit d)) f refl))
+    where
+      v = readReg (LocState.regs (floc fs)) d
+      og = gate-of (instr-reg-op (r-bit d)) fs _ refl nf
+      same : readReg (LocState.regs (floc gs)) d ≡ v
+      same = trans (L.LRel.l-regs (r-loc R) d (∧r (regIn FS d) _ (∧-l og))) (bit-rv (ρ R) v (∧-r og))
+      og′ : FlatMachine.gate-ok {FS} (instr-reg-op (r-bit d)) (floc gs) (falloc gs) ≡ true
+      og′ = trans (cong₂ Data.Bool._∧_ (rd-rel R d) (cong (FlatMachine.bit-dom {FS}) same)) og
+
+  -- D629: a register's test, the tag branch's shape (the register's word the renamed one, its test the same)
+  -- (plan 0.165 C1: or a comparison's, its words the renamed ones, `Int`s that the renaming keeps)
+  module _ {fs gs} (R : Rel C P Sz fs gs) where
+    private
+      int-rv : ∀ (w : StoredValue FS) → intOf (rv (ρ R) w) ≡ intOf w
+      int-rv (SV-Ptr _)           = refl
+      int-rv (SV-Tag _)           = refl
+      int-rv (SV-Lit fits-int _)   = refl
+      int-rv (SV-Lit fits-float _) = refl
+      int-rv (SV-Code _)          = refl
+
+      -- a word read, renamed: the same `Int`
+      int-rel : ∀ (m m′ : Maybe (StoredValue FS)) → (∀ {w} → m ≡ just w → m′ ≡ just (rv (ρ R) w))
+              → ∀ {x} → Data.Maybe.maybe′ intOf nothing m ≡ just x → Data.Maybe.maybe′ intOf nothing m′ ≡ just x
+      int-rel (just w) m′ k e = trans (cong (Data.Maybe.maybe′ intOf nothing) (k refl)) (trans (int-rv w) e)
+      int-rel nothing  m′ k ()
+
+      -- a comparison over two `Int`s read, as `cmpTest` takes them
+      cmpI : CmpOp → Maybe ℕ → Maybe ℕ → Maybe Bool
+      cmpI o ma mb = Data.Maybe.maybe′ (λ x → Data.Maybe.maybe′ (λ y → just (Data.Bool.not (cmp-word (TargetNum.int-bits (fs-numerics FS)) o x y))) nothing mb) nothing ma
+
+      cmpI-rel : ∀ o ma ma′ mb mb′ {t} → (∀ {x} → ma ≡ just x → ma′ ≡ just x) → (∀ {y} → mb ≡ just y → mb′ ≡ just y)
+               → cmpI o ma mb ≡ just t → cmpI o ma′ mb′ ≡ just t
+      cmpI-rel o (just x) ma′ (just y) mb′ ka kb e = trans (cong₂ (cmpI o) (ka refl) (kb refl)) e
+      cmpI-rel o (just x) ma′ nothing  mb′ ka kb ()
+      cmpI-rel o nothing  ma′ mb       mb′ ka kb ()
+
+      no-answer : ∀ z′ l′ → LocState.faulted (floc (do-branch-test (polar z′ nothing) l′ P fs)) ≡ false → Data.Empty.⊥
+      no-answer true  l′ ()
+      no-answer false l′ ()
+
+      ifRd-split : ∀ {X : Set} b {m : Maybe X} {t} → ifRd b m ≡ just t → (b ≡ true) × (m ≡ just t)
+      ifRd-split true  e = refl , e
+      ifRd-split false ()
+
+      -- the comparison answered: its operand was read
+      cmpI-b : ∀ o ma mb {t} → cmpI o ma mb ≡ just t → Σ ℕ λ y → mb ≡ just y
+      cmpI-b o (just x) (just y) e = y , refl
+      cmpI-b o (just x) nothing  ()
+      cmpI-b o nothing  mb       ()
+
+      read-of : ∀ (B : Maybe (StoredValue FS)) → (Σ ℕ λ y → Data.Maybe.maybe′ intOf nothing B ≡ just y) → Σ (StoredValue FS) λ w → B ≡ just w
+      read-of (just w) _ = w , refl
+      read-of nothing  (_ , ())
+
+      cmp-read : ∀ o (A B : Maybe (StoredValue FS)) {t} → cmpTest o A B ≡ just t → Σ (StoredValue FS) λ w → B ≡ just w
+      cmp-read o A B e = read-of B (cmpI-b o (Data.Maybe.maybe′ intOf nothing A) (Data.Maybe.maybe′ intOf nothing B) e)
+
+      tag-read : ∀ (m : Maybe (StoredValue FS)) {t} → tag-test m ≡ just t → Σ (StoredValue FS) λ w → m ≡ just w
+      tag-read (just w) e = w , refl
+      tag-read nothing  ()
+
+      -- an operand read: its register's check passed (the gate's own premise, `gated-rel`)
+      opok-of : ∀ x {w} → opndWord (floc fs) x ≡ just w → OpOk (floc fs) (x ∷ [])
+      opok-of (ro-reg r)  e = tt
+      opok-of (ro-lit n)  e = tt
+      opok-of (ro-at r k) e = ∧r (regIn FS r) (reg-ok (LocState.regs (floc fs)) r) (proj₁ (ifRd-split (regRd (floc fs) r) e)) , tt
+
+    -- ★ the test, the same on both sides where the primitive's has an answer
+    test-rel : ∀ c {t} → reg-test (falloc fs) (floc fs) c ≡ just t → reg-test (falloc gs) (floc gs) c ≡ just t
+    test-rel (cd-tag r) {t} e =
+      trans (cong (λ x → ifRd x (tag-test (just (readReg (LocState.regs (floc gs)) r)))) (cong (Data.Bool._∧_ (regIn FS r)) (L.LRel.l-ok (r-loc R) r)))
+            (trans (ifRd-cong (regIn FS r Data.Bool.∧ reg-ok (LocState.regs (floc fs)) r)
+                      (λ t′ → trans (cong (λ v → tag-test (just v)) (L.LRel.l-regs (r-loc R) r (∧r (regIn FS r) _ t′)))
+                                    (tag-rv (ρ R) (just (readReg (LocState.regs (floc fs)) r)))))
+                   e)
+    test-rel (cd-cmp o r x) e =
+      let F = opnds-fit (FrameSemantics.fs-memop FS) (x ∷ [])
+          S = ifRd-split (opnds-gated (falloc fs) (floc fs) (x ∷ []) Data.Bool.∧ F) e
+          W = cmp-read o (ifRd (regRd (floc fs) r) (just (readReg (LocState.regs (floc fs)) r))) (opndWord (floc fs) x) (proj₂ S)
+          T = cmpI-rel o _ _ _ _ (int-rel (opndWord (floc fs) (ro-reg r)) (opndWord (floc gs) (ro-reg r)) (word-rel R (ro-reg r)))
+                                 (int-rel (opndWord (floc fs) x) (opndWord (floc gs) x) (word-rel R x)) (proj₂ S)
+      in trans (cong (λ g → ifRd (g Data.Bool.∧ F) (cmpTest o (ifRd (regRd (floc gs) r) (just (readReg (LocState.regs (floc gs)) r))) (opndWord (floc gs) x)))
+                     (gated-rel R (x ∷ []) (opok-of x (proj₂ W))))
+               (trans (cong (λ q → ifRd q (cmpTest o (ifRd (regRd (floc gs) r) (just (readReg (LocState.regs (floc gs)) r))) (opndWord (floc gs) x))) (proj₁ S)) T)
+
+    -- (decision B) a zero test: the compare with 0, without an operand gate (`zfTest`)
+    test-rel (cd-zf r) e =
+      cmpI-rel Once.Arith.CmpOp.c-eq _ _ _ _ (int-rel (opndWord (floc fs) (ro-reg r)) (opndWord (floc gs) (ro-reg r)) (word-rel R (ro-reg r)))
+                            (int-rel (opndWord (floc fs) (ro-lit 0)) (opndWord (floc gs) (ro-lit 0)) (word-rel R (ro-lit 0))) e
+
+    -- (plan 0.159 C3) a word in memory as a tag: read past the gate, the renamed one, its test the same
+    test-rel (cd-mem r k) e =
+      let x = ro-at r k
+          S = ifRd-split (opnds-gated (falloc fs) (floc fs) (x ∷ [])) e
+          W = tag-read (opndWord (floc fs) x) (proj₂ S)
+      in trans (cong (λ g → ifRd g (tag-test (opndWord (floc gs) x))) (gated-rel R (x ∷ []) (opok-of x (proj₂ W))))
+               (trans (cong (λ q → ifRd q (tag-test (opndWord (floc gs) x))) (proj₁ S))
+                      (trans (cong tag-test (word-rel R x (proj₂ W)))
+                             (trans (tag-rv (ρ R) (just (proj₁ W))) (trans (cong tag-test (sym (proj₂ W))) (proj₂ S)))))
+
+    -- the branch taken alike
+    branch-rel : ∀ c z l → ImgL l → fetch P (fpc fs) ≡ just (instr-ctrl (c-branch-reg c z l))
+               → ∀ b′ → Rel C P Sz (do-branch b′ l P fs) (do-branch b′ l E gs)
+    branch-rel c z l pe f true  = subst (λ m → Rel C P Sz (do-jump (find-label P l) fs) (do-jump m gs)) (sym (fl-exp C 0 P l 0 pe)) (jump-rel R (find-label P l))
+    branch-rel c z l pe f false = core-gen R (moves-next R _ _ (next-pc R (instr-ctrl (c-branch-reg c z l)) f refl) refl refl refl refl refl refl refl refl)
+                                    (r-loc R) (r-clo R) (λ q _ → refl)
+
+    polar-rel : ∀ c z l → ImgL l → fetch P (fpc fs) ≡ just (instr-ctrl (c-branch-reg c z l))
+              → ∀ z′ b → Rel C P Sz (do-branch-test (polar z′ (just b)) l P fs) (do-branch-test (polar z′ (just b)) l E gs)
+    polar-rel c z l pe f true  b = branch-rel c z l pe f b
+    polar-rel c z l pe f false b = branch-rel c z l pe f (Data.Bool.not b)
+
+    test-step : ∀ c z l → ImgL l → fetch P (fpc fs) ≡ just (instr-ctrl (c-branch-reg c z l))
+              → ∀ mb → reg-test (falloc fs) (floc fs) c ≡ mb → LocState.faulted (floc (do-branch-test (polar z mb) l P fs)) ≡ false
+              → Rel C P Sz (do-branch-test (polar z (reg-test (falloc fs) (floc fs) c)) l P fs) (do-branch-test (polar z (reg-test (falloc gs) (floc gs) c)) l E gs)
+    test-step c z l pe f nothing  e nf′ = Data.Empty.⊥-elim (no-answer z l nf′)
+    test-step c z l pe f (just b) e _ =
+      subst (λ m → Rel C P Sz (do-branch-test (polar z m) l P fs) (do-branch-test (polar z (reg-test (falloc gs) (floc gs) c)) l E gs)) (sym e)
+        (subst (λ m → Rel C P Sz (do-branch-test (polar z (just b)) l P fs) (do-branch-test (polar z m) l E gs)) (sym (test-rel c e)) (polar-rel c z l pe f z b))
+
+  step-branch-reg : ∀ {fs gs} (R : Rel C P Sz fs gs) c z l → ImgL l → fetch P (fpc fs) ≡ just (instr-ctrl (c-branch-reg c z l))
+                  → LocState.faulted (floc (flat-exec-instr (instr-ctrl (c-branch-reg c z l)) P fs)) ≡ false
+                  → Rel C P Sz (flat-exec-instr (instr-ctrl (c-branch-reg c z l)) P fs) (flat-exec-instr (instr-ctrl (c-branch-reg c z l)) E gs)
+  step-branch-reg {fs} {gs} R c z l pe f nf = test-step R c z l pe f (reg-test (falloc fs) (floc fs) c) refl nf
+
   step-rsigop : ∀ {fs gs} (R : Rel C P Sz fs gs) {A B} (si : SigOpInfo A B) as d → fetch P (fpc fs) ≡ just (instr-reg-op (r-sigop si as d))
               → LocState.faulted (floc (flat-exec-instr (instr-reg-op (r-sigop si as d)) P fs)) ≡ false
               → Rel C P Sz (flat-exec-instr (instr-reg-op (r-sigop si as d)) P fs) (flat-exec-instr (instr-reg-op (r-sigop si as d)) E gs)
@@ -1073,14 +1368,14 @@ module _ (C : Classes) (P : AbstractTrace) (Sz : ℕ → Set) where
       ∧-tt : ∀ x y → (x Data.Bool.∧ y) ≡ true → (x ≡ true) × (y ≡ true)
       ∧-tt true  y e = refl , e
       ∧-tt false y ()
-      allT = gate-true (opnds-gated (falloc fs) (floc fs) as Data.Bool.∧ (present (decodeM b (opndWords (floc fs) as)) Data.Bool.∧ (regIn FS d Data.Bool.∧ (FrameSemantics.fs-rsig FS si Data.Bool.∧ FlatMachine.opnds-fit {FS} (FrameSemantics.fs-memop FS) as)))) nf
+      allT = gate-true (opnds-gated (falloc fs) (floc fs) as Data.Bool.∧ (present (decodeM b (opndWords (floc fs) as)) Data.Bool.∧ (regIn FS d Data.Bool.∧ (FrameSemantics.fs-rsig FS si (Once.CCC.Machine.Flat.litsOf as) Data.Bool.∧ (FlatMachine.opnds-fit {FS} (FrameSemantics.fs-memop FS) as Data.Bool.∧ Once.CCC.Machine.Flat.rk-ok (FrameSemantics.fs-rkill FS si (Once.CCC.Machine.Flat.litsOf as)) as d))))) nf
       gT : opnds-gated (falloc fs) (floc fs) as ≡ true
       gT = proj₁ (∧-tt (opnds-gated (falloc fs) (floc fs) as) _ allT)
-      rest : (present (decodeM b (opndWords (floc fs) as)) Data.Bool.∧ (regIn FS d Data.Bool.∧ (FrameSemantics.fs-rsig FS si Data.Bool.∧ FlatMachine.opnds-fit {FS} (FrameSemantics.fs-memop FS) as))) ≡ true
+      rest : (present (decodeM b (opndWords (floc fs) as)) Data.Bool.∧ (regIn FS d Data.Bool.∧ (FrameSemantics.fs-rsig FS si (Once.CCC.Machine.Flat.litsOf as) Data.Bool.∧ (FlatMachine.opnds-fit {FS} (FrameSemantics.fs-memop FS) as Data.Bool.∧ Once.CCC.Machine.Flat.rk-ok (FrameSemantics.fs-rkill FS si (Once.CCC.Machine.Flat.litsOf as)) as d)))) ≡ true
       rest = proj₂ (∧-tt (opnds-gated (falloc fs) (floc fs) as) _ allT)
       xT : present (decodeM b (opndWords (floc fs) as)) ≡ true
       xT = proj₁ (∧-tt (present (decodeM b (opndWords (floc fs) as))) _ rest)
-      dIn : (regIn FS d Data.Bool.∧ (FrameSemantics.fs-rsig FS si Data.Bool.∧ FlatMachine.opnds-fit {FS} (FrameSemantics.fs-memop FS) as)) ≡ true
+      dIn : (regIn FS d Data.Bool.∧ (FrameSemantics.fs-rsig FS si (Once.CCC.Machine.Flat.litsOf as) Data.Bool.∧ (FlatMachine.opnds-fit {FS} (FrameSemantics.fs-memop FS) as Data.Bool.∧ Once.CCC.Machine.Flat.rk-ok (FrameSemantics.fs-rkill FS si (Once.CCC.Machine.Flat.litsOf as)) as d))) ≡ true
       dIn = proj₂ (∧-tt (present (decodeM b (opndWords (floc fs) as))) _ rest)
       go : ∀ m → opndWords (floc fs) as ≡ m → Rel C P Sz (flat-step-straight i fs) (flat-step-straight i gs)
       go nothing  e = Data.Empty.⊥-elim (t≢f (trans (sym xT) (cong (λ z → present (decodeM b z)) e)))
@@ -1102,12 +1397,12 @@ module _ (C : Classes) (P : AbstractTrace) (Sz : ℕ → Set) where
                             (sym (rsv-fix (ρ R) si (effect si) (fits-in-reg? B) (decodeWs b ws))))
           LR : L.LRel (ρ R) (Live (falloc fs)) (r-inj R) (exec-reg-op (r-sigop si as d) (floc fs)) (exec-reg-op (r-sigop si as d) (floc gs))
           LR = subst (λ u → L.LRel (ρ R) (Live (falloc fs)) (r-inj R) (exec-reg-op (r-sigop si as d) (floc fs))
-                                (record (floc gs) { regs = writeReg (LocState.regs (floc gs)) d u }))
+                                (record (floc gs) { regs = writeReg (rkill (FrameSemantics.fs-rkill FS si (Once.CCC.Machine.Flat.litsOf as)) (LocState.regs (floc gs))) d u }))
                      (sym (trans (cong vF eG) vG))
                      (subst (λ u → L.LRel (ρ R) (Live (falloc fs)) (r-inj R)
-                                     (record (floc fs) { regs = writeReg (LocState.regs (floc fs)) d (vF u) })
-                                     (record (floc gs) { regs = writeReg (LocState.regs (floc gs)) d (rv (ρ R) (vF (just ws))) }))
-                            (sym e) (L.lrel-reg (ρ R) (Live (falloc fs)) (r-inj R) d (vF (just ws)) (r-loc R)))
+                                     (record (floc fs) { regs = writeReg (rkill (FrameSemantics.fs-rkill FS si (Once.CCC.Machine.Flat.litsOf as)) (LocState.regs (floc fs))) d (vF u) })
+                                     (record (floc gs) { regs = writeReg (rkill (FrameSemantics.fs-rkill FS si (Once.CCC.Machine.Flat.litsOf as)) (LocState.regs (floc gs))) d (rv (ρ R) (vF (just ws))) }))
+                            (sym e) (L.lrel-reg (ρ R) (Live (falloc fs)) (r-inj R) d (vF (just ws)) (L.lrel-kill (ρ R) (Live (falloc fs)) (r-inj R) (FrameSemantics.fs-rkill FS si (Once.CCC.Machine.Flat.litsOf as)) (r-loc R))))
 
   ------------------------------------------------------------------------
   -- ★ A SigOp: its effects alike, its answer in a frame

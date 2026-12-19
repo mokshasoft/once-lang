@@ -52,6 +52,8 @@ open import Once.Adequacy.MachineTrace using (Step; module Machine)
 open import Once.Denotation.ProgramTrace using (⟦_⟧IRᵗ)
 open import Once.Arith.Machine.IR using (ArithBlock)
 open import Once.Adequacy.BlockTable using (SigNamed)
+import Once.SigOp.Info
+import Data.Bool.Base
 open import Once.Target.Backend using (Backend; module Backend; file-table)
 open import Once.CCC.Codegen.ImageExterns using (ImageWF)
 open import Once.SigOp.Info using (SigOpInfo; External; module SigOpInfo)
@@ -69,18 +71,20 @@ import Once.CCC.Machine.FlatStoreWF
 start-at : ∀ (FS : FrameSemantics) → FrameSemantics.Frame FS → Registers FS → FlatMachine.FlatState {FS}
 start-at FS entry-frame entry-regs =
   FlatMachine.mkFlat {FS} (mkLocState entry-regs (λ _ _ → nothing) (λ _ → nothing) false [] false false (λ _ → false))
-                          (mkAllocState entry-frame [] 0 0 1 (λ _ → 0) (λ _ → false)) 0
+                          (mkAllocState entry-frame [] 0 0 1 (λ _ → 0) (λ _ → false) []) 0
 
 -- a program's meaning at a budget, from the empty log
 obs-at : ∀ (FS : FrameSemantics) → IRProgram → ℕ → TM.Run (Ap ⊤)
 obs-at FS q k = TM.run (FrameSemantics.fs-interp FS) [] (approx k (runIR (fs-numerics FS) (fs-ffi FS) q))
 
 -- ★ the flat theorem of an image for a program: at every budget its flat run
--- shows the program's meaning, and runs as long as it does
+-- shows the program's meaning at that budget or a larger one, and runs as long as the budget (plan 0.159 P1: the
+-- larger one, since a round of the program may cost the machine less than a control step: the passes over VCode join blocks)
 FlatShows : ∀ (FS : FrameSemantics) → AbstractTrace → FlatMachine.FlatState {FS} → IRProgram → Set
 FlatShows FS image start q =
-  ∀ k → Σ ℕ λ N → (FlatEventTrace.flat-events {FS} (suc N) image start ≡ (proj₁ (obs-at FS q k) , endAp (proj₂ (obs-at FS q k))))
-                × (endAp (proj₂ (obs-at FS q k)) ≡ nothing → k ≤ FlatEventTrace.flat-ctrls {FS} (suc N) image start)
+  ∀ k → Σ ℕ λ j → k ≤ j × Σ ℕ λ N →
+      (FlatEventTrace.flat-events {FS} (suc N) image start ≡ (proj₁ (obs-at FS q j) , endAp (proj₂ (obs-at FS q j))))
+    × (endAp (proj₂ (obs-at FS q j)) ≡ nothing → k ≤ FlatEventTrace.flat-ctrls {FS} (suc N) image start)
 
 -- an external op's symbol is no block's (the file's table misses it), and the op is declared (plan 0.111 S4)
 ExtMiss : ∀ (FS : FrameSemantics) {P : Set} → (String → Maybe P) → AbstractTrace → Set
@@ -95,6 +99,14 @@ record ArchSim (o : CanonicalName) (B : Backend) : Set₁ where
     word-eq     : FrameSemantics.frame-word FS ≡ slot-size
     -- the backend's frames are rounded for the machine's stack alignment (D772)
     align-eq    : RegOps.align-1 (Backend.reg-ops B) ≡ FrameSemantics.frame-align FS
+    -- …and its register ops read a compare's operand from memory as the machine does (decision B: the
+    -- file's `Compile.ImageAndFile.joinV` fires at the backend's flag, the route's laws at the machine's)
+    memop-eq    : RegOps.mem-opnd (Backend.reg-ops B) ≡ FrameSemantics.fs-memop FS
+    -- …computes inline and kills as the machine says (plan 0.159 P1: the file's `VCode.Compile.LitFuse` decides at the
+    -- backend's ops, its laws read the machine's gate)
+    rsig-eq     : ∀ {X Y} (si : Once.SigOp.Info.SigOpInfo X Y) ls
+                → FrameSemantics.fs-rsig FS si ls ≡ Data.Bool.Base._∨_ (RegOps.inline (Backend.reg-ops B) si) (RegOps.inlineL (Backend.reg-ops B) si ls)
+    rkill-eq    : ∀ {X Y} (si : Once.SigOp.Info.SigOpInfo X Y) ls → FrameSemantics.fs-rkill FS si ls ≡ RegOps.rkill (Backend.reg-ops B) si ls
     entry-frame : FrameSemantics.Frame FS
     entry-regs  : Registers FS
 
@@ -123,9 +135,11 @@ record ArchSim (o : CanonicalName) (B : Backend) : Set₁ where
 
     -- ★ the backend's file of a room-checked image (D488: it starts with its start, whose code
     -- makes the file's entry) is what the assembler demands when the image's symbols are
-    -- (`ImageWF`: defined once, resolved, valid)
+    -- (`ImageWF`: defined once, resolved, valid), and its compares' operands are ones the target reads
+    -- (decision c, `SMCore.CmpFit`: riscv64 lowers any other to the trap, which names no label)
     file-wf : ∀ b rsv (t″ : AbstractTrace) (bs : List ArithBlock) (ex : List String)
             → ImageWF (instr-ctrl (c-start b rsv) ∷ t″) bs ex
+            → Data.List.Relation.Unary.All.All (CmpFit (FrameSemantics.fs-memop FS)) (instr-ctrl (c-start b rsv) ∷ t″)
             → Backend.AsmWF B (Backend.file B (instr-ctrl (c-start b rsv) ∷ t″) (file-table (Backend.payload B) bs) ex)
     -- …and so is a library's (empty) file (D467)
     empty-wf : Backend.AsmWF B (Backend.empty B)

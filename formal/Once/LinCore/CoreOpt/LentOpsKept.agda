@@ -26,17 +26,17 @@ open import Relation.Binary.PropositionalEquality.Core using (_≡_)
 import Data.Bool
 open import Once.SourcePath using (SrcPath)
 open import Once.LinCore.Core.Syntax fmt
-open import Once.LinCore.CoreOpt.Rewrite fmt using (gd?; blk?; KEnv; kid; k⊗; sub)
+open import Once.LinCore.CoreOpt.Rewrite fmt using (gd?; blk?; KEnv; kid; k⊗; sub; WalkV; wv-L; wv-N; wv-no; walkV; reroundL; reroundN)
 open import Once.LinCore.CoreOpt.Lifted fmt using (Known; known?; opt; optDefs; lamP; lamωP; lamωᶜP; iterP; body1P; bodyωP)
 open import Once.LinCore.CoreOpt.MaybeLaws fmt using (OkM)
-open import Once.LinCore.CoreOpt.OpsKept fmt bw using (P; ps-ds; KP; go-ok; KnownOps; known-ok; l⊆; r⊆; ⊆++; ⊆[]; ops-opt)
+open import Once.LinCore.CoreOpt.OpsKept fmt bw using (P; ps-ds; KP; go-ok; KnownOps; known-ok; l⊆; r⊆; ⊆++; ⊆[]; ops-opt; ops-tab; walkL-nc; walkL-st; walkN-nc; walkN-st; evL-ok; evN-ok; keepL-ok; keepN-ok)
 open import Once.LinCore.CoreOpt.Pipeline fmt using (coreDefs; coreTm)
-open import Once.LinCore.CoreOpt.Recognise.Verdict fmt using (Verdict; forward-monoid; general)
+open import Once.LinCore.CoreOpt.Recognise.Verdict fmt using (Verdict; forward-monoid; general; store-map)
 open import Once.LinCore.CoreOpt.LentArm fmt
   using (LAlg; lentC; Cand; cand; stepS; stepK; step; steps; again; candC; pickL; candVerdict; lentAt)
 open import Once.LinCore.CoreOpt.Normalise fmt using (cap)
-open import Once.LinCore.CoreOpt.LentPass fmt using (LentV; lv-at; lv-other; lentV; lentComp; lentTm; lentDefs)
-open import Once.LinCore.Image.Universe fmt bw using (ps; defsGot; module Program; module Univ)
+open import Once.LinCore.CoreOpt.LentPass fmt using (LentV; lv-at; lv-other; lentV; lentComp; lentTm; lentIt; lentDefs)
+open import Once.LinCore.Image.Universe fmt bw using (ps; defsGot; tabOps; univ⊆tab; module Program; module Univ)
 
 module _ {Γ} (ds : Defs Γ) {Z : List Sig} where
 
@@ -73,7 +73,8 @@ module _ {Γ} (ds : Defs Γ) {Z : List Sig} where
 
   pickL-ops : ∀ {E A B} (v : Verdict) (old new : Tm Γ E A B) → P ds old ⊆ Z → P ds new ⊆ Z → P ds (pickL v old new) ⊆ Z
   pickL-ops (forward-monoid m) old new ho hn = hn
-  pickL-ops (general r)        old new ho hn = ho
+  pickL-ops (general r)        old new ho hn = hn
+  pickL-ops (store-map m)      old new ho hn = hn
 
   -- ★ the rewrite at one composite calls only the composite's ops
   lentAt-ops : ∀ {F S X R} (D : Defs Γ) (a : SrcPath) (p : lentOn ≡ Data.Bool.true) (alg : LAlg Γ F X R) (q : Tm Γ One S X)
@@ -111,6 +112,7 @@ module _ {Γ} (ds ds′ : Defs Γ) where
 
   -- ★ the pass over a term calls only the term's ops
   lent-ops : ∀ {E A B} (t : Tm Γ E A B) {Z} → P ds t ⊆ Z → P ds′ (lentTm ds′ t) ⊆ Z
+  lentIt-ops : ∀ {E A B} (f : Tm Γ E A (B ⊕t A)) (β : Blk f) (v : WalkV β) {Z} → P ds f ⊆ Z → P ds′ (lentIt ds′ f β v) ⊆ Z
   lent-ops (f ∘l g) h     = lentComp-ops ds′ ds′ (lentTm ds′ f) (lentTm ds′ g) (lentV (lentTm ds′ f) (lentTm ds′ g))
                               (lent-ops f (l⊆ h)) (lent-ops g (r⊆ h))
   lent-ops (f ⊗l g) h     = ⊆++ (lent-ops f (l⊆ h)) (lent-ops g (r⊆ h))
@@ -126,7 +128,7 @@ module _ {Γ} (ds ds′ : Defs Γ) where
   lent-ops {E = E} (llam {g = g} b γ) h = lamP-ok {E = E} b γ (lentTm ds′ b) (gd? g (lentTm ds′ b)) (ps-ds ds ds′ b h) (lent-ops b h)
   lent-ops {E = E} (llamω {g = g} b γ) h = lamωP-ok {E = E} b γ (lentTm ds′ b) (gd? g (lentTm ds′ b)) (ps-ds ds ds′ b (l⊆ h)) (lent-ops b (l⊆ h))
   lent-ops {E = E} (llamωᶜ {g = g} b γ) h = lamωᶜP-ok {E = E} b γ (lentTm ds′ b) (gd? g (lentTm ds′ b)) (ps-ds ds ds′ b (l⊆ h)) (lent-ops b (l⊆ h))
-  lent-ops (liter f β) h  = iterP-ok f β (lentTm ds′ f) (blk? (lentTm ds′ f)) (ps-ds ds ds′ f h) (lent-ops f h)
+  lent-ops (liter f β) h  = lentIt-ops f β (walkV β) h
   lent-ops lid h          = h
   lent-ops ρl h           = h
   lent-ops ρl⁻ h          = h
@@ -155,6 +157,14 @@ module _ {Γ} (ds ds′ : Defs Γ) where
   lent-ops (lconst v) h   = h
   lent-ops (lop s) h      = h
 
+  lentIt-ops _ _ (wv-L {nc = nc} {st = st} βn βs) h =
+    keepL-ok ds′ βn βs (reroundL (lentTm ds′ nc) (lentTm ds′ st)) (ps-ds ds ds′ (liter _ (k-roundL βn βs)) h)
+      (evL-ok ds′ (blk? (lentTm ds′ nc)) (blk? (lentTm ds′ st)) (lent-ops nc (walkL-nc ds βn βs h)) (lent-ops st (walkL-st ds βn βs h)))
+  lentIt-ops _ _ (wv-N {nc = nc} {st = st} βn βs) h =
+    keepN-ok ds′ βn βs (reroundN (lentTm ds′ nc) (lentTm ds′ st)) (ps-ds ds ds′ (liter _ (k-roundN βn βs)) h)
+      (evN-ok ds′ (blk? (lentTm ds′ nc)) (blk? (lentTm ds′ st)) (lent-ops nc (walkN-nc ds βn βs h)) (lent-ops st (walkN-st ds βn βs h)))
+  lentIt-ops f β wv-no h = iterP-ok f β (lentTm ds′ f) (blk? (lentTm ds′ f)) (ps-ds ds ds′ f h) (lent-ops f h)
+
 ------------------------------------------------------------------------
 -- The table and the program
 ------------------------------------------------------------------------
@@ -179,21 +189,20 @@ defs-lent (ds ▸ bω {g = g} b γ) h =
   bodyωP-ok (lentDefs ds) b γ (lentTm (lentDefs ds) b) (gd? g (lentTm (lentDefs ds) b)) (defs-lent ds (l⊆ h))
             (ps-ds ds (lentDefs ds) b (r⊆ {xs = ps (defsGot ds)} h)) (lent-ops ds (lentDefs ds) b (r⊆ {xs = ps (defsGot ds)} h))
 
--- ★ the rewritten program's ops are among the original's
-ops-lent : ∀ {Γ} (ds : Defs Γ) (f : LTm Γ One One)
-         → Univ.ops (Program.U (lentDefs ds) (lentTm (lentDefs ds) f)) ⊆ Univ.ops (Program.U ds f)
+-- ★ the rewritten program's table's ops are among the original's (D809: of the tables, `OpsKept.ops-tab`)
+ops-lent : ∀ {Γ} (ds : Defs Γ) (f : LTm Γ One One) → tabOps (lentDefs ds) (lentTm (lentDefs ds) f) ⊆ tabOps ds f
 ops-lent ds f = ⊆++ (defs-lent ds (l⊆ (λ m → m))) (lent-ops ds (lentDefs ds) f (r⊆ {xs = ps (defsGot ds)} (λ m → m)))
 
--- ★ so whatever holds of every op of the original holds of every op of the rewritten program
+-- ★ so whatever holds of every op of the original's table holds of every op of the rewritten program
 lent-transfer : ∀ {Γ} (ds : Defs Γ) (f : LTm Γ One One) {D : Sig → Set}
-              → (∀ {s} → s ∈ Univ.ops (Program.U ds f) → D s)
+              → (∀ {s} → s ∈ tabOps ds f → D s)
               → ∀ {s} → s ∈ Univ.ops (Program.U (lentDefs ds) (lentTm (lentDefs ds) f)) → D s
-lent-transfer ds f d m = d (ops-lent ds f m)
+lent-transfer ds f d m = d (ops-lent ds f (univ⊆tab (lentDefs ds) (lentTm (lentDefs ds) f) m))
 
 opaque
   unfolding coreDefs coreTm
 
-  -- ★ both core passes (`CoreOpt.Pipeline`): the program's ops after them are among the original's
+  -- ★ both core passes (`CoreOpt.Pipeline`): the program's ops after them are among the original's table's
   ops-core : ∀ {Γ} (ds : Defs Γ) (f : LTm Γ One One)
-           → Univ.ops (Program.U (coreDefs ds) (coreTm ds f)) ⊆ Univ.ops (Program.U ds f)
-  ops-core ds f m = ops-opt ds f (ops-lent (optDefs ds) (opt f) m)
+           → Univ.ops (Program.U (coreDefs ds) (coreTm ds f)) ⊆ tabOps ds f
+  ops-core ds f m = ops-tab ds f (ops-lent (optDefs ds) (opt f) (univ⊆tab (lentDefs (optDefs ds)) (lentTm (lentDefs (optDefs ds)) (opt f)) m))

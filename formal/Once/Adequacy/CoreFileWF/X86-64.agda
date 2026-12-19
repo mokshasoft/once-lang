@@ -11,6 +11,8 @@ module Once.Adequacy.CoreFileWF.X86-64 where
 
 open import Data.List.Base using (List; []; _∷_; _++_)
 open import Data.List.Membership.Propositional using (_∈_)
+open import Data.List.Relation.Binary.Subset.Propositional using (_⊆_)
+import Data.List.Relation.Unary.All.Properties
 open import Data.List.Relation.Unary.All using (All; []; _∷_)
 open import Data.List.Relation.Unary.Unique.Propositional using (Unique)
 open import Data.Maybe.Base using (just; nothing)
@@ -58,8 +60,9 @@ core-wf b rsv t″ bs ex (u , r , ev) = record
     code≡ = cong proj₂ (L.compile-trace-cnt-agrees C.entry-owner 0 t)
     defs≡ : F.defs G ≡ Defs t bs
     defs≡ = cong (λ z → "once_main" ∷ "once_alloc_record" ∷ z) (cong₂ _++_ (trans (cong F.label-defs code≡) (defs-lower t)) (map-fst _ _))
-    refs≡ : F.refs (F.Image.code G) ≡ arefs t
-    refs≡ = trans (cong F.refs code≡) (refs-lower t)
+    -- (D813: the code's names a sublist of the image's, `FileSymbols.refs-lower`)
+    refs⊆ : F.refs (F.Image.code G) ⊆ arefs t
+    refs⊆ {x} m = refs-lower t (subst (λ c → x ∈ F.refs c) code≡ m)
     subst₂′ : All (λ s → s ∈ Defs t bs ⊎ s ∈ ex) (arefs t) → All (λ s → s ∈ F.defs G ⊎ s ∈ ex) (F.refs (F.Image.code G))
-    subst₂′ a = subst (λ rs → All (λ s → s ∈ F.defs G ⊎ s ∈ ex) rs) (sym refs≡)
+    subst₂′ a = Data.List.Relation.Unary.All.Properties.anti-mono refs⊆
                   (subst (λ ds → All (λ s → s ∈ ds ⊎ s ∈ ex) (arefs t)) (sym defs≡) a)

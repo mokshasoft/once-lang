@@ -15,6 +15,7 @@ open import Data.List.Base using ([])
 open import Data.Product.Base using (proj₂)
 open import Once.Target.Backend using (Backend)
 open import Once.Compile.Emit using (entry-owner)
+import Data.List.Base
 import Once.CCC.Target.X86-32.File as F
 import Once.CCC.Target.X86-32.AbstractToX86-32 as L
 import Once.Arith.Backend.X86-32.Emit as A
@@ -29,4 +30,5 @@ backend = record
   ; AsmWF = F.AsmWF
   -- D636: the chains, an operand in a register or in memory
   ; reg-ops = R.reg-ops
+  ; code-size = λ i → Data.List.Base.length (L.compile-abstract i)
   }

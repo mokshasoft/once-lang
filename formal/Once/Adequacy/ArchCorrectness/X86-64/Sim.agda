@@ -57,7 +57,7 @@ import Once.Target.X86-64.Backend
 open import Once.Adequacy.ArchCorrectness.X86-64.Entry o ι callees implements
   using (rooms; x86-64-frame-semantics; entry-frame-x86-64; entry-regs; start-flat; entry-corr; entry-wf; entry-like)
 open import Once.Adequacy.ArchCorrectness.X86-64.ConcFlatSim o
-  x86-64-frame-semantics refl refl refl refl (λ si → refl)
+  x86-64-frame-semantics refl refl refl refl (λ si ls → refl) (λ si ls → refl)
   (RB.frame-range o ι rooms) (RB.in-stack o ι rooms) refl refl
   (RB.tag-fits o ι rooms) (RB.lit-fits o ι rooms) (RB.float-fits o ι rooms) callees implements refl
   using (module Dispatch′; x86-64-arith-table)
@@ -75,7 +75,7 @@ private
 -- ★ x86-64
 x86-64-sim : ArchSim o Once.Target.X86-64.Backend.backend
 x86-64-sim = record
-  { FS = x86-64-frame-semantics ; slot-size = slot-size ; word-eq = refl ; align-eq = refl
+  { FS = x86-64-frame-semantics ; slot-size = slot-size ; word-eq = refl ; align-eq = refl ; memop-eq = refl ; rsig-eq = λ _ _ → refl ; rkill-eq = λ _ _ → refl
   ; entry-frame = entry-frame-x86-64 ; entry-regs = entry-regs
   ; block-env = block-env
   ; ArithTable = x86-64-arith-table
@@ -87,7 +87,7 @@ x86-64-sim = record
   ; run-file = λ F → Machine.trace (run-of (block-env (RFi.Image.blocks F)) (RFi.Image.code F)) ([] , ArchSemantics.initialState arch-semantics F)
   ; file-runs = λ t bs ex → cong (λ cd → Machine.trace (run-of (block-env (file-table (Backend.payload Once.Target.X86-64.Backend.backend) bs)) cd) ([] , X.initState))
                                  (cong proj₂ (compile-trace-cnt-agrees entry-owner 0 t))
-  ; file-wf = Once.Adequacy.CoreFileWF.X86-64.core-wf
+  ; file-wf = λ b rsv t bs ex w _ → Once.Adequacy.CoreFileWF.X86-64.core-wf b rsv t bs ex w
   ; empty-wf = Once.Adequacy.CoreFileWF.X86-64.empty-wf
   ; entry-like = entry-like 0 ; entry-wf = entry-wf 0 ; entry-cl = tt
   ; sim = sim
@@ -102,13 +102,13 @@ x86-64-sim = record
         run₀ : RunLow P′ start-flat
         run₀ = low-start image start-flat (mkRunAt em (reach-start start-flat (entry-like 0) refl snd)) refl
         fact = λ k → case fl k of λ where
-          (N , e , c) →
+          (j , kj , N , e , c) →
             let open RoomEvents {x86-64-frame-semantics} image using (ev-start)
                 boot = ev-start N start-flat
                 agree₀ = events-agree-start (proj₁ boot) (ev-x86-64 callees) env P′ start-flat X.initState _ _ (entry-corr P′)
-                           (entry-wf 0) tt refl tb run₀ refl (cong (λ p → FlatMachine.fetch {x86-64-frame-semantics} p 0) (Rooms.room-checks-∷ rooms _ tail)) refl refl refl refl refl
+                           (entry-wf 0) tt tt refl tb run₀ refl (cong (λ p → FlatMachine.fetch {x86-64-frame-semantics} p 0) (Rooms.room-checks-∷ rooms _ tail)) refl refl refl refl refl
                 agree = retarget (proj₁ (proj₂ boot)) (proj₂ (proj₂ boot)) agree₀
-            in budget-fact-of (run-of env (compile-trace P′)) ([] , X.initState) ι (runIR (arch-numerics x86-64) (pureHalf ι) q) k (proj₁ agree) _
+            in j , kj , budget-fact-of (run-of env (compile-trace P′)) ([] , X.initState) ι (runIR (arch-numerics x86-64) (pureHalf ι) q) j k (proj₁ agree) _
                  -- (the run's events named, so they are matched, not computed)
                  (RTx.RunTrace.run-events val-x86-64 (RTx.ret-call-by callees) (ev-x86-64 callees) env [] (proj₁ agree) (compile-trace P′) X.initState) _
                  (RTx.Run.runN-events val-x86-64 (RTx.ret-call-by callees) (ev-x86-64 callees) env (compile-trace P′) (proj₁ agree) [] X.initState)

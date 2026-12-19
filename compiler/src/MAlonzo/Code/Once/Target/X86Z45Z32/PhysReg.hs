@@ -42,10 +42,24 @@ d_showReg_26 v0
       C_ebp_22 -> coe ("%ebp" :: Data.Text.Text)
       C_esp_24 -> coe ("%esp" :: Data.Text.Text)
       _ -> MAlonzo.RTE.mazUnreachableError
+-- Once.Target.X86-32.PhysReg.showReg8
+d_showReg8_28 ::
+  T_Reg_8 -> MAlonzo.Code.Agda.Builtin.String.T_String_6
+d_showReg8_28 v0
+  = case coe v0 of
+      C_eax_10 -> coe ("%al" :: Data.Text.Text)
+      C_ebx_12 -> coe ("%bl" :: Data.Text.Text)
+      C_ecx_14 -> coe ("%cl" :: Data.Text.Text)
+      C_edx_16 -> coe ("%dl" :: Data.Text.Text)
+      C_esi_18 -> coe ("%no-low-byte-esi" :: Data.Text.Text)
+      C_edi_20 -> coe ("%no-low-byte-edi" :: Data.Text.Text)
+      C_ebp_22 -> coe ("%no-low-byte-ebp" :: Data.Text.Text)
+      C_esp_24 -> coe ("%no-low-byte-esp" :: Data.Text.Text)
+      _ -> MAlonzo.RTE.mazUnreachableError
 -- Once.Target.X86-32.PhysReg.owner
-d_owner_28 ::
+d_owner_30 ::
   T_Reg_8 -> MAlonzo.Code.Once.Target.RegConvention.T_RegClass_6
-d_owner_28 v0
+d_owner_30 v0
   = case coe v0 of
       C_eax_10 -> coe MAlonzo.Code.Once.Target.RegConvention.C_io_8
       C_ebx_12 -> coe MAlonzo.Code.Once.Target.RegConvention.C_ccc_10
@@ -57,23 +71,25 @@ d_owner_28 v0
       C_esp_24 -> coe MAlonzo.Code.Once.Target.RegConvention.C_ccc_10
       _ -> MAlonzo.RTE.mazUnreachableError
 -- Once.Target.X86-32.PhysReg.arith-budget
-d_arith'45'budget_30 :: [T_Reg_8]
-d_arith'45'budget_30
+d_arith'45'budget_32 :: [T_Reg_8]
+d_arith'45'budget_32
   = coe MAlonzo.Code.Agda.Builtin.List.C_'91''93'_16
 -- Once.Target.X86-32.PhysReg.convention
-d_convention_32 ::
+d_convention_34 ::
   MAlonzo.Code.Once.Target.RegConvention.T_RegConvention_16
-d_convention_32
+d_convention_34
   = coe
       MAlonzo.Code.Once.Target.RegConvention.C_constructor_42
-      d_showReg_26 d_owner_28 d_arith'45'budget_30
+      d_showReg_26 d_owner_30 d_arith'45'budget_32
       (coe MAlonzo.Code.Data.List.Relation.Unary.All.C_'91''93'_50)
 -- Once.Target.X86-32.PhysReg.gp-order
-d_gp'45'order_34 :: MAlonzo.Code.Once.Target.GpOrder.T_GpOrder_8
-d_gp'45'order_34
+d_gp'45'order_36 :: MAlonzo.Code.Once.Target.GpOrder.T_GpOrder_8
+d_gp'45'order_36
   = coe
       MAlonzo.Code.Once.Target.GpOrder.C_gp'45'order_24
       (coe MAlonzo.Code.Agda.Builtin.List.C_'91''93'_16) (coe C_edi_20)
       (coe
          MAlonzo.Code.Agda.Builtin.List.C__'8759'__22 (coe C_ebp_22)
-         (coe MAlonzo.Code.Agda.Builtin.List.C_'91''93'_16))
+         (coe
+            MAlonzo.Code.Agda.Builtin.List.C__'8759'__22 (coe C_ebx_12)
+            (coe MAlonzo.Code.Agda.Builtin.List.C_'91''93'_16)))

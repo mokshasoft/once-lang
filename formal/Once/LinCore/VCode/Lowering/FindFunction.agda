@@ -44,8 +44,11 @@ open import Once.LinCore.Lower fmt bw using (nameOf; idx)
 open import Once.LinCore.LabelsI fmt ans bw using (nameOf-inj)
 open import Once.LinCore.VCode.Syntax fmt using (VFun; module VFun; module Machine)
 open import Once.LinCore.VCode.Compile.Lower fmt bw
-open import Once.LinCore.CoreOpt.Recognise.Monoid fmt using (monoidFold?; mfold; mcase)
-open import Once.LinCore.CoreOpt.Recognise.Verdict fmt using (lentRead)
+open import Once.LinCore.CoreOpt.Recognise.Monoid fmt using (monoidFold?; monoidWhy; lent-no-arm)
+open import Once.LinCore.CoreOpt.Recognise.Verdict fmt using (lentRead; lentBack; lent?; storeOr; monoidVerdict; forward-monoid)
+open import Once.LinCore.CoreOpt.Recognise.Store fmt using (storeFold?)
+import Once.LinCore.VCode.Lowering.BlockChoice
+open import Once.LinCore.VCode.Lowering.ArmCases fmt bw using (module Arms)
 
 private
   if-true : ∀ {A : Set} {b} (x y : A) → b ≡ true → (if b then x else y) ≡ x
@@ -61,8 +64,10 @@ module FB {Γ} (ds : Defs Γ) (f : LTm Γ One One) {FS : FrameSemantics}
           (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → ℕ) where
   open ProgramW ds f (univ ds f) refl using (U; ncty; blocks-all)
   open ProgramV ds f (univ ds f) refl using (funsOf; vprog; mainV)
-  open Lowering U ncty using (blockFun; monoidFoldOr; lentFoldOr; lowBlock; tramp; monoidFoldFun; lentFoldFun; trampCm; trampFm)
+  open Lowering U ncty using (blockFun; lentArmOr; lowBlock; tramp; monoidFoldFun; lentFoldFun; trampCm; trampFm;
+                              armOr)
   open In U using (BIn; lookupA)
+  open Once.LinCore.VCode.Lowering.BlockChoice.Choice fmt ans bw U ncty using (block-sum)
   open Machine {FS} {ℕ} Data.Nat._≟_ ldConst fr using (findFn)
 
   -- a block's function is named by its index
@@ -70,29 +75,9 @@ module FB {Γ} (ds : Defs Γ) (f : LTm Γ One One) {FS : FrameSemantics}
   name-low {bsig nothing A B}  j κ e = refl
   name-low {bsig (just E) A B} j κ e = refl
 
+  -- ★ a block's function is named by its index, whichever its arm
   name-block : ∀ {σ} j (κ : Key σ) e → VFun.name (blockFun j κ e) ≡ e-fn (nameOf j)
-  name-block j κ@(kfold ds′ F alg) e = go (monoidFold? ds′ F alg)
-    where
-      go : ∀ m → VFun.name (monoidFoldOr ds′ j F alg e m) ≡ e-fn (nameOf j)
-      go (just (mfold c g s hf)) = refl
-      go (just (mcase c z))      = refl
-      go nothing                 = name-low j κ e
-  name-block j κ@(kbody1 _ _ _)   e = name-low j κ e
-  name-block j κ@(kbodyω _ _ _)   e = name-low j κ e
-  name-block j κ@(kbfold ds′ F p alg) e = go (lentRead ds′ F alg)
-    where
-      go : ∀ m → VFun.name (lentFoldOr ds′ j F p alg e m) ≡ e-fn (nameOf j)
-      go (just (mfold c g s hf)) = refl
-      go (just (mcase c z))      = refl
-      go nothing                 = name-low j κ e
-  name-block j κ@(kobs _ _ _)     e = name-low j κ e
-  name-block j κ@(kcopy _)        e = name-low j κ e
-  name-block j κ@(kfree _)        e = name-low j κ e
-  name-block j κ@(ktr1 _ _ _)     e = name-low j κ e
-  name-block j κ@(ktrω _ _ _)     e = name-low j κ e
-  name-block j κ@(ktro _ _ _)     e = name-low j κ e
-  name-block j κ@(ktrc _ _)       e = name-low j κ e
-  name-block j κ@(ktrf _ _)       e = name-low j κ e
+  name-block j κ e = Arms.blockFun-p U ncty {λ g → VFun.name g ≡ e-fn (nameOf j)} j κ e (λ _ _ _ → refl) (name-low j κ e)
 
   -- a trampoline is a thunk: no function's name
   Thunk : VFun ℕ → Set
@@ -105,12 +90,10 @@ module FB {Γ} (ds : Defs Γ) (f : LTm Γ One One) {FS : FrameSemantics}
 
   -- (G1) a cell's copy or free trampoline, its type flat or not
   thunkC : ∀ j T₀ m → Thunk (trampCm j T₀ m)
-  thunkC j T₀ nothing  = λ _ → refl
-  thunkC j T₀ (just _) = λ _ → refl
+  thunkC j T₀ m = λ _ → refl
 
   thunkF : ∀ j T₀ m → Thunk (trampFm j T₀ m)
-  thunkF j T₀ nothing  = λ _ → refl
-  thunkF j T₀ (just _) = λ _ → refl
+  thunkF j T₀ m = λ _ → refl
 
   tramp-thunk : ∀ {σ} j (κ : Key σ) → All Thunk (tramp j κ)
   tramp-thunk j (kbody1 _ _ _)   = (λ _ → refl) ∷ []
@@ -155,19 +138,6 @@ module FB {Γ} (ds : Defs Γ) (f : LTm Γ One One) {FS : FrameSemantics}
     where
       ne : ¬ j ≡ j + suc (idx p)
       ne q = <-irrefl q (m<m+n j (Data.Nat.s≤s Data.Nat.z≤n))
-
-  -- ★ a recognised fold's block function is the arm's
-  block-sum : ∀ j {Γ′} (ds′ : Defs Γ′) F {E A} {pa : SrcPath} (alg : Tm Γ′ E (LF∙ F A) A) e {r}
-            → monoidFold? ds′ F alg ≡ just r
-            → blockFun j (kfold {at = pa} ds′ F alg) e
-              ≡ monoidFoldFun j (wsz E) (cellW (muLay F) (wsz (LF∙ F (μt F)))) r
-  block-sum j ds′ F alg e q = cong (monoidFoldOr ds′ j F alg e) q
-
-  -- ★ (T3b S6b) a lent fold read as an arm: its block function is the lent arm's
-  block-lent : ∀ j {Γ′} (ds′ : Defs Γ′) F {E A} {pa : SrcPath} (p : lentOn ≡ true) (alg : Tm Γ′ (LF∙ F (μt F) ⊗t E) (LF∙ (shapeF F) A) A) e {r}
-             → lentRead ds′ F alg ≡ just r
-             → blockFun j (kbfold {at = pa} ds′ F p alg) e ≡ lentFoldFun j (wsz E) r
-  block-lent j ds′ F p alg e q = cong (lentFoldOr ds′ j F p alg e) q
 
   private
     idx< : ∀ {A : Set} {x : A} {xs} (p : x ∈ xs) → idx p < Data.List.length xs

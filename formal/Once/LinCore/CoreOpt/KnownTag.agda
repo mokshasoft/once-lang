@@ -39,8 +39,10 @@ module Once.LinCore.CoreOpt.KnownTag (fmt : TargetNum) where
 
 open import Data.Maybe using (Maybe; just; nothing)
 open import Once.LinCore.Core.Syntax fmt
-open import Once.LinCore.CoreOpt.Rewrite fmt using (blk?)
-open import Once.LinCore.CoreOpt.KnownClosure fmt using (Ev; lv-id; betaE; evAt; at-call)
+open import Once.LinCore.CoreOpt.Rewrite fmt using (blk?; WalkV; wv-L; wv-N; wv-no; walkV; reroundL; reroundN; keepL; keepN)
+open import Once.LinCore.CoreOpt.KnownClosure fmt using (Ev; lv-id; betaE; at-call)
+open import Once.LinCore.CoreOpt.AccLoop fmt using (accAt)
+open import Once.LinCore.CoreOpt.KnownSelect fmt using (selC; selV)
 
 ------------------------------------------------------------------------
 -- 1. A producer of a known tag
@@ -172,7 +174,7 @@ foldTm f g (ss a₁ a₂ r)  = lcase (pick f g a₁) (pick f g a₂) ∘l r
 caseK : ∀ {Γ E S A B C} (f : Tm Γ E A C) (g : Tm Γ E B C) (q : Tm Γ E S (A ⊕t B))
       → Maybe (Sd {Γ} {E} S (A ⊕t B)) → Tm Γ E S C
 caseK f g q (just s) = foldTm f g s
-caseK f g q nothing  = lcase f g ∘l q
+caseK f g q nothing  = selC f g q (selV q)
 
 -- whether a lifted term is a case (a view)
 data CaseV {Γ : Cx} {E : LTy} : ∀ {A C} → Tm Γ E A C → Set where
@@ -228,7 +230,7 @@ ktE f q v nothing  = ktT f q v
 
 -- ★ `f ∘ q` with the rules applied at `f`
 ktC : ∀ {Γ E A B C} (f : Tm Γ E B C) (q : Tm Γ E A B) → CompV f → Tm Γ E A C
-ktC f q v = ktE f q v (evAt at-call lv-id f q)
+ktC f q v = ktE f q v (accAt at-call lv-id f q)
 
 ------------------------------------------------------------------------
 -- 5. ★ The rules over a whole term, bottom-up, outside closures (`CoreOpt.Lifted` runs it on a
@@ -242,7 +244,11 @@ ktIter f β n (just β′) = liter n β′
 ktIter f β n nothing   = liter f β
 
 kt : ∀ {Γ E A B} → Tm Γ E A B → Tm Γ E A B
-kt (f ∘l g)           = ktC (kt f) (kt g) (compV (kt f))
+-- a loop: a list walk over its rewritten parts, the walk kept (`Rewrite.reroundL`); any other loop over its
+-- rewritten round. (The skeleton's glue is not rewritten: a β redex `kt` leaves at `nc ∘l lswap` stays.)
+ktIt : ∀ {Γ E A B} (f : Tm Γ E A (B ⊕t A)) (β : Blk f) → WalkV β → Tm Γ E A B
+
+kt (f ∘l g)          = ktC (kt f) (kt g) (compV (kt f))
 kt (f ⊗l g)           = kt f ⊗l kt g
 kt (lcase f g)        = lcase (kt f) (kt g)
 kt (lcata F {at = a} owns alg) = lcata F {at = a} owns (kt alg)
@@ -252,6 +258,10 @@ kt (bfst f)           = bfst (kt f)
 kt (bsnd f)           = bsnd (kt f)
 kt (bcaseE f g)       = bcaseE (kt f) (kt g)
 kt (bout f)           = bout (kt f)
-kt (liter f β)        = ktIter f β (kt f) (blk? (kt f))
+kt (liter f β)        = ktIt f β (walkV β)
 {-# CATCHALL #-}
 kt t                  = t
+
+ktIt _ _ (wv-L {nc = nc} {st = st} βn βs) = keepL βn βs (reroundL (kt nc) (kt st))
+ktIt _ _ (wv-N {nc = nc} {st = st} βn βs) = keepN βn βs (reroundN (kt nc) (kt st))
+ktIt f β wv-no                            = ktIter f β (kt f) (blk? (kt f))

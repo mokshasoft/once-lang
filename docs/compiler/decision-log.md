@@ -31088,3 +31088,432 @@ with a digit, so no emitted symbol changes.
     generic-walk L1 (an Emit rule).
   - The gap to the hand row (67 → 18) is outside this item: `==` inline and compare-and-branch (plan 0.165),
     alloc, inversion, SPLITFL (a user decision).
+
+### D803 — Plan 0.159: a pass may trade memory for speed; the user settles each trade by a config option (2026-12-15, the user)
+
+- **The question.** M-Reuse (`Simplify.reuseF`) and `VCode.Compile.ChainFree` change which heap blocks
+  live when, not the observable trace. The trace is the calls of non-pure SigOps that reach an
+  interpretation (`Spec.Signature.Event`, `Spec.Trace`). Alloc and free are internal proof devices (the
+  core's `Ev`, NoLeak), not events. `Spec.Correct` and `VCodeCorrect` state nothing about the heap, and
+  running out is an allowed end anywhere (D374). So no proved statement forbids a pass that keeps cells
+  alive longer and raises the peak heap. ChainFree is such a pass in general: it frees a walked chain at
+  the loop's exit. Today it fires only on loop bodies that allocate nothing, so the peak is unchanged.
+- **Decided (the user, option B of three).** A pass may trade memory for speed. A bound on the peak heap
+  comes only with the separate space claim (D374, "its own statement, not yet written"; plan 0.146
+  carries it), and each pass then proves its bound under it. Rejected: (A) a design rule that no pass may
+  raise the peak live heap (unproved without a space theorem), and (C) leaving the question unrecorded.
+- **The user decides the trade.** "It is up to the user eventually to decide these things." Where an
+  optimisation raises speed at a memory cost, the compiler gets a configuration option the program's
+  author sets, as code size and speed are chosen by configuration, not by syntax. The option's default
+  and its spelling are decided with the first pass that needs it.
+- **Proof consequence.** Each VCode pass (`simpF`, `sinkF`, `deadA`, `deadB`) owes a VCode-to-VCode
+  simulation that keeps `Obs` (halted, ending, the SigOp log) and the control steps. M-Reuse and
+  ChainFree relate heaps by a block renaming (`CCC.Codegen.AllocExpandStep.LRel`'s shape). The rest keep
+  every heap instruction and so an equal `Mem`. No pass may change `Obs`.
+
+### D804 — Plan 0.159 P1: the x86 peephole's two rules as proved image passes (2026-12-17)
+
+- **What was found.** Both x86 backends ran `Peep.peep` over finished assembly: after the program the
+  file theorem is about, so outside it. Its rules: (1) `add $k, r` after an op whose answer is `r` folded
+  into one `lea`; (2) `cmp $0, r` / `test r, r` dropped where the flags already hold `r`'s zero test.
+- **Decided.** Each rule becomes a pass over the image (the abstract trace), proved like any pass; the
+  peephole is deleted. The emitted code stays the frozen compiler's (once-c16); a proof that wants a
+  different instruction changes the model, not the code.
+  - Rule 2: `VCode.Compile.ZfJoin` over the walk `CCC.Machine.ZeroFlag` (what is known about the flags
+    at each instruction). A move to another register and a store keep what is known (`keeps`; the store
+    case needed for x86-32, where a spill sits between `sub` and the branch). The arch proves that its
+    code for such an instruction writes no flag: `CompiledCorrespondence.MoveZf`, `StoreZf` (x86-64 in
+    `FlatSimulation`; a target that reads no flags owes nothing: `store-zf-none`, `move-zf-none`).
+  - Rule 1: `VCode.Compile.LitFuse`. `g := e(as) ; g := g + k` becomes `g := e(as)+k ; g := g`, a 1:1
+    rewrite (so labels, entries and call returns keep their index); the identity emits no code on x86.
+    It fires only where the arch's code for the pair gets shorter (`Backend.code-size`, the length of
+    `compile-abstract`) and the four ops are inline, kill no fixed register and read operands the target
+    reads (`good`). The emitter gained the step `sum` (`x + y + k` in one three-address op, `addRK3`,
+    `lea k(a,b,1)` on both x86), proved in `TwoAddrRun`, `ZeroWalk`, `AddressWords`, `X86-64.RSigopRun`.
+- **Proof of LitFuse** (`LitFuseLaws`, `Apex.Arch.LitFuse`). The rewrite is a relation `Fz` over the two
+  images. A fired pair's two steps end in one state (`two-step`: a register written twice is written once;
+  uses `Postulates.extensionality`, already in the root's cone). The runs are related step by step
+  (`Run.Rel`: equal, or between a pair's two steps); no run arrives between them, since a jump or entry
+  lands on a label or entry and a return one past a call (`RunWF.RetMatch`, over the original's reachable
+  run). So the rewritten image is sound with the same events and controls; `fz-zf` keeps the zero-flag
+  guard. `ArchSim` gains `rsig-eq`, `rkill-eq` (refl in all three arch records).
+- **Checks.** `make agda` on the edited modules; `Adequacy.VCodeCorrect.X86-64` exit 0; build;
+  list/tree/fold tests 118/118; the emitted code equals once-c16 on x86-64 (220 programs), x86-32 and
+  riscv64 at vcode.pool.
+- **Not checked:** `X86-32/Sim`, `RiscV64/Sim`: inherited failures in their arch layers
+  (`X86-32/RegFacts`, `RiscV64/FlatComposition`), not touched here.
+
+### D805 — Plan 0.159 P1: the pass layer's joint, and the block order as its first proved pass (2026-12-18)
+
+- **The joint.** `VCode.Passes.Follow.PassSim P P′ σ σ′`: the run of `P′` from `σ′` keeps up with the run of
+  `P` from `σ`, at most `K` steps of `P′` per step of `P` (`at N`), the same observable state, control and
+  residue trace. `pass-refl`, `pass-trans` compose passes; `follow` carries a `VLoweredT` of `P` over to `P′`
+  (rate `K + rate · suc K`). `Passes.Owed.follows` is `follow` over one postulate, `pass-sim` (`Pv` → `VP`).
+- **A relabelling pass** (`VCode.Passes.Relabel`): `φ` that keeps names, params and frame, maps a function's
+  labels by `ρ` (entry relabelled, the block at `ρ l` block `l`'s relabelled) and keeps the returns
+  (`retF n g ≡ true → retF n (φ g) ≡ true`) runs step for step (`relabel-sim`, `K = 0`), states related by
+  the relabelling of the code, the blocks and every suspended caller's (`StR`).
+- **The block order is checked, not proved** (`Compile.Order`): the walk's order `orderOf f` is applied only
+  where `permOK` accepts it (every position a block's, as many as the blocks, every block placed); else the
+  function stays. `VCode.Passes.Order`: an accepted order permutes the blocks (`perm-block`), so `orderF` is
+  a `Relabels` (`order-relabels`, the fallback with `ρ = id`) and `order-sim` its simulation. The walk itself
+  carries no proof. Principle: as `FreeFunctions` and `LiveFunctions`, a search and a checked answer.
+- **Emitted code unchanged** (the walk's orders always pass the check): freeze, x86-64 all 16 settings (3,472
+  rows), 0 differences against the branch baseline. No Spec change.
+- **Next:** the pipeline stages exposed in `Passes.Compiled` so `pass-sim` splits per stage, the order's
+  stage proved; then a pure symbolic check for the rest of stages 2 and 4, the heap facts, the sizing.
+
+### D806 — Plan 0.159: the cleanup first — no VCode passes, one shape decision from the source, a universe of what the chosen code needs (2026-12-18, the user)
+
+- **Found.** Fifteen general VCode passes (every function of every program) had made the rows match their hand
+  loops; the loop was chosen late (`Emit.pickLoops` by a register test `fits`, `Lower.loopFun` by an instruction count
+  `shorter`) and a whole-program pass (`LiveFunctions`) removed what that left. P1 had become proving every pass
+  (D804's joint, D805's order), which plan 0.159 §4d had stopped on 2026-12-16.
+- **Measured** (each pass off alone, x86-64 vcode.pool, the loops read): dead-once and entry test change no cata
+  row; chain-free, same-store, reuse, same-op, zero-fuse and dead each serve one shape; order, loop heads, loop names,
+  sink, simplify and coalesce change every row (they tidy loop forms built from general pieces); `LiveFunctions`
+  removes unreached definitions, both copy and free blocks of every type, and what loops do in line.
+- **Read against the Spec.** A cata is the unique fold (`Spec.Metatheory` `cata-βᶜ`, `cata-uniqueᶜ`), so the shape is
+  decided from functor and algebra alone; the Spec has no registers or sizes; a run follows its meaning up to running
+  out (D374); `Source` is a whole compilation unit.
+- **Decided** (the user: "clean out all this muck first", then strictly top-down): plan 0.159's THE CLEANUP. The
+  target statement first; the universe collects what the chosen code needs (reached definitions, copy and free apart,
+  an arm's needs); one shape decision from the verdict (`pickLoops`/`fits`/`shorter` deleted; a pushing loop may have a
+  frame); each shape's emitter writes its hand loop; every VCode pass and `LiveFunctions` deleted, with the pass layer.
+  General code may get slower. The freeze stays whole, read per function. No Spec change.
+- **Supersedes** the pass-layer route of D804/D805 (`Passes.Follow`, `Relabel`, `Order`, `Compile.Order.permOK`): they
+  go with the passes.
+
+### D807 — Plan 0.159 THE CLEANUP step 1: the compiler emits the lowering's program, no VCode pass (2026-12-18)
+
+- `Compile.ImageAndFile.passB` is the loops taken and nothing more: `passA` (simplify, sink, dead, entry test) and
+  `deadB` (loop heads, loop names, order) and `LiveFunctions` are out of the compiler; deleted with their modules:
+  `VCode.Compile.{Dead, EntryTest, LiveFunctions, ChainFree, SameStore, SameOp, LoopHeads, LoopNames, Order}` and the
+  pass layer `VCode.Passes.{Order, Relabel}` (D805's proof goes with them). `ownLists` (the slab/pool choice by sizes)
+  goes too: the lists are the allocator's, as `opsAt` already sets.
+- The root over `VCode.Passes.Compiled.compiled` is now the file theorem over the lowering's program; what it owes is
+  `VCode.Passes.Owed`: `ops-kept`, and `pass-sim` over what is left between the lowering and the emission — the
+  accumulating loops (`Compile.Accumulate`, a call-site rewrite `siteF`, cleanup step 2/3: an accumulating fold
+  becomes a universe key) and the loops taken (`Emit.pickLoops`, cleanup step 3).
+- Still a pass inside the lowering: `Lower.algAt` (C12's any-map) tidies the algebra's step with `Simplify.simpF`;
+  goes with step 4 (that emitter writes its step). `Simplify`, `Sink` stay for it.
+- Emitted code (x86-64 vcode.pool, read per function against D806's base): list-sum's loop unchanged (one unused
+  label more): its emitter writes the hand loop. Regress, each its shape's step-4 item: foldl's loop 69 -> 81, rev's
+  49 -> 87, list-map's 17 -> 33 / 40 -> 47, tree-sum's mixed; every row gains the unreached functions (cleanup step
+  2). Instructions 14691 -> 24384 over the 48 cata rows. Exit tests x86-64: all pass (17 compile timeouts under a
+  loaded machine rerun by hand: same exit codes, same output with and without the optimizer; the old compiler times
+  the same), seL4 x86-64 passed. For approval at the master merge; no Spec change.
+
+### D808 — Plan 0.159 THE CLEANUP step 2(a): the universe collects the bodies called, as it is made (2026-12-18)
+
+- `Image.Universe`: `Got` gains `d! l` (a table label called; `tmGot` at `lapp`/`bapp`) and `dls`; `reachD ds L` walks the
+  table from its last label and collects a body (`bodyGot`: what it names, not its key: the call names that,
+  `Simulation.look-key1`) only when its label is in `L`, adding the labels it calls; `univ ds f` is over
+  `reachD ds (dls (tmGot ds f)) ⊹ tmGot ds f`. No clean-up after the image; no whole-program pass beyond the universe
+  itself (the Spec's `Source` is the compilation unit).
+- Proofs: `tm-all`/`tm-allL` take `Calls ds (dls (tmGot ds t))` (every label called has its block inside) in place of
+  `defsGot ds ⊑U`; `key1-in`/`keyω-in` read it from the walk (`reach-there`, `mem-in`); `reach-all`/`reach-allL` replace
+  `defs-all`/`defs-allL`; general facts `reach-mono`, `reach-defs` (the walk's ops are the table's), `dls-own`.
+  `Events.RunOps.TmOK` is a term with the bodies IT calls (`Ok (reachD ds (dls (tmGot ds t)))`): `look-ok` finds the
+  callee's body and its calls in the walk. `OpsDeclared.univ-ok` and `FlatTheorem.o-cutsin` through `reach-defs`.
+  `OpsKept`/`LentOpsKept` unchanged (stated over the whole table).
+- Found: the old collection named a called body's key twice (the call's `key1` and the table's `kbody1`, the same
+  key): two functions of one definition, the second never called (`LiveFunctions` had hidden it).
+- Emitted (x86-64 vcode.pool, read per function): the unreached definitions and duplicates gone; left beyond the base
+  only the flat types' copy/free stubs (step 2(b)) and the shapes' loops (step 4). Instructions over the 48 cata rows:
+  base (D806, with passes) 14691, D807 24384, now 19304; other rows 61953 / 127687 / 90867. Exit tests x86-64 all pass
+  (compile timeouts under another project's load rerun by hand: same exits and output), seL4 x86-64 passed.
+- Checks: make agda on Universe, RunOps, OpsDeclared, FlatTheorem exit 0 (`Events.BudgetSound`, untouched, rechecked
+  in FlatTheorem's cone at 177 s under load: watch it). No Spec change; emitted code for approval at the master merge.
+
+### D809 — Plan 0.159 THE CLEANUP step 3, part 1: every loop form taken, a pushing function's frame through a register (design B); the algebra called where the program shares it (2026-12-18)
+
+- Why: `Emit.fits` chose a loop form after register allocation (a pushing form was taken only where its code reaches no
+  slot) and `Lower.shorter` by an instruction count: two late choices, against the Spec (no registers, no counts; a
+  cata is decided from its functor and algebra, D806). Measured first, each forced the other way (x86-64 vcode.pool,
+  per function): `fits` alone kept 5 functions of `compiler_test_tree-walk` in the general form (forcing the loop
+  segfaulted: a lent tree walk whose step calls the guarded division out of line, its buffer at slot 0 under the pushed
+  words); `shorter` alone kept `bench_cata_list-mapc` (and 2 tests) called and `list-map`/`list-mapb` inlined.
+- Design B (as D806 planned, no machine change): a function that pushes and reaches its frame (`Emit.EmitAt.regFramed`:
+  pushes, not `bare`) holds slot 0's address in `rF = Gp (k ∸ 1)` (the arch's last register, a kept one: no arith block
+  or external call writes it), set after its entry (`lea-slot 0`, before any push, so the entry's own slot moves are as
+  before); its body's slot words and addresses go through it (`viaF`: `p-slot s` → `p-at rF s`, `lea-slot 0` → the
+  register); a call that may write it keeps it pushed across (`keepF`: the callee's bound `H`, a closure's `k`, an
+  out-of-line SigOp's `sig-clob`). Its names are coloured in `k ∸ 1` (`allocF`), the colours from `k ∸ 1` on shifted one
+  up (`colF`, `countF`), so no name is in the register and `k`'s calling convention holds. The flat machine reads any
+  live frame through a stack pointer (`SMCore.atWord`, `frame-gate`), so nothing new is modelled. A form past slot 0
+  (`s-addr-at rF (suc s)`, an answer area) would meet D453's gate (a stack address from `lea-slot` alone): none is
+  emitted in the corpus; it is the one extension B may need when a framed function is proved.
+  `fits` deleted; `pickLoop` takes every form (until step 3(a) moves the forms into the lowering's program).
+  `High.Top.top`: a framed function's bound is `k` (it writes the register).
+- Emission: `Prog.funR` (`framedC` where `regFramed`, else `funC`), `funsR`, `progR` — the compiler's (`High.progAt`,
+  `BoundsChosen`, `Compiled.imageR`). `progC` and every proof of it are unchanged: on a covered program no function pushes
+  (`NoPush.Covered.fun`), so `progR ≡ progC` (`NoPush.Covered.progR≡`), and `Compiled.image≡ : Covered → progC ≡ im` is
+  what the apex reads (`FlatImage`, `Image.Facts`, `Image.ExternalMiss`).
+- `shorter`: the called form `m` where the program's lowering of the algebra calls a definition the program shares
+  (`callsK`: a `vcall`), as every other use of it does; else the shape's own `g`. Under `--inline` nothing is shared.
+  `worksK`/`callCost` deleted.
+- Emitted (x86-64 vcode.pool vs D808, per row): 2 rows of 217 change, no cata row: `compiler_test_tree-walk`
+  (2923 -> 2815, its 5 lent walks now loops through `%r14`; exits 146 as expected) and `compiler_test_list-map-branch`
+  (2876 -> 2846, the rule; exits 104).
+- Fixing D808: its universe collects the bodies called (`reachD`), so the core passes' universe is no longer among the
+  original's by the old proof (`CoreOpt.OpsKept.ops-opt` failed; its cone is outside `FlatTheorem`'s, which D808 checked,
+  and D808's "OpsKept/LentOpsKept unchanged" was wrong). Op-keeping is now stated over the tables
+  (`Image.Universe.tabOps` = every definition's ops and the term's, `univ⊆tab`): `OpsKept.ops-tab`,
+  `LentOpsKept.ops-lent`, `ops-core : ops (univ core) ⊆ tabOps original`; the bridge's facts at the table
+  (`OpsDeclared.table-ok`/`decl-tab`, `ExternalOps.ext-tab`, `FlatTheorem.ExprApexL.declT`). The image's arith blocks
+  (`ImageAndFile.blocksAt`) are those of the program the lowering receives, the core's universe, so a block is a called
+  op's (`Image.Facts`' `named-op` at the identity inclusion).
+- `VCode.Apex.FlatImage` takes `Follows` as a parameter (stated over `Trace.LoweredWithTrace`/`Layers`) instead of
+  computing it with `Passes.Owed.G.follows`; `VCode.Top.Flat`, which composes, gives it. Its import closure 529 -> 359
+  modules: loading the source's whole simulation (`Apex.MachineWorld`) exhausted the 2.7 GB heap with no definition left
+  (bisected). The rule: an apex piece states its theorem over its hypotheses' types; only `Top` composes. `image≡` is
+  opaque (its users read the equation).
+- Checks: `make agda` on the edited modules (NoPush, BoundsChosen, Passes/Compiled, OpsKept, LentOpsKept, Image/Facts,
+  Image/ExternalMiss, VCode/Apex/FlatImage, VCode/Apex/OptimisedFlat, VCode/Top/Flat). `VCode/Top/Flat` composes every proof its theorem needs (647 modules): its
+  loading alone exceeds the 2.7 GB heap (bisected, with no definition left); it checks at `AGDA_SAFE_MEM_MAX=4000M`
+  (3.22 GB peak, 87 s), as `Certified` at 5500M: a `Top` composition module gets the raised cap, every other module
+  keeps 3300M. `Compile/SettingImage` fails, INHERITED (not
+  this entry's): `FileFrom` builds the file without the file passes `joinV` (LitFuse, ZfJoin) that the compiler's
+  `fileAtᵛ` applies, since they entered the file (`4a676bcaa`); D807/D808 did not check it. It is on every program's
+  root (`Certified.file-at`), so it is an item of list-sum's B (plan 0.159 ★★★). Design B's binary: exit
+  tests 260/260 and seL4 on x86-64. The committed MAlonzo lags by the `blocksAt` change (proved: `named-op`);
+  regenerated with the full gate at step 3's end.
+
+### D810 — Plan 0.159, arm 1 (list-sum) B: the CLI's file is the setting image's through the file passes (2026-12-18)
+
+`Compile.SettingImage.file-at` (`Certified.driver-image`, on every program's root) did not check since the file
+passes `joinV` (LitFuse, ZfJoin) entered the file (`4a676bcaa`): `FileFrom` built the file from the setting's image
+without them. `FileFrom` now passes `joinV` of the image to `fileOfImage`, the externs the image's before them, exactly
+`VCode.Apex.FileWrapper.file-eqᵛ`'s form; `file-at` is `refl` again. The claims stay about the setting's image; the
+file is built from it through the file's stages (the allocator's expansion, and now `joinV`). Checks: `make agda`
+on Compile/SettingImage. No codegen change, no Spec change.
+
+### D811 — Plan 0.159, arm 1 (list-sum) B: `Shape.OwedArms` was on no root — deleted with `Shape.LoweredProgram` (2026-12-18)
+
+The import closure of `Once.Certified` (1219 modules) holds three of the postulate modules (`VCode.Passes.Owed`,
+`VCode.Shape.OwedArmLands`, `VCode.Top.Uncovered`), not `VCode.Shape.OwedArms` (`arm-ret`, `arm-sh`): its only importer,
+`VCode.Shape.LoweredProgram` (D743 item 4, the lowering's Shape at the program), has no importer. Both deleted (dead
+LinCore code). The postulates on a program's root are now those three. No codegen change, no Spec change, nothing
+imported them, so no check is affected.
+
+### D812 — Plan 0.159, arm 1 (list-sum) A: no frame for a leaf that reaches no slot; the zero by `xorl` (PROTOTYPE) (2026-12-18)
+
+Read against `bench/cata/hand/list-common.s` (`sumL`, `sumB`), the emitted sum functions had a frame
+(`subq/addq $32,%rsp`) and loaded the zero by `movq $0` (7 bytes). (1) `Emit.bareAt`: a function whose parameters and
+returns are in registers and whose code reaches no slot and calls nothing (`frameless`) has no frame — every such
+function, the leaf frame elision; C9 took only those that push. (2) x86-64 `clr r` (`xorl r32, r32`: r := 0, the
+flags of a zero result) in the syntax, its semantics, its text (`PhysReg.showReg32`), and `CodeGen.Primitives.
+compile-const` at the word 0. Built and run on the bench rows (x86-64 vcode.pool): owned exits 40, borrowed 104; the
+borrowed sum is the hand's `sumB` but for the argument move. PROTOTYPE per "prototype to hand before proving": the
+proofs it owes are listed in the plan's list-sum status (`NoPush.Covered.progR≡`, the x86-64 load-const simulation, the
+instance's frame facts at a frame of 0). Checks: make agda on Compile/Emit, X86-64 Emit, CodeGen/Primitives; MAlonzo
+regenerated (also brings the D809 `blocksAt` lag in), cabal build. Emitted code changes, for approval at the master
+merge. No Spec change.
+
+### D813 — Plan 0.159, arm 1 (list-sum) A: the owned splice is the hand's `SPLICE2` — the pool's head in `%r14`, the chain free's registers as operands (PROTOTYPE) (2026-12-18)
+
+The owned sum's splice was 7 instructions where `sumL`'s `SPLICE2` is 2: `instr-free-chain` read its ends from the
+fixed `Output`/`Input1` (two marshalling moves), and its expansion kept `Output` through the record's scratch word with
+the head in memory (`once_alloc_record+24`). (1) `SMCore.instr-free-chain n f l`: the first and the last block's
+registers are its operands (its semantics `chainFree … f l`, `Flat.free-ok` gates them); `Emit.insC (vfreec …)` passes
+a name's own register (`regOr`), loading only a name in a slot (`ldOr`). (2) A new `ListOp`, `l-link r h`: the record's
+word `h` into the word `free-link` of `r`'s block (`SMCore.linkRec`); `AllocExpand.chain-code k f l` = `l-link l h`, then
+`instr-store f (p-rec h)`: no register but the head is written, so nothing is saved. (3) x86-64 keeps the record's
+word 3 (`head-word 0`: the first list's head, the pool's only one) in `%r14` for the whole program, as the frontier in
+`%r15` (`AbstractToX86.place-of`/`recOf`); `%r14` leaves `PhysReg.gp-order` (k 9 → 8; design B's `rF = Gp (k ∸ 1)` is
+now `%r13`); `l-link` is one move from a register head (`linkCode`), else through `%r11`. x86-32 (`edx`) and riscv64
+(`t2`) compile `l-link` through their scratch, the head in the record. The abstract machine keeps the head in the record:
+the register is the arch's realisation, so the expansion's proofs keep their invariant and the x86-64 simulation owes
+`%r14` = the record's word 3. Emitted (owned `sum`): `movq %r14,0(%r8); movq %r9,%r14` — the hand's two; the sum
+functions now differ from `sumL`/`sumB` by the argument move alone. Built and run on the bench rows (x86-64
+vcode.pool): owned exits 40, borrowed 104. The Haskell bridge names the allocator choice's MAlonzo constructors by number
+(`Compile/Bridge.hs` `toMAlloc`), renumbered. PROTOTYPE: the proofs owed are in the plan's list-sum status. Checks:
+make agda on SMCore, AllocExpand, AllocExpandClasses, Footprint, Flat, InstrSlot, StackDepth, ImageExterns (with
+ImageSymbols), RoomChecks, VCode/Syntax, Compile/Emit and the three `AbstractTo*`; MAlonzo regenerated, cabal build.
+Emitted code changes (every x86-64 program: a register fewer to colour, the head in `%r14`), for approval at the master
+merge. No Spec change.
+
+### D814 — Plan 0.159, arm 1 (list-sum) A: arguments from `Gp 1`, results at `Gp 0` — the sums are `sumL`/`sumB` (PROTOTYPE) (2026-12-18)
+
+The last difference from the hand: parameter 0 and return 0 shared `Gp 0` (x86-64 `%rcx`), so a function that walks its
+argument into a result of its own moved the argument away first (`movq %rcx,%rsi`). The internal convention now splits
+them as SysV does (`%rdi` in, `%rax` out): a call's arguments and a function's parameters are in `Gp argBase …`
+(`Alloc.argBase = 1`), its results and returns in `Gp 0 …`. `Emit`: `namesToRegs o`/`regsToNames o` and the buffer
+fallback's pairs (`regPairs`/`bufPairs`: `Gp (o + j)` with the buffer's slot `j`) take the base; `callPass` and a
+function's entry use `argBase`, `callBack` and `ret` 0; whether arguments fit is `argsInRegs n = inRegsN (argBase + n)`
+(caller and callee alike; `bareAt` too). `Alloc`: the convention's wishes ask a parameter or argument for its register
+at `argBase`. Emitted (x86-64 vcode.pool), owned sum: `xorl %ecx,%ecx; testq %rsi,%rsi; je; movq %rsi,%r9; L: addq
+8(%rsi),%rcx; movq %rsi,%r8; movq 0(%rsi),%rsi; testq; jne L; movq %r14,0(%r8); movq %r9,%r14; ret` — `sumL` instruction
+for instruction (register names, and the cell's payload/link at 8/0 where the hand's are 0/8, cost nothing); borrowed
+`sumB` likewise. Weighed both ways over the whole bench/cata suite (48 programs, D813's compiler vs this one, x86-64
+vcode.pool): every exit code equal; instructions retired equal or fewer (foldl borrowed, mapc, mapf −50k = one per
+element; tree rows −8k to −45k) but for list-drop owned +50k (+2.3%, one per element: not an arm of the plan, recorded);
+code size ±6 instructions per program, either way. Taken. PROTOTYPE: proofs owed in the plan (the emitter's register
+passing `RegPass`/`Return`/`View` at the two bases, `StepImageFacts`). Checks: make agda on Compile/Alloc, Compile/Emit;
+MAlonzo regenerated, cabal build. Emitted code changes, for approval at the master merge. No Spec change.
+
+### D815 — Plan 0.159, arm 1 (list-sum): D813/D814's proofs over the x86-64 cone; a callee's bound covers its arguments' registers (2026-12-18)
+
+THE PROOF FOUND A BUG IN D814. A callee's bound `H g` (`Compile.High.top`: the registers a call to it writes, from the first)
+counted `length params`, and the check (`heldP`, `ImageBounds.fits`) asked `length params ⊓ k ≤ H g`; but since D814 the
+caller writes the arguments into `Gp argBase … Gp (argBase + arity − 1)`. A caller's name kept across the call sits at or
+above `H g ⊓ k` (the checker's across rule), so at `H g = arity` the name at colour `arity` was overwritten by the last
+argument before the call. Found where `Emit.Enter` keeps the caller's names through the pass (`Passed.cols`). Fixed at the
+bound: `top` counts `argBase + length params` and its own calls' passes `argBase + length as` (`conv`), the check asks
+`(argBase + length params) ⊓ k ≤ H g`. Emitted code may change (a bound one higher where it equalled the arity), for
+approval at the master merge.
+
+The proofs owed by D813/D814 over the x86-64 root's cone, done: `instr-free-chain n f l`'s registers through every
+consumer (the machine's chain gate reads them by `regRd`, D641; `Emit.Free`'s `vfreec` at the registers the code reads,
+four cases); `l-link` across the machine's facts (`ListOpKeeps.Link`/`LinkOr`, the latter over the flag a fault sets,
+`halted` or `faulted`; FlatLeft/FlatStoreWF/FlatPtrBounds/RegsKept), the allocator's expansion (`AllocExpandChain` over
+the two-instruction `chain-code`, `AllocExpandEmitted.g-link`, `FrameFree.CoveredI (l-link _ w) = RecW w`), the image's
+symbols (ImageSyms, x86-64 FileSymbols over `head-reg-word`), and the arch interface (`BlockSteps.bs-link`, dispatched by
+`EventDispatch`); the register passes at a base (`Emit.RegPass`: `ToRegs.held` from `Gp o`, the colours past `o + len`
+kept; `Return` at 0; `Enter`, `ImageFacts`, `ImageBounds`, `SymbolsAny`, `Guarded` at `argBase` and `argsInRegs`).
+STILL OWED for arm 1 (the plan): the x86-64 `FlatSimulation` (`%r14` as the record's word 3, `bs-link`, `clr`) and the
+frame of 0 (D812's bare functions: `StepImageFacts.need-≤`; `NoPush.framed` deleted, it is false now). Broken before this
+work and off the x86-64 root: `Implementation`, `NoLeakFrees`, `StackBound`, the riscv64/x86-32 proofs. Checks: make agda
+on the edited modules (all exit 0 but `StepImageFacts` and the x86-64 `FlatSimulation`, the two owed). No Spec change.
+
+### D816 — Plan 0.159, arm 1 (list-sum) B: a word SigOp steps to its register value — the VCode semantics ran it through a frame a bare function does not have (2026-12-19)
+
+FOUND WHILE PROVING D812's FRAME OF 0. The VCode reference semantics (`VCode.Syntax.Step`) ran every SigOp through frame
+slots (`opRun`: `bufIn` writes the arguments to the frame, the abstract instruction reads them there, the answer is read
+back), and `Machine.FrameCoversCode`/`FitF` need the frame to cover that buffer. A bare function (D812) has a frame of 0,
+and list-sum's `+` is a register SigOp inside one: the VCode run at the emitted sizing (`frOf`) faults where the machine
+does not. So `Passes.Owed.pass-sim` (the lowering's run at its own frame `frL` is the emitted run at `frOf`) was FALSE for
+every bare function with a SigOp — a postulate on list-sum's path stating something false (the hazard `Passes.Owed`
+exists to narrow). Fix, in the semantics, as the machine does it: a WORD SigOp (`Step.pureW s = pureS (effect) ∧ wordsA
+(baseA) ∧ regA (kind conB)`: pure, its argument words, its answer a register's — the emitter's register shape without the
+arch's `inlOp`, `Emit.Op.Kinds.shape-eq`) steps to its register value `wAns` (= `rSigopVal … (decodeWs …)`, the
+`RegisterSigop.rAns` the emitter's register form computes), the memory untouched, or `faultM` if the argument does not
+decode (`wordRun`); `stepI (vop …)` runs `vopRun s ws r m = if pureW s then wordRun s ws m else opRun s ws r m`. `opRun`
+is unchanged, so is the compiler (`needC` still sizes buffers): no codegen change, no Spec change.
+
+The proofs over it: the emitter's register forms need only that the argument decodes (`RegD`, was `RegEx`, which needed
+the frame: `RegisterSigop`, `FusedLoad`, `CmpBranch`, `CompareTag`, `AssembleWords/Cmp/Lit`, `CmpSeg(Lit)`, `FusedTag`,
+`Segment.obsR` gone, its observation `refl`); a buffered emission of a word SigOp bridges by `Vop.WordOK` (from
+`RegEx` at the framed buffer: the same word, memory alike); the lowering's simulation at `frL` by `OpRun.op-runV`/
+`cmp-runV` (what `op-run`/`cmp-run` give, through `word-ex` = `RegisterResidue.RegExAt.regEx` at the lowering's frame —
+the compare block's SigOp answers an `Int`, a word SigOp too). Data once: `Trace.Residue`'s copies of the shape
+(`pureS`/`wordsS`/`regKS`/`regShape`, and its section 4 `RS`, a copy of `Kinds.shape-eq`) deleted for `Step`'s.
+
+### D817 — Plan 0.159, arm 1 (list-sum) B: D812's frame of 0, proved — the code's bound carries "no frame reached at a frame of 0" (2026-12-19)
+
+D812's bare function (frame 0, `Prog.bare = bareAt`) broke the emitter's simulation's frame facts: `FunP.bufit`/`slfit`
+asserted a buffer and slots inside the frame for every function (`StepImageFacts.need-≤` read it from `NoPush.framed`, false
+since D812, deleted). As decided in the plan: `Bounded.Fl h FR i = Bl h i × (FR ≡ 0 → frameless i ≡ true)` (`FunP.Bl`), so
+the `All Bl code` already threaded to every simulation gives "this instruction reaches the frame, so the frame is not 0";
+`FunP.bufit : Bl i → frameless i ≡ false → …` (`Compile.Bounds.framed-in` at the use sites: `Enter`'s passes over
+`saveIf`/the call, `Vop.vop-fr`/`vop-bf`, the jumps/returns/branches); `bareAt` checks the code as emitted (its buffer
+`bufOf f`, frame 0) and every colour a register, `(proj₂ (allocOf f) ⊔ (1 ∸ k)) ≤ᵇ k` — the clamped bound the slot test
+reads, so for `k = 0` (no target) a bare function has no slot colour either; for every target `k ≥ 1` it is D812's test,
+the code unchanged. `ImageBounds.bare-of` (a frame of 0 is a bare function's), `rest-bare`/`body-bare` (its code past the
+entry is the list `bareAt` checked), `Bounded.fl-zip`; `StepImageFacts.funP`: `bufit` by `framed-nb`, `slfit` by
+`slfit-of` (a bare function's colours are registers, `bare-cols`), `belB`/`belE` over `Fl`. `StepImageFacts`'
+`calleeOfE` brought to D814's entry (`argsInRegs`, `regsToNames … argBase`). FOUND BY THE PROOF (`Image.FreeLeaves.rnd`, the
+entry alignment): D812 made bare any function whose code reaches no frame, but `frameless` admits a tail call
+(`c-call-top`), so a bare function could tail-call one that is not free, and every entry of a function that is not free
+keeps the stack aligned by its rounded frame (plan 0.111). The frame of 0 is now for a FREE function only (`Prog.bare f =
+free (name f) ∧ bareAt f`): rounding exists for functions that reach an external call, and a bare one is exactly one whose
+frame need not be rounded. list-sum's loops reach no external call: free, bare as before (to be confirmed by the asm diff
+at the arm's bench compare; a change, if any, for approval at the master merge). No Spec change.
+
+### D818 — Plan 0.159, arm 1 (list-sum) B: x86-64's record head in `%r14`, its correspondence — the arch names the record word it keeps in a register (2026-12-19)
+
+D813 emits record word 3 (the pool's list head, `AllocExpand.head-word 0`) as `%r14` on x86-64 (`AbstractToX86.recOf`):
+its loads and stores are register moves, `l-link` one move. The abstract and flat machines keep the head in the record
+(unchanged), so the correspondence says where the arch keeps it. An arch fact, so a parameter the arch supplies
+(`RegRoles`): `hd-on : Bool` (the arch keeps a record word in a register) and `hd-word : ℕ` (which), the register a
+ROLE, `role-hd` (`Realised role-hd = T hd-on`), so every role write already proves it untouched (`SetsRole.off-role`,
+the arch's `Distinct` check now covers it: x86-64's `%r14` is out of `gp-order`, D813). x86-32 and riscv64: `hd-on =
+false`, nothing changes for them. `FlatCorr`: `head-eq` (with `hd-on`, a written head word's encoding is in the role's
+register) and `heap-eq` for every written cell but that one (`InMem`, vacuous when `hd-on` is false); `rdead-def`
+likewise (a dead head word is whatever the register holds). The record is never reached through a pointer: every
+pointer is in bounds of its block (`FlatPtrBounds`), and block 0, the record, has size 0 (the entry's sizes are all 0,
+an allocation sizes the fresh block, `next-heap-ref ≥ 1`), so a pointer's cell is never the head word. No codegen
+change, no Spec change.
+
+Done (the proofs, x86-64 root): the in-bounds premise reaches every read and store through a pointer. `RegsOff` (no
+register points into the record, from `PtrBoundsWF` and the record's size of 0: `regs-off`, `ptr-inmem`) feeds the
+heap reads of `opnd-at`, `ArgumentAsked` and the tag branch, and the `bs-load-at`/`bs-store-at` premises. The closure
+register is not a `LocState` register, so it gets its own bound, `FlatPtrBounds.ClosB` (`clb-step`; its one writer
+takes `Input1`, an allocation sizes only the fresh block: `bs-keep`), carried as `FlatInv.inv-clb`, which gives the
+closure call's code cell `InMem` (`ptr-inmem-suc`). x86-64's steps split on `k ≡ᵇ head-reg-word`: at the head, the
+load, the dead load and the store are `mov` to or from `%r14` (`block-step-load-rec-hd`, `…-dead-hd`, `…-store-rec-hd`,
+the flat side `sim-store-rec-hd`/`…-dead`), elsewhere the memory proofs with `rec-inmem`; `store-zf` keeps the zero
+flag across the `%r14` move. D813's `l-link` step: `link-view` reads the step's no-fault as the flat reading (a
+written record word, a readable heap pointer, a cell of its block), `sim-link` the correspondence, x86-64's
+`block-step-link` the one move from `%r14` or two through `%r11` (`bs-link` takes the no-fault and `RegsReal`). D812's
+`clr` for the word 0: `block-step-load-const-clr` (`xorl` writes the flags, which nothing reads there).
+
+### D819 — Plan 0.159, arm 1 (list-sum) B: the lowering runs at the emitted sizing (route 1); the owed postulates decided per program (2026-12-19)
+
+`Passes.Owed.pass-sim` related the lowering's run (`Apex.MachineWorld`) to the emitted program's. Between them stood the
+accumulating loops (`Compile.Accumulate`), the loops taken (`Emit.pickLoops`) and a SIZING stage: the lowering ran at
+its own frames (`frL g = 2 ⊔ frame g`), the emission at `frOf` (0 for a bare function, D812). Route 1 removes the
+sizing stage: the lowering's machine runs at `frOf` (`Apex.Instance.I.fr`, `fr-eq`). That needs (R1a) the arm's add at
+any frame — a word SigOp runs frameless (D816's `wordRun`; `MonoidArch.rx` over `RegX`, `fr2` gone); (R1b) `FitF` over
+a semantic need `needS` that counts no word SigOp (`needC`, the compiler's, unchanged); (R1c) `FitF` at `frOf` for every
+function (`Machine.FrameOf.fit-frOf`: a bare function's code needs 0, `bareAt` gains "no slot-using SigOp",
+`wordC`/`wordB`, which a bare function already met: no code changes, owed an asm cmp at the extraction). Then where
+no pass acts — `Passes.Compiled.NoPass`: no accumulating entry, no loop form, DECIDED (`noPass?`) — the emitted
+program and start ARE the lowering's (`compiled-vp-eq`/`-main-eq` over `Passes.AccId`), and `pass-sim` is
+`Follow.pass-eq`. The other postulates follow the same narrowing: `ops-kept` (the lowering writes only the universe's
+ops: `Image.ProgramOps` over `Image.Refers`; `Passes.OpsKept`) and `Shape.OwedArmLands.arm-lands` (a call of an arm
+key is never made where no key is one: `Shape.NoArm.noArm?`); `Top.Uncovered` was already split by `covered?`. Each
+postulate now takes the negation of its condition (`pass-sim-owed`, `ops-kept-owed`, `arm-lands-owed`), so a program
+meeting every condition — list-sum's kind: one forward monoid fold — has no postulate on its root's path.
+
+D700 across modules: an equation of the program between two modules' spellings (`F.Prog` vs `Compiled`'s `vprog`, the
+start's `mainV`) was >200 s or out of heap however it was spelled — each module's `open … fmt` copies `One`, `univ`, so
+the two `univ ds f` are not syntactically equal and conversion evaluates the program. The pattern that works: state
+the fact at a VARIABLE universe equation in the module whose copies it speaks of, match `eV` there, and let the user
+instantiate `V`/`eV` (`Sim.Owed.Function.F.Prog-at`, `Sim.Base.MainEnd.EB.vstart-at`, `Apex.OwedInstance.Start.start-at`,
+`Image.ProgramOps.P.ops-at`); a big record's projection (`vprog (V vloweredT) ≡ I.Pv`) is refl where generic in `bw`
+(`MachineWorld.W.vprog-is`) but not at Loader's `bw`. No codegen change (owed: the cmp), no Spec change.
+Open for list-sum: the three decisions confirmed `yes` on its bench program.
+
+### D820 — Plan 0.159, arm 1 (list-sum) B: the free functions are those of the program emitted (2026-12-19)
+
+The free functions (plan 0.111: a function whose frame is not rounded) were computed over the lowering's program
+(`VCode.Compile.Lower.ProgramV.freeFns`), but the emission takes what the passes leave: its loop forms (named as their
+block) and the accumulating loops' entries (named past every block). Over the lowering's program those were never
+free, so D817's `free ∧ bareAt` gave them a frame they do not use. Now `Compile.ImageAndFile.imageU` hands `progH`
+`FreeFunctions.freeSet` over the program it is about to emit (`m fs`, after `pick`), and `Passes.Compiled.passed`
+states `Compiled` at that set (no `free` parameter; `searched` at `freeSet (proj₁ q) (proj₂ q)`). `freeFns` and
+`freeFns-valid` are gone from `Lower`. The obligation closed: `Compiled`'s free set is the program the compiler writes,
+not a neighbour of it.
+
+Emitted code: list-sum unchanged (its 48 rows hash-equal to D819's). Elsewhere, freeze vs D819: x86-64 344 builds
+differ, all smaller (643,296 → 639,104 instructions); riscv64 344 differ at equal counts; x86-32 328 differ, 32
+smaller (756,316 → 756,028); no exit-code changes. On x86-64 the change is a dead `subq/addq $N, %rsp` removed from one
+loop function per row of foldl/rev borrowed and the tree walks (14 functions). Those arms' loops may change: the user,
+2026-12-19, "if we touch the other arms its fine … The other arms codegens will be completely replaced later with the
+hand optimized versions". For approval at the master merge; no Spec change.
+
+### D821 — Plan 0.159, arm 1 (list-sum) B: the root's three decisions run on list-sum — all `yes` (2026-12-19)
+
+D819 made every postulate on a root's path conditional on a decision the root itself takes per program:
+`Passes.Compiled.noPass?` (`Passes.Owed.pass-sim`, `ops-kept`), `Shape.NoArm.noArm?` (`ops-kept`,
+`Shape.OwedArmLands.arm-lands`), `Passes.Compiled.covered?` (`Top.Uncovered`, via `Top.File.file-tr`/`file-wf`). What
+was owed was to confirm that list-sum's program takes the `yes` branch of all three. `VCode.Passes.Decided` applies the
+root's own `Dec`s to the terms the root applies them to (`Top.FlatFacts.emits`: the core defs and main of
+`exprTable tl`, `opsAt inl al` at the backend's ops, `arch-gp`), for every allocator setting the root quantifies over,
+as text. `Target.ArchFrames.arch-frames` gives each arch's frame semantics at the empty interpretation and no rooms: the
+decisions read neither (`Check.Program`, `noPass?` and `noArm?` use the frame semantics for its numerics and in types;
+`WhichCall`'s `ans` is a parameter `arm?` does not read).
+
+The decisions are NOT in the shipped compiler: `covered?`'s module imports the emission's proof modules for their
+types, and extracting them adds 112 modules / ~262k lines of Haskell (the binary 29 → 36 MB), on every MAlonzo + cabal
+build. `formal/scripts/decided/decided-check.sh TARGET PROGRAMS` applies `driver-report.patch` (the decisions appended
+to `--report`), extracts, builds in `compiler/dist-decided`, runs `--report` (plain and `--inline`) and restores the
+tree; run once per arm.
+
+Result, x86-64, list-sum's bench programs (owned and borrowed, plain and `--inline`), each of slab, pool, slab.ia,
+pool.ia: `noPass yes noArm yes covered yes` — 16 lines, all `yes`. So list-sum's root passes through none of
+`Passes.Owed`, `Shape.OwedArmLands`, `Top.Uncovered`. Also: `CCC/Target/X86-64/Peephole.hs`, MAlonzo output of an Agda
+module deleted at b59855dc5 and listed in no cabal stanza, removed (`make malonzo` copied it back from a stale
+`_build/malonzo`). No codegen change, no Spec change.

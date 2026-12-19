@@ -23,11 +23,12 @@
 --   [])` (the view: the contents over the cell), from `st c₂ []` (`Ltω`).
 -- * `Copy`: a cell type's copy trampoline (`tramp j (kcopy X)` at a live
 --   index, `trampC`): its parameter the cell `0`; its prologue loads the
---   cell's contents into `xsC` and keeps the cell; then `vcall j xsC rsC ⨾
---   recloseIs 0 w rsC qsC ⨾ ret [qsC₀]`, the lowering of `call (kcopy X) ⨾
---   epop ⨾ reclose ⨾ end` (the rest of the `ktrc X C` block, D741) at
---   `(xsC ∷ [0] ∷ []) ∥ ([] ∷ [])`, from `st c₂C []` (`LtC`); `entryC` and
---   `atC`.
+--   cell's contents into `xsC` and keeps the cell; then `copyTail`, the
+--   lowering of `call (kcopy X) ⨾ epop ⨾ reclose ⨾ end` (the rest of the
+--   `ktrc X C` block, D741) at `(xsC ∷ [0] ∷ []) ∥ ([] ∷ [])`, from `st c₂C []`
+--   (`LtC`, its final state `stC`: a null-nil list's copy is tested at the call,
+--   its blocks the trampoline's); `entryC`, `atC`, `retTC`. A cell's free
+--   likewise (`freeTail`, `LtF`, `stF`).
 ------------------------------------------------------------------------
 
 {-# OPTIONS --guardedness #-}
@@ -70,8 +71,10 @@ open import Once.LinCore.Core.Values fmt bw using (wsz; hdr)
 open import Once.LinCore.Image.Configurations fmt bw using (_∣_)
 open import Once.LinCore.VCode.Syntax fmt using (VFun; vfun; module VFun; VCode; vcall; vfree; ret; leave; _⨾_; VIns)
 open import Once.LinCore.VCode.Compile.Lower fmt bw using (Nm; Nms; _∥ₙ_; st; freshV; ldN; module Lowering; St; FlatK; ffree; fcopy; flatK?)
-open import Once.LinCore.VCode.Lowering.BlocksGrow fmt bw using (grows-refl; fin-root; Fin; pre-snd)
+open import Once.LinCore.VCode.Lowering.BlocksGrow fmt bw using (grows-refl; fin-root; Fin)
 open import Once.LinCore.VCode.Lowering.PointLowering fmt bw
+open import Once.LinCore.VCode.Check.Soundness fmt using (retF)
+import Once.LinCore.VCode.Shape.CellTrampolines
 import Once.LinCore.VCode.Sim.Relation
 import Once.LinCore.VCode.Sim.Names
 
@@ -79,7 +82,7 @@ module OneShot {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
          (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → ℕ)
          (wordOf : ∀ {b} → ⟦ b ⟧b → StoredValue FS) where
   open ProgramW ds f (univ ds f) refl using (U; ncty)
-  open Lowering U ncty using (tramp; seqI; tfun; liveT; liveIdx; trampFm; callN; freeTail)
+  open Lowering U ncty using (tramp; seqI; tfun; liveT; liveIdx; trampFm; freeTail)
   open In U using (inCc; inFc)
   open Once.LinCore.VCode.Sim.Relation.R fmt ans bw {FS} ds f ldConst fr wordOf using (retK; Root; r-tr; rootFun)
   open At U ncty using (VLow; vlow; module VLow; codeOf)
@@ -311,9 +314,13 @@ module OneShot {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
     gF : Maybe (FlatK (kfree X)) → VFun ℕ
     gF m = trampFm j X m
 
-    -- the point's code: the contents' free called, or (flat) nothing
+    -- the point's lowering: its code (the contents' free called, tested first for a null-nil list, or (flat)
+    -- nothing), the state it ends in (the test's blocks, the trampoline's)
     codeTF : Maybe (FlatK (kfree X)) → VCode ℕ
-    codeTF m = freeTail j xsF m
+    codeTF m = proj₁ (freeTail j X m)
+
+    stF : Maybe (FlatK (kfree X)) → St
+    stF m = proj₂ (freeTail j X m)
 
     entryF : ∀ m → VFun.entry (gF m) ≡ seqI (ldN 0 hdr xsF) (vfree 0 (hdr + wsz X) ⨾ codeTF m)
     entryF m = seqI-++ (ldN 0 hdr xsF) (vfree 0 (hdr + wsz X) ∷ []) (codeTF m)
@@ -321,23 +328,18 @@ module OneShot {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
     nmF : Nms ([] ∣ X ∷ [])
     nmF = [] ∥ₙ (xsF ∷ [])
 
-    -- the point's lowering, by `m`: its code `codeTF`, its state the trampoline's
-    finF : ∀ m → Fin (st FF []) (proj₂ (callN nmF (kfree X) j (λ nm′ σ′ → retK nm′ σ′) (st FF []) m)) (st FF [])
-    finF nothing           = fin-root
-    finF (just (ffree w))  = fin-root
-
-    atF : ∀ m → proj₁ (callN nmF (kfree X) j (λ nm′ σ′ → retK nm′ σ′) (st FF []) m) ≡ codeTF m
-    atF nothing           = refl
-    atF (just (ffree w))  = refl
-
     module _ (p : (_ , kfree X) ∈ allK U) where
 
       belowF : BelowN FF nmF
       belowF = tt , (freshV-below (wsz X) 1 , tt)
 
   -- ★ the point: `call (kfree X) ⨾ end` in the r-tr root, at the trampoline's names
-  LtF : ∀ X (p : (_ , kfree X) ∈ allK U) → VLow (st (FF X (idx p)) []) (call (kfree X) ⨾ end)
-  LtF X p = vlow (nmF X (idx p)) (p , tt) retK (λ _ _ → grows-refl) (st (FF X (idx p)) []) (finF X (idx p) (flatK? (kfree X)))
+  LtF : ∀ X (p : (_ , kfree X) ∈ allK U) → VLow (stF X (idx p) (flatK? (kfree X))) (call (kfree X) ⨾ end)
+  LtF X p = vlow (nmF X (idx p)) (p , tt) retK (λ _ _ → grows-refl) (st (FF X (idx p)) []) fin-root
+
+  -- its returns: no word (`Shape.CellTrampolines`, which reads the program in the call's check alone)
+  retTF : ∀ X (p : (_ , kfree X) ∈ allK U) m → retF (just 0) (gF X (idx p) m) ≡ true
+  retTF X p m = Once.LinCore.VCode.Shape.CellTrampolines.CT.free-ret fmt ans bw {FS} U ncty ldConst [] (idx p) X m (λ ch → ch p)
 
   -- ★ the free trampoline at a cell type's live index (what `o-tfn` takes)
   trampF-eq : ∀ {X} (m : X ∈ Univ.cts U) → tramp (idx (inFc m)) (kfree X) ≡ gF X (idx (inFc m)) (flatK? (kfree X)) ∷ []
@@ -419,16 +421,16 @@ module Copy {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
          (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → ℕ)
          (wordOf : ∀ {b} → ⟦ b ⟧b → StoredValue FS) where
   open ProgramW ds f (univ ds f) refl using (U; ncty)
-  open Lowering U ncty using (tramp; seqI; tfun; liveT; liveIdx; recloseIs; nth; trampCm; callJ; lowC)
+  open Lowering U ncty using (tramp; seqI; tfun; liveT; liveIdx; trampCm; copyTail; callJ; lowC)
   open In U using (inCc; inFc)
   open Once.LinCore.VCode.Sim.Relation.R fmt ans bw {FS} ds f ldConst fr wordOf using (retK)
-  open At U ncty using (VLow; vlow; codeOf; pre-fst)
+  open At U ncty using (VLow; vlow; codeOf)
   open Once.LinCore.VCode.Sim.Names.N fmt ans bw {FS} ldConst using (freshV-below; freshV-end; freshV-len)
   open Once.LinCore.VCode.Sim.Names.V fmt ans bw {FS} U wordOf ldConst using (BelowN)
   open OneShot {FS} ds f ldConst fr wordOf using (freshV-+; take-fresh; drop-fresh)
 
   ----------------------------------------------------------------------
-  -- 1. the names: the contents', the copy's, the reclose's (`freshV` from 1, the cell `0`)
+  -- 1. the names: the contents' (`freshV` from 1, the cell `0`)
   ----------------------------------------------------------------------
 
   xsC : ℕ → Nm
@@ -436,71 +438,6 @@ module Copy {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
 
   c₂C : ℕ → ℕ
   c₂C w = proj₂ (freshV w 1)
-
-  rsC : ℕ → Nm
-  rsC w = proj₁ (freshV w (c₂C w))
-
-  c₃C : ℕ → ℕ
-  c₃C w = proj₂ (freshV w (c₂C w))
-
-  qsC : ℕ → Nm
-  qsC w = proj₁ (freshV 5 (c₃C w))
-
-  FC : ℕ → ℕ
-  FC w = proj₂ (freshV 5 (c₃C w))
-
-  -- (G1) a flat contents' copy: no copy call, the reclose's names straight after the contents'
-  qsCf : ℕ → Nm
-  qsCf w = proj₁ (freshV 5 (c₂C w))
-
-  FCf : ℕ → ℕ
-  FCf w = proj₂ (freshV 5 (c₂C w))
-
-  -- the trampoline's last name, by `m` (`flatK?`'s)
-  FCm : ∀ X → Maybe (FlatK (kcopy X)) → ℕ
-  FCm X nothing  = FC (wsz X)
-  FCm X (just _) = FCf (wsz X)
-
-  private
-    tk1 : ∀ {A : Set} (a b q : List A) → take (length a) ((a ++ b) ++ q) ≡ a
-    tk1 []      b q = refl
-    tk1 (x ∷ a) b q = cong (x ∷_) (tk1 a b q)
-
-    dr1 : ∀ {A : Set} (a b q : List A) → drop (length a) ((a ++ b) ++ q) ≡ b ++ q
-    dr1 []      b q = refl
-    dr1 (x ∷ a) b q = dr1 a b q
-
-    tk2 : ∀ {A : Set} (b q : List A) → take (length b) (b ++ q) ≡ b
-    tk2 []      q = refl
-    tk2 (x ∷ b) q = cong (x ∷_) (tk2 b q)
-
-    dr2 : ∀ {A : Set} (b q : List A) → drop (length b) (b ++ q) ≡ q
-    dr2 []      q = refl
-    dr2 (x ∷ b) q = dr2 b q
-
-    dr3 : ∀ {A : Set} (a b q : List A) → drop (length a + length b) ((a ++ b) ++ q) ≡ q
-    dr3 []      b q = dr2 b q
-    dr3 (x ∷ a) b q = dr3 a b q
-
-  -- the trampoline's fresh names, split
-  nsC : ∀ w → proj₁ (freshV (w + w + 5) 1) ≡ (xsC w ++ rsC w) ++ qsC w
-  nsC w = trans (cong proj₁ (freshV-+ (w + w) 5 1))
-                (cong (λ r → proj₁ r ++ proj₁ (freshV 5 (proj₂ r))) (freshV-+ w w 1))
-
-  take-xs : ∀ w → take w (proj₁ (freshV (w + w + 5) 1)) ≡ xsC w
-  take-xs w = trans (cong (take w) (nsC w))
-                    (trans (cong (λ z → take z ((xsC w ++ rsC w) ++ qsC w)) (sym (freshV-len w 1))) (tk1 (xsC w) (rsC w) (qsC w)))
-
-  take-rs : ∀ w → take w (drop w (proj₁ (freshV (w + w + 5) 1))) ≡ rsC w
-  take-rs w = trans (cong (λ z → take w (drop w z)) (nsC w))
-                (trans (cong (take w) (trans (cong (λ z → drop z ((xsC w ++ rsC w) ++ qsC w)) (sym (freshV-len w 1)))
-                                             (dr1 (xsC w) (rsC w) (qsC w))))
-                       (trans (cong (λ z → take z (rsC w ++ qsC w)) (sym (freshV-len w (c₂C w)))) (tk2 (rsC w) (qsC w))))
-
-  drop-qs : ∀ w → drop (w + w) (proj₁ (freshV (w + w + 5) 1)) ≡ qsC w
-  drop-qs w = trans (cong (drop (w + w)) (nsC w))
-                (trans (cong (λ z → drop z ((xsC w ++ rsC w) ++ qsC w)) (sym (cong₂ _+_ (freshV-len w 1) (freshV-len w (c₂C w)))))
-                       (dr3 (xsC w) (rsC w) (qsC w)))
 
   ----------------------------------------------------------------------
   -- 2. ★ the trampoline (`tramp`'s `trampC`), at a live index
@@ -537,35 +474,17 @@ module Copy {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   trampC-eq : ∀ {X} (m : X ∈ Univ.cts U) → tramp (idx (inCc m)) (kcopy X) ≡ gC X (idx (inCc m)) (flatK? (kcopy X)) ∷ []
   trampC-eq {X} m = cong (λ z → if z then gC X (idx (inCc m)) (flatK? (kcopy X)) ∷ [] else []) (live-c m)
 
-  -- the point's code: the contents' copy called, the fresh cell built (D741), its pointer returned;
-  -- (G1) flat contents: the fresh cell of the contents' words, no call
+  -- the point's lowering: its code (the contents' copy called, tested first for a null-nil list, the fresh cell
+  -- built (D741), its pointer returned; (G1) flat contents: no call), the state it ends in
   codeTC : ∀ X → ℕ → Maybe (FlatK (kcopy X)) → VCode ℕ
-  codeTC X j nothing  = vcall (nameOf j) (xsC w ++ []) (rsC w) ⨾ seqI (recloseIs 0 w (rsC w) (qsC w)) (ret (nth (qsC w) 0 ∷ []))
-    where w = wsz X
-  codeTC X j (just _) = seqI (recloseIs 0 w (xsC w) (qsCf w)) (ret (nth (qsCf w) 0 ∷ []))
-    where w = wsz X
+  codeTC X j m = proj₁ (copyTail j X m)
 
-  private
-    ent : ∀ w j (ns xs rs qs : Nm) → take w ns ≡ xs → take w (drop w ns) ≡ rs → drop (w + w) ns ≡ qs
-        → seqI (ldN 0 hdr (take w ns)) (vcall (nameOf j) (take w ns) (take w (drop w ns)) ⨾
-            seqI (recloseIs 0 w (take w (drop w ns)) (drop (w + w) ns)) (ret (nth (drop (w + w) ns) 0 ∷ [])))
-          ≡ seqI (ldN 0 hdr xs) (vcall (nameOf j) (xs ++ []) rs ⨾ seqI (recloseIs 0 w rs qs) (ret (nth qs 0 ∷ [])))
-    ent w j ns _ _ _ refl refl refl =
-      cong (λ z → seqI (ldN 0 hdr (take w ns)) (vcall (nameOf j) z (take w (drop w ns)) ⨾
-                    seqI (recloseIs 0 w (take w (drop w ns)) (drop (w + w) ns)) (ret (nth (drop (w + w) ns) 0 ∷ []))))
-           (sym (++-identityʳ (take w ns)))
-
-    entf : ∀ w (ns xs qs : Nm) → take w ns ≡ xs → drop w ns ≡ qs
-         → seqI (ldN 0 hdr (take w ns)) (seqI (recloseIs 0 w (take w ns) (drop w ns)) (ret (nth (drop w ns) 0 ∷ [])))
-           ≡ seqI (ldN 0 hdr xs) (seqI (recloseIs 0 w xs qs) (ret (nth qs 0 ∷ [])))
-    entf w ns _ _ refl refl = refl
+  stC : ∀ X → ℕ → Maybe (FlatK (kcopy X)) → St
+  stC X j m = proj₂ (copyTail j X m)
 
   -- ★ the entry: the prologue (the cell kept), then the point's code
   entryC : ∀ X j m → VFun.entry (gC X j m) ≡ seqI (ldN 0 hdr (xsC (wsz X))) (codeTC X j m)
-  entryC X j nothing  = ent (wsz X) j (proj₁ (freshV (wsz X + wsz X + 5) 1)) (xsC (wsz X)) (rsC (wsz X)) (qsC (wsz X))
-                            (take-xs (wsz X)) (take-rs (wsz X)) (drop-qs (wsz X))
-  entryC X j (just _) = entf (wsz X) (proj₁ (freshV (wsz X + 5) 1)) (xsC (wsz X)) (qsCf (wsz X))
-                            (take-fresh (wsz X) 5 1) (drop-fresh (wsz X) 5 1)
+  entryC X j m = refl
 
   ----------------------------------------------------------------------
   -- 3. ★ the point: `call (kcopy X) ⨾ epop ⨾ reclose ⨾ end` in the r-tr root
@@ -574,38 +493,24 @@ module Copy {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   nmC : ∀ X C → Nms (X ∷ C ∷ [] ∣ One ∷ [])
   nmC X C = (xsC (wsz X) ∷ (0 ∷ []) ∷ []) ∥ₙ ([] ∷ [])
 
-  private
-    -- the point's lowering is its instructions, then the result's return
-    insC : ℕ → ℕ → List (VIns ℕ)
-    insC w j = vcall (nameOf j) (xsC w ++ []) (rsC w) ∷ recloseIs 0 w (rsC w) (qsC w)
-
-    retC : ℕ → VCode ℕ × St
-    retC w = ret (nth (qsC w) 0 ∷ []) , st (FC w) []
-
-    retCf : ℕ → VCode ℕ × St
-    retCf w = ret (nth (qsCf w) 0 ∷ []) , st (FCf w) []
-
-  module _ (X C : LTy) (j : ℕ) where
-    private
-      K : Nms (X ∷ C ∷ [] ∣ X ∷ []) → St → VCode ℕ × St
-      K nm′ σ′ = lowC nm′ (epop ⨾ reclose {X = X} {C = C} ⨾ end) (tt , tt , tt) retK σ′
-
-    -- the point's lowering, by `m`: its state at the end, its code
-    finC : ∀ m → Fin (st (c₂C (wsz X)) []) (proj₂ (callJ (nmC X C) (kcopy X) j K (st (c₂C (wsz X)) []) m)) (st (FCm X m) [])
-    finC nothing          = subst (λ z → Fin (st (c₂C (wsz X)) []) z (st (FC (wsz X)) [])) (sym (pre-snd (insC (wsz X) j) (retC (wsz X)))) fin-root
-    finC (just (fcopy w)) = subst (λ z → Fin (st (c₂C (wsz X)) []) z (st (FCf (wsz X)) []))
-                              (sym (pre-snd (recloseIs 0 (wsz X) (xsC (wsz X)) (qsCf (wsz X))) (retCf (wsz X)))) fin-root
-
-    atCm : ∀ m → proj₁ (callJ (nmC X C) (kcopy X) j K (st (c₂C (wsz X)) []) m) ≡ codeTC X j m
-    atCm nothing          = pre-fst (st (FC (wsz X)) []) (insC (wsz X) j) (retC (wsz X))
-    atCm (just (fcopy w)) = pre-fst (st (FCf (wsz X)) []) (recloseIs 0 (wsz X) (xsC (wsz X)) (qsCf (wsz X))) (retCf (wsz X))
+  -- the point's lowering at any cell type `C` is the trampoline's (it reads no cell type)
+  tailC : ∀ X C j m → callJ (nmC X C) (kcopy X) j
+                        (λ nm′ σ′ → lowC nm′ (epop ⨾ reclose {X = X} {C = C} ⨾ end) (tt , tt , tt) retK σ′) (st (c₂C (wsz X)) []) m
+                    ≡ copyTail j X m
+  tailC X C j nothing          = refl
+  tailC X C j (just (fcopy w)) = refl
 
   module _ (X C : LTy) (p : (_ , kcopy X) ∈ allK U) where
-    LtC : VLow (st (FCm X (flatK? (kcopy X))) []) (call (kcopy X) ⨾ epop ⨾ reclose {X = X} {C = C} ⨾ end)
-    LtC = vlow (nmC X C) (p , tt , tt , tt) retK (λ _ _ → grows-refl) (st (c₂C (wsz X)) []) (finC X C (idx p) (flatK? (kcopy X)))
+    LtC : VLow (stC X (idx p) (flatK? (kcopy X))) (call (kcopy X) ⨾ epop ⨾ reclose {X = X} {C = C} ⨾ end)
+    LtC = vlow (nmC X C) (p , tt , tt , tt) retK (λ _ _ → grows-refl) (st (c₂C (wsz X)) [])
+            (subst (λ q → Fin (st (c₂C (wsz X)) []) (proj₂ q) (stC X (idx p) (flatK? (kcopy X)))) (sym (tailC X C (idx p) (flatK? (kcopy X)))) fin-root)
 
-    atC : codeOf (st (FCm X (flatK? (kcopy X))) []) LtC ≡ codeTC X (idx p) (flatK? (kcopy X))
-    atC = atCm X C (idx p) (flatK? (kcopy X))
+    atC : codeOf (stC X (idx p) (flatK? (kcopy X))) LtC ≡ codeTC X (idx p) (flatK? (kcopy X))
+    atC = cong proj₁ (tailC X C (idx p) (flatK? (kcopy X)))
+
+  -- its returns: the fresh cell's pointer
+  retTC : ∀ X (p : (_ , kcopy X) ∈ allK U) m → retF (just 1) (gC X (idx p) m) ≡ true
+  retTC X p m = Once.LinCore.VCode.Shape.CellTrampolines.CT.copy-ret fmt ans bw {FS} U ncty ldConst [] (idx p) X m (λ ch → ch p)
 
   -- the names below the point's counter
   belowC : ∀ X C → BelowN (c₂C (wsz X)) (nmC X C)

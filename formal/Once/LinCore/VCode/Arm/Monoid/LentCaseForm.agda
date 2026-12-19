@@ -40,7 +40,7 @@ open import Once.LinCore.Events.Semantics fmt ans bw using (Run; RunMapB; gives;
 open import Once.LinCore.Image.PlainRuns fmt ans bw using (Plain; PlainMB)
 open import Once.LinCore.Events.Spends fmt ans bw using (rounds)
 open import Once.LinCore.VCode.Arm.Monoid.ImageRun fmt ans bw using (env-mt)
-open import Once.LinCore.VCode.Arm.Monoid.CaseForm fmt ans bw using (caseOp; tag; tags; mt-tag; σT; caseLayer)
+open import Once.LinCore.VCode.Arm.Monoid.CaseForm fmt ans bw using (caseOp; tag; tags; mt-tag; σT; noT; caseLayer)
 import Once.LinCore.Events.RunEliminator
 import Once.LinCore.Events.Spends
 open import Once.LinCore.Image.Configurations fmt bw using (_∥_; _∷ˢ_)
@@ -93,8 +93,8 @@ private
 lentListRun : ∀ {Γ} {ds : Defs Γ} {E} {at} {p} {alg : LAlgB {Γ} E} {c z}
             → CaseAlg ds alg c z → (v : MV (μt BLIST)) (e : MV E) (n : ℕ) → LOut ds at p alg c z (mpair v e) n
 lentListRun {ds = ds} {alg = alg} {c = c} ca (mmu i (minl mone)) e n =
-  let o = normal-sound {σ = σT} {ds = ds} alg {e = mpair (minl mone) e} {v = minl mone} n (CaseAlg.nilS ca)
-            (env-mt (λ _ _ → tt) (mpair (minl mone) e)) (m-inl m-unit)
+  let o = normal-sound {σ = σT} {ds = ds} noT alg {e = mpair (minl mone) e} {v = minl mone} n (CaseAlg.nilS ca)
+            (env-mt (mpair (minl mone) e)) (m-inl m-unit)
   in lout (r-bcata (b-inl (fm-gives b-one)) (go-on (Out.run o))) (mt-tag c (Out.mt o)) (Out.nio o) (tt , Out.pl o) (Out.r0 o)
 lentListRun {ds = ds} {at = a₀} {p = p} {alg = alg} {c = c} {z = z} ca (mmu i (minr (mpair h tl))) e n =
   let r = lentListRun {at = a₀} {p = p} ca tl e n

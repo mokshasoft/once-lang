@@ -51,12 +51,13 @@ import Once.Spec.Word as OnceWord
 module IntW = OnceWord.Width 64
   using (fromℤ; modulus)
 open import Once.CCC.Target.RiscV64.Syntax
-  using (ld; sd; sub; sltu; addi; li; lla; lla-sym; mv; beq; bne; jal; jalr; j; ret; call-sym; bgeu-fwd; local-1; bgeu-fwd2; local-2; label; unimp; Program; slot-size; slots)
-open import Once.Target.RiscV64.PhysReg using (Reg; a0; a1; t0; sp; s2; fp; t1; s1; ra; t2; zero; s3; s4; gp-order)
+  using (ld; sd; sub; sltu; seqz; addi; li; lla; lla-sym; mv; beq; bne; blt; bge; jal; jalr; j; ret; call-sym; bgeu-fwd; local-1; bgeu-fwd2; local-2; bltu-fwd2; beqz-fwd3; local-3; label; unimp; Program; slot-size; slots)
+open import Once.Target.RiscV64.PhysReg using (Reg; a0; a1; t0; sp; s2; fp; t1; s1; ra; t2; t3; zero; s3; s4; gp-order)
 import Once.Target.GpOrder
-open import Once.CCC.Target.RiscV64.RegSigop using (rsigop-riscv)
+open import Once.CCC.Target.RiscV64.RegSigop using (rsigop-riscv; arch)
+open import Once.Arith.Machine.ThreeAddr using (module ThreeAddr)
 open import Data.Maybe using (Maybe; just; nothing)
-open import Once.CCC.Label using (once; callee; e-fn)
+open import Once.CCC.Label using (once; callee; e-fn; Label)
 open import Once.Spec.Name using (CanonicalName)
 open import Once.SigOp.Info using (SigOpInfo; SigOpSem; Internal; External; sigop-owner)
 import Once.CCC.Codegen.SigOpCall as SigOpCall
@@ -66,8 +67,9 @@ open import Data.String using (String)
 open import Once.Type using (fits-int; fits-float)
 
 -- Import AbstractInstr from SMCore
+open import Once.Arith.CmpOp using (CmpOp; c-lt; c-le; c-gt; c-ge; c-eq; c-ne)
 open import Once.CCC.Machine.SMCore
-  using (start-stack-words; module Room; AbstractInstr; AbstractTrace; AbstractReg; Input1; Output; Gp; Place; p-slot; p-at; p-rec; Src; s-reg; s-word; s-addr-slot; s-addr-at; s-tag; s-const; s-code; instr-load; instr-store; instr-alloc-heap; instr-call-closure; instr-sigop; instr-save-closure-reg; instr-reg-op; instr-free-heap; instr-free-chain; instr-room; instr-ctrl; out-nz; r-sigop; ROpnd; ro-reg; ro-at; c-label; c-jmp; c-branch-tag-zero; c-branch-reg; c-ret; c-entry; c-call-fn; c-start; c-leave)
+  using (start-stack-words; module Room; AbstractInstr; AbstractTrace; AbstractReg; Input1; Output; Gp; Place; p-slot; p-at; p-rec; Src; s-reg; s-word; s-addr-slot; s-addr-at; s-tag; s-const; s-code; instr-load; instr-store; instr-alloc-heap; instr-call-closure; instr-sigop; instr-save-closure-reg; instr-reg-op; instr-free-heap; instr-free-chain; instr-list; l-bumpt; l-fits; l-room; l-link; free-link; instr-room; instr-ctrl; out-nz; out-z; r-dead; r-bit; r-sigop; ROpnd; ro-reg; ro-at; ro-lit; c-label; c-jmp; c-branch-tag-zero; c-branch-reg; cd-tag; cd-cmp; cd-zf; cd-mem; c-ret; c-entry; c-call-fn; c-start; c-leave; c-push; c-pop; c-push-at; c-keep; c-call-top)
 open import Once.CCC.Machine.Locations using (Slot)
 
 ------------------------------------------------------------------------
@@ -158,19 +160,39 @@ stack-code k@(suc _) = part (room-fits? k) (stack-room k)
 -- `8(h+s)`; also what makes `sp − 8s` borrow-free), and `L := sp − 8s` (`2:`). A stack part
 -- whose words are no word cannot fit: it names the record, calls, and names the record (the
 -- references in their order), never past the call.
+-- (the slow side, from the region's test on, to `2:`)
+lower-slow : Bool → ℕ → ℕ → Program
+lower-slow c h k =
+  fits-or-out c (room-code (h Data.Nat.+ k)) ++
+  (li t2 (+ slots k) ∷
+   sub t2 sp t2 ∷
+   lla-sym t1 alloc-record-symbol ∷
+   sd t2 t1 0 ∷
+   local-2 ∷ [])
+
+-- ★ plan 0.159 C2: a push's check, for its one word: there is room iff the frontier is below the stack pointer (both are
+-- words' addresses), against the frontier's own register. The limit `L` is not asked, nor lowered: a function that
+-- pushes allocates nothing and calls nothing while a pushed word is there (`VCode.Compile.Lower.TreeDown`), and
+-- has popped them all when it ends, so nothing reads `L` meanwhile and the stack is above it again after.
+push-room : Program
+push-room = bltu-fwd2 s2 sp ∷ call-sym host-exhausted-symbol ∷ local-2 ∷ []
+
+-- ★ plan 0.159 C4: a fresh block's room in a loop with words pushed: the frontier past it at or below the stack pointer
+top-code : ℕ → Program
+top-code h = part (room-fits? h)
+  (sub t1 sp s2 ∷ li t2 (+ slots h) ∷ bgeu-fwd t1 t2 ∷ call-sym host-exhausted-symbol ∷ local-1 ∷ [])
+
+-- …and where the loop is left, its words popped: the frontier at or below the limit, as all other code has it
+fits-code : Program
+fits-code = lla-sym t1 alloc-record-symbol ∷ ld t1 t1 0 ∷ bgeu-fwd t1 s2 ∷ call-sym host-exhausted-symbol ∷ local-1 ∷ []
+
 lower-room-c : Bool → ℕ → ℕ → Program
 lower-room-c c h k =
   lla-sym t1 alloc-record-symbol ∷
   ld t1 t1 0 ∷
   sub t1 sp t1 ∷
   li t2 (+ slots k) ∷
-  bgeu-fwd2 t1 t2 ∷
-  (fits-or-out c (room-code (h Data.Nat.+ k)) ++
-  (li t2 (+ slots k) ∷
-   sub t2 sp t2 ∷
-   lla-sym t1 alloc-record-symbol ∷
-   sd t2 t1 0 ∷
-   local-2 ∷ []))
+  bgeu-fwd2 t1 t2 ∷ lower-slow c h k
 
 lower-room : ℕ → ℕ → Program
 lower-room h k = lower-room-c (room-fits? (h Data.Nat.+ k)) h k
@@ -227,13 +249,14 @@ sigop-code-ext : ∀ {A B} {σ : SigOpSem A B} → External σ → ∀ d sym
                → sigop-code (sigop-owner σ) d sym ≡ ext-move d ++ call-sym sym ∷ []
 sigop-code-ext = SigOpLower.sigop-code-ext
 
--- D637: a register SigOp's operands as registers (none in memory on this arch)
-regs-of : List ROpnd → Maybe (List Reg)
+-- D637: a register SigOp's operands, registers and literals (none in memory on this arch)
+regs-of : List ROpnd → Maybe (List (ThreeAddr.Opnd arch))
 regs-of []              = just []
-regs-of (ro-reg r ∷ os) = Data.Maybe.map (reg-for r ∷_) (regs-of os)
+regs-of (ro-reg r ∷ os) = Data.Maybe.map (ThreeAddr.rg (reg-for r) ∷_) (regs-of os)
 regs-of (ro-at _ _ ∷ _) = nothing
+regs-of (ro-lit n ∷ os) = Data.Maybe.map (ThreeAddr.li n ∷_) (regs-of os)
 
-rsigop-or : ∀ {A B} → SigOpInfo A B → Reg → Maybe (List Reg) → Program
+rsigop-or : ∀ {A B} → SigOpInfo A B → Reg → Maybe (List (ThreeAddr.Opnd arch)) → Program
 rsigop-or si d (just rs) = rsigop-riscv si rs d
 rsigop-or si d nothing   = unimp ∷ []
 
@@ -257,6 +280,29 @@ place-off (p-slot k)  = slot-to-disp k
 place-off (p-at _ k)  = slot-to-disp k
 place-off (p-rec k)   = slot-to-disp k
 
+-- (plan 0.165 C1) a comparison's branch on registers `a`, `b`: the jump when `a o b` is not `z`
+cmpBr : CmpOp → Bool → Reg → Reg → Label → Program
+cmpBr c-eq false a b ℓ = beq a b ℓ ∷ []
+cmpBr c-ne false a b ℓ = bne a b ℓ ∷ []
+cmpBr c-lt false a b ℓ = blt a b ℓ ∷ []
+cmpBr c-ge false a b ℓ = bge a b ℓ ∷ []
+cmpBr c-gt false a b ℓ = blt b a ℓ ∷ []
+cmpBr c-le false a b ℓ = bge b a ℓ ∷ []
+cmpBr c-eq true  a b ℓ = bne a b ℓ ∷ []
+cmpBr c-ne true  a b ℓ = beq a b ℓ ∷ []
+cmpBr c-lt true  a b ℓ = bge a b ℓ ∷ []
+cmpBr c-ge true  a b ℓ = blt a b ℓ ∷ []
+cmpBr c-gt true  a b ℓ = bge b a ℓ ∷ []
+cmpBr c-le true  a b ℓ = blt b a ℓ ∷ []
+
+-- …its second operand a register, a literal (0 the zero register, another formed in `t3`; plan 0.159 C11), or in
+-- memory (none on this arch)
+cmpBrO : CmpOp → Bool → Reg → ROpnd → Label → Program
+cmpBrO o z a (ro-reg b)       ℓ = cmpBr o z a (reg-for b) ℓ
+cmpBrO o z a (ro-lit 0)       ℓ = cmpBr o z a zero ℓ
+cmpBrO o z a (ro-lit (suc n)) ℓ = li t3 (+ suc n) ∷ cmpBr o z a t3 ℓ
+cmpBrO o z a (ro-at _ _)      ℓ = unimp ∷ []
+
 compile-abstract : AbstractInstr → Program
 
 -- D527: a load is `mv`, `ld`, `addi`, `li` or `lla` into the register; a store
@@ -277,8 +323,8 @@ compile-abstract (instr-store r p)                      = place-setup p ++ sd (r
 --   mv   a0, s2       ; Output := current heap top
 --   addi s2, s2, n*8  ; bump heap top by n words
 -- The freshly-allocated block lives at the OLD s2 value (now in a0).
-compile-abstract (instr-alloc-heap n) =
-  mv a0 s2 ∷
+compile-abstract (instr-alloc-heap r n) =
+  mv (reg-for r) s2 ∷
   addi s2 s2 (+ (slots n)) ∷ []
 
 -- instr-dealloc-stack: deallocate N slots from stack
@@ -353,7 +399,16 @@ compile-abstract instr-call-closure =
 -- reuses a block; the free-list and pop code come with M3)
 compile-abstract (instr-free-heap n) = []
 -- (D633: the chain free is the allocator's: `AllocExpand.chain-code`, expanded before)
-compile-abstract (instr-free-chain n) = []
+compile-abstract (instr-free-chain n _ _) = []
+-- D813 (PROTOTYPE): a block linked to a list, the head read into the scratch `t2`
+compile-abstract (instr-list (l-link r h)) =
+  place-setup (p-rec h) ++ ld t2 (place-base (p-rec h)) (place-off (p-rec h)) ∷ sd t2 (reg-for r) (slot-to-disp free-link) ∷ []
+-- (plan 0.159 C3: the others are expanded before this, `AllocExpand`)
+compile-abstract (instr-list (l-bumpt r n)) = top-code n ++ mv (reg-for r) s2 ∷ addi s2 s2 (+ (slots n)) ∷ []
+compile-abstract (instr-list l-fits)        = fits-code
+compile-abstract (instr-list (l-room n))    = top-code n
+{-# CATCHALL #-}
+compile-abstract (instr-list o) = []
 -- instr-room k (plan 0.123 A.4): the next k words fit iff the room between the
 -- frontier and the stack pointer holds them; if not, call the Host's
 -- `once_exhausted`, which ends the run. The room `sp − s2` is computed, not the
@@ -389,6 +444,9 @@ compile-abstract instr-save-closure-reg =
 -- one op left).
 -- plan 0.108: `out-nz` (Output := Output ≠ 0) is `snez a0, a0`.
 compile-abstract (instr-reg-op out-nz)             = sltu a0 zero a0 ∷ []
+compile-abstract (instr-reg-op out-z)              = seqz a0 a0 ∷ []
+compile-abstract (instr-reg-op (r-dead _))         = []
+compile-abstract (instr-reg-op (r-bit _))         = []
 -- D637: a register-operand SigOp: the three-address chain (`RegSigop`); every operand a register
 -- (`reg-ops.mem-opnd` is false, so `VEmit` gives no word in memory)
 compile-abstract (instr-reg-op (r-sigop si as d)) = rsigop-or si (reg-for d) (regs-of as)
@@ -435,6 +493,22 @@ compile-abstract (instr-ctrl (c-start b rsv))               =
   where import Data.Nat
 -- D320: the program leaves by the Host's `leave`, a call of its one fixed symbol.
 compile-abstract (instr-ctrl c-leave)                   = call-sym host-leave-symbol ∷ []
+-- plan 0.159 shape 1: a word pushed, its room checked first; popped
+compile-abstract (instr-ctrl (c-push r))                =
+  push-room ++ addi sp sp (Data.Integer.-_ (+ slot-size)) ∷ sd (reg-for r) sp 0 ∷ []
+  where import Data.Integer
+compile-abstract (instr-ctrl (c-pop r))                 = ld (reg-for r) sp 0 ∷ addi sp sp (+ slot-size) ∷ []
+-- (plan 0.159 C9) pushed, and called, the room asked before
+compile-abstract (instr-ctrl (c-keep r))                = addi sp sp (Data.Integer.-_ (+ slot-size)) ∷ sd (reg-for r) sp 0 ∷ []
+  where import Data.Integer
+compile-abstract (instr-ctrl (c-call-top f))            =
+  addi sp sp (Data.Integer.-_ (+ slot-size)) ∷ jal ra (callee (e-fn f)) ∷ []
+  where import Data.Integer
+-- (the room check uses no register, so the word read stays in `t1`)
+compile-abstract (instr-ctrl (c-push-at r k))           =
+  ld t1 (reg-for r) (slots k) ∷ beqz-fwd3 t1 ∷ push-room ++
+  addi sp sp (Data.Integer.-_ (+ slot-size)) ∷ sd t1 sp 0 ∷ local-3 ∷ []
+  where import Data.Integer
 compile-abstract (instr-ctrl (c-ret b))                 = ld ra sp (slots b) ∷ addi sp sp (+ (slots (suc b))) ∷ ret ∷ []
 -- D245: a direct call of a program function. The caller reserves the callee's
 -- return-address slot, as at a closure call (`instr-call-closure`), then `jal`.
@@ -443,8 +517,16 @@ compile-abstract (instr-ctrl (c-call-fn f))             =
   where import Data.Integer
 compile-abstract (instr-ctrl (c-branch-tag-zero n))     = ld t1 t0 0 ∷ beq t1 zero (once n) ∷ []
 -- D629: a register's word tested
-compile-abstract (instr-ctrl (c-branch-reg r true n))  = beq (reg-for r) zero (once n) ∷ []
-compile-abstract (instr-ctrl (c-branch-reg r false n)) = bne (reg-for r) zero (once n) ∷ []
+compile-abstract (instr-ctrl (c-branch-reg (cd-mem r k) true n))  = ld t3 (reg-for r) (slot-to-disp k) ∷ beq t3 zero (once n) ∷ []
+compile-abstract (instr-ctrl (c-branch-reg (cd-mem r k) false n)) = ld t3 (reg-for r) (slot-to-disp k) ∷ bne t3 zero (once n) ∷ []
+compile-abstract (instr-ctrl (c-branch-reg (cd-tag r) true n))  = beq (reg-for r) zero (once n) ∷ []
+compile-abstract (instr-ctrl (c-branch-reg (cd-tag r) false n)) = bne (reg-for r) zero (once n) ∷ []
+-- (plan 0.165 C1) a comparison's branch: one compare-and-branch on the two registers (`true`: the jump
+-- when the comparison is false; an operand in memory is not made on this arch, D637)
+compile-abstract (instr-ctrl (c-branch-reg (cd-cmp o r x) z n)) = cmpBrO o z (reg-for r) x (once n)
+-- (decision B) the compare with 0 against the zero register, `cmpBr c-eq` at `zero`
+compile-abstract (instr-ctrl (c-branch-reg (cd-zf r) false n))  = beq (reg-for r) zero (once n) ∷ []
+compile-abstract (instr-ctrl (c-branch-reg (cd-zf r) true n))   = bne (reg-for r) zero (once n) ∷ []
 
 ------------------------------------------------------------------------
 -- Trace compilation: compile a whole trace to RISC-V

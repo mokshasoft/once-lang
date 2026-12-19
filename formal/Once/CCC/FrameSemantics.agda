@@ -52,6 +52,7 @@ open import Once.IR.Semantics.Trace using (FFIAnswers)
 open import Once.IR.Semantics.Trace using (Interp; pureHalf)
 open import Once.SigOp.Info using (SigOpInfo)
 open import Data.Bool using (Bool)
+open import Data.Maybe using (Maybe)
 open import Once.Spec.Name using (CanonicalName)
 
 ------------------------------------------------------------------------
@@ -147,8 +148,14 @@ record FrameSemantics : Set₁ where
 
     -- | D643: the register SigOps the target computes inline (its chain lowering,
     -- `RegOps.inline`); a register SigOp of any other body faults, where the arch
-    -- would emit its trap.
-    fs-rsig : ∀ {A B} → SigOpInfo A B → Bool
+    -- would emit its trap. (0.159 build-proto, task 2b) At the operands' literals (the literal at each
+    -- operand position, `Flat.litsOf`), as the emission folds one in (`RegOps.inline ∨ RegOps.inlineL`):
+    -- a divide by a non-zero literal is computed inline, with no guard (D055).
+    fs-rsig : ∀ {A B} → SigOpInfo A B → (ℕ → Maybe ℕ) → Bool
+
+    -- | (plan 0.159 build-proto, decision b) whether a register SigOp's code, at the operands' literals, writes
+    -- `Output`/`Input1` (`RegOps.rkill`): the flat machine kills both, and its gate keeps the operands out of them
+    fs-rkill : ∀ {A B} → SigOpInfo A B → (ℕ → Maybe ℕ) → Bool
 
     -- | D646: whether the target reads a register SigOp's operand from memory (`RegOps.mem-opnd`);
     -- where it does not, a register SigOp with a word in memory faults, where the arch would emit

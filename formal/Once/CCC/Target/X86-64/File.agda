@@ -112,6 +112,7 @@ ref-syms : Instr → List String
 ref-syms (jmp l)               = labelSym l ∷ []
 ref-syms (je l)                = labelSym l ∷ []
 ref-syms (jne l)               = labelSym l ∷ []
+ref-syms (jcc _ l)             = labelSym l ∷ []
 ref-syms (call-l l)            = labelSym l ∷ []
 ref-syms (call-sym s)          = s ∷ []
 ref-syms (lea _ (rip+label n)) = thunkSym n ∷ []

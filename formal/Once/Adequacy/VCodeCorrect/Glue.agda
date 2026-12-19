@@ -61,7 +61,7 @@ module _ {o} {B : Backend} (A : ArchSim o B) where
   FileTrᵛ tbl ir bf k =
     (a : Alloc) (inl : Bool) (ex : List String)
     → ArchSim.run-file A (Once.LinCore.Compile.ImageAndFile.fileAtᵛ (fs-numerics (ArchSim.FS A)) (FrameSemantics.fs-rooms (ArchSim.FS A)) B a inl (Once.LinCore.Bridge.Program.Build.Bridged.tl bf) (Once.LinCore.Bridge.Program.Build.Bridged.mpm bf)
-                           (Once.LinCore.VCode.Apex.Image.imageV A tbl ir bf k) ex)
+                           (Once.LinCore.VCode.Apex.Image.imageV A tbl ir bf k inl a) ex)
       ⊑ᵗ⟨ _≡_ ⟩ ⟦ just (irProgram tbl ir) ⟧IRᵗ (fs-numerics (ArchSim.FS A)) (FrameSemantics.fs-interp (ArchSim.FS A))
 
   -- ★ `LinCore.VCode.Top.File.FileWf`: …and is what the assembler demands
@@ -69,8 +69,8 @@ module _ {o} {B : Backend} (A : ArchSim o B) where
   FileWfᵛ tbl ir bf k =
     (a : Alloc) (inl : Bool)
     → Backend.AsmWF B (Once.LinCore.Compile.ImageAndFile.fileAtᵛ (fs-numerics (ArchSim.FS A)) (FrameSemantics.fs-rooms (ArchSim.FS A)) B a inl (Once.LinCore.Bridge.Program.Build.Bridged.tl bf) (Once.LinCore.Bridge.Program.Build.Bridged.mpm bf)
-                        (Once.LinCore.VCode.Apex.Image.imageV A tbl ir bf k)
-                        (image-externs (Once.LinCore.VCode.Apex.Image.imageV A tbl ir bf k)))
+                        (Once.LinCore.VCode.Apex.Image.imageV A tbl ir bf k inl a)
+                        (image-externs (Once.LinCore.VCode.Apex.Image.imageV A tbl ir bf k inl a)))
 
 -- ★ what an arch gives (`VCodeCorrect.<arch>.File.At`): its first cata's theorem at every bridge, at `k`
 -- registers, at its simulation as the arch spells its backend (`VCodeCorrect.<arch>.File.At`'s spelling, met by unfolding)…

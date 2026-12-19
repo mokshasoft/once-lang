@@ -78,7 +78,7 @@ open C using ()
 open C.FlatCorrespondence using (HeapView; enc-sv; module FlatCorr)
 open C.FlatCorrespondence.HeapView using (hfront; haddr)
 import Once.Adequacy.ArchCorrectness.FlatCore.RunLow as RL
-open RL o FS slot-size word-eq using (RunLow; sigop-decodes; sigop-gated; run-flat-wf)
+open RL o FS slot-size word-eq using (RunLow; sigop-decodes; sigop-gated; run-flat-wf; run-ptr-bounds)
 import Data.Sum
 open import Data.Sum using (_⊎_)
 import Data.Bool
@@ -149,7 +149,7 @@ module _ {hv : HeapView} (prog : AbstractTrace) (fs : FlatState) (s : X.State)
                      (trans (cong (haddr hv hl +_) (*-comm 8 k))
                             (sym (C.FlatCorrespondence.haddr-offset hv hl k)))
         val = trans (cong (X.readMem (X.State.memory s)) addr)
-                    (trans (FlatCorr.heap-eq (dataCorr cc) _ cell)
+                    (trans (FlatCorr.heap-eq (dataCorr cc) _ (C.FlatCorrespondence.regs-off (dataCorr cc) (run-ptr-bounds prog fs r) Input1 hl in1 k) cell)
                            (cong just (enc-fitsN hv m (leafM P a))))
         bnd = subst (_< (xrreg s rsp ∸ 8) ∸ 8 * n) (sym addr)
                     (below (C.FlatCorrespondence.HeapView.dom-below hv (FlatCorr.dom-written (dataCorr cc) _ cell)))

@@ -16,13 +16,14 @@
 --     `freeV`), a direct call in a free function names a free one, whose entry is a leaf point;
 --   * what falls through stays in its function (nothing falls into an entry: `Guarded`, and a
 --     VCode label is never the allocator's skip label, which resets the owner), and a jump
---     names its own function's label (`StackSegments.seg-lab`), whose owner is its function.
--- Per instruction, the facts come from the emission's forms (`EveryInstruction.QR`), for ANY
+--     names its own function's label (`OwnLabels.seg-lab`), whose owner is its function.
+-- Per instruction, the facts come from the emission's forms (`EveryInstruction`), for ANY
 -- main and functions (no program evaluated, D700).
 ------------------------------------------------------------------------
 
 {-# OPTIONS --guardedness #-}
 
+import Once.Spec.Name
 open import Once.Spec.Numerics using (TargetNum)
 open import Once.IR.Semantics.Trace using (FFIAnswers)
 open import Once.LinCore.Core.FlatTypes using (Base)
@@ -45,22 +46,30 @@ open import Data.Sum using (_⊎_; inj₁; inj₂)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong; subst)
 open import Once.CCC.Label using (LabelId; EntryId; e-fn; _≡ᵇᴵ_; ≢⇒≡ᵇᴵfalse)
 open import Once.SigOp.Info using (SigOpInfo; module SigOpInfo; External)
+open import Once.CCC.Machine.FnCall using (FnCall; fc-fn; fc-top)
 open import Once.CCC.Machine.SMCore
 open import Once.CCC.Machine.Flat using (module FlatMachine)
-open import Once.CCC.Machine.LeafPoints {FS} using (Multiple; Leaves; Falls)
+open import Once.CCC.Machine.LeafPoints {FS} using (Multiple; Leaves; Falls; Words; wd-push; wd-pop)
 open import Once.CCC.Codegen.LabelSeg using (once-label-of)
 open import Once.CCC.Codegen.StackDepth using (Owner; o-start; o-entry; own; owner-from)
 open import Once.CCC.Codegen.AllocExpand using (skip-label)
 open import Once.LinCore.Core.FlatTypes using (Lit)
-open import Once.LinCore.VCode.Syntax fmt using (VFun; module VFun; VBlock; module VBlock; VIns; VCode; _⨾_; jmp; brt; ret; leave)
+open import Once.LinCore.VCode.Syntax fmt using (VFun; module VFun; VBlock; module VBlock; VIns; VCode; _⨾_; jmp; brt; ret; leave;
+         vmov; vld; vst; vaddr; valloc; vfree; vfreec; vlit; vtag; vcode; vop; vnz; vz; vcall; vcallc; vcallt; vpush; vpop; vpushz; vkeep; vtake; vgive; vbump; vbumpt; vfits; vroom)
 open import Once.LinCore.VCode.Check.Soundness fmt using (targetsF)
 open import Once.LinCore.VCode.Compile.Emit fmt using (labOf)
 open import Once.LinCore.VCode.Compile.FreeFunctions fmt using (freeV; freeC; freeF; valid; external-not-internal)
-open import Once.LinCore.VCode.Image.EveryInstruction fmt {FS} using (AllC; AllF; allF-any; module Forms)
-open import Once.LinCore.VCode.Image.EmittedFields fmt {FS} using (LdC; module E)
-open import Once.LinCore.VCode.Image.StackSegments fmt ans bw {FS} using (seg-lab)
-open import Once.LinCore.StackTag {FS} using (names; fetch-split)
+open import Once.LinCore.VCode.Image.EveryInstruction fmt {FS} using (LdC; AllC; AllF; allF-any; allF-map; allF-zip; Plain; p-lreg; p-lslot; p-lat; p-const; p-lads; p-lada; p-sslot; p-sat; p-op; p-sv;
+         SForm; x-plain; x-tag; x-code; x-alloc; x-free; x-chain; x-sig; x-fn; x-top; x-clos; x-stack; x-list; StackOf; so-push; so-pushz; so-keep; so-pop;
+         BForm; x-s; x-jmp; x-br; x-ret; x-lv; x-lab; module Forms)
+open import Once.LinCore.VCode.Image.EmittedFields fmt {FS} using (module E)
+open import Once.LinCore.VCode.Image.OwnLabels fmt ans bw {FS} using (seg-lab)
+open import Once.LinCore.Image.LabelNames {FS} using (names; fetch-split)
 import Once.LinCore.VCode.Compile.Emit
+import Data.Nat
+import Data.List
+import Data.Bool.ListAction
+open import Once.CCC.Machine.FrameStep {FS} using (p-push; p-keep; p-at)
 import Once.LinCore.VCode.Compile.FrameSize
 import Once.LinCore.VCode.Image.SymbolsAny
 import Once.LinCore.VCode.Image.Guarded
@@ -106,16 +115,6 @@ private
 ------------------------------------------------------------------------
 -- What the check gives: every instruction of a free function passes it
 ------------------------------------------------------------------------
-
-allC-map : ∀ {P R : VIns ℕ → Set} → (∀ i → P i → R i) → ∀ c → AllC P c → AllC R c
-allC-map h (i ⨾ c)             (p , a) = h i p , allC-map h c a
-allC-map h (jmp l as)          a       = tt
-allC-map h (brt t l₀ a₀ l₁ a₁) a       = tt
-allC-map h (ret xs)            a       = tt
-allC-map h leave               a       = tt
-
-allF-map : ∀ {P R : VIns ℕ → Set} → (∀ i → P i → R i) → ∀ f → AllF P f → AllF R f
-allF-map h f (ae , ab) = allC-map h (VFun.entry f) ae , Data.List.Relation.Unary.All.map (λ {b} → allC-map h (VBlock.body b)) ab
 
 freeC-all : ∀ S c → freeC S c ≡ true → AllC (λ i → freeV S i ≡ true) c
 freeC-all S (i ⨾ c)             e = ∧-l {freeV S i} e , freeC-all S c (∧-r {freeV S i} e)
@@ -189,11 +188,17 @@ keep (instr-store _ _)                     ne h o = refl
 keep instr-call-closure                    ne h o = refl
 keep (instr-sigop _)                       ne h o = refl
 keep instr-save-closure-reg                ne h o = refl
-keep (instr-alloc-heap _)                  ne h o = refl
+keep (instr-alloc-heap ar _)                  ne h o = refl
 keep (instr-reg-op _)                      ne h o = refl
 keep (instr-free-heap _)                   ne h o = refl
 keep (instr-room _)                        ne h o = refl
-keep (instr-free-chain _)                  ne h o = refl
+keep (instr-free-chain _ _ _)                ne h o = refl
+keep (instr-ctrl (c-push _)) ne h o = refl
+keep (instr-ctrl (c-pop _)) ne h o = refl
+keep (instr-ctrl (c-push-at _ _)) ne h o = refl
+keep (instr-ctrl (c-keep _)) ne h o = refl
+keep (instr-ctrl (c-call-top _)) ne h o = refl
+keep (instr-list _) ne h o = refl
 
 -- an instruction is an entry or not
 entry-dec : ∀ x → entry-of? x ≡ nothing ⊎ Σ EntryId (λ e → Σ ℕ (λ b → x ≡ instr-ctrl (c-entry e b)))
@@ -211,11 +216,17 @@ entry-dec (instr-store _ _)                  = inj₁ refl
 entry-dec instr-call-closure                 = inj₁ refl
 entry-dec (instr-sigop _)                    = inj₁ refl
 entry-dec instr-save-closure-reg             = inj₁ refl
-entry-dec (instr-alloc-heap _)               = inj₁ refl
+entry-dec (instr-alloc-heap ar _)               = inj₁ refl
 entry-dec (instr-reg-op _)                   = inj₁ refl
 entry-dec (instr-free-heap _)                = inj₁ refl
 entry-dec (instr-room _)                     = inj₁ refl
-entry-dec (instr-free-chain _)               = inj₁ refl
+entry-dec (instr-free-chain _ _ _)             = inj₁ refl
+entry-dec (instr-ctrl (c-push _)) = inj₁ refl
+entry-dec (instr-ctrl (c-pop _)) = inj₁ refl
+entry-dec (instr-ctrl (c-push-at _ _)) = inj₁ refl
+entry-dec (instr-ctrl (c-keep _)) = inj₁ refl
+entry-dec (instr-ctrl (c-call-top _)) = inj₁ refl
+entry-dec (instr-list _) = inj₁ refl
 
 -- what a jump, a branch or a label names
 ol-names : ∀ x {l} → once-label-of x ≡ just l → names x ≡ just l
@@ -233,11 +244,17 @@ ol-names (instr-store _ _)                  ()
 ol-names instr-call-closure                 ()
 ol-names (instr-sigop _)                    ()
 ol-names instr-save-closure-reg             ()
-ol-names (instr-alloc-heap _)               ()
+ol-names (instr-alloc-heap ar _)               ()
 ol-names (instr-reg-op _)                   ()
 ol-names (instr-free-heap _)                ()
 ol-names (instr-room _)                     ()
-ol-names (instr-free-chain _)               ()
+ol-names (instr-free-chain _ _ _)             ()
+ol-names (instr-ctrl (c-push _)) ()
+ol-names (instr-ctrl (c-pop _)) ()
+ol-names (instr-ctrl (c-push-at _ _)) ()
+ol-names (instr-ctrl (c-keep _)) ()
+ol-names (instr-ctrl (c-call-top _)) ()
+ol-names (instr-list _) ()
 
 lab-ol : ∀ x {l} → label-of? x ≡ just l → once-label-of x ≡ just l
 lab-ol (instr-ctrl (c-label _))           refl = refl
@@ -254,11 +271,17 @@ lab-ol (instr-store _ _)                  ()
 lab-ol instr-call-closure                 ()
 lab-ol (instr-sigop _)                    ()
 lab-ol instr-save-closure-reg             ()
-lab-ol (instr-alloc-heap _)               ()
+lab-ol (instr-alloc-heap ar _)               ()
 lab-ol (instr-reg-op _)                   ()
 lab-ol (instr-free-heap _)                ()
 lab-ol (instr-room _)                     ()
-lab-ol (instr-free-chain _)               ()
+lab-ol (instr-free-chain _ _ _)             ()
+lab-ol (instr-ctrl (c-push _)) ()
+lab-ol (instr-ctrl (c-pop _)) ()
+lab-ol (instr-ctrl (c-push-at _ _)) ()
+lab-ol (instr-ctrl (c-keep _)) ()
+lab-ol (instr-ctrl (c-call-top _)) ()
+lab-ol (instr-list _) ()
 
 -- a VCode label is never the allocator's skip label (its index is a successor)
 labOf-not-skip : ∀ o t → (labOf o t ≡ᵇᴵ skip-label) ≡ false
@@ -274,46 +297,97 @@ nameO m (o-entry e) = e
 -- ★ At the emitter
 ------------------------------------------------------------------------
 
-module F (ldConst : ∀ {b} → Lit b → AbstractInstr) (ld : LdC ldConst) (k : ℕ) (ro : RegOps) (free : EntryId → Bool) where
-  open Once.LinCore.VCode.Compile.Emit.Emit fmt ldConst k ro using (module InFun; bufOf; colOf; usesF)
-  open Once.LinCore.VCode.Compile.Emit.Emit.Prog fmt ldConst k ro free using (funC; funsC; progC; frOf; alignOf)
-  open Once.LinCore.VCode.Image.SymbolsAny.F fmt ans bw {FS} ldConst ld k ro free using (module IF; funOwn; funCl)
-  open Forms ldConst k ro free using (QR; funQ; module In)
-  module EE = E ldConst ld k ro free
-  module GD = Once.LinCore.VCode.Image.Guarded.G fmt {FS} ldConst ld k ro free
+-- an instruction that pushes or pops a word, or calls from words pushed
+StackI : VIns ℕ → Bool
+StackI (vpush s)        = true
+StackI (vpop d)         = true
+StackI (vpushz p j)     = true
+StackI (vkeep s)        = true
+StackI (vcallt f as rs) = true
+{-# CATCHALL #-}
+StackI i                = false
+
+module F (ldConst : ∀ {b} → Lit b → AbstractInstr) (ld : LdC ldConst) (k : ℕ) (ro : RegOps) (H : Once.Spec.Name.CanonicalName → ℕ) (free : EntryId → Bool) where
+  open Once.LinCore.VCode.Compile.Emit.Emit fmt ldConst k ro using (module InFun; bufOf; usesF; pushesV; pushesF)
+  open Once.LinCore.VCode.Compile.Emit.EmitAt fmt ldConst k ro H using (colOf; allocOf)
+  open Once.LinCore.VCode.Compile.Emit.EmitAt.Prog fmt ldConst k ro H free using (funC; funsC; progC; frOf; alignOf; bare)
+  open Once.LinCore.VCode.Image.SymbolsAny.F fmt ans bw {FS} ldConst ld k ro H free using (module IF; bodyOwn; funOwn; funCl)
+  private
+    module FO = Forms ldConst ld k ro H free using (bodyO; restO)
+  private
+    module EE = E ldConst ld k ro H free
+  private
+    module GD = Once.LinCore.VCode.Image.Guarded.G fmt {FS} ldConst ld k ro H free
 
   A : ℕ
   A = RegOps.align-1 ro
 
+  -- ★ a function that pushes or pops is free: it calls nothing external, and its frame is not asked to be rounded
+  StackFree : VFun ℕ → Set
+  StackFree f = AllF (λ i → StackI i ≡ true → free (VFun.name f) ≡ true) f
+
   -- a frame of a function not free is rounded, its call's return word counted
-  rnd : ∀ f → free (VFun.name f) ≡ false → Multiple (suc A) (VFun.retw f + frOf f)
-  rnd f nf = subst (λ bb → Multiple (suc (if bb then 0 else A)) (VFun.retw f + frOf f)) nf
-               (Once.LinCore.VCode.Compile.FrameSize.round-aligned (alignOf f) (VFun.retw f) _)
+  rnd : ∀ f → StackFree f → free (VFun.name f) ≡ false → Multiple (suc A) (VFun.retw f + frOf f)
+  rnd f sf nf =
+    subst (λ b → Multiple (suc A) (VFun.retw f + (if b then 0 else full))) (sym nb)
+      (subst (λ bb → Multiple (suc (if bb then 0 else A)) (VFun.retw f + full)) nf
+         (Once.LinCore.VCode.Compile.FrameSize.round-aligned (alignOf f) (VFun.retw f) need))
+    where
+      need full : ℕ
+      need = suc (bufOf f) + ((proj₂ (allocOf f) Data.Nat.⊔ (1 Data.Nat.∸ k)) Data.Nat.∸ k)
+      full = Once.LinCore.VCode.Compile.FrameSize.round (alignOf f) (VFun.retw f) need
+      nb : bare f ≡ false
+      nb = cong (λ b → b Data.Bool.∧ Once.LinCore.VCode.Compile.Emit.EmitAt.bareAt fmt ldConst k ro H f) nf
 
   -- ★ the facts of an instruction of function `n`'s code
   Qg : EntryId → AbstractInstr → Set
-  Qg n instr-call-closure          = free n ≡ false
-  Qg n (instr-sigop si)            = External (SigOpInfo.sem si) → free n ≡ false
-  Qg n (instr-ctrl (c-call-fn f))  = free n ≡ true → free (e-fn f) ≡ true
+  Qg n instr-call-closure = free n ≡ false
+  Qg n (instr-sigop si)   = External (SigOpInfo.sem si) → free n ≡ false
+  Qg n (instr-ctrl c)     = (∀ f → FnCall (instr-ctrl c) f → free n ≡ true → free (e-fn f) ≡ true) × (Words (instr-ctrl c) → free n ≡ true)
   {-# CATCHALL #-}
-  Qg n _                           = ⊤
+  Qg n _                  = ⊤
 
   Pg : EntryId → VIns ℕ → Set
-  Pg n i = free n ≡ true → freeV free i ≡ true
+  Pg n i = (free n ≡ true → freeV free i ≡ true) × (StackI i ≡ true → free n ≡ true)
 
-  qr : ∀ n → QR (Qg n) (Pg n)
-  qr n = record
-    { q-lreg = λ _ _ → tt ; q-lslot = λ _ _ → tt ; q-lat = λ _ _ _ → tt ; q-lads = λ _ _ → tt
-    ; q-lada = λ _ _ _ → tt ; q-ltag = λ _ _ _ _ → tt ; q-lcode = λ _ _ _ _ → tt
-    ; q-sslot = λ _ _ → tt ; q-sat = λ _ _ _ → tt
-    ; q-alloc = λ _ _ _ → tt ; q-free = λ _ _ _ → tt ; q-chain = λ _ _ _ _ → tt
-    ; q-op = λ _ → tt
-    ; q-sig = λ s as rs pi ext → not-true (free n) (λ e → t≢f (trans (sym (pi e)) (external-not-internal ext)))
-    ; q-lit = λ d v _ → EE.litQ {Qg n} (λ p x → tt) v
-    ; q-call = λ f as rs pi → pi
-    ; q-cc = λ c w as rs pi → not-true (free n) (λ e → t≢f (sym (pi e)))
-    ; q-sv = tt ; q-jmp = λ _ → tt ; q-br = λ _ _ _ → tt ; q-lab = λ _ → tt ; q-ret = λ _ → tt
-    ; q-lv = tt ; q-ent = λ _ _ → tt }
+  private
+    q-plain : ∀ {n i} → Plain i → Qg n i
+    q-plain (p-lreg _ _)    = tt
+    q-plain (p-lslot _ _)   = tt
+    q-plain (p-lat _ _ _)   = tt
+    q-plain (p-const _ _ _) = tt
+    q-plain (p-lads _ _)    = tt
+    q-plain (p-lada _ _ _)  = tt
+    q-plain (p-sslot _ _)   = tt
+    q-plain (p-sat _ _ _)   = tt
+    q-plain (p-op _)        = tt
+    q-plain p-sv            = tt
+
+  -- from the emission's forms
+  q-s : ∀ n {i} → SForm ro (Pg n) i → Qg n i
+  q-s n (x-plain p)                  = q-plain {n} p
+  q-s n (x-tag _ _)                  = tt
+  q-s n (x-code _ _)                 = tt
+  q-s n (x-alloc _ _ _)              = tt
+  q-s n (x-free _)                   = tt
+  q-s n (x-chain _ _ _)                  = tt
+  q-s n (x-sig (p , _))              = λ ext → not-true (free n) (λ e → t≢f (trans (sym (p e)) (external-not-internal ext)))
+  q-s n (x-fn (p , _))               = (λ { _ fc-fn → p }) , (λ { (wd-push ()) ; (wd-pop _ ()) })
+  q-s n (x-top (p , w))              = (λ { _ fc-top → p }) , (λ _ → w refl)
+  q-s n (x-clos (p , _))             = not-true (free n) (λ e → t≢f (sym (p e)))
+  q-s n (x-stack (_ , w) (so-push _ _))    = (λ _ ()) , (λ _ → w refl)
+  q-s n (x-stack (_ , w) (so-pushz _ _ _)) = (λ _ ()) , (λ _ → w refl)
+  q-s n (x-stack (_ , w) (so-keep _ _))    = (λ _ ()) , (λ _ → w refl)
+  q-s n (x-stack (_ , w) (so-pop _ _))     = (λ _ ()) , (λ _ → w refl)
+  q-s n (x-list _ _)                 = tt
+
+  q-b : ∀ n {L i} → BForm ro (Pg n) L i → Qg n i
+  q-b n (x-s s)      = q-s n s
+  q-b n (x-jmp _)    = (λ _ ()) , (λ { (wd-push ()) ; (wd-pop _ ()) })
+  q-b n (x-br _ _ _) = (λ _ ()) , (λ { (wd-push ()) ; (wd-pop _ ()) })
+  q-b n (x-ret _)    = (λ _ ()) , (λ { (wd-push ()) ; (wd-pop _ ()) })
+  q-b n x-lv         = (λ _ ()) , (λ { (wd-push ()) ; (wd-pop _ ()) })
+  q-b n (x-lab _)    = (λ _ ()) , (λ { (wd-push ()) ; (wd-pop _ ()) })
 
   -- ★ what an instruction of the image is, at its owner `n`
   record Ins (n : EntryId) (x : AbstractInstr) : Set where
@@ -324,7 +398,7 @@ module F (ldConst : ∀ {b} → Lit b → AbstractInstr) (ld : LdC ldConst) (k :
 
   module At (mainF : VFun ℕ) (VP : List (VFun ℕ)) (vd : valid free mainF VP ≡ true)
             (tm : targetsF mainF ≡ true) (ts : All (λ g → targetsF g ≡ true) VP)
-            (rm : VFun.retw mainF ≡ 0) (rs : All (λ g → VFun.retw g ≡ 1) VP) where
+            (rm : VFun.retw mainF ≡ 0) (rs : All (λ g → VFun.retw g ≡ 1) VP) (sm₀ : StackFree mainF) (ss : All StackFree VP) where
 
     prog : AbstractTrace
     prog = progC mainF VP
@@ -343,12 +417,14 @@ module F (ldConst : ∀ {b} → Lit b → AbstractInstr) (ld : LdC ldConst) (k :
     hall = allB (λ g → not (free (VFun.name g)) ∨ freeF free g) (mainF ∷ VP) (∧-r {not (free (VFun.name mainF))} vd)
 
     -- ★ a function's code, from any owner before it: its own
-    funIns : ∀ g → not (free (VFun.name g)) ∨ freeF free g ≡ true → targetsF g ≡ true → VFun.retw g ≡ 1
+    funIns : ∀ g → not (free (VFun.name g)) ∨ freeF free g ≡ true → targetsF g ≡ true → VFun.retw g ≡ 1 → StackFree g
            → ∀ o q {x} → fetch (funC g) q ≡ just x → owner-from o (funC g) q ≡ o-entry (VFun.name g) × Ins (VFun.name g) x
-    funIns g hg tg rg o q {x} e = own-at q , record { i-q = fetch-All {Qg n} {funC g} {q} QF e ; i-lab = lab ; i-ent = ent q e }
+    funIns g hg tg rg sg o q {x} e = own-at q , record { i-q = fetch-All {Qg n} {funC g} {q} QF e ; i-lab = lab ; i-ent = ent q e }
       where
         n  = VFun.name g
-        QF = funQ (qr n) g (under (free n) g (λ t → freeF-all free g (∨-not (free n) hg t)))
+        QF : All (Qg n) (funC g)
+        QF = ((λ _ ()) , (λ { (wd-push ()) ; (wd-pop _ ()) }))
+             ∷ Data.List.Relation.Unary.All.map (q-b n) (FO.restO g (allF-zip g (under (free n) g (λ t → freeF-all free g (∨-not (free n) hg t))) sg))
         ks : All Keeps (Data.List.drop 1 (funC g))
         ks = Data.List.Relation.Unary.All.zipWith
                (λ {y} (ne , ow) → keep y ne (λ m lm → let (t , q′) = OwnL.own-f ow m lm in subst (λ l → (l ≡ᵇᴵ skip-label) ≡ false) (sym q′) (labOf-not-skip n t)))
@@ -359,42 +435,42 @@ module F (ldConst : ∀ {b} → Lit b → AbstractInstr) (ld : LdC ldConst) (k :
         lab : ∀ l → names x ≡ just l → Σ ℕ λ t → l ≡ labOf n t
         lab l nm = seg-lab (funC g) (funOwn g) (funCl g tg) q l e nm
         ent : ∀ q {y} → fetch (funC g) q ≡ just y → ∀ m b → y ≡ instr-ctrl (c-entry m b) → free m ≡ false → Multiple (suc A) (suc b)
-        ent zero    refl m b refl nf = subst (λ w → Multiple (suc A) (w + frOf g)) rg (rnd g nf)
+        ent zero    refl m b refl nf = subst (λ w → Multiple (suc A) (w + frOf g)) rg (rnd g sg nf)
         ent (suc q) f    m b refl nf = ⊥-elim (ne-ent (fetch-All {λ y → entry-of? y ≡ nothing} {Data.List.drop 1 (funC g)} {q} (EE.EN.restNE g) f))
           where ne-ent : entry-of? (instr-ctrl (c-entry m b)) ≡ nothing → ⊥
                 ne-ent ()
 
     -- ★ main's code: main's (the start, then main's body)
     mainIns : ∀ q {x} → fetch sm q ≡ just x → owner-from o-start sm q ≡ o-start × Ins (VFun.name mainF) x
-    mainIns zero    refl = refl , record { i-q = tt ; i-lab = λ l () ; i-ent = λ m b () }
+    mainIns zero    refl = refl , record { i-q = (λ _ ()) , (λ { (wd-push ()) ; (wd-pop _ ()) }) ; i-lab = λ l () ; i-ent = λ m b () }
     mainIns (suc q) {x} e =
       o-keep o-start bm ks q
       , record { i-q = fetch-All {Qg n} {bm} {q} QM e
-               ; i-lab = λ l nm → seg-lab bm (IF.bodyOwn mainF mainF) (IF.bodyCl mainF mainF tm) q l e nm
+               ; i-lab = λ l nm → seg-lab bm (bodyOwn mainF) (IF.bodyCl mainF mainF tm) q l e nm
                ; i-ent = λ m b ex _ → ⊥-elim (ne-ent m b ex (fetch-All {λ y → entry-of? y ≡ nothing} {bm} {q} bne e)) }
       where
         n   = VFun.name mainF
-        bne = Once.LinCore.VCode.Emit.ImageFacts.Body.bodyNE fmt {FS} ldConst k ro EE.ldNE n (bufOf mainF) (frOf mainF) (colOf mainF) (usesF mainF) mainF
-        QM  = In.bodyQ (qr n) n (bufOf mainF) (frOf mainF) (colOf mainF) (usesF mainF) mainF
-                (under (free n) mainF (λ t → ⊥-elim (t≢f (trans (sym t) fm))))
+        bne = EE.EN.bodyNE mainF
+        QM : All (Qg n) bm
+        QM  = Data.List.Relation.Unary.All.map (q-b n) (FO.bodyO mainF (allF-zip mainF (under (free n) mainF (λ t → ⊥-elim (t≢f (trans (sym t) fm)))) sm₀))
         ks : All Keeps bm
         ks = Data.List.Relation.Unary.All.zipWith
                (λ {y} (ne , ow) → keep y ne (λ m lm → let (t , q′) = OwnL.own-f ow m lm in subst (λ l → (l ≡ᵇᴵ skip-label) ≡ false) (sym q′) (labOf-not-skip n t)))
-               (bne , IF.bodyOwn mainF mainF)
+               (bne , bodyOwn mainF)
         ne-ent : ∀ m b {y} → y ≡ instr-ctrl (c-entry m b) → entry-of? y ≡ nothing → ⊥
         ne-ent m b refl ()
 
     -- ★ the functions' code: each its own
     funsIns : ∀ gs → All (λ g → not (free (VFun.name g)) ∨ freeF free g ≡ true) gs → All (λ g → targetsF g ≡ true) gs
-            → All (λ g → VFun.retw g ≡ 1) gs
+            → All (λ g → VFun.retw g ≡ 1) gs → All StackFree gs
             → ∀ o q {x} → fetch (funsC gs) q ≡ just x → Σ EntryId λ m → owner-from o (funsC gs) q ≡ o-entry m × Ins m x
-    funsIns []       []       []       []       o q ()
-    funsIns (g ∷ gs) (h ∷ hs) (t ∷ ts′) (r ∷ rs′) o q e = go (fetch-split (funC g) (funsC gs) q e)
+    funsIns []       []       []       []       []       o q ()
+    funsIns (g ∷ gs) (h ∷ hs) (t ∷ ts′) (r ∷ rs′) (w ∷ ws) o q e = go (fetch-split (funC g) (funsC gs) q e)
       where
         go : _ → Σ EntryId λ m → owner-from o (funsC (g ∷ gs)) q ≡ o-entry m × Ins m _
-        go (inj₁ e′) = let (ow , ins) = funIns g h t r o q e′ in VFun.name g , trans (o-pre o (funC g) (funsC gs) q e′) ow , ins
+        go (inj₁ e′) = let (ow , ins) = funIns g h t r w o q e′ in VFun.name g , trans (o-pre o (funC g) (funsC gs) q e′) ow , ins
         go (inj₂ (q′ , eq , e′)) =
-          let (m , ow , ins) = funsIns gs hs ts′ rs′ (ownAll o (funC g)) q′ e′
+          let (m , ow , ins) = funsIns gs hs ts′ rs′ ws (ownAll o (funC g)) q′ e′
           in m , trans (cong (owner-from o (funsC (g ∷ gs))) eq) (trans (o-post o (funC g) (funsC gs) q′) ow) , ins
 
     -- ★★ every instruction of the image, at its owner's name
@@ -408,7 +484,7 @@ module F (ldConst : ∀ {b} → Lit b → AbstractInstr) (ld : LdC ldConst) (k :
         go (inj₁ e′) = subst (λ o → Ins (nameO (VFun.name mainF) o) x)
                          (sym (trans (o-pre o-start sm (funsC VP) q e′) (proj₁ (mainIns q e′)))) (proj₂ (mainIns q e′))
         go (inj₂ (q′ , eq , e′)) =
-          let (m , ow , ins) = funsIns VP (tail-hall hall) ts rs (ownAll o-start sm) q′ e′
+          let (m , ow , ins) = funsIns VP (tail-hall hall) ts rs ss (ownAll o-start sm) q′ e′
           in subst (λ o → Ins (nameO (VFun.name mainF) o) x)
                (sym (trans (cong (owner-from o-start prog) eq) (trans (o-post o-start sm (funsC VP) q′) ow))) ins
           where tail-hall : ∀ {P : VFun ℕ → Set} {y ys} → All P (y ∷ ys) → All P ys
@@ -434,7 +510,7 @@ module F (ldConst : ∀ {b} → Lit b → AbstractInstr) (ld : LdC ldConst) (k :
     lf-start p b r e = at0 p (start-at p b r e) e
       where
         at0 : ∀ p → p ≡ 0 → fetch prog p ≡ just (instr-ctrl (c-start b r)) → (leafAt p ≡ false) × Multiple (suc A) b
-        at0 .0 refl refl = fm , subst (λ w → Multiple (suc A) (w + frOf mainF)) rm (rnd mainF fm)
+        at0 .0 refl refl = fm , subst (λ w → Multiple (suc A) (w + frOf mainF)) rm (rnd mainF sm₀ fm)
 
     lf-clos : ∀ p → fetch prog p ≡ just instr-call-closure → leafAt p ≡ false
     lf-clos p e = Ins.i-q (progIns p e)
@@ -442,10 +518,23 @@ module F (ldConst : ∀ {b} → Lit b → AbstractInstr) (ld : LdC ldConst) (k :
     lf-sigop : ∀ p {X Y} (si : SigOpInfo X Y) → External (SigOpInfo.sem si) → fetch prog p ≡ just (instr-sigop si) → leafAt p ≡ false
     lf-sigop p si ext e = Ins.i-q (progIns p e) ext
 
-    lf-fn : ∀ p f j → fetch prog p ≡ just (instr-ctrl (c-call-fn f)) → leafAt p ≡ true → find-fn prog f ≡ just j → leafAt j ≡ true
-    lf-fn p f j e lp fj =
-      trans (cong (λ o → free (nameO (VFun.name mainF) o)) (o-ent o-start prog j (proj₂ (find-entry-sound prog (e-fn f) j fj))))
-            (Ins.i-q (progIns p e) lp)
+    lf-fn : ∀ p i f j → fetch prog p ≡ just i → FnCall i f → leafAt p ≡ true → find-fn prog f ≡ just j → leafAt j ≡ true
+    lf-fn p i f j e c lp fj =
+      trans (cong (λ o → free (nameO (VFun.name mainF) o)) (o-ent o-start prog j (proj₂ (find-entry-sound prog (e-fn f) j fj)))) (go c (Ins.i-q (progIns p e)) lp)
+      where
+        go : ∀ {i} → FnCall i f → Qg (nmAt p) i → free (nmAt p) ≡ true → free (e-fn f) ≡ true
+        go fc-fn  q = proj₁ q f fc-fn
+        go fc-top q = proj₁ q f fc-top
+
+    -- a word is pushed or popped in a free function
+    lf-words : ∀ p i → fetch prog p ≡ just i → Words i → leafAt p ≡ true
+    lf-words p i e w = go w (Ins.i-q (progIns p e))
+      where
+        go : ∀ {i} → Words i → Qg (nmAt p) i → free (nmAt p) ≡ true
+        go (wd-pop r refl)  q = proj₂ q (wd-pop r refl)
+        go (wd-push p-push) q = proj₂ q (wd-push p-push)
+        go (wd-push p-keep) q = proj₂ q (wd-push p-keep)
+        go (wd-push p-at)   q = proj₂ q (wd-push p-at)
 
     -- a jump and the label it names are the same function's
     lf-jump : ∀ p i l j → fetch prog p ≡ just i → once-label-of i ≡ just l → find-label prog l ≡ just j → leafAt j ≡ leafAt p
@@ -489,5 +578,5 @@ module F (ldConst : ∀ {b} → Lit b → AbstractInstr) (ld : LdC ldConst) (k :
     -- ★★★ the image's leaf points
     leaves : Leaves A prog
     leaves = record
-      { leaf = leafAt ; lf-entry = lf-entry ; lf-start = lf-start ; lf-clos = lf-clos ; lf-fn = lf-fn
+      { leaf = leafAt ; lf-entry = lf-entry ; lf-start = lf-start ; lf-clos = lf-clos ; lf-fn = lf-fn ; lf-words = lf-words
       ; lf-sigop = lf-sigop ; lf-fall = lf-fall ; lf-jump = lf-jump }

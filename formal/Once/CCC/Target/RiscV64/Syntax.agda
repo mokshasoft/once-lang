@@ -86,11 +86,21 @@ data Instr : Set where
   sub    : Reg → Reg → Reg → Instr    -- sub rd, rs1, rs2
   -- D762: RV64M `mul`, the low 64 bits of the product
   mul    : Reg → Reg → Reg → Instr    -- mul rd, rs1, rs2
+  -- PROTOTYPE (plan 0.165 step 3): RV64M `div`, `rem` (signed; total: D055's results)
+  divr   : Reg → Reg → Reg → Instr    -- div rd, rs1, rs2
+  remr   : Reg → Reg → Reg → Instr    -- rem rd, rs1, rs2
   -- plan 0.108: set-less-than-unsigned; `sltu rd, zero, rs` is `snez rd, rs`.
   sltu   : Reg → Reg → Reg → Instr    -- sltu rd, rs1, rs2
+  -- PROTOTYPE (plan 0.165 step 1): signed set-less-than, `sltiu rd, rs, 1` (`seqz`), `xori rd, rs, 1`
+  slt    : Reg → Reg → Reg → Instr    -- slt rd, rs1, rs2
+  seqz   : Reg → Reg → Instr          -- sltiu rd, rs, 1
+  xori1  : Reg → Reg → Instr          -- xori rd, rs, 1
 
   -- Arithmetic (register-immediate)
   addi   : Reg → Reg → ℤ → Instr      -- addi rd, rs, imm
+
+  -- (plan 0.159 C11) shift left by a literal
+  slli   : Reg → Reg → ℕ → Instr      -- slli rd, rs, k
 
   -- Load immediate (pseudo-instruction)
   li     : Reg → ℤ → Instr            -- li rd, imm (load immediate)
@@ -109,6 +119,9 @@ data Instr : Set where
   -- not a relative offset — mirrors x86-64's `je`/`jne`)
   beq    : Reg → Reg → Label → Instr  -- beq rs1, rs2, label
   bne    : Reg → Reg → Label → Instr  -- bne rs1, rs2, label
+  -- (plan 0.165 C1) the signed compare-and-branches
+  blt    : Reg → Reg → Label → Instr  -- blt rs1, rs2, label (rs1 < rs2, signed)
+  bge    : Reg → Reg → Label → Instr  -- bge rs1, rs2, label (rs1 ≥ rs2, signed)
 
   -- Plan 0.123 A.4 (D374): the room check's skip over its call of the Host's
   -- `exhausted`, by GNU `as`'s local numeric label: `bgeu rs1, rs2, 1f` jumps
@@ -118,6 +131,9 @@ data Instr : Set where
   local-1  : Instr                    -- 1:
   bgeu-fwd2 : Reg → Reg → Instr       -- bgeu rs1, rs2, 2f (D491: a second forward label)
   local-2  : Instr                    -- 2:
+  bltu-fwd2 : Reg → Reg → Instr       -- bltu rs1, rs2, 2f (plan 0.159 shape 1: a push's one word of room)
+  beqz-fwd3 : Reg → Instr             -- beqz rs, 3f (…a null word not pushed)
+  local-3  : Instr                    -- 3:
 
   -- Jumps
   jal    : Reg → Label → Instr        -- jal rd, label (rd = PC+4, jump)
@@ -209,7 +225,13 @@ instr-consumed-slots (sd _ _ _)      = 0
 instr-consumed-slots (add _ _ _)     = 0
 instr-consumed-slots (sub _ _ _)     = 0
 instr-consumed-slots (mul _ _ _)     = 0
+instr-consumed-slots (divr _ _ _)    = 0
+instr-consumed-slots (remr _ _ _)    = 0
 instr-consumed-slots (sltu _ _ _)     = 0
+instr-consumed-slots (slt _ _ _)      = 0
+instr-consumed-slots (seqz _ _)       = 0
+instr-consumed-slots (xori1 _ _)      = 0
+instr-consumed-slots (slli _ _ _)    = 0
 instr-consumed-slots (addi _ _ _)    = 0   -- sp adjustment handled separately
 instr-consumed-slots (li _ _)        = 0
 instr-consumed-slots (auipc _ _)     = 0
@@ -218,10 +240,15 @@ instr-consumed-slots (lla-sym _ _)   = 0
 instr-consumed-slots (mv _ _)        = 0
 instr-consumed-slots (beq _ _ _)     = 0
 instr-consumed-slots (bne _ _ _)     = 0
+instr-consumed-slots (blt _ _ _)     = 0
+instr-consumed-slots (bge _ _ _)     = 0
 instr-consumed-slots (bgeu-fwd _ _)  = 0
 instr-consumed-slots local-1         = 0
 instr-consumed-slots (bgeu-fwd2 _ _) = 0
 instr-consumed-slots local-2         = 0
+instr-consumed-slots (bltu-fwd2 _ _) = 0
+instr-consumed-slots (beqz-fwd3 _)   = 0
+instr-consumed-slots local-3         = 0
 instr-consumed-slots (jal _ _)       = 0   -- call: return addr saved by callee
 instr-consumed-slots (jalr _ _ _)    = 0
 instr-consumed-slots (j _)           = 0

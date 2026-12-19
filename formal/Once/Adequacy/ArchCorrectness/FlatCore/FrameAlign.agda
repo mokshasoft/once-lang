@@ -23,7 +23,7 @@ open import Once.Spec.Name using (CanonicalName)
 module Once.Adequacy.ArchCorrectness.FlatCore.FrameAlign (o : CanonicalName)
   (FS : FrameSemantics) (slot-size : ℕ) (word-eq : frame-word FS ≡ slot-size) where
 
-open import Data.Bool.Base using (Bool; true; false)
+open import Data.Bool.Base using (Bool; true; false; _∧_)
 open import Data.Empty using (⊥; ⊥-elim)
 open import Data.Unit.Base using (⊤; tt)
 open import Data.List.Base using (List; []; _∷_)
@@ -40,20 +40,23 @@ open import Once.CCC.Machine.SMCore
 open import Once.CCC.Machine.Flat using (module FlatMachine)
 open FlatMachine {FS}
 open FlatState using (fpc; floc; falloc; flink; fret)
-open AllocState using (current-frame; frame-slots; saved-frames)
+open AllocState using (current-frame; frame-slots; saved-frames; marks)
 open import Once.SigOp.Info using (SigOpInfo; module SigOpInfo; External)
 open import Once.CCC.Machine.FrameFree using (FrameFreeI)
-open import Once.CCC.Machine.FrameStep {FS} using (frames; frame-step; FrameStep; kept; called; entered; returned; Enters; e-entry; e-start; Calls; c-clos; c-fn)
+open import Once.CCC.Machine.FrameStep {FS} using (frames; frame-step; FrameStep; kept; called; entered; returned; pushed; popped; Enters; e-entry; e-start; Calls; c-clos; c-fn; c-top; Pushes; p-push; p-keep; p-at)
+open import Once.CCC.Machine.FnCall using (FnCall; fc-fn; fc-top)
+import Once.CCC.Machine.PushPop
 open import Once.CCC.Machine.FlatStackSlot FS using (flat-same-frames; module SameFrames)
-open import Once.CCC.Machine.LeafPoints {FS} using (Multiple; Falls; Leaves; module Leaves)
+open import Once.CCC.Machine.LeafPoints {FS} using (Multiple; Falls; Leaves; module Leaves; wd-push; wd-pop)
 open import Once.Adequacy.ArchCorrectness.FlatCore.RunContext o FS slot-size word-eq
 open import Once.Adequacy.ArchCorrectness.FlatCore.RunLow o FS slot-size word-eq using (RunLow; mkRunLow; LowView; at-check; at-image; low-view; image-at)
 open import Once.Adequacy.ArchCorrectness.FlatCore.RunWF o FS slot-size word-eq
-  using (PcView; pv-suc; pv-jump; pv-thunk; pv-ret; pv-start; pv-leave; pv-call; pv-call-fn; pcView
-       ; JumpPost; jp-suc; jp-halt; jp-to; NotJmpI; RetMatch; rm-[]; rm-∷; module FrameWF; run-frame-wf-at; frame-op-absurd
+  using (PcView; pv-suc; pv-jump; pv-thunk; pv-ret; pv-start; pv-leave; pv-call; pv-call-fn; pv-push; pv-pop; pcView; fn-step; fn-not-entry; push-not-entry; push-not-jmp; push-not-ret; push-not-leave
+       ; JumpPost; jp-suc; jp-halt; jp-to; NotJmpI; RetMatch; rm-[]; rm-∷; rm-w; module FrameWF; run-frame-wf-at; frame-op-absurd
        ; entry-link; run-link-nothing; fetch-zero)
 
 private
+  module PP = Once.CCC.Machine.PushPop {FS}
   A = FrameSemantics.frame-align FS
 
 -- an aligned address
@@ -84,27 +87,29 @@ module Run {prog : AbstractTrace} (LF : Leaves A prog) where
   open Leaves LF
 
   -- the callers' frames, each beside its return address: aligned when that is no leaf point
-  data Saved : List (Frame × ℕ) → List ℕ → Set where
-    sv-[] : ∀ {rs} → Saved [] rs
-    sv-∷  : ∀ {q L r rs} → AlAt (leaf r) (frame-base (proj₁ q)) → Saved L rs → Saved (q ∷ L) (r ∷ rs)
+  -- (plan 0.159: …and one under a pushed word beside none: words are pushed at leaf points only)
+  data Saved : List (Frame × ℕ) → List Bool → List ℕ → Set where
+    sv-[] : ∀ {ms rs} → Saved [] ms rs
+    sv-∷  : ∀ {q L ms r rs} → AlAt (leaf r) (frame-base (proj₁ q)) → Saved L ms rs → Saved (q ∷ L) (true ∷ ms) (r ∷ rs)
+    sv-w  : ∀ {q L ms rs} → Saved L ms rs → Saved (q ∷ L) (false ∷ ms) rs
 
-  data Inv (m : Maybe ℕ) (b : Bool) : List (Frame × ℕ) → List ℕ → Set where
-    inv : ∀ {q L rs} → Head m b (frame-base (proj₁ q)) → Saved L rs → Inv m b (q ∷ L) rs
+  data Inv (m : Maybe ℕ) (b : Bool) : List (Frame × ℕ) → List Bool → List ℕ → Set where
+    inv : ∀ {q L ms rs} → Head m b (frame-base (proj₁ q)) → Saved L ms rs → Inv m b (q ∷ L) ms rs
 
   -- ★ the invariant
   Aligned : FlatState → Set
-  Aligned fs = Inv (flink fs) (leaf (fpc fs)) (frames (falloc fs)) (fret fs)
+  Aligned fs = Inv (flink fs) (leaf (fpc fs)) (frames (falloc fs)) (marks (falloc fs)) (fret fs)
 
   private
-    hd : ∀ {m b q L rs} → Inv m b (q ∷ L) rs → Head m b (frame-base (proj₁ q))
+    hd : ∀ {m b q L ms rs} → Inv m b (q ∷ L) ms rs → Head m b (frame-base (proj₁ q))
     hd (inv h _) = h
 
-    tl : ∀ {m b q L rs} → Inv m b (q ∷ L) rs → Saved L rs
+    tl : ∀ {m b q L ms rs} → Inv m b (q ∷ L) ms rs → Saved L ms rs
     tl (inv _ l) = l
 
     -- the same, at an equal pending call, equal frames and equal return addresses
-    re : ∀ {m m′ b L L′ rs rs′} → m ≡ m′ → L ≡ L′ → rs ≡ rs′ → Inv m′ b L′ rs′ → Inv m b L rs
-    re refl refl refl I = I
+    re : ∀ {m m′ b L L′ ms ms′ rs rs′} → m ≡ m′ → L ≡ L′ → ms ≡ ms′ → rs ≡ rs′ → Inv m′ b L′ ms′ rs′ → Inv m b L ms rs
+    re refl refl refl refl I = I
 
     top : ∀ {m b} {x} → m ≡ nothing → b ≡ false → Head m b x → Al x
     top refl e h = h e
@@ -114,8 +119,12 @@ module Run {prog : AbstractTrace} (LF : Leaves A prog) where
     any _ a _ = a
 
     -- at an equal point, no call pending
-    move : ∀ {b b′ L rs} → b′ ≡ b → Inv nothing b L rs → Inv nothing b′ L rs
+    move : ∀ {b b′ L ms rs} → b′ ≡ b → Inv nothing b L ms rs → Inv nothing b′ L ms rs
     move refl I = I
+
+    -- …and at a leaf point any frame does
+    off : ∀ {b x} → b ≡ true → Head nothing b x
+    off refl ()
 
     t≢f : true ≡ false → ⊥
     t≢f ()
@@ -143,8 +152,8 @@ module Run {prog : AbstractTrace} (LF : Leaves A prog) where
       none : (∀ ℓ b → i ≡ instr-ctrl (c-entry ℓ b) → ⊥) → flink fs ≡ nothing
       none ne = run-link-nothing prog fs r (λ ℓ b e → ne ℓ b (just-of (trans (sym ftq) e)))
 
-      I₀ : (∀ ℓ b → i ≡ instr-ctrl (c-entry ℓ b) → ⊥) → Inv nothing (leaf (fpc fs)) (frames (falloc fs)) (fret fs)
-      I₀ ne = subst (λ m → Inv m (leaf (fpc fs)) (frames (falloc fs)) (fret fs)) (none ne) I
+      I₀ : (∀ ℓ b → i ≡ instr-ctrl (c-entry ℓ b) → ⊥) → Inv nothing (leaf (fpc fs)) (frames (falloc fs)) (marks (falloc fs)) (fret fs)
+      I₀ ne = subst (λ m → Inv m (leaf (fpc fs)) (frames (falloc fs)) (marks (falloc fs)) (fret fs)) (none ne) I
 
       -- a frame-free instruction
       free : FrameFreeI i → leaf (fpc (flat-exec-instr i prog fs)) ≡ leaf (fpc fs) → Aligned (flat-exec-instr i prog fs)
@@ -153,22 +162,30 @@ module Run {prog : AbstractTrace} (LF : Leaves A prog) where
           no-call : Calls i → ⊥
           no-call c-clos = ff
           no-call c-fn   = ff
+          no-call c-top  = ff
+          no-push : Pushes i → ⊥
+          no-push p-push = ff
+          no-push p-keep = ff
+          no-push p-at   = ff
           no-ent : ∀ {b} → Enters i b → ⊥
           no-ent e-entry = ff
           no-ent e-start = ff
           ne : ∀ ℓ b → i ≡ instr-ctrl (c-entry ℓ b) → ⊥
           ne ℓ b refl = ff
           by : FrameStep i fs (flat-exec-instr i prog fs) → Aligned (flat-exec-instr i prog fs)
-          by (kept e l)         = re (trans l (none ne)) e (SameFrames.sf-ret (flat-same-frames i prog fs ff)) (move lf (I₀ ne))
+          same = flat-same-frames i prog fs ff
+          by (kept e l)         = re (trans l (none ne)) e (SameFrames.sf-marks same) (SameFrames.sf-ret same) (move lf (I₀ ne))
           by (called c _ _ _)   = ⊥-elim (no-call c)
           by (entered _ n _ _)  = ⊥-elim (no-ent n)
           by (returned b e _ _) = ⊥-elim (nr ff b e)
+          by (pushed p _ _)     = ⊥-elim (no-push p)
+          by (popped r refl _ _) = ⊥-elim ff
 
       -- a call: the current frame saved beside its return address (one past the call: the point's kind), the
       -- callee's frame a return word below it
       called-at : (ne : ∀ ℓ b → i ≡ instr-ctrl (c-entry ℓ b) → ⊥) → ∀ j → (leaf j ≡ false → leaf (fpc fs) ≡ false)
                 → leaf (suc (fpc fs)) ≡ leaf (fpc fs)
-                → Inv (just (suc (fpc fs))) (leaf j) (frames (enter-call (falloc fs))) (suc (fpc fs) ∷ fret fs)
+                → Inv (just (suc (fpc fs))) (leaf j) (frames (enter-call (falloc fs))) (true ∷ marks (falloc fs)) (suc (fpc fs) ∷ fret fs)
       called-at ne j lj fl =
         inv (λ e → _ , hd (I₀ ne) (lj e) , base-at _ 1) (sv-∷ (λ e → hd (I₀ ne) (trans (sym fl) e)) (tl (I₀ ne)))
 
@@ -182,7 +199,7 @@ module Run {prog : AbstractTrace} (LF : Leaves A prog) where
         where
           pick : JumpPost i m prog fs → leaf (fpc (flat-exec-instr i prog fs)) ≡ leaf (fpc fs)
           pick (jp-suc e n)   = trans (cong leaf e) (lf-fall (fpc fs) i ftq (nj n , nr ff , nl-lab ml))
-          pick (jp-halt e)    = cong leaf e
+          pick (jp-halt e _)  = cong leaf e
           pick (jp-to q fq e) = trans (cong leaf e) (lf-jump (fpc fs) i m q ftq ml fq)
       go (pv-leave refl)      = I
       -- a closure call: never at a leaf point
@@ -193,19 +210,47 @@ module Run {prog : AbstractTrace} (LF : Leaves A prog) where
           by (cp-enter ℓ j _ _ _ _ e) =
             subst Aligned (sym e) (called-at (λ _ _ ()) j (λ _ → lf-clos (fpc fs) ftq) (lf-fall (fpc fs) _ ftq ((λ _ ()) , (λ _ ()) , (λ ()))))
       -- a direct call: at a leaf point, to a leaf point
-      go (pv-call-fn f refl)  = by (find-fn prog f) refl
+      go (pv-call-fn f c)  = subst Aligned (sym (fn-step c)) (by (find-fn prog f) refl)
         where
-          by : ∀ mj → find-fn prog f ≡ mj → Aligned (do-call-at (find-fn prog f) fs)
-          by nothing  fe = subst (λ m → Aligned (do-call-at m fs)) (sym fe) I
-          by (just j) fe = subst (λ m → Aligned (do-call-at m fs)) (sym fe)
-                             (called-at (λ _ _ ()) j lj (lf-fall (fpc fs) _ ftq ((λ _ ()) , (λ _ ()) , (λ ()))))
+          by : ∀ mj → find-fn prog f ≡ mj → Aligned (do-call-at mj fs)
+          by nothing  fe = I
+          by (just j) fe = called-at (fn-not-entry c) j lj (lf-fall (fpc fs) _ ftq (falls c))
             where
+              falls : ∀ {i} → FnCall i f → Falls i
+              falls fc-fn  = (λ _ ()) , (λ _ ()) , (λ ())
+              falls fc-top = (λ _ ()) , (λ _ ()) , (λ ())
               lj : leaf j ≡ false → leaf (fpc fs) ≡ false
               lj e = at (leaf (fpc fs)) refl
                 where
-                  at : ∀ c → leaf (fpc fs) ≡ c → leaf (fpc fs) ≡ false
-                  at true  l = ⊥-elim (t≢f (trans (sym (lf-fn (fpc fs) f j ftq l fe)) e))
+                  at : ∀ c′ → leaf (fpc fs) ≡ c′ → leaf (fpc fs) ≡ false
+                  at true  l = ⊥-elim (t≢f (trans (sym (lf-fn (fpc fs) i f j ftq c l fe)) e))
                   at false l = l
+      -- a word pushed and popped: at a leaf point
+      go (pv-push p) = push-at p
+        where
+          ln : flink fs ≡ nothing
+          ln = none (push-not-entry p)
+          on : leaf (suc (fpc fs)) ≡ true
+          on = trans (lf-fall (fpc fs) i ftq (push-not-jmp p , push-not-ret p , push-not-leave p)) (lf-words (fpc fs) i ftq (wd-push p))
+          onto : ∀ v → Aligned (push-word v fs)
+          onto v = re ln refl refl refl (inv (off on) (sv-w (tl I)))
+          past : Aligned (record fs { fpc = suc (fpc fs) })
+          past = re ln refl refl refl (move (trans on (sym (lf-words (fpc fs) i ftq (wd-push p)))) (I₀ (push-not-entry p)))
+          push-at : Pushes i → Aligned (flat-exec-instr i prog fs)
+          push-at (p-push {r})   = PP.push-keeps Aligned r fs (λ v _ → onto v) I
+          push-at (p-keep {r})   = PP.push-keeps Aligned r fs (λ v _ → onto v) I
+          push-at (p-at {r} {k}) = PP.push-at-keeps Aligned r k fs (λ v _ → onto v) past I
+      go (pv-pop r refl) = PP.pop-keeps Aligned r fs (λ ok → re ln refl refl refl (left (saved-frames (falloc fs)) refl (∧r (regIn FS r) ok) (tl I))) I
+        where
+          ln : flink fs ≡ nothing
+          ln = none (λ _ _ ())
+          ∧r : ∀ a {b c} → a ∧ b ∧ c ≡ true → c ≡ true
+          ∧r true {true} e = e
+          on : leaf (suc (fpc fs)) ≡ true
+          on = trans (lf-fall (fpc fs) _ ftq ((λ _ ()) , (λ _ ()) , (λ ()))) (lf-words (fpc fs) _ ftq (wd-pop r refl))
+          left : ∀ L {ms} → marks (falloc fs) ≡ ms → by-push L ms ≡ true → Saved L ms (fret fs)
+               → Inv nothing (leaf (suc (fpc fs))) (frames (leave-frame-aux L (falloc fs))) (marks (leave-frame-aux L (falloc fs))) (fret fs)
+          left .(_ ∷ _) {false ∷ ms} me _ (sv-w {L = L} t) = inv (off on) (subst (λ m → Saved L (under m) (fret fs)) (sym me) t)
       go (pv-start b x refl)  =
         let (lf , m) = lf-start (fpc fs) b x ftq
         in inv (any _ (subst Al (sym (base-at _ b)) (al-∸ b (top (none (λ _ _ ())) lf (hd I)) m))) (tl I)
@@ -232,19 +277,21 @@ module Run {prog : AbstractTrace} (LF : Leaves A prog) where
           ln = none (λ _ _ ())
           by : RetPost b fs → Aligned (flat-exec-instr i prog fs)
           by (rp-fault e)          = subst Aligned (sym e) I
-          by (rp-ret p ps e be eq) =
+          by (rp-ret p ps e ce be eq) =
             subst Aligned (sym eq)
-              (re ln refl refl
-                (land (saved-frames (falloc fs)) (subst (RetMatch prog (saved-frames (falloc fs))) e (FrameWF.fw-stack (run-frame-wf-at prog fs r)))
-                      (subst (Saved (saved-frames (falloc fs))) e (tl I))))
+              (re ln refl refl refl
+                (land (saved-frames (falloc fs)) refl ce (subst (RetMatch prog (saved-frames (falloc fs)) (marks (falloc fs))) e (FrameWF.fw-stack (run-frame-wf-at prog fs r)))
+                      (subst (Saved (saved-frames (falloc fs)) (marks (falloc fs))) e (tl I))))
             where
-              land : ∀ L → RetMatch prog L (p ∷ ps) → Saved L (p ∷ ps) → Inv nothing (leaf p) (frames (leave-frame-aux L (falloc fs))) ps
-              land (_ ∷ _) (rm-∷ _ _) (sv-∷ a as) = inv a as
+              land : ∀ L {ms} → marks (falloc fs) ≡ ms → by-call ms ≡ true → RetMatch prog L ms (p ∷ ps) → Saved L ms (p ∷ ps)
+                   → Inv nothing (leaf p) (frames (leave-frame-aux L (falloc fs))) (marks (leave-frame-aux L (falloc fs))) ps
+              land (_ ∷ _) me _  (rm-∷ _ _) (sv-∷ {L = L} a as) = inv a (subst (λ m → Saved L (under m) ps) (sym me) as)
+              land (_ ∷ _) me () (rm-w _)   s′
 
   -- ★★ every reached state
   reach-aligned : Emitted prog → ∀ {fs} → Reachable prog 0 fs → Aligned fs
   reach-aligned em (reach-start fs (_ , _ , _ , nf , _ , _ , _ , _ , _ , fl , _ , al) b0 _) =
-    re fl refl refl (inv (any _ al) (subst (λ L → Saved L (fret fs)) (sym nf) sv-[]))
+    re fl refl refl refl (inv (any _ al) (subst (λ L → Saved L (marks (falloc fs)) (fret fs)) (sym nf) sv-[]))
   reach-aligned em (reach-step i fs r ftq h) = step fs (mkRunAt em r) ftq (reach-aligned em r)
 
   -- ★★★ at an external call's point

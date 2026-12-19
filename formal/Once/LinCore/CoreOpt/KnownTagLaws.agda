@@ -30,12 +30,19 @@ open import Once.IR.Semantics.Iterative using (T∞; return∞; _>>=∞_; fmap�
 open import Once.LinCore.Core.Syntax fmt
 open import Once.LinCore.Core.Meaning fmt ans
 open Sem using (Lᶜ)
-open import Once.LinCore.Events.Bisimilarity fmt ans using (_≈_; ≈-refl; ≈-trans; ≈-sym; >>=-cong; ret-bind; bind-assoc; iter-cong)
-open import Once.LinCore.CoreOpt.Rewrite fmt using (blk?)
+open import Once.LinCore.Events.Bisimilarity fmt ans using (_≈_; ≈-refl; ≈-trans; ≈-sym; >>=-cong; ret-bind; bind-assoc)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl)
+open import Once.LinCore.CoreOpt.Rewrite fmt using (blk?; WalkV; wv-L; wv-N; wv-no; walkV; evL; evN; keepL; keepN)
+open import Once.LinCore.CoreOpt.WalkLaws fmt ans using (NoRound; blkNo; loopNo; iter∞-cong; walkL-≈; walkN-≈)
 open import Once.LinCore.CoreOpt.Laws fmt ans using (cata-cong)
 open import Once.LinCore.CoreOpt.KnownTag fmt
-open import Once.LinCore.CoreOpt.KnownClosure fmt using (Ev; lv-id; evAt; at-call)
-open import Once.LinCore.CoreOpt.KnownClosureLaws fmt ans using (ev-sound)
+open import Once.LinCore.CoreOpt.KnownClosure fmt using (Ev; lv-id; at-call)
+open import Once.LinCore.CoreOpt.MaybeLaws fmt using (OkM)
+open import Once.LinCore.CoreOpt.KnownClosureLaws fmt ans using (ev-sound; module Found)
+open import Once.LinCore.CoreOpt.AccLoop fmt using (accLeaf; accAt)
+open import Once.LinCore.CoreOpt.AccLoopLaws fmt ans using (accLeaf-s)
+open import Once.LinCore.CoreOpt.KnownSelect fmt using (selV)
+open import Once.LinCore.CoreOpt.KnownSelectLaws fmt ans using (selC-sound)
 
 module _ {Γ : Cx} (ρ : Env Γ) where
 
@@ -282,7 +289,7 @@ module _ {Γ : Cx} (ρ : Env Γ) where
     caseK-s : ∀ {E S A B C} (f : Tm Γ E A C) (g : Tm Γ E B C) (q : Tm Γ E S (A ⊕t B)) m → SdS q m
             → ∀ e x → Lᶜ ρ (lcase f g ∘l q) e x ≈ Lᶜ ρ (caseK f g q m) e x
     caseK-s f g q (just s) h e x = ≈-trans (>>=-cong (h e x) (λ _ → ≈-refl)) (fold-sound f g s e x)
-    caseK-s f g q nothing  h e x = ≈-refl
+    caseK-s f g q nothing  h e x = selC-sound ρ f g q (selV q) e x
 
     liftCaseK-s : ∀ {E S A B C} (f : Tm Γ One A C) (g : Tm Γ One B C) (q : Tm Γ E S (A ⊕t B)) m → SdS q m
                 → ∀ e x → Lᶜ ρ (blift (lcase f g) ∘l q) e x ≈ Lᶜ ρ (liftCaseK f g q m) e x
@@ -300,21 +307,44 @@ module _ {Γ : Cx} (ρ : Env Γ) where
   ktT-sound f q (cv-lamω t γ)  = λ e x → ≈-refl
   ktT-sound f q cv-other       = λ e x → ≈-refl
 
-  ktE-sound : ∀ {E A B C} (f : Tm Γ E B C) (q : Tm Γ E A B) (v : CompV f) (m : Maybe (Ev lv-id f q))
+  ktE-sound : ∀ {E A B C} (f : Tm Γ E B C) (q : Tm Γ E A B) (v : CompV f) (m : Maybe (Ev lv-id f q)) → OkM (Found.EOk ρ) m
             → ∀ e x → Lᶜ ρ (f ∘l q) e x ≈ Lᶜ ρ (ktE f q v m) e x
-  ktE-sound f q v (just w) = ev-sound ρ w
-  ktE-sound f q v nothing  = ktT-sound f q v
+  ktE-sound f q v (just w) h = ev-sound ρ w h
+  ktE-sound f q v nothing  h = ktT-sound f q v
 
   ktC-sound : ∀ {E A B C} (f : Tm Γ E B C) (q : Tm Γ E A B) (v : CompV f) → ∀ e x → Lᶜ ρ (f ∘l q) e x ≈ Lᶜ ρ (ktC f q v) e x
-  ktC-sound f q v = ktE-sound f q v (evAt at-call lv-id f q)
+  ktC-sound f q v = ktE-sound f q v (accAt at-call lv-id f q) (Found.evW-ok ρ (accLeaf at-call) (accLeaf-s ρ at-call) lv-id f q)
 
   private
-    ktIter-s : ∀ {E A B} (f : Tm Γ E A (B ⊕t A)) (β : Blk f) (n : Tm Γ E A (B ⊕t A)) m
+    eq-≈ : ∀ {X : Set} {m m′ : T∞ X} → m ≡ m′ → m ≈ m′
+    eq-≈ refl = ≈-refl
+
+    -- any other loop, over its rewritten round (its evidence decided again: never a walk's, `blkNo`)
+    ktIter-s : ∀ {E A B} (f : Tm Γ E A (B ⊕t A)) (β : Blk f) (n : Tm Γ E A (B ⊕t A)) m → walkV β ≡ wv-no → OkM NoRound m
              → (∀ e x → Lᶜ ρ f e x ≈ Lᶜ ρ n e x) → ∀ e a → Lᶜ ρ (liter f β) e a ≈ Lᶜ ρ (ktIter f β n m) e a
-    ktIter-s f β n (just β′) h e a = iter-cong (λ s → h e s) (h e a)
-    ktIter-s f β n nothing   h e a = ≈-refl
+    ktIter-s f β n (just β′) w w′ h e a = ≈-trans (eq-≈ (loopNo ρ {β = β} w e a)) (≈-trans (iter∞-cong (h e) a) (≈-sym (eq-≈ (loopNo ρ {β = β′} w′ e a))))
+    ktIter-s f β n nothing   w w′ h e a = ≈-refl
+
+    -- a list walk, over its rewritten parts
+    keepL-s : ∀ {E b A B} {nc nc′ : Tm Γ E (One ⊗t A) B} {st st′ : Tm Γ E ((Bt b ⊗t One) ⊗t A) A} (βn : Blk nc) (βs : Blk st) mn ms
+            → (∀ e x → Lᶜ ρ nc e x ≈ Lᶜ ρ nc′ e x) → (∀ e x → Lᶜ ρ st e x ≈ Lᶜ ρ st′ e x)
+            → ∀ e x → Lᶜ ρ (liter _ (k-roundL βn βs)) e x ≈ Lᶜ ρ (keepL βn βs (evL {nc = nc′} {st′} mn ms)) e x
+    keepL-s βn βs (just βn′) (just βs′) hn hs e x = walkL-≈ ρ βn βs βn′ βs′ (hn e) (hs e) x
+    keepL-s βn βs (just βn′) nothing    hn hs e x = ≈-refl
+    keepL-s βn βs nothing    ms         hn hs e x = ≈-refl
+
+    keepN-s : ∀ {E A B} {nc nc′ : Tm Γ E (One ⊗t A) B} {st st′ : Tm Γ E (One ⊗t A) A} (βn : Blk nc) (βs : Blk st) mn ms
+            → (∀ e x → Lᶜ ρ nc e x ≈ Lᶜ ρ nc′ e x) → (∀ e x → Lᶜ ρ st e x ≈ Lᶜ ρ st′ e x)
+            → ∀ e x → Lᶜ ρ (liter _ (k-roundN βn βs)) e x ≈ Lᶜ ρ (keepN βn βs (evN {nc = nc′} {st′} mn ms)) e x
+    keepN-s βn βs (just βn′) (just βs′) hn hs e x = walkN-≈ ρ βn βs βn′ βs′ (hn e) (hs e) x
+    keepN-s βn βs (just βn′) nothing    hn hs e x = ≈-refl
+    keepN-s βn βs nothing    ms         hn hs e x = ≈-refl
 
   kt-sound : ∀ {E A B} (t : Tm Γ E A B) → ∀ e x → Lᶜ ρ t e x ≈ Lᶜ ρ (kt t) e x
+  ktIt-sound : ∀ {E A B} (f : Tm Γ E A (B ⊕t A)) (β : Blk f) (v : WalkV β) → walkV β ≡ v → ∀ e x → Lᶜ ρ (liter f β) e x ≈ Lᶜ ρ (ktIt f β v) e x
+  ktIt-sound _ _ (wv-L {nc = nc} {st = st} βn βs) w = keepL-s βn βs (blk? (kt nc)) (blk? (kt st)) (kt-sound nc) (kt-sound st)
+  ktIt-sound _ _ (wv-N {nc = nc} {st = st} βn βs) w = keepN-s βn βs (blk? (kt nc)) (blk? (kt st)) (kt-sound nc) (kt-sound st)
+  ktIt-sound f β wv-no w = ktIter-s f β (kt f) (blk? (kt f)) w (blkNo (kt f)) (kt-sound f)
   kt-sound (f ∘l g) e x = ≈-trans (>>=-cong (kt-sound g e x) (λ y → kt-sound f e y)) (ktC-sound (kt f) (kt g) (compV (kt f)) e x)
   kt-sound (f ⊗l g) e (a , b) = >>=-cong (kt-sound f e a) (λ a′ → >>=-cong (kt-sound g e b) (λ _ → ≈-refl))
   kt-sound (lcase f g) e (inj₁ a) = kt-sound f e a
@@ -327,7 +357,7 @@ module _ {Γ : Cx} (ρ : Env Γ) where
   kt-sound (bcaseE f g) (inj₁ e) a = kt-sound f e a
   kt-sound (bcaseE f g) (inj₂ e) a = kt-sound g e a
   kt-sound (bout {F} f) e a = kt-sound f (coh⁻¹ F (μt F) (outμ e)) a
-  kt-sound (liter f β) = ktIter-s f β (kt f) (blk? (kt f)) (kt-sound f)
+  kt-sound (liter f β) = ktIt-sound f β (walkV β) refl
   kt-sound (lcata F (borrows p) alg) e x = ≈-refl
   kt-sound lid e x          = ≈-refl
   kt-sound ρl e x           = ≈-refl

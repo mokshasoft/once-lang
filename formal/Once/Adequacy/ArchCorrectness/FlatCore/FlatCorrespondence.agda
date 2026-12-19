@@ -55,7 +55,7 @@ open import Data.Bool using (Bool)
 open import Data.Maybe.Base using (Maybe)
 open import Relation.Binary.PropositionalEquality.Core using (_≡_)
 open import Once.Adequacy.ArchCorrectness.FlatCore.RegRoles
-  using (RegRoles; Role; role-sp; role-clos; role-heap; role-out; role-in1; role-gp; role-of)
+  using (RegRoles; Role; role-sp; role-clos; role-heap; role-out; role-in1; role-gp; role-of; role-of-gp; sp≢role; clos≢role; role-hd; hd≢role)
 open import Once.Spec.Float.Decimal using (Decimal)
 open import Data.Integer.Base using (ℤ)
 
@@ -81,7 +81,7 @@ module Once.Adequacy.ArchCorrectness.FlatCore.FlatCorrespondence
   (heap-base : ℕ)
   where
 
-open RegRoles roles using (reg-of; sp-reg; clos-reg; heap-reg; out-reg; in1-reg; areg; Realised)
+open RegRoles roles using (reg-of; sp-reg; clos-reg; heap-reg; out-reg; in1-reg; areg; Realised; hd-on; hd-word; hd-reg)
 
 -- Both of these are `n * slot-size` at every target — the emitted displacement
 -- of a slot and the byte size of a reservation. Defining them from the
@@ -103,7 +103,9 @@ slot-size>0 = nz⇒pos slot-size
 open import Data.Nat using (zero; suc; _+_; _∸_; _*_; _≡ᵇ_; _≟_; _<_; _≤_; z≤n)
 open import Once.Memory.Memory using (≡ᵇ-refl; ≢⇒≡ᵇfalse)
 open import Data.Nat.Properties using (*-distribʳ-+; +-comm; +-assoc; +-cancelˡ-≡; +-cancelʳ-≡; *-cancelʳ-≡; m≤m+n; <-irrefl; ≤-<-trans; <-≤-trans; +-monoʳ-<; *-monoˡ-<; ≤-refl; ≤-trans; m<n⇒m<1+n; <⇒≢; m∸n+n≡m; ≤-reflexive; m<m+n; +-identityʳ; m∸n≤m; *-identityˡ; <⇒≤)
-open import Data.Bool using (true; false; if_then_else_; _∧_)
+open import Data.Bool using (true; false; if_then_else_; _∧_; T)
+open import Data.Nat.Base using (_<ᵇ_)
+open import Data.Nat.Properties using (<ᵇ⇒<)
 open import Data.Empty using (⊥; ⊥-elim)
 open import Data.Unit.Base using (⊤; tt)
 open import Relation.Nullary using (yes; no; Dec; ¬_)
@@ -145,7 +147,7 @@ open import Once.CCC.Label using (LabelId)
 open AllocState using (current-frame; frame-slots; saved-frames; next-heap-ref; block-size)
 open LocState using (regs; halted; heapMem; stackMem; rdead)
 open import Once.CCC.Machine.Locations using (AtDynamic; AtStack; Slot)
-open MemOps {FS} using (writeLoc; writeLocToHeap; writeLocToStack; writeHeapMem; forgetHeapMem; forgetHeapMem-aux
+open MemOps {FS} using (writeLoc; writeLocToHeap; writeLocToStack; writeHeapMem; writeHeapMem-aux; forgetHeapMem; forgetHeapMem-aux
                        ; readLoc; writeLoc-read-same-stack; writeLoc-preserves-other)
 open ExecFinal {FS} using (rec-gate; rec-at; exec-load-via-resolved; exec-load-with-value; rec-load-value; rec-forget
                           ; exec-store-via-resolved; exec-load-at-resolved; exec-store-at-resolved; exec-store-in-block; in-block?; exec-addr-at-resolved; exec-addr-in-block; frame-gate; heap-gate; live-size)
@@ -155,6 +157,9 @@ open FlatState using (floc; fclosure; falloc; fpc; fret)
 open FrameSemantics FS using (shift-frame)
 
 open import Once.CCC.Machine.FlatStoreWF FS using (sv-below; svm-below)
+open import Once.CCC.Machine.FlatPtrBounds FS using (PtrBoundsWF; ptr-bounds-cell)
+open import Once.CCC.Machine.DropScratch using (After; after-alloc; after-valid)
+open import Data.Sum.Base using (_⊎_; inj₁; inj₂)
 open AbstractExec {FS} using (exec-abstract; lit-value; exec-load-from-slot-with-value; exec-restore-input-with-value; load-ok?; store-ok?; store-place; reg-in; reg-rd; src-rd-to; place-rd; st-rd)
 open FrameSemantics FS using (Frame; frame-base; slot-addr; slot-addr-linear; shift-base)
 
@@ -650,6 +655,14 @@ def-write m m′ a v at off k (rw , w , e) = rw , go (heap-base + k * slot-size 
     go (yes refl) = v , at
     go (no ne)    = w , trans (off (heap-base + k * slot-size) ne) e
 
+-- D818: THE RECORD WORD AN ARCH KEEPS IN A REGISTER (x86-64's head word in `%r14`, D813). Every other written cell is
+-- in memory (`InMem`); with `hd-on` false every cell is.
+hd-cell : HeapLocation
+hd-cell = heap-loc (mkHeapRef 0) hd-word
+
+InMem : HeapLocation → Set
+InMem hl = T hd-on → ¬ (hl ≡ hd-cell)
+
 record FlatCorr (hv : HeapView) (fs : FlatState) (s : State) : Set where
   field
     -- plan 0.111 S3a (D769): `Input1` and `Output` as `gp-eq`: a register the
@@ -711,8 +724,10 @@ record FlatCorr (hv : HeapView) (fs : FlatState) (s : State) : Set where
     -- cell is never read (reading one faults, and the run never faults —
     -- `RunWF.heap-load-written`), so nothing is claimed about it, and a fresh
     -- block needs no concrete freshness.
-    heap-eq : ∀ (hl : HeapLocation) {v : StoredValue FS} → heapMem (floc fs) hl ≡ just v →
+    heap-eq : ∀ (hl : HeapLocation) → InMem hl → {v : StoredValue FS} → heapMem (floc fs) hl ≡ just v →
               readMem (memory s) (haddr hv hl) ≡ just (enc-sv hv v)
+    -- D818: …and the head word, where the arch keeps it, is in its register
+    head-eq : T hd-on → ∀ {v : StoredValue FS} → heapMem (floc fs) hd-cell ≡ just v → rreg s hd-reg ≡ enc-sv hv v
     -- BOUNDED to the current frame's reserved slots (k < frame-slots). An
     -- UNBOUNDED ∀ k would be unsatisfiable (it would claim the CALLER's slots,
     -- above rsp, holding live data, ≡ the abstract `nothing`). The bound is the
@@ -741,7 +756,7 @@ record FlatCorr (hv : HeapView) (fs : FlatState) (s : State) : Set where
     -- above it (`HeapView.dom-above`, the stack above the frontier).
     lim-eq : hstarted hv ≡ true → readMem (memory s) heap-base ≡ just (hlim hv)
     -- plan 0.111 S3a (D769): a record word stored dead is there (`RecDef`)
-    rdead-def : ∀ k → rdead (floc fs) k ≡ true → RecDef (memory s) k
+    rdead-def : ∀ k → InMem (heap-loc (mkHeapRef 0) k) → rdead (floc fs) k ≡ true → RecDef (memory s) k
     -- (`untouched`, the VIRGIN REGION `[hfront, lo)` read as unmapped, STOOD
     -- HERE: an allocation's freshness rested on it. Since `heap-eq` claims only
     -- written cells, a fresh block owes nothing, and it went — plan 0.123 A.4
@@ -831,9 +846,14 @@ module _ {hv : HeapView} {fs : FlatState} {s s' : State} {ρ : Role} {v : Word}
           → rreg s' (reg-of (role-gp i)) ≡ enc-sv hv (readReg (regs (floc fs)) (Gp i))
   keep-gp ne i re ok = trans (off-role st (role-gp i) {re} (ne i)) (gp-eq corr i re ok)
 
-  keep-heap : ∀ (hl : HeapLocation) {v : StoredValue FS} → heapMem (floc fs) hl ≡ just v
+  keep-heap : ∀ (hl : HeapLocation) → InMem hl → {v : StoredValue FS} → heapMem (floc fs) hl ≡ just v
             → readMem (memory s') (haddr hv hl) ≡ just (enc-sv hv v)
-  keep-heap hl d = trans (cong (λ m → readMem m (haddr hv hl)) (keeps-mem st)) (heap-eq corr hl d)
+  keep-heap hl im d = trans (cong (λ m → readMem m (haddr hv hl)) (keeps-mem st)) (heap-eq corr hl im d)
+
+  -- D818: a write to another role keeps the head word's register
+  keep-head : ¬ (role-hd ≡ ρ) → T hd-on → ∀ {w : StoredValue FS} → heapMem (floc fs) hd-cell ≡ just w
+            → rreg s' hd-reg ≡ enc-sv hv w
+  keep-head ne on e = trans (off-role st role-hd {on} ne) (head-eq corr on e)
 
   keep-lo-le : ¬ (role-sp ≡ ρ) → lo hv ≤ rreg s' sp-reg
   keep-lo-le ne = subst (lo hv ≤_) (sym (off-role st role-sp ne)) (lo-le corr)
@@ -846,8 +866,8 @@ module _ {hv : HeapView} {fs : FlatState} {s s' : State} {ρ : Role} {v : Word}
   keep-lim : hstarted hv ≡ true → readMem (memory s') heap-base ≡ just (hlim hv)
   keep-lim e = trans (cong (λ m → readMem m heap-base) (keeps-mem st)) (lim-eq corr e)
 
-  keep-dead : ∀ k → rdead (floc fs) k ≡ true → RecDef (memory s') k
-  keep-dead k e = subst (λ m → RecDef m k) (sym (keeps-mem st)) (rdead-def corr k e)
+  keep-dead : ∀ k → InMem (heap-loc (mkHeapRef 0) k) → rdead (floc fs) k ≡ true → RecDef (memory s') k
+  keep-dead k im e = subst (λ m → RecDef m k) (sym (keeps-mem st)) (rdead-def corr k im e)
 
 ------------------------------------------------------------------------
 -- Plan 0.123 A.4: a run that writes NO role's register, nor memory, nor the
@@ -874,12 +894,13 @@ keep-all {hv} {fs} corr kr = record
   ; dom-fresh   = dom-fresh corr
   ; dom-written = dom-written corr
   ; dom-sized   = dom-sized corr
-  ; heap-eq     = λ hl d → trans (cong (λ m → readMem m (haddr hv hl)) (kr-mem kr)) (heap-eq corr hl d)
+  ; heap-eq     = λ hl im d → trans (cong (λ m → readMem m (haddr hv hl)) (kr-mem kr)) (heap-eq corr hl im d)
+  ; head-eq     = λ on e → trans (kr-role kr role-hd {on}) (head-eq corr on e)
   ; lo-le       = subst (lo hv ≤_) (sym (kr-role kr role-sp)) (lo-le corr)
   ; stack-eq    = subst (λ m → StackWindows (amap hv) m (stackMem (floc fs)) (lo hv) (frames-of (falloc fs)))
                         (sym (kr-mem kr)) (stack-eq corr)
   ; lim-eq      = λ e → trans (cong (λ m → readMem m heap-base) (kr-mem kr)) (lim-eq corr e)
-  ; rdead-def   = λ k e → subst (λ m → RecDef m k) (sym (kr-mem kr)) (rdead-def corr k e)
+  ; rdead-def   = λ k im e → subst (λ m → RecDef m k) (sym (kr-mem kr)) (rdead-def corr k im e)
   }
 
 ------------------------------------------------------------------------
@@ -943,8 +964,12 @@ module _ {hv : HeapView} {fs : FlatState} {s s' : State} {wa : ℕ} {wv : Word}
   mkeep-lim : heap-base < wa → hstarted hv ≡ true → readMem (memory s') heap-base ≡ just (hlim hv)
   mkeep-lim lt e = trans (off-addr sm heap-base (λ eq → <-irrefl eq lt)) (lim-eq corr e)
 
-  mkeep-dead : ∀ k → rdead (floc fs) k ≡ true → RecDef (memory s') k
-  mkeep-dead k e = def-write (memory s) (memory s') wa wv (at-addr sm) (off-addr sm) k (rdead-def corr k e)
+  mkeep-dead : ∀ k → InMem (heap-loc (mkHeapRef 0) k) → rdead (floc fs) k ≡ true → RecDef (memory s') k
+  mkeep-dead k im e = def-write (memory s) (memory s') wa wv (at-addr sm) (off-addr sm) k (rdead-def corr k im e)
+
+  -- D818: a memory write keeps the head word's register (the flat heap's head cell given unchanged)
+  mkeep-head : T hd-on → ∀ {w : StoredValue FS} → heapMem (floc fs) hd-cell ≡ just w → rreg s' hd-reg ≡ enc-sv hv w
+  mkeep-head on e = trans (mem-regs sm role-hd) (head-eq corr on e)
 
 ------------------------------------------------------------------------
 -- THE TWO COMBINED SHAPES, and they exist because the ISA does — not because
@@ -1077,7 +1102,7 @@ sim-heap-base {hv} fs s s' b corr st h0 = record
   ; clos-eq = keep-clos corr st (λ ()) ; halt-eq = keep-halt corr st ; sp-eq = keep-sp corr st (λ ())
   ; frontier-eq = trans (at-role st) (sym h0)
   ; dom-fresh = dom-fresh corr ; dom-written = dom-written corr ; dom-sized = dom-sized corr
-  ; heap-eq = keep-heap corr st
+  ; heap-eq = keep-heap corr st ; head-eq = keep-head corr st (λ ())
   ; lo-le = keep-lo-le corr st (λ ()) ; stack-eq = keep-stack corr st ; lim-eq = keep-lim corr st ; rdead-def = keep-dead corr st
   }
 
@@ -1095,7 +1120,19 @@ sim-out-nz {hv} w fs s s' corr ok eq st =
   { gp-eq = keep-gp corr st (λ _ ()) ; in1-eq = keep-in1 corr st (λ ())
   ; out-eq = λ _ → trans (at-role st) (cong (λ v → enc-sv hv (sv-nz v)) (sym eq))
 
-  ; clos-eq = keep-clos corr st (λ ()) ; halt-eq = keep-halt corr st ; sp-eq = keep-sp corr st (λ ()) ; frontier-eq = keep-heap-reg corr st (λ ()) ; dom-fresh = dom-fresh corr ; dom-written = dom-written corr ; dom-sized = dom-sized corr ; heap-eq = keep-heap corr st ; lo-le = keep-lo-le corr st (λ ()) ; stack-eq = keep-stack corr st ; lim-eq = keep-lim corr st ; rdead-def = keep-dead corr st })
+  ; clos-eq = keep-clos corr st (λ ()) ; halt-eq = keep-halt corr st ; sp-eq = keep-sp corr st (λ ()) ; frontier-eq = keep-heap-reg corr st (λ ()) ; dom-fresh = dom-fresh corr ; dom-written = dom-written corr ; dom-sized = dom-sized corr ; heap-eq = keep-heap corr st ; head-eq = keep-head corr st (λ ()) ; lo-le = keep-lo-le corr st (λ ()) ; stack-eq = keep-stack corr st ; lim-eq = keep-lim corr st ; rdead-def = keep-dead corr st })
+
+
+-- (plan 0.159 bool L1) `out-z`: Output := its tag flipped (`sv-z`), past its gate (a tag or an `Int` word)
+sim-out-z : {hv : HeapView} (fs : FlatState) (s s' : State) → FlatCorr hv fs s
+  → FlatMachine.gate-ok {FS} (instr-reg-op out-z) (floc fs) (falloc fs) ≡ true
+  → SetsRole s s' role-out (enc-sv hv (sv-z (readReg (regs (floc fs)) Output)))
+  → FlatCorr hv (flat-step-straight (instr-reg-op out-z) fs) s'
+sim-out-z {hv} fs s s' corr ok st =
+  subst (λ t → FlatCorr hv t s') (sym (straight-pass (instr-reg-op out-z) fs ok)) (record
+  { gp-eq = keep-gp corr st (λ _ ()) ; in1-eq = keep-in1 corr st (λ ())
+  ; out-eq = λ _ → at-role st
+  ; clos-eq = keep-clos corr st (λ ()) ; halt-eq = keep-halt corr st ; sp-eq = keep-sp corr st (λ ()) ; frontier-eq = keep-heap-reg corr st (λ ()) ; dom-fresh = dom-fresh corr ; dom-written = dom-written corr ; dom-sized = dom-sized corr ; heap-eq = keep-heap corr st ; head-eq = keep-head corr st (λ ()) ; lo-le = keep-lo-le corr st (λ ()) ; stack-eq = keep-stack corr st ; lim-eq = keep-lim corr st ; rdead-def = keep-dead corr st })
 
 
 ------------------------------------------------------------------------
@@ -1147,16 +1184,16 @@ store-heap-eq : ∀ (hv : HeapView) (hl : HeapLocation) (v : StoredValue FS) (s 
   → SetsMem s s' (haddr hv hl) (enc-sv hv v)
   → HDom hv hl
   → (∀ (hl' : HeapLocation) {w : StoredValue FS} → heapMem ls hl' ≡ just w → HDom hv hl')
-  → (∀ hl' {w} → heapMem ls hl' ≡ just w → readMem (memory s) (haddr hv hl') ≡ just (enc-sv hv w))
-  → ∀ hl' {w} → writeHeapMem (heapMem ls) hl v hl' ≡ just w
+  → (∀ hl' → InMem hl' → ∀ {w} → heapMem ls hl' ≡ just w → readMem (memory s) (haddr hv hl') ≡ just (enc-sv hv w))
+  → ∀ hl' → InMem hl' → ∀ {w} → writeHeapMem (heapMem ls) hl v hl' ≡ just w
   → readMem (memory s') (haddr hv hl') ≡ just (enc-sv hv w)
 -- (writeHeapMem is with-free now, so the `with hl ≟HL hl'` below reduces
 -- it directly — no read-after-write accessor lemmas needed.)
-store-heap-eq hv hl v s s' ls sm live-hl dw pre hl' eq with hl ≟HL hl'
-store-heap-eq hv hl v s s' ls sm live-hl dw pre .hl refl | yes refl = at-addr sm
+store-heap-eq hv hl v s s' ls sm live-hl dw pre hl' im eq with hl ≟HL hl'
+store-heap-eq hv hl v s s' ls sm live-hl dw pre .hl im refl | yes refl = at-addr sm
 ... | no ¬p = trans (off-addr sm (haddr hv hl')
                       (λ q → ¬p (sym (haddr-inj hv (dw hl' eq) live-hl q))))
-                    (pre hl' eq)
+                    (pre hl' im eq)
 
 -- COVERAGE under a HEAP store (2026-07-30 vacuity fix): the written cell is in the
 -- domain by the store's own liveness premise, every other cell is unchanged. Same
@@ -1177,15 +1214,15 @@ forget-heap-eq : ∀ (hv : HeapView) (hl : HeapLocation) (s s' : State) (ls : Lo
   → SetsMem s s' (haddr hv hl) v′
   → HDom hv hl
   → (∀ (hl' : HeapLocation) {w : StoredValue FS} → heapMem ls hl' ≡ just w → HDom hv hl')
-  → (∀ hl' {w} → heapMem ls hl' ≡ just w → readMem (memory s) (haddr hv hl') ≡ just (enc-sv hv w))
-  → ∀ hl' {w} → forgetHeapMem (heapMem ls) hl hl' ≡ just w
+  → (∀ hl' → InMem hl' → ∀ {w} → heapMem ls hl' ≡ just w → readMem (memory s) (haddr hv hl') ≡ just (enc-sv hv w))
+  → ∀ hl' → InMem hl' → ∀ {w} → forgetHeapMem (heapMem ls) hl hl' ≡ just w
   → readMem (memory s') (haddr hv hl') ≡ just (enc-sv hv w)
-forget-heap-eq hv hl s s' ls sm live-hl dw pre hl' {w} eq = go (hl ≟HL hl') eq
+forget-heap-eq hv hl s s' ls sm live-hl dw pre hl' im {w} eq = go (hl ≟HL hl') eq
   where
     go : (d : Dec (hl ≡ hl')) → forgetHeapMem-aux {hl} {hl'} d (heapMem ls hl') ≡ just w
        → readMem (memory s') (haddr hv hl') ≡ just (enc-sv hv w)
     go (yes _) ()
-    go (no ¬p) e = trans (off-addr sm (haddr hv hl') (λ q → ¬p (sym (haddr-inj hv (dw hl' e) live-hl q)))) (pre hl' e)
+    go (no ¬p) e = trans (off-addr sm (haddr hv hl') (λ q → ¬p (sym (haddr-inj hv (dw hl' e) live-hl q)))) (pre hl' im e)
 
 forget-dom-written : ∀ (hv : HeapView) (hl : HeapLocation) (ls : LocState FS)
   → (∀ (hl' : HeapLocation) {w : StoredValue FS} → heapMem ls hl' ≡ just w → HDom hv hl')
@@ -1418,6 +1455,46 @@ rec0-unmapped hv d = <-irrefl (sym at0) (dom-above hv d)
     at0 = +-cancelʳ-≡ slot-size (haddr hv (rec-cell 0)) heap-base
             (trans (sym (haddr-suc hv (rec-cell 0))) (rec-addr hv))
 
+-- D818: THE RECORD HAS NO SIZE. Were word 0 of block 0 in bounds it would be mapped (`dom-sized`), and word 0 is
+-- never mapped; so no cell in bounds of its block is a record word — in particular not the head word an arch keeps
+-- in a register (`InMem`). A pointer's cell is in bounds (`in-block?`), so loads and stores through one stay in memory.
+rec-unsized : ∀ {hv : HeapView} {fs : FlatState} {s : State} → FlatCorr hv fs s → ∀ o → o < block-size (falloc fs) 0 → ⊥
+rec-unsized {hv} corr o lt = rec0-unmapped hv (dom-sized corr (rec-cell 0) (≤-<-trans z≤n lt))
+
+sized-inmem : ∀ {hv : HeapView} {fs : FlatState} {s : State} → FlatCorr hv fs s
+            → ∀ hl → heap-offset hl < block-size (falloc fs) (ref-id (heap-ref hl)) → InMem hl
+sized-inmem corr .hd-cell lt _ refl = rec-unsized corr hd-word lt
+
+-- …and a cell of the same block as an in-bounds pointer's (`FlatPtrBounds.PtrB`) is not one either, at any offset
+ptr-inmem : ∀ {hv : HeapView} {fs : FlatState} {s : State} → FlatCorr hv fs s
+          → ∀ hl → heap-offset hl < block-size (falloc fs) (ref-id (heap-ref hl)) → ∀ k → InMem (offsetHL hl k)
+ptr-inmem {fs = fs} corr (heap-loc r o) lt k _ q =
+  rec-unsized corr o (subst (λ i → o < block-size (falloc fs) i) (cong (λ l → ref-id (heap-ref l)) q) lt)
+
+ptr-inmem-suc : ∀ {hv : HeapView} {fs : FlatState} {s : State} → FlatCorr hv fs s
+              → ∀ hl → heap-offset hl < block-size (falloc fs) (ref-id (heap-ref hl)) → InMem (sucHL hl)
+ptr-inmem-suc {fs = fs} corr (heap-loc r o) lt _ q =
+  rec-unsized corr o (subst (λ i → o < block-size (falloc fs) i) (cong (λ l → ref-id (heap-ref l)) q) lt)
+
+-- D818: NO REGISTER POINTS INTO THE RECORD — a read through one stays in memory, at any offset. From the machine's
+-- pointer bounds (`FlatPtrBounds.PtrBoundsWF`, the run's invariant) and the record's size of 0.
+RegsOff : FlatState → Set
+RegsOff fs = ∀ r hl → readReg (regs (floc fs)) r ≡ SV-Ptr (AtDynamic hl) → ∀ k → InMem (offsetHL hl k)
+
+inmem-0 : ∀ hl → InMem (offsetHL hl 0) → InMem hl
+inmem-0 (heap-loc r o) im = im
+
+regs-off : ∀ {hv : HeapView} {fs : FlatState} {s : State} → FlatCorr hv fs s → PtrBoundsWF fs → RegsOff fs
+regs-off {fs = fs} corr wf r hl e k = ptr-inmem corr hl (ptr-bounds-cell fs r hl wf e) k
+
+live-inmem : ∀ {hv : HeapView} {fs : FlatState} {s : State} → FlatCorr hv fs s
+           → ∀ hl → in-block? (live-size (falloc fs)) (AtDynamic hl) ≡ true → InMem hl
+live-inmem {hv} {fs} corr .hd-cell ib _ refl = go (AllocState.freed (falloc fs) 0) ib
+  where
+    go : ∀ b → (hd-word <ᵇ (if b then 0 else block-size (falloc fs) 0)) ≡ true → ⊥
+    go true  ()
+    go false e = rec-unsized corr hd-word (<ᵇ⇒< hd-word (block-size (falloc fs) 0) (subst T (sym e) tt))
+
 rec-cell-addr : ∀ (hv : HeapView) k → HDom hv (rec-cell k) → haddr hv (rec-cell k) ≡ heap-base + k * slot-size
 rec-cell-addr hv zero    d = ⊥-elim (rec0-unmapped hv d)
 rec-cell-addr hv (suc k) _ =
@@ -1444,13 +1521,14 @@ sim-set-lim {hv} fs s s' L fl ll corr sm = record
   { gp-eq = mkeep-gp corr sm ; in1-eq = mkeep-in1 corr sm ; out-eq = mkeep-out corr sm ; clos-eq = mkeep-clos corr sm
   ; halt-eq = mkeep-halt corr sm ; sp-eq = mkeep-sp corr sm ; frontier-eq = mkeep-heap-reg corr sm
   ; dom-fresh = dom-fresh corr ; dom-written = dom-written corr ; dom-sized = dom-sized corr
-  ; heap-eq = λ hl d → trans (off-addr sm (haddr hv hl) (λ e → <-irrefl (sym e) (dom-above hv (dom-written corr hl d))))
-                             (heap-eq corr hl d)
+  ; heap-eq = λ hl im d → trans (off-addr sm (haddr hv hl) (λ e → <-irrefl (sym e) (dom-above hv (dom-written corr hl d))))
+                             (heap-eq corr hl im d)
   ; lo-le = mkeep-lo-le corr sm
   ; stack-eq = windows-above (memory s) (memory s') (stackMem (floc fs)) (stackMem (floc fs)) (lo hv)
                  (frames-of (falloc fs))
                  (λ a le → off-addr sm a (λ e → <-irrefl (sym e) (<-≤-trans (base-lo hv) le)))
                  (λ _ _ _ → refl) (stack-eq corr)
+  ; head-eq = mkeep-head corr sm
   ; lim-eq = λ _ → at-addr sm ; rdead-def = mkeep-dead corr sm }
 
 ------------------------------------------------------------------------
@@ -1481,11 +1559,11 @@ atstack-frame-inj refl = refl
 store-slot-heap-eq : ∀ (hv : HeapView) (waddr : ℕ) (v' : Word) (s s' : State) (ls : LocState FS)
   → SetsMem s s' waddr v'
   → (∀ (hl' : HeapLocation) {w : StoredValue FS} → heapMem ls hl' ≡ just w → HDom hv hl')
-  → (∀ hl' {w} → heapMem ls hl' ≡ just w → readMem (memory s) (haddr hv hl') ≡ just (enc-sv hv w))
+  → (∀ hl' → InMem hl' → ∀ {w} → heapMem ls hl' ≡ just w → readMem (memory s) (haddr hv hl') ≡ just (enc-sv hv w))
   → (∀ hl' → HDom hv hl' → (waddr ≡ haddr hv hl') → ⊥)
-  → ∀ hl' {w} → heapMem ls hl' ≡ just w → readMem (memory s') (haddr hv hl') ≡ just (enc-sv hv w)
-store-slot-heap-eq hv waddr v' s s' ls sm dw pre disj hl' eq =
-  trans (off-addr sm (haddr hv hl') (λ q → disj hl' (dw hl' eq) (sym q))) (pre hl' eq)
+  → ∀ hl' → InMem hl' → ∀ {w} → heapMem ls hl' ≡ just w → readMem (memory s') (haddr hv hl') ≡ just (enc-sv hv w)
+store-slot-heap-eq hv waddr v' s s' ls sm dw pre disj hl' im eq =
+  trans (off-addr sm (haddr hv hl') (λ q → disj hl' (dw hl' eq) (sym q))) (pre hl' im eq)
 
 -- STACK read-back under the stack store: reading slot `k` after writing slot `slot`
 -- (same current frame `cf`) — `k ≡ slot` ⇒ the written value; else the old value.
@@ -1607,7 +1685,7 @@ sim-thunk {hv} b fs s s' corr lo' lo'≤lo front-lo' lo'≤sp-reg fits st = reco
   ; sp-eq = trans (at-role st) newbase
   ; frontier-eq = keep-heap-reg corr st (λ ()) ; dom-fresh = dom-fresh corr ; dom-written = dom-written corr
   ; dom-sized = dom-sized corr
-  ; heap-eq = keep-heap corr st
+  ; heap-eq = keep-heap corr st ; head-eq = keep-head corr st (λ ())
   ; lo-le = subst (lo' ≤_) (sym (at-role st)) lo'≤sp-reg
   ; stack-eq = subst (λ m → StackWindows (amap hv) m (stackMem (floc (do-thunk b fs))) lo'
                                           (frames-of (falloc (do-thunk b fs))))
@@ -1709,8 +1787,9 @@ sim-call-frame {hv} jₐ fs s s' corr lo' lo'≤lo front-lo' lo'≤sp-reg fits s
   ; frontier-eq = keep-heap-reg corr st (λ ())
   ; dom-fresh = dom-fresh corr ; dom-written = dom-written corr
   ; dom-sized = dom-sized corr
-  ; heap-eq = λ hl d → trans (cong (λ m → readMem m (haddr hv hl)) (keeps-mem st))
-                             (heap-eq corr hl d)
+  ; heap-eq = λ hl im d → trans (cong (λ m → readMem m (haddr hv hl)) (keeps-mem st))
+                             (heap-eq corr hl im d)
+  ; head-eq = keep-head corr st (λ ())
   ; lo-le = subst (lo' ≤_) (sym (at-role st)) lo'≤sp-reg
   ; stack-eq = subst (lo' ≤_) newbase lo'≤sp-reg
              , (λ k ())
@@ -1772,12 +1851,13 @@ sim-call-frame {hv} jₐ fs s s' corr lo' lo'≤lo front-lo' lo'≤sp-reg fits s
 sim-ret : {hv : HeapView} (b rpc : ℕ) (rest : List ℕ)
           (fs : FlatState) (s s' : State) → FlatCorr hv fs s
         → fret fs ≡ rpc ∷ rest
+        → by-call (AllocState.marks (falloc fs)) ≡ true
         → b ≡ frame-slots (falloc fs)
         → rreg s sp-reg + slots b + slot-size
             ≡ frame-base (current-frame (leave-frame (falloc fs)))
         → SetsRole s s' role-sp (rreg s sp-reg + slots b + slot-size)
         → FlatCorr hv (do-ret b (fret fs) fs) s'
-sim-ret {hv} b rpc rest fs s s' corr req beq restores st rewrite ret-pass b fs rpc rest req beq = record
+sim-ret {hv} b rpc rest fs s s' corr req ceq beq restores st rewrite ret-pass b fs rpc rest req ceq beq = record
   { gp-eq = keep-gp corr st (λ _ ()) ; in1-eq = keep-in1 corr st (λ ()) ; out-eq = keep-out corr st (λ ())
   ; clos-eq = keep-clos corr st (λ ()) ; halt-eq = keep-halt corr st ; sp-eq = trans (at-role st) restores ; frontier-eq = keep-heap-reg corr st (λ ())
   -- `%rsp` only RISES, so the high-water mark stays below it and the freed
@@ -1792,7 +1872,7 @@ sim-ret {hv} b rpc rest fs s s' corr req beq restores st rewrite ret-pass b fs r
   ; dom-sized = λ hl lt → dom-sized corr hl
                   (subst (λ szs → heap-offset hl < szs (ref-id (heap-ref hl)))
                          (leave-frame-block-size (falloc fs)) lt)
-  ; heap-eq = keep-heap corr st
+  ; heap-eq = keep-heap corr st ; head-eq = keep-head corr st (λ ())
   -- drop the callee's frame and the caller's window is what is left
   ; stack-eq = subst (λ m → StackWindows (amap hv) m (stackMem (floc fs)) (lo hv)
                                           (frames-of (leave-frame (falloc fs))))
@@ -1821,7 +1901,7 @@ sim-save-closure-reg : {hv : HeapView} (fs : FlatState) (s s' : State) → FlatC
   → FlatCorr hv (flat-exec-instr instr-save-closure-reg [] fs) s'
 sim-save-closure-reg {hv} fs s s' corr ok st = subst (λ b → FlatCorr hv (save-closure-at b fs) s') (sym ok) (record
   { gp-eq = keep-gp corr st (λ _ ()) ; in1-eq = keep-in1 corr st (λ ()) ; out-eq = keep-out corr st (λ ())
-  ; clos-eq = trans (at-role st) (in1-eq corr ok) ; halt-eq = keep-halt corr st ; sp-eq = keep-sp corr st (λ ()) ; frontier-eq = keep-heap-reg corr st (λ ()) ; dom-fresh = dom-fresh corr ; dom-written = dom-written corr ; dom-sized = dom-sized corr ; heap-eq = keep-heap corr st ; lo-le = keep-lo-le corr st (λ ()) ; stack-eq = keep-stack corr st ; lim-eq = keep-lim corr st ; rdead-def = keep-dead corr st })
+  ; clos-eq = trans (at-role st) (in1-eq corr ok) ; halt-eq = keep-halt corr st ; sp-eq = keep-sp corr st (λ ()) ; frontier-eq = keep-heap-reg corr st (λ ()) ; dom-fresh = dom-fresh corr ; dom-written = dom-written corr ; dom-sized = dom-sized corr ; heap-eq = keep-heap corr st ; head-eq = keep-head corr st (λ ()) ; lo-le = keep-lo-le corr st (λ ()) ; stack-eq = keep-stack corr st ; lim-eq = keep-lim corr st ; rdead-def = keep-dead corr st })
 
 
 ------------------------------------------------------------------------
@@ -2037,7 +2117,44 @@ windows-enc-ext hv st n pf rm mem stk fl ((f , b) ∷ fr) wf (bd , win , rest) =
 -- the old frontier — so `out-eq` is `frontier-eq` transported by `ext-addr-base`.
 -- The store-WF premises are what make the extension INVISIBLE to everything else
 -- (no live value referenced the not-yet-allocated ref).
-sim-alloc-heap : ∀ {hv : HeapView} (n : ℕ)
+-- (plan 0.159) a register the allocation leaves valid: its destination (the fresh block's base, the old
+-- frontier), or a general register other than it (untouched, its value's encoding at the extended view)
+private
+  alloc-reg-by : ∀ {hv : HeapView} d n (fs : FlatState) (s s' : State) (corr : FlatCorr hv fs s) (rm : Fresh hv n (rreg s sp-reg))
+    → (∀ i → sv-below (next-heap-ref (falloc fs)) (readReg (regs (floc fs)) (Gp i)))
+    → Sets2Roles s s' (role-of d) role-heap (rreg s heap-reg) (rreg s heap-reg + slots n)
+    → ∀ r → (∀ i → r ≡ Gp i → Realised (role-gp i))
+    → reg-ok (writeReg (dropScratch d (regs (floc fs))) d (SV-Ptr (AtDynamic (heap-loc (mkHeapRef (next-heap-ref (falloc fs))) 0)))) r ≡ true
+    → (r ≡ d) ⊎ Σ ℕ (λ i → (r ≡ Gp i) × ¬ (Gp i ≡ d))
+    → rreg s' (reg-of (role-of r))
+      ≡ enc-sv (extend-view hv (next-heap-ref (falloc fs)) n (dom-fresh corr) rm)
+               (readReg (writeReg (dropScratch d (regs (floc fs))) d (SV-Ptr (AtDynamic (heap-loc (mkHeapRef (next-heap-ref (falloc fs))) 0)))) r)
+  alloc-reg-by {hv} d n fs s s' corr rm wfgp s2 .d re ok (inj₁ refl) =
+    trans (at-role₁ s2)
+      (trans (frontier-eq corr)
+        (sym (trans (cong (enc-sv (extend-view hv (next-heap-ref (falloc fs)) n (dom-fresh corr) rm))
+                          (After.a-read (after-alloc d (SV-Ptr (AtDynamic (heap-loc (mkHeapRef (next-heap-ref (falloc fs))) 0))) (regs (floc fs)))))
+                    (ext-addr-base hv (next-heap-ref (falloc fs))))))
+  alloc-reg-by {hv} d n fs s s' corr rm wfgp s2 .(Gp i) re ok (inj₂ (i , refl , ne)) =
+    let A = after-alloc d (SV-Ptr (AtDynamic (heap-loc (mkHeapRef (next-heap-ref (falloc fs))) 0))) (regs (floc fs)) in
+    trans (off-roles s2 (role-gp i) {re i refl} (λ e → ne (sym (role-of-gp d i (sym e)))) (λ ()))
+      (trans (gp-eq corr i (re i refl) (trans (sym (After.a-gpok A i ne)) ok))
+        (sym (trans (cong (enc-sv (extend-view hv (next-heap-ref (falloc fs)) n (dom-fresh corr) rm)) (After.a-gp A i ne))
+                    (enc-ext hv (next-heap-ref (falloc fs)) n (dom-fresh corr) rm (readReg (regs (floc fs)) (Gp i)) (wfgp i)))))
+
+alloc-reg : ∀ {hv : HeapView} d n (fs : FlatState) (s s' : State) (corr : FlatCorr hv fs s) (rm : Fresh hv n (rreg s sp-reg))
+  → (∀ i → sv-below (next-heap-ref (falloc fs)) (readReg (regs (floc fs)) (Gp i)))
+  → Sets2Roles s s' (role-of d) role-heap (rreg s heap-reg) (rreg s heap-reg + slots n)
+  → ∀ r → (∀ i → r ≡ Gp i → Realised (role-gp i))
+  → reg-ok (writeReg (dropScratch d (regs (floc fs))) d (SV-Ptr (AtDynamic (heap-loc (mkHeapRef (next-heap-ref (falloc fs))) 0)))) r ≡ true
+  → rreg s' (reg-of (role-of r))
+    ≡ enc-sv (extend-view hv (next-heap-ref (falloc fs)) n (dom-fresh corr) rm)
+             (readReg (writeReg (dropScratch d (regs (floc fs))) d (SV-Ptr (AtDynamic (heap-loc (mkHeapRef (next-heap-ref (falloc fs))) 0)))) r)
+alloc-reg d n fs s s' corr rm wfgp s2 r re ok =
+  alloc-reg-by d n fs s s' corr rm wfgp s2 r re ok
+    (after-valid (after-alloc d (SV-Ptr (AtDynamic (heap-loc (mkHeapRef (next-heap-ref (falloc fs))) 0))) (regs (floc fs))) r ok)
+
+sim-alloc-heap : ∀ {hv : HeapView} (d : AbstractReg) (n : ℕ)
                  (fs : FlatState) (s s' : State) (corr : FlatCorr hv fs s)
   → sv-below (next-heap-ref (falloc fs)) (readReg (regs (floc fs)) Input1)
   -- …and the CLOSURE REGISTER (D097): it is a `FlatState` field rather than a
@@ -2057,20 +2174,20 @@ sim-alloc-heap : ∀ {hv : HeapView} (n : ℕ)
   -- `heap-eq` claims only written cells. This is HEAP EXHAUSTION. The extended
   -- view's floor `lo` rises to `%rsp` with it.
   → (rm : Fresh hv n (rreg s sp-reg))
-  -- the two-instruction block writes Output (the block's base) and then the
-  -- frontier; `Sets2Roles` is what says the OTHER three roles survive both.
-  → Sets2Roles s s' role-out role-heap
+  -- the two-instruction block writes the destination `d` (the block's base; plan 0.159: any register, the
+  -- other scratch ones dropped) and then the frontier; `Sets2Roles` is what says the OTHER roles survive both.
+  → Sets2Roles s s' (role-of d) role-heap
                (rreg s heap-reg)
                (rreg s heap-reg + slots n)
   → FlatCorr (extend-view hv (next-heap-ref (falloc fs)) n (dom-fresh corr) rm)
-             (flat-exec-instr (instr-alloc-heap n) [] fs) s'
-sim-alloc-heap {hv} n fs s s' corr wf1 wfcl wfgp wf-heap wf-stack fresh-abs rm s2 = record
-  { gp-eq   = λ i re ok → trans (trans (off-roles s2 (role-gp i) {re} (λ ()) (λ ())) (gp-eq corr i re ok)) (sym (enc-ext hv st n dfr rm (readReg (regs (floc fs)) (Gp i)) (wfgp i)))
-  ; in1-eq  = λ ok → trans (trans (off-roles s2 role-in1 (λ ()) (λ ())) (in1-eq corr ok)) (sym (enc-ext hv st n dfr rm (readReg (regs (floc fs)) Input1) wf1))
-  ; out-eq  = λ _ → trans (trans (at-role₁ s2) (frontier-eq corr)) (sym (ext-addr-base hv st))
-  ; clos-eq  = trans (trans (off-roles s2 role-clos (λ ()) (λ ())) (clos-eq corr)) (sym (enc-ext hv st n dfr rm (fclosure fs) wfcl))
+             (straight-go (instr-alloc-heap d n) fs) s'
+sim-alloc-heap {hv} d n fs s s' corr wf1 wfcl wfgp wf-heap wf-stack fresh-abs rm s2 = record
+  { gp-eq   = λ i re ok → alloc-reg d n fs s s' corr rm wfgp s2 (Gp i) (λ j e → subst (λ q → Realised (role-of q)) e re) ok
+  ; in1-eq  = λ ok → alloc-reg d n fs s s' corr rm wfgp s2 Input1 (λ i ()) ok
+  ; out-eq  = λ ok → alloc-reg d n fs s s' corr rm wfgp s2 Output (λ i ()) ok
+  ; clos-eq  = trans (trans (off-roles s2 role-clos (clos≢role d) (λ ())) (clos-eq corr)) (sym (enc-ext hv st n dfr rm (fclosure fs) wfcl))
   ; halt-eq = trans (keeps-halt₂ s2) (halt-eq corr)
-  ; sp-eq  = trans (off-roles s2 role-sp (λ ()) (λ ())) (sp-eq corr)
+  ; sp-eq  = trans (off-roles s2 role-sp (sp≢role d) (λ ())) (sp-eq corr)
   ; frontier-eq  = trans (at-role₂ s2) (cong (_+ slots n) (frontier-eq corr))
   ; dom-fresh = df
   -- the bump writes no heap cell, so anything written was covered BEFORE and
@@ -2078,9 +2195,11 @@ sim-alloc-heap {hv} n fs s s' corr wf1 wfcl wfgp wf-heap wf-stack fresh-abs rm s
   ; dom-written = λ hl eq → ext-old (dom-written corr hl eq)
   ; dom-sized = ds
   ; heap-eq = hp
+  ; head-eq = λ on {v} e → trans (trans (off-roles s2 role-hd {on} (hd≢role d) (λ ())) (head-eq corr on e))
+                                 (sym (enc-ext hv st n dfr rm v (subst (svm-below st) e (wf-heap hd-cell (dom-written corr hd-cell e)))))
   -- %rsp is untouched by the bump, and the new floor IS %rsp; the windows are
   -- re-anchored there (`%rsp` is the current frame's base, `sp-eq`).
-  ; lo-le = ≤-reflexive (sym (off-roles s2 role-sp (λ ()) (λ ())))
+  ; lo-le = ≤-reflexive (sym (off-roles s2 role-sp (sp≢role d) (λ ())))
   ; stack-eq = subst (λ m → StackWindows (amap (extend-view hv st n dfr rm)) m
                                           (stackMem (floc fs)) (rreg s sp-reg) (frames-of (falloc fs)))
                      (sym (keeps-mem₂ s2))
@@ -2089,7 +2208,7 @@ sim-alloc-heap {hv} n fs s s' corr wf1 wfcl wfgp wf-heap wf-stack fresh-abs rm s
                         (windows-enc-ext hv st n dfr rm (memory s) (stackMem (floc fs))
                            (lo hv) (frames-of (falloc fs)) wf-stack (stack-eq corr)))
   ; lim-eq = λ e → trans (cong (λ m → readMem m heap-base) (keeps-mem₂ s2)) (lim-eq corr e)
-  ; rdead-def = λ k e → subst (λ m → RecDef m k) (sym (keeps-mem₂ s2)) (rdead-def corr k e)
+  ; rdead-def = λ k im e → subst (λ m → RecDef m k) (sym (keeps-mem₂ s2)) (rdead-def corr k im e)
   }
   where
     st  = next-heap-ref (falloc fs)
@@ -2118,14 +2237,14 @@ sim-alloc-heap {hv} n fs s s' corr wf1 wfcl wfgp wf-heap wf-stack fresh-abs rm s
     -- are claimed (plan 0.123 A.4 step 4), and a written cell is an OLD one: the
     -- fresh block is unwritten (`fresh-abs`), so it owes nothing — no concrete
     -- freshness, no virgin region.
-    hp : ∀ (hl : HeapLocation) {v : StoredValue FS} → heapMem (floc fs) hl ≡ just v
+    hp : ∀ (hl : HeapLocation) → InMem hl → {v : StoredValue FS} → heapMem (floc fs) hl ≡ just v
        → readMem (memory s') (ext-addr hv st hl) ≡ just (enc-sv hv' v)
-    hp hl {v} eq =
+    hp hl im {v} eq =
       trans (cong (λ m → readMem m (ext-addr hv st hl)) (keeps-mem₂ s2))
-      (trans (cong (readMem (memory s)) (ext-addr-old hv st hl (dfr d)))
-            (trans (heap-eq corr hl eq)
-                   (sym (enc-ext-maybe hv st n dfr rm (just v) (subst (svm-below st) eq (wf-heap hl d))))))
-      where d = dom-written corr hl eq
+      (trans (cong (readMem (memory s)) (ext-addr-old hv st hl (dfr dw)))
+            (trans (heap-eq corr hl im eq)
+                   (sym (enc-ext-maybe hv st n dfr rm (just v) (subst (svm-below st) eq (wf-heap hl dw))))))
+      where dw = dom-written corr hl eq
 
 -- Load through a STACK pointer (plan 0.61): `Input1` holds `SV-Ptr (AtStack f k)`
 -- and the slot holds `w`. Structurally identical to `sim-load-indirect`; only the
@@ -2171,13 +2290,14 @@ corr-regs-agree {hv} fs s s' corr rr mm hh = record
   ; frontier-eq = trans (rr role-heap) (frontier-eq corr)
   ; dom-fresh = dom-fresh corr ; dom-written = dom-written corr
   ; dom-sized = dom-sized corr
-  ; heap-eq = λ hl d → trans (cong (λ m → readMem m (haddr hv hl)) mm) (heap-eq corr hl d)
+  ; heap-eq = λ hl im d → trans (cong (λ m → readMem m (haddr hv hl)) mm) (heap-eq corr hl im d)
+  ; head-eq = λ on e → trans (rr role-hd) (head-eq corr on e)
   ; lo-le = subst (lo hv ≤_) (sym (rr role-sp)) (lo-le corr)
   ; stack-eq = subst (λ m → StackWindows (amap hv) m (stackMem (floc fs))
                                          (lo hv) (frames-of (falloc fs)))
                      (sym mm) (stack-eq corr)
   ; lim-eq = λ e → trans (cong (λ m → readMem m heap-base) mm) (lim-eq corr e)
-  ; rdead-def = λ k e → subst (λ m → RecDef m k) (sym mm) (rdead-def corr k e) }
+  ; rdead-def = λ k im e → subst (λ m → RecDef m k) (sym mm) (rdead-def corr k im e) }
 
 corr-store-gap : ∀ {hv : HeapView} (fs : FlatState) (s s' : State) (v : Word)
                → FlatCorr hv fs s
@@ -2199,10 +2319,11 @@ corr-store-gap {hv} fs s s' v corr rr hh mm gn = record
   ; frontier-eq = trans (rr heap-reg) (frontier-eq corr)
   ; dom-fresh = dom-fresh corr ; dom-written = dom-written corr
   ; dom-sized = dom-sized corr
-  ; heap-eq = λ hl d → trans (cong (λ m → readMem m (haddr hv hl)) mm)
+  ; head-eq = λ on e → trans (rr hd-reg) (head-eq corr on e)
+  ; heap-eq = λ hl im d → trans (cong (λ m → readMem m (haddr hv hl)) mm)
                        (trans (read-write-miss (memory s) a v (haddr hv hl)
                                 (<⇒≢ (<-≤-trans (dom-below hv (dom-written corr hl d)) front≤a)))
-                              (heap-eq corr hl d))
+                              (heap-eq corr hl im d))
   ; lo-le = subst (lo hv ≤_) (sym (rr sp-reg)) (lo-le corr)
   ; stack-eq = subst (λ m → StackWindows (amap hv) m (stackMem (floc fs))
                                          (lo hv) (frames-of (falloc fs)))
@@ -2214,9 +2335,9 @@ corr-store-gap {hv} fs s s' v corr rr hh mm gn = record
                      (trans (read-write-miss (memory s) a v heap-base
                               (<⇒≢ (<-≤-trans (base-front hv) front≤a)))
                             (lim-eq corr e))
-  ; rdead-def = λ k e → subst (λ m → RecDef m k) (sym mm)
+  ; rdead-def = λ k im e → subst (λ m → RecDef m k) (sym mm)
                   (def-write (memory s) (writeMem (memory s) a v) a v (read-write-hit (memory s) a v)
-                     (λ a′ ne → read-write-miss (memory s) a v a′ ne) k (rdead-def corr k e)) }
+                     (λ a′ ne → read-write-miss (memory s) a v a′ ne) k (rdead-def corr k im e)) }
   where
     a : ℕ
     a = frame-base (current-frame (falloc fs)) + slots (frame-slots (falloc fs))
@@ -2371,7 +2492,6 @@ ret-spill xoff {am} mem LK LK' stk r f b v ((f₀ , b₀) ∷ fr) (x ∷ rs) sw 
 ------------------------------------------------------------------------
 open ExecFinal {FS} using (in-window; live-frames; stack-gate-true)
 open FrameSemantics FS using (_≟F_)
-open import Data.Sum.Base using (_⊎_; inj₁; inj₂)
 import Data.Bool
 import Data.Bool.Properties
 import Data.Nat
@@ -2664,14 +2784,14 @@ sim-set : {hv : HeapView} (fs : FlatState) (s s' : State) (n : ℕ) (r : Abstrac
   → FlatCorr hv (record fs { floc = record (floc fs) { regs = writeReg (regs (floc fs)) r v } ; fpc = n }) s'
 sim-set {hv} fs s s' n Output v corr st e = record
   { in1-eq = keep-in1 corr st (λ ()) ; out-eq = λ _ → trans (at-role st) e ; gp-eq = keep-gp corr st (λ _ ())
-  ; clos-eq = keep-clos corr st (λ ()) ; halt-eq = keep-halt corr st ; sp-eq = keep-sp corr st (λ ()) ; frontier-eq = keep-heap-reg corr st (λ ()) ; dom-fresh = dom-fresh corr ; dom-written = dom-written corr ; dom-sized = dom-sized corr ; heap-eq = keep-heap corr st ; lo-le = keep-lo-le corr st (λ ()) ; stack-eq = keep-stack corr st ; lim-eq = keep-lim corr st ; rdead-def = keep-dead corr st }
+  ; clos-eq = keep-clos corr st (λ ()) ; halt-eq = keep-halt corr st ; sp-eq = keep-sp corr st (λ ()) ; frontier-eq = keep-heap-reg corr st (λ ()) ; dom-fresh = dom-fresh corr ; dom-written = dom-written corr ; dom-sized = dom-sized corr ; heap-eq = keep-heap corr st ; head-eq = keep-head corr st (λ ()) ; lo-le = keep-lo-le corr st (λ ()) ; stack-eq = keep-stack corr st ; lim-eq = keep-lim corr st ; rdead-def = keep-dead corr st }
 sim-set {hv} fs s s' n Input1 v corr st e = record
   { in1-eq = λ _ → trans (at-role st) e ; out-eq = keep-out corr st (λ ()) ; gp-eq = keep-gp corr st (λ _ ())
-  ; clos-eq = keep-clos corr st (λ ()) ; halt-eq = keep-halt corr st ; sp-eq = keep-sp corr st (λ ()) ; frontier-eq = keep-heap-reg corr st (λ ()) ; dom-fresh = dom-fresh corr ; dom-written = dom-written corr ; dom-sized = dom-sized corr ; heap-eq = keep-heap corr st ; lo-le = keep-lo-le corr st (λ ()) ; stack-eq = keep-stack corr st ; lim-eq = keep-lim corr st ; rdead-def = keep-dead corr st }
+  ; clos-eq = keep-clos corr st (λ ()) ; halt-eq = keep-halt corr st ; sp-eq = keep-sp corr st (λ ()) ; frontier-eq = keep-heap-reg corr st (λ ()) ; dom-fresh = dom-fresh corr ; dom-written = dom-written corr ; dom-sized = dom-sized corr ; heap-eq = keep-heap corr st ; head-eq = keep-head corr st (λ ()) ; lo-le = keep-lo-le corr st (λ ()) ; stack-eq = keep-stack corr st ; lim-eq = keep-lim corr st ; rdead-def = keep-dead corr st }
 -- plan 0.159 R4 (D530): a `Gp i` — its value at `i`, every other one kept
 sim-set {hv} fs s s' n (Gp i) v corr st e = record
   { in1-eq = keep-in1 corr st (λ ()) ; out-eq = keep-out corr st (λ ()) ; gp-eq = gpe
-  ; clos-eq = keep-clos corr st (λ ()) ; halt-eq = keep-halt corr st ; sp-eq = keep-sp corr st (λ ()) ; frontier-eq = keep-heap-reg corr st (λ ()) ; dom-fresh = dom-fresh corr ; dom-written = dom-written corr ; dom-sized = dom-sized corr ; heap-eq = keep-heap corr st ; lo-le = keep-lo-le corr st (λ ()) ; stack-eq = keep-stack corr st ; lim-eq = keep-lim corr st ; rdead-def = keep-dead corr st }
+  ; clos-eq = keep-clos corr st (λ ()) ; halt-eq = keep-halt corr st ; sp-eq = keep-sp corr st (λ ()) ; frontier-eq = keep-heap-reg corr st (λ ()) ; dom-fresh = dom-fresh corr ; dom-written = dom-written corr ; dom-sized = dom-sized corr ; heap-eq = keep-heap corr st ; head-eq = keep-head corr st (λ ()) ; lo-le = keep-lo-le corr st (λ ()) ; stack-eq = keep-stack corr st ; lim-eq = keep-lim corr st ; rdead-def = keep-dead corr st }
   where
     rg = regs (floc fs)
     gpe : ∀ j → Realised (role-gp j) → reg-ok (writeReg rg (Gp i) v) (Gp j) ≡ true
@@ -2684,6 +2804,107 @@ sim-set {hv} fs s s' n (Gp i) v corr st e = record
           trans (off-role st (role-gp j) {re} (λ { refl → ne refl }))
             (trans (gp-eq corr j re (trans (sym (gp-upd-other i j true (Registers.gp-ok rg) ne)) ok))
                    (cong (enc-sv hv) (sym (writeReg-preserves rg (Gp i) (Gp j) v (λ { refl → ne refl })))))
+
+------------------------------------------------------------------------
+-- (plan 0.159 build-proto, decision b) A ROLE WRITE AFTER A KILL. A register SigOp whose code writes
+-- `Output`/`Input1` (x86's divide, `FrameSemantics.fs-rkill`) kills both before writing its answer
+-- (`SMCore.rkill`), so the machine owes them nothing: the other roles are kept (`Spared`), those two not.
+------------------------------------------------------------------------
+Spared : Bool → Role → Set
+Spared false ρ            = ⊤
+Spared true  role-out     = ⊥
+Spared true  role-in1     = ⊥
+Spared true  role-sp      = ⊤
+Spared true  role-clos    = ⊤
+Spared true  role-heap    = ⊤
+Spared true  (role-gp i)  = ⊤
+Spared true  role-hd      = ⊤
+
+record SetsRoleK (k : Bool) (s s' : State) (ρ : Role) (v : Word) : Set where
+  field
+    k-at   : rreg s' (reg-of ρ) ≡ v
+    k-off  : ∀ ρ' → {Realised ρ'} → ¬ (ρ' ≡ ρ) → Spared k ρ' → rreg s' (reg-of ρ') ≡ rreg s (reg-of ρ')
+    k-mem  : memory s' ≡ memory s
+    k-halt : xhalted s' ≡ xhalted s
+open SetsRoleK
+
+-- with no kill, a role write
+sets-unkilled : ∀ {s s' ρ v} → SetsRoleK false s s' ρ v → SetsRole s s' ρ v
+sets-unkilled st = record { at-role = k-at st ; off-role = λ ρ' {re} ne → k-off st ρ' {re} ne tt ; keeps-mem = k-mem st ; keeps-halt = k-halt st }
+
+private
+  no-sp : ∀ r → ¬ (role-sp ≡ role-of r)
+  no-sp Input1 ()
+  no-sp Output ()
+  no-sp (Gp i) ()
+
+  no-clos : ∀ r → ¬ (role-clos ≡ role-of r)
+  no-clos Input1 ()
+  no-clos Output ()
+  no-clos (Gp i) ()
+
+  no-heap : ∀ r → ¬ (role-heap ≡ role-of r)
+  no-heap Input1 ()
+  no-heap Output ()
+  no-heap (Gp i) ()
+
+  -- the killed registers: the answer's, or nothing owed
+  kill-in1 : {hv : HeapView} (fs : FlatState) (s' : State) (r : AbstractReg) (v : StoredValue FS) {w : Word}
+           → rreg s' (reg-of (role-of r)) ≡ w → w ≡ enc-sv hv v
+           → reg-ok (writeReg (rkill true (regs (floc fs))) r v) Input1 ≡ true
+           → rreg s' in1-reg ≡ enc-sv hv (readReg (writeReg (rkill true (regs (floc fs))) r v) Input1)
+  kill-in1 fs s' Input1 v at e _ = trans at e
+  kill-in1 fs s' Output v at e ()
+  kill-in1 fs s' (Gp i) v at e ()
+
+  kill-out : {hv : HeapView} (fs : FlatState) (s' : State) (r : AbstractReg) (v : StoredValue FS) {w : Word}
+           → rreg s' (reg-of (role-of r)) ≡ w → w ≡ enc-sv hv v
+           → reg-ok (writeReg (rkill true (regs (floc fs))) r v) Output ≡ true
+           → rreg s' out-reg ≡ enc-sv hv (readReg (writeReg (rkill true (regs (floc fs))) r v) Output)
+  kill-out fs s' Output v at e _ = trans at e
+  kill-out fs s' Input1 v at e ()
+  kill-out fs s' (Gp i) v at e ()
+
+  kill-gp-at : {hv : HeapView} (fs : FlatState) (s s' : State) (i : ℕ) (v : StoredValue FS) {w : Word}
+             → FlatCorr hv fs s → SetsRoleK true s s' (role-gp i) w → w ≡ enc-sv hv v
+             → ∀ j → Realised (role-gp j) → reg-ok (writeReg (rkill true (regs (floc fs))) (Gp i) v) (Gp j) ≡ true → Dec (j ≡ i)
+             → rreg s' (reg-of (role-gp j)) ≡ enc-sv hv (readReg (writeReg (rkill true (regs (floc fs))) (Gp i) v) (Gp j))
+  kill-gp-at {hv} fs s s' i v corr st e j re ok (yes refl) =
+    trans (k-at st) (trans e (cong (enc-sv hv) (sym (writeReg-same (rkill true (regs (floc fs))) (Gp i) v))))
+  kill-gp-at {hv} fs s s' i v corr st e j re ok (no ne) =
+    trans (k-off st (role-gp j) {re} (λ { refl → ne refl }) tt)
+      (trans (gp-eq corr j re (trans (sym (gp-upd-other i j true (Registers.gp-ok (regs (floc fs))) ne)) ok))
+             (cong (enc-sv hv) (sym (writeReg-preserves (rkill true (regs (floc fs))) (Gp i) (Gp j) v (λ { refl → ne refl })))))
+
+  kill-gp : {hv : HeapView} (fs : FlatState) (s s' : State) (r : AbstractReg) (v : StoredValue FS) {w : Word}
+          → FlatCorr hv fs s → SetsRoleK true s s' (role-of r) w → w ≡ enc-sv hv v
+          → ∀ j → Realised (role-gp j) → reg-ok (writeReg (rkill true (regs (floc fs))) r v) (Gp j) ≡ true
+          → rreg s' (reg-of (role-gp j)) ≡ enc-sv hv (readReg (writeReg (rkill true (regs (floc fs))) r v) (Gp j))
+  kill-gp fs s s' Input1 v corr st e j re ok = trans (k-off st (role-gp j) {re} (λ ()) tt) (gp-eq corr j re ok)
+  kill-gp fs s s' Output v corr st e j re ok = trans (k-off st (role-gp j) {re} (λ ()) tt) (gp-eq corr j re ok)
+  kill-gp fs s s' (Gp i) v corr st e j re ok = kill-gp-at fs s s' i v corr st e j re ok (j ≟ i)
+
+sim-set-kill : {hv : HeapView} (fs : FlatState) (s s' : State) (n : ℕ) (r : AbstractReg) (v : StoredValue FS) {w : Word}
+  → FlatCorr hv fs s → SetsRoleK true s s' (role-of r) w → w ≡ enc-sv hv v
+  → FlatCorr hv (record fs { floc = record (floc fs) { regs = writeReg (rkill true (regs (floc fs))) r v } ; fpc = n }) s'
+sim-set-kill {hv} fs s s' n r v corr st e = record
+  { in1-eq = kill-in1 {hv} fs s' r v (k-at st) e ; out-eq = kill-out {hv} fs s' r v (k-at st) e ; gp-eq = kill-gp fs s s' r v corr st e
+  ; clos-eq = trans (k-off st role-clos (no-clos r) tt) (clos-eq corr) ; halt-eq = trans (k-halt st) (halt-eq corr)
+  ; sp-eq = trans (k-off st role-sp (no-sp r) tt) (sp-eq corr) ; frontier-eq = trans (k-off st role-heap (no-heap r) tt) (frontier-eq corr)
+  ; dom-fresh = dom-fresh corr ; dom-written = dom-written corr ; dom-sized = dom-sized corr
+  ; heap-eq = λ hl im d → trans (cong (λ m → readMem m (haddr hv hl)) (k-mem st)) (heap-eq corr hl im d)
+  ; head-eq = λ on e → trans (k-off st role-hd {on} (hd≢role r) tt) (head-eq corr on e)
+  ; lo-le = subst (lo hv ≤_) (sym (k-off st role-sp (no-sp r) tt)) (lo-le corr)
+  ; stack-eq = subst (λ m → StackWindows (amap hv) m (stackMem (floc fs)) (lo hv) (frames-of (falloc fs))) (sym (k-mem st)) (stack-eq corr)
+  ; lim-eq = λ q → trans (cong (λ m → readMem m heap-base) (k-mem st)) (lim-eq corr q)
+  ; rdead-def = λ j im q → subst (λ m → RecDef m j) (sym (k-mem st)) (rdead-def corr j im q) }
+
+-- ★ either way: the role write after the SigOp's kill
+sim-set-k : {hv : HeapView} (fs : FlatState) (s s' : State) (n : ℕ) (r : AbstractReg) (v : StoredValue FS) {w : Word} (k : Bool)
+  → FlatCorr hv fs s → SetsRoleK k s s' (role-of r) w → w ≡ enc-sv hv v
+  → FlatCorr hv (record fs { floc = record (floc fs) { regs = writeReg (rkill k (regs (floc fs))) r v } ; fpc = n }) s'
+sim-set-k fs s s' n r v false corr st e = sim-set fs s s' n r v corr (sets-unkilled st) e
+sim-set-k fs s s' n r v true  corr st e = sim-set-kill fs s s' n r v corr st e
 
 -- a register's value into another (`mov rax, rdi`, …). D769: between the two
 -- role registers the bit moves with the word (`mv-reg`), so the source need
@@ -2709,10 +2930,10 @@ sim-load-reg : {hv : HeapView} (r′ r : AbstractReg) (fs : FlatState) (s s' : S
   → FlatCorr hv (flat-exec-instr (instr-load (s-reg r′) r) [] fs) s'
 sim-load-reg {hv} Input1 Output fs s s' corr rg st e = record
   { in1-eq = keep-in1 corr st (λ ()) ; out-eq = λ ok → trans (at-role st) (e ok) ; gp-eq = keep-gp corr st (λ _ ())
-  ; clos-eq = keep-clos corr st (λ ()) ; halt-eq = keep-halt corr st ; sp-eq = keep-sp corr st (λ ()) ; frontier-eq = keep-heap-reg corr st (λ ()) ; dom-fresh = dom-fresh corr ; dom-written = dom-written corr ; dom-sized = dom-sized corr ; heap-eq = keep-heap corr st ; lo-le = keep-lo-le corr st (λ ()) ; stack-eq = keep-stack corr st ; lim-eq = keep-lim corr st ; rdead-def = keep-dead corr st }
+  ; clos-eq = keep-clos corr st (λ ()) ; halt-eq = keep-halt corr st ; sp-eq = keep-sp corr st (λ ()) ; frontier-eq = keep-heap-reg corr st (λ ()) ; dom-fresh = dom-fresh corr ; dom-written = dom-written corr ; dom-sized = dom-sized corr ; heap-eq = keep-heap corr st ; head-eq = keep-head corr st (λ ()) ; lo-le = keep-lo-le corr st (λ ()) ; stack-eq = keep-stack corr st ; lim-eq = keep-lim corr st ; rdead-def = keep-dead corr st }
 sim-load-reg {hv} Output Input1 fs s s' corr rg st e = record
   { in1-eq = λ ok → trans (at-role st) (e ok) ; out-eq = keep-out corr st (λ ()) ; gp-eq = keep-gp corr st (λ _ ())
-  ; clos-eq = keep-clos corr st (λ ()) ; halt-eq = keep-halt corr st ; sp-eq = keep-sp corr st (λ ()) ; frontier-eq = keep-heap-reg corr st (λ ()) ; dom-fresh = dom-fresh corr ; dom-written = dom-written corr ; dom-sized = dom-sized corr ; heap-eq = keep-heap corr st ; lo-le = keep-lo-le corr st (λ ()) ; stack-eq = keep-stack corr st ; lim-eq = keep-lim corr st ; rdead-def = keep-dead corr st }
+  ; clos-eq = keep-clos corr st (λ ()) ; halt-eq = keep-halt corr st ; sp-eq = keep-sp corr st (λ ()) ; frontier-eq = keep-heap-reg corr st (λ ()) ; dom-fresh = dom-fresh corr ; dom-written = dom-written corr ; dom-sized = dom-sized corr ; heap-eq = keep-heap corr st ; head-eq = keep-head corr st (λ ()) ; lo-le = keep-lo-le corr st (λ ()) ; stack-eq = keep-stack corr st ; lim-eq = keep-lim corr st ; rdead-def = keep-dead corr st }
 sim-load-reg Input1 Input1 fs s s' corr rg st e = sim-mv-plain Input1 Input1 fs s s' corr rg refl (rd-ok (floc fs) Input1 Input1 rg) st e
 sim-load-reg Input1 (Gp j) fs s s' corr rg st e = sim-mv-plain Input1 (Gp j) fs s s' corr rg refl (rd-ok (floc fs) Input1 (Gp j) rg) st e
 sim-load-reg Output Output fs s s' corr rg st e = sim-mv-plain Output Output fs s s' corr rg refl (rd-ok (floc fs) Output Output rg) st e
@@ -2733,13 +2954,13 @@ sim-drop : {hv : HeapView} (fs : FlatState) (s s' : State) (n : ℕ) (r : Abstra
   → FlatCorr hv (record fs { floc = record (floc fs) { regs = drop-bit (regs (floc fs)) r } ; fpc = n }) s'
 sim-drop {hv} fs s s' n Output corr st = record
   { in1-eq = keep-in1 corr st (λ ()) ; out-eq = λ () ; gp-eq = keep-gp corr st (λ _ ())
-  ; clos-eq = keep-clos corr st (λ ()) ; halt-eq = keep-halt corr st ; sp-eq = keep-sp corr st (λ ()) ; frontier-eq = keep-heap-reg corr st (λ ()) ; dom-fresh = dom-fresh corr ; dom-written = dom-written corr ; dom-sized = dom-sized corr ; heap-eq = keep-heap corr st ; lo-le = keep-lo-le corr st (λ ()) ; stack-eq = keep-stack corr st ; lim-eq = keep-lim corr st ; rdead-def = keep-dead corr st }
+  ; clos-eq = keep-clos corr st (λ ()) ; halt-eq = keep-halt corr st ; sp-eq = keep-sp corr st (λ ()) ; frontier-eq = keep-heap-reg corr st (λ ()) ; dom-fresh = dom-fresh corr ; dom-written = dom-written corr ; dom-sized = dom-sized corr ; heap-eq = keep-heap corr st ; head-eq = keep-head corr st (λ ()) ; lo-le = keep-lo-le corr st (λ ()) ; stack-eq = keep-stack corr st ; lim-eq = keep-lim corr st ; rdead-def = keep-dead corr st }
 sim-drop {hv} fs s s' n Input1 corr st = record
   { in1-eq = λ () ; out-eq = keep-out corr st (λ ()) ; gp-eq = keep-gp corr st (λ _ ())
-  ; clos-eq = keep-clos corr st (λ ()) ; halt-eq = keep-halt corr st ; sp-eq = keep-sp corr st (λ ()) ; frontier-eq = keep-heap-reg corr st (λ ()) ; dom-fresh = dom-fresh corr ; dom-written = dom-written corr ; dom-sized = dom-sized corr ; heap-eq = keep-heap corr st ; lo-le = keep-lo-le corr st (λ ()) ; stack-eq = keep-stack corr st ; lim-eq = keep-lim corr st ; rdead-def = keep-dead corr st }
+  ; clos-eq = keep-clos corr st (λ ()) ; halt-eq = keep-halt corr st ; sp-eq = keep-sp corr st (λ ()) ; frontier-eq = keep-heap-reg corr st (λ ()) ; dom-fresh = dom-fresh corr ; dom-written = dom-written corr ; dom-sized = dom-sized corr ; heap-eq = keep-heap corr st ; head-eq = keep-head corr st (λ ()) ; lo-le = keep-lo-le corr st (λ ()) ; stack-eq = keep-stack corr st ; lim-eq = keep-lim corr st ; rdead-def = keep-dead corr st }
 sim-drop {hv} fs s s' n (Gp i) corr st = record
   { in1-eq = keep-in1 corr st (λ ()) ; out-eq = keep-out corr st (λ ()) ; gp-eq = gpe
-  ; clos-eq = keep-clos corr st (λ ()) ; halt-eq = keep-halt corr st ; sp-eq = keep-sp corr st (λ ()) ; frontier-eq = keep-heap-reg corr st (λ ()) ; dom-fresh = dom-fresh corr ; dom-written = dom-written corr ; dom-sized = dom-sized corr ; heap-eq = keep-heap corr st ; lo-le = keep-lo-le corr st (λ ()) ; stack-eq = keep-stack corr st ; lim-eq = keep-lim corr st ; rdead-def = keep-dead corr st }
+  ; clos-eq = keep-clos corr st (λ ()) ; halt-eq = keep-halt corr st ; sp-eq = keep-sp corr st (λ ()) ; frontier-eq = keep-heap-reg corr st (λ ()) ; dom-fresh = dom-fresh corr ; dom-written = dom-written corr ; dom-sized = dom-sized corr ; heap-eq = keep-heap corr st ; head-eq = keep-head corr st (λ ()) ; lo-le = keep-lo-le corr st (λ ()) ; stack-eq = keep-stack corr st ; lim-eq = keep-lim corr st ; rdead-def = keep-dead corr st }
   where
     rg = regs (floc fs)
     gpe : ∀ j → Realised (role-gp j) → reg-ok (drop-bit rg (Gp i)) (Gp j) ≡ true
@@ -2753,6 +2974,20 @@ sim-drop {hv} fs s s' n (Gp i) corr st = record
         by (no ne) =
           trans (off-role st (role-gp j) {re} (λ { refl → ne refl }))
                 (gp-eq corr j re (trans (sym (gp-upd-other i j false (Registers.gp-ok rg) ne)) ok))
+
+-- (a role "written" with the word it holds: no machine step)
+same-role : ∀ (s : State) ρ → SetsRole s s ρ (rreg s (reg-of ρ))
+same-role s ρ = record { at-role = refl ; off-role = λ _ _ → refl ; keeps-mem = refl ; keeps-halt = refl }
+
+-- (plan 0.159) THE SCRATCH REGISTERS OTHER THAN `d` DROPPED (`dropScratch`, a ghost: no machine code):
+-- the correspondence at the same machine state, each dropped bit by `sim-drop`
+sim-dead : {hv : HeapView} (fs : FlatState) (s : State) (n : ℕ) (d : AbstractReg) → FlatCorr hv fs s
+  → FlatCorr hv (record fs { floc = record (floc fs) { regs = dropScratch d (regs (floc fs)) } ; fpc = n }) s
+sim-dead fs s n Input1 corr = sim-drop fs s s n Output corr (same-role s (role-of Output))
+sim-dead fs s n Output corr = sim-drop fs s s n Input1 corr (same-role s (role-of Input1))
+sim-dead fs s n (Gp i) corr =
+  sim-drop (record fs { floc = record (floc fs) { regs = drop-bit (regs (floc fs)) Input1 } ; fpc = n }) s s n Output
+    (sim-drop fs s s n Input1 corr (same-role s (role-of Input1))) (same-role s (role-of Output))
 
 -- the constants: a tag, an int and a float literal (their encoding is the word
 -- itself, D079/D113), a code address (D096: the resolved body index)
@@ -2926,10 +3161,47 @@ sim-store-slot {hv} r slot fs s s' corr rg slot<b disj sm =
       ; clos-eq = mkeep-clos corr sm ; halt-eq = mkeep-halt corr sm ; sp-eq = mkeep-sp corr sm ; frontier-eq = mkeep-heap-reg corr sm ; dom-fresh = dom-fresh corr ; dom-written = dom-written corr ; dom-sized = dom-sized corr
       ; heap-eq = store-slot-heap-eq hv (base + slot-to-disp slot) (enc-sv hv v) s s' (floc fs)
                     sm (dom-written corr) (heap-eq corr) disj
+      ; head-eq = mkeep-head corr sm
       ; lo-le = mkeep-lo-le corr sm
       ; stack-eq = windows-slot-store (floc fs) cf (frame-slots (falloc fs))
                      slot v (lo hv) (saved-frames (falloc fs)) sm-base slot<b (stack-eq corr)
       ; lim-eq = mkeep-lim corr sm (sp-above corr (slot-to-disp slot)) ; rdead-def = mkeep-dead corr sm }
+
+-- D818: a heap write or forget at one cell, read at that cell and at another
+write-hit-hl : ∀ (m : HeapMem FS) hl v → writeHeapMem m hl v hl ≡ just v
+write-hit-hl m hl v = go (hl ≟HL hl)
+  where
+    go : (d : Dec (hl ≡ hl)) → writeHeapMem-aux d (m hl) v ≡ just v
+    go (yes _) = refl
+    go (no ne) = ⊥-elim (ne refl)
+
+write-miss-hl : ∀ (m : HeapMem FS) hl v hl′ → ¬ (hl ≡ hl′) → writeHeapMem m hl v hl′ ≡ m hl′
+write-miss-hl m hl v hl′ ne = go (hl ≟HL hl′)
+  where
+    go : (d : Dec (hl ≡ hl′)) → writeHeapMem-aux d (m hl′) v ≡ m hl′
+    go (yes e) = ⊥-elim (ne e)
+    go (no _)  = refl
+
+forget-hit-hl : ∀ (m : HeapMem FS) hl → forgetHeapMem m hl hl ≡ nothing
+forget-hit-hl m hl = go (hl ≟HL hl)
+  where
+    go : (d : Dec (hl ≡ hl)) → forgetHeapMem-aux d (m hl) ≡ nothing
+    go (yes _) = refl
+    go (no ne) = ⊥-elim (ne refl)
+
+forget-miss-hl : ∀ (m : HeapMem FS) hl hl′ → ¬ (hl ≡ hl′) → forgetHeapMem m hl hl′ ≡ m hl′
+forget-miss-hl m hl hl′ ne = go (hl ≟HL hl′)
+  where
+    go : (d : Dec (hl ≡ hl′)) → forgetHeapMem-aux d (m hl′) ≡ m hl′
+    go (yes e) = ⊥-elim (ne e)
+    go (no _)  = refl
+
+private
+  nothing≢just : ∀ {A : Set} {a : A} → nothing ≡ just a → ⊥
+  nothing≢just ()
+
+  just-inj : ∀ {A : Set} {a b : A} → just a ≡ just b → a ≡ b
+  just-inj refl = refl
 
 -- a store at word k of a heap pointer in `r′`
 sim-store-at : {hv : HeapView} (r r′ : AbstractReg) (k : ℕ) (hl : HeapLocation) (fs : FlatState) (s s' : State) → FlatCorr hv fs s
@@ -2939,9 +3211,10 @@ sim-store-at : {hv : HeapView} (r r′ : AbstractReg) (k : ℕ) (hl : HeapLocati
   → in-block? (live-size (falloc fs)) (AtDynamic (offsetHL hl k)) ≡ true
   → writeLoc (floc fs) (AtDynamic (offsetHL hl k)) (readReg (regs (floc fs)) r)
     ≡ writeLocToHeap (floc fs) (offsetHL hl k) (readReg (regs (floc fs)) r)
+  → InMem (offsetHL hl k)
   → SetsMem s s' (haddr hv (offsetHL hl k)) (enc-sv hv (readReg (regs (floc fs)) r))
   → FlatCorr hv (flat-exec-instr (instr-store r (p-at r′ k)) [] fs) s'
-sim-store-at {hv} r r′ k hl fs s s' corr rg i-eq live guard-ib guard sm =
+sim-store-at {hv} r r′ k hl fs s s' corr rg i-eq live guard-ib guard imk sm =
   subst (λ z → FlatCorr hv z s') (sym reduces) corr-clean
   where
     v = readReg (regs (floc fs)) r
@@ -2961,8 +3234,101 @@ sim-store-at {hv} r r′ k hl fs s s' corr rg i-eq live guard-ib guard sm =
       ; dom-written = store-dom-written hv (offsetHL hl k) v (floc fs) live (dom-written corr)
       ; dom-sized = dom-sized corr
       ; heap-eq = store-heap-eq hv (offsetHL hl k) v s s' (floc fs) sm live (dom-written corr) (heap-eq corr)
+      ; head-eq = λ on e → mkeep-head corr sm on (trans (sym (write-miss-hl (heapMem (floc fs)) (offsetHL hl k) v hd-cell (imk on))) e)
       ; lo-le = mkeep-lo-le corr sm
       ; stack-eq = windows-heap-store (offsetHL hl k) (enc-sv hv v) live corr sm
+      ; lim-eq = mkeep-lim corr sm (dom-above hv live) ; rdead-def = mkeep-dead corr sm }
+
+-- D813: THE CHAIN'S LINK, `l-link r w` — the record's word `w` (the free list's head) into the link word of the
+-- cell `r` points at. A run that does not fault (`LinkOK`, from the step's no-fault) read a written word, through a
+-- readable register holding a heap pointer, into a cell of its block.
+data LinkOK (fs : FlatState) (r : AbstractReg) (w : ℕ) : Set where
+  link-ok : ∀ hl v → heapMem (floc fs) (rec-cell w) ≡ just v → reg-rd (floc fs) r ≡ true
+          → readReg (regs (floc fs)) r ≡ SV-Ptr (AtDynamic hl)
+          → in-block? (live-size (falloc fs)) (AtDynamic (offsetHL hl 0)) ≡ true → LinkOK fs r w
+
+link-view : ∀ {hv : HeapView} {fs : FlatState} {s : State} → FlatCorr hv fs s → ∀ r w
+          → LocState.faulted (floc (straight-go (instr-list (l-link r w)) fs)) ≡ false → LinkOK fs r w
+link-view {hv} {fs} corr r w nf =
+  g1 (heapMem (floc fs) (rec-cell w)) refl
+     (subst (λ m → LocState.faulted (AbstractExec.linkRec {FS} r w m (floc fs) bs) ≡ false) (rec-gate-open hv corr w) nf)
+  where
+    bs = live-size (falloc fs)
+    g4 : ∀ hl v → heapMem (floc fs) (rec-cell w) ≡ just v → reg-rd (floc fs) r ≡ true → readReg (regs (floc fs)) r ≡ SV-Ptr (AtDynamic hl)
+       → ∀ b → in-block? bs (AtDynamic (offsetHL hl 0)) ≡ b
+       → LocState.faulted (exec-store-in-block b (AtDynamic (offsetHL hl 0)) v (floc fs)) ≡ false → LinkOK fs r w
+    g4 hl v e er ex true  eb _  = link-ok hl v e er ex eb
+    g4 hl v e er ex false eb ()
+    g3 : ∀ v → heapMem (floc fs) (rec-cell w) ≡ just v → reg-rd (floc fs) r ≡ true → ∀ x → readReg (regs (floc fs)) r ≡ x
+       → LocState.faulted (exec-store-at-resolved bs 0 (heap-gate (sv-as-loc x)) v (floc fs)) ≡ false → LinkOK fs r w
+    g3 v e er (SV-Ptr (AtDynamic hl)) ex nf′ = g4 hl v e er ex (in-block? bs (AtDynamic (offsetHL hl 0))) refl nf′
+    g3 v e er (SV-Ptr (AtStack _ _))  ex ()
+    g3 v e er (SV-Tag _)              ex ()
+    g3 v e er (SV-Lit _ _)            ex ()
+    g3 v e er (SV-Code _)             ex ()
+    g2 : ∀ v → heapMem (floc fs) (rec-cell w) ≡ just v → ∀ b → reg-rd (floc fs) r ≡ b
+       → LocState.faulted (AbstractExec.reg-guard {FS} b (floc fs)
+           (exec-store-at-resolved bs 0 (heap-gate (sv-as-loc (readReg (regs (floc fs)) r))) v (floc fs))) ≡ false → LinkOK fs r w
+    g2 v e true  er nf′ = g3 v e er (readReg (regs (floc fs)) r) refl nf′
+    g2 v e false er ()
+    g1 : ∀ mv → heapMem (floc fs) (rec-cell w) ≡ mv → LocState.faulted (AbstractExec.linkVal {FS} r mv (floc fs) bs) ≡ false → LinkOK fs r w
+    g1 (just v) e nf′ = g2 v e (reg-rd (floc fs) r) refl nf′
+    g1 nothing  e ()
+
+-- a cell its block's live size admits is within the block
+live-sized : ∀ (fs : FlatState) hl → in-block? (live-size (falloc fs)) (AtDynamic hl) ≡ true
+           → heap-offset hl < block-size (falloc fs) (ref-id (heap-ref hl))
+live-sized fs hl ib = go (AllocState.freed (falloc fs) (ref-id (heap-ref hl))) ib
+  where
+    go : ∀ b → (heap-offset hl <ᵇ (if b then 0 else block-size (falloc fs) (ref-id (heap-ref hl)))) ≡ true
+       → heap-offset hl < block-size (falloc fs) (ref-id (heap-ref hl))
+    go true  ()
+    go false e = <ᵇ⇒< (heap-offset hl) _ (subst T (sym e) tt)
+
+sim-link : {hv : HeapView} (r : AbstractReg) (w : ℕ) (hl : HeapLocation) (v : StoredValue FS) (fs : FlatState) (s s' : State)
+  → FlatCorr hv fs s
+  → gate-ok (instr-list (l-link r w)) (floc fs) (falloc fs) ≡ true
+  → heapMem (floc fs) (rec-cell w) ≡ just v
+  → reg-rd (floc fs) r ≡ true
+  → readReg (regs (floc fs)) r ≡ SV-Ptr (AtDynamic hl)
+  → in-block? (live-size (falloc fs)) (AtDynamic (offsetHL hl 0)) ≡ true
+  → SetsMem s s' (haddr hv (offsetHL hl 0)) (enc-sv hv v)
+  → FlatCorr hv (flat-exec-instr (instr-list (l-link r w)) [] fs) s'
+sim-link {hv} r w hl v fs s s' corr g e er ex ib sm =
+  subst (λ z → FlatCorr hv z s') (sym reduces) corr-clean
+  where
+    c = offsetHL hl 0
+    bs = live-size (falloc fs)
+    live = dom-sized corr c (live-sized fs c ib)
+    imk = live-inmem corr c ib
+    cleanFlat : FlatState
+    cleanFlat = record fs { floc = writeLocToHeap (floc fs) c v ; fpc = suc (fpc fs) }
+    wl : ∀ (x : StoredValue FS) → writeLoc (floc fs) (AtDynamic c) x ≡ writeLocToHeap (floc fs) c x
+    wl (SV-Ptr (AtStack _ _))  = refl
+    wl (SV-Ptr (AtDynamic _))  = refl
+    wl (SV-Tag _)              = refl
+    wl (SV-Lit _ _)            = refl
+    wl (SV-Code _)             = refl
+    floc-eq : AbstractExec.linkRec {FS} r w (rec-gate (falloc fs) w) (floc fs) bs ≡ writeLocToHeap (floc fs) c v
+    floc-eq = trans (cong (λ m → AbstractExec.linkRec {FS} r w m (floc fs) bs) (rec-gate-open hv corr w))
+             (trans (cong (λ mv → AbstractExec.linkVal {FS} r mv (floc fs) bs) e)
+             (trans (cong (λ b → AbstractExec.reg-guard {FS} b (floc fs)
+                                   (exec-store-at-resolved bs 0 (heap-gate (sv-as-loc (readReg (regs (floc fs)) r))) v (floc fs))) er)
+             (trans (cong (λ x → exec-store-at-resolved bs 0 (heap-gate (sv-as-loc x)) v (floc fs)) ex)
+             (trans (cong (λ b → exec-store-in-block b (AtDynamic c) v (floc fs)) ib)
+                    (wl v)))))
+    reduces : flat-exec-instr (instr-list (l-link r w)) [] fs ≡ cleanFlat
+    reduces = trans (straight-pass (instr-list (l-link r w)) fs g) (cong (λ fl → record fs { floc = fl ; fpc = suc (fpc fs) }) floc-eq)
+    corr-clean : FlatCorr hv cleanFlat s'
+    corr-clean = record
+      { gp-eq = mkeep-gp corr sm ; in1-eq = mkeep-in1 corr sm ; out-eq = mkeep-out corr sm
+      ; clos-eq = mkeep-clos corr sm ; halt-eq = mkeep-halt corr sm ; sp-eq = mkeep-sp corr sm ; frontier-eq = mkeep-heap-reg corr sm ; dom-fresh = dom-fresh corr
+      ; dom-written = store-dom-written hv c v (floc fs) live (dom-written corr)
+      ; dom-sized = dom-sized corr
+      ; heap-eq = store-heap-eq hv c v s s' (floc fs) sm live (dom-written corr) (heap-eq corr)
+      ; head-eq = λ on e′ → mkeep-head corr sm on (trans (sym (write-miss-hl (heapMem (floc fs)) c v hd-cell (imk on))) e′)
+      ; lo-le = mkeep-lo-le corr sm
+      ; stack-eq = windows-heap-store c (enc-sv hv v) live corr sm
       ; lim-eq = mkeep-lim corr sm (dom-above hv live) ; rdead-def = mkeep-dead corr sm }
 
 -- …through a stack pointer: into the slot of its live window
@@ -2992,6 +3358,7 @@ sim-store-at-stack {hv} r r′ k f j fs s s' corr rg i-eq g sm-base =
       ; clos-eq = mkeep-clos corr sm-base ; halt-eq = mkeep-halt corr sm-base ; sp-eq = mkeep-sp corr sm-base ; frontier-eq = mkeep-heap-reg corr sm-base ; dom-fresh = dom-fresh corr ; dom-written = dom-written corr ; dom-sized = dom-sized corr
       ; heap-eq = store-slot-heap-eq hv (frame-base f + slot-to-disp (k + j)) (enc-sv hv v) s s' (floc fs)
                     sm-base (dom-written corr) (heap-eq corr) (λ hl d e → stack-above-heap f (k + j) corr win hl d e)
+      ; head-eq = mkeep-head corr sm-base
       ; lo-le = mkeep-lo-le corr sm-base
       ; stack-eq = windows-store-in (floc fs) (lo hv) (frames-of (falloc fs)) f (k + j) v win sm-base (stack-eq corr)
       ; lim-eq = mkeep-lim corr sm-base (window-above-base f (k + j) corr win) ; rdead-def = mkeep-dead corr sm-base }
@@ -3001,11 +3368,12 @@ sim-store-rec : {hv : HeapView} (r : AbstractReg) (k : ℕ) (fs : FlatState) (s 
   → store-ok? r (p-rec k) (floc fs) ≡ true
   → reg-ok (regs (floc fs)) r ≡ true
   → RecW k
+  → InMem (rec-cell k)
   → writeLoc (floc fs) (AtDynamic (rec-cell k)) (readReg (regs (floc fs)) r)
     ≡ writeLocToHeap (floc fs) (rec-cell k) (readReg (regs (floc fs)) r)
   → SetsMem s s' (haddr hv (rec-cell k)) (enc-sv hv (readReg (regs (floc fs)) r))
   → FlatCorr hv (flat-exec-instr (instr-store r (p-rec k)) [] fs) s'
-sim-store-rec {hv} r k fs s s' corr rg ok lt guard sm =
+sim-store-rec {hv} r k fs s s' corr rg ok lt imk guard sm =
   subst (λ z → FlatCorr hv z s') (sym reduces) corr-clean
   where
     v = readReg (regs (floc fs)) r
@@ -3024,6 +3392,7 @@ sim-store-rec {hv} r k fs s s' corr rg ok lt guard sm =
       ; dom-written = store-dom-written hv (rec-cell k) v (floc fs) live (dom-written corr)
       ; dom-sized = dom-sized corr
       ; heap-eq = store-heap-eq hv (rec-cell k) v s s' (floc fs) sm live (dom-written corr) (heap-eq corr)
+      ; head-eq = λ on e → mkeep-head corr sm on (trans (sym (write-miss-hl (heapMem (floc fs)) (rec-cell k) v hd-cell (imk on))) e)
       ; lo-le = mkeep-lo-le corr sm
       ; stack-eq = windows-heap-store (rec-cell k) (enc-sv hv v) live corr sm
       ; lim-eq = mkeep-lim corr sm (dom-above hv live) ; rdead-def = mkeep-dead corr sm }
@@ -3034,9 +3403,10 @@ sim-store-rec-dead : {hv : HeapView} (r : AbstractReg) (k : ℕ) (fs : FlatState
   → store-ok? r (p-rec k) (floc fs) ≡ true
   → reg-ok (regs (floc fs)) r ≡ false
   → RecW k
+  → InMem (rec-cell k)
   → SetsMem s s' (haddr hv (rec-cell k)) w
   → FlatCorr hv (flat-exec-instr (instr-store r (p-rec k)) [] fs) s'
-sim-store-rec-dead {hv} r k fs s s' {w} corr rg nok lt sm =
+sim-store-rec-dead {hv} r k fs s s' {w} corr rg nok lt imk sm =
   subst (λ z → FlatCorr hv z s') (sym reduces) corr-clean
   where
     live = rec-dom hv k lt
@@ -3050,12 +3420,12 @@ sim-store-rec-dead {hv} r k fs s s' {w} corr rg nok lt sm =
     reduces = trans (store-go r (p-rec k) fs rg) (cong (λ fl → record fs { floc = fl ; fpc = suc (fpc fs) }) floc-eq)
     at-rec : readMem (memory s') (heap-base + k * slot-size) ≡ just w
     at-rec = subst (λ a → readMem (memory s') a ≡ just w) (rec-cell-addr hv k live) (at-addr sm)
-    dd : ∀ k′ → gp-upd k true (rdead (floc fs)) k′ ≡ true → RecDef (memory s') k′
-    dd k′ e = by (k′ ≟ k)
+    dd : ∀ k′ → InMem (rec-cell k′) → gp-upd k true (rdead (floc fs)) k′ ≡ true → RecDef (memory s') k′
+    dd k′ im e = by (k′ ≟ k)
       where
         by : Dec (k′ ≡ k) → RecDef (memory s') k′
         by (yes refl) = lt , w , at-rec
-        by (no ne)    = mkeep-dead corr sm k′ (trans (sym (gp-upd-other k k′ true (rdead (floc fs)) ne)) e)
+        by (no ne)    = mkeep-dead corr sm k′ im (trans (sym (gp-upd-other k k′ true (rdead (floc fs)) ne)) e)
     corr-clean : FlatCorr hv deadFlat s'
     corr-clean = record
       { gp-eq = mkeep-gp corr sm ; in1-eq = mkeep-in1 corr sm ; out-eq = mkeep-out corr sm
@@ -3063,9 +3433,76 @@ sim-store-rec-dead {hv} r k fs s s' {w} corr rg nok lt sm =
       ; dom-written = forget-dom-written hv (rec-cell k) (floc fs) (dom-written corr)
       ; dom-sized = dom-sized corr
       ; heap-eq = forget-heap-eq hv (rec-cell k) s s' (floc fs) sm live (dom-written corr) (heap-eq corr)
+      ; head-eq = λ on e → mkeep-head corr sm on (trans (sym (forget-miss-hl (heapMem (floc fs)) (rec-cell k) hd-cell (imk on))) e)
       ; lo-le = mkeep-lo-le corr sm
       ; stack-eq = windows-heap-store (rec-cell k) w live corr sm
       ; lim-eq = mkeep-lim corr sm (dom-above hv live) ; rdead-def = dd }
+
+------------------------------------------------------------------------
+-- D818: THE HEAD WORD WHERE THE ARCH KEEPS IT IN A REGISTER (`hd-on`): its store is a write of the role's register
+-- (`SetsRole … role-hd`), memory untouched; written, the register holds the word's encoding; unwritten (D769),
+-- some word, the abstract word forgotten and marked dead
+------------------------------------------------------------------------
+sim-store-rec-hd : {hv : HeapView} (r : AbstractReg) (fs : FlatState) (s s' : State) → FlatCorr hv fs s → T hd-on
+  → store-ok? r (p-rec hd-word) (floc fs) ≡ true
+  → reg-ok (regs (floc fs)) r ≡ true
+  → RecW hd-word
+  → writeLoc (floc fs) (AtDynamic hd-cell) (readReg (regs (floc fs)) r) ≡ writeLocToHeap (floc fs) hd-cell (readReg (regs (floc fs)) r)
+  → SetsRole s s' role-hd (enc-sv hv (readReg (regs (floc fs)) r))
+  → FlatCorr hv (flat-exec-instr (instr-store r (p-rec hd-word)) [] fs) s'
+sim-store-rec-hd {hv} r fs s s' corr on rg ok lt guard st =
+  subst (λ z → FlatCorr hv z s') (sym reduces) corr-clean
+  where
+    v = readReg (regs (floc fs)) r
+    live = rec-dom hv hd-word lt
+    cleanFlat : FlatState
+    cleanFlat = record fs { floc = writeLocToHeap (floc fs) hd-cell v ; fpc = suc (fpc fs) }
+    floc-eq : ExecFinal.rec-store {FS} hd-word (rec-gate (falloc fs) hd-word) (reg-ok (regs (floc fs)) r) v (floc fs) ≡ writeLocToHeap (floc fs) hd-cell v
+    floc-eq = trans (cong (λ b → ExecFinal.rec-store {FS} hd-word (rec-gate (falloc fs) hd-word) b v (floc fs)) ok)
+                (trans (cong (λ m → exec-store-via-resolved m v (floc fs)) (rec-gate-open hv corr hd-word)) guard)
+    reduces : flat-exec-instr (instr-store r (p-rec hd-word)) [] fs ≡ cleanFlat
+    reduces = trans (store-go r (p-rec hd-word) fs rg) (cong (λ fl → record fs { floc = fl ; fpc = suc (fpc fs) }) floc-eq)
+    corr-clean : FlatCorr hv cleanFlat s'
+    corr-clean = record
+      { gp-eq = keep-gp corr st (λ i ()) ; in1-eq = keep-in1 corr st (λ ()) ; out-eq = keep-out corr st (λ ())
+      ; clos-eq = keep-clos corr st (λ ()) ; halt-eq = keep-halt corr st ; sp-eq = keep-sp corr st (λ ())
+      ; frontier-eq = keep-heap-reg corr st (λ ()) ; dom-fresh = dom-fresh corr
+      ; dom-written = store-dom-written hv hd-cell v (floc fs) live (dom-written corr)
+      ; dom-sized = dom-sized corr
+      ; heap-eq = λ hl im e → keep-heap corr st hl im (trans (sym (write-miss-hl (heapMem (floc fs)) hd-cell v hl (λ q → im on (sym q)))) e)
+      ; head-eq = λ _ e → trans (at-role st) (cong (enc-sv hv) (just-inj (trans (sym (write-hit-hl (heapMem (floc fs)) hd-cell v)) e)))
+      ; lo-le = keep-lo-le corr st (λ ()) ; stack-eq = keep-stack corr st ; lim-eq = keep-lim corr st
+      ; rdead-def = keep-dead corr st }
+
+sim-store-rec-hd-dead : {hv : HeapView} (r : AbstractReg) (fs : FlatState) (s s' : State) {w : Word} → FlatCorr hv fs s → T hd-on
+  → store-ok? r (p-rec hd-word) (floc fs) ≡ true
+  → reg-ok (regs (floc fs)) r ≡ false
+  → SetsRole s s' role-hd w
+  → FlatCorr hv (flat-exec-instr (instr-store r (p-rec hd-word)) [] fs) s'
+sim-store-rec-hd-dead {hv} r fs s s' {w} corr on rg nok st =
+  subst (λ z → FlatCorr hv z s') (sym reduces) corr-clean
+  where
+    k = hd-word
+    v = readReg (regs (floc fs)) r
+    deadFlat : FlatState
+    deadFlat = record fs { floc = record (floc fs) { heapMem = forgetHeapMem (heapMem (floc fs)) hd-cell ; rdead = gp-upd k true (rdead (floc fs)) } ; fpc = suc (fpc fs) }
+    floc-eq : ExecFinal.rec-store {FS} k (rec-gate (falloc fs) k) (reg-ok (regs (floc fs)) r) v (floc fs) ≡ floc deadFlat
+    floc-eq = trans (cong (λ b → ExecFinal.rec-store {FS} k (rec-gate (falloc fs) k) b v (floc fs)) nok)
+                    (cong (λ m → rec-forget k m (floc fs)) (rec-gate-open hv corr k))
+    reduces : flat-exec-instr (instr-store r (p-rec k)) [] fs ≡ deadFlat
+    reduces = trans (store-go r (p-rec k) fs rg) (cong (λ fl → record fs { floc = fl ; fpc = suc (fpc fs) }) floc-eq)
+    corr-clean : FlatCorr hv deadFlat s'
+    corr-clean = record
+      { gp-eq = keep-gp corr st (λ i ()) ; in1-eq = keep-in1 corr st (λ ()) ; out-eq = keep-out corr st (λ ())
+      ; clos-eq = keep-clos corr st (λ ()) ; halt-eq = keep-halt corr st ; sp-eq = keep-sp corr st (λ ())
+      ; frontier-eq = keep-heap-reg corr st (λ ()) ; dom-fresh = dom-fresh corr
+      ; dom-written = forget-dom-written hv hd-cell (floc fs) (dom-written corr)
+      ; dom-sized = dom-sized corr
+      ; heap-eq = λ hl im e → keep-heap corr st hl im (trans (sym (forget-miss-hl (heapMem (floc fs)) hd-cell hl (λ q → im on (sym q)))) e)
+      ; head-eq = λ _ e → ⊥-elim (nothing≢just (trans (sym (forget-hit-hl (heapMem (floc fs)) hd-cell)) e))
+      ; lo-le = keep-lo-le corr st (λ ()) ; stack-eq = keep-stack corr st ; lim-eq = keep-lim corr st
+      ; rdead-def = λ k′ im e → keep-dead corr st k′ im
+                      (trans (sym (gp-upd-other k k′ true (rdead (floc fs)) (λ q → im on (cong (heap-loc (mkHeapRef 0)) q)))) e) }
 
 ------------------------------------------------------------------------
 -- ★ D642: THE CHAIN FREE KEEPS THE CORRESPONDENCE. A chain free that did not
@@ -3075,10 +3512,10 @@ sim-store-rec-dead {hv} r k fs s s' {w} corr rg nok lt sm =
 -- (`chain-heap`): a cell it leaves is one it was given. Its code is none, so the
 -- machine state is the one before.
 ------------------------------------------------------------------------
-chain-corr : ∀ {hv : HeapView} {fs : FlatState} {s : State} n → FlatCorr hv fs s
-           → LocState.faulted (floc (straight-go (instr-free-chain n) fs)) ≡ false
-           → FlatCorr hv (straight-go (instr-free-chain n) fs) s
-chain-corr {hv} {fs} {s} n corr nf = record
+chain-corr : ∀ {hv : HeapView} {fs : FlatState} {s : State} n {cf cl} → FlatCorr hv fs s
+           → LocState.faulted (floc (straight-go (instr-free-chain n cf cl) fs)) ≡ false
+           → FlatCorr hv (straight-go (instr-free-chain n cf cl) fs) s
+chain-corr {hv} {fs} {s} n {cf} {cl} corr nf = record
   { in1-eq = λ ok → trans (in1-eq corr (subst (λ R → reg-ok R Input1 ≡ true) r-eq ok)) (cong (λ R → enc-sv hv (readReg R Input1)) (sym r-eq))
   ; out-eq = λ ok → trans (out-eq corr (subst (λ R → reg-ok R Output ≡ true) r-eq ok)) (cong (λ R → enc-sv hv (readReg R Output)) (sym r-eq))
   ; gp-eq = λ i re ok → trans (gp-eq corr i re (subst (λ R → reg-ok R (Gp i) ≡ true) r-eq ok))
@@ -3090,17 +3527,18 @@ chain-corr {hv} {fs} {s} n corr nf = record
   ; dom-fresh = λ {hl} d → subst (λ a → ref-id (heap-ref hl) < next-heap-ref a) (sym a-eq) (dom-fresh corr d)
   ; dom-written = λ hl e → dom-written corr hl (AbstractExec.chain-heap {FS} n N O I (floc fs) al hl e)
   ; dom-sized = λ hl b → dom-sized corr hl (subst (λ a → heap-offset hl < block-size a (ref-id (heap-ref hl))) a-eq b)
-  ; heap-eq = λ hl e → heap-eq corr hl (AbstractExec.chain-heap {FS} n N O I (floc fs) al hl e)
+  ; heap-eq = λ hl im e → heap-eq corr hl im (AbstractExec.chain-heap {FS} n N O I (floc fs) al hl e)
+  ; head-eq = λ on e → head-eq corr on (AbstractExec.chain-heap {FS} n N O I (floc fs) al hd-cell e)
   ; lo-le = lo-le corr
   ; lim-eq = lim-eq corr
-  ; rdead-def = λ k e → rdead-def corr k (trans (sym (cong (λ f → f k) rd-eq)) e)
+  ; rdead-def = λ k im e → rdead-def corr k im (trans (sym (cong (λ f → f k) rd-eq)) e)
   ; stack-eq = subst₂ (λ m fr → StackWindows (amap hv) (memory s) m (lo hv) fr) (sym st-eq) (cong frames-of (sym a-eq)) (stack-eq corr)
   }
   where
     al = falloc fs
     N = next-heap-ref al
-    O = readReg (regs (floc fs)) Output
-    I = readReg (regs (floc fs)) Input1
+    O = readReg (regs (floc fs)) cf
+    I = readReg (regs (floc fs)) cl
     r-eq : regs (proj₁ (AbstractExec.chainFree {FS} n N O I (floc fs) al)) ≡ regs (floc fs)
     r-eq = AbstractExec.chain-keeps {FS} regs (λ _ _ → refl) (λ _ → refl) n N O I (floc fs) al
     st-eq : stackMem (proj₁ (AbstractExec.chainFree {FS} n N O I (floc fs) al)) ≡ stackMem (floc fs)

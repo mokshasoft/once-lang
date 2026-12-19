@@ -37,6 +37,7 @@ open import Once.IR.Semantics.Trace using (FFIAnswers)
 open import Once.LinCore.Core.FlatTypes using (Base; ⟦_⟧b; Lit)
 open import Once.CCC.FrameSemantics using (FrameSemantics)
 open import Once.CCC.Machine.SMCore
+open import Once.CCC.Machine.SavedFrames using (savedOf)
 
 module Once.LinCore.VCode.Sim.Step.NodeInNullNil
   (fmt : TargetNum) (ans : FFIAnswers)
@@ -57,6 +58,7 @@ open import Once.LinCore.Words fmt ans bw using (module Rel)
 open import Once.LinCore.VCode.Sim.Words fmt ans bw using (module VRelW; ordW; lastW; initW)
 open import Once.LinCore.VCode.Syntax fmt using (VFun; VCode; brt; jmp; vtag; valloc; _⨾_; module Machine; module Step)
 open import Once.LinCore.VCode.Compile.Lower fmt bw
+open import Once.LinCore.VCode.Compile.NullKeys fmt bw using (null-inv)
 open import Once.LinCore.VCode.Lowering.BlocksGrow fmt bw using (Fin; module G; bAt; grows-same; freshN-≤)
 open import Once.LinCore.VCode.Lowering.PointLowering fmt bw
 open import Once.LinCore.VCode.Sim.TopOperandOwned fmt ans bw using (Inj)
@@ -77,25 +79,6 @@ import Once.LinCore.VCode.Sim.Step.LoopEntry
 import Once.LinCore.VCode.Trace.Residue
 import Once.LinCore.VCode.Trace.Straight
 open import Data.Unit.Base using (tt)
-
-------------------------------------------------------------------------
--- a null-nil layout is a `Kone ⊕f G` layer's
-------------------------------------------------------------------------
-
-null-inv : ∀ F → muLay F ≡ lay-null → Σ LF λ G → F ≡ Kone ⊕f G
-null-inv Idf ()
-null-inv Kone ()
-null-inv Kzero ()
-null-inv (Kb b) ()
-null-inv (Kμ F) ()
-null-inv (F ⊗f G) ()
-null-inv (Kone ⊕f G) _ = G , refl
-null-inv (Idf ⊕f G) ()
-null-inv (Kzero ⊕f G) ()
-null-inv (Kb b ⊕f G) ()
-null-inv (Kμ F ⊕f G) ()
-null-inv ((F ⊕f F′) ⊕f G) ()
-null-inv ((F ⊗f F′) ⊕f G) ()
 
 -- ★ a placement grown at `j` with no cell (0) stays one-to-one on the held ids and `j`
 ext-inj0 : ∀ {θ : Id → ℕ} {h} j → Inj θ h → Inj (ext θ j 0) (λ i → h i + δ j i)
@@ -489,7 +472,7 @@ module SIN {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
         ; v-kr   = kr-frame fm (allR-map OFw r HR) (kr-grow gr (allR-map AGw r HR) kr)
         ; v-run  = h₂ }
       FO : FrameOK σ₄
-      FO = subst (λ a → Ctr a × AllocState.frame-slots a ≡ VState.frame σ × SavedOK (AllocState.saved-frames a) (VState.stack σ)) (sym ALL)
+      FO = subst (λ a → Ctr a × AllocState.frame-slots a ≡ VState.frame σ × SavedOK (savedOf a) (VState.stack σ)) (sym ALL)
              ( (s≤s z≤n , λ x le → proj₂ (proj₁ fok) x (Data.Nat.Properties.≤-trans (Data.Nat.Properties.n≤1+n nx) le))
              , proj₁ (proj₂ fok) , proj₂ (proj₂ fok))
 

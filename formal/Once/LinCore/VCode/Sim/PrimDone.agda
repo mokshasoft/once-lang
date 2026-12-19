@@ -20,8 +20,9 @@ module Once.LinCore.VCode.Sim.PrimDone
   (bw : Base → ℕ)
   where
 
-open import Once.LinCore.Core.Syntax fmt using (Tm; One; _⊗t_; Gd; lid; _∘l_; _⊗l_; ρl; ρl⁻; lul; lul⁻; lassoc; lassoc⁻; lswap; dup; drop; linl; linr; lcase; lzero; ldist; lIn; lOutμ; lcata; lclo; lapp; lend; blift; bfst; bsnd; bcaseE; bout; bcopy; bapp; llam; llamω; lev; bev; llamωᶜ; levω; lunf; lout; lconst; lop; liter)
+open import Once.LinCore.Core.Syntax fmt using (Tm; One; _⊗t_; _⊕t_; Gd; lid; _∘l_; _⊗l_; ρl; ρl⁻; lul; lul⁻; lassoc; lassoc⁻; lswap; dup; drop; linl; linr; lcase; lzero; ldist; lIn; lOutμ; lcata; lclo; lapp; lend; blift; bfst; bsnd; bcaseE; bout; bcopy; bapp; llam; llamω; lev; bev; llamωᶜ; levω; lunf; lout; lconst; lop; liter)
 open import Once.LinCore.VCode.Compile.Lower fmt bw using (MuLay; muLay; lay-cell; lay-null)
+open import Once.LinCore.Core.BoolSwap fmt using (SwapV; sw; nsw; swapV; bswap; is-inr; is-inl)
 
 -- ★ the prims whose code step is proved: a node built in a tagged cell (D730), a sum built (D731), a literal (D732), a node taken apart (D733), a header cell: closures and an unfold (D734)
 data PrimDone {Γ} : ∀ {E A B} → Tm Γ E A B → Set where
@@ -35,6 +36,8 @@ data PrimDone {Γ} : ∀ {E A B} → Tm Γ E A B → Set where
   d-lamωᶜ : ∀ {g X A B E} {b₀ : Tm Γ One (X ⊗t A) B} {γ : Gd g b₀} → PrimDone (llamωᶜ {E = E} b₀ γ)
   d-unf   : ∀ {F S E} → PrimDone (lunf {F = F} {S} {E})
   d-op    : ∀ {s E} → PrimDone (lop s {E})
+  -- Bool's braiding: one tag flipped (`vz`)
+  d-bsw   : ∀ {E} → PrimDone (bswap {Γ} {E})
 
 private
   null≢cell : lay-null ≡ lay-cell → ⊥
@@ -43,6 +46,14 @@ private
   inD : ∀ {Γ F₁ E} (l : MuLay) → muLay F₁ ≡ l → Dec (PrimDone {Γ} (lIn {F = F₁} {E}))
   inD lay-cell q = yes (cell-in q)
   inD lay-null q = no (λ { (cell-in p) → null≢cell (trans (sym q) p) })
+
+  nsw≢sw : ∀ {Γ E} {f g : Tm Γ E One (One ⊕t One)} {i j} → nsw {f = f} {g = g} ≡ sw i j → ⊥
+  nsw≢sw ()
+
+  -- the case is done exactly when it is Bool's braiding (the view `swapV`)
+  caseD : ∀ {Γ E A B C} {f : Tm Γ E A C} {g : Tm Γ E B C} (s : SwapV f g) → s ≡ swapV f g → Dec (PrimDone (lcase f g))
+  caseD (sw is-inr is-inl) _ = yes d-bsw
+  caseD nsw q = no (λ { d-bsw → nsw≢sw q })
 
   outD : ∀ {Γ F₁ E} (l : MuLay) → muLay F₁ ≡ l → Dec (PrimDone {Γ} (lOutμ {F = F₁} {E}))
   outD lay-cell q = yes (cell-out q)
@@ -64,7 +75,7 @@ primDone? dup = no λ ()
 primDone? drop = no λ ()
 primDone? linl = yes d-inl
 primDone? linr = yes d-inr
-primDone? (lcase _ _) = no λ ()
+primDone? (lcase f g) = caseD (swapV f g) refl
 primDone? lzero = no λ ()
 primDone? ldist = no λ ()
 primDone? (lOutμ {F = F₁}) = outD (muLay F₁) refl

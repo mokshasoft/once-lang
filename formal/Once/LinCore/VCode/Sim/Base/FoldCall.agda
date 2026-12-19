@@ -39,7 +39,7 @@ open import Once.LinCore.CoreOpt.Recognise.Monoid fmt using (monoidFold?; mfold;
 open import Once.LinCore.Image.Machine fmt bw using (Codeᴵ; _⨾_; call; kfold; kbfold; bsig; Key; BSig; _⊳_)
 open import Once.SourcePath using (SrcPath)
 open BSig using (top; dom; cod)
-open import Once.LinCore.VCode.Sim.Base.WhichCall fmt ans bw using (SumKey; NotSum; sk; ck; sn; lk; lo; ln; sum?)
+open import Once.LinCore.VCode.Sim.Base.WhichCall fmt ans bw using (SumKey; NotSum; sk; ck; sn; lk; lo; ln; sum?; ArmKey; NotArm; arm?)
 open import Once.LinCore.CoreOpt.Recognise.Verdict fmt using (lentRead)
 open import Once.LinCore.Image.Run fmt ans bw using (Ret; StepI)
 open import Once.LinCore.Image.Simulation fmt ans bw using (loops)
@@ -206,21 +206,25 @@ module SM {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
       call-dec : ∀ {σ′ : BSig} {Es S U′} {κ : Key σ′} {k : Codeᴵ (top σ′ ⊳ Es ∣ cod σ′ ∷ S) U′} {r : Ret U′ T₀}
                    {es : Slots (top σ′ ⊳ Es)} {a : MV (dom σ′)} {os : Stk S} {n σ h k₀}
                → SumKey κ ⊎ NotSum κ
-               → (NotSum κ → Land (StepI.i-call {κ = κ} {k = k} {r = r} {es = es} {a = a} {os = os} {n = n}) σ k₀)
+               → (ArmKey κ → Land (StepI.i-call {κ = κ} {k = k} {r = r} {es = es} {a = a} {os = os} {n = n}) σ k₀) → (NotSum κ → NotArm κ → Land (StepI.i-call {κ = κ} {k = k} {r = r} {es = es} {a = a} {os = os} {n = n}) σ k₀)
                → InvI (es ∥ a ∷ˢ os) r n h → CIn (call κ ⨾ k) → BaseR (call κ ⨾ k) r (es ∥ a ∷ˢ os) n σ k₀
                → Land (StepI.i-call {κ = κ} {k = k} {r = r} {es = es} {a = a} {os = os} {n = n}) σ k₀
-      call-dec (inj₁ (sk q)) owe inv C b = land-sum q StepI.i-call inv C b
-      call-dec (inj₁ (ck q)) owe inv C b = land-case q StepI.i-call inv C b
-      call-dec (inj₁ (sn q)) owe inv C b = land-snat q StepI.i-call inv C b
-      call-dec (inj₁ (lk q)) owe inv C b = land-lent q StepI.i-call inv C b
-      call-dec (inj₁ (lo q)) owe inv C b = land-lop q StepI.i-call inv C b
-      call-dec (inj₁ (ln q)) owe inv C b = land-lnat q StepI.i-call inv C b
-      call-dec (inj₂ ns)     owe inv C b = owe ns
+      call-dec (inj₁ (sk q)) arm owe inv C b = land-sum q StepI.i-call inv C b
+      call-dec (inj₁ (ck q)) arm owe inv C b = land-case q StepI.i-call inv C b
+      call-dec (inj₁ (sn q)) arm owe inv C b = land-snat q StepI.i-call inv C b
+      call-dec (inj₁ (lk q)) arm owe inv C b = land-lent q StepI.i-call inv C b
+      call-dec (inj₁ (lo q)) arm owe inv C b = land-lop q StepI.i-call inv C b
+      call-dec (inj₁ (ln q)) arm owe inv C b = land-lnat q StepI.i-call inv C b
+      call-dec {κ = κ} (inj₂ ns) arm owe inv C b = by (arm? κ)
+        where
+          by : ArmKey κ ⊎ NotArm κ → _
+          by (inj₁ a)  = arm a
+          by (inj₂ na) = owe ns na
 
-    -- ★ step₀'s case at any call: a recognised sum fold's runs the arm, any other call's owed
+    -- ★ step₀'s case at any call: a recognised sum fold's runs the arm, another arm's and any other call's owed
     land-call : ∀ {σ′ : BSig} {Es S U′} {κ : Key σ′} {k : Codeᴵ (top σ′ ⊳ Es ∣ cod σ′ ∷ S) U′} {r : Ret U′ T₀}
                   {es : Slots (top σ′ ⊳ Es)} {a : MV (dom σ′)} {os : Stk S} {n σ h k₀}
-              → (NotSum κ → Land (StepI.i-call {κ = κ} {k = k} {r = r} {es = es} {a = a} {os = os} {n = n}) σ k₀)
+              → (ArmKey κ → Land (StepI.i-call {κ = κ} {k = k} {r = r} {es = es} {a = a} {os = os} {n = n}) σ k₀) → (NotSum κ → NotArm κ → Land (StepI.i-call {κ = κ} {k = k} {r = r} {es = es} {a = a} {os = os} {n = n}) σ k₀)
               → InvI (es ∥ a ∷ˢ os) r n h → CIn (call κ ⨾ k) → BaseR (call κ ⨾ k) r (es ∥ a ∷ˢ os) n σ k₀
               → Land (StepI.i-call {κ = κ} {k = k} {r = r} {es = es} {a = a} {os = os} {n = n}) σ k₀
     land-call {κ = κ} = call-dec (sum? κ)

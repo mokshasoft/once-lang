@@ -32,12 +32,15 @@ module Once.Adequacy.ArchCorrectness.FlatCore.RunLow (o : CanonicalName)
 
 open import Data.Empty using (⊥; ⊥-elim)
 open import Data.Bool.Base using (true; false)
+import Data.Bool
 open import Data.Maybe.Base using (just; nothing)
 open import Data.Maybe.Properties using (just-injective)
 open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.Sum using (inj₁; inj₂)
 import Data.Sum
+open import Once.CCC.Machine.FnCall using (FnCall; fc-fn; fc-top)
 open import Once.CCC.Machine.SMCore
+import Once.Arith.CmpOp
 open import Once.CCC.Label using (LabelId; EntryId; e-fn; e-thunk)
 open import Once.CCC.Machine.Flat
 open FlatMachine {FS}
@@ -150,7 +153,8 @@ open import Data.Nat using (_<_)
 open import Once.Type using (fits-int)
 open import Once.CCC.Machine.FlatStoreWF FS using (FlatWF)
 open import Once.CCC.Machine.FlatPtrBounds FS using (PtrBoundsWF)
-open import Once.CCC.Machine.FrameFree using (ImageI)
+open import Data.Unit.Base using (tt)
+open import Once.CCC.Machine.FrameFree using (ImageI; CoveredI)
 open import Once.CCC.Machine.TagBound using (tagW-<)
 open import Once.CCC.Machine.InstrSlot using (slot-of)
 open AllocState using (frame-slots; saved-frames; block-size; current-frame)
@@ -280,10 +284,37 @@ branch-tag-scrutinee-wf prog fs m =
 -- D641: the register branch of the run passed its register check and tests a
 -- tag cell (only its not faulting: `RunWF.branch-reg-ok`)
 branch-reg-wf : ∀ prog (fs : FlatState) r z m → RunLow prog fs → LocState.halted (floc fs) ≡ false
-              → fetch prog (fpc fs) ≡ just (instr-ctrl (c-branch-reg r z m))
+              → fetch prog (fpc fs) ≡ just (instr-ctrl (c-branch-reg (cd-tag r) z m))
               → (regRd (floc fs) r ≡ true) × RW.TagCell (readReg (LocState.regs (floc fs)) r)
 branch-reg-wf prog fs r z m run h ftq =
-  RW.branch-reg-ok prog fs m z (regRd (floc fs) r) (readReg (LocState.regs (floc fs)) r) (step-ok prog fs (instr-ctrl (c-branch-reg r z m)) run h ftq)
+  RW.branch-reg-ok prog fs m z (regRd (floc fs) r) (readReg (LocState.regs (floc fs)) r) (step-ok prog fs (instr-ctrl (c-branch-reg (cd-tag r) z m)) run h ftq)
+
+-- (plan 0.159 C13) the branch on a cell's word, of the run (`RunWF.branch-mem-ok`)
+branch-mem-wf : ∀ prog (fs : FlatState) r k z m → RunLow prog fs → LocState.halted (floc fs) ≡ false
+              → fetch prog (fpc fs) ≡ just (instr-ctrl (c-branch-reg (cd-mem r k) z m))
+              → (FlatMachine.opnds-gated {FS} (falloc fs) (floc fs) (ro-at r k ∷ []) ≡ true)
+                × Σ (StoredValue FS) λ v → (opndWord (floc fs) (ro-at r k) ≡ just v) × RW.TagCell v
+branch-mem-wf prog fs r k z m run h ftq =
+  RW.branch-mem-ok prog fs m z (FlatMachine.opnds-gated {FS} (falloc fs) (floc fs) (ro-at r k ∷ [])) (opndWord (floc fs) (ro-at r k))
+    (step-ok prog fs (instr-ctrl (c-branch-reg (cd-mem r k) z m)) run h ftq)
+
+-- (plan 0.165 C1) the compare-and-branch of the run: its words `Int`s (`RunWF.branch-cmp-ok`)
+branch-cmp-wf : ∀ prog (fs : FlatState) o r x z m → RunLow prog fs → LocState.halted (floc fs) ≡ false
+              → fetch prog (fpc fs) ≡ just (instr-ctrl (c-branch-reg (cd-cmp o r x) z m))
+              → (FlatMachine.opnds-gated {FS} (falloc fs) (floc fs) (x ∷ []) Data.Bool.∧ FlatMachine.opnds-fit {FS} (FrameSemantics.fs-memop FS) (x ∷ []) ≡ true)
+                × (regRd (floc fs) r ≡ true) × Σ ℕ λ a → Σ ℕ λ y → RW.IntW (readReg (LocState.regs (floc fs)) r) a × (opndWord (floc fs) x ≡ just (SV-Lit fits-int y))
+branch-cmp-wf prog fs o r x z m run h ftq =
+  RW.branch-cmp-ok prog fs m z o (FlatMachine.opnds-gated {FS} (falloc fs) (floc fs) (x ∷ []) Data.Bool.∧ FlatMachine.opnds-fit {FS} (FrameSemantics.fs-memop FS) (x ∷ []))
+    (regRd (floc fs) r) (readReg (LocState.regs (floc fs)) r) (opndWord (floc fs) x)
+    (step-ok prog fs (instr-ctrl (c-branch-reg (cd-cmp o r x) z m)) run h ftq)
+
+-- (decision B) the compare with 0 of the run (`RunWF.branch-zf-wf`)
+branch-zf-wf : ∀ prog (fs : FlatState) r z m → RunLow prog fs → LocState.halted (floc fs) ≡ false
+             → fetch prog (fpc fs) ≡ just (instr-ctrl (c-branch-reg (cd-zf r) z m))
+             → (regRd (floc fs) r ≡ true) × Σ ℕ λ a → Σ ℕ λ y → RW.IntW (readReg (LocState.regs (floc fs)) r) a × (opndWord (floc fs) (ro-lit 0) ≡ just (SV-Lit fits-int y))
+branch-zf-wf prog fs r z m run h ftq =
+  proj₂ (RW.branch-cmp-ok prog fs m z Once.Arith.CmpOp.c-eq true (regRd (floc fs) r) (readReg (LocState.regs (floc fs)) r) (opndWord (floc fs) (ro-lit 0))
+           (step-ok prog fs (instr-ctrl (c-branch-reg (cd-zf r) z m)) run h ftq))
 
 -- plan 0.123 B.4 α: the offset forms' sites
 load-at-target-ptr : ∀ prog (fs : FlatState) (r′ r : AbstractReg) (k : ℕ) → RunLow prog fs → LocState.halted (floc fs) ≡ false
@@ -434,6 +465,18 @@ ret-budget-matches : ∀ prog (fs : FlatState) (b : ℕ) → RunLow prog fs → 
                    → b ≡ frame-slots (falloc fs)
 ret-budget-matches prog fs b r h f = proj₂ (ret-ok b fs (step-ok prog fs _ r h f))
 
+-- …and the frame in force is a call's, no pushed word's (plan 0.159)
+ret-by-call : ∀ prog (fs : FlatState) (b : ℕ) → RunLow prog fs → LocState.halted (floc fs) ≡ false
+            → fetch prog (fpc fs) ≡ just (instr-ctrl (c-ret b)) → FlatMachine.by-call {FS} (AllocState.marks (falloc fs)) ≡ true
+ret-by-call prog fs b r h f = go (FlatMachine.retView {FS} b fs)
+  where
+    t≢f : true ≡ false → ⊥
+    t≢f ()
+
+    go : FlatMachine.RetPost {FS} b fs → FlatMachine.by-call {FS} (AllocState.marks (falloc fs)) ≡ true
+    go (FlatMachine.rp-ret _ _ _ ce _ _) = ce
+    go (FlatMachine.rp-fault e)          = ⊥-elim (t≢f (trans (sym (cong (λ z → LocState.faulted (floc z)) e)) (step-ok prog fs _ r h f)))
+
 -- a pending link means a call just happened, and the base run says so at every
 -- instruction that is not an entry; a check is never one either
 run-link-nothing : ∀ prog (fs : FlatState) → RunLow prog fs → ∀ {i : AbstractInstr}
@@ -451,16 +494,13 @@ run-link-nothing .(room-checks src) .(L.lift src fs₀ p) (mkRunLow src fs₀ p 
 ret-saved : ∀ prog (fs : FlatState) → RunLow prog fs → ∀ rpc rest → fret fs ≡ rpc ∷ rest
           → Σ Frame (λ f₀ → Σ ℕ (λ b₀ → Σ (List (Frame × ℕ)) (λ frs → saved-frames (falloc fs) ≡ (f₀ , b₀) ∷ frs)))
 ret-saved .(room-checks src) .(L.lift src fs₀ p) (mkRunLow src fs₀ p refl r refl pc) rpc rest req
-  = go (fret fs₀) refl (RW.FrameWF.fw-stack (RW.run-frame-wf-at src fs₀ r)) req
+  = go refl (RW.FrameWF.fw-stack (RW.run-frame-wf-at src fs₀ r)) req
   where
-    go : ∀ (rs : List ℕ) → fret fs₀ ≡ rs → RW.RetMatch src (saved-frames (falloc fs₀)) (fret fs₀)
-       → map (L.ret-map src) rs ≡ rpc ∷ rest
-       → Σ Frame (λ f₀ → Σ ℕ (λ b₀ → Σ (List (Frame × ℕ)) (λ frs → saved-frames (falloc fs₀) ≡ (f₀ , b₀) ∷ frs)))
-    go (x ∷ xs) e rm _ = cons (saved-frames (falloc fs₀)) refl (subst (RW.RetMatch src (saved-frames (falloc fs₀))) e rm)
-      where
-        cons : ∀ (frs′ : List (Frame × ℕ)) → saved-frames (falloc fs₀) ≡ frs′ → RW.RetMatch src frs′ (x ∷ xs)
-             → Σ Frame (λ f₀ → Σ ℕ (λ b₀ → Σ (List (Frame × ℕ)) (λ frs → saved-frames (falloc fs₀) ≡ (f₀ , b₀) ∷ frs)))
-        cons .((_ , _) ∷ _) e′ (RW.rm-∷ _ _) = _ , _ , _ , e′
+    go : ∀ {frs ms rs} → saved-frames (falloc fs₀) ≡ frs → RW.RetMatch src frs ms rs → map (L.ret-map src) rs ≡ rpc ∷ rest
+       → Σ Frame (λ f₀ → Σ ℕ (λ b₀ → Σ (List (Frame × ℕ)) (λ frs′ → saved-frames (falloc fs₀) ≡ (f₀ , b₀) ∷ frs′)))
+    go e (RW.rm-∷ _ _) _ = _ , _ , _ , e
+    go e (RW.rm-w _)   _ = _ , _ , _ , e
+    go e RW.rm-[]      ()
 
 -- the emitter's fences: what an image instruction may be (a check is one)
 frame-op-absurd : ∀ prog (fs : FlatState) (i : AbstractInstr) → RunLow prog fs
@@ -470,6 +510,16 @@ frame-op-absurd .(room-checks src) .(L.lift src fs₀ p) i (mkRunLow src fs₀ p
 ... | at-check k e _ = ⊥-elim (nr k e)
 ... | at-image y _ fy ey =
   subst ImageI ey (subst (λ X → X) (sym (re-inv ImageI (λ _ _ _ → refl) (rsv-of src) y)) (RW.frame-op-absurd src fs₀ y (run-emitted r) fy))
+
+-- (plan 0.159 P1) …one the arch layer covers: no push, no free list a loop holds
+covered-at : ∀ prog (fs : FlatState) (i : AbstractInstr) → RunLow prog fs → fetch prog (fpc fs) ≡ just i → CoveredI i
+covered-at .(room-checks src) .(L.lift src fs₀ p) i (mkRunLow src fs₀ p refl r refl pc) f = go (low-view src fs₀ p pc f)
+  where
+    go : LowView src fs₀ p i → CoveredI i
+    go (at-check k refl _) = tt
+    go (at-image y _ fy ey) =
+      subst CoveredI ey (subst (λ X → X) (sym (re-inv CoveredI (λ _ _ _ → refl) (rsv-of src) y))
+        (fetch-All {prog = src} {k = fpc fs₀} (Emitted.em-covered (run-emitted r)) fy))
 
 -- a slot an instruction names is in the frame: the machine's slot gate (B1.7b)
 slot-read-in-frame : ∀ prog (fs : FlatState) (slot : Slot) (i : AbstractInstr) → RunLow prog fs
@@ -495,14 +545,16 @@ run-ptr-bounds : ∀ prog (fs : FlatState) → RunLow prog fs → PtrBoundsWF fs
 run-ptr-bounds .(room-checks src) .(L.lift src fs₀ p) (mkRunLow src fs₀ p refl r refl pc) = RW.run-ptr-bounds src fs₀ r
 
 -- a direct call resolves (the entry scan commutes with the map)
-emitted-call-fn-resolves : ∀ prog (fs : FlatState) (f : CN) → RunLow prog fs
-                         → fetch prog (fpc fs) ≡ just (instr-ctrl (c-call-fn f))
+emitted-call-fn-resolves : ∀ prog (fs : FlatState) {i} (f : CN) → FnCall i f → RunLow prog fs
+                         → fetch prog (fpc fs) ≡ just i
                          → Σ ℕ (λ j → find-fn prog f ≡ just j)
-emitted-call-fn-resolves .(room-checks src) .(L.lift src fs₀ p) f (mkRunLow src fs₀ p refl r refl pc) ft
-  with low-view src fs₀ p pc ft
-... | at-check k () _
-... | at-image _ _ fy ey with RW.emitted-call-fn-resolves src fs₀ f r (image-at {src} {fs₀} fy ey (λ _ _ ()))
-...   | j , e = φ src j , trans (find-entry-room src (e-fn f)) (cong (mmap (φ src)) e)
+emitted-call-fn-resolves .(room-checks src) .(L.lift src fs₀ p) {i} f c (mkRunLow src fs₀ p refl r refl pc) ft = at c (low-view src fs₀ p pc ft)
+  where
+    up : Σ ℕ (λ j → find-fn src f ≡ just j) → Σ ℕ (λ j → find-fn (room-checks src) f ≡ just j)
+    up (j , e) = φ src j , trans (find-entry-room src (e-fn f)) (cong (mmap (φ src)) e)
+    at : FnCall i f → LowView src fs₀ p i → Σ ℕ (λ j → find-fn (room-checks src) f ≡ just j)
+    at fc-fn  (at-image _ _ fy ey) = up (RW.emitted-call-fn-resolves src fs₀ f fc-fn r (image-at {src} {fs₀} fy ey (λ _ _ ())))
+    at fc-top (at-image _ _ fy ey) = up (RW.emitted-call-fn-resolves src fs₀ f fc-top r (image-at {src} {fs₀} fy ey (λ _ _ ())))
 
 -- …and a closure call's shape: the machine's gate too (`Flat.call-ok`)
 call-site-shape : ∀ prog (fs : FlatState) → RunLow prog fs → LocState.halted (floc fs) ≡ false
@@ -576,13 +628,15 @@ low-step-image .(room-checks src) .(RoomSim.lift {FS} src fs₀ p) i (mkRunLow s
 ret-lands-check : ∀ prog (fs : FlatState) → RunLow prog fs → ∀ rpc rest → fret fs ≡ rpc ∷ rest
                 → Σ Room (λ k → fetch prog rpc ≡ just (instr-room k))
 ret-lands-check .(room-checks src) .(L.lift src fs₀ p) (mkRunLow src fs₀ p refl r refl pc) rpc rest req
-  = go (fret fs₀) (saved-frames (falloc fs₀)) (RW.FrameWF.fw-stack (RW.run-frame-wf-at src fs₀ r)) req
+  = go (RW.FrameWF.fw-stack (RW.run-frame-wf-at src fs₀ r)) req
   where
     open import Once.CCC.Codegen.RoomChecksFacts (FrameSemantics.fs-rooms FS) using (module NeedFacts)
     open NeedFacts {FS} using (boundary-next; call-boundary)
-    go : ∀ (rs : List ℕ) (frs : List (Frame × ℕ)) → RW.RetMatch src frs rs → map (L.ret-map src) rs ≡ rpc ∷ rest
+    go : ∀ {frs ms rs} → RW.RetMatch src frs ms rs → map (L.ret-map src) rs ≡ rpc ∷ rest
        → Σ Room (λ k → fetch (room-checks src) rpc ≡ just (instr-room k))
-    go .(_ ∷ _) .(_ ∷ _) (RW.rm-∷ (q , refl , c , fq , ci) _) e =
+    go RW.rm-[]     ()
+    go (RW.rm-w m)  e = go m e
+    go (RW.rm-∷ (q , refl , c , fq , ci) _) e =
       subst (λ z → Σ Room (λ k → fetch (room-checks src) z ≡ just (instr-room k))) (cong head′ e)
         (boundary-next src (φ src q) (trans (fetch-room src q) (cong (mmap (re (rsv-of src))) fq)) (trans (re-boundary? (rsv-of src) c) (call-boundary c ci)))
       where head′ : List ℕ → ℕ
@@ -647,7 +701,7 @@ private
           is-entry instr-call-closure ()
           is-entry (instr-sigop _) ()
           is-entry instr-save-closure-reg ()
-          is-entry (instr-alloc-heap _) ()
+          is-entry (instr-alloc-heap ar _) ()
           is-entry (instr-reg-op _) ()
           is-entry (instr-free-heap _) ()
           is-entry (instr-room _) ()

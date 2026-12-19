@@ -21,7 +21,7 @@ open import Data.List using ([]; _∷_; _++_)
 -- (decoupled from the dead compile-ir in CodeGen.Compile).
 import Once.CCC.Target.X86-64.CodeGen.Primitives as CompileX86-64
 
-open import Once.CCC.Target.X86-64.RegSigop using (rsigop-x86)
+open import Once.CCC.Target.X86-64.RegSigop using (rsigop-x86; ccOf)
 import Data.List
 
 open import Data.Product.Base using (_×_; _,_; proj₁; proj₂)
@@ -30,12 +30,13 @@ open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; cong)
 -- Import X86 syntax
 open import Data.Bool.Base using (Bool; true; false)
 open import Once.CCC.Target.X86-64.Syntax
-  using (Operand; base; base+disp; rip+label; rip+sym; reg; mem; imm; mov; lea; add; sub; sbb; cmp; push; pop; call; call-l; call-sym; ret; jmp; je; jne; test; label; jbe-fwd; local-1; jbe-fwd2; local-2; Program; slot-size; slots)
+  using (Operand; base; base+disp; rip+label; rip+sym; reg; mem; imm; mov; lea; add; sub; sbb; imul; cmp; push; pop; call; call-l; call-sym; ret; jmp; je; jne; jcc; Cc; cc-e; cc-ne; cc-l; cc-ge; cc-g; cc-le; test; setcc; movzb; label; jbe-fwd; local-1; jbe-fwd2; jb-fwd2; je-fwd3; local-3; local-2; Program; slot-size; slots)
 open import Once.Target.X86-64.PhysReg using (Reg; rax; rdi; rsi; rsp; r15; rbp; rbx; r12; r11; r13; r14; gp-order)
 import Once.Target.GpOrder
 
 -- Import AbstractInstr from SMCore
 open import Once.CCC.Machine.SMCore
+open import Once.Arith.CmpOp using (CmpOp; c-lt; c-le; c-gt; c-ge; c-eq; c-ne)
 open import Once.CCC.Machine.Locations using (Slot)
 open import Data.List.Relation.Unary.All using ([]; _∷_)
 open import Once.Spec.Name using (CanonicalName)
@@ -93,12 +94,9 @@ stack-code s@(suc _) =
 -- makes `%rsp − 8s` borrow-free) and the limit moves down to it (`movq %rsp, %r11 ; subq
 -- $8s, %r11 ; movq %r11, L ; 2:`). The cells' part (`heap-code h`) follows, against the
 -- limit as it now is. The fast path is the old stack part's four instructions.
-lower-code : ℕ → ℕ → Program
-lower-code h s =
-  mov (reg r11) (mem (rip+sym alloc-record-symbol 0)) ∷
-  lea r11 (base+disp r11 (slots s)) ∷
-  cmp (reg r11) (reg rsp) ∷
-  jbe-fwd2 ∷
+-- (the slow side, from the region's test on, to `2:`)
+lower-slow : ℕ → ℕ → Program
+lower-slow h s =
   lea r11 (base+disp r15 (slots (h + s))) ∷
   cmp (reg r11) (reg rsp) ∷
   jbe-fwd ∷
@@ -108,6 +106,29 @@ lower-code h s =
   sub (reg r11) (imm (slots s)) ∷
   mov (mem (rip+sym alloc-record-symbol 0)) (reg r11) ∷
   local-2 ∷ []
+
+lower-code : ℕ → ℕ → Program
+lower-code h s =
+  mov (reg r11) (mem (rip+sym alloc-record-symbol 0)) ∷
+  lea r11 (base+disp r11 (slots s)) ∷
+  cmp (reg r11) (reg rsp) ∷
+  jbe-fwd2 ∷
+  lower-slow h s
+
+-- ★ plan 0.159 C2: a push's check, for its one word: there is room iff the frontier is below the stack pointer (both are
+-- words' addresses), against the frontier's own register. The limit `L` is not asked, nor lowered: a function that
+-- pushes allocates nothing and calls nothing while a pushed word is there (`VCode.Compile.Lower.TreeDown`), and
+-- has popped them all when it ends, so nothing reads `L` meanwhile and the stack is above it again after.
+push-room : Program
+push-room = cmp (reg r15) (reg rsp) ∷ jb-fwd2 ∷ call-sym host-exhausted-symbol ∷ local-2 ∷ []
+
+-- ★ plan 0.159 C4: a fresh block's room in a loop with words pushed: the frontier past it at or below the stack pointer
+top-room : ℕ → Program
+top-room h = lea r11 (base+disp r15 (slots h)) ∷ cmp (reg r11) (reg rsp) ∷ jbe-fwd ∷ call-sym host-exhausted-symbol ∷ local-1 ∷ []
+
+-- …and where the loop is left, its words popped: the frontier at or below the limit, as all other code has it
+fits-code : Program
+fits-code = cmp (reg r15) (mem (rip+sym alloc-record-symbol 0)) ∷ jbe-fwd ∷ call-sym host-exhausted-symbol ∷ local-1 ∷ []
 
 room-code : ℕ → ℕ → Program
 room-code h zero        = heap-code h
@@ -142,6 +163,22 @@ sigop-code-ext : ∀ {A B} {σ : SigOpSem A B} → External σ → ∀ d sym
                → sigop-code (sigop-owner σ) d sym ≡ ext-move d ++ call-sym sym ∷ []
 sigop-code-ext = SigOpLower.sigop-code-ext
 
+-- D813 (PROTOTYPE, plan 0.159 arm 1 lever 4): the record's word `head-reg-word` (the first list's head,
+-- `AllocExpand.head-word 0`; the pool's only one) lives in `%r14` for the whole program, as the frontier in
+-- `%r15` (the hand's `%r14`); `%r14` is out of `gp-order`, so no name is coloured there
+head-reg-word : ℕ
+head-reg-word = 3
+
+recOf : Bool → ℕ → Operand
+recOf true  k = reg r14
+recOf false k = mem (rip+sym alloc-record-symbol (slot-to-disp k))
+
+-- a move of a word from `s` to `d`, one of them a register (else through `%r11`)
+linkCode : Operand → Operand → Program
+linkCode (reg q) d = mov d (reg q) ∷ []
+{-# CATCHALL #-}
+linkCode s       d = mov (reg r11) s ∷ mov d (reg r11) ∷ []
+
 -- a place's memory operand. Plan 0.2.4.5 D1 (frameless): a slot is
 -- %rsp-relative, private to its function's frame; a flat value's word k is at
 -- 8k from its pointer (plan 0.123 B.4); the allocator record's word k at the
@@ -149,12 +186,19 @@ sigop-code-ext = SigOpLower.sigop-code-ext
 place-of : Place → Operand
 place-of (p-slot k)  = mem (base+disp rsp (slot-to-disp k))
 place-of (p-at r k)  = mem (base+disp (reg-for r) (slot-to-disp k))
-place-of (p-rec k)   = mem (rip+sym alloc-record-symbol (slot-to-disp k))
+place-of (p-rec k)   = recOf (k ℕ.≡ᵇ head-reg-word) k
 
 -- ★ D635: a register SigOp's operand: its register, or a word in memory as a place's
 ropnd-of : ROpnd → Operand
 ropnd-of (ro-reg r)  = reg (reg-for r)
 ropnd-of (ro-at r k) = place-of (p-at r k)
+ropnd-of (ro-lit n)  = imm n
+
+
+-- (cata roadmap PROTOTYPE) a frame of no words adjusts nothing: `sub/add $0` elided (the allocator's routines)
+spAdj : (ℕ → Once.CCC.Target.X86-64.Syntax.Instr) → ℕ → Program
+spAdj f zero    = []
+spAdj f (suc n) = f (suc n) ∷ []
 
 compile-abstract : AbstractInstr → Program
 
@@ -178,8 +222,8 @@ compile-abstract (instr-store r p)               = mov (place-of p) (reg (reg-fo
 -- The freshly-allocated block lives at the OLD r15 value (now in rax).
 -- This is a single-threaded bump allocator; no GC, no recycling. Heap
 -- size is bounded by the initial allocation (see runtime).
-compile-abstract (instr-alloc-heap n) =
-  mov (reg rax) (reg r15) ∷
+compile-abstract (instr-alloc-heap r n) =
+  mov (reg (reg-for r)) (reg r15) ∷
   add (reg r15) (imm (slots n)) ∷ []
 
 -- instr-dealloc-stack: deallocate N slots from stack
@@ -223,7 +267,16 @@ compile-abstract instr-call-closure =
 -- reuses a block; the free-list and pop code come with M3)
 compile-abstract (instr-free-heap n) = []
 -- (D633: the chain free is the allocator's: `AllocExpand.chain-code`, expanded before)
-compile-abstract (instr-free-chain n) = []
+compile-abstract (instr-free-chain n _ _) = []
+-- D813 (PROTOTYPE): a block linked to a list: one move where the head is in `%r14` (the hand's `SPLICE2`, its
+-- first half), else through the scratch `%r11`
+compile-abstract (instr-list (l-link r h))  = linkCode (place-of (p-rec h)) (place-of (p-at r free-link))
+-- (plan 0.159 C3: the others are expanded before this, `AllocExpand`)
+compile-abstract (instr-list (l-bumpt r n)) = top-room n ++ mov (reg (reg-for r)) (reg r15) ∷ add (reg r15) (imm (slots n)) ∷ []
+compile-abstract (instr-list l-fits)        = fits-code
+compile-abstract (instr-list (l-room n))    = top-room n
+{-# CATCHALL #-}
+compile-abstract (instr-list o) = []
 -- instr-room k (plan 0.123 A.4): the next k words fit iff the frontier plus
 -- them is at or below the stack pointer; if not, call the Host's `once_exhausted`,
 -- which ends the run. r11 is no role's, and `jbe 1f` skips the call.
@@ -253,6 +306,9 @@ compile-abstract instr-save-closure-reg =
 -- plan 0.108: `out-nz` (Output := Output ≠ 0), branch-free: CF := (rax <u 1),
 -- rax := −CF, rax := 1 − CF.
 compile-abstract (instr-reg-op out-nz)             = cmp (reg rax) (imm 1) ∷ sbb (reg rax) (reg rax) ∷ add (reg rax) (imm 1) ∷ []
+compile-abstract (instr-reg-op out-z)              = test (reg rax) (reg rax) ∷ setcc cc-e rax ∷ movzb rax rax ∷ []
+compile-abstract (instr-reg-op (r-dead _))         = []
+compile-abstract (instr-reg-op (r-bit _))         = []
 -- ★ D628: a register-operand SigOp (`RegSigop`: a chain body inline, any other the block's call)
 compile-abstract (instr-reg-op (r-sigop si as d)) = rsigop-x86 si (Data.List.map ropnd-of as) (reg-for d)
 -- Plan 0.32 (M3): flat control flow lowers 1-to-1 to x86 (the whole point
@@ -264,7 +320,7 @@ compile-abstract (instr-ctrl (c-jmp n))            = jmp (once n) ∷ []
 -- every jump target by `_≡ᵇᴸ_`'s catch-all — FOLLOWED BY the body's frame
 -- reservation, and a return RELEASES that frame before returning. Both
 -- blocks are byte-for-byte what `emit-thunk-body` emits as text today.
-compile-abstract (instr-ctrl (c-entry e b))        = label (callee e) ∷ sub (reg rsp) (imm (slots b)) ∷ []
+compile-abstract (instr-ctrl (c-entry e b))        = label (callee e) ∷ spAdj (λ n → sub (reg rsp) (imm n)) (slots b)
 -- plan 0.107: the start (`once_main`) — the outermost frame (nothing called the
 -- program, so no return to spill). The Host set the heap register (C.5).
 -- D488: the start checks that `main`'s frame and the stack it reserves fit
@@ -283,16 +339,33 @@ compile-abstract (instr-ctrl (c-start b rsv))          =
   mov (mem (rip+sym alloc-record-symbol 0)) (reg r11) ∷ []
 -- D320: the program leaves by the Host's `leave`, a call of its one fixed symbol.
 compile-abstract (instr-ctrl c-leave)                   = call-sym host-leave-symbol ∷ []
+-- plan 0.159 shape 1: a word pushed, its room checked first; popped
+compile-abstract (instr-ctrl (c-push r))           = push-room ++ push (reg (reg-for r)) ∷ []
+compile-abstract (instr-ctrl (c-pop r))            = pop (reg-for r) ∷ []
+-- (plan 0.159 C9) pushed, and called, the room asked before
+compile-abstract (instr-ctrl (c-keep r))           = push (reg (reg-for r)) ∷ []
+compile-abstract (instr-ctrl (c-call-top f))       = call-l (callee (e-fn f)) ∷ []
+-- (the word read once, into the scratch register: read from the cell twice, a tree's map is 6 % slower)
+compile-abstract (instr-ctrl (c-push-at r k))      =
+  mov (reg r11) (place-of (p-at r k)) ∷ test (reg r11) (reg r11) ∷ je-fwd3 ∷ push-room ++ push (reg r11) ∷ local-3 ∷ []
 -- D245: a direct call of a program function is `call once_<f>`.
 compile-abstract (instr-ctrl (c-call-fn f))        = call-l (callee (e-fn f)) ∷ []
-compile-abstract (instr-ctrl (c-ret b))            = add (reg rsp) (imm (slots b)) ∷ ret ∷ []
+compile-abstract (instr-ctrl (c-ret b))            = spAdj (λ n → add (reg rsp) (imm n)) (slots b) ++ ret ∷ []
 -- Plan 0.34: a conditional branch lowers to cmp+je (2 instrs). On a
 -- flag-less target (RISC-V) this is a single compare-and-branch.
 compile-abstract (instr-ctrl (c-branch-tag-zero n)) =
   cmp (mem (base+disp rdi 0)) (imm 0) ∷ je (once n) ∷ []
 -- ★ D629: a register's word tested (a tag 0 is the word 0; a heap pointer is not)
-compile-abstract (instr-ctrl (c-branch-reg r true n))  = test (reg (reg-for r)) (reg (reg-for r)) ∷ je (once n) ∷ []
-compile-abstract (instr-ctrl (c-branch-reg r false n)) = test (reg (reg-for r)) (reg (reg-for r)) ∷ jne (once n) ∷ []
+compile-abstract (instr-ctrl (c-branch-reg (cd-mem r k) true n))  = cmp (place-of (p-at r k)) (imm 0) ∷ je (once n) ∷ []
+compile-abstract (instr-ctrl (c-branch-reg (cd-mem r k) false n)) = cmp (place-of (p-at r k)) (imm 0) ∷ jne (once n) ∷ []
+compile-abstract (instr-ctrl (c-branch-reg (cd-tag r) true n))  = test (reg (reg-for r)) (reg (reg-for r)) ∷ je (once n) ∷ []
+compile-abstract (instr-ctrl (c-branch-reg (cd-tag r) false n)) = test (reg (reg-for r)) (reg (reg-for r)) ∷ jne (once n) ∷ []
+-- (plan 0.165 C1) a comparison's branch: `cmpq x, r` then the jump on its condition (`true`: when the
+-- comparison is false)
+compile-abstract (instr-ctrl (c-branch-reg (cd-cmp o r x) z n)) = cmp (reg (reg-for r)) (ropnd-of x) ∷ jcc (ccOf o z) (once n) ∷ []
+-- (decision B) the compare with 0 the subtraction before it made (`CCC.Machine.ZeroFlag`): the jump on its zero flag
+compile-abstract (instr-ctrl (c-branch-reg (cd-zf r) true n))   = jne (once n) ∷ []
+compile-abstract (instr-ctrl (c-branch-reg (cd-zf r) false n))  = je (once n) ∷ []
 
 ------------------------------------------------------------------------
 -- Trace compilation: compile a whole trace to x86

@@ -6,7 +6,7 @@
 -- facts): ★ `Emitted.em-guard` OF `progC mainF fs`: every entry is guarded,
 -- what precedes it does not fall through (a jump, a return, or the leave).
 -- The entries are the functions' first instructions (`VCode.Emit.ImageFacts.Entries.restNE`,
--- `Body.bodyNE`: none inside a body), and a body ENDS in a jump, a return or
+-- `bodyNE`: none inside a body), and a body ENDS in a jump, a return or
 -- the leave: its last block's code (or its entry code, when it has no
 -- blocks) jumps only to a block there (`targetsF`, the shape's), never to
 -- the block laid out next, of which there is none. For ANY main and
@@ -15,6 +15,7 @@
 
 {-# OPTIONS --guardedness #-}
 
+import Once.Spec.Name
 open import Once.Spec.Numerics using (TargetNum)
 open import Once.CCC.FrameSemantics using (FrameSemantics)
 
@@ -37,10 +38,12 @@ open import Once.CCC.Machine.SMCore
 open import Once.CCC.Machine.Flat using (module FlatMachine)
 open import Once.LinCore.Core.FlatTypes using (Lit)
 open import Once.LinCore.VCode.Syntax fmt using (VFun; vfun; module VFun; VBlock; module VBlock; _⨾_; jmp; brt; ret; leave; vld; vop)
-open import Once.LinCore.VCode.Compile.Alloc fmt using (blockAt)
+open import Once.LinCore.VCode.Compile.Alloc fmt using (blockAt; argBase)
 open import Once.LinCore.VCode.Check.Soundness fmt using (tgtOK; tgt-at; codeT; targetsF)
-open import Once.LinCore.VCode.Image.EmittedFields fmt {FS} using (LdC; module E)
+open import Once.LinCore.VCode.Image.EmittedFields fmt {FS} using (module E)
+open import Once.LinCore.VCode.Image.EveryInstruction fmt {FS} using (LdC)
 import Once.LinCore.VCode.Compile.Emit
+import Once.LinCore.VCode.Emit.View
 import Once.LinCore.VCode.Emit.ImageFacts
 
 open FlatMachine {FS} using (fetch; entry-of?)
@@ -168,14 +171,16 @@ tgt-nx bs nx l as t e = lt-false l nx (subst (l <_) e (blockAt-< bs l (proj₁ (
 -- ★★ AT THE EMISSION
 ------------------------------------------------------------------------
 
-module G (ldConst : ∀ {b} → Lit b → AbstractInstr) (ld : LdC ldConst) (k : ℕ) (ro : RegOps) (free : EntryId → Bool) where
-  open Once.LinCore.VCode.Compile.Emit.Emit fmt ldConst k ro using (module InFun; bufOf; colOf; usesF; inRegsN; retsF; saveIf)
-  open Once.LinCore.VCode.Compile.Emit.Emit.Prog fmt ldConst k ro free using (funC; funsC; progC; frOf)
-  module EE = E ldConst ld k ro free
+module G (ldConst : ∀ {b} → Lit b → AbstractInstr) (ld : LdC ldConst) (k : ℕ) (ro : RegOps) (H : Once.Spec.Name.CanonicalName → ℕ) (free : EntryId → Bool) where
+  open Once.LinCore.VCode.Compile.Emit.Emit fmt ldConst k ro using (module InFun; bufOf; usesF; inRegsN; argsInRegs; retsF; saveIf)
+  open Once.LinCore.VCode.Compile.Emit.EmitAt fmt ldConst k ro H using (colOf)
+  open Once.LinCore.VCode.Compile.Emit.EmitAt.Prog fmt ldConst k ro H free using (funC; funsC; progC; frOf)
+  private
+    module EE = E ldConst ld k ro H free
 
   module In (owner : EntryId) (B fb : ℕ) (col : ℕ → ℕ) (us : List ℕ) where
     open InFun owner B fb col us
-    module CQ = Once.LinCore.VCode.Emit.ImageFacts.CodeQ fmt {FS} ldConst k ro owner B fb col us
+    open Once.LinCore.VCode.Emit.View.View fmt ldConst k ro owner B fb col us using (brI; Ways; codeI)
 
     gotoE : ∀ nx l → (l ≡ᵇ nx) ≡ false → EndsG (goto nx l)
     gotoE nx l e = go (l ≡ᵇ nx) e
@@ -183,30 +188,37 @@ module G (ldConst : ∀ {b} → Lit b → AbstractInstr) (ld : LdC ldConst) (k :
         go : ∀ b → b ≡ false → EndsG (if b then [] else instr-ctrl (c-jmp (lab l)) ∷ [])
         go false refl = ends-jmp _
 
-    brtE : ∀ nx m t l₀ l₁ J₀ J₁ → (l₀ ≡ᵇ nx) ≡ false → (l₁ ≡ᵇ nx) ≡ false → EndsG (proj₁ (brtC nx m t l₀ l₁ J₀ J₁))
-    brtE nx m t l₀ l₁ []       []       e₀ e₁ = ends-++ (testC t) _ (go (l₀ ≡ᵇ nx) e₀)
+    -- a branch on a condition after its setup `pre` (a tag's test, a comparison's operands)
+    brtKE : ∀ nx m pre cd l₀ l₁ J₀ J₁ → (l₀ ≡ᵇ nx) ≡ false → (l₁ ≡ᵇ nx) ≡ false → EndsG (proj₁ (brtK nx m pre (brI cd) l₀ l₁ J₀ J₁))
+    brtKE nx m pre cd l₀ l₁ []       []       e₀ e₁ = ends-++ pre _ (go (l₀ ≡ᵇ nx) e₀)
       where
-        go : ∀ b → b ≡ false → EndsG (if b then br t false (lab l₁) ∷ [] else br t true (lab l₀) ∷ goto nx l₁)
+        go : ∀ b → b ≡ false → EndsG (if b then brI cd false (lab l₁) ∷ [] else brI cd true (lab l₀) ∷ goto nx l₁)
         go false refl = ends-∷ _ _ (gotoE nx l₁ e₁)
-    brtE nx m t l₀ l₁ []       (j ∷ js) e₀ e₁ = ends-++ (testC t) _ (ends-∷ _ _ (ends-++ (j ∷ js) _ (gotoE nx l₁ e₁)))
-    brtE nx m t l₀ l₁ (i ∷ is) []       e₀ e₁ = ends-++ (testC t) _ (ends-∷ _ _ (ends-++ (i ∷ is) _ (gotoE nx l₀ e₀)))
-    brtE nx m t l₀ l₁ (i ∷ is) (j ∷ js) e₀ e₁ =
-      ends-++ (testC t) _ (ends-∷ _ _ (ends-++ (j ∷ js) _ (ends-∷ _ _ (ends-∷ _ _ (ends-++ (i ∷ is) _ (gotoE nx l₀ e₀))))))
+    brtKE nx m pre cd l₀ l₁ []       (j ∷ js) e₀ e₁ = ends-++ pre _ (ends-∷ _ _ (ends-++ (j ∷ js) _ (gotoE nx l₁ e₁)))
+    brtKE nx m pre cd l₀ l₁ (i ∷ is) []       e₀ e₁ = ends-++ pre _ (ends-∷ _ _ (ends-++ (i ∷ is) _ (gotoE nx l₀ e₀)))
+    brtKE nx m pre cd l₀ l₁ (i ∷ is) (j ∷ js) e₀ e₁ =
+      ends-++ pre _ (ends-∷ _ _ (ends-++ (j ∷ js) _ (ends-∷ _ _ (ends-∷ _ _ (ends-++ (i ∷ is) _ (gotoE nx l₀ e₀))))))
 
     -- ★ a code whose targets are blocks of `bs`, laid out before block `length bs` (none): it ends guarded
     codeE : ∀ bs ps nx m c → codeT bs c ≡ true → length bs ≡ nx → EndsG (proj₁ (codeC ps nx m c))
-    viewE : ∀ bs ps nx m c → codeT bs c ≡ true → length bs ≡ nx → CQ.CodeV ps nx m c → EndsG (proj₁ (codeC ps nx m c))
-    codeE bs ps nx m (i ⨾ c)             ct e = viewE bs ps nx m (i ⨾ c) ct e (CQ.codeV ps nx m i c)
-    codeE bs ps nx m (jmp l as)          ct e = ends-++ (movesTo ps l as) _ (gotoE nx l (tgt-nx bs nx l as ct e))
-    codeE bs ps nx m (brt t l₀ a₀ l₁ a₁) ct e =
-      brtE nx m t l₀ l₁ (movesTo ps l₀ a₀) (movesTo ps l₁ a₁)
-           (tgt-nx bs nx l₀ a₀ (∧-l {tgtOK bs l₀ a₀} ct) e) (tgt-nx bs nx l₁ a₁ (∧-r {tgtOK bs l₀ a₀} ct) e)
-    codeE bs ps nx m (ret xs)            ct e = ends-++ _ _ (ends-ret fb)
-    codeE bs ps nx m leave               ct e = ends-lv
-    viewE bs ps nx m .(i ⨾ c) ct e (CQ.v-seq i c q) =
-      subst (λ r → EndsG (proj₁ r)) (sym q) (ends-++ (insC i) _ (codeE bs ps nx m c ct e))
-    viewE bs ps nx m .(vld h p j ⨾ (vop s as (r ∷ []) ⨾ c)) ct e (CQ.v-fuse h p j s as r c cc ars eo q) =
-      subst (λ r′ → EndsG (proj₁ r′)) (sym q) (ends-++ (vopReg s as (r ∷ []) (just (cc , ars))) _ (codeE bs ps nx m c ct e))
+    codeE bs ps nx m c ct e = codeI W c ct
+      where
+        arm : ∀ n {l₀ a₀ l₁ a₁} → (tgtOK bs l₀ a₀ ∧ tgtOK bs l₁ a₁) ≡ true → tgtOK bs (pickL n l₀ l₁) (pickL n a₀ a₁) ≡ true
+        arm zero    {l₀} {a₀} t = ∧-l {tgtOK bs l₀ a₀} t
+        arm (suc n) {l₀} {a₀} t = ∧-r {tgtOK bs l₀ a₀} t
+        W : Ways ps nx m (λ c → codeT bs c ≡ true) (λ r → EndsG (proj₁ r))
+        W = record
+          { h-tail  = λ h → h
+          ; h-arm   = λ {t} {l₀} {a₀} {l₁} {a₁} n h → arm n {l₀} {a₀} {l₁} {a₁} h
+          ; w-ins   = λ _ r → ends-++ _ _ r
+          ; w-op    = λ _ _ _ _ r → ends-++ _ _ r
+          ; w-bit   = λ _ _ _ _ r → ends-++ _ _ r
+          ; w-jmp   = λ {l} {as} h → ends-++ (movesTo ps l as) _ (gotoE nx l (tgt-nx bs nx l as h e))
+          ; w-brt   = λ {t} {l₀} {a₀} {l₁} {a₁} {pre} {cd} h _ →
+              brtKE nx m pre cd l₀ l₁ (movesTo ps l₀ a₀) (movesTo ps l₁ a₁)
+                    (tgt-nx bs nx l₀ a₀ (∧-l {tgtOK bs l₀ a₀} h) e) (tgt-nx bs nx l₁ a₁ (∧-r {tgtOK bs l₀ a₀} h) e)
+          ; w-ret   = λ _ _ → ends-++ _ _ (ends-ret fb)
+          ; w-leave = ends-lv }
 
     -- the blocks from `l` on, the last at `length bs - 1`
     blocksE : ∀ bs ps l m b bs′ → All (λ b → codeT bs (VBlock.body b) ≡ true) (b ∷ bs′) → l + length (b ∷ bs′) ≡ length bs
@@ -224,7 +236,7 @@ module G (ldConst : ∀ {b} → Lit b → AbstractInstr) (ld : LdC ldConst) (k :
 
   -- ★ a function: its entry guarded by what precedes it, its end guarded
   funE : ∀ f → targetsF f ≡ true → EndsG (funC f)
-  funE f t = ends-∷ _ _ (ends-++ (saveIf (inRegsN (retsF f)) (bufOf f)) _ (ends-++ (if inRegsN (length (VFun.params f)) then InFun.regsToNames (VFun.name f) (bufOf f) (frOf f) (colOf f) [] (VFun.params f) else InFun.paramsIn (VFun.name f) (bufOf f) (frOf f) (colOf f) [] 0 (VFun.params f)) _
+  funE f t = ends-∷ _ _ (ends-++ (saveIf (inRegsN (retsF f)) (bufOf f)) _ (ends-++ (if argsInRegs (length (VFun.params f)) then InFun.regsToNames (VFun.name f) (bufOf f) (frOf f) (colOf f) [] argBase (VFun.params f) else InFun.paramsIn (VFun.name f) (bufOf f) (frOf f) (colOf f) [] 0 (VFun.params f)) _
                (In.bodyE (VFun.name f) (bufOf f) (frOf f) (colOf f) (usesF f) f t)))
 
   funG : ∀ prev f → IsGuard prev → GoodG prev (funC f)
@@ -239,5 +251,5 @@ module G (ldConst : ∀ {b} → Lit b → AbstractInstr) (ld : LdC ldConst) (k :
   em-guard mainF fs tm ts = guard-of (progC mainF fs) ((λ e bb ()) , good-++ _ bm (funsC fs) (ne-good _ bm bne) (funsG _ fs (EndsG.at bE _) ts))
     where
       bm  = InFun.bodyC (VFun.name mainF) (bufOf mainF) (frOf mainF) (colOf mainF) (usesF mainF) mainF
-      bne = Once.LinCore.VCode.Emit.ImageFacts.Body.bodyNE fmt {FS} ldConst k ro EE.ldNE (VFun.name mainF) (bufOf mainF) (frOf mainF) (colOf mainF) (usesF mainF) mainF
+      bne = EE.EN.bodyNE mainF
       bE  = In.bodyE (VFun.name mainF) (bufOf mainF) (frOf mainF) (colOf mainF) (usesF mainF) mainF tm

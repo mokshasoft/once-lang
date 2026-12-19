@@ -312,14 +312,14 @@ d_fident'45'32_64 v0 v1 v2
                (d_fstack'45'cmp'45'32_52 (coe v2)))))
 -- Once.Arith.Backend.X86-32.Emit.fcmp-text-32
 d_fcmp'45'text'45'32_78 ::
-  MAlonzo.Code.Once.Arith.CmpOp.T_FCmpOp_72 ->
+  MAlonzo.Code.Once.Arith.CmpOp.T_FCmpOp_74 ->
   MAlonzo.Code.Agda.Builtin.String.T_String_6 ->
   MAlonzo.Code.Agda.Builtin.String.T_String_6 ->
   MAlonzo.Code.Agda.Builtin.String.T_String_6 ->
   MAlonzo.Code.Agda.Builtin.String.T_String_6
 d_fcmp'45'text'45'32_78 v0 v1 v2 v3
   = case coe v0 of
-      MAlonzo.Code.Once.Arith.CmpOp.C_fcmp_76 v4 v5 v6
+      MAlonzo.Code.Once.Arith.CmpOp.C_fcmp_78 v4 v5 v6
         -> case coe v5 of
              MAlonzo.Code.Once.Spec.Theory.C_float'45'rounded_118
                -> case coe v6 of

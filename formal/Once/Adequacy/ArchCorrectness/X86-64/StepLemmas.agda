@@ -48,6 +48,9 @@ open import Once.CCC.Label using (thunk)
 open import Once.CCC.Target.X86-64.Syntax
 open import Once.Target.X86-64.PhysReg using (rsp)
 open import Once.CCC.Target.X86-64.Semantics
+import Data.Nat.DivMod
+import Data.Nat.Properties
+import Data.Nat.Base
 
 open State using (regs; memory; flags; pc; halted)
 open Flags using (zf; cf)
@@ -235,14 +238,14 @@ step-cmp-ri : ∀ {prog s r n}
             → fetch prog (pc s) ≡ just (cmp (reg r) (imm n))
             → step-not-halted prog s
               ≡ just (record s { flags = mkflags (readReg (regs s) r ≡ᵇ W.norm n)
-                                                 (readReg (regs s) r <ᵇ W.norm n) false
+                                                 (readReg (regs s) r <ᵇ W.norm n) (readReg (regs s) r W.<ˢ W.norm n)
                                ; pc = pc s + 1 })
 step-cmp-ri ft rewrite ft = refl
 
--- cmp of two operand reads (step-cmp-mi's `rewrite`, at any operands)
+-- cmp of two operand reads, at any operands: `Semantics.cmp-on` on the reads
 exec-cmp : ∀ {prog s a b x y} → readOperand s a ≡ just x → readOperand s b ≡ just y
-         → execInstr prog s (cmp a b) ≡ just (record s { pc = pc s + 1 ; flags = mkflags (x ≡ᵇ y) (x <ᵇ y) false })
-exec-cmp ra rb rewrite ra | rb = refl
+         → execInstr prog s (cmp a b) ≡ just (record s { pc = pc s + 1 ; flags = mkflags (x ≡ᵇ y) (x <ᵇ y) (x W.<ˢ y) })
+exec-cmp {prog} {s} ra rb = cong₂ (cmp-on s) ra rb
 
 -- cmp [mem], imm (reads memory — needs the read value).
 -- D488 (a3): cmp reg, mem — the cells' check against the limit's word
@@ -250,14 +253,14 @@ step-cmp-rm : ∀ {prog s r m v}
             → fetch prog (pc s) ≡ just (cmp (reg r) (mem m))
             → readMem (memory s) (effectiveAddr s m) ≡ just v
             → step-not-halted prog s
-              ≡ just (record s { flags = mkflags (readReg (regs s) r ≡ᵇ v) (readReg (regs s) r <ᵇ v) false ; pc = pc s + 1 })
+              ≡ just (record s { flags = mkflags (readReg (regs s) r ≡ᵇ v) (readReg (regs s) r <ᵇ v) (readReg (regs s) r W.<ˢ v) ; pc = pc s + 1 })
 step-cmp-rm {prog} {s} {r} {m} ft rd = trans (fetch-exec {prog} ft) (exec-cmp {prog} {s} {reg r} {mem m} refl rd)
 
 step-cmp-mi : ∀ {prog s m n v}
             → fetch prog (pc s) ≡ just (cmp (mem m) (imm n))
             → readMem (memory s) (effectiveAddr s m) ≡ just v
             → step-not-halted prog s
-              ≡ just (record s { flags = mkflags (v ≡ᵇ W.norm n) (v <ᵇ W.norm n) false ; pc = pc s + 1 })
+              ≡ just (record s { flags = mkflags (v ≡ᵇ W.norm n) (v <ᵇ W.norm n) (v W.<ˢ W.norm n) ; pc = pc s + 1 })
 step-cmp-mi {prog} {s} {m} {n} ft rd = trans (fetch-exec {prog} ft) (exec-cmp {prog} {s} {mem m} {imm n} rd refl)
 
 -- THE CALL (D098): read the target through the closure register, push the
@@ -434,7 +437,7 @@ step-cmp-rr : ∀ {prog s r r'}
             → fetch prog (pc s) ≡ just (cmp (reg r) (reg r'))
             → step-not-halted prog s
               ≡ just (record s { flags = mkflags (readReg (regs s) r ≡ᵇ readReg (regs s) r')
-                                                 (readReg (regs s) r <ᵇ readReg (regs s) r') false
+                                                 (readReg (regs s) r <ᵇ readReg (regs s) r') (readReg (regs s) r W.<ˢ readReg (regs s) r')
                                ; pc = pc s + 1 })
 step-cmp-rr ft rewrite ft = refl
 
@@ -536,3 +539,19 @@ exec-steps : ∀ {prog} {k} b {s s'} → Steps prog k s s' → exec (k + b) prog
 exec-steps b []                       = refl
 exec-steps b (_∷_ {k = k} (hs , snh , hs') rest) =
   trans (exec-1 {n = k + b} hs snh hs') (exec-steps b rest)
+
+-- a bit is its own low byte
+bit-mod : ∀ b → (if b then 1 else 0) Data.Nat.DivMod.% 256 ≡ (if b then 1 else 0)
+bit-mod true  = refl
+bit-mod false = refl
+
+-- (plan 0.159 / plan 0.165) `set<cc> r8 ; movzb r, r8`: the low byte the `set` wrote is the condition's bit
+-- (what `setLow` leaves under the low byte is a multiple of 256)
+low-set : ∀ w b → lowByte (setLow w b) ≡ (if b then 1 else 0)
+low-set w b =
+  trans (cong (λ q → (q + (if b then 1 else 0)) Data.Nat.DivMod.% 256)
+              (trans (cong (_∸ (w Data.Nat.DivMod.% 256)) (Data.Nat.DivMod.m≡m%n+[m/n]*n w 256))
+                     (Data.Nat.Properties.m+n∸m≡n (w Data.Nat.DivMod.% 256) ((w Data.Nat.DivMod./ 256) Data.Nat.Base.* 256))))
+  (trans (cong (Data.Nat.DivMod._% 256) (Data.Nat.Properties.+-comm ((w Data.Nat.DivMod./ 256) Data.Nat.Base.* 256) (if b then 1 else 0)))
+  (trans (Data.Nat.DivMod.[m+kn]%n≡m%n (if b then 1 else 0) (w Data.Nat.DivMod./ 256) 256)
+         (bit-mod b)))

@@ -27,9 +27,9 @@ open import Once.CCC.FrameSemantics using (FrameSemantics)
 module Once.Adequacy.ArchCorrectness.X86-64.FlatComposition (FS : FrameSemantics) where
 
 open import Data.Nat.Base using (ℕ; zero; suc)
-open import Data.Bool.Base using (Bool; true; false)
+open import Data.Bool.Base using (Bool; true; false; if_then_else_)
 open import Data.Maybe.Base using (just)
-open import Data.List using ([]; _∷_)
+open import Data.List using ([]; _∷_; _++_)
 open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl)
 
 open import Once.CCC.Machine.SMCore
@@ -38,9 +38,13 @@ open import Once.Type using (fits-int; fits-float)
 import Once.CCC.Target.X86-64.Semantics as X
 import Once.CCC.Target.X86-64.Syntax as XS
 open import Once.CCC.Target.X86-64.Syntax
-  using (Program; mov; lea; add; sub; sbb; imul; cmp; test; jmp; je; jne; call; call-sym; call-l; ret; push; pop; nop; ud2; syscall; jbe-fwd; local-1; jbe-fwd2; local-2; label; reg; imm; slots)
-open import Once.Target.X86-64.PhysReg using (rsp)
+  using (Program; mov; lea; add; sub; sbb; imul; imul3; imul1; sar; leax; leai; clr; jb-fwd2; je-fwd3; local-3; cqto; idiv; setcc; movzb; jcc; cmp; test; jmp; je; jne; call; call-sym; call-l; ret; push; pop; nop; ud2; syscall; jbe-fwd; local-1; jbe-fwd2; local-2; label; reg; imm; slots)
+open import Once.Target.X86-64.PhysReg using (rsp; rax; rdx; rdi; r11)
 open import Once.CCC.Target.X86-64.AbstractToX86 using (compile-abstract; compile-trace; room-code; sigop-code)
+import Once.CCC.Target.X86-64.AbstractToX86
+import Data.Nat
+import Once.CCC.Target.X86-64.CodeGen.Primitives
+open import Data.Bool.Base using (if_then_else_)
 open import Once.CCC.Codegen.SigOpCall using (block-answer)
 open import Once.SigOp.Info using (SigOpInfo; SigOpSem; Internal; External; sigop-owner)
 open import Data.Sum using (_⊎_; inj₁; inj₂)
@@ -60,6 +64,20 @@ is-label? (add _ _) = false
 is-label? (sub _ _) = false
 is-label? (sbb _ _) = false
 is-label? (imul _ _) = false
+is-label? (imul3 _ _ _) = false
+is-label? (imul1 _) = false
+is-label? (sar _ _) = false
+is-label? (leax _ _ _ _ _) = false
+is-label? (leai _ _ _) = false
+is-label? (clr _) = false
+is-label? jb-fwd2 = false
+is-label? je-fwd3 = false
+is-label? local-3 = false
+is-label? cqto = false
+is-label? (idiv _) = false
+is-label? (setcc _ _) = false
+is-label? (movzb _ _) = false
+is-label? (jcc _ _) = false
 is-label? (cmp _ _) = false
 is-label? (test _ _) = false
 is-label? (jmp _) = false
@@ -91,6 +109,20 @@ skip-law t (add _ _) rest xi _ = refl
 skip-law t (sub _ _) rest xi _ = refl
 skip-law t (sbb _ _) rest xi _ = refl
 skip-law t (imul _ _) rest xi _ = refl
+skip-law t (imul3 _ _ _) rest xi _ = refl
+skip-law t (imul1 _) rest xi _ = refl
+skip-law t (sar _ _) rest xi _ = refl
+skip-law t (leax _ _ _ _ _) rest xi _ = refl
+skip-law t (leai _ _ _) rest xi _ = refl
+skip-law t (clr _) rest xi _ = refl
+skip-law t jb-fwd2 rest xi _ = refl
+skip-law t je-fwd3 rest xi _ = refl
+skip-law t local-3 rest xi _ = refl
+skip-law t cqto rest xi _ = refl
+skip-law t (idiv _) rest xi _ = refl
+skip-law t (setcc _ _) rest xi _ = refl
+skip-law t (movzb _ _) rest xi _ = refl
+skip-law t (jcc _ _) rest xi _ = refl
 skip-law t (cmp _ _) rest xi _ = refl
 skip-law t (test _ _) rest xi _ = refl
 skip-law t (jmp _) rest xi _ = refl
@@ -134,6 +166,7 @@ import Once.CCC.Target.X86-64.RegSigop as RSig
 open import Once.Arith.Machine.TwoAddr using (module TwoAddr)
 import Data.Unit
 import Data.List.Relation.Unary.All
+import Once.Arith.Machine.ReciprocalEach
 
 -- plan 0.111 S2.4 (D769): a SigOp's call, after the move when external: no label
 sigop-no-label : ∀ {A B} {σ : SigOpSem A B} (w : Internal σ ⊎ External σ) d sym
@@ -142,12 +175,37 @@ sigop-no-label (inj₁ _) d     sym = refl
 sigop-no-label (inj₂ _) true  sym = refl
 sigop-no-label (inj₂ _) false sym = refl
 
+-- a chain's instructions are no labels (`TwoAddr.Only`, the divide's `ReciprocalEach`)
+private
+  NL : XS.Instr → Set
+  NL i = is-label? i ≡ false
+
+  mul-nl : ∀ d a n → NL (RSig.mulN d a n)
+  mul-nl d a n = go (RSig.scaled n)
+    where
+      go : ∀ c → NL (if c then RSig.scaleN3 d a n 0 else imul3 d a n)
+      go true  = refl
+      go false = refl
+
+  div-nl : Once.Arith.Machine.ReciprocalEach.Each RSig.div-arch NL
+  div-nl = record { mr = λ _ _ → refl ; mn = λ _ _ → refl ; mh = λ _ → refl ; sb = λ _ _ → refl ; ad = λ _ _ _ → refl ; sr = λ _ _ → refl ; ml = mul-nl }
+
+  chain-nl : TwoAddr.Each RSig.arch (λ _ → Data.Unit.⊤) NL
+  chain-nl = record
+    { qr = λ _ → Data.Unit.tt ; qi = λ _ → Data.Unit.tt
+    ; pm = λ _ _ _ _ → refl ; pa = λ _ _ _ _ → refl ; ps = λ _ _ _ _ → refl ; pml = λ _ _ _ → refl
+    ; par = λ _ _ _ → refl ; pan = λ _ _ _ → refl ; pmn = mul-nl ; psc = λ _ _ _ _ → refl ; prk = λ _ _ _ _ → refl ; pt = refl
+    ; pdv = Once.Arith.Machine.ReciprocalEach.Only.divide-all RSig.div-arch NL div-nl
+    ; pcm = λ _ _ _ _ → refl Data.List.Relation.Unary.All.∷ refl Data.List.Relation.Unary.All.∷ refl Data.List.Relation.Unary.All.∷ Data.List.Relation.Unary.All.[] }
+
 reg-op-no-label : ∀ (op : RegOp) → has-label (compile-abstract (instr-reg-op op)) ≡ false
 reg-op-no-label out-nz = refl
--- D636: the two-address chain: movs, adds, subs, imuls (D762), the trap — no label
+reg-op-no-label out-z = refl
+reg-op-no-label (r-dead _) = refl
+reg-op-no-label (r-bit _) = refl
+-- D636: the two-address chain: movs, adds, subs, imuls (D762), the divide's and the compare's sequences, the trap — no label
 reg-op-no-label (r-sigop si as d) =
-  no-label-all _ (TwoAddr.Only.rsigop-all RSig.arch (λ _ → Data.Unit.⊤) (λ _ → Data.Unit.tt) (λ _ → Data.Unit.tt)
-    (λ i → is-label? i ≡ false) (λ _ _ _ _ → refl) (λ _ _ _ _ → refl) (λ _ _ _ _ → refl) (λ _ _ _ → refl) refl si _ _
+  no-label-all _ (TwoAddr.Only.rsigop-all RSig.arch chain-nl si _ _
     (Data.List.Relation.Unary.All.universal (λ _ → Data.Unit.tt) _))
 
 
@@ -159,6 +217,36 @@ room-no-label zero    (suc _) = refl
 room-no-label (suc _) zero    = refl
 room-no-label (suc _) (suc _) = refl
 
+-- (an empty frame's adjustment is no instruction)
+sp-sub : ∀ n → has-label (Once.CCC.Target.X86-64.AbstractToX86.spAdj (λ k → sub (reg rsp) (imm k)) n) ≡ false
+sp-sub zero    = refl
+sp-sub (suc n) = refl
+
+sp-ret : ∀ n → has-label (Once.CCC.Target.X86-64.AbstractToX86.spAdj (λ k → add (reg rsp) (imm k)) n ++ ret ∷ []) ≡ false
+sp-ret zero    = refl
+sp-ret (suc n) = refl
+
+list-no-label : ∀ k → has-label (compile-abstract (instr-list k)) ≡ false
+list-no-label (l-take _ _)  = refl
+list-no-label (l-give _ _)  = refl
+list-no-label (l-bump _ _)  = refl
+list-no-label (l-bumpt _ _) = refl
+list-no-label l-fits        = refl
+list-no-label (l-room _)    = refl
+list-no-label (l-link r h)  = ln (h Data.Nat.≡ᵇ Once.CCC.Target.X86-64.AbstractToX86.head-reg-word)
+  where -- (D813: the head's word a register or the record's, one move or two, no label)
+        ln : ∀ b → has-label (Once.CCC.Target.X86-64.AbstractToX86.linkCode (Once.CCC.Target.X86-64.AbstractToX86.recOf b h) (Once.CCC.Target.X86-64.AbstractToX86.place-of (p-at r free-link))) ≡ false
+        ln true  = refl
+        ln false = refl
+
+-- (D812: an integer literal is one instruction, `clr` at the word 0, else `mov`: no label either way)
+const-no-label : ∀ n d → has-label (compile-abstract (instr-load (s-const fits-int n) d)) ≡ false
+const-no-label n d = cw (Once.CCC.Target.X86-64.CodeGen.Primitives.IntW.fromℤ n Data.Nat.≡ᵇ 0)
+  where cw : ∀ b → has-label ((if b then clr (Once.CCC.Target.X86-64.AbstractToX86.reg-for d)
+                                else mov (reg (Once.CCC.Target.X86-64.AbstractToX86.reg-for d)) (imm (Once.CCC.Target.X86-64.CodeGen.Primitives.IntW.fromℤ n))) ∷ []) ≡ false
+        cw true  = refl
+        cw false = refl
+
 headView : ∀ (i : AbstractInstr) → HeadView i
 headView (instr-load (s-reg _) _) = hv-plain refl (λ _ _ _ → refl) (λ _ _ _ → refl)
 headView (instr-load (s-word (p-slot _)) _) = hv-plain refl (λ _ _ _ → refl) (λ _ _ _ → refl)
@@ -167,7 +255,7 @@ headView (instr-load (s-word (p-rec _)) _) = hv-plain refl (λ _ _ _ → refl) (
 headView (instr-load (s-addr-slot _) _) = hv-plain refl (λ _ _ _ → refl) (λ _ _ _ → refl)
 headView (instr-load (s-addr-at _ _) _) = hv-plain refl (λ _ _ _ → refl) (λ _ _ _ → refl)
 headView (instr-load (s-tag _) _) = hv-plain refl (λ _ _ _ → refl) (λ _ _ _ → refl)
-headView (instr-load (s-const fits-int _) _) = hv-plain refl (λ _ _ _ → refl) (λ _ _ _ → refl)
+headView (instr-load (s-const fits-int n) d) = hv-plain (const-no-label n d) (λ _ _ _ → refl) (λ _ _ _ → refl)
 headView (instr-load (s-const fits-float _) _) = hv-plain refl (λ _ _ _ → refl) (λ _ _ _ → refl)
 headView (instr-load (s-code _) _) = hv-plain refl (λ _ _ _ → refl) (λ _ _ _ → refl)
 headView (instr-store _ (p-slot _)) = hv-plain refl (λ _ _ _ → refl) (λ _ _ _ → refl)
@@ -177,7 +265,7 @@ headView instr-call-closure = hv-plain refl (λ _ _ _ → refl) (λ _ _ _ → re
 headView instr-save-closure-reg = hv-plain refl (λ _ _ _ → refl) (λ _ _ _ → refl)
 headView (instr-free-heap _) = hv-plain refl (λ _ _ _ → refl) (λ _ _ _ → refl)
 headView (instr-room q) = hv-plain (room-no-label (Room.room-h q) (Room.room-s q)) (λ _ _ _ → refl) (λ _ _ _ → refl)
-headView (instr-alloc-heap _) = hv-plain refl (λ _ _ _ → refl) (λ _ _ _ → refl)
+headView (instr-alloc-heap ar _) = hv-plain refl (λ _ _ _ → refl) (λ _ _ _ → refl)
 headView (instr-sigop si) = hv-plain (sigop-no-label (sigop-owner (SigOpInfo.sem si)) (block-answer (SigOpInfo.conB si)) _) (λ _ _ _ → refl) (λ _ _ _ → refl)
 headView (instr-reg-op op) = hv-plain (reg-op-no-label op) (λ _ _ _ → refl) (λ _ _ _ → refl)
 headView (instr-ctrl (c-label m)) = hv-clabel m refl (λ _ _ _ → refl) (λ _ _ _ → refl)
@@ -185,15 +273,28 @@ headView (instr-ctrl (c-call-fn f)) = hv-plain refl (λ _ _ _ → refl) (λ _ _ 
 headView (instr-ctrl (c-start b rsv)) = hv-plain refl (λ _ _ _ → refl) (λ _ _ _ → refl)
 headView (instr-ctrl c-leave) = hv-plain refl (λ _ _ _ → refl) (λ _ _ _ → refl)
 headView (instr-ctrl (c-entry m b)) =
-  hv-otherlabel m (sub (reg rsp) (imm (slots b)) ∷ []) refl refl
+  hv-otherlabel m (Once.CCC.Target.X86-64.AbstractToX86.spAdj (λ n → sub (reg rsp) (imm n)) (slots b)) refl (sp-sub (slots b))
                 (λ _ _ _ → refl) (λ _ _ _ → refl)
-headView (instr-ctrl (c-ret b)) = hv-plain refl (λ _ _ _ → refl) (λ _ _ _ → refl)
+headView (instr-ctrl (c-ret b)) = hv-plain (sp-ret (slots b)) (λ _ _ _ → refl) (λ _ _ _ → refl)
 headView (instr-ctrl (c-jmp m)) = hv-plain refl (λ _ _ _ → refl) (λ _ _ _ → refl)
 headView (instr-ctrl (c-branch-tag-zero m)) = hv-plain refl (λ _ _ _ → refl) (λ _ _ _ → refl)
 -- D629: a register's test and its branch; D633: the chain free (spliced before lowering: no code)
-headView (instr-ctrl (c-branch-reg r true m)) = hv-plain refl (λ _ _ _ → refl) (λ _ _ _ → refl)
-headView (instr-ctrl (c-branch-reg r false m)) = hv-plain refl (λ _ _ _ → refl) (λ _ _ _ → refl)
-headView (instr-free-chain _) = hv-plain refl (λ _ _ _ → refl) (λ _ _ _ → refl)
+headView (instr-ctrl (c-branch-reg (cd-tag r) true m)) = hv-plain refl (λ _ _ _ → refl) (λ _ _ _ → refl)
+headView (instr-ctrl (c-branch-reg (cd-tag r) false m)) = hv-plain refl (λ _ _ _ → refl) (λ _ _ _ → refl)
+headView (instr-ctrl (c-branch-reg (cd-zf r) true m)) = hv-plain refl (λ _ _ _ → refl) (λ _ _ _ → refl)
+headView (instr-ctrl (c-branch-reg (cd-zf r) false m)) = hv-plain refl (λ _ _ _ → refl) (λ _ _ _ → refl)
+-- (plan 0.165 C1) the compare-and-branch: `cmp; jcc`
+headView (instr-ctrl (c-branch-reg (cd-cmp o r x) z m)) = hv-plain refl (λ _ _ _ → refl) (λ _ _ _ → refl)
+headView (instr-free-chain _ _ _) = hv-plain refl (λ _ _ _ → refl) (λ _ _ _ → refl)
+-- (plan 0.159) the push and the pop, a branch on a cell's word, a list's cells taken and given
+headView (instr-ctrl (c-branch-reg (cd-mem _ _) true _)) = hv-plain refl (λ _ _ _ → refl) (λ _ _ _ → refl)
+headView (instr-ctrl (c-branch-reg (cd-mem _ _) false _)) = hv-plain refl (λ _ _ _ → refl) (λ _ _ _ → refl)
+headView (instr-ctrl (c-push _)) = hv-plain refl (λ _ _ _ → refl) (λ _ _ _ → refl)
+headView (instr-ctrl (c-pop _)) = hv-plain refl (λ _ _ _ → refl) (λ _ _ _ → refl)
+headView (instr-ctrl (c-push-at _ _)) = hv-plain refl (λ _ _ _ → refl) (λ _ _ _ → refl)
+headView (instr-ctrl (c-keep _)) = hv-plain refl (λ _ _ _ → refl) (λ _ _ _ → refl)
+headView (instr-ctrl (c-call-top _)) = hv-plain refl (λ _ _ _ → refl) (λ _ _ _ → refl)
+headView (instr-list k) = hv-plain (list-no-label k) (λ _ _ _ → refl) (λ _ _ _ → refl)
 
 ------------------------------------------------------------------------
 -- …and that is the whole arch-specific surface. The block-offset machinery,

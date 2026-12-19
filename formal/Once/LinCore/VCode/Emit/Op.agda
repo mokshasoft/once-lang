@@ -48,9 +48,11 @@ module Once.LinCore.VCode.Emit.Op (fmt : TargetNum) {FS : FrameSemantics} where
 open import Once.LinCore.VCode.Syntax fmt using (module Step)
 open import Once.LinCore.Core.Syntax fmt using (Sig; module Sig)
 import Once.LinCore.VCode.Compile.Emit
+import Once.LinCore.VCode.Compile.Bounds
+import Data.Bool.ListAction
 open import Once.LinCore.VCode.Emit.Straight {FS} using (runS; runS-++; runS-halted)
 open import Once.LinCore.VCode.Emit.Output fmt {FS} using (module OutStep)
-open import Once.LinCore.VCode.Emit.Lit fmt {FS} using (module Rel; stack-other)
+open import Once.LinCore.VCode.Emit.Lit fmt {FS} using (module Rel; stack-other; Pub)
 open import Once.LinCore.VCode.Compile.Slot using (slot; slot-past; slot-apart; slot-above)
 open import Once.LinCore.VCode.Emit.StraightPost fmt {FS} using (okval; ∧-t; module P)
 open import Once.LinCore.VCode.Emit.Store fmt {FS} using (module StoreStep)
@@ -92,6 +94,41 @@ module Kinds (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : Reg
   kinds ST.b-Float   = refl
   kinds (ST.b-* _ _) = refl
   kinds (ST.b-+ _ _) = refl
+
+  -- ★ (D816) the emission's register SigOps are word SigOps (`VCode.Syntax.Step.pureW`)
+  shape-eq : ∀ s → (E.pureE (effect (Sig.info s)) ∧ E.wordsB (SigOpInfo.baseA (Sig.info s)) ∧ E.regK (E.kind (SigOpInfo.conB (Sig.info s))))
+                   ≡ V.pureW s
+  shape-eq s = cong₂ Data.Bool._∧_ (pe (effect (Sig.info s))) (cong₂ Data.Bool._∧_ (wb (SigOpInfo.baseA (Sig.info s))) (rk (SigOpInfo.conB (Sig.info s))))
+    where
+      open import Relation.Binary.PropositionalEquality using (cong₂)
+      pe : ∀ {B} (x : Once.SigOp.Info.EffectShape B) → E.pureE x ≡ V.pureS x
+      pe Once.SigOp.Info.Pure      = refl
+      pe (Once.SigOp.Info.Emits _) = refl
+      pe (Once.SigOp.Info.Halts _) = refl
+      pe Once.SigOp.Info.Answers   = refl
+      wb : ∀ {A} (b : ST.Base ST.∅ₖ A) → E.wordsB b ≡ V.wordsA b
+      wb (ST.b-var {i = ()} _)
+      wb ST.b-Unit    = refl
+      wb ST.b-Void    = refl
+      wb ST.b-Int     = refl
+      wb ST.b-Float   = refl
+      wb (ST.b-* l r) = cong₂ Data.Bool._∧_ (wb l) (wb r)
+      wb (ST.b-+ _ _) = refl
+      rk : ∀ {A} (b : ST.Base ST.∅ₖ A) → E.regK (E.kind b) ≡ V.regA (V.kind b)
+      rk (ST.b-var {i = ()} _)
+      rk ST.b-Unit    = refl
+      rk ST.b-Void    = refl
+      rk ST.b-Int     = refl
+      rk ST.b-Float   = refl
+      rk (ST.b-* _ _) = refl
+      rk (ST.b-+ _ _) = refl
+
+  reg-word : ∀ s → E.regSig s ≡ true → V.pureW s ≡ true
+  reg-word s q = trans (sym (shape-eq s)) (∧-r (E.inlOp (Sig.info s)) q)
+    where
+      ∧-r : ∀ a {b} → (a Data.Bool.∧ b) ≡ true → b ≡ true
+      ∧-r true  q′ = q′
+      ∧-r false ()
 
   -- a register answer: not in memory, and a register's
   kind-reg : ∀ {B} (b : ST.Base ST.∅ₖ B) → V.kind b ≡ V.k-reg → (in-memory? B ≡ false) × (fits-in-reg? B ≡ nothing → ⊥)
@@ -397,7 +434,8 @@ module OpStep (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : Re
     s₁ = Mem.loc m
     s₂ = floc fs
     al = falloc fs
-    module SS = SigStep si s₁ s₂ al i1 o1 (MemRel.log-eq R) (MemRel.flt-eq R) wn rk
+    private
+      module SS = SigStep si s₁ s₂ al i1 o1 (MemRel.log-eq R) (MemRel.flt-eq R) wn rk
     T₁ = proj₁ (exec-abstract (instr-sigop si) s₁ al)
     T₂ = proj₁ (exec-abstract (instr-sigop si) s₂ al)
     mT : Mem
@@ -588,8 +626,9 @@ module OpStep (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : Re
   open Sets {FlatState} {StoredValue FS} rdC col using (Chain)
 
   -- ★ the flat machine: `fromBuf j rs` puts each word the buffer holds at its name's colour, in turn
+  -- (D812: the slots it reads, only)
   fromBuf-core : ∀ rs xs j m fs → length rs ≡ length xs → MemRel B m fs → LocState.halted (floc fs) ≡ false
-               → (∀ n → FitsC (col n) fs) → (∀ j′ → j′ < suc B → (j′ <ᵇ AllocState.frame-slots (falloc fs)) ≡ true)
+               → (∀ n → FitsC (col n) fs) → (∀ j′ → j′ < j + length xs → (j′ <ᵇ AllocState.frame-slots (falloc fs)) ≡ true)
                → j + length xs Data.Nat.≤ suc B → Holds (floc fs) (cur (falloc fs)) j xs
                → Chain fs rs xs (runS (fromBuf j rs) fs) × MemRel B m (runS (fromBuf j rs) fs)
                  × LocState.halted (floc (runS (fromBuf j rs) fs)) ≡ false × falloc (runS (fromBuf j rs) fs) ≡ falloc fs
@@ -603,7 +642,7 @@ module OpStep (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : Re
       le′ : suc j + length xs Data.Nat.≤ suc B
       le′ = subst (Data.Nat._≤ suc B) (Data.Nat.Properties.+-suc j (length xs)) le
       bj : (j <ᵇ AllocState.frame-slots (falloc fs)) ≡ true
-      bj = bf j (Data.Nat.Properties.≤-trans (Data.Nat.s≤s (Data.Nat.Properties.m≤m+n j (length xs))) le′)
+      bj = bf j (Data.Nat.Properties.m<m+n j (Data.Nat.s≤s Data.Nat.z≤n))
       W = fromSlot-core j r x m fs R h (F r) bj hx
       fs₁ = runS (fromSlot j r) fs
       ea : falloc fs₁ ≡ falloc fs
@@ -611,8 +650,17 @@ module OpStep (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : Re
       F₁ : ∀ n → FitsC (col n) fs₁
       F₁ n = subst (λ q → FitsC (col n) (record fs₁ { falloc = q })) (sym ea) (F n)
       IH = fromBuf-core rs xs (suc j) m fs₁ (Data.Nat.Properties.suc-injective ln) (Post.rel (FromW.post W)) (Post.runs (FromW.post W)) F₁
-             (λ j′ lt → subst (λ q → (j′ <ᵇ AllocState.frame-slots q) ≡ true) (sym ea) (bf j′ lt)) le′
+             (λ j′ lt → subst (λ q → (j′ <ᵇ AllocState.frame-slots q) ≡ true) (sym ea) (bf j′ (subst (j′ <_) (sym (Data.Nat.Properties.+-suc j (length xs))) lt))) le′
              (subst (λ q → Holds (floc fs₁) (cur q) (suc j) xs) (sym ea) (holds-below (suc j) xs le′ (FromW.buf W) H))
+
+  -- D812: the buffer's code, when it reads a word, reaches the frame (a bare function reads none)
+  fromBuf-bf : ∀ (fs : FlatState) (rs : List ℕ) {X : Set} (xs : List X) → length rs ≡ length xs
+             → (Data.Bool.ListAction.all Once.LinCore.VCode.Compile.Bounds.frameless (fromBuf 0 rs) ≡ false → ∀ j′ → j′ < suc B → (j′ <ᵇ AllocState.frame-slots (falloc fs)) ≡ true)
+             → length xs Data.Nat.≤ suc B → ∀ j′ → j′ < 0 + length xs → (j′ <ᵇ AllocState.frame-slots (falloc fs)) ≡ true
+  fromBuf-bf fs []       []       ln bf le j′ ()
+  fromBuf-bf fs (r ∷ rs) (x ∷ xs) ln bf le j′ lt =
+    bf (Once.LinCore.VCode.Compile.Bounds.fr-++ˡ (fromSlot 0 r) (fromBuf 1 rs) (Once.LinCore.VCode.Compile.Bounds.fr-if (InFun.inReg owner B fb col us r) refl refl))
+       j′ (Data.Nat.Properties.<-≤-trans lt le)
 
   ----------------------------------------------------------------------
   -- ★ a vop's code: loads, stores, the sigop
@@ -954,7 +1002,7 @@ module OpStep (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : Re
   buffered : ∀ as ws m fs → MemRel B m fs → LocState.halted (floc fs) ≡ false → Frame fs → length as ≡ length ws → length ws Data.Nat.≤ suc B
            → Rd fs as ws → Mid (Step.bufIn {FS} {ℕ} Data.Nat._≟_ ldConst 0 ws m) fs (runS (toBuf 0 as) fs) (length ws)
   buffered as ws m fs R h Fr ln le rd =
-    mid-buf R (toBuf-core 0 as ws m fs R h (Frame.fit Fr) (Frame.bf Fr) (subst (Data.Nat._≤ suc B) (sym ln) le) rd)
+    mid-buf R (toBuf-core 0 as ws m fs R h (Frame.fit Fr) (λ j′ lt → Frame.bf Fr j′ (Data.Nat.Properties.<-≤-trans lt (subst (Data.Nat._≤ suc B) (sym ln) le))) (subst (Data.Nat._≤ suc B) (sym ln) le) rd)
               (bufIn-core 0 ws m (λ j′ lt → subst (λ q → (j′ <ᵇ AllocState.frame-slots q) ≡ true) (sym (MemRel.al-eq R)) (Frame.bf Fr j′ lt)) le)
 
   -- ★ a scalar argument
@@ -981,13 +1029,36 @@ module OpStep (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : Re
   -- ★★ (D564) THE SIGOP AND ITS ANSWER OUT
   ----------------------------------------------------------------------
 
-  open Stopped ldConst using (Stop)
+  open Stopped ldConst using (Stop; module Stop)
   open OutStep ldConst k ro B owner fb col us using (put-core)
   open Def {FlatState} {StoredValue FS} rdC col using (keep-step; keep-on)
   open Sets {FlatState} {StoredValue FS} rdC col using (sets-step)
 
   Done : Mem → FlatState → Env → List ℕ → Set
   Done m′ fs′ e′ out = (MemRel B m′ fs′ × NamesAt e′ fs′ out × LocState.halted (floc fs′) ≡ false) ⊎ Stop m′ fs′
+
+  -- ★ (D816) two memories alike to the relation: the same allocator, ends, log and public words (a word SigOp's
+  -- buffered run and its value differ only in the frame's slots)
+  record Alike (m₁ m₂ : Mem) : Set where
+    field
+      a-al  : Mem.alloc m₁ ≡ Mem.alloc m₂
+      a-hlt : LocState.halted (Mem.loc m₁) ≡ LocState.halted (Mem.loc m₂)
+      a-flt : LocState.faulted (Mem.loc m₁) ≡ LocState.faulted (Mem.loc m₂)
+      a-lft : LocState.left (Mem.loc m₁) ≡ LocState.left (Mem.loc m₂)
+      a-log : LocState.ev-log (Mem.loc m₁) ≡ LocState.ev-log (Mem.loc m₂)
+      a-pub : ∀ l → Pub l → readLoc (Mem.loc m₁) l ≡ readLoc (Mem.loc m₂) l
+
+  done-alike : ∀ {m₁ m₂ fs′ e′ out} → Alike m₁ m₂ → Done m₁ fs′ e′ out → Done m₂ fs′ e′ out
+  done-alike A (inj₁ (R , N , h)) =
+    inj₁ (record { al-eq = trans (sym (Alike.a-al A)) (MemRel.al-eq R) ; hlt-eq = trans (sym (Alike.a-hlt A)) (MemRel.hlt-eq R)
+                 ; flt-eq = trans (sym (Alike.a-flt A)) (MemRel.flt-eq R) ; lft-eq = trans (sym (Alike.a-lft A)) (MemRel.lft-eq R)
+                 ; log-eq = trans (sym (Alike.a-log A)) (MemRel.log-eq R) ; pub = λ l p → trans (sym (Alike.a-pub A l p)) (MemRel.pub R l p) }
+         , N , h)
+  done-alike A (inj₂ S) =
+    inj₂ (record { v-halted = trans (sym (Alike.a-hlt A)) (Stop.v-halted S) ; f-halted = Stop.f-halted S
+                 ; end-eq = trans (cong₂ _,_ (sym (Alike.a-lft A)) (sym (Alike.a-flt A))) (Stop.end-eq S)
+                 ; log-eq = trans (sym (Alike.a-log A)) (Stop.log-eq S) })
+    where open import Relation.Binary.PropositionalEquality using (cong₂)
 
   -- what the defined names ask of the names live after them
   record Seps (ds : List ℕ) (Lin out : List ℕ) : Set where
@@ -1128,7 +1199,7 @@ module OpStep (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : Re
           HfT : Holds (floc fsT) (cur (falloc fsT)) a xs
           HfT = subst (λ q → Holds T₂ (cur q) a xs) (sym alT) Hf
           fsE = runS (fromBuf a rs) fsT
-          FB = fromBuf-core rs xs a mT fsT lnr (PostS.rel PT) hT (Frame.fit FrT) (Frame.bf FrT) le HfT
+          FB = fromBuf-core rs xs a mT fsT lnr (PostS.rel PT) hT (Frame.fit FrT) (λ j′ lt → Frame.bf FrT j′ (Data.Nat.Properties.<-≤-trans lt le)) le HfT
           HV₀ : Holds T₁ F a xs
           HV₀ = holds-agree′ a xs
                   (λ j′ le′ lt′ → ans ib v aj j′ le′ (subst (λ n → j′ < n + a) lnx lt′)) Hf

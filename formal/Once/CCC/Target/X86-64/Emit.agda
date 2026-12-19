@@ -24,7 +24,7 @@ open import Once.CCC.Label using (thunkSym; labelSym)
 ------------------------------------------------------------------------
 
 -- Register rendering is shared with the arith backend (Plan 0.55).
-open import Once.Target.X86-64.PhysReg using (showReg)
+open import Once.Target.X86-64.PhysReg using (showReg; showReg8; showReg32)
 
 ------------------------------------------------------------------------
 -- Memory operands (AT&T syntax)
@@ -53,6 +53,14 @@ showOperand (imm n) = "$" ++ showNat n
 -- Plan 0.33: render provenance into the assembly symbol so compiler
 -- (`once`) and SigOp (`sigop`) labels never collide in the object file.
 
+showCc : Cc → String
+showCc cc-e  = "e"
+showCc cc-ne = "ne"
+showCc cc-l  = "l"
+showCc cc-ge = "ge"
+showCc cc-g  = "g"
+showCc cc-le = "le"
+
 showInstr : Instr → String
 showInstr (mov dst src) =
   "    movq " ++ showOperand src ++ ", " ++ showOperand dst
@@ -65,8 +73,19 @@ showInstr (sub dst src) =
 showInstr (sbb dst src) =
   "    sbbq " ++ showOperand src ++ ", " ++ showOperand dst
 -- D762: `imulq src, dst` (an immediate source: GNU as's `imul $n, r` = `imul $n, r, r`)
+showInstr cqto = "    cqto"
+showInstr (setcc c r) = "    set" ++ showCc c ++ " " ++ showReg8 r
+showInstr (movzb d s) = "    movzbq " ++ showReg8 s ++ ", " ++ showReg d
+showInstr (idiv src) = "    idivq " ++ showOperand src
 showInstr (imul r src) =
   "    imulq " ++ showOperand src ++ ", " ++ showReg r
+showInstr (imul3 d a n) = "    imulq $" ++ showNat n ++ ", " ++ showReg a ++ ", " ++ showReg d
+showInstr (imul1 r) = "    imulq " ++ showReg r
+showInstr (sar r n) = "    sarq $" ++ showNat n ++ ", " ++ showReg r
+showInstr (leai d a k) = "    leaq " ++ showMem (base+disp a k) ++ ", " ++ showReg d
+showInstr (clr r) = "    xorl " ++ showReg32 r ++ ", " ++ showReg32 r
+showInstr (leax d b i s k) =
+  "    leaq " ++ showNat k ++ "(" ++ showReg b ++ "," ++ showReg i ++ "," ++ showNat s ++ "), " ++ showReg d
 showInstr (cmp op1 op2) =
   "    cmpq " ++ showOperand op2 ++ ", " ++ showOperand op1
 showInstr (test op1 op2) =
@@ -77,6 +96,8 @@ showInstr (je n) =
   "    je " ++ labelSym n
 showInstr (jne n) =
   "    jne " ++ labelSym n
+showInstr (jcc c n) =
+  "    j" ++ showCc c ++ " " ++ labelSym n
 showInstr (call (reg r)) =
   "    call *" ++ showReg r
 showInstr (call (mem m)) =
@@ -108,6 +129,12 @@ showInstr local-1 =
   "1:"
 showInstr jbe-fwd2 =
   "    jbe 2f"
+showInstr jb-fwd2 =
+  "    jb 2f"
+showInstr je-fwd3 =
+  "    je 3f"
+showInstr local-3 =
+  "3:"
 showInstr local-2 =
   "2:"
 showInstr (label n) =

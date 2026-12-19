@@ -1,0 +1,143 @@
+-- SPDX-License-Identifier: AGPL-3.0-or-later
+-- Copyright (C) 2025-2026 Jonas Claesson
+
+-- Plan 0.159 C8: lists written element by element: more cells than one, a test on either side, wider cells, a list
+-- emptied, the empty list; the list consumed, and read again after
+-- Expected: exit 60
+
+import I.Linux.Syscalls as S
+
+zeroI : Unit -> Int
+zeroI _ = 0
+
+nilL : Unit -> Mu (K Unit + K Int * Id)
+nilL _ = In (inl unit)
+
+nilW : Unit -> Mu (K Unit + K (Int * Int) * Id)
+nilW _ = In (inl unit)
+
+chkCons : Int * Int -> Int
+chkCons p = (snd p * 31 + fst p) % 10007
+
+chkL : Mu (K Unit + K Int * Id) -> Int
+chkL = cata (case zeroI chkCons)
+
+chkWCons : (Int * Int) * Int -> Int
+chkWCons p = (snd p * 31 + (fst (fst p) + 7 * snd (fst p))) % 10007
+
+chkW : Mu (K Unit + K (Int * Int) * Id) -> Int
+chkW = cata (case zeroI chkWCons)
+
+-- two cells of one, the second its own; three
+twoC : Int * Mu (K Unit + K Int * Id) -> Mu (K Unit + K Int * Id)
+twoC p = In (inr (fst p + 1, In (inr (fst p, snd p))))
+
+two : Mu (K Unit + K Int * Id) -> Mu (K Unit + K Int * Id)
+two = cata (case nilL twoC)
+
+threeC : Int * Mu (K Unit + K Int * Id) -> Mu (K Unit + K Int * Id)
+threeC p = In (inr (fst p, In (inr (fst p * 2, In (inr (fst p - 3, snd p))))))
+
+three : Mu (K Unit + K Int * Id) -> Mu (K Unit + K Int * Id)
+three = cata (case nilL threeC)
+
+-- kept where the test is false, where it is true; a kept one doubled; none kept
+keepFA : Int * Mu (K Unit + K Int * Id) -> Unit -> Mu (K Unit + K Int * Id)
+keepFA p _ = In (inr p)
+
+keepFB : Int * Mu (K Unit + K Int * Id) -> Unit -> Mu (K Unit + K Int * Id)
+keepFB p _ = snd p
+
+keepFC : Int * Mu (K Unit + K Int * Id) -> Mu (K Unit + K Int * Id)
+keepFC p = case (keepFA p) (keepFB p) (fst p < 5)
+
+keepF : Mu (K Unit + K Int * Id) -> Mu (K Unit + K Int * Id)
+keepF = cata (case nilL keepFC)
+
+keepTA : Int * Mu (K Unit + K Int * Id) -> Unit -> Mu (K Unit + K Int * Id)
+keepTA p _ = snd p
+
+keepTB : Int * Mu (K Unit + K Int * Id) -> Unit -> Mu (K Unit + K Int * Id)
+keepTB p _ = In (inr (fst p * 3, snd p))
+
+keepTC : Int * Mu (K Unit + K Int * Id) -> Mu (K Unit + K Int * Id)
+keepTC p = case (keepTA p) (keepTB p) (fst p < 9)
+
+keepT : Mu (K Unit + K Int * Id) -> Mu (K Unit + K Int * Id)
+keepT = cata (case nilL keepTC)
+
+keepDA : Int * Mu (K Unit + K Int * Id) -> Unit -> Mu (K Unit + K Int * Id)
+keepDA p _ = In (inr (fst p, In (inr (fst p + 100, snd p))))
+
+keepDB : Int * Mu (K Unit + K Int * Id) -> Unit -> Mu (K Unit + K Int * Id)
+keepDB p _ = snd p
+
+keepDC : Int * Mu (K Unit + K Int * Id) -> Mu (K Unit + K Int * Id)
+keepDC p = case (keepDA p) (keepDB p) (fst p % 2 == 0)
+
+keepD : Mu (K Unit + K Int * Id) -> Mu (K Unit + K Int * Id)
+keepD = cata (case nilL keepDC)
+
+noneA : Int * Mu (K Unit + K Int * Id) -> Unit -> Mu (K Unit + K Int * Id)
+noneA p _ = snd p
+
+noneB : Int * Mu (K Unit + K Int * Id) -> Unit -> Mu (K Unit + K Int * Id)
+noneB p _ = In (inr p)
+
+noneC : Int * Mu (K Unit + K Int * Id) -> Mu (K Unit + K Int * Id)
+noneC p = case (noneA p) (noneB p) (fst p < 0)
+
+none : Mu (K Unit + K Int * Id) -> Mu (K Unit + K Int * Id)
+none = cata (case nilL noneC)
+
+-- wider cells
+wideC : Int * Mu (K Unit + K (Int * Int) * Id) -> Mu (K Unit + K (Int * Int) * Id)
+wideC p = In (inr ((fst p * 3 + 1, fst p), snd p))
+
+wide : Mu (K Unit + K Int * Id) -> Mu (K Unit + K (Int * Int) * Id)
+wide = cata (case nilW wideC)
+
+wideTA : Int * Mu (K Unit + K (Int * Int) * Id) -> Unit -> Mu (K Unit + K (Int * Int) * Id)
+wideTA p _ = snd p
+
+wideTB : Int * Mu (K Unit + K (Int * Int) * Id) -> Unit -> Mu (K Unit + K (Int * Int) * Id)
+wideTB p _ = In (inr ((fst p, fst p + 2), In (inr ((7, fst p), snd p))))
+
+wideTC : Int * Mu (K Unit + K (Int * Int) * Id) -> Mu (K Unit + K (Int * Int) * Id)
+wideTC p = case (wideTA p) (wideTB p) (fst p < 8)
+
+wideT : Mu (K Unit + K Int * Id) -> Mu (K Unit + K (Int * Int) * Id)
+wideT = cata (case nilW wideTC)
+
+growL : Int * Mu (K Unit + K Int * Id) -> Int * Mu (K Unit + K Int * Id)
+growL p = (fst p + 1, In (inr (fst p * 7 % 13, snd p)))
+
+startL : Unit -> Int * Mu (K Unit + K Int * Id)
+startL _ = (1, nilL unit)
+
+pairL : Mu (K Unit + Id) -> Int * Mu (K Unit + K Int * Id)
+pairL = cata (case startL growL)
+
+listL : Mu (K Unit + Id) -> Mu (K Unit + K Int * Id)
+listL n = snd (pairL n)
+
+lent : Mu (K Unit + K Int * Id) -> Int
+lent xs = chkL (two xs) + (chkL (three xs) * 3 + (chkL (keepF xs) * 5 + (chkL (keepT xs) * 7 + (chkL (keepD xs) * 11 + (chkL (none xs) * 13 + (chkW (wide xs) * 17 + (chkW (wideT xs) * 19 + chkL xs)))))))
+
+run : Mu (K Unit + Id) -> Int
+run n = lent (listL n) + lent (nilL unit)
+
+stop : Int * (Mu (K Unit + Id)) -> Unit -> Int + Void
+stop p _ = inl (((run (snd p) + run (In (inr (snd p)))) % 251 + 251) % 251)
+
+next : Int * Mu (K Unit + Id) -> Unit -> Void + Int * Mu (K Unit + Id)
+next p _ = inr (fst p - 1, In (inr (snd p)))
+
+step : Int * Mu (K Unit + Id) -> Int + Int * Mu (K Unit + Id)
+step p = case (next p) (stop p) (fst p == 0)
+
+build : Eff (Int * Mu (K Unit + Id)) Int
+build = ana step
+
+main : Eff Unit Void
+main = exit@S . (build . (\_ -> (14, In (inl unit))))

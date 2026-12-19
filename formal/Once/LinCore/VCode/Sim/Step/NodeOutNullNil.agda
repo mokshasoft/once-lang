@@ -37,6 +37,7 @@ open import Once.IR.Semantics.Trace using (FFIAnswers)
 open import Once.LinCore.Core.FlatTypes using (Base; ⟦_⟧b; Lit)
 open import Once.CCC.FrameSemantics using (FrameSemantics)
 open import Once.CCC.Machine.SMCore
+open import Once.CCC.Machine.SavedFrames using (savedOf)
 
 module Once.LinCore.VCode.Sim.Step.NodeOutNullNil
   (fmt : TargetNum) (ans : FFIAnswers)
@@ -181,7 +182,7 @@ module SMN {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
                × logOf σ′ ≡ logOf σ × FrameKeep σ σ′ × Tr N σ
   outμ-nil {G} {Es} {S} {c = c} {r} {es} {os} {n} {σ} {θ} {F} ρ np en ns₀ ec {kk} kg σL fi hc hb hf pe po be bo kr ru gn =
     N , σ₃ , EQ , (W₃ , refl) , LG
-      , fk (cong AllocState.frame-slots AL) (cong AllocState.saved-frames AL) refl refl (cong AllocState.next-heap-ref AL) (λ x _ → cong (λ a → AllocState.freed a x) AL)
+      , fk (cong AllocState.frame-slots AL) (cong savedOf AL) refl refl (cong AllocState.next-heap-ref AL) (λ x _ → cong (λ a → AllocState.freed a x) AL)
       , TRC
     where
       w′ = wsz (LF∙ G (μt (Kone ⊕f G)))
@@ -197,9 +198,9 @@ module SMN {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
       rz = proj₁ (freshV w cz)
       e  = VState.env σ
       m  = VState.vmem σ
-      zw : List W
-      zw = Data.List.map (λ _ → SV-Tag 0) rz
-      lenz : length zw ≡ w
+      zws : List W
+      zws = Data.List.map (λ _ → SV-Tag 0) rz
+      lenz : length zws ≡ w
       lenz = trans (Data.List.Properties.length-map (λ _ → SV-Tag 0) rz) (freshV-len w cz)
       zc = proj₁ (outZ F w J σz)
       at0 : VState.code σ ≡ brt p (JoinAt.l₀ JA) [] (JoinAt.l₁ JA) []
@@ -209,7 +210,7 @@ module SMN {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
       E₁ = trans (brt-at σ at0 gn refl ru) (jump-at σ (JoinAt.l₀ JA) [] (blk-at σ {F} hb (JoinAt.l₀ JA) (JoinAt.blk₀ JA)) refl)
       TR = tagsN-run (VState.frame σ) (VState.blocks σ) (jmp J rz) (VState.stack σ) rz 0 e m ru
       m₂ = proj₁ TR
-      e₂ = sets e rz zw
+      e₂ = sets e rz zws
       HE = proj₁ (proj₂ (proj₂ TR))
       h₂ = proj₁ (proj₂ (proj₂ (proj₂ TR)))
       AL = proj₁ (proj₂ (proj₂ (proj₂ (proj₂ TR))))
@@ -217,11 +218,11 @@ module SMN {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
       σ₂ = vstate (VState.frame σ) (VState.blocks σ) (jmp J rz) e₂ m₂ (VState.stack σ)
       L′ : VLow F c
       L′ = vlow (en ∥ₙ (js ∷ ns₀)) ec kk kg σJ (JoinAt.finJ JA)
-      e₃ = sets e₂ js zw
+      e₃ = sets e₂ js zws
       σ₃ = vstate (VState.frame σ) (VState.blocks σ) (codeOf F L′) e₃ m₂ (VState.stack σ)
       E₃ : stepS P σ₂ ≡ σ₃
       E₃ = trans (jmp-at σ₂ refl h₂)
-                 (jump-at σ₂ J rz (blk-at σ₂ {F} hb J (JoinAt.blkJ JA)) (gets-sets-fresh e w cz zw lenz))
+                 (jump-at σ₂ J rz (blk-at σ₂ {F} hb J (JoinAt.blkJ JA)) (gets-sets-fresh e w cz zws lenz))
       N = suc (length rz + 1)
       EQ : stepsS P N σ ≡ σ₃
       EQ = trans (cong (stepsS P (length rz + 1)) E₁)
@@ -241,12 +242,12 @@ module SMN {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
       gez : All (cL ≤_) rz
       gez = Data.List.Relation.Unary.All.map (Data.Nat.Properties.≤-trans cz≥) (freshV-ge w cz)
       rd = rdOf θ σ
-      vvz : VV rd (minl {B = LF∙ G (μt (Kone ⊕f G))} mone) zw
+      vvz : VV rd (minl {B = LF∙ G (μt (Kone ⊕f G))} mone) zws
       vvz = vinl vone (trans (Data.List.Properties.length-map (λ _ → SV-Tag 0) (proj₁ (freshV w′ (suc cz)))) (freshV-len w′ (suc cz)))
       cfgR : CfgN rd e₃ (en ∥ₙ (js ∷ ns₀)) (es ∥ minl mone ∷ˢ os)
-      cfgR = envN-sets cL js zw en es be gej (envN-sets cL rz zw en es be gez pe)
-           , ( (zw , gets-sets-fresh e₂ w cL zw lenz , vvz)
-             , stkN-sets cL js zw ns₀ os bo gej (stkN-sets cL rz zw ns₀ os bo gez po) )
+      cfgR = envN-sets cL js zws en es be gej (envN-sets cL rz zws en es be gez pe)
+           , ( (zws , gets-sets-fresh e₂ w cL zws lenz , vvz)
+             , stkN-sets cL js zws ns₀ os bo gej (stkN-sets cL rz zws ns₀ os bo gez po) )
       hq : (LocState.heapMem (Mem.loc m₂) , Mem.alloc m₂) ≡ (LocState.heapMem (Mem.loc m) , Mem.alloc m)
       hq = cong₂ _,_ HE AL
       W₃ : VRelated c r (es ∥ minl mone ∷ˢ os) n σ₃
@@ -284,7 +285,7 @@ module SMN {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   outμ-cons {G} {Es} {S} {c = c} {r} {es} {os} {n} {σ} {θ} {F} ρ np en ns₀ ec {kk} kg σL {i} {pl} {wp} {h}
             fi hc hb hf pe po be bo kr ru inv inj gn pb vvp atc lb =
     N , σ₅ , EQ , (W₅ , refl) , LOG
-      , fk (cong AllocState.frame-slots AL) (cong AllocState.saved-frames AL) refl refl (cong AllocState.next-heap-ref AL) KFREE
+      , fk (cong AllocState.frame-slots AL) (cong savedOf AL) refl refl (cong AllocState.next-heap-ref AL) KFREE
       , TRC
     where
       w′ = wsz (LF∙ G (μt (Kone ⊕f G)))

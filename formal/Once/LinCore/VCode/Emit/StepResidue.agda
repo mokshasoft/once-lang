@@ -9,10 +9,11 @@
 -- VCode residue at it (`VCode.Trace.Residue.VR.VResR`) and, at a fused pair's head, at the
 -- next state — no `Reach`:
 --   * vop: `AnsEx` is `AnsExV` (definitionally), `RegIn` from `RegInV` and
---     the emission's `regSig` (`VCode.Trace.Residue.RS.regSig→regShape`);
+--     the register shape (`VCode.Emit.Op.Kinds.shape-eq`: a word SigOp, D816);
 --   * a fused load: its word from `LoadOK`; the SigOp's words decode by the
 --     next state's residue (the load step's state: running by
 --     `VCode.Emit.FusedLoad.vld-ok`, its environment the load's word named);
+--   * a folded literal: the SigOp's words decode by the next state's residue (the literal's state);
 --   * vcallc: the code word and its block through the memory relation (the
 --     heap public, the allocator equal), the callee by `calleeOfE`;
 --   * vcall: nothing (`hypCall`).
@@ -22,19 +23,22 @@
 
 {-# OPTIONS --guardedness #-}
 
+import Once.Spec.Name
 open import Data.Nat using (ℕ; _≤_)
 import Data.Nat
-open import Data.Bool.Base using (Bool; true; false)
+open import Data.Bool.Base using (Bool; true; false; if_then_else_; _∨_)
 open import Data.List.Base using (List; []; _∷_)
 open import Data.Product.Base using (_×_; _,_; proj₁; proj₂)
 open import Data.Sum.Base using (inj₁; inj₂)
-open import Data.Unit.Base using (tt)
-open import Data.Maybe.Base using (just; maybe′)
+open import Data.Unit.Base using (⊤; tt)
+open import Data.Maybe.Base using (just; nothing; maybe′)
 open import Data.List.Relation.Unary.All using (All)
 open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; trans; cong; subst)
 open import Once.Spec.Numerics using (TargetNum)
 open import Once.IR.Semantics.Trace using (FFIAnswers)
-open import Once.LinCore.Core.FlatTypes using (Base; Lit)
+open import Once.LinCore.Core.FlatTypes using (Base; Lit; int; float)
+open import Data.Integer using (+_; -[1+_])
+open import Once.SigOp.Info using (module SigOpInfo)
 open import Once.CCC.FrameSemantics using (FrameSemantics)
 open import Once.CCC.Machine.SMCore
 open import Once.CCC.Machine.Locations using (AtDynamic; AtStack)
@@ -44,50 +48,75 @@ open import Once.CCC.Label using (e-thunk; EntryId)
 open import Once.Memory.HeapAddress using (offsetHL)
 import Once.LinCore.VCode.Compile.Emit
 import Once.LinCore.VCode.Check.Soundness
+import Once.LinCore.VCode.Compile.Alloc
 import Once.LinCore.VCode.Emit.Vop
 import Once.LinCore.VCode.Emit.ImageFacts
 import Once.LinCore.VCode.Emit.Op
 import Once.LinCore.VCode.Emit.RegisterResidue
 import Once.LinCore.VCode.Emit.Step
+import Once.LinCore.VCode.Emit.Segment
 import Once.LinCore.VCode.Emit.StepImageFacts
+import Once.LinCore.VCode.Compile.High
 import Once.LinCore.VCode.Trace.Residue
 
 module Once.LinCore.VCode.Emit.StepResidue (fmt : TargetNum) (ans : FFIAnswers) (bw : Base → ℕ) where
 
-open import Once.LinCore.VCode.Syntax fmt using (VFun; module Step; module Machine; _⨾_; jmp; brt; ret; leave; vmov; vld; vaddr; valloc; vfree; vfreec; vlit; vtag; vcode; vnz; vst; vop; vcall; vcallc)
+open import Once.LinCore.VCode.Syntax fmt using (VFun; VIns; VCode; module Step; module Machine; _⨾_; jmp; brt; ret; leave; vld; vlit; vop; vcallc)
 open import Once.LinCore.VCode.Emit.StepSimulation fmt ans bw using (one)
 open import Once.LinCore.VCode.Emit.StepSimulationWindowed fmt ans bw using (Fz; StepSimG)
-open import Once.LinCore.VCode.Emit.Assemble fmt using (module Assemble; module AssembleOp)
+open import Once.LinCore.VCode.Emit.Assemble fmt using (module Assemble)
+open import Once.LinCore.VCode.Emit.AssembleWords fmt using (module AssembleOp)
+open import Once.LinCore.VCode.Emit.CmpSeg fmt using (module CmpSegJ)
+import Once.LinCore.VCode.Emit.FusedTag
+open import Once.LinCore.Core.Syntax fmt using (module Sig)
 open import Once.LinCore.VCode.Emit.SuspendedCallers fmt using (module Calls)
 open import Once.LinCore.VCode.Emit.Lit fmt using (module Rel)
 open import Once.LinCore.VCode.Emit.Stop fmt using (heap-same; NS; ldOut; heapOf)
 
 module Steps {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → ℕ) (VP : List (VFun ℕ))
-             (k : ℕ) (ro : RegOps) (free : EntryId → Bool) (image : AbstractTrace)
+             (k : ℕ) (ro : RegOps) (H : Once.Spec.Name.CanonicalName → ℕ) (free : EntryId → Bool) (image : AbstractTrace)
              (I : Once.LinCore.VCode.Emit.RegisterResidue.Inst fmt {FS} ro) where
-  open Once.LinCore.VCode.Emit.Step.Steps fmt ans bw {FS} ldConst fr VP k ro free image I using (HypI; FzD; stepLive; stepStop; obsRel)
+  open Once.LinCore.VCode.Emit.Step.Steps fmt ans bw {FS} ldConst fr VP k ro H free image I using (stepLive; stepStop; obsRel)
+  open Once.LinCore.VCode.Emit.Segment.Segments fmt ans bw {FS} ldConst fr VP k ro H image I using (HypI; HypV; hypV; hv-op; hv-call; hv-callc; hv-ld; hv-lit; hv-no)
   open FlatMachine {FS} using (FlatState; module FlatState)
   open FlatStepsAPI {FS} using (FlatSteps)
   open Step {FS} {ℕ} Data.Nat._≟_ ldConst using (Mem; mem; module Mem; Env; gets; set; outOf; named; run; withI; faultM; stepI)
   open Machine {FS} {ℕ} Data.Nat._≟_ ldConst fr using (VState; vstate; module VState; stepS)
-  open Calls {FS} ldConst fr VP k ro image using (FunP; module FunP)
+  open Calls {FS} ldConst fr VP k ro H image using (FunP; module FunP)
   open Rel {FS} ldConst using (module MemRel)
-  open Assemble {FS} ldConst fr VP k ro image using (Live; module Live; Rel; LitC; module CJ; module CFu; module CE)
-  open AssembleOp {FS} ldConst fr VP k ro image using (module CVS; module CFz; module CL; module CRX)
-  open Once.LinCore.VCode.Trace.Residue.VR fmt {FS} ldConst fr VP using (VRes; VResR; running; ResOp; CallOK; LoadOK; regShape)
-  open Once.LinCore.VCode.Trace.Residue.RS fmt {FS} ldConst fr VP k ro using (regSig→regShape)
+  open Assemble {FS} ldConst fr VP k ro H image using (Live; module Live; Rel; LitC; module CJ; module CFu; module CE)
+  open AssembleOp {FS} ldConst fr VP k ro H image using (module CVS; module CFz; module CL; module CRX)
+  open Once.LinCore.VCode.Trace.Residue.VR fmt {FS} ldConst fr VP using (VRes; VResR; running; ResOp; CallOK; LoadOK)
+  open Once.LinCore.VCode.Emit.Op.Kinds fmt {FS} ldConst k ro using (shape-eq; reg-word)
   open MemOps {FS} using (readLoc)
+  open Once.LinCore.VCode.Emit.FusedTag.FusedTags fmt ans bw {FS} ldConst fr VP k ro H image I using (module CT)
+  private
+    module CG = CmpSegJ {FS} ldConst fr VP k ro H image
+    ∧-l = Once.LinCore.VCode.Check.Soundness.∧-l fmt
+    ∧-r = Once.LinCore.VCode.Check.Soundness.∧-r fmt
+    regS = Once.LinCore.VCode.Compile.Emit.Emit.regSig fmt ldConst k ro
+
+  -- ★ a comparison has the register shape
+  sem-shape : ∀ P s o → CFu.semOf P s ≡ just o → CG.RShape s ≡ true
+  sem-shape P s o co =
+    let si = Sig.info s
+    in CG.CI.cmp-reg P (SigOpInfo.name si) (SigOpInfo.sem si) (SigOpInfo.baseA si) (SigOpInfo.conB si) o (CG.CI.cmp-inv P (SigOpInfo.sem si) o co)
+
+  tag-shape : ∀ P z s a t a′ {s′} → CE.tagS P z s a t a′ ≡ just s′ → CG.RShape s ≡ true
+  tag-shape P z s a t a′ q =
+    let si = Sig.info s
+    in CG.CI.cmp-reg P (SigOpInfo.name si) (SigOpInfo.sem si) (SigOpInfo.baseA si) (SigOpInfo.conB si) _ (proj₁ (proj₂ (proj₂ (proj₂ (proj₂ (CT.tag-inv P z s a t a′ q))))))
 
   module ImageFacts (kg : k Data.Nat.≤ FrameSemantics.fs-gp FS) (lc : LitC) (mainF : VFun ℕ)
-                    (img : image ≡ Once.LinCore.VCode.Compile.Emit.Emit.Prog.progC fmt ldConst k ro free mainF VP)
+                    (img : image ≡ Once.LinCore.VCode.Compile.Emit.EmitAt.Prog.progC fmt ldConst k ro H free mainF VP)
                     (nu : Once.LinCore.VCode.Emit.ImageFacts.NamesU fmt {FS} (mainF ∷ VP))
-                    (frq : ∀ f → fr f ≡ Once.LinCore.VCode.Compile.Emit.Emit.Prog.frOf fmt ldConst k ro free f)
-                    (pv : All (λ f → Once.LinCore.VCode.Check.Soundness.Valid.validF fmt ldConst k ro f ≡ true
+                    (frq : ∀ f → fr f ≡ Once.LinCore.VCode.Compile.Emit.EmitAt.Prog.frOf fmt ldConst k ro H free f)
+                    (pv : All (λ f → Once.LinCore.VCode.Check.Soundness.Valid.validF fmt ldConst k ro H f ≡ true
                                      × Once.LinCore.VCode.Check.Soundness.callsF fmt VP f ≡ true
-                                     × Once.LinCore.VCode.Check.Soundness.allIF fmt (Once.LinCore.VCode.Emit.Vop.VopShape.vopI fmt {FS} ldConst) f ≡ true
-                                     × Once.LinCore.VCode.Check.Soundness.allSF fmt (FzD f) f ≡ true) VP) where
-    open Once.LinCore.VCode.Emit.StepImageFacts.Steps.ImageFacts fmt ans bw {FS} ldConst fr VP k ro free image I kg lc mainF img nu frq pv
-      using (HypR; hypOf; calleeOfE)
+                                     × Once.LinCore.VCode.Check.Soundness.allIF fmt (Once.LinCore.VCode.Emit.Vop.VopShape.vopI fmt {FS} ldConst) f ≡ true) VP)
+                    (hp : Once.LinCore.VCode.Compile.High.Search.heldP fmt ldConst k ro H mainF VP image ≡ true) where
+    open Once.LinCore.VCode.Emit.StepImageFacts.Steps.ImageFacts fmt ans bw {FS} ldConst fr VP k ro H free image I kg lc mainF img nu frq pv hp
+      using (Left; HypR; hypOf; calleeOfE)
 
     private
       vm : ∀ {σ fs} (L : Live σ fs) → running σ
@@ -97,15 +126,10 @@ module Steps {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInst
       rd-regs s rg (AtStack f j)  = refl
       rd-regs s rg (AtDynamic hl) = refl
 
-      fz-b : ∀ P rs b M → CFu.fz P rs b M ≡ true → b ≡ true
-      fz-b P (r ∷ []) b M q = Once.LinCore.VCode.Check.Soundness.∧-l fmt {b} q
-      fz-b P []       b M ()
-      fz-b P (r ∷ r′ ∷ rs) b M ()
-
       -- ★ a SigOp's residue
       opG : ∀ {s as rs c frm bl e m st fs} (L : Live (vstate frm bl (vop s as rs ⨾ c) e m st) fs) → ResOp s as e m
           → HypI (Live.P L) (vop s as rs) c e m fs
-      opG {s} L R = (λ {ws} g → proj₁ (R {ws} g)) , (λ rg {ws} g → proj₂ (R {ws} g) (regSig→regShape s rg))
+      opG {s} L R = (λ {ws} g → proj₁ (R {ws} g)) , (λ sh {ws} g → proj₂ (R {ws} g) (trans (sym (shape-eq s)) sh))
 
       -- ★ a cell call's residue: the code word and its block through the memory relation, the callee from the program
       callG : ∀ {x w as rs c σ fs} (L : Live σ fs) → CallOK (VState.env σ) (VState.vmem σ) x w as rs
@@ -123,9 +147,10 @@ module Steps {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInst
       ldV : ∀ {h p j s as rs c′ frm bl e m st fs} (L : Live (vstate frm bl (vld h p j ⨾ vop s as rs ⨾ c′) e m st) fs)
           → VResR (vstate frm bl (vld h p j ⨾ vop s as rs ⨾ c′) e m st)
           → VResR (stepS VP (vstate frm bl (vld h p j ⨾ vop s as rs ⨾ c′) e m st))
-          → HypI (Live.P L) (vld h p j) (vop s as rs ⨾ c′) e m fs
-      ldV {h} {p} {j} {s} {as} {rs} {c′} {frm} {bl} {e} {m} {st} {fs} L r w fa {x} ep =
-        w₀ , lw , λ {ws} g → proj₂ (R₁ hr₁ (subst (λ z → gets (set e h z) as ≡ just ws) (sym out-eq) g)) (regSig→regShape s rg)
+          → regS s ≡ true
+          → CFz.FzEx (Live.P L) e m h p j (vop s as rs ⨾ c′)
+      ldV {h} {p} {j} {s} {as} {rs} {c′} {frm} {bl} {e} {m} {st} {fs} L r w rg {x} ep =
+        w₀ , lw , λ {ws} g → proj₂ (R₁ hr₁ (subst (λ z → gets (set e h z) as ≡ just ws) (sym out-eq) g)) (reg-word s rg)
         where
           P₀ = Live.P L
           Rn = Live.run L
@@ -134,10 +159,6 @@ module Steps {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInst
           lo = r h₀ ep
           w₀ = proj₁ lo
           lw = proj₂ lo
-          -- the emission fuses: the SigOp register-shaped
-          rg : Once.LinCore.VCode.Compile.Emit.Emit.regSig fmt ldConst k ro s ≡ true
-          rg = Once.LinCore.VCode.Check.Soundness.∧-l fmt {Once.LinCore.VCode.Compile.Emit.Emit.regSig fmt ldConst k ro s}
-                 (fz-b P₀ rs (CE.fuse? P₀ h p s as) (CE.opRegs P₀ (CE.atH P₀ h (CE.gp P₀ p , j)) (CE.spillRegs P₀) as) fa)
           -- the load's state
           m₁ = run (load-at j) (withI x m)
           lm = Mem.loc m
@@ -162,45 +183,54 @@ module Steps {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInst
           hr₁ : running σ₁
           hr₁ = proj₁ (CFz.vld-ok P₀ Rn p j ep lw)
 
-      -- a load's residue, by the code after it (fused only before a SigOp)
-      ldG : ∀ {h p j} c {frm bl e m st fs} (L : Live (vstate frm bl (vld h p j ⨾ c) e m st) fs)
-          → VResR (vstate frm bl (vld h p j ⨾ c) e m st) → (Fz {FS} ldConst fr (vstate frm bl (vld h p j ⨾ c) e m st) → VResR (stepS VP (vstate frm bl (vld h p j ⨾ c) e m st)))
-          → HypI (Live.P L) (vld h p j) c e m fs
-      ldG (vop s as rs ⨾ c′) L r w = ldV L r (w refl)
-      ldG (vmov _ _ ⨾ _) L r w = λ _ → tt
-      ldG (vld _ _ _ ⨾ _) L r w = λ _ → tt
-      ldG (vst _ _ _ ⨾ _) L r w = λ _ → tt
-      ldG (vaddr _ _ _ ⨾ _) L r w = λ _ → tt
-      ldG (valloc _ _ ⨾ _) L r w = λ _ → tt
-      ldG (vfree _ _ ⨾ _) L r w = λ _ → tt
-      ldG (vfreec _ _ _ ⨾ _) L r w = λ _ → tt
-      ldG (vlit _ _ ⨾ _) L r w = λ _ → tt
-      ldG (vtag _ _ ⨾ _) L r w = λ _ → tt
-      ldG (vcode _ _ ⨾ _) L r w = λ _ → tt
-      ldG (vnz _ _ ⨾ _) L r w = λ _ → tt
-      ldG (vcall _ _ _ ⨾ _) L r w = λ _ → tt
-      ldG (vcallc _ _ _ _ ⨾ _) L r w = λ _ → tt
-      ldG (jmp _ _) L r w = λ _ → tt
-      ldG (brt _ _ _ _ _) L r w = λ _ → tt
-      ldG (ret _) L r w = λ _ → tt
-      ldG leave L r w = λ _ → tt
+      -- ★ (plan 0.159) a folded literal's residue: the SigOp's words decode (the next state's residue)
+      liV : ∀ {d n s as rs c′ frm bl e m st fs} (L : Live (vstate frm bl (vlit {b = int} d (+ n) ⨾ vop s as rs ⨾ c′) e m st) fs)
+          → VResR (stepS VP (vstate frm bl (vlit {b = int} d (+ n) ⨾ vop s as rs ⨾ c′) e m st))
+          → CG.RShape s ≡ true
+          → CFz.LitEx (Live.P L) e d n (vop s as rs ⨾ c′)
+      liV {d} {n} {s} {as} {rs} {c′} {frm} {bl} {e} {m} {st} {fs} L w shp {ws} g =
+        proj₂ (subst VResR (CFz.Known.k-step {P₀} K frm bl (vop s as rs ⨾ c′) st) w (CFz.Known.k-runs {P₀} K) g) (trans (sym (shape-eq s)) shp)
+        where
+          P₀ = Live.P L
+          K  = CFz.LitAt.K P₀ d n (vop s as rs ⨾ c′) frm bl e m st fs (Live.run L) (lc (+ n)) (Once.LinCore.VCode.Emit.RegisterResidue.Inst.immop I)
+
+      -- ★ a fold's residue, by the emission's view: a load's word and the SigOp's words after it; a literal's SigOp
+      Fold : FunP → VIns ℕ → VCode ℕ → Env → Mem → Set
+      Fold P (vld h p j)          c e m = CFz.FzEx P e m h p j c
+      Fold P (vlit {int} d (+ n)) c e m = CFz.LitEx P e d n c
+      {-# CATCHALL #-}
+      Fold P i                    c e m = ⊤
+
+      foldG : ∀ {i c frm bl e m st fs} (L : Live (vstate frm bl (i ⨾ c) e m st) fs)
+            → VResR (vstate frm bl (i ⨾ c) e m st)
+            → (Fz {FS} ldConst fr (vstate frm bl (i ⨾ c) e m st) → VResR (stepS VP (vstate frm bl (i ⨾ c) e m st)))
+            → (v : CFu.SegV (Live.P L) i c) → CFu.own (Live.P L) v ≡ false → Fold (Live.P L) i c e m
+      foldG L r w (CFu.v-seq _) ()
+      foldG L r w (CFu.v-ld {s = s} fq _ _) _ = ldV L r (w refl) (∧-l {regS s} fq)
+      foldG {vlit {int} d (+ n)} L r w (CFu.v-im {s = s} {as = as} _ rg _ _) _ =
+        liV L (w refl) (∧-r {RegOps.inline ro (Sig.info s) ∨ RegOps.inlineL ro (Sig.info s) (CE.litsM (Live.P L) (CE.atH (Live.P L) d (ro-lit n)) as)} rg)
+      foldG L r w (CFu.v-tag CFu.l-none _ _ _ _ _) _ = tt
+      foldG L r w (CFu.v-tag {s = s} {a = a} {t} {a′} {z} (CFu.l-lit _) _ tq _ _ _) _ = liV L (w refl) (tag-shape (Live.P L) z s a t a′ tq)
+      foldG L r w (CFu.v-brk CFu.l-none _ _ _ _) _ = tt
+      foldG L r w (CFu.v-brk {s = s} {o = o} (CFu.l-lit _) _ co _ _) _ = liV L (w refl) (sem-shape (Live.P L) s o co)
+      foldG L r w (CFu.v-mem _ _) _ = tt
+      foldG L r w (CFu.v-jmp _ _) _ = tt
+
+      -- an instruction's residue, by what it assumes
+      insG : ∀ {i} (v : HypV i) {c frm bl e m st fs} (L : Live (vstate frm bl (i ⨾ c) e m st) fs)
+           → VResR (vstate frm bl (i ⨾ c) e m st)
+           → (Fz {FS} ldConst fr (vstate frm bl (i ⨾ c) e m st) → VResR (stepS VP (vstate frm bl (i ⨾ c) e m st)))
+           → Left v (Live.P L) c e m fs
+      insG hv-call   L r w = tt
+      insG (hv-no _) L r w = tt
+      insG (hv-op {s} {as} {rs}) {c} {frm} {bl} {e} {m} {st} L r w = opG {s} {as} {rs} {c} {frm} {bl} {e} {m} {st} L (r (vm L))
+      insG (hv-callc {x} {w′} {as} {rs}) {c} L r w = callG {x} {w′} {as} {rs} {c} L (r (vm L))
+      insG (hv-ld {h} {p} {j}) {c} L r w  = λ q → foldG L r w (CFu.segV (Live.P L) (vld h p j) c) q
+      insG (hv-lit {d} {n}) {c} L r w = λ q → foldG L r w (CFu.segV (Live.P L) (vlit {b = int} d (+ n)) c) q
 
     -- ★★ (D744) the residue, of the VCode run's at the state (and the next, at a fused pair's head)
     obG : ∀ {σ fs} (L : Live σ fs) → VResR σ → (Fz {FS} ldConst fr σ → VResR (stepS VP σ)) → HypR L
-    obG {vstate frm bl (vop s as rs ⨾ c) e m st} L r w = opG {s} {as} {rs} {c} {frm} {bl} {e} {m} {st} L (r (vm L))
-    obG {vstate frm bl (vcallc x w′ as rs ⨾ c) e m st} L r w = callG {x} {w′} {as} {rs} {c} L (r (vm L))
-    obG {vstate frm bl (vld h p j ⨾ c) e m st} L r w = ldG c L r w
-    obG {vstate frm bl (vcall g as rs ⨾ c) e m st} L r w = tt
-    obG {vstate frm bl (vmov _ _ ⨾ c) e m st} L r w = tt
-    obG {vstate frm bl (vst _ _ _ ⨾ c) e m st} L r w = tt
-    obG {vstate frm bl (vaddr _ _ _ ⨾ c) e m st} L r w = tt
-    obG {vstate frm bl (valloc _ _ ⨾ c) e m st} L r w = tt
-    obG {vstate frm bl (vfree _ _ ⨾ c) e m st} L r w = tt
-    obG {vstate frm bl (vfreec _ _ _ ⨾ c) e m st} L r w = tt
-    obG {vstate frm bl (vlit _ _ ⨾ c) e m st} L r w = tt
-    obG {vstate frm bl (vtag _ _ ⨾ c) e m st} L r w = tt
-    obG {vstate frm bl (vcode _ _ ⨾ c) e m st} L r w = tt
-    obG {vstate frm bl (vnz _ _ ⨾ c) e m st} L r w = tt
+    obG {vstate frm bl (i ⨾ c) e m st} L r w = insG (hypV i) L r w
     obG {vstate frm bl (jmp _ _) e m st} L r w = tt
     obG {vstate frm bl (brt _ _ _ _ _) e m st} L r w = tt
     obG {vstate frm bl (ret _) e m st} L r w = tt

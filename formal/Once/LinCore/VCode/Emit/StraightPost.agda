@@ -104,19 +104,24 @@ module P (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : RegOps)
            → rdC fs′ c′ ≡ rdC fs c′
     rdC-eq fs′ c′ = rdC-same fs fs′ c′
 
-    -- ★ `d` a register: `Gp cd` written
-    postGp : ∀ x′ → x′ ≡ x → (cd <ᵇ k) ≡ true → ∀ n → Post m fs (record fs { floc = record s₀ { regs = writeReg rg (Gp cd) x′ } ; fpc = n }) d x
-    postGp x′ xe ed n = record
+    -- ★ `d` a register: `Gp cd` written (over the registers as a register SigOp's kill leaves them, `rkill kb`:
+    -- only the role registers' flags change)
+    postGpK : ∀ kb x′ → x′ ≡ x → (cd <ᵇ k) ≡ true → ∀ n → Post m fs (record fs { floc = record s₀ { regs = writeReg (rkill kb rg) (Gp cd) x′ } ; fpc = n }) d x
+    postGpK kb x′ xe ed n = record
       { rel    = rel-keep fG refl refl refl refl refl (λ l _ → rd-regs s₀ _ l)
-      ; at-d   = subst (λ b → (if b then (if reg-ok (writeReg rg (Gp cd) x′) (Gp cd) then just (readReg (writeReg rg (Gp cd) x′) (Gp cd)) else nothing)
-                                else readLoc (record s₀ { regs = writeReg rg (Gp cd) x′ }) (AtStack (cur al) jd)) ≡ just x) (sym ed)
-                   (trans (cong (λ b → if b then just (readReg (writeReg rg (Gp cd) x′) (Gp cd)) else nothing) (gp-upd-same cd true (Registers.gp-ok rg)))
+      ; at-d   = subst (λ b → (if b then (if reg-ok (writeReg rk (Gp cd) x′) (Gp cd) then just (readReg (writeReg rk (Gp cd) x′) (Gp cd)) else nothing)
+                                else readLoc (record s₀ { regs = writeReg rk (Gp cd) x′ }) (AtStack (cur al) jd)) ≡ just x) (sym ed)
+                   (trans (cong (λ b → if b then just (readReg (writeReg rk (Gp cd) x′) (Gp cd)) else nothing) (gp-upd-same cd true (Registers.gp-ok rg)))
                           (cong just (trans (gp-upd-same cd x′ (Registers.gp rg)) xe)))
       ; others = λ c′ ne → rdC-eq fG c′ refl (gp-upd-other cd c′ true (Registers.gp-ok rg) ne) (gp-upd-other cd c′ x′ (Registers.gp rg) ne) (λ _ → refl)
       ; runs   = h }
       where
+        rk = rkill kb rg
         fG : FlatState
-        fG = record fs { floc = record s₀ { regs = writeReg rg (Gp cd) x′ } ; fpc = n }
+        fG = record fs { floc = record s₀ { regs = writeReg rk (Gp cd) x′ } ; fpc = n }
+
+    postGp : ∀ x′ → x′ ≡ x → (cd <ᵇ k) ≡ true → ∀ n → Post m fs (record fs { floc = record s₀ { regs = writeReg rg (Gp cd) x′ } ; fpc = n }) d x
+    postGp = postGpK false
 
     -- ★ `d` a slot: slot `jd` written, the registers `rgB` (as `rg` but for `Output`)
     postSl : ∀ rgB → Registers.gp rgB ≡ Registers.gp rg → Registers.gp-ok rgB ≡ Registers.gp-ok rg

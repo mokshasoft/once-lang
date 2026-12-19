@@ -34,6 +34,7 @@ open import Once.IR.Semantics.Trace using (FFIAnswers)
 open import Once.LinCore.Core.FlatTypes using (Base; ⟦_⟧b; Lit)
 open import Once.CCC.FrameSemantics using (FrameSemantics)
 open import Once.CCC.Machine.SMCore using (StoredValue; AbstractInstr; AllocState; module AllocState; SV-Tag)
+open import Once.CCC.Machine.SavedFrames using (savedOf)
 open import Once.Memory.HeapAddress using (HeapLocation; module HeapLocation)
 open import Once.CCC.Codegen.AllocExpandRen using (ref-of)
 open import Data.List.Membership.Propositional using (_∈_)
@@ -103,7 +104,7 @@ module CL {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
   sl-alN zero    a = refl
   sl-alN (suc k) a = sl-alN k (alA cw a)
 
-  sv-alN : ∀ k a → AllocState.saved-frames (alN k a) ≡ AllocState.saved-frames a
+  sv-alN : ∀ k a → savedOf (alN k a) ≡ savedOf a
   sv-alN zero    a = refl
   sv-alN (suc k) a = sv-alN k (alA cw a)
 

@@ -20,6 +20,7 @@ import qualified Data.Text
 import qualified MAlonzo.Code.Agda.Builtin.List
 import qualified MAlonzo.Code.Agda.Builtin.Maybe
 import qualified MAlonzo.Code.Agda.Builtin.Sigma
+import qualified MAlonzo.Code.Data.List.Base
 import qualified MAlonzo.Code.Once.Arith.Backend.RiscV64.Emit
 import qualified MAlonzo.Code.Once.CCC.Target.RiscV64.AbstractToRiscV
 import qualified MAlonzo.Code.Once.CCC.Target.RiscV64.File
@@ -30,7 +31,7 @@ import qualified MAlonzo.Code.Once.Target.Backend
 d_backend_8 :: MAlonzo.Code.Once.Target.Backend.T_Backend_6
 d_backend_8
   = coe
-      MAlonzo.Code.Once.Target.Backend.C_constructor_40
+      MAlonzo.Code.Once.Target.Backend.C_constructor_44
       MAlonzo.Code.Once.CCC.Target.RiscV64.File.d_print_84
       MAlonzo.Code.Once.Arith.Backend.RiscV64.Emit.d_block'45'payload_324
       (\ v0 v1 v2 ->
@@ -39,7 +40,7 @@ d_backend_8
            (coe
               MAlonzo.Code.Agda.Builtin.Sigma.d_snd_30
               (coe
-                 MAlonzo.Code.Once.CCC.Target.RiscV64.AbstractToRiscV.du_compile'45'trace'45'cnt_292
+                 MAlonzo.Code.Once.CCC.Target.RiscV64.AbstractToRiscV.du_compile'45'trace'45'cnt_498
                  (coe (0 :: Integer)) (coe v0)))
            (coe
               MAlonzo.Code.Agda.Builtin.Maybe.C_just_16 (coe (0 :: Integer)))
@@ -50,4 +51,9 @@ d_backend_8
          (coe MAlonzo.Code.Agda.Builtin.Maybe.C_nothing_18)
          (coe MAlonzo.Code.Agda.Builtin.List.C_'91''93'_16)
          (coe MAlonzo.Code.Agda.Builtin.List.C_'91''93'_16))
-      MAlonzo.Code.Once.CCC.Target.RiscV64.RegSigop.d_reg'45'ops_36
+      MAlonzo.Code.Once.CCC.Target.RiscV64.RegSigop.d_reg'45'ops_74
+      (\ v0 ->
+         coe
+           MAlonzo.Code.Data.List.Base.du_length_268
+           (MAlonzo.Code.Once.CCC.Target.RiscV64.AbstractToRiscV.d_compile'45'abstract_326
+              (coe v0)))

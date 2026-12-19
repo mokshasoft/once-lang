@@ -21,6 +21,7 @@ import Data.Nat
 
 module Once.LinCore.Apex.Arch.CallMode (o : CanonicalName) {B : Backend} (A : ArchSim o B) where
 
+open import Data.Unit.Base using (tt)
 open import Data.List.Base using (List)
 open import Data.String.Base using (String)
 open import Data.Maybe.Base using (just)
@@ -33,7 +34,8 @@ open import Once.Denotation.Program using (IRFun; irProgram)
 open import Once.IR.Semantics.Trace using (module Interp)
 open import Once.CCC.FrameSemantics using (fs-numerics; module FrameSemantics)
 open import Once.CCC.Machine.SMCore
-  using (AbstractTrace; AbstractInstr; instr-ctrl; c-ret; c-start; start-stack-words; instr-call-closure; instr-sigop; instr-alloc-heap; instr-free-heap; SV-Ptr; SV-Code; module LocState; module AllocState)
+  using (AbstractTrace; AbstractInstr; instr-ctrl; c-ret; c-start; start-stack-words; instr-call-closure; instr-sigop; instr-alloc-heap; instr-free-heap; SV-Ptr; SV-Code; module LocState; module AllocState; CmpFit)
+import Once.Adequacy.ArchCorrectness.FlatCore.CmpFitKeep
 open import Data.Bool.Base using (false)
 open import Once.CCC.Machine.Flat using (module FlatMachine)
 import Once.Adequacy.ArchCorrectness.FlatCore.RunContext
@@ -61,7 +63,7 @@ open import Once.LinCore.Apex.Arch.CallModeHelpers o A
 
 module NewImageC (tbl : List IRFun) (ir : Once.IR.IR Once.IRTy.Unit Once.IRTy.Unit)
   (bf : Once.LinCore.Bridge.Program.Build.Bridged (fs-numerics FS) (Interp.sig (FrameSemantics.fs-interp FS)) tbl ir)
-  (L : ImageCore A tbl ir bf) where
+  (L : ImageCore A tbl ir bf false) where
   open Core tbl ir bf L
   open NewImageCH tbl ir bf L
 
@@ -74,8 +76,8 @@ module NewImageC (tbl : List IRFun) (ir : Once.IR.IR Once.IRTy.Unit Once.IRTy.Un
                    ksᶜ (CL.Sz imageᵒ) PLC.uniform
                    emitted LI.flat-sound
                    ks-pos (λ k m → OS.outline-sz ksᶜ LI.budget start-stack-words LI.tail k m) ks-in
-                   (λ q k f → OS.in-dsizes-chain image (Data.Nat.suc q) k f) SW.skip-apart SW.calls-apart SW.skip-labels
-                   SW.img-path SW.jmp-path SW.br-path SW.brr-path LI.no-lrec LI.no-srec
+                   (λ q k f → OS.in-dsizes-chain image (Data.Nat.suc q) k f) SW.skip-apart SW.calls-apart out-at SW.skip-labels
+                   SW.img-path SW.jmp-path SW.br-path SW.brr-path LI.no-lrec LI.no-srec LI.no-list
                    (table P‴ bs namedᶜ (ext-missᶜ O)) LI.flat-ir
 
     -- ★★ THE CALL MODE'S FILE (what the compiler writes by default) runs with the program's trace,
@@ -89,6 +91,9 @@ module NewImageC (tbl : List IRFun) (ir : Once.IR.IR Once.IRTy.Unit Once.IRTy.Un
 
     file-wfᶜ : Backend.AsmWF B (Backend.file B P‴ (file-table (Backend.payload B) bs) (image-externs image))
     file-wfᶜ = wf-room _ _ _ bs (image-externs image) (SW.Xc.image-wfᶜ PLC.C)
+                 (Once.Adequacy.ArchCorrectness.FlatCore.CmpFitKeep.room-fit {FS} (FrameSemantics.fs-rooms FS) imageᶜ
+                    (CDC.exp-all (Once.Adequacy.ArchCorrectness.FlatCore.CmpFitKeep.gen-fit {FS}) (λ o _ a → CDC.list-gen tt o a) (λ i f _ → f) 0 imageᵒ
+                       (Once.Adequacy.ArchCorrectness.FlatCore.CmpFitKeep.outline-fit {FS} ksᶜ image LI.core-fit) (Emitted.em-alloc emᵒ)))
     file-wf-imgᶜ : Backend.AsmWF B (Once.LinCore.Compile.ImageAndFile.fileOfImage (fs-numerics FS) (FrameSemantics.fs-rooms FS) B a false image bs (image-externs image))
     file-wf-imgᶜ = file-wfᶜ
 

@@ -46,6 +46,7 @@ module Once.LinCore.Image.Machine
   where
 
 open import Once.LinCore.Core.Syntax fmt
+open import Once.LinCore.Core.BoolSwap fmt using (SwapV; sw; nsw; swapV; bswap)
 open import Once.LinCore.Core.FlatTypes using (Base)
 open import Once.IR.Semantics.Trace using (T; call)
 open Sg using (dom; cod)
@@ -245,7 +246,7 @@ mutual
  compᴵ ds lid k            = k
  compᴵ ds (f ∘l g) k       = compᴵ ds g (compᴵ ds f k)
  compᴵ ds (f ⊗l g) k       = unpair ⨾ compᴵ ds f (rightᴵ ds g (isLid? g) (pair ⨾ k))
- compᴵ ds (lcase f g) k    = case (compᴵ ds f k) (compᴵ ds g k)
+ compᴵ ds (lcase f g) k    = caseᴵ ds f g k (swapV f g)
  compᴵ ds (lcata F {at = a} owns alg) k  = call (kfold {at = a} ds F alg) ⨾ k
  compᴵ ds (lcata F {at = a} (borrows p) alg) k = call (kbfold {at = a} ds F p alg) ⨾ k
  compᴵ ds (liter f φ) k    = iloop (compᴵ ds f end) ⨾ k
@@ -284,6 +285,13 @@ mutual
  compᴵ ds levω k           = oncify ⨾ icall ⨾ k
  compᴵ ds lunf k           = prim ds lunf ⨾ k
  compᴵ ds lout k           = iobs ds ⨾ k
+
+ -- (plan 0.159 bool L1 PROTOTYPE) a case: the braiding of `Bool` one step (`Core.BoolSwap`), else its
+ -- continuation in each arm
+ caseᴵ : ∀ {Γ} (ds : Defs Γ) {E A B C} (f : Tm Γ E A C) (g : Tm Γ E B C) → ∀ {Es S T}
+       → Codeᴵ (E ∷ Es ∣ C ∷ S) T → SwapV f g → Codeᴵ (E ∷ Es ∣ (A ⊕t B) ∷ S) T
+ caseᴵ ds _ _ k (sw _ _) = prim ds bswap ⨾ k
+ caseᴵ ds f g k nsw = case (compᴵ ds f k) (compᴵ ds g k)
 
  -- the right factor of a `⊗l`, on the second element: under two swaps, or (the identity) nothing
  rightᴵ : ∀ {Γ} (ds : Defs Γ) {E B B′} (g : Tm Γ E B B′) → Maybe (IsLid g) → ∀ {Es A S T}
@@ -329,9 +337,22 @@ bfoldᴵ ds F pa p alg =
 -- the cell (`Events.Semantics.copy`, post-order)
 -- ★ D513: a μ's copy: a list's one step where the switch picks it (`Core.Syntax.copyPick`), else
 -- the node's layer copied (a call) and a fresh node built
+-- (prototype, plan 0.159 tree T1) the copy of the top view, then `k`: its layers inlined, structural
+-- on the type; a call only where the copy recurses (a μ) or goes through a cell (a closure, a ν, a tag)
+cpyK : ∀ A {Es S T} → Codeᴵ (A ∷ Es ∣ A ∷ S) T → Codeᴵ (A ∷ Es ∣ One ∷ S) T
+cpyK One          k = k
+cpyK Zero         k = stuck {sh′ = Zero ∷ _ ∣ Zero ∷ _} ⨾ k
+cpyK (A ⊗t B)     k = efst ⨾ cpyK A (epop ⨾ unit ⨾ esnd ⨾ cpyK B (epop ⨾ swap ⨾ pair ⨾ k))
+cpyK (A ⊕t B)     k = ecase (cpyK A (epop ⨾ prim ε linl ⨾ k)) (cpyK B (epop ⨾ prim ε linr ⨾ k))
+cpyK (Bt b)       k = eword ⨾ k
+cpyK (μt F)       k = call (kcopy (μt F)) ⨾ k
+cpyK (Ct l X)     k = call (kcopy (Ct l X)) ⨾ k
+cpyK (Fn k′ g A B) k = call (kcopy (Fn k′ g A B)) ⨾ k
+cpyK (Nu F)       k = call (kcopy (Nu F)) ⨾ k
+
 copyμ : ∀ F → Maybe (LoopL F) → Block (bsig (just (μt F)) One (μt F))
 copyμ F (just l) = lcopy l ⨾ end
-copyμ F nothing  = eoutq ⨾ call (kcopy (LF∙ F (μt F))) ⨾ epop ⨾ prim ε lIn ⨾ end
+copyμ F nothing  = eoutq ⨾ cpyK (LF∙ F (μt F)) (epop ⨾ prim ε lIn ⨾ end)
 
 copyᴵ : ∀ A → Block (bsig (just A) One A)
 copyᴵ One          = end
@@ -390,10 +411,23 @@ peel {F} (G ⊗f H) (t-pair n t) k =
   unpair ⨾ call (kfree (LF∙ G (μt F))) ⨾ pair ⨾ prim ε lul ⨾ peel H t k
 peel (G ⊕f H) (t-sum a b) k = case (peel G a k) (peel H b k)
 
+-- (prototype, plan 0.159 tree T2) the free of the top operand, then `k`: its layers inlined, structural
+-- on the type, in `freeᴵ`'s order; a call only where the free recurses (a μ) or goes through a tag
+frK : ∀ A {Es S T} → Codeᴵ (Es ∣ One ∷ S) T → Codeᴵ (Es ∣ A ∷ S) T
+frK One          k = k
+frK Zero         k = stuck ⨾ k
+frK (A ⊗t B)     k = unpair ⨾ frK A (swap ⨾ frK B (pair ⨾ prim ε lul ⨾ k))
+frK (A ⊕t B)     k = case (frK A k) (frK B k)
+frK (Bt b)       k = prim ε drop ⨾ k
+frK (μt F)       k = call (kfree (μt F)) ⨾ k
+frK (Ct l X)     k = call (kfree (Ct l X)) ⨾ k
+frK (Fn k′ g A B) k = cfree ⨾ k
+frK (Nu F)       k = nfree ⨾ k
+
 -- a μ's free: a loop over its layers where they are `Tail`, else a call per cell
 freeμ : ∀ F → Maybe (Tail F) → Block (bsig nothing (μt F) One)
 freeμ F (just t) = elift ⨾ floop (prim ε lOutμ ⨾ peel F t end) ⨾ epop ⨾ end
-freeμ F nothing  = prim ε lOutμ ⨾ call (kfree (LF∙ F (μt F))) ⨾ end
+freeμ F nothing  = prim ε lOutμ ⨾ frK (LF∙ F (μt F)) end
 
 -- a FREE of every cell of the operand, by its type: a cell, then what it
 -- held (`Events.Semantics.freeAll`)

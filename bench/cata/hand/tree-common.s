@@ -10,6 +10,18 @@
 # values in %rbx %rbp %r12. The worklists live on the hardware stack (the tree's height deep),
 # a room check per push: %rsp must stay above the heap's bump.
 
+# a node's children, for `build`, `copyT` and the CHAIN free: the compiler's layout (CHAIN) has the RIGHT child at the
+# link's word, so the child walked first is the left, the order the trees are built in (right first: to 50 % slower)
+.ifdef CHAIN
+.set L, 8
+.set V, 16
+.set R, 0
+.else
+.set L, 0
+.set V, 8
+.set R, 16
+.endif
+
 .extern once_exhausted
 .extern once_15Interpretations_5Linux_8Syscalls_4exit
 
@@ -51,10 +63,10 @@
     movq \c, %r13
 .endm
 
-# the stack's room: after a push, %rsp must not have reached the heap
+# the stack's room: %rsp must be above the heap (a word's room, so it serves before a push as after one)
 .macro SCHK
     cmpq %r15, %rsp
-    jb once_exhausted
+    jbe once_exhausted
 .endm
 
 # x <- x % 1009 (clobbers %rax %rdx)
@@ -139,14 +151,14 @@ build:
     call copyT                   # copy a
     popq %rcx
     ALLOC3 %rsi
-    movq %rcx, (%rsi)
+    movq %rcx, L(%rsi)
     leaq (%r12,%r12), %rcx
-    movq %rcx, 8(%rsi)
-    movq %rax, 16(%rsi)
+    movq %rcx, V(%rsi)
+    movq %rax, R(%rsi)
     ALLOC3 %rdx
-    movq %rbx, (%rdx)
-    movq %r12, 8(%rdx)
-    movq %rbp, 16(%rdx)
+    movq %rbx, L(%rdx)
+    movq %r12, V(%rdx)
+    movq %rbp, R(%rdx)
     movq %rdx, %rbx
     movq %rsi, %rbp
     incq %r12
@@ -161,6 +173,45 @@ build:
     popq %rbx
     ret
 
+.ifdef COPYLOOP
+# COPYLOOP (with CHAIN): one loop, no call. A node's copy is written into the hole its parent left (%rdx the hole's address); the
+# child that waits is kept in the copy's own word R until its turn, so one word is pushed a node, the copy, and only
+# where that child is not null. The root's copy waits under the 0 that ends the walk.
+copyT:
+    testq %rdi, %rdi
+    jz 5f
+    ALLOC3 %rsi
+    SCHK
+    pushq %rsi                   # the root's copy: the result
+    SCHK
+    pushq $0
+    jmp 2f
+1:  ALLOC3 %rsi                  # %rdi the node, not null
+    movq %rsi, (%rdx)
+2:  movq V(%rdi), %rax
+    movq %rax, V(%rsi)
+    movq R(%rdi), %rax
+    movq %rax, R(%rsi)           # null, or the child that waits, copied in its turn
+    testq %rax, %rax
+    jz 3f
+    SCHK
+    pushq %rsi
+3:  leaq L(%rsi), %rdx
+    movq L(%rdi), %rdi
+    testq %rdi, %rdi
+    jnz 1b
+    movq %rdi, (%rdx)
+    popq %rdx
+    testq %rdx, %rdx
+    jz 4f
+    movq (%rdx), %rdi            # (R = 0: the hole is the copy's first word)
+    jmp 1b
+4:  popq %rax
+    ret
+5:  xorl %eax, %eax
+    ret
+
+.else
 copyT:
     testq %rdi, %rdi
     jz 2f
@@ -169,22 +220,88 @@ copyT:
     SCHK
     movq %rdi, %rbx
     ALLOC3 %rbp
-    movq 8(%rbx), %rax
-    movq %rax, 8(%rbp)
-    movq (%rbx), %rdi
+    movq V(%rbx), %rax
+    movq %rax, V(%rbp)
+    movq L(%rbx), %rdi
     call copyT
-    movq %rax, (%rbp)
-    movq 16(%rbx), %rdi
+    movq %rax, L(%rbp)
+    movq R(%rbx), %rdi
     call copyT
-    movq %rax, 16(%rbp)
+    movq %rax, R(%rbp)
     movq %rbp, %rax
     popq %rbp
     popq %rbx
     ret
 2:  xorl %eax, %eax
     ret
+.endif
 
 # pre-order worklists: %r8 the stack's base; only non-null right children pushed
+.ifdef THREAD
+# THREAD: the subtrees still to visit wait in the nodes themselves, not on the stack. A node being freed is
+# dead memory, so one whose right child is not null waits in a list (%rsi) through its left field, its right
+# child kept in place, and is freed when it is taken. No stack, no room check, whatever the tree's depth.
+freeT:
+    xorl %esi, %esi              # the waiting nodes
+    testq %rdi, %rdi
+    jz 4f
+1:  movq (%rdi), %rdx            # left
+    cmpq $0, 16(%rdi)
+    jz 2f
+    movq %rsi, (%rdi)            # its right child waits
+    movq %rdi, %rsi
+    movq %rdx, %rdi
+    testq %rdi, %rdi
+    jnz 1b
+    jmp 3f
+2:  FREE3 %rdi
+    movq %rdx, %rdi
+    testq %rdi, %rdi
+    jnz 1b
+3:  testq %rsi, %rsi
+    jz 4f
+    movq %rsi, %rdx
+    movq 16(%rdx), %rdi          # never null
+    movq (%rdx), %rsi
+    FREE3 %rdx
+    jmp 1b
+4:  ret
+
+.else
+.ifdef CHAIN
+# CHAIN: the form the compiler emits from what it has. A 0 pushed first ends the walk (a waiting subtree is
+# never null), so no stack base is kept or compared; the freed nodes are linked to each other as they are met
+# (%rcx the last one) and handed to the free list once: the root, freed first, is the chain's end and waits
+# under the 0. The child that waits is the one whose word the link takes, tested and pushed from memory, so the
+# other is loaded straight into %rdi: two registers in all. (The room check is made before the push, which
+# writes the word.)
+freeT:
+    testq %rdi, %rdi
+    jz 4f
+    SCHK
+    pushq %rdi                   # the root: the chain's last cell
+    xorl %ecx, %ecx
+    SCHK
+    pushq %rcx
+1:  movq R(%rdi), %r11             # (R = 0, the link's word)
+    testq %r11, %r11
+    je 2f
+    SCHK
+    pushq %r11
+2:  movq %rcx, (%rdi)
+    movq %rdi, %rcx
+    movq L(%rdi), %rdi
+    testq %rdi, %rdi
+    jnz 1b
+    popq %rdi
+    testq %rdi, %rdi
+    jnz 1b
+    popq %r8
+    movq %r14, (%r8)
+    movq %rcx, %r14
+4:  ret
+
+.else
 freeT:
     movq %rsp, %r8
     testq %rdi, %rdi
@@ -204,8 +321,40 @@ freeT:
     popq %rdi
     jmp 1b
 4:  ret
+.endif
+.endif
 
 # sumT, owned
+.ifdef CHAIN
+# (CHAIN: freeT's walk, the node's value added where it is met; borrowed, nothing linked)
+sumT:
+    xorl %eax, %eax
+    testq %rdi, %rdi
+    jz 4f
+    SCHK
+    pushq %rdi                   # the root: the chain's last cell
+    xorl %ecx, %ecx
+    SCHK
+    pushq %rcx
+1:  addq V(%rdi), %rax
+    movq R(%rdi), %r11
+    testq %r11, %r11
+    je 2f
+    SCHK
+    pushq %r11
+2:  movq %rcx, (%rdi)
+    movq %rdi, %rcx
+    movq L(%rdi), %rdi
+    testq %rdi, %rdi
+    jnz 1b
+    popq %rdi
+    testq %rdi, %rdi
+    jnz 1b
+    popq %r8
+    movq %r14, (%r8)
+    movq %rcx, %r14
+4:  ret
+.else
 sumT:
     movq %rsp, %r8
     xorl %eax, %eax
@@ -227,8 +376,30 @@ sumT:
     popq %rdi
     jmp 1b
 4:  ret
+.endif
 
 # sumT, borrowed (read)
+.ifdef CHAIN
+sumB:
+    xorl %eax, %eax
+    testq %rdi, %rdi
+    jz 4f
+    SCHK
+    pushq $0
+1:  addq V(%rdi), %rax
+    movq R(%rdi), %r11
+    testq %r11, %r11
+    je 2f
+    SCHK
+    pushq %r11
+2:  movq L(%rdi), %rdi
+    testq %rdi, %rdi
+    jnz 1b
+    popq %rdi
+    testq %rdi, %rdi
+    jnz 1b
+4:  ret
+.else
 sumB:
     movq %rsp, %r8
     xorl %eax, %eax
@@ -248,6 +419,7 @@ sumB:
     popq %rdi
     jmp 1b
 4:  ret
+.endif
 
 # chkT, owned: a*3 + v + b*7, post-order. Recursion: the return address is the phase
 # (left done / right done), predicted by the return-stack buffer; null children not called.
@@ -256,14 +428,14 @@ chkT:
     pushq %rbp
     SCHK
     movq %rdi, %rbx
-    movq (%rdi), %rdi
+    movq L(%rdi), %rdi
     xorl %eax, %eax
     testq %rdi, %rdi
     jz 1f
     call chkT
 1:  leaq (%rax,%rax,2), %rbp
-    addq 8(%rbx), %rbp
-    movq 16(%rbx), %rdi
+    addq V(%rbx), %rbp
+    movq R(%rbx), %rdi
     FREE3 %rbx
     xorl %eax, %eax
     testq %rdi, %rdi
@@ -286,10 +458,10 @@ chkR:
     jz 4f
     movq %rsp, %r8
     movl $1, %ecx                # the weight
-1:  movq 8(%rdi), %rdx
+1:  movq V(%rdi), %rdx
     imulq %rcx, %rdx
     addq %rdx, %rax
-    movq 16(%rdi), %rsi
+    movq R(%rdi), %rsi
     testq %rsi, %rsi
     jz 2f
     leaq (,%rcx,8), %rdx
@@ -297,7 +469,7 @@ chkR:
     pushq %rdx
     pushq %rsi
     SCHK
-2:  movq (%rdi), %rdx
+2:  movq L(%rdi), %rdx
     FREE3 %rdi
     movq %rdx, %rdi
     leaq (%rcx,%rcx,2), %rcx     # w * 3

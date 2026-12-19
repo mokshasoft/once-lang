@@ -4,11 +4,12 @@
 ------------------------------------------------------------------------
 -- Once.LinCore.VCode.Sim.Exchange.OldCons (was `VXchgCases`, T4b) — plan 0.159 R2b (D505, D621, D726): the cases of
 -- `VCode.Sim.Exchange.NullNil`'s EXCHANGE OF A NULL-NIL NODE (`StepI.i-xchg`, `muLay F ≡ lay-null`). The lowering
--- (`VCode.Compile.Lower.xchgL lay-null`) reads the node's old layer out (`muOut … true`:
--- a join; a cons node's cell freed), then builds the new node from the
--- carried layer (`muIn`: a join; a cons layer a fresh cell). The image keeps
+-- (`VCode.Compile.Lower.xchgL lay-null`, D803) is one join over the old node: a null node's
+-- layer is the tag 0 and the new node is built as `muIn` builds it; a cons node's layer is
+-- loaded, then the new tag decides: 0 frees the cell (the null node), a cons stores the new
+-- payload over the old one and keeps the cell (the exchange in place). The image keeps
 -- the node's id `i` (`Xchg`: no event); its place moves to the new node's
--- (`ext θ i 0`: no cell, `ext θ i nx`: the counter's block). Every other
+-- (`ext θ i 0`: no cell, `ext θ i nx`: the counter's block, `θ i`: the cell kept). Every other
 -- value of the configuration and of the frames is held off `i` (the image
 -- counts `i` once, at the top: `Oth i ≡ 0`), so off the old cell, at its
 -- old place, and below the counter.
@@ -30,18 +31,20 @@ open import Data.Nat using (ℕ; zero; suc; _+_; _<_; _≤_; s≤s)
 import Data.Nat
 import Data.Nat.Properties
 open import Data.List.Base using (List; []; _∷_; _++_)
+import Data.List.Relation.Unary.All
 open import Data.List.Relation.Unary.All using (All; []; _∷_)
 open import Data.Maybe.Base using (just)
 open import Data.Product.Base using (_,_; proj₁; proj₂)
 open import Data.Bool.Base using (true; false)
 open import Data.Empty using (⊥)
 open import Function.Base using (case_of_)
-open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; trans; subst)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; trans; cong; subst)
 open import Once.Spec.Numerics using (TargetNum)
 open import Once.IR.Semantics.Trace using (FFIAnswers)
 open import Once.LinCore.Core.FlatTypes using (Base; ⟦_⟧b; Lit)
 open import Once.CCC.FrameSemantics using (FrameSemantics)
 open import Once.CCC.Machine.SMCore
+open import Once.CCC.Machine.SavedFrames using (savedOf)
 
 module Once.LinCore.VCode.Sim.Exchange.OldCons
   (fmt : TargetNum) (ans : FFIAnswers)
@@ -93,7 +96,7 @@ module XKS {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   open In U using (CIn)
   open Once.LinCore.VCode.Sim.Relation.R fmt ans bw {FS} ds f ldConst fr wordOf
   open At U ncty using (VLow; vlow; module VLow; codeOf; JoinAt; module JoinAt; joinAt; bjJ; outZ; outNZ)
-  open Lowering U ncty using (seqI; muIn; muOut; lowC; branchJ)
+  open Lowering U ncty using (seqI; muIn; muOut; lowC; branchJ; xchgL)
   open G U ncty using (KG; KGN; lowC-g; muIn-g)
   open Rel {FS} U wordOf using (W; At; cellPtr)
   open VRelW {FS} U wordOf using (VV; vone; vinl; vinr; vv-len; place; vmuC; vnil; vcons; LiveB)
@@ -119,7 +122,7 @@ module XKS {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   open SIN {FS} ds f ldConst fr wordOf P using (inZ; inNZ)
 
   open Once.LinCore.VCode.Sim.Exchange.Runs.XR fmt ans bw {FS} ds f ldConst fr wordOf P
-    using (module H; Agr; agr-trans; agr-down; gets-agr; envN-agr; stkN-agr; outNil; outCons)
+    using (module H; Agr; agr-sets; agr-trans; agr-down; gets-agr; envN-agr; stkN-agr)
   open Once.LinCore.VCode.Sim.Exchange.BuildNode.XI fmt ans bw {FS} ds f ldConst fr wordOf P using (inNil; inCons)
   open H using (up-fresh; hd-word; one-name)
   open Once.LinCore.VCode.Sim.Exchange.CaseKit.XK fmt ans bw {FS} ds f ldConst fr wordOf P
@@ -128,10 +131,8 @@ module XKS {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   module XCS {G : LF} {Es S U′} {c : Codeᴵ (Es ∣ μt (Kone ⊕f G) ∷ LF∙ (Kone ⊕f G) (μt (Kone ⊕f G)) ∷ S) U′} {r : Ret U′ T₀}
             {es : Slots Es} {os : Stk S} {i : Id} {n : ℕ} {σ : VState} {θ : Id → ℕ} {F : St} {h : (Id → ℕ)}
             (ρ : Root F) (en : All (λ _ → Nm) Es) (np nl : Nm) (nr : All (λ _ → Nm) S) (ec : CIn c) {kk : Kont U′} (kg : KG kk) (σL : St)
-            (fi : Fin σL (proj₂ (muOut lay-null (wsz (LF∙ (Kone ⊕f G) (μt (Kone ⊕f G)))) true (hd np)
-                     (λ old σ₁ → muIn lay-null (wsz (LF∙ (Kone ⊕f G) (μt (Kone ⊕f G)))) nl (λ p′ σ₂ → lowC (en ∥ₙ (p′ ∷ old ∷ nr)) c ec kk σ₂) σ₁) σL)) F)
-            (hc : VState.code σ ≡ proj₁ (muOut lay-null (wsz (LF∙ (Kone ⊕f G) (μt (Kone ⊕f G)))) true (hd np)
-                     (λ old σ₁ → muIn lay-null (wsz (LF∙ (Kone ⊕f G) (μt (Kone ⊕f G)))) nl (λ p′ σ₂ → lowC (en ∥ₙ (p′ ∷ old ∷ nr)) c ec kk σ₂) σ₁) σL))
+            (fi : Fin σL (proj₂ (xchgL lay-null (wsz (LF∙ (Kone ⊕f G) (μt (Kone ⊕f G)))) np nl (λ p′ old σ₂ → lowC (en ∥ₙ (p′ ∷ old ∷ nr)) c ec kk σ₂) σL)) F)
+            (hc : VState.code σ ≡ proj₁ (xchgL lay-null (wsz (LF∙ (Kone ⊕f G) (μt (Kone ⊕f G)))) np nl (λ p′ old σ₂ → lowC (en ∥ₙ (p′ ∷ old ∷ nr)) c ec kk σ₂) σL))
             (hb : VState.blocks σ ≡ St.blks F) (hf : VState.frame σ ≡ fr (rootFun ρ))
             (pe : EnvN (rdOf θ σ) (VState.env σ) en es) (pr : StkN (rdOf θ σ) (VState.env σ) nr os)
             (be : BelowA (St.fresh σL) en) (bp : Below (St.fresh σL) np) (bl : Below (St.fresh σL) nl) (br : BelowA (St.fresh σL) nr)
@@ -143,7 +144,7 @@ module XKS {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
     open Once.LinCore.VCode.Sim.Exchange.OldNil.XKN.XCN fmt ans bw {FS} ds f ldConst fr wordOf P {G = G} {Es} {S} {U′} {c} {r} {es} {os} {i} {n} {σ} {θ} {F} {h} ρ en np nl nr ec {kk} kg σL fi hc hb hf pe pr be bp bl br kr ru inj fok GE GS GR FH hi
 
     ------------------------------------------------------------------
-    -- old cons, new nil
+    -- old cons, new nil: the layer loaded, the cell freed, the null node
     ------------------------------------------------------------------
     case-cn : ∀ {pad₀} {p : MV (LF∙ G (μt (Kone ⊕f G)))} {wp}
             → e (hd np) ≡ just (cellPtr (place θ i)) → hd np < cL → At H (place θ i) 0 (ordW wp) → LiveB al (θ i) K
@@ -151,25 +152,29 @@ module XKS {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
             → gets e nl ≡ just (SV-Tag 0 ∷ pad₀)
             → XRes c r (es ∥ mmu i (minl mone) ∷ˢ minr p ∷ˢ os) n σ h
     case-cn gp pb atc lb vp gpd gl =
-      case outCons w′ (hd np) kO kOg σL fi frm bl₀ e m sk hb (θ i) gp pb atc (vv-len vp) lb ru of λ where
-        (σJ , fJ , bJ , N₁ , e₁ , m₁ , EQ₁ , gO , A₁ , fm1 , SL₁ , SV₁ , h₁ , LG₁ , T₁) →
-          case inNil w nl (kI js) (kIg js) σJ fJ frm bl₀ e₁ m₁ sk hb (proj₁ (hd-word nl (trans (gets-agr nl A₁ bl) gl))) h₁ of λ where
-            (σJ′ , fJ′ , bJ′ , N₂ , e₂ , m₂ , EQ₂ , gN , A₂ , HE₂ , AL₂ , h₂ , LG₂ , T₂) →
-              let fm2 = frmEq HE₂ AL₂
+      case X.xConsHead frm bl₀ sk hb e m (θ i) gp pb atc (vv-len vp) ru of λ where
+        (e₁ , m₁ , EQ₁ , gO , ep₁ , A₁ , HE₁ , h₁ , AL₁ , LG₁ , T₁) →
+          case X.xFree frm bl₀ sk hb e₁ m₁ (θ i) (proj₁ (hd-word nl (trans (gets-agr nl A₁ (below-up nl bl X.cn≥)) gl))) ep₁ gO (cong suc (vv-len vp))
+                 (trans (cong (λ a → AllocState.block-size a (θ i)) AL₁) (proj₁ (proj₂ lb)))
+                 (trans (cong (λ a → AllocState.freed a (θ i)) AL₁) (proj₁ lb)) h₁ of λ where
+            (m₃ , L₃ , fm , SL , SV , h₃ , LG₃) →
+              let fm1 = frmPre HE₁ AL₁ fm
+                  fm2 = frmEq {H = LocState.heapMem (Mem.loc m₃)} {al = Mem.alloc m₃} refl refl
                   O1  : ∀ {A} (u : MV A) → Good i h u → Off θ u (θ i ∷ [])
                   O1  = offOld inj hi
                   O0′ : ∀ {A} (u : MV A) → Good i h u → Off (ext θ i 0) u []
                   O0′ u _ = off[] u
-              in finish σJ bJ N₁ e₁ m₁ EQ₁ A₁ σJ′ fJ′ bJ′ N₂ e₂ m₂ EQ₂ A₂ (ext θ i 0)
-                   gN (vnil (ext-yes θ i 0)) gO (consLayer (XT.vvT fm1 growId fm2 O1 (agOf 0) O0′ gpd vp))
+              in finish (X.lands-pre _ EQ₁ (agr-down A₁ X.cn≥) T₁ L₃) (ext θ i 0)
+                   (vnil (ext-yes θ i 0)) (consLayer (XT.vvT fm1 growId fm2 O1 (agOf 0) O0′ gpd vp))
                    (XT.envT fm1 growId fm2 O1 (agOf 0) O0′ en es GE)
                    (XT.stkT fm1 growId fm2 O1 (agOf 0) O0′ nr os GS)
                    (XT.krT fm1 growId fm2 O1 (agOf 0) O0′ GR kr)
-                   (inj-less (ext-inj0 i inj) less) h₂ (trans LG₂ LG₁)
-                   (eqOK AL₂ (freeOK fm1 lb SL₁ SV₁)) T₁ T₂
+                   (inj-less (ext-inj0 i inj) less) h₃ (trans LG₃ LG₁)
+                   (freeOK fm1 lb (trans SL (cong AllocState.frame-slots AL₁)) (trans SV (cong savedOf AL₁)))
 
     ------------------------------------------------------------------
-    -- old cons, new cons
+    -- old cons, new cons (D803): the layer loaded, the new payload stored over it, the node the same cell
+    -- (its place kept: the heap written at `θ i`'s block alone, every carried value off it)
     ------------------------------------------------------------------
     case-cc : ∀ {pad₀} {p q : MV (LF∙ G (μt (Kone ⊕f G)))} {wp wq}
             → e (hd np) ≡ just (cellPtr (place θ i)) → hd np < cL → At H (place θ i) 0 (ordW wp) → LiveB al (θ i) K
@@ -177,32 +182,34 @@ module XKS {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
             → gets e nl ≡ just (SV-Tag consTag ∷ wq ++ pad₀) → VV (θ , H , al) q wq → Good i h q
             → XRes c r (es ∥ mmu i (minr q) ∷ˢ minr p ∷ˢ os) n σ h
     case-cc gp pb atc lb vp gpd gl vq gq =
-      case outCons w′ (hd np) kO kOg σL fi frm bl₀ e m sk hb (θ i) gp pb atc (vv-len vp) lb ru of λ where
-        (σJ , fJ , bJ , N₁ , e₁ , m₁ , EQ₁ , gO , A₁ , fm1 , SL₁ , SV₁ , h₁ , LG₁ , T₁) →
-          let FO₁ : FOKa (Mem.alloc m₁)
-              FO₁ = freeOK fm1 lb SL₁ SV₁
-              NX : AllocState.next-heap-ref (Mem.alloc m₁) ≡ AllocState.next-heap-ref al
-              NX = Frm.a-next fm1
-              cJ  = Data.Nat.Properties.≤-trans (up-fresh w cL) bJ
-          in case inCons w′ nl (kI js) (kIg js) σJ fJ frm bl₀ e₁ m₁ sk hb (trans (gets-agr nl A₁ bl) gl) (below-up nl bl cJ) (vv-len vq)
-                         (proj₂ (proj₁ FO₁) _ Data.Nat.Properties.≤-refl) h₁ of λ where
-            (σJ′ , fJ′ , bJ′ , N₂ , e₂ , m₂ , EQ₂ , gN , A₂ , ALL₂ , HM₂ , AT₂ , h₂ , LG₂ , T₂) →
-              let nx₁ = AllocState.next-heap-ref (Mem.alloc m₁)
-                  gr  = growAlloc m₁ K
-                  fm2 = frmIn {m₁} {m₂} ALL₂ HM₂
-                  FH₁ : Fresh θ nx₁ h
-                  FH₁ = subst (λ z → Fresh θ z h) (sym NX) FH
+      case X.xConsHead frm bl₀ sk hb e m (θ i) gp pb atc (vv-len vp) ru of λ where
+        (e₁ , m₁ , EQ₁ , gO , ep₁ , A₁ , HE₁ , h₁ , AL₁ , LG₁ , T₁) →
+          case X.xKeep frm bl₀ sk hb e₁ m₁ (θ i) (trans (gets-agr nl A₁ (below-up nl bl X.cn≥)) gl) (vv-len vq) ep₁ gO (cong suc (vv-len vp))
+                 (trans (cong (λ a → AllocState.block-size a (θ i)) AL₁) (proj₁ (proj₂ lb)))
+                 (trans (cong (λ a → AllocState.freed a (θ i)) AL₁) (proj₁ lb)) h₁ of λ where
+            (m₃ , L₃ , MS , AT₃ , h₃ , AL₃ , LG₃) →
+              let AL : Mem.alloc m₃ ≡ al
+                  AL = trans AL₃ AL₁
+                  fm1 : Frm H (LocState.heapMem (Mem.loc m₃)) al (Mem.alloc m₃) (θ i ∷ [])
+                  fm1 = record
+                    { h-miss = λ hl q′ → trans (MS hl (Data.List.Relation.Unary.All.head q′)) (cong (λ G′ → G′ hl) HE₁)
+                    ; a-size = λ x → cong (λ a → AllocState.block-size a x) AL
+                    ; a-next = cong AllocState.next-heap-ref AL
+                    ; a-free = λ x _ → cong (λ a → AllocState.freed a x) AL }
+                  fm2 = frmEq {H = LocState.heapMem (Mem.loc m₃)} {al = Mem.alloc m₃} refl refl
                   O1  : ∀ {A} (u : MV A) → Good i h u → Off θ u (θ i ∷ [])
                   O1  = offOld inj hi
-                  O2  : ∀ {A} (u : MV A) → Good i h u → Off (ext θ i nx₁) u (nx₁ ∷ [])
-                  O2  = offNew nx₁ FH₁
-              in finish σJ bJ N₁ e₁ m₁ EQ₁ A₁ σJ′ fJ′ bJ′ N₂ e₂ m₂ EQ₂ A₂ (ext θ i nx₁)
-                   gN (consNode {m₂} nx₁ (XT.vvT fm1 gr fm2 O1 (agOf nx₁) O2 gq vq) AT₂ (liveNew m₁ m₂ FO₁ ALL₂))
-                   gO (consLayer (XT.vvT fm1 gr fm2 O1 (agOf nx₁) O2 gpd vp))
-                   (XT.envT fm1 gr fm2 O1 (agOf nx₁) O2 en es GE)
-                   (XT.stkT fm1 gr fm2 O1 (agOf nx₁) O2 nr os GS)
-                   (XT.krT fm1 gr fm2 O1 (agOf nx₁) O2 GR kr)
-                   (inj-less (ext-inj i nx₁ inj FH₁) less) h₂ (trans LG₂ LG₁) (allocOK m₁ m₂ FO₁ ALL₂) T₁ T₂
+                  O0  : ∀ {A} (u : MV A) → Good i h u → Off θ u []
+                  O0 u _ = off[] u
+                  AG  : ∀ {A} (u : MV A) → Good i h u → Agree θ θ u
+                  AG u _ x _ = refl
+              in finish (X.lands-pre _ EQ₁ (agr-down A₁ X.cn≥) T₁ L₃) θ
+                   (vcons (XT.vvT fm1 growId fm2 O1 AG O0 gq vq) AT₃ (subst (λ a → LiveB a (θ i) K) (sym AL) lb))
+                   (consLayer (XT.vvT fm1 growId fm2 O1 AG O0 gpd vp))
+                   (XT.envT fm1 growId fm2 O1 AG O0 en es GE)
+                   (XT.stkT fm1 growId fm2 O1 AG O0 nr os GS)
+                   (XT.krT fm1 growId fm2 O1 AG O0 GR kr)
+                   inj h₃ (trans LG₃ LG₁) (eqOK AL fok)
 
     ------------------------------------------------------------------
     -- the node's and the layer's words decide the case

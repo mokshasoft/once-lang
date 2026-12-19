@@ -1,0 +1,175 @@
+-- SPDX-License-Identifier: AGPL-3.0-or-later
+-- Copyright (C) 2025-2026 Jonas Claesson
+
+------------------------------------------------------------------------
+-- Once.LinCore.VCode.Check.Program — plan 0.159 P1: ★ WHAT THE EMISSION READS OF THE PROGRAM IT IS GIVEN (`ProgOK`),
+-- and that it is decided (`progOK?`).
+--
+-- The compiler emits the program its passes leave (`Compile.ImageAndFile.passB`), not the one the lowering wrote. So
+-- everything proved of the emission (its simulation, `VCode.Emit`; the image's facts, `VCode.Image.OfProgram`) is of ANY
+-- main and functions with `ProgOK`:
+--   * of each function: its colours valid (`Check.Soundness.Valid.validF`), its instructions the ones the proofs cover
+--     (`Emit.Vop.VopShape.vopI`), its calls and jumps found, its cells of a word at least, its tags an injection's;
+--   * names the image's (a block's, below `N`, or its trampoline's), pairwise apart;
+--   * main has no parameters, never returns and is called by none; every other function is;
+--   * the free set valid, the register bounds held.
+-- All decided, so a theorem splits on it once; the programs it refuses are owed whole (`VCode.Top.Uncovered`).
+------------------------------------------------------------------------
+
+{-# OPTIONS --guardedness #-}
+
+open import Data.Nat.Base using (ℕ)
+open import Once.CCC.FrameSemantics using (FrameSemantics)
+open import Once.IR.Semantics.Trace using (FFIAnswers)
+open import Once.Spec.Numerics using (TargetNum)
+open import Once.LinCore.Core.FlatTypes using (Base; Lit)
+
+module Once.LinCore.VCode.Check.Program (fmt : TargetNum) (ans : FFIAnswers) (bw : Base → ℕ) {FS : FrameSemantics} where
+
+open import Data.Bool.Base using (Bool; true; false)
+open import Data.List.Base using (List; []; _∷_)
+open import Data.List.Relation.Unary.All using (All)
+open import Data.Maybe.Base using (Maybe; just; nothing)
+open import Data.Nat.Base using (zero; suc; _<_)
+open import Data.Product.Base using (Σ; _×_; _,_)
+open import Data.Sum.Base using (_⊎_)
+open import Data.Unit.Base using (⊤; tt)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl)
+open import Relation.Nullary using (Dec; yes; no; ¬?)
+open import Relation.Nullary.Decidable using (map′; _×-dec_; _⊎-dec_)
+open import Once.CCC.Label using (EntryId; e-fn; e-thunk; _≟ᴱ_)
+open import Once.CCC.Machine.SMCore using (AbstractInstr; RegOps)
+open import Once.CCC.Machine.TagBound using (TagW)
+open import Once.Spec.Name using (CanonicalName)
+open import Once.LinCore.Lower fmt bw using (nameOf; tl)
+open import Once.LinCore.VCode.Syntax fmt
+open import Once.LinCore.VCode.Check.Soundness fmt using (lookupF; callsF; targetsF; retF; allIF; module Valid)
+open import Once.LinCore.VCode.Image.EveryInstruction fmt {FS} using (AllC; AllF)
+open import Once.LinCore.VCode.Image.EmittedFields fmt {FS} using (Made; made)
+import Data.Bool.Properties
+import Data.List.Relation.Unary.All
+import Data.Nat.Properties
+import Once.LinCore.VCode.Compile.Emit
+import Once.LinCore.VCode.Compile.FreeFunctions
+import Once.LinCore.VCode.Compile.High
+import Once.LinCore.VCode.Emit.ImageFacts
+import Once.LinCore.VCode.Emit.Vop
+
+module P (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : RegOps) (H : CanonicalName → ℕ) (free : EntryId → Bool)
+         (N : ℕ) (mainF : VFun ℕ) (VP : List (VFun ℕ)) where
+  open Valid ldConst k ro H using (validF)
+  open Once.LinCore.VCode.Emit.Vop.VopShape fmt {FS} ldConst using (vopI)
+
+  -- ★ of one function
+  record FunIs (g : VFun ℕ) : Set where
+    constructor fun-is
+    field
+      valid   : validF g ≡ true
+      covered : allIF vopI g ≡ true
+      calls   : callsF VP g ≡ true
+      targets : targetsF g ≡ true
+      mades   : AllF (Made VP) g
+
+  -- named as a block below `N`, or as its trampoline
+  Named : VFun ℕ → Set
+  Named g = Σ ℕ λ i → i < N × (VFun.name g ≡ e-fn (nameOf i) ⊎ VFun.name g ≡ e-thunk (tl i))
+
+  -- ★★ of the program
+  record ProgOK : Set where
+    constructor prog-ok
+    field
+      main-is     : FunIs mainF
+      funs-are    : All FunIs VP
+      main-named  : Σ ℕ λ n → n < N × VFun.name mainF ≡ e-fn (nameOf n)
+      funs-named  : All Named VP
+      apart       : Once.LinCore.VCode.Emit.ImageFacts.NamesU fmt {FS} (mainF ∷ VP)
+      main-params : VFun.params mainF ≡ []
+      main-stays  : retF nothing mainF ≡ true
+      main-retw   : VFun.retw mainF ≡ 0
+      funs-retw   : All (λ g → VFun.retw g ≡ 1) VP
+      free-ok     : Once.LinCore.VCode.Compile.FreeFunctions.valid fmt free mainF VP ≡ true
+      held        : Once.LinCore.VCode.Compile.High.Search.heldP fmt ldConst k ro H mainF VP
+                      (Once.LinCore.VCode.Compile.Emit.EmitAt.Prog.progC fmt ldConst k ro H free mainF VP) ≡ true
+
+  ----------------------------------------------------------------------
+  -- decided
+  ----------------------------------------------------------------------
+
+  private
+    is-true? : ∀ b → Dec (b ≡ true)
+    is-true? b = b Data.Bool.Properties.≟ true
+
+    tag? : ∀ t → Dec (TagW t)
+    tag? zero          = yes tt
+    tag? (suc zero)    = yes tt
+    tag? (suc (suc _)) = no (λ ())
+
+    found? : (m : Maybe (VFun ℕ)) → Dec (Σ (VFun ℕ) λ F → m ≡ just F)
+    found? (just F) = yes (F , refl)
+    found? nothing  = no (λ ())
+
+    made? : ∀ i → Dec (Made VP i)
+    made? (valloc d j)      = map′ (λ s → made s tt tt) Made.size (1 Data.Nat.Properties.≤? j)
+    made? (vfree p j)       = map′ (λ s → made s tt tt) Made.size (1 Data.Nat.Properties.≤? j)
+    made? (vfreec f l j)    = map′ (λ s → made s tt tt) Made.size (1 Data.Nat.Properties.≤? j)
+    made? (vtake d j)       = map′ (λ s → made s tt tt) Made.size (1 Data.Nat.Properties.≤? j)
+    made? (vgive s j)       = map′ (λ s → made s tt tt) Made.size (1 Data.Nat.Properties.≤? j)
+    made? (vbump d j)       = map′ (λ s → made s tt tt) Made.size (1 Data.Nat.Properties.≤? j)
+    made? (vbumpt d j)      = map′ (λ s → made s tt tt) Made.size (1 Data.Nat.Properties.≤? j)
+    made? (vtag d t)        = map′ (λ t → made tt t tt) Made.tag (tag? t)
+    made? (vcode d ℓ)       = map′ (λ c → made tt tt c) Made.code (found? (lookupF VP (e-thunk ℓ)))
+    made? (vmov _ _)        = yes (made tt tt tt)
+    made? (vld _ _ _)       = yes (made tt tt tt)
+    made? (vst _ _ _)       = yes (made tt tt tt)
+    made? (vaddr _ _ _)     = yes (made tt tt tt)
+    made? (vlit _ _)        = yes (made tt tt tt)
+    made? (vop _ _ _)       = yes (made tt tt tt)
+    made? (vnz _ _)         = yes (made tt tt tt)
+    made? (vz _ _)          = yes (made tt tt tt)
+    made? (vcall _ _ _)     = yes (made tt tt tt)
+    made? (vcallc _ _ _ _)  = yes (made tt tt tt)
+    made? (vcallt _ _ _)    = yes (made tt tt tt)
+    made? (vpush _)         = yes (made tt tt tt)
+    made? (vpop _)          = yes (made tt tt tt)
+    made? (vpushz _ _)      = yes (made tt tt tt)
+    made? (vkeep _)         = yes (made tt tt tt)
+    made? vfits             = yes (made tt tt tt)
+    made? (vroom _)         = yes (made tt tt tt)
+
+    allC? : ∀ {Q : VIns ℕ → Set} → (∀ i → Dec (Q i)) → ∀ c → Dec (AllC Q c)
+    allC? q (i ⨾ c)             = q i ×-dec allC? q c
+    allC? q (jmp l as)          = yes tt
+    allC? q (brt t l₀ a₀ l₁ a₁) = yes tt
+    allC? q (ret xs)            = yes tt
+    allC? q leave               = yes tt
+
+    allF? : ∀ {Q : VIns ℕ → Set} → (∀ i → Dec (Q i)) → ∀ g → Dec (AllF Q g)
+    allF? q g = allC? q (VFun.entry g) ×-dec Data.List.Relation.Unary.All.all? (λ b → allC? q (VBlock.body b)) (VFun.blocks g)
+
+    fun? : ∀ g → Dec (FunIs g)
+    fun? g = map′ (λ { (a , b , c , d , e) → fun-is a b c d e }) (λ { (fun-is a b c d e) → a , b , c , d , e })
+                  (is-true? (validF g) ×-dec is-true? (allIF vopI g) ×-dec is-true? (callsF VP g) ×-dec is-true? (targetsF g) ×-dec allF? made? g)
+
+    named? : ∀ g → Dec (Named g)
+    named? g = Data.Nat.Properties.anyUpTo? (λ i → (VFun.name g ≟ᴱ e-fn (nameOf i)) ⊎-dec (VFun.name g ≟ᴱ e-thunk (tl i))) N
+
+    no-params? : (ps : List ℕ) → Dec (ps ≡ [])
+    no-params? []      = yes refl
+    no-params? (_ ∷ _) = no (λ ())
+
+    apart? : ∀ fs → Dec (Once.LinCore.VCode.Emit.ImageFacts.NamesU fmt {FS} fs)
+    apart? []       = yes tt
+    apart? (f ∷ fs) = Data.List.Relation.Unary.All.all? (λ g → ¬? (VFun.name f ≟ᴱ VFun.name g)) fs ×-dec apart? fs
+
+  -- ★★ decided
+  progOK? : Dec ProgOK
+  progOK? =
+    map′ (λ { (a , b , c , d , e , f , g , h , i , j , l) → prog-ok a b c d e f g h i j l })
+         (λ { (prog-ok a b c d e f g h i j l) → a , b , c , d , e , f , g , h , i , j , l })
+         (fun? mainF ×-dec Data.List.Relation.Unary.All.all? fun? VP
+          ×-dec Data.Nat.Properties.anyUpTo? (λ n → VFun.name mainF ≟ᴱ e-fn (nameOf n)) N
+          ×-dec Data.List.Relation.Unary.All.all? named? VP
+          ×-dec apart? (mainF ∷ VP) ×-dec no-params? (VFun.params mainF) ×-dec is-true? (retF nothing mainF)
+          ×-dec (VFun.retw mainF Data.Nat.Properties.≟ 0)
+          ×-dec Data.List.Relation.Unary.All.all? (λ g → VFun.retw g Data.Nat.Properties.≟ 1) VP
+          ×-dec is-true? _ ×-dec is-true? _)

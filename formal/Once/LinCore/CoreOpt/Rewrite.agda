@@ -17,8 +17,8 @@
 -- way, nothing is rewritten.
 --
 -- (G4, plan 0.159 T4d: the compiled pass is `CoreOpt.Lifted`, which also takes known tags,
--- `CoreOpt.KnownTag`; this module's `opt` is no longer called by the driver. Its shared parts,
--- `blk?`, `gd?`, `KEnv`, `sub`, are used by the lifted pass.)
+-- `CoreOpt.KnownTag`; this module's own `opt`, no longer called, was deleted 2026-12-15. Its shared
+-- parts, `blk?`, `gd?`, `KEnv`, `sub`, `reroundL`, are used by the lifted pass.)
 ------------------------------------------------------------------------
 
 open import Once.Spec.Numerics using (TargetNum)
@@ -28,7 +28,7 @@ module Once.LinCore.CoreOpt.Rewrite (fmt : TargetNum) where
 open import Data.Maybe using (Maybe; just; nothing; _>>=_)
 import Data.Bool
 open import Once.SigOp.Info using (SigOpSem; blockV; module SigOpInfo)
-open import Once.Arith.Machine.IR using (MArithIR; aadd; ainput)
+open import Once.Arith.Machine.IR using (MArithIR; aadd; amul; ainput)
 open import Once.Arith.Machine.Shape using (go-fst; go-snd; here-int)
 open import Once.Arith.Type using (NInt)
 open import Data.Product using (Σ; _,_; _×_)
@@ -47,6 +47,27 @@ m2 h nothing  _        = nothing
 m1 : ∀ {X Z : Set} → (X → Z) → Maybe X → Maybe Z
 m1 h (just x) = just (h x)
 m1 h nothing  = nothing
+
+-- ★ (plan 0.159 M-Acc) whether a loop's round is a list walk: its evidence, kept in the term, read (a view at
+-- general indices, so no constructor's index is compared)
+data WalkV {Γ E} : ∀ {A C} {f : Tm Γ E A C} → Blk f → Set where
+  wv-L  : ∀ {b A B} {nc : Tm Γ E (One ⊗t A) B} {st : Tm Γ E ((Bt b ⊗t One) ⊗t A) A} (βn : Blk nc) (βs : Blk st)
+        → WalkV (k-roundL βn βs)
+  wv-N  : ∀ {A B} {nc : Tm Γ E (One ⊗t A) B} {st : Tm Γ E (One ⊗t A) A} (βn : Blk nc) (βs : Blk st)
+        → WalkV (k-roundN βn βs)
+  wv-no : ∀ {A C} {f : Tm Γ E A C} {β : Blk f} → WalkV β
+
+walkV : ∀ {Γ E A C} {f : Tm Γ E A C} (β : Blk f) → WalkV β
+walkV (k-roundL βn βs) = wv-L βn βs
+walkV (k-roundN βn βs) = wv-N βn βs
+{-# CATCHALL #-}
+walkV β                = wv-no
+
+-- a loop over a list walk is a finite block (`Syntax.k-walkL`); no other loop is decided one
+walkB : ∀ {Γ E A B} {f : Tm Γ E A (B ⊕t A)} {β : Blk f} → WalkV β → Maybe (Blk (liter f β))
+walkB (wv-L βn βs) = just k-walkL
+walkB (wv-N βn βs) = just k-walkN
+walkB wv-no        = nothing
 
 blk? : ∀ {Γ E A B} (t : Tm Γ E A B) → Maybe (Blk t)
 blk? lid              = just k-id
@@ -94,7 +115,41 @@ blk? lunf             = just k-unf
 blk? lout             = just k-nout
 blk? (lconst v)       = just k-const
 blk? (lop s)          = just k-op
-blk? (liter f β)      = nothing
+blk? (liter f β)      = walkB (walkV β)
+
+-- ★ (plan 0.159 M-Acc, decided 2026-12-15) a list walk rebuilt over its parts: its round is fixed structure
+-- (`Syntax.k-roundL`'s index, read off the evidence), so a pass rewrites the parts and the walk stays a walk;
+-- `nothing` where a part is not a finite block. Shared by `CoreOpt.AccLoop` (which builds walks) and every
+-- pass's loop clause (which keeps them)
+evL : ∀ {Γ E b A B} {nc : Tm Γ E (One ⊗t A) B} {st : Tm Γ E ((Bt b ⊗t One) ⊗t A) A}
+    → Maybe (Blk nc) → Maybe (Blk st) → Maybe (Tm Γ E (μt (Kone ⊕f (Kb b ⊗f Idf)) ⊗t A) B)
+evL (just βn) (just βs) = just (liter _ (k-roundL βn βs))
+evL (just βn) nothing   = nothing
+evL nothing   _         = nothing
+
+evN : ∀ {Γ E A B} {nc : Tm Γ E (One ⊗t A) B} {st : Tm Γ E (One ⊗t A) A}
+    → Maybe (Blk nc) → Maybe (Blk st) → Maybe (Tm Γ E (μt (Kone ⊕f Idf) ⊗t A) B)
+evN (just βn) (just βs) = just (liter _ (k-roundN βn βs))
+evN (just βn) nothing   = nothing
+evN nothing   _         = nothing
+
+reroundL : ∀ {Γ E b A B} (nc : Tm Γ E (One ⊗t A) B) (st : Tm Γ E ((Bt b ⊗t One) ⊗t A) A)
+         → Maybe (Tm Γ E (μt (Kone ⊕f (Kb b ⊗f Idf)) ⊗t A) B)
+reroundL nc st = evL (blk? nc) (blk? st)
+
+reroundN : ∀ {Γ E A B} (nc : Tm Γ E (One ⊗t A) B) (st : Tm Γ E (One ⊗t A) A) → Maybe (Tm Γ E (μt (Kone ⊕f Idf) ⊗t A) B)
+reroundN nc st = evN (blk? nc) (blk? st)
+
+-- a total pass's walk: over its rewritten parts, else the walk as it was
+keepL : ∀ {Γ E b A B} {nc : Tm Γ E (One ⊗t A) B} {st : Tm Γ E ((Bt b ⊗t One) ⊗t A) A} (βn : Blk nc) (βs : Blk st)
+      → Maybe (Tm Γ E (μt (Kone ⊕f (Kb b ⊗f Idf)) ⊗t A) B) → Tm Γ E (μt (Kone ⊕f (Kb b ⊗f Idf)) ⊗t A) B
+keepL βn βs (just t) = t
+keepL βn βs nothing  = liter _ (k-roundL βn βs)
+
+keepN : ∀ {Γ E A B} {nc : Tm Γ E (One ⊗t A) B} {st : Tm Γ E (One ⊗t A) A} (βn : Blk nc) (βs : Blk st)
+      → Maybe (Tm Γ E (μt (Kone ⊕f Idf) ⊗t A) B) → Tm Γ E (μt (Kone ⊕f Idf) ⊗t A) B
+keepN βn βs (just t) = t
+keepN βn βs nothing  = liter _ (k-roundN βn βs)
 
 -- a grade's evidence for a term, decided
 gd? : ∀ {Γ E A B} (g : Gr) (t : Tm Γ E A B) → Maybe (Gd g t)
@@ -124,6 +179,8 @@ data KEnv {Γ : Cx} : LTy → LTy → Set where
   kω  : ∀ {g X A B} → Tm Γ X A B → KEnv (Fn many g A B) X
   kωᶜ : ∀ {g X A B} → LTm Γ (X ⊗t A) B → KEnv (Fn many g A B) X
   k⊗  : ∀ {Y₁ Y₂ X₁ X₂} → KEnv {Γ} Y₁ X₁ → KEnv {Γ} Y₂ X₂ → KEnv (Y₁ ⊗t Y₂) (X₁ ⊗t X₂)
+  -- (plan 0.159 M-Acc prototype, `CoreOpt.AccLoop`) a part the term must not read: gone
+  kno : ∀ {Y} → KEnv Y One
 
 -- every lent call of a known closure replaced by its body; `nothing` where the environment is used
 -- otherwise (copied whole, cased on, applied as a label)
@@ -174,56 +231,35 @@ mutual
   go lout k         = just lout
   go (lconst v) k   = just (lconst v)
   go (lop s) k      = just (lop s)
-  go (liter f β) k  = go f k >>= λ f′ → m1 (liter f′) (blk? f′)
+  go (liter f β) k  = goIt f β (walkV β) k
+
+  -- a list walk over its substituted parts (the walk kept); any other loop over its substituted round
+  goIt : ∀ {Γ Y X A B} (f : Tm Γ Y A (B ⊕t A)) (β : Blk f) → WalkV β → KEnv {Γ} Y X → Maybe (Tm Γ X A B)
+  goIt _ _ (wv-L {nc = nc} {st = st} βn βs) k = go nc k >>= λ nc′ → go st k >>= λ st′ → reroundL nc′ st′
+  goIt _ _ (wv-N {nc = nc} {st = st} βn βs) k = go nc k >>= λ nc′ → go st k >>= λ st′ → reroundN nc′ st′
+  goIt f β wv-no k = go f k >>= λ f′ → m1 (liter f′) (blk? f′)
 
   subBev : ∀ {Γ g A B X} → KEnv {Γ} (Fn many g A B) X → Maybe (Tm Γ X A B)
   subBev kid      = just bev
   subBev (kω b)   = just b
   subBev (kωᶜ b₀) = just (blift b₀ ∘l (bcopy ⊗l lid) ∘l lul⁻)
+  subBev kno      = nothing
 
   subFst : ∀ {Γ E₁ E₂ A B X} → KEnv {Γ} (E₁ ⊗t E₂) X → Tm Γ E₁ A B → Maybe (Tm Γ X A B)
   subFst kid f          = just (bfst f)
   subFst (k⊗ k₁ k₂) f   = m1 bfst (go f k₁)
+  subFst kno f          = nothing
 
   subSnd : ∀ {Γ E₁ E₂ A B X} → KEnv {Γ} (E₁ ⊗t E₂) X → Tm Γ E₂ A B → Maybe (Tm Γ X A B)
   subSnd kid f          = just (bsnd f)
   subSnd (k⊗ k₁ k₂) f   = m1 bsnd (go f k₂)
+  subSnd kno f          = nothing
 
   -- a use of the environment the substitution does not see through: only unchanged
   onlyId : ∀ {Γ Y X A B} → KEnv {Γ} Y X → Tm Γ Y A B → Maybe (Tm Γ X A B)
   onlyId kid t = just t
   {-# CATCHALL #-}
   onlyId k   t = nothing
-
--- a producer of a known environment: `known? q` is `(X , k , p)` with `q`'s value the closures of `k`
--- over `p`'s value
-known? : ∀ {Γ E S Y} → Tm Γ E S Y → Maybe (Σ LTy (λ X → Σ (KEnv {Γ} Y X) (λ _ → Tm Γ E S X)))
-known? (llamω b γ)   = just (_ , kω b , lid)
--- an owned body is run on a COPY of its environment by a lent call (D480): only where that copy is
--- free (words only); otherwise the bridge's read of the shared closure (D495/D497) stays
-known? {Y = Fn _ _ _ _} (llamωᶜ {X = X} b₀ γ) = wordsKnown (wordsOnly X)
-  where
-    wordsKnown : Data.Bool.Bool → Maybe _
-    wordsKnown Data.Bool.true  = just (_ , kωᶜ b₀ , lid)
-    wordsKnown Data.Bool.false = nothing
-known? (f ⊗l g)      = known⊗ (known? f) (known? g)
-  where
-    known⊗ : ∀ {Γ E S₁ S₂ Y₁ Y₂}
-           → Maybe (Σ LTy (λ X → Σ (KEnv {Γ} Y₁ X) (λ _ → Tm Γ E S₁ X)))
-           → Maybe (Σ LTy (λ X → Σ (KEnv {Γ} Y₂ X) (λ _ → Tm Γ E S₂ X)))
-           → Maybe (Σ LTy (λ X → Σ (KEnv {Γ} (Y₁ ⊗t Y₂) X) (λ _ → Tm Γ E (S₁ ⊗t S₂) X)))
-    known⊗ (just (_ , k₁ , p₁)) (just (_ , k₂ , p₂)) = just (_ , k⊗ k₁ k₂ , p₁ ⊗l p₂)
-    known⊗ (just _) nothing = nothing
-    known⊗ nothing  _       = nothing
-known? (f ∘l g)      = knownAfter (known? f) g
-  where
-    knownAfter : ∀ {Γ E S T Y}
-               → Maybe (Σ LTy (λ X → Σ (KEnv {Γ} Y X) (λ _ → Tm Γ E T X))) → Tm Γ E S T
-               → Maybe (Σ LTy (λ X → Σ (KEnv {Γ} Y X) (λ _ → Tm Γ E S X)))
-    knownAfter (just (_ , k , p)) g = just (_ , k , p ∘l g)
-    knownAfter nothing            g = nothing
-{-# CATCHALL #-}
-known? _ = nothing
 
 ------------------------------------------------------------------------
 -- 3. The one op the monoid recogniser's table has (`CoreOpt.Recognise.Table`)
@@ -240,91 +276,12 @@ isAddSem _ = Data.Bool.false
 isAdd : Sig → Data.Bool.Bool
 isAdd s = isAddSem (SigOpInfo.sem (Sig.info s))
 
-------------------------------------------------------------------------
--- 4. The pass
-------------------------------------------------------------------------
-
--- a many-use closure over a known environment: its body's lent calls substituted (the closure's
--- grade evidence decided again; where any step fails, the closure as it was)
-private
-  relamω : ∀ {Γ E S g Y A B} (t : Tm Γ Y A B) (γ : Gd g t) (q : Tm Γ E S Y)
-         → Maybe (Σ LTy (λ X → Σ (KEnv {Γ} Y X) (λ _ → Tm Γ E S X))) → Tm Γ E S (Fn many g A B)
-  relamω {g = g} t γ q (just (X , k , p)) = pick (sub k t)
-    where
-      pickG : (t′ : Tm _ X _ _) → Maybe (Gd g t′) → Tm _ _ _ (Fn many g _ _)
-      pickG t′ (just γ′) = llamω t′ γ′ ∘l p
-      pickG t′ nothing   = llamω t γ ∘l q
-      pick : Maybe (Tm _ X _ _) → Tm _ _ _ (Fn many g _ _)
-      pick (just t′) = pickG t′ (gd? g t′)
-      pick nothing   = llamω t γ ∘l q
-  relamω t γ q nothing = llamω t γ ∘l q
-
-  -- a closure rebuilt over its optimised body (its evidence decided again, else the old one)
-  lamω′ : ∀ {Γ E g X A B} (old : Tm Γ X A B) → Gd g old → Tm Γ X A B → Tm Γ E X (Fn many g A B)
-  lamω′ {g = g} old γ new = pickN (gd? g new)
-    where
-      pickN : Maybe (Gd g new) → Tm _ _ _ _
-      pickN (just γ′) = llamω new γ′
-      pickN nothing   = llamω old γ
-
-  lamωᶜ′ : ∀ {Γ E g X A B} (old : LTm Γ (X ⊗t A) B) → Gd g old → LTm Γ (X ⊗t A) B → Tm Γ E X (Fn many g A B)
-  lamωᶜ′ {g = g} old γ new = pickN (gd? g new)
-    where
-      pickN : Maybe (Gd g new) → Tm _ _ _ _
-      pickN (just γ′) = llamωᶜ new γ′
-      pickN nothing   = llamωᶜ old γ
-
-  lam′ : ∀ {Γ E g X A B} (old : LTm Γ (X ⊗t A) B) → Gd g old → LTm Γ (X ⊗t A) B → Tm Γ E X (Fn once g A B)
-  lam′ {g = g} old γ new = pickN (gd? g new)
-    where
-      pickN : Maybe (Gd g new) → Tm _ _ _ _
-      pickN (just γ′) = llam new γ′
-      pickN nothing   = llam old γ
-
-  iter′ : ∀ {Γ E A B} (old : Tm Γ E A (B ⊕t A)) → Blk old → Tm Γ E A (B ⊕t A) → Tm Γ E A B
-  iter′ old β new = pickN (blk? new)
-    where
-      pickN : Maybe (Blk new) → Tm _ _ _ _
-      pickN (just β′) = liter new β′
-      pickN nothing   = liter old β
-
--- bottom-up: every subterm first, then the closure rule where a closure meets its environment
-opt : ∀ {Γ E A B} → Tm Γ E A B → Tm Γ E A B
-optComp : ∀ {Γ E A B C} → Tm Γ E B C → Tm Γ E A B → Tm Γ E A C
-optComp (llamω t γ) q = relamω t γ q (known? q)
+-- (plan 0.159 C9) the integer multiply sigop, either operand order
+isMulSem : ∀ {A B} → SigOpSem A B → Data.Bool.Bool
+isMulSem (blockV {n = NInt} (amul (ainput (go-fst here-int)) (ainput (go-snd here-int))) _ _) = Data.Bool.true
+isMulSem (blockV {n = NInt} (amul (ainput (go-snd here-int)) (ainput (go-fst here-int))) _ _) = Data.Bool.true
 {-# CATCHALL #-}
-optComp f q = f ∘l q
+isMulSem _ = Data.Bool.false
 
-opt (f ∘l g)       = optComp (opt f) (opt g)
-opt (f ⊗l g)       = opt f ⊗l opt g
-opt (lcase f g)    = lcase (opt f) (opt g)
-opt (lcata F {at = a} w alg) = lcata F {at = a} w (opt alg)
-opt (lend b)       = lend (opt b)
-opt (blift f)      = blift (opt f)
-opt (bfst f)       = bfst (opt f)
-opt (bsnd f)       = bsnd (opt f)
-opt (bcaseE f g)   = bcaseE (opt f) (opt g)
-opt (bout f)       = bout (opt f)
-opt (llam b γ)     = lam′ b γ (opt b)
-opt (llamω b γ)    = lamω′ b γ (opt b)
-opt (llamωᶜ b₀ γ)  = lamωᶜ′ b₀ γ (opt b₀)
-opt (liter f β)    = iter′ f β (opt f)
-{-# CATCHALL #-}
-opt t              = t
-
-optBody : ∀ {Γ σ} → Body Γ σ → Body Γ σ
-optBody {σ = sg _ g _ _ _} (b1 b γ) = pickB (gd? g (opt b))
-  where
-    pickB : Maybe (Gd g (opt b)) → Body _ _
-    pickB (just γ′) = b1 (opt b) γ′
-    pickB nothing   = b1 b γ
-optBody {σ = sg _ g _ _ _} (bω b γ) = pickB (gd? g (opt b))
-  where
-    pickB : Maybe (Gd g (opt b)) → Body _ _
-    pickB (just γ′) = bω (opt b) γ′
-    pickB nothing   = bω b γ
-
-optDefs : ∀ {Γ} → Defs Γ → Defs Γ
-optDefs ε        = ε
-optDefs (ds ▸ b) = optDefs ds ▸ optBody b
-
+isMul : Sig → Data.Bool.Bool
+isMul s = isMulSem (SigOpInfo.sem (Sig.info s))
