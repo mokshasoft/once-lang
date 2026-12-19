@@ -763,46 +763,44 @@ module R (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S)
     lent-opK ds′ .NAT {pa = pa} {p = p} alg ev {mfold c _ s hf} (lent-nat _ na) =
       s , lent-nat-op ds′ {pa = pa} {p = p} alg ev (NatAlg.consS na) , sym (cong (opSig s) (add-cmp (SigOpInfo.sem (Sig.info s)) (NatAlg.addS na)))
 
-  -- ★ a key's function, an arm's but the monoid's owed to that arm's proof (`Arm`)
-  Arm : Set
-  Arm = ∀ {σ} j (κ : Key σ) ev → ArmKey κ → AllF RI (blockFun j κ ev)
-
   private
     at-fun : ∀ {f g} → f ≡ g → AllF RI g → AllF RI f
     at-fun refl a = a
 
-  module _ (arm : Arm) where
+  -- ★ a key's function, an arm's (`ArmKey`) owed to that arm's proof (`arm`: only at this key, so a program with no
+  -- arm key, `Shape.NoArm`, owes none)
+  module _ where
 
-    blockFun-ok : ∀ {σ} j (κ : Key σ) ev → AllF RI (blockFun j κ ev)
-    blockFun-ok j κ@(kfold ds′ F {E} {A} alg) ev = go (monoidFold? ds′ F alg) refl (arm? κ)
+    blockFun-ok : ∀ {σ} j (κ : Key σ) ev → (ArmKey κ → AllF RI (blockFun j κ ev)) → AllF RI (blockFun j κ ev)
+    blockFun-ok j κ@(kfold ds′ F {E} {A} alg) ev arm = go (monoidFold? ds′ F alg) refl (arm? κ)
       where
         go : ∀ m → monoidFold? ds′ F alg ≡ m → ArmKey κ ⊎ NotArm κ → AllF RI (blockFun j κ ev)
         go (just r) q _ =
           at-fun (block-sum j ds′ F alg ev q)
             (monoidFold-ok j (wsz E) (cellW (muLay F) (wsz (LF∙ F (μt F)))) r (cellW-ok (muLay F) _)
                            (sum-opK ds′ F alg ev (monoidFold-inv ds′ F alg q)))
-        go nothing  q (inj₁ a)  = arm j κ ev a
+        go nothing  q (inj₁ a)  = arm a
         go nothing  q (inj₂ na) = at-fun (fold-rest j ds′ F alg ev q na) (lowBlock-ok j κ ev)
-    blockFun-ok j κ@(kbfold ds′ F {E} {A} p alg) ev = go (lentRead ds′ F alg) refl (arm? κ)
+    blockFun-ok j κ@(kbfold ds′ F {E} {A} p alg) ev arm = go (lentRead ds′ F alg) refl (arm? κ)
       where
         go : ∀ m → lentRead ds′ F alg ≡ m → ArmKey κ ⊎ NotArm κ → AllF RI (blockFun j κ ev)
         go (just r) q _ = at-fun (block-lent j ds′ F p alg ev q) (lentFold-ok j (wsz E) r (lent-opK ds′ F {p = p} alg ev (lentRead-inv ds′ F alg q)))
-        go nothing  q (inj₁ a)  = arm j κ ev a
+        go nothing  q (inj₁ a)  = arm a
         go nothing  q (inj₂ na) = at-fun (lent-rest j ds′ F p alg ev q na) (lowBlock-ok j κ ev)
-    blockFun-ok j κ@(kfree T) ev = go (arm? κ)
+    blockFun-ok j κ@(kfree T) ev arm = go (arm? κ)
       where
         go : ArmKey κ ⊎ NotArm κ → AllF RI (blockFun j κ ev)
-        go (inj₁ a)  = arm j κ ev a
+        go (inj₁ a)  = arm a
         go (inj₂ na) = at-fun (free-rest j T ev na) (lowBlock-ok j κ ev)
-    blockFun-ok j κ@(kbody1 _ _ _) ev = lowBlock-ok j κ ev
-    blockFun-ok j κ@(kbodyω _ _ _) ev = lowBlock-ok j κ ev
-    blockFun-ok j κ@(kobs _ _ _) ev = lowBlock-ok j κ ev
-    blockFun-ok j κ@(kcopy _) ev = lowBlock-ok j κ ev
-    blockFun-ok j κ@(ktr1 _ _ _) ev = lowBlock-ok j κ ev
-    blockFun-ok j κ@(ktrω _ _ _) ev = lowBlock-ok j κ ev
-    blockFun-ok j κ@(ktro _ _ _) ev = lowBlock-ok j κ ev
-    blockFun-ok j κ@(ktrc _ _) ev = lowBlock-ok j κ ev
-    blockFun-ok j κ@(ktrf _ _) ev = lowBlock-ok j κ ev
+    blockFun-ok j κ@(kbody1 _ _ _) ev arm = lowBlock-ok j κ ev
+    blockFun-ok j κ@(kbodyω _ _ _) ev arm = lowBlock-ok j κ ev
+    blockFun-ok j κ@(kobs _ _ _) ev arm = lowBlock-ok j κ ev
+    blockFun-ok j κ@(kcopy _) ev arm = lowBlock-ok j κ ev
+    blockFun-ok j κ@(ktr1 _ _ _) ev arm = lowBlock-ok j κ ev
+    blockFun-ok j κ@(ktrω _ _ _) ev arm = lowBlock-ok j κ ev
+    blockFun-ok j κ@(ktro _ _ _) ev arm = lowBlock-ok j κ ev
+    blockFun-ok j κ@(ktrc _ _) ev arm = lowBlock-ok j κ ev
+    blockFun-ok j κ@(ktrf _ _) ev arm = lowBlock-ok j κ ev
 
   -- ★ a key's trampolines (block `idx p`'s, calling it)
   private
