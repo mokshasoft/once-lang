@@ -26,6 +26,7 @@
 open import Data.Nat using (ℕ; suc; _+_; _≤_)
 import Data.Nat
 import Data.Nat.Properties
+open import Function.Base using (case_of_)
 open import Data.List using (List; []; _∷_; _++_; length)
 import Data.List.Properties
 open import Data.Maybe.Base using (Maybe; just; nothing)
@@ -304,6 +305,29 @@ module OR {FS : FrameSemantics} (U : Univ) (wordOf : ∀ {b} → ⟦ b ⟧b → 
   op-res s ws m hm nd vx C = ans-ex s ws m hm nd vx C , reg-ex s ws m hm nd vx C
 
   private
+    -- a word SigOp's answer is not in memory (its codomain a register's)
+    ans-w : ∀ (s : Sig) ws m → pureW s ≡ true → AnsExV s ws m
+    ans-w (sig (mk-info' nm c bA (ST.b-var {i = ()} _)))
+    ans-w (sig (mk-info' nm c bA ST.b-Unit))  ws m q ()
+    ans-w (sig (mk-info' nm c bA ST.b-Void))  ws m q ()
+    ans-w (sig (mk-info' nm c bA ST.b-Int))   ws m q ()
+    ans-w (sig (mk-info' nm c bA ST.b-Float)) ws m q ()
+    ans-w s@(sig (mk-info' nm c bA (ST.b-* _ _))) ws m q _ = case rs-reg s q of λ ()
+    ans-w s@(sig (mk-info' nm c bA (ST.b-+ _ _))) ws m q _ = case rs-reg s q of λ ()
+
+  -- ★ (plan 0.159 route 1) …and a WORD SigOp's residue needs no frame: its answer is not in memory, its argument's
+  -- decoding reads the words only (the residue at a ghost memory with the buffer's slots)
+  op-resW : ∀ (s : Sig) {x : MV ⌜ sdom s ⌝} {y : MV ⌜ scod s ⌝} {E} ws m
+          → LocState.halted (Mem.loc m) ≡ false
+          → VW (LocState.heapMem (Mem.loc m)) x ws
+          → (∀ fs → LocState.ev-log (floc fs) ≡ LocState.ev-log (Mem.loc m) → OpValN (inMem (SigOpInfo.conB (Sig.info s))) s x y E fs)
+          → pureW s ≡ true → AnsExV s ws m × (pureW s ≡ true → RegInV s ws)
+  op-resW s ws m hm vx C q = ans-w s ws m q , proj₂ (op-res s ws m′ hm Data.Nat.Properties.≤-refl vx C)
+    where
+      m′ : Mem
+      m′ = record m { alloc = record (Mem.alloc m) { frame-slots = needOp s (length ws) (wsz ⌜ scod s ⌝) } }
+
+  private
     cmp-reg : ∀ (s : Sig) (o : CmpAt (Sig.sA s)) {x : MV ⌜ sdom s ⌝} {y : MV ⌜ scod s ⌝} {E} ws m
             → LocState.halted (Mem.loc m) ≡ false
             → needOp (opSig s (just o)) (length ws) 1 ≤ AllocState.frame-slots (Mem.alloc m)
@@ -331,3 +355,14 @@ module OR {FS : FrameSemantics} (U : Univ) (wordOf : ∀ {b} → ⟦ b ⟧b → 
           → (∀ fs → LocState.ev-log (floc fs) ≡ LocState.ev-log (Mem.loc m) → OpValM s (just o) x y E fs)
           → AnsExV (opSig s (just o)) ws m × (pureW (opSig s (just o)) ≡ true → RegInV (opSig s (just o)) ws)
   cmp-res s o ws m hm nd vx C = (λ ()) , cmp-reg s o ws m hm nd vx C
+
+  -- ★ (route 1) …and with no frame when its block SigOp is a word SigOp (the residue at a ghost memory)
+  cmp-resW : ∀ (s : Sig) (o : CmpAt (Sig.sA s)) {x : MV ⌜ sdom s ⌝} {y : MV ⌜ scod s ⌝} {E} ws m
+           → LocState.halted (Mem.loc m) ≡ false
+           → VW (LocState.heapMem (Mem.loc m)) x ws
+           → (∀ fs → LocState.ev-log (floc fs) ≡ LocState.ev-log (Mem.loc m) → OpValM s (just o) x y E fs)
+           → AnsExV (opSig s (just o)) ws m × (pureW (opSig s (just o)) ≡ true → RegInV (opSig s (just o)) ws)
+  cmp-resW s o ws m hm vx C = (λ ()) , cmp-reg s o ws m′ hm Data.Nat.Properties.≤-refl vx C
+    where
+      m′ : Mem
+      m′ = record m { alloc = record (Mem.alloc m) { frame-slots = needOp (opSig s (just o)) (length ws) 1 } }

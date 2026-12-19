@@ -69,9 +69,9 @@ module HO {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   open FlatState using (floc)
   open Agree {FS} U wordOf using (OpHalt)
   open Once.LinCore.VCode.Sim.Names.N fmt ans bw {FS} ldConst using (gets-len)
-  open Once.LinCore.VCode.Machine.FrameCoversCode.F fmt bw {FS} ldConst fr using (FitS; module FitS)
+  open Once.LinCore.VCode.Machine.FrameCoversCode.F fmt bw {FS} ldConst fr using (FitS; module FitS; needS; needOpS; needOpS-nw)
   open FitS using (f-code)
-  open Once.LinCore.VCode.Machine.OpRun.O fmt ans bw {FS} U wordOf ldConst using (halt-runV; HaltOut; module HaltOut)
+  open Once.LinCore.VCode.Machine.OpRun.O fmt ans bw {FS} U wordOf ldConst using (halt-runV; halt-notW; HaltOut; module HaltOut)
   open Once.LinCore.VCode.Sim.Step.Op.SO fmt ans bw {FS} ds f ldConst fr wordOf P using (op-step; vv-vw; logOf)
 
   -- the op's code, either kind: its sigop first
@@ -114,9 +114,12 @@ module HO {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
           rest = proj₁ (proj₂ OH)
           cdE : VState.code σ ≡ vop (opSig s mo) na rs ⨾ rest
           cdE = trans (trans hc (Next.at Nx)) (trans (cong (λ q → seqI (proj₁ (opCode s na c q)) cK) eq) (proj₂ (proj₂ OH)))
+          -- (route 1) a halting SigOp is no word SigOp: the code's need is its buffer
+          Ch  = λ fs l → subst (λ q → Once.LinCore.VCode.Machine.OpRun.O.HaltC fmt ans bw {FS} U wordOf ldConst s q x E fs) eq (C fs l)
           nd₀ : needOp (opSig s mo) (length na) (length rs) ≤ VState.frame σ
-          nd₀ = Data.Nat.Properties.≤-trans (Data.Nat.Properties.m≤m⊔n (needOp (opSig s mo) (length na) (length rs)) (needC rest))
-                  (subst (λ cd → needC cd ≤ VState.frame σ) cdE (f-code fit))
+          nd₀ = subst (_≤ VState.frame σ) (needOpS-nw (opSig s mo) (length na) (length rs) (halt-notW s mo ws m (length rs) ru (vv-vw (sdom s) pa) Ch))
+                  (Data.Nat.Properties.≤-trans (Data.Nat.Properties.m≤m⊔n (needOpS (opSig s mo) (length na) (length rs)) (needS rest))
+                    (subst (λ cd → needS cd ≤ VState.frame σ) cdE (f-code fit)))
           nd  : needOp (opSig s mo) (length ws) (length rs) ≤ AllocState.frame-slots (Mem.alloc m)
           nd  = subst (λ a → needOp (opSig s mo) a (length rs) ≤ AllocState.frame-slots (Mem.alloc m)) (sym lws)
                   (subst (needOp (opSig s mo) (length na) (length rs) ≤_) frm nd₀)

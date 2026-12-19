@@ -11,7 +11,7 @@
 
 {-# OPTIONS --guardedness #-}
 
-open import Data.Nat using (ℕ; _+_; _≤_; _⊔_)
+open import Data.Nat using (ℕ; suc; _+_; _≤_; _⊔_; s≤s; z≤n)
 import Data.Nat
 import Data.Nat.Properties
 open import Data.List.Base using (List; []; _∷_; length)
@@ -137,23 +137,9 @@ module HT {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
       pa  = proj₂ (proj₂ pv)
       vx : VW (LocState.heapMem (Mem.loc m)) x ws
       vx  = vv-vw (sdom s) pa
-      -- the frame holds the buffer (the sigop's code needs it)
-      fitA : ∀ (rs : List ℕ) (rest : VCode ℕ) (mo : Maybe (CmpAt (Sig.sA s))) → VState.code σ ≡ vop (opSig s mo) na rs ⨾ rest
-           → (1 ≤ AllocState.frame-slots (Mem.alloc m)) × (length ws ≤ AllocState.frame-slots (Mem.alloc m))
-      fitA rs rest mo cdE =
-        let frm : VState.frame σ ≡ AllocState.frame-slots (Mem.alloc m)
-            frm = sym (proj₁ (proj₂ fok))
-            lws : length ws ≡ length na
-            lws = gets-len e na (proj₁ (proj₂ pv))
-            nd₀ : needOp (opSig s mo) (length na) (length rs) ≤ AllocState.frame-slots (Mem.alloc m)
-            nd₀ = subst (needOp (opSig s mo) (length na) (length rs) ≤_) frm
-                    (Data.Nat.Properties.≤-trans (Data.Nat.Properties.m≤m⊔n (needOp (opSig s mo) (length na) (length rs)) (needC rest))
-                       (subst (λ cd → needC cd ≤ VState.frame σ) cdE (f-code fit)))
-            l₁ = Data.Nat.Properties.≤-trans (Data.Nat.Properties.m≤m⊔n (1 ⊔ (length na + length rs)) _) nd₀
-        in Data.Nat.Properties.≤-trans (Data.Nat.Properties.m≤m⊔n 1 (length na + length rs)) l₁
-           , subst (_≤ AllocState.frame-slots (Mem.alloc m)) (sym lws)
-               (Data.Nat.Properties.≤-trans (Data.Nat.Properties.m≤m+n (length na) (length rs))
-                  (Data.Nat.Properties.≤-trans (Data.Nat.Properties.m≤n⊔m 1 (length na + length rs)) l₁))
+      -- (route 1) the contract is read at a ghost memory holding the buffer: the trace needs no frame
+      m′ : Mem
+      m′ = record m { alloc = record (Mem.alloc m) { frame-slots = suc (length ws) } }
       go : (mo : Maybe (CmpAt (Sig.sA s))) → cmpOf s ≡ mo → Tr 1 σ
       go mo eq = tr-step {0} {σ} (λ _ → res-at σ cdE resO) (tr-0 {stepS P σ})
         where
@@ -162,9 +148,8 @@ module HT {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
           rest = proj₁ (proj₂ OH)
           cdE : VState.code σ ≡ vop (opSig s mo) na rs ⨾ rest
           cdE = trans (trans hc (Next.at Nx)) (trans (cong (λ q → seqI (proj₁ (opCode s na c q)) cK) eq) (proj₂ (proj₂ OH)))
-          FA  = fitA rs rest mo cdE
-          A   = armed s {x = x} ws m ru (proj₁ FA) (proj₂ FA) vx
-          CA  = C (fsOf (bufIn 0 ws m)) (Armed.a-log A)
+          A   = armed s {x = x} ws m′ ru (s≤s z≤n) (Data.Nat.Properties.n≤1+n (length ws)) vx
+          CA  = C (fsOf (bufIn 0 ws m′)) (Armed.a-log A)
           R   = proj₂ CA 0 ws (vw-flat (sdom s) vx) (Armed.a-slots A)
           np₀ : pureS (effect (Sig.info (opSig s (cmpOf s)))) ≡ false
           np₀ = np-of (Sig.info (opSig s (cmpOf s))) _ (effect (Sig.info (opSig s (cmpOf s)))) (proj₁ R) (proj₂ (proj₂ R))

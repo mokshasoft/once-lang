@@ -16,7 +16,7 @@ open import Once.CCC.FrameSemantics using (FrameSemantics; module FrameSemantics
 module Once.LinCore.VCode.Emit.ImageBounds (fmt : TargetNum) {FS : FrameSemantics} where
 
 open import Data.Nat using (ℕ; _≤_)
-open import Data.Bool using (Bool; true; false; if_then_else_; _∨_)
+open import Data.Bool using (Bool; true; false; if_then_else_; _∨_; _∧_)
 open import Data.List.Base using (List; []; _∷_; drop; _++_)
 open import Data.List.Relation.Unary.All using (All)
 open import Data.List.Relation.Unary.All.Properties using (++⁻ʳ)
@@ -44,7 +44,7 @@ open import Data.Sum.Base using (_⊎_; inj₁; inj₂)
 
 module ImageHeld (ldConst : ∀ {b} → Lit b → AbstractInstr) (ld : LdC ldConst) (k : ℕ) (ro : RegOps) (H : CanonicalName → ℕ) (free : EntryId → Bool)
                  (fr : VFun ℕ → ℕ) (sclob : FrameSemantics.fs-sclob FS ≤ RegOps.sig-clob ro) where
-  open Once.LinCore.VCode.Compile.Emit.Emit fmt ldConst k ro using (inRegsN; argsInRegs; retsF; saveIf; bufOf; usesF; module InFun)
+  open Once.LinCore.VCode.Compile.Emit.Emit fmt ldConst k ro using (inRegsN; argsInRegs; retsF; saveIf; bufOf; usesF; module InFun; wordC; wordB)
   open Once.LinCore.VCode.Compile.Emit.EmitAt fmt ldConst k ro H using (colOf; allocOf; bareAt)
   open Once.LinCore.VCode.Compile.Emit.EmitAt.Prog fmt ldConst k ro H free using (funC; funsC; progC; frOf; alignOf; bare)
   open Once.LinCore.VCode.Compile.Bounds.Held H k using (boundE; heldT; instrᵇ; enter)
@@ -124,8 +124,9 @@ module ImageHeld (ldConst : ∀ {b} → Lit b → AbstractInstr) (ld : LdC ldCon
     subst (λ φ → All Fz (restB f (inRegsN (retsF f)) (argsInRegs (Data.List.Base.length (VFun.params f))) φ)) (sym z)
       (subst₂ (λ r a → All Fz (restB f r a 0)) (sym (bare-rets f q)) (sym (bare-args f q))
         (Once.LinCore.VCode.Compile.Bounds.frameless-all _
-          (∧-r ((proj₂ (allocOf f) Data.Nat.⊔ (1 Data.Nat.∸ k)) Data.Nat.≤ᵇ k)
-            (∧-r (argsInRegs (Data.List.Base.length (VFun.params f))) (∧-r (inRegsN (retsF f)) q)))))
+          (∧-r (wordC (VFun.entry f) ∧ wordB (VFun.blocks f))
+            (∧-r ((proj₂ (allocOf f) Data.Nat.⊔ (1 Data.Nat.∸ k)) Data.Nat.≤ᵇ k)
+              (∧-r (argsInRegs (Data.List.Base.length (VFun.params f))) (∧-r (inRegsN (retsF f)) q))))))
     where
       q = bare-at f (bare-of f z)
 

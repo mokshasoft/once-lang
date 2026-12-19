@@ -622,6 +622,33 @@ module O {FS : FrameSemantics} (U : Univ) (wordOf : ∀ {b} → ⟦ b ⟧b → S
       go false _ = Q
       go true  q = cmp-word s (opSig s (just o)) ws m (word-ex (opSig s (just o)) ws m q (dc q) hm nd) Q
 
+  -- ★ (route 1) a comparison whose block SigOp is a word SigOp needs no frame (as `op-runW`)
+  cmp-runW : ∀ (s : Sig) (o : CmpAt (Sig.sA s)) {x : MV ⌜ sdom s ⌝} {y : MV ⌜ scod s ⌝} {E} ws m
+           → LocState.halted (Mem.loc m) ≡ false
+           → VW (LocState.heapMem (Mem.loc m)) x ws
+           → (∀ fs → LocState.ev-log (floc fs) ≡ LocState.ev-log (Mem.loc m) → OpValM s (just o) x y E fs)
+           → pureW (opSig s (just o)) ≡ true → present (decodeWs (SigOpInfo.baseA (Sig.info (opSig s (just o)))) ws) ≡ true
+           → CmpOut s y E m (vopRun (opSig s (just o)) ws 1 m)
+  cmp-runW s o {x} {y} {E} ws m hm vx C q d =
+    subst (λ b → CmpOut s y E m (if b then wordRun s′ ws m else opRun s′ ws 1 m)) (sym q) at-m
+    where
+      s′ = opSig s (just o)
+      m′ : Mem
+      m′ = record m { alloc = record (Mem.alloc m) { frame-slots = needOp s′ (length ws) 1 } }
+      Q′ : CmpOut s y E m′ (vopRun s′ ws 1 m′)
+      Q′ = cmp-runV s o ws m′ hm Data.Nat.Properties.≤-refl vx C (λ _ → d)
+      W′ : CmpOut s y E m′ (wordRun s′ ws m′)
+      W′ = subst (λ b → CmpOut s y E m′ (if b then wordRun s′ ws m′ else opRun s′ ws 1 m′)) q Q′
+      run-at : ∀ (n : Mem) → wordRun s′ ws n ≡ (wAns s′ ws ∷ [] , n)
+      run-at n = cong (λ b → wAns s′ ws ∷ [] , (if b then n else faultM n)) d
+      M′ : CmpOut s y E m′ (wAns s′ ws ∷ [] , m′)
+      M′ = subst (CmpOut s y E m′) (run-at m′) W′
+      at-m′ : CmpOut s y E m (wAns s′ ws ∷ [] , m)
+      at-m′ = record { c-k = CmpOut.c-k M′ ; c-wd = CmpOut.c-wd M′ ; c-wrd = CmpOut.c-wrd M′ ; c-val = CmpOut.c-val M′
+                     ; c-log = CmpOut.c-log M′ ; c-hlt = CmpOut.c-hlt M′ ; c-hp = CmpOut.c-hp M′ ; c-al = refl }
+      at-m : CmpOut s y E m (wordRun s′ ws m)
+      at-m = subst (CmpOut s y E m) (sym (run-at m)) at-m′
+
   ----------------------------------------------------------------------
   -- ★ A HALT (`OpHalt`): the sigop the op's code runs halts the machine, its events logged
   ----------------------------------------------------------------------
@@ -726,6 +753,25 @@ module O {FS : FrameSemantics} (U : Univ) (wordOf : ∀ {b} → ⟦ b ⟧b → S
 
 
   private
+    -- the contract's halt at an armed buffer is no word SigOp's
+    halt-word : ∀ (s : Sig) (mo : Maybe (CmpAt (Sig.sA s))) {x : MV ⌜ sdom s ⌝} {E} ws m
+              → Armed (opSig s mo) ws m (fsOf (bufIn 0 ws m))
+              → (vx : VW (LocState.heapMem (Mem.loc m)) x ws)
+              → (∀ fs → LocState.ev-log (floc fs) ≡ LocState.ev-log (Mem.loc m) → HaltC s mo x E fs)
+              → pureW (opSig s mo) ≡ true → Data.Empty.⊥
+    halt-word s mo ws m A vx C q =
+      t≢f (trans (sym (proj₁ R))
+            (trans (cong (λ e → AbstractExec.exec-sigop-halts-of {FS} e si st) pe)
+              (trans (cong (λ e → AbstractExec.exec-sigop-faults-of {FS} e si st) (sym pe)) (proj₂ (proj₂ R)))))
+      where
+        si = Sig.info (opSig s mo)
+        st = arg s (fsOf (bufIn 0 ws m)) 0 ws
+        R  = R-at s mo ws m A vx C
+        pe : effect si ≡ Pure
+        pe = pure-ef (effect si) (∧ˡ (pureS (effect si)) q)
+        t≢f : true ≡ false → Data.Empty.⊥
+        t≢f ()
+
     halt-wordless : ∀ (s : Sig) (mo : Maybe (CmpAt (Sig.sA s))) {x : MV ⌜ sdom s ⌝} {E} ws m K
                   → LocState.halted (Mem.loc m) ≡ false → needOp (opSig s mo) (length ws) K ≤ AllocState.frame-slots (Mem.alloc m)
                   → (vx : VW (LocState.heapMem (Mem.loc m)) x ws)
@@ -736,17 +782,8 @@ module O {FS : FrameSemantics} (U : Univ) (wordOf : ∀ {b} → ⟦ b ⟧b → S
       where
         go : ∀ b → pureW (opSig s mo) ≡ b → HaltOut E m (if b then wordRun (opSig s mo) ws m else opRun (opSig s mo) ws K m)
         go false _ = halt-run s mo ws m K hm nd vx C
-        go true  q = Data.Empty.⊥-elim (t≢f (trans (sym (proj₁ R))
-                       (trans (cong (λ e → AbstractExec.exec-sigop-halts-of {FS} e si st) pe)
-                         (trans (cong (λ e → AbstractExec.exec-sigop-faults-of {FS} e si st) (sym pe)) (proj₂ (proj₂ R))))))
-          where
-            si = Sig.info (opSig s mo)
-            st = arg s (fsOf (bufIn 0 ws m)) 0 ws
-            R  = R-at s mo ws m A vx C
-            pe : effect si ≡ Pure
-            pe = pure-ef (effect si) (∧ˡ (pureS (effect si)) q)
-            t≢f : true ≡ false → Data.Empty.⊥
-            t≢f ()
+        go true  q = Data.Empty.⊥-elim (halt-word s mo ws m A vx C q)
+
 
   -- ★ (D816) …at the VCode step: a halting SigOp is no word SigOp (a pure one halts only where it faults,
   -- `exec-sigop-halts-of Pure`, and the contract's halt is no fault)
@@ -760,4 +797,32 @@ module O {FS : FrameSemantics} (U : Univ) (wordOf : ∀ {b} → ⟦ b ⟧b → S
     halt-wordless s (just o) ws m K hm nd vx C (Armed-at (opSig s (just o)) ws m K hm nd vx)
   halt-runV s@(sig (mk-info' nm c (ST.b-* ST.b-Float ST.b-Float) bB)) (just o@(flt-c op)) ws m K hm nd vx C =
     halt-wordless s (just o) ws m K hm nd vx C (Armed-at (opSig s (just o)) ws m K hm nd vx)
+
+  -- ★ (route 1) …with no frame: the contract's halt at a ghost memory holding the buffer
+  private
+    notW-at : ∀ (s : Sig) (mo : Maybe (CmpAt (Sig.sA s))) {x : MV ⌜ sdom s ⌝} {E} ws m K
+            → LocState.halted (Mem.loc m) ≡ false
+            → (vx : VW (LocState.heapMem (Mem.loc m)) x ws)
+            → (∀ fs → LocState.ev-log (floc fs) ≡ LocState.ev-log (Mem.loc m) → HaltC s mo x E fs)
+            → (∀ n → LocState.halted (Mem.loc n) ≡ false → needOp (opSig s mo) (length ws) K ≤ AllocState.frame-slots (Mem.alloc n)
+                   → VW (LocState.heapMem (Mem.loc n)) x ws → Armed (opSig s mo) ws n (fsOf (bufIn 0 ws n)))
+            → pureW (opSig s mo) ≡ false
+    notW-at s mo {x} {E} ws m K hm vx C arm = go (pureW (opSig s mo)) refl
+      where
+        m′ : Mem
+        m′ = record m { alloc = record (Mem.alloc m) { frame-slots = needOp (opSig s mo) (length ws) K } }
+        go : ∀ b → pureW (opSig s mo) ≡ b → b ≡ false
+        go false _ = refl
+        go true  q = Data.Empty.⊥-elim (halt-word s mo {x} {E} ws m′ (arm m′ hm Data.Nat.Properties.≤-refl vx) vx C q)
+
+  halt-notW : ∀ (s : Sig) (mo : Maybe (CmpAt (Sig.sA s))) {x : MV ⌜ sdom s ⌝} {E} ws m (K : ℕ)
+            → LocState.halted (Mem.loc m) ≡ false
+            → VW (LocState.heapMem (Mem.loc m)) x ws
+            → (∀ fs → LocState.ev-log (floc fs) ≡ LocState.ev-log (Mem.loc m) → HaltC s mo x E fs)
+            → pureW (opSig s mo) ≡ false
+  halt-notW s nothing {x} {E} ws m K hm vx C = notW-at s nothing {x} {E} ws m K hm vx C (λ n h nd v → Armed-at s ws n K h nd v)
+  halt-notW s@(sig (mk-info' nm c (ST.b-* ST.b-Int ST.b-Int) bB)) (just o@(int-c op)) {x} {E} ws m K hm vx C =
+    notW-at s (just o) {x} {E} ws m K hm vx C (λ n h nd v → Armed-at (opSig s (just o)) ws n K h nd v)
+  halt-notW s@(sig (mk-info' nm c (ST.b-* ST.b-Float ST.b-Float) bB)) (just o@(flt-c op)) {x} {E} ws m K hm vx C =
+    notW-at s (just o) {x} {E} ws m K hm vx C (λ n h nd v → Armed-at (opSig s (just o)) ws n K h nd v)
 

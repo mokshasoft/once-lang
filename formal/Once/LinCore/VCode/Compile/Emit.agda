@@ -102,8 +102,26 @@ module Emit (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : RegO
   {-# CATCHALL #-}
   regK _     = false
 
+  -- (D816) a WORD SigOp: pure, its argument words, its answer a register's (`VCode.Syntax.Step.pureW`, `Emit.Op.Kinds.shape-eq`)
+  wordS : Sig → Bool
+  wordS s = pureE (effect (Sig.info s)) ∧ wordsB (SigOpInfo.baseA (Sig.info s)) ∧ regK (kind (SigOpInfo.conB (Sig.info s)))
+
   regSig : Sig → Bool
-  regSig s = inlOp (Sig.info s) ∧ pureE (effect (Sig.info s)) ∧ wordsB (SigOpInfo.baseA (Sig.info s)) ∧ regK (kind (SigOpInfo.conB (Sig.info s)))
+  regSig s = inlOp (Sig.info s) ∧ wordS s
+
+  -- (plan 0.159 route 1) every SigOp of a code a word SigOp: such code steps with no frame (`Machine.FrameOf`)
+  wordC : VCode ℕ → Bool
+  wordC (vop s as rs ⨾ c) = wordS s ∧ wordC c
+  {-# CATCHALL #-}
+  wordC (i ⨾ c)           = wordC c
+  wordC (jmp l as)        = true
+  wordC (brt t l₀ a₀ l₁ a₁) = true
+  wordC (ret xs)          = true
+  wordC leave             = true
+
+  wordB : List (VBlock ℕ) → Bool
+  wordB []       = true
+  wordB (b ∷ bs) = wordC (VBlock.body b) ∧ wordB bs
 
   -- (prototype, plan 0.165 step 3) at the operands known to be literals (by input word): a divide by one is inline
   regSigL : Sig → (ℕ → Maybe ℕ) → Bool
@@ -958,9 +976,11 @@ module EmitAt (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : Re
   -- (plan 0.159 C9) a function that reaches no slot and calls nothing has no frame (D812, arm 1 list-sum A: every such
   -- function, the leaf's frame elided as the hand's `sumL`; C9 took only those that push)
   -- (D812 proofs: checked on the code as emitted — its buffer `bufOf f`, its frame 0 — and every colour a register, so a
-  -- bare function's code is the one checked and no name of it has a slot)
+  -- bare function's code is the one checked and no name of it has a slot; route 1: its SigOps word SigOps, so the VCode
+  -- machine runs it at a frame of 0 too — implied by the emitted check, a buffered op reaching the frame)
   bareAt : VFun ℕ → Bool
   bareAt f = inRegsN (retsF f) ∧ argsInRegs (length (VFun.params f)) ∧ ((proj₂ (allocOf f) ⊔ (1 ∸ k)) ≤ᵇ k)
+             ∧ (wordC (VFun.entry f) ∧ wordB (VFun.blocks f))
              ∧ all frameless (InFun.regsToNames (VFun.name f) (bufOf f) 0 (colOf f) [] argBase (VFun.params f)
                               ++ InFun.bodyC (VFun.name f) (bufOf f) 0 (colOf f) (usesF f) f)
 
