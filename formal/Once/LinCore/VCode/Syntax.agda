@@ -34,14 +34,14 @@ open import Once.Spec.Numerics using (TargetNum)
 open import Once.Spec.Name using (CanonicalName)
 open import Once.CCC.Label using (LabelId; EntryId; e-fn; e-thunk; _≟ᴱ_)
 import Once.Spec.Type as ST
-open import Once.SigOp.Info using (module SigOpInfo)
-open import Once.Type using (fits-int)
+open import Once.SigOp.Info using (module SigOpInfo; EffectShape; Pure; effect)
+open import Once.Type using (fits-int; fits-in-reg?)
 open import Once.CCC.FrameSemantics using (FrameSemantics; module FrameSemantics)
 open import Once.CCC.Machine.SMCore
   using ( StoredValue; LocState; AllocState; AbstractInstr; Input1; Output; readReg; writeReg
         ; load-at; store-at; addr-at; instr-alloc-heap; instr-free-heap; instr-free-chain; instr-list; l-take; l-give; l-bump; l-bumpt; l-fits; l-room; instr-load-tag-lit; instr-load-code-addr
         ; store-at-slot; load-from-slot; lea-slot; mov-to-input; instr-sigop; instr-reg-op; out-nz; out-z; SV-Lit; SV-Code
-        ; atWord; module AllocState; module AbstractExec; module MemOps )
+        ; atWord; module AllocState; module AbstractExec; module MemOps; decodeWs; rSigopVal )
 open import Once.LinCore.Core.FlatTypes using (Lit)
 
 module Once.LinCore.VCode.Syntax (fmt : TargetNum) where
@@ -143,7 +143,7 @@ record VFun (N : Set) : Set where
 module Step {FS : FrameSemantics} {N : Set} (_≟_ : DecidableEquality N)
             (ldConst : ∀ {b} → Lit b → AbstractInstr) where
   open AbstractExec {FS} using (exec-abstract)
-  open FlatMachine {FS} using (gate-ok; enter-frame; leave-frame; push-mem; pop-mem; tag-test; by-push)
+  open FlatMachine {FS} using (gate-ok; enter-frame; leave-frame; push-mem; pop-mem; tag-test; by-push; present)
 
   W : Set
   W = StoredValue FS
@@ -253,6 +253,41 @@ module Step {FS : FrameSemantics} {N : Set} (_≟_ : DecidableEquality N)
         m₁ = ansM kB a (argM kA ws (bufIn 0 ws m))
     in ansOut kB a r (run (instr-sigop (Sig.info s)) m₁)
 
+  -- ★ D816: a WORD SigOp — pure, its argument words, its answer a register's — is its value: the machine's register
+  -- form's (`r-sigop`, `rSigopVal`) on the decoded argument, no buffer and no frame (the emission's `regSig` are
+  -- among them; a frameless function's are all of them). An argument that does not decode faults (its word the
+  -- register form's sentinel).
+  pureS : ∀ {B} → EffectShape B → Bool
+  pureS Pure = true
+  {-# CATCHALL #-}
+  pureS _    = false
+
+  wordsA : ∀ {A} → ST.Base ST.∅ₖ A → Bool
+  wordsA ST.b-Unit     = true
+  wordsA ST.b-Int      = true
+  wordsA ST.b-Float    = true
+  wordsA (ST.b-* l r)  = wordsA l ∧ wordsA r
+  {-# CATCHALL #-}
+  wordsA _             = false
+
+  regA : Kind → Bool
+  regA k-reg = true
+  {-# CATCHALL #-}
+  regA _     = false
+
+  pureW : Sig → Bool
+  pureW s = pureS (effect (Sig.info s)) ∧ wordsA (SigOpInfo.baseA (Sig.info s)) ∧ regA (kind (SigOpInfo.conB (Sig.info s)))
+
+  wAns : Sig → List W → W
+  wAns s ws = rSigopVal (Sig.info s) (effect (Sig.info s)) (fits-in-reg? (Sig.sB s)) (decodeWs (SigOpInfo.baseA (Sig.info s)) ws)
+
+  wordRun : Sig → List W → Mem → List W × Mem
+  wordRun s ws m = wAns s ws ∷ [] , (if present (decodeWs (SigOpInfo.baseA (Sig.info s)) ws) then m else faultM m)
+
+  -- a vop's run: a word SigOp's value, any other through the buffer
+  vopRun : Sig → List W → ℕ → Mem → List W × Mem
+  vopRun s ws r m = if pureW s then wordRun s ws m else opRun s ws r m
+
   -- `out-nz` (the flat machine's `do-nz`): an `Int` word's truth, anything else a fault
   nzRun : W → Mem → Mem
   nzRun (SV-Lit fits-int n) m = run (instr-reg-op out-nz) (withO (SV-Lit fits-int n) m)
@@ -305,7 +340,7 @@ module Step {FS : FrameSemantics} {N : Set} (_≟_ : DecidableEquality N)
   stepI (vlit d v)     e m = named d e (run (ldConst v) m)
   stepI (vtag d t)     e m = named d e (run (instr-load-tag-lit t) m)
   stepI (vcode d ℓ)    e m = named d e (run (instr-load-code-addr ℓ) m)
-  stepI (vop s as rs)  e m = maybe′ (λ ws → let r = opRun s ws (length rs) m in sets e rs (proj₁ r) , proj₂ r) (e , faultM m) (gets e as)
+  stepI (vop s as rs)  e m = maybe′ (λ ws → let r = vopRun s ws (length rs) m in sets e rs (proj₁ r) , proj₂ r) (e , faultM m) (gets e as)
   stepI (vnz d s)      e m = use e s m (λ x → named d e (nzRun x m)) (e ,_)
   stepI (vz d s)       e m = use e s m (λ x → named d e (zRun x m)) (e ,_)
   -- (a call is a control step: here it only faults)

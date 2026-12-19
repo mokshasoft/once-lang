@@ -40,6 +40,7 @@ open import Relation.Binary.PropositionalEquality.Core using (_≡_; _≢_; refl
 open import Once.Spec.Numerics using (TargetNum)
 open import Once.CCC.Label using (EntryId; LabelId)
 open import Once.CCC.FrameSemantics using (FrameSemantics; fs-numerics)
+import Once.LinCore.VCode.Compile.Bounds
 open import Once.CCC.Machine.SMCore
 open import Once.CCC.Machine.Flat using (module FlatMachine)
 open import Once.Type using (fits-int)
@@ -103,8 +104,8 @@ module JointCmpJ (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ 
                  (image : AbstractTrace) (FR : ℕ) (Bl : AbstractInstr → Set)
                  (gpfit : ∀ n → (col n <ᵇ k) ≡ true → (col n <ᵇ FrameSemantics.fs-gp FS) ≡ true)
                  (slfit : ∀ n → (col n <ᵇ k) ≡ false → (slot k B (col n) <ᵇ FR) ≡ true)
-                 (bufit : ∀ j′ → j′ < suc B → (j′ <ᵇ FR) ≡ true) where
-  open Step {FS} {ℕ} Data.Nat._≟_ ldConst using (Mem; mem; module Mem; Env; gets; sets; set; stepI; faultM; withO; nzRun; outOf; opRun)
+                 (bufit : ∀ {i} → Bl i → Once.LinCore.VCode.Compile.Bounds.frameless i ≡ false → ∀ j′ → j′ < suc B → (j′ <ᵇ FR) ≡ true) where
+  open Step {FS} {ℕ} Data.Nat._≟_ ldConst using (Mem; mem; module Mem; Env; gets; sets; set; stepI; faultM; withO; nzRun; outOf; pureW)
   open Machine {FS} {ℕ} Data.Nat._≟_ ldConst fr using (VState; vstate; module VState; stepS; jumpS; faultS; Susp)
   open Joint ldConst fr VP k ro B owner fb col us LI Pm ps nb image FR Bl gpfit slfit
     using (Run; module Run; fits; step-eq; vm-runs; Ends; FallAt; Defined; set-same; set-other)
@@ -115,8 +116,8 @@ module JointCmpJ (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ 
   open Names k B using (rdC)
   open P ldConst k ro B col using (rel-regs)
   open StoreStep ldConst k ro B owner fb col us using (rel-flat)
-  open RSigStep ldConst k ro B owner fb col us using (st-reg; rel-res; ld-go; Loaded; module Loaded; LdOK; f2; fsW; RdM; rd-noMem; AllM; ld-allM)
-  open RegAns ldConst using (RegEx; module RegEx; rAns)
+  open RSigStep ldConst k ro B owner fb col us using (st-reg; ld-go; Loaded; module Loaded; LdOK; f2; fsW; RdM; rd-noMem; AllM; ld-allM)
+  open RegAns ldConst using (RegD; rAns)
   open OpStep ldConst k ro B owner fb col us using (gets-rd; op-hns)
   open NzStep ldConst k ro B owner fb col us using (nz-hns)
   open CmpInv ldConst k ro owner B fb col us using (cmp-inv)
@@ -197,7 +198,7 @@ module JointCmpJ (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ 
                (oq : cmpOk a t a′ t′ ≡ true)
                (co : semOf s ≡ just o)
                (oe : opRegs mf spillRegs as ≡ just (pre , ro-reg r ∷ x ∷ []))
-               (g : gets e as ≡ just ws) (X : RegEx s ws m)
+               (g : gets e as ≡ just ws) (pw : pureW s ≡ true) (X : RegD s ws)
                (deadA : ∀ b → memN a (jlive (if b then l₀ else l₁) (if b then a₀ else a₁)) ≡ false)
                (deadT : ∀ b → memN t (jlive (if b then l₀ else l₁) (if b then a₀ else a₁)) ≡ false) where
     si = Sig.info s
@@ -214,7 +215,7 @@ module JointCmpJ (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ 
     tq = ≡ᵇ⇒≡′ (∧-l (t ≡ᵇ t′) (∧-r (a ≡ᵇ a′) oq))
 
     -- the SigOp's answer: the comparison's 0/1 word
-    CV = cmp-val (SigOpInfo.name si) (SigOpInfo.sem si) (SigOpInfo.baseA si) (SigOpInfo.conB si) o (cmp-inv (SigOpInfo.sem si) o co) ws (RegEx.r-dec X)
+    CV = cmp-val (SigOpInfo.name si) (SigOpInfo.sem si) (SigOpInfo.baseA si) (SigOpInfo.conB si) o (cmp-inv (SigOpInfo.sem si) o co) ws X
     n₁ = proj₁ CV
     n₂ = proj₁ (proj₂ CV)
     rest = proj₁ (proj₂ (proj₂ CV))
@@ -228,17 +229,17 @@ module JointCmpJ (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ 
 
     -- the VCode machine: the SigOp, its flag, the branch
     e₁ = set e a v
-    m₁ = proj₂ (opRun s ws 1 m)
+    m₁ = m
     m₂ = nzRun v m₁
     tg = outOf m₂
     e₂ = set e₁ t tg
     σ₁ = vstate frm bl c₁ e₁ m₁ st
     σ₂ = vstate frm bl c₂ e₂ m₂ st
     h₁ : LocState.halted (Mem.loc m₁) ≡ false
-    h₁ = trans (RegEx.r-hlt X) (CmpIn.vruns Rn)
+    h₁ = CmpIn.vruns Rn
     s₁ : stepS VP σ ≡ σ₁
     s₁ = trans (step-eq {σ} {vstate frm bl c₁ (proj₁ (stepI (vop s as (a ∷ [])) e m)) (proj₂ (stepI (vop s as (a ∷ [])) e m)) st} refl (CmpIn.vruns Rn))
-               (cong (λ q → vstate frm bl c₁ (proj₁ q) (proj₂ q) st) (st-reg s as a e m g X))
+               (cong (λ q → vstate frm bl c₁ (proj₁ q) (proj₂ q) st) (st-reg s as a e m pw g X))
     e₁a : e₁ a′ ≡ just v
     e₁a = subst (λ y → e₁ y ≡ just v) aq (set-same e a v)
     s₂ : stepS VP σ₁ ≡ σ₂
@@ -290,7 +291,7 @@ module JointCmpJ (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ 
     rl : MemRel B m₂ fsP
     rl = subst (MemRel B m₂) (sym pq)
            (subst (λ q → MemRel B q fsL) (sym m₂q)
-                  (rel-regs _ (rel-res X (rel-flat (CmpIn.rel Rn) _ (Loaded.pc Ld)))))
+                  (rel-regs _ (rel-flat (CmpIn.rel Rn) _ (Loaded.pc Ld))))
     hT : LocState.halted (floc fsP) ≡ false
     hT = trans (cong (λ f → LocState.halted (floc f)) pq) (CmpIn.runs Rn)
     al : falloc fsP ≡ falloc fs
@@ -344,7 +345,7 @@ module JointCmpJ (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ 
     ns : ∀ n w → e₂ n ≡ just w → NS w
     ns n w en = nsD n w en (n Data.Nat.≟ t) (n Data.Nat.≟ a)
     hns : HeapNS (Mem.loc m₂)
-    hns = nz-hns v m₁ (op-hns s ws 1 m (CmpIn.hns Rn))
+    hns = nz-hns v m₁ (CmpIn.hns Rn)
 
     J₀ = movesTo ps l₀ a₀
     J₁ = movesTo ps l₁ a₁
@@ -365,4 +366,4 @@ module JointCmpJ (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ 
       seg flU {Q} KQ q₀ bp =
         BrK.shape (brIn pre (cd-cmp o r x) (just (not cw)) l₀ a₀ l₁ a₁ frm bl e₂ m₂ st fs (stepS VP σ₂) nx mL D₂ jd₀ jd₁ dfn ns hns (CmpIn.slots Rn)
           (allP st-load) (allP kp-load) (allP (λ _ _ _ _ → tt)) (allP (λ _ _ _ _ → tt)) (CmpIn.bel Rn) rl hT al A₀ A₁ nms tst vJ (λ ()) flU KQ q₀ bp)
-          J₀ J₁ refl refl (CmpIn.at Rn) (CmpIn.fall Rn) (just (not cw)) refl
+          J₀ J₁ refl refl (CmpIn.at Rn) (CmpIn.bel Rn) (CmpIn.fall Rn) (just (not cw)) refl

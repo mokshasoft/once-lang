@@ -18,9 +18,11 @@ module Once.LinCore.VCode.Emit.RegsKept {FS : FrameSemantics} where
 open import Data.Nat using (ℕ; zero; suc; _≤_; _<_; _≡ᵇ_; _≤ᵇ_; _<ᵇ_; _⊓_)
 import Data.Nat.Properties as NP
 import Once.CCC.Codegen.AllocExpandFree
+import Once.LinCore.VCode.Compile.Bounds
 open import Data.Bool using (Bool; true; false; if_then_else_; _∧_; T)
 open import Data.List.Base using ([]; _∷_)
 open import Data.List.Relation.Unary.All using (All; []; _∷_)
+import Data.List.Relation.Unary.All
 open import Data.Maybe.Base using (Maybe; just; nothing)
 open import Data.Product.Base using (_×_; _,_; proj₁; proj₂)
 open import Data.Sum.Base using (_⊎_; inj₁; inj₂)
@@ -267,13 +269,26 @@ module Bounded (H : CanonicalName → ℕ) (k : ℕ) where
   Bl : ℕ → AbstractInstr → Set
   Bl h i = h < k → Below h i × CallsIn h i
 
+  -- (D812) …and at a frame of 0 — a bare function — no slot reached (`SuspendedCallers.FunP.Bl`)
+  Fl : ℕ → ℕ → AbstractInstr → Set
+  Fl h FR i = Bl h i × (FR ≡ 0 → Once.LinCore.VCode.Compile.Bounds.frameless i ≡ true)
+
   bl-below : ∀ {h} t → h < k → All (Bl h) t → All (Below h) t
   bl-below []      lt []       = []
   bl-below (i ∷ t) lt (b ∷ bs) = proj₁ (b lt) ∷ bl-below t lt bs
 
+  fl-bl : ∀ {h FR} t → All (Fl h FR) t → All (Bl h) t
+  fl-bl []      []       = []
+  fl-bl (i ∷ t) (b ∷ bs) = proj₁ b ∷ fl-bl t bs
+
+  -- …from the bound and, at a frame of 0, code that reaches no frame
+  fl-zip : ∀ {h FR} t → All (Bl h) t → (FR ≡ 0 → All (λ i → Once.LinCore.VCode.Compile.Bounds.frameless i ≡ true) t) → All (Fl h FR) t
+  fl-zip []      []       z = []
+  fl-zip (i ∷ t) (b ∷ bs) z = (b , λ e → Data.List.Relation.Unary.All.head (z e)) ∷ fl-zip t bs (λ e → Data.List.Relation.Unary.All.tail (z e))
+
   -- ★ the function's code keeps the registers from its bound up
-  kept-run : ∀ {h} t fs → All (Bl h) t → Kept k h (regs (floc fs)) (regs (floc (runS t fs)))
-  kept-run t fs b lt = runS-above t fs (bl-below t lt b)
+  kept-run : ∀ {h FR} t fs → All (Fl h FR) t → Kept k h (regs (floc fs)) (regs (floc (runS t fs)))
+  kept-run t fs b lt = runS-above t fs (bl-below t lt (fl-bl t b))
 
 -- ★ a colour above what is written (`h ⊓ k ≤ c`, the allocator's check), when a register: one kept
 reg-kept : ∀ {k h c} r r′ → h ⊓ k ≤ c → (c <ᵇ k) ≡ true → Kept k h r r′

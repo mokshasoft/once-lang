@@ -100,7 +100,7 @@ module JointTagOp (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ
                   (image : AbstractTrace) (FR : ℕ) (Bl : AbstractInstr → Set)
                   (gpfit : ∀ n → (col n <ᵇ k) ≡ true → (col n <ᵇ FrameSemantics.fs-gp FS) ≡ true)
                   (slfit : ∀ n → (col n <ᵇ k) ≡ false → (slot k B (col n) <ᵇ FR) ≡ true) where
-  open Step {FS} {ℕ} Data.Nat._≟_ ldConst using (Mem; mem; module Mem; Env; gets; set; stepI; opRun; outOf; faultM; nzRun; zRun; withO)
+  open Step {FS} {ℕ} Data.Nat._≟_ ldConst using (Mem; mem; module Mem; Env; gets; set; stepI; outOf; faultM; nzRun; zRun; withO; pureW)
   open Machine {FS} {ℕ} Data.Nat._≟_ ldConst fr using (VState; vstate; module VState; stepS; Susp)
   open Joint ldConst fr VP k ro B owner fb col us LI Pm ps nb image FR Bl gpfit slfit
     using (Run; module Run; fits; step-eq; vm-runs; FallAt; fall-++; Defined; set-same; set-other)
@@ -110,9 +110,9 @@ module JointTagOp (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ
   open Names k B using (rdC)
   open P ldConst k ro B col using (Post; module Post; rel-regs; module At)
   open StoreStep ldConst k ro B owner fb col us using (rel-flat)
-  open RSigStep ldConst k ro B owner fb col us using (rsig-run; vopR-allM; tailR; st-reg; RdM; rd-noMem; rel-res)
-  open RegAns ldConst using (RegEx; module RegEx; rAns)
-  open OpStep ldConst k ro B owner fb col us using (gets-rd; op-hns)
+  open RSigStep ldConst k ro B owner fb col us using (rsig-run; vopR-allM; tailR; st-reg; RdM; rd-noMem)
+  open RegAns ldConst using (RegD; rAns)
+  open OpStep ldConst k ro B owner fb col us using (gets-rd)
   open CmpInv ldConst k ro owner B fb col us using (cmp-inv)
   open Once.LinCore.VCode.Compile.Emit.Emit fmt ldConst k ro using (module InFun)
   open InFun owner B fb col us using (codeC; once; inReg; gp; sl; Mem′; noMem; atH; opRegs; spillFor; litsM; cmpOfE; tagS; viaS; flipS; consT)
@@ -210,13 +210,6 @@ module JointTagOp (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ
       module KR = KnownRd (vlit {b = int} d (+ n)) d (vop s as (a ∷ []) ⨾ c₁) frm bl e m st fs Rn K as
                           (λ y my → mem-unionˡ y as (minusN (proj₁ (walk c₁)) (a ∷ [])) my)
 
-  -- a register SigOp leaves the relation as it was: backwards too
-  rel-unres : ∀ {s ws m f} → RegEx s ws m → MemRel B (proj₂ (opRun s ws 1 m)) f → MemRel B m f
-  rel-unres X R = record
-    { al-eq = trans (sym (RegEx.r-al X)) (MemRel.al-eq R) ; hlt-eq = trans (sym (RegEx.r-hlt X)) (MemRel.hlt-eq R)
-    ; flt-eq = trans (sym (RegEx.r-flt X)) (MemRel.flt-eq R) ; lft-eq = trans (sym (RegEx.r-lft X)) (MemRel.lft-eq R)
-    ; log-eq = trans (sym (RegEx.r-log X)) (MemRel.log-eq R) ; pub = λ l pl → trans (sym (RegEx.r-pub X l pl)) (MemRel.pub R l pl) }
-
   -- ★★ the flag's VCode step on the comparison's word: the opposite one's flag, when flipped; the registers alone change
   flag-step : ∀ {t a′ z T} → TagI t a′ z T → ∀ o n₁ n₂ (e : Env) m → e a′ ≡ just (bitW (cmp-word bits o n₁ n₂))
             → Σ (Registers FS) λ ρ → stepI T e m ≡ (set e t (sv-nz (bitW (cmp-word bits (if z then c-not o else o) n₁ n₂))) , mem (record (Mem.loc m) { regs = ρ }) (Mem.alloc m))
@@ -255,7 +248,7 @@ module JointTagOp (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ
                (In : OpIn mf s as a (T ⨾ c) c e m fs ws (tagT s′ as t cc ars))
                (TI : TagI t a′ z T) (tq : tagS z s a t a′ ≡ just s′)
                (oe : opRegs mf (spillFor s′ (litsM mf as)) as ≡ just (cc , ars))
-               (g : gets e as ≡ just ws) (X : RegEx s ws m) (X′ : present (decodeWs (SigOpInfo.baseA (Sig.info s′)) ws) ≡ true → RegEx s′ ws m)
+               (g : gets e as ≡ just ws) (pw : pureW s ≡ true) (X : RegD s ws)
                (rs : FrameSemantics.fs-rsig FS (Sig.info s′) (litsOf ars) ≡ true)
                (rk : FrameSemantics.fs-rkill FS (Sig.info s′) (litsOf ars) ≡ RegOps.rkill ro (Sig.info s′) (litsM mf as))
                (dead : memN a (proj₁ (walk c)) ≡ false) where
@@ -275,7 +268,7 @@ module JointTagOp (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ
     o′ = if z then c-not o else o
 
     -- the two comparisons' words
-    CV = cmp-val (SigOpInfo.name si) (SigOpInfo.sem si) (SigOpInfo.baseA si) (SigOpInfo.conB si) o CS ws (RegEx.r-dec X)
+    CV = cmp-val (SigOpInfo.name si) (SigOpInfo.sem si) (SigOpInfo.baseA si) (SigOpInfo.conB si) o CS ws X
     n₁ = proj₁ CV
     n₂ = proj₁ (proj₂ CV)
     rest = proj₁ (proj₂ (proj₂ CV))
@@ -287,10 +280,10 @@ module JointTagOp (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ
     dec′ : present (decodeWs (SigOpInfo.baseA si′) ws) ≡ true
     dec′ = subst (λ u → present (decodeWs (SigOpInfo.baseA si′) u) ≡ true) (sym wsq)
              (dec-any si′ o′ CS′ n₁ n₂ rest)
-    Y = X′ dec′
+    Y = dec′
     v′ = rAns s′ ws
     bq : v′ ≡ bitW (cmp-word bits o′ n₁ n₂)
-    bq = val (cmp-val (SigOpInfo.name si′) (SigOpInfo.sem si′) (SigOpInfo.baseA si′) (SigOpInfo.conB si′) o′ CS′ ws (RegEx.r-dec Y))
+    bq = val (cmp-val (SigOpInfo.name si′) (SigOpInfo.sem si′) (SigOpInfo.baseA si′) (SigOpInfo.conB si′) o′ CS′ ws Y)
       where
         hd : ∀ {x₁ x₂ y₁ y₂ : ℕ} {r₁ r₂ : List W} → _≡_ {A = List W} (SV-Lit fits-int x₁ ∷ SV-Lit fits-int x₂ ∷ r₁) (SV-Lit fits-int y₁ ∷ SV-Lit fits-int y₂ ∷ r₂) → x₁ ≡ y₁ × x₂ ≡ y₂
         hd refl = refl , refl
@@ -303,15 +296,15 @@ module JointTagOp (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ
 
     -- ★ the VCode machine: the SigOp, its flag
     e₁ = set e a v
-    m₁ = proj₂ (opRun s ws 1 m)
+    m₁ = m
     e₂ = set e₁ t tg
     σ₀ = vstate frm bl (i₀ ⨾ c₁) e m st
     σ₁ = vstate frm bl c₁ e₁ m₁ st
     h₁ : LocState.halted (Mem.loc m₁) ≡ false
-    h₁ = trans (RegEx.r-hlt X) vruns
+    h₁ = vruns
     s₁ : stepS VP σ₀ ≡ σ₁
     s₁ = trans (step-eq {σ₀} {vstate frm bl c₁ (proj₁ (stepI i₀ e m)) (proj₂ (stepI i₀ e m)) st} refl vruns)
-               (cong (λ q → vstate frm bl c₁ (proj₁ q) (proj₂ q) st) (st-reg s as a e m g X))
+               (cong (λ q → vstate frm bl c₁ (proj₁ q) (proj₂ q) st) (st-reg s as a e m pw g X))
     e₁a : e₁ a′ ≡ just (bitW (cmp-word bits o n₁ n₂))
     e₁a = trans (subst (λ y → e₁ y ≡ just v) aq (set-same e a v)) (cong just vq)
     FL = flag-step TI o n₁ n₂ e₁ m₁ e₁a
@@ -354,7 +347,7 @@ module JointTagOp (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ
     slT : AllocState.frame-slots (falloc fsT) ≡ FR
     slT = trans (proj₁ (runS-keeps t₁ Kp₁ fs)) slots
     R₂ : MemRel B m₂ fsT
-    R₂ = rel-regs (proj₁ FL) (rel-res X (rel-unres Y (proj₁ PO)))
+    R₂ = rel-regs (proj₁ FL) (proj₁ PO)
 
     -- … the 0/1 word there made the tag
     ct = col t
@@ -414,7 +407,7 @@ module JointTagOp (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ
       ; defd   = dT TI defdT
       ; dfn    = def-set e₁ t tg (unionN (a ∷ []) D) (def-set e a v D dfn)
       ; ns     = ns-set e₁ t tg (ns-set e a v ns (subst NS (sym vq) ns-lit)) ns-tag
-      ; hns    = op-hns s ws 1 m hns
+      ; hns    = hns
       ; nx     = nx
       ; lab    = lb
       ; at     = subst (λ q → At image q rest₀) (sym pc′) (At-++ʳ image (fpc fs) t₀ rest₀ at)

@@ -193,6 +193,19 @@ module P (ldConst : ∀ {b} → Lit b → AbstractInstr) (ld : LdC ldConst) (k :
     img-covered = tt ∷ Data.List.Relation.Unary.All.map cv-of
                     (progF mainF VP (covered main-is) (Data.List.Relation.Unary.All.map covered funs-are))
 
+    -- no emitted instruction is a list op (the image holds `instr-free-chain`; its `l-link` comes at the expansion)
+    pf-list : ∀ {o} → PForm ro (λ j → vopI j ≡ true) (instr-list o) → ⊥
+    pf-list (x-b (x-s (x-list () (lo-take _ _ _))))
+    pf-list (x-b (x-s (x-list () (lo-give _ _ _))))
+    pf-list (x-b (x-s (x-list () (lo-bump _ _ _))))
+    pf-list (x-b (x-s (x-list () (lo-bumpt _ _ _))))
+    pf-list (x-b (x-s (x-list () lo-fits)))
+    pf-list (x-b (x-s (x-list () (lo-room _))))
+
+    img-nolist : All (λ i → ∀ o → i ≡ instr-list o → ⊥) image
+    img-nolist = (λ _ ()) ∷ Data.List.Relation.Unary.All.map (λ { pf o refl → pf-list pf })
+                   (progF mainF VP (covered main-is) (Data.List.Relation.Unary.All.map covered funs-are))
+
   -- ★★ what the arch layer reads of it
   emitted : RegOps.align-1 ro ≡ FrameSemantics.frame-align FS
           → Once.Adequacy.ArchCorrectness.FlatCore.RunContext.Emitted o FS slot-size word-eq image
@@ -224,7 +237,7 @@ module P (ldConst : ∀ {b} → Lit b → AbstractInstr) (ld : LdC ldConst) (k :
 
   -- ★ no loop of it holds a free list
   no-list : ∀ p l → fetch image p ≡ just (instr-list l) → ⊥
-  no-list p l e = fetch-All {CoveredI} {image} {p} img-covered e
+  no-list p l e = fetch-All {λ i → ∀ o → i ≡ instr-list o → ⊥} {image} {p} img-nolist e l refl
 
   ----------------------------------------------------------------------
   -- ★★ given its ops: the op calls, the symbols

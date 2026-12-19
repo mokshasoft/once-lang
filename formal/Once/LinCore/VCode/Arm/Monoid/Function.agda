@@ -60,7 +60,7 @@ open import Data.List.Membership.Propositional using (_∈_)
 module C {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S) ∈ Univ.cts U) (wordOf : ∀ {b} → ⟦ b ⟧b → StoredValue FS)
          (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → ℕ) (P : List (VFun ℕ)) where
   open Rel {FS} U wordOf using (W; cellPtr)
-  open Step {FS} {ℕ} Data.Nat._≟_ ldConst using (Env; Mem; mem; module Mem; run; set; sets; gets; outOf; opRun; faultM)
+  open Step {FS} {ℕ} Data.Nat._≟_ ldConst using (Env; Mem; mem; module Mem; run; set; sets; gets; outOf; vopRun; faultM)
   open Once.LinCore.VCode.Machine.Leave fmt {FS} ldConst fr using (leaveM-ok)
   open Machine {FS} {ℕ} Data.Nat._≟_ ldConst fr using (VState; vstate; stepS; stepsS; blockAt; findFn; Susp; susp; ∅; enterM; leaveM)
   open Once.LinCore.VCode.Sim.Names.N fmt ans bw {FS} ldConst using (set-miss; set-hit)
@@ -173,7 +173,7 @@ module C {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ
         h₁ = Kept.k-hlt K₁
         ws = argsOf hFirst (litW {int} c′) a
         X  = rx (litW {int} c′) a m₁ (ilit c′) ia h₁ (trans (cong AllocState.frame-slots (Kept.k-al K₁)) al)
-        m₂ = proj₂ (opRun s ws 1 m₁)
+        m₂ = proj₂ (vopRun s ws 1 m₁)
 
     -- ★ the nil block: the `ret` at the unit, else the add of the constant
     nilRun : ∀ b c′ (e : Env) m {a} → e a₂ ≡ just a → IntW a → LocState.halted (Mem.loc m) ≡ false

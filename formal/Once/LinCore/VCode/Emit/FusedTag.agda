@@ -22,6 +22,7 @@ open import Data.Sum.Base using (inj₁)
 open import Data.Unit.Base using (tt)
 open import Data.Integer using (+_)
 import Data.Nat
+import Once.LinCore.VCode.Emit.Op
 import Data.Nat.Properties
 open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; trans; cong; subst)
 open import Once.Spec.Numerics using (TargetNum)
@@ -69,11 +70,11 @@ module FusedTags {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → Abstract
   open Machine {FS} {ℕ} Data.Nat._≟_ ldConst fr using (VState; vstate; stepS; stepsS)
   open Calls {FS} ldConst fr VP k ro H image using (FunP; module FunP; OwnP)
   open Assemble {FS} ldConst fr VP k ro H image using (Live; module Live; Rel; lift; past₂; after; LitC; module CE; module CFu; module CJ)
-  open AssembleOp {FS} ldConst fr VP k ro H image using (regXby; rk-by; module CRS; module CRX; module CFz)
+  open AssembleOp {FS} ldConst fr VP k ro H image using (rk-by; module CRS; module CRX; module CFz)
   open RunFrames {FS} ldConst fr VP k ro H image using (frames-run)
   open AssembleLitJ {FS} ldConst fr VP k ro H image using (inlL-ops; ne-B; module LitStep)
   open CmpSegJ {FS} ldConst fr VP k ro H image using (RShape; module CI)
-  open Once.LinCore.VCode.Emit.Segment.Segments fmt ans bw {FS} ldConst fr VP k ro H image I using (ArmSeg; seg2; consSeg; qt2; obsR; obV; ite0)
+  open Once.LinCore.VCode.Emit.Segment.Segments fmt ans bw {FS} ldConst fr VP k ro H image I using (ArmSeg; seg2; consSeg; qt2; obV; ite0)
   open Once.LinCore.VCode.Compile.Emit.Emit fmt ldConst k ro using (sizeC; bufI)
   private
     module OD = OnceDeadJ {FS} ldConst fr VP k ro H image
@@ -107,10 +108,10 @@ module FusedTags {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → Abstract
     la = Data.Nat.Properties.≤-trans (Data.Nat.Properties.m≤m+n (length as) 1)
            (Data.Nat.Properties.≤-trans (Data.Nat.Properties.m≤m⊔n (bufI (vop s as (a ∷ []))) (proj₂ (sizeC (T ⨾ c))))
              (Data.Nat.Properties.≤-trans (Once.LinCore.VCode.Emit.Placed.Sizes.code-buf fmt ldConst k ro (FunP.fn P) posS) (FunP.fnbuf P)))
-    X : RegAns.RegEx ldConst s ws m
-    X = regXby L s as ws e m shp g (RI shp) vr am la
-    X′ : present (decodeWs {FS} (SigOpInfo.baseA si′) ws) ≡ true → RegAns.RegEx ldConst s′ ws m
-    X′ d = regXby L s′ as ws e m (∧-r {CRS.E.inlOp P si′ ∨ RegOps.inlineL ro si′ (CE.litsM P mf as)} rg) g d vr am la
+    X : RegAns.RegD ldConst s ws
+    X = RI shp
+    pw : Step.pureW {FS} {ℕ} Data.Nat._≟_ ldConst s ≡ true
+    pw = trans (sym (Once.LinCore.VCode.Emit.Op.Kinds.shape-eq fmt {FS} ldConst k ro s)) shp
     rs : FrameSemantics.fs-rsig FS si′ (litsOf ars) ≡ true
     rs = Inst.inl I si′ (litsOf ars) (trans (cong (RegOps.inline ro si′ ∨_) (inlL-ops I si′ P mf _ as oe))
                                             (∧-l {CRS.E.inlOp P si′ ∨ RegOps.inlineL ro si′ (CE.litsM P mf as)} rg))
@@ -122,7 +123,7 @@ module FusedTags {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → Abstract
     dead : memN a (proj₁ (Walk.walk none (FunP.LI P) (FunP.Pm P) c)) ≡ false
     dead = OD.dead-past P (proj₁ (proj₂ TV)) posS (self {FS} a) (usT TI)
 
-    module TA = CT.TagAt P frm bl st In TI tq oe g X X′ rs (rk-by I si′ P mf _ as oe) dead
+    module TA = CT.TagAt P frm bl st In TI tq oe g pw X rs (rk-by I si′ P mf _ as oe) dead
 
     -- the frames kept
     Fr : All (Free {FS}) TA.t₀
@@ -145,7 +146,7 @@ module FusedTags {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → Abstract
     ob₁ : obV TA.σ₁ ≡ obV TA.σ₂
     ob₁ = refl
     ob₀ : obV TA.σ₀ ≡ obV TA.σ₁
-    ob₀ = obsR s ws m X
+    ob₀ = refl
 
     seg : ArmSeg TA.σ₀ fs
     seg = seg2 {TA.σ₀} {TA.σ₁} {TA.σ₂} TA.s₁ TA.s₂ ob₁ z₀ (z₁ TI) (proj₁ TA.chR , _ , proj₁ (proj₂ TA.chR) , R)

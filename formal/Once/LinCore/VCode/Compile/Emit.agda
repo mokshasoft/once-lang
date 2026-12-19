@@ -38,6 +38,7 @@ import Data.Integer
 open import Once.Type using (fits-int)
 import Once.LinCore.VCode.Compile.FrameSize
 open import Once.LinCore.VCode.Compile.Slot using (slot)
+open import Once.LinCore.VCode.Compile.Bounds using (frameless)
 open import Once.CCC.Machine.SMCore
   using ( AbstractInstr; AbstractTrace; instr-ctrl; c-label; c-jmp; c-branch-tag-zero; c-branch-reg; cd-tag; cd-cmp; cd-mem; c-entry; c-ret; c-call-fn
         ; c-start; c-leave; c-push; c-pop; c-push-at; c-keep; c-call-top; load-from-slot; store-at-slot; lea-slot; restore-input; mov-to-input; mov-to-output; load-at; store-at
@@ -872,19 +873,7 @@ module Emit (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : RegO
   {-# CATCHALL #-}
   quiet us reg p c = false
 
-  -- ★ plan 0.159 C4: a loop form of a function (`Lower.ProgramV.vloops`) pushes words, and while any is pushed the stack
-  -- pointer is below the frame: such a function may reach no slot of it, neither for a name with no register nor for
-  -- the arguments of an op that is not in line, and it may call nothing that takes its arguments there. So it is taken
-  -- where its code, as emitted, does none of it.
-  frameless : AbstractInstr → Bool
-  frameless (instr-load (s-word (p-slot _)) _) = false
-  frameless (instr-load (s-addr-slot _) _)     = false
-  frameless (instr-store _ (p-slot _))         = false
-  frameless (instr-sigop _)                    = false
-  frameless instr-call-closure                 = false
-  frameless (instr-ctrl (c-call-fn _))         = false
-  {-# CATCHALL #-}
-  frameless _                                  = true
+  -- (`frameless`, an instruction that reaches no frame: `Compile.Bounds`)
 
   -- (a loop form that pushes nothing has its frame as any function has)
   pushesV : VCode ℕ → Bool
@@ -968,9 +957,12 @@ module EmitAt (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : Re
 
   -- (plan 0.159 C9) a function that reaches no slot and calls nothing has no frame (D812, arm 1 list-sum A: every such
   -- function, the leaf's frame elided as the hand's `sumL`; C9 took only those that push)
+  -- (D812 proofs: checked on the code as emitted — its buffer `bufOf f`, its frame 0 — and every colour a register, so a
+  -- bare function's code is the one checked and no name of it has a slot)
   bareAt : VFun ℕ → Bool
-  bareAt f = inRegsN (retsF f) ∧ argsInRegs (length (VFun.params f))
-             ∧ all frameless (InFun.regsToNames (VFun.name f) 0 0 (colOf f) [] argBase (VFun.params f) ++ InFun.bodyC (VFun.name f) 0 0 (colOf f) (usesF f) f)
+  bareAt f = inRegsN (retsF f) ∧ argsInRegs (length (VFun.params f)) ∧ ((proj₂ (allocOf f) ⊔ (1 ∸ k)) ≤ᵇ k)
+             ∧ all frameless (InFun.regsToNames (VFun.name f) (bufOf f) 0 (colOf f) [] argBase (VFun.params f)
+                              ++ InFun.bodyC (VFun.name f) (bufOf f) 0 (colOf f) (usesF f) f)
 
   regFramed : VFun ℕ → Bool
   regFramed f = pushesF f ∧ Data.Bool.not (bareAt f)
@@ -1008,9 +1000,11 @@ module EmitAt (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : Re
     alignOf : VFun ℕ → ℕ
     alignOf f = if free (VFun.name f) then 0 else RegOps.align-1 ro
 
-    -- (plan 0.159 C9) a function that pushes reaches no slot: it has no frame
+    -- (plan 0.159 C9, D812) a function that reaches no slot has no frame — when FREE (plan 0.111: it reaches no
+    -- external call, so its frame need not keep the stack aligned; D817: a bare one that tail-calls one that is not
+    -- would break the entry's alignment the rounding keeps)
     bare : VFun ℕ → Bool
-    bare f = bareAt f
+    bare f = free (VFun.name f) ∧ bareAt f
 
     frOf : VFun ℕ → ℕ
     frOf f = if bare f then 0 else Once.LinCore.VCode.Compile.FrameSize.round (alignOf f) (VFun.retw f)

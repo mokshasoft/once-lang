@@ -66,7 +66,7 @@ module HT {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   open At U ncty using (VLow; vlow; module VLow; Next; module Next; nextAt; codeOf)
   open Lowering U ncty using (seqI; opCode)
   open Rel {FS} U wordOf using (W; VW)
-  open Step {FS} {ℕ} Data.Nat._≟_ ldConst using (Env; gets; Mem; module Mem; opRun; bufIn)
+  open Step {FS} {ℕ} Data.Nat._≟_ ldConst using (Env; gets; Mem; module Mem; opRun; bufIn; pureS; pureW)
   open Machine {FS} {ℕ} Data.Nat._≟_ ldConst fr using (VState; vstate; module VState; stepS; stepsS)
   open FlatMachine {FS} using (FlatState; module FlatState)
   open FlatState using (floc)
@@ -76,7 +76,7 @@ module HT {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   open FitS using (f-code)
   open Once.LinCore.VCode.Machine.OpRun.O fmt ans bw {FS} U wordOf ldConst using (armed; module Armed; vw-flat; fsOf)
   open Once.LinCore.VCode.Sim.Step.Op.SO fmt ans bw {FS} ds f ldConst fr wordOf P using (vv-vw; logOf)
-  open Once.LinCore.VCode.Trace.Residue.VR fmt {FS} ldConst fr P using (Tr; ResOp; AnsExV; pureS; regShape; regShape-np; res-at; tr-step; tr-0)
+  open Once.LinCore.VCode.Trace.Residue.VR fmt {FS} ldConst fr P using (Tr; ResOp; AnsExV; regShape-np; res-at; tr-step; tr-0)
   open AbstractExec {FS} using (exec-sigop-halts; exec-sigop-faults; exec-sigop-halts-of; exec-sigop-faults-of)
 
   private
@@ -113,7 +113,7 @@ module HT {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
     ans-no s (just o) q = refl
 
     -- not of a register sigop's shape
-    rs-no : ∀ (s : Sig) → pureS (effect (Sig.info s)) ≡ false → regShape s ≡ true → ⊥
+    rs-no : ∀ (s : Sig) → pureS (effect (Sig.info s)) ≡ false → pureW s ≡ true → ⊥
     rs-no s p q = t≢f (trans (sym q) (regShape-np s p))
 
   -- ★★ (D744) AN OP THAT HALTS: its one machine step's trace — the sigop's answer is not in memory

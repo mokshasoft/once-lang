@@ -46,6 +46,7 @@ import Once.LinCore.VCode.Compile.Slot
 module Once.LinCore.VCode.Emit.SuspendedCallers (fmt : TargetNum) {FS : FrameSemantics} where
 
 import Once.LinCore.VCode.Compile.Emit
+import Once.LinCore.VCode.Compile.Bounds
 import Once.LinCore.VCode.Emit.Jump
 import Once.LinCore.VCode.Check.Soundness
 import Once.LinCore.Machine.LabelCount
@@ -72,6 +73,7 @@ module Calls (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → 
   open Step {FS} {ℕ} Data.Nat._≟_ ldConst using (Env)
   open Machine {FS} {ℕ} Data.Nat._≟_ ldConst fr using (Susp; susp; module Susp)
   open Once.LinCore.VCode.Compile.Emit.Emit fmt ldConst k ro using (module InFun; bufOf; inRegsN; retsF; usesF)
+  open Once.LinCore.VCode.Compile.Bounds using (frameless)
 
   W = StoredValue FS
 
@@ -112,7 +114,6 @@ module Calls (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → 
       -- the layout: a register colour is the target's, a slot inside the reservation, the buffer too
       gpfit    : ∀ n → (col n <ᵇ k) ≡ true → (col n <ᵇ FrameSemantics.fs-gp FS) ≡ true
       slfit    : ∀ n → (col n <ᵇ k) ≡ false → (Once.LinCore.VCode.Compile.Slot.slot k B (col n) <ᵇ FR) ≡ true
-      bufit    : ∀ j′ → j′ < suc B → (j′ <ᵇ FR) ≡ true
       -- (D778) the words passed in registers: `Gp j` for `j < k`, a register of the target
       kgp      : k ≤ FrameSemantics.fs-gp FS
       -- (D581) the frame its code shifts by is its reservation (both `frOf f`)
@@ -122,10 +123,12 @@ module Calls (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → 
       fnbuf    : bufOf fn ≤ B
       -- plan 0.159 C12.4: how many registers, from the first, it may write with those it calls
       h        : ℕ
-    -- … what each instruction of its code is checked for
+    -- … what each instruction of its code is checked for (D812: at a frame of 0 — a bare function — it reaches no slot)
     Bl : AbstractInstr → Set
-    Bl = Bounded.Bl H k h
+    Bl = Bounded.Fl H k h FR
     field
+      -- the buffer inside the reservation, where the code reaches the frame (`i`, of its code)
+      bufit    : ∀ {i} → Bl i → frameless i ≡ false → ∀ j′ → j′ < suc B → (j′ <ᵇ FR) ≡ true
       -- (D598) its blocks, each placed in the image and checked (a jump's target)
       blk      : ∀ l {b} → Machine.blockAt {FS} {ℕ} Data.Nat._≟_ ldConst fr (VFun.blocks fn) l ≡ just b
                → Once.LinCore.VCode.Emit.Jump.JumpBlock.BlockAt fmt {FS} ldConst k ro B owner fb col us LI Pm ps nb image Bl l b

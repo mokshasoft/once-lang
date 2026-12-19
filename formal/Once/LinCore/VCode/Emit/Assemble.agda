@@ -69,8 +69,8 @@ module RunFrames (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ 
   open Calls ldConst fr VP k ro H image using (Frames; frames-straight)
 
   -- (`Bl h`: each instruction's writes are below the running function's bound, plan 0.159 C12.4)
-  frames-run : ∀ t → All Keeps t → ∀ {b a h st fs} → All (Bounded.Bl H k h) t → OkRun t fs → OkBRun b t fs → Frames b a h st fs → Frames b a h st (runS t fs)
-  frames-run t K {b} {a} {h} {st} {fs} bl ok okb F =
+  frames-run : ∀ t → All Keeps t → ∀ {b a h FR st fs} → All (Bounded.Fl H k h FR) t → OkRun t fs → OkBRun b t fs → Frames b a h st fs → Frames b a h st (runS t fs)
+  frames-run t K {b} {a} {h} {FR} {st} {fs} bl ok okb F =
     frames-straight (Bounded.kept-run H k t fs bl) (proj₂ (runS-keeps t K fs)) (runS-saved t fs) (runS-fret t fs)
                     (runS-other t fs (keeps-cur K) ok) (runS-slot b t fs (keeps-cur K) okb) F
 
@@ -416,7 +416,7 @@ module Assemble (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ �
       one h = cong (λ x → if x then fs else flat-step-straight (instr-reg-op out-nz) fs) h
       nzv : ∀ v → LocState.halted (floc fs) ≡ false → Frames b a bd st (do-nz v fs)
       nzv (SV-Lit fits-int _)   h = subst (Frames b a bd st) (one h)
-                                      (frames-run (instr-reg-op out-nz ∷ []) (keeps-of (instr-reg-op out-nz) (λ _ _ → refl) (λ _ _ → refl) ∷ []) ((λ _ → tt , tt) ∷ [])
+                                      (frames-run (instr-reg-op out-nz ∷ []) (keeps-of (instr-reg-op out-nz) (λ _ _ → refl) (λ _ _ → refl) ∷ []) {FR = 0} (((λ _ → tt , tt) , (λ _ → refl)) ∷ [])
                                                   (free-run (instr-reg-op out-nz ∷ []) ((λ _ _ → tt) ∷ []) fs) (freeB-run b (instr-reg-op out-nz ∷ []) ((λ _ _ → tt) ∷ []) fs) F)
       nzv (SV-Lit fits-float _) h = flt
       nzv (SV-Tag _)            h = flt

@@ -84,7 +84,7 @@ module Fused {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInst
         → ArmSeg (vstate frm bl (vld h p j ⨾ vop s as (r ∷ []) ⨾ c′) e m st) fs
   fzSeg {h} {p} {j} {s} {as} {r} {c′} {c₀} {ars} {frm} {bl} {e} {m} {st} {fs} L fq oe E Z =
     seg2 {vstate frm bl (vld h p j ⨾ vop s as (r ∷ []) ⨾ c′) e m st} (proj₁ (proj₂ F′)) (proj₁ (proj₂ (proj₂ F′)))
-      (obsR s (proj₁ (proj₂ (proj₂ F))) m₁ (proj₁ F′)) (ite0 (LocState.halted (Mem.loc m))) (ite0 (LocState.halted (Mem.loc m₁)))
+      refl (ite0 (LocState.halted (Mem.loc m))) (ite0 (LocState.halted (Mem.loc m₁)))
       (proj₁ G , proj₁ (proj₂ G) , proj₁ (proj₂ (proj₂ G)) , proj₂ (proj₂ (proj₂ (proj₂ G))))
     where
       P  = Live.P L
@@ -111,7 +111,7 @@ module Fused {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInst
            → ArmSeg (vstate frm bl (vlit {b = int} d (+ n) ⨾ vop s as (r ∷ []) ⨾ c′) e m st) fs
     regSeg {d} {n} {s} {as} {r} {c₀} {ars} {c′} {frm} {bl} {e} {m} {st} {fs} L cd rg oe E Z =
       seg2 {vstate frm bl (vlit {b = int} d (+ n) ⨾ vop s as (r ∷ []) ⨾ c′) e m st} (proj₁ (proj₂ F)) (proj₁ (proj₂ (proj₂ F)))
-        (obsR s LS.ws LS.m₁ (proj₁ F)) (ite0 (LocState.halted (Mem.loc m))) (ite0 (LocState.halted (Mem.loc LS.m₁)))
+        refl (ite0 (LocState.halted (Mem.loc m))) (ite0 (LocState.halted (Mem.loc LS.m₁)))
         (proj₁ G , _ , proj₁ (proj₂ G) , proj₂ (proj₂ (proj₂ G)))
       where
         module LS = LitStep I lc L

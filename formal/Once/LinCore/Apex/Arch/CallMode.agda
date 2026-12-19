@@ -92,7 +92,7 @@ module NewImageC (tbl : List IRFun) (ir : Once.IR.IR Once.IRTy.Unit Once.IRTy.Un
     file-wfᶜ : Backend.AsmWF B (Backend.file B P‴ (file-table (Backend.payload B) bs) (image-externs image))
     file-wfᶜ = wf-room _ _ _ bs (image-externs image) (SW.Xc.image-wfᶜ PLC.C)
                  (Once.Adequacy.ArchCorrectness.FlatCore.CmpFitKeep.room-fit {FS} (FrameSemantics.fs-rooms FS) imageᶜ
-                    (CDC.exp-all (Once.Adequacy.ArchCorrectness.FlatCore.CmpFitKeep.gen-fit {FS}) (λ _ _ → tt) (λ i f _ → f) 0 imageᵒ
+                    (CDC.exp-all (Once.Adequacy.ArchCorrectness.FlatCore.CmpFitKeep.gen-fit {FS}) (λ o _ a → CDC.list-gen tt o a) (λ i f _ → f) 0 imageᵒ
                        (Once.Adequacy.ArchCorrectness.FlatCore.CmpFitKeep.outline-fit {FS} ksᶜ image LI.core-fit) (Emitted.em-alloc emᵒ)))
     file-wf-imgᶜ : Backend.AsmWF B (Once.LinCore.Compile.ImageAndFile.fileOfImage (fs-numerics FS) (FrameSemantics.fs-rooms FS) B a false image bs (image-externs image))
     file-wf-imgᶜ = file-wfᶜ

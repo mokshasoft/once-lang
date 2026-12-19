@@ -152,7 +152,8 @@ record Inst (ro : RegOps) : Set where
 -- ★★ THE VCODE MACHINE'S SIGOP RUN, AT A REGISTER SIGOP
 ------------------------------------------------------------------------
 
-module RegExOf (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : RegOps) (B : ℕ) (owner : EntryId) (fb : ℕ) (col : ℕ → ℕ) (us : List ℕ) where
+-- (D816) the run itself reads the buffer's bound alone (the lowering's simulation, at its own frame, uses it too)
+module RegExAt (ldConst : ∀ {b} → Lit b → AbstractInstr) (B : ℕ) where
   open Step {FS} {ℕ} Data.Nat._≟_ ldConst using (Mem; mem; module Mem; run; withI; outOf; bufIn; argM; ansM; ansOut; opRun; kind; Kind; k-reg; k-mem; k-none; faultM)
   open VBufRun ldConst B using (VBuf; module VBuf; bufIn-core)
   open RegAns ldConst using (RegEx; rAns)
@@ -326,11 +327,15 @@ module RegExOf (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : R
       pT (AtStack f j)  = cong (λ z → LocState.stackMem z f j) (sigop-store-id si sA (proj₁ RC))
       pT (AtDynamic hl) = cong (λ z → LocState.heapMem z hl) (sigop-store-id si sA (proj₁ RC))
 
-  ----------------------------------------------------------------------
-  -- ★ (D655) what is left of the residue: the words decode (typing); the target computes the body
-  -- inline (the instantiation, `Inst`, D656)
-  ----------------------------------------------------------------------
+------------------------------------------------------------------------
+-- ★ (D655) what is left of the residue: the words decode (typing); the target computes the body
+-- inline (the instantiation, `Inst`, D656)
+------------------------------------------------------------------------
 
+module RegExOf (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : RegOps) (B : ℕ) (owner : EntryId) (fb : ℕ) (col : ℕ → ℕ) (us : List ℕ) where
+  open Step {FS} {ℕ} Data.Nat._≟_ ldConst using (Mem; kind; k-reg; k-mem; k-none)
+  open RegAns ldConst using (RegEx)
+  open RegExAt ldConst B using (regEx)
   module E = Once.LinCore.VCode.Compile.Emit.Emit fmt ldConst k ro
 
   RegIn : Sig → List (StoredValue FS) → Set

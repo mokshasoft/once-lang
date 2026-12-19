@@ -30,7 +30,7 @@ import Data.Nat.Properties
 import Data.Empty
 open import Data.List.Base using (List; []; _∷_; _++_; length)
 open import Data.Maybe.Base using (Maybe; just; nothing)
-open import Data.Product.Base using (_×_; _,_; proj₁; proj₂)
+open import Data.Product.Base using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.Sum.Base using (inj₁; inj₂)
 open import Data.Bool using (Bool; true; false; _∧_; _∨_; not; if_then_else_)
 open import Data.Unit.Base using (tt)
@@ -45,7 +45,7 @@ open import Once.CCC.FrameSemantics using (FrameSemantics)
 open import Once.CCC.Machine.SMCore
 open import Once.CCC.Machine.Locations using (AtStack)
 open import Once.CCC.Machine.Flat using (module FlatMachine)
-open import Once.SigOp.Info using (SigOpInfo; mk-info'; module SigOpInfo)
+open import Once.SigOp.Info using (SigOpInfo; mk-info'; module SigOpInfo; EffectShape; Pure; effect)
 import Once.Spec.Type as ST
 
 module Once.LinCore.VCode.Machine.OpRun
@@ -66,12 +66,14 @@ open import Once.LinCore.Machine.OpStep fmt ans bw using (module Agree)
 
 import Once.LinCore.VCode.Emit.Buffer
 import Once.LinCore.VCode.Emit.RegisterResidue
+import Once.LinCore.VCode.Emit.RegisterSigop
 open import Once.LinCore.Machine.ArgumentDecode fmt ans bw using (tsize-wsz)
 import Once.LinCore.Machine.AnswerWrite
 
 module O {FS : FrameSemantics} (U : Univ) (wordOf : ∀ {b} → ⟦ b ⟧b → StoredValue FS)
          (ldConst : ∀ {b} → Lit b → AbstractInstr) where
-  open Step {FS} {ℕ} Data.Nat._≟_ ldConst using (Mem; mem; module Mem; run; withI; outOf; bufIn; bufOut; argM; ansM; ansOut; opRun; kind; k-mem; faultM)
+  open Step {FS} {ℕ} Data.Nat._≟_ ldConst using (Mem; mem; module Mem; run; withI; outOf; bufIn; bufOut; argM; ansM; ansOut; opRun; kind; k-mem; faultM
+                                                 ; k-reg; k-none; pureS; regA; pureW; wordRun; vopRun)
   open Rel {FS} U wordOf using (W; VW; SlotsAt; vone; vpair; vinl; vinr; vbase; vw-len)
   open Agree {FS} U wordOf using (OpValN; OpValM; arg; argD)
   open FlatMachine {FS} using (FlatState; mkFlat; module FlatState)
@@ -477,6 +479,123 @@ module O {FS : FrameSemantics} (U : Univ) (wordOf : ∀ {b} → ⟦ b ⟧b → S
       R  = C (fsOf (bufIn 0 ws m)) (Armed.a-log A) 0 ws (vw-flat (sdom s) vx) (Armed.a-slots A)
 
   ----------------------------------------------------------------------
+  -- ★★ (D816) THE VCODE STEP (`Step.vopRun`): a word SigOp (`pureW`) steps to its register value, the memory untouched
+  -- (`wordRun`); at a frame that holds its buffer that is the buffered run's word (`RegisterResidue.RegExAt.regEx`), so
+  -- what the buffered run gives (`OpOut`, `CmpOut`) the step gives, no event logged
+  ----------------------------------------------------------------------
+
+  private
+    RegEx : Sig → List W → Mem → Set
+    RegEx = Once.LinCore.VCode.Emit.RegisterSigop.RegAns.RegEx fmt {FS} ldConst
+
+    present : ∀ {X : Set} → Maybe X → Bool
+    present = FlatMachine.present {FS}
+
+    reg-wsz : ∀ (s : Sig) → kind (SigOpInfo.conB (Sig.info s)) ≡ k-reg → wsz ⌜ scod s ⌝ ≡ 1
+    reg-wsz (sig (mk-info' nm c bA (ST.b-var {i = ()} _)))
+    reg-wsz (sig (mk-info' nm c bA ST.b-Int))     _ = refl
+    reg-wsz (sig (mk-info' nm c bA ST.b-Float))   _ = refl
+    reg-wsz (sig (mk-info' nm c bA ST.b-Unit))    ()
+    reg-wsz (sig (mk-info' nm c bA ST.b-Void))    ()
+    reg-wsz (sig (mk-info' nm c bA (ST.b-* _ _))) ()
+    reg-wsz (sig (mk-info' nm c bA (ST.b-+ _ _))) ()
+
+    pure-ef : ∀ {B′} (e : EffectShape B′) → pureS e ≡ true → e ≡ Pure
+    pure-ef Pure                        _ = refl
+    pure-ef (Once.SigOp.Info.Emits _)   ()
+    pure-ef (Once.SigOp.Info.Halts _)   ()
+    pure-ef Once.SigOp.Info.Answers     ()
+
+    kd-reg : ∀ kd → regA kd ≡ true → kd ≡ k-reg
+    kd-reg k-reg  _ = refl
+    kd-reg k-mem  ()
+    kd-reg k-none ()
+
+    ∧ˡ : ∀ a {b} → a ∧ b ≡ true → a ≡ true
+    ∧ˡ true _ = refl
+    ∧ʳ : ∀ a {b} → a ∧ b ≡ true → b ≡ true
+    ∧ʳ true e = e
+
+    just-of : ∀ {X : Set} (mx : Maybe X) → present mx ≡ true → Σ X λ x → mx ≡ just x
+    just-of (just x) _ = x , refl
+    just-of nothing  ()
+
+    reg-of : ∀ (s : Sig) → pureW s ≡ true → kind (SigOpInfo.conB (Sig.info s)) ≡ k-reg
+    reg-of s pw = kd-reg _ (∧ʳ _ (∧ʳ (pureS (effect (Sig.info s))) pw))
+
+    wr-m : ∀ (s : Sig) ws m → present (decodeWs (SigOpInfo.baseA (Sig.info s)) ws) ≡ true → proj₂ (wordRun s ws m) ≡ m
+    wr-m s ws m d = cong (λ b → if b then m else faultM m) d
+
+  -- ★ a word SigOp's buffered run at a frame that holds its buffer: its register value (`RegEx`)
+  word-ex : ∀ (s : Sig) ws m → pureW s ≡ true → present (decodeWs (SigOpInfo.baseA (Sig.info s)) ws) ≡ true
+          → LocState.halted (Mem.loc m) ≡ false → needOp s (length ws) 1 ≤ AllocState.frame-slots (Mem.alloc m)
+          → RegEx s ws m
+  word-ex s ws m pw d hm nd =
+    Once.LinCore.VCode.Emit.RegisterResidue.RegExAt.regEx fmt {FS} ldConst (pred F) s ws m {proj₁ (proj₁ J)} {proj₂ (proj₁ J)}
+      (pure-ef (effect (Sig.info s)) (∧ˡ (pureS (effect (Sig.info s))) pw)) (reg-of s pw) (proj₂ J) hm (gate-below F (proj₁ N))
+      (subst (length ws ≤_) (sym (Data.Nat.Properties.suc-pred F ⦃ Data.Nat.>-nonZero (proj₁ N) ⦄))
+             (Data.Nat.Properties.≤-trans (Data.Nat.Properties.m≤m+n (length ws) 1) (proj₁ (proj₂ N))))
+    where
+      F = AllocState.frame-slots (Mem.alloc m)
+      N = needs s (length ws) 1 F nd
+      J = just-of (decodeWs (SigOpInfo.baseA (Sig.info s)) ws) d
+
+  out-word : ∀ (s : Sig) {y E} ws m → RegEx s ws m → OpOut s y E m (opRun s ws 1 m) → OpOut s y E m (wordRun s ws m)
+  out-word s {y} {E} ws m X O = record
+    { o-val = λ {rd} → subst (VW rd y) (Once.LinCore.VCode.Emit.RegisterSigop.RegAns.RegEx.r-word X) (OpOut.o-val O)
+    ; o-log = subst (λ m′ → LocState.ev-log (Mem.loc m′) ≡ LocState.ev-log (Mem.loc m) ++ E) (sym w) (trans (sym (Once.LinCore.VCode.Emit.RegisterSigop.RegAns.RegEx.r-log X)) (OpOut.o-log O))
+    ; o-hlt = subst (λ m′ → LocState.halted (Mem.loc m′) ≡ false) (sym w) (trans (sym (Once.LinCore.VCode.Emit.RegisterSigop.RegAns.RegEx.r-hlt X)) (OpOut.o-hlt O))
+    ; o-hp  = cong (λ m′ → LocState.heapMem (Mem.loc m′)) w
+    ; o-al  = cong Mem.alloc w }
+    where
+      w = wr-m s ws m (Once.LinCore.VCode.Emit.RegisterSigop.RegAns.RegEx.r-dec X)
+
+  cmp-word : ∀ (s s′ : Sig) {y E} ws m → RegEx s′ ws m → CmpOut s y E m (opRun s′ ws 1 m) → CmpOut s y E m (wordRun s′ ws m)
+  cmp-word s s′ {y} {E} ws m X Q = record
+    { c-k   = CmpOut.c-k Q
+    ; c-wd  = trans (sym (Once.LinCore.VCode.Emit.RegisterSigop.RegAns.RegEx.r-word X)) (CmpOut.c-wd Q)
+    ; c-wrd = CmpOut.c-wrd Q
+    ; c-val = CmpOut.c-val Q
+    ; c-log = subst (λ m′ → LocState.ev-log (Mem.loc m′) ≡ LocState.ev-log (Mem.loc m) ++ E) (sym w) (trans (sym (Once.LinCore.VCode.Emit.RegisterSigop.RegAns.RegEx.r-log X)) (CmpOut.c-log Q))
+    ; c-hlt = subst (λ m′ → LocState.halted (Mem.loc m′) ≡ false) (sym w) (trans (sym (Once.LinCore.VCode.Emit.RegisterSigop.RegAns.RegEx.r-hlt X)) (CmpOut.c-hlt Q))
+    ; c-hp  = cong (λ m′ → LocState.heapMem (Mem.loc m′)) w
+    ; c-al  = cong Mem.alloc w }
+    where
+      w = wr-m s′ ws m (Once.LinCore.VCode.Emit.RegisterSigop.RegAns.RegEx.r-dec X)
+
+  -- ★★ the op on the VCode machine: what `op-run` gives, at the step (a word SigOp's argument decodes: the residue's `RegInV`)
+  op-runV : ∀ (s : Sig) {x : MV ⌜ sdom s ⌝} {y : MV ⌜ scod s ⌝} {E} ws m
+          → LocState.halted (Mem.loc m) ≡ false
+          → needOp s (length ws) (wsz ⌜ scod s ⌝) ≤ AllocState.frame-slots (Mem.alloc m)
+          → VW (LocState.heapMem (Mem.loc m)) x ws
+          → (∀ fs → LocState.ev-log (floc fs) ≡ LocState.ev-log (Mem.loc m) → OpValN (inMem (SigOpInfo.conB (Sig.info s))) s x y E fs)
+          → (pureW s ≡ true → present (decodeWs (SigOpInfo.baseA (Sig.info s)) ws) ≡ true)
+          → OpOut s y E m (vopRun s ws (wsz ⌜ scod s ⌝) m)
+  op-runV s {x} {y} {E} ws m hm nd vx C dc = go (pureW s) refl
+    where
+      O = op-run s ws m hm nd vx C
+      go : ∀ b → pureW s ≡ b → OpOut s y E m (if b then wordRun s ws m else opRun s ws (wsz ⌜ scod s ⌝) m)
+      go false _ = O
+      go true  q = out-word s ws m (word-ex s ws m q (dc q) hm (subst (λ r → needOp s (length ws) r ≤ AllocState.frame-slots (Mem.alloc m)) one nd))
+                            (subst (λ r → OpOut s y E m (opRun s ws r m)) one O)
+        where
+          one = reg-wsz s (reg-of s q)
+
+  cmp-runV : ∀ (s : Sig) (o : CmpAt (Sig.sA s)) {x : MV ⌜ sdom s ⌝} {y : MV ⌜ scod s ⌝} {E} ws m
+           → LocState.halted (Mem.loc m) ≡ false
+           → needOp (opSig s (just o)) (length ws) 1 ≤ AllocState.frame-slots (Mem.alloc m)
+           → VW (LocState.heapMem (Mem.loc m)) x ws
+           → (∀ fs → LocState.ev-log (floc fs) ≡ LocState.ev-log (Mem.loc m) → OpValM s (just o) x y E fs)
+           → (pureW (opSig s (just o)) ≡ true → present (decodeWs (SigOpInfo.baseA (Sig.info (opSig s (just o)))) ws) ≡ true)
+           → CmpOut s y E m (vopRun (opSig s (just o)) ws 1 m)
+  cmp-runV s o {x} {y} {E} ws m hm nd vx C dc = go (pureW (opSig s (just o))) refl
+    where
+      Q = cmp-run s o ws m hm nd vx C
+      go : ∀ b → pureW (opSig s (just o)) ≡ b → CmpOut s y E m (if b then wordRun (opSig s (just o)) ws m else opRun (opSig s (just o)) ws 1 m)
+      go false _ = Q
+      go true  q = cmp-word s (opSig s (just o)) ws m (word-ex (opSig s (just o)) ws m q (dc q) hm nd) Q
+
+  ----------------------------------------------------------------------
   -- ★ A HALT (`OpHalt`): the sigop the op's code runs halts the machine, its events logged
   ----------------------------------------------------------------------
 
@@ -577,4 +696,41 @@ module O {FS : FrameSemantics} (U : Univ) (wordOf : ∀ {b} → ⟦ b ⟧b → S
            → HaltOut E m (opRun (opSig s mo) ws K m)
   halt-run s nothing  = haltN s
   halt-run s (just o) = haltJ s o
+
+
+  private
+    halt-wordless : ∀ (s : Sig) (mo : Maybe (CmpAt (Sig.sA s))) {x : MV ⌜ sdom s ⌝} {E} ws m K
+                  → LocState.halted (Mem.loc m) ≡ false → needOp (opSig s mo) (length ws) K ≤ AllocState.frame-slots (Mem.alloc m)
+                  → (vx : VW (LocState.heapMem (Mem.loc m)) x ws)
+                  → (∀ fs → LocState.ev-log (floc fs) ≡ LocState.ev-log (Mem.loc m) → HaltC s mo x E fs)
+                  → Armed (opSig s mo) ws m (fsOf (bufIn 0 ws m))
+                  → HaltOut E m (vopRun (opSig s mo) ws K m)
+    halt-wordless s mo {x} {E} ws m K hm nd vx C A = go (pureW (opSig s mo)) refl
+      where
+        go : ∀ b → pureW (opSig s mo) ≡ b → HaltOut E m (if b then wordRun (opSig s mo) ws m else opRun (opSig s mo) ws K m)
+        go false _ = halt-run s mo ws m K hm nd vx C
+        go true  q = Data.Empty.⊥-elim (t≢f (trans (sym (proj₁ R))
+                       (trans (cong (λ e → AbstractExec.exec-sigop-halts-of {FS} e si st) pe)
+                         (trans (cong (λ e → AbstractExec.exec-sigop-faults-of {FS} e si st) (sym pe)) (proj₂ (proj₂ R))))))
+          where
+            si = Sig.info (opSig s mo)
+            st = arg s (fsOf (bufIn 0 ws m)) 0 ws
+            R  = R-at s mo ws m A vx C
+            pe : effect si ≡ Pure
+            pe = pure-ef (effect si) (∧ˡ (pureS (effect si)) q)
+            t≢f : true ≡ false → Data.Empty.⊥
+            t≢f ()
+
+  -- ★ (D816) …at the VCode step: a halting SigOp is no word SigOp (a pure one halts only where it faults,
+  -- `exec-sigop-halts-of Pure`, and the contract's halt is no fault)
+  halt-runV : ∀ (s : Sig) (mo : Maybe (CmpAt (Sig.sA s))) {x : MV ⌜ sdom s ⌝} {E} ws m K
+            → LocState.halted (Mem.loc m) ≡ false → needOp (opSig s mo) (length ws) K ≤ AllocState.frame-slots (Mem.alloc m)
+            → VW (LocState.heapMem (Mem.loc m)) x ws
+            → (∀ fs → LocState.ev-log (floc fs) ≡ LocState.ev-log (Mem.loc m) → HaltC s mo x E fs)
+            → HaltOut E m (vopRun (opSig s mo) ws K m)
+  halt-runV s nothing  {x} {E} ws m K hm nd vx C = halt-wordless s nothing ws m K hm nd vx C (Armed-at s ws m K hm nd vx)
+  halt-runV s@(sig (mk-info' nm c (ST.b-* ST.b-Int ST.b-Int) bB)) (just o@(int-c op)) ws m K hm nd vx C =
+    halt-wordless s (just o) ws m K hm nd vx C (Armed-at (opSig s (just o)) ws m K hm nd vx)
+  halt-runV s@(sig (mk-info' nm c (ST.b-* ST.b-Float ST.b-Float) bB)) (just o@(flt-c op)) ws m K hm nd vx C =
+    halt-wordless s (just o) ws m K hm nd vx C (Armed-at (opSig s (just o)) ws m K hm nd vx)
 

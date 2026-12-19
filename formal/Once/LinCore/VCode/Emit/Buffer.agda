@@ -39,6 +39,8 @@ module Once.LinCore.VCode.Emit.Buffer (fmt : TargetNum) {FS : FrameSemantics} wh
 
 open import Once.LinCore.VCode.Syntax fmt using (module Step)
 import Once.LinCore.VCode.Compile.Emit
+import Once.LinCore.VCode.Compile.Bounds
+import Data.Bool.ListAction
 open import Once.LinCore.VCode.Emit.Straight {FS} using (runS; runS-++)
 open import Once.LinCore.VCode.Emit.Lit fmt {FS} using (Pub; module Rel; stack-same; stack-other)
 open import Once.LinCore.VCode.Compile.Slot using (slot; slot-past)
@@ -289,8 +291,9 @@ module BufStep (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : R
   fits-al c ea F = proj₁ F , λ q → subst (λ a → (slot k B c <ᵇ AllocState.frame-slots a) ≡ true) (sym ea) (proj₂ F q)
 
   -- ★★ `toBuf j ns`, from a related running state with the names holding `ws`
+  -- (D812: the slots it writes, only)
   toBuf-core : ∀ j ns ws m fs → MemRel B m fs → LocState.halted (floc fs) ≡ false → (∀ n → FitsC (col n) fs)
-             → (∀ j′ → j′ < suc B → (j′ <ᵇ AllocState.frame-slots (falloc fs)) ≡ true) → j + Data.List.length ns Data.Nat.≤ suc B
+             → (∀ j′ → j′ < j + Data.List.length ns → (j′ <ᵇ AllocState.frame-slots (falloc fs)) ≡ true) → j + Data.List.length ns Data.Nat.≤ suc B
              → Rd fs ns ws → BufW m fs (runS (toBuf j ns) fs) j ws
   toBuf-core j []       []       m fs R h F bf le r = record
     { rel = R ; holds = tt ; keep = λ _ _ → refl ; others = λ _ → refl ; alloc = refl ; runs = h }
@@ -302,12 +305,12 @@ module BufStep (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : R
       open Data.Nat.Properties using (≤-trans; n≤1+n; +-suc; m≤m+n)
       lt : j < suc B
       lt = ≤-trans (subst (λ q → suc j Data.Nat.≤ q) (sym (+-suc j (Data.List.length ns))) (Data.Nat.s≤s (m≤m+n j (Data.List.length ns)))) le
-      S = toSlot-core n j w m fs R h (F n) (bf j lt) lt r₁
+      S = toSlot-core n j w m fs R h (F n) (bf j (Data.Nat.Properties.m<m+n j (Data.Nat.s≤s Data.Nat.z≤n))) lt r₁
       fs₁ = runS (toSlot n j) fs
       ea = SlotW.alloc S
       IH : BufW m fs₁ (runS (toBuf (suc j) ns) fs₁) (suc j) ws
       IH = toBuf-core (suc j) ns ws m fs₁ (SlotW.rel S) (SlotW.runs S) (λ n′ → fits-al {fs} {fs₁} (col n′) ea (F n′))
-             (λ j′ q → subst (λ a → (j′ <ᵇ AllocState.frame-slots a) ≡ true) (sym ea) (bf j′ q))
+             (λ j′ q → subst (λ a → (j′ <ᵇ AllocState.frame-slots a) ≡ true) (sym ea) (bf j′ (subst (j′ <_) (sym (+-suc j (Data.List.length ns))) q)))
              (subst (λ q → q Data.Nat.≤ suc B) (+-suc j (Data.List.length ns)) le)
              (rd-same ns ws (SlotW.others S) r)
       fs₂ = runS (toBuf (suc j) ns) fs₁
@@ -324,6 +327,16 @@ module BufStep (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : R
         ; others = λ c → trans (BufW.others IH c) (SlotW.others S c)
         ; alloc  = trans (BufW.alloc IH) ea
         ; runs   = BufW.runs IH }
+
+  -- D812: the buffer's code, when it writes a word, reaches the frame (a bare function writes none)
+  toSlot-fr : ∀ n j → Data.Bool.ListAction.all Once.LinCore.VCode.Compile.Bounds.frameless (toSlot n j) ≡ false
+  toSlot-fr n j = Once.LinCore.VCode.Compile.Bounds.fr-if (InFun.inReg owner B fb col us n) refl refl
+
+  toBuf-bf : ∀ (fs : FlatState) ns → (Data.Bool.ListAction.all Once.LinCore.VCode.Compile.Bounds.frameless (toBuf 0 ns) ≡ false → ∀ j′ → j′ < suc B → (j′ <ᵇ AllocState.frame-slots (falloc fs)) ≡ true)
+           → Data.List.length ns Data.Nat.≤ suc B → ∀ j′ → j′ < 0 + Data.List.length ns → (j′ <ᵇ AllocState.frame-slots (falloc fs)) ≡ true
+  toBuf-bf fs []       bf le j′ ()
+  toBuf-bf fs (n ∷ ns) bf le j′ lt =
+    bf (Once.LinCore.VCode.Compile.Bounds.fr-++ˡ (toSlot n 0) (toBuf 1 ns) (toSlot-fr n 0)) j′ (Data.Nat.Properties.<-≤-trans lt le)
 
   open VBufRun ldConst B using (VBuf; module VBuf; bufIn-core)
 

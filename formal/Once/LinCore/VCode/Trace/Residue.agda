@@ -64,7 +64,7 @@ open Value using (⟦_⟧)
 ------------------------------------------------------------------------
 
 module VR {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → ℕ) (P : List (VFun ℕ)) where
-  open Step {FS} {ℕ} Data.Nat._≟_ ldConst using (Mem; module Mem; Env; gets; Kind; k-reg; k-mem; k-none; kind; ansM; argM; bufIn)
+  open Step {FS} {ℕ} Data.Nat._≟_ ldConst using (Mem; module Mem; Env; gets; Kind; k-reg; k-mem; k-none; kind; ansM; argM; bufIn; pureS; wordsA; regA; pureW)
   open Machine {FS} {ℕ} Data.Nat._≟_ ldConst fr using (VState; vstate; module VState; stepS; stepsS; findFn)
   open AbstractExec {FS} using (sigop-answer)
   open FlatMachine {FS} using (present)
@@ -86,31 +86,11 @@ module VR {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInstr) 
   RegInV : Sig → List W → Set
   RegInV s ws = present (decodeWs (SigOpInfo.baseA (Sig.info s)) ws) ≡ true
 
-  -- ★ the shape of a register sigop (VEmit.Emit.regSig without the arch's `inlOp`)
-  pureS : ∀ {B} → EffectShape B → Bool
-  pureS Pure = true
-  {-# CATCHALL #-}
-  pureS _    = false
-
-  wordsS : ∀ {A} → ST.Base ST.∅ₖ A → Bool
-  wordsS ST.b-Unit     = true
-  wordsS ST.b-Int      = true
-  wordsS ST.b-Float    = true
-  wordsS (ST.b-* l r)  = wordsS l ∧ wordsS r
-  {-# CATCHALL #-}
-  wordsS _             = false
-
-  regKS : Kind → Bool
-  regKS k-reg = true
-  {-# CATCHALL #-}
-  regKS _     = false
-
-  regShape : Sig → Bool
-  regShape s = pureS (effect (Sig.info s)) ∧ wordsS (SigOpInfo.baseA (Sig.info s)) ∧ regKS (kind (SigOpInfo.conB (Sig.info s)))
+  -- ★ the shape of a register sigop (VEmit.Emit.regSig without the arch's `inlOp`): a word SigOp, `Step.pureW` (D816)
 
   -- a sigop that is not pure has no register shape
-  regShape-np : ∀ s → pureS (effect (Sig.info s)) ≡ false → regShape s ≡ false
-  regShape-np s p = cong (λ b → b ∧ (wordsS (SigOpInfo.baseA (Sig.info s)) ∧ regKS (kind (SigOpInfo.conB (Sig.info s))))) p
+  regShape-np : ∀ s → pureS (effect (Sig.info s)) ≡ false → pureW s ≡ false
+  regShape-np s p = cong (λ b → b ∧ (wordsA (SigOpInfo.baseA (Sig.info s)) ∧ regA (kind (SigOpInfo.conB (Sig.info s))))) p
 
   -- ★ a fused load reads a word (EmitFuse.JointFuse.FzEx's load half)
   LoadOK : Env → Mem → ℕ → ℕ → Set
@@ -127,7 +107,7 @@ module VR {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInstr) 
 
   -- a vop's residue
   ResOp : Sig → List ℕ → Env → Mem → Set
-  ResOp s as e m = ∀ {ws} → gets e as ≡ just ws → AnsExV s ws m × (regShape s ≡ true → RegInV s ws)
+  ResOp s as e m = ∀ {ws} → gets e as ≡ just ws → AnsExV s ws m × (pureW s ≡ true → RegInV s ws)
 
   -- a load's: only before a vop
   ResL : ℕ → ℕ → VCode ℕ → Env → Mem → Set
@@ -359,60 +339,3 @@ module VR {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInstr) 
   tr-straight′ : ∀ is i K σ → VState.code σ ≡ pre is (i ⨾ K) → Str is (i ⨾ K)
                → VResR (stepsS P (length is) σ) → Tr (length is + 1) σ
   tr-straight′ is i K σ e str r = tr-+ (tr-straight is (i ⨾ K) σ e str) (tr-step r tr-0)
-
-------------------------------------------------------------------------
--- 4. ★ THE EMISSION'S REGISTER SIGOP HAS THE SHAPE (`regSig s ≡ true → regShape s ≡ true`)
-------------------------------------------------------------------------
-
-module RS {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → ℕ) (P : List (VFun ℕ))
-          (k : ℕ) (ro : RegOps) where
-  open VR {FS} ldConst fr P using (pureS; wordsS; regKS; regShape)
-  open Step {FS} {ℕ} Data.Nat._≟_ ldConst using (kind)
-  module E = Once.LinCore.VCode.Compile.Emit.Emit fmt ldConst k ro
-
-  private
-    ∧-l : ∀ a {b} → a ∧ b ≡ true → a ≡ true
-    ∧-l true  _ = refl
-    ∧-l false ()
-    ∧-r : ∀ a {b} → a ∧ b ≡ true → b ≡ true
-    ∧-r true  e = e
-    ∧-r false ()
-    ∧-i : ∀ {a b} → a ≡ true → b ≡ true → a ∧ b ≡ true
-    ∧-i refl refl = refl
-
-    pure-eq : ∀ {B} (e : EffectShape B) → E.pureE e ≡ true → pureS e ≡ true
-    pure-eq Pure _ = refl
-    pure-eq (Once.SigOp.Info.Emits _) ()
-    pure-eq (Once.SigOp.Info.Halts _) ()
-    pure-eq Once.SigOp.Info.Answers ()
-
-    words-eq : ∀ {A} (b : ST.Base ST.∅ₖ A) → E.wordsB b ≡ true → wordsS b ≡ true
-    words-eq ST.b-Unit    _ = refl
-    words-eq ST.b-Int     _ = refl
-    words-eq ST.b-Float   _ = refl
-    words-eq (ST.b-* l r) q = ∧-i (words-eq l (∧-l (E.wordsB l) q)) (words-eq r (∧-r (E.wordsB l) q))
-    words-eq (ST.b-var {i = ()} _) _
-    words-eq ST.b-Void    ()
-    words-eq (ST.b-+ _ _) ()
-
-    reg-eq : ∀ {B} (b : ST.Base ST.∅ₖ B) → E.regK (E.kind b) ≡ true → regKS (kind b) ≡ true
-    reg-eq ST.b-Int     _ = refl
-    reg-eq ST.b-Float   _ = refl
-    reg-eq (ST.b-var {i = ()} _) _
-    reg-eq ST.b-Unit    ()
-    reg-eq ST.b-Void    ()
-    reg-eq (ST.b-* _ _) ()
-    reg-eq (ST.b-+ _ _) ()
-
-  -- the register shape, the emission's spelling (pure, argument words, its answer a register's; no arch part)
-  shape→regShape : ∀ s → (E.pureE (effect (Sig.info s)) ∧ E.wordsB (SigOpInfo.baseA (Sig.info s)) ∧ E.regK (E.kind (SigOpInfo.conB (Sig.info s)))) ≡ true
-                 → regShape s ≡ true
-  shape→regShape s q₁ =
-    let q₂ = ∧-r (E.pureE (effect (Sig.info s))) q₁
-        q₃ = ∧-r (E.wordsB (SigOpInfo.baseA (Sig.info s))) q₂
-    in ∧-i (pure-eq (effect (Sig.info s)) (∧-l (E.pureE (effect (Sig.info s))) q₁))
-           (∧-i (words-eq (SigOpInfo.baseA (Sig.info s)) (∧-l (E.wordsB (SigOpInfo.baseA (Sig.info s))) q₂))
-                (reg-eq (SigOpInfo.conB (Sig.info s)) q₃))
-
-  regSig→regShape : ∀ s → E.regSig s ≡ true → regShape s ≡ true
-  regSig→regShape s q = shape→regShape s (∧-r (E.inlOp (Sig.info s)) q)

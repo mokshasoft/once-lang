@@ -165,8 +165,8 @@ module Rx {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
           (Pv : List (VFun ℕ)) (k : ℕ) (ro : RegOps) where
   open Once.LinCore.VCode.Arm.Monoid.Loop.L fmt ans bw {FS} U ncty wordOf ldConst fr Pv using (argsOf)
   open Step {FS} {ℕ} Data.Nat._≟_ ldConst using (Mem; module Mem; kind; k-reg)
-  open Once.LinCore.VCode.Emit.RegisterResidue fmt {FS} using (module RegExOf)
-  open RegExOf ldConst k ro 1 (e-fn (nameOf 0)) 0 (λ _ → 0) [] using (regEx)
+  open Once.LinCore.VCode.Emit.RegisterResidue fmt {FS} using (module RegExAt)
+  open RegExAt ldConst 1 using (regEx)
   open Once.LinCore.VCode.Emit.RegisterSigop fmt {FS} using (module RegAns)
   open RegAns ldConst using (RegEx)
 

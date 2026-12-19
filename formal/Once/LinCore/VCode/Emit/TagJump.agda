@@ -33,6 +33,7 @@ open import Relation.Binary.PropositionalEquality.Core using (_≡_; _≢_; refl
 open import Once.Spec.Numerics using (TargetNum)
 open import Once.CCC.Label using (EntryId)
 open import Once.CCC.FrameSemantics using (FrameSemantics)
+import Once.LinCore.VCode.Compile.Bounds
 open import Once.CCC.Machine.SMCore
 open import Once.CCC.Machine.Flat using (module FlatMachine)
 open import Once.LinCore.Core.FlatTypes using (Lit)
@@ -67,7 +68,7 @@ module JointTagJ (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ 
                  (image : AbstractTrace) (FR : ℕ) (Bl : AbstractInstr → Set)
                  (gpfit : ∀ n → (col n <ᵇ k) ≡ true → (col n <ᵇ FrameSemantics.fs-gp FS) ≡ true)
                  (slfit : ∀ n → (col n <ᵇ k) ≡ false → (slot k B (col n) <ᵇ FR) ≡ true)
-                 (bufit : ∀ j′ → j′ < suc B → (j′ <ᵇ FR) ≡ true) where
+                 (bufit : ∀ {i} → Bl i → Once.LinCore.VCode.Compile.Bounds.frameless i ≡ false → ∀ j′ → j′ < suc B → (j′ <ᵇ FR) ≡ true) where
   open Step {FS} {ℕ} Data.Nat._≟_ ldConst using (Mem; mem; module Mem; Env; gets; sets; set; run; outOf; stepI; faultM)
   open Machine {FS} {ℕ} Data.Nat._≟_ ldConst fr using (VState; vstate; module VState; stepS; jumpS; faultS; Susp)
   open Joint ldConst fr VP k ro B owner fb col us LI Pm ps nb image FR Bl gpfit slfit
@@ -223,7 +224,8 @@ module JointTagJ (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ 
       JA : JumpAt e′ m′ fs l a
       JA = record { js = JS fs R₀ (Run.runs Rn) (Run.slots Rn) nm ; nx = nx
                   ; at = subst (λ b → At image (fpc fs) (pre b ++ jumpTo ps nx l a)) od at₀
-                  ; fall = λ _ → subst (λ b → FallAt (fpc fs) nx (pre b ++ jumpTo ps nx l a)) od fall₀ }
+                  ; fall = λ _ → subst (λ b → FallAt (fpc fs) nx (pre b ++ jumpTo ps nx l a)) od fall₀
+                  ; bel = ++⁻ʳ (pre (once d)) bel₀ }
       go : (Ar : Arm bl e′ l a) → ∀ {Q} → Kept Q → Q fs → 0 < B → Goal Q
       go Ar KQ q₀ bp = viaJump Ar KQ bp fs FlatStepsAPI.[] JA q₀
 
@@ -247,7 +249,8 @@ module JointTagJ (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ 
       JA : JumpAt e′ m′ fs₁ l a
       JA = record { js = JS fs₁ (proj₁ post) h₂ (trans (Flat.e-slots F) (Run.slots Rn)) (proj₁ (proj₂ post)) ; nx = nx
                   ; at = subst (λ p → At image p (jumpTo ps nx l a)) (sym pc₁) (At-++ʳ image (fpc fs) T (jumpTo ps nx l a) at₁)
-                  ; fall = λ _ → subst (λ p → FallAt p nx (jumpTo ps nx l a)) (sym pc₁) (fall-++ (fpc fs) nx T (jumpTo ps nx l a) fall₁) }
+                  ; fall = λ _ → subst (λ p → FallAt p nx (jumpTo ps nx l a)) (sym pc₁) (fall-++ (fpc fs) nx T (jumpTo ps nx l a) fall₁)
+                  ; bel = ++⁻ʳ (pre (once d)) bel₀ }
       go : (Ar : Arm bl e′ l a) → ∀ {Q} → Kept Q → Q fs → 0 < B → Goal Q
       go Ar KQ q₀ bp =
         viaJump Ar KQ bp fs₁ (Flat.e-chain F) JA

@@ -27,6 +27,7 @@ open import Data.Sum.Base using (inj₁)
 open import Data.Unit.Base using (tt)
 open import Data.Integer using (+_)
 import Data.Nat
+import Once.LinCore.VCode.Emit.Op
 import Data.Nat.Properties
 open import Relation.Nullary using (¬_)
 open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; trans; cong; subst)
@@ -63,7 +64,7 @@ open FlatMachine {FS} using (FlatState)
 
 module AssembleLitJ (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → ℕ) (VP : List (VFun ℕ)) (k : ℕ) (ro : RegOps) (H : Once.Spec.Name.CanonicalName → ℕ) (image : AbstractTrace) where
   open Assemble ldConst fr VP k ro H image using (Live; module Live; Rel; lift; past₂; after; module CJ; module CE; LitC)
-  open AssembleOp ldConst fr VP k ro H image using (regXby; module CRS; module CFz; rk-by)
+  open AssembleOp ldConst fr VP k ro H image using (module CRS; module CFz; rk-by)
   open RunFrames ldConst fr VP k ro H image using (frames-run)
   open Step {FS} {ℕ} Data.Nat._≟_ ldConst using (Mem; module Mem; Env; set; run; opRun)
   open Machine {FS} {ℕ} Data.Nat._≟_ ldConst fr using (VState; vstate; module VState; stepS; Susp)
@@ -111,19 +112,19 @@ module AssembleLitJ (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun �
              → memN d (proj₁ (Walk.walk none (FunP.LI P) (FunP.Pm P) c′)) ≡ false
              → CFz.LitEx P e d n c₁
              → length as ≤ FunP.B P
-             → RegAns.RegEx ldConst s ws m₁
+             → RegAns.RegD ldConst s ws
                × stepS VP (vstate frm bl (vlit {b = int} d (+ n) ⨾ c₁) e m st) ≡ vstate frm bl c₁ e₁ m₁ st
-               × stepS VP (vstate frm bl c₁ e₁ m₁ st) ≡ vstate frm bl c′ (set e₁ r (RegAns.rAns ldConst s ws)) (proj₂ (opRun s ws 1 m₁)) st
+               × stepS VP (vstate frm bl c₁ e₁ m₁ st) ≡ vstate frm bl c′ (set e₁ r (RegAns.rAns ldConst s ws)) m₁ st
                × Σ ℕ λ M → Σ (FlatSteps image M fs (runS (t c₀ ars) fs)) λ ch → chain-ctrls ch ≡ 0
-                 × Rel (vstate frm bl c′ (set e₁ r (RegAns.rAns ldConst s ws)) (proj₂ (opRun s ws 1 m₁)) st) (runS (t c₀ ars) fs)
+                 × Rel (vstate frm bl c′ (set e₁ r (RegAns.rAns ldConst s ws)) m₁ st) (runS (t c₀ ars) fs)
     step-lit {c₀} {ars} rg oe E dead Z la =
       let si = Sig.info s
           il = ∧-l (CRS.E.inlOp P si ∨ RegOps.inlineL ro si (CE.litsM P mf as)) rg
           rs = Inst.inl I si (litsOf ars) (trans (cong (RegOps.inline ro si ∨_) (inlL-ops I si P mf _ as oe)) il)
-          X  = regXby L s as ws e₁ m₁ (∧-r (CRS.E.inlOp P si ∨ RegOps.inlineL ro si (CE.litsM P mf as)) rg) (proj₂ G) (Z (proj₂ G))
-                      (CFz.Known.k-runs {P} K) (cong Mem.alloc (CFz.LitAt.mq P d n c₁ frm bl e m st fs Rn (lc (+ n)) (Inst.immop I))) la
+          X  = Z (proj₂ G)
+          pw = trans (sym (Once.LinCore.VCode.Emit.Op.Kinds.shape-eq fmt {FS} ldConst k ro s)) (∧-r (CRS.E.inlOp P si ∨ RegOps.inlineL ro si (CE.litsM P mf as)) rg)
           C  = CFz.KnownAt.result P (vlit {b = int} d (+ n)) d s as r c′ c₀ ars frm bl e m st fs {ws} Rn K
-                 (λ nx lb → cong proj₁ (E (FunP.ps P) nx lb)) oe dead (proj₂ G) X rs (rk-by I si P mf _ as oe)
+                 (λ nx lb → cong proj₁ (E (FunP.ps P) nx lb)) oe dead (proj₂ G) pw X rs (rk-by I si P mf _ as oe)
           Kp : All Keeps (t c₀ ars)
           Kp = CRS.vopR-allM P {Keeps} kp-load kp-rsig mf s as r c₀ ars (kp-store Output _) oe
           Fr : All Free (t c₀ ars)

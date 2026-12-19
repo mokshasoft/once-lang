@@ -29,6 +29,7 @@ import Data.List.Properties
 open import Once.Spec.Numerics using (TargetNum)
 open import Once.CCC.Label using (EntryId; LabelId)
 open import Once.CCC.FrameSemantics using (FrameSemantics)
+import Once.LinCore.VCode.Compile.Bounds
 open import Once.CCC.Machine.SMCore
 open import Once.CCC.Machine.Flat using (module FlatMachine)
 open import Once.LinCore.Core.FlatTypes using (Lit)
@@ -70,7 +71,7 @@ module JointBrK (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ �
                 (image : AbstractTrace) (FR : ℕ) (Bl : AbstractInstr → Set)
                 (gpfit : ∀ n → (col n <ᵇ k) ≡ true → (col n <ᵇ FrameSemantics.fs-gp FS) ≡ true)
                 (slfit : ∀ n → (col n <ᵇ k) ≡ false → (slot k B (col n) <ᵇ FR) ≡ true)
-                (bufit : ∀ j′ → j′ < suc B → (j′ <ᵇ FR) ≡ true) where
+                (bufit : ∀ {i} → Bl i → Once.LinCore.VCode.Compile.Bounds.frameless i ≡ false → ∀ j′ → j′ < suc B → (j′ <ᵇ FR) ≡ true) where
   open Step {FS} {ℕ} Data.Nat._≟_ ldConst using (Mem; module Mem; Env; gets; sets; use; faultM)
   open Machine {FS} {ℕ} Data.Nat._≟_ ldConst fr using (VState; vstate; module VState; stepS; blockAt; jumpS; faultS; Susp)
   open Joint ldConst fr VP k ro B owner fb col us LI Pm ps nb image FR Bl gpfit slfit
@@ -333,7 +334,7 @@ module JointBrK (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ �
           at-nil : At image (fpc fsT) []
           at-nil j i ()
           MV = moves (lB b) (aB b) e m fsT {Arm.blk Ar} {Arm.wds Ar} (Arm.g Ar) BA (JS b (fpc fsT)) (Arm.lp Ar)
-                     (Data.Nat.Properties.m≤n⇒m≤1+n (Arm.lb Ar)) (subst (At image (fpc fsT)) (sym tn) at-nil)
+                     (Data.Nat.Properties.m≤n⇒m≤1+n (Arm.lb Ar)) (subst (At image (fpc fsT)) (sym tn) at-nil) (subst (All Bl) (sym tn) [])
           e₂ : Moved.fs₂ MV ≡ fsT
           e₂ = trans (Moved.eq MV) (cong (λ t′ → runS t′ fsT) tn)
           fetch-lab : fetch image pcB ≡ just (instr-ctrl (c-label (lab (lB b))))
@@ -348,16 +349,16 @@ module JointBrK (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ �
           L = land (lB b) (aB b) frm bl e m st fsT {Arm.blk Ar} {Arm.wds Ar} (Arm.g Ar) BA (JS b (fpc fsT)) (Arm.lp Ar) MV 2 (proj₁ CH) (proj₂ CH)
 
       -- ★ an arm through its jump (`VCode.Emit.Jump.jump-tail`), from a pc after a prefix
-      viaTail : ∀ b → tv ≡ just b → ∀ p nx′ → At image p (jumpTo ps nx′ (lB b) (aB b))
+      viaTail : ∀ b → tv ≡ just b → ∀ p nx′ → At image p (jumpTo ps nx′ (lB b) (aB b)) → All Bl (jumpTo ps nx′ (lB b) (aB b))
               → (lB b ≡ nx′ → FallAt p nx′ (jumpTo ps nx′ (lB b) (aB b)))
               → ∀ {M₁} → FlatSteps image M₁ fs (record fsT { fpc = p }) → Goal
-      viaTail b q p nx′ at fl c₁ =
+      viaTail b q p nx′ at bl′ fl c₁ =
         fin b q c₁ (proj₁ (proj₂ (proj₂ T))) (proj₁ (proj₂ (proj₂ (proj₂ T)))) (proj₁ (proj₂ (proj₂ (proj₂ (proj₂ T)))))
             (qL b p (proj₂ (proj₂ (proj₂ (proj₂ (proj₂ T))))))
         where
           Ar = armOf b
           T = jump-tail (lB b) (aB b) frm bl e m st (record fsT { fpc = p }) {Arm.blk Ar} {Arm.wds Ar} (Arm.g Ar) (Arm.BA Ar)
-                (record { js = JS b p ; nx = nx′ ; at = at ; fall = fl }) (Arm.lp Ar) (Data.Nat.Properties.m≤n⇒m≤1+n (Arm.lb Ar))
+                (record { js = JS b p ; nx = nx′ ; at = at ; fall = fl ; bel = bl′ }) (Arm.lp Ar) (Data.Nat.Properties.m≤n⇒m≤1+n (Arm.lb Ar))
 
       -- the branch not taken: on to the code after it
       untaken : ∀ {r} → tv ≡ r → polar z r ≡ just false → FlatSteps image 1 fsT (record fsT { fpc = a + length (T₀ ++ bi ∷ []) })
@@ -371,7 +372,7 @@ module JointBrK (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ �
     -- ★ the code's tails, against the branch's code
     ----------------------------------------------------------------------
 
-    module Code (code : AbstractTrace) (at : At image a code) (fall : FallAt a nx code) where
+    module Code (code : AbstractTrace) (at : At image a code) (bl : All Bl code) (fall : FallAt a nx code) where
       tailAt : ∀ pre suf → code ≡ pre ++ suf → At image (a + length pre) suf
       tailAt pre suf ce = At-++ʳ image a pre suf (subst (At image a) ce at)
       tailFall : ∀ pre suf → code ≡ pre ++ suf → FallAt (a + length pre) nx suf
@@ -382,16 +383,19 @@ module JointBrK (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ �
       tailJ b pre ce = tailAt pre _ ce
       fallJ : ∀ b pre → code ≡ pre ++ jumpTo ps nx (lB b) (aB b) → lB b ≡ nx → FallAt (a + length pre) nx (jumpTo ps nx (lB b) (aB b))
       fallJ b pre ce _ = tailFall pre _ ce
+      belJ : ∀ b pre → code ≡ pre ++ jumpTo ps nx (lB b) (aB b) → All Bl (jumpTo ps nx (lB b) (aB b))
+      belJ b pre ce = ++⁻ʳ pre (subst (All Bl) ce bl)
 
     -- ★ the branch not taken: on through this side's moves and its jump
     onward : ∀ z ℓ b J → movesTo ps (lB b) (aB b) ≡ J → tv ≡ just b → polar z (just b) ≡ just false
-           → At image a (T₀ ++ bj z ℓ ∷ J ++ goto nx (lB b)) → FallAt a nx (T₀ ++ bj z ℓ ∷ J ++ goto nx (lB b)) → Goal
-    onward z ℓ b J eJ q pz at fl =
-      AtBr.viaTail z ℓ R at b q _ nx (C.tailJ b pre ce) (C.fallJ b pre ce) (FlatSteps-++ (AtBr.chT z ℓ R at) (AtBr.untaken z ℓ R at q pz))
+           → At image a (T₀ ++ bj z ℓ ∷ J ++ goto nx (lB b)) → All Bl (T₀ ++ bj z ℓ ∷ J ++ goto nx (lB b))
+           → FallAt a nx (T₀ ++ bj z ℓ ∷ J ++ goto nx (lB b)) → Goal
+    onward z ℓ b J eJ q pz at bl fl =
+      AtBr.viaTail z ℓ R at b q _ nx (C.tailJ b pre ce) (C.belJ b pre ce) (C.fallJ b pre ce) (FlatSteps-++ (AtBr.chT z ℓ R at) (AtBr.untaken z ℓ R at q pz))
       where
         R = J ++ goto nx (lB b)
         pre = T₀ ++ bj z ℓ ∷ []
-        module C = Code (T₀ ++ bj z ℓ ∷ R) at fl
+        module C = Code (T₀ ++ bj z ℓ ∷ R) at bl fl
         ce : T₀ ++ bj z ℓ ∷ R ≡ pre ++ jumpTo ps nx (lB b) (aB b)
         ce = trans (sym (Data.List.Properties.++-assoc T₀ (bj z ℓ ∷ []) R)) (cong (λ X → pre ++ (X ++ goto nx (lB b))) (sym eJ))
 
@@ -404,9 +408,10 @@ module JointBrK (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ �
     stubR J₀ J₁ = J₁ ++ jI ∷ lI ∷ J₀ ++ goto nx l₀
 
     -- the other side, through its jump past the stub
-    past : ∀ J₀ J₁ → movesTo ps l₁ a₁ ≡ J₁ → tv ≡ just false → At image a (T₀ ++ bj true (lab mL) ∷ stubR J₀ J₁) → Goal
-    past J₀ J₁ e₁ q at =
-      AtBr.viaTail true (lab mL) (stubR J₀ J₁) at false q _ (suc l₁) atJ (λ e′ → ⊥-elim (Data.Nat.Properties.<-irrefl e′ (Data.Nat.Properties.n<1+n l₁)))
+    past : ∀ J₀ J₁ → movesTo ps l₁ a₁ ≡ J₁ → tv ≡ just false → At image a (T₀ ++ bj true (lab mL) ∷ stubR J₀ J₁)
+         → All Bl (T₀ ++ bj true (lab mL) ∷ stubR J₀ J₁) → Goal
+    past J₀ J₁ e₁ q at bl =
+      AtBr.viaTail true (lab mL) (stubR J₀ J₁) at false q _ (suc l₁) atJ blJ (λ e′ → ⊥-elim (Data.Nat.Properties.<-irrefl e′ (Data.Nat.Properties.n<1+n l₁)))
                    (FlatSteps-++ (AtBr.chT true (lab mL) (stubR J₀ J₁) at) (AtBr.untaken true (lab mL) (stubR J₀ J₁) at q refl))
       where
         R′ = lI ∷ J₀ ++ goto nx l₀
@@ -417,19 +422,21 @@ module JointBrK (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ �
         ce = trans (sym (Data.List.Properties.++-assoc T₀ (bj true (lab mL) ∷ []) (stubR J₀ J₁)))
                (cong (pre ++_) (trans (sym (Data.List.Properties.++-assoc J₁ (jI ∷ []) R′))
                                       (cong (_++ R′) (sym (cong₂ _++_ e₁ gj)))))
+        blJ : All Bl (jumpTo ps (suc l₁) l₁ a₁)
+        blJ = ++⁻ˡ (jumpTo ps (suc l₁) l₁ a₁) (++⁻ʳ pre (subst (All Bl) ce bl))
         atJ : At image (a + length pre) (jumpTo ps (suc l₁) l₁ a₁)
         atJ = At-++ˡ image (a + length pre) (jumpTo ps (suc l₁) l₁ a₁) R′
                 (At-++ʳ image a pre (jumpTo ps (suc l₁) l₁ a₁ ++ R′) (subst (At image a) ce at))
 
     -- the zero side: to the stub, past its label, through its jump
     stub : ∀ J₀ J₁ → movesTo ps l₀ a₀ ≡ J₀ → tv ≡ just true → At image a (T₀ ++ bj true (lab mL) ∷ stubR J₀ J₁)
-         → FallAt a nx (T₀ ++ bj true (lab mL) ∷ stubR J₀ J₁) → Goal
-    stub J₀ J₁ e₀ q at fl =
-      AtBr.viaTail true (lab mL) (stubR J₀ J₁) at true q _ nx (C.tailJ true pre₂ ce₂) (C.fallJ true pre₂ ce₂)
+         → All Bl (T₀ ++ bj true (lab mL) ∷ stubR J₀ J₁) → FallAt a nx (T₀ ++ bj true (lab mL) ∷ stubR J₀ J₁) → Goal
+    stub J₀ J₁ e₀ q at bl fl =
+      AtBr.viaTail true (lab mL) (stubR J₀ J₁) at true q _ nx (C.tailJ true pre₂ ce₂) (C.belJ true pre₂ ce₂) (C.fallJ true pre₂ ce₂)
                    (FlatSteps-++ (AtBr.chT true (lab mL) (stubR J₀ J₁) at) (FlatSteps-++ br-ch lab-ch))
       where
         S₀ = J₀ ++ goto nx l₀
-        module C = Code (T₀ ++ bj true (lab mL) ∷ stubR J₀ J₁) at fl
+        module C = Code (T₀ ++ bj true (lab mL) ∷ stubR J₀ J₁) at bl fl
         pre₁ = T₀ ++ bj true (lab mL) ∷ (J₁ ++ jI ∷ [])
         pre₂ = pre₁ ++ lI ∷ []
         posL = a + length pre₁
@@ -450,19 +457,21 @@ module JointBrK (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ �
 
     -- ★ by the code's shape (D627: `brtC`), then the test's answer
     shape : ∀ J₀ J₁ → movesTo ps l₀ a₀ ≡ J₀ → movesTo ps l₁ a₁ ≡ J₁
-          → At image a (proj₁ (brtK nx mL T₀ bj l₀ l₁ J₀ J₁)) → FallAt a nx (proj₁ (brtK nx mL T₀ bj l₀ l₁ J₀ J₁))
+          → At image a (proj₁ (brtK nx mL T₀ bj l₀ l₁ J₀ J₁)) → All Bl (proj₁ (brtK nx mL T₀ bj l₀ l₁ J₀ J₁))
+          → FallAt a nx (proj₁ (brtK nx mL T₀ bj l₀ l₁ J₀ J₁))
           → ∀ r → tv ≡ r → Goal
-    shape [] [] e₀ e₁ at fl = s12 (l₀ ≡ᵇ nx) refl at fl
+    shape [] [] e₀ e₁ at bl fl = s12 (l₀ ≡ᵇ nx) refl at bl fl
       where
         s12 : ∀ c → (l₀ ≡ᵇ nx) ≡ c
             → At image a (T₀ ++ (if c then bj false (lab l₁) ∷ [] else bj true (lab l₀) ∷ goto nx l₁))
+            → All Bl (T₀ ++ (if c then bj false (lab l₁) ∷ [] else bj true (lab l₀) ∷ goto nx l₁))
             → FallAt a nx (T₀ ++ (if c then bj false (lab l₁) ∷ [] else bj true (lab l₀) ∷ goto nx l₁))
             → ∀ r → tv ≡ r → Goal
         -- the zero side falls into the next block; the other a branch to its block
-        s12 true c at′ fl′ nothing q = AtBr.fault false (lab l₁) [] at′ q
-        s12 true c at′ fl′ (just false) q = AtBr.direct false (lab l₁) [] at′ false q e₁
+        s12 true c at′ bl′ fl′ nothing q = AtBr.fault false (lab l₁) [] at′ q
+        s12 true c at′ bl′ fl′ (just false) q = AtBr.direct false (lab l₁) [] at′ false q e₁
                                               (AtBr.taken false (lab l₁) [] at′ _ q refl (BlockAt.found (Arm.BA A₁)))
-        s12 true c at′ fl′ (just true) q = AtBr.direct false (lab l₁) [] at′ true q e₀
+        s12 true c at′ bl′ fl′ (just true) q = AtBr.direct false (lab l₁) [] at′ true q e₀
                                              (subst (λ p → FlatSteps image 1 fsT (record fsT { fpc = p })) pn
                                                     (AtBr.untaken false (lab l₁) [] at′ q refl))
           where
@@ -474,20 +483,20 @@ module JointBrK (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ �
             pn = BlockAt.onlyB BA₀ _ (subst (λ L → fetch image (a + length (T₀ ++ bi ∷ [])) ≡ just (instr-ctrl (c-label (lab L)))) (sym le)
                                             (fl′ (subst (_< nb) le (BlockAt.ltB BA₀))))
         -- the zero side a branch to its block; the other its jump
-        s12 false c at′ fl′ nothing q = AtBr.fault true (lab l₀) (goto nx l₁) at′ q
-        s12 false c at′ fl′ (just true) q = AtBr.direct true (lab l₀) (goto nx l₁) at′ true q e₀
+        s12 false c at′ bl′ fl′ nothing q = AtBr.fault true (lab l₀) (goto nx l₁) at′ q
+        s12 false c at′ bl′ fl′ (just true) q = AtBr.direct true (lab l₀) (goto nx l₁) at′ true q e₀
                                               (AtBr.taken true (lab l₀) (goto nx l₁) at′ _ q refl (BlockAt.found (Arm.BA A₀)))
-        s12 false c at′ fl′ (just false) q = onward true (lab l₀) false [] e₁ q refl at′ fl′
-    shape [] (j ∷ js) e₀ e₁ at fl nothing q = AtBr.fault true (lab l₀) ((j ∷ js) ++ goto nx l₁) at q
-    shape [] (j ∷ js) e₀ e₁ at fl (just true) q =
+        s12 false c at′ bl′ fl′ (just false) q = onward true (lab l₀) false [] e₁ q refl at′ bl′ fl′
+    shape [] (j ∷ js) e₀ e₁ at bl fl nothing q = AtBr.fault true (lab l₀) ((j ∷ js) ++ goto nx l₁) at q
+    shape [] (j ∷ js) e₀ e₁ at bl fl (just true) q =
       AtBr.direct true (lab l₀) ((j ∷ js) ++ goto nx l₁) at true q e₀
                   (AtBr.taken true (lab l₀) ((j ∷ js) ++ goto nx l₁) at _ q refl (BlockAt.found (Arm.BA A₀)))
-    shape [] (j ∷ js) e₀ e₁ at fl (just false) q = onward true (lab l₀) false (j ∷ js) e₁ q refl at fl
-    shape (i ∷ is) [] e₀ e₁ at fl nothing q = AtBr.fault false (lab l₁) ((i ∷ is) ++ goto nx l₀) at q
-    shape (i ∷ is) [] e₀ e₁ at fl (just false) q =
+    shape [] (j ∷ js) e₀ e₁ at bl fl (just false) q = onward true (lab l₀) false (j ∷ js) e₁ q refl at bl fl
+    shape (i ∷ is) [] e₀ e₁ at bl fl nothing q = AtBr.fault false (lab l₁) ((i ∷ is) ++ goto nx l₀) at q
+    shape (i ∷ is) [] e₀ e₁ at bl fl (just false) q =
       AtBr.direct false (lab l₁) ((i ∷ is) ++ goto nx l₀) at false q e₁
                   (AtBr.taken false (lab l₁) ((i ∷ is) ++ goto nx l₀) at _ q refl (BlockAt.found (Arm.BA A₁)))
-    shape (i ∷ is) [] e₀ e₁ at fl (just true) q = onward false (lab l₁) true (i ∷ is) e₀ q refl at fl
-    shape (i ∷ is) (j ∷ js) e₀ e₁ at fl nothing q = AtBr.fault true (lab mL) (stubR (i ∷ is) (j ∷ js)) at q
-    shape (i ∷ is) (j ∷ js) e₀ e₁ at fl (just false) q = past (i ∷ is) (j ∷ js) e₁ q at
-    shape (i ∷ is) (j ∷ js) e₀ e₁ at fl (just true) q = stub (i ∷ is) (j ∷ js) e₀ q at fl
+    shape (i ∷ is) [] e₀ e₁ at bl fl (just true) q = onward false (lab l₁) true (i ∷ is) e₀ q refl at bl fl
+    shape (i ∷ is) (j ∷ js) e₀ e₁ at bl fl nothing q = AtBr.fault true (lab mL) (stubR (i ∷ is) (j ∷ js)) at q
+    shape (i ∷ is) (j ∷ js) e₀ e₁ at bl fl (just false) q = past (i ∷ is) (j ∷ js) e₁ q at bl
+    shape (i ∷ is) (j ∷ js) e₀ e₁ at bl fl (just true) q = stub (i ∷ is) (j ∷ js) e₀ q at bl fl

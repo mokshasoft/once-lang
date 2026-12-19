@@ -326,51 +326,6 @@ module F (ldConst : ∀ {b} → Lit b → AbstractInstr) (ld : LdC ldConst) (k :
   StackFree : VFun ℕ → Set
   StackFree f = AllF (λ i → StackI i ≡ true → free (VFun.name f) ≡ true) f
 
-  private
-    ∨-f : ∀ {a b} → a ≡ false → b ≡ false → a ∨ b ≡ false
-    ∨-f refl q = q
-
-    push-c : ∀ n c → AllC (λ i → StackI i ≡ true → free n ≡ true) c → free n ≡ false → pushesV c ≡ false
-    push-c n (vpush _ ⨾ c)        (p , a) nf = ⊥-elim (t≢f (trans (sym (p refl)) nf))
-    push-c n (vpushz _ _ ⨾ c)     (p , a) nf = ⊥-elim (t≢f (trans (sym (p refl)) nf))
-    push-c n (vkeep _ ⨾ c)        (p , a) nf = ⊥-elim (t≢f (trans (sym (p refl)) nf))
-    push-c n (vcallt _ _ _ ⨾ c)   (p , a) nf = ⊥-elim (t≢f (trans (sym (p refl)) nf))
-    push-c n (vpop _ ⨾ c)         (p , a) nf = push-c n c a nf
-    push-c n (vmov _ _ ⨾ c)       (p , a) nf = push-c n c a nf
-    push-c n (vld _ _ _ ⨾ c)      (p , a) nf = push-c n c a nf
-    push-c n (vst _ _ _ ⨾ c)      (p , a) nf = push-c n c a nf
-    push-c n (vaddr _ _ _ ⨾ c)    (p , a) nf = push-c n c a nf
-    push-c n (valloc _ _ ⨾ c)     (p , a) nf = push-c n c a nf
-    push-c n (vfree _ _ ⨾ c)      (p , a) nf = push-c n c a nf
-    push-c n (vfreec _ _ _ ⨾ c)   (p , a) nf = push-c n c a nf
-    push-c n (vlit _ _ ⨾ c)       (p , a) nf = push-c n c a nf
-    push-c n (vtag _ _ ⨾ c)       (p , a) nf = push-c n c a nf
-    push-c n (vcode _ _ ⨾ c)      (p , a) nf = push-c n c a nf
-    push-c n (vop _ _ _ ⨾ c)      (p , a) nf = push-c n c a nf
-    push-c n (vnz _ _ ⨾ c)        (p , a) nf = push-c n c a nf
-    push-c n (vz _ _ ⨾ c)         (p , a) nf = push-c n c a nf
-    push-c n (vcall _ _ _ ⨾ c)    (p , a) nf = push-c n c a nf
-    push-c n (vcallc _ _ _ _ ⨾ c) (p , a) nf = push-c n c a nf
-    push-c n (vtake _ _ ⨾ c)      (p , a) nf = push-c n c a nf
-    push-c n (vgive _ _ ⨾ c)      (p , a) nf = push-c n c a nf
-    push-c n (vbump _ _ ⨾ c)      (p , a) nf = push-c n c a nf
-    push-c n (vbumpt _ _ ⨾ c)     (p , a) nf = push-c n c a nf
-    push-c n (vfits ⨾ c)          (p , a) nf = push-c n c a nf
-    push-c n (vroom _ ⨾ c)        (p , a) nf = push-c n c a nf
-    push-c n (jmp _ _)            a       nf = refl
-    push-c n (brt _ _ _ _ _)      a       nf = refl
-    push-c n (ret _)              a       nf = refl
-    push-c n leave                a       nf = refl
-
-    push-f : ∀ f → StackFree f → free (VFun.name f) ≡ false → pushesF f ≡ false
-    push-f f (ae , ab) nf = ∨-f (push-c n (VFun.entry f) ae nf) (go (VFun.blocks f) ab)
-      where
-        n = VFun.name f
-        go : ∀ bs → All (λ b → AllC (λ i → StackI i ≡ true → free n ≡ true) (VBlock.body b)) bs
-           → Data.Bool.ListAction.any pushesV (Data.List.map VBlock.body bs) ≡ false
-        go []       []       = refl
-        go (b ∷ bs) (a ∷ as) = ∨-f (push-c n (VBlock.body b) a nf) (go bs as)
-
   -- a frame of a function not free is rounded, its call's return word counted
   rnd : ∀ f → StackFree f → free (VFun.name f) ≡ false → Multiple (suc A) (VFun.retw f + frOf f)
   rnd f sf nf =
@@ -382,9 +337,7 @@ module F (ldConst : ∀ {b} → Lit b → AbstractInstr) (ld : LdC ldConst) (k :
       need = suc (bufOf f) + ((proj₂ (allocOf f) Data.Nat.⊔ (1 Data.Nat.∸ k)) Data.Nat.∸ k)
       full = Once.LinCore.VCode.Compile.FrameSize.round (alignOf f) (VFun.retw f) need
       nb : bare f ≡ false
-      nb = go (push-f f sf nf)
-        where go : ∀ {b r} → b ≡ false → b ∧ r ≡ false
-              go refl = refl
+      nb = cong (λ b → b Data.Bool.∧ Once.LinCore.VCode.Compile.Emit.EmitAt.bareAt fmt ldConst k ro H f) nf
 
   -- ★ the facts of an instruction of function `n`'s code
   Qg : EntryId → AbstractInstr → Set

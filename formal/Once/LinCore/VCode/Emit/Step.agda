@@ -51,6 +51,7 @@ open import Once.CCC.Label using (EntryId; e-fn; e-thunk)
 open import Data.List.Relation.Unary.All using ([]; _∷_)
 open import Once.Memory.HeapAddress using (offsetHL)
 import Data.Nat
+import Once.LinCore.VCode.Emit.Op
 import Data.Nat.Properties
 
 module Once.LinCore.VCode.Emit.Step (fmt : TargetNum) (ans : FFIAnswers) (bw : Base → ℕ) where
@@ -91,7 +92,7 @@ module Steps {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInst
   open Rel {FS} ldConst using (module MemRel)
   open Assemble {FS} ldConst fr VP k ro H image
   open AssembleSt {FS} ldConst fr VP k ro H image using (step-vst)
-  open AssembleOp {FS} ldConst fr VP k ro H image using (step-vop; step-vopR; step-fused; regX; module CVS; module CFz; module CL; module CRX)
+  open AssembleOp {FS} ldConst fr VP k ro H image using (step-vop; step-vopR; step-fused; module CVS; module CFz; module CL; module CRX)
   open AssembleJmp {FS} ldConst fr VP k ro H image using (step-jmp; module CJm)
   open AssembleBrt {FS} ldConst fr VP k ro H image using (step-brt; step-leave; module CBK)
   open AssembleRet {FS} ldConst fr VP k ro H image using (step-ret)
@@ -190,7 +191,7 @@ module Steps {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInst
 
   vopGo : ∀ {s as rs c frm bl e m st fs} (L : Live (vstate frm bl (vop s as rs ⨾ c) e m st) fs) → VopK (Live.P L) s as rs
         → HypI (Live.P L) (vop s as rs) c e m fs → CFu.seqI (Live.P L) (vop s as rs) c ≡ true → Out (vstate frm bl (vop s as rs ⨾ c) e m st) fs
-  vopGo {s} {as} {rs} {c} L (kb bv nq) (ex , _) sqi =
+  vopGo {s} {as} {rs} {c} L (kb bv nq) (ex , rx) sqi =
     let P   = Live.P L
         ok  = insOK L
         kA  = kind (SigOpInfo.baseA (Sig.info s))
@@ -199,13 +200,13 @@ module Steps {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInst
                 (Once.LinCore.VCode.Check.Soundness.∧-l fmt {Once.LinCore.VCode.Emit.Vop.VopShape.argOKb fmt {FS} ldConst (Sig.sA s) kA as} ok)
         nok = CVS.ansOK-of P (Sig.sB s) kB as rs
                 (Once.LinCore.VCode.Check.Soundness.∧-r fmt {Once.LinCore.VCode.Emit.Vop.VopShape.argOKb fmt {FS} ldConst (Sig.sA s) kA as} ok) (insB L)
-        r   = step-vop L bv (insB L) aok nok ex sqi (nq c)
+        -- (D816) a word SigOp through the buffer: its words decode (the register residue, at the shape)
+        r   = step-vop L bv (insB L) aok nok ex (λ q → rx (trans (Once.LinCore.VCode.Emit.Op.Kinds.shape-eq fmt {FS} ldConst k ro s) q)) sqi (nq c)
     in wrap0 L refl (proj₁ (proj₂ r)) (proj₂ (proj₂ (proj₂ r)))
   vopGo {s} {as} {_} {c} {frm} {bl} {e} {m} L (kr rg oe) (_ , rx) sqi =
-    let la = Data.Nat.Properties.≤-trans (Data.Nat.Properties.m≤m+n (length as) 1) (insB L)
-        -- (D655) the residue `RegEx`, of the VCode run
+    let -- (D816) the residue: the words decode
         sh = Once.LinCore.VCode.Check.Soundness.∧-r fmt {Once.LinCore.VCode.Compile.Emit.Emit.inlOp fmt ldConst k ro (Sig.info s)} rg
-        r  = step-vopR I L rg oe (λ {ws} g → regX I L s as ws e m rg g (rx sh g) (CJ.vm-runs (Live.P L) (Live.run L)) refl la) sqi
+        r  = step-vopR I L rg oe (λ {ws} g → rx sh g) sqi
     in wrap0 L refl (proj₁ (proj₂ r)) (proj₂ (proj₂ (proj₂ r)))
 
   module _ (lc : LitC) where

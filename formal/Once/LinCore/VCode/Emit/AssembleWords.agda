@@ -327,7 +327,7 @@ module VopOk (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : Reg
 
 -- ★ `vop s as rs` in the relation
 open import Once.LinCore.VCode.Emit.Vop fmt {FS} using (module JointVop; module VopStep)
-open import Once.LinCore.VCode.Emit.Op fmt {FS} using (module OpStep)
+open import Once.LinCore.VCode.Emit.Op fmt {FS} using (module OpStep; module Kinds)
 open import Once.LinCore.Core.Syntax fmt using (Sig; module Sig)
 open import Once.LinCore.VCode.Syntax fmt using (vop)
 open import Once.LinCore.VCode.Emit.RegisterSigop fmt {FS} using (module JointRSig; module RSigStep; module RegAns; kp-rsig)
@@ -344,6 +344,7 @@ module AssembleOp (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ
   private
     module CV (P : FunP) = JointVop ldConst fr VP k ro (FunP.B P) (FunP.owner P) (FunP.fb P) (FunP.col P) (FunP.us P) (FunP.LI P) (FunP.Pm P) (FunP.ps P) (FunP.nb P) image (FunP.FR P) (FunP.Bl P) (FunP.gpfit P) (FunP.slfit P) (FunP.bufit P)
   module CVS (P : FunP) = VopStep ldConst k ro (FunP.B P) (FunP.owner P) (FunP.fb P) (FunP.col P) (FunP.us P)
+  module CRX (P : FunP) = RegExOf ldConst k ro (FunP.B P) (FunP.owner P) (FunP.fb P) (FunP.col P) (FunP.us P)
   private
     module COp (P : FunP) = OpStep ldConst k ro (FunP.B P) (FunP.owner P) (FunP.fb P) (FunP.col P) (FunP.us P)
     module CVo (P : FunP) = VopOk ldConst k ro (FunP.B P) (FunP.owner P) (FunP.fb P) (FunP.col P) (FunP.us P)
@@ -365,11 +366,13 @@ module AssembleOp (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ
            → CVS.ArgOK (Live.P L) (Sig.sA s) (kind (SigOpInfo.baseA (Sig.info s))) as
            → CVS.AnsOK (Live.P L) (Sig.sB s) (kind (SigOpInfo.conB (Sig.info s))) (length as) rs
            → (∀ {ws} → gets e as ≡ just ws → CVS.AnsEx (Live.P L) s ws m)
+           -- (D816) the words decode at the register shape (a word SigOp's, through the buffer)
+           → (Step.pureW {FS} {ℕ} Data.Nat._≟_ ldConst s ≡ true → ∀ {ws} → gets e as ≡ just ws → CRX.RegIn (Live.P L) s ws)
            → CFu.seqI (Live.P L) (vop s as rs) c ≡ true
            → Once.LinCore.VCode.Compile.Emit.Emit.quiet fmt ldConst k ro (FunP.us (Live.P L)) (λ n → FunP.col (Live.P L) n <ᵇ k) nothing (vop s as rs ⨾ c) ≡ false
            → Σ ℕ λ M → Σ (FlatSteps image M fs (runS (CE.insC (Live.P L) (vop s as rs)) fs)) λ ch
              → chain-ctrls ch ≡ 0 × Rel (stepS VP (vstate frm bl (vop s as rs ⨾ c) e m st)) (runS (CE.insC (Live.P L) (vop s as rs)) fs)
-  step-vop {s} {as} {rs} {c} {frm} {bl} {e} {m} {st} {fs} L bv vb aok nok ex sqi nq =
+  step-vop {s} {as} {rs} {c} {frm} {bl} {e} {m} {st} {fs} L bv vb aok nok ex rx sqi nq =
     proj₁ J , proj₁ (proj₂ J) , proj₁ (proj₂ (proj₂ J))
     , lift L (proj₂ (proj₂ (proj₂ J))) frames′ (step-frame P refl (CJ.vm-runs P Rn)) (stays L tt (after P (just (vop s as rs)) (λ _ _ _ → refl) c))
     where
@@ -383,14 +386,26 @@ module AssembleOp (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ
       ln = COp.gets-len P e as (proj₂ G)
       la : length as ≤ FunP.B P
       la = Data.Nat.Properties.≤-trans (Data.Nat.Properties.m≤m+n (length as) (length rs)) vb
+      -- (D816) a word SigOp through the buffer: the register residue at the buffer its code reaches
+      bfm : ∀ j′ → j′ < suc (FunP.B P) → (j′ <ᵇ AllocState.frame-slots (Mem.alloc m)) ≡ true
+      bfm j′ lt = subst (λ q → (j′ <ᵇ AllocState.frame-slots q) ≡ true) (sym (Rel.MemRel.al-eq (CJ.Run.rel {P} Rn)))
+                    (subst (λ z → (j′ <ᵇ z) ≡ true) (sym (CJ.Run.slots {P} Rn)) (CV.vop-bf P s as rs c frm bl e m st fs bv Rn sqi j′ lt))
+      wd : Step.pureW {FS} {ℕ} Data.Nat._≟_ ldConst s ≡ true → CVS.WordOK P s ws 1 m
+      wd q = record { w-words = RegAns.RegEx.r-word X ; w-dec = RegAns.RegEx.r-dec X
+                    ; w-alike = record { a-al = RegAns.RegEx.r-al X ; a-hlt = RegAns.RegEx.r-hlt X ; a-flt = RegAns.RegEx.r-flt X
+                                       ; a-lft = RegAns.RegEx.r-lft X ; a-log = RegAns.RegEx.r-log X ; a-pub = RegAns.RegEx.r-pub X } }
+        where
+          sh = trans (Kinds.shape-eq ldConst k ro s) q
+          X = CRX.regEx-by P s ws m sh (rx q (proj₂ G)) (CJ.vm-runs P Rn) bfm
+                (subst (_≤ suc (FunP.B P)) ln (Data.Nat.Properties.m≤n⇒m≤1+n la))
       J = CV.joint-vop P s as rs c frm bl e m st fs bv (proj₂ G) Rn sqi
             (subst (_≤ suc (FunP.B P)) ln (Data.Nat.Properties.m≤n⇒m≤1+n la)) aok
-            (subst (λ a → CVS.AnsOK P (Sig.sB s) (kind (SigOpInfo.conB (Sig.info s))) a rs) ln nok) (ex (proj₂ G))
+            (subst (λ a → CVS.AnsOK P (Sig.sB s) (kind (SigOpInfo.conB (Sig.info s))) a rs) ln nok) (ex (proj₂ G)) wd
             (FunP.crossS P (proj₂ (Live.place L)) nq (Live.own L))
       K : All Keeps t
       K = CV.vop-all P (CV.LK P) s as rs bv
       gt : (length as <ᵇ AllocState.frame-slots (FlatMachine.FlatState.falloc fs)) ≡ true
-      gt = subst (λ z → (length as <ᵇ z) ≡ true) (sym (CJ.Run.slots {P} Rn)) (FunP.bufit P (length as) (Data.Nat.s≤s la))
+      gt = subst (λ z → (length as <ᵇ z) ≡ true) (sym (CJ.Run.slots {P} Rn)) (CV.vop-bf P s as rs c frm bl e m st fs bv Rn sqi (length as) (Data.Nat.s≤s la))
       eqT : t ≡ CE.vopBuf P s as rs
       eqT = bv
       KB : All Keeps (CE.vopBuf P s as rs)
@@ -405,7 +420,6 @@ module AssembleOp (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ
   private
     module CR (P : FunP) = JointRSig ldConst fr VP k ro (FunP.B P) (FunP.owner P) (FunP.fb P) (FunP.col P) (FunP.us P) (FunP.LI P) (FunP.Pm P) (FunP.ps P) (FunP.nb P) image (FunP.FR P) (FunP.Bl P) (FunP.gpfit P) (FunP.slfit P)
   module CRS (P : FunP) = RSigStep ldConst k ro (FunP.B P) (FunP.owner P) (FunP.fb P) (FunP.col P) (FunP.us P)
-  module CRX (P : FunP) = RegExOf ldConst k ro (FunP.B P) (FunP.owner P) (FunP.fb P) (FunP.col P) (FunP.us P)
 
   -- (plan 0.159, the x86 divide) the machine's kill at the emitted operands is the emission's (`Emit.spillFor`'s)
   -- at the literals it saw: pointwise the same literals where the target takes immediates, read by neither where not
@@ -418,38 +432,13 @@ module AssembleOp (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ
         → FrameSemantics.fs-rkill FS si (litsOf ars) ≡ RegOps.rkill ro si (CE.litsM P mf as)
   rk-by I si P mf fl as {ars = ars} oe = trans (Inst.rkill-eq I si (litsOf ars)) (rk-imm I si P mf fl as oe (RegOps.imm-opnd ro) refl)
 
-  -- ★ (D655) the register SigOp's residue `RegEx` at a running VCode memory with the run's allocator, from what
-  -- is left (`RegIn`: the words decode, the body inline) and the layout (the buffer in the frame, the operands
-  -- in the buffer)
-  -- (plan 0.159) … over the machine's own fact (`fs-rsig`) and the rest of the emission's test
-  regXby : ∀ {σ fs} (L : Live σ fs) s as ws (e′ : Env) (m′ : Mem)
-         → (CRS.E.pureE (Live.P L) (effect (Sig.info s)) ∧ CRS.E.wordsB (Live.P L) (SigOpInfo.baseA (Sig.info s))
-            ∧ CRS.E.regK (Live.P L) (CRS.E.kind (Live.P L) (SigOpInfo.conB (Sig.info s)))) ≡ true
-         → gets e′ as ≡ just ws
-         → CRX.RegIn (Live.P L) s ws → LocState.halted (Mem.loc m′) ≡ false → Mem.alloc m′ ≡ Mem.alloc (VState.vmem σ)
-         → length as ≤ FunP.B (Live.P L) → RegAns.RegEx ldConst s ws m′
-  regXby {σ} {fs} L s as ws e′ m′ r₁ g ri hm am la = CRX.regEx-by P s ws m′ r₁ ri hm bf le
-    where
-      P = Live.P L
-      Rn = Live.run L
-      bf : ∀ j′ → j′ < suc (FunP.B P) → (j′ <ᵇ AllocState.frame-slots (Mem.alloc m′)) ≡ true
-      bf j′ lt = subst (λ q → (j′ <ᵇ AllocState.frame-slots q) ≡ true) (sym (trans am (Rel.MemRel.al-eq (CJ.Run.rel {P} Rn))))
-                   (subst (λ z → (j′ <ᵇ z) ≡ true) (sym (CJ.Run.slots {P} Rn)) (FunP.bufit P j′ lt))
-      le : length ws ≤ suc (FunP.B P)
-      le = subst (_≤ suc (FunP.B P)) (COp.gets-len P e′ as g) (Data.Nat.Properties.m≤n⇒m≤1+n la)
-
-  regX : ∀ (I : Inst ro) {σ fs} (L : Live σ fs) s as ws (e′ : Env) (m′ : Mem) → CRS.E.regSig (Live.P L) s ≡ true → gets e′ as ≡ just ws
-       → CRX.RegIn (Live.P L) s ws → LocState.halted (Mem.loc m′) ≡ false → Mem.alloc m′ ≡ Mem.alloc (VState.vmem σ)
-       → length as ≤ FunP.B (Live.P L) → RegAns.RegEx ldConst s ws m′
-  regX I L s as ws e′ m′ rg = regXby L s as ws e′ m′ (∧-r (CRS.E.inlOp (Live.P L) (Sig.info s)) rg)
-
   private
     ne-B : ∀ b c → ¬ slot k b c ≡ b
     ne-B b c e = slot-past k b c (Data.Nat.Properties.n<1+n b) (sym e)
 
   step-vopR : ∀ (I : Inst ro) {s as r c₀ ars c frm bl e m st fs} (L : Live (vstate frm bl (vop s as (r ∷ []) ⨾ c) e m st) fs)
             → CRS.E.regSig (Live.P L) s ≡ true → CE.opRegs (Live.P L) (CE.noMem (Live.P L)) (CE.spillFor (Live.P L) s (CE.litsM (Live.P L) (CE.noMem (Live.P L)) as)) as ≡ just (c₀ , ars)
-            → (∀ {ws} → gets e as ≡ just ws → RegAns.RegEx ldConst s ws m)
+            → (∀ {ws} → gets e as ≡ just ws → RegAns.RegD ldConst s ws)
             → CFu.seqI (Live.P L) (vop s as (r ∷ [])) c ≡ true
             → Σ ℕ λ M → Σ (FlatSteps image M fs (runS (CE.insC (Live.P L) (vop s as (r ∷ []))) fs)) λ ch
               → chain-ctrls ch ≡ 0 × Rel (stepS VP (vstate frm bl (vop s as (r ∷ []) ⨾ c) e m st)) (runS (CE.insC (Live.P L) (vop s as (r ∷ []))) fs)
@@ -488,15 +477,15 @@ module AssembleOp (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ
              → CFz.FzEx (Live.P L) e m h p j (vop s as (r ∷ []) ⨾ c′)
              → length as ≤ FunP.B (Live.P L)
              → Σ (StoredValue FS) λ x → Σ (StoredValue FS) λ w → Σ (List (StoredValue FS)) λ ws
-               → RegAns.RegEx ldConst s ws (CL.vldM (Live.P L) x j m)
+               → RegAns.RegD ldConst s ws
                × stepS VP (vstate frm bl (vld h p j ⨾ vop s as (r ∷ []) ⨾ c′) e m st)
                  ≡ vstate frm bl (vop s as (r ∷ []) ⨾ c′) (Step.set {FS} {ℕ} Data.Nat._≟_ ldConst e h w) (CL.vldM (Live.P L) x j m) st
                × stepS VP (vstate frm bl (vop s as (r ∷ []) ⨾ c′) (Step.set {FS} {ℕ} Data.Nat._≟_ ldConst e h w) (CL.vldM (Live.P L) x j m) st)
                  ≡ vstate frm bl c′ (Step.set {FS} {ℕ} Data.Nat._≟_ ldConst (Step.set {FS} {ℕ} Data.Nat._≟_ ldConst e h w) r (RegAns.rAns ldConst s ws))
-                                    (proj₂ (Step.opRun {FS} {ℕ} Data.Nat._≟_ ldConst s ws 1 (CL.vldM (Live.P L) x j m))) st
+                                    (CL.vldM (Live.P L) x j m) st
                × Σ ℕ λ M → Σ FlatState λ fs′ → Σ (FlatSteps image M fs fs′) λ ch → chain-ctrls ch ≡ 0
                  × Rel (vstate frm bl c′ (Step.set {FS} {ℕ} Data.Nat._≟_ ldConst (Step.set {FS} {ℕ} Data.Nat._≟_ ldConst e h w) r (RegAns.rAns ldConst s ws))
-                               (proj₂ (Step.opRun {FS} {ℕ} Data.Nat._≟_ ldConst s ws 1 (CL.vldM (Live.P L) x j m))) st) fs′
+                               (CL.vldM (Live.P L) x j m) st) fs′
   step-fused I {h} {p} {j} {s} {as} {r} {c′} {c₀} {ars} {frm} {bl} {e} {m} {st} {fs} L fq oe E dead Z la =
     x , w , ws , X , proj₁ C , proj₁ (proj₂ C) , proj₁ (proj₂ (proj₂ C)) , runS t fs , proj₁ (proj₂ (proj₂ (proj₂ C)))
     , proj₁ (proj₂ (proj₂ (proj₂ (proj₂ C))))
@@ -517,9 +506,8 @@ module AssembleOp (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ
                      (∧-l _ (∧-r (Once.LinCore.VCode.Compile.Check.subN fmt (p ∷ []) (CJ.Run.D {P} Rn)) (CJ.Run.defd {P} Rn))) mn)
       G  = gets-total e₁ as dfA
       ws = proj₁ G
-      -- (D655) the SigOp's residue at the loaded state, of the VCode run
-      VK = CFz.vld-ok P Rn p j (proj₂ ep) (proj₁ (proj₂ Zx))
-      X  = regX I L s as ws e₁ (CL.vldM P x j m) (∧-l _ fq) (proj₂ G) (proj₂ (proj₂ Zx) (proj₂ G)) (proj₁ VK) (proj₂ VK) la
+      -- (D816) the SigOp's residue at the loaded state: its words decode
+      X  = proj₂ (proj₂ Zx) (proj₂ G)
       t  = c₀ ++ CRS.tailR P s ars r
       C  = CFz.fused-core P h p j s as r c′ c₀ ars frm bl e m st fs Rn fq oe E dead (proj₂ ep) (proj₁ (proj₂ Zx)) (Inst.memop I) (proj₂ G) X
              (CRX.rsig-inl P I s (∧-l _ fq) (Once.CCC.Machine.Flat.litsOf ars)) (rk-by I (Sig.info s) P (CE.atH P h (ro-at (CE.gp P p) j)) _ as oe)

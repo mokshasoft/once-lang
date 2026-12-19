@@ -26,6 +26,7 @@ open import Data.Product.Base using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.Empty using (⊥; ⊥-elim)
 import Data.Nat
 import Data.Nat.Properties
+import Once.LinCore.VCode.Emit.Op
 open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; trans; cong; subst; subst₂)
 open import Once.Spec.Numerics using (TargetNum)
 open import Once.CCC.FrameSemantics using (FrameSemantics)
@@ -77,7 +78,7 @@ unF-l n xs ys = unF-l′ n xs ys (memN n xs) refl
 
 module CmpSegJ (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → ℕ) (VP : List (VFun ℕ)) (k : ℕ) (ro : RegOps) (H : Once.Spec.Name.CanonicalName → ℕ) (image : AbstractTrace) where
   open Assemble ldConst fr VP k ro H image using (Live; module Live; module CE; module CJ; module CFu)
-  open AssembleOp ldConst fr VP k ro H image using (regXby; module CRX)
+  open AssembleOp ldConst fr VP k ro H image using (module CRX)
   open AssembleCmpJ ldConst fr VP k ro H image using (module StepCmp; module CC; CmpOut)
   open Calls ldConst fr VP k ro H image using (FunP; module FunP)
   open Step {FS} {ℕ} Data.Nat._≟_ ldConst using (Mem; Env; gets)
@@ -160,9 +161,11 @@ module CmpSegJ (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ �
     ws  = proj₁ G
     g : gets e as ≡ just ws
     g   = proj₂ G
-    X : RegAns.RegEx ldConst s ws m
-    X = regXby L s as ws e m shp g (RI shp g) (CJ.vm-runs P Rn) refl la
+    X : RegAns.RegD ldConst s ws
+    X = RI shp g
+    pw : Step.pureW {FS} {ℕ} Data.Nat._≟_ ldConst s ≡ true
+    pw = trans (sym (Once.LinCore.VCode.Emit.Op.Kinds.shape-eq fmt {FS} ldConst k ro s)) shp
 
     -- ★ the segment at the relation
     out : CmpOut P (vstate frm bl (vop s as (a ∷ []) ⨾ vnz t a′ ⨾ brt t′ l₀ a₀ l₁ a₁) e m st) frm bl st fs t a′ t′ l₀ a₀ l₁ a₁ (CJ.Run.lab {P} Rn)
-    out = StepCmp.out L (Live.place L) (CE.noMem P) o pre r x (CC.ofRun P Rn E g) oq co oe g X deadA deadT
+    out = StepCmp.out L (Live.place L) (CE.noMem P) o pre r x (CC.ofRun P Rn E g) oq co oe g pw X deadA deadT

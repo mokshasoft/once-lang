@@ -65,7 +65,7 @@ import Once.LinCore.VCode.Trace.Residue
 
 module OR {FS : FrameSemantics} (U : Univ) (wordOf : ∀ {b} → ⟦ b ⟧b → StoredValue FS)
           (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → ℕ) (P : List (VFun ℕ)) where
-  open Step {FS} {ℕ} Data.Nat._≟_ ldConst using (Mem; mem; module Mem; run; argM; ansM; bufIn; kind; Kind; k-reg; k-mem; k-none)
+  open Step {FS} {ℕ} Data.Nat._≟_ ldConst using (Mem; mem; module Mem; run; argM; ansM; bufIn; kind; Kind; k-reg; k-mem; k-none; pureW; pureS; wordsA; regA)
   open Rel {FS} U wordOf using (W; VW; SlotsAt; vone; vpair; vinl; vinr; vbase; vw-len)
   open Agree {FS} U wordOf using (OpValN; OpValM; arg; at-arg; argV; argD)
   open FlatMachine {FS} using (FlatState; module FlatState; present)
@@ -73,7 +73,7 @@ module OR {FS : FrameSemantics} (U : Univ) (wordOf : ∀ {b} → ⟦ b ⟧b → 
   open AbstractExec {FS} using (readTyped; readTyped-int; readTyped-float; combine-typed; decode-at; tsize;
                                 exec-sigop-halts; exec-sigop-halts-of; unread?; sigop-answer)
   open Once.LinCore.VCode.Machine.OpRun.O fmt ans bw {FS} U wordOf ldConst using (Armed; module Armed; Armed-at; fsOf; vw-flat; lea-run; needs)
-  open Once.LinCore.VCode.Trace.Residue.VR fmt {FS} ldConst fr P using (AnsExV; RegInV; regShape; pureS; wordsS; regKS)
+  open Once.LinCore.VCode.Trace.Residue.VR fmt {FS} ldConst fr P using (AnsExV; RegInV)
   open import Once.LinCore.Moves {FS} using (slot)
 
   ----------------------------------------------------------------------
@@ -88,14 +88,14 @@ module OR {FS : FrameSemantics} (U : Univ) (wordOf : ∀ {b} → ⟦ b ⟧b → 
     ∧-r {true} e = e
 
     -- a register sigop's shape, by part
-    rs-pure : ∀ s → regShape s ≡ true → pureS (effect (Sig.info s)) ≡ true
+    rs-pure : ∀ s → pureW s ≡ true → pureS (effect (Sig.info s)) ≡ true
     rs-pure s = ∧-l {pureS (effect (Sig.info s))}
 
-    rs-words : ∀ s → regShape s ≡ true → wordsS (SigOpInfo.baseA (Sig.info s)) ≡ true
-    rs-words s rs = ∧-l {wordsS (SigOpInfo.baseA (Sig.info s))} (∧-r {pureS (effect (Sig.info s))} rs)
+    rs-words : ∀ s → pureW s ≡ true → wordsA (SigOpInfo.baseA (Sig.info s)) ≡ true
+    rs-words s rs = ∧-l {wordsA (SigOpInfo.baseA (Sig.info s))} (∧-r {pureS (effect (Sig.info s))} rs)
 
-    rs-reg : ∀ s → regShape s ≡ true → regKS (kind (SigOpInfo.conB (Sig.info s))) ≡ true
-    rs-reg s rs = ∧-r {wordsS (SigOpInfo.baseA (Sig.info s))} (∧-r {pureS (effect (Sig.info s))} rs)
+    rs-reg : ∀ s → pureW s ≡ true → regA (kind (SigOpInfo.conB (Sig.info s))) ≡ true
+    rs-reg s rs = ∧-r {wordsA (SigOpInfo.baseA (Sig.info s))} (∧-r {pureS (effect (Sig.info s))} rs)
 
     t≡ : ∀ {b : Bool} → Data.Bool.T b → b ≡ true
     t≡ {true} _ = refl
@@ -124,7 +124,7 @@ module OR {FS : FrameSemantics} (U : Univ) (wordOf : ∀ {b} → ⟦ b ⟧b → 
       (e , proj₁ (slots-++ xs ys s)) , subst (λ z → SlotsAt sm z ys) (Data.Nat.Properties.+-suc (length xs) d) (proj₂ (slots-++ xs ys s))
 
     -- a register answer is not in memory
-    reg-mem : ∀ {B} (b : ST.Base ST.∅ₖ B) → regKS (kind b) ≡ true → inMem b ≡ false
+    reg-mem : ∀ {B} (b : ST.Base ST.∅ₖ B) → regA (kind b) ≡ true → inMem b ≡ false
     reg-mem (ST.b-var {i = ()} _)
     reg-mem ST.b-Int     _ = refl
     reg-mem ST.b-Float   _ = refl
@@ -168,7 +168,7 @@ module OR {FS : FrameSemantics} (U : Univ) (wordOf : ∀ {b} → ⟦ b ⟧b → 
     flt-reg (SV-Code _)           st ()
 
   -- ★ a value of words only, read in place from slots holding its words: its words decode, the rest given back
-  read-back : ∀ {A} (b : ST.Base ST.∅ₖ A) → wordsS b ≡ true → (st : LocState FS) → ∀ cf d {h} {x : MV ⌜ flatB b ⌝} {wx : List W}
+  read-back : ∀ {A} (b : ST.Base ST.∅ₖ A) → wordsA b ≡ true → (st : LocState FS) → ∀ cf d {h} {x : MV ⌜ flatB b ⌝} {wx : List W}
             → VW h x wx → SlotsAt (LocState.stackMem st cf) d wx → present (readTyped A (AtStack cf d) st) ≡ true
             → ∀ rest → Σ _ λ v → decodeWs b (wx ++ rest) ≡ just (v , rest)
   read-back (ST.b-var {i = ()} _)
@@ -186,13 +186,13 @@ module OR {FS : FrameSemantics} (U : Univ) (wordOf : ∀ {b} → ⟦ b ⟧b → 
     where
       ln : length wa ≡ tsize A₁
       ln = trans (vw-len pa) (sym (tsize-wsz {FS} a))
-      ra = read-back a (∧-l {wordsS a} wt) st cf d pa (proj₁ (slots-++ wa wb sx)) (comb-l _ _ p) (wb ++ rest)
-      rb = read-back b (∧-r {wordsS a} wt) st cf (tsize A₁ + d) pb
+      ra = read-back a (∧-l {wordsA a} wt) st cf d pa (proj₁ (slots-++ wa wb sx)) (comb-l _ _ p) (wb ++ rest)
+      rb = read-back b (∧-r {wordsA a} wt) st cf (tsize A₁ + d) pb
              (subst (λ z → SlotsAt (LocState.stackMem st cf) (z + d) wb) ln (proj₂ (slots-++ wa wb sx)))
              (comb-r _ _ p) rest
 
   -- ★ the sigop's argument at its state decodes: its words do
-  arg-back : ∀ {A} (b : ST.Base ST.∅ₖ A) → wordsS b ≡ true → (fs : FlatState) (v : StoredValue FS) → ∀ {h} {x : MV ⌜ flatB b ⌝} {ws : List W}
+  arg-back : ∀ {A} (b : ST.Base ST.∅ₖ A) → wordsA b ≡ true → (fs : FlatState) (v : StoredValue FS) → ∀ {h} {x : MV ⌜ flatB b ⌝} {ws : List W}
            → VW h x ws → SlotsAt (slot fs) 0 ws
            → present (decode-at b (argV b fs 0 ws) (at-arg fs v)) ≡ true
            → present (decodeWs b ws) ≡ true
@@ -218,7 +218,7 @@ module OR {FS : FrameSemantics} (U : Univ) (wordOf : ∀ {b} → ⟦ b ⟧b → 
   -- ★★ a register-shaped sigop at its argument set, not halting there: its argument's words decode
   reg-in : ∀ {A B} (si : SigOpInfo A B) (fs : FlatState) (ws : List W) → ∀ {h} {x : MV ⌜ flatB (SigOpInfo.baseA si) ⌝}
          → VW h x ws → SlotsAt (slot fs) 0 ws
-         → pureS (effect si) ≡ true → wordsS (SigOpInfo.baseA si) ≡ true
+         → pureS (effect si) ≡ true → wordsA (SigOpInfo.baseA si) ≡ true
          → exec-sigop-halts si (at-arg fs (argV (SigOpInfo.baseA si) fs 0 ws)) ≡ false
          → present (decodeWs (SigOpInfo.baseA si) ws) ≡ true
   reg-in si fs ws px sx pe wt hf =
@@ -284,7 +284,7 @@ module OR {FS : FrameSemantics} (U : Univ) (wordOf : ∀ {b} → ⟦ b ⟧b → 
            → needOp s (length ws) (wsz ⌜ scod s ⌝) ≤ AllocState.frame-slots (Mem.alloc m)
            → VW (LocState.heapMem (Mem.loc m)) x ws
            → (∀ fs → LocState.ev-log (floc fs) ≡ LocState.ev-log (Mem.loc m) → OpValN (inMem (SigOpInfo.conB (Sig.info s))) s x y E fs)
-           → regShape s ≡ true → RegInV s ws
+           → pureW s ≡ true → RegInV s ws
     reg-ex s {x} {y} {E} ws m hm nd vx C rs =
       reg-in (Sig.info s) fs ws vx (Armed.a-slots A) (rs-pure s rs) (rs-words s rs)
         (proj₁ (R0 0 ws (vw-flat (sdom s) vx) (Armed.a-slots A)))
@@ -300,7 +300,7 @@ module OR {FS : FrameSemantics} (U : Univ) (wordOf : ∀ {b} → ⟦ b ⟧b → 
          → needOp s (length ws) (wsz ⌜ scod s ⌝) ≤ AllocState.frame-slots (Mem.alloc m)
          → VW (LocState.heapMem (Mem.loc m)) x ws
          → (∀ fs → LocState.ev-log (floc fs) ≡ LocState.ev-log (Mem.loc m) → OpValN (inMem (SigOpInfo.conB (Sig.info s))) s x y E fs)
-         → AnsExV s ws m × (regShape s ≡ true → RegInV s ws)
+         → AnsExV s ws m × (pureW s ≡ true → RegInV s ws)
   op-res s ws m hm nd vx C = ans-ex s ws m hm nd vx C , reg-ex s ws m hm nd vx C
 
   private
@@ -309,7 +309,7 @@ module OR {FS : FrameSemantics} (U : Univ) (wordOf : ∀ {b} → ⟦ b ⟧b → 
             → needOp (opSig s (just o)) (length ws) 1 ≤ AllocState.frame-slots (Mem.alloc m)
             → VW (LocState.heapMem (Mem.loc m)) x ws
             → (∀ fs → LocState.ev-log (floc fs) ≡ LocState.ev-log (Mem.loc m) → OpValM s (just o) x y E fs)
-            → regShape (opSig s (just o)) ≡ true → RegInV (opSig s (just o)) ws
+            → pureW (opSig s (just o)) ≡ true → RegInV (opSig s (just o)) ws
     cmp-reg s@(sig (mk-info' nm c (ST.b-* ST.b-Int ST.b-Int) bB)) o@(int-c op) ws m hm nd vx C rs =
       reg-in (Sig.info (opSig s (just o))) fs ws vx (Armed.a-slots A) (rs-pure (opSig s (just o)) rs) (rs-words (opSig s (just o)) rs)
         (proj₁ (C fs (Armed.a-log A) 0 ws (vw-flat (sdom s) vx) (Armed.a-slots A)))
@@ -329,5 +329,5 @@ module OR {FS : FrameSemantics} (U : Univ) (wordOf : ∀ {b} → ⟦ b ⟧b → 
           → needOp (opSig s (just o)) (length ws) 1 ≤ AllocState.frame-slots (Mem.alloc m)
           → VW (LocState.heapMem (Mem.loc m)) x ws
           → (∀ fs → LocState.ev-log (floc fs) ≡ LocState.ev-log (Mem.loc m) → OpValM s (just o) x y E fs)
-          → AnsExV (opSig s (just o)) ws m × (regShape (opSig s (just o)) ≡ true → RegInV (opSig s (just o)) ws)
+          → AnsExV (opSig s (just o)) ws m × (pureW (opSig s (just o)) ≡ true → RegInV (opSig s (just o)) ws)
   cmp-res s o ws m hm nd vx C = (λ ()) , cmp-reg s o ws m hm nd vx C

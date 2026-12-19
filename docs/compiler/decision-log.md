@@ -31376,3 +31376,62 @@ STILL OWED for arm 1 (the plan): the x86-64 `FlatSimulation` (`%r14` as the reco
 frame of 0 (D812's bare functions: `StepImageFacts.need-≤`; `NoPush.framed` deleted, it is false now). Broken before this
 work and off the x86-64 root: `Implementation`, `NoLeakFrees`, `StackBound`, the riscv64/x86-32 proofs. Checks: make agda
 on the edited modules (all exit 0 but `StepImageFacts` and the x86-64 `FlatSimulation`, the two owed). No Spec change.
+
+### D816 — Plan 0.159, arm 1 (list-sum) B: a word SigOp steps to its register value — the VCode semantics ran it through a frame a bare function does not have (2026-12-19)
+
+FOUND WHILE PROVING D812's FRAME OF 0. The VCode reference semantics (`VCode.Syntax.Step`) ran every SigOp through frame
+slots (`opRun`: `bufIn` writes the arguments to the frame, the abstract instruction reads them there, the answer is read
+back), and `Machine.FrameCoversCode`/`FitF` need the frame to cover that buffer. A bare function (D812) has a frame of 0,
+and list-sum's `+` is a register SigOp inside one: the VCode run at the emitted sizing (`frOf`) faults where the machine
+does not. So `Passes.Owed.pass-sim` (the lowering's run at its own frame `frL` is the emitted run at `frOf`) was FALSE for
+every bare function with a SigOp — a postulate on list-sum's path stating something false (the hazard `Passes.Owed`
+exists to narrow). Fix, in the semantics, as the machine does it: a WORD SigOp (`Step.pureW s = pureS (effect) ∧ wordsA
+(baseA) ∧ regA (kind conB)`: pure, its argument words, its answer a register's — the emitter's register shape without the
+arch's `inlOp`, `Emit.Op.Kinds.shape-eq`) steps to its register value `wAns` (= `rSigopVal … (decodeWs …)`, the
+`RegisterSigop.rAns` the emitter's register form computes), the memory untouched, or `faultM` if the argument does not
+decode (`wordRun`); `stepI (vop …)` runs `vopRun s ws r m = if pureW s then wordRun s ws m else opRun s ws r m`. `opRun`
+is unchanged, so is the compiler (`needC` still sizes buffers): no codegen change, no Spec change.
+
+The proofs over it: the emitter's register forms need only that the argument decodes (`RegD`, was `RegEx`, which needed
+the frame: `RegisterSigop`, `FusedLoad`, `CmpBranch`, `CompareTag`, `AssembleWords/Cmp/Lit`, `CmpSeg(Lit)`, `FusedTag`,
+`Segment.obsR` gone, its observation `refl`); a buffered emission of a word SigOp bridges by `Vop.WordOK` (from
+`RegEx` at the framed buffer: the same word, memory alike); the lowering's simulation at `frL` by `OpRun.op-runV`/
+`cmp-runV` (what `op-run`/`cmp-run` give, through `word-ex` = `RegisterResidue.RegExAt.regEx` at the lowering's frame —
+the compare block's SigOp answers an `Int`, a word SigOp too). Data once: `Trace.Residue`'s copies of the shape
+(`pureS`/`wordsS`/`regKS`/`regShape`, and its section 4 `RS`, a copy of `Kinds.shape-eq`) deleted for `Step`'s.
+
+### D817 — Plan 0.159, arm 1 (list-sum) B: D812's frame of 0, proved — the code's bound carries "no frame reached at a frame of 0" (2026-12-19)
+
+D812's bare function (frame 0, `Prog.bare = bareAt`) broke the emitter's simulation's frame facts: `FunP.bufit`/`slfit`
+asserted a buffer and slots inside the frame for every function (`StepImageFacts.need-≤` read it from `NoPush.framed`, false
+since D812, deleted). As decided in the plan: `Bounded.Fl h FR i = Bl h i × (FR ≡ 0 → frameless i ≡ true)` (`FunP.Bl`), so
+the `All Bl code` already threaded to every simulation gives "this instruction reaches the frame, so the frame is not 0";
+`FunP.bufit : Bl i → frameless i ≡ false → …` (`Compile.Bounds.framed-in` at the use sites: `Enter`'s passes over
+`saveIf`/the call, `Vop.vop-fr`/`vop-bf`, the jumps/returns/branches); `bareAt` checks the code as emitted (its buffer
+`bufOf f`, frame 0) and every colour a register, `(proj₂ (allocOf f) ⊔ (1 ∸ k)) ≤ᵇ k` — the clamped bound the slot test
+reads, so for `k = 0` (no target) a bare function has no slot colour either; for every target `k ≥ 1` it is D812's test,
+the code unchanged. `ImageBounds.bare-of` (a frame of 0 is a bare function's), `rest-bare`/`body-bare` (its code past the
+entry is the list `bareAt` checked), `Bounded.fl-zip`; `StepImageFacts.funP`: `bufit` by `framed-nb`, `slfit` by
+`slfit-of` (a bare function's colours are registers, `bare-cols`), `belB`/`belE` over `Fl`. `StepImageFacts`'
+`calleeOfE` brought to D814's entry (`argsInRegs`, `regsToNames … argBase`). FOUND BY THE PROOF (`Image.FreeLeaves.rnd`, the
+entry alignment): D812 made bare any function whose code reaches no frame, but `frameless` admits a tail call
+(`c-call-top`), so a bare function could tail-call one that is not free, and every entry of a function that is not free
+keeps the stack aligned by its rounded frame (plan 0.111). The frame of 0 is now for a FREE function only (`Prog.bare f =
+free (name f) ∧ bareAt f`): rounding exists for functions that reach an external call, and a bare one is exactly one whose
+frame need not be rounded. list-sum's loops reach no external call: free, bare as before (to be confirmed by the asm diff
+at the arm's bench compare; a change, if any, for approval at the master merge). No Spec change.
+
+### D818 — Plan 0.159, arm 1 (list-sum) B: x86-64's record head in `%r14`, its correspondence — the arch names the record word it keeps in a register (2026-12-19)
+
+D813 emits record word 3 (the pool's list head, `AllocExpand.head-word 0`) as `%r14` on x86-64 (`AbstractToX86.recOf`):
+its loads and stores are register moves, `l-link` one move. The abstract and flat machines keep the head in the record
+(unchanged), so the correspondence says where the arch keeps it. An arch fact, so a parameter the arch supplies
+(`RegRoles`): `hd-on : Bool` (the arch keeps a record word in a register) and `hd-word : ℕ` (which), the register a
+ROLE, `role-hd` (`Realised role-hd = T hd-on`), so every role write already proves it untouched (`SetsRole.off-role`,
+the arch's `Distinct` check now covers it: x86-64's `%r14` is out of `gp-order`, D813). x86-32 and riscv64: `hd-on =
+false`, nothing changes for them. `FlatCorr`: `head-eq` (with `hd-on`, a written head word's encoding is in the role's
+register) and `heap-eq` for every written cell but that one (`InMem`, vacuous when `hd-on` is false); `rdead-def`
+likewise (a dead head word is whatever the register holds). The record is never reached through a pointer: every
+pointer is in bounds of its block (`FlatPtrBounds`), and block 0, the record, has size 0 (the entry's sizes are all 0,
+an allocation sizes the fresh block, `next-heap-ref ≥ 1`), so a pointer's cell is never the head word. No codegen
+change, no Spec change.

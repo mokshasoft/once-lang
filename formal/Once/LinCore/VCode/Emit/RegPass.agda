@@ -41,6 +41,8 @@ open import Once.CCC.Machine.Locations using (AtStack; AtDynamic)
 open import Once.LinCore.Core.FlatTypes using (Lit)
 
 open import Once.LinCore.VCode.Compile.Slot using (slot; slot-above)
+open import Once.LinCore.VCode.Compile.Bounds using (frameless; fr-++ˡ; fr-if)
+open import Data.Bool.ListAction using (all)
 
 module Once.LinCore.VCode.Emit.RegPass (fmt : TargetNum) {FS : FrameSemantics} where
 
@@ -141,7 +143,7 @@ module RegStep (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : R
   open Sets {FlatState} {StoredValue FS} rdC col using (setsE; sets-step)
   module E = Once.LinCore.VCode.Compile.Emit.Emit fmt ldConst k ro
   open E using (lr; ls; eqLoc; movesL; pmSeq; pmOK; backL; stepB; tgtOf; srcOf; tmpL; allM; inMs; rdOK; loOK; isLo)
-  open E.InFun owner B fb col us using (toRegsP; fromRegsP; dropSame; bufPairs; regPairs; namesToRegs; regsToNames; locOf; toBuf; fromBuf)
+  open E.InFun owner B fb col us using (toRegsP; fromRegsP; dropSame; bufPairs; regPairs; namesToRegs; regsToNames; locOf; toBuf; fromBuf; toSlot; inReg)
   private
     module PM = PMove ldConst k ro B
   open JumpStep ldConst k ro B owner fb col us using (rd-mem; PVal; bindAll)
@@ -355,15 +357,30 @@ module RegStep (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : R
   fitR-at a o n le z (i , _ , lt , e) = subst (λ y → PM.FitsL y a) (sym e) (tb _ (Data.Nat.Properties.<⇒<ᵇ (Data.Nat.Properties.<-≤-trans lt le)))
 
   -- every location of the checked sequence fits
-  fitTRg : ∀ (fs : FlatState) o ns → (∀ n → FitsC (col n) fs) → (0 <ᵇ AllocState.frame-slots (falloc fs)) ≡ true
+  -- D812: a pass's pairs end (`toRegsP`) or start (`fromRegsP`) in a register, so its breaker is `Output`: the
+  -- checked sequence reaches no slot (a bare function has none)
+  tmp-to : ∀ s j ms → tmpL ((s , lr j) ∷ ms) ≡ tmpL ms
+  tmp-to (lr _) j ms = refl
+  tmp-to (ls _) j ms = refl
+  tmp-to E.lo   j ms = refl
+
+  tmpT : ∀ j ns → tmpL (toRegsP j ns) ≡ E.lo
+  tmpT j []       = refl
+  tmpT j (n ∷ ns) = trans (tmp-to (locOf n) j (toRegsP (suc j) ns)) (tmpT (suc j) ns)
+
+  tmpF : ∀ j rs → tmpL (fromRegsP j rs) ≡ E.lo
+  tmpF j []       = refl
+  tmpF j (n ∷ rs) = tmpF (suc j) rs
+
+  fitTRg : ∀ (fs : FlatState) o ns → (∀ n → FitsC (col n) fs)
          → o + length ns ≤ k → k ≤ gpN → ∀ z b₁ b₂ b₃ → eqLoc z (tmpL (alT o ns)) ≡ b₁ → srcOf z (alT o ns) ≡ b₂ → tgtOf z (alT o ns) ≡ b₃
          → b₁ ∨ (b₂ ∨ b₃) ≡ true → PM.FitsL z (falloc fs)
-  fitTRg fs o ns F t0 lk kg z true  b₂ b₃ e₁ e₂ e₃ c =
-    subst (λ y → PM.FitsL y (falloc fs)) (sym (PM.eqLoc-eq z (tmpL (alT o ns)) e₁)) (PM.brk-fits (alT o ns) (falloc fs) t0)
-  fitTRg fs o ns F t0 lk kg z false true b₃ e₁ e₂ e₃ c = fitN-at (falloc fs) ns F z (srcTR z o ns e₂)
-  fitTRg fs o ns F t0 lk kg z false false true e₁ e₂ e₃ c =
+  fitTRg fs o ns F lk kg z true  b₂ b₃ e₁ e₂ e₃ c =
+    subst (λ y → PM.FitsL y (falloc fs)) (sym (trans (PM.eqLoc-eq z (tmpL (alT o ns)) e₁) (tmpT o ns))) tt
+  fitTRg fs o ns F lk kg z false true b₃ e₁ e₂ e₃ c = fitN-at (falloc fs) ns F z (srcTR z o ns e₂)
+  fitTRg fs o ns F lk kg z false false true e₁ e₂ e₃ c =
     fitR-at (falloc fs) o (length ns) (Data.Nat.Properties.≤-trans lk kg) z (tgtTR z o ns e₃)
-  fitTRg fs o ns F t0 lk kg z false false false e₁ e₂ e₃ ()
+  fitTRg fs o ns F lk kg z false false false e₁ e₂ e₃ ()
 
   -- each source of the checked sequence holds its name's word
   ddTR-at : ∀ (fs : FlatState) ns ws → Rd fs ns ws → ∀ z → InN ns z → Σ W λ x → PM.rdL fs z ≡ just x
@@ -385,13 +402,13 @@ module RegStep (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : R
                          (subst (λ x → o + x ≤ c) (sym (len-rd fs ns ws r)) le) }
 
   toRegs-seq : ∀ o ns ws m fs → (R : MemRel B m fs) → (h : LocState.halted (floc fs) ≡ false) → (∀ n → FitsC (col n) fs)
-             → (0 <ᵇ AllocState.frame-slots (falloc fs)) ≡ true → o + length ns ≤ k → k ≤ gpN → Rd fs ns ws
+             → o + length ns ≤ k → k ≤ gpN → Rd fs ns ws
              → (ok : pmOK (alT o ns) (qT o ns) ≡ true) → ToRegs m fs (runS (movesL (qT o ns)) fs) o ws
-  toRegs-seq o ns ws m fs R h F t0 lk kg r ok =
+  toRegs-seq o ns ws m fs R h F lk kg r ok =
     toRegs-seqP o ns ws m fs r ok
       (PM.mvSeq (isLo (tmpL (alT o ns))) (qT o ns) (alT o ns) m fs (PM.rdL fs) (λ y → y) R h
          (PM.allF (alT o ns) (qT o ns) (falloc fs)
-            (λ z c → fitTRg fs o ns F t0 lk kg z (eqLoc z (tmpL (alT o ns))) (srcOf z (alT o ns)) (tgtOf z (alT o ns)) refl refl refl c)
+            (λ z c → fitTRg fs o ns F lk kg z (eqLoc z (tmpL (alT o ns))) (srcOf z (alT o ns)) (tgtOf z (alT o ns)) refl refl refl c)
             (c4 (alT o ns) (qT o ns) ok))
          (λ y _ → refl) (ddTR fs o ns ws r) (c3 (alT o ns) (qT o ns) ok) (c5 (alT o ns) (qT o ns) ok))
 
@@ -477,28 +494,36 @@ module RegStep (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : R
          (rdOK-buf (λ y → y) o 0 (length ns) (bufPairs o 0 (length ns)) (λ _ → refl) (src-buf o 0 (length ns)))
          (loOK-buf o 0 (length ns)))
 
+  -- D812: the buffer's code reaches the frame (a pass that fails the check has a name, so a slot to write)
+  toBuf-fr : ∀ o ns → pmOK (alT o ns) (qT o ns) ≡ false → all frameless (namesToRegs o ns) ≡ false
+  toBuf-fr o []       ()
+  toBuf-fr o (n ∷ ns) nk =
+    subst (λ b → all frameless (if b then movesL (qT o (n ∷ ns)) else (toBuf 0 (n ∷ ns) ++ movesL (bufPairs o 0 (length (n ∷ ns))))) ≡ false) (sym nk)
+      (fr-++ˡ (toBuf 0 (n ∷ ns)) _ (fr-++ˡ (toSlot n 0) (toBuf 1 ns) (fr-if (inReg n) refl refl)))
+
   toRegs-buf : ∀ o ns ws m fs → (R : MemRel B m fs) → (h : LocState.halted (floc fs) ≡ false) → (∀ n → FitsC (col n) fs)
              → (∀ j′ → j′ < suc B → (j′ <ᵇ AllocState.frame-slots (falloc fs)) ≡ true)
              → length ns ≤ B → o + length ns ≤ k → k ≤ gpN → Rd fs ns ws
              → ToRegs m fs (runS (toBuf 0 ns ++ movesL (bufPairs o 0 (length ns))) fs) o ws
   toRegs-buf o ns ws m fs R h F bf lB lk kg r =
-    toRegs-bufW o ns ws m fs lB lk kg bf (len-rd fs ns ws r) (toBuf-core 0 ns ws m fs R h F bf (Data.Nat.Properties.≤-trans lB (Data.Nat.Properties.n≤1+n B)) r)
+    toRegs-bufW o ns ws m fs lB lk kg bf (len-rd fs ns ws r) (toBuf-core 0 ns ws m fs R h F (λ j′ lt → bf j′ (Data.Nat.Properties.<-≤-trans lt (Data.Nat.Properties.≤-trans lB (Data.Nat.Properties.n≤1+n B)))) (Data.Nat.Properties.≤-trans lB (Data.Nat.Properties.n≤1+n B)) r)
 
   toRegs-case : ∀ o ns ws m fs → (R : MemRel B m fs) → (h : LocState.halted (floc fs) ≡ false) → (∀ n → FitsC (col n) fs)
-              → (∀ j′ → j′ < suc B → (j′ <ᵇ AllocState.frame-slots (falloc fs)) ≡ true)
+              → (pmOK (alT o ns) (qT o ns) ≡ false → (∀ j′ → j′ < suc B → (j′ <ᵇ AllocState.frame-slots (falloc fs)) ≡ true))
               → length ns ≤ B → o + length ns ≤ k → k ≤ gpN → Rd fs ns ws
               → ∀ c → pmOK (alT o ns) (qT o ns) ≡ c
               → ToRegs m fs (runS (if c then movesL (qT o ns) else (toBuf 0 ns ++ movesL (bufPairs o 0 (length ns)))) fs) o ws
-  toRegs-case o ns ws m fs R h F bf lB lk kg r true  ok = toRegs-seq o ns ws m fs R h F (bf 0 (Data.Nat.s≤s Data.Nat.z≤n)) lk kg r ok
-  toRegs-case o ns ws m fs R h F bf lB lk kg r false _  = toRegs-buf o ns ws m fs R h F bf lB lk kg r
+  toRegs-case o ns ws m fs R h F bf lB lk kg r true  ok = toRegs-seq o ns ws m fs R h F lk kg r ok
+  toRegs-case o ns ws m fs R h F bf lB lk kg r false nk = toRegs-buf o ns ws m fs R h F (bf nk) lB lk kg r
 
   -- ★ `namesToRegs o`: `Gp (o + j)` holds the `j`-th name's word, every colour past them kept (D814: `o` is `argBase`
   -- for a call's arguments, 0 for a return's results)
+  -- (D812: the buffer only where the code reaches the frame — a bare function's code does not)
   toRegs-core : ∀ o ns ws m fs → MemRel B m fs → LocState.halted (floc fs) ≡ false → (∀ n → FitsC (col n) fs)
-              → (∀ j′ → j′ < suc B → (j′ <ᵇ AllocState.frame-slots (falloc fs)) ≡ true)
+              → (all frameless (namesToRegs o ns) ≡ false → (∀ j′ → j′ < suc B → (j′ <ᵇ AllocState.frame-slots (falloc fs)) ≡ true))
               → length ns ≤ B → o + length ns ≤ k → k ≤ gpN → Rd fs ns ws
               → ToRegs m fs (runS (namesToRegs o ns) fs) o ws
-  toRegs-core o ns ws m fs R h F bf lB lk kg r = toRegs-case o ns ws m fs R h F bf lB lk kg r (pmOK (alT o ns) (qT o ns)) refl
+  toRegs-core o ns ws m fs R h F bf lB lk kg r = toRegs-case o ns ws m fs R h F (λ nk → bf (toBuf-fr o ns nk)) lB lk kg r (pmOK (alT o ns) (qT o ns)) refl
 
   ----------------------------------------------------------------------
   -- ★★ REGISTERS INTO NAMES
@@ -608,14 +633,14 @@ module RegStep (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : R
                (trans (cong (PM.rdL fs) (PM.eqLoc-eq (backL q (locOf r)) (lr j) (∧-l (eqLoc (backL q (locOf r)) (lr j)) c))) h)))
     , pvQ fs fs′ q out val (suc j) rs ws H (∧-r (eqLoc (backL q (locOf r)) (lr j)) c)
 
-  fitFRg : ∀ (fs : FlatState) o rs → (∀ n → FitsC (col n) fs) → (0 <ᵇ AllocState.frame-slots (falloc fs)) ≡ true
+  fitFRg : ∀ (fs : FlatState) o rs → (∀ n → FitsC (col n) fs)
          → o + length rs ≤ k → k ≤ gpN → ∀ z b₁ b₂ b₃ → eqLoc z (tmpL (alF o rs)) ≡ b₁ → srcOf z (alF o rs) ≡ b₂ → tgtOf z (alF o rs) ≡ b₃
          → b₁ ∨ (b₂ ∨ b₃) ≡ true → PM.FitsL z (falloc fs)
-  fitFRg fs o rs F t0 lk kg z true  b₂ b₃ e₁ e₂ e₃ c = subst (λ y → PM.FitsL y (falloc fs)) (sym (PM.eqLoc-eq z (tmpL (alF o rs)) e₁)) (PM.brk-fits (alF o rs) (falloc fs) t0)
-  fitFRg fs o rs F t0 lk kg z false true b₃ e₁ e₂ e₃ c =
+  fitFRg fs o rs F lk kg z true  b₂ b₃ e₁ e₂ e₃ c = subst (λ y → PM.FitsL y (falloc fs)) (sym (trans (PM.eqLoc-eq z (tmpL (alF o rs)) e₁) (tmpF o rs))) tt
+  fitFRg fs o rs F lk kg z false true b₃ e₁ e₂ e₃ c =
     fitR-at (falloc fs) o (length rs) (Data.Nat.Properties.≤-trans lk kg) z (srcFR z o rs e₂)
-  fitFRg fs o rs F t0 lk kg z false false true e₁ e₂ e₃ c = fitN-at (falloc fs) rs F z (tgtFR z o rs e₃)
-  fitFRg fs o rs F t0 lk kg z false false false e₁ e₂ e₃ ()
+  fitFRg fs o rs F lk kg z false false true e₁ e₂ e₃ c = fitN-at (falloc fs) rs F z (tgtFR z o rs e₃)
+  fitFRg fs o rs F lk kg z false false false e₁ e₂ e₃ ()
 
   SepO : List ℕ → List ℕ → Set
   SepO out rs = ∀ n → memN n out ≡ true → memN n rs ≡ false → ∀ d → memN d rs ≡ true → col n ≢ col d
@@ -665,14 +690,14 @@ module RegStep (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : R
                 (nmA-at o rs out fs (runS (movesL (qF o rs)) fs) e Lin (qF o rs) (PM.PostS.val PS) (c2 (alF o rs) (qF o rs) ok) nm live sepO) }
 
   fromRegs-seq : ∀ o rs ws m fs (e : ℕ → Maybe W) Lin out → (R : MemRel B m fs) → (h : LocState.halted (floc fs) ≡ false)
-               → (∀ n → FitsC (col n) fs) → (0 <ᵇ AllocState.frame-slots (falloc fs)) ≡ true → o + length rs ≤ k → k ≤ gpN
+               → (∀ n → FitsC (col n) fs) → o + length rs ≤ k → k ≤ gpN
                → length rs ≡ length ws → RegsHold fs o ws → NamesAt e fs Lin → LiveR out rs Lin → SepO out rs
                → (ok : pmOK (alF o rs) (qF o rs) ≡ true) → FromRegs m fs (runS (movesL (qF o rs)) fs) e rs ws out
-  fromRegs-seq o rs ws m fs e Lin out R h F t0 lk kg lw H nm live sepO ok =
+  fromRegs-seq o rs ws m fs e Lin out R h F lk kg lw H nm live sepO ok =
     fromRegs-seqP o rs ws m fs e Lin out lw H nm live sepO ok
       (PM.mvSeq (isLo (tmpL (alF o rs))) (qF o rs) (alF o rs) m fs (PM.rdL fs) (λ y → y) R h
          (PM.allF (alF o rs) (qF o rs) (falloc fs)
-            (λ z c → fitFRg fs o rs F t0 lk kg z (eqLoc z (tmpL (alF o rs))) (srcOf z (alF o rs)) (tgtOf z (alF o rs)) refl refl refl c)
+            (λ z c → fitFRg fs o rs F lk kg z (eqLoc z (tmpL (alF o rs))) (srcOf z (alF o rs)) (tgtOf z (alF o rs)) refl refl refl c)
             (c4 (alF o rs) (qF o rs) ok))
          (λ y _ → refl) (λ z sz → ddR-at fs o ws (length rs) lw H z (srcFR z o rs sz)) (c3 (alF o rs) (qF o rs) ok) (c5 (alF o rs) (qF o rs) ok))
 
@@ -718,11 +743,18 @@ module RegStep (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : R
     fromRegs-bufF o rs ws m fs e Lin out nm live sepO sepD (keepR fs (Fb o rs fs) o (length rs) lB (PM.PostS.val PS)) (PM.PostS.alloc PS)
       (fromBuf-core rs ws 0 m (Fb o rs fs) lw (PM.PostS.rel PS) (PM.PostS.runs PS)
          (λ n → fits-al {fs} {Fb o rs fs} (col n) (PM.PostS.alloc PS) (F n))
-         (λ j′ lt → subst (λ a → (j′ <ᵇ AllocState.frame-slots a) ≡ true) (sym (PM.PostS.alloc PS)) (bf j′ lt))
+         (λ j′ lt → subst (λ a → (j′ <ᵇ AllocState.frame-slots a) ≡ true) (sym (PM.PostS.alloc PS))
+                       (bf j′ (Data.Nat.Properties.<-≤-trans lt (subst (_≤ suc B) lw (Data.Nat.Properties.≤-trans lB (Data.Nat.Properties.n≤1+n B))))))
          (subst (_≤ suc B) lw (Data.Nat.Properties.≤-trans lB (Data.Nat.Properties.n≤1+n B)))
          (holdsR fs (Fb o rs fs) (regPairs o 0 (length rs)) o (length rs) (PM.PostS.val PS)
                  (λ i lt → back-reg-in o 0 (length rs) i Data.Nat.z≤n lt) 0 ws (Data.Nat.Properties.≤-reflexive (sym lw))
                  (subst (λ x → RegsHold fs x ws) (sym (Data.Nat.Properties.+-identityʳ o)) H)))
+
+  -- D812: the buffer's code reaches the frame (a pass that fails the check has a name, so a slot to read)
+  fromBuf-fr : ∀ o rs → pmOK (alF o rs) (qF o rs) ≡ false → all frameless (regsToNames o rs) ≡ false
+  fromBuf-fr o []       ()
+  fromBuf-fr o (n ∷ rs) nk =
+    subst (λ b → all frameless (if b then movesL (qF o (n ∷ rs)) else (movesL (regPairs o 0 (length (n ∷ rs))) ++ fromBuf 0 (n ∷ rs))) ≡ false) (sym nk) refl
 
   fromRegs-buf : ∀ o rs ws m fs (e : ℕ → Maybe W) Lin out → (R : MemRel B m fs) → (h : LocState.halted (floc fs) ≡ false)
                → (∀ n → FitsC (col n) fs) → (∀ j′ → j′ < suc B → (j′ <ᵇ AllocState.frame-slots (falloc fs)) ≡ true)
@@ -738,7 +770,7 @@ module RegStep (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : R
          (loOK-reg o 0 (length rs)))
 
   fromRegs-case : ∀ o rs ws m fs (e : ℕ → Maybe W) Lin out → (R : MemRel B m fs) → (h : LocState.halted (floc fs) ≡ false)
-                → (∀ n → FitsC (col n) fs) → (∀ j′ → j′ < suc B → (j′ <ᵇ AllocState.frame-slots (falloc fs)) ≡ true)
+                → (∀ n → FitsC (col n) fs) → (pmOK (alF o rs) (qF o rs) ≡ false → (∀ j′ → j′ < suc B → (j′ <ᵇ AllocState.frame-slots (falloc fs)) ≡ true))
                 → length rs ≤ B → o + length rs ≤ k → k ≤ gpN
                 → length rs ≡ length ws → RegsHold fs o ws → NamesAt e fs Lin
                 → (∀ n → memN n out ≡ true → memN n rs ≡ false → memN n Lin ≡ true)
@@ -747,13 +779,13 @@ module RegStep (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : R
                 → ∀ c → pmOK (alF o rs) (qF o rs) ≡ c
                 → FromRegs m fs (runS (if c then movesL (qF o rs) else (movesL (regPairs o 0 (length rs)) ++ fromBuf 0 rs)) fs) e rs ws out
   fromRegs-case o rs ws m fs e Lin out R h F bf lB lk kg lw H nm live sepO sepD true  ok =
-    fromRegs-seq o rs ws m fs e Lin out R h F (bf 0 (Data.Nat.s≤s Data.Nat.z≤n)) lk kg lw H nm live sepO ok
-  fromRegs-case o rs ws m fs e Lin out R h F bf lB lk kg lw H nm live sepO sepD false _ =
-    fromRegs-buf o rs ws m fs e Lin out R h F bf lB lk kg lw H nm live sepO sepD
+    fromRegs-seq o rs ws m fs e Lin out R h F lk kg lw H nm live sepO ok
+  fromRegs-case o rs ws m fs e Lin out R h F bf lB lk kg lw H nm live sepO sepD false nk =
+    fromRegs-buf o rs ws m fs e Lin out R h F (bf nk) lB lk kg lw H nm live sepO sepD
 
   -- ★ `regsToNames`: from registers holding `ws`, the names bound, every other live name kept
   fromRegs-core : ∀ o rs ws m fs (e : ℕ → Maybe W) Lin out → MemRel B m fs → LocState.halted (floc fs) ≡ false
-                → (∀ n → FitsC (col n) fs) → (∀ j′ → j′ < suc B → (j′ <ᵇ AllocState.frame-slots (falloc fs)) ≡ true)
+                → (∀ n → FitsC (col n) fs) → (all frameless (regsToNames o rs) ≡ false → (∀ j′ → j′ < suc B → (j′ <ᵇ AllocState.frame-slots (falloc fs)) ≡ true))
                 → length rs ≤ B → o + length rs ≤ k → k ≤ gpN
                 → length rs ≡ length ws → RegsHold fs o ws → NamesAt e fs Lin
                 → (∀ n → memN n out ≡ true → memN n rs ≡ false → memN n Lin ≡ true)
@@ -761,7 +793,7 @@ module RegStep (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : R
                 → (∀ d d′ → memN d rs ≡ true → memN d′ rs ≡ true → d′ ≢ d → col d′ ≢ col d)
                 → FromRegs m fs (runS (regsToNames o rs) fs) e rs ws out
   fromRegs-core o rs ws m fs e Lin out R h F bf lB lk kg lw H nm live sepO sepD =
-    fromRegs-case o rs ws m fs e Lin out R h F bf lB lk kg lw H nm live sepO sepD (pmOK (alF o rs) (qF o rs)) refl
+    fromRegs-case o rs ws m fs e Lin out R h F (λ nk → bf (fromBuf-fr o rs nk)) lB lk kg lw H nm live sepO sepD (pmOK (alF o rs) (qF o rs)) refl
 
   ----------------------------------------------------------------------
   -- ★ the forms: loads and stores, into the current frame (never its slot `B`)

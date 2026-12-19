@@ -23,7 +23,7 @@ open import Data.List.Relation.Unary.All.Properties using (++⁻ʳ)
 open import Data.Maybe.Base using (just)
 open import Data.Product.Base using (_×_; _,_; proj₁; proj₂)
 open import Relation.Nullary using (does)
-open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; subst)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; subst; subst₂; trans; sym; cong)
 open import Once.Spec.Name using (CanonicalName)
 open import Once.CCC.Label using (EntryId; _≟ᴱ_)
 open import Once.CCC.Machine.SMCore
@@ -37,15 +37,16 @@ import Once.LinCore.VCode.Compile.Emit
 import Once.LinCore.VCode.Compile.Bounds
 import Once.LinCore.VCode.Compile.High
 import Once.LinCore.VCode.Compile.Alloc
+import Once.LinCore.VCode.Compile.FrameSize
 import Data.Bool.ListAction
-open import Data.Empty using (⊥)
+open import Data.Empty using (⊥; ⊥-elim)
 open import Data.Sum.Base using (_⊎_; inj₁; inj₂)
 
 module ImageHeld (ldConst : ∀ {b} → Lit b → AbstractInstr) (ld : LdC ldConst) (k : ℕ) (ro : RegOps) (H : CanonicalName → ℕ) (free : EntryId → Bool)
                  (fr : VFun ℕ → ℕ) (sclob : FrameSemantics.fs-sclob FS ≤ RegOps.sig-clob ro) where
-  open Once.LinCore.VCode.Compile.Emit.Emit fmt ldConst k ro using (inRegsN; retsF; saveIf; bufOf; usesF; module InFun)
-  open Once.LinCore.VCode.Compile.Emit.EmitAt fmt ldConst k ro H using (colOf)
-  open Once.LinCore.VCode.Compile.Emit.EmitAt.Prog fmt ldConst k ro H free using (funC; funsC; progC; frOf)
+  open Once.LinCore.VCode.Compile.Emit.Emit fmt ldConst k ro using (inRegsN; argsInRegs; retsF; saveIf; bufOf; usesF; module InFun)
+  open Once.LinCore.VCode.Compile.Emit.EmitAt fmt ldConst k ro H using (colOf; allocOf; bareAt)
+  open Once.LinCore.VCode.Compile.Emit.EmitAt.Prog fmt ldConst k ro H free using (funC; funsC; progC; frOf; alignOf; bare)
   open Once.LinCore.VCode.Compile.Bounds.Held H k using (boundE; heldT; instrᵇ; enter)
   open Once.LinCore.VCode.Emit.BoundsHeld.Sound {FS} H k (RegOps.sig-clob ro) sclob using (held-run; held-past)
   open Once.LinCore.VCode.Emit.ImageFacts.Entries fmt {FS} ldConst ld k ro H free fr using (bodyNE; restNE)
@@ -73,6 +74,67 @@ module ImageHeld (ldConst : ∀ {b} → Lit b → AbstractInstr) (ld : LdC ldCon
     -- past one instruction
     tl : ∀ h i t → heldT cs h (i ∷ t) ≡ true → heldT cs (enter h i) t ≡ true
     tl h i t = ∧-r ((k Data.Nat.≤ᵇ enter h i) ∨ instrᵇ cs (enter h i) i)
+
+  ----------------------------------------------------------------------
+  -- ★ (D812) A FRAME OF 0 is a bare function's (`Prog.bare`): its code past the entry, the code `bareAt` checked,
+  -- reaches no frame, and its colours are registers
+  ----------------------------------------------------------------------
+
+  private
+    no-suc : ∀ {n} → Data.Nat.suc n ≤ 0 → ⊥
+    no-suc ()
+
+    Fz : AbstractInstr → Set
+    Fz i = Once.LinCore.VCode.Compile.Bounds.frameless i ≡ true
+
+    -- the code past the entry, at a frame `φ` and the two choices the entry makes
+    restB : VFun ℕ → Bool → Bool → ℕ → AbstractTrace
+    restB f r a φ = saveIf r (bufOf f)
+                  ++ ((if a then InFun.regsToNames (VFun.name f) (bufOf f) φ (colOf f) [] (Once.LinCore.VCode.Compile.Alloc.argBase fmt) (VFun.params f)
+                       else InFun.paramsIn (VFun.name f) (bufOf f) φ (colOf f) [] 0 (VFun.params f))
+                  ++ InFun.bodyC (VFun.name f) (bufOf f) φ (colOf f) (usesF f) f)
+
+  bare-of : ∀ f → frOf f ≡ 0 → bare f ≡ true
+  bare-of f z = go (bare f) refl
+    where
+      need : ℕ
+      need = Data.Nat.suc (bufOf f) Data.Nat.+ ((proj₂ (allocOf f) Data.Nat.⊔ (1 Data.Nat.∸ k)) Data.Nat.∸ k)
+      full : ℕ
+      full = Once.LinCore.VCode.Compile.FrameSize.round (alignOf f) (VFun.retw f) need
+      go : ∀ b → bare f ≡ b → bare f ≡ true
+      go true  d = d
+      go false d = ⊥-elim (no-suc (subst (need ≤_) (trans (sym (cong (λ b → if b then 0 else full) d)) z)
+                                                   (Once.LinCore.VCode.Compile.FrameSize.round-≥ (alignOf f) (VFun.retw f) need)))
+
+  bare-at : ∀ f → bare f ≡ true → bareAt f ≡ true
+  bare-at f q = ∧-r (free (VFun.name f)) q
+
+  bare-rets : ∀ f → bareAt f ≡ true → inRegsN (retsF f) ≡ true
+  bare-rets f q = ∧-l (inRegsN (retsF f)) q
+
+  bare-args : ∀ f → bareAt f ≡ true → argsInRegs (Data.List.Base.length (VFun.params f)) ≡ true
+  bare-args f q = ∧-l (argsInRegs (Data.List.Base.length (VFun.params f))) (∧-r (inRegsN (retsF f)) q)
+
+  bare-cols : ∀ f → bareAt f ≡ true → ((proj₂ (allocOf f) Data.Nat.⊔ (1 Data.Nat.∸ k)) Data.Nat.≤ᵇ k) ≡ true
+  bare-cols f q = ∧-l ((proj₂ (allocOf f) Data.Nat.⊔ (1 Data.Nat.∸ k)) Data.Nat.≤ᵇ k)
+                      (∧-r (argsInRegs (Data.List.Base.length (VFun.params f))) (∧-r (inRegsN (retsF f)) q))
+
+  rest-bare : ∀ f → frOf f ≡ 0 → All Fz (rest f)
+  rest-bare f z =
+    subst (λ φ → All Fz (restB f (inRegsN (retsF f)) (argsInRegs (Data.List.Base.length (VFun.params f))) φ)) (sym z)
+      (subst₂ (λ r a → All Fz (restB f r a 0)) (sym (bare-rets f q)) (sym (bare-args f q))
+        (Once.LinCore.VCode.Compile.Bounds.frameless-all _
+          (∧-r ((proj₂ (allocOf f) Data.Nat.⊔ (1 Data.Nat.∸ k)) Data.Nat.≤ᵇ k)
+            (∧-r (argsInRegs (Data.List.Base.length (VFun.params f))) (∧-r (inRegsN (retsF f)) q)))))
+    where
+      q = bare-at f (bare-of f z)
+
+  body-bare : ∀ f → frOf f ≡ 0 → All Fz (body f)
+  body-bare f z =
+    ++⁻ʳ (if argsInRegs (Data.List.Base.length (VFun.params f))
+          then InFun.regsToNames (VFun.name f) (bufOf f) (frOf f) (colOf f) [] (Once.LinCore.VCode.Compile.Alloc.argBase fmt) (VFun.params f)
+          else InFun.paramsIn (VFun.name f) (bufOf f) (frOf f) (colOf f) [] 0 (VFun.params f))
+      (++⁻ʳ (saveIf (inRegsN (retsF f)) (bufOf f)) (rest-bare f z))
 
   -- ★ the functions: the one `findFn` finds
   funs-held : ∀ h fs q {F} → heldT cs h (funsC fs) ≡ true → findFn fs q ≡ just F → Within F (rest F)

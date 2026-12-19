@@ -84,7 +84,7 @@ module Segments {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractI
   open Calls {FS} ldConst fr VP k ro H image using (FunP; module FunP; module Top; chain-inv)
   open Rel {FS} ldConst using (module MemRel)
   open Assemble {FS} ldConst fr VP k ro H image
-  open AssembleOp {FS} ldConst fr VP k ro H image using (step-vop; step-vopR; step-fused; regX; module CVS; module CRS; module CFz; module CL; module CRX)
+  open AssembleOp {FS} ldConst fr VP k ro H image using (step-vop; step-vopR; step-fused; module CVS; module CRS; module CFz; module CL; module CRX)
   open AssembleBrt {FS} ldConst fr VP k ro H image using (step-brt; step-leave; module CBK)
   open CmpSegJ {FS} ldConst fr VP k ro H image using (module CmpSeg; RShape)
   open AssembleCall {FS} ldConst fr VP k ro H image using (step-vcall; step-vcallc; Cross; module CC)
@@ -250,10 +250,6 @@ module Segments {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractI
   qt2 s₁ s₂ ob (suc i) (s≤s ())
 
   -- the register SigOp keeps what is observed (over an abstract memory: at a segment's own state 14 s)
-  obsR : ∀ s ws (m : Mem) → RegAns.RegEx ldConst s ws m
-       → Obs {FS} ldConst fr (Mem.loc m) ≡ Obs {FS} ldConst fr (Mem.loc (proj₂ (Step.opRun {FS} {ℕ} Data.Nat._≟_ ldConst s ws 1 m)))
-  obsR s ws m X = sym (cong₂ _,_ (RegAns.RegEx.r-hlt X) (cong₂ _,_ (cong₂ _,_ (RegAns.RegEx.r-lft X) (RegAns.RegEx.r-flt X)) (RegAns.RegEx.r-log X)))
-
   -- ★ two straight VCode steps, the second one's end observed as its start: a segment
   seg2 : ∀ {σ τ₁ τ₂ : VState} {fs} → stepS VP σ ≡ τ₁ → stepS VP τ₁ ≡ τ₂
        → Obs {FS} ldConst fr (locOf {FS} ldConst fr τ₁) ≡ Obs {FS} ldConst fr (locOf {FS} ldConst fr τ₂)

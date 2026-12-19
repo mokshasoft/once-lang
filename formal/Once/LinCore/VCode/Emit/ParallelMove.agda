@@ -15,7 +15,7 @@
 
 {-# OPTIONS --guardedness #-}
 
-open import Data.Nat using (ℕ; suc; _+_; _<ᵇ_)
+open import Data.Nat using (ℕ; zero; suc; _+_; _<ᵇ_)
 open import Data.Bool using (Bool; true; false; if_then_else_; _∧_; _∨_)
 open import Data.List.Base using (List; []; _∷_)
 open import Data.List.Relation.Unary.All using (All; []; _∷_)
@@ -43,7 +43,7 @@ import Once.LinCore.VCode.Compile.Emit
 open import Once.LinCore.VCode.Emit.Straight {FS} using (runS; runS-++)
 open import Once.LinCore.VCode.Emit.Lit fmt {FS} using (Pub; module Rel; stack-other; stack-same)
 open import Once.LinCore.VCode.Emit.StraightPost fmt {FS} using (okval; ∧-t)
-open import Once.LinCore.VCode.Emit.Names fmt using (refl-ᵇ; ≡ᵇ⇒≡′; ∧-l; ∧-r)
+open import Once.LinCore.VCode.Emit.Names fmt using (refl-ᵇ; ≡ᵇ⇒≡′; ∧-l; ∧-r; ∨-l)
 open FlatMachine {FS} using (FlatState; module FlatState; flat-step-straight; straight-at)
 open FlatState using (floc; falloc; fpc)
 open MemOps {FS} using (readLoc; writeLocToStack)
@@ -427,6 +427,24 @@ module PMove (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : Reg
       go : ∀ {z} → Brk z → FitsL z a
       go b-out = tt
       go b-buf = f
+
+  -- D812: …or where a slot source does — the first slot is the breaker only beside a pair of slots, and below any
+  -- slot (so a function with no slot source needs no frame for it: a bare one has none)
+  zero-fits : ∀ i n → (i <ᵇ n) ≡ true → (0 <ᵇ n) ≡ true
+  zero-fits i zero    ()
+  zero-fits i (suc n) e = refl
+
+  brk-src : ∀ al (a : AllocState {FS}) → (∀ z → srcOf z al ≡ true → FitsL z a) → FitsL (E.tmpL al) a
+  brk-src []                   a f = tt
+  brk-src ((lr i , d)    ∷ ms) a f = brk-src ms a (λ z s → f z (∨-l (eqLoc z (lr i)) s))
+  brk-src ((lo   , d)    ∷ ms) a f = brk-src ms a (λ z s → f z (∨-l (eqLoc z lo) s))
+  brk-src ((ls i , lr j) ∷ ms) a f = brk-src ms a (λ z s → f z (∨-l (eqLoc z (ls i)) s))
+  brk-src ((ls i , lo)   ∷ ms) a f = brk-src ms a (λ z s → f z (∨-l (eqLoc z (ls i)) s))
+  brk-src ((ls i , ls j) ∷ ms) a f = go (i Data.Nat.≡ᵇ j)
+    where
+      go : ∀ b → FitsL (if b then E.tmpL ms else ls 0) a
+      go true  = brk-src ms a (λ z s → f z (∨-l (eqLoc z (ls i)) s))
+      go false = zero-fits i (AllocState.frame-slots a) (f (ls i) (cong (_∨ srcOf (ls i) ms) (refl-ᵇ i)))
 
   -- a colour's location: told apart from the breaker, one per colour
   locC-tmp : ∀ al c → eqLoc (locC c) (E.tmpL al) ≡ false

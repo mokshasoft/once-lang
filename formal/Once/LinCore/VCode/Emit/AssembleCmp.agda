@@ -57,7 +57,7 @@ module AssembleCmpJ (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun �
   open Step {FS} {ℕ} Data.Nat._≟_ ldConst using (Mem; module Mem; Env; gets)
   open Machine {FS} {ℕ} Data.Nat._≟_ ldConst fr using (VState; vstate; module VState; stepS; Susp)
   open Calls ldConst fr VP k ro H image using (FunP; module FunP; Frames; keepsA)
-  open RegAns ldConst using (RegEx; module RegEx)
+  open RegAns ldConst using (RegD)
   open Once.LinCore.VCode.Emit.Placed.Placed fmt {FS} {ℕ} Data.Nat._≟_ ldConst fr VP using (At; AtS; stayS)
   module CC (P : FunP) = JointCmpJ ldConst fr VP k ro (FunP.B P) (FunP.owner P) (FunP.fb P) (FunP.col P) (FunP.us P) (FunP.LI P) (FunP.Pm P) (FunP.ps P) (FunP.nb P) image (FunP.FR P) (FunP.Bl P) (FunP.gpfit P) (FunP.slfit P) (FunP.bufit P)
   module CBK (P : FunP) = JointBrK ldConst fr VP k ro (FunP.B P) (FunP.owner P) (FunP.fb P) (FunP.col P) (FunP.us P) (FunP.LI P) (FunP.Pm P) (FunP.ps P) (FunP.nb P) image (FunP.FR P) (FunP.Bl P) (FunP.gpfit P) (FunP.slfit P) (FunP.bufit P)
@@ -99,12 +99,12 @@ module AssembleCmpJ (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun �
                  (oq : CFu.cmpOk (Live.P L) a t a′ t′ ≡ true)
                  (co : CFu.semOf (Live.P L) s ≡ just o)
                  (oe : CE.opRegs (Live.P L) mf (CE.spillRegs (Live.P L)) as ≡ just (pre , ro-reg r ∷ x ∷ []))
-                 (g : gets e as ≡ just ws) (X : RegEx s ws m)
+                 (g : gets e as ≡ just ws) (pw : Step.pureW {FS} {ℕ} Data.Nat._≟_ ldConst s ≡ true) (X : RegD s ws)
                  (deadA : ∀ b → memN a (CW.jlive (Live.P L) (if b then l₀ else l₁) (if b then a₀ else a₁)) ≡ false)
                  (deadT : ∀ b → memN t (CW.jlive (Live.P L) (if b then l₀ else l₁) (if b then a₀ else a₁)) ≡ false) where
     P  = Live.P L
     private
-      module C = CC.CmpAt P s as a t a′ t′ l₀ a₀ l₁ a₁ frm bl e m st fs mf o pre r x Rn oq co oe g X deadA deadT
+      module C = CC.CmpAt P s as a t a′ t′ l₀ a₀ l₁ a₁ frm bl e m st fs mf o pre r x Rn oq co oe g pw X deadA deadT
     σ = vstate frm bl (vop s as (a ∷ []) ⨾ vnz t a′ ⨾ brt t′ l₀ a₀ l₁ a₁) e m st
 
     fn = FunP.fn P
@@ -178,4 +178,4 @@ module AssembleCmpJ (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun �
     out = record
       { e₁ = C.e₁ ; e₂ = C.e₂ ; m₁ = C.m₁ ; m₂ = C.m₂ ; ρ = LocState.regs (Mem.loc C.M₂) ; D₂ = C.D₂ ; s₁ = s₁L ; s₂ = s₁₂
       ; m₂q = cong Mem.loc C.m₂q
-      ; quiet = RegEx.r-hlt X , cong₂ _,_ (RegEx.r-lft X) (RegEx.r-flt X) , RegEx.r-log X ; dfn = C.dfn ; jd₀ = C.jd₀ ; jd₁ = C.jd₁ ; jumpM = jumpM ; result = result }
+      ; quiet = refl , refl , refl ; dfn = C.dfn ; jd₀ = C.jd₀ ; jd₁ = C.jd₁ ; jumpM = jumpM ; result = result }

@@ -127,8 +127,8 @@ module Init {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInstr
             (okM : Once.LinCore.VCode.Check.Soundness.Valid.validF fmt ldConst k ro H mainF ≡ true)
             (rtM : Once.LinCore.VCode.Check.Soundness.retF fmt nothing mainF ≡ true)
             (pmM : VFun.params mainF ≡ [])
-            -- plan 0.159 C12.4: its code within its bound (`ImageBounds.main-held`)
-            (bM : All (Bounded.Bl {FS} H k (Once.LinCore.VCode.Compile.Bounds.Held.boundE H k (VFun.name mainF)))
+            -- plan 0.159 C12.4: its code within its bound (`ImageBounds.main-held`), at a frame of 0 reaching none (D817)
+            (bM : All (Bounded.Fl {FS} H k (Once.LinCore.VCode.Compile.Bounds.Held.boundE H k (VFun.name mainF)) (Once.LinCore.VCode.Compile.Emit.EmitAt.Prog.frOf fmt ldConst k ro H free mainF))
                       (Once.LinCore.VCode.Compile.Emit.Emit.InFun.bodyC fmt ldConst k ro (VFun.name mainF) (Once.LinCore.VCode.Compile.Emit.Emit.bufOf fmt ldConst k ro mainF)
                          (Once.LinCore.VCode.Compile.Emit.EmitAt.Prog.frOf fmt ldConst k ro H free mainF) (Once.LinCore.VCode.Compile.Emit.EmitAt.colOf fmt ldConst k ro H mainF)
                          (Once.LinCore.VCode.Compile.Emit.Emit.usesF fmt ldConst k ro mainF) mainF)) where
@@ -202,10 +202,10 @@ module Init {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInstr
                      ≡ just (instr-ctrl (c-label (Once.LinCore.VCode.Compile.Emit.labOf fmt o 0)))
     fallG refl refl refl refl refl refl refl = fallE
 
-    belG : ∀ {o B fb col us ps nb h} → o ≡ nm → B ≡ bufOf mainF → fb ≡ frOf mainF → col ≡ colOf mainF → us ≡ usesF mainF
-         → ps ≡ psM → nb ≡ length bs → h ≡ boundE nm
-         → All (Bounded.Bl {FS} H k h) (proj₁ (InFun.codeC o B fb col us ps 0 nb (VFun.entry mainF)))
-    belG refl refl refl refl refl refl refl refl = ++⁻ˡ E bM
+    belG : ∀ {o B fb col us ps nb h FR} → o ≡ nm → B ≡ bufOf mainF → fb ≡ frOf mainF → col ≡ colOf mainF → us ≡ usesF mainF
+         → ps ≡ psM → nb ≡ length bs → h ≡ boundE nm → FR ≡ frOf mainF
+         → All (Bounded.Fl {FS} H k h FR) (proj₁ (InFun.codeC o B fb col us ps 0 nb (VFun.entry mainF)))
+    belG refl refl refl refl refl refl refl refl refl = ++⁻ˡ E bM
 
     apG : ∀ {col LI Pm} → col ≡ colOf mainF → LI ≡ LIM → Pm ≡ PmM
         → apart col (proj₂ (Walk.walk none LI Pm (VFun.entry mainF))) ≡ true
@@ -239,7 +239,7 @@ module Init {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInstr
       ; nx     = 0
       ; lab    = length bs
       ; at     = atG eO eB efb ecol eus eps refl
-      ; bel    = belG eO eB efb ecol eus eps refl eh
+      ; bel    = belG eO eB efb ecol eus eps refl eh eFR
       ; fall   = λ lt → fallG eO eB efb ecol eus eps refl (subst (0 <_) enb lt) }
 
     private

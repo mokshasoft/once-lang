@@ -23,6 +23,7 @@ open import Data.Maybe.Base using (just)
 open import Data.Empty using (⊥; ⊥-elim)
 open import Data.Integer using (+_)
 import Data.Nat
+import Once.LinCore.VCode.Emit.Op
 open import Relation.Nullary using (Dec; yes; no)
 open import Relation.Binary.PropositionalEquality.Core using (_≡_; _≢_; refl; sym; trans; cong; subst; subst₂)
 open import Once.Spec.Numerics using (TargetNum)
@@ -57,7 +58,7 @@ private
 
 module CmpSegLitJ (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → ℕ) (VP : List (VFun ℕ)) (k : ℕ) (ro : RegOps) (H : Once.Spec.Name.CanonicalName → ℕ) (image : AbstractTrace) where
   open Assemble ldConst fr VP k ro H image using (Live; module Live; module CE; module CJ; module CFu; LitC)
-  open AssembleOp ldConst fr VP k ro H image using (regXby; module CFz)
+  open AssembleOp ldConst fr VP k ro H image using (module CFz)
   open AssembleCmpJ ldConst fr VP k ro H image using (module StepCmp; CmpOut; module CC)
   open AssembleLitJ ldConst fr VP k ro H image using (module LitStep)
   open CmpSegJ ldConst fr VP k ro H image using (module CmpFacts; module UO; module CW)
@@ -83,9 +84,10 @@ module CmpSegLitJ (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ
     -- the operands' words at the literal's state
     private
       module LS = LitStep I lc L
-    X : RegAns.RegEx ldConst s LS.ws LS.m₁
-    X = regXby L s as LS.ws LS.e₁ LS.m₁ shp (proj₂ LS.G) (Z (proj₂ LS.G)) (CFz.Known.k-runs {P} LS.K)
-          (cong Mem.alloc (CFz.LitAt.mq P d n _ frm bl e m st fs Rn (lc (+ n)) (Inst.immop I))) la
+    X : RegAns.RegD ldConst s LS.ws
+    X = Z (proj₂ LS.G)
+    pw : Step.pureW {FS} {ℕ} Data.Nat._≟_ ldConst s ≡ true
+    pw = trans (sym (Once.LinCore.VCode.Emit.Op.Kinds.shape-eq fmt {FS} ldConst k ro s)) shp
 
     -- the literal's name dead past the SigOp: in no arm (the flag's name is dead there too)
     W₂ = unionN (t′ ∷ []) (unionN (JL l₀ a₀) (JL l₁ a₁))
@@ -110,4 +112,4 @@ module CmpSegLitJ (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ
     s₀ = CFz.Known.k-step {P} LS.K frm bl (vop s as (a ∷ []) ⨾ vnz t a′ ⨾ brt t′ l₀ a₀ l₁ a₁) st
     out : CmpOut P σ₁ frm bl st fs t a′ t′ l₀ a₀ l₁ a₁ (CJ.Run.lab {P} Rn)
     out = StepCmp.out L (proj₁ (Live.place L) , pos₁) mf o pre r x
-            (CL.ofLit P Rn LS.K refl E (proj₂ LS.G) deadD) oq co oe (proj₂ LS.G) X deadA deadT
+            (CL.ofLit P Rn LS.K refl E (proj₂ LS.G) deadD) oq co oe (proj₂ LS.G) pw X deadA deadT

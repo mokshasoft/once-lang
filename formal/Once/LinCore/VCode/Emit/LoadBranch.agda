@@ -26,6 +26,7 @@ open import Relation.Binary.PropositionalEquality.Core using (_≡_; _≢_; refl
 open import Once.Spec.Numerics using (TargetNum)
 open import Once.CCC.Label using (EntryId)
 open import Once.CCC.FrameSemantics using (FrameSemantics)
+import Once.LinCore.VCode.Compile.Bounds
 open import Once.CCC.Machine.SMCore
 open import Once.CCC.Machine.Flat using (module FlatMachine)
 open import Once.CCC.Machine.Locations using (AtStack)
@@ -82,7 +83,7 @@ module JointLdBr (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ 
                  (image : AbstractTrace) (FR : ℕ) (Bl : AbstractInstr → Set)
                  (gpfit : ∀ n → (col n <ᵇ k) ≡ true → (col n <ᵇ FrameSemantics.fs-gp FS) ≡ true)
                  (slfit : ∀ n → (col n <ᵇ k) ≡ false → (slot k B (col n) <ᵇ FR) ≡ true)
-                 (bufit : ∀ j′ → j′ < suc B → (j′ <ᵇ FR) ≡ true) where
+                 (bufit : ∀ {i} → Bl i → Once.LinCore.VCode.Compile.Bounds.frameless i ≡ false → ∀ j′ → j′ < suc B → (j′ <ᵇ FR) ≡ true) where
   open Step {FS} {ℕ} Data.Nat._≟_ ldConst using (Mem; mem; module Mem; Env; set; run; outOf; stepI; faultM)
   open Machine {FS} {ℕ} Data.Nat._≟_ ldConst fr using (VState; vstate; module VState; stepS; jumpS; faultS; Susp)
   open Joint ldConst fr VP k ro B owner fb col us LI Pm ps nb image FR Bl gpfit slfit
@@ -232,5 +233,5 @@ module JointLdBr (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ 
                    [] [] [] [] (subst (All Bl) code-eq (Run.bel Rn)) (rel-regs (ρ mw) (Run.rel Rn)) (Run.runs Rn) refl A₀ A₁ (nms mw)
                    (λ z ℓ → cong (λ v → do-branch-test (polar z v) ℓ image fs) RT) (vJ mw A₀ A₁) (vF mw) flU KQ q₀ bp)
         (movesTo ps l₀ a₀) (movesTo ps l₁ a₁) refl refl
-        (subst (Once.LinCore.VCode.Emit.Straight.At {FS} image (fpc fs)) code-eq (Run.at Rn)) (subst (FallAt (fpc fs) nx) code-eq (Run.fall Rn))
+        (subst (Once.LinCore.VCode.Emit.Straight.At {FS} image (fpc fs)) code-eq (Run.at Rn)) (subst (All Bl) code-eq (Run.bel Rn)) (subst (FallAt (fpc fs) nx) code-eq (Run.fall Rn))
         (tag-test mw) refl

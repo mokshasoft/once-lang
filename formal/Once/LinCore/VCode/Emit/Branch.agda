@@ -32,6 +32,7 @@ import Data.List.Properties
 open import Once.Spec.Numerics using (TargetNum)
 open import Once.CCC.Label using (EntryId; LabelId)
 open import Once.CCC.FrameSemantics using (FrameSemantics)
+import Once.LinCore.VCode.Compile.Bounds
 open import Once.CCC.Machine.SMCore
 open import Once.CCC.Machine.Flat using (module FlatMachine)
 open import Once.LinCore.Core.FlatTypes using (Lit)
@@ -75,7 +76,7 @@ module JointBrt (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ �
                 (image : AbstractTrace) (FR : ℕ) (Bl : AbstractInstr → Set)
                 (gpfit : ∀ n → (col n <ᵇ k) ≡ true → (col n <ᵇ FrameSemantics.fs-gp FS) ≡ true)
                 (slfit : ∀ n → (col n <ᵇ k) ≡ false → (slot k B (col n) <ᵇ FR) ≡ true)
-                (bufit : ∀ j′ → j′ < suc B → (j′ <ᵇ FR) ≡ true) where
+                (bufit : ∀ {i} → Bl i → Once.LinCore.VCode.Compile.Bounds.frameless i ≡ false → ∀ j′ → j′ < suc B → (j′ <ᵇ FR) ≡ true) where
   open Step {FS} {ℕ} Data.Nat._≟_ ldConst using (Mem; module Mem; Env; gets; sets; use; faultM)
   open Machine {FS} {ℕ} Data.Nat._≟_ ldConst fr using (VState; vstate; module VState; stepS; blockAt; jumpS; faultS; Susp)
   open Joint ldConst fr VP k ro B owner fb col us LI Pm ps nb image FR Bl gpfit slfit
@@ -221,7 +222,7 @@ module JointBrt (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ �
 
     -- ★ the branch over the tag's test (`BrK`)
     shape : ∀ J₀ J₁ → movesTo ps l₀ a₀ ≡ J₀ → movesTo ps l₁ a₁ ≡ J₁
-          → At image a (proj₁ (brtC nx mL t l₀ l₁ J₀ J₁)) → FallAt a nx (proj₁ (brtC nx mL t l₀ l₁ J₀ J₁))
+          → At image a (proj₁ (brtC nx mL t l₀ l₁ J₀ J₁)) → All Bl (proj₁ (brtC nx mL t l₀ l₁ J₀ J₁)) → FallAt a nx (proj₁ (brtC nx mL t l₀ l₁ J₀ J₁))
           → ∀ r → tag-test (just x) ≡ r
           → Σ ℕ λ M → Σ FlatState λ fs′ → Σ (FlatSteps image M fs fs′) λ ch → Ends (stepS VP σ) fs′ × 1 ≤ chain-ctrls ch × Q fs′
     shape = BrK.shape (brIn (testC t) (cd-tag (if inReg t then gp t else Output)) (tag-test (just x)) l₀ a₀ l₁ a₁ frm bl e m st fs (stepS VP σ) nx mL D
@@ -238,7 +239,7 @@ module JointBrt (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ �
             → Σ ℕ λ M → Σ FlatState λ fs′ → Σ (FlatSteps image M fs fs′) λ ch
               → Ends (stepS VP (vstate frm bl (brt t l₀ a₀ l₁ a₁) e m st)) fs′ × 1 ≤ chain-ctrls ch × Q fs′
   joint-brt t l₀ a₀ l₁ a₁ frm bl e m st fs Rn flU A₀ A₁ {Q} KQ q₀ bp =
-    BrtAt.shape t l₀ a₀ l₁ a₁ frm bl e m st fs Rn flU A₀ A₁ KQ q₀ bp _ _ refl refl (Run.at Rn) (Run.fall Rn) _ refl
+    BrtAt.shape t l₀ a₀ l₁ a₁ frm bl e m st fs Rn flU A₀ A₁ KQ q₀ bp _ _ refl refl (Run.at Rn) (Run.bel Rn) (Run.fall Rn) _ refl
 
   ----------------------------------------------------------------------
   -- ★★★ (D567) `leave` IN THE JOINT: both machines halt, having left

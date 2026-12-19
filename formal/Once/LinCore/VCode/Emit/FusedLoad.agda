@@ -69,6 +69,7 @@ open import Once.LinCore.VCode.Emit.StraightPost fmt {FS} using (okval; ∧-t; m
 open import Once.LinCore.VCode.Emit.Stop fmt {FS} using (NS; ns-lit; ns-tag; ns-code; ns-heap; heapOf; ldOut; heap-same; HeapNS; module Words)
 open import Once.LinCore.VCode.Emit.Load fmt {FS} using (module LoadStep)
 open import Once.LinCore.VCode.Emit.Op fmt {FS} using (module OpStep)
+import Once.LinCore.VCode.Emit.Op
 open import Once.LinCore.VCode.Emit.RegisterSigop fmt {FS} using (module RegAns; module RSigStep; st-rsig; kp-rsig)
 open import Once.LinCore.VCode.Emit.RegisterResidue fmt {FS} using (module RegExOf)
 open import Once.LinCore.VCode.Emit.Into fmt {FS} using (module IntoStep; c-lit)
@@ -104,14 +105,15 @@ module JointFuse (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ 
                  (image : AbstractTrace) (FR : ℕ) (Bl : AbstractInstr → Set)
                  (gpfit : ∀ n → (col n <ᵇ k) ≡ true → (col n <ᵇ FrameSemantics.fs-gp FS) ≡ true)
                  (slfit : ∀ n → (col n <ᵇ k) ≡ false → (slot k B (col n) <ᵇ FR) ≡ true) where
-  open Step {FS} {ℕ} Data.Nat._≟_ ldConst using (Mem; mem; module Mem; Env; gets; opRun; stepI; set; outOf; faultM; run)
+  open Step {FS} {ℕ} Data.Nat._≟_ ldConst using (Mem; mem; module Mem; Env; gets; opRun; stepI; set; outOf; faultM; run; pureW)
   open Machine {FS} {ℕ} Data.Nat._≟_ ldConst fr using (VState; vstate; module VState; stepS; Susp)
+  open Once.LinCore.VCode.Emit.Op.Kinds fmt {FS} ldConst k ro using (reg-word)
   open Joint ldConst fr VP k ro B owner fb col us LI Pm ps nb image FR Bl gpfit slfit
     using (Run; module Run; fits; step-eq; vm-runs; set-other; set-same; FallAt; fall-++; one-in; one-is; one-not; Defined)
   open Rel ldConst using (MemRel; module MemRel; cur; module Names)
   open Names k B using (rdC)
   open RSigStep ldConst k ro B owner fb col us using (rsig-run; vopR-allM; tailR; st-reg; OpRd; RdM; MemW)
-  open RegAns ldConst using (RegEx; rAns; rv-ns)
+  open RegAns ldConst using (RegD; rAns; rv-ns)
   open Once.LinCore.VCode.Compile.Emit.Emit fmt ldConst k ro using (module InFun; regSig)
   open InFun owner B fb col us using (insC; codeC; opRegs; spillRegs; spillFor; atH; gp; inReg; fuse?; consT; vopReg; litsM)
   open IntoStep ldConst k ro B owner fb col us using (run-const)
@@ -233,7 +235,7 @@ module JointFuse (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ 
                  (cq : ∀ nx lb → proj₁ (codeC ps nx lb (i₀ ⨾ vop s as (r ∷ []) ⨾ c′)) ≡ (c₀ ++ tailR s ars r) ++ proj₁ (codeC ps nx lb c′))
                  (oe : opRegs (atH h (Known.o K)) (spillFor s (litsM (atH h (Known.o K)) as)) as ≡ just (c₀ , ars))
                  (dead : memN h (proj₁ (walk c′)) ≡ false)
-                 (g : gets (set e h (Known.w K)) as ≡ just ws) (X : RegEx s ws (Known.m₁ K))
+                 (g : gets (set e h (Known.w K)) as ≡ just ws) (pw : pureW s ≡ true) (X : RegD s ws)
                  (rs : FrameSemantics.fs-rsig FS (Sig.info s) (litsOf ars) ≡ true)
                  (rk : FrameSemantics.fs-rkill FS (Sig.info s) (litsOf ars) ≡ RegOps.rkill ro (Sig.info s) (litsM (atH h (Known.o K)) as)) where
     open Known K
@@ -241,14 +243,14 @@ module JointFuse (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ 
     c₁ = i₁ ⨾ c′
     open KnownRd i₀ h c₁ frm bl e m st fs Rn K as (λ a ma → mem-unionˡ a as _ ma)
     v  = rAns s ws
-    m₂ = proj₂ (opRun s ws 1 m₁)
+    m₂ = m₁
     t  = c₀ ++ tailR s ars r
     D  = Run.D Rn
     st₁ : stepS VP (vstate frm bl (i₀ ⨾ c₁) e m st) ≡ vstate frm bl c₁ e₁ m₁ st
     st₁ = k-step frm bl c₁ st
     st₂ : stepS VP (vstate frm bl c₁ e₁ m₁ st) ≡ vstate frm bl c′ (set e₁ r v) m₂ st
     st₂ = trans (step-eq {X = vstate frm bl c′ (proj₁ (stepI i₁ e₁ m₁)) (proj₂ (stepI i₁ e₁ m₁)) st} refl k-runs)
-                (cong (λ z → vstate frm bl c′ (proj₁ z) (proj₂ z) st) (st-reg s as r e₁ m₁ g X))
+                (cong (λ z → vstate frm bl c′ (proj₁ z) (proj₂ z) st) (st-reg s as r e₁ m₁ pw g X))
     -- ★ the names: live after the pair, live before it (not `h`: dead), apart from `r`
     out = proj₁ (walk c′)
     not-h : ∀ n → memN n out ≡ true → n ≢ h
@@ -287,7 +289,7 @@ module JointFuse (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ 
       ; defd   = ∧-r (Once.LinCore.VCode.Compile.Check.subN fmt as (unionN (h ∷ []) D)) k-defd
       ; dfn    = def-set e₁ r v (unionN (h ∷ []) D) (def-set e h w D (Run.dfn Rn))
       ; ns     = ns-set e₁ r v (ns-set e h w (Run.ns Rn) k-ns) ns-v
-      ; hns    = op-hns s ws 1 m₁ k-hns
+      ; hns    = k-hns
       ; nx     = Run.nx Rn
       ; lab    = Run.lab Rn
       ; at     = subst (λ q → At image q rest) (sym pc′) (At-++ʳ image (fpc fs) t rest atT)
@@ -382,15 +384,15 @@ module JointFuse (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ 
              → Folded (vld h p j) s as r c′ c₀ ars
              → memN h (proj₁ (walk c′)) ≡ false
              → e p ≡ just x → ldOut j (heapOf x) (Mem.loc m) ≡ just w → (RegOps.mem-opnd ro ≡ true → FrameSemantics.fs-memop FS ≡ true)
-             → gets (set e h w) as ≡ just ws → RegEx s ws (vldM x j m) → FrameSemantics.fs-rsig FS (Sig.info s) (litsOf ars) ≡ true
+             → gets (set e h w) as ≡ just ws → RegD s ws → FrameSemantics.fs-rsig FS (Sig.info s) (litsOf ars) ≡ true
              → FrameSemantics.fs-rkill FS (Sig.info s) (litsOf ars) ≡ RegOps.rkill ro (Sig.info s) (litsM (atH h (ro-at (gp p) j)) as)
              → stepS VP (vstate frm bl (vld h p j ⨾ vop s as (r ∷ []) ⨾ c′) e m st)
                  ≡ vstate frm bl (vop s as (r ∷ []) ⨾ c′) (set e h w) (vldM x j m) st
                × stepS VP (vstate frm bl (vop s as (r ∷ []) ⨾ c′) (set e h w) (vldM x j m) st)
-                 ≡ vstate frm bl c′ (set (set e h w) r (rAns s ws)) (proj₂ (opRun s ws 1 (vldM x j m))) st
+                 ≡ vstate frm bl c′ (set (set e h w) r (rAns s ws)) (vldM x j m) st
                × Σ ℕ λ M → Σ (FlatSteps image M fs (runS (c₀ ++ tailR s ars r) fs)) λ ch → chain-ctrls ch ≡ 0
-                 × Run (vstate frm bl c′ (set (set e h w) r (rAns s ws)) (proj₂ (opRun s ws 1 (vldM x j m))) st) (runS (c₀ ++ tailR s ars r) fs)
+                 × Run (vstate frm bl c′ (set (set e h w) r (rAns s ws)) (vldM x j m) st) (runS (c₀ ++ tailR s ars r) fs)
   fused-core h p j s as r c′ c₀ ars frm bl e m st fs {x} {w} {ws} Rn fq oe E dead ep lw mo g X rs rk =
     KnownAt.result (vld h p j) h s as r c′ c₀ ars frm bl e m st fs {ws} Rn
       (LoadAt.K h p j s as r c′ frm bl e m st fs {x} {w} Rn fq ep lw mo)
-      (λ nx lb → cong proj₁ (E ps nx lb)) oe dead g X rs rk
+      (λ nx lb → cong proj₁ (E ps nx lb)) oe dead g (reg-word s (∧-l (regSig s) fq)) X rs rk

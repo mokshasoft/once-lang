@@ -43,6 +43,7 @@ import Once.LinCore.VCode.Emit.Assemble
 import Once.LinCore.VCode.Emit.ImageBounds
 import Once.LinCore.VCode.Emit.RegisterResidue
 import Once.LinCore.VCode.Emit.Start
+import Once.LinCore.VCode.Emit.RegsKept
 import Once.LinCore.VCode.Emit.StepImageFacts
 import Once.LinCore.VCode.Emit.StepResidue
 import Once.LinCore.VCode.Emit.StepSimulationWindowed
@@ -96,9 +97,13 @@ module L (k : ℕ) (ro : RegOps) (H : CanonicalName → ℕ) (free : EntryId →
     ini : Once.LinCore.VCode.Emit.Assemble.Assemble.Rel (fs-numerics Mach) {Mach} ldConst fr VP k ro H image v₀ St.fs₁
     ini = Once.LinCore.VCode.Emit.Start.Init.ini (fs-numerics Mach) (fs-ffi Mach) bw {Mach} ldConst fr VP k ro H free image entry-frame entry-regs mainF
             refl refl (FunIs.valid main-is) main-stays main-params
-            (Once.LinCore.VCode.Emit.ImageBounds.ImageHeld.At.main-held (fs-numerics Mach) {Mach} ldConst
-               (Once.LinCore.VCode.Emit.Assemble.Assemble.lcEx (fs-numerics Mach) {Mach} ldConst fr VP k ro H image lc)
-               k ro H free fr (Once.LinCore.VCode.Emit.RegisterResidue.Inst.sclob I) mainF VP image refl held) PM
+            (Once.LinCore.VCode.Emit.RegsKept.Bounded.fl-zip {Mach} H k _
+               (Once.LinCore.VCode.Emit.ImageBounds.ImageHeld.At.main-held (fs-numerics Mach) {Mach} ldConst
+                  (Once.LinCore.VCode.Emit.Assemble.Assemble.lcEx (fs-numerics Mach) {Mach} ldConst fr VP k ro H image lc)
+                  k ro H free fr (Once.LinCore.VCode.Emit.RegisterResidue.Inst.sclob I) mainF VP image refl held)
+               (Once.LinCore.VCode.Emit.ImageBounds.ImageHeld.body-bare (fs-numerics Mach) {Mach} ldConst
+                  (Once.LinCore.VCode.Emit.Assemble.Assemble.lcEx (fs-numerics Mach) {Mach} ldConst fr VP k ro H image lc)
+                  k ro H free fr (Once.LinCore.VCode.Emit.RegisterResidue.Inst.sclob I) mainF)) PM
             (record { eO = refl ; eB = refl ; efb = refl ; ecol = refl ; eus = refl ; eps = refl ; enb = refl
                     ; eLI = refl ; ePm = refl ; eFR = refl ; efn = refl ; eh = refl })
 

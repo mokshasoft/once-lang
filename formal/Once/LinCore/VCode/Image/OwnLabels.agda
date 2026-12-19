@@ -66,7 +66,7 @@ names-lj x n = go x (fpView x) n
     go .(instr-room _) (fv-room _) ()
     go .(instr-alloc-heap _ _) (fv-alloc _ _) ()
     go .(instr-free-heap _) (fv-free _) ()
-    go .(instr-free-chain _ _ _) (fv-chain _) ()
+    go .(instr-free-chain _ _ _) (fv-chain _ _ _) ()
     go y (fv-other ct _ _) n′ = ⊥-elim (just≢nothing (trans (sym n′) (cong names-at ct)))
 
 -- a label defined at a place is among the code's labels; a label jumped to there, among its jumps

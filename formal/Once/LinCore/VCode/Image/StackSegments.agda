@@ -100,7 +100,7 @@ private
   op-none .(instr-room _) (fv-room _) _ _ = refl
   op-none .(instr-alloc-heap _ _) (fv-alloc _ _) _ _ = refl
   op-none .(instr-free-heap _) (fv-free _) _ _ = refl
-  op-none .(instr-free-chain _) (fv-chain _) _ _ = refl
+  op-none .(instr-free-chain _ _ _) (fv-chain _ _ _) _ _ = refl
   op-none x (fv-other ct _ _) _ _ = cong opens-at ct
 
 opens-ne : ∀ xs → All (λ x → entry-of? x ≡ nothing) xs → All VS xs → All (λ x → opens x ≡ nothing) xs
