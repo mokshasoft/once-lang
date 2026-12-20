@@ -31517,3 +31517,29 @@ pool.ia: `noPass yes noArm yes covered yes` — 16 lines, all `yes`. So list-sum
 `Passes.Owed`, `Shape.OwedArmLands`, `Top.Uncovered`. Also: `CCC/Target/X86-64/Peephole.hs`, MAlonzo output of an Agda
 module deleted at b59855dc5 and listed in no cabal stanza, removed (`make malonzo` copied it back from a stale
 `_build/malonzo`). No codegen change, no Spec change.
+
+### D822 — Plan 0.159, arm 2 (tree-general) A: the recursion's loop past the hand's — memory tests, a null child's answer folded, the free through the head (2026-12-20)
+
+Measured at D821 (x86-64 `--vcode`, depth 14, `stepcount`): the emitted `lincore_2r0`/`2r1` ran 33.0 / 30.0
+instructions per node owned / borrowed, the hand `gen` (`hand/tree-general.s` at CHAIN) 33.0 / 31.0 — equal counts, each
+with costs the other has not. A form taking the better of both, `hand/tree-general.best.s`, runs 27.0 / 24.0 (exits
+equal to the hand's); it is the arm's hand loop for A from here. `Lower.TreeRecCode` emits it, with no new VCode
+instruction and no new emission rule:
+
+- a child that is not freed before its test is tested where it lies: its word loaded into a fresh name for the branch
+  alone (`testM`; `Emit`'s load-and-branch fusion, `cmpq $0` on an arch that reads memory), loaded again into the call's
+  argument on the call's path (`ldK`); the node then stays in its argument register;
+- the free is `vfreec x x` (a chain of one block, D633/D813: `l-link` + the head's store, two moves through `%r14`), not
+  take/store/give through a name;
+- ★ a null child's answer folded: on child `k`'s nil path its answer is nil's words (`subK`), and the laws of the
+  integer add and multiply at 0 (x + 0 = x, x * 0 = 0; two's complement keeps them) fold an expression over it
+  (`fold0`). Every greatest subterm that reads child `k` and folds so to one word is a CUT (`cutK`); the code past the
+  join reads the cuts' names, computed on the call's path, moved to on the nil path (`joinK`). The child before the
+  last joins over the held words (tree-general: `t = l·l + v`, nil path `t = v`); the last over the answer's
+  expression (`t + 3r`, nil path `t`, straight to `% 1009`). A word in no such subterm is its own cut: nil's answer
+  moved, the code before D822. A nil path reads the node's words into fresh names (`words`' field base), so a word
+  read once on each path is read once in its name (the load-and-op fusion).
+
+OWED with the arm's proofs (B): the fold's two laws at the arith semantics `Rewrite.isAdd`/`isMul` recognise, the cut's
+substitution, the recursion's shape proof. Emitted code changes (tree recursions only), for approval at the master
+merge; no Spec change. Checks: `make agda` on `VCode/Compile/Lower.agda`.
