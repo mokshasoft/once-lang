@@ -3,11 +3,11 @@
 ------------------------------------------------------------------------
 -- Once.LinCore.VCode.Top.PushOwed — plan 0.159 arm 2 (tree-general) B: ★ WHAT A PROGRAM IN THE PUSH MODE OWES, at the
 -- file's route (`VCode.Top.File`). A program the check accepts with functions in the push mode
--- (`VCode.Passes.Compiled.PushCovered`: a bare function that keeps, pops, asks room, tail-calls) takes the covered
+-- (`VCode.Passes.Compiled.PushCovered`: a free bare function that keeps, pops, asks room) takes the covered
 -- programs' route (`VCode.Top.Route`, the arch layer: its push cases owed in `FlatCore.EventDispatch.PushOwed`), given
 --   * the flat theorem at its image (`flat-sound`, `flat-ir`): the emission's simulation in the push mode (the relation
 --     with pushed frames, `Spikes/SepFlat/PushFrames`) and the VCode run's meaning;
---   * the image's facts (`factsP`, `ext-missP`): `Image.OfProgram`'s, over the push mode's instructions.
+-- (the image's facts are proved: `Image.Facts.factsV`, `Image.ExternalMiss.ext-missV` at `PushCovered`, D824).
 -- Each is discharged by its proof over `PushCovered`; the module goes then. A program the widened check refuses is
 -- still owed whole (`VCode.Top.Uncovered`).
 ------------------------------------------------------------------------
@@ -73,15 +73,3 @@ module _ (ok : Once.LinCore.VCode.Top.FlatFacts.PushCovered A tbl ir bf k inl al
   postulate
     flat-sound : Once.LinCore.VCode.Top.FlatFacts.FlatSoundAt A tbl ir bf k inl al
     flat-ir    : Once.LinCore.VCode.Top.FlatFacts.FlatIrAt A tbl ir bf k inl al
-
-module _ {im : AbstractTrace} (c : Once.LinCore.VCode.Passes.Compiled.Compiled (ArchSim.FS A) k (Once.LinCore.Compile.ImageAndFile.opsAt (fs-numerics (ArchSim.FS A)) inl al (Backend.reg-ops B)) im)
-         (ok : Once.LinCore.VCode.Passes.Compiled.PushCovered (ArchSim.FS A) c)
-         (ops : Once.LinCore.VCode.Image.Ops.OpsIn (fs-numerics (ArchSim.FS A)) bw {ArchSim.FS A} (Once.LinCore.Image.Universe.univ (fs-numerics (ArchSim.FS A)) bw (Once.LinCore.CoreOpt.Pipeline.coreDefs (fs-numerics (ArchSim.FS A)) (Once.LinCore.Bridge.Program.Build.ETProg.defs (Once.LinCore.Bridge.Program.Build.exprTable (fs-numerics (ArchSim.FS A)) (Once.LinCore.Bridge.Program.Build.Bridged.tl bf)))) (Once.LinCore.CoreOpt.Pipeline.coreTm (fs-numerics (ArchSim.FS A)) (Once.LinCore.Bridge.Program.Build.ETProg.defs (Once.LinCore.Bridge.Program.Build.exprTable (fs-numerics (ArchSim.FS A)) (Once.LinCore.Bridge.Program.Build.Bridged.tl bf))) (Once.LinCore.Bridge.Program.Build.mainCore (fs-numerics (ArchSim.FS A)) (Once.LinCore.Bridge.Program.Build.ETProg.rs (Once.LinCore.Bridge.Program.Build.exprTable (fs-numerics (ArchSim.FS A)) (Once.LinCore.Bridge.Program.Build.Bridged.tl bf))) (Once.LinCore.Bridge.Program.Build.Bridged.mpm bf)))) (Once.LinCore.VCode.Passes.Compiled.Compiled.mainF c) (Once.LinCore.VCode.Passes.Compiled.Compiled.VP c)) where
-  postulate
-    factsP : (RegOps.mem-opnd (Backend.reg-ops B) ≡ true → FrameSemantics.fs-memop (ArchSim.FS A) ≡ true) → (RegOps.imm-opnd (Backend.reg-ops B) ≡ true → FrameSemantics.fs-memop (ArchSim.FS A) ≡ true)
-           → ImgFactsV A tbl ir bf inl im
-               (Once.LinCore.VCode.Compile.Emit.EmitAt.Prog.frOf (fs-numerics (ArchSim.FS A)) Once.LinCore.Compile.Loader.ldConst k (Once.LinCore.Compile.ImageAndFile.opsAt (fs-numerics (ArchSim.FS A)) inl al (Backend.reg-ops B)) (Once.LinCore.VCode.Passes.Compiled.Compiled.H c) (Once.LinCore.VCode.Passes.Compiled.Compiled.free c) (Once.LinCore.VCode.Passes.Compiled.Compiled.mainF c))
-               (Once.LinCore.VCode.Image.EveryInstruction.Forms.tailOf (fs-numerics (ArchSim.FS A)) {ArchSim.FS A} Once.LinCore.Compile.Loader.ldConst (Once.LinCore.VCode.Image.EveryInstruction.ld-loader (fs-numerics (ArchSim.FS A)) {ArchSim.FS A}) k (Once.LinCore.Compile.ImageAndFile.opsAt (fs-numerics (ArchSim.FS A)) inl al (Backend.reg-ops B)) (Once.LinCore.VCode.Passes.Compiled.Compiled.H c) (Once.LinCore.VCode.Passes.Compiled.Compiled.free c) (Once.LinCore.VCode.Passes.Compiled.Compiled.mainF c) (Once.LinCore.VCode.Passes.Compiled.Compiled.VP c))
-    ext-missP : BlockEnvSound A
-              → ExtMiss (ArchSim.FS A) (ArchSim.block-env A (file-table (Backend.payload B) (Once.LinCore.VCode.Apex.Image.bsV A tbl ir bf)))
-                        (Rooms.room-checks (FrameSemantics.fs-rooms (ArchSim.FS A)) im)

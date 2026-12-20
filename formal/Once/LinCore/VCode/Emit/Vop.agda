@@ -29,6 +29,7 @@ import Data.Nat
 import Data.Nat.Properties
 import Data.Maybe
 import Data.Bool
+import Data.Bool.Properties
 import Data.Bool.ListAction
 open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; trans; cong; subst)
 open import Once.Spec.Numerics using (TargetNum)
@@ -110,15 +111,20 @@ module VopShape (ldConst : ∀ {b} → Lit b → AbstractInstr) where
   {-# CATCHALL #-}
   vopI i             = true
 
-  -- (plan 0.159 arm 2, the push mode) … and in a function with every name in a register and no frame of its own
-  -- (`Compile.Emit.EmitAt.bareAt`): a word kept and popped, the room asked, a tail call (tree-general's recursion)
-  vopP : VIns ℕ → Bool
-  vopP (vkeep s)        = true
-  vopP (vpop d)         = true
-  vopP (vroom n)        = true
-  vopP (vcallt f as rs) = true
+  -- (plan 0.159 arm 2, the push mode) … and in a free function with every name in a register and no frame of its own
+  -- (`Compile.Emit.EmitAt.Prog.bare`): a word kept and popped, the room asked (tree-general's recursion)
+  vopS : VIns ℕ → Bool
+  vopS (vkeep s) = true
+  vopS (vpop d)  = true
+  vopS (vroom n) = true
   {-# CATCHALL #-}
-  vopP i                = vopI i
+  vopS i         = false
+
+  vopP : VIns ℕ → Bool
+  vopP i = vopS i Data.Bool.∨ vopI i
+
+  vopI⇒vopP : ∀ i → vopI i ≡ true → vopP i ≡ true
+  vopI⇒vopP i e = trans (cong (vopS i Data.Bool.∨_) e) (Data.Bool.Properties.∨-zeroʳ (vopS i))
 
 module VopStep (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : RegOps) (B : ℕ) (owner : EntryId) (fb : ℕ) (col : ℕ → ℕ) (us : List ℕ) where
   module V = Step {FS} {ℕ} Data.Nat._≟_ ldConst

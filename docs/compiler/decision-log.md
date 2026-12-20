@@ -31600,3 +31600,23 @@ Expansion, FileRoute, Image/Facts, Top/FlatFacts, Top/PushOwed, Top/Uncovered, T
 Top/Flat), and the x86-64 root `VCodeCorrect/X86-64` exit 0. INHERITED (not this branch's): `VCodeCorrect/X86-32` fails
 at `X86-32.RegFacts.distinct` since D818 (`role-hd` realised as `esp`, the same register as `role-sp`; D821 checked the
 x86-64 root only); the milestone is x86-64 (feedback: prove x86-64 first), the x86-32/riscv64 roots are a later item.
+
+### D824 — Plan 0.159, arm 2 (tree-general) B: the image's facts at the push mode (`factsP`, `ext-missP` discharged) (2026-12-20)
+
+Downward from D823. The image's facts are proved ONCE, at the push mode: `Image.OfProgram` takes `ProgOK cvP`; a
+covered program reaches it widened (`Check.Program.widen`, `Passes.Compiled.widen`: today's cover is in the push
+mode's). `Emit.Vop.vopP` is `vopS ∨ vopI` (`vopS`: keep, pop, room only; `vcallt` out, no arm uses it, so the arch layer
+owes only the three), `vopI⇒vopP`; `cvP = cv₀ ∨ cvPush` (`cvPush`: free, `bareAt`, every instruction `vopP`).
+`OfProgram`: an emitted instruction is covered (`cv-of`: `so-keep`, `so-pop`, `lo-room` too), an emitted list op is a
+room ask (`img-nolist` gives `RoomL`), a push is in a free function (`stackless` from `cvPush`'s `free`: the leaf points
+of `FreeLeaves`). `Image.Facts.factsV` and `Image.ExternalMiss.ext-missV` take `PushCovered` (`imageP≡`); `Top.FilePush`
+uses them, `Top.PushOwed` keeps only `flat-sound`/`flat-ir` (the emission in the push mode). No codegen change, no Spec
+change. Checks: `make agda` on Vop, Check/Program, Passes/Compiled, Image/OfProgram, Image/Facts, Image/ExternalMiss,
+Top/PushOwed, Top/FilePush, Top/File, Passes/Decided, and `VCodeCorrect/X86-64` exit 0.
+
+Next (the emission in the push mode, `flat-sound`/`flat-ir`): today's relation cannot hold after a push from a called
+function (`SuspendedCallers.Chain` over a non-empty stack is `above` only, its saved frames `callOver`; a push makes them
+`pushOver`), so the push steps are NOT postulated against it (a false postulate): the relation is migrated first, the
+spike's `Chain.pushed` (`Spikes/SepFlat/PushFrames`: a pushed frame, its slot-0 word the same in the VCode memory and
+the flat one; a call from a pushed state suspends above it; `bottom` over empty saved frames), then `FunP.vopT` at
+`cvP`, `Emit.Step.stepIns`' `vkeep`/`vpop`/`vroom` cases.

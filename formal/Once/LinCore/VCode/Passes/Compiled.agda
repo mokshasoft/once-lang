@@ -80,6 +80,10 @@ module _ {k : ℕ} {ro : RegOps} {im : AbstractTrace} (c : Compiled k ro im) whe
   pushCovered? = Once.LinCore.VCode.Check.Program.P.progOK? (fs-numerics FS) (fs-ffi FS) bw {FS} ldConst k ro H free N mainF VP
                    (Once.LinCore.VCode.Check.Program.P.cvP (fs-numerics FS) (fs-ffi FS) bw {FS} ldConst k ro H free N mainF VP)
 
+  -- a covered program is push-covered (the image's facts are proved once, at the push mode: `Image.OfProgram`)
+  widen : Covered → PushCovered
+  widen = Once.LinCore.VCode.Check.Program.P.widen (fs-numerics FS) (fs-ffi FS) bw {FS} ldConst k ro H free N mainF VP
+
   -- ★ D809: a covered program's image is the program the proofs are of: none of its functions has a frame register
   -- (`VCode.Emit.NoPush.Covered.progR≡`; plan 0.159 arm 2: nor one in the push mode, `regFramed-cvP`)
   -- (opaque: its users read the equation, never its proof — unfolded, checking `Apex.FlatImage` exhausted the heap)

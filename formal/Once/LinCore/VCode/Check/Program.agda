@@ -34,7 +34,7 @@ open import Data.Nat.Base using (zero; suc; _<_)
 open import Data.Product.Base using (Σ; _×_; _,_)
 open import Data.Sum.Base using (_⊎_)
 open import Data.Unit.Base using (⊤; tt)
-open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; cong)
 open import Relation.Nullary using (Dec; yes; no; ¬?)
 open import Relation.Nullary.Decidable using (map′; _×-dec_; _⊎-dec_)
 open import Once.CCC.Label using (EntryId; e-fn; e-thunk; _≟ᴱ_)
@@ -62,10 +62,11 @@ module P (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : RegOps)
 
   -- ★ which functions' instructions the proofs cover: today's (no word pushed), and the push mode's (plan 0.159 arm 2:
   -- also a function the emission gives no frame, `Compile.Emit.EmitAt.Prog.bare`: free (it reaches no external call,
-  -- so its pushes are at leaf points) and every name in a register, that keeps, pops, asks room, tail-calls)
-  cv₀ cvP : VFun ℕ → Bool
-  cv₀ g = allIF vopI g
-  cvP g = allIF vopI g ∨ (free (VFun.name g) ∧ Once.LinCore.VCode.Compile.Emit.EmitAt.bareAt fmt ldConst k ro H g ∧ allIF vopP g)
+  -- so its pushes are at leaf points) and every name in a register, that keeps, pops, asks room)
+  cv₀ cvPush cvP : VFun ℕ → Bool
+  cv₀ g    = allIF vopI g
+  cvPush g = free (VFun.name g) ∧ Once.LinCore.VCode.Compile.Emit.EmitAt.bareAt fmt ldConst k ro H g ∧ allIF vopP g
+  cvP g    = cv₀ g ∨ cvPush g
 
   -- ★ of one function, its instructions covered as `cv` says
   record FunIs (cv : VFun ℕ → Bool) (g : VFun ℕ) : Set where
@@ -97,6 +98,17 @@ module P (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : RegOps)
       free-ok     : Once.LinCore.VCode.Compile.FreeFunctions.valid fmt free mainF VP ≡ true
       held        : Once.LinCore.VCode.Compile.High.Search.heldP fmt ldConst k ro H mainF VP
                       (Once.LinCore.VCode.Compile.Emit.EmitAt.Prog.progC fmt ldConst k ro H free mainF VP) ≡ true
+
+  -- ★ today's cover is in the push mode's: one image proof serves both (`Image.OfProgram` at `cvP`)
+  widenF : ∀ {g} → FunIs cv₀ g → FunIs cvP g
+  widenF {g} i = record { valid = FunIs.valid i ; covered = cong (_∨ cvPush g) (FunIs.covered i) ; calls = FunIs.calls i
+                    ; targets = FunIs.targets i ; mades = FunIs.mades i }
+
+  widen : ProgOK cv₀ → ProgOK cvP
+  widen ok = record { main-is = widenF (ProgOK.main-is ok) ; funs-are = Data.List.Relation.Unary.All.map widenF (ProgOK.funs-are ok)
+                    ; main-named = ProgOK.main-named ok ; funs-named = ProgOK.funs-named ok ; apart = ProgOK.apart ok
+                    ; main-params = ProgOK.main-params ok ; main-stays = ProgOK.main-stays ok ; main-retw = ProgOK.main-retw ok
+                    ; funs-retw = ProgOK.funs-retw ok ; free-ok = ProgOK.free-ok ok ; held = ProgOK.held ok }
 
   ----------------------------------------------------------------------
   -- decided
