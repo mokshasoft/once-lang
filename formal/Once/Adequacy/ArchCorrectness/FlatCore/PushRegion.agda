@@ -50,7 +50,7 @@ module Once.Adequacy.ArchCorrectness.FlatCore.PushRegion
 open import Once.CCC.Machine.SMCore using (AbstractTrace; AbstractInstr; AllocState; module AllocState; instr-list; l-room; instr-ctrl; c-call-top)
 open AllocState using (current-frame; frame-slots; saved-frames; marks)
 open import Once.CCC.Machine.Flat using (module FlatMachine)
-open FlatMachine {FS} using (FlatState; module FlatState; by-call; under; fetch; find-label; find-fn; flat-step-straight; straight-keeps; straight-go)
+open FlatMachine {FS} using (FlatState; module FlatState; by-call; by-push; leave-frame; leave-frame-aux; under; fetch; find-label; find-fn; flat-step-straight; straight-keeps; straight-go)
 open FlatState using (falloc; floc; fpc; fret)
 open FrameSemantics FS using (Frame; frame-base)
 open import Once.CCC.Codegen.PushZones {FS} using (PushCert; module PushCert; z-out; z-pro; z-in; inZ; ProI; pro-entry; pro-room; pro-lroom; proShape?; notPro; CredKeep; CredTo; InI)
@@ -579,3 +579,21 @@ region-ops = record
       pb-jump {hv} {hv′} {prog} {fs} {fs′} {i} {m} {j} pb f jk fl zi
         (ct (PushCert.zone C) (PushCert.cred C) (fpc fs) (PushCert.z-in-i C (fpc fs) i f zi))
         hf hl hs pc′ fb′ mq rq sq }
+
+-- A POP'S FRAME: a push's (its mark false), and the frame under it one slot up — the chain's push row
+pb-push-mark : ∀ (sv : List (Frame × ℕ)) (ms : List Bool) → by-push sv ms ≡ true → by-call ms ≡ false
+pb-push-mark (_ ∷ _) (false ∷ _) _  = refl
+pb-push-mark (_ ∷ _) (true ∷ _)  ()
+pb-push-mark (_ ∷ _) []          ()
+pb-push-mark []      _           ()
+
+pb-restores : ∀ {hv : HeapView} {prog : AbstractTrace} {fs : FlatState}
+            → (pb : PBudget hv prog fs) → by-call (marks (falloc fs)) ≡ false
+            → fbase fs + slot-size ≡ frame-base (current-frame (leave-frame (falloc fs)))
+pb-restores {fs = fs} pb nb = go (pop-view (pb-chain pb) nb)
+  where
+    open import Data.Nat.Properties using (+-identityʳ)
+    go : _ → fbase fs + slot-size ≡ frame-base (current-frame (leave-frame (falloc fs)))
+    go (f₁ , x , frs′ , sq , fb , ch) =
+      trans (cong (fbase fs +_) (sym (+-identityʳ slot-size)))
+        (trans (sym fb) (cong (λ sv → frame-base (current-frame (leave-frame-aux sv (falloc fs)))) (sym sq)))

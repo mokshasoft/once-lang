@@ -929,6 +929,26 @@ record BlockSteps (zf-ok : State → Reg → Set) : Set₁ where
       → flink fs ≡ nothing
       → BlockStepAt hv (descend-view hv lo' lo'≤lo front-lo') prog fs s
                     (instr-ctrl (c-call-top f))
+    -- (plan 0.159 C3) A WORD PUSHED (a frame of one word entered, the word its slot 0) and POPPED (the frame left, the
+    -- frame under it one slot up: the push region's chain says so)
+    bs-keep :
+      ∀ {hv : HeapView} prog fs s r → CompiledCorr hv prog fs s
+      → halted (floc fs) ≡ false
+      → fetch prog (fpc fs) ≡ just (instr-ctrl (c-keep r))
+      → CFC.RegsReal → AbstractExec.reg-rd {FS} (floc fs) r ≡ true
+      → (lo' : ℕ) (lo'≤lo : lo' ≤ lo hv) (front-lo' : Floor hv lo')
+      → lo' ≤ rreg s sp-reg ∸ slot-size
+      → slot-size ≤ rreg s sp-reg
+      → flink fs ≡ nothing
+      → BlockStepAt hv (descend-view hv lo' lo'≤lo front-lo') prog fs s (instr-ctrl (c-keep r))
+    bs-pop :
+      ∀ {hv : HeapView} prog fs s r v → CompiledCorr hv prog fs s
+      → halted (floc fs) ≡ false
+      → fetch prog (fpc fs) ≡ just (instr-ctrl (c-pop r))
+      → CFC.RegsReal → FlatMachine.pop-ok {FS} r (falloc fs) ≡ true
+      → stackMem (floc fs) (current-frame (falloc fs)) 0 ≡ just v
+      → rreg s sp-reg + slot-size ≡ FrameSemantics.frame-base FS (current-frame (FlatMachine.leave-frame {FS} (falloc fs)))
+      → BlockStep hv prog fs s (instr-ctrl (c-pop r))
     -- ALLOCATION, the widest field and the one a transcription slip would
     -- quietly wreck. It is wide because it EXTENDS the view, and a view
     -- extension has to know that the new block's references are fresh and its

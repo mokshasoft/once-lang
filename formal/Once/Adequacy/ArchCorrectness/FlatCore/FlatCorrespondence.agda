@@ -105,7 +105,7 @@ open import Once.Memory.Memory using (≡ᵇ-refl; ≢⇒≡ᵇfalse)
 open import Data.Nat.Properties using (*-distribʳ-+; +-comm; +-assoc; +-cancelˡ-≡; +-cancelʳ-≡; *-cancelʳ-≡; m≤m+n; <-irrefl; ≤-<-trans; <-≤-trans; +-monoʳ-<; *-monoˡ-<; ≤-refl; ≤-trans; m<n⇒m<1+n; <⇒≢; m∸n+n≡m; ≤-reflexive; m<m+n; +-identityʳ; m∸n≤m; *-identityˡ; <⇒≤)
 open import Data.Bool using (true; false; if_then_else_; _∧_; T)
 open import Data.Nat.Base using (_<ᵇ_)
-open import Data.Nat.Properties using (<ᵇ⇒<)
+open import Data.Nat.Properties using (<ᵇ⇒<; ≡ᵇ⇒≡)
 open import Data.Empty using (⊥; ⊥-elim)
 open import Data.Unit.Base using (⊤; tt)
 open import Relation.Nullary using (yes; no; Dec; ¬_)
@@ -1861,6 +1861,78 @@ sim-call-frame {hv} jₐ fs s s' corr lo' lo'≤lo front-lo' lo'≤sp-reg fits s
       ≤-trans (≤-reflexive (trans (+-identityʳ (frame-base (shift-frame cf 1))) (sym newbase)))
               (≤-trans (m∸n≤m (rreg s sp-reg) slot-size)
                        (≤-reflexive (sp-eq corr)))
+
+------------------------------------------------------------------------
+-- (plan 0.159 C3) A WORD PUSHED: the frame descends one slot, and the new frame's slot 0 holds the word. The
+-- arch's push is a stack-pointer write (`mid`) and then the cell's (`s'`); the abstract one is `push-word`.
+------------------------------------------------------------------------
+sim-push-word : {hv : HeapView} (v : StoredValue FS) (fs : FlatState) (s mid s' : State) → FlatCorr hv fs s
+  → (lo' : ℕ) (lo'≤lo : lo' ≤ lo hv) (front-lo' : Floor hv lo')
+  → lo' ≤ rreg s sp-reg ∸ slot-size
+  → slot-size ≤ rreg s sp-reg
+  → SetsRole s mid role-sp (rreg s sp-reg ∸ slot-size)
+  → SetsMem mid s' (rreg s sp-reg ∸ slot-size) (enc-sv hv v)
+  → FlatCorr (descend-view hv lo' lo'≤lo front-lo') (push-word v fs) s'
+sim-push-word {hv} v fs s mid s' corr lo' lo'≤lo front-lo' lo'≤a fits st sm = record
+  { gp-eq = λ i re ok → trans (mem-regs sm (role-gp i)) (keep-gp corr st (λ _ ()) i re ok)
+  ; in1-eq = λ ok → trans (mem-regs sm role-in1) (keep-in1 corr st (λ ()) ok)
+  ; out-eq = λ ok → trans (mem-regs sm role-out) (keep-out corr st (λ ()) ok)
+  ; clos-eq = trans (mem-regs sm role-clos) (keep-clos corr st (λ ()))
+  ; halt-eq = trans (mem-halt sm) (keep-halt corr st)
+  ; sp-eq = trans (mem-regs sm role-sp) (trans (at-role st) newbase)
+  ; frontier-eq = trans (mem-regs sm role-heap) (keep-heap-reg corr st (λ ()))
+  ; dom-fresh = dom-fresh corr ; dom-written = dom-written corr
+  ; dom-sized = dom-sized corr
+  ; heap-eq = λ hl im d → trans (below (haddr hv hl) (<-≤-trans (dom-below hv (dom-written corr hl d)) front≤a))
+                             (heap-eq corr hl im d)
+  ; head-eq = λ on e → trans (mem-regs sm role-hd) (keep-head corr st (λ ()) on e)
+  ; lo-le = subst (lo' ≤_) (sym (trans (mem-regs sm role-sp) (at-role st))) lo'≤a
+  ; stack-eq = subst (lo' ≤_) newbase lo'≤a
+             , win
+             , windows-above (memory s) (memory s') (stackMem (floc fs)) stk′
+                 (frame-base nf + slots 1) ((cf , frame-slots (falloc fs)) ∷ saved-frames (falloc fs))
+                 (λ a′ le → above a′ (<-≤-trans a<nf1 le))
+                 (λ f′ le k → writeLoc-preserves-other (floc fs) (AtStack nf 0) (AtStack f′ k) v
+                                (λ eq → <⇒≢ (<-≤-trans nf<nf1 le) (cong frame-base (atstack-frame-inj eq))))
+                 (windows-reanchor (lo hv) (frame-base nf + slots 1) cf (frame-slots (falloc fs))
+                    (saved-frames (falloc fs)) (≤-reflexive nf1≡cf) (stack-eq corr))
+  ; lim-eq = λ e → trans (below heap-base (<-≤-trans (base-front hv) front≤a)) (lim-eq corr e)
+  ; rdead-def = λ k im e → def-write (memory s) (memory s') a (enc-sv hv v) (at-addr sm)
+                             (λ a′ ne → below′ a′ ne) k (rdead-def corr k im e) }
+  where
+    cf = current-frame (falloc fs)
+    nf = shift-frame cf 1
+    a  = rreg s sp-reg ∸ slot-size
+    stk′ = stackMem (writeLocToStack (floc fs) nf 0 v)
+    newbase : a ≡ frame-base nf
+    newbase = trans (cong (_∸ slot-size) (sp-eq corr))
+                    (trans (cong (frame-base cf ∸_) (sym (*-identityˡ slot-size)))
+                    (trans (cong (λ w → frame-base cf ∸ 1 * w) (sym word-eq))
+                           (sym (shift-base cf 1))))
+    front≤a : hfront hv ≤ a
+    front≤a = ≤-trans (fl-front front-lo') lo'≤a
+    -- the cell written is the only one changed (the stack-pointer write keeps memory)
+    below′ : ∀ a′ → ¬ (a′ ≡ a) → readMem (memory s') a′ ≡ readMem (memory s) a′
+    below′ a′ ne = trans (off-addr sm a′ ne) (cong (λ m → readMem m a′) (keeps-mem st))
+    below : ∀ a′ → a′ < a → readMem (memory s') a′ ≡ readMem (memory s) a′
+    below a′ lt = below′ a′ (<⇒≢ lt)
+    above : ∀ a′ → a < a′ → readMem (memory s') a′ ≡ readMem (memory s) a′
+    above a′ lt = below′ a′ (λ eq → <⇒≢ lt (sym eq))
+    nf1≡cf : frame-base nf + slots 1 ≡ frame-base cf
+    nf1≡cf = trans (cong (_+ slots 1) (sym newbase))
+               (trans (cong (a +_) (*-identityˡ slot-size))
+                      (trans (m∸n+n≡m fits) (sp-eq corr)))
+    a<nf1 : a < frame-base nf + slots 1
+    a<nf1 = subst (a <_) (cong (_+ slots 1) newbase)
+              (m<m+n a (*-monoˡ-< slot-size (s≤s (z≤n {0}))))
+    nf<nf1 : frame-base nf < frame-base nf + slots 1
+    nf<nf1 = subst (λ x → x < frame-base nf + slots 1) newbase a<nf1
+    win : Window (amap hv) (memory s') stk′ nf 1
+    win zero (s≤s z≤n) w ev =
+      trans (cong (λ x → readMem (memory s') x) (trans (+-identityʳ (frame-base nf)) (sym newbase)))
+            (trans (at-addr sm) (cong (λ w′ → just (enc-sv hv w′)) (just-inj (trans (sym (writeLoc-read-same-stack (floc fs) nf 0 v)) ev))))
+      where just-inj : ∀ {x y : StoredValue FS} → just x ≡ just y → x ≡ y
+            just-inj refl = refl
 
 ------------------------------------------------------------------------
 -- DEALLOC-STACK, and the premise D085 DELETED.
@@ -3661,3 +3733,89 @@ chain-corr {hv} {fs} {s} n {cf} {cl} corr nf = record
     rd-eq = AbstractExec.chain-keeps {FS} rdead (λ _ _ → refl) (λ _ → refl) n N O I (floc fs) al
     a-eq : proj₂ (AbstractExec.chainFree {FS} n N O I (floc fs) al) ≡ record al { freed = proj₁ (AbstractExec.chain-alloc {FS} n N O I (floc fs) al) }
     a-eq = proj₂ (AbstractExec.chain-alloc {FS} n N O I (floc fs) al)
+
+------------------------------------------------------------------------
+-- (plan 0.159 C3) A WORD POPPED: its register written (`sim-set`), then the pushed frame left — the stack pointer
+-- one slot up, which is the frame under it (the arch's premise `restores`, the push region's chain supplies it).
+------------------------------------------------------------------------
+sim-pop-word : {hv : HeapView} (r : AbstractReg) (v : StoredValue FS) (fs : FlatState) (s mid s' : State) → FlatCorr hv fs s
+  → pop-ok r (falloc fs) ≡ true
+  → stackMem (floc fs) (current-frame (falloc fs)) 0 ≡ just v
+  → SetsRole s mid (role-of r) (enc-sv hv v)
+  → rreg s sp-reg + slot-size ≡ frame-base (current-frame (leave-frame (falloc fs)))
+  → SetsRole mid s' role-sp (rreg s sp-reg + slot-size)
+  → FlatCorr hv (do-pop r fs) s'
+sim-pop-word {hv} r v fs s mid s' corr ok st-eq st restores st2 =
+  subst (λ z → FlatCorr hv z s') (sym (cong (λ b → pop-at b r fs) ok ■ cong (λ mv → record fs { floc = pop-mem r mv (floc fs) ; falloc = leave-frame (falloc fs) ; fpc = suc (fpc fs) }) st-eq))
+    (record
+      { gp-eq = keep-gp c1 st2 (λ _ ()) ; in1-eq = keep-in1 c1 st2 (λ ()) ; out-eq = keep-out c1 st2 (λ ())
+      ; clos-eq = keep-clos c1 st2 (λ ()) ; halt-eq = keep-halt c1 st2
+      ; sp-eq = trans (at-role st2) restores
+      ; frontier-eq = keep-heap-reg c1 st2 (λ ())
+      ; lo-le = subst (lo hv ≤_) (sym (at-role st2))
+                  (≤-trans (lo-le corr) (m≤m+n (rreg s sp-reg) slot-size))
+      ; dom-fresh = λ {hl} d → subst (λ m → ref-id (heap-ref hl) < m)
+                                     (sym (leave-frame-heap-ref (falloc fs))) (dom-fresh corr d)
+      ; dom-written = dom-written corr
+      ; dom-sized = λ hl lt → dom-sized corr hl
+                      (subst (λ szs → heap-offset hl < szs (ref-id (heap-ref hl)))
+                             (leave-frame-block-size (falloc fs)) lt)
+      ; heap-eq = keep-heap c1 st2 ; head-eq = keep-head c1 st2 (λ ())
+      ; stack-eq = subst (λ m → StackWindows (amap hv) m (stackMem (floc fs)) (lo hv)
+                                              (frames-of (leave-frame (falloc fs))))
+                         (sym (trans (keeps-mem st2) (keeps-mem st))) (windows-leave (falloc fs) (lo hv) (stack-eq corr))
+      ; lim-eq = keep-lim c1 st2 ; rdead-def = keep-dead c1 st2 })
+  where
+    _■_ = trans
+    c1 = sim-set fs s mid (suc (fpc fs)) r v corr st refl
+
+-- THE RETURN ROWS across a push and a pop: a pushed frame carries no return (its mark `false`), so its row is the
+-- rows under it; with a pending unspilled return (`just`) there is no such frame
+ret-push : ∀ (xoff : ℕ → ℕ) (mem : Memory) (LK : ℕ → ℕ → Set) (f : Frame) (b : ℕ) (fr : List (Frame × ℕ))
+             (ms : List Bool) (rs : List ℕ)
+         → RetAddrs xoff mem LK nothing fr ms rs → RetAddrs xoff mem LK nothing ((f , b) ∷ fr) (false ∷ ms) rs
+ret-push xoff mem LK f b fr ms []       p = tt
+ret-push xoff mem LK f b fr ms (r ∷ rs) p = p
+
+ret-pop : ∀ (xoff : ℕ → ℕ) (mem : Memory) (LK : ℕ → ℕ → Set) (lk : Maybe ℕ) (f : Frame) (b : ℕ) (fr : List (Frame × ℕ))
+            (ms : List Bool) (rs : List ℕ)
+        → RetAddrs xoff mem LK lk ((f , b) ∷ fr) (false ∷ ms) rs → RetAddrs xoff mem LK lk fr ms rs
+ret-pop xoff mem LK lk       f b fr ms []       p  = tt
+ret-pop xoff mem LK (just _) f b fr ms (r ∷ rs) ()
+ret-pop xoff mem LK nothing  f b fr ms (r ∷ rs) p  = p
+
+-- the pop's gate, its three facts: the register the arch's, the frame in force one word, and a push's
+pop-reg : ∀ r al → pop-ok r al ≡ true → reg-in r ≡ true
+pop-reg r al e = ∧-l (reg-in r) ((frame-slots al ≡ᵇ 1) ∧ by-push (saved-frames al) (AllocState.marks al)) e
+
+pop-one : ∀ r al → pop-ok r al ≡ true → frame-slots al ≡ 1
+pop-one r al e = ≡ᵇ⇒≡ (frame-slots al) 1 (T-of
+                   (∧-l (frame-slots al ≡ᵇ 1) (by-push (saved-frames al) (AllocState.marks al))
+                      (∧-r (reg-in r) ((frame-slots al ≡ᵇ 1) ∧ by-push (saved-frames al) (AllocState.marks al)) e)))
+
+  where T-of : ∀ {b} → b ≡ true → T b
+        T-of refl = tt
+
+pop-push : ∀ r al → pop-ok r al ≡ true → by-push (saved-frames al) (AllocState.marks al) ≡ true
+pop-push r al e = ∧-r (frame-slots al ≡ᵇ 1) (by-push (saved-frames al) (AllocState.marks al))
+                    (∧-r (reg-in r) ((frame-slots al ≡ᵇ 1) ∧ by-push (saved-frames al) (AllocState.marks al)) e)
+
+-- …and the rows across the pop, at the frame stack's own shape
+ret-pop-at : ∀ (xoff : ℕ → ℕ) (mem : Memory) (LK : ℕ → ℕ → Set) (lk : Maybe ℕ) (al : AllocState {FS}) (rs : List ℕ)
+           → by-push (saved-frames al) (AllocState.marks al) ≡ true
+           → RetAddrs xoff mem LK lk (frames-of al) (AllocState.marks al) rs
+           → RetAddrs xoff mem LK lk (frames-of (leave-frame al)) (AllocState.marks (leave-frame al)) rs
+ret-pop-at xoff mem LK lk al rs bp p = go (saved-frames al) (AllocState.marks al) refl refl bp
+  where
+    cf = current-frame al
+    b  = frame-slots al
+    go : ∀ sv ms → saved-frames al ≡ sv → AllocState.marks al ≡ ms → by-push sv ms ≡ true
+       → RetAddrs xoff mem LK lk (frames-of (leave-frame al)) (AllocState.marks (leave-frame al)) rs
+    go []                 ms           e1 e2 ()
+    go (_ ∷ _)            []           e1 e2 ()
+    go (_ ∷ _)            (true ∷ _)   e1 e2 ()
+    go ((f₁ , x) ∷ fr)    (false ∷ ms) e1 e2 _ =
+      subst (λ sv → RetAddrs xoff mem LK lk (frames-of (leave-frame-aux sv al)) (AllocState.marks (leave-frame-aux sv al)) rs) (sym e1)
+        (subst (λ ms′ → RetAddrs xoff mem LK lk ((f₁ , x) ∷ fr) (under ms′) rs) (sym e2)
+          (ret-pop xoff mem LK lk cf b ((f₁ , x) ∷ fr) ms rs
+             (subst₂ (λ sv ms′ → RetAddrs xoff mem LK lk ((cf , b) ∷ sv) ms′ rs) e1 e2 p)))

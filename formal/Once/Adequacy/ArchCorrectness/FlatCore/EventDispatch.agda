@@ -76,7 +76,7 @@ module Once.Adequacy.ArchCorrectness.FlatCore.EventDispatch
 open import Once.Adequacy.ArchCorrectness.FlatCore.EventEngine
   o FS slot-size word-eq Reg roles modulus E M T
 open CompiledCorrespondence using (CompiledCorr; BlockStep; store-guard; slot-heap-disj; condM; opndM; CondW; CondF)
-open CompiledCorrespondence.BlockSteps using (bs-c-thunk; bs-c-ret; bs-call; bs-call-fn; bs-call-top; bs-c-jmp; bs-c-branch-tag-zero; bs-c-branch-tag-nz; bs-c-branch-reg; bs-out-nz; bs-out-z; bs-link; bs-r-dead; bs-r-bit; bs-load-slot; bs-load-at; bs-addr-at; bs-store-at; bs-load-reg; bs-store-slot; bs-alloc-heap; bs-load-const; bs-load-const-float; bs-lea-slot; bs-load-code-addr; bs-save-closure-reg; bs-load-tag; bs-c-label; bs-load-at-stack; bs-store-at-stack; bs-free-heap; bs-free-chain; bs-r-sigop; bs-r-sigop-zf; bs-load-reg-zf; bs-store-zf; bs-load-rec; bs-load-rec-dead; bs-store-rec)
+open CompiledCorrespondence.BlockSteps using (bs-c-thunk; bs-c-ret; bs-call; bs-call-fn; bs-call-top; bs-keep; bs-pop; bs-c-jmp; bs-c-branch-tag-zero; bs-c-branch-tag-nz; bs-c-branch-reg; bs-out-nz; bs-out-z; bs-link; bs-r-dead; bs-r-bit; bs-load-slot; bs-load-at; bs-addr-at; bs-store-at; bs-load-reg; bs-store-slot; bs-alloc-heap; bs-load-const; bs-load-const-float; bs-lea-slot; bs-load-code-addr; bs-save-closure-reg; bs-load-tag; bs-c-label; bs-load-at-stack; bs-store-at-stack; bs-free-heap; bs-free-chain; bs-r-sigop; bs-r-sigop-zf; bs-load-reg-zf; bs-store-zf; bs-load-rec; bs-load-rec-dead; bs-store-rec)
 open CompiledCorrespondence.CompiledCorr using (dataCorr)
 open FlatComposition using (blk-len; blk-off; find-thunk-corr)
 open FlatInv using (inv-run; inv-ev; inv-env; inv-wf; inv-closure; inv-clb; inv-started; inv-left)
@@ -138,7 +138,7 @@ open CFC using (HeapView; slots)
 -- plan 0.123 A.4 step 5: THE BUDGET the room checks re-arm, carried beside the
 -- correspondence; it is where every spending instruction's room comes from.
 open import Once.Adequacy.ArchCorrectness.FlatCore.PushRegion o FS slot-size word-eq Reg roles State rreg memory xhalted heap-base
-  using (PBudget; InvOps; module InvOps; budget-ops; region-ops; pb-in-i; pb-room0; pb-zroom; pb-entry-pro; pb-front-pro; pb-pro; pb-ret; module PBudget; pb-in-z; pb-word; pb-top; pb-enter; pb-arm; pb-lroom-pro)
+  using (PBudget; InvOps; module InvOps; budget-ops; region-ops; pb-in-i; pb-room0; pb-zroom; pb-entry-pro; pb-front-pro; pb-pro; pb-ret; module PBudget; pb-in-z; pb-word; pb-top; pb-enter; pb-arm; pb-lroom-pro; pb-keep; pb-pop; pb-restores; pb-push-mark)
 open import Once.Adequacy.ArchCorrectness.FlatCore.Budget o FS slot-size word-eq Reg roles State rreg memory xhalted heap-base
   using (Budget; fbase-shift; straight-frame; straight-saved; bg-view; bg-plain; bg-str; bg-spent-str; bg-alloc; bg-ret-from
         ; bg-call; bg-room; bg-entry; bg-label; bg-ret; bg-start; floor-by; lim-sp; room-h; fresh-of; entry-room; entry-front; outZ-in
@@ -175,7 +175,8 @@ open FlatMachine {FS} using
   -- CONCRETE program's scan, and the flat machine's is the abstract one. Two
   -- different functions over two different types — see `bs-c-jmp`'s comment.
   (fetch; flat-exec-instr; find-thunk; find-fn; enter-call; do-call-sv; do-call-code; do-call-at; ret-pass; do-ret-pc-∷; straight-go; slot-go; load-go; store-go
-  ; find-thunk-sound; find-entry-sound; module FlatState; fret-straight; leave-frame-aux; leave-frame-saved-∷)
+  ; find-thunk-sound; find-entry-sound; module FlatState; fret-straight; leave-frame-aux; leave-frame-saved-∷
+  ; push-if; push-word; pop-at; pop-ok; pop-mem; leave-frame; under)
   renaming (find-label to flat-find-label)
 open FlatState using (floc; fpc; fret; falloc; fclosure)
 open MemOps {FS} using (readLoc; writeLoc-halted)
@@ -223,6 +224,10 @@ callfn≢thunk ()
 top≢thunk : ∀ {f} {ℓ : EntryId} {bb : ℕ}
           → just (instr-ctrl (c-call-top f)) ≡ just (instr-ctrl (c-entry ℓ bb)) → ⊥
 top≢thunk ()
+
+keep≢thunk : ∀ {r} {ℓ : EntryId} {bb : ℕ}
+           → just (instr-ctrl (c-keep r)) ≡ just (instr-ctrl (c-entry ℓ bb)) → ⊥
+keep≢thunk ()
 
 ret≢thunk : ∀ {b : ℕ} {ℓ : EntryId} {bb : ℕ}
           → just (instr-ctrl (c-ret b)) ≡ just (instr-ctrl (c-entry ℓ bb)) → ⊥
@@ -304,23 +309,6 @@ module Dispatch (sup : Supply) where
   -- under its own invariant (`PushRegion.PBudget`) to the return that leaves it.
   RegionIH : ℕ → Set₁
   RegionIH n = InvIH PBudget n
-
-  -- the region's own steps: its pushes and pops, its own top call, a prologue's (entry, zero check, `l-room`), a
-  -- zero check past it, and its returns
-  data RegionOwnI : AbstractInstr → Set where
-    ro-keep  : ∀ r → RegionOwnI (instr-ctrl (c-keep r))
-    ro-pop   : ∀ r → RegionOwnI (instr-ctrl (c-pop r))
-
-  -- OWED, by name: the region's entry (the `l-room`'s run on the machine: its check passed, then `PushRegion.pb-enter`;
-  -- or the run out of room) and the region's own steps (each its block step, then its `PushRegion.pb-*` step, or
-  -- `Budget.bg-ret-from` at the return that leaves)
-  module RegionOwed where
-    postulate
-      own-step : ∀ {hv : HeapView} n → RegionIH n → EventsIH n → ∀ (ev : RT.EvExtractor) (env : RT.ArithEnv) prog fs s i
-               → RegionOwnI i → CompiledCorr hv prog fs s → PBudget hv prog fs → FlatInv ev env prog fs → halted (floc fs) ≡ false
-               → fetch prog (fpc fs) ≡ just i → FlagsAt prog fs s
-               → Σ ℕ (λ M → AgreeAt (RT.run-events ev env (LocState.ev-log (floc fs)) M (compile-trace prog) s)
-                     (event-of i fs ▹ flat-events n prog (flat-exec-instr i prog fs)) (ctrl-of i + flat-ctrls n prog (flat-exec-instr i prog fs)) M)
 
   -- (a rule `InI` refutes: a step neither a push region's nor shared)
   not-plain : ∀ {A : Set} → false ≡ true × A → ⊥
@@ -1677,8 +1665,85 @@ module Dispatch (sup : Supply) where
     region-fetch n ev env prog fs s (instr-ctrl (c-jmp m)) cc pb wf h ftq fl = shared-step region-ops n (region-agree n) ev env prog fs s _ (sh-jmp m) cc pb wf h ftq fl
     region-fetch n ev env prog fs s (instr-ctrl (c-branch-tag-zero m)) cc pb wf h ftq fl = shared-step region-ops n (region-agree n) ev env prog fs s _ (sh-btag m) cc pb wf h ftq fl
     region-fetch n ev env prog fs s (instr-ctrl (c-branch-reg c z m)) cc pb wf h ftq fl = shared-step region-ops n (region-agree n) ev env prog fs s _ (sh-breg c z m) cc pb wf h ftq fl
-    region-fetch n ev env prog fs s (instr-ctrl (c-keep r)) cc pb wf h ftq fl = RegionOwed.own-step n (region-agree n) (events-agree n) ev env prog fs s _ (ro-keep r) cc pb wf h ftq fl
-    region-fetch n ev env prog fs s (instr-ctrl (c-pop r)) cc pb wf h ftq fl = RegionOwed.own-step n (region-agree n) (events-agree n) ev env prog fs s _ (ro-pop r) cc pb wf h ftq fl
+    -- a word pushed (`PushRegion.pb-keep`): its room the credit's word, its register checked (the run does not fault)
+    region-fetch {hv} n ev env prog fs s (instr-ctrl (c-keep r)) cc pb wf h ftq fl =
+      ccc-step-bs n (region-agree n) ev env prog fs s I
+        (bs-keep bss prog fs s r cc h ftq regs-real rd lo' lo'≤lo front-lo' lo'≤rsp fits
+           (run-link-nothing prog fs (inv-run wf) ftq (λ _ ()) (λ ℓ bb teq → keep≢thunk (trans (sym ftq) teq))))
+        (λ _ → pb-keep pb ftq refl zi le refl refl refl (at FlatState.fpc)
+                 (fbase-shift (flat-exec-instr I prog fs) fs 1 (at (λ z → current-frame (falloc z))))
+                 (at (λ z → AllocState.marks (falloc z))) (at fret) (at (λ z → saved-frames (falloc z))))
+        wf ftq h refl tt tt (subst (λ z → halted (floc z) ≡ false) (sym step-eq) h)
+      where
+        I = instr-ctrl (c-keep r)
+        v = readReg (regs (floc fs)) r
+        zi = pb-in-z pb ftq refl
+        le = pb-in-i pb ftq refl
+        rd-of : ∀ b → LocState.faulted (floc (push-if (just false) (ifRd b (just v)) fs)) ≡ false → b ≡ true
+        rd-of true  _ = refl
+        rd-of false ()
+        rd : AbstractExec.reg-rd {FS} (floc fs) r ≡ true
+        rd = rd-of (AbstractExec.reg-rd {FS} (floc fs) r) (step-ok prog fs I (inv-run wf) h ftq)
+        step-eq : flat-exec-instr I prog fs ≡ push-word v fs
+        step-eq = cong (λ b → push-if (just false) (ifRd b (just v)) fs) rd
+        at : ∀ {A : Set} (g : FlatMachine.FlatState {FS} → A) → g (flat-exec-instr I prog fs) ≡ g (push-word v fs)
+        at g = cong g step-eq
+        rm : CFC.HeapView.hfront hv + slot-size ≤ rreg s sp-reg
+        rm = subst (CFC.HeapView.hfront hv + slot-size ≤_) (sym (CFC.FlatCorr.sp-eq (dataCorr cc)))
+               (pb-word pb zi (≤-trans (s≤s z≤n) le))
+        fits : slot-size ≤ rreg s sp-reg
+        fits = ≤-trans (m≤n+m slot-size (CFC.HeapView.hfront hv)) rm
+        lo' : ℕ
+        lo' = CFC.HeapView.lo hv ⊓ (rreg s sp-reg ∸ slot-size)
+        lo'≤lo : lo' ≤ CFC.HeapView.lo hv
+        lo'≤lo = m⊓n≤m (CFC.HeapView.lo hv) (rreg s sp-reg ∸ slot-size)
+        lo'≤rsp : lo' ≤ rreg s sp-reg ∸ slot-size
+        lo'≤rsp = m⊓n≤n (CFC.HeapView.lo hv) (rreg s sp-reg ∸ slot-size)
+        front-lo' : CFC.Floor hv lo'
+        front-lo' = floor-by slot-size rm
+    -- a word popped (`PushRegion.pb-pop`): the pushed frame left, the one under it a slot up (`pb-restores`); its gate
+    -- passed and its word there (the run does not fault)
+    region-fetch {hv} n ev env prog fs s (instr-ctrl (c-pop r)) cc pb wf h ftq fl =
+      go (pop-ok r (falloc fs)) refl (step-ok prog fs I (inv-run wf) h ftq)
+      where
+        I = instr-ctrl (c-pop r)
+        zi = pb-in-z pb ftq refl
+        le = pb-in-i pb ftq refl
+        go : ∀ b → pop-ok r (falloc fs) ≡ b → LocState.faulted (floc (pop-at b r fs)) ≡ false
+           → Σ ℕ (λ M → AgreeAt (RT.run-events ev env (LocState.ev-log (floc fs)) M (compile-trace prog) s)
+                 (event-of I fs ▹ flat-events n prog (flat-exec-instr I prog fs)) (ctrl-of I + flat-ctrls n prog (flat-exec-instr I prog fs)) M)
+        go false _  ()
+        go true  ok nf = go2 (LocState.stackMem (floc fs) (current-frame (falloc fs)) 0) refl nf
+          where
+            nb = pb-push-mark (saved-frames (falloc fs)) (AllocState.marks (falloc fs)) (RSC.FC.pop-push r (falloc fs) ok)
+            go2 : ∀ mv → LocState.stackMem (floc fs) (current-frame (falloc fs)) 0 ≡ mv
+                → LocState.faulted (pop-mem r mv (floc fs)) ≡ false
+                → Σ ℕ (λ M → AgreeAt (RT.run-events ev env (LocState.ev-log (floc fs)) M (compile-trace prog) s)
+                 (event-of I fs ▹ flat-events n prog (flat-exec-instr I prog fs)) (ctrl-of I + flat-ctrls n prog (flat-exec-instr I prog fs)) M)
+            go2 nothing  _     ()
+            go2 (just v) st-eq _ =
+              ccc-step-bs n (region-agree n) ev env prog fs s I
+                (bs-pop bss prog fs s r v cc h ftq regs-real ok st-eq
+                   (trans (cong (_+ slot-size) (CFC.FlatCorr.sp-eq (dataCorr cc))) (pb-restores pb nb)))
+                (λ _ → pb-pop pb ftq refl zi le nb refl refl refl (at FlatState.fpc) (at fret) lv)
+                wf ftq h refl tt tt (subst (λ z → halted (floc z) ≡ false) (sym step-eq) h)
+              where
+                post = record fs { floc = record (floc fs) { regs = writeReg (regs (floc fs)) r v }
+                                 ; falloc = leave-frame (falloc fs) ; fpc = suc (FlatState.fpc fs) }
+                step-eq : flat-exec-instr I prog fs ≡ post
+                step-eq = trans (cong (λ b → pop-at b r fs) ok)
+                                (cong (λ mv → record fs { floc = pop-mem r mv (floc fs) ; falloc = leave-frame (falloc fs) ; fpc = suc (FlatState.fpc fs) }) st-eq)
+                at : ∀ {A : Set} (g : FlatMachine.FlatState {FS} → A) → g (flat-exec-instr I prog fs) ≡ g post
+                at g = cong g step-eq
+                lv : ∀ f x frs → saved-frames (falloc fs) ≡ (f , x) ∷ frs
+                   → (FrameSemantics.frame-base FS (current-frame (falloc (flat-exec-instr I prog fs))) ≡ FrameSemantics.frame-base FS f)
+                     × (AllocState.marks (falloc (flat-exec-instr I prog fs)) ≡ under (AllocState.marks (falloc fs)))
+                     × (saved-frames (falloc (flat-exec-instr I prog fs)) ≡ frs)
+                lv f x frs e =
+                  trans (at (λ z → FrameSemantics.frame-base FS (current-frame (falloc z))))
+                        (cong (λ sv → FrameSemantics.frame-base FS (current-frame (leave-frame-aux sv (falloc fs)))) e)
+                  , trans (at (λ z → AllocState.marks (falloc z))) (cong (λ sv → AllocState.marks (leave-frame-aux sv (falloc fs))) e)
+                  , trans (at (λ z → saved-frames (falloc z))) (cong (λ sv → saved-frames (leave-frame-aux sv (falloc fs))) e)
     -- its own top call (`PushRegion.pb-top`): the direct call's block step (`bs-call-top`), its room the credit's word
     region-fetch {hv} n ev env prog fs s (instr-ctrl (c-call-top g)) cc pb wf h ftq fl =
       go (emitted-call-fn-resolves prog fs g Once.CCC.Machine.FnCall.fc-top (inv-run wf) ftq)

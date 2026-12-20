@@ -32081,3 +32081,35 @@ Left owed in the region: `ro-keep`, `ro-pop` (the push frame's correspondence).
 No codegen change, no Spec change. Checks: `make agda` on X86-64.FlatSimulation, FlatCore.CompiledCorrespondence,
 FlatCore.EventEngine, X86-64.ConcFlatSim, FlatCore.PushRegion, FlatCore.EventDispatch; the root
 `VCodeCorrect/X86-64` exit 0.
+
+### D844 — Plan 0.159 arm 2 B, step 3c-C3 (part 7): a push region's pushes and pops proved; the region owes nothing (2026-12-20)
+
+`c-keep r` ↔ `pushq r` and `c-pop r` ↔ `popq r`, at the flat machine's `push-word` (a frame of one word entered, the
+word its slot 0, its mark false) and `pop-at` (the slot read, the frame left).
+
+**Core (FlatCore.FlatCorrespondence).**
+- `sim-push-word`: the call's descent (`descend-view`, one slot), with the word where the call writes its return.
+  The new frame's window is its slot 0; the older windows keep theirs (`windows-above`: the cell is under the old base,
+  and the new frame differs from every older one).
+- `sim-pop-word`: `sim-set` (the register), then the pushed frame left (`windows-leave`). The stack pointer one slot up
+  is the frame under it (the premise `restores`).
+- `ret-push` / `ret-pop` / `ret-pop-at`: a pushed frame carries no return (its mark false), so its row is the rows
+  under it.
+- `pop-reg` / `pop-one` / `pop-push`: the pop gate's three facts.
+
+**x86-64.** `block-step-keep` (`step-push`; a stack-pointer write `mid`, then the cell, through `sets-mem-x86`) and
+`block-step-pop` (`step-pop`; the word read through `stack-eq-cur` at slot 0). `BlockSteps.bs-keep` and `bs-pop` are
+new.
+
+**The engine (EventDispatch).** At keep and pop the run does not fault (`RunLow.step-ok`). So the pushed register
+passed its check (`reg-rd`), and the pop's gate passed with its word present.
+- Keep: its room is the credit's word (`pb-word`), its link is nothing (`run-link-nothing`), then `pb-keep`.
+- Pop: the frame under it is one slot up (the new `PushRegion.pb-restores`, from the chain's push row via `pop-view`;
+  `pb-push-mark`), then `pb-pop`.
+
+`RegionOwed` (and `RegionOwnI`) are deleted: the push region's engine has no postulate. The certificate itself is
+still owed (`RunLow.PushCertOwed.low-push`), as is the VCode joint of the top call (`Emit.Step.CallTopOwed`).
+
+No codegen change, no Spec change. Checks: `make agda` on FlatCore.FlatCorrespondence, X86-64.FlatCorrespondence,
+X86-64.FlatSimulation, FlatCore.CompiledCorrespondence, FlatCore.PushRegion, FlatCore.EventDispatch; the root
+`VCodeCorrect/X86-64` exit 0.
