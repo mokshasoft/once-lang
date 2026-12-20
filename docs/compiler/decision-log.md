@@ -31725,3 +31725,32 @@ the heap unchanged; the names in registers, unchanged; the frame `pushedB`, so `
 `Live.vstk` at the new frame by the two writes (`wr-eq`), below it by the old `vstk`. `Emit.Step.PushStepOwed` keeps
 `step-vpop`. No codegen change, no Spec change. Checks: `make agda` on Vop, StepResidue (SuspendedCallers,
 StepImageFacts), Apex.Lowered (Check.Program), Joint, AssemblePush (Lit), Step exit 0.
+
+### D831 — Plan 0.159, arm 2 (tree-general) B, step 3b-iv (3/3): the pop step proved (`AssemblePush.step-vpop`); `PushStepOwed` gone (2026-12-20)
+
+`vpop d` in a bare function is the one flat `c-pop (Gp (col d))` (`Joint.ins-vpop`, by `reg0`). Its test is alike on
+both sides — `frame-slots ≡ᵇ 1 ∧ by-push` (VCode `popM`; flat `pop-ok`, the register a target's by `gpfit`; the
+allocators equal by `al-eq`) — so `Joint.joint-vpop` takes three cases: the test false, both fault; true over an empty
+slot, both fault; true over a word `v`, both pop it (the same word by `Live.vstk` at the current frame) into `d`'s
+register and leave the frame. The `Run` there is rebuilt directly — `step-core` does not apply, its `Flat` record
+keeps slots and saved frames: `d` reads `v` (`writeReg-same`, `gp-upd-same`), every other live name has another
+colour (`def-sep`) and so its register as before (`writeReg-preserves`, `gp-upd-other`); `ns` at `d` from the pushed
+words' `NS` (`VStk.wns`, new). Its end is read through a motive `Q` (the run on with the popped states named,
+`popF`/`popV`, or both stopped), so `AssemblePush.step-vpop` can rebuild `Live` without `Ends` hiding the state.
+
+Two invariants added for it: `Joint.SlotsOK.one` (a pushed frame holds one slot) with `Chain.pushed`'s
+`sl ≡ if by-push sv then 1 else 0` (the frame under a pushed one of one slot when pushed too, else the bare function's
+own, of none), and `Assemble.VStk.wns` (a pushed word is a name's: no stack pointer). `step-vpop` inverts the chain
+under a pushed top (`pop-inv`: `bottom` and `above` contradict the mark), leaves the frame (`leave-pushed`), and
+gets the frames below by `chain-keep`, the slots by the `pushed` node's `sl` equation and `FR ≡ 0`, `vstk` by the old one
+(a frame pushed under the popped one was pushed under the old top).
+
+A soundness gap closed on the way: `c-pop r` writes `r`, but `RegsKept.Below` and `Compile.Bounds.Held.instrᵇ`
+counted it as writing nothing (their catch-alls), so a function's bound `h` did not cover a pop's register, and a
+caller's registers above `h` were assumed kept across it. Both now read `RBelow h r` / `regᵇ h r`
+(`BoundsHeld.instr-ok`'s `c-pop` case by `rbelow-ok`). The bound search already counted it (`High.Search.Top.top`
+counts `regs (defI i)`, and `defI (vpop d) = d ∷ []`), so `heldP` holds as before and no emitted code should change
+(checked by the arm's .s diff at its end). `Emit.Step.PushStepOwed` deleted; `stepIns (vpop d)` is `step-vpop`.
+Left on the push path: the return over a pushed frame (3b-v, `AssembleCtrl.AssembleRet.RetPushedOwed`) and the
+events' push step (3c, `EventDispatch.PushOwed`). No Spec change. Checks: `make agda` on Joint, AssemblePush, Step
+exit 0; the root `VCodeCorrect/X86-64` exit 0.

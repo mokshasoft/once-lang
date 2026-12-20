@@ -93,7 +93,7 @@ module Steps {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInst
   open Rel {FS} ldConst using (module MemRel)
   open Assemble {FS} ldConst fr VP k ro H image
   open AssembleSt {FS} ldConst fr VP k ro H image using (step-vst)
-  open AssemblePush {FS} ldConst fr VP k ro H image using (step-vkeep)
+  open AssemblePush {FS} ldConst fr VP k ro H image using (step-vkeep; step-vpop)
   open AssembleOp {FS} ldConst fr VP k ro H image using (step-vop; step-vopR; step-fused; module CVS; module CFz; module CL; module CRX)
   open AssembleJmp {FS} ldConst fr VP k ro H image using (step-jmp; module CJm)
   open AssembleBrt {FS} ldConst fr VP k ro H image using (step-brt; step-leave; module CBK)
@@ -187,13 +187,6 @@ module Steps {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInst
       go false rg = kb (CJ.ins-vop P s as rs rg) (not-reg P s as rs rg)
       go true  rg = vopKR P s as rs _ rg refl
 
-  -- (plan 0.159 arm 2, owed: 3b-iv) the push mode's pop in the relation (`vroom`: `Assemble.step-vroom`; `vkeep`:
-  -- `AssemblePush.step-vkeep`): over a pushed top the same word on both (`Live.vstk`), else both fault
-  module PushStepOwed where
-    postulate
-      step-vpop  : ∀ {d c frm bl e m st fs} (L : Live (vstate frm bl (vpop d ⨾ c) e m st) fs)
-                 → CFu.seqI (Live.P L) (vpop d) c ≡ true → Out (vstate frm bl (vpop d ⨾ c) e m st) fs
-
   -- (D608) the instruction's shape, checked: covered by this simulation, a vop shaped by its kinds
   insOK : ∀ {i c frm bl e m st fs} (L : Live (vstate frm bl (i ⨾ c) e m st) fs) → Once.LinCore.VCode.Emit.Vop.VopShape.vopP fmt {FS} ldConst i ≡ true
   insOK L = Once.LinCore.VCode.Check.Soundness.allI-at fmt (Once.LinCore.VCode.Emit.Vop.VopShape.vopP fmt {FS} ldConst) (FunP.fn (Live.P L)) (proj₂ (Live.place L)) (FunP.vopT (Live.P L))
@@ -244,7 +237,7 @@ module Steps {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInst
     stepIns (vcallc x w as rs) L _ (hl , ℓ , ex , w1 , cw , ib , ce) q =
       wrap1 L refl (step-vcallc L ex w1 cw ib (callB L as rs refl) (FunP.crossCc (Live.P L) {ℓ = ℓ} (proj₂ (Live.place L))) ce)
     stepIns (vpush _) L ()
-    stepIns (vpop d) L _ _ q = PushStepOwed.step-vpop L q
+    stepIns (vpop d) L _ _ q = let r = step-vpop L q in wrap0 L refl (proj₁ (proj₂ r)) (proj₂ (proj₂ r))
     stepIns (vpushz _ _) L ()
     stepIns (vkeep s) L _ _ q = let r = step-vkeep L q in wrap0 L refl (proj₁ (proj₂ r)) (proj₂ (proj₂ r))
     stepIns (vcallt _ _ _) L ()

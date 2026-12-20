@@ -196,7 +196,7 @@ open import Once.LinCore.VCode.Compile.Alloc fmt using (memN; useI; defI; unionN
 open import Once.LinCore.VCode.Compile.Check fmt using (module Defd)
 open import Once.LinCore.VCode.Emit.Jump fmt {FS} using (subN-mem)
 open import Once.LinCore.VCode.Emit.Names fmt using (∧-l; ∧-r)
-open import Once.LinCore.VCode.Emit.Stop fmt {FS} using (module Stopped)
+open import Once.LinCore.VCode.Emit.Stop fmt {FS} using (module Stopped; NS)
 open import Once.LinCore.VCode.Emit.Frames {FS} using (free-run; freeB-run; other-refl)
 open import Once.LinCore.VCode.Emit.PushedStack fmt {FS} using (module VStack)
 open import Once.CCC.Machine.SavedFrames {FS} using (savedOf)
@@ -256,6 +256,10 @@ module Assemble (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ �
       at : ∀ g → PushedIn (AllocState.current-frame (FlatMachine.FlatState.falloc fs)) (proj₁ (savedOf (FlatMachine.FlatState.falloc fs)))
                              (proj₂ (savedOf (FlatMachine.FlatState.falloc fs))) g
            → LocState.stackMem (Step.Mem.loc (VState.vmem σ)) g 0 ≡ LocState.stackMem (FlatMachine.FlatState.floc fs) g 0
+      -- …a name's word, no stack pointer (a pop names it, `Run.ns`)
+      wns : ∀ g → PushedIn (AllocState.current-frame (FlatMachine.FlatState.falloc fs)) (proj₁ (savedOf (FlatMachine.FlatState.falloc fs)))
+                             (proj₂ (savedOf (FlatMachine.FlatState.falloc fs))) g
+            → ∀ w → LocState.stackMem (FlatMachine.FlatState.floc fs) g 0 ≡ just w → NS w
 
   -- flat steps that move no frame and write slot 0 of none
   record FK (fs fs′ : FlatState) : Set where
@@ -279,14 +283,17 @@ module Assemble (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ �
       k-v  : Keep0 (VState.vmem σ) (VState.vmem σ′)
 
   vstk-kept : ∀ {σ fs σ′ fs′} → VStk σ fs → Kept0 σ fs σ′ fs′ → VStk σ′ fs′
-  vstk-kept {σ} {fs} {σ′} {fs′} V K = vstkC λ g p →
-    trans (Kept0.k-v K g) (trans (VStk.at V g (subst (λ v → PushedIn (AllocState.current-frame (FlatMachine.FlatState.falloc fs)) (proj₁ v) (proj₂ v) g) (FK.k-sv (Kept0.k-fl K))
-                                        (subst (λ c → PushedIn c (proj₁ (savedOf (FlatMachine.FlatState.falloc fs′))) (proj₂ (savedOf (FlatMachine.FlatState.falloc fs′))) g) (FK.k-cur (Kept0.k-fl K)) p)))
-                                  (sym (FK.k-f (Kept0.k-fl K) g)))
+  vstk-kept {σ} {fs} {σ′} {fs′} V K = vstkC (λ g p → trans (Kept0.k-v K g) (trans (VStk.at V g (back g p)) (sym (FK.k-f (Kept0.k-fl K) g))))
+                                             (λ g p w q → VStk.wns V g (back g p) w (trans (sym (FK.k-f (Kept0.k-fl K) g)) q))
+    where
+      back : ∀ g → PushedIn (AllocState.current-frame (FlatMachine.FlatState.falloc fs′)) (proj₁ (savedOf (FlatMachine.FlatState.falloc fs′))) (proj₂ (savedOf (FlatMachine.FlatState.falloc fs′))) g
+           → PushedIn (AllocState.current-frame (FlatMachine.FlatState.falloc fs)) (proj₁ (savedOf (FlatMachine.FlatState.falloc fs))) (proj₂ (savedOf (FlatMachine.FlatState.falloc fs))) g
+      back g p = subst (λ v → PushedIn (AllocState.current-frame (FlatMachine.FlatState.falloc fs)) (proj₁ v) (proj₂ v) g) (FK.k-sv (Kept0.k-fl K))
+                   (subst (λ c → PushedIn c (proj₁ (savedOf (FlatMachine.FlatState.falloc fs′))) (proj₂ (savedOf (FlatMachine.FlatState.falloc fs′))) g) (FK.k-cur (Kept0.k-fl K)) p)
 
   -- the top a call's or the bottom: nothing pushed
   vstk-none : ∀ {σ fs} → (pushedB fs ≡ true → ⊥) → VStk σ fs
-  vstk-none {σ} {fs} np = vstkC λ g p → ⊥-elim (np (pushed-in-top _ _ _ g p))
+  vstk-none {σ} {fs} np = vstkC (λ g p → ⊥-elim (np (pushed-in-top _ _ _ g p))) (λ g p → ⊥-elim (np (pushed-in-top _ _ _ g p)))
 
   -- ★ the running function's frame related, the suspended callers below it
   record Live (σ : VState) (fs : FlatState) : Set where
@@ -331,7 +338,8 @@ module Assemble (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ �
   lift {σ} {σ′} {fs} {fs′} L (inj₁ Rn) F e a K =
     inj₁ record { P = Live.P L ; run = Rn ; frames = F ; frm = trans e (Live.frm L) ; place = proj₁ (proj₁ a) ; own = proj₂ a
                 ; rok = subst (RetOK (FunP.fn (Live.P L))) (sym (proj₂ (proj₁ a))) (Live.rok L)
-                ; vstk = vstkC λ g p → VStk.at (vstk-kept {σ} {fs} {σ′} {fs′} (Live.vstk L) (K (pushed-in-top _ _ _ g p))) g p }
+                ; vstk = vstkC (λ g p → VStk.at (vstk-kept {σ} {fs} {σ′} {fs′} (Live.vstk L) (K (pushed-in-top _ _ _ g p))) g p)
+                               (λ g p → VStk.wns (vstk-kept {σ} {fs} {σ′} {fs′} (Live.vstk L) (K (pushed-in-top _ _ _ g p))) g p) }
   lift L (inj₂ S)  F e a K = inj₂ S
 
   -- a straight run that is `Free`, and `FreeB` at slot 0

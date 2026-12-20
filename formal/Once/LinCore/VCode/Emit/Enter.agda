@@ -523,6 +523,7 @@ module JointCall (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ 
         ; runs   = hP′
         ; slots  = CJ.slotsOK {P′} (λ _ → cong AllocState.frame-slots aP)
                      (λ q → ⊥-elim (t≢f (trans (sym q) (cong (λ a → by-push (AllocState.saved-frames a) (AllocState.marks a)) aP))))
+                     (λ q → ⊥-elim (t≢f (trans (sym q) (cong (λ a → by-push (AllocState.saved-frames a) (AllocState.marks a)) aP))))
         ; names  = namesE
         ; apartC = Callee.apE Ce
         ; D      = prs

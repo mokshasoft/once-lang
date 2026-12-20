@@ -258,9 +258,11 @@ module Calls (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → 
            → Chain f (FunP.B P) (keepsA P) (FunP.h P) st sv rets fs
            → Chain g b a h (sp ∷ st) (callOver f sl sv) (rpc ∷ rets) fs
     -- (plan 0.159 arm 2, the push mode) a frame the running function pushed, above its own (its `b`, `a`, `h` below
-    -- it); the word in its slot 0 the same in both memories is `Live`'s (`PushedIn`, D825)
+    -- it); the word in its slot 0 the same in both memories is `Live`'s (`PushedIn`, D825); the frame under it of one
+    -- slot when pushed too, else the bare function's own, of none
     pushed : ∀ {g b a h st f sl sv rets fs}
            → g ≺ f
+           → sl ≡ (if by-push (proj₁ sv) (proj₂ sv) then 1 else 0)
            → Chain f b a h st sv rets fs
            → Chain g b a h st (pushOver f sl sv) rets fs
 
@@ -292,8 +294,8 @@ module Calls (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → 
   chain-keep {fs = fs} {fs′} ab eb ea (above P le lt sb S rk pb C) =
     above P le lt (λ x y → trans eb (sb x y)) (saved-keep ab (λ j → ea _ j lt) S) rk pb
          (chain-keep (kept-up (LocState.regs (floc fs)) (LocState.regs (floc fs′)) le ab) (ea _ _ lt) (λ f′ j lt′ → ea f′ j (≺-trans lt lt′)) C)
-  chain-keep ab eb ea (pushed lt C) =
-    pushed lt (chain-keep ab (ea _ _ lt) (λ f′ j lt′ → ea f′ j (≺-trans lt lt′)) C)
+  chain-keep ab eb ea (pushed lt e C) =
+    pushed lt e (chain-keep ab (ea _ _ lt) (λ f′ j lt′ → ea f′ j (≺-trans lt lt′)) C)
 
   private
     ≺-≢ : ∀ {f g} → f ≺ g → f ≢ g
@@ -337,6 +339,6 @@ module Calls (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → 
 
   -- (a pushed top has none: the return over it faults on both machines, `by-call`)
   chain-inv : ∀ {g b a h sp st sv rets fs} → Chain g b a h (sp ∷ st) sv rets fs → (PushedTop sv → ⊥) → Top g b a h sp st sv rets fs
-  chain-inv (pushed _ _) np = ⊥-elim (np refl)
+  chain-inv (pushed _ _ _) np = ⊥-elim (np refl)
   chain-inv (above P le lt sb S rk pb C) np = record
     { P = P ; f = _ ; sl = _ ; sv′ = _ ; rpc = _ ; rets′ = _ ; sv-eq = refl ; rt-eq = refl ; lt = lt ; hle = le ; slot = sb ; saved = S ; rok = rk ; rsl = pb ; rest = C }

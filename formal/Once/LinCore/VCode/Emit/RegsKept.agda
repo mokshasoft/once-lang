@@ -71,6 +71,8 @@ Below h (instr-reg-op (r-sigop _ _ d)) = RBelow h d
 Below h (instr-list (l-take d _))    = RBelow h d
 Below h (instr-list (l-bump d _))    = RBelow h d
 Below h (instr-list (l-bumpt d _))   = RBelow h d
+-- (plan 0.159 arm 2) a pop writes its register
+Below h (instr-ctrl (c-pop d))       = RBelow h d
 {-# CATCHALL #-}
 Below h _                            = ⊤
 

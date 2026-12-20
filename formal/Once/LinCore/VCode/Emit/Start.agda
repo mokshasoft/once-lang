@@ -240,7 +240,7 @@ module Init {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInstr
     run₀ = record
       { rel    = record { al-eq = refl ; hlt-eq = refl ; flt-eq = refl ; lft-eq = refl ; log-eq = refl ; pub = λ l _ → refl }
       ; runs   = refl
-      ; slots  = CJ.slotsOK {P} (λ _ → trans fq (sym eFR)) (λ ())
+      ; slots  = CJ.slotsOK {P} (λ _ → trans fq (sym eFR)) (λ ()) (λ ())
       ; names  = λ n _ w ()
       ; apartC = apG ecol eLI ePm
       ; D      = VFun.params mainF

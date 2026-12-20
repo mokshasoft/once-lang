@@ -352,6 +352,7 @@ module JointRet (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ �
       slt₃ : CJ.SlotsOK P fs₃
       slt₃ = CJ.slotsOK {P} (λ q → trans (cong AllocState.frame-slots lf) (SlotsSaved.own (Top.rsl T) (trans (sym lfB) q)))
                           (λ q → Data.Empty.⊥-elim (SlotsSaved.unp (Top.rsl T) (trans (sym lfB) q)))
+                          (λ q → Data.Empty.⊥-elim (SlotsSaved.unp (Top.rsl T) (trans (sym lfB) q)))
       -- ★ the caller: the results in from the registers
       m″ = mem (Mem.loc m) (leave-frame (Mem.alloc m))
       R₂ = RegStep.ToRegs.rel TR
@@ -517,6 +518,7 @@ module JointRet (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ �
       lfB = cong (λ a → by-push (AllocState.saved-frames a) (AllocState.marks a)) lf
       slt₃ : CJ.SlotsOK P fs₃
       slt₃ = CJ.slotsOK {P} (λ q → trans (cong AllocState.frame-slots lf) (SlotsSaved.own (Top.rsl T) (trans (sym lfB) q)))
+                          (λ q → Data.Empty.⊥-elim (SlotsSaved.unp (Top.rsl T) (trans (sym lfB) q)))
                           (λ q → Data.Empty.⊥-elim (SlotsSaved.unp (Top.rsl T) (trans (sym lfB) q)))
       -- ★ the caller: the results in from its buffer
       m″ = mem (Mem.loc m) (leave-frame (Mem.alloc m))
