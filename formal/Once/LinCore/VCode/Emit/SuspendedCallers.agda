@@ -146,6 +146,8 @@ module Calls (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → 
                                 × Once.LinCore.VCode.Check.Soundness.retF fmt (just (length rs)) F ≡ true
       -- (D608) its vops' shapes checked
       vopT     : Once.LinCore.VCode.Check.Soundness.allIF fmt (Once.LinCore.VCode.Emit.Vop.VopShape.vopP fmt {FS} ldConst) fn ≡ true
+      -- (plan 0.159 arm 2) one with a push instruction is bare: no frame (`Vop.PushCover.CovF`)
+      pushFR   : Once.LinCore.VCode.Check.Soundness.allIF fmt (Once.LinCore.VCode.Emit.Vop.VopShape.vopI fmt {FS} ldConst) fn ≡ false → FR ≡ 0
       crossCc  : ∀ {x w as rs c ℓ} → Pos fn (vcallc x w as rs ⨾ c) → Across LI Pm col (e-thunk ℓ) c rs
       -- plan 0.166 (D788) at each of its vops that is called, not in line by itself nor with a literal before it
       -- (`QuietOps.absorbed`), a name live across in a register keeps it: above the block the machine's buffer SigOp clears

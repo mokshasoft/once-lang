@@ -68,6 +68,7 @@ open import Once.SigOp.Info using (module SigOpInfo)
 import Once.LinCore.VCode.Emit.RegisterResidue
 open import Once.LinCore.VCode.Emit.Assemble fmt using (gets-total; module Assemble)
 open import Once.LinCore.VCode.Emit.AssembleWords fmt using (module AssembleSt; module AssembleOp)
+open import Once.LinCore.VCode.Emit.AssemblePush fmt using (module AssemblePush)
 open import Once.LinCore.VCode.Emit.AssembleCtrl fmt using (module AssembleJmp; module AssembleBrt; module AssembleRet; module AssembleCall)
 open import Once.LinCore.VCode.Emit.SuspendedCallers fmt using (module Calls)
 open import Once.LinCore.VCode.Emit.Stop fmt using (module Stopped)
@@ -92,6 +93,7 @@ module Steps {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInst
   open Rel {FS} ldConst using (module MemRel)
   open Assemble {FS} ldConst fr VP k ro H image
   open AssembleSt {FS} ldConst fr VP k ro H image using (step-vst)
+  open AssemblePush {FS} ldConst fr VP k ro H image using (step-vkeep)
   open AssembleOp {FS} ldConst fr VP k ro H image using (step-vop; step-vopR; step-fused; module CVS; module CFz; module CL; module CRX)
   open AssembleJmp {FS} ldConst fr VP k ro H image using (step-jmp; module CJm)
   open AssembleBrt {FS} ldConst fr VP k ro H image using (step-brt; step-leave; module CBK)
@@ -185,12 +187,10 @@ module Steps {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInst
       go false rg = kb (CJ.ins-vop P s as rs rg) (not-reg P s as rs rg)
       go true  rg = vopKR P s as rs _ rg refl
 
-  -- (plan 0.159 arm 2, owed: 3b-iv) the push mode's steps in the relation (`vroom`: `Assemble.step-vroom`): `vkeep` a frame pushed, its word in slot 0 on both (`Live.vstk` at the new frame); `vpop` over a pushed top
-  -- the same word on both (`Live.vstk`), else both fault
+  -- (plan 0.159 arm 2, owed: 3b-iv) the push mode's pop in the relation (`vroom`: `Assemble.step-vroom`; `vkeep`:
+  -- `AssemblePush.step-vkeep`): over a pushed top the same word on both (`Live.vstk`), else both fault
   module PushStepOwed where
     postulate
-      step-vkeep : ∀ {s c frm bl e m st fs} (L : Live (vstate frm bl (vkeep s ⨾ c) e m st) fs)
-                 → CFu.seqI (Live.P L) (vkeep s) c ≡ true → Out (vstate frm bl (vkeep s ⨾ c) e m st) fs
       step-vpop  : ∀ {d c frm bl e m st fs} (L : Live (vstate frm bl (vpop d ⨾ c) e m st) fs)
                  → CFu.seqI (Live.P L) (vpop d) c ≡ true → Out (vstate frm bl (vpop d ⨾ c) e m st) fs
 
@@ -246,7 +246,7 @@ module Steps {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInst
     stepIns (vpush _) L ()
     stepIns (vpop d) L _ _ q = PushStepOwed.step-vpop L q
     stepIns (vpushz _ _) L ()
-    stepIns (vkeep s) L _ _ q = PushStepOwed.step-vkeep L q
+    stepIns (vkeep s) L _ _ q = let r = step-vkeep L q in wrap0 L refl (proj₁ (proj₂ r)) (proj₂ (proj₂ r))
     stepIns (vcallt _ _ _) L ()
     stepIns (vtake _ _) L ()
     stepIns (vgive _ _) L ()

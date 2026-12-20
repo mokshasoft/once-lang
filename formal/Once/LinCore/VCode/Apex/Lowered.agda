@@ -60,7 +60,7 @@ module L (k : ℕ) (ro : RegOps) (H : CanonicalName → ℕ) (free : EntryId →
          (I : Once.LinCore.VCode.Emit.RegisterResidue.Inst (fs-numerics Mach) {Mach} ro)
          (kg : k ≤ FrameSemantics.fs-gp Mach) where
   open Once.LinCore.VCode.Check.Program.P (fs-numerics Mach) (fs-ffi Mach) bw {Mach} ldConst k ro H free N mainF VP
-    using (FunIs; module FunIs; module ProgOK; cvP; coveredP)
+    using (FunIs; module FunIs; module ProgOK; cvP; coveredP; pushBare)
   open ProgOK ok
 
   -- the image, and a function's frame in it
@@ -85,15 +85,15 @@ module L (k : ℕ) (ro : RegOps) (H : CanonicalName → ℕ) (free : EntryId →
     checked : ∀ {g} → FunIs cvP g
             → Once.LinCore.VCode.Check.Soundness.Valid.validF (fs-numerics Mach) ldConst k ro H g ≡ true
               × Once.LinCore.VCode.Check.Soundness.callsF (fs-numerics Mach) VP g ≡ true
-              × Once.LinCore.VCode.Check.Soundness.allIF (fs-numerics Mach) (Once.LinCore.VCode.Emit.Vop.VopShape.vopP (fs-numerics Mach) {Mach} ldConst) g ≡ true
-    checked i = FunIs.valid i , FunIs.calls i , coveredP i
+              × Once.LinCore.VCode.Emit.Vop.PushCover.CovF (fs-numerics Mach) {Mach} ldConst k ro H free g
+    checked i = FunIs.valid i , FunIs.calls i , (coveredP i , pushBare i)
 
     pv = Data.List.Relation.Unary.All.map checked funs-are
 
     -- main's parameters, every field its own
     PM : Once.LinCore.VCode.Emit.SuspendedCallers.Calls.FunP (fs-numerics Mach) {Mach} ldConst fr VP k ro H image
     PM = Once.LinCore.VCode.Emit.StepImageFacts.Steps.ImageFacts.funP (fs-numerics Mach) (fs-ffi Mach) bw {Mach} ldConst fr VP k ro H free image I
-           kg lc mainF refl apart (λ _ → refl) pv held mainF (FunIs.valid main-is) (inj₁ refl) (FunIs.calls main-is) (coveredP main-is)
+           kg lc mainF refl apart (λ _ → refl) pv held mainF (FunIs.valid main-is) (inj₁ refl) (FunIs.calls main-is) (coveredP main-is , pushBare main-is)
 
     ini : Once.LinCore.VCode.Emit.Assemble.Assemble.Rel (fs-numerics Mach) {Mach} ldConst fr VP k ro H image v₀ St.fs₁
     ini = Once.LinCore.VCode.Emit.Start.Init.ini (fs-numerics Mach) (fs-ffi Mach) bw {Mach} ldConst fr VP k ro H free image entry-frame entry-regs mainF

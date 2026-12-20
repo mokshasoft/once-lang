@@ -49,6 +49,8 @@ open import Once.LinCore.VCode.Syntax fmt using (module Step; module Machine; VF
 open import Once.LinCore.Core.Syntax fmt using (Sig; module Sig)
 import Once.LinCore.VCode.Emit.View
 import Once.LinCore.VCode.Compile.Emit
+import Once.LinCore.VCode.Check.Soundness
+import Once.Spec.Name
 open import Once.LinCore.VCode.Emit.Straight {FS} using (runS; runS-++)
 open import Once.LinCore.VCode.Emit.Lit fmt {FS} using (module Rel)
 open import Once.LinCore.VCode.Emit.Op fmt {FS} using (module OpStep; module Kinds)
@@ -501,3 +503,14 @@ module JointVop (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ �
                      proj₂ (vop-step s as rs e m fs {ws} {proj₁ (walk (i ⨾ c))} {proj₁ (walk c)} rg g (Run.rel Rn) (Run.runs Rn) Fr nsE uses le aok nok ex wd
                               (Run.names Rn) (record { live = defs-live i c rs refl ; sepO = proj₁ D ; sepD = proj₁ (proj₂ D) ; kept = xc })) hv
         ; h-hns  = λ nsE H → vop-hns s as rs e m g H }
+
+-- ★ (plan 0.159 arm 2) what the emission's proofs read of a function the check covers: its instructions the push
+-- mode's shape (`vopP`), and when one is a push instruction (`vopI` fails), the emission's bare function (no frame,
+-- `EmitAt.Prog.frOf` 0): `Check.Program.P.cvPush`'s `free ∧ bareAt`
+module PushCover (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : Data.Nat.ℕ) (ro : RegOps) (H : Once.Spec.Name.CanonicalName → Data.Nat.ℕ)
+                 (free : EntryId → Bool) where
+  open VopShape ldConst using (vopI; vopP)
+
+  CovF : VFun Data.Nat.ℕ → Set
+  CovF f = Once.LinCore.VCode.Check.Soundness.allIF fmt vopP f ≡ true
+         × (Once.LinCore.VCode.Check.Soundness.allIF fmt vopI f ≡ false → Once.LinCore.VCode.Compile.Emit.EmitAt.Prog.bare fmt ldConst k ro H free f ≡ true)

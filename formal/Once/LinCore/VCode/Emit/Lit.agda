@@ -120,6 +120,14 @@ stack-other s f j w f′ j′ ne = aux (FrameSemantics._≟F_ FS f f′) (Data.N
     aux (yes _) (yes e)  = ⊥-elim (ne e)
     aux (yes _) (no _)   = refl
 
+-- (plan 0.159 arm 2) another frame reads as it did
+stack-frame : ∀ s f j w f′ j′ → f ≢ f′ → readLoc (writeLocToStack s f j w) (AtStack f′ j′) ≡ readLoc s (AtStack f′ j′)
+stack-frame s f j w f′ j′ ne = aux (FrameSemantics._≟F_ FS f f′)
+  where
+    aux : ∀ (df : Dec (f ≡ f′)) → writeStackMem-aux df (Data.Nat._≟_ j j′) (LocState.stackMem s f′ j′) w ≡ LocState.stackMem s f′ j′
+    aux (no _)  = refl
+    aux (yes e) = ⊥-elim (ne e)
+
 stack-same : ∀ s f j w → readLoc (writeLocToStack s f j w) (AtStack f j) ≡ just w
 stack-same s f j w = aux (FrameSemantics._≟F_ FS f f) (Data.Nat._≟_ j j)
   where

@@ -34,7 +34,7 @@ open import Data.Nat.Base using (zero; suc; _<_)
 open import Data.Product.Base using (Σ; _×_; _,_)
 open import Data.Sum.Base using (_⊎_)
 open import Data.Unit.Base using (⊤; tt)
-open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; cong)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; cong; subst)
 open import Relation.Nullary using (Dec; yes; no; ¬?)
 open import Relation.Nullary.Decidable using (map′; _×-dec_; _⊎-dec_)
 open import Once.CCC.Label using (EntryId; e-fn; e-thunk; _≟ᴱ_)
@@ -111,6 +111,16 @@ module P (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : RegOps)
       go : ∀ x → allIF vopI g ≡ x → (x ∨ cvPush g) ≡ true → allIF vopP g ≡ true
       go true  e c = allIF-mono (Once.LinCore.VCode.Emit.Vop.VopShape.vopI⇒vopP fmt {FS} ldConst) g e
       go false e c = ∧-r {Once.LinCore.VCode.Compile.Emit.EmitAt.bareAt fmt ldConst k ro H g} (∧-r {free (VFun.name g)} c)
+
+  -- (plan 0.159 arm 2) …and one with a push instruction (`vopI` fails) in the push mode: the emission's bare function
+  pushBare : ∀ {g} → FunIs cvP g → allIF vopI g ≡ false → Once.LinCore.VCode.Compile.Emit.EmitAt.Prog.bare fmt ldConst k ro H free g ≡ true
+  pushBare {g} i e = two (free (VFun.name g)) (Once.LinCore.VCode.Compile.Emit.EmitAt.bareAt fmt ldConst k ro H g) (allIF vopP g)
+                       (subst (λ x → (x ∨ cvPush g) ≡ true) e (FunIs.covered i))
+    where
+      two : ∀ a b c → (a ∧ (b ∧ c)) ≡ true → (a ∧ b) ≡ true
+      two true  true  c q = refl
+      two true  false c ()
+      two false b     c ()
 
   widen : ProgOK cv₀ → ProgOK cvP
   widen ok = record { main-is = widenF (ProgOK.main-is ok) ; funs-are = Data.List.Relation.Unary.All.map widenF (ProgOK.funs-are ok)

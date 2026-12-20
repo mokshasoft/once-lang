@@ -31709,3 +31709,19 @@ moves its pc. `Joint.joint-vroom` is a `keep-straight` (`st-room`, `kp-room`; it
 at `record fs { fpc = suc (fpc fs) }`); `Assemble.step-vroom` lifts it as `step-vfreec` does (no stack cell written:
 `Keep0` by refl, `NoPtrStore` `tt`). `Emit.Step.PushStepOwed` keeps `step-vkeep`, `step-vpop`. No codegen change, no Spec
 change. Checks: `make agda` on Joint, Step (Assemble in its cone) exit 0.
+
+### D830 — Plan 0.159, arm 2 (tree-general) B, step 3b-iv (2/3): the keep step proved (`AssemblePush.step-vkeep`) (2026-12-20)
+
+A push instruction runs in a bare function: `SuspendedCallers.FunP.pushFR : allIF vopI fn ≡ false → FR ≡ 0`, from the
+check's cover — `Emit.Vop.PushCover.CovF f = allIF vopP f ≡ true × (allIF vopI f ≡ false → EmitAt.Prog.bare f ≡ true)`
+(the program's functions' `pv` and `funP` take it; `Check.Program.pushBare` gives it from `cvPush`'s `free ∧ bareAt`;
+`StepImageFacts.bare-fr`: `frOf` of a bare function is 0). With `FR ≡ 0` no colour is a slot (`Joint.reg0`, by
+`slfit`), so `vkeep s` is the one flat `c-keep (Gp (col s))`, whose operand reads `s`'s word (`opndWord` against the
+names' `rdC`): `Joint.joint-vkeep` steps both machines to the same push (`pushM x m`, `push-word x fs`: one write at the
+new frame's slot 0, the allocators entering it alike), the `Run` rebuilt there (`MemRel`: the allocator by `al-eq`,
+the heap unchanged; the names in registers, unchanged; the frame `pushedB`, so `SlotsOK` by `FR ≡ 0`).
+`AssemblePush.step-vkeep` (new module) lifts it: the frames are the old chain under `Chain.pushed` (the new frame
+`shift-≺` below the old current one, the write missing every frame from there up: `Lit.stack-frame`, new), and
+`Live.vstk` at the new frame by the two writes (`wr-eq`), below it by the old `vstk`. `Emit.Step.PushStepOwed` keeps
+`step-vpop`. No codegen change, no Spec change. Checks: `make agda` on Vop, StepResidue (SuspendedCallers,
+StepImageFacts), Apex.Lowered (Check.Program), Joint, AssemblePush (Lit), Step exit 0.
