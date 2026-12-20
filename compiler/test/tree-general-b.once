@@ -1,0 +1,44 @@
+-- SPDX-License-Identifier: AGPL-3.0-or-later
+-- Copyright (C) 2025-2026 Jonas Claesson
+
+-- Plan 0.159 arm 2 (tree-general), B's program: the arm's fold and no other arm. One tree grown with no copy and no
+-- tree dropped (a Nat's cata, each node's right child a leaf); folded lent, then consumed by the same fold.
+-- Expected: exit 40
+
+import I.Linux.Syscalls as S
+
+zeroI : Unit -> Int
+zeroI _ = 0
+
+genN : Int * (Int * Int) -> Int
+genN t = (fst t * fst t + fst (snd t) + 3 * snd (snd t)) % 1009
+
+genT : Mu (K Unit + Id * (K Int * Id)) -> Int
+genT = cata (case zeroI genN)
+
+leafG : Unit -> Int * Mu (K Unit + Id * (K Int * Id))
+leafG _ = (1, In (inl unit))
+
+nodeG : Int * Mu (K Unit + Id * (K Int * Id)) -> Int * Mu (K Unit + Id * (K Int * Id))
+nodeG p = (fst p + 1, In (inr (snd p, (fst p, In (inl unit)))))
+
+grow : Mu (K Unit + Id) -> Int * Mu (K Unit + Id * (K Int * Id))
+grow = cata (case leafG nodeG)
+
+both : Mu (K Unit + Id * (K Int * Id)) -> Int
+both t = genT t + 7 * genT t
+
+stop : Int * Mu (K Unit + Id) -> Unit -> Int + Void
+stop p _ = inl (both (snd (grow (snd p))) % 256)
+
+next : Int * Mu (K Unit + Id) -> Unit -> Void + Int * Mu (K Unit + Id)
+next p _ = inr (fst p - 1, In (inr (snd p)))
+
+step : Int * Mu (K Unit + Id) -> Int + Int * Mu (K Unit + Id)
+step p = case (next p) (stop p) (fst p == 0)
+
+build : Eff (Int * Mu (K Unit + Id)) Int
+build = ana step
+
+main : Eff Unit Void
+main = exit@S . (build . (\_ -> (12, In (inl unit))))
