@@ -16,6 +16,7 @@
 -- state (`RunAt`), past the start, with a well-formed store and closure.
 ------------------------------------------------------------------------
 
+import Once.CCC.Machine.FrameFree
 open import Once.Spec.Name using (CanonicalName)
 open import Once.Adequacy.ArchCorrectness.Interface using (ArchSim; module ArchSim; FlatShows)
 open import Once.Target.Backend using (Backend)
@@ -78,7 +79,7 @@ module _ (C : Classes) (small : 3 + count C ≤ rec-size)
            (no-lrec  : ∀ n k r → fetch P n ≡ just (instr-load (s-word (p-rec k)) r) → ⊥)
            (no-srec  : ∀ n k r → fetch P n ≡ just (instr-store r (p-rec k)) → ⊥)
            -- (no loop holds a free list itself: `AllocExpandDispatch.NoRecI`)
-           (no-list  : ∀ n l → fetch P n ≡ just (instr-list l) → ⊥)
+           (no-list  : ∀ n l → fetch P n ≡ just (instr-list l) → Once.CCC.Machine.FrameFree.RoomL l)
            (em : Emitted P) (snd : Sound P start) where
     private
       module Ev = Once.CCC.Codegen.AllocExpandEvents {FS}

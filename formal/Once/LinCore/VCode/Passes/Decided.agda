@@ -43,7 +43,7 @@ private
   yn (yes _) = "yes"
   yn (no _)  = "no"
 
--- ★ the three decisions at a program (`ds`, `f`), its register count `k` and ops `ro`
+-- ★ the decisions at a program (plan 0.159 arm 2: and the push mode's check) (`ds`, `f`), its register count `k` and ops `ro`
 decisions : ∀ {Γ} (ds : Once.LinCore.Core.Syntax.Defs (fs-numerics FS) Γ)
               (f : Once.LinCore.Core.Syntax.LTm (fs-numerics FS) Γ Once.LinCore.Core.Syntax.One Once.LinCore.Core.Syntax.One)
               (k : ℕ) (ro : RegOps) → String
@@ -52,6 +52,7 @@ decisions ds f k ro =
   ++ " noArm " ++ yn (Once.LinCore.VCode.Shape.NoArm.noArm? (fs-numerics FS) (fs-ffi FS) bw
                         (Once.LinCore.Image.Universe.univ (fs-numerics FS) bw ds f))
   ++ " covered " ++ yn (Once.LinCore.VCode.Passes.Compiled.covered? FS (Once.LinCore.VCode.Passes.Compiled.compiled FS ds f k ro))
+  ++ " pushCovered " ++ yn (Once.LinCore.VCode.Passes.Compiled.pushCovered? FS (Once.LinCore.VCode.Passes.Compiled.compiled FS ds f k ro))
 
 private
   atET : Once.LinCore.Bridge.Program.Build.ETProg (fs-numerics FS) → ∀ {T : Type} → T <: EffUU → ℕ → RegOps → String

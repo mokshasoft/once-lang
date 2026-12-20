@@ -32,7 +32,7 @@ open import Once.CCC.Codegen.FlatStepLemmas using (module FlatStepsAPI)
 open FlatStepsAPI {FS} using (FlatSteps; _∷_; [])
 open import Once.Adequacy.FlatEvents using (module FlatEventTrace)
 open FlatEventTrace {FS} using (ctrl-of; chain-ctrls)
-open import Once.CCC.Machine.FrameFree using (ImageI)
+open import Once.CCC.Machine.FrameFree using (ImageI; RoomL)
 open import Once.CCC.Codegen.AllocExpand
 open Classes
 open import Once.CCC.Codegen.AllocExpandRel {FS} using (Rel; module Rel)
@@ -71,9 +71,10 @@ module _ (C : Classes) (P : AbstractTrace) (Sz : ℕ → Set)
                → (ctrl-of i ≤ chain-ctrls c) × Rel C P Sz (flat-exec-instr i P fs) gs′
 
   -- the primitive program has no record word (the expansion adds them), and holds no free list itself (a loop's
-  -- own hold on one, `instr-list`: its run needs the lists in the primitive's state, plan 0.159)
+  -- own hold on one, `instr-list`: its run needs the lists in the primitive's state, plan 0.159); its one list op a
+  -- push's room asked (`FrameFree.RoomL`, plan 0.159 arm 2)
   NoRecI : AbstractInstr → Set
-  NoRecI i = (∀ k r → i ≡ instr-load (s-word (p-rec k)) r → ⊥) × (∀ k r → i ≡ instr-store r (p-rec k) → ⊥) × (∀ o → i ≡ instr-list o → ⊥)
+  NoRecI i = (∀ k r → i ≡ instr-load (s-word (p-rec k)) r → ⊥) × (∀ k r → i ≡ instr-store r (p-rec k) → ⊥) × (∀ o → i ≡ instr-list o → RoomL o)
 
   -- an instruction the expansion keeps: one step
   kept : ∀ {fs gs} (R : Rel C P Sz fs gs) i → fetch P (fpc fs) ≡ just i → expand-at C (fpc fs + 0) i ≡ i ∷ []
@@ -150,7 +151,13 @@ module _ (C : Classes) (P : AbstractTrace) (Sz : ℕ → Set)
   dispatch R i@(instr-ctrl (c-push-at r k)) f em ns nr h nf wf cw = kept R _ f refl h (S.step-push-at C P Sz R r k (S.next-pc C P Sz R i f refl) nf)
   dispatch R i@(instr-ctrl (c-pop r)) f em ns nr h nf wf cw = kept R _ f refl h (S.step-pop C P Sz R r (S.next-pc C P Sz R i f refl))
   dispatch R (instr-ctrl (c-call-top fn)) f em ns nr h nf wf cw = kept R _ f refl h (S.step-call-top C P Sz R fn f)
-  dispatch R (instr-list o) f em ns nr h nf wf cw = ⊥-elim (proj₂ (proj₂ nr) o refl)
+  dispatch R (instr-list (l-room n)) f em ns nr h nf wf cw = kept R _ f refl h (S.step-room C P Sz R n f)
+  dispatch R (instr-list (l-take d k)) f em ns nr h nf wf cw = ⊥-elim (proj₂ (proj₂ nr) _ refl)
+  dispatch R (instr-list (l-give d k)) f em ns nr h nf wf cw = ⊥-elim (proj₂ (proj₂ nr) _ refl)
+  dispatch R (instr-list (l-bump d k)) f em ns nr h nf wf cw = ⊥-elim (proj₂ (proj₂ nr) _ refl)
+  dispatch R (instr-list (l-bumpt d k)) f em ns nr h nf wf cw = ⊥-elim (proj₂ (proj₂ nr) _ refl)
+  dispatch R (instr-list l-fits) f em ns nr h nf wf cw = ⊥-elim (proj₂ (proj₂ nr) _ refl)
+  dispatch R (instr-list (l-link r w)) f em ns nr h nf wf cw = ⊥-elim (proj₂ (proj₂ nr) _ refl)
   -- the instructions an image holds none of
   dispatch R (instr-room _) f () ns nr h nf wf cw
   dispatch R (instr-ctrl (c-start b rsv)) f em ns nr h nf wf cw = ⊥-elim (ns b rsv refl)

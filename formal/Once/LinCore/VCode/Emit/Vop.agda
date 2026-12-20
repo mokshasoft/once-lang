@@ -110,6 +110,16 @@ module VopShape (ldConst : ∀ {b} → Lit b → AbstractInstr) where
   {-# CATCHALL #-}
   vopI i             = true
 
+  -- (plan 0.159 arm 2, the push mode) … and in a function with every name in a register and no frame of its own
+  -- (`Compile.Emit.EmitAt.bareAt`): a word kept and popped, the room asked, a tail call (tree-general's recursion)
+  vopP : VIns ℕ → Bool
+  vopP (vkeep s)        = true
+  vopP (vpop d)         = true
+  vopP (vroom n)        = true
+  vopP (vcallt f as rs) = true
+  {-# CATCHALL #-}
+  vopP i                = vopI i
+
 module VopStep (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : RegOps) (B : ℕ) (owner : EntryId) (fb : ℕ) (col : ℕ → ℕ) (us : List ℕ) where
   module V = Step {FS} {ℕ} Data.Nat._≟_ ldConst
   open Step {FS} {ℕ} Data.Nat._≟_ ldConst using (Mem; module Mem; run; Env; sets; gets; stepI; bufIn; argM; ansM; ansOut; opRun; bufOut; faultM)

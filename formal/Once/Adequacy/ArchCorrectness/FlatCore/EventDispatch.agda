@@ -262,6 +262,24 @@ module Dispatch (sup : Supply) where
   AgreeAt : Out → Out → ℕ → ℕ → Set
   AgreeAt o₁ o₂ c M = (o₁ ≡ o₂ × c ≤ suc M) ⊎ RanOutOf o₁ o₂
 
+  -- ★ (plan 0.159 arm 2, tree-general B) THE PUSH MODE'S STEPS, OWED. The image of a program in the push mode
+  -- (`VCode.Passes.Compiled.PushCovered`) holds `c-keep`, `c-pop` and `l-room` (`FrameFree.CoveredI` admits them), so
+  -- `events-running-fetch` meets them; each is owed as its case states it (a word pushed in a frame of its own, the
+  -- frame's word popped, the room checked against the stack pointer). Discharged by their block steps beside the
+  -- others' (`CompiledCorrespondence.BlockSteps`), with what the correspondence says of a pushed frame.
+  data PushI : AbstractInstr → Set where
+    p-keep : ∀ r → PushI (instr-ctrl (c-keep r))
+    p-pop  : ∀ r → PushI (instr-ctrl (c-pop r))
+    p-room : ∀ n → PushI (instr-list (l-room n))
+
+  module PushOwed where
+    postulate
+      push-step : ∀ {hv : HeapView} n (ev : RT.EvExtractor) (env : RT.ArithEnv) prog fs s i → PushI i
+                → CompiledCorr hv prog fs s → Budget hv prog fs → FlatInv ev env prog fs → halted (floc fs) ≡ false
+                → fetch prog (fpc fs) ≡ just i → FlagsAt prog fs s
+                → Σ ℕ (λ M → AgreeAt (RT.run-events ev env (LocState.ev-log (floc fs)) M (compile-trace prog) s)
+                      (event-of i fs ▹ flat-events n prog (flat-exec-instr i prog fs)) (ctrl-of i + flat-ctrls n prog (flat-exec-instr i prog fs)) M)
+
   -- Through a step that makes the calls `vs` first: equal runs stay equal (the
   -- bound carried by `f`), a run that ran out stays so.
   agree-pre : ∀ vs {a o₁ o₂ c c′ M M′} → a ≡ vs ▹ o₁ → (c ≤ suc M → c′ ≤ suc M′)
@@ -1450,11 +1468,15 @@ module Dispatch (sup : Supply) where
     events-running-fetch {hv} n ev env prog fs s (instr-list (l-bump d k)) cc bg wf h ftq fl = ⊥-elim (covered-at prog fs (instr-list (l-bump d k)) (inv-run wf) ftq)
     events-running-fetch {hv} n ev env prog fs s (instr-list (l-bumpt d k)) cc bg wf h ftq fl = ⊥-elim (covered-at prog fs (instr-list (l-bumpt d k)) (inv-run wf) ftq)
     events-running-fetch {hv} n ev env prog fs s (instr-list l-fits) cc bg wf h ftq fl = ⊥-elim (covered-at prog fs (instr-list l-fits) (inv-run wf) ftq)
-    events-running-fetch {hv} n ev env prog fs s (instr-list (l-room k)) cc bg wf h ftq fl = ⊥-elim (covered-at prog fs (instr-list (l-room k)) (inv-run wf) ftq)
+    -- (plan 0.159 arm 2) the push mode's: owed (`FlatCore.PushOwed`)
+    events-running-fetch {hv} n ev env prog fs s (instr-list (l-room k)) cc bg wf h ftq fl =
+      PushOwed.push-step n ev env prog fs s _ (p-room k) cc bg wf h ftq fl
     events-running-fetch {hv} n ev env prog fs s (instr-ctrl (c-push r)) cc bg wf h ftq fl = ⊥-elim (covered-at prog fs (instr-ctrl (c-push r)) (inv-run wf) ftq)
-    events-running-fetch {hv} n ev env prog fs s (instr-ctrl (c-pop r)) cc bg wf h ftq fl = ⊥-elim (covered-at prog fs (instr-ctrl (c-pop r)) (inv-run wf) ftq)
+    events-running-fetch {hv} n ev env prog fs s (instr-ctrl (c-pop r)) cc bg wf h ftq fl =
+      PushOwed.push-step n ev env prog fs s _ (p-pop r) cc bg wf h ftq fl
     events-running-fetch {hv} n ev env prog fs s (instr-ctrl (c-push-at r k)) cc bg wf h ftq fl = ⊥-elim (covered-at prog fs (instr-ctrl (c-push-at r k)) (inv-run wf) ftq)
-    events-running-fetch {hv} n ev env prog fs s (instr-ctrl (c-keep r)) cc bg wf h ftq fl = ⊥-elim (covered-at prog fs (instr-ctrl (c-keep r)) (inv-run wf) ftq)
+    events-running-fetch {hv} n ev env prog fs s (instr-ctrl (c-keep r)) cc bg wf h ftq fl =
+      PushOwed.push-step n ev env prog fs s _ (p-keep r) cc bg wf h ftq fl
     events-running-fetch {hv} n ev env prog fs s (instr-ctrl (c-call-top f)) cc bg wf h ftq fl = ⊥-elim (covered-at prog fs (instr-ctrl (c-call-top f)) (inv-run wf) ftq)
     events-running-fetch {hv} n ev env prog fs s (instr-reg-op (r-dead d)) cc bg wf h ftq fl =
       ccc-step-bs n (events-agree n) ev env prog fs s (instr-reg-op (r-dead d)) (bs-r-dead bss prog fs s d cc h ftq)

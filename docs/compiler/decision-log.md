@@ -31569,3 +31569,34 @@ substitution, `fieldsLast`'s commutativity, the recursion's shape proof (structu
 changes (tree recursions, and other functions through the allocator's avoid), for approval at the master merge; no Spec
 change. Checks: `make agda` on `VCode/Compile/Lower.agda`, `VCode/Compile/Alloc.agda`; MAlonzo regenerated, cabal
 build; `tree-fold.once` exit 197, `tree-general-b.once` exit 40.
+
+### D823 — Plan 0.159, arm 2 (tree-general) B: the root's check widened to the push mode, its new cases owed in named places (2026-12-20)
+
+Top-down (the user, 2026-12-20: "top-down, with spikes if necessary. Never bottom-up"). B's program
+(`compiler/test/tree-general-b.once`) was owed whole: `decided-check.sh` gives `noPass no noArm yes covered no` (all
+settings), so its root went through `Top.Uncovered`. Its recursion pushes (`vkeep`, `vpop`, `vroom`), which the
+check refused. The joint was spiked first (`Spikes/SepFlat/PushFrames`): `SuspendedCallers.Chain` gains one constructor
+for a pushed frame, and a call from a pushed state gives the pushed words back on return. Then the root widened:
+
+- the check: `Emit.Vop.vopP` (also `vkeep`/`vpop`/`vroom`/`vcallt`); `Check.Program`'s `FunIs`/`ProgOK` take the
+  per-function cover `cv`: `cv₀` (today's, `allIF vopI`) or `cvP` (`cv₀`, or free, `bareAt` and `allIF vopP`: the emission's
+  `bare`, no frame of its own; free, so a push is at a leaf point, `FreeLeaves.StackFree`); `Passes.Compiled.PushCovered`/`pushCovered?`; `imageP≡` (a function in the push
+  mode has no frame register either, `NoPush.regFramed-cvP`; `progR≡` over `regFramed ≡ false`);
+- the arch layer: `FrameFree.CoveredI` admits `c-keep`, `c-pop`, `l-room`; `EventDispatch`'s three cases OWED
+  (`Dispatch.PushOwed.push-step`); the image's one list op may be a room ask (`FrameFree.RoomL`: `no-list`,
+  `AllocExpandDispatch.NoRecI`), and the expansion's `l-room` step is PROVED (`AllocExpandSim.step-room`: the flat
+  machine's no-op, kept; `AllocExpandEmitted.g-room`);
+- the file: `Top.File` splits `covered?`, then `pushCovered?`: a push-covered program takes the covered route
+  (`Top.Route`) in `Top.FilePush`, given `Top.PushOwed` (OWED: `flat-sound`, `flat-ir`, the emission's simulation in the
+  push mode and the VCode run's meaning; `factsP`, `ext-missP`, `Image.OfProgram`'s facts over the push mode);
+  `Top.Uncovered` narrows to the programs the widened check refuses; `Passes.Decided` prints `pushCovered`.
+
+Next, downward: `factsP`/`ext-missP` (`OfProgram` over `cvP`), the emission's push mode (the spike's `Chain.pushed`
+into `SuspendedCallers`), `push-step` (the arch's block steps of a push, a pop, a room check), then `noPass` (the shape
+proof). No codegen change; no Spec change. Checks: `make agda` on the edited modules (Vop, Check/Program, NoPush,
+Passes/Compiled, Image/OfProgram, Apex/Lowered, FrameFree, AllocExpandEmitted, AllocExpandSim, AllocExpandDispatch,
+CmpFitKeep, EventDispatch, ImageInterface, ExpandSim, ExpandSimCall, Apex/Image, ZfJoin, LitFuse, CallMode,
+Expansion, FileRoute, Image/Facts, Top/FlatFacts, Top/PushOwed, Top/Uncovered, Top/FilePush, Top/File, Passes/Decided,
+Top/Flat), and the x86-64 root `VCodeCorrect/X86-64` exit 0. INHERITED (not this branch's): `VCodeCorrect/X86-32` fails
+at `X86-32.RegFacts.distinct` since D818 (`role-hd` realised as `esp`, the same register as `role-sp`; D821 checked the
+x86-64 root only); the milestone is x86-64 (feedback: prove x86-64 first), the x86-32/riscv64 roots are a later item.

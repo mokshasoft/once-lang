@@ -43,7 +43,7 @@ open import Once.CCC.Machine.AllocTo using (AllocTo)
 open import Once.CCC.Machine.Flat using (module FlatMachine)
 open import Once.CCC.Machine.SMCore using (AbstractInstr; AbstractTrace; RegOps; instr-load; instr-store; instr-sigop; s-word; p-rec; instr-list; CmpFit)
 open import Once.SigOp.Info using (SigOpInfo)
-open import Once.CCC.Machine.FrameFree using (CoveredI)
+open import Once.CCC.Machine.FrameFree using (CoveredI; RoomL)
 open import Once.LinCore.Apex.ImageInterface using (shaped)
 open import Once.LinCore.Core.FlatTypes using (Lit)
 open import Once.LinCore.Core.Syntax (fs-numerics FS) using (Sig; sig; module Sig)
@@ -110,9 +110,10 @@ private
 
 module P (ldConst : ∀ {b} → Lit b → AbstractInstr) (ld : LdC ldConst) (k : ℕ) (ro : RegOps) (H : CanonicalName → ℕ) (free : EntryId → Bool)
          (N : ℕ) (mainF : VFun ℕ) (VP : List (VFun ℕ))
-         (ok : Once.LinCore.VCode.Check.Program.P.ProgOK (fs-numerics FS) (fs-ffi FS) bw {FS} ldConst k ro H free N mainF VP) where
+         (ok : Once.LinCore.VCode.Check.Program.P.ProgOK (fs-numerics FS) (fs-ffi FS) bw {FS} ldConst k ro H free N mainF VP
+                (Once.LinCore.VCode.Check.Program.P.cv₀ (fs-numerics FS) (fs-ffi FS) bw {FS} ldConst k ro H free N mainF VP)) where
   open Once.LinCore.VCode.Check.Program.P (fs-numerics FS) (fs-ffi FS) bw {FS} ldConst k ro H free N mainF VP
-    using (FunIs; module FunIs; module ProgOK)
+    using (FunIs; module FunIs; module ProgOK; cv₀)
   open ProgOK ok
   open Once.LinCore.VCode.Emit.Vop.VopShape (fs-numerics FS) {FS} ldConst using (vopI)
   private
@@ -131,7 +132,7 @@ module P (ldConst : ∀ {b} → Lit b → AbstractInstr) (ld : LdC ldConst) (k :
   image-shaped = progC-tail mainF VP
 
   private
-    vf : ∀ {g} → FunIs g → EM.VFacts VP g
+    vf : ∀ {g} → FunIs cv₀ g → EM.VFacts VP g
     vf i = record { targets = FunIs.targets i ; calls = FunIs.calls i ; mades = FunIs.mades i }
 
     vfs : All (EM.VFacts VP) VP
@@ -139,7 +140,7 @@ module P (ldConst : ∀ {b} → Lit b → AbstractInstr) (ld : LdC ldConst) (k :
     tgs : All (λ g → targetsF g ≡ true) VP
     tgs = Data.List.Relation.Unary.All.map FunIs.targets funs-are
 
-    covered : ∀ {g} → FunIs g → AllF (λ i → vopI i ≡ true) g
+    covered : ∀ {g} → FunIs cv₀ g → AllF (λ i → vopI i ≡ true) g
     covered {g} i = allF-of vopI g (FunIs.covered i)
 
     -- an instruction the proofs cover neither pushes nor pops
@@ -217,7 +218,7 @@ module P (ldConst : ∀ {b} → Lit b → AbstractInstr) (ld : LdC ldConst) (k :
       img-covered
       (vf main-is) vfs
     where
-      stackless : ∀ {g} → FunIs g → FL.StackFree g
+      stackless : ∀ {g} → FunIs cv₀ g → FL.StackFree g
       stackless {g} i = allF-map (λ j c e → ⊥-elim (no-stack j c e)) g (covered i)
 
   -- ★ no record word (any emitted program)
@@ -235,9 +236,9 @@ module P (ldConst : ∀ {b} → Lit b → AbstractInstr) (ld : LdC ldConst) (k :
   core-fit : ∀ {m} → (RegOps.mem-opnd ro ≡ true → m ≡ true) → (RegOps.imm-opnd ro ≡ true → m ≡ true) → All (CmpFit m) image
   core-fit mo im = EE.em-fit (mo , im) mainF VP
 
-  -- ★ no loop of it holds a free list
-  no-list : ∀ p l → fetch image p ≡ just (instr-list l) → ⊥
-  no-list p l e = fetch-All {λ i → ∀ o → i ≡ instr-list o → ⊥} {image} {p} img-nolist e l refl
+  -- ★ no loop of it holds a free list (its one list op could be a push's room, `RoomL`: a covered program has none)
+  no-list : ∀ p l → fetch image p ≡ just (instr-list l) → RoomL l
+  no-list p l e = ⊥-elim (fetch-All {λ i → ∀ o → i ≡ instr-list o → ⊥} {image} {p} img-nolist e l refl)
 
   ----------------------------------------------------------------------
   -- ★★ given its ops: the op calls, the symbols
@@ -333,10 +334,10 @@ module P (ldConst : ∀ {b} → Lit b → AbstractInstr) (ld : LdC ldConst) (k :
         At : VIns ℕ → Set
         At i = Known VP i × OpIn U i
 
-        atF : ∀ {g} → FunIs g → AllF (OpIn U) g → AllF At g
+        atF : ∀ {g} → FunIs cv₀ g → AllF (OpIn U) g → AllF At g
         atF {g} i q = allF-zip g (knownF VP g (FunIs.mades i) (FunIs.calls i)) q
 
-        atFs : ∀ {gs} → All FunIs gs → All (AllF (OpIn U)) gs → All (AllF At) gs
+        atFs : ∀ {gs} → All (FunIs cv₀) gs → All (AllF (OpIn U)) gs → All (AllF At) gs
         atFs []       []       = []
         atFs (i ∷ is) (q ∷ qs) = atF i q ∷ atFs is qs
 

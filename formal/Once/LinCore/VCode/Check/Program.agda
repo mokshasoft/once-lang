@@ -26,7 +26,7 @@ open import Once.LinCore.Core.FlatTypes using (Base; Lit)
 
 module Once.LinCore.VCode.Check.Program (fmt : TargetNum) (ans : FFIAnswers) (bw : Base → ℕ) {FS : FrameSemantics} where
 
-open import Data.Bool.Base using (Bool; true; false)
+open import Data.Bool.Base using (Bool; true; false; _∧_; _∨_)
 open import Data.List.Base using (List; []; _∷_)
 open import Data.List.Relation.Unary.All using (All)
 open import Data.Maybe.Base using (Maybe; just; nothing)
@@ -58,14 +58,21 @@ import Once.LinCore.VCode.Emit.Vop
 module P (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : RegOps) (H : CanonicalName → ℕ) (free : EntryId → Bool)
          (N : ℕ) (mainF : VFun ℕ) (VP : List (VFun ℕ)) where
   open Valid ldConst k ro H using (validF)
-  open Once.LinCore.VCode.Emit.Vop.VopShape fmt {FS} ldConst using (vopI)
+  open Once.LinCore.VCode.Emit.Vop.VopShape fmt {FS} ldConst using (vopI; vopP)
 
-  -- ★ of one function
-  record FunIs (g : VFun ℕ) : Set where
+  -- ★ which functions' instructions the proofs cover: today's (no word pushed), and the push mode's (plan 0.159 arm 2:
+  -- also a function the emission gives no frame, `Compile.Emit.EmitAt.Prog.bare`: free (it reaches no external call,
+  -- so its pushes are at leaf points) and every name in a register, that keeps, pops, asks room, tail-calls)
+  cv₀ cvP : VFun ℕ → Bool
+  cv₀ g = allIF vopI g
+  cvP g = allIF vopI g ∨ (free (VFun.name g) ∧ Once.LinCore.VCode.Compile.Emit.EmitAt.bareAt fmt ldConst k ro H g ∧ allIF vopP g)
+
+  -- ★ of one function, its instructions covered as `cv` says
+  record FunIs (cv : VFun ℕ → Bool) (g : VFun ℕ) : Set where
     constructor fun-is
     field
       valid   : validF g ≡ true
-      covered : allIF vopI g ≡ true
+      covered : cv g ≡ true
       calls   : callsF VP g ≡ true
       targets : targetsF g ≡ true
       mades   : AllF (Made VP) g
@@ -75,11 +82,11 @@ module P (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : RegOps)
   Named g = Σ ℕ λ i → i < N × (VFun.name g ≡ e-fn (nameOf i) ⊎ VFun.name g ≡ e-thunk (tl i))
 
   -- ★★ of the program
-  record ProgOK : Set where
+  record ProgOK (cv : VFun ℕ → Bool) : Set where
     constructor prog-ok
     field
-      main-is     : FunIs mainF
-      funs-are    : All FunIs VP
+      main-is     : FunIs cv mainF
+      funs-are    : All (FunIs cv) VP
       main-named  : Σ ℕ λ n → n < N × VFun.name mainF ≡ e-fn (nameOf n)
       funs-named  : All Named VP
       apart       : Once.LinCore.VCode.Emit.ImageFacts.NamesU fmt {FS} (mainF ∷ VP)
@@ -146,9 +153,9 @@ module P (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : RegOps)
     allF? : ∀ {Q : VIns ℕ → Set} → (∀ i → Dec (Q i)) → ∀ g → Dec (AllF Q g)
     allF? q g = allC? q (VFun.entry g) ×-dec Data.List.Relation.Unary.All.all? (λ b → allC? q (VBlock.body b)) (VFun.blocks g)
 
-    fun? : ∀ g → Dec (FunIs g)
-    fun? g = map′ (λ { (a , b , c , d , e) → fun-is a b c d e }) (λ { (fun-is a b c d e) → a , b , c , d , e })
-                  (is-true? (validF g) ×-dec is-true? (allIF vopI g) ×-dec is-true? (callsF VP g) ×-dec is-true? (targetsF g) ×-dec allF? made? g)
+    fun? : ∀ cv g → Dec (FunIs cv g)
+    fun? cv g = map′ (λ { (a , b , c , d , e) → fun-is a b c d e }) (λ { (fun-is a b c d e) → a , b , c , d , e })
+                  (is-true? (validF g) ×-dec is-true? (cv g) ×-dec is-true? (callsF VP g) ×-dec is-true? (targetsF g) ×-dec allF? made? g)
 
     named? : ∀ g → Dec (Named g)
     named? g = Data.Nat.Properties.anyUpTo? (λ i → (VFun.name g ≟ᴱ e-fn (nameOf i)) ⊎-dec (VFun.name g ≟ᴱ e-thunk (tl i))) N
@@ -162,11 +169,11 @@ module P (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : RegOps)
     apart? (f ∷ fs) = Data.List.Relation.Unary.All.all? (λ g → ¬? (VFun.name f ≟ᴱ VFun.name g)) fs ×-dec apart? fs
 
   -- ★★ decided
-  progOK? : Dec ProgOK
-  progOK? =
+  progOK? : ∀ cv → Dec (ProgOK cv)
+  progOK? cv =
     map′ (λ { (a , b , c , d , e , f , g , h , i , j , l) → prog-ok a b c d e f g h i j l })
          (λ { (prog-ok a b c d e f g h i j l) → a , b , c , d , e , f , g , h , i , j , l })
-         (fun? mainF ×-dec Data.List.Relation.Unary.All.all? fun? VP
+         (fun? cv mainF ×-dec Data.List.Relation.Unary.All.all? (fun? cv) VP
           ×-dec Data.Nat.Properties.anyUpTo? (λ n → VFun.name mainF ≟ᴱ e-fn (nameOf n)) N
           ×-dec Data.List.Relation.Unary.All.all? named? VP
           ×-dec apart? (mainF ∷ VP) ×-dec no-params? (VFun.params mainF) ×-dec is-true? (retF nothing mainF)

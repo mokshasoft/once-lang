@@ -3,9 +3,10 @@
 
 ------------------------------------------------------------------------
 -- Once.LinCore.VCode.Top.Uncovered — plan 0.159 (P1–P11): ★ THE PROGRAMS THE PROOFS DO NOT COVER YET, owed whole and in
--- one place: those `VCode.Check.Program.P.progOK?` refuses. They are the ones whose loops push words (a tree's fold, the
--- called algebra) or hold a free list; and, were there any, a program a pass left ill-formed. Each loop's proof makes the
--- check accept it; the module goes when it refuses nothing the compiler emits.
+-- one place: those `VCode.Check.Program.P.progOK?` refuses even in the push mode (plan 0.159 arm 2,
+-- `VCode.Passes.Compiled.PushCovered`, owed apart: `VCode.Top.PushOwed`). They are the ones whose loops push words
+-- outside the push mode or hold a free list; and, were there any, a program a pass left ill-formed. Each loop's proof
+-- makes the check accept it; the module goes when it refuses nothing the compiler emits.
 ------------------------------------------------------------------------
 
 {-# OPTIONS --guardedness #-}
@@ -44,7 +45,7 @@ module Once.LinCore.VCode.Top.Uncovered {o : CanonicalName} {B : Backend} (A : A
        (k : ℕ) where
 
 module _ (I : Once.LinCore.VCode.Emit.RegisterResidue.Inst (fs-numerics (ArchSim.FS A)) {ArchSim.FS A} (Backend.reg-ops B))
-         (a : Once.CCC.Codegen.AllocExpandClasses.Alloc) (inl : Bool) (no : ¬ Once.LinCore.VCode.Top.FlatFacts.Covered A tbl ir bf k inl a) where
+         (a : Once.CCC.Codegen.AllocExpandClasses.Alloc) (inl : Bool) (no : ¬ Once.LinCore.VCode.Top.FlatFacts.PushCovered A tbl ir bf k inl a) where
   postulate
     file-tr : BlockEnvSound A → Once.LinCore.VCode.Top.FileFacts.FileTr A tbl ir bf k a inl
     file-wf : Once.LinCore.VCode.Top.FileFacts.FileWf A tbl ir bf k a inl

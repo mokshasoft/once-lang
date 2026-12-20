@@ -54,12 +54,13 @@ import Once.LinCore.VCode.LayersWindowed
 import Once.LinCore.VCode.Trace.LoweredWithTrace
 
 module L (k : ℕ) (ro : RegOps) (H : CanonicalName → ℕ) (free : EntryId → Bool) (N : ℕ) (mainF : VFun ℕ) (VP : List (VFun ℕ))
-         (ok : Once.LinCore.VCode.Check.Program.P.ProgOK (fs-numerics Mach) (fs-ffi Mach) bw {Mach} ldConst k ro H free N mainF VP)
+         (ok : Once.LinCore.VCode.Check.Program.P.ProgOK (fs-numerics Mach) (fs-ffi Mach) bw {Mach} ldConst k ro H free N mainF VP
+                (Once.LinCore.VCode.Check.Program.P.cv₀ (fs-numerics Mach) (fs-ffi Mach) bw {Mach} ldConst k ro H free N mainF VP))
          (entry-frame : FrameSemantics.Frame Mach) (entry-regs : Registers Mach)
          (I : Once.LinCore.VCode.Emit.RegisterResidue.Inst (fs-numerics Mach) {Mach} ro)
          (kg : k ≤ FrameSemantics.fs-gp Mach) where
   open Once.LinCore.VCode.Check.Program.P (fs-numerics Mach) (fs-ffi Mach) bw {Mach} ldConst k ro H free N mainF VP
-    using (FunIs; module FunIs; module ProgOK)
+    using (FunIs; module FunIs; module ProgOK; cv₀)
   open ProgOK ok
 
   -- the image, and a function's frame in it
@@ -81,7 +82,7 @@ module L (k : ℕ) (ro : RegOps) (H : CanonicalName → ℕ) (free : EntryId →
   v₀ = St.v₀
 
   private
-    checked : ∀ {g} → FunIs g
+    checked : ∀ {g} → FunIs cv₀ g
             → Once.LinCore.VCode.Check.Soundness.Valid.validF (fs-numerics Mach) ldConst k ro H g ≡ true
               × Once.LinCore.VCode.Check.Soundness.callsF (fs-numerics Mach) VP g ≡ true
               × Once.LinCore.VCode.Check.Soundness.allIF (fs-numerics Mach) (Once.LinCore.VCode.Emit.Vop.VopShape.vopI (fs-numerics Mach) {Mach} ldConst) g ≡ true

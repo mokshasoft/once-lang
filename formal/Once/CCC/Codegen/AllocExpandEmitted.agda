@@ -125,6 +125,8 @@ data Gen (H : Set) : AbstractInstr → Set where
   -- (D813) the chain's splice: the head into the last block's link
   g-link  : ∀ r w → RecW w → Gen H (instr-list (l-link r w))
   g-list  : H → ∀ o → AllocMinI (instr-list o) → Gen H (instr-list o)
+  -- (plan 0.159 arm 2) a push's room asked: no free list of the expansion's own
+  g-room  : ∀ n → Gen H (instr-list (l-room n))
   g-mov   : ∀ d → Gen H (instr-load (s-reg Input1) d)
   g-dead  : ∀ d → Gen H (instr-reg-op (r-dead d))
   g-ctrl  : ∀ c → GenCtrl c → Gen H (instr-ctrl c)
@@ -209,7 +211,7 @@ module Code (C : Classes) (small : 3 + count C ≤ rec-size) (in-range : ∀ k �
   open import Once.CCC.Machine.TagBound using (TagI)
   import Data.List.Relation.Unary.All as All′
 
-  -- (a covered program's list op: a chain's splice alone, D813)
+  -- (a covered program's list op: a chain's splice, D813, and a push's room, plan 0.159 arm 2)
   cov-list : ∀ o → CoveredI (instr-list o) → AllocMinI (instr-list o) → All (Gen ⊥) (list-code C o)
   cov-list (l-link r w)  c _ = g-link r w c ∷ []
   cov-list (l-take _ _)  () _
@@ -217,7 +219,7 @@ module Code (C : Classes) (small : 3 + count C ≤ rec-size) (in-range : ∀ k �
   cov-list (l-bump _ _)  () _
   cov-list (l-bumpt _ _) () _
   cov-list l-fits        () _
-  cov-list (l-room _)    () _
+  cov-list (l-room n)    _  _ = g-room n ∷ []
 
   gen-image : ∀ {j} → Gen ⊤ j → ImageI j
   gen-image g-out = _
@@ -232,6 +234,7 @@ module Code (C : Classes) (small : 3 + count C ≤ rec-size) (in-range : ∀ k �
   gen-image (g-srecᵣ w r lt) = lt
   gen-image (g-link r w lt) = _
   gen-image (g-list _ o lt) = _
+  gen-image (g-room n) = _
   gen-image (g-mov d) = _
   gen-image (g-dead d) = _
   gen-image (g-ctrl _ (gc-br s)) = _
@@ -252,6 +255,7 @@ module Code (C : Classes) (small : 3 + count C ≤ rec-size) (in-range : ∀ k �
   gen-covered (g-srecᵣ w r lt) = _
   gen-covered (g-link r w lt) = lt
   gen-covered (g-list () o lt)
+  gen-covered (g-room n) = _
   gen-covered (g-mov d) = _
   gen-covered (g-dead d) = _
   gen-covered (g-ctrl _ (gc-br s)) = _
@@ -271,6 +275,7 @@ module Code (C : Classes) (small : 3 + count C ≤ rec-size) (in-range : ∀ k �
   gen-alloc (g-srecᵣ w r lt) = _
   gen-alloc (g-link r w lt) = _
   gen-alloc (g-list _ o lt) = lt
+  gen-alloc (g-room n) = _
   gen-alloc (g-mov d) = _
   gen-alloc (g-dead d) = _
   gen-alloc (g-ctrl _ (gc-br s)) = _
@@ -292,6 +297,7 @@ module Code (C : Classes) (small : 3 + count C ≤ rec-size) (in-range : ∀ k �
   gen-tag (g-srecᵣ w r lt) = _
   gen-tag (g-link r w lt) = _
   gen-tag (g-list _ o lt) = _
+  gen-tag (g-room n) = _
   gen-tag (g-mov d) = _
   gen-tag (g-dead d) = _
   gen-tag (g-ctrl _ (gc-br s)) = _
@@ -327,6 +333,7 @@ module Code (C : Classes) (small : 3 + count C ≤ rec-size) (in-range : ∀ k �
   gen-nozf (g-srecᵣ w r lt) = refl
   gen-nozf (g-link r w lt) = refl
   gen-nozf (g-list _ o lt) = refl
+  gen-nozf (g-room n) = refl
   gen-nozf (g-mov d) = refl
   gen-nozf (g-dead d) = refl
   gen-nozf (g-ctrl _ (gc-br s)) = refl

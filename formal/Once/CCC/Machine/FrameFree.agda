@@ -180,8 +180,9 @@ emittable-image (instr-ctrl (c-push-at _ _)) e = e
 emittable-image (instr-ctrl (c-keep _)) e = e
 emittable-image (instr-ctrl (c-call-top _)) e = e
 
--- (plan 0.159 P1) WHAT THE ARCH LAYER COVERS of the instructions an image may hold: not yet a word pushed (a frame of its
--- own, with no return address in it) nor a free list a loop holds itself. A program with one is owed whole
+-- (plan 0.159 P1) WHAT THE ARCH LAYER COVERS of the instructions an image may hold: not a free list a loop holds itself,
+-- nor a word pushed but by the push mode's `c-keep`/`c-pop` and its room check `l-room` (plan 0.159 arm 2; their arch
+-- steps owed, `Adequacy.ArchCorrectness.FlatCore.PushOwed`). A program with one is owed whole
 -- (`VCode.Top.Uncovered`); of a covered program it is what its check says (`VCode.Emit.Vop.VopShape.vopI`).
 CoveredI : AbstractInstr → Set
 -- (D813: a chain's splice, the head into its last block's link, is any program's that frees a chain)
@@ -191,14 +192,18 @@ CoveredI (instr-list (l-give _ _))    = ⊥
 CoveredI (instr-list (l-bump _ _))    = ⊥
 CoveredI (instr-list (l-bumpt _ _))   = ⊥
 CoveredI (instr-list l-fits)          = ⊥
-CoveredI (instr-list (l-room _))      = ⊥
 CoveredI (instr-ctrl (c-push _))      = ⊥
-CoveredI (instr-ctrl (c-pop _))       = ⊥
 CoveredI (instr-ctrl (c-push-at _ _)) = ⊥
-CoveredI (instr-ctrl (c-keep _))      = ⊥
 CoveredI (instr-ctrl (c-call-top _))  = ⊥
 {-# CATCHALL #-}
 CoveredI _                            = ⊤
+
+-- (plan 0.159 arm 2) the one list op an image of a covered program holds before the expansion: a push's room asked
+-- (no free list read; the chain's splice `l-link` comes at the expansion)
+RoomL : ListOp → Set
+RoomL (l-room _) = ⊤
+{-# CATCHALL #-}
+RoomL _          = ⊥
 
 -- …and the fence is WEAKER, so every consumer that only needs "no fossil"
 -- can still be fed a frame-free witness. ENUMERATED on the ⊥ set (the
