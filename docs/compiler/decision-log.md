@@ -31754,3 +31754,16 @@ counts `regs (defI i)`, and `defI (vpop d) = d ∷ []`), so `heldP` holds as bef
 Left on the push path: the return over a pushed frame (3b-v, `AssembleCtrl.AssembleRet.RetPushedOwed`) and the
 events' push step (3c, `EventDispatch.PushOwed`). No Spec change. Checks: `make agda` on Joint, AssemblePush, Step
 exit 0; the root `VCodeCorrect/X86-64` exit 0.
+
+### D832 — Plan 0.159, arm 2 (tree-general) B, step 3b-v: a return over a pushed frame proved (`JointRet.joint-ret-pushed`) (2026-12-20)
+
+A `ret xs` while the running function's top frame is a pushed one: the function is bare (`SlotsOK.bare`, `FR ≡ 0`).
+The results through the caller's buffer start with a slot load, which is not frameless, so `Bl`'s
+`FR ≡ 0 → frameless` refutes that case outright. The results in registers run the moves (`RegStep.toRegs-core`: its
+`bf` premise vacuous, since `bufit` would give `j′ <ᵇ 0`), and then `c-ret` faults: the top mark is a push's, so
+`by-call` is false (`push-nc`) and `do-ret` is `flat-fault` on either return stack (`ret-nc`). On the VCode side `leaveM` faults on the
+same mark (the allocators equal by `al-eq`). Both stopped: the left and log observables come from the moves' `MemRel`.
+`AssembleCtrl.AssembleRet.ret-pushed` is now a theorem over it (`RetPushedOwed` deleted); `joint-ret-pushed`
+takes `k ≤ fs-gp` (the running function's `kgp`), since JointRet carries no FunP. Left on the push path: the events'
+push step (3c, `EventDispatch.PushOwed`). No codegen change, no Spec change. Checks: `make agda` on Return,
+AssembleCtrl exit 0.

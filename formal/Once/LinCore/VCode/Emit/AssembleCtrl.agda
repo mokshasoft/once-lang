@@ -300,14 +300,22 @@ module AssembleRet (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun �
 
   -- ★ the return, a caller suspended: its joint (hypothesis: the results' arity; the caller's buffer from its saved
   -- place, D587)
-  -- (plan 0.159 arm 2, owed) a return over a pushed top frame: the function is bare (`SlotsOK.bare`), its return
+  -- (plan 0.159 arm 2) a return over a pushed top frame: the function is bare (`SlotsOK.bare`), its return
   -- moves and `c-ret`, which faults on a pushed mark (`Flat.do-ret` wants `by-call`), as VCode's `leaveM` does
-  module RetPushedOwed where
-    postulate
-      ret-pushed : ∀ {xs frm bl e m sp st fs} (L : Live (vstate frm bl (ret xs) e m (sp ∷ st)) fs)
-                 → PushedTop (savedOf (FlatMachine.FlatState.falloc fs))
-                 → Σ ℕ λ M → Σ FlatState λ fs′ → Σ (FlatSteps image M fs fs′) λ ch
-                   → Rel (stepS VP (vstate frm bl (ret xs) e m (sp ∷ st))) fs′ × 1 ≤ chain-ctrls ch
+  -- (`Return.JointRet.joint-ret-pushed`): both stopped
+  ret-pushed : ∀ {xs frm bl e m sp st fs} (L : Live (vstate frm bl (ret xs) e m (sp ∷ st)) fs)
+             → PushedTop (savedOf (FlatMachine.FlatState.falloc fs))
+             → Σ ℕ λ M → Σ FlatState λ fs′ → Σ (FlatSteps image M fs fs′) λ ch
+               → Rel (stepS VP (vstate frm bl (ret xs) e m (sp ∷ st))) fs′ × 1 ≤ chain-ctrls ch
+  ret-pushed {xs} {frm} {bl} {e} {m} {sp} {st} {fs} L pt =
+    proj₁ J , proj₁ (proj₂ J) , proj₁ (proj₂ (proj₂ J)) , inj₂ (proj₁ (proj₂ (proj₂ (proj₂ J)))) , proj₂ (proj₂ (proj₂ (proj₂ J)))
+    where
+      P = Live.P L
+      Rn = Live.run L
+      G = gets-total e xs (λ n mn → CJ.Run.dfn {P} Rn n (subN-mem n xs (CJ.Run.D {P} Rn) (CJ.Run.defd {P} Rn) mn))
+      J = CR.joint-ret-pushed P xs frm bl e m sp st fs Rn pt (proj₂ G)
+            (Data.Nat.Properties.≤-trans (Once.LinCore.VCode.Emit.Placed.Sizes.code-buf fmt ldConst k ro (FunP.fn P) (proj₂ (Live.place L))) (FunP.fnbuf P))
+            (FunP.kgp P)
 
   step-ret-np : ∀ {xs frm bl e m sp st fs} (L : Live (vstate frm bl (ret xs) e m (sp ∷ st)) fs)
            → length (Susp.sres sp) ≡ length xs → (np : PushedTop (savedOf (FlatMachine.FlatState.falloc fs)) → ⊥)
@@ -350,7 +358,7 @@ module AssembleRet (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun �
       go : ∀ x → by-push (proj₁ sv) (proj₂ sv) ≡ x
          → Σ ℕ λ M → Σ FlatState λ fs′ → Σ (FlatSteps image M fs fs′) λ ch
            → Rel (stepS VP (vstate frm bl (ret xs) e m (sp ∷ st))) fs′ × 1 ≤ chain-ctrls ch
-      go true  q = RetPushedOwed.ret-pushed L q
+      go true  q = ret-pushed L q
       go false q = step-ret-np L lr (λ pt → t≢f (trans (sym pt) q))
 
 ----------------------------------------------------------------------
