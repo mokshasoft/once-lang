@@ -371,7 +371,7 @@ module JointJmp (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ �
   open Step {FS} {ℕ} Data.Nat._≟_ ldConst using (Mem; module Mem; Env; gets; sets)
   open Machine {FS} {ℕ} Data.Nat._≟_ ldConst fr using (VState; vstate; stepS; blockAt; jumpS; faultS)
   open Joint ldConst fr VP k ro B owner fb col us LI Pm ps nb image FR Bl gpfit slfit
-    using (Run; module Run; fits; straight-flat; Flat; module Flat; flat-++; step-eq; vm-runs; Ends; Defined; FallAt)
+    using (Run; module Run; fits; straight-flat; Flat; module Flat; flat-++; step-eq; vm-runs; Ends; Defined; FallAt; SlotsOK; slots-al; slots-ᵇ; slots-keep)
   open Rel ldConst using (MemRel; module MemRel; module Names; cur)
   open Names k B using (rdC)
   open Once.LinCore.VCode.Compile.Emit.Emit fmt ldConst k ro using (module InFun; movesL; pmSeq; pmOK; backL; tgtOf; srcOf; tmpL; eqLoc; allM; inMs; rdOK; loOK; isLo; ls)
@@ -401,7 +401,7 @@ module JointJmp (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ �
     field
       rel   : MemRel B m fs
       runs  : LocState.halted (floc fs) ≡ false
-      slots : AllocState.frame-slots (falloc fs) ≡ FR
+      slots : SlotsOK fs
       names : NamesAt e fs (jlive l as)
       D     : List ℕ
       jd    : jumpD D l as ≡ true
@@ -426,7 +426,7 @@ module JointJmp (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ �
       F      : Flat fs fs₂ (length t)
       rel₂   : MemRel B m fs₂
       runs₂  : LocState.halted (floc fs₂) ≡ false
-      slots₂ : AllocState.frame-slots (falloc fs₂) ≡ FR
+      slots₂ : SlotsOK fs₂
       NP     : NamesAt (setsE e (ps l) ws) fs₂ (LI l)
       eq     : fs₂ ≡ runS t fs
 
@@ -475,7 +475,7 @@ module JointJmp (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ �
             → pmOK (pairsA as (ps l)) q ≡ true → At image (fpc fs) (movesL q) → Moved e m fs l ws (movesL q)
   seq-moves l as e m fs {b} {ws} q g BA Rn lp ok at₀ = record
     { fs₂ = fs₂ ; F = F ; rel₂ = PM.PostS.rel PS ; runs₂ = PM.PostS.runs PS
-    ; slots₂ = trans (cong AllocState.frame-slots (PM.PostS.alloc PS)) (JumpSt.slots Rn)
+    ; slots₂ = slots-al (PM.PostS.alloc PS) (JumpSt.slots Rn)
     ; NP = bindAll (LI l) P₀ ws lW (pv as P₀ ws rd₀ c₁) nmA ; eq = refl }
     where
       open BlockAt BA
@@ -577,7 +577,7 @@ module JointJmp (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ �
   buf-moves l as e m fs {b} {ws} g BA Rn lp lb at₀ blm = record
     { fs₂ = fs₂ ; F = subst (Flat fs fs₂) (sym (Data.List.Properties.length-++ t₁)) F₁₂
     ; rel₂ = proj₁ (proj₂ FB) ; runs₂ = h₂
-    ; slots₂ = trans (cong AllocState.frame-slots (proj₂ (proj₂ (proj₂ FB)))) sl₁
+    ; slots₂ = slots-al (proj₂ (proj₂ (proj₂ FB))) sl₁
     ; NP = NP ; eq = sym (runS-++ t₁ t₂ fs) }
     where
       open BlockAt BA
@@ -604,7 +604,7 @@ module JointJmp (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ �
       F₁ = straight-flat t₁ fs (λ _ → At-++ˡ image (fpc fs) t₁ t₂ at₀) (toBuf-all LS 0 as′) (toBuf-all LK 0 as′)
       -- (D812) a word through the buffer: its code reaches the frame
       bf₀ : ∀ j′ → j′ < 0 + length as′ → (j′ <ᵇ AllocState.frame-slots (falloc fs)) ≡ true
-      bf₀ = toBuf-bf fs as′ (λ fr j′ lt → subst (λ z → (j′ <ᵇ z) ≡ true) (sym (JumpSt.slots Rn))
+      bf₀ = toBuf-bf fs as′ (λ fr j′ lt → slots-ᵇ (JumpSt.slots Rn) j′
                                             (Once.LinCore.VCode.Compile.Bounds.framed-in bufit (t₁ ++ t₂) blm (Once.LinCore.VCode.Compile.Bounds.fr-++ˡ t₁ t₂ fr) j′ lt)) (Data.Nat.Properties.≤-trans (proj₂ (proj₂ LD)) lb)
       uI : ∀ n → memN n as ≡ true → memN n (jlive l as) ≡ true
       uI n mn = mem-unionˡ n as (minusN (LI l) (Pm l)) mn
@@ -616,10 +616,10 @@ module JointJmp (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ �
       BW = toBuf-core 0 as′ dws m fs R h (fits fs (JumpSt.slots Rn)) bf₀ le₁ (rd-differ as P₀ ws lP rd₀)
       al₁ : falloc fs₁ ≡ falloc fs
       al₁ = BufW.alloc BW
-      sl₁ : AllocState.frame-slots (falloc fs₁) ≡ FR
-      sl₁ = trans (cong AllocState.frame-slots al₁) (JumpSt.slots Rn)
+      sl₁ : SlotsOK fs₁
+      sl₁ = slots-al al₁ (JumpSt.slots Rn)
       bf₁ : ∀ j′ → j′ < 0 + length dws → (j′ <ᵇ AllocState.frame-slots (falloc fs₁)) ≡ true
-      bf₁ = fromBuf-bf fs₁ ps′ dws (proj₁ (proj₂ LD)) (λ fr j′ lt → subst (λ z → (j′ <ᵇ z) ≡ true) (sym sl₁)
+      bf₁ = fromBuf-bf fs₁ ps′ dws (proj₁ (proj₂ LD)) (λ fr j′ lt → slots-ᵇ sl₁ j′
                                                           (Once.LinCore.VCode.Compile.Bounds.framed-in bufit (t₁ ++ t₂) blm (Once.LinCore.VCode.Compile.Bounds.fr-++ʳ t₁ t₂ fr) j′ lt)) (subst (_≤ suc B) (proj₁ LD) le₁)
       H₁ : Holds (floc fs₁) (cur (falloc fs₁)) 0 dws
       H₁ = subst (λ q → Holds (floc fs₁) (cur q) 0 dws) (sym al₁) (BufW.holds BW)
@@ -707,7 +707,7 @@ module JointJmp (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ �
       run′ = record
         { rel    = rel-pc (Moved.rel₂ MV)
         ; runs   = h₂
-        ; slots  = Moved.slots₂ MV
+        ; slots  = slots-keep {Moved.fs₂ MV} {fs₃} refl refl (Moved.slots₂ MV)
         ; names  = NE
         ; apartC = apartB
         ; D      = unionN pb (LI l)

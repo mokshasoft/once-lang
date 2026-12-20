@@ -39,6 +39,7 @@ open import Once.LinCore.Core.FlatTypes using (Lit; int)
 open import Once.LinCore.VCode.Compile.Slot using (slot)
 
 module Once.LinCore.VCode.Emit.CompareTag (fmt : TargetNum) {FS : FrameSemantics} where
+open import Once.LinCore.VCode.Emit.Frames {FS} using (runS-saved)
 
 import Once.LinCore.VCode.Compile.Emit
 import Once.LinCore.VCode.Emit.View
@@ -103,7 +104,7 @@ module JointTagOp (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ
   open Step {FS} {ℕ} Data.Nat._≟_ ldConst using (Mem; mem; module Mem; Env; gets; set; stepI; outOf; faultM; nzRun; zRun; withO; pureW)
   open Machine {FS} {ℕ} Data.Nat._≟_ ldConst fr using (VState; vstate; module VState; stepS; Susp)
   open Joint ldConst fr VP k ro B owner fb col us LI Pm ps nb image FR Bl gpfit slfit
-    using (Run; module Run; fits; step-eq; vm-runs; FallAt; fall-++; Defined; set-same; set-other)
+    using (Run; module Run; fits; step-eq; vm-runs; FallAt; fall-++; Defined; set-same; set-other; SlotsOK; slots-keep)
   open JointFuse ldConst fr VP k ro B owner fb col us LI Pm ps nb image FR Bl gpfit slfit
     using (def-set; ns-set; Known; module Known; module KnownRd)
   open Rel ldConst using (MemRel; module MemRel; cur; module Names)
@@ -156,7 +157,7 @@ module JointTagOp (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ
       vruns : LocState.halted (Mem.loc m) ≡ false
       rel   : MemRel B m fs
       runs  : LocState.halted (floc fs) ≡ false
-      slots : AllocState.frame-slots (falloc fs) ≡ FR
+      slots : SlotsOK fs
       rd    : RdM mf fs as ws
       names : ∀ n → memN n (proj₁ (walk c₁)) ≡ true → n ≢ a → ∀ w → e n ≡ just w → rdC fs (col n) ≡ just w
       apC   : apart col (proj₂ (walk c₁)) ≡ true
@@ -344,8 +345,8 @@ module JointTagOp (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ
     hT = proj₂ (proj₂ PO)
     Kp₁ : All Keeps t₁
     Kp₁ = vopR-allM {Keeps} kp-load kp-rsig mf s′ as t cc ars (kp-store Output _) oe
-    slT : AllocState.frame-slots (falloc fsT) ≡ FR
-    slT = trans (proj₁ (runS-keeps t₁ Kp₁ fs)) slots
+    slT : SlotsOK fsT
+    slT = slots-keep (proj₁ (runS-keeps t₁ Kp₁ fs)) (runS-saved t₁ fs) slots
     R₂ : MemRel B m₂ fsT
     R₂ = rel-regs (proj₁ FL) (proj₁ PO)
 
@@ -400,7 +401,7 @@ module JointTagOp (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ
     run₂ = record
       { rel    = subst (MemRel B m₂) (sym run′) (Post.rel PB)
       ; runs   = h′
-      ; slots  = trans (proj₁ (runS-keeps t₀ Kp fs)) slots
+      ; slots  = slots-keep (proj₁ (runS-keeps t₀ Kp fs)) (runS-saved t₀ fs) slots
       ; names  = subst (λ f → NamesAt e₂ f out) (sym run′) nm₂
       ; apartC = proj₂ sepT
       ; D      = unionN (t ∷ []) (unionN (a ∷ []) D)

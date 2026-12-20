@@ -416,7 +416,7 @@ module JointVop (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ �
   open Step {FS} {ℕ} Data.Nat._≟_ ldConst using (Mem; Env; gets)
   open Machine {FS} {ℕ} Data.Nat._≟_ ldConst fr using (VState; vstate; stepS)
   open Joint ldConst fr VP k ro B owner fb col us LI Pm ps nb image FR Bl gpfit slfit
-    using (Run; module Run; fits; steps-core; DefsFacts; straight-flat; step-eq; vm-runs; Ends; bel-hd)
+    using (Run; module Run; fits; steps-core; DefsFacts; straight-flat; step-eq; vm-runs; Ends; bel-hd; slots-ᵇ)
   open Once.LinCore.VCode.Emit.View.View fmt ldConst k ro owner B fb col us using (seqI)
   open VopStep ldConst k ro B owner fb col us using (ArgOK; AnsOK; AnsEx; WordOK; vop-step; vop-env; vop-dn; vop-hns)
   private
@@ -485,7 +485,7 @@ module JointVop (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ �
       D = defs-sep i c rs refl refl (Run.apartC Rn)
       Fr : Frame fs
       Fr = record { fit = fits fs (Run.slots Rn)
-                  ; bf = λ j′ lt → subst (λ z → (j′ <ᵇ z) ≡ true) (sym (Run.slots Rn))
+                  ; bf = λ j′ lt → slots-ᵇ (Run.slots Rn) j′
                                      (vop-bf s as rs c frm bl e m st fs rg Rn sq j′ lt) }
       uses : ∀ n → memN n as ≡ true → memN n (proj₁ (walk (i ⨾ c))) ≡ true
       uses n mn = mem-unionˡ n as (minusN (proj₁ (walk c)) rs) mn

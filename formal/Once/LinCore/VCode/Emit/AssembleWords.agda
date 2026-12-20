@@ -188,7 +188,7 @@ module AssembleSt (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ
              → chain-ctrls ch ≡ 0 × Rel (stepS VP (vstate frm bl (vst p j s ⨾ c) e m st)) (runS (CE.insC (Live.P L) (vst p j s)) fs)
   step-vst lc {p} {j} {s} {c} {frm} {bl} {e} {m} {st} {fs} L =
     proj₁ J , proj₁ (proj₂ J) , proj₁ (proj₂ (proj₂ J))
-    , lift L (proj₂ (proj₂ (proj₂ J))) frames′ (runS-saved t fs) (step-frame P refl (CJ.vm-runs P Rn)) (stays L tt (after P (just (vst p j s)) (λ _ _ _ → refl) c))
+    , lift L (proj₂ (proj₂ (proj₂ J))) frames′ (step-frame P refl (CJ.vm-runs P Rn)) (stays L tt (after P (just (vst p j s)) (λ _ _ _ → refl) c))
     where
       P = Live.P L
       Rn = Live.run L
@@ -374,7 +374,7 @@ module AssembleOp (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ
              → chain-ctrls ch ≡ 0 × Rel (stepS VP (vstate frm bl (vop s as rs ⨾ c) e m st)) (runS (CE.insC (Live.P L) (vop s as rs)) fs)
   step-vop {s} {as} {rs} {c} {frm} {bl} {e} {m} {st} {fs} L bv vb aok nok ex rx sqi nq =
     proj₁ J , proj₁ (proj₂ J) , proj₁ (proj₂ (proj₂ J))
-    , lift L (proj₂ (proj₂ (proj₂ J))) frames′ (runS-saved t fs) (step-frame P refl (CJ.vm-runs P Rn)) (stays L tt (after P (just (vop s as rs)) (λ _ _ _ → refl) c))
+    , lift L (proj₂ (proj₂ (proj₂ J))) frames′ (step-frame P refl (CJ.vm-runs P Rn)) (stays L tt (after P (just (vop s as rs)) (λ _ _ _ → refl) c))
     where
       P = Live.P L
       Rn = Live.run L
@@ -389,7 +389,7 @@ module AssembleOp (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ
       -- (D816) a word SigOp through the buffer: the register residue at the buffer its code reaches
       bfm : ∀ j′ → j′ < suc (FunP.B P) → (j′ <ᵇ AllocState.frame-slots (Mem.alloc m)) ≡ true
       bfm j′ lt = subst (λ q → (j′ <ᵇ AllocState.frame-slots q) ≡ true) (sym (Rel.MemRel.al-eq (CJ.Run.rel {P} Rn)))
-                    (subst (λ z → (j′ <ᵇ z) ≡ true) (sym (CJ.Run.slots {P} Rn)) (CV.vop-bf P s as rs c frm bl e m st fs bv Rn sqi j′ lt))
+                    (CJ.slots-ᵇ P (CJ.Run.slots {P} Rn) (j′) (CV.vop-bf P s as rs c frm bl e m st fs bv Rn sqi j′ lt))
       wd : Step.pureW {FS} {ℕ} Data.Nat._≟_ ldConst s ≡ true → CVS.WordOK P s ws 1 m
       wd q = record { w-words = RegAns.RegEx.r-word X ; w-dec = RegAns.RegEx.r-dec X
                     ; w-alike = record { a-al = RegAns.RegEx.r-al X ; a-hlt = RegAns.RegEx.r-hlt X ; a-flt = RegAns.RegEx.r-flt X
@@ -405,7 +405,7 @@ module AssembleOp (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ
       K : All Keeps t
       K = CV.vop-all P (CV.LK P) s as rs bv
       gt : (length as <ᵇ AllocState.frame-slots (FlatMachine.FlatState.falloc fs)) ≡ true
-      gt = subst (λ z → (length as <ᵇ z) ≡ true) (sym (CJ.Run.slots {P} Rn)) (CV.vop-bf P s as rs c frm bl e m st fs bv Rn sqi (length as) (Data.Nat.s≤s la))
+      gt = CJ.slots-ᵇ P (CJ.Run.slots {P} Rn) (length as) (CV.vop-bf P s as rs c frm bl e m st fs bv Rn sqi (length as) (Data.Nat.s≤s la))
       eqT : t ≡ CE.vopBuf P s as rs
       eqT = bv
       KB : All Keeps (CE.vopBuf P s as rs)
@@ -444,7 +444,7 @@ module AssembleOp (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ
               → chain-ctrls ch ≡ 0 × Rel (stepS VP (vstate frm bl (vop s as (r ∷ []) ⨾ c) e m st)) (runS (CE.insC (Live.P L) (vop s as (r ∷ []))) fs)
   step-vopR I {s} {as} {r} {c₀} {ars} {c} {frm} {bl} {e} {m} {st} {fs} L rg oe ex sqi =
     proj₁ J , proj₁ (proj₂ J) , proj₁ (proj₂ (proj₂ J))
-    , lift L (proj₂ (proj₂ (proj₂ J))) frames′ (runS-saved t fs) (step-frame P refl (CJ.vm-runs P Rn)) (stays L tt (after P (just (vop s as (r ∷ []))) (λ _ _ _ → refl) c))
+    , lift L (proj₂ (proj₂ (proj₂ J))) frames′ (step-frame P refl (CJ.vm-runs P Rn)) (stays L tt (after P (just (vop s as (r ∷ []))) (λ _ _ _ → refl) c))
     where
       P  = Live.P L
       Rn = Live.run L
@@ -489,7 +489,7 @@ module AssembleOp (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ
   step-fused I {h} {p} {j} {s} {as} {r} {c′} {c₀} {ars} {frm} {bl} {e} {m} {st} {fs} L fq oe E dead Z la =
     x , w , ws , X , proj₁ C , proj₁ (proj₂ C) , proj₁ (proj₂ (proj₂ C)) , runS t fs , proj₁ (proj₂ (proj₂ (proj₂ C)))
     , proj₁ (proj₂ (proj₂ (proj₂ (proj₂ C))))
-    , lift L (inj₁ (proj₂ (proj₂ (proj₂ (proj₂ (proj₂ C)))))) frames′ (runS-saved t fs) refl (past₂ P {bl} {vld h p j} {vop s as (r ∷ [])} {frm = frm} {e} {m} (proj₁ (Live.place L)) (proj₂ (Live.place L)) (after P (just (vop s as (r ∷ []))) (λ _ _ _ → refl) c′))
+    , lift L (inj₁ (proj₂ (proj₂ (proj₂ (proj₂ (proj₂ C)))))) frames′ refl (past₂ P {bl} {vld h p j} {vop s as (r ∷ [])} {frm = frm} {e} {m} (proj₁ (Live.place L)) (proj₂ (Live.place L)) (after P (just (vop s as (r ∷ []))) (λ _ _ _ → refl) c′))
     where
       P  = Live.P L
       Rn = Live.run L

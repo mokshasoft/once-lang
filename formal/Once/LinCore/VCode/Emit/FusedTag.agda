@@ -55,7 +55,7 @@ open import Once.LinCore.VCode.Emit.CompareTag fmt using (module JointTagOp)
 open import Once.LinCore.VCode.Emit.OnceDead fmt using (self; module OnceDeadJ)
 open import Once.LinCore.VCode.Emit.RegisterResidue fmt using (Inst; module Inst)
 open import Once.LinCore.VCode.Emit.RegisterSigop fmt using (module RegAns)
-open import Once.LinCore.VCode.Emit.Frames using (Free; FreeB; free-run; freeB-run; runS-saved)
+open import Once.LinCore.VCode.Emit.Frames using (Free; FreeB; free-run; freeB-run)
 open import Once.LinCore.VCode.Emit.Straight using (runS)
 
 private
@@ -135,7 +135,7 @@ module FusedTags {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → Abstract
     tagAfter CFu.t-nz = after P (just (vnz t a′)) (λ _ _ _ → refl) c
     tagAfter CFu.t-z  = after P (just (vz t a′)) (λ _ _ _ → refl) c
     R : Rel TA.σ₂ (runS {FS} TA.t₀ fs)
-    R = lift L (inj₁ TA.run₂) frames′ (runS-saved TA.t₀ fs) refl (past₂ P {bl} {vop s as (a ∷ [])} {T} {frm = frm} {e} {m} (proj₁ (Live.place L)) posS (tagAfter TI))
+    R = lift L (inj₁ TA.run₂) frames′ refl (past₂ P {bl} {vop s as (a ∷ [])} {T} {frm = frm} {e} {m} (proj₁ (Live.place L)) posS (tagAfter TI))
 
     z₀ : vctrl {FS} ldConst fr TA.σ₀ ≡ 0
     z₀ = ite0 (LocState.halted (Mem.loc m))

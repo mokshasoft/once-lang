@@ -75,7 +75,7 @@ module JointBrK (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ �
   open Step {FS} {ℕ} Data.Nat._≟_ ldConst using (Mem; module Mem; Env; gets; sets; use; faultM)
   open Machine {FS} {ℕ} Data.Nat._≟_ ldConst fr using (VState; vstate; module VState; stepS; blockAt; jumpS; faultS; Susp)
   open Joint ldConst fr VP k ro B owner fb col us LI Pm ps nb image FR Bl gpfit slfit
-    using (Run; module Run; fits; straight-flat; Flat; module Flat; flat-++; step-eq; vm-runs; Ends; FallAt; Defined)
+    using (Run; module Run; fits; straight-flat; Flat; module Flat; flat-++; step-eq; vm-runs; Ends; FallAt; Defined; SlotsOK; slots-al)
   open JointJmp ldConst fr VP k ro B owner fb col us LI Pm ps nb image FR Bl gpfit slfit bufit
     using (JumpAt; JumpSt; jump-tail; jump-eq; LS; LK; Moved; module Moved; moves; land; seq-notB)
   open JumpBlock ldConst k ro B owner fb col us LI Pm ps nb image Bl using (BlockAt)
@@ -219,7 +219,7 @@ module JointBrK (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ �
       dfn : Defined e D
       ns  : ∀ n w → e n ≡ just w → NS w
       hns : HeapNS (Mem.loc m)
-      slt : AllocState.frame-slots (falloc fs) ≡ FR
+      slt : SlotsOK fs
       pS  : All Straight T₀
       pK  : All Keeps T₀
       pF  : All Free T₀
@@ -263,7 +263,7 @@ module JointBrK (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ �
     -- ★ the flat machine at the branch, its pc moved: the arm's state
     JS : ∀ b p → JumpSt e m (record fsT { fpc = p }) (lB b) (aB b)
     JS b p = record
-      { rel = rel-pc rl p ; runs = hT ; slots = trans (cong AllocState.frame-slots al) slt
+      { rel = rel-pc rl p ; runs = hT ; slots = slots-al al slt
       ; names = nms b ; D = D ; jd = jdB b ; dfn = dfn ; ns = ns ; hns = hns }
 
     -- ★ (D580) kept to the branch, then through an arm's moves

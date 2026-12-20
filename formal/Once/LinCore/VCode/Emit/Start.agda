@@ -240,7 +240,7 @@ module Init {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInstr
     run₀ = record
       { rel    = record { al-eq = refl ; hlt-eq = refl ; flt-eq = refl ; lft-eq = refl ; log-eq = refl ; pub = λ l _ → refl }
       ; runs   = refl
-      ; slots  = trans fq (sym eFR)
+      ; slots  = CJ.slotsOK {P} (λ _ → trans fq (sym eFR)) (λ ())
       ; names  = λ n _ w ()
       ; apartC = apG ecol eLI ePm
       ; D      = VFun.params mainF
@@ -265,8 +265,7 @@ module Init {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInstr
     live₀ = record
       { P = P ; run = run₀ ; frames = bottom _ _ _ _ _ _ (λ ()) ; frm = trans fq (sym eFR)
       ; place = proj₁ pl₀ ; own = proj₂ pl₀
-      ; rok = subst (λ F → Once.LinCore.VCode.Check.Soundness.retF fmt nothing F ≡ true) (sym efn) rtM
-      ; pbare = λ () }
+      ; rok = subst (λ F → Once.LinCore.VCode.Check.Soundness.retF fmt nothing F ≡ true) (sym efn) rtM }
 
     ini : Rel v₀ fs₁
     ini = inj₁ live₀

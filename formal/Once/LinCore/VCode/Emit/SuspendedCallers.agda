@@ -174,7 +174,6 @@ module Calls (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → 
     open Susp sp
     field
       fr-eq  : sframe ≡ FR
-      sl-eq  : sl ≡ FR
       -- (D627) the block laid out after the caller's; the code falls into it
       nx     : ℕ
       lab    : ℕ
@@ -234,6 +233,14 @@ module Calls (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → 
   PushedBelow ((f , _) ∷ svs) ms g = PushedIn f svs ms g
   PushedBelow []              ms g = ⊥
 
+  -- (plan 0.159 arm 2) a suspended caller's reservation `sl`, by the mark under it: its own over a call's (or the
+  -- bottom), and the caller bare over a push's (its frames one slot each)
+  record SlotsSaved (P : FunP) (sl : ℕ) (sv : Saved) : Set where
+    constructor slotsSaved
+    field
+      own  : by-push (proj₁ sv) (proj₂ sv) ≡ false → sl ≡ FunP.FR P
+      bare : PushedTop sv → FunP.FR P ≡ 0
+
   data Chain : Frame → ℕ → Bool → ℕ → List Susp → Saved → List ℕ → FlatState → Set where
     bottom : ∀ g b a h sv fs → (PushedTop sv → ⊥) → Chain g b a h [] sv [] fs
     above  : ∀ {g b a h sp st f sl sv rpc rets fs} (P : FunP)
@@ -242,7 +249,7 @@ module Calls (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → 
            → SlotAt g b a sp f fs
            → SavedAt P h sp f sl rpc fs
            → RetOK (FunP.fn P) st
-           → (PushedTop sv → FunP.FR P ≡ 0)
+           → SlotsSaved P sl sv
            → Chain f (FunP.B P) (keepsA P) (FunP.h P) st sv rets fs
            → Chain g b a h (sp ∷ st) (callOver f sl sv) (rpc ∷ rets) fs
     -- (plan 0.159 arm 2, the push mode) a frame the running function pushed, above its own (its `b`, `a`, `h` below
@@ -265,7 +272,7 @@ module Calls (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → 
              → (∀ j → stackMem (floc fs′) f j ≡ stackMem (floc fs) f j)
              → SavedAt P h sp f sl rpc fs → SavedAt P h sp f sl rpc fs′
   saved-keep {P} {h} {sp} {f} {fs = fs} {fs′} ab e S = record
-    { fr-eq = fr-eq ; sl-eq = sl-eq ; nx = nx ; lab = lab ; at = at ; bel = bel ; fall = fall ; cross = cross
+    { fr-eq = fr-eq ; nx = nx ; lab = lab ; at = at ; bel = bel ; fall = fall ; cross = cross
     ; names = λ n m w q → trans (rdIn-keep {h} (FunP.B P) f (FunP.col P n) {fs} {fs′} (cross n m) ab (e _)) (names n m w q)
     ; apartC = apartC ; rsep = rsep ; rdist = rdist ; D = D ; defd = defd ; dfn = dfn ; ns = ns
     ; sblk = sblk ; spos = spos ; sown = sown ; rbuf = rbuf }
@@ -320,11 +327,11 @@ module Calls (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → 
       saved : SavedAt P h sp f sl rpc fs
       rok   : RetOK (FunP.fn P) st
       -- (plan 0.159 arm 2) the caller's own pushed frames only under a bare caller (`FR ≡ 0`)
-      rbare : PushedTop sv′ → FunP.FR P ≡ 0
+      rsl   : SlotsSaved P sl sv′
       rest  : Chain f (FunP.B P) (keepsA P) (FunP.h P) st sv′ rets′ fs
 
   -- (a pushed top has none: the return over it faults on both machines, `by-call`)
   chain-inv : ∀ {g b a h sp st sv rets fs} → Chain g b a h (sp ∷ st) sv rets fs → (PushedTop sv → ⊥) → Top g b a h sp st sv rets fs
   chain-inv (pushed _ _) np = ⊥-elim (np refl)
   chain-inv (above P le lt sb S rk pb C) np = record
-    { P = P ; f = _ ; sl = _ ; sv′ = _ ; rpc = _ ; rets′ = _ ; sv-eq = refl ; rt-eq = refl ; lt = lt ; hle = le ; slot = sb ; saved = S ; rok = rk ; rbare = pb ; rest = C }
+    { P = P ; f = _ ; sl = _ ; sv′ = _ ; rpc = _ ; rets′ = _ ; sv-eq = refl ; rt-eq = refl ; lt = lt ; hle = le ; slot = sb ; saved = S ; rok = rk ; rsl = pb ; rest = C }

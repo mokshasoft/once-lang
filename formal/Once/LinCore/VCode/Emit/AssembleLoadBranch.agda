@@ -36,11 +36,10 @@ open import Once.Adequacy.FlatEvents using (module FlatEventTrace)
 open FlatStepsAPI {FS} using (FlatSteps)
 open FlatEventTrace {FS} using (chain-ctrls)
 open FlatMachine {FS} using (FlatState; tag-test; fetch; find-label)
-open import Once.CCC.Machine.SavedFrames {FS} using (savedOf)
 
 module AssembleLdBrJ (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → ℕ) (VP : List (VFun ℕ)) (k : ℕ) (ro : RegOps) (H : Once.Spec.Name.CanonicalName → ℕ) (image : AbstractTrace) where
   open Assemble ldConst fr VP k ro H image using (Live; module Live; Rel; lift; AtO; stayO; module CJ; module CE; module CFu)
-  open AssembleJmp ldConst fr VP k ro H image using (frames-kept; saved-kept; kept-×)
+  open AssembleJmp ldConst fr VP k ro H image using (frames-kept)
   open AssembleBrt ldConst fr VP k ro H image using (SF; maybe-SF; jump-SF)
   open Machine {FS} {ℕ} Data.Nat._≟_ ldConst fr using (VState; vstate; module VState; stepS; faultS)
   open Calls ldConst fr VP k ro H image using (FunP; module FunP; Frames; keepsA)
@@ -77,7 +76,7 @@ module AssembleLdBrJ (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun 
               → Σ ℕ λ M → Σ FlatState λ fs′ → Σ (FlatSteps image M fs fs′) λ ch
                 → Rel (stepS VP (stepS VP (vstate frm bl (vld h p j ⨾ brt t l₀ a₀ l₁ a₁) e m st))) fs′ × 1 ≤ chain-ctrls ch
     step-ldBr flU A₀ A₁ bp =
-      let (M , fs′ , ch , en , c , q) = LB.seg flU A₀ A₁ (kept-× P (frames-kept P st) (saved-kept P (savedOf (FlatMachine.FlatState.falloc fs)))) (Live.frames L , refl) bp
+      let (M , fs′ , ch , en , c , q) = LB.seg flU A₀ A₁ (frames-kept P st) (Live.frames L) bp
           R : Rel (stepS VP τ) fs′
-          R = lift L en (subst (λ st₀ → Frames (FunP.B P) (keepsA P) (FunP.h P) st₀ fs′) (sym (proj₂ (sf LB.mw))) (proj₁ q)) (proj₂ q) (proj₁ (sf LB.mw)) at₂
+          R = lift L en (subst (λ st₀ → Frames (FunP.B P) (keepsA P) (FunP.h P) st₀ fs′) (sym (proj₂ (sf LB.mw))) q) (proj₁ (sf LB.mw)) at₂
       in M , fs′ , ch , subst (λ σ′ → Rel (stepS VP σ′) fs′) (sym LB.s₁) R , c

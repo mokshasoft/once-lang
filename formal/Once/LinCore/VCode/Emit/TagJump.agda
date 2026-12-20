@@ -72,7 +72,7 @@ module JointTagJ (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ 
   open Step {FS} {ℕ} Data.Nat._≟_ ldConst using (Mem; mem; module Mem; Env; gets; sets; set; run; outOf; stepI; faultM)
   open Machine {FS} {ℕ} Data.Nat._≟_ ldConst fr using (VState; vstate; module VState; stepS; jumpS; faultS; Susp)
   open Joint ldConst fr VP k ro B owner fb col us LI Pm ps nb image FR Bl gpfit slfit
-    using (Run; module Run; fits; straight-flat; Flat; module Flat; step-eq; vm-runs; Ends; FallAt; fall-++; Defined; into-all; set-same; set-other)
+    using (Run; module Run; fits; straight-flat; Flat; module Flat; step-eq; vm-runs; Ends; FallAt; fall-++; Defined; into-all; set-same; set-other; SlotsOK; slots-keep)
   open JointJmp ldConst fr VP k ro B owner fb col us LI Pm ps nb image FR Bl gpfit slfit bufit
     using (JumpAt; JumpSt; jump-tail; jump-eq)
   open JointBrK ldConst fr VP k ro B owner fb col us LI Pm ps nb image FR Bl gpfit slfit bufit
@@ -187,7 +187,7 @@ module JointTagJ (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ 
     nsBy n w′ en (no ¬p) = Run.ns Rn n w′ (trans (sym (set-other e d w n ¬p)) en)
 
     -- ★ the jump's state, from the flat state past the tag's code
-    JS : ∀ fs₁ → MemRel B m′ fs₁ → LocState.halted (floc fs₁) ≡ false → AllocState.frame-slots (falloc fs₁) ≡ FR
+    JS : ∀ fs₁ → MemRel B m′ fs₁ → LocState.halted (floc fs₁) ≡ false → SlotsOK fs₁
        → NamesAt e′ fs₁ (jlive l a) → JumpSt e′ m′ fs₁ l a
     JS fs₁ R h sl nm = record
       { rel = R ; runs = h ; slots = sl ; names = nm ; D = D′ ; jd = jdBy t ; dfn = dfn ; ns = λ n w′ en → nsBy n w′ en (n Data.Nat.≟ d)
@@ -247,7 +247,7 @@ module JointTagJ (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ 
       pc₁ : fpc fs₁ ≡ fpc fs + length T
       pc₁ = Flat.e-pc F h₂
       JA : JumpAt e′ m′ fs₁ l a
-      JA = record { js = JS fs₁ (proj₁ post) h₂ (trans (Flat.e-slots F) (Run.slots Rn)) (proj₁ (proj₂ post)) ; nx = nx
+      JA = record { js = JS fs₁ (proj₁ post) h₂ (slots-keep (Flat.e-slots F) (Flat.e-saved F) (Run.slots Rn)) (proj₁ (proj₂ post)) ; nx = nx
                   ; at = subst (λ p → At image p (jumpTo ps nx l a)) (sym pc₁) (At-++ʳ image (fpc fs) T (jumpTo ps nx l a) at₁)
                   ; fall = λ _ → subst (λ p → FallAt p nx (jumpTo ps nx l a)) (sym pc₁) (fall-++ (fpc fs) nx T (jumpTo ps nx l a) fall₁)
                   ; bel = ++⁻ʳ (pre (once d)) bel₀ }

@@ -31642,3 +31642,23 @@ function bare, its return is moves and `c-ret`, which faults on a pushed mark (`
 `leaveM` does; to be proved with step 3b's push steps (it is reachable only after a `vkeep`). No codegen change, no Spec
 change. Checks: `make agda` on SavedFrames, SuspendedCallers, Return, Assemble, Enter, AssembleCtrl, AssembleTag,
 AssembleCmp, AssembleLoadBranch, AssembleWords, AssembleLit, FusedTag, Start, and `VCodeCorrect/X86-64` exit 0.
+
+### D826 — Plan 0.159, arm 2 (tree-general) B, step 3b-i: the frame's reservation under a push (`Joint.SlotsOK`) (2026-12-20)
+
+Downward from D825, before the push steps: VCode's `pushM` enters a frame of ONE slot (`Flat.enter-frame 1`), so
+after a `vkeep` the running function's `frame-slots` is 1, not its `FR` — `Run.slots : frame-slots ≡ FR` cannot hold in
+a pushed state. `Joint.SlotsOK fs` (a record, so its state is inferred): `own : pushedB fs ≡ false → frame-slots ≡ FR`
+(under a call's mark the function's own reservation) and `bare : pushedB fs ≡ true → FR ≡ 0` (under a push's the
+function is bare). `Run.slots : SlotsOK fs`; `pushedB` index-based (`Flat.by-push` of the saved frames and marks);
+`slots-keep`/`slots-al` (straight runs keep the frame's size and the saved frames: `Flat.e-saved`, `runS-saved`,
+`nz-saved`); `slots-ᵇ` (a slot below `FR` is below the frame: under a push `FR ≡ 0`, nothing is below); `fits` over
+`SlotsOK`, `fits≡` the old form (a callee's entry frame, under `enter-call`'s mark); `own-np`/`own-call` (an unpushed
+top: a return's `np`, `leaveM`'s `by-call`). A suspended caller's reservation by the mark under it: `SuspendedCallers.
+SlotsSaved P sl sv` (`own`, `bare`) replaces `SavedAt.sl-eq` and D825's `above` argument (`Top.rsl`); a return rebuilds
+the caller's `SlotsOK` from it through `leave-frame`. A calling function is never bare (D812: its call instruction
+reaches its frame, `B < FR`), so a call runs under a call's mark (`Enter.call-tail`'s `np₀`): calls from a pushed state
+do not occur (the push mode's functions are loops, D822). D825's `Live.pbare`, `lift`'s saved frames and the joints'
+saved-frames plumbing are removed (the fact is `Run.slots`' `bare`). Owed unchanged (`ret-pushed`). No codegen change,
+no Spec change. Checks: `make agda` on Joint, Vop, Jump, BranchAny, CmpBranch, CompareTag, TagJump, FusedLoad, Branch,
+LoadBranch, CmpLit, SuspendedCallers, Return, Enter, Assemble, AssembleCtrl, the Assemble* modules, FusedTag, Start,
+and `VCodeCorrect/X86-64` exit 0.

@@ -46,7 +46,9 @@ open import Once.LinCore.VCode.Compile.Slot using (slot)
 
 module Once.LinCore.VCode.Emit.Joint (fmt : TargetNum) {FS : FrameSemantics} where
 
-open FlatMachine {FS} using (FlatState; module FlatState; flat-step-straight; straight-at; gate-ok; fetch; do-nz)
+open FlatMachine {FS} using (FlatState; module FlatState; flat-step-straight; straight-at; gate-ok; fetch; do-nz; by-push; by-call)
+open import Once.CCC.Machine.SavedFrames {FS} using (savedOf)
+open import Once.LinCore.VCode.Emit.Frames {FS} using (runS-saved)
 open import Once.Type using (fits-int; fits-float)
 open FlatState using (floc; falloc; fpc)
 open import Once.LinCore.VCode.Emit.Straight {FS} using (runS; runS-halted; pc-step; At; At-++ˡ; At-++ʳ; Straight; run-straight)
@@ -151,6 +153,39 @@ nz-slots (SV-Lit fits-float n) fs = refl
 nz-slots (SV-Tag t)            fs = refl
 nz-slots (SV-Ptr l)            fs = refl
 nz-slots (SV-Code c)           fs = refl
+
+-- (plan 0.159 arm 2) …and the saved frames
+nz-saved : ∀ v fs → savedOf (falloc (do-nz v fs)) ≡ savedOf (falloc fs)
+nz-saved (SV-Lit fits-int n)   fs = go (Registers.out-ok (LocState.regs (floc fs)) ∧ sv-word (Registers.output (LocState.regs (floc fs))))
+  where
+    go : ∀ b → savedOf (falloc (straight-at b (instr-reg-op out-nz) fs)) ≡ savedOf (falloc fs)
+    go true  = refl
+    go false = refl
+nz-saved (SV-Lit fits-float n) fs = refl
+nz-saved (SV-Tag t)            fs = refl
+nz-saved (SV-Ptr l)            fs = refl
+nz-saved (SV-Code c)           fs = refl
+
+-- (plan 0.159 arm 2) the top frame entered by a push (`Flat.by-push`), index-based
+pushedB : FlatState → Bool
+pushedB fs = by-push (AllocState.saved-frames (falloc fs)) (AllocState.marks (falloc fs))
+
+-- a call's mark on top: not a push's
+call-unpushed : ∀ sv ms → by-call ms ≡ true → by-push sv ms ≡ false
+call-unpushed sv       []          ()
+call-unpushed sv       (false ∷ _) ()
+call-unpushed []       (true ∷ _)  _ = refl
+call-unpushed (_ ∷ _)  (true ∷ _)  _ = refl
+
+not-pushed : ∀ fs → (pushedB fs ≡ true → ⊥) → pushedB fs ≡ false
+not-pushed fs np = go (pushedB fs) refl
+  where
+    go : ∀ b → pushedB fs ≡ b → pushedB fs ≡ false
+    go true  q = ⊥-elim (np q)
+    go false q = q
+
+pushed-kept : ∀ {fs fs′} → savedOf (falloc fs′) ≡ savedOf (falloc fs) → pushedB fs′ ≡ pushedB fs
+pushed-kept s = cong (λ v → by-push (proj₁ v) (proj₂ v)) s
 
 nz-pc : ∀ v fs → LocState.halted (floc (do-nz v fs)) ≡ false → fpc (do-nz v fs) ≡ fpc fs + 1
 nz-pc (SV-Lit fits-int n)   fs h = trans (pc-step (instr-reg-op out-nz) fs h) (sym (trans (+-suc (fpc fs) 0) (cong suc (+-identityʳ (fpc fs)))))
@@ -264,12 +299,41 @@ module Joint (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → 
           → FallAt (p + length (insC i)) nx (proj₁ (codeC ps nx m c))
   fall-tl p nx m i c q f = fall-++ p nx (insC i) (proj₁ (codeC ps nx m c)) (subst (FallAt p nx) (seq-code nx m i c q) f)
 
+  -- (plan 0.159 arm 2) the frame's reservation: the function's own under a call's mark; under a push's (its frames
+  -- one slot each) the function is bare, `FR ≡ 0`
+  record SlotsOK (fs : FlatState) : Set where
+    constructor slotsOK
+    field
+      own  : pushedB fs ≡ false → AllocState.frame-slots (falloc fs) ≡ FR
+      bare : pushedB fs ≡ true → FR ≡ 0
+
+  slots-keep : ∀ {fs fs′} → AllocState.frame-slots (falloc fs′) ≡ AllocState.frame-slots (falloc fs) → savedOf (falloc fs′) ≡ savedOf (falloc fs)
+             → SlotsOK fs → SlotsOK fs′
+  slots-keep {fs} {fs′} e s o = slotsOK (λ q → trans e (SlotsOK.own o (trans (sym (pushed-kept {fs} {fs′} s)) q))) (λ q → SlotsOK.bare o (trans (sym (pushed-kept {fs} {fs′} s)) q))
+
+  own-np : ∀ {fs} → SlotsOK fs → (pushedB fs ≡ true → ⊥) → AllocState.frame-slots (falloc fs) ≡ FR
+  own-np {fs} o np = SlotsOK.own o (not-pushed fs np)
+
+  own-call : ∀ {fs} → SlotsOK fs → by-call (AllocState.marks (falloc fs)) ≡ true → AllocState.frame-slots (falloc fs) ≡ FR
+  own-call {fs} o mk = SlotsOK.own o (call-unpushed (AllocState.saved-frames (falloc fs)) (AllocState.marks (falloc fs)) mk)
+
+  slots-al : ∀ {fs fs′} → falloc fs′ ≡ falloc fs → SlotsOK fs → SlotsOK fs′
+  slots-al {fs} {fs′} e = slots-keep {fs} {fs′} (cong AllocState.frame-slots e) (cong savedOf e)
+
+  -- a slot below the function's reservation is below the frame's
+  slots-ᵇ : ∀ {fs} → SlotsOK fs → ∀ j → (j <ᵇ FR) ≡ true → (j <ᵇ AllocState.frame-slots (falloc fs)) ≡ true
+  slots-ᵇ {fs} o j q = go (pushedB fs) refl
+    where
+      go : ∀ b → pushedB fs ≡ b → (j <ᵇ AllocState.frame-slots (falloc fs)) ≡ true
+      go false e = subst (λ z → (j <ᵇ z) ≡ true) (sym (SlotsOK.own o e)) q
+      go true  e = ⊥-elim (true≢false (trans (sym q) (subst (λ z → (j <ᵇ z) ≡ false) (sym (SlotsOK.bare o e)) refl)))
+
   -- ★ THE RELATION, running, in one function's frame
   record Run (σ : VState) (fs : FlatState) : Set where
     field
       rel    : MemRel B (VState.vmem σ) fs
       runs   : LocState.halted (floc fs) ≡ false
-      slots  : AllocState.frame-slots (falloc fs) ≡ FR
+      slots  : SlotsOK fs
       names  : NamesAt (VState.env σ) fs (proj₁ (walk (VState.code σ)))
       apartC : apart col (proj₂ (walk (VState.code σ))) ≡ true
       D      : List ℕ
@@ -287,8 +351,12 @@ module Joint (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → 
       -- (D627) the code falls into block `nx`, when there is one: its label right after the code
       fall   : FallAt (fpc fs) nx (proj₁ (codeC ps nx lab (VState.code σ)))
 
-  fits : ∀ fs → AllocState.frame-slots (falloc fs) ≡ FR → ∀ n → FitsC (col n) fs
-  fits fs e n = gpfit n , λ q → subst (λ z → (slot k B (col n) <ᵇ z) ≡ true) (sym e) (slfit n q)
+  -- (a frame of the function's own reservation)
+  fits≡ : ∀ fs → AllocState.frame-slots (falloc fs) ≡ FR → ∀ n → FitsC (col n) fs
+  fits≡ fs e n = gpfit n , λ q → subst (λ z → (slot k B (col n) <ᵇ z) ≡ true) (sym e) (slfit n q)
+
+  fits : ∀ fs → SlotsOK fs → ∀ n → FitsC (col n) fs
+  fits fs e n = gpfit n , λ q → slots-ᵇ e (slot k B (col n)) (slfit n q)
 
   -- ★ what a straight-line instruction defining one name (not a move) brings
   record InsFacts (i : VIns ℕ) (d : ℕ) (e : Env) (m : Mem) (fs : FlatState) : Set where
@@ -322,6 +390,7 @@ module Joint (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → 
       e-chain : FlatSteps image e-M fs fs′
       e-ctrl  : chain-ctrls e-chain ≡ 0
       e-slots : AllocState.frame-slots (falloc fs′) ≡ AllocState.frame-slots (falloc fs)
+      e-saved : savedOf (falloc fs′) ≡ savedOf (falloc fs)
       e-pc    : LocState.halted (floc fs′) ≡ false → fpc fs′ ≡ fpc fs + n
       e-back  : LocState.halted (floc fs′) ≡ false → LocState.halted (floc fs) ≡ false
 
@@ -329,7 +398,7 @@ module Joint (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → 
                 → Flat fs (runS t fs) (length t)
   straight-flat t fs a str kp = record
     { e-M = proj₁ ch ; e-chain = proj₁ (proj₂ ch) ; e-ctrl = proj₂ (proj₂ ch)
-    ; e-slots = proj₁ (runS-keeps t kp fs) ; e-pc = runS-pc t fs ; e-back = runS-back t fs }
+    ; e-slots = proj₁ (runS-keeps t kp fs) ; e-saved = runS-saved t fs ; e-pc = runS-pc t fs ; e-back = runS-back t fs }
     where
       ch = run-straight image t fs a str
 
@@ -339,6 +408,7 @@ module Joint (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → 
     ; e-chain = FlatSteps-++ (Flat.e-chain F) (Flat.e-chain G)
     ; e-ctrl = trans (chain-ctrls-++ (Flat.e-chain F) (Flat.e-chain G)) (cong₂ _+_ (Flat.e-ctrl F) (Flat.e-ctrl G))
     ; e-slots = trans (Flat.e-slots G) (Flat.e-slots F)
+    ; e-saved = trans (Flat.e-saved G) (Flat.e-saved F)
     ; e-pc = λ h → trans (Flat.e-pc G h) (trans (cong (_+ n₂) (Flat.e-pc F (Flat.e-back G h))) (+-assoc (fpc fs₁) n₁ n₂))
     ; e-back = λ h → Flat.e-back F (Flat.e-back G h) }
 
@@ -422,7 +492,7 @@ module Joint (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → 
       run′ post = record
         { rel    = proj₁ post
         ; runs   = proj₂ (proj₂ post)
-        ; slots  = trans (Flat.e-slots Fl) (Run.slots Rn)
+        ; slots  = slots-keep (Flat.e-slots Fl) (Flat.e-saved Fl) (Run.slots Rn)
         ; names  = proj₁ (proj₂ post)
         ; apartC = proj₂ (proj₂ dsep)
         ; D      = unionN (defI i) (Run.D Rn)
@@ -786,7 +856,7 @@ module Joint (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → 
       run′ post = record
         { rel    = proj₁ post
         ; runs   = proj₂ (proj₂ post)
-        ; slots  = trans (proj₁ (runS-keeps (insC i) k-keep fs)) (Run.slots Rn)
+        ; slots  = slots-keep (proj₁ (runS-keeps (insC i) k-keep fs)) (runS-saved (insC i) fs) (Run.slots Rn)
         ; names  = proj₁ (proj₂ post)
         ; apartC = keep-apart i c k-def (Run.apartC Rn)
         ; D      = unionN (defI i) (Run.D Rn)
@@ -926,11 +996,11 @@ module Joint (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → 
       v = readReg (LocState.regs (floc fs₁)) Output
       go : ∀ b → LocState.halted (floc fs₁) ≡ b → Flat fs₁ (nzF fs₁) 1
       go true h = subst (λ z → Flat fs₁ z 1) (sym (cong (λ b → if b then fs₁ else do-nz v fs₁) h))
-                    (record { e-M = 0 ; e-chain = FlatStepsAPI.[] ; e-ctrl = refl ; e-slots = refl
+                    (record { e-M = 0 ; e-chain = FlatStepsAPI.[] ; e-ctrl = refl ; e-slots = refl ; e-saved = refl
                             ; e-pc = λ h′ → ⊥-elim (true≢false (trans (sym h) h′)) ; e-back = λ h′ → h′ })
       go false h = subst (λ z → Flat fs₁ z 1) (sym (cong (λ b → if b then fs₁ else do-nz v fs₁) h))
                     (record { e-M = 1 ; e-chain = FlatStepsAPI._∷_ (h , f₀) FlatStepsAPI.[] ; e-ctrl = refl
-                            ; e-slots = nz-slots v fs₁ ; e-pc = nz-pc v fs₁ ; e-back = λ _ → h })
+                            ; e-slots = nz-slots v fs₁ ; e-saved = nz-saved v fs₁ ; e-pc = nz-pc v fs₁ ; e-back = λ _ → h })
         where
           f₀ : fetch image (fpc fs₁) ≡ just (instr-reg-op out-nz)
           f₀ = subst (λ p → fetch image p ≡ just (instr-reg-op out-nz)) (+-identityʳ (fpc fs₁)) (a h 0 (instr-reg-op out-nz) refl)
