@@ -31958,3 +31958,31 @@ The supplies:
 
 No codegen change, no Spec change. Checks: `make agda` on PushZones, FlatCore.Budget, FlatCore.EventDispatch,
 FlatCore.PushRegion; the root `VCodeCorrect/X86-64` exit 0 (PushRegion not yet in its cone).
+
+### D840 — Plan 0.159 arm 2 B, step 3c-C3 (part 3): the region's steps proved; its engine, with two named owed steps (2026-12-20)
+
+**`FlatCore.PushRegion`: every step that keeps `PBudget`, proved.**
+- `pb-enter`: from the main `Budget` at an `l-room` whose check passed. `oz-out` is absurd there (`z-out-i`), and
+  `oz-pro` gives the call frame. `pro-lroom` arms the credit (`cred(suc) ≤ n ≤` the check's room). The chain starts
+  as `ch-base` over the main rows (`saved-lower`).
+- `pb-on`: a falling step that spends no credit.
+- `pb-jump`: a jump to a label with no more credit.
+- `pb-keep`: a pushed word, one slot spent (`ch-push`).
+- `pb-pop`: `pop-view`, one slot back.
+- `pb-top`: an own top call (`ch-call`). The return word comes from the credit. The return's credit stays above
+  the frontier. The callee's prologue starts with 0.
+- `pb-pro` and `pb-arm`: a prologue's zero steps and its `l-room`.
+- `pb-ret`: `ret-view`, either back to an in-region call's return, or out, to the base's rows.
+
+**`Budget.bg-ret-from`:** `bg-ret` built from the parts a return reads, so the region's last return can use it.
+`bg-ret` now calls it.
+
+**`EventDispatch`: the region engine.** `region-agree` and `region-running` sit in the mutual block. They do what
+`events-agree` does, under `PBudget`; `RegionIH` is the invariant's induction hypothesis. Owed by name, and replacing
+`PushOwed.push-step`:
+- `RegionOwed.enter-step`: the `l-room`'s run, then `pb-enter`, or a run out of room.
+- `RegionOwed.region-step`: one instruction's block step, then its `pb-*` step, or `bg-ret-from` at the return
+  that leaves.
+
+No codegen change, no Spec change. Checks: `make agda` on FlatCore.Budget, FlatCore.PushRegion,
+FlatCore.EventDispatch; the root `VCodeCorrect/X86-64` exit 0.

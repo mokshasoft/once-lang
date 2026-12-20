@@ -684,32 +684,35 @@ bg-label {hv} {hv′} {prog} {fs} {fs′} {m} {j} {i} bg r f ki fl hf hl hs pc�
            (Cert.jump-le (bg-cert bg) (fpc fs) j m
               (subst (λ x → jumps-to x m) (sym (trans (at-fetch prog (fpc fs)) f)) ki) (trans (at-fetch prog j) fj))
 
--- ONE PAST A CALL (a return): the caller's frame back, a check there
-bg-ret : ∀ {hv hv′ : HeapView} {prog : AbstractTrace} {fs fs′ : FlatState} {rpc : ℕ} {rest : List ℕ}
-           {f₀ : Frame} {b₀ : ℕ} {frs : List (Frame × ℕ)}
-       → Budget hv prog fs → RunLow prog fs → fret fs ≡ rpc ∷ rest
-       → saved-frames (falloc fs) ≡ (f₀ , b₀) ∷ frs
-       → hfront hv′ ≡ hfront hv → hlim hv′ ≡ hlim hv → hstarted hv′ ≡ hstarted hv
-       → fpc fs′ ≡ rpc → fbase fs′ ≡ frame-base f₀ → fret fs′ ≡ rest → saved-frames (falloc fs′) ≡ frs
-       → Budget hv′ prog fs′
-bg-ret {hv} {hv′} {prog} {fs} {fs′} {rpc} {rest} {f₀} {b₀} {frs} bg r req sq hf hl hs pc′ fb′ rq′ sq′ =
-  bg-move {hv′} {prog} {fs′} (trans hs (bg-started bg)) pc′ fb′
+-- ONE PAST A CALL (a return): the caller's frame back, a check there — from the parts a return reads (the push
+-- region's last return reads them off its chain's base, `PushRegion`)
+bg-ret-from : ∀ {hv hv′ : HeapView} {prog : AbstractTrace} {fs fs′ : FlatState} {rpc : ℕ} {rest : List ℕ}
+                {f₀ : Frame} {b₀ : ℕ} {frs : List (Frame × ℕ)}
+            → hstarted hv ≡ true → (C : PushCert prog) → SavedOK hv prog (PushCert.zone C) (fret fs) (saved-frames (falloc fs))
+            → Cert (tbl prog) prog → FF prog
+            → RunLow prog fs → fret fs ≡ rpc ∷ rest
+            → saved-frames (falloc fs) ≡ (f₀ , b₀) ∷ frs
+            → hfront hv′ ≡ hfront hv → hlim hv′ ≡ hlim hv → hstarted hv′ ≡ hstarted hv
+            → fpc fs′ ≡ rpc → fbase fs′ ≡ frame-base f₀ → fret fs′ ≡ rest → saved-frames (falloc fs′) ≡ frs
+            → Budget hv′ prog fs′
+bg-ret-from {hv} {hv′} {prog} {fs} {fs′} {rpc} {rest} {f₀} {b₀} {frs} st C sv₀ ce ff r req sq hf hl hs pc′ fb′ rq′ sq′ =
+  bg-move {hv′} {prog} {fs′} (trans hs st) pc′ fb′
     (subst₂ (λ h l → h + H (need prog rpc) ≤ l) (sym hf) (sym hl)
-       (subst (λ x → hfront hv + H x ≤ hlim hv) (sym nr) (subst (_≤ hlim hv) (sym (z0 (hfront hv))) (front-lim′ bg))))
+       (subst (λ x → hfront hv + H x ≤ hlim hv) (sym nr) (subst (_≤ hlim hv) (sym (z0 (hfront hv))) (front-lim hv st))))
     (subst (λ l → l + S (need prog rpc) ≤ frame-base f₀) (sym hl)
        (subst (λ x → hlim hv + S x ≤ frame-base f₀) (sym nr) (subst (_≤ frame-base f₀) (sym (z0 (hlim hv))) (first≤ (hlim hv) _ hd))))
     (subst (λ l → l + slots (deep prog rpc) ≤ frame-base f₀) (sym hl)
        (subst (λ x → hlim hv + slots x ≤ frame-base f₀) (sym (deep-other prog rpc (proj₂ lc) refl)) hd))
-    (bg-pc bg) (oz-out (proj₁ sv))
+    C (oz-out (proj₁ sv))
     (subst₂ (SavedOK hv′ prog Z) (sym rq′) (sym sq′) (relim-at hl rest frs tl′))
-    (bg-cert bg) (bg-ff bg)
+    ce ff
   where
     lc = ret-lands-check prog fs r rpc rest req
     nr : need prog rpc ≡ r0
     nr = need-room prog rpc (proj₁ lc) (proj₂ lc)
-    Z = PushCert.zone (bg-pc bg)
+    Z = PushCert.zone C
     sv : SavedOK hv prog Z (rpc ∷ rest) ((f₀ , b₀) ∷ frs)
-    sv = subst₂ (SavedOK hv prog Z) req sq (saved-le bg)
+    sv = subst₂ (SavedOK hv prog Z) req sq sv₀
     hd : hlim hv + slots (pastO (tbl prog) (ow prog rpc)) ≤ frame-base f₀
     hd = proj₁ (proj₂ sv)
     -- (the rest, at the same view)
@@ -719,6 +722,15 @@ bg-ret {hv} {hv′} {prog} {fs} {fs′} {rpc} {rest} {f₀} {b₀} {frs} bg r re
     relim-at l []       _                 _              = tt
     relim-at l (r′ ∷ rs) []               _              = tt
     relim-at l (r′ ∷ rs) ((f , _) ∷ frs′) (o , h , more) = o , subst (λ x → x + _ ≤ frame-base f) (sym l) h , relim-at l rs frs′ more
+
+bg-ret : ∀ {hv hv′ : HeapView} {prog : AbstractTrace} {fs fs′ : FlatState} {rpc : ℕ} {rest : List ℕ}
+           {f₀ : Frame} {b₀ : ℕ} {frs : List (Frame × ℕ)}
+       → Budget hv prog fs → RunLow prog fs → fret fs ≡ rpc ∷ rest
+       → saved-frames (falloc fs) ≡ (f₀ , b₀) ∷ frs
+       → hfront hv′ ≡ hfront hv → hlim hv′ ≡ hlim hv → hstarted hv′ ≡ hstarted hv
+       → fpc fs′ ≡ rpc → fbase fs′ ≡ frame-base f₀ → fret fs′ ≡ rest → saved-frames (falloc fs′) ≡ frs
+       → Budget hv′ prog fs′
+bg-ret bg = bg-ret-from (bg-started bg) (bg-pc bg) (saved-le bg) (bg-cert bg) (bg-ff bg)
 
 -- PAST THE START: the limit set the start's reserve below its frame, which
 -- holds its function's depth (the certificate); nothing saved yet

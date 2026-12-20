@@ -137,6 +137,8 @@ open import Relation.Binary.PropositionalEquality.Core using (refl; sym; trans; 
 open CFC using (HeapView; slots)
 -- plan 0.123 A.4 step 5: THE BUDGET the room checks re-arm, carried beside the
 -- correspondence; it is where every spending instruction's room comes from.
+open import Once.Adequacy.ArchCorrectness.FlatCore.PushRegion o FS slot-size word-eq Reg roles State rreg memory xhalted heap-base
+  using (PBudget)
 open import Once.Adequacy.ArchCorrectness.FlatCore.Budget o FS slot-size word-eq Reg roles State rreg memory xhalted heap-base
   using (Budget; fbase-shift; straight-frame; straight-saved; bg-view; bg-plain; bg-str; bg-spent-str; bg-alloc
         ; bg-call; bg-room; bg-entry; bg-label; bg-ret; bg-start; floor-by; lim-sp; room-h; fresh-of; entry-room; entry-front; outZ-in
@@ -269,20 +271,6 @@ module Dispatch (sup : Supply) where
   -- `events-running-fetch` meets them; each is owed as its case states it (a word pushed in a frame of its own, the
   -- frame's word popped, the room checked against the stack pointer). Discharged by their block steps beside the
   -- others' (`CompiledCorrespondence.BlockSteps`), with what the correspondence says of a pushed frame.
-  -- (plan 0.159 C3) outside a push region a push function's own steps do not run (`Budget.bg-out`,
-  -- `PushZones.Rules.out-push`): the region is entered at its `l-room` (owed: `PushRegion`, its own engine, to the
-  -- region's return)
-  data PushI : AbstractInstr → Set where
-    p-room : ∀ n → PushI (instr-list (l-room n))
-
-  module PushOwed where
-    postulate
-      push-step : ∀ {hv : HeapView} n (ev : RT.EvExtractor) (env : RT.ArithEnv) prog fs s i → PushI i
-                → CompiledCorr hv prog fs s → Budget hv prog fs → FlatInv ev env prog fs → halted (floc fs) ≡ false
-                → fetch prog (fpc fs) ≡ just i → FlagsAt prog fs s
-                → Σ ℕ (λ M → AgreeAt (RT.run-events ev env (LocState.ev-log (floc fs)) M (compile-trace prog) s)
-                      (event-of i fs ▹ flat-events n prog (flat-exec-instr i prog fs)) (ctrl-of i + flat-ctrls n prog (flat-exec-instr i prog fs)) M)
-
   -- Through a step that makes the calls `vs` first: equal runs stay equal (the
   -- bound carried by `f`), a run that ran out stays so.
   agree-pre : ∀ vs {a o₁ o₂ c c′ M M′} → a ≡ vs ▹ o₁ → (c ≤ suc M → c′ ≤ suc M′)
@@ -299,6 +287,31 @@ module Dispatch (sup : Supply) where
              → CompiledCorr hv prog fs s → Budget hv prog fs → FlatInv ev env prog fs
              → FlagsAt prog fs s
              → Σ ℕ (λ M → AgreeAt (RT.run-events ev env (LocState.ev-log (floc fs)) M (compile-trace prog) s) (flat-events n prog fs) (flat-ctrls n prog fs) M)
+
+  -- ★ (plan 0.159 C3) THE PUSH REGION'S RUN: outside a region a push function's own steps do not run (`Budget.bg-out`,
+  -- `PushZones.Rules.out-push`); a region is entered at its `l-room` and run by its own engine (`region-agree`, below)
+  -- under its own invariant (`PushRegion.PBudget`) to the return that leaves it.
+  RegionIH : ℕ → Set₁
+  RegionIH n = ∀ {hv : HeapView} (ev : RT.EvExtractor) (env : RT.ArithEnv) prog fs s
+             → CompiledCorr hv prog fs s → PBudget hv prog fs → FlatInv ev env prog fs → FlagsAt prog fs s
+             → Σ ℕ (λ M → AgreeAt (RT.run-events ev env (LocState.ev-log (floc fs)) M (compile-trace prog) s) (flat-events n prog fs) (flat-ctrls n prog fs) M)
+
+  -- OWED, by name: the region's entry (the `l-room`'s run on the machine: its check passed, then `PushRegion.pb-enter`;
+  -- or the run out of room) and one instruction in the region (its block step, then the `PushRegion.pb-*` step that
+  -- keeps the invariant, or `Budget.bg-ret-from` at the return that leaves)
+  module RegionOwed where
+    postulate
+      enter-step : ∀ {hv : HeapView} n → RegionIH n → ∀ (ev : RT.EvExtractor) (env : RT.ArithEnv) prog fs s k
+                 → CompiledCorr hv prog fs s → Budget hv prog fs → FlatInv ev env prog fs → halted (floc fs) ≡ false
+                 → fetch prog (fpc fs) ≡ just (instr-list (l-room k)) → FlagsAt prog fs s
+                 → Σ ℕ (λ M → AgreeAt (RT.run-events ev env (LocState.ev-log (floc fs)) M (compile-trace prog) s)
+                       (event-of (instr-list (l-room k)) fs ▹ flat-events n prog (flat-exec-instr (instr-list (l-room k)) prog fs))
+                       (ctrl-of (instr-list (l-room k)) + flat-ctrls n prog (flat-exec-instr (instr-list (l-room k)) prog fs)) M)
+      region-step : ∀ {hv : HeapView} n → RegionIH n → EventsIH n → ∀ (ev : RT.EvExtractor) (env : RT.ArithEnv) prog fs s i
+                  → CompiledCorr hv prog fs s → PBudget hv prog fs → FlatInv ev env prog fs → halted (floc fs) ≡ false
+                  → fetch prog (fpc fs) ≡ just i → FlagsAt prog fs s
+                  → Σ ℕ (λ M → AgreeAt (RT.run-events ev env (LocState.ev-log (floc fs)) M (compile-trace prog) s)
+                        (event-of i fs ▹ flat-events n prog (flat-exec-instr i prog fs)) (ctrl-of i + flat-ctrls n prog (flat-exec-instr i prog fs)) M)
 
   -- The reusable CCC engine, GENERALISED to take an explicit BlockStep: one abstract
   -- step `i` (event-of i fs = [], flat step leaves the machine running: hpost) ↦ its
@@ -1414,6 +1427,35 @@ module Dispatch (sup : Supply) where
                     withBound (M , e) = M , inj₁ (e , z≤n)
             go (just i) eqf = events-running-fetch n ev env prog fs s i cc bg wf h eqf fl
 
+    -- ★ (plan 0.159 C3) THE PUSH REGION'S ENGINE: as `events-agree`, under `PushRegion.PBudget`
+    region-agree : ∀ {hv : HeapView} N (ev : RT.EvExtractor) (env : RT.ArithEnv)
+                     prog fs s → CompiledCorr hv prog fs s → PBudget hv prog fs → FlatInv ev env prog fs → FlagsAt prog fs s
+                 → Σ ℕ (λ M → AgreeAt (RT.run-events ev env (LocState.ev-log (floc fs)) M (compile-trace prog) s) (flat-events N prog fs) (flat-ctrls N prog fs) M)
+    region-agree {hv} zero    ev env prog fs s cc pb wf fl = 0 , inj₁ (refl , z≤n)
+    region-agree {hv} (suc n) ev env prog fs s cc pb wf fl = go-h (halted (floc fs)) refl
+      where go-h : ∀ (b : Bool) → halted (floc fs) ≡ b
+                → Σ ℕ (λ M → AgreeAt (RT.run-events ev env (LocState.ev-log (floc fs)) M (compile-trace prog) s)
+                             (flat-events-step b n prog fs) (flat-ctrls-step b n prog fs) M)
+            go-h true  eqh = 1 , inj₁ (trans (RT.run-events-halted ev env (LocState.ev-log (floc fs)) 0 (compile-trace prog) s
+                                          (trans (CFC.FlatCorr.halt-eq (dataCorr cc)) eqh))
+                                       (cong (λ b → ended (end-of-left b)) (sym (inv-left wf)))
+                           , z≤n)
+            go-h false eqh = region-running n ev env prog fs s cc pb wf fl eqh
+
+    region-running : ∀ {hv : HeapView} n (ev : RT.EvExtractor) (env : RT.ArithEnv)
+                       prog fs s → CompiledCorr hv prog fs s → PBudget hv prog fs → FlatInv ev env prog fs → FlagsAt prog fs s → halted (floc fs) ≡ false
+                   → Σ ℕ (λ M → AgreeAt (RT.run-events ev env (LocState.ev-log (floc fs)) M (compile-trace prog) s)
+                                (flat-events-fetch (fetch prog (fpc fs)) n prog fs) (flat-ctrls-fetch (fetch prog (fpc fs)) n prog fs) M)
+    region-running {hv} n ev env prog fs s cc pb wf fl h = go (fetch prog (fpc fs)) refl
+      where go : ∀ (mi : Maybe AbstractInstr) → fetch prog (fpc fs) ≡ mi
+               → Σ ℕ (λ M → AgreeAt (RT.run-events ev env (LocState.ev-log (floc fs)) M (compile-trace prog) s)
+                            (flat-events-fetch mi n prog fs) (flat-ctrls-fetch mi n prog fs) M)
+            go nothing  eqf = withBound (events-running-end n ev env (LocState.ev-log (floc fs)) prog fs s cc wf h eqf)
+              where withBound : Σ ℕ (λ M → RT.run-events ev env (LocState.ev-log (floc fs)) M (compile-trace prog) s ≡ stop)
+                              → Σ ℕ (λ M → AgreeAt (RT.run-events ev env (LocState.ev-log (floc fs)) M (compile-trace prog) s) (stop) (0) M)
+                    withBound (M , e) = M , inj₁ (e , z≤n)
+            go (just i) eqf = RegionOwed.region-step n (region-agree n) (events-agree n) ev env prog fs s i cc pb wf h eqf fl
+
     -- Per-instruction dispatch (with-free constructor matching on `i`). c-label is a
     -- CCC step (event-of []; flat-exec-instr leaves `floc` unchanged so halted-post =
     -- h). All other `i` route to the residual for now.
@@ -1476,7 +1518,7 @@ module Dispatch (sup : Supply) where
     events-running-fetch {hv} n ev env prog fs s (instr-list l-fits) cc bg wf h ftq fl = ⊥-elim (covered-at prog fs (instr-list l-fits) (inv-run wf) ftq)
     -- (plan 0.159 arm 2) the push mode's: owed (`FlatCore.PushOwed`)
     events-running-fetch {hv} n ev env prog fs s (instr-list (l-room k)) cc bg wf h ftq fl =
-      PushOwed.push-step n ev env prog fs s _ (p-room k) cc bg wf h ftq fl
+      RegionOwed.enter-step n (region-agree n) ev env prog fs s k cc bg wf h ftq fl
     events-running-fetch {hv} n ev env prog fs s (instr-ctrl (c-push r)) cc bg wf h ftq fl = ⊥-elim (covered-at prog fs (instr-ctrl (c-push r)) (inv-run wf) ftq)
     events-running-fetch {hv} n ev env prog fs s (instr-ctrl (c-pop r)) cc bg wf h ftq fl =
       ⊥-elim (PZR.out-push (Budget.bg-pc bg) (fpc fs) _ ftq refl (outZ-in (Budget.bg-out bg)))
