@@ -132,6 +132,14 @@ record PushCert (prog : AbstractTrace) : Set where
     rules : ZoneRules prog zone cred
   open ZoneRules rules public
 
+-- ★ WHAT A STEP DOES TO THE CREDIT, at any tables. `InI` reduces at a concrete step, so its supplier gives
+-- `λ _ _ _ → proj₂` (a plain step), `λ _ _ _ x → x t fl` (a jump's target).
+CredKeep : AbstractTrace → AbstractInstr → Set
+CredKeep prog i = ∀ (zone : ℕ → Zone) (cred : ℕ → ℕ) pc → InI prog zone cred pc i → cred (suc pc) ≤ cred pc
+
+CredTo : AbstractTrace → AbstractInstr → ℕ → Set
+CredTo prog i t = ∀ (zone : ℕ → Zone) (cred : ℕ → ℕ) pc → InI prog zone cred pc i → cred t ≤ cred pc
+
 ------------------------------------------------------------------------
 -- OUTSIDE THE REGION, step by step (what `Budget` reads)
 ------------------------------------------------------------------------

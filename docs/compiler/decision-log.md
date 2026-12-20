@@ -31986,3 +31986,35 @@ FlatCore.PushRegion; the root `VCodeCorrect/X86-64` exit 0 (PushRegion not yet i
 
 No codegen change, no Spec change. Checks: `make agda` on FlatCore.Budget, FlatCore.PushRegion,
 FlatCore.EventDispatch; the root `VCodeCorrect/X86-64` exit 0.
+
+### D841 — Plan 0.159 arm 2 B, step 3c-C3 (part 4): the engine's shared steps at any invariant; the region runs them (2026-12-20)
+
+**`PushRegion.InvOps`:** the three ways the engine's shared steps move an invariant.
+- `o-str`: a straight step.
+- `o-plain`: a falling step.
+- `o-label`: a jump to a label.
+
+Each takes what the step does to the credit, `PushZones.CredKeep` or `CredTo` (stated over any tables). `InI` reduces
+at a concrete step, so its supplier gives `λ _ _ _ → proj₂`, or `λ _ _ _ x → x t fl` at a jump. `o-plain` and
+`o-label` also take "marks kept".
+
+There are two instances:
+- `budget-ops` (the main `Budget`) ignores the credit and the marks.
+- `region-ops` (`PBudget`) proves them. It uses `pb-on`/`pb-jump`. A straight step keeps the marks (`ea-marks`). In
+  the region a step that is not a prologue's (`proShape? ≡ false`), and any jump, is past the prologue (`past-pro`,
+  `past-jump`).
+
+**`EventDispatch`:**
+- `InvIH Inv n` is the engine's induction hypothesis at an invariant (`RegionIH n = InvIH PBudget n`).
+- `ccc-step-c`/`ccc-step-bs` and the helpers `cjmp`, `tag-branch`, `reg-branch`, `out-nz`, `load-at`, `store-at`
+  and `addr-at` take the invariant and its `InvOps`.
+- `SharedI` lists the steps both engines run: every `inPlain` step, and the jumps and branches. `shared-step` holds
+  their bodies, which moved out of `events-running-fetch`; the main fetch calls it with `budget-ops`.
+- `region-fetch` is the region's dispatch:
+  - a shared step runs `shared-step region-ops`;
+  - the region's own steps (`RegionOwnI`: keep, pop, top call, room, `l-room`, entry, ret) go to
+    `RegionOwed.own-step`, owed by name and replacing `region-step`;
+  - every other step is refuted by its `InI` (`pb-in-i`, `not-plain`).
+
+No codegen change, no Spec change. Checks: `make agda` on PushZones, FlatCore.PushRegion, FlatCore.EventDispatch;
+the root `VCodeCorrect/X86-64` exit 0.

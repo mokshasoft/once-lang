@@ -50,15 +50,18 @@ module Once.Adequacy.ArchCorrectness.FlatCore.PushRegion
 open import Once.CCC.Machine.SMCore using (AbstractTrace; AbstractInstr; AllocState; module AllocState; instr-list; l-room; instr-ctrl; c-call-top)
 open AllocState using (current-frame; frame-slots; saved-frames; marks)
 open import Once.CCC.Machine.Flat using (module FlatMachine)
-open FlatMachine {FS} using (FlatState; module FlatState; by-call; under; fetch; find-label; find-fn)
-open FlatState using (falloc; fpc; fret)
+open FlatMachine {FS} using (FlatState; module FlatState; by-call; under; fetch; find-label; find-fn; flat-step-straight; straight-keeps; straight-go)
+open FlatState using (falloc; floc; fpc; fret)
 open FrameSemantics FS using (Frame; frame-base)
-open import Once.CCC.Codegen.PushZones {FS} using (PushCert; module PushCert; z-out; z-pro; z-in; inZ; ProI; pro-lroom)
+open import Once.CCC.Codegen.PushZones {FS} using (PushCert; module PushCert; z-out; z-pro; z-in; inZ; ProI; pro-entry; pro-room; pro-lroom; proShape?; notPro; CredKeep; CredTo; InI)
 open import Once.CCC.Codegen.StackDepth using (Cert; kind; falls-k; jumps-k)
+import Once.CCC.Machine.ListOpKeeps
+open import Once.CCC.Machine.SMCore using (module AbstractExec; instr-load; instr-store; instr-call-closure; instr-sigop;
+  instr-save-closure-reg; instr-alloc-heap; instr-reg-op; instr-free-heap; instr-room; instr-free-chain; readReg; LocState; module LocState)
 open import Once.CCC.Codegen.RoomChecks using (module Rooms)
 open Rooms (FrameSemantics.fs-rooms FS) using (tbl)
 open import Once.CCC.Codegen.RoomChecksFacts (FrameSemantics.fs-rooms FS) using (module NoFall)
-open NoFall {FS} using (FF)
+open NoFall {FS} using (FF; leaves?)
 import Once.Adequacy.ArchCorrectness.FlatCore.FlatCorrespondence as FC
 private
   module CFC = FC FS slot-size word-eq Reg roles State rreg memory xhalted heap-base
@@ -66,7 +69,10 @@ private
 open CFC using (HeapView; slots)
 open CFC.HeapView using (hfront; hlim; hstarted)
 open import Once.Adequacy.ArchCorrectness.FlatCore.Budget o FS slot-size word-eq Reg roles State rreg memory xhalted heap-base
-  using (fbase; SavedOK; saved-lower; Budget; module Budget; oz-out; oz-pro)
+  using (fbase; SavedOK; saved-lower; Budget; module Budget; oz-out; oz-pro; spend-at; go-frame; bg-str; bg-plain; bg-label)
+open import Once.Adequacy.ArchCorrectness.FlatCore.RunLow o FS slot-size word-eq using (RunLow)
+open import Once.CCC.Codegen.RoomChecks using (room?; r0)
+open import Once.CCC.Label using (LabelId)
 
 ------------------------------------------------------------------------
 -- THE CREDIT AT A PC: past a prologue its table's, in one none yet
@@ -385,3 +391,113 @@ pb-ret {hv} {hv′} {prog} {fs} {fs′} pb bt hf hl hs lv = go (ret-view (pb-cha
               (chain-view hf hl ch) (pb-cert pb) (pb-ff pb)
               (proj₁ l) (proj₁ (proj₂ l)) (proj₁ (proj₂ (proj₂ l))) (proj₁ (proj₂ (proj₂ (proj₂ l)))) (proj₂ (proj₂ (proj₂ (proj₂ l)))))
       where l = lv r rs′ f₁ x frs′ rq sq
+
+------------------------------------------------------------------------
+-- ★ THE STEPS AN INVARIANT KEEPS, as the engine's shared steps ask them (`EventDispatch`): the main budget's
+-- (`budget-ops`) and the region's (`region-ops`). What the region reads of a step's credit is its `CredKeep`/`CredTo`,
+-- which the main budget ignores.
+------------------------------------------------------------------------
+record InvOps (Inv : HeapView → AbstractTrace → FlatState → Set) : Set₁ where
+  field
+    o-str   : ∀ {hv : HeapView} {prog : AbstractTrace} {fs : FlatState} (i : AbstractInstr)
+            → Inv hv prog fs → fetch prog (fpc fs) ≡ just i → room? i ≡ false → spend-at prog fs i ≡ r0 → leaves? i ≡ false
+            → proShape? i ≡ false → CredKeep prog i
+            → Inv hv prog (flat-step-straight i fs)
+    o-plain : ∀ {hv : HeapView} {prog : AbstractTrace} {fs fs′ : FlatState} {i : AbstractInstr}
+            → Inv hv prog fs → fetch prog (fpc fs) ≡ just i → room? i ≡ false → leaves? i ≡ false → proShape? i ≡ false
+            → CredKeep prog i
+            → fpc fs′ ≡ suc (fpc fs) → fbase fs′ ≡ fbase fs
+            → fret fs′ ≡ fret fs → saved-frames (falloc fs′) ≡ saved-frames (falloc fs) → marks (falloc fs′) ≡ marks (falloc fs)
+            → Inv hv prog fs′
+    o-label : ∀ {hv hv′ : HeapView} {prog : AbstractTrace} {fs fs′ : FlatState} {m : LabelId} {j : ℕ} {i : AbstractInstr}
+            → Inv hv prog fs → RunLow prog fs → fetch prog (fpc fs) ≡ just i → jumps-k (kind i) m
+            → find-label prog m ≡ just j → CredTo prog i j
+            → hfront hv′ ≡ hfront hv → hlim hv′ ≡ hlim hv → hstarted hv′ ≡ hstarted hv
+            → fpc fs′ ≡ j → fbase fs′ ≡ fbase fs
+            → fret fs′ ≡ fret fs → saved-frames (falloc fs′) ≡ saved-frames (falloc fs) → marks (falloc fs′) ≡ marks (falloc fs)
+            → Inv hv′ prog fs′
+
+budget-ops : InvOps Budget
+budget-ops = record
+  { o-str   = λ i bg f nr z lv np _ → bg-str i bg f nr z lv np
+  ; o-plain = λ bg f nr lv np _ pc′ fb′ rq sq _ → bg-plain bg f nr lv np pc′ fb′ rq sq
+  ; o-label = λ bg r f j fl _ hf hl hs pc′ fb′ rq sq _ → bg-label bg r f j fl hf hl hs pc′ fb′ rq sq }
+
+private
+  -- a straight step's run keeps what entered each frame
+  ea-marks : ∀ (i : AbstractInstr) (s : LocState FS) (al : AllocState {FS})
+           → marks (proj₂ (AbstractExec.exec-abstract {FS} i s al)) ≡ marks al
+  ea-marks (instr-load _ _)            s al = refl
+  ea-marks (instr-store _ _)           s al = refl
+  ea-marks instr-call-closure          s al = refl
+  ea-marks (instr-sigop _)             s al = refl
+  ea-marks instr-save-closure-reg      s al = refl
+  ea-marks (instr-alloc-heap _ _)      s al = refl
+  ea-marks (instr-reg-op _)            s al = refl
+  ea-marks (instr-ctrl _)              s al = refl
+  ea-marks (instr-free-heap _)         s al = refl
+  ea-marks (instr-room _)              s al = refl
+  ea-marks (instr-free-chain _ cf cl)  s al =
+    cong marks (proj₂ (AbstractExec.chain-alloc {FS} _ (AllocState.next-heap-ref al) (readReg (LocState.regs s) cf) (readReg (LocState.regs s) cl) s al))
+  ea-marks (instr-list k)              s al = Once.CCC.Machine.ListOpKeeps.list-keepsᵃ marks (λ _ _ _ → refl) k s al
+
+  go-saved : ∀ (i : AbstractInstr) (fs : FlatState) → saved-frames (falloc (straight-go i fs)) ≡ saved-frames (falloc fs)
+  go-saved i fs = exec-abstract-preserves-saved i (floc fs) (falloc fs)
+    where open import Once.CCC.Machine.SMPrimitives using (module InstrPrimitives)
+          open InstrPrimitives {FS} using (exec-abstract-preserves-saved)
+
+  falls-of : ∀ (i : AbstractInstr) → leaves? i ≡ false → falls-k (kind i) ≡ true
+  falls-of i lv = go (falls-k (kind i)) refl
+    where go : ∀ c → falls-k (kind i) ≡ c → falls-k (kind i) ≡ true
+          go true  e = e
+          go false e = t≢f (trans (sym (cong Data.Bool.not e)) lv)
+            where import Data.Bool
+
+  -- in the region a step that is no prologue's is past one
+  past-pro : ∀ {hv : HeapView} {prog : AbstractTrace} {fs : FlatState} {i : AbstractInstr}
+           → (pb : PBudget hv prog fs) → fetch prog (fpc fs) ≡ just i → proShape? i ≡ false
+           → PushCert.zone (pb-pc pb) (fpc fs) ≡ z-in
+  past-pro {prog = prog} {i = i} pb f np = go (pb-in pb)
+    where go : InR (pb-pc pb) _ → _
+          go (ir-in z)  = z
+          go (ir-pro z) = ⊥-elim (notPro prog (PushCert.zone (pb-pc pb)) (PushCert.cred (pb-pc pb)) np
+                                    (PushCert.z-pro-i (pb-pc pb) _ i f z))
+
+  -- …and so is a jump (no prologue jumps)
+  past-jump : ∀ {hv : HeapView} {prog : AbstractTrace} {fs : FlatState} {i : AbstractInstr} {m : LabelId}
+            → (pb : PBudget hv prog fs) → fetch prog (fpc fs) ≡ just i → jumps-k (kind i) m
+            → PushCert.zone (pb-pc pb) (fpc fs) ≡ z-in
+  past-jump {prog = prog} {fs} {i} {m} pb f jk = go (pb-in pb)
+    where pro : ∀ {i′} → ProI prog (PushCert.zone (pb-pc pb)) (PushCert.cred (pb-pc pb)) (fpc fs) i′ → jumps-k (kind i′) m → ⊥
+          pro (pro-entry _ _)   ()
+          pro (pro-room _)      ()
+          pro (pro-lroom _ _ _) ()
+          go : InR (pb-pc pb) _ → _
+          go (ir-in z)  = z
+          go (ir-pro z) = ⊥-elim (pro (PushCert.z-pro-i (pb-pc pb) _ i f z) jk)
+
+-- in the region, a step no prologue's: its rule against the credit
+pb-in-i : ∀ {hv : HeapView} {prog : AbstractTrace} {fs : FlatState} {i : AbstractInstr}
+        → (pb : PBudget hv prog fs) → fetch prog (fpc fs) ≡ just i → proShape? i ≡ false
+        → InI prog (PushCert.zone (pb-pc pb)) (PushCert.cred (pb-pc pb)) (fpc fs) i
+pb-in-i {fs = fs} {i} pb f np = PushCert.z-in-i (pb-pc pb) (fpc fs) i f (past-pro pb f np)
+
+region-ops : InvOps PBudget
+region-ops = record
+  { o-str   = λ {hv} {prog} {fs} i pb f nr z lv np ck →
+      let C = pb-pc pb ; zi = past-pro pb f np in
+      straight-keeps (PBudget hv prog) i fs
+        (pb-on {hv} {hv} {prog} {fs} {straight-go i fs} {i} pb f (falls-of i lv) zi
+           (ck (PushCert.zone C) (PushCert.cred C) (fpc fs) (PushCert.z-in-i C (fpc fs) i f zi))
+           refl refl refl refl (go-frame i fs) (ea-marks i (floc fs) (falloc fs)) refl (go-saved i fs))
+        (mkPB (pb-started pb) (pb-pc pb) (pb-in pb) (pb-credit pb) (pb-chain pb) (pb-cert pb) (pb-ff pb))
+  ; o-plain = λ {hv} {prog} {fs} {fs′} {i} pb f nr lv np ck pc′ fb′ rq sq mq →
+      let C = pb-pc pb ; zi = past-pro pb f np in
+      pb-on {hv} {hv} {prog} {fs} {fs′} {i} pb f (falls-of i lv) zi
+        (ck (PushCert.zone C) (PushCert.cred C) (fpc fs) (PushCert.z-in-i C (fpc fs) i f zi))
+        refl refl refl pc′ fb′ mq rq sq
+  ; o-label = λ {hv} {hv′} {prog} {fs} {fs′} {m} {j} {i} pb r f jk fl ct hf hl hs pc′ fb′ rq sq mq →
+      let C = pb-pc pb ; zi = past-jump pb f jk in
+      pb-jump {hv} {hv′} {prog} {fs} {fs′} {i} {m} {j} pb f jk fl zi
+        (ct (PushCert.zone C) (PushCert.cred C) (fpc fs) (PushCert.z-in-i C (fpc fs) i f zi))
+        hf hl hs pc′ fb′ mq rq sq }
