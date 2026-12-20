@@ -77,7 +77,7 @@ module G {Γ} (ds : Defs Γ) (f : LTm Γ One One) (k : ℕ) (ro : RegOps) where
   ops-kept = byOps (Once.LinCore.VCode.Passes.Compiled.noPass? FS ds f k ro)
                    (Once.LinCore.VCode.Shape.NoArm.noArm? (fs-numerics FS) (fs-ffi FS) bw (Once.LinCore.Image.Universe.univ (fs-numerics FS) bw ds f))
 
-  module _ (ok : Once.LinCore.VCode.Passes.Compiled.Covered FS c) (entry-frame : FrameSemantics.Frame FS) (entry-regs : Registers FS)
+  module _ (ok : Once.LinCore.VCode.Passes.Compiled.PushCovered FS c) (entry-frame : FrameSemantics.Frame FS) (entry-regs : Registers FS)
            (I : Once.LinCore.VCode.Emit.RegisterResidue.Inst (fs-numerics FS) {FS} ro) (kg : k ≤ FrameSemantics.fs-gp FS) where
     private
       module L = Once.LinCore.VCode.Apex.Lowered.L FS bw k ro H free N mainF VP ok entry-frame entry-regs I kg

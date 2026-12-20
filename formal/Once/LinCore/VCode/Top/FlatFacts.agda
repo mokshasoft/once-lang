@@ -50,7 +50,7 @@ emits inl al = Once.LinCore.VCode.Passes.Compiled.compiled (ArchSim.FS A) (Once.
 Covered : Bool → Once.CCC.Codegen.AllocExpandClasses.Alloc → Set
 Covered inl al = Once.LinCore.VCode.Passes.Compiled.Covered (ArchSim.FS A) (emits inl al)
 
--- (plan 0.159 arm 2) …or in the push mode besides (`VCode.Passes.Compiled.PushCovered`; owed: `VCode.Top.PushOwed`)
+-- (plan 0.159 arm 2) …or in the push mode besides (`VCode.Passes.Compiled.PushCovered`): the flat theorem's cover
 PushCovered : Bool → Once.CCC.Codegen.AllocExpandClasses.Alloc → Set
 PushCovered inl al = Once.LinCore.VCode.Passes.Compiled.PushCovered (ArchSim.FS A) (emits inl al)
 
@@ -60,11 +60,11 @@ FlatSoundAt inl al = FlatStepsAPI.Sound {ArchSim.FS A} (Once.LinCore.Compile.Ima
 
 -- ★ the machine never faults on the compiler's image, from the simulation's start…
 FlatSound : Set
-FlatSound = (inl : Bool) (al : Once.CCC.Codegen.AllocExpandClasses.Alloc) → Covered inl al → FlatSoundAt inl al
+FlatSound = (inl : Bool) (al : Once.CCC.Codegen.AllocExpandClasses.Alloc) → PushCovered inl al → FlatSoundAt inl al
 
 FlatIrAt : Bool → Once.CCC.Codegen.AllocExpandClasses.Alloc → Set
 FlatIrAt inl al = FlatShows (ArchSim.FS A) (Once.LinCore.Compile.ImageAndFile.imageAtV (fs-numerics (ArchSim.FS A)) (Once.LinCore.Compile.ImageAndFile.opsAt (fs-numerics (ArchSim.FS A)) inl al (Backend.reg-ops B)) k (Once.LinCore.Bridge.Program.Build.Bridged.tl bf) (Once.LinCore.Bridge.Program.Build.Bridged.mpm bf)) (start-at (ArchSim.FS A) (ArchSim.entry-frame A) (ArchSim.entry-regs A)) (irProgram tbl ir)
 
 -- ★ …and its flat events are master's meaning of the program
 FlatIr : Set
-FlatIr = (inl : Bool) (al : Once.CCC.Codegen.AllocExpandClasses.Alloc) → Covered inl al → FlatIrAt inl al
+FlatIr = (inl : Bool) (al : Once.CCC.Codegen.AllocExpandClasses.Alloc) → PushCovered inl al → FlatIrAt inl al

@@ -185,9 +185,21 @@ module Steps {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInst
       go false rg = kb (CJ.ins-vop P s as rs rg) (not-reg P s as rs rg)
       go true  rg = vopKR P s as rs _ rg refl
 
+  -- (plan 0.159 arm 2, owed: 3b-iv) the push mode's three steps in the relation: `vroom` the flat `l-room` on both
+  -- sides; `vkeep` a frame pushed, its word in slot 0 on both (`Live.vstk` at the new frame); `vpop` over a pushed top
+  -- the same word on both (`Live.vstk`), else both fault
+  module PushStepOwed where
+    postulate
+      step-vroom : ∀ {n c frm bl e m st fs} (L : Live (vstate frm bl (vroom n ⨾ c) e m st) fs)
+                 → CFu.seqI (Live.P L) (vroom n) c ≡ true → Out (vstate frm bl (vroom n ⨾ c) e m st) fs
+      step-vkeep : ∀ {s c frm bl e m st fs} (L : Live (vstate frm bl (vkeep s ⨾ c) e m st) fs)
+                 → CFu.seqI (Live.P L) (vkeep s) c ≡ true → Out (vstate frm bl (vkeep s ⨾ c) e m st) fs
+      step-vpop  : ∀ {d c frm bl e m st fs} (L : Live (vstate frm bl (vpop d ⨾ c) e m st) fs)
+                 → CFu.seqI (Live.P L) (vpop d) c ≡ true → Out (vstate frm bl (vpop d ⨾ c) e m st) fs
+
   -- (D608) the instruction's shape, checked: covered by this simulation, a vop shaped by its kinds
-  insOK : ∀ {i c frm bl e m st fs} (L : Live (vstate frm bl (i ⨾ c) e m st) fs) → Once.LinCore.VCode.Emit.Vop.VopShape.vopI fmt {FS} ldConst i ≡ true
-  insOK L = Once.LinCore.VCode.Check.Soundness.allI-at fmt (Once.LinCore.VCode.Emit.Vop.VopShape.vopI fmt {FS} ldConst) (FunP.fn (Live.P L)) (proj₂ (Live.place L)) (FunP.vopT (Live.P L))
+  insOK : ∀ {i c frm bl e m st fs} (L : Live (vstate frm bl (i ⨾ c) e m st) fs) → Once.LinCore.VCode.Emit.Vop.VopShape.vopP fmt {FS} ldConst i ≡ true
+  insOK L = Once.LinCore.VCode.Check.Soundness.allI-at fmt (Once.LinCore.VCode.Emit.Vop.VopShape.vopP fmt {FS} ldConst) (FunP.fn (Live.P L)) (proj₂ (Live.place L)) (FunP.vopT (Live.P L))
 
   vopGo : ∀ {s as rs c frm bl e m st fs} (L : Live (vstate frm bl (vop s as rs ⨾ c) e m st) fs) → VopK (Live.P L) s as rs
         → HypI (Live.P L) (vop s as rs) c e m fs → CFu.seqI (Live.P L) (vop s as rs) c ≡ true → Out (vstate frm bl (vop s as rs ⨾ c) e m st) fs
@@ -216,7 +228,7 @@ module Steps {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInst
       syn {i} {c} L sy nnz sq z = let r = step-syn lc L sy nnz sq (AB.own-ins (Live.P L) i c sq) in wrap0 L z (proj₁ (proj₂ r)) (proj₂ (proj₂ (proj₂ r)))
 
     -- (D652) an instruction whose code is its own
-    stepIns : ∀ i {c frm bl e m st fs} (L : Live (vstate frm bl (i ⨾ c) e m st) fs) → Once.LinCore.VCode.Emit.Vop.VopShape.vopI fmt {FS} ldConst i ≡ true → HypI (Live.P L) i c e m fs
+    stepIns : ∀ i {c frm bl e m st fs} (L : Live (vstate frm bl (i ⨾ c) e m st) fs) → Once.LinCore.VCode.Emit.Vop.VopShape.vopP fmt {FS} ldConst i ≡ true → HypI (Live.P L) i c e m fs
             → CFu.seqI (Live.P L) i c ≡ true → Out (vstate frm bl (i ⨾ c) e m st) fs
     stepIns (vmov d s)    L _ _ q = syn L (CF.s-mov {Live.P L} d s) (λ _ _ ()) q refl
     stepIns (vld d p j)   L _ _ q = syn L (CF.s-ld {Live.P L} d p j) (λ _ _ ()) q refl
@@ -235,15 +247,15 @@ module Steps {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInst
     stepIns (vcallc x w as rs) L _ (hl , ℓ , ex , w1 , cw , ib , ce) q =
       wrap1 L refl (step-vcallc L ex w1 cw ib (callB L as rs refl) (FunP.crossCc (Live.P L) {ℓ = ℓ} (proj₂ (Live.place L))) ce)
     stepIns (vpush _) L ()
-    stepIns (vpop _) L ()
+    stepIns (vpop d) L _ _ q = PushStepOwed.step-vpop L q
     stepIns (vpushz _ _) L ()
-    stepIns (vkeep _) L ()
+    stepIns (vkeep s) L _ _ q = PushStepOwed.step-vkeep L q
     stepIns (vcallt _ _ _) L ()
     stepIns (vtake _ _) L ()
     stepIns (vgive _ _) L ()
     stepIns (vbump _ _) L ()
     stepIns (vbumpt _ _) L ()
-    stepIns (vroom _) L ()
+    stepIns (vroom n) L _ _ q = PushStepOwed.step-vroom L q
     stepIns vfits L ()
 
     -- ★ a running state's step, its case's assumptions given (D652: a fused load and SigOp, their segment)

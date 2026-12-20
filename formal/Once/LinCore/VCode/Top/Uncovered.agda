@@ -4,7 +4,7 @@
 ------------------------------------------------------------------------
 -- Once.LinCore.VCode.Top.Uncovered — plan 0.159 (P1–P11): ★ THE PROGRAMS THE PROOFS DO NOT COVER YET, owed whole and in
 -- one place: those `VCode.Check.Program.P.progOK?` refuses even in the push mode (plan 0.159 arm 2,
--- `VCode.Passes.Compiled.PushCovered`, owed apart: `VCode.Top.PushOwed`). They are the ones whose loops push words
+-- `VCode.Passes.Compiled.PushCovered`). They are the ones whose loops push words
 -- outside the push mode or hold a free list; and, were there any, a program a pass left ill-formed. Each loop's proof
 -- makes the check accept it; the module goes when it refuses nothing the compiler emits.
 ------------------------------------------------------------------------

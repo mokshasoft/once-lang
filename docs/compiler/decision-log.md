@@ -31686,3 +31686,17 @@ from `EnterKeep.alloc`), a caller by `SlotsSaved.unp` (`Return.caller-back` retu
 codegen change, no Spec change. Checks: `make agda` on Frames, PushedStack, ParamsIn, Return, BranchAny, Branch,
 CmpBranch, LoadBranch, TagJump, Enter, Assemble, AssembleCtrl, AssembleTag, AssembleWords, AssembleLit, AssembleCmp,
 AssembleLoadBranch, CmpSeg, CmpSegLit, FusedTag, Start, and `VCodeCorrect/X86-64` exit 0.
+
+### D828 — Plan 0.159, arm 2 (tree-general) B, step 3b-iii: the flat theorem at the push mode's cover; `Top.PushOwed` deleted (2026-12-20)
+
+The emission's proofs read a function's instructions at the push mode's shape: `SuspendedCallers.FunP.vopT` is
+`allIF vopP` (was `vopI`), and so are `StepImageFacts.funP`'s and `StepResidue`'s `pv`, `Emit.Step.insOK`/`stepIns`.
+`Apex.Lowered.L` takes `ProgOK cvP` (was `cv₀`); a function of either cover has `allIF vopP` (`Check.Program.coveredP`,
+over `Check.Soundness.allIF-mono` and `vopI⇒vopP` for today's cover, `cvPush`'s last conjunct for the push mode's).
+Above it, `Passes.Owed`'s simulation module, `Apex.FlatImage` (its image `Compiled.imageP≡`), `Top.Flat` and
+`Top.FlatFacts.FlatSound`/`FlatIr` are stated at `PushCovered`; `Top.File` sends a covered program, `widen`ed, and a
+push-mode one down the one route `Top.FilePush` (which now takes the flat theorem as a parameter), so `Top.PushOwed`
+(its `flat-sound`/`flat-ir` postulates) is deleted. What the push mode still owes the emission is narrowed to its three
+steps, `Emit.Step.PushStepOwed.step-vroom`/`step-vkeep`/`step-vpop` (3b-iv). `stepIns`' other cases are unchanged
+(`vopP` reduces to `vopI` off the three). No codegen change, no Spec change. Checks: `make agda` on Check.Program,
+Emit.StepResidue, Apex.Lowered, and `VCodeCorrect/X86-64` exit 0.

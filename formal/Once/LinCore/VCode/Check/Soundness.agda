@@ -520,6 +520,26 @@ allI-at p f {i} {c} (inj₁ s)            q = ∧-l {p i} (allI-suffix p s (∧-
 allI-at p f {i} {c} (inj₂ (b , bi , s)) q =
   ∧-l {p i} (allI-suffix p s (all-in (λ b → allI p (VBlock.body b)) (VFun.blocks f) bi (∧-r {allI p (VFun.entry f)} q)))
 
+-- (plan 0.159 arm 2) a weaker per-instruction check holds where a stronger one does
+allI-mono : ∀ {p q : VIns ℕ → Bool} → (∀ i → p i ≡ true → q i ≡ true) → ∀ c → allI p c ≡ true → allI q c ≡ true
+allI-mono {p} pq (i ⨾ c)         e = ∧-both (pq i (∧-l {p i} e)) (allI-mono pq c (∧-r {p i} e))
+  where
+    ∧-both : ∀ {a b} → a ≡ true → b ≡ true → (a ∧ b) ≡ true
+    ∧-both refl refl = refl
+allI-mono pq (jmp l as)          e = refl
+allI-mono pq (brt t l₀ a₀ l₁ a₁) e = refl
+allI-mono pq (ret xs)            e = refl
+allI-mono pq leave               e = refl
+
+allIF-mono : ∀ {p q : VIns ℕ → Bool} → (∀ i → p i ≡ true → q i ≡ true) → ∀ f → allIF p f ≡ true → allIF q f ≡ true
+allIF-mono {p} {q} pq f e = ∧-both (allI-mono pq (VFun.entry f) (∧-l {allI p (VFun.entry f)} e)) (go (VFun.blocks f) (∧-r {allI p (VFun.entry f)} e))
+  where
+    ∧-both : ∀ {a b} → a ≡ true → b ≡ true → (a ∧ b) ≡ true
+    ∧-both refl refl = refl
+    go : ∀ bs → all (λ b → allI p (VBlock.body b)) bs ≡ true → all (λ b → allI q (VBlock.body b)) bs ≡ true
+    go []       e′ = refl
+    go (b ∷ bs) e′ = ∧-both (allI-mono pq (VBlock.body b) (∧-l {allI p (VBlock.body b)} e′)) (go bs (∧-r {allI p (VBlock.body b)} e′))
+
 -- (`H`: the registers each function may write, with those it calls: `Compile.High`)
 module Valid (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : RegOps) (H : CanonicalName → ℕ) where
   open Once.LinCore.VCode.Compile.Emit.Emit fmt ldConst k ro using (quiet; usesF)

@@ -43,7 +43,7 @@ open import Once.CCC.Machine.TagBound using (TagW)
 open import Once.Spec.Name using (CanonicalName)
 open import Once.LinCore.Lower fmt bw using (nameOf; tl)
 open import Once.LinCore.VCode.Syntax fmt
-open import Once.LinCore.VCode.Check.Soundness fmt using (lookupF; callsF; targetsF; retF; allIF; module Valid)
+open import Once.LinCore.VCode.Check.Soundness fmt using (lookupF; callsF; targetsF; retF; allIF; module Valid; allIF-mono; ∧-r)
 open import Once.LinCore.VCode.Image.EveryInstruction fmt {FS} using (AllC; AllF)
 open import Once.LinCore.VCode.Image.EmittedFields fmt {FS} using (Made; made)
 import Data.Bool.Properties
@@ -103,6 +103,14 @@ module P (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : RegOps)
   widenF : ∀ {g} → FunIs cv₀ g → FunIs cvP g
   widenF {g} i = record { valid = FunIs.valid i ; covered = cong (_∨ cvPush g) (FunIs.covered i) ; calls = FunIs.calls i
                     ; targets = FunIs.targets i ; mades = FunIs.mades i }
+
+  -- (plan 0.159 arm 2) a function either cover takes: its instructions the simulation's, push mode's included
+  coveredP : ∀ {g} → FunIs cvP g → allIF vopP g ≡ true
+  coveredP {g} i = go (allIF vopI g) refl (FunIs.covered i)
+    where
+      go : ∀ x → allIF vopI g ≡ x → (x ∨ cvPush g) ≡ true → allIF vopP g ≡ true
+      go true  e c = allIF-mono (Once.LinCore.VCode.Emit.Vop.VopShape.vopI⇒vopP fmt {FS} ldConst) g e
+      go false e c = ∧-r {Once.LinCore.VCode.Compile.Emit.EmitAt.bareAt fmt ldConst k ro H g} (∧-r {free (VFun.name g)} c)
 
   widen : ProgOK cv₀ → ProgOK cvP
   widen ok = record { main-is = widenF (ProgOK.main-is ok) ; funs-are = Data.List.Relation.Unary.All.map widenF (ProgOK.funs-are ok)

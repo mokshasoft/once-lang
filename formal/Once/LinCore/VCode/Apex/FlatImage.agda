@@ -40,7 +40,7 @@ module F {Γ} (ds : Once.LinCore.Core.Syntax.Defs (fs-numerics Mach) Γ) (f : On
          (entry-frame : FrameSemantics.Frame Mach) (entry-regs : Registers Mach)
          (I : Once.LinCore.VCode.Emit.RegisterResidue.Inst (fs-numerics Mach) {Mach} ro)
          (kg : k ≤ FrameSemantics.fs-gp Mach)
-         (ok : Once.LinCore.VCode.Passes.Compiled.Covered Mach (Once.LinCore.VCode.Passes.Compiled.compiled Mach ds f k ro)) where
+         (ok : Once.LinCore.VCode.Passes.Compiled.PushCovered Mach (Once.LinCore.VCode.Passes.Compiled.compiled Mach ds f k ro)) where
 
   private
     c = Once.LinCore.VCode.Passes.Compiled.compiled Mach ds f k ro
@@ -63,7 +63,7 @@ module F {Γ} (ds : Once.LinCore.Core.Syntax.Defs (fs-numerics Mach) Γ) (f : On
 
     -- ★ its image is the compiler's
     low-image : Once.LinCore.Apex.Lowered.Lowered.image Lw ≡ Once.LinCore.Compile.ImageAndFile.imageV (fs-numerics Mach) ro k ds f
-    low-image = Once.LinCore.VCode.Passes.Compiled.image≡ Mach c ok
+    low-image = Once.LinCore.VCode.Passes.Compiled.imageP≡ Mach c ok
 
     -- ★ its start is the entry (`ArchSim.start`)
     low-start : Once.LinCore.Apex.Lowered.Lowered.start-fs Lw ≡ start-at Mach entry-frame entry-regs

@@ -70,8 +70,8 @@ module _ {k : ℕ} {ro : RegOps} {im : AbstractTrace} (c : Compiled k ro im) whe
   covered? = Once.LinCore.VCode.Check.Program.P.progOK? (fs-numerics FS) (fs-ffi FS) bw {FS} ldConst k ro H free N mainF VP
                (Once.LinCore.VCode.Check.Program.P.cv₀ (fs-numerics FS) (fs-ffi FS) bw {FS} ldConst k ro H free N mainF VP)
 
-  -- ★ (plan 0.159 arm 2) …or with functions in the push mode besides (`Check.Program.P.cvP`): what the proofs owe of it
-  -- is `VCode.Top.PushOwed`'s
+  -- ★ (plan 0.159 arm 2) …or with functions in the push mode besides (`Check.Program.P.cvP`): the flat theorem's cover
+  -- (`Apex.Lowered`), its push steps owed in `Emit.Step.PushStepOwed`
   PushCovered : Set
   PushCovered = Once.LinCore.VCode.Check.Program.P.ProgOK (fs-numerics FS) (fs-ffi FS) bw {FS} ldConst k ro H free N mainF VP
                   (Once.LinCore.VCode.Check.Program.P.cvP (fs-numerics FS) (fs-ffi FS) bw {FS} ldConst k ro H free N mainF VP)
