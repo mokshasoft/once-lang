@@ -38,10 +38,11 @@ open import Once.Adequacy.FlatEvents using (module FlatEventTrace)
 open FlatStepsAPI {FS} using (FlatSteps)
 open FlatEventTrace {FS} using (chain-ctrls)
 open FlatMachine {FS} using (FlatState)
+open import Once.CCC.Machine.SavedFrames {FS} using (savedOf)
 
 module AssembleTagJ (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → ℕ) (VP : List (VFun ℕ)) (k : ℕ) (ro : RegOps) (H : Once.Spec.Name.CanonicalName → ℕ) (image : AbstractTrace) where
   open Assemble ldConst fr VP k ro H image using (Live; module Live; Rel; lift; AtO; stayO; module CJ; module CE)
-  open AssembleJmp ldConst fr VP k ro H image using (frames-kept)
+  open AssembleJmp ldConst fr VP k ro H image using (frames-kept; saved-kept; kept-×)
   open AssembleBrt ldConst fr VP k ro H image using (SF; jump-SF)
   open Step {FS} {ℕ} Data.Nat._≟_ ldConst using (Mem; Env; set; run; outOf)
   open Machine {FS} {ℕ} Data.Nat._≟_ ldConst fr using (VState; vstate; module VState; stepS; Susp)
@@ -67,7 +68,7 @@ module AssembleTagJ (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun �
   step-tagJ {d} {t} {d′} {l₀} {a₀} {l₁} {a₁} {frm} {bl} {e} {m} {st} {fs} L dd dead Ar bp =
     let P  = Live.P L
         Rn = Live.run L
-        J  = CT.TagAt.tagJ P d t d′ l₀ a₀ l₁ a₁ frm bl e m st fs Rn dd dead Ar (frames-kept P st) (Live.frames L) bp
+        J  = CT.TagAt.tagJ P d t d′ l₀ a₀ l₁ a₁ frm bl e m st fs Rn dd dead Ar (kept-× P (frames-kept P st) (saved-kept P (savedOf (FlatMachine.FlatState.falloc fs)))) (Live.frames L , refl) bp
         σ₁ = CT.TagAt.σ₁ P d t d′ l₀ a₀ l₁ a₁ frm bl e m st fs Rn dd
         s₁ = CT.TagAt.s₁ P d t d′ l₀ a₀ l₁ a₁ frm bl e m st fs Rn dd
         sf : SF σ₁ (stepS VP σ₁)
@@ -79,8 +80,8 @@ module AssembleTagJ (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun �
         a₂ = subst (λ z → AtO P z (stepS VP σ₁)) (proj₂ a₁′) (stayO P σ₁ (proj₁ a₁′) tt refl tt)
         R : Rel (stepS VP σ₁) (proj₁ (proj₂ J))
         R = lift L (proj₁ (proj₂ (proj₂ (proj₂ J))))
-                 (subst (λ st₀ → Frames (FunP.B P) (keepsA P) (FunP.h P) st₀ (proj₁ (proj₂ J))) (sym (proj₂ sf)) (proj₂ (proj₂ (proj₂ (proj₂ (proj₂ J))))))
-                 (proj₁ sf) a₂
+                 (subst (λ st₀ → Frames (FunP.B P) (keepsA P) (FunP.h P) st₀ (proj₁ (proj₂ J))) (sym (proj₂ sf)) (proj₁ (proj₂ (proj₂ (proj₂ (proj₂ (proj₂ J)))))))
+                 (proj₂ (proj₂ (proj₂ (proj₂ (proj₂ (proj₂ J)))))) (proj₁ sf) a₂
     in proj₁ J , proj₁ (proj₂ J) , proj₁ (proj₂ (proj₂ J))
        , subst (λ σ′ → Rel (stepS VP σ′) (proj₁ (proj₂ J))) (sym s₁) R
        , proj₁ (proj₂ (proj₂ (proj₂ (proj₂ J))))

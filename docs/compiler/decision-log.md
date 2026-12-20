@@ -31620,3 +31620,25 @@ function (`SuspendedCallers.Chain` over a non-empty stack is `above` only, its s
 spike's `Chain.pushed` (`Spikes/SepFlat/PushFrames`: a pushed frame, its slot-0 word the same in the VCode memory and
 the flat one; a call from a pushed state suspends above it; `bottom` over empty saved frames), then `FunP.vopT` at
 `cvP`, `Emit.Step.stepIns`' `vkeep`/`vpop`/`vroom` cases.
+
+### D825 — Plan 0.159, arm 2 (tree-general) B, step 3a: the relation knows pushed frames (`Chain.pushed`, `Live.pbare`) (2026-12-20)
+
+Downward from D824: the emission relation is migrated BEFORE the push steps, so they are not postulated against a
+relation they break. Frame ids are stack addresses, reused after a pop, so nothing is kept about where a pushed word was
+set: what a push leaves is index-based. `SavedFrames.pushOver f sl` (the saved frames grow, mark `false`).
+`SuspendedCallers`: `PushedTop sv = by-push … ≡ true` (the top frame entered by a push, not a call); `PushedIn`/
+`PushedBelow` (the frames of the running stack a push entered, for the later word agreement, step 3b); `Chain` gains
+`pushed : g ≺ f → Chain f … sv … → Chain g … (pushOver f sl sv) …` (no word in it); `bottom` takes `¬ PushedTop`;
+`above` takes `PushedTop sv → FR ≡ 0` (a caller suspended over a pushed frame is bare); `Top.rbare`; `chain-inv` takes
+`¬ PushedTop` (a return finds the caller only over a call's mark). `Assemble.Live.pbare : PushedTop (savedOf (falloc fs))
+→ FunP.FR P ≡ 0` — a pushed top only under a bare function (`FR ≡ 0`: `Fl h FR i` gives every instruction frameless;
+needed since `RegPass.regsToNames`' fallback moves through buffer slot 0). `lift` takes the saved frames kept
+(`runS-saved`, `nz-saved`, `AssembleJmp.saved-kept`/`kept-×` through the branch joints); a call's callee starts unpushed
+(`enter-call` marks `true`: `Enter.call-tail`'s `npP`), its caller's `pbare` goes into `above`; a return returns the
+caller's `pbare` (`Return.caller-back`); `Start`: no saved frames, `λ ()`.
+
+Owed (new, `AssembleCtrl.AssembleRet.RetPushedOwed.ret-pushed`): a `ret` over a pushed top. True: `pbare` makes the
+function bare, its return is moves and `c-ret`, which faults on a pushed mark (`Flat.do-ret` wants `by-call`), as VCode's
+`leaveM` does; to be proved with step 3b's push steps (it is reachable only after a `vkeep`). No codegen change, no Spec
+change. Checks: `make agda` on SavedFrames, SuspendedCallers, Return, Assemble, Enter, AssembleCtrl, AssembleTag,
+AssembleCmp, AssembleLoadBranch, AssembleWords, AssembleLit, FusedTag, Start, and `VCodeCorrect/X86-64` exit 0.

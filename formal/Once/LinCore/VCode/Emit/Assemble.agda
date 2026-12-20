@@ -199,6 +199,7 @@ open import Once.LinCore.VCode.Emit.Joint fmt {FS} using (module Joint; kp-load;
 open import Once.CCC.Machine.Flat using (module FlatMachine; litsOf)
 open FlatMachine {FS} using (FlatState)
 open import Once.CCC.Codegen.FlatStepLemmas using (module FlatStepsAPI)
+open import Once.CCC.Machine.SavedFrames {FS} using (savedOf)
 open import Once.Adequacy.FlatEvents using (module FlatEventTrace)
 open FlatStepsAPI {FS} using (FlatSteps)
 open FlatEventTrace {FS} using (chain-ctrls)
@@ -223,10 +224,10 @@ gets-total {ldConst} e (n ∷ ns) d =
 module Assemble (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → ℕ) (VP : List (VFun ℕ)) (k : ℕ) (ro : RegOps) (H : Once.Spec.Name.CanonicalName → ℕ) (image : AbstractTrace) where
   open Step {FS} {ℕ} Data.Nat._≟_ ldConst using (Mem; Env; stepI)
   open Machine {FS} {ℕ} Data.Nat._≟_ ldConst fr using (VState; vstate; module VState; stepS; susp)
-  open Calls ldConst fr VP k ro H image using (FunP; module FunP; Frames; keepsA; frames-straight; RetOK; OwnP)
+  open Calls ldConst fr VP k ro H image using (FunP; module FunP; Frames; keepsA; frames-straight; RetOK; OwnP; PushedTop)
   open Once.LinCore.VCode.Emit.Nz fmt {FS} using (nzF; module NzStep)
   open FlatMachine {FS} using (do-nz; flat-fault; flat-step-straight)
-  open FlatMachine.FlatState using (floc; fpc)
+  open FlatMachine.FlatState using (floc; fpc; falloc)
   open Stopped ldConst using (Stop)
   open RunFrames ldConst fr VP k ro H image using (frames-run)
   open Once.LinCore.VCode.Emit.Placed fmt using (Pos; prevP; pos-tail)
@@ -253,6 +254,8 @@ module Assemble (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ �
       own    : OwnP P (prevP {F = FunP.fn P} (proj₂ place)) (VState.code σ)
       -- (D606) its returns against the stack
       rok    : RetOK (FunP.fn P) (VState.stack σ)
+      -- (plan 0.159 arm 2) a pushed frame on top only under a bare function (`FR ≡ 0`: its code reaches no frame, D812)
+      pbare  : PushedTop (savedOf (falloc fs)) → FunP.FR P ≡ 0
 
   -- ★ THE RELATION: running alike, or both stopped alike
   Rel : VState → FlatState → Set
@@ -277,10 +280,12 @@ module Assemble (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ �
 
   -- a step in the running function: its end, the frames kept
   lift : ∀ {σ σ′ fs fs′} (L : Live σ fs) → CJ.Ends (Live.P L) σ′ fs′ → Frames (FunP.B (Live.P L)) (keepsA (Live.P L)) (FunP.h (Live.P L)) (VState.stack σ′) fs′
+       → savedOf (falloc fs′) ≡ savedOf (falloc fs)
        → VState.frame σ′ ≡ VState.frame σ → AtO (Live.P L) (VState.stack σ) σ′ → Rel σ′ fs′
-  lift L (inj₁ Rn) F e a = inj₁ record { P = Live.P L ; run = Rn ; frames = F ; frm = trans e (Live.frm L) ; place = proj₁ (proj₁ a) ; own = proj₂ a
-                                       ; rok = subst (RetOK (FunP.fn (Live.P L))) (sym (proj₂ (proj₁ a))) (Live.rok L) }
-  lift L (inj₂ S)  F e a = inj₂ S
+  lift L (inj₁ Rn) F es e a = inj₁ record { P = Live.P L ; run = Rn ; frames = F ; frm = trans e (Live.frm L) ; place = proj₁ (proj₁ a) ; own = proj₂ a
+                                          ; rok = subst (RetOK (FunP.fn (Live.P L))) (sym (proj₂ (proj₁ a))) (Live.rok L)
+                                          ; pbare = λ pt → Live.pbare L (subst PushedTop es pt) }
+  lift L (inj₂ S)  F es e a = inj₂ S
 
   -- (D587) a step but a call or a return: in the same function
   stays : ∀ {σ fs} (L : Live σ fs) → Stays (VState.code σ) → Past (OwnP (Live.P L)) (VState.code σ) → AtO (Live.P L) (VState.stack σ) (stepS VP σ)
@@ -331,7 +336,7 @@ module Assemble (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ �
            → Σ ℕ λ M → Σ (FlatSteps image M fs (runS (CE.insC (Live.P L) i) fs)) λ ch
              → chain-ctrls ch ≡ 0 × Rel (stepS VP (vstate frm bl (i ⨾ c) e m st)) (runS (CE.insC (Live.P L) i) fs)
   step-syn lc {i} {c} {frm} {bl} {e} {m} {st} {fs} L sy nnz sq ow =
-    proj₁ J , proj₁ (proj₂ J) , proj₁ (proj₂ (proj₂ J)) , lift L (proj₂ (proj₂ (proj₂ J))) frames′ (proj₁ G) (stays L (syn-stays {P} sy) ow)
+    proj₁ J , proj₁ (proj₂ J) , proj₁ (proj₂ (proj₂ J)) , lift L (proj₂ (proj₂ (proj₂ J))) frames′ (runS-saved (CE.insC (Live.P L) i) fs) (proj₁ G) (stays L (syn-stays {P} sy) ow)
     where
       P = Live.P L
       W = StoredValue FS
@@ -372,7 +377,7 @@ module Assemble (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ �
               → Σ ℕ λ M → Σ (FlatSteps image M fs (runS (CE.insC (Live.P L) (vfreec f l j)) fs)) λ ch
                 → chain-ctrls ch ≡ 0 × Rel (stepS VP (vstate frm bl (vfreec f l j ⨾ c) e m st)) (runS (CE.insC (Live.P L) (vfreec f l j)) fs)
   step-vfreec {f} {l} {j} {c} {frm} {bl} {e} {m} {st} {fs} L =
-    proj₁ J , proj₁ (proj₂ J) , proj₁ (proj₂ (proj₂ J)) , lift L (proj₂ (proj₂ (proj₂ J))) frames′ fe′ (stays L tt (after P (just (vfreec f l j)) (λ _ _ _ → refl) c))
+    proj₁ J , proj₁ (proj₂ J) , proj₁ (proj₂ (proj₂ J)) , lift L (proj₂ (proj₂ (proj₂ J))) frames′ (runS-saved (CE.insC (Live.P L) (vfreec f l j)) fs) fe′ (stays L tt (after P (just (vfreec f l j)) (λ _ _ _ → refl) c))
     where
       P  = Live.P L
       Rn = Live.run L
@@ -426,6 +431,25 @@ module Assemble (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ �
       go true  h = subst (λ y → Frames b a bd st (if y then fs else do-nz (readReg (LocState.regs (floc fs)) Output) fs)) (sym h) F
       go false h = subst (λ y → Frames b a bd st (if y then fs else do-nz (readReg (LocState.regs (floc fs)) Output) fs)) (sym h) (nzv (readReg (LocState.regs (floc fs)) Output) h)
 
+  -- (plan 0.159 arm 2) `out-nz` keeps the saved frames, faulting or not
+  nz-one : ∀ fs → LocState.halted (floc fs) ≡ false → runS (instr-reg-op out-nz ∷ []) fs ≡ flat-step-straight (instr-reg-op out-nz) fs
+  nz-one fs h = cong (λ x → if x then fs else flat-step-straight (instr-reg-op out-nz) fs) h
+
+  nz-saved-v : ∀ v fs → LocState.halted (floc fs) ≡ false → savedOf (falloc (do-nz v fs)) ≡ savedOf (falloc fs)
+  nz-saved-v (SV-Lit fits-int _)   fs h = trans (cong (λ x → savedOf (falloc x)) (sym (nz-one fs h))) (runS-saved (instr-reg-op out-nz ∷ []) fs)
+  nz-saved-v (SV-Lit fits-float _) fs h = refl
+  nz-saved-v (SV-Tag _)            fs h = refl
+  nz-saved-v (SV-Ptr _)            fs h = refl
+  nz-saved-v (SV-Code _)           fs h = refl
+
+  nz-saved-b : ∀ fs x → LocState.halted (floc fs) ≡ x → savedOf (falloc (nzF fs)) ≡ savedOf (falloc fs)
+  nz-saved-b fs true  h = subst (λ y → savedOf (falloc (if y then fs else do-nz (readReg (LocState.regs (floc fs)) Output) fs)) ≡ savedOf (falloc fs)) (sym h) refl
+  nz-saved-b fs false h = subst (λ y → savedOf (falloc (if y then fs else do-nz (readReg (LocState.regs (floc fs)) Output) fs)) ≡ savedOf (falloc fs)) (sym h)
+                            (nz-saved-v (readReg (LocState.regs (floc fs)) Output) fs h)
+
+  nz-saved : ∀ fs → savedOf (falloc (nzF fs)) ≡ savedOf (falloc fs)
+  nz-saved fs = nz-saved-b fs (LocState.halted (floc fs)) refl
+
   private
     module CZ (P : FunP) = NzStep ldConst k ro (FunP.B P) (FunP.owner P) (FunP.fb P) (FunP.col P) (FunP.us P)
 
@@ -444,7 +468,8 @@ module Assemble (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ �
              → chain-ctrls ch ≡ 0 × Rel (stepS VP (vstate frm bl (vnz d s ⨾ c) e m st)) (CZ.vnzF (Live.P L) d s fs)
   step-vnz lc {d} {s} {c} {frm} {bl} {e} {m} {st} {fs} L =
     proj₁ J , proj₁ (proj₂ J) , proj₁ (proj₂ (proj₂ J))
-    , lift L (proj₂ (proj₂ (proj₂ J))) (subst (λ st₀ → Frames (FunP.B P) (keepsA P) (FunP.h P) st₀ (CZ.vnzF P d s fs)) (sym sq) F₃) (step-frame P refl (CJ.vm-runs P Rn)) (stays L tt (after P (just (vnz d s)) (λ _ _ _ → refl) c))
+    , lift L (proj₂ (proj₂ (proj₂ J))) (subst (λ st₀ → Frames (FunP.B P) (keepsA P) (FunP.h P) st₀ (CZ.vnzF P d s fs)) (sym sq) F₃)
+        (trans (runS-saved (CE.put P d) (nzF (runS (CE.get P Output s ∷ []) fs))) (trans (nz-saved (runS (CE.get P Output s ∷ []) fs)) (runS-saved (CE.get P Output s ∷ []) fs))) (step-frame P refl (CJ.vm-runs P Rn)) (stays L tt (after P (just (vnz d s)) (λ _ _ _ → refl) c))
     where
       P = Live.P L
       Rn = Live.run L

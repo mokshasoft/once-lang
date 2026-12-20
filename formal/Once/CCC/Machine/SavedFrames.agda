@@ -14,7 +14,7 @@ open import Once.CCC.FrameSemantics using (FrameSemantics; module FrameSemantics
 module Once.CCC.Machine.SavedFrames {FS : FrameSemantics} where
 
 open import Data.Nat.Base using (ℕ)
-open import Data.Bool.Base using (Bool; true)
+open import Data.Bool.Base using (Bool; true; false)
 open import Data.List.Base using (List; _∷_)
 open import Data.Product.Base using (_×_; _,_; proj₁; proj₂)
 open import Relation.Binary.PropositionalEquality.Core using (_≡_; cong)
@@ -32,6 +32,10 @@ savedOf al = AllocState.saved-frames al , AllocState.marks al
 -- a frame entered by a call above the saved ones
 callOver : Frame → ℕ → Saved → Saved
 callOver f sl (sv , ms) = (f , sl) ∷ sv , true ∷ ms
+
+-- (plan 0.159 arm 2) a frame entered by a push (`enter-frame`: marked not a call) above the saved ones
+pushOver : Frame → ℕ → Saved → Saved
+pushOver f sl (sv , ms) = (f , sl) ∷ sv , false ∷ ms
 
 -- the frame left: the saved one on top the current
 leave-called : ∀ (al : AllocState {FS}) f sl (S : Saved) → savedOf al ≡ callOver f sl S
