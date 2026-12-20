@@ -64,26 +64,28 @@ open import Data.Nat.Properties
   using (≤-trans; +-identityʳ; +-assoc; +-comm; *-distribʳ-+; *-monoˡ-≤; +-monoʳ-≤; +-monoˡ-≤; m≤m+n; m+n≤o⇒m≤o∸n
         ; ≤-reflexive; m≤n+m; m⊓n≤m; m⊓n≤n; ⊓-glb; m∸n+n≡m; ≤-refl)
 open import Data.Nat using (_⊓_)
+open import Data.Empty using (⊥; ⊥-elim)
 open import Once.CCC.Machine.SMCore
   using (AbstractInstr; AbstractTrace; AllocState; module AllocState; instr-room; instr-alloc-heap
         ; instr-ctrl; c-start; c-entry; c-call-fn; instr-call-closure; instr-sigop; Room; room; module Room
-        ; start-stack-words)
+        ; start-stack-words; instr-list; l-room)
 open AllocState using (current-frame; frame-slots; saved-frames)
 open import Once.CCC.Label using (LabelId; EntryId; e-fn)
 open import Once.CCC.Machine.Flat using (module FlatMachine)
 open FlatMachine {FS} using (FlatState; fetch; find-label; find-label-sound; flat-step-straight; straight-keeps; straight-go; module FlatState)
 open FlatState using (falloc; floc; fpc; fret)
 open FrameSemantics FS using (Frame; frame-base; shift-frame; shift-base)
-open import Once.CCC.Codegen.RoomChecks using (spend; room?; boundary?; r0; _⊕ʳ_; module Rooms)
+open import Once.CCC.Codegen.RoomChecks using (spend; room?; boundary?; boundary-k; r0; _⊕ʳ_; module Rooms)
 open Rooms (FrameSemantics.fs-rooms FS) using (need; tbl; tbl-rooms)
 open import Once.CCC.Codegen.RoomChecksFacts (FrameSemantics.fs-rooms FS) using (module CheckK; module NeedFacts; module PickCert; module NoFall)
 open CheckK {FS} using (till-step; till-room; own-before; before-suc)
 open NeedFacts {FS} using (boundary-next; entry-le)
 open PickCert {FS} using (at-fetch)
 open NoFall {FS} using (FF; leaves?)
+open import Once.CCC.Codegen.PushZones {FS} using (PushCert; module PushCert; Zone; inZ; NotLroom; module Rules)
 open import Once.CCC.Codegen.StackDepth
   using (Depths; module Depths; Owner; o-start; o-entry; own; own-k; kind; Kind; k-call; k-clo; k-sig; k-entry
-        ; k-label; k-jump; k-start; k-none; owner-from; before-from; pastO; chk; cost; cost-k; entry-k; frame-k
+        ; k-label; k-jump; k-start; k-none; k-top; owner-from; before-from; pastO; chk; cost; cost-k; entry-k; frame-k
         ; frame-other; owner-from-suc; owner-from-end; Cert; module Cert; sigop-need; jumps-to; jumps-k; falls-k; jumps-not-entry)
 open import Once.SigOp.Info using (SigOpInfo)
 open RegRoles roles using (sp-reg)
@@ -95,7 +97,7 @@ open CFC using (HeapView; slots; FlatCorr; sep; Floor; mkFloor; Fresh; mkFresh)
 open CFC.FlatCorr using (sp-eq; lo-le)
 open CFC.HeapView using (hfront; hlim; hstarted; front-lim; lo; front-lo)
 open import Once.Adequacy.ArchCorrectness.FlatCore.RunLow o FS slot-size word-eq
-  using (RunLow; module RunLow; ret-lands-check; check-need; low-cert; low-ff)
+  using (RunLow; module RunLow; ret-lands-check; check-need; low-cert; low-ff; module PushCertOwed)
 
 -- the current frame's base: the stack pointer (`FlatCorr.sp-eq`)
 fbase : FlatState → ℕ
@@ -147,12 +149,13 @@ frame-at nothing  = 0
 deep : AbstractTrace → ℕ → ℕ
 deep prog pc = frame-at (fetch prog pc) + pastO (tbl prog) (ow prog pc)
 
--- every saved frame keeps its function's depth above the limit
-SavedOK : HeapView → AbstractTrace → List ℕ → List (Frame × ℕ) → Set
-SavedOK hv prog []       _                = ⊤
-SavedOK hv prog (r ∷ rs) []               = ⊤
-SavedOK hv prog (r ∷ rs) ((f , _) ∷ frs) =
-  (hlim hv + slots (pastO (tbl prog) (ow prog r)) ≤ frame-base f) × SavedOK hv prog rs frs
+-- every saved frame keeps its function's depth above the limit, and its return lands outside every push region
+-- (plan 0.159 C3: a push region's own returns are its engine's, `PushRegion`)
+SavedOK : HeapView → AbstractTrace → (ℕ → Zone) → List ℕ → List (Frame × ℕ) → Set
+SavedOK hv prog z []       _                = ⊤
+SavedOK hv prog z (r ∷ rs) []               = ⊤
+SavedOK hv prog z (r ∷ rs) ((f , _) ∷ frs) =
+  inZ (z r) ≡ false × (hlim hv + slots (pastO (tbl prog) (ow prog r)) ≤ frame-base f) × SavedOK hv prog z rs frs
 
 -- A RECORD, not the bare inequalities: its type former is injective, so a use
 -- site's `Budget hv prog fs` fixes the view, program and state.
@@ -163,7 +166,10 @@ record Budget (hv : HeapView) (prog : AbstractTrace) (fs : FlatState) : Set wher
     heap-le    : hfront hv + H (need prog (fpc fs)) ≤ hlim hv
     stack-le   : hlim hv + S (need prog (fpc fs)) ≤ fbase fs
     deep-le    : hlim hv + slots (deep prog (fpc fs)) ≤ fbase fs
-    saved-le   : SavedOK hv prog (fret fs) (saved-frames (falloc fs))
+    -- (plan 0.159 C3) the push tables, and the pc outside every push region (inside, `PushRegion` runs)
+    bg-pc      : PushCert prog
+    bg-out     : inZ (PushCert.zone bg-pc (fpc fs)) ≡ false
+    saved-le   : SavedOK hv prog (PushCert.zone bg-pc) (fret fs) (saved-frames (falloc fs))
     bg-cert    : Cert (tbl prog) prog
     bg-ff      : FF prog
 open Budget
@@ -275,16 +281,16 @@ deep-other : ∀ (prog : AbstractTrace) (pc : ℕ) {i : AbstractInstr} → fetch
 deep-other prog pc {i} f ne = cong (_+ pastO (tbl prog) (ow prog pc)) (trans (cong frame-at f) (frame-other (kind i) ne))
 
 -- the saved frames, where neither they nor the return stack moved
-saved-same : ∀ {hv hv′ : HeapView} {prog : AbstractTrace} {fs fs′ : FlatState}
+saved-same : ∀ {hv hv′ : HeapView} {prog : AbstractTrace} {z : ℕ → Zone} {fs fs′ : FlatState}
            → hlim hv′ ≡ hlim hv → fret fs′ ≡ fret fs → saved-frames (falloc fs′) ≡ saved-frames (falloc fs)
-           → SavedOK hv prog (fret fs) (saved-frames (falloc fs)) → SavedOK hv′ prog (fret fs′) (saved-frames (falloc fs′))
-saved-same {hv} {hv′} {prog} {fs} {fs′} l r f ok =
-  subst₂ (SavedOK hv′ prog) (sym r) (sym f) (relim (fret fs) (saved-frames (falloc fs)) ok)
+           → SavedOK hv prog z (fret fs) (saved-frames (falloc fs)) → SavedOK hv′ prog z (fret fs′) (saved-frames (falloc fs′))
+saved-same {hv} {hv′} {prog} {z} {fs} {fs′} l r f ok =
+  subst₂ (SavedOK hv′ prog z) (sym r) (sym f) (relim (fret fs) (saved-frames (falloc fs)) ok)
   where
-    relim : ∀ rs frs → SavedOK hv prog rs frs → SavedOK hv′ prog rs frs
-    relim []       _                 _          = tt
-    relim (r ∷ rs) []                _          = tt
-    relim (r ∷ rs) ((f , _) ∷ frs) (h , rest) = subst (λ x → x + _ ≤ frame-base f) (sym l) h , relim rs frs rest
+    relim : ∀ rs frs → SavedOK hv prog z rs frs → SavedOK hv′ prog z rs frs
+    relim []       _                 _              = tt
+    relim (r ∷ rs) []                _              = tt
+    relim (r ∷ rs) ((f , _) ∷ frs) (o , h , rest) = o , subst (λ x → x + _ ≤ frame-base f) (sym l) h , relim rs frs rest
 
 ------------------------------------------------------------------------
 -- THE ARITHMETIC
@@ -437,13 +443,15 @@ bg-move : ∀ {hv : HeapView} {prog : AbstractTrace} {fs′ : FlatState} {x y : 
         → hstarted hv ≡ true → fpc fs′ ≡ x → fbase fs′ ≡ y
         → hfront hv + H (need prog x) ≤ hlim hv → hlim hv + S (need prog x) ≤ y
         → hlim hv + slots (deep prog x) ≤ y
-        → SavedOK hv prog (fret fs′) (saved-frames (falloc fs′))
+        → (C : PushCert prog) → inZ (PushCert.zone C x) ≡ false
+        → SavedOK hv prog (PushCert.zone C) (fret fs′) (saved-frames (falloc fs′))
         → Cert (tbl prog) prog → FF prog
         → Budget hv prog fs′
-bg-move {hv} {prog} st pc′ fb′ h₁ h₂ h₃ sv ce ff = mkBudget st
+bg-move {hv} {prog} st pc′ fb′ h₁ h₂ h₃ C o sv ce ff = mkBudget st
   (subst (λ a → hfront hv + H (need prog a) ≤ hlim hv) (sym pc′) h₁)
   (subst₂ (λ a b → hlim hv + S (need prog a) ≤ b) (sym pc′) (sym fb′) h₂)
   (subst₂ (λ a b → hlim hv + slots (deep prog a) ≤ b) (sym pc′) (sym fb′) h₃)
+  C (subst (λ a → inZ (PushCert.zone C a) ≡ false) (sym pc′) o)
   sv ce ff
 
 private
@@ -462,18 +470,19 @@ private
 -- (D393: a step that SPENDS but moves neither the frontier nor the frame base,
 -- a SigOp's call: its stack use is transient — the measure only falls)
 bg-spent : ∀ {hv : HeapView} {prog : AbstractTrace} {fs fs′ : FlatState} {i : AbstractInstr}
-         → Budget hv prog fs → fetch prog (fpc fs) ≡ just i → room? i ≡ false → leaves? i ≡ false
+         → Budget hv prog fs → fetch prog (fpc fs) ≡ just i → room? i ≡ false → leaves? i ≡ false → NotLroom i
          → fpc fs′ ≡ suc (fpc fs) → fbase fs′ ≡ fbase fs
          → fret fs′ ≡ fret fs → saved-frames (falloc fs′) ≡ saved-frames (falloc fs) → Budget hv prog fs′
-bg-spent {hv} {prog} {fs} {fs′} {i} bg f nr lv pc′ fb′ rq sq =
+bg-spent {hv} {prog} {fs} {fs′} {i} bg f nr lv nl pc′ fb′ rq sq =
   bg-move {hv} {prog} {fs′} (bg-started bg) pc′ fb′
     (drop-mid (hfront hv) (H (spend-at prog fs i)) (H (need prog (suc (fpc fs)))) (bg-split-h bg f nr))
     (drop-mid (hlim hv) (S (spend-at prog fs i)) (S (need prog (suc (fpc fs)))) (bg-split-s bg f nr))
     (deep-on bg f lv)
-    (saved-same {hv} {hv} {prog} {fs} {fs′} refl rq sq (saved-le bg)) (bg-cert bg) (bg-ff bg)
+    (bg-pc bg) (Rules.out-fall (bg-pc bg) (fpc fs) i f (falls-of i lv) nl (bg-out bg))
+    (saved-same {hv} {hv} {prog} {_} {fs} {fs′} refl rq sq (saved-le bg)) (bg-cert bg) (bg-ff bg)
 
 bg-plain : ∀ {hv : HeapView} {prog : AbstractTrace} {fs fs′ : FlatState} {i : AbstractInstr}
-         → Budget hv prog fs → fetch prog (fpc fs) ≡ just i → room? i ≡ false → leaves? i ≡ false
+         → Budget hv prog fs → fetch prog (fpc fs) ≡ just i → room? i ≡ false → leaves? i ≡ false → NotLroom i
          → fpc fs′ ≡ suc (fpc fs) → fbase fs′ ≡ fbase fs
          → fret fs′ ≡ fret fs → saved-frames (falloc fs′) ≡ saved-frames (falloc fs) → Budget hv prog fs′
 bg-plain = bg-spent
@@ -490,7 +499,8 @@ bg-alloc {hv} {hv′} {prog} {fs} {fs′} {n} {ar} bg f hf hl hs pc′ fb′ rq 
     (subst (λ l → l + S (need prog (suc (fpc fs))) ≤ fbase fs) (sym hl)
            (drop-mid (hlim hv) (S (spend-at prog fs (instr-alloc-heap ar n))) (S (need prog (suc (fpc fs)))) (bg-split-s bg f refl)))
     (subst (λ l → l + slots (deep prog (suc (fpc fs))) ≤ fbase fs) (sym hl) (deep-on bg f refl))
-    (saved-same {hv} {hv′} {prog} {fs} {fs′} hl rq sq (saved-le bg)) (bg-cert bg) (bg-ff bg)
+    (bg-pc bg) (Rules.out-fall (bg-pc bg) (fpc fs) _ f refl (λ _ ()) (bg-out bg))
+    (saved-same {hv} {hv′} {prog} {_} {fs} {fs′} hl rq sq (saved-le bg)) (bg-cert bg) (bg-ff bg)
 
 -- A CALL lands ON its callee's entry, one slot down, the caller's frame saved:
 -- the callee's frame and depth are within the `D` the call's room covered
@@ -511,9 +521,22 @@ bg-call {hv} {prog} {fs} {fs′} {c} {j} {m} {b′} D r bg f bd ne cov fe le pc�
     (subst (λ x → hlim hv + S x ≤ fbase fs ∸ slots 1) (sym need-j)
        (subst (_≤ fbase fs ∸ slots 1) (sym (z0 (hlim hv))) (first≤ (hlim hv) (slots (deep prog j)) landing)))
     landing
-    (subst₂ (SavedOK hv prog) (sym rq) (sym sq) (head , saved-le bg))
+    (bg-pc bg) (Rules.out-entry (bg-pc bg) j m b′ fe)
+    (subst₂ (SavedOK hv prog (PushCert.zone (bg-pc bg))) (sym rq) (sym sq)
+       (Rules.out-fall (bg-pc bg) (fpc fs) c f (bnd-falls (kind c) bd) (λ n e → bnd-lroom n (trans (sym (cong boundary? e)) bd)) (bg-out bg)
+       , head , saved-le bg))
     (bg-cert bg) (bg-ff bg)
   where
+    -- (a boundary falls through, and is no `l-room`)
+    bnd-falls : ∀ (k : Kind) → boundary-k k ≡ true → falls-k k ≡ true
+    bnd-falls (k-start _)   _ = refl
+    bnd-falls (k-label _)   _ = refl
+    bnd-falls (k-entry _ _) _ = refl
+    bnd-falls (k-call _)    _ = refl
+    bnd-falls k-clo         _ = refl
+    bnd-falls k-top         _ = refl
+    bnd-lroom : ∀ n → boundary? (instr-list (l-room n)) ≡ true → ⊥
+    bnd-lroom n ()
     -- the entry spends nothing: a check is next
     need-j : need prog j ≡ r0
     need-j = need-boundary r j fe refl refl
@@ -537,12 +560,12 @@ bg-call {hv} {prog} {fs} {fs′} {c} {j} {m} {b′} D r bg f bd ne cov fe le pc�
                  (subst (λ x → hlim hv + slots x ≤ fbase fs) (deep-other prog (fpc fs) f ne) (deep-le bg))
 
 -- (D491: a lower limit keeps every saved frame's bound — it only weakens them)
-saved-lower : ∀ {hv hv′ : HeapView} {prog : AbstractTrace} (rs : List ℕ) (frs : List (Frame × ℕ))
-            → hlim hv′ ≤ hlim hv → SavedOK hv prog rs frs → SavedOK hv′ prog rs frs
+saved-lower : ∀ {hv hv′ : HeapView} {prog : AbstractTrace} {z : ℕ → Zone} (rs : List ℕ) (frs : List (Frame × ℕ))
+            → hlim hv′ ≤ hlim hv → SavedOK hv prog z rs frs → SavedOK hv′ prog z rs frs
 saved-lower []       _               le _        = tt
 saved-lower (r ∷ rs) []              le _        = tt
-saved-lower {hv} {hv′} {prog} (r ∷ rs) ((f , _) ∷ frs) le (a , ok) =
-  ≤-trans (+-monoˡ-≤ (slots (pastO (tbl prog) (ow prog r))) le) a , saved-lower {hv} {hv′} {prog} rs frs le ok
+saved-lower {hv} {hv′} {prog} {z} (r ∷ rs) ((f , _) ∷ frs) le (o , a , ok) =
+  o , ≤-trans (+-monoˡ-≤ (slots (pastO (tbl prog) (ow prog r))) le) a , saved-lower {hv} {hv′} {prog} {z} rs frs le ok
 
 -- a check: its compares said the room for what follows it is there, per part
 -- (D491: at a view whose limit the check may have LOWERED, all else the same)
@@ -557,8 +580,9 @@ bg-room {hv} {hv′} {prog} {fs} {fs′} {s} {k} bg r corr f hf hs ll rh rs pc�
     (subst (λ x → hfront hv′ + H x ≤ hlim hv′) (check-need prog fs r k f) rh)
     (subst₂ (λ x y → hlim hv′ + S x ≤ y) (check-need prog fs r k f) (sp-eq corr) rs)
     (≤-trans (+-monoˡ-≤ (slots (deep prog (suc (fpc fs)))) ll) (deep-on bg f refl))
-    (saved-lower {hv} {hv′} {prog} (fret fs′) (saved-frames (falloc fs′)) ll
-       (saved-same {hv} {hv} {prog} {fs} {fs′} refl rq sq (saved-le bg)))
+    (bg-pc bg) (Rules.out-fall (bg-pc bg) (fpc fs) _ f refl (λ _ ()) (bg-out bg))
+    (saved-lower {hv} {hv′} {prog} {_} (fret fs′) (saved-frames (falloc fs′)) ll
+       (saved-same {hv} {hv} {prog} {_} {fs} {fs′} refl rq sq (saved-le bg)))
     (bg-cert bg) (bg-ff bg)
 
 -- PAST AN ENTRY: its frame reserved, a check next
@@ -575,7 +599,8 @@ bg-entry {hv} {hv′} {prog} {fs} {fs′} {m} {b} bg r f hf hl hs pc′ fb′ rq
        (subst (λ x → hlim hv + S x ≤ fbase fs ∸ slots b) (sym nz)
           (subst (_≤ fbase fs ∸ slots b) (sym (z0 (hlim hv))) (first≤ (hlim hv) _ dp))))
     (subst (λ l → l + slots (deep prog (suc (fpc fs))) ≤ fbase fs ∸ slots b) (sym hl) dp)
-    (saved-same {hv} {hv′} {prog} {fs} {fs′} hl rq sq (saved-le bg)) (bg-cert bg) (bg-ff bg)
+    (bg-pc bg) (Rules.out-fall (bg-pc bg) (fpc fs) _ f refl (λ _ ()) (bg-out bg))
+    (saved-same {hv} {hv′} {prog} {_} {fs} {fs′} hl rq sq (saved-le bg)) (bg-cert bg) (bg-ff bg)
   where
     nx = low-next r (fpc fs) f refl
     nz : need prog (suc (fpc fs)) ≡ r0
@@ -606,7 +631,8 @@ bg-label {hv} {hv′} {prog} {fs} {fs′} {m} {j} {i} bg r f ki fl hf hl hs pc�
        (subst (λ x → hlim hv + S x ≤ fbase fs) (sym nj) (subst (_≤ fbase fs) (sym (z0 (hlim hv))) (lim-fbase bg))))
     (subst (λ l → l + slots (deep prog j) ≤ fbase fs) (sym hl)
        (≤-trans (+-monoʳ-≤ (hlim hv) (*-monoˡ-≤ slot-size dj)) (deep-le bg)))
-    (saved-same {hv} {hv′} {prog} {fs} {fs′} hl rq sq (saved-le bg)) (bg-cert bg) (bg-ff bg)
+    (bg-pc bg) (Rules.out-jump (bg-pc bg) (fpc fs) i m j f ki fl (bg-out bg))
+    (saved-same {hv} {hv′} {prog} {_} {fs} {fs′} hl rq sq (saved-le bg)) (bg-cert bg) (bg-ff bg)
   where
     fj = find-label-sound prog m j fl
     nj : need prog j ≡ r0
@@ -632,23 +658,25 @@ bg-ret {hv} {hv′} {prog} {fs} {fs′} {rpc} {rest} {f₀} {b₀} {frs} bg r re
        (subst (λ x → hlim hv + S x ≤ frame-base f₀) (sym nr) (subst (_≤ frame-base f₀) (sym (z0 (hlim hv))) (first≤ (hlim hv) _ hd))))
     (subst (λ l → l + slots (deep prog rpc) ≤ frame-base f₀) (sym hl)
        (subst (λ x → hlim hv + slots x ≤ frame-base f₀) (sym (deep-other prog rpc (proj₂ lc) refl)) hd))
-    (subst₂ (SavedOK hv′ prog) (sym rq′) (sym sq′) (relim-at hl rest frs tl′))
+    (bg-pc bg) (proj₁ sv)
+    (subst₂ (SavedOK hv′ prog Z) (sym rq′) (sym sq′) (relim-at hl rest frs tl′))
     (bg-cert bg) (bg-ff bg)
   where
     lc = ret-lands-check prog fs r rpc rest req
     nr : need prog rpc ≡ r0
     nr = need-room prog rpc (proj₁ lc) (proj₂ lc)
-    sv : SavedOK hv prog (rpc ∷ rest) ((f₀ , b₀) ∷ frs)
-    sv = subst₂ (SavedOK hv prog) req sq (saved-le bg)
+    Z = PushCert.zone (bg-pc bg)
+    sv : SavedOK hv prog Z (rpc ∷ rest) ((f₀ , b₀) ∷ frs)
+    sv = subst₂ (SavedOK hv prog Z) req sq (saved-le bg)
     hd : hlim hv + slots (pastO (tbl prog) (ow prog rpc)) ≤ frame-base f₀
-    hd = proj₁ sv
+    hd = proj₁ (proj₂ sv)
     -- (the rest, at the same view)
-    tl′ : SavedOK hv prog rest frs
-    tl′ = proj₂ sv
-    relim-at : hlim hv′ ≡ hlim hv → ∀ rs frs′ → SavedOK hv prog rs frs′ → SavedOK hv′ prog rs frs′
-    relim-at l []       _                 _          = tt
-    relim-at l (r′ ∷ rs) []               _          = tt
-    relim-at l (r′ ∷ rs) ((f , _) ∷ frs′) (h , more) = subst (λ x → x + _ ≤ frame-base f) (sym l) h , relim-at l rs frs′ more
+    tl′ : SavedOK hv prog Z rest frs
+    tl′ = proj₂ (proj₂ sv)
+    relim-at : hlim hv′ ≡ hlim hv → ∀ rs frs′ → SavedOK hv prog Z rs frs′ → SavedOK hv′ prog Z rs frs′
+    relim-at l []       _                 _              = tt
+    relim-at l (r′ ∷ rs) []               _              = tt
+    relim-at l (r′ ∷ rs) ((f , _) ∷ frs′) (o , h , more) = o , subst (λ x → x + _ ≤ frame-base f) (sym l) h , relim-at l rs frs′ more
 
 -- PAST THE START: the limit set the start's reserve below its frame, which
 -- holds its function's depth (the certificate); nothing saved yet
@@ -663,9 +691,14 @@ bg-start {hv′} {prog} {fs} {fs′} {s′} {b} {rsv} r f st pc′ corr′ lim�
     (subst (λ x → hfront hv′ + H x ≤ hlim hv′) (sym nz) (subst (_≤ hlim hv′) (sym (z0 (hfront hv′))) (front-lim hv′ st)))
     (subst (λ x → hlim hv′ + S x ≤ fbase fs′) (sym nz) (subst (_≤ fbase fs′) (sym (z0 (hlim hv′))) (first≤ (hlim hv′) _ base-le)))
     (≤-trans (+-monoʳ-≤ (hlim hv′) (*-monoˡ-≤ slot-size dle)) base-le)
-    (subst (λ x → SavedOK hv′ prog x (saved-frames (falloc fs′))) (sym rq) tt)
+    C (Rules.out-fall C (fpc fs) _ f refl (λ _ ()) start-out)
+    (subst (λ x → SavedOK hv′ prog (PushCert.zone C) x (saved-frames (falloc fs′))) (sym rq) tt)
     (low-cert r) (low-ff r)
   where
+    C = PushCertOwed.low-push r
+    -- the start is outside every push region
+    start-out : inZ (PushCert.zone C (fpc fs)) ≡ false
+    start-out = Rules.out-start C (fpc fs) b rsv f
     ff = low-ff r
     nx = low-next r (fpc fs) f refl
     nz : need prog (suc (fpc fs)) ≡ r0
@@ -680,13 +713,13 @@ bg-start {hv′} {prog} {fs} {fs′} {s′} {b} {rsv} r f st pc′ corr′ lim�
 
 -- …as a straight step (a straight instruction does not leave)
 bg-spent-str : ∀ {hv : HeapView} {prog : AbstractTrace} {fs : FlatState} (i : AbstractInstr)
-             → Budget hv prog fs → fetch prog (fpc fs) ≡ just i → room? i ≡ false → leaves? i ≡ false
+             → Budget hv prog fs → fetch prog (fpc fs) ≡ just i → room? i ≡ false → leaves? i ≡ false → NotLroom i
              → Budget hv prog (flat-step-straight i fs)
-bg-spent-str {hv} {prog} {fs} i bg f nr lv =
+bg-spent-str {hv} {prog} {fs} i bg f nr lv nl =
   straight-keeps (Budget hv prog) i fs
-    (bg-spent {hv} {prog} {fs} {straight-go i fs} {i} bg f nr lv
+    (bg-spent {hv} {prog} {fs} {straight-go i fs} {i} bg f nr lv nl
        refl (go-frame i fs) refl (go-saved i fs))
-    (mkBudget (bg-started bg) (heap-le bg) (stack-le bg) (deep-le bg) (saved-le bg) (bg-cert bg) (bg-ff bg))
+    (mkBudget (bg-started bg) (heap-le bg) (stack-le bg) (deep-le bg) (bg-pc bg) (bg-out bg) (saved-le bg) (bg-cert bg) (bg-ff bg))
     -- (a fault stays: the pc and the frames are kept)
   where
     open import Once.CCC.Machine.SMPrimitives using (module InstrPrimitives)
@@ -697,8 +730,9 @@ bg-spent-str {hv} {prog} {fs} i bg f nr lv =
 -- a straight-line step that spends nothing (most of them)
 bg-str : ∀ {hv : HeapView} {prog : AbstractTrace} {fs : FlatState} (i : AbstractInstr)
        → Budget hv prog fs → fetch prog (fpc fs) ≡ just i → room? i ≡ false → spend-at prog fs i ≡ r0 → leaves? i ≡ false
+       → NotLroom i
        → Budget hv prog (flat-step-straight i fs)
-bg-str {hv} {prog} {fs} i bg f nr z lv = bg-spent-str i bg f nr lv
+bg-str {hv} {prog} {fs} i bg f nr z lv nl = bg-spent-str i bg f nr lv nl
 
 
 -- a call's own slot: its room covers it
@@ -723,7 +757,8 @@ bg-view {hv} {hv′} {prog} {fs} e l t bg =
     (subst₂ (λ h m → h + H (need prog (fpc fs)) ≤ m) (sym e) (sym l) (heap-le bg))
     (subst (λ m → m + S (need prog (fpc fs)) ≤ fbase fs) (sym l) (stack-le bg))
     (subst (λ m → m + slots (deep prog (fpc fs)) ≤ fbase fs) (sym l) (deep-le bg))
-    (saved-same {hv} {hv′} {prog} {fs} {fs} l refl refl (saved-le bg)) (bg-cert bg) (bg-ff bg)
+    (bg-pc bg) (bg-out bg)
+    (saved-same {hv} {hv′} {prog} {_} {fs} {fs} l refl refl (saved-le bg)) (bg-cert bg) (bg-ff bg)
 
 -- A DESCENT BY `d`: the new mark is the old one or `%rsp − d`, whichever is lower,
 -- and the frontier is at or below it

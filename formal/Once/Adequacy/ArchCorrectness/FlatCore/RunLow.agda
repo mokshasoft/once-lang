@@ -720,3 +720,11 @@ private
 low-ff : ∀ {prog fs} → RunLow prog fs → FF prog
 low-ff (mkRunLow src fs₀ p refl r refl pc) =
   FF-room src (guard-ff src (Emitted.em-guard (RunAt.run-em r)))
+
+-- ★ (plan 0.159 arm 2, step 3c-C3) OWED: the image's push tables (`CCC.Codegen.PushZones`) — where a function runs
+-- with words pushed, and the room it has left — checked by their local rules. To be decided per program on the image
+-- (as `covered?` is, D819), at the root.
+module PushCertOwed where
+  open import Once.CCC.Codegen.PushZones {FS} using (PushCert)
+  postulate
+    low-push : ∀ {prog fs} → RunLow prog fs → PushCert prog

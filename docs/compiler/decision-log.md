@@ -31902,3 +31902,33 @@ Found for C3/D:
 
 No codegen change, no Spec change. Checks: `make agda` on Image.OfProgram, Passes.Compiled, Emit.Step,
 FlatCore.EventDispatch; the root `VCodeCorrect/X86-64` exit 0.
+
+### D838 — Plan 0.159, arm 2 (tree-general) B, step 3c-C3 (part 1): push zones, and the budget outside them (2026-12-20)
+
+`CCC.Codegen.PushZones` (new) is a push function's static facts on the image, as two tables per pc:
+- `zone`: `z-out` outside every push function; `z-pro` a push function's prologue (bare entry, zero check, up to its
+  `l-room`); `z-in` past it.
+- `cred`: the words asked and not yet pushed.
+
+`PushCert` is the tables with their local rules (`ZoneRules`, each pc against its successors, like
+`StackDepth.Cert`):
+- control keeps its zone (falling through outside or past the prologue, jumping, a call's return);
+- an entry is never in `z-in`;
+- outside, no keep/pop/top call and no `l-room`;
+- a prologue is `ProI` (bare entry, zero check, `l-room n`, which arms credit ≤ n);
+- past it, `InI`: keep −1, pop +1, top call needs 1 and gets it back, branches/jumps to targets with no more credit,
+  a zero check, a return, and plain work (`inPlain`: register/pointer moves, register ops, `l-link`, labels).
+
+`Rules` (`out-fall`, `out-jump`, `out-entry`, `out-push`, `out-start`) are what the budget reads outside the region.
+
+`Budget` gains `bg-pc` (the certificate) and `bg-out` (the pc is outside `z-in`). `SavedOK` rows also return outside
+`z-in`. Each `bg-*` lemma carries them; the straight steps take `NotLroom i` (callers pass `λ _ ()`). In
+`EventDispatch`, c-keep, c-pop and c-call-top in the main engine are absurd (`PZR.out-push`), and
+`PushOwed.push-step` narrows to the region's entry, `l-room` (`PushI.p-room`).
+
+The certificate is owed by name: `RunLow.PushCertOwed.low-push`, to be decided per program at the root like
+`covered?` (D819). Next (plan 3c, REVISED): `OutZ` (a prologue's frame entered by a call), the region invariant
+(credit + the chain of pushed and in-region call frames down to the main `SavedOK`), and the region engine.
+
+No codegen change, no Spec change. Checks: `make agda` on PushZones, FlatCore.Budget, FlatCore.EventDispatch; the
+root `VCodeCorrect/X86-64` exit 0.
