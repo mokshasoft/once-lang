@@ -619,6 +619,17 @@ RoomStep hv prog fs s k =
                 × xhalted s' ≡ false
                 × mfetch (compile-trace prog) (xpc s') ≡ just (sigop-call host-exhausted-symbol)))
 
+-- (plan 0.159 C3) a push region's check (`l-room n`): past it at the same view, the frontier plus its words below the
+-- stack pointer; or the call of the host's `once_exhausted`
+LRoomStep : HeapView → AbstractTrace → FlatState → State → ℕ → Set
+LRoomStep hv prog fs s n =
+    Σ ℕ (λ c → Σ State (λ s' → (exec c (compile-trace prog) s ≡ just s')
+          × CompiledCorr hv prog (flat-exec-instr (instr-list (l-room n)) prog fs) s'
+          × (CFC.HeapView.hfront hv + slots n ≤ rreg s sp-reg)))
+  ⊎ Σ ℕ (λ c → Σ State (λ s' → (exec c (compile-trace prog) s ≡ just s')
+                × xhalted s' ≡ false
+                × mfetch (compile-trace prog) (xpc s') ≡ just (sigop-call host-exhausted-symbol)))
+
 -- …the room branch at the SAME view (a check that never moves the limit)
 RoomStep₀ : HeapView → AbstractTrace → FlatState → State → Room → Set
 RoomStep₀ hv prog fs s k =
@@ -678,6 +689,10 @@ record Supply : Set₁ where
                → fetch prog (fpc fs) ≡ just (instr-room r0)
                → Σ ℕ (λ c → Σ State (λ s' → (exec c (compile-trace prog) s ≡ just s')
                      × CompiledCorr hv prog (flat-exec-instr (instr-room r0) prog fs) s'))
+    lroom-step : ∀ {hv : HeapView} prog fs s n → CompiledCorr hv prog fs s
+               → halted (floc fs) ≡ false
+               → fetch prog (fpc fs) ≡ just (instr-list (l-room n))
+               → LRoomStep hv prog fs s n
     sts : StuckSteps
     -- plan 0.159 R4 (D530): the target has every register the flat machine
     -- admits (proved per arch from its `fs-gp FS ≡ gp-k`)

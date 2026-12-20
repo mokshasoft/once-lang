@@ -32052,3 +32052,32 @@ Left owed in the region: `ro-keep`, `ro-pop`, `ro-top`, `ro-lroom` (each needs i
 No codegen change, no Spec change. x86-32/riscv64 lack `zroom-step` (their cones have been broken since D818, owed).
 Checks: `make agda` on X86-64.FlatSimulation, FlatCore.EventEngine, X86-64.ConcFlatSim, FlatCore.PushRegion,
 FlatCore.EventDispatch; the root `VCodeCorrect/X86-64` exit 0.
+
+### D843 — Plan 0.159 arm 2 B, step 3c-C3 (part 6): a push region's top calls and `l-room` checks proved; entering the region proved (2026-12-20)
+
+**The top call.** `c-call-top f` emits exactly what `c-call-fn f` emits (`call once_f`), and its flat step is the
+same `do-call-at (find-fn prog f)`.
+- x86-64's `block-step-call-fn` is now `block-step-fncall`, generic over `FnCall i f` (`fc-fn`/`fc-top`). The view
+  supplies the code equation and the flat step, and the pc offset, block length and fetch are transported along it.
+  `block-step-call-fn` and the new `block-step-call-top` are its instances.
+- `BlockSteps.bs-call-top` is the new field.
+- The region's case uses `bs-call-top` and `PushRegion.pb-top`. Its room is the credit's word (`pb-word`; `InI`
+  gives `1 ≤ cred`). The target resolves by `emitted-call-fn-resolves … fc-top`.
+
+**The `l-room` check.** `top-room n` is `heap-code`'s check with `cmp %rsp,%r11`.
+- x86-64:
+  - `top-part` is `top-room`'s run (via `step-cmp-rr`);
+  - `room-land` is generalised to `pc-land`, for any instruction whose flat step only moves the pc;
+  - `lroom-step-x86`: either the check passed and the run lands past it at the same view with
+    `hfront + slots n ≤ rsp`, or it reached `once_exhausted`.
+- `Supply.lroom-step` and `LRoomStep` are new.
+- `EventDispatch.lroom-run` is generic over the invariant, as `room-check-step` is, and has the same exhausted
+  branch.
+- The main engine's `l-room` enters the region (`pb-enter`); `RegionOwed.enter-step` is gone.
+- The region's `l-room` is a callee prologue's (`pb-lroom-pro`) and arms the credit (`pb-arm`).
+
+Left owed in the region: `ro-keep`, `ro-pop` (the push frame's correspondence).
+
+No codegen change, no Spec change. Checks: `make agda` on X86-64.FlatSimulation, FlatCore.CompiledCorrespondence,
+FlatCore.EventEngine, X86-64.ConcFlatSim, FlatCore.PushRegion, FlatCore.EventDispatch; the root
+`VCodeCorrect/X86-64` exit 0.

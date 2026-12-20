@@ -916,6 +916,19 @@ record BlockSteps (zf-ok : State → Reg → Set) : Set₁ where
       → flink fs ≡ nothing
       → BlockStepAt hv (descend-view hv lo' lo'≤lo front-lo') prog fs s
                     (instr-ctrl (c-call-fn f))
+    -- (plan 0.159 C3) A PUSH FUNCTION'S OWN TOP CALL: the direct call's code and flat step, at its own instruction
+    bs-call-top :
+      ∀ {hv : HeapView} prog fs s (f : CanonicalName) j → CompiledCorr hv prog fs s
+      → halted (floc fs) ≡ false
+      → fetch prog (fpc fs) ≡ just (instr-ctrl (c-call-top f))
+      → FlatMachine.find-fn {FS} prog f ≡ just j
+      → (lo' : ℕ) (lo'≤lo : lo' ≤ lo hv) (front-lo' : Floor hv lo')
+      → lo' ≤ rreg s sp-reg ∸ slot-size
+      → slot-size ≤ rreg s sp-reg
+      → rreg s sp-reg < modulus
+      → flink fs ≡ nothing
+      → BlockStepAt hv (descend-view hv lo' lo'≤lo front-lo') prog fs s
+                    (instr-ctrl (c-call-top f))
     -- ALLOCATION, the widest field and the one a transcription slip would
     -- quietly wreck. It is wide because it EXTENDS the view, and a view
     -- extension has to know that the new block's references are fresh and its

@@ -76,7 +76,7 @@ module Once.Adequacy.ArchCorrectness.FlatCore.EventDispatch
 open import Once.Adequacy.ArchCorrectness.FlatCore.EventEngine
   o FS slot-size word-eq Reg roles modulus E M T
 open CompiledCorrespondence using (CompiledCorr; BlockStep; store-guard; slot-heap-disj; condM; opndM; CondW; CondF)
-open CompiledCorrespondence.BlockSteps using (bs-c-thunk; bs-c-ret; bs-call; bs-call-fn; bs-c-jmp; bs-c-branch-tag-zero; bs-c-branch-tag-nz; bs-c-branch-reg; bs-out-nz; bs-out-z; bs-link; bs-r-dead; bs-r-bit; bs-load-slot; bs-load-at; bs-addr-at; bs-store-at; bs-load-reg; bs-store-slot; bs-alloc-heap; bs-load-const; bs-load-const-float; bs-lea-slot; bs-load-code-addr; bs-save-closure-reg; bs-load-tag; bs-c-label; bs-load-at-stack; bs-store-at-stack; bs-free-heap; bs-free-chain; bs-r-sigop; bs-r-sigop-zf; bs-load-reg-zf; bs-store-zf; bs-load-rec; bs-load-rec-dead; bs-store-rec)
+open CompiledCorrespondence.BlockSteps using (bs-c-thunk; bs-c-ret; bs-call; bs-call-fn; bs-call-top; bs-c-jmp; bs-c-branch-tag-zero; bs-c-branch-tag-nz; bs-c-branch-reg; bs-out-nz; bs-out-z; bs-link; bs-r-dead; bs-r-bit; bs-load-slot; bs-load-at; bs-addr-at; bs-store-at; bs-load-reg; bs-store-slot; bs-alloc-heap; bs-load-const; bs-load-const-float; bs-lea-slot; bs-load-code-addr; bs-save-closure-reg; bs-load-tag; bs-c-label; bs-load-at-stack; bs-store-at-stack; bs-free-heap; bs-free-chain; bs-r-sigop; bs-r-sigop-zf; bs-load-reg-zf; bs-store-zf; bs-load-rec; bs-load-rec-dead; bs-store-rec)
 open CompiledCorrespondence.CompiledCorr using (dataCorr)
 open FlatComposition using (blk-len; blk-off; find-thunk-corr)
 open FlatInv using (inv-run; inv-ev; inv-env; inv-wf; inv-closure; inv-clb; inv-started; inv-left)
@@ -138,7 +138,7 @@ open CFC using (HeapView; slots)
 -- plan 0.123 A.4 step 5: THE BUDGET the room checks re-arm, carried beside the
 -- correspondence; it is where every spending instruction's room comes from.
 open import Once.Adequacy.ArchCorrectness.FlatCore.PushRegion o FS slot-size word-eq Reg roles State rreg memory xhalted heap-base
-  using (PBudget; InvOps; module InvOps; budget-ops; region-ops; pb-in-i; pb-room0; pb-zroom; pb-entry-pro; pb-front-pro; pb-pro; pb-ret; module PBudget)
+  using (PBudget; InvOps; module InvOps; budget-ops; region-ops; pb-in-i; pb-room0; pb-zroom; pb-entry-pro; pb-front-pro; pb-pro; pb-ret; module PBudget; pb-in-z; pb-word; pb-top; pb-enter; pb-arm; pb-lroom-pro)
 open import Once.Adequacy.ArchCorrectness.FlatCore.Budget o FS slot-size word-eq Reg roles State rreg memory xhalted heap-base
   using (Budget; fbase-shift; straight-frame; straight-saved; bg-view; bg-plain; bg-str; bg-spent-str; bg-alloc; bg-ret-from
         ; bg-call; bg-room; bg-entry; bg-label; bg-ret; bg-start; floor-by; lim-sp; room-h; fresh-of; entry-room; entry-front; outZ-in
@@ -219,6 +219,10 @@ call≢thunk ()
 callfn≢thunk : ∀ {f} {ℓ : EntryId} {bb : ℕ}
              → just (instr-ctrl (c-call-fn f)) ≡ just (instr-ctrl (c-entry ℓ bb)) → ⊥
 callfn≢thunk ()
+
+top≢thunk : ∀ {f} {ℓ : EntryId} {bb : ℕ}
+          → just (instr-ctrl (c-call-top f)) ≡ just (instr-ctrl (c-entry ℓ bb)) → ⊥
+top≢thunk ()
 
 ret≢thunk : ∀ {b : ℕ} {ℓ : EntryId} {bb : ℕ}
           → just (instr-ctrl (c-ret b)) ≡ just (instr-ctrl (c-entry ℓ bb)) → ⊥
@@ -306,20 +310,12 @@ module Dispatch (sup : Supply) where
   data RegionOwnI : AbstractInstr → Set where
     ro-keep  : ∀ r → RegionOwnI (instr-ctrl (c-keep r))
     ro-pop   : ∀ r → RegionOwnI (instr-ctrl (c-pop r))
-    ro-top   : ∀ g → RegionOwnI (instr-ctrl (c-call-top g))
-    ro-lroom : ∀ k → RegionOwnI (instr-list (l-room k))
 
   -- OWED, by name: the region's entry (the `l-room`'s run on the machine: its check passed, then `PushRegion.pb-enter`;
   -- or the run out of room) and the region's own steps (each its block step, then its `PushRegion.pb-*` step, or
   -- `Budget.bg-ret-from` at the return that leaves)
   module RegionOwed where
     postulate
-      enter-step : ∀ {hv : HeapView} n → RegionIH n → ∀ (ev : RT.EvExtractor) (env : RT.ArithEnv) prog fs s k
-                 → CompiledCorr hv prog fs s → Budget hv prog fs → FlatInv ev env prog fs → halted (floc fs) ≡ false
-                 → fetch prog (fpc fs) ≡ just (instr-list (l-room k)) → FlagsAt prog fs s
-                 → Σ ℕ (λ M → AgreeAt (RT.run-events ev env (LocState.ev-log (floc fs)) M (compile-trace prog) s)
-                       (event-of (instr-list (l-room k)) fs ▹ flat-events n prog (flat-exec-instr (instr-list (l-room k)) prog fs))
-                       (ctrl-of (instr-list (l-room k)) + flat-ctrls n prog (flat-exec-instr (instr-list (l-room k)) prog fs)) M)
       own-step : ∀ {hv : HeapView} n → RegionIH n → EventsIH n → ∀ (ev : RT.EvExtractor) (env : RT.ArithEnv) prog fs s i
                → RegionOwnI i → CompiledCorr hv prog fs s → PBudget hv prog fs → FlatInv ev env prog fs → halted (floc fs) ≡ false
                → fetch prog (fpc fs) ≡ just i → FlagsAt prog fs s
@@ -408,6 +404,34 @@ module Dispatch (sup : Supply) where
               → Σ ℕ (λ M → AgreeAt (RT.run-events ev env (LocState.ev-log (floc fs)) M (compile-trace prog) s)
                     (event-of i fs ▹ flat-events n prog (flat-exec-instr i prog fs)) (ctrl-of i + flat-ctrls n prog (flat-exec-instr i prog fs)) M)
   ccc-step-bs n IH ev env prog fs s i bs {zp} = ccc-step-c n IH ev env prog fs s i (blk-len i) (ctrl-le i) bs {zp}
+
+  -- (plan 0.159 C3) A PUSH REGION'S CHECK (`l-room k`), at any invariant: its check passed, the invariant past it
+  -- (given the frontier plus its words below the frame); or, as a room check's, the run out of room
+  lroom-run : ∀ {Inv : HeapView → AbstractTrace → FlatMachine.FlatState {FS} → Set} {hv : HeapView} n → InvIH Inv n → ∀ (ev : RT.EvExtractor) (env : RT.ArithEnv) prog fs s k
+            → CompiledCorr hv prog fs s → FlatInv ev env prog fs → halted (floc fs) ≡ false
+            → fetch prog (fpc fs) ≡ just (instr-list (l-room k))
+            → (CFC.HeapView.hfront hv + slots k ≤ FrameSemantics.frame-base FS (current-frame (falloc fs))
+                 → Inv hv prog (flat-exec-instr (instr-list (l-room k)) prog fs))
+            → Σ ℕ (λ M → AgreeAt (RT.run-events ev env (LocState.ev-log (floc fs)) M (compile-trace prog) s)
+                  (event-of (instr-list (l-room k)) fs ▹ flat-events n prog (flat-exec-instr (instr-list (l-room k)) prog fs))
+                  (ctrl-of (instr-list (l-room k)) + flat-ctrls n prog (flat-exec-instr (instr-list (l-room k)) prog fs)) M)
+  lroom-run {hv = hv} n IH ev env prog fs s k cc wf h ftq post = go (lroom-step prog fs s k cc h ftq)
+    where
+      go : LRoomStep hv prog fs s k
+         → Σ ℕ (λ M → AgreeAt (RT.run-events ev env (LocState.ev-log (floc fs)) M (compile-trace prog) s)
+               (event-of (instr-list (l-room k)) fs ▹ flat-events n prog (flat-exec-instr (instr-list (l-room k)) prog fs))
+               (ctrl-of (instr-list (l-room k)) + flat-ctrls n prog (flat-exec-instr (instr-list (l-room k)) prog fs)) M)
+      go (inj₁ (c , s′ , ex , cc′ , le)) =
+        ccc-step-c n IH ev env prog fs s (instr-list (l-room k)) c z≤n (s′ , ex , cc′)
+          (λ _ → post (subst (λ x → CFC.HeapView.hfront hv + slots k ≤ x) (CFC.FlatCorr.sp-eq (dataCorr cc)) le))
+          wf ftq h refl tt tt h
+      go (inj₂ (c , s' , ex , hs' , ft')) =
+        c + 1 , subst (λ o → AgreeAt o (flat-events n prog (flat-exec-instr (instr-list (l-room k)) prog fs))
+                                       (flat-ctrls n prog (flat-exec-instr (instr-list (l-room k)) prog fs)) (c + 1))
+                      (sym (trans (block-run-exec ev env (LocState.ev-log (floc fs)) c 1 (compile-trace prog) s ex hs')
+                                  (RT.run-events-exhausted ev env (LocState.ev-log (floc fs)) 0 (compile-trace prog) s'
+                                     (sigop-call host-exhausted-symbol) hs' ft' (sigop-matchCall host-exhausted-symbol))))
+                      (inj₂ (refl , proj₁ (flat-events n prog (flat-exec-instr (instr-list (l-room k)) prog fs)) , refl))
 
   -- THE CLOSURE BODY ENTRY — `c-thunk m b` ↔ `label (thunk m) ; sub rsp, 8b`.
   --
@@ -1655,7 +1679,41 @@ module Dispatch (sup : Supply) where
     region-fetch n ev env prog fs s (instr-ctrl (c-branch-reg c z m)) cc pb wf h ftq fl = shared-step region-ops n (region-agree n) ev env prog fs s _ (sh-breg c z m) cc pb wf h ftq fl
     region-fetch n ev env prog fs s (instr-ctrl (c-keep r)) cc pb wf h ftq fl = RegionOwed.own-step n (region-agree n) (events-agree n) ev env prog fs s _ (ro-keep r) cc pb wf h ftq fl
     region-fetch n ev env prog fs s (instr-ctrl (c-pop r)) cc pb wf h ftq fl = RegionOwed.own-step n (region-agree n) (events-agree n) ev env prog fs s _ (ro-pop r) cc pb wf h ftq fl
-    region-fetch n ev env prog fs s (instr-ctrl (c-call-top g)) cc pb wf h ftq fl = RegionOwed.own-step n (region-agree n) (events-agree n) ev env prog fs s _ (ro-top g) cc pb wf h ftq fl
+    -- its own top call (`PushRegion.pb-top`): the direct call's block step (`bs-call-top`), its room the credit's word
+    region-fetch {hv} n ev env prog fs s (instr-ctrl (c-call-top g)) cc pb wf h ftq fl =
+      go (emitted-call-fn-resolves prog fs g Once.CCC.Machine.FnCall.fc-top (inv-run wf) ftq)
+      where
+        I = instr-ctrl (c-call-top g)
+        zi = pb-in-z pb ftq refl
+        go : Σ ℕ (λ j → find-fn prog g ≡ just j)
+           → Σ ℕ (λ M → AgreeAt (RT.run-events ev env (LocState.ev-log (floc fs)) M (compile-trace prog) s)
+                 (event-of I fs ▹ flat-events n prog (flat-exec-instr I prog fs)) (ctrl-of I + flat-ctrls n prog (flat-exec-instr I prog fs)) M)
+        go (j , fe) =
+          ccc-step-bs n (region-agree n) ev env prog fs s I
+            (bs-call-top bss prog fs s g j cc h ftq fe lo' lo'≤lo front-lo' lo'≤rsp fits
+               (sp-range (dataCorr cc))
+               (run-link-nothing prog fs (inv-run wf) ftq (λ _ ())
+                  (λ ℓ bb teq → top≢thunk (trans (sym ftq) teq))))
+            (λ _ → pb-top pb ftq zi fe refl refl refl
+                     (cong (λ mj → fpc (do-call-at mj fs)) fe)
+                     (fbase-shift (flat-exec-instr I prog fs) fs 1 (cong (λ mj → current-frame (falloc (do-call-at mj fs))) fe))
+                     (cong (λ mj → AllocState.marks (falloc (do-call-at mj fs))) fe)
+                     (cong (λ mj → fret (do-call-at mj fs)) fe) (cong (λ mj → saved-frames (falloc (do-call-at mj fs))) fe))
+            wf ftq h refl tt tt (subst (λ mj → halted (floc (do-call-at mj fs)) ≡ false) (sym fe) h)
+          where
+            rm : CFC.HeapView.hfront hv + slot-size ≤ rreg s sp-reg
+            rm = subst (CFC.HeapView.hfront hv + slot-size ≤_) (sym (CFC.FlatCorr.sp-eq (dataCorr cc)))
+                   (pb-word pb zi (proj₁ (pb-in-i pb ftq refl)))
+            fits : slot-size ≤ rreg s sp-reg
+            fits = ≤-trans (m≤n+m slot-size (CFC.HeapView.hfront hv)) rm
+            lo' : ℕ
+            lo' = CFC.HeapView.lo hv ⊓ (rreg s sp-reg ∸ slot-size)
+            lo'≤lo : lo' ≤ CFC.HeapView.lo hv
+            lo'≤lo = m⊓n≤m (CFC.HeapView.lo hv) (rreg s sp-reg ∸ slot-size)
+            lo'≤rsp : lo' ≤ rreg s sp-reg ∸ slot-size
+            lo'≤rsp = m⊓n≤n (CFC.HeapView.lo hv) (rreg s sp-reg ∸ slot-size)
+            front-lo' : CFC.Floor hv lo'
+            front-lo' = floor-by slot-size rm
     -- a zero room (`PushRegion.pb-room0`): no code (the arch's `zroom-step`), the same view
     region-fetch n ev env prog fs s (instr-room k) cc pb wf h ftq fl = go (pb-room0 pb ftq) ftq
       where go : k ≡ r0 → fetch prog (fpc fs) ≡ just (instr-room k)
@@ -1667,7 +1725,10 @@ module Dispatch (sup : Supply) where
                                    (fret-straight (instr-room r0) fs) (straight-saved (instr-room r0) fs))
                           wf f h refl tt tt h
               where z = zroom-step prog fs s cc f
-    region-fetch n ev env prog fs s (instr-list (l-room k)) cc pb wf h ftq fl = RegionOwed.own-step n (region-agree n) (events-agree n) ev env prog fs s _ (ro-lroom k) cc pb wf h ftq fl
+    -- a callee's prologue's check (`PushRegion.pb-arm`): its credit armed
+    region-fetch n ev env prog fs s (instr-list (l-room k)) cc pb wf h ftq fl =
+      lroom-run n (region-agree n) ev env prog fs s k cc wf h ftq
+        (λ chk → pb-arm pb ftq (pb-lroom-pro pb ftq) refl refl refl chk refl refl refl refl refl)
     -- a prologue's bare entry (`PushRegion.pb-entry-pro`): the main engine's entry, its room the region's credit
     region-fetch {hv} n ev env prog fs s (instr-ctrl (c-entry e b)) cc pb wf h ftq fl = go (pb-entry-pro pb ftq)
       where go : (b ≡ 0) × _ × _
@@ -1745,8 +1806,10 @@ module Dispatch (sup : Supply) where
     events-running-fetch {hv} n ev env prog fs s (instr-list (l-bumpt d k)) cc bg wf h ftq fl = ⊥-elim (covered-at prog fs (instr-list (l-bumpt d k)) (inv-run wf) ftq)
     events-running-fetch {hv} n ev env prog fs s (instr-list l-fits) cc bg wf h ftq fl = ⊥-elim (covered-at prog fs (instr-list l-fits) (inv-run wf) ftq)
     -- (plan 0.159 arm 2) the push mode's: owed (`FlatCore.PushOwed`)
+    -- ★ (plan 0.159 C3) a push region entered: its check passed, its invariant (`PushRegion.pb-enter`)
     events-running-fetch {hv} n ev env prog fs s (instr-list (l-room k)) cc bg wf h ftq fl =
-      RegionOwed.enter-step n (region-agree n) ev env prog fs s k cc bg wf h ftq fl
+      lroom-run n (region-agree n) ev env prog fs s k cc wf h ftq
+        (λ chk → pb-enter bg ftq refl refl refl chk refl refl refl refl refl)
     events-running-fetch {hv} n ev env prog fs s (instr-ctrl (c-push r)) cc bg wf h ftq fl = ⊥-elim (covered-at prog fs (instr-ctrl (c-push r)) (inv-run wf) ftq)
     events-running-fetch {hv} n ev env prog fs s (instr-ctrl (c-pop r)) cc bg wf h ftq fl =
       ⊥-elim (PZR.out-push (Budget.bg-pc bg) (fpc fs) _ ftq refl (outZ-in (Budget.bg-out bg)))

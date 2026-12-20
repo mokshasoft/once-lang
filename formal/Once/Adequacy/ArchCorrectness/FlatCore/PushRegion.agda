@@ -500,6 +500,18 @@ pb-front-pro : ∀ {hv : HeapView} {prog : AbstractTrace} {fs : FlatState}
              → (pb : PBudget hv prog fs) → PushCert.zone (pb-pc pb) (fpc fs) ≡ z-pro → hfront hv + slots 0 ≤ fbase fs
 pb-front-pro {hv} {prog} {fs} pb zp = subst (λ c → hfront hv + slots c ≤ fbase fs) (cr-pro (pb-pc pb) zp) (pb-credit pb)
 
+-- AN `l-room` IN THE REGION is a prologue's (a callee's, entered by a top call)
+pb-lroom-pro : ∀ {hv : HeapView} {prog : AbstractTrace} {fs : FlatState} {n : ℕ}
+             → (pb : PBudget hv prog fs) → fetch prog (fpc fs) ≡ just (instr-list (l-room n))
+             → PushCert.zone (pb-pc pb) (fpc fs) ≡ z-pro
+pb-lroom-pro {fs = fs} pb f = go (pb-in pb)
+  where C = pb-pc pb
+        plain : ∀ {A : Set} → false ≡ true × A → ⊥
+        plain (() , _)
+        go : InR C (fpc fs) → PushCert.zone C (fpc fs) ≡ z-pro
+        go (ir-in z)  = ⊥-elim (plain (PushCert.z-in-i C (fpc fs) _ f z))
+        go (ir-pro z) = z
+
 -- A ROOM IN THE REGION is a zero one (past the prologue its rule, in it the prologue's), and keeps the invariant
 pb-room0 : ∀ {hv : HeapView} {prog : AbstractTrace} {fs : FlatState} {k : Once.CCC.Machine.SMCore.Room}
          → (pb : PBudget hv prog fs) → fetch prog (fpc fs) ≡ just (instr-room k) → k ≡ r0
@@ -525,6 +537,22 @@ pb-zroom {hv} {prog} {fs} {fs′} {k} pb f pc′ fb′ mq rq sq = go (pb-in pb)
         go (ir-in z)  = pb-on {hv} {hv} {prog} {fs} {fs′} {instr-room k} pb f refl z (proj₂ (PushCert.z-in-i C (fpc fs) _ f z))
                           refl refl refl pc′ fb′ mq rq sq
         go (ir-pro z) = pro z (PushCert.z-pro-i C (fpc fs) _ f z)
+
+-- in the region, a step no prologue's is past one
+pb-in-z : ∀ {hv : HeapView} {prog : AbstractTrace} {fs : FlatState} {i : AbstractInstr}
+        → (pb : PBudget hv prog fs) → fetch prog (fpc fs) ≡ just i → proShape? i ≡ false
+        → PushCert.zone (pb-pc pb) (fpc fs) ≡ z-in
+pb-in-z = past-pro
+
+-- past the prologue, with credit: a word above the frontier
+pb-word : ∀ {hv : HeapView} {prog : AbstractTrace} {fs : FlatState}
+        → (pb : PBudget hv prog fs) → PushCert.zone (pb-pc pb) (fpc fs) ≡ z-in → 1 ≤ PushCert.cred (pb-pc pb) (fpc fs)
+        → hfront hv + slot-size ≤ fbase fs
+pb-word {hv} {prog} {fs} pb z one =
+  ≤-trans (≤-reflexive (cong (hfront hv +_) (sym (+-identityʳ slot-size))))
+    (≤-trans (+-monoʳ-≤ (hfront hv) (*-monoˡ-≤ slot-size one))
+       (subst (λ c → hfront hv + slots c ≤ fbase fs) (cr-in (pb-pc pb) z) (pb-credit pb)))
+  where open import Data.Nat.Properties using (+-identityʳ)
 
 -- in the region, a step no prologue's: its rule against the credit
 pb-in-i : ∀ {hv : HeapView} {prog : AbstractTrace} {fs : FlatState} {i : AbstractInstr}
