@@ -63,9 +63,13 @@ inPlain (instr-ctrl (c-label _))          = true
 {-# CATCHALL #-}
 inPlain _                                 = false
 
--- not an `l-room` (stated so that a concrete instruction refutes it by unification)
-NotLroom : AbstractInstr → Set
-NotLroom i = ∀ n → i ≡ instr-list (l-room n) → ⊥
+-- a prologue's shape (a bare entry, a check, an `l-room`): what else runs there is refuted by `refl`
+proShape? : AbstractInstr → Bool
+proShape? (instr-ctrl (c-entry _ _)) = true
+proShape? (instr-room _)             = true
+proShape? (instr-list (l-room _))    = true
+{-# CATCHALL #-}
+proShape? _                          = false
 
 -- the push function's own steps: nowhere but past its `l-room`
 pushOnly : AbstractInstr → Bool
@@ -98,7 +102,16 @@ module _ (prog : AbstractTrace) (zone : ℕ → Zone) (cred : ℕ → ℕ) where
 
   -- outside: no push function's own step, no `l-room`
   OutI : AbstractInstr → Set
-  OutI i = NotLroom i × pushOnly i ≡ false
+  OutI i = (∀ n → i ≡ instr-list (l-room n) → ⊥) × pushOnly i ≡ false
+
+  -- not a prologue's instruction, at any pc
+  NotProI : AbstractInstr → Set
+  NotProI i = ∀ {p} → ProI p i → ⊥
+
+  notPro : ∀ {i} → proShape? i ≡ false → NotProI i
+  notPro () (pro-entry _ _)
+  notPro () (pro-room _)
+  notPro () (pro-lroom _ _ _)
 
   -- control keeps its zone: falling through (outside and past the prologue), jumping, and a call's return
   record ZoneRules : Set where
@@ -129,24 +142,29 @@ module Rules {prog : AbstractTrace} (C : PushCert prog) where
     t≢f : true ≡ false → ∀ {A : Set} → A
     t≢f ()
 
-  -- falling through, not arming: still outside
-  out-fall : ∀ p i → fetch prog p ≡ just i → falls-k (kind i) ≡ true → NotLroom i → inZ (zone p) ≡ false
-           → inZ (zone (suc p)) ≡ false
-  out-fall p i f fl nl o = go (zone p) refl
+  -- falling through, not in a prologue: outside
+  out-fall : ∀ p i → fetch prog p ≡ just i → falls-k (kind i) ≡ true → NotProI prog zone cred i → inZ (zone p) ≡ false
+           → zone (suc p) ≡ z-out
+  out-fall p i f fl np o = go (zone p) refl
     where
-      pro : ∀ {i′} → ProI prog zone cred p i′ → NotLroom i′ → inZ (zone (suc p)) ≡ false
-      pro (pro-entry e z)   _  = cong inZ z
-      pro (pro-room z)      _  = cong inZ z
-      pro (pro-lroom n z c) nl′ = ⊥-elim (nl′ n refl)
-      go : ∀ z → zone p ≡ z → inZ (zone (suc p)) ≡ false
-      go z-out e = cong inZ (trans (z-fall p i f fl (inj₁ e)) e)
-      go z-pro e = pro (z-pro-i p i f e) nl
+      go : ∀ z → zone p ≡ z → zone (suc p) ≡ z-out
+      go z-out e = trans (z-fall p i f fl (inj₁ e)) e
+      go z-pro e = ⊥-elim (np (z-pro-i p i f e))
       go z-in  e = t≢f (trans (sym (cong inZ e)) o)
 
-  -- jumping: the label's zone
+  -- jumping (no prologue jumps): outside
   out-jump : ∀ p i ℓ t → fetch prog p ≡ just i → jumps-k (kind i) ℓ → find-label prog ℓ ≡ just t
-           → inZ (zone p) ≡ false → inZ (zone t) ≡ false
-  out-jump p i ℓ t f j fl o = trans (cong inZ (z-jump p i ℓ t f j fl)) o
+           → inZ (zone p) ≡ false → zone t ≡ z-out
+  out-jump p i ℓ t f j fl o = trans (z-jump p i ℓ t f j fl) (go (zone p) refl)
+    where
+      pro : ∀ {i′} → ProI prog zone cred p i′ → jumps-k (kind i′) ℓ → ⊥
+      pro (pro-entry _ _)   ()
+      pro (pro-room _)      ()
+      pro (pro-lroom _ _ _) ()
+      go : ∀ z → zone p ≡ z → zone p ≡ z-out
+      go z-out e = e
+      go z-pro e = ⊥-elim (pro (z-pro-i p i f e) j)
+      go z-in  e = t≢f (trans (sym (cong inZ e)) o)
 
   -- an entry is never past a prologue
   out-entry : ∀ p e b → fetch prog p ≡ just (instr-ctrl (c-entry e b)) → inZ (zone p) ≡ false
@@ -169,7 +187,7 @@ module Rules {prog : AbstractTrace} (C : PushCert prog) where
       go z-in  e = t≢f (trans (sym (cong inZ e)) o)
 
   -- the start runs in no push region
-  out-start : ∀ p b r → fetch prog p ≡ just (instr-ctrl (c-start b r)) → inZ (zone p) ≡ false
+  out-start : ∀ p b r → fetch prog p ≡ just (instr-ctrl (c-start b r)) → zone p ≡ z-out
   out-start p b r f = go (zone p) refl
     where
       pro : ∀ {i′} → ProI prog zone cred p i′ → i′ ≡ instr-ctrl (c-start b r) → ⊥
@@ -178,7 +196,7 @@ module Rules {prog : AbstractTrace} (C : PushCert prog) where
       pro (pro-lroom _ _ _) ()
       f≢t : false ≡ true → ∀ {A : Set} → A
       f≢t ()
-      go : ∀ z → zone p ≡ z → inZ (zone p) ≡ false
-      go z-out e = cong inZ e
+      go : ∀ z → zone p ≡ z → zone p ≡ z-out
+      go z-out e = e
       go z-pro e = ⊥-elim (pro (z-pro-i p _ f e) refl)
       go z-in  e = f≢t (proj₁ (z-in-i p _ f e))

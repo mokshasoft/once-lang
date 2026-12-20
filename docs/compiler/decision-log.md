@@ -31932,3 +31932,29 @@ The certificate is owed by name: `RunLow.PushCertOwed.low-push`, to be decided p
 
 No codegen change, no Spec change. Checks: `make agda` on PushZones, FlatCore.Budget, FlatCore.EventDispatch; the
 root `VCodeCorrect/X86-64` exit 0.
+
+### D839 — Plan 0.159 arm 2 B, step 3c-C3 (part 2): outside means "or a prologue of its own call"; the region invariant (2026-12-20)
+
+**`Budget.bg-out` becomes `OutZ`.** It is `oz-out` (zone out), or `oz-pro`: in a prologue, with the frame in force
+entered by a call (`by-call marks`). The region's chain must start at that call's frame. The flat `c-ret` faults
+unless its frame was entered by a call, so a return gets this from soundness; a pop has no such gate, so its frame's
+contiguity has to be known.
+
+The supplies:
+- `bg-call` takes `by-call (marks fs′) ≡ true` (`enter-call`'s `true ∷`).
+- `bg-entry` and `bg-room` take "marks kept".
+- Straight steps take `proShape? i ≡ false` (callers pass `refl`).
+- `SavedOK` rows return to `zone ≡ z-out`.
+- `PushZones.Rules.out-fall`/`out-jump`/`out-start` conclude `z-out`.
+
+**`FlatCore.PushRegion` (new): the region invariant `PBudget`.**
+- Started; the certificate; the pc in the region (`InR`: past or in a prologue).
+- Frontier + slots (`credAt`: `cred` past a prologue, 0 in one) ≤ frame base.
+- A `Chain` from the frame in force down: `ch-push`, a pushed word's frame one slot below the frame it saved;
+  `ch-call`, an in-region call, its return in `z-in` with frontier + slots (cred r) ≤ the frame it returns to;
+  `ch-base`, the call frame the region was entered in, over the main `SavedOK`.
+- `pop-view` and `ret-view` are what a pop and a return find; `chain-view` moves to a view with the same frontier
+  and limit.
+
+No codegen change, no Spec change. Checks: `make agda` on PushZones, FlatCore.Budget, FlatCore.EventDispatch,
+FlatCore.PushRegion; the root `VCodeCorrect/X86-64` exit 0 (PushRegion not yet in its cone).
