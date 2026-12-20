@@ -31796,3 +31796,15 @@ Read top-down from `EventDispatch.PushOwed.push-step` (the arch's `c-keep`, `c-p
 
 Per memory note "runtime bug → hiding assumption": the owed `push-step` hid item 3, and the narrowed cover is the
 tightening. No code in this entry; the plan's 3c lists the steps A–E.
+
+### D834 — Plan 0.159, arm 2 (tree-general) B, step 3c-A: the push cover allocates no cell (2026-12-20)
+
+D833's item 3, closed on the proof side. `Emit.Vop.VopShape.cellFree` (`valloc` false, else true) and
+`Check.Program.P.cvPush g = free ∧ bareAt ∧ allIF vopP g ∧ allIF cellFree g`. A push-mode function therefore allocates
+no cell, its frontier does not move, and its pushes (checked against the frontier, `top-room`) meet no cell checked
+against the limit. Updated users: `coveredP` (the third conjunct), `pushBare` (unchanged shape),
+`NoPush.regFramed-or`/`regFramed-cvP` (types), `Image.OfProgram.push-vop` (`∧-l` of the last pair). Tree-general's
+push loop holds no `valloc`, so its program stays covered. A program whose push-mode function allocates leaves the
+cover for the uncovered route. That is a narrowing, not a fix: the codegen question stays the user's (D833). No codegen
+change: the check decides the proof route only. MAlonzo is regenerated at the step end. No Spec change. Checks:
+`make agda` on Check.Program, Passes.Compiled, Image.OfProgram; the root `VCodeCorrect/X86-64` exit 0.

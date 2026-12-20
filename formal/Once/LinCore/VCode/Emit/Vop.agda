@@ -45,7 +45,7 @@ open import Once.LinCore.VCode.Compile.Slot using (slot)
 
 module Once.LinCore.VCode.Emit.Vop (fmt : TargetNum) {FS : FrameSemantics} where
 
-open import Once.LinCore.VCode.Syntax fmt using (module Step; module Machine; VFun; VIns; vop; vpush; vpop; vpushz; vkeep; vcallt; vtake; vgive; vbump; vbumpt; vfits; vroom; _⨾_)
+open import Once.LinCore.VCode.Syntax fmt using (module Step; module Machine; VFun; VIns; vop; vpush; vpop; vpushz; vkeep; vcallt; vtake; vgive; vbump; vbumpt; vfits; vroom; valloc; _⨾_)
 open import Once.LinCore.Core.Syntax fmt using (Sig; module Sig)
 import Once.LinCore.VCode.Emit.View
 import Once.LinCore.VCode.Compile.Emit
@@ -124,6 +124,13 @@ module VopShape (ldConst : ∀ {b} → Lit b → AbstractInstr) where
 
   vopP : VIns ℕ → Bool
   vopP i = vopS i Data.Bool.∨ vopI i
+
+  -- (D833) …and allocating no cell: the push mode checks its room against the frontier (`top-room`), a cell's room
+  -- check reads the limit, so a cell in a push-mode function could land on a pushed word
+  cellFree : VIns ℕ → Bool
+  cellFree (valloc d j) = false
+  {-# CATCHALL #-}
+  cellFree i            = true
 
   vopI⇒vopP : ∀ i → vopI i ≡ true → vopP i ≡ true
   vopI⇒vopP i e = trans (cong (vopS i Data.Bool.∨_) e) (Data.Bool.Properties.∨-zeroʳ (vopS i))

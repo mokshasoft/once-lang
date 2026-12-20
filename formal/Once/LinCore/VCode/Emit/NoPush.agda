@@ -33,7 +33,7 @@ import Once.LinCore.VCode.Emit.Vop
 module Covered (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : RegOps) where
   open Once.LinCore.VCode.Check.Soundness fmt using (allI; allIF)
   open Once.LinCore.VCode.Compile.Emit.Emit fmt ldConst k ro using (pushesV; pushesF)
-  open Once.LinCore.VCode.Emit.Vop.VopShape fmt {FS} ldConst using (vopI; vopP)
+  open Once.LinCore.VCode.Emit.Vop.VopShape fmt {FS} ldConst using (vopI; vopP; cellFree)
 
   private
     ∧-l : ∀ a {b} → (a ∧ b) ≡ true → a ≡ true
@@ -90,13 +90,13 @@ module Covered (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : R
   ∧-tail {true} q = q
 
   regFramed-or : ∀ H (free : EntryId → Bool) f x → allIF vopI f ≡ x
-               → (x ∨ (free (VFun.name f) ∧ Once.LinCore.VCode.Compile.Emit.EmitAt.bareAt fmt ldConst k ro H f ∧ allIF vopP f)) ≡ true
+               → (x ∨ (free (VFun.name f) ∧ Once.LinCore.VCode.Compile.Emit.EmitAt.bareAt fmt ldConst k ro H f ∧ allIF vopP f ∧ allIF cellFree f)) ≡ true
                → Once.LinCore.VCode.Compile.Emit.EmitAt.regFramed fmt ldConst k ro H f ≡ false
   regFramed-or H free f true  e _ = regFramed-no H f e
   regFramed-or H free f false e r = not-bare {Once.LinCore.VCode.Compile.Emit.Emit.pushesF fmt ldConst k ro f} (∧-tail {free (VFun.name f)} r)
 
   regFramed-cvP : ∀ H (free : EntryId → Bool) f
-                → (allIF vopI f ∨ (free (VFun.name f) ∧ Once.LinCore.VCode.Compile.Emit.EmitAt.bareAt fmt ldConst k ro H f ∧ allIF vopP f)) ≡ true
+                → (allIF vopI f ∨ (free (VFun.name f) ∧ Once.LinCore.VCode.Compile.Emit.EmitAt.bareAt fmt ldConst k ro H f ∧ allIF vopP f ∧ allIF cellFree f)) ≡ true
                 → Once.LinCore.VCode.Compile.Emit.EmitAt.regFramed fmt ldConst k ro H f ≡ false
   regFramed-cvP H free f q = regFramed-or H free f (allIF vopI f) refl q
 

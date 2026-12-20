@@ -145,7 +145,7 @@ module P (ldConst : ∀ {b} → Lit b → AbstractInstr) (ld : LdC ldConst) (k :
     push-part refl c = c
 
     push-vop : ∀ g → cvPush g ≡ true → allIF vopP g ≡ true
-    push-vop g c = ∧-r {Once.LinCore.VCode.Compile.Emit.EmitAt.bareAt (fs-numerics FS) ldConst k ro H g} (∧-r {free (VFun.name g)} c)
+    push-vop g c = ∧-l {allIF vopP g} (∧-r {Once.LinCore.VCode.Compile.Emit.EmitAt.bareAt (fs-numerics FS) ldConst k ro H g} (∧-r {free (VFun.name g)} c))
 
     push-free : ∀ g → cvPush g ≡ true → free (VFun.name g) ≡ true
     push-free g c = ∧-l {free (VFun.name g)} c
