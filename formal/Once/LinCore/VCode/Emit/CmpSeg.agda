@@ -168,4 +168,4 @@ module CmpSegJ (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ �
 
     -- ★ the segment at the relation
     out : CmpOut P (vstate frm bl (vop s as (a ∷ []) ⨾ vnz t a′ ⨾ brt t′ l₀ a₀ l₁ a₁) e m st) frm bl st fs t a′ t′ l₀ a₀ l₁ a₁ (CJ.Run.lab {P} Rn)
-    out = StepCmp.out L (Live.place L) (CE.noMem P) o pre r x (CC.ofRun P Rn E g) oq co oe g pw X deadA deadT
+    out = StepCmp.out L (Live.place L) (CE.noMem P) o pre r x (CC.ofRun P Rn E g) oq co oe g pw X deadA deadT (λ g′ → refl)

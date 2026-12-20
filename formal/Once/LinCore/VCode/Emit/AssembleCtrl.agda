@@ -42,9 +42,10 @@ import Once.LinCore.VCode.Compile.Emit
 import Once.LinCore.VCode.Emit.Jump
 open import Once.LinCore.VCode.Syntax fmt using (VFun; VIns; vmov; vld; vaddr; valloc; vfree; vfreec; vlit; vtag; vcode; vnz)
 open import Once.LinCore.VCode.Emit.Straight {FS} using (runS)
-open import Once.LinCore.VCode.Emit.Joint fmt {FS} using (Keeps; runS-keeps)
+open import Once.LinCore.VCode.Emit.Joint fmt {FS} using (Keeps; runS-keeps; pushedB)
 open import Once.LinCore.VCode.Emit.Frames {FS} using (OkRun; OkBRun; Free; FreeB; runS-other; runS-slot; runS-saved; runS-fret)
 open import Once.CCC.Machine.SavedFrames {FS} using (savedOf)
+open import Once.LinCore.VCode.Emit.PushedStack fmt {FS} using (module VStack)
 open import Once.LinCore.VCode.Emit.Return fmt {FS} using (keeps-cur)
 open import Once.LinCore.VCode.Emit.SuspendedCallers fmt {FS} using (module Calls)
 open import Once.LinCore.VCode.Emit.RegsKept {FS} using (kept-refl)
@@ -106,6 +107,7 @@ open import Once.LinCore.VCode.Syntax fmt using (VBlock; module VBlock; jmp)
 
 module AssembleJmp (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → ℕ) (VP : List (VFun ℕ)) (k : ℕ) (ro : RegOps) (H : Once.Spec.Name.CanonicalName → ℕ) (image : AbstractTrace) where
   open Assemble ldConst fr VP k ro H image
+  open VStack ldConst using (Keep0)
   open Step {FS} {ℕ} Data.Nat._≟_ ldConst using (Mem; Env; gets)
   open Machine {FS} {ℕ} Data.Nat._≟_ ldConst fr using (VState; vstate; module VState; stepS; blockAt)
   open Calls ldConst fr VP k ro H image using (FunP; module FunP; Frames; keepsA; frames-straight; RetOK)
@@ -122,9 +124,37 @@ module AssembleJmp (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun �
   -- the frames: what a branch, or a jump's moves, keeps
   frames-kept : ∀ P st → CBK.Kept P (Frames (FunP.B P) (keepsA P) (FunP.h P) st)
   frames-kept P st = record
-    { k-run = λ t fs₀ K F FB b fr₀ → frames-run t K b (free-run t F fs₀) (freeB-run (FunP.B P) t FB fs₀) fr₀
+    { k-run = λ t fs₀ K F FB N b fr₀ → frames-run t K b (free-run t F fs₀) (freeB-run (FunP.B P) t FB fs₀) fr₀
     ; k-pc  = λ fs₀ n fr₀ → frames-straight (kept-refl (FunP.h P) (LocState.regs (FlatMachine.FlatState.floc fs₀))) refl refl refl (other-refl _ (FlatMachine.FlatState.floc fs₀)) refl fr₀
     ; k-flt = λ fs₀ fr₀ → frames-straight (kept-refl (FunP.h P) (LocState.regs (FlatMachine.FlatState.floc fs₀))) refl refl refl (other-refl _ (FlatMachine.FlatState.floc fs₀)) refl fr₀ }
+
+  -- (plan 0.159 arm 2) the saved frames kept, and, the function bare, the stack's slot 0 (`FK`)
+  FKc : FunP → FlatState → FlatState → Set
+  FKc P fs fs′ = (savedOf (FlatMachine.FlatState.falloc fs′) ≡ savedOf (FlatMachine.FlatState.falloc fs)) × (FunP.FR P ≡ 0 → FK fs fs′)
+
+  fkc-kept : ∀ P fs → CBK.Kept P (FKc P fs)
+  fkc-kept P fs = record
+    { k-run = λ t fs₀ K F FB N b q → trans (runS-saved t fs₀) (proj₁ q) , λ z → fk-trans (proj₂ q z) (fk-run P t fs₀ z K N b)
+    ; k-pc  = λ fs₀ n q → proj₁ q , λ z → fk-trans (proj₂ q z) (fk refl refl (λ _ → refl))
+    ; k-flt = λ fs₀ q → proj₁ q , λ z → fk-trans (proj₂ q z) (fk refl refl (λ _ → refl)) }
+
+  fkc-refl : ∀ P fs → FKc P fs fs
+  fkc-refl P fs = refl , λ _ → fk-refl fs
+
+  -- two kept facts at once
+  kept-× : ∀ P {Q₁ Q₂ : FlatState → Set} → CBK.Kept P Q₁ → CBK.Kept P Q₂ → CBK.Kept P (λ x → Q₁ x × Q₂ x)
+  kept-× P K₁ K₂ = record
+    { k-run = λ t fs₀ K F FB N b q → CBK.Kept.k-run {P} K₁ t fs₀ K F FB N b (proj₁ q) , CBK.Kept.k-run {P} K₂ t fs₀ K F FB N b (proj₂ q)
+    ; k-pc  = λ fs₀ n q → CBK.Kept.k-pc {P} K₁ fs₀ n (proj₁ q) , CBK.Kept.k-pc {P} K₂ fs₀ n (proj₂ q)
+    ; k-flt = λ fs₀ q → CBK.Kept.k-flt {P} K₁ fs₀ (proj₁ q) , CBK.Kept.k-flt {P} K₂ fs₀ (proj₂ q) }
+
+  -- under a pushed top the function is bare: the stack kept on both sides
+  kept-of : ∀ {σ fs σ′ fs′} (L : Live σ fs) → FKc (Live.P L) fs fs′ → Keep0 (VState.vmem σ) (VState.vmem σ′) → pushedB fs′ ≡ true → Kept0 σ fs σ′ fs′
+  kept-of {σ} {fs} {σ′} {fs′} L q kv p = kept0 (proj₂ q (fr0-of L fs′ (proj₁ q) p)) kv
+
+  -- a step that only moves the VCode memory to its state's: the stack kept
+  vk-eq : ∀ {σ₀ X : VState} → stepS VP σ₀ ≡ X → Keep0 (VState.vmem σ₀) (VState.vmem X) → Keep0 (VState.vmem σ₀) (VState.vmem (stepS VP σ₀))
+  vk-eq {σ₀} {X} q kx g = trans (cong (λ x → LocState.stackMem (Step.Mem.loc (VState.vmem x)) g 0) q) (kx g)
 
   -- ★ the jump: its joint (hypotheses: the target block, its arity, the buffer's size), the frames kept
   step-jmp : ∀ {l as frm bl e m st fs b} (L : Live (vstate frm bl (jmp l as) e m st) fs)
@@ -135,6 +165,7 @@ module AssembleJmp (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun �
   step-jmp {l} {as} {frm} {bl} {e} {m} {st} {fs} {b} L bq BA lp lb bp =
     proj₁ J , proj₁ (proj₂ J) , proj₁ (proj₂ (proj₂ J))
     , lift L (proj₁ (proj₂ (proj₂ (proj₂ J)))) (subst (λ st₀ → Frames (FunP.B P) (keepsA P) (FunP.h P) st₀ (proj₁ (proj₂ J))) (sym sq) F₃) fq (stays L tt tt)
+           (kept-of L FK₃ (vk-eq {σ} s-eq (λ g → refl)))
     , proj₁ (proj₂ (proj₂ (proj₂ (proj₂ J))))
     where
       P = Live.P L
@@ -152,12 +183,16 @@ module AssembleJmp (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun �
       F₃ : Frames (FunP.B P) (keepsA P) (FunP.h P) st (proj₁ (proj₂ J))
       F₃ = subst (Frames (FunP.B P) (keepsA P) (FunP.h P) st) (sym (proj₂ (proj₂ (proj₂ (proj₂ (proj₂ J))))))
                  (CBK.Kept.k-pc {P} (frames-kept P st) _ _ (CBK.moves-kept P (frames-kept P st) bp l as fs lb (++⁻ˡ (CE.movesTo P (FunP.ps P) l as) (CJ.Run.bel {P} Rn)) (Live.frames L)))
+      FK₃ : FKc P fs (proj₁ (proj₂ J))
+      FK₃ = subst (FKc P fs) (sym (proj₂ (proj₂ (proj₂ (proj₂ (proj₂ J))))))
+                 (CBK.Kept.k-pc {P} (fkc-kept P fs) _ _ (CBK.moves-kept P (fkc-kept P fs) bp l as fs lb (++⁻ˡ (CE.movesTo P (FunP.ps P) l as) (CJ.Run.bel {P} Rn)) (fkc-refl P fs)))
 
 -- ★ brt in the relation
 open import Once.LinCore.VCode.Syntax fmt using (brt; leave)
 
 module AssembleBrt (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → ℕ) (VP : List (VFun ℕ)) (k : ℕ) (ro : RegOps) (H : Once.Spec.Name.CanonicalName → ℕ) (image : AbstractTrace) where
   open Assemble ldConst fr VP k ro H image
+  open VStack ldConst using (Keep0)
   open Step {FS} {ℕ} Data.Nat._≟_ ldConst using (Mem; Env; gets; use)
   open Machine {FS} {ℕ} Data.Nat._≟_ ldConst fr using (VState; vstate; module VState; stepS; jumpS; faultS; blockAt)
   open Calls ldConst fr VP k ro H image using (FunP; module FunP; Frames; keepsA; frames-straight; RetOK)
@@ -166,7 +201,7 @@ module AssembleBrt (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun �
     module CB (P : FunP) = JointBrt ldConst fr VP k ro (FunP.B P) (FunP.owner P) (FunP.fb P) (FunP.col P) (FunP.us P) (FunP.LI P) (FunP.Pm P) (FunP.ps P) (FunP.nb P) image (FunP.FR P) (FunP.Bl P) (FunP.gpfit P) (FunP.slfit P) (FunP.bufit P)
   module CBK (P : FunP) = JointBrK ldConst fr VP k ro (FunP.B P) (FunP.owner P) (FunP.fb P) (FunP.col P) (FunP.us P) (FunP.LI P) (FunP.Pm P) (FunP.ps P) (FunP.nb P) image (FunP.FR P) (FunP.Bl P) (FunP.gpfit P) (FunP.slfit P) (FunP.bufit P)
 
-  open AssembleJmp ldConst fr VP k ro H image using (frames-kept)
+  open AssembleJmp ldConst fr VP k ro H image using (frames-kept; FKc; fkc-kept; fkc-refl; kept-×; kept-of; vk-eq)
 
   -- the frame and the stack kept
   SF : VState → VState → Set
@@ -179,6 +214,15 @@ module AssembleBrt (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun �
   jump-SF : ∀ σ l as → SF σ (jumpS σ l as)
   jump-SF σ l as = maybe-SF {σ} _ (faultS σ) (blockAt (VState.blocks σ) l) (λ b → maybe-SF {σ} _ (faultS σ) (gets (VState.env σ) as) (λ ws → refl , refl) (refl , refl)) (refl , refl)
 
+  -- (plan 0.159 arm 2) a jump's memory: kept, or faulted
+  jump-k0 : ∀ σ l as → Keep0 (VState.vmem σ) (VState.vmem (jumpS σ l as))
+  jump-k0 σ l as = mk (blockAt (VState.blocks σ) l) (λ b → mk (gets (VState.env σ) as) (λ ws g → refl) (λ g → refl)) (λ g → refl)
+    where
+      mk : ∀ {A : Set} {f : A → VState} {d} mx → (∀ a → Keep0 (VState.vmem σ) (VState.vmem (f a))) → Keep0 (VState.vmem σ) (VState.vmem d)
+         → Keep0 (VState.vmem σ) (VState.vmem (maybe′ f d mx))
+      mk (just a) fa sd = fa a
+      mk nothing  fa sd = sd
+
   -- ★ the branch: its joint (hypotheses: its own label found, the arms' targets, a buffer), the frames kept
   step-brt : ∀ {t l₀ a₀ l₁ a₁ frm bl e m st fs} (L : Live (vstate frm bl (brt t l₀ a₀ l₁ a₁) e m st) fs)
            → (∀ p → FlatMachine.fetch {FS} image p ≡ just (instr-ctrl (c-label (CE.lab (Live.P L) (CJ.Run.lab {Live.P L} (Live.run L)))))
@@ -188,14 +232,14 @@ module AssembleBrt (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun �
              → Rel (stepS VP (vstate frm bl (brt t l₀ a₀ l₁ a₁) e m st)) fs′ × 1 ≤ chain-ctrls ch
   step-brt {t} {l₀} {a₀} {l₁} {a₁} {frm} {bl} {e} {m} {st} {fs} L fl A₀ A₁ bp =
     proj₁ J , proj₁ (proj₂ J) , proj₁ (proj₂ (proj₂ J))
-    , lift L (proj₁ (proj₂ (proj₂ (proj₂ J)))) (subst (λ st₀ → Frames (FunP.B P) (keepsA P) (FunP.h P) st₀ (proj₁ (proj₂ J))) (sym (proj₂ sf)) (proj₂ (proj₂ (proj₂ (proj₂ (proj₂ J))))))
-           (proj₁ sf) (stays L tt tt)
+    , lift L (proj₁ (proj₂ (proj₂ (proj₂ J)))) (subst (λ st₀ → Frames (FunP.B P) (keepsA P) (FunP.h P) st₀ (proj₁ (proj₂ J))) (sym (proj₂ sf)) (proj₁ (proj₂ (proj₂ (proj₂ (proj₂ (proj₂ J)))))))
+           (proj₁ sf) (stays L tt tt) (kept-of L (proj₂ (proj₂ (proj₂ (proj₂ (proj₂ (proj₂ J)))))) vk)
     , proj₁ (proj₂ (proj₂ (proj₂ (proj₂ J))))
     where
       P = Live.P L
       Rn = Live.run L
       σ = vstate frm bl (brt t l₀ a₀ l₁ a₁) e m st
-      J = CB.joint-brt P t l₀ a₀ l₁ a₁ frm bl e m st fs Rn fl A₀ A₁ (frames-kept P st) (Live.frames L) bp
+      J = CB.joint-brt P t l₀ a₀ l₁ a₁ frm bl e m st fs Rn fl A₀ A₁ (kept-× P (frames-kept P st) (fkc-kept P fs)) (Live.frames L , fkc-refl P fs) bp
       K : Bool → VState
       K z = if z then jumpS σ l₀ a₀ else jumpS σ l₁ a₁
       kz : ∀ z → SF σ (K z)
@@ -205,6 +249,18 @@ module AssembleBrt (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun �
       sf₀ = maybe-SF {σ} _ _ (e t) (λ x → maybe-SF {σ} K (faultS σ) (FlatMachine.tag-test {FS} (just x)) kz (refl , refl)) (refl , refl)
       sf : SF σ (stepS VP σ)
       sf = subst (SF σ) (sym (CJ.step-eq P {σ} refl (CJ.vm-runs P Rn))) sf₀
+      -- (plan 0.159 arm 2) the memory: kept, or faulted
+      VK : VState → Set
+      VK σ′ = Keep0 m (VState.vmem σ′)
+      maybe-VK : ∀ {A : Set} (f : A → VState) d mx → (∀ a → VK (f a)) → VK d → VK (maybe′ f d mx)
+      maybe-VK f d (just a) fa sd = fa a
+      maybe-VK f d nothing  fa sd = sd
+      kvz : ∀ z → VK (K z)
+      kvz true  = jump-k0 σ l₀ a₀
+      kvz false = jump-k0 σ l₁ a₁
+      vk : Keep0 m (VState.vmem (stepS VP σ))
+      vk = vk-eq {σ} {use e t m (λ x → maybe′ K (faultS σ) (FlatMachine.tag-test {FS} (just x))) (λ m′ → record σ { vmem = m′ })} (CJ.step-eq P {σ} refl (CJ.vm-runs P Rn))
+             (maybe-VK _ _ (e t) (λ x → maybe-VK K (faultS σ) (FlatMachine.tag-test {FS} (just x)) kvz (λ g → refl)) (λ g → refl))
 
   -- ★ leave: both halt, having left
   step-leave : ∀ {frm bl e m st fs} (L : Live (vstate frm bl leave e m st) fs)
@@ -215,7 +271,7 @@ module AssembleBrt (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun �
     , lift L (proj₁ (proj₂ (proj₂ (proj₂ J))))
            (subst (λ st₀ → Frames (FunP.B P) (keepsA P) (FunP.h P) st₀ (proj₁ (proj₂ J))) (sym (proj₂ sf))
                   (frames-straight (kept-refl (FunP.h P) (LocState.regs (FlatMachine.FlatState.floc fs))) refl refl refl (other-refl _ (FlatMachine.FlatState.floc fs)) refl (Live.frames L)))
-           (proj₁ sf) (stays L tt tt)
+           (proj₁ sf) (stays L tt tt) (λ _ → kept0 (fk refl refl (λ _ → refl)) (vk-eq {σ} {record σ { vmem = record m { loc = record (Mem.loc m) { halted = true ; left = true } } }} (CJ.step-eq P {σ} refl (CJ.vm-runs P Rn)) (λ g → refl)))
     , proj₂ (proj₂ (proj₂ (proj₂ J)))
     where
       P = Live.P L
@@ -234,6 +290,7 @@ open import Once.LinCore.VCode.Syntax fmt using (ret)
 
 module AssembleRet (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → ℕ) (VP : List (VFun ℕ)) (k : ℕ) (ro : RegOps) (H : Once.Spec.Name.CanonicalName → ℕ) (image : AbstractTrace) where
   open Assemble ldConst fr VP k ro H image
+  open VStack ldConst using (Keep0)
   open Step {FS} {ℕ} Data.Nat._≟_ ldConst using (Mem; Env; gets)
   open Machine {FS} {ℕ} Data.Nat._≟_ ldConst fr using (VState; vstate; module VState; stepS; Susp; module Susp)
   open Calls ldConst fr VP k ro H image using (FunP; module FunP; Frames; keepsA; module Top; chain-inv; module SavedAt; RetOK; PushedTop)
@@ -260,8 +317,9 @@ module AssembleRet (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun �
     proj₁ J , proj₁ (proj₂ J) , proj₁ (proj₂ (proj₂ J))
     , inj₁ (subst (λ σ₀ → Live σ₀ (proj₁ (proj₂ J))) (sym v-eq)
              record { P = P′ ; run = proj₁ (proj₂ R) ; frames = proj₁ (proj₂ (proj₂ R)) ; frm = SavedAt.fr-eq (Top.saved T)
-                    ; place = SavedAt.sblk (Top.saved T) , SavedAt.spos (Top.saved T) ; own = SavedAt.sown (Top.saved T) ; rok = Top.rok T })
-    , proj₂ (proj₂ (proj₂ R))
+                    ; place = SavedAt.sblk (Top.saved T) , SavedAt.spos (Top.saved T) ; own = SavedAt.sown (Top.saved T) ; rok = Top.rok T
+                    ; vstk = vstk-none (proj₁ (proj₂ (proj₂ (proj₂ R)))) })
+    , proj₂ (proj₂ (proj₂ (proj₂ R)))
     where
       P = Live.P L
       Rn = Live.run L
@@ -308,6 +366,7 @@ open import Data.Nat using (_∸_)
 
 module AssembleCall (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → ℕ) (VP : List (VFun ℕ)) (k : ℕ) (ro : RegOps) (H : Once.Spec.Name.CanonicalName → ℕ) (image : AbstractTrace) where
   open Assemble ldConst fr VP k ro H image
+  open VStack ldConst using (Keep0)
   open Step {FS} {ℕ} Data.Nat._≟_ ldConst using (Mem; mem; module Mem; Env; gets)
   open Machine {FS} {ℕ} Data.Nat._≟_ ldConst fr using (VState; vstate; module VState; stepS; susp)
   open Calls ldConst fr VP k ro H image using (FunP; module FunP; Frames; keepsA; RetOK; Across; OwnP)
@@ -352,8 +411,9 @@ module AssembleCall (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun �
     , inj₁ (subst (λ σ₀ → Live σ₀ (proj₁ (proj₂ J))) (sym (proj₁ R))
              record { P = Callee.P Ce ; run = proj₁ (proj₂ R) ; frames = proj₁ (proj₂ (proj₂ R)) ; frm = Callee.frF Ce
                     ; place = proj₁ (entered P Ce {frm} {bl} {e} {c} {rs} {m} {st}) ; own = proj₂ (entered P Ce {frm} {bl} {e} {c} {rs} {m} {st})
-                    ; rok = subst (λ G → RetOK G (susp frm bl e c rs ∷ st)) (sym (Callee.fnF Ce)) (Callee.rets Ce) })
-    , proj₂ (proj₂ (proj₂ R))
+                    ; rok = subst (λ G → RetOK G (susp frm bl e c rs ∷ st)) (sym (Callee.fnF Ce)) (Callee.rets Ce)
+                    ; vstk = vstk-none (proj₁ (proj₂ (proj₂ (proj₂ R)))) })
+    , proj₂ (proj₂ (proj₂ (proj₂ R)))
     where
       P = Live.P L
       Rn = Live.run L
@@ -378,8 +438,9 @@ module AssembleCall (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun �
     , inj₁ (subst (λ σ₀ → Live σ₀ (proj₁ (proj₂ J))) (sym (proj₁ R))
              record { P = Callee.P Ce ; run = proj₁ (proj₂ R) ; frames = proj₁ (proj₂ (proj₂ R)) ; frm = Callee.frF Ce
                     ; place = proj₁ (entered P Ce {frm} {bl} {e} {c} {rs} {m} {st}) ; own = proj₂ (entered P Ce {frm} {bl} {e} {c} {rs} {m} {st})
-                    ; rok = subst (λ G → RetOK G (susp frm bl e c rs ∷ st)) (sym (Callee.fnF Ce)) (Callee.rets Ce) })
-    , proj₂ (proj₂ (proj₂ R))
+                    ; rok = subst (λ G → RetOK G (susp frm bl e c rs ∷ st)) (sym (Callee.fnF Ce)) (Callee.rets Ce)
+                    ; vstk = vstk-none (proj₁ (proj₂ (proj₂ (proj₂ R)))) })
+    , proj₂ (proj₂ (proj₂ (proj₂ R)))
     where
       P = Live.P L
       Rn = Live.run L

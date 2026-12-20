@@ -31662,3 +31662,27 @@ saved-frames plumbing are removed (the fact is `Run.slots`' `bare`). Owed unchan
 no Spec change. Checks: `make agda` on Joint, Vop, Jump, BranchAny, CmpBranch, CompareTag, TagJump, FusedLoad, Branch,
 LoadBranch, CmpLit, SuspendedCallers, Return, Enter, Assemble, AssembleCtrl, the Assemble* modules, FusedTag, Start,
 and `VCodeCorrect/X86-64` exit 0.
+
+### D827 — Plan 0.159, arm 2 (tree-general) B, step 3b-ii: the pushed words in the relation (`Assemble.Live.vstk`) (2026-12-20)
+
+Downward from D826: a bare function's pushed words sit in slot 0 of its pushed frames, in both memories, and `MemRel`
+says nothing of the stack (`Pub (AtStack …) = ⊥`), so `vpop` would read a word the relation does not hold.
+`Live.vstk : VStk σ fs` (a record, so its states are inferred): at every frame `PushedIn` the top — the frames pushed
+since the last call's mark (`SuspendedCallers.PushedIn` now stops at a call's mark, aligned with `Flat.by-push`;
+`pushed-in-top`: a frame pushed means the top is pushed; `SlotsSaved.bare` becomes `unp : ¬ PushedTop`) — slot 0 of
+the VCode memory is the flat one's. `lift` takes `pushedB fs′ ≡ true → Kept0 σ fs σ′ fs′`: the flat steps keep the
+current frame, the saved frames and slot 0 of every frame (`FK`, composed by `fk-trans`), the VCode step slot 0 of
+every frame (`PushedStack.Keep0`). Under a pushed top the function is bare (`fr0-of`, from `SlotsOK.bare`), so its
+code is frameless (`Fl`): `Frames.fl-free`/`fl-freeB` (no slot, no SigOp; a pointer store excluded by `NoPtrStore`)
+give `Free`/`FreeB 0`, and `stack-kept-run` slot 0 of every frame (`runS-slot` at the current frame, `runS-other` at
+the rest). The pointer store `vst` keeps slot 0 by NS on both sides (`StoreOk.vst-both` over any slot; `vst-k0` by
+`run-k0-at`); the buffer SigOp never runs bare (`vop-bf`: its buffer is framed); the register and fused SigOps are word
+SigOps (`Op.reg-word`, `vop-k0`), the literal a load (`LitStep.k0`), `vnz` `fk-nz`. The branch joints carry the fact
+through `BranchAny.Kept` (now handing `All NoPtrStore` to `k-run`: `toBuf-nps`, `fromBuf-nps`, the moves by
+`movesL-to`, `BrIn.pN`) as a second `Kept` (`AssembleCtrl.fkc-kept`, `kept-×`); the cmp and tag segments, whose
+`Live` sits at a variable state (D700), take `k₀ : Keep0 m₀ m` (refl, or the literal's `k0`). The new tops of a call,
+a return and the start are unpushed (`vstk-none`): a callee under `enter-call`'s mark (`Enter.call-tail` returns it
+from `EnterKeep.alloc`), a caller by `SlotsSaved.unp` (`Return.caller-back` returns it), the start under no mark. No
+codegen change, no Spec change. Checks: `make agda` on Frames, PushedStack, ParamsIn, Return, BranchAny, Branch,
+CmpBranch, LoadBranch, TagJump, Enter, Assemble, AssembleCtrl, AssembleTag, AssembleWords, AssembleLit, AssembleCmp,
+AssembleLoadBranch, CmpSeg, CmpSegLit, FusedTag, Start, and `VCodeCorrect/X86-64` exit 0.

@@ -788,9 +788,10 @@ module JointCall (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ 
                → flat-exec-instr callI image fsB ≡ do-call-at (just (Callee.j Ce)) fsB)
             → Σ ℕ λ M → Σ FlatState λ fs′ → Σ (FlatSteps image M fs₀ fs′) λ ch
               → CJ.Run (Callee.P Ce) (called Ce frm bl e c rs mX st) fs′ × Frames (FunP.B (Callee.P Ce)) (keepsA (Callee.P Ce)) (FunP.h (Callee.P Ce)) (susp frm bl e c rs ∷ st) fs′
-                × 1 ≤ chain-ctrls ch
+                × (pushedB fs′ ≡ true → ⊥) × 1 ≤ chain-ctrls ch
   call-tail i as rs c frm bl e m st fs {ws} Rn Fr dI cp ua g fq la pl rk {q} Ce xc₀ hle₀ mX fs₀ callI fc ab₀ R₀ h₀ hnsX alE fretE stE rdE b qb at₁ bel₁ fall₁ exe =
-    Flat.e-M FA + proj₁ EC , fsP , chain , proj₁ (proj₂ (proj₂ (proj₂ (proj₂ EC)))) , frames′ , ctl
+    Flat.e-M FA + proj₁ EC , fsP , chain , proj₁ (proj₂ (proj₂ (proj₂ (proj₂ EC)))) , frames′
+    , (λ q → t≢f (trans (sym q) (cong (λ a → by-push (AllocState.saved-frames a) (AllocState.marks a)) (EnterKeep.alloc K)))) , ctl
     where
       sp = susp frm bl e c rs
       al = falloc fs
@@ -904,7 +905,7 @@ module JointCall (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ 
                (subst (λ rr → Chain (cur al) B (keepsA Pc) (FunP.h Pc) st (savedOf al) rr fsP) (sym (trans (Passed.rets PS) fretE))
                  (chain-keep abP eb ea Fr))
       frames′ : Frames (FunP.B (Callee.P Ce)) (keepsA (Callee.P Ce)) (FunP.h (Callee.P Ce)) (sp ∷ st) fsP
-      frames′ = frames-in Ce K hle saved rk (slotsSaved (λ _ → sl-al) (λ pt → ⊥-elim (np₀ (subst (λ q′ → PushedTop (savedOf q′)) (trans eBal alE) pt)))) rest
+      frames′ = frames-in Ce K hle saved rk (slotsSaved (λ _ → sl-al) (λ pt → np₀ (subst (λ q′ → PushedTop (savedOf q′)) (trans eBal alE) pt))) rest
       chain = FlatSteps-++ (Flat.e-chain FA) chP
       ctl : 1 ≤ chain-ctrls chain
       ctl = subst (1 ≤_) (sym (chain-ctrls-++ (Flat.e-chain FA) chP))
@@ -922,7 +923,7 @@ module JointCall (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ 
              → Σ ℕ λ M → Σ FlatState λ fs′ → Σ (FlatSteps image M fs fs′) λ ch
                → stepS VP (vstate frm bl (vcall fn as rs ⨾ c) e m st) ≡ called Ce frm bl e c rs m st
                  × CJ.Run (Callee.P Ce) (called Ce frm bl e c rs m st) fs′ × Frames (FunP.B (Callee.P Ce)) (keepsA (Callee.P Ce)) (FunP.h (Callee.P Ce)) (susp frm bl e c rs ∷ st) fs′
-                 × 1 ≤ chain-ctrls ch
+                 × (pushedB fs′ ≡ true → ⊥) × 1 ≤ chain-ctrls ch
   joint-call fn as rs c frm bl e m st fs {ws} Rn Fr g fq la pl xc rk Ce =
     proj₁ T , proj₁ (proj₂ T) , proj₁ (proj₂ (proj₂ T)) , v-eq , proj₂ (proj₂ (proj₂ T))
     where
@@ -1007,10 +1008,10 @@ module JointCall (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ 
                 Σ ℕ λ M → Σ FlatState λ fs′ → Σ (FlatSteps image M fs fs′) λ ch
                 → stepS VP (vstate frm bl (vcallc x w as rs ⨾ c) e m st) ≡ called Ce frm bl e c rs m₁ st
                   × CJ.Run (Callee.P Ce) (called Ce frm bl e c rs m₁ st) fs′ × Frames (FunP.B (Callee.P Ce)) (keepsA (Callee.P Ce)) (FunP.h (Callee.P Ce)) (susp frm bl e c rs ∷ st) fs′
-                  × 1 ≤ chain-ctrls ch
+                  × (pushedB fs′ ≡ true → ⊥) × 1 ≤ chain-ctrls ch
   joint-callc x w as rs c frm bl e m st fs {ws} {hl} {ℓ} Rn Fr ex w1 cw ib g fq la pl xc rk Ce =
     Flat.e-M F₀ + (1 + proj₁ T) , proj₁ (proj₂ T) , chain , v-eq , proj₁ (proj₂ (proj₂ (proj₂ T))) , proj₁ (proj₂ (proj₂ (proj₂ (proj₂ T))))
-    , ctl
+    , proj₁ (proj₂ (proj₂ (proj₂ (proj₂ (proj₂ T))))) , ctl
     where
       p = SV-Ptr (AtDynamic hl)
       rgm = LocState.regs (Mem.loc m)
@@ -1132,5 +1133,5 @@ module JointCall (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ 
       ctl : 1 ≤ chain-ctrls chain
       ctl = subst (1 ≤_) (sym (chain-ctrls-++ (subst (λ z → FlatSteps image (Flat.e-M F₀) fs z) eqT (Flat.e-chain F₀)) (FlatSteps-++ ch₄ (proj₁ (proj₂ (proj₂ T))))))
               (Data.Nat.Properties.≤-trans
-                (subst (1 ≤_) (sym (chain-ctrls-++ ch₄ (proj₁ (proj₂ (proj₂ T))))) (proj₂ (proj₂ (proj₂ (proj₂ (proj₂ T))))))
+                (subst (1 ≤_) (sym (chain-ctrls-++ ch₄ (proj₁ (proj₂ (proj₂ T))))) (proj₂ (proj₂ (proj₂ (proj₂ (proj₂ (proj₂ T)))))))
                 (Data.Nat.Properties.m≤n+m _ _))

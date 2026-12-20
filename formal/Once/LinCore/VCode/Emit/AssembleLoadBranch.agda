@@ -29,6 +29,7 @@ open import Once.LinCore.VCode.Compile.Alloc fmt using (memN; none; module Walk)
 open import Once.LinCore.VCode.Emit.SuspendedCallers fmt {FS} using (module Calls)
 open import Once.LinCore.VCode.Emit.Assemble fmt {FS} using (module Assemble)
 open import Once.LinCore.VCode.Emit.AssembleCtrl fmt {FS} using (module AssembleJmp; module AssembleBrt)
+open import Once.LinCore.VCode.Emit.PushedStack fmt {FS} using (module VStack)
 open import Once.LinCore.VCode.Emit.LoadBranch fmt {FS} using (module JointLdBr)
 open import Once.LinCore.VCode.Emit.BranchAny fmt {FS} using (module JointBrK)
 open import Once.CCC.Codegen.FlatStepLemmas using (module FlatStepsAPI)
@@ -39,8 +40,9 @@ open FlatMachine {FS} using (FlatState; tag-test; fetch; find-label)
 
 module AssembleLdBrJ (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → ℕ) (VP : List (VFun ℕ)) (k : ℕ) (ro : RegOps) (H : Once.Spec.Name.CanonicalName → ℕ) (image : AbstractTrace) where
   open Assemble ldConst fr VP k ro H image using (Live; module Live; Rel; lift; AtO; stayO; module CJ; module CE; module CFu)
-  open AssembleJmp ldConst fr VP k ro H image using (frames-kept)
-  open AssembleBrt ldConst fr VP k ro H image using (SF; maybe-SF; jump-SF)
+  open AssembleJmp ldConst fr VP k ro H image using (frames-kept; FKc; fkc-kept; fkc-refl; kept-×; kept-of; vk-eq)
+  open AssembleBrt ldConst fr VP k ro H image using (SF; maybe-SF; jump-SF; jump-k0)
+  open VStack ldConst using (Keep0; keep0-trans)
   open Machine {FS} {ℕ} Data.Nat._≟_ ldConst fr using (VState; vstate; module VState; stepS; faultS)
   open Calls ldConst fr VP k ro H image using (FunP; module FunP; Frames; keepsA)
   open Once.LinCore.VCode.Emit.Placed.Placed fmt {FS} {ℕ} Data.Nat._≟_ ldConst fr VP using (AtS; stayS)
@@ -65,6 +67,20 @@ module AssembleLdBrJ (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun 
       sf nothing  = refl , refl
 
       τ = LB.S₁ LB.mw
+
+      -- (plan 0.159 arm 2) the load and the branch write no stack cell
+      vV : ∀ y → Keep0 m (LB.V y)
+      vV (just w) g = refl
+      vV nothing  g = refl
+      kt : ∀ τ′ my → Keep0 (VState.vmem τ′) (VState.vmem (Data.Maybe.maybe′ (LB.K τ′) (faultS τ′) my))
+      kt τ′ (just true)  = jump-k0 τ′ l₀ a₀
+      kt τ′ (just false) = jump-k0 τ′ l₁ a₁
+      kt τ′ nothing      = λ g → refl
+      kz : ∀ y → Keep0 (LB.V y) (VState.vmem (stepS VP (LB.S₁ y)))
+      kz (just w) = vk-eq {LB.S₁ (just w)} (LB.s₂ w) (kt (LB.S₁ (just w)) (tag-test (just w)))
+      kz nothing  = λ g → refl
+      vk : Keep0 m (VState.vmem (stepS VP τ))
+      vk = keep0-trans {m} {LB.V LB.mw} {VState.vmem (stepS VP τ)} (vV LB.mw) (kz LB.mw)
       at₁ : AtS (FunP.fn P) st τ
       at₁ = subst (AtS (FunP.fn P) st) LB.s₁ (stayS (FunP.fn P) LB.σ (Live.place L) tt)
       at₂ : AtO P st (stepS VP τ)
@@ -76,7 +92,8 @@ module AssembleLdBrJ (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun 
               → Σ ℕ λ M → Σ FlatState λ fs′ → Σ (FlatSteps image M fs fs′) λ ch
                 → Rel (stepS VP (stepS VP (vstate frm bl (vld h p j ⨾ brt t l₀ a₀ l₁ a₁) e m st))) fs′ × 1 ≤ chain-ctrls ch
     step-ldBr flU A₀ A₁ bp =
-      let (M , fs′ , ch , en , c , q) = LB.seg flU A₀ A₁ (frames-kept P st) (Live.frames L) bp
+      let (M , fs′ , ch , en , c , q) = LB.seg flU A₀ A₁ (kept-× P (frames-kept P st) (fkc-kept P fs)) (Live.frames L , fkc-refl P fs) bp
           R : Rel (stepS VP τ) fs′
-          R = lift L en (subst (λ st₀ → Frames (FunP.B P) (keepsA P) (FunP.h P) st₀ fs′) (sym (proj₂ (sf LB.mw))) q) (proj₁ (sf LB.mw)) at₂
+          R = lift L en (subst (λ st₀ → Frames (FunP.B P) (keepsA P) (FunP.h P) st₀ fs′) (sym (proj₂ (sf LB.mw))) (proj₁ q)) (proj₁ (sf LB.mw)) at₂
+                (kept-of L (proj₂ q) vk)
       in M , fs′ , ch , subst (λ σ′ → Rel (stepS VP σ′) fs′) (sym LB.s₁) R , c

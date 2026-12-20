@@ -112,4 +112,4 @@ module CmpSegLitJ (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ
     s₀ = CFz.Known.k-step {P} LS.K frm bl (vop s as (a ∷ []) ⨾ vnz t a′ ⨾ brt t′ l₀ a₀ l₁ a₁) st
     out : CmpOut P σ₁ frm bl st fs t a′ t′ l₀ a₀ l₁ a₁ (CJ.Run.lab {P} Rn)
     out = StepCmp.out L (proj₁ (Live.place L) , pos₁) mf o pre r x
-            (CL.ofLit P Rn LS.K refl E (proj₂ LS.G) deadD) oq co oe (proj₂ LS.G) pw X deadA deadT
+            (CL.ofLit P Rn LS.K refl E (proj₂ LS.G) deadD) oq co oe (proj₂ LS.G) pw X deadA deadT LS.k0

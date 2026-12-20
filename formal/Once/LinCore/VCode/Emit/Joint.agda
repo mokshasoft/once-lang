@@ -311,6 +311,9 @@ module Joint (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → 
              → SlotsOK fs → SlotsOK fs′
   slots-keep {fs} {fs′} e s o = slotsOK (λ q → trans e (SlotsOK.own o (trans (sym (pushed-kept {fs} {fs′} s)) q))) (λ q → SlotsOK.bare o (trans (sym (pushed-kept {fs} {fs′} s)) q))
 
+  bare-of : ∀ {fs} → SlotsOK fs → pushedB fs ≡ true → FR ≡ 0
+  bare-of o = SlotsOK.bare o
+
   own-np : ∀ {fs} → SlotsOK fs → (pushedB fs ≡ true → ⊥) → AllocState.frame-slots (falloc fs) ≡ FR
   own-np {fs} o np = SlotsOK.own o (not-pushed fs np)
 

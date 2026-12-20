@@ -53,7 +53,7 @@ open import Once.LinCore.VCode.Emit.Joint fmt {FS} using (module Joint; Keeps; k
 open import Once.LinCore.VCode.Emit.Jump fmt {FS} using (module JointJmp; module JumpBlock)
 open import Once.LinCore.VCode.Emit.BranchAny fmt {FS} using (module JointBrK)
 open import Once.LinCore.VCode.Emit.Into fmt {FS} using (module IntoStep; c-tag)
-open import Once.LinCore.VCode.Emit.Frames {FS} using (Free; FreeB)
+open import Once.LinCore.VCode.Emit.Frames {FS} using (Free; FreeB; NoPtrStore)
 open import Once.LinCore.VCode.Emit.Straight {FS} using (runS; At; At-++ˡ; At-++ʳ; st-load; st-store)
 open import Once.LinCore.VCode.Emit.Stop fmt {FS} using (NS; ns-tag; module Words)
 open import Once.CCC.Codegen.FlatStepLemmas using (module FlatStepsAPI)
@@ -258,6 +258,7 @@ module JointTagJ (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ 
             (into-all d (s-tag t) (kp-load (s-tag t) _) (kp-load (s-tag t) _) (kp-store Output _))
             (into-all {Free} d (s-tag t) (λ _ _ → tt) (λ _ _ → tt) (λ _ _ → tt))
             (into-all {FreeB B} d (s-tag t) (λ _ _ → tt) (λ _ _ → tt) (λ _ _ → ne-B (col d)))
+            (into-all {NoPtrStore} d (s-tag t) tt tt tt)
             (subst (λ b → All Bl (pre b)) od (++⁻ˡ (pre (once d)) bel₀)) q₀)
 
     -- ★ by the emission's choice

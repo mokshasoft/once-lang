@@ -223,23 +223,26 @@ module Calls (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → 
   PushedTop : Saved → Set
   PushedTop sv = by-push (proj₁ sv) (proj₂ sv) ≡ true
 
-  -- the frames of the running stack a push entered: the current one if its mark is not a call, each saved one so by
-  -- the mark above it (frames move with the stack pointer, so only these hold a pushed word: no stale cell is read)
+  -- the frames the running function pushed: the current one while its mark is a push's (`by-push`), then the saved
+  -- one below it, down to the first call's mark (frames move with the stack pointer, so only these hold a pushed
+  -- word: no stale cell is read; a function that calls is never bare, D826, so no caller holds pushed frames)
   PushedIn : Frame → List (Frame × ℕ) → List Bool → Frame → Set
-  PushedBelow : List (Frame × ℕ) → List Bool → Frame → Set
-  PushedIn cur svs (false ∷ ms) g = g ≡ cur ⊎ PushedBelow svs ms g
-  PushedIn cur svs (true ∷ ms)  g = PushedBelow svs ms g
-  PushedIn cur svs []           g = ⊥
-  PushedBelow ((f , _) ∷ svs) ms g = PushedIn f svs ms g
-  PushedBelow []              ms g = ⊥
+  PushedIn cur ((f , _) ∷ svs) (false ∷ ms) g = g ≡ cur ⊎ PushedIn f svs ms g
+  PushedIn cur ((f , _) ∷ svs) (true ∷ ms)  g = ⊥
+  PushedIn cur ((f , _) ∷ svs) []           g = ⊥
+  PushedIn cur []              ms           g = ⊥
 
-  -- (plan 0.159 arm 2) a suspended caller's reservation `sl`, by the mark under it: its own over a call's (or the
-  -- bottom), and the caller bare over a push's (its frames one slot each)
+  -- only under a pushed top
+  pushed-in-top : ∀ cur svs ms g → PushedIn cur svs ms g → by-push svs ms ≡ true
+  pushed-in-top cur ((f , _) ∷ svs) (false ∷ ms) g p = refl
+
+  -- (plan 0.159 arm 2) a suspended caller's reservation `sl`: its own, the mark under it a call's or the bottom (a
+  -- function that calls is not bare, so it never calls from a pushed state, D826)
   record SlotsSaved (P : FunP) (sl : ℕ) (sv : Saved) : Set where
     constructor slotsSaved
     field
       own  : by-push (proj₁ sv) (proj₂ sv) ≡ false → sl ≡ FunP.FR P
-      bare : PushedTop sv → FunP.FR P ≡ 0
+      unp  : PushedTop sv → ⊥
 
   data Chain : Frame → ℕ → Bool → ℕ → List Susp → Saved → List ℕ → FlatState → Set where
     bottom : ∀ g b a h sv fs → (PushedTop sv → ⊥) → Chain g b a h [] sv [] fs

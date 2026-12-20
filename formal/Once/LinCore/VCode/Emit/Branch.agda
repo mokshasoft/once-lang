@@ -227,7 +227,7 @@ module JointBrt (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ �
           → Σ ℕ λ M → Σ FlatState λ fs′ → Σ (FlatSteps image M fs fs′) λ ch → Ends (stepS VP σ) fs′ × 1 ≤ chain-ctrls ch × Q fs′
     shape = BrK.shape (brIn (testC t) (cd-tag (if inReg t then gp t else Output)) (tag-test (just x)) l₀ a₀ l₁ a₁ frm bl e m st fs (stepS VP σ) nx mL D
               (∧-l (jumpD D l₀ a₀) (∧-r (memN t D) dd)) (∧-r (jumpD D l₀ a₀) (∧-r (memN t D) dd)) (Run.dfn Rn) (Run.ns Rn) (Run.hns Rn) (Run.slots Rn)
-              (testC-all st-load t) (testC-all kp-load t) (testC-all (λ _ _ _ _ → tt) t) (testC-all (λ _ _ _ _ → tt) t) (Run.bel Rn)
+              (testC-all st-load t) (testC-all kp-load t) (testC-all (λ _ _ _ _ → tt) t) (testC-all (λ _ _ _ _ → tt) t) (testC-all (λ _ _ → tt) t) (Run.bel Rn)
               (TagR.rel TR) hT (TagR.alloc TR) A₀ A₁
               (λ b → keep-step {e} {fs} {fsT} {Lin = Lb} {out = jlive (lB b) (aB b)} (Run.names Rn) (TagR.others TR) (sbB b))
               (λ z ℓ → cong (λ v → do-branch-test (polar z v) ℓ image fsT) (TagR.test TR))
