@@ -407,7 +407,7 @@ block-step-zero {hv} prog fs s {A} {B} si as d cc h ft rl rr gk = go , zero-at
     cc′ = record
       { dataCorr = RC.FC.sim-set-k fs s s′ (suc (fpc fs)) d v k dc sr eW
       ; pc-off = pco
-      ; ret-eq = subst (λ m → RetAddrs (blk-off prog) m (λ a w → m a ≡ just w) (flink fs) (frames-of (falloc fs)) (fret fs))
+      ; ret-eq = subst (λ m → RetAddrs (blk-off prog) m (λ a w → m a ≡ just w) (flink fs) (frames-of (falloc fs)) (AllocState.marks (falloc fs)) (fret fs))
                    (sym same) (CompiledCorr.ret-eq cc)
       ; code-eq = CompiledCorr.code-eq cc }
     go = s′ , exe , subst (λ f → CompiledCorr hv prog f s′) (sym (straight-pass i fs gk)) cc′

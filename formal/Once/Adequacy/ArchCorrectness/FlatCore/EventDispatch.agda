@@ -473,7 +473,8 @@ module Dispatch (sup : Supply) where
                  ce (ret-budget-matches prog fs b (inv-run wf) h ftq) feq
                  (ret-range b rpc rest f₀ b₀ frs cc req be feq
                     (run-link-nothing prog fs (inv-run wf) ftq (λ _ ())
-                       (λ ℓ bb teq → ret≢thunk (trans (sym ftq) teq))))
+                       (λ ℓ bb teq → ret≢thunk (trans (sym ftq) teq)))
+                    ce)
                  (run-link-nothing prog fs (inv-run wf) ftq (λ _ ())
                     (λ ℓ bb teq → ret≢thunk (trans (sym ftq) teq))))
               -- one past a call, a check is there

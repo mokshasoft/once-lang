@@ -480,18 +480,36 @@ GapNext e ((f' , b') ∷ _) = e + slot-size ≡ frame-base f'
 -- `just` row into the `nothing` row IS each arch's spill obligation, which is
 -- why this parameter and not a 35-times-owed `CompiledCorr` field (the dead
 -- route, kept in the plan file).
+-- (plan 0.159 arm 2, D833) THE MARKS. A frame entered by a call holds its return address at its window end; one
+-- entered by a PUSH (`Flat.enter-frame`, mark `false`) holds none, and its row consumes no return: it says nothing but
+-- that the frames under it are as before. `ms` holds each frame's mark from the top (`AllocState.marks` against
+-- `frames-of`: the current frame's is the first); the bottom frame has none, read as a call's. Only a call's frame
+-- sits in the call window, so a pushed row under a link claim is impossible (⊥).
+mhd : List Bool → Bool
+mhd []      = true
+mhd (m ∷ _) = m
+
+-- the marks below the head: the machine's own `under`, so a left frame's marks are `mtl`'s
+mtl : List Bool → List Bool
+mtl = under
+
 RetAddrs : (ℕ → ℕ) → Memory → (ℕ → ℕ → Set) → Maybe ℕ
-         → List (Frame × ℕ) → List ℕ → Set
-RetAddrs xoff mem LK lk       fr             []       = ⊤
-RetAddrs xoff mem LK lk       []             (r ∷ rs) = ⊥
-RetAddrs xoff mem LK (just _) ((f , b) ∷ fr) (r ∷ rs) =
+         → List (Frame × ℕ) → List Bool → List ℕ → Set
+RowAt : Bool → (ℕ → ℕ) → Memory → (ℕ → ℕ → Set) → Maybe ℕ
+      → Frame → ℕ → List (Frame × ℕ) → List Bool → ℕ → List ℕ → Set
+RetAddrs xoff mem LK lk fr             ms []       = ⊤
+RetAddrs xoff mem LK lk []             ms (r ∷ rs) = ⊥
+RetAddrs xoff mem LK lk ((f , b) ∷ fr) ms (r ∷ rs) = RowAt (mhd ms) xoff mem LK lk f b fr (mtl ms) r rs
+RowAt false xoff mem LK (just _) f b fr ms r rs = ⊥
+RowAt false xoff mem LK nothing  f b fr ms r rs = RetAddrs xoff mem LK nothing fr ms (r ∷ rs)
+RowAt true  xoff mem LK (just _) f b fr ms r rs =
   LK (frame-base f + slots b) (xoff r)
   × GapNext (frame-base f + slots b) fr
-  × RetAddrs xoff mem LK nothing fr rs
-RetAddrs xoff mem LK nothing  ((f , b) ∷ fr) (r ∷ rs) =
+  × RetAddrs xoff mem LK nothing fr ms rs
+RowAt true  xoff mem LK nothing  f b fr ms r rs =
   (readMem mem (frame-base f + slots b) ≡ just (xoff r))
   × GapNext (frame-base f + slots b) fr
-  × RetAddrs xoff mem LK nothing fr rs
+  × RetAddrs xoff mem LK nothing fr ms rs
 
 -- THE SPILL, AND ITS INVERSE (plan 0.65 G2, 2026-08-16). Converting the head
 -- row is the whole content of the call window, and it is exactly two lemmas:
@@ -501,7 +519,7 @@ RetAddrs xoff mem LK nothing  ((f , b) ∷ fr) (r ∷ rs) =
 --               cell now holds it" — the identity on x86-64 (`call` pushed it),
 --               the `sd ra` on riscv64.
 --   ret-relink  `nothing` → `just`: what the CALL does. The arch owes the
---               converse at the cell it just wrote.
+--               converse at the cell it just wrote (the frame a call's: `mhd ms ≡ true`).
 --
 -- Only the head row moves; everything below is already `nothing`.
 -- STATED AT THE HEAD CELL, not `∀ a`. A claim may IGNORE its address argument
@@ -509,46 +527,69 @@ RetAddrs xoff mem LK nothing  ((f , b) ∷ fr) (r ∷ rs) =
 -- simply false — it would say the link register's value sits at EVERY address.
 -- The head is the only place either lemma applies, so the head is where the
 -- premise belongs.
+-- a frame left by a return was a call's
+call-mhd : ∀ (ms : List Bool) → by-call ms ≡ true → mhd ms ≡ true
+call-mhd []      ()
+call-mhd (m ∷ _) e = e
+
+private
+  unlink-row : ∀ c (xoff : ℕ → ℕ) (mem : Memory) (LK : ℕ → ℕ → Set) (lk : Maybe ℕ) (f : Frame) (b : ℕ)
+                 (fr : List (Frame × ℕ)) (ms : List Bool) (r : ℕ) (rs : List ℕ)
+             → (∀ (v : ℕ) → LK (frame-base f + slots b) v → readMem mem (frame-base f + slots b) ≡ just v)
+             → RowAt c xoff mem LK lk f b fr ms r rs → RowAt c xoff mem LK nothing f b fr ms r rs
+  unlink-row false xoff mem LK (just _) f b fr ms r rs sp ()
+  unlink-row false xoff mem LK nothing  f b fr ms r rs sp p = p
+  unlink-row true  xoff mem LK (just _) f b fr ms r rs sp (h , g , t) = sp (xoff r) h , g , t
+  unlink-row true  xoff mem LK nothing  f b fr ms r rs sp p = p
+
+  relink-row : ∀ c → c ≡ true → ∀ (xoff : ℕ → ℕ) (mem : Memory) (LK : ℕ → ℕ → Set) (lk : Maybe ℕ) (f : Frame) (b : ℕ)
+                 (fr : List (Frame × ℕ)) (ms : List Bool) (r : ℕ) (rs : List ℕ)
+             → (∀ (v : ℕ) → readMem mem (frame-base f + slots b) ≡ just v → LK (frame-base f + slots b) v)
+             → RowAt c xoff mem LK nothing f b fr ms r rs → RowAt c xoff mem LK lk f b fr ms r rs
+  relink-row true e xoff mem LK (just _) f b fr ms r rs sp (h , g , t) = sp (xoff r) h , g , t
+  relink-row true e xoff mem LK nothing  f b fr ms r rs sp p = p
+
 ret-unlink : ∀ (xoff : ℕ → ℕ) (mem : Memory) (LK : ℕ → ℕ → Set) (lk : Maybe ℕ)
-               (f : Frame) (b : ℕ) (fr : List (Frame × ℕ)) (rs : List ℕ)
+               (f : Frame) (b : ℕ) (fr : List (Frame × ℕ)) (ms : List Bool) (rs : List ℕ)
            → (∀ (v : ℕ) → LK (frame-base f + slots b) v
                         → readMem mem (frame-base f + slots b) ≡ just v)
-           → RetAddrs xoff mem LK lk ((f , b) ∷ fr) rs
-           → RetAddrs xoff mem LK nothing ((f , b) ∷ fr) rs
-ret-unlink xoff mem LK lk       f b fr []       sp r           = tt
-ret-unlink xoff mem LK (just _) f b fr (r ∷ rs) sp (h , g , t) =
-  sp (xoff r) h , g , t
-ret-unlink xoff mem LK nothing  f b fr (r ∷ rs) sp (h , g , t) =
-  h , g , t
+           → RetAddrs xoff mem LK lk ((f , b) ∷ fr) ms rs
+           → RetAddrs xoff mem LK nothing ((f , b) ∷ fr) ms rs
+ret-unlink xoff mem LK lk f b fr ms []       sp r = tt
+ret-unlink xoff mem LK lk f b fr ms (r ∷ rs) sp p = unlink-row (mhd ms) xoff mem LK lk f b fr (mtl ms) r rs sp p
 
 ret-relink : ∀ (xoff : ℕ → ℕ) (mem : Memory) (LK : ℕ → ℕ → Set) (lk : Maybe ℕ)
-               (f : Frame) (b : ℕ) (fr : List (Frame × ℕ)) (rs : List ℕ)
+               (f : Frame) (b : ℕ) (fr : List (Frame × ℕ)) (ms : List Bool) (rs : List ℕ)
+           → mhd ms ≡ true
            → (∀ (v : ℕ) → readMem mem (frame-base f + slots b) ≡ just v
                         → LK (frame-base f + slots b) v)
-           → RetAddrs xoff mem LK nothing ((f , b) ∷ fr) rs
-           → RetAddrs xoff mem LK lk ((f , b) ∷ fr) rs
-ret-relink xoff mem LK lk       f b fr []       sp r           = tt
-ret-relink xoff mem LK (just _) f b fr (r ∷ rs) sp (h , g , t) =
-  sp (xoff r) h , g , t
-ret-relink xoff mem LK nothing  f b fr (r ∷ rs) sp (h , g , t) =
-  h , g , t
+           → RetAddrs xoff mem LK nothing ((f , b) ∷ fr) ms rs
+           → RetAddrs xoff mem LK lk ((f , b) ∷ fr) ms rs
+ret-relink xoff mem LK lk f b fr ms []       e sp r = tt
+ret-relink xoff mem LK lk f b fr ms (r ∷ rs) e sp p = relink-row (mhd ms) e xoff mem LK lk f b fr (mtl ms) r rs sp p
 
 -- …and RE-STATING THE HEAD ROW AT A NEW CLAIM, which is what an arch whose
 -- claim reads a REGISTER owes at every step that writes one. x86-64 never calls
 -- it (its claim is about memory, and a register write leaves memory alone);
 -- riscv64 calls it wherever `ra` is provably untouched.
 ret-relk : ∀ (xoff : ℕ → ℕ) (mem : Memory) (LK LK' : ℕ → ℕ → Set) (lk : Maybe ℕ)
-             (fr : List (Frame × ℕ)) (rs : List ℕ)
+             (fr : List (Frame × ℕ)) (ms : List Bool) (rs : List ℕ)
          → (∀ (a v : ℕ) → LK a v → LK' a v)
-         → RetAddrs xoff mem LK lk fr rs
-         → RetAddrs xoff mem LK' lk fr rs
-ret-relk xoff mem LK LK' lk       fr             []       tr r           = tt
-ret-relk xoff mem LK LK' lk       []             (r ∷ rs) tr ()
-ret-relk xoff mem LK LK' (just _) ((f , b) ∷ fr) (r ∷ rs) tr (h , g , t) =
-  tr (frame-base f + slots b) (xoff r) h , g
-  , ret-relk xoff mem LK LK' nothing fr rs tr t
-ret-relk xoff mem LK LK' nothing  ((f , b) ∷ fr) (r ∷ rs) tr (h , g , t) =
-  h , g , ret-relk xoff mem LK LK' nothing fr rs tr t
+         → RetAddrs xoff mem LK lk fr ms rs
+         → RetAddrs xoff mem LK' lk fr ms rs
+relk-row : ∀ c (xoff : ℕ → ℕ) (mem : Memory) (LK LK' : ℕ → ℕ → Set) (lk : Maybe ℕ) (f : Frame) (b : ℕ)
+             (fr : List (Frame × ℕ)) (ms : List Bool) (r : ℕ) (rs : List ℕ)
+         → (∀ (a v : ℕ) → LK a v → LK' a v)
+         → RowAt c xoff mem LK lk f b fr ms r rs → RowAt c xoff mem LK' lk f b fr ms r rs
+ret-relk xoff mem LK LK' lk fr             ms []       tr r = tt
+ret-relk xoff mem LK LK' lk []             ms (r ∷ rs) tr ()
+ret-relk xoff mem LK LK' lk ((f , b) ∷ fr) ms (r ∷ rs) tr p = relk-row (mhd ms) xoff mem LK LK' lk f b fr (mtl ms) r rs tr p
+relk-row false xoff mem LK LK' (just _) f b fr ms r rs tr ()
+relk-row false xoff mem LK LK' nothing  f b fr ms r rs tr p = ret-relk xoff mem LK LK' nothing fr ms (r ∷ rs) tr p
+relk-row true  xoff mem LK LK' (just _) f b fr ms r rs tr (h , g , t) =
+  tr (frame-base f + slots b) (xoff r) h , g , ret-relk xoff mem LK LK' nothing fr ms rs tr t
+relk-row true  xoff mem LK LK' nothing  f b fr ms r rs tr (h , g , t) =
+  h , g , ret-relk xoff mem LK LK' nothing fr ms rs tr t
 
 -- RE-ANCHORING THE HEAD (D093). The pending return at the head of `fret` is
 -- addressed by the CURRENT frame's window END, and a body entry MOVES that
@@ -556,21 +597,26 @@ ret-relk xoff mem LK LK' nothing  ((f , b) ∷ fr) (r ∷ rs) tr (h , g , t) =
 -- end therefore lands on the same cell (that is D086's whole point: the call's
 -- slot sits just above the body's frame), and this is the transport that says
 -- so. Everything below the head is untouched.
+private
+  head-row : ∀ c (xoff : ℕ → ℕ) (mem : Memory) (LK : ℕ → ℕ → Set) (lk : Maybe ℕ) (f f' : Frame) (b b' : ℕ)
+               (fr : List (Frame × ℕ)) (ms : List Bool) (r : ℕ) (rs : List ℕ)
+           → frame-base f' + slots b' ≡ frame-base f + slots b
+           → RowAt c xoff mem LK lk f b fr ms r rs → RowAt c xoff mem LK lk f' b' fr ms r rs
+  head-row false xoff mem LK (just _) f f' b b' fr ms r rs eq ()
+  head-row false xoff mem LK nothing  f f' b b' fr ms r rs eq p = p
+  head-row true  xoff mem LK (just _) f f' b b' fr ms r rs eq (h , g , t) =
+    subst (λ a → LK a (xoff r)) (sym eq) h , subst (λ e → GapNext e fr) (sym eq) g , t
+  head-row true  xoff mem LK nothing  f f' b b' fr ms r rs eq (h , g , t) =
+    subst (λ a → readMem mem a ≡ just (xoff r)) (sym eq) h , subst (λ e → GapNext e fr) (sym eq) g , t
+
 ret-head : ∀ (xoff : ℕ → ℕ) (mem : Memory) (LK : ℕ → ℕ → Set) (lk : Maybe ℕ)
              (f f' : Frame) (b b' : ℕ)
-             (fr : List (Frame × ℕ)) (rs : List ℕ)
+             (fr : List (Frame × ℕ)) (ms : List Bool) (rs : List ℕ)
          → frame-base f' + slots b' ≡ frame-base f + slots b
-         → RetAddrs xoff mem LK lk ((f , b) ∷ fr) rs
-         → RetAddrs xoff mem LK lk ((f' , b') ∷ fr) rs
-ret-head xoff mem LK lk       f f' b b' fr []       eq r           = tt
-ret-head xoff mem LK (just _) f f' b b' fr (r ∷ rs) eq (h , g , t) =
-  subst (λ a → LK a (xoff r)) (sym eq) h
-  , subst (λ e → GapNext e fr) (sym eq) g
-  , t
-ret-head xoff mem LK nothing  f f' b b' fr (r ∷ rs) eq (h , g , t) =
-  subst (λ a → readMem mem a ≡ just (xoff r)) (sym eq) h
-  , subst (λ e → GapNext e fr) (sym eq) g
-  , t
+         → RetAddrs xoff mem LK lk ((f , b) ∷ fr) ms rs
+         → RetAddrs xoff mem LK lk ((f' , b') ∷ fr) ms rs
+ret-head xoff mem LK lk f f' b b' fr ms []       eq r = tt
+ret-head xoff mem LK lk f f' b b' fr ms (r ∷ rs) eq p = head-row (mhd ms) xoff mem LK lk f f' b b' fr (mtl ms) r rs eq p
 
 ------------------------------------------------------------------------
 -- The correspondence: a FlatState and an x86 State agree on the four
@@ -2366,24 +2412,39 @@ corr-store-gap {hv} fs s s' v corr rr hh mm gn = record
 -- from a register-preservation fact, ignoring the address.
 ret-agree-above : ∀ (xoff : ℕ → ℕ) {am : AddrMap} (mem mem' : Memory)
                     (LK LK' : ℕ → ℕ → Set) (lk : Maybe ℕ) (stk : StackMem FS)
-                    (fl : ℕ) (fr : List (Frame × ℕ)) (rs : List ℕ)
+                    (fl : ℕ) (fr : List (Frame × ℕ)) (ms : List Bool) (rs : List ℕ)
                 → (∀ (a : ℕ) → fl ≤ a → readMem mem' a ≡ readMem mem a)
                 → (∀ (a v : ℕ) → fl ≤ a → LK a v → LK' a v)
                 → StackWindows am mem stk fl fr
-                → RetAddrs xoff mem LK lk fr rs → RetAddrs xoff mem' LK' lk fr rs
-ret-agree-above xoff mem mem' LK LK' lk       stk fl fr             []       ag lag sw r = tt
-ret-agree-above xoff mem mem' LK LK' lk       stk fl []             (x ∷ rs) ag lag sw ()
-ret-agree-above xoff mem mem' LK LK' (just _) stk fl ((f , b) ∷ fr) (x ∷ rs) ag lag (bd , win , rest) (h , g , t) =
+                → RetAddrs xoff mem LK lk fr ms rs → RetAddrs xoff mem' LK' lk fr ms rs
+agree-row : ∀ c (xoff : ℕ → ℕ) {am : AddrMap} (mem mem' : Memory)
+              (LK LK' : ℕ → ℕ → Set) (lk : Maybe ℕ) (stk : StackMem FS)
+              (fl : ℕ) (f : Frame) (b : ℕ) (fr : List (Frame × ℕ)) (ms : List Bool) (x : ℕ) (rs : List ℕ)
+          → (∀ (a : ℕ) → fl ≤ a → readMem mem' a ≡ readMem mem a)
+          → (∀ (a v : ℕ) → fl ≤ a → LK a v → LK' a v)
+          → StackWindows am mem stk fl ((f , b) ∷ fr)
+          → RowAt c xoff mem LK lk f b fr ms x rs → RowAt c xoff mem' LK' lk f b fr ms x rs
+ret-agree-above xoff mem mem' LK LK' lk stk fl fr             ms []       ag lag sw r = tt
+ret-agree-above xoff mem mem' LK LK' lk stk fl []             ms (x ∷ rs) ag lag sw ()
+ret-agree-above xoff mem mem' LK LK' lk stk fl ((f , b) ∷ fr) ms (x ∷ rs) ag lag sw p =
+  agree-row (mhd ms) xoff mem mem' LK LK' lk stk fl f b fr (mtl ms) x rs ag lag sw p
+agree-row false xoff mem mem' LK LK' (just _) stk fl f b fr ms x rs ag lag sw ()
+agree-row false xoff mem mem' LK LK' nothing  stk fl f b fr ms x rs ag lag (bd , win , rest) p =
+  ret-agree-above xoff mem mem' LK LK' nothing stk (frame-base f + slots b) fr ms (x ∷ rs)
+    (λ a le → ag a (≤-trans (≤-trans bd (m≤m+n (frame-base f) (slots b))) le))
+    (λ a v le → lag a v (≤-trans (≤-trans bd (m≤m+n (frame-base f) (slots b))) le))
+    rest p
+agree-row true  xoff mem mem' LK LK' (just _) stk fl f b fr ms x rs ag lag (bd , win , rest) (h , g , t) =
   lag (frame-base f + slots b) (xoff x) (≤-trans bd (m≤m+n (frame-base f) (slots b))) h
   , g
-  , ret-agree-above xoff mem mem' LK LK' nothing stk (frame-base f + slots b) fr rs
+  , ret-agree-above xoff mem mem' LK LK' nothing stk (frame-base f + slots b) fr ms rs
       (λ a le → ag a (≤-trans (≤-trans bd (m≤m+n (frame-base f) (slots b))) le))
       (λ a v le → lag a v (≤-trans (≤-trans bd (m≤m+n (frame-base f) (slots b))) le))
       rest t
-ret-agree-above xoff mem mem' LK LK' nothing  stk fl ((f , b) ∷ fr) (x ∷ rs) ag lag (bd , win , rest) (h , g , t) =
+agree-row true  xoff mem mem' LK LK' nothing  stk fl f b fr ms x rs ag lag (bd , win , rest) (h , g , t) =
   trans (ag (frame-base f + slots b) (≤-trans bd (m≤m+n (frame-base f) (slots b)))) h
   , g
-  , ret-agree-above xoff mem mem' LK LK' nothing stk (frame-base f + slots b) fr rs
+  , ret-agree-above xoff mem mem' LK LK' nothing stk (frame-base f + slots b) fr ms rs
       (λ a le → ag a (≤-trans (≤-trans bd (m≤m+n (frame-base f) (slots b))) le))
       (λ a v le → lag a v (≤-trans (≤-trans bd (m≤m+n (frame-base f) (slots b))) le))
       rest t
@@ -2393,30 +2454,49 @@ ret-agree-above xoff mem mem' LK LK' nothing  stk fl ((f , b) ∷ fr) (x ∷ rs)
 -- head's own cell is the window END, strictly above the write; everything
 -- older is above that end by the floor thread. This is the D086 gap doing its
 -- job: the return address sits in it, and nothing the frame writes can reach.
+private
+  in-frame-row : ∀ c (xoff : ℕ → ℕ) {am : AddrMap} (mem : Memory)
+                   (LK LK' : ℕ → ℕ → Set) (lk : Maybe ℕ) (stk : StackMem FS)
+                   (a : ℕ) (v : Word) (fl : ℕ) (f : Frame) (b : ℕ)
+                   (fr : List (Frame × ℕ)) (ms : List Bool) (x : ℕ) (rs : List ℕ)
+               → a < frame-base f + slots b
+               → (∀ (c w : ℕ) → a < c → LK c w → LK' c w)
+               → StackWindows am mem stk fl ((f , b) ∷ fr)
+               → RowAt c xoff mem LK lk f b fr ms x rs
+               → RowAt c xoff (writeMem mem a v) LK' lk f b fr ms x rs
+  in-frame-row false xoff mem LK LK' (just _) stk a v fl f b fr ms x rs lt lag sw ()
+  in-frame-row false xoff mem LK LK' nothing  stk a v fl f b fr ms x rs lt lag (bd , win , rest) p =
+    ret-agree-above xoff mem (writeMem mem a v) LK LK' nothing stk (frame-base f + slots b) fr ms (x ∷ rs)
+      (λ c le → read-write-miss mem a v c (λ eq → <⇒≢ (<-≤-trans lt le) (sym eq)))
+      (λ c w le → lag c w (<-≤-trans lt le))
+      rest p
+  in-frame-row true  xoff mem LK LK' (just _) stk a v fl f b fr ms x rs lt lag (bd , win , rest) (h , g , t) =
+    lag (frame-base f + slots b) (xoff x) lt h
+    , g
+    , ret-agree-above xoff mem (writeMem mem a v) LK LK' nothing stk (frame-base f + slots b) fr ms rs
+        (λ c le → read-write-miss mem a v c (λ eq → <⇒≢ (<-≤-trans lt le) (sym eq)))
+        (λ c w le → lag c w (<-≤-trans lt le))
+        rest t
+  in-frame-row true  xoff mem LK LK' nothing  stk a v fl f b fr ms x rs lt lag (bd , win , rest) (h , g , t) =
+    trans (read-write-miss mem a v (frame-base f + slots b) (λ eq → <⇒≢ lt (sym eq))) h
+    , g
+    , ret-agree-above xoff mem (writeMem mem a v) LK LK' nothing stk (frame-base f + slots b) fr ms rs
+        (λ c le → read-write-miss mem a v c (λ eq → <⇒≢ (<-≤-trans lt le) (sym eq)))
+        (λ c w le → lag c w (<-≤-trans lt le))
+        rest t
+
 ret-write-in-frame : ∀ (xoff : ℕ → ℕ) {am : AddrMap} (mem : Memory)
                        (LK LK' : ℕ → ℕ → Set) (lk : Maybe ℕ) (stk : StackMem FS)
                        (a : ℕ) (v : Word) (fl : ℕ) (f : Frame) (b : ℕ)
-                       (fr : List (Frame × ℕ)) (rs : List ℕ)
+                       (fr : List (Frame × ℕ)) (ms : List Bool) (rs : List ℕ)
                    → a < frame-base f + slots b
                    → (∀ (c w : ℕ) → a < c → LK c w → LK' c w)
                    → StackWindows am mem stk fl ((f , b) ∷ fr)
-                   → RetAddrs xoff mem LK lk ((f , b) ∷ fr) rs
-                   → RetAddrs xoff (writeMem mem a v) LK' lk ((f , b) ∷ fr) rs
-ret-write-in-frame xoff mem LK LK' lk       stk a v fl f b fr []       lt lag sw r = tt
-ret-write-in-frame xoff {am} mem LK LK' (just _) stk a v fl f b fr (x ∷ rs) lt lag (bd , win , rest) (h , g , t) =
-  lag (frame-base f + slots b) (xoff x) lt h
-  , g
-  , ret-agree-above xoff mem (writeMem mem a v) LK LK' nothing stk (frame-base f + slots b) fr rs
-      (λ c le → read-write-miss mem a v c (λ eq → <⇒≢ (<-≤-trans lt le) (sym eq)))
-      (λ c w le → lag c w (<-≤-trans lt le))
-      rest t
-ret-write-in-frame xoff {am} mem LK LK' nothing stk a v fl f b fr (x ∷ rs) lt lag (bd , win , rest) (h , g , t) =
-  trans (read-write-miss mem a v (frame-base f + slots b) (λ eq → <⇒≢ lt (sym eq))) h
-  , g
-  , ret-agree-above xoff mem (writeMem mem a v) LK LK' nothing stk (frame-base f + slots b) fr rs
-      (λ c le → read-write-miss mem a v c (λ eq → <⇒≢ (<-≤-trans lt le) (sym eq)))
-      (λ c w le → lag c w (<-≤-trans lt le))
-      rest t
+                   → RetAddrs xoff mem LK lk ((f , b) ∷ fr) ms rs
+                   → RetAddrs xoff (writeMem mem a v) LK' lk ((f , b) ∷ fr) ms rs
+ret-write-in-frame xoff mem LK LK' lk stk a v fl f b fr ms []       lt lag sw r = tt
+ret-write-in-frame xoff mem LK LK' lk stk a v fl f b fr ms (x ∷ rs) lt lag sw p =
+  in-frame-row (mhd ms) xoff mem LK LK' lk stk a v fl f b fr (mtl ms) x rs lt lag sw p
 
 -- A CHANGE THE OLDER ROWS DO NOT SEE, with no claim transport to supply. Once
 -- the head is `nothing` the arch's claim never appears again, so demanding
@@ -2424,17 +2504,30 @@ ret-write-in-frame xoff {am} mem LK LK' nothing stk a v fl f b fr (x ∷ rs) lt 
 -- witness that is not available and not needed.
 ret-agree-nothing : ∀ (xoff : ℕ → ℕ) {am : AddrMap} (mem mem' : Memory)
                       (LK LK' : ℕ → ℕ → Set) (stk : StackMem FS)
-                      (fl : ℕ) (fr : List (Frame × ℕ)) (rs : List ℕ)
+                      (fl : ℕ) (fr : List (Frame × ℕ)) (ms : List Bool) (rs : List ℕ)
                   → (∀ (a : ℕ) → fl ≤ a → readMem mem' a ≡ readMem mem a)
                   → StackWindows am mem stk fl fr
-                  → RetAddrs xoff mem LK nothing fr rs
-                  → RetAddrs xoff mem' LK' nothing fr rs
-ret-agree-nothing xoff mem mem' LK LK' stk fl fr             []       ag sw rr = tt
-ret-agree-nothing xoff mem mem' LK LK' stk fl []             (x ∷ rs) ag sw ()
-ret-agree-nothing xoff mem mem' LK LK' stk fl ((f , b) ∷ fr) (x ∷ rs) ag (bd , win , rest) (h , g , t) =
+                  → RetAddrs xoff mem LK nothing fr ms rs
+                  → RetAddrs xoff mem' LK' nothing fr ms rs
+nothing-row : ∀ c (xoff : ℕ → ℕ) {am : AddrMap} (mem mem' : Memory)
+                (LK LK' : ℕ → ℕ → Set) (stk : StackMem FS)
+                (fl : ℕ) (f : Frame) (b : ℕ) (fr : List (Frame × ℕ)) (ms : List Bool) (x : ℕ) (rs : List ℕ)
+            → (∀ (a : ℕ) → fl ≤ a → readMem mem' a ≡ readMem mem a)
+            → StackWindows am mem stk fl ((f , b) ∷ fr)
+            → RowAt c xoff mem LK nothing f b fr ms x rs
+            → RowAt c xoff mem' LK' nothing f b fr ms x rs
+ret-agree-nothing xoff mem mem' LK LK' stk fl fr             ms []       ag sw rr = tt
+ret-agree-nothing xoff mem mem' LK LK' stk fl []             ms (x ∷ rs) ag sw ()
+ret-agree-nothing xoff mem mem' LK LK' stk fl ((f , b) ∷ fr) ms (x ∷ rs) ag sw p =
+  nothing-row (mhd ms) xoff mem mem' LK LK' stk fl f b fr (mtl ms) x rs ag sw p
+nothing-row false xoff mem mem' LK LK' stk fl f b fr ms x rs ag (bd , win , rest) p =
+  ret-agree-nothing xoff mem mem' LK LK' stk (frame-base f + slots b) fr ms (x ∷ rs)
+    (λ a le → ag a (≤-trans (≤-trans bd (m≤m+n (frame-base f) (slots b))) le))
+    rest p
+nothing-row true  xoff mem mem' LK LK' stk fl f b fr ms x rs ag (bd , win , rest) (h , g , t) =
   trans (ag (frame-base f + slots b) (≤-trans bd (m≤m+n (frame-base f) (slots b)))) h
   , g
-  , ret-agree-nothing xoff mem mem' LK LK' stk (frame-base f + slots b) fr rs
+  , ret-agree-nothing xoff mem mem' LK LK' stk (frame-base f + slots b) fr ms rs
       (λ a le → ag a (≤-trans (≤-trans bd (m≤m+n (frame-base f) (slots b))) le))
       rest t
 
@@ -2446,40 +2539,52 @@ ret-agree-nothing xoff mem mem' LK LK' stk fl ((f , b) ∷ fr) (x ∷ rs) ag (bd
 -- The older rows survive by `GapNext`, which the input's own head carries: the
 -- next frame's base is one slot ABOVE the cell being written, so every older
 -- return cell is too. This is the `RetAddrs` twin of `windows-store-gap`, and
--- the same D086 reservation is what makes both true.
+-- the same D086 reservation is what makes both true. (Under the link claim the head is a call's: a pushed row is ⊥.)
 ret-nil-frames : ∀ (xoff : ℕ → ℕ) (mem mem' : Memory) (LK LK' : ℕ → ℕ → Set)
-                   (rs : List ℕ)
-               → RetAddrs xoff mem LK nothing [] rs
-               → RetAddrs xoff mem' LK' nothing [] rs
-ret-nil-frames xoff mem mem' LK LK' []       r = tt
-ret-nil-frames xoff mem mem' LK LK' (x ∷ rs) ()
+                   (ms : List Bool) (rs : List ℕ)
+               → RetAddrs xoff mem LK nothing [] ms rs
+               → RetAddrs xoff mem' LK' nothing [] ms rs
+ret-nil-frames xoff mem mem' LK LK' ms []       r = tt
+ret-nil-frames xoff mem mem' LK LK' ms (x ∷ rs) ()
+
+private
+  spill-row : ∀ c (xoff : ℕ → ℕ) {am : AddrMap} (mem : Memory) (LK LK' : ℕ → ℕ → Set)
+                (stk : StackMem FS) (r : ℕ) (f : Frame) (b : ℕ) (v : Word)
+                (fr : List (Frame × ℕ)) (ms : List Bool) (x : ℕ) (rs : List ℕ)
+            → StackWindows am mem stk (frame-base f + slots b) fr
+            → (∀ (w : ℕ) → LK (frame-base f + slots b) w → v ≡ w)
+            → RowAt c xoff mem LK (just r) f b fr ms x rs
+            → RowAt c xoff (writeMem mem (frame-base f + slots b) v) LK' nothing f b fr ms x rs
+  spill-row false xoff mem LK LK' stk r f b v fr ms x rs sw val ()
+  spill-row true  xoff mem LK LK' stk r f b v [] ms x rs sw val (h , g , t) =
+    trans (read-write-hit mem (frame-base f + slots b) v) (cong just (val (xoff x) h))
+    , g
+    , ret-nil-frames xoff mem (writeMem mem (frame-base f + slots b) v) LK LK' ms rs t
+  spill-row true  xoff {am} mem LK LK' stk r f b v ((f₀ , b₀) ∷ fr) ms x rs sw val (h , g , t) =
+    trans (read-write-hit mem (frame-base f + slots b) v) (cong just (val (xoff x) h))
+    , g
+    , ret-agree-nothing xoff mem (writeMem mem (frame-base f + slots b) v) LK LK' stk
+        (frame-base f₀) ((f₀ , b₀) ∷ fr) ms rs
+        (λ c le → read-write-miss mem (frame-base f + slots b) v c
+                    (λ eq → <⇒≢ (<-≤-trans a<next le) (sym eq)))
+        (windows-reanchor (frame-base f + slots b) (frame-base f₀) f₀ b₀ fr ≤-refl sw)
+        t
+    where
+      a<next : frame-base f + slots b < frame-base f₀
+      a<next = subst (frame-base f + slots b <_) g
+                     (m<m+n (frame-base f + slots b) slot-size>0)
 
 ret-spill : ∀ (xoff : ℕ → ℕ) {am : AddrMap} (mem : Memory) (LK LK' : ℕ → ℕ → Set)
               (stk : StackMem FS) (r : ℕ) (f : Frame) (b : ℕ) (v : Word)
-              (fr : List (Frame × ℕ)) (rs : List ℕ)
+              (fr : List (Frame × ℕ)) (ms : List Bool) (rs : List ℕ)
           → StackWindows am mem stk (frame-base f + slots b) fr
           → (∀ (w : ℕ) → LK (frame-base f + slots b) w → v ≡ w)
-          → RetAddrs xoff mem LK (just r) ((f , b) ∷ fr) rs
+          → RetAddrs xoff mem LK (just r) ((f , b) ∷ fr) ms rs
           → RetAddrs xoff (writeMem mem (frame-base f + slots b) v) LK' nothing
-                     ((f , b) ∷ fr) rs
-ret-spill xoff mem LK LK' stk r f b v fr [] sw val rr = tt
-ret-spill xoff mem LK LK' stk r f b v [] (x ∷ rs) sw val (h , g , t) =
-  trans (read-write-hit mem (frame-base f + slots b) v) (cong just (val (xoff x) h))
-  , g
-  , ret-nil-frames xoff mem (writeMem mem (frame-base f + slots b) v) LK LK' rs t
-ret-spill xoff {am} mem LK LK' stk r f b v ((f₀ , b₀) ∷ fr) (x ∷ rs) sw val (h , g , t) =
-  trans (read-write-hit mem (frame-base f + slots b) v) (cong just (val (xoff x) h))
-  , g
-  , ret-agree-nothing xoff mem (writeMem mem (frame-base f + slots b) v) LK LK' stk
-      (frame-base f₀) ((f₀ , b₀) ∷ fr) rs
-      (λ c le → read-write-miss mem (frame-base f + slots b) v c
-                  (λ eq → <⇒≢ (<-≤-trans a<next le) (sym eq)))
-      (windows-reanchor (frame-base f + slots b) (frame-base f₀) f₀ b₀ fr ≤-refl sw)
-      t
-  where
-    a<next : frame-base f + slots b < frame-base f₀
-    a<next = subst (frame-base f + slots b <_) g
-                   (m<m+n (frame-base f + slots b) slot-size>0)
+                     ((f , b) ∷ fr) ms rs
+ret-spill xoff mem LK LK' stk r f b v fr ms []       sw val rr = tt
+ret-spill xoff mem LK LK' stk r f b v fr ms (x ∷ rs) sw val p =
+  spill-row (mhd ms) xoff mem LK LK' stk r f b v fr (mtl ms) x rs sw val p
 
 ------------------------------------------------------------------------
 -- D454: AN ACCESS THROUGH A STACK POINTER, IN ANY LIVE WINDOW.
@@ -2654,69 +2759,83 @@ private
 
 ret-write-in-window : ∀ (xoff : ℕ → ℕ) {am : AddrMap} (mem : Memory)
                         (LK LK' : ℕ → ℕ → Set) (lk : Maybe ℕ) (stk : StackMem FS)
-                        (v : Word) (fl : ℕ) (fr : List (Frame × ℕ)) (rs : List ℕ) (f : Frame) (j : Slot)
+                        (v : Word) (fl : ℕ) (fr : List (Frame × ℕ)) (ms : List Bool) (rs : List ℕ) (f : Frame) (j : Slot)
                     → in-window fr f j ≡ true
                     → (∀ (c w : ℕ) → ¬ (c ≡ frame-base f + slot-to-disp j) → LK c w → LK' c w)
                     → StackWindows am mem stk fl fr
-                    → RetAddrs xoff mem LK lk fr rs
-                    → RetAddrs xoff (writeMem mem (frame-base f + slot-to-disp j) v) LK' lk fr rs
+                    → RetAddrs xoff mem LK lk fr ms rs
+                    → RetAddrs xoff (writeMem mem (frame-base f + slot-to-disp j) v) LK' lk fr ms rs
 ret-write-at : ∀ (xoff : ℕ → ℕ) {am : AddrMap} (mem : Memory)
                  (LK LK' : ℕ → ℕ → Set) (lk : Maybe ℕ) (stk : StackMem FS)
-                 (v : Word) (fl : ℕ) (g : Frame) (b : ℕ) (fr : List (Frame × ℕ)) (rs : List ℕ) (f : Frame) (j : Slot)
+                 (v : Word) (fl : ℕ) (g : Frame) (b : ℕ) (fr : List (Frame × ℕ)) (ms : List Bool) (rs : List ℕ) (f : Frame) (j : Slot)
              → (d : Dec (g ≡ f)) → win-pick d (j Data.Nat.<ᵇ b) (in-window fr f j) ≡ true
              → (∀ (c w : ℕ) → ¬ (c ≡ frame-base f + slot-to-disp j) → LK c w → LK' c w)
              → StackWindows am mem stk fl ((g , b) ∷ fr)
-             → RetAddrs xoff mem LK lk ((g , b) ∷ fr) rs
-             → RetAddrs xoff (writeMem mem (frame-base f + slot-to-disp j) v) LK' lk ((g , b) ∷ fr) rs
+             → RetAddrs xoff mem LK lk ((g , b) ∷ fr) ms rs
+             → RetAddrs xoff (writeMem mem (frame-base f + slot-to-disp j) v) LK' lk ((g , b) ∷ fr) ms rs
 ret-write-here : ∀ (xoff : ℕ → ℕ) {am : AddrMap} (mem : Memory)
                    (LK LK' : ℕ → ℕ → Set) (lk : Maybe ℕ) (stk : StackMem FS)
-                   (v : Word) (fl : ℕ) (f : Frame) (b : ℕ) (fr : List (Frame × ℕ)) (rs : List ℕ) (j : Slot)
+                   (v : Word) (fl : ℕ) (f : Frame) (b : ℕ) (fr : List (Frame × ℕ)) (ms : List Bool) (rs : List ℕ) (j : Slot)
                → ((j Data.Nat.<ᵇ b) ≡ true) ⊎ (in-window fr f j ≡ true)
                → (∀ (c w : ℕ) → ¬ (c ≡ frame-base f + slot-to-disp j) → LK c w → LK' c w)
                → StackWindows am mem stk fl ((f , b) ∷ fr)
-               → RetAddrs xoff mem LK lk ((f , b) ∷ fr) rs
-               → RetAddrs xoff (writeMem mem (frame-base f + slot-to-disp j) v) LK' lk ((f , b) ∷ fr) rs
+               → RetAddrs xoff mem LK lk ((f , b) ∷ fr) ms rs
+               → RetAddrs xoff (writeMem mem (frame-base f + slot-to-disp j) v) LK' lk ((f , b) ∷ fr) ms rs
 -- past the head: the head's return cell is below the target frame
 ret-write-past : ∀ (xoff : ℕ → ℕ) {am : AddrMap} (mem : Memory)
                    (LK LK' : ℕ → ℕ → Set) (lk : Maybe ℕ) (stk : StackMem FS)
-                   (v : Word) (fl : ℕ) (g : Frame) (b : ℕ) (fr : List (Frame × ℕ)) (rs : List ℕ) (f : Frame) (j : Slot)
+                   (v : Word) (fl : ℕ) (g : Frame) (b : ℕ) (fr : List (Frame × ℕ)) (ms : List Bool) (rs : List ℕ) (f : Frame) (j : Slot)
                → in-window fr f j ≡ true
                → (∀ (c w : ℕ) → ¬ (c ≡ frame-base f + slot-to-disp j) → LK c w → LK' c w)
                → StackWindows am mem stk fl ((g , b) ∷ fr)
-               → RetAddrs xoff mem LK lk ((g , b) ∷ fr) rs
-               → RetAddrs xoff (writeMem mem (frame-base f + slot-to-disp j) v) LK' lk ((g , b) ∷ fr) rs
-ret-write-in-window xoff mem LK LK' lk stk v fl [] rs f j () lag sw r
-ret-write-in-window xoff mem LK LK' lk stk v fl ((g , b) ∷ fr) rs f j w lag sw r =
-  ret-write-at xoff mem LK LK' lk stk v fl g b fr rs f j (g ≟F f) w lag sw r
-ret-write-at xoff mem LK LK' lk stk v fl g b fr rs .g j (yes refl) w lag sw r =
-  ret-write-here xoff mem LK LK' lk stk v fl g b fr rs j (∨-true (j Data.Nat.<ᵇ b) _ w) lag sw r
-ret-write-at xoff mem LK LK' lk stk v fl g b fr rs f j (no _) w lag sw r =
-  ret-write-past xoff mem LK LK' lk stk v fl g b fr rs f j w lag sw r
-ret-write-here xoff mem LK LK' lk stk v fl f b fr rs j (inj₁ lt) lag sw r =
-  ret-write-in-frame xoff mem LK LK' lk stk (frame-base f + slot-to-disp j) v fl f b fr rs
+               → RetAddrs xoff mem LK lk ((g , b) ∷ fr) ms rs
+               → RetAddrs xoff (writeMem mem (frame-base f + slot-to-disp j) v) LK' lk ((g , b) ∷ fr) ms rs
+past-row : ∀ c (xoff : ℕ → ℕ) {am : AddrMap} (mem : Memory)
+             (LK LK' : ℕ → ℕ → Set) (lk : Maybe ℕ) (stk : StackMem FS)
+             (v : Word) (fl : ℕ) (g : Frame) (b : ℕ) (fr₁ : List (Frame × ℕ)) (ms : List Bool)
+             (x : ℕ) (rs : List ℕ) (f : Frame) (j : Slot)
+         → in-window fr₁ f j ≡ true
+         → (∀ (c w : ℕ) → ¬ (c ≡ frame-base f + slot-to-disp j) → LK c w → LK' c w)
+         → StackWindows am mem stk fl ((g , b) ∷ fr₁)
+         → RowAt c xoff mem LK lk g b fr₁ ms x rs
+         → RowAt c xoff (writeMem mem (frame-base f + slot-to-disp j) v) LK' lk g b fr₁ ms x rs
+ret-write-in-window xoff mem LK LK' lk stk v fl [] ms rs f j () lag sw r
+ret-write-in-window xoff mem LK LK' lk stk v fl ((g , b) ∷ fr) ms rs f j w lag sw r =
+  ret-write-at xoff mem LK LK' lk stk v fl g b fr ms rs f j (g ≟F f) w lag sw r
+ret-write-at xoff mem LK LK' lk stk v fl g b fr ms rs .g j (yes refl) w lag sw r =
+  ret-write-here xoff mem LK LK' lk stk v fl g b fr ms rs j (∨-true (j Data.Nat.<ᵇ b) _ w) lag sw r
+ret-write-at xoff mem LK LK' lk stk v fl g b fr ms rs f j (no _) w lag sw r =
+  ret-write-past xoff mem LK LK' lk stk v fl g b fr ms rs f j w lag sw r
+ret-write-here xoff mem LK LK' lk stk v fl f b fr ms rs j (inj₁ lt) lag sw r =
+  ret-write-in-frame xoff mem LK LK' lk stk (frame-base f + slot-to-disp j) v fl f b fr ms rs
     (+-monoʳ-< (frame-base f) (*-monoˡ-< slot-size (ltᵇ⇒< j b lt)))
     (λ c w a<c → lag c w (λ e → <⇒≢ a<c (sym e))) sw r
-ret-write-here xoff mem LK LK' lk stk v fl f b fr rs j (inj₂ w) lag sw r =
-  ret-write-past xoff mem LK LK' lk stk v fl f b fr rs f j w lag sw r
-ret-write-past xoff mem LK LK' lk stk v fl g b fr [] f j w lag sw r = tt
-ret-write-past xoff mem LK LK' lk stk v fl g b [] (x ∷ rs) f j () lag sw r
-ret-write-past xoff {am} mem LK LK' (just _) stk v fl g b ((g′ , b′) ∷ fr) (x ∷ rs) f j w lag (bd , win , rest) (h , gp , t) =
+ret-write-here xoff mem LK LK' lk stk v fl f b fr ms rs j (inj₂ w) lag sw r =
+  ret-write-past xoff mem LK LK' lk stk v fl f b fr ms rs f j w lag sw r
+ret-write-past xoff mem LK LK' lk stk v fl g b fr ms [] f j w lag sw r = tt
+ret-write-past xoff mem LK LK' lk stk v fl g b [] ms (x ∷ rs) f j () lag sw r
+ret-write-past xoff mem LK LK' lk stk v fl g b ((g′ , b′) ∷ fr) ms (x ∷ rs) f j w lag sw p =
+  past-row (mhd ms) xoff mem LK LK' lk stk v fl g b ((g′ , b′) ∷ fr) (mtl ms) x rs f j w lag sw p
+past-row c     xoff mem LK LK' lk       stk v fl g b [] ms x rs f j () lag sw p
+past-row false xoff mem LK LK' (just _) stk v fl g b ((g′ , b′) ∷ fr) ms x rs f j w lag sw ()
+past-row false xoff mem LK LK' nothing  stk v fl g b ((g′ , b′) ∷ fr) ms x rs f j w lag (bd , win , rest) p =
+  ret-write-in-window xoff mem LK LK' nothing stk v (frame-base g + slots b) ((g′ , b′) ∷ fr) ms (x ∷ rs) f j w lag rest p
+past-row true  xoff {am} mem LK LK' (just _) stk v fl g b ((g′ , b′) ∷ fr) ms x rs f j w lag (bd , win , rest) (h , gp , t) =
   lag (frame-base g + slots b) (xoff x) (λ e → <⇒≢ (cell<a) e) h
   , gp
-  , ret-write-in-window xoff mem LK LK' nothing stk v (frame-base g + slots b) ((g′ , b′) ∷ fr) rs f j w lag rest t
+  , ret-write-in-window xoff mem LK LK' nothing stk v (frame-base g + slots b) ((g′ , b′) ∷ fr) ms rs f j w lag rest t
   where
     cell<a : frame-base g + slots b < frame-base f + slot-to-disp j
     cell<a = <-≤-trans (subst (frame-base g + slots b <_) gp (m<m+n (frame-base g + slots b) slot-size>0))
                (≤-trans (head-floor (frame-base g + slots b) g′ b′ fr f j w rest) (m≤m+n (frame-base f) (slot-to-disp j)))
-ret-write-past xoff {am} mem LK LK' nothing stk v fl g b ((g′ , b′) ∷ fr) (x ∷ rs) f j w lag (bd , win , rest) (h , gp , t) =
+past-row true  xoff {am} mem LK LK' nothing  stk v fl g b ((g′ , b′) ∷ fr) ms x rs f j w lag (bd , win , rest) (h , gp , t) =
   trans (read-write-miss mem (frame-base f + slot-to-disp j) v (frame-base g + slots b) (λ e → <⇒≢ cell<a e)) h
   , gp
-  , ret-write-in-window xoff mem LK LK' nothing stk v (frame-base g + slots b) ((g′ , b′) ∷ fr) rs f j w lag rest t
+  , ret-write-in-window xoff mem LK LK' nothing stk v (frame-base g + slots b) ((g′ , b′) ∷ fr) ms rs f j w lag rest t
   where
     cell<a : frame-base g + slots b < frame-base f + slot-to-disp j
     cell<a = <-≤-trans (subst (frame-base g + slots b <_) gp (m<m+n (frame-base g + slots b) slot-size>0))
                (≤-trans (head-floor (frame-base g + slots b) g′ b′ fr f j w rest) (m≤m+n (frame-base f) (slot-to-disp j)))
-
 ------------------------------------------------------------------------
 -- D454 (d): A SIGOP'S COMPOUND ARGUMENT AT A STACK ADDRESS. Its step's check
 -- (`sigop-gate`) passed at the value's last word; a window is a prefix of its

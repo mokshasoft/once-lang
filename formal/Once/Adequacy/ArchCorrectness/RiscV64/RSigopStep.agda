@@ -288,7 +288,7 @@ block-step-r-sigop {hv} prog fs s {A} {B} si as d cc h ft rl rr gk = go
     cc′ = record
       { dataCorr = RC.FC.sim-set-k fs s s′ (suc (fpc fs)) d v k dc sr eW
       ; pc-off = pco
-      ; ret-eq = subst₂ (λ m x → RetAddrs (blk-off prog) m (λ _ w → x ≡ w) (flink fs) (frames-of (falloc fs)) (fret fs))
+      ; ret-eq = subst₂ (λ m x → RetAddrs (blk-off prog) m (λ _ w → x ≡ w) (flink fs) (frames-of (falloc fs)) (AllocState.marks (falloc fs)) (fret fs))
                    (sym same) (sym raK) (CompiledCorr.ret-eq cc)
       ; code-eq = CompiledCorr.code-eq cc }
     go = s′ , exe , subst (λ f → CompiledCorr hv prog f s′) (sym (straight-pass i fs gk)) cc′

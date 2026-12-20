@@ -31808,3 +31808,39 @@ push loop holds no `valloc`, so its program stays covered. A program whose push-
 cover for the uncovered route. That is a narrowing, not a fix: the codegen question stays the user's (D833). No codegen
 change: the check decides the proof route only. MAlonzo is regenerated at the step end. No Spec change. Checks:
 `make agda` on Check.Program, Passes.Compiled, Image.OfProgram; the root `VCodeCorrect/X86-64` exit 0.
+
+### D835 — Plan 0.159, arm 2 (tree-general) B, step 3c-B: `RetAddrs` reads the frames' marks (2026-12-20)
+
+D833's item 1. `FlatCorrespondence.RetAddrs xoff mem LK lk fr ms rs` takes the marks (`AllocState.marks`, aligned
+with `frames-of`). A frame's row is `RowAt (mhd ms)`:
+- a call's (`true`) is the old row: the return cell, `GapNext`, the tail at the marks below.
+- a pushed frame's (`false`) consumes no return. It is ⊥ under a pending link and otherwise passes the same returns
+  to the frames below it.
+
+`mhd [] = true`: an empty marks list reads as the old relation. `mtl = under`, the machine's own, so a left frame's
+marks are `mtl`'s definitionally. `call-mhd`: a frame a return leaves (`by-call`) has a call's row.
+
+Every lemma recurses through a pushed row by the window's own rest:
+- in FlatCorrespondence: `ret-unlink`, `ret-relink` (new premise `mhd ms ≡ true`), `ret-relk`, `ret-head`,
+  `ret-agree-above`, `ret-write-in-frame`, `ret-agree-nothing`, `ret-spill`, `ret-write-in-window`/`at`/`here`/`past`
+  (with `past-row`);
+- in ExternalCall: `rets-kept`, `past-rets`, `rets` (a pushed frame with the buffer in its window goes to `past-rets`
+  below it);
+- SigOpFrame's own `ret-keep` was `ret-agree-nothing` and is deleted.
+
+`CompiledCorr.ret-eq` passes the marks of `falloc`. `InSpace.ret-range` takes the return's `by-call`.
+
+x86-64 FlatSimulation:
+- `RetSame` gains the marks' equation.
+- The call's row is a call's by `do-call`'s `true` mark, definitionally.
+- The return's `comp` is a `RowAt true` by `call-mhd`, and its post-state reads `leave-frame`'s marks.
+
+The pushed frame's contiguity (`base P + slots 1 ≡` the base under it, planned inside the pushed row) is left to the
+run invariant (3c-D): it is a fact of the abstract frames alone, which `push-word` makes, and no memory lemma needs it.
+
+x86-32 and riscv64 carry the same edits UNCHECKED. Their arch cones have not checked since D818 (`role-hd` missing in
+`X86-32/RegFacts.distinct` and `RiscV64/RegFacts.role-cover`; only the x86-64 root was checked at the list-sum
+landing). x86-32's FlatSimulation mirrors x86-64's; riscv64's call, return and entry sites (its `ra` claim and spill)
+are owed with that repair, off the x86-64 root. No codegen change, no Spec change. Checks: `make agda` on
+FlatCorrespondence, CompiledCorrespondence, ExternalCall, SigOpFrame, EventDispatch, X86-64 FlatSimulation and
+RSigopStep; the root `VCodeCorrect/X86-64` exit 0.

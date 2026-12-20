@@ -184,22 +184,23 @@ ret-ra {xoff} {mem} {LK} {LK'} {lk} {fr} {rs} tr =
 RetSame : AbstractTrace → FlatState → AbstractInstr → Set
 RetSame prog fs i =
   (C.FlatCorrespondence.frames-of (falloc (flat-exec-instr i prog fs)) ≡ C.FlatCorrespondence.frames-of (falloc fs))
+  × (AllocState.marks (falloc (flat-exec-instr i prog fs)) ≡ AllocState.marks (falloc fs))
   × (fret (flat-exec-instr i prog fs) ≡ fret fs)
   × (flink (flat-exec-instr i prog fs) ≡ flink fs)
 
 ret-same : ∀ (prog : AbstractTrace) (fs : FlatState) (i : AbstractInstr)
              (mem : C.FlatCorrespondence.Memory) {LK : ℕ → ℕ → Set} (rs : RetSame prog fs i)
-         → C.FlatCorrespondence.RetAddrs (blk-off prog) mem LK (flink fs) (C.FlatCorrespondence.frames-of (falloc fs)) (fret fs)
+         → C.FlatCorrespondence.RetAddrs (blk-off prog) mem LK (flink fs) (C.FlatCorrespondence.frames-of (falloc fs)) (AllocState.marks (falloc fs)) (fret fs)
          → C.FlatCorrespondence.RetAddrs (blk-off prog) mem LK (flink (flat-exec-instr i prog fs))
-                      (C.FlatCorrespondence.frames-of (falloc (flat-exec-instr i prog fs)))
+                      (C.FlatCorrespondence.frames-of (falloc (flat-exec-instr i prog fs))) (AllocState.marks (falloc (flat-exec-instr i prog fs)))
                       (fret (flat-exec-instr i prog fs))
 ret-same prog fs i _ (fr-eq , rt-eq , fl-eq) r rewrite fr-eq | rt-eq | fl-eq = r
 
 -- B1.7b (D458): a slot step is the plain step once its slot is in the frame
 -- (`slot-go`); the return addresses and the data move along that equation
 ret-at : ∀ {prog} {fs₁ fs₂ : FlatState} {mem LK} → fs₁ ≡ fs₂
-       → C.FlatCorrespondence.RetAddrs (blk-off prog) mem LK (flink fs₂) (C.FlatCorrespondence.frames-of (falloc fs₂)) (fret fs₂)
-       → C.FlatCorrespondence.RetAddrs (blk-off prog) mem LK (flink fs₁) (C.FlatCorrespondence.frames-of (falloc fs₁)) (fret fs₁)
+       → C.FlatCorrespondence.RetAddrs (blk-off prog) mem LK (flink fs₂) (C.FlatCorrespondence.frames-of (falloc fs₂)) (AllocState.marks (falloc fs₂)) (fret fs₂)
+       → C.FlatCorrespondence.RetAddrs (blk-off prog) mem LK (flink fs₁) (C.FlatCorrespondence.frames-of (falloc fs₁)) (AllocState.marks (falloc fs₁)) (fret fs₁)
 ret-at refl r = r
 
 corr-at : ∀ {hv} {fs₁ fs₂ : FlatState} {s′} → fs₁ ≡ fs₂ → C.FlatCorrespondence.FlatCorr hv fs₂ s′ → C.FlatCorrespondence.FlatCorr hv fs₁ s′
@@ -278,7 +279,7 @@ block-step-load-reg : ∀ {hv : HeapView} prog fs s r′ r → CompiledCorr hv p
   → fetch prog (fpc fs) ≡ just (instr-load (s-reg r′) r) → C.FlatCorrespondence.RegsReal → AbstractExec.load-ok? {FS} (s-reg r′) r (floc fs) ≡ true
   → BlockStep hv prog fs s (instr-load (s-reg r′) r)
 block-step-load-reg {hv} prog fs s r′ r cc h ft rr ok =
-  block-step-mv prog fs s (instr-load (s-reg r′) r) (reg-for r) (reg-for r′) cc h ft refl refl (refl , refl , refl) (ra-miss (R.State.regs s) r _)
+  block-step-mv prog fs s (instr-load (s-reg r′) r) (reg-for r) (reg-for r′) cc h ft refl refl (refl , refl , refl , refl) (ra-miss (R.State.regs s) r _)
     (C.FlatCorrespondence.sim-load-reg r′ r fs s _ (dataCorr cc) ok (C.sets-role-at s r _ _ {C.FlatCorrespondence.load-dst rr (s-reg r′) r (floc fs) ok}) (λ ok′ → reg-at (dataCorr cc) r′ {C.FlatCorrespondence.mv-src-valid rr r′ r (floc fs) ok ok′}))
 
 
@@ -347,7 +348,7 @@ block-step-load-tag : ∀ {hv : HeapView} prog fs s r n → CompiledCorr hv prog
   → C.FlatCorrespondence.RegsReal → AbstractExec.load-ok? {FS} (s-tag n) r (floc fs) ≡ true
   → BlockStep hv prog fs s (instr-load (s-tag n) r)
 block-step-load-tag {hv} prog fs s r n cc h ft fits rr ok =
-  block-step-li prog fs s (instr-load (s-tag n) r) (reg-for r) n cc h ft refl fits refl (refl , refl , refl) (ra-miss (R.State.regs s) r _)
+  block-step-li prog fs s (instr-load (s-tag n) r) (reg-for r) n cc h ft refl fits refl (refl , refl , refl , refl) (ra-miss (R.State.regs s) r _)
     (C.FlatCorrespondence.sim-load-tag r n fs s _ (dataCorr cc) ok (C.sets-role-at s r _ _ {C.FlatCorrespondence.load-dst rr (s-tag n) r (floc fs) ok}))
 
 
@@ -410,7 +411,7 @@ ret-slot-store : ∀ {hv : HeapView} (prog : AbstractTrace) (fs : FlatState) (s 
                    (R.writeMem (R.State.memory s)
                       (R.readReg (R.State.regs s) sp + slot-to-disp slot) v)
                    (riscv64-link-claim s) (flink fs)
-                   (C.FlatCorrespondence.frames-of (falloc fs)) (fret fs)
+                   (C.FlatCorrespondence.frames-of (falloc fs)) (AllocState.marks (falloc fs)) (fret fs)
 ret-slot-store {hv} prog fs s slot v cc slot<b =
   C.FlatCorrespondence.ret-write-in-frame (blk-off prog) (R.State.memory s)
     (riscv64-link-claim s) (riscv64-link-claim s) (flink fs) (stackMem (floc fs))
@@ -438,7 +439,7 @@ block-step-load-slot : ∀ {hv : HeapView} prog fs s r slot w → CompiledCorr h
 block-step-load-slot {hv} prog fs s r slot w cc h ft slot<ns st-eq rr ok =
   post , exec-eq , record { dataCorr = C.FlatCorrespondence.sim-load-slot r slot w fs s _ dc ok slot<ns st-eq (C.sets-role-at s r _ _ {C.FlatCorrespondence.load-dst rr (s-word (p-slot slot)) r (floc fs) ok}) ; pc-off = pco'
                           ; ret-eq = ret-ra (λ a v p → trans (ra-miss (R.State.regs s) r _) p) (ret-same prog fs (instr-load (s-word (p-slot slot)) r) (R.State.memory s)
-                                       (cong (λ z → C.FlatCorrespondence.frames-of (falloc z)) G , cong fret G , cong flink G) (ret-eq cc))
+                                       (cong (λ z → C.FlatCorrespondence.frames-of (falloc z)) G , cong (λ z → AllocState.marks (falloc z)) G , cong fret G , cong flink G) (ret-eq cc))
                           ; code-eq = code-eq cc }
   where
     dc = dataCorr cc ; po = pc-off cc
@@ -1105,7 +1106,7 @@ room-step-riscv64 {hv} prog fs s k cc st h ft sp<m = by-s (Room.room-s k) refl
       ; pc-off = trans pce (trans (cong (_+ length (compile-abstract i)) po) (sym (blk-off-suc prog (fpc fs) i ft)))
       ; ret-eq = C.FlatCorrespondence.ret-agree-above (blk-off prog) (R.State.memory s) (R.State.memory s′)
                    (riscv64-link-claim s) (riscv64-link-claim s′) (flink fs) (stackMem (floc fs))
-                   (C.FlatCorrespondence.HeapView.lo hv) (C.FlatCorrespondence.frames-of (falloc fs)) (fret fs)
+                   (C.FlatCorrespondence.HeapView.lo hv) (C.FlatCorrespondence.frames-of (falloc fs)) (AllocState.marks (falloc fs)) (fret fs)
                    agr (λ a v le e → trans rae e) (C.FlatCorrespondence.FlatCorr.stack-eq dc) (ret-eq cc)
       ; code-eq = λ ℓ j f → trans (ca ℓ) (code-eq cc ℓ j f) }
     by-s : ∀ q → Room.room-s k ≡ q → Res
@@ -1416,7 +1417,7 @@ start-fits-step {hv} prog fs s bf rsv cc h ft sp<m nf nst lo-eq e =
                 (sym (trans (blk-off-suc prog (fpc fs) i ft)
                             (cong (λ c → blk-off prog (fpc fs) + length (fits-or-out c (room-code k) ++ start-tail bf rsv)) e))))
         retPost : C.FlatCorrespondence.RetAddrs (blk-off prog) (R.State.memory q9) (riscv64-link-claim q9)
-                    (flink fs₁) (C.FlatCorrespondence.frames-of (falloc fs₁)) (fret fs₁)
+                    (flink fs₁) (C.FlatCorrespondence.frames-of (falloc fs₁)) (AllocState.marks (falloc fs₁)) (fret fs₁)
         retPost = subst (C.FlatCorrespondence.RetAddrs (blk-off prog) (R.State.memory q9) (riscv64-link-claim q9)
                            (flink fs₁) (C.FlatCorrespondence.frames-of (falloc fs₁)))
                         (sym nf) tt
@@ -1507,7 +1508,7 @@ block-step-load-const : ∀ {hv : HeapView} prog fs s r (v : ℤ.ℤ) → Compil
   → C.FlatCorrespondence.RegsReal → AbstractExec.load-ok? {FS} (s-const fits-int v) r (floc fs) ≡ true
   → BlockStep hv prog fs s (instr-load (s-const fits-int v) r)
 block-step-load-const {hv} prog fs s r v cc h ft fits rr ok =
-  block-step-li prog fs s (instr-load (s-const fits-int v) r) (reg-for r) (IntW.fromℤ v) cc h ft refl fits64 refl (refl , refl , refl) (ra-miss (R.State.regs s) r _)
+  block-step-li prog fs s (instr-load (s-const fits-int v) r) (reg-for r) (IntW.fromℤ v) cc h ft refl fits64 refl (refl , refl , refl , refl) (ra-miss (R.State.regs s) r _)
     (C.FlatCorrespondence.sim-load-const r v fs s _ (dataCorr cc) ok sr)
   where
     -- Convert the WORD once, then transport only that. Generalising over the
@@ -1614,7 +1615,7 @@ block-step-load-const-float : ∀ {hv : HeapView} prog fs s r (v : Decimal) → 
   → C.FlatCorrespondence.RegsReal → AbstractExec.load-ok? {FS} (s-const fits-float v) r (floc fs) ≡ true
   → BlockStep hv prog fs s (instr-load (s-const fits-float v) r)
 block-step-load-const-float {hv} prog fs s r v cc h ft fits rr ok =
-  block-step-li prog fs s (instr-load (s-const fits-float v) r) (reg-for r) (round binary64 v) cc h ft refl fits64 refl (refl , refl , refl) (ra-miss (R.State.regs s) r _)
+  block-step-li prog fs s (instr-load (s-const fits-float v) r) (reg-for r) (round binary64 v) cc h ft refl fits64 refl (refl , refl , refl , refl) (ra-miss (R.State.regs s) r _)
     (C.FlatCorrespondence.sim-load-const-float r v fs s _ (dataCorr cc) ok sr)
   where
     -- The premise speaks of `float-format FS`; `block-step-li` needs the
@@ -1646,11 +1647,11 @@ ret-heap-store : ∀ {hv : HeapView} (prog : AbstractTrace) (fs : FlatState) (s 
                → a < C.FlatCorrespondence.HeapView.lo hv
                → C.FlatCorrespondence.RetAddrs (blk-off prog) (R.writeMem (R.State.memory s) a v)
                             (riscv64-link-claim s) (flink fs)
-                            (C.FlatCorrespondence.frames-of (falloc fs)) (fret fs)
+                            (C.FlatCorrespondence.frames-of (falloc fs)) (AllocState.marks (falloc fs)) (fret fs)
 ret-heap-store {hv} prog fs s a v cc a<lo =
   C.FlatCorrespondence.ret-agree-above (blk-off prog) (R.State.memory s) (R.writeMem (R.State.memory s) a v)
     (riscv64-link-claim s) (riscv64-link-claim s) (flink fs)
-    (stackMem (floc fs)) (C.FlatCorrespondence.HeapView.lo hv) (C.FlatCorrespondence.frames-of (falloc fs)) (fret fs)
+    (stackMem (floc fs)) (C.FlatCorrespondence.HeapView.lo hv) (C.FlatCorrespondence.frames-of (falloc fs)) (AllocState.marks (falloc fs)) (fret fs)
     (λ c le → C.FlatCorrespondence.read-write-miss (R.State.memory s) a v c (λ eq → <⇒≢ (<-≤-trans a<lo le) (sym eq)))
     (λ c w le p → p)
     (C.FlatCorrespondence.FlatCorr.stack-eq (dataCorr cc)) (ret-eq cc)
@@ -1777,7 +1778,7 @@ block-step-store-at {hv} prog fs s r r′ k hl cc h ft i-eq live ib guard rr ok 
   post , exec-eq , record { dataCorr = dataPost ; pc-off = pco'
                           ; ret-eq = subst (λ m → C.FlatCorrespondence.RetAddrs (blk-off prog) m
                                                     (riscv64-link-claim s) (flink fs)
-                                                    (C.FlatCorrespondence.frames-of (falloc fs)) (fret fs))
+                                                    (C.FlatCorrespondence.frames-of (falloc fs)) (AllocState.marks (falloc fs)) (fret fs))
                                            (cong₂ (R.writeMem (R.State.memory s)) (sym addr-eq) refl)
                                            (ret-heap-store prog fs s (haddr hv (offsetHL hl k)) _ cc
                                               (≤-trans (C.FlatCorrespondence.HeapView.dom-below hv live) (C.FlatCorrespondence.HeapView.front-lo hv)))
@@ -1900,7 +1901,7 @@ block-step-store-rec {hv} prog fs s r k cc h ft lt rr ok =
   post , exec-eq , record { dataCorr = dataPost ; pc-off = pco'
                           ; ret-eq = subst (λ m → C.FlatCorrespondence.RetAddrs (blk-off prog) m
                                                     (riscv64-link-claim s) (flink fs)
-                                                    (C.FlatCorrespondence.frames-of (falloc fs)) (fret fs))
+                                                    (C.FlatCorrespondence.frames-of (falloc fs)) (AllocState.marks (falloc fs)) (fret fs))
                                            (cong₂ (R.writeMem (R.State.memory s)) (sym addr-eq) refl)
                                            (ret-heap-store prog fs s (haddr hv cell) _ cc
                                               (≤-trans (C.FlatCorrespondence.HeapView.dom-below hv live) (C.FlatCorrespondence.HeapView.front-lo hv)))
@@ -2000,11 +2001,11 @@ block-step-store-at-stack {hv} prog fs s r r′ k f q cc h ft i-eq g rr ok =
   post , exec-eq , record { dataCorr = dataPost ; pc-off = pco'
                           ; ret-eq = subst (λ m → C.FlatCorrespondence.RetAddrs (blk-off prog) m
                                                     (riscv64-link-claim s) (flink fs)
-                                                    (C.FlatCorrespondence.frames-of (falloc fs)) (fret fs))
+                                                    (C.FlatCorrespondence.frames-of (falloc fs)) (AllocState.marks (falloc fs)) (fret fs))
                                            (cong₂ (R.writeMem (R.State.memory s)) (sym addr-eq) refl)
                                            (C.FlatCorrespondence.ret-write-in-window (blk-off prog) (R.State.memory s)
                                               (riscv64-link-claim s) (riscv64-link-claim s)
-                                              (flink fs) (LocState.stackMem (floc fs)) _ (C.FlatCorrespondence.HeapView.lo hv) (C.FlatCorrespondence.frames-of (falloc fs)) (fret fs) f (k + q)
+                                              (flink fs) (LocState.stackMem (floc fs)) _ (C.FlatCorrespondence.HeapView.lo hv) (C.FlatCorrespondence.frames-of (falloc fs)) (AllocState.marks (falloc fs)) (fret fs) f (k + q)
                                               (C.FlatCorrespondence.gate-win (falloc fs) k f q g)
                                               -- the head row is a REGISTER claim: a memory write cannot touch it
                                               (λ c w ne p → p)
@@ -2053,7 +2054,7 @@ block-step-save-closure-reg : ∀ {hv : HeapView} prog fs s → CompiledCorr hv 
 block-step-save-closure-reg {hv} prog fs s cc h ft ok =
   block-step-mv prog fs s instr-save-closure-reg s1 t0 cc h ft refl (cong (λ b → fpc (save-closure-at b fs)) ok)
     (save-keeps (λ t → (C.FlatCorrespondence.frames-of (falloc t) ≡ C.FlatCorrespondence.frames-of (falloc fs)) × (fret t ≡ fret fs) × (flink t ≡ flink fs))
-                (regRd (floc fs) Input1) fs (refl , refl , refl) (refl , refl , refl)) refl
+                (regRd (floc fs) Input1) fs (refl , refl , refl , refl) (refl , refl , refl , refl)) refl
     (C.FlatCorrespondence.sim-save-closure-reg fs s _ (dataCorr cc) ok (C.sets-role-riscv64 s role-clos _ _))
 
 -- reclaim-to: EMITS NOTHING on either arch — it changes `next-slot`, not
@@ -2834,7 +2835,7 @@ block-step-c-thunk {hv} prog fs s n b r rpc rest cc h ft lo' lo'≤lo front-lo' 
                    (frame-base FS (current-frame (falloc fs))
                     + slots (frame-slots (falloc fs))) val-ra)
                 (riscv64-link-claim post-sd) nothing
-                (C.FlatCorrespondence.frames-of (falloc fs)) (fret fs)
+                (C.FlatCorrespondence.frames-of (falloc fs)) (AllocState.marks (falloc fs)) (fret fs)
     spilled = subst (λ rs' → C.FlatCorrespondence.RetAddrs (blk-off prog)
                                (R.writeMem (R.State.memory s)
                                   (frame-base FS (current-frame (falloc fs))
@@ -2864,7 +2865,7 @@ block-step-c-thunk {hv} prog fs s n b r rpc rest cc h ft lo' lo'≤lo front-lo' 
                          (saved-frames (falloc fs)) (fret fs)
                          addr-eq
                          (subst (λ m → C.FlatCorrespondence.RetAddrs (blk-off prog) m (riscv64-link-claim post-sd)
-                                         nothing (C.FlatCorrespondence.frames-of (falloc fs)) (fret fs))
+                                         nothing (C.FlatCorrespondence.frames-of (falloc fs)) (AllocState.marks (falloc fs)) (fret fs))
                                 (cong (λ z → R.writeMem (R.State.memory s) z val-ra)
                                       (sym waddr-eq))
                                 spilled)
@@ -3167,24 +3168,24 @@ block-step-call {hv} prog fs s hl ℓ jx cc h ft ceq heq live fteq lo' lo'≤lo 
     retPost : C.FlatCorrespondence.RetAddrs (blk-off prog) (R.State.memory post-jalr)
                          (riscv64-link-claim post-jalr)
                          (flink (flat-exec-instr instr-call-closure prog fs))
-                         (C.FlatCorrespondence.frames-of (falloc (flat-exec-instr instr-call-closure prog fs)))
+                         (C.FlatCorrespondence.frames-of (falloc (flat-exec-instr instr-call-closure prog fs))) (AllocState.marks (falloc (flat-exec-instr instr-call-closure prog fs)))
                          (fret (flat-exec-instr instr-call-closure prog fs))
     retPost = subst (λ z → C.FlatCorrespondence.RetAddrs (blk-off prog) (R.State.memory post-jalr)
                              (riscv64-link-claim post-jalr) (flink z)
-                             (C.FlatCorrespondence.frames-of (falloc z)) (fret z))
+                             (C.FlatCorrespondence.frames-of (falloc z)) (AllocState.marks (falloc z)) (fret z))
                     (sym step-eq)
                     ( ret-val , gap-post , tail )
       where
         tail : C.FlatCorrespondence.RetAddrs (blk-off prog) (R.State.memory post-jalr)
                           (riscv64-link-claim post-jalr) nothing
-                          (C.FlatCorrespondence.frames-of (falloc fs)) (fret fs)
+                          (C.FlatCorrespondence.frames-of (falloc fs)) (AllocState.marks (falloc fs)) (fret fs)
         tail = C.FlatCorrespondence.ret-agree-nothing (blk-off prog) (R.State.memory s) (R.State.memory s)
                  (riscv64-link-claim s) (riscv64-link-claim post-jalr)
-                 (stackMem (floc fs)) (C.FlatCorrespondence.HeapView.lo hv) (C.FlatCorrespondence.frames-of (falloc fs)) (fret fs)
+                 (stackMem (floc fs)) (C.FlatCorrespondence.HeapView.lo hv) (C.FlatCorrespondence.frames-of (falloc fs)) (AllocState.marks (falloc fs)) (fret fs)
                  (λ _ _ → refl) (C.FlatCorrespondence.FlatCorr.stack-eq dc)
                  (subst (λ lk → C.FlatCorrespondence.RetAddrs (blk-off prog) (R.State.memory s)
                                   (riscv64-link-claim s) lk
-                                  (C.FlatCorrespondence.frames-of (falloc fs)) (fret fs))
+                                  (C.FlatCorrespondence.frames-of (falloc fs)) (AllocState.marks (falloc fs)) (fret fs))
                         no-link (ret-eq cc))
 
 ------------------------------------------------------------------------
@@ -3285,18 +3286,18 @@ block-step-call-fn {hv} prog fs s f jx cc h ft fteq lo' lo'≤lo front-lo' lo'�
                          (fret (flat-exec-instr (instr-ctrl (c-call-fn f)) prog fs))
     retPost = subst (λ z → C.FlatCorrespondence.RetAddrs (blk-off prog) (R.State.memory post-jal)
                              (riscv64-link-claim post-jal) (flink z)
-                             (C.FlatCorrespondence.frames-of (falloc z)) (fret z))
+                             (C.FlatCorrespondence.frames-of (falloc z)) (AllocState.marks (falloc z)) (fret z))
                     (sym step-eq)
                     ( ret-val , gap-post , tail )
       where
         tail : C.FlatCorrespondence.RetAddrs (blk-off prog) (R.State.memory post-jal)
                           (riscv64-link-claim post-jal) nothing
-                          (C.FlatCorrespondence.frames-of (falloc fs)) (fret fs)
+                          (C.FlatCorrespondence.frames-of (falloc fs)) (AllocState.marks (falloc fs)) (fret fs)
         tail = C.FlatCorrespondence.ret-agree-nothing (blk-off prog) (R.State.memory s) (R.State.memory s)
                  (riscv64-link-claim s) (riscv64-link-claim post-jal)
-                 (stackMem (floc fs)) (C.FlatCorrespondence.HeapView.lo hv) (C.FlatCorrespondence.frames-of (falloc fs)) (fret fs)
+                 (stackMem (floc fs)) (C.FlatCorrespondence.HeapView.lo hv) (C.FlatCorrespondence.frames-of (falloc fs)) (AllocState.marks (falloc fs)) (fret fs)
                  (λ _ _ → refl) (C.FlatCorrespondence.FlatCorr.stack-eq dc)
                  (subst (λ lk → C.FlatCorrespondence.RetAddrs (blk-off prog) (R.State.memory s)
                                   (riscv64-link-claim s) lk
-                                  (C.FlatCorrespondence.frames-of (falloc fs)) (fret fs))
+                                  (C.FlatCorrespondence.frames-of (falloc fs)) (AllocState.marks (falloc fs)) (fret fs))
                         no-link (ret-eq cc))
