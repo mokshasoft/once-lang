@@ -271,6 +271,8 @@ module Dispatch (sup : Supply) where
     p-keep : ∀ r → PushI (instr-ctrl (c-keep r))
     p-pop  : ∀ r → PushI (instr-ctrl (c-pop r))
     p-room : ∀ n → PushI (instr-list (l-room n))
+    -- (plan 0.159 C2) a push function's own top call (its callee asks its own room)
+    p-top  : ∀ f → PushI (instr-ctrl (c-call-top f))
 
   module PushOwed where
     postulate
@@ -1478,7 +1480,8 @@ module Dispatch (sup : Supply) where
     events-running-fetch {hv} n ev env prog fs s (instr-ctrl (c-push-at r k)) cc bg wf h ftq fl = ⊥-elim (covered-at prog fs (instr-ctrl (c-push-at r k)) (inv-run wf) ftq)
     events-running-fetch {hv} n ev env prog fs s (instr-ctrl (c-keep r)) cc bg wf h ftq fl =
       PushOwed.push-step n ev env prog fs s _ (p-keep r) cc bg wf h ftq fl
-    events-running-fetch {hv} n ev env prog fs s (instr-ctrl (c-call-top f)) cc bg wf h ftq fl = ⊥-elim (covered-at prog fs (instr-ctrl (c-call-top f)) (inv-run wf) ftq)
+    events-running-fetch {hv} n ev env prog fs s (instr-ctrl (c-call-top f)) cc bg wf h ftq fl =
+      PushOwed.push-step n ev env prog fs s _ (p-top f) cc bg wf h ftq fl
     events-running-fetch {hv} n ev env prog fs s (instr-reg-op (r-dead d)) cc bg wf h ftq fl =
       ccc-step-bs n (events-agree n) ev env prog fs s (instr-reg-op (r-dead d)) (bs-r-dead bss prog fs s d cc h ftq)
         (λ _ → bg-str _ bg ftq refl refl refl) wf ftq h refl tt tt

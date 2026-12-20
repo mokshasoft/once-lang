@@ -217,6 +217,13 @@ module Steps {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInst
           → (∀ d s → ¬ i ≡ vnz d s) → CFu.seqI (Live.P L) i c ≡ true → ctrlC {FS} ldConst fr (i ⨾ c) ≡ 0 → Out (vstate frm bl (i ⨾ c) e m st) fs
       syn {i} {c} L sy nnz sq z = let r = step-syn lc L sy nnz sq (AB.own-ins (Live.P L) i c sq) in wrap0 L z (proj₁ (proj₂ r)) (proj₂ (proj₂ (proj₂ r)))
 
+    -- ★ (plan 0.159 C2) a push function's own top call, OWED: its joint at `c-call-top` (the flat step `c-call-fn`'s),
+    -- the caller suspended under its pushed words (`SuspendedCallers.Chain` over a pushed top), the callee entered bare
+    module CallTopOwed where
+      postulate
+        step-vcallt : ∀ {f as rs c frm bl e m st fs} (L : Live (vstate frm bl (vcallt f as rs ⨾ c) e m st) fs)
+                    → CFu.seqI (Live.P L) (vcallt f as rs) c ≡ true → Out (vstate frm bl (vcallt f as rs ⨾ c) e m st) fs
+
     -- (D652) an instruction whose code is its own
     stepIns : ∀ i {c frm bl e m st fs} (L : Live (vstate frm bl (i ⨾ c) e m st) fs) → Once.LinCore.VCode.Emit.Vop.VopShape.vopP fmt {FS} ldConst i ≡ true → HypI (Live.P L) i c e m fs
             → CFu.seqI (Live.P L) i c ≡ true → Out (vstate frm bl (i ⨾ c) e m st) fs
@@ -240,7 +247,7 @@ module Steps {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInst
     stepIns (vpop d) L _ _ q = let r = step-vpop L q in wrap0 L refl (proj₁ (proj₂ r)) (proj₂ (proj₂ r))
     stepIns (vpushz _ _) L ()
     stepIns (vkeep s) L _ _ q = let r = step-vkeep L q in wrap0 L refl (proj₁ (proj₂ r)) (proj₂ (proj₂ r))
-    stepIns (vcallt _ _ _) L ()
+    stepIns (vcallt f as rs) L _ _ q = CallTopOwed.step-vcallt L q
     stepIns (vtake _ _) L ()
     stepIns (vgive _ _) L ()
     stepIns (vbump _ _) L ()

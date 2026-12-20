@@ -185,7 +185,7 @@ module P (ldConst : ∀ {b} → Lit b → AbstractInstr) (ld : LdC ldConst) (k :
     cv-of (x-b (x-s (x-chain _ _ _)))                       = tt
     cv-of (x-b (x-s (x-sig _)))                         = tt
     cv-of (x-b (x-s (x-fn _)))                          = tt
-    cv-of (x-b (x-s (x-top ())))
+    cv-of (x-b (x-s (x-top _)))                        = tt
     cv-of (x-b (x-s (x-clos _)))                        = tt
     cv-of (x-b (x-s (x-list () (lo-take _ _ _))))
     cv-of (x-b (x-s (x-list () (lo-give _ _ _))))

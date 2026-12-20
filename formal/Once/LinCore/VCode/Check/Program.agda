@@ -58,7 +58,7 @@ import Once.LinCore.VCode.Emit.Vop
 module P (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : RegOps) (H : CanonicalName → ℕ) (free : EntryId → Bool)
          (N : ℕ) (mainF : VFun ℕ) (VP : List (VFun ℕ)) where
   open Valid ldConst k ro H using (validF)
-  open Once.LinCore.VCode.Emit.Vop.VopShape fmt {FS} ldConst using (vopI; vopP; cellFree)
+  open Once.LinCore.VCode.Emit.Vop.VopShape fmt {FS} ldConst using (vopI; vopP; pushOK)
 
   -- ★ which functions' instructions the proofs cover: today's (no word pushed), and the push mode's (plan 0.159 arm 2:
   -- also a function the emission gives no frame, `Compile.Emit.EmitAt.Prog.bare`: free (it reaches no external call,
@@ -66,7 +66,7 @@ module P (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : RegOps)
   -- cell, its pushes below the limit)
   cv₀ cvPush cvP : VFun ℕ → Bool
   cv₀ g    = allIF vopI g
-  cvPush g = free (VFun.name g) ∧ Once.LinCore.VCode.Compile.Emit.EmitAt.bareAt fmt ldConst k ro H g ∧ allIF vopP g ∧ allIF cellFree g
+  cvPush g = free (VFun.name g) ∧ Once.LinCore.VCode.Compile.Emit.EmitAt.bareAt fmt ldConst k ro H g ∧ allIF vopP g ∧ allIF (pushOK (VFun.name g)) g
   cvP g    = cv₀ g ∨ cvPush g
 
   -- ★ of one function, its instructions covered as `cv` says
@@ -111,7 +111,7 @@ module P (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : RegOps)
     where
       go : ∀ x → allIF vopI g ≡ x → (x ∨ cvPush g) ≡ true → allIF vopP g ≡ true
       go true  e c = allIF-mono (Once.LinCore.VCode.Emit.Vop.VopShape.vopI⇒vopP fmt {FS} ldConst) g e
-      go false e c = third (free (VFun.name g)) (Once.LinCore.VCode.Compile.Emit.EmitAt.bareAt fmt ldConst k ro H g) (allIF vopP g) (allIF cellFree g) c
+      go false e c = third (free (VFun.name g)) (Once.LinCore.VCode.Compile.Emit.EmitAt.bareAt fmt ldConst k ro H g) (allIF vopP g) (allIF (pushOK (VFun.name g)) g) c
         where
           third : ∀ a b c d → (a ∧ (b ∧ (c ∧ d))) ≡ true → c ≡ true
           third true true true d q = refl
@@ -121,7 +121,7 @@ module P (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : RegOps)
 
   -- (plan 0.159 arm 2) …and one with a push instruction (`vopI` fails) in the push mode: the emission's bare function
   pushBare : ∀ {g} → FunIs cvP g → allIF vopI g ≡ false → Once.LinCore.VCode.Compile.Emit.EmitAt.Prog.bare fmt ldConst k ro H free g ≡ true
-  pushBare {g} i e = two (free (VFun.name g)) (Once.LinCore.VCode.Compile.Emit.EmitAt.bareAt fmt ldConst k ro H g) (allIF vopP g ∧ allIF cellFree g)
+  pushBare {g} i e = two (free (VFun.name g)) (Once.LinCore.VCode.Compile.Emit.EmitAt.bareAt fmt ldConst k ro H g) (allIF vopP g ∧ allIF (pushOK (VFun.name g)) g)
                        (subst (λ x → (x ∨ cvPush g) ≡ true) e (FunIs.covered i))
     where
       two : ∀ a b c → (a ∧ (b ∧ c)) ≡ true → (a ∧ b) ≡ true

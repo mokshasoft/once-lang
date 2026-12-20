@@ -194,7 +194,6 @@ CoveredI (instr-list (l-bumpt _ _))   = ⊥
 CoveredI (instr-list l-fits)          = ⊥
 CoveredI (instr-ctrl (c-push _))      = ⊥
 CoveredI (instr-ctrl (c-push-at _ _)) = ⊥
-CoveredI (instr-ctrl (c-call-top _))  = ⊥
 {-# CATCHALL #-}
 CoveredI _                            = ⊤
 

@@ -33,7 +33,7 @@ import Data.Bool.Properties
 import Data.Bool.ListAction
 open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; trans; cong; subst)
 open import Once.Spec.Numerics using (TargetNum)
-open import Once.CCC.Label using (EntryId)
+open import Once.CCC.Label using (EntryId; e-fn; _≡ᵇᴱ_)
 open import Once.CCC.FrameSemantics using (FrameSemantics)
 import Once.LinCore.VCode.Compile.Bounds
 open import Once.CCC.Machine.SMCore
@@ -45,7 +45,7 @@ open import Once.LinCore.VCode.Compile.Slot using (slot)
 
 module Once.LinCore.VCode.Emit.Vop (fmt : TargetNum) {FS : FrameSemantics} where
 
-open import Once.LinCore.VCode.Syntax fmt using (module Step; module Machine; VFun; VIns; vop; vpush; vpop; vpushz; vkeep; vcallt; vtake; vgive; vbump; vbumpt; vfits; vroom; valloc; _⨾_)
+open import Once.LinCore.VCode.Syntax fmt using (module Step; module Machine; VFun; VIns; vop; vpush; vpop; vpushz; vkeep; vcallt; vtake; vgive; vbump; vbumpt; vfits; vroom; valloc; vcall; vcallc; _⨾_)
 open import Once.LinCore.Core.Syntax fmt using (Sig; module Sig)
 import Once.LinCore.VCode.Emit.View
 import Once.LinCore.VCode.Compile.Emit
@@ -119,18 +119,24 @@ module VopShape (ldConst : ∀ {b} → Lit b → AbstractInstr) where
   vopS (vkeep s) = true
   vopS (vpop d)  = true
   vopS (vroom n) = true
+  -- (plan 0.159 C2) …and called, its own recursion's top call (`c-call-top`: the callee asks its own room)
+  vopS (vcallt f as rs) = true
   {-# CATCHALL #-}
   vopS i         = false
 
   vopP : VIns ℕ → Bool
   vopP i = vopS i Data.Bool.∨ vopI i
 
-  -- (D833) …and allocating no cell: the push mode checks its room against the frontier (`top-room`), a cell's room
-  -- check reads the limit, so a cell in a push-mode function could land on a pushed word
-  cellFree : VIns ℕ → Bool
-  cellFree (valloc d j) = false
+  -- (D833, plan 0.159 C2) …and reading no limit: the push mode checks its room against the frontier (`top-room`), so
+  -- its words may lie below the limit `L`; nothing it runs may read `L` meanwhile: no cell allocated (a cell's room
+  -- check reads it), no call but its own top call (another function may allocate)
+  pushOK : EntryId → VIns ℕ → Bool
+  pushOK n (valloc d j)       = false
+  pushOK n (vcall f as rs)    = false
+  pushOK n (vcallc x w as rs) = false
+  pushOK n (vcallt f as rs)   = e-fn f ≡ᵇᴱ n
   {-# CATCHALL #-}
-  cellFree i            = true
+  pushOK n i                  = true
 
   vopI⇒vopP : ∀ i → vopI i ≡ true → vopP i ≡ true
   vopI⇒vopP i e = trans (cong (vopS i Data.Bool.∨_) e) (Data.Bool.Properties.∨-zeroʳ (vopS i))

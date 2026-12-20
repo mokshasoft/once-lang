@@ -31875,3 +31875,30 @@ slow path's `start-view` loses `ll`. `floor-by` loses its limit premise, and its
 
 x86-32 and riscv64 are not edited: their cones are broken since D818 (D835). No codegen change, no Spec change.
 Checks: `make agda` on FlatCore EventDispatch and X86-64 ConcFlatSim; the root `VCodeCorrect/X86-64` exit 0.
+
+### D837 — Plan 0.159, arm 2 (tree-general) B, step 3c-C2: the push cover admits the function's own top call (2026-12-20)
+
+The tree recursion calls itself by `vcallt` → `c-call-top` (`Compile.Lower` 2077–2102; `k-top`: no static depth,
+the callee asks its own room by `l-room`). The wrapper calls it by plain `vcall` (2130). So D834's "tree-general stays
+covered" did not hold.
+
+- `Emit.Vop.vopS` admits `vcallt`.
+- D834's `cellFree` becomes `pushOK name`: no `valloc`, no `vcall`/`vcallc`, and a `vcallt` only to the function
+  itself (`e-fn f ≡ᵇᴱ name`). A push function's words may lie below `L` (D836), so nothing it runs may read `L`: no
+  cell's room check, and no other function.
+- `Check.Program.cvPush`, `NoPush` and `Image.OfProgram` read `pushOK`. `cv-of`'s `x-top` case is `tt`.
+- `FrameFree.CoveredI (c-call-top _)` is `⊤`.
+
+The push mode now owes four instructions, each named:
+- `Emit.Step.CallTopOwed.step-vcallt` (postulate): the call's joint at `c-call-top`, the caller suspended under its
+  pushed words.
+- `EventDispatch.PushI.p-top`, beside keep/pop/room under `PushOwed.push-step`.
+
+Found for C3/D:
+- `room-checks` puts zero rooms at `gen`'s boundaries (no code). `room-step`'s `hlim′ ≤ rsp` cannot hold in the region,
+  so a zero room in a push function needs its own no-op step.
+- The push credit must flow across branches (`gen` reuses the room asked at its top for its second push and call): a
+  per-pc table with a local check, like `Cert`.
+
+No codegen change, no Spec change. Checks: `make agda` on Image.OfProgram, Passes.Compiled, Emit.Step,
+FlatCore.EventDispatch; the root `VCodeCorrect/X86-64` exit 0.
