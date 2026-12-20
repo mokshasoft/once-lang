@@ -31767,3 +31767,32 @@ same mark (the allocators equal by `al-eq`). Both stopped: the left and log obse
 takes `k ≤ fs-gp` (the running function's `kgp`), since JointRet carries no FunP. Left on the push path: the events'
 push step (3c, `EventDispatch.PushOwed`). No codegen change, no Spec change. Checks: `make agda` on Return,
 AssembleCtrl exit 0.
+
+### D833 — Plan 0.159, arm 2 (tree-general) B, step 3c: what the arch layer's push step needs, and a hole the owed step hid (2026-12-20)
+
+Read top-down from `EventDispatch.PushOwed.push-step` (the arch's `c-keep`, `c-pop`, `l-room`: x86-64
+`push r`, `pop r`, `top-room n`):
+
+1. `CompiledCorr.ret-eq` zips `frames-of al` (every frame, the pushed ones too) with `fret`. A pushed frame holds no
+   return address, so after a `c-keep` the zip is off by one. `RetAddrs` will take the marks. A row is
+   `RowAt (hd ms) …` (`hd [] = true`), defined mutually with `RetAddrs`. A pushed row skips to the frames below,
+   consuming no return, and it has no memory content, so every memory lemma carries it with one clause. A
+   call-entered row is the old one. A merged list (a pushed frame folded into the one under it) was weighed and
+   dropped: `ret-agree-above` and its kin read `StackWindows` and `RetAddrs` over one list, and a merged frame's
+   window would read the wrong frame's slots.
+2. `Budget.saved-le` zips `fret` with `saved-frames` the same way, and `stack-le`/`deep-le` read the current
+   frame's base, which a push lowers. Both will read the own, call-entered frame.
+3. THE HOLE. The push mode keeps the frontier discipline: the emitted `top-room n` checks `frontier + 8n ≤ rsp`,
+   as the hand's `SCHK` (`cmpq %r15, %rsp`) does, not D488's two-part check against the stack limit `L`. A push
+   may therefore take `rsp` below `L`. A cell allocated afterwards in the same function is checked against `L`
+   only, so it could land on a pushed word. Tree-general's push loop allocates nothing (its algebra is
+   arithmetic; the owned form frees). The cover is narrowed: a push-mode function allocates nothing (`cvPush`).
+   The codegen question (check `l-room` against `L`, or check a push-mode allocation against `rsp`) is the user's,
+   at the merge (frozen loops, D806). Under the narrowed cover, the push step needs a push credit:
+   `hfront + slots (the pushes before the next room check) ≤ rsp`, re-armed by `l-room`. The frontier does not
+   move in push mode.
+4. The pop's `sp-eq` needs the pushed frames' contiguity, `base P + slots 1 ≡ base` of the frame under it:
+   `shift-base` gives `base C ∸ word`, true when `word ≤ base C`, which the credit gives at the push.
+
+Per memory note "runtime bug → hiding assumption": the owed `push-step` hid item 3, and the narrowed cover is the
+tightening. No code in this entry; the plan's 3c lists the steps A–E.
