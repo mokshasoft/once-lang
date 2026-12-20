@@ -450,7 +450,7 @@ d_allocV_276 v0 v1 v2 v3 v4
   = coe
       du_allocQ_300 (coe v0) (coe v1) (coe v2) (coe v3) (coe v4)
       (coe
-         MAlonzo.Code.Once.LinCore.VCode.Compile.Alloc.d_allocF_1690
+         MAlonzo.Code.Once.LinCore.VCode.Compile.Alloc.d_allocF_1714
          (coe v0) (coe v1)
          (coe v3 (\ v5 -> coe MAlonzo.Code.Agda.Builtin.Bool.C_true_10))
          (coe v4))
@@ -536,5 +536,5 @@ du_allocQ_300 v0 v1 v2 v3 v4 v5
       (coe
          du_allocL_290 (coe v0) (coe v1) (coe v2) (coe v4)
          (coe
-            MAlonzo.Code.Once.LinCore.VCode.Compile.Alloc.d_allocF_1690
+            MAlonzo.Code.Once.LinCore.VCode.Compile.Alloc.d_allocF_1714
             (coe v0) (coe v1) (coe v2) (coe v4)))

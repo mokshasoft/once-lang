@@ -31540,6 +31540,32 @@ instruction and no new emission rule:
   moved, the code before D822. A nil path reads the node's words into fresh names (`words`' field base), so a word
   read once on each path is read once in its name (the load-and-op fusion).
 
+Then, read against `best.s` line by line, the rest of the gap (29.5 / 27.0 → 27.0 / 24.0):
+
+- a call's held words pop into fresh names (`popsTo`, `freshL`), so the code past the join reads names of its own and
+  the allocator is free to place them; a cut whose nil word is a held name joins in that name (`joinN`), identity moves
+  dropped (`moves′`); a cut list with no nil code joins straight to the next block (`joinL`);
+- a field load sinks to just before its first reader (`sinkL`), so its load fuses with the op; a field goes second in a
+  commutative add or multiply (`fieldsLast`), the operand the load-and-op fusion reads from memory;
+- `Alloc`: a name outside every loop whose own wishes are all forbidden avoids the registers its still-uncoloured
+  conflicts ask for by the convention (`freeAvoid`, over `wishedBy`) — the test's loaded word leaves `%rcx` to the
+  answer and `%rsi` to the argument. (Two broader forms were tried and dropped: parameters first in the colouring's
+  order, and the avoid for every name; each changed list-sum's frozen `sum` functions, D814, without the user naming
+  them.) The allocator is checked (`Check.checkF`): the heuristic owes no proof.
+
+Read side by side, the emitted `2r0` / `2r1` are `best.s`'s `gen` but for register names (R in `%r8` where the hand has
+`%rax`, the pop into `%rsi` where it has `%rdx`), the room check's branch sense, and the null-left block placed inline:
+27.0 / 24.0 per node, A holds. Freeze vs D820 (D821 changed no code): x86-64 1,928 rows differ (1,736 smaller, 64
+larger, instructions 1,556,276 → 1,540,188), riscv64 1,928 (1,720 / 48), x86-32 2,072 (1,584 / 248); no exit code
+changed. list-sum's x86-64 rows are hash-equal (its arm, A, unchanged); on x86-32 its sum function `lincore_2b0` loses
+two moves at its entry and exit (the list's word loaded straight into the register it is kept in), the loop itself
+unchanged — a frozen function changed, shown to the user for the decision at the merge.
+
+B's program (the user, 2026-12-20): `compiler/test/tree-general-b.once`, the recursion alone over an ana-built tree
+(exit 40, checked against a Python reference).
+
 OWED with the arm's proofs (B): the fold's two laws at the arith semantics `Rewrite.isAdd`/`isMul` recognise, the cut's
-substitution, the recursion's shape proof. Emitted code changes (tree recursions only), for approval at the master
-merge; no Spec change. Checks: `make agda` on `VCode/Compile/Lower.agda`.
+substitution, `fieldsLast`'s commutativity, the recursion's shape proof (structural induction on the tree). Emitted code
+changes (tree recursions, and other functions through the allocator's avoid), for approval at the master merge; no Spec
+change. Checks: `make agda` on `VCode/Compile/Lower.agda`, `VCode/Compile/Alloc.agda`; MAlonzo regenerated, cabal
+build; `tree-fold.once` exit 197, `tree-general-b.once` exit 40.

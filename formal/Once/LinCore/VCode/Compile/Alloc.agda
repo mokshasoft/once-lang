@@ -281,9 +281,7 @@ graphOf Q f = graphL f (livesF f)
     -- (each intermediate a function's argument, computed once: see `Walk.walkI`)
     graphW : VFun ℕ → (ℕ → List ℕ) → (ℕ → List ℕ) → List ℕ × Edges → Edges × Edges × List ℕ → Graph
     graphW f LI P (lE , eE) (cs , ms , ns) =
-      -- (D822: the parameters first in the colouring's order, so each takes the register it arrives in where it can,
-      -- before a name that lives only past it; the other names in their order)
-      graph (VFun.params f ++ minusN (unionN (namesC (VFun.entry f)) ns) (VFun.params f))
+      graph (unionN (VFun.params f) (unionN (namesC (VFun.entry f)) ns))
             (pairs (VFun.params f) lE ++ pairs (VFun.params f) (VFun.params f) ++ eE ++ cs)
             (movesC P (VFun.entry f) ++ ms)
             (foldr (λ b acc → both (Walk.cross Q LI P (VBlock.body b)) acc) (Walk.cross Q LI P (VFun.entry f)) (VFun.blocks f))
@@ -397,10 +395,19 @@ wishF f = wishOf (wishes argBase (VFun.params f) ++ wishK (VFun.entry f) ++ conc
                  3
 
 -- (D822: the registers its still-uncoloured conflicts ask for by the convention, `W`, avoided as their move partners'
--- are: a name with no wish of its own, coloured first — a word loaded for a test — leaves `Gp 0` to the name that
--- flows into a function's answer)
+-- are: a name with no wish of its own, coloured first — a word loaded for a test — leaves the register to the name
+-- that flows into a function's answer or argument)
 wishedBy : Col → Graph → (ℕ → List ℕ) → ℕ → List ℕ
 wishedBy cs g W n = concatMap W (filterᵇ (λ m → maybe′ (λ _ → false) true (colOf cs m)) (ends (Graph.confl g) n))
+
+-- (only for a name outside every loop whose own wishes, if any, are all forbidden — it takes a free register either
+-- way: a loop's names keep the order D634 / C11 gave them)
+allIn : List ℕ → List ℕ → Bool
+allIn []       forb = true
+allIn (c ∷ cs) forb = memN c forb ∧ allIn cs forb
+
+freeAvoid : Col → Graph → (ℕ → List ℕ) → List ℕ → List ℕ → ℕ → List ℕ
+freeAvoid cs g W lp forb n = if allIn (W n) forb ∧ not (memN n lp) then wishedBy cs g W n else []
 
 -- (a name live across an instruction that writes the first `w` registers takes one above them, else a slot: D537, D785,
 -- plan 0.159 C12)
@@ -411,7 +418,7 @@ colourAll k g W lp ba []       cs = cs
 colourAll k g W lp ba (n ∷ ns) cs =
   let forb = colours cs (ends (Graph.confl g) n) ++ maybe′ (λ w → upTo (w ⊓ k)) [] (colOf (Graph.cross g) n)
       pref = colours cs (filterᵇ (λ m → memN m lp) (ends (Graph.moves g) n)) ++ W n ++ colours cs (ends (Graph.moves g) n)
-  in colourAll k g W lp ba ns ((n , pick k forb (wanted cs g ba n ++ wishedBy cs g W n) pref) ∷ cs)
+  in colourAll k g W lp ba ns ((n , pick k forb (wanted cs g ba n ++ freeAvoid cs g W lp forb n) pref) ∷ cs)
 
 -- ★ D634: the names a loop's BACK EDGE passes (a jump from block `l` to a block `l′ ≤ l`), coloured
 -- first: a loop's carried value takes its parameter's location before a copy can take it, since a
