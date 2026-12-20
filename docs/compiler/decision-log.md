@@ -32018,3 +32018,37 @@ There are two instances:
 
 No codegen change, no Spec change. Checks: `make agda` on PushZones, FlatCore.PushRegion, FlatCore.EventDispatch;
 the root `VCodeCorrect/X86-64` exit 0.
+
+### D842 — Plan 0.159 arm 2 B, step 3c-C3 (part 5): a push region's zero rooms, entries and returns proved (2026-12-20)
+
+Three of the region's own steps are discharged from `RegionOwed.own-step`; `RegionOwnI` drops `ro-room`, `ro-entry`
+and `ro-ret`.
+
+**A zero room.** In the region a room is always zero (`PushRegion.pb-room0`): past the prologue its `InI` says
+`k ≡ r0`, and in a prologue only `pro-room` fits.
+- The arch supplies a new `Supply.zroom-step`: a zero room runs no code and lands at the same view. It reads no
+  limit, because a region's stack may run below `hlim`, so the general `room-step`'s `hlim ≤ rsp` is not at hand.
+- x86-64 proves it as `zroom-step-x86`. `room-step-x86`'s landing was lifted out as `room-land`, and
+  `heap-code 0 = []`.
+- The invariant past it is `pb-zroom` (`pb-on` past the prologue, `pb-pro` in it).
+
+**An entry.** In the region an entry is a prologue's bare `c-entry e 0` (`pb-entry-pro`); `InI` refutes it past the
+prologue. `thunk-step` is now `entry-run`, generic over the invariant: it takes the reservation's room and the
+invariant past it.
+- The main engine supplies `entry-front` and `bg-entry`.
+- The region supplies the credit of 0 against `sp-eq` (`pb-front-pro`) and `pb-pro`.
+
+**A return.** `ret-step` is now `ret-run`, generic over the invariant. It hands its post-state facts to the caller,
+including "marks `under`" (`leave-frame-aux`).
+- The region runs it at the invariant `PBudget ⊎ Budget`, whose IH `either-agree` goes on in the region or in the
+  main engine.
+- `pb-ret` takes the return's shape and unifies it with `ret-view`'s by `refl`. Its result is an in-region call's
+  return (`PBudget`), or the region's last return, at the base's rows, which `Budget.bg-ret-from` turns back into the
+  main budget.
+
+Left owed in the region: `ro-keep`, `ro-pop`, `ro-top`, `ro-lroom` (each needs its arch block step), and
+`enter-step`.
+
+No codegen change, no Spec change. x86-32/riscv64 lack `zroom-step` (their cones have been broken since D818, owed).
+Checks: `make agda` on X86-64.FlatSimulation, FlatCore.EventEngine, X86-64.ConcFlatSim, FlatCore.PushRegion,
+FlatCore.EventDispatch; the root `VCodeCorrect/X86-64` exit 0.

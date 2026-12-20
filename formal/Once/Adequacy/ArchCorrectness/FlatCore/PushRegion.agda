@@ -372,25 +372,28 @@ pb-arm {hv} {hv′} {prog} {fs} {fs′} {n} pb f zp hf hl hs chk pc′ fb′ mq 
 
 -- ★ A RETURN (its frame a call's): back to an in-region call's return, or out of the region (its base's rows: the
 -- main budget's return, `Budget.bg-ret-from`)
-pb-ret : ∀ {hv hv′ : HeapView} {prog : AbstractTrace} {fs fs′ : FlatState}
+pb-ret : ∀ {hv hv′ : HeapView} {prog : AbstractTrace} {fs fs′ : FlatState} {rpc : ℕ} {rest : List ℕ}
+           {f₀ : Frame} {b₀ : ℕ} {frs : List (Frame × ℕ)}
        → (pb : PBudget hv prog fs) → by-call (marks (falloc fs)) ≡ true
        → hfront hv′ ≡ hfront hv → hlim hv′ ≡ hlim hv → hstarted hv′ ≡ hstarted hv
-       → (∀ r rs f x frs → fret fs ≡ r ∷ rs → saved-frames (falloc fs) ≡ (f , x) ∷ frs
-            → fpc fs′ ≡ r × fbase fs′ ≡ frame-base f × marks (falloc fs′) ≡ under (marks (falloc fs))
-              × fret fs′ ≡ rs × saved-frames (falloc fs′) ≡ frs)
+       → fret fs ≡ rpc ∷ rest → saved-frames (falloc fs) ≡ (f₀ , b₀) ∷ frs
+       → fpc fs′ ≡ rpc → fbase fs′ ≡ frame-base f₀ → marks (falloc fs′) ≡ under (marks (falloc fs))
+       → fret fs′ ≡ rest → saved-frames (falloc fs′) ≡ frs
        → PBudget hv′ prog fs′ ⊎ SavedOK hv prog (PushCert.zone (pb-pc pb)) (fret fs) (saved-frames (falloc fs))
-pb-ret {hv} {hv′} {prog} {fs} {fs′} pb bt hf hl hs lv = go (ret-view (pb-chain pb) bt)
+pb-ret {hv} {hv′} {prog} {fs} {fs′} {rpc} {rest} {f₀} {b₀} {frs} pb bt hf hl hs req feq pc′ fb′ mq rq sq =
+  go (ret-view (pb-chain pb) bt)
   where
     C = pb-pc pb
     go : RetView hv C (marks (falloc fs)) (fret fs) (saved-frames (falloc fs)) → _
     go (rv-base sv) = inj₂ sv
-    go (rv-call {r} {rs′} {f₁} {x} {frs′} rq sq z cr ch) =
-      inj₁ (pb-move (trans hs (pb-started pb)) C (ir-in z)
-              (subst (λ c → hfront hv′ + slots c ≤ frame-base f₁) (sym (cr-in C z))
-                 (subst (λ h → h + slots (PushCert.cred C r) ≤ frame-base f₁) (sym hf) cr))
-              (chain-view hf hl ch) (pb-cert pb) (pb-ff pb)
-              (proj₁ l) (proj₁ (proj₂ l)) (proj₁ (proj₂ (proj₂ l))) (proj₁ (proj₂ (proj₂ (proj₂ l)))) (proj₂ (proj₂ (proj₂ (proj₂ l)))))
-      where l = lv r rs′ f₁ x frs′ rq sq
+    go (rv-call {r} {rs′} {f₁} {x} {frs′} rq₁ sq₁ z cr ch) = inj₁ (same (trans (sym rq₁) req) (trans (sym sq₁) feq))
+      where
+        same : r ∷ rs′ ≡ rpc ∷ rest → (f₁ , x) ∷ frs′ ≡ (f₀ , b₀) ∷ frs → PBudget hv′ prog fs′
+        same refl refl =
+          pb-move (trans hs (pb-started pb)) C (ir-in z)
+            (subst (λ c → hfront hv′ + slots c ≤ frame-base f₁) (sym (cr-in C z))
+               (subst (λ h → h + slots (PushCert.cred C r) ≤ frame-base f₁) (sym hf) cr))
+            (chain-view hf hl ch) (pb-cert pb) (pb-ff pb) pc′ fb′ mq rq sq
 
 ------------------------------------------------------------------------
 -- ★ THE STEPS AN INVARIANT KEEPS, as the engine's shared steps ask them (`EventDispatch`): the main budget's
@@ -475,6 +478,53 @@ private
           go : InR (pb-pc pb) _ → _
           go (ir-in z)  = z
           go (ir-pro z) = ⊥-elim (pro (PushCert.z-pro-i (pb-pc pb) _ i f z) jk)
+
+-- AN ENTRY IN THE REGION is a prologue's bare one (a callee's, entered by a top call): no reservation, the prologue
+-- goes on, and the stack is above the frontier (its credit is 0)
+pb-entry-pro : ∀ {hv : HeapView} {prog : AbstractTrace} {fs : FlatState} {e : Once.CCC.Label.EntryId} {b : ℕ}
+             → (pb : PBudget hv prog fs) → fetch prog (fpc fs) ≡ just (instr-ctrl (Once.CCC.Machine.SMCore.c-entry e b))
+             → (b ≡ 0) × (PushCert.zone (pb-pc pb) (fpc fs) ≡ z-pro) × (PushCert.zone (pb-pc pb) (suc (fpc fs)) ≡ z-pro)
+pb-entry-pro {prog = prog} {fs} {e} {b} pb f = go (pb-in pb)
+  where C = pb-pc pb
+        pro : PushCert.zone C (fpc fs) ≡ z-pro
+            → ProI prog (PushCert.zone C) (PushCert.cred C) (fpc fs) (instr-ctrl (Once.CCC.Machine.SMCore.c-entry e b))
+            → (b ≡ 0) × (PushCert.zone C (fpc fs) ≡ z-pro) × (PushCert.zone C (suc (fpc fs)) ≡ z-pro)
+        pro zp (pro-entry _ zn) = refl , zp , zn
+        plain : ∀ {A : Set} → false ≡ true × A → ⊥
+        plain (() , _)
+        go : InR C (fpc fs) → (b ≡ 0) × (PushCert.zone C (fpc fs) ≡ z-pro) × (PushCert.zone C (suc (fpc fs)) ≡ z-pro)
+        go (ir-in z)  = ⊥-elim (plain (PushCert.z-in-i C (fpc fs) _ f z))
+        go (ir-pro z) = pro z (PushCert.z-pro-i C (fpc fs) _ f z)
+
+pb-front-pro : ∀ {hv : HeapView} {prog : AbstractTrace} {fs : FlatState}
+             → (pb : PBudget hv prog fs) → PushCert.zone (pb-pc pb) (fpc fs) ≡ z-pro → hfront hv + slots 0 ≤ fbase fs
+pb-front-pro {hv} {prog} {fs} pb zp = subst (λ c → hfront hv + slots c ≤ fbase fs) (cr-pro (pb-pc pb) zp) (pb-credit pb)
+
+-- A ROOM IN THE REGION is a zero one (past the prologue its rule, in it the prologue's), and keeps the invariant
+pb-room0 : ∀ {hv : HeapView} {prog : AbstractTrace} {fs : FlatState} {k : Once.CCC.Machine.SMCore.Room}
+         → (pb : PBudget hv prog fs) → fetch prog (fpc fs) ≡ just (instr-room k) → k ≡ r0
+pb-room0 {prog = prog} {fs} {k} pb f = go (pb-in pb)
+  where C = pb-pc pb
+        pro : ProI prog (PushCert.zone C) (PushCert.cred C) (fpc fs) (instr-room k) → k ≡ r0
+        pro (pro-room _) = refl
+        go : InR C (fpc fs) → k ≡ r0
+        go (ir-in z)  = proj₁ (PushCert.z-in-i C (fpc fs) _ f z)
+        go (ir-pro z) = pro (PushCert.z-pro-i C (fpc fs) _ f z)
+
+pb-zroom : ∀ {hv : HeapView} {prog : AbstractTrace} {fs fs′ : FlatState} {k : Once.CCC.Machine.SMCore.Room}
+         → (pb : PBudget hv prog fs) → fetch prog (fpc fs) ≡ just (instr-room k)
+         → fpc fs′ ≡ suc (fpc fs) → fbase fs′ ≡ fbase fs → marks (falloc fs′) ≡ marks (falloc fs)
+         → fret fs′ ≡ fret fs → saved-frames (falloc fs′) ≡ saved-frames (falloc fs)
+         → PBudget hv prog fs′
+pb-zroom {hv} {prog} {fs} {fs′} {k} pb f pc′ fb′ mq rq sq = go (pb-in pb)
+  where C = pb-pc pb
+        pro : PushCert.zone C (fpc fs) ≡ z-pro → ProI prog (PushCert.zone C) (PushCert.cred C) (fpc fs) (instr-room k)
+            → PBudget hv prog fs′
+        pro zp (pro-room z′) = pb-pro {hv} {hv} {prog} {fs} {fs′} pb zp z′ refl refl refl pc′ fb′ mq rq sq
+        go : InR C (fpc fs) → PBudget hv prog fs′
+        go (ir-in z)  = pb-on {hv} {hv} {prog} {fs} {fs′} {instr-room k} pb f refl z (proj₂ (PushCert.z-in-i C (fpc fs) _ f z))
+                          refl refl refl pc′ fb′ mq rq sq
+        go (ir-pro z) = pro z (PushCert.z-pro-i C (fpc fs) _ f z)
 
 -- in the region, a step no prologue's: its rule against the credit
 pb-in-i : ∀ {hv : HeapView} {prog : AbstractTrace} {fs : FlatState} {i : AbstractInstr}

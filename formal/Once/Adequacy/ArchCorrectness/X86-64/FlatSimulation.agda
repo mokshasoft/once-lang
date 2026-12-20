@@ -145,6 +145,7 @@ open import Once.Type using (fits-float)
 -- both arches instantiate it. The field comments (why `pc-off`/`ret-eq`/
 -- `code-eq` live here rather than in `FlatCorr` — D093, D096) moved with it.
 open import Once.Adequacy.ArchCorrectness.X86-64.RegRoles using (x86-64-roles)
+open import Once.CCC.Codegen.RoomChecks using (r0)
 xrreg : X.State → Reg → ℕ
 xrreg s r = X.readReg (X.State.regs s) r
 
@@ -3330,6 +3331,40 @@ lower-part {hv} {fs} cp s h k R dc st halt-s rsp<mod code = go (X.Flags.cf (flag
             lim12 : L′ + slots k ≤ rsp0
             lim12 = Data.Nat.Properties.≤-reflexive (m∸n+n≡m ks)
 
+-- a room check's landing: at a view that keeps the frontier, a state past the whole check whose memory agrees with
+-- the start's at and above the stack mark (every room's run ends so, the zero room's at once)
+room-land : ∀ {hv : HeapView} prog fs s k → CompiledCorr hv prog fs s → fetch prog (fpc fs) ≡ just (instr-room k)
+  → ∀ (hv′ : HeapView) (s′ : X.State)
+  → C.FlatCorrespondence.FlatCorr hv′ fs s′
+  → (∀ a → C.FlatCorrespondence.HeapView.lo hv ≤ a → X.State.memory s′ a ≡ X.State.memory s a)
+  → pc s′ ≡ pc s + length (compile-abstract (instr-room k))
+  → (∀ ℓ → C.FlatCorrespondence.HeapView.caddr hv′ ℓ ≡ C.FlatCorrespondence.HeapView.caddr hv ℓ)
+  → CompiledCorr hv′ prog (flat-exec-instr (instr-room k) prog fs) s′
+room-land {hv} prog fs s k cc ft hv′ s′ d agr pce ca = record
+    { dataCorr = record
+        { gp-eq = C.FlatCorrespondence.FlatCorr.gp-eq d ; in1-eq = C.FlatCorrespondence.FlatCorr.in1-eq d ; out-eq = C.FlatCorrespondence.FlatCorr.out-eq d
+        ; clos-eq = C.FlatCorrespondence.FlatCorr.clos-eq d ; halt-eq = C.FlatCorrespondence.FlatCorr.halt-eq d ; heap-eq = C.FlatCorrespondence.FlatCorr.heap-eq d ; head-eq = C.FlatCorrespondence.FlatCorr.head-eq d
+        ; sp-eq = C.FlatCorrespondence.FlatCorr.sp-eq d ; frontier-eq = C.FlatCorrespondence.FlatCorr.frontier-eq d ; dom-fresh = C.FlatCorrespondence.FlatCorr.dom-fresh d ; dom-written = C.FlatCorrespondence.FlatCorr.dom-written d ; dom-sized = C.FlatCorrespondence.FlatCorr.dom-sized d
+        ; lo-le = C.FlatCorrespondence.FlatCorr.lo-le d ; stack-eq = C.FlatCorrespondence.FlatCorr.stack-eq d ; lim-eq = C.FlatCorrespondence.FlatCorr.lim-eq d ; rdead-def = C.FlatCorrespondence.FlatCorr.rdead-def d }
+    ; pc-off = trans pce (trans (cong (_+ length (compile-abstract i)) po) (sym (blk-off-suc prog (fpc fs) i ft)))
+    ; ret-eq = C.FlatCorrespondence.ret-agree-above (blk-off prog) (X.State.memory s) (X.State.memory s′)
+                 (x86-64-link-claim s) (x86-64-link-claim s′) (flink fs) (stackMem (floc fs))
+                 (C.FlatCorrespondence.HeapView.lo hv) (C.FlatCorrespondence.frames-of (falloc fs)) (AllocState.marks (falloc fs)) (fret fs)
+                 agr (λ a v le e → trans (agr a le) e) (C.FlatCorrespondence.FlatCorr.stack-eq dc) (ret-eq cc)
+    ; code-eq = λ ℓ j f → trans (ca ℓ) (code-eq cc ℓ j f) }
+  where
+    dc = dataCorr cc ; po = pc-off cc
+    i = instr-room k
+
+-- (plan 0.159 C3) A ZERO ROOM: no code, the same view (a push region's checks between its boundaries; its stack may
+-- be below the limit, so the general check's `hlim ≤ rsp` is not at hand, and a zero room does not need it)
+zroom-step-x86 : ∀ {hv : HeapView} prog fs s → CompiledCorr hv prog fs s
+  → fetch prog (fpc fs) ≡ just (instr-room r0)
+  → Σ ℕ (λ c → Σ X.State (λ s' → (X.exec c (compile-trace prog) s ≡ just s')
+        × CompiledCorr hv prog (flat-exec-instr (instr-room r0) prog fs) s'))
+zroom-step-x86 {hv} prog fs s cc ft =
+  0 , s , refl , room-land prog fs s r0 cc ft hv s (dataCorr cc) (λ _ _ → refl) (sym (+-identityʳ (pc s))) (λ _ → refl)
+
 -- D491: THE CHECK, with the moving limit. A check without stack words is the cells'
 -- part alone, at the same view; with them, the region's part, the limit's (which may
 -- lower it) and the cells' part against the limit as it then is.
@@ -3380,18 +3415,7 @@ room-step-x86 {hv} prog fs s k cc st ls h ft rsp<mod = by-s (Room.room-s k) refl
          → pc s′ ≡ pc s + length (compile-abstract i)
          → (∀ ℓ → C.FlatCorrespondence.HeapView.caddr hv′ ℓ ≡ C.FlatCorrespondence.HeapView.caddr hv ℓ)
          → CompiledCorr hv′ prog fs₁ s′
-    land hv′ s′ d agr pce ca = record
-      { dataCorr = record
-          { gp-eq = C.FlatCorrespondence.FlatCorr.gp-eq d ; in1-eq = C.FlatCorrespondence.FlatCorr.in1-eq d ; out-eq = C.FlatCorrespondence.FlatCorr.out-eq d
-          ; clos-eq = C.FlatCorrespondence.FlatCorr.clos-eq d ; halt-eq = C.FlatCorrespondence.FlatCorr.halt-eq d ; heap-eq = C.FlatCorrespondence.FlatCorr.heap-eq d ; head-eq = C.FlatCorrespondence.FlatCorr.head-eq d
-          ; sp-eq = C.FlatCorrespondence.FlatCorr.sp-eq d ; frontier-eq = C.FlatCorrespondence.FlatCorr.frontier-eq d ; dom-fresh = C.FlatCorrespondence.FlatCorr.dom-fresh d ; dom-written = C.FlatCorrespondence.FlatCorr.dom-written d ; dom-sized = C.FlatCorrespondence.FlatCorr.dom-sized d
-          ; lo-le = C.FlatCorrespondence.FlatCorr.lo-le d ; stack-eq = C.FlatCorrespondence.FlatCorr.stack-eq d ; lim-eq = C.FlatCorrespondence.FlatCorr.lim-eq d ; rdead-def = C.FlatCorrespondence.FlatCorr.rdead-def d }
-      ; pc-off = trans pce (trans (cong (_+ length (compile-abstract i)) po) (sym (blk-off-suc prog (fpc fs) i ft)))
-      ; ret-eq = C.FlatCorrespondence.ret-agree-above (blk-off prog) (X.State.memory s) (X.State.memory s′)
-                   (x86-64-link-claim s) (x86-64-link-claim s′) (flink fs) (stackMem (floc fs))
-                   (C.FlatCorrespondence.HeapView.lo hv) (C.FlatCorrespondence.frames-of (falloc fs)) (AllocState.marks (falloc fs)) (fret fs)
-                   agr (λ a v le e → trans (agr a le) e) (C.FlatCorrespondence.FlatCorr.stack-eq dc) (ret-eq cc)
-      ; code-eq = λ ℓ j f → trans (ca ℓ) (code-eq cc ℓ j f) }
+    land = room-land prog fs s k cc ft
     by-s : ∀ q → Room.room-s k ≡ q → Res
     -- no stack words: the cells' part, at the same view
     by-s zero e = by-h (heap-part cp s hh rest dc st halt-s code-h)
