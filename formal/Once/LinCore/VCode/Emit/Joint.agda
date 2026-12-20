@@ -220,7 +220,7 @@ mem-union n (x ∷ xs) ys m = go (memN x (unionN xs ys)) refl
         byX false eb = lift (mem-union n xs ys (Once.LinCore.VCode.Emit.Names.∨-r fmt (n Data.Nat.≡ᵇ x) m′ eb))
 
 open import Data.Nat using (_<ᵇ_)
-open import Once.LinCore.VCode.Syntax fmt using (VFun; VIns; VCode; _⨾_; module Step; module Machine; vmov; vld; vst; vaddr; valloc; vfree; vfreec; vlit; vtag; vcode; vop; vnz; vz; vcall; vcallc; jmp; brt; ret; leave)
+open import Once.LinCore.VCode.Syntax fmt using (VFun; VIns; VCode; _⨾_; module Step; module Machine; vmov; vld; vst; vaddr; valloc; vfree; vfreec; vlit; vtag; vcode; vop; vnz; vz; vcall; vcallc; jmp; brt; ret; leave; vroom)
 open import Once.LinCore.VCode.Compile.Check fmt using (apart; module Defd)
 import Once.LinCore.VCode.Compile.Emit
 import Once.LinCore.VCode.Emit.View
@@ -983,6 +983,39 @@ module Joint (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → 
                      vfree-step p j e m fs {Lin} {out} {x} ep (us p (self-mem p)) (Run.rel Rn) (Run.runs Rn) (fits fs (Run.slots Rn) p) nm live
         ; k-env  = λ n → cong (λ r → proj₁ r n) st-eq
         ; k-hns  = λ nsE H → subst (λ r → HeapNS (Mem.loc (proj₂ r))) (sym st-eq) (vfree-hns x j m H) }
+
+  -- ★ (plan 0.159 arm 2) `vroom n` — the flat `l-room` on both sides, a no-op: neither memory changes, the pc moves on
+  st-room : ∀ n → Straight (instr-list (l-room n))
+  st-room n = record { s-exec = λ _ _ → refl ; s-ctrl = refl }
+
+  kp-room : ∀ n → Keeps (instr-list (l-room n))
+  kp-room n = keeps-of (instr-list (l-room n)) (λ _ _ → refl) (λ _ _ → refl)
+
+  joint-vroom : ∀ n c frm bl e m st fs → Run (vstate frm bl (vroom n ⨾ c) e m st) fs → seqI (vroom n) c ≡ true
+              → Σ ℕ λ M → Σ (FlatSteps image M fs (runS (insC (vroom n)) fs)) λ ch
+                → chain-ctrls ch ≡ 0 × Ends (stepS VP (vstate frm bl (vroom n ⨾ c) e m st)) (runS (insC (vroom n)) fs)
+  joint-vroom n c frm bl e m st fs Rn q =
+    keep-straight (vroom n) c frm bl e m st fs Rn q facts (step-eq refl (vm-runs Rn))
+    where
+      fs′ : FlatState
+      fs′ = record fs { fpc = suc (fpc fs) }
+      -- the flat step: the pc on, from a running state
+      run-eq : LocState.halted (floc fs) ≡ false → runS (insC (vroom n)) fs ≡ fs′
+      run-eq h = cong (λ b → if b then fs else fs′) h
+      R = Run.rel Rn
+      rel′ : MemRel B m fs′
+      rel′ = record { al-eq = MemRel.al-eq R ; hlt-eq = MemRel.hlt-eq R ; flt-eq = MemRel.flt-eq R ; lft-eq = MemRel.lft-eq R
+                    ; log-eq = MemRel.log-eq R ; pub = MemRel.pub R }
+      facts : KeepFacts (vroom n) e m fs
+      facts = record
+        { k-def  = refl
+        ; k-str  = st-room n ∷ []
+        ; k-keep = kp-room n ∷ []
+        ; k-step = λ {Lin} {out} nsE us nm live →
+                     inj₁ (subst (λ f → MemRel B m f × NamesAt e f out × LocState.halted (floc f) ≡ false) (sym (run-eq (Run.runs Rn)))
+                                 (rel′ , (λ x mx w ex → nm x (live x mx) w ex) , Run.runs Rn))
+        ; k-env  = λ _ → refl
+        ; k-hns  = λ _ H → H }
 
   ----------------------------------------------------------------------
   -- ★★ D558: `vnz d s` — the load, the flat `out-nz` (`do-nz`), then `put d`

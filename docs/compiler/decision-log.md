@@ -31700,3 +31700,12 @@ push-mode one down the one route `Top.FilePush` (which now takes the flat theore
 steps, `Emit.Step.PushStepOwed.step-vroom`/`step-vkeep`/`step-vpop` (3b-iv). `stepIns`' other cases are unchanged
 (`vopP` reduces to `vopI` off the three). No codegen change, no Spec change. Checks: `make agda` on Check.Program,
 Emit.StepResidue, Apex.Lowered, and `VCodeCorrect/X86-64` exit 0.
+
+### D829 — Plan 0.159, arm 2 (tree-general) B, step 3b-iv (1/3): the room step proved (`Assemble.step-vroom`) (2026-12-20)
+
+`vroom n` is the flat `l-room` on both sides, which the abstract semantics runs as the identity behind an open gate
+(`free-ok (l-room n) = true`, `exec-abstract … = s , alloc`): the VCode memory is unchanged (Mem's eta), the flat state
+moves its pc. `Joint.joint-vroom` is a `keep-straight` (`st-room`, `kp-room`; its `k-step` the same `MemRel` and names
+at `record fs { fpc = suc (fpc fs) }`); `Assemble.step-vroom` lifts it as `step-vfreec` does (no stack cell written:
+`Keep0` by refl, `NoPtrStore` `tt`). `Emit.Step.PushStepOwed` keeps `step-vkeep`, `step-vpop`. No codegen change, no Spec
+change. Checks: `make agda` on Joint, Step (Assemble in its cone) exit 0.

@@ -185,13 +185,10 @@ module Steps {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInst
       go false rg = kb (CJ.ins-vop P s as rs rg) (not-reg P s as rs rg)
       go true  rg = vopKR P s as rs _ rg refl
 
-  -- (plan 0.159 arm 2, owed: 3b-iv) the push mode's three steps in the relation: `vroom` the flat `l-room` on both
-  -- sides; `vkeep` a frame pushed, its word in slot 0 on both (`Live.vstk` at the new frame); `vpop` over a pushed top
+  -- (plan 0.159 arm 2, owed: 3b-iv) the push mode's steps in the relation (`vroom`: `Assemble.step-vroom`): `vkeep` a frame pushed, its word in slot 0 on both (`Live.vstk` at the new frame); `vpop` over a pushed top
   -- the same word on both (`Live.vstk`), else both fault
   module PushStepOwed where
     postulate
-      step-vroom : ∀ {n c frm bl e m st fs} (L : Live (vstate frm bl (vroom n ⨾ c) e m st) fs)
-                 → CFu.seqI (Live.P L) (vroom n) c ≡ true → Out (vstate frm bl (vroom n ⨾ c) e m st) fs
       step-vkeep : ∀ {s c frm bl e m st fs} (L : Live (vstate frm bl (vkeep s ⨾ c) e m st) fs)
                  → CFu.seqI (Live.P L) (vkeep s) c ≡ true → Out (vstate frm bl (vkeep s ⨾ c) e m st) fs
       step-vpop  : ∀ {d c frm bl e m st fs} (L : Live (vstate frm bl (vpop d ⨾ c) e m st) fs)
@@ -255,7 +252,7 @@ module Steps {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInst
     stepIns (vgive _ _) L ()
     stepIns (vbump _ _) L ()
     stepIns (vbumpt _ _) L ()
-    stepIns (vroom n) L _ _ q = PushStepOwed.step-vroom L q
+    stepIns (vroom n) L _ _ q = let r = step-vroom L q in wrap0 L refl (proj₁ (proj₂ r)) (proj₂ (proj₂ (proj₂ r)))
     stepIns vfits L ()
 
     -- ★ a running state's step, its case's assumptions given (D652: a fused load and SigOp, their segment)

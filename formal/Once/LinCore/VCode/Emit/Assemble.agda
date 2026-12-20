@@ -51,7 +51,7 @@ module Once.LinCore.VCode.Emit.Assemble (fmt : TargetNum) {FS : FrameSemantics} 
 
 import Once.LinCore.VCode.Compile.Emit
 import Once.LinCore.VCode.Emit.Jump
-open import Once.LinCore.VCode.Syntax fmt using (VFun; VIns; vmov; vld; vaddr; valloc; vfree; vfreec; vlit; vtag; vcode; vnz; vz)
+open import Once.LinCore.VCode.Syntax fmt using (VFun; VIns; vmov; vld; vaddr; valloc; vfree; vfreec; vlit; vtag; vcode; vnz; vz; vroom)
 open import Once.LinCore.VCode.Emit.Straight {FS} using (runS)
 open import Once.LinCore.VCode.Emit.Joint fmt {FS} using (Keeps; runS-keeps; pushedB; pushed-kept)
 import Once.LinCore.VCode.Compile.Bounds
@@ -529,6 +529,29 @@ module Assemble (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ �
                   (frames-run t K (bl-own L refl) (free-run t (fq {Free} (λ _ _ _ _ → tt) (λ _ _ _ _ → tt) (CE.inReg P f) (CE.inReg P l)) fs)
                      (freeB-run (FunP.B P) t (fq {FreeB (FunP.B P)} (λ _ _ _ _ → tt) (λ _ _ _ _ → tt) (CE.inReg P f) (CE.inReg P l)) fs)
                      (Live.frames L))
+
+  -- ★ (plan 0.159 arm 2) `vroom n`: the flat `l-room` on both sides, a no-op (`Joint.joint-vroom`); no stack cell written
+  step-vroom : ∀ {n c frm bl e m st fs} (L : Live (vstate frm bl (vroom n ⨾ c) e m st) fs) → CFu.seqI (Live.P L) (vroom n) c ≡ true
+             → Σ ℕ λ M → Σ (FlatSteps image M fs (runS (CE.insC (Live.P L) (vroom n)) fs)) λ ch
+               → chain-ctrls ch ≡ 0 × Rel (stepS VP (vstate frm bl (vroom n ⨾ c) e m st)) (runS (CE.insC (Live.P L) (vroom n)) fs)
+  step-vroom {n} {c} {frm} {bl} {e} {m} {st} {fs} L sq =
+    proj₁ J , proj₁ (proj₂ J) , proj₁ (proj₂ (proj₂ J)) , lift L (proj₂ (proj₂ (proj₂ J))) frames′ fe′ (stays L tt (after P (just (vroom n)) (λ _ _ _ → refl) c))
+      (kept0-run {σ′ = stepS VP σ₀} L t K (tt ∷ []) (bl-own L sq) (step-k0 {σ₀} refl (λ g → refl)))
+    where
+      P  = Live.P L
+      Rn = Live.run L
+      σ₀ = vstate frm bl (vroom n ⨾ c) e m st
+      J  = CJ.joint-vroom P n c frm bl e m st fs Rn sq
+      t  = CE.insC P (vroom n)
+      fe′ : VState.frame (stepS VP σ₀) ≡ frm
+      fe′ = cong VState.frame (CJ.step-eq P {σ₀} refl (CJ.vm-runs P Rn))
+      se′ : VState.stack (stepS VP σ₀) ≡ st
+      se′ = cong VState.stack (CJ.step-eq P {σ₀} refl (CJ.vm-runs P Rn))
+      K : All Keeps t
+      K = keeps-of (instr-list (l-room n)) (λ _ _ → refl) (λ _ _ → refl) ∷ []
+      frames′ : Frames (FunP.B P) (keepsA P) (FunP.h P) (VState.stack (stepS VP σ₀)) (runS t fs)
+      frames′ = subst (λ st₀ → Frames (FunP.B P) (keepsA P) (FunP.h P) st₀ (runS t fs)) (sym se′)
+                  (frames-run t K (bl-own L sq) (free-run t ((λ _ _ → tt) ∷ []) fs) (freeB-run (FunP.B P) t ((λ _ _ → tt) ∷ []) fs) (Live.frames L))
 
   -- ★ `out-nz` keeps the frames, faulting or not
   frames-nz : ∀ {b a bd st fs} → Frames b a bd st fs → Frames b a bd st (nzF fs)
