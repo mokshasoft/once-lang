@@ -93,7 +93,7 @@ private
     using (FlatCorr; HeapView; sep; slots; Floor; mkFloor; Fresh; mkFresh; module FlatCorr; module HeapView)
 open CFC using (HeapView; slots; FlatCorr; sep; Floor; mkFloor; Fresh; mkFresh)
 open CFC.FlatCorr using (sp-eq; lo-le)
-open CFC.HeapView using (hfront; hlim; hstarted; front-lim; lim-lo; lo; front-lo)
+open CFC.HeapView using (hfront; hlim; hstarted; front-lim; lo; front-lo)
 open import Once.Adequacy.ArchCorrectness.FlatCore.RunLow o FS slot-size word-eq
   using (RunLow; module RunLow; ret-lands-check; check-need; low-cert; low-ff)
 
@@ -726,13 +726,12 @@ bg-view {hv} {hv′} {prog} {fs} e l t bg =
     (saved-same {hv} {hv′} {prog} {fs} {fs} l refl refl (saved-le bg)) (bg-cert bg) (bg-ff bg)
 
 -- A DESCENT BY `d`: the new mark is the old one or `%rsp − d`, whichever is lower,
--- and both the frontier and (once started) the limit are at or below it
+-- and the frontier is at or below it
 floor-by : ∀ {hv : HeapView} {s : State} (d : ℕ)
-         → hfront hv + d ≤ rreg s sp-reg → hlim hv + d ≤ rreg s sp-reg
+         → hfront hv + d ≤ rreg s sp-reg
          → Floor hv (lo hv ⊓ (rreg s sp-reg ∸ d))
-floor-by {hv} {s} d fr lr = mkFloor
+floor-by {hv} {s} d fr = mkFloor
   (⊓-glb (front-lo hv) (m+n≤o⇒m≤o∸n (hfront hv) fr))
-  (λ st → ⊓-glb (lim-lo hv st) (m+n≤o⇒m≤o∸n (hlim hv) lr))
 
 -- the limit is at or below the stack pointer
 lim-sp : ∀ {hv : HeapView} {prog : AbstractTrace} {fs : FlatState} {s : State}
@@ -744,4 +743,4 @@ fresh-of : ∀ {hv : HeapView} {prog : AbstractTrace} {fs : FlatState} {s : Stat
          → Budget hv prog fs → FlatCorr hv fs s → fetch prog (fpc fs) ≡ just (instr-alloc-heap ar n)
          → Fresh hv n (rreg s sp-reg)
 fresh-of {hv} {prog} {fs} {s} {n} bg corr f =
-  mkFresh (≤-trans (room-h bg f refl) (lim-sp bg corr)) (λ _ → room-h bg f refl) (λ _ → lim-sp bg corr)
+  mkFresh (≤-trans (room-h bg f refl) (lim-sp bg corr)) (λ _ → room-h bg f refl)

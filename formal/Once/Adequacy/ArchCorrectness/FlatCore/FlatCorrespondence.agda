@@ -250,32 +250,29 @@ record HeapView : Set₁ where
     hstarted   : Bool
     dom-above  : ∀ {hl : HeapLocation} → HDom hl → heap-base < haddr hl
     base-front : heap-base < hfront
-    -- D488 (a3): once started, the cells stay below the limit, and the stack
-    -- has never gone below it (the high-water mark is at or above it)
+    -- D488 (a3): once started, the cells stay below the limit. (That the stack is
+    -- above it is NOT the view's: plan 0.159's push region runs below it, reading no
+    -- limit; `Budget` says where the stack is above it, D836.)
     front-lim  : hstarted ≡ true → hfront ≤ hlim
-    lim-lo     : hstarted ≡ true → hlim ≤ lo
     -- plan 0.111 S4 (D769): the cells and the frontier are at whole words
     front-slotted : Slotted hfront
     dom-slotted   : ∀ {hl : HeapLocation} → HDom hl → Slotted (haddr hl)
 open HeapView
 
--- D488 (a3): A NEW FLOOR for the stack mark (a descent): the frontier and, once
--- started, the limit are at or below it
+-- D488 (a3): A NEW FLOOR for the stack mark (a descent): the frontier is at or below it
 record Floor (hv : HeapView) (lo' : ℕ) : Set where
   constructor mkFloor
   field
     fl-front : hfront hv ≤ lo'
-    fl-lim   : hstarted hv ≡ true → hlim hv ≤ lo'
 open Floor
 
 -- D488 (a3): A FRESH BLOCK'S ROOM: its `n` words stay below the new floor and,
--- once started, below the limit, which is itself at or below the floor
+-- once started, below the limit
 record Fresh (hv : HeapView) (n : ℕ) (lo' : ℕ) : Set where
   constructor mkFresh
   field
     fr-room : hfront hv + n * slot-size ≤ lo'
     fr-lim  : hstarted hv ≡ true → hfront hv + n * slot-size ≤ hlim hv
-    fr-lo   : hstarted hv ≡ true → hlim hv ≤ lo'
 open Fresh
 
 ------------------------------------------------------------------------
@@ -1124,7 +1121,6 @@ descend-view hv lo' _ front-lo' = record
   ; dom-above  = dom-above hv
   ; base-front = base-front hv
   ; front-lim  = front-lim hv
-  ; lim-lo     = fl-lim front-lo'
   ; front-slotted = front-slotted hv
   ; dom-slotted   = dom-slotted hv
   }
@@ -1553,17 +1549,17 @@ rec-cell-addr hv (suc k) _ =
 -- set; the store of record word 0 misses every written cell and every window
 -- (all above `heap-base`), so the whole correspondence carries over.
 ------------------------------------------------------------------------
--- (its check put the frontier at or below `L`, and `L` is below the stack mark)
-start-view : (hv : HeapView) (L : ℕ) → hfront hv ≤ L → L ≤ lo hv → HeapView
-start-view hv L fl ll = record hv { hlim = L ; hstarted = true ; front-lim = λ _ → fl ; lim-lo = λ _ → ll }
+-- (its check put the frontier at or below `L`)
+start-view : (hv : HeapView) (L : ℕ) → hfront hv ≤ L → HeapView
+start-view hv L fl = record hv { hlim = L ; hstarted = true ; front-lim = λ _ → fl }
 
 -- the limit's word is below the high-water mark
 base-lo : ∀ (hv : HeapView) → heap-base < lo hv
 base-lo hv = <-≤-trans (base-front hv) (front-lo hv)
 
-sim-set-lim : {hv : HeapView} (fs : FlatState) (s s' : State) (L : ℕ) (fl : hfront hv ≤ L) (ll : L ≤ lo hv)
-  → FlatCorr hv fs s → SetsMem s s' heap-base L → FlatCorr (start-view hv L fl ll) fs s'
-sim-set-lim {hv} fs s s' L fl ll corr sm = record
+sim-set-lim : {hv : HeapView} (fs : FlatState) (s s' : State) (L : ℕ) (fl : hfront hv ≤ L)
+  → FlatCorr hv fs s → SetsMem s s' heap-base L → FlatCorr (start-view hv L fl) fs s'
+sim-set-lim {hv} fs s s' L fl corr sm = record
   { gp-eq = mkeep-gp corr sm ; in1-eq = mkeep-in1 corr sm ; out-eq = mkeep-out corr sm ; clos-eq = mkeep-clos corr sm
   ; halt-eq = mkeep-halt corr sm ; sp-eq = mkeep-sp corr sm ; frontier-eq = mkeep-heap-reg corr sm
   ; dom-fresh = dom-fresh corr ; dom-written = dom-written corr ; dom-sized = dom-sized corr
@@ -2053,7 +2049,6 @@ extend-view hv st n fresh {lo'} rm = record
   ; dom-above  = above
   ; base-front = <-≤-trans (base-front hv) (m≤m+n (hfront hv) (slots n))
   ; front-lim  = fr-lim rm
-  ; lim-lo     = fr-lo rm
   ; front-slotted = slotted-+ n (front-slotted hv)
   ; dom-slotted   = slot
   }

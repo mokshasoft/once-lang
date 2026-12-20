@@ -667,6 +667,8 @@ record Supply : Set₁ where
     room-step : ∀ {hv : HeapView} prog fs s k → RunAt prog fs
              → CompiledCorr hv prog fs s
              → CFC.HeapView.hstarted hv ≡ true
+             -- (D836) the stack above the limit: `Budget`'s, not the view's
+             → CFC.HeapView.hlim hv ≤ rreg s sp-reg
              → halted (floc fs) ≡ false
              → fetch prog (fpc fs) ≡ just (instr-room k)
              → RoomStep hv prog fs s k

@@ -168,7 +168,6 @@ entry-view cprog = record
   ; dom-above  = rec-above
   ; base-front = m<m+n X.heap-base (s≤s z≤n)
   ; front-lim  = λ ()
-  ; lim-lo     = λ ()
   ; front-slotted = 65 , refl
   ; dom-slotted   = λ {hl} _ → suc (heap-offset hl) , refl
   }

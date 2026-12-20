@@ -31844,3 +31844,34 @@ landing). x86-32's FlatSimulation mirrors x86-64's; riscv64's call, return and e
 are owed with that repair, off the x86-64 root. No codegen change, no Spec change. Checks: `make agda` on
 FlatCorrespondence, CompiledCorrespondence, ExternalCall, SigOpFrame, EventDispatch, X86-64 FlatSimulation and
 RSigopStep; the root `VCodeCorrect/X86-64` exit 0.
+
+### D836 — Plan 0.159, arm 2 (tree-general) B, step 3c-C1: the stack above the limit is `Budget`'s, not the view's (2026-12-20)
+
+Found reading the emitted B program (`compiler/test/tree-general-b.once`, x86-64):
+- tree-general's push function (`gen`: `top-room 2`, `push`, `call gen`, `pop`) recurses with words pushed. Its only
+  check is the frontier's (`r15 + 16 ≤ rsp`), so its pushed words AND its own call frames go below the limit
+  `L = rsp − 8·rsv` that the start sets.
+- The push region reads no `L`: no D488 stack check, no allocation (the emitted `gen` has neither; `L` is read only
+  by the allocator's routines and the start).
+- The region is entered and left through a non-push caller, whose frame is above `L`.
+
+So the plan's 3c-C ("Budget's bases at the own call-entered frame") cannot hold for `gen`'s call frames. The design
+is revised (plan, 3c):
+- C1, this entry: the view stops saying where the stack is.
+- C2: a push function calls only itself.
+- C3: `Budget` asks the stack to be above `L` outside the push region only. Inside the region it asks D's push credit
+  against the frontier instead, and `SavedOK` reads the marks.
+
+C1. `HeapView.lim-lo` (`hlim ≤ lo`) is deleted, with `Floor.fl-lim`, `Fresh.fr-lo`, and `start-view`'s and
+`sim-set-lim`'s `L ≤ lo` argument. Its readers:
+- rebuilt it (descend, extend, start), or
+- were the room check's `hlim ≤ rsp`. `Budget` gives that (`lim-sp`), and the allocation's `Fresh` already read it
+  there.
+
+The room check's interface (`EventEngine.Machine.room-step`) takes `hlim ≤ rsp` beside `hstarted`. EventDispatch
+passes `lim-sp bg`. x86-64's `room-step-x86` and the unused `stack-part` read it in place of `lim-lo ∘ lo-le`; the
+slow path's `start-view` loses `ll`. `floor-by` loses its limit premise, and its three callers their
+`entry-room`/`call-slot` argument.
+
+x86-32 and riscv64 are not edited: their cones are broken since D818 (D835). No codegen change, no Spec change.
+Checks: `make agda` on FlatCore EventDispatch and X86-64 ConcFlatSim; the root `VCodeCorrect/X86-64` exit 0.

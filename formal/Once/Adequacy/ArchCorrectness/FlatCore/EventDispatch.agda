@@ -137,7 +137,7 @@ open CFC using (HeapView; slots)
 -- correspondence; it is where every spending instruction's room comes from.
 open import Once.Adequacy.ArchCorrectness.FlatCore.Budget o FS slot-size word-eq Reg roles State rreg memory xhalted heap-base
   using (Budget; fbase-shift; straight-frame; straight-saved; bg-view; bg-plain; bg-str; bg-spent-str; bg-alloc
-        ; bg-call; bg-room; bg-entry; bg-label; bg-ret; bg-start; floor-by; room-h; fresh-of; entry-room; entry-front
+        ; bg-call; bg-room; bg-entry; bg-label; bg-ret; bg-start; floor-by; lim-sp; room-h; fresh-of; entry-room; entry-front
         ; call-fn-room; call-clo-room; call-slot; call-front; sigop-room; module Budget)
 -- D490: the depth table the checks were placed by, and its certificate
 open import Once.CCC.Codegen.RoomChecks using (module Rooms)
@@ -438,7 +438,7 @@ module Dispatch (sup : Supply) where
       lo'≤rsp : lo' ≤ rreg s sp-reg ∸ slots b
       lo'≤rsp = m⊓n≤n (CFC.HeapView.lo hv) (rreg s sp-reg ∸ slots b)
       front-lo' : CFC.Floor hv lo'
-      front-lo' = floor-by (slots b) rm (entry-room bg (dataCorr cc) ftq)
+      front-lo' = floor-by (slots b) rm
 
   -- THE RETURN — A THEOREM (D095). `block-step-c-ret` does the machine work
   -- (the `add` lands `%rsp` on the pending return's cell, the `ret` pops it and
@@ -562,7 +562,7 @@ module Dispatch (sup : Supply) where
           lo'≤rsp : lo' ≤ rreg s sp-reg ∸ slot-size
           lo'≤rsp = m⊓n≤n (CFC.HeapView.lo hv) (rreg s sp-reg ∸ slot-size)
           front-lo' : CFC.Floor hv lo'
-          front-lo' = floor-by slot-size rm (call-slot (Depths.clo-dep (tbl prog)) bg (dataCorr cc) cov)
+          front-lo' = floor-by slot-size rm
           -- the site's shape says the call ENTERS (it does not halt), so the
           -- post-state's halt flag is the pre-state's
           step-eq : flat-exec-instr instr-call-closure prog fs
@@ -626,7 +626,7 @@ module Dispatch (sup : Supply) where
           lo'≤rsp : lo' ≤ rreg s sp-reg ∸ slot-size
           lo'≤rsp = m⊓n≤n (CFC.HeapView.lo hv) (rreg s sp-reg ∸ slot-size)
           front-lo' : CFC.Floor hv lo'
-          front-lo' = floor-by slot-size rm (call-slot (Depths.dep (tbl prog) (e-fn f)) bg (dataCorr cc) cov)
+          front-lo' = floor-by slot-size rm
           hpost : halted (floc (flat-exec-instr (instr-ctrl (c-call-fn f)) prog fs)) ≡ false
           hpost rewrite fe = h
 
@@ -1361,7 +1361,7 @@ module Dispatch (sup : Supply) where
                   → Σ ℕ (λ M → AgreeAt (RT.run-events ev env (LocState.ev-log (floc fs)) M (compile-trace prog) s)
                         (event-of (instr-room k) fs ▹ flat-events n prog (flat-exec-instr (instr-room k) prog fs))
                         (ctrl-of (instr-room k) + flat-ctrls n prog (flat-exec-instr (instr-room k) prog fs)) M)
-  room-check-step n IH ev env prog fs s k cc bg wf h ftq with room-step prog fs s k (inv-run wf) cc (Budget.bg-started bg) h ftq
+  room-check-step n IH ev env prog fs s k cc bg wf h ftq with room-step prog fs s k (inv-run wf) cc (Budget.bg-started bg) (lim-sp bg (dataCorr cc)) h ftq
   -- the compares found the room for what follows the check: the budget re-arms
   ... | inj₁ (hv′ , hf , hs , ll , c , s′ , ex , cc′ , lh , ls) =
     ccc-step-c n IH ev env prog fs s (instr-room k) c z≤n (s′ , ex , cc′)

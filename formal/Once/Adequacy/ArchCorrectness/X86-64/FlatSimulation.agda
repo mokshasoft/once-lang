@@ -3041,15 +3041,15 @@ private
   sa5 (suc p) = cong suc (sa5 p)
 
 stack-part : ∀ {hv : HeapView} {fs : FlatState} (cp : Program) (s : X.State) (k : ℕ) (R : Program)
-  → C.FlatCorrespondence.FlatCorr hv fs s → C.FlatCorrespondence.HeapView.hstarted hv ≡ true → xhalted s ≡ false
+  → C.FlatCorrespondence.FlatCorr hv fs s → C.FlatCorrespondence.HeapView.hstarted hv ≡ true
+  → C.FlatCorrespondence.HeapView.hlim hv ≤ X.readReg (xregs s) rsp → xhalted s ≡ false
   → CodeAt cp (pc s) (stack-code k ++ R)
   → PartRun cp s (length (stack-code k))
       (C.FlatCorrespondence.HeapView.hlim hv + slots k ≤ X.readReg (xregs s) rsp)
-stack-part {hv} cp s zero R dc st halt-s code =
+stack-part {hv} cp s zero R dc st ls halt-s code =
   inj₁ (0 , s , (λ n → refl) , kr-refl s , sym (+-identityʳ (pc s))
-       , subst (_≤ X.readReg (xregs s) rsp) (sym (+-identityʳ _))
-               (≤-trans (C.FlatCorrespondence.HeapView.lim-lo hv st) (C.FlatCorrespondence.FlatCorr.lo-le dc)))
-stack-part {hv} cp s k@(suc _) R dc st halt-s code = go (X.Flags.cf (flags s3) ∨ X.Flags.zf (flags s3)) refl
+       , subst (_≤ X.readReg (xregs s) rsp) (sym (+-identityʳ _)) ls)
+stack-part {hv} cp s k@(suc _) R dc st ls halt-s code = go (X.Flags.cf (flags s3) ∨ X.Flags.zf (flags s3)) refl
   where
     L = C.FlatCorrespondence.HeapView.hlim hv
     m = rip+sym alloc-record-symbol 0
@@ -3268,9 +3268,7 @@ lower-part {hv} {fs} cp s h k R dc st halt-s rsp<mod code = go (X.Flags.cf (flag
                      (subst (rsp0 ≤_) (+-comm L (slots k)) (Data.Nat.Properties.<⇒≤ below))
             fl : hf ≤ L′
             fl = m+n≤o⇒m≤o∸n hf fit′
-            ll : L′ ≤ C.FlatCorrespondence.HeapView.lo hv
-            ll = ≤-trans L′≤L (C.FlatCorrespondence.HeapView.lim-lo hv st)
-            hv′ = C.FlatCorrespondence.start-view hv L′ fl ll
+            hv′ = C.FlatCorrespondence.start-view hv L′ fl
             s7 : X.State
             s7 = record s6 { pc = suc (pc s6 + 1) }
             st6 : X.step-not-halted cp s6 ≡ just s7
@@ -3321,7 +3319,7 @@ lower-part {hv} {fs} cp s h k R dc st halt-s rsp<mod code = go (X.Flags.cf (flag
                     (C.keeps-r11-x86 s9 _ _ _)
             sm : C.FlatCorrespondence.SetsMem s10 s11 X.heap-base L′
             sm = subst₂ (λ a v → C.FlatCorrespondence.SetsMem s10 s11 a v) (+-identityʳ X.heap-base) Lw-eq (C.sets-mem-x86 s10 _ _ _ _)
-            d11 = C.FlatCorrespondence.sim-set-lim fs s10 s11 L′ fl ll d10 sm
+            d11 = C.FlatCorrespondence.sim-set-lim fs s10 s11 L′ fl d10 sm
             d12 : C.FlatCorrespondence.FlatCorr hv′ fs s12
             d12 = C.FlatCorrespondence.keep-all d11 (record { kr-role = λ _ → refl ; kr-mem = refl ; kr-halt = refl })
             mem12 : ∀ a → C.FlatCorrespondence.HeapView.lo hv ≤ a → X.State.memory s12 a ≡ X.State.memory s a
@@ -3337,6 +3335,7 @@ lower-part {hv} {fs} cp s h k R dc st halt-s rsp<mod code = go (X.Flags.cf (flag
 -- lower it) and the cells' part against the limit as it then is.
 room-step-x86 : ∀ {hv : HeapView} prog fs s k → CompiledCorr hv prog fs s
   → C.FlatCorrespondence.HeapView.hstarted hv ≡ true
+  → C.FlatCorrespondence.HeapView.hlim hv ≤ X.readReg (xregs s) rsp
   → halted (floc fs) ≡ false
   → fetch prog (fpc fs) ≡ just (instr-room k)
   → xreadReg (xregs s) rsp < X.W.modulus
@@ -3350,7 +3349,7 @@ room-step-x86 : ∀ {hv : HeapView} prog fs s k → CompiledCorr hv prog fs s
     ⊎ Σ ℕ (λ c → Σ X.State (λ s' → (X.exec c (compile-trace prog) s ≡ just s')
                 × xhalted s' ≡ false
                 × X.fetch (compile-trace prog) (pc s') ≡ just (call-sym host-exhausted-symbol)))
-room-step-x86 {hv} prog fs s k cc st h ft rsp<mod = by-s (Room.room-s k) refl
+room-step-x86 {hv} prog fs s k cc st ls h ft rsp<mod = by-s (Room.room-s k) refl
   where
     dc = dataCorr cc ; po = pc-off cc
     cp = compile-trace prog
@@ -3409,8 +3408,7 @@ room-step-x86 {hv} prog fs s k cc st h ft rsp<mod = by-s (Room.room-s k) refl
                    (trans pc₁ (cong (λ q → pc s + length (room-code hh q)) (sym e))) (λ _ → refl)
                , lh
                , subst (λ q → C.FlatCorrespondence.HeapView.hlim hv + slots q ≤ X.readReg (xregs s) rsp) (sym e)
-                   (subst (_≤ X.readReg (xregs s) rsp) (sym (+-identityʳ _))
-                     (≤-trans (C.FlatCorrespondence.HeapView.lim-lo hv st) (C.FlatCorrespondence.FlatCorr.lo-le dc))))
+                   (subst (_≤ X.readReg (xregs s) rsp) (sym (+-identityʳ _)) ls))
     -- stack words: the limit (which may check the region and lower it), then the cells
     by-s (suc q) e = by-w (lower-part cp s hh (suc q) (H ++ rest) dc st halt-s rsp<mod code-w)
       where
@@ -3519,7 +3517,7 @@ start-step-x86 {hv} prog fs s b rsv cc h ft rsp<mod _ nf nst lo-eq = go (X.Flags
          ⊎ Σ ℕ (λ c → Σ X.State (λ s' → (X.exec c cp s ≡ just s')
                 × xhalted s' ≡ false
                 × X.fetch cp (pc s') ≡ just (call-sym host-exhausted-symbol)))
-    go true be = inj₁ (7 , s8 , exec8 , C.FlatCorrespondence.start-view dv L fl ll , refl , lim8
+    go true be = inj₁ (7 , s8 , exec8 , C.FlatCorrespondence.start-view dv L fl , refl , lim8
                       , record { dataCorr = d8 ; pc-off = pco ; ret-eq = retPost ; code-eq = code-eq cc })
       where
         rsp0 = xreadReg (xregs s) rsp
@@ -3544,7 +3542,6 @@ start-step-x86 {hv} prog fs s b rsv cc h ft rsp<mod _ nf nst lo-eq = go (X.Flags
         lo′≤rsp = m⊓n≤n (C.FlatCorrespondence.HeapView.lo hv) (rsp0 ∸ slots b)
         front-lo′ : C.FlatCorrespondence.Floor hv lo′
         front-lo′ = C.FlatCorrespondence.mkFloor (⊓-glb (C.FlatCorrespondence.HeapView.front-lo hv) front-rsp)
-                      (λ st → ⊥-elim (t≢f (trans (sym st) nst)))
         dv = C.FlatCorrespondence.descend-view hv lo′ lo′≤lo front-lo′
         -- THE LIMIT IS `%rsp − 8b − 8B`, no borrow: the check put the frontier and the
         -- reserved stack below the frame
@@ -3644,7 +3641,7 @@ start-step-x86 {hv} prog fs s b rsv cc h ft rsp<mod _ nf nst lo-eq = go (X.Flags
                                            (C.keeps-r11-x86 s6 _ _ _)
         sm : C.FlatCorrespondence.SetsMem s7 s8 X.heap-base L
         sm = subst (λ a → C.FlatCorrespondence.SetsMem s7 s8 a L) (+-identityʳ X.heap-base) (C.sets-mem-x86 s7 _ _ _ _)
-        d8 = C.FlatCorrespondence.sim-set-lim fs₁ s7 s8 L fl ll d7 sm
+        d8 = C.FlatCorrespondence.sim-set-lim fs₁ s7 s8 L fl d7 sm
         pco : pc s8 ≡ blk-off prog (fpc fs₁)
         pco = trans e8 (trans (cong (_+ 9) po) (sym (blk-off-suc prog (fpc fs) i ft)))
         retPost : C.FlatCorrespondence.RetAddrs (blk-off prog) (X.State.memory s8) (x86-64-link-claim s8)
