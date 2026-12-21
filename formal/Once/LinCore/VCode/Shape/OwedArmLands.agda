@@ -16,7 +16,7 @@
 open import Data.Nat.Base using (ℕ)
 open import Data.List.Membership.Propositional using (_∈_)
 open import Data.Sum.Base using (inj₁; inj₂)
-open import Data.Product.Base using (Σ; _×_; proj₁)
+open import Data.Product.Base using (Σ; _×_; proj₁; proj₂)
 open import Data.Bool.Base using (true)
 open import Data.Unit.Base using (tt)
 import Data.Nat
@@ -44,7 +44,8 @@ open import Once.LinCore.VCode.Syntax (fs-numerics Mach) using (module Machine; 
 open import Once.LinCore.VCode.Compile.Lower (fs-numerics Mach) bw using (recOn)
 open import Once.LinCore.VCode.Sim.Base.WhichCall (fs-numerics Mach) (fs-ffi Mach) bw using (ArmKey; store-key; tree-key; rec-key; NonRec)
 open import Once.LinCore.VCode.Arm.Recursion.Step (fs-numerics Mach) (fs-ffi Mach) bw using (RecOut; module RecOut)
-open import Once.LinCore.VCode.Arm.Recursion.Words (fs-numerics Mach) (fs-ffi Mach) bw using (rec-words)
+open import Once.LinCore.VCode.Arm.Recursion.Words (fs-numerics Mach) (fs-ffi Mach) bw using (rec-words; rec-of)
+open import Once.LinCore.VCode.Arm.Recursion.CoreRun (fs-numerics Mach) (fs-ffi Mach) bw using (rec-run; rec-inv)
 import Once.LinCore.VCode.Sim.Relation
 import Once.LinCore.VCode.Sim.Base.Relation
 import Once.LinCore.VCode.Sim.Base.Recursion
@@ -88,12 +89,10 @@ module Lands {Γ} (ds : Defs Γ) (f : LTm Γ One One) (k : ℕ) (ro : RegOps) (�
                    → (ak : ArmKey κ) → NonRec ak → InvI (es ∥ a ∷ˢ os) r n h → In.CIn U (call κ ⨾ kc) → BR.BaseR (call κ ⨾ kc) r (es ∥ a ∷ˢ os) n σ k₀
                    → BR.L.Land (Once.LinCore.VCode.Apex.Instance.I.Pv Mach bw ds f k ro entry-frame entry-regs image) (StepI.i-call {κ = κ} {k = kc} {r = r} {es = es} {a = a} {os = os} {n = n}) σ k₀
 
-  -- ★★ (arm 2 B, R3–R4) what the tree recursion's call owes, at a fold the recursion takes (`recOn`): the core runs the
-  -- fold (R3), the machine's call computes any such run's value (R4); a lent fold's landing whole. (R2, its answer
-  -- holds no cell: `Arm.Recursion.Words.rec-words`.)
+  -- ★★ (arm 2 B, R4) what the tree recursion's call owes, at a fold the recursion takes (`recOn`): the machine's call
+  -- computes the core's run's value (R4); a lent fold's landing whole. (R2, its answer holds no cell:
+  -- `Arm.Recursion.Words.rec-words`; R3, the core's run: `Arm.Recursion.CoreRun.rec-run`.)
   postulate
-    rec-run-owed : ∀ {Γ′} {ds′ : Defs Γ′} {F E A} {pa : SrcPath} {alg : Tm Γ′ E (LF∙ F A) A}
-                 → recOn (kfold {at = pa} ds′ F alg) ≡ true → ∀ e v n → RecOut ds′ pa alg e v n
     rec-call-owed : ∀ {Γ′} {ds′ : Defs Γ′} {F E Es S U′ A} {pa : SrcPath} {alg : Tm Γ′ E (LF∙ F A) A}
                       {kc : Codeᴵ (E ∷ Es ∣ A ∷ S) U′} {r : Ret U′ VR.T₀}
                       {es : Slots (E ∷ Es)} {v : MV (μt F)} {os : Stk S} {n σ}
@@ -125,7 +124,7 @@ module Lands {Γ} (ds : Defs Γ) (f : LTm Γ One One) (k : ℕ) (ro : RegOps) (�
     rec-lands {κ = kfold {at = pa} ds′ F alg} {es = es} {a = v} {n = n} e inv C b =
       land-rec StepI.i-call inv C b (rec-words {ds′ = ds′} {F = F} {pa = pa} {alg = alg} e) RO
                (λ V → rec-call-owed {ds′ = ds′} {F = F} {pa = pa} {alg = alg} e V RO)
-      where RO = rec-run-owed {ds′ = ds′} {F = F} {pa = pa} {alg = alg} e (see es) v n
+      where RO = rec-run ds′ pa alg (rec-inv ds′ F alg (proj₂ (rec-of {ds′ = ds′} {F = F} {pa = pa} {alg = alg} e))) (see es) v n
     rec-lands {κ = kbfold {at = pa} ds′ F p alg} e inv C b = rec-lent-owed {ds′ = ds′} {F = F} {pa = pa} {p = p} {alg = alg} e inv C b
     rec-lands {κ = kbody1 _ _ _} () inv C b
     rec-lands {κ = kbodyω _ _ _} () inv C b

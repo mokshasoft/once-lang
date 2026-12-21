@@ -68,13 +68,19 @@ recursion-width {A = A} ds F alg q =
   let (G , eG) = bind-inv (layerOf F) q
   in bind-inv (widthOf A) (bind-k (layerOf F) eG q)
 
+-- a fold the recursion takes: the recogniser read it
+rec-of : ∀ {Γ′} {ds′ : Defs Γ′} {F E A} {pa : SrcPath} {alg : Tm Γ′ E (LF∙ F A) A}
+       → recOn (kfold {at = pa} ds′ F alg) ≡ true → Σ Recursion λ r → recursion? ds′ F alg ≡ just r
+rec-of {ds′ = ds′} {F = F} {pa = pa} {alg = alg} e =
+  just-of (recursion? ds′ F alg)
+    (∧₂ (Data.Maybe.is-nothing (Once.LinCore.CoreOpt.Recognise.ListWrite.listWrite? fmt ds′ F alg))
+      (∧₂ (Data.Maybe.is-nothing (Once.LinCore.CoreOpt.Recognise.Tree.treeFold? fmt ds′ F alg))
+        (∧₂ (genOf (verdictOf (kfold {at = pa} ds′ F alg))) e)))
+
 -- ★★ (R2) a fold the recursion takes: its answer holds no cell
 rec-words : ∀ {Γ′} {ds′ : Defs Γ′} {F E A} {pa : SrcPath} {alg : Tm Γ′ E (LF∙ F A) A}
           → recOn (kfold {at = pa} ds′ F alg) ≡ true → ∀ (w : MV A) i → cnt w i ≡ 0
-rec-words {ds′ = ds′} {F = F} {E = E} {A = A} {pa = pa} {alg = alg} e =
-  let gate = ∧₂ (genOf (verdictOf (kfold {at = pa} ds′ F alg))) e
-      (r , er) = just-of (recursion? ds′ F alg)
-                   (∧₂ (Data.Maybe.is-nothing (Once.LinCore.CoreOpt.Recognise.ListWrite.listWrite? fmt ds′ F alg))
-                     (∧₂ (Data.Maybe.is-nothing (Once.LinCore.CoreOpt.Recognise.Tree.treeFold? fmt ds′ F alg)) gate))
+rec-words {ds′ = ds′} {F = F} {A = A} {pa = pa} {alg = alg} e =
+  let (r , er) = rec-of {ds′ = ds′} {F = F} {pa = pa} {alg = alg} e
       (w , ew) = recursion-width ds′ F alg er
   in width-cnt A ew

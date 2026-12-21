@@ -32310,3 +32310,22 @@ recursion's: it takes the key's proof and `WhichCall.NonRec` of it (store maps, 
 Every program the old postulate covered is covered by these or by the narrowed `arm-lands-owed`. No codegen change, no
 Spec change. Checks: `make agda` on WhichCall, Arm.Recursion.Step, Arm.Recursion.Words, Sim.Base.Recursion,
 OwedArmLands; the root `VCodeCorrect/X86-64` exit 0.
+
+### D851 — plan 0.159 arm 2 B, R3: the tree recursion's fold runs in the core, on any tree
+
+`Arm.Recursion.CoreRun.rec-run`, proved. Where `Recognise.Recursion.recursion?` read the algebra, the owned fold's run
+exists on every tree: nothing shown, plain, no round (`RecOut`).
+
+- `rec-inv` inverts the read (`RecInv`):
+  - the layer is `1 + G` with `G` flat and two or more children (`Layered`);
+  - the answer is words (`Words`);
+  - the normal forms at nil and at a node of symbols are known.
+- The proof is by structural induction on the tree, the fold and the layer's map mutual (`Induction.fold`, `mapL`).
+  Each node's step is `normal-sound`, at an assignment `σS` naming the node's words and its children's answers' words
+  in `Layer.layer`'s numbering (`layerSyms`, `mt-layer`).
+- The run's schedule is the plain fold's: the node freed first (`r-cata now`). A layer of two or more children is no
+  loop's (`pick-none`), so it is the image block's schedule.
+
+`OwedArmLands.rec-run-owed` is gone. `Words.rec-of` now gives the gate's inversion. Left on tree-general-b's path:
+`rec-call-owed` (R4, the machine's call), `rec-lent-owed`, and `ops-kept-owed` (R5). Checks: `make agda` on CoreRun,
+Words, OwedArmLands; the root `VCodeCorrect/X86-64` exit 0. No codegen change.
