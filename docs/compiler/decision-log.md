@@ -33037,3 +33037,39 @@ Its inputs are the join's `get`/`vals` at `t1`, `x`'s pointer and a live machine
 **`GatesR`** (A1): `rdC`, `lenH`, `sym + b₀ ≤ frn`, the names below `frn`, plain expressions.
 
 No codegen change; no Spec change. Checks: `make agda` on Body2Ret (37 s), rc=0.
+
+### D884 — plan 0.159 arm 2 B, R4c (assembly A3): the body at a node, end to end
+
+`Arm/Recursion/Body2Node.Run.result` is the owned two-child layer's function, entered at a node with `BodyAt`'s
+premises and run from its entry to its `ret`:
+- the steps;
+- the answer at `rn₁`: the fold's word, R3's (`ansW-fold`, through `BHWord.vw-bh`);
+- the node's cells freed (`Kids.Two.freed-node` over the composed frees);
+- the trace;
+- the frame kept.
+
+**Composition** (`Seg.seg-trans`) of five segments:
+1. the entry (`Body2.entryRun`, an RO segment);
+2. child 0, a node (`Body2S0C`) or nil (`Body2S0N`);
+3. the mid block (`Body2Mid`);
+4. child 1, a node (`Body2S1C`, instantiated at the loaded memory, whose heap and allocator are the entry's) or nil
+   (`Body2S1N`);
+5. the answer (`Body2Ret`).
+
+**Each child's word and value** come from its slot (`NodeVal.kid-slot`, `Body2.field-at`). They are seen by a case
+split on `Body2.kid-view` with the value as a variable (`part0-by`, `part1-by`), so a neutral `vn₀`/`vn₁` never meets a
+constructor pattern.
+
+**Premises left:**
+- code facts: `Gates2`, the six stages' gates plus `aEq`, `nodes ≡ c ∷ []`, the `rngL`s (A1 decides them);
+- node facts: `KidsIH`, `Worded p` (D878, from the configuration invariant still to build), `Keyed (nodeSyms p n)`
+  (true by construction; its lemma is owed).
+
+**Next:**
+- (A4) wire `result` into NodeRun's `BodyAt` (the `Worded` premise added there, `rn₁ ≡ rn ∷ []`);
+- `noArm?` and `node-step-owed`.
+
+**Perf:** 65 s at load 1.3, 85 s at load 4. Mostly reading interfaces (`--profile=internal`: 32 s deserialisation).
+The stage modules each copy `Body2.B2.Code` (`module C = …`), which grows every interface. Slimming them is next.
+
+No codegen change; no Spec change. Checks: `make agda` on Body2Node, rc=0.
