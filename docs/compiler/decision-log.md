@@ -32647,3 +32647,17 @@ No codegen change; no Spec change. Checks: `make agda` on Slots and NodeVal, rc=
   `tids` lists the node's first.
 
 No codegen change; no Spec change. Checks: `make agda` on BodyBase, rc=0.
+
+### D866 — plan 0.159 arm 2 B, R4c: the two-child body, its views and its entry
+
+`Arm/Recursion/Body2` (begun):
+- `node-view`: a node's value is its payload's words in its cell. `vmuC` is ruled out by the null layout.
+- `kid-view`: a child's value is nil's tag, or a node's cell.
+- `entryRun`: the room check, child 0's word loaded, and the branch, ending in block 1 (nil's tag) or block 0 (the
+  call).
+- `field-at`: field `j`'s word at `cellOff wC j`. The node's words fill its cell (`wp-wC`).
+
+`Sunk.VWs` (the words of values, one each) moves from `Words` up to `SL`. Each path instantiates `Words` with its own
+field base, and the join's invariant reads both paths' words.
+
+No codegen change; no Spec change. Checks: `make agda` on Join (over Sunk) and Body2, rc=0.

@@ -157,6 +157,11 @@ module SL {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
   open Once.LinCore.VCode.Arm.Monoid.Trace.T fmt ans bw {FS} U ncty wordOf ldConst fr Pv using (load-ok)
   open Once.LinCore.VCode.Sim.Names.N fmt ans bw {FS} ldConst using (set-hit; set-miss; sets-miss; freshV-ge; freshV-end; freshV-below; gets-sets-fresh)
 
+  -- (D866) the words of values, one each: shared by every path's words (the join's invariant reads both paths')
+  data VWs : List (Σ LTy MV) → List W → Set where
+    []  : VWs [] []
+    _∷_ : ∀ {A} {v : MV A} {avs w ws} → (∀ {rd} → VW rd v (w ∷ [])) → VWs avs ws → VWs ((A , v) ∷ avs) (w ∷ ws)
+
   -- ★ the memory's registers alone changed
   record RO (m m′ : Mem) : Set where
     constructor ro′
@@ -871,10 +876,6 @@ module SL {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
         []  : PGs e hv [] []
         _∷_ : ∀ {r rs w ws} → ((e r ≡ just w × NFa r) ⊎ (Σ ℕ λ j → (r ≡ fb + j) × (j ∈ hv) × (fw j ≡ w))) → PGs e hv rs ws
             → PGs e hv (r ∷ rs) (w ∷ ws)
-
-      data VWs : List (Σ LTy MV) → List W → Set where
-        []  : VWs [] []
-        _∷_ : ∀ {A} {v : MV A} {avs w ws} → (∀ {rd} → VW rd v (w ∷ [])) → VWs avs ws → VWs ((A , v) ∷ avs) (w ∷ ws)
 
       record WOut (frm : ℕ) (bl : List (VBlock ℕ)) (k : VCode ℕ) (st : List Susp) (e₀ : Env) (m : Mem) (fr : ℕ)
                   (avs : List (Σ LTy MV)) (is : List (VIns ℕ)) (rs : List ℕ) (fr′ : ℕ) (hv : List ℕ) : Set where

@@ -59,7 +59,7 @@ module JN {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
   open Once.LinCore.VCode.Trace.Residue.VR fmt {FS} ldConst fr Pv using (Tr; tr-+; steps-+)
   open Once.LinCore.VCode.Arm.Recursion.Moves.MV fmt ans bw {FS} U ncty wordOf ldConst fr Pv using (movC; moves′-eq; MovesOut; moves-run)
   module SLM = Once.LinCore.VCode.Arm.Recursion.Sunk.SL fmt ans bw {FS} U ncty wordOf ldConst fr Pv
-  open SLM using (RO; ro-trans; ro-refl)
+  open SLM using (RO; ro-trans; ro-refl; VWs)
 
   W : Set
   W = StoredValue FS
