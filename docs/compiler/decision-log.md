@@ -32329,3 +32329,23 @@ exists on every tree: nothing shown, plain, no round (`RecOut`).
 `OwedArmLands.rec-run-owed` is gone. `Words.rec-of` now gives the gate's inversion. Left on tree-general-b's path:
 `rec-call-owed` (R4, the machine's call), `rec-lent-owed`, and `ops-kept-owed` (R5). Checks: `make agda` on CoreRun,
 Words, OwedArmLands; the root `VCodeCorrect/X86-64` exit 0. No codegen change.
+
+### D852 — plan 0.159 arm 2 B, R4a: the tree recursion's call on the machine, from the fold function's run
+
+`Arm.Recursion.Call.rec-call`, proved, in `Sim.Step.FoldCall.own-call`'s form, for an owned fold the recursion takes
+whose answer is an `Int`:
+- from the related call point, the machine runs the fold's function to the caller's next point;
+- it is related there with R3's run's value at the result's name (`at-call`, `after`).
+
+The function's run is the hypothesis `FnRun`: called with the environment's words and the tree's word, it returns the
+word of R3's run's value (`rec-run`, stated at that run, whose value is known node by node), with the tree's cells freed.
+
+- `Arm.Recursion.Cells` gives the tree's cells: the node ids (`tids`), live (`vv-tlive`), each held (`tids-cnt`), and,
+  from the image's invariant and the placement's injectivity, distinct live cells (`tcells-of`), as `ncells-of` for a
+  counter.
+- `land-rec`'s machine-call argument now also takes the invariant and the injectivity, which `off-top` and
+  `tcells-of` need.
+
+In `OwedArmLands`, `rec-own` routes an owned fold whose answer is `Int` (inverted by `rec-inv`) through `rec-call` and
+`fn-run-owed` (R4b/R4c: the fold function's run). Any other answer keeps `rec-call-owed`. Checks: `make agda` on Cells,
+Call, Sim.Base.Recursion, OwedArmLands; the root `VCodeCorrect/X86-64` exit 0. No codegen change.

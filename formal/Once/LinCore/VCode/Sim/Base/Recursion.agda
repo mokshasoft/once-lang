@@ -39,7 +39,8 @@ open import Once.LinCore.Image.Universe fmt bw using (allK; univ; module In; mod
 open import Once.LinCore.Core.Values fmt bw using (MV)
 open import Once.LinCore.Events.Semantics fmt ans bw using (Run; gives; cnt; ios)
 open import Once.LinCore.Image.PlainRuns fmt ans bw using (Plain)
-open import Once.LinCore.Image.HoldsImage fmt ans bw using (InvI; module InvI)
+open import Once.LinCore.Image.HoldsImage fmt ans bw using (InvI; module InvI; InvH)
+open import Once.LinCore.VCode.Sim.TopOperandOwned fmt ans bw using (Inj)
 open import Once.LinCore.Machine.OpStep fmt ans bw using (ioEvent)
 open import Once.LinCore.VCode.Layers fmt ans bw using (locOf)
 open import Once.LinCore.VCode.Syntax fmt using (VFun; module Machine; module Step)
@@ -75,6 +76,7 @@ module SR {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
            → (∀ (w : MV A) i → cnt w i ≡ 0)
            → (ro : RecOut ds′ pa alg (see es) v n)
            → (∀ (V : VRelated (call (kfold {at = pa} ds′ F alg) ⨾ k) r (es ∥ v ∷ˢ os) n σ)
+                → InvH (es ∥ (v ∷ˢ os)) r n h → Inj (VRelated.v-θ V) h
                 → ∀ n″ → Σ ℕ λ N → Σ VState λ σ′ → stepsS Pv N σ ≡ σ′
                    × Σ (VRelated k r (es ∥ RecOut.w ro ∷ˢ os) n″ σ′) (λ W → VRelated.v-θ W ≡ VRelated.v-θ V)
                    × LocState.ev-log (Mem.loc (VState.vmem σ′)) ≡ LocState.ev-log (Mem.loc (VState.vmem σ))
@@ -82,7 +84,7 @@ module SR {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
                    × Tr N σ)
            → Land st σ k₀
   land-rec {σ = σ} {k₀ = k₀} {t = t} st inv C (base V (_ , hfk) inj hfr fok) c0 ro lc =
-    case rec-step V (InvI.i-h inv) (inj (InvI.i-h inv)) C (hf-nh hfk) st c0 ro (lc V) of λ where
+    case rec-step V (InvI.i-h inv) (inj (InvI.i-h inv)) C (hf-nh hfk) st c0 ro (lc V (InvI.i-h inv) (inj (InvI.i-h inv))) of λ where
       S → land (RecStep.N S) (loops (RecStep.rest S) + 0) (RecStep.rest S) (RecStep.nio S)
                (base (RecStep.base S) hfk (RecStep.inj′ S) hfr (frame-keep {σ = σ} {τ = stepsS Pv (RecStep.N S) σ} (RecStep.keep S) fok)) refl
                (trans (RecStep.log S) (sym (trans (cong (λ z → LocState.ev-log (locOf {FS} ldConst fr σ) ++ map ioEvent z) (RecStep.iot S)) (++-identityʳ _))))
