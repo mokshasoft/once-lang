@@ -112,7 +112,7 @@ module RS {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
             → VRelated.v-θ (subst (VRelated c r m n) e W) ≡ VRelated.v-θ W
     θ-subst refl W = refl
 
-  -- ★★ THE CALL, A STEP: from the core's run of the fold and the machine's call at any run's value
+  -- ★★ THE CALL, A STEP: from the core's run of the fold and the machine's call at its value
   rec-step : ∀ {Γ′} {ds′ : Defs Γ′} {F E Es S U′ A} {pa : SrcPath} {alg : Tm Γ′ E (LF∙ F A) A}
                {k : Codeᴵ (E ∷ Es ∣ A ∷ S) U′} {r : Ret U′ T₀}
                {es : Slots (E ∷ Es)} {v : MV (μt F)} {os : Stk S} {n σ h}
@@ -122,10 +122,9 @@ module RS {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
            → CIn (call (kfold {at = pa} ds′ F alg) ⨾ k) → (k ≡ halted → ⊥)
            → StepI (call (kfold {at = pa} ds′ F alg) ⨾ k) r (es ∥ v ∷ˢ os) n t c′ r′ m′ n′
            → (∀ (w : MV A) i → cnt w i ≡ 0)
-           → RecOut ds′ pa alg (see es) v n
-           → (∀ {w n₁ t₁} (run : Run ds′ (lcata F {at = pa} owns alg) (see es) v n (gives w n₁) t₁) → Plain run → ios t₁ ≡ []
-                → ∀ n″ → Σ ℕ λ N → Σ VState λ σ′ → stepsS Pv N σ ≡ σ′
-                   × Σ (VRelated k r (es ∥ w ∷ˢ os) n″ σ′) (λ W → VRelated.v-θ W ≡ VRelated.v-θ V)
+           → (ro : RecOut ds′ pa alg (see es) v n)
+           → (∀ n″ → Σ ℕ λ N → Σ VState λ σ′ → stepsS Pv N σ ≡ σ′
+                   × Σ (VRelated k r (es ∥ RecOut.w ro ∷ˢ os) n″ σ′) (λ W → VRelated.v-θ W ≡ VRelated.v-θ V)
                    × LocState.ev-log (Mem.loc (VState.vmem σ′)) ≡ LocState.ev-log (Mem.loc (VState.vmem σ))
                    × FrameKeep σ σ′
                    × Tr N σ)
@@ -146,7 +145,7 @@ module RS {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
           (uc st₀ rest refl lps) →
             case ahead-step U C st₀ rest nio nh st of λ where
               (rest′ , el , e₂ , et) →
-                case lc (RecOut.run ro) (RecOut.pl ro) (RecOut.nio ro) (RecOut.n′ ro) of λ where
+                case lc (RecOut.n′ ro) of λ where
                   (N , σ′ , STEPS , (REL , TH) , LOG , KP , T) → record
                     { N = N ; x = RecOut.w ro ; n″ = RecOut.n′ ro
                     ; rest = rest′ ; nio = e₂ ; iot = et

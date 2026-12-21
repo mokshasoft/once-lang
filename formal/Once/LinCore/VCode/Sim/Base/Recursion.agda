@@ -44,7 +44,7 @@ open import Once.LinCore.Machine.OpStep fmt ans bw using (ioEvent)
 open import Once.LinCore.VCode.Layers fmt ans bw using (locOf)
 open import Once.LinCore.VCode.Syntax fmt using (VFun; module Machine; module Step)
 open import Once.LinCore.VCode.Sim.Base.Relation fmt ans bw using (hf-nh)
-open import Once.LinCore.VCode.Arm.Recursion.Step fmt ans bw using (RecOut; module RS)
+open import Once.LinCore.VCode.Arm.Recursion.Step fmt ans bw using (RecOut; module RecOut; module RS)
 import Once.LinCore.VCode.Sim.Relation
 import Once.LinCore.VCode.Sim.Base.Relation
 import Once.LinCore.VCode.Trace.Residue
@@ -73,11 +73,10 @@ module SR {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
            → InvI (es ∥ v ∷ˢ os) r n h → CIn (call (kfold {at = pa} ds′ F alg) ⨾ k)
            → BaseR (call (kfold {at = pa} ds′ F alg) ⨾ k) r (es ∥ v ∷ˢ os) n σ k₀
            → (∀ (w : MV A) i → cnt w i ≡ 0)
-           → RecOut ds′ pa alg (see es) v n
+           → (ro : RecOut ds′ pa alg (see es) v n)
            → (∀ (V : VRelated (call (kfold {at = pa} ds′ F alg) ⨾ k) r (es ∥ v ∷ˢ os) n σ)
-                {w n₁ t₁} (run : Run ds′ (lcata F {at = pa} owns alg) (see es) v n (gives w n₁) t₁) → Plain run → ios t₁ ≡ []
                 → ∀ n″ → Σ ℕ λ N → Σ VState λ σ′ → stepsS Pv N σ ≡ σ′
-                   × Σ (VRelated k r (es ∥ w ∷ˢ os) n″ σ′) (λ W → VRelated.v-θ W ≡ VRelated.v-θ V)
+                   × Σ (VRelated k r (es ∥ RecOut.w ro ∷ˢ os) n″ σ′) (λ W → VRelated.v-θ W ≡ VRelated.v-θ V)
                    × LocState.ev-log (Mem.loc (VState.vmem σ′)) ≡ LocState.ev-log (Mem.loc (VState.vmem σ))
                    × FrameKeep σ σ′
                    × Tr N σ)

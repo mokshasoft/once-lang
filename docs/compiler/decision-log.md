@@ -32302,7 +32302,9 @@ recursion's: it takes the key's proof and `WhichCall.NonRec` of it (store maps, 
   via `recGate`'s `recursion?`), and a value of words counts no cell (`width-cnt`).
 - What it still owes, gated by `recOn`, in `OwedArmLands`:
   - `rec-run-owed` (R3): the core runs the fold on any tree;
-  - `rec-call-owed` (R4): the machine's call computes any such run's value;
+  - `rec-call-owed` (R4): the machine's call computes that run's value. It is stated at R3's run (`rec-step` and
+    `land-rec` take the machine's call at `RecOut.w`), so R4 follows the run R3 builds and needs no determinism of
+    runs;
   - `rec-lent-owed`: a lent fold's landing, whole.
 
 Every program the old postulate covered is covered by these or by the narrowed `arm-lands-owed`. No codegen change, no

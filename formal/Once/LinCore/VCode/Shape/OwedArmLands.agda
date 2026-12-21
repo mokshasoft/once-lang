@@ -43,7 +43,7 @@ open import Once.LinCore.Image.PlainRuns (fs-numerics Mach) (fs-ffi Mach) bw usi
 open import Once.LinCore.VCode.Syntax (fs-numerics Mach) using (module Machine; module Step)
 open import Once.LinCore.VCode.Compile.Lower (fs-numerics Mach) bw using (recOn)
 open import Once.LinCore.VCode.Sim.Base.WhichCall (fs-numerics Mach) (fs-ffi Mach) bw using (ArmKey; store-key; tree-key; rec-key; NonRec)
-open import Once.LinCore.VCode.Arm.Recursion.Step (fs-numerics Mach) (fs-ffi Mach) bw using (RecOut)
+open import Once.LinCore.VCode.Arm.Recursion.Step (fs-numerics Mach) (fs-ffi Mach) bw using (RecOut; module RecOut)
 open import Once.LinCore.VCode.Arm.Recursion.Words (fs-numerics Mach) (fs-ffi Mach) bw using (rec-words)
 import Once.LinCore.VCode.Sim.Relation
 import Once.LinCore.VCode.Sim.Base.Relation
@@ -99,9 +99,9 @@ module Lands {Γ} (ds : Defs Γ) (f : LTm Γ One One) (k : ℕ) (ro : RegOps) (�
                       {es : Slots (E ∷ Es)} {v : MV (μt F)} {os : Stk S} {n σ}
                   → recOn (kfold {at = pa} ds′ F alg) ≡ true
                   → (V : VR.VRelated (call (kfold {at = pa} ds′ F alg) ⨾ kc) r (es ∥ v ∷ˢ os) n σ)
-                  → ∀ {w n₁ t₁} (run : Run ds′ (lcata F {at = pa} owns alg) (see es) v n (gives w n₁) t₁) → Plain run → ios t₁ ≡ []
+                  → (rr : RecOut ds′ pa alg (see es) v n)
                   → ∀ n″ → Σ ℕ λ N → Σ MM.VState λ σ′ → MM.stepsS (Once.LinCore.VCode.Apex.Instance.I.Pv Mach bw ds f k ro entry-frame entry-regs image) N σ ≡ σ′
-                     × Σ (VR.VRelated kc r (es ∥ w ∷ˢ os) n″ σ′) (λ W → VR.VRelated.v-θ W ≡ VR.VRelated.v-θ V)
+                     × Σ (VR.VRelated kc r (es ∥ RecOut.w rr ∷ˢ os) n″ σ′) (λ W → VR.VRelated.v-θ W ≡ VR.VRelated.v-θ V)
                      × LocState.ev-log (SM.Mem.loc (MM.VState.vmem σ′)) ≡ LocState.ev-log (SM.Mem.loc (MM.VState.vmem σ))
                      × VR.FrameKeep σ σ′
                      × TR.Tr N σ
@@ -123,9 +123,9 @@ module Lands {Γ} (ds : Defs Γ) (f : LTm Γ One One) (k : ℕ) (ro : RegOps) (�
               → recOn κ ≡ true → InvI (es ∥ a ∷ˢ os) r n h → In.CIn U (call κ ⨾ kc) → BR.BaseR (call κ ⨾ kc) r (es ∥ a ∷ˢ os) n σ k₀
               → BR.L.Land (Once.LinCore.VCode.Apex.Instance.I.Pv Mach bw ds f k ro entry-frame entry-regs image) (StepI.i-call {κ = κ} {k = kc} {r = r} {es = es} {a = a} {os = os} {n = n}) σ k₀
     rec-lands {κ = kfold {at = pa} ds′ F alg} {es = es} {a = v} {n = n} e inv C b =
-      land-rec StepI.i-call inv C b (rec-words {ds′ = ds′} {F = F} {pa = pa} {alg = alg} e)
-               (rec-run-owed {ds′ = ds′} {F = F} {pa = pa} {alg = alg} e (see es) v n)
-               (λ V → rec-call-owed {ds′ = ds′} {F = F} {pa = pa} {alg = alg} e V)
+      land-rec StepI.i-call inv C b (rec-words {ds′ = ds′} {F = F} {pa = pa} {alg = alg} e) RO
+               (λ V → rec-call-owed {ds′ = ds′} {F = F} {pa = pa} {alg = alg} e V RO)
+      where RO = rec-run-owed {ds′ = ds′} {F = F} {pa = pa} {alg = alg} e (see es) v n
     rec-lands {κ = kbfold {at = pa} ds′ F p alg} e inv C b = rec-lent-owed {ds′ = ds′} {F = F} {pa = pa} {p = p} {alg = alg} e inv C b
     rec-lands {κ = kbody1 _ _ _} () inv C b
     rec-lands {κ = kbodyω _ _ _} () inv C b
