@@ -33088,3 +33088,14 @@ So the typing is split into three modules, each opening the previous one's `Run`
 
 Checks (rc=0, under a load of 4–8.6 from another session): Body2Node 56 s, Body2NodeMid 58 s, Body2NodeRet 71 s
 (48 s at load 3.8 before part 1 moved out). To re-measure on a quiet machine.
+
+### D886 — a node's layer symbols are keyed (`NodeKeys.keyed-node`), the node theorem's `ky` premise discharged
+
+`CoreRun.layerSyms` numbers a layer's fields from `i` and its children's answers from `a`. `NodeKeys` proves three facts:
+- `keys-in`: each key lies in `[i, I′)` or `[a, A′)`;
+- `mono`: the two counters grow;
+- `keyed`: if the fields end no later than the children's answers begin (`I′ ≤ a`), no key repeats.
+
+At a node, `a₀ = proj₂ (layIn G 0)` is exactly where the fields end (`NodeVal.layer-i`, `layIn-n`). So
+`keyed-node p n : Keyed (nodeSyms p n)` holds for every node. This is a structural induction over `Flat G`, with no
+assumption on the program. `Body2Node`'s `ky` argument is now closed by it. Check: NodeKeys rc=0, 16 s.
