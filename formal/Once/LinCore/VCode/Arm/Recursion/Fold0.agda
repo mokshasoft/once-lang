@@ -60,6 +60,21 @@ private
   ret-inj : ∀ {X : Set} {a b : X} → ret a ≡ ret b → a ≡ b
   ret-inj refl = refl
 
+-- an expression of symbols, literals, pairs and binary word ops
+rngE : SV → Bool
+rngE (sv-var _)    = true
+rngE (sv-lit _)    = true
+rngE sv-unit       = true
+rngE (sv-pair a b) = rngE a ∧ rngE b
+rngE (sv-op s a)   = binS s ∧ rngE a
+{-# CATCHALL #-}
+rngE e             = false
+
+∧₁ : ∀ a {b} → a ∧ b ≡ true → a ≡ true
+∧₁ true _ = refl
+∧₂ : ∀ a {b} → a ∧ b ≡ true → b ≡ true
+∧₂ true q = q
+
 module F0 (σ : Asg) where
 
   -- the symbols' integers words
@@ -126,22 +141,6 @@ module F0 (σ : Asg) where
   ------------------------------------------------------------------------
   -- 2½. Every integer a word: the symbols', the literals', the binary word ops' answers
   ------------------------------------------------------------------------
-
-  -- an expression of symbols, literals, pairs and binary word ops
-  rngE : SV → Bool
-  rngE (sv-var _)    = true
-  rngE (sv-lit _)    = true
-  rngE sv-unit       = true
-  rngE (sv-pair a b) = rngE a ∧ rngE b
-  rngE (sv-op s a)   = binS s ∧ rngE a
-  {-# CATCHALL #-}
-  rngE e             = false
-
-  private
-    ∧₁ : ∀ a {b} → a ∧ b ≡ true → a ≡ true
-    ∧₁ true _ = refl
-    ∧₂ : ∀ a {b} → a ∧ b ≡ true → b ≡ true
-    ∧₂ true q = q
 
   -- a binary word op's answer is a word when its operands are
   op-range : ∀ n {A B} (e : SigOpSem A B) bA {cB} → IsBin e → ∀ {x y B′} {w : MV B′}

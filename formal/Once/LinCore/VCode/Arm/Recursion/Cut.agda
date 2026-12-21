@@ -1,0 +1,475 @@
+-- SPDX-License-Identifier: AGPL-3.0-or-later
+-- Copyright (C) 2025-2026 Jonas Claesson
+
+------------------------------------------------------------------------
+-- Once.LinCore.VCode.Arm.Recursion.Cut — plan 0.159 arm 2 B (R4c): ★ D822'S CUTS KEEP THE VALUE
+-- (`TreeRecCode.cutK`/`cutsK`). An expression with its cuts for child `k` replaced by fresh symbols (`bs + j`, the `j`th
+-- cut) stands for the same value where those symbols stand for the cuts' values (`cutSyms`); each cut is a word
+-- (`bh-of`: a symbol, or a binary word op's answer), its value read off its derivation (`CV`).
+------------------------------------------------------------------------
+
+{-# OPTIONS --guardedness #-}
+
+open import Data.Nat.Base using (ℕ; suc; _+_)
+import Data.Nat.Properties
+open import Data.Bool.Base using (Bool; true; false; _∧_; _∨_; not; if_then_else_)
+open import Data.List.Base using (List; []; _∷_; _++_; length)
+import Data.List.Properties
+open import Data.List.Membership.Propositional using (_∈_)
+open import Data.List.Membership.Propositional.Properties using (∈-++⁺ˡ; ∈-++⁺ʳ)
+open import Data.List.Relation.Unary.Any using (here; there)
+open import Data.Maybe.Base using (Maybe; just; nothing)
+import Data.Maybe.Base
+open import Data.Product.Base using (Σ; _×_; _,_; proj₁; proj₂)
+open import Data.Empty using (⊥; ⊥-elim)
+import Data.List.Relation.Unary.Unique.Propositional
+open import Data.List.Relation.Unary.AllPairs.Core using (_∷_)
+import Data.List.Relation.Unary.All
+import Data.Bool.Base
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; trans; cong; subst)
+open import Once.Spec.Numerics using (TargetNum)
+open import Once.IR.Semantics.Trace using (FFIAnswers)
+open import Once.LinCore.Core.FlatTypes using (Base; ⟦_⟧b; int)
+open import Once.SigOp.Info using (SigOpSem; mk-info')
+open import Once.Spec.Type using (b-Int; b-*)
+open import Once.Spec.Name using (CanonicalName)
+
+module Once.LinCore.VCode.Arm.Recursion.Cut (fmt : TargetNum) (ans : FFIAnswers) (bw : Base → ℕ) where
+
+open import Once.LinCore.Core.Syntax fmt using (Sig; sig; sdom; scod; ⌜_⌝; LTy; Bt)
+open import Once.LinCore.Core.Values fmt bw using (MV; mbase)
+open import Once.LinCore.Events.Semantics fmt ans bw using (er)
+open import Once.LinCore.CoreOpt.Normalise fmt using (SV; sv-unit; sv-pair; sv-inl; sv-inr; sv-var; sv-hidden; sv-lit; sv-op;
+  sv-lam1; sv-lamω; sv-lamωᶜ; sv-ct; sv-in; sv-cond; sv-app)
+open import Once.LinCore.CoreOpt.NormaliseSound fmt ans bw using (Mt; m-unit; m-pair; m-inl; m-inr; m-var; m-hidden; m-lit; m-op;
+  m-lam1; m-lamω; m-lamωᶜ; m-ct; m-in; m-condˡ; m-condʳ)
+open import Once.LinCore.Image.Universe fmt bw using (Univ; cty)
+open import Once.LinCore.VCode.Compile.Lower fmt bw using (module Lowering)
+open import Once.LinCore.VCode.Arm.Recursion.CoreRun fmt ans bw using (Syms; σS; atW)
+open import Once.LinCore.VCode.Arm.Recursion.Range fmt ans using (IsBin; bin-01; bin-10; binView; binS)
+open import Once.LinCore.VCode.Arm.Recursion.Fold0 fmt ans bw using (rngE; ∧₁; ∧₂)
+
+------------------------------------------------------------------------
+-- 1. More symbols, the same value
+------------------------------------------------------------------------
+
+mt-mono : ∀ {ss ss′ : Syms} → (∀ {x} → x ∈ ss → x ∈ ss′) → ∀ {e A v} → Mt (σS ss) e A v → Mt (σS ss′) e A v
+mt-mono s m-unit = m-unit
+mt-mono s (m-pair a b) = m-pair (mt-mono s a) (mt-mono s b)
+mt-mono s (m-inl a) = m-inl (mt-mono s a)
+mt-mono s (m-inr b) = m-inr (mt-mono s b)
+mt-mono s (m-var (n , bh , m , a)) = m-var (n , bh , s m , a)
+mt-mono s m-hidden = m-hidden
+mt-mono s m-lit = m-lit
+mt-mono s (m-op eB ma eo ew) = m-op eB (mt-mono s ma) eo ew
+mt-mono s (m-lam1 a) = m-lam1 (mt-mono s a)
+mt-mono s (m-lamω a) = m-lamω (mt-mono s a)
+mt-mono s (m-lamωᶜ a) = m-lamωᶜ (mt-mono s a)
+mt-mono s (m-ct a) = m-ct (mt-mono s a)
+mt-mono s (m-in a) = m-in (mt-mono s a)
+mt-mono s (m-condˡ c a) = m-condˡ (mt-mono s c) (mt-mono s a)
+mt-mono s (m-condʳ c b) = m-condʳ (mt-mono s c) (mt-mono s b)
+
+------------------------------------------------------------------------
+-- 2. The cuts' symbols
+------------------------------------------------------------------------
+
+BH : Set
+BH = Σ Base ⟦_⟧b
+
+-- a word's entry
+toBH : (A : LTy) → MV A → Maybe BH
+toBH (Bt b) (mbase h) = just (b , h)
+{-# CATCHALL #-}
+toBH A v = nothing
+
+atW-of : ∀ A (v : MV A) {bh} → toBH A v ≡ just bh → atW (proj₂ bh) A (er v)
+atW-of (Bt b) (mbase h) refl = refl
+
+-- the `j`th cut at `bs + j`
+cutSyms : ℕ → List BH → Syms
+cutSyms bs []        = []
+cutSyms bs (bh ∷ us) = (bs , bh) ∷ cutSyms (suc bs) us
+
+cut-last : ∀ bs us bh → (bs + length us , bh) ∈ cutSyms bs (us ++ bh ∷ [])
+cut-last bs []        bh = here (cong (λ n → n , bh) (Data.Nat.Properties.+-identityʳ bs))
+cut-last bs (u ∷ us)  bh = there (subst (λ n → (n , bh) ∈ cutSyms (suc bs) (us ++ bh ∷ [])) (sym (Data.Nat.Properties.+-suc bs (length us))) (cut-last (suc bs) us bh))
+
+cut-pre : ∀ bs us vs {x} → x ∈ cutSyms bs us → x ∈ cutSyms bs (us ++ vs)
+cut-pre bs (u ∷ us) vs (here q)  = here q
+cut-pre bs (u ∷ us) vs (there m) = there (cut-pre (suc bs) us vs m)
+
+-- the cuts, each with its value, a word
+data CV (ss : Syms) : List SV → List BH → Set where
+  cv[] : CV ss [] []
+  cv∷  : ∀ {c cs bh us A} {v : MV A} → Mt (σS ss) c A v → toBH A v ≡ just bh → CV ss cs us → CV ss (c ∷ cs) (bh ∷ us)
+
+cv-snoc : ∀ {ss cs us c bh A} {v : MV A} → CV ss cs us → Mt (σS ss) c A v → toBH A v ≡ just bh → CV ss (cs ++ c ∷ []) (us ++ bh ∷ [])
+cv-snoc cv[] d q = cv∷ d q cv[]
+cv-snoc (cv∷ d′ q′ cv) d q = cv∷ d′ q′ (cv-snoc cv d q)
+
+cv-len : ∀ {ss cs us} → CV ss cs us → length cs ≡ length us
+cv-len cv[] = refl
+cv-len (cv∷ _ _ cv) = cong suc (cv-len cv)
+
+------------------------------------------------------------------------
+-- 3. A cut is a word
+------------------------------------------------------------------------
+
+private
+  -- a binary word op's answer is a word
+  bin-bh : ∀ n {A B} (e : SigOpSem A B) bA {cB} → IsBin e → ∀ {B′} (w : MV B′) (eB : ⌜ scod (sig (mk-info' n e bA cB)) ⌝ ≡ B′)
+         → Σ BH λ bh → toBH B′ w ≡ just bh
+  bin-bh n e (b-* b-Int b-Int) {b-Int} (bin-01 o) (mbase u) refl = (int , u) , refl
+  bin-bh n e (b-* b-Int b-Int) {b-Int} (bin-10 o) (mbase u) refl = (int , u) , refl
+
+  var-bh : ∀ {ss k A} (v : MV A) → σS ss k A (er v) → Σ BH λ bh → toBH A v ≡ just bh
+  var-bh {A = Bt b} (mbase h) _ = (b , h) , refl
+  var-bh {A = LTy.One} v (_ , _ , _ , ())
+  var-bh {A = LTy.Zero} v (_ , _ , _ , ())
+  var-bh {A = _ LTy.⊗t _} v (_ , _ , _ , ())
+  var-bh {A = _ LTy.⊕t _} v (_ , _ , _ , ())
+  var-bh {A = LTy.Ct _ _} v (_ , _ , _ , ())
+  var-bh {A = LTy.Fn _ _ _ _} v (_ , _ , _ , ())
+  var-bh {A = LTy.Nu _} v (_ , _ , _ , ())
+  var-bh {A = LTy.μt _} v (_ , _ , _ , ())
+
+-- (a symbol, a literal, a binary word op: a word)
+bh-of : ∀ {ss e A v} → Mt (σS ss) e A v → rngE e ≡ true → (∀ {a b} → e ≡ sv-pair a b → ⊥) → (e ≡ sv-unit → ⊥) → Σ BH λ bh → toBH A v ≡ just bh
+bh-of (m-var {v = v} x) _ _ _ = var-bh v x
+bh-of (m-lit {b} {z}) _ _ _ = _ , refl
+bh-of {v = w} (m-op {s = sig (mk-info' n e bA cB)} eB ma eo ew) q _ _ = by (binView e) refl
+  where
+    by : ∀ m → binView e ≡ m → Σ BH λ bh → toBH _ w ≡ just bh
+    by (just ib) _ = bin-bh n e bA ib w eB
+    by nothing eq = ⊥-elim (absurd (trans (sym (cong Data.Maybe.Base.is-just eq)) (∧₁ (binS (sig (mk-info' n e bA cB))) q)))
+      where absurd : false ≡ true → ⊥
+            absurd ()
+bh-of m-unit _ _ nu = ⊥-elim (nu refl)
+bh-of (m-pair _ _) _ np _ = ⊥-elim (np refl)
+bh-of (m-inl _) () _ _
+bh-of (m-inr _) () _ _
+bh-of m-hidden () _ _
+bh-of (m-lam1 _) () _ _
+bh-of (m-lamω _) () _ _
+bh-of (m-lamωᶜ _) () _ _
+bh-of (m-ct _) () _ _
+bh-of (m-in _) () _ _
+bh-of (m-condˡ _ _) () _ _
+bh-of (m-condʳ _ _) () _ _
+
+------------------------------------------------------------------------
+-- 4. ★★ The cuts keep the value
+------------------------------------------------------------------------
+
+-- a list of expressions, each with its value
+data Mts (ss : Syms) : List SV → List (Σ LTy MV) → Set where
+  []  : Mts ss [] []
+  _∷_ : ∀ {e es A v avs} → Mt (σS ss) e A v → Mts ss es avs → Mts ss (e ∷ es) ((A , v) ∷ avs)
+
+mts-mono : ∀ {ss ss′ : Syms} → (∀ {x} → x ∈ ss → x ∈ ss′) → ∀ {es avs} → Mts ss es avs → Mts ss′ es avs
+mts-mono s [] = []
+mts-mono s (d ∷ ds) = mt-mono s d ∷ mts-mono s ds
+
+rngL : List SV → Bool
+rngL []       = true
+rngL (e ∷ es) = rngE e ∧ rngL es
+
+-- ★ the symbols with fresh ones from `bs`, each a word's (the cuts', the held words')
+module XS (ss : Syms) (bs : ℕ) where
+  -- the symbols with the cuts'
+  Ext : List BH → Syms
+  Ext us = ss ++ cutSyms bs us
+
+  pre-ext : ∀ us vs {x} → x ∈ Ext us → x ∈ Ext (us ++ vs)
+  pre-ext us vs m = by (Data.List.Membership.Propositional.Properties.∈-++⁻ ss m)
+    where
+      open import Data.Sum.Base using (_⊎_; inj₁; inj₂)
+      by : _ ⊎ _ → _
+      by (inj₁ m₁) = ∈-++⁺ˡ m₁
+      by (inj₂ m₂) = ∈-++⁺ʳ ss (cut-pre bs us vs m₂)
+
+  ext-assoc : ∀ us vs₁ vs₂ {x} → x ∈ Ext (us ++ vs₁) → x ∈ Ext (us ++ (vs₁ ++ vs₂))
+  ext-assoc us vs₁ vs₂ m = subst (λ l → _ ∈ Ext l) (Data.List.Properties.++-assoc us vs₁ vs₂) (pre-ext (us ++ vs₁) vs₂ m)
+
+  record CutR (cs : List SV) (us : List BH) (r : SV × List SV) {A} (v : MV A) : Set where
+    field
+      vs : List BH
+      cv : CV ss (proj₂ r) (us ++ vs)
+      mt : Mt (σS (Ext (us ++ vs))) (proj₁ r) A v
+
+  ∧f : ∀ b → b ∧ false ≡ false
+  ∧f true  = refl
+  ∧f false = refl
+
+  ff : false ≡ true → ⊥
+  ff ()
+
+  -- …over a list of expressions
+  record CutsR (cs : List SV) (us : List BH) (r : List SV × List SV) (avs : List (Σ LTy MV)) : Set where
+    field
+      vs  : List BH
+      cv  : CV ss (proj₂ r) (us ++ vs)
+      mts : Mts (Ext (us ++ vs)) (proj₁ r) avs
+
+  -- a cut of a word: its symbol
+  wordCut : ∀ {e A v} (d : Mt (σS ss) e A v) → rngE e ≡ true → (∀ {a b} → e ≡ sv-pair a b → ⊥) → (e ≡ sv-unit → ⊥)
+          → ∀ cs us → CV ss cs us → CutR cs us (sv-var (bs + length cs) , cs ++ e ∷ []) v
+  wordCut {A = A} {v} d re np′ nu′ cs us cv =
+    let (bh , ebh) = bh-of d re np′ nu′
+    in record { vs = bh ∷ [] ; cv = cv-snoc cv d ebh
+              ; mt = m-var (0 , bh , ∈-++⁺ʳ ss (subst (λ n → (n , bh) ∈ cutSyms bs (us ++ bh ∷ [])) (cong (bs +_) (sym (cv-len cv))) (cut-last bs us bh))
+                           , atW-of A v ebh) }
+
+
+module CK (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S) ∈ Univ.cts U)
+          (own : Bool) (xT wC w : ℕ) (ks : List ℕ) (g : CanonicalName) (nils nodes : List SV)
+          (ss : Syms) (hb : Bool) (k bs : ℕ) where
+  open Lowering U ncty using (module TreeRecCode)
+  module TR = TreeRecCode own xT wC w ks g nils nodes
+  open XS ss bs
+
+  private
+    np : ∀ {e} → TR.wordV (TR.nilOf k e) ≡ true → ∀ {a b} → e ≡ sv-pair a b → ⊥
+    np q refl = ff q
+
+    nu : ∀ {e} → TR.cutsAt hb k e ≡ true → e ≡ sv-unit → ⊥
+    nu q refl = ff (trans (sym (∧f hb)) q)
+
+
+  mutual
+    cutK-mt : ∀ {e A v} (d : Mt (σS ss) e A v) → rngE e ≡ true → ∀ cs us → CV ss cs us → CutR cs us (TR.cutK hb k bs e cs) v
+    cutK-mt {e} {A} {v} d re cs us cv = by (TR.cutsAt hb k e) refl (TR.wordV (TR.nilOf k e)) refl
+      where
+        by : ∀ c → TR.cutsAt hb k e ≡ c → ∀ wv → TR.wordV (TR.nilOf k e) ≡ wv
+           → CutR cs us (if not c then (e , cs) else (if wv then (sv-var (bs + length cs) , cs ++ e ∷ []) else TR.cutIn hb k bs e cs)) v
+        by false qc wv qw = record { vs = [] ; cv = subst (CV ss cs) (sym (Data.List.Properties.++-identityʳ us)) cv ; mt = mt-mono ∈-++⁺ˡ d }
+        by true  qc true  qw = wordCut d re (np qw) (nu qc) cs us cv
+        by true  qc false qw = cutIn-mt d re qc cs us cv
+
+    cutIn-mt : ∀ {e A v} (d : Mt (σS ss) e A v) → rngE e ≡ true → TR.cutsAt hb k e ≡ true → ∀ cs us → CV ss cs us
+             → CutR cs us (TR.cutIn hb k bs e cs) v
+    cutIn-mt (m-pair {a = a} {b = b} da db) re qc cs us cv =
+      let r₁ = cutK-mt da (∧₁ (rngE a) re) cs us cv
+          r₂ = cutK-mt db (∧₂ (rngE a) re) (proj₂ (TR.cutK hb k bs a cs)) (us ++ CutR.vs r₁) (CutR.cv r₁)
+      in record { vs = CutR.vs r₁ ++ CutR.vs r₂
+                ; cv = subst (CV ss _) (Data.List.Properties.++-assoc us (CutR.vs r₁) (CutR.vs r₂)) (CutR.cv r₂)
+                ; mt = m-pair (mt-mono (ext-assoc us (CutR.vs r₁) (CutR.vs r₂)) (CutR.mt r₁))
+                              (subst (λ l → Mt (σS (Ext l)) _ _ _) (Data.List.Properties.++-assoc us (CutR.vs r₁) (CutR.vs r₂)) (CutR.mt r₂)) }
+    cutIn-mt (m-op {s = s} eB ma eo ew) re qc cs us cv =
+      let r = cutK-mt ma (∧₂ (binS s) re) cs us cv in record { vs = CutR.vs r ; cv = CutR.cv r ; mt = m-op eB (CutR.mt r) eo ew }
+    cutIn-mt d@(m-var x) re qc cs us cv = wordCut d re (λ ()) (λ ()) cs us cv
+    cutIn-mt m-lit re qc cs us cv = ⊥-elim (ff (trans (sym (∧f hb)) qc))
+    cutIn-mt m-unit re qc cs us cv = ⊥-elim (ff (trans (sym (∧f hb)) qc))
+    cutIn-mt (m-inl _) () qc cs us cv
+    cutIn-mt (m-inr _) () qc cs us cv
+    cutIn-mt m-hidden () qc cs us cv
+    cutIn-mt (m-lam1 _) () qc cs us cv
+    cutIn-mt (m-lamω _) () qc cs us cv
+    cutIn-mt (m-lamωᶜ _) () qc cs us cv
+    cutIn-mt (m-ct _) () qc cs us cv
+    cutIn-mt (m-in _) () qc cs us cv
+    cutIn-mt (m-condˡ _ _) () qc cs us cv
+    cutIn-mt (m-condʳ _ _) () qc cs us cv
+
+  cutsK-mt : ∀ {es avs} → Mts ss es avs → rngL es ≡ true → ∀ cs us → CV ss cs us → CutsR cs us (TR.cutsK hb k bs es cs) avs
+  cutsK-mt [] _ cs us cv = record { vs = [] ; cv = subst (CV ss cs) (sym (Data.List.Properties.++-identityʳ us)) cv ; mts = [] }
+  cutsK-mt (_∷_ {e = e} {es = es} d ds) re cs us cv =
+    let r₁ = cutK-mt d (∧₁ (rngE e) re) cs us cv
+        r₂ = cutsK-mt ds (∧₂ (rngE e) re) (proj₂ (TR.cutK hb k bs e cs)) (us ++ CutR.vs r₁) (CutR.cv r₁)
+    in record { vs = CutR.vs r₁ ++ CutsR.vs r₂
+              ; cv = subst (CV ss _) (Data.List.Properties.++-assoc us (CutR.vs r₁) (CutsR.vs r₂)) (CutsR.cv r₂)
+              ; mts = mt-mono (ext-assoc us (CutR.vs r₁) (CutsR.vs r₂)) (CutR.mt r₁)
+                      ∷ subst (λ l → Mts (Ext l) _ _) (Data.List.Properties.++-assoc us (CutR.vs r₁) (CutsR.vs r₂)) (CutsR.mts r₂) }
+
+------------------------------------------------------------------------
+-- 5. A symbol stands for one value (its key is unique)
+------------------------------------------------------------------------
+
+Keyed : Syms → Set
+Keyed ss = Data.List.Relation.Unary.Unique.Propositional.Unique (Data.List.Base.map proj₁ ss)
+
+var-entry : ∀ {ss i A} {v : MV A} → σS ss i A (er v) → Σ BH λ bh → (i , bh) ∈ ss × toBH A v ≡ just bh
+var-entry {A = Bt b} {mbase h} (n , bh , m , at) = bh , m , cong just at
+var-entry {A = LTy.One} (_ , _ , _ , ())
+var-entry {A = LTy.Zero} (_ , _ , _ , ())
+var-entry {A = _ LTy.⊗t _} (_ , _ , _ , ())
+var-entry {A = _ LTy.⊕t _} (_ , _ , _ , ())
+var-entry {A = LTy.Ct _ _} (_ , _ , _ , ())
+var-entry {A = LTy.Fn _ _ _ _} (_ , _ , _ , ())
+var-entry {A = LTy.Nu _} (_ , _ , _ , ())
+var-entry {A = LTy.μt _} (_ , _ , _ , ())
+
+uniq-key : ∀ {ss : Syms} → Keyed ss → ∀ {i x y} → (i , x) ∈ ss → (i , y) ∈ ss → x ≡ y
+uniq-key (a ∷ u) (here refl) (here refl) = refl
+uniq-key (a ∷ u) (here refl) (there m) =
+  ⊥-elim (Data.List.Relation.Unary.All.lookup a (Data.List.Membership.Propositional.Properties.∈-map⁺ proj₁ m) refl)
+uniq-key (a ∷ u) (there m) (here refl) =
+  ⊥-elim (Data.List.Relation.Unary.All.lookup a (Data.List.Membership.Propositional.Properties.∈-map⁺ proj₁ m) refl)
+uniq-key (a ∷ u) (there m) (there m′) = uniq-key u m m′
+
+-- two derivations of one symbol: one entry
+same-var : ∀ {ss} → Keyed ss → ∀ {i A A′} {v : MV A} {v′ : MV A′} {bh′} → Mt (σS ss) (sv-var i) A v → Mt (σS ss) (sv-var i) A′ v′
+         → toBH A′ v′ ≡ just bh′ → toBH A v ≡ just bh′
+same-var ky (m-var x) (m-var x′) e′ =
+  let (bh , m , e) = var-entry x ; (bh₂ , m₂ , e₂) = var-entry x′
+  in trans e (cong just (trans (uniq-key ky m m₂) (just-inj (trans (sym e₂) e′))))
+  where
+    just-inj : ∀ {X : Set} {a b : X} → just a ≡ just b → a ≡ b
+    just-inj refl = refl
+
+------------------------------------------------------------------------
+-- 6. ★★ The held words keep the value (`TreeRecCode.split`: `cut`, `cuts`, `hold`)
+------------------------------------------------------------------------
+
+module SP (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S) ∈ Univ.cts U)
+          (own : Bool) (xT wC w : ℕ) (ks : List ℕ) (g : CanonicalName) (nils nodes : List SV)
+          (ss : Syms) (ky : Keyed ss) where
+  open Lowering U ncty using (module TreeRecCode; isField)
+  module TR = TreeRecCode own xT wC w ks g nils nodes
+  open XS ss TR.b₀
+
+  private
+    isField-inv : ∀ i u → isField i u ≡ true → u ≡ sv-var i
+    isField-inv i (sv-var k) q = cong sv-var (sym (Data.Nat.Properties.≡ᵇ⇒≡ i k (subst Data.Bool.Base.T (sym q) _)))
+    isField-inv i sv-unit ()
+    isField-inv i (sv-pair _ _) ()
+    isField-inv i (sv-inl _) ()
+    isField-inv i (sv-inr _) ()
+    isField-inv i sv-hidden ()
+    isField-inv i (sv-lit _) ()
+    isField-inv i (sv-op _ _) ()
+    isField-inv i (sv-lam1 _ _ _) ()
+    isField-inv i (sv-lamω _ _ _) ()
+    isField-inv i (sv-lamωᶜ _ _ _) ()
+    isField-inv i (sv-ct _) ()
+    isField-inv i (sv-in _) ()
+    isField-inv i (sv-cond _ _ _) ()
+    isField-inv i (sv-app _ _) ()
+
+    just-inj : ∀ {X : Set} {a b : X} → just a ≡ just b → a ≡ b
+    just-inj refl = refl
+
+  -- (no other expression is held already)
+  sameH-nv : ∀ e u → (∀ {i} → e ≡ sv-var i → ⊥) → TR.sameH e u ≡ false
+  sameH-nv (sv-var i) u nv = ⊥-elim (nv refl)
+  sameH-nv sv-unit u nv = refl
+  sameH-nv (sv-pair _ _) u nv = refl
+  sameH-nv (sv-inl _) u nv = refl
+  sameH-nv (sv-inr _) u nv = refl
+  sameH-nv sv-hidden u nv = refl
+  sameH-nv (sv-lit _) u nv = refl
+  sameH-nv (sv-op _ _) u nv = refl
+  sameH-nv (sv-lam1 _ _ _) u nv = refl
+  sameH-nv (sv-lamω _ _ _) u nv = refl
+  sameH-nv (sv-lamωᶜ _ _ _) u nv = refl
+  sameH-nv (sv-ct _) u nv = refl
+  sameH-nv (sv-in _) u nv = refl
+  sameH-nv (sv-cond _ _ _) u nv = refl
+  sameH-nv (sv-app _ _) u nv = refl
+
+  held-no : ∀ e → (∀ {i} → e ≡ sv-var i → ⊥) → ∀ k hs → TR.heldIx e k hs ≡ nothing
+  held-no e nv k [] = refl
+  held-no e nv k (u ∷ hs) = trans (cong (λ t → if t then just k else TR.heldIx e (suc k) hs) (sameH-nv e u nv)) (held-no e nv (suc k) hs)
+
+  -- a symbol held already: its held word's entry
+  held-at : ∀ {i A v} → Mt (σS ss) (sv-var i) A v → ∀ k₀ hs us → CV ss hs us → ∀ {k} → TR.heldIx (sv-var i) k₀ hs ≡ just k
+          → Σ BH λ bh → (TR.b₀ + k , bh) ∈ cutSyms (TR.b₀ + k₀) us × toBH A v ≡ just bh
+  held-at dv k₀ [] us cv ()
+  held-at {i} dv k₀ (u ∷ hs) (bh′ ∷ us) (cv∷ du ebh cv) {k} q = by (isField i u) refl q
+    where
+      by : ∀ t → isField i u ≡ t → (if t then just k₀ else TR.heldIx (sv-var i) (suc k₀) hs) ≡ just k
+         → Σ BH λ bh → (TR.b₀ + k , bh) ∈ cutSyms (TR.b₀ + k₀) (bh′ ∷ us) × toBH _ _ ≡ just bh
+      by true  qf q′ = bh′ , here (cong (λ n → TR.b₀ + n , bh′) (sym (just-inj q′)))
+                     , same-var ky dv (subst (λ e → Mt (σS ss) e _ _) (isField-inv i u qf) du) ebh
+      by false qf q′ = let (bh , m , e) = held-at dv (suc k₀) hs us cv q′
+                       in bh , there (subst (λ n → (TR.b₀ + k , bh) ∈ cutSyms n us) (Data.Nat.Properties.+-suc TR.b₀ k₀) m) , e
+
+  -- ★ `hold`: a held symbol's word, or a new held word
+  hold-mt : ∀ {e A v} (d : Mt (σS ss) e A v) → rngE e ≡ true → (∀ {a b} → e ≡ sv-pair a b → ⊥) → (e ≡ sv-unit → ⊥)
+          → ∀ hs us → CV ss hs us → CutR hs us (TR.hold e hs) v
+  hold-mt {e} {A} {v} d re np nu hs us cv = by (TR.heldIx e 0 hs) refl
+    where
+      by : ∀ m → TR.heldIx e 0 hs ≡ m → CutR hs us (TR.holdAt e hs m) v
+      by nothing  q = wordCut d re np nu hs us cv
+      by (just k) q = byV d q
+        where
+          byV : ∀ {e′} → Mt (σS ss) e′ A v → TR.heldIx e′ 0 hs ≡ just k → CutR hs us (TR.holdAt e′ hs (just k)) v
+          nj : just k ≡ nothing → ⊥
+          nj ()
+          byV dv@(m-var {k = i} x) q′ =
+            let (bh , m , ebh) = held-at dv 0 hs us cv q′
+            in record { vs = [] ; cv = subst (CV ss hs) (sym (Data.List.Properties.++-identityʳ us)) cv
+                      ; mt = m-var (0 , bh , ∈-++⁺ʳ ss (subst (λ n → (TR.b₀ + k , bh) ∈ cutSyms n (us ++ [])) (Data.Nat.Properties.+-identityʳ TR.b₀)
+                                         (cut-pre (TR.b₀ + 0) us [] m)) , atW-of A v ebh) }
+          byV (m-op _ _ _ _) q′ = ⊥-elim (nj (trans (sym q′) (held-no _ (λ ()) 0 hs)))
+          byV (m-pair _ _) q′ = ⊥-elim (nj (trans (sym q′) (held-no _ (λ ()) 0 hs)))
+          byV m-unit q′ = ⊥-elim (nj (trans (sym q′) (held-no _ (λ ()) 0 hs)))
+          byV (m-inl _) q′ = ⊥-elim (nj (trans (sym q′) (held-no _ (λ ()) 0 hs)))
+          byV (m-inr _) q′ = ⊥-elim (nj (trans (sym q′) (held-no _ (λ ()) 0 hs)))
+          byV m-hidden q′ = ⊥-elim (nj (trans (sym q′) (held-no _ (λ ()) 0 hs)))
+          byV m-lit q′ = ⊥-elim (nj (trans (sym q′) (held-no _ (λ ()) 0 hs)))
+          byV (m-lam1 _) q′ = ⊥-elim (nj (trans (sym q′) (held-no _ (λ ()) 0 hs)))
+          byV (m-lamω _) q′ = ⊥-elim (nj (trans (sym q′) (held-no _ (λ ()) 0 hs)))
+          byV (m-lamωᶜ _) q′ = ⊥-elim (nj (trans (sym q′) (held-no _ (λ ()) 0 hs)))
+          byV (m-ct _) q′ = ⊥-elim (nj (trans (sym q′) (held-no _ (λ ()) 0 hs)))
+          byV (m-in _) q′ = ⊥-elim (nj (trans (sym q′) (held-no _ (λ ()) 0 hs)))
+          byV (m-condˡ _ _) q′ = ⊥-elim (nj (trans (sym q′) (held-no _ (λ ()) 0 hs)))
+          byV (m-condʳ _ _) q′ = ⊥-elim (nj (trans (sym q′) (held-no _ (λ ()) 0 hs)))
+
+  private
+    noCut : ∀ {e A v} → Mt (σS ss) e A v → ∀ hs us → CV ss hs us → CutR hs us (e , hs) v
+    noCut d hs us cv = record { vs = [] ; cv = subst (CV ss hs) (sym (Data.List.Properties.++-identityʳ us)) cv ; mt = mt-mono ∈-++⁺ˡ d }
+
+  -- ★ `cut`: the held words (a symbol before the last child's answer, or with `ops` an op known before it), each a
+  -- held symbol
+  cutH-mt : ∀ ops {e A v} (d : Mt (σS ss) e A v) → rngE e ≡ true → ∀ hs us → CV ss hs us → CutR hs us (TR.cut ops e hs) v
+  cutH-mt ops {A = A} {v} d@(m-var {k = i} x) re hs us cv = by (i Data.Nat.Base.<ᵇ TR.aₗ)
+    where
+      by : ∀ t → CutR hs us (if t then TR.hold (sv-var i) hs else (sv-var i , hs)) v
+      by true  = hold-mt d re (λ ()) (λ ()) hs us cv
+      by false = noCut d hs us cv
+  cutH-mt ops (m-pair {a = a} {b = b} da db) re hs us cv =
+    let r₁ = cutH-mt ops da (∧₁ (rngE a) re) hs us cv
+        r₂ = cutH-mt ops db (∧₂ (rngE a) re) (proj₂ (TR.cut ops a hs)) (us ++ CutR.vs r₁) (CutR.cv r₁)
+    in record { vs = CutR.vs r₁ ++ CutR.vs r₂
+              ; cv = subst (CV ss _) (Data.List.Properties.++-assoc us (CutR.vs r₁) (CutR.vs r₂)) (CutR.cv r₂)
+              ; mt = m-pair (mt-mono (ext-assoc us (CutR.vs r₁) (CutR.vs r₂)) (CutR.mt r₁))
+                            (subst (λ l → Mt (σS (Ext l)) _ _ _) (Data.List.Properties.++-assoc us (CutR.vs r₁) (CutR.vs r₂)) (CutR.mt r₂)) }
+  cutH-mt ops {A = A} {v} d@(m-op {s = s} {sx = a} eB ma eo ew) re hs us cv = by (TR.const a) (ops ∧ TR.early a)
+    where
+      by : ∀ c t → CutR hs us (if c then (sv-op s a , hs) else (if t then TR.hold (sv-op s a) hs else (sv-op s (proj₁ (TR.cut ops a hs)) , proj₂ (TR.cut ops a hs)))) v
+      by true  t     = noCut d hs us cv
+      by false true  = hold-mt d re (λ ()) (λ ()) hs us cv
+      by false false = let r = cutH-mt ops ma (∧₂ (binS s) re) hs us cv in record { vs = CutR.vs r ; cv = CutR.cv r ; mt = m-op eB (CutR.mt r) eo ew }
+  cutH-mt ops d@m-lit re hs us cv = noCut d hs us cv
+  cutH-mt ops d@m-unit re hs us cv = noCut d hs us cv
+  cutH-mt ops (m-inl _) () hs us cv
+  cutH-mt ops (m-inr _) () hs us cv
+  cutH-mt ops m-hidden () hs us cv
+  cutH-mt ops (m-lam1 _) () hs us cv
+  cutH-mt ops (m-lamω _) () hs us cv
+  cutH-mt ops (m-lamωᶜ _) () hs us cv
+  cutH-mt ops (m-ct _) () hs us cv
+  cutH-mt ops (m-in _) () hs us cv
+  cutH-mt ops (m-condˡ _ _) () hs us cv
+  cutH-mt ops (m-condʳ _ _) () hs us cv
+
+  cutsH-mt : ∀ ops {es avs} → Mts ss es avs → rngL es ≡ true → ∀ hs us → CV ss hs us → CutsR hs us (TR.cuts ops es hs) avs
+  cutsH-mt ops [] _ hs us cv = record { vs = [] ; cv = subst (CV ss hs) (sym (Data.List.Properties.++-identityʳ us)) cv ; mts = [] }
+  cutsH-mt ops (_∷_ {e = e} d ds) re hs us cv =
+    let r₁ = cutH-mt ops d (∧₁ (rngE e) re) hs us cv
+        r₂ = cutsH-mt ops ds (∧₂ (rngE e) re) (proj₂ (TR.cut ops e hs)) (us ++ CutR.vs r₁) (CutR.cv r₁)
+    in record { vs = CutR.vs r₁ ++ CutsR.vs r₂
+              ; cv = subst (CV ss _) (Data.List.Properties.++-assoc us (CutR.vs r₁) (CutsR.vs r₂)) (CutsR.cv r₂)
+              ; mts = mt-mono (ext-assoc us (CutR.vs r₁) (CutsR.vs r₂)) (CutR.mt r₁)
+                      ∷ subst (λ l → Mts (Ext l) _ _) (Data.List.Properties.++-assoc us (CutR.vs r₁) (CutsR.vs r₂)) (CutsR.mts r₂) }
+
+  -- ★★ the split the node function takes (the fewer held words of the two): the answer's expressions over the held
+  -- symbols, the held words each a word's value
+  split-mt : ∀ {avs} → Mts ss nodes avs → rngL nodes ≡ true → CutsR [] [] TR.split avs
+  split-mt {avs} ds re = by (Data.List.Base.length (proj₂ (TR.cuts false nodes [])) Data.Nat.Base.<ᵇ Data.List.Base.length (proj₂ (TR.cuts true nodes [])))
+    where
+      by : ∀ t → CutsR [] [] (if t then TR.cuts false nodes [] else TR.cuts true nodes []) avs
+      by true  = cutsH-mt false ds re [] [] cv[]
+      by false = cutsH-mt true ds re [] [] cv[]

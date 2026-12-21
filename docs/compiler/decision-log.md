@@ -32468,3 +32468,25 @@ null. Its pieces:
 - **`nilOf-mt`.** It composes the three.
 
 `Range.zero-inR` is now exported. Checks: `make agda` on Fold0 and Range. Neither is in the root's cone yet.
+
+### D857 — plan 0.159 arm 2 B, R4c: D822's cuts, held words and swap keep the value
+
+`Arm/Recursion/Cut` proves that `TreeRecCode`'s splits keep an expression's value. The expression's cut subterms are
+replaced by fresh symbols from `bs` (`cutSyms bs us`). Each such symbol stands for its subterm's value, and that value
+is a word (`CV`, `bh-of`).
+- **`mt-mono`.** `Mt` is monotone in the symbol list.
+- **`XS`.** The extended symbols `Ext us = ss ++ cutSyms bs us`, and `wordCut`.
+- **`CK`.** Child `k`'s cuts keep the value: `cutK-mt`/`cutIn-mt` are mutual over the derivation; `cutsK-mt` runs
+  over a list.
+- **`SP`.** The node's held words keep the value:
+  - `hold-mt`: a symbol held already reads its held word, which needs `Keyed ss` (unique keys, `same-var`);
+  - `cutH-mt`, `cutsH-mt`;
+  - `split-mt`: either of `fewer`'s choices.
+
+`Arm/Recursion/Last` proves that `fieldsLast` keeps the value (`fl-mt`): a swapped add or multiply commutes
+(`Expr.add-comm`/`mul-comm`).
+
+`Lower`'s `hold` loses its `where` block: `sameH`, `heldIx` and `holdAt` move to `TreeRecCode`'s top level, so the
+proofs can name them. Their definitions are unchanged. Fold0's `rngE`/`∧₁`/`∧₂` move out of `F0` (they don't depend
+on `σ`). No codegen change; no Spec change. Checks: `make agda` on Lower, Fold0, Cut and Last, rc=0.
+

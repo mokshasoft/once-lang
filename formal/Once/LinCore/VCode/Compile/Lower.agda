@@ -1872,19 +1872,22 @@ module Lowering (U : Univ)
     Cut : Set
     Cut = SV × List SV
 
+    -- (a symbol held already is read from its held word)
+    sameH : SV → SV → Bool
+    sameH (sv-var i) u = isField i u
+    {-# CATCHALL #-}
+    sameH v          u = Data.Bool.false
+
+    heldIx : SV → ℕ → List SV → Maybe ℕ
+    heldIx v k []       = nothing
+    heldIx v k (u ∷ hs) = if sameH v u then just k else heldIx v (suc k) hs
+
+    holdAt : SV → List SV → Maybe ℕ → Cut
+    holdAt v hs (just k) = sv-var (b₀ + k) , hs
+    holdAt v hs nothing  = sv-var (b₀ + length hs) , hs ++ v ∷ []
+
     hold : SV → List SV → Cut
-    hold v hs = at (heldIx 0 hs)
-      where
-        same : SV → SV → Bool
-        same (sv-var i) u = isField i u
-        {-# CATCHALL #-}
-        same v          u = Data.Bool.false
-        heldIx : ℕ → List SV → Maybe ℕ
-        heldIx k []       = nothing
-        heldIx k (u ∷ hs) = if same v u then just k else heldIx (suc k) hs
-        at : Maybe ℕ → Cut
-        at (just k) = sv-var (b₀ + k) , hs
-        at nothing  = sv-var (b₀ + length hs) , hs ++ v ∷ []
+    hold v hs = holdAt v hs (heldIx v 0 hs)
 
     cut : Bool → SV → List SV → Cut
     cut ops (sv-var i) hs = if i <ᵇ aₗ then hold (sv-var i) hs else (sv-var i , hs)
