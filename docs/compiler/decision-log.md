@@ -32661,3 +32661,20 @@ No codegen change; no Spec change. Checks: `make agda` on BodyBase, rc=0.
 field base, and the join's invariant reads both paths' words.
 
 No codegen change; no Spec change. Checks: `make agda` on Join (over Sunk) and Body2, rc=0.
+
+### D867 — plan 0.159 arm 2 B, R4c: a point of the body, and child 0's nil path into its join
+
+`Body2`:
+- `AtJ`: a point of the body reached. It holds:
+  - the run there and its trace;
+  - the node pointer kept at `x`;
+  - the join's names holding the cuts' words (`VWs`);
+  - the child's cells freed;
+  - the caller's frames kept (`SK`).
+- `ro-freed`, `ro-sk`: a register-only change frees nothing and keeps every frame.
+- `J0.NilP.nilRun`: child 0's nil path, block 1, runs the folded cuts' words with fields loaded from `frc`, moves them
+  to the join names (`wmRun`), and jumps to block 2. Its side conditions are the decided facts of the concrete code:
+  `movOK`, the lengths, the nil expressions' reads, `x < frc + wC` and `x ∉ t0`. They become gates of `noArm?` when
+  `node-step-owed` is narrowed.
+
+No codegen change; no Spec change. Checks: `make agda` on Body2, rc=0.
