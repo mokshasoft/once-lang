@@ -147,3 +147,15 @@ module B2F {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Un
                  × (wordOf (proj₂ bh) ≡ wordOf {int} (er (RecOut.w (fold v nc))))
           by (NVm.ls-field j h refl nj) = ⊥-elim (tf (trans (sym (lt-ltb (field-lt nj))) ge))
           by (NVm.ls-kid cn v nc ek nk) = cn , v , nc , trans ek (cong (_+ cn) aEq) , nk , refl
+
+      -- ★ the layer's symbols lie below `b₀` (two children)
+      sym-lt : kidsOf G 0 ≡ i ∷ l ∷ [] → ∀ {k bh} → (k , bh) ∈ NVm.nodeSyms p n → k < TR.b₀
+      sym-lt k2 {k} m = by (NVm.ls-in fG 0 _ p n m)
+        where
+          by : ∀ {bh} → NVm.LS fG 0 (proj₂ (layIn G 0)) p n k bh → k < TR.b₀
+          by (NVm.ls-field j h refl nj) = Data.Nat.Properties.<-≤-trans (field-lt nj) (Data.Nat.Properties.m≤m+n wC 2)
+          by (NVm.ls-kid cn v nc ek nk) =
+            subst (_< TR.b₀) (sym (trans ek (cong (_+ cn) aEq)))
+              (Data.Nat.Properties.+-monoʳ-< TR.a₀
+                (subst (cn <_) (trans (sym (NVm.kids-len fG 0 p n)) (cong length k2))
+                  (Once.LinCore.VCode.Arm.Recursion.Slots.nth-len fmt ans bw (NVm.kidsN fG p n) nk)))

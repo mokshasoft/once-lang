@@ -32936,3 +32936,26 @@ plain nil forms, `rngE (subK 0 e)` for each cut, `movOK` and lengths of the nil 
 `rngE z`, `rngE c`.
 
 No codegen change; no Spec change. Checks: `make agda` on Body2S0N (42 s), rc=0.
+
+### D880 — plan 0.159 arm 2 B, R4c (assembly A3): between the children, at a node
+
+`Arm/Recursion/Body2Mid.stageM`: from child 0's join reached at block 2 (its `AtJ`, from either path, D877/D879) to
+child 1's test. It gives `Body2M.midRun` all its hypotheses.
+
+**The rest's `WPre` at `sym` over the held names `t0`:**
+- **Fields:** the cell's words, kept across child 0's frees. The node's cell is apart from child 0's cells
+  (`NodeCells.cells3`), so `Freed.f-miss` applies.
+- **Held symbols:** the join's words (`Body2.held-word`, over the join's `get`/`vals` and `Body2Val`'s cut values).
+  The layer's symbols cannot be held: they lie below `b₀` (`Body2Fld.sym-lt`), and the cuts' lie at or above it.
+- **Names:** `t0` lies in `[sym + b₀, frn)`, so it is apart from the fields.
+
+**The rest's values:** `Body2Val.mts0`.
+
+**The cell:** child 1's word is still in it, and the cell stays live (`KidCells.cells-keep`).
+
+**New module `NodeCells`:** a two-child node's `Cells` split three ways: its own cell, child 0's, child 1's, each live
+and distinct, the three pairwise apart.
+
+**`GatesM`** (A1): the rest reads no kid of the layer, `t0`'s bounds, plain expressions, `sym + l ∉ rn₀`.
+
+No codegen change; no Spec change. Checks: `make agda` on Body2Fld (35 s), NodeCells (18 s), Body2Mid (44 s); rc=0.
