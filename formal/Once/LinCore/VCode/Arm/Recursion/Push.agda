@@ -203,6 +203,7 @@ module PP {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
       run : stepsS Pv (length hs) (vstate frm bl (keepsC hs k) e m st) ≡ vstate frm bl k e m′ st
       stk : Stk a₀ M (reverseAcc rs ws) m′
       sm  : Same m m′
+      skp : ∀ f j → (f ≺ AllocState.current-frame a₀ → ⊥) → LocState.stackMem (Mem.loc m′) f j ≡ LocState.stackMem (Mem.loc m) f j
       tr  : Tr (length hs) (vstate frm bl (keepsC hs k) e m st)
 
   gets-inv : ∀ (e : Env) h hs {ws} → gets e (h ∷ hs) ≡ just ws
@@ -216,7 +217,7 @@ module PP {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
       by nothing eh mg eg ()
 
   keeps-run : ∀ frm bl k st (e : Env) hs {a₀ M} rs ws m → gets e hs ≡ just ws → Stk a₀ M rs m → KeepsOut frm bl k st e m hs a₀ M rs ws
-  keeps-run frm bl k st e [] rs [] m eg S = record { m′ = m ; run = refl ; stk = S ; sm = same-refl m ; tr = tr-0 }
+  keeps-run frm bl k st e [] rs [] m eg S = record { m′ = m ; run = refl ; stk = S ; sm = same-refl m ; skp = λ _ _ _ → refl ; tr = tr-0 }
   keeps-run frm bl k st e [] rs (w ∷ ws) m () S
   keeps-run frm bl k st e (h ∷ hs) {a₀} {M} rs ws m eg S = go ws (gets-inv e h hs eg)
     where
@@ -226,9 +227,14 @@ module PP {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
         ; run = trans (cong (stepsS Pv (length hs)) KS) (KeepsOut.run R)
         ; stk = KeepsOut.stk R
         ; sm = same-trans (record { s-heap = λ _ → refl ; s-log = refl }) (KeepsOut.sm R)
+        ; skp = λ f j nf → trans (KeepsOut.skp R f j nf)
+                  (write-miss (LocState.stackMem (Mem.loc m)) (shift-frame (AllocState.current-frame (Mem.alloc m)) 1) 0 w f j
+                    (λ eq → nf (subst (_≺ AllocState.current-frame a₀) (trans (sym fr-eq) eq) (up-≺ (AllocState.current-frame a₀) 0 (suc (length rs)) (s≤s z≤n)))))
         ; tr = tr-step (λ _ → tt) (subst (Tr (length hs)) (sym KS) (KeepsOut.tr R)) }
         where
           KS = keep-step frm bl (keepsC hs k) st h e m eh (Stk.hlt S)
+          fr-eq : shift-frame (AllocState.current-frame (Mem.alloc m)) 1 ≡ up (AllocState.current-frame a₀) (suc (length rs))
+          fr-eq = cong (λ f → shift-frame f 1) (trans (cong AllocState.current-frame (Stk.al S)) (cur-enterN (length rs) a₀))
           R = keeps-run frm bl k st e hs (w ∷ rs) ws′ (pushM w m) eg′ (stk-push w S)
 
   -- ★ the top words popped into `ps`, the first first
@@ -238,15 +244,17 @@ module PP {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
       run : stepsS Pv (length ps) (vstate frm bl (popsC ps k) e m st) ≡ vstate frm bl k (sets e ps ws) m′ st
       stk : Stk a₀ M rs m′
       sm  : Same m m′
+      sks : ∀ f j → LocState.stackMem (Mem.loc m′) f j ≡ LocState.stackMem (Mem.loc m) f j
       tr  : Tr (length ps) (vstate frm bl (popsC ps k) e m st)
 
   pops-run : ∀ frm bl k st (e : Env) ps ws {a₀ M} rs m → length ps ≡ length ws → Stk a₀ M (ws Data.List.Base.++ rs) m → PopsOut frm bl k st e m ps ws a₀ M rs
-  pops-run frm bl k st e [] [] rs m _ S = record { m′ = m ; run = refl ; stk = S ; sm = same-refl m ; tr = tr-0 }
+  pops-run frm bl k st e [] [] rs m _ S = record { m′ = m ; run = refl ; stk = S ; sm = same-refl m ; sks = λ _ _ → refl ; tr = tr-0 }
   pops-run frm bl k st e (p ∷ ps) (w ∷ ws) rs m le S = record
     { m′ = PopsOut.m′ R
     ; run = trans (cong (stepsS Pv (length ps)) PS) (PopsOut.run R)
     ; stk = PopsOut.stk R
     ; sm = same-trans (same-pop m S) (PopsOut.sm R)
+    ; sks = λ f j → trans (PopsOut.sks R f j) (cong (λ q → LocState.stackMem (Mem.loc q) f j) (pop-eq m S))
     ; tr = tr-step (λ _ → tt) (subst (Tr (length ps)) (sym PS) (PopsOut.tr R)) }
     where
       PS : stepS Pv (vstate frm bl (popsC (p ∷ ps) k) e m _) ≡ vstate frm bl (popsC ps k) (set e p w) (popM m) _

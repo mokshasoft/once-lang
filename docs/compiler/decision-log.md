@@ -32567,3 +32567,25 @@ These are the pieces the node body's run (`BodyAt`) is composed from.
     `write-miss`/`write-hit` (a slot is written only at its own frame).
 
 No codegen change; no Spec change. Checks: `make agda` on Sunk, Slots and Push, rc=0.
+
+### D861 — plan 0.159 arm 2 B, R4c: a child's call block run
+
+`Arm/Recursion/ChildCall.callRun` runs the node function's call path for one child. The code is
+`keeps hs (ldK? (vcallt g [a] [c₁] ⨾ pops fs rest))`. It covers child 0's form, which loads the child's word first
+(`ldIf true`), and the last child's form when owned, where the word was loaded before the node was freed
+(`ldIf false`). The steps:
+1. The words of `hs` are pushed (`Push.keeps-run`).
+2. The child's word is loaded, or found in its name (`LdPre`).
+3. The child's fold is called. That step is the children's hypothesis, `NodeRun.GAtS true`.
+4. The words are popped into `fs` in reverse (`pops-run`). The call keeps every frame not deeper than the top push
+   (`stk-mid`), so the pops read the words that were pushed.
+
+The result:
+- the answer is in `c₁`;
+- the popped words are in `fs` (`sets … (reverse fs) (reverse hws)`);
+- the child's cells are freed (`Freed`, composed from the call's and from the pushes' and pops' `Same`);
+- the caller's frames are kept (`SK`). The pushes write only frames above the caller's (`KeepsOut.skp`); the call
+  writes only frames deeper than the top push (`up-not`); the pops write no frame (`PopsOut.sks`).
+
+Values and cells survive a change to the frames alone: `vv-same` and `cells-same` over `SameAl`, given by `sa-stk`
+for any pushed state. No codegen change; no Spec change. Checks: `make agda` on Push and ChildCall, rc=0.
