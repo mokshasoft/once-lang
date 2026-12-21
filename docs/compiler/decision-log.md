@@ -32996,3 +32996,23 @@ The rest is mostly reading interfaces (`--profile=internal`: deserialisation and
 
 No codegen change; no Spec change. Checks: `make agda` on Body2M (32 s), NodeCells (32 s under load), Body2S1C (52.6 s
 under load 4); rc=0.
+
+### D882 — plan 0.159 arm 2 B, R4c (assembly A3): child 1 nil, at a node (block 4 → 5)
+
+`Arm/Recursion/Body2S1N.stage1n` gives `Body2J1.nilRun1` all its hypotheses.
+
+**The path's `WPre` at `frc`, with no field read** (`FA = []`, since the node's cell is freed):
+- the held symbols are the held words (`Body2S1C.held-by`, moved out of `S1` so both paths share it; `C.env-held`);
+- the names lie below `frc + wC`;
+- `x` still holds the cell's pointer.
+
+**The cut words' nil forms keep the values `avs₁`** (`Fold0.nilOf-mt` at child 1):
+- child 1's symbol `a₀ + 1` is nil's answer (`kid-nil`, `cn = 1`; a cut symbol cannot sit there);
+- the symbols are words, held ones included: new `NodeRange.rs-ext`. Fresh symbols for the values of expressions in
+  range are words (`Fold0.rng-of` over the split's `Mts`, `r0`).
+
+**`GatesN1`** (A1): the nil forms read neither a field nor a kid, the bounds on names and `x`, plain nil forms,
+`rngE (subK 1 e)` per cut, the nil moves' `movOK`/lengths, `x ∉ t1`, `nils ≡ z ∷ []`, `rngE z`, `rngE c`.
+
+No codegen change; no Spec change. Checks: `make agda` on NodeRange (17 s), Body2Mid (47 s, after `MidOut.ptr`),
+Body2S1C (51 s), Body2S1N (49 s); rc=0.

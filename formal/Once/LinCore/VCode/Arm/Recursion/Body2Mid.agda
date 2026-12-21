@@ -108,7 +108,8 @@ module B2Mid {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ 
   module JNM = Once.LinCore.VCode.Arm.Recursion.Join.JN fmt ans bw {FS} U ncty wordOf ldConst fr Pv using (JoinV; module JoinV)
   open Once.LinCore.VCode.Arm.Recursion.Body2Fld.B2F fmt ans bw {FS} U ncty wordOf ldConst fr Pv using (module NF)
   open Once.LinCore.VCode.Arm.Recursion.KidCells.KC fmt ans bw {FS} U ncty wordOf ldConst fr Pv using (cells-keep)
-  open Once.LinCore.VCode.Arm.Recursion.NodeCells.NCs fmt ans bw {FS} U ncty wordOf ldConst fr Pv using (module Cells3; cells3; module T2)
+  open Once.LinCore.VCode.Arm.Recursion.Kids.KD fmt ans bw {FS} U ncty wordOf ldConst fr Pv using (module Two)
+  open Once.LinCore.VCode.Arm.Recursion.NodeCells.NCs fmt ans bw {FS} U ncty wordOf ldConst fr Pv using (module Cells3; cells3)
   open FlatMachine {FS} using (tag-test)
 
   module _ {G : LF} (fG : Flat G) {Γ′} (ds′ : Defs Γ′) {E : LTy} (pa : SrcPath) (alg : Tm Γ′ E (LF∙ (Kone ⊕f G) (Bt int)) (Bt int))
@@ -208,7 +209,7 @@ module B2Mid {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ 
           → (eN : nodes ≡ c ∷ []) (ky : Keyed (nodeSyms p n)) (rN : rngL nodes ≡ true) (nR : ℕ)
             (r0 : rngL (proj₂ TR.split) ≡ true) (r1 : rngL (proj₁ TR.split) ≡ true)
           → ∀ {cw0 σ₀} (A0 : AtJ σ₀ (bodyAt 2) stF xw (ldM mE (cellPtr (place θ ι)) cw0)
-                                (map (place θ) (tids (proj₁ (T2.vn₀ ds′ pa alg fG kids nilS nodeS eE I g i l k2 p n)))) t0
+                                (map (place θ) (tids (proj₁ (Two.vn₀ ds′ pa alg fG kids nilS nodeS eE I g i l k2 p n)))) t0
                                 (proj₁ (BVA.VC0 ι p n eN ky rN nR r0 r1)))
           → ∀ {j s} → Once.LinCore.VCode.Arm.Recursion.Slots.nth fmt ans bw (C.SO.slots fG p) j ≡ just s
           → ∀ {cl z₁} → LocState.heapMem (Mem.loc mE) (cellLoc (place θ ι) (cellOff wC l)) ≡ just cl → tag-test (just cl) ≡ just z₁

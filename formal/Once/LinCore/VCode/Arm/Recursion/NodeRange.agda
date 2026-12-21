@@ -43,6 +43,12 @@ open import Once.LinCore.VCode.Arm.Recursion.CoreRun fmt ans bw
 open import Once.LinCore.VCode.Arm.Recursion.Range fmt ans using (InR)
 open import Once.LinCore.VCode.Arm.Recursion.Fold0 fmt ans bw using (RV; module F0; rngE)
 open import Once.LinCore.VCode.Arm.Recursion.Slots fmt ans bw using (nth; module SlotsOf)
+open import Once.LinCore.VCode.Arm.Recursion.Cut fmt ans bw using (Mts; rngL; cutSyms; toBH; BH)
+open import Once.LinCore.VCode.Arm.Recursion.Body2Val fmt ans bw using (AVs)
+open import Data.Bool.Base using (_∧_; false)
+open import Data.Sum.Base using (inj₁; inj₂)
+import Data.Sum.Base
+import Data.Nat.Base
 import Once.LinCore.VCode.Arm.Recursion.NodeVal
 
 -- ★ every integer a value holds is a word
@@ -127,3 +133,41 @@ module NRg {Γ} (ds : Defs Γ) {E G} (pa : SrcPath) (alg : Tm Γ E (LF∙ (Kone 
   -- ★ the layer's symbols are words, at a worded node
   rs-node : ∀ p n → Worded p → F0.RS (σS (nodeSyms p n))
   rs-node p n w = rs-of (nodeSyms p n) (λ m → sym-w p n w (ls-in fG 0 _ p n m))
+
+------------------------------------------------------------------------
+-- ★ fresh symbols for expressions' values in range are words too: the held symbols' (D878)
+------------------------------------------------------------------------
+private
+  ∧-l : ∀ a b → (a ∧ b) ≡ true → a ≡ true
+  ∧-l true  b q = refl
+
+  ∧-r : ∀ a b → (a ∧ b) ≡ true → b ≡ true
+  ∧-r true  b q = q
+
+  -- a word's value read at its entry
+  at-rv : ∀ {b u} → RV (Bt b) (mbase u) → ∀ {A} {v : MV A} → atW u A (er v) → RV A v
+  at-rv r {Bt b′} {mbase u′} refl = r
+  at-rv r {One} ()
+  at-rv r {Zero} ()
+  at-rv r {_ ⊗t _} ()
+  at-rv r {_ ⊕t _} ()
+  at-rv r {Ct _ _} ()
+  at-rv r {Fn _ _ _ _} ()
+  at-rv r {Nu _} ()
+  at-rv r {μt _} ()
+
+  bh-rv : ∀ {A₀} {v₀ : MV A₀} {bh} → RV A₀ v₀ → toBH A₀ v₀ ≡ just bh → ∀ {A} {v : MV A} → atW (proj₂ bh) A (er v) → RV A v
+  bh-rv {Bt b} {mbase u} r refl = at-rv r
+
+module _ {ss : Syms} (rs : F0.RS (σS ss)) where
+  cut-rv : ∀ bs {cs avs us} → Mts ss cs avs → rngL cs ≡ true → AVs avs us
+         → ∀ {j bh A} {v : MV A} → (j , bh) ∈ cutSyms bs us → atW (proj₂ bh) A (er v) → RV A v
+  cut-rv bs (Mts._∷_ {e = e} {es = es} d ds) rl (q AVs.∷ as) (here refl) at = bh-rv (proj₁ (F0.rng-of (σS ss) d rs (∧-l (rngE e) (rngL es) rl))) q at
+  cut-rv bs (Mts._∷_ {e = e} {es = es} d ds) rl (q AVs.∷ as) (there m) at = cut-rv (Data.Nat.Base.suc bs) ds (∧-r (rngE e) (rngL es) rl) as m at
+
+  rs-ext : ∀ bs {cs avs us} → Mts ss cs avs → rngL cs ≡ true → AVs avs us → F0.RS (σS (ss ++ cutSyms bs us))
+  rs-ext bs {us = us} ms rl as {k} {A} {v} (z₀ , bh , mk , at) = by (∈-++⁻ ss mk)
+    where
+      by : ((k , bh) ∈ ss) Data.Sum.Base.⊎ ((k , bh) ∈ cutSyms bs us) → RV A v
+      by (inj₁ m₁) = rs (z₀ , bh , m₁ , at)
+      by (inj₂ m₂) = cut-rv bs ms rl as m₂ at
