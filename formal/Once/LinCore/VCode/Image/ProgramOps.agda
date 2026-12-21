@@ -18,7 +18,7 @@ open import Data.Nat using (ℕ; suc; _+_)
 import Data.Nat.Properties
 open import Data.Empty using (⊥-elim)
 open import Data.Unit.Base using (tt)
-open import Data.List.Base using (List; []; _∷_; length)
+open import Data.List.Base using (List; []; _∷_; _++_; length)
 open import Data.List.Membership.Propositional using (_∈_)
 open import Data.List.Relation.Unary.All using (All; []; _∷_)
 import Data.List.Relation.Unary.All
@@ -45,11 +45,13 @@ open import Once.LinCore.VCode.Image.Ops fmt bw {FS} using (OpIn; OpsIn)
 import Once.LinCore.VCode.Compile.Lower
 import Once.LinCore.VCode.Image.Refers
 import Once.LinCore.VCode.Shape.NoArm
+import Once.LinCore.VCode.Sim.Base.WhichCall
+import Relation.Binary.PropositionalEquality.Core
 
 module P {Γ} (ds : Defs Γ) (f : LTm Γ One One) (V : Univ) (eV : univ ds f ≡ V) where
   open ProgramW ds f V eV using (U; ncty; blocks-in; blocks-all; start-in)
   open ProgramV ds f V eV using (funsOf)
-  open Lowering U ncty using (blockFun; tramp)
+  open Lowering U ncty using (blockFun; tramp; recMore; recFns; recFns-off)
   open In U using (BIn)
   open Once.LinCore.VCode.Image.Refers.R fmt ans bw {FS} U ncty blocks-in using (RI; blockFun-ok; tramp-ok; main-ok)
 
@@ -105,7 +107,10 @@ module P {Γ} (ds : Defs Γ) (f : LTm Γ One One) (V : Univ) (eV : univ ds f ≡
       go []             []       j at = []
       go ((σ , κ) ∷ ks) (e ∷ es) j at =
         allF-op (blockFun j κ e) (blockFun-ok j κ e (λ a → ⊥-elim (Once.LinCore.VCode.Shape.NoArm.no-arm fmt ans bw {U} na p a)))
-        ∷ ++⁺ (allF-ops (subst (λ i → All (AllF RI) (tramp i κ)) ep (tramp-ok p))) (go ks es (suc j) at′)
+        ∷ subst (λ m → All (AllF (OpIn U)) (recMore j m ++ tramp j κ ++ funsOf ks es (suc j)))
+                (Relation.Binary.PropositionalEquality.Core.sym
+                  (recFns-off j κ (Once.LinCore.VCode.Sim.Base.WhichCall.rec-off fmt ans bw (Once.LinCore.VCode.Shape.NoArm.no-arm fmt ans bw {U} na p))))
+                (++⁺ (allF-ops (subst (λ i → All (AllF RI) (tramp i κ)) ep (tramp-ok p))) (go ks es (suc j) at′))
         where
           p = proj₁ (at (here refl))
           ep : idx p ≡ j

@@ -20,7 +20,7 @@ open import Once.LinCore.Core.FlatTypes using (Base)
 
 module Once.LinCore.VCode.Lowering.BlockChoice (fmt : TargetNum) (ans : FFIAnswers) (bw : Base → ℕ) where
 
-open import Data.Bool.Base using (true)
+open import Data.Bool.Base using (true; false; _∧_)
 open import Data.Empty using (⊥-elim)
 open import Data.List.Membership.Propositional using (_∈_)
 open import Data.Maybe.Base using (Maybe; just; nothing)
@@ -31,13 +31,13 @@ open import Once.LinCore.Core.Syntax fmt using (Defs; Tm; LF∙; One; Zero; _⊗
 open import Once.LinCore.Core.Values fmt bw using (wsz)
 open import Once.LinCore.Image.Machine fmt bw using (Key; blockᴵ; kbody1; kbodyω; kfold; kbfold; kobs; kcopy; kfree; ktr1; ktrω; ktro; ktrc; ktrf)
 open import Once.LinCore.Image.Universe fmt bw using (Univ; module Univ; cty; module In)
-open import Once.LinCore.VCode.Compile.Lower fmt bw using (module Lowering; cellW; muLay; treeOf)
+open import Once.LinCore.VCode.Compile.Lower fmt bw using (module Lowering; cellW; muLay; treeOf; recGate; genOf)
 open import Once.LinCore.CoreOpt.Recognise.Monoid fmt using (MonoidFold; mfold; mcase; monoidFold?; monoidWhy; lent-no-arm)
 open import Once.LinCore.CoreOpt.Recognise.MonoidInversion fmt using (MonoidInv; monoid-inv; monoid-case; monoid-nat; monoidFold-inv)
 open import Once.LinCore.CoreOpt.Recognise.Verdict fmt using (lentRead; lentBack; lent?; forward-monoid; storeOr; monoidVerdict)
 open import Once.LinCore.CoreOpt.Recognise.Store fmt using (StoreMap; storeFold?)
 open import Once.LinCore.CoreOpt.Recognise.LentInversion fmt using (LentInv; lent-case; lent-op; lent-nat; lentRead-inv)
-open import Once.LinCore.VCode.Sim.Base.WhichCall fmt ans bw using (SumKey; NotSum; NotArm; store-key; tree-key; sk; ck; sn; lk; lo; ln)
+open import Once.LinCore.VCode.Sim.Base.WhichCall fmt ans bw using (SumKey; NotSum; NotArm; store-key; tree-key; rec-key; sk; ck; sn; lk; lo; ln)
 
 private
   -- the monoid arm is read before a store arm
@@ -60,7 +60,7 @@ private
   lentKey ds′ F p alg q (lent-nat _ _)  = ln q
 
 module Choice (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S) ∈ Univ.cts U) where
-  open Lowering U ncty using (blockFun; armOr; lentArmOr; treeFreeOr; lowBlock; monoidFoldFun; lentFoldFun)
+  open Lowering U ncty using (blockFun; armOr; lentArmOr; treeFreeOr; lowBlock; monoidFoldFun; lentFoldFun; recWrap; recForm; recForm-off)
   open In U using (CIn)
 
   -- ★ a recognised fold's block function is the arm's
@@ -83,25 +83,34 @@ module Choice (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F
   fold-rest : ∀ j {Γ′} (ds′ : Defs Γ′) F {E A} {pa : SrcPath} (alg : Tm Γ′ E (LF∙ F A) A) e
             → monoidFold? ds′ F alg ≡ nothing → NotArm (kfold {at = pa} ds′ F alg)
             → blockFun j (kfold {at = pa} ds′ F alg) e ≡ lowBlock j (kfold {at = pa} ds′ F alg) e
-  fold-rest j ds′ F {pa = pa} alg e q na =
+  fold-rest j ds′ F {E} {A} {pa = pa} alg e q na =
     trans (cong (λ m → armOr ds′ j F {pa = pa} alg e (just (storeOr (storeFold? ds′ F alg) (monoidVerdict m (monoidWhy ds′ F alg))))) q)
           (go (storeFold? ds′ F alg) refl)
     where
       go : ∀ s → storeFold? ds′ F alg ≡ s
          → armOr ds′ j F {pa = pa} alg e (just (storeOr s (monoidVerdict nothing (monoidWhy ds′ F alg)))) ≡ lowBlock j (kfold {at = pa} ds′ F alg) e
-      go nothing  q′ = refl
+      go nothing  q′ = cong (λ m → recWrap j m (lowBlock j (kfold {at = pa} ds′ F alg) e)) (recForm-off _ j _ _ ds′ F A alg (shut (recGate ds′ F alg) refl))
+        where
+          -- (NotArm: the recursion's gate is shut)
+          shut : ∀ b → recGate ds′ F alg ≡ b → recGate ds′ F alg ≡ false
+          shut false g = g
+          shut true  g = ⊥-elim (na (rec-key (trans (cong₂ (λ s m → genOf (just (storeOr s (monoidVerdict m (monoidWhy ds′ F alg)))) ∧ recGate ds′ F alg) q′ q) g)))
       go (just x) q′ = ⊥-elim (na (store-key (cong₂ (λ s m → just (storeOr s (monoidVerdict m (monoidWhy ds′ F alg)))) q′ q)))
 
   lent-rest : ∀ j {Γ′} (ds′ : Defs Γ′) F {E A} {pa : SrcPath} (p : lentOn ≡ true) (alg : Tm Γ′ (LF∙ F (μt F) ⊗t E) (LF∙ (shapeF F) A) A) e
             → lentRead ds′ F alg ≡ nothing → NotArm (kbfold {at = pa} ds′ F p alg)
             → blockFun j (kbfold {at = pa} ds′ F p alg) e ≡ lowBlock j (kbfold {at = pa} ds′ F p alg) e
-  lent-rest j ds′ F {pa = pa} p alg e q na =
+  lent-rest j ds′ F {E} {A} {pa = pa} p alg e q na =
     trans (cong (λ m → lentArmOr ds′ j F {pa = pa} p alg e (just (storeOr (lentBack ds′ (lent? F) alg) (monoidVerdict m lent-no-arm)))) q)
           (go (lentBack ds′ (lent? F) alg) refl)
     where
       go : ∀ s → lentBack ds′ (lent? F) alg ≡ s
          → lentArmOr ds′ j F {pa = pa} p alg e (just (storeOr s (monoidVerdict nothing lent-no-arm))) ≡ lowBlock j (kbfold {at = pa} ds′ F p alg) e
-      go nothing  q′ = refl
+      go nothing  q′ = cong (λ m → recWrap j m (lowBlock j (kbfold {at = pa} ds′ F p alg) e)) (recForm-off _ j _ _ ds′ F A alg (shut (recGate ds′ F alg) refl))
+        where
+          shut : ∀ b → recGate ds′ F alg ≡ b → recGate ds′ F alg ≡ false
+          shut false g = g
+          shut true  g = ⊥-elim (na (rec-key (trans (cong₂ (λ s m → genOf (just (storeOr s (monoidVerdict m lent-no-arm))) ∧ recGate ds′ F alg) q′ q) g)))
       go (just x) q′ = ⊥-elim (na (store-key (cong₂ (λ s m → just (storeOr s (monoidVerdict m lent-no-arm))) q′ q)))
 
   -- ★ a type's free that is no tree's loop

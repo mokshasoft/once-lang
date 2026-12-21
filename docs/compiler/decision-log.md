@@ -32236,3 +32236,51 @@ remain (the shape proof and the loop form's ops, B's items 5–6).
 
 No codegen change (owed: the asm cmp at the extraction), no Spec change. Checks: `make agda` on Lower, LabelsI,
 ImageSyms, SymbolsAny, Check.Program, OfProgram; the root `VCodeCorrect/X86-64`.
+
+### D849 — plan 0.159 arm 2 B: the tree recursion as an arm of the lowering (pass-sim off tree-general's program)
+
+The tree recursion was a LOOP FORM: `loopFun`'s `foldForm` offered it, and `Emit.pickLoop` put it in the block's
+place at emission. So tree-general's program failed `noPass`, and `Passes.Owed.pass-sim-owed`/`ops-kept-owed`
+covered it. Proving the substitution VCode to VCode would need a heap relation up to a bijection. The loop form frees a
+node before its last child, the lowering's general function at `lOutμ` before its children, so later allocations
+differ. It would also need a function-substitution lemma, a whole-call lemma and stack-irrelevance lemmas, none of
+which exists. List-sum's route is better: an arm of the lowering, proved against the image, whose placement `θR`
+relates cells up to renaming.
+
+So the recursion moves into the lowering (`VCode.Compile.Lower`):
+- `recGate ds F alg`: neither the tree-fold recogniser nor the list-write recogniser read the algebra, and the recursion
+  recogniser did. Top level, decided on the recognisers alone, with no block number.
+  - `recOn κ = genOf (verdictOf κ) ∧ recGate`.
+  - Where the old gate (`treeFoldLoop`/`listLoop` gave `nothing`) and `recGate` differ, a recogniser read the algebra
+    but its loop gave nothing. Then `loopFun`'s `foldForm` still makes the recursion a loop form, as before. Same
+    program either way.
+- `armOr`/`lentArmOr`'s `general` case is `recWrap j (recForm …) (lowBlock …)`:
+  - the wrapper `b<j>` rebuilt as `mkFun (e-fn (nameOf j))` builds it;
+  - `recForm` is `treeRecursion` under `recGate`.
+  - The monoid and store arms' unfoldings are untouched.
+- `funsOf` puts `recMore j (recFns j κ)` after the block's function: `r<j>`, rebuilt with its name stated as `nameR j`
+  (`recNamed`, the same values). `loopsOf` gives `[]` for them. `loopFun` gives `[]` where `recFns` took the block.
+- `recForm-off` and `recFns-off`: where `recOn` is false, no recursion.
+
+Proof side:
+- `Sim.Base.WhichCall.ArmKey` gains `rec-key : recOn κ ≡ true → ArmKey κ`; `arm?` decides it, and `rec-off : NotArm κ →
+  recOn κ ≡ false`.
+- `BlockChoice.fold-rest`/`lent-rest`: `NotArm` shuts the gate, so the block is still `lowBlock`.
+- `ArmCases.recWrap-p`: the wrapper is `Named j`.
+- `FindFunction.recMore-named`/`skipR` and `Owed.Trampoline.miss-rec`: `r<j>`'s name (`nameF fam-r`) is no block's,
+  and no thunk's.
+- `ProgramOps.funs-ops`: under `NoArm` the recursion adds no function.
+
+The test program `compiler/test/tree-general-b.once` also lost its harness loop. The tree was grown by a Nat fold
+(`grow`), itself a loop form, a list walk. Now the unfold's state grows the same tree, one node a round, so the
+program has only the arm's loop (the user, 2026-12-20). The expected exit is still 40, plain and `--inline`.
+
+Result, `decided-check.sh x86_64 compiler/test/tree-general-b.once`, plain and `--inline`, every allocator setting:
+- `noPass yes`: `pass-sim-owed` no longer covers it.
+- `noArm no`: `rec-key`. What still covers it: `Shape.OwedArmLands.arm-lands-owed` (the arm's landing, the
+  structural induction) and `Passes.Owed.ops-kept-owed` (by `NoArm`).
+- `pushCovered yes`, `push yes`.
+
+No codegen change: the x86-64 `.s` of every `compiler/test` program and every `bench/cata/tree-*` row, plain and
+`--inline` (292 files), byte-identical to the compiler before D848. No Spec change. Checks: `make agda` on Lower,
+WhichCall, BlockChoice, ArmCases, FindFunction, Owed.Trampoline, ProgramOps; the root `VCodeCorrect/X86-64` exit 0.

@@ -304,6 +304,25 @@ verdictOf (kbfold ds F p alg) = just (foldVerdict ds F (borrows p) alg)
 {-# CATCHALL #-}
 verdictOf κ                   = nothing
 
+-- ★ (plan 0.159 arm 2 B) a fold's algebra the tree recursion takes (`Lowering.recForm`), decided on the recognisers'
+-- answers alone (no block's number: `Sim.Base.WhichCall.arm?` decides it): neither a tree fold's nor a written list's,
+-- and a recursion's. (Where the recogniser of a tree fold or a written list read one, its loop form is `foldForm`'s.)
+recGate : ∀ {Γ E X A₀} → Defs Γ → LF → Tm Γ E X A₀ → Bool
+recGate ds F alg =
+  Data.Maybe.is-nothing (treeFold? ds F alg) Data.Bool.∧ Data.Maybe.is-nothing (listWrite? ds F alg) Data.Bool.∧ Data.Maybe.is-just (recursion? ds F alg)
+
+-- …on a key: a fold of the `general` verdict whose algebra the recursion takes
+genOf : Maybe Verdict → Bool
+genOf (just (general _)) = Data.Bool.true
+{-# CATCHALL #-}
+genOf _                  = Data.Bool.false
+
+recOn : ∀ {σ} → Key σ → Bool
+recOn κ@(kfold ds F alg)    = genOf (verdictOf κ) Data.Bool.∧ recGate ds F alg
+recOn κ@(kbfold ds F p alg) = genOf (verdictOf κ) Data.Bool.∧ recGate ds F alg
+{-# CATCHALL #-}
+recOn κ = Data.Bool.false
+
 -- ★ plan 0.159 SHAPE 1: a tree's recursive fields (`Lowering.treeFreeOr`)
 -- the recursive fields' payload words, from word `o` on (`nothing`: a field of neither words nor the type itself)
 recWords : LTy → LF → ℕ → Maybe (List ℕ)
@@ -1119,12 +1138,17 @@ module Lowering (U : Univ)
   lentBackOr j wE m@(walk-back k n c nothing)  d = backCode j wE (wE ∷ Data.List.upTo wE) (restored false) m d
   lentBackOr j wE   (walk-back k n c (just h)) d = d
 
+  -- (the tree recursion's arm, below: `recForm`, `recWrap`)
+  recForm : Bool → ℕ → ℕ → Nm → ∀ {Γ E X A₀} → Defs Γ → LF → LTy → Tm Γ E X A₀ → Maybe (List (VFun ℕ))
+  recWrap : ℕ → Maybe (List (VFun ℕ)) → VFun ℕ → VFun ℕ
+
   -- ★ plan 0.159 T3b S2 (D768): a fold block's function, by its key's verdict (`verdictOf`): the arm
   -- where it is `forward-monoid`, else the image's code (D695: top level, so a proof names it)
   armOr : ∀ {Γ} (ds : Defs Γ) (j : ℕ) F {E A} {pa : SrcPath} (alg : Tm Γ E (LF∙ F A) A) → CIn (blockᴵ (kfold {at = pa} ds F alg))
         → Maybe Verdict → VFun ℕ
   armOr ds j F {E} alg ev (just (forward-monoid r)) = monoidFoldFun j (wsz E) (cellW (muLay F) (wsz (LF∙ F (μt F)))) r
-  armOr ds j F {pa = pa} alg ev (just (general _))  = lowBlock j (kfold {at = pa} ds F alg) ev
+  armOr ds j F {E} {A} {pa = pa} alg ev (just (general _))  =
+    recWrap j (recForm Data.Bool.true j (wsz E) (Data.List.upTo (wsz E) ++ wsz E ∷ []) ds F A alg) (lowBlock j (kfold {at = pa} ds F alg) ev)
   armOr ds j F {E} {pa = pa} alg ev (just (store-map m)) =
     backCode j (wsz E) (Data.List.upTo (wsz E) ++ wsz E ∷ []) (ownedAfter (cellW (muLay F) (wsz (LF∙ F (μt F)))) m) m (lowBlock j (kfold {at = pa} ds F alg) ev)
   armOr ds j F {pa = pa} alg ev nothing             = lowBlock j (kfold {at = pa} ds F alg) ev
@@ -1134,7 +1158,8 @@ module Lowering (U : Univ)
               (alg : Tm Γ (LF∙ F (μt F) ⊗t E) (LF∙ (shapeF F) A) A) → CIn (blockᴵ (kbfold {at = pa} ds F p alg))
             → Maybe Verdict → VFun ℕ
   lentArmOr ds j F {E} p alg ev (just (forward-monoid r)) = lentFoldFun j (wsz E) r
-  lentArmOr ds j F {pa = pa} p alg ev (just (general _))  = lowBlock j (kbfold {at = pa} ds F p alg) ev
+  lentArmOr ds j F {E} {A} {pa = pa} p alg ev (just (general _))  =
+    recWrap j (recForm Data.Bool.false j (wsz E) (wsz E ∷ Data.List.upTo (wsz E)) ds F A alg) (lowBlock j (kbfold {at = pa} ds F p alg) ev)
   lentArmOr ds j F {E} {pa = pa} p alg ev (just (store-map m)) = lentBackOr j (wsz E) m (lowBlock j (kbfold {at = pa} ds F p alg) ev)
   lentArmOr ds j F {pa = pa} p alg ev nothing             = lowBlock j (kbfold {at = pa} ds F p alg) ev
 
@@ -2159,6 +2184,64 @@ module Lowering (U : Univ)
             <∣> one? (listLoop own j x ps F A (listWrite? ds F alg))
             <∣> treeRecursion own j x ps F (recursion? ds F alg))
 
+  -- ★ (plan 0.159 arm 2 B) THE TREE RECURSION, AN ARM OF THE LOWERING: where a fold's verdict is `general` and its loop
+  -- form would be the recursion (`foldForm`: no tree-fold loop, no list loop), block `j`'s function (`armOr`'s, `lentArmOr`'s
+  -- `general` case) is the recursion's wrapper (`recWrap`) and its own function `r<j>` follows it (`recMore`, in
+  -- `funsOf`); `loopFun` offers nothing there.
+  -- The program emitted is the one the loop form gave (`pickLoop` put the two in the block's place).
+  recForm own j x ps ds F A alg = if recGate ds F alg then treeRecursion own j x ps F (recursion? ds F alg) else nothing
+
+  -- where the gate is shut, no recursion
+  recForm-off : ∀ own j x ps {Γ E X A₀} (ds : Defs Γ) F A (alg : Tm Γ E X A₀) → recGate ds F alg ≡ Data.Bool.false
+              → recForm own j x ps ds F A alg ≡ nothing
+  recForm-off own j x ps ds F A alg e = Relation.Binary.PropositionalEquality.cong (λ b → if b then treeRecursion own j x ps F (recursion? ds F alg) else nothing) e
+
+  recFns : ∀ {σ} → ℕ → Key σ → Maybe (List (VFun ℕ))
+  recFns j κ@(kfold ds F {E} {A} alg) =
+    if genOf (verdictOf κ) then recForm Data.Bool.true j (wsz E) (Data.List.upTo (wsz E) ++ wsz E ∷ []) ds F A alg else nothing
+  recFns j κ@(kbfold ds F {E} {A} p alg) =
+    if genOf (verdictOf κ) then recForm Data.Bool.false j (wsz E) (wsz E ∷ Data.List.upTo (wsz E)) ds F A alg else nothing
+  {-# CATCHALL #-}
+  recFns j κ = nothing
+
+  -- where `recOn` says no, no recursion
+  recFns-off : ∀ {σ} j (κ : Key σ) → recOn κ ≡ Data.Bool.false → recFns j κ ≡ nothing
+  recFns-off j κ@(kfold ds F alg)    e = off (genOf (verdictOf κ)) (recGate ds F alg) e
+    where
+      off : ∀ b c {t} → b Data.Bool.∧ c ≡ Data.Bool.false → (if b then (if c then t else nothing) else nothing) ≡ nothing
+      off Data.Bool.false c q = refl
+      off Data.Bool.true Data.Bool.false q = refl
+  recFns-off j κ@(kbfold ds F p alg) e = off (genOf (verdictOf κ)) (recGate ds F alg) e
+    where
+      off : ∀ b c {t} → b Data.Bool.∧ c ≡ Data.Bool.false → (if b then (if c then t else nothing) else nothing) ≡ nothing
+      off Data.Bool.false c q = refl
+      off Data.Bool.true Data.Bool.false q = refl
+  recFns-off j (kbody1 _ _ _) e = refl
+  recFns-off j (kbodyω _ _ _) e = refl
+  recFns-off j (kobs _ _ _)   e = refl
+  recFns-off j (kcopy _)      e = refl
+  recFns-off j (kfree _)      e = refl
+  recFns-off j (ktr1 _ _ _)   e = refl
+  recFns-off j (ktrω _ _ _)   e = refl
+  recFns-off j (ktro _ _ _)   e = refl
+  recFns-off j (ktrc _ _)     e = refl
+  recFns-off j (ktrf _ _)     e = refl
+
+  -- the wrapper, in the block's place (rebuilt as `mkFun (e-fn (nameOf j))` builds it: the same function)
+  recWrap j (just (w ∷ _)) d =
+    vfun (e-fn (nameOf j)) (1 ⊔ (needC (VFun.entry w) ⊔ needB (VFun.blocks w))) (VFun.params w) (VFun.entry w) (VFun.blocks w) 1
+  {-# CATCHALL #-}
+  recWrap j m d = d
+
+  -- …and the functions after it, each named as the recursion names its own (`nameR j`: rebuilt so, the same functions)
+  recNamed : ℕ → VFun ℕ → VFun ℕ
+  recNamed j g = vfun (e-fn (nameR j)) (VFun.frame g) (VFun.params g) (VFun.entry g) (VFun.blocks g) (VFun.retw g)
+
+  recMore : ℕ → Maybe (List (VFun ℕ)) → List (VFun ℕ)
+  recMore j (just (_ ∷ gs)) = Data.List.map (recNamed j) gs
+  {-# CATCHALL #-}
+  recMore j m = []
+
   -- ★ plan 0.159 C12: AN OWNED LIST'S MAP, ANY ALGEBRA (`Compile.InPlace`): the algebra's step as the lowering gives it,
   -- at nil and at an element. The names: the lent words, the list `x`, the layer (its tag, its words, its tail)
   algAt : ∀ {Γ} (ds : Defs Γ) {E B A} (alg : Tm Γ E B A) → CIn (compᴵ ds alg {[]} {[]} end) → ℕ → Nm → Nm → Nm → ℕ → ℕ → VFun ℕ
@@ -2297,15 +2380,21 @@ module Lowering (U : Univ)
   -- block `j`'s loop form, where its shape has one: the function in its place, and those it calls
   loopFun : ∀ {σ} (j : ℕ) (κ : Key σ) → AIn (σ , κ) → List (VFun ℕ)
   loopFun j (kcopy (μt F)) ev = formOf (one? (treeCopy? j F (treeOf F)))
-  loopFun j κ@(kfold ds F {E} {A} alg) ev = or (foldForm Data.Bool.true j (wsz E) (Data.List.upTo (wsz E) ++ wsz E ∷ []) ds F A alg)
+  loopFun j κ@(kfold ds F {E} {A} alg) ev = taken (recFns j κ)
     where
       or : List (VFun ℕ) → List (VFun ℕ)
+      taken : Maybe (List (VFun ℕ)) → List (VFun ℕ)
+      taken (just _) = []
+      taken nothing  = or (foldForm Data.Bool.true j (wsz E) (Data.List.upTo (wsz E) ++ wsz E ∷ []) ds F A alg)
       or []       = formOf (one? (anyMap ds j F alg ev <∣> (if armed κ then nothing else anyList ds j F alg ev)))
       or (g ∷ []) = shorter g (anyMap ds j F alg ev)
       or (g ∷ h ∷ gs) = g ∷ h ∷ gs
-  loopFun j κ@(kbfold ds F {E} {A} p alg) ev = or (foldForm Data.Bool.false j (wsz E) (wsz E ∷ Data.List.upTo (wsz E)) ds F A alg)
+  loopFun j κ@(kbfold ds F {E} {A} p alg) ev = taken (recFns j κ)
     where
       or : List (VFun ℕ) → List (VFun ℕ)
+      taken : Maybe (List (VFun ℕ)) → List (VFun ℕ)
+      taken (just _) = []
+      taken nothing  = or (foldForm Data.Bool.false j (wsz E) (wsz E ∷ Data.List.upTo (wsz E)) ds F A alg)
       or []       = formOf (one? (if armed κ then nothing else anyLent ds j F alg ev))
       or (g ∷ gs) = g ∷ gs
   {-# CATCHALL #-}
@@ -2420,12 +2509,13 @@ module ProgramV {Γ} (ds : Defs Γ) (f : LTm Γ One One) (V : Univ) (eV : univ d
   -- lookup per block, which MAlonzo recomputes from the module's parameters each time)
   funsOf : (ks : List AKey) → All BIn ks → ℕ → List (VFun ℕ)
   funsOf []             []       j = []
-  funsOf ((σ , κ) ∷ ks) (e ∷ es) j = blockFun j κ e ∷ tramp j κ ++ funsOf ks es (suc j)
+  funsOf ((σ , κ) ∷ ks) (e ∷ es) j = blockFun j κ e ∷ recMore j (recFns j κ) ++ tramp j κ ++ funsOf ks es (suc j)
 
   -- ★ plan 0.159 C4: the functions' loop forms, in `vprog`'s order
   loopsOf : (ks : List AKey) → All BAIn ks → ℕ → List (List (VFun ℕ))
   loopsOf []             []       j = []
-  loopsOf ((σ , κ) ∷ ks) (e ∷ es) j = loopFun j κ (proj₂ e) ∷ Data.List.map (λ _ → []) (tramp j κ) ++ loopsOf ks es (suc j)
+  loopsOf ((σ , κ) ∷ ks) (e ∷ es) j =
+    loopFun j κ (proj₂ e) ∷ Data.List.map (λ _ → []) (recMore j (recFns j κ)) ++ Data.List.map (λ _ → []) (tramp j κ) ++ loopsOf ks es (suc j)
 
   -- which keys have a loop form (`Compile.Report`)
   loopedOf : (ks : List AKey) → All BAIn ks → ℕ → List Bool
