@@ -129,6 +129,17 @@ module P (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : RegOps)
       two true  false c ()
       two false b     c ()
 
+  -- (the top call) …its top calls its own
+  pushOwn : ∀ {g} → FunIs cvP g → allIF vopI g ≡ false → allIF (pushOK (VFun.name g)) g ≡ true
+  pushOwn {g} i e = four (free (VFun.name g)) (Once.LinCore.VCode.Compile.Emit.EmitAt.bareAt fmt ldConst k ro H g) (allIF vopP g) (allIF (pushOK (VFun.name g)) g)
+                      (subst (λ x → (x ∨ cvPush g) ≡ true) e (FunIs.covered i))
+    where
+      four : ∀ a b c d → (a ∧ (b ∧ (c ∧ d))) ≡ true → d ≡ true
+      four true true true d q = q
+      four true true false d ()
+      four true false c d ()
+      four false b c d ()
+
   widen : ProgOK cv₀ → ProgOK cvP
   widen ok = record { main-is = widenF (ProgOK.main-is ok) ; funs-are = Data.List.Relation.Unary.All.map widenF (ProgOK.funs-are ok)
                     ; main-named = ProgOK.main-named ok ; funs-named = ProgOK.funs-named ok ; apart = ProgOK.apart ok

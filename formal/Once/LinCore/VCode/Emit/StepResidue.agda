@@ -77,7 +77,7 @@ module Steps {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInst
              (k : ℕ) (ro : RegOps) (H : Once.Spec.Name.CanonicalName → ℕ) (free : EntryId → Bool) (image : AbstractTrace)
              (I : Once.LinCore.VCode.Emit.RegisterResidue.Inst fmt {FS} ro) where
   open Once.LinCore.VCode.Emit.Step.Steps fmt ans bw {FS} ldConst fr VP k ro H free image I using (stepLive; stepStop; obsRel)
-  open Once.LinCore.VCode.Emit.Segment.Segments fmt ans bw {FS} ldConst fr VP k ro H image I using (HypI; HypV; hypV; hv-op; hv-call; hv-callc; hv-ld; hv-lit; hv-no)
+  open Once.LinCore.VCode.Emit.Segment.Segments fmt ans bw {FS} ldConst fr VP k ro H image I using (HypI; HypV; hypV; hv-op; hv-call; hv-callt; hv-callc; hv-ld; hv-lit; hv-no)
   open FlatMachine {FS} using (FlatState; module FlatState)
   open FlatStepsAPI {FS} using (FlatSteps)
   open Step {FS} {ℕ} Data.Nat._≟_ ldConst using (Mem; mem; module Mem; Env; gets; set; outOf; named; run; withI; faultM; stepI)
@@ -222,6 +222,7 @@ module Steps {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInst
            → (Fz {FS} ldConst fr (vstate frm bl (i ⨾ c) e m st) → VResR (stepS VP (vstate frm bl (i ⨾ c) e m st)))
            → Left v (Live.P L) c e m fs
       insG hv-call   L r w = tt
+      insG hv-callt  L r w = tt
       insG (hv-no _) L r w = tt
       insG (hv-op {s} {as} {rs}) {c} {frm} {bl} {e} {m} {st} L r w = opG {s} {as} {rs} {c} {frm} {bl} {e} {m} {st} L (r (vm L))
       insG (hv-callc {x} {w′} {as} {rs}) {c} L r w = callG {x} {w′} {as} {rs} {c} L (r (vm L))

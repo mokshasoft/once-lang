@@ -522,8 +522,10 @@ module JointVop (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ �
 -- `EmitAt.Prog.frOf` 0): `Check.Program.P.cvPush`'s `free ∧ bareAt`
 module PushCover (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : Data.Nat.ℕ) (ro : RegOps) (H : Once.Spec.Name.CanonicalName → Data.Nat.ℕ)
                  (free : EntryId → Bool) where
-  open VopShape ldConst using (vopI; vopP)
+  open VopShape ldConst using (vopI; vopP; pushOK)
 
+  -- (the top call) …and its top calls its own (`cvPush`'s `allIF pushOK`)
   CovF : VFun Data.Nat.ℕ → Set
   CovF f = Once.LinCore.VCode.Check.Soundness.allIF fmt vopP f ≡ true
          × (Once.LinCore.VCode.Check.Soundness.allIF fmt vopI f ≡ false → Once.LinCore.VCode.Compile.Emit.EmitAt.Prog.bare fmt ldConst k ro H free f ≡ true)
+         × (Once.LinCore.VCode.Check.Soundness.allIF fmt vopI f ≡ false → Once.LinCore.VCode.Check.Soundness.allIF fmt (pushOK (VFun.name f)) f ≡ true)

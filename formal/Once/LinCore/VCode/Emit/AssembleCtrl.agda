@@ -22,7 +22,10 @@ open import Data.Product.Base using (_×_; _,_; proj₁; proj₂)
 open import Data.Unit.Base using (tt)
 import Once.LinCore.VCode.Emit.Placed
 import Once.LinCore.VCode.Compile.Check
+import Once.LinCore.VCode.Check.Soundness
+import Once.LinCore.VCode.Emit.Vop
 open import Relation.Nullary.Negation.Core using (¬_)
+open import Relation.Nullary.Decidable.Core using (Dec; yes; no)
 open import Data.Empty using (⊥; ⊥-elim)
 open import Once.Type using (FitsInReg; fits-int; fits-float)
 open import Once.Semantics.Machine using (LitPayload)
@@ -369,7 +372,7 @@ module AssembleRet (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun �
 ----------------------------------------------------------------------
 
 open import Once.LinCore.VCode.Emit.Enter fmt {FS} using (module JointCall)
-open import Once.LinCore.VCode.Syntax fmt using (vcall; vcallc)
+open import Once.LinCore.VCode.Syntax fmt using (vcall; vcallc; vcallt)
 open import Once.CCC.Label using (e-fn; e-thunk)
 open import Once.Memory.HeapAddress using (offsetHL)
 open ExecFinal {FS} using (in-block?)
@@ -379,7 +382,7 @@ module AssembleCall (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun �
   open Assemble ldConst fr VP k ro H image
   open VStack ldConst using (Keep0)
   open Step {FS} {ℕ} Data.Nat._≟_ ldConst using (Mem; mem; module Mem; Env; gets)
-  open Machine {FS} {ℕ} Data.Nat._≟_ ldConst fr using (VState; vstate; module VState; stepS; susp)
+  open Machine {FS} {ℕ} Data.Nat._≟_ ldConst fr using (VState; vstate; module VState; stepS; susp; enterM)
   open Calls ldConst fr VP k ro H image using (FunP; module FunP; Frames; keepsA; RetOK; Across; OwnP)
   open Once.LinCore.VCode.Emit.Placed.Placed fmt {FS} {ℕ} Data.Nat._≟_ ldConst fr VP using (At; past-tail)
   module CC (P : FunP) = JointCall ldConst fr VP k ro H image P
@@ -433,6 +436,64 @@ module AssembleCall (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun �
       open CC P using (module Callee)
       J = CC.joint-call P fn as rs c frm bl e m st fs Rn (Live.frames L) (proj₂ G) (Live.frm L) la (callPl {rs = rs} L {Data.Nat.Properties.m≤n⊔m (length as) (length rs)} (after P (just (vcall fn as rs)) (λ _ _ _ → refl) c)) xc (Live.rok L) Ce
       R = proj₂ (proj₂ (proj₂ J))
+
+  -- (the top call) a frame of none entered: the stack's cells as they were
+  clear0 : ∀ (sm : StackMem FS) f g j → MemOps.clear-frame {FS} sm f 0 g j ≡ sm g j
+  clear0 sm f g j = aux (FrameSemantics._≟F_ FS f g) (Data.Nat.Properties._<?_ j 0)
+    where
+      aux : ∀ d (d′ : Dec (j Data.Nat.< 0)) → MemOps.clear-frame-aux {FS} d d′ (sm g j) ≡ sm g j
+      aux (no _)  _        = refl
+      aux (yes _) (yes ())
+      aux (yes _) (no _)   = refl
+
+  -- ★ (plan 0.159 arm 2) a push function's own top call: its joint (`JointCall.joint-calltop`). Both functions bare
+  -- (`FunP.pushFR`: a top call is a push instruction), the callee the function itself (`FunP.callTT`); the callee's
+  -- pushed words the caller's (`PKept`), its frame of none clearing no cell
+  step-vcallt : ∀ {fn as rs c frm bl e m st fs} (L : Live (vstate frm bl (vcallt fn as rs ⨾ c) e m st) fs)
+              → length as ≤ FunP.B (Live.P L)
+              → (∀ {ws} → gets e as ≡ just ws → CC.Callee (Live.P L) (e-fn fn) ws rs)
+              → Σ ℕ λ M → Σ FlatState λ fs′ → Σ (FlatSteps image M fs fs′) λ ch
+                → Rel (stepS VP (vstate frm bl (vcallt fn as rs ⨾ c) e m st)) fs′ × 1 ≤ chain-ctrls ch
+  step-vcallt {fn} {as} {rs} {c} {frm} {bl} {e} {m} {st} {fs} L la ce =
+    proj₁ J , proj₁ (proj₂ J) , proj₁ (proj₂ (proj₂ J))
+    , inj₁ (subst (λ σ₀ → Live σ₀ (proj₁ (proj₂ J))) (sym (proj₁ R))
+             record { P = Callee.P Ce ; run = proj₁ (proj₂ R) ; frames = proj₁ (proj₂ (proj₂ R)) ; frm = Callee.frF Ce
+                    ; place = proj₁ (entered P Ce {frm} {bl} {e} {c} {rs} {m} {st}) ; own = proj₂ (entered P Ce {frm} {bl} {e} {c} {rs} {m} {st})
+                    ; rok = subst (λ G → RetOK G (susp frm bl e c rs ∷ st)) (sym (Callee.fnF Ce)) (Callee.rets Ce)
+                    ; vstk = vstkC (λ g p → trans (vk g) (trans (VStk.at (Live.vstk L) g (proj₁ (PK g p))) (sym (proj₂ (PK g p)))))
+                                   (λ g p w q → VStk.wns (Live.vstk L) g (proj₁ (PK g p)) w (trans (sym (proj₂ (PK g p))) q)) })
+    , proj₂ (proj₂ (proj₂ (proj₂ (proj₂ R))))
+    where
+      P = Live.P L
+      Rn = Live.run L
+      G = gets-total e as (λ n mn → def-use P (vcallt fn as rs) Rn n mn)
+      Ce = ce (proj₂ G)
+      open CC P using (module Callee)
+      -- a top call is a push instruction: its function bare
+      f≢t′ : false ≡ true → ⊥
+      f≢t′ ()
+      nv : ∀ b → Once.LinCore.VCode.Check.Soundness.allIF fmt (Once.LinCore.VCode.Emit.Vop.VopShape.vopI fmt {FS} ldConst) (FunP.fn P) ≡ b → b ≡ false
+      nv true  q = ⊥-elim (f≢t′ (Once.LinCore.VCode.Check.Soundness.allI-at fmt (Once.LinCore.VCode.Emit.Vop.VopShape.vopI fmt {FS} ldConst) (FunP.fn P) (proj₂ (Live.place L)) q))
+      nv false q = refl
+      fr0 : FunP.FR P ≡ 0
+      fr0 = FunP.pushFR P (nv _ refl)
+      -- the callee: the function itself
+      tt′ = FunP.callTT P (proj₂ (Live.place L))
+      just-injF : ∀ {a b : VFun ℕ} → just a ≡ just b → a ≡ b
+      just-injF refl = refl
+      fnC : FunP.fn (Callee.P Ce) ≡ FunP.fn P
+      fnC = trans (Callee.fnF Ce) (just-injF (trans (sym (Callee.found Ce)) (proj₁ tt′)))
+      fr0′ : FunP.FR (Callee.P Ce) ≡ 0
+      fr0′ = FunP.pushFR (Callee.P Ce) (trans (cong (Once.LinCore.VCode.Check.Soundness.allIF fmt (Once.LinCore.VCode.Emit.Vop.VopShape.vopI fmt {FS} ldConst)) fnC) (nv _ refl))
+      J = CC.joint-calltop P fn as rs c frm bl e m st fs Rn (Live.frames L) (proj₂ G) (Live.frm L) fr0 la
+            (callPl {rs = rs} L {Data.Nat.Properties.m≤n⊔m (length as) (length rs)} (after P (just (vcallt fn as rs)) (λ _ _ _ → refl) c))
+            (FunP.crossT P (proj₂ (Live.place L))) (Live.rok L) Ce fr0′
+      R = proj₂ (proj₂ (proj₂ J))
+      PK = proj₁ (proj₂ (proj₂ (proj₂ (proj₂ R))))
+      -- the VCode side: the callee's frame of none clears no cell
+      vk : ∀ g → LocState.stackMem (Mem.loc (enterM (fr (Callee.F Ce)) m)) g 0 ≡ LocState.stackMem (Mem.loc m) g 0
+      vk g = subst (λ b → LocState.stackMem (Mem.loc (enterM b m)) g 0 ≡ LocState.stackMem (Mem.loc m) g 0) (sym (trans (Callee.frF Ce) fr0′))
+                   (clear0 (LocState.stackMem (Mem.loc m)) _ g 0)
 
   -- ★ a closure's call: its joint (hypotheses as a function's, and the closure's: a heap pointer, its code word
   -- at `w`, the cell before it in the block)

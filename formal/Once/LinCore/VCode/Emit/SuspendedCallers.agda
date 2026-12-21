@@ -55,7 +55,7 @@ import Once.LinCore.Machine.LabelCount
 import Once.LinCore.VCode.Emit.Vop
 import Once.LinCore.VCode.Emit.Joint
 open Once.LinCore.VCode.Emit.Joint fmt {FS} using (anyPush)
-open import Once.LinCore.VCode.Syntax fmt using (module Step; module Machine; VFun; module VFun; VCode; VIns; _⨾_; vcall; vcallc; vop)
+open import Once.LinCore.VCode.Syntax fmt using (module Step; module Machine; VFun; module VFun; VCode; VIns; _⨾_; vcall; vcallc; vcallt; vop)
 open import Once.LinCore.VCode.Emit.Placed fmt using (Pos; prevP)
 open import Once.LinCore.VCode.Compile.Check fmt using (apart; module Defd)
 open import Once.LinCore.VCode.Compile.Alloc fmt using (memN; minusN; unionN; none; module Walk; lookupL; livesF; paramsOf)
@@ -145,6 +145,11 @@ module Calls (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → 
       callT    : ∀ {g as rs c} → Pos fn (vcall g as rs ⨾ c)
                → Σ (VFun ℕ) λ F → Machine.findFn {FS} {ℕ} Data.Nat._≟_ ldConst fr VP (e-fn g) ≡ just F × length as ≡ length (VFun.params F)
                                 × Once.LinCore.VCode.Check.Soundness.retF fmt (just (length rs)) F ≡ true
+      -- (plan 0.159 arm 2, the top call) its top calls: itself (`Vop.pushOK`), of its arity, and the names across them
+      callTT   : ∀ {g as rs c} → Pos fn (vcallt g as rs ⨾ c)
+               → Machine.findFn {FS} {ℕ} Data.Nat._≟_ ldConst fr VP (e-fn g) ≡ just fn × length as ≡ length (VFun.params fn)
+                 × Once.LinCore.VCode.Check.Soundness.retF fmt (just (length rs)) fn ≡ true
+      crossT   : ∀ {g as rs c} → Pos fn (vcallt g as rs ⨾ c) → Across LI Pm col (e-fn g) c rs
       -- (D608) its vops' shapes checked
       vopT     : Once.LinCore.VCode.Check.Soundness.allIF fmt (Once.LinCore.VCode.Emit.Vop.VopShape.vopP fmt {FS} ldConst) fn ≡ true
       -- (plan 0.159 arm 2) one with a push instruction is bare: no frame (`Vop.PushCover.CovF`)
@@ -287,6 +292,12 @@ module Calls (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → 
     where up : _ → _
           up (inj₁ refl) = lt
           up (inj₂ lt′)  = ≺-trans lt lt′
+
+  -- (the top call) a call's or a return's next state: its pushed frames the state's before, their slot 0 as it was
+  PKept : FlatState → FlatState → Set
+  PKept fs fs′ = ∀ g → PushedIn (current-frame (falloc fs′)) (proj₁ (savedOf (falloc fs′))) (proj₂ (savedOf (falloc fs′))) g
+                 → PushedIn (current-frame (falloc fs)) (proj₁ (savedOf (falloc fs))) (proj₂ (savedOf (falloc fs))) g
+                   × stackMem (floc fs′) g 0 ≡ stackMem (floc fs) g 0
 
   ----------------------------------------------------------------------
   -- ★ kept by what keeps its cells

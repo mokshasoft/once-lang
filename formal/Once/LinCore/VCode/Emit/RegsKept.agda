@@ -264,6 +264,7 @@ module Bounded (H : CanonicalName → ℕ) (k : ℕ) where
   -- whom the instruction calls is within the bound
   CallsIn : ℕ → AbstractInstr → Set
   CallsIn h (instr-ctrl (c-call-fn g)) = H g ≤ h
+  CallsIn h (instr-ctrl (c-call-top g)) = H g ≤ h
   CallsIn h instr-call-closure         = k ≤ h
   {-# CATCHALL #-}
   CallsIn h _                          = ⊤

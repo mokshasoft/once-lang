@@ -32138,3 +32138,40 @@ function that runs where a frame is pushed is a push function, which is bare (`F
 
 No codegen change, no Spec change. Checks: `make agda` on Joint, SuspendedCallers, RegPass, Return, Assemble, Enter,
 AssembleCtrl, AssemblePush, Step, Start.
+
+### D846 — plan 0.159 arm 2 B, step 3c-C3 part 8b: a push function's own top call proved (`vcallt`)
+
+Obligation closed: `Emit.Step.CallTopOwed.step-vcallt` (deleted). With D845's invariant the top call is a call like
+any other: it is the caller that differs. The caller is bare (`FR ≡ 0`), so its code reaches no frame and its
+arguments and results are in registers. Its callee is the function itself, which is bare too.
+
+- **What the checker gives the proofs.**
+  - `Vop.PushCover.CovF` gains `cvPush`'s `allIF pushOK` (`Check.Program.pushOwn`; `Apex.Lowered` passes it for
+    every function and main).
+  - `FunP.callTT`: a top call's callee is the function itself (`StepImageFacts.topOf`, from `pushOK`, `Home` and
+    `NamesU`; main has none, since its name is apart). `FunP.crossT` is the names across it, by `Soundness.across`
+    (`writesAt` of a top call is `H f`).
+  - `Soundness.calls-at` / `callOK-tgt` / `callt-at` generalise `call-at`.
+  - `RegsKept.Bounded.CallsIn` reads `c-call-top` as the checker's `instrᵇ` does (`BoundsHeld.instr-ok`).
+  - `Segment.HypI` / `HypV` gain the top call's callee (`hv-callt`), discharged by `StepImageFacts.hypCallT`.
+- **Enter.**
+  - `call-core` is `call-tail` with its pass given as an argument (`Passed`), with the window of area arguments
+    (`b ≡ false →`), the bare callee under pushed frames, and slot 0 kept by the pass under pushed frames. The
+    caller's `SlotsSaved` comes from its `SlotsOK` (`own` / `one` / `bareA`). It returns `anyB fs′ ≡ anyB fs` and
+    `PKept`: the callee's pushed frames are the caller's (its call mark skipped), with slot 0 as before
+    (`EnterKeep.other`, `Passed.other`, `pushed-up`).
+  - `call-tail` (framed callers) is now a wrapper over it, so `joint-call` / `joint-callc` are unchanged.
+  - `pass-regsG` is the register pass at any reservation (`fsl`), its buffer and area facts given.
+  - `params-in` / `enter-core` read the caller's window only for area arguments.
+  - `joint-calltop`: the pass is in registers (`Bl` with `FR ≡ 0`: the area forms reach the frame, so they are
+    absurd), and slot 0 is kept (`Return.slot0-kept`, now top level; `RegPass.toRegs-nps`).
+- **AssembleCtrl.step-vcallt.**
+  - The caller is bare (`FunP.pushFR`, since a top call is not `vopI`). The callee's `FR ≡ 0` follows from
+    `callTT` (it is the same function).
+  - The callee's `vstk` comes from the caller's through `PKept`. On the VCode side, `enterM 0` clears no cell
+    (`clear0`).
+  - `Step.stepIns` takes it through `wrap0` (the VCode layer counts no control step at a top call).
+- `SuspendedCallers.PKept` is shared by the return (D845) and the call.
+
+No codegen change, no Spec change. Checks: `make agda` on Soundness, Vop, Check.Program, SuspendedCallers,
+StepImageFacts, Segment, StepResidue, RegPass, Return, RegsKept/BoundsHeld, Enter, AssembleCtrl, Step.

@@ -830,6 +830,13 @@ module RegStep (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : R
   movesL-nps : ∀ q → All NoPtrStore (movesL q)
   movesL-nps q = PM.movesL-to (λ _ → ⊤) (λ _ _ → tt) (λ _ _ _ → tt) q (PM.allT⊤ q)
 
+  toRegs-nps : ∀ o ns → All NoPtrStore (toBuf 0 ns) → All NoPtrStore (namesToRegs o ns)
+  toRegs-npsg : ∀ o ns → All NoPtrStore (toBuf 0 ns) → ∀ c
+              → All NoPtrStore (if c then movesL (qT o ns) else (toBuf 0 ns ++ movesL (bufPairs o 0 (length ns))))
+  toRegs-nps o ns tb = toRegs-npsg o ns tb (pmOK (alT o ns) (qT o ns))
+  toRegs-npsg o ns tb true  = movesL-nps (qT o ns)
+  toRegs-npsg o ns tb false = ++⁺ tb (movesL-nps (bufPairs o 0 (length ns)))
+
   fromRegs-nps : ∀ o rs → All NoPtrStore (fromBuf 0 rs) → All NoPtrStore (regsToNames o rs)
   fromRegs-npsg : ∀ o rs → All NoPtrStore (fromBuf 0 rs) → ∀ c
                 → All NoPtrStore (if c then movesL (qF o rs) else (movesL (regPairs o 0 (length rs)) ++ fromBuf 0 rs))

@@ -98,7 +98,7 @@ module Steps {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInst
   open AssembleJmp {FS} ldConst fr VP k ro H image using (step-jmp; module CJm)
   open AssembleBrt {FS} ldConst fr VP k ro H image using (step-brt; step-leave; module CBK)
   open AssembleRet {FS} ldConst fr VP k ro H image using (step-ret)
-  open AssembleCall {FS} ldConst fr VP k ro H image using (step-vcall; step-vcallc; Cross; module CC)
+  open AssembleCall {FS} ldConst fr VP k ro H image using (step-vcall; step-vcallc; step-vcallt; Cross; module CC)
   open Once.LinCore.VCode.Emit.Segment.Segments fmt ans bw {FS} ldConst fr VP k ro H image I
     using (HypI; Hyp; ArmSeg; codeB; tgtB; tgtQ; armOf; brtLab; insB; posB; callB)
   open Once.LinCore.VCode.Emit.Fusions.Fused fmt ans bw {FS} ldConst fr VP k ro H image I using (unseq)
@@ -217,13 +217,6 @@ module Steps {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInst
           → (∀ d s → ¬ i ≡ vnz d s) → CFu.seqI (Live.P L) i c ≡ true → ctrlC {FS} ldConst fr (i ⨾ c) ≡ 0 → Out (vstate frm bl (i ⨾ c) e m st) fs
       syn {i} {c} L sy nnz sq z = let r = step-syn lc L sy nnz sq (AB.own-ins (Live.P L) i c sq) in wrap0 L z (proj₁ (proj₂ r)) (proj₂ (proj₂ (proj₂ r)))
 
-    -- ★ (plan 0.159 C2) a push function's own top call, OWED: its joint at `c-call-top` (the flat step `c-call-fn`'s),
-    -- the caller suspended under its pushed words (`SuspendedCallers.Chain` over a pushed top), the callee entered bare
-    module CallTopOwed where
-      postulate
-        step-vcallt : ∀ {f as rs c frm bl e m st fs} (L : Live (vstate frm bl (vcallt f as rs ⨾ c) e m st) fs)
-                    → CFu.seqI (Live.P L) (vcallt f as rs) c ≡ true → Out (vstate frm bl (vcallt f as rs ⨾ c) e m st) fs
-
     -- (D652) an instruction whose code is its own
     stepIns : ∀ i {c frm bl e m st fs} (L : Live (vstate frm bl (i ⨾ c) e m st) fs) → Once.LinCore.VCode.Emit.Vop.VopShape.vopP fmt {FS} ldConst i ≡ true → HypI (Live.P L) i c e m fs
             → CFu.seqI (Live.P L) i c ≡ true → Out (vstate frm bl (i ⨾ c) e m st) fs
@@ -247,7 +240,7 @@ module Steps {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInst
     stepIns (vpop d) L _ _ q = let r = step-vpop L q in wrap0 L refl (proj₁ (proj₂ r)) (proj₂ (proj₂ r))
     stepIns (vpushz _ _) L ()
     stepIns (vkeep s) L _ _ q = let r = step-vkeep L q in wrap0 L refl (proj₁ (proj₂ r)) (proj₂ (proj₂ r))
-    stepIns (vcallt f as rs) L _ _ q = CallTopOwed.step-vcallt L q
+    stepIns (vcallt f as rs) L _ ce q = let r = step-vcallt L (callB L as rs refl) ce in wrap0 L refl (proj₁ (proj₂ (proj₂ r))) (proj₁ (proj₂ (proj₂ (proj₂ r))))
     stepIns (vtake _ _) L ()
     stepIns (vgive _ _) L ()
     stepIns (vbump _ _) L ()

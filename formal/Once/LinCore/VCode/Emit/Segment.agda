@@ -105,6 +105,7 @@ module Segments {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractI
                                        -- the words decode at the register shape (no arch part: the register SigOp's, the compare's)
                                        × (RShape s ≡ true → ∀ {ws} → gets e as ≡ just ws → CRX.RegIn P s ws)
   HypI P (vcall fn as rs)   c e m fs = ∀ {ws} → gets e as ≡ just ws → CC.Callee P (e-fn fn) ws rs
+  HypI P (vcallt fn as rs)  c e m fs = ∀ {ws} → gets e as ≡ just ws → CC.Callee P (e-fn fn) ws rs
   -- (D652) a load the emission fuses into the register SigOp after it: the pair's residue (none before a branch)
   HypI P (vld h p j)        c e m fs = CFu.seqI P (vld h p j) c ≡ false → CFz.FzEx P e m h p j c
   -- (plan 0.159) a literal the emission folds into the SigOp after it, as its immediate: the SigOp's words decode
@@ -121,6 +122,7 @@ module Segments {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractI
   data HypV : VIns ℕ → Set where
     hv-op    : ∀ {s as rs} → HypV (vop s as rs)
     hv-call  : ∀ {g as rs} → HypV (vcall g as rs)
+    hv-callt : ∀ {g as rs} → HypV (vcallt g as rs)
     hv-callc : ∀ {x w as rs} → HypV (vcallc x w as rs)
     hv-ld    : ∀ {h p j} → HypV (vld h p j)
     hv-lit   : ∀ {d n} → HypV (vlit {b = int} d (+ n))
@@ -148,7 +150,7 @@ module Segments {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractI
   hypV (vpop d)                = hv-no tt
   hypV (vpushz p j)            = hv-no tt
   hypV (vkeep s)               = hv-no tt
-  hypV (vcallt f as rs)        = hv-no tt
+  hypV (vcallt f as rs)        = hv-callt
   hypV (vtake d j)             = hv-no tt
   hypV (vgive s j)             = hv-no tt
   hypV (vbump d j)             = hv-no tt
