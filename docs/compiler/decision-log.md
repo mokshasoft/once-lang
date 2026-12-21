@@ -32175,3 +32175,35 @@ arguments and results are in registers. Its callee is the function itself, which
 
 No codegen change, no Spec change. Checks: `make agda` on Soundness, Vop, Check.Program, SuspendedCallers,
 StepImageFacts, Segment, StepResidue, RegPass, Return, RegsKept/BoundsHeld, Enter, AssembleCtrl, Step.
+
+### D847 — plan 0.159 arm 2 B, step 3c-C3: the push tables decided on the image (`low-push` narrowed)
+
+Obligation closed for tree-general's program: `FlatCore.RunLow.PushCertOwed.low-push`. It is now
+`low-push-owed : pushOK? prog ≡ false → PushCert prog`; `RunLow.low-push` takes the certificate from the decision.
+- **`CCC.Codegen.PushCheck` (new).** The tables `PushZones.PushCert` asks for, computed from the image, then its rules
+  checked pc by pc (D819's pattern: a decision with a soundness proof, no claim about the tables beyond the rules).
+  - `zones`: one scan forward. An entry with no frame whose next instructions are zero checks up to an `l-room` is
+    a prologue (`z-pro`); past the `l-room`, `z-in` up to the next entry; else `z-out`.
+  - `creds`: one scan backward. A keep needs one more word than what follows, a pop one less, a top call at least
+    one, a jump its label's credit (as the scan saw it), a branch both, a return none.
+  - `okAt`: the six `ZoneRules` fields as Bool checks (`fallC`, `jumpC`, `entryC`, `outC`, `proC`, `inC`), each with
+    its soundness lemma, over every pc (`allFrom-at`).
+  - `pushCert : pushOK? prog ≡ true → PushCert prog`.
+  - `pushWhy`: the first pc refused, its neighbours (tag, zone, credit) and the rules it fails.
+- **The check found a gap between the region engine and the emitted code.** A free inside a push function (`freec`
+  → `l-link`) ends with a store of the allocator record's word (`instr-store r (p-rec k)`: the free list's head,
+  `%r14` on x86-64). `PushZones.inPlain` did not admit it. `inPlain` now admits `instr-store _ (p-rec _)`. In
+  `EventDispatch` the main engine's step for it moves into `shared-step` (`SharedI.sh-rec`, over any invariant:
+  `InvOps.o-str` for `bg-str`), so the region engine steps it as the main engine does (it was `not-plain`, absurd).
+- **The decision is run by `formal/scripts/decided/decided-check.sh`.**
+  - `Passes.Decided.pushText` adds `decided push <setting>: yes|no (why)` per allocator setting, on the image the
+    file is printed from (`room-checks` over `expandV` over `joinV` over `imageAtV`).
+  - The rooms are those of no interpretation: a push function calls none.
+  - `driver-report.patch` appends it to `--report`, beside D821's three decisions. Neither is in the shipped compiler.
+  - On `compiler/test/tree-general-b.once`, x86-64: `yes` at slab, pool, slab.ia and pool.ia.
+  - The same run's other decisions: `noPass no` (expected: the tree recursion is a loop form, owed to the shape proof),
+    `noArm yes`, `covered no` (expected: it pushes), and `pushCovered no` at every setting. That last one is NOT expected:
+    `Top.Uncovered` still covers the program. It is the next thing to look into.
+
+No codegen change, no Spec change. Checks: `make agda` on PushCheck, PushZones, EventDispatch (its cone: Budget,
+PushRegion), RunLow, Decided; the root `VCodeCorrect/X86-64`.

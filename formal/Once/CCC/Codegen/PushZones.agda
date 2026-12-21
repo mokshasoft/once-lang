@@ -26,7 +26,7 @@ module Once.CCC.Codegen.PushZones {FS : FrameSemantics} where
 
 open import Once.CCC.Machine.SMCore
   using (AbstractInstr; AbstractTrace; instr-ctrl; instr-load; instr-store; instr-reg-op; instr-room; instr-list
-        ; s-reg; s-word; s-addr-at; s-tag; s-const; p-at; l-link; l-room
+        ; s-reg; s-word; s-addr-at; s-tag; s-const; p-at; p-rec; l-link; l-room
         ; c-entry; c-start; c-label; c-jmp; c-branch-tag-zero; c-branch-reg; c-ret; c-pop; c-keep; c-call-top)
 open import Once.CCC.Machine.Flat using (module FlatMachine)
 open import Data.Bool using (Bool; true; false)
@@ -49,7 +49,8 @@ inZ z-in  = true
 inZ z-out = false
 inZ z-pro = false
 
--- what plain work runs with words pushed: register and pointer moves, register ops, a block linked to a list
+-- what plain work runs with words pushed: register and pointer moves, register ops, a block linked to a list and the
+-- allocator record's word stored (a free's list head)
 inPlain : AbstractInstr → Bool
 inPlain (instr-load (s-reg _) _)          = true
 inPlain (instr-load (s-word (p-at _ _)) _) = true
@@ -57,6 +58,7 @@ inPlain (instr-load (s-addr-at _ _) _)    = true
 inPlain (instr-load (s-tag _) _)          = true
 inPlain (instr-load (s-const _ _) _)      = true
 inPlain (instr-store _ (p-at _ _))        = true
+inPlain (instr-store _ (p-rec _))         = true
 inPlain (instr-reg-op _)                  = true
 inPlain (instr-list (l-link _ _))         = true
 inPlain (instr-ctrl (c-label _))          = true

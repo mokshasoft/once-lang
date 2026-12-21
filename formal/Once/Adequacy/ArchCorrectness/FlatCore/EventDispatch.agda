@@ -1471,6 +1471,7 @@ module Dispatch (sup : Supply) where
     sh-reg   : ∀ r′ r → SharedI (instr-load (s-reg r′) r)
     sh-at    : ∀ r′ k r → SharedI (instr-load (s-word (p-at r′ k)) r)
     sh-st    : ∀ r r′ k → SharedI (instr-store r (p-at r′ k))
+    sh-rec   : ∀ r k → SharedI (instr-store r (p-rec k))
     sh-addr  : ∀ r′ k r → SharedI (instr-load (s-addr-at r′ k) r)
     sh-tag   : ∀ k r → SharedI (instr-load (s-tag k) r)
     sh-int   : ∀ v r → SharedI (instr-load (s-const fits-int v) r)
@@ -1513,6 +1514,21 @@ module Dispatch (sup : Supply) where
       (λ _ → InvOps.o-str O _ bg ftq refl refl refl refl (λ _ _ _ → proj₂)) wf ftq h refl tt tt
       (subst (λ t → halted (floc t) ≡ false) (sym (FlatMachine.straight-pass (instr-reg-op (r-bit d)) fs gk)) h)
     where gk = FlatMachine.straight-ok (instr-reg-op (r-bit d)) fs (step-ok prog fs (instr-reg-op (r-bit d)) (inv-run wf) h ftq)
+  -- (the allocator record's word stored: a free's list head, D769)
+  shared-step O {hv} n IH ev env prog fs s _ (sh-rec r k) cc bg wf h ftq fl =
+      ccc-step-bs {hv} n IH ev env prog fs s (instr-store r (p-rec k)) B
+        {λ gz qz kz → let z = fl h _ gz ftq (rd-keep qz) kz
+                     in proj₁ z , bs-store-zf bss prog fs s r (p-rec k) gz cc h ftq (proj₁ B) (proj₁ (proj₂ B)) (proj₂ z)}
+        (λ _ → InvOps.o-str O _ bg ftq refl refl refl refl (λ _ _ _ → proj₂)) wf ftq h refl tt tt
+        (store-halt r (p-rec k) fs ok
+          (trans (cong (λ m → halted (ExecFinal.rec-store {FS} k m (reg-ok (regs (floc fs)) r) (readReg (regs (floc fs)) r) (floc fs))) (CFC.rec-gate-open hv (dataCorr cc) k))
+                 (trans (rec-halt (reg-ok (regs (floc fs)) r)) h)))
+      where ok = store-regs prog fs r (p-rec k) (inv-run wf) h ftq refl
+            B  = bs-store-rec bss prog fs s r k cc h ftq (frame-op-absurd prog fs (instr-store r (p-rec k)) (inv-run wf) ftq (λ _ ())) regs-real ok
+            -- (D769: stored live or dead, the halt flag as before)
+            rec-halt : ∀ b → halted (ExecFinal.rec-store {FS} k (just (AtDynamic (heap-loc (mkHeapRef 0) k))) b (readReg (regs (floc fs)) r) (floc fs)) ≡ halted (floc fs)
+            rec-halt true  = writeLoc-halted (floc fs) (AtDynamic (heap-loc (mkHeapRef 0) k)) (readReg (regs (floc fs)) r)
+            rec-halt false = refl
   shared-step O {hv} n IH ev env prog fs s _ (sh-link r w) cc bg wf h ftq fl =
     ccc-step-bs n IH ev env prog fs s (instr-list (l-link r w)) (bs-link bss prog fs s r w cc h ftq gk nf regs-real)
       (λ _ → InvOps.o-str O _ bg ftq refl refl refl refl (λ _ _ _ → proj₂)) wf ftq h refl tt tt hpost
@@ -1826,7 +1842,7 @@ module Dispatch (sup : Supply) where
     region-fetch n ev env prog fs s (instr-load (s-addr-slot sl) r) cc pb wf h ftq fl = ⊥-elim (not-plain (pb-in-i pb ftq refl))
     region-fetch n ev env prog fs s (instr-load (s-code k) r) cc pb wf h ftq fl = ⊥-elim (not-plain (pb-in-i pb ftq refl))
     region-fetch n ev env prog fs s (instr-store r (p-slot sl)) cc pb wf h ftq fl = ⊥-elim (not-plain (pb-in-i pb ftq refl))
-    region-fetch n ev env prog fs s (instr-store r (p-rec k)) cc pb wf h ftq fl = ⊥-elim (not-plain (pb-in-i pb ftq refl))
+    region-fetch n ev env prog fs s (instr-store r (p-rec k)) cc pb wf h ftq fl = shared-step region-ops n (region-agree n) ev env prog fs s _ (sh-rec r k) cc pb wf h ftq fl
     region-fetch n ev env prog fs s instr-call-closure cc pb wf h ftq fl = ⊥-elim (not-plain (pb-in-i pb ftq refl))
     region-fetch n ev env prog fs s (instr-sigop si) cc pb wf h ftq fl = ⊥-elim (not-plain (pb-in-i pb ftq refl))
     region-fetch n ev env prog fs s instr-save-closure-reg cc pb wf h ftq fl = ⊥-elim (not-plain (pb-in-i pb ftq refl))
@@ -1935,20 +1951,7 @@ module Dispatch (sup : Supply) where
               ⊥-elim (true≢false (trans (sym (trans (cong (λ m → LocState.faulted (ExecFinal.rec-load {FS} r k m (floc fs))) gate)
                                                     (cong₂ (λ mv b → LocState.faulted (ExecFinal.rec-load-value {FS} r mv b (floc fs))) h-eq d-eq)))
                                         (load-ok-go prog fs (s-word (p-rec k)) r (inv-run wf) h ftq refl)))
-    events-running-fetch {hv} n ev env prog fs s (instr-store r (p-rec k)) cc bg wf h ftq fl =
-      ccc-step-bs {hv} n (events-agree n) ev env prog fs s (instr-store r (p-rec k)) B
-        {λ gz qz kz → let z = fl h _ gz ftq (rd-keep qz) kz
-                     in proj₁ z , bs-store-zf bss prog fs s r (p-rec k) gz cc h ftq (proj₁ B) (proj₁ (proj₂ B)) (proj₂ z)}
-        (λ _ → bg-str _ bg ftq refl refl refl refl) wf ftq h refl tt tt
-        (store-halt r (p-rec k) fs ok
-          (trans (cong (λ m → halted (ExecFinal.rec-store {FS} k m (reg-ok (regs (floc fs)) r) (readReg (regs (floc fs)) r) (floc fs))) (CFC.rec-gate-open hv (dataCorr cc) k))
-                 (trans (rec-halt (reg-ok (regs (floc fs)) r)) h)))
-      where ok = store-regs prog fs r (p-rec k) (inv-run wf) h ftq refl
-            B  = bs-store-rec bss prog fs s r k cc h ftq (frame-op-absurd prog fs (instr-store r (p-rec k)) (inv-run wf) ftq (λ _ ())) regs-real ok
-            -- (D769: stored live or dead, the halt flag as before)
-            rec-halt : ∀ b → halted (ExecFinal.rec-store {FS} k (just (AtDynamic (heap-loc (mkHeapRef 0) k))) b (readReg (regs (floc fs)) r) (floc fs)) ≡ halted (floc fs)
-            rec-halt true  = writeLoc-halted (floc fs) (AtDynamic (heap-loc (mkHeapRef 0) k)) (readReg (regs (floc fs)) r)
-            rec-halt false = refl
+    events-running-fetch {hv} n ev env prog fs s (instr-store r (p-rec k)) cc bg wf h ftq fl = shared-step budget-ops n (events-agree n) ev env prog fs s _ (sh-rec r k) cc bg wf h ftq fl
     events-running-fetch {hv} n ev env prog fs s (instr-alloc-heap ar k) cc bg wf h ftq fl =
       ccc-step-bs n (events-agree n) ev env prog fs s (instr-alloc-heap ar k)
         (bs-alloc-heap bss prog fs s ar k cc h ftq

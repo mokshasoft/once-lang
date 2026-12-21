@@ -99,7 +99,7 @@ open CFC using (HeapView; slots; FlatCorr; sep; Floor; mkFloor; Fresh; mkFresh)
 open CFC.FlatCorr using (sp-eq; lo-le)
 open CFC.HeapView using (hfront; hlim; hstarted; front-lim; lo; front-lo)
 open import Once.Adequacy.ArchCorrectness.FlatCore.RunLow o FS slot-size word-eq
-  using (RunLow; module RunLow; ret-lands-check; check-need; low-cert; low-ff; module PushCertOwed)
+  using (RunLow; module RunLow; ret-lands-check; check-need; low-cert; low-ff; low-push)
 
 -- the current frame's base: the stack pointer (`FlatCorr.sp-eq`)
 fbase : FlatState → ℕ
@@ -749,7 +749,7 @@ bg-start {hv′} {prog} {fs} {fs′} {s′} {b} {rsv} r f st pc′ corr′ lim�
     (subst (λ x → SavedOK hv′ prog (PushCert.zone C) x (saved-frames (falloc fs′))) (sym rq) tt)
     (low-cert r) (low-ff r)
   where
-    C = PushCertOwed.low-push r
+    C = low-push r
     -- the start is outside every push region
     start-out : PushCert.zone C (fpc fs) ≡ z-out
     start-out = Rules.out-start C (fpc fs) b rsv f

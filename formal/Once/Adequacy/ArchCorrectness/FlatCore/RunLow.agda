@@ -22,6 +22,8 @@ open import Once.CCC.FrameSemantics using (FrameSemantics; module FrameSemantics
 open FrameSemantics using (frame-word)
 open import Data.Nat using (ℕ; zero; suc)
 open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; trans; cong; subst)
+import Once.CCC.Codegen.PushZones
+import Once.CCC.Codegen.PushCheck
 open import Once.Spec.Name using (CanonicalName)
 
 module Once.Adequacy.ArchCorrectness.FlatCore.RunLow (o : CanonicalName)
@@ -721,10 +723,18 @@ low-ff : ∀ {prog fs} → RunLow prog fs → FF prog
 low-ff (mkRunLow src fs₀ p refl r refl pc) =
   FF-room src (guard-ff src (Emitted.em-guard (RunAt.run-em r)))
 
--- ★ (plan 0.159 arm 2, step 3c-C3) OWED: the image's push tables (`CCC.Codegen.PushZones`) — where a function runs
--- with words pushed, and the room it has left — checked by their local rules. To be decided per program on the image
--- (as `covered?` is, D819), at the root.
+-- ★ (plan 0.159 arm 2, step 3c-C3) the image's push tables (`CCC.Codegen.PushZones`) — where a function runs with
+-- words pushed, and the room it has left — DECIDED on the image (`CCC.Codegen.PushCheck.pushOK?`, as `covered?` is,
+-- D819): an image the check passes has its certificate (`pushCert`); OWED only for one it refuses
 module PushCertOwed where
   open import Once.CCC.Codegen.PushZones {FS} using (PushCert)
+  open import Once.CCC.Codegen.PushCheck {FS} using (pushOK?)
   postulate
-    low-push : ∀ {prog fs} → RunLow prog fs → PushCert prog
+    low-push-owed : ∀ {prog fs} → RunLow prog fs → pushOK? prog ≡ false → PushCert prog
+
+low-push : ∀ {prog fs} → RunLow prog fs → Once.CCC.Codegen.PushZones.PushCert {FS} prog
+low-push {prog} r = by (Once.CCC.Codegen.PushCheck.pushOK? {FS} prog) refl
+  where
+    by : ∀ b → Once.CCC.Codegen.PushCheck.pushOK? {FS} prog ≡ b → Once.CCC.Codegen.PushZones.PushCert {FS} prog
+    by true  e = Once.CCC.Codegen.PushCheck.pushCert {FS} prog e
+    by false e = PushCertOwed.low-push-owed r e
