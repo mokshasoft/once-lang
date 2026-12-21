@@ -32853,3 +32853,16 @@ Two general modules, for any tree arm's body:
     `freed-same`).
 
 No codegen change; no Spec change. Checks: `make agda` on Seg, Kids, rc=0.
+
+### D876 — plan 0.159 arm 2 B, R4c (assembly A3): a node's cells by child
+
+- `Kids.tidsL-kids`: a node's cells below are its children's, concatenated in `kidsN` order (an exact list equation).
+  At two children, `Two.tids-two` gives `tids (mmu ι (minr p)) ≡ ι ∷ (tids v₀ ++ (tids v₁ ++ []))`.
+- New `Arm/Recursion/KidCells`:
+  - `cells-++` / `cells-∷`: live distinct cells split, each part's own, the parts apart (`uniq-++`);
+  - `cells-keep`: a free off the cells keeps them;
+  - `cnt-tids`: a value's counted ids placed off 0 are its tree's nodes. This is what `FreeKeepsWords.Off` asks
+    when child 1's value is kept across child 0's frees and the node's.
+
+No codegen change; no Spec change. Checks: `make agda` on KidCells (18 s), Kids (59 s under a load of 8 on 8
+cores from another session; 37 s before this edit; to re-measure on a quiet machine).

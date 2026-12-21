@@ -12,7 +12,7 @@
 
 open import Data.Nat.Base using (ℕ; suc; _<ᵇ_)
 open import Data.Bool.Base using (Bool; true)
-open import Data.List.Base using (List; []; _∷_; _++_; length; map)
+open import Data.List.Base using (List; []; _∷_; _++_; length; map; concatMap)
 import Data.List.Properties
 open import Data.List.Membership.Propositional using (_∈_)
 open import Data.List.Membership.Propositional.Properties using (∈-++⁺ˡ; ∈-++⁺ʳ; ∈-++⁻; ∈-map⁺; ∈-map⁻)
@@ -45,6 +45,7 @@ import Once.LinCore.VCode.Arm.Recursion.NodeRun
 import Once.LinCore.VCode.Arm.Recursion.BodyBase
 import Once.LinCore.VCode.Arm.Monoid.Loop
 import Data.Nat
+import Relation.Binary.PropositionalEquality.Core
 
 module KD {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S) ∈ Univ.cts U) (wordOf : ∀ {b} → ⟦ b ⟧b → StoredValue FS)
           (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → ℕ) (Pv : List (VFun ℕ)) where
@@ -101,6 +102,15 @@ module KD {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
       , (λ m₂ → ∈-++⁺ʳ (tidsL fa x) (kids-tids⁺ fb y (IndM.MapOut.n′ (IndM.mapL fa x n)) m₂ m))
       ] (∈-++⁻ (kidsN fa x n) mv)
 
+    -- ★ a node's cells below: its children's, in order
+    tidsL-kids : ∀ {H} (fH : Flat H) (x : MV (LF∙ H (μt (Kone ⊕f G)))) n → tidsL fH x ≡ concatMap (λ vn → tids (proj₁ vn)) (kidsN fH x n)
+    tidsL-kids f-id x n = sym (Data.List.Properties.++-identityʳ (tids x))
+    tidsL-kids f-one x n = refl
+    tidsL-kids f-b x n = refl
+    tidsL-kids (f-pair fa fb) (mpair x y) n =
+      trans (Relation.Binary.PropositionalEquality.Core.cong₂ _++_ (tidsL-kids fa x n) (tidsL-kids fb y (IndM.MapOut.n′ (IndM.mapL fa x n))))
+            (sym (Data.List.Properties.concatMap-++ (λ vn → tids (proj₁ vn)) (kidsN fa x n) _))
+
     -- ★ a child that is a node has the step's hypothesis
     kids-ih : ∀ {H} (fH : Flat H) (x : MV (LF∙ H (μt (Kone ⊕f G)))) n → NRm.KidsIH ds′ fG pa alg I g fH x
             → ∀ {v nc} → (v , nc) ∈ kidsN fH x n → ∀ {j q} → v ≡ mmu j (minr q) → NRm.GAtS ds′ fG pa alg I g true j q
@@ -132,6 +142,10 @@ module KD {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
 
       in₁ : vn₁ ∈ kidsN fG p n
       in₁ = subst (vn₁ ∈_) (sym ek) (there (here refl))
+
+      -- ★ the node's cells: its own, child 0's, child 1's
+      tids-two : ∀ ι → tids (mmu ι (minr p)) ≡ ι ∷ (tids (proj₁ vn₀) ++ (tids (proj₁ vn₁) ++ []))
+      tids-two ι = cong (ι ∷_) (trans (tidsL-kids fG p n) (cong (concatMap (λ vn → tids (proj₁ vn))) ek))
 
       -- the cells freed in order: child 0's, the node's, child 1's
       ord : Id → List Id
