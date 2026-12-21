@@ -36,7 +36,7 @@ open import Once.LinCore.Image.Universe fmt bw using (Univ; cty)
 open import Once.LinCore.Core.Values fmt bw using (MV; Id; mmu; minl; minr; mone; wsz; serial)
 open import Once.LinCore.CoreOpt.Normalise fmt using (SV)
 open import Once.LinCore.Words fmt ans bw using (module Rel)
-open import Once.LinCore.VCode.Syntax fmt using (VFun; module VFun; VBlock; vblock; VCode; VIns; _⨾_; vld; brt; vroom; jmp; module Machine; module Step)
+open import Once.LinCore.VCode.Syntax fmt using (VFun; module VFun; VBlock; vblock; VCode; VIns; _⨾_; vld; brt; vroom; jmp; ret; module Machine; module Step)
 open import Once.LinCore.VCode.Sim.Words fmt ans bw using (module VRelW; ordW)
 open import Once.LinCore.VCode.Compile.Lower fmt bw using (module Lowering; muLay; lay-null; lay-cell; cellW)
 open import Once.LinCore.VCode.Arm.Recursion.CoreRun fmt ans bw using (Flat; RecInv)
@@ -241,3 +241,41 @@ module B2J1 {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ U
               R2 = trans (steps-+ (P.WMOut.N O) (proj₁ TJ) σ3) (trans (cong (stepsS Pv (proj₁ TJ)) (P.WMOut.run O)) (proj₁ (proj₂ TJ)))
               T2 : Tr NK σ3
               T2 = tr-+ {P.WMOut.N O} {proj₁ TJ} {σ3} (P.WMOut.tr O) (subst (Tr (proj₁ TJ)) (sym (P.WMOut.run O)) (proj₂ (proj₂ TJ)))
+
+        ----------------------------------------------------------------
+        -- ★ BLOCK 5: the rest's words over the held names and the join's (`rn₀ ++ t1`), to the `ret` of their names
+        ----------------------------------------------------------------
+        module RetP (ci : Id) (fw : ℕ → W) (FA : List ℕ) (ss : Syms) (Rd : ℕ → Set) where
+          module Wd = SLM.Ld.Words true x wC 1 (i ∷ l ∷ []) g nils nodes TR.sym ci fw FA lok (λ {s} {x} {y₀} → oV {s} {x} {y₀}) ss (rn₀ ++ t1) Rd
+
+          rn₁ : List ℕ
+          rn₁ = proj₁ (proj₂ (proj₂ (proj₂ j₁)))
+
+          record RetOut (stF : List Susp) (e : Env) (m : Mem) (avs : List (Σ LTy MV)) : Set where
+            field
+              N    : ℕ
+              e′   : Env
+              m′   : Mem
+              run  : stepsS Pv N (vstate frF blF (bodyAt 5) e m stF) ≡ vstate frF blF (ret rn₁) e′ m′ stF
+              tr   : Tr N (vstate frF blF (bodyAt 5) e m stF)
+              ws   : List W
+              get  : gets e′ rn₁ ≡ just ws
+              vals : VWs avs ws
+              ro   : RO m m′
+
+          retRun : ∀ stF avs (e : Env) m → Wd.WPre e m frn []
+            → Mts ss (proj₁ cut1) avs → All (λ e → plainE e ≡ true) (proj₁ cut1)
+            → All (λ e → ∀ {k} → k ∈ Lowering.readsF U ncty e [] → Rd k) (proj₁ cut1)
+            → RetOut stF e m avs
+          retRun stF avs e m P ds pes res = record
+            { N = Wd.WOut.N Wo ; e′ = Wd.WOut.e′ Wo ; m′ = Wd.WOut.m′ Wo
+            ; run = subst (λ c → stepsS Pv (Wd.WOut.N Wo) (vstate frF blF c e m stF) ≡ vstate frF blF (ret rn₁) (Wd.WOut.e′ Wo) (Wd.WOut.m′ Wo) stF)
+                      (sym code5) (Wd.WOut.run Wo)
+            ; tr = subst (λ c → Tr (Wd.WOut.N Wo) (vstate frF blF c e m stF)) (sym code5) (Wd.WOut.tr Wo)
+            ; ws = Wd.WOut.ws Wo ; get = Wd.wout-gets Wo ; vals = Wd.WOut.vals Wo ; ro = Wd.WOut.ro Wo }
+            where
+              Wo : Wd.WOut frF blF (ret rn₁) stF e m frn avs (proj₁ (proj₂ (proj₂ j₁))) rn₁ (proj₂ (proj₂ (proj₂ (proj₂ j₁)))) (Wd.haveOf [] (proj₁ cut1))
+              Wo = Wd.wordsRun [] (proj₁ cut1) avs frn ds pes res eR P frF blF (ret rn₁) stF
+              -- (the one place the block is compared with it)
+              code5 : bodyAt 5 ≡ seqI (proj₁ (proj₂ (proj₂ j₁))) (ret rn₁)
+              code5 = refl

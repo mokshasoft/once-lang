@@ -32772,3 +32772,23 @@ These are not tree-general-specific: any arm with two or more children keeps wor
 Speed: the run and the trace meet `callRun`'s state at `VState` (D870: `Rg`/`Tg`); every module is under 60 s.
 
 No codegen change; no Spec change. Checks: `make agda` on BodyBase, Body2, Body2J1, Body2C1, rc=0.
+
+### D872 — plan 0.159 arm 2 B, R4c: block 5, the rest's words to `ret`
+
+`Body2J1.J1.RetP.retRun` (Body2J1 38 s). From block 5, the rest's words run over the held names and the join's
+(`rn₀ ++ t1`, Join's `eR`) to `ret rn₁`. Its result `RetOut` holds:
+- the run and its trace;
+- `rn₁`'s words with their values;
+- `RO`.
+
+With D868–D871, each of the two-child body's six blocks now has its run proved:
+- entry (`entryRun`);
+- 0/1 to 2 (`callRun0`/`nilRun`);
+- 2 to 3/4 (`midRun`);
+- 3/4 to 5 (`callRun1`/`nilRun1`);
+- 5 to `ret` (`retRun`).
+
+Each takes its preconditions as hypotheses. What is left for `BodyAt` is the assembly: compose these runs and discharge
+the hypotheses from the node's value (the value side, D864's `node-mt`/`split-mt`/`cutsK-mt`) and the decided gates.
+
+No codegen change; no Spec change. Checks: `make agda` on Body2J1, Body2C1, rc=0.
