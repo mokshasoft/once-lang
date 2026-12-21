@@ -32519,3 +32519,27 @@ the first instruction that reads it (`TreeRecCode.sinkL`); leftover loads come a
 
 No codegen change; no Spec change. Checks: `make agda` on NodeRun, OwedArmLands and Sunk, rc=0.
 
+
+### D859 — plan 0.159 arm 2 B, R4c: a list of expressions' words, each with its new field loads sunk
+
+`TreeRecCode.words` compiles a list of expressions. Each one's code loads only the fields it reads that are not yet
+loaded (`newOf have e`), sunk into its code. `Sunk.Words.wordsRun` runs the whole list, by induction on it, with the
+loaded fields (`have`) growing.
+- **The node's fields and those this code reads are now two lists.** `Fields` takes `FA` (all the node's fields) and
+  `P0 ⊆ FA` (those this expression reads). A name that is no field (`NF`) avoids every field in `FA`. So the
+  expressions keep it across one another, whichever fields each one loads.
+- **Only the symbols an expression reads.** `XR` takes `R : ℕ → Set` and asks `EnvP` only at symbols in `R`.
+  `xrunP` and `xrunS` take `VarsIn R e`. At each expression, `R k = k ∈ readsF e []`:
+  - `rf-vars`: an expression reads only the symbols in its own `readsF`;
+  - `rf-keys`: a symbol in `readsF` of a derivation over `ss` is one of `ss`'s keys;
+  - `rf-mono`, `rf-var`, `any-sound`, `any-false`, `filter-out` are the list facts behind these.
+
+  So a field symbol the expression reads is either already loaded (`have`) or among its new loads.
+- **`wordsRun`'s state (`WPre`).** The loaded fields hold their words. A field symbol's word is `fw k`, and it is one of
+  `FA`; any other symbol's name holds its word and is no field. Also the bounds, the cell pointer, the cell's words in
+  the heap, and the machine not halted.
+- **`WOut`.** Each answer name holds its value's word (`PGs`, `VWs`, and `wout-gets`: the names' `gets`). Every loaded
+  field holds its word, the other names below `fr` are kept, and only the registers change (`RO`).
+- `XS` gains `pgS`, the names' pending-or-held words. The lists block moves out of `Fields` to the top level.
+
+No codegen change; no Spec change. Checks: `make agda` on Sunk, rc=0.
