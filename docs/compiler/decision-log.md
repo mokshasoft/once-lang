@@ -32605,3 +32605,18 @@ for any pushed state. No codegen change; no Spec change. Checks: `make agda` on 
   test, so the last join's expressions must read no field. With this, their words take no cell (`FA = []`).
 
 No codegen change; no Spec change. Checks: `make agda` on Sunk and Moves, rc=0.
+
+### D863 — plan 0.159 arm 2 B, R4c: a child's join, its pieces and a path into it
+
+`Arm/Recursion/Join`.
+- `joinV`: `TreeRecCode.joinC` gives a child's join three pieces of code (`JoinV`):
+  - the call path's: the cuts' words over `fieldsLast`, from fresh names, with held names `hsC`, then moved to the
+    join's names `t = joinN hsN cN nN`;
+  - the nil path's: the cuts folded at nil (`nilOf k`), with fields loaded into fresh names past the call path's,
+    then moved the same;
+  - the code past the join: the expressions over `hsN ++ t`.
+- `Path.wmRun`: a path's words (`Sunk.Words.wordsRun`) followed by its moves (`Moves.moves-run`, under `movOK`). The
+  join's names hold the cuts' words, with their values (`VWs`). The names below the start that are neither a field
+  nor a join name are kept, and only the registers change (`RO`).
+
+No codegen change; no Spec change. Checks: `make agda` on Join, rc=0.
