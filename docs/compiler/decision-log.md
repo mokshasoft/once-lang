@@ -32452,3 +32452,19 @@ one bit.
 
 Checks: `make agda` on NodeRun, NodeCode, Range, Form, FoldFun, FindFunction, OwedArmLands; the root
 `VCodeCorrect/X86-64` exit 0. No codegen change.
+
+### D856 — plan 0.159 arm 2 B, R4c: D822's nil fold keeps the value
+
+`Arm/Recursion/Fold0` proves that `TreeRecCode.nilOf k e = fold0 (subK k e)` stands for `e`'s value when child `k` is
+null. Its pieces:
+- **`subK-mt`.** Child `k`'s answer symbols are replaced by nil's words, and those words stand for the answer.
+- **`fold-mt`.** The fold keeps the value:
+  - `x · 0 ↦ 0` is exact;
+  - `x + 0 ↦ x` uses the operand being a word (D855);
+  - the cases are `addL`/`addR`/`mulL`/`mulR` over `IsAdd`/`IsMul`, and `op-mt` walks `foldOp`'s if-chain by its four
+    Booleans.
+- **`rng-of`.** It supplies those words. Every integer of a derivation is a word when the symbols' are (`RS`) and the
+  expression has only symbols, literals, pairs and binary word ops (`rngE`; `Range.op-range` reads the op's answer).
+- **`nilOf-mt`.** It composes the three.
+
+`Range.zero-inR` is now exported. Checks: `make agda` on Fold0 and Range. Neither is in the root's cone yet.

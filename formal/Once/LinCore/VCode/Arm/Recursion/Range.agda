@@ -110,8 +110,9 @@ private
   if-inR true  px py = px
   if-inR false px py = py
 
-  zero-inR : InR 0
-  zero-inR = Data.Nat.DivMod.m<n⇒m%n≡m {{W.modulus≢0}} (Data.Nat.Base.>-nonZero⁻¹ W.modulus {{W.modulus≢0}})
+-- 0 is a word
+zero-inR : InR 0
+zero-inR = Data.Nat.DivMod.m<n⇒m%n≡m {{W.modulus≢0}} (Data.Nat.Base.>-nonZero⁻¹ W.modulus {{W.modulus≢0}})
 
 w2-range : ∀ o a b → InR a → InR b → InR (w2 o a b)
 w2-range o-add a b _ _ = norm-norm _
