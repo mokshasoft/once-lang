@@ -32959,3 +32959,40 @@ and distinct, the three pairwise apart.
 **`GatesM`** (A1): the rest reads no kid of the layer, `t0`'s bounds, plain expressions, `sym + l ∉ rn₀`.
 
 No codegen change; no Spec change. Checks: `make agda` on Body2Fld (35 s), NodeCells (18 s), Body2Mid (44 s); rc=0.
+
+### D881 — plan 0.159 arm 2 B, R4c (assembly A3): child 1 a node, at a node (block 3 → 5)
+
+`Arm/Recursion/Body2S1C.stage1c` gives `Body2C1.callRun1` all its hypotheses. Its inputs are what the mid block leaves:
+child 1's word at `sym + l`, the held words at `rn₀`, and the node's cell freed.
+
+**Child 1's value and cells** are kept across child 0's frees and the node's cell's free. New in `NodeCells`:
+- `vv1`: by `FreeKeepsWords.vv-frame` over `Segment.freed-frm`. Child 1's counted ids are its tids
+  (`KidCells.cnt-tids`), apart from child 0's cells and the node's (`Cells3`);
+- `keep1`: by `KidCells.cells-keep`.
+
+**Its answer is the fold's** (`kidA`): `Body2Fld.kid` at `a₀ + 1`, with `cn = 1` and `nth kidsN 1` from `Kids.Two.ek`.
+A cut symbol cannot sit at `a₀ + 1`, since cut symbols lie at or above `b₀ = a₀ + 2`.
+
+**The held symbols are the held words** (`held-by`, `Body2.held-word` over `Body2Val.avsH`). The layer's symbols lie
+below `b₀`.
+
+**The cut values:** `Body2Val.VC1` at `nR = length rn₀`, through `Last.fl-mt`.
+
+**No field is read** past the node's cell's free (`FA = []`).
+
+**`Body2M.MidOut` gains `ptr`:** `x` still holds the cell's pointer, by `WOut.keep` and `x ≠ sym + l`.
+
+**`Gates1`** (A1): child 1's call path reads no field, its kid reads only `a₀ + 1`, `sym + b₀ ≤ fr₁`, plain
+expressions, the call moves' `movOK`/lengths, `x ∉ t1`.
+
+**Perf.** Body2S1C was first 74 s. The causes, now fixed:
+- the module copy `module J = … J1 …`, replaced by `open … using (V; t1)`;
+- where-bound `module T2`/`module F` copies, and a `let module` in the signature, replaced by direct qualified calls;
+- the frame lemmas, moved to NodeCells with small types;
+- NodeCells' own `module T2` copy, which made `X₁` a second spelling of `tids (proj₁ vn₁)`;
+- metas in the where block (signatures given, `hws` and `σ` explicit).
+
+The rest is mostly reading interfaces (`--profile=internal`: deserialisation and dead code about 40 % under load).
+
+No codegen change; no Spec change. Checks: `make agda` on Body2M (32 s), NodeCells (32 s under load), Body2S1C (52.6 s
+under load 4); rc=0.

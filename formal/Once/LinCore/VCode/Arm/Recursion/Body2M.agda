@@ -135,6 +135,7 @@ module B2M {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Un
               run  : stepsS Pv N (vstate frF blF (bodyAt 2) e m stF) ≡ vstate frF blF (if z then bodyAt 4 else bodyAt 3) e′ m′ stF
               tr   : Tr N (vstate frF blF (bodyAt 2) e m stF)
               kid  : e′ (TR.sym + l) ≡ just cl
+              ptr  : e′ x ≡ just (cellPtr ci)
               ws   : List W
               get  : gets e′ rn₀ ≡ just ws
               vals : VWs avs ws
@@ -156,6 +157,7 @@ module B2M {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Un
             ; run = subst (λ c → stepsS Pv (Wd.WOut.N Wo + 3) (vstate frF blF c e m stF) ≡ vstate frF blF (if z then bodyAt 4 else bodyAt 3) e₂ m₃ stF) (sym code2) RUN
             ; tr = subst (λ c → Tr (Wd.WOut.N Wo + 3) (vstate frF blF c e m stF)) (sym code2) TRR
             ; kid = set-hit e₁ (TR.sym + l) cl
+            ; ptr = ex₂
             ; ws = Wd.WOut.ws Wo
             ; get = trans (gets-cong e₁ e₂ rn₀ (Data.List.Relation.Unary.All.tabulate (λ {n} mn → set-miss e₁ (TR.sym + l) cl n (λ q → nl (subst (_∈ rn₀) q mn)))))
                           (Wd.wout-gets Wo)
