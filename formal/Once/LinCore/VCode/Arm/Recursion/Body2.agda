@@ -34,7 +34,7 @@ module Once.LinCore.VCode.Arm.Recursion.Body2 (fmt : TargetNum) (ans : FFIAnswer
 open import Once.LinCore.Core.Syntax fmt using (Defs; Tm; LF; LF∙; LTy; μt; Bt; Kone; _⊕f_)
 open import Once.SourcePath using (SrcPath)
 open import Once.LinCore.Image.Universe fmt bw using (Univ; cty)
-open import Once.LinCore.Core.Values fmt bw using (MV; Id; mmu; minl; minr; mone; wsz; serial)
+open import Once.LinCore.Core.Values fmt bw using (MV; Id; mmu; minl; minr; mone; wsz; serial; mbase)
 open import Once.LinCore.CoreOpt.Normalise fmt using (SV)
 open import Once.LinCore.Words fmt ans bw using (module Rel)
 open import Once.LinCore.VCode.Syntax fmt using (VFun; module VFun; VBlock; vblock; VCode; VIns; _⨾_; vld; brt; vroom; jmp; module Machine; module Step)
@@ -42,8 +42,9 @@ open import Once.LinCore.VCode.Sim.Words fmt ans bw using (module VRelW; ordW)
 open import Once.LinCore.VCode.Compile.Lower fmt bw using (module Lowering; muLay; lay-null; lay-cell; cellW)
 open import Once.LinCore.VCode.Arm.Recursion.CoreRun fmt ans bw using (Flat; RecInv)
 open import Once.LinCore.VCode.Arm.Recursion.Cells fmt ans bw using (module TC)
-open import Once.LinCore.VCode.Arm.Recursion.Cut fmt ans bw using (BH; Mts)
-open import Once.LinCore.VCode.Arm.Recursion.CoreRun fmt ans bw using (Syms)
+open import Once.LinCore.VCode.Arm.Recursion.Cut fmt ans bw using (BH; Mts; CV; cv[]; cv∷; toBH; cutSyms)
+open import Once.LinCore.VCode.Arm.Recursion.CoreRun fmt ans bw using (Syms; σS)
+open import Once.LinCore.CoreOpt.NormaliseSound fmt ans bw using (Mt)
 open import Once.LinCore.VCode.Arm.Recursion.Moves fmt ans bw using (movOK)
 open import Data.List.Relation.Unary.All using (All)
 open import Relation.Nullary using (¬_)
@@ -64,6 +65,7 @@ import Data.List.Properties
 import Data.List.Relation.Unary.All
 import Data.List.Relation.Unary.Any
 import Once.LinCore.VCode.Sim.Names
+import Once.LinCore.VCode.Arm.Recursion.BHWord
 import Data.Maybe.Base
 import Data.Unit
 open import Once.CCC.Machine.Flat using (module FlatMachine)
@@ -71,7 +73,7 @@ open import Once.CCC.Machine.Flat using (module FlatMachine)
 module B2 {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S) ∈ Univ.cts U)
           (wordOf : ∀ {b} → ⟦ b ⟧b → StoredValue FS) (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → ℕ)
           (Pv : List (VFun ℕ)) where
-  open Rel {FS} U wordOf using (W; At; cellPtr; cellLoc)
+  open Rel {FS} U wordOf using (W; At; cellPtr; cellLoc; VW; vbase)
   open Step {FS} {ℕ} Data.Nat._≟_ ldConst using (Env; Mem; module Mem; set; gets)
   module GN = Once.LinCore.VCode.Sim.Names.N fmt ans bw {FS} ldConst
   open Machine {FS} {ℕ} Data.Nat._≟_ ldConst fr using (VState; vstate; stepS; stepsS; Susp)
@@ -79,6 +81,7 @@ module B2 {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
   open Once.LinCore.VCode.Machine.LoadCell.L fmt ans bw {FS} U ncty wordOf ldConst fr Pv using (ld-step; ldM; LitOK)
   open Once.LinCore.VCode.Arm.Recursion.Expr.EX fmt ans bw {FS} U ncty wordOf ldConst fr Pv using (OpC; plainE; BelowE)
   module SLM = Once.LinCore.VCode.Arm.Recursion.Sunk.SL fmt ans bw {FS} U ncty wordOf ldConst fr Pv
+  module BHW = Once.LinCore.VCode.Arm.Recursion.BHWord.BW fmt ans bw {FS} U wordOf
   module JNM = Once.LinCore.VCode.Arm.Recursion.Join.JN fmt ans bw {FS} U ncty wordOf ldConst fr Pv
   open SLM using (RO; VWs; ro-kept; ro-hlt; ro-trans; ro-ld)
   open Once.LinCore.VCode.Arm.Monoid.Loop.L fmt ans bw {FS} U ncty wordOf ldConst fr Pv using (Freed; module Freed; Cells; serials; brt-step; jump-eq; jmp-step; mov-step; step+; freed-nil)
@@ -182,6 +185,48 @@ module B2 {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
       env-held fb hs k qa qb =
         trans (cong (λ t → if t then just (fb + k) else (if k Data.Nat.<ᵇ TR.b₀ then just (TR.sym + k) else TR.heldAt hs (k Data.Nat.∸ TR.b₀))) qa)
               (cong (λ t → if t then just (TR.sym + k) else TR.heldAt hs (k Data.Nat.∸ TR.b₀)) qb)
+
+      -- ★ the cuts' values, each a word's entry (`toBH`)
+      data AVs : List (Σ LTy MV) → List BH → Set where
+        []  : AVs [] []
+        _∷_ : ∀ {A} {v : MV A} {bh avs us} → toBH A v ≡ just bh → AVs avs us → AVs ((A , v) ∷ avs) (bh ∷ us)
+
+      cv-mts : ∀ {ss cs us} → CV ss cs us → Σ (List (Σ LTy MV)) λ avs → Mts ss cs avs × AVs avs us
+      cv-mts cv[]          = [] , Mts.[] , []
+      cv-mts (cv∷ d q cv)  = let (avs , ds , as) = cv-mts cv in _ , d Mts.∷ ds , q ∷ as
+
+      private
+        sub-suc : ∀ k bs → bs ≤ k → suc k Data.Nat.∸ bs ≡ suc (k Data.Nat.∸ bs)
+        sub-suc k       zero     _                      = refl
+        sub-suc (suc k) (suc bs) (Data.Nat.Base.s≤s le) = sub-suc k bs le
+
+        sstep : ∀ k bs → suc bs ≤ k → k Data.Nat.∸ bs ≡ suc (k Data.Nat.∸ suc bs)
+        sstep (suc k) bs (Data.Nat.Base.s≤s le) = sub-suc k bs le
+
+        cut-ge : ∀ bs us {k bh} → (k , bh) ∈ cutSyms bs us → bs ≤ k
+        cut-ge bs (u ∷ us) (Data.List.Relation.Unary.Any.here refl) = Data.Nat.Properties.≤-refl
+        cut-ge bs (u ∷ us) (Data.List.Relation.Unary.Any.there m)   = Data.Nat.Properties.≤-trans (Data.Nat.Properties.n≤1+n bs) (cut-ge (suc bs) us m)
+
+        gets-hd : ∀ (e : Env) t₀ t {w ws} → gets e (t₀ ∷ t) ≡ just (w ∷ ws) → (e t₀ ≡ just w) × (gets e t ≡ just ws)
+        gets-hd e t₀ t {w} {ws} eg =
+          let (w′ , ws′ , q , et , eg′) = GN.gets-∷ e t₀ t eg
+          in trans et (cong just (sym (Data.List.Properties.∷-injectiveˡ q))) , trans eg′ (cong just (sym (Data.List.Properties.∷-injectiveʳ q)))
+
+      -- ★ a held name's word is its cut's: the `j`th of the join's names holds the `j`th cut's word
+      held-word : ∀ (e : Env) t ws bs avs us → gets e t ≡ just ws → VWs avs ws → AVs avs us
+                → ∀ {k b h n} → (k , (b , h)) ∈ cutSyms bs us → TR.heldAt t (k Data.Nat.∸ bs) ≡ just n → e n ≡ just (wordOf h)
+      held-word e t        ws       bs avs []       eg vs        as        ()        hn
+      held-word e []       ws       bs avs (u ∷ us) eg vs        as        m         ()
+      held-word e (t₀ ∷ t) []       bs ((A , v) ∷ avs) (u ∷ us) eg () (q ∷ as) m hn
+      held-word e (t₀ ∷ t) (w ∷ ws) bs ((A , v) ∷ avs) (u ∷ us) eg (vw VWs.∷ vs) (q ∷ as) {k} {b} {h} {n} (Data.List.Relation.Unary.Any.here refl) hn =
+        let hn′ = subst (λ z → TR.heldAt (t₀ ∷ t) z ≡ just n) (Data.Nat.Properties.n∸n≡0 bs) hn
+        in trans (cong e (sym (just-inj hn′))) (trans (proj₁ (gets-hd e t₀ t eg)) (cong just (BHW.vw-bh q vw)))
+        where
+          just-inj : ∀ {X : Set} {a c : X} → just a ≡ just c → a ≡ c
+          just-inj refl = refl
+      held-word e (t₀ ∷ t) (w ∷ ws) bs ((A , v) ∷ avs) (u ∷ us) eg (vw VWs.∷ vs) (q ∷ as) {k} {b} {h} {n} (Data.List.Relation.Unary.Any.there m) hn =
+        held-word e t ws (suc bs) avs us (proj₂ (gets-hd e t₀ t eg)) vs as m
+          (subst (λ z → TR.heldAt (t₀ ∷ t) z ≡ just n) (sstep k bs (cut-ge (suc bs) us m)) hn)
 
       -- ★ names read to the same words, position by position: a held name's word is its original's
       gets-par : ∀ (e e′ : Env) ns ms {ws} → gets e ns ≡ just ws → gets e′ ms ≡ just ws → ∀ j {m′} → TR.heldAt ms j ≡ just m′

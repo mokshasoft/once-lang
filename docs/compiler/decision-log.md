@@ -32792,3 +32792,27 @@ Each takes its preconditions as hypotheses. What is left for `BodyAt` is the ass
 the hypotheses from the node's value (the value side, D864's `node-mt`/`split-mt`/`cutsK-mt`) and the decided gates.
 
 No codegen change; no Spec change. Checks: `make agda` on Body2J1, Body2C1, rc=0.
+
+### D873 — plan 0.159 arm 2 B, R4c: the held words' values (assembly, part 1)
+
+The facts that make each words run's held-symbol precondition (`sym-n`, `k ≥ b₀`) follow from what the previous stage
+outputs. They live in `Body2.Code`:
+- `AVs`: the cuts' values, each a word's entry (`toBH`).
+- `cv-mts`: a `CV` gives its expressions' `Mts` with those values.
+- `held-word`: if the join's names hold words `ws` (`gets`) of values `avs` (`VWs`) whose entries are the cuts' (`AVs`),
+  then the name of cut symbol `bs + j` holds `wordOf h`.
+- `vw-bh`, in the new module `Recursion/BHWord` (16 s): a value whose entry is `(b , h)` has the one word `wordOf h`.
+  Its inversion splits the value's type and cost 11–19 s, so it is alone, paid once (Body2 41 s).
+
+Found for the assembly (recorded here so it is not only in commit history):
+- `Form.Shape` fixes `nils = zS ∷ []` and `nodes = cS ∷ []` (`cS` the node's normal form). The node's `Mts` is
+  `node-mt ∷ []`.
+- `rec-run` at `rinv (layered fG kids) w-bt nilS nodeS` is `Induction.fold`. A child's answer symbol
+  (`NodeVal.ls-kid`) is `er (RecOut.w (fold v nc))`, so `kidA` is `ansW` by definition once `I` is seen as that
+  (`flat-uniq`).
+- `Cut.SP.split-mt` needs `Keyed` (the layer's keys distinct). The keys do not depend on the node's values, so `Keyed`
+  becomes a decided gate: compute the keys from the shape, decide `Unique`.
+- `tag-test` is decided by computation on `SV-Tag 0` and on a cell pointer.
+
+No codegen change; no Spec change. Checks: `make agda` on BHWord, Body2, Body2J0, Body2C0, Body2M, Body2J1, Body2C1, rc=0.
+(Times under another session's CPU load: Body2C1 87 s, 52 s on a quiet machine; to be rechecked quiet.)
