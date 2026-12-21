@@ -856,7 +856,7 @@ module SL {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
         field
           hf    : ∀ {j} → j ∈ have → e₀ (fb + j) ≡ just (fw j)
           hFA   : All (_∈ FA) have
-          sym-f : ∀ {k b h} → (k , (b , h)) ∈ ss → (k Data.Nat.<ᵇ TR.a₀) ≡ true → (fw k ≡ wordOf h) × (k ∈ FA)
+          sym-f : ∀ {k b h} → (k , (b , h)) ∈ ss → Rd k → (k Data.Nat.<ᵇ TR.a₀) ≡ true → (fw k ≡ wordOf h) × (k ∈ FA)
           sym-n : ∀ {k b h n} → (k , (b , h)) ∈ ss → Rd k → (k Data.Nat.<ᵇ TR.a₀) ≡ false → en k ≡ just n → (e₀ n ≡ just (wordOf h)) × NFa n
           bel   : BelowE en fr
           fbb   : ∀ {j} → j ∈ FA → fb + j < fr
@@ -905,9 +905,9 @@ module SL {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
 
       -- (a field this expression reads is the node's)
       private
-        p0fa-of : ∀ have e {A} {v : MV A} → Mt (σS ss) e A v → ∀ {e₀ m fr} → WPre e₀ m fr have
+        p0fa-of : ∀ have e {A} {v : MV A} → Mt (σS ss) e A v → (∀ {k} → k ∈ readsF e [] → Rd k) → ∀ {e₀ m fr} → WPre e₀ m fr have
                 → ∀ {j} → j ∈ have ++ TR.newOf have e → j ∈ FA
-        p0fa-of have e d P {j} m = by (∈-++⁻ have m)
+        p0fa-of have e d re P {j} m = by (∈-++⁻ have m)
           where
             by : (j ∈ have) ⊎ (j ∈ TR.newOf have e) → j ∈ FA
             by (inj₁ mh) = Data.List.Relation.Unary.All.lookup (WPre.hFA P) mh
@@ -916,7 +916,7 @@ module SL {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
                 fo = filter-out (λ i → (i Data.Nat.<ᵇ TR.a₀) ∧ not (any (i ≡ᵇ_) have)) (readsF e []) mn
                 byK : (j ∈ []) ⊎ (Σ BH λ bh → (j , bh) ∈ ss) → j ∈ FA
                 byK (inj₁ ())
-                byK (inj₂ ((b , h) , mk)) = proj₂ (WPre.sym-f P mk (∧₁ (j Data.Nat.<ᵇ TR.a₀) (proj₂ fo)))
+                byK (inj₂ ((b , h) , mk)) = proj₂ (WPre.sym-f P mk (re (proj₁ fo)) (∧₁ (j Data.Nat.<ᵇ TR.a₀) (proj₂ fo)))
 
         just-inj : ∀ {X : Set} {a b : X} → just a ≡ just b → a ≡ b
         just-inj refl = refl
@@ -970,7 +970,7 @@ module SL {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
             new = TR.newOf have e
             P0  = have ++ new
             p0fa : ∀ {j} → j ∈ P0 → j ∈ FA
-            p0fa = p0fa-of have e d P
+            p0fa = p0fa-of have e d re P
             module X = Fields.XR FA P0 p0fa lok (λ {s} {x} {y₀} → oV {s} {x} {y₀}) ss en (λ k → k ∈ readsF e [])
             open X using (XS)
             pre : X.Pre e₀ m fr new
@@ -990,7 +990,7 @@ module SL {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
                   where
                     byK : ∀ t → (k Data.Nat.<ᵇ TR.a₀) ≡ t → X.PGr e₀ n (wordOf h)
                     byK false qf = let (en′ , nf) = WPre.sym-n P mb (re rk) qf ek in inj₁ (en′ , nf)
-                    byK true  qt = inj₂ (k , just-inj (trans (sym ek) (cong (λ t → if t then just (fb + k) else (if k Data.Nat.<ᵇ TR.b₀ then just (TR.sym + k) else TR.heldAt hs (k Data.Nat.∸ TR.b₀))) qt)) , kin , proj₁ (WPre.sym-f P mb qt))
+                    byK true  qt = inj₂ (k , just-inj (trans (sym ek) (cong (λ t → if t then just (fb + k) else (if k Data.Nat.<ᵇ TR.b₀ then just (TR.sym + k) else TR.heldAt hs (k Data.Nat.∸ TR.b₀))) qt)) , kin , proj₁ (WPre.sym-f P mb (re rk) qt))
                       where
                         kin : k ∈ P0
                         kin = byH (Data.List.Membership.DecPropositional._∈?_ Data.Nat._≟_ k have)

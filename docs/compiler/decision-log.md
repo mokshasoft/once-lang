@@ -32589,3 +32589,19 @@ The result:
 
 Values and cells survive a change to the frames alone: `vv-same` and `cells-same` over `SameAl`, given by `sa-stk`
 for any pushed state. No codegen change; no Spec change. Checks: `make agda` on Push and ChildCall, rc=0.
+
+### D862 — plan 0.159 arm 2 B, R4c: a join's moves; field symbols asked only where read
+
+- **`Arm/Recursion/Moves`.** Each path into a child's join moves its cuts' names to the join's names
+  (`TreeRecCode.moves′ t c`: one `vmov` per name that differs). The moves run one after another.
+  - `movOK t c`: the names moved to are distinct, and none is a name moved from. It is decided on the two name lists
+    (`uniqᵇ`, `disjᵇ`).
+  - Under `movOK`, the moves are the parallel move (`moves-run`): each join name holds its path name's word
+    (`gets e′ t ≡ gets e c`), and every name outside `t` is kept.
+
+  `movOK` becomes a gate for the arm (decided on the node function's join names). It holds for tgb: each of its
+  moves is a single pair.
+- **`Sunk.Words`: `WPre.sym-f` is asked only at the symbols read (`Rd`).** The node is freed before the last child's
+  test, so the last join's expressions must read no field. With this, their words take no cell (`FA = []`).
+
+No codegen change; no Spec change. Checks: `make agda` on Sunk and Moves, rc=0.
