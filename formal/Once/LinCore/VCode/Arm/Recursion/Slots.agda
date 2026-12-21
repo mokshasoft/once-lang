@@ -114,10 +114,7 @@ module CellAt {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈
 -- 3. ★ A layer's fields: a word or a child each
 ------------------------------------------------------------------------
 
-module View {FS : FrameSemantics} (U : Univ) (wordOf : ∀ {b} → ⟦ b ⟧b → StoredValue FS) {G : LF} (fG : Flat G) where
-  open Rel {FS} U wordOf using (W)
-  open VRelW {FS} U wordOf using (VV; Rd; vone; vpair; vbase; vv-len)
-
+module SlotsOf {G : LF} where
   T : LTy
   T = μt (Kone ⊕f G)
 
@@ -130,6 +127,11 @@ module View {FS : FrameSemantics} (U : Univ) (wordOf : ∀ {b} → ⟦ b ⟧b �
   slots f-one v                   = []
   slots f-b (mbase h)             = sb h ∷ []
   slots (f-pair fa fb) (mpair x y) = slots fa x ++ slots fb y
+
+module View {FS : FrameSemantics} (U : Univ) (wordOf : ∀ {b} → ⟦ b ⟧b → StoredValue FS) {G : LF} (fG : Flat G) where
+  open Rel {FS} U wordOf using (W)
+  open VRelW {FS} U wordOf using (VV; Rd; vone; vpair; vbase; vv-len)
+  open SlotsOf {G}
 
   -- a field's word
   SW : Rd → Slot → W → Set

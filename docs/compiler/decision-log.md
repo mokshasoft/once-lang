@@ -32620,3 +32620,19 @@ No codegen change; no Spec change. Checks: `make agda` on Sunk and Moves, rc=0.
   nor a join name are kept, and only the registers change (`RO`).
 
 No codegen change; no Spec change. Checks: `make agda` on Join, rc=0.
+
+### D864 — plan 0.159 arm 2 B, R4c: a node's value at its symbols
+
+`Arm/Recursion/NodeVal`, over R3's induction (`CoreRun.Induction`). It is a new module, so `CoreRun`'s dependents
+need no recheck.
+- `node-mt`: R3's run at a node is its normal form's value at the layer's symbols (`nodeSyms`). That is what the node
+  function's code computes.
+- `ls-in`: each layer symbol is one of two kinds:
+  - a field's word (`ls-field`: symbol `i + j`, slot `j` a word);
+  - a child's answer (`ls-kid`: symbol `a + c`, the `c`th child of `kidsN`, with the counter R3's map runs it at).
+- `kid-slot`: child `c`'s field number (`kidsOf`) is its slot's position. `layIn-n`, `layer-i`, `layer-a` and
+  `kids-len` relate the recogniser's numbering to the slots.
+- `flat-uniq`: a layer has one flatness proof, so the node function's `fG` is `RecInv`'s.
+- `Slots.SlotsOf`: the slot view without the machine, shared by `View` and `NodeVal`.
+
+No codegen change; no Spec change. Checks: `make agda` on Slots and NodeVal, rc=0.
