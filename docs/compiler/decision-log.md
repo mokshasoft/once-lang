@@ -32543,3 +32543,27 @@ loaded fields (`have`) growing.
 - `XS` gains `pgS`, the names' pending-or-held words. The lists block moves out of `Fields` to the top level.
 
 No codegen change; no Spec change. Checks: `make agda` on Sunk, rc=0.
+
+### D860 — plan 0.159 arm 2 B, R4c: a layer's fields; words pushed across a child's call
+
+These are the pieces the node body's run (`BodyAt`) is composed from.
+- **`Sunk.Words` reads only what it must.** `WPre.sym-n` asks a non-field symbol's name to hold its word only where
+  the expressions read that symbol (`Rd`). At child 0's join, child 1's answer is a symbol of the layer, but no name
+  holds it yet.
+- **`Arm/Recursion/Slots`.**
+  - `at-ord`: a node's cell holds field `j`'s word at `Lower.cellOff wC j`. The cell stores the last word first
+    (`ordW`).
+  - `View.slots`: a layer as a row of fields, each a word (`sb`) or a child (`sk`), numbered as `Layer.layer` numbers
+    them.
+  - `vv-slots`: a layer's words are its fields' words.
+- **`Arm/Recursion/Push`.** The node function keeps words on the stack across a child's call (`keeps`, `pops`).
+  - `Stk a₀ M rs m`: the words `rs` (the top first) are pushed above the allocator `a₀`, each at slot 0 of its own
+    frame (`up c (suc j)`). The allocator is `a₀`'s except for its freed marks `M`.
+  - `keeps-run` and `pops-run` run the pushes and the pops, keeping `Stk`. Pops read the words back in reverse into
+    their names (`sets`).
+  - `stk-mid`: a call that writes no frame except those deeper than the top (`NodeRun.SK`) and changes only the
+    freed marks keeps `Stk`.
+  - The frame laws used: `up-≺` (each push frame is deeper than the one before it), `≺-irrefl`, and
+    `write-miss`/`write-hit` (a slot is written only at its own frame).
+
+No codegen change; no Spec change. Checks: `make agda` on Sunk, Slots and Push, rc=0.

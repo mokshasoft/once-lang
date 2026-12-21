@@ -835,7 +835,8 @@ module SL {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
     -- ★★ A LIST OF EXPRESSIONS' WORDS (`TR.words`): each its code with its new fields' loads sunk
     ------------------------------------------------------------------
 
-    module Words (FA : List ℕ) (lok : LitOK) (oV : OpC) (ss : Syms) (hs : List ℕ) where
+    -- (`Rd`: the symbols the expressions read)
+    module Words (FA : List ℕ) (lok : LitOK) (oV : OpC) (ss : Syms) (hs : List ℕ) (Rd : ℕ → Set) where
       en : ℕ → Maybe ℕ
       en = TR.env fb hs
 
@@ -856,7 +857,7 @@ module SL {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
           hf    : ∀ {j} → j ∈ have → e₀ (fb + j) ≡ just (fw j)
           hFA   : All (_∈ FA) have
           sym-f : ∀ {k b h} → (k , (b , h)) ∈ ss → (k Data.Nat.<ᵇ TR.a₀) ≡ true → (fw k ≡ wordOf h) × (k ∈ FA)
-          sym-n : ∀ {k b h n} → (k , (b , h)) ∈ ss → (k Data.Nat.<ᵇ TR.a₀) ≡ false → en k ≡ just n → (e₀ n ≡ just (wordOf h)) × NFa n
+          sym-n : ∀ {k b h n} → (k , (b , h)) ∈ ss → Rd k → (k Data.Nat.<ᵇ TR.a₀) ≡ false → en k ≡ just n → (e₀ n ≡ just (wordOf h)) × NFa n
           bel   : BelowE en fr
           fbb   : ∀ {j} → j ∈ FA → fb + j < fr
           ptr   : e₀ xT ≡ just (cellPtr ci)
@@ -921,34 +922,36 @@ module SL {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
         just-inj refl = refl
 
       mutual
-        wordsRun : ∀ have es avs fr {is rs fr′} → Mts ss es avs → All (λ e → plainE e ≡ true) es
+        wordsRun : ∀ have es avs fr {is rs fr′} → Mts ss es avs → All (λ e → plainE e ≡ true) es → All (λ e → ∀ {k} → k ∈ readsF e [] → Rd k) es
                  → TR.words fb hs have es fr ≡ just (is , rs , fr′)
                  → ∀ {e₀ m} → WPre e₀ m fr have → ∀ frm bl k st → WOut frm bl k st e₀ m fr avs is rs fr′ (haveOf have es)
-        wordsRun have [] [] fr Mts.[] [] refl {e₀} {m} P frm bl k st = record
+        wordsRun have [] [] fr Mts.[] [] [] refl {e₀} {m} P frm bl k st = record
           { N = 0 ; e′ = e₀ ; m′ = m ; run = refl ; ws = [] ; pgs = [] ; vals = [] ; keep = λ _ _ _ → refl ; ldk = WPre.hf P
           ; hFA′ = WPre.hFA P ; ro = ro-refl m ; tr = tr-0 ; rsB = [] ; up = Data.Nat.Properties.≤-refl }
-        wordsRun have (e ∷ es) ((A , v) ∷ avs) fr (d Mts.∷ ds) (pe ∷ pes) q P frm bl k st =
-          wCons have e es v avs fr d ds pe pes (svCE e en fr) refl q P frm bl k st
+        wordsRun have (e ∷ es) ((A , v) ∷ avs) fr (d Mts.∷ ds) (pe ∷ pes) (re ∷ res) q P frm bl k st =
+          wCons have e es v avs fr d ds pe pes re res (svCE e en fr) refl q P frm bl k st
 
         wCons : ∀ have e es {A} (v : MV A) avs fr {is rs fr′} → Mt (σS ss) e A v → Mts ss es avs → plainE e ≡ true
-              → All (λ e → plainE e ≡ true) es → ∀ r → svCE e en fr ≡ r → TR.oneW fb hs have e es r ≡ just (is , rs , fr′)
+              → All (λ e → plainE e ≡ true) es → (∀ {k} → k ∈ readsF e [] → Rd k) → All (λ e → ∀ {k} → k ∈ readsF e [] → Rd k) es
+              → ∀ r → svCE e en fr ≡ r → TR.oneW fb hs have e es r ≡ just (is , rs , fr′)
               → ∀ {e₀ m} → WPre e₀ m fr have → ∀ frm bl k st
               → WOut frm bl k st e₀ m fr ((A , v) ∷ avs) is rs fr′ (haveOf (have ++ TR.newOf have e) es)
-        wCons have e es v avs fr d ds pe pes nothing _ () P frm bl k st
-        wCons have e es v avs fr d ds pe pes (just (is₁ , [] , fr₁)) _ () P frm bl k st
-        wCons have e es v avs fr d ds pe pes (just (is₁ , v₁ ∷ v₂ ∷ vs , fr₁)) _ () P frm bl k st
-        wCons have e es v avs fr d ds pe pes (just (is₁ , v₁ ∷ [] , fr₁)) eq q P frm bl k st =
-          wRest have e es v avs fr d ds pe pes is₁ v₁ fr₁ eq (TR.words fb hs (have ++ TR.newOf have e) es fr₁) refl q P frm bl k st
+        wCons have e es v avs fr d ds pe pes re res nothing _ () P frm bl k st
+        wCons have e es v avs fr d ds pe pes re res (just (is₁ , [] , fr₁)) _ () P frm bl k st
+        wCons have e es v avs fr d ds pe pes re res (just (is₁ , v₁ ∷ v₂ ∷ vs , fr₁)) _ () P frm bl k st
+        wCons have e es v avs fr d ds pe pes re res (just (is₁ , v₁ ∷ [] , fr₁)) eq q P frm bl k st =
+          wRest have e es v avs fr d ds pe pes re res is₁ v₁ fr₁ eq (TR.words fb hs (have ++ TR.newOf have e) es fr₁) refl q P frm bl k st
 
         wRest : ∀ have e es {A} (v : MV A) avs fr {is rs fr′} → Mt (σS ss) e A v → Mts ss es avs → plainE e ≡ true
-              → All (λ e → plainE e ≡ true) es → ∀ is₁ v₁ fr₁ → svCE e en fr ≡ just (is₁ , v₁ ∷ [] , fr₁)
+              → All (λ e → plainE e ≡ true) es → (∀ {k} → k ∈ readsF e [] → Rd k) → All (λ e → ∀ {k} → k ∈ readsF e [] → Rd k) es
+              → ∀ is₁ v₁ fr₁ → svCE e en fr ≡ just (is₁ , v₁ ∷ [] , fr₁)
               → ∀ r → TR.words fb hs (have ++ TR.newOf have e) es fr₁ ≡ r
               → Data.Maybe.Base.map (λ q → TR.sinkL (map ldF (TR.newOf have e)) is₁ ++ proj₁ q , v₁ ∷ proj₁ (proj₂ q) , proj₂ (proj₂ q)) r
                 ≡ just (is , rs , fr′)
               → ∀ {e₀ m} → WPre e₀ m fr have → ∀ frm bl k st
               → WOut frm bl k st e₀ m fr ((A , v) ∷ avs) is rs fr′ (haveOf (have ++ TR.newOf have e) es)
-        wRest have e es v avs fr d ds pe pes is₁ v₁ fr₁ eq nothing _ () P frm bl k st
-        wRest have e es {A} v avs fr d ds pe pes is₁ v₁ fr₁ eq (just (is₂ , rs₂ , fr₂)) eqr refl {e₀} {m} P frm bl k st = record
+        wRest have e es v avs fr d ds pe pes re res is₁ v₁ fr₁ eq nothing _ () P frm bl k st
+        wRest have e es {A} v avs fr d ds pe pes re res is₁ v₁ fr₁ eq (just (is₂ , rs₂ , fr₂)) eqr refl {e₀} {m} P frm bl k st = record
           { N = XS.N O + WOut.N R ; e′ = WOut.e′ R ; m′ = WOut.m′ R
           ; run = trans (cong (λ cd → stepsS Pv (XS.N O + WOut.N R) (vstate frm bl cd e₀ m st)) (seqI-++ (TR.sinkL (map ldF new) is₁) is₂ k))
                     (trans (steps-+ (XS.N O) (WOut.N R) _) (trans (cong (stepsS Pv (WOut.N R)) (XS.run O)) (WOut.run R)))
@@ -986,7 +989,7 @@ module SL {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
                 envp′ {k} {b} {h} {n} rk mb ek = byK (k Data.Nat.<ᵇ TR.a₀) refl
                   where
                     byK : ∀ t → (k Data.Nat.<ᵇ TR.a₀) ≡ t → X.PGr e₀ n (wordOf h)
-                    byK false qf = let (en′ , nf) = WPre.sym-n P mb qf ek in inj₁ (en′ , nf)
+                    byK false qf = let (en′ , nf) = WPre.sym-n P mb (re rk) qf ek in inj₁ (en′ , nf)
                     byK true  qt = inj₂ (k , just-inj (trans (sym ek) (cong (λ t → if t then just (fb + k) else (if k Data.Nat.<ᵇ TR.b₀ then just (TR.sym + k) else TR.heldAt hs (k Data.Nat.∸ TR.b₀))) qt)) , kin , proj₁ (WPre.sym-f P mb qt))
                       where
                         kin : k ∈ P0
@@ -1003,7 +1006,7 @@ module SL {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
               { hf = λ jp → XS.ldk O jp (λ ())
               ; hFA = Data.List.Relation.Unary.All.tabulate p0fa
               ; sym-f = WPre.sym-f P
-              ; sym-n = λ mb qf ek → let (en′ , nf) = WPre.sym-n P mb qf ek in trans (XS.keep O _ (WPre.bel P ek) nf) en′ , nf
+              ; sym-n = λ mb rk qf ek → let (en′ , nf) = WPre.sym-n P mb rk qf ek in trans (XS.keep O _ (WPre.bel P ek) nf) en′ , nf
               ; bel = λ ek → Data.Nat.Properties.<-≤-trans (WPre.bel P ek) (XS.up O)
               ; fbb = λ jp → Data.Nat.Properties.<-≤-trans (WPre.fbb P jp) (XS.up O)
               ; ptr = trans (XS.keep O xT (WPre.xlt P) (WPre.xnf P)) (WPre.ptr P)
@@ -1011,7 +1014,7 @@ module SL {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
               ; xlt = Data.Nat.Properties.<-≤-trans (WPre.xlt P) (XS.up O)
               ; cw = λ jp → trans (ro-hp (XS.ro O) _) (WPre.cw P jp)
               ; hlt = trans (ro-hlt (XS.ro O)) (WPre.hlt P) }
-            R = wordsRun P0 es avs fr₁ ds pes eqr pre′ frm bl k st
+            R = wordsRun P0 es avs fr₁ ds pes res eqr pre′ frm bl k st
             H1 : Σ W λ w → (XS.ws O ≡ w ∷ []) × X.PGr (XS.e′ O) v₁ w
             H1 = hd (XS.pgS O)
               where
