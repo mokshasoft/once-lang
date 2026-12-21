@@ -66,6 +66,7 @@ module BB {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
   freeOne : ∀ frm bl st (wC f l : ℕ) (k : VCode ℕ) (e : Env) m i → e f ≡ just (cellPtr i) → e l ≡ just (cellPtr i)
           → Cells wC (Mem.alloc m) (i ∷ []) → LocState.halted (Mem.loc m) ≡ false
           → Σ Mem λ m′ → stepS Pv (vstate frm bl (vfreec f l wC ⨾ k) e m st) ≡ vstate frm bl k e m′ st × Freed m m′ (i ∷ [])
+            × (∀ fm k′ → LocState.stackMem (Mem.loc m′) fm k′ ≡ LocState.stackMem (Mem.loc m) fm k′)
   freeOne frm bl st wC f l k e m i ef el C hm =
     m₁
     , trans (freec-step frm bl k st f l wC e m ef el hm) (cong (λ q → vstate frm bl k e q st) cr)
@@ -75,6 +76,7 @@ module BB {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
              ; f-M-miss = λ x nes → trans (sym (cong (λ a → AllocState.freed a x) (proj₂ AL))) (freeAll-mark-miss (b ∷ []) s′ (Mem.alloc m) x nes)
              ; f-hlt = trans (cong LocState.halted (proj₂ HL)) hm
              ; f-log = cong LocState.ev-log (proj₂ HL) }
+    , (λ fm k′ → cong (λ L → LocState.stackMem L fm k′) (proj₂ HL))
     where
       open Once.CCC.Codegen.ChainFreeOk {FS} using (freeAll-loc; freeAll-al; freeAll-miss; freeAll-hit; freeAll-mark-miss; freeAll)
       b = serial i

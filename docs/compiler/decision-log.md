@@ -32717,3 +32717,29 @@ Speed, found with `--profile=definitions` (a module's `.agdai` must be deleted f
   as runs: name the states, never leave Agda to unify across spellings.
 
 No codegen change; no Spec change. Checks: `make agda` on Body2, Body2J0, Body2C0, rc=0.
+
+### D870 — plan 0.159 arm 2 B, R4c: block 2, between the children
+
+`Arm/Recursion/Body2M`, `MidP.midRun`. From block 2, with child 0's join names holding the cuts' words:
+1. the rest's words (`rc₀` into `rn₀`; Sunk's `wordsRun` with the held names `t0`, from Join's `eR`);
+2. child 1's word loaded (`vld (sym + l) x`);
+3. the node's cell freed (`vfreec x x wC`, `freeOne`);
+4. the branch on child 1's tag, to block 4 (nil) or 3 (call).
+
+Its result `MidOut` holds:
+- the run and its trace;
+- child 1's word at `sym + l`;
+- `rn₀`'s words with their values;
+- `Freed m m′ (ci ∷ [])`;
+- the caller's frames kept (`SK`).
+
+One gate joins the decided list: `sym + l ∉ rn₀`. `BodyBase.freeOne` now also gives the stack kept by the free.
+
+Speed, a third form of the D700 rule:
+- Under `stepsS Pv 3`, a literal count, Agda reduces the machine when it compares two spellings of a state. Here they
+  were the words' end state, `WOut.run`'s, and this module's `σ1`. Checking was killed past 400 s.
+- Meeting them at `VState` (`R3g σ refl = R3`, applied to `WOut.run`) took it to 0.3 s. The same was done for the
+  trace (`T3g`).
+- With an abstract count (`CallOut.N`, `proj₁ TJ`) `stepsS` is stuck, so D868/D869 did not hit this.
+
+Body2M checks in 32 s. No codegen change; no Spec change. Checks: `make agda` on BodyBase and Body2M, rc=0.
