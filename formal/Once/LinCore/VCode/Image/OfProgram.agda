@@ -48,7 +48,7 @@ open import Once.LinCore.Apex.ImageInterface using (shaped)
 open import Once.LinCore.Core.FlatTypes using (Lit)
 open import Once.LinCore.Core.Syntax (fs-numerics FS) using (Sig; sig; module Sig)
 open import Once.LinCore.Image.Universe (fs-numerics FS) bw using (Univ; module Univ)
-open import Once.LinCore.Lower (fs-numerics FS) bw using (nameOf; tl; cmpOf; opSig)
+open import Once.LinCore.Lower (fs-numerics FS) bw using (nameOf; tl; cmpOf; opSig; EntName; Fam; nameF)
 open import Once.LinCore.VCode.Syntax (fs-numerics FS)
 open import Once.LinCore.VCode.Check.Soundness (fs-numerics FS) using (lookupF; callOK; targetsF; allI; allIF)
 import Once.LinCore.VCode.Check.Program
@@ -343,7 +343,7 @@ module P (ldConst : ∀ {b} → Lit b → AbstractInstr) (ld : LdC ldConst) (k :
         found′ q e = subst (λ im → Σ ℕ λ j → find-entry im q ≡ just j) (progC-tail mainF VP) (EE.found mainF VP q e)
 
         NameOK : EntryId → Set
-        NameOK e = Σ ℕ λ j → e ≡ e-fn (nameOf j) ⊎ e ≡ e-thunk (tl j)
+        NameOK = EntName
 
         names : All (λ g → NameOK (VFun.name g)) VP
         names = Data.List.Relation.Unary.All.map (λ (i , _ , q) → i , q) funs-named
@@ -359,8 +359,8 @@ module P (ldConst : ∀ {b} → Lit b → AbstractInstr) (ld : LdC ldConst) (k :
         atFs []       []       = []
         atFs (i ∷ is) (q ∷ qs) = atF i q ∷ atFs is qs
 
-        fn-name : ∀ {f} → NameOK (e-fn f) → Σ ℕ λ j → f ≡ nameOf j
-        fn-name (j , inj₁ refl) = j , refl
+        fn-name : ∀ {f} → NameOK (e-fn f) → Σ Fam λ φ → Σ ℕ λ j → f ≡ nameF φ j
+        fn-name (j , inj₁ (φ , refl)) = φ , j , refl
         fn-name (j , inj₂ ())
 
         call-found : ∀ f as rs → callOK VP f as rs ≡ true → Σ (VFun ℕ) λ F → lookupF VP (e-fn f) ≡ just F
@@ -369,7 +369,8 @@ module P (ldConst : ∀ {b} → Lit b → AbstractInstr) (ld : LdC ldConst) (k :
             go : ∀ m → lookupF VP (e-fn f) ≡ m → Data.Maybe.Base.maybe′ _ false m ≡ true → Σ (VFun ℕ) λ F → lookupF VP (e-fn f) ≡ just F
             go (just F) q _ = F , q
 
-        callRef : ∀ f as rs → callOK VP f as rs ≡ true → (Σ ℕ λ j → f ≡ nameOf j) × Σ ℕ (λ j → find-entry I.image (e-fn f) ≡ just j)
+        callRef : ∀ f as rs → callOK VP f as rs ≡ true
+                → (Σ Fam λ φ → Σ ℕ λ j → f ≡ nameF φ j) × Σ ℕ (λ j → find-entry I.image (e-fn f) ≡ just j)
         callRef f as rs e =
           let (F , q) = call-found f as rs e
           in fn-name (lookup-named {NameOK} VP (e-fn f) q names) , found′ (e-fn f) q

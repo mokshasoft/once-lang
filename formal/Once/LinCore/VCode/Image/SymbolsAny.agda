@@ -9,7 +9,7 @@
 -- spelling at `frOf mainF`/`tailOf mainF VP`):
 --
 --   * labels: a function's labels are its own (`labOf` its name: its
---     blocks' and its one branch stub's, `EveryInstruction.Forms.bodyO`), so `jl` where it is named `e-fn (nameOf j)`, a trampoline's own
+--     blocks' and its one branch stub's, `EveryInstruction.Forms.bodyO`), so `jl` where it is named `e-fn (nameF φ j)`, a trampoline's own
 --     (`LabelsI.ImgLab`'s `i-tr`) where it is named `e-thunk (tl j)`;
 --   * labels apart: each label of the image counted once at most
 --     (`VCode.Emit.ImageFacts.ImageCnt.imageCnt`, names unique), so distinct (`dst-of`);
@@ -58,7 +58,7 @@ open import Once.LinCore.VCode.Syntax fmt using (VFun; module VFun; VBlock; modu
 open import Once.LinCore.VCode.Check.Soundness fmt using (tgtOK; tgt-at; codeT; targetsF)
 open import Once.LinCore.VCode.Image.EveryInstruction fmt {FS}
 open import Once.LinCore.VCode.Compile.Emit fmt using (labOf)
-open import Once.LinCore.Lower fmt bw using (nameOf; jl; tl)
+open import Once.LinCore.Lower fmt bw using (nameOf; jl; tl; nameF; fam-b; EntName)
 open import Once.LinCore.LabelsI fmt ans bw using (ImgLab; i-jl; i-tr)
 open import Once.LinCore.LabelsC fmt ans bw using (module LabsC)
 open import Once.LinCore.Jumps fmt ans bw using (jump-of; Jmps; Jmps-++; NoJ; Jmps-nj; module Closed)
@@ -181,14 +181,14 @@ nj-s (x-list _ _)                 = refl
 noJ : ∀ {t} → All Plain t → NoJ t
 noJ = Data.List.Relation.Unary.All.map nj-plain
 
--- an image's function: a block's (`e-fn (nameOf j)`) or its trampoline (`e-thunk (tl j)`)
+-- an image's function: of either family (`e-fn (nameF φ j)`) or a block's trampoline (`e-thunk (tl j)`)
 FunOK : VFun ℕ → Set
-FunOK g = Σ ℕ λ j → VFun.name g ≡ e-fn (nameOf j) ⊎ VFun.name g ≡ e-thunk (tl j)
+FunOK g = EntName (VFun.name g)
 
 -- its labels are an image's
-ownJL : ∀ {o} → (Σ ℕ λ j → o ≡ e-fn (nameOf j) ⊎ o ≡ e-thunk (tl j)) → ∀ {x} → OwnL o x → JL x
-ownJL (j , inj₁ refl) h l q = subst ImgLab (sym (proj₂ (OwnL.own-f h l q))) (i-jl j (proj₁ (OwnL.own-f h l q)))
-ownJL (j , inj₂ refl) h l q = subst ImgLab (sym (proj₂ (OwnL.own-f h l q))) (i-tr j (proj₁ (OwnL.own-f h l q)))
+ownJL : ∀ {o} → EntName o → ∀ {x} → OwnL o x → JL x
+ownJL (j , inj₁ (φ , refl)) h l q = subst ImgLab (sym (proj₂ (OwnL.own-f h l q))) (i-jl φ j (proj₁ (OwnL.own-f h l q)))
+ownJL (j , inj₂ refl)       h l q = subst ImgLab (sym (proj₂ (OwnL.own-f h l q))) (i-tr fam-b j (proj₁ (OwnL.own-f h l q)))
 
 ------------------------------------------------------------------------
 -- ★ a trace's labels: their shape, apart when each counted once
@@ -458,7 +458,7 @@ module F (ldConst : ∀ {b} → Lit b → AbstractInstr) (ld : LdC ldConst) (k :
   -- ★ the labels: blocks' and trampolines'
   labsShape : ∀ mainF VP n → VFun.name mainF ≡ e-fn (nameOf n) → All FunOK VP → All ImgLab (Labs (img mainF VP))
   labsShape mainF VP n e oks =
-    labs-of (img mainF VP) ((λ l ()) ∷ ++⁺ (Data.List.Relation.Unary.All.map (ownJL (n , inj₁ e)) (bodyOwn mainF)) (funsJL VP oks))
+    labs-of (img mainF VP) ((λ l ()) ∷ ++⁺ (Data.List.Relation.Unary.All.map (ownJL (n , inj₁ (fam-b , e))) (bodyOwn mainF)) (funsJL VP oks))
 
   private
     module IC = Once.LinCore.VCode.Emit.ImageFacts.ImageCnt fmt {FS} ldConst ld k ro H free VFun.frame
@@ -471,8 +471,9 @@ module F (ldConst : ∀ {b} → Lit b → AbstractInstr) (ld : LdC ldConst) (k :
       (Data.List.Relation.Unary.All.map once≤ sh)
     where
       once≤ : ∀ {L} → ImgLab L → cnt L (img mainF VP) ≤ 1
-      once≤ (i-jl j t) = subst (λ im → cnt (jl j t) im ≤ 1) (progC-tail mainF VP) (IC.imageCnt mainF VP (e-fn (nameOf j)) t nu)
-      once≤ (i-tr j t) = subst (λ im → cnt (labOf (e-thunk (tl j)) t) im ≤ 1) (progC-tail mainF VP) (IC.imageCnt mainF VP (e-thunk (tl j)) t nu)
+      once≤ (i-jl φ j t) = subst (λ im → cnt (labOf (e-fn (nameF φ j)) t) im ≤ 1) (progC-tail mainF VP) (IC.imageCnt mainF VP (e-fn (nameF φ j)) t nu)
+      once≤ (i-tr φ j t) = subst (λ im → cnt (labOf (e-thunk (Once.CCC.Label.mkLabelId (nameF φ j) [] 0)) t) im ≤ 1) (progC-tail mainF VP)
+                             (IC.imageCnt mainF VP (e-thunk (Once.CCC.Label.mkLabelId (nameF φ j) [] 0)) t nu)
 
   -- ★ the entries: the functions' names
   private

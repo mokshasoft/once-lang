@@ -32,7 +32,7 @@ open import Data.List.Relation.Unary.All using (All)
 open import Data.Maybe.Base using (Maybe; just; nothing)
 open import Data.Nat.Base using (zero; suc; _<_)
 open import Data.Product.Base using (Σ; _×_; _,_)
-open import Data.Sum.Base using (_⊎_)
+open import Data.Sum.Base using (_⊎_; inj₁; inj₂)
 open import Data.Unit.Base using (⊤; tt)
 open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; cong; subst)
 open import Relation.Nullary using (Dec; yes; no; ¬?)
@@ -41,7 +41,7 @@ open import Once.CCC.Label using (EntryId; e-fn; e-thunk; _≟ᴱ_)
 open import Once.CCC.Machine.SMCore using (AbstractInstr; RegOps)
 open import Once.CCC.Machine.TagBound using (TagW)
 open import Once.Spec.Name using (CanonicalName)
-open import Once.LinCore.Lower fmt bw using (nameOf; tl)
+open import Once.LinCore.Lower fmt bw using (nameOf; tl; Fam; fam-b; fam-r; nameF)
 open import Once.LinCore.VCode.Syntax fmt
 open import Once.LinCore.VCode.Check.Soundness fmt using (lookupF; callsF; targetsF; retF; allIF; module Valid; allIF-mono; ∧-r)
 open import Once.LinCore.VCode.Image.EveryInstruction fmt {FS} using (AllC; AllF)
@@ -79,9 +79,10 @@ module P (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : RegOps)
       targets : targetsF g ≡ true
       mades   : AllF (Made VP) g
 
-  -- named as a block below `N`, or as its trampoline
+  -- named below `N`: a function of either family (a block, or a loop form's second function, `Lower.nameF`), or a
+  -- block's trampoline
   Named : VFun ℕ → Set
-  Named g = Σ ℕ λ i → i < N × (VFun.name g ≡ e-fn (nameOf i) ⊎ VFun.name g ≡ e-thunk (tl i))
+  Named g = Σ ℕ λ i → i < N × ((Σ Fam λ φ → VFun.name g ≡ e-fn (nameF φ i)) ⊎ VFun.name g ≡ e-thunk (tl i))
 
   -- ★★ of the program
   record ProgOK (cv : VFun ℕ → Bool) : Set where
@@ -205,8 +206,12 @@ module P (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : RegOps)
     fun? cv g = map′ (λ { (a , b , c , d , e) → fun-is a b c d e }) (λ { (fun-is a b c d e) → a , b , c , d , e })
                   (is-true? (validF g) ×-dec is-true? (cv g) ×-dec is-true? (callsF VP g) ×-dec is-true? (targetsF g) ×-dec allF? made? g)
 
+    fam? : ∀ e i → Dec (Σ Fam λ φ → e ≡ e-fn (nameF φ i))
+    fam? e i = map′ (λ { (inj₁ q) → fam-b , q ; (inj₂ q) → fam-r , q }) (λ { (fam-b , q) → inj₁ q ; (fam-r , q) → inj₂ q })
+                    ((e ≟ᴱ e-fn (nameF fam-b i)) ⊎-dec (e ≟ᴱ e-fn (nameF fam-r i)))
+
     named? : ∀ g → Dec (Named g)
-    named? g = Data.Nat.Properties.anyUpTo? (λ i → (VFun.name g ≟ᴱ e-fn (nameOf i)) ⊎-dec (VFun.name g ≟ᴱ e-thunk (tl i))) N
+    named? g = Data.Nat.Properties.anyUpTo? (λ i → fam? (VFun.name g) i ⊎-dec (VFun.name g ≟ᴱ e-thunk (tl i))) N
 
     no-params? : (ps : List ℕ) → Dec (ps ≡ [])
     no-params? []      = yes refl

@@ -113,23 +113,23 @@ room-refs-G {G} rg eg k = ++⁺ (sr (Room.room-s k)) (pr (Room.room-h k))
 ------------------------------------------------------------------------
 
 opaque
-  unfolding nameOf
+  unfolding nameF
 
-  nameOf-two : ∀ j → length (CanonicalName.parts (nameOf j)) ≡ 2
-  nameOf-two j = refl
+  nameF-two : ∀ φ j → length (CanonicalName.parts (nameF φ j)) ≡ 2
+  nameF-two φ j = refl
 
   -- D482: a block's name leads with `once-lincore`
-  nameOf-lead : ∀ j → Data.List.take 1 (CanonicalName.parts (nameOf j)) ≡ "once-lincore" ∷ []
-  nameOf-lead j = refl
+  nameF-lead : ∀ φ j → Data.List.take 1 (CanonicalName.parts (nameF φ j)) ≡ "once-lincore" ∷ []
+  nameF-lead φ j = refl
 
 -- an image label's owner has two parts
 own-two : ∀ {l} → ImgLab l → length (CanonicalName.parts (LabelId.owner l)) ≡ 2
-own-two i = trans (cong (λ c → length (CanonicalName.parts c)) (proj₂ (img-owner i))) (nameOf-two (proj₁ (img-owner i)))
+own-two i = trans (cong (λ c → length (CanonicalName.parts c)) (proj₂ (img-owner i))) (nameF-two (proj₁ (proj₁ (img-owner i))) (proj₂ (proj₁ (img-owner i))))
 
 -- ★ a block's symbol is no arith block's
-name≢block : ∀ j d → once-symbol-path (nameOf j) ≢ once-symbol-path (bare ("arith.block." ++ˢ d))
-name≢block j d e = two≢one (trans (sym (nameOf-two j)) (cong (λ c → length (CanonicalName.parts c))
-                     (once-symbol-path-injective (nameOf j) (bare ("arith.block." ++ˢ d)) e)))
+name≢block : ∀ φ j d → once-symbol-path (nameF φ j) ≢ once-symbol-path (bare ("arith.block." ++ˢ d))
+name≢block φ j d e = two≢one (trans (sym (nameF-two φ j)) (cong (λ c → length (CanonicalName.parts c))
+                     (once-symbol-path-injective (nameF φ j) (bare ("arith.block." ++ˢ d)) e)))
   where two≢one : 2 ≡ 1 → ⊥
         two≢one ()
 
@@ -144,7 +144,7 @@ routine≢block cn two d e = two≢one (trans (sym two) (cong (λ c → length (
 -- the labels and entries of the image (D482: and of the outlined image's skip and routines)
 data ShapeL : Label → Set where
   s-jl : ∀ {l} → ImgLab l → ShapeL (once l)
-  s-fn : ∀ j → ShapeL (callee (e-fn (nameOf j)))
+  s-fn : ∀ φ j → ShapeL (callee (e-fn (nameF φ j)))
   s-tl : ∀ j → ShapeL (callee (e-thunk (tl j)))
   s-sk : ShapeL (once Once.CCC.Codegen.AllocExpand.skip-label)
   s-ra : ∀ k → ShapeL (callee (e-fn (Once.CCC.Codegen.AllocExpand.alloc-fn k)))
@@ -153,8 +153,8 @@ data ShapeL : Label → Set where
 shape-lab : ∀ {y l} → y ≡ once l → ImgLab l → ShapeL y
 shape-lab refl i = s-jl i
 
-shape-ent : ∀ {y e} → y ≡ callee e → (Σ ℕ λ j → e ≡ e-fn (nameOf j) ⊎ e ≡ e-thunk (tl j)) → ShapeL y
-shape-ent refl (j , inj₁ refl) = s-fn j
+shape-ent : ∀ {y e} → y ≡ callee e → EntName e → ShapeL y
+shape-ent refl (j , inj₁ (φ , refl)) = s-fn φ j
 shape-ent refl (j , inj₂ refl) = s-tl j
 
 private
@@ -163,13 +163,13 @@ private
 
 -- an image's label reads back off its symbol
 img-good : ∀ {l} → ImgLab l → GoodId l
-img-good (i-jl j k) = g-own (Data.Nat.Properties.≤-reflexive (nameOf-two j))
-img-good (i-tr j k) = g-sub (nameOf-two j)
+img-good (i-jl φ j k) = g-own (Data.Nat.Properties.≤-reflexive (nameF-two φ j))
+img-good (i-tr φ j k) = g-sub (nameF-two φ j)
 
 shape-good : ∀ {y} → ShapeL y → GoodL y
 shape-good (s-jl i)   = img-good i
-shape-good (s-fn j)   = tt
-shape-good (s-tl j)   = g-own (Data.Nat.Properties.≤-reflexive (nameOf-two j))
+shape-good (s-fn φ j) = tt
+shape-good (s-tl j)   = g-own (Data.Nat.Properties.≤-reflexive (nameF-two fam-b j))
 shape-good s-sk       = g-own one≤two
 shape-good (s-ra k)   = tt
 shape-good (s-rf k)   = tt
@@ -181,7 +181,7 @@ private
 -- ★ a label's symbol is no arith block's, and not the entry's
 shape≢block : ∀ {y t} → ShapeL y → BlockSym t → labelSym y ≢ t
 shape≢block (s-jl {l} _) (d , refl) = head≢ (once-head l) (fn-head (bare ("arith.block." ++ˢ d)))
-shape≢block (s-fn j)   (d , refl) = name≢block j d
+shape≢block (s-fn φ j) (d , refl) = name≢block φ j d
 shape≢block (s-tl j)   (d , refl) = head≢ (thunk-head (tl j)) (fn-head (bare ("arith.block." ++ˢ d)))
 shape≢block s-sk       (d , refl) = head≢ (once-head Once.CCC.Codegen.AllocExpand.skip-label) (fn-head (bare ("arith.block." ++ˢ d)))
 shape≢block (s-ra k)   (d , refl) = routine≢block (Once.CCC.Codegen.AllocExpand.alloc-fn k) refl d
@@ -189,7 +189,7 @@ shape≢block (s-rf k)   (d , refl) = routine≢block (Once.CCC.Codegen.AllocExp
 
 entry≢shape : ∀ {y} → ShapeL y → entry-symbol ≢ labelSym y
 entry≢shape (s-jl {l} _) e = head≢ (once-head l) refl (sym e)
-entry≢shape (s-fn j)   e = entry≢osp (nameOf j) e
+entry≢shape (s-fn φ j) e = entry≢osp (nameF φ j) e
 entry≢shape (s-tl j)   e = head≢ (thunk-head (tl j)) refl (sym e)
 entry≢shape s-sk       e = head≢ (once-head Once.CCC.Codegen.AllocExpand.skip-label) refl (sym e)
 entry≢shape (s-ra k)   e = entry≢osp (Once.CCC.Codegen.AllocExpand.alloc-fn k) e
@@ -201,7 +201,7 @@ entry≢block (d , refl) = entry≢osp (bare ("arith.block." ++ˢ d))
 -- D472: the allocator record's symbol is no label's, no block's, not the entry's
 record≢shape : ∀ {y} → ShapeL y → alloc-record-symbol ≢ labelSym y
 record≢shape (s-jl {l} _) e = head≢ (once-head l) refl (sym e)
-record≢shape (s-fn j)   e = record≢osp (nameOf j) e
+record≢shape (s-fn φ j) e = record≢osp (nameF φ j) e
 record≢shape (s-tl j)   e = head≢ (thunk-head (tl j)) refl (sym e)
 record≢shape s-sk       e = head≢ (once-head Once.CCC.Codegen.AllocExpand.skip-label) refl (sym e)
 record≢shape (s-ra k)   e = record≢osp (Once.CCC.Codegen.AllocExpand.alloc-fn k) e
@@ -388,8 +388,8 @@ module Inv {FS : FrameSemantics} (bs : List ArithBlock) (b : ℕ) (t : AbstractT
 
   -- an instruction's references, as the image has them
   RefI : AbstractInstr → Set
-  RefI (instr-ctrl (c-call-fn f))        = (Σ ℕ λ j → f ≡ nameOf j) × Σ ℕ (λ k → FlatMachine.find-entry {FS} image (e-fn f) ≡ just k)
-  RefI (instr-ctrl (c-call-top f))       = (Σ ℕ λ j → f ≡ nameOf j) × Σ ℕ (λ k → FlatMachine.find-entry {FS} image (e-fn f) ≡ just k)
+  RefI (instr-ctrl (c-call-fn f))        = (Σ Fam λ φ → Σ ℕ λ j → f ≡ nameF φ j) × Σ ℕ (λ k → FlatMachine.find-entry {FS} image (e-fn f) ≡ just k)
+  RefI (instr-ctrl (c-call-top f))       = (Σ Fam λ φ → Σ ℕ λ j → f ≡ nameF φ j) × Σ ℕ (λ k → FlatMachine.find-entry {FS} image (e-fn f) ≡ just k)
   RefI (instr-load (s-code ℓ) _)         = Σ ℕ λ k → FlatMachine.find-entry {FS} image (e-thunk ℓ) ≡ just k
   RefI (instr-load (s-word (p-rec _)) _) = ⊥
   RefI (instr-store _ (p-rec _))         = ⊥
@@ -400,7 +400,7 @@ module Inv {FS : FrameSemantics} (bs : List ArithBlock) (b : ℕ) (t : AbstractT
   record SymInv : Set where
     field
       labs-shape : All ImgLab (Labs image)
-      ents-shape : All (λ e → Σ ℕ λ j → e ≡ e-fn (nameOf j) ⊎ e ≡ e-thunk (tl j)) (Ents image)
+      ents-shape : All EntName (Ents image)
       labs-dst   : AllPairs _≢_ (Labs image)
       ents-dst   : AllPairs _≢_ (Ents image)
       jumps-in   : All (λ l → l ∈ Labs image) (Jmps image)
@@ -572,14 +572,14 @@ module Inv {FS : FrameSemantics} (bs : List ArithBlock) (b : ℕ) (t : AbstractT
         e-fn-inj refl = refl
         a≢l : ¬ ("once-alloc" ∷ []) ≡ ("once-lincore" ∷ [])
         a≢l ()
-        own : ∀ j → f ≡ nameOf j
+        own : ∀ φ j → f ≡ nameF φ j
             → (¬ e-fn (Once.CCC.Codegen.AllocExpand.alloc-fn k) ≡ e-fn f) × (¬ e-fn (Once.CCC.Codegen.AllocExpand.free-fn k) ≡ e-fn f)
-        own j refl = (λ e → a≢l (trans (cong first (e-fn-inj e)) (nameOf-lead j)))
-                   , (λ e → a≢l (trans (cong first (e-fn-inj e)) (nameOf-lead j)))
+        own φ j refl = (λ e → a≢l (trans (cong first (e-fn-inj e)) (nameF-lead φ j)))
+                     , (λ e → a≢l (trans (cong first (e-fn-inj e)) (nameF-lead φ j)))
         ap : ∀ {i} → FnCall i f → RefI i
            → (¬ e-fn (Once.CCC.Codegen.AllocExpand.alloc-fn k) ≡ e-fn f) × (¬ e-fn (Once.CCC.Codegen.AllocExpand.free-fn k) ≡ e-fn f)
-        ap fc-fn  ((j , q) , _) = own j q
-        ap fc-top ((j , q) , _) = own j q
+        ap fc-fn  ((φ , j , q) , _) = own φ j q
+        ap fc-top ((φ , j , q) , _) = own φ j q
 
     ----------------------------------------------------------------------
     -- D482: THE OUTLINED IMAGE'S LABELS AND ENTRIES — the skip label then the
@@ -645,8 +645,8 @@ module Inv {FS : FrameSemantics} (bs : List ArithBlock) (b : ℕ) (t : AbstractT
                 one≢two ()
 
         -- a routine's name is no block's (first parts) and no thunk's
-        rou≢img : ∀ (f : CanonicalName) → first f ≡ "once-alloc" ∷ [] → ∀ {e} → (Σ ℕ λ j → e ≡ e-fn (nameOf j) ⊎ e ≡ e-thunk (tl j)) → e-fn f ≢ e
-        rou≢img f lead (j , inj₁ refl) e = a≢l (trans (sym lead) (trans (cong first (e-fn-inj e)) (nameOf-lead j)))
+        rou≢img : ∀ (f : CanonicalName) → first f ≡ "once-alloc" ∷ [] → ∀ {e} → EntName e → e-fn f ≢ e
+        rou≢img f lead (j , inj₁ (φ , refl)) e = a≢l (trans (sym lead) (trans (cong first (e-fn-inj e)) (nameF-lead φ j)))
           where a≢l : ¬ ("once-alloc" ∷ []) ≡ ("once-lincore" ∷ [])
                 a≢l ()
         rou≢img f lead (j , inj₂ refl) ()

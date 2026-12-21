@@ -32207,3 +32207,32 @@ Obligation closed for tree-general's program: `FlatCore.RunLow.PushCertOwed.low-
 
 No codegen change, no Spec change. Checks: `make agda` on PushCheck, PushZones, EventDispatch (its cone: Budget,
 PushRegion), RunLow, Decided; the root `VCodeCorrect/X86-64`.
+
+### D848 — plan 0.159 arm 2 B: one family of function names (the tree recursion's own function is named)
+
+Found with D847's diagnostic. `pushCovered?` refused tree-general's program at `ProgOK.funs-named`. The tree
+recursion's own function (D822) is named `once-lincore.r<j>` (`VCode.Compile.Lower.nameR`: a name no block has).
+`Check.Program.Named` admitted only a block's name (`nameOf j`, `b<j>`) or its trampoline. Behind that, the image's
+symbol invariant (`ImageSyms.Inv`: `RefI` of a call, `ents-shape`, `ShapeL.s-fn`; `LabelsI.ImgLab`) knew one name
+family only. `Passes.Decided.pushWhyText` (new, run by `decided-check.sh`) shows which conjunct fails, per function.
+
+The names are now ONE indexed family. In `LinCore.Lower`:
+- `data Fam = fam-b | fam-r`, and `nameF φ j = once-lincore.<famC φ><j>` (opaque, as `nameOf` was).
+- `nameOf = nameF fam-b` and `nameR = nameF fam-r`. The strings are unchanged, so no codegen change.
+- `EntName e`: an entry the image names, a function of either family or a block's trampoline.
+
+The symbol facts are said once over the family:
+- `LabelsI.nameF-inj` (family and index); `nameOf-inj` keeps its type.
+- `ImgLab`'s `i-jl`/`i-tr` and `img-owner` take any family.
+- `ImageSyms.nameF-two`/`nameF-lead`, `s-fn φ j`; `RefI` of a call is a function of either family; `ents-shape` is
+  `All EntName`.
+- `SymbolsAny.FunOK = EntName`, with `once≤` over `labOf` of either family.
+- `OfProgram.NameOK = EntName`; `Check.Program.Named` takes either family (`fam?`).
+
+Result, `decided-check.sh x86_64 compiler/test/tree-general-b.once`, plain and `--inline`, every allocator setting:
+`noArm yes`, `pushCovered yes`, `push yes`. So `Top.Uncovered` no longer covers tree-general's program. What still
+covers it is `noPass no`: the tree recursion is a loop form, so `Passes.Owed.pass-sim-owed` and `ops-kept-owed`
+remain (the shape proof and the loop form's ops, B's items 5–6).
+
+No codegen change (owed: the asm cmp at the extraction), no Spec change. Checks: `make agda` on Lower, LabelsI,
+ImageSyms, SymbolsAny, Check.Program, OfProgram; the root `VCodeCorrect/X86-64`.

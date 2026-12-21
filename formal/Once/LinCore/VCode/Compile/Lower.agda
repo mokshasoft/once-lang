@@ -53,7 +53,7 @@ open import Once.LinCore.Image.Configurations fmt bw using (Sh; _∣_)
 open import Once.LinCore.Image.Machine fmt bw
 open import Once.LinCore.Core.Values fmt bw using (wsz; hdr)
 open import Once.LinCore.Image.Universe fmt bw
-open import Once.LinCore.Lower fmt bw using (nameOf; tl; idx; lentW; cmpOf; opSig; inMem)
+open import Once.LinCore.Lower fmt bw using (nameOf; nameR; tl; idx; lentW; cmpOf; opSig; inMem)
 import Once.Arith.SigOp.Compare
 open import Once.LinCore.VCode.Syntax fmt
 import Once.LinCore.VCode.Compile.InPlace
@@ -2133,10 +2133,7 @@ module Lowering (U : Univ)
     fns : ℕ → Nm → Maybe (List (VFun ℕ))
     fns j ps = foldFun j ps Data.Maybe.>>= λ o → Data.Maybe.map (λ i → o ∷ i ∷ []) nodeFun
 
-  -- (a loop form's second function: a name no block has)
-  opaque
-    nameR : ℕ → CanonicalName
-    nameR j = canonical ("once-lincore" ∷ Data.String.fromList ('r' ∷ charsInBase 10 j) ∷ [])
+  -- (a loop form's second function: a name no block has, `LinCore.Lower.nameR`)
 
   treeRecursion : Bool → ℕ → ℕ → Nm → LF → Maybe Recursion → Maybe (List (VFun ℕ))
   treeRecursion own j x ps F (just (recursion w zs cs)) = at (cellW (muLay F) (wsz (LF∙ F (μt F)))) (treeOf F)
