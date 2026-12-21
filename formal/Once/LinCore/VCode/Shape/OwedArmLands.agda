@@ -54,6 +54,9 @@ open import Once.LinCore.VCode.Arm.Recursion.Words (fs-numerics Mach) (fs-ffi Ma
 open import Once.LinCore.VCode.Arm.Recursion.CoreRun (fs-numerics Mach) (fs-ffi Mach) bw using (rec-run; rec-inv; RecInv; rinv; layered; w-bt; Flat)
 import Once.LinCore.VCode.Arm.Recursion.Call
 import Once.LinCore.VCode.Arm.Recursion.Form
+import Once.LinCore.VCode.Arm.Recursion.Expr
+import Once.LinCore.VCode.Arm.Recursion.NilRun
+import Once.LinCore.VCode.Apex.OwedMachine
 import Once.LinCore.VCode.Arm.Recursion.FoldFun
 import Once.LinCore.VCode.Sim.Owed.Function
 import Once.LinCore.VCode.Sim.Words
@@ -65,7 +68,7 @@ import Once.LinCore.VCode.Trace.Residue
 open import Once.LinCore.Core.Meaning (fs-numerics Mach) (fs-ffi Mach) using (opF)
 open import Once.LinCore.Image.Universe (fs-numerics Mach) bw using (module Univ; module Program; module In; allK; univ; module ProgramW)
 open import Once.LinCore.Core.Values (fs-numerics Mach) bw using (MV; mvF)
-open import Once.LinCore.Events.Semantics (fs-numerics Mach) (fs-ffi Mach) bw using (er; OpPath; halted; Run; gives; cnt; ios)
+open import Once.LinCore.Events.Semantics (fs-numerics Mach) (fs-ffi Mach) bw using (er; OpPath; p-ret; halted; Run; gives; cnt; ios)
 open import Once.LinCore.Events.Total (fs-numerics Mach) (fs-ffi Mach) bw using (WTr)
 open import Once.LinCore.Machine.OpStep (fs-numerics Mach) (fs-ffi Mach) bw using (module Agree; evsOf)
 open import Once.LinCore.Machine.Literals Mach bw using (ldConst; wordOf)
@@ -106,6 +109,9 @@ module Lands {Γ} (ds : Defs Γ) (f : LTm Γ One One) (k : ℕ) (ro : RegOps) (�
       where ∧₂ : ∀ a {b} → a Data.Bool.Base.∧ b ≡ true → b ≡ true
             ∧₂ true  q = q
             ∧₂ false ()
+    module EXM = Once.LinCore.VCode.Arm.Recursion.Expr.EX (fs-numerics Mach) (fs-ffi Mach) bw {Mach} (univ ds f) NCTY wordOf ldConst (Once.LinCore.VCode.Apex.Instance.I.fr Mach bw ds f k ro entry-frame entry-regs image) (Once.LinCore.VCode.Apex.Instance.I.Pv Mach bw ds f k ro entry-frame entry-regs image)
+    module NRM = Once.LinCore.VCode.Arm.Recursion.NilRun.NR (fs-numerics Mach) (fs-ffi Mach) bw {Mach} (univ ds f) NCTY wordOf ldConst (Once.LinCore.VCode.Apex.Instance.I.fr Mach bw ds f k ro entry-frame entry-regs image) (Once.LinCore.VCode.Apex.Instance.I.Pv Mach bw ds f k ro entry-frame entry-regs image)
+    module OM = Once.LinCore.VCode.Apex.OwedMachine.M Mach bw (univ ds f) NCTY (Once.LinCore.VCode.Apex.Instance.I.fr Mach bw ds f k ro entry-frame entry-regs image) (Once.LinCore.VCode.Apex.Instance.I.Pv Mach bw ds f k ro entry-frame entry-regs image)
     module RC = Once.LinCore.VCode.Arm.Recursion.Call.RC (fs-numerics Mach) (fs-ffi Mach) bw {Mach} ds f ldConst (Once.LinCore.VCode.Apex.Instance.I.fr Mach bw ds f k ro entry-frame entry-regs image) wordOf (Once.LinCore.VCode.Apex.Instance.I.Pv Mach bw ds f k ro entry-frame entry-regs image)
 
   -- ★★ what the loops not yet proved owe: a call of an arm key other than the recursion's lands
@@ -136,10 +142,11 @@ module Lands {Γ} (ds : Defs Γ) (f : LTm Γ One One) (k : ℕ) (ro : RegOps) (�
                  → recOn (kfold {at = pa} ds′ (Kone ⊕f G) alg) ≡ true → (fG : Flat G) (I : RecInv ds′ (Kone ⊕f G) alg) (j : ℕ) → ∀ {fs}
                  → recForm true j (wsz E) (upTo (wsz E) ++ wsz E ∷ []) ds′ (Kone ⊕f G) (Bt int) alg ≡ just fs
                  → FF0.GRun ds′ fG pa alg I (nameR j)
+    -- (R4d) nil's code, where an op of it is no word op
     z-run-owed : ∀ {Γ′} {ds′ : Defs Γ′} {G E} {pa : SrcPath} {alg : Tm Γ′ E (LF∙ (Kone ⊕f G) (Bt int)) (Bt int)}
-                 → (e : recOn (kfold {at = pa} ds′ (Kone ⊕f G) alg) ≡ true) → (fG : Flat G) (I : RecInv ds′ (Kone ⊕f G) alg) (j : ℕ) → ∀ {fs}
-                 → recForm true j (wsz E) (upTo (wsz E) ++ wsz E ∷ []) ds′ (Kone ⊕f G) (Bt int) alg ≡ just fs
-                 → (S : FMU.Shape j (wsz E) fs) → FF0.ZRun ds′ fG pa alg I (FMU.Shape.zc S) (FMU.Shape.zr S)
+                 → (fG : Flat G) (I : RecInv ds′ (Kone ⊕f G) alg) (j : ℕ) → ∀ {fs}
+                 → (S : FMU.Shape ds′ (Kone ⊕f G) alg j fs) → EXM.plainE (FMU.Shape.zS S) ≡ false
+                 → FF0.ZRun ds′ fG pa alg I (FMU.Shape.zc S) (FMU.Shape.zr S)
     -- where the recursion gives no code (its block the lowering's own)
     fn-low-owed : ∀ {Γ′} {ds′ : Defs Γ′} {G E} {pa : SrcPath} {alg : Tm Γ′ E (LF∙ (Kone ⊕f G) (Bt int)) (Bt int)}
                 → recOn (kfold {at = pa} ds′ (Kone ⊕f G) alg) ≡ true → (fG : Flat G) (I : RecInv ds′ (Kone ⊕f G) alg)
@@ -160,14 +167,28 @@ module Lands {Γ} (ds : Defs Γ) (f : LTm Γ One One) (k : ℕ) (ro : RegOps) (�
 
     -- (R4b) the fold function's run: its code's (`FoldFun.FF.Run.fnRun`, its shape `Form.FM.shape`), where the recursion
     -- gives code
-    Fw-of : ∀ {σ′} {κ : Key σ′} (p : (σ′ , κ) ∈ allK U) {j wE fs} → FMU.Shape j wE fs → VFun ℕ
+    -- (R4d) the world's contract at a returning op: `o-op` at no event
+    oV : EXM.OpC
+    oV {s} {x} {y₀} eo fs = o-op {s} {x} {y₀} {[]} {LocState.ev-log (FlatMachine.FlatState.floc {Mach} fs)} (subst (λ t → OpPath t [] (inj₁ y₀)) (sym eo) p-ret) refl fs refl
+
+    -- ★ (R4d) nil's code's run: its expression's (`NilRun`), where every op of it is a word op
+    z-run : ∀ {Γ′} {ds′ : Defs Γ′} {G E} {pa : SrcPath} {alg : Tm Γ′ E (LF∙ (Kone ⊕f G) (Bt int)) (Bt int)}
+          → (fG : Flat G) (I : RecInv ds′ (Kone ⊕f G) alg) (j : ℕ) → ∀ {fs} (S : FMU.Shape ds′ (Kone ⊕f G) alg j fs)
+          → FF0.ZRun ds′ fG pa alg I (FMU.Shape.zc S) (FMU.Shape.zr S)
+    z-run {ds′ = ds′} {pa = pa} {alg} fG I j S = by (EXM.plainE (FMU.Shape.zS S)) refl
+      where
+        by : ∀ b → EXM.plainE (FMU.Shape.zS S) ≡ b → FF0.ZRun ds′ fG pa alg I (FMU.Shape.zc S) (FMU.Shape.zr S)
+        by true  q = NRM.nil-run (OM.lit-ok) (λ {s} {x} {y₀} → oV {s} {x} {y₀}) ds′ fG pa alg I S q
+        by false q = z-run-owed fG I j S q
+
+    Fw-of : ∀ {σ′} {κ : Key σ′} (p : (σ′ , κ) ∈ allK U) {Γ′} {ds′ : Defs Γ′} {F E X} {alg : Tm Γ′ E X (Bt int)} {j fs} → FMU.Shape ds′ F alg j fs → VFun ℕ
     Fw-of {κ = κ} p S = Lowering.recWrap (univ ds f) NCTY (idx p) (just (FMU.Shape.o S ∷ FMU.Shape.g′ S ∷ [])) (Lowering.lowBlock (univ ds f) NCTY (idx p) κ (lookupA PW.blocks-all p))
 
     fF-of : ∀ {Γ′} {ds′ : Defs Γ′} {G E} {pa : SrcPath} {alg : Tm Γ′ E (LF∙ (Kone ⊕f G) (Bt int)) (Bt int)}
           → recOn (kfold {at = pa} ds′ (Kone ⊕f G) alg) ≡ true
           → (p : (bsig (just E) (μt (Kone ⊕f G)) (Bt int) , kfold {at = pa} ds′ (Kone ⊕f G) alg) ∈ allK U) → ∀ {fs}
           → recForm true (idx p) (wsz E) (upTo (wsz E) ++ wsz E ∷ []) ds′ (Kone ⊕f G) (Bt int) alg ≡ just fs
-          → (S : FMU.Shape (idx p) (wsz E) fs)
+          → (S : FMU.Shape ds′ (Kone ⊕f G) alg (idx p) fs)
           → MM.findFn (Once.LinCore.VCode.Apex.Instance.I.Pv Mach bw ds f k ro entry-frame entry-regs image) (e-fn (nameOf (idx p))) ≡ just (Fw-of p S)
     fF-of {ds′ = ds′} {G} {E} {pa} {alg} e p {fs} q S =
       subst (λ P → MM.findFn P (e-fn (nameOf (idx p))) ≡ just (Fw-of p S)) (sym (Once.LinCore.VCode.Apex.Instance.I.Pv-def Mach bw ds f k ro entry-frame entry-regs image))
@@ -180,12 +201,12 @@ module Lands {Γ} (ds : Defs Γ) (f : LTm Γ One One) (k : ℕ) (ro : RegOps) (�
           → recOn (kfold {at = pa} ds′ (Kone ⊕f G) alg) ≡ true → (fG : Flat G) (I : RecInv ds′ (Kone ⊕f G) alg)
           → (p : (bsig (just E) (μt (Kone ⊕f G)) (Bt int) , kfold {at = pa} ds′ (Kone ⊕f G) alg) ∈ allK U) → ∀ {fs}
           → (q : recForm true (idx p) (wsz E) (upTo (wsz E) ++ wsz E ∷ []) ds′ (Kone ⊕f G) (Bt int) alg ≡ just fs)
-          → FMU.Shape (idx p) (wsz E) fs
+          → FMU.Shape ds′ (Kone ⊕f G) alg (idx p) fs
           → RC.FnRun ds′ fG pa alg I (nameOf (idx p))
     fn-at {ds′ = ds′} {G} {E} {pa} {alg} e fG I p q S frm₀ bl₀ cK st₀ e₀ m₀ as c wsE xw θ ev v n eg vvE vvV C hm =
       FF0.Run.fnRun ds′ fG pa alg I (nameOf (idx p)) (nameR (idx p)) (Fw-of p S) (fF-of e p q S) (wsz E) (FMU.Shape.aN S) (FMU.Shape.zr S) (FMU.Shape.zc S)
         (FMU.Shape.eP S) (FMU.Shape.eE S) (cong (λ bs → MM.blockAt bs 0) (FMU.Shape.eB S)) (cong (λ bs → MM.blockAt bs 1) (FMU.Shape.eB S))
-        (g-run-owed e fG I (idx p) q) (z-run-owed e fG I (idx p) q S)
+        (g-run-owed e fG I (idx p) q) (z-run fG I (idx p) S)
         frm₀ bl₀ cK st₀ e₀ m₀ as c wsE xw θ ev v n eg (VW.vv-len vvE) vvV C hm
 
     fn-by : ∀ {Γ′} {ds′ : Defs Γ′} {G E} {pa : SrcPath} {alg : Tm Γ′ E (LF∙ (Kone ⊕f G) (Bt int)) (Bt int)}

@@ -32374,3 +32374,38 @@ whose answer is an `Int`, wherever the recursion gives code (`recForm … ≡ ju
 (`treeRecursion`'s `fieldsN`/`at` become `treeFields`/`treeAt`; `TreeRecCode.words`' `new`/`oneW` become `newOf`/`oneW`).
 These are definitional refactors, meant to leave the emitted code unchanged; to be confirmed by an asm cmp at the
 arm's step end. Checks: `make agda` on Lower, FoldFun, Form, OwedArmLands; the root `VCodeCorrect/X86-64` exit 0.
+
+### D854 — plan 0.159 arm 2 B, R4d: a straight expression's code runs as its meaning; nil's code
+
+`Arm.Recursion.Expr.EX.Run.xrun` proves that `Lowering.svCE e en fr`, the code of a normal form `e`, runs as `e` means.
+The setting:
+- `e` stands for a value `v` over base symbols (`NormaliseSound.Mt (σS ss)`);
+- every symbol's word is in its name (`EnvS`), and those names are below `fr` (`BelowE`);
+- every op is a word op (`plainS`: not a comparison, a word sigop, a base answer).
+
+Then the code runs to its names holding `v`'s words. Nothing below `fr` changes, the memory is kept (`Kept`), and the
+residue is only the ops' own (`Tr`).
+
+How each case is proved:
+- **Ops.** No op is computed. The machine's answer is the world's contract at a returning op (`OpC`, the apex's `o-op`
+  at `p-ret`), through `OpRun.op-runW`/`OpResidue.op-resW`.
+- **Literals.** By `lit-ok`.
+- **A sum's or a product's literal moved after the other operand** (`svCL`). The op commutes:
+  - `add-comm` and `mul-comm`: the target's word add and multiply, by `+-comm`/`*-comm` under `norm`;
+  - `CoreOpt.IsMul`, new, is the multiply's `IsAdd`;
+  - `swapOp` inverts the sigop to read the operand types.
+- **Termination.** The swapped op's operand derivation is matched at a variable type (`swC`'s `eD`), so `xrun` stays
+  structural.
+
+Nil's code is now proved (`NilRun.NR.nil-run`):
+- `CoreRun`'s nil case runs at `σS []`, and `nil-mt` exposes what nil's normal form stands for.
+- `Form.FM.Shape` is indexed by the fold and carries nil's normal form `zS`:
+  - `zN` is its `normal` equation;
+  - `zCE` is its `svCE` code, read through `words`: a straight expression at no symbol reads no field (`readsF-st`,
+    `sinkL-nil`);
+  - `zB` says the names it reads are below the fresh ones.
+- In `OwedArmLands`, `z-run` uses `nil-run` wherever `plainE zS` holds. `z-run-owed` is narrowed to the rest; for
+  tree-general-b nil is `0`.
+
+Checks: `make agda` on IsMul, Expr, CoreRun, Form, NilRun, OwedArmLands; the root `VCodeCorrect/X86-64` exit 0. No
+codegen change.

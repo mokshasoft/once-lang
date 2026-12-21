@@ -36,7 +36,7 @@ module Once.LinCore.VCode.Arm.Recursion.CoreRun
 open import Once.LinCore.Core.Syntax fmt
 open import Once.SourcePath using (SrcPath)
 open import Once.LinCore.CoreOpt.Normalise fmt using (SV; sv-unit; sv-inl; sv-inr; envOf; normal)
-open import Once.LinCore.CoreOpt.NormaliseSound fmt ans bw using (Asg; NoFn; Mt; m-unit; m-pair; m-inl; m-inr; m-var; Out; normal-sound; nio-++)
+open import Once.LinCore.CoreOpt.NormaliseSound fmt ans bw using (Asg; NoFn; Mt; m-unit; m-pair; m-inl; m-inr; m-var; Out; module Out; normal-sound; nio-++)
 open import Once.LinCore.Core.Values fmt bw using (MV; mone; mpair; minl; minr; mbase; mmu; Trace)
 open import Once.LinCore.Events.Semantics fmt ans bw using (Run; RunMap; gives; go-on; fm-gives; er; ios; ios-++; now; r-cata;
   m-id; m-one; m-b; m-inl; m-inr; m-pair)
@@ -44,7 +44,7 @@ open import Once.LinCore.Image.PlainRuns fmt ans bw using (Plain; PlainM)
 open import Once.LinCore.Events.Spends fmt ans bw using (rounds; roundsM)
 open import Once.LinCore.CoreOpt.Recognise.Recursion fmt using (Recursion; recursion; widthOf; answer; module Layer; recursion?)
 open import Once.LinCore.CoreOpt.Recognise.Tree fmt using (layerOf; layIn; kidsOf; flatL)
-open import Once.LinCore.VCode.Arm.Monoid.ImageRun fmt ans bw using (σT; noT; env-mt)
+open import Once.LinCore.VCode.Arm.Monoid.ImageRun fmt ans bw using (env-mt)
 open import Once.LinCore.VCode.Arm.Recursion.Step fmt ans bw using (RecOut; rout; module RecOut)
 
 ------------------------------------------------------------------------
@@ -263,7 +263,7 @@ module Induction {Γ} (ds : Defs Γ) {E G A} (pa : SrcPath) (alg : Tm Γ E (LF�
   mutual
     fold : ∀ (v : MV (μt F)) n → RecOut ds pa alg e v n
     fold (mmu i (minl mone)) n =
-      let o = normal-sound {σT} noT alg n nilS (env-mt e) (m-inl m-unit)
+      let o = normal-sound {σS []} (noS []) alg n nilS (env-mt e) (m-inl m-unit)
       in rout (r-cata now (m-inl (fm-gives m-one)) (go-on (Out.run o))) (Out.nio o) (pick-none G kids , tt , Out.pl o) (Out.r0 o)
     fold (mmu i (minr x)) n =
       let mo = mapL fG x n
@@ -288,3 +288,8 @@ module Induction {Γ} (ds : Defs Γ) {E G A} (pa : SrcPath) (alg : Tm Γ E (LF�
 rec-run : ∀ {Γ} (ds : Defs Γ) {E F A} (pa : SrcPath) (alg : Tm Γ E (LF∙ F A) A) → RecInv ds F alg
         → ∀ e v n → RecOut ds pa alg e v n
 rec-run ds pa alg (rinv (layered fG kids) wA nilS nodeS) e = Induction.fold ds pa alg fG kids wA nilS nodeS e
+
+-- ★ (R4d) nil's answer: what nil's normal form stands for, at no symbol
+nil-mt : ∀ {Γ} (ds : Defs Γ) {E G A} (pa : SrcPath) (alg : Tm Γ E (LF∙ (Kone ⊕f G) A) A) (I : RecInv ds (Kone ⊕f G) alg) e i n
+       → Mt (σS []) (RecInv.z I) A (RecOut.w (rec-run ds pa alg I e (mmu {F = Kone ⊕f G} i (minl mone)) n))
+nil-mt ds pa alg (rinv (layered fG kids) wA nilS nodeS) e i n = Out.mt (normal-sound {σS []} (noS []) alg n nilS (env-mt e) (m-inl m-unit))
