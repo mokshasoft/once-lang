@@ -32816,3 +32816,21 @@ Found for the assembly (recorded here so it is not only in commit history):
 
 No codegen change; no Spec change. Checks: `make agda` on BHWord, Body2, Body2J0, Body2C0, Body2M, Body2J1, Body2C1, rc=0.
 (Times under another session's CPU load: Body2C1 87 s, 52 s on a quiet machine; to be rechecked quiet.)
+
+### D874 — plan 0.159 arm 2 B, R4c (assembly A2): the two-child body's values
+
+`Arm/Recursion/Body2Val` (pure, no machine), `B2V.At i₀ p n`:
+- the node's normal form at the layer's symbols `ss = nodeSyms p n` (`node-mt`, `nodes = c ∷ []`);
+- the split (`SP.split-mt`): the held words `H`, their values `avsH` (`cv-mts`);
+- J₀: the held words cut at child 0 (`CK.cutsK-mt` over `ss`, cuts from `b₀`), giving
+  - the cuts `V0` with values `avs₀` (`AVs avs₀ V0`);
+  - the rest's `mts0` over `ss ++ cutSyms b₀ V0`;
+- J₁: the answer's expressions cut at child 1 (over `Ext H`, cuts from `b₀ + nR`), giving
+  - `V1`, `avs₁`;
+  - the answer's `mts1` over `Ext H ++ cutSyms (b₀ + nR) V1`.
+
+Hypotheses (decided gates, A1): `nodes ≡ c ∷ []`, `Keyed (nodeSyms p n)`, `rngL` of `nodes` and of both halves of the
+split, and `nR` the held names' count. `AVs`/`cv-mts` moved here from `Body2.Code` (pure); `held-word` uses them.
+
+No codegen change; no Spec change. Checks: `make agda` on Body2Val, Body2, rc=0 (under another session's CPU load,
+times inflated).

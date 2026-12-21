@@ -66,6 +66,7 @@ import Data.List.Relation.Unary.All
 import Data.List.Relation.Unary.Any
 import Once.LinCore.VCode.Sim.Names
 import Once.LinCore.VCode.Arm.Recursion.BHWord
+open import Once.LinCore.VCode.Arm.Recursion.Body2Val fmt ans bw using (AVs)
 import Data.Maybe.Base
 import Data.Unit
 open import Once.CCC.Machine.Flat using (module FlatMachine)
@@ -186,15 +187,6 @@ module B2 {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
         trans (cong (λ t → if t then just (fb + k) else (if k Data.Nat.<ᵇ TR.b₀ then just (TR.sym + k) else TR.heldAt hs (k Data.Nat.∸ TR.b₀))) qa)
               (cong (λ t → if t then just (TR.sym + k) else TR.heldAt hs (k Data.Nat.∸ TR.b₀)) qb)
 
-      -- ★ the cuts' values, each a word's entry (`toBH`)
-      data AVs : List (Σ LTy MV) → List BH → Set where
-        []  : AVs [] []
-        _∷_ : ∀ {A} {v : MV A} {bh avs us} → toBH A v ≡ just bh → AVs avs us → AVs ((A , v) ∷ avs) (bh ∷ us)
-
-      cv-mts : ∀ {ss cs us} → CV ss cs us → Σ (List (Σ LTy MV)) λ avs → Mts ss cs avs × AVs avs us
-      cv-mts cv[]          = [] , Mts.[] , []
-      cv-mts (cv∷ d q cv)  = let (avs , ds , as) = cv-mts cv in _ , d Mts.∷ ds , q ∷ as
-
       private
         sub-suc : ∀ k bs → bs ≤ k → suc k Data.Nat.∸ bs ≡ suc (k Data.Nat.∸ bs)
         sub-suc k       zero     _                      = refl
@@ -217,14 +209,14 @@ module B2 {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
                 → ∀ {k b h n} → (k , (b , h)) ∈ cutSyms bs us → TR.heldAt t (k Data.Nat.∸ bs) ≡ just n → e n ≡ just (wordOf h)
       held-word e t        ws       bs avs []       eg vs        as        ()        hn
       held-word e []       ws       bs avs (u ∷ us) eg vs        as        m         ()
-      held-word e (t₀ ∷ t) []       bs ((A , v) ∷ avs) (u ∷ us) eg () (q ∷ as) m hn
-      held-word e (t₀ ∷ t) (w ∷ ws) bs ((A , v) ∷ avs) (u ∷ us) eg (vw VWs.∷ vs) (q ∷ as) {k} {b} {h} {n} (Data.List.Relation.Unary.Any.here refl) hn =
+      held-word e (t₀ ∷ t) []       bs ((A , v) ∷ avs) (u ∷ us) eg () (q AVs.∷ as) m hn
+      held-word e (t₀ ∷ t) (w ∷ ws) bs ((A , v) ∷ avs) (u ∷ us) eg (vw VWs.∷ vs) (q AVs.∷ as) {k} {b} {h} {n} (Data.List.Relation.Unary.Any.here refl) hn =
         let hn′ = subst (λ z → TR.heldAt (t₀ ∷ t) z ≡ just n) (Data.Nat.Properties.n∸n≡0 bs) hn
         in trans (cong e (sym (just-inj hn′))) (trans (proj₁ (gets-hd e t₀ t eg)) (cong just (BHW.vw-bh q vw)))
         where
           just-inj : ∀ {X : Set} {a c : X} → just a ≡ just c → a ≡ c
           just-inj refl = refl
-      held-word e (t₀ ∷ t) (w ∷ ws) bs ((A , v) ∷ avs) (u ∷ us) eg (vw VWs.∷ vs) (q ∷ as) {k} {b} {h} {n} (Data.List.Relation.Unary.Any.there m) hn =
+      held-word e (t₀ ∷ t) (w ∷ ws) bs ((A , v) ∷ avs) (u ∷ us) eg (vw VWs.∷ vs) (q AVs.∷ as) {k} {b} {h} {n} (Data.List.Relation.Unary.Any.there m) hn =
         held-word e t ws (suc bs) avs us (proj₂ (gets-hd e t₀ t eg)) vs as m
           (subst (λ z → TR.heldAt (t₀ ∷ t) z ≡ just n) (sstep k bs (cut-ge (suc bs) us m)) hn)
 
