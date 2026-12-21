@@ -19,7 +19,7 @@ open import Data.List.Relation.Unary.All using (All; []; _∷_)
 open import Data.List.Membership.Propositional using (_∈_)
 open import Data.List.Relation.Unary.Any using (here; there)
 open import Data.Maybe.Base using (just; nothing)
-open import Data.Product.Base using (_,_; proj₁)
+open import Data.Product.Base using (_,_; proj₁; proj₂)
 import Data.Empty
 open import Relation.Nullary using (¬_; does)
 open import Relation.Nullary.Decidable using (dec-true; dec-false)
@@ -187,6 +187,61 @@ module FB {Γ} (ds : Defs Γ) (f : LTm Γ One One) {FS : FrameSemantics}
             (dec-false (VFun.name mainV ≟ᴱ e-fn (nameOf (idx p)))
               (λ q → <-irrefl (sym (nameOf-inj {length (allK U)} {idx p} (e-fn-inj {nameOf (length (allK U))} {nameOf (idx p)} q))) (idx< p))))
           (find-block0 (allK U) blocks-all p)
+
+  -- (arm 2 B) the recursion's own functions, named `nameR j`, are passed over by another recursion's name…
+  skipRR : ∀ j m ys n → ¬ j ≡ n → findFn (recMore j m ++ ys) (e-fn (nameR n)) ≡ findFn ys (e-fn (nameR n))
+  skipRR j (just (_ ∷ gs)) ys n ne = go gs
+    where
+      go : ∀ gs → findFn (Data.List.map (recNamed j) gs ++ ys) (e-fn (nameR n)) ≡ findFn ys (e-fn (nameR n))
+      go []       = refl
+      go (g ∷ gs) =
+        trans (skip1 (recNamed j g) (Data.List.map (recNamed j) gs ++ ys) (e-fn (nameR n))
+                (dec-false (e-fn (nameR j) ≟ᴱ e-fn (nameR n)) (λ q → ne (proj₂ (nameF-inj {fam-r} {fam-r} {j} {n} (e-fn-inj {nameR j} {nameR n} q))))))
+              (go gs)
+  skipRR j (just [])       ys n ne = refl
+  skipRR j nothing         ys n ne = refl
+
+  -- ★★ (arm 2 B) the recursion's name at block `j + idx p` finds its function (the second the recursion gives)
+  find-rec : ∀ ks (es : All BIn ks) j {σ} {κ : Key σ} (p : (σ , κ) ∈ ks) {o g gs}
+           → recFns (j + idx p) κ ≡ just (o ∷ g ∷ gs)
+           → findFn (funsOf ks es j) (e-fn (nameR (j + idx p))) ≡ just (recNamed (j + idx p) g)
+  find-rec ((σ , κ) ∷ ks) (e ∷ es) j (here refl) {o} {g} {gs} q =
+    trans (skip1 (blockFun j κ e) (recMore j (recFns j κ) ++ tramp j κ ++ funsOf ks es (suc j)) (e-fn (nameR (j + 0)))
+            (dec-false (VFun.name (blockFun j κ e) ≟ᴱ e-fn (nameR (j + 0)))
+              (λ q′ → fam (proj₁ (nameF-inj {fam-b} {fam-r} {j} {j + 0} (e-fn-inj {nameOf j} {nameR (j + 0)} (trans (sym (name-block j κ e)) q′)))))))
+      (subst (λ i → findFn (recMore j (recFns j κ) ++ tramp j κ ++ funsOf ks es (suc j)) (e-fn (nameR i)) ≡ just (recNamed i g)) (sym (+-identityʳ j))
+        (cong (λ m → findFn (recMore j m ++ tramp j κ ++ funsOf ks es (suc j)) (e-fn (nameR j))) (subst (λ i → recFns i κ ≡ just (o ∷ g ∷ gs)) (+-identityʳ j) q)
+          ◾ hit1 (recNamed j g) (Data.List.map (recNamed j) gs ++ tramp j κ ++ funsOf ks es (suc j)) (e-fn (nameR j)) (dec-true (e-fn (nameR j) ≟ᴱ e-fn (nameR j)) refl)))
+    where
+      fam : fam-b ≡ fam-r → Data.Empty.⊥
+      fam ()
+      _◾_ : ∀ {A : Set} {a b c : A} → a ≡ b → b ≡ c → a ≡ c
+      _◾_ = trans
+  find-rec ((σ′ , κ′) ∷ ks) (e ∷ es) j {κ = κ} (there p) {o} {g} {gs} q =
+    trans (skip1 (blockFun j κ′ e) (recMore j (recFns j κ′) ++ tramp j κ′ ++ funsOf ks es (suc j)) (e-fn (nameR (j + suc (idx p))))
+            (dec-false (VFun.name (blockFun j κ′ e) ≟ᴱ e-fn (nameR (j + suc (idx p))))
+              (λ q′ → fam (proj₁ (nameF-inj {fam-b} {fam-r} {j} {j + suc (idx p)} (e-fn-inj {nameOf j} {nameR (j + suc (idx p))} (trans (sym (name-block j κ′ e)) q′)))))))
+      (trans (skipRR j (recFns j κ′) (tramp j κ′ ++ funsOf ks es (suc j)) (j + suc (idx p)) ne)
+      (trans (skip (tramp j κ′) (funsOf ks es (suc j)) _ (tramp-thunk j κ′))
+        (subst (λ i → findFn (funsOf ks es (suc j)) (e-fn (nameR i)) ≡ just (recNamed i g))
+               (sym (+-suc j (idx p))) (find-rec ks es (suc j) p (subst (λ i → recFns i κ ≡ just (o ∷ g ∷ gs)) (+-suc j (idx p)) q)))))
+    where
+      fam : fam-b ≡ fam-r → Data.Empty.⊥
+      fam ()
+      ne : ¬ j ≡ j + suc (idx p)
+      ne q′ = <-irrefl q′ (m<m+n j (Data.Nat.s≤s Data.Nat.z≤n))
+
+  -- …in the whole program
+  find-prog-rec : ∀ {σ} {κ : Key σ} (p : (σ , κ) ∈ allK U) {o g gs} → recFns (idx p) κ ≡ just (o ∷ g ∷ gs)
+                → findFn (mainV ∷ funsOf (allK U) blocks-all 0) (e-fn (nameR (idx p))) ≡ just (recNamed (idx p) g)
+  find-prog-rec p q =
+    trans (skip1 mainV (funsOf (allK U) blocks-all 0) (e-fn (nameR (idx p)))
+            (dec-false (VFun.name mainV ≟ᴱ e-fn (nameR (idx p)))
+              (λ q′ → fam (proj₁ (nameF-inj {fam-b} {fam-r} {length (allK U)} {idx p} (e-fn-inj {nameOf (length (allK U))} {nameR (idx p)} q′))))))
+          (find-rec (allK U) blocks-all 0 p q)
+    where
+      fam : fam-b ≡ fam-r → Data.Empty.⊥
+      fam ()
 
   -- the whole program, named here once (D700): a user instantiates with `Prog` and `find-fold`, so no
   -- two spellings of it are ever compared (that reduces `mainV`, its whole code: minutes)

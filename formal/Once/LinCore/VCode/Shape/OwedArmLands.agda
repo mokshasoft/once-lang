@@ -56,6 +56,7 @@ import Once.LinCore.VCode.Arm.Recursion.Call
 import Once.LinCore.VCode.Arm.Recursion.Form
 import Once.LinCore.VCode.Arm.Recursion.Expr
 import Once.LinCore.VCode.Arm.Recursion.NilRun
+import Once.LinCore.VCode.Arm.Recursion.NodeRun
 import Once.LinCore.VCode.Apex.OwedMachine
 import Once.LinCore.VCode.Arm.Recursion.FoldFun
 import Once.LinCore.VCode.Sim.Owed.Function
@@ -110,6 +111,7 @@ module Lands {Γ} (ds : Defs Γ) (f : LTm Γ One One) (k : ℕ) (ro : RegOps) (�
             ∧₂ true  q = q
             ∧₂ false ()
     module EXM = Once.LinCore.VCode.Arm.Recursion.Expr.EX (fs-numerics Mach) (fs-ffi Mach) bw {Mach} (univ ds f) NCTY wordOf ldConst (Once.LinCore.VCode.Apex.Instance.I.fr Mach bw ds f k ro entry-frame entry-regs image) (Once.LinCore.VCode.Apex.Instance.I.Pv Mach bw ds f k ro entry-frame entry-regs image)
+    module NDM = Once.LinCore.VCode.Arm.Recursion.NodeRun.NR (fs-numerics Mach) (fs-ffi Mach) bw {Mach} (univ ds f) NCTY wordOf ldConst (Once.LinCore.VCode.Apex.Instance.I.fr Mach bw ds f k ro entry-frame entry-regs image) (Once.LinCore.VCode.Apex.Instance.I.Pv Mach bw ds f k ro entry-frame entry-regs image)
     module NRM = Once.LinCore.VCode.Arm.Recursion.NilRun.NR (fs-numerics Mach) (fs-ffi Mach) bw {Mach} (univ ds f) NCTY wordOf ldConst (Once.LinCore.VCode.Apex.Instance.I.fr Mach bw ds f k ro entry-frame entry-regs image) (Once.LinCore.VCode.Apex.Instance.I.Pv Mach bw ds f k ro entry-frame entry-regs image)
     module OM = Once.LinCore.VCode.Apex.OwedMachine.M Mach bw (univ ds f) NCTY (Once.LinCore.VCode.Apex.Instance.I.fr Mach bw ds f k ro entry-frame entry-regs image) (Once.LinCore.VCode.Apex.Instance.I.Pv Mach bw ds f k ro entry-frame entry-regs image)
     module RC = Once.LinCore.VCode.Arm.Recursion.Call.RC (fs-numerics Mach) (fs-ffi Mach) bw {Mach} ds f ldConst (Once.LinCore.VCode.Apex.Instance.I.fr Mach bw ds f k ro entry-frame entry-regs image) wordOf (Once.LinCore.VCode.Apex.Instance.I.Pv Mach bw ds f k ro entry-frame entry-regs image)
@@ -137,11 +139,12 @@ module Lands {Γ} (ds : Defs Γ) (f : LTm Γ One One) (k : ℕ) (ro : RegOps) (�
                      × LocState.ev-log (SM.Mem.loc (MM.VState.vmem σ′)) ≡ LocState.ev-log (SM.Mem.loc (MM.VState.vmem σ))
                      × VR.FrameKeep σ σ′
                      × TR.Tr N σ
-    -- (R4c) an `Int` answer's recursion, where it gives code: the node's function's run; (R4d) nil's code's
-    g-run-owed : ∀ {Γ′} {ds′ : Defs Γ′} {G E} {pa : SrcPath} {alg : Tm Γ′ E (LF∙ (Kone ⊕f G) (Bt int)) (Bt int)}
+    -- (R4c) an `Int` answer's recursion, where it gives code: the node function's run at one node, its children that
+    -- are nodes run (the induction is `NodeRun.NR.Ind`)
+    node-step-owed : ∀ {Γ′} {ds′ : Defs Γ′} {G E} {pa : SrcPath} {alg : Tm Γ′ E (LF∙ (Kone ⊕f G) (Bt int)) (Bt int)}
                  → recOn (kfold {at = pa} ds′ (Kone ⊕f G) alg) ≡ true → (fG : Flat G) (I : RecInv ds′ (Kone ⊕f G) alg) (j : ℕ) → ∀ {fs}
                  → recForm true j (wsz E) (upTo (wsz E) ++ wsz E ∷ []) ds′ (Kone ⊕f G) (Bt int) alg ≡ just fs
-                 → FF0.GRun ds′ fG pa alg I (nameR j)
+                 → ∀ i p → NDM.KidsIH ds′ fG pa alg I (nameR j) fG p → NDM.GAt ds′ fG pa alg I (nameR j) i p
     -- (R4d) nil's code, where an op of it is no word op
     z-run-owed : ∀ {Γ′} {ds′ : Defs Γ′} {G E} {pa : SrcPath} {alg : Tm Γ′ E (LF∙ (Kone ⊕f G) (Bt int)) (Bt int)}
                  → (fG : Flat G) (I : RecInv ds′ (Kone ⊕f G) alg) (j : ℕ) → ∀ {fs}
@@ -206,7 +209,7 @@ module Lands {Γ} (ds : Defs Γ) (f : LTm Γ One One) (k : ℕ) (ro : RegOps) (�
     fn-at {ds′ = ds′} {G} {E} {pa} {alg} e fG I p q S frm₀ bl₀ cK st₀ e₀ m₀ as c wsE xw θ ev v n eg vvE vvV C hm =
       FF0.Run.fnRun ds′ fG pa alg I (nameOf (idx p)) (nameR (idx p)) (Fw-of p S) (fF-of e p q S) (wsz E) (FMU.Shape.aN S) (FMU.Shape.zr S) (FMU.Shape.zc S)
         (FMU.Shape.eP S) (FMU.Shape.eE S) (cong (λ bs → MM.blockAt bs 0) (FMU.Shape.eB S)) (cong (λ bs → MM.blockAt bs 1) (FMU.Shape.eB S))
-        (g-run-owed e fG I (idx p) q) (z-run fG I (idx p) S)
+        (NDM.Ind.g-run ds′ fG pa alg I (nameR (idx p)) (node-step-owed e fG I (idx p) q)) (z-run fG I (idx p) S)
         frm₀ bl₀ cK st₀ e₀ m₀ as c wsE xw θ ev v n eg (VW.vv-len vvE) vvV C hm
 
     fn-by : ∀ {Γ′} {ds′ : Defs Γ′} {G E} {pa : SrcPath} {alg : Tm Γ′ E (LF∙ (Kone ⊕f G) (Bt int)) (Bt int)}

@@ -135,6 +135,15 @@ module FM (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S
       zFr zFr′ : ℕ
       zB    : ∀ {k x} → zEn k ≡ just x → x < zFr
       zCE   : svCE zS zEn zFr ≡ just (zc , zr ∷ [] , zFr′)
+      -- the node's function: the layer, the node's normal form (the recogniser's), the tree's fields, its code
+      G′    : LF
+      eG    : layerOf F ≡ just G′
+      cS    : SV
+      cN    : normal ds′ alg (envOf E) (sv-inr (proj₁ (Layer.layer (Bt int) G′ 0 (proj₂ (layIn G′ 0))))) ≡ just cS
+      tp    : ℕ
+      tqs   : List ℕ
+      eT    : treeOf F ≡ just (tp , tqs)
+      eg    : TreeRecCode.nodeFun true (wsz E) (cellW (muLay F) (wsz (LF∙ F (μt F)))) 1 (tp ∷ Data.List.Base.reverse tqs) (nameR j) (zS ∷ []) (cS ∷ []) ≡ just g′
 
   -- ★★ an `Int` answer's recursion, where it gives code: the code's shape
   shape : ∀ j {Γ′} (ds′ : Defs Γ′) F {E X} (alg : Tm Γ′ E X (Bt int)) {fs}
@@ -148,8 +157,11 @@ module FM (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S
       ps = upTo wE ++ wE ∷ []
 
       -- what the recogniser read, at an `Int` answer: the width 1, one nil word
-      readR : ∀ {w zs cs} → recursion? ds′ F alg ≡ just (recursion w zs cs)
-            → Σ SV λ z → (w ≡ 1) × (zs ≡ z ∷ []) × (straight 0 z ≡ true) × (normal ds′ alg (envOf E) (sv-inl sv-unit) ≡ just z)
+      Read : ℕ → List SV → List SV → Set
+      Read w zs cs = Σ SV λ z → (w ≡ 1) × (zs ≡ z ∷ []) × (straight 0 z ≡ true) × (normal ds′ alg (envOf E) (sv-inl sv-unit) ≡ just z)
+                   × Σ LF λ G → (layerOf F ≡ just G) × Σ SV λ c → (cs ≡ c ∷ []) × (normal ds′ alg (envOf E) (sv-inr (proj₁ (Layer.layer (Bt int) G 0 (proj₂ (layIn G 0))))) ≡ just c)
+
+      readR : ∀ {w zs cs} → recursion? ds′ F alg ≡ just (recursion w zs cs) → Read w zs cs
       readR {w} {zs} {cs} er =
         let (G , eG) = bind-inv (layerOf F) er
             q₁ = bind-k (layerOf F) eG er
@@ -157,24 +169,24 @@ module FM (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S
             q₂ = bind-k (normal ds′ alg (envOf E) (sv-inl sv-unit)) ez q₁
             (c , ec) = bind-inv (normal ds′ alg (envOf E) (sv-inr (proj₁ (Layer.layer (Bt int) G 0 (proj₂ (layIn G 0)))))) q₂
             q₃ = bind-k (normal ds′ alg (envOf E) (sv-inr (proj₁ (Layer.layer (Bt int) G 0 (proj₂ (layIn G 0)))))) ec q₂
-        in z , proj₁ (rec-eq (if-just _ q₃)) , proj₂ (rec-eq (if-just _ q₃)) , ∧₁ (straight 0 z) (∧₁ (straight 0 z ∧ true) (if-cond _ q₃)) , ez
+        in z , proj₁ (rec-eq (if-just _ q₃)) , proj₁ (proj₂ (rec-eq (if-just _ q₃))) , ∧₁ (straight 0 z) (∧₁ (straight 0 z ∧ true) (if-cond _ q₃)) , ez
+           , G , eG , c , proj₂ (proj₂ (rec-eq (if-just _ q₃))) , ec
         where
-          rec-eq : ∀ {z c} → recursion 1 (z ∷ []) (c ∷ []) ≡ recursion w zs cs → (w ≡ 1) × (zs ≡ z ∷ [])
-          rec-eq refl = refl , refl
+          rec-eq : ∀ {z c} → recursion 1 (z ∷ []) (c ∷ []) ≡ recursion w zs cs → (w ≡ 1) × (zs ≡ z ∷ []) × (cs ≡ c ∷ [])
+          rec-eq refl = refl , refl , refl
 
       byRec : ∀ m → recursion? ds′ F alg ≡ m → treeRecursion true j wE ps F m ≡ just fs → Shape ds′ F alg j fs
       byRec (just (recursion w zs cs)) er qt = byW (readR er) qt
         where
-          byW : Σ SV (λ z → (w ≡ 1) × (zs ≡ z ∷ []) × (straight 0 z ≡ true) × (normal ds′ alg (envOf E) (sv-inl sv-unit) ≡ just z))
-              → treeRecursion true j wE ps F (just (recursion w zs cs)) ≡ just fs → Shape ds′ F alg j fs
-          byW (z , refl , refl , st , nz) qt′ = byTree (treeOf F) refl qt′
+          byW : Read w zs cs → treeRecursion true j wE ps F (just (recursion w zs cs)) ≡ just fs → Shape ds′ F alg j fs
+          byW (z , refl , refl , st , nz , G , eG , c , refl , nc) qt′ = byTree (treeOf F) refl qt′
             where
               wC = cellW (muLay F) (wsz (LF∙ F (μt F)))
 
-              byTree : ∀ t → treeOf F ≡ t → treeAt true j wE ps F 1 (z ∷ []) cs wC (treeOf F) ≡ just fs → Shape ds′ F alg j fs
-              byTree (just (p , qs)) et qa = byFns (if-m (treeFields F ≡ᵇ wC) (subst (λ t′ → treeAt true j wE ps F 1 (z ∷ []) cs wC t′ ≡ just fs) et qa))
+              byTree : ∀ t → treeOf F ≡ t → treeAt true j wE ps F 1 (z ∷ []) (c ∷ []) wC (treeOf F) ≡ just fs → Shape ds′ F alg j fs
+              byTree (just (p , qs)) et qa = byFns (if-m (treeFields F ≡ᵇ wC) (subst (λ t′ → treeAt true j wE ps F 1 (z ∷ []) (c ∷ []) wC t′ ≡ just fs) et qa))
                 where
-                  module TR = TreeRecCode true wE wC 1 (p ∷ Data.List.Base.reverse qs) (nameR j) (z ∷ []) cs
+                  module TR = TreeRecCode true wE wC 1 (p ∷ Data.List.Base.reverse qs) (nameR j) (z ∷ []) (c ∷ [])
 
                   -- (nil's expression reads no field: its words' code is its own)
                   sinkL-nil : ∀ is → TR.sinkL [] is ≡ is
@@ -203,14 +215,15 @@ module FM (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S
                   ld i = vld (TR.sym + i) wE (cellOff wC i)
 
                   byZ : ∀ mc → svCE z (TR.env TR.sym []) (TR.sym + TR.b₀) ≡ mc → ∀ zz → TR.words TR.sym [] [] (z ∷ []) (TR.sym + TR.b₀) ≡ just zz
-                      → ∀ o g′ → fs ≡ o ∷ g′ ∷ [] → upTo wE ++ wE ∷ [] ≡ VFun.params o → brt wE 1 [] 0 [] ≡ VFun.entry o
+                      → ∀ o g′ → TR.nodeFun ≡ just g′ → fs ≡ o ∷ g′ ∷ [] → upTo wE ++ wE ∷ [] ≡ VFun.params o → brt wE 1 [] 0 [] ≡ VFun.entry o
                       → vblock [] (vcall (nameR j) (wE ∷ []) (TR.ans 0) ⨾ ret (TR.ans 0)) ∷ vblock [] (seqI (proj₁ zz) (ret (proj₁ (proj₂ zz)))) ∷ [] ≡ VFun.blocks o
                       → Shape ds′ F alg j fs
-                  byZ (just (is , (v ∷ []) , fr′)) ec zz ez o g′ efs eP eE eB = record
+                  byZ (just (is , (v ∷ []) , fr′)) ec zz ez o g′ eg efs eP eE eB = record
                     { o = o ; g′ = g′ ; efs = efs ; aN = TR.sym + (wC + 0 * 1 + 0) ; zr = v ; zc = is
                     ; eP = sym eP ; eE = sym eE
                     ; eB = trans (sym eB) (cong₂ (λ c r → vblock [] (vcall (nameR j) (wE ∷ []) (TR.ans 0) ⨾ ret (TR.ans 0)) ∷ vblock [] (seqI c (ret r)) ∷ []) zcE zrE)
-                    ; zS = z ; zN = nz ; zEn = TR.env TR.sym [] ; zFr = TR.sym + TR.b₀ ; zFr′ = fr′ ; zB = envB ; zCE = ec }
+                    ; zS = z ; zN = nz ; zEn = TR.env TR.sym [] ; zFr = TR.sym + TR.b₀ ; zFr′ = fr′ ; zB = envB ; zCE = ec
+                    ; G′ = G ; eG = eG ; cS = c ; cN = nc ; tp = p ; tqs = qs ; eT = et ; eg = eg }
                     where
                       ezz = just-inj (trans (sym ez) (cong (TR.oneW TR.sym [] [] z []) ec))
                       zcE : proj₁ zz ≡ is
@@ -219,13 +232,13 @@ module FM (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S
                                      (trans (cong (_++ []) (sinkL-nil is)) (Data.List.Properties.++-identityʳ is)))
                       zrE : proj₁ (proj₂ zz) ≡ v ∷ []
                       zrE = cong (λ y → proj₁ (proj₂ y)) ezz
-                  byZ nothing ec zz ez o g′ efs eP eE eB = absurd (trans (sym ez) (cong (TR.oneW TR.sym [] [] z []) ec))
+                  byZ nothing ec zz ez o g′ eg efs eP eE eB = absurd (trans (sym ez) (cong (TR.oneW TR.sym [] [] z []) ec))
                     where absurd : just zz ≡ nothing → Shape ds′ F alg j fs
                           absurd ()
-                  byZ (just (is , [] , fr′)) ec zz ez o g′ efs eP eE eB = absurd (trans (sym ez) (cong (TR.oneW TR.sym [] [] z []) ec))
+                  byZ (just (is , [] , fr′)) ec zz ez o g′ eg efs eP eE eB = absurd (trans (sym ez) (cong (TR.oneW TR.sym [] [] z []) ec))
                     where absurd : just zz ≡ nothing → Shape ds′ F alg j fs
                           absurd ()
-                  byZ (just (is , (v ∷ u ∷ us) , fr′)) ec zz ez o g′ efs eP eE eB = absurd (trans (sym ez) (cong (TR.oneW TR.sym [] [] z []) ec))
+                  byZ (just (is , (v ∷ u ∷ us) , fr′)) ec zz ez o g′ eg efs eP eE eB = absurd (trans (sym ez) (cong (TR.oneW TR.sym [] [] z []) ec))
                     where absurd : just zz ≡ nothing → Shape ds′ F alg j fs
                           absurd ()
 
@@ -234,9 +247,9 @@ module FM (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S
                     let (o , eo) = bind-inv (TR.foldFun j ps) qf
                         (g′ , eg , efs) = map-inv TR.nodeFun (bind-k (TR.foldFun j ps) eo qf)
                         (zz , ez , ezo) = map-inv (TR.words TR.sym [] [] (z ∷ []) (TR.sym + TR.b₀)) eo
-                    in byZ (svCE z (TR.env TR.sym []) (TR.sym + TR.b₀)) refl zz ez o g′ (sym efs)
+                    in byZ (svCE z (TR.env TR.sym []) (TR.sym + TR.b₀)) refl zz ez o g′ eg (sym efs)
                            (cong VFun.params ezo) (cong VFun.entry ezo) (cong VFun.blocks ezo)
-              byTree nothing et qa = absurd (subst (λ t′ → treeAt true j wE ps F 1 (z ∷ []) cs wC t′ ≡ just fs) et qa)
+              byTree nothing et qa = absurd (subst (λ t′ → treeAt true j wE ps F 1 (z ∷ []) (c ∷ []) wC t′ ≡ just fs) et qa)
                 where absurd : nothing ≡ just fs → Shape ds′ F alg j fs
                       absurd ()
       byRec nothing er ()

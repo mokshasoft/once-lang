@@ -94,6 +94,23 @@ module FF {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
                → Σ ℕ λ N → Σ Env λ e′ → Σ Mem λ m′ → stepsS Pv N (vstate frm bl (seqI zc k) e₀ m st) ≡ vstate frm bl k e′ m′ st
                   × e′ zr ≡ just (ansW e (mmu i (minl mone)) n) × Freed m m′ [] × Tr N (vstate frm bl (seqI zc k) e₀ m st)
 
+    -- ★ a function's frame entered and left: the cells' facts as `callRun`'s
+    module Frame (Fw : VFun ℕ) where
+      leave-freed : ∀ {m₀ m′ is} → Freed (enterM (fr Fw) m₀) m′ is → Freed m₀ (mem (Mem.loc m′) (FlatMachine.leave-frame {FS} (Mem.alloc m′))) is
+      leave-freed FD = record { f-miss = Freed.f-miss FD ; f-hit = Freed.f-hit FD ; f-M = Freed.f-M FD
+                              ; f-al = cong (FlatMachine.leave-frame {FS}) (Freed.f-al FD) ; f-M-miss = Freed.f-M-miss FD
+                              ; f-hlt = Freed.f-hlt FD ; f-log = Freed.f-log FD }
+
+      -- the callee's frame entered: every value's words as they were
+      vv-enter : ∀ {θ m₀ A} {v : MV A} {ws} → VV (θ , LocState.heapMem (Mem.loc m₀) , Mem.alloc m₀) v ws
+               → VV (θ , LocState.heapMem (Mem.loc (enterM (fr Fw) m₀)) , Mem.alloc (enterM (fr Fw) m₀)) v ws
+      vv-enter = Once.LinCore.VCode.Sim.FreeKeepsWords.F.vv-frame fmt ans bw {FS} U wordOf {L = []}
+                   (record { h-miss = λ _ _ → refl ; a-size = λ _ → refl ; a-next = refl ; a-free = λ _ _ → refl }) (λ _ _ _ → [])
+
+      leave-eq : ∀ {m₀ m′ is} → Freed (enterM (fr Fw) m₀) m′ is → leaveM (fr Fw) m′ ≡ mem (Mem.loc m′) (FlatMachine.leave-frame {FS} (Mem.alloc m′))
+      leave-eq {m′ = m′} FD =
+        leaveM-ok (fr Fw) m′ (cong (λ a → FlatMachine.by-call {FS} (AllocState.marks a)) (Freed.f-al FD)) (cong AllocState.frame-slots (Freed.f-al FD))
+
     -- ★★ THE FOLD FUNCTION'S RUN, from its code
     module Run (g gR : CanonicalName) (Fw : VFun ℕ) (fF : findFn Pv (e-fn g) ≡ just Fw) (wE aN zr : ℕ) (zc : List (VIns ℕ))
                (eP : VFun.params Fw ≡ upTo wE ++ wE ∷ [])
@@ -102,22 +119,7 @@ module FF {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
                (b1 : blockAt (VFun.blocks Fw) 1 ≡ just (vblock [] (seqI zc (ret (zr ∷ [])))))
                (gr : GRun gR) (zrun : ZRun zc zr) where
 
-      -- the frame left: the cells' facts as `callRun`'s
-      private
-        leave-freed : ∀ {m₀ m′ is} → Freed (enterM (fr Fw) m₀) m′ is → Freed m₀ (mem (Mem.loc m′) (FlatMachine.leave-frame {FS} (Mem.alloc m′))) is
-        leave-freed FD = record { f-miss = Freed.f-miss FD ; f-hit = Freed.f-hit FD ; f-M = Freed.f-M FD
-                                ; f-al = cong (FlatMachine.leave-frame {FS}) (Freed.f-al FD) ; f-M-miss = Freed.f-M-miss FD
-                                ; f-hlt = Freed.f-hlt FD ; f-log = Freed.f-log FD }
-
-        -- the callee's frame entered: every value's words as they were
-        vv-enter : ∀ {θ m₀ A} {v : MV A} {ws} → VV (θ , LocState.heapMem (Mem.loc m₀) , Mem.alloc m₀) v ws
-                 → VV (θ , LocState.heapMem (Mem.loc (enterM (fr Fw) m₀)) , Mem.alloc (enterM (fr Fw) m₀)) v ws
-        vv-enter = Once.LinCore.VCode.Sim.FreeKeepsWords.F.vv-frame fmt ans bw {FS} U wordOf {L = []}
-                     (record { h-miss = λ _ _ → refl ; a-size = λ _ → refl ; a-next = refl ; a-free = λ _ _ → refl }) (λ _ _ _ → [])
-
-        leave-eq : ∀ {m₀ m′ is} → Freed (enterM (fr Fw) m₀) m′ is → leaveM (fr Fw) m′ ≡ mem (Mem.loc m′) (FlatMachine.leave-frame {FS} (Mem.alloc m′))
-        leave-eq {m′ = m′} FD =
-          leaveM-ok (fr Fw) m′ (cong (λ a → FlatMachine.by-call {FS} (AllocState.marks a)) (Freed.f-al FD)) (cong AllocState.frame-slots (Freed.f-al FD))
+      open Frame Fw
 
       fnRun : ∀ frm₀ bl₀ cK st₀ (e₀ : Env) m₀ as c wsE xw (θ : Id → ℕ) (e : MV E) (v : MV (μt (Kone ⊕f G))) n
             → gets e₀ as ≡ just (wsE ++ xw ∷ [])

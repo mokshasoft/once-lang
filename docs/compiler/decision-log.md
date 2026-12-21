@@ -32409,3 +32409,46 @@ Nil's code is now proved (`NilRun.NR.nil-run`):
 
 Checks: `make agda` on IsMul, Expr, CoreRun, Form, NilRun, OwedArmLands; the root `VCodeCorrect/X86-64` exit 0. No
 codegen change.
+
+### D855 — plan 0.159 arm 2 B, R4c, the scaffold: the node function by structural induction; an integer is a word
+
+The node function's contract (`FoldFun.FF.GRun g`) is now proved by structural induction on the tree
+(`NodeRun.NR.Ind`). It holds at a node whose children that are nodes have it (`KidsIH`), because the node function calls
+itself only on such a child; a null child's answer is inline (D822). One node's step goes through `NodeRun.NR.Call`:
+`g`'s frame entered, its body run to its `ret` (`BodyAt`), the frame left. That body is the part still owed
+(`OwedArmLands.node-step-owed`).
+
+What the body is proved over:
+- **Its code at two children** (`NodeCode.NC.two`), tgb's case. `nodeFun ≡ just g′` inverts into child 0's join `J₀`
+  (where the held words are computed, `preJ`) and the last child's join `J₁` (`lastKid`). `g′` is then the room check,
+  child 0's test, and six blocks.
+- **Where it lives** (`FindFunction.find-rec`, `find-prog-rec`): `nameR j` finds `recNamed j g`, the recursion's second
+  function.
+- **Its fields in `Form.FM.Shape`**: the layer, the node's normal form with its `normal` equation, the tree's fields
+  (`treeOf`), and the `nodeFun` equation.
+- `FoldFun.FF.Frame` shares the frame's facts with `fnRun`.
+
+**An integer is a word (`Range`).** D822's nil fold (`x + 0 ↦ x`) gives the core's answer only on a word. The machine
+word is the exact ℕ (`wordOf {int} n = SV-Lit _ n`), and the core computes `norm (x + 0)`. Example: a tgb node with both
+children null returns `f % 1009` from its field `f`, and the core returns `norm f % 1009`; `%ˢ` reads through `toℤ`, so
+the two differ when `f ≥ 2^bits`. This assumption was hidden behind D822.
+
+It is not a gap in the Spec. `Once.Spec.Word` says the carrier is a value in `[0, 2^bits)`, and the core keeps it so:
+- an op's answer is `norm`ed or `fromℤ`;
+- a literal is `fromℤ`;
+- a world's answer is read through `Boundary.atTarget`, `norm` at `Int` (D397).
+
+So the fold is sound and no Spec or codegen change is needed. The node's proof takes the tree's Int fields being words
+as its precondition. That precondition is to be discharged by a range invariant over the core's values, one invariant
+for every arm.
+
+`Range` supplies the op side:
+- `IsBin`/`binView`: the binary word ops (add, subtract, multiply, remainder, either operand order);
+- `bin-ret`: their meaning by computation;
+- `w2-range`: their answer is a word when their operands are.
+
+Division and the comparisons are left out: their answers `−2^(bits−1)` and `1` are words only at a width of at least
+one bit.
+
+Checks: `make agda` on NodeRun, NodeCode, Range, Form, FoldFun, FindFunction, OwedArmLands; the root
+`VCodeCorrect/X86-64` exit 0. No codegen change.
