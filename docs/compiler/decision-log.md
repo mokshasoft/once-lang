@@ -32284,3 +32284,27 @@ Result, `decided-check.sh x86_64 compiler/test/tree-general-b.once`, plain and `
 No codegen change: the x86-64 `.s` of every `compiler/test` program and every `bench/cata/tree-*` row, plain and
 `--inline` (292 files), byte-identical to the compiler before D848. No Spec change. Checks: `make agda` on Lower,
 WhichCall, BlockChoice, ArmCases, FindFunction, Owed.Trampoline, ProgramOps; the root `VCodeCorrect/X86-64` exit 0.
+
+### D850 — plan 0.159 arm 2 B, R1–R2: the tree recursion's call lands, from the core's run and the machine's call
+
+`Shape.OwedArmLands.arm-lands-owed` was one postulate for every arm key. It is now narrowed to the keys other than the
+recursion's: it takes the key's proof and `WhichCall.NonRec` of it (store maps, trees' frees).
+
+`rec-key` routes through proofs:
+- `Arm.Recursion.Step.rec-step` is `Arm.Monoid.Step.own-step` with any answer that holds no cell. It takes:
+  - the core's run of the fold (`RecOut`: nothing shown, plain, no round). `Image.SimulationRun.simI` gives the image's
+    path through the call, which the image's actual step starts (`Sim.AheadRun.ahead-step`);
+  - the machine's run of the call to the caller's next point, at any run's value.
+  - The step's `held-drop` takes an answer of no cell, not only an `Int`.
+- `Sim.Base.Recursion.land-rec` is `Sim.Base.FoldCall.land-sum`'s form: from `RecStep` to `Land`, the credit being the
+  rest's loop entries (none).
+- R2, proved: `Arm.Recursion.Words.rec-words`. A fold `recOn` takes has an answer of words (`Recognise.Recursion.widthOf`
+  via `recGate`'s `recursion?`), and a value of words counts no cell (`width-cnt`).
+- What it still owes, gated by `recOn`, in `OwedArmLands`:
+  - `rec-run-owed` (R3): the core runs the fold on any tree;
+  - `rec-call-owed` (R4): the machine's call computes any such run's value;
+  - `rec-lent-owed`: a lent fold's landing, whole.
+
+Every program the old postulate covered is covered by these or by the narrowed `arm-lands-owed`. No codegen change, no
+Spec change. Checks: `make agda` on WhichCall, Arm.Recursion.Step, Arm.Recursion.Words, Sim.Base.Recursion,
+OwedArmLands; the root `VCodeCorrect/X86-64` exit 0.

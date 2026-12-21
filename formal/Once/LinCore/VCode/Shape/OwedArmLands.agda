@@ -16,7 +16,11 @@
 open import Data.Nat.Base using (ℕ)
 open import Data.List.Membership.Propositional using (_∈_)
 open import Data.Sum.Base using (inj₁; inj₂)
-open import Data.Product.Base using (proj₁)
+open import Data.Product.Base using (Σ; _×_; proj₁)
+open import Data.Bool.Base using (true)
+open import Data.Unit.Base using (tt)
+import Data.Nat
+open import Data.List.Base using ([]; _∷_)
 open import Data.Empty using (⊥-elim)
 open import Relation.Nullary using (Dec; yes; no; ¬_)
 open import Relation.Binary.PropositionalEquality.Core using (_≡_)
@@ -28,11 +32,27 @@ open import Once.CCC.Machine.Flat using (module FlatMachine)
 
 module Once.LinCore.VCode.Shape.OwedArmLands (Mach : FrameSemantics) (bw : Base → ℕ) where
 
-open import Once.LinCore.Core.Syntax (fs-numerics Mach) using (One; Defs; LTm; Sig; sdom; scod; ⌜_⌝; toF)
+open import Once.LinCore.Core.Syntax (fs-numerics Mach) using (One; Defs; LTm; Sig; sdom; scod; ⌜_⌝; toF; Tm; LF∙; μt; lcata; owns; _⊗t_; shapeF; lentOn)
+open import Once.SourcePath using (SrcPath)
+open import Once.LinCore.Image.Machine (fs-numerics Mach) bw using (Codeᴵ; _⨾_; call; Key; BSig; _⊳_; kbody1; kbodyω; kfold; kbfold; kobs; kcopy; kfree; ktr1; ktrω; ktro; ktrc; ktrf)
+open BSig using (top; dom; cod)
+open import Once.LinCore.Image.Run (fs-numerics Mach) (fs-ffi Mach) bw using (Ret; StepI)
+open import Once.LinCore.Image.Configurations (fs-numerics Mach) bw using (_∣_; _∥_; Slots; Stk; _∷ˢ_; see)
+open import Once.LinCore.Image.HoldsImage (fs-numerics Mach) (fs-ffi Mach) bw using (InvI)
+open import Once.LinCore.Image.PlainRuns (fs-numerics Mach) (fs-ffi Mach) bw using (Plain)
+open import Once.LinCore.VCode.Syntax (fs-numerics Mach) using (module Machine; module Step)
+open import Once.LinCore.VCode.Compile.Lower (fs-numerics Mach) bw using (recOn)
+open import Once.LinCore.VCode.Sim.Base.WhichCall (fs-numerics Mach) (fs-ffi Mach) bw using (ArmKey; store-key; tree-key; rec-key; NonRec)
+open import Once.LinCore.VCode.Arm.Recursion.Step (fs-numerics Mach) (fs-ffi Mach) bw using (RecOut)
+open import Once.LinCore.VCode.Arm.Recursion.Words (fs-numerics Mach) (fs-ffi Mach) bw using (rec-words)
+import Once.LinCore.VCode.Sim.Relation
+import Once.LinCore.VCode.Sim.Base.Relation
+import Once.LinCore.VCode.Sim.Base.Recursion
+import Once.LinCore.VCode.Trace.Residue
 open import Once.LinCore.Core.Meaning (fs-numerics Mach) (fs-ffi Mach) using (opF)
-open import Once.LinCore.Image.Universe (fs-numerics Mach) bw using (module Univ; module Program)
+open import Once.LinCore.Image.Universe (fs-numerics Mach) bw using (module Univ; module Program; module In)
 open import Once.LinCore.Core.Values (fs-numerics Mach) bw using (MV; mvF)
-open import Once.LinCore.Events.Semantics (fs-numerics Mach) (fs-ffi Mach) bw using (er; OpPath; halted)
+open import Once.LinCore.Events.Semantics (fs-numerics Mach) (fs-ffi Mach) bw using (er; OpPath; halted; Run; gives; cnt; ios)
 open import Once.LinCore.Events.Total (fs-numerics Mach) (fs-ffi Mach) bw using (WTr)
 open import Once.LinCore.Machine.OpStep (fs-numerics Mach) (fs-ffi Mach) bw using (module Agree; evsOf)
 open import Once.LinCore.Machine.Literals Mach bw using (ldConst; wordOf)
@@ -53,16 +73,82 @@ module Lands {Γ} (ds : Defs Γ) (f : LTm Γ One One) (k : ℕ) (ro : RegOps) (�
                    → ∀ fs → LocState.ev-log (FlatMachine.FlatState.floc {Mach} fs) ≡ L
                    → Agree.OpHalt {Mach} (Program.U ds f) wordOf s x (evsOf tp) fs)
              (entry-frame : FrameSemantics.Frame Mach) (entry-regs : Registers Mach) (image : AbstractTrace) where
-  -- ★★ what the loops not yet proved owe, where a key IS its own loop (`Shape.NoArm` fails)
+  private
+    module VR = Once.LinCore.VCode.Sim.Relation.R (fs-numerics Mach) (fs-ffi Mach) bw {Mach} ds f ldConst (Once.LinCore.VCode.Apex.Instance.I.fr Mach bw ds f k ro entry-frame entry-regs image) wordOf
+    module BR = Once.LinCore.VCode.Sim.Base.Relation.BR (fs-numerics Mach) (fs-ffi Mach) bw {Mach} ds f ldConst (Once.LinCore.VCode.Apex.Instance.I.fr Mach bw ds f k ro entry-frame entry-regs image) wordOf
+    module MM = Machine {Mach} {ℕ} Data.Nat._≟_ ldConst (Once.LinCore.VCode.Apex.Instance.I.fr Mach bw ds f k ro entry-frame entry-regs image)
+    module SM = Step {Mach} {ℕ} Data.Nat._≟_ ldConst
+    module TR = Once.LinCore.VCode.Trace.Residue.VR (fs-numerics Mach) {Mach} ldConst (Once.LinCore.VCode.Apex.Instance.I.fr Mach bw ds f k ro entry-frame entry-regs image) (Once.LinCore.VCode.Apex.Instance.I.Pv Mach bw ds f k ro entry-frame entry-regs image)
+    U = Program.U ds f
+
+  -- ★★ what the loops not yet proved owe: a call of an arm key other than the recursion's lands
   postulate
-    arm-lands-owed : ¬ Once.LinCore.VCode.Shape.NoArm.NoArm (fs-numerics Mach) (fs-ffi Mach) bw (Program.U ds f) → Once.LinCore.VCode.Sim.Base.Assembly.BB.ArmLands (fs-numerics Mach) (fs-ffi Mach) bw {Mach} ds f ldConst (Once.LinCore.VCode.Apex.Instance.I.fr Mach bw ds f k ro entry-frame entry-regs image) wordOf ι (λ {s} {x} {y₀} {tp} {L} {L′} → o-op {s} {x} {y₀} {tp} {L} {L′}) (λ {s} {x} {tp} {L} {L′} → o-opend {s} {x} {tp} {L} {L′}) (Once.LinCore.VCode.Apex.Instance.I.Pv Mach bw ds f k ro entry-frame entry-regs image) (Once.LinCore.VCode.Apex.Instance.I.m₀ Mach bw ds f k ro entry-frame entry-regs image) (Once.LinCore.VCode.Apex.Instance.I.fP Mach bw ds f k ro entry-frame entry-regs image) (Once.LinCore.VCode.Apex.Instance.I.fL Mach bw ds f k ro entry-frame entry-regs image)
+    arm-lands-owed : ∀ {σ′ : BSig} {Es S U′} {κ : Key σ′} {kc : Codeᴵ (top σ′ ⊳ Es ∣ cod σ′ ∷ S) U′} {r : Ret U′ VR.T₀}
+                       {es : Slots (top σ′ ⊳ Es)} {a : MV (dom σ′)} {os : Stk S} {n σ h k₀}
+                   → (ak : ArmKey κ) → NonRec ak → InvI (es ∥ a ∷ˢ os) r n h → In.CIn U (call κ ⨾ kc) → BR.BaseR (call κ ⨾ kc) r (es ∥ a ∷ˢ os) n σ k₀
+                   → BR.L.Land (Once.LinCore.VCode.Apex.Instance.I.Pv Mach bw ds f k ro entry-frame entry-regs image) (StepI.i-call {κ = κ} {k = kc} {r = r} {es = es} {a = a} {os = os} {n = n}) σ k₀
+
+  -- ★★ (arm 2 B, R3–R4) what the tree recursion's call owes, at a fold the recursion takes (`recOn`): the core runs the
+  -- fold (R3), the machine's call computes any such run's value (R4); a lent fold's landing whole. (R2, its answer
+  -- holds no cell: `Arm.Recursion.Words.rec-words`.)
+  postulate
+    rec-run-owed : ∀ {Γ′} {ds′ : Defs Γ′} {F E A} {pa : SrcPath} {alg : Tm Γ′ E (LF∙ F A) A}
+                 → recOn (kfold {at = pa} ds′ F alg) ≡ true → ∀ e v n → RecOut ds′ pa alg e v n
+    rec-call-owed : ∀ {Γ′} {ds′ : Defs Γ′} {F E Es S U′ A} {pa : SrcPath} {alg : Tm Γ′ E (LF∙ F A) A}
+                      {kc : Codeᴵ (E ∷ Es ∣ A ∷ S) U′} {r : Ret U′ VR.T₀}
+                      {es : Slots (E ∷ Es)} {v : MV (μt F)} {os : Stk S} {n σ}
+                  → recOn (kfold {at = pa} ds′ F alg) ≡ true
+                  → (V : VR.VRelated (call (kfold {at = pa} ds′ F alg) ⨾ kc) r (es ∥ v ∷ˢ os) n σ)
+                  → ∀ {w n₁ t₁} (run : Run ds′ (lcata F {at = pa} owns alg) (see es) v n (gives w n₁) t₁) → Plain run → ios t₁ ≡ []
+                  → ∀ n″ → Σ ℕ λ N → Σ MM.VState λ σ′ → MM.stepsS (Once.LinCore.VCode.Apex.Instance.I.Pv Mach bw ds f k ro entry-frame entry-regs image) N σ ≡ σ′
+                     × Σ (VR.VRelated kc r (es ∥ w ∷ˢ os) n″ σ′) (λ W → VR.VRelated.v-θ W ≡ VR.VRelated.v-θ V)
+                     × LocState.ev-log (SM.Mem.loc (MM.VState.vmem σ′)) ≡ LocState.ev-log (SM.Mem.loc (MM.VState.vmem σ))
+                     × VR.FrameKeep σ σ′
+                     × TR.Tr N σ
+    rec-lent-owed : ∀ {Γ′} {ds′ : Defs Γ′} {F E Es S U′ A} {pa : SrcPath} {p : lentOn ≡ true}
+                      {alg : Tm Γ′ (LF∙ F (μt F) ⊗t E) (LF∙ (shapeF F) A) A}
+                      {kc : Codeᴵ ((μt F ⊗t E) ∷ Es ∣ A ∷ S) U′} {r : Ret U′ VR.T₀}
+                      {es : Slots ((μt F ⊗t E) ∷ Es)} {a : MV One} {os : Stk S} {n σ h k₀}
+                  → recOn (kbfold {at = pa} ds′ F p alg) ≡ true
+                  → InvI (es ∥ a ∷ˢ os) r n h → In.CIn U (call (kbfold {at = pa} ds′ F p alg) ⨾ kc)
+                  → BR.BaseR (call (kbfold {at = pa} ds′ F p alg) ⨾ kc) r (es ∥ a ∷ˢ os) n σ k₀
+                  → BR.L.Land (Once.LinCore.VCode.Apex.Instance.I.Pv Mach bw ds f k ro entry-frame entry-regs image) (StepI.i-call {κ = kbfold {at = pa} ds′ F p alg} {k = kc} {r = r} {es = es} {a = a} {os = os} {n = n}) σ k₀
 
   private
+    open Once.LinCore.VCode.Sim.Base.Recursion.SR (fs-numerics Mach) (fs-ffi Mach) bw {Mach} ds f ldConst (Once.LinCore.VCode.Apex.Instance.I.fr Mach bw ds f k ro entry-frame entry-regs image) wordOf (Once.LinCore.VCode.Apex.Instance.I.Pv Mach bw ds f k ro entry-frame entry-regs image) using (land-rec)
+
+    -- the recursion's: an owned fold's from R2–R4, a lent fold's owed whole; no other key is taken
+    rec-lands : ∀ {σ′ : BSig} {Es S U′} {κ : Key σ′} {kc : Codeᴵ (top σ′ ⊳ Es ∣ cod σ′ ∷ S) U′} {r : Ret U′ VR.T₀}
+                  {es : Slots (top σ′ ⊳ Es)} {a : MV (dom σ′)} {os : Stk S} {n σ h k₀}
+              → recOn κ ≡ true → InvI (es ∥ a ∷ˢ os) r n h → In.CIn U (call κ ⨾ kc) → BR.BaseR (call κ ⨾ kc) r (es ∥ a ∷ˢ os) n σ k₀
+              → BR.L.Land (Once.LinCore.VCode.Apex.Instance.I.Pv Mach bw ds f k ro entry-frame entry-regs image) (StepI.i-call {κ = κ} {k = kc} {r = r} {es = es} {a = a} {os = os} {n = n}) σ k₀
+    rec-lands {κ = kfold {at = pa} ds′ F alg} {es = es} {a = v} {n = n} e inv C b =
+      land-rec StepI.i-call inv C b (rec-words {ds′ = ds′} {F = F} {pa = pa} {alg = alg} e)
+               (rec-run-owed {ds′ = ds′} {F = F} {pa = pa} {alg = alg} e (see es) v n)
+               (λ V → rec-call-owed {ds′ = ds′} {F = F} {pa = pa} {alg = alg} e V)
+    rec-lands {κ = kbfold {at = pa} ds′ F p alg} e inv C b = rec-lent-owed {ds′ = ds′} {F = F} {pa = pa} {p = p} {alg = alg} e inv C b
+    rec-lands {κ = kbody1 _ _ _} () inv C b
+    rec-lands {κ = kbodyω _ _ _} () inv C b
+    rec-lands {κ = kobs _ _ _}   () inv C b
+    rec-lands {κ = kcopy _}      () inv C b
+    rec-lands {κ = kfree _}      () inv C b
+    rec-lands {κ = ktr1 _ _ _}   () inv C b
+    rec-lands {κ = ktrω _ _ _}   () inv C b
+    rec-lands {κ = ktro _ _ _}   () inv C b
+    rec-lands {κ = ktrc _ _}     () inv C b
+    rec-lands {κ = ktrf _ _}     () inv C b
+
+    by-key : Once.LinCore.VCode.Sim.Base.Assembly.BB.ArmLands (fs-numerics Mach) (fs-ffi Mach) bw {Mach} ds f ldConst (Once.LinCore.VCode.Apex.Instance.I.fr Mach bw ds f k ro entry-frame entry-regs image) wordOf ι (λ {s} {x} {y₀} {tp} {L} {L′} → o-op {s} {x} {y₀} {tp} {L} {L′}) (λ {s} {x} {tp} {L} {L′} → o-opend {s} {x} {tp} {L} {L′}) (Once.LinCore.VCode.Apex.Instance.I.Pv Mach bw ds f k ro entry-frame entry-regs image) (Once.LinCore.VCode.Apex.Instance.I.m₀ Mach bw ds f k ro entry-frame entry-regs image) (Once.LinCore.VCode.Apex.Instance.I.fP Mach bw ds f k ro entry-frame entry-regs image) (Once.LinCore.VCode.Apex.Instance.I.fL Mach bw ds f k ro entry-frame entry-regs image)
+    by-key (rec-key e)     inv C b = rec-lands e inv C b
+    by-key (store-key q)   inv C b = arm-lands-owed (store-key q) tt inv C b
+    by-key (tree-key q)    inv C b = arm-lands-owed (tree-key q) tt inv C b
+
     -- (the narrowing) with no arm key, a call of one is never made: its key is the universe's (`CIn`)
     byArm : Dec (Once.LinCore.VCode.Shape.NoArm.NoArm (fs-numerics Mach) (fs-ffi Mach) bw (Program.U ds f)) → Once.LinCore.VCode.Sim.Base.Assembly.BB.ArmLands (fs-numerics Mach) (fs-ffi Mach) bw {Mach} ds f ldConst (Once.LinCore.VCode.Apex.Instance.I.fr Mach bw ds f k ro entry-frame entry-regs image) wordOf ι (λ {s} {x} {y₀} {tp} {L} {L′} → o-op {s} {x} {y₀} {tp} {L} {L′}) (λ {s} {x} {tp} {L} {L′} → o-opend {s} {x} {tp} {L} {L′}) (Once.LinCore.VCode.Apex.Instance.I.Pv Mach bw ds f k ro entry-frame entry-regs image) (Once.LinCore.VCode.Apex.Instance.I.m₀ Mach bw ds f k ro entry-frame entry-regs image) (Once.LinCore.VCode.Apex.Instance.I.fP Mach bw ds f k ro entry-frame entry-regs image) (Once.LinCore.VCode.Apex.Instance.I.fL Mach bw ds f k ro entry-frame entry-regs image)
     byArm (yes na) a _ c _ = ⊥-elim (Once.LinCore.VCode.Shape.NoArm.no-arm (fs-numerics Mach) (fs-ffi Mach) bw {Program.U ds f} na (proj₁ c) a)
-    byArm (no ¬na) = arm-lands-owed ¬na
+    byArm (no ¬na) = by-key
 
-  -- ★ the calls of arm keys land: proved for a program with none (list-sum), owed for the others
+  -- ★ the calls of arm keys land: proved for a program with none (list-sum), the recursion's from R2–R4, owed for
+  -- the others
   arm-lands : Once.LinCore.VCode.Sim.Base.Assembly.BB.ArmLands (fs-numerics Mach) (fs-ffi Mach) bw {Mach} ds f ldConst (Once.LinCore.VCode.Apex.Instance.I.fr Mach bw ds f k ro entry-frame entry-regs image) wordOf ι (λ {s} {x} {y₀} {tp} {L} {L′} → o-op {s} {x} {y₀} {tp} {L} {L′}) (λ {s} {x} {tp} {L} {L′} → o-opend {s} {x} {tp} {L} {L′}) (Once.LinCore.VCode.Apex.Instance.I.Pv Mach bw ds f k ro entry-frame entry-regs image) (Once.LinCore.VCode.Apex.Instance.I.m₀ Mach bw ds f k ro entry-frame entry-regs image) (Once.LinCore.VCode.Apex.Instance.I.fP Mach bw ds f k ro entry-frame entry-regs image) (Once.LinCore.VCode.Apex.Instance.I.fL Mach bw ds f k ro entry-frame entry-regs image)
   arm-lands = byArm (Once.LinCore.VCode.Shape.NoArm.noArm? (fs-numerics Mach) (fs-ffi Mach) bw (Program.U ds f))

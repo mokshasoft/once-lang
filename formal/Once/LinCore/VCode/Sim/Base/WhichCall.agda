@@ -23,6 +23,7 @@ open import Data.Maybe.Base using (Maybe; just; nothing)
 open import Data.Product.Base using (_×_; _,_)
 open import Data.Sum.Base using (_⊎_; inj₁; inj₂)
 open import Data.Empty using (⊥; ⊥-elim)
+import Data.Unit
 open import Function.Base using (case_of_)
 open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; trans)
 open import Once.Spec.Numerics using (TargetNum)
@@ -119,6 +120,12 @@ data ArmKey : ∀ {σ : BSig} → Key σ → Set where
   store-key : ∀ {σ : BSig} {κ : Key σ} {m} → verdictOf κ ≡ just (store-map m) → ArmKey κ
   rec-key   : ∀ {σ : BSig} {κ : Key σ} → recOn κ ≡ true → ArmKey κ
   tree-key  : ∀ {F pq} → treeOf F ≡ just pq → ArmKey (kfree (μt F))
+
+-- (arm 2 B) an arm key other than the recursion's: what `Shape.OwedArmLands.arm-lands-owed` still covers
+NonRec : ∀ {σ : BSig} {κ : Key σ} → ArmKey κ → Set
+NonRec (store-key _) = Data.Unit.⊤
+NonRec (tree-key _)  = Data.Unit.⊤
+NonRec (rec-key _)   = ⊥
 
 NotArm : ∀ {σ : BSig} → Key σ → Set
 NotArm κ = ArmKey κ → ⊥
