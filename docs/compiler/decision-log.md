@@ -32636,3 +32636,14 @@ need no recheck.
 - `Slots.SlotsOf`: the slot view without the machine, shared by `View` and `NodeVal`.
 
 No codegen change; no Spec change. Checks: `make agda` on Slots and NodeVal, rc=0.
+
+### D865 — plan 0.159 arm 2 B, R4c: the node body's machine steps
+
+`Arm/Recursion/BodyBase`:
+- `room-step`: the room check (`vroom`) changes nothing.
+- `freeOne`: the node's one cell freed (`vfreec x x wC`, a chain of one, whose link is not read).
+- `freed-trans`: two frees compose into one free of both lists.
+- `freed-same`: a free is one of a set of cells. The body frees child 0's cells, then the node's, then child 1's, while
+  `tids` lists the node's first.
+
+No codegen change; no Spec change. Checks: `make agda` on BodyBase, rc=0.
