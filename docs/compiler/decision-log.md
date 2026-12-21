@@ -32888,3 +32888,31 @@ Perf, recorded in the agda-perf notes: a parameterised `module X = M args` copie
 into the interface. `open M args using (…)` and direct calls took the module from 150 s to 45 s.
 
 No codegen change; no Spec change. Checks: `make agda` on Body2Fld (34 s), Body2Val (25 s), Body2S0C (45 s), rc=0.
+
+### D878 — plan 0.159 arm 2 B: D822's nil fold needs the integers to be words (`Worded`)
+
+**Found while assembling child 0's nil path.** `Fold0.nilOf-mt`, the proof of D822's nil fold (`x + 0 = x`, the
+hand's form), asks `RS`: every integer symbol is a word (`Range.InR`, `norm u ≡ u`).
+- In tgb this matters: child 0's nil path folds `0*0 + v` to `v`, with `v` a raw field of the tree.
+- Nothing states the fact today. `⟦ int ⟧b` is `ℕ`, a machine word is `SV-Lit fits-int n`, and nothing bounds `n`.
+- The Spec says it (`Once.Spec.Word`: the carrier is a word), and the semantics keeps it:
+  - literals are `fromℤ`;
+  - pure ops are word ops (`primSem`, `block-semP`);
+  - the world's answers are read `atTarget` (D397, `DenotTrace.sigOpSemT`).
+- So the fold is sound, and the proof needs this invariant written down.
+
+**Decision.** This is no Spec change; it formalises what the Spec says.
+- **The arm.** New `Arm/Recursion/NodeRange` (pure): `Worded v` says every integer `v` holds is a word, in cells and
+  closures too. From a worded tree:
+  - each node's answer is a word (`ans-rv`/`kids-rv`/`sym-w`, by the tree's induction through the layer), since the
+    normal forms are the word ops' (`rngE z`, `rngE c`, decided);
+  - the layer's symbols are words (`rs-node`): `nilOf-mt`'s `RS`.
+
+  The node theorem takes `Worded` of its tree as a premise; the children's follows.
+- **The supply (to do, on B's path).** At the fold's call (`rec-own`) the tree comes from the image's configuration.
+  The invariant "every integer a configuration holds is a word" is to be built as D471's `Image.Sized` was:
+  - a pointwise predicate;
+  - kept by each `StepI` (moves, views, calls; a primitive's answer a word, by `opF`'s cases above);
+  - added beside `InvI` without changing it.
+
+No codegen change; no Spec change. Checks: `make agda` on NodeRange (16 s), rc=0.
