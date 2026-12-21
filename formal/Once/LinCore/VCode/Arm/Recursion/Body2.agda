@@ -172,6 +172,46 @@ module B2 {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
       x<sym : ∀ k → x < TR.sym + k
       x<sym k = Data.Nat.Properties.≤-trans (Data.Nat.Properties.n≤1+n (suc x)) (Data.Nat.Properties.m≤m+n TR.sym k)
 
+      -- ★ child 0's call path's words: their preconditions, from the pointer at `x` and child 0's answer at `sym + a₀`
+      module PreC (ci : Id) (fw : ℕ → W) (FA : List ℕ) (ss : Syms) (Rd : ℕ → Set) where
+        module Wd = SLM.Ld.Words true x wC 1 (i ∷ l ∷ []) g nils nodes TR.sym ci fw FA lok (λ {s} {x} {y₀} → oV {s} {x} {y₀}) ss [] Rd
+
+        private
+          just-inj : ∀ {X : Set} {a b : X} → just a ≡ just b → a ≡ b
+          just-inj refl = refl
+
+        preCall : ∀ (e : Env) m aw → e x ≡ just (cellPtr ci) → e (TR.sym + TR.a₀) ≡ just aw
+                → (∀ {b h} → (TR.a₀ , (b , h)) ∈ ss → wordOf h ≡ aw)
+                → (∀ {k} → Rd k → (k Data.Nat.<ᵇ TR.a₀) ≡ false → k ≡ TR.a₀)
+                → (∀ {k b h} → (k , (b , h)) ∈ ss → Rd k → (k Data.Nat.<ᵇ TR.a₀) ≡ true → (fw k ≡ wordOf h) × (k ∈ FA))
+                → (∀ {j′} → j′ ∈ FA → j′ < wC)
+                → (∀ {j′} → j′ ∈ FA → LocState.heapMem (Mem.loc m) (cellLoc ci (cellOff wC j′)) ≡ just (fw j′))
+                → LocState.halted (Mem.loc m) ≡ false
+                → Wd.WPre e m (TR.sym + TR.b₀) []
+        preCall e m aw ex ea kidA rd0 symF faL cwm h = record
+          { hf = λ ()
+          ; hFA = Data.List.Relation.Unary.All.[]
+          ; sym-f = symF
+          ; sym-n = symN
+          ; bel = bel-env TR.sym [] (TR.sym + TR.b₀) (Data.Nat.Properties.+-monoʳ-≤ TR.sym (Data.Nat.Properties.m≤m+n TR.a₀ 2)) Data.Nat.Properties.≤-refl
+                    Data.List.Relation.Unary.All.[]
+          ; fbb = λ jm → Data.Nat.Properties.+-monoʳ-< TR.sym (Data.Nat.Properties.<-≤-trans (faL jm) (Data.Nat.Properties.m≤m+n TR.a₀ 2))
+          ; ptr = ex
+          ; xnf = λ {j′} _ q′ → Data.Nat.Properties.<-irrefl q′ (x<sym j′)
+          ; xlt = x<sym TR.b₀
+          ; cw = cwm
+          ; hlt = h }
+          where
+            symN : ∀ {k b h′ n′} → (k , (b , h′)) ∈ ss → Rd k → (k Data.Nat.<ᵇ TR.a₀) ≡ false → TR.env TR.sym [] k ≡ just n′
+                 → (e n′ ≡ just (wordOf h′)) × Wd.NFa n′
+            symN {k} {b} {h′} {n′} mk rk kf en =
+              let ka = rd0 rk kf
+                  ea′ = env-mid TR.sym [] TR.a₀ (ltb-irr TR.a₀) (ltb-2 TR.a₀)
+                  en′ = just-inj (trans (sym (subst (λ k′ → TR.env TR.sym [] k′ ≡ just n′) ka en)) ea′)
+              in subst (λ n″ → (e n″ ≡ just (wordOf h′)) × Wd.NFa n″) (sym en′)
+                   ( trans ea (cong just (sym (kidA (subst (λ k′ → (k′ , (b , h′)) ∈ ss) ka mk))))
+                   , λ {j′} jm q′ → Data.Nat.Properties.<-irrefl (sym (Data.Nat.Properties.+-cancelˡ-≡ TR.sym _ _ q′)) (faL jm) )
+
       ------------------------------------------------------------------
       -- 3. ★ A field of the node: its word at its offset
       ------------------------------------------------------------------

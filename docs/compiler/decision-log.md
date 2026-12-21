@@ -32699,3 +32699,21 @@ No codegen change; no Spec change. Checks: `make agda` on Body2, rc=0.
 Body2J0 checks in 239 s, over the 60 s cap; it is split next (D869).
 
 No codegen change; no Spec change. Checks: `make agda` on Body2 and Body2J0, rc=0.
+
+### D869 — plan 0.159 arm 2 B, R4c: child 0's join under the module time cap
+
+D868's Body2J0 (239 s) is split three ways. Each module checks under 60 s.
+- `Body2.Code.PreC.preCall` (Body2, 29.5 s). The words' precondition (`WPre`) of a call path, from the pointer at `x`
+  and the child's answer at `sym + a₀`.
+- `Body2J0` (50 s). The nil path and the jump into the join (D868), and `AfterP.afterCall`: after child 0's call, the
+  pointer moved back from `f0`, the cuts' words with their moves, the jump into the join. It is proved over whatever
+  environment and memory the call leaves; its result is `AfterOut` (run, trace, pointer, words, `RO`).
+- `Body2C0` (49 s). `callRun0`: `ChildCall.callRun`, then `afterCall`, composed. `Freed` comes from `freed-trans`/`ro-freed`.
+
+Speed, found with `--profile=definitions` (a module's `.agdai` must be deleted first; `touch` does not force a recheck):
+- 138 s of D868's 235 were the trace's composition. It was `tr-+` with its implicit state and lengths left to
+  unification against two spellings of the post-call state.
+- Given explicitly (`tr-+ {N} {suc NK} {σ0}`, a typed `VResR` step), that came to 2 s. It is the D700 rule for traces as well
+  as runs: name the states, never leave Agda to unify across spellings.
+
+No codegen change; no Spec change. Checks: `make agda` on Body2, Body2J0, Body2C0, rc=0.
