@@ -11,7 +11,7 @@
 
 {-# OPTIONS --guardedness #-}
 
-open import Data.Nat.Base using (ℕ; zero; suc; _+_; _<_; _≤_; _⊔_)
+open import Data.Nat.Base using (ℕ; zero; suc; _+_; _*_; _<_; _≤_; _⊔_)
 import Data.Nat
 import Data.Nat.Properties
 open import Data.Bool.Base using (Bool; true; false; if_then_else_)
@@ -34,7 +34,7 @@ module Once.LinCore.VCode.Arm.Recursion.Body2 (fmt : TargetNum) (ans : FFIAnswer
 open import Once.LinCore.Core.Syntax fmt using (Defs; Tm; LF; LF∙; LTy; μt; Bt; Kone; _⊕f_)
 open import Once.SourcePath using (SrcPath)
 open import Once.LinCore.Image.Universe fmt bw using (Univ; cty)
-open import Once.LinCore.Core.Values fmt bw using (MV; Id; mmu; minl; minr; mone; wsz)
+open import Once.LinCore.Core.Values fmt bw using (MV; Id; mmu; minl; minr; mone; wsz; serial)
 open import Once.LinCore.CoreOpt.Normalise fmt using (SV)
 open import Once.LinCore.Words fmt ans bw using (module Rel)
 open import Once.LinCore.VCode.Syntax fmt using (VFun; module VFun; VBlock; vblock; VCode; VIns; _⨾_; vld; brt; vroom; jmp; module Machine; module Step)
@@ -57,6 +57,12 @@ import Once.LinCore.VCode.Arm.Recursion.Slots
 import Once.LinCore.VCode.Arm.Recursion.Sunk
 import Once.LinCore.VCode.Arm.Recursion.Join
 import Once.LinCore.VCode.Arm.Recursion.Expr
+import Once.LinCore.VCode.Arm.Recursion.ChildCall
+import Once.LinCore.VCode.Arm.Recursion.FoldFun
+import Data.Bool.Base
+import Data.List.Properties
+import Data.List.Relation.Unary.All
+import Data.List.Relation.Unary.Any
 import Once.LinCore.VCode.Sim.Names
 import Data.Maybe.Base
 import Data.Unit
@@ -70,14 +76,14 @@ module B2 {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
   open Machine {FS} {ℕ} Data.Nat._≟_ ldConst fr using (VState; vstate; stepS; stepsS; Susp)
   open VRelW {FS} U wordOf using (VV; Rd; θR; hpR; alR; LiveB; place; vcons; vnil; vmuC)
   open Once.LinCore.VCode.Machine.LoadCell.L fmt ans bw {FS} U ncty wordOf ldConst fr Pv using (ld-step; ldM; LitOK)
-  open Once.LinCore.VCode.Arm.Recursion.Expr.EX fmt ans bw {FS} U ncty wordOf ldConst fr Pv using (OpC; plainE)
+  open Once.LinCore.VCode.Arm.Recursion.Expr.EX fmt ans bw {FS} U ncty wordOf ldConst fr Pv using (OpC; plainE; BelowE)
   module SLM = Once.LinCore.VCode.Arm.Recursion.Sunk.SL fmt ans bw {FS} U ncty wordOf ldConst fr Pv
   module JNM = Once.LinCore.VCode.Arm.Recursion.Join.JN fmt ans bw {FS} U ncty wordOf ldConst fr Pv
   open SLM using (RO; VWs; ro-kept; ro-hlt; ro-trans; ro-ld)
-  open Once.LinCore.VCode.Arm.Monoid.Loop.L fmt ans bw {FS} U ncty wordOf ldConst fr Pv using (Freed; module Freed; brt-step; jump-eq; jmp-step; step+; freed-nil)
+  open Once.LinCore.VCode.Arm.Monoid.Loop.L fmt ans bw {FS} U ncty wordOf ldConst fr Pv using (Freed; module Freed; Cells; serials; brt-step; jump-eq; jmp-step; mov-step; step+; freed-nil)
   open Once.LinCore.VCode.Trace.Residue.VR fmt {FS} ldConst fr Pv using (Tr; tr-0; tr-step; tr-+; tr-1; steps-+)
-  open Once.LinCore.VCode.Arm.Recursion.NodeRun.NR fmt ans bw {FS} U ncty wordOf ldConst fr Pv using (SK; cur)
-  open Once.LinCore.VCode.Arm.Recursion.BodyBase.BB fmt ans bw {FS} U ncty wordOf ldConst fr Pv using (room-step)
+  open Once.LinCore.VCode.Arm.Recursion.NodeRun.NR fmt ans bw {FS} U ncty wordOf ldConst fr Pv using (SK; cur; sk-trans; GAtS)
+  open Once.LinCore.VCode.Arm.Recursion.BodyBase.BB fmt ans bw {FS} U ncty wordOf ldConst fr Pv using (room-step; freed-trans)
 
   module _ {G : LF} where
     T : Set
@@ -114,12 +120,57 @@ module B2 {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
     -- 2. ★ The code: the node function at two children, owned, one answer word
     ------------------------------------------------------------------
 
-    module Code (fG : Flat G) (g : CanonicalName) (x i l : ℕ) (nils nodes : List SV) (lok : LitOK) (oV : OpC) where
+    module Code (fG : Flat G) {Γ′} (ds′ : Defs Γ′) {E : LTy} (pa : SrcPath) (alg : Tm Γ′ E (LF∙ (Kone ⊕f G) (Bt int)) (Bt int))
+                (I : RecInv ds′ (Kone ⊕f G) alg) (g : CanonicalName) (x i l : ℕ) (nils nodes : List SV) (lok : LitOK) (oV : OpC) where
       open TC {FS} U ncty wordOf ldConst fr Pv fG using (tids; wC)
       module N2 = NC U ncty true x wC 1 i l g nils nodes
       module TR = N2.TR
       open Lowering U ncty using (seqI; cellOff)
       open FlatMachine {FS} using (tag-test)
+      module CCm = Once.LinCore.VCode.Arm.Recursion.ChildCall.CC fmt ans bw {FS} U ncty wordOf ldConst fr Pv
+      open Once.LinCore.VCode.Arm.Recursion.FoldFun.FF fmt ans bw {FS} U ncty wordOf ldConst fr Pv using (ansW)
+
+      private
+        tb : ∀ {b} → b ≡ true → Data.Bool.Base.T b
+        tb refl = Data.Unit.tt
+
+        ltb : ∀ {m n} → (m Data.Nat.<ᵇ n) ≡ true → m < n
+        ltb {m} {n} q = Data.Nat.Properties.<ᵇ⇒< m n (tb q)
+
+        held-in : ∀ hs j {n} → TR.heldAt hs j ≡ just n → n ∈ hs
+        held-in (h ∷ hs) zero    refl = Data.List.Relation.Unary.Any.here refl
+        held-in (h ∷ hs) (suc j) q    = Data.List.Relation.Unary.Any.there (held-in hs j q)
+
+      -- ★ the names an expression's symbols are read from: below `fr`
+      bel-env : ∀ fb hs fr → fb + TR.a₀ ≤ fr → TR.sym + TR.b₀ ≤ fr → All (_< fr) hs → BelowE (TR.env fb hs) fr
+      bel-env fb hs fr la lb ah {v} {n} q = by (v Data.Nat.<ᵇ TR.a₀) refl q
+        where
+          by : ∀ t → (v Data.Nat.<ᵇ TR.a₀) ≡ t
+             → (if t then just (fb + v) else (if v Data.Nat.<ᵇ TR.b₀ then just (TR.sym + v) else TR.heldAt hs (v Data.Nat.∸ TR.b₀))) ≡ just n → n < fr
+          by true  e refl = Data.Nat.Properties.<-≤-trans (Data.Nat.Properties.+-monoʳ-< fb (ltb e)) la
+          by false e q′ = by₂ (v Data.Nat.<ᵇ TR.b₀) refl q′
+            where
+              by₂ : ∀ t → (v Data.Nat.<ᵇ TR.b₀) ≡ t → (if t then just (TR.sym + v) else TR.heldAt hs (v Data.Nat.∸ TR.b₀)) ≡ just n → n < fr
+              by₂ true  e₂ refl = Data.Nat.Properties.<-≤-trans (Data.Nat.Properties.+-monoʳ-< TR.sym (ltb e₂)) lb
+              by₂ false e₂ q₂ = Data.List.Relation.Unary.All.lookup ah (held-in hs (v Data.Nat.∸ TR.b₀) q₂)
+
+      -- (a child's answer: between the fields and the held words, read from `sym`)
+      env-mid : ∀ fb hs k → (k Data.Nat.<ᵇ TR.a₀) ≡ false → (k Data.Nat.<ᵇ TR.b₀) ≡ true → TR.env fb hs k ≡ just (TR.sym + k)
+      env-mid fb hs k qa qb =
+        trans (cong (λ t → if t then just (fb + k) else (if k Data.Nat.<ᵇ TR.b₀ then just (TR.sym + k) else TR.heldAt hs (k Data.Nat.∸ TR.b₀))) qa)
+              (cong (λ t → if t then just (TR.sym + k) else TR.heldAt hs (k Data.Nat.∸ TR.b₀)) qb)
+
+      ltb-irr : ∀ n → (n Data.Nat.<ᵇ n) ≡ false
+      ltb-irr zero    = refl
+      ltb-irr (suc n) = ltb-irr n
+
+      ltb-2 : ∀ n → (n Data.Nat.<ᵇ n + 2) ≡ true
+      ltb-2 zero    = refl
+      ltb-2 (suc n) = ltb-2 n
+
+      -- (`sym` is past the pointer)
+      x<sym : ∀ k → x < TR.sym + k
+      x<sym k = Data.Nat.Properties.≤-trans (Data.Nat.Properties.n≤1+n (suc x)) (Data.Nat.Properties.m≤m+n TR.sym k)
 
       ------------------------------------------------------------------
       -- 3. ★ A field of the node: its word at its offset
@@ -211,51 +262,3 @@ module B2 {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
 
         ro-sk : ∀ {c m m′} → RO m m′ → SK c m m′
         ro-sk (SLM.ro′ r l a) f k _ = cong (λ L → LocState.stackMem L f k) l
-
-        ----------------------------------------------------------------
-        -- 5. ★ Child 0's join, its nil path: the folded cuts' words moved to the join's names
-        ----------------------------------------------------------------
-
-        cut0 : List SV × List SV
-        cut0 = TR.cutsK false 0 (TR.b₀ + 0) (proj₂ TR.split) []
-
-        module J0 (e₀ : N2.J₀ ≡ just j₀) where
-          V : JNM.JoinV true x wC 1 (i ∷ l ∷ []) g nils nodes 0 [] [] (proj₁ cut0) (proj₂ cut0) (TR.sym + TR.b₀)
-                (proj₁ j₀) (proj₁ (proj₂ j₀)) (proj₁ (proj₂ (proj₂ j₀))) (proj₁ (proj₂ (proj₂ (proj₂ j₀)))) (proj₂ (proj₂ (proj₂ (proj₂ j₀))))
-          V = JNM.joinV true x wC 1 (i ∷ l ∷ []) g nils nodes 0 [] [] (proj₁ cut0) (proj₂ cut0) (TR.sym + TR.b₀) e₀
-          open JNM.JoinV V
-
-          -- the join's names
-          t0 : List ℕ
-          t0 = TR.joinN [] cN nN
-
-          module NilP (ci : Id) (fw : ℕ → W) (FA : List ℕ) (ss : Syms) (Rd : ℕ → Set) where
-            module P = JNM.Path true x wC 1 (i ∷ l ∷ []) g nils nodes frc ci fw FA lok (λ {s} {x} {y₀} → oV {s} {x} {y₀}) ss [] Rd
-            module Wd = SLM.Ld.Words true x wC 1 (i ∷ l ∷ []) g nils nodes frc ci fw FA lok (λ {s} {x} {y₀} → oV {s} {x} {y₀}) ss [] Rd
-
-            nilRun : ∀ stF xw avs (e : Env) m → Wd.WPre e m (frc + wC) [] → e x ≡ just xw
-                   → Mts ss (map (TR.nilOf 0) (proj₂ cut0)) avs → All (λ e → plainE e ≡ true) (map (TR.nilOf 0) (proj₂ cut0))
-                   → All (λ e → ∀ {j} → j ∈ Lowering.readsF U ncty e [] → Rd j) (map (TR.nilOf 0) (proj₂ cut0))
-                   → movOK t0 nN ≡ true → length t0 ≡ length nN → x Data.Nat.< frc + wC → ¬ (x ∈ t0)
-                   → AtJ (vstate frF blF (bodyAt 1) e m stF) (bodyAt 2) stF xw m [] t0 avs
-            nilRun stF xw avs e m Pr ex ds pes res ok lt xl xt = record
-              { N = P.WMOut.N O + 1
-              ; e′ = P.WMOut.e′ O
-              ; m′ = P.WMOut.m′ O
-              ; run = trans (cong (λ c → stepsS Pv (P.WMOut.N O + 1) (vstate frF blF c e m stF)) CD)
-                        (trans (steps-+ (P.WMOut.N O) 1 _) (trans (cong (stepsS Pv 1) (P.WMOut.run O)) JS))
-              ; tr = subst (λ c → Tr (P.WMOut.N O + 1) (vstate frF blF c e m stF)) (sym CD)
-                       (tr-+ {P.WMOut.N O} (P.WMOut.tr O) (subst (Tr 1) (sym (P.WMOut.run O)) (tr-1 (λ _ → Data.Unit.tt))))
-              ; ptr = trans (P.WMOut.keep O x xl (Wd.WPre.xnf Pr) xt) ex
-              ; ws = P.WMOut.ws O
-              ; get = P.WMOut.get O
-              ; vals = P.WMOut.vals O
-              ; fd = ro-freed (P.WMOut.ro O) (Wd.WPre.hlt Pr)
-              ; sk = ro-sk (P.WMOut.ro O) }
-              where
-                O = P.wmRun frF blF (jmp (TR.nextL 0) []) stF (map (TR.nilOf 0) (proj₂ cut0)) avs (frc + wC) t0 ds pes res eN Pr ok lt
-                CD : bodyAt 1 ≡ seqI (ncW ++ TR.moves′ t0 nN) (jmp (TR.nextL 0) [])
-                CD = cong (λ c → seqI c (jmp (TR.nextL 0) [])) enc
-                JS : stepsS Pv 1 (vstate frF blF (jmp (TR.nextL 0) []) (P.WMOut.e′ O) (P.WMOut.m′ O) stF)
-                     ≡ vstate frF blF (bodyAt 2) (P.WMOut.e′ O) (P.WMOut.m′ O) stF
-                JS = jmp-step frF blF stF 2 [] (P.WMOut.e′ O) (P.WMOut.m′ O) refl refl (trans (ro-hlt (P.WMOut.ro O)) (Wd.WPre.hlt Pr))

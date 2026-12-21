@@ -32678,3 +32678,24 @@ No codegen change; no Spec change. Checks: `make agda` on Join (over Sunk) and B
   `node-step-owed` is narrowed.
 
 No codegen change; no Spec change. Checks: `make agda` on Body2, rc=0.
+
+### D868 — plan 0.159 arm 2 B, R4c: child 0's join, its call path
+
+`Arm/Recursion/Body2J0`, split from `Body2`. `Body2` keeps the views, the entry, the field reads and `AtJ` (29 s).
+- `toJoin0`: the call path's jump into the join, through the nil block when the nil path has no code.
+- `callRun0`: child 0 a node. Its steps:
+  - its call block (`ChildCall.callRun`; the block is `callC`, `code0 = refl`);
+  - the pointer moved back from its popped name (`vmov x f0`);
+  - the cuts' words with their moves (`wmRun` over the call path's field base `sym`);
+  - the jump to block 2.
+
+  The words' preconditions come from the node: the field symbols (`symF`), child 0's answer at `sym + a₀` (`kidA`),
+  the node's cell kept by the child's frees (`nk`). The side conditions are decided facts of the concrete code
+  (`movOK`, the lengths, the reads, `sym + a₀ ≠ f0`, `x ∉ t0`).
+- Speed, the D700 rule again: `callRun`'s spelling of the state after the call meets this module's in one place,
+  `R0`, and `run`/`tr` are composed from it. Compared under `stepsS Pv (suc n)`, the two spellings made Agda run the
+  machine (past 600 s).
+
+Body2J0 checks in 239 s, over the 60 s cap; it is split next (D869).
+
+No codegen change; no Spec change. Checks: `make agda` on Body2 and Body2J0, rc=0.
