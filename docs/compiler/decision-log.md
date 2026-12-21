@@ -33073,3 +33073,18 @@ constructor pattern.
 The stage modules each copy `Body2.B2.Code` (`module C = …`), which grows every interface. Slimming them is next.
 
 No codegen change; no Spec change. Checks: `make agda` on Body2Node, rc=0.
+
+### D885 — Body2Node split for its check time (D884's module, 65–95 s)
+
+D884's `Body2Node` checked in 65 s at load 1.3 and 95 s at load 4, over the 60 s cap. About 40 % of that is
+deserialising its imports, the six stage modules' cone. Slimming the stage modules' `module C = Body2.B2.Code …`
+copies would not shrink their interfaces: Body2Node, which opens `Code … using (…)`, has the same interface size. Agda
+2.8 stores imported scopes in every interface.
+
+So the typing is split into three modules, each opening the previous one's `Run` with the same parameters:
+- `Body2Node`: `Gates2`, `Run`'s shared facts, part 0 (the entry and child 0);
+- `Body2NodeMid`: `RunM`, part 1 (the mid block and child 1);
+- `Body2NodeRet`: `RunR`, the answer, the composition and `result`.
+
+Checks (rc=0, under a load of 4–8.6 from another session): Body2Node 56 s, Body2NodeMid 58 s, Body2NodeRet 71 s
+(48 s at load 3.8 before part 1 moved out). To re-measure on a quiet machine.
