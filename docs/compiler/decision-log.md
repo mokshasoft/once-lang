@@ -33016,3 +33016,24 @@ under load 4); rc=0.
 
 No codegen change; no Spec change. Checks: `make agda` on NodeRange (17 s), Body2Mid (47 s, after `MidOut.ptr`),
 Body2S1C (51 s), Body2S1N (49 s); rc=0.
+
+### D883 — plan 0.159 arm 2 B, R4c (assembly A3): the answer, at a node (block 5 → `ret`)
+
+`Arm/Recursion/Body2Ret.stageR` gives `Body2J1.retRun` all its hypotheses at child 1's join, reached by either path.
+Its inputs are the join's `get`/`vals` at `t1`, `x`'s pointer and a live machine.
+
+**The `WPre` at `sym` over `rn₀ ++ t1`, with no field read.**
+- On the call path, the last child's call pops the held words into fresh names `fs₁` (`Lower.lastJ`). So at block 5
+  the held names `rn₀` may hold garbage there.
+- The rest therefore reads only child 1's cut symbols (from `b₀ + nR`). This is a code gate (`rdC`): what the rest
+  needs is cut into `t1` by the join.
+- Each such symbol is the join's word: `Body2.held-word` at `t1`, over `Body2Val.VC1`. It is found past the held
+  names (`held-++`, `sub-split`).
+- It is apart from the node's symbols (below `b₀`) and the held ones, which lie below `b₀ + length H`, with
+  `length H = length (proj₂ split) ≤ nR` (`lenH`; `mts-len`/`avs-len` over `Body2Val.VH`).
+
+**The rest's values:** `Body2Val.mts1`, the answer `avN`.
+
+**`GatesR`** (A1): `rdC`, `lenH`, `sym + b₀ ≤ frn`, the names below `frn`, plain expressions.
+
+No codegen change; no Spec change. Checks: `make agda` on Body2Ret (37 s), rc=0.
