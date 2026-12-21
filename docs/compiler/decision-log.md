@@ -32743,3 +32743,32 @@ Speed, a third form of the D700 rule:
 - With an abstract count (`CallOut.N`, `proj₁ TJ`) `stepsS` is stuck, so D868/D869 did not hit this.
 
 Body2M checks in 32 s. No codegen change; no Spec change. Checks: `make agda` on BodyBase and Body2M, rc=0.
+
+### D871 — plan 0.159 arm 2 B, R4c: child 1's join, both paths
+
+**`Body2J1`** (35 s), as child 0's (`Body2J0`), for the join `J₁`. Its held names: `rn₀` on the nil path, `fs₁ = freshL fr₁ |rn₀|` on the call's.
+- `nilRun1`: block 4 to 5.
+- `toJoin1`.
+- `AfterP1.afterCall1`: after the call, the cuts' words over the popped held names, to the join; its result is `AfterOut1`.
+
+**`Body2C1`** (52 s), `callRun1`: block 3 to 5.
+- `ChildCall.callRun` with `hs = rn₀`, `pl = false` (the word is already at `sym + l`, `by-env`), `fs = fs₁`, then `afterCall1`.
+- The words' precondition is built over the post-call environment:
+  - child 1's answer at `sym + a₀ + 1`;
+  - a held symbol's word in its fresh name.
+- The node's cell is freed, so these words read no field. That is decided on the code and is a hypothesis here
+  (`FA` empty, no `< a₀` reads).
+- Decided gates added: a call-path read below `b₀` is `a₀ + 1`; `sym + b₀ ≤ fr₁`.
+
+New shared lemmas:
+- `BodyBase.gets-sets-rev`: distinct names popped in reverse read back in order.
+- `BodyBase.freshL-u`: fresh names are distinct (stdlib `Unique`).
+- `Body2.Code.env-held`: a symbol ≥ b₀ names a held name.
+- `Body2.Code.gets-par`: names read to the same words agree position by position.
+- `ltb-1`, `ltb-1f`.
+
+These are not tree-general-specific: any arm with two or more children keeps words across a call this way.
+
+Speed: the run and the trace meet `callRun`'s state at `VState` (D870: `Rg`/`Tg`); every module is under 60 s.
+
+No codegen change; no Spec change. Checks: `make agda` on BodyBase, Body2, Body2J1, Body2C1, rc=0.

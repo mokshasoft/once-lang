@@ -20,7 +20,7 @@ open import Data.List.Membership.Propositional using (_∈_)
 open import Data.Maybe.Base using (Maybe; just; nothing)
 open import Data.Product.Base using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.Sum.Base using (_⊎_; inj₁; inj₂)
-open import Data.Empty using (⊥)
+open import Data.Empty using (⊥; ⊥-elim)
 open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; trans; cong; subst)
 open import Once.Spec.Numerics using (TargetNum)
 open import Once.IR.Semantics.Trace using (FFIAnswers)
@@ -73,6 +73,7 @@ module B2 {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
           (Pv : List (VFun ℕ)) where
   open Rel {FS} U wordOf using (W; At; cellPtr; cellLoc)
   open Step {FS} {ℕ} Data.Nat._≟_ ldConst using (Env; Mem; module Mem; set; gets)
+  module GN = Once.LinCore.VCode.Sim.Names.N fmt ans bw {FS} ldConst
   open Machine {FS} {ℕ} Data.Nat._≟_ ldConst fr using (VState; vstate; stepS; stepsS; Susp)
   open VRelW {FS} U wordOf using (VV; Rd; θR; hpR; alR; LiveB; place; vcons; vnil; vmuC)
   open Once.LinCore.VCode.Machine.LoadCell.L fmt ans bw {FS} U ncty wordOf ldConst fr Pv using (ld-step; ldM; LitOK)
@@ -167,6 +168,38 @@ module B2 {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
       ltb-2 : ∀ n → (n Data.Nat.<ᵇ n + 2) ≡ true
       ltb-2 zero    = refl
       ltb-2 (suc n) = ltb-2 n
+
+      ltb-1 : ∀ n → (n + 1 Data.Nat.<ᵇ n + 2) ≡ true
+      ltb-1 zero    = refl
+      ltb-1 (suc n) = ltb-1 n
+
+      ltb-1f : ∀ n → (n + 1 Data.Nat.<ᵇ n) ≡ false
+      ltb-1f zero    = refl
+      ltb-1f (suc n) = ltb-1f n
+
+      -- ★ a symbol past the children's answers names a held name
+      env-held : ∀ fb hs k → (k Data.Nat.<ᵇ TR.a₀) ≡ false → (k Data.Nat.<ᵇ TR.b₀) ≡ false → TR.env fb hs k ≡ TR.heldAt hs (k Data.Nat.∸ TR.b₀)
+      env-held fb hs k qa qb =
+        trans (cong (λ t → if t then just (fb + k) else (if k Data.Nat.<ᵇ TR.b₀ then just (TR.sym + k) else TR.heldAt hs (k Data.Nat.∸ TR.b₀))) qa)
+              (cong (λ t → if t then just (TR.sym + k) else TR.heldAt hs (k Data.Nat.∸ TR.b₀)) qb)
+
+      -- ★ names read to the same words, position by position: a held name's word is its original's
+      gets-par : ∀ (e e′ : Env) ns ms {ws} → gets e ns ≡ just ws → gets e′ ms ≡ just ws → ∀ j {m′} → TR.heldAt ms j ≡ just m′
+               → Σ ℕ λ n → (TR.heldAt ns j ≡ just n) × (e′ m′ ≡ e n)
+      gets-par e e′ ns       []        _  _   j ()
+      gets-par e e′ []       (m₁ ∷ ms) refl eg′ j hm = ⊥-elim (ab (proj₁ (proj₂ (proj₂ (GN.gets-∷ e′ m₁ ms eg′)))))
+        where
+          ab : ∀ {w : W} {ws′} → _≡_ {A = List W} [] (w ∷ ws′) → ⊥
+          ab ()
+      gets-par e e′ (n₁ ∷ ns) (m₁ ∷ ms) {ws} eg eg′ j hm = step (GN.gets-∷ e n₁ ns eg) (GN.gets-∷ e′ m₁ ms eg′) j hm
+        where
+          step : (Σ W λ w → Σ (List W) λ ws′ → ws ≡ w ∷ ws′ × e n₁ ≡ just w × gets e ns ≡ just ws′)
+               → (Σ W λ w → Σ (List W) λ ws′ → ws ≡ w ∷ ws′ × e′ m₁ ≡ just w × gets e′ ms ≡ just ws′)
+               → ∀ j {m′} → TR.heldAt (m₁ ∷ ms) j ≡ just m′ → Σ ℕ λ n → (TR.heldAt (n₁ ∷ ns) j ≡ just n) × (e′ m′ ≡ e n)
+          step (w , ws′ , q₁ , en , eg₁) (w₂ , ws₂ , q₂ , em , eg₂) zero    refl =
+            n₁ , refl , trans em (trans (cong just (sym (Data.List.Properties.∷-injectiveˡ (trans (sym q₁) q₂)))) (sym en))
+          step (w , ws′ , q₁ , en , eg₁) (w₂ , ws₂ , q₂ , em , eg₂) (suc j) hm′ =
+            gets-par e e′ ns ms eg₁ (subst (λ z → gets e′ ms ≡ just z) (sym (Data.List.Properties.∷-injectiveʳ (trans (sym q₁) q₂))) eg₂) j hm′
 
       -- (`sym` is past the pointer)
       x<sym : ∀ k → x < TR.sym + k

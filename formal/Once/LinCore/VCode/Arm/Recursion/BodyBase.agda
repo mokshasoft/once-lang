@@ -47,11 +47,18 @@ import Once.LinCore.VCode.Arm.Monoid.Loop
 import Once.LinCore.VCode.Machine.LoadCell
 import Once.CCC.Codegen.ChainFreeOk
 import Once.CCC.Codegen.AllocExpandRen
+import Once.LinCore.VCode.Sim.Names
+open import Data.List.Relation.Unary.Unique.Propositional using (Unique)
+import Data.List.Relation.Unary.AllPairs
+import Data.List.Relation.Unary.Unique.Propositional.Properties
+import Data.List.Base
+import Data.Maybe.Base
+import Relation.Binary.PropositionalEquality.Core
 
 module BB {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S) ∈ Univ.cts U) (wordOf : ∀ {b} → ⟦ b ⟧b → StoredValue FS)
           (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → ℕ) (Pv : List (VFun ℕ)) where
   open Rel {FS} U wordOf using (W; cellLoc; cellPtr; At)
-  open Step {FS} {ℕ} Data.Nat._≟_ ldConst using (Env; Mem; mem; module Mem; run; withI; withO)
+  open Step {FS} {ℕ} Data.Nat._≟_ ldConst using (Env; Mem; mem; module Mem; run; withI; withO; set; sets; gets)
   open Machine {FS} {ℕ} Data.Nat._≟_ ldConst fr using (vstate; stepS; stepsS)
   open Once.LinCore.VCode.Machine.LoadCell.L fmt ans bw {FS} U ncty wordOf ldConst fr Pv using (step-run)
   open Once.LinCore.VCode.Arm.Monoid.Loop.L fmt ans bw {FS} U ncty wordOf ldConst fr Pv
@@ -151,3 +158,31 @@ module BB {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
     where
       allSub : ∀ {P : ℕ → Set} → All P (serials js) → All P (serials is)
       allSub a = Data.List.Relation.Unary.All.tabulate (λ m → Data.List.Relation.Unary.All.lookup a (sup m))
+
+  ----------------------------------------------------------------------
+  -- ★ held words popped into distinct names read back (a call's `popsC (reverse fs)`)
+  ----------------------------------------------------------------------
+
+  gets-sets-rev : ∀ (e : Env) fs ws → Unique fs → length fs ≡ length ws → gets (sets e (Data.List.Base.reverse fs) (Data.List.Base.reverse ws)) fs ≡ just ws
+  gets-sets-rev e []       []       _ _ = refl
+  gets-sets-rev e []       (_ ∷ _)  _ ()
+  gets-sets-rev e (_ ∷ _)  []       _ ()
+  gets-sets-rev e (f ∷ fs) (w ∷ ws) (Data.List.Relation.Unary.AllPairs._∷_ f∉ u) eq =
+    subst (λ e″ → gets e″ (f ∷ fs) ≡ just (w ∷ ws)) (sym S)
+      (trans (cong (λ mw → Data.Maybe.Base.maybe′ (λ w′ → Data.Maybe.Base.maybe′ (λ ws′ → just (w′ ∷ ws′)) nothing (gets (set e′ f w) fs)) nothing mw) (set-hit e′ f w))
+             (cong (Data.Maybe.Base.maybe′ (λ ws′ → just (w ∷ ws′)) nothing)
+                   (trans (gets-cong e′ (set e′ f w) fs (Data.List.Relation.Unary.All.map (λ {n} ne → set-miss e′ f w n (λ q → ne (sym q))) f∉))
+                          (gets-sets-rev e fs ws u (Data.Nat.Properties.suc-injective eq)))))
+    where
+      open Once.LinCore.VCode.Sim.Names.N fmt ans bw {FS} ldConst using (set-hit; set-miss; gets-cong; sets-++)
+      e′ = sets e (Data.List.Base.reverse fs) (Data.List.Base.reverse ws)
+      lr : length (Data.List.Base.reverse fs) ≡ length (Data.List.Base.reverse ws)
+      lr = trans (Data.List.Properties.length-reverse fs) (trans (Data.Nat.Properties.suc-injective eq) (sym (Data.List.Properties.length-reverse ws)))
+      S : sets e (Data.List.Base.reverse (f ∷ fs)) (Data.List.Base.reverse (w ∷ ws)) ≡ set e′ f w
+      S = trans (Relation.Binary.PropositionalEquality.Core.cong₂ (sets e) (Data.List.Properties.unfold-reverse f fs) (Data.List.Properties.unfold-reverse w ws))
+                (sets-++ e (Data.List.Base.reverse fs) (f ∷ []) (Data.List.Base.reverse ws) (w ∷ []) lr)
+
+  -- (fresh names are distinct)
+  freshL-u : ∀ fr n → Unique (Data.List.Base.map (λ j → fr + j) (Data.List.Base.upTo n))
+  freshL-u fr n = Data.List.Relation.Unary.Unique.Propositional.Properties.map⁺ (Data.Nat.Properties.+-cancelˡ-≡ fr _ _)
+                    (Data.List.Relation.Unary.Unique.Propositional.Properties.upTo⁺ n)
