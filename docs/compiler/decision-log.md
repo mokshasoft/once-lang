@@ -32490,3 +32490,32 @@ is a word (`CV`, `bh-of`).
 proofs can name them. Their definitions are unchanged. Fold0's `rngE`/`∧₁`/`∧₂` move out of `F0` (they don't depend
 on `σ`). No codegen change; no Spec change. Checks: `make agda` on Lower, Fold0, Cut and Last, rc=0.
 
+### D858 — plan 0.159 arm 2 B, R4c: the caller's frames kept; an expression's run with its field loads sunk
+
+**`NodeRun`: the children's IH is stronger.** A child is called while words are pushed, and those words are popped
+after it returns. So the call must keep the caller's frames.
+- `SK c₀ m m′`: no frame changes except those deeper than `c₀` (`FrameSemantics._≺_`).
+- `GAtS t i p` is `GAt` with two changes:
+  - it holds for either call instruction (`callI t`: `vcall`, or `vcallt` with words pushed; `callI-step` is
+    `call-step` for both);
+  - it also concludes `SK (cur m₀) m₀ m′`.
+- `KidsIH` asks `GAtS true`. `Ind` takes a step to `∀ t → GAtS t`, and `g-run` drops `SK`.
+- `Call.step` proves the frame fact. `BodyAt` gains `SK (cur mE) mE m′`. The call's entry clears only the new frame
+  (`sk-enter`), and that frame is deeper than the caller's (`cur-enter`: `shift-≺`, then `shift-below`).
+- `OwedArmLands.node-step-owed` takes the new type.
+
+**`Arm/Recursion/Sunk`: an expression's run with its field loads sunk.** D822 sinks a node word's load to just before
+the first instruction that reads it (`TreeRecCode.sinkL`); leftover loads come after the code.
+- **The code split.** `sink-split`: `TR.sinkL (map ldF ls) is = skI ls is ++ map ldF (rsI ls is)`. `skI`/`rsI`
+  distribute over `++`, and `filterᵇ-∷` lets the proofs step `filterᵇ`.
+- **The pending run.** `xrunP` is `Expr.xrun` with the loads pending:
+  - an op runs the pending fields among its operands (`ld-run`), then the op (`opXP`);
+  - an operand's name holds its word, or is field `j`'s, whose word is `fw j` (`PG`);
+  - a field is loaded once it is not pending (`LdOK`);
+  - the start state is `Pre`;
+  - only the memory's registers change (`RO`, which gives `Kept` and the stack unchanged).
+- **`xrunS`.** The whole sunk code with its leftover loads: the answer's words are in its names (`gets`), every field
+  is loaded, and the names below `c` that are no field's are kept.
+
+No codegen change; no Spec change. Checks: `make agda` on NodeRun, OwedArmLands and Sunk, rc=0.
+

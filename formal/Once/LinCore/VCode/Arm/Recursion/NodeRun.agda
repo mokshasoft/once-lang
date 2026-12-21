@@ -13,12 +13,20 @@
 
 open import Data.Nat using (ℕ; suc; _+_)
 import Data.Nat
+import Data.Nat.Properties
+import Data.Empty
+import Once.CCC.Machine.SMCore
 open import Data.List using (List; []; _∷_; map)
 open import Data.List.Membership.Propositional using (_∈_)
 open import Data.Maybe.Base using (just)
 open import Data.Product.Base using (Σ; _×_; _,_)
 open import Data.Unit.Base using (⊤; tt)
-open import Data.Bool.Base using (false)
+open import Data.Bool.Base using (Bool; true; false)
+open import Data.Empty using (⊥)
+open import Data.Nat.Base using (s≤s; z≤n)
+open import Data.Maybe.Base using (maybe′)
+open import Relation.Nullary.Decidable.Core using (yes; no)
+open import Once.CCC.FrameSemantics using (module FrameSemantics)
 open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; trans; cong; subst)
 open import Function.Base using (case_of_)
 open import Once.CCC.Machine.Flat using (module FlatMachine)
@@ -37,7 +45,7 @@ open import Once.SourcePath using (SrcPath)
 open import Once.LinCore.Image.Universe fmt bw using (Univ; cty)
 open import Once.LinCore.Core.Values fmt bw using (MV; Id; mmu; minl; minr; mpair)
 open import Once.LinCore.Words fmt ans bw using (module Rel)
-open import Once.LinCore.VCode.Syntax fmt using (VFun; module VFun; VIns; _⨾_; vcall; ret; module Machine; module Step)
+open import Once.LinCore.VCode.Syntax fmt using (VFun; module VFun; VIns; VCode; _⨾_; vcall; vcallt; ret; module Machine; module Step)
 open import Once.LinCore.VCode.Arm.Recursion.CoreRun fmt ans bw using (Flat; f-id; f-one; f-b; f-pair; RecInv)
 open import Once.LinCore.VCode.Arm.Recursion.Cells fmt ans bw using (module TC)
 import Once.LinCore.VCode.Arm.Recursion.FoldFun
@@ -48,12 +56,14 @@ import Once.LinCore.VCode.Arm.Monoid.Function
 import Once.LinCore.VCode.Sim.Names
 import Once.LinCore.VCode.Arm.Monoid.Trace
 import Once.LinCore.VCode.Arm.Recursion.Expr
+import Once.LinCore.VCode.Machine.LoadCell
 
 module NR {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S) ∈ Univ.cts U) (wordOf : ∀ {b} → ⟦ b ⟧b → StoredValue FS)
           (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → ℕ) (Pv : List (VFun ℕ)) where
   open Rel {FS} U wordOf using (W)
   open Step {FS} {ℕ} Data.Nat._≟_ ldConst using (Env; Mem; mem; module Mem; set; sets)
-  open Machine {FS} {ℕ} Data.Nat._≟_ ldConst fr using (vstate; stepS; stepsS; findFn; susp; ∅; enterM)
+  open Machine {FS} {ℕ} Data.Nat._≟_ ldConst fr using (vstate; stepS; stepsS; findFn; susp; ∅; enterM; callS; VState)
+  open Once.LinCore.VCode.Machine.LoadCell.L fmt ans bw {FS} U ncty wordOf ldConst fr Pv using (step-run)
   open Once.LinCore.VCode.Arm.Monoid.Loop.L fmt ans bw {FS} U ncty wordOf ldConst fr Pv using (Freed; module Freed; Cells; step+)
   open Once.LinCore.VCode.Arm.Monoid.Function.C fmt ans bw {FS} U ncty wordOf ldConst fr Pv using (ret-step; call-step; cells-enter)
   open Once.LinCore.VCode.Sim.Names.N fmt ans bw {FS} ldConst using (set-hit)
@@ -62,6 +72,59 @@ module NR {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
   module FFM = Once.LinCore.VCode.Arm.Recursion.FoldFun.FF fmt ans bw {FS} U ncty wordOf ldConst fr Pv
   open Once.LinCore.VCode.Sim.Words.VRelW fmt ans bw {FS} U wordOf using (VV; place)
   open Once.LinCore.VCode.Trace.Residue.VR fmt {FS} ldConst fr Pv using (Tr; tr-1; steps-+)
+
+  open FrameSemantics FS using (Frame; _≺_; ≺-trans; ≺-irrefl; shift-frame; shift-≺; shift-below; _≟F_)
+
+  -- ★ THE CALLER'S FRAMES KEPT: no frame but those deeper than `c₀` written (a callee's frames are; its caller's live
+  -- frames, `c₀` and those it was shifted from, are not)
+  SK : Frame → Mem → Mem → Set
+  SK c₀ m m′ = ∀ f k → (f ≺ c₀ → ⊥) → LocState.stackMem (Mem.loc m′) f k ≡ LocState.stackMem (Mem.loc m) f k
+
+  cur : Mem → Frame
+  cur m = AllocState.current-frame (Mem.alloc m)
+
+  sk-refl : ∀ c₀ m → SK c₀ m m
+  sk-refl c₀ m f k _ = refl
+
+  sk-trans : ∀ {c₀ m₀ m₁ m₂} → SK c₀ m₀ m₁ → SK c₀ m₁ m₂ → SK c₀ m₀ m₂
+  sk-trans a b f k nf = trans (b f k nf) (a f k nf)
+
+  -- (kept above a deeper frame: kept above a shallower one)
+  sk-up : ∀ {c c₀ m m′} → c ≺ c₀ → SK c m m′ → SK c₀ m m′
+  sk-up cc S f k nf = S f k (λ fc → nf (≺-trans fc cc))
+
+  -- a call's frame: shifted by its word, then grown by the callee's, deeper than the caller's; only it cleared
+  cur-enter : ∀ b m → cur (enterM b m) ≺ cur m
+  cur-enter b m = shift-below b (shift-≺ (cur m) 1 (s≤s z≤n))
+
+  sk-enter : ∀ b m → SK (cur m) m (enterM b m)
+  sk-enter b m f k nf = by (shift-frame (shift-frame (cur m) 1) b ≟F f)
+    where
+      by : ∀ d → Once.CCC.Machine.SMCore.MemOps.clear-frame-aux {FS} d (Data.Nat.Properties._<?_ k b) (LocState.stackMem (Mem.loc m) f k)
+               ≡ LocState.stackMem (Mem.loc m) f k
+      by (no _)   = refl
+      by (yes eq) = Data.Empty.⊥-elim (nf (subst (_≺ cur m) eq (cur-enter b m)))
+
+  -- ★ a call of `g`, by `vcall` or (words pushed) `vcallt`: the same step
+  callI : Bool → CanonicalName → List ℕ → List ℕ → VIns ℕ
+  callI false = vcall
+  callI true  = vcallt
+
+  callI-step : ∀ t frm bl c st f as rs (e : Env) m {F ws} → findFn Pv (e-fn f) ≡ just F → Step.gets {FS} {ℕ} Data.Nat._≟_ ldConst e as ≡ just ws
+             → LocState.halted (Mem.loc m) ≡ false
+             → stepS Pv (vstate frm bl (callI t f as rs ⨾ c) e m st)
+               ≡ vstate (fr F) (VFun.blocks F) (VFun.entry F) (sets ∅ (VFun.params F) ws) (enterM (fr F) m) (susp frm bl e c rs ∷ st)
+  callI-step false frm bl c st f as rs e m ef eg h = call-step frm bl c st f as rs e m ef eg h
+  callI-step true  frm bl c st f as rs e m {F} {ws} ef eg h =
+    trans (step-run refl h)
+      (trans (cong (maybe′ (λ ws′ → callS σ (findFn Pv (e-fn f)) ws′ c rs) _) eg)
+             (cong (λ q → callS σ q ws c rs) ef))
+    where σ = vstate frm bl (vcallt f as rs ⨾ c) e m st
+
+  -- (a call owes nothing at its step)
+  res-call : ∀ t {f as rs c e m} → Once.LinCore.VCode.Trace.Residue.VR.ResI fmt {FS} ldConst fr Pv (callI t f as rs) c e m
+  res-call false = tt
+  res-call true  = tt
 
   module _ {Γ′} (ds′ : Defs Γ′) {G E} (fG : Flat G) (pa : SrcPath) (alg : Tm Γ′ E (LF∙ (Kone ⊕f G) (Bt int)) (Bt int))
            (I : RecInv ds′ (Kone ⊕f G) alg) (g : CanonicalName) where
@@ -80,29 +143,44 @@ module NR {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
                  × Freed m₀ m′ (map (place θ) (tids (mmu i (minr p))))
                  × Tr N (vstate frm₀ bl₀ (vcall g (a ∷ []) (c ∷ []) ⨾ cK) e₀ m₀ st₀)
 
+    -- ★ the same, by either call, the caller's frames kept (what a call made while words are pushed needs)
+    GAtS : Bool → Id → MV (LF∙ G (μt (Kone ⊕f G))) → Set
+    GAtS t i p = ∀ frm₀ bl₀ cK st₀ (e₀ : Env) m₀ a c xw (θ : Id → ℕ) (e : MV E) n
+            → e₀ a ≡ just xw
+            → VV (θ , LocState.heapMem (Mem.loc m₀) , Mem.alloc m₀) (mmu {F = Kone ⊕f G} i (minr p)) (xw ∷ [])
+            → Cells wC (Mem.alloc m₀) (map (place θ) (tids (mmu i (minr p))))
+            → LocState.halted (Mem.loc m₀) ≡ false
+            → Σ ℕ λ N → Σ Mem λ m′ → stepsS Pv N (vstate frm₀ bl₀ (callI t g (a ∷ []) (c ∷ []) ⨾ cK) e₀ m₀ st₀)
+                 ≡ vstate frm₀ bl₀ cK (set e₀ c (ansW ds′ fG pa alg I e (mmu i (minr p)) n)) m′ st₀
+                 × Freed m₀ m′ (map (place θ) (tids (mmu i (minr p))))
+                 × Tr N (vstate frm₀ bl₀ (callI t g (a ∷ []) (c ∷ []) ⨾ cK) e₀ m₀ st₀)
+                 × SK (cur m₀) m₀ m′
+
     -- the children that are nodes have it
     KidsIH : ∀ {H} → Flat H → MV (LF∙ H (μt (Kone ⊕f G))) → Set
     KidsIH f-id (mmu i (minl _)) = ⊤
-    KidsIH f-id (mmu i (minr p)) = GAt i p
+    KidsIH f-id (mmu i (minr p)) = GAtS true i p
     KidsIH f-one x = ⊤
     KidsIH f-b x = ⊤
     KidsIH (f-pair fa fb) (mpair x y) = KidsIH fa x × KidsIH fb y
 
     -- ★★ THE INDUCTION: the step at one node, from its children's, gives `GRun g`
-    module Ind (step : ∀ i p → KidsIH fG p → GAt i p) where
+    module Ind (step : ∀ i p → KidsIH fG p → ∀ t → GAtS t i p) where
       mutual
-        at : ∀ i p → GAt i p
-        at i p = step i p (kids fG p)
+        at : ∀ i p t → GAtS t i p
+        at i p t = step i p (kids fG p) t
 
         kids : ∀ {H} (fH : Flat H) (x : MV (LF∙ H (μt (Kone ⊕f G)))) → KidsIH fH x
         kids f-id (mmu i (minl _)) = tt
-        kids f-id (mmu i (minr p)) = at i p
+        kids f-id (mmu i (minr p)) = at i p true
         kids f-one x = tt
         kids f-b x = tt
         kids (f-pair fa fb) (mpair x y) = kids fa x , kids fb y
 
       g-run : GRun ds′ fG pa alg I g
-      g-run frm₀ bl₀ cK st₀ e₀ m₀ a c xw θ e i p n = at i p frm₀ bl₀ cK st₀ e₀ m₀ a c xw θ e n
+      g-run frm₀ bl₀ cK st₀ e₀ m₀ a c xw θ e i p n ea vv C hm =
+        case at i p false frm₀ bl₀ cK st₀ e₀ m₀ a c xw θ e n ea vv C hm of λ where
+          (N , m′ , RUN , FD , T , _) → N , m′ , RUN , FD , T
 
     -- ★ THE CALL: `g`'s function `Fn` (one parameter, the node's word at `x`) entered, its body run to its `ret` (`BodyAt`),
     -- the frame left
@@ -121,25 +199,27 @@ module NR {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
                      × e′ rn ≡ just (ansW ds′ fG pa alg I e (mmu i (minr p)) n)
                      × Freed mE m′ (map (place θ) (tids (mmu i (minr p))))
                      × Tr N (vstate (fr Fn) (VFun.blocks Fn) (VFun.entry Fn) eF mE stF)
+                     × SK (cur mE) mE m′
 
-      step : (∀ i p → KidsIH fG p → BodyAt i p) → ∀ i p → KidsIH fG p → GAt i p
-      step body i p ih frm₀ bl₀ cK st₀ e₀ m₀ a c xw θ e n ea vv C hm =
+      step : (∀ i p → KidsIH fG p → BodyAt i p) → ∀ i p → KidsIH fG p → ∀ t → GAtS t i p
+      step body i p ih t frm₀ bl₀ cK st₀ e₀ m₀ a c xw θ e n ea vv C hm =
         case body i p ih eF mE stF xw θ e n ex (vv-enter {θ} {m₀} vv) (cells-enter C) hm of λ where
-          (N₂ , e′ , m′ , RUN , er′ , FD , T) →
+          (N₂ , e′ , m′ , RUN , er′ , FD , T , S) →
             let RS = ret-step (fr Fn) (VFun.blocks Fn) rn e′ m′ frm₀ bl₀ e₀ cK (c ∷ []) st₀ er′ (Freed.f-hlt FD)
             in suc (N₂ + 1) , mem (Mem.loc m′) (FlatMachine.leave-frame {FS} (Mem.alloc m′))
                , step+ (N₂ + 1) σ₀ σ₁ CS
                    (trans (steps-+ N₂ 1 σ₁) (trans (cong (stepsS Pv 1) RUN)
                      (trans RS (cong (λ q → vstate frm₀ bl₀ cK (set e₀ c (ansW ds′ fG pa alg I e (mmu i (minr p)) n)) q st₀) (leave-eq FD)))))
                , leave-freed FD
-               , tr-at σ₀ σ₁ CS (λ _ → tt) (tr-then N₂ σ₁ _ RUN T (tr-1 (λ _ → tt)))
+               , tr-at σ₀ σ₁ CS (λ _ → res-call t {g} {a ∷ []} {c ∷ []}) (tr-then N₂ σ₁ _ RUN T (tr-1 (λ _ → tt)))
+               , sk-trans {cur m₀} {m₀} {mE} {m′} (sk-enter (fr Fn) m₀) (sk-up {cur mE} {cur m₀} {mE} {m′} (cur-enter (fr Fn) m₀) S)
         where
-          σ₀ = vstate frm₀ bl₀ (vcall g (a ∷ []) (c ∷ []) ⨾ cK) e₀ m₀ st₀
+          σ₀ = vstate frm₀ bl₀ (callI t g (a ∷ []) (c ∷ []) ⨾ cK) e₀ m₀ st₀
           stF = susp frm₀ bl₀ e₀ cK (c ∷ []) ∷ st₀
           eF = sets ∅ (VFun.params Fn) (xw ∷ [])
           mE = enterM (fr Fn) m₀
           σ₁ = vstate (fr Fn) (VFun.blocks Fn) (VFun.entry Fn) eF mE stF
           CS : stepS Pv σ₀ ≡ σ₁
-          CS = call-step frm₀ bl₀ cK st₀ g (a ∷ []) (c ∷ []) e₀ m₀ fF (gets-1 e₀ a ea) hm
+          CS = callI-step t frm₀ bl₀ cK st₀ g (a ∷ []) (c ∷ []) e₀ m₀ fF (gets-1 e₀ a ea) hm
           ex : eF x ≡ just xw
           ex = subst (λ ps → sets ∅ ps (xw ∷ []) x ≡ just xw) (sym eP) (set-hit ∅ x xw)
