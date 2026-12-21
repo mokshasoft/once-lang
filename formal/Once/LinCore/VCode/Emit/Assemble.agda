@@ -53,7 +53,7 @@ import Once.LinCore.VCode.Compile.Emit
 import Once.LinCore.VCode.Emit.Jump
 open import Once.LinCore.VCode.Syntax fmt using (VFun; VIns; vmov; vld; vaddr; valloc; vfree; vfreec; vlit; vtag; vcode; vnz; vz; vroom)
 open import Once.LinCore.VCode.Emit.Straight {FS} using (runS)
-open import Once.LinCore.VCode.Emit.Joint fmt {FS} using (Keeps; runS-keeps; pushedB; pushed-kept)
+open import Once.LinCore.VCode.Emit.Joint fmt {FS} using (Keeps; runS-keeps; pushedB; pushed-kept; anyB; any-kept)
 import Once.LinCore.VCode.Compile.Bounds
 open import Once.LinCore.VCode.Emit.Frames {FS} using (OkRun; OkBRun; Free; FreeB; runS-other; runS-slot; runS-saved; runS-fret; NoPtrStore; fl-free; fl-freeB; stack-kept-run)
 open import Once.LinCore.VCode.Emit.Return fmt {FS} using (keeps-cur)
@@ -230,7 +230,7 @@ gets-total {ldConst} e (n ∷ ns) d =
 module Assemble (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → ℕ) (VP : List (VFun ℕ)) (k : ℕ) (ro : RegOps) (H : Once.Spec.Name.CanonicalName → ℕ) (image : AbstractTrace) where
   open Step {FS} {ℕ} Data.Nat._≟_ ldConst using (Mem; Env; stepI)
   open Machine {FS} {ℕ} Data.Nat._≟_ ldConst fr using (VState; vstate; module VState; stepS; susp)
-  open Calls ldConst fr VP k ro H image using (FunP; module FunP; Frames; keepsA; frames-straight; RetOK; OwnP; PushedIn; pushed-in-top)
+  open Calls ldConst fr VP k ro H image using (FunP; module FunP; Frames; keepsA; frames-straight; RetOK; OwnP; PushedIn; pushed-in-any)
   open VStack ldConst using (Keep0; keep0-refl; vmov-k0; vld-k0; vaddr-k0; valloc-k0; vfree-k0; vfreec-k0; vlit-k0; vtag-k0; vcode-k0; vnz-k0; vz-k0)
   open Once.LinCore.VCode.Emit.Nz fmt {FS} using (nzF; module NzStep)
   open FlatMachine {FS} using (do-nz; flat-fault; flat-step-straight)
@@ -291,9 +291,9 @@ module Assemble (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ �
       back g p = subst (λ v → PushedIn (AllocState.current-frame (FlatMachine.FlatState.falloc fs)) (proj₁ v) (proj₂ v) g) (FK.k-sv (Kept0.k-fl K))
                    (subst (λ c → PushedIn c (proj₁ (savedOf (FlatMachine.FlatState.falloc fs′))) (proj₂ (savedOf (FlatMachine.FlatState.falloc fs′))) g) (FK.k-cur (Kept0.k-fl K)) p)
 
-  -- the top a call's or the bottom: nothing pushed
-  vstk-none : ∀ {σ fs} → (pushedB fs ≡ true → ⊥) → VStk σ fs
-  vstk-none {σ} {fs} np = vstkC (λ g p → ⊥-elim (np (pushed-in-top _ _ _ g p))) (λ g p → ⊥-elim (np (pushed-in-top _ _ _ g p)))
+  -- nothing pushed anywhere
+  vstk-none : ∀ {σ fs} → (anyB fs ≡ true → ⊥) → VStk σ fs
+  vstk-none {σ} {fs} np = vstkC (λ g p → ⊥-elim (np (pushed-in-any (AllocState.current-frame (FlatMachine.FlatState.falloc fs)) (AllocState.saved-frames (FlatMachine.FlatState.falloc fs)) (AllocState.marks (FlatMachine.FlatState.falloc fs)) g p))) (λ g p → ⊥-elim (np (pushed-in-any (AllocState.current-frame (FlatMachine.FlatState.falloc fs)) (AllocState.saved-frames (FlatMachine.FlatState.falloc fs)) (AllocState.marks (FlatMachine.FlatState.falloc fs)) g p)))
 
   -- ★ the running function's frame related, the suspended callers below it
   record Live (σ : VState) (fs : FlatState) : Set where
@@ -334,12 +334,12 @@ module Assemble (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ �
 
   -- a step in the running function: its end, the frames kept
   lift : ∀ {σ σ′ fs fs′} (L : Live σ fs) → CJ.Ends (Live.P L) σ′ fs′ → Frames (FunP.B (Live.P L)) (keepsA (Live.P L)) (FunP.h (Live.P L)) (VState.stack σ′) fs′
-       → VState.frame σ′ ≡ VState.frame σ → AtO (Live.P L) (VState.stack σ) σ′ → (pushedB fs′ ≡ true → Kept0 σ fs σ′ fs′) → Rel σ′ fs′
+       → VState.frame σ′ ≡ VState.frame σ → AtO (Live.P L) (VState.stack σ) σ′ → (anyB fs′ ≡ true → Kept0 σ fs σ′ fs′) → Rel σ′ fs′
   lift {σ} {σ′} {fs} {fs′} L (inj₁ Rn) F e a K =
     inj₁ record { P = Live.P L ; run = Rn ; frames = F ; frm = trans e (Live.frm L) ; place = proj₁ (proj₁ a) ; own = proj₂ a
                 ; rok = subst (RetOK (FunP.fn (Live.P L))) (sym (proj₂ (proj₁ a))) (Live.rok L)
-                ; vstk = vstkC (λ g p → VStk.at (vstk-kept {σ} {fs} {σ′} {fs′} (Live.vstk L) (K (pushed-in-top _ _ _ g p))) g p)
-                               (λ g p → VStk.wns (vstk-kept {σ} {fs} {σ′} {fs′} (Live.vstk L) (K (pushed-in-top _ _ _ g p))) g p) }
+                ; vstk = vstkC (λ g p → VStk.at (vstk-kept {σ} {fs} {σ′} {fs′} (Live.vstk L) (K (pushed-in-any (AllocState.current-frame (FlatMachine.FlatState.falloc fs′)) (AllocState.saved-frames (FlatMachine.FlatState.falloc fs′)) (AllocState.marks (FlatMachine.FlatState.falloc fs′)) g p))) g p)
+                               (λ g p → VStk.wns (vstk-kept {σ} {fs} {σ′} {fs′} (Live.vstk L) (K (pushed-in-any (AllocState.current-frame (FlatMachine.FlatState.falloc fs′)) (AllocState.saved-frames (FlatMachine.FlatState.falloc fs′)) (AllocState.marks (FlatMachine.FlatState.falloc fs′)) g p))) g p) }
   lift L (inj₂ S)  F e a K = inj₂ S
 
   -- a straight run that is `Free`, and `FreeB` at slot 0
@@ -379,13 +379,13 @@ module Assemble (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ �
       zipB []      []       []       = []
       zipB (i ∷ u) (n ∷ ns) (f ∷ fs′) = fl-freeB 0 i f n ∷ zipB u ns fs′
 
-  -- the function under a pushed top is bare
-  fr0-of : ∀ {σ fs} (L : Live σ fs) fs′ → savedOf (FlatMachine.FlatState.falloc fs′) ≡ savedOf (FlatMachine.FlatState.falloc fs) → pushedB fs′ ≡ true
+  -- the function running where a frame is pushed is bare
+  fr0-of : ∀ {σ fs} (L : Live σ fs) fs′ → savedOf (FlatMachine.FlatState.falloc fs′) ≡ savedOf (FlatMachine.FlatState.falloc fs) → anyB fs′ ≡ true
          → FunP.FR (Live.P L) ≡ 0
-  fr0-of {σ} {fs} L fs′ sv p = CJ.bare-of (Live.P L) (CJ.Run.slots {Live.P L} (Live.run L)) (trans (sym (pushed-kept {fs} {fs′} sv)) p)
+  fr0-of {σ} {fs} L fs′ sv p = CJ.SlotsOK.bareA {Live.P L} (CJ.Run.slots {Live.P L} (Live.run L)) (trans (sym (any-kept {fs} {fs′} sv)) p)
 
   kept0-run : ∀ {σ fs σ′} (L : Live σ fs) t → All Keeps t → All NoPtrStore t → All (FunP.Bl (Live.P L)) t
-            → Keep0 (VState.vmem σ) (VState.vmem σ′) → pushedB (runS t fs) ≡ true → Kept0 σ fs σ′ (runS t fs)
+            → Keep0 (VState.vmem σ) (VState.vmem σ′) → anyB (runS t fs) ≡ true → Kept0 σ fs σ′ (runS t fs)
   kept0-run {σ} {fs} L t K N bl kv p = kept0 (fk-run (Live.P L) t fs (fr0-of L (runS t fs) (runS-saved t fs) p) K N bl) kv
 
   -- (D587) a step but a call or a return: in the same function

@@ -187,6 +187,26 @@ not-pushed fs np = go (pushedB fs) refl
 pushed-kept : ∀ {fs fs′} → savedOf (falloc fs′) ≡ savedOf (falloc fs) → pushedB fs′ ≡ pushedB fs
 pushed-kept s = cong (λ v → by-push (proj₁ v) (proj₂ v)) s
 
+-- (plan 0.159 arm 2, the top call) SOME frame of the stack a push's: the running function's, or one a suspended caller
+-- pushed before its top call (only a push function calls from a pushed state, and only itself: `Vop.pushOK`)
+anyPush : List (FrameSemantics.Frame FS × ℕ) → List Bool → Bool
+anyPush (_ ∷ svs) (false ∷ ms) = true
+anyPush (_ ∷ svs) (true ∷ ms)  = anyPush svs ms
+anyPush (_ ∷ svs) []           = false
+anyPush []        ms           = false
+
+anyB : FlatState → Bool
+anyB fs = anyPush (AllocState.saved-frames (falloc fs)) (AllocState.marks (falloc fs))
+
+push-any : ∀ svs ms → by-push svs ms ≡ true → anyPush svs ms ≡ true
+push-any (_ ∷ _) (false ∷ _) _ = refl
+
+pushed-any : ∀ fs → pushedB fs ≡ true → anyB fs ≡ true
+pushed-any fs = push-any (AllocState.saved-frames (falloc fs)) (AllocState.marks (falloc fs))
+
+any-kept : ∀ {fs fs′} → savedOf (falloc fs′) ≡ savedOf (falloc fs) → anyB fs′ ≡ anyB fs
+any-kept s = cong (λ v → anyPush (proj₁ v) (proj₂ v)) s
+
 nz-pc : ∀ v fs → LocState.halted (floc (do-nz v fs)) ≡ false → fpc (do-nz v fs) ≡ fpc fs + 1
 nz-pc (SV-Lit fits-int n)   fs h = trans (pc-step (instr-reg-op out-nz) fs h) (sym (trans (+-suc (fpc fs) 0) (cong suc (+-identityʳ (fpc fs)))))
 nz-pc (SV-Lit fits-float n) fs ()
@@ -308,11 +328,14 @@ module Joint (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → 
       bare : pushedB fs ≡ true → FR ≡ 0
       -- (plan 0.159 arm 2) a pushed frame holds its one word
       one  : pushedB fs ≡ true → AllocState.frame-slots (falloc fs) ≡ 1
+      -- (the top call) a frame pushed anywhere: the function running is a push function, bare
+      bareA : anyB fs ≡ true → FR ≡ 0
 
   slots-keep : ∀ {fs fs′} → AllocState.frame-slots (falloc fs′) ≡ AllocState.frame-slots (falloc fs) → savedOf (falloc fs′) ≡ savedOf (falloc fs)
              → SlotsOK fs → SlotsOK fs′
   slots-keep {fs} {fs′} e s o = slotsOK (λ q → trans e (SlotsOK.own o (trans (sym (pushed-kept {fs} {fs′} s)) q))) (λ q → SlotsOK.bare o (trans (sym (pushed-kept {fs} {fs′} s)) q))
                                          (λ q → trans e (SlotsOK.one o (trans (sym (pushed-kept {fs} {fs′} s)) q)))
+                                         (λ q → SlotsOK.bareA o (trans (sym (any-kept {fs} {fs′} s)) q))
 
   bare-of : ∀ {fs} → SlotsOK fs → pushedB fs ≡ true → FR ≡ 0
   bare-of o = SlotsOK.bare o
@@ -1096,7 +1119,7 @@ module Joint (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → 
       run′ = record
         { rel    = rel′
         ; runs   = Run.runs Rn
-        ; slots  = slotsOK (λ ()) (λ _ → z) (λ _ → refl)
+        ; slots  = slotsOK (λ ()) (λ _ → z) (λ _ → refl) (λ _ → z)
         ; names  = names′
         ; apartC = keep-apart (vkeep s) c refl (Run.apartC Rn)
         ; D      = unionN [] (Run.D Rn)

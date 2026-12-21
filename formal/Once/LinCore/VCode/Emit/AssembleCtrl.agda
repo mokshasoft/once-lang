@@ -42,7 +42,7 @@ import Once.LinCore.VCode.Compile.Emit
 import Once.LinCore.VCode.Emit.Jump
 open import Once.LinCore.VCode.Syntax fmt using (VFun; VIns; vmov; vld; vaddr; valloc; vfree; vfreec; vlit; vtag; vcode; vnz)
 open import Once.LinCore.VCode.Emit.Straight {FS} using (runS)
-open import Once.LinCore.VCode.Emit.Joint fmt {FS} using (Keeps; runS-keeps; pushedB)
+open import Once.LinCore.VCode.Emit.Joint fmt {FS} using (Keeps; runS-keeps; pushedB; anyB)
 open import Once.LinCore.VCode.Emit.Frames {FS} using (OkRun; OkBRun; Free; FreeB; runS-other; runS-slot; runS-saved; runS-fret)
 open import Once.CCC.Machine.SavedFrames {FS} using (savedOf)
 open import Once.LinCore.VCode.Emit.PushedStack fmt {FS} using (module VStack)
@@ -149,7 +149,7 @@ module AssembleJmp (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun �
     ; k-flt = λ fs₀ q → CBK.Kept.k-flt {P} K₁ fs₀ (proj₁ q) , CBK.Kept.k-flt {P} K₂ fs₀ (proj₂ q) }
 
   -- under a pushed top the function is bare: the stack kept on both sides
-  kept-of : ∀ {σ fs σ′ fs′} (L : Live σ fs) → FKc (Live.P L) fs fs′ → Keep0 (VState.vmem σ) (VState.vmem σ′) → pushedB fs′ ≡ true → Kept0 σ fs σ′ fs′
+  kept-of : ∀ {σ fs σ′ fs′} (L : Live σ fs) → FKc (Live.P L) fs fs′ → Keep0 (VState.vmem σ) (VState.vmem σ′) → anyB fs′ ≡ true → Kept0 σ fs σ′ fs′
   kept-of {σ} {fs} {σ′} {fs′} L q kv p = kept0 (proj₂ q (fr0-of L fs′ (proj₁ q) p)) kv
 
   -- a step that only moves the VCode memory to its state's: the stack kept
@@ -326,7 +326,8 @@ module AssembleRet (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun �
     , inj₁ (subst (λ σ₀ → Live σ₀ (proj₁ (proj₂ J))) (sym v-eq)
              record { P = P′ ; run = proj₁ (proj₂ R) ; frames = proj₁ (proj₂ (proj₂ R)) ; frm = SavedAt.fr-eq (Top.saved T)
                     ; place = SavedAt.sblk (Top.saved T) , SavedAt.spos (Top.saved T) ; own = SavedAt.sown (Top.saved T) ; rok = Top.rok T
-                    ; vstk = vstk-none (proj₁ (proj₂ (proj₂ (proj₂ R)))) })
+                    ; vstk = vstkC (λ g p → trans (VStk.at (Live.vstk L) g (proj₁ (PK g p))) (sym (proj₂ (PK g p))))
+                                   (λ g p w q → VStk.wns (Live.vstk L) g (proj₁ (PK g p)) w (trans (sym (proj₂ (PK g p))) q)) })
     , proj₂ (proj₂ (proj₂ (proj₂ R)))
     where
       P = Live.P L
@@ -345,6 +346,8 @@ module AssembleRet (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun �
             (Once.LinCore.VCode.Emit.Placed.Sizes.rets-keeps fmt ldConst k ro (FunP.fn P) (proj₂ (Live.place L)))
       R = proj₂ (proj₂ (proj₂ J))
       v-eq = proj₁ R
+      -- (the top call) the caller's pushed words: the callee's, kept by the return
+      PK = proj₁ (proj₂ (proj₂ (proj₂ R)))
 
   step-ret : ∀ {xs frm bl e m sp st fs} (L : Live (vstate frm bl (ret xs) e m (sp ∷ st)) fs)
            → length (Susp.sres sp) ≡ length xs

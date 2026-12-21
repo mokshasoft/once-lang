@@ -49,7 +49,7 @@ open FlatState using (floc; falloc; fpc; fret)
 open import Once.CCC.Codegen.FlatStepLemmas using (module FlatStepsAPI)
 open FlatStepsAPI {FS} using (FlatSteps)
 open import Once.LinCore.VCode.Emit.Assemble fmt {FS} using (module Assemble)
-open import Once.LinCore.VCode.Emit.Joint fmt {FS} using (pushedB)
+open import Once.LinCore.VCode.Emit.Joint fmt {FS} using (pushedB; push-any)
 open import Once.CCC.Machine.SavedFrames {FS} using (Saved; savedOf; pushOver)
 open FrameSemantics FS using (Frame; _≺_; ≺-trans; ≺-irrefl; _≟F_; shift-frame; shift-≺)
 open MemOps {FS} using (writeLocToStack)
@@ -166,7 +166,7 @@ module AssemblePush (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun �
       C   : Chain f b a h st sv rets fs
 
   pop-inv : ∀ {g b a h st S rets fs} → Chain g b a h st S rets fs → by-push (proj₁ S) (proj₂ S) ≡ true → PopInv g b a h st S rets fs
-  pop-inv (bottom g b a h sv fs np) q = ⊥-elim (np q)
+  pop-inv (bottom g b a h sv fs np) q = ⊥-elim (np (push-any (proj₁ sv) (proj₂ sv) q))
   pop-inv (above P le lt sb S rk pb C) ()
   pop-inv (pushed lt e C) q = popInv _ _ _ refl e C
 
@@ -203,7 +203,8 @@ module AssemblePush (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun �
       sl′ pb lc = subst (λ A → CJ.SlotsOK P (record fs { floc = lc ; falloc = A ; fpc = suc (fpc fs) })) (sym (lv I))
                         (CJ.slotsOK {P} (λ q → trans (PopInv.sle I) (trans (cong (λ b → if b then 1 else 0) q) (sym fr0)))
                                         (λ _ → fr0)
-                                        (λ q → trans (PopInv.sle I) (cong (λ b → if b then 1 else 0) q)))
+                                        (λ q → trans (PopInv.sle I) (cong (λ b → if b then 1 else 0) q))
+                                        (λ _ → fr0))
         where I = inv pb
       vw : pushedB fs ≡ true → LocState.stackMem (Mem.loc m) (AllocState.current-frame (Mem.alloc m)) 0 ≡ LocState.stackMem (floc fs) cur 0
       vw pb = trans (cong (λ a → LocState.stackMem (Mem.loc m) (AllocState.current-frame a) 0) (MemRel.al-eq R))

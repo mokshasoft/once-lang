@@ -32113,3 +32113,28 @@ still owed (`RunLow.PushCertOwed.low-push`), as is the VCode joint of the top ca
 No codegen change, no Spec change. Checks: `make agda` on FlatCore.FlatCorrespondence, X86-64.FlatCorrespondence,
 X86-64.FlatSimulation, FlatCore.CompiledCorrespondence, FlatCore.PushRegion, FlatCore.EventDispatch; the root
 `VCodeCorrect/X86-64` exit 0.
+
+### D845 — plan 0.159 arm 2 B, step 3c-C3 part 8a: a caller suspended over pushed frames (the top call's invariant)
+
+Obligation: `Emit.Step.CallTopOwed.step-vcallt`, part 1 (the invariant). A push function's own top call (`vcallt`)
+suspends the caller *over its pushed frames*. The old relation forbade that (`SlotsSaved.unp`: no pushed frame under a
+suspended caller). It is replaced by what the program guarantees (`Check.Program.cvPush`, `Vop.pushOK`): the only
+function that runs where a frame is pushed is a push function, which is bare (`FR ≡ 0`) and calls only itself.
+
+- `Joint.anyPush` / `anyB`: some frame pushed, anywhere under the current one. `SlotsOK.bareA : anyB fs ≡ true → FR ≡ 0`.
+- `SuspendedCallers.PushedIn` takes every pushed frame, past call marks too, so the pushed words (`Live.vstk`) cover
+  the suspended callers' frames. Over a call mark it is the caller's own `PushedIn`, so a return keeps it unchanged.
+  `pushed-in-any` replaces `pushed-in-top`; `pushed-up` places a pushed frame at or above the chain's frame.
+- `SlotsSaved` has `own`, `one` (a pushed top under the caller reserves one word) and `bareS` (pushed frames under it:
+  the caller is bare). `unp` is gone. `Chain.bottom` assumes nothing pushed (`anyPush`).
+- `Enter.enter-core` takes `anyB fsB ≡ true → FR callee ≡ 0`, which gives the callee's `bareA` (a call mark keeps
+  `anyB`). A framed caller (`call-tail`) has nothing pushed (`na₀`, from `bareA`).
+- `Return`: the caller's `SlotsOK` comes from `SlotsSaved`. The return gives `PKept`: each of the caller's pushed frames
+  was one of the callee's, and its slot 0 is kept. For frames above the caller this comes from the stack facts
+  (`ea`). For the caller's own frame (bare) its result moves store at slots only (`RegPass.fromRegs-nps`,
+  `slot0-kept`). A return through the buffer has `B < FR`, so it has no pushed caller. `AssembleCtrl.step-ret-np`
+  builds the caller's `vstk` from the callee's and `PKept`.
+- `lift`, `fr0-of`, `kept0-run`, `kept-of` and `vstk-none` read `anyB`.
+
+No codegen change, no Spec change. Checks: `make agda` on Joint, SuspendedCallers, RegPass, Return, Assemble, Enter,
+AssembleCtrl, AssemblePush, Step, Start.

@@ -54,6 +54,7 @@ import Once.LinCore.VCode.Check.Soundness
 import Once.LinCore.Machine.LabelCount
 import Once.LinCore.VCode.Emit.Vop
 import Once.LinCore.VCode.Emit.Joint
+open Once.LinCore.VCode.Emit.Joint fmt {FS} using (anyPush)
 open import Once.LinCore.VCode.Syntax fmt using (module Step; module Machine; VFun; module VFun; VCode; VIns; _⨾_; vcall; vcallc; vop)
 open import Once.LinCore.VCode.Emit.Placed fmt using (Pos; prevP)
 open import Once.LinCore.VCode.Compile.Check fmt using (apart; module Defd)
@@ -225,29 +226,32 @@ module Calls (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → 
   PushedTop : Saved → Set
   PushedTop sv = by-push (proj₁ sv) (proj₂ sv) ≡ true
 
-  -- the frames the running function pushed: the current one while its mark is a push's (`by-push`), then the saved
-  -- one below it, down to the first call's mark (frames move with the stack pointer, so only these hold a pushed
-  -- word: no stale cell is read; a function that calls is never bare, D826, so no caller holds pushed frames)
+  -- the pushed frames of the stack: the current one while its mark is a push's (`by-push`), then each saved one under
+  -- it whose mark is (frames move with the stack pointer, so only these hold a pushed word: no stale cell is read).
+  -- (the top call) Past a call's mark too: a push function calls itself from a pushed state (`Vop.pushOK`), its words
+  -- under the callee's frame
   PushedIn : Frame → List (Frame × ℕ) → List Bool → Frame → Set
   PushedIn cur ((f , _) ∷ svs) (false ∷ ms) g = g ≡ cur ⊎ PushedIn f svs ms g
-  PushedIn cur ((f , _) ∷ svs) (true ∷ ms)  g = ⊥
+  PushedIn cur ((f , _) ∷ svs) (true ∷ ms)  g = PushedIn f svs ms g
   PushedIn cur ((f , _) ∷ svs) []           g = ⊥
   PushedIn cur []              ms           g = ⊥
 
-  -- only under a pushed top
-  pushed-in-top : ∀ cur svs ms g → PushedIn cur svs ms g → by-push svs ms ≡ true
-  pushed-in-top cur ((f , _) ∷ svs) (false ∷ ms) g p = refl
+  -- only where a frame is pushed
+  pushed-in-any : ∀ cur svs ms g → PushedIn cur svs ms g → anyPush svs ms ≡ true
+  pushed-in-any cur ((f , _) ∷ svs) (false ∷ ms) g p = refl
+  pushed-in-any cur ((f , _) ∷ svs) (true ∷ ms)  g p = pushed-in-any f svs ms g p
 
-  -- (plan 0.159 arm 2) a suspended caller's reservation `sl`: its own, the mark under it a call's or the bottom (a
-  -- function that calls is not bare, so it never calls from a pushed state, D826)
+  -- (plan 0.159 arm 2) a suspended caller's reservation `sl`: its own, the mark under it a call's or the bottom; or
+  -- (the top call) a pushed word's, of a push function (bare) that called itself from its pushed state
   record SlotsSaved (P : FunP) (sl : ℕ) (sv : Saved) : Set where
     constructor slotsSaved
     field
-      own  : by-push (proj₁ sv) (proj₂ sv) ≡ false → sl ≡ FunP.FR P
-      unp  : PushedTop sv → ⊥
+      own   : by-push (proj₁ sv) (proj₂ sv) ≡ false → sl ≡ FunP.FR P
+      one   : PushedTop sv → sl ≡ 1
+      bareS : anyPush (proj₁ sv) (proj₂ sv) ≡ true → FunP.FR P ≡ 0
 
   data Chain : Frame → ℕ → Bool → ℕ → List Susp → Saved → List ℕ → FlatState → Set where
-    bottom : ∀ g b a h sv fs → (PushedTop sv → ⊥) → Chain g b a h [] sv [] fs
+    bottom : ∀ g b a h sv fs → (anyPush (proj₁ sv) (proj₂ sv) ≡ true → ⊥) → Chain g b a h [] sv [] fs
     above  : ∀ {g b a h sp st f sl sv rpc rets fs} (P : FunP)
            → Within k h (FunP.h P)
            → g ≺ f
@@ -270,6 +274,19 @@ module Calls (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → 
   -- its returns fit, `h` its bound)
   Frames : ℕ → Bool → ℕ → List Susp → FlatState → Set
   Frames b a h st fs = Chain (current-frame (falloc fs)) b a h st (savedOf (falloc fs)) (fret fs) fs
+
+  -- (the top call) a pushed frame of the stack: the chain's own frame, or one above it
+  pushed-up : ∀ {g b a h st sv rets fs x} → Chain g b a h st sv rets fs → PushedIn g (proj₁ sv) (proj₂ sv) x → x ≡ g ⊎ g ≺ x
+  pushed-up {x = x} (bottom g b a h sv fs np) p = ⊥-elim (np (pushed-in-any g (proj₁ sv) (proj₂ sv) x p))
+  pushed-up (above P le lt sb S rk pb C) p = inj₂ (up (pushed-up C p))
+    where up : _ → _
+          up (inj₁ refl) = lt
+          up (inj₂ lt′)  = ≺-trans lt lt′
+  pushed-up (pushed lt e C) (inj₁ q) = inj₁ q
+  pushed-up (pushed lt e C) (inj₂ p) = inj₂ (up (pushed-up C p))
+    where up : _ → _
+          up (inj₁ refl) = lt
+          up (inj₂ lt′)  = ≺-trans lt lt′
 
   ----------------------------------------------------------------------
   -- ★ kept by what keeps its cells
