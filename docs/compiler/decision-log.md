@@ -32916,3 +32916,23 @@ hand's form), asks `RS`: every integer symbol is a word (`Range.InR`, `norm u �
   - added beside `InvI` without changing it.
 
 No codegen change; no Spec change. Checks: `make agda` on NodeRange (16 s), rc=0.
+
+### D879 — plan 0.159 arm 2 B, R4c (assembly A3): child 0 nil, at a node (block 1 → 2)
+
+`Arm/Recursion/Body2S0N.stage0n` gives `Body2J0.nilRun` all its hypotheses at a node seen.
+
+**The path's `WPre` at `frc`:**
+- fields are the cell's, every offset loaded;
+- the nil forms read fields only (`rdN`), so the symbol clause holds vacuously;
+- names lie below `frc + wC` (`bel-env`), and `x` lies below `frc`.
+
+**The cut words' nil forms keep the values `avs₀`,** by `Fold0.nilOf-mt` over the list (`mts-nil`):
+- child 0's symbol (`a₀`, from `ofK 0`) is nil's answer (`kid-nil`): `ls-in` gives the kid at `cn = 0`, nil's normal
+  form `z` (`nils ≡ z ∷ []`, `CoreRun.nil-mt` weakened by `mt-mono`), the base value read back (`eta-b`);
+- the symbols are words (`NodeRange.rs-node`, D878), from the premise `Worded p`.
+
+**GatesN** (decided on the code, A1): `x ≠ tv`, the nil forms read fields only, `sym + b₀ ≤ frc + wC`, `x < frc`,
+plain nil forms, `rngE (subK 0 e)` for each cut, `movOK` and lengths of the nil moves, `x ∉ t0`, `nils ≡ z ∷ []`,
+`rngE z`, `rngE c`.
+
+No codegen change; no Spec change. Checks: `make agda` on Body2S0N (42 s), rc=0.
