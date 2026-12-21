@@ -32834,3 +32834,22 @@ split, and `nR` the held names' count. `AVs`/`cv-mts` moved here from `Body2.Cod
 
 No codegen change; no Spec change. Checks: `make agda` on Body2Val, Body2, rc=0 (under another session's CPU load,
 times inflated).
+
+### D875 — plan 0.159 arm 2 B, R4c (assembly A3): segments and a node's children
+
+Two general modules, for any tree arm's body:
+- `Arm/Recursion/Seg`: `Seg σ₀ σ₁ m₀ m₁ fs` is a segment of a body's run, carrying
+  - its steps;
+  - `Tr`;
+  - the cells it frees (`Freed`);
+  - the caller's frames kept (`SK`).
+
+  `seg-trans` composes segments, the frame kept through frees (`cur-freed`). The states meet as variables (D700).
+- `Arm/Recursion/Kids`, a node's children:
+  - its cells below are its children's (`kids-tids⁻`/`kids-tids⁺` over `NodeVal.kidsN`);
+  - a node child has the step's hypothesis (`kids-ih` from `NodeRun.KidsIH`);
+  - at two children (`Two`: `kidsOf G 0 ≡ i ∷ l ∷ []`, so `kidsN` is two, by `kids-len`), the frees in body order
+    (child 0's, the node's, child 1's, as `seg-trans` lays them) are the node's `tids` (`freed-node`, by
+    `freed-same`).
+
+No codegen change; no Spec change. Checks: `make agda` on Seg, Kids, rc=0.
