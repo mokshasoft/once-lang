@@ -32349,3 +32349,28 @@ word of R3's run's value (`rec-run`, stated at that run, whose value is known no
 In `OwedArmLands`, `rec-own` routes an owned fold whose answer is `Int` (inverted by `rec-inv`) through `rec-call` and
 `fn-run-owed` (R4b/R4c: the fold function's run). Any other answer keeps `rec-call-owed`. Checks: `make agda` on Cells,
 Call, Sim.Base.Recursion, OwedArmLands; the root `VCodeCorrect/X86-64` exit 0. No codegen change.
+
+### D853 — plan 0.159 arm 2 B, R4b: the fold function's run, from its code
+
+`fn-run-owed` is gone. `OwedArmLands.fn-run` proves `RC.FnRun` (D852's hypothesis) for an owned fold the recursion takes
+whose answer is an `Int`, wherever the recursion gives code (`recForm … ≡ just fs`).
+
+- `Arm.Recursion.Form.FM`: the code's shape, read from the lowering:
+  - `block-rec`: the fold's block is `recWrap` of `recForm`;
+  - `shape` gives `Shape`, the fold function: params, an entry `brt` on the tree word, block 0 calling the node function
+    `nameR j` and returning its answer, block 1 the nil code `seqI zc (ret zr)`; plus `efs`, the function list
+    `o ∷ g′ ∷ []`.
+- `Arm.Recursion.FoldFun.FF.Run.fnRun`: the fold function's machine run over that shape, by the tree's head:
+  - nil: the `brt`'s true branch, the nil code (`ZRun`), its return;
+  - a node: the false branch, the node function's call (`GRun`), the return.
+  It covers the frame's entry and leave (`vv-enter`, `leave-eq`, `leave-freed`), the steps and the residue trace.
+- `OwedArmLands`: `fn-run` finds the function in `Pv` (`find-prog`, `block-rec`, `Pv-def`) and applies `fnRun`. What
+  stays owed is narrower:
+  - `g-run-owed` (R4c: the node function's run);
+  - `z-run-owed` (R4d: the nil code's run, an expression's words);
+  - `fn-low-owed` (a recursion `recForm` gives no code for).
+
+`Compile/Lower.agda`: where-local functions are hoisted to the `Lowering` level, so `Form` can invert them from outside
+(`treeRecursion`'s `fieldsN`/`at` become `treeFields`/`treeAt`; `TreeRecCode.words`' `new`/`oneW` become `newOf`/`oneW`).
+These are definitional refactors, meant to leave the emitted code unchanged; to be confirmed by an asm cmp at the
+arm's step end. Checks: `make agda` on Lower, FoldFun, Form, OwedArmLands; the root `VCodeCorrect/X86-64` exit 0.

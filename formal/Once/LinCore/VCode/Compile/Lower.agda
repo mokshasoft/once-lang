@@ -1841,18 +1841,19 @@ module Lowering (U : Univ)
     sinkL ls (i ∷ is) = Data.List.filterᵇ (wanted? i) ls ++ i ∷ sinkL (Data.List.filterᵇ (λ l → Data.Bool.not (wanted? i l)) ls) is
 
     -- each expression's word in a name, the node's words loaded as they are come to (`have`: those loaded)
+    -- (the node's words an expression reads first: not yet loaded)
+    newOf : List ℕ → SV → List ℕ
+    newOf have e = Data.List.filterᵇ (λ i → (i <ᵇ a₀) Data.Bool.∧ Data.Bool.not (any (i ≡ᵇ_) have)) (readsF e [])
+
     words : ℕ → List ℕ → List ℕ → List SV → ℕ → Words
+    oneW : ℕ → List ℕ → List ℕ → SV → List SV → Maybe Code → Words
     words fb hs have []       fr = just ([] , [] , fr)
-    words fb hs have (e ∷ es) fr = oneW (svCE e (env fb hs) fr)
-      where
-        new : List ℕ
-        new = Data.List.filterᵇ (λ i → (i <ᵇ a₀) Data.Bool.∧ Data.Bool.not (any (i ≡ᵇ_) have)) (readsF e [])
-        oneW : Maybe Code → Words
-        oneW (just (is , (v ∷ []) , fr′)) =
-          Data.Maybe.map (λ q → sinkL (Data.List.map (λ i → vld (fb + i) x (cellOff wC i)) new) is ++ proj₁ q , v ∷ proj₁ (proj₂ q) , proj₂ (proj₂ q))
-                         (words fb hs (have ++ new) es fr′)
-        {-# CATCHALL #-}
-        oneW m = nothing
+    words fb hs have (e ∷ es) fr = oneW fb hs have e es (svCE e (env fb hs) fr)
+    oneW fb hs have e es (just (is , (v ∷ []) , fr′)) =
+      Data.Maybe.map (λ q → sinkL (Data.List.map (λ i → vld (fb + i) x (cellOff wC i)) (newOf have e)) is ++ proj₁ q , v ∷ proj₁ (proj₂ q) , proj₂ (proj₂ q))
+                     (words fb hs (have ++ newOf have e) es fr′)
+    {-# CATCHALL #-}
+    oneW fb hs have e es m = nothing
 
     -- known before the last child is folded; with no symbol at all
     early const : SV → Bool
@@ -2160,16 +2161,19 @@ module Lowering (U : Univ)
 
   -- (a loop form's second function: a name no block has, `LinCore.Lower.nameR`)
 
+  -- (the layer's fields' words; the code at a cell of `wC` words and the tree's children's fields `p`, `qs`)
+  treeFields : LF → ℕ
+  treeFields (Kone ⊕f G) = proj₂ (layIn G 0)
+  {-# CATCHALL #-}
+  treeFields G           = 0
+
+  treeAt : Bool → ℕ → ℕ → Nm → LF → ℕ → List SV → List SV → ℕ → Maybe (ℕ × List ℕ) → Maybe (List (VFun ℕ))
+  treeAt own j x ps F w zs cs wC (just (p , qs)) =
+    if treeFields F ≡ᵇ wC then TreeRecCode.fns own x wC w (p ∷ Data.List.reverse qs) (nameR j) zs cs j ps else nothing
+  treeAt own j x ps F w zs cs wC nothing         = nothing
+
   treeRecursion : Bool → ℕ → ℕ → Nm → LF → Maybe Recursion → Maybe (List (VFun ℕ))
-  treeRecursion own j x ps F (just (recursion w zs cs)) = at (cellW (muLay F) (wsz (LF∙ F (μt F)))) (treeOf F)
-    where
-      fieldsN : LF → ℕ
-      fieldsN (Kone ⊕f G) = proj₂ (layIn G 0)
-      {-# CATCHALL #-}
-      fieldsN G           = 0
-      at : ℕ → Maybe (ℕ × List ℕ) → Maybe (List (VFun ℕ))
-      at wC (just (p , qs)) = if fieldsN F ≡ᵇ wC then TreeRecCode.fns own x wC w (p ∷ Data.List.reverse qs) (nameR j) zs cs j ps else nothing
-      at wC nothing         = nothing
+  treeRecursion own j x ps F (just (recursion w zs cs)) = treeAt own j x ps F w zs cs (cellW (muLay F) (wsz (LF∙ F (μt F)))) (treeOf F)
   treeRecursion own j x ps F nothing = nothing
 
   one? : Maybe (VFun ℕ) → Maybe (List (VFun ℕ))
