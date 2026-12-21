@@ -59,6 +59,7 @@ module B2F {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Un
   open L {FS} U ncty wordOf ldConst fr Pv using (LitOK)
   open EX {FS} U ncty wordOf ldConst fr Pv using (OpC)
   module B2m = Once.LinCore.VCode.Arm.Recursion.Body2.B2 fmt ans bw {FS} U ncty wordOf ldConst fr Pv
+  module CA = Once.LinCore.VCode.Arm.Recursion.Slots.CellAt fmt ans bw {FS} U ncty wordOf
 
   module _ {G : LF} (fG : Flat G) {Γ′} (ds′ : Defs Γ′) {E : LTy} (pa : SrcPath) (alg : Tm Γ′ E (LF∙ (Kone ⊕f G) (Bt int)) (Bt int))
            (I : RecInv ds′ (Kone ⊕f G) alg) (g : CanonicalName) (x i l : ℕ) (nils nodes : List SV) (lok : LitOK) (oV : OpC)
@@ -103,6 +104,25 @@ module B2F {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Un
         let (w , nw , sw) = C.SV′.sws-nth (C.SV′.vv-slots fG (B2m.NodeV.vp N)) q
             lt = Once.LinCore.VCode.Arm.Recursion.Slots.nth-len fmt ans bw (B2m.NodeV.wp N) nw
         in subst (j <_) (C.wp-wC N (Data.Nat.Properties.≤-trans (s≤s z≤n) lt)) lt
+
+      -- (a slot: the cell has words)
+      ne-of : ∀ {j s} → Once.LinCore.VCode.Arm.Recursion.Slots.nth fmt ans bw (C.SO.slots fG p) j ≡ just s → 1 ≤ length (B2m.NodeV.wp N)
+      ne-of q =
+        let (w , nw , sw) = C.SV′.sws-nth (C.SV′.vv-slots fG (B2m.NodeV.vp N)) q
+        in Data.Nat.Properties.≤-trans (s≤s z≤n) (Once.LinCore.VCode.Arm.Recursion.Slots.nth-len fmt ans bw (B2m.NodeV.wp N) nw)
+
+      private
+        nth-lt : ∀ {X : Set} (xs : List X) {j} → j < length xs → Σ X λ y → Once.LinCore.VCode.Arm.Recursion.Slots.nth fmt ans bw xs j ≡ just y
+        nth-lt (y ∷ ys) {zero}  _        = y , refl
+        nth-lt (y ∷ ys) {suc j} (s≤s lt) = nth-lt ys lt
+
+      -- ★ every offset of the cell holds its word
+      cell-at : 1 ≤ length (B2m.NodeV.wp N) → ∀ {j} → j < wC → hpR R (cellLoc ci (cellOff wC j)) ≡ just (fw j)
+      cell-at ne {j} lt =
+        let e = C.wp-wC N ne
+            (w , nw) = nth-lt (B2m.NodeV.wp N) (subst (j <_) (sym e) lt)
+            hw = subst (λ c′ → hpR R (cellLoc ci (cellOff c′ j)) ≡ just w) e (CA.at-ord (B2m.NodeV.wp N) (B2m.NodeV.at N) nw)
+        in trans hw (cong just (sym (cong (maybe′ id dw) hw)))
 
       -- ★ a field: its word in the cell
       fld : ∀ {k b} {h : ⟦ b ⟧b} → (k , (b , h)) ∈ NVm.nodeSyms p n → (k <ᵇ TR.a₀) ≡ true

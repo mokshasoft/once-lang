@@ -32866,3 +32866,25 @@ No codegen change; no Spec change. Checks: `make agda` on Seg, Kids, rc=0.
 
 No codegen change; no Spec change. Checks: `make agda` on KidCells (18 s), Kids (59 s under a load of 8 on 8
 cores from another session; 37 s before this edit; to re-measure on a quiet machine).
+
+### D877 — plan 0.159 arm 2 B, R4c (assembly A3): child 0 a node, at a node (block 0 → 2)
+
+`Arm/Recursion/Body2S0C.stage0c` gives `Body2C0.callRun0` all its hypotheses at a node seen (`Body2.NodeV`).
+- **Fields:** each field's word is the cell's. `Body2Fld.fw` is the cell's words as a function; `cell-at` says every
+  offset holds its word; `fld` gives a field symbol's word. Every offset is loaded (`FA = upTo wC`).
+- **Child 0:**
+  - its value is that of `Kids.Two.vn₀`; its cells come from the node's by `tids-two`, `cells-∷`, `cells-++`, apart
+    from the node's cell;
+  - its hypothesis is `kids-ih`;
+  - its answer is the fold's (`Body2Fld.kid` at `a₀`, cn = 0, then `kidsN`'s first; `ansW-fold` by `eI`).
+- **Values:** the join's cuts' values `avs₀` come from `Body2Val`, swapped by `Last.fl-mt` over the list
+  (`Body2Val.mts-map`).
+- **Reads:** `Rd0` is what the call path's expressions read (`res0` by construction).
+- **Gates0** (decided on the join's code, A1): `x ≠ tv`, `sym + a₀ ≠ f0`, the reads at or past `a₀` are `a₀`,
+  plain expressions, `movOK` and lengths of the join's moves, `x ∉ t0`.
+- **Also:** `Body2Fld` (fields, kids' answers, `aEq`: the layer's slots are the cell's width, decided on the layer).
+
+Perf, recorded in the agda-perf notes: a parameterised `module X = M args` copies all of `M`'s nested applications
+into the interface. `open M args using (…)` and direct calls took the module from 150 s to 45 s.
+
+No codegen change; no Spec change. Checks: `make agda` on Body2Fld (34 s), Body2Val (25 s), Body2S0C (45 s), rc=0.

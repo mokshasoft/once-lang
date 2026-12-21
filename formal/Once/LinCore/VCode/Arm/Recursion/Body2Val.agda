@@ -35,7 +35,8 @@ open import Once.LinCore.Image.Universe fmt bw using (Univ; cty)
 open import Once.LinCore.CoreOpt.Recognise.Tree fmt using (kidsOf)
 open import Once.LinCore.VCode.Compile.Lower fmt bw using (module Lowering)
 open import Once.LinCore.VCode.Arm.Recursion.Step fmt ans bw using (RecOut; module RecOut)
-open import Once.LinCore.VCode.Arm.Recursion.CoreRun fmt ans bw using (Flat; Syms; w-bt; nodeIn; module Induction)
+open import Once.LinCore.VCode.Arm.Recursion.CoreRun fmt ans bw using (Flat; Syms; σS; w-bt; nodeIn; module Induction)
+open import Once.LinCore.CoreOpt.NormaliseSound fmt ans bw using (Mt)
 open import Once.LinCore.VCode.Arm.Recursion.Cut fmt ans bw using (BH; Mts; CV; cv[]; cv∷; toBH; rngL; Keyed; module XS; module CK; module SP)
 import Once.LinCore.VCode.Arm.Recursion.NodeVal
 
@@ -47,6 +48,12 @@ data AVs : List (Σ LTy MV) → List BH → Set where
 cv-mts : ∀ {ss cs us} → CV ss cs us → Σ (List (Σ LTy MV)) λ avs → Mts ss cs avs × AVs avs us
 cv-mts cv[]          = [] , Mts.[] , []
 cv-mts (cv∷ d q cv)  = let (avs , ds , as) = cv-mts cv in _ , d Mts.∷ ds , q ∷ as
+
+-- an expression map keeping each value, over a list
+mts-map : ∀ {ss : Syms} (f : SV → SV) → (∀ {e A v} → Mt (σS ss) e A v → Mt (σS ss) (f e) A v)
+        → ∀ {cs avs} → Mts ss cs avs → Mts ss (map f cs) avs
+mts-map f k Mts.[]       = Mts.[]
+mts-map f k (d Mts.∷ ds) = k d Mts.∷ mts-map f k ds
 
 module B2V (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S) ∈ Univ.cts U)
            {Γ′} (ds′ : Defs Γ′) {E G} (pa : SrcPath) (alg : Tm Γ′ E (LF∙ (Kone ⊕f G) (Bt int)) (Bt int))
