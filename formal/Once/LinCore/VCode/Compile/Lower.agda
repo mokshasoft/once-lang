@@ -2398,12 +2398,53 @@ module Lowering (U : Univ)
             ( seqI (proj₁ q) (vld t x (cellOff wC (Accum.second ac)) ⨾ freeN (vmov x t ⨾ brt x 1 [] 0 []))
             ∷ ret (acc ∷ []) ∷ [])))
 
+    -- ★ (plan 0.159 arm 4, rev; bench/cata/hand/list-rev.s owned) a list, owned, whose step builds a cell of the list's
+    -- own size: the cell walked is reused as the one built (D803: no observable; the walk frees every cell it walks).
+    -- The next link read first; each field of the built cell written into the walked cell, but a field that is its own
+    -- (`isField i`: the walked cell's field `i` into its word `i`) left as it is; the accumulator is the cell. No cell
+    -- is freed, so no splice.
+    reuse? : Step → Maybe (List SV)
+    reuse? (build es) = if own Data.Bool.∧ (wA ≡ᵇ wC) then just es else nothing
+    reuse? (word e)   = nothing
+
+    -- the fields written into the walked cell, every word read loaded first (a store never under a read of the cell)
+    fieldsR : ℕ → List SV → ℕ → Step′
+    fieldsR i []       fr = just ([] , fr)
+    fieldsR i (e ∷ es) fr = if isField i e then fieldsR (suc i) es fr else (svCE e envW fr Data.Maybe.>>= put)
+      where
+        put : List (VIns ℕ) × List ℕ × ℕ → Step′
+        put (is , (v ∷ []) , fr′) =
+          fieldsR (suc i) es fr′ Data.Maybe.>>= λ q → just (is ++ vst x (cellOff wA i) v ∷ proj₁ q , proj₂ q)
+        {-# CATCHALL #-}
+        put r = nothing
+
+    -- the words the written fields read
+    readsR : ℕ → List SV → List ℕ → List ℕ
+    readsR i []       r = r
+    readsR i (e ∷ es) r = readsR (suc i) es (if isField i e then r else readsF e r)
+
+    stepR : List SV → ℕ → Step′
+    stepR es fr = fieldsR 0 es fr Data.Maybe.>>= λ q → just (loads [] (readsR 0 es []) ++ proj₁ q , proj₂ q)
+
+    listReuse : CanonicalName → List ℕ → List (VIns ℕ) × ℕ → VFun ℕ
+    listReuse a ps q =
+      mkFun (e-fn a) (ps ++ acc ∷ [])
+        (brt x 1 [] 0 []
+        , st (proj₂ q) (Data.List.map (vblock [])
+            ( (vld t x (cellOff wC (Accum.second ac)) ⨾ seqI (proj₁ q) (vmov acc x ⨾ vmov x t ⨾ brt x 1 [] 0 []))
+            ∷ ret (acc ∷ []) ∷ [])))
+
     fn : CanonicalName → List ℕ → Maybe (VFun ℕ)
     fn a ps = by (Accum.first ac)
      where
+     plain : Maybe (VFun ℕ)
+     plain = step (Accum.between ac) (3 + acc) Data.Maybe.>>= λ q → just (if own then listOwn a ps q else listLent a ps q)
+     byR : Maybe (List SV) → Maybe (VFun ℕ)
+     byR (just es) = stepR es (3 + acc) Data.Maybe.>>= λ q → just (listReuse a ps q)
+     byR nothing   = plain
      -- a list: nothing waits (bench/cata/hand/list-foldl.s, list-rev.s)
      by : Maybe (ℕ × Maybe Step) → Maybe (VFun ℕ)
-     by nothing = step (Accum.between ac) (3 + acc) Data.Maybe.>>= λ q → just (if own then listOwn a ps q else listLent a ps q)
+     by nothing = byR (reuse? (Accum.between ac))
      -- a tree: the nodes still to visit pushed (bench/cata/hand/tree-flatten.s at CHAIN)
      by (just (first , before)) =
       stepM before (suc acc) Data.Maybe.>>= λ b →
