@@ -42,9 +42,9 @@ open import Once.LinCore.Image.Configurations fmt bw using (_∣_)
 open import Once.LinCore.Image.Machine fmt bw
 open import Once.LinCore.Image.Universe fmt bw
 open import Once.LinCore.Core.Values fmt bw using (wsz)
-open import Once.LinCore.VCode.Syntax fmt using (VBlock; vblock; VCode; VIns; leave; vcall; vcallc; valloc; vtag; jmp; _⨾_)
+open import Once.LinCore.VCode.Syntax fmt using (VFun; VBlock; vblock; VCode; VIns; leave; vcall; vcallc; valloc; vtag; jmp; _⨾_)
 open import Once.LinCore.VCode.Compile.Lower fmt bw
-open import Once.LinCore.Lower fmt bw using (nameOf; idx; cmpOf)
+open import Once.LinCore.Lower fmt bw using (nameOf; nameA; idx; cmpOf)
 
 ------------------------------------------------------------------------
 -- 1. GROWING: the blocks a prefix
@@ -401,6 +401,29 @@ module G (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S)
          → ∀ σ → Grows σ (proj₂ (lowI nm i ev k σ))
   lowC-g : ∀ {sh T} (nm : Nms sh) (c : Codeᴵ sh T) (ev : CIn c) {k : Kont T} → KG k
          → ∀ σ → Grows σ (proj₂ (lowC nm c ev k σ))
+  -- (plan 0.159 arm 3, foldl) the accumulator site (`lowS`), stage by stage: the default, else one call
+  lowS-g : ∀ {sh sh′ T} (nm : Nms sh) (i : Insᴵ sh sh′) (c : Codeᴵ sh′ T) (ei : IIn i) (ec : CIn c) {k : Kont T} → KG k
+         → ∀ σ → Grows σ (proj₂ (lowS nm i c ei ec k σ))
+  siteA-g : ∀ {Es A B S T} (nm : Nms (Es ∣ (A ⊗t B) ∷ S)) (c : Codeᴵ (Es ∣ A ∷ B ∷ S) T) (ec : CIn c) {k : Kont T} → KG k
+          → ∀ σ {d : VCode ℕ × St} → Grows σ (proj₂ d) → Grows σ (proj₂ (siteA nm c ec k σ d))
+  siteB-g : ∀ {Es B S T σ′} (nm : Nms (BSig.top σ′ ⊳ Es ∣ _ ∷ S)) (κ : Key σ′) (κ∈ : (σ′ , κ) ∈ allK U)
+            (c : Codeᴵ (BSig.top σ′ ⊳ Es ∣ BSig.cod σ′ ∷ B ∷ S) T) (ec : CIn c) {k : Kont T} → KG k
+          → ∀ σ {d : VCode ℕ × St} → Grows σ (proj₂ d) → Grows σ (proj₂ (siteB nm κ κ∈ c ec k σ d))
+  siteC-g : ∀ {Es X C B S T σ′} (nm : Nms (Es ∣ (X ⊗t B) ∷ S)) (ew : Nm) (κ : Key σ′) (j : ℕ)
+            (c : Codeᴵ (Es ∣ C ∷ B ∷ S) T) (ec : CIn c) {k : Kont T} → KG k
+          → ∀ σ {d : VCode ℕ × St} → Grows σ (proj₂ d) → Grows σ (proj₂ (siteC nm ew κ j c ec k σ d))
+  lowSV-g : ∀ {sh sh′ T} (nm : Nms sh) (i : Insᴵ sh sh′) (c : Codeᴵ sh′ T) (ei : IIn i) (ec : CIn c) {k : Kont T} → KG k
+          → ∀ σ (v : UpV i) → Grows σ (proj₂ (lowSV nm i c ei ec k σ v))
+  siteAV-g : ∀ {Es A B S T} (nm : Nms (Es ∣ (A ⊗t B) ∷ S)) (c : Codeᴵ (Es ∣ A ∷ B ∷ S) T) (ec : CIn c) {k : Kont T} → KG k
+           → ∀ σ {d : VCode ℕ × St} → Grows σ (proj₂ d) → (v : CaV c) → Grows σ (proj₂ (siteAV nm c ec k σ d v))
+  siteBV-g : ∀ {Es B S T σ′} (nm : Nms (BSig.top σ′ ⊳ Es ∣ _ ∷ S)) (κ : Key σ′) (κ∈ : (σ′ , κ) ∈ allK U)
+             (c : Codeᴵ (BSig.top σ′ ⊳ Es ∣ BSig.cod σ′ ∷ B ∷ S) T) (ec : CIn c) {k : Kont T} → KG k
+           → ∀ σ {d : VCode ℕ × St} → Grows σ (proj₂ d) → (v : SgV σ′) → Grows σ (proj₂ (siteBV nm κ κ∈ c ec k σ d v))
+  siteCV-g : ∀ {Es X C B S T σ′} (nm : Nms (Es ∣ (X ⊗t B) ∷ S)) (ew : Nm) (κ : Key σ′) (j : ℕ)
+             (c : Codeᴵ (Es ∣ C ∷ B ∷ S) T) (ec : CIn c) {k : Kont T} → KG k
+           → ∀ σ {d : VCode ℕ × St} → Grows σ (proj₂ d) → (v : PoV c) → Grows σ (proj₂ (siteCV nm ew κ j c ec k σ d v))
+  siteK-g : ∀ {Es X B S R T} (nm : Nms (Es ∣ (X ⊗t B) ∷ S)) (ew : Nm) (j : ℕ) (c : Codeᴵ (Es ∣ R ∷ S) T) (ec : CIn c) {k : Kont T} → KG k
+          → ∀ σ (m : Maybe (VFun ℕ)) {d : VCode ℕ × St} → Grows σ (proj₂ d) → Grows σ (proj₂ (siteK nm ew j c ec k σ m d))
 
   lowI-g nm unpair ev kg σ = kg _ σ
   lowI-g nm pair ev kg σ = kg _ σ
@@ -468,7 +491,7 @@ module G (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S)
 
   lowC-g nm end ev kg σ = kg nm σ
   lowC-g nm halted ev kg σ = grows-refl
-  lowC-g nm (i ⨾ c) (ei , ec) {k} kg σ = lowI-g nm i ei (λ nm′ σ′ → lowC-g nm′ c ec kg σ′) σ
+  lowC-g nm (i ⨾ c) (ei , ec) {k} kg σ = lowS-g nm i c ei ec kg σ
   lowC-g nm (case {A = A} {B} c₁ c₂) (e₁ , e₂) {k} kg σ =
     let ab = topO nm ; s₁ = proj₂ (reserve σ) ; s₂ = proj₂ (reserve s₁)
         a₁ = lowC (withTop nm (payload A ab)) c₁ e₁ k s₂
@@ -493,6 +516,30 @@ module G (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S)
         σ₁ = fill (length (St.blks σ)) (vblock [] (proj₁ a₁)) (proj₂ a₁)
         h₂ = grows-trans f₁ (lowC-g n₂ c₂ e₂ kg σ₁)
     in grows-fill {s = s₁} _ g₁ h₂
+
+  lowS-g nm i c ei ec kg σ = lowSV-g nm i c ei ec kg σ (upV i)
+
+  lowSV-g nm _ c e₀ ec {k} kg σ up-u = siteA-g nm c ec kg σ (lowI-g nm unpair e₀ {λ nm′ σ′ → lowC nm′ c ec k σ′} (λ nm′ σ′ → lowC-g nm′ c ec kg σ′) σ)
+  lowSV-g nm i c ei ec {k} kg σ up-o = lowI-g nm i ei {λ nm′ σ′ → lowC nm′ c ec k σ′} (λ nm′ σ′ → lowC-g nm′ c ec kg σ′) σ
+
+  siteA-g nm c ec kg σ dg = siteAV-g nm c ec kg σ dg (caV c)
+
+  siteAV-g nm _ ec kg σ dg (ca-k κ c) = siteB-g nm κ (proj₁ ec) c (proj₂ ec) kg σ dg
+  siteAV-g nm c ec kg σ dg ca-o     = dg
+
+  siteB-g {σ′ = s} nm κ κ∈ c ec kg σ dg = siteBV-g nm κ κ∈ c ec kg σ dg (sgV s)
+
+  siteBV-g nm κ κ∈ c ec kg σ dg (sg-j E X C) = siteC-g nm (topE nm) κ (idx κ∈) c ec kg σ dg
+  siteBV-g nm κ κ∈ c ec kg σ dg sg-o       = dg
+
+  siteC-g nm ew κ j c ec kg σ dg = siteCV-g nm ew κ j c ec kg σ dg (poV c)
+
+  siteCV-g nm ew κ j _ ec kg σ dg (po-k c) = siteK-g nm ew j c (proj₂ (proj₂ (proj₂ ec))) kg σ (accFn j κ) dg
+  siteCV-g nm ew κ j c ec kg σ dg po-o   = dg
+
+  siteK-g {R = R} nm ew j c ec {k} kg σ (just _) dg =
+    callK-g (vcall (nameA j) (ew ++ topO nm)) (wsz R) {λ rs → lowC (withTop nm rs) c ec k} (λ rs → lowC-g (withTop nm rs) c ec kg) σ
+  siteK-g nm ew j c ec kg σ nothing dg = dg
 
 ------------------------------------------------------------------------
 -- 4. ★ A BLOCK'S CONTENT: lookups through growth and fills

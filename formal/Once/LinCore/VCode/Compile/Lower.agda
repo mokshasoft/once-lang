@@ -710,6 +710,47 @@ module Lowering (U : Univ)
     brt (hd (topO nT)) x (flatN (withTop {B = B} nT (payload B (topO nT)))) h (flatN (withTop {B = A} nT (payload A (topO nT)))) , σ′
 
   ----------------------------------------------------------------------
+  -- (plan 0.159 arm 3, foldl) the accumulator site's views, each at general indices: the lowering reads the site by
+  -- them, and so a proof follows it stage by stage (a catch-all clause leaves its instruction neutral)
+  ----------------------------------------------------------------------
+
+  data UpV : ∀ {sh sh′} → Insᴵ sh sh′ → Set where
+    up-u : ∀ {Es A B S} → UpV (unpair {Es = Es} {A = A} {B = B} {S = S})
+    up-o : ∀ {sh sh′} {i : Insᴵ sh sh′} → UpV i
+
+  upV : ∀ {sh sh′} (i : Insᴵ sh sh′) → UpV i
+  upV unpair = up-u
+  {-# CATCHALL #-}
+  upV i      = up-o
+
+  data CaV : ∀ {sh T} → Codeᴵ sh T → Set where
+    ca-k : ∀ {σ Es S T} (κ : Key σ) (c : Codeᴵ (BSig.top σ ⊳ Es ∣ BSig.cod σ ∷ S) T) → CaV (call κ ⨾ c)
+    ca-o : ∀ {sh T} {c : Codeᴵ sh T} → CaV c
+
+  caV : ∀ {sh T} (c : Codeᴵ sh T) → CaV c
+  caV (call κ ⨾ c) = ca-k κ c
+  {-# CATCHALL #-}
+  caV c            = ca-o
+
+  data SgV : BSig → Set where
+    sg-j : ∀ E X C → SgV (bsig (just E) X C)
+    sg-o : ∀ {s} → SgV s
+
+  sgV : (s : BSig) → SgV s
+  sgV (bsig (just E) X C) = sg-j E X C
+  {-# CATCHALL #-}
+  sgV s                   = sg-o
+
+  data PoV : ∀ {sh T} → Codeᴵ sh T → Set where
+    po-k : ∀ {Es g A R S T} (c : Codeᴵ (Es ∣ R ∷ S) T) → PoV (pair ⨾ oncify {Es = Es} {g = g} {A = A} {B = R} {S = S} ⨾ icall ⨾ c)
+    po-o : ∀ {sh T} {c : Codeᴵ sh T} → PoV c
+
+  poV : ∀ {sh T} (c : Codeᴵ sh T) → PoV c
+  poV (pair ⨾ oncify ⨾ icall ⨾ c) = po-k c
+  {-# CATCHALL #-}
+  poV c                           = po-o
+
+  ----------------------------------------------------------------------
   -- ★ AN INSTRUCTION AND A CODE, at their shapes' names; `k` what follows
   ----------------------------------------------------------------------
 
@@ -725,6 +766,15 @@ module Lowering (U : Univ)
         → (c : Codeᴵ (BSig.top σ ⊳ Es ∣ BSig.cod σ ∷ B ∷ S) T) → CIn c → Kont T → St → VCode ℕ × St → VCode ℕ × St
   siteC : ∀ {Es X C B S T σ} → Nms (Es ∣ (X ⊗t B) ∷ S) → Nm → Key σ → ℕ
         → (c : Codeᴵ (Es ∣ C ∷ B ∷ S) T) → CIn c → Kont T → St → VCode ℕ × St → VCode ℕ × St
+  lowSV : ∀ {sh sh′ T} → Nms sh → (i : Insᴵ sh sh′) → (c : Codeᴵ sh′ T) → IIn i → CIn c → Kont T → St → UpV i → VCode ℕ × St
+  siteAV : ∀ {Es A B S T} → Nms (Es ∣ (A ⊗t B) ∷ S) → (c : Codeᴵ (Es ∣ A ∷ B ∷ S) T) → CIn c → Kont T → St → VCode ℕ × St
+         → CaV c → VCode ℕ × St
+  siteBV : ∀ {Es B S T σ} → Nms (BSig.top σ ⊳ Es ∣ _ ∷ S) → (κ : Key σ) → (σ , κ) ∈ allK U
+         → (c : Codeᴵ (BSig.top σ ⊳ Es ∣ BSig.cod σ ∷ B ∷ S) T) → CIn c → Kont T → St → VCode ℕ × St → SgV σ → VCode ℕ × St
+  siteCV : ∀ {Es X C B S T σ} → Nms (Es ∣ (X ⊗t B) ∷ S) → Nm → Key σ → ℕ
+         → (c : Codeᴵ (Es ∣ C ∷ B ∷ S) T) → CIn c → Kont T → St → VCode ℕ × St → PoV c → VCode ℕ × St
+  siteK : ∀ {Es X B S R T} → Nms (Es ∣ (X ⊗t B) ∷ S) → Nm → ℕ
+        → (c : Codeᴵ (Es ∣ R ∷ S) T) → CIn c → Kont T → St → Maybe (VFun ℕ) → VCode ℕ × St → VCode ℕ × St
 
   -- plumbing: names only
   lowI nm (unpair {A = A}) ev k σ =
@@ -817,25 +867,29 @@ module Lowering (U : Univ)
   -- is one call of the entry `a<j>` (the fold's top view and argument, then the accumulator); else an instruction, then
   -- the rest (`dflt`). Read in stages, each at shapes whose indices are names (`siteA`: the call, `siteB`: its key's
   -- signature, `siteC`: the answer's call)
-  lowS nm unpair c e₀ ec k σ = siteA nm c ec k σ (lowI nm unpair e₀ (λ nm′ σ′ → lowC nm′ c ec k σ′) σ)
-  {-# CATCHALL #-}
-  lowS nm i c ei ec k σ = lowI nm i ei (λ nm′ σ′ → lowC nm′ c ec k σ′) σ
+  lowS nm i c ei ec k σ = lowSV nm i c ei ec k σ (upV i)
 
-  siteA nm (call κ ⨾ c) (κ∈ , ec) k σ dflt = siteB nm κ κ∈ c ec k σ dflt
-  {-# CATCHALL #-}
-  siteA nm c ec k σ dflt = dflt
+  lowSV nm _ c e₀ ec k σ up-u = siteA nm c ec k σ (lowI nm unpair e₀ (λ nm′ σ′ → lowC nm′ c ec k σ′) σ)
+  lowSV nm i c ei ec k σ up-o = lowI nm i ei (λ nm′ σ′ → lowC nm′ c ec k σ′) σ
 
-  siteB {σ = bsig (just E) X C} nm κ κ∈ c ec k σ dflt = siteC nm (topE nm) κ (idx κ∈) c ec k σ dflt
-  {-# CATCHALL #-}
-  siteB nm κ κ∈ c ec k σ dflt = dflt
+  siteA nm c ec k σ dflt = siteAV nm c ec k σ dflt (caV c)
 
-  siteC nm ew κ j (pair ⨾ oncify ⨾ icall {B = R} ⨾ c) (_ , _ , _ , ec) k σ dflt = by (accFn j κ)
-    where
-      by : Maybe (VFun ℕ) → VCode ℕ × St
-      by (just _) = callK (vcall (nameA j) (ew ++ topO nm)) (wsz R) (λ rs → lowC (withTop nm rs) c ec k) σ
-      by nothing  = dflt
-  {-# CATCHALL #-}
-  siteC nm ew κ j c ec k σ dflt = dflt
+  siteAV nm _ ec k σ dflt (ca-k κ c) = siteB nm κ (proj₁ ec) c (proj₂ ec) k σ dflt
+  siteAV nm c ec k σ dflt ca-o     = dflt
+
+  siteB {σ = s} nm κ κ∈ c ec k σ dflt = siteBV nm κ κ∈ c ec k σ dflt (sgV s)
+
+  siteBV nm κ κ∈ c ec k σ dflt (sg-j E X C) = siteC nm (topE nm) κ (idx κ∈) c ec k σ dflt
+  siteBV nm κ κ∈ c ec k σ dflt sg-o       = dflt
+
+  siteC nm ew κ j c ec k σ dflt = siteCV nm ew κ j c ec k σ dflt (poV c)
+
+  siteCV nm ew κ j _ ec k σ dflt (po-k c) = siteK nm ew j c (proj₂ (proj₂ (proj₂ ec))) k σ (accFn j κ) dflt
+  siteCV nm ew κ j c ec k σ dflt po-o   = dflt
+
+  -- (the key's entry, when it has one: one call of it, the answer's continuation then)
+  siteK {R = R} nm ew j c ec k σ (just _) dflt = callK (vcall (nameA j) (ew ++ topO nm)) (wsz R) (λ rs → lowC (withTop nm rs) c ec k) σ
+  siteK nm ew j c ec k σ nothing dflt         = dflt
 
   ----------------------------------------------------------------------
   -- 4. ★ FUNCTIONS: a key's block, a cell's trampoline
