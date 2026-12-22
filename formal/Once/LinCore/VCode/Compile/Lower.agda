@@ -750,6 +750,19 @@ module Lowering (U : Univ)
   {-# CATCHALL #-}
   poV c                           = po-o
 
+  -- a key as its entry reads it: a fold, owned or lent, or another
+  data AccV : ∀ {σ} → Key σ → Set where
+    av-f : ∀ {Γ} {at : SrcPath} (ds : Defs Γ) F {E A} (alg : Tm Γ E (LF∙ F A) A) → AccV (kfold {at = at} ds F alg)
+    av-b : ∀ {Γ} {at : SrcPath} (ds : Defs Γ) F {E A} (p : lentOn ≡ true) (alg : Tm Γ (LF∙ F (μt F) ⊗t E) (LF∙ (shapeF F) A) A)
+         → AccV (kbfold {at = at} ds F p alg)
+    av-o : ∀ {σ} {κ : Key σ} → AccV κ
+
+  accV : ∀ {σ} (κ : Key σ) → AccV κ
+  accV (kfold ds F alg)    = av-f ds F alg
+  accV (kbfold ds F p alg) = av-b ds F p alg
+  {-# CATCHALL #-}
+  accV κ                   = av-o
+
   ----------------------------------------------------------------------
   -- ★ AN INSTRUCTION AND A CODE, at their shapes' names; `k` what follows
   ----------------------------------------------------------------------
@@ -758,6 +771,7 @@ module Lowering (U : Univ)
   accFn : ∀ {σ} → ℕ → Key σ → Maybe (VFun ℕ)
   -- (the same of no name: whether a key has an entry is its own, not its index's)
   accFn₀ : ∀ {σ} → Key σ → Maybe (VFun ℕ)
+  accFnV : ∀ {σ} (κ : Key σ) → AccV κ → Maybe (VFun ℕ)
 
   lowI : ∀ {sh sh′} → Nms sh → (i : Insᴵ sh sh′) → IIn i → Kont sh′ → St → VCode ℕ × St
   lowC : ∀ {sh T} → Nms sh → (c : Codeᴵ sh T) → CIn c → Kont T → St → VCode ℕ × St
@@ -2425,10 +2439,12 @@ module Lowering (U : Univ)
   accOf a own x ps F C nothing   = nothing
 
   -- ★ key `j`'s accumulator entry, where its fold has one: the walk, named `a<j>` (declared before `lowI`)
-  accFn₀ (kfold ds F {E} {A} alg)    = accOf (nameA 0) true (wsz E) (Data.List.upTo (wsz E) ++ wsz E ∷ []) F A (accum? ds F alg)
-  accFn₀ (kbfold ds F {E} {A} p alg) = accOf (nameA 0) false (wsz E) (wsz E ∷ Data.List.upTo (wsz E)) F A (accum? ds F alg)
-  {-# CATCHALL #-}
-  accFn₀ κ                           = nothing
+  -- (read through the view `AccV`, so a proof at a key not yet split reduces it by the view)
+  accFnV _ (av-f ds F {E} {A} alg)   = accOf (nameA 0) true (wsz E) (Data.List.upTo (wsz E) ++ wsz E ∷ []) F A (accum? ds F alg)
+  accFnV _ (av-b ds F {E} {A} p alg) = accOf (nameA 0) false (wsz E) (wsz E ∷ Data.List.upTo (wsz E)) F A (accum? ds F alg)
+  accFnV κ av-o                      = nothing
+
+  accFn₀ κ = accFnV κ (accV κ)
 
   -- (named `a<j>` by construction, as `recNamed`: the lookups pass over it by its name alone)
   accNamed : ℕ → VFun ℕ → VFun ℕ

@@ -120,26 +120,27 @@ module RS {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
             → VRelated.v-θ (subst (VRelated c r m n) e W) ≡ VRelated.v-θ W
     θ-subst refl W = refl
 
-  -- ★★ THE CALL, A STEP, at any fold key `κ`: from the image's path over the call (the core's run's, simulated) and the
-  -- machine's call at its value
-  rec-stepK : ∀ {E′ I Es S U′ A} {κ : Key (bsig (just E′) I A)}
+  -- ★★ A STRETCH OF CODE AS ONE STEP, from any code `c₀` to a code `k` after it (`clen k < clen c₀`) whose path the
+  -- image takes (the core's run's, simulated) and the machine's run to its value: a fold's call (`rec-step`), an
+  -- accumulator site (`Arm.Walk.Step`)
+  rec-stepK : ∀ {E′ I Es S U′ A} {c₀ : Codeᴵ (E′ ∷ Es ∣ I ∷ S) U′}
                 {k : Codeᴵ (E′ ∷ Es ∣ A ∷ S) U′} {r : Ret U′ T₀}
                 {es : Slots (E′ ∷ Es)} {v : MV I} {os : Stk S} {n σ h}
                 {sh′ U″} {c′ : Codeᴵ sh′ U″} {r′ : Ret U″ T₀} {m′ n′ t}
-            → (V : VRelated (call κ ⨾ k) r (es ∥ v ∷ˢ os) n σ)
+            → (V : VRelated c₀ r (es ∥ v ∷ˢ os) n σ)
             → InvH (es ∥ (v ∷ˢ os)) r n h → Inj (VRelated.v-θ V) h
-            → CIn (call κ ⨾ k) → (k ≡ halted → ⊥)
-            → StepI (call κ ⨾ k) r (es ∥ v ∷ˢ os) n t c′ r′ m′ n′
+            → CIn c₀ → (k ≡ halted → ⊥) → clen k Data.Nat.< clen c₀
+            → StepI c₀ r (es ∥ v ∷ˢ os) n t c′ r′ m′ n′
             → ∀ (x : MV A) n₁ → (∀ i → cnt x i ≡ 0)
-            → ∀ {mt} → (ps : StepsI (call κ ⨾ k) r (es ∥ v ∷ˢ os) n mt k r (es ∥ x ∷ˢ os) n₁) → ios mt ≡ [] → loops ps ≡ 0
+            → ∀ {mt} → (ps : StepsI c₀ r (es ∥ v ∷ˢ os) n mt k r (es ∥ x ∷ˢ os) n₁) → ios mt ≡ [] → loops ps ≡ 0
             → (Σ ℕ λ N → Σ VState λ σ′ → stepsS Pv N σ ≡ σ′
                    × Σ (VRelated k r (es ∥ x ∷ˢ os) n₁ σ′) (λ W → VRelated.v-θ W ≡ VRelated.v-θ V)
                    × LocState.ev-log (Mem.loc (VState.vmem σ′)) ≡ LocState.ev-log (Mem.loc (VState.vmem σ))
                    × FrameKeep σ σ′
                    × Tr N σ)
             → RecStep k r es os c′ r′ m′ n′ t σ
-  rec-stepK {k = k} {r = r} {es = es} {v = v} {os = os} {σ = σ} V inv inj C nh st x n₁ c0 ps nio lz L =
-    case uncons ps (Data.Nat.Properties.n<1+n (clen k)) of λ where
+  rec-stepK {k = k} {r = r} {es = es} {v = v} {os = os} {σ = σ} V inv inj C nh lt st x n₁ c0 ps nio lz L =
+    case uncons ps lt of λ where
       (uc st₀ rest refl lps) →
         case ahead-step U C st₀ rest nio nh st of λ where
           (rest′ , el , e₂ , et) →
@@ -147,7 +148,7 @@ module RS {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
               (N , σ′ , STEPS , (REL , TH) , LOG , KP , T) → record
                 { N = N ; x = x ; n″ = n₁
                 ; rest = rest′ ; nio = e₂ ; iot = et
-                ; zl = trans el (trans (sym lps) lz)
+                ; zl = trans el (Data.Nat.Properties.m+n≡0⇒n≡0 _ (trans (sym lps) lz))
                 ; base = subst (VRelated k r (es ∥ x ∷ˢ os) n₁) (sym STEPS) REL
                 ; keep = keep-by {σ = σ} STEPS KP
                 ; tr = T
@@ -173,12 +174,12 @@ module RS {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
                    × Tr N σ)
            → RecStep k r es os c′ r′ m′ n′ t σ
   rec-step {w = owns} {k = k} {r = r} {es = es} {os = os} V inv inj C nh st c0 ro lc =
-    rec-stepK V inv inj C nh st (RecOutW.w ro) (RecOutW.n′ ro) (c0 (RecOutW.w ro)) (OutI.steps P)
+    rec-stepK V inv inj C nh (Data.Nat.Properties.n<1+n (clen k)) st (RecOutW.w ro) (RecOutW.n′ ro) (c0 (RecOutW.w ro)) (OutI.steps P)
       (trans (ios-weave (OutI.woven P)) (trans (ios-erase (RecOutW.t ro)) (RecOutW.nio ro))) (trans (OutI.lp P) (RecOutW.r0 ro))
       (lc (RecOutW.n′ ro))
     where P = simI (RecOutW.run ro) (RecOutW.pl ro) (ctx es refl os k r)
   rec-step {w = borrows p} {k = k} {r = r} {es = es} {os = os} V inv inj C nh st c0 ro lc =
-    rec-stepK V inv inj C nh st (RecOutW.w ro) (RecOutW.n′ ro) (c0 (RecOutW.w ro)) (OutI.steps P)
+    rec-stepK V inv inj C nh (Data.Nat.Properties.n<1+n (clen k)) st (RecOutW.w ro) (RecOutW.n′ ro) (c0 (RecOutW.w ro)) (OutI.steps P)
       (trans (ios-weave (OutI.woven P)) (trans (ios-erase (RecOutW.t ro)) (RecOutW.nio ro))) (trans (OutI.lp P) (RecOutW.r0 ro))
       (lc (RecOutW.n′ ro))
     where P = simI (RecOutW.run ro) (RecOutW.pl ro) (ctx es refl os k r)
