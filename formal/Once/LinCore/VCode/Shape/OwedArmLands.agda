@@ -192,12 +192,13 @@ module Lands {Γ} (ds : Defs Γ) (f : LTm Γ One One) (k : ℕ) (ro : RegOps) (�
                 → (p : (bsig (just E) (μt (Kone ⊕f G)) (Bt int) , kfold {at = pa} ds′ (Kone ⊕f G) alg) ∈ allK U)
                 → recForm true (idx p) (wsz E) (upTo (wsz E) ++ wsz E ∷ []) ds′ (Kone ⊕f G) (Bt int) alg ≡ nothing
                 → RC.FnRun ds′ fG pa alg I (nameOf (idx p))
-    -- (L1, R4c lent) the lent node function's step at one node, its children that are nodes having it (the induction
-    -- is `NodeRun.NR.Gen.Ind`), where the lent recursion gives code
+    -- (L1, R4c lent) the lent node function's step at one node, where the lent recursion gives code, at a layer of
+    -- other than two children (two: `node-atB`)
     node-stepB-owed : ∀ {Γ′} {ds′ : Defs Γ′} {G E} {pa : SrcPath} {p : lentOn ≡ true}
                         {alg : Tm Γ′ (LF∙ (Kone ⊕f G) (μt (Kone ⊕f G)) ⊗t E) (LF∙ (shapeF (Kone ⊕f G)) (Bt int)) (Bt int)}
                     → recOn (kbfold {at = pa} ds′ (Kone ⊕f G) p alg) ≡ true → (fG : Flat G) (I : RecInv ds′ (Kone ⊕f G) alg)
                     → (j : ℕ) → ∀ {fs} → recForm false j (wsz E) (wsz E ∷ upTo (wsz E)) ds′ (Kone ⊕f G) (Bt int) alg ≡ just fs
+                    → (∀ {i l} → kidsOf G 0 ≡ i ∷ l ∷ [] → ⊥)
                     → ∀ i p′ → Worded p′ → NDM.Gen.KidsIH fG (ansB ds′ pa {p} alg I) false (nameR j) fG p′
                     → ∀ t → NDM.Gen.GAtS fG (ansB ds′ pa {p} alg I) false (nameR j) t i p′
     -- (L1, R4d lent) nil's code, lent, where an op of it is no word op
@@ -242,50 +243,80 @@ module Lands {Γ} (ds : Defs Γ) (f : LTm Γ One One) (k : ℕ) (ro : RegOps) (�
     -- lowering's node function meets the body's gates with its answer at one name (`NodeStep.NSt.Facts`). Static facts of
     -- the generated code, DECIDED on it (`nodeOK`, sound by `node-sound`); owed only where the decision says no
 
-    -- (the nil's and the node's normal forms are the recursion's)
-    eZ-of : ∀ {Γ′} {ds′ : Defs Γ′} {G E} {alg : Tm Γ′ E (LF∙ (Kone ⊕f G) (Bt int)) (Bt int)} {j fs} (S : FMU.Shape ds′ (Kone ⊕f G) alg j fs) {z : _}
+    -- (the nil's and the node's normal forms are the recursion's, at either mode's shape)
+    eZ-of : ∀ {Γ′} {ds′ : Defs Γ′} {G E X} {alg : Tm Γ′ E X (Bt int)} {own wE ps j fs} (S : FMU.ShapeG own wE ps ds′ (Kone ⊕f G) alg j fs) {z : _}
           → normal ds′ alg (envOf E) (sv-inl sv-unit) ≡ just z → FMU.Shape.zS S ∷ [] ≡ z ∷ []
     eZ-of S nilS = cong (_∷ []) (Data.Maybe.Properties.just-injective (trans (sym (FMU.Shape.zN S)) nilS))
 
-    eN-of : ∀ {Γ′} {ds′ : Defs Γ′} {G E} {alg : Tm Γ′ E (LF∙ (Kone ⊕f G) (Bt int)) (Bt int)} {j fs} (S : FMU.Shape ds′ (Kone ⊕f G) alg j fs) {c : _}
+    eN-of : ∀ {Γ′} {ds′ : Defs Γ′} {G E X} {alg : Tm Γ′ E X (Bt int)} {own wE ps j fs} (S : FMU.ShapeG own wE ps ds′ (Kone ⊕f G) alg j fs) {c : _}
           → normal ds′ alg (envOf E) (sv-inr (nodeIn (Bt int) G)) ≡ just c → FMU.Shape.cS S ∷ [] ≡ c ∷ []
-    eN-of {ds′ = ds′} {G} {E} {alg} S {c} nodeS = go (FMU.Shape.G′ S) (Once.LinCore.VCode.Arm.Recursion.NodeStep.lay-of (fs-numerics Mach) (fs-ffi Mach) bw (FMU.Shape.eG S)) (FMU.Shape.cN S)
+    eN-of {ds′ = ds′} {G} {E} {alg = alg} S {c} nodeS = go (FMU.Shape.G′ S) (Once.LinCore.VCode.Arm.Recursion.NodeStep.lay-of (fs-numerics Mach) (fs-ffi Mach) bw (FMU.Shape.eG S)) (FMU.Shape.cN S)
       where
         go : ∀ G′ → G ≡ G′ → normal ds′ alg (envOf E) (sv-inr (proj₁ (Once.LinCore.CoreOpt.Recognise.Recursion.Layer.layer (fs-numerics Mach) (Bt int) G′ 0 (proj₂ (Once.LinCore.CoreOpt.Recognise.Tree.layIn (fs-numerics Mach) G′ 0))))) ≡ just (FMU.Shape.cS S)
            → FMU.Shape.cS S ∷ [] ≡ c ∷ []
         go .G refl cN = cong (_∷ []) (Data.Maybe.Properties.just-injective (trans (sym cN) nodeS))
 
-    -- the decision, by the children's equation
-    okd : ∀ {Γ′} {ds′ : Defs Γ′} {G E} {pa : SrcPath} {alg : Tm Γ′ E (LF∙ (Kone ⊕f G) (Bt int)) (Bt int)}
-             → (fG : Flat G) (kids : (1 Data.Nat.<ᵇ Data.List.Base.length (kidsOf G 0)) ≡ true) {z c : _}
-               (nilS : normal ds′ alg (envOf E) (sv-inl sv-unit) ≡ just z)
-               (nodeS : normal ds′ alg (envOf E) (sv-inr (nodeIn (Bt int) G)) ≡ just c)
-             → (j : ℕ) {fs : _} (S : FMU.Shape ds′ (Kone ⊕f G) alg j fs) {i l : ℕ} (k2 : kidsOf G 0 ≡ i ∷ l ∷ [])
-        → Dec (FMU.Shape.tp S ∷ Data.List.Base.reverse (FMU.Shape.tqs S) ≡ i ∷ l ∷ []) → Data.Bool.Base.Bool
-    okd {ds′ = ds′} {G} {E} {pa} {alg} fG kids nilS nodeS j S {i} {l} k2 (yes eK) =
-      NS.facts? fG (Once.LinCore.VCode.Arm.Recursion.NodeVal.foldI-own (fs-numerics Mach) (fs-ffi Mach) bw ds′ pa alg fG kids nilS nodeS) true (nameR j) (wsz E) i l (FMU.Shape.zS S ∷ []) (FMU.Shape.cS S ∷ []) OM.lit-ok (λ {s} {x} {y₀} → oV {s} {x} {y₀}) k2 (NS.eg2-from fG (Once.LinCore.VCode.Arm.Recursion.NodeVal.foldI-own (fs-numerics Mach) (fs-ffi Mach) bw ds′ pa alg fG kids nilS nodeS) true (nameR j) (wsz E) i l (FMU.Shape.zS S ∷ []) (FMU.Shape.cS S ∷ []) OM.lit-ok (λ {s} {x} {y₀} → oV {s} {x} {y₀}) k2 eK (FMU.Shape.eg S))
-    okd {pa = pa} fG kids nilS nodeS j S k2 (no _) = false
+    -- the facts at a fold `FI` and mode `own`, at the shape `S` of that mode's code (`NodeStep.NSt.Facts`)
+    FactsG : ∀ {Γ′} {ds′ : Defs Γ′} {G E′ E X} {alg : Tm Γ′ E X (Bt int)}
+           → (fG : Flat G) (FI : Once.LinCore.VCode.Arm.Recursion.NodeVal.FoldI (fs-numerics Mach) (fs-ffi Mach) bw fG E′) (own : Data.Bool.Base.Bool) {wE : ℕ} {ps : Data.List.Base.List ℕ}
+           → (j : ℕ) {fs : _} (S : FMU.ShapeG own wE ps ds′ (Kone ⊕f G) alg j fs) {i l : ℕ} (k2 : kidsOf G 0 ≡ i ∷ l ∷ []) → Set
+    FactsG fG FI own {wE} j S {i} {l} k2 =
+      Σ (FMU.Shape.tp S ∷ Data.List.Base.reverse (FMU.Shape.tqs S) ≡ i ∷ l ∷ []) λ eK →
+        NS.Facts fG FI own (nameR j) wE i l (FMU.Shape.zS S ∷ []) (FMU.Shape.cS S ∷ []) OM.lit-ok (λ {s} {x} {y₀} → oV {s} {x} {y₀}) k2
+          (NS.eg2-from fG FI own (nameR j) wE i l (FMU.Shape.zS S ∷ []) (FMU.Shape.cS S ∷ []) OM.lit-ok (λ {s} {x} {y₀} → oV {s} {x} {y₀}) k2 eK (FMU.Shape.eg S))
 
-    node-sound : ∀ {Γ′} {ds′ : Defs Γ′} {G E} {pa : SrcPath} {alg : Tm Γ′ E (LF∙ (Kone ⊕f G) (Bt int)) (Bt int)}
-             → (fG : Flat G) (kids : (1 Data.Nat.<ᵇ Data.List.Base.length (kidsOf G 0)) ≡ true) {z c : _}
-               (nilS : normal ds′ alg (envOf E) (sv-inl sv-unit) ≡ just z)
-               (nodeS : normal ds′ alg (envOf E) (sv-inr (nodeIn (Bt int) G)) ≡ just c)
-             → (j : ℕ) {fs : _} (S : FMU.Shape ds′ (Kone ⊕f G) alg j fs) {i l : ℕ} (k2 : kidsOf G 0 ≡ i ∷ l ∷ [])
-               → (d : Dec (FMU.Shape.tp S ∷ Data.List.Base.reverse (FMU.Shape.tqs S) ≡ i ∷ l ∷ [])) → okd {pa = pa} fG kids nilS nodeS j S k2 d ≡ true
-               → Σ (FMU.Shape.tp S ∷ Data.List.Base.reverse (FMU.Shape.tqs S) ≡ i ∷ l ∷ []) λ eK →
-                   NS.Facts fG (Once.LinCore.VCode.Arm.Recursion.NodeVal.foldI-own (fs-numerics Mach) (fs-ffi Mach) bw ds′ pa alg fG kids nilS nodeS) true (nameR j) (wsz E) i l (FMU.Shape.zS S ∷ []) (FMU.Shape.cS S ∷ []) OM.lit-ok (λ {s} {x} {y₀} → oV {s} {x} {y₀}) k2 (NS.eg2-from fG (Once.LinCore.VCode.Arm.Recursion.NodeVal.foldI-own (fs-numerics Mach) (fs-ffi Mach) bw ds′ pa alg fG kids nilS nodeS) true (nameR j) (wsz E) i l (FMU.Shape.zS S ∷ []) (FMU.Shape.cS S ∷ []) OM.lit-ok (λ {s} {x} {y₀} → oV {s} {x} {y₀}) k2 eK (FMU.Shape.eg S))
-    node-sound {ds′ = ds′} {G} {E} {pa} {alg} fG kids nilS nodeS j S {i} {l} k2 (yes eK) q =
-      eK , NS.facts-ok fG (Once.LinCore.VCode.Arm.Recursion.NodeVal.foldI-own (fs-numerics Mach) (fs-ffi Mach) bw ds′ pa alg fG kids nilS nodeS) true (nameR j) (wsz E) i l (FMU.Shape.zS S ∷ []) (FMU.Shape.cS S ∷ []) OM.lit-ok (λ {s} {x} {y₀} → oV {s} {x} {y₀}) k2 (NS.eg2-from fG (Once.LinCore.VCode.Arm.Recursion.NodeVal.foldI-own (fs-numerics Mach) (fs-ffi Mach) bw ds′ pa alg fG kids nilS nodeS) true (nameR j) (wsz E) i l (FMU.Shape.zS S ∷ []) (FMU.Shape.cS S ∷ []) OM.lit-ok (λ {s} {x} {y₀} → oV {s} {x} {y₀}) k2 eK (FMU.Shape.eg S)) (eZ-of S nilS) (eN-of S nodeS) q
-    node-sound {pa = pa} fG kids nilS nodeS j S k2 (no _) ()
+    -- the decision, by the children's equation
+    okdG : ∀ {Γ′} {ds′ : Defs Γ′} {G E′ E X} {alg : Tm Γ′ E X (Bt int)}
+         → (fG : Flat G) (FI : Once.LinCore.VCode.Arm.Recursion.NodeVal.FoldI (fs-numerics Mach) (fs-ffi Mach) bw fG E′) (own : Data.Bool.Base.Bool) {wE : ℕ} {ps : Data.List.Base.List ℕ}
+         → (j : ℕ) {fs : _} (S : FMU.ShapeG own wE ps ds′ (Kone ⊕f G) alg j fs) {i l : ℕ} (k2 : kidsOf G 0 ≡ i ∷ l ∷ [])
+         → Dec (FMU.Shape.tp S ∷ Data.List.Base.reverse (FMU.Shape.tqs S) ≡ i ∷ l ∷ []) → Data.Bool.Base.Bool
+    okdG fG FI own {wE} j S {i} {l} k2 (yes eK) =
+      NS.facts? fG FI own (nameR j) wE i l (FMU.Shape.zS S ∷ []) (FMU.Shape.cS S ∷ []) OM.lit-ok (λ {s} {x} {y₀} → oV {s} {x} {y₀}) k2
+        (NS.eg2-from fG FI own (nameR j) wE i l (FMU.Shape.zS S ∷ []) (FMU.Shape.cS S ∷ []) OM.lit-ok (λ {s} {x} {y₀} → oV {s} {x} {y₀}) k2 eK (FMU.Shape.eg S))
+    okdG fG FI own j S k2 (no _) = false
 
     -- ★ decided per program: the children's equation, then the facts
+    nodeOKG : ∀ {Γ′} {ds′ : Defs Γ′} {G E′ E X} {alg : Tm Γ′ E X (Bt int)}
+            → (fG : Flat G) (FI : Once.LinCore.VCode.Arm.Recursion.NodeVal.FoldI (fs-numerics Mach) (fs-ffi Mach) bw fG E′) (own : Data.Bool.Base.Bool) {wE : ℕ} {ps : Data.List.Base.List ℕ}
+            → (j : ℕ) {fs : _} (S : FMU.ShapeG own wE ps ds′ (Kone ⊕f G) alg j fs) {i l : ℕ} (k2 : kidsOf G 0 ≡ i ∷ l ∷ []) → Data.Bool.Base.Bool
+    nodeOKG fG FI own j S {i} {l} k2 =
+      okdG fG FI own j S k2 (Data.List.Properties.≡-dec Data.Nat._≟_ (FMU.Shape.tp S ∷ Data.List.Base.reverse (FMU.Shape.tqs S)) (i ∷ l ∷ []))
+
+    -- sound: a yes gives the facts (the fold's nil and node the shape's)
+    node-soundG : ∀ {Γ′} {ds′ : Defs Γ′} {G E′ E X} {alg : Tm Γ′ E X (Bt int)}
+                → (fG : Flat G) (FI : Once.LinCore.VCode.Arm.Recursion.NodeVal.FoldI (fs-numerics Mach) (fs-ffi Mach) bw fG E′) (own : Data.Bool.Base.Bool) {wE : ℕ} {ps : Data.List.Base.List ℕ}
+                → (j : ℕ) {fs : _} (S : FMU.ShapeG own wE ps ds′ (Kone ⊕f G) alg j fs) {i l : ℕ} (k2 : kidsOf G 0 ≡ i ∷ l ∷ [])
+                → FMU.Shape.zS S ∷ [] ≡ Once.LinCore.VCode.Arm.Recursion.NodeVal.FoldI.z FI ∷ []
+                → FMU.Shape.cS S ∷ [] ≡ Once.LinCore.VCode.Arm.Recursion.NodeVal.FoldI.c FI ∷ []
+                → (d : Dec (FMU.Shape.tp S ∷ Data.List.Base.reverse (FMU.Shape.tqs S) ≡ i ∷ l ∷ [])) → okdG fG FI own j S k2 d ≡ true
+                → FactsG fG FI own j S k2
+    node-soundG fG FI own {wE} j S {i} {l} k2 eZ eN (yes eK) q =
+      eK , NS.facts-ok fG FI own (nameR j) wE i l (FMU.Shape.zS S ∷ []) (FMU.Shape.cS S ∷ []) OM.lit-ok (λ {s} {x} {y₀} → oV {s} {x} {y₀}) k2
+             (NS.eg2-from fG FI own (nameR j) wE i l (FMU.Shape.zS S ∷ []) (FMU.Shape.cS S ∷ []) OM.lit-ok (λ {s} {x} {y₀} → oV {s} {x} {y₀}) k2 eK (FMU.Shape.eg S)) eZ eN q
+    node-soundG fG FI own j S k2 eZ eN (no _) ()
+
+    -- the facts: decided, else what is owed where the decision says no
+    facts-ofG : ∀ {Γ′} {ds′ : Defs Γ′} {G E′ E X} {alg : Tm Γ′ E X (Bt int)}
+              → (fG : Flat G) (FI : Once.LinCore.VCode.Arm.Recursion.NodeVal.FoldI (fs-numerics Mach) (fs-ffi Mach) bw fG E′) (own : Data.Bool.Base.Bool) {wE : ℕ} {ps : Data.List.Base.List ℕ}
+              → (j : ℕ) {fs : _} (S : FMU.ShapeG own wE ps ds′ (Kone ⊕f G) alg j fs) {i l : ℕ} (k2 : kidsOf G 0 ≡ i ∷ l ∷ [])
+              → FMU.Shape.zS S ∷ [] ≡ Once.LinCore.VCode.Arm.Recursion.NodeVal.FoldI.z FI ∷ []
+              → FMU.Shape.cS S ∷ [] ≡ Once.LinCore.VCode.Arm.Recursion.NodeVal.FoldI.c FI ∷ []
+              → (nodeOKG fG FI own j S k2 ≡ false → FactsG fG FI own j S k2)
+              → FactsG fG FI own j S k2
+    facts-ofG fG FI own j S {i} {l} k2 eZ eN owed = by (nodeOKG fG FI own j S k2) refl
+      where
+        by : ∀ b → nodeOKG fG FI own j S k2 ≡ b → FactsG fG FI own j S k2
+        by true  q = node-soundG fG FI own j S k2 eZ eN (Data.List.Properties.≡-dec Data.Nat._≟_ (FMU.Shape.tp S ∷ Data.List.Base.reverse (FMU.Shape.tqs S)) (i ∷ l ∷ [])) q
+        by false q = owed q
+
+    -- ★ owned: at the owned fold (`NodeVal.foldI-own`)
     nodeOK : ∀ {Γ′} {ds′ : Defs Γ′} {G E} {pa : SrcPath} {alg : Tm Γ′ E (LF∙ (Kone ⊕f G) (Bt int)) (Bt int)}
              → (fG : Flat G) (kids : (1 Data.Nat.<ᵇ Data.List.Base.length (kidsOf G 0)) ≡ true) {z c : _}
                (nilS : normal ds′ alg (envOf E) (sv-inl sv-unit) ≡ just z)
                (nodeS : normal ds′ alg (envOf E) (sv-inr (nodeIn (Bt int) G)) ≡ just c)
              → (j : ℕ) {fs : _} (S : FMU.Shape ds′ (Kone ⊕f G) alg j fs) {i l : ℕ} (k2 : kidsOf G 0 ≡ i ∷ l ∷ []) → Data.Bool.Base.Bool
-    nodeOK {pa = pa} fG kids nilS nodeS j S {i} {l} k2 =
-      okd {pa = pa} fG kids nilS nodeS j S k2 (Data.List.Properties.≡-dec Data.Nat._≟_ (FMU.Shape.tp S ∷ Data.List.Base.reverse (FMU.Shape.tqs S)) (i ∷ l ∷ []))
+    nodeOK {ds′ = ds′} {pa = pa} {alg} fG kids nilS nodeS j S k2 =
+      nodeOKG fG (Once.LinCore.VCode.Arm.Recursion.NodeVal.foldI-own (fs-numerics Mach) (fs-ffi Mach) bw ds′ pa alg fG kids nilS nodeS) true j S k2
 
     postulate
       node-facts-owed : ∀ {Γ′} {ds′ : Defs Γ′} {G E} {pa : SrcPath} {alg : Tm Γ′ E (LF∙ (Kone ⊕f G) (Bt int)) (Bt int)}
@@ -295,22 +326,51 @@ module Lands {Γ} (ds : Defs Γ) (f : LTm Γ One One) (k : ℕ) (ro : RegOps) (�
                         (nodeS : normal ds′ alg (envOf E) (sv-inr (nodeIn (Bt int) G)) ≡ just c)
                       → (j : ℕ) {fs : _} (S : FMU.Shape ds′ (Kone ⊕f G) alg j fs) {i l : ℕ} (k2 : kidsOf G 0 ≡ i ∷ l ∷ [])
                       → nodeOK {pa = pa} fG kids nilS nodeS j S k2 ≡ false
-                      → Σ (FMU.Shape.tp S ∷ Data.List.Base.reverse (FMU.Shape.tqs S) ≡ i ∷ l ∷ []) λ eK →
-                          NS.Facts fG (Once.LinCore.VCode.Arm.Recursion.NodeVal.foldI-own (fs-numerics Mach) (fs-ffi Mach) bw ds′ pa alg fG kids nilS nodeS) true (nameR j) (wsz E) i l (FMU.Shape.zS S ∷ []) (FMU.Shape.cS S ∷ []) OM.lit-ok (λ {s} {x} {y₀} → oV {s} {x} {y₀}) k2 (NS.eg2-from fG (Once.LinCore.VCode.Arm.Recursion.NodeVal.foldI-own (fs-numerics Mach) (fs-ffi Mach) bw ds′ pa alg fG kids nilS nodeS) true (nameR j) (wsz E) i l (FMU.Shape.zS S ∷ []) (FMU.Shape.cS S ∷ []) OM.lit-ok (λ {s} {x} {y₀} → oV {s} {x} {y₀}) k2 eK (FMU.Shape.eg S))
+                      → FactsG fG (Once.LinCore.VCode.Arm.Recursion.NodeVal.foldI-own (fs-numerics Mach) (fs-ffi Mach) bw ds′ pa alg fG kids nilS nodeS) true j S k2
 
-    -- the facts: decided, else owed
     facts-of : ∀ {Γ′} {ds′ : Defs Γ′} {G E} {pa : SrcPath} {alg : Tm Γ′ E (LF∙ (Kone ⊕f G) (Bt int)) (Bt int)}
              → (fG : Flat G) (kids : (1 Data.Nat.<ᵇ Data.List.Base.length (kidsOf G 0)) ≡ true) {z c : _}
                (nilS : normal ds′ alg (envOf E) (sv-inl sv-unit) ≡ just z)
                (nodeS : normal ds′ alg (envOf E) (sv-inr (nodeIn (Bt int) G)) ≡ just c)
              → (j : ℕ) {fs : _} (S : FMU.Shape ds′ (Kone ⊕f G) alg j fs) {i l : ℕ} (k2 : kidsOf G 0 ≡ i ∷ l ∷ []) → recOn (kfold {at = pa} ds′ (Kone ⊕f G) alg) ≡ true
-             → Σ (FMU.Shape.tp S ∷ Data.List.Base.reverse (FMU.Shape.tqs S) ≡ i ∷ l ∷ []) λ eK →
-                 NS.Facts fG (Once.LinCore.VCode.Arm.Recursion.NodeVal.foldI-own (fs-numerics Mach) (fs-ffi Mach) bw ds′ pa alg fG kids nilS nodeS) true (nameR j) (wsz E) i l (FMU.Shape.zS S ∷ []) (FMU.Shape.cS S ∷ []) OM.lit-ok (λ {s} {x} {y₀} → oV {s} {x} {y₀}) k2 (NS.eg2-from fG (Once.LinCore.VCode.Arm.Recursion.NodeVal.foldI-own (fs-numerics Mach) (fs-ffi Mach) bw ds′ pa alg fG kids nilS nodeS) true (nameR j) (wsz E) i l (FMU.Shape.zS S ∷ []) (FMU.Shape.cS S ∷ []) OM.lit-ok (λ {s} {x} {y₀} → oV {s} {x} {y₀}) k2 eK (FMU.Shape.eg S))
-    facts-of {pa = pa} fG kids nilS nodeS j S {i} {l} k2 e = by (nodeOK {pa = pa} fG kids nilS nodeS j S k2) refl
-      where
-        by : ∀ b → nodeOK {pa = pa} fG kids nilS nodeS j S k2 ≡ b → _
-        by true  q = node-sound {pa = pa} fG kids nilS nodeS j S k2 (Data.List.Properties.≡-dec Data.Nat._≟_ (FMU.Shape.tp S ∷ Data.List.Base.reverse (FMU.Shape.tqs S)) (i ∷ l ∷ [])) q
-        by false q = node-facts-owed e fG kids nilS nodeS j S k2 q
+             → FactsG fG (Once.LinCore.VCode.Arm.Recursion.NodeVal.foldI-own (fs-numerics Mach) (fs-ffi Mach) bw ds′ pa alg fG kids nilS nodeS) true j S k2
+    facts-of {ds′ = ds′} {pa = pa} {alg} fG kids nilS nodeS j S k2 e =
+      facts-ofG fG (Once.LinCore.VCode.Arm.Recursion.NodeVal.foldI-own (fs-numerics Mach) (fs-ffi Mach) bw ds′ pa alg fG kids nilS nodeS) true j S k2
+        (eZ-of S nilS) (eN-of S nodeS) (node-facts-owed e fG kids nilS nodeS j S k2)
+
+    -- ★ (L1) lent: at the lent fold (`NodeVal.foldI-lent`) and the lent code (`Form.ShapeG false`)
+    nodeOKB : ∀ {Γ′} {ds′ : Defs Γ′} {G E} {pa : SrcPath} {p : lentOn ≡ true}
+                {alg : Tm Γ′ (LF∙ (Kone ⊕f G) (μt (Kone ⊕f G)) ⊗t E) (LF∙ (shapeF (Kone ⊕f G)) (Bt int)) (Bt int)}
+            → (fG : Flat G) (kids : (1 Data.Nat.<ᵇ Data.List.Base.length (kidsOf G 0)) ≡ true) {z c : _}
+              (nilS : normal ds′ alg (envOf (LF∙ (Kone ⊕f G) (μt (Kone ⊕f G)) ⊗t E)) (sv-inl sv-unit) ≡ just z)
+              (nodeS : normal ds′ alg (envOf (LF∙ (Kone ⊕f G) (μt (Kone ⊕f G)) ⊗t E)) (sv-inr (nodeIn (Bt int) G)) ≡ just c)
+            → (j : ℕ) {fs : _} (S : FMU.ShapeG false (wsz E) (wsz E ∷ upTo (wsz E)) ds′ (Kone ⊕f G) alg j fs) {i l : ℕ} (k2 : kidsOf G 0 ≡ i ∷ l ∷ [])
+            → Data.Bool.Base.Bool
+    nodeOKB {ds′ = ds′} {pa = pa} {p} {alg} fG kids nilS nodeS j S k2 =
+      nodeOKG fG (Once.LinCore.VCode.Arm.Recursion.NodeVal.foldI-lent (fs-numerics Mach) (fs-ffi Mach) bw ds′ pa {p} alg fG kids nilS nodeS) false j S k2
+
+    postulate
+      node-factsB-owed : ∀ {Γ′} {ds′ : Defs Γ′} {G E} {pa : SrcPath} {p : lentOn ≡ true}
+                           {alg : Tm Γ′ (LF∙ (Kone ⊕f G) (μt (Kone ⊕f G)) ⊗t E) (LF∙ (shapeF (Kone ⊕f G)) (Bt int)) (Bt int)}
+                       → recOn (kbfold {at = pa} ds′ (Kone ⊕f G) p alg) ≡ true
+                       → (fG : Flat G) (kids : (1 Data.Nat.<ᵇ Data.List.Base.length (kidsOf G 0)) ≡ true) {z c : _}
+                         (nilS : normal ds′ alg (envOf (LF∙ (Kone ⊕f G) (μt (Kone ⊕f G)) ⊗t E)) (sv-inl sv-unit) ≡ just z)
+                         (nodeS : normal ds′ alg (envOf (LF∙ (Kone ⊕f G) (μt (Kone ⊕f G)) ⊗t E)) (sv-inr (nodeIn (Bt int) G)) ≡ just c)
+                       → (j : ℕ) {fs : _} (S : FMU.ShapeG false (wsz E) (wsz E ∷ upTo (wsz E)) ds′ (Kone ⊕f G) alg j fs) {i l : ℕ} (k2 : kidsOf G 0 ≡ i ∷ l ∷ [])
+                       → nodeOKB {pa = pa} {p} fG kids nilS nodeS j S k2 ≡ false
+                       → FactsG fG (Once.LinCore.VCode.Arm.Recursion.NodeVal.foldI-lent (fs-numerics Mach) (fs-ffi Mach) bw ds′ pa {p} alg fG kids nilS nodeS) false j S k2
+
+    facts-ofB : ∀ {Γ′} {ds′ : Defs Γ′} {G E} {pa : SrcPath} {p : lentOn ≡ true}
+                  {alg : Tm Γ′ (LF∙ (Kone ⊕f G) (μt (Kone ⊕f G)) ⊗t E) (LF∙ (shapeF (Kone ⊕f G)) (Bt int)) (Bt int)}
+              → (fG : Flat G) (kids : (1 Data.Nat.<ᵇ Data.List.Base.length (kidsOf G 0)) ≡ true) {z c : _}
+                (nilS : normal ds′ alg (envOf (LF∙ (Kone ⊕f G) (μt (Kone ⊕f G)) ⊗t E)) (sv-inl sv-unit) ≡ just z)
+                (nodeS : normal ds′ alg (envOf (LF∙ (Kone ⊕f G) (μt (Kone ⊕f G)) ⊗t E)) (sv-inr (nodeIn (Bt int) G)) ≡ just c)
+              → (j : ℕ) {fs : _} (S : FMU.ShapeG false (wsz E) (wsz E ∷ upTo (wsz E)) ds′ (Kone ⊕f G) alg j fs) {i l : ℕ} (k2 : kidsOf G 0 ≡ i ∷ l ∷ [])
+              → recOn (kbfold {at = pa} ds′ (Kone ⊕f G) p alg) ≡ true
+              → FactsG fG (Once.LinCore.VCode.Arm.Recursion.NodeVal.foldI-lent (fs-numerics Mach) (fs-ffi Mach) bw ds′ pa {p} alg fG kids nilS nodeS) false j S k2
+    facts-ofB {ds′ = ds′} {pa = pa} {p} {alg} fG kids nilS nodeS j S k2 e =
+      facts-ofG fG (Once.LinCore.VCode.Arm.Recursion.NodeVal.foldI-lent (fs-numerics Mach) (fs-ffi Mach) bw ds′ pa {p} alg fG kids nilS nodeS) false j S k2
+        (eZ-of S nilS) (eN-of S nodeS) (node-factsB-owed e fG kids nilS nodeS j S k2)
 
     -- ★★ (R4c) the node step: at two children from the code facts (`NodeStep`), else owed
     node-at : ∀ {Γ′} {ds′ : Defs Γ′} {G E} {pa : SrcPath} {alg : Tm Γ′ E (LF∙ (Kone ⊕f G) (Bt int)) (Bt int)}
@@ -343,6 +403,44 @@ module Lands {Γ} (ds : Defs Γ) (f : LTm Γ One One) (k : ℕ) (ro : RegOps) (�
               where nk : ∀ {a i l} → a ∷ [] ≡ i ∷ l ∷ [] → ⊥
                     nk ()
             by (a ∷ b ∷ c ∷ d) k2 = node-step-owed e fG I₂ (idx p) q (λ {i} {l} k → nk (trans (sym k2) k))
+              where nk : ∀ {a b c d i l} → a ∷ b ∷ c ∷ d ≡ i ∷ l ∷ [] → ⊥
+                    nk ()
+
+    -- ★★ (L1, R4c lent) the lent node step: at two children from the code facts (`NodeStep` at the lent fold), else owed
+    node-atB : ∀ {Γ′} {ds′ : Defs Γ′} {G E} {pa : SrcPath} {p : lentOn ≡ true}
+                 {alg : Tm Γ′ (LF∙ (Kone ⊕f G) (μt (Kone ⊕f G)) ⊗t E) (LF∙ (shapeF (Kone ⊕f G)) (Bt int)) (Bt int)}
+             → recOn (kbfold {at = pa} ds′ (Kone ⊕f G) p alg) ≡ true → (fG : Flat G) (I : RecInv ds′ (Kone ⊕f G) alg)
+             → (q : (bsig (just (μt (Kone ⊕f G) ⊗t E)) One (Bt int) , kbfold {at = pa} ds′ (Kone ⊕f G) p alg) ∈ allK U) → ∀ {fs}
+             → (r : recForm false (idx q) (wsz E) (wsz E ∷ upTo (wsz E)) ds′ (Kone ⊕f G) (Bt int) alg ≡ just fs)
+             → (S : FMU.ShapeG false (wsz E) (wsz E ∷ upTo (wsz E)) ds′ (Kone ⊕f G) alg (idx q) fs)
+             → ∀ i p′ → Worded p′ → NDM.Gen.KidsIH fG (ansB ds′ pa {p} alg I) false (nameR (idx q)) fG p′
+             → ∀ t → NDM.Gen.GAtS fG (ansB ds′ pa {p} alg I) false (nameR (idx q)) t i p′
+    node-atB {ds′ = ds′} {G} {E} {pa} {p} {alg} e fG I@(rinv (layered fG′ kids) w-bt nilS nodeS) q {fs} r S =
+      at2 fG′ (Once.LinCore.VCode.Arm.Recursion.NodeStep.flat-u (fs-numerics Mach) (fs-ffi Mach) bw fG′ fG)
+      where
+        at2 : ∀ φ → φ ≡ fG → ∀ i p′ → Worded p′ → NDM.Gen.KidsIH fG (ansB ds′ pa {p} alg (rinv (layered φ kids) w-bt nilS nodeS)) false (nameR (idx q)) fG p′
+            → ∀ t → NDM.Gen.GAtS fG (ansB ds′ pa {p} alg (rinv (layered φ kids) w-bt nilS nodeS)) false (nameR (idx q)) t i p′
+        at2 .fG refl = by (kidsOf G 0) refl
+          where
+            I₂ = rinv (layered fG kids) w-bt nilS nodeS
+            FL = Once.LinCore.VCode.Arm.Recursion.NodeVal.foldI-lent (fs-numerics Mach) (fs-ffi Mach) bw ds′ pa {p} alg fG kids nilS nodeS
+            by : ∀ ks → kidsOf G 0 ≡ ks → ∀ i p′ → Worded p′ → NDM.Gen.KidsIH fG (ansB ds′ pa {p} alg I₂) false (nameR (idx q)) fG p′
+               → ∀ t → NDM.Gen.GAtS fG (ansB ds′ pa {p} alg I₂) false (nameR (idx q)) t i p′
+            by (i ∷ l ∷ []) k2 =
+              let (eK , Fa) = facts-ofB {pa = pa} {p} fG kids nilS nodeS (idx q) S k2 e
+              in NS.node-step-at fG FL false (nameR (idx q)) (wsz E) i l (FMU.Shape.zS S ∷ []) (FMU.Shape.cS S ∷ []) OM.lit-ok (λ {s} {x} {y₀} → oV {s} {x} {y₀}) k2
+                   (NS.eg2-from fG FL false (nameR (idx q)) (wsz E) i l (FMU.Shape.zS S ∷ []) (FMU.Shape.cS S ∷ []) OM.lit-ok (λ {s} {x} {y₀} → oV {s} {x} {y₀}) k2 eK (FMU.Shape.eg S))
+                   Fa
+                   (subst (λ P → MM.findFn P (e-fn (nameR (idx q))) ≡ just (Lowering.recNamed (univ ds f) NCTY (idx q) (FMU.Shape.g′ S)))
+                          (sym (Once.LinCore.VCode.Apex.Instance.I.Pv-def Mach bw ds f k ro entry-frame entry-regs image))
+                          (OF.find-moreB ds′ (Kone ⊕f G) p alg q e (trans r (cong just (FMU.Shape.efs S)))))
+            by [] k2 = node-stepB-owed e fG I₂ (idx q) r (λ {i} {l} k → nk (trans (sym k2) k))
+              where nk : ∀ {i l} → [] ≡ i ∷ l ∷ [] → ⊥
+                    nk ()
+            by (a ∷ []) k2 = node-stepB-owed e fG I₂ (idx q) r (λ {i} {l} k → nk (trans (sym k2) k))
+              where nk : ∀ {a i l} → a ∷ [] ≡ i ∷ l ∷ [] → ⊥
+                    nk ()
+            by (a ∷ b ∷ c ∷ d) k2 = node-stepB-owed e fG I₂ (idx q) r (λ {i} {l} k → nk (trans (sym k2) k))
               where nk : ∀ {a b c d i l} → a ∷ b ∷ c ∷ d ≡ i ∷ l ∷ [] → ⊥
                     nk ()
 
@@ -427,10 +525,12 @@ module Lands {Γ} (ds : Defs Γ) (f : LTm Γ One One) (k : ℕ) (ro : RegOps) (�
     g-runB : ∀ {Γ′} {ds′ : Defs Γ′} {G E} {pa : SrcPath} {p : lentOn ≡ true}
                {alg : Tm Γ′ (LF∙ (Kone ⊕f G) (μt (Kone ⊕f G)) ⊗t E) (LF∙ (shapeF (Kone ⊕f G)) (Bt int)) (Bt int)}
            → recOn (kbfold {at = pa} ds′ (Kone ⊕f G) p alg) ≡ true → (fG : Flat G) (I : RecInv ds′ (Kone ⊕f G) alg)
-           → (j : ℕ) → ∀ {fs} → recForm false j (wsz E) (wsz E ∷ upTo (wsz E)) ds′ (Kone ⊕f G) (Bt int) alg ≡ just fs
-           → FF0.Gen.GRun fG (ansB ds′ pa {p} alg I) false (nameR j)
-    g-runB {ds′ = ds′} {pa = pa} {p = p} {alg = alg} e fG I j r =
-      NDM.Gen.Ind.g-run fG (ansB ds′ pa {p} alg I) false (nameR j) (node-stepB-owed e fG I j r)
+           → (q : (bsig (just (μt (Kone ⊕f G) ⊗t E)) One (Bt int) , kbfold {at = pa} ds′ (Kone ⊕f G) p alg) ∈ allK U) → ∀ {fs}
+           → (r : recForm false (idx q) (wsz E) (wsz E ∷ upTo (wsz E)) ds′ (Kone ⊕f G) (Bt int) alg ≡ just fs)
+           → FMU.ShapeG false (wsz E) (wsz E ∷ upTo (wsz E)) ds′ (Kone ⊕f G) alg (idx q) fs
+           → FF0.Gen.GRun fG (ansB ds′ pa {p} alg I) false (nameR (idx q))
+    g-runB {ds′ = ds′} {pa = pa} {p = p} {alg = alg} e fG I q r S =
+      NDM.Gen.Ind.g-run fG (ansB ds′ pa {p} alg I) false (nameR (idx q)) (node-atB e fG I q r S)
 
     -- ★ (L1, R4d lent) nil's code's run, lent: `NilRun.nil-runG` at R3's lent nil value (`CoreRun.nil-mtB`)
     z-runB : ∀ {Γ′} {ds′ : Defs Γ′} {G E} {pa : SrcPath} {p : lentOn ≡ true}
@@ -462,7 +562,7 @@ module Lands {Γ} (ds : Defs Γ) (f : LTm Γ One One) (k : ℕ) (ro : RegOps) (�
       FF0.Gen.Run.fnRun fG (ansB ds′ pa {p} alg I) false (nameOf (idx q)) (nameR (idx q)) (FwG-of q S) fF (wsz E)
         (FMU.Shape.aN S) (FMU.Shape.zr S) (FMU.Shape.zc S) FF0.argL (FF0.exL (FwG-of q S) (wsz E) (FMU.Shape.eP S)) (FMU.Shape.eE S)
         (cong (λ bs → MM.blockAt bs 0) (FMU.Shape.eB S)) (cong (λ bs → MM.blockAt bs 1) (FMU.Shape.eB S))
-        (g-runB e fG I (idx q) r) (z-runB fG I (idx q) S)
+        (g-runB e fG I q r S) (z-runB fG I (idx q) S)
         frm₀ bl₀ cK st₀ e₀ m₀ as c wsE xw θ ev v n wv eg (VW.vv-len vvE) vvV tt hm
       where
         fF : MM.findFn (Once.LinCore.VCode.Apex.Instance.I.Pv Mach bw ds f k ro entry-frame entry-regs image) (e-fn (nameOf (idx q))) ≡ just (FwG-of q S)

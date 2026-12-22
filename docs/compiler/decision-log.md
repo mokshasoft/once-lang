@@ -33539,3 +33539,38 @@ mode, as the family is.
 
 Checks: `make agda` on each edited module, `Passes.NodeDecided`, and `Shape.OwedArmLands` with its cone: all exit 0.
 No codegen change; no Spec change.
+
+### D902 — L1, R4c lent: the lent node step at two children proved; the decisions read lent keys; tgb's decisions all take its root off every postulate
+
+**`Shape.OwedArmLands`.** The node facts' decisions are now generic in the fold, the mode and the code's shape
+(`FMU.ShapeG own wE ps`): `FactsG`, `okdG`, `nodeOKG`, `node-soundG`, `facts-ofG`. `eZ-of` and `eN-of` take a shape of
+either mode. The owned `nodeOK` and `facts-of` are these at `NodeVal.foldI-own` and `true`; `node-facts-owed` is as
+before.
+- The lent ones are at `NodeVal.foldI-lent` and `false`: `nodeOKB`, `facts-ofB`, and the postulate
+  `node-factsB-owed`, taken only where the decision says no.
+- New `node-atB`, the lent node step, mirrors `node-at`. At two children it is D901's family (`NodeStep.NSt.node-step-at`)
+  at the lent fold, finding the node function by `Sim.Owed.Function.find-moreB`. At `I = rinv (layered fG kids) w-bt
+  nilS nodeS`, `ansB` is `ansWI (foldI-lent …)` by definition.
+- `node-stepB-owed` is narrowed to a layer of other than two children, like `node-step-owed`.
+- `g-runB` takes the key and the lent shape (from `fn-atB`) and runs `NodeRun.NR.Gen.Ind.g-run` at `node-atB`.
+
+**`Passes.NodeDecided`.** `keyOK` gets a lent clause at the lent code (`Form.FM.shapeG false (wsz E) (wsz E ∷ upTo
+(wsz E))`, `rec-ofB`) and fold. It checks what the owned clause does: the code is given (else `fn-lowB-owed`), two
+children (else `node-stepB-owed`), plain nil (else `z-runB-owed`), and `facts?` (else `node-factsB-owed`). Any other
+lent fold the lowering takes is `no` (`rec-lent-call-owed`). `nodes` now reads owned and lent rec keys. `lentRec`
+stays in the report, for information only.
+
+**tgb's decisions** (`decided-check`, x86-64, slab/pool/slab.ia/pool.ia, plain and `--inline`), all 8 lines:
+`noPass yes noArm no recArms yes covered no nodes yes lentRec yes pushCovered yes`, push yes. `noArm` and `covered`
+are covered by `recArms` (D892/D893) and `pushCovered`. So tgb's root passes through none of `Passes.Owed`,
+`Shape.OwedArmLands`'s postulates or `Top.Uncovered`:
+- `arm-lands-owed`: `recArms`;
+- `rec-call-owed`, `rec-lent-call-owed`, `node-step-owed`, `node-stepB-owed`, `fn-low-owed`, `fn-lowB-owed`,
+  `z-run-owed`, `z-runB-owed`, `node-facts-owed`, `node-factsB-owed`: `nodes`;
+- `worded-owed`: proved (D891).
+
+**Plan 0.159 arm 2 (tree-general) B is closed**: tgb's root theorem has no postulate on its path. x86-64; codegen
+unchanged since D822, so A holds as measured there.
+
+Checks: `make agda` on `Passes.NodeDecided`, and on `Shape.OwedArmLands` with its cone: exit 0. `decided-check`
+as above. No codegen change; no Spec change.
