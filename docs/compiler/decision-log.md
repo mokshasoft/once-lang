@@ -33362,3 +33362,26 @@ run of the lent fold's function from the call point, R3's lent run's value bound
 
 Checks: `make agda` on `Arm.Recursion.Step`, `Sim.Base.Recursion`, `Arm.Recursion.CoreRun`, `Arm.Recursion.Words`,
 and `Shape.OwedArmLands` with its cone (973 s): all exit 0. No codegen change; no Spec change.
+
+### D895 — L1: the lent fold's call on the machine (`CallB.rec-callB`); owed only the lent fold function's run
+
+`Arm.Recursion.CallB` is R4a for the lent fold, in the form of `Sim.Step.LentOpCall.lent-call` (list-sum's lent call)
+over `Arm.Recursion.Call.rec-call`'s. At a related call of `kbfold` (`AtCall`), the lent slot holds `mpair v e`. Its
+words are the tree's one word, then the environment's (`vw-pair⁻`), and the unit argument has none (`vv-len`).
+- The function's run is `FnRunB`. Entered at `as` holding `xw ∷ wsE`, it returns `rec-runB`'s value's word.
+  NOTHING IS FREED (`Freed m₀ m′ []`). Every caller word is kept (`offE[]`, `offS[]`, `offR[]`).
+- No `Cells` premise: a lent run frees no cell.
+- `CoreRun.runB-at` (moved from `OwedArmLands`) names the lent run at the slot's value for both sides.
+
+`Shape.OwedArmLands.rec-lentI` splits as `rec-own` does:
+- at `rinv (layered fG kids) (w-bt {int}) …`, the call is `RCB.rec-callB` over the new postulate `fn-runB-owed`
+  (`FnRunB` at the fold's name). The tree is worded by the invariant (`pw-see wordAt es`, `InvI.i-wd`);
+- any other answer keeps `rec-lent-call-owed`, which is off tgb's path.
+
+Next (R4b lent): `fn-runB-owed` from the lent code (`TreeRecCode.fns false`). Generalise over `own`
+`Form.Shape` (the parameters: owned `upTo wE ++ wE ∷ []`, lent `wE ∷ upTo wE`), `FoldFun.Run`, `NodeRun`,
+`NodeStep` and `Body2*`. The freed list is the tree's cells owned and `[]` lent; `Cells` is needed only owned. Past
+the entry the names agree: the environment at `0…wE-1`, the tree at `wE`.
+
+Checks: `make agda` on `Arm.Recursion.CallB` and on `Shape.OwedArmLands` with its cone (728 s): exit 0. No codegen
+change; no Spec change.

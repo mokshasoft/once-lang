@@ -369,3 +369,8 @@ module InductionB {Γ} (ds : Defs Γ) {E G A} (pa : SrcPath) {p : lentOn ≡ tru
 rec-runB : ∀ {Γ} (ds : Defs Γ) {E F A} (pa : SrcPath) {p : lentOn ≡ true} (alg : Tm Γ (LF∙ F (μt F) ⊗t E) (LF∙ (shapeF F) A) A)
          → RecInv ds F alg → ∀ e v n → RecOutW ds pa (borrows p) alg (mpair v e) mone n
 rec-runB ds pa {p} alg (rinv (layered fG kids) wA nilS nodeS) e = InductionB.foldB ds pa {p} alg fG wA nilS nodeS e
+
+-- …at the lent slot's value (the tree beside the environment) and the unit argument
+runB-at : ∀ {Γ} (ds : Defs Γ) {E F A} (pa : SrcPath) {p : lentOn ≡ true} (alg : Tm Γ (LF∙ F (μt F) ⊗t E) (LF∙ (shapeF F) A) A)
+        → RecInv ds F alg → ∀ (u : MV (μt F ⊗t E)) (a : MV One) n → RecOutW ds pa (borrows p) alg u a n
+runB-at ds pa {p} alg I (mpair v e) mone n = rec-runB ds pa {p} alg I e v n
