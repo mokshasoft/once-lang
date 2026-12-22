@@ -33574,3 +33574,23 @@ unchanged since D822, so A holds as measured there.
 
 Checks: `make agda` on `Passes.NodeDecided`, and on `Shape.OwedArmLands` with its cone: exit 0. `decided-check`
 as above. No codegen change; no Spec change.
+
+### D903 — Plan 0.159, arm 2 (tree-general) DONE: the gate (2026-12-22)
+
+A (D822) and B (D902) hold. This is the arm's one gate:
+
+- **Freeze**, compared with D822's final code: 10,464 rows; 48 differ, all `compiler_test_tree-general-b`, whose source
+  D849 rewrote. Every other row is byte-identical, so the emitted code has not changed since D822 and A holds as read
+  there (27.0 / 24.0 instructions per node owned / borrowed, `hand/tree-general.best.s`). Not approved (the freeze
+  files restored); codegen changes are approved at the master merge.
+- **MAlonzo** regenerated (owed since D848–D857): 12 tracked modules changed, 203 stale untracked ones removed;
+  `check-extraction-sync.sh` OK.
+- **Exit tests** 262/262 on x86-64, x86-32 and riscv64, and **seL4** on all three.
+- **`VCodeCorrect/X86-64`** exit 0. Its cone (1,035 modules, 771 stale) checked one module per process; `Top.Flat`
+  needs the 4500M retry cap, and the root itself 5500M (`AGDA_SAFE_MEM_MAX=5500M`, as `Certified`): at the apex roots'
+  default 4500M (`-M3900m`) it exhausts the heap. The cone grew on this branch (the node-step family, D884–D902).
+- INHERITED, not this branch's (D823): `VCodeCorrect/X86-32` fails at `ArchCorrectness/X86-32/RegFacts.agda:64`
+  (`distinct`, `role-hd` as `esp`) and `VCodeCorrect/RiscV64` at `RegFacts.agda:240` (the role cover lacks `role-hd`),
+  both since D818. The milestone is x86-64 (prove x86-64 first); those roots are a later item.
+
+Plan 0.159 arm 2 (tree-general) is DONE. Next: foldl, on a new branch. No codegen change; no Spec change.
