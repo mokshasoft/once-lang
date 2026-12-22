@@ -382,7 +382,7 @@ builtR : ∀ {Γ X T g A B} → Tm Γ X T (Fn many g A B) → Bool
 builtR alg = builtBy alg (bsV alg)
 
 -- ★ (plan 0.159 arm 3, foldl) a LENT list's fold and its call side by side: the list in the environment, the
--- algebra's lent environment made by `r` from the leaf's input (its image the same fixed site, at `kbfold`)
+-- algebra's lent environment made by `r` from the leaf's input, at once (`Still`) (its image the same fixed site, at `kbfold`)
 callTB : ∀ {Γ Xa S F g A B} → SrcPath → (p : lentOn ≡ true)
        → Tm Γ (LF∙ F (μt F) ⊗t Xa) (LF∙ (shapeF F) (Fn many g A B)) (Fn many g A B) → Tm Γ (μt F) S (Xa ⊗t One)
        → Tm Γ (μt F) (S ⊗t A) B
@@ -391,7 +391,7 @@ callTB {F = F} pa p alg r = lul ∘l ((drop ⊗l lid) ∘l (lend (levω ∘l (lc
 loopLent : ∀ {Γ Xa S F g A B} → Maybe (LoopL F) → SrcPath → (p : lentOn ≡ true)
       → Tm Γ (LF∙ F (μt F) ⊗t Xa) (LF∙ (shapeF F) (Fn many g A B)) (Fn many g A B) → Tm Γ (μt F) S (Xa ⊗t One)
       → Maybe (Tm Γ (μt F) (S ⊗t A) B)
-loopLent (just l-list) pa p alg r = if builtR alg then just (callTB pa p alg r) else nothing
+loopLent (just l-list) pa p alg r = if builtR alg then m1 (λ _ → callTB pa p alg r) (still? r) else nothing
 {-# CATCHALL #-}
 loopLent ml pa p alg r            = nothing
 

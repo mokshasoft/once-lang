@@ -35,7 +35,11 @@ open import Once.LinCore.CoreOpt.Recognise.Verdict fmt using (Verdict; forward-m
 open import Once.LinCore.CoreOpt.LentArm fmt
   using (LAlg; lentC; Cand; cand; stepS; stepK; step; steps; again; candC; pickL; candVerdict; lentAt)
 open import Once.LinCore.CoreOpt.Normalise fmt using (cap)
-open import Once.LinCore.CoreOpt.LentPass fmt using (LentV; lv-at; lv-other; lentV; lentComp; lentTm; lentIt; lentDefs)
+open import Once.LinCore.CoreOpt.LentPass fmt using (LentV; lv-at; lv-other; lentV; lentComp; lentTm; lentIt; lentDefs; accL)
+open import Once.LinCore.CoreOpt.OpsKept fmt bw using (KOk; ev-ok; lentLeaf-ok)
+open import Once.LinCore.CoreOpt.KnownClosure fmt using (Ev; lv-id)
+open import Once.LinCore.CoreOpt.AccLoop fmt using (lentLeaf; accLentAt)
+import Once.LinCore.CoreOpt.LeafInvariant
 open import Once.LinCore.Image.Universe fmt bw using (ps; defsGot; tabOps; univ⊆tab; module Program; module Univ)
 
 module _ {Γ} (ds : Defs Γ) {Z : List Sig} where
@@ -83,10 +87,19 @@ module _ {Γ} (ds : Defs Γ) {Z : List Sig} where
     pickL-ops (candVerdict D p (steps cap (cand alg q))) (lentC a p alg q) (candC a p (steps cap (cand alg q))) h
               (candC-ops a p (steps cap (cand alg q)) (steps-ops cap (cand alg q) (l⊆ {xs = P ds alg} h , r⊆ {xs = P ds alg} h)))
 
+  -- (plan 0.159 arm 3, foldl) a lent list's fold applied at once, its call beside it: the call rule keeps the ops
+  module LK = Once.LinCore.CoreOpt.LeafInvariant.Leaves fmt {Γ} (KOk ds {Z}) (λ _ _ → tt) (λ _ _ → tt)
+
+  accL-ops : ∀ {E A B C} (f : Tm Γ E B C) (g : Tm Γ E A B) (m : Maybe (Ev lv-id f g)) → OkM LK.EOk m
+           → P ds f ⊆ Z → P ds g ⊆ Z → P ds (accL f g m) ⊆ Z
+  accL-ops f g (just v) eo hf hg = ev-ok ds v eo hf hg
+  accL-ops f g nothing  eo hf hg = ⊆++ hf hg
+
   lentComp-ops : ∀ {E A B C} (D : Defs Γ) (f : Tm Γ E B C) (g : Tm Γ E A B) (v : LentV f g)
                → P ds f ⊆ Z → P ds g ⊆ Z → P ds (lentComp D f g v) ⊆ Z
   lentComp-ops D _ _ (lv-at a p alg q) hf hg = lentAt-ops D a p alg q (⊆++ hf hg)
-  lentComp-ops D f g lv-other          hf hg = ⊆++ hf hg
+  lentComp-ops D f g lv-other          hf hg =
+    accL-ops f g (accLentAt lv-id f g) (LK.evW-ok lentLeaf (lentLeaf-ok ds) lv-id f g) hf hg
 
 module _ {Γ} (ds ds′ : Defs Γ) where
   private

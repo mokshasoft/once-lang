@@ -35,7 +35,7 @@ open import Once.LinCore.CoreOpt.Structural fmt using (Still; still?)
 open import Once.LinCore.CoreOpt.Rewrite fmt using (m1; m2; blk?; gd?; wordsOnly; KEnv; kid; kω; kωᶜ; k⊗; kno; sub; go; goIt; subBev; subFst; subSnd; onlyId; WalkV; wv-L; wv-N; wv-no; walkV; evL; evN; reroundL; reroundN; keepL; keepN)
 open import Once.LinCore.CoreOpt.Lifted fmt
 open import Once.LinCore.CoreOpt.KnownTag fmt using (Arm; al; ar; Sd; sk; ss; Pd; pd; afterA; afterSd; afterP; liftA; liftS; combA; combS; distA; fromP; DistV; dv; nv; distV; sd?; pd?; sdComp; pick; foldTm; caseK; CaseV; cv; ncv; caseV; liftCaseK; liftK; CompV; cv-lamω; cv-case; cv-lift; cv-other; compV; ktT; ktE; ktC; ktIter; ktIt; kt)
-open import Once.LinCore.CoreOpt.KnownClosure fmt using (Kc; kc-c; kc-l; kc-loop; Leaf; fdW?; fdS; fdM; fdK; fdF; fdG; fdL; fdR; fdB; orM; kcC; kcL; kcAt; branchOk; flatOk; ev0; ev∘; evB; evW; pl?; PlAt; at-acc; pl; pr; put; bodyTm; En; en-id; en-tm; enTm; enAfter; enB; Pos; Pl; pl-id; pl-∘; pl-⊗l; pl-⊗r; pl-a₁; pl-a₂; pl-a₃; pl-a⁻₁; pl-a⁻₂; pl-a⁻₃; pl-sl; pl-sr; pl-ρ; pl-ρ⁻; pl-λ; pl-λ⁻; pl-b; plTm; Fd; fd-k; fd-f; fd-g; fd-l; fd-r; fd-b; fdX; fdRest; fdBody; Lv; lv-id; lv-one; atLv; Ev; ev-0; ev-∘; ev-b; betaE; evAt; at-call; at-tail; at-fuse; here; fd?; kcOne; fdOne)
+open import Once.LinCore.CoreOpt.KnownClosure fmt using (Kc; kc-c; kc-l; kc-loop; kc-loopE; Leaf; fdW?; fdS; fdM; fdK; fdF; fdG; fdL; fdR; fdB; orM; kcC; kcL; kcAt; branchOk; flatOk; ev0; ev∘; evB; evW; pl?; PlAt; at-acc; pl; pr; put; bodyTm; En; en-id; en-tm; enTm; enAfter; enB; Pos; Pl; pl-id; pl-∘; pl-⊗l; pl-⊗r; pl-a₁; pl-a₂; pl-a₃; pl-a⁻₁; pl-a⁻₂; pl-a⁻₃; pl-sl; pl-sr; pl-ρ; pl-ρ⁻; pl-λ; pl-λ⁻; pl-b; plTm; Fd; fd-k; fd-f; fd-g; fd-l; fd-r; fd-b; fdX; fdRest; fdBody; Lv; lv-id; lv-one; atLv; Ev; ev-0; ev-∘; ev-b; betaE; evAt; at-call; at-tail; at-fuse; here; fd?; kcOne?; fdOne?)
 open import Once.LinCore.CoreOpt.KnownSelect fmt using (SelV; sv; nsv; selV; InjT; selT; selS; selR; pickT; selC; injOf)
 open import Once.LinCore.CoreOpt.KnownClosure fmt using (flatL)
 import Once.LinCore.CoreOpt.LeafInvariant
@@ -44,14 +44,15 @@ open import Once.LinCore.CoreOpt.AccLoop fmt using (accAt; accLeaf; PureFd; pure
   TlO; to-ev; to-∘; to-b; to-other; tlO; tailByO; ac?; acBy; AcV; av; av-other; acV; acFn; FnV; fv; fv-other; fnV;
   loopF; loopC; loopR; loopB; roundW; CsV; cs-case; cs-other; csV; castP; consP; consT; armCall; armBy; callFd; RdV; rd-fst;
   rd-snd; rd-other; rdV; armStep; stepBy; stepFd; stepMv; PlTo; plF?; fdTail; kcTail; tailE; tailO; tailBev; tailFst; tailSnd;
-  callT; builtArms; tailLend; postE; preE; tailEv; moveO; postO; kNo)
+  callT; builtArms; tailLend; postE; preE; tailEv; moveO; postO; kNo;
+  callTB; loopLent; builtR; LbV; lb; lb-o; lbV; abFn; abE; abD; abL; lentLeaf; LuV; lu; lu-o; luV; DrV; dr; dr-o; drV)
 open import Once.SourcePath using (SrcPath)
 open import Once.LinCore.Core.BoolSwap fmt using (isBool)
-open import Relation.Binary.PropositionalEquality using (refl)
+open import Relation.Binary.PropositionalEquality using (_≡_; refl)
 open import Data.Bool.Base using (Bool; true; false; if_then_else_; _∧_)
 open import Data.Maybe.Base using (is-just)
 open import Once.LinCore.CoreOpt.Recognise.Tree fmt using (layerOf)
-open import Once.LinCore.CoreOpt.ExpMap fmt using (Mp; mp-ev; mp-lift; mp-pre; MpV; mpv; mp?; mpSub; expG; expMap)
+open import Once.LinCore.CoreOpt.ExpMap fmt using (Mp; mp-ev; mp-lift; mp-pre; MpV; mpv; mp?; mpSub; expG; expO; expMap)
 import Data.Bool
 open import Once.LinCore.CoreOpt.MaybeLaws fmt using (OkM; okTriv; m1-ok; m2-ok; bind-ok)
 open import Once.LinCore.Image.Universe fmt bw using (ps; tmGot; defsGot; tabOps; univ⊆tab; module Program; module Univ)
@@ -571,6 +572,7 @@ module _ {Γ} (ds : Defs Γ) {Z : List Sig} where
   KOk (kc-c b₀ γ)   = ⊤
   KOk (kc-l t γ)    = ⊤
   KOk (kc-loop c b) = P ds c ⊆ Z → P ds b ⊆ Z
+  KOk (kc-loopE c b) = P ds c ⊆ Z → P ds b ⊆ Z
 
   -- (the search finds such closures only: `CoreOpt.LeafInvariant`, at this property)
   open Once.LinCore.CoreOpt.LeafInvariant.Leaves fmt {Γ} KOk (λ _ _ → tt) (λ _ _ → tt)
@@ -582,6 +584,7 @@ module _ {Γ} (ds : Defs Γ) {Z : List Sig} where
     body-ok (kc-c b₀ γ) ko h = l⊆ {xs = P ds b₀} h
     body-ok (kc-l t γ) ko h  = ⊆++ {xs = []} ⊆[] (⊆++ {xs = [] ++ []} (⊆++ {xs = []} ⊆[] ⊆[]) (l⊆ {xs = P ds t} h))
     body-ok (kc-loop c b) ko h = ko h
+    body-ok (kc-loopE c b) ko h = ko h
 
     pl-ok : ∀ {E T U Y} {w : Tm Γ E T U} {π : Pos U Y} {π₀ : Pos T Y} (p : Pl w π π₀) X → P ds w ⊆ Z → P ds (plTm p X) ⊆ Z
     pl-ok pl-id X h               = h
@@ -735,6 +738,7 @@ module _ {Γ} (ds : Defs Γ) {Z : List Sig} where
              (λ t′ ht′ → ⊆++ {xs = []} ⊆[] (⊆++ {xs = [] ++ []} (⊆++ {xs = []} ⊆[] ⊆[]) ht′))
              (tailE-ok t πk here (l⊆ {xs = P ds t} h))
     kcTail-ok (kc-loop c b) πk h = tt
+    kcTail-ok (kc-loopE c b) πk h = tt
 
     fdTail-ok : ∀ {E S T g A R} {q : Tm Γ E S T} {π : Pos T (Fn many g A R)} (d : Fd q π) {g′} (πk : Pos (fdX d) (Fn many g′ A R))
               → P ds q ⊆ Z → OkM (λ t → P ds t ⊆ Z) (fdTail d πk)
@@ -838,6 +842,59 @@ module _ {Γ} (ds : Defs Γ) {Z : List Sig} where
     acBy-ok _ (av {C = C} alg) = acFn-ok alg (fnV C)
     acBy-ok c av-other         = tt
 
+  private
+    -- (plan 0.159 arm 3, foldl) the lent fold's leaf: its call `callTB` is made of the term's parts
+    ifM-ok : ∀ {X T C} b {m : Maybe (Tm Γ X T C)} → OkM (λ t′ → P ds t′ ⊆ Z) m → OkM (λ t′ → P ds t′ ⊆ Z) (if b then m else nothing)
+    ifM-ok true  q = q
+    ifM-ok false q = tt
+
+    callTB-ok : ∀ {Xa S F g A B} pa (p : lentOn ≡ true) (alg : Tm Γ (LF∙ F (μt F) ⊗t Xa) (LF∙ (shapeF F) (Fn many g A B)) (Fn many g A B))
+                (r : Tm Γ (μt F) S (Xa ⊗t One))
+              → P ds (lul ∘l ((drop ⊗l lid) ∘l (lend (lcata F {at = pa} (borrows p) alg) ∘l r))) ⊆ Z → P ds (callTB pa p alg r) ⊆ Z
+    callTB-ok {F = F} pa p alg r hc =
+      ⊆++ {xs = []} ⊆[] (⊆++ {xs = [] ++ []} (⊆++ {xs = []} ⊆[] ⊆[])
+        (⊆++ {xs = [] ++ (P ds (lcata F {at = pa} (borrows p) alg) ++ [])} (⊆++ {xs = []} ⊆[] (⊆++ {xs = P ds (lcata F {at = pa} (borrows p) alg)} hL ⊆[]))
+          (⊆++ {xs = []} ⊆[] (⊆++ {xs = P ds r} hr ⊆[]))))
+      where
+        h2 = r⊆ {xs = [] ++ []} (r⊆ {xs = []} hc)
+        hL = l⊆ {xs = P ds (lcata F {at = pa} (borrows p) alg)} h2
+        hr = r⊆ {xs = P ds (lcata F {at = pa} (borrows p) alg)} h2
+
+    loopLent-ok : ∀ {Xa S F g A B} (ml : Maybe (LoopL F)) pa (p : lentOn ≡ true)
+                  (alg : Tm Γ (LF∙ F (μt F) ⊗t Xa) (LF∙ (shapeF F) (Fn many g A B)) (Fn many g A B)) (r : Tm Γ (μt F) S (Xa ⊗t One))
+                → P ds (lul ∘l ((drop ⊗l lid) ∘l (lend (lcata F {at = pa} (borrows p) alg) ∘l r))) ⊆ Z
+                → OkM (λ t → P ds t ⊆ Z) (loopLent ml pa p alg r)
+    loopLent-ok (just l-list) pa p alg r hc =
+      ifM-ok (builtR alg) (m1-ok (still? r) (okTriv (still? r)) (λ _ _ {x} → callTB-ok pa p alg r hc {x}))
+    loopLent-ok (just l-nat)  pa p alg r hc = tt
+    loopLent-ok nothing       pa p alg r hc = tt
+
+    loopKE-ok : ∀ {E X g A B} (c : Tm Γ E X (Fn many g A B)) (mb : Maybe (Tm Γ E (X ⊗t A) B)) → (P ds c ⊆ Z → OkM (λ b → P ds b ⊆ Z) mb)
+              → OkM KOk (m1 (kc-loopE c) mb)
+    loopKE-ok c (just b) h = λ hc → h hc
+    loopKE-ok c nothing  h = tt
+
+    abFn-ok : ∀ {Xa S F C} {at : SrcPath} (p : lentOn ≡ true) (alg : Tm Γ (LF∙ F (μt F) ⊗t Xa) (LF∙ (shapeF F) C) C)
+              (r : Tm Γ (μt F) S (Xa ⊗t One)) (v : FnV C) → OkM KOk (abFn {at = at} p alg r v)
+    abFn-ok {F = F} {at = pa} p alg r (fv g A B) = loopKE-ok _ (loopLent (loopL? F) pa p alg r) (loopLent-ok (loopL? F) pa p alg r)
+    abFn-ok p alg r fv-other                     = tt
+
+    abE-ok : ∀ {E X Z′ Y} (h : Tm Γ E X (Z′ ⊗t Y)) (v : LbV h) → OkM KOk (abE h v)
+    abE-ok _ (lb {C = C} p alg r) = abFn-ok p alg r (fnV C)
+    abE-ok h lb-o                 = tt
+
+    abD-ok : ∀ {E X Y} (g : Tm Γ E X (One ⊗t Y)) (v : DrV g) → OkM KOk (abD g v)
+    abD-ok _ (dr h) = abE-ok h (lbV h)
+    abD-ok g dr-o   = tt
+
+    abL-ok : ∀ {E X Y} (c : Tm Γ E X Y) (v : LuV c) → OkM KOk (abL c v)
+    abL-ok _ (lu g) = abD-ok g (drV g)
+    abL-ok c lu-o   = tt
+
+  -- ★ the lent fold's leaves (`AccLoop.lentLeaf`, taken in `CoreOpt.LentPass`) are ok
+  lentLeaf-ok : LeafOk lentLeaf
+  lentLeaf-ok c = abL-ok c (luV c)
+
   -- ★ the call rule's leaves (`AccLoop.accLeaf`: a closure built just now, else the accumulator loop) are ok
   accLeaf-ok : ∀ tl → LeafOk (accLeaf tl)
   accLeaf-ok tl c = orM-ok (kcAt tl c) (ac? c) (kcAt-ok tl c) (acBy-ok c (acV c))
@@ -924,12 +981,13 @@ module _ {Γ} (ds : Defs Γ) {Z : List Sig} where
 
   private
     -- (the `ana` lever) the fused closure's body: the found closure's body, the conversions' terms
-    kcOne-ok : ∀ {E X g A B} {c : Tm Γ E X (Fn many g A B)} (k : Kc c) → KOk k → P ds c ⊆ Z → P ds (kcOne k) ⊆ Z
+    kcOne-ok : ∀ {E X g A B} {c : Tm Γ E X (Fn many g A B)} (k : Kc c) → KOk k → P ds c ⊆ Z → OkM (λ b → P ds b ⊆ Z) (kcOne? k)
     kcOne-ok (kc-c b₀ γ) ko h   = l⊆ {xs = P ds b₀} h
     kcOne-ok (kc-l t γ) ko h    = ⊆++ {xs = []} ⊆[] (⊆++ {xs = [] ++ []} (⊆++ {xs = []} ⊆[] ⊆[]) (l⊆ {xs = P ds t} h))
     kcOne-ok (kc-loop c b) ko h = ko h
+    kcOne-ok (kc-loopE c b) ko h = tt
 
-    fdOne-ok : ∀ {E S T g A B} {q : Tm Γ E S T} {π : Pos T (Fn many g A B)} (d : Fd q π) → FOk d → P ds q ⊆ Z → P ds (fdOne d) ⊆ Z
+    fdOne-ok : ∀ {E S T g A B} {q : Tm Γ E S T} {π : Pos T (Fn many g A B)} (d : Fd q π) → FOk d → P ds q ⊆ Z → OkM (λ b → P ds b ⊆ Z) (fdOne? d)
     fdOne-ok (fd-k k) fo h           = kcOne-ok k fo h
     fdOne-ok (fd-f {f = f} d g) fo h = fdOne-ok d fo (l⊆ {xs = P ds f} h)
     fdOne-ok (fd-g {f = f} p d) fo h = fdOne-ok d fo (r⊆ {xs = P ds f} h)
@@ -950,12 +1008,18 @@ module _ {Γ} (ds : Defs Γ) {Z : List Sig} where
     expG-ok t γ q p b (just γ′) hf hq hp hb = ⊆++ (⊆++ hb ⊆[]) hp
     expG-ok t γ q p b nothing   hf hq hp hb = ⊆++ hf hq
 
+    expO-ok : ∀ {E S g g₀ A₀ B₀ A B X} (t : Tm Γ (Fn many g₀ A₀ B₀) A B) (γ : Gd g t) {o : Own t} (m : Mp g₀ A₀ B₀ o)
+              (q : Tm Γ E S (Fn many g₀ A₀ B₀)) (p : Tm Γ E S X) (mb : Maybe (LTm Γ (X ⊗t A₀) B₀))
+            → P ds (llamω {E = E} t γ) ⊆ Z → P ds q ⊆ Z → P ds p ⊆ Z → OkM (λ b → P ds b ⊆ Z) mb → P ds (expO t γ m q p mb) ⊆ Z
+    expO-ok {g = g} t γ m q p (just b₀) hf hq hp hb =
+      expG-ok t γ q p (kt (mpSub m b₀)) (gd? g (kt (mpSub m b₀))) hf hq hp (kt-ok (mpSub m b₀) (mpSub-ok m b₀ (l⊆ {xs = P ds t} hf) hb))
+    expO-ok t γ m q p nothing hf hq hp hb = ⊆++ hf hq
+
   -- ★ (the `ana` lever) the fused closure keeps the converting closure's ops and the operand's
   expMap-ok : ∀ {E S g Y A B} (t : Tm Γ Y A B) (γ : Gd g t) (q : Tm Γ E S Y) {o : Own t} (mv : Maybe (MpV o)) (md : Maybe (Fd q here))
             → OkM FOk md → P ds (llamω {E = E} t γ) ⊆ Z → P ds q ⊆ Z → P ds (expMap t γ q mv md) ⊆ Z
   expMap-ok {g = g} t γ q (just (mpv m)) (just d) fo hf hq =
-    expG-ok t γ q (enTm (fdRest d)) (kt (mpSub m (fdOne d))) (gd? g (kt (mpSub m (fdOne d)))) hf hq (rest-ok d hq)
-      (kt-ok (mpSub m (fdOne d)) (mpSub-ok m (fdOne d) (l⊆ {xs = P ds t} hf) (fdOne-ok d fo hq)))
+    expO-ok t γ m q (enTm (fdRest d)) (fdOne? d) hf hq (rest-ok d hq) (fdOne-ok d fo hq)
   expMap-ok t γ q (just (mpv m)) nothing fo hf hq = ⊆++ hf hq
   expMap-ok t γ q nothing        md      fo hf hq = ⊆++ hf hq
 

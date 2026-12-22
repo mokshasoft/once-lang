@@ -40,10 +40,10 @@ open import Once.LinCore.Core.GradeMeaning fmt ans using (blk-coh; emb-bind)
 open import Once.LinCore.Events.Bisimilarity fmt ans using (_≈_; ≈-refl; ≈-trans; ≈-sym; >>=-cong; ret-bind; bind-assoc; bind-return)
 open import Once.LinCore.CoreOpt.MonadLaws fmt ans using (fmap-bind; bind-fmap; fmap-ret)
 open import Once.LinCore.CoreOpt.Rewrite fmt using (m1; blk?; sub; evL; evN; reroundL; reroundN)
-open import Once.LinCore.CoreOpt.MaybeLaws fmt using (OkM; m1-ok; m2-ok)
+open import Once.LinCore.CoreOpt.MaybeLaws fmt using (OkM; m1-ok; m2-ok; okTriv)
 open import Once.LinCore.CoreOpt.Laws fmt ans using (KT; sub-sound)
 open import Once.LinCore.CoreOpt.KnownClosure fmt
-  using (Kc; kc-c; kc-l; kc-loop; kcAt; At; at-acc; Pos; here; pl; pr; put; Pl; pl-id; pl-∘; pl-⊗l; pl-⊗r;
+  using (Kc; kc-c; kc-l; kc-loop; kc-loopE; kcAt; At; at-acc; Pos; here; pl; pr; put; Pl; pl-id; pl-∘; pl-⊗l; pl-⊗r;
          pl-a₁; pl-a₂; pl-a₃; pl-a⁻₁; pl-a⁻₂; pl-a⁻₃; pl-sl; pl-sr; pl-ρ; pl-ρ⁻; pl-λ; pl-λ⁻; pl-b; plTm; pl?;
          Fd; fd-k; fd-f; fd-g; fd-l; fd-r; fd-b; fdX; fdRest; fdBody; enTm; fd?; orM; PlAt; bodyTm)
 open import Once.LinCore.CoreOpt.Structural fmt
@@ -320,6 +320,7 @@ module _ {Γ : Cx} (ρ : Env Γ) where
       ≈-trans (dropL ρ {E} {X} {R} e (putF ρ One πk (λ _ → k) v) (Lᶜ ρ t (putF ρ One πk (λ _ → k) v) a))
         (≈-trans (h k v a) (>>=-cong (≈-sym (dropL ρ {E} {put πk One} {A} e v (Lᶜ ρ t′ v a))) (λ _ → ≈-refl))))
     kcTail-s (kc-loop c b) πk = tt
+    kcTail-s (kc-loopE c b) πk = tt
 
     fdTail-s : ∀ {E S T g gk A R} {q : Tm Γ E S T} {π : Pos T (Fn many g A R)} (d : Fd q π) (πk : Pos (fdX d) (Fn many gk A R))
              → OkM (TailB (fdBody d) πk) (fdTail d πk)
@@ -567,3 +568,118 @@ module _ {Γ : Cx} (ρ : Env Γ) where
   -- ★ THE LAW: every closure the call rule takes computes its function pa once, whose call is the rule's body
   accLeaf-s : ∀ tl → LeafOk (accLeaf tl)
   accLeaf-s tl c = orM-ok (kcAt tl c) (ac? c) (kcAt-ok tl c) (acBy-s c (acV c))
+
+  ----------------------------------------------------------------------
+  -- 6. (plan 0.159 arm 3, foldl) A LENT list's fold applied at once (`AccLoop.lentLeaf`, taken in
+  -- `CoreOpt.LentPass`): the fold returns at once (`bcata-ret`), its call is the fold and its call side by
+  -- side (`bcataT-s`), and the leaf's call, its algebra's environment made at once (`Still`), `callTB`
+  ----------------------------------------------------------------------
+
+  mutual
+    bcataV : ∀ F {X : Set} → (FS F (Mu F) → FS (shapeF F) X → X) → Mu F → X
+    bcataV F v (inμ w) = v w (btravV F F v w)
+
+    btravV : ∀ F G {X : Set} → (FS F (Mu F) → FS (shapeF F) X → X) → FS G (Mu F) → FS (shapeF G) X
+    btravV F Idf      v y        = bcataV F v y
+    btravV F Kone     v y        = tt
+    btravV F Kzero    v ()
+    btravV F (Kb _)   v y        = y
+    btravV F (Kμ _)   v y        = tt
+    btravV F (G ⊕f H) v (inj₁ y) = inj₁ (btravV F G v y)
+    btravV F (G ⊕f H) v (inj₂ z) = inj₂ (btravV F H v z)
+    btravV F (G ⊗f H) v (y , z)  = btravV F G v y , btravV F H v z
+
+  mutual
+    bcata-ret : ∀ F {X : Set} {alg : FS F (Mu F) → FS (shapeF F) X → T∞ X} (v : FS F (Mu F) → FS (shapeF F) X → X)
+              → (∀ w y → alg w y ≈ return∞ (v w y)) → ∀ l → Sem.bcataC ρ F alg l ≈ return∞ (bcataV F v l)
+    bcata-ret F v h (inμ w) = ≈-trans (>>=-cong (btrav-ret F F v h w) (λ _ → ≈-refl)) (≈-trans ret-bind (h w (btravV F F v w)))
+
+    btrav-ret : ∀ F G {X : Set} {alg : FS F (Mu F) → FS (shapeF F) X → T∞ X} (v : FS F (Mu F) → FS (shapeF F) X → X)
+              → (∀ w y → alg w y ≈ return∞ (v w y)) → ∀ w → Sem.travS ρ F G alg w ≈ return∞ (btravV F G v w)
+    btrav-ret F Idf      v h y        = bcata-ret F v h y
+    btrav-ret F Kone     v h y        = ≈-refl
+    btrav-ret F Kzero    v h ()
+    btrav-ret F (Kb b)   v h y        = ≈-refl
+    btrav-ret F (Kμ H)   v h y        = ≈-refl
+    btrav-ret F (G ⊕f H) v h (inj₁ y) = ≈-trans (>>=-cong (btrav-ret F G v h y) (λ _ → ≈-refl)) ret-bind
+    btrav-ret F (G ⊕f H) v h (inj₂ z) = ≈-trans (>>=-cong (btrav-ret F H v h z) (λ _ → ≈-refl)) ret-bind
+    btrav-ret F (G ⊗f H) v h (y , z)  =
+      ≈-trans (>>=-cong (btrav-ret F G v h y) (λ _ → ≈-refl)) (≈-trans ret-bind (≈-trans (>>=-cong (btrav-ret F H v h z) (λ _ → ≈-refl)) ret-bind))
+
+  -- the lent fold's value at its environment (the list beside the algebra's)
+  bvalB : ∀ {Xa F C} → (⟦ LF∙ F (μt F) ⊗t Xa ⟧ → ⟦ LF∙ (shapeF F) C ⟧ → ⟦ C ⟧) → ⟦ μt F ⊗t Xa ⟧ → ⟦ One ⟧ → ⟦ C ⟧
+  bvalB {F = F} va xe _ = bcataV F (λ w y → va (coh⁻¹ F _ w , proj₂ xe) (coh⁻¹ (shapeF F) _ y)) (proj₁ xe)
+
+  bcataT-s : ∀ {Xa F g A B} pa (p : lentOn ≡ true) {alg : Tm Γ (LF∙ F (μt F) ⊗t Xa) (LF∙ (shapeF F) (Fn many g A B)) (Fn many g A B)}
+             (va : ⟦ LF∙ F (μt F) ⊗t Xa ⟧ → ⟦ LF∙ (shapeF F) (Fn many g A B) ⟧ → ⟦ Fn many g A B ⟧)
+           → (∀ e z → Lᶜ ρ alg e z ≈ return∞ (va e z))
+           → Calls ρ (lcata F {at = pa} (borrows p) alg) (levω ∘l (lcata F {at = pa} (borrows p) alg ⊗l lid))
+  bcataT-s {Xa} {F} {g} {A} {B} pa p {alg} va h = record
+    { val    = bvalB {Xa} {F} {Fn many g A B} va
+    ; at-ret = cr
+    ; at-up  = cu }
+    where
+      cr : ∀ e u → Lᶜ ρ (lcata F {at = pa} (borrows p) alg) e u ≈ return∞ (bvalB {Xa} {F} {Fn many g A B} va e u)
+      cu : ∀ e u a → up g (bvalB {Xa} {F} {Fn many g A B} va e u a) ≈ Lᶜ ρ (levω ∘l (lcata F {at = pa} (borrows p) alg ⊗l lid {A = A})) e (u , a)
+      cu (x , e) u a = ≈-sym (≈-trans (>>=-cong (≈-trans (>>=-cong (cr (x , e) u) (λ _ → ≈-refl)) (≈-trans ret-bind ret-bind)) (λ _ → ≈-refl)) ret-bind)
+      cr (x , e) u = bcata-ret F (λ w y → va (coh⁻¹ F _ w , e) (coh⁻¹ (shapeF F) _ y)) (λ w y → h (coh⁻¹ F _ w , e) (coh⁻¹ (shapeF F) _ y)) x
+
+  -- ★ a lent fold's term, its algebra's environment made at once, then lent and dropped: its call under the same
+  lentB-s : ∀ {Xa S F g A B} {t : Tm Γ (μt F ⊗t Xa) One (Fn many g A B)} {w : Tm Γ (μt F ⊗t Xa) (One ⊗t A) B}
+            {r : Tm Γ (μt F) S (Xa ⊗t One)} → Calls ρ t w → (sr : Still r)
+          → Calls ρ (lul ∘l ((drop ⊗l lid) ∘l (lend t ∘l r))) (lul ∘l ((drop ⊗l lid) ∘l (lend w ∘l (lassoc ∘l (r ⊗l lid)))))
+  lentB-s {Xa} {S} {F} {g} {A} {B} {t} {w} {r} h sr = record
+    { val    = λ l s → val h (l , proj₁ (stillV ρ sr l s)) (proj₂ (stillV ρ sr l s))
+    ; at-ret = λ l s →
+        ≈-trans (>>=-cong (>>=-cong (≈-trans (>>=-cong (still-ret ρ sr l s) (λ _ → ≈-refl)) ret-bind) (λ _ → ≈-refl)) (λ _ → ≈-refl))
+          (≈-trans (dropL ρ {μt F} {Xa} {Fn many g A B} l (proj₁ (stillV ρ sr l s)) (Lᶜ ρ t (l , proj₁ (stillV ρ sr l s)) (proj₂ (stillV ρ sr l s))))
+            (at-ret h (l , proj₁ (stillV ρ sr l s)) (proj₂ (stillV ρ sr l s))))
+    ; at-up  = λ l s a → ≈-trans (at-up h (l , proj₁ (stillV ρ sr l s)) (proj₂ (stillV ρ sr l s)) a)
+        (≈-sym (≈-trans (>>=-cong (>>=-cong
+          (≈-trans (>>=-cong (≈-trans (>>=-cong (≈-trans (pairR (lid {A = A}) sr l s a) ret-bind) (λ _ → ≈-refl)) ret-bind) (λ _ → ≈-refl)) ret-bind)
+          (λ _ → ≈-refl)) (λ _ → ≈-refl))
+          (dropL ρ {μt F} {Xa} {B} l (proj₁ (stillV ρ sr l s)) (Lᶜ ρ w (l , proj₁ (stillV ρ sr l s)) (proj₂ (stillV ρ sr l s) , a))))) }
+
+  -- (the algebra under its lent environment's own half, `bsnd`)
+  builtBy-s : ∀ {X T g A B} (alg : Tm Γ X T (Fn many g A B)) (v : BsV alg) → builtBy alg v ≡ true → Built alg
+  builtBy-s _ (bs a) e = (λ { (e₁ , e₂) z → proj₁ (built-s a (csV a) e) e₂ z }) , λ { (e₁ , e₂) z → proj₂ (built-s a (csV a) e) e₂ z }
+  builtBy-s alg bs-o e = built-s alg (csV alg) e
+
+  private
+    LoopB : ∀ {Xa S F g A B} → SrcPath → lentOn ≡ true → Tm Γ (LF∙ F (μt F) ⊗t Xa) (LF∙ (shapeF F) (Fn many g A B)) (Fn many g A B)
+          → Tm Γ (μt F) S (Xa ⊗t One) → Tm Γ (μt F) (S ⊗t A) B → Set
+    LoopB {F = F} pa p alg r b = Calls ρ (lul ∘l ((drop ⊗l lid) ∘l (lend (lcata F {at = pa} (borrows p) alg) ∘l r))) b
+
+    lentT-s : ∀ {Xa S F g A B} pa p (alg : Tm Γ (LF∙ F (μt F) ⊗t Xa) (LF∙ (shapeF F) (Fn many g A B)) (Fn many g A B))
+              (r : Tm Γ (μt F) S (Xa ⊗t One)) b → (b ≡ true → Built alg)
+            → OkM (LoopB pa p alg r) (if b then m1 (λ _ → callTB pa p alg r) (still? r) else nothing)
+    lentT-s pa p alg r false h = tt
+    lentT-s pa p alg r true  h =
+      m1-ok (still? r) (okTriv (still? r)) (λ sr _ → lentB-s (bcataT-s pa p (proj₁ (h refl)) (proj₂ (h refl))) sr)
+
+    loopLent-s : ∀ {Xa S F g A B} (ml : Maybe (LoopL F)) pa p (alg : Tm Γ (LF∙ F (μt F) ⊗t Xa) (LF∙ (shapeF F) (Fn many g A B)) (Fn many g A B))
+                 (r : Tm Γ (μt F) S (Xa ⊗t One)) → OkM (LoopB pa p alg r) (loopLent ml pa p alg r)
+    loopLent-s (just l-list) pa p alg r = lentT-s pa p alg r (builtR alg) (builtBy-s alg (bsV alg))
+    loopLent-s (just l-nat)  pa p alg r = tt
+    loopLent-s nothing       pa p alg r = tt
+
+    abFn-s : ∀ {Xa S F C} {pa : SrcPath} (p : lentOn ≡ true) (alg : Tm Γ (LF∙ F (μt F) ⊗t Xa) (LF∙ (shapeF F) C) C)
+             (r : Tm Γ (μt F) S (Xa ⊗t One)) (v : FnV C) → OkM (KcS ρ) (abFn {at = pa} p alg r v)
+    abFn-s {F = F} {pa = pa} p alg r (fv g A B) = m1-ok (loopLent (loopL? F) pa p alg r) (loopLent-s (loopL? F) pa p alg r) (λ _ h → h)
+    abFn-s p alg r fv-other                     = tt
+
+    abE-s : ∀ {E X Z Y} (h : Tm Γ E X (Z ⊗t Y)) (v : LbV h) → OkM (KcS ρ) (abE h v)
+    abE-s _ (lb {C = C} p alg r) = abFn-s p alg r (fnV C)
+    abE-s h lb-o                 = tt
+
+    abD-s : ∀ {E X Y} (g : Tm Γ E X (One ⊗t Y)) (v : DrV g) → OkM (KcS ρ) (abD g v)
+    abD-s _ (dr h) = abE-s h (lbV h)
+    abD-s g dr-o   = tt
+
+    abL-s : ∀ {E X Y} (c : Tm Γ E X Y) (v : LuV c) → OkM (KcS ρ) (abL c v)
+    abL-s _ (lu g) = abD-s g (drV g)
+    abL-s c lu-o   = tt
+
+  -- ★ THE LENT LAW: every lent fold the rule takes computes its function at once, whose call is `callTB`
+  lentLeaf-s : LeafOk lentLeaf
+  lentLeaf-s c = abL-s c (luV c)

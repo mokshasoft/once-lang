@@ -34,7 +34,13 @@ open import Once.LinCore.Events.RunBisimilar fmt ans using (run-≈)
 open import Once.LinCore.Bridge.IR.PassMeaning fmt ans using (V; VEnv; ε; _▸_)
 open import Once.LinCore.CoreOpt.Rewrite fmt using (gd?; blk?; WalkV; wv-L; wv-N; wv-no; walkV)
 open import Once.LinCore.CoreOpt.WalkLaws fmt ans using (blkNo)
-open import Once.LinCore.CoreOpt.LentPass fmt using (LentV; lv-at; lv-other; lentV; lentComp; lentIt; lentTm; lentBody; lentDefs)
+open import Once.LinCore.CoreOpt.LentPass fmt using (LentV; lv-at; lv-other; lentV; lentComp; lentIt; lentTm; lentBody; lentDefs; accL)
+open import Data.Maybe.Base using (Maybe)
+open import Once.LinCore.CoreOpt.MaybeLaws fmt using (OkM)
+open import Once.LinCore.CoreOpt.KnownClosure fmt using (Ev; lv-id)
+open import Once.LinCore.CoreOpt.KnownClosureLaws fmt ans using (ev-sound; module Found)
+open import Once.LinCore.CoreOpt.AccLoop fmt using (lentLeaf; accLentAt)
+open import Once.LinCore.CoreOpt.AccLoopLaws fmt ans using (lentLeaf-s)
 open import Once.LinCore.CoreOpt.LentArmLaws fmt ans using (lentAt-sound)
 open import Once.LinCore.CoreOpt.Parametric fmt ans using (module RelAt)
 import Once.LinCore.CoreOpt.Sound
@@ -43,12 +49,18 @@ module LentAt {Γ : Cx} {ρ ρ′ : Env Γ} (vρ : VEnv ρ ρ′) (ds : Defs Γ)
   open RelAt vρ
   open Once.LinCore.CoreOpt.Sound.OptAt fmt ans vρ using (lamP-R; lamωP-R; lamωᶜP-R; iterP-R; keepL-R; keepN-R)
 
+  -- (plan 0.159 arm 3, foldl) a lent list's fold applied at once, its call beside it: the call rule's law
+  accL-R : ∀ {E A B C} {f₀ : Tm Γ E B C} {g₀ : Tm Γ E A B} (f : Tm Γ E B C) (g : Tm Γ E A B) (m : Maybe (Ev lv-id f g))
+         → OkM (Found.EOk ρ′) m → Rel f₀ f → Rel g₀ g → Rel (f₀ ∘l g₀) (accL f g m)
+  accL-R f g (just v) h rf rg = rel λ {e} {e′} {x} {x′} re rx → ≈R-≈ (Rel.app (comp-R rf rg) re rx) (ev-sound ρ′ v h e′ x′)
+  accL-R f g nothing  h rf rg = comp-R rf rg
+
   -- ★ a composite at its view: the lent fold's, by its law at the rewritten side's labels
   comp-L : ∀ {E A B C} {f₀ : Tm Γ E B C} {g₀ : Tm Γ E A B} (f : Tm Γ E B C) (g : Tm Γ E A B) (v : LentV f g)
          → Rel f₀ f → Rel g₀ g → Rel (f₀ ∘l g₀) (lentComp ds f g v)
   comp-L _ _ (lv-at a p alg q) rf rg =
     rel λ {e} {e′} {x} {x′} re rx → ≈R-≈ (Rel.app (comp-R rf rg) re rx) (≈-sym (lentAt-sound ρ′ ds a p alg q e′ x′))
-  comp-L f g lv-other rf rg = comp-R rf rg
+  comp-L f g lv-other rf rg = accL-R f g (accLentAt lv-id f g) (Found.evW-ok ρ′ lentLeaf (lentLeaf-s ρ′) lv-id f g) rf rg
 
   -- ★ every term is related to its rewritten form
   lent-ok : ∀ {E A B} (t : Tm Γ E A B) → Rel t (lentTm ds t)

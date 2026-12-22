@@ -39,16 +39,16 @@ module _ {Γ : Cx} (ρ : Env Γ) where
 
   -- the found closure's call, as a term at its level, is the same call as a body at none
   -- (when it has one: a lent fold's call reads its environment, `kc-loopE`)
-  OneCall : ∀ {E X g A B} → Tm Γ E (X ⊗t A) B → LTm Γ (X ⊗t A) B → Set
+  OneCall : ∀ {E X A B} → Tm Γ E (X ⊗t A) B → LTm Γ (X ⊗t A) B → Set
   OneCall {E} {X} {A = A} c b = ∀ (e : ⟦ E ⟧) (z : ⟦ X ⟧) (a : ⟦ A ⟧) → Lᶜ ρ c e (z , a) ≈ Lᶜ ρ b tt (z , a)
 
-  one-callK : ∀ {E X g A B} {c : Tm Γ E X (Fn many g A B)} (k : Kc c) → OkM (OneCall {g = g} (bodyTm k)) (kcOne? k)
+  one-callK : ∀ {E X g A B} {c : Tm Γ E X (Fn many g A B)} (k : Kc c) → OkM (OneCall (bodyTm k)) (kcOne? k)
   one-callK (kc-c b₀ γ)    = λ e z a → ≈-refl
   one-callK (kc-l t γ)     = λ e z a → >>=-cong (>>=-cong ≈-refl (λ { (u , v) → ≈-refl })) (λ { (u , v) → ≈-refl })
   one-callK (kc-loop c b)  = λ e z a → ≈-refl
   one-callK (kc-loopE c b) = tt
 
-  one-call : ∀ {E S T g A B} {q : Tm Γ E S T} {π : Pos T (Fn many g A B)} (d : Fd q π) → OkM (OneCall {g = g} (fdBody d)) (fdOne? d)
+  one-call : ∀ {E S T g A B} {q : Tm Γ E S T} {π : Pos T (Fn many g A B)} (d : Fd q π) → OkM (OneCall (fdBody d)) (fdOne? d)
   one-call (fd-k k)   = one-callK k
   one-call (fd-f d g) = one-call d
   one-call (fd-g p d) = one-call d

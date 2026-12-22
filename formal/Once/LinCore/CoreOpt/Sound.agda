@@ -34,8 +34,8 @@ open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym)
 open import Once.IR.Semantics.Event using (SigOpEvent)
 open import Once.IR.Semantics.Trace using (T; ret; Interp; run)
 open import Data.Sum.Base using (_⊎_; inj₁; inj₂)
-open import Once.LinCore.CoreOpt.KnownClosure fmt using (Ev; lv-id; kcAt; at-tail; at-fuse; Fd; here; fd?; fdRest; fdOne; enTm)
-open import Once.LinCore.CoreOpt.ExpMap fmt using (Mp; MpV; mpv; mp?; mpSub; expG; expMap)
+open import Once.LinCore.CoreOpt.KnownClosure fmt using (Ev; lv-id; kcAt; at-tail; at-fuse; Fd; here; fd?; fdRest; fdOne?; enTm)
+open import Once.LinCore.CoreOpt.ExpMap fmt using (Mp; MpV; mpv; mp?; mpSub; expG; expO; expMap)
 open import Once.LinCore.CoreOpt.ExpMapLaws fmt ans using (fd-K; exp-call)
 open import Once.LinCore.CoreOpt.KnownClosureLaws fmt ans using (ev-sound; module Found)
 open import Once.LinCore.CoreOpt.AccLoop fmt using (accLeaf; accAt)
@@ -150,11 +150,20 @@ module OptAt {Γ : Cx} {ρ ρ′ : Env Γ} (vρ : VEnv ρ ρ′) where
       rel λ {e} {e′} {x} {x′} re rx → >>=-congR (≈R-∘ (Rel.app rq re rx) (ks e′ x′)) (exp-k t γ m b₀ γ′ rf re)
     expG-R t γ m q p b₀ nothing   rf rq ks = comp-R rf rq
 
+    -- (the found closure's call as a body at none, when it has one, `fdOne?`)
+    expO-R : ∀ {E S g g₀ A₀ B₀ A B Z} {f₀ : Tm Γ E (Fn many g₀ A₀ B₀) (Fn many g A B)} {g₀′ : Tm Γ E S (Fn many g₀ A₀ B₀)}
+             (t : Tm Γ (Fn many g₀ A₀ B₀) A B) (γ : Gd g t) {o : Own t} (m : Mp g₀ A₀ B₀ o) (q : Tm Γ E S (Fn many g₀ A₀ B₀))
+             (p : Tm Γ E S Z) (mb : Maybe (LTm Γ (Z ⊗t A₀) B₀))
+           → Rel f₀ (llamω t γ) → Rel g₀′ q → OkM (λ b₀ → ∀ e x → Lᶜ ρ′ q e x ≈[ KT ρ′ (kωᶜ {g = g₀} b₀) ] Lᶜ ρ′ p e x) mb
+           → Rel (f₀ ∘l g₀′) (expO t γ m q p mb)
+    expO-R {g = g} t γ m q p (just b₀) rf rq ks = expG-R t γ m q p b₀ (gd? g (kt (mpSub m b₀))) rf rq ks
+    expO-R t γ m q p nothing rf rq ks           = comp-R rf rq
+
     expMap-R : ∀ {E S g Y A B} {f₀ : Tm Γ E Y (Fn many g A B)} {g₀ : Tm Γ E S Y} (t : Tm Γ Y A B) (γ : Gd g t) (q : Tm Γ E S Y)
                {o : Own t} (mv : Maybe (MpV o)) (md : Maybe (Fd q here)) → OkM (Found.FOk ρ′) md
              → Rel f₀ (llamω t γ) → Rel g₀ q → Rel (f₀ ∘l g₀) (expMap t γ q mv md)
     expMap-R {g = g} t γ q (just (mpv m)) (just d) o rf rq =
-      expG-R t γ m q (enTm (fdRest d)) (fdOne d) (gd? g (kt (mpSub m (fdOne d)))) rf rq (fd-K ρ′ d o)
+      expO-R t γ m q (enTm (fdRest d)) (fdOne? d) rf rq (fd-K ρ′ d o)
     expMap-R t γ q (just (mpv m)) nothing o rf rq = comp-R rf rq
     expMap-R t γ q nothing        md      o rf rq = comp-R rf rq
 
