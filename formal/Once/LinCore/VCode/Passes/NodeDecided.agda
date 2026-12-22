@@ -21,6 +21,7 @@ module Once.LinCore.VCode.Passes.NodeDecided (FS : FrameSemantics) where
 open import Data.Nat.Base using (ℕ; suc)
 import Data.Nat
 open import Data.Bool.Base using (Bool; true; false; _∧_; not)
+import Data.Bool.ListAction
 open import Data.List.Base using (List; []; _∷_; _++_; upTo; reverse)
 import Data.List.Properties
 open import Data.Maybe.Base using (Maybe; just; nothing)
@@ -101,17 +102,25 @@ module _ {Γ} (ds : Defs Γ) (f : LTm Γ One One) where
                         byE (no _) = false
                     {-# CATCHALL #-}
                     byK _ _ = false
-    -- (another answer's or functor's recursion, a lent one: owed)
+    -- (another answer's or functor's recursion: owed; a lent one: reported apart, `lentRec?`)
     {-# CATCHALL #-}
     keyOK j κ@(kfold _ _ _)    = not (recOn κ)
-    keyOK j κ@(kbfold _ _ _ _) = not (recOn κ)
     {-# CATCHALL #-}
     keyOK j κ = true
+
+    lentK : ∀ {σ} → Key σ → Bool
+    lentK κ@(kbfold _ _ _ _) = recOn κ
+    {-# CATCHALL #-}
+    lentK κ = false
 
     go : List AKey → ℕ → Bool
     go []              j = true
     go ((σ , κ) ∷ ks) j = keyOK j κ ∧ go ks (suc j)
 
-  -- ★ the decision
+  -- ★ the decision (the owned recursions')
   nodesOK? : Bool
   nodesOK? = go (allK (univ ds f)) 0
+
+  -- …and whether a lent recursion is there (its node facts owed: plan 0.159 arm 2 L1)
+  lentRec? : Bool
+  lentRec? = Data.Bool.ListAction.any (λ x → lentK (proj₂ x)) (allK (univ ds f))

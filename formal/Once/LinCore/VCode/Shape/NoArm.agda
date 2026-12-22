@@ -7,7 +7,7 @@
 -- A key whose block is a loop of its own (`VCode.Sim.Base.WhichCall.ArmKey`: a store map's verdict, a tree's free
 -- walk) owes its shape's proof (`Shape.OwedArmLands`); a program with none (list-sum: its one fold is a forward monoid
 -- fold) owes nothing there. The condition is DECIDED per program (`noArm?`), as `Passes.Compiled.noPass?` is: the
--- postulates stand only in the other branch.
+-- postulates stand only in the other branch. `RecArms`: every arm key a rec key, the tree recursion's (plan 0.159 arm 2).
 ------------------------------------------------------------------------
 
 {-# OPTIONS --guardedness #-}
@@ -27,6 +27,10 @@ module Once.LinCore.VCode.Shape.NoArm (fmt : TargetNum) (ans : FFIAnswers) (bw :
 open import Once.LinCore.Image.Machine fmt bw using (Key; BSig)
 open import Once.LinCore.Image.Universe fmt bw using (Univ; allK)
 open import Once.LinCore.VCode.Sim.Base.WhichCall fmt ans bw using (ArmKey; NotArm; arm?)
+open import Once.LinCore.VCode.Compile.Lower fmt bw using (recOn)
+open import Data.Bool.Base using (true)
+import Data.Bool.Properties
+open import Relation.Binary.PropositionalEquality.Core using (_≡_)
 
 NoArm : Univ → Set
 NoArm U = All (λ x → NotArm (proj₂ x)) (allK U)
@@ -42,3 +46,23 @@ noArm? U = all? (λ x → notArm? (arm? (proj₂ x))) (allK U)
 -- ★ a key of such a universe is no arm
 no-arm : ∀ {U σ} {κ : Key σ} → NoArm U → (σ , κ) ∈ allK U → NotArm κ
 no-arm na p = lookup na p
+
+-- ★ every arm key of the universe is a rec key (`recOn`: the tree recursion, whose ops `Arm.Recursion.Ops` proves);
+-- DECIDED, as `noArm?` (which it extends: a universe with no arm key has none other)
+RecArm : ∀ {σ : BSig} → Key σ → Set
+RecArm κ = NotArm κ ⊎ recOn κ ≡ true
+
+RecArms : Univ → Set
+RecArms U = All (λ x → RecArm (proj₂ x)) (allK U)
+
+private
+  recArm-by : ∀ {σ : BSig} {κ : Key σ} → ArmKey κ → Dec (recOn κ ≡ true) → Dec (RecArm κ)
+  recArm-by a (yes r) = yes (inj₂ r)
+  recArm-by a (no ¬r) = no λ { (inj₁ na) → na a ; (inj₂ r) → ¬r r }
+
+  recArm? : ∀ {σ : BSig} (κ : Key σ) → ArmKey κ ⊎ NotArm κ → Dec (RecArm κ)
+  recArm? κ (inj₁ a)  = recArm-by a (recOn κ Data.Bool.Properties.≟ true)
+  recArm? κ (inj₂ na) = yes (inj₁ na)
+
+recArms? : ∀ U → Dec (RecArms U)
+recArms? U = all? (λ x → recArm? (proj₂ x) (arm? (proj₂ x))) (allK U)

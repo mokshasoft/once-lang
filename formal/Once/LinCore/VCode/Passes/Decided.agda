@@ -79,9 +79,13 @@ decisions ds f k ro =
   "noPass " ++ yn (Once.LinCore.VCode.Passes.Compiled.noPass? FS ds f k ro)
   ++ " noArm " ++ yn (Once.LinCore.VCode.Shape.NoArm.noArm? (fs-numerics FS) (fs-ffi FS) bw
                         (Once.LinCore.Image.Universe.univ (fs-numerics FS) bw ds f))
+  -- (plan 0.159 arm 2 L2: every arm key a rec key, `Passes.Owed.ops-kept`'s narrowing)
+  ++ " recArms " ++ yn (Once.LinCore.VCode.Shape.NoArm.recArms? (fs-numerics FS) (fs-ffi FS) bw
+                          (Once.LinCore.Image.Universe.univ (fs-numerics FS) bw ds f))
   ++ " covered " ++ yn (Once.LinCore.VCode.Passes.Compiled.covered? FS (Once.LinCore.VCode.Passes.Compiled.compiled FS ds f k ro))
   -- (plan 0.159 arm 2 A1: the tree recursion's node facts, `Passes.NodeDecided`)
   ++ " nodes " ++ (if Once.LinCore.VCode.Passes.NodeDecided.nodesOK? FS ds f then "yes" else "no")
+  ++ " lentRec " ++ (if Once.LinCore.VCode.Passes.NodeDecided.lentRec? FS ds f then "yes" else "no")
   ++ " pushCovered " ++ yn (Once.LinCore.VCode.Passes.Compiled.pushCovered? FS (Once.LinCore.VCode.Passes.Compiled.compiled FS ds f k ro))
   ++ pushWhyB (Once.LinCore.VCode.Passes.Compiled.pushCovered? FS (Once.LinCore.VCode.Passes.Compiled.compiled FS ds f k ro)) ds f k ro
 

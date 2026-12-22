@@ -8,8 +8,9 @@
 -- Between the lowering's program (simulated from the source, `VCode.Apex.MachineWorld`) and the one emitted
 -- (`VCode.Passes.Compiled`) stand the accumulating loops (`Compile.Accumulate`) and the loops taken (`Emit.pickLoops`);
 -- no VCode pass since D806 (plan 0.159 THE CLEANUP: the shapes are decided where the lowering makes them).
---   * `ops-kept`: they add no op — PROVED where no pass acts and no key is an arm (`Passes.OpsKept.ops-narrow`, over
---     `Image.ProgramOps`: the lowering writes only the universe's ops), `ops-kept-owed` for the others;
+--   * `ops-kept`: they add no op — PROVED where no pass acts and every arm key is a rec key (`Passes.OpsKept.ops-narrow`,
+--     over `Image.ProgramOps`: the lowering writes only the universe's ops; a rec key's functions, `Arm.Recursion.Ops`),
+--     `ops-kept-owed` for the others;
 --   * `pass-sim`: the lowering's program, run (`VCode.Apex.MachineWorld`, from the source), is the emitted program,
 --     run: the same observables, the control steps within a factor, the residue's trace (`VCode.Passes.Follow.PassSim`).
 --     PROVED where no pass acts (`Passes.Compiled.noPass?`: no accumulating entry, no loop form — list-sum): the
@@ -60,22 +61,24 @@ module G {Γ} (ds : Defs Γ) (f : LTm Γ One One) (k : ℕ) (ro : RegOps) where
     c = Once.LinCore.VCode.Passes.Compiled.compiled FS ds f k ro
   open Once.LinCore.VCode.Passes.Compiled.Compiled c using (mainF; VP; H; free; N)
 
-  -- ★★ the passes add no op, where they act or an arm key's code is owed (`Passes.Compiled.NoPass`, `Shape.NoArm`)
+  -- ★★ the passes add no op, where they act or an arm key other than a rec key is there (`Passes.Compiled.NoPass`,
+  -- `Shape.NoArm.RecArms`)
   postulate
-    ops-kept-owed : ¬ (Once.LinCore.VCode.Passes.Compiled.NoPass FS ds f k ro × Once.LinCore.VCode.Shape.NoArm.NoArm (fs-numerics FS) (fs-ffi FS) bw (Once.LinCore.Image.Universe.univ (fs-numerics FS) bw ds f)) → Once.LinCore.VCode.Image.Ops.OpsIn (fs-numerics FS) bw {FS} (univ ds f) mainF VP
+    ops-kept-owed : ¬ (Once.LinCore.VCode.Passes.Compiled.NoPass FS ds f k ro × Once.LinCore.VCode.Shape.NoArm.RecArms (fs-numerics FS) (fs-ffi FS) bw (Once.LinCore.Image.Universe.univ (fs-numerics FS) bw ds f)) → Once.LinCore.VCode.Image.Ops.OpsIn (fs-numerics FS) bw {FS} (univ ds f) mainF VP
 
   private
-    -- where no pass acts and no key is an arm, the program is the lowering's, whose ops are the universe's
+    -- where no pass acts and every arm key is a rec key, the program is the lowering's, whose ops are the universe's
     -- (`Passes.OpsKept.ops-narrow`)
-    byOps : Dec (Once.LinCore.VCode.Passes.Compiled.NoPass FS ds f k ro) → Dec (Once.LinCore.VCode.Shape.NoArm.NoArm (fs-numerics FS) (fs-ffi FS) bw (Once.LinCore.Image.Universe.univ (fs-numerics FS) bw ds f)) → Once.LinCore.VCode.Image.Ops.OpsIn (fs-numerics FS) bw {FS} (univ ds f) mainF VP
+    byOps : Dec (Once.LinCore.VCode.Passes.Compiled.NoPass FS ds f k ro) → Dec (Once.LinCore.VCode.Shape.NoArm.RecArms (fs-numerics FS) (fs-ffi FS) bw (Once.LinCore.Image.Universe.univ (fs-numerics FS) bw ds f)) → Once.LinCore.VCode.Image.Ops.OpsIn (fs-numerics FS) bw {FS} (univ ds f) mainF VP
     byOps (yes np) (yes na) = Once.LinCore.VCode.Passes.OpsKept.ops-narrow FS ds f k ro np na
     byOps (no ¬np) _        = ops-kept-owed (λ x → ¬np (proj₁ x))
     byOps (yes _)  (no ¬na) = ops-kept-owed (λ x → ¬na (proj₂ x))
 
-  -- ★ the passes add no op: proved for a program no pass and no arm key touch (list-sum), owed for the others
+  -- ★ the passes add no op: proved for a program no pass touches whose arm keys are rec keys (list-sum, tree-general),
+  -- owed for the others
   ops-kept : Once.LinCore.VCode.Image.Ops.OpsIn (fs-numerics FS) bw {FS} (univ ds f) mainF VP
   ops-kept = byOps (Once.LinCore.VCode.Passes.Compiled.noPass? FS ds f k ro)
-                   (Once.LinCore.VCode.Shape.NoArm.noArm? (fs-numerics FS) (fs-ffi FS) bw (Once.LinCore.Image.Universe.univ (fs-numerics FS) bw ds f))
+                   (Once.LinCore.VCode.Shape.NoArm.recArms? (fs-numerics FS) (fs-ffi FS) bw (Once.LinCore.Image.Universe.univ (fs-numerics FS) bw ds f))
 
   module _ (ok : Once.LinCore.VCode.Passes.Compiled.PushCovered FS c) (entry-frame : FrameSemantics.Frame FS) (entry-regs : Registers FS)
            (I : Once.LinCore.VCode.Emit.RegisterResidue.Inst (fs-numerics FS) {FS} ro) (kg : k ≤ FrameSemantics.fs-gp FS) where

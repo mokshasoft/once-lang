@@ -33259,3 +33259,49 @@ Checks:
 `once.cabal` lacks, tracked or not: D890's report pulls `Events.Semantics` into the extracted cone.)
 
 No codegen change; no Spec change.
+
+### D892 — L2: the tree recursion writes only the universe's ops (`Arm.Recursion.Ops`); `ops-kept-owed` narrowed off tgb
+
+`Passes.Owed.ops-kept-owed` covered every program with an arm key (`Shape.NoArm`). tgb's rec key is one (D849), so
+the postulate was on its path. The narrowing is now "every arm key is a rec key" (`Shape.NoArm.RecArms`, decided by
+`recArms?`; a universe with no arm key has it), and the rec key's ops are proved.
+
+**The code** (`Arm.Recursion.Ops`, sections 1–3). `Lowering.TreeRecCode` writes an op only through a normal form's
+code (`svCE`/`svCL` by `opCode`). Its other builders (the words `words`/`oneW` with `sinkL`; the cuts `cut`/`cuts`/
+`split`/`cutK`/`cutsK`; the joins `joinW`/`joinC`/`joinK`; the children `lastJ`/`preL`/`earlyK`/`lastKid`/`preJ`/
+`fromKid`) only load, move, keep, pop, call or test. The forms it writes are its `nils`/`nodes` or what it makes of
+them: `subK`, `fold0`, `nilOf`, `fieldsLast`, the cuts. None adds an op (`OpsV`: every `sv-op` symbol the
+universe's). So `fns-ops`: where `OpsV` holds of `nils` and `nodes`, both functions are `AllF (OpIn U)`. This holds
+owned or lent, for any children.
+
+**The source** (section 4). The forms are `recursion?`'s normal forms. `AddInUniverse.nf-ops` gives `OkV` of them at
+an input of the algebra's type. The inputs are the layer's symbols:
+- `sv-inl sv-unit`;
+- `sv-inr (Layer.layer …)`, of `LF∙ F A` where `layerOf F ≡ just G` (`lay-in`: `flatL G`, `layer-ok`). For the lent
+  fold, `shapeF F` (`lay-inS`, `flat-shape`).
+
+`OkV ⇒ OpsV` (`ok-ops`). `wordsOf` keeps it (`words-ops`). Hence `rec-ops`, and `tree-ops` over `treeRecursion`.
+
+**The key** (section 5). `rec-arm`: for a key with `recOn κ ≡ true`, its algebra's code in the universe (`In.AIn`),
+- its block function (`armOr`/`lentArmOr` at the `general` verdict: `recWrap` of the recursion's first function,
+  else the block's own code) is `AllF (OpIn U)`;
+- so are the functions after it (`recMore`, renamed by `recNamed`).
+
+**The program.** `Image.ProgramOps.funs-ops`/`ops-prog`/`ops-at` take `All ArmOps (allK U)` (per arm key, its two
+parts) in place of `NoArm` (`noArm-ops` recovers the old use). `Passes.OpsKept.arm-ops` builds it from `RecArms`
+and `ProgramW.algs-all` with `rec-arm`; `ops-narrow` takes `NoPass × RecArms`. `Passes.Owed`'s `ops-kept-owed` and
+`byOps` decide `recArms?` in place of `noArm?`.
+
+**The report.** `Passes.Decided.decisions` prints ` recArms yes|no` and ` lentRec yes|no`.
+`NodeDecided.lentRec?`: a lent rec key is there, its node facts owed (L1). `nodes` now reads the owned rec keys
+alone; before, a lent one made it `no`.
+
+tgb's decisions before this change, over D890's report, all four sizings, with and without `--inline`:
+`noPass yes noArm no covered no nodes no pushCovered yes`, push yes. tgb is push-covered, which `Top.File` takes in
+place of `covered`. The rerun over the new report gives `recArms`, `lentRec` and the owned `nodes`.
+
+Checks: `make agda` on `Arm.Recursion.Ops` (41 s), `Image.ProgramOps`, `Shape.NoArm`, `Passes.OpsKept`,
+`Passes.Owed` (262 s, the cone), `Passes.NodeDecided`, `Passes.Decided`: all exit 0. (`decided-check.sh`: the
+MAlonzo module list is read from `MAlonzo/Code` alone; `MAlonzo/RTE` made a duplicate module.)
+
+No codegen change; no Spec change.

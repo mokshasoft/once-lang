@@ -35,7 +35,7 @@ git apply "$HERE/driver-report.patch" || exit 2
 (cd "$FORMAL/_build/malonzo" && find MAlonzo/Code -name '*.hs' -not -path 'MAlonzo/Code/Once/*') | while read -r m; do
   [ -e "compiler/src/$m" ] || { mkdir -p "compiler/src/$(dirname "$m")"; cp "$FORMAL/_build/malonzo/$m" "compiler/src/$m"; }
 done
-new=$(comm -23 <(cd compiler/src && find MAlonzo -name '*.hs' | sed 's/\.hs$//; s|/|.|g' | sort) \
+new=$(comm -23 <(cd compiler/src && find MAlonzo/Code -name '*.hs' | sed 's/\.hs$//; s|/|.|g' | sort) \
                <(grep -oE "MAlonzo\.Code[A-Za-z0-9_.']*" compiler/once.cabal | sort -u))
 last=$(grep -n "^ *MAlonzo\.Code\." compiler/once.cabal | head -1 | cut -d: -f1)
 printf '%s\n' $new | sed 's/^/      /' | sed -i "${last}r /dev/stdin" compiler/once.cabal
