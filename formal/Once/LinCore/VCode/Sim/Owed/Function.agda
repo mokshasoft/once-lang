@@ -54,6 +54,11 @@ import Once.LinCore.VCode.Lowering.FindFunction
 import Once.LinCore.VCode.Compile.Lower
 import Once.LinCore.VCode.Lowering.BlockChoice
 import Once.LinCore.VCode.Sim.Relation
+import Once.LinCore.VCode.Arm.Recursion.Form
+import Data.Bool.Base
+import Data.List.Base
+open import Once.LinCore.VCode.Compile.Lower fmt bw using (recOn; genOf; verdictOf)
+open import Once.LinCore.Lower fmt bw using (nameR)
 
 -- ★ D749: the program over the evidence is `vprog`, at a VARIABLE universe equation `eV` (the evidence
 -- stuck at `subst … eV`: nothing evaluated). At `refl` (`F.Prog≡vprog`) it is checked by comparing this
@@ -139,3 +144,76 @@ module F {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
             → Machine.findFn {FS} {ℕ} Data.Nat._≟_ ldConst fr Prog (e-fn (nameOf (idx q)))
               ≡ just (Lowering.lentFoldFun (univ ds f) (ProgramW.ncty ds f (univ ds f) refl) (idx q) (wsz E) r)
   find-lent ds′ F p alg q e = trans (find-prog q) (cong just (block-lent (idx q) ds′ F p alg (lookupA blocks-all q) e))
+
+  -- ★ (plan 0.159 arm 2 B) a tree recursion's block, where the recursion gives code `o ∷ g′`: its name finds the
+  -- wrapper of `o` (`Arm.Recursion.Form.FM.block-rec`). The block itself is not in the statement: a user states it at
+  -- its own spelling of the universe without comparing the lowering across two (D700)
+  find-rec : ∀ {Γ′} (ds′ : Defs Γ′) F {E A} {pa : SrcPath} (alg : Tm Γ′ E (LF∙ F A) A)
+               (p : (bsig (just E) (μt F) A , kfold {at = pa} ds′ F alg) ∈ allK (univ ds f))
+           → recOn (kfold {at = pa} ds′ F alg) ≡ Data.Bool.Base.true → ∀ {o g′}
+           → Lowering.recForm (univ ds f) (ProgramW.ncty ds f (univ ds f) refl) Data.Bool.Base.true (idx p) (wsz E)
+               (Data.List.Base.upTo (wsz E) Data.List.Base.++ wsz E Data.List.Base.∷ Data.List.Base.[]) ds′ F A alg
+             ≡ just (o Data.List.Base.∷ g′ Data.List.Base.∷ Data.List.Base.[])
+           → Machine.findFn {FS} {ℕ} Data.Nat._≟_ ldConst fr Prog (e-fn (nameOf (idx p)))
+             ≡ just (Lowering.recWrap (univ ds f) (ProgramW.ncty ds f (univ ds f) refl) (idx p) (just (o Data.List.Base.∷ g′ Data.List.Base.∷ Data.List.Base.[])) o)
+  find-rec ds′ F {pa = pa} alg p e q =
+    trans (find-prog p)
+      (cong just (trans (Once.LinCore.VCode.Arm.Recursion.Form.FM.block-rec fmt bw U ncty (idx p) ds′ F alg (lookupA blocks-all p) e)
+                        (cong (λ m → Lowering.recWrap U ncty (idx p) m (lowBlock (idx p) (kfold {at = pa} ds′ F alg) (lookupA blocks-all p))) q)))
+
+  -- ★ (L1) a lent tree recursion's block, where the recursion gives code `o ∷ g′`: its name finds the wrapper of `o`
+  -- (`Arm.Recursion.Form.FM.block-recB`)
+  find-recB : ∀ {Γ′} (ds′ : Defs Γ′) F {E A} {pa : SrcPath} (p : lentOn ≡ Data.Bool.Base.true) (alg : Tm Γ′ (LF∙ F (μt F) ⊗t E) (LF∙ (shapeF F) A) A)
+                (q : (bsig (just (μt F ⊗t E)) One A , kbfold {at = pa} ds′ F p alg) ∈ allK (univ ds f))
+            → recOn (kbfold {at = pa} ds′ F p alg) ≡ Data.Bool.Base.true → ∀ {o g′}
+            → Lowering.recForm (univ ds f) (ProgramW.ncty ds f (univ ds f) refl) Data.Bool.Base.false (idx q) (wsz E)
+                (wsz E Data.List.Base.∷ Data.List.Base.upTo (wsz E)) ds′ F A alg
+              ≡ just (o Data.List.Base.∷ g′ Data.List.Base.∷ Data.List.Base.[])
+            → Machine.findFn {FS} {ℕ} Data.Nat._≟_ ldConst fr Prog (e-fn (nameOf (idx q)))
+              ≡ just (Lowering.recWrap (univ ds f) (ProgramW.ncty ds f (univ ds f) refl) (idx q) (just (o Data.List.Base.∷ g′ Data.List.Base.∷ Data.List.Base.[])) o)
+  find-recB ds′ F {pa = pa} p alg q e r =
+    trans (find-prog q)
+      (cong just (trans (Once.LinCore.VCode.Arm.Recursion.Form.FM.block-recB fmt bw U ncty (idx q) ds′ F p alg (lookupA blocks-all q) e)
+                        (cong (λ m → Lowering.recWrap U ncty (idx q) m (lowBlock (idx q) (kbfold {at = pa} ds′ F p alg) (lookupA blocks-all q))) r)))
+
+  -- ★ (L1) …and its own name finds its second function `g′`
+  find-moreB : ∀ {Γ′} (ds′ : Defs Γ′) F {E A} {pa : SrcPath} (p : lentOn ≡ Data.Bool.Base.true) (alg : Tm Γ′ (LF∙ F (μt F) ⊗t E) (LF∙ (shapeF F) A) A)
+                 (q : (bsig (just (μt F ⊗t E)) One A , kbfold {at = pa} ds′ F p alg) ∈ allK (univ ds f))
+             → recOn (kbfold {at = pa} ds′ F p alg) ≡ Data.Bool.Base.true → ∀ {o g′}
+             → Lowering.recForm (univ ds f) (ProgramW.ncty ds f (univ ds f) refl) Data.Bool.Base.false (idx q) (wsz E)
+                 (wsz E Data.List.Base.∷ Data.List.Base.upTo (wsz E)) ds′ F A alg
+               ≡ just (o Data.List.Base.∷ g′ Data.List.Base.∷ Data.List.Base.[])
+             → Machine.findFn {FS} {ℕ} Data.Nat._≟_ ldConst fr Prog (e-fn (nameR (idx q)))
+               ≡ just (Lowering.recNamed (univ ds f) (ProgramW.ncty ds f (univ ds f) refl) (idx q) g′)
+  find-moreB ds′ F {E} {A} {pa} p alg q e {o} {g′} r =
+    Once.LinCore.VCode.Lowering.FindFunction.FB.find-rec fmt ans bw ds f {FS} ldConst fr (allK U) blocks-all 0 q
+      (Relation.Binary.PropositionalEquality.Core.subst
+         (λ b → (Data.Bool.Base.if b then Lowering.recForm U ncty Data.Bool.Base.false (idx q) (wsz E)
+                   (wsz E Data.List.Base.∷ Data.List.Base.upTo (wsz E)) ds′ F A alg else nothing)
+                ≡ just (o Data.List.Base.∷ g′ Data.List.Base.∷ Data.List.Base.[]))
+         (Relation.Binary.PropositionalEquality.Core.sym (∧-l (genOf (verdictOf (kbfold {at = pa} ds′ F p alg))) e)) r)
+    where
+      ∧-l : ∀ a {b} → a Data.Bool.Base.∧ b ≡ Data.Bool.Base.true → a ≡ Data.Bool.Base.true
+      ∧-l Data.Bool.Base.true  _ = refl
+      ∧-l Data.Bool.Base.false ()
+
+  -- ★ (plan 0.159 arm 2 B) …and the recursion's own name finds its second function `g′` (`FindFunction.FB.find-rec`)
+  find-more : ∀ {Γ′} (ds′ : Defs Γ′) F {E A} {pa : SrcPath} (alg : Tm Γ′ E (LF∙ F A) A)
+                (p : (bsig (just E) (μt F) A , kfold {at = pa} ds′ F alg) ∈ allK (univ ds f))
+            → recOn (kfold {at = pa} ds′ F alg) ≡ Data.Bool.Base.true → ∀ {o g′}
+            → Lowering.recForm (univ ds f) (ProgramW.ncty ds f (univ ds f) refl) Data.Bool.Base.true (idx p) (wsz E)
+                (Data.List.Base.upTo (wsz E) Data.List.Base.++ wsz E Data.List.Base.∷ Data.List.Base.[]) ds′ F A alg
+              ≡ just (o Data.List.Base.∷ g′ Data.List.Base.∷ Data.List.Base.[])
+            → Machine.findFn {FS} {ℕ} Data.Nat._≟_ ldConst fr Prog (e-fn (nameR (idx p)))
+              ≡ just (Lowering.recNamed (univ ds f) (ProgramW.ncty ds f (univ ds f) refl) (idx p) g′)
+  find-more ds′ F {E} {A} {pa} alg p e {o} {g′} q =
+    Once.LinCore.VCode.Lowering.FindFunction.FB.find-rec fmt ans bw ds f {FS} ldConst fr (allK U) blocks-all 0 p
+      (Relation.Binary.PropositionalEquality.Core.subst
+         (λ b → (Data.Bool.Base.if b then Lowering.recForm U ncty Data.Bool.Base.true (idx p) (wsz E)
+                   (Data.List.Base.upTo (wsz E) Data.List.Base.++ wsz E Data.List.Base.∷ Data.List.Base.[]) ds′ F A alg else nothing)
+                ≡ just (o Data.List.Base.∷ g′ Data.List.Base.∷ Data.List.Base.[]))
+         (Relation.Binary.PropositionalEquality.Core.sym (∧-l (genOf (verdictOf (kfold {at = pa} ds′ F alg))) e)) q)
+    where
+      ∧-l : ∀ a {b} → a Data.Bool.Base.∧ b ≡ Data.Bool.Base.true → a ≡ Data.Bool.Base.true
+      ∧-l Data.Bool.Base.true  _ = refl
+      ∧-l Data.Bool.Base.false ()

@@ -83,7 +83,7 @@ open import Data.Bool using (false; true)
 open import Data.Product.Base using (∃)
 private
   module CFC = FC FS slot-size word-eq Reg roles State rreg memory xhalted heap-base
-    using (AddrMap; HeapView; Memory; RetAddrs; StackWindows; amap; enc-sv; frames-of; readMem; slots; windows-above; windows-lower; windows-reanchor; RecDef; rec-cell-addr; module FlatCorr; module HeapView)
+    using (AddrMap; HeapView; Memory; RetAddrs; ret-agree-nothing; StackWindows; amap; enc-sv; frames-of; readMem; slots; windows-above; windows-lower; windows-reanchor; RecDef; rec-cell-addr; module FlatCorr; module HeapView)
   module CCC = CC o FS slot-size word-eq Reg roles State rreg memory xhalted heap-base link-claim
                  xpc Program compile-trace find-label blk-off blk-len exec modulus
     using (CompiledCorr; module CompiledCorr)
@@ -109,26 +109,8 @@ record ArithRun (s s′ : State) (W : ℕ) (v : ℕ) : Set where
     ar-halt : xhalted s′ ≡ xhalted s
 open ArithRun
 
-------------------------------------------------------------------------
--- The pending returns ride across a memory that agrees above the floor, when
--- no link is pending (`ret-agree-above` without its head premise, which the
--- `nothing` row never reads).
-------------------------------------------------------------------------
-private
-  ret-keep : ∀ (xoff : ℕ → ℕ) {am : CFC.AddrMap} (mem mem′ : Memory)
-               (LK LK′ : ℕ → ℕ → Set) (stk : StackMem FS)
-               (fl : ℕ) (fr : List (Frame × ℕ)) (rs : List ℕ)
-           → (∀ (a : ℕ) → fl ≤ a → readMem mem′ a ≡ readMem mem a)
-           → StackWindows am mem stk fl fr
-           → RetAddrs xoff mem LK nothing fr rs → RetAddrs xoff mem′ LK′ nothing fr rs
-  ret-keep xoff mem mem′ LK LK′ stk fl fr             []       ag sw r = _
-  ret-keep xoff mem mem′ LK LK′ stk fl []             (x ∷ rs) ag sw ()
-  ret-keep xoff mem mem′ LK LK′ stk fl ((f , b) ∷ fr) (x ∷ rs) ag (bd , win , rest) (h , g , t) =
-    trans (ag (frame-base f + slots b) up) h
-    , g
-    , ret-keep xoff mem mem′ LK LK′ stk (frame-base f + slots b) fr rs
-        (λ a le → ag a (≤-trans up le)) rest t
-    where up = ≤-trans bd (m≤m+n (frame-base f) (slots b))
+-- (The pending returns ride across a memory that agrees above the floor by
+-- the generic `ret-agree-nothing`.)
 
 ------------------------------------------------------------------------
 -- THE FRAME LEMMA.
@@ -185,11 +167,11 @@ sigop-arith-corr₀ {hv} prog fs s s′ si {W} {v} ob cc rm lk ar val hl pc′ =
       }
   ; pc-off  = pc′
   ; ret-eq  = subst (λ l → RetAddrs (blk-off prog) (memory s′) (link-claim s′) l
-                               (frames-of (falloc fs)) (fret fs)) (sym lk)
-                (ret-keep (blk-off prog) (memory s) (memory s′) (link-claim s) (link-claim s′)
-                   (stackMem (floc fs)) sp (frames-of (falloc fs)) (fret fs) above sw-sp
+                               (frames-of (falloc fs)) (AllocState.marks (falloc fs)) (fret fs)) (sym lk)
+                (CFC.ret-agree-nothing (blk-off prog) (memory s) (memory s′) (link-claim s) (link-claim s′)
+                   (stackMem (floc fs)) sp (frames-of (falloc fs)) (AllocState.marks (falloc fs)) (fret fs) above sw-sp
                    (subst (λ l → RetAddrs (blk-off prog) (memory s) (link-claim s) l
-                                   (frames-of (falloc fs)) (fret fs)) lk (ret-eq cc)))
+                                   (frames-of (falloc fs)) (AllocState.marks (falloc fs)) (fret fs)) lk (ret-eq cc)))
   ; code-eq = code-eq cc
   }
   where

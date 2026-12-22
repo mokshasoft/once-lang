@@ -26,24 +26,24 @@ open import Once.LinCore.Core.FlatTypes using (Base; Lit)
 
 module Once.LinCore.VCode.Check.Program (fmt : TargetNum) (ans : FFIAnswers) (bw : Base → ℕ) {FS : FrameSemantics} where
 
-open import Data.Bool.Base using (Bool; true; false)
+open import Data.Bool.Base using (Bool; true; false; _∧_; _∨_)
 open import Data.List.Base using (List; []; _∷_)
 open import Data.List.Relation.Unary.All using (All)
 open import Data.Maybe.Base using (Maybe; just; nothing)
 open import Data.Nat.Base using (zero; suc; _<_)
 open import Data.Product.Base using (Σ; _×_; _,_)
-open import Data.Sum.Base using (_⊎_)
+open import Data.Sum.Base using (_⊎_; inj₁; inj₂)
 open import Data.Unit.Base using (⊤; tt)
-open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; cong; subst)
 open import Relation.Nullary using (Dec; yes; no; ¬?)
 open import Relation.Nullary.Decidable using (map′; _×-dec_; _⊎-dec_)
 open import Once.CCC.Label using (EntryId; e-fn; e-thunk; _≟ᴱ_)
 open import Once.CCC.Machine.SMCore using (AbstractInstr; RegOps)
 open import Once.CCC.Machine.TagBound using (TagW)
 open import Once.Spec.Name using (CanonicalName)
-open import Once.LinCore.Lower fmt bw using (nameOf; tl)
+open import Once.LinCore.Lower fmt bw using (nameOf; tl; Fam; fam-b; fam-r; nameF)
 open import Once.LinCore.VCode.Syntax fmt
-open import Once.LinCore.VCode.Check.Soundness fmt using (lookupF; callsF; targetsF; retF; allIF; module Valid)
+open import Once.LinCore.VCode.Check.Soundness fmt using (lookupF; callsF; targetsF; retF; allIF; module Valid; allIF-mono; ∧-r)
 open import Once.LinCore.VCode.Image.EveryInstruction fmt {FS} using (AllC; AllF)
 open import Once.LinCore.VCode.Image.EmittedFields fmt {FS} using (Made; made)
 import Data.Bool.Properties
@@ -58,28 +58,38 @@ import Once.LinCore.VCode.Emit.Vop
 module P (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : RegOps) (H : CanonicalName → ℕ) (free : EntryId → Bool)
          (N : ℕ) (mainF : VFun ℕ) (VP : List (VFun ℕ)) where
   open Valid ldConst k ro H using (validF)
-  open Once.LinCore.VCode.Emit.Vop.VopShape fmt {FS} ldConst using (vopI)
+  open Once.LinCore.VCode.Emit.Vop.VopShape fmt {FS} ldConst using (vopI; vopP; pushOK)
 
-  -- ★ of one function
-  record FunIs (g : VFun ℕ) : Set where
+  -- ★ which functions' instructions the proofs cover: today's (no word pushed), and the push mode's (plan 0.159 arm 2:
+  -- also a function the emission gives no frame, `Compile.Emit.EmitAt.Prog.bare`: free (it reaches no external call,
+  -- so its pushes are at leaf points) and every name in a register, that keeps, pops, asks room; D833: allocating no
+  -- cell, its pushes below the limit)
+  cv₀ cvPush cvP : VFun ℕ → Bool
+  cv₀ g    = allIF vopI g
+  cvPush g = free (VFun.name g) ∧ Once.LinCore.VCode.Compile.Emit.EmitAt.bareAt fmt ldConst k ro H g ∧ allIF vopP g ∧ allIF (pushOK (VFun.name g)) g
+  cvP g    = cv₀ g ∨ cvPush g
+
+  -- ★ of one function, its instructions covered as `cv` says
+  record FunIs (cv : VFun ℕ → Bool) (g : VFun ℕ) : Set where
     constructor fun-is
     field
       valid   : validF g ≡ true
-      covered : allIF vopI g ≡ true
+      covered : cv g ≡ true
       calls   : callsF VP g ≡ true
       targets : targetsF g ≡ true
       mades   : AllF (Made VP) g
 
-  -- named as a block below `N`, or as its trampoline
+  -- named below `N`: a function of either family (a block, or a loop form's second function, `Lower.nameF`), or a
+  -- block's trampoline
   Named : VFun ℕ → Set
-  Named g = Σ ℕ λ i → i < N × (VFun.name g ≡ e-fn (nameOf i) ⊎ VFun.name g ≡ e-thunk (tl i))
+  Named g = Σ ℕ λ i → i < N × ((Σ Fam λ φ → VFun.name g ≡ e-fn (nameF φ i)) ⊎ VFun.name g ≡ e-thunk (tl i))
 
   -- ★★ of the program
-  record ProgOK : Set where
+  record ProgOK (cv : VFun ℕ → Bool) : Set where
     constructor prog-ok
     field
-      main-is     : FunIs mainF
-      funs-are    : All FunIs VP
+      main-is     : FunIs cv mainF
+      funs-are    : All (FunIs cv) VP
       main-named  : Σ ℕ λ n → n < N × VFun.name mainF ≡ e-fn (nameOf n)
       funs-named  : All Named VP
       apart       : Once.LinCore.VCode.Emit.ImageFacts.NamesU fmt {FS} (mainF ∷ VP)
@@ -90,6 +100,52 @@ module P (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : RegOps)
       free-ok     : Once.LinCore.VCode.Compile.FreeFunctions.valid fmt free mainF VP ≡ true
       held        : Once.LinCore.VCode.Compile.High.Search.heldP fmt ldConst k ro H mainF VP
                       (Once.LinCore.VCode.Compile.Emit.EmitAt.Prog.progC fmt ldConst k ro H free mainF VP) ≡ true
+
+  -- ★ today's cover is in the push mode's: one image proof serves both (`Image.OfProgram` at `cvP`)
+  widenF : ∀ {g} → FunIs cv₀ g → FunIs cvP g
+  widenF {g} i = record { valid = FunIs.valid i ; covered = cong (_∨ cvPush g) (FunIs.covered i) ; calls = FunIs.calls i
+                    ; targets = FunIs.targets i ; mades = FunIs.mades i }
+
+  -- (plan 0.159 arm 2) a function either cover takes: its instructions the simulation's, push mode's included
+  coveredP : ∀ {g} → FunIs cvP g → allIF vopP g ≡ true
+  coveredP {g} i = go (allIF vopI g) refl (FunIs.covered i)
+    where
+      go : ∀ x → allIF vopI g ≡ x → (x ∨ cvPush g) ≡ true → allIF vopP g ≡ true
+      go true  e c = allIF-mono (Once.LinCore.VCode.Emit.Vop.VopShape.vopI⇒vopP fmt {FS} ldConst) g e
+      go false e c = third (free (VFun.name g)) (Once.LinCore.VCode.Compile.Emit.EmitAt.bareAt fmt ldConst k ro H g) (allIF vopP g) (allIF (pushOK (VFun.name g)) g) c
+        where
+          third : ∀ a b c d → (a ∧ (b ∧ (c ∧ d))) ≡ true → c ≡ true
+          third true true true d q = refl
+          third true true false d ()
+          third true false c d ()
+          third false b c d ()
+
+  -- (plan 0.159 arm 2) …and one with a push instruction (`vopI` fails) in the push mode: the emission's bare function
+  pushBare : ∀ {g} → FunIs cvP g → allIF vopI g ≡ false → Once.LinCore.VCode.Compile.Emit.EmitAt.Prog.bare fmt ldConst k ro H free g ≡ true
+  pushBare {g} i e = two (free (VFun.name g)) (Once.LinCore.VCode.Compile.Emit.EmitAt.bareAt fmt ldConst k ro H g) (allIF vopP g ∧ allIF (pushOK (VFun.name g)) g)
+                       (subst (λ x → (x ∨ cvPush g) ≡ true) e (FunIs.covered i))
+    where
+      two : ∀ a b c → (a ∧ (b ∧ c)) ≡ true → (a ∧ b) ≡ true
+      two true  true  c q = refl
+      two true  false c ()
+      two false b     c ()
+
+  -- (the top call) …its top calls its own
+  pushOwn : ∀ {g} → FunIs cvP g → allIF vopI g ≡ false → allIF (pushOK (VFun.name g)) g ≡ true
+  pushOwn {g} i e = four (free (VFun.name g)) (Once.LinCore.VCode.Compile.Emit.EmitAt.bareAt fmt ldConst k ro H g) (allIF vopP g) (allIF (pushOK (VFun.name g)) g)
+                      (subst (λ x → (x ∨ cvPush g) ≡ true) e (FunIs.covered i))
+    where
+      four : ∀ a b c d → (a ∧ (b ∧ (c ∧ d))) ≡ true → d ≡ true
+      four true true true d q = q
+      four true true false d ()
+      four true false c d ()
+      four false b c d ()
+
+  widen : ProgOK cv₀ → ProgOK cvP
+  widen ok = record { main-is = widenF (ProgOK.main-is ok) ; funs-are = Data.List.Relation.Unary.All.map widenF (ProgOK.funs-are ok)
+                    ; main-named = ProgOK.main-named ok ; funs-named = ProgOK.funs-named ok ; apart = ProgOK.apart ok
+                    ; main-params = ProgOK.main-params ok ; main-stays = ProgOK.main-stays ok ; main-retw = ProgOK.main-retw ok
+                    ; funs-retw = ProgOK.funs-retw ok ; free-ok = ProgOK.free-ok ok ; held = ProgOK.held ok }
 
   ----------------------------------------------------------------------
   -- decided
@@ -146,12 +202,16 @@ module P (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : RegOps)
     allF? : ∀ {Q : VIns ℕ → Set} → (∀ i → Dec (Q i)) → ∀ g → Dec (AllF Q g)
     allF? q g = allC? q (VFun.entry g) ×-dec Data.List.Relation.Unary.All.all? (λ b → allC? q (VBlock.body b)) (VFun.blocks g)
 
-    fun? : ∀ g → Dec (FunIs g)
-    fun? g = map′ (λ { (a , b , c , d , e) → fun-is a b c d e }) (λ { (fun-is a b c d e) → a , b , c , d , e })
-                  (is-true? (validF g) ×-dec is-true? (allIF vopI g) ×-dec is-true? (callsF VP g) ×-dec is-true? (targetsF g) ×-dec allF? made? g)
+    fun? : ∀ cv g → Dec (FunIs cv g)
+    fun? cv g = map′ (λ { (a , b , c , d , e) → fun-is a b c d e }) (λ { (fun-is a b c d e) → a , b , c , d , e })
+                  (is-true? (validF g) ×-dec is-true? (cv g) ×-dec is-true? (callsF VP g) ×-dec is-true? (targetsF g) ×-dec allF? made? g)
+
+    fam? : ∀ e i → Dec (Σ Fam λ φ → e ≡ e-fn (nameF φ i))
+    fam? e i = map′ (λ { (inj₁ q) → fam-b , q ; (inj₂ q) → fam-r , q }) (λ { (fam-b , q) → inj₁ q ; (fam-r , q) → inj₂ q })
+                    ((e ≟ᴱ e-fn (nameF fam-b i)) ⊎-dec (e ≟ᴱ e-fn (nameF fam-r i)))
 
     named? : ∀ g → Dec (Named g)
-    named? g = Data.Nat.Properties.anyUpTo? (λ i → (VFun.name g ≟ᴱ e-fn (nameOf i)) ⊎-dec (VFun.name g ≟ᴱ e-thunk (tl i))) N
+    named? g = Data.Nat.Properties.anyUpTo? (λ i → fam? (VFun.name g) i ⊎-dec (VFun.name g ≟ᴱ e-thunk (tl i))) N
 
     no-params? : (ps : List ℕ) → Dec (ps ≡ [])
     no-params? []      = yes refl
@@ -162,11 +222,11 @@ module P (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : RegOps)
     apart? (f ∷ fs) = Data.List.Relation.Unary.All.all? (λ g → ¬? (VFun.name f ≟ᴱ VFun.name g)) fs ×-dec apart? fs
 
   -- ★★ decided
-  progOK? : Dec ProgOK
-  progOK? =
+  progOK? : ∀ cv → Dec (ProgOK cv)
+  progOK? cv =
     map′ (λ { (a , b , c , d , e , f , g , h , i , j , l) → prog-ok a b c d e f g h i j l })
          (λ { (prog-ok a b c d e f g h i j l) → a , b , c , d , e , f , g , h , i , j , l })
-         (fun? mainF ×-dec Data.List.Relation.Unary.All.all? fun? VP
+         (fun? cv mainF ×-dec Data.List.Relation.Unary.All.all? (fun? cv) VP
           ×-dec Data.Nat.Properties.anyUpTo? (λ n → VFun.name mainF ≟ᴱ e-fn (nameOf n)) N
           ×-dec Data.List.Relation.Unary.All.all? named? VP
           ×-dec apart? (mainF ∷ VP) ×-dec no-params? (VFun.params mainF) ×-dec is-true? (retF nothing mainF)

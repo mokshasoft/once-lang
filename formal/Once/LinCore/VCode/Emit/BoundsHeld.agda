@@ -75,10 +75,10 @@ module Sound (H : CanonicalName → ℕ) (k cs : ℕ) (sclob : FrameSemantics.fs
   instr-ok h (instr-ctrl (c-start _ _))         e = tt , tt
   instr-ok h (instr-ctrl c-leave)               e = tt , tt
   instr-ok h (instr-ctrl (c-push _))            e = tt , tt
-  instr-ok h (instr-ctrl (c-pop _))             e = tt , tt
+  instr-ok h (instr-ctrl (c-pop d))             e = rbelow-ok h d e , tt
   instr-ok h (instr-ctrl (c-push-at _ _))       e = tt , tt
   instr-ok h (instr-ctrl (c-keep _))            e = tt , tt
-  instr-ok h (instr-ctrl (c-call-top _))        e = tt , tt
+  instr-ok h (instr-ctrl (c-call-top g))        e = tt , le (H g) h e
   instr-ok h (instr-free-heap _)                e = tt , tt
   instr-ok h (instr-room _)                     e = tt , tt
   instr-ok h (instr-free-chain _ _ _)               e = tt , tt

@@ -31517,3 +31517,2080 @@ pool.ia: `noPass yes noArm yes covered yes` — 16 lines, all `yes`. So list-sum
 `Passes.Owed`, `Shape.OwedArmLands`, `Top.Uncovered`. Also: `CCC/Target/X86-64/Peephole.hs`, MAlonzo output of an Agda
 module deleted at b59855dc5 and listed in no cabal stanza, removed (`make malonzo` copied it back from a stale
 `_build/malonzo`). No codegen change, no Spec change.
+
+### D822 — Plan 0.159, arm 2 (tree-general) A: the recursion's loop past the hand's — memory tests, a null child's answer folded, the free through the head (2026-12-20)
+
+Measured at D821 (x86-64 `--vcode`, depth 14, `stepcount`): the emitted `lincore_2r0`/`2r1` ran 33.0 / 30.0
+instructions per node owned / borrowed, the hand `gen` (`hand/tree-general.s` at CHAIN) 33.0 / 31.0 — equal counts, each
+with costs the other has not. A form taking the better of both, `hand/tree-general.best.s`, runs 27.0 / 24.0 (exits
+equal to the hand's); it is the arm's hand loop for A from here. `Lower.TreeRecCode` emits it, with no new VCode
+instruction and no new emission rule:
+
+- a child that is not freed before its test is tested where it lies: its word loaded into a fresh name for the branch
+  alone (`testM`; `Emit`'s load-and-branch fusion, `cmpq $0` on an arch that reads memory), loaded again into the call's
+  argument on the call's path (`ldK`); the node then stays in its argument register;
+- the free is `vfreec x x` (a chain of one block, D633/D813: `l-link` + the head's store, two moves through `%r14`), not
+  take/store/give through a name;
+- ★ a null child's answer folded: on child `k`'s nil path its answer is nil's words (`subK`), and the laws of the
+  integer add and multiply at 0 (x + 0 = x, x * 0 = 0; two's complement keeps them) fold an expression over it
+  (`fold0`). Every greatest subterm that reads child `k` and folds so to one word is a CUT (`cutK`); the code past the
+  join reads the cuts' names, computed on the call's path, moved to on the nil path (`joinK`). The child before the
+  last joins over the held words (tree-general: `t = l·l + v`, nil path `t = v`); the last over the answer's
+  expression (`t + 3r`, nil path `t`, straight to `% 1009`). A word in no such subterm is its own cut: nil's answer
+  moved, the code before D822. A nil path reads the node's words into fresh names (`words`' field base), so a word
+  read once on each path is read once in its name (the load-and-op fusion).
+
+Then, read against `best.s` line by line, the rest of the gap (29.5 / 27.0 → 27.0 / 24.0):
+
+- a call's held words pop into fresh names (`popsTo`, `freshL`), so the code past the join reads names of its own and
+  the allocator is free to place them; a cut whose nil word is a held name joins in that name (`joinN`), identity moves
+  dropped (`moves′`); a cut list with no nil code joins straight to the next block (`joinL`);
+- a field load sinks to just before its first reader (`sinkL`), so its load fuses with the op; a field goes second in a
+  commutative add or multiply (`fieldsLast`), the operand the load-and-op fusion reads from memory;
+- `Alloc`: a name outside every loop whose own wishes are all forbidden avoids the registers its still-uncoloured
+  conflicts ask for by the convention (`freeAvoid`, over `wishedBy`) — the test's loaded word leaves `%rcx` to the
+  answer and `%rsi` to the argument. (Two broader forms were tried and dropped: parameters first in the colouring's
+  order, and the avoid for every name; each changed list-sum's frozen `sum` functions, D814, without the user naming
+  them.) The allocator is checked (`Check.checkF`): the heuristic owes no proof.
+
+Read side by side, the emitted `2r0` / `2r1` are `best.s`'s `gen` but for register names (R in `%r8` where the hand has
+`%rax`, the pop into `%rsi` where it has `%rdx`), the room check's branch sense, and the null-left block placed inline:
+27.0 / 24.0 per node, A holds. Freeze vs D820 (D821 changed no code): x86-64 1,928 rows differ (1,736 smaller, 64
+larger, instructions 1,556,276 → 1,540,188), riscv64 1,928 (1,720 / 48), x86-32 2,072 (1,584 / 248); no exit code
+changed. list-sum's x86-64 rows are hash-equal (its arm, A, unchanged); on x86-32 its sum function `lincore_2b0` loses
+two moves at its entry and exit (the list's word loaded straight into the register it is kept in), the loop itself
+unchanged — a frozen function changed, shown to the user for the decision at the merge.
+
+B's program (the user, 2026-12-20): `compiler/test/tree-general-b.once`, the recursion alone over an ana-built tree
+(exit 40, checked against a Python reference).
+
+OWED with the arm's proofs (B): the fold's two laws at the arith semantics `Rewrite.isAdd`/`isMul` recognise, the cut's
+substitution, `fieldsLast`'s commutativity, the recursion's shape proof (structural induction on the tree). Emitted code
+changes (tree recursions, and other functions through the allocator's avoid), for approval at the master merge; no Spec
+change. Checks: `make agda` on `VCode/Compile/Lower.agda`, `VCode/Compile/Alloc.agda`; MAlonzo regenerated, cabal
+build; `tree-fold.once` exit 197, `tree-general-b.once` exit 40.
+
+### D823 — Plan 0.159, arm 2 (tree-general) B: the root's check widened to the push mode, its new cases owed in named places (2026-12-20)
+
+Top-down (the user, 2026-12-20: "top-down, with spikes if necessary. Never bottom-up"). B's program
+(`compiler/test/tree-general-b.once`) was owed whole: `decided-check.sh` gives `noPass no noArm yes covered no` (all
+settings), so its root went through `Top.Uncovered`. Its recursion pushes (`vkeep`, `vpop`, `vroom`), which the
+check refused. The joint was spiked first (`Spikes/SepFlat/PushFrames`): `SuspendedCallers.Chain` gains one constructor
+for a pushed frame, and a call from a pushed state gives the pushed words back on return. Then the root widened:
+
+- the check: `Emit.Vop.vopP` (also `vkeep`/`vpop`/`vroom`/`vcallt`); `Check.Program`'s `FunIs`/`ProgOK` take the
+  per-function cover `cv`: `cv₀` (today's, `allIF vopI`) or `cvP` (`cv₀`, or free, `bareAt` and `allIF vopP`: the emission's
+  `bare`, no frame of its own; free, so a push is at a leaf point, `FreeLeaves.StackFree`); `Passes.Compiled.PushCovered`/`pushCovered?`; `imageP≡` (a function in the push
+  mode has no frame register either, `NoPush.regFramed-cvP`; `progR≡` over `regFramed ≡ false`);
+- the arch layer: `FrameFree.CoveredI` admits `c-keep`, `c-pop`, `l-room`; `EventDispatch`'s three cases OWED
+  (`Dispatch.PushOwed.push-step`); the image's one list op may be a room ask (`FrameFree.RoomL`: `no-list`,
+  `AllocExpandDispatch.NoRecI`), and the expansion's `l-room` step is PROVED (`AllocExpandSim.step-room`: the flat
+  machine's no-op, kept; `AllocExpandEmitted.g-room`);
+- the file: `Top.File` splits `covered?`, then `pushCovered?`: a push-covered program takes the covered route
+  (`Top.Route`) in `Top.FilePush`, given `Top.PushOwed` (OWED: `flat-sound`, `flat-ir`, the emission's simulation in the
+  push mode and the VCode run's meaning; `factsP`, `ext-missP`, `Image.OfProgram`'s facts over the push mode);
+  `Top.Uncovered` narrows to the programs the widened check refuses; `Passes.Decided` prints `pushCovered`.
+
+Next, downward: `factsP`/`ext-missP` (`OfProgram` over `cvP`), the emission's push mode (the spike's `Chain.pushed`
+into `SuspendedCallers`), `push-step` (the arch's block steps of a push, a pop, a room check), then `noPass` (the shape
+proof). No codegen change; no Spec change. Checks: `make agda` on the edited modules (Vop, Check/Program, NoPush,
+Passes/Compiled, Image/OfProgram, Apex/Lowered, FrameFree, AllocExpandEmitted, AllocExpandSim, AllocExpandDispatch,
+CmpFitKeep, EventDispatch, ImageInterface, ExpandSim, ExpandSimCall, Apex/Image, ZfJoin, LitFuse, CallMode,
+Expansion, FileRoute, Image/Facts, Top/FlatFacts, Top/PushOwed, Top/Uncovered, Top/FilePush, Top/File, Passes/Decided,
+Top/Flat), and the x86-64 root `VCodeCorrect/X86-64` exit 0. INHERITED (not this branch's): `VCodeCorrect/X86-32` fails
+at `X86-32.RegFacts.distinct` since D818 (`role-hd` realised as `esp`, the same register as `role-sp`; D821 checked the
+x86-64 root only); the milestone is x86-64 (feedback: prove x86-64 first), the x86-32/riscv64 roots are a later item.
+
+### D824 — Plan 0.159, arm 2 (tree-general) B: the image's facts at the push mode (`factsP`, `ext-missP` discharged) (2026-12-20)
+
+Downward from D823. The image's facts are proved ONCE, at the push mode: `Image.OfProgram` takes `ProgOK cvP`; a
+covered program reaches it widened (`Check.Program.widen`, `Passes.Compiled.widen`: today's cover is in the push
+mode's). `Emit.Vop.vopP` is `vopS ∨ vopI` (`vopS`: keep, pop, room only; `vcallt` out, no arm uses it, so the arch layer
+owes only the three), `vopI⇒vopP`; `cvP = cv₀ ∨ cvPush` (`cvPush`: free, `bareAt`, every instruction `vopP`).
+`OfProgram`: an emitted instruction is covered (`cv-of`: `so-keep`, `so-pop`, `lo-room` too), an emitted list op is a
+room ask (`img-nolist` gives `RoomL`), a push is in a free function (`stackless` from `cvPush`'s `free`: the leaf points
+of `FreeLeaves`). `Image.Facts.factsV` and `Image.ExternalMiss.ext-missV` take `PushCovered` (`imageP≡`); `Top.FilePush`
+uses them, `Top.PushOwed` keeps only `flat-sound`/`flat-ir` (the emission in the push mode). No codegen change, no Spec
+change. Checks: `make agda` on Vop, Check/Program, Passes/Compiled, Image/OfProgram, Image/Facts, Image/ExternalMiss,
+Top/PushOwed, Top/FilePush, Top/File, Passes/Decided, and `VCodeCorrect/X86-64` exit 0.
+
+Next (the emission in the push mode, `flat-sound`/`flat-ir`): today's relation cannot hold after a push from a called
+function (`SuspendedCallers.Chain` over a non-empty stack is `above` only, its saved frames `callOver`; a push makes them
+`pushOver`), so the push steps are NOT postulated against it (a false postulate): the relation is migrated first, the
+spike's `Chain.pushed` (`Spikes/SepFlat/PushFrames`: a pushed frame, its slot-0 word the same in the VCode memory and
+the flat one; a call from a pushed state suspends above it; `bottom` over empty saved frames), then `FunP.vopT` at
+`cvP`, `Emit.Step.stepIns`' `vkeep`/`vpop`/`vroom` cases.
+
+### D825 — Plan 0.159, arm 2 (tree-general) B, step 3a: the relation knows pushed frames (`Chain.pushed`, `Live.pbare`) (2026-12-20)
+
+Downward from D824: the emission relation is migrated BEFORE the push steps, so they are not postulated against a
+relation they break. Frame ids are stack addresses, reused after a pop, so nothing is kept about where a pushed word was
+set: what a push leaves is index-based. `SavedFrames.pushOver f sl` (the saved frames grow, mark `false`).
+`SuspendedCallers`: `PushedTop sv = by-push … ≡ true` (the top frame entered by a push, not a call); `PushedIn`/
+`PushedBelow` (the frames of the running stack a push entered, for the later word agreement, step 3b); `Chain` gains
+`pushed : g ≺ f → Chain f … sv … → Chain g … (pushOver f sl sv) …` (no word in it); `bottom` takes `¬ PushedTop`;
+`above` takes `PushedTop sv → FR ≡ 0` (a caller suspended over a pushed frame is bare); `Top.rbare`; `chain-inv` takes
+`¬ PushedTop` (a return finds the caller only over a call's mark). `Assemble.Live.pbare : PushedTop (savedOf (falloc fs))
+→ FunP.FR P ≡ 0` — a pushed top only under a bare function (`FR ≡ 0`: `Fl h FR i` gives every instruction frameless;
+needed since `RegPass.regsToNames`' fallback moves through buffer slot 0). `lift` takes the saved frames kept
+(`runS-saved`, `nz-saved`, `AssembleJmp.saved-kept`/`kept-×` through the branch joints); a call's callee starts unpushed
+(`enter-call` marks `true`: `Enter.call-tail`'s `npP`), its caller's `pbare` goes into `above`; a return returns the
+caller's `pbare` (`Return.caller-back`); `Start`: no saved frames, `λ ()`.
+
+Owed (new, `AssembleCtrl.AssembleRet.RetPushedOwed.ret-pushed`): a `ret` over a pushed top. True: `pbare` makes the
+function bare, its return is moves and `c-ret`, which faults on a pushed mark (`Flat.do-ret` wants `by-call`), as VCode's
+`leaveM` does; to be proved with step 3b's push steps (it is reachable only after a `vkeep`). No codegen change, no Spec
+change. Checks: `make agda` on SavedFrames, SuspendedCallers, Return, Assemble, Enter, AssembleCtrl, AssembleTag,
+AssembleCmp, AssembleLoadBranch, AssembleWords, AssembleLit, FusedTag, Start, and `VCodeCorrect/X86-64` exit 0.
+
+### D826 — Plan 0.159, arm 2 (tree-general) B, step 3b-i: the frame's reservation under a push (`Joint.SlotsOK`) (2026-12-20)
+
+Downward from D825, before the push steps: VCode's `pushM` enters a frame of ONE slot (`Flat.enter-frame 1`), so
+after a `vkeep` the running function's `frame-slots` is 1, not its `FR` — `Run.slots : frame-slots ≡ FR` cannot hold in
+a pushed state. `Joint.SlotsOK fs` (a record, so its state is inferred): `own : pushedB fs ≡ false → frame-slots ≡ FR`
+(under a call's mark the function's own reservation) and `bare : pushedB fs ≡ true → FR ≡ 0` (under a push's the
+function is bare). `Run.slots : SlotsOK fs`; `pushedB` index-based (`Flat.by-push` of the saved frames and marks);
+`slots-keep`/`slots-al` (straight runs keep the frame's size and the saved frames: `Flat.e-saved`, `runS-saved`,
+`nz-saved`); `slots-ᵇ` (a slot below `FR` is below the frame: under a push `FR ≡ 0`, nothing is below); `fits` over
+`SlotsOK`, `fits≡` the old form (a callee's entry frame, under `enter-call`'s mark); `own-np`/`own-call` (an unpushed
+top: a return's `np`, `leaveM`'s `by-call`). A suspended caller's reservation by the mark under it: `SuspendedCallers.
+SlotsSaved P sl sv` (`own`, `bare`) replaces `SavedAt.sl-eq` and D825's `above` argument (`Top.rsl`); a return rebuilds
+the caller's `SlotsOK` from it through `leave-frame`. A calling function is never bare (D812: its call instruction
+reaches its frame, `B < FR`), so a call runs under a call's mark (`Enter.call-tail`'s `np₀`): calls from a pushed state
+do not occur (the push mode's functions are loops, D822). D825's `Live.pbare`, `lift`'s saved frames and the joints'
+saved-frames plumbing are removed (the fact is `Run.slots`' `bare`). Owed unchanged (`ret-pushed`). No codegen change,
+no Spec change. Checks: `make agda` on Joint, Vop, Jump, BranchAny, CmpBranch, CompareTag, TagJump, FusedLoad, Branch,
+LoadBranch, CmpLit, SuspendedCallers, Return, Enter, Assemble, AssembleCtrl, the Assemble* modules, FusedTag, Start,
+and `VCodeCorrect/X86-64` exit 0.
+
+### D827 — Plan 0.159, arm 2 (tree-general) B, step 3b-ii: the pushed words in the relation (`Assemble.Live.vstk`) (2026-12-20)
+
+Downward from D826: a bare function's pushed words sit in slot 0 of its pushed frames, in both memories, and `MemRel`
+says nothing of the stack (`Pub (AtStack …) = ⊥`), so `vpop` would read a word the relation does not hold.
+`Live.vstk : VStk σ fs` (a record, so its states are inferred): at every frame `PushedIn` the top — the frames pushed
+since the last call's mark (`SuspendedCallers.PushedIn` now stops at a call's mark, aligned with `Flat.by-push`;
+`pushed-in-top`: a frame pushed means the top is pushed; `SlotsSaved.bare` becomes `unp : ¬ PushedTop`) — slot 0 of
+the VCode memory is the flat one's. `lift` takes `pushedB fs′ ≡ true → Kept0 σ fs σ′ fs′`: the flat steps keep the
+current frame, the saved frames and slot 0 of every frame (`FK`, composed by `fk-trans`), the VCode step slot 0 of
+every frame (`PushedStack.Keep0`). Under a pushed top the function is bare (`fr0-of`, from `SlotsOK.bare`), so its
+code is frameless (`Fl`): `Frames.fl-free`/`fl-freeB` (no slot, no SigOp; a pointer store excluded by `NoPtrStore`)
+give `Free`/`FreeB 0`, and `stack-kept-run` slot 0 of every frame (`runS-slot` at the current frame, `runS-other` at
+the rest). The pointer store `vst` keeps slot 0 by NS on both sides (`StoreOk.vst-both` over any slot; `vst-k0` by
+`run-k0-at`); the buffer SigOp never runs bare (`vop-bf`: its buffer is framed); the register and fused SigOps are word
+SigOps (`Op.reg-word`, `vop-k0`), the literal a load (`LitStep.k0`), `vnz` `fk-nz`. The branch joints carry the fact
+through `BranchAny.Kept` (now handing `All NoPtrStore` to `k-run`: `toBuf-nps`, `fromBuf-nps`, the moves by
+`movesL-to`, `BrIn.pN`) as a second `Kept` (`AssembleCtrl.fkc-kept`, `kept-×`); the cmp and tag segments, whose
+`Live` sits at a variable state (D700), take `k₀ : Keep0 m₀ m` (refl, or the literal's `k0`). The new tops of a call,
+a return and the start are unpushed (`vstk-none`): a callee under `enter-call`'s mark (`Enter.call-tail` returns it
+from `EnterKeep.alloc`), a caller by `SlotsSaved.unp` (`Return.caller-back` returns it), the start under no mark. No
+codegen change, no Spec change. Checks: `make agda` on Frames, PushedStack, ParamsIn, Return, BranchAny, Branch,
+CmpBranch, LoadBranch, TagJump, Enter, Assemble, AssembleCtrl, AssembleTag, AssembleWords, AssembleLit, AssembleCmp,
+AssembleLoadBranch, CmpSeg, CmpSegLit, FusedTag, Start, and `VCodeCorrect/X86-64` exit 0.
+
+### D828 — Plan 0.159, arm 2 (tree-general) B, step 3b-iii: the flat theorem at the push mode's cover; `Top.PushOwed` deleted (2026-12-20)
+
+The emission's proofs read a function's instructions at the push mode's shape: `SuspendedCallers.FunP.vopT` is
+`allIF vopP` (was `vopI`), and so are `StepImageFacts.funP`'s and `StepResidue`'s `pv`, `Emit.Step.insOK`/`stepIns`.
+`Apex.Lowered.L` takes `ProgOK cvP` (was `cv₀`); a function of either cover has `allIF vopP` (`Check.Program.coveredP`,
+over `Check.Soundness.allIF-mono` and `vopI⇒vopP` for today's cover, `cvPush`'s last conjunct for the push mode's).
+Above it, `Passes.Owed`'s simulation module, `Apex.FlatImage` (its image `Compiled.imageP≡`), `Top.Flat` and
+`Top.FlatFacts.FlatSound`/`FlatIr` are stated at `PushCovered`; `Top.File` sends a covered program, `widen`ed, and a
+push-mode one down the one route `Top.FilePush` (which now takes the flat theorem as a parameter), so `Top.PushOwed`
+(its `flat-sound`/`flat-ir` postulates) is deleted. What the push mode still owes the emission is narrowed to its three
+steps, `Emit.Step.PushStepOwed.step-vroom`/`step-vkeep`/`step-vpop` (3b-iv). `stepIns`' other cases are unchanged
+(`vopP` reduces to `vopI` off the three). No codegen change, no Spec change. Checks: `make agda` on Check.Program,
+Emit.StepResidue, Apex.Lowered, and `VCodeCorrect/X86-64` exit 0.
+
+### D829 — Plan 0.159, arm 2 (tree-general) B, step 3b-iv (1/3): the room step proved (`Assemble.step-vroom`) (2026-12-20)
+
+`vroom n` is the flat `l-room` on both sides, which the abstract semantics runs as the identity behind an open gate
+(`free-ok (l-room n) = true`, `exec-abstract … = s , alloc`): the VCode memory is unchanged (Mem's eta), the flat state
+moves its pc. `Joint.joint-vroom` is a `keep-straight` (`st-room`, `kp-room`; its `k-step` the same `MemRel` and names
+at `record fs { fpc = suc (fpc fs) }`); `Assemble.step-vroom` lifts it as `step-vfreec` does (no stack cell written:
+`Keep0` by refl, `NoPtrStore` `tt`). `Emit.Step.PushStepOwed` keeps `step-vkeep`, `step-vpop`. No codegen change, no Spec
+change. Checks: `make agda` on Joint, Step (Assemble in its cone) exit 0.
+
+### D830 — Plan 0.159, arm 2 (tree-general) B, step 3b-iv (2/3): the keep step proved (`AssemblePush.step-vkeep`) (2026-12-20)
+
+A push instruction runs in a bare function: `SuspendedCallers.FunP.pushFR : allIF vopI fn ≡ false → FR ≡ 0`, from the
+check's cover — `Emit.Vop.PushCover.CovF f = allIF vopP f ≡ true × (allIF vopI f ≡ false → EmitAt.Prog.bare f ≡ true)`
+(the program's functions' `pv` and `funP` take it; `Check.Program.pushBare` gives it from `cvPush`'s `free ∧ bareAt`;
+`StepImageFacts.bare-fr`: `frOf` of a bare function is 0). With `FR ≡ 0` no colour is a slot (`Joint.reg0`, by
+`slfit`), so `vkeep s` is the one flat `c-keep (Gp (col s))`, whose operand reads `s`'s word (`opndWord` against the
+names' `rdC`): `Joint.joint-vkeep` steps both machines to the same push (`pushM x m`, `push-word x fs`: one write at the
+new frame's slot 0, the allocators entering it alike), the `Run` rebuilt there (`MemRel`: the allocator by `al-eq`,
+the heap unchanged; the names in registers, unchanged; the frame `pushedB`, so `SlotsOK` by `FR ≡ 0`).
+`AssemblePush.step-vkeep` (new module) lifts it: the frames are the old chain under `Chain.pushed` (the new frame
+`shift-≺` below the old current one, the write missing every frame from there up: `Lit.stack-frame`, new), and
+`Live.vstk` at the new frame by the two writes (`wr-eq`), below it by the old `vstk`. `Emit.Step.PushStepOwed` keeps
+`step-vpop`. No codegen change, no Spec change. Checks: `make agda` on Vop, StepResidue (SuspendedCallers,
+StepImageFacts), Apex.Lowered (Check.Program), Joint, AssemblePush (Lit), Step exit 0.
+
+### D831 — Plan 0.159, arm 2 (tree-general) B, step 3b-iv (3/3): the pop step proved (`AssemblePush.step-vpop`); `PushStepOwed` gone (2026-12-20)
+
+`vpop d` in a bare function is the one flat `c-pop (Gp (col d))` (`Joint.ins-vpop`, by `reg0`). Its test is alike on
+both sides — `frame-slots ≡ᵇ 1 ∧ by-push` (VCode `popM`; flat `pop-ok`, the register a target's by `gpfit`; the
+allocators equal by `al-eq`) — so `Joint.joint-vpop` takes three cases: the test false, both fault; true over an empty
+slot, both fault; true over a word `v`, both pop it (the same word by `Live.vstk` at the current frame) into `d`'s
+register and leave the frame. The `Run` there is rebuilt directly — `step-core` does not apply, its `Flat` record
+keeps slots and saved frames: `d` reads `v` (`writeReg-same`, `gp-upd-same`), every other live name has another
+colour (`def-sep`) and so its register as before (`writeReg-preserves`, `gp-upd-other`); `ns` at `d` from the pushed
+words' `NS` (`VStk.wns`, new). Its end is read through a motive `Q` (the run on with the popped states named,
+`popF`/`popV`, or both stopped), so `AssemblePush.step-vpop` can rebuild `Live` without `Ends` hiding the state.
+
+Two invariants added for it: `Joint.SlotsOK.one` (a pushed frame holds one slot) with `Chain.pushed`'s
+`sl ≡ if by-push sv then 1 else 0` (the frame under a pushed one of one slot when pushed too, else the bare function's
+own, of none), and `Assemble.VStk.wns` (a pushed word is a name's: no stack pointer). `step-vpop` inverts the chain
+under a pushed top (`pop-inv`: `bottom` and `above` contradict the mark), leaves the frame (`leave-pushed`), and
+gets the frames below by `chain-keep`, the slots by the `pushed` node's `sl` equation and `FR ≡ 0`, `vstk` by the old one
+(a frame pushed under the popped one was pushed under the old top).
+
+A soundness gap closed on the way: `c-pop r` writes `r`, but `RegsKept.Below` and `Compile.Bounds.Held.instrᵇ`
+counted it as writing nothing (their catch-alls), so a function's bound `h` did not cover a pop's register, and a
+caller's registers above `h` were assumed kept across it. Both now read `RBelow h r` / `regᵇ h r`
+(`BoundsHeld.instr-ok`'s `c-pop` case by `rbelow-ok`). The bound search already counted it (`High.Search.Top.top`
+counts `regs (defI i)`, and `defI (vpop d) = d ∷ []`), so `heldP` holds as before and no emitted code should change
+(checked by the arm's .s diff at its end). `Emit.Step.PushStepOwed` deleted; `stepIns (vpop d)` is `step-vpop`.
+Left on the push path: the return over a pushed frame (3b-v, `AssembleCtrl.AssembleRet.RetPushedOwed`) and the
+events' push step (3c, `EventDispatch.PushOwed`). No Spec change. Checks: `make agda` on Joint, AssemblePush, Step
+exit 0; the root `VCodeCorrect/X86-64` exit 0.
+
+### D832 — Plan 0.159, arm 2 (tree-general) B, step 3b-v: a return over a pushed frame proved (`JointRet.joint-ret-pushed`) (2026-12-20)
+
+A `ret xs` while the running function's top frame is a pushed one: the function is bare (`SlotsOK.bare`, `FR ≡ 0`).
+The results through the caller's buffer start with a slot load, which is not frameless, so `Bl`'s
+`FR ≡ 0 → frameless` refutes that case outright. The results in registers run the moves (`RegStep.toRegs-core`: its
+`bf` premise vacuous, since `bufit` would give `j′ <ᵇ 0`), and then `c-ret` faults: the top mark is a push's, so
+`by-call` is false (`push-nc`) and `do-ret` is `flat-fault` on either return stack (`ret-nc`). On the VCode side `leaveM` faults on the
+same mark (the allocators equal by `al-eq`). Both stopped: the left and log observables come from the moves' `MemRel`.
+`AssembleCtrl.AssembleRet.ret-pushed` is now a theorem over it (`RetPushedOwed` deleted); `joint-ret-pushed`
+takes `k ≤ fs-gp` (the running function's `kgp`), since JointRet carries no FunP. Left on the push path: the events'
+push step (3c, `EventDispatch.PushOwed`). No codegen change, no Spec change. Checks: `make agda` on Return,
+AssembleCtrl exit 0.
+
+### D833 — Plan 0.159, arm 2 (tree-general) B, step 3c: what the arch layer's push step needs, and a hole the owed step hid (2026-12-20)
+
+Read top-down from `EventDispatch.PushOwed.push-step` (the arch's `c-keep`, `c-pop`, `l-room`: x86-64
+`push r`, `pop r`, `top-room n`):
+
+1. `CompiledCorr.ret-eq` zips `frames-of al` (every frame, the pushed ones too) with `fret`. A pushed frame holds no
+   return address, so after a `c-keep` the zip is off by one. `RetAddrs` will take the marks. A row is
+   `RowAt (hd ms) …` (`hd [] = true`), defined mutually with `RetAddrs`. A pushed row skips to the frames below,
+   consuming no return, and it has no memory content, so every memory lemma carries it with one clause. A
+   call-entered row is the old one. A merged list (a pushed frame folded into the one under it) was weighed and
+   dropped: `ret-agree-above` and its kin read `StackWindows` and `RetAddrs` over one list, and a merged frame's
+   window would read the wrong frame's slots.
+2. `Budget.saved-le` zips `fret` with `saved-frames` the same way, and `stack-le`/`deep-le` read the current
+   frame's base, which a push lowers. Both will read the own, call-entered frame.
+3. THE HOLE. The push mode keeps the frontier discipline: the emitted `top-room n` checks `frontier + 8n ≤ rsp`,
+   as the hand's `SCHK` (`cmpq %r15, %rsp`) does, not D488's two-part check against the stack limit `L`. A push
+   may therefore take `rsp` below `L`. A cell allocated afterwards in the same function is checked against `L`
+   only, so it could land on a pushed word. Tree-general's push loop allocates nothing (its algebra is
+   arithmetic; the owned form frees). The cover is narrowed: a push-mode function allocates nothing (`cvPush`).
+   The codegen question (check `l-room` against `L`, or check a push-mode allocation against `rsp`) is the user's,
+   at the merge (frozen loops, D806). Under the narrowed cover, the push step needs a push credit:
+   `hfront + slots (the pushes before the next room check) ≤ rsp`, re-armed by `l-room`. The frontier does not
+   move in push mode.
+4. The pop's `sp-eq` needs the pushed frames' contiguity, `base P + slots 1 ≡ base` of the frame under it:
+   `shift-base` gives `base C ∸ word`, true when `word ≤ base C`, which the credit gives at the push.
+
+Per memory note "runtime bug → hiding assumption": the owed `push-step` hid item 3, and the narrowed cover is the
+tightening. No code in this entry; the plan's 3c lists the steps A–E.
+
+### D834 — Plan 0.159, arm 2 (tree-general) B, step 3c-A: the push cover allocates no cell (2026-12-20)
+
+D833's item 3, closed on the proof side. `Emit.Vop.VopShape.cellFree` (`valloc` false, else true) and
+`Check.Program.P.cvPush g = free ∧ bareAt ∧ allIF vopP g ∧ allIF cellFree g`. A push-mode function therefore allocates
+no cell, its frontier does not move, and its pushes (checked against the frontier, `top-room`) meet no cell checked
+against the limit. Updated users: `coveredP` (the third conjunct), `pushBare` (unchanged shape),
+`NoPush.regFramed-or`/`regFramed-cvP` (types), `Image.OfProgram.push-vop` (`∧-l` of the last pair). Tree-general's
+push loop holds no `valloc`, so its program stays covered. A program whose push-mode function allocates leaves the
+cover for the uncovered route. That is a narrowing, not a fix: the codegen question stays the user's (D833). No codegen
+change: the check decides the proof route only. MAlonzo is regenerated at the step end. No Spec change. Checks:
+`make agda` on Check.Program, Passes.Compiled, Image.OfProgram; the root `VCodeCorrect/X86-64` exit 0.
+
+### D835 — Plan 0.159, arm 2 (tree-general) B, step 3c-B: `RetAddrs` reads the frames' marks (2026-12-20)
+
+D833's item 1. `FlatCorrespondence.RetAddrs xoff mem LK lk fr ms rs` takes the marks (`AllocState.marks`, aligned
+with `frames-of`). A frame's row is `RowAt (mhd ms)`:
+- a call's (`true`) is the old row: the return cell, `GapNext`, the tail at the marks below.
+- a pushed frame's (`false`) consumes no return. It is ⊥ under a pending link and otherwise passes the same returns
+  to the frames below it.
+
+`mhd [] = true`: an empty marks list reads as the old relation. `mtl = under`, the machine's own, so a left frame's
+marks are `mtl`'s definitionally. `call-mhd`: a frame a return leaves (`by-call`) has a call's row.
+
+Every lemma recurses through a pushed row by the window's own rest:
+- in FlatCorrespondence: `ret-unlink`, `ret-relink` (new premise `mhd ms ≡ true`), `ret-relk`, `ret-head`,
+  `ret-agree-above`, `ret-write-in-frame`, `ret-agree-nothing`, `ret-spill`, `ret-write-in-window`/`at`/`here`/`past`
+  (with `past-row`);
+- in ExternalCall: `rets-kept`, `past-rets`, `rets` (a pushed frame with the buffer in its window goes to `past-rets`
+  below it);
+- SigOpFrame's own `ret-keep` was `ret-agree-nothing` and is deleted.
+
+`CompiledCorr.ret-eq` passes the marks of `falloc`. `InSpace.ret-range` takes the return's `by-call`.
+
+x86-64 FlatSimulation:
+- `RetSame` gains the marks' equation.
+- The call's row is a call's by `do-call`'s `true` mark, definitionally.
+- The return's `comp` is a `RowAt true` by `call-mhd`, and its post-state reads `leave-frame`'s marks.
+
+The pushed frame's contiguity (`base P + slots 1 ≡` the base under it, planned inside the pushed row) is left to the
+run invariant (3c-D): it is a fact of the abstract frames alone, which `push-word` makes, and no memory lemma needs it.
+
+x86-32 and riscv64 carry the same edits UNCHECKED. Their arch cones have not checked since D818 (`role-hd` missing in
+`X86-32/RegFacts.distinct` and `RiscV64/RegFacts.role-cover`; only the x86-64 root was checked at the list-sum
+landing). x86-32's FlatSimulation mirrors x86-64's; riscv64's call, return and entry sites (its `ra` claim and spill)
+are owed with that repair, off the x86-64 root. No codegen change, no Spec change. Checks: `make agda` on
+FlatCorrespondence, CompiledCorrespondence, ExternalCall, SigOpFrame, EventDispatch, X86-64 FlatSimulation and
+RSigopStep; the root `VCodeCorrect/X86-64` exit 0.
+
+### D836 — Plan 0.159, arm 2 (tree-general) B, step 3c-C1: the stack above the limit is `Budget`'s, not the view's (2026-12-20)
+
+Found reading the emitted B program (`compiler/test/tree-general-b.once`, x86-64):
+- tree-general's push function (`gen`: `top-room 2`, `push`, `call gen`, `pop`) recurses with words pushed. Its only
+  check is the frontier's (`r15 + 16 ≤ rsp`), so its pushed words AND its own call frames go below the limit
+  `L = rsp − 8·rsv` that the start sets.
+- The push region reads no `L`: no D488 stack check, no allocation (the emitted `gen` has neither; `L` is read only
+  by the allocator's routines and the start).
+- The region is entered and left through a non-push caller, whose frame is above `L`.
+
+So the plan's 3c-C ("Budget's bases at the own call-entered frame") cannot hold for `gen`'s call frames. The design
+is revised (plan, 3c):
+- C1, this entry: the view stops saying where the stack is.
+- C2: a push function calls only itself.
+- C3: `Budget` asks the stack to be above `L` outside the push region only. Inside the region it asks D's push credit
+  against the frontier instead, and `SavedOK` reads the marks.
+
+C1. `HeapView.lim-lo` (`hlim ≤ lo`) is deleted, with `Floor.fl-lim`, `Fresh.fr-lo`, and `start-view`'s and
+`sim-set-lim`'s `L ≤ lo` argument. Its readers:
+- rebuilt it (descend, extend, start), or
+- were the room check's `hlim ≤ rsp`. `Budget` gives that (`lim-sp`), and the allocation's `Fresh` already read it
+  there.
+
+The room check's interface (`EventEngine.Machine.room-step`) takes `hlim ≤ rsp` beside `hstarted`. EventDispatch
+passes `lim-sp bg`. x86-64's `room-step-x86` and the unused `stack-part` read it in place of `lim-lo ∘ lo-le`; the
+slow path's `start-view` loses `ll`. `floor-by` loses its limit premise, and its three callers their
+`entry-room`/`call-slot` argument.
+
+x86-32 and riscv64 are not edited: their cones are broken since D818 (D835). No codegen change, no Spec change.
+Checks: `make agda` on FlatCore EventDispatch and X86-64 ConcFlatSim; the root `VCodeCorrect/X86-64` exit 0.
+
+### D837 — Plan 0.159, arm 2 (tree-general) B, step 3c-C2: the push cover admits the function's own top call (2026-12-20)
+
+The tree recursion calls itself by `vcallt` → `c-call-top` (`Compile.Lower` 2077–2102; `k-top`: no static depth,
+the callee asks its own room by `l-room`). The wrapper calls it by plain `vcall` (2130). So D834's "tree-general stays
+covered" did not hold.
+
+- `Emit.Vop.vopS` admits `vcallt`.
+- D834's `cellFree` becomes `pushOK name`: no `valloc`, no `vcall`/`vcallc`, and a `vcallt` only to the function
+  itself (`e-fn f ≡ᵇᴱ name`). A push function's words may lie below `L` (D836), so nothing it runs may read `L`: no
+  cell's room check, and no other function.
+- `Check.Program.cvPush`, `NoPush` and `Image.OfProgram` read `pushOK`. `cv-of`'s `x-top` case is `tt`.
+- `FrameFree.CoveredI (c-call-top _)` is `⊤`.
+
+The push mode now owes four instructions, each named:
+- `Emit.Step.CallTopOwed.step-vcallt` (postulate): the call's joint at `c-call-top`, the caller suspended under its
+  pushed words.
+- `EventDispatch.PushI.p-top`, beside keep/pop/room under `PushOwed.push-step`.
+
+Found for C3/D:
+- `room-checks` puts zero rooms at `gen`'s boundaries (no code). `room-step`'s `hlim′ ≤ rsp` cannot hold in the region,
+  so a zero room in a push function needs its own no-op step.
+- The push credit must flow across branches (`gen` reuses the room asked at its top for its second push and call): a
+  per-pc table with a local check, like `Cert`.
+
+No codegen change, no Spec change. Checks: `make agda` on Image.OfProgram, Passes.Compiled, Emit.Step,
+FlatCore.EventDispatch; the root `VCodeCorrect/X86-64` exit 0.
+
+### D838 — Plan 0.159, arm 2 (tree-general) B, step 3c-C3 (part 1): push zones, and the budget outside them (2026-12-20)
+
+`CCC.Codegen.PushZones` (new) is a push function's static facts on the image, as two tables per pc:
+- `zone`: `z-out` outside every push function; `z-pro` a push function's prologue (bare entry, zero check, up to its
+  `l-room`); `z-in` past it.
+- `cred`: the words asked and not yet pushed.
+
+`PushCert` is the tables with their local rules (`ZoneRules`, each pc against its successors, like
+`StackDepth.Cert`):
+- control keeps its zone (falling through outside or past the prologue, jumping, a call's return);
+- an entry is never in `z-in`;
+- outside, no keep/pop/top call and no `l-room`;
+- a prologue is `ProI` (bare entry, zero check, `l-room n`, which arms credit ≤ n);
+- past it, `InI`: keep −1, pop +1, top call needs 1 and gets it back, branches/jumps to targets with no more credit,
+  a zero check, a return, and plain work (`inPlain`: register/pointer moves, register ops, `l-link`, labels).
+
+`Rules` (`out-fall`, `out-jump`, `out-entry`, `out-push`, `out-start`) are what the budget reads outside the region.
+
+`Budget` gains `bg-pc` (the certificate) and `bg-out` (the pc is outside `z-in`). `SavedOK` rows also return outside
+`z-in`. Each `bg-*` lemma carries them; the straight steps take `NotLroom i` (callers pass `λ _ ()`). In
+`EventDispatch`, c-keep, c-pop and c-call-top in the main engine are absurd (`PZR.out-push`), and
+`PushOwed.push-step` narrows to the region's entry, `l-room` (`PushI.p-room`).
+
+The certificate is owed by name: `RunLow.PushCertOwed.low-push`, to be decided per program at the root like
+`covered?` (D819). Next (plan 3c, REVISED): `OutZ` (a prologue's frame entered by a call), the region invariant
+(credit + the chain of pushed and in-region call frames down to the main `SavedOK`), and the region engine.
+
+No codegen change, no Spec change. Checks: `make agda` on PushZones, FlatCore.Budget, FlatCore.EventDispatch; the
+root `VCodeCorrect/X86-64` exit 0.
+
+### D839 — Plan 0.159 arm 2 B, step 3c-C3 (part 2): outside means "or a prologue of its own call"; the region invariant (2026-12-20)
+
+**`Budget.bg-out` becomes `OutZ`.** It is `oz-out` (zone out), or `oz-pro`: in a prologue, with the frame in force
+entered by a call (`by-call marks`). The region's chain must start at that call's frame. The flat `c-ret` faults
+unless its frame was entered by a call, so a return gets this from soundness; a pop has no such gate, so its frame's
+contiguity has to be known.
+
+The supplies:
+- `bg-call` takes `by-call (marks fs′) ≡ true` (`enter-call`'s `true ∷`).
+- `bg-entry` and `bg-room` take "marks kept".
+- Straight steps take `proShape? i ≡ false` (callers pass `refl`).
+- `SavedOK` rows return to `zone ≡ z-out`.
+- `PushZones.Rules.out-fall`/`out-jump`/`out-start` conclude `z-out`.
+
+**`FlatCore.PushRegion` (new): the region invariant `PBudget`.**
+- Started; the certificate; the pc in the region (`InR`: past or in a prologue).
+- Frontier + slots (`credAt`: `cred` past a prologue, 0 in one) ≤ frame base.
+- A `Chain` from the frame in force down: `ch-push`, a pushed word's frame one slot below the frame it saved;
+  `ch-call`, an in-region call, its return in `z-in` with frontier + slots (cred r) ≤ the frame it returns to;
+  `ch-base`, the call frame the region was entered in, over the main `SavedOK`.
+- `pop-view` and `ret-view` are what a pop and a return find; `chain-view` moves to a view with the same frontier
+  and limit.
+
+No codegen change, no Spec change. Checks: `make agda` on PushZones, FlatCore.Budget, FlatCore.EventDispatch,
+FlatCore.PushRegion; the root `VCodeCorrect/X86-64` exit 0 (PushRegion not yet in its cone).
+
+### D840 — Plan 0.159 arm 2 B, step 3c-C3 (part 3): the region's steps proved; its engine, with two named owed steps (2026-12-20)
+
+**`FlatCore.PushRegion`: every step that keeps `PBudget`, proved.**
+- `pb-enter`: from the main `Budget` at an `l-room` whose check passed. `oz-out` is absurd there (`z-out-i`), and
+  `oz-pro` gives the call frame. `pro-lroom` arms the credit (`cred(suc) ≤ n ≤` the check's room). The chain starts
+  as `ch-base` over the main rows (`saved-lower`).
+- `pb-on`: a falling step that spends no credit.
+- `pb-jump`: a jump to a label with no more credit.
+- `pb-keep`: a pushed word, one slot spent (`ch-push`).
+- `pb-pop`: `pop-view`, one slot back.
+- `pb-top`: an own top call (`ch-call`). The return word comes from the credit. The return's credit stays above
+  the frontier. The callee's prologue starts with 0.
+- `pb-pro` and `pb-arm`: a prologue's zero steps and its `l-room`.
+- `pb-ret`: `ret-view`, either back to an in-region call's return, or out, to the base's rows.
+
+**`Budget.bg-ret-from`:** `bg-ret` built from the parts a return reads, so the region's last return can use it.
+`bg-ret` now calls it.
+
+**`EventDispatch`: the region engine.** `region-agree` and `region-running` sit in the mutual block. They do what
+`events-agree` does, under `PBudget`; `RegionIH` is the invariant's induction hypothesis. Owed by name, and replacing
+`PushOwed.push-step`:
+- `RegionOwed.enter-step`: the `l-room`'s run, then `pb-enter`, or a run out of room.
+- `RegionOwed.region-step`: one instruction's block step, then its `pb-*` step, or `bg-ret-from` at the return
+  that leaves.
+
+No codegen change, no Spec change. Checks: `make agda` on FlatCore.Budget, FlatCore.PushRegion,
+FlatCore.EventDispatch; the root `VCodeCorrect/X86-64` exit 0.
+
+### D841 — Plan 0.159 arm 2 B, step 3c-C3 (part 4): the engine's shared steps at any invariant; the region runs them (2026-12-20)
+
+**`PushRegion.InvOps`:** the three ways the engine's shared steps move an invariant.
+- `o-str`: a straight step.
+- `o-plain`: a falling step.
+- `o-label`: a jump to a label.
+
+Each takes what the step does to the credit, `PushZones.CredKeep` or `CredTo` (stated over any tables). `InI` reduces
+at a concrete step, so its supplier gives `λ _ _ _ → proj₂`, or `λ _ _ _ x → x t fl` at a jump. `o-plain` and
+`o-label` also take "marks kept".
+
+There are two instances:
+- `budget-ops` (the main `Budget`) ignores the credit and the marks.
+- `region-ops` (`PBudget`) proves them. It uses `pb-on`/`pb-jump`. A straight step keeps the marks (`ea-marks`). In
+  the region a step that is not a prologue's (`proShape? ≡ false`), and any jump, is past the prologue (`past-pro`,
+  `past-jump`).
+
+**`EventDispatch`:**
+- `InvIH Inv n` is the engine's induction hypothesis at an invariant (`RegionIH n = InvIH PBudget n`).
+- `ccc-step-c`/`ccc-step-bs` and the helpers `cjmp`, `tag-branch`, `reg-branch`, `out-nz`, `load-at`, `store-at`
+  and `addr-at` take the invariant and its `InvOps`.
+- `SharedI` lists the steps both engines run: every `inPlain` step, and the jumps and branches. `shared-step` holds
+  their bodies, which moved out of `events-running-fetch`; the main fetch calls it with `budget-ops`.
+- `region-fetch` is the region's dispatch:
+  - a shared step runs `shared-step region-ops`;
+  - the region's own steps (`RegionOwnI`: keep, pop, top call, room, `l-room`, entry, ret) go to
+    `RegionOwed.own-step`, owed by name and replacing `region-step`;
+  - every other step is refuted by its `InI` (`pb-in-i`, `not-plain`).
+
+No codegen change, no Spec change. Checks: `make agda` on PushZones, FlatCore.PushRegion, FlatCore.EventDispatch;
+the root `VCodeCorrect/X86-64` exit 0.
+
+### D842 — Plan 0.159 arm 2 B, step 3c-C3 (part 5): a push region's zero rooms, entries and returns proved (2026-12-20)
+
+Three of the region's own steps are discharged from `RegionOwed.own-step`; `RegionOwnI` drops `ro-room`, `ro-entry`
+and `ro-ret`.
+
+**A zero room.** In the region a room is always zero (`PushRegion.pb-room0`): past the prologue its `InI` says
+`k ≡ r0`, and in a prologue only `pro-room` fits.
+- The arch supplies a new `Supply.zroom-step`: a zero room runs no code and lands at the same view. It reads no
+  limit, because a region's stack may run below `hlim`, so the general `room-step`'s `hlim ≤ rsp` is not at hand.
+- x86-64 proves it as `zroom-step-x86`. `room-step-x86`'s landing was lifted out as `room-land`, and
+  `heap-code 0 = []`.
+- The invariant past it is `pb-zroom` (`pb-on` past the prologue, `pb-pro` in it).
+
+**An entry.** In the region an entry is a prologue's bare `c-entry e 0` (`pb-entry-pro`); `InI` refutes it past the
+prologue. `thunk-step` is now `entry-run`, generic over the invariant: it takes the reservation's room and the
+invariant past it.
+- The main engine supplies `entry-front` and `bg-entry`.
+- The region supplies the credit of 0 against `sp-eq` (`pb-front-pro`) and `pb-pro`.
+
+**A return.** `ret-step` is now `ret-run`, generic over the invariant. It hands its post-state facts to the caller,
+including "marks `under`" (`leave-frame-aux`).
+- The region runs it at the invariant `PBudget ⊎ Budget`, whose IH `either-agree` goes on in the region or in the
+  main engine.
+- `pb-ret` takes the return's shape and unifies it with `ret-view`'s by `refl`. Its result is an in-region call's
+  return (`PBudget`), or the region's last return, at the base's rows, which `Budget.bg-ret-from` turns back into the
+  main budget.
+
+Left owed in the region: `ro-keep`, `ro-pop`, `ro-top`, `ro-lroom` (each needs its arch block step), and
+`enter-step`.
+
+No codegen change, no Spec change. x86-32/riscv64 lack `zroom-step` (their cones have been broken since D818, owed).
+Checks: `make agda` on X86-64.FlatSimulation, FlatCore.EventEngine, X86-64.ConcFlatSim, FlatCore.PushRegion,
+FlatCore.EventDispatch; the root `VCodeCorrect/X86-64` exit 0.
+
+### D843 — Plan 0.159 arm 2 B, step 3c-C3 (part 6): a push region's top calls and `l-room` checks proved; entering the region proved (2026-12-20)
+
+**The top call.** `c-call-top f` emits exactly what `c-call-fn f` emits (`call once_f`), and its flat step is the
+same `do-call-at (find-fn prog f)`.
+- x86-64's `block-step-call-fn` is now `block-step-fncall`, generic over `FnCall i f` (`fc-fn`/`fc-top`). The view
+  supplies the code equation and the flat step, and the pc offset, block length and fetch are transported along it.
+  `block-step-call-fn` and the new `block-step-call-top` are its instances.
+- `BlockSteps.bs-call-top` is the new field.
+- The region's case uses `bs-call-top` and `PushRegion.pb-top`. Its room is the credit's word (`pb-word`; `InI`
+  gives `1 ≤ cred`). The target resolves by `emitted-call-fn-resolves … fc-top`.
+
+**The `l-room` check.** `top-room n` is `heap-code`'s check with `cmp %rsp,%r11`.
+- x86-64:
+  - `top-part` is `top-room`'s run (via `step-cmp-rr`);
+  - `room-land` is generalised to `pc-land`, for any instruction whose flat step only moves the pc;
+  - `lroom-step-x86`: either the check passed and the run lands past it at the same view with
+    `hfront + slots n ≤ rsp`, or it reached `once_exhausted`.
+- `Supply.lroom-step` and `LRoomStep` are new.
+- `EventDispatch.lroom-run` is generic over the invariant, as `room-check-step` is, and has the same exhausted
+  branch.
+- The main engine's `l-room` enters the region (`pb-enter`); `RegionOwed.enter-step` is gone.
+- The region's `l-room` is a callee prologue's (`pb-lroom-pro`) and arms the credit (`pb-arm`).
+
+Left owed in the region: `ro-keep`, `ro-pop` (the push frame's correspondence).
+
+No codegen change, no Spec change. Checks: `make agda` on X86-64.FlatSimulation, FlatCore.CompiledCorrespondence,
+FlatCore.EventEngine, X86-64.ConcFlatSim, FlatCore.PushRegion, FlatCore.EventDispatch; the root
+`VCodeCorrect/X86-64` exit 0.
+
+### D844 — Plan 0.159 arm 2 B, step 3c-C3 (part 7): a push region's pushes and pops proved; the region owes nothing (2026-12-20)
+
+`c-keep r` ↔ `pushq r` and `c-pop r` ↔ `popq r`, at the flat machine's `push-word` (a frame of one word entered, the
+word its slot 0, its mark false) and `pop-at` (the slot read, the frame left).
+
+**Core (FlatCore.FlatCorrespondence).**
+- `sim-push-word`: the call's descent (`descend-view`, one slot), with the word where the call writes its return.
+  The new frame's window is its slot 0; the older windows keep theirs (`windows-above`: the cell is under the old base,
+  and the new frame differs from every older one).
+- `sim-pop-word`: `sim-set` (the register), then the pushed frame left (`windows-leave`). The stack pointer one slot up
+  is the frame under it (the premise `restores`).
+- `ret-push` / `ret-pop` / `ret-pop-at`: a pushed frame carries no return (its mark false), so its row is the rows
+  under it.
+- `pop-reg` / `pop-one` / `pop-push`: the pop gate's three facts.
+
+**x86-64.** `block-step-keep` (`step-push`; a stack-pointer write `mid`, then the cell, through `sets-mem-x86`) and
+`block-step-pop` (`step-pop`; the word read through `stack-eq-cur` at slot 0). `BlockSteps.bs-keep` and `bs-pop` are
+new.
+
+**The engine (EventDispatch).** At keep and pop the run does not fault (`RunLow.step-ok`). So the pushed register
+passed its check (`reg-rd`), and the pop's gate passed with its word present.
+- Keep: its room is the credit's word (`pb-word`), its link is nothing (`run-link-nothing`), then `pb-keep`.
+- Pop: the frame under it is one slot up (the new `PushRegion.pb-restores`, from the chain's push row via `pop-view`;
+  `pb-push-mark`), then `pb-pop`.
+
+`RegionOwed` (and `RegionOwnI`) are deleted: the push region's engine has no postulate. The certificate itself is
+still owed (`RunLow.PushCertOwed.low-push`), as is the VCode joint of the top call (`Emit.Step.CallTopOwed`).
+
+No codegen change, no Spec change. Checks: `make agda` on FlatCore.FlatCorrespondence, X86-64.FlatCorrespondence,
+X86-64.FlatSimulation, FlatCore.CompiledCorrespondence, FlatCore.PushRegion, FlatCore.EventDispatch; the root
+`VCodeCorrect/X86-64` exit 0.
+
+### D845 — plan 0.159 arm 2 B, step 3c-C3 part 8a: a caller suspended over pushed frames (the top call's invariant)
+
+Obligation: `Emit.Step.CallTopOwed.step-vcallt`, part 1 (the invariant). A push function's own top call (`vcallt`)
+suspends the caller *over its pushed frames*. The old relation forbade that (`SlotsSaved.unp`: no pushed frame under a
+suspended caller). It is replaced by what the program guarantees (`Check.Program.cvPush`, `Vop.pushOK`): the only
+function that runs where a frame is pushed is a push function, which is bare (`FR ≡ 0`) and calls only itself.
+
+- `Joint.anyPush` / `anyB`: some frame pushed, anywhere under the current one. `SlotsOK.bareA : anyB fs ≡ true → FR ≡ 0`.
+- `SuspendedCallers.PushedIn` takes every pushed frame, past call marks too, so the pushed words (`Live.vstk`) cover
+  the suspended callers' frames. Over a call mark it is the caller's own `PushedIn`, so a return keeps it unchanged.
+  `pushed-in-any` replaces `pushed-in-top`; `pushed-up` places a pushed frame at or above the chain's frame.
+- `SlotsSaved` has `own`, `one` (a pushed top under the caller reserves one word) and `bareS` (pushed frames under it:
+  the caller is bare). `unp` is gone. `Chain.bottom` assumes nothing pushed (`anyPush`).
+- `Enter.enter-core` takes `anyB fsB ≡ true → FR callee ≡ 0`, which gives the callee's `bareA` (a call mark keeps
+  `anyB`). A framed caller (`call-tail`) has nothing pushed (`na₀`, from `bareA`).
+- `Return`: the caller's `SlotsOK` comes from `SlotsSaved`. The return gives `PKept`: each of the caller's pushed frames
+  was one of the callee's, and its slot 0 is kept. For frames above the caller this comes from the stack facts
+  (`ea`). For the caller's own frame (bare) its result moves store at slots only (`RegPass.fromRegs-nps`,
+  `slot0-kept`). A return through the buffer has `B < FR`, so it has no pushed caller. `AssembleCtrl.step-ret-np`
+  builds the caller's `vstk` from the callee's and `PKept`.
+- `lift`, `fr0-of`, `kept0-run`, `kept-of` and `vstk-none` read `anyB`.
+
+No codegen change, no Spec change. Checks: `make agda` on Joint, SuspendedCallers, RegPass, Return, Assemble, Enter,
+AssembleCtrl, AssemblePush, Step, Start.
+
+### D846 — plan 0.159 arm 2 B, step 3c-C3 part 8b: a push function's own top call proved (`vcallt`)
+
+Obligation closed: `Emit.Step.CallTopOwed.step-vcallt` (deleted). With D845's invariant the top call is a call like
+any other: it is the caller that differs. The caller is bare (`FR ≡ 0`), so its code reaches no frame and its
+arguments and results are in registers. Its callee is the function itself, which is bare too.
+
+- **What the checker gives the proofs.**
+  - `Vop.PushCover.CovF` gains `cvPush`'s `allIF pushOK` (`Check.Program.pushOwn`; `Apex.Lowered` passes it for
+    every function and main).
+  - `FunP.callTT`: a top call's callee is the function itself (`StepImageFacts.topOf`, from `pushOK`, `Home` and
+    `NamesU`; main has none, since its name is apart). `FunP.crossT` is the names across it, by `Soundness.across`
+    (`writesAt` of a top call is `H f`).
+  - `Soundness.calls-at` / `callOK-tgt` / `callt-at` generalise `call-at`.
+  - `RegsKept.Bounded.CallsIn` reads `c-call-top` as the checker's `instrᵇ` does (`BoundsHeld.instr-ok`).
+  - `Segment.HypI` / `HypV` gain the top call's callee (`hv-callt`), discharged by `StepImageFacts.hypCallT`.
+- **Enter.**
+  - `call-core` is `call-tail` with its pass given as an argument (`Passed`), with the window of area arguments
+    (`b ≡ false →`), the bare callee under pushed frames, and slot 0 kept by the pass under pushed frames. The
+    caller's `SlotsSaved` comes from its `SlotsOK` (`own` / `one` / `bareA`). It returns `anyB fs′ ≡ anyB fs` and
+    `PKept`: the callee's pushed frames are the caller's (its call mark skipped), with slot 0 as before
+    (`EnterKeep.other`, `Passed.other`, `pushed-up`).
+  - `call-tail` (framed callers) is now a wrapper over it, so `joint-call` / `joint-callc` are unchanged.
+  - `pass-regsG` is the register pass at any reservation (`fsl`), its buffer and area facts given.
+  - `params-in` / `enter-core` read the caller's window only for area arguments.
+  - `joint-calltop`: the pass is in registers (`Bl` with `FR ≡ 0`: the area forms reach the frame, so they are
+    absurd), and slot 0 is kept (`Return.slot0-kept`, now top level; `RegPass.toRegs-nps`).
+- **AssembleCtrl.step-vcallt.**
+  - The caller is bare (`FunP.pushFR`, since a top call is not `vopI`). The callee's `FR ≡ 0` follows from
+    `callTT` (it is the same function).
+  - The callee's `vstk` comes from the caller's through `PKept`. On the VCode side, `enterM 0` clears no cell
+    (`clear0`).
+  - `Step.stepIns` takes it through `wrap0` (the VCode layer counts no control step at a top call).
+- `SuspendedCallers.PKept` is shared by the return (D845) and the call.
+
+No codegen change, no Spec change. Checks: `make agda` on Soundness, Vop, Check.Program, SuspendedCallers,
+StepImageFacts, Segment, StepResidue, RegPass, Return, RegsKept/BoundsHeld, Enter, AssembleCtrl, Step.
+
+### D847 — plan 0.159 arm 2 B, step 3c-C3: the push tables decided on the image (`low-push` narrowed)
+
+Obligation closed for tree-general's program: `FlatCore.RunLow.PushCertOwed.low-push`. It is now
+`low-push-owed : pushOK? prog ≡ false → PushCert prog`; `RunLow.low-push` takes the certificate from the decision.
+- **`CCC.Codegen.PushCheck` (new).** The tables `PushZones.PushCert` asks for, computed from the image, then its rules
+  checked pc by pc (D819's pattern: a decision with a soundness proof, no claim about the tables beyond the rules).
+  - `zones`: one scan forward. An entry with no frame whose next instructions are zero checks up to an `l-room` is
+    a prologue (`z-pro`); past the `l-room`, `z-in` up to the next entry; else `z-out`.
+  - `creds`: one scan backward. A keep needs one more word than what follows, a pop one less, a top call at least
+    one, a jump its label's credit (as the scan saw it), a branch both, a return none.
+  - `okAt`: the six `ZoneRules` fields as Bool checks (`fallC`, `jumpC`, `entryC`, `outC`, `proC`, `inC`), each with
+    its soundness lemma, over every pc (`allFrom-at`).
+  - `pushCert : pushOK? prog ≡ true → PushCert prog`.
+  - `pushWhy`: the first pc refused, its neighbours (tag, zone, credit) and the rules it fails.
+- **The check found a gap between the region engine and the emitted code.** A free inside a push function (`freec`
+  → `l-link`) ends with a store of the allocator record's word (`instr-store r (p-rec k)`: the free list's head,
+  `%r14` on x86-64). `PushZones.inPlain` did not admit it. `inPlain` now admits `instr-store _ (p-rec _)`. In
+  `EventDispatch` the main engine's step for it moves into `shared-step` (`SharedI.sh-rec`, over any invariant:
+  `InvOps.o-str` for `bg-str`), so the region engine steps it as the main engine does (it was `not-plain`, absurd).
+- **The decision is run by `formal/scripts/decided/decided-check.sh`.**
+  - `Passes.Decided.pushText` adds `decided push <setting>: yes|no (why)` per allocator setting, on the image the
+    file is printed from (`room-checks` over `expandV` over `joinV` over `imageAtV`).
+  - The rooms are those of no interpretation: a push function calls none.
+  - `driver-report.patch` appends it to `--report`, beside D821's three decisions. Neither is in the shipped compiler.
+  - On `compiler/test/tree-general-b.once`, x86-64: `yes` at slab, pool, slab.ia and pool.ia.
+  - The same run's other decisions: `noPass no` (expected: the tree recursion is a loop form, owed to the shape proof),
+    `noArm yes`, `covered no` (expected: it pushes), and `pushCovered no` at every setting. That last one is NOT expected:
+    `Top.Uncovered` still covers the program. It is the next thing to look into.
+
+No codegen change, no Spec change. Checks: `make agda` on PushCheck, PushZones, EventDispatch (its cone: Budget,
+PushRegion), RunLow, Decided; the root `VCodeCorrect/X86-64`.
+
+### D848 — plan 0.159 arm 2 B: one family of function names (the tree recursion's own function is named)
+
+Found with D847's diagnostic. `pushCovered?` refused tree-general's program at `ProgOK.funs-named`. The tree
+recursion's own function (D822) is named `once-lincore.r<j>` (`VCode.Compile.Lower.nameR`: a name no block has).
+`Check.Program.Named` admitted only a block's name (`nameOf j`, `b<j>`) or its trampoline. Behind that, the image's
+symbol invariant (`ImageSyms.Inv`: `RefI` of a call, `ents-shape`, `ShapeL.s-fn`; `LabelsI.ImgLab`) knew one name
+family only. `Passes.Decided.pushWhyText` (new, run by `decided-check.sh`) shows which conjunct fails, per function.
+
+The names are now ONE indexed family. In `LinCore.Lower`:
+- `data Fam = fam-b | fam-r`, and `nameF φ j = once-lincore.<famC φ><j>` (opaque, as `nameOf` was).
+- `nameOf = nameF fam-b` and `nameR = nameF fam-r`. The strings are unchanged, so no codegen change.
+- `EntName e`: an entry the image names, a function of either family or a block's trampoline.
+
+The symbol facts are said once over the family:
+- `LabelsI.nameF-inj` (family and index); `nameOf-inj` keeps its type.
+- `ImgLab`'s `i-jl`/`i-tr` and `img-owner` take any family.
+- `ImageSyms.nameF-two`/`nameF-lead`, `s-fn φ j`; `RefI` of a call is a function of either family; `ents-shape` is
+  `All EntName`.
+- `SymbolsAny.FunOK = EntName`, with `once≤` over `labOf` of either family.
+- `OfProgram.NameOK = EntName`; `Check.Program.Named` takes either family (`fam?`).
+
+Result, `decided-check.sh x86_64 compiler/test/tree-general-b.once`, plain and `--inline`, every allocator setting:
+`noArm yes`, `pushCovered yes`, `push yes`. So `Top.Uncovered` no longer covers tree-general's program. What still
+covers it is `noPass no`: the tree recursion is a loop form, so `Passes.Owed.pass-sim-owed` and `ops-kept-owed`
+remain (the shape proof and the loop form's ops, B's items 5–6).
+
+No codegen change (owed: the asm cmp at the extraction), no Spec change. Checks: `make agda` on Lower, LabelsI,
+ImageSyms, SymbolsAny, Check.Program, OfProgram; the root `VCodeCorrect/X86-64`.
+
+### D849 — plan 0.159 arm 2 B: the tree recursion as an arm of the lowering (pass-sim off tree-general's program)
+
+The tree recursion was a LOOP FORM: `loopFun`'s `foldForm` offered it, and `Emit.pickLoop` put it in the block's
+place at emission. So tree-general's program failed `noPass`, and `Passes.Owed.pass-sim-owed`/`ops-kept-owed`
+covered it. Proving the substitution VCode to VCode would need a heap relation up to a bijection. The loop form frees a
+node before its last child, the lowering's general function at `lOutμ` before its children, so later allocations
+differ. It would also need a function-substitution lemma, a whole-call lemma and stack-irrelevance lemmas, none of
+which exists. List-sum's route is better: an arm of the lowering, proved against the image, whose placement `θR`
+relates cells up to renaming.
+
+So the recursion moves into the lowering (`VCode.Compile.Lower`):
+- `recGate ds F alg`: neither the tree-fold recogniser nor the list-write recogniser read the algebra, and the recursion
+  recogniser did. Top level, decided on the recognisers alone, with no block number.
+  - `recOn κ = genOf (verdictOf κ) ∧ recGate`.
+  - Where the old gate (`treeFoldLoop`/`listLoop` gave `nothing`) and `recGate` differ, a recogniser read the algebra
+    but its loop gave nothing. Then `loopFun`'s `foldForm` still makes the recursion a loop form, as before. Same
+    program either way.
+- `armOr`/`lentArmOr`'s `general` case is `recWrap j (recForm …) (lowBlock …)`:
+  - the wrapper `b<j>` rebuilt as `mkFun (e-fn (nameOf j))` builds it;
+  - `recForm` is `treeRecursion` under `recGate`.
+  - The monoid and store arms' unfoldings are untouched.
+- `funsOf` puts `recMore j (recFns j κ)` after the block's function: `r<j>`, rebuilt with its name stated as `nameR j`
+  (`recNamed`, the same values). `loopsOf` gives `[]` for them. `loopFun` gives `[]` where `recFns` took the block.
+- `recForm-off` and `recFns-off`: where `recOn` is false, no recursion.
+
+Proof side:
+- `Sim.Base.WhichCall.ArmKey` gains `rec-key : recOn κ ≡ true → ArmKey κ`; `arm?` decides it, and `rec-off : NotArm κ →
+  recOn κ ≡ false`.
+- `BlockChoice.fold-rest`/`lent-rest`: `NotArm` shuts the gate, so the block is still `lowBlock`.
+- `ArmCases.recWrap-p`: the wrapper is `Named j`.
+- `FindFunction.recMore-named`/`skipR` and `Owed.Trampoline.miss-rec`: `r<j>`'s name (`nameF fam-r`) is no block's,
+  and no thunk's.
+- `ProgramOps.funs-ops`: under `NoArm` the recursion adds no function.
+
+The test program `compiler/test/tree-general-b.once` also lost its harness loop. The tree was grown by a Nat fold
+(`grow`), itself a loop form, a list walk. Now the unfold's state grows the same tree, one node a round, so the
+program has only the arm's loop (the user, 2026-12-20). The expected exit is still 40, plain and `--inline`.
+
+Result, `decided-check.sh x86_64 compiler/test/tree-general-b.once`, plain and `--inline`, every allocator setting:
+- `noPass yes`: `pass-sim-owed` no longer covers it.
+- `noArm no`: `rec-key`. What still covers it: `Shape.OwedArmLands.arm-lands-owed` (the arm's landing, the
+  structural induction) and `Passes.Owed.ops-kept-owed` (by `NoArm`).
+- `pushCovered yes`, `push yes`.
+
+No codegen change: the x86-64 `.s` of every `compiler/test` program and every `bench/cata/tree-*` row, plain and
+`--inline` (292 files), byte-identical to the compiler before D848. No Spec change. Checks: `make agda` on Lower,
+WhichCall, BlockChoice, ArmCases, FindFunction, Owed.Trampoline, ProgramOps; the root `VCodeCorrect/X86-64` exit 0.
+
+### D850 — plan 0.159 arm 2 B, R1–R2: the tree recursion's call lands, from the core's run and the machine's call
+
+`Shape.OwedArmLands.arm-lands-owed` was one postulate for every arm key. It is now narrowed to the keys other than the
+recursion's: it takes the key's proof and `WhichCall.NonRec` of it (store maps, trees' frees).
+
+`rec-key` routes through proofs:
+- `Arm.Recursion.Step.rec-step` is `Arm.Monoid.Step.own-step` with any answer that holds no cell. It takes:
+  - the core's run of the fold (`RecOut`: nothing shown, plain, no round). `Image.SimulationRun.simI` gives the image's
+    path through the call, which the image's actual step starts (`Sim.AheadRun.ahead-step`);
+  - the machine's run of the call to the caller's next point, at any run's value.
+  - The step's `held-drop` takes an answer of no cell, not only an `Int`.
+- `Sim.Base.Recursion.land-rec` is `Sim.Base.FoldCall.land-sum`'s form: from `RecStep` to `Land`, the credit being the
+  rest's loop entries (none).
+- R2, proved: `Arm.Recursion.Words.rec-words`. A fold `recOn` takes has an answer of words (`Recognise.Recursion.widthOf`
+  via `recGate`'s `recursion?`), and a value of words counts no cell (`width-cnt`).
+- What it still owes, gated by `recOn`, in `OwedArmLands`:
+  - `rec-run-owed` (R3): the core runs the fold on any tree;
+  - `rec-call-owed` (R4): the machine's call computes that run's value. It is stated at R3's run (`rec-step` and
+    `land-rec` take the machine's call at `RecOut.w`), so R4 follows the run R3 builds and needs no determinism of
+    runs;
+  - `rec-lent-owed`: a lent fold's landing, whole.
+
+Every program the old postulate covered is covered by these or by the narrowed `arm-lands-owed`. No codegen change, no
+Spec change. Checks: `make agda` on WhichCall, Arm.Recursion.Step, Arm.Recursion.Words, Sim.Base.Recursion,
+OwedArmLands; the root `VCodeCorrect/X86-64` exit 0.
+
+### D851 — plan 0.159 arm 2 B, R3: the tree recursion's fold runs in the core, on any tree
+
+`Arm.Recursion.CoreRun.rec-run`, proved. Where `Recognise.Recursion.recursion?` read the algebra, the owned fold's run
+exists on every tree: nothing shown, plain, no round (`RecOut`).
+
+- `rec-inv` inverts the read (`RecInv`):
+  - the layer is `1 + G` with `G` flat and two or more children (`Layered`);
+  - the answer is words (`Words`);
+  - the normal forms at nil and at a node of symbols are known.
+- The proof is by structural induction on the tree, the fold and the layer's map mutual (`Induction.fold`, `mapL`).
+  Each node's step is `normal-sound`, at an assignment `σS` naming the node's words and its children's answers' words
+  in `Layer.layer`'s numbering (`layerSyms`, `mt-layer`).
+- The run's schedule is the plain fold's: the node freed first (`r-cata now`). A layer of two or more children is no
+  loop's (`pick-none`), so it is the image block's schedule.
+
+`OwedArmLands.rec-run-owed` is gone. `Words.rec-of` now gives the gate's inversion. Left on tree-general-b's path:
+`rec-call-owed` (R4, the machine's call), `rec-lent-owed`, and `ops-kept-owed` (R5). Checks: `make agda` on CoreRun,
+Words, OwedArmLands; the root `VCodeCorrect/X86-64` exit 0. No codegen change.
+
+### D852 — plan 0.159 arm 2 B, R4a: the tree recursion's call on the machine, from the fold function's run
+
+`Arm.Recursion.Call.rec-call`, proved, in `Sim.Step.FoldCall.own-call`'s form, for an owned fold the recursion takes
+whose answer is an `Int`:
+- from the related call point, the machine runs the fold's function to the caller's next point;
+- it is related there with R3's run's value at the result's name (`at-call`, `after`).
+
+The function's run is the hypothesis `FnRun`: called with the environment's words and the tree's word, it returns the
+word of R3's run's value (`rec-run`, stated at that run, whose value is known node by node), with the tree's cells freed.
+
+- `Arm.Recursion.Cells` gives the tree's cells: the node ids (`tids`), live (`vv-tlive`), each held (`tids-cnt`), and,
+  from the image's invariant and the placement's injectivity, distinct live cells (`tcells-of`), as `ncells-of` for a
+  counter.
+- `land-rec`'s machine-call argument now also takes the invariant and the injectivity, which `off-top` and
+  `tcells-of` need.
+
+In `OwedArmLands`, `rec-own` routes an owned fold whose answer is `Int` (inverted by `rec-inv`) through `rec-call` and
+`fn-run-owed` (R4b/R4c: the fold function's run). Any other answer keeps `rec-call-owed`. Checks: `make agda` on Cells,
+Call, Sim.Base.Recursion, OwedArmLands; the root `VCodeCorrect/X86-64` exit 0. No codegen change.
+
+### D853 — plan 0.159 arm 2 B, R4b: the fold function's run, from its code
+
+`fn-run-owed` is gone. `OwedArmLands.fn-run` proves `RC.FnRun` (D852's hypothesis) for an owned fold the recursion takes
+whose answer is an `Int`, wherever the recursion gives code (`recForm … ≡ just fs`).
+
+- `Arm.Recursion.Form.FM`: the code's shape, read from the lowering:
+  - `block-rec`: the fold's block is `recWrap` of `recForm`;
+  - `shape` gives `Shape`, the fold function: params, an entry `brt` on the tree word, block 0 calling the node function
+    `nameR j` and returning its answer, block 1 the nil code `seqI zc (ret zr)`; plus `efs`, the function list
+    `o ∷ g′ ∷ []`.
+- `Arm.Recursion.FoldFun.FF.Run.fnRun`: the fold function's machine run over that shape, by the tree's head:
+  - nil: the `brt`'s true branch, the nil code (`ZRun`), its return;
+  - a node: the false branch, the node function's call (`GRun`), the return.
+  It covers the frame's entry and leave (`vv-enter`, `leave-eq`, `leave-freed`), the steps and the residue trace.
+- `OwedArmLands`: `fn-run` finds the function in `Pv` (`find-prog`, `block-rec`, `Pv-def`) and applies `fnRun`. What
+  stays owed is narrower:
+  - `g-run-owed` (R4c: the node function's run);
+  - `z-run-owed` (R4d: the nil code's run, an expression's words);
+  - `fn-low-owed` (a recursion `recForm` gives no code for).
+
+`Compile/Lower.agda`: where-local functions are hoisted to the `Lowering` level, so `Form` can invert them from outside
+(`treeRecursion`'s `fieldsN`/`at` become `treeFields`/`treeAt`; `TreeRecCode.words`' `new`/`oneW` become `newOf`/`oneW`).
+These are definitional refactors, meant to leave the emitted code unchanged; to be confirmed by an asm cmp at the
+arm's step end. Checks: `make agda` on Lower, FoldFun, Form, OwedArmLands; the root `VCodeCorrect/X86-64` exit 0.
+
+### D854 — plan 0.159 arm 2 B, R4d: a straight expression's code runs as its meaning; nil's code
+
+`Arm.Recursion.Expr.EX.Run.xrun` proves that `Lowering.svCE e en fr`, the code of a normal form `e`, runs as `e` means.
+The setting:
+- `e` stands for a value `v` over base symbols (`NormaliseSound.Mt (σS ss)`);
+- every symbol's word is in its name (`EnvS`), and those names are below `fr` (`BelowE`);
+- every op is a word op (`plainS`: not a comparison, a word sigop, a base answer).
+
+Then the code runs to its names holding `v`'s words. Nothing below `fr` changes, the memory is kept (`Kept`), and the
+residue is only the ops' own (`Tr`).
+
+How each case is proved:
+- **Ops.** No op is computed. The machine's answer is the world's contract at a returning op (`OpC`, the apex's `o-op`
+  at `p-ret`), through `OpRun.op-runW`/`OpResidue.op-resW`.
+- **Literals.** By `lit-ok`.
+- **A sum's or a product's literal moved after the other operand** (`svCL`). The op commutes:
+  - `add-comm` and `mul-comm`: the target's word add and multiply, by `+-comm`/`*-comm` under `norm`;
+  - `CoreOpt.IsMul`, new, is the multiply's `IsAdd`;
+  - `swapOp` inverts the sigop to read the operand types.
+- **Termination.** The swapped op's operand derivation is matched at a variable type (`swC`'s `eD`), so `xrun` stays
+  structural.
+
+Nil's code is now proved (`NilRun.NR.nil-run`):
+- `CoreRun`'s nil case runs at `σS []`, and `nil-mt` exposes what nil's normal form stands for.
+- `Form.FM.Shape` is indexed by the fold and carries nil's normal form `zS`:
+  - `zN` is its `normal` equation;
+  - `zCE` is its `svCE` code, read through `words`: a straight expression at no symbol reads no field (`readsF-st`,
+    `sinkL-nil`);
+  - `zB` says the names it reads are below the fresh ones.
+- In `OwedArmLands`, `z-run` uses `nil-run` wherever `plainE zS` holds. `z-run-owed` is narrowed to the rest; for
+  tree-general-b nil is `0`.
+
+Checks: `make agda` on IsMul, Expr, CoreRun, Form, NilRun, OwedArmLands; the root `VCodeCorrect/X86-64` exit 0. No
+codegen change.
+
+### D855 — plan 0.159 arm 2 B, R4c, the scaffold: the node function by structural induction; an integer is a word
+
+The node function's contract (`FoldFun.FF.GRun g`) is now proved by structural induction on the tree
+(`NodeRun.NR.Ind`). It holds at a node whose children that are nodes have it (`KidsIH`), because the node function calls
+itself only on such a child; a null child's answer is inline (D822). One node's step goes through `NodeRun.NR.Call`:
+`g`'s frame entered, its body run to its `ret` (`BodyAt`), the frame left. That body is the part still owed
+(`OwedArmLands.node-step-owed`).
+
+What the body is proved over:
+- **Its code at two children** (`NodeCode.NC.two`), tgb's case. `nodeFun ≡ just g′` inverts into child 0's join `J₀`
+  (where the held words are computed, `preJ`) and the last child's join `J₁` (`lastKid`). `g′` is then the room check,
+  child 0's test, and six blocks.
+- **Where it lives** (`FindFunction.find-rec`, `find-prog-rec`): `nameR j` finds `recNamed j g`, the recursion's second
+  function.
+- **Its fields in `Form.FM.Shape`**: the layer, the node's normal form with its `normal` equation, the tree's fields
+  (`treeOf`), and the `nodeFun` equation.
+- `FoldFun.FF.Frame` shares the frame's facts with `fnRun`.
+
+**An integer is a word (`Range`).** D822's nil fold (`x + 0 ↦ x`) gives the core's answer only on a word. The machine
+word is the exact ℕ (`wordOf {int} n = SV-Lit _ n`), and the core computes `norm (x + 0)`. Example: a tgb node with both
+children null returns `f % 1009` from its field `f`, and the core returns `norm f % 1009`; `%ˢ` reads through `toℤ`, so
+the two differ when `f ≥ 2^bits`. This assumption was hidden behind D822.
+
+It is not a gap in the Spec. `Once.Spec.Word` says the carrier is a value in `[0, 2^bits)`, and the core keeps it so:
+- an op's answer is `norm`ed or `fromℤ`;
+- a literal is `fromℤ`;
+- a world's answer is read through `Boundary.atTarget`, `norm` at `Int` (D397).
+
+So the fold is sound and no Spec or codegen change is needed. The node's proof takes the tree's Int fields being words
+as its precondition. That precondition is to be discharged by a range invariant over the core's values, one invariant
+for every arm.
+
+`Range` supplies the op side:
+- `IsBin`/`binView`: the binary word ops (add, subtract, multiply, remainder, either operand order);
+- `bin-ret`: their meaning by computation;
+- `w2-range`: their answer is a word when their operands are.
+
+Division and the comparisons are left out: their answers `−2^(bits−1)` and `1` are words only at a width of at least
+one bit.
+
+Checks: `make agda` on NodeRun, NodeCode, Range, Form, FoldFun, FindFunction, OwedArmLands; the root
+`VCodeCorrect/X86-64` exit 0. No codegen change.
+
+### D856 — plan 0.159 arm 2 B, R4c: D822's nil fold keeps the value
+
+`Arm/Recursion/Fold0` proves that `TreeRecCode.nilOf k e = fold0 (subK k e)` stands for `e`'s value when child `k` is
+null. Its pieces:
+- **`subK-mt`.** Child `k`'s answer symbols are replaced by nil's words, and those words stand for the answer.
+- **`fold-mt`.** The fold keeps the value:
+  - `x · 0 ↦ 0` is exact;
+  - `x + 0 ↦ x` uses the operand being a word (D855);
+  - the cases are `addL`/`addR`/`mulL`/`mulR` over `IsAdd`/`IsMul`, and `op-mt` walks `foldOp`'s if-chain by its four
+    Booleans.
+- **`rng-of`.** It supplies those words. Every integer of a derivation is a word when the symbols' are (`RS`) and the
+  expression has only symbols, literals, pairs and binary word ops (`rngE`; `Range.op-range` reads the op's answer).
+- **`nilOf-mt`.** It composes the three.
+
+`Range.zero-inR` is now exported. Checks: `make agda` on Fold0 and Range. Neither is in the root's cone yet.
+
+### D857 — plan 0.159 arm 2 B, R4c: D822's cuts, held words and swap keep the value
+
+`Arm/Recursion/Cut` proves that `TreeRecCode`'s splits keep an expression's value. The expression's cut subterms are
+replaced by fresh symbols from `bs` (`cutSyms bs us`). Each such symbol stands for its subterm's value, and that value
+is a word (`CV`, `bh-of`).
+- **`mt-mono`.** `Mt` is monotone in the symbol list.
+- **`XS`.** The extended symbols `Ext us = ss ++ cutSyms bs us`, and `wordCut`.
+- **`CK`.** Child `k`'s cuts keep the value: `cutK-mt`/`cutIn-mt` are mutual over the derivation; `cutsK-mt` runs
+  over a list.
+- **`SP`.** The node's held words keep the value:
+  - `hold-mt`: a symbol held already reads its held word, which needs `Keyed ss` (unique keys, `same-var`);
+  - `cutH-mt`, `cutsH-mt`;
+  - `split-mt`: either of `fewer`'s choices.
+
+`Arm/Recursion/Last` proves that `fieldsLast` keeps the value (`fl-mt`): a swapped add or multiply commutes
+(`Expr.add-comm`/`mul-comm`).
+
+`Lower`'s `hold` loses its `where` block: `sameH`, `heldIx` and `holdAt` move to `TreeRecCode`'s top level, so the
+proofs can name them. Their definitions are unchanged. Fold0's `rngE`/`∧₁`/`∧₂` move out of `F0` (they don't depend
+on `σ`). No codegen change; no Spec change. Checks: `make agda` on Lower, Fold0, Cut and Last, rc=0.
+
+### D858 — plan 0.159 arm 2 B, R4c: the caller's frames kept; an expression's run with its field loads sunk
+
+**`NodeRun`: the children's IH is stronger.** A child is called while words are pushed, and those words are popped
+after it returns. So the call must keep the caller's frames.
+- `SK c₀ m m′`: no frame changes except those deeper than `c₀` (`FrameSemantics._≺_`).
+- `GAtS t i p` is `GAt` with two changes:
+  - it holds for either call instruction (`callI t`: `vcall`, or `vcallt` with words pushed; `callI-step` is
+    `call-step` for both);
+  - it also concludes `SK (cur m₀) m₀ m′`.
+- `KidsIH` asks `GAtS true`. `Ind` takes a step to `∀ t → GAtS t`, and `g-run` drops `SK`.
+- `Call.step` proves the frame fact. `BodyAt` gains `SK (cur mE) mE m′`. The call's entry clears only the new frame
+  (`sk-enter`), and that frame is deeper than the caller's (`cur-enter`: `shift-≺`, then `shift-below`).
+- `OwedArmLands.node-step-owed` takes the new type.
+
+**`Arm/Recursion/Sunk`: an expression's run with its field loads sunk.** D822 sinks a node word's load to just before
+the first instruction that reads it (`TreeRecCode.sinkL`); leftover loads come after the code.
+- **The code split.** `sink-split`: `TR.sinkL (map ldF ls) is = skI ls is ++ map ldF (rsI ls is)`. `skI`/`rsI`
+  distribute over `++`, and `filterᵇ-∷` lets the proofs step `filterᵇ`.
+- **The pending run.** `xrunP` is `Expr.xrun` with the loads pending:
+  - an op runs the pending fields among its operands (`ld-run`), then the op (`opXP`);
+  - an operand's name holds its word, or is field `j`'s, whose word is `fw j` (`PG`);
+  - a field is loaded once it is not pending (`LdOK`);
+  - the start state is `Pre`;
+  - only the memory's registers change (`RO`, which gives `Kept` and the stack unchanged).
+- **`xrunS`.** The whole sunk code with its leftover loads: the answer's words are in its names (`gets`), every field
+  is loaded, and the names below `c` that are no field's are kept.
+
+No codegen change; no Spec change. Checks: `make agda` on NodeRun, OwedArmLands and Sunk, rc=0.
+
+
+### D859 — plan 0.159 arm 2 B, R4c: a list of expressions' words, each with its new field loads sunk
+
+`TreeRecCode.words` compiles a list of expressions. Each one's code loads only the fields it reads that are not yet
+loaded (`newOf have e`), sunk into its code. `Sunk.Words.wordsRun` runs the whole list, by induction on it, with the
+loaded fields (`have`) growing.
+- **The node's fields and those this code reads are now two lists.** `Fields` takes `FA` (all the node's fields) and
+  `P0 ⊆ FA` (those this expression reads). A name that is no field (`NF`) avoids every field in `FA`. So the
+  expressions keep it across one another, whichever fields each one loads.
+- **Only the symbols an expression reads.** `XR` takes `R : ℕ → Set` and asks `EnvP` only at symbols in `R`.
+  `xrunP` and `xrunS` take `VarsIn R e`. At each expression, `R k = k ∈ readsF e []`:
+  - `rf-vars`: an expression reads only the symbols in its own `readsF`;
+  - `rf-keys`: a symbol in `readsF` of a derivation over `ss` is one of `ss`'s keys;
+  - `rf-mono`, `rf-var`, `any-sound`, `any-false`, `filter-out` are the list facts behind these.
+
+  So a field symbol the expression reads is either already loaded (`have`) or among its new loads.
+- **`wordsRun`'s state (`WPre`).** The loaded fields hold their words. A field symbol's word is `fw k`, and it is one of
+  `FA`; any other symbol's name holds its word and is no field. Also the bounds, the cell pointer, the cell's words in
+  the heap, and the machine not halted.
+- **`WOut`.** Each answer name holds its value's word (`PGs`, `VWs`, and `wout-gets`: the names' `gets`). Every loaded
+  field holds its word, the other names below `fr` are kept, and only the registers change (`RO`).
+- `XS` gains `pgS`, the names' pending-or-held words. The lists block moves out of `Fields` to the top level.
+
+No codegen change; no Spec change. Checks: `make agda` on Sunk, rc=0.
+
+### D860 — plan 0.159 arm 2 B, R4c: a layer's fields; words pushed across a child's call
+
+These are the pieces the node body's run (`BodyAt`) is composed from.
+- **`Sunk.Words` reads only what it must.** `WPre.sym-n` asks a non-field symbol's name to hold its word only where
+  the expressions read that symbol (`Rd`). At child 0's join, child 1's answer is a symbol of the layer, but no name
+  holds it yet.
+- **`Arm/Recursion/Slots`.**
+  - `at-ord`: a node's cell holds field `j`'s word at `Lower.cellOff wC j`. The cell stores the last word first
+    (`ordW`).
+  - `View.slots`: a layer as a row of fields, each a word (`sb`) or a child (`sk`), numbered as `Layer.layer` numbers
+    them.
+  - `vv-slots`: a layer's words are its fields' words.
+- **`Arm/Recursion/Push`.** The node function keeps words on the stack across a child's call (`keeps`, `pops`).
+  - `Stk a₀ M rs m`: the words `rs` (the top first) are pushed above the allocator `a₀`, each at slot 0 of its own
+    frame (`up c (suc j)`). The allocator is `a₀`'s except for its freed marks `M`.
+  - `keeps-run` and `pops-run` run the pushes and the pops, keeping `Stk`. Pops read the words back in reverse into
+    their names (`sets`).
+  - `stk-mid`: a call that writes no frame except those deeper than the top (`NodeRun.SK`) and changes only the
+    freed marks keeps `Stk`.
+  - The frame laws used: `up-≺` (each push frame is deeper than the one before it), `≺-irrefl`, and
+    `write-miss`/`write-hit` (a slot is written only at its own frame).
+
+No codegen change; no Spec change. Checks: `make agda` on Sunk, Slots and Push, rc=0.
+
+### D861 — plan 0.159 arm 2 B, R4c: a child's call block run
+
+`Arm/Recursion/ChildCall.callRun` runs the node function's call path for one child. The code is
+`keeps hs (ldK? (vcallt g [a] [c₁] ⨾ pops fs rest))`. It covers child 0's form, which loads the child's word first
+(`ldIf true`), and the last child's form when owned, where the word was loaded before the node was freed
+(`ldIf false`). The steps:
+1. The words of `hs` are pushed (`Push.keeps-run`).
+2. The child's word is loaded, or found in its name (`LdPre`).
+3. The child's fold is called. That step is the children's hypothesis, `NodeRun.GAtS true`.
+4. The words are popped into `fs` in reverse (`pops-run`). The call keeps every frame not deeper than the top push
+   (`stk-mid`), so the pops read the words that were pushed.
+
+The result:
+- the answer is in `c₁`;
+- the popped words are in `fs` (`sets … (reverse fs) (reverse hws)`);
+- the child's cells are freed (`Freed`, composed from the call's and from the pushes' and pops' `Same`);
+- the caller's frames are kept (`SK`). The pushes write only frames above the caller's (`KeepsOut.skp`); the call
+  writes only frames deeper than the top push (`up-not`); the pops write no frame (`PopsOut.sks`).
+
+Values and cells survive a change to the frames alone: `vv-same` and `cells-same` over `SameAl`, given by `sa-stk`
+for any pushed state. No codegen change; no Spec change. Checks: `make agda` on Push and ChildCall, rc=0.
+
+### D862 — plan 0.159 arm 2 B, R4c: a join's moves; field symbols asked only where read
+
+- **`Arm/Recursion/Moves`.** Each path into a child's join moves its cuts' names to the join's names
+  (`TreeRecCode.moves′ t c`: one `vmov` per name that differs). The moves run one after another.
+  - `movOK t c`: the names moved to are distinct, and none is a name moved from. It is decided on the two name lists
+    (`uniqᵇ`, `disjᵇ`).
+  - Under `movOK`, the moves are the parallel move (`moves-run`): each join name holds its path name's word
+    (`gets e′ t ≡ gets e c`), and every name outside `t` is kept.
+
+  `movOK` becomes a gate for the arm (decided on the node function's join names). It holds for tgb: each of its
+  moves is a single pair.
+- **`Sunk.Words`: `WPre.sym-f` is asked only at the symbols read (`Rd`).** The node is freed before the last child's
+  test, so the last join's expressions must read no field. With this, their words take no cell (`FA = []`).
+
+No codegen change; no Spec change. Checks: `make agda` on Sunk and Moves, rc=0.
+
+### D863 — plan 0.159 arm 2 B, R4c: a child's join, its pieces and a path into it
+
+`Arm/Recursion/Join`.
+- `joinV`: `TreeRecCode.joinC` gives a child's join three pieces of code (`JoinV`):
+  - the call path's: the cuts' words over `fieldsLast`, from fresh names, with held names `hsC`, then moved to the
+    join's names `t = joinN hsN cN nN`;
+  - the nil path's: the cuts folded at nil (`nilOf k`), with fields loaded into fresh names past the call path's,
+    then moved the same;
+  - the code past the join: the expressions over `hsN ++ t`.
+- `Path.wmRun`: a path's words (`Sunk.Words.wordsRun`) followed by its moves (`Moves.moves-run`, under `movOK`). The
+  join's names hold the cuts' words, with their values (`VWs`). The names below the start that are neither a field
+  nor a join name are kept, and only the registers change (`RO`).
+
+No codegen change; no Spec change. Checks: `make agda` on Join, rc=0.
+
+### D864 — plan 0.159 arm 2 B, R4c: a node's value at its symbols
+
+`Arm/Recursion/NodeVal`, over R3's induction (`CoreRun.Induction`). It is a new module, so `CoreRun`'s dependents
+need no recheck.
+- `node-mt`: R3's run at a node is its normal form's value at the layer's symbols (`nodeSyms`). That is what the node
+  function's code computes.
+- `ls-in`: each layer symbol is one of two kinds:
+  - a field's word (`ls-field`: symbol `i + j`, slot `j` a word);
+  - a child's answer (`ls-kid`: symbol `a + c`, the `c`th child of `kidsN`, with the counter R3's map runs it at).
+- `kid-slot`: child `c`'s field number (`kidsOf`) is its slot's position. `layIn-n`, `layer-i`, `layer-a` and
+  `kids-len` relate the recogniser's numbering to the slots.
+- `flat-uniq`: a layer has one flatness proof, so the node function's `fG` is `RecInv`'s.
+- `Slots.SlotsOf`: the slot view without the machine, shared by `View` and `NodeVal`.
+
+No codegen change; no Spec change. Checks: `make agda` on Slots and NodeVal, rc=0.
+
+### D865 — plan 0.159 arm 2 B, R4c: the node body's machine steps
+
+`Arm/Recursion/BodyBase`:
+- `room-step`: the room check (`vroom`) changes nothing.
+- `freeOne`: the node's one cell freed (`vfreec x x wC`, a chain of one, whose link is not read).
+- `freed-trans`: two frees compose into one free of both lists.
+- `freed-same`: a free is one of a set of cells. The body frees child 0's cells, then the node's, then child 1's, while
+  `tids` lists the node's first.
+
+No codegen change; no Spec change. Checks: `make agda` on BodyBase, rc=0.
+
+### D866 — plan 0.159 arm 2 B, R4c: the two-child body, its views and its entry
+
+`Arm/Recursion/Body2` (begun):
+- `node-view`: a node's value is its payload's words in its cell. `vmuC` is ruled out by the null layout.
+- `kid-view`: a child's value is nil's tag, or a node's cell.
+- `entryRun`: the room check, child 0's word loaded, and the branch, ending in block 1 (nil's tag) or block 0 (the
+  call).
+- `field-at`: field `j`'s word at `cellOff wC j`. The node's words fill its cell (`wp-wC`).
+
+`Sunk.VWs` (the words of values, one each) moves from `Words` up to `SL`. Each path instantiates `Words` with its own
+field base, and the join's invariant reads both paths' words.
+
+No codegen change; no Spec change. Checks: `make agda` on Join (over Sunk) and Body2, rc=0.
+
+### D867 — plan 0.159 arm 2 B, R4c: a point of the body, and child 0's nil path into its join
+
+`Body2`:
+- `AtJ`: a point of the body reached. It holds:
+  - the run there and its trace;
+  - the node pointer kept at `x`;
+  - the join's names holding the cuts' words (`VWs`);
+  - the child's cells freed;
+  - the caller's frames kept (`SK`).
+- `ro-freed`, `ro-sk`: a register-only change frees nothing and keeps every frame.
+- `J0.NilP.nilRun`: child 0's nil path, block 1, runs the folded cuts' words with fields loaded from `frc`, moves them
+  to the join names (`wmRun`), and jumps to block 2. Its side conditions are the decided facts of the concrete code:
+  `movOK`, the lengths, the nil expressions' reads, `x < frc + wC` and `x ∉ t0`. They become gates of `noArm?` when
+  `node-step-owed` is narrowed.
+
+No codegen change; no Spec change. Checks: `make agda` on Body2, rc=0.
+
+### D868 — plan 0.159 arm 2 B, R4c: child 0's join, its call path
+
+`Arm/Recursion/Body2J0`, split from `Body2`. `Body2` keeps the views, the entry, the field reads and `AtJ` (29 s).
+- `toJoin0`: the call path's jump into the join, through the nil block when the nil path has no code.
+- `callRun0`: child 0 a node. Its steps:
+  - its call block (`ChildCall.callRun`; the block is `callC`, `code0 = refl`);
+  - the pointer moved back from its popped name (`vmov x f0`);
+  - the cuts' words with their moves (`wmRun` over the call path's field base `sym`);
+  - the jump to block 2.
+
+  The words' preconditions come from the node: the field symbols (`symF`), child 0's answer at `sym + a₀` (`kidA`),
+  the node's cell kept by the child's frees (`nk`). The side conditions are decided facts of the concrete code
+  (`movOK`, the lengths, the reads, `sym + a₀ ≠ f0`, `x ∉ t0`).
+- Speed, the D700 rule again: `callRun`'s spelling of the state after the call meets this module's in one place,
+  `R0`, and `run`/`tr` are composed from it. Compared under `stepsS Pv (suc n)`, the two spellings made Agda run the
+  machine (past 600 s).
+
+Body2J0 checks in 239 s, over the 60 s cap; it is split next (D869).
+
+No codegen change; no Spec change. Checks: `make agda` on Body2 and Body2J0, rc=0.
+
+### D869 — plan 0.159 arm 2 B, R4c: child 0's join under the module time cap
+
+D868's Body2J0 (239 s) is split three ways. Each module checks under 60 s.
+- `Body2.Code.PreC.preCall` (Body2, 29.5 s). The words' precondition (`WPre`) of a call path, from the pointer at `x`
+  and the child's answer at `sym + a₀`.
+- `Body2J0` (50 s). The nil path and the jump into the join (D868), and `AfterP.afterCall`: after child 0's call, the
+  pointer moved back from `f0`, the cuts' words with their moves, the jump into the join. It is proved over whatever
+  environment and memory the call leaves; its result is `AfterOut` (run, trace, pointer, words, `RO`).
+- `Body2C0` (49 s). `callRun0`: `ChildCall.callRun`, then `afterCall`, composed. `Freed` comes from `freed-trans`/`ro-freed`.
+
+Speed, found with `--profile=definitions` (a module's `.agdai` must be deleted first; `touch` does not force a recheck):
+- 138 s of D868's 235 were the trace's composition. It was `tr-+` with its implicit state and lengths left to
+  unification against two spellings of the post-call state.
+- Given explicitly (`tr-+ {N} {suc NK} {σ0}`, a typed `VResR` step), that came to 2 s. It is the D700 rule for traces as well
+  as runs: name the states, never leave Agda to unify across spellings.
+
+No codegen change; no Spec change. Checks: `make agda` on Body2, Body2J0, Body2C0, rc=0.
+
+### D870 — plan 0.159 arm 2 B, R4c: block 2, between the children
+
+`Arm/Recursion/Body2M`, `MidP.midRun`. From block 2, with child 0's join names holding the cuts' words:
+1. the rest's words (`rc₀` into `rn₀`; Sunk's `wordsRun` with the held names `t0`, from Join's `eR`);
+2. child 1's word loaded (`vld (sym + l) x`);
+3. the node's cell freed (`vfreec x x wC`, `freeOne`);
+4. the branch on child 1's tag, to block 4 (nil) or 3 (call).
+
+Its result `MidOut` holds:
+- the run and its trace;
+- child 1's word at `sym + l`;
+- `rn₀`'s words with their values;
+- `Freed m m′ (ci ∷ [])`;
+- the caller's frames kept (`SK`).
+
+One gate joins the decided list: `sym + l ∉ rn₀`. `BodyBase.freeOne` now also gives the stack kept by the free.
+
+Speed, a third form of the D700 rule:
+- Under `stepsS Pv 3`, a literal count, Agda reduces the machine when it compares two spellings of a state. Here they
+  were the words' end state, `WOut.run`'s, and this module's `σ1`. Checking was killed past 400 s.
+- Meeting them at `VState` (`R3g σ refl = R3`, applied to `WOut.run`) took it to 0.3 s. The same was done for the
+  trace (`T3g`).
+- With an abstract count (`CallOut.N`, `proj₁ TJ`) `stepsS` is stuck, so D868/D869 did not hit this.
+
+Body2M checks in 32 s. No codegen change; no Spec change. Checks: `make agda` on BodyBase and Body2M, rc=0.
+
+### D871 — plan 0.159 arm 2 B, R4c: child 1's join, both paths
+
+**`Body2J1`** (35 s), as child 0's (`Body2J0`), for the join `J₁`. Its held names: `rn₀` on the nil path, `fs₁ = freshL fr₁ |rn₀|` on the call's.
+- `nilRun1`: block 4 to 5.
+- `toJoin1`.
+- `AfterP1.afterCall1`: after the call, the cuts' words over the popped held names, to the join; its result is `AfterOut1`.
+
+**`Body2C1`** (52 s), `callRun1`: block 3 to 5.
+- `ChildCall.callRun` with `hs = rn₀`, `pl = false` (the word is already at `sym + l`, `by-env`), `fs = fs₁`, then `afterCall1`.
+- The words' precondition is built over the post-call environment:
+  - child 1's answer at `sym + a₀ + 1`;
+  - a held symbol's word in its fresh name.
+- The node's cell is freed, so these words read no field. That is decided on the code and is a hypothesis here
+  (`FA` empty, no `< a₀` reads).
+- Decided gates added: a call-path read below `b₀` is `a₀ + 1`; `sym + b₀ ≤ fr₁`.
+
+New shared lemmas:
+- `BodyBase.gets-sets-rev`: distinct names popped in reverse read back in order.
+- `BodyBase.freshL-u`: fresh names are distinct (stdlib `Unique`).
+- `Body2.Code.env-held`: a symbol ≥ b₀ names a held name.
+- `Body2.Code.gets-par`: names read to the same words agree position by position.
+- `ltb-1`, `ltb-1f`.
+
+These are not tree-general-specific: any arm with two or more children keeps words across a call this way.
+
+Speed: the run and the trace meet `callRun`'s state at `VState` (D870: `Rg`/`Tg`); every module is under 60 s.
+
+No codegen change; no Spec change. Checks: `make agda` on BodyBase, Body2, Body2J1, Body2C1, rc=0.
+
+### D872 — plan 0.159 arm 2 B, R4c: block 5, the rest's words to `ret`
+
+`Body2J1.J1.RetP.retRun` (Body2J1 38 s). From block 5, the rest's words run over the held names and the join's
+(`rn₀ ++ t1`, Join's `eR`) to `ret rn₁`. Its result `RetOut` holds:
+- the run and its trace;
+- `rn₁`'s words with their values;
+- `RO`.
+
+With D868–D871, each of the two-child body's six blocks now has its run proved:
+- entry (`entryRun`);
+- 0/1 to 2 (`callRun0`/`nilRun`);
+- 2 to 3/4 (`midRun`);
+- 3/4 to 5 (`callRun1`/`nilRun1`);
+- 5 to `ret` (`retRun`).
+
+Each takes its preconditions as hypotheses. What is left for `BodyAt` is the assembly: compose these runs and discharge
+the hypotheses from the node's value (the value side, D864's `node-mt`/`split-mt`/`cutsK-mt`) and the decided gates.
+
+No codegen change; no Spec change. Checks: `make agda` on Body2J1, Body2C1, rc=0.
+
+### D873 — plan 0.159 arm 2 B, R4c: the held words' values (assembly, part 1)
+
+The facts that make each words run's held-symbol precondition (`sym-n`, `k ≥ b₀`) follow from what the previous stage
+outputs. They live in `Body2.Code`:
+- `AVs`: the cuts' values, each a word's entry (`toBH`).
+- `cv-mts`: a `CV` gives its expressions' `Mts` with those values.
+- `held-word`: if the join's names hold words `ws` (`gets`) of values `avs` (`VWs`) whose entries are the cuts' (`AVs`),
+  then the name of cut symbol `bs + j` holds `wordOf h`.
+- `vw-bh`, in the new module `Recursion/BHWord` (16 s): a value whose entry is `(b , h)` has the one word `wordOf h`.
+  Its inversion splits the value's type and cost 11–19 s, so it is alone, paid once (Body2 41 s).
+
+Found for the assembly (recorded here so it is not only in commit history):
+- `Form.Shape` fixes `nils = zS ∷ []` and `nodes = cS ∷ []` (`cS` the node's normal form). The node's `Mts` is
+  `node-mt ∷ []`.
+- `rec-run` at `rinv (layered fG kids) w-bt nilS nodeS` is `Induction.fold`. A child's answer symbol
+  (`NodeVal.ls-kid`) is `er (RecOut.w (fold v nc))`, so `kidA` is `ansW` by definition once `I` is seen as that
+  (`flat-uniq`).
+- `Cut.SP.split-mt` needs `Keyed` (the layer's keys distinct). The keys do not depend on the node's values, so `Keyed`
+  becomes a decided gate: compute the keys from the shape, decide `Unique`.
+- `tag-test` is decided by computation on `SV-Tag 0` and on a cell pointer.
+
+No codegen change; no Spec change. Checks: `make agda` on BHWord, Body2, Body2J0, Body2C0, Body2M, Body2J1, Body2C1, rc=0.
+(Times under another session's CPU load: Body2C1 87 s, 52 s on a quiet machine; to be rechecked quiet.)
+
+### D874 — plan 0.159 arm 2 B, R4c (assembly A2): the two-child body's values
+
+`Arm/Recursion/Body2Val` (pure, no machine), `B2V.At i₀ p n`:
+- the node's normal form at the layer's symbols `ss = nodeSyms p n` (`node-mt`, `nodes = c ∷ []`);
+- the split (`SP.split-mt`): the held words `H`, their values `avsH` (`cv-mts`);
+- J₀: the held words cut at child 0 (`CK.cutsK-mt` over `ss`, cuts from `b₀`), giving
+  - the cuts `V0` with values `avs₀` (`AVs avs₀ V0`);
+  - the rest's `mts0` over `ss ++ cutSyms b₀ V0`;
+- J₁: the answer's expressions cut at child 1 (over `Ext H`, cuts from `b₀ + nR`), giving
+  - `V1`, `avs₁`;
+  - the answer's `mts1` over `Ext H ++ cutSyms (b₀ + nR) V1`.
+
+Hypotheses (decided gates, A1): `nodes ≡ c ∷ []`, `Keyed (nodeSyms p n)`, `rngL` of `nodes` and of both halves of the
+split, and `nR` the held names' count. `AVs`/`cv-mts` moved here from `Body2.Code` (pure); `held-word` uses them.
+
+No codegen change; no Spec change. Checks: `make agda` on Body2Val, Body2, rc=0 (under another session's CPU load,
+times inflated).
+
+### D875 — plan 0.159 arm 2 B, R4c (assembly A3): segments and a node's children
+
+Two general modules, for any tree arm's body:
+- `Arm/Recursion/Seg`: `Seg σ₀ σ₁ m₀ m₁ fs` is a segment of a body's run, carrying
+  - its steps;
+  - `Tr`;
+  - the cells it frees (`Freed`);
+  - the caller's frames kept (`SK`).
+
+  `seg-trans` composes segments, the frame kept through frees (`cur-freed`). The states meet as variables (D700).
+- `Arm/Recursion/Kids`, a node's children:
+  - its cells below are its children's (`kids-tids⁻`/`kids-tids⁺` over `NodeVal.kidsN`);
+  - a node child has the step's hypothesis (`kids-ih` from `NodeRun.KidsIH`);
+  - at two children (`Two`: `kidsOf G 0 ≡ i ∷ l ∷ []`, so `kidsN` is two, by `kids-len`), the frees in body order
+    (child 0's, the node's, child 1's, as `seg-trans` lays them) are the node's `tids` (`freed-node`, by
+    `freed-same`).
+
+No codegen change; no Spec change. Checks: `make agda` on Seg, Kids, rc=0.
+
+### D876 — plan 0.159 arm 2 B, R4c (assembly A3): a node's cells by child
+
+- `Kids.tidsL-kids`: a node's cells below are its children's, concatenated in `kidsN` order (an exact list equation).
+  At two children, `Two.tids-two` gives `tids (mmu ι (minr p)) ≡ ι ∷ (tids v₀ ++ (tids v₁ ++ []))`.
+- New `Arm/Recursion/KidCells`:
+  - `cells-++` / `cells-∷`: live distinct cells split, each part's own, the parts apart (`uniq-++`);
+  - `cells-keep`: a free off the cells keeps them;
+  - `cnt-tids`: a value's counted ids placed off 0 are its tree's nodes. This is what `FreeKeepsWords.Off` asks
+    when child 1's value is kept across child 0's frees and the node's.
+
+No codegen change; no Spec change. Checks: `make agda` on KidCells (18 s), Kids (59 s under a load of 8 on 8
+cores from another session; 37 s before this edit; to re-measure on a quiet machine).
+
+### D877 — plan 0.159 arm 2 B, R4c (assembly A3): child 0 a node, at a node (block 0 → 2)
+
+`Arm/Recursion/Body2S0C.stage0c` gives `Body2C0.callRun0` all its hypotheses at a node seen (`Body2.NodeV`).
+- **Fields:** each field's word is the cell's. `Body2Fld.fw` is the cell's words as a function; `cell-at` says every
+  offset holds its word; `fld` gives a field symbol's word. Every offset is loaded (`FA = upTo wC`).
+- **Child 0:**
+  - its value is that of `Kids.Two.vn₀`; its cells come from the node's by `tids-two`, `cells-∷`, `cells-++`, apart
+    from the node's cell;
+  - its hypothesis is `kids-ih`;
+  - its answer is the fold's (`Body2Fld.kid` at `a₀`, cn = 0, then `kidsN`'s first; `ansW-fold` by `eI`).
+- **Values:** the join's cuts' values `avs₀` come from `Body2Val`, swapped by `Last.fl-mt` over the list
+  (`Body2Val.mts-map`).
+- **Reads:** `Rd0` is what the call path's expressions read (`res0` by construction).
+- **Gates0** (decided on the join's code, A1): `x ≠ tv`, `sym + a₀ ≠ f0`, the reads at or past `a₀` are `a₀`,
+  plain expressions, `movOK` and lengths of the join's moves, `x ∉ t0`.
+- **Also:** `Body2Fld` (fields, kids' answers, `aEq`: the layer's slots are the cell's width, decided on the layer).
+
+Perf, recorded in the agda-perf notes: a parameterised `module X = M args` copies all of `M`'s nested applications
+into the interface. `open M args using (…)` and direct calls took the module from 150 s to 45 s.
+
+No codegen change; no Spec change. Checks: `make agda` on Body2Fld (34 s), Body2Val (25 s), Body2S0C (45 s), rc=0.
+
+### D878 — plan 0.159 arm 2 B: D822's nil fold needs the integers to be words (`Worded`)
+
+**Found while assembling child 0's nil path.** `Fold0.nilOf-mt`, the proof of D822's nil fold (`x + 0 = x`, the
+hand's form), asks `RS`: every integer symbol is a word (`Range.InR`, `norm u ≡ u`).
+- In tgb this matters: child 0's nil path folds `0*0 + v` to `v`, with `v` a raw field of the tree.
+- Nothing states the fact today. `⟦ int ⟧b` is `ℕ`, a machine word is `SV-Lit fits-int n`, and nothing bounds `n`.
+- The Spec says it (`Once.Spec.Word`: the carrier is a word), and the semantics keeps it:
+  - literals are `fromℤ`;
+  - pure ops are word ops (`primSem`, `block-semP`);
+  - the world's answers are read `atTarget` (D397, `DenotTrace.sigOpSemT`).
+- So the fold is sound, and the proof needs this invariant written down.
+
+**Decision.** This is no Spec change; it formalises what the Spec says.
+- **The arm.** New `Arm/Recursion/NodeRange` (pure): `Worded v` says every integer `v` holds is a word, in cells and
+  closures too. From a worded tree:
+  - each node's answer is a word (`ans-rv`/`kids-rv`/`sym-w`, by the tree's induction through the layer), since the
+    normal forms are the word ops' (`rngE z`, `rngE c`, decided);
+  - the layer's symbols are words (`rs-node`): `nilOf-mt`'s `RS`.
+
+  The node theorem takes `Worded` of its tree as a premise; the children's follows.
+- **The supply (to do, on B's path).** At the fold's call (`rec-own`) the tree comes from the image's configuration.
+  The invariant "every integer a configuration holds is a word" is to be built as D471's `Image.Sized` was:
+  - a pointwise predicate;
+  - kept by each `StepI` (moves, views, calls; a primitive's answer a word, by `opF`'s cases above);
+  - added beside `InvI` without changing it.
+
+No codegen change; no Spec change. Checks: `make agda` on NodeRange (16 s), rc=0.
+
+### D879 — plan 0.159 arm 2 B, R4c (assembly A3): child 0 nil, at a node (block 1 → 2)
+
+`Arm/Recursion/Body2S0N.stage0n` gives `Body2J0.nilRun` all its hypotheses at a node seen.
+
+**The path's `WPre` at `frc`:**
+- fields are the cell's, every offset loaded;
+- the nil forms read fields only (`rdN`), so the symbol clause holds vacuously;
+- names lie below `frc + wC` (`bel-env`), and `x` lies below `frc`.
+
+**The cut words' nil forms keep the values `avs₀`,** by `Fold0.nilOf-mt` over the list (`mts-nil`):
+- child 0's symbol (`a₀`, from `ofK 0`) is nil's answer (`kid-nil`): `ls-in` gives the kid at `cn = 0`, nil's normal
+  form `z` (`nils ≡ z ∷ []`, `CoreRun.nil-mt` weakened by `mt-mono`), the base value read back (`eta-b`);
+- the symbols are words (`NodeRange.rs-node`, D878), from the premise `Worded p`.
+
+**GatesN** (decided on the code, A1): `x ≠ tv`, the nil forms read fields only, `sym + b₀ ≤ frc + wC`, `x < frc`,
+plain nil forms, `rngE (subK 0 e)` for each cut, `movOK` and lengths of the nil moves, `x ∉ t0`, `nils ≡ z ∷ []`,
+`rngE z`, `rngE c`.
+
+No codegen change; no Spec change. Checks: `make agda` on Body2S0N (42 s), rc=0.
+
+### D880 — plan 0.159 arm 2 B, R4c (assembly A3): between the children, at a node
+
+`Arm/Recursion/Body2Mid.stageM`: from child 0's join reached at block 2 (its `AtJ`, from either path, D877/D879) to
+child 1's test. It gives `Body2M.midRun` all its hypotheses.
+
+**The rest's `WPre` at `sym` over the held names `t0`:**
+- **Fields:** the cell's words, kept across child 0's frees. The node's cell is apart from child 0's cells
+  (`NodeCells.cells3`), so `Freed.f-miss` applies.
+- **Held symbols:** the join's words (`Body2.held-word`, over the join's `get`/`vals` and `Body2Val`'s cut values).
+  The layer's symbols cannot be held: they lie below `b₀` (`Body2Fld.sym-lt`), and the cuts' lie at or above it.
+- **Names:** `t0` lies in `[sym + b₀, frn)`, so it is apart from the fields.
+
+**The rest's values:** `Body2Val.mts0`.
+
+**The cell:** child 1's word is still in it, and the cell stays live (`KidCells.cells-keep`).
+
+**New module `NodeCells`:** a two-child node's `Cells` split three ways: its own cell, child 0's, child 1's, each live
+and distinct, the three pairwise apart.
+
+**`GatesM`** (A1): the rest reads no kid of the layer, `t0`'s bounds, plain expressions, `sym + l ∉ rn₀`.
+
+No codegen change; no Spec change. Checks: `make agda` on Body2Fld (35 s), NodeCells (18 s), Body2Mid (44 s); rc=0.
+
+### D881 — plan 0.159 arm 2 B, R4c (assembly A3): child 1 a node, at a node (block 3 → 5)
+
+`Arm/Recursion/Body2S1C.stage1c` gives `Body2C1.callRun1` all its hypotheses. Its inputs are what the mid block leaves:
+child 1's word at `sym + l`, the held words at `rn₀`, and the node's cell freed.
+
+**Child 1's value and cells** are kept across child 0's frees and the node's cell's free. New in `NodeCells`:
+- `vv1`: by `FreeKeepsWords.vv-frame` over `Segment.freed-frm`. Child 1's counted ids are its tids
+  (`KidCells.cnt-tids`), apart from child 0's cells and the node's (`Cells3`);
+- `keep1`: by `KidCells.cells-keep`.
+
+**Its answer is the fold's** (`kidA`): `Body2Fld.kid` at `a₀ + 1`, with `cn = 1` and `nth kidsN 1` from `Kids.Two.ek`.
+A cut symbol cannot sit at `a₀ + 1`, since cut symbols lie at or above `b₀ = a₀ + 2`.
+
+**The held symbols are the held words** (`held-by`, `Body2.held-word` over `Body2Val.avsH`). The layer's symbols lie
+below `b₀`.
+
+**The cut values:** `Body2Val.VC1` at `nR = length rn₀`, through `Last.fl-mt`.
+
+**No field is read** past the node's cell's free (`FA = []`).
+
+**`Body2M.MidOut` gains `ptr`:** `x` still holds the cell's pointer, by `WOut.keep` and `x ≠ sym + l`.
+
+**`Gates1`** (A1): child 1's call path reads no field, its kid reads only `a₀ + 1`, `sym + b₀ ≤ fr₁`, plain
+expressions, the call moves' `movOK`/lengths, `x ∉ t1`.
+
+**Perf.** Body2S1C was first 74 s. The causes, now fixed:
+- the module copy `module J = … J1 …`, replaced by `open … using (V; t1)`;
+- where-bound `module T2`/`module F` copies, and a `let module` in the signature, replaced by direct qualified calls;
+- the frame lemmas, moved to NodeCells with small types;
+- NodeCells' own `module T2` copy, which made `X₁` a second spelling of `tids (proj₁ vn₁)`;
+- metas in the where block (signatures given, `hws` and `σ` explicit).
+
+The rest is mostly reading interfaces (`--profile=internal`: deserialisation and dead code about 40 % under load).
+
+No codegen change; no Spec change. Checks: `make agda` on Body2M (32 s), NodeCells (32 s under load), Body2S1C (52.6 s
+under load 4); rc=0.
+
+### D882 — plan 0.159 arm 2 B, R4c (assembly A3): child 1 nil, at a node (block 4 → 5)
+
+`Arm/Recursion/Body2S1N.stage1n` gives `Body2J1.nilRun1` all its hypotheses.
+
+**The path's `WPre` at `frc`, with no field read** (`FA = []`, since the node's cell is freed):
+- the held symbols are the held words (`Body2S1C.held-by`, moved out of `S1` so both paths share it; `C.env-held`);
+- the names lie below `frc + wC`;
+- `x` still holds the cell's pointer.
+
+**The cut words' nil forms keep the values `avs₁`** (`Fold0.nilOf-mt` at child 1):
+- child 1's symbol `a₀ + 1` is nil's answer (`kid-nil`, `cn = 1`; a cut symbol cannot sit there);
+- the symbols are words, held ones included: new `NodeRange.rs-ext`. Fresh symbols for the values of expressions in
+  range are words (`Fold0.rng-of` over the split's `Mts`, `r0`).
+
+**`GatesN1`** (A1): the nil forms read neither a field nor a kid, the bounds on names and `x`, plain nil forms,
+`rngE (subK 1 e)` per cut, the nil moves' `movOK`/lengths, `x ∉ t1`, `nils ≡ z ∷ []`, `rngE z`, `rngE c`.
+
+No codegen change; no Spec change. Checks: `make agda` on NodeRange (17 s), Body2Mid (47 s, after `MidOut.ptr`),
+Body2S1C (51 s), Body2S1N (49 s); rc=0.
+
+### D883 — plan 0.159 arm 2 B, R4c (assembly A3): the answer, at a node (block 5 → `ret`)
+
+`Arm/Recursion/Body2Ret.stageR` gives `Body2J1.retRun` all its hypotheses at child 1's join, reached by either path.
+Its inputs are the join's `get`/`vals` at `t1`, `x`'s pointer and a live machine.
+
+**The `WPre` at `sym` over `rn₀ ++ t1`, with no field read.**
+- On the call path, the last child's call pops the held words into fresh names `fs₁` (`Lower.lastJ`). So at block 5
+  the held names `rn₀` may hold garbage there.
+- The rest therefore reads only child 1's cut symbols (from `b₀ + nR`). This is a code gate (`rdC`): what the rest
+  needs is cut into `t1` by the join.
+- Each such symbol is the join's word: `Body2.held-word` at `t1`, over `Body2Val.VC1`. It is found past the held
+  names (`held-++`, `sub-split`).
+- It is apart from the node's symbols (below `b₀`) and the held ones, which lie below `b₀ + length H`, with
+  `length H = length (proj₂ split) ≤ nR` (`lenH`; `mts-len`/`avs-len` over `Body2Val.VH`).
+
+**The rest's values:** `Body2Val.mts1`, the answer `avN`.
+
+**`GatesR`** (A1): `rdC`, `lenH`, `sym + b₀ ≤ frn`, the names below `frn`, plain expressions.
+
+No codegen change; no Spec change. Checks: `make agda` on Body2Ret (37 s), rc=0.
+
+### D884 — plan 0.159 arm 2 B, R4c (assembly A3): the body at a node, end to end
+
+`Arm/Recursion/Body2Node.Run.result` is the owned two-child layer's function, entered at a node with `BodyAt`'s
+premises and run from its entry to its `ret`:
+- the steps;
+- the answer at `rn₁`: the fold's word, R3's (`ansW-fold`, through `BHWord.vw-bh`);
+- the node's cells freed (`Kids.Two.freed-node` over the composed frees);
+- the trace;
+- the frame kept.
+
+**Composition** (`Seg.seg-trans`) of five segments:
+1. the entry (`Body2.entryRun`, an RO segment);
+2. child 0, a node (`Body2S0C`) or nil (`Body2S0N`);
+3. the mid block (`Body2Mid`);
+4. child 1, a node (`Body2S1C`, instantiated at the loaded memory, whose heap and allocator are the entry's) or nil
+   (`Body2S1N`);
+5. the answer (`Body2Ret`).
+
+**Each child's word and value** come from its slot (`NodeVal.kid-slot`, `Body2.field-at`). They are seen by a case
+split on `Body2.kid-view` with the value as a variable (`part0-by`, `part1-by`), so a neutral `vn₀`/`vn₁` never meets a
+constructor pattern.
+
+**Premises left:**
+- code facts: `Gates2`, the six stages' gates plus `aEq`, `nodes ≡ c ∷ []`, the `rngL`s (A1 decides them);
+- node facts: `KidsIH`, `Worded p` (D878, from the configuration invariant still to build), `Keyed (nodeSyms p n)`
+  (true by construction; its lemma is owed).
+
+**Next:**
+- (A4) wire `result` into NodeRun's `BodyAt` (the `Worded` premise added there, `rn₁ ≡ rn ∷ []`);
+- `noArm?` and `node-step-owed`.
+
+**Perf:** 65 s at load 1.3, 85 s at load 4. Mostly reading interfaces (`--profile=internal`: 32 s deserialisation).
+The stage modules each copy `Body2.B2.Code` (`module C = …`), which grows every interface. Slimming them is next.
+
+No codegen change; no Spec change. Checks: `make agda` on Body2Node, rc=0.
+
+### D885 — Body2Node split for its check time (D884's module, 65–95 s)
+
+D884's `Body2Node` checked in 65 s at load 1.3 and 95 s at load 4, over the 60 s cap. About 40 % of that is
+deserialising its imports, the six stage modules' cone. Slimming the stage modules' `module C = Body2.B2.Code …`
+copies would not shrink their interfaces: Body2Node, which opens `Code … using (…)`, has the same interface size. Agda
+2.8 stores imported scopes in every interface.
+
+So the typing is split into three modules, each opening the previous one's `Run` with the same parameters:
+- `Body2Node`: `Gates2`, `Run`'s shared facts, part 0 (the entry and child 0);
+- `Body2NodeMid`: `RunM`, part 1 (the mid block and child 1);
+- `Body2NodeRet`: `RunR`, the answer, the composition and `result`.
+
+Checks (rc=0, under a load of 4–8.6 from another session): Body2Node 56 s, Body2NodeMid 58 s, Body2NodeRet 71 s
+(48 s at load 3.8 before part 1 moved out). To re-measure on a quiet machine.
+
+### D886 — a node's layer symbols are keyed (`NodeKeys.keyed-node`), the node theorem's `ky` premise discharged
+
+`CoreRun.layerSyms` numbers a layer's fields from `i` and its children's answers from `a`. `NodeKeys` proves three facts:
+- `keys-in`: each key lies in `[i, I′)` or `[a, A′)`;
+- `mono`: the two counters grow;
+- `keyed`: if the fields end no later than the children's answers begin (`I′ ≤ a`), no key repeats.
+
+At a node, `a₀ = proj₂ (layIn G 0)` is exactly where the fields end (`NodeVal.layer-i`, `layIn-n`). So
+`keyed-node p n : Keyed (nodeSyms p n)` holds for every node. This is a structural induction over `Flat G`, with no
+assumption on the program. `Body2Node`'s `ky` argument is now closed by it. Check: NodeKeys rc=0, 16 s.
+
+### D887 — `Worded` threaded to the tree recursion's call (A4 step 1); OwedArmLands 226 s → 57 s cone (fF-of, D700)
+
+**Worded on the induction, not in the hypothesis.** `Worded` moves to its own small module `Arm/Recursion/Worded` (it was
+in `NodeRange`; FoldFun and Call now need it). The premise is added at the induction, not inside `GAtS`:
+- `NodeRun.NR.Ind`'s `step`, `at` and `Call.step` take `Worded p`, and `kids` takes `Worded x`;
+- `KidsIH` and `GAtS` are unchanged, so the child-call modules (ChildCall, Kids, Body2C0/C1/J0/J1/M) are untouched;
+- a child's `Worded` is a projection of its parent's (`Worded (mmu i v) = Worded v`);
+- `FoldFun.GRun`, `FoldFun.FF.Run.fnRun` and `Call.FnRun` take `Worded p` / `Worded v`;
+- `Call.rec-call` takes `Worded v` for the tree it is called on.
+
+**`worded-owed`.** `OwedArmLands.rec-own` gets that `Worded v` from one new, narrow postulate, `worded-owed : InvI (es ∥ v ∷ˢ os) r n h → Worded v`: a tree a configuration holds has every integer a word. It is to be discharged by a configuration invariant like `Image.Sized` (plan A5). `node-step-owed` gains the `Worded p` premise, which is what `Body2Node`'s node theorem needs.
+
+**OwedArmLands' check time.** A profile showed the module at 226 s, 182 s of it in `fF-of` (from D852, before this change).
+- **Cause:** it compared `blockFun` of the recursion's block at two spellings of the universe. Lands writes
+  `univ ds f`/`PW.ncty`; `Sim.Owed.Function.F` uses its own `open ProgramW …` copies. Agda reduced the lowering of the
+  block to compare them (the D700 pattern).
+- **Fix:** a new lemma `Sim.Owed.Function.F.find-rec` composes `find-prog` with `Form.FM.block-rec`, all at OF's own
+  spelling. It concludes `findFn Prog … ≡ just (recWrap … (just (o ∷ g′ ∷ [])) o)`, so the block is not in its
+  statement. `recWrap j (just (w ∷ _)) d` does not read `d`.
+- `OwedArmLands.Fw-of` now names `o` in place of the block, and `fF-of` is `find-rec` under `Pv-def`.
+- **Result:** the OwedArmLands cone checks in 57 s total, including the recheck of OF, Instance and Passes.Compiled.
+  OwedArmLands' own definitions now take about 1 s each.
+
+Checks: make agda on OwedArmLands (cone: Worded, Call, FoldFun, NodeRun, OF, Instance), rc=0; Body2NodeRet (cone:
+NodeRange, Body2S0N/S1N, Body2Node, Body2NodeMid), rc=0. No codegen change; no Spec change.
+
+### D888 — A4: the node step at two children proved from the body (NodeStep); `node-step-owed` narrowed off two children
+
+**`Arm/Recursion/NodeStep` (`NSt`).** `body` restates `Body2NodeRet.RunR.result` as `NodeRun.NR.Call.BodyAt`, at the
+node function `N2.fun j₀ j₁`:
+- the answer's names `rn₁ ≡ rn ∷ []` turn `ret rn₁` into `ret (rn ∷ [])`, and `gets e′ (rn ∷ [])` into `e′ rn` (`get1`);
+- the node's symbols are keyed by `NodeKeys.keyed-node` (D886).
+
+`node-step = Call.step … body` is the step `NodeRun.NR.Ind` takes. `node-step-at` takes the function as the lowering
+gives it (`eg2 : N2.TR.nodeFun ≡ just g′`). Its joins come from `NodeCode.NC.two`, its name finds it as the recursion
+renames it (`Lowering.recNamed`), and its code facts are a record `Facts`: the six stages' `Gates2` at the joins, `rn`,
+and `er₁`. `eg2-from` converts `Form.FM.Shape.eg`'s spelling (children `tp ∷ reverse tqs`) once the children are
+`i ∷ l ∷ []`. `flat-u` shows a flat layer's evidence is unique.
+
+**`Sim.Owed.Function.F.find-more`.** The recursion's own name `nameR j` finds `recNamed j g′` in `Prog` (`= Pv`). It
+uses `FindFunction.FB.find-rec` at 0, with `recFns`' `if genOf …` discharged from `recOn`. Like `find-rec` (D887), it is
+stated without the block.
+
+**OwedArmLands.**
+- `fn-at` takes the node step from `node-at`.
+- `node-at` cases `I` into its one form, matching `flat-u fG′ fG` against `refl` so the facts are at `eI = refl`, and
+  then cases on `kidsOf G 0`:
+  - at two children `i ∷ l ∷ []`, it is `NS.node-step-at` from `node-facts-owed`;
+  - at any other number of children, it is `node-step-owed`, which now requires `kidsOf G 0` to be no two-element list.
+    So it no longer covers tree-general.
+- `node-facts-owed` is the new, narrow postulate: static facts of the generated code at two children. They are the
+  tree's children as the layer's (`eK : tp ∷ reverse tqs ≡ i ∷ l ∷ []`) and the gates with the answer at one name
+  (`NS.Facts`). These are the facts A1 decides; the node's run itself is proved.
+
+Checks: make agda on NodeStep (29 s) and OwedArmLands (cone: OF, Instance, NodeStep; 54 s), rc=0. No codegen change;
+no Spec change.
+
+### D889 — A1: the node body's code facts DECIDED per program; `node-facts-owed` only where the decision says no
+
+**Deciders.** Each stage's gates now have a Bool and its soundness, next to the record:
+- `Body2S0C.gates0?`/`gates0-ok`, `Body2S0N.gatesN?`/`gatesN-ok`, `Body2Mid.gatesM?`/`gatesM-ok`;
+- `Body2S1C.gates1?`/`gates1-ok`, `Body2S1N.gatesN1?`/`gatesN1-ok`, `Body2Ret.gatesR?`/`gatesR-ok`;
+- `Body2Node.gates2?`/`gates2-ok` for the six together, plus `aEq` and the three `rngL`s;
+- `NodeStep.NSt.facts?`/`facts-ok` for the gates and the answer at one name (`one?`).
+
+They are built from the shared helpers in the new module `Arm/Recursion/Decide`:
+- `neq?`, `≤ᵇ`, `allB`, `notIn?`, `one?`;
+- `rdAll` with `rd-ok`: every symbol a list's expressions read passes a test, which decides the `Rd*` premises.
+
+**Not decided, proved.** The nil's and node's normal forms (`eZ`, `eN`) are the recursion's own:
+- `OwedArmLands.eZ-of`: `Shape.zN` and `nilS` are the same `normal` call;
+- `eN-of`: `Shape.cN` at `G′ = G` (`NodeStep.lay-of`, from `layerOf`) is `nodeS`'s call.
+
+**OwedArmLands.**
+- `nodeOK` decides the children's equation (`≡-dec`) and then `facts?`;
+- `node-sound` is its soundness;
+- `facts-of` takes the facts decided, else from `node-facts-owed`, which now requires `nodeOK … ≡ false`.
+
+So on a program whose code passes, the node step has no postulate on its path. The check that tgb's does is the
+`decided-check` extension, still to do.
+
+**Two perf traps hit.**
+1. An implicit `{pa}` that no explicit argument fixes. Agda solved its meta by reducing the gates' whole computation:
+   heap exhausted at 3.9 GB. Fixed by passing `{pa = pa}` explicitly.
+2. Weak-head reduction of `okd … (yes eK)` runs on through `facts?`'s `_∧_` into every gate (`node-sound` took 86 s).
+   Fixed by making `facts?` `opaque`, with `facts-ok` unfolding it (`node-sound` 1 s).
+
+Checks, rc=0, under a load of 3–4 from another session:
+
+| Module | Time |
+|---|---|
+| Decide | small |
+| Body2S0C | 86 s (`kidA` 14 s and imports, both older) |
+| Body2S0N | 69 s |
+| Body2Mid | 95 s |
+| Body2S1C | 77 s |
+| Body2S1N | 50 s |
+| Body2Ret | 38 s |
+| Body2Node | about 50 s |
+| NodeStep | about 50 s |
+| OwedArmLands | 74 s, 59 s of it loading the Body2 cone's interfaces |
+
+The over-cap modules are a perf item, to re-measure on a quiet machine. No codegen change; no Spec change.
+
+### D890 — A1 at a program: `Passes.NodeDecided.nodesOK?` in `--report` (decided-check)
+
+`nodesOK?` runs over the universe's keys with their indices, as `idx p`. For every key the lowering takes (`recOn`), it
+asks for an `Int` answer's fold over `Kone ⊕f G`, its `RecInv` in its one form, `recForm ≡ just fs` (its `Shape`), two
+children `i ∷ l ∷ []`, a plain nil (`z-run`'s `plainE`), the children's equation and `NodeStep.NSt.facts?`. This is the
+same decision `OwedArmLands.nodeOK` makes on the root's path. Any other recursion the lowering takes (another answer,
+another functor, a lent fold) counts as no, since it is owed.
+
+The report applies it at stand-ins for the sizing, the program and the world's contract (`frD`, `PvD`, and the
+report-only postulate `oVD`). The gates read the code alone, so the value is the root's. `Passes.Decided.decisions`
+prints it as `nodes yes|no`. No proof module imports either module.
+
+### D891 — A5: every word a configuration holds is one (`Image.Worded`); `worded-owed` proved
+
+`Once.Spec.Word`: "the carrier is ℕ, a value in [0, 2^bits)". The node proof (D878) needs it of the tree a fold
+is given (`Worded`). It is now an invariant of the image, like `Sized` (D471).
+
+**The predicate.** `Core.Values.PwAt`, the pointwise predicate on values, gains a word condition `atb` and its
+literal case `atlit` (`lit` is `fromℤ`, a word). `Pw N (mbase x) = atb N x`. The other instances (`sizedAt`,
+`vinAt`, `vokAt`) take `⊤`. `pw-mv`'s `mv-const` uses `atlit`; `pw-shuffle`'s `sh-eword` reads the word it pushes.
+`Image.Worded.wordAt` has no cell condition and `atb {int} u = InW u` (`norm u ≡ u`). `Arm.Recursion.Worded.Worded`
+is now `Wd = Pw wordAt`, which reduces as the old recursion did.
+
+**An op's answer is words** (`wd-op`), at an argument of words. Its contract's `Ans` (every return of the `T`
+computation, `ans-path`, `ans-fmap`) is shown for each kind of semantics:
+- a block (`wd-block`, by the `MArithIR`: `norm`ed ops, `fromℤ` literals, the input's words by the path);
+- a primitive (`wd-prim`);
+- a world's answer, read at the target (`wv-at`);
+- emits/halts.
+
+Division's `intMin` branch is taken only when the operand is `intMin`, a word as the operand is. A comparison's 1
+is a word because `0 < int-bits` (`TargetNum.int-bits-pos`).
+
+**A run keeps words** (`worded`, `worded-map`, `worded-mapB`, `wd-leaf`, `wd-copy`, as `sized`). **A step keeps
+them** (`wd-stepI`, `wd-start`, over `PwC`/`PwR wordAt`, as `ws-stepI`).
+
+**`Image.HoldsImage.InvI`** gains `i-wd : WdC m × WdR r`, kept by `inv-stepI` (constructor `mkInvI`). In
+`Shape.OwedArmLands`, `worded-of inv` reads the tree's words off the invariant, and the postulate `worded-owed` is
+gone.
+
+Checks:
+
+| Module | Time |
+|---|---|
+| Pointwise | 64 s |
+| RunOps | 110 s |
+| Worded | 25 s |
+| HoldsImage | 94 s |
+| Arm.Recursion.Worded | 10 s |
+| OwedArmLands, with its whole cone rechecked (`Core.Values` changed: 219 modules) | 3,400 s |
+
+(`decided-check.sh` also learns to copy the stdlib modules a new import needs, and to list every MAlonzo module
+`once.cabal` lacks, tracked or not: D890's report pulls `Events.Semantics` into the extracted cone.)
+
+No codegen change; no Spec change.
+
+### D892 — L2: the tree recursion writes only the universe's ops (`Arm.Recursion.Ops`); `ops-kept-owed` narrowed off tgb
+
+`Passes.Owed.ops-kept-owed` covered every program with an arm key (`Shape.NoArm`). tgb's rec key is one (D849), so
+the postulate was on its path. The narrowing is now "every arm key is a rec key" (`Shape.NoArm.RecArms`, decided by
+`recArms?`; a universe with no arm key has it), and the rec key's ops are proved.
+
+**The code** (`Arm.Recursion.Ops`, sections 1–3). `Lowering.TreeRecCode` writes an op only through a normal form's
+code (`svCE`/`svCL` by `opCode`). Its other builders (the words `words`/`oneW` with `sinkL`; the cuts `cut`/`cuts`/
+`split`/`cutK`/`cutsK`; the joins `joinW`/`joinC`/`joinK`; the children `lastJ`/`preL`/`earlyK`/`lastKid`/`preJ`/
+`fromKid`) only load, move, keep, pop, call or test. The forms it writes are its `nils`/`nodes` or what it makes of
+them: `subK`, `fold0`, `nilOf`, `fieldsLast`, the cuts. None adds an op (`OpsV`: every `sv-op` symbol the
+universe's). So `fns-ops`: where `OpsV` holds of `nils` and `nodes`, both functions are `AllF (OpIn U)`. This holds
+owned or lent, for any children.
+
+**The source** (section 4). The forms are `recursion?`'s normal forms. `AddInUniverse.nf-ops` gives `OkV` of them at
+an input of the algebra's type. The inputs are the layer's symbols:
+- `sv-inl sv-unit`;
+- `sv-inr (Layer.layer …)`, of `LF∙ F A` where `layerOf F ≡ just G` (`lay-in`: `flatL G`, `layer-ok`). For the lent
+  fold, `shapeF F` (`lay-inS`, `flat-shape`).
+
+`OkV ⇒ OpsV` (`ok-ops`). `wordsOf` keeps it (`words-ops`). Hence `rec-ops`, and `tree-ops` over `treeRecursion`.
+
+**The key** (section 5). `rec-arm`: for a key with `recOn κ ≡ true`, its algebra's code in the universe (`In.AIn`),
+- its block function (`armOr`/`lentArmOr` at the `general` verdict: `recWrap` of the recursion's first function,
+  else the block's own code) is `AllF (OpIn U)`;
+- so are the functions after it (`recMore`, renamed by `recNamed`).
+
+**The program.** `Image.ProgramOps.funs-ops`/`ops-prog`/`ops-at` take `All ArmOps (allK U)` (per arm key, its two
+parts) in place of `NoArm` (`noArm-ops` recovers the old use). `Passes.OpsKept.arm-ops` builds it from `RecArms`
+and `ProgramW.algs-all` with `rec-arm`; `ops-narrow` takes `NoPass × RecArms`. `Passes.Owed`'s `ops-kept-owed` and
+`byOps` decide `recArms?` in place of `noArm?`.
+
+**The report.** `Passes.Decided.decisions` prints ` recArms yes|no` and ` lentRec yes|no`.
+`NodeDecided.lentRec?`: a lent rec key is there, its node facts owed (L1). `nodes` now reads the owned rec keys
+alone; before, a lent one made it `no`.
+
+tgb's decisions before this change, over D890's report, all four sizings, with and without `--inline`:
+`noPass yes noArm no covered no nodes no pushCovered yes`, push yes. tgb is push-covered, which `Top.File` takes in
+place of `covered`. The rerun over the new report gives `recArms`, `lentRec` and the owned `nodes`.
+
+Checks: `make agda` on `Arm.Recursion.Ops` (41 s), `Image.ProgramOps`, `Shape.NoArm`, `Passes.OpsKept`,
+`Passes.Owed` (262 s, the cone), `Passes.NodeDecided`, `Passes.Decided`: all exit 0. (`decided-check.sh`: the
+MAlonzo module list is read from `MAlonzo/Code` alone; `MAlonzo/RTE` made a duplicate module.)
+
+No codegen change; no Spec change.
+
+### D893 — `arm-lands-owed` narrowed off the rec keys' universes; tgb's decisions over D892's report
+
+`Shape.OwedArmLands.by-key` sent a store map's key and a tree's free to `arm-lands-owed`, whatever the program. A
+universe whose arm keys are all rec keys (`Shape.NoArm.RecArms`, decided by `recArms?`) has neither. So `byArm`'s
+`no` branch now decides `recArms?`:
+- `yes`: `by-keyR` refutes the two (`refute`: a `NotArm`, or `Sim.Base.WhichCall.nonrec-rec`, which says a store map's
+  verdict or a tree's free is never `recOn`);
+- `no`: `by-key`, as before.
+
+tgb's decisions over D892's report (`decided-check`, x86-64, all four sizings, with and without `--inline`):
+`noPass yes noArm no recArms yes covered no nodes yes lentRec yes pushCovered yes`, push yes. So for tgb:
+- `ops-kept` is proved (`recArms`, D892);
+- the owned node facts are decided (`nodes`: `node-facts-owed` not taken);
+- `arm-lands-owed` is not taken (this entry);
+- `pass-sim` is proved (`noPass`);
+- the push tables are decided (`push`: `low-push-owed` not taken);
+- `Top.Uncovered` is not taken (`pushCovered`).
+
+The one postulate left on its path is `rec-lent-owed`, the lent fold (L1: `lentRec yes`).
+
+Checks: `make agda` on `Sim.Base.WhichCall` and `Shape.OwedArmLands` (with the cone over `WhichCall`): exit 0.
+No codegen change; no Spec change.
+
+### D894 — L1, the lent fold's call: R2/R3 proved (`RecOutW`, `rec-runB`); `rec-lent-owed` narrowed to the machine's call
+
+Top-down for the lent fold (`kbfold`, tgb's `genT t` before the owned fold), as the owned arm (D86x):
+- the call lands (`land-rec`): from R3's run, simulated in the image (`simI`), and the machine's call (R4);
+- the answer holds no cell (R2).
+
+**One call layer for both modes.** `compᴵ ds (lcata F w alg) k` is `call κ ⨾ k` for `owns` and for `borrows`. So:
+- `Arm.Recursion.Step.RecOutW` is R3's record over the mode `w : Hold F E E′ I`; `RecOut` is its `owns` case
+  (`module RecOut = RecOutW`, so its users are unchanged).
+- `rec-step` is `rec-stepK` (any fold key `κ`: the split, the ahead step, the record) after one clause per mode
+  (`simI` reduces only at a constructor).
+- `Sim.Base.Recursion.land-rec` is over `w`, one clause per mode with one body (`HFree` of the call reduces only at a
+  constructor).
+
+**R3, lent** (`Arm.Recursion.CoreRun`):
+- `RecInv` is over any algebra type `X` (its fields never named it);
+- `InductionB.foldB`/`mapLB` build the lent run (`r-bcata`, `b-*`), plain, showing nothing, no round, as
+  `Induction`'s. Its node step is `normal-sound` at the layer of symbols over `shapeF` (`layerSymsS`, `mt-layerS`: a
+  flat layer's shape is structural) and the environment `mpair v e`;
+- `rec-runB` wraps it.
+
+**R2, lent** (`Arm.Recursion.Words`): `rec-ofB`, `rec-wordsB`.
+
+**The narrowing** (`Shape.OwedArmLands`): `rec-lent` proves the lent call's landing from `land-rec {w = borrows p}`,
+`rec-wordsB` and `rec-runB` (at the slot's value, `runB-at`). The postulate is now `rec-lent-call-owed`: the machine's
+run of the lent fold's function from the call point, R3's lent run's value bound. That is R4 for the lent fold:
+- `FnRun` lent: the arguments are the slot's words, tree first, as the lent function's parameters
+  `wsz E ∷ upTo (wsz E)`; nothing freed (`Freed m₀ m′ []`);
+- `FoldFun`, `NodeRun`, the node step and the `Body2*` blocks at `own = false`. The code differs from the owned only
+  at the last child (`lastT`/`lastL`: tested in memory, loaded in the call block, as the first child).
+
+Checks: `make agda` on `Arm.Recursion.Step`, `Sim.Base.Recursion`, `Arm.Recursion.CoreRun`, `Arm.Recursion.Words`,
+and `Shape.OwedArmLands` with its cone (973 s): all exit 0. No codegen change; no Spec change.
+
+### D895 — L1: the lent fold's call on the machine (`CallB.rec-callB`); owed only the lent fold function's run
+
+`Arm.Recursion.CallB` is R4a for the lent fold, in the form of `Sim.Step.LentOpCall.lent-call` (list-sum's lent call)
+over `Arm.Recursion.Call.rec-call`'s. At a related call of `kbfold` (`AtCall`), the lent slot holds `mpair v e`. Its
+words are the tree's one word, then the environment's (`vw-pair⁻`), and the unit argument has none (`vv-len`).
+- The function's run is `FnRunB`. Entered at `as` holding `xw ∷ wsE`, it returns `rec-runB`'s value's word.
+  NOTHING IS FREED (`Freed m₀ m′ []`). Every caller word is kept (`offE[]`, `offS[]`, `offR[]`).
+- No `Cells` premise: a lent run frees no cell.
+- `CoreRun.runB-at` (moved from `OwedArmLands`) names the lent run at the slot's value for both sides.
+
+`Shape.OwedArmLands.rec-lentI` splits as `rec-own` does:
+- at `rinv (layered fG kids) (w-bt {int}) …`, the call is `RCB.rec-callB` over the new postulate `fn-runB-owed`
+  (`FnRunB` at the fold's name). The tree is worded by the invariant (`pw-see wordAt es`, `InvI.i-wd`);
+- any other answer keeps `rec-lent-call-owed`, which is off tgb's path.
+
+Next (R4b lent): `fn-runB-owed` from the lent code (`TreeRecCode.fns false`). Generalise over `own`
+`Form.Shape` (the parameters: owned `upTo wE ++ wE ∷ []`, lent `wE ∷ upTo wE`), `FoldFun.Run`, `NodeRun`,
+`NodeStep` and `Body2*`. The freed list is the tree's cells owned and `[]` lent; `Cells` is needed only owned. Past
+the entry the names agree: the environment at `0…wE-1`, the tree at `wE`.
+
+Checks: `make agda` on `Arm.Recursion.CallB` and on `Shape.OwedArmLands` with its cone (728 s): exit 0. No codegen
+change; no Spec change.
+
+### D896 — L1, R4b lent: the fold function's run, generic in the mode; `fn-runB-owed` proved
+
+**`Arm.Recursion.FoldFun.FF.Gen fG ansW own`** is the fold function's run (`GRun`, `ZRun`, `Run.fnRun`), generic in:
+- the mode `own`. The run frees `frees θ v` = the tree's cells owned, `[]` lent. Their marks (`CellsO`) are a premise
+  only owned. `if-same`/`if-map` carry the two cases;
+- the answer word `ansW`: R3's run's value, owned `rec-run`, lent `rec-runB`;
+- the arguments' order `argOf`, with the fact that the tree's word lands at `wE` (`exOf`). Owned: `argO`/`exO`
+  (`upTo wE ++ wE ∷ []`). Lent: `argL`/`exL` (`wE ∷ upTo wE`, from `sets-miss` over `all-upTo`).
+
+The owned names (`ansW`, `GRun`, `ZRun`, `Run`) are `Gen … true` at `argO`, so their users are unchanged. `Frame` (enter
+and leave) moves to `FF`'s top level; it never read the algebra (`NodeRun` opens `FFM.Frame Fn`).
+
+**`Arm.Recursion.Form.FM.ShapeG own wE ps`** is the wrapper's shape, generic in the mode, the environment's width
+and the parameters. `shapeG` reads it from `recForm own j wE ps`. `Shape`/`shape` are its owned instance
+(`module Shape = ShapeG`, so `Shape.zr` etc. stay). New `block-recB`: a lent fold block's function is the lent
+recursion's wrapper (`lentArmOr` at `general`).
+**`Sim.Owed.Function`**: `find-recB`, `find-moreB`, the lent `find-rec`/`find-more`.
+
+**`Shape.OwedArmLands`**: `fn-runB` proves `RCB.FnRunB` from `FF0.Gen.Run.fnRun … false`, the shape
+`FMU.shapeG false (wsz E) (wsz E ∷ upTo (wsz E))` (`gate-ofB`) and `find-recB`. The postulate `fn-runB-owed` is gone.
+Owed instead, all narrower:
+- `g-runB-owed`: the lent node function's run (`FF0.Gen.GRun … false (nameR j)`);
+- `z-runB-owed`: nil's code lent (`FF0.Gen.ZRun … false`);
+- `fn-lowB-owed`: where the lent recursion gives no code (off tgb's path: its `recForm false` gives code).
+
+The lent answer is `ansB` (R3's lent run's word).
+
+Next:
+- `z-runB` from `NilRun` made generic in the answer (with `CoreRun.nil-mtB` from `foldB`'s nil case);
+- `NodeRun` generic as `FoldFun`;
+- the body (`Body2*`) over one interface for the fold's node equations (`NodeVal`: `node-mt`, `kidsN`, `ls-in`).
+  `Induction.fold` and `InductionB.foldB` both meet it: `shapeF G ≡ G` at a flat layer (`flat-shape`), so the lent
+  layer's symbols are the owned ones.
+
+Checks: `make agda` on `Arm.Recursion.FoldFun`, `Arm.Recursion.Form`, `Sim.Owed.Function`, and `Shape.OwedArmLands`
+with its cone (535 s): all exit 0. No codegen change; no Spec change.
+
+### D897 — L1, R4d lent: nil's code's run, generic in the answer; `z-runB-owed` narrowed to non-plain nil code
+
+- `Arm.Recursion.NilRun.nil-runG` is nil's code's run at any shape mode (`ShapeG own wE ps`) and any answer. Its
+  inputs: R3's nil value `w e i n`; nil's normal form standing for it (`mtw`); the word `ansW` gives at a nil being
+  that value's (`aw`). `nil-run` is its owned instance (`aw` = `refl`).
+- New `CoreRun.nil-mtB`: the lent run's nil value is nil's normal form's value at no symbol. It is `normal-sound` at
+  the environment `mpair (minl mone) e`, as `foldB`'s nil case.
+- `Shape.OwedArmLands.z-runB`: where nil's code is plain (`EXM.plainE`), it is `nil-runG … false` at `nil-mtB`.
+  `z-runB-owed` is now only for non-plain nil code. tgb's nil is the literal `0`.
+
+Owed on tgb's path after D897: `g-runB-owed`, the lent node function's run.
+
+Checks: `make agda` on `Arm.Recursion.NilRun`, and on `Shape.OwedArmLands` with its cone (669 s): exit 0. No codegen
+change; no Spec change.
+
+### D898 — L1, R4c lent: the node function's structural induction, generic in the mode; owed: the lent node step
+
+`Arm.Recursion.NodeRun.NR.Gen fG ansW own g` is the node function's induction and call, generic as `FoldFun.FF.Gen`
+(D896):
+- `GAt`, `GAtS` and `KidsIH` over `frees`/`CellsO`;
+- `Ind` (structural induction on the tree: the step at a node, from its children that are nodes, gives `GRun g`);
+- `Call` (the frame entered and left around a body, `if-map own cells-enter`).
+
+The owned names are `Gen … true` aliases (`GAt`, `GAtS`, `KidsIH`, `module Ind`, `module Call`), so their users are
+unchanged. `FoldFun`'s `if-same`/`if-map` are now exported.
+
+`Shape.OwedArmLands.g-runB` is `NDM.Gen.Ind.g-run … false (nameR j)`, the lent node function's run by structural
+induction. The postulate narrows from the whole run (`g-runB-owed`) to the step at one node, its children that are
+nodes having it (`node-stepB-owed`). That is the owned `node-at`'s statement at `own = false`.
+
+Left for tgb's lent fold: that step, from the lent node function's code. Its body is the owned `Body2*` at
+`own = false`; the code differs only at the last child (`lastT`/`lastL`). The body reads R3's run through
+`NodeVal.NV`: `nodeSyms`, `kidsN`, `node-mt`, `LS`/`ls-in`, `kids-len`, `kid-slot`, and `Induction.fold`'s answer.
+Next: make `NodeVal` generic over the fold's answer and counter. The children's map is defined from them by recursion
+on `Flat`, with `node-mt` as the interface's one fact. The lent instance carries `shapeF G` to `G` structurally
+(`toL`). Then `Body2*` become generic in `own` and that interface.
+
+Checks: `make agda` on `Arm.Recursion.NodeRun`, `Arm.Recursion.FoldFun`, and `Shape.OwedArmLands` with its cone
+(658 s): all exit 0. No codegen change; no Spec change.
+
+### D899 — L1: the node's value generic in the fold (`NodeVal.NVG`); its lent instance (`NVB`, `node-mtB`)
+
+`Arm.Recursion.NodeVal.NVG fG ansF cntF e` gives a node's value at its symbols, generic in the fold. Its inputs are
+the answer at a tree and a counter (`ansF`) and the counter it leaves (`cntF`). The children's map is defined from
+them by recursion on `Flat`: `mapY` gives the layer of answers, `mapN` the counter. So are `kidsN`, `nodeSyms`, `LS`,
+`ls-in`, `layer-i`/`layer-a`, `kids-len` and `kid-slot`, unchanged otherwise.
+- The owned `NV` is the module application `NVG` at `Induction.fold`'s `RecOut.w`/`RecOut.n′`, so its constructors
+  (`ls-field`, `ls-kid`) stay in patterns. Its `node-mt` moves to `NVO`, carried by `map-eq`: the map's run's layer
+  and counter are the recursion's (`refl`/`cong₂` per constructor).
+- The lent `NVB` is `NVG` at `InductionB.foldB`. `NVBO.node-mtB` is the lent run's node value. `map-eqB` shows the
+  lent layer's symbols are the generic ones: `layerSymsS` at `shapeF H` equals `layerSyms` at `H`, clause for clause.
+- Users changed: `Body2Val` (`NVO.node-mt`), `NodeRange` (`NVO`), `Kids`/`NodeRange` (`NVm.mapN` for the counters).
+
+Next: `Body2*`/`NodeStep` generic in `own` and in the fold. Replace `(ds′ pa alg I)` by `ansF`/`cntF`, the node's
+normal form `c` and its `node-mt`. Their code instances `NC … true`/`TreeRecCode true` take `own`. The node cell's
+free (`freeOne`, block 2) and the child-1 call block's load (`lastT`/`lastL`) are the only code that differs.
+
+Checks: `make agda` on `Arm.Recursion.NodeVal`, `Kids`, `NodeRange`, `Body2Val`, and `Shape.OwedArmLands` with its
+cone (517 s): all exit 0. No codegen change; no Spec change.
+
+### D900 — L1: what the node step reads of a fold (`NodeVal.FoldI`), its owned and lent instances
+
+`Arm.Recursion.NodeVal.FoldI fG E` holds everything the two-child body (`Body2*`) and the node step (`NodeStep`) read of
+R3's run:
+- the answer and the counter at a tree (`ansF`, `cntF`);
+- nil's and a node's normal forms (`z`, `c`);
+- that they stand for the answer: `nil-mtI` at no symbol, `node-mtI` at the node's symbols (`NVG.nodeSyms`).
+
+The family took `(ds′ pa alg I)` and threaded `kids nilS nodeS eI` only to reach these. The instances:
+- `foldI-own`: `Induction.fold`, `CoreRun.nil-mt`, `NVO.node-mt`;
+- `foldI-lent`: `InductionB.foldB`, `CoreRun.nil-mtB`, `NVBO.node-mtB`.
+
+The code's normal forms are the interface's (`nils = z ∷ []`, `nodes = c ∷ []`), so they agree by construction.
+
+Next: the family (`ChildCall`, `Body2*`, `Kids`, `NodeCells`, `NodeKeys`, `NodeRange`, `NodeStep`) over `own` and a
+`FoldI`, bottom-up in check order. Owned at `foldI-own`/`true` (the owned path's `node-at`), lent at
+`foldI-lent`/`false` (`node-stepB-owed`).
+
+Checks: `make agda` on `Arm.Recursion.NodeVal` (exit 0). No codegen change; no Spec change.
+
+### D901 — L1: the two-child node step generic in the fold and the mode (owned or lent)
+
+The node-step family (`Arm.Recursion.ChildCall`, `Body2`, `Body2Fld`, `Body2J0`/`J1`, `Body2C0`/`C1`, `Body2M`,
+`Body2Mid`, `Body2S0C`/`S0N`/`S1C`/`S1N`, `Body2Ret`, `Body2Node`/`NodeMid`/`NodeRet`, `Body2Val`, `Kids`,
+`NodeCells`, `NodeKeys`, `NodeRange`, `NodeStep`) now takes a fold (`NodeVal.FoldI`, D900) and the mode `own`. It
+no longer takes `(ds′ pa alg I)` and `kids nilS nodeS eI`.
+- The answer word is `FoldFun.FF.ansWI FI`, so `ansW-fold` is `refl`.
+- The code is `NodeCode.NC own`. The children's hypothesis is `NodeRun.NR.Gen … own`.
+- The frees and marks are `FoldFun.FF.Gen`'s `frees`/`CellsO`.
+
+The lent node function's code differs from the owned in two places, both now proved in either mode:
+- **Child 1's test** (`Body2M`, `TR.lastT`): owned loads the word into `sym + l`, frees the node's cell and
+  branches; lent loads it into `fr₂` (`j₁`'s fresh counter) for the branch alone. `TailOut`/`tailRun o` holds the two
+  runs (`tailO` 3 steps, `tailL` 2). `MidOut.kid` is the call block's `ChildCall.LdPre … (not own)`: owned, the word
+  in its name; lent, the pointer and the cell. `MidOut.fd` frees `freeN own ci`. Two gates are added to
+  `Body2Mid.GatesM`, decided like the others: `tMo ∉ rn₀` (it was `sym + l ∉ rn₀`) and `x < tMo`.
+- **Child 1's call** (`Body2C1`, `TR.lastL`): `callC … (not own)`; `code3` is `ldE own` (owned `c`, lent `ldK l c`);
+  the names past the load are `envL (not own)`.
+
+The cell facts are wrapped per mode (`NodeCells`: `cells3O`, `dι₀O`, `cιO`, `c₀O`, `keep1O`, `vv1O`, `freeι`;
+`Kids.Two.freed-nodeO`). Owned they are the three-way split; lent there is nothing freed and nothing to keep, with
+`vv-frame` over empty frees. A nil child's frees are `if own then [] else []`, met by `FoldFun.FF.if-same`.
+
+Check time: `Body2M` first took 174 s. Its tail compared two spellings of a state under a literal step count, so Agda
+ran the machine (D870). `TailOut.run`/`tr` now take the start state through an equation, as the original code did:
+34 s.
+
+`OwedArmLands` and `Passes.NodeDecided` use the family at `NodeVal.foldI-own` and `true`. Nothing changes on the
+owned path.
+
+Next: the lent node step at two children, from this family at `foldI-lent` and `false`, discharging
+`node-stepB-owed` there. The decisions (`okd`, `node-sound`, `nodeOK`, `facts-of`) become generic in the fold and the
+mode, as the family is.
+
+Checks: `make agda` on each edited module, `Passes.NodeDecided`, and `Shape.OwedArmLands` with its cone: all exit 0.
+No codegen change; no Spec change.
+
+### D902 — L1, R4c lent: the lent node step at two children proved; the decisions read lent keys; tgb's decisions all take its root off every postulate
+
+**`Shape.OwedArmLands`.** The node facts' decisions are now generic in the fold, the mode and the code's shape
+(`FMU.ShapeG own wE ps`): `FactsG`, `okdG`, `nodeOKG`, `node-soundG`, `facts-ofG`. `eZ-of` and `eN-of` take a shape of
+either mode. The owned `nodeOK` and `facts-of` are these at `NodeVal.foldI-own` and `true`; `node-facts-owed` is as
+before.
+- The lent ones are at `NodeVal.foldI-lent` and `false`: `nodeOKB`, `facts-ofB`, and the postulate
+  `node-factsB-owed`, taken only where the decision says no.
+- New `node-atB`, the lent node step, mirrors `node-at`. At two children it is D901's family (`NodeStep.NSt.node-step-at`)
+  at the lent fold, finding the node function by `Sim.Owed.Function.find-moreB`. At `I = rinv (layered fG kids) w-bt
+  nilS nodeS`, `ansB` is `ansWI (foldI-lent …)` by definition.
+- `node-stepB-owed` is narrowed to a layer of other than two children, like `node-step-owed`.
+- `g-runB` takes the key and the lent shape (from `fn-atB`) and runs `NodeRun.NR.Gen.Ind.g-run` at `node-atB`.
+
+**`Passes.NodeDecided`.** `keyOK` gets a lent clause at the lent code (`Form.FM.shapeG false (wsz E) (wsz E ∷ upTo
+(wsz E))`, `rec-ofB`) and fold. It checks what the owned clause does: the code is given (else `fn-lowB-owed`), two
+children (else `node-stepB-owed`), plain nil (else `z-runB-owed`), and `facts?` (else `node-factsB-owed`). Any other
+lent fold the lowering takes is `no` (`rec-lent-call-owed`). `nodes` now reads owned and lent rec keys. `lentRec`
+stays in the report, for information only.
+
+**tgb's decisions** (`decided-check`, x86-64, slab/pool/slab.ia/pool.ia, plain and `--inline`), all 8 lines:
+`noPass yes noArm no recArms yes covered no nodes yes lentRec yes pushCovered yes`, push yes. `noArm` and `covered`
+are covered by `recArms` (D892/D893) and `pushCovered`. So tgb's root passes through none of `Passes.Owed`,
+`Shape.OwedArmLands`'s postulates or `Top.Uncovered`:
+- `arm-lands-owed`: `recArms`;
+- `rec-call-owed`, `rec-lent-call-owed`, `node-step-owed`, `node-stepB-owed`, `fn-low-owed`, `fn-lowB-owed`,
+  `z-run-owed`, `z-runB-owed`, `node-facts-owed`, `node-factsB-owed`: `nodes`;
+- `worded-owed`: proved (D891).
+
+**Plan 0.159 arm 2 (tree-general) B is closed**: tgb's root theorem has no postulate on its path. x86-64; codegen
+unchanged since D822, so A holds as measured there.
+
+Checks: `make agda` on `Passes.NodeDecided`, and on `Shape.OwedArmLands` with its cone: exit 0. `decided-check`
+as above. No codegen change; no Spec change.
+
+### D903 — Plan 0.159, arm 2 (tree-general) DONE: the gate (2026-12-22)
+
+A (D822) and B (D902) hold. This is the arm's one gate:
+
+- **Freeze**, compared with D822's final code: 10,464 rows; 48 differ, all `compiler_test_tree-general-b`, whose source
+  D849 rewrote. Every other row is byte-identical, so the emitted code has not changed since D822 and A holds as read
+  there (27.0 / 24.0 instructions per node owned / borrowed, `hand/tree-general.best.s`). Not approved (the freeze
+  files restored); codegen changes are approved at the master merge.
+- **MAlonzo** regenerated (owed since D848–D857): 12 tracked modules changed, 203 stale untracked ones removed;
+  `check-extraction-sync.sh` OK.
+- **Exit tests** 262/262 on x86-64, x86-32 and riscv64, and **seL4** on all three.
+- **`VCodeCorrect/X86-64`** exit 0. Its cone (1,035 modules, 771 stale) checked one module per process; `Top.Flat`
+  needs the 4500M retry cap, and the root itself 5500M (`AGDA_SAFE_MEM_MAX=5500M`, as `Certified`): at the apex roots'
+  default 4500M (`-M3900m`) it exhausts the heap. The cone grew on this branch (the node-step family, D884–D902).
+- INHERITED, not this branch's (D823): `VCodeCorrect/X86-32` fails at `ArchCorrectness/X86-32/RegFacts.agda:64`
+  (`distinct`, `role-hd` as `esp`) and `VCodeCorrect/RiscV64` at `RegFacts.agda:240` (the role cover lacks `role-hd`),
+  both since D818. The milestone is x86-64 (prove x86-64 first); those roots are a later item.
+
+Plan 0.159 arm 2 (tree-general) is DONE. Next: foldl, on a new branch. No codegen change; no Spec change.

@@ -57,6 +57,7 @@ open import Once.Adequacy.FlatEvents using (module FlatEventTrace)
 open import Once.LinCore.VCode.Compile.Slot using (slot)
 
 module Once.LinCore.VCode.Emit.FusedLoad (fmt : TargetNum) {FS : FrameSemantics} where
+open import Once.LinCore.VCode.Emit.Frames {FS} using (runS-saved)
 
 open import Once.LinCore.VCode.Syntax fmt using (module Step; module Machine; VFun; VCode; VIns; VBlock; _⨾_; vld; vop; vlit)
 open import Once.LinCore.Core.Syntax fmt using (Sig; module Sig)
@@ -109,7 +110,7 @@ module JointFuse (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ 
   open Machine {FS} {ℕ} Data.Nat._≟_ ldConst fr using (VState; vstate; module VState; stepS; Susp)
   open Once.LinCore.VCode.Emit.Op.Kinds fmt {FS} ldConst k ro using (reg-word)
   open Joint ldConst fr VP k ro B owner fb col us LI Pm ps nb image FR Bl gpfit slfit
-    using (Run; module Run; fits; step-eq; vm-runs; set-other; set-same; FallAt; fall-++; one-in; one-is; one-not; Defined)
+    using (Run; module Run; fits; step-eq; vm-runs; set-other; set-same; FallAt; fall-++; one-in; one-is; one-not; Defined; slots-keep)
   open Rel ldConst using (MemRel; module MemRel; cur; module Names)
   open Names k B using (rdC)
   open RSigStep ldConst k ro B owner fb col us using (rsig-run; vopR-allM; tailR; st-reg; OpRd; RdM; MemW)
@@ -282,7 +283,7 @@ module JointFuse (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ 
     run₂ = record
       { rel    = proj₁ PO
       ; runs   = proj₂ (proj₂ PO)
-      ; slots  = trans (proj₁ (runS-keeps t Kp fs)) (Run.slots Rn)
+      ; slots  = slots-keep (proj₁ (runS-keeps t Kp fs)) (runS-saved t fs) (Run.slots Rn)
       ; names  = proj₁ (proj₂ PO)
       ; apartC = proj₂ ap₂
       ; D      = unionN (r ∷ []) (unionN (h ∷ []) D)

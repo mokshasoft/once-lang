@@ -33,7 +33,7 @@ import Once.LinCore.VCode.Emit.View
 import Once.LinCore.VCode.Emit.Placed
 import Once.LinCore.VCode.Compile.Check
 open import Relation.Nullary.Negation.Core using (¬_)
-open import Data.Empty using (⊥-elim)
+open import Data.Empty using (⊥; ⊥-elim)
 open import Once.Type using (FitsInReg; fits-int; fits-float)
 open import Once.Semantics.Machine using (LitPayload)
 import Data.Nat
@@ -51,10 +51,11 @@ module Once.LinCore.VCode.Emit.Assemble (fmt : TargetNum) {FS : FrameSemantics} 
 
 import Once.LinCore.VCode.Compile.Emit
 import Once.LinCore.VCode.Emit.Jump
-open import Once.LinCore.VCode.Syntax fmt using (VFun; VIns; vmov; vld; vaddr; valloc; vfree; vfreec; vlit; vtag; vcode; vnz; vz)
+open import Once.LinCore.VCode.Syntax fmt using (VFun; VIns; vmov; vld; vaddr; valloc; vfree; vfreec; vlit; vtag; vcode; vnz; vz; vroom)
 open import Once.LinCore.VCode.Emit.Straight {FS} using (runS)
-open import Once.LinCore.VCode.Emit.Joint fmt {FS} using (Keeps; runS-keeps)
-open import Once.LinCore.VCode.Emit.Frames {FS} using (OkRun; OkBRun; Free; FreeB; runS-other; runS-slot; runS-saved; runS-fret)
+open import Once.LinCore.VCode.Emit.Joint fmt {FS} using (Keeps; runS-keeps; pushedB; pushed-kept; anyB; any-kept)
+import Once.LinCore.VCode.Compile.Bounds
+open import Once.LinCore.VCode.Emit.Frames {FS} using (OkRun; OkBRun; Free; FreeB; runS-other; runS-slot; runS-saved; runS-fret; NoPtrStore; fl-free; fl-freeB; stack-kept-run)
 open import Once.LinCore.VCode.Emit.Return fmt {FS} using (keeps-cur)
 open import Once.LinCore.VCode.Emit.SuspendedCallers fmt {FS} using (module Calls)
 open import Once.LinCore.VCode.Emit.RegsKept {FS} using (kept-refl; module Bounded)
@@ -179,6 +180,10 @@ module Forms (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : Reg
   syn-freeB : (∀ {b} (v : Lit b) → Σ _ λ src → ldConst v ≡ instr-load src Output) → ∀ {i} → SynI i → All (FreeB B) (insC i)
   syn-freeB ql = synQ (λ _ _ _ _ → tt) (λ _ c _ _ → ne-B c) (λ _ _ _ _ → tt) (λ _ _ _ → tt) (λ _ _ _ → tt) ql
 
+  -- (plan 0.159 arm 2) and through no pointer
+  syn-nps : (∀ {b} (v : Lit b) → Σ _ λ src → ldConst v ≡ instr-load src Output) → ∀ {i} → SynI i → All NoPtrStore (insC i)
+  syn-nps ql = synQ (λ _ _ → tt) (λ _ _ → tt) (λ _ _ → tt) (λ _ → tt) (λ _ → tt) ql
+
 ----------------------------------------------------------------------
 -- ★★ (D577) THE RELATION: the running function's `Run` and the frames below it
 ----------------------------------------------------------------------
@@ -191,8 +196,10 @@ open import Once.LinCore.VCode.Compile.Alloc fmt using (memN; useI; defI; unionN
 open import Once.LinCore.VCode.Compile.Check fmt using (module Defd)
 open import Once.LinCore.VCode.Emit.Jump fmt {FS} using (subN-mem)
 open import Once.LinCore.VCode.Emit.Names fmt using (∧-l; ∧-r)
-open import Once.LinCore.VCode.Emit.Stop fmt {FS} using (module Stopped)
+open import Once.LinCore.VCode.Emit.Stop fmt {FS} using (module Stopped; NS)
 open import Once.LinCore.VCode.Emit.Frames {FS} using (free-run; freeB-run; other-refl)
+open import Once.LinCore.VCode.Emit.PushedStack fmt {FS} using (module VStack)
+open import Once.CCC.Machine.SavedFrames {FS} using (savedOf)
 import Once.LinCore.VCode.Emit.Nz
 open import Once.LinCore.VCode.Emit.Straight {FS} using (Straight; st-load; st-store)
 open import Once.LinCore.VCode.Emit.Joint fmt {FS} using (module Joint; kp-load; kp-store; keeps-of; kp-chain)
@@ -223,7 +230,8 @@ gets-total {ldConst} e (n ∷ ns) d =
 module Assemble (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → ℕ) (VP : List (VFun ℕ)) (k : ℕ) (ro : RegOps) (H : Once.Spec.Name.CanonicalName → ℕ) (image : AbstractTrace) where
   open Step {FS} {ℕ} Data.Nat._≟_ ldConst using (Mem; Env; stepI)
   open Machine {FS} {ℕ} Data.Nat._≟_ ldConst fr using (VState; vstate; module VState; stepS; susp)
-  open Calls ldConst fr VP k ro H image using (FunP; module FunP; Frames; keepsA; frames-straight; RetOK; OwnP)
+  open Calls ldConst fr VP k ro H image using (FunP; module FunP; Frames; keepsA; frames-straight; RetOK; OwnP; PushedIn; pushed-in-any)
+  open VStack ldConst using (Keep0; keep0-refl; vmov-k0; vld-k0; vaddr-k0; valloc-k0; vfree-k0; vfreec-k0; vlit-k0; vtag-k0; vcode-k0; vnz-k0; vz-k0)
   open Once.LinCore.VCode.Emit.Nz fmt {FS} using (nzF; module NzStep)
   open FlatMachine {FS} using (do-nz; flat-fault; flat-step-straight)
   open FlatMachine.FlatState using (floc; fpc)
@@ -240,6 +248,53 @@ module Assemble (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ �
   private
     module CD (P : FunP) = Defd (FunP.LI P) (FunP.Pm P)
 
+  -- (plan 0.159 arm 2) the words the running function pushed: slot 0 of its pushed frames, the same in the VCode
+  -- memory and the flat one (no part of `MemRel`)
+  record VStk (σ : VState) (fs : FlatState) : Set where
+    constructor vstkC
+    field
+      at : ∀ g → PushedIn (AllocState.current-frame (FlatMachine.FlatState.falloc fs)) (proj₁ (savedOf (FlatMachine.FlatState.falloc fs)))
+                             (proj₂ (savedOf (FlatMachine.FlatState.falloc fs))) g
+           → LocState.stackMem (Step.Mem.loc (VState.vmem σ)) g 0 ≡ LocState.stackMem (FlatMachine.FlatState.floc fs) g 0
+      -- …a name's word, no stack pointer (a pop names it, `Run.ns`)
+      wns : ∀ g → PushedIn (AllocState.current-frame (FlatMachine.FlatState.falloc fs)) (proj₁ (savedOf (FlatMachine.FlatState.falloc fs)))
+                             (proj₂ (savedOf (FlatMachine.FlatState.falloc fs))) g
+            → ∀ w → LocState.stackMem (FlatMachine.FlatState.floc fs) g 0 ≡ just w → NS w
+
+  -- flat steps that move no frame and write slot 0 of none
+  record FK (fs fs′ : FlatState) : Set where
+    constructor fk
+    field
+      k-cur : AllocState.current-frame (FlatMachine.FlatState.falloc fs′) ≡ AllocState.current-frame (FlatMachine.FlatState.falloc fs)
+      k-sv  : savedOf (FlatMachine.FlatState.falloc fs′) ≡ savedOf (FlatMachine.FlatState.falloc fs)
+      k-f   : ∀ g → LocState.stackMem (FlatMachine.FlatState.floc fs′) g 0 ≡ LocState.stackMem (FlatMachine.FlatState.floc fs) g 0
+
+  fk-refl : ∀ fs → FK fs fs
+  fk-refl fs = fk refl refl (λ g → refl)
+
+  fk-trans : ∀ {fs₁ fs₂ fs₃} → FK fs₁ fs₂ → FK fs₂ fs₃ → FK fs₁ fs₃
+  fk-trans a b = fk (trans (FK.k-cur b) (FK.k-cur a)) (trans (FK.k-sv b) (FK.k-sv a)) (λ g → trans (FK.k-f b g) (FK.k-f a g))
+
+  -- … and the VCode step beside them
+  record Kept0 (σ : VState) (fs : FlatState) (σ′ : VState) (fs′ : FlatState) : Set where
+    constructor kept0
+    field
+      k-fl : FK fs fs′
+      k-v  : Keep0 (VState.vmem σ) (VState.vmem σ′)
+
+  vstk-kept : ∀ {σ fs σ′ fs′} → VStk σ fs → Kept0 σ fs σ′ fs′ → VStk σ′ fs′
+  vstk-kept {σ} {fs} {σ′} {fs′} V K = vstkC (λ g p → trans (Kept0.k-v K g) (trans (VStk.at V g (back g p)) (sym (FK.k-f (Kept0.k-fl K) g))))
+                                             (λ g p w q → VStk.wns V g (back g p) w (trans (sym (FK.k-f (Kept0.k-fl K) g)) q))
+    where
+      back : ∀ g → PushedIn (AllocState.current-frame (FlatMachine.FlatState.falloc fs′)) (proj₁ (savedOf (FlatMachine.FlatState.falloc fs′))) (proj₂ (savedOf (FlatMachine.FlatState.falloc fs′))) g
+           → PushedIn (AllocState.current-frame (FlatMachine.FlatState.falloc fs)) (proj₁ (savedOf (FlatMachine.FlatState.falloc fs))) (proj₂ (savedOf (FlatMachine.FlatState.falloc fs))) g
+      back g p = subst (λ v → PushedIn (AllocState.current-frame (FlatMachine.FlatState.falloc fs)) (proj₁ v) (proj₂ v) g) (FK.k-sv (Kept0.k-fl K))
+                   (subst (λ c → PushedIn c (proj₁ (savedOf (FlatMachine.FlatState.falloc fs′))) (proj₂ (savedOf (FlatMachine.FlatState.falloc fs′))) g) (FK.k-cur (Kept0.k-fl K)) p)
+
+  -- nothing pushed anywhere
+  vstk-none : ∀ {σ fs} → (anyB fs ≡ true → ⊥) → VStk σ fs
+  vstk-none {σ} {fs} np = vstkC (λ g p → ⊥-elim (np (pushed-in-any (AllocState.current-frame (FlatMachine.FlatState.falloc fs)) (AllocState.saved-frames (FlatMachine.FlatState.falloc fs)) (AllocState.marks (FlatMachine.FlatState.falloc fs)) g p))) (λ g p → ⊥-elim (np (pushed-in-any (AllocState.current-frame (FlatMachine.FlatState.falloc fs)) (AllocState.saved-frames (FlatMachine.FlatState.falloc fs)) (AllocState.marks (FlatMachine.FlatState.falloc fs)) g p)))
+
   -- ★ the running function's frame related, the suspended callers below it
   record Live (σ : VState) (fs : FlatState) : Set where
     field
@@ -253,6 +308,8 @@ module Assemble (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ �
       own    : OwnP P (prevP {F = FunP.fn P} (proj₂ place)) (VState.code σ)
       -- (D606) its returns against the stack
       rok    : RetOK (FunP.fn P) (VState.stack σ)
+      -- (plan 0.159 arm 2) what it pushed, alike on both sides
+      vstk   : VStk σ fs
 
   -- ★ THE RELATION: running alike, or both stopped alike
   Rel : VState → FlatState → Set
@@ -277,10 +334,59 @@ module Assemble (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ �
 
   -- a step in the running function: its end, the frames kept
   lift : ∀ {σ σ′ fs fs′} (L : Live σ fs) → CJ.Ends (Live.P L) σ′ fs′ → Frames (FunP.B (Live.P L)) (keepsA (Live.P L)) (FunP.h (Live.P L)) (VState.stack σ′) fs′
-       → VState.frame σ′ ≡ VState.frame σ → AtO (Live.P L) (VState.stack σ) σ′ → Rel σ′ fs′
-  lift L (inj₁ Rn) F e a = inj₁ record { P = Live.P L ; run = Rn ; frames = F ; frm = trans e (Live.frm L) ; place = proj₁ (proj₁ a) ; own = proj₂ a
-                                       ; rok = subst (RetOK (FunP.fn (Live.P L))) (sym (proj₂ (proj₁ a))) (Live.rok L) }
-  lift L (inj₂ S)  F e a = inj₂ S
+       → VState.frame σ′ ≡ VState.frame σ → AtO (Live.P L) (VState.stack σ) σ′ → (anyB fs′ ≡ true → Kept0 σ fs σ′ fs′) → Rel σ′ fs′
+  lift {σ} {σ′} {fs} {fs′} L (inj₁ Rn) F e a K =
+    inj₁ record { P = Live.P L ; run = Rn ; frames = F ; frm = trans e (Live.frm L) ; place = proj₁ (proj₁ a) ; own = proj₂ a
+                ; rok = subst (RetOK (FunP.fn (Live.P L))) (sym (proj₂ (proj₁ a))) (Live.rok L)
+                ; vstk = vstkC (λ g p → VStk.at (vstk-kept {σ} {fs} {σ′} {fs′} (Live.vstk L) (K (pushed-in-any (AllocState.current-frame (FlatMachine.FlatState.falloc fs′)) (AllocState.saved-frames (FlatMachine.FlatState.falloc fs′)) (AllocState.marks (FlatMachine.FlatState.falloc fs′)) g p))) g p)
+                               (λ g p → VStk.wns (vstk-kept {σ} {fs} {σ′} {fs′} (Live.vstk L) (K (pushed-in-any (AllocState.current-frame (FlatMachine.FlatState.falloc fs′)) (AllocState.saved-frames (FlatMachine.FlatState.falloc fs′)) (AllocState.marks (FlatMachine.FlatState.falloc fs′)) g p))) g p) }
+  lift L (inj₂ S)  F e a K = inj₂ S
+
+  -- a straight run that is `Free`, and `FreeB` at slot 0
+  fk-free : ∀ t fs → All Keeps t → All Free t → All (FreeB 0) t → FK fs (runS t fs)
+  fk-free t fs K F FB =
+    fk (proj₂ (runS-keeps t K fs)) (runS-saved t fs)
+       (stack-kept-run 0 t fs (Data.List.Relation.Unary.All.map (λ k → Keeps.k-cur k) K) (free-run t F fs) (freeB-run 0 t FB fs))
+
+  -- `out-nz`, faulting or not
+  fk-nz : ∀ fs → FK fs (nzF fs)
+  fk-nz fs = go (LocState.halted (floc fs)) refl
+    where
+      one : LocState.halted (floc fs) ≡ false → runS (instr-reg-op out-nz ∷ []) fs ≡ flat-step-straight (instr-reg-op out-nz) fs
+      one h = cong (λ x → if x then fs else flat-step-straight (instr-reg-op out-nz) fs) h
+      nzv : ∀ v → LocState.halted (floc fs) ≡ false → FK fs (do-nz v fs)
+      nzv (SV-Lit fits-int _)   h = subst (FK fs) (one h)
+                                      (fk-free (instr-reg-op out-nz ∷ []) fs (keeps-of (instr-reg-op out-nz) (λ _ _ → refl) (λ _ _ → refl) ∷ []) ((λ _ _ → tt) ∷ []) ((λ _ _ → tt) ∷ []))
+      nzv (SV-Lit fits-float _) h = fk refl refl (λ g → refl)
+      nzv (SV-Tag _)            h = fk refl refl (λ g → refl)
+      nzv (SV-Ptr _)            h = fk refl refl (λ g → refl)
+      nzv (SV-Code _)           h = fk refl refl (λ g → refl)
+      go : ∀ x → LocState.halted (floc fs) ≡ x → FK fs (nzF fs)
+      go true  h = subst (λ y → FK fs (if y then fs else do-nz (readReg (LocState.regs (floc fs)) Output) fs)) (sym h) (fk-refl fs)
+      go false h = subst (λ y → FK fs (if y then fs else do-nz (readReg (LocState.regs (floc fs)) Output) fs)) (sym h) (nzv (readReg (LocState.regs (floc fs)) Output) h)
+
+  -- ★ a straight run of a bare function's own code (`FR ≡ 0`): frameless (`Fl`), storing through no pointer, it
+  -- writes no stack cell
+  fk-run : ∀ (P : FunP) t fs → FunP.FR P ≡ 0 → All Keeps t → All NoPtrStore t → All (FunP.Bl P) t → FK fs (runS t fs)
+  fk-run P t fs fr0 K N bl = fk-free t fs K (zipF t N fl) (zipB t N fl)
+    where
+      fl : All (λ i → Once.LinCore.VCode.Compile.Bounds.frameless i ≡ true) t
+      fl = Data.List.Relation.Unary.All.map (λ b → proj₂ b fr0) bl
+      zipF : ∀ u → All NoPtrStore u → All (λ i → Once.LinCore.VCode.Compile.Bounds.frameless i ≡ true) u → All Free u
+      zipF []      []       []       = []
+      zipF (i ∷ u) (n ∷ ns) (f ∷ fs′) = fl-free i f n ∷ zipF u ns fs′
+      zipB : ∀ u → All NoPtrStore u → All (λ i → Once.LinCore.VCode.Compile.Bounds.frameless i ≡ true) u → All (FreeB 0) u
+      zipB []      []       []       = []
+      zipB (i ∷ u) (n ∷ ns) (f ∷ fs′) = fl-freeB 0 i f n ∷ zipB u ns fs′
+
+  -- the function running where a frame is pushed is bare
+  fr0-of : ∀ {σ fs} (L : Live σ fs) fs′ → savedOf (FlatMachine.FlatState.falloc fs′) ≡ savedOf (FlatMachine.FlatState.falloc fs) → anyB fs′ ≡ true
+         → FunP.FR (Live.P L) ≡ 0
+  fr0-of {σ} {fs} L fs′ sv p = CJ.SlotsOK.bareA {Live.P L} (CJ.Run.slots {Live.P L} (Live.run L)) (trans (sym (any-kept {fs} {fs′} sv)) p)
+
+  kept0-run : ∀ {σ fs σ′} (L : Live σ fs) t → All Keeps t → All NoPtrStore t → All (FunP.Bl (Live.P L)) t
+            → Keep0 (VState.vmem σ) (VState.vmem σ′) → anyB (runS t fs) ≡ true → Kept0 σ fs σ′ (runS t fs)
+  kept0-run {σ} {fs} L t K N bl kv p = kept0 (fk-run (Live.P L) t fs (fr0-of L (runS t fs) (runS-saved t fs) p) K N bl) kv
 
   -- (D587) a step but a call or a return: in the same function
   stays : ∀ {σ fs} (L : Live σ fs) → Stays (VState.code σ) → Past (OwnP (Live.P L)) (VState.code σ) → AtO (Live.P L) (VState.stack σ) (stepS VP σ)
@@ -325,6 +431,30 @@ module Assemble (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ �
   lit-src : LitC → ∀ {b} (v : Lit b) → Σ _ λ src → ldConst v ≡ instr-load src Output
   lit-src lc v = _ , proj₂ (proj₂ (proj₂ (lcEx lc v)))
 
+  -- (plan 0.159 arm 2) a step that is its instruction's, or none on a halted machine: the VCode stack kept when the
+  -- instruction's own step keeps it
+  step-k0 : ∀ {σ₀ X : VState} → stepS VP σ₀ ≡ (if LocState.halted (Mem.loc (VState.vmem σ₀)) then σ₀ else X)
+          → Keep0 (VState.vmem σ₀) (VState.vmem X) → Keep0 (VState.vmem σ₀) (VState.vmem (stepS VP σ₀))
+  step-k0 {σ₀} {X} q kx = subst (λ σ → Keep0 (VState.vmem σ₀) (VState.vmem σ)) (sym q) (go (LocState.halted (Mem.loc (VState.vmem σ₀))))
+    where
+      go : ∀ b → Keep0 (VState.vmem σ₀) (VState.vmem (if b then σ₀ else X))
+      go true  = keep0-refl (VState.vmem σ₀)
+      go false = kx
+
+  -- the forms' VCode steps write no stack cell
+  syn-k0 : LitC → ∀ (P : FunP) {i} → CF.SynI P i → ∀ frm bl c e m st → Keep0 m (VState.vmem (stepS VP (vstate frm bl (i ⨾ c) e m st)))
+  syn-k0 lc P (CF.s-mov d s)    frm bl c e m st = step-k0 {vstate frm bl (vmov d s ⨾ c) e m st} refl (vmov-k0 d s e m)
+  syn-k0 lc P (CF.s-ld d p j)   frm bl c e m st = step-k0 {vstate frm bl (vld d p j ⨾ c) e m st} refl (vld-k0 d p j e m)
+  syn-k0 lc P (CF.s-addr d p j) frm bl c e m st = step-k0 {vstate frm bl (vaddr d p j ⨾ c) e m st} refl (vaddr-k0 d p j e m)
+  syn-k0 lc P (CF.s-alloc d j)  frm bl c e m st = step-k0 {vstate frm bl (valloc d j ⨾ c) e m st} refl (valloc-k0 d j e m)
+  syn-k0 lc P (CF.s-free p j)   frm bl c e m st = step-k0 {vstate frm bl (vfree p j ⨾ c) e m st} refl (vfree-k0 p j e m)
+  syn-k0 lc P (CF.s-lit d v)    frm bl c e m st = step-k0 {vstate frm bl (vlit d v ⨾ c) e m st} refl (vlit-k0 d v e m (subst Free (sym (proj₂ (lit-src lc v))) (λ _ _ → tt))
+                                                     (subst (FreeB 0) (sym (proj₂ (lit-src lc v))) (λ _ _ → tt)))
+  syn-k0 lc P (CF.s-tag d t)    frm bl c e m st = step-k0 {vstate frm bl (vtag d t ⨾ c) e m st} refl (vtag-k0 d t e m)
+  syn-k0 lc P (CF.s-code d ℓ)   frm bl c e m st = step-k0 {vstate frm bl (vcode d ℓ ⨾ c) e m st} refl (vcode-k0 d ℓ e m)
+  syn-k0 lc P (CF.s-nz d s)     frm bl c e m st = step-k0 {vstate frm bl (vnz d s ⨾ c) e m st} refl (vnz-k0 d s e m)
+  syn-k0 lc P (CF.s-z d s)      frm bl c e m st = step-k0 {vstate frm bl (vz d s ⨾ c) e m st} refl (vz-k0 d s e m)
+
   -- ★ a straight step of the forms (`SynI` but `vnz`, which ends at its own `vnzF`): its joint, the frames kept
   step-syn : LitC → ∀ {i c frm bl e m st fs} (L : Live (vstate frm bl (i ⨾ c) e m st) fs) → CF.SynI (Live.P L) i
            → (∀ d s → ¬ i ≡ vnz d s) → CFu.seqI (Live.P L) i c ≡ true → OwnP (Live.P L) (just i) c
@@ -332,6 +462,7 @@ module Assemble (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ �
              → chain-ctrls ch ≡ 0 × Rel (stepS VP (vstate frm bl (i ⨾ c) e m st)) (runS (CE.insC (Live.P L) i) fs)
   step-syn lc {i} {c} {frm} {bl} {e} {m} {st} {fs} L sy nnz sq ow =
     proj₁ J , proj₁ (proj₂ J) , proj₁ (proj₂ (proj₂ J)) , lift L (proj₂ (proj₂ (proj₂ J))) frames′ (proj₁ G) (stays L (syn-stays {P} sy) ow)
+      (kept0-run {σ′ = stepS VP (vstate frm bl (i ⨾ c) e m st)} L t K (CF.syn-nps P (lit-src lc) sy) (bl-own L sq) (syn-k0 lc P sy frm bl c e m st))
     where
       P = Live.P L
       W = StoredValue FS
@@ -373,6 +504,7 @@ module Assemble (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ �
                 → chain-ctrls ch ≡ 0 × Rel (stepS VP (vstate frm bl (vfreec f l j ⨾ c) e m st)) (runS (CE.insC (Live.P L) (vfreec f l j)) fs)
   step-vfreec {f} {l} {j} {c} {frm} {bl} {e} {m} {st} {fs} L =
     proj₁ J , proj₁ (proj₂ J) , proj₁ (proj₂ (proj₂ J)) , lift L (proj₂ (proj₂ (proj₂ J))) frames′ fe′ (stays L tt (after P (just (vfreec f l j)) (λ _ _ _ → refl) c))
+      (kept0-run {σ′ = stepS VP σ₀} L t K (fq {NoPtrStore} (λ _ _ → tt) (λ _ _ → tt) (CE.inReg P f) (CE.inReg P l)) (bl-own L refl) (step-k0 {σ₀} refl (vfreec-k0 f l j e m)))
     where
       P  = Live.P L
       Rn = Live.run L
@@ -405,6 +537,29 @@ module Assemble (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ �
                   (frames-run t K (bl-own L refl) (free-run t (fq {Free} (λ _ _ _ _ → tt) (λ _ _ _ _ → tt) (CE.inReg P f) (CE.inReg P l)) fs)
                      (freeB-run (FunP.B P) t (fq {FreeB (FunP.B P)} (λ _ _ _ _ → tt) (λ _ _ _ _ → tt) (CE.inReg P f) (CE.inReg P l)) fs)
                      (Live.frames L))
+
+  -- ★ (plan 0.159 arm 2) `vroom n`: the flat `l-room` on both sides, a no-op (`Joint.joint-vroom`); no stack cell written
+  step-vroom : ∀ {n c frm bl e m st fs} (L : Live (vstate frm bl (vroom n ⨾ c) e m st) fs) → CFu.seqI (Live.P L) (vroom n) c ≡ true
+             → Σ ℕ λ M → Σ (FlatSteps image M fs (runS (CE.insC (Live.P L) (vroom n)) fs)) λ ch
+               → chain-ctrls ch ≡ 0 × Rel (stepS VP (vstate frm bl (vroom n ⨾ c) e m st)) (runS (CE.insC (Live.P L) (vroom n)) fs)
+  step-vroom {n} {c} {frm} {bl} {e} {m} {st} {fs} L sq =
+    proj₁ J , proj₁ (proj₂ J) , proj₁ (proj₂ (proj₂ J)) , lift L (proj₂ (proj₂ (proj₂ J))) frames′ fe′ (stays L tt (after P (just (vroom n)) (λ _ _ _ → refl) c))
+      (kept0-run {σ′ = stepS VP σ₀} L t K (tt ∷ []) (bl-own L sq) (step-k0 {σ₀} refl (λ g → refl)))
+    where
+      P  = Live.P L
+      Rn = Live.run L
+      σ₀ = vstate frm bl (vroom n ⨾ c) e m st
+      J  = CJ.joint-vroom P n c frm bl e m st fs Rn sq
+      t  = CE.insC P (vroom n)
+      fe′ : VState.frame (stepS VP σ₀) ≡ frm
+      fe′ = cong VState.frame (CJ.step-eq P {σ₀} refl (CJ.vm-runs P Rn))
+      se′ : VState.stack (stepS VP σ₀) ≡ st
+      se′ = cong VState.stack (CJ.step-eq P {σ₀} refl (CJ.vm-runs P Rn))
+      K : All Keeps t
+      K = keeps-of (instr-list (l-room n)) (λ _ _ → refl) (λ _ _ → refl) ∷ []
+      frames′ : Frames (FunP.B P) (keepsA P) (FunP.h P) (VState.stack (stepS VP σ₀)) (runS t fs)
+      frames′ = subst (λ st₀ → Frames (FunP.B P) (keepsA P) (FunP.h P) st₀ (runS t fs)) (sym se′)
+                  (frames-run t K (bl-own L sq) (free-run t ((λ _ _ → tt) ∷ []) fs) (freeB-run (FunP.B P) t ((λ _ _ → tt) ∷ []) fs) (Live.frames L))
 
   -- ★ `out-nz` keeps the frames, faulting or not
   frames-nz : ∀ {b a bd st fs} → Frames b a bd st fs → Frames b a bd st (nzF fs)
@@ -445,6 +600,8 @@ module Assemble (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ �
   step-vnz lc {d} {s} {c} {frm} {bl} {e} {m} {st} {fs} L =
     proj₁ J , proj₁ (proj₂ J) , proj₁ (proj₂ (proj₂ J))
     , lift L (proj₂ (proj₂ (proj₂ J))) (subst (λ st₀ → Frames (FunP.B P) (keepsA P) (FunP.h P) st₀ (CZ.vnzF P d s fs)) (sym sq) F₃) (step-frame P refl (CJ.vm-runs P Rn)) (stays L tt (after P (just (vnz d s)) (λ _ _ _ → refl) c))
+      (λ p → kept0 (fl0 (fr0-of L (CZ.vnzF P d s fs) sv1 p))
+                   (syn-k0 lc P (CF.s-nz {P} d s) frm bl c e m st))
     where
       P = Live.P L
       Rn = Live.run L
@@ -465,3 +622,10 @@ module Assemble (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ �
       tl : ∀ {Q : AbstractInstr → Set} {a b : AbstractInstr} {t} → All Q (a ∷ b ∷ t) → All Q t
       tl (_ ∷ _ ∷ x) = x
       F₃ = frames-run (CE.put P d) (tl SK) (tl blI) (free-run (CE.put P d) (tl SF) _) (freeB-run (FunP.B P) (CE.put P d) (tl SB) _) F₂
+      NP = CF.syn-nps P (lit-src lc) sy
+      -- (plan 0.159 arm 2) the three parts, keeping the stack: under a pushed top the function is bare
+      sv1 : savedOf (FlatMachine.FlatState.falloc (CZ.vnzF P d s fs)) ≡ savedOf (FlatMachine.FlatState.falloc fs)
+      sv1 = trans (runS-saved (CE.put P d) (nzF (runS g fs))) (trans (FK.k-sv (fk-nz (runS g fs))) (runS-saved g fs))
+      fl0 : FunP.FR P ≡ 0 → FK fs (CZ.vnzF P d s fs)
+      fl0 fr0 = fk-trans {fs} {runS g fs} (fk-run P g fs fr0 (Data.List.Relation.Unary.All.head SK ∷ []) (Data.List.Relation.Unary.All.head NP ∷ []) (Data.List.Relation.Unary.All.head blI ∷ []))
+                  (fk-trans {runS g fs} {nzF (runS g fs)} (fk-nz (runS g fs)) (fk-run P (CE.put P d) (nzF (runS g fs)) fr0 (tl SK) (tl NP) (tl blI)))

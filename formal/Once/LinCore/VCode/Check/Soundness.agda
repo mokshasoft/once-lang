@@ -475,29 +475,42 @@ callsC-suffix : ∀ VP {c c₀} → Suffix c c₀ → callsC VP c₀ ≡ true �
 callsC-suffix VP here                q = q
 callsC-suffix VP (there {i} {c} s)   q = ∧-r {callI VP i} (callsC-suffix VP s q)
 
+-- ★ a call placed in a function the check passes: its call check
+calls-at : ∀ VP f {i c} → Pos f (i ⨾ c) → callsF VP f ≡ true → callI VP i ≡ true
+calls-at VP f {i} {c} p q = ∧-l {callI VP i} (at p)
+  where
+    at : Pos f (i ⨾ c) → callsC VP (i ⨾ c) ≡ true
+    at (inj₁ s)            = callsC-suffix VP s (∧-l {callsC VP (VFun.entry f)} q)
+    at (inj₂ (b , bi , s)) = callsC-suffix VP s (all-in (λ b → callsC VP (VBlock.body b)) (VFun.blocks f) bi (∧-r {callsC VP (VFun.entry f)} q))
+
+-- …a call's check passed: its target found, of its arity, its returns the call's results'
+callOK-tgt : ∀ VP g as rs → callOK VP g as rs ≡ true
+           → Σ (VFun ℕ) λ F → lookupF VP (e-fn g) ≡ just F × Data.List.length as ≡ Data.List.length (VFun.params F)
+                             × retF (just (Data.List.length rs)) F ≡ true
+callOK-tgt VP g as rs q′ = go (lookupF VP (e-fn g)) refl q′
+  where
+    Ok : VFun ℕ → Bool
+    Ok F = (Data.List.length as ≡ᵇ Data.List.length (VFun.params F)) ∧ retF (just (Data.List.length rs)) F
+    go : ∀ mF → lookupF VP (e-fn g) ≡ mF → Data.Maybe.maybe′ Ok false mF ≡ true
+       → Σ (VFun ℕ) λ F → lookupF VP (e-fn g) ≡ just F × Data.List.length as ≡ Data.List.length (VFun.params F)
+                         × retF (just (Data.List.length rs)) F ≡ true
+    go (just F) e r = F , e
+                    , Data.Nat.Properties.≡ᵇ⇒≡ (Data.List.length as) (Data.List.length (VFun.params F))
+                        (subst T (sym (∧-l {Data.List.length as ≡ᵇ Data.List.length (VFun.params F)} r)) tt)
+                    , ∧-r {Data.List.length as ≡ᵇ Data.List.length (VFun.params F)} r
+    go nothing  e ()
+
 -- ★ a direct call placed in a function the check passes: its target found, of its arity, its returns the call's results'
 call-at : ∀ VP f {g as rs c} → Pos f (vcall g as rs ⨾ c) → callsF VP f ≡ true
         → Σ (VFun ℕ) λ F → lookupF VP (e-fn g) ≡ just F × Data.List.length as ≡ Data.List.length (VFun.params F)
                           × retF (just (Data.List.length rs)) F ≡ true
-call-at VP f {g} {as} {rs} {c} p q = tgt (∧-l {callOK VP g as rs} (at p))
-  where
-    at : Pos f (vcall g as rs ⨾ c) → callsC VP (vcall g as rs ⨾ c) ≡ true
-    at (inj₁ s)            = callsC-suffix VP s (∧-l {callsC VP (VFun.entry f)} q)
-    at (inj₂ (b , bi , s)) = callsC-suffix VP s (all-in (λ b → callsC VP (VBlock.body b)) (VFun.blocks f) bi (∧-r {callsC VP (VFun.entry f)} q))
-    Ok : VFun ℕ → Bool
-    Ok F = (Data.List.length as ≡ᵇ Data.List.length (VFun.params F)) ∧ retF (just (Data.List.length rs)) F
-    tgt : callOK VP g as rs ≡ true → Σ (VFun ℕ) λ F → lookupF VP (e-fn g) ≡ just F × Data.List.length as ≡ Data.List.length (VFun.params F)
-                                                      × retF (just (Data.List.length rs)) F ≡ true
-    tgt q′ = go (lookupF VP (e-fn g)) refl q′
-      where
-        go : ∀ mF → lookupF VP (e-fn g) ≡ mF → Data.Maybe.maybe′ Ok false mF ≡ true
-           → Σ (VFun ℕ) λ F → lookupF VP (e-fn g) ≡ just F × Data.List.length as ≡ Data.List.length (VFun.params F)
-                             × retF (just (Data.List.length rs)) F ≡ true
-        go (just F) e r = F , e
-                        , Data.Nat.Properties.≡ᵇ⇒≡ (Data.List.length as) (Data.List.length (VFun.params F))
-                            (subst T (sym (∧-l {Data.List.length as ≡ᵇ Data.List.length (VFun.params F)} r)) tt)
-                        , ∧-r {Data.List.length as ≡ᵇ Data.List.length (VFun.params F)} r
-        go nothing  e ()
+call-at VP f {g} {as} {rs} {c} p q = callOK-tgt VP g as rs (calls-at VP f p q)
+
+-- …a top call alike (plan 0.159 arm 2)
+callt-at : ∀ VP f {g as rs c} → Pos f (vcallt g as rs ⨾ c) → callsF VP f ≡ true
+         → Σ (VFun ℕ) λ F → lookupF VP (e-fn g) ≡ just F × Data.List.length as ≡ Data.List.length (VFun.params F)
+                           × retF (just (Data.List.length rs)) F ≡ true
+callt-at VP f {g} {as} {rs} {c} p q = callOK-tgt VP g as rs (calls-at VP f p q)
 
 -- ★ (D608) a per-instruction check over a function's code, and at an instruction placed in it
 allI : (VIns ℕ → Bool) → VCode ℕ → Bool
@@ -519,6 +532,26 @@ allI-at : ∀ p f {i c} → Pos f (i ⨾ c) → allIF p f ≡ true → p i ≡ t
 allI-at p f {i} {c} (inj₁ s)            q = ∧-l {p i} (allI-suffix p s (∧-l {allI p (VFun.entry f)} q))
 allI-at p f {i} {c} (inj₂ (b , bi , s)) q =
   ∧-l {p i} (allI-suffix p s (all-in (λ b → allI p (VBlock.body b)) (VFun.blocks f) bi (∧-r {allI p (VFun.entry f)} q)))
+
+-- (plan 0.159 arm 2) a weaker per-instruction check holds where a stronger one does
+allI-mono : ∀ {p q : VIns ℕ → Bool} → (∀ i → p i ≡ true → q i ≡ true) → ∀ c → allI p c ≡ true → allI q c ≡ true
+allI-mono {p} pq (i ⨾ c)         e = ∧-both (pq i (∧-l {p i} e)) (allI-mono pq c (∧-r {p i} e))
+  where
+    ∧-both : ∀ {a b} → a ≡ true → b ≡ true → (a ∧ b) ≡ true
+    ∧-both refl refl = refl
+allI-mono pq (jmp l as)          e = refl
+allI-mono pq (brt t l₀ a₀ l₁ a₁) e = refl
+allI-mono pq (ret xs)            e = refl
+allI-mono pq leave               e = refl
+
+allIF-mono : ∀ {p q : VIns ℕ → Bool} → (∀ i → p i ≡ true → q i ≡ true) → ∀ f → allIF p f ≡ true → allIF q f ≡ true
+allIF-mono {p} {q} pq f e = ∧-both (allI-mono pq (VFun.entry f) (∧-l {allI p (VFun.entry f)} e)) (go (VFun.blocks f) (∧-r {allI p (VFun.entry f)} e))
+  where
+    ∧-both : ∀ {a b} → a ≡ true → b ≡ true → (a ∧ b) ≡ true
+    ∧-both refl refl = refl
+    go : ∀ bs → all (λ b → allI p (VBlock.body b)) bs ≡ true → all (λ b → allI q (VBlock.body b)) bs ≡ true
+    go []       e′ = refl
+    go (b ∷ bs) e′ = ∧-both (allI-mono pq (VBlock.body b) (∧-l {allI p (VBlock.body b)} e′)) (go bs (∧-r {allI p (VBlock.body b)} e′))
 
 -- (`H`: the registers each function may write, with those it calls: `Compile.High`)
 module Valid (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : RegOps) (H : CanonicalName → ℕ) where

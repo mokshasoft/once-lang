@@ -28,7 +28,7 @@ open import Once.Spec.Sub using (_<:_)
 open import Once.Compile.Main using (EffUU)
 open import Once.Compile.Source using (CompiledSrc)
 open import Once.CCC.Machine.SMCore using (RegOps)
-open import Once.LinCore.Compile.Loader using (bw)
+open import Once.LinCore.Compile.Loader using (bw; ldConst)
 import Once.CCC.Codegen.AllocExpandClasses
 import Once.LinCore.Bridge.Program.Build
 import Once.LinCore.Compile.ImageAndFile
@@ -37,13 +37,41 @@ import Once.LinCore.CoreOpt.Pipeline
 import Once.LinCore.Image.Universe
 import Once.LinCore.VCode.Passes.Compiled
 import Once.LinCore.VCode.Shape.NoArm
+import Once.LinCore.VCode.Passes.NodeDecided
+open import Data.Bool.Base using (if_then_else_)
+import Once.CCC.Codegen.PushCheck
+import Once.LinCore.VCode.Check.Program
+import Once.LinCore.VCode.Check.Soundness
+import Once.LinCore.VCode.Emit.Vop
+import Once.LinCore.VCode.Compile.Emit
+import Once.LinCore.VCode.Compile.FreeFunctions
+import Once.LinCore.VCode.Compile.High
+import Once.LinCore.VCode.Syntax
+import Data.Nat.Show
+import Once.CCC.Label
+import Once.LinCore.Lower
+import Relation.Nullary.Decidable.Core
+import Data.Bool
+import Data.List.Base
+import Data.Nat
+open import Data.List.Base using ([]; _∷_)
+open import Data.Maybe.Base using (nothing)
+import Once.CCC.Codegen.RoomChecks
+import Once.CCC.Machine.SMCore
+import Once.Target.Backend
+import Once.Spec.Name
 
 private
   yn : ∀ {P : Set} → Dec P → String
   yn (yes _) = "yes"
   yn (no _)  = "no"
 
--- ★ the three decisions at a program (`ds`, `f`), its register count `k` and ops `ro`
+private
+  pushWhyB : ∀ {P : Set} → Dec P → ∀ {Γ} (ds : Once.LinCore.Core.Syntax.Defs (fs-numerics FS) Γ)
+               (f : Once.LinCore.Core.Syntax.LTm (fs-numerics FS) Γ Once.LinCore.Core.Syntax.One Once.LinCore.Core.Syntax.One)
+           → ℕ → RegOps → String
+
+-- ★ the decisions at a program (plan 0.159 arm 2: and the push mode's check) (`ds`, `f`), its register count `k` and ops `ro`
 decisions : ∀ {Γ} (ds : Once.LinCore.Core.Syntax.Defs (fs-numerics FS) Γ)
               (f : Once.LinCore.Core.Syntax.LTm (fs-numerics FS) Γ Once.LinCore.Core.Syntax.One Once.LinCore.Core.Syntax.One)
               (k : ℕ) (ro : RegOps) → String
@@ -51,7 +79,15 @@ decisions ds f k ro =
   "noPass " ++ yn (Once.LinCore.VCode.Passes.Compiled.noPass? FS ds f k ro)
   ++ " noArm " ++ yn (Once.LinCore.VCode.Shape.NoArm.noArm? (fs-numerics FS) (fs-ffi FS) bw
                         (Once.LinCore.Image.Universe.univ (fs-numerics FS) bw ds f))
+  -- (plan 0.159 arm 2 L2: every arm key a rec key, `Passes.Owed.ops-kept`'s narrowing)
+  ++ " recArms " ++ yn (Once.LinCore.VCode.Shape.NoArm.recArms? (fs-numerics FS) (fs-ffi FS) bw
+                          (Once.LinCore.Image.Universe.univ (fs-numerics FS) bw ds f))
   ++ " covered " ++ yn (Once.LinCore.VCode.Passes.Compiled.covered? FS (Once.LinCore.VCode.Passes.Compiled.compiled FS ds f k ro))
+  -- (plan 0.159 arm 2 A1: the tree recursion's node facts, `Passes.NodeDecided`)
+  ++ " nodes " ++ (if Once.LinCore.VCode.Passes.NodeDecided.nodesOK? FS ds f then "yes" else "no")
+  ++ " lentRec " ++ (if Once.LinCore.VCode.Passes.NodeDecided.lentRec? FS ds f then "yes" else "no")
+  ++ " pushCovered " ++ yn (Once.LinCore.VCode.Passes.Compiled.pushCovered? FS (Once.LinCore.VCode.Passes.Compiled.compiled FS ds f k ro))
+  ++ pushWhyB (Once.LinCore.VCode.Passes.Compiled.pushCovered? FS (Once.LinCore.VCode.Passes.Compiled.compiled FS ds f k ro)) ds f k ro
 
 private
   atET : Once.LinCore.Bridge.Program.Build.ETProg (fs-numerics FS) → ∀ {T : Type} → T <: EffUU → ℕ → RegOps → String
@@ -77,3 +113,97 @@ private
 -- quantifies over (`Top.File.file-tr`/`file-wf`: every allocator, inlined or called), at the backend's ops `bro`
 decidedText : List CompiledSrc → ∀ {T : Type} → T <: EffUU → ℕ → RegOps → String
 decidedText tl pm k bro = linesET (Once.LinCore.Bridge.Program.Build.exprTable (fs-numerics FS) tl) pm k bro
+
+-- ★ (plan 0.159 arm 2 B) the push tables' decision (`CCC.Codegen.PushCheck.pushOK?`, what `FlatCore.RunLow.low-push`
+-- reads) on the image the file is printed from (`tl` in the file's order, `srcOrder`) (`Compile.ImageAndFile.fileAtᵛ`'s: room checks over the cells expanded
+-- over the joined image), at each setting the root quantifies over, at the backend `B` and rooms; on a refusal, why
+private
+  pushIm : Once.Target.Backend.Backend → (Once.Spec.Name.CanonicalName → ℕ) → ℕ → List CompiledSrc → ∀ {T : Type} → T <: EffUU
+         → Once.CCC.Codegen.AllocExpandClasses.Alloc → Bool → Once.CCC.Machine.SMCore.AbstractTrace
+  pushIm B rooms k tl pm a inl =
+    Once.CCC.Codegen.RoomChecks.Rooms.room-checks rooms
+      (Once.LinCore.Compile.ImageAndFile.expandV (fs-numerics FS) inl a
+        (Once.LinCore.Compile.ImageAndFile.joinV (fs-numerics FS) B
+          (Once.LinCore.Compile.ImageAndFile.imageAtV (fs-numerics FS)
+             (Once.LinCore.Compile.ImageAndFile.opsAt (fs-numerics FS) inl a (Once.Target.Backend.Backend.reg-ops B)) k tl pm)))
+
+  pushYN : Bool → String → String
+  pushYN true  _ = "yes"
+  pushYN false w = "no (" ++ w ++ ")"
+
+  pushLn : Once.Target.Backend.Backend → (Once.Spec.Name.CanonicalName → ℕ) → ℕ → List CompiledSrc → ∀ {T : Type} → T <: EffUU
+         → Once.CCC.Codegen.AllocExpandClasses.Alloc → Bool → String → String
+  pushLn B rooms k tl pm a inl s =
+    "decided push " ++ s ++ ": "
+    ++ pushYN (Once.CCC.Codegen.PushCheck.pushOK? {FS} (pushIm B rooms k tl pm a inl))
+              (Once.CCC.Codegen.PushCheck.pushWhy {FS} (pushIm B rooms k tl pm a inl)) ++ "\n"
+
+pushText : Once.Target.Backend.Backend → (Once.Spec.Name.CanonicalName → ℕ) → ℕ → List CompiledSrc → ∀ {T : Type} → T <: EffUU → String
+pushText B rooms k tl pm =
+  pushLn B rooms k tl pm Once.CCC.Codegen.AllocExpandClasses.alloc-slab false "slab"
+  ++ pushLn B rooms k tl pm Once.CCC.Codegen.AllocExpandClasses.alloc-pool false "pool"
+  ++ pushLn B rooms k tl pm Once.CCC.Codegen.AllocExpandClasses.alloc-slab true "slab.ia"
+  ++ pushLn B rooms k tl pm Once.CCC.Codegen.AllocExpandClasses.alloc-pool true "pool.ia"
+
+-- ★ (plan 0.159 arm 2 B) WHY `pushCovered?` refuses: per function (main, then `VP` by index) the conjuncts of
+-- `Check.Program.P.FunIs` at `cvP` that fail (the cover's parts: `cv₀`, then the push mode's free / bare / vopP /
+-- pushOK), and the program's Bool fields; `named`, `apart` and `mades` are not reported (decided, not Bool)
+private
+  flag : Bool → String → String
+  flag true  _ = ""
+  flag false s = " " ++ s
+
+  whyOf : ∀ {k ro im} → Once.LinCore.VCode.Passes.Compiled.Compiled FS k ro im → String
+  whyOf {k} {ro} c = "main{" ++ fw mainF ++ flag (Once.LinCore.VCode.Syntax.VFun.retw mainF Data.Nat.≡ᵇ 0) "retw" ++ flag (nil (Once.LinCore.VCode.Syntax.VFun.params mainF)) "params"
+                     ++ flag (namedB (Once.LinCore.VCode.Syntax.VFun.name mainF)) "named" ++ " }" ++ funs 0 VP ++ prog
+    where
+      open Once.LinCore.VCode.Passes.Compiled.Compiled {FS} c
+      nil : List ℕ → Bool
+      nil []      = true
+      nil (_ ∷ _) = false
+      anyN : (ℕ → Bool) → ℕ → Bool
+      anyN p Data.Nat.zero = false
+      anyN p (Data.Nat.suc n) = p n Data.Bool.∨ anyN p n
+      namedB namedT : Once.CCC.Label.EntryId → Bool
+      namedB e = anyN (λ i → Relation.Nullary.Decidable.Core.does (e Once.CCC.Label.≟ᴱ Once.CCC.Label.e-fn (Once.LinCore.Lower.nameOf (fs-numerics FS) bw i))) N
+      namedT e = anyN (λ i → Relation.Nullary.Decidable.Core.does (e Once.CCC.Label.≟ᴱ Once.CCC.Label.e-thunk (Once.LinCore.Lower.tl (fs-numerics FS) bw i))) N
+      allB : (Once.LinCore.VCode.Syntax.VFun (fs-numerics FS) ℕ → Bool) → List (Once.LinCore.VCode.Syntax.VFun (fs-numerics FS) ℕ) → Bool
+      allB p []       = true
+      allB p (h ∷ hs) = p h Data.Bool.∧ allB p hs
+      apartB : List (Once.LinCore.VCode.Syntax.VFun (fs-numerics FS) ℕ) → Bool
+      apartB []       = true
+      apartB (g ∷ gs) = allB (λ h → Data.Bool.not (Relation.Nullary.Decidable.Core.does (Once.LinCore.VCode.Syntax.VFun.name g Once.CCC.Label.≟ᴱ Once.LinCore.VCode.Syntax.VFun.name h))) gs Data.Bool.∧ apartB gs
+      vopP pOK : _
+      vopP = Once.LinCore.VCode.Emit.Vop.VopShape.vopP (fs-numerics FS) {FS} ldConst
+      pOK  = Once.LinCore.VCode.Emit.Vop.VopShape.pushOK (fs-numerics FS) {FS} ldConst
+      fw : Once.LinCore.VCode.Syntax.VFun (fs-numerics FS) ℕ → String
+      fw g =
+        flag (Once.LinCore.VCode.Check.Soundness.Valid.validF (fs-numerics FS) ldConst k ro H g) "valid"
+        ++ flag (Once.LinCore.VCode.Check.Soundness.callsF (fs-numerics FS) VP g) "calls"
+        ++ flag (Once.LinCore.VCode.Check.Soundness.targetsF (fs-numerics FS) g) "targets"
+        ++ flag (Once.LinCore.VCode.Check.Program.P.cvP (fs-numerics FS) (fs-ffi FS) bw {FS} ldConst k ro H free N mainF VP g)
+             ("cover(cv0" ++ flag (Once.LinCore.VCode.Check.Program.P.cv₀ (fs-numerics FS) (fs-ffi FS) bw {FS} ldConst k ro H free N mainF VP g) "no"
+              ++ " push:" ++ flag (free (Once.LinCore.VCode.Syntax.VFun.name g)) "free"
+              ++ flag (Once.LinCore.VCode.Compile.Emit.EmitAt.bareAt (fs-numerics FS) ldConst k ro H g) "bare"
+              ++ flag (Once.LinCore.VCode.Check.Soundness.allIF (fs-numerics FS) vopP g) "vopP"
+              ++ flag (Once.LinCore.VCode.Check.Soundness.allIF (fs-numerics FS) (pOK (Once.LinCore.VCode.Syntax.VFun.name g)) g) "pushOK" ++ ")")
+      funs : ℕ → List (Once.LinCore.VCode.Syntax.VFun (fs-numerics FS) ℕ) → String
+      funs n []       = ""
+      funs n (g ∷ gs) = " f" ++ Data.Nat.Show.show n ++ "{" ++ fw g ++ flag (Once.LinCore.VCode.Syntax.VFun.retw g Data.Nat.≡ᵇ 1) "retw"
+                        ++ flag (namedB (Once.LinCore.VCode.Syntax.VFun.name g) Data.Bool.∨ namedT (Once.LinCore.VCode.Syntax.VFun.name g)) "named" ++ " }" ++ funs (Data.Nat.suc n) gs
+      prog : String
+      prog = " prog{"
+        ++ flag (Once.LinCore.VCode.Check.Soundness.retF (fs-numerics FS) nothing mainF) "main-stays"
+        ++ flag (apartB (mainF ∷ VP)) "apart"
+        ++ flag (Once.LinCore.VCode.Compile.FreeFunctions.valid (fs-numerics FS) free mainF VP) "free-ok"
+        ++ flag (Once.LinCore.VCode.Compile.High.Search.heldP (fs-numerics FS) ldConst k ro H mainF VP
+                   (Once.LinCore.VCode.Compile.Emit.EmitAt.Prog.progC (fs-numerics FS) ldConst k ro H free mainF VP)) "held"
+        ++ " }"
+
+pushWhyText : ∀ {Γ} (ds : Once.LinCore.Core.Syntax.Defs (fs-numerics FS) Γ)
+                (f : Once.LinCore.Core.Syntax.LTm (fs-numerics FS) Γ Once.LinCore.Core.Syntax.One Once.LinCore.Core.Syntax.One)
+                (k : ℕ) (ro : RegOps) → String
+pushWhyText ds f k ro = whyOf (Once.LinCore.VCode.Passes.Compiled.compiled FS ds f k ro)
+
+pushWhyB (yes _) ds f k ro = ""
+pushWhyB (no _)  ds f k ro = " (" ++ pushWhyText ds f k ro ++ ")"

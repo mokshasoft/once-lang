@@ -101,6 +101,7 @@ module Held (H : CanonicalName → ℕ) (k : ℕ) where
   instrᵇ cs h (instr-list (l-take d _))      = regᵇ h d
   instrᵇ cs h (instr-list (l-bump d _))      = regᵇ h d
   instrᵇ cs h (instr-list (l-bumpt d _))     = regᵇ h d
+  instrᵇ cs h (instr-ctrl (c-pop d))         = regᵇ h d
   instrᵇ cs h (instr-ctrl (c-call-fn g))     = H g ≤ᵇ h
   instrᵇ cs h (instr-ctrl (c-call-top g))    = H g ≤ᵇ h
   instrᵇ cs h instr-call-closure             = k ≤ᵇ h

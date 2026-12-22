@@ -147,7 +147,7 @@ import Once.Adequacy.ArchCorrectness.FlatCore.RunLow as RL
 -- application is by alias), so the two `RunAt`s are one type.
 private
   module CFC = FC FS slot-size word-eq Reg roles State rreg memory xhalted heap-base
-    using (chain-corr; FlatCorr; HeapView; RetAddrs; descend-view; Floor; Fresh; extend-view; frames-of; sep; slots; RegsReal; InMem; StackWindows; amap; readMem; slot-to-disp; sim-dead; sim-set; same-role; reg-eq; reg-rd-valid; enc-sv; module FlatCorr; module HeapView)
+    using (chain-corr; FlatCorr; HeapView; RetAddrs; RowAt; mhd; mtl; call-mhd; descend-view; Floor; Fresh; extend-view; frames-of; sep; slots; RegsReal; InMem; StackWindows; amap; readMem; slot-to-disp; sim-dead; sim-set; same-role; reg-eq; reg-rd-valid; enc-sv; module FlatCorr; module HeapView)
   module CRC = RC o FS slot-size word-eq
   module CRL = RL o FS slot-size word-eq
     using (RunLow)
@@ -207,7 +207,7 @@ record CompiledCorr (hv : HeapView) (prog : AbstractTrace)
     dataCorr : FlatCorr hv fs s
     pc-off   : xpc s ≡ blk-off prog (fpc fs)
     ret-eq   : RetAddrs (blk-off prog) (memory s) (link-claim s) (flink fs)
-                        (frames-of (falloc fs)) (fret fs)
+                        (frames-of (falloc fs)) (AllocState.marks (falloc fs)) (fret fs)
     code-eq  : ∀ (ℓ : LabelId) (j : ℕ)
              → find-label (compile-trace prog) (thunk ℓ) ≡ just j
              → caddr hv ℓ ≡ j
@@ -223,7 +223,7 @@ chain-compiled {hv} prog fs s n {cf} {cl} cc nf pc′ = record
   { dataCorr = CFC.chain-corr n {cf} {cl} (dataCorr cc) nf
   ; pc-off = pc′
   ; ret-eq = Relation.Binary.PropositionalEquality.subst
-               (λ a → RetAddrs (blk-off prog) (memory s) (link-claim s) (flink fs) (frames-of a) (fret fs))
+               (λ a → RetAddrs (blk-off prog) (memory s) (link-claim s) (flink fs) (frames-of a) (AllocState.marks a) (fret fs))
                (sym (Data.Product.proj₂ (AbstractExec.chain-alloc {FS} n (next-heap-ref (falloc fs))
                        (readReg (regs (floc fs)) cf) (readReg (regs (floc fs)) cl) (floc fs) (falloc fs))))
                (ret-eq cc)
@@ -916,6 +916,39 @@ record BlockSteps (zf-ok : State → Reg → Set) : Set₁ where
       → flink fs ≡ nothing
       → BlockStepAt hv (descend-view hv lo' lo'≤lo front-lo') prog fs s
                     (instr-ctrl (c-call-fn f))
+    -- (plan 0.159 C3) A PUSH FUNCTION'S OWN TOP CALL: the direct call's code and flat step, at its own instruction
+    bs-call-top :
+      ∀ {hv : HeapView} prog fs s (f : CanonicalName) j → CompiledCorr hv prog fs s
+      → halted (floc fs) ≡ false
+      → fetch prog (fpc fs) ≡ just (instr-ctrl (c-call-top f))
+      → FlatMachine.find-fn {FS} prog f ≡ just j
+      → (lo' : ℕ) (lo'≤lo : lo' ≤ lo hv) (front-lo' : Floor hv lo')
+      → lo' ≤ rreg s sp-reg ∸ slot-size
+      → slot-size ≤ rreg s sp-reg
+      → rreg s sp-reg < modulus
+      → flink fs ≡ nothing
+      → BlockStepAt hv (descend-view hv lo' lo'≤lo front-lo') prog fs s
+                    (instr-ctrl (c-call-top f))
+    -- (plan 0.159 C3) A WORD PUSHED (a frame of one word entered, the word its slot 0) and POPPED (the frame left, the
+    -- frame under it one slot up: the push region's chain says so)
+    bs-keep :
+      ∀ {hv : HeapView} prog fs s r → CompiledCorr hv prog fs s
+      → halted (floc fs) ≡ false
+      → fetch prog (fpc fs) ≡ just (instr-ctrl (c-keep r))
+      → CFC.RegsReal → AbstractExec.reg-rd {FS} (floc fs) r ≡ true
+      → (lo' : ℕ) (lo'≤lo : lo' ≤ lo hv) (front-lo' : Floor hv lo')
+      → lo' ≤ rreg s sp-reg ∸ slot-size
+      → slot-size ≤ rreg s sp-reg
+      → flink fs ≡ nothing
+      → BlockStepAt hv (descend-view hv lo' lo'≤lo front-lo') prog fs s (instr-ctrl (c-keep r))
+    bs-pop :
+      ∀ {hv : HeapView} prog fs s r v → CompiledCorr hv prog fs s
+      → halted (floc fs) ≡ false
+      → fetch prog (fpc fs) ≡ just (instr-ctrl (c-pop r))
+      → CFC.RegsReal → FlatMachine.pop-ok {FS} r (falloc fs) ≡ true
+      → stackMem (floc fs) (current-frame (falloc fs)) 0 ≡ just v
+      → rreg s sp-reg + slot-size ≡ FrameSemantics.frame-base FS (current-frame (FlatMachine.leave-frame {FS} (falloc fs)))
+      → BlockStep hv prog fs s (instr-ctrl (c-pop r))
     -- ALLOCATION, the widest field and the one a transcription slip would
     -- quietly wreck. It is wide because it EXTENDS the view, and a view
     -- extension has to know that the new block's references are fresh and its
@@ -999,14 +1032,16 @@ module InSpace
             → CompiledCorr hv prog fs s
             → fret fs ≡ rpc ∷ rest → b ≡ frame-slots (falloc fs)
             → saved-frames (falloc fs) ≡ (f₀ , b₀) ∷ frs → flink fs ≡ nothing
+            → Once.CCC.Machine.Flat.FlatMachine.by-call {FS} (AllocState.marks (falloc fs)) ≡ true
             → rreg s sp-reg + suc b * slot-size < modulus
-  ret-range {prog = prog} {fs = fs} {s = s} b rpc rest f₀ b₀ frs cc req be feq lnk =
+  ret-range {prog = prog} {fs = fs} {s = s} b rpc rest f₀ b₀ frs cc req be feq lnk mk =
     subst (_< modulus) (sym eq) (frame-range f₀)
     where
       cur = current-frame (falloc fs)
       fsl = frame-slots (falloc fs)
+      ms  = AllocState.marks (falloc fs)
       RA : Maybe ℕ → List (FrameSemantics.Frame FS × ℕ) → List ℕ → Set
-      RA lk fr rs = RetAddrs (blk-off prog) (memory s) (link-claim s) lk fr rs
+      RA lk fr rs = RetAddrs (blk-off prog) (memory s) (link-claim s) lk fr ms rs
       ra₁ : RA nothing ((cur , fsl) ∷ saved-frames (falloc fs)) (fret fs)
       ra₁ = subst (λ lk → RA lk ((cur , fsl) ∷ saved-frames (falloc fs)) (fret fs)) lnk (ret-eq cc)
       ra₂ : RA nothing ((cur , fsl) ∷ (f₀ , b₀) ∷ frs) (fret fs)
@@ -1014,7 +1049,7 @@ module InSpace
       ra₃ : RA nothing ((cur , fsl) ∷ (f₀ , b₀) ∷ frs) (rpc ∷ rest)
       ra₃ = subst (RA nothing ((cur , fsl) ∷ (f₀ , b₀) ∷ frs)) req ra₂
       gap : FrameSemantics.frame-base FS cur + slots fsl + slot-size ≡ FrameSemantics.frame-base FS f₀
-      gap = proj₁ (proj₂ ra₃)
+      gap = proj₁ (proj₂ (subst (λ c → CFC.RowAt c (blk-off prog) (memory s) (link-claim s) nothing cur fsl ((f₀ , b₀) ∷ frs) (CFC.mtl ms) rpc rest) (CFC.call-mhd ms mk) ra₃))
       x = FrameSemantics.frame-base FS cur
       eq : rreg s sp-reg + suc b * slot-size ≡ FrameSemantics.frame-base FS f₀
       eq = trans (cong₂ (λ y n → y + suc n * slot-size) (FlatCorr.sp-eq (dataCorr cc)) be)

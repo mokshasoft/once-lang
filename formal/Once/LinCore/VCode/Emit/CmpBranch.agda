@@ -108,7 +108,7 @@ module JointCmpJ (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ 
   open Step {FS} {ℕ} Data.Nat._≟_ ldConst using (Mem; mem; module Mem; Env; gets; sets; set; stepI; faultM; withO; nzRun; outOf; pureW)
   open Machine {FS} {ℕ} Data.Nat._≟_ ldConst fr using (VState; vstate; module VState; stepS; jumpS; faultS; Susp)
   open Joint ldConst fr VP k ro B owner fb col us LI Pm ps nb image FR Bl gpfit slfit
-    using (Run; module Run; fits; step-eq; vm-runs; Ends; FallAt; Defined; set-same; set-other)
+    using (Run; module Run; fits; step-eq; vm-runs; Ends; FallAt; Defined; set-same; set-other; SlotsOK)
   open JointJmp ldConst fr VP k ro B owner fb col us LI Pm ps nb image FR Bl gpfit slfit bufit using (jump-eq)
   open JointBrK ldConst fr VP k ro B owner fb col us LI Pm ps nb image FR Bl gpfit slfit bufit
     using (Arm; module Arm; Kept; tgtOf; armOfB; brIn; module BrK)
@@ -154,7 +154,7 @@ module JointCmpJ (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ 
       vruns : LocState.halted (Mem.loc m) ≡ false
       rel   : MemRel B m fs
       runs  : LocState.halted (floc fs) ≡ false
-      slots : AllocState.frame-slots (falloc fs) ≡ FR
+      slots : SlotsOK fs
       rd    : RdM mf fs as ws
       names : ∀ b n → memN n (ArmNames.armL as a t a′ t′ l₀ a₀ l₁ a₁ b) ≡ true → n ≢ t → n ≢ a → ∀ w → e n ≡ just w → rdC fs (col n) ≡ just w
       D     : List ℕ
@@ -365,5 +365,5 @@ module JointCmpJ (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ 
           → ∀ {Q} → Kept Q → Q fs → 0 < B → Goal Q
       seg flU {Q} KQ q₀ bp =
         BrK.shape (brIn pre (cd-cmp o r x) (just (not cw)) l₀ a₀ l₁ a₁ frm bl e₂ m₂ st fs (stepS VP σ₂) nx mL D₂ jd₀ jd₁ dfn ns hns (CmpIn.slots Rn)
-          (allP st-load) (allP kp-load) (allP (λ _ _ _ _ → tt)) (allP (λ _ _ _ _ → tt)) (CmpIn.bel Rn) rl hT al A₀ A₁ nms tst vJ (λ ()) flU KQ q₀ bp)
+          (allP st-load) (allP kp-load) (allP (λ _ _ _ _ → tt)) (allP (λ _ _ _ _ → tt)) (allP (λ _ _ → tt)) (CmpIn.bel Rn) rl hT al A₀ A₁ nms tst vJ (λ ()) flU KQ q₀ bp)
           J₀ J₁ refl refl (CmpIn.at Rn) (CmpIn.bel Rn) (CmpIn.fall Rn) (just (not cw)) refl

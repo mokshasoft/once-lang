@@ -53,7 +53,7 @@ open import Once.LinCore.Image.Configurations fmt bw using (Sh; _∣_)
 open import Once.LinCore.Image.Machine fmt bw
 open import Once.LinCore.Core.Values fmt bw using (wsz; hdr)
 open import Once.LinCore.Image.Universe fmt bw
-open import Once.LinCore.Lower fmt bw using (nameOf; tl; idx; lentW; cmpOf; opSig; inMem)
+open import Once.LinCore.Lower fmt bw using (nameOf; nameR; tl; idx; lentW; cmpOf; opSig; inMem)
 import Once.Arith.SigOp.Compare
 open import Once.LinCore.VCode.Syntax fmt
 import Once.LinCore.VCode.Compile.InPlace
@@ -303,6 +303,25 @@ verdictOf (kfold ds F alg)    = just (foldVerdict ds F owns alg)
 verdictOf (kbfold ds F p alg) = just (foldVerdict ds F (borrows p) alg)
 {-# CATCHALL #-}
 verdictOf κ                   = nothing
+
+-- ★ (plan 0.159 arm 2 B) a fold's algebra the tree recursion takes (`Lowering.recForm`), decided on the recognisers'
+-- answers alone (no block's number: `Sim.Base.WhichCall.arm?` decides it): neither a tree fold's nor a written list's,
+-- and a recursion's. (Where the recogniser of a tree fold or a written list read one, its loop form is `foldForm`'s.)
+recGate : ∀ {Γ E X A₀} → Defs Γ → LF → Tm Γ E X A₀ → Bool
+recGate ds F alg =
+  Data.Maybe.is-nothing (treeFold? ds F alg) Data.Bool.∧ Data.Maybe.is-nothing (listWrite? ds F alg) Data.Bool.∧ Data.Maybe.is-just (recursion? ds F alg)
+
+-- …on a key: a fold of the `general` verdict whose algebra the recursion takes
+genOf : Maybe Verdict → Bool
+genOf (just (general _)) = Data.Bool.true
+{-# CATCHALL #-}
+genOf _                  = Data.Bool.false
+
+recOn : ∀ {σ} → Key σ → Bool
+recOn κ@(kfold ds F alg)    = genOf (verdictOf κ) Data.Bool.∧ recGate ds F alg
+recOn κ@(kbfold ds F p alg) = genOf (verdictOf κ) Data.Bool.∧ recGate ds F alg
+{-# CATCHALL #-}
+recOn κ = Data.Bool.false
 
 -- ★ plan 0.159 SHAPE 1: a tree's recursive fields (`Lowering.treeFreeOr`)
 -- the recursive fields' payload words, from word `o` on (`nothing`: a field of neither words nor the type itself)
@@ -1119,12 +1138,17 @@ module Lowering (U : Univ)
   lentBackOr j wE m@(walk-back k n c nothing)  d = backCode j wE (wE ∷ Data.List.upTo wE) (restored false) m d
   lentBackOr j wE   (walk-back k n c (just h)) d = d
 
+  -- (the tree recursion's arm, below: `recForm`, `recWrap`)
+  recForm : Bool → ℕ → ℕ → Nm → ∀ {Γ E X A₀} → Defs Γ → LF → LTy → Tm Γ E X A₀ → Maybe (List (VFun ℕ))
+  recWrap : ℕ → Maybe (List (VFun ℕ)) → VFun ℕ → VFun ℕ
+
   -- ★ plan 0.159 T3b S2 (D768): a fold block's function, by its key's verdict (`verdictOf`): the arm
   -- where it is `forward-monoid`, else the image's code (D695: top level, so a proof names it)
   armOr : ∀ {Γ} (ds : Defs Γ) (j : ℕ) F {E A} {pa : SrcPath} (alg : Tm Γ E (LF∙ F A) A) → CIn (blockᴵ (kfold {at = pa} ds F alg))
         → Maybe Verdict → VFun ℕ
   armOr ds j F {E} alg ev (just (forward-monoid r)) = monoidFoldFun j (wsz E) (cellW (muLay F) (wsz (LF∙ F (μt F)))) r
-  armOr ds j F {pa = pa} alg ev (just (general _))  = lowBlock j (kfold {at = pa} ds F alg) ev
+  armOr ds j F {E} {A} {pa = pa} alg ev (just (general _))  =
+    recWrap j (recForm Data.Bool.true j (wsz E) (Data.List.upTo (wsz E) ++ wsz E ∷ []) ds F A alg) (lowBlock j (kfold {at = pa} ds F alg) ev)
   armOr ds j F {E} {pa = pa} alg ev (just (store-map m)) =
     backCode j (wsz E) (Data.List.upTo (wsz E) ++ wsz E ∷ []) (ownedAfter (cellW (muLay F) (wsz (LF∙ F (μt F)))) m) m (lowBlock j (kfold {at = pa} ds F alg) ev)
   armOr ds j F {pa = pa} alg ev nothing             = lowBlock j (kfold {at = pa} ds F alg) ev
@@ -1134,7 +1158,8 @@ module Lowering (U : Univ)
               (alg : Tm Γ (LF∙ F (μt F) ⊗t E) (LF∙ (shapeF F) A) A) → CIn (blockᴵ (kbfold {at = pa} ds F p alg))
             → Maybe Verdict → VFun ℕ
   lentArmOr ds j F {E} p alg ev (just (forward-monoid r)) = lentFoldFun j (wsz E) r
-  lentArmOr ds j F {pa = pa} p alg ev (just (general _))  = lowBlock j (kbfold {at = pa} ds F p alg) ev
+  lentArmOr ds j F {E} {A} {pa = pa} p alg ev (just (general _))  =
+    recWrap j (recForm Data.Bool.false j (wsz E) (wsz E ∷ Data.List.upTo (wsz E)) ds F A alg) (lowBlock j (kbfold {at = pa} ds F p alg) ev)
   lentArmOr ds j F {E} {pa = pa} p alg ev (just (store-map m)) = lentBackOr j (wsz E) m (lowBlock j (kbfold {at = pa} ds F p alg) ev)
   lentArmOr ds j F {pa = pa} p alg ev nothing             = lowBlock j (kbfold {at = pa} ds F p alg) ev
 
@@ -1786,25 +1811,49 @@ module Lowering (U : Univ)
     heldAt (n ∷ ns) zero    = just n
     heldAt (n ∷ ns) (suc i) = heldAt ns i
 
-    env : List ℕ → ℕ → Maybe ℕ
-    env hs v = if v <ᵇ b₀ then just (sym + v) else heldAt hs (v ∸ b₀)
+    -- (the node's words loaded into names from `fb`: `sym`, or on a null child's path fresh ones, so that a word read
+    -- once on each path is read once in its name)
+    env : ℕ → List ℕ → ℕ → Maybe ℕ
+    env fb hs v = if v <ᵇ a₀ then just (fb + v) else (if v <ᵇ b₀ then just (sym + v) else heldAt hs (v ∸ b₀))
 
     Words : Set
     Words = Maybe (List (VIns ℕ) × List ℕ × ℕ)
 
+    -- (D822) a node word's load sunk to just before the first instruction that reads it, so that a word read once is
+    -- loaded where the op that reads it can take it from memory (`Emit`'s load-and-op fusion); the code between is an
+    -- expression's (`svCE`: literals and pure ops), which writes no memory
+    readsI : VIns ℕ → List ℕ
+    readsI (vop s as rs) = as
+    readsI (vmov d s)    = s ∷ []
+    {-# CATCHALL #-}
+    readsI i             = []
+
+    ldTo : VIns ℕ → ℕ
+    ldTo (vld d p k) = d
+    {-# CATCHALL #-}
+    ldTo i           = 0
+
+    wanted? : VIns ℕ → VIns ℕ → Bool
+    wanted? i l = any (ldTo l ≡ᵇ_) (readsI i)
+
+    sinkL : List (VIns ℕ) → List (VIns ℕ) → List (VIns ℕ)
+    sinkL ls []       = ls
+    sinkL ls (i ∷ is) = Data.List.filterᵇ (wanted? i) ls ++ i ∷ sinkL (Data.List.filterᵇ (λ l → Data.Bool.not (wanted? i l)) ls) is
+
     -- each expression's word in a name, the node's words loaded as they are come to (`have`: those loaded)
-    words : List ℕ → List ℕ → List SV → ℕ → Words
-    words hs have []       fr = just ([] , [] , fr)
-    words hs have (e ∷ es) fr = oneW (svCE e (env hs) fr)
-      where
-        new : List ℕ
-        new = Data.List.filterᵇ (λ i → (i <ᵇ a₀) Data.Bool.∧ Data.Bool.not (any (i ≡ᵇ_) have)) (readsF e [])
-        oneW : Maybe Code → Words
-        oneW (just (is , (v ∷ []) , fr′)) =
-          Data.Maybe.map (λ q → Data.List.map (λ i → vld (sym + i) x (cellOff wC i)) new ++ is ++ proj₁ q , v ∷ proj₁ (proj₂ q) , proj₂ (proj₂ q))
-                         (words hs (have ++ new) es fr′)
-        {-# CATCHALL #-}
-        oneW m = nothing
+    -- (the node's words an expression reads first: not yet loaded)
+    newOf : List ℕ → SV → List ℕ
+    newOf have e = Data.List.filterᵇ (λ i → (i <ᵇ a₀) Data.Bool.∧ Data.Bool.not (any (i ≡ᵇ_) have)) (readsF e [])
+
+    words : ℕ → List ℕ → List ℕ → List SV → ℕ → Words
+    oneW : ℕ → List ℕ → List ℕ → SV → List SV → Maybe Code → Words
+    words fb hs have []       fr = just ([] , [] , fr)
+    words fb hs have (e ∷ es) fr = oneW fb hs have e es (svCE e (env fb hs) fr)
+    oneW fb hs have e es (just (is , (v ∷ []) , fr′)) =
+      Data.Maybe.map (λ q → sinkL (Data.List.map (λ i → vld (fb + i) x (cellOff wC i)) (newOf have e)) is ++ proj₁ q , v ∷ proj₁ (proj₂ q) , proj₂ (proj₂ q))
+                     (words fb hs (have ++ newOf have e) es fr′)
+    {-# CATCHALL #-}
+    oneW fb hs have e es m = nothing
 
     -- known before the last child is folded; with no symbol at all
     early const : SV → Bool
@@ -1823,19 +1872,22 @@ module Lowering (U : Univ)
     Cut : Set
     Cut = SV × List SV
 
+    -- (a symbol held already is read from its held word)
+    sameH : SV → SV → Bool
+    sameH (sv-var i) u = isField i u
+    {-# CATCHALL #-}
+    sameH v          u = Data.Bool.false
+
+    heldIx : SV → ℕ → List SV → Maybe ℕ
+    heldIx v k []       = nothing
+    heldIx v k (u ∷ hs) = if sameH v u then just k else heldIx v (suc k) hs
+
+    holdAt : SV → List SV → Maybe ℕ → Cut
+    holdAt v hs (just k) = sv-var (b₀ + k) , hs
+    holdAt v hs nothing  = sv-var (b₀ + length hs) , hs ++ v ∷ []
+
     hold : SV → List SV → Cut
-    hold v hs = at (heldIx 0 hs)
-      where
-        same : SV → SV → Bool
-        same (sv-var i) u = isField i u
-        {-# CATCHALL #-}
-        same v          u = Data.Bool.false
-        heldIx : ℕ → List SV → Maybe ℕ
-        heldIx k []       = nothing
-        heldIx k (u ∷ hs) = if same v u then just k else heldIx (suc k) hs
-        at : Maybe ℕ → Cut
-        at (just k) = sv-var (b₀ + k) , hs
-        at nothing  = sv-var (b₀ + length hs) , hs ++ v ∷ []
+    hold v hs = holdAt v hs (heldIx v 0 hs)
 
     cut : Bool → SV → List SV → Cut
     cut ops (sv-var i) hs = if i <ᵇ aₗ then hold (sv-var i) hs else (sv-var i , hs)
@@ -1866,9 +1918,6 @@ module Lowering (U : Univ)
     keeps ns k = Data.List.foldr (λ n k → vkeep n ⨾ k) k ns
     pops  ns k = Data.List.foldr (λ n k → vpop n ⨾ k) k (Data.List.reverse ns)
 
-    freeN : VCode ℕ → VCode ℕ
-    freeN k = if own then vtake h wC ⨾ vst x cellLink h ⨾ vgive x wC ⨾ k else k
-
     -- child `k`'s blocks: its fold called, or nil's answer; then on
     callL nilL nextL : ℕ → ℕ
     callL k = 3 * k ; nilL k = suc (3 * k) ; nextL k = 2 + 3 * k
@@ -1876,61 +1925,258 @@ module Lowering (U : Univ)
     test : ℕ → ℕ → VCode ℕ
     test k i = brt (sym + i) (nilL k) [] (callL k) []
 
+    -- (D822) child `k` (field `i`) tested where it lies: its word loaded into `t` for the branch alone (where the arch
+    -- reads memory, `cmpq $0` on the word), loaded again into the call's argument on the call's path (`ldK`)
+    testM : ℕ → ℕ → ℕ → VCode ℕ
+    testM k i t = vld t x (cellOff wC i) ⨾ brt t (nilL k) [] (callL k) []
+
+    ldK : ℕ → VCode ℕ → VCode ℕ
+    ldK i c = vld (sym + i) x (cellOff wC i) ⨾ c
+
     moves : List ℕ → List ℕ → List (VIns ℕ)
     moves ds ss = Data.List.zipWith vmov ds ss
 
-    -- the code from child `k` on, and the blocks; `ps`, `hs` the held words' code and names, `endC` the last block
-    fromKid : List (VIns ℕ) → List ℕ → VCode ℕ → ℕ → List ℕ → List ℕ → ℕ → Maybe (VCode ℕ × List (VCode ℕ) × ℕ)
-    fromKid is hs endC k []           before fr = nothing
-    fromKid is hs endC k (i ∷ [])     before fr =
-      Data.Maybe.map (λ z → seqI is (vld (sym + i) x (cellOff wC i) ⨾ freeN (test k i))
-                          , keeps hs (vcallt g (sym + i ∷ []) (ans k) ⨾ pops hs (jmp (nextL k) []))
-                            ∷ seqI (proj₁ z ++ moves (ans k) (proj₁ (proj₂ z))) (jmp (nextL k) []) ∷ endC ∷ []
-                          , proj₂ (proj₂ z))
-                     (words [] [] nils fr)
-    fromKid is hs endC k (i ∷ j ∷ js) before fr =
-      words [] [] nils fr Data.Maybe.>>= λ z →
-      Data.Maybe.map (λ r → (vld (sym + i) x (cellOff wC i) ⨾ test k i)
-                          , keeps (x ∷ before) (vcallt g (sym + i ∷ []) (ans k) ⨾ pops (x ∷ before) (jmp (nextL k) []))
-                            ∷ seqI (proj₁ z ++ moves (ans k) (proj₁ (proj₂ z))) (jmp (nextL k) []) ∷ proj₁ r ∷ proj₁ (proj₂ r)
-                          , proj₂ (proj₂ r))
-                     (fromKid is hs endC (suc k) (j ∷ js) (before ++ ans k) (proj₂ (proj₂ z)))
+    -- ★ D822: A NULL CHILD'S ANSWER FOLDED. On child `k`'s nil path its answer is nil's words (`subK`), and an
+    -- expression over it folds by the laws of the integer add and multiply at 0 (x + 0 = x, x * 0 = 0: two's
+    -- complement keeps them). Every greatest subterm that reads child `k` and folds so to one word (a symbol or a
+    -- literal) is a CUT: the code past the child's join reads the cuts' names, which the call's path computes and the
+    -- nil path moves its folded words to. (A child's answer word that is in no such subterm is its own cut: then the
+    -- nil path moves nil's answer, the code before D822.)
+    nilW : ℕ → SV
+    nilW j = Data.Maybe.fromMaybe (sv-lit {int} (+ 0)) (Data.List.head (Data.List.drop j nils))
 
-    -- the words pushed at most, and the call's own
-    room : List ℕ → ℕ
-    room hs = suc (suc ((length ks ∸ 2) * w) ⊔ length hs)
+    ofK : ℕ → ℕ → Bool
+    ofK k v = Data.Bool.not (v <ᵇ a₀ + k * w) Data.Bool.∧ (v <ᵇ a₀ + suc k * w)
+
+    subK : ℕ → SV → SV
+    subK k (sv-var v)    = if ofK k v then nilW (v ∸ (a₀ + k * w)) else sv-var v
+    subK k (sv-pair a b) = sv-pair (subK k a) (subK k b)
+    subK k (sv-op s a)   = sv-op s (subK k a)
+    {-# CATCHALL #-}
+    subK k v             = v
+
+    readsK : ℕ → SV → Bool
+    readsK k (sv-var v)    = ofK k v
+    readsK k (sv-pair a b) = readsK k a Data.Bool.∨ readsK k b
+    readsK k (sv-op s a)   = readsK k a
+    {-# CATCHALL #-}
+    readsK k v             = Data.Bool.false
+
+    zero? wordV : SV → Bool
+    zero? (sv-lit {int} (+ 0)) = Data.Bool.true
+    {-# CATCHALL #-}
+    zero? v                    = Data.Bool.false
+    wordV (sv-var v) = Data.Bool.true
+    wordV (sv-lit l) = Data.Bool.true
+    {-# CATCHALL #-}
+    wordV v          = Data.Bool.false
+
+    foldOp : Sig → SV → SV
+    foldOp s (sv-pair a b) =
+      if isAdd s Data.Bool.∧ zero? a then b
+      else (if isAdd s Data.Bool.∧ zero? b then a
+      else (if isMul s Data.Bool.∧ (zero? a Data.Bool.∨ zero? b) then sv-lit {int} (+ 0) else sv-op s (sv-pair a b)))
+    {-# CATCHALL #-}
+    foldOp s a = sv-op s a
+
+    fold0 : SV → SV
+    fold0 (sv-op s a)   = foldOp s (fold0 a)
+    fold0 (sv-pair a b) = sv-pair (fold0 a) (fold0 b)
+    {-# CATCHALL #-}
+    fold0 v             = v
+
+    nilOf : ℕ → SV → SV
+    nilOf k e = fold0 (subK k e)
+
+    -- (an integer add or multiply's node word, read where it lies, second: a two-address op's answer cannot share its
+    -- second operand's register, so the answer takes the first's and the word's load folds into the op)
+    fieldV : SV → Bool
+    fieldV (sv-var v) = v <ᵇ a₀
+    {-# CATCHALL #-}
+    fieldV e          = Data.Bool.false
+
+    swapF : Sig → SV → SV → SV
+    swapF s a b = if (isAdd s Data.Bool.∨ isMul s) Data.Bool.∧ fieldV a Data.Bool.∧ Data.Bool.not (fieldV b)
+                  then sv-op s (sv-pair b a) else sv-op s (sv-pair a b)
+
+    fieldsLast : SV → SV
+    fieldsLast (sv-op s (sv-pair a b)) = swapF s (fieldsLast a) (fieldsLast b)
+    {-# CATCHALL #-}
+    fieldsLast (sv-op s a)             = sv-op s (fieldsLast a)
+    fieldsLast (sv-pair a b)           = sv-pair (fieldsLast a) (fieldsLast b)
+    {-# CATCHALL #-}
+    fieldsLast e                       = e
+
+    -- an expression with its cuts for child `k` replaced by symbols from `bs`, and the cuts
+    -- (`hb`: at the last child's join, where the held words are popped into fresh names on the call's path, a held word
+    -- read past the join is a cut too: its own word on either path)
+    readsH : SV → Bool
+    readsH (sv-var v)    = Data.Bool.not (v <ᵇ b₀)
+    readsH (sv-pair a b) = readsH a Data.Bool.∨ readsH b
+    readsH (sv-op s a)   = readsH a
+    {-# CATCHALL #-}
+    readsH v             = Data.Bool.false
+
+    cutsAt : Bool → ℕ → SV → Bool
+    cutsAt hb k e = readsK k e Data.Bool.∨ (hb Data.Bool.∧ readsH e)
+
+    cutK cutIn : Bool → ℕ → ℕ → SV → List SV → SV × List SV
+    cutK hb k bs e cs = if Data.Bool.not (cutsAt hb k e) then (e , cs)
+                     else (if wordV (nilOf k e) then (sv-var (bs + length cs) , cs ++ e ∷ []) else cutIn hb k bs e cs)
+    pairR : SV → SV × List SV → SV × List SV
+    pairR a′ (b′ , cs) = sv-pair a′ b′ , cs
+    opR : Sig → SV × List SV → SV × List SV
+    opR s (a′ , cs) = sv-op s a′ , cs
+    cutP : Bool → ℕ → ℕ → SV → SV × List SV → SV × List SV
+    cutP hb k bs b (a′ , cs) = pairR a′ (cutK hb k bs b cs)
+    cutIn hb k bs (sv-pair a b) cs = cutP hb k bs b (cutK hb k bs a cs)
+    cutIn hb k bs (sv-op s a)   cs = opR s (cutK hb k bs a cs)
+    {-# CATCHALL #-}
+    cutIn hb k bs e             cs = sv-var (bs + length cs) , cs ++ e ∷ []
+
+    consR : SV → List SV × List SV → List SV × List SV
+    consR e (es , cs) = e ∷ es , cs
+    cutsK : Bool → ℕ → ℕ → List SV → List SV → List SV × List SV
+    cutsKs : Bool → ℕ → ℕ → List SV → SV × List SV → List SV × List SV
+    cutsK hb k bs []       cs = [] , cs
+    cutsK hb k bs (e ∷ es) cs = cutsKs hb k bs es (cutK hb k bs e cs)
+    cutsKs hb k bs es (e′ , cs) = consR e′ (cutsK hb k bs es cs)
+
+    -- child `k`'s join over the expressions `es` (held names `hs₀` before it): the call path's code (the cuts into
+    -- their names), the nil path's (its folded words, moved to them), the code past the join and its names
+    Join : Set
+    Join = Maybe (List (VIns ℕ) × List (VIns ℕ) × List (VIns ℕ) × List ℕ × ℕ)
+
+    -- (the join's names: a cut whose nil word is a held word's name is joined in that name, so the nil path moves
+    -- nothing (the held word is dead on the call's path, popped into a fresh name there); else the call path's; a move
+    -- of a name to itself is none)
+    joinN : List ℕ → List ℕ → List ℕ → List ℕ
+    joinN hsN cN nN = Data.List.zipWith (λ c n → if any (n ≡ᵇ_) hsN then n else c) cN nN
+
+    moves′ : List ℕ → List ℕ → List (VIns ℕ)
+    moves′ ds ss = moves (Data.List.map proj₁ (Data.List.filterᵇ (λ p → Data.Bool.not (proj₁ p ≡ᵇ proj₂ p)) (Data.List.zip ds ss)))
+                         (Data.List.map proj₂ (Data.List.filterᵇ (λ p → Data.Bool.not (proj₁ p ≡ᵇ proj₂ p)) (Data.List.zip ds ss)))
+
+    joinT : List (VIns ℕ) × List ℕ × ℕ → List (VIns ℕ) × List ℕ × ℕ → List ℕ → List (VIns ℕ) × List (VIns ℕ) × List ℕ
+    joinT c n t = proj₁ c ++ moves′ t (proj₁ (proj₂ c)) , proj₁ n ++ moves′ t (proj₁ (proj₂ n)) , t
+
+    joinR : List (VIns ℕ) × List (VIns ℕ) × List ℕ → List (VIns ℕ) × List ℕ × ℕ → List (VIns ℕ) × List (VIns ℕ) × List (VIns ℕ) × List ℕ × ℕ
+    joinR j r = proj₁ j , proj₁ (proj₂ j) , proj₁ r , proj₁ (proj₂ r) , proj₂ (proj₂ r)
+
+    joinW : List ℕ → List SV → ℕ → List (VIns ℕ) × List (VIns ℕ) × List ℕ → Join
+    joinW hsN rs fr j = Data.Maybe.map (joinR j) (words sym (hsN ++ proj₂ (proj₂ j)) [] rs fr)
+
+    -- (the held words' names: `hsC` on the call's path, popped there; `hsN` on the nil path)
+    joinC : ℕ → List ℕ → List ℕ → List SV × List SV → ℕ → Join
+    joinC k hsC hsN (rs , cs) fr =
+      words sym hsC [] (Data.List.map fieldsLast cs) fr Data.Maybe.>>= λ c →
+      words (proj₂ (proj₂ c)) hsN [] (Data.List.map (nilOf k) cs) (proj₂ (proj₂ c) + wC) Data.Maybe.>>= λ n →
+      joinW hsN rs (proj₂ (proj₂ n)) (joinT c n (joinN hsN (proj₁ (proj₂ c)) (proj₁ (proj₂ n))))
+
+    joinK : Bool → ℕ → List ℕ → List ℕ → List SV → ℕ → Join
+    joinK hb k hsC hsN es fr = joinC k hsC hsN (cutsK hb k (b₀ + length hsN) es []) fr
+
+    -- (fresh names `fr …`; a pushed name popped into a fresh one, so it is dead across the call, and moved back where
+    -- the code past the join reads the old name on both paths)
+    freshL : ℕ → ℕ → List ℕ
+    freshL fr n = Data.List.map (λ j → fr + j) (Data.List.upTo n)
+
+    popsTo : List ℕ → List ℕ → VCode ℕ → VCode ℕ
+    popsTo ns fs k = pops fs (seqI (moves ns fs) k)
+
+    Kids : Set
+    Kids = Maybe (VCode ℕ × List (VCode ℕ) × ℕ)
+
+    -- the last child (field `i`), the held names `hs`: owned, the node read and freed (a chain of one block, D633)
+    -- before the test; else tested where it lies
+    lastT : ℕ → ℕ → ℕ → VCode ℕ
+    lastT k i t = if own then vld (sym + i) x (cellOff wC i) ⨾ vfreec x x wC ⨾ test k i else testM k i t
+    lastL : ℕ → VCode ℕ → VCode ℕ
+    lastL i c = if own then c else ldK i c
+
+    -- (a nil path with no code: the call's path joins through its block, so neither jumps where the blocks are laid out
+    -- call, nil, on)
+    joinL : ℕ → List (VIns ℕ) → ℕ
+    joinL k []      = nilL k
+    joinL k (i ∷ _) = nextL k
+
+    lastJ : ℕ → ℕ → List ℕ → List ℕ → Join → Kids
+    lastJ k i hs hs′ (just (cc , nc , rc , rn , fr)) =
+      just (lastT k i fr
+           , keeps hs (lastL i (vcallt g (sym + i ∷ []) (ans k) ⨾ pops hs′ (seqI cc (jmp (joinL k nc) []))))
+             ∷ seqI nc (jmp (nextL k) []) ∷ seqI rc (ret rn) ∷ []
+           , suc fr)
+    lastJ k i hs hs′ nothing = nothing
+
+    lastKid : ℕ → ℕ → List ℕ → ℕ → Kids
+    lastKid k i hs fr = lastJ k i hs (freshL fr (length hs)) (joinK Data.Bool.true k (freshL fr (length hs)) hs (proj₁ split) (fr + length hs))
+
+    -- the child before the last: its join is where the held words are computed
+    preL : ℕ → ℕ → List ℕ → List (VIns ℕ) × List (VIns ℕ) × List (VIns ℕ) × List ℕ × ℕ → Kids → Kids
+    preL k i before (cc , nc , rc , rn , fr) (just (lc , lbs , fr′)) =
+      just (testM k i fr′
+           , keeps (x ∷ before) (ldK i (vcallt g (sym + i ∷ []) (ans k) ⨾ popsTo (x ∷ before) (freshL (suc fr′) (suc (length before))) (seqI cc (jmp (joinL k nc) []))))
+             ∷ seqI nc (jmp (nextL k) []) ∷ seqI rc lc ∷ lbs
+           , suc fr′ + suc (length before))
+    preL k i before j nothing = nothing
+
+    preJ : ℕ → ℕ → ℕ → List ℕ → Join → Kids
+    preJ k i l before (just j) = preL k i before j (lastKid (suc k) l (proj₁ (proj₂ (proj₂ (proj₂ j)))) (proj₂ (proj₂ (proj₂ (proj₂ j)))))
+    preJ k i l before nothing  = nothing
+
+    -- an earlier child: its answer kept (pushed across the later children's calls)
+    earlyK : ℕ → ℕ → List ℕ → List (VIns ℕ) × List ℕ × ℕ → Kids → Kids
+    earlyK k i before z (just (rc , rbs , fr)) =
+      just (testM k i fr
+           , keeps (x ∷ before) (ldK i (vcallt g (sym + i ∷ []) (ans k) ⨾ popsTo (x ∷ before) (freshL (suc fr) (suc (length before))) (jmp (nextL k) [])))
+             ∷ seqI (proj₁ z ++ moves (ans k) (proj₁ (proj₂ z))) (jmp (nextL k) []) ∷ rc ∷ rbs
+           , suc fr + suc (length before))
+    earlyK k i before z nothing = nothing
+
+    -- the code from child `k` on, and the blocks
+    fromKid : ℕ → List ℕ → List ℕ → ℕ → Kids
+    fromKid k []               before fr = nothing
+    fromKid k (i ∷ [])         before fr =
+      words sym [] [] (proj₂ split) fr Data.Maybe.>>= λ p →
+      Data.Maybe.map (λ l → seqI (proj₁ p) (proj₁ l) , proj₂ l) (lastKid k i (proj₁ (proj₂ p)) (proj₂ (proj₂ p)))
+    fromKid k (i ∷ l ∷ [])     before fr = preJ k i l before (joinK Data.Bool.false k [] [] (proj₂ split) fr)
+    fromKid k (i ∷ j ∷ l ∷ ls) before fr =
+      words sym [] [] nils fr Data.Maybe.>>= λ z →
+      earlyK k i before z (fromKid (suc k) (j ∷ l ∷ ls) (before ++ ans k) (proj₂ (proj₂ z)))
+
+    -- the words pushed at most, and the call's own (`hn` the held words)
+    room : ℕ → ℕ
+    room hn = suc (suc ((length ks ∸ 2) * w) ⊔ hn)
 
     nodeFun : Maybe (VFun ℕ)
     nodeFun =
-      words [] [] (proj₂ split) (sym + b₀) Data.Maybe.>>= λ p →
-      words (proj₁ (proj₂ p)) [] (proj₁ split) (proj₂ (proj₂ p)) Data.Maybe.>>= λ q →
-      Data.Maybe.map (λ r → mkFun (e-fn g) (x ∷ []) (vroom (room (proj₁ (proj₂ p))) ⨾ proj₁ r , st (proj₂ (proj₂ r)) (Data.List.map (vblock []) (proj₁ (proj₂ r)))))
-                     (fromKid (proj₁ p) (proj₁ (proj₂ p)) (seqI (proj₁ q) (ret (proj₁ (proj₂ q)))) 0 ks [] (proj₂ (proj₂ q)))
+      Data.Maybe.map (λ r → mkFun (e-fn g) (x ∷ []) (vroom (room (length (proj₂ split))) ⨾ proj₁ r , st (proj₂ (proj₂ r)) (Data.List.map (vblock []) (proj₁ (proj₂ r)))))
+                     (fromKid 0 ks [] (sym + b₀))
 
     -- the fold's own function: nil's answer, or `g`'s
     foldFun : ℕ → Nm → Maybe (VFun ℕ)
     foldFun j ps = Data.Maybe.map (λ z → mkFun (e-fn (nameOf j)) ps
         (brt x 1 [] 0 [] , st (proj₂ (proj₂ z)) (vblock [] (vcall g (x ∷ []) (ans 0) ⨾ ret (ans 0)) ∷ vblock [] (seqI (proj₁ z) (ret (proj₁ (proj₂ z)))) ∷ [])))
-      (words [] [] nils (sym + b₀))
+      (words sym [] [] nils (sym + b₀))
 
     fns : ℕ → Nm → Maybe (List (VFun ℕ))
     fns j ps = foldFun j ps Data.Maybe.>>= λ o → Data.Maybe.map (λ i → o ∷ i ∷ []) nodeFun
 
-  -- (a loop form's second function: a name no block has)
-  opaque
-    nameR : ℕ → CanonicalName
-    nameR j = canonical ("once-lincore" ∷ Data.String.fromList ('r' ∷ charsInBase 10 j) ∷ [])
+  -- (a loop form's second function: a name no block has, `LinCore.Lower.nameR`)
+
+  -- (the layer's fields' words; the code at a cell of `wC` words and the tree's children's fields `p`, `qs`)
+  treeFields : LF → ℕ
+  treeFields (Kone ⊕f G) = proj₂ (layIn G 0)
+  {-# CATCHALL #-}
+  treeFields G           = 0
+
+  treeAt : Bool → ℕ → ℕ → Nm → LF → ℕ → List SV → List SV → ℕ → Maybe (ℕ × List ℕ) → Maybe (List (VFun ℕ))
+  treeAt own j x ps F w zs cs wC (just (p , qs)) =
+    if treeFields F ≡ᵇ wC then TreeRecCode.fns own x wC w (p ∷ Data.List.reverse qs) (nameR j) zs cs j ps else nothing
+  treeAt own j x ps F w zs cs wC nothing         = nothing
 
   treeRecursion : Bool → ℕ → ℕ → Nm → LF → Maybe Recursion → Maybe (List (VFun ℕ))
-  treeRecursion own j x ps F (just (recursion w zs cs)) = at (cellW (muLay F) (wsz (LF∙ F (μt F)))) (treeOf F)
-    where
-      fieldsN : LF → ℕ
-      fieldsN (Kone ⊕f G) = proj₂ (layIn G 0)
-      {-# CATCHALL #-}
-      fieldsN G           = 0
-      at : ℕ → Maybe (ℕ × List ℕ) → Maybe (List (VFun ℕ))
-      at wC (just (p , qs)) = if fieldsN F ≡ᵇ wC then TreeRecCode.fns own x wC w (p ∷ Data.List.reverse qs) (nameR j) zs cs j ps else nothing
-      at wC nothing         = nothing
+  treeRecursion own j x ps F (just (recursion w zs cs)) = treeAt own j x ps F w zs cs (cellW (muLay F) (wsz (LF∙ F (μt F)))) (treeOf F)
   treeRecursion own j x ps F nothing = nothing
 
   one? : Maybe (VFun ℕ) → Maybe (List (VFun ℕ))
@@ -1944,6 +2190,64 @@ module Lowering (U : Univ)
     formOf (one? (treeFoldLoop own j x ps F (treeFold? ds F alg))
             <∣> one? (listLoop own j x ps F A (listWrite? ds F alg))
             <∣> treeRecursion own j x ps F (recursion? ds F alg))
+
+  -- ★ (plan 0.159 arm 2 B) THE TREE RECURSION, AN ARM OF THE LOWERING: where a fold's verdict is `general` and its loop
+  -- form would be the recursion (`foldForm`: no tree-fold loop, no list loop), block `j`'s function (`armOr`'s, `lentArmOr`'s
+  -- `general` case) is the recursion's wrapper (`recWrap`) and its own function `r<j>` follows it (`recMore`, in
+  -- `funsOf`); `loopFun` offers nothing there.
+  -- The program emitted is the one the loop form gave (`pickLoop` put the two in the block's place).
+  recForm own j x ps ds F A alg = if recGate ds F alg then treeRecursion own j x ps F (recursion? ds F alg) else nothing
+
+  -- where the gate is shut, no recursion
+  recForm-off : ∀ own j x ps {Γ E X A₀} (ds : Defs Γ) F A (alg : Tm Γ E X A₀) → recGate ds F alg ≡ Data.Bool.false
+              → recForm own j x ps ds F A alg ≡ nothing
+  recForm-off own j x ps ds F A alg e = Relation.Binary.PropositionalEquality.cong (λ b → if b then treeRecursion own j x ps F (recursion? ds F alg) else nothing) e
+
+  recFns : ∀ {σ} → ℕ → Key σ → Maybe (List (VFun ℕ))
+  recFns j κ@(kfold ds F {E} {A} alg) =
+    if genOf (verdictOf κ) then recForm Data.Bool.true j (wsz E) (Data.List.upTo (wsz E) ++ wsz E ∷ []) ds F A alg else nothing
+  recFns j κ@(kbfold ds F {E} {A} p alg) =
+    if genOf (verdictOf κ) then recForm Data.Bool.false j (wsz E) (wsz E ∷ Data.List.upTo (wsz E)) ds F A alg else nothing
+  {-# CATCHALL #-}
+  recFns j κ = nothing
+
+  -- where `recOn` says no, no recursion
+  recFns-off : ∀ {σ} j (κ : Key σ) → recOn κ ≡ Data.Bool.false → recFns j κ ≡ nothing
+  recFns-off j κ@(kfold ds F alg)    e = off (genOf (verdictOf κ)) (recGate ds F alg) e
+    where
+      off : ∀ b c {t} → b Data.Bool.∧ c ≡ Data.Bool.false → (if b then (if c then t else nothing) else nothing) ≡ nothing
+      off Data.Bool.false c q = refl
+      off Data.Bool.true Data.Bool.false q = refl
+  recFns-off j κ@(kbfold ds F p alg) e = off (genOf (verdictOf κ)) (recGate ds F alg) e
+    where
+      off : ∀ b c {t} → b Data.Bool.∧ c ≡ Data.Bool.false → (if b then (if c then t else nothing) else nothing) ≡ nothing
+      off Data.Bool.false c q = refl
+      off Data.Bool.true Data.Bool.false q = refl
+  recFns-off j (kbody1 _ _ _) e = refl
+  recFns-off j (kbodyω _ _ _) e = refl
+  recFns-off j (kobs _ _ _)   e = refl
+  recFns-off j (kcopy _)      e = refl
+  recFns-off j (kfree _)      e = refl
+  recFns-off j (ktr1 _ _ _)   e = refl
+  recFns-off j (ktrω _ _ _)   e = refl
+  recFns-off j (ktro _ _ _)   e = refl
+  recFns-off j (ktrc _ _)     e = refl
+  recFns-off j (ktrf _ _)     e = refl
+
+  -- the wrapper, in the block's place (rebuilt as `mkFun (e-fn (nameOf j))` builds it: the same function)
+  recWrap j (just (w ∷ _)) d =
+    vfun (e-fn (nameOf j)) (1 ⊔ (needC (VFun.entry w) ⊔ needB (VFun.blocks w))) (VFun.params w) (VFun.entry w) (VFun.blocks w) 1
+  {-# CATCHALL #-}
+  recWrap j m d = d
+
+  -- …and the functions after it, each named as the recursion names its own (`nameR j`: rebuilt so, the same functions)
+  recNamed : ℕ → VFun ℕ → VFun ℕ
+  recNamed j g = vfun (e-fn (nameR j)) (VFun.frame g) (VFun.params g) (VFun.entry g) (VFun.blocks g) (VFun.retw g)
+
+  recMore : ℕ → Maybe (List (VFun ℕ)) → List (VFun ℕ)
+  recMore j (just (_ ∷ gs)) = Data.List.map (recNamed j) gs
+  {-# CATCHALL #-}
+  recMore j m = []
 
   -- ★ plan 0.159 C12: AN OWNED LIST'S MAP, ANY ALGEBRA (`Compile.InPlace`): the algebra's step as the lowering gives it,
   -- at nil and at an element. The names: the lent words, the list `x`, the layer (its tag, its words, its tail)
@@ -2083,15 +2387,21 @@ module Lowering (U : Univ)
   -- block `j`'s loop form, where its shape has one: the function in its place, and those it calls
   loopFun : ∀ {σ} (j : ℕ) (κ : Key σ) → AIn (σ , κ) → List (VFun ℕ)
   loopFun j (kcopy (μt F)) ev = formOf (one? (treeCopy? j F (treeOf F)))
-  loopFun j κ@(kfold ds F {E} {A} alg) ev = or (foldForm Data.Bool.true j (wsz E) (Data.List.upTo (wsz E) ++ wsz E ∷ []) ds F A alg)
+  loopFun j κ@(kfold ds F {E} {A} alg) ev = taken (recFns j κ)
     where
       or : List (VFun ℕ) → List (VFun ℕ)
+      taken : Maybe (List (VFun ℕ)) → List (VFun ℕ)
+      taken (just _) = []
+      taken nothing  = or (foldForm Data.Bool.true j (wsz E) (Data.List.upTo (wsz E) ++ wsz E ∷ []) ds F A alg)
       or []       = formOf (one? (anyMap ds j F alg ev <∣> (if armed κ then nothing else anyList ds j F alg ev)))
       or (g ∷ []) = shorter g (anyMap ds j F alg ev)
       or (g ∷ h ∷ gs) = g ∷ h ∷ gs
-  loopFun j κ@(kbfold ds F {E} {A} p alg) ev = or (foldForm Data.Bool.false j (wsz E) (wsz E ∷ Data.List.upTo (wsz E)) ds F A alg)
+  loopFun j κ@(kbfold ds F {E} {A} p alg) ev = taken (recFns j κ)
     where
       or : List (VFun ℕ) → List (VFun ℕ)
+      taken : Maybe (List (VFun ℕ)) → List (VFun ℕ)
+      taken (just _) = []
+      taken nothing  = or (foldForm Data.Bool.false j (wsz E) (wsz E ∷ Data.List.upTo (wsz E)) ds F A alg)
       or []       = formOf (one? (if armed κ then nothing else anyLent ds j F alg ev))
       or (g ∷ gs) = g ∷ gs
   {-# CATCHALL #-}
@@ -2206,12 +2516,13 @@ module ProgramV {Γ} (ds : Defs Γ) (f : LTm Γ One One) (V : Univ) (eV : univ d
   -- lookup per block, which MAlonzo recomputes from the module's parameters each time)
   funsOf : (ks : List AKey) → All BIn ks → ℕ → List (VFun ℕ)
   funsOf []             []       j = []
-  funsOf ((σ , κ) ∷ ks) (e ∷ es) j = blockFun j κ e ∷ tramp j κ ++ funsOf ks es (suc j)
+  funsOf ((σ , κ) ∷ ks) (e ∷ es) j = blockFun j κ e ∷ recMore j (recFns j κ) ++ tramp j κ ++ funsOf ks es (suc j)
 
   -- ★ plan 0.159 C4: the functions' loop forms, in `vprog`'s order
   loopsOf : (ks : List AKey) → All BAIn ks → ℕ → List (List (VFun ℕ))
   loopsOf []             []       j = []
-  loopsOf ((σ , κ) ∷ ks) (e ∷ es) j = loopFun j κ (proj₂ e) ∷ Data.List.map (λ _ → []) (tramp j κ) ++ loopsOf ks es (suc j)
+  loopsOf ((σ , κ) ∷ ks) (e ∷ es) j =
+    loopFun j κ (proj₂ e) ∷ Data.List.map (λ _ → []) (recMore j (recFns j κ)) ++ Data.List.map (λ _ → []) (tramp j κ) ++ loopsOf ks es (suc j)
 
   -- which keys have a loop form (`Compile.Report`)
   loopedOf : (ks : List AKey) → All BAIn ks → ℕ → List Bool

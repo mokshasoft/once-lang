@@ -145,7 +145,7 @@ module Init {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInstr
                          (Once.LinCore.VCode.Compile.Emit.EmitAt.Prog.frOf fmt ldConst k ro H free mainF) (Once.LinCore.VCode.Compile.Emit.EmitAt.colOf fmt ldConst k ro H mainF)
                          (Once.LinCore.VCode.Compile.Emit.Emit.usesF fmt ldConst k ro mainF) mainF)) where
   open FlatMachine {FS} using (FlatState; module FlatState; fetch)
-  open Once.LinCore.VCode.Emit.Assemble.Assemble fmt {FS} ldConst fr VP k ro H image using (Live; Rel; after; module CJ)
+  open Once.LinCore.VCode.Emit.Assemble.Assemble fmt {FS} ldConst fr VP k ro H image using (Live; Rel; after; module CJ; vstk-none)
   open Once.LinCore.VCode.Emit.SuspendedCallers.Calls fmt {FS} ldConst fr VP k ro H image using (FunP; module FunP; OwnP; bottom)
   open Once.LinCore.VCode.Compile.Emit.Emit fmt ldConst k ro using (bufOf; usesF; module InFun)
   open Once.LinCore.VCode.Compile.Emit.EmitAt fmt ldConst k ro H using (colOf)
@@ -240,7 +240,7 @@ module Init {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInstr
     run₀ = record
       { rel    = record { al-eq = refl ; hlt-eq = refl ; flt-eq = refl ; lft-eq = refl ; log-eq = refl ; pub = λ l _ → refl }
       ; runs   = refl
-      ; slots  = trans fq (sym eFR)
+      ; slots  = CJ.slotsOK {P} (λ _ → trans fq (sym eFR)) (λ ()) (λ ()) (λ ())
       ; names  = λ n _ w ()
       ; apartC = apG ecol eLI ePm
       ; D      = VFun.params mainF
@@ -263,9 +263,10 @@ module Init {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInstr
     -- ★★ ini: the initial `Live`
     live₀ : Live v₀ fs₁
     live₀ = record
-      { P = P ; run = run₀ ; frames = bottom _ _ _ _ _ _ ; frm = trans fq (sym eFR)
+      { P = P ; run = run₀ ; frames = bottom _ _ _ _ _ _ (λ ()) ; frm = trans fq (sym eFR)
       ; place = proj₁ pl₀ ; own = proj₂ pl₀
-      ; rok = subst (λ F → Once.LinCore.VCode.Check.Soundness.retF fmt nothing F ≡ true) (sym efn) rtM }
+      ; rok = subst (λ F → Once.LinCore.VCode.Check.Soundness.retF fmt nothing F ≡ true) (sym efn) rtM
+      ; vstk = vstk-none (λ ()) }
 
     ini : Rel v₀ fs₁
     ini = inj₁ live₀

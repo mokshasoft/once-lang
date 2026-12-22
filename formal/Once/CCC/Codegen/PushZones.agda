@@ -1,0 +1,212 @@
+-- SPDX-License-Identifier: AGPL-3.0-or-later
+-- Copyright (C) 2025-2026 Jonas Claesson
+
+------------------------------------------------------------------------
+-- Once.CCC.Codegen.PushZones — plan 0.159 arm 2 (tree-general) B, step 3c-C3: WHERE A FUNCTION RUNS WITH WORDS
+-- PUSHED, AND THE ROOM IT HAS LEFT.
+--
+-- A push function (the tree recursion, `VCode.Compile.Lower` `TreeRecCode`) asks the room for its words once, at its
+-- top (`l-room n`: frontier + n words ≤ stack pointer), then pushes (`c-keep`), pops (`c-pop`) and calls itself
+-- (`c-call-top`, one return word) with no other check. Its words may lie below the limit `L` (D836): what keeps them
+-- off the heap is that room, spent down by the pushes. Two tables say it, per pc of the image:
+--
+--   * `zone`: `z-out` outside every push function; `z-pro` a push function's prologue (its entry, a zero check, up
+--     to its `l-room`); `z-in` past it;
+--   * `cred`: in `z-in`, the words still asked and not yet pushed (the push credit).
+--
+-- `PushCert` is the tables with their LOCAL rules (each pc against its successors, as `StackDepth.Cert` is): a
+-- push takes one word of credit, a pop gives one back, a top call needs one (its return word) and gets it back,
+-- `l-room n` arms `n`; nothing but these, plain register and pointer work, labels, jumps and returns runs in `z-in`.
+-- The budget reads them (`FlatCore.Budget`: outside `z-in` as before; inside, frontier + credit ≤ frame base).
+------------------------------------------------------------------------
+
+open import Once.CCC.FrameSemantics using (FrameSemantics)
+
+module Once.CCC.Codegen.PushZones {FS : FrameSemantics} where
+
+open import Once.CCC.Machine.SMCore
+  using (AbstractInstr; AbstractTrace; instr-ctrl; instr-load; instr-store; instr-reg-op; instr-room; instr-list
+        ; s-reg; s-word; s-addr-at; s-tag; s-const; p-at; p-rec; l-link; l-room
+        ; c-entry; c-start; c-label; c-jmp; c-branch-tag-zero; c-branch-reg; c-ret; c-pop; c-keep; c-call-top)
+open import Once.CCC.Machine.Flat using (module FlatMachine)
+open import Data.Bool using (Bool; true; false)
+open import Data.Empty using (⊥; ⊥-elim)
+open import Data.Unit using (⊤)
+open import Data.Product using (_×_; proj₁; proj₂)
+open import Data.Sum using (_⊎_; inj₁; inj₂)
+open import Data.Maybe using (just)
+open import Data.Nat using (ℕ; suc; _≤_)
+open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong)
+open import Once.CCC.Codegen.StackDepth using (kind; falls-k; jumps-k)
+open import Once.CCC.Codegen.RoomChecks using (r0)
+open FlatMachine {FS} using (fetch; find-label; find-fn)
+
+data Zone : Set where
+  z-out z-pro z-in : Zone
+
+inZ : Zone → Bool
+inZ z-in  = true
+inZ z-out = false
+inZ z-pro = false
+
+-- what plain work runs with words pushed: register and pointer moves, register ops, a block linked to a list and the
+-- allocator record's word stored (a free's list head)
+inPlain : AbstractInstr → Bool
+inPlain (instr-load (s-reg _) _)          = true
+inPlain (instr-load (s-word (p-at _ _)) _) = true
+inPlain (instr-load (s-addr-at _ _) _)    = true
+inPlain (instr-load (s-tag _) _)          = true
+inPlain (instr-load (s-const _ _) _)      = true
+inPlain (instr-store _ (p-at _ _))        = true
+inPlain (instr-store _ (p-rec _))         = true
+inPlain (instr-reg-op _)                  = true
+inPlain (instr-list (l-link _ _))         = true
+inPlain (instr-ctrl (c-label _))          = true
+{-# CATCHALL #-}
+inPlain _                                 = false
+
+-- a prologue's shape (a bare entry, a check, an `l-room`): what else runs there is refuted by `refl`
+proShape? : AbstractInstr → Bool
+proShape? (instr-ctrl (c-entry _ _)) = true
+proShape? (instr-room _)             = true
+proShape? (instr-list (l-room _))    = true
+{-# CATCHALL #-}
+proShape? _                          = false
+
+-- the push function's own steps: nowhere but past its `l-room`
+pushOnly : AbstractInstr → Bool
+pushOnly (instr-ctrl (c-keep _))     = true
+pushOnly (instr-ctrl (c-pop _))      = true
+pushOnly (instr-ctrl (c-call-top _)) = true
+{-# CATCHALL #-}
+pushOnly _                           = false
+
+module _ (prog : AbstractTrace) (zone : ℕ → Zone) (cred : ℕ → ℕ) where
+
+  -- a prologue's instructions: its bare entry, a zero check, its `l-room` (which arms the credit)
+  data ProI (pc : ℕ) : AbstractInstr → Set where
+    pro-entry : ∀ e → zone (suc pc) ≡ z-pro → ProI pc (instr-ctrl (c-entry e 0))
+    pro-room  : zone (suc pc) ≡ z-pro → ProI pc (instr-room r0)
+    pro-lroom : ∀ n → zone (suc pc) ≡ z-in → cred (suc pc) ≤ n → ProI pc (instr-list (l-room n))
+
+  -- past it, each instruction against the credit
+  InI : ℕ → AbstractInstr → Set
+  InI pc (instr-ctrl (c-keep _))     = suc (cred (suc pc)) ≤ cred pc
+  InI pc (instr-ctrl (c-pop _))      = cred (suc pc) ≤ suc (cred pc)
+  InI pc (instr-ctrl (c-call-top f)) = 1 ≤ cred pc × cred (suc pc) ≤ cred pc × (∀ j → find-fn prog f ≡ just j → zone j ≡ z-pro)
+  InI pc (instr-ctrl (c-jmp ℓ))      = ∀ t → find-label prog ℓ ≡ just t → cred t ≤ cred pc
+  InI pc (instr-ctrl (c-branch-tag-zero ℓ)) = (∀ t → find-label prog ℓ ≡ just t → cred t ≤ cred pc) × cred (suc pc) ≤ cred pc
+  InI pc (instr-ctrl (c-branch-reg c b ℓ))  = (∀ t → find-label prog ℓ ≡ just t → cred t ≤ cred pc) × cred (suc pc) ≤ cred pc
+  InI pc (instr-ctrl (c-ret _))      = ⊤
+  InI pc (instr-room k)              = k ≡ r0 × cred (suc pc) ≤ cred pc
+  {-# CATCHALL #-}
+  InI pc i                           = inPlain i ≡ true × cred (suc pc) ≤ cred pc
+
+  -- outside: no push function's own step, no `l-room`
+  OutI : AbstractInstr → Set
+  OutI i = (∀ n → i ≡ instr-list (l-room n) → ⊥) × pushOnly i ≡ false
+
+  -- not a prologue's instruction, at any pc
+  NotProI : AbstractInstr → Set
+  NotProI i = ∀ {p} → ProI p i → ⊥
+
+  notPro : ∀ {i} → proShape? i ≡ false → NotProI i
+  notPro () (pro-entry _ _)
+  notPro () (pro-room _)
+  notPro () (pro-lroom _ _ _)
+
+  -- control keeps its zone: falling through (outside and past the prologue), jumping, and a call's return
+  record ZoneRules : Set where
+    field
+      z-fall  : ∀ pc i → fetch prog pc ≡ just i → falls-k (kind i) ≡ true → zone pc ≡ z-out ⊎ zone pc ≡ z-in
+              → zone (suc pc) ≡ zone pc
+      z-jump  : ∀ pc i ℓ t → fetch prog pc ≡ just i → jumps-k (kind i) ℓ → find-label prog ℓ ≡ just t → zone t ≡ zone pc
+      z-entry : ∀ pc e b → fetch prog pc ≡ just (instr-ctrl (c-entry e b)) → zone pc ≡ z-out ⊎ zone pc ≡ z-pro
+      z-out-i : ∀ pc i → fetch prog pc ≡ just i → zone pc ≡ z-out → OutI i
+      z-pro-i : ∀ pc i → fetch prog pc ≡ just i → zone pc ≡ z-pro → ProI pc i
+      z-in-i  : ∀ pc i → fetch prog pc ≡ just i → zone pc ≡ z-in → InI pc i
+
+-- ★ THE CERTIFICATE: the tables and their rules
+record PushCert (prog : AbstractTrace) : Set where
+  field
+    zone  : ℕ → Zone
+    cred  : ℕ → ℕ
+    rules : ZoneRules prog zone cred
+  open ZoneRules rules public
+
+-- ★ WHAT A STEP DOES TO THE CREDIT, at any tables. `InI` reduces at a concrete step, so its supplier gives
+-- `λ _ _ _ → proj₂` (a plain step), `λ _ _ _ x → x t fl` (a jump's target).
+CredKeep : AbstractTrace → AbstractInstr → Set
+CredKeep prog i = ∀ (zone : ℕ → Zone) (cred : ℕ → ℕ) pc → InI prog zone cred pc i → cred (suc pc) ≤ cred pc
+
+CredTo : AbstractTrace → AbstractInstr → ℕ → Set
+CredTo prog i t = ∀ (zone : ℕ → Zone) (cred : ℕ → ℕ) pc → InI prog zone cred pc i → cred t ≤ cred pc
+
+------------------------------------------------------------------------
+-- OUTSIDE THE REGION, step by step (what `Budget` reads)
+------------------------------------------------------------------------
+module Rules {prog : AbstractTrace} (C : PushCert prog) where
+  open PushCert C
+
+  private
+    t≢f : true ≡ false → ∀ {A : Set} → A
+    t≢f ()
+
+  -- falling through, not in a prologue: outside
+  out-fall : ∀ p i → fetch prog p ≡ just i → falls-k (kind i) ≡ true → NotProI prog zone cred i → inZ (zone p) ≡ false
+           → zone (suc p) ≡ z-out
+  out-fall p i f fl np o = go (zone p) refl
+    where
+      go : ∀ z → zone p ≡ z → zone (suc p) ≡ z-out
+      go z-out e = trans (z-fall p i f fl (inj₁ e)) e
+      go z-pro e = ⊥-elim (np (z-pro-i p i f e))
+      go z-in  e = t≢f (trans (sym (cong inZ e)) o)
+
+  -- jumping (no prologue jumps): outside
+  out-jump : ∀ p i ℓ t → fetch prog p ≡ just i → jumps-k (kind i) ℓ → find-label prog ℓ ≡ just t
+           → inZ (zone p) ≡ false → zone t ≡ z-out
+  out-jump p i ℓ t f j fl o = trans (z-jump p i ℓ t f j fl) (go (zone p) refl)
+    where
+      pro : ∀ {i′} → ProI prog zone cred p i′ → jumps-k (kind i′) ℓ → ⊥
+      pro (pro-entry _ _)   ()
+      pro (pro-room _)      ()
+      pro (pro-lroom _ _ _) ()
+      go : ∀ z → zone p ≡ z → zone p ≡ z-out
+      go z-out e = e
+      go z-pro e = ⊥-elim (pro (z-pro-i p i f e) j)
+      go z-in  e = t≢f (trans (sym (cong inZ e)) o)
+
+  -- an entry is never past a prologue
+  out-entry : ∀ p e b → fetch prog p ≡ just (instr-ctrl (c-entry e b)) → inZ (zone p) ≡ false
+  out-entry p e b f = go (z-entry p e b f)
+    where go : zone p ≡ z-out ⊎ zone p ≡ z-pro → inZ (zone p) ≡ false
+          go (inj₁ e′) = cong inZ e′
+          go (inj₂ e′) = cong inZ e′
+
+  -- a push function's own step does not run outside
+  out-push : ∀ p i → fetch prog p ≡ just i → pushOnly i ≡ true → inZ (zone p) ≡ false → ⊥
+  out-push p i f po o = go (zone p) refl
+    where
+      pro : ∀ {i′} → ProI prog zone cred p i′ → pushOnly i′ ≡ true → ⊥
+      pro (pro-entry e z)   ()
+      pro (pro-room z)      ()
+      pro (pro-lroom n z c) ()
+      go : ∀ z → zone p ≡ z → ⊥
+      go z-out e = t≢f (trans (sym po) (proj₂ (z-out-i p i f e)))
+      go z-pro e = pro (z-pro-i p i f e) po
+      go z-in  e = t≢f (trans (sym (cong inZ e)) o)
+
+  -- the start runs in no push region
+  out-start : ∀ p b r → fetch prog p ≡ just (instr-ctrl (c-start b r)) → zone p ≡ z-out
+  out-start p b r f = go (zone p) refl
+    where
+      pro : ∀ {i′} → ProI prog zone cred p i′ → i′ ≡ instr-ctrl (c-start b r) → ⊥
+      pro (pro-entry _ _)   ()
+      pro (pro-room _)      ()
+      pro (pro-lroom _ _ _) ()
+      f≢t : false ≡ true → ∀ {A : Set} → A
+      f≢t ()
+      go : ∀ z → zone p ≡ z → zone p ≡ z-out
+      go z-out e = e
+      go z-pro e = ⊥-elim (pro (z-pro-i p _ f e) refl)
+      go z-in  e = f≢t (proj₁ (z-in-i p _ f e))

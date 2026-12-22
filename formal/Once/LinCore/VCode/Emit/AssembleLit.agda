@@ -54,7 +54,8 @@ open import Once.LinCore.VCode.Emit.RegisterSigop fmt {FS} using (module RegAns;
 open import Once.LinCore.VCode.Emit.Joint fmt {FS} using (Keeps; kp-load; kp-store)
 open import Once.LinCore.VCode.Emit.Jump fmt {FS} using (subN-mem)
 open import Once.LinCore.VCode.Emit.Names fmt using (∧-l; ∧-r)
-open import Once.LinCore.VCode.Emit.Frames {FS} using (Free; FreeB; free-run; freeB-run)
+open import Once.LinCore.VCode.Emit.Frames {FS} using (Free; FreeB; free-run; freeB-run; NoPtrStore)
+open import Once.LinCore.VCode.Emit.PushedStack fmt {FS} using (module VStack)
 open import Once.LinCore.VCode.Emit.Straight {FS} using (runS)
 open import Once.CCC.Codegen.FlatStepLemmas using (module FlatStepsAPI)
 open import Once.Adequacy.FlatEvents using (module FlatEventTrace)
@@ -63,7 +64,8 @@ open FlatEventTrace {FS} using (chain-ctrls)
 open FlatMachine {FS} using (FlatState)
 
 module AssembleLitJ (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → ℕ) (VP : List (VFun ℕ)) (k : ℕ) (ro : RegOps) (H : Once.Spec.Name.CanonicalName → ℕ) (image : AbstractTrace) where
-  open Assemble ldConst fr VP k ro H image using (Live; module Live; Rel; lift; past₂; after; module CJ; module CE; LitC)
+  open Assemble ldConst fr VP k ro H image using (Live; module Live; Rel; lift; past₂; after; module CJ; module CE; LitC; lit-src; kept0-run)
+  open VStack ldConst using (Keep0; run-k0)
   open AssembleOp ldConst fr VP k ro H image using (module CRS; module CFz; rk-by)
   open RunFrames ldConst fr VP k ro H image using (frames-run)
   open Step {FS} {ℕ} Data.Nat._≟_ ldConst using (Mem; module Mem; Env; set; run; opRun)
@@ -95,6 +97,11 @@ module AssembleLitJ (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun �
     m₁ = run (ldConst {int} (+ n)) m
     e₁ = set e d (CFz.litW P n)
     D  = CJ.Run.D {P} Rn
+
+    -- (plan 0.159 arm 2) the literal's load writes no stack cell
+    k0 : Keep0 m m₁
+    k0 = run-k0 (ldConst {int} (+ n)) m (subst Free (sym (proj₂ (lit-src lc (+ n)))) (λ _ _ → tt))
+                (subst (FreeB 0) (sym (proj₂ (lit-src lc (+ n)))) (λ _ _ → tt))
 
     -- the SigOp's operands defined at the literal's state: `d` just set, the rest before
     dfA : ∀ x → memN x as ≡ true → Σ (StoredValue FS) λ w′ → e₁ x ≡ just w′
@@ -131,9 +138,12 @@ module AssembleLitJ (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun �
           Fr = CRS.vopR-allM P {Free} (λ _ _ _ _ → tt) (λ _ _ _ _ _ → tt) mf s as r c₀ ars (λ _ _ → tt) oe
           FB : All (FreeB (FunP.B P)) (t c₀ ars)
           FB = CRS.vopR-allM P {FreeB (FunP.B P)} (λ _ _ _ _ → tt) (λ _ _ _ _ _ → tt) mf s as r c₀ ars (λ _ _ → ne-B (FunP.B P) (FunP.col P r)) oe
+          NP : All NoPtrStore (t c₀ ars)
+          NP = CRS.vopR-allM P {NoPtrStore} (λ _ _ → tt) (λ _ _ _ → tt) mf s as r c₀ ars tt oe
           blT : All (FunP.Bl P) (t c₀ ars)
           blT = ++⁻ˡ (t c₀ ars) (subst (All (FunP.Bl P)) (cong proj₁ (E (FunP.ps P) (CJ.Run.nx {P} Rn) (CJ.Run.lab {P} Rn))) (CJ.Run.bel {P} Rn))
           frames′ = frames-run (t c₀ ars) Kp blT (free-run (t c₀ ars) Fr fs) (freeB-run (FunP.B P) (t c₀ ars) FB fs) (Live.frames L)
           R  = proj₂ (proj₂ (proj₂ (proj₂ (proj₂ C))))
       in X , proj₁ C , proj₁ (proj₂ C) , proj₁ (proj₂ (proj₂ C)) , proj₁ (proj₂ (proj₂ (proj₂ C))) , proj₁ (proj₂ (proj₂ (proj₂ (proj₂ C))))
          , lift L (inj₁ R) frames′ refl (past₂ P {bl} {vlit {b = int} d (+ n)} {vop s as (r ∷ [])} {frm = frm} {e} {m} (proj₁ (Live.place L)) (proj₂ (Live.place L)) (after P (just (vop s as (r ∷ []))) (λ _ _ _ → refl) c′))
+             (kept0-run {σ′ = vstate frm bl c′ (set e₁ r (RegAns.rAns ldConst s ws)) m₁ st} L (t c₀ ars) Kp NP blT k0)

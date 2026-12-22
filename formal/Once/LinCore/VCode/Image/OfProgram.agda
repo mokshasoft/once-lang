@@ -22,7 +22,7 @@ open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl)
 module Once.LinCore.VCode.Image.OfProgram (o : CanonicalName) (FS : FrameSemantics) (slot-size : ℕ)
                               (word-eq : FrameSemantics.frame-word FS ≡ slot-size) (bw : Base → ℕ) where
 
-open import Data.Bool.Base using (Bool; true; false; _∧_)
+open import Data.Bool.Base using (Bool; true; false; _∧_; _∨_)
 open import Data.Empty using (⊥; ⊥-elim)
 open import Data.List.Base using (List; []; _∷_)
 open import Data.List.Membership.Propositional using (_∈_)
@@ -43,12 +43,12 @@ open import Once.CCC.Machine.AllocTo using (AllocTo)
 open import Once.CCC.Machine.Flat using (module FlatMachine)
 open import Once.CCC.Machine.SMCore using (AbstractInstr; AbstractTrace; RegOps; instr-load; instr-store; instr-sigop; s-word; p-rec; instr-list; CmpFit)
 open import Once.SigOp.Info using (SigOpInfo)
-open import Once.CCC.Machine.FrameFree using (CoveredI)
+open import Once.CCC.Machine.FrameFree using (CoveredI; RoomL)
 open import Once.LinCore.Apex.ImageInterface using (shaped)
 open import Once.LinCore.Core.FlatTypes using (Lit)
 open import Once.LinCore.Core.Syntax (fs-numerics FS) using (Sig; sig; module Sig)
 open import Once.LinCore.Image.Universe (fs-numerics FS) bw using (Univ; module Univ)
-open import Once.LinCore.Lower (fs-numerics FS) bw using (nameOf; tl; cmpOf; opSig)
+open import Once.LinCore.Lower (fs-numerics FS) bw using (nameOf; tl; cmpOf; opSig; EntName; Fam; nameF)
 open import Once.LinCore.VCode.Syntax (fs-numerics FS)
 open import Once.LinCore.VCode.Check.Soundness (fs-numerics FS) using (lookupF; callOK; targetsF; allI; allIF)
 import Once.LinCore.VCode.Check.Program
@@ -110,11 +110,12 @@ private
 
 module P (ldConst : ∀ {b} → Lit b → AbstractInstr) (ld : LdC ldConst) (k : ℕ) (ro : RegOps) (H : CanonicalName → ℕ) (free : EntryId → Bool)
          (N : ℕ) (mainF : VFun ℕ) (VP : List (VFun ℕ))
-         (ok : Once.LinCore.VCode.Check.Program.P.ProgOK (fs-numerics FS) (fs-ffi FS) bw {FS} ldConst k ro H free N mainF VP) where
+         (ok : Once.LinCore.VCode.Check.Program.P.ProgOK (fs-numerics FS) (fs-ffi FS) bw {FS} ldConst k ro H free N mainF VP
+                (Once.LinCore.VCode.Check.Program.P.cvP (fs-numerics FS) (fs-ffi FS) bw {FS} ldConst k ro H free N mainF VP)) where
   open Once.LinCore.VCode.Check.Program.P (fs-numerics FS) (fs-ffi FS) bw {FS} ldConst k ro H free N mainF VP
-    using (FunIs; module FunIs; module ProgOK)
+    using (FunIs; module FunIs; module ProgOK; cvP; cvPush)
   open ProgOK ok
-  open Once.LinCore.VCode.Emit.Vop.VopShape (fs-numerics FS) {FS} ldConst using (vopI)
+  open Once.LinCore.VCode.Emit.Vop.VopShape (fs-numerics FS) {FS} ldConst using (vopI; vopP; vopI⇒vopP)
   private
     module EM = Once.LinCore.VCode.Image.Emitted.Em o FS slot-size word-eq ldConst ld k ro H free
     module FL = Once.LinCore.VCode.Image.FreeLeaves.F (fs-numerics FS) (fs-ffi FS) bw {FS} ldConst ld k ro H free
@@ -131,7 +132,7 @@ module P (ldConst : ∀ {b} → Lit b → AbstractInstr) (ld : LdC ldConst) (k :
   image-shaped = progC-tail mainF VP
 
   private
-    vf : ∀ {g} → FunIs g → EM.VFacts VP g
+    vf : ∀ {g} → FunIs cvP g → EM.VFacts VP g
     vf i = record { targets = FunIs.targets i ; calls = FunIs.calls i ; mades = FunIs.mades i }
 
     vfs : All (EM.VFacts VP) VP
@@ -139,10 +140,24 @@ module P (ldConst : ∀ {b} → Lit b → AbstractInstr) (ld : LdC ldConst) (k :
     tgs : All (λ g → targetsF g ≡ true) VP
     tgs = Data.List.Relation.Unary.All.map FunIs.targets funs-are
 
-    covered : ∀ {g} → FunIs g → AllF (λ i → vopI i ≡ true) g
-    covered {g} i = allF-of vopI g (FunIs.covered i)
+    -- (plan 0.159 arm 2) of a function in the push mode, its other half
+    push-part : ∀ {a x} → a ≡ false → (a ∨ x) ≡ true → x ≡ true
+    push-part refl c = c
 
-    -- an instruction the proofs cover neither pushes nor pops
+    push-vop : ∀ g → cvPush g ≡ true → allIF vopP g ≡ true
+    push-vop g c = ∧-l {allIF vopP g} (∧-r {Once.LinCore.VCode.Compile.Emit.EmitAt.bareAt (fs-numerics FS) ldConst k ro H g} (∧-r {free (VFun.name g)} c))
+
+    push-free : ∀ g → cvPush g ≡ true → free (VFun.name g) ≡ true
+    push-free g c = ∧-l {free (VFun.name g)} c
+
+    cov-at : ∀ g x → allIF vopI g ≡ x → cvP g ≡ true → AllF (λ i → vopP i ≡ true) g
+    cov-at g true  e c = allF-map (λ j q → vopI⇒vopP j q) g (allF-of vopI g e)
+    cov-at g false e c = allF-of vopP g (push-vop g (push-part e c))
+
+    covered : ∀ {g} → FunIs cvP g → AllF (λ i → vopP i ≡ true) g
+    covered {g} i = cov-at g (allIF vopI g) refl (FunIs.covered i)
+
+    -- an instruction today's cover holds neither pushes nor pops
     no-stack : ∀ i → vopI i ≡ true → StackI i ≡ true → ⊥
     no-stack (vpush _)        () _
     no-stack (vpop _)         () _
@@ -150,9 +165,9 @@ module P (ldConst : ∀ {b} → Lit b → AbstractInstr) (ld : LdC ldConst) (k :
     no-stack (vkeep _)        () _
     no-stack (vcallt _ _ _)   () _
 
-  -- ★ it pushes no word and holds no free list: its instructions are the covered ones
+  -- ★ it holds no free list, and pushes only in the push mode: its instructions are the covered ones
   private
-    cv-of : ∀ {i} → PForm ro (λ j → vopI j ≡ true) i → CoveredI i
+    cv-of : ∀ {i} → PForm ro (λ j → vopP j ≡ true) i → CoveredI i
     cv-of (x-b (x-s (x-plain (p-lreg _ _))))            = tt
     cv-of (x-b (x-s (x-plain (p-lslot _ _))))           = tt
     cv-of (x-b (x-s (x-plain (p-lat _ _ _))))           = tt
@@ -170,14 +185,14 @@ module P (ldConst : ∀ {b} → Lit b → AbstractInstr) (ld : LdC ldConst) (k :
     cv-of (x-b (x-s (x-chain _ _ _)))                       = tt
     cv-of (x-b (x-s (x-sig _)))                         = tt
     cv-of (x-b (x-s (x-fn _)))                          = tt
-    cv-of (x-b (x-s (x-top ())))
+    cv-of (x-b (x-s (x-top _)))                        = tt
     cv-of (x-b (x-s (x-clos _)))                        = tt
     cv-of (x-b (x-s (x-list () (lo-take _ _ _))))
     cv-of (x-b (x-s (x-list () (lo-give _ _ _))))
     cv-of (x-b (x-s (x-list () (lo-bump _ _ _))))
     cv-of (x-b (x-s (x-list () (lo-bumpt _ _ _))))
     cv-of (x-b (x-s (x-list () lo-fits)))
-    cv-of (x-b (x-s (x-list () (lo-room _))))
+    cv-of (x-b (x-s (x-list _ (lo-room _))))           = tt
     cv-of (x-b (x-jmp _))                               = tt
     cv-of (x-b (x-br _ _ _))                            = tt
     cv-of (x-b (x-ret _))                               = tt
@@ -186,23 +201,23 @@ module P (ldConst : ∀ {b} → Lit b → AbstractInstr) (ld : LdC ldConst) (k :
     cv-of (x-ent _ _)                                   = tt
     cv-of (x-b (x-s (x-stack () (so-push _ _))))
     cv-of (x-b (x-s (x-stack () (so-pushz _ _ _))))
-    cv-of (x-b (x-s (x-stack () (so-keep _ _))))
-    cv-of (x-b (x-s (x-stack () (so-pop _ _))))
+    cv-of (x-b (x-s (x-stack _ (so-keep _ _))))        = tt
+    cv-of (x-b (x-s (x-stack _ (so-pop _ _))))         = tt
 
     img-covered : All CoveredI image
     img-covered = tt ∷ Data.List.Relation.Unary.All.map cv-of
                     (progF mainF VP (covered main-is) (Data.List.Relation.Unary.All.map covered funs-are))
 
-    -- no emitted instruction is a list op (the image holds `instr-free-chain`; its `l-link` comes at the expansion)
-    pf-list : ∀ {o} → PForm ro (λ j → vopI j ≡ true) (instr-list o) → ⊥
+    -- an emitted list op is a room ask (the image holds `instr-free-chain`; its `l-link` comes at the expansion)
+    pf-list : ∀ {o} → PForm ro (λ j → vopP j ≡ true) (instr-list o) → RoomL o
     pf-list (x-b (x-s (x-list () (lo-take _ _ _))))
     pf-list (x-b (x-s (x-list () (lo-give _ _ _))))
     pf-list (x-b (x-s (x-list () (lo-bump _ _ _))))
     pf-list (x-b (x-s (x-list () (lo-bumpt _ _ _))))
     pf-list (x-b (x-s (x-list () lo-fits)))
-    pf-list (x-b (x-s (x-list () (lo-room _))))
+    pf-list (x-b (x-s (x-list _ (lo-room _)))) = tt
 
-    img-nolist : All (λ i → ∀ o → i ≡ instr-list o → ⊥) image
+    img-nolist : All (λ i → ∀ o → i ≡ instr-list o → RoomL o) image
     img-nolist = (λ _ ()) ∷ Data.List.Relation.Unary.All.map (λ { pf o refl → pf-list pf })
                    (progF mainF VP (covered main-is) (Data.List.Relation.Unary.All.map covered funs-are))
 
@@ -217,8 +232,12 @@ module P (ldConst : ∀ {b} → Lit b → AbstractInstr) (ld : LdC ldConst) (k :
       img-covered
       (vf main-is) vfs
     where
-      stackless : ∀ {g} → FunIs g → FL.StackFree g
-      stackless {g} i = allF-map (λ j c e → ⊥-elim (no-stack j c e)) g (covered i)
+      stack-at : ∀ g x → allIF vopI g ≡ x → cvP g ≡ true → FL.StackFree g
+      stack-at g true  e c = allF-map (λ j q s → ⊥-elim (no-stack j q s)) g (allF-of vopI g e)
+      stack-at g false e c = allF-map (λ j q s → push-free g (push-part e c)) g (allF-of vopP g (push-vop g (push-part e c)))
+
+      stackless : ∀ {g} → FunIs cvP g → FL.StackFree g
+      stackless {g} i = stack-at g (allIF vopI g) refl (FunIs.covered i)
 
   -- ★ no record word (any emitted program)
   no-lrec : ∀ p w r → fetch image p ≡ just (instr-load (s-word (p-rec w)) r) → ⊥
@@ -235,9 +254,9 @@ module P (ldConst : ∀ {b} → Lit b → AbstractInstr) (ld : LdC ldConst) (k :
   core-fit : ∀ {m} → (RegOps.mem-opnd ro ≡ true → m ≡ true) → (RegOps.imm-opnd ro ≡ true → m ≡ true) → All (CmpFit m) image
   core-fit mo im = EE.em-fit (mo , im) mainF VP
 
-  -- ★ no loop of it holds a free list
-  no-list : ∀ p l → fetch image p ≡ just (instr-list l) → ⊥
-  no-list p l e = fetch-All {λ i → ∀ o → i ≡ instr-list o → ⊥} {image} {p} img-nolist e l refl
+  -- ★ no loop of it holds a free list: its one list op is a push's room ask (`RoomL`)
+  no-list : ∀ p l → fetch image p ≡ just (instr-list l) → RoomL l
+  no-list p l e = fetch-All {λ i → ∀ o → i ≡ instr-list o → RoomL o} {image} {p} img-nolist e l refl
 
   ----------------------------------------------------------------------
   -- ★★ given its ops: the op calls, the symbols
@@ -324,7 +343,7 @@ module P (ldConst : ∀ {b} → Lit b → AbstractInstr) (ld : LdC ldConst) (k :
         found′ q e = subst (λ im → Σ ℕ λ j → find-entry im q ≡ just j) (progC-tail mainF VP) (EE.found mainF VP q e)
 
         NameOK : EntryId → Set
-        NameOK e = Σ ℕ λ j → e ≡ e-fn (nameOf j) ⊎ e ≡ e-thunk (tl j)
+        NameOK = EntName
 
         names : All (λ g → NameOK (VFun.name g)) VP
         names = Data.List.Relation.Unary.All.map (λ (i , _ , q) → i , q) funs-named
@@ -333,15 +352,15 @@ module P (ldConst : ∀ {b} → Lit b → AbstractInstr) (ld : LdC ldConst) (k :
         At : VIns ℕ → Set
         At i = Known VP i × OpIn U i
 
-        atF : ∀ {g} → FunIs g → AllF (OpIn U) g → AllF At g
+        atF : ∀ {g} → FunIs cvP g → AllF (OpIn U) g → AllF At g
         atF {g} i q = allF-zip g (knownF VP g (FunIs.mades i) (FunIs.calls i)) q
 
-        atFs : ∀ {gs} → All FunIs gs → All (AllF (OpIn U)) gs → All (AllF At) gs
+        atFs : ∀ {gs} → All (FunIs cvP) gs → All (AllF (OpIn U)) gs → All (AllF At) gs
         atFs []       []       = []
         atFs (i ∷ is) (q ∷ qs) = atF i q ∷ atFs is qs
 
-        fn-name : ∀ {f} → NameOK (e-fn f) → Σ ℕ λ j → f ≡ nameOf j
-        fn-name (j , inj₁ refl) = j , refl
+        fn-name : ∀ {f} → NameOK (e-fn f) → Σ Fam λ φ → Σ ℕ λ j → f ≡ nameF φ j
+        fn-name (j , inj₁ (φ , refl)) = φ , j , refl
         fn-name (j , inj₂ ())
 
         call-found : ∀ f as rs → callOK VP f as rs ≡ true → Σ (VFun ℕ) λ F → lookupF VP (e-fn f) ≡ just F
@@ -350,7 +369,8 @@ module P (ldConst : ∀ {b} → Lit b → AbstractInstr) (ld : LdC ldConst) (k :
             go : ∀ m → lookupF VP (e-fn f) ≡ m → Data.Maybe.Base.maybe′ _ false m ≡ true → Σ (VFun ℕ) λ F → lookupF VP (e-fn f) ≡ just F
             go (just F) q _ = F , q
 
-        callRef : ∀ f as rs → callOK VP f as rs ≡ true → (Σ ℕ λ j → f ≡ nameOf j) × Σ ℕ (λ j → find-entry I.image (e-fn f) ≡ just j)
+        callRef : ∀ f as rs → callOK VP f as rs ≡ true
+                → (Σ Fam λ φ → Σ ℕ λ j → f ≡ nameF φ j) × Σ ℕ (λ j → find-entry I.image (e-fn f) ≡ just j)
         callRef f as rs e =
           let (F , q) = call-found f as rs e
           in fn-name (lookup-named {NameOK} VP (e-fn f) q names) , found′ (e-fn f) q

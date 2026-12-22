@@ -33,7 +33,7 @@ module Once.LinCore.LabelsI
   (bw : Base → ℕ)
   where
 
-open import Once.LinCore.Lower fmt bw using (nameOf; jl)
+open import Once.LinCore.Lower fmt bw using (nameOf; jl; Fam; fam-b; fam-r; famC; nameF)
 
 ------------------------------------------------------------------------
 -- 1. NAMES ARE INJECTIVE.
@@ -45,14 +45,31 @@ private
   part₂ (canonical (_ ∷ []))      = ""
   part₂ (canonical (_ ∷ s ∷ _))   = s
 
-opaque
-  unfolding nameOf
+  famC-inj : ∀ {φ ψ} → famC φ ≡ famC ψ → φ ≡ ψ
+  famC-inj {fam-b} {fam-b} _ = refl
+  famC-inj {fam-r} {fam-r} _ = refl
+  famC-inj {fam-b} {fam-r} ()
+  famC-inj {fam-r} {fam-b} ()
 
-  nameOf-inj : ∀ {i j} → nameOf i ≡ nameOf j → i ≡ j
-  nameOf-inj {i} {j} e = charsInBase-injective 10 i j (cong tail′ (primStringFromListInjective ('b' ∷ charsInBase 10 i) ('b' ∷ charsInBase 10 j) (cong part₂ e)))
-    where tail′ : List Char → List Char
-          tail′ []       = []
-          tail′ (_ ∷ cs) = cs
+  head′ : List Char → Char
+  head′ []      = 'x'
+  head′ (c ∷ _) = c
+
+  tail′ : List Char → List Char
+  tail′ []       = []
+  tail′ (_ ∷ cs) = cs
+
+opaque
+  unfolding nameF
+
+  -- (plan 0.159 arm 2 B) a name is its family and its index
+  nameF-inj : ∀ {φ ψ i j} → nameF φ i ≡ nameF ψ j → φ ≡ ψ × i ≡ j
+  nameF-inj {φ} {ψ} {i} {j} e = famC-inj (cong head′ l) , charsInBase-injective 10 i j (cong tail′ l)
+    where l : famC φ ∷ charsInBase 10 i ≡ famC ψ ∷ charsInBase 10 j
+          l = primStringFromListInjective (famC φ ∷ charsInBase 10 i) (famC ψ ∷ charsInBase 10 j) (cong part₂ e)
+
+nameOf-inj : ∀ {i j} → nameOf i ≡ nameOf j → i ≡ j
+nameOf-inj e = Data.Product.Base.proj₂ (nameF-inj e)
 
 jl-inj : ∀ {j j′ m m′} → jl j m ≡ jl j′ m′ → j ≡ j′ × m ≡ m′
 jl-inj e = nameOf-inj (cong LabelId.owner e) , suc-injective (cong LabelId.idx e)
@@ -62,11 +79,12 @@ jl-inj e = nameOf-inj (cong LabelId.owner e) , suc-injective (cong LabelId.idx e
 -- `Emit.labOf` at `e-thunk (tl j)`; a null-nil list's copy and free trampolines branch).
 ------------------------------------------------------------------------
 
+-- (plan 0.159 arm 2 B: a function of either family's, `Lower.nameF`; `jl j k` is the block family's)
 data ImgLab : LabelId → Set where
-  i-jl : ∀ j k → ImgLab (jl j k)
-  i-tr : ∀ j k → ImgLab (mkLabelId (nameOf j) (0 ∷ []) (suc k))
+  i-jl : ∀ φ j k → ImgLab (mkLabelId (nameF φ j) [] (suc k))
+  i-tr : ∀ φ j k → ImgLab (mkLabelId (nameF φ j) (0 ∷ []) (suc k))
 
--- either is owned by a block's name
-img-owner : ∀ {l} → ImgLab l → Σ ℕ λ j → LabelId.owner l ≡ nameOf j
-img-owner (i-jl j k) = j , refl
-img-owner (i-tr j k) = j , refl
+-- either is owned by a function's name
+img-owner : ∀ {l} → ImgLab l → Σ (Fam × ℕ) λ q → LabelId.owner l ≡ nameF (Data.Product.Base.proj₁ q) (Data.Product.Base.proj₂ q)
+img-owner (i-jl φ j k) = (φ , j) , refl
+img-owner (i-tr φ j k) = (φ , j) , refl

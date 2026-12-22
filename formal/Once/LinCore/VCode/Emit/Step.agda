@@ -68,6 +68,7 @@ open import Once.SigOp.Info using (module SigOpInfo)
 import Once.LinCore.VCode.Emit.RegisterResidue
 open import Once.LinCore.VCode.Emit.Assemble fmt using (gets-total; module Assemble)
 open import Once.LinCore.VCode.Emit.AssembleWords fmt using (module AssembleSt; module AssembleOp)
+open import Once.LinCore.VCode.Emit.AssemblePush fmt using (module AssemblePush)
 open import Once.LinCore.VCode.Emit.AssembleCtrl fmt using (module AssembleJmp; module AssembleBrt; module AssembleRet; module AssembleCall)
 open import Once.LinCore.VCode.Emit.SuspendedCallers fmt using (module Calls)
 open import Once.LinCore.VCode.Emit.Stop fmt using (module Stopped)
@@ -92,11 +93,12 @@ module Steps {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInst
   open Rel {FS} ldConst using (module MemRel)
   open Assemble {FS} ldConst fr VP k ro H image
   open AssembleSt {FS} ldConst fr VP k ro H image using (step-vst)
+  open AssemblePush {FS} ldConst fr VP k ro H image using (step-vkeep; step-vpop)
   open AssembleOp {FS} ldConst fr VP k ro H image using (step-vop; step-vopR; step-fused; module CVS; module CFz; module CL; module CRX)
   open AssembleJmp {FS} ldConst fr VP k ro H image using (step-jmp; module CJm)
   open AssembleBrt {FS} ldConst fr VP k ro H image using (step-brt; step-leave; module CBK)
   open AssembleRet {FS} ldConst fr VP k ro H image using (step-ret)
-  open AssembleCall {FS} ldConst fr VP k ro H image using (step-vcall; step-vcallc; Cross; module CC)
+  open AssembleCall {FS} ldConst fr VP k ro H image using (step-vcall; step-vcallc; step-vcallt; Cross; module CC)
   open Once.LinCore.VCode.Emit.Segment.Segments fmt ans bw {FS} ldConst fr VP k ro H image I
     using (HypI; Hyp; ArmSeg; codeB; tgtB; tgtQ; armOf; brtLab; insB; posB; callB)
   open Once.LinCore.VCode.Emit.Fusions.Fused fmt ans bw {FS} ldConst fr VP k ro H image I using (unseq)
@@ -186,8 +188,8 @@ module Steps {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInst
       go true  rg = vopKR P s as rs _ rg refl
 
   -- (D608) the instruction's shape, checked: covered by this simulation, a vop shaped by its kinds
-  insOK : ∀ {i c frm bl e m st fs} (L : Live (vstate frm bl (i ⨾ c) e m st) fs) → Once.LinCore.VCode.Emit.Vop.VopShape.vopI fmt {FS} ldConst i ≡ true
-  insOK L = Once.LinCore.VCode.Check.Soundness.allI-at fmt (Once.LinCore.VCode.Emit.Vop.VopShape.vopI fmt {FS} ldConst) (FunP.fn (Live.P L)) (proj₂ (Live.place L)) (FunP.vopT (Live.P L))
+  insOK : ∀ {i c frm bl e m st fs} (L : Live (vstate frm bl (i ⨾ c) e m st) fs) → Once.LinCore.VCode.Emit.Vop.VopShape.vopP fmt {FS} ldConst i ≡ true
+  insOK L = Once.LinCore.VCode.Check.Soundness.allI-at fmt (Once.LinCore.VCode.Emit.Vop.VopShape.vopP fmt {FS} ldConst) (FunP.fn (Live.P L)) (proj₂ (Live.place L)) (FunP.vopT (Live.P L))
 
   vopGo : ∀ {s as rs c frm bl e m st fs} (L : Live (vstate frm bl (vop s as rs ⨾ c) e m st) fs) → VopK (Live.P L) s as rs
         → HypI (Live.P L) (vop s as rs) c e m fs → CFu.seqI (Live.P L) (vop s as rs) c ≡ true → Out (vstate frm bl (vop s as rs ⨾ c) e m st) fs
@@ -216,7 +218,7 @@ module Steps {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInst
       syn {i} {c} L sy nnz sq z = let r = step-syn lc L sy nnz sq (AB.own-ins (Live.P L) i c sq) in wrap0 L z (proj₁ (proj₂ r)) (proj₂ (proj₂ (proj₂ r)))
 
     -- (D652) an instruction whose code is its own
-    stepIns : ∀ i {c frm bl e m st fs} (L : Live (vstate frm bl (i ⨾ c) e m st) fs) → Once.LinCore.VCode.Emit.Vop.VopShape.vopI fmt {FS} ldConst i ≡ true → HypI (Live.P L) i c e m fs
+    stepIns : ∀ i {c frm bl e m st fs} (L : Live (vstate frm bl (i ⨾ c) e m st) fs) → Once.LinCore.VCode.Emit.Vop.VopShape.vopP fmt {FS} ldConst i ≡ true → HypI (Live.P L) i c e m fs
             → CFu.seqI (Live.P L) i c ≡ true → Out (vstate frm bl (i ⨾ c) e m st) fs
     stepIns (vmov d s)    L _ _ q = syn L (CF.s-mov {Live.P L} d s) (λ _ _ ()) q refl
     stepIns (vld d p j)   L _ _ q = syn L (CF.s-ld {Live.P L} d p j) (λ _ _ ()) q refl
@@ -235,15 +237,15 @@ module Steps {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInst
     stepIns (vcallc x w as rs) L _ (hl , ℓ , ex , w1 , cw , ib , ce) q =
       wrap1 L refl (step-vcallc L ex w1 cw ib (callB L as rs refl) (FunP.crossCc (Live.P L) {ℓ = ℓ} (proj₂ (Live.place L))) ce)
     stepIns (vpush _) L ()
-    stepIns (vpop _) L ()
+    stepIns (vpop d) L _ _ q = let r = step-vpop L q in wrap0 L refl (proj₁ (proj₂ r)) (proj₂ (proj₂ r))
     stepIns (vpushz _ _) L ()
-    stepIns (vkeep _) L ()
-    stepIns (vcallt _ _ _) L ()
+    stepIns (vkeep s) L _ _ q = let r = step-vkeep L q in wrap0 L refl (proj₁ (proj₂ r)) (proj₂ (proj₂ r))
+    stepIns (vcallt f as rs) L _ ce q = let r = step-vcallt L (callB L as rs refl) ce in wrap0 L refl (proj₁ (proj₂ (proj₂ r))) (proj₁ (proj₂ (proj₂ (proj₂ r))))
     stepIns (vtake _ _) L ()
     stepIns (vgive _ _) L ()
     stepIns (vbump _ _) L ()
     stepIns (vbumpt _ _) L ()
-    stepIns (vroom _) L ()
+    stepIns (vroom n) L _ _ q = let r = step-vroom L q in wrap0 L refl (proj₁ (proj₂ r)) (proj₂ (proj₂ (proj₂ r)))
     stepIns vfits L ()
 
     -- ★ a running state's step, its case's assumptions given (D652: a fused load and SigOp, their segment)

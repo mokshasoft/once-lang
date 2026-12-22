@@ -71,6 +71,8 @@ Below h (instr-reg-op (r-sigop _ _ d)) = RBelow h d
 Below h (instr-list (l-take d _))    = RBelow h d
 Below h (instr-list (l-bump d _))    = RBelow h d
 Below h (instr-list (l-bumpt d _))   = RBelow h d
+-- (plan 0.159 arm 2) a pop writes its register
+Below h (instr-ctrl (c-pop d))       = RBelow h d
 {-# CATCHALL #-}
 Below h _                            = ⊤
 
@@ -262,6 +264,7 @@ module Bounded (H : CanonicalName → ℕ) (k : ℕ) where
   -- whom the instruction calls is within the bound
   CallsIn : ℕ → AbstractInstr → Set
   CallsIn h (instr-ctrl (c-call-fn g)) = H g ≤ h
+  CallsIn h (instr-ctrl (c-call-top g)) = H g ≤ h
   CallsIn h instr-call-closure         = k ≤ h
   {-# CATCHALL #-}
   CallsIn h _                          = ⊤

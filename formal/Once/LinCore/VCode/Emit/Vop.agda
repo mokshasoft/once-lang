@@ -29,10 +29,11 @@ import Data.Nat
 import Data.Nat.Properties
 import Data.Maybe
 import Data.Bool
+import Data.Bool.Properties
 import Data.Bool.ListAction
 open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; trans; cong; subst)
 open import Once.Spec.Numerics using (TargetNum)
-open import Once.CCC.Label using (EntryId)
+open import Once.CCC.Label using (EntryId; e-fn; _≡ᵇᴱ_)
 open import Once.CCC.FrameSemantics using (FrameSemantics)
 import Once.LinCore.VCode.Compile.Bounds
 open import Once.CCC.Machine.SMCore
@@ -44,10 +45,12 @@ open import Once.LinCore.VCode.Compile.Slot using (slot)
 
 module Once.LinCore.VCode.Emit.Vop (fmt : TargetNum) {FS : FrameSemantics} where
 
-open import Once.LinCore.VCode.Syntax fmt using (module Step; module Machine; VFun; VIns; vop; vpush; vpop; vpushz; vkeep; vcallt; vtake; vgive; vbump; vbumpt; vfits; vroom; _⨾_)
+open import Once.LinCore.VCode.Syntax fmt using (module Step; module Machine; VFun; VIns; vop; vpush; vpop; vpushz; vkeep; vcallt; vtake; vgive; vbump; vbumpt; vfits; vroom; valloc; vcall; vcallc; _⨾_)
 open import Once.LinCore.Core.Syntax fmt using (Sig; module Sig)
 import Once.LinCore.VCode.Emit.View
 import Once.LinCore.VCode.Compile.Emit
+import Once.LinCore.VCode.Check.Soundness
+import Once.Spec.Name
 open import Once.LinCore.VCode.Emit.Straight {FS} using (runS; runS-++)
 open import Once.LinCore.VCode.Emit.Lit fmt {FS} using (module Rel)
 open import Once.LinCore.VCode.Emit.Op fmt {FS} using (module OpStep; module Kinds)
@@ -109,6 +112,34 @@ module VopShape (ldConst : ∀ {b} → Lit b → AbstractInstr) where
   vopI (vroom n)         = false
   {-# CATCHALL #-}
   vopI i             = true
+
+  -- (plan 0.159 arm 2, the push mode) … and in a free function with every name in a register and no frame of its own
+  -- (`Compile.Emit.EmitAt.Prog.bare`): a word kept and popped, the room asked (tree-general's recursion)
+  vopS : VIns ℕ → Bool
+  vopS (vkeep s) = true
+  vopS (vpop d)  = true
+  vopS (vroom n) = true
+  -- (plan 0.159 C2) …and called, its own recursion's top call (`c-call-top`: the callee asks its own room)
+  vopS (vcallt f as rs) = true
+  {-# CATCHALL #-}
+  vopS i         = false
+
+  vopP : VIns ℕ → Bool
+  vopP i = vopS i Data.Bool.∨ vopI i
+
+  -- (D833, plan 0.159 C2) …and reading no limit: the push mode checks its room against the frontier (`top-room`), so
+  -- its words may lie below the limit `L`; nothing it runs may read `L` meanwhile: no cell allocated (a cell's room
+  -- check reads it), no call but its own top call (another function may allocate)
+  pushOK : EntryId → VIns ℕ → Bool
+  pushOK n (valloc d j)       = false
+  pushOK n (vcall f as rs)    = false
+  pushOK n (vcallc x w as rs) = false
+  pushOK n (vcallt f as rs)   = e-fn f ≡ᵇᴱ n
+  {-# CATCHALL #-}
+  pushOK n i                  = true
+
+  vopI⇒vopP : ∀ i → vopI i ≡ true → vopP i ≡ true
+  vopI⇒vopP i e = trans (cong (vopS i Data.Bool.∨_) e) (Data.Bool.Properties.∨-zeroʳ (vopS i))
 
 module VopStep (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : RegOps) (B : ℕ) (owner : EntryId) (fb : ℕ) (col : ℕ → ℕ) (us : List ℕ) where
   module V = Step {FS} {ℕ} Data.Nat._≟_ ldConst
@@ -400,7 +431,7 @@ module JointVop (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ �
   open Step {FS} {ℕ} Data.Nat._≟_ ldConst using (Mem; Env; gets)
   open Machine {FS} {ℕ} Data.Nat._≟_ ldConst fr using (VState; vstate; stepS)
   open Joint ldConst fr VP k ro B owner fb col us LI Pm ps nb image FR Bl gpfit slfit
-    using (Run; module Run; fits; steps-core; DefsFacts; straight-flat; step-eq; vm-runs; Ends; bel-hd)
+    using (Run; module Run; fits; steps-core; DefsFacts; straight-flat; step-eq; vm-runs; Ends; bel-hd; slots-ᵇ)
   open Once.LinCore.VCode.Emit.View.View fmt ldConst k ro owner B fb col us using (seqI)
   open VopStep ldConst k ro B owner fb col us using (ArgOK; AnsOK; AnsEx; WordOK; vop-step; vop-env; vop-dn; vop-hns)
   private
@@ -469,7 +500,7 @@ module JointVop (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ �
       D = defs-sep i c rs refl refl (Run.apartC Rn)
       Fr : Frame fs
       Fr = record { fit = fits fs (Run.slots Rn)
-                  ; bf = λ j′ lt → subst (λ z → (j′ <ᵇ z) ≡ true) (sym (Run.slots Rn))
+                  ; bf = λ j′ lt → slots-ᵇ (Run.slots Rn) j′
                                      (vop-bf s as rs c frm bl e m st fs rg Rn sq j′ lt) }
       uses : ∀ n → memN n as ≡ true → memN n (proj₁ (walk (i ⨾ c))) ≡ true
       uses n mn = mem-unionˡ n as (minusN (proj₁ (walk c)) rs) mn
@@ -485,3 +516,16 @@ module JointVop (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ �
                      proj₂ (vop-step s as rs e m fs {ws} {proj₁ (walk (i ⨾ c))} {proj₁ (walk c)} rg g (Run.rel Rn) (Run.runs Rn) Fr nsE uses le aok nok ex wd
                               (Run.names Rn) (record { live = defs-live i c rs refl ; sepO = proj₁ D ; sepD = proj₁ (proj₂ D) ; kept = xc })) hv
         ; h-hns  = λ nsE H → vop-hns s as rs e m g H }
+
+-- ★ (plan 0.159 arm 2) what the emission's proofs read of a function the check covers: its instructions the push
+-- mode's shape (`vopP`), and when one is a push instruction (`vopI` fails), the emission's bare function (no frame,
+-- `EmitAt.Prog.frOf` 0): `Check.Program.P.cvPush`'s `free ∧ bareAt`
+module PushCover (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : Data.Nat.ℕ) (ro : RegOps) (H : Once.Spec.Name.CanonicalName → Data.Nat.ℕ)
+                 (free : EntryId → Bool) where
+  open VopShape ldConst using (vopI; vopP; pushOK)
+
+  -- (the top call) …and its top calls its own (`cvPush`'s `allIF pushOK`)
+  CovF : VFun Data.Nat.ℕ → Set
+  CovF f = Once.LinCore.VCode.Check.Soundness.allIF fmt vopP f ≡ true
+         × (Once.LinCore.VCode.Check.Soundness.allIF fmt vopI f ≡ false → Once.LinCore.VCode.Compile.Emit.EmitAt.Prog.bare fmt ldConst k ro H free f ≡ true)
+         × (Once.LinCore.VCode.Check.Soundness.allIF fmt vopI f ≡ false → Once.LinCore.VCode.Check.Soundness.allIF fmt (pushOK (VFun.name f)) f ≡ true)

@@ -13,6 +13,7 @@
 -- call mode's code, room-checked, with the program's trace.
 ------------------------------------------------------------------------
 
+import Once.CCC.Machine.FrameFree
 open import Once.Spec.Name using (CanonicalName)
 open import Once.Adequacy.ArchCorrectness.Interface using (ArchSim; module ArchSim; FlatShows)
 open import Once.Target.Backend using (Backend)
@@ -84,7 +85,7 @@ module _ (C : Classes) (small : 3 + count C ≤ rec-size)
            (brr-lbl  : ∀ n r z m → fetch P n ≡ just (instr-ctrl (c-branch-reg r z m)) → ImgL m)
            (no-lrec : ∀ n k r → fetch P n ≡ just (instr-load (s-word (p-rec k)) r) → ⊥)
            (no-srec : ∀ n k r → fetch P n ≡ just (instr-store r (p-rec k)) → ⊥)
-           (no-list : ∀ n l → fetch P n ≡ just (instr-list l) → ⊥)
+           (no-list : ∀ n l → fetch P n ≡ just (instr-list l) → Once.CCC.Machine.FrameFree.RoomL l)
            where
     private
       just-inj : ∀ {X : Set} {x y : X} → just x ≡ just y → x ≡ y
@@ -199,12 +200,12 @@ module _ (C : Classes) (small : 3 + count C ≤ rec-size)
               go (w-lab _ ())
               go (w-own q′ i′ _ ft ei) = no-srec (suc q′) k r (trans ft (cong just (site-same ei (λ f ()))))
 
-      no-list′ : ∀ n l → fetch P′ n ≡ just (instr-list l) → ⊥
+      no-list′ : ∀ n l → fetch P′ n ≡ just (instr-list l) → Once.CCC.Machine.FrameFree.RoomL l
       no-list′ n l f = go (where-P′ n _ f)
-        where go : WhereP′ n (instr-list l) → ⊥
+        where go : WhereP′ n (instr-list l) → Once.CCC.Machine.FrameFree.RoomL l
               go (w-start _ ())
               go (w-jmp _ ())
-              go (w-rou j _ rf) = no (rou ks j _ rf)
+              go (w-rou j _ rf) = ⊥-elim (no (rou ks j _ rf))
                 where no : RouI ks (instr-list l) → ⊥
                       no ()
               go (w-lab _ ())

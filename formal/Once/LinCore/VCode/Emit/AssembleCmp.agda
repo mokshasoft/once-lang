@@ -41,6 +41,7 @@ open import Once.LinCore.VCode.Compile.Alloc fmt using (memN; none; module Walk)
 open import Once.LinCore.VCode.Emit.SuspendedCallers fmt {FS} using (module Calls)
 open import Once.LinCore.VCode.Emit.Assemble fmt {FS} using (module Assemble)
 open import Once.LinCore.VCode.Emit.AssembleCtrl fmt {FS} using (module AssembleJmp; module AssembleBrt)
+open import Once.LinCore.VCode.Emit.PushedStack fmt {FS} using (module VStack)
 open import Once.LinCore.VCode.Emit.CmpBranch fmt {FS} using (module JointCmpJ)
 open import Once.LinCore.VCode.Emit.BranchAny fmt {FS} using (module JointBrK)
 open import Once.LinCore.VCode.Emit.RegisterSigop fmt {FS} using (module RegAns)
@@ -52,7 +53,8 @@ open FlatMachine {FS} using (FlatState)
 
 module AssembleCmpJ (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → ℕ) (VP : List (VFun ℕ)) (k : ℕ) (ro : RegOps) (H : Once.Spec.Name.CanonicalName → ℕ) (image : AbstractTrace) where
   open Assemble ldConst fr VP k ro H image using (Live; module Live; Rel; lift; AtO; stayO; module CE; module CFu; module CJ)
-  open AssembleJmp ldConst fr VP k ro H image using (frames-kept)
+  open AssembleJmp ldConst fr VP k ro H image using (frames-kept; FKc; fkc-kept; fkc-refl; kept-×; kept-of)
+  open VStack ldConst using (Keep0; keep0-trans; nz-k0)
   open AssembleBrt ldConst fr VP k ro H image using (SF; jump-SF)
   open Step {FS} {ℕ} Data.Nat._≟_ ldConst using (Mem; module Mem; Env; gets)
   open Machine {FS} {ℕ} Data.Nat._≟_ ldConst fr using (VState; vstate; module VState; stepS; Susp)
@@ -101,7 +103,9 @@ module AssembleCmpJ (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun �
                  (oe : CE.opRegs (Live.P L) mf (CE.spillRegs (Live.P L)) as ≡ just (pre , ro-reg r ∷ x ∷ []))
                  (g : gets e as ≡ just ws) (pw : Step.pureW {FS} {ℕ} Data.Nat._≟_ ldConst s ≡ true) (X : RegD s ws)
                  (deadA : ∀ b → memN a (CW.jlive (Live.P L) (if b then l₀ else l₁) (if b then a₀ else a₁)) ≡ false)
-                 (deadT : ∀ b → memN t (CW.jlive (Live.P L) (if b then l₀ else l₁) (if b then a₀ else a₁)) ≡ false) where
+                 (deadT : ∀ b → memN t (CW.jlive (Live.P L) (if b then l₀ else l₁) (if b then a₀ else a₁)) ≡ false)
+                 -- (plan 0.159 arm 2) the relation's memory to the segment's: the stack kept
+                 (k₀ : Keep0 m₀ m) where
     P  = Live.P L
     private
       module C = CC.CmpAt P s as a t a′ t′ l₀ a₀ l₁ a₁ frm bl e m st fs mf o pre r x Rn oq co oe g pw X deadA deadT
@@ -140,8 +144,8 @@ module AssembleCmpJ (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun �
     module Res (flU : ∀ p → FlatMachine.fetch {FS} image p ≡ just (instr-ctrl (c-label (CE.lab P C.mL)))
                       → FlatMachine.find-label {FS} image (CE.lab P C.mL) ≡ just p)
                (A₀ : CBK.Arm P bl C.e₂ l₀ a₀) (A₁ : CBK.Arm P bl C.e₂ l₁ a₁) (bp : 0 < FunP.B P) where
-      J : C.Arms.Goal A₀ A₁ FrQ
-      J = C.Arms.seg A₀ A₁ flU (frames-kept P st) (Live.frames L) bp
+      J : C.Arms.Goal A₀ A₁ (λ x → FrQ x × FKc P fs x)
+      J = C.Arms.seg A₀ A₁ flU (kept-× P (frames-kept P st) (fkc-kept P fs)) (Live.frames L , fkc-refl P fs) bp
       M : ℕ
       M = proj₁ J
       fs′ : FlatState
@@ -153,11 +157,13 @@ module AssembleCmpJ (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun �
       cc : 1 ≤ chain-ctrls ch
       cc = proj₁ (proj₂ (proj₂ (proj₂ (proj₂ J))))
       FQ : FrQ fs′
-      FQ = proj₂ (proj₂ (proj₂ (proj₂ (proj₂ J))))
+      FQ = proj₁ (proj₂ (proj₂ (proj₂ (proj₂ (proj₂ J)))))
       FQ′ : Frames (FunP.B P) (keepsA P) (FunP.h P) (VState.stack (stepS VP C.σ₂)) fs′
       FQ′ = subst (λ st₀ → Frames (FunP.B P) (keepsA P) (FunP.h P) st₀ fs′) (sym (proj₂ sf)) FQ
       R : Rel (stepS VP C.σ₂) fs′
       R = lift {vstate frm bl c₀ e₀ m₀ st} {stepS VP C.σ₂} {fs} {fs′} L E FQ′ (proj₁ sf) a₃′
+            (kept-of L (proj₂ (proj₂ (proj₂ (proj₂ (proj₂ (proj₂ J)))))) 
+               (keep0-trans {m₀} {m} {VState.vmem (stepS VP C.σ₂)} k₀ (λ g → trans (cong (λ z → LocState.stackMem (Step.Mem.loc z) g 0) (jumpM A₀ A₁)) (nz-k0 C.v m g))))
       R₂ : Rel (stepS VP (stepS VP C.σ₁)) fs′
       R₂ = subst (λ σ′ → Rel (stepS VP σ′) fs′) (sym C.s₂) R
       R₃ : Rel (stepS VP (stepS VP (stepS VP C.σ))) fs′

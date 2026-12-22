@@ -534,6 +534,11 @@ module _ (C : Classes) (P : AbstractTrace) (Sz : ℕ → Set) where
              → Rel C P Sz (flat-exec-instr (instr-ctrl (c-label l)) P fs) (flat-exec-instr (instr-ctrl (c-label l)) E gs)
   step-label R l f = step-id R (instr-ctrl (c-label l)) f refl refl refl
 
+  -- (plan 0.159 arm 2) a push's room asked: the flat machine's no-op (the room is the arch's), kept by the expansion
+  step-room : ∀ {fs gs} (R : Rel C P Sz fs gs) n → fetch P (fpc fs) ≡ just (instr-list (l-room n))
+            → Rel C P Sz (flat-exec-instr (instr-list (l-room n)) P fs) (flat-exec-instr (instr-list (l-room n)) E gs)
+  step-room R n f = step-id R (instr-list (l-room n)) f refl refl refl
+
   -- a halt (and a leave) on both sides
   halt-loc : ∀ {fs gs} (R : Rel C P Sz fs gs) (lf : Bool)
            → L.LRel (ρ R) (Live (falloc fs)) (r-inj R) (record (floc fs) { halted = true ; left = lf }) (record (floc gs) { halted = true ; left = lf })

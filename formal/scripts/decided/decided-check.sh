@@ -31,7 +31,11 @@ trap restore EXIT
 git apply "$HERE/driver-report.patch" || exit 2
 (cd "$FORMAL" && make malonzo) > "${TMPDIR:-/tmp}/decided-malonzo.log" 2>&1 || { echo "decided-check: make malonzo failed" >&2; exit 2; }
 # the extracted modules the cabal file does not list (the decisions' cone), added after the last MAlonzo entry
-new=$(comm -23 <(cd compiler/src && git ls-files --others --exclude-standard MAlonzo | grep '\.hs$' | sed 's/\.hs$//; s|/|.|g' | sort) \
+# (the stdlib modules a new import needs, which `make malonzo` does not copy: only Once/*)
+(cd "$FORMAL/_build/malonzo" && find MAlonzo/Code -name '*.hs' -not -path 'MAlonzo/Code/Once/*') | while read -r m; do
+  [ -e "compiler/src/$m" ] || { mkdir -p "compiler/src/$(dirname "$m")"; cp "$FORMAL/_build/malonzo/$m" "compiler/src/$m"; }
+done
+new=$(comm -23 <(cd compiler/src && find MAlonzo/Code -name '*.hs' | sed 's/\.hs$//; s|/|.|g' | sort) \
                <(grep -oE "MAlonzo\.Code[A-Za-z0-9_.']*" compiler/once.cabal | sort -u))
 last=$(grep -n "^ *MAlonzo\.Code\." compiler/once.cabal | head -1 | cut -d: -f1)
 printf '%s\n' $new | sed 's/^/      /' | sed -i "${last}r /dev/stdin" compiler/once.cabal

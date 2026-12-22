@@ -24,7 +24,7 @@ open import Data.List.Relation.Unary.All.Properties using (++⁻ˡ; ++⁻ʳ)
 open import Data.Product.Base using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.Empty using (⊥; ⊥-elim)
 open import Data.Unit.Base using (⊤; tt)
-open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; trans; cong; cong₂; subst)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; trans; cong; cong₂; subst; subst₂)
 open import Once.CCC.FrameSemantics using (FrameSemantics)
 open import Once.CCC.Machine.SMCore
 open import Once.CCC.Machine.Flat using (module FlatMachine)
@@ -32,7 +32,7 @@ open import Data.Maybe using (Maybe; just; nothing)
 open import Data.Bool using (_∧_; _∨_)
 open import Data.Sum.Base using (_⊎_; inj₁; inj₂)
 open import Relation.Binary.PropositionalEquality.Core using (_≢_)
-open import Relation.Nullary using (yes; no)
+open import Relation.Nullary using (yes; no; Dec; does)
 import Data.Nat
 import Data.List.Properties
 import Once.LinCore.VCode.Emit.Names
@@ -46,7 +46,9 @@ open import Once.LinCore.VCode.Compile.Slot using (slot)
 
 module Once.LinCore.VCode.Emit.Joint (fmt : TargetNum) {FS : FrameSemantics} where
 
-open FlatMachine {FS} using (FlatState; module FlatState; flat-step-straight; straight-at; gate-ok; fetch; do-nz)
+open FlatMachine {FS} using (FlatState; module FlatState; flat-step-straight; straight-at; gate-ok; fetch; do-nz; by-push; by-call)
+open import Once.CCC.Machine.SavedFrames {FS} using (savedOf)
+open import Once.LinCore.VCode.Emit.Frames {FS} using (runS-saved)
 open import Once.Type using (fits-int; fits-float)
 open FlatState using (floc; falloc; fpc)
 open import Once.LinCore.VCode.Emit.Straight {FS} using (runS; runS-halted; pc-step; At; At-++ˡ; At-++ʳ; Straight; run-straight)
@@ -152,6 +154,59 @@ nz-slots (SV-Tag t)            fs = refl
 nz-slots (SV-Ptr l)            fs = refl
 nz-slots (SV-Code c)           fs = refl
 
+-- (plan 0.159 arm 2) …and the saved frames
+nz-saved : ∀ v fs → savedOf (falloc (do-nz v fs)) ≡ savedOf (falloc fs)
+nz-saved (SV-Lit fits-int n)   fs = go (Registers.out-ok (LocState.regs (floc fs)) ∧ sv-word (Registers.output (LocState.regs (floc fs))))
+  where
+    go : ∀ b → savedOf (falloc (straight-at b (instr-reg-op out-nz) fs)) ≡ savedOf (falloc fs)
+    go true  = refl
+    go false = refl
+nz-saved (SV-Lit fits-float n) fs = refl
+nz-saved (SV-Tag t)            fs = refl
+nz-saved (SV-Ptr l)            fs = refl
+nz-saved (SV-Code c)           fs = refl
+
+-- (plan 0.159 arm 2) the top frame entered by a push (`Flat.by-push`), index-based
+pushedB : FlatState → Bool
+pushedB fs = by-push (AllocState.saved-frames (falloc fs)) (AllocState.marks (falloc fs))
+
+-- a call's mark on top: not a push's
+call-unpushed : ∀ sv ms → by-call ms ≡ true → by-push sv ms ≡ false
+call-unpushed sv       []          ()
+call-unpushed sv       (false ∷ _) ()
+call-unpushed []       (true ∷ _)  _ = refl
+call-unpushed (_ ∷ _)  (true ∷ _)  _ = refl
+
+not-pushed : ∀ fs → (pushedB fs ≡ true → ⊥) → pushedB fs ≡ false
+not-pushed fs np = go (pushedB fs) refl
+  where
+    go : ∀ b → pushedB fs ≡ b → pushedB fs ≡ false
+    go true  q = ⊥-elim (np q)
+    go false q = q
+
+pushed-kept : ∀ {fs fs′} → savedOf (falloc fs′) ≡ savedOf (falloc fs) → pushedB fs′ ≡ pushedB fs
+pushed-kept s = cong (λ v → by-push (proj₁ v) (proj₂ v)) s
+
+-- (plan 0.159 arm 2, the top call) SOME frame of the stack a push's: the running function's, or one a suspended caller
+-- pushed before its top call (only a push function calls from a pushed state, and only itself: `Vop.pushOK`)
+anyPush : List (FrameSemantics.Frame FS × ℕ) → List Bool → Bool
+anyPush (_ ∷ svs) (false ∷ ms) = true
+anyPush (_ ∷ svs) (true ∷ ms)  = anyPush svs ms
+anyPush (_ ∷ svs) []           = false
+anyPush []        ms           = false
+
+anyB : FlatState → Bool
+anyB fs = anyPush (AllocState.saved-frames (falloc fs)) (AllocState.marks (falloc fs))
+
+push-any : ∀ svs ms → by-push svs ms ≡ true → anyPush svs ms ≡ true
+push-any (_ ∷ _) (false ∷ _) _ = refl
+
+pushed-any : ∀ fs → pushedB fs ≡ true → anyB fs ≡ true
+pushed-any fs = push-any (AllocState.saved-frames (falloc fs)) (AllocState.marks (falloc fs))
+
+any-kept : ∀ {fs fs′} → savedOf (falloc fs′) ≡ savedOf (falloc fs) → anyB fs′ ≡ anyB fs
+any-kept s = cong (λ v → anyPush (proj₁ v) (proj₂ v)) s
+
 nz-pc : ∀ v fs → LocState.halted (floc (do-nz v fs)) ≡ false → fpc (do-nz v fs) ≡ fpc fs + 1
 nz-pc (SV-Lit fits-int n)   fs h = trans (pc-step (instr-reg-op out-nz) fs h) (sym (trans (+-suc (fpc fs) 0) (cong suc (+-identityʳ (fpc fs)))))
 nz-pc (SV-Lit fits-float n) fs ()
@@ -185,11 +240,11 @@ mem-union n (x ∷ xs) ys m = go (memN x (unionN xs ys)) refl
         byX false eb = lift (mem-union n xs ys (Once.LinCore.VCode.Emit.Names.∨-r fmt (n Data.Nat.≡ᵇ x) m′ eb))
 
 open import Data.Nat using (_<ᵇ_)
-open import Once.LinCore.VCode.Syntax fmt using (VFun; VIns; VCode; _⨾_; module Step; module Machine; vmov; vld; vst; vaddr; valloc; vfree; vfreec; vlit; vtag; vcode; vop; vnz; vz; vcall; vcallc; jmp; brt; ret; leave)
+open import Once.LinCore.VCode.Syntax fmt using (VFun; VIns; VCode; _⨾_; module Step; module Machine; vmov; vld; vst; vaddr; valloc; vfree; vfreec; vlit; vtag; vcode; vop; vnz; vz; vcall; vcallc; jmp; brt; ret; leave; vroom; vkeep; vpop)
 open import Once.LinCore.VCode.Compile.Check fmt using (apart; module Defd)
 import Once.LinCore.VCode.Compile.Emit
 import Once.LinCore.VCode.Emit.View
-open import Once.LinCore.VCode.Emit.Lit fmt {FS} using (module Rel)
+open import Once.LinCore.VCode.Emit.Lit fmt {FS} using (module Rel; Pub)
 open import Once.LinCore.VCode.Emit.StraightPost fmt {FS} using (module P)
 open import Once.LinCore.VCode.Emit.Names fmt using (module Def; module OnWalk; not-one; ∧-r; mem-unionˡ; mem-unionʳ; mem-minus; refl-ᵇ; ≡ᵇ⇒≡′)
 open import Once.LinCore.VCode.Emit.Stop fmt {FS} using (NS; ns-lit; ns-tag; ns-code; ns-heap; HeapNS; module Stopped; module Words)
@@ -264,12 +319,50 @@ module Joint (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → 
           → FallAt (p + length (insC i)) nx (proj₁ (codeC ps nx m c))
   fall-tl p nx m i c q f = fall-++ p nx (insC i) (proj₁ (codeC ps nx m c)) (subst (FallAt p nx) (seq-code nx m i c q) f)
 
+  -- (plan 0.159 arm 2) the frame's reservation: the function's own under a call's mark; under a push's (its frames
+  -- one slot each) the function is bare, `FR ≡ 0`
+  record SlotsOK (fs : FlatState) : Set where
+    constructor slotsOK
+    field
+      own  : pushedB fs ≡ false → AllocState.frame-slots (falloc fs) ≡ FR
+      bare : pushedB fs ≡ true → FR ≡ 0
+      -- (plan 0.159 arm 2) a pushed frame holds its one word
+      one  : pushedB fs ≡ true → AllocState.frame-slots (falloc fs) ≡ 1
+      -- (the top call) a frame pushed anywhere: the function running is a push function, bare
+      bareA : anyB fs ≡ true → FR ≡ 0
+
+  slots-keep : ∀ {fs fs′} → AllocState.frame-slots (falloc fs′) ≡ AllocState.frame-slots (falloc fs) → savedOf (falloc fs′) ≡ savedOf (falloc fs)
+             → SlotsOK fs → SlotsOK fs′
+  slots-keep {fs} {fs′} e s o = slotsOK (λ q → trans e (SlotsOK.own o (trans (sym (pushed-kept {fs} {fs′} s)) q))) (λ q → SlotsOK.bare o (trans (sym (pushed-kept {fs} {fs′} s)) q))
+                                         (λ q → trans e (SlotsOK.one o (trans (sym (pushed-kept {fs} {fs′} s)) q)))
+                                         (λ q → SlotsOK.bareA o (trans (sym (any-kept {fs} {fs′} s)) q))
+
+  bare-of : ∀ {fs} → SlotsOK fs → pushedB fs ≡ true → FR ≡ 0
+  bare-of o = SlotsOK.bare o
+
+  own-np : ∀ {fs} → SlotsOK fs → (pushedB fs ≡ true → ⊥) → AllocState.frame-slots (falloc fs) ≡ FR
+  own-np {fs} o np = SlotsOK.own o (not-pushed fs np)
+
+  own-call : ∀ {fs} → SlotsOK fs → by-call (AllocState.marks (falloc fs)) ≡ true → AllocState.frame-slots (falloc fs) ≡ FR
+  own-call {fs} o mk = SlotsOK.own o (call-unpushed (AllocState.saved-frames (falloc fs)) (AllocState.marks (falloc fs)) mk)
+
+  slots-al : ∀ {fs fs′} → falloc fs′ ≡ falloc fs → SlotsOK fs → SlotsOK fs′
+  slots-al {fs} {fs′} e = slots-keep {fs} {fs′} (cong AllocState.frame-slots e) (cong savedOf e)
+
+  -- a slot below the function's reservation is below the frame's
+  slots-ᵇ : ∀ {fs} → SlotsOK fs → ∀ j → (j <ᵇ FR) ≡ true → (j <ᵇ AllocState.frame-slots (falloc fs)) ≡ true
+  slots-ᵇ {fs} o j q = go (pushedB fs) refl
+    where
+      go : ∀ b → pushedB fs ≡ b → (j <ᵇ AllocState.frame-slots (falloc fs)) ≡ true
+      go false e = subst (λ z → (j <ᵇ z) ≡ true) (sym (SlotsOK.own o e)) q
+      go true  e = ⊥-elim (true≢false (trans (sym q) (subst (λ z → (j <ᵇ z) ≡ false) (sym (SlotsOK.bare o e)) refl)))
+
   -- ★ THE RELATION, running, in one function's frame
   record Run (σ : VState) (fs : FlatState) : Set where
     field
       rel    : MemRel B (VState.vmem σ) fs
       runs   : LocState.halted (floc fs) ≡ false
-      slots  : AllocState.frame-slots (falloc fs) ≡ FR
+      slots  : SlotsOK fs
       names  : NamesAt (VState.env σ) fs (proj₁ (walk (VState.code σ)))
       apartC : apart col (proj₂ (walk (VState.code σ))) ≡ true
       D      : List ℕ
@@ -287,8 +380,12 @@ module Joint (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → 
       -- (D627) the code falls into block `nx`, when there is one: its label right after the code
       fall   : FallAt (fpc fs) nx (proj₁ (codeC ps nx lab (VState.code σ)))
 
-  fits : ∀ fs → AllocState.frame-slots (falloc fs) ≡ FR → ∀ n → FitsC (col n) fs
-  fits fs e n = gpfit n , λ q → subst (λ z → (slot k B (col n) <ᵇ z) ≡ true) (sym e) (slfit n q)
+  -- (a frame of the function's own reservation)
+  fits≡ : ∀ fs → AllocState.frame-slots (falloc fs) ≡ FR → ∀ n → FitsC (col n) fs
+  fits≡ fs e n = gpfit n , λ q → subst (λ z → (slot k B (col n) <ᵇ z) ≡ true) (sym e) (slfit n q)
+
+  fits : ∀ fs → SlotsOK fs → ∀ n → FitsC (col n) fs
+  fits fs e n = gpfit n , λ q → slots-ᵇ e (slot k B (col n)) (slfit n q)
 
   -- ★ what a straight-line instruction defining one name (not a move) brings
   record InsFacts (i : VIns ℕ) (d : ℕ) (e : Env) (m : Mem) (fs : FlatState) : Set where
@@ -322,6 +419,7 @@ module Joint (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → 
       e-chain : FlatSteps image e-M fs fs′
       e-ctrl  : chain-ctrls e-chain ≡ 0
       e-slots : AllocState.frame-slots (falloc fs′) ≡ AllocState.frame-slots (falloc fs)
+      e-saved : savedOf (falloc fs′) ≡ savedOf (falloc fs)
       e-pc    : LocState.halted (floc fs′) ≡ false → fpc fs′ ≡ fpc fs + n
       e-back  : LocState.halted (floc fs′) ≡ false → LocState.halted (floc fs) ≡ false
 
@@ -329,7 +427,7 @@ module Joint (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → 
                 → Flat fs (runS t fs) (length t)
   straight-flat t fs a str kp = record
     { e-M = proj₁ ch ; e-chain = proj₁ (proj₂ ch) ; e-ctrl = proj₂ (proj₂ ch)
-    ; e-slots = proj₁ (runS-keeps t kp fs) ; e-pc = runS-pc t fs ; e-back = runS-back t fs }
+    ; e-slots = proj₁ (runS-keeps t kp fs) ; e-saved = runS-saved t fs ; e-pc = runS-pc t fs ; e-back = runS-back t fs }
     where
       ch = run-straight image t fs a str
 
@@ -339,6 +437,7 @@ module Joint (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → 
     ; e-chain = FlatSteps-++ (Flat.e-chain F) (Flat.e-chain G)
     ; e-ctrl = trans (chain-ctrls-++ (Flat.e-chain F) (Flat.e-chain G)) (cong₂ _+_ (Flat.e-ctrl F) (Flat.e-ctrl G))
     ; e-slots = trans (Flat.e-slots G) (Flat.e-slots F)
+    ; e-saved = trans (Flat.e-saved G) (Flat.e-saved F)
     ; e-pc = λ h → trans (Flat.e-pc G h) (trans (cong (_+ n₂) (Flat.e-pc F (Flat.e-back G h))) (+-assoc (fpc fs₁) n₁ n₂))
     ; e-back = λ h → Flat.e-back F (Flat.e-back G h) }
 
@@ -422,7 +521,7 @@ module Joint (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → 
       run′ post = record
         { rel    = proj₁ post
         ; runs   = proj₂ (proj₂ post)
-        ; slots  = trans (Flat.e-slots Fl) (Run.slots Rn)
+        ; slots  = slots-keep (Flat.e-slots Fl) (Flat.e-saved Fl) (Run.slots Rn)
         ; names  = proj₁ (proj₂ post)
         ; apartC = proj₂ (proj₂ dsep)
         ; D      = unionN (defI i) (Run.D Rn)
@@ -786,7 +885,7 @@ module Joint (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → 
       run′ post = record
         { rel    = proj₁ post
         ; runs   = proj₂ (proj₂ post)
-        ; slots  = trans (proj₁ (runS-keeps (insC i) k-keep fs)) (Run.slots Rn)
+        ; slots  = slots-keep (proj₁ (runS-keeps (insC i) k-keep fs)) (runS-saved (insC i) fs) (Run.slots Rn)
         ; names  = proj₁ (proj₂ post)
         ; apartC = keep-apart i c k-def (Run.apartC Rn)
         ; D      = unionN (defI i) (Run.D Rn)
@@ -911,6 +1010,272 @@ module Joint (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → 
         ; k-env  = λ n → cong (λ r → proj₁ r n) st-eq
         ; k-hns  = λ nsE H → subst (λ r → HeapNS (Mem.loc (proj₂ r))) (sym st-eq) (vfree-hns x j m H) }
 
+  -- ★ (plan 0.159 arm 2) `vroom n` — the flat `l-room` on both sides, a no-op: neither memory changes, the pc moves on
+  st-room : ∀ n → Straight (instr-list (l-room n))
+  st-room n = record { s-exec = λ _ _ → refl ; s-ctrl = refl }
+
+  kp-room : ∀ n → Keeps (instr-list (l-room n))
+  kp-room n = keeps-of (instr-list (l-room n)) (λ _ _ → refl) (λ _ _ → refl)
+
+  joint-vroom : ∀ n c frm bl e m st fs → Run (vstate frm bl (vroom n ⨾ c) e m st) fs → seqI (vroom n) c ≡ true
+              → Σ ℕ λ M → Σ (FlatSteps image M fs (runS (insC (vroom n)) fs)) λ ch
+                → chain-ctrls ch ≡ 0 × Ends (stepS VP (vstate frm bl (vroom n ⨾ c) e m st)) (runS (insC (vroom n)) fs)
+  joint-vroom n c frm bl e m st fs Rn q =
+    keep-straight (vroom n) c frm bl e m st fs Rn q facts (step-eq refl (vm-runs Rn))
+    where
+      fs′ : FlatState
+      fs′ = record fs { fpc = suc (fpc fs) }
+      -- the flat step: the pc on, from a running state
+      run-eq : LocState.halted (floc fs) ≡ false → runS (insC (vroom n)) fs ≡ fs′
+      run-eq h = cong (λ b → if b then fs else fs′) h
+      R = Run.rel Rn
+      rel′ : MemRel B m fs′
+      rel′ = record { al-eq = MemRel.al-eq R ; hlt-eq = MemRel.hlt-eq R ; flt-eq = MemRel.flt-eq R ; lft-eq = MemRel.lft-eq R
+                    ; log-eq = MemRel.log-eq R ; pub = MemRel.pub R }
+      facts : KeepFacts (vroom n) e m fs
+      facts = record
+        { k-def  = refl
+        ; k-str  = st-room n ∷ []
+        ; k-keep = kp-room n ∷ []
+        ; k-step = λ {Lin} {out} nsE us nm live →
+                     inj₁ (subst (λ f → MemRel B m f × NamesAt e f out × LocState.halted (floc f) ≡ false) (sym (run-eq (Run.runs Rn)))
+                                 (rel′ , (λ x mx w ex → nm x (live x mx) w ex) , Run.runs Rn))
+        ; k-env  = λ _ → refl
+        ; k-hns  = λ _ H → H }
+
+  -- ★★ (plan 0.159 arm 2) `vkeep s` in a function with no frame (`FR ≡ 0`): every name in a register, its code the flat
+  -- `c-keep` of `s`'s register; both machines push `s`'s word into a new frame of one slot (`Step.pushM`, `Flat.push-word`)
+  open Step {FS} {ℕ} Data.Nat._≟_ ldConst using (pushM)
+  open FlatMachine {FS} using (push-word; push-if; flat-exec-instr; enter-frame)
+  open MemOps {FS} using (readLoc)
+  open import Once.CCC.Machine.Locations using (AtDynamic)
+
+  -- no frame: no slot colour
+  reg0 : FR ≡ 0 → ∀ n → (col n <ᵇ k) ≡ true
+  reg0 z n = go (col n <ᵇ k) refl
+    where
+      go : ∀ b → (col n <ᵇ k) ≡ b → b ≡ true
+      go true  q = refl
+      go false q = ⊥-elim (true≢false (trans (sym (slfit n q)) (cong (slot k B (col n) <ᵇ_) z)))
+
+  private
+    if-t : ∀ {A : Set} {b} {x y : A} → b ≡ true → (if b then x else y) ≡ x
+    if-t refl = refl
+
+    rd-reg : ∀ {X : Set} b {r r′ s s′ : X} → b ≡ true → r ≡ r′ → (if b then r else s) ≡ (if b then r′ else s′)
+    rd-reg true q e = e
+
+  joint-vkeep : ∀ s c frm bl e m st fs {x} → FR ≡ 0 → e s ≡ just x → Run (vstate frm bl (vkeep s ⨾ c) e m st) fs → seqI (vkeep s) c ≡ true
+              → stepS VP (vstate frm bl (vkeep s ⨾ c) e m st) ≡ vstate frm bl c e (pushM x m) st
+                × Σ (FlatSteps image 1 fs (push-word x fs)) λ ch → Run (vstate frm bl c e (pushM x m) st) (push-word x fs)
+  joint-vkeep s c frm bl e m st fs {x} z es Rn q = step′ , ch , run′
+    where
+      cs = col s
+      rk = reg0 z s
+      I  = instr-ctrl (c-keep (Gp cs))
+      fs′ = push-word x fs
+      nx = Run.nx Rn
+      rest = proj₁ (codeC ps nx (Run.lab Rn) c)
+      R = Run.rel Rn
+      ins-eq : insC (vkeep s) ≡ I ∷ []
+      ins-eq = if-t rk
+      step′ : stepS VP (vstate frm bl (vkeep s ⨾ c) e m st) ≡ vstate frm bl c e (pushM x m) st
+      step′ = trans (step-eq refl (vm-runs Rn))
+                    (cong (λ r → vstate frm bl c (proj₁ r) (proj₂ r) st) (cong (Data.Maybe.maybe′ (λ y → e , pushM y m) (e , faultM m)) es))
+      -- `s`'s word, in its register
+      rgs = LocState.regs (floc fs)
+      nmx : rdC fs cs ≡ just x
+      nmx = Run.names Rn s (mem-unionˡ s (s ∷ []) (minusN (proj₁ (walk c)) []) (self-mem s)) x es
+      rd : (if reg-ok rgs (Gp cs) then just (readReg rgs (Gp cs)) else nothing) ≡ just x
+      rd = trans (sym (if-t rk)) nmx
+      fin : ∀ o → (if o then just (readReg rgs (Gp cs)) else nothing) ≡ just x → ifRd o (just (readReg rgs (Gp cs))) ≡ just x
+      fin true  p = p
+      fin false ()
+      opnd : opndWord (floc fs) (ro-reg (Gp cs)) ≡ just x
+      opnd = subst (λ b → ifRd (b ∧ reg-ok rgs (Gp cs)) (just (readReg rgs (Gp cs))) ≡ just x) (sym (gpfit s rk)) (fin (reg-ok rgs (Gp cs)) rd)
+      -- the flat step
+      a₀ : At image (fpc fs) (I ∷ rest)
+      a₀ = subst (λ t → At image (fpc fs) (t ++ rest)) ins-eq (at-seq (fpc fs) nx (Run.lab Rn) (vkeep s) c q (Run.at Rn))
+      f₀ : fetch image (fpc fs) ≡ just I
+      f₀ = subst (λ p → fetch image p ≡ just I) (+-identityʳ (fpc fs)) (a₀ 0 I refl)
+      ex : flat-exec-instr I image fs ≡ fs′
+      ex = cong (λ w → push-if (just false) w fs) opnd
+      ch : FlatSteps image 1 fs fs′
+      ch = FlatStepsAPI._∷_ (Run.runs Rn , f₀) (subst (λ f → FlatSteps image 0 f fs′) (sym ex) FlatStepsAPI.[])
+      pc-eq : fpc fs + length (insC (vkeep s)) ≡ fpc fs′
+      pc-eq = trans (cong (λ t → fpc fs + length t) ins-eq) (Data.Nat.Properties.+-comm (fpc fs) 1)
+      -- the relation at the pushed state: one write to the same new frame's slot 0 on both sides
+      rel′ : MemRel B (pushM x m) fs′
+      rel′ = record { al-eq = cong (enter-frame 1) (MemRel.al-eq R) ; hlt-eq = MemRel.hlt-eq R ; flt-eq = MemRel.flt-eq R
+                    ; lft-eq = MemRel.lft-eq R ; log-eq = MemRel.log-eq R ; pub = pub′ }
+        where
+          pub′ : ∀ l → Pub l → readLoc (Mem.loc (pushM x m)) l ≡ readLoc (floc fs′) l
+          pub′ (AtDynamic hl) tt = MemRel.pub R (AtDynamic hl) tt
+      names′ : NamesAt e fs′ (proj₁ (walk c))
+      names′ n mn w en = trans (rd-reg (col n <ᵇ k) (reg0 z n) refl) (Run.names Rn n (keep-live (vkeep s) c refl n mn) w en)
+      dfn′ : Defined e (unionN [] (Run.D Rn))
+      dfn′ n mn = Run.dfn Rn n mn
+      run′ : Run (vstate frm bl c e (pushM x m) st) fs′
+      run′ = record
+        { rel    = rel′
+        ; runs   = Run.runs Rn
+        ; slots  = slotsOK (λ ()) (λ _ → z) (λ _ → refl) (λ _ → z)
+        ; names  = names′
+        ; apartC = keep-apart (vkeep s) c refl (Run.apartC Rn)
+        ; D      = unionN [] (Run.D Rn)
+        ; defd   = ∧-r _ (Run.defd Rn)
+        ; dfn    = dfn′
+        ; ns     = Run.ns Rn
+        ; hns    = Run.hns Rn
+        ; nx     = nx
+        ; lab    = Run.lab Rn
+        ; at     = subst (λ p → At image p rest) pc-eq (at-tl (fpc fs) nx (Run.lab Rn) (vkeep s) c q (Run.at Rn))
+        ; bel    = bel-tl nx (Run.lab Rn) (vkeep s) c q (Run.bel Rn)
+        ; fall   = subst (λ p → FallAt p nx rest) pc-eq (fall-tl (fpc fs) nx (Run.lab Rn) (vkeep s) c q (Run.fall Rn)) }
+
+  -- ★★ (plan 0.159 arm 2) `vpop d` in a function with no frame: the flat `c-pop` of `d`'s register. Over a pushed frame
+  -- of one slot both machines pop its word (the same, `Live.vstk`) into `d`, back in the frame under it; else both fault
+  open FlatMachine {FS} using (leave-frame; pop-at; pop-ok; pop-mem; do-pop; flat-fault)
+  open Step {FS} {ℕ} Data.Nat._≟_ ldConst using (popM; mem)
+  private
+    gp-inj : ∀ {a b} → Gp a ≡ Gp b → a ≡ b
+    gp-inj refl = refl
+
+    just-inj′ : ∀ {A : Set} {a b : A} → just a ≡ just b → a ≡ b
+    just-inj′ refl = refl
+
+  -- its code: the one pop
+  ins-vpop : FR ≡ 0 → ∀ d → insC (vpop d) ≡ instr-ctrl (c-pop (Gp (col d))) ∷ []
+  ins-vpop z d = if-t (reg0 z d)
+
+  -- the popped states, flat and VCode
+  popF : AbstractReg → StoredValue FS → FlatState → FlatState
+  popF r v fs = record fs { floc = pop-mem r (just v) (floc fs) ; falloc = leave-frame (falloc fs) ; fpc = suc (fpc fs) }
+
+  popV : StoredValue FS → Mem → Mem
+  popV v m = mem (pop-mem Output (just v) (Mem.loc m)) (leave-frame (Mem.alloc m))
+
+  -- (its end read through `Q`: the run on, the word `v` popped, or both stopped)
+  joint-vpop : ∀ (Q : VState → FlatState → Set) d c frm bl e m st fs → FR ≡ 0 → Run (vstate frm bl (vpop d ⨾ c) e m st) fs → seqI (vpop d) c ≡ true
+             → (pushedB fs ≡ true → LocState.stackMem (Mem.loc m) (AllocState.current-frame (Mem.alloc m)) 0
+                                     ≡ LocState.stackMem (floc fs) (AllocState.current-frame (falloc fs)) 0)
+             → (pushedB fs ≡ true → ∀ w → LocState.stackMem (floc fs) (AllocState.current-frame (falloc fs)) 0 ≡ just w → NS w)
+             → (pushedB fs ≡ true → ∀ lc → SlotsOK (record fs { floc = lc ; falloc = leave-frame (falloc fs) ; fpc = suc (fpc fs) }))
+             → (∀ v → pushedB fs ≡ true → LocState.stackMem (floc fs) (AllocState.current-frame (falloc fs)) 0 ≡ just v
+                → Run (vstate frm bl c (set e d v) (popV v m) st) (popF (Gp (col d)) v fs)
+                → Q (vstate frm bl c (set e d v) (popV v m) st) (popF (Gp (col d)) v fs))
+             → (∀ σ f → Stop (VState.vmem σ) f → Q σ f)
+             → stepS VP (vstate frm bl (vpop d ⨾ c) e m st) ≡ vstate frm bl c (proj₁ (stepI (vpop d) e m)) (proj₂ (stepI (vpop d) e m)) st
+               × Σ (FlatSteps image 1 fs (do-pop (Gp (col d)) fs)) λ ch
+                 → Q (vstate frm bl c (proj₁ (stepI (vpop d) e m)) (proj₂ (stepI (vpop d) e m)) st) (do-pop (Gp (col d)) fs)
+  joint-vpop Q d c frm bl e m st fs z Rn q vw wns sl′ qr qs = step-eq refl (vm-runs Rn) , ch , E
+    where
+      cd = col d
+      rk = reg0 z d
+      r  = Gp cd
+      I  = instr-ctrl (c-pop r)
+      nx = Run.nx Rn
+      rest = proj₁ (codeC ps nx (Run.lab Rn) c)
+      R  = Run.rel Rn
+      al  = falloc fs
+      alv = Mem.alloc m
+      rgs = LocState.regs (floc fs)
+      ins-eq : insC (vpop d) ≡ I ∷ []
+      ins-eq = if-t rk
+      a₀ : At image (fpc fs) (I ∷ rest)
+      a₀ = subst (λ t → At image (fpc fs) (t ++ rest)) ins-eq (at-seq (fpc fs) nx (Run.lab Rn) (vpop d) c q (Run.at Rn))
+      f₀ : fetch image (fpc fs) ≡ just I
+      f₀ = subst (λ p → fetch image p ≡ just I) (+-identityʳ (fpc fs)) (a₀ 0 I refl)
+      ch : FlatSteps image 1 fs (do-pop r fs)
+      ch = FlatStepsAPI._∷_ (Run.runs Rn , f₀) FlatStepsAPI.[]
+      pc-eq : fpc fs + length (insC (vpop d)) ≡ suc (fpc fs)
+      pc-eq = trans (cong (λ t → fpc fs + length t) ins-eq) (Data.Nat.Properties.+-comm (fpc fs) 1)
+      -- the test, alike on both sides
+      X  = (AllocState.frame-slots al Data.Nat.≡ᵇ 1) ∧ by-push (AllocState.saved-frames al) (AllocState.marks al)
+      xv : ((AllocState.frame-slots alv Data.Nat.≡ᵇ 1) ∧ by-push (AllocState.saved-frames alv) (AllocState.marks alv)) ≡ X
+      xv = cong (λ a → (AllocState.frame-slots a Data.Nat.≡ᵇ 1) ∧ by-push (AllocState.saved-frames a) (AllocState.marks a)) (MemRel.al-eq R)
+      ok : pop-ok r al ≡ X
+      ok = cong (_∧ X) (gpfit d rk)
+      wv = LocState.stackMem (Mem.loc m) (AllocState.current-frame alv) 0
+      wf = LocState.stackMem (floc fs) (AllocState.current-frame al) 0
+      Mof : Maybe (StoredValue FS) → Mem
+      Mof mv = mem (pop-mem Output mv (Mem.loc m)) (leave-frame alv)
+      Fof : Maybe (StoredValue FS) → FlatState
+      Fof mv = record fs { floc = pop-mem r mv (floc fs) ; falloc = leave-frame al ; fpc = suc (fpc fs) }
+      pm : popM m ≡ (if X then Mof wv else faultM m)
+      pm = cong (λ b → if b then Mof wv else faultM m) xv
+      dp : do-pop r fs ≡ pop-at X r fs
+      dp = cong (λ b → pop-at b r fs) ok
+      flt : ∀ (M : Mem) (f : FlatState) → LocState.halted (Mem.loc M) ≡ true → LocState.halted (floc f) ≡ true
+          → LocState.left (Mem.loc M) ≡ LocState.left (Mem.loc m) → LocState.left (floc f) ≡ LocState.left (floc fs)
+          → LocState.faulted (Mem.loc M) ≡ true → LocState.faulted (floc f) ≡ true
+          → LocState.ev-log (Mem.loc M) ≡ LocState.ev-log (Mem.loc m) → LocState.ev-log (floc f) ≡ LocState.ev-log (floc fs)
+          → Stop M f
+      flt M f hv hf lv lf fv ff gv gf =
+        record { v-halted = hv ; f-halted = hf
+               ; end-eq = cong₂ _,_ (trans lv (trans (MemRel.lft-eq R) (sym lf))) (trans fv (sym ff))
+               ; log-eq = trans gv (trans (MemRel.log-eq R) (sym gf)) }
+      -- the word popped into `d`'s register, every other colour's register as it was
+      sep = proj₁ (def-sep (vpop d) c d refl refl (Run.apartC Rn))
+      run′ : pushedB fs ≡ true → ∀ v → wf ≡ just v → Run (vstate frm bl c (set e d v) (Mof (just v)) st) (Fof (just v))
+      run′ pb v qw = record
+        { rel    = record { al-eq = cong leave-frame (MemRel.al-eq R) ; hlt-eq = MemRel.hlt-eq R ; flt-eq = MemRel.flt-eq R
+                          ; lft-eq = MemRel.lft-eq R ; log-eq = MemRel.log-eq R ; pub = pub′ }
+        ; runs   = Run.runs Rn
+        ; slots  = sl′ pb (pop-mem r (just v) (floc fs))
+        ; names  = names′
+        ; apartC = proj₂ (def-sep (vpop d) c d refl refl (Run.apartC Rn))
+        ; D      = unionN (d ∷ []) (Run.D Rn)
+        ; defd   = ∧-r _ (Run.defd Rn)
+        ; dfn    = dfn′
+        ; ns     = ns′
+        ; hns    = Run.hns Rn
+        ; nx     = nx
+        ; lab    = Run.lab Rn
+        ; at     = subst (λ p → At image p rest) pc-eq (at-tl (fpc fs) nx (Run.lab Rn) (vpop d) c q (Run.at Rn))
+        ; bel    = bel-tl nx (Run.lab Rn) (vpop d) c q (Run.bel Rn)
+        ; fall   = subst (λ p → FallAt p nx rest) pc-eq (fall-tl (fpc fs) nx (Run.lab Rn) (vpop d) c q (Run.fall Rn)) }
+        where
+          fsv = Fof (just v)
+          pub′ : ∀ l → Pub l → readLoc (Mem.loc (Mof (just v))) l ≡ readLoc (floc fsv) l
+          pub′ (AtDynamic hl) tt = MemRel.pub R (AtDynamic hl) tt
+          rd-new : rdC fsv cd ≡ just v
+          rd-new = trans (if-t rk) (trans (cong (λ o → if o then just (readReg (writeReg rgs r v) r) else nothing) (gp-upd-same cd true (Registers.gp-ok rgs)))
+                                          (cong just (writeReg-same rgs r v)))
+          rd-other : ∀ c′ → (c′ <ᵇ k) ≡ true → c′ ≢ cd → rdC fsv c′ ≡ rdC fs c′
+          rd-other c′ kc ne = rd-reg (c′ <ᵇ k) kc
+            (cong₂ (λ o w′ → if o then just w′ else nothing) (gp-upd-other cd c′ true (Registers.gp-ok rgs) ne)
+                   (writeReg-preserves rgs r (Gp c′) v (λ e′ → ne (gp-inj e′))))
+          names′ : NamesAt (set e d v) fsv (proj₁ (walk c))
+          names′ n mn w en = go′ (n Data.Nat.≟ d) en
+            where
+              go′ : (dc : Dec (n ≡ d)) → (if does dc then just v else e n) ≡ just w → rdC fsv (col n) ≡ just w
+              go′ (yes refl) eq = trans rd-new eq
+              go′ (no ne)    eq = trans (rd-other (col n) (reg0 z n) (sep n mn ne)) (Run.names Rn n (def-live (vpop d) c d refl n mn ne) w eq)
+          dfn′ : ∀ n → memN n (unionN (d ∷ []) (Run.D Rn)) ≡ true → Σ _ λ w → set e d v n ≡ just w
+          dfn′ n mn = by (n Data.Nat.≟ d)
+            where
+              inD : n ≢ d → (memN n (d ∷ []) ≡ true) ⊎ (memN n (Run.D Rn) ≡ true) → memN n (Run.D Rn) ≡ true
+              inD ne (inj₁ p) = ⊥-elim (ne (one-is p))
+              inD ne (inj₂ p) = p
+              by : (dc : Dec (n ≡ d)) → Σ _ λ w → (if does dc then just v else e n) ≡ just w
+              by (yes _) = v , refl
+              by (no ne) = Run.dfn Rn n (inD ne (mem-union n (d ∷ []) (Run.D Rn) mn))
+          ns′ : ∀ n w → set e d v n ≡ just w → NS w
+          ns′ n w en = by (n Data.Nat.≟ d) en
+            where
+              by : (dc : Dec (n ≡ d)) → (if does dc then just v else e n) ≡ just w → NS w
+              by (yes _) eq = subst NS (just-inj′ eq) (wns pb v qw)
+              by (no _)  eq = Run.ns Rn n w eq
+      pmv : pushedB fs ≡ true → ∀ mv → wf ≡ mv → Q (vstate frm bl c (set e d (outOf (Mof mv))) (Mof mv) st) (Fof mv)
+      pmv pb nothing  _  = qs _ _ (flt (Mof nothing) (Fof nothing) refl refl refl refl refl refl refl refl)
+      pmv pb (just v) qw = qr v pb qw (run′ pb v qw)
+      go : ∀ b → X ≡ b → Q (vstate frm bl c (set e d (outOf (if b then Mof wv else faultM m))) (if b then Mof wv else faultM m) st) (pop-at b r fs)
+      go false _  = qs _ _ (flt (faultM m) (flat-fault fs) refl refl refl refl refl refl refl refl)
+      go true  qX = subst (λ a → Q (vstate frm bl c (set e d (outOf (Mof a))) (Mof a) st) (Fof wf)) (sym (vw (∧-r (AllocState.frame-slots al Data.Nat.≡ᵇ 1) qX))) (pmv (∧-r (AllocState.frame-slots al Data.Nat.≡ᵇ 1) qX) wf refl)
+      E : Q (vstate frm bl c (proj₁ (stepI (vpop d) e m)) (proj₂ (stepI (vpop d) e m)) st) (do-pop r fs)
+      E = subst₂ (λ M f → Q (vstate frm bl c (set e d (outOf M)) M st) f) (sym pm) (sym dp) (go X refl)
+
   ----------------------------------------------------------------------
   -- ★★ D558: `vnz d s` — the load, the flat `out-nz` (`do-nz`), then `put d`
   ----------------------------------------------------------------------
@@ -926,11 +1291,11 @@ module Joint (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → 
       v = readReg (LocState.regs (floc fs₁)) Output
       go : ∀ b → LocState.halted (floc fs₁) ≡ b → Flat fs₁ (nzF fs₁) 1
       go true h = subst (λ z → Flat fs₁ z 1) (sym (cong (λ b → if b then fs₁ else do-nz v fs₁) h))
-                    (record { e-M = 0 ; e-chain = FlatStepsAPI.[] ; e-ctrl = refl ; e-slots = refl
+                    (record { e-M = 0 ; e-chain = FlatStepsAPI.[] ; e-ctrl = refl ; e-slots = refl ; e-saved = refl
                             ; e-pc = λ h′ → ⊥-elim (true≢false (trans (sym h) h′)) ; e-back = λ h′ → h′ })
       go false h = subst (λ z → Flat fs₁ z 1) (sym (cong (λ b → if b then fs₁ else do-nz v fs₁) h))
                     (record { e-M = 1 ; e-chain = FlatStepsAPI._∷_ (h , f₀) FlatStepsAPI.[] ; e-ctrl = refl
-                            ; e-slots = nz-slots v fs₁ ; e-pc = nz-pc v fs₁ ; e-back = λ _ → h })
+                            ; e-slots = nz-slots v fs₁ ; e-saved = nz-saved v fs₁ ; e-pc = nz-pc v fs₁ ; e-back = λ _ → h })
         where
           f₀ : fetch image (fpc fs₁) ≡ just (instr-reg-op out-nz)
           f₀ = subst (λ p → fetch image p ≡ just (instr-reg-op out-nz)) (+-identityʳ (fpc fs₁)) (a h 0 (instr-reg-op out-nz) refl)

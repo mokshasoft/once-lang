@@ -87,7 +87,7 @@ open import Data.Product.Base using (Σ; proj₁; proj₂)
 open import Data.List.Relation.Unary.All using (All; []; _∷_)
 private
   module CFC = FC FS slot-size word-eq Reg roles State rreg memory xhalted heap-base
-    using (AddrMap; enc-sv-at; Window; GapNext; window-floor; HeapView; Memory; RetAddrs; StackWindows; amap; enc-sv; frames-of; readMem; slots; windows-lower; windows-reanchor; RecDef; rec-cell-addr; Slotted; slotted-+; module FlatCorr; module HeapView)
+    using (AddrMap; enc-sv-at; Window; GapNext; window-floor; HeapView; Memory; RetAddrs; RowAt; mhd; mtl; StackWindows; amap; enc-sv; frames-of; readMem; slots; windows-lower; windows-reanchor; RecDef; rec-cell-addr; Slotted; slotted-+; module FlatCorr; module HeapView)
   module CCC = CC o FS slot-size word-eq Reg roles State rreg memory xhalted heap-base link-claim
                  xpc Program compile-trace find-label blk-off blk-len exec modulus
     using (CompiledCorr; module CompiledCorr)
@@ -126,17 +126,20 @@ module Kept {mem mem′ : Memory} (sp top : ℕ) (spos : 0 < sp)
     where at = ≤-trans le bd
 
   rets-kept : ∀ (xoff : ℕ → ℕ) {am : CFC.AddrMap} (LK LK′ : ℕ → ℕ → Set) (stk : StackMem FS)
-                (fl : ℕ) (fr : List (Frame × ℕ)) (rs : List ℕ) → sp ≤ fl → All (In top) fr
+                (fl : ℕ) (fr : List (Frame × ℕ)) (ms : List Bool) (rs : List ℕ) → sp ≤ fl → All (In top) fr
             → StackWindows am mem stk fl fr
-            → RetAddrs xoff mem LK nothing fr rs → RetAddrs xoff mem′ LK′ nothing fr rs
-  rets-kept xoff LK LK′ stk fl fr             []       le is sw r = _
-  rets-kept xoff LK LK′ stk fl []             (x ∷ rs) le is sw ()
-  rets-kept xoff LK LK′ stk fl ((f , b) ∷ fr) (x ∷ rs) le (i ∷ is) (bd , win , rest) (h , g , t) =
-    trans (ag (frame-base f + slots b) (slotted-+ b (proj₁ i)) up (ends f b i at)) h
-    , g
-    , rets-kept xoff LK LK′ stk (frame-base f + slots b) fr rs up is rest t
+            → RetAddrs xoff mem LK nothing fr ms rs → RetAddrs xoff mem′ LK′ nothing fr ms rs
+  rets-kept xoff LK LK′ stk fl fr             ms []       le is sw r = _
+  rets-kept xoff LK LK′ stk fl []             ms (x ∷ rs) le is sw ()
+  rets-kept xoff LK LK′ stk fl ((f , b) ∷ fr) ms (x ∷ rs) le (i ∷ is) (bd , win , rest) p = row (CFC.mhd ms) p
     where at = ≤-trans le bd
           up = ≤-trans at (m≤m+n (frame-base f) (slots b))
+          row : ∀ c → CFC.RowAt c xoff mem LK nothing f b fr (CFC.mtl ms) x rs → CFC.RowAt c xoff mem′ LK′ nothing f b fr (CFC.mtl ms) x rs
+          row false p′ = rets-kept xoff LK LK′ stk (frame-base f + slots b) fr (CFC.mtl ms) (x ∷ rs) up is rest p′
+          row true (h , g , t) =
+            trans (ag (frame-base f + slots b) (slotted-+ b (proj₁ i)) up (ends f b i at)) h
+            , g
+            , rets-kept xoff LK LK′ stk (frame-base f + slots b) fr (CFC.mtl ms) rs up is rest t
 
 ------------------------------------------------------------------------
 -- THE STACK AROUND AN ANSWER IN MEMORY: the callee wrote `n` words of a live
@@ -196,16 +199,19 @@ module Answered {mem mem′ : Memory} {am : CFC.AddrMap} (sp top : ℕ) (spos : 
         where at = ≤-trans le bd
               up = ≤-trans bd (m≤m+n (frame-base f) (slots b))
 
-      past-rets : ∀ (xoff : ℕ → ℕ) (LK LK′ : ℕ → ℕ → Set) (fl : ℕ) (fr : List (Frame × ℕ)) (rs : List ℕ) → buf-hi ≤ fl → sp ≤ fl → All (In top) fr
-                → StackWindows am mem stk fl fr → RetAddrs xoff mem LK nothing fr rs → RetAddrs xoff mem′ LK′ nothing fr rs
-      past-rets xoff LK LK′ fl fr             []       hi le is sw r = _
-      past-rets xoff LK LK′ fl []             (x ∷ rs) hi le is sw ()
-      past-rets xoff LK LK′ fl ((f , b) ∷ fr) (x ∷ rs) hi le (i ∷ is) (bd , win , rest) (h , gn , t) =
-        trans (ag (frame-base f + slots b) (slotted-+ b (proj₁ i)) (≤-trans le up) (ends f b i (≤-trans le bd))
-                  (λ d → <-irrefl refl (<-≤-trans (proj₂ d) (≤-trans hi up)))) h
-        , gn
-        , past-rets xoff LK LK′ (frame-base f + slots b) fr rs (≤-trans hi up) (≤-trans le up) is rest t
+      past-rets : ∀ (xoff : ℕ → ℕ) (LK LK′ : ℕ → ℕ → Set) (fl : ℕ) (fr : List (Frame × ℕ)) (ms : List Bool) (rs : List ℕ) → buf-hi ≤ fl → sp ≤ fl → All (In top) fr
+                → StackWindows am mem stk fl fr → RetAddrs xoff mem LK nothing fr ms rs → RetAddrs xoff mem′ LK′ nothing fr ms rs
+      past-rets xoff LK LK′ fl fr             ms []       hi le is sw r = _
+      past-rets xoff LK LK′ fl []             ms (x ∷ rs) hi le is sw ()
+      past-rets xoff LK LK′ fl ((f , b) ∷ fr) ms (x ∷ rs) hi le (i ∷ is) (bd , win , rest) p = row (CFC.mhd ms) p
         where up = ≤-trans bd (m≤m+n (frame-base f) (slots b))
+              row : ∀ c → CFC.RowAt c xoff mem LK nothing f b fr (CFC.mtl ms) x rs → CFC.RowAt c xoff mem′ LK′ nothing f b fr (CFC.mtl ms) x rs
+              row false p′ = past-rets xoff LK LK′ (frame-base f + slots b) fr (CFC.mtl ms) (x ∷ rs) (≤-trans hi up) (≤-trans le up) is rest p′
+              row true (h , gn , t) =
+                trans (ag (frame-base f + slots b) (slotted-+ b (proj₁ i)) (≤-trans le up) (ends f b i (≤-trans le bd))
+                          (λ d → <-irrefl refl (<-≤-trans (proj₂ d) (≤-trans hi up)))) h
+                , gn
+                , past-rets xoff LK LK′ (frame-base f + slots b) fr (CFC.mtl ms) rs (≤-trans hi up) (≤-trans le up) is rest t
 
       -- a frame whose window holds the buffer's last word ends above it
       holds : ∀ f b m → n ≡ suc m → f ≡ g → ((m + j) Data.Nat.Base.<ᵇ b) ≡ true → buf-hi ≤ frame-base f + slots b
@@ -248,28 +254,40 @@ module Answered {mem mem′ : Memory} {am : CFC.AddrMap} (sp top : ℕ) (spos : 
                 here (inj₁ lt) = bd , head (λ ne → ⊥-elim (ne e)) , past (frame-base f + slots b) fr (holds f b m en e lt) up is rest
                 here (inj₂ w″) = inner w″
 
-    rets : ∀ (xoff : ℕ → ℕ) (LK LK′ : ℕ → ℕ → Set) m → n ≡ suc m → ∀ (fl : ℕ) (fr : List (Frame × ℕ)) (rs : List ℕ) → in-window fr g (m + j) ≡ true → sp ≤ fl → All (In top) fr
-         → StackWindows am mem stk fl fr → RetAddrs xoff mem LK nothing fr rs → RetAddrs xoff mem′ LK′ nothing fr rs
-    rets xoff LK LK′ m en fl fr             []       w le is sw r = _
-    rets xoff LK LK′ m en fl []             (x ∷ rs) () le is sw r
-    rets xoff LK LK′ m en fl ((f , b) ∷ fr) (x ∷ rs) w le (i ∷ is) (bd , win , rest) (h , gn , t) = go (f ≟F g) w
+    rets : ∀ (xoff : ℕ → ℕ) (LK LK′ : ℕ → ℕ → Set) m → n ≡ suc m → ∀ (fl : ℕ) (fr : List (Frame × ℕ)) (ms : List Bool) (rs : List ℕ) → in-window fr g (m + j) ≡ true → sp ≤ fl → All (In top) fr
+         → StackWindows am mem stk fl fr → RetAddrs xoff mem LK nothing fr ms rs → RetAddrs xoff mem′ LK′ nothing fr ms rs
+    rets xoff LK LK′ m en fl fr             ms []       w le is sw r = _
+    rets xoff LK LK′ m en fl []             ms (x ∷ rs) () le is sw r
+    rets xoff LK LK′ m en fl ((f , b) ∷ fr) ms (x ∷ rs) w le (i ∷ is) (bd , win , rest) p = row (CFC.mhd ms) p
       where
         at = ≤-trans le bd
         up = ≤-trans at (m≤m+n (frame-base f) (slots b))
-        head : ¬ D (frame-base f + slots b) → readMem mem′ (frame-base f + slots b) ≡ just (xoff x)
-        head nd = trans (ag (frame-base f + slots b) (slotted-+ b (proj₁ i)) up (ends f b i at) nd) h
-        inner : in-window fr g (m + j) ≡ true → RetAddrs xoff mem′ LK′ nothing ((f , b) ∷ fr) (x ∷ rs)
-        inner w′ = head (λ d → <-irrefl refl (<-≤-trans (under-ret f b fr m w′ rest gn) (proj₁ d))) , gn
-          , rets xoff LK LK′ m en (frame-base f + slots b) fr rs w′ up is rest t
-        go : (d : Dec (f ≡ g)) → win-pick d ((m + j) Data.Nat.Base.<ᵇ b) (in-window fr g (m + j)) ≡ true → RetAddrs xoff mem′ LK′ nothing ((f , b) ∷ fr) (x ∷ rs)
-        go (no _)  w′ = inner w′
-        go (yes e) w′ = here (either _ _ w′)
-          where here : _ → RetAddrs xoff mem′ LK′ nothing ((f , b) ∷ fr) (x ∷ rs)
-                here (inj₁ lt) = head (λ d → <-irrefl refl (<-≤-trans (proj₂ d) hi)) , gn
-                    , past-rets xoff LK LK′ (frame-base f + slots b) fr rs hi up is rest t
-                  where hi = holds f b m en e lt
-                here (inj₂ w″) = inner w″
-
+        ms′ = CFC.mtl ms
+        row : ∀ c → CFC.RowAt c xoff mem LK nothing f b fr ms′ x rs → CFC.RowAt c xoff mem′ LK′ nothing f b fr ms′ x rs
+        -- a pushed frame: no return of its own; the buffer in its window, or below it
+        row false p′ = goP (f ≟F g) w
+          where
+            goP : (d : Dec (f ≡ g)) → win-pick d ((m + j) Data.Nat.Base.<ᵇ b) (in-window fr g (m + j)) ≡ true → RetAddrs xoff mem′ LK′ nothing fr ms′ (x ∷ rs)
+            goP (no _)  w′ = rets xoff LK LK′ m en (frame-base f + slots b) fr ms′ (x ∷ rs) w′ up is rest p′
+            goP (yes e) w′ = hereP (either _ _ w′)
+              where hereP : _ → RetAddrs xoff mem′ LK′ nothing fr ms′ (x ∷ rs)
+                    hereP (inj₁ lt) = past-rets xoff LK LK′ (frame-base f + slots b) fr ms′ (x ∷ rs) (holds f b m en e lt) up is rest p′
+                    hereP (inj₂ w″) = rets xoff LK LK′ m en (frame-base f + slots b) fr ms′ (x ∷ rs) w″ up is rest p′
+        row true (h , gn , t) = go (f ≟F g) w
+          where
+            head : ¬ D (frame-base f + slots b) → readMem mem′ (frame-base f + slots b) ≡ just (xoff x)
+            head nd = trans (ag (frame-base f + slots b) (slotted-+ b (proj₁ i)) up (ends f b i at) nd) h
+            inner : in-window fr g (m + j) ≡ true → CFC.RowAt true xoff mem′ LK′ nothing f b fr ms′ x rs
+            inner w′ = head (λ d → <-irrefl refl (<-≤-trans (under-ret f b fr m w′ rest gn) (proj₁ d))) , gn
+              , rets xoff LK LK′ m en (frame-base f + slots b) fr ms′ rs w′ up is rest t
+            go : (d : Dec (f ≡ g)) → win-pick d ((m + j) Data.Nat.Base.<ᵇ b) (in-window fr g (m + j)) ≡ true → CFC.RowAt true xoff mem′ LK′ nothing f b fr ms′ x rs
+            go (no _)  w′ = inner w′
+            go (yes e) w′ = here (either _ _ w′)
+              where here : _ → CFC.RowAt true xoff mem′ LK′ nothing f b fr ms′ x rs
+                    here (inj₁ lt) = head (λ d → <-irrefl refl (<-≤-trans (proj₂ d) hi)) , gn
+                        , past-rets xoff LK LK′ (frame-base f + slots b) fr ms′ rs hi up is rest t
+                      where hi = holds f b m en e lt
+                    here (inj₂ w″) = inner w″
 ------------------------------------------------------------------------
 -- THE LEMMA, for an answer that is not in memory: the machine's registers
 -- after the call are `R`, the write of the answer with `Input1` unreadable
@@ -290,7 +308,7 @@ carried-corr : ∀ {hv : HeapView} (prog : AbstractTrace) (fs : FlatState) (s s�
               → PreservesCaller (hfront hv) (frame-base top) D s s′
               → (∀ a → a < hfront hv → ¬ D a)
               → StackWindows (amap hv) (memory s′) stk′ (rreg s sp-reg) (frames-of (falloc fs))
-              → RetAddrs (blk-off prog) (memory s′) (link-claim s′) nothing (frames-of (falloc fs)) (fret fs)
+              → RetAddrs (blk-off prog) (memory s′) (link-claim s′) nothing (frames-of (falloc fs)) (AllocState.marks (falloc fs)) (fret fs)
               → (ob ≡ true → rreg s′ out-reg ≡ enc-sv hv v)
               → xhalted s′ ≡ hb
               → xpc s′ ≡ blk-off prog (suc (fpc fs))
@@ -317,7 +335,7 @@ carried-corr {hv} prog fs s s′ v stk′ ob hb fb lg {top} cc lk pv off sw′ r
       ; rdead-def   = λ k im e → rec-keep k (CFC.FlatCorr.rdead-def corr k im e)
       }
   ; pc-off  = pc′
-  ; ret-eq  = subst (λ l → RetAddrs (blk-off prog) (memory s′) (link-claim s′) l (frames-of (falloc fs)) (fret fs)) (sym lk)
+  ; ret-eq  = subst (λ l → RetAddrs (blk-off prog) (memory s′) (link-claim s′) l (frames-of (falloc fs)) (AllocState.marks (falloc fs)) (fret fs)) (sym lk)
                 ra′
   ; code-eq = code-eq cc
   }
@@ -351,8 +369,8 @@ sp-pos : ∀ {hv prog fs s} → CompiledCorr hv prog fs s → 0 < rreg s sp-reg
 sp-pos {hv} cc = <-≤-trans (front-pos hv) (≤-trans (front-lo hv) (CFC.FlatCorr.lo-le (dataCorr cc)))
 
 rets-nothing : ∀ {hv prog fs s} → CompiledCorr hv prog fs s → flink fs ≡ nothing
-             → RetAddrs (blk-off prog) (memory s) (link-claim s) nothing (frames-of (falloc fs)) (fret fs)
-rets-nothing {prog = prog} {fs} {s} cc lk = subst (λ l → RetAddrs (blk-off prog) (memory s) (link-claim s) l (frames-of (falloc fs)) (fret fs)) lk (ret-eq cc)
+             → RetAddrs (blk-off prog) (memory s) (link-claim s) nothing (frames-of (falloc fs)) (AllocState.marks (falloc fs)) (fret fs)
+rets-nothing {prog = prog} {fs} {s} cc lk = subst (λ l → RetAddrs (blk-off prog) (memory s) (link-claim s) l (frames-of (falloc fs)) (AllocState.marks (falloc fs)) (fret fs)) lk (ret-eq cc)
 
 returned-corr : ∀ {hv : HeapView} (prog : AbstractTrace) (fs : FlatState) (s s′ : State) (v : StoredValue FS) (ob hb fb : Bool) lg
                 {top : Frame}
@@ -367,7 +385,7 @@ returned-corr : ∀ {hv : HeapView} (prog : AbstractTrace) (fs : FlatState) (s s
 returned-corr prog fs s s′ v ob hb fb lg {top} cc ins lk pv val hl pc′ =
   carried-corr prog fs s s′ v (stackMem (floc fs)) ob hb fb lg {top} cc lk pv (λ _ _ ())
     (K.windows-kept (stackMem (floc fs)) (rreg s sp-reg) (frames-of (falloc fs)) ≤-refl ins (at-sp cc))
-    (K.rets-kept (blk-off prog) (link-claim s) (link-claim s′) (stackMem (floc fs)) (rreg s sp-reg) (frames-of (falloc fs)) (fret fs) ≤-refl ins (at-sp cc) (rets-nothing cc lk))
+    (K.rets-kept (blk-off prog) (link-claim s) (link-claim s′) (stackMem (floc fs)) (rreg s sp-reg) (frames-of (falloc fs)) (AllocState.marks (falloc fs)) (fret fs) ≤-refl ins (at-sp cc) (rets-nothing cc lk))
     val hl pc′
   where module K = Kept {memory s} {memory s′} (rreg s sp-reg) (frame-base top) (sp-pos cc) (λ a sl l u → pv-mem pv a (sl , inj₂ (l , u)) (λ ()))
 
@@ -392,7 +410,7 @@ answered-corr {hv} prog fs s s′ v stk′ ob hb fb lg {top} g j m cc ins lk win
   carried-corr prog fs s s′ v stk′ ob hb fb lg {top} cc lk pv
     (λ a lt d → <-irrefl refl (<-≤-trans lt (≤-trans front-buf (proj₁ d))))
     (A.windows ag far low high new m refl sp (frames-of (falloc fs)) win ≤-refl ins (at-sp cc))
-    (A.rets ag far low high new (blk-off prog) (link-claim s) (link-claim s′) m refl sp (frames-of (falloc fs)) (fret fs) win ≤-refl ins (at-sp cc) (rets-nothing cc lk))
+    (A.rets ag far low high new (blk-off prog) (link-claim s) (link-claim s′) m refl sp (frames-of (falloc fs)) (AllocState.marks (falloc fs)) (fret fs) win ≤-refl ins (at-sp cc) (rets-nothing cc lk))
     val hl pc′
   where
     sp = rreg s sp-reg

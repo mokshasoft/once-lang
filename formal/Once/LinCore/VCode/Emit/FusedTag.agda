@@ -55,7 +55,8 @@ open import Once.LinCore.VCode.Emit.CompareTag fmt using (module JointTagOp)
 open import Once.LinCore.VCode.Emit.OnceDead fmt using (self; module OnceDeadJ)
 open import Once.LinCore.VCode.Emit.RegisterResidue fmt using (Inst; module Inst)
 open import Once.LinCore.VCode.Emit.RegisterSigop fmt using (module RegAns)
-open import Once.LinCore.VCode.Emit.Frames using (Free; FreeB; free-run; freeB-run)
+open import Once.LinCore.VCode.Emit.Frames using (Free; FreeB; free-run; freeB-run; NoPtrStore)
+open import Once.LinCore.VCode.Emit.PushedStack fmt using (module VStack)
 open import Once.LinCore.VCode.Emit.Straight using (runS)
 
 private
@@ -69,7 +70,8 @@ module FusedTags {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → Abstract
   open Step {FS} {ℕ} Data.Nat._≟_ ldConst using (Mem; module Mem; Env; gets; set)
   open Machine {FS} {ℕ} Data.Nat._≟_ ldConst fr using (VState; vstate; stepS; stepsS)
   open Calls {FS} ldConst fr VP k ro H image using (FunP; module FunP; OwnP)
-  open Assemble {FS} ldConst fr VP k ro H image using (Live; module Live; Rel; lift; past₂; after; LitC; module CE; module CFu; module CJ)
+  open Assemble {FS} ldConst fr VP k ro H image using (Live; module Live; Rel; lift; past₂; after; LitC; module CE; module CFu; module CJ; kept0-run)
+  open VStack {FS} ldConst using (Keep0)
   open AssembleOp {FS} ldConst fr VP k ro H image using (rk-by; module CRS; module CRX; module CFz)
   open RunFrames {FS} ldConst fr VP k ro H image using (frames-run)
   open AssembleLitJ {FS} ldConst fr VP k ro H image using (inlL-ops; ne-B; module LitStep)
@@ -95,7 +97,9 @@ module FusedTags {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → Abstract
               (rg : CRS.E.regSigL (Live.P L) s′ (CE.litsM (Live.P L) mf as) ≡ true)
               (oe : CE.opRegs (Live.P L) mf (CE.spillFor (Live.P L) s′ (CE.litsM (Live.P L) mf as)) as ≡ just (cc , ars))
               (g : gets e as ≡ just ws) (am : Mem.alloc m ≡ Mem.alloc m₀)
-              (RI : RShape s ≡ true → CRX.RegIn (Live.P L) s ws) where
+              (RI : RShape s ≡ true → CRX.RegIn (Live.P L) s ws)
+              -- (plan 0.159 arm 2) the relation's memory to the segment's: the stack kept
+              (k₀ : Keep0 m₀ m) where
     P   = Live.P L
     si  = Sig.info s
     si′ = Sig.info s′
@@ -136,6 +140,9 @@ module FusedTags {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → Abstract
     tagAfter CFu.t-z  = after P (just (vz t a′)) (λ _ _ _ → refl) c
     R : Rel TA.σ₂ (runS {FS} TA.t₀ fs)
     R = lift L (inj₁ TA.run₂) frames′ refl (past₂ P {bl} {vop s as (a ∷ [])} {T} {frm = frm} {e} {m} (proj₁ (Live.place L)) posS (tagAfter TI))
+          (kept0-run {σ′ = TA.σ₂} L TA.t₀ TA.Kp
+             (++⁺ (CRS.vopR-allM P {NoPtrStore {FS}} (λ _ _ → tt) (λ _ _ _ → tt) mf s′ as t cc ars tt oe) (tt ∷ []))
+             (++⁻ˡ TA.t₀ (CT.OpIn.bel {P} In)) k₀)
 
     z₀ : vctrl {FS} ldConst fr TA.σ₀ ≡ 0
     z₀ = ite0 (LocState.halted (Mem.loc m))
@@ -164,7 +171,7 @@ module FusedTags {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → Abstract
           → (RShape s ≡ true → ∀ {ws} → gets e as ≡ just ws → CRX.RegIn (Live.P L) s ws)
           → ArmSeg (vstate frm bl (vop s as (a ∷ []) ⨾ T ⨾ c) e m st) fs
   tagRSeg {as = as} {e = e} L TI tq rg oe E RI =
-    TagS.seg L (proj₂ (Live.place L)) (CT.ofRun P Rn E (proj₂ G)) TI tq rg oe (proj₂ G) refl (λ q → RI q (proj₂ G))
+    TagS.seg L (proj₂ (Live.place L)) (CT.ofRun P Rn E (proj₂ G)) TI tq rg oe (proj₂ G) refl (λ q → RI q (proj₂ G)) (λ g′ → refl)
     where
       P  = Live.P L
       Rn = Live.run L
@@ -184,7 +191,7 @@ module FusedTags {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → Abstract
             → ArmSeg (vstate frm bl (vlit {b = int} d (+ n) ⨾ vop s as (a ∷ []) ⨾ T ⨾ c) e m st) fs
     tagLSeg {d} {n} {s} {as} {a} {T = T} {c} {frm = frm} {bl} {e} {m} {st} {fs} L cd TI tq rg oe E Z =
       TagS.segL L pos₁ (CT.ofLit P Rn LS.K refl E (proj₂ LS.G) dead) TI tq rg oe (proj₂ LS.G)
-        (cong Mem.alloc (CFz.LitAt.mq P d n _ frm bl e m st fs Rn (lc (+ n)) (Inst.immop I))) (λ _ → Z (proj₂ LS.G))
+        (cong Mem.alloc (CFz.LitAt.mq P d n _ frm bl e m st fs Rn (lc (+ n)) (Inst.immop I))) (λ _ → Z (proj₂ LS.G)) LS.k0
         (CFz.Known.k-step {P} LS.K frm bl (vop s as (a ∷ []) ⨾ T ⨾ c) st) (ite0 (LocState.halted (Mem.loc m)))
       where
         P  = Live.P L

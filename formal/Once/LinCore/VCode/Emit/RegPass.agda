@@ -57,7 +57,7 @@ open import Once.LinCore.VCode.Emit.ParallelMove fmt {FS} using (module PMove)
 open import Once.LinCore.VCode.Emit.Jump fmt {FS} using (module JumpStep)
 open import Once.LinCore.VCode.Emit.Op fmt {FS} using (module OpStep)
 open import Once.LinCore.VCode.Compile.Alloc fmt using (memN; minusN)
-open import Once.LinCore.VCode.Emit.Frames {FS} using (Free; FreeB)
+open import Once.LinCore.VCode.Emit.Frames {FS} using (Free; FreeB; NoPtrStore)
 open FlatMachine {FS} using (FlatState; module FlatState)
 open FlatState using (floc; falloc)
 open MemOps {FS} using (readLoc)
@@ -825,6 +825,24 @@ module RegStep (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : R
   fromRegs-free fb o rs = fromRegs-freeg fb o rs (pmOK (alF o rs) (qF o rs))
   fromRegs-freeg fb o rs true  = movesL-free (qF o rs)
   fromRegs-freeg fb o rs false = ++⁺ (movesL-free (regPairs o 0 (length rs))) (fb rs)
+
+  -- (plan 0.159 arm 2, the top call) stores at slots only
+  movesL-nps : ∀ q → All NoPtrStore (movesL q)
+  movesL-nps q = PM.movesL-to (λ _ → ⊤) (λ _ _ → tt) (λ _ _ _ → tt) q (PM.allT⊤ q)
+
+  toRegs-nps : ∀ o ns → All NoPtrStore (toBuf 0 ns) → All NoPtrStore (namesToRegs o ns)
+  toRegs-npsg : ∀ o ns → All NoPtrStore (toBuf 0 ns) → ∀ c
+              → All NoPtrStore (if c then movesL (qT o ns) else (toBuf 0 ns ++ movesL (bufPairs o 0 (length ns))))
+  toRegs-nps o ns tb = toRegs-npsg o ns tb (pmOK (alT o ns) (qT o ns))
+  toRegs-npsg o ns tb true  = movesL-nps (qT o ns)
+  toRegs-npsg o ns tb false = ++⁺ tb (movesL-nps (bufPairs o 0 (length ns)))
+
+  fromRegs-nps : ∀ o rs → All NoPtrStore (fromBuf 0 rs) → All NoPtrStore (regsToNames o rs)
+  fromRegs-npsg : ∀ o rs → All NoPtrStore (fromBuf 0 rs) → ∀ c
+                → All NoPtrStore (if c then movesL (qF o rs) else (movesL (regPairs o 0 (length rs)) ++ fromBuf 0 rs))
+  fromRegs-nps o rs fb = fromRegs-npsg o rs fb (pmOK (alF o rs) (qF o rs))
+  fromRegs-npsg o rs fb true  = movesL-nps (qF o rs)
+  fromRegs-npsg o rs fb false = ++⁺ (movesL-nps (regPairs o 0 (length rs))) fb
 
   lsInj : ∀ {i j} → ls i ≡ ls j → i ≡ j
   lsInj refl = refl

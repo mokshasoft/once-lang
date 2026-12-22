@@ -230,7 +230,7 @@ module JointLdBr (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ 
         → Arm bl (e₂ mw) l₀ a₀ → Arm bl (e₂ mw) l₁ a₁ → ∀ {Q} → Kept Q → Q fs → 0 < B → Goal Q
     seg flU A₀ A₁ {Q} KQ q₀ bp =
       BrK.shape (brIn [] (cd-mem (gp p) j) (tag-test mw) l₀ a₀ l₁ a₁ frm bl (e₂ mw) (m₂ mw) st fs (stepS VP (S₁ mw)) nx mL D₂ jd₀ jd₁ (dfn mw) ns (Run.hns Rn) (Run.slots Rn)
-                   [] [] [] [] (subst (All Bl) code-eq (Run.bel Rn)) (rel-regs (ρ mw) (Run.rel Rn)) (Run.runs Rn) refl A₀ A₁ (nms mw)
+                   [] [] [] [] [] (subst (All Bl) code-eq (Run.bel Rn)) (rel-regs (ρ mw) (Run.rel Rn)) (Run.runs Rn) refl A₀ A₁ (nms mw)
                    (λ z ℓ → cong (λ v → do-branch-test (polar z v) ℓ image fs) RT) (vJ mw A₀ A₁) (vF mw) flU KQ q₀ bp)
         (movesTo ps l₀ a₀) (movesTo ps l₁ a₁) refl refl
         (subst (Once.LinCore.VCode.Emit.Straight.At {FS} image (fpc fs)) code-eq (Run.at Rn)) (subst (All Bl) code-eq (Run.bel Rn)) (subst (FallAt (fpc fs) nx) code-eq (Run.fall Rn))

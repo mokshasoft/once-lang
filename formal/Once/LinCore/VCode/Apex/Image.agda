@@ -20,6 +20,7 @@
 
 {-# OPTIONS --guardedness #-}
 
+import Once.CCC.Machine.FrameFree
 open import Once.Spec.Name using (CanonicalName)
 open import Once.Adequacy.ArchCorrectness.Interface using (ArchSim; module ArchSim; FlatShows)
 open import Once.Target.Backend using (Backend; module Backend)
@@ -97,7 +98,7 @@ module _ {o : CanonicalName} {B : Backend} (A : ArchSim o B) (tbl : List IRFun) 
       -- ★ no record word moves (`ExpandSim`)
       no-lrec  : ∀ p w r → fetch (shaped budget tail) p ≡ just (instr-load (s-word (p-rec w)) r) → ⊥
       no-srec  : ∀ p w r → fetch (shaped budget tail) p ≡ just (instr-store r (p-rec w)) → ⊥
-      no-list  : ∀ p l → fetch (shaped budget tail) p ≡ just (instr-list l) → ⊥
+      no-list  : ∀ p l → fetch (shaped budget tail) p ≡ just (instr-list l) → Once.CCC.Machine.FrameFree.RoomL l
       -- ★ the symbol invariants (D535)
       sym-inv  : Once.LinCore.ImageSyms.Inv.SymInv (fs-numerics FS) (fs-ffi FS) bw {FS} bsV budget tail
       -- ★ (plan 0.159) by call every allocation writes Output; each compare's operand is one the target reads

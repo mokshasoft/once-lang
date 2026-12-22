@@ -32,6 +32,8 @@ open import Data.List.Relation.Unary.All using (All)
 open import Data.Maybe.Base using (Maybe; just; nothing)
 open import Data.Product.Base using (Σ; _×_; _,_; proj₁; proj₂)
 open import Relation.Binary.PropositionalEquality.Core using (_≡_; _≢_; refl; sym; trans; cong₂; subst)
+open import Data.Empty using (⊥; ⊥-elim)
+open import Data.Sum.Base using (_⊎_; inj₁; inj₂)
 import Data.Nat
 open import Once.Spec.Numerics using (TargetNum)
 open import Once.CCC.Label using (EntryId; e-fn; e-thunk)
@@ -52,7 +54,8 @@ import Once.LinCore.VCode.Check.Soundness
 import Once.LinCore.Machine.LabelCount
 import Once.LinCore.VCode.Emit.Vop
 import Once.LinCore.VCode.Emit.Joint
-open import Once.LinCore.VCode.Syntax fmt using (module Step; module Machine; VFun; module VFun; VCode; VIns; _⨾_; vcall; vcallc; vop)
+open Once.LinCore.VCode.Emit.Joint fmt {FS} using (anyPush)
+open import Once.LinCore.VCode.Syntax fmt using (module Step; module Machine; VFun; module VFun; VCode; VIns; _⨾_; vcall; vcallc; vcallt; vop)
 open import Once.LinCore.VCode.Emit.Placed fmt using (Pos; prevP)
 open import Once.LinCore.VCode.Compile.Check fmt using (apart; module Defd)
 open import Once.LinCore.VCode.Compile.Alloc fmt using (memN; minusN; unionN; none; module Walk; lookupL; livesF; paramsOf)
@@ -62,11 +65,11 @@ open import Once.LinCore.VCode.Emit.Frames {FS} using (Other; SlotKept)
 import Once.LinCore.VCode.Compile.Bounds
 import Once.LinCore.VCode.Check.QuietOps
 open import Once.LinCore.VCode.Emit.RegsKept {FS} using (Kept; Within; kept-up; reg-kept; module Bounded)
-open FlatMachine {FS} using (FlatState; module FlatState; fetch)
+open FlatMachine {FS} using (FlatState; module FlatState; fetch; by-push)
 open FlatState using (floc; falloc; fpc; fret)
 open LocState using (stackMem)
 open AllocState using (current-frame)
-open import Once.CCC.Machine.SavedFrames {FS} using (Saved; savedOf; callOver)
+open import Once.CCC.Machine.SavedFrames {FS} using (Saved; savedOf; callOver; pushOver)
 open FrameSemantics FS using (Frame; _≺_; ≺-trans; ≺-irrefl)
 
 module Calls (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → ℕ) (VP : List (VFun ℕ)) (k : ℕ) (ro : RegOps) (H : Once.Spec.Name.CanonicalName → ℕ) (image : AbstractTrace) where
@@ -142,8 +145,15 @@ module Calls (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → 
       callT    : ∀ {g as rs c} → Pos fn (vcall g as rs ⨾ c)
                → Σ (VFun ℕ) λ F → Machine.findFn {FS} {ℕ} Data.Nat._≟_ ldConst fr VP (e-fn g) ≡ just F × length as ≡ length (VFun.params F)
                                 × Once.LinCore.VCode.Check.Soundness.retF fmt (just (length rs)) F ≡ true
+      -- (plan 0.159 arm 2, the top call) its top calls: itself (`Vop.pushOK`), of its arity, and the names across them
+      callTT   : ∀ {g as rs c} → Pos fn (vcallt g as rs ⨾ c)
+               → Machine.findFn {FS} {ℕ} Data.Nat._≟_ ldConst fr VP (e-fn g) ≡ just fn × length as ≡ length (VFun.params fn)
+                 × Once.LinCore.VCode.Check.Soundness.retF fmt (just (length rs)) fn ≡ true
+      crossT   : ∀ {g as rs c} → Pos fn (vcallt g as rs ⨾ c) → Across LI Pm col (e-fn g) c rs
       -- (D608) its vops' shapes checked
-      vopT     : Once.LinCore.VCode.Check.Soundness.allIF fmt (Once.LinCore.VCode.Emit.Vop.VopShape.vopI fmt {FS} ldConst) fn ≡ true
+      vopT     : Once.LinCore.VCode.Check.Soundness.allIF fmt (Once.LinCore.VCode.Emit.Vop.VopShape.vopP fmt {FS} ldConst) fn ≡ true
+      -- (plan 0.159 arm 2) one with a push instruction is bare: no frame (`Vop.PushCover.CovF`)
+      pushFR   : Once.LinCore.VCode.Check.Soundness.allIF fmt (Once.LinCore.VCode.Emit.Vop.VopShape.vopI fmt {FS} ldConst) fn ≡ false → FR ≡ 0
       crossCc  : ∀ {x w as rs c ℓ} → Pos fn (vcallc x w as rs ⨾ c) → Across LI Pm col (e-thunk ℓ) c rs
       -- plan 0.166 (D788) at each of its vops that is called, not in line by itself nor with a literal before it
       -- (`QuietOps.absorbed`), a name live across in a register keeps it: above the block the machine's buffer SigOp clears
@@ -172,7 +182,6 @@ module Calls (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → 
     open Susp sp
     field
       fr-eq  : sframe ≡ FR
-      sl-eq  : sl ≡ FR
       -- (D627) the block laid out after the caller's; the code falls into it
       nx     : ℕ
       lab    : ℕ
@@ -218,21 +227,77 @@ module Calls (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → 
 
   -- (the saved frames with their marks: a suspended caller's frame is under a call's)
   -- (`h`: the running function's bound; each caller's is as large, where it says something, so what runs writes below every one of them)
+  -- (plan 0.159 arm 2) the top frame a pushed one: the saved frames' top mark not a call (`Flat.by-push`)
+  PushedTop : Saved → Set
+  PushedTop sv = by-push (proj₁ sv) (proj₂ sv) ≡ true
+
+  -- the pushed frames of the stack: the current one while its mark is a push's (`by-push`), then each saved one under
+  -- it whose mark is (frames move with the stack pointer, so only these hold a pushed word: no stale cell is read).
+  -- (the top call) Past a call's mark too: a push function calls itself from a pushed state (`Vop.pushOK`), its words
+  -- under the callee's frame
+  PushedIn : Frame → List (Frame × ℕ) → List Bool → Frame → Set
+  PushedIn cur ((f , _) ∷ svs) (false ∷ ms) g = g ≡ cur ⊎ PushedIn f svs ms g
+  PushedIn cur ((f , _) ∷ svs) (true ∷ ms)  g = PushedIn f svs ms g
+  PushedIn cur ((f , _) ∷ svs) []           g = ⊥
+  PushedIn cur []              ms           g = ⊥
+
+  -- only where a frame is pushed
+  pushed-in-any : ∀ cur svs ms g → PushedIn cur svs ms g → anyPush svs ms ≡ true
+  pushed-in-any cur ((f , _) ∷ svs) (false ∷ ms) g p = refl
+  pushed-in-any cur ((f , _) ∷ svs) (true ∷ ms)  g p = pushed-in-any f svs ms g p
+
+  -- (plan 0.159 arm 2) a suspended caller's reservation `sl`: its own, the mark under it a call's or the bottom; or
+  -- (the top call) a pushed word's, of a push function (bare) that called itself from its pushed state
+  record SlotsSaved (P : FunP) (sl : ℕ) (sv : Saved) : Set where
+    constructor slotsSaved
+    field
+      own   : by-push (proj₁ sv) (proj₂ sv) ≡ false → sl ≡ FunP.FR P
+      one   : PushedTop sv → sl ≡ 1
+      bareS : anyPush (proj₁ sv) (proj₂ sv) ≡ true → FunP.FR P ≡ 0
+
   data Chain : Frame → ℕ → Bool → ℕ → List Susp → Saved → List ℕ → FlatState → Set where
-    bottom : ∀ g b a h sv fs → Chain g b a h [] sv [] fs
+    bottom : ∀ g b a h sv fs → (anyPush (proj₁ sv) (proj₂ sv) ≡ true → ⊥) → Chain g b a h [] sv [] fs
     above  : ∀ {g b a h sp st f sl sv rpc rets fs} (P : FunP)
            → Within k h (FunP.h P)
            → g ≺ f
            → SlotAt g b a sp f fs
            → SavedAt P h sp f sl rpc fs
            → RetOK (FunP.fn P) st
+           → SlotsSaved P sl sv
            → Chain f (FunP.B P) (keepsA P) (FunP.h P) st sv rets fs
            → Chain g b a h (sp ∷ st) (callOver f sl sv) (rpc ∷ rets) fs
+    -- (plan 0.159 arm 2, the push mode) a frame the running function pushed, above its own (its `b`, `a`, `h` below
+    -- it); the word in its slot 0 the same in both memories is `Live`'s (`PushedIn`, D825); the frame under it of one
+    -- slot when pushed too, else the bare function's own, of none
+    pushed : ∀ {g b a h st f sl sv rets fs}
+           → g ≺ f
+           → sl ≡ (if by-push (proj₁ sv) (proj₂ sv) then 1 else 0)
+           → Chain f b a h st sv rets fs
+           → Chain g b a h st (pushOver f sl sv) rets fs
 
   -- ★ the VCode machine's stack against the flat state, from its current frame (slot `b` its own `B`, `a` whether
   -- its returns fit, `h` its bound)
   Frames : ℕ → Bool → ℕ → List Susp → FlatState → Set
   Frames b a h st fs = Chain (current-frame (falloc fs)) b a h st (savedOf (falloc fs)) (fret fs) fs
+
+  -- (the top call) a pushed frame of the stack: the chain's own frame, or one above it
+  pushed-up : ∀ {g b a h st sv rets fs x} → Chain g b a h st sv rets fs → PushedIn g (proj₁ sv) (proj₂ sv) x → x ≡ g ⊎ g ≺ x
+  pushed-up {x = x} (bottom g b a h sv fs np) p = ⊥-elim (np (pushed-in-any g (proj₁ sv) (proj₂ sv) x p))
+  pushed-up (above P le lt sb S rk pb C) p = inj₂ (up (pushed-up C p))
+    where up : _ → _
+          up (inj₁ refl) = lt
+          up (inj₂ lt′)  = ≺-trans lt lt′
+  pushed-up (pushed lt e C) (inj₁ q) = inj₁ q
+  pushed-up (pushed lt e C) (inj₂ p) = inj₂ (up (pushed-up C p))
+    where up : _ → _
+          up (inj₁ refl) = lt
+          up (inj₂ lt′)  = ≺-trans lt lt′
+
+  -- (the top call) a call's or a return's next state: its pushed frames the state's before, their slot 0 as it was
+  PKept : FlatState → FlatState → Set
+  PKept fs fs′ = ∀ g → PushedIn (current-frame (falloc fs′)) (proj₁ (savedOf (falloc fs′))) (proj₂ (savedOf (falloc fs′))) g
+                 → PushedIn (current-frame (falloc fs)) (proj₁ (savedOf (falloc fs))) (proj₂ (savedOf (falloc fs))) g
+                   × stackMem (floc fs′) g 0 ≡ stackMem (floc fs) g 0
 
   ----------------------------------------------------------------------
   -- ★ kept by what keeps its cells
@@ -242,7 +307,7 @@ module Calls (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → 
              → (∀ j → stackMem (floc fs′) f j ≡ stackMem (floc fs) f j)
              → SavedAt P h sp f sl rpc fs → SavedAt P h sp f sl rpc fs′
   saved-keep {P} {h} {sp} {f} {fs = fs} {fs′} ab e S = record
-    { fr-eq = fr-eq ; sl-eq = sl-eq ; nx = nx ; lab = lab ; at = at ; bel = bel ; fall = fall ; cross = cross
+    { fr-eq = fr-eq ; nx = nx ; lab = lab ; at = at ; bel = bel ; fall = fall ; cross = cross
     ; names = λ n m w q → trans (rdIn-keep {h} (FunP.B P) f (FunP.col P n) {fs} {fs′} (cross n m) ab (e _)) (names n m w q)
     ; apartC = apartC ; rsep = rsep ; rdist = rdist ; D = D ; defd = defd ; dfn = dfn ; ns = ns
     ; sblk = sblk ; spos = spos ; sown = sown ; rbuf = rbuf }
@@ -253,10 +318,12 @@ module Calls (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → 
              → stackMem (floc fs′) g b ≡ stackMem (floc fs) g b
              → (∀ f j → g ≺ f → stackMem (floc fs′) f j ≡ stackMem (floc fs) f j)
              → Chain g b a h st sv rets fs → Chain g b a h st sv rets fs′
-  chain-keep ab eb ea (bottom g b a h sv fs) = bottom g b a h sv _
-  chain-keep {fs = fs} {fs′} ab eb ea (above P le lt sb S rk C) =
-    above P le lt (λ x y → trans eb (sb x y)) (saved-keep ab (λ j → ea _ j lt) S) rk
+  chain-keep ab eb ea (bottom g b a h sv fs np) = bottom g b a h sv _ np
+  chain-keep {fs = fs} {fs′} ab eb ea (above P le lt sb S rk pb C) =
+    above P le lt (λ x y → trans eb (sb x y)) (saved-keep ab (λ j → ea _ j lt) S) rk pb
          (chain-keep (kept-up (LocState.regs (floc fs)) (LocState.regs (floc fs′)) le ab) (ea _ _ lt) (λ f′ j lt′ → ea f′ j (≺-trans lt lt′)) C)
+  chain-keep ab eb ea (pushed lt e C) =
+    pushed lt e (chain-keep ab (ea _ _ lt) (λ f′ j lt′ → ea f′ j (≺-trans lt lt′)) C)
 
   private
     ≺-≢ : ∀ {f g} → f ≺ g → f ≢ g
@@ -294,8 +361,12 @@ module Calls (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → 
       slot  : SlotAt g b a sp f fs
       saved : SavedAt P h sp f sl rpc fs
       rok   : RetOK (FunP.fn P) st
+      -- (plan 0.159 arm 2) the caller's own pushed frames only under a bare caller (`FR ≡ 0`)
+      rsl   : SlotsSaved P sl sv′
       rest  : Chain f (FunP.B P) (keepsA P) (FunP.h P) st sv′ rets′ fs
 
-  chain-inv : ∀ {g b a h sp st sv rets fs} → Chain g b a h (sp ∷ st) sv rets fs → Top g b a h sp st sv rets fs
-  chain-inv (above P le lt sb S rk C) = record
-    { P = P ; f = _ ; sl = _ ; sv′ = _ ; rpc = _ ; rets′ = _ ; sv-eq = refl ; rt-eq = refl ; lt = lt ; hle = le ; slot = sb ; saved = S ; rok = rk ; rest = C }
+  -- (a pushed top has none: the return over it faults on both machines, `by-call`)
+  chain-inv : ∀ {g b a h sp st sv rets fs} → Chain g b a h (sp ∷ st) sv rets fs → (PushedTop sv → ⊥) → Top g b a h sp st sv rets fs
+  chain-inv (pushed _ _ _) np = ⊥-elim (np refl)
+  chain-inv (above P le lt sb S rk pb C) np = record
+    { P = P ; f = _ ; sl = _ ; sv′ = _ ; rpc = _ ; rets′ = _ ; sv-eq = refl ; rt-eq = refl ; lt = lt ; hle = le ; slot = sb ; saved = S ; rok = rk ; rsl = pb ; rest = C }

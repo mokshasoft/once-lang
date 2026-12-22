@@ -53,7 +53,7 @@ open import Once.LinCore.VCode.Emit.Joint fmt {FS} using (module Joint; Keeps; k
 open import Once.LinCore.VCode.Emit.Jump fmt {FS} using (module JointJmp; module JumpBlock; module Differ)
 open import Once.LinCore.VCode.Emit.ParamsIn fmt {FS} using (module ToBufFrames)
 open import Once.LinCore.VCode.Emit.Return fmt {FS} using (module FromBufFrames)
-open import Once.LinCore.VCode.Emit.Frames {FS} using (Free; FreeB)
+open import Once.LinCore.VCode.Emit.Frames {FS} using (Free; FreeB; NoPtrStore)
 open import Once.LinCore.VCode.Emit.Op fmt {FS} using (module OpStep)
 open import Once.LinCore.VCode.Emit.Straight {FS} using (runS; At; At-++ˡ; At-++ʳ; st-load; Straight)
 open import Once.LinCore.VCode.Emit.Stop fmt {FS} using (module Stopped; NS; HeapNS)
@@ -75,7 +75,7 @@ module JointBrK (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ �
   open Step {FS} {ℕ} Data.Nat._≟_ ldConst using (Mem; module Mem; Env; gets; sets; use; faultM)
   open Machine {FS} {ℕ} Data.Nat._≟_ ldConst fr using (VState; vstate; module VState; stepS; blockAt; jumpS; faultS; Susp)
   open Joint ldConst fr VP k ro B owner fb col us LI Pm ps nb image FR Bl gpfit slfit
-    using (Run; module Run; fits; straight-flat; Flat; module Flat; flat-++; step-eq; vm-runs; Ends; FallAt; Defined)
+    using (Run; module Run; fits; straight-flat; Flat; module Flat; flat-++; step-eq; vm-runs; Ends; FallAt; Defined; SlotsOK; slots-al)
   open JointJmp ldConst fr VP k ro B owner fb col us LI Pm ps nb image FR Bl gpfit slfit bufit
     using (JumpAt; JumpSt; jump-tail; jump-eq; LS; LK; Moved; module Moved; moves; land; seq-notB)
   open JumpBlock ldConst k ro B owner fb col us LI Pm ps nb image Bl using (BlockAt)
@@ -90,8 +90,8 @@ module JointBrK (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ �
   open Def {FlatState} {StoredValue FS} rdC col using (NamesAt; keep-step)
   open BufStep ldConst k ro B owner fb col us using (BufW; module BufW; toBuf-core)
   open OpStep ldConst k ro B owner fb col us using (LSQ; module LSQ; lea-eqF; toBuf-all; fromBuf-all)
-  open ToBufFrames ldConst k ro B owner fb col us using (toBuf-free; toBuf-freeB)
-  open FromBufFrames ldConst k ro B owner fb col us using (fromBuf-free; fromBuf-freeB)
+  open ToBufFrames ldConst k ro B owner fb col us using (toBuf-free; toBuf-freeB; toBuf-nps)
+  open FromBufFrames ldConst k ro B owner fb col us using (fromBuf-free; fromBuf-freeB; fromBuf-nps)
   open Differ ldConst k ro B owner fb col us using (differ-len)
   open Defd LI Pm using (codeD; jumpD)
   open Walk none LI Pm using (walk; jlive)
@@ -132,7 +132,7 @@ module JointBrK (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ �
   -- a fault
   record Kept (Q : FlatState → Set) : Set₁ where
     field
-      k-run : ∀ t fs₀ → All Keeps t → All Free t → All (FreeB B) t → All Bl t → Q fs₀ → Q (runS t fs₀)
+      k-run : ∀ t fs₀ → All Keeps t → All Free t → All (FreeB B) t → All NoPtrStore t → All Bl t → Q fs₀ → Q (runS t fs₀)
       k-pc  : ∀ fs₀ n → Q fs₀ → Q (record fs₀ { fpc = n })
       k-flt : ∀ fs₀ → Q fs₀ → Q (flat-fault fs₀)
 
@@ -146,10 +146,12 @@ module JointBrK (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ �
       go : ∀ c → pmOK (pairsA as (ps l)) qq ≡ c → All Bl (if c then movesL qq else bufMoves as (ps l)) → Q (runS (if c then movesL qq else bufMoves as (ps l)) fs₀)
       go true ok bl = Kept.k-run KQ (movesL qq) fs₀ (PM.movesL-all kp-load kp-store qq)
                      (PM.movesL-to (λ _ → ⊤) (λ _ _ _ _ → tt) (λ _ _ _ _ _ → tt) qq (PM.allT⊤ qq))
-                     (PM.movesL-to (λ d → d ≢ ls B) (λ _ _ _ _ → tt) (λ _ j ne _ _ e′ → ne (cong ls e′)) qq (seq-notB bp l as qq ok)) bl q₀
+                     (PM.movesL-to (λ d → d ≢ ls B) (λ _ _ _ _ → tt) (λ _ j ne _ _ e′ → ne (cong ls e′)) qq (seq-notB bp l as qq ok))
+                     (PM.movesL-to (λ _ → ⊤) (λ _ _ → tt) (λ _ _ _ → tt) qq (PM.allT⊤ qq)) bl q₀
       go false _ bl = Kept.k-run KQ (bufMoves as (ps l)) fs₀ (++⁺ (toBuf-all LK 0 as′) (fromBuf-all LK 0 ps′))
                      (++⁺ (toBuf-free 0 as′) (fromBuf-free 0 ps′))
-                     (++⁺ (toBuf-freeB 0 as′ (Data.Nat.Properties.≤-trans (differ-len as (ps l)) lb)) (fromBuf-freeB 0 ps′)) bl q₀
+                     (++⁺ (toBuf-freeB 0 as′ (Data.Nat.Properties.≤-trans (differ-len as (ps l)) lb)) (fromBuf-freeB 0 ps′))
+                     (++⁺ (toBuf-nps 0 as′) (fromBuf-nps 0 ps′)) bl q₀
 
   one-≤ : ∀ c₁ X → 1 ≤ X → 1 ≤ c₁ + X
   one-≤ c₁ X p = Data.Nat.Properties.≤-trans p (Data.Nat.Properties.m≤n+m X c₁)
@@ -219,11 +221,12 @@ module JointBrK (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ �
       dfn : Defined e D
       ns  : ∀ n w → e n ≡ just w → NS w
       hns : HeapNS (Mem.loc m)
-      slt : AllocState.frame-slots (falloc fs) ≡ FR
+      slt : SlotsOK fs
       pS  : All Straight T₀
       pK  : All Keeps T₀
       pF  : All Free T₀
       pB  : All (FreeB B) T₀
+      pN  : All NoPtrStore T₀
       bl₀ : All Bl (proj₁ (brtK nx mL T₀ (λ z ℓ → instr-ctrl (c-branch-reg cd z ℓ)) l₀ l₁ (movesTo ps l₀ a₀) (movesTo ps l₁ a₁)))
       rl  : MemRel B m (runS T₀ fs)
       hT  : LocState.halted (floc (runS T₀ fs)) ≡ false
@@ -263,7 +266,7 @@ module JointBrK (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ �
     -- ★ the flat machine at the branch, its pc moved: the arm's state
     JS : ∀ b p → JumpSt e m (record fsT { fpc = p }) (lB b) (aB b)
     JS b p = record
-      { rel = rel-pc rl p ; runs = hT ; slots = trans (cong AllocState.frame-slots al) slt
+      { rel = rel-pc rl p ; runs = hT ; slots = slots-al al slt
       ; names = nms b ; D = D ; jd = jdB b ; dfn = dfn ; ns = ns ; hns = hns }
 
     -- ★ (D580) kept to the branch, then through an arm's moves
@@ -272,7 +275,7 @@ module JointBrK (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ �
     mvB true  = proj₁ (proj₂ parts)
     mvB false = proj₂ (proj₂ parts)
     qT : Q fsT
-    qT = Kept.k-run KQ T₀ fs pK pF pB (proj₁ parts) q₀
+    qT = Kept.k-run KQ T₀ fs pK pF pB pN (proj₁ parts) q₀
     qL : ∀ b p {pc′ fs′} → fs′ ≡ record (runS (movesTo ps (lB b) (aB b)) (record fsT { fpc = p })) { fpc = pc′ } → Q fs′
     qL b p {pc′} e′ = subst Q (sym e′) (Kept.k-pc KQ _ pc′ (moves-kept KQ bp (lB b) (aB b) (record fsT { fpc = p }) (Arm.lb (armOf b)) (mvB b) (Kept.k-pc KQ fsT p qT)))
 

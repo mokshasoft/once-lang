@@ -31,6 +31,9 @@ import Once.SigOp.Info
 open import Once.Spec.Name using (CanonicalName; canonical)
 open import Data.Nat.Show using (charsInBase)
 import Data.String
+import Data.Char
+import Data.Sum
+import Once.CCC.Label
 open import Once.CCC.Label using (LabelId; mkLabelId; e-fn; e-thunk)
 open import Once.Arith.SigOp.Compare using (CmpAt; cmp-of; cmp-block-info)
 
@@ -66,20 +69,37 @@ flatB = flat
 -- NAMES: a block by its index, its jump labels, its trampoline.
 ------------------------------------------------------------------------
 
--- opaque: a name is compared by its index, never by its digits (only `LabelsI.nameOf-inj`
+-- opaque: a name is compared by its index, never by its digits (only `LabelsI.nameF-inj`
 -- and `ImageSyms` unfold it); transparent digits are normalised (well-founded digit recursion)
 -- whenever a conversion meets two copies of a key's constructors above a name.
 -- D466: `once-lincore.b<j>`: `once-lincore` is no source name
 -- (an identifier holds no `-`, an operator no letter)
+-- (plan 0.159 arm 2 B) the names' families: a block's (`b<j>`), and a loop form's second function (`r<j>`, a name no
+-- block has: the tree recursion's own function, D822); one family of names, so the symbols' facts are said once
+data Fam : Set where
+  fam-b fam-r : Fam
+
+famC : Fam → Data.Char.Char
+famC fam-b = 'b'
+famC fam-r = 'r'
+
 opaque
-  nameOf : ℕ → CanonicalName
-  nameOf j = canonical ("once-lincore" ∷ Data.String.fromList ('b' ∷ charsInBase 10 j) ∷ [])
+  nameF : Fam → ℕ → CanonicalName
+  nameF φ j = canonical ("once-lincore" ∷ Data.String.fromList (famC φ ∷ charsInBase 10 j) ∷ [])
+
+nameOf nameR : ℕ → CanonicalName
+nameOf = nameF fam-b
+nameR  = nameF fam-r
 
 jl : ℕ → ℕ → LabelId
 jl j m = mkLabelId (nameOf j) [] (suc m)
 
 tl : ℕ → LabelId
 tl j = mkLabelId (nameOf j) [] 0
+
+-- ★ (plan 0.159 arm 2 B) an entry the image names: a function of either family (`nameF`), or a block's trampoline
+EntName : Once.CCC.Label.EntryId → Set
+EntName e = Σ ℕ λ j → (Σ Fam λ φ → e ≡ e-fn (nameF φ j)) Data.Sum.⊎ e ≡ e-thunk (tl j)
 
 -- a member's index
 idx : ∀ {A : Set} {x : A} {xs} → x ∈ xs → ℕ

@@ -42,7 +42,7 @@ open import Once.SourcePath using (SrcPath)
 
 module Arms (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S) ∈ Univ.cts U) where
   open In U using (CIn)
-  open Lowering U ncty using (lowBlock; armOr; svCE; module WalkBack; backStep; oneWord; backCode; restored; ownedAfter; lentArmOr; lentBackOr; treeFreeOr; blockFun)
+  open Lowering U ncty using (lowBlock; armOr; recWrap; svCE; module WalkBack; backStep; oneWord; backCode; restored; ownedAfter; lentArmOr; lentBackOr; treeFreeOr; blockFun)
 
   -- a property of every function block `j`'s schemas make (`mkFun (e-fn (nameOf j))`, unfolded)
   Named : ℕ → (VFun ℕ → Set) → Set
@@ -64,13 +64,19 @@ module Arms (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F ,
   backCode-p {P} j wE ps aft (walk-back k n c v) d nm h =
     oneWord-p {P} (svCE n (WalkBack.env wE) (WalkBack.fresh wE k)) (λ ni na fr → backStep-p {P} j wE ps aft k c v d ni na fr nm h) h
 
+  -- (arm 2 B) the tree recursion's wrapper is named as block `j`'s function
+  recWrap-p : ∀ {P} j m d → Named j P → P d → P (recWrap j m d)
+  recWrap-p j (just (w ∷ gs)) d n h = n _ _ _
+  recWrap-p j (just [])       d n h = h
+  recWrap-p j nothing         d n h = h
+
   -- ★ an owned fold's block function, whatever its verdict: a property of block `j`'s schemas and of the image's
   -- code holds of it
   armOr-p : ∀ {P} j {Γ′} (ds′ : Defs Γ′) F {E A} {pa : SrcPath} (alg : Tm Γ′ E (LF∙ F A) A) e v
           → Named j P → P (lowBlock j (kfold {at = pa} ds′ F alg) e) → P (armOr ds′ j F {pa = pa} alg e v)
   armOr-p {P} j ds′ F alg e (just (forward-monoid (mfold c g s hf))) n h = n _ _ _
   armOr-p {P} j ds′ F alg e (just (forward-monoid (mcase c z)))      n h = n _ _ _
-  armOr-p {P} j ds′ F alg e (just (general _))                       n h = h
+  armOr-p {P} j ds′ F alg e (just (general _))                       n h = recWrap-p {P} j _ _ n h
   armOr-p {P} j ds′ F {E} {pa = pa} alg e (just (store-map m)) n h =
     backCode-p {P} j (wsz E) (upTo (wsz E) ++ wsz E ∷ []) (ownedAfter (cellW (muLay F) (wsz (LF∙ F (μt F)))) m) m (lowBlock j (kfold {at = pa} ds′ F alg) e) n h
   armOr-p {P} j ds′ F alg e nothing n h = h
@@ -84,7 +90,7 @@ module Arms (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F ,
               → Named j P → P (lowBlock j (kbfold {at = pa} ds′ F {E} {A} p alg) e) → P (lentArmOr ds′ j F {E} {A} {pa = pa} p alg e v)
   lentArmOr-p j ds′ F p alg e (just (forward-monoid (mfold c g s hf))) n h = n _ _ _
   lentArmOr-p j ds′ F p alg e (just (forward-monoid (mcase c z)))      n h = n _ _ _
-  lentArmOr-p j ds′ F p alg e (just (general _))                       n h = h
+  lentArmOr-p {P} j ds′ F p alg e (just (general _))                   n h = recWrap-p {P} j _ _ n h
   lentArmOr-p {P} j ds′ F {E} {pa = pa} p alg e (just (store-map m))   n h =
     lentBackOr-p {P} j (wsz E) m (lowBlock j (kbfold {at = pa} ds′ F p alg) e) n h
   lentArmOr-p j ds′ F p alg e nothing                                  n h = h

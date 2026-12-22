@@ -1,0 +1,508 @@
+-- SPDX-License-Identifier: AGPL-3.0-or-later
+-- Copyright (C) 2025-2026 Jonas Claesson
+
+------------------------------------------------------------------------
+-- Once.CCC.Codegen.PushCheck — plan 0.159 arm 2 (tree-general) B, step 3c-C3: THE PUSH TABLES, DECIDED ON AN IMAGE.
+--
+-- `PushZones.PushCert` is two tables per pc and their local rules. Here the tables are computed from the image and
+-- the rules checked pc by pc (as `covered?` decides the covered instructions, D819), so a program whose image passes
+-- (`pushOK? prog ≡ true`) has its certificate (`pushCert`) with nothing owed:
+--
+--   * `zones`, one scan forward: an entry with no frame whose next instructions are zero checks up to an `l-room` is a
+--     push function's prologue (`z-pro`); past its `l-room` the zone is `z-in` up to the next entry; else `z-out`;
+--   * `creds`, one scan backward: a keep needs one word more than what follows, a pop one less, a top call one at least,
+--     a jump what its label needs (the label's credit as the scan saw it), a return none.
+--
+-- Nothing is proved about the tables: what the certificate needs is only that the rules hold at them, and `okAt`
+-- checks exactly those (`fallC`, `jumpC`, `entryC`, `outC`, `proC`, `inC`, each with its soundness lemma).
+------------------------------------------------------------------------
+
+open import Once.CCC.FrameSemantics using (FrameSemantics)
+
+module Once.CCC.Codegen.PushCheck {FS : FrameSemantics} where
+
+open import Once.CCC.Machine.SMCore
+  using (AbstractInstr; AbstractTrace; room
+        ; instr-ctrl; instr-load; instr-store; instr-reg-op; instr-room; instr-list; instr-call-closure; instr-sigop
+        ; instr-save-closure-reg; instr-alloc-heap; instr-free-heap; instr-free-chain
+        ; s-reg; s-word; s-addr-slot; s-addr-at; s-tag; s-const; s-code
+        ; l-take; l-give; l-bump; l-bumpt; l-fits; l-room; l-link
+        ; c-entry; c-start; c-label; c-jmp; c-branch-tag-zero; c-branch-reg; c-ret; c-call-fn; c-leave
+        ; c-push; c-pop; c-push-at; c-keep; c-call-top)
+open import Once.CCC.Machine.Flat using (module FlatMachine)
+open import Once.CCC.Label using (LabelId; _≡ᵇᴵ_)
+open import Data.Bool using (Bool; true; false; _∧_; not; if_then_else_; T)
+open import Data.Unit using (tt)
+open import Data.Empty using (⊥)
+open import Data.Product using (_×_; _,_)
+open import Data.Sum using (_⊎_; inj₁; inj₂)
+open import Data.Maybe using (Maybe; just; nothing)
+open import Data.List using (List; []; _∷_)
+open import Data.Nat using (ℕ; zero; suc; _≤_; _≤ᵇ_; _⊔_; _∸_; _+_)
+open import Data.Nat.Properties using (≤ᵇ⇒≤; +-identityʳ; +-suc)
+open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong; subst)
+open import Once.CCC.Codegen.StackDepth
+  using (Kind; kind; falls-k; jumps-k; k-call; k-clo; k-sig; k-entry; k-label; k-jump; k-branch; k-ret; k-start
+        ; k-none; k-top)
+open import Once.CCC.Codegen.PushZones {FS}
+  using (Zone; z-out; z-pro; z-in; inPlain; pushOnly; ProI; pro-entry; pro-room; pro-lroom; InI; OutI; ZoneRules
+        ; PushCert)
+open FlatMachine {FS} using (fetch; find-label; find-fn)
+import Data.Nat.Show
+import Data.String
+open import Data.String using (String)
+
+------------------------------------------------------------------------
+-- Bool and zone helpers
+------------------------------------------------------------------------
+private
+  ∧₁ : ∀ {a b} → a ∧ b ≡ true → a ≡ true
+  ∧₁ {true} _ = refl
+
+  ∧₂ : ∀ {a b} → a ∧ b ≡ true → b ≡ true
+  ∧₂ {true} e = e
+
+  -- "if c then d": what a rule asks only where its premise holds
+  imp : Bool → Bool → Bool
+  imp c d = if c then d else true
+
+  imp-e : ∀ {c d} → imp c d ≡ true → c ≡ true → d ≡ true
+  imp-e {true} e _ = e
+
+  not-e : ∀ {a} → not a ≡ true → a ≡ false
+  not-e {false} _ = refl
+
+  t≢f : true ≡ false → ∀ {A : Set} → A
+  t≢f ()
+
+  leb : ∀ {m n} → (m ≤ᵇ n) ≡ true → m ≤ n
+  leb {m} {n} e = ≤ᵇ⇒≤ m n (subst T (sym e) tt)
+
+_==Z_ : Zone → Zone → Bool
+z-out ==Z z-out = true
+z-pro ==Z z-pro = true
+z-in  ==Z z-in  = true
+{-# CATCHALL #-}
+_ ==Z _ = false
+
+==Z-ok : ∀ a b → (a ==Z b) ≡ true → a ≡ b
+==Z-ok z-out z-out _ = refl
+==Z-ok z-pro z-pro _ = refl
+==Z-ok z-in  z-in  _ = refl
+==Z-ok z-out z-pro ()
+==Z-ok z-out z-in  ()
+==Z-ok z-pro z-out ()
+==Z-ok z-pro z-in  ()
+==Z-ok z-in  z-out ()
+==Z-ok z-in  z-pro ()
+
+isOut isPro isIn notPro notIn : Zone → Bool
+isOut z = z ==Z z-out
+isPro z = z ==Z z-pro
+isIn  z = z ==Z z-in
+notPro z = not (isPro z)
+notIn  z = not (isIn z)
+
+notIn-ok : ∀ z → notIn z ≡ true → z ≡ z-out ⊎ z ≡ z-pro
+notIn-ok z-out _ = inj₁ refl
+notIn-ok z-pro _ = inj₂ refl
+notIn-ok z-in  ()
+
+notPro-of : ∀ z → z ≡ z-out ⊎ z ≡ z-in → notPro z ≡ true
+notPro-of .z-out (inj₁ refl) = refl
+notPro-of .z-in  (inj₂ refl) = refl
+
+isLroom : AbstractInstr → Bool
+isLroom (instr-list (l-room _)) = true
+{-# CATCHALL #-}
+isLroom _ = false
+
+isR0 : ℕ → ℕ → Bool
+isR0 zero zero = true
+{-# CATCHALL #-}
+isR0 _ _ = false
+
+------------------------------------------------------------------------
+-- THE TABLES
+------------------------------------------------------------------------
+
+-- a prologue ahead: zero checks up to an `l-room`
+proAhead : List AbstractInstr → Bool
+proAhead (instr-room (room zero zero) ∷ is) = proAhead is
+proAhead (instr-list (l-room _) ∷ _)        = true
+{-# CATCHALL #-}
+proAhead _                                  = false
+
+-- the zone of an instruction, given the zone falling into it (an entry starts its own)
+zoneHere : Zone → AbstractInstr → List AbstractInstr → Zone
+zoneHere _ (instr-ctrl (c-entry _ zero))    is = if proAhead is then z-pro else z-out
+zoneHere _ (instr-ctrl (c-entry _ (suc _))) _  = z-out
+{-# CATCHALL #-}
+zoneHere z _                                _  = z
+
+-- …and the zone it hands on (a prologue's `l-room` opens the region)
+zoneNext : Zone → AbstractInstr → Zone
+zoneNext z-pro (instr-list (l-room _)) = z-in
+{-# CATCHALL #-}
+zoneNext z     _                       = z
+
+zones : Zone → List AbstractInstr → List Zone
+zones _ []       = []
+zones z (i ∷ is) = zs (zoneHere z i is) i is
+  where
+    zs : Zone → AbstractInstr → List AbstractInstr → List Zone
+    zs h i′ is′ = h ∷ zones (zoneNext h i′) is′
+
+-- the credit, backward: the labels seen (later in the image) with their credit
+Lbls : Set
+Lbls = List (LabelId × ℕ)
+
+look : Lbls → LabelId → ℕ
+look []            _ = 0
+look ((m , c) ∷ L) ℓ = if m ≡ᵇᴵ ℓ then c else look L ℓ
+
+credStep : Lbls → ℕ → AbstractInstr → ℕ
+credStep L n (instr-ctrl (c-keep _))                = suc n
+credStep L n (instr-ctrl (c-pop _))                 = n ∸ 1
+credStep L n (instr-ctrl (c-call-top _))            = 1 ⊔ n
+credStep L n (instr-ctrl (c-jmp ℓ))                 = look L ℓ
+credStep L n (instr-ctrl (c-branch-tag-zero ℓ))     = look L ℓ ⊔ n
+credStep L n (instr-ctrl (c-branch-reg _ _ ℓ))      = look L ℓ ⊔ n
+credStep L n (instr-ctrl (c-ret _))                 = 0
+{-# CATCHALL #-}
+credStep L n _                                      = n
+
+addL : Lbls → ℕ → AbstractInstr → Lbls
+addL L c (instr-ctrl (c-label ℓ)) = (ℓ , c) ∷ L
+{-# CATCHALL #-}
+addL L _ _                        = L
+
+record Back : Set where
+  constructor back
+  field
+    lbls : Lbls
+    top  : ℕ
+    tbl  : List ℕ
+
+backStep : AbstractInstr → Back → Back
+backStep i (back L n t) = at (credStep L n i)
+  where at : ℕ → Back
+        at c = back (addL L c i) c (c ∷ t)
+
+creds : List AbstractInstr → Back
+creds []       = back [] 0 []
+creds (i ∷ is) = backStep i (creds is)
+
+lookupD : ∀ {A : Set} → A → List A → ℕ → A
+lookupD d []       _       = d
+lookupD d (x ∷ _)  zero    = x
+lookupD d (_ ∷ xs) (suc n) = lookupD d xs n
+
+------------------------------------------------------------------------
+-- THE CHECK, at one image
+------------------------------------------------------------------------
+module At (prog : AbstractTrace) where
+
+  Z : ℕ → Zone
+  Z = lookupD z-out (zones z-out prog)
+
+  C : ℕ → ℕ
+  C = lookupD 0 (Back.tbl (creds prog))
+
+  -- a target's zone / credit, where the target is found
+  jt : Maybe ℕ → Zone → Bool
+  jt (just t) z = Z t ==Z z
+  jt nothing  _ = true
+
+  jt-ok : ∀ m t z → m ≡ just t → jt m z ≡ true → Z t ≡ z
+  jt-ok .(just t) t z refl h = ==Z-ok (Z t) z h
+
+  cl : Maybe ℕ → ℕ → Bool
+  cl (just t) n = C t ≤ᵇ n
+  cl nothing  _ = true
+
+  cl-ok : ∀ m t n → m ≡ just t → cl m n ≡ true → C t ≤ n
+  cl-ok .(just t) t n refl h = leb h
+
+  -- control keeps its zone falling through (outside and past a prologue)
+  fallC : ℕ → AbstractInstr → Bool
+  fallC pc i = imp (falls-k (kind i) ∧ notPro (Z pc)) (Z (suc pc) ==Z Z pc)
+
+  -- …and jumping
+  jumpC : ℕ → Kind → Bool
+  jumpC pc (k-jump m)   = jt (find-label prog m) (Z pc)
+  jumpC pc (k-branch m) = jt (find-label prog m) (Z pc)
+  {-# CATCHALL #-}
+  jumpC pc _            = true
+
+  -- an entry is never past a prologue
+  entryC : ℕ → AbstractInstr → Bool
+  entryC pc (instr-ctrl (c-entry _ _)) = notIn (Z pc)
+  {-# CATCHALL #-}
+  entryC pc _                          = true
+
+  -- outside: no `l-room`, no push function's own step
+  outC : ℕ → AbstractInstr → Bool
+  outC pc i = imp (isOut (Z pc)) (not (isLroom i) ∧ not (pushOnly i))
+
+  -- a prologue's instructions
+  proI : ℕ → AbstractInstr → Bool
+  proI pc (instr-ctrl (c-entry _ zero))    = Z (suc pc) ==Z z-pro
+  proI pc (instr-room (room zero zero))    = Z (suc pc) ==Z z-pro
+  proI pc (instr-list (l-room n))          = (Z (suc pc) ==Z z-in) ∧ (C (suc pc) ≤ᵇ n)
+  {-# CATCHALL #-}
+  proI pc _                                = false
+
+  proC : ℕ → AbstractInstr → Bool
+  proC pc i = imp (isPro (Z pc)) (proI pc i)
+
+  -- past it, against the credit
+  keepsC : ℕ → Bool
+  keepsC pc = C (suc pc) ≤ᵇ C pc
+
+  inI : ℕ → AbstractInstr → Bool
+  inI pc (instr-ctrl (c-keep _))             = suc (C (suc pc)) ≤ᵇ C pc
+  inI pc (instr-ctrl (c-pop _))              = C (suc pc) ≤ᵇ suc (C pc)
+  inI pc (instr-ctrl (c-call-top f))         = (1 ≤ᵇ C pc) ∧ (keepsC pc ∧ jt (find-fn prog f) z-pro)
+  inI pc (instr-ctrl (c-jmp ℓ))              = cl (find-label prog ℓ) (C pc)
+  inI pc (instr-ctrl (c-branch-tag-zero ℓ))  = cl (find-label prog ℓ) (C pc) ∧ keepsC pc
+  inI pc (instr-ctrl (c-branch-reg _ _ ℓ))   = cl (find-label prog ℓ) (C pc) ∧ keepsC pc
+  inI pc (instr-ctrl (c-ret _))              = true
+  inI pc (instr-room (room h s))             = isR0 h s ∧ keepsC pc
+  {-# CATCHALL #-}
+  inI pc i                                   = inPlain i ∧ keepsC pc
+
+  inC : ℕ → AbstractInstr → Bool
+  inC pc i = imp (isIn (Z pc)) (inI pc i)
+
+  okAt : ℕ → AbstractInstr → Bool
+  okAt pc i = fallC pc i ∧ (jumpC pc (kind i) ∧ (entryC pc i ∧ (outC pc i ∧ (proC pc i ∧ inC pc i))))
+
+  ----------------------------------------------------------------------
+  -- each check, sound
+  ----------------------------------------------------------------------
+  jumpS : ∀ pc k → jumpC pc k ≡ true → ∀ ℓ t → jumps-k k ℓ → find-label prog ℓ ≡ just t → Z t ≡ Z pc
+  jumpS pc (k-jump m)   h .m t refl fl = jt-ok (find-label prog m) t (Z pc) fl h
+  jumpS pc (k-branch m) h .m t refl fl = jt-ok (find-label prog m) t (Z pc) fl h
+  jumpS pc (k-call _)    _ ℓ t () _
+  jumpS pc k-clo         _ ℓ t () _
+  jumpS pc (k-sig _)     _ ℓ t () _
+  jumpS pc (k-entry _ _) _ ℓ t () _
+  jumpS pc (k-label _)   _ ℓ t () _
+  jumpS pc k-ret         _ ℓ t () _
+  jumpS pc (k-start _)   _ ℓ t () _
+  jumpS pc k-none        _ ℓ t () _
+  jumpS pc k-top         _ ℓ t () _
+
+  proS : ∀ pc i → proI pc i ≡ true → ProI prog Z C pc i
+  proS pc (instr-ctrl (c-entry e zero)) h = pro-entry e (==Z-ok _ _ h)
+  proS pc (instr-room (room zero zero)) h = pro-room (==Z-ok _ _ h)
+  proS pc (instr-list (l-room n))       h = pro-lroom n (==Z-ok _ _ (∧₁ h)) (leb (∧₂ {Z (suc pc) ==Z z-in} h))
+  proS pc (instr-ctrl (c-entry _ (suc _)))     ()
+  proS pc (instr-room (room (suc _) _))        ()
+  proS pc (instr-room (room zero (suc _)))     ()
+  proS pc (instr-ctrl (c-label _))             ()
+  proS pc (instr-ctrl (c-jmp _))               ()
+  proS pc (instr-ctrl (c-branch-tag-zero _))   ()
+  proS pc (instr-ctrl (c-branch-reg _ _ _))    ()
+  proS pc (instr-ctrl (c-ret _))               ()
+  proS pc (instr-ctrl (c-call-fn _))           ()
+  proS pc (instr-ctrl (c-start _ _))           ()
+  proS pc (instr-ctrl c-leave)                 ()
+  proS pc (instr-ctrl (c-push _))              ()
+  proS pc (instr-ctrl (c-pop _))               ()
+  proS pc (instr-ctrl (c-push-at _ _))         ()
+  proS pc (instr-ctrl (c-keep _))              ()
+  proS pc (instr-ctrl (c-call-top _))          ()
+  proS pc (instr-list (l-take _ _))            ()
+  proS pc (instr-list (l-give _ _))            ()
+  proS pc (instr-list (l-bump _ _))            ()
+  proS pc (instr-list (l-bumpt _ _))           ()
+  proS pc (instr-list l-fits)                  ()
+  proS pc (instr-list (l-link _ _))            ()
+  proS pc (instr-load _ _)                     ()
+  proS pc (instr-store _ _)                    ()
+  proS pc instr-call-closure                   ()
+  proS pc (instr-sigop _)                      ()
+  proS pc instr-save-closure-reg               ()
+  proS pc (instr-alloc-heap _ _)               ()
+  proS pc (instr-reg-op _)                     ()
+  proS pc (instr-free-heap _)                  ()
+  proS pc (instr-free-chain _ _ _)             ()
+
+  private
+    plain : ∀ pc i → inPlain i ∧ keepsC pc ≡ true → inPlain i ≡ true × C (suc pc) ≤ C pc
+    plain pc i h = ∧₁ h , leb (∧₂ {inPlain i} h)
+
+    r0-ok : ∀ h s → isR0 h s ≡ true → room h s ≡ room 0 0
+    r0-ok zero zero _ = refl
+    r0-ok zero (suc _) ()
+    r0-ok (suc _) _ ()
+
+  inS : ∀ pc i → inI pc i ≡ true → InI prog Z C pc i
+  inS pc (instr-ctrl (c-keep _))  h = leb h
+  inS pc (instr-ctrl (c-pop _))   h = leb h
+  inS pc (instr-ctrl (c-call-top f)) h =
+    leb (∧₁ h) , leb (∧₁ (∧₂ {1 ≤ᵇ C pc} h))
+    , λ j e → jt-ok (find-fn prog f) j z-pro e (∧₂ {keepsC pc} (∧₂ {1 ≤ᵇ C pc} h))
+  inS pc (instr-ctrl (c-jmp ℓ))   h = λ t e → cl-ok (find-label prog ℓ) t (C pc) e h
+  inS pc (instr-ctrl (c-branch-tag-zero ℓ)) h =
+    (λ t e → cl-ok (find-label prog ℓ) t (C pc) e (∧₁ h)) , leb (∧₂ {cl (find-label prog ℓ) (C pc)} h)
+  inS pc (instr-ctrl (c-branch-reg _ _ ℓ)) h =
+    (λ t e → cl-ok (find-label prog ℓ) t (C pc) e (∧₁ h)) , leb (∧₂ {cl (find-label prog ℓ) (C pc)} h)
+  inS pc (instr-ctrl (c-ret _))   _ = tt
+  inS pc (instr-room (room hh s)) h = r0-ok hh s (∧₁ h) , leb (∧₂ {isR0 hh s} h)
+  inS pc (instr-ctrl (c-label ℓ))        h = plain pc (instr-ctrl (c-label ℓ)) h
+  inS pc (instr-ctrl (c-entry e b))      h = plain pc (instr-ctrl (c-entry e b)) h
+  inS pc (instr-ctrl (c-call-fn g))      h = plain pc (instr-ctrl (c-call-fn g)) h
+  inS pc (instr-ctrl (c-start b r))      h = plain pc (instr-ctrl (c-start b r)) h
+  inS pc (instr-ctrl c-leave)            h = plain pc (instr-ctrl c-leave) h
+  inS pc (instr-ctrl (c-push r))         h = plain pc (instr-ctrl (c-push r)) h
+  inS pc (instr-ctrl (c-push-at r n))    h = plain pc (instr-ctrl (c-push-at r n)) h
+  inS pc (instr-list l)                  h = plain pc (instr-list l) h
+  inS pc (instr-load s r)                h = plain pc (instr-load s r) h
+  inS pc (instr-store r p)               h = plain pc (instr-store r p) h
+  inS pc instr-call-closure              h = plain pc instr-call-closure h
+  inS pc (instr-sigop si)                h = plain pc (instr-sigop si) h
+  inS pc instr-save-closure-reg          h = plain pc instr-save-closure-reg h
+  inS pc (instr-alloc-heap r n)          h = plain pc (instr-alloc-heap r n) h
+  inS pc (instr-reg-op o)                h = plain pc (instr-reg-op o) h
+  inS pc (instr-free-heap n)             h = plain pc (instr-free-heap n) h
+  inS pc (instr-free-chain n f l)        h = plain pc (instr-free-chain n f l) h
+
+  -- the check over every pc
+  allFrom : (ℕ → AbstractInstr → Bool) → ℕ → AbstractTrace → Bool
+  allFrom c n []       = true
+  allFrom c n (i ∷ is) = c n i ∧ allFrom c (suc n) is
+
+  allFrom-at : ∀ (c : ℕ → AbstractInstr → Bool) n (p : AbstractTrace) pc i
+             → allFrom c n p ≡ true → fetch p pc ≡ just i → c (n + pc) i ≡ true
+  allFrom-at c n []       pc       i h ()
+  allFrom-at c n (j ∷ is) zero     i h refl = subst (λ x → c x j ≡ true) (sym (+-identityʳ n)) (∧₁ h)
+  allFrom-at c n (j ∷ is) (suc pc) i h f =
+    subst (λ x → c x i ≡ true) (sym (+-suc n pc)) (allFrom-at c (suc n) is pc i (∧₂ {c n j} h) f)
+
+-- ★ THE DECISION, and the certificate it gives
+pushOK? : AbstractTrace → Bool
+pushOK? prog = At.allFrom prog (At.okAt prog) 0 prog
+
+pushCert : ∀ prog → pushOK? prog ≡ true → PushCert prog
+pushCert prog ok = record
+  { zone  = Z
+  ; cred  = C
+  ; rules = record
+      { z-fall  = λ pc i f fl o → ==Z-ok _ _ (imp-e (fall pc i f) (fl-pre pc i fl o))
+      ; z-jump  = λ pc i ℓ t f j fl → jumpS pc (kind i) (∧₁ (∧₂ {fallC pc i} (at pc i f))) ℓ t j fl
+      ; z-entry = λ pc e b f → notIn-ok (Z pc) (entry pc (instr-ctrl (c-entry e b)) f)
+      ; z-out-i = λ pc i f e → out-i pc i f e
+      ; z-pro-i = λ pc i f e → proS pc i (imp-e (pro pc i f) (cong isPro e))
+      ; z-in-i  = λ pc i f e → inS pc i (imp-e (in′ pc i f) (cong isIn e))
+      }
+  }
+  where
+    open At prog
+    at : ∀ pc i → fetch prog pc ≡ just i → okAt pc i ≡ true
+    at pc i f = allFrom-at okAt 0 prog pc i ok f
+    fall : ∀ pc i → fetch prog pc ≡ just i → fallC pc i ≡ true
+    fall pc i f = ∧₁ (at pc i f)
+    rest : ∀ pc i → fetch prog pc ≡ just i → entryC pc i ∧ (outC pc i ∧ (proC pc i ∧ inC pc i)) ≡ true
+    rest pc i f = ∧₂ {jumpC pc (kind i)} (∧₂ {fallC pc i} (at pc i f))
+    entry : ∀ pc i → fetch prog pc ≡ just i → entryC pc i ≡ true
+    entry pc i f = ∧₁ (rest pc i f)
+    rest2 : ∀ pc i → fetch prog pc ≡ just i → proC pc i ∧ inC pc i ≡ true
+    rest2 pc i f = ∧₂ {outC pc i} (∧₂ {entryC pc i} (rest pc i f))
+    outc : ∀ pc i → fetch prog pc ≡ just i → outC pc i ≡ true
+    outc pc i f = ∧₁ (∧₂ {entryC pc i} (rest pc i f))
+    pro : ∀ pc i → fetch prog pc ≡ just i → proC pc i ≡ true
+    pro pc i f = ∧₁ (rest2 pc i f)
+    in′ : ∀ pc i → fetch prog pc ≡ just i → inC pc i ≡ true
+    in′ pc i f = ∧₂ {proC pc i} (rest2 pc i f)
+    fl-pre : ∀ pc i → falls-k (kind i) ≡ true → Z pc ≡ z-out ⊎ Z pc ≡ z-in → falls-k (kind i) ∧ notPro (Z pc) ≡ true
+    fl-pre pc i fl o = subst (λ x → x ∧ notPro (Z pc) ≡ true) (sym fl) (notPro-of (Z pc) o)
+    out-i : ∀ pc i → fetch prog pc ≡ just i → Z pc ≡ z-out → OutI prog Z C i
+    out-i pc i f e = (λ n q → t≢f (trans (sym (cong isLroom q)) (not-e (∧₁ both)))) , not-e (∧₂ {not (isLroom i)} both)
+      where both : not (isLroom i) ∧ not (pushOnly i) ≡ true
+            both = imp-e (outc pc i f) (cong isOut e)
+
+------------------------------------------------------------------------
+-- WHY NOT (for the report, `Driver.pushLines`): the first pc the check refuses, its neighbours and the rules it fails
+------------------------------------------------------------------------
+private
+  showN : ℕ → String
+  showN = Data.Nat.Show.show
+
+  showZ : Zone → String
+  showZ z-out = "out"
+  showZ z-pro = "pro"
+  showZ z-in  = "in"
+
+  tagC : Once.CCC.Machine.SMCore.FlatCtrl → String
+  tagC (c-label ℓ)             = "label"
+  tagC (c-jmp ℓ)               = "jmp"
+  tagC (c-branch-tag-zero ℓ)   = "btz"
+  tagC (c-branch-reg _ _ ℓ)    = "breg"
+  tagC (c-entry _ b)           = "entry/" Data.String.++ showN b
+  tagC (c-ret _)               = "ret"
+  tagC (c-call-fn _)           = "call"
+  tagC (c-start _ _)           = "start"
+  tagC c-leave                 = "leave"
+  tagC (c-push _)              = "push"
+  tagC (c-pop _)               = "pop"
+  tagC (c-push-at _ _)         = "push-at"
+  tagC (c-keep _)              = "keep"
+  tagC (c-call-top _)          = "call-top"
+
+  tagL : Once.CCC.Machine.SMCore.ListOp → String
+  tagL (l-take _ _)  = "l-take"
+  tagL (l-give _ _)  = "l-give"
+  tagL (l-bump _ _)  = "l-bump"
+  tagL (l-bumpt _ _) = "l-bumpt"
+  tagL l-fits        = "l-fits"
+  tagL (l-room n)    = "l-room/" Data.String.++ showN n
+  tagL (l-link _ _)  = "l-link"
+
+  tagI : AbstractInstr → String
+  tagI (instr-load s _)          = "load/" Data.String.++ tagS s
+    where tagS : Once.CCC.Machine.SMCore.Src → String
+          tagS (s-reg _)       = "reg"
+          tagS (s-word _)      = "word"
+          tagS (s-addr-slot _) = "addr-slot"
+          tagS (s-addr-at _ _) = "addr-at"
+          tagS (s-tag _)       = "tag"
+          tagS (s-const _ _)   = "const"
+          tagS (s-code _)      = "code"
+  tagI (instr-store _ _)         = "store"
+  tagI instr-call-closure        = "call-closure"
+  tagI (instr-sigop _)           = "sigop"
+  tagI instr-save-closure-reg    = "save-closure-reg"
+  tagI (instr-alloc-heap _ _)    = "alloc-heap"
+  tagI (instr-reg-op _)          = "reg-op"
+  tagI (instr-ctrl c)            = tagC c
+  tagI (instr-free-heap _)       = "free-heap"
+  tagI (instr-free-chain _ _ _)  = "free-chain"
+  tagI (instr-room (room h s))   = "room/" Data.String.++ showN h Data.String.++ "," Data.String.++ showN s
+  tagI (instr-list l)            = tagL l
+
+  yn1 : Bool → String → String
+  yn1 true  _ = ""
+  yn1 false s = " " Data.String.++ s
+
+  around : AbstractTrace → ℕ → ℕ → String
+  around prog pc zero    = ""
+  around prog pc (suc k) = at (fetch prog pc) Data.String.++ around prog (suc pc) k
+    where at : Maybe AbstractInstr → String
+          at (just i) = " [" Data.String.++ showN pc Data.String.++ " " Data.String.++ tagI i
+                        Data.String.++ " " Data.String.++ showZ (At.Z prog pc) Data.String.++ " c" Data.String.++ showN (At.C prog pc) Data.String.++ "]"
+          at nothing  = ""
+
+pushWhy : AbstractTrace → String
+pushWhy prog = go 0 prog
+  where
+    open At prog
+    go : ℕ → AbstractTrace → String
+    go n []       = "ok"
+    go n (i ∷ is) = if okAt n i then go (suc n) is else
+      ("pc " Data.String.++ showN n Data.String.++ " fails:"
+       Data.String.++ yn1 (fallC n i) "fall" Data.String.++ yn1 (jumpC n (kind i)) "jump" Data.String.++ yn1 (entryC n i) "entry"
+       Data.String.++ yn1 (outC n i) "out" Data.String.++ yn1 (proC n i) "pro" Data.String.++ yn1 (inC n i) "in"
+       Data.String.++ " around:" Data.String.++ around prog (n ∸ 4) 8)

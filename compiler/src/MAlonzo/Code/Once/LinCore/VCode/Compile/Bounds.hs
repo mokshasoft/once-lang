@@ -254,6 +254,8 @@ d_instr'7495'_164 v0 v1 v2 v3 v4
                 MAlonzo.Code.Once.CCC.Machine.SMCore.C_c'45'call'45'fn_3622 v7
                   -> coe
                        MAlonzo.Code.Data.Nat.Base.d__'8804''7495'__14 (coe v0 v7) (coe v3)
+                MAlonzo.Code.Once.CCC.Machine.SMCore.C_c'45'pop_3630 v7
+                  -> coe du_reg'7495'_156 (coe v3) (coe v7)
                 MAlonzo.Code.Once.CCC.Machine.SMCore.C_c'45'call'45'top_3636 v7
                   -> coe
                        MAlonzo.Code.Data.Nat.Base.d__'8804''7495'__14 (coe v0 v7) (coe v3)
@@ -269,13 +271,13 @@ d_instr'7495'_164 v0 v1 v2 v3 v4
                 _ -> coe v5
          _ -> coe v5)
 -- Once.LinCore.VCode.Compile.Bounds.Held.enter
-d_enter_232 ::
+d_enter_238 ::
   (MAlonzo.Code.Once.Spec.Name.T_CanonicalName_6 -> Integer) ->
   Integer ->
   Integer ->
   MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3700 ->
   Integer
-d_enter_232 v0 v1 v2 v3
+d_enter_238 v0 v1 v2 v3
   = case coe v3 of
       MAlonzo.Code.Once.CCC.Machine.SMCore.C_instr'45'ctrl_3720 v4
         -> case coe v4 of
@@ -284,13 +286,13 @@ d_enter_232 v0 v1 v2 v3
              _ -> coe v2
       _ -> coe v2
 -- Once.LinCore.VCode.Compile.Bounds.Held.heldT
-d_heldT_242 ::
+d_heldT_248 ::
   (MAlonzo.Code.Once.Spec.Name.T_CanonicalName_6 -> Integer) ->
   Integer ->
   Integer ->
   Integer ->
   [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3700] -> Bool
-d_heldT_242 v0 v1 v2 v3 v4
+d_heldT_248 v0 v1 v2 v3 v4
   = case coe v4 of
       [] -> coe MAlonzo.Code.Agda.Builtin.Bool.C_true_10
       (:) v5 v6
@@ -300,11 +302,11 @@ d_heldT_242 v0 v1 v2 v3 v4
                 MAlonzo.Code.Data.Bool.Base.d__'8744'__30
                 (coe
                    MAlonzo.Code.Data.Nat.Base.d__'8804''7495'__14 (coe v1)
-                   (coe d_enter_232 (coe v0) (coe v1) (coe v3) (coe v5)))
+                   (coe d_enter_238 (coe v0) (coe v1) (coe v3) (coe v5)))
                 (coe
                    d_instr'7495'_164 (coe v0) (coe v1) (coe v2)
-                   (coe d_enter_232 (coe v0) (coe v1) (coe v3) (coe v5)) (coe v5)))
+                   (coe d_enter_238 (coe v0) (coe v1) (coe v3) (coe v5)) (coe v5)))
              (coe
-                d_heldT_242 (coe v0) (coe v1) (coe v2)
-                (coe d_enter_232 (coe v0) (coe v1) (coe v3) (coe v5)) (coe v6))
+                d_heldT_248 (coe v0) (coe v1) (coe v2)
+                (coe d_enter_238 (coe v0) (coe v1) (coe v3) (coe v5)) (coe v6))
       _ -> MAlonzo.RTE.mazUnreachableError

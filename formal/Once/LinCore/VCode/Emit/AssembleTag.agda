@@ -32,6 +32,7 @@ open import Once.LinCore.VCode.Emit.SuspendedCallers fmt {FS} using (module Call
 open import Once.LinCore.VCode.Emit.Assemble fmt {FS} using (module Assemble)
 open import Once.LinCore.VCode.Emit.AssembleCtrl fmt {FS} using (module AssembleJmp; module AssembleBrt)
 open import Once.LinCore.VCode.Emit.TagJump fmt {FS} using (module JointTagJ)
+open import Once.LinCore.VCode.Emit.PushedStack fmt {FS} using (module VStack)
 open import Once.LinCore.VCode.Emit.BranchAny fmt {FS} using (module JointBrK)
 open import Once.CCC.Codegen.FlatStepLemmas using (module FlatStepsAPI)
 open import Once.Adequacy.FlatEvents using (module FlatEventTrace)
@@ -40,9 +41,10 @@ open FlatEventTrace {FS} using (chain-ctrls)
 open FlatMachine {FS} using (FlatState)
 
 module AssembleTagJ (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → ℕ) (VP : List (VFun ℕ)) (k : ℕ) (ro : RegOps) (H : Once.Spec.Name.CanonicalName → ℕ) (image : AbstractTrace) where
-  open Assemble ldConst fr VP k ro H image using (Live; module Live; Rel; lift; AtO; stayO; module CJ; module CE)
-  open AssembleJmp ldConst fr VP k ro H image using (frames-kept)
-  open AssembleBrt ldConst fr VP k ro H image using (SF; jump-SF)
+  open Assemble ldConst fr VP k ro H image using (Live; module Live; Rel; lift; AtO; stayO; module CJ; module CE; step-k0)
+  open AssembleJmp ldConst fr VP k ro H image using (frames-kept; fkc-kept; fkc-refl; kept-×; kept-of; vk-eq)
+  open AssembleBrt ldConst fr VP k ro H image using (SF; jump-SF; jump-k0)
+  open VStack ldConst using (Keep0; keep0-trans; vtag-k0)
   open Step {FS} {ℕ} Data.Nat._≟_ ldConst using (Mem; Env; set; run; outOf)
   open Machine {FS} {ℕ} Data.Nat._≟_ ldConst fr using (VState; vstate; module VState; stepS; Susp)
   open Calls ldConst fr VP k ro H image using (FunP; module FunP; Frames; keepsA)
@@ -67,7 +69,7 @@ module AssembleTagJ (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun �
   step-tagJ {d} {t} {d′} {l₀} {a₀} {l₁} {a₁} {frm} {bl} {e} {m} {st} {fs} L dd dead Ar bp =
     let P  = Live.P L
         Rn = Live.run L
-        J  = CT.TagAt.tagJ P d t d′ l₀ a₀ l₁ a₁ frm bl e m st fs Rn dd dead Ar (frames-kept P st) (Live.frames L) bp
+        J  = CT.TagAt.tagJ P d t d′ l₀ a₀ l₁ a₁ frm bl e m st fs Rn dd dead Ar (kept-× P (frames-kept P st) (fkc-kept P fs)) (Live.frames L , fkc-refl P fs) bp
         σ₁ = CT.TagAt.σ₁ P d t d′ l₀ a₀ l₁ a₁ frm bl e m st fs Rn dd
         s₁ = CT.TagAt.s₁ P d t d′ l₀ a₀ l₁ a₁ frm bl e m st fs Rn dd
         sf : SF σ₁ (stepS VP σ₁)
@@ -79,8 +81,11 @@ module AssembleTagJ (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun �
         a₂ = subst (λ z → AtO P z (stepS VP σ₁)) (proj₂ a₁′) (stayO P σ₁ (proj₁ a₁′) tt refl tt)
         R : Rel (stepS VP σ₁) (proj₁ (proj₂ J))
         R = lift L (proj₁ (proj₂ (proj₂ (proj₂ J))))
-                 (subst (λ st₀ → Frames (FunP.B P) (keepsA P) (FunP.h P) st₀ (proj₁ (proj₂ J))) (sym (proj₂ sf)) (proj₂ (proj₂ (proj₂ (proj₂ (proj₂ J))))))
+                 (subst (λ st₀ → Frames (FunP.B P) (keepsA P) (FunP.h P) st₀ (proj₁ (proj₂ J))) (sym (proj₂ sf)) (proj₁ (proj₂ (proj₂ (proj₂ (proj₂ (proj₂ J)))))))
                  (proj₁ sf) a₂
+                 (kept-of L (proj₂ (proj₂ (proj₂ (proj₂ (proj₂ (proj₂ J)))))) 
+                    (keep0-trans {m} {VState.vmem σ₁} {VState.vmem (stepS VP σ₁)} (subst (λ z → Keep0 m (VState.vmem z)) s₁ (step-k0 {vstate frm bl (vtag d t ⨾ brt d′ l₀ a₀ l₁ a₁) e m st} refl (vtag-k0 d t e m)))
+                       (vk-eq {σ₁} (CT.TagAt.s₂J P d t d′ l₀ a₀ l₁ a₁ frm bl e m st fs Rn dd) (jump-k0 σ₁ (CE.pickL P t l₀ l₁) (CE.pickL P t a₀ a₁)))))
     in proj₁ J , proj₁ (proj₂ J) , proj₁ (proj₂ (proj₂ J))
        , subst (λ σ′ → Rel (stepS VP σ′) (proj₁ (proj₂ J))) (sym s₁) R
        , proj₁ (proj₂ (proj₂ (proj₂ (proj₂ J))))

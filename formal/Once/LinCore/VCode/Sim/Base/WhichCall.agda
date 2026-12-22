@@ -18,11 +18,12 @@
 
 open import Data.Nat.Base using (ℕ)
 open import Data.Integer.Base using (ℤ)
-open import Data.Bool.Base using (Bool)
+open import Data.Bool.Base using (Bool; true; false)
 open import Data.Maybe.Base using (Maybe; just; nothing)
 open import Data.Product.Base using (_×_; _,_)
 open import Data.Sum.Base using (_⊎_; inj₁; inj₂)
-open import Data.Empty using (⊥)
+open import Data.Empty using (⊥; ⊥-elim)
+import Data.Unit
 open import Function.Base using (case_of_)
 open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; trans)
 open import Once.Spec.Numerics using (TargetNum)
@@ -42,7 +43,9 @@ open import Once.SourcePath using (SrcPath)
 open import Once.LinCore.CoreOpt.Recognise.Entry using (Gen)
 open import Once.LinCore.CoreOpt.Recognise.MonoidInversion fmt using (LIST; BLIST; BOOL; NAT; monoidFold-inv; monoid-inv; monoid-case; monoid-nat)
 open import Once.LinCore.CoreOpt.Recognise.Verdict fmt using (lentRead; store-map; forward-monoid; general)
-open import Once.LinCore.VCode.Compile.Lower fmt bw using (verdictOf; treeOf)
+open import Once.LinCore.VCode.Compile.Lower fmt bw using (verdictOf; treeOf; recOn; genOf)
+open import Relation.Binary.PropositionalEquality.Core using (cong)
+import Data.Bool.Base
 open import Once.LinCore.CoreOpt.Recognise.LentInversion fmt using (lentRead-inv; lent-case; lent-op; lent-nat)
 
 -- ★ a recognised list sum fold's key
@@ -114,50 +117,104 @@ sum? (ktrc _ _)           = inj₂ λ ()
 sum? (ktrf _ _)           = inj₂ λ ()
 
 -- ★ plan 0.159 P2–P11: a key whose block may be another arm: a fold the store recogniser reads (a map, a scan, a
--- filter, an expansion, a right fold), or a tree's free
+-- filter, an expansion, a right fold), a tree's free, or (arm 2 B) a fold the tree recursion takes (`recOn`)
 data ArmKey : ∀ {σ : BSig} → Key σ → Set where
   store-key : ∀ {σ : BSig} {κ : Key σ} {m} → verdictOf κ ≡ just (store-map m) → ArmKey κ
+  rec-key   : ∀ {σ : BSig} {κ : Key σ} → recOn κ ≡ true → ArmKey κ
   tree-key  : ∀ {F pq} → treeOf F ≡ just pq → ArmKey (kfree (μt F))
+
+-- (arm 2 B) an arm key other than the recursion's: what `Shape.OwedArmLands.arm-lands-owed` still covers
+NonRec : ∀ {σ : BSig} {κ : Key σ} → ArmKey κ → Set
+NonRec (store-key _) = Data.Unit.⊤
+NonRec (tree-key _)  = Data.Unit.⊤
+NonRec (rec-key _)   = ⊥
 
 NotArm : ∀ {σ : BSig} → Key σ → Set
 NotArm κ = ArmKey κ → ⊥
 
 private
-  verdict? : ∀ {σ : BSig} (κ : Key σ) v → verdictOf κ ≡ v → (∀ {m} → v ≡ just (store-map m) → ArmKey κ)
-           → ((∀ {m} → v ≡ just (store-map m) → ⊥) → NotArm κ) → ArmKey κ ⊎ NotArm κ
-  verdict? κ (just (store-map m))      q y n = inj₁ (y refl)
-  verdict? κ (just (forward-monoid m)) q y n = inj₂ (n λ ())
-  verdict? κ (just (general w))        q y n = inj₂ (n λ ())
-  verdict? κ nothing                   q y n = inj₂ (n λ ())
+  -- a fold's key: a store map's, else the recursion's, else neither (`no`: a fold's key is no tree's free)
+  NoFold : ∀ {σ : BSig} → Key σ → Set
+  NoFold κ = ∀ {v} → verdictOf κ ≡ v → recOn κ ≡ false → (∀ {m} → v ≡ just (store-map m) → ⊥) → NotArm κ
+
+  verdict? : ∀ {σ : BSig} (κ : Key σ) v → verdictOf κ ≡ v → ∀ b → recOn κ ≡ b → NoFold κ → ArmKey κ ⊎ NotArm κ
+  verdict? κ (just (store-map m))      q b     r no = inj₁ (store-key q)
+  verdict? κ (just (forward-monoid m)) q true  r no = inj₁ (rec-key r)
+  verdict? κ (just (general w))        q true  r no = inj₁ (rec-key r)
+  verdict? κ nothing                   q true  r no = inj₁ (rec-key r)
+  verdict? κ (just (forward-monoid m)) q false r no = inj₂ (no q r λ ())
+  verdict? κ (just (general w))        q false r no = inj₂ (no q r λ ())
+  verdict? κ nothing                   q false r no = inj₂ (no q r λ ())
 
   tree? : ∀ F m → treeOf F ≡ m → ArmKey (kfree (μt F)) ⊎ NotArm (kfree (μt F))
   tree? F (just pq) q = inj₁ (tree-key q)
   tree? F nothing   q = inj₂ λ where
     (store-key ())
+    (rec-key ())
     (tree-key q′) → just≢nothing (trans (sym q′) q)
 
   free? : ∀ T → ArmKey (kfree T) ⊎ NotArm (kfree T)
   free? (μt F)   = tree? F (treeOf F) refl
-  free? One      = inj₂ λ where (store-key ())
-  free? Zero     = inj₂ λ where (store-key ())
-  free? (A ⊗t B) = inj₂ λ where (store-key ())
-  free? (A ⊕t B) = inj₂ λ where (store-key ())
-  free? (Ct l X) = inj₂ λ where (store-key ())
-  free? (Fn m g A B) = inj₂ λ where (store-key ())
-  free? (Nu F)   = inj₂ λ where (store-key ())
-  free? (Bt b)   = inj₂ λ where (store-key ())
+  free? One      = inj₂ λ where (store-key ()); (rec-key ())
+  free? Zero     = inj₂ λ where (store-key ()); (rec-key ())
+  free? (A ⊗t B) = inj₂ λ where (store-key ()); (rec-key ())
+  free? (A ⊕t B) = inj₂ λ where (store-key ()); (rec-key ())
+  free? (Ct l X) = inj₂ λ where (store-key ()); (rec-key ())
+  free? (Fn m g A B) = inj₂ λ where (store-key ()); (rec-key ())
+  free? (Nu F)   = inj₂ λ where (store-key ()); (rec-key ())
+  free? (Bt b)   = inj₂ λ where (store-key ()); (rec-key ())
+
+-- a key no arm's: the recursion does not take it
+rec-off : ∀ {σ : BSig} {κ : Key σ} → NotArm κ → recOn κ ≡ false
+rec-off {κ = κ} na = by (recOn κ) refl
+  where
+    by : ∀ b → recOn κ ≡ b → recOn κ ≡ false
+    by false e = e
+    by true  e = ⊥-elim (na (rec-key e))
 
 -- ★ the decision, on the key
 arm? : ∀ {σ : BSig} (κ : Key σ) → ArmKey κ ⊎ NotArm κ
-arm? κ@(kfold ds′ F alg)    = verdict? κ (verdictOf κ) refl store-key (λ n → λ where (store-key q) → n q)
-arm? κ@(kbfold ds′ F p alg) = verdict? κ (verdictOf κ) refl store-key (λ n → λ where (store-key q) → n q)
+arm? κ@(kfold ds′ F alg)    = verdict? κ (verdictOf κ) refl (recOn κ) refl λ q r n → λ where
+  (store-key q′) → n (trans (sym q) q′)
+  (rec-key r′)   → case trans (sym r′) r of λ ()
+arm? κ@(kbfold ds′ F p alg) = verdict? κ (verdictOf κ) refl (recOn κ) refl λ q r n → λ where
+  (store-key q′) → n (trans (sym q) q′)
+  (rec-key r′)   → case trans (sym r′) r of λ ()
 arm? (kfree T)              = free? T
-arm? (kbody1 _ _ _) = inj₂ λ where (store-key ())
-arm? (kbodyω _ _ _) = inj₂ λ where (store-key ())
-arm? (kobs _ _ _  ) = inj₂ λ where (store-key ())
-arm? (kcopy _     ) = inj₂ λ where (store-key ())
-arm? (ktr1 _ _ _  ) = inj₂ λ where (store-key ())
-arm? (ktrω _ _ _  ) = inj₂ λ where (store-key ())
-arm? (ktro _ _ _  ) = inj₂ λ where (store-key ())
-arm? (ktrc _ _    ) = inj₂ λ where (store-key ())
-arm? (ktrf _ _    ) = inj₂ λ where (store-key ())
+arm? (kbody1 _ _ _) = inj₂ λ where (store-key ()); (rec-key ())
+arm? (kbodyω _ _ _) = inj₂ λ where (store-key ()); (rec-key ())
+arm? (kobs _ _ _  ) = inj₂ λ where (store-key ()); (rec-key ())
+arm? (kcopy _     ) = inj₂ λ where (store-key ()); (rec-key ())
+arm? (ktr1 _ _ _  ) = inj₂ λ where (store-key ()); (rec-key ())
+arm? (ktrω _ _ _  ) = inj₂ λ where (store-key ()); (rec-key ())
+arm? (ktro _ _ _  ) = inj₂ λ where (store-key ()); (rec-key ())
+arm? (ktrc _ _    ) = inj₂ λ where (store-key ()); (rec-key ())
+arm? (ktrf _ _    ) = inj₂ λ where (store-key ()); (rec-key ())
+
+-- ★ (arm 2 B) a store map's key or a tree's free is no recursion's (`NonRec`): the recursion takes neither
+private
+  ∧-l : ∀ {a b} → a Data.Bool.Base.∧ b ≡ true → a ≡ true
+  ∧-l {true}  e = refl
+  ∧-l {false} ()
+
+  gen-store : ∀ {v m} → v ≡ just (store-map m) → genOf v ≡ true → ⊥
+  gen-store refl ()
+
+  store-rec : ∀ {σ : BSig} {κ : Key σ} {m} → verdictOf κ ≡ just (store-map m) → recOn κ ≡ true → ⊥
+  store-rec {κ = kfold _ _ _}    q r = gen-store q (∧-l r)
+  store-rec {κ = kbfold _ _ _ _} q r = gen-store q (∧-l r)
+  store-rec {κ = kbody1 _ _ _} () r
+  store-rec {κ = kbodyω _ _ _} () r
+  store-rec {κ = kobs _ _ _} () r
+  store-rec {κ = kcopy _} () r
+  store-rec {κ = kfree _} () r
+  store-rec {κ = ktr1 _ _ _} () r
+  store-rec {κ = ktrω _ _ _} () r
+  store-rec {κ = ktro _ _ _} () r
+  store-rec {κ = ktrc _ _} () r
+  store-rec {κ = ktrf _ _} () r
+
+nonrec-rec : ∀ {σ : BSig} {κ : Key σ} (ak : ArmKey κ) → NonRec ak → recOn κ ≡ true → ⊥
+nonrec-rec (store-key q) _ r  = store-rec q r
+nonrec-rec (tree-key q)  _ ()
+nonrec-rec (rec-key _)   () r

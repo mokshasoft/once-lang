@@ -959,7 +959,8 @@ sizedAt : PwAt
 sizedAt = record { atμ  = λ F i P → fst i ≡ szμ F × P
                  ; atfn = λ {k} {g} {X} i c P → fst i ≡ szc X × P
                  ; atν  = λ F S i P → fst i ≡ szν F S × P
-                 ; unμ  = λ (_ , p) → p ; unfn = λ (_ , p) → p ; unν = λ (_ , p) → p }
+                 ; unμ  = λ (_ , p) → p ; unfn = λ (_ , p) → p ; unν = λ (_ , p) → p 
+                 ; atb = λ _ → ⊤ ; atlit = λ _ → tt }
 
 Sized : ∀ {A} → MV A → Set
 Sized = Pw sizedAt
@@ -1004,7 +1005,7 @@ pw-mv N mv-dist₁ sv = sv
 pw-mv N mv-dist₂ sv = sv
 pw-mv N mv-inr sv = sv
 pw-mv N (mv-clo {F = F} {x = x}) sv = pw-tag N F x sv
-pw-mv N mv-const sv = tt
+pw-mv N (mv-const {v = v}) sv = PwAt.atlit N v
 
 -- ★ D508: a view or a call hands its sub-run parts of what it holds (a cell it
 -- opens gives its contents, `PwAt.unμ`/`unfn`/`unν`), so it keeps every

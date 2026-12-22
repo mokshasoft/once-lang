@@ -54,7 +54,7 @@ open import Once.LinCore.VCode.Emit.Lit fmt {FS} using (Pub; module Rel; stack-s
 open import Once.LinCore.VCode.Emit.StraightPost fmt {FS} using (∧-t; module P)
 open import Once.LinCore.VCode.Emit.Buffer fmt {FS} using (Holds)
 open import Once.LinCore.VCode.Emit.Names fmt using (module Sets)
-open import Once.LinCore.VCode.Emit.Frames {FS} using (Other; Free; FreeB)
+open import Once.LinCore.VCode.Emit.Frames {FS} using (Other; Free; FreeB; NoPtrStore)
 open import Once.LinCore.Moves {FS} using (store-frame)
 open FlatMachine {FS} using (FlatState; module FlatState; flat-step-straight; straight-at)
 open FlatState using (floc; falloc; fpc)
@@ -224,6 +224,16 @@ module ToBufFrames (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro
                            else instr-load (s-word (p-slot (slot k B (col n)))) Output ∷ instr-store Output (p-slot j) ∷ [])
       go true  = (λ _ _ → tt) ∷ []
       go false = (λ _ _ → tt) ∷ (λ _ _ → tt) ∷ []
+
+  -- (plan 0.159 arm 2) stores at slots only
+  toBuf-nps : ∀ j ns → All NoPtrStore (toBuf j ns)
+  toBuf-nps j []       = []
+  toBuf-nps j (n ∷ ns) = ++⁺ (go (col n <ᵇ k)) (toBuf-nps (suc j) ns)
+    where
+      go : ∀ b → All NoPtrStore (if b then instr-store (Gp (col n)) (p-slot j) ∷ []
+                           else instr-load (s-word (p-slot (slot k B (col n)))) Output ∷ instr-store Output (p-slot j) ∷ [])
+      go true  = tt ∷ []
+      go false = tt ∷ tt ∷ []
 
   toBuf-freeB : ∀ j ns → j + length ns ≤ B → All (FreeB B) (toBuf j ns)
   toBuf-freeB j []       le = []

@@ -1,5 +1,5 @@
 diff --git a/formal/Once/LinCore/Compile/Driver.agda b/formal/Once/LinCore/Compile/Driver.agda
-index 83c289928..1963ba1b2 100644
+index 83c289928..0fdaef0e2 100644
 --- a/formal/Once/LinCore/Compile/Driver.agda
 +++ b/formal/Once/LinCore/Compile/Driver.agda
 @@ -56,6 +56,8 @@ open import Once.Compile.Source using (CompiledSrc; module CompiledSrc)
@@ -11,7 +11,7 @@ index 83c289928..1963ba1b2 100644
  open import Once.Spec.Name using (CanonicalName)
  open import Once.Target.ABI.Window using (rooms-of)
  open import Once.Arith.Machine.IR using (ArithBlock)
-@@ -102,7 +104,10 @@ srcsAtᵛ arch needs a inl all (inj₂ srcs) = mainAtᵛ arch needs a inl (vcode
+@@ -102,7 +104,13 @@ srcsAtᵛ arch needs a inl all (inj₂ srcs) = mainAtᵛ arch needs a inl (vcode
  -- over the sources and the table order the file is built from (`vcodeSrcs`, `srcOrder`)
  reportMain : Arch → List CompiledSrc → Maybe (Σ Type (λ T → T <: EffUU)) → String ⊎ String
  reportMain arch srcs (just (T , pm)) =
@@ -19,7 +19,10 @@ index 83c289928..1963ba1b2 100644
 +  inj₂ (Once.LinCore.Compile.ImageAndFile.reportAtV (arch-numerics arch) (Once.LinCore.Bridge.Program.Build.srcOrder (arch-numerics arch) srcs []) pm
 +        -- (D821: the three decisions that take the root off every postulate, `VCode.Passes.Decided`)
 +        Data.String.++ Once.LinCore.VCode.Passes.Decided.decidedText (arch-frames arch)
-+                         (Once.LinCore.Bridge.Program.Build.srcOrder (arch-numerics arch) srcs []) pm (arch-gp arch) (Backend.reg-ops (backend arch)))
++                         (Once.LinCore.Bridge.Program.Build.srcOrder (arch-numerics arch) srcs []) pm (arch-gp arch) (Backend.reg-ops (backend arch))
++        -- (D847: the push tables' decision, `CCC.Codegen.PushCheck`, on the image the file is printed from)
++        Data.String.++ Once.LinCore.VCode.Passes.Decided.pushText (arch-frames arch) (backend arch) (rooms-of arch (λ _ → 0))
++                         (arch-gp arch) (Once.LinCore.Bridge.Program.Build.srcOrder (arch-numerics arch) srcs []) pm)
  reportMain arch srcs nothing         = inj₁ "--report: the module has no main"
  
  reportAtᵛ : Arch → Bool → String ⊎ List CompiledSrc → String ⊎ String

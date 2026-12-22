@@ -34,6 +34,8 @@ open import Data.Product.Base using (_×_; _,_; proj₁; proj₂)
 open import Data.Sum.Base using (_⊎_; inj₁; inj₂)
 open import Data.Unit.Base using (⊤; tt)
 open import Relation.Nullary using (¬_; Dec; yes; no)
+open import Data.Empty using (⊥)
+import Once.LinCore.VCode.Compile.Bounds
 open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; trans; cong; subst)
 open import Once.CCC.FrameSemantics using (FrameSemantics; module FrameSemantics)
 open import Once.CCC.Machine.SMCore
@@ -553,3 +555,74 @@ runS-fret (i ∷ t) fs = go (LocState.halted (floc fs))
     go : ∀ c → FlatState.fret (if c then fs else runS t (flat-step-straight i fs)) ≡ FlatState.fret fs
     go true  = refl
     go false = trans (runS-fret t (flat-step-straight i fs)) (step-fret i fs)
+
+----------------------------------------------------------------------
+-- ★ (plan 0.159 arm 2) a bare function's straight code keeps every stack cell: frameless (no slot, no sigop), and
+-- storing through no pointer (a `p-at` store is the vst's, kept by NS where it runs)
+----------------------------------------------------------------------
+
+NoPtrStore : AbstractInstr → Set
+NoPtrStore (instr-load _ _)            = ⊤
+NoPtrStore (instr-store r (p-slot _))  = ⊤
+NoPtrStore (instr-store r (p-at r′ j)) = ⊥
+NoPtrStore (instr-store r (p-rec _))   = ⊤
+NoPtrStore instr-call-closure          = ⊤
+NoPtrStore (instr-sigop si)            = ⊤
+NoPtrStore instr-save-closure-reg      = ⊤
+NoPtrStore (instr-alloc-heap ar _)     = ⊤
+NoPtrStore (instr-reg-op _)            = ⊤
+NoPtrStore (instr-ctrl _)              = ⊤
+NoPtrStore (instr-free-heap _)         = ⊤
+NoPtrStore (instr-free-chain _ _ _)    = ⊤
+NoPtrStore (instr-room _)              = ⊤
+NoPtrStore (instr-list _)              = ⊤
+
+fl-freeB : ∀ b i → Once.LinCore.VCode.Compile.Bounds.frameless i ≡ true → NoPtrStore i → FreeB b i
+fl-freeB b (instr-load _ _)            fl np s f = tt
+fl-freeB b (instr-store r (p-slot k))  () np s f
+fl-freeB b (instr-store r (p-at r′ j)) fl () s f
+fl-freeB b (instr-store r (p-rec _))   fl np s f = tt
+fl-freeB b instr-call-closure          fl np s f = tt
+fl-freeB b (instr-sigop si)            () np s f
+fl-freeB b instr-save-closure-reg      fl np s f = tt
+fl-freeB b (instr-alloc-heap ar _)     fl np s f = tt
+fl-freeB b (instr-reg-op _)            fl np s f = tt
+fl-freeB b (instr-ctrl _)              fl np s f = tt
+fl-freeB b (instr-free-heap _)         fl np s f = tt
+fl-freeB b (instr-free-chain _ _ _)    fl np s f = tt
+fl-freeB b (instr-room _)              fl np s f = tt
+fl-freeB b (instr-list _)              fl np s f = tt
+
+-- a straight run keeping its frame's slot `b` and the other frames keeps slot `b` of every frame
+stack-kept-run : ∀ b t fs → All KeepsCur t → OkRun t fs → OkBRun b t fs
+               → ∀ g → stackMem (floc (runS t fs)) g b ≡ stackMem (floc fs) g b
+stack-kept-run b t fs K o ob g = go (current-frame (falloc fs) ≟F g)
+  where
+    go : Dec (current-frame (falloc fs) ≡ g) → stackMem (floc (runS t fs)) g b ≡ stackMem (floc fs) g b
+    go (yes refl) = runS-slot b t fs K ob
+    go (no ne)    = runS-other t fs K o g b ne
+
+fl-free : ∀ i → Once.LinCore.VCode.Compile.Bounds.frameless i ≡ true → NoPtrStore i → Free i
+fl-free (instr-load _ _)            fl np s f = tt
+fl-free (instr-store r (p-slot k))  () np s f
+fl-free (instr-store r (p-at r′ j)) fl () s f
+fl-free (instr-store r (p-rec _))   fl np s f = tt
+fl-free instr-call-closure          fl np s f = tt
+fl-free (instr-sigop si)            () np s f
+fl-free instr-save-closure-reg      fl np s f = tt
+fl-free (instr-alloc-heap ar _)     fl np s f = tt
+fl-free (instr-reg-op _)            fl np s f = tt
+fl-free (instr-ctrl _)              fl np s f = tt
+fl-free (instr-free-heap _)         fl np s f = tt
+fl-free (instr-free-chain _ _ _)    fl np s f = tt
+fl-free (instr-room _)              fl np s f = tt
+fl-free (instr-list _)              fl np s f = tt
+
+-- one instruction's execution, kept where it is `Ok` and `OkB` at slot `b`: slot `b` of every frame
+exec-stack : ∀ b i s al → Ok i s (current-frame al) → OkB i s (current-frame al) b
+           → ∀ g → stackMem (proj₁ (exec-abstract i s al)) g b ≡ stackMem s g b
+exec-stack b i s al o ob g = go (current-frame al ≟F g)
+  where
+    go : Dec (current-frame al ≡ g) → stackMem (proj₁ (exec-abstract i s al)) g b ≡ stackMem s g b
+    go (yes refl) = exec-slot b i s al ob
+    go (no ne)    = exec-other i s al o g b ne

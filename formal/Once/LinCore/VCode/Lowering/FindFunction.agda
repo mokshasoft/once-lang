@@ -19,7 +19,8 @@ open import Data.List.Relation.Unary.All using (All; []; _∷_)
 open import Data.List.Membership.Propositional using (_∈_)
 open import Data.List.Relation.Unary.Any using (here; there)
 open import Data.Maybe.Base using (just; nothing)
-open import Data.Product.Base using (_,_)
+open import Data.Product.Base using (_,_; proj₁; proj₂)
+import Data.Empty
 open import Relation.Nullary using (¬_; does)
 open import Relation.Nullary.Decidable using (dec-true; dec-false)
 open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; trans; cong; subst)
@@ -40,8 +41,8 @@ open import Once.LinCore.Core.Values fmt bw using (wsz)
 open import Once.LinCore.Image.Machine fmt bw
 open import Once.SourcePath using (SrcPath)
 open import Once.LinCore.Image.Universe fmt bw
-open import Once.LinCore.Lower fmt bw using (nameOf; idx)
-open import Once.LinCore.LabelsI fmt ans bw using (nameOf-inj)
+open import Once.LinCore.Lower fmt bw using (nameOf; nameR; idx; fam-r; fam-b)
+open import Once.LinCore.LabelsI fmt ans bw using (nameOf-inj; nameF-inj)
 open import Once.LinCore.VCode.Syntax fmt using (VFun; module VFun; module Machine)
 open import Once.LinCore.VCode.Compile.Lower fmt bw
 open import Once.LinCore.CoreOpt.Recognise.Monoid fmt using (monoidFold?; monoidWhy; lent-no-arm)
@@ -65,7 +66,7 @@ module FB {Γ} (ds : Defs Γ) (f : LTm Γ One One) {FS : FrameSemantics}
   open ProgramW ds f (univ ds f) refl using (U; ncty; blocks-all)
   open ProgramV ds f (univ ds f) refl using (funsOf; vprog; mainV)
   open Lowering U ncty using (blockFun; lentArmOr; lowBlock; tramp; monoidFoldFun; lentFoldFun; trampCm; trampFm;
-                              armOr)
+                              armOr; recMore; recNamed; recFns)
   open In U using (BIn; lookupA)
   open Once.LinCore.VCode.Lowering.BlockChoice.Choice fmt ans bw U ncty using (block-sum)
   open Machine {FS} {ℕ} Data.Nat._≟_ ldConst fr using (findFn)
@@ -122,19 +123,46 @@ module FB {Γ} (ds : Defs Γ) (f : LTm Γ One One) {FS : FrameSemantics}
   skip []       ys n []       = refl
   skip (g ∷ xs) ys n (t ∷ ts) = trans (skip1 g (xs ++ ys) (e-fn n) (t n)) (skip xs ys n ts)
 
+  -- (arm 2 B) the tree recursion's own functions are named `nameR j`
+  recMore-named : ∀ j m → All (λ g → VFun.name g ≡ e-fn (nameR j)) (recMore j m)
+  recMore-named j (just (_ ∷ gs)) = go gs
+    where
+      go : ∀ gs → All (λ g → VFun.name g ≡ e-fn (nameR j)) (Data.List.map (recNamed j) gs)
+      go []       = []
+      go (g ∷ gs) = refl ∷ go gs
+  recMore-named j (just [])       = []
+  recMore-named j nothing         = []
+
+  -- …and passed over: their names, `nameR j`, are no block's
+  skipR : ∀ j m ys n → findFn (recMore j m ++ ys) (e-fn (nameOf n)) ≡ findFn ys (e-fn (nameOf n))
+  skipR j (just (_ ∷ gs)) ys n = go gs
+    where
+      go : ∀ gs → findFn (Data.List.map (recNamed j) gs ++ ys) (e-fn (nameOf n)) ≡ findFn ys (e-fn (nameOf n))
+      go []       = refl
+      go (g ∷ gs) =
+        trans (skip1 (recNamed j g) (Data.List.map (recNamed j) gs ++ ys) (e-fn (nameOf n))
+                (dec-false (e-fn (nameR j) ≟ᴱ e-fn (nameOf n)) (λ q → fam (proj₁ (nameF-inj {fam-r} {fam-b} {j} {n} (e-fn-inj {nameR j} {nameOf n} q))))))
+              (go gs)
+        where
+          fam : fam-r ≡ fam-b → Data.Empty.⊥
+          fam ()
+  skipR j (just [])       ys n = refl
+  skipR j nothing         ys n = refl
+
   -- ★★ block `j + idx p`'s name finds its function
   find-block : ∀ ks (es : All BIn ks) j {σ} {κ : Key σ} (p : (σ , κ) ∈ ks)
              → findFn (funsOf ks es j) (e-fn (nameOf (j + idx p))) ≡ just (blockFun (j + idx p) κ (lookupA es p))
   find-block ((σ , κ) ∷ ks) (e ∷ es) j (here refl) =
     subst (λ i → findFn (funsOf ((σ , κ) ∷ ks) (e ∷ es) j) (e-fn (nameOf i)) ≡ just (blockFun i κ e)) (sym (+-identityʳ j))
-      (hit1 (blockFun j κ e) (tramp j κ ++ funsOf ks es (suc j)) (e-fn (nameOf j)) (dec-true (VFun.name (blockFun j κ e) ≟ᴱ e-fn (nameOf j)) (name-block j κ e)))
+      (hit1 (blockFun j κ e) (recMore j (recFns j κ) ++ tramp j κ ++ funsOf ks es (suc j)) (e-fn (nameOf j)) (dec-true (VFun.name (blockFun j κ e) ≟ᴱ e-fn (nameOf j)) (name-block j κ e)))
   find-block ((σ′ , κ′) ∷ ks) (e ∷ es) j {κ = κ} (there p) =
-    trans (skip1 (blockFun j κ′ e) (tramp j κ′ ++ funsOf ks es (suc j)) (e-fn (nameOf (j + suc (idx p))))
+    trans (skip1 (blockFun j κ′ e) (recMore j (recFns j κ′) ++ tramp j κ′ ++ funsOf ks es (suc j)) (e-fn (nameOf (j + suc (idx p))))
             (dec-false (VFun.name (blockFun j κ′ e) ≟ᴱ e-fn (nameOf (j + suc (idx p))))
                            (λ q → ne (nameOf-inj {j} {j + suc (idx p)} (e-fn-inj {nameOf j} {nameOf (j + suc (idx p))} (trans (sym (name-block j κ′ e)) q))))))
+      (trans (skipR j (recFns j κ′) (tramp j κ′ ++ funsOf ks es (suc j)) (j + suc (idx p)))
       (trans (skip (tramp j κ′) (funsOf ks es (suc j)) _ (tramp-thunk j κ′))
         (subst (λ i → findFn (funsOf ks es (suc j)) (e-fn (nameOf i)) ≡ just (blockFun i κ (lookupA es p)))
-               (sym (+-suc j (idx p))) (find-block ks es (suc j) p)))
+               (sym (+-suc j (idx p))) (find-block ks es (suc j) p))))
     where
       ne : ¬ j ≡ j + suc (idx p)
       ne q = <-irrefl q (m<m+n j (Data.Nat.s≤s Data.Nat.z≤n))
@@ -159,6 +187,61 @@ module FB {Γ} (ds : Defs Γ) (f : LTm Γ One One) {FS : FrameSemantics}
             (dec-false (VFun.name mainV ≟ᴱ e-fn (nameOf (idx p)))
               (λ q → <-irrefl (sym (nameOf-inj {length (allK U)} {idx p} (e-fn-inj {nameOf (length (allK U))} {nameOf (idx p)} q))) (idx< p))))
           (find-block0 (allK U) blocks-all p)
+
+  -- (arm 2 B) the recursion's own functions, named `nameR j`, are passed over by another recursion's name…
+  skipRR : ∀ j m ys n → ¬ j ≡ n → findFn (recMore j m ++ ys) (e-fn (nameR n)) ≡ findFn ys (e-fn (nameR n))
+  skipRR j (just (_ ∷ gs)) ys n ne = go gs
+    where
+      go : ∀ gs → findFn (Data.List.map (recNamed j) gs ++ ys) (e-fn (nameR n)) ≡ findFn ys (e-fn (nameR n))
+      go []       = refl
+      go (g ∷ gs) =
+        trans (skip1 (recNamed j g) (Data.List.map (recNamed j) gs ++ ys) (e-fn (nameR n))
+                (dec-false (e-fn (nameR j) ≟ᴱ e-fn (nameR n)) (λ q → ne (proj₂ (nameF-inj {fam-r} {fam-r} {j} {n} (e-fn-inj {nameR j} {nameR n} q))))))
+              (go gs)
+  skipRR j (just [])       ys n ne = refl
+  skipRR j nothing         ys n ne = refl
+
+  -- ★★ (arm 2 B) the recursion's name at block `j + idx p` finds its function (the second the recursion gives)
+  find-rec : ∀ ks (es : All BIn ks) j {σ} {κ : Key σ} (p : (σ , κ) ∈ ks) {o g gs}
+           → recFns (j + idx p) κ ≡ just (o ∷ g ∷ gs)
+           → findFn (funsOf ks es j) (e-fn (nameR (j + idx p))) ≡ just (recNamed (j + idx p) g)
+  find-rec ((σ , κ) ∷ ks) (e ∷ es) j (here refl) {o} {g} {gs} q =
+    trans (skip1 (blockFun j κ e) (recMore j (recFns j κ) ++ tramp j κ ++ funsOf ks es (suc j)) (e-fn (nameR (j + 0)))
+            (dec-false (VFun.name (blockFun j κ e) ≟ᴱ e-fn (nameR (j + 0)))
+              (λ q′ → fam (proj₁ (nameF-inj {fam-b} {fam-r} {j} {j + 0} (e-fn-inj {nameOf j} {nameR (j + 0)} (trans (sym (name-block j κ e)) q′)))))))
+      (subst (λ i → findFn (recMore j (recFns j κ) ++ tramp j κ ++ funsOf ks es (suc j)) (e-fn (nameR i)) ≡ just (recNamed i g)) (sym (+-identityʳ j))
+        (cong (λ m → findFn (recMore j m ++ tramp j κ ++ funsOf ks es (suc j)) (e-fn (nameR j))) (subst (λ i → recFns i κ ≡ just (o ∷ g ∷ gs)) (+-identityʳ j) q)
+          ◾ hit1 (recNamed j g) (Data.List.map (recNamed j) gs ++ tramp j κ ++ funsOf ks es (suc j)) (e-fn (nameR j)) (dec-true (e-fn (nameR j) ≟ᴱ e-fn (nameR j)) refl)))
+    where
+      fam : fam-b ≡ fam-r → Data.Empty.⊥
+      fam ()
+      _◾_ : ∀ {A : Set} {a b c : A} → a ≡ b → b ≡ c → a ≡ c
+      _◾_ = trans
+  find-rec ((σ′ , κ′) ∷ ks) (e ∷ es) j {κ = κ} (there p) {o} {g} {gs} q =
+    trans (skip1 (blockFun j κ′ e) (recMore j (recFns j κ′) ++ tramp j κ′ ++ funsOf ks es (suc j)) (e-fn (nameR (j + suc (idx p))))
+            (dec-false (VFun.name (blockFun j κ′ e) ≟ᴱ e-fn (nameR (j + suc (idx p))))
+              (λ q′ → fam (proj₁ (nameF-inj {fam-b} {fam-r} {j} {j + suc (idx p)} (e-fn-inj {nameOf j} {nameR (j + suc (idx p))} (trans (sym (name-block j κ′ e)) q′)))))))
+      (trans (skipRR j (recFns j κ′) (tramp j κ′ ++ funsOf ks es (suc j)) (j + suc (idx p)) ne)
+      (trans (skip (tramp j κ′) (funsOf ks es (suc j)) _ (tramp-thunk j κ′))
+        (subst (λ i → findFn (funsOf ks es (suc j)) (e-fn (nameR i)) ≡ just (recNamed i g))
+               (sym (+-suc j (idx p))) (find-rec ks es (suc j) p (subst (λ i → recFns i κ ≡ just (o ∷ g ∷ gs)) (+-suc j (idx p)) q)))))
+    where
+      fam : fam-b ≡ fam-r → Data.Empty.⊥
+      fam ()
+      ne : ¬ j ≡ j + suc (idx p)
+      ne q′ = <-irrefl q′ (m<m+n j (Data.Nat.s≤s Data.Nat.z≤n))
+
+  -- …in the whole program
+  find-prog-rec : ∀ {σ} {κ : Key σ} (p : (σ , κ) ∈ allK U) {o g gs} → recFns (idx p) κ ≡ just (o ∷ g ∷ gs)
+                → findFn (mainV ∷ funsOf (allK U) blocks-all 0) (e-fn (nameR (idx p))) ≡ just (recNamed (idx p) g)
+  find-prog-rec p q =
+    trans (skip1 mainV (funsOf (allK U) blocks-all 0) (e-fn (nameR (idx p)))
+            (dec-false (VFun.name mainV ≟ᴱ e-fn (nameR (idx p)))
+              (λ q′ → fam (proj₁ (nameF-inj {fam-b} {fam-r} {length (allK U)} {idx p} (e-fn-inj {nameOf (length (allK U))} {nameR (idx p)} q′))))))
+          (find-rec (allK U) blocks-all 0 p q)
+    where
+      fam : fam-b ≡ fam-r → Data.Empty.⊥
+      fam ()
 
   -- the whole program, named here once (D700): a user instantiates with `Prog` and `find-fold`, so no
   -- two spellings of it are ever compared (that reduces `mainV`, its whole code: minutes)
