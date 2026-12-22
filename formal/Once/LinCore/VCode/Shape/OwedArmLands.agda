@@ -58,6 +58,12 @@ import Once.LinCore.VCode.Arm.Recursion.Form
 import Once.LinCore.VCode.Arm.Recursion.Expr
 import Once.LinCore.VCode.Arm.Recursion.NilRun
 import Once.LinCore.VCode.Arm.Recursion.NodeRun
+import Once.LinCore.VCode.Arm.Recursion.NodeStep
+open import Once.LinCore.CoreOpt.Recognise.Tree (fs-numerics Mach) using (kidsOf)
+open import Once.LinCore.CoreOpt.Normalise (fs-numerics Mach) using (normal; envOf; sv-inl; sv-inr; sv-unit)
+open import Once.LinCore.VCode.Arm.Recursion.CoreRun (fs-numerics Mach) (fs-ffi Mach) bw using (nodeIn)
+open import Data.Empty using (⊥)
+import Data.List.Base
 import Once.LinCore.VCode.Apex.OwedMachine
 import Once.LinCore.VCode.Arm.Recursion.FoldFun
 import Once.LinCore.VCode.Sim.Owed.Function
@@ -113,6 +119,7 @@ module Lands {Γ} (ds : Defs Γ) (f : LTm Γ One One) (k : ℕ) (ro : RegOps) (�
             ∧₂ false ()
     module EXM = Once.LinCore.VCode.Arm.Recursion.Expr.EX (fs-numerics Mach) (fs-ffi Mach) bw {Mach} (univ ds f) NCTY wordOf ldConst (Once.LinCore.VCode.Apex.Instance.I.fr Mach bw ds f k ro entry-frame entry-regs image) (Once.LinCore.VCode.Apex.Instance.I.Pv Mach bw ds f k ro entry-frame entry-regs image)
     module NDM = Once.LinCore.VCode.Arm.Recursion.NodeRun.NR (fs-numerics Mach) (fs-ffi Mach) bw {Mach} (univ ds f) NCTY wordOf ldConst (Once.LinCore.VCode.Apex.Instance.I.fr Mach bw ds f k ro entry-frame entry-regs image) (Once.LinCore.VCode.Apex.Instance.I.Pv Mach bw ds f k ro entry-frame entry-regs image)
+    module NS = Once.LinCore.VCode.Arm.Recursion.NodeStep.NSt (fs-numerics Mach) (fs-ffi Mach) bw {Mach} (univ ds f) NCTY wordOf ldConst (Once.LinCore.VCode.Apex.Instance.I.fr Mach bw ds f k ro entry-frame entry-regs image) (Once.LinCore.VCode.Apex.Instance.I.Pv Mach bw ds f k ro entry-frame entry-regs image)
     module NRM = Once.LinCore.VCode.Arm.Recursion.NilRun.NR (fs-numerics Mach) (fs-ffi Mach) bw {Mach} (univ ds f) NCTY wordOf ldConst (Once.LinCore.VCode.Apex.Instance.I.fr Mach bw ds f k ro entry-frame entry-regs image) (Once.LinCore.VCode.Apex.Instance.I.Pv Mach bw ds f k ro entry-frame entry-regs image)
     module OM = Once.LinCore.VCode.Apex.OwedMachine.M Mach bw (univ ds f) NCTY (Once.LinCore.VCode.Apex.Instance.I.fr Mach bw ds f k ro entry-frame entry-regs image) (Once.LinCore.VCode.Apex.Instance.I.Pv Mach bw ds f k ro entry-frame entry-regs image)
     module RC = Once.LinCore.VCode.Arm.Recursion.Call.RC (fs-numerics Mach) (fs-ffi Mach) bw {Mach} ds f ldConst (Once.LinCore.VCode.Apex.Instance.I.fr Mach bw ds f k ro entry-frame entry-regs image) wordOf (Once.LinCore.VCode.Apex.Instance.I.Pv Mach bw ds f k ro entry-frame entry-regs image)
@@ -140,11 +147,13 @@ module Lands {Γ} (ds : Defs Γ) (f : LTm Γ One One) (k : ℕ) (ro : RegOps) (�
                      × LocState.ev-log (SM.Mem.loc (MM.VState.vmem σ′)) ≡ LocState.ev-log (SM.Mem.loc (MM.VState.vmem σ))
                      × VR.FrameKeep σ σ′
                      × TR.Tr N σ
-    -- (R4c) an `Int` answer's recursion, where it gives code: the node function's run at one node, its children that
-    -- are nodes run (the induction is `NodeRun.NR.Ind`)
+    -- (R4c) an `Int` answer's recursion, where it gives code, at a layer of other than two children: the node function's
+    -- run at one node, its children that are nodes run (the induction is `NodeRun.NR.Ind`; at two children
+    -- `Arm.Recursion.NodeStep` proves it from the code facts, `node-facts-owed`)
     node-step-owed : ∀ {Γ′} {ds′ : Defs Γ′} {G E} {pa : SrcPath} {alg : Tm Γ′ E (LF∙ (Kone ⊕f G) (Bt int)) (Bt int)}
                  → recOn (kfold {at = pa} ds′ (Kone ⊕f G) alg) ≡ true → (fG : Flat G) (I : RecInv ds′ (Kone ⊕f G) alg) (j : ℕ) → ∀ {fs}
                  → recForm true j (wsz E) (upTo (wsz E) ++ wsz E ∷ []) ds′ (Kone ⊕f G) (Bt int) alg ≡ just fs
+                 → (∀ {i l} → kidsOf G 0 ≡ i ∷ l ∷ [] → ⊥)
                  → ∀ i p → Worded p → NDM.KidsIH ds′ fG pa alg I (nameR j) fG p → ∀ t → NDM.GAtS ds′ fG pa alg I (nameR j) t i p
     -- (A5, D878) a tree a configuration holds is worded: every integer in it a word (to come from a configuration
     -- invariant, as `Image.Sized`'s, step by step)
@@ -179,6 +188,56 @@ module Lands {Γ} (ds : Defs Γ) (f : LTm Γ One One) (k : ℕ) (ro : RegOps) (�
     oV : EXM.OpC
     oV {s} {x} {y₀} eo fs = o-op {s} {x} {y₀} {[]} {LocState.ev-log (FlatMachine.FlatState.floc {Mach} fs)} (subst (λ t → OpPath t [] (inj₁ y₀)) (sym eo) p-ret) refl fs refl
 
+    -- ★ (R4c, A1) THE NODE FUNCTION'S CODE FACTS at two children: the tree's children are the layer's (`eK`), and the
+    -- lowering's node function meets the body's gates with its answer at one name (`NodeStep.NSt.Facts`). Static facts of
+    -- the generated code, what A1 decides; the node step itself is proved from them (`NodeStep.NSt.node-step-at`)
+    postulate
+      node-facts-owed : ∀ {Γ′} {ds′ : Defs Γ′} {G E} {pa : SrcPath} {alg : Tm Γ′ E (LF∙ (Kone ⊕f G) (Bt int)) (Bt int)}
+                      → recOn (kfold {at = pa} ds′ (Kone ⊕f G) alg) ≡ true
+                      → (fG : Flat G) (kids : (1 Data.Nat.<ᵇ Data.List.Base.length (kidsOf G 0)) ≡ true) {z c : _}
+                        (nilS : normal ds′ alg (envOf E) (sv-inl sv-unit) ≡ just z)
+                        (nodeS : normal ds′ alg (envOf E) (sv-inr (nodeIn (Bt int) G)) ≡ just c)
+                      → (j : ℕ) {fs : _} (S : FMU.Shape ds′ (Kone ⊕f G) alg j fs) {i l : ℕ} (k2 : kidsOf G 0 ≡ i ∷ l ∷ [])
+                      → Σ (FMU.Shape.tp S ∷ Data.List.Base.reverse (FMU.Shape.tqs S) ≡ i ∷ l ∷ []) λ eK →
+                          NS.Facts fG ds′ pa alg (rinv (layered fG kids) w-bt nilS nodeS) (nameR j) (wsz E) i l
+                            (FMU.Shape.zS S ∷ []) (FMU.Shape.cS S ∷ []) OM.lit-ok (λ {s} {x} {y₀} → oV {s} {x} {y₀}) kids nilS nodeS refl k2
+                            (NS.eg2-from fG ds′ pa alg (rinv (layered fG kids) w-bt nilS nodeS) (nameR j) (wsz E) i l
+                               (FMU.Shape.zS S ∷ []) (FMU.Shape.cS S ∷ []) OM.lit-ok (λ {s} {x} {y₀} → oV {s} {x} {y₀}) kids nilS nodeS refl k2 eK (FMU.Shape.eg S))
+
+    -- ★★ (R4c) the node step: at two children from the code facts (`NodeStep`), else owed
+    node-at : ∀ {Γ′} {ds′ : Defs Γ′} {G E} {pa : SrcPath} {alg : Tm Γ′ E (LF∙ (Kone ⊕f G) (Bt int)) (Bt int)}
+            → recOn (kfold {at = pa} ds′ (Kone ⊕f G) alg) ≡ true → (fG : Flat G) (I : RecInv ds′ (Kone ⊕f G) alg)
+            → (p : (bsig (just E) (μt (Kone ⊕f G)) (Bt int) , kfold {at = pa} ds′ (Kone ⊕f G) alg) ∈ allK U) → ∀ {fs}
+            → (q : recForm true (idx p) (wsz E) (upTo (wsz E) ++ wsz E ∷ []) ds′ (Kone ⊕f G) (Bt int) alg ≡ just fs)
+            → (S : FMU.Shape ds′ (Kone ⊕f G) alg (idx p) fs)
+            → ∀ i p′ → Worded p′ → NDM.KidsIH ds′ fG pa alg I (nameR (idx p)) fG p′ → ∀ t → NDM.GAtS ds′ fG pa alg I (nameR (idx p)) t i p′
+    node-at {ds′ = ds′} {G} {E} {pa} {alg} e fG I@(rinv (layered fG′ kids) w-bt nilS nodeS) p {fs} q S =
+      at2 fG′ (Once.LinCore.VCode.Arm.Recursion.NodeStep.flat-u (fs-numerics Mach) (fs-ffi Mach) bw fG′ fG)
+      where
+        at2 : ∀ φ → φ ≡ fG → ∀ i p′ → Worded p′ → NDM.KidsIH ds′ fG pa alg (rinv (layered φ kids) w-bt nilS nodeS) (nameR (idx p)) fG p′
+            → ∀ t → NDM.GAtS ds′ fG pa alg (rinv (layered φ kids) w-bt nilS nodeS) (nameR (idx p)) t i p′
+        at2 .fG refl = by (kidsOf G 0) refl
+          where
+            I₂ = rinv (layered fG kids) w-bt nilS nodeS
+            by : ∀ ks → kidsOf G 0 ≡ ks → ∀ i p′ → Worded p′ → NDM.KidsIH ds′ fG pa alg I₂ (nameR (idx p)) fG p′ → ∀ t → NDM.GAtS ds′ fG pa alg I₂ (nameR (idx p)) t i p′
+            by (i ∷ l ∷ []) k2 =
+              let (eK , Fa) = node-facts-owed e fG kids nilS nodeS (idx p) S k2
+              in NS.node-step-at fG ds′ pa alg I₂ (nameR (idx p)) (wsz E) i l (FMU.Shape.zS S ∷ []) (FMU.Shape.cS S ∷ []) OM.lit-ok (λ {s} {x} {y₀} → oV {s} {x} {y₀}) kids nilS nodeS refl k2
+                   (NS.eg2-from fG ds′ pa alg I₂ (nameR (idx p)) (wsz E) i l (FMU.Shape.zS S ∷ []) (FMU.Shape.cS S ∷ []) OM.lit-ok (λ {s} {x} {y₀} → oV {s} {x} {y₀}) kids nilS nodeS refl k2 eK (FMU.Shape.eg S))
+                   Fa
+                   (subst (λ P → MM.findFn P (e-fn (nameR (idx p))) ≡ just (Lowering.recNamed (univ ds f) NCTY (idx p) (FMU.Shape.g′ S)))
+                          (sym (Once.LinCore.VCode.Apex.Instance.I.Pv-def Mach bw ds f k ro entry-frame entry-regs image))
+                          (OF.find-more ds′ (Kone ⊕f G) alg p e (trans q (cong just (FMU.Shape.efs S)))))
+            by [] k2 = node-step-owed e fG I₂ (idx p) q (λ {i} {l} k → nk (trans (sym k2) k))
+              where nk : ∀ {i l} → [] ≡ i ∷ l ∷ [] → ⊥
+                    nk ()
+            by (a ∷ []) k2 = node-step-owed e fG I₂ (idx p) q (λ {i} {l} k → nk (trans (sym k2) k))
+              where nk : ∀ {a i l} → a ∷ [] ≡ i ∷ l ∷ [] → ⊥
+                    nk ()
+            by (a ∷ b ∷ c ∷ d) k2 = node-step-owed e fG I₂ (idx p) q (λ {i} {l} k → nk (trans (sym k2) k))
+              where nk : ∀ {a b c d i l} → a ∷ b ∷ c ∷ d ≡ i ∷ l ∷ [] → ⊥
+                    nk ()
+
     -- ★ (R4d) nil's code's run: its expression's (`NilRun`), where every op of it is a word op
     z-run : ∀ {Γ′} {ds′ : Defs Γ′} {G E} {pa : SrcPath} {alg : Tm Γ′ E (LF∙ (Kone ⊕f G) (Bt int)) (Bt int)}
           → (fG : Flat G) (I : RecInv ds′ (Kone ⊕f G) alg) (j : ℕ) → ∀ {fs} (S : FMU.Shape ds′ (Kone ⊕f G) alg j fs)
@@ -211,7 +270,7 @@ module Lands {Γ} (ds : Defs Γ) (f : LTm Γ One One) (k : ℕ) (ro : RegOps) (�
     fn-at {ds′ = ds′} {G} {E} {pa} {alg} e fG I p q S frm₀ bl₀ cK st₀ e₀ m₀ as c wsE xw θ ev v n wv eg vvE vvV C hm =
       FF0.Run.fnRun ds′ fG pa alg I (nameOf (idx p)) (nameR (idx p)) (Fw-of p S) (fF-of e p q S) (wsz E) (FMU.Shape.aN S) (FMU.Shape.zr S) (FMU.Shape.zc S)
         (FMU.Shape.eP S) (FMU.Shape.eE S) (cong (λ bs → MM.blockAt bs 0) (FMU.Shape.eB S)) (cong (λ bs → MM.blockAt bs 1) (FMU.Shape.eB S))
-        (NDM.Ind.g-run ds′ fG pa alg I (nameR (idx p)) (node-step-owed e fG I (idx p) q)) (z-run fG I (idx p) S)
+        (NDM.Ind.g-run ds′ fG pa alg I (nameR (idx p)) (node-at e fG I p q S)) (z-run fG I (idx p) S)
         frm₀ bl₀ cK st₀ e₀ m₀ as c wsE xw θ ev v n wv eg (VW.vv-len vvE) vvV C hm
 
     fn-by : ∀ {Γ′} {ds′ : Defs Γ′} {G E} {pa : SrcPath} {alg : Tm Γ′ E (LF∙ (Kone ⊕f G) (Bt int)) (Bt int)}

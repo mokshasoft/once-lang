@@ -33125,3 +33125,34 @@ in `NodeRange`; FoldFun and Call now need it). The premise is added at the induc
 
 Checks: make agda on OwedArmLands (cone: Worded, Call, FoldFun, NodeRun, OF, Instance), rc=0; Body2NodeRet (cone:
 NodeRange, Body2S0N/S1N, Body2Node, Body2NodeMid), rc=0. No codegen change; no Spec change.
+
+### D888 — A4: the node step at two children proved from the body (NodeStep); `node-step-owed` narrowed off two children
+
+**`Arm/Recursion/NodeStep` (`NSt`).** `body` restates `Body2NodeRet.RunR.result` as `NodeRun.NR.Call.BodyAt`, at the
+node function `N2.fun j₀ j₁`:
+- the answer's names `rn₁ ≡ rn ∷ []` turn `ret rn₁` into `ret (rn ∷ [])`, and `gets e′ (rn ∷ [])` into `e′ rn` (`get1`);
+- the node's symbols are keyed by `NodeKeys.keyed-node` (D886).
+
+`node-step = Call.step … body` is the step `NodeRun.NR.Ind` takes. `node-step-at` takes the function as the lowering
+gives it (`eg2 : N2.TR.nodeFun ≡ just g′`). Its joins come from `NodeCode.NC.two`, its name finds it as the recursion
+renames it (`Lowering.recNamed`), and its code facts are a record `Facts`: the six stages' `Gates2` at the joins, `rn`,
+and `er₁`. `eg2-from` converts `Form.FM.Shape.eg`'s spelling (children `tp ∷ reverse tqs`) once the children are
+`i ∷ l ∷ []`. `flat-u` shows a flat layer's evidence is unique.
+
+**`Sim.Owed.Function.F.find-more`.** The recursion's own name `nameR j` finds `recNamed j g′` in `Prog` (`= Pv`). It
+uses `FindFunction.FB.find-rec` at 0, with `recFns`' `if genOf …` discharged from `recOn`. Like `find-rec` (D887), it is
+stated without the block.
+
+**OwedArmLands.**
+- `fn-at` takes the node step from `node-at`.
+- `node-at` cases `I` into its one form, matching `flat-u fG′ fG` against `refl` so the facts are at `eI = refl`, and
+  then cases on `kidsOf G 0`:
+  - at two children `i ∷ l ∷ []`, it is `NS.node-step-at` from `node-facts-owed`;
+  - at any other number of children, it is `node-step-owed`, which now requires `kidsOf G 0` to be no two-element list.
+    So it no longer covers tree-general.
+- `node-facts-owed` is the new, narrow postulate: static facts of the generated code at two children. They are the
+  tree's children as the layer's (`eK : tp ∷ reverse tqs ≡ i ∷ l ∷ []`) and the gates with the answer at one name
+  (`NS.Facts`). These are the facts A1 decides; the node's run itself is proved.
+
+Checks: make agda on NodeStep (29 s) and OwedArmLands (cone: OF, Instance, NodeStep; 54 s), rc=0. No codegen change;
+no Spec change.
