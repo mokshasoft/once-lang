@@ -4,7 +4,8 @@
 ------------------------------------------------------------------------
 -- Once.LinCore.VCode.Shape.OwedAccLands — plan 0.159 arm 3 (foldl): ★ WHAT THE ACCUMULATOR SITE OWES THE LOWERING'S
 -- SIMULATION, as one postulate — for the programs that have a key with an accumulator entry (`noAcc?`), decided per
--- program as `Shape.NoArm.noArm?` is.
+-- program as `Shape.NoArm.noArm?` is. The landing itself is proved (`Sim.Base.AccSite.land-acc`); what is owed is each
+-- key's part (`SiteOwed`: the core's run of the site, the machine's call of the entry, an answer of no cell).
 --
 -- At an `unpair` whose site is on (`Lowering.siteOn?`: `unpair ⨾ call κ ⨾ pair ⨾ oncify ⨾ icall`, κ's fold with an
 -- entry), the machine's one call of the entry `a<j>` runs the walk whole; the image's path is the fold's block, the
@@ -58,6 +59,7 @@ import Once.LinCore.VCode.Lowering.PointLowering
 import Once.LinCore.VCode.Sim.Base.Relation
 import Once.LinCore.VCode.Sim.Base.Assembly
 import Once.LinCore.VCode.Apex.Instance
+import Once.LinCore.VCode.Sim.Base.AccSite
 
 -- ★ (the narrowing) no key of a universe has an accumulator entry, at its index; decided by a walk beside the indices
 module NoAcc (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S) ∈ Univ.cts U) where
@@ -123,18 +125,30 @@ module Lands {Γ} (ds : Defs Γ) (f : LTm Γ One One) (k : ℕ) (ro : RegOps) (�
   AccLandsI : Set
   AccLandsI = Once.LinCore.VCode.Sim.Base.Assembly.BB.AccLands (fs-numerics Mach) (fs-ffi Mach) bw {Mach} ds f ldConst (Once.LinCore.VCode.Apex.Instance.I.fr Mach bw ds f k ro entry-frame entry-regs image) wordOf ι (λ {s} {x} {y₀} {tp} {L} {L′} → o-op {s} {x} {y₀} {tp} {L} {L′}) (λ {s} {x} {tp} {L} {L′} → o-opend {s} {x} {tp} {L} {L′}) (Once.LinCore.VCode.Apex.Instance.I.Pv Mach bw ds f k ro entry-frame entry-regs image) (Once.LinCore.VCode.Apex.Instance.I.m₀ Mach bw ds f k ro entry-frame entry-regs image) (Once.LinCore.VCode.Apex.Instance.I.fP Mach bw ds f k ro entry-frame entry-regs image) (Once.LinCore.VCode.Apex.Instance.I.fL Mach bw ds f k ro entry-frame entry-regs image)
 
-  -- ★★ what the walk's proof owes: the site's landing, at a program with an entry
-  postulate
-    acc-lands-owed : AccLandsI
+  private
+    module SA = Once.LinCore.VCode.Sim.Base.AccSite.SA (fs-numerics Mach) (fs-ffi Mach) bw {Mach} ds f ldConst (Once.LinCore.VCode.Apex.Instance.I.fr Mach bw ds f k ro entry-frame entry-regs image) wordOf (Once.LinCore.VCode.Apex.Instance.I.Pv Mach bw ds f k ro entry-frame entry-regs image)
 
-  -- (the narrowing) with no entry, the site is never on
-  none : NA.NoAcc → AccLandsI
-  none na {k = kc} s inv (BR.base record { v-pt = VR.vp-low ρ (Once.LinCore.VCode.Lowering.PointLowering.At.vlow nm (ei , ec) k′ kg σ′ fi) } hf inj hfr fok) e =
-    ⊥-elim (NA.no-site na kc ec e)
+  -- ★★ what the walk's proof owes, at a program with an entry: each key's core run, the machine's call of its entry,
+  -- an answer of no cell (`Sim.Base.AccSite.SiteOwed`)
+  postulate
+    owes-owed : SA.Owes
+
+  private
+    t≢f : true ≡ false → Data.Empty.⊥
+    t≢f ()
+
+  -- (the narrowing) with no entry, nothing is owed
+  owes-none : NA.NoAcc → SA.Owes
+  owes-none na = record
+    { owes-f = λ p e → ⊥-elim (t≢f (trans (sym e) (Data.List.Relation.Unary.All.lookup na p)))
+    ; owes-b = λ p e → ⊥-elim (t≢f (trans (sym e) (Data.List.Relation.Unary.All.lookup na p))) }
+
+  owes : SA.Owes
+  owes = by NA.noAcc?
+    where
+      by : Dec NA.NoAcc → SA.Owes
+      by (yes na) = owes-none na
+      by (no _)   = owes-owed
 
   acc-lands : AccLandsI
-  acc-lands = by NA.noAcc?
-    where
-      by : Dec NA.NoAcc → AccLandsI
-      by (yes na) = none na
-      by (no _)   = acc-lands-owed
+  acc-lands = SA.land-acc owes
