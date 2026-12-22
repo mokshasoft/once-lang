@@ -71,7 +71,8 @@ module Keep (U : Univ) where
 
   vinAt : PwAt
   vinAt = record { atμ = λ F i P → P ; atfn = λ i c P → LamIn c × P ; atν = λ F S i P → (F , S) ∈ nus U × P
-                 ; unμ = λ p → p ; unfn = λ (_ , p) → p ; unν = λ (_ , p) → p }
+                 ; unμ = λ p → p ; unfn = λ (_ , p) → p ; unν = λ (_ , p) → p 
+                 ; atb = λ _ → ⊤ ; atlit = λ _ → tt }
 
   VIn : ∀ {A} → MV A → Set
   VIn = Pw vinAt

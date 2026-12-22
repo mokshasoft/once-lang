@@ -8,25 +8,16 @@
 ------------------------------------------------------------------------
 
 open import Data.Nat.Base using (ℕ)
-open import Data.Product.Base using (_×_)
-open import Data.Unit.Base using (⊤)
 open import Once.Spec.Numerics using (TargetNum)
 open import Once.IR.Semantics.Trace using (FFIAnswers)
-open import Once.LinCore.Core.FlatTypes using (Base; int; float)
+open import Once.LinCore.Core.FlatTypes using (Base)
 
 module Once.LinCore.VCode.Arm.Recursion.Worded (fmt : TargetNum) (ans : FFIAnswers) (bw : Base → ℕ) where
 
-open import Once.LinCore.Core.Values fmt bw using (MV; mmu; minl; minr; mpair; mbase; mone; mct; mfn; mnu)
-open import Once.LinCore.VCode.Arm.Recursion.Range fmt ans using (InR)
+open import Once.LinCore.Core.Values fmt bw using (MV)
+open import Once.LinCore.Image.Worded fmt ans bw using (Wd)
 
+-- (A5) the image's word predicate (`Image.Worded.Wd`, `Core.Values.Pw` of `wordAt`): it reduces as the recursion
+-- over the value would (a word `InR`, a cell its contents', a pair both), and every configuration holds it (`InvI.i-wd`)
 Worded : ∀ {A} → MV A → Set
-Worded mone              = ⊤
-Worded (mpair a b)       = Worded a × Worded b
-Worded (minl a)          = Worded a
-Worded (minr b)          = Worded b
-Worded (mbase {int} u)   = InR u
-Worded (mbase {float} x) = ⊤
-Worded (mmu i v)         = Worded v
-Worded (mct x)           = Worded x
-Worded (mfn i c x)       = Worded x
-Worded (mnu i p)         = Worded p
+Worded = Wd

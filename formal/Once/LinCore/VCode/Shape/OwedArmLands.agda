@@ -43,7 +43,7 @@ open import Once.LinCore.Core.Values (fs-numerics Mach) bw using (wsz)
 open BSig using (top; dom; cod)
 open import Once.LinCore.Image.Run (fs-numerics Mach) (fs-ffi Mach) bw using (Ret; StepI)
 open import Once.LinCore.Image.Configurations (fs-numerics Mach) bw using (_∣_; _∥_; Slots; Stk; _∷ˢ_; see)
-open import Once.LinCore.Image.HoldsImage (fs-numerics Mach) (fs-ffi Mach) bw using (InvI; InvH)
+open import Once.LinCore.Image.HoldsImage (fs-numerics Mach) (fs-ffi Mach) bw using (InvI; InvH; module InvI)
 open import Once.LinCore.VCode.Sim.TopOperandOwned (fs-numerics Mach) (fs-ffi Mach) bw using (Inj)
 open import Once.LinCore.Image.PlainRuns (fs-numerics Mach) (fs-ffi Mach) bw using (Plain)
 open import Once.LinCore.VCode.Syntax (fs-numerics Mach) using (VFun; module Machine; module Step)
@@ -159,10 +159,6 @@ module Lands {Γ} (ds : Defs Γ) (f : LTm Γ One One) (k : ℕ) (ro : RegOps) (�
                  → recForm true j (wsz E) (upTo (wsz E) ++ wsz E ∷ []) ds′ (Kone ⊕f G) (Bt int) alg ≡ just fs
                  → (∀ {i l} → kidsOf G 0 ≡ i ∷ l ∷ [] → ⊥)
                  → ∀ i p → Worded p → NDM.KidsIH ds′ fG pa alg I (nameR j) fG p → ∀ t → NDM.GAtS ds′ fG pa alg I (nameR j) t i p
-    -- (A5, D878) a tree a configuration holds is worded: every integer in it a word (to come from a configuration
-    -- invariant, as `Image.Sized`'s, step by step)
-    worded-owed : ∀ {Es S U′ A} {es : Slots Es} {v : MV A} {os : Stk S} {r : Ret U′ VR.T₀} {n h}
-                → InvI (es ∥ v ∷ˢ os) r n h → Worded v
     -- (R4d) nil's code, where an op of it is no word op
     z-run-owed : ∀ {Γ′} {ds′ : Defs Γ′} {G E} {pa : SrcPath} {alg : Tm Γ′ E (LF∙ (Kone ⊕f G) (Bt int)) (Bt int)}
                  → (fG : Flat G) (I : RecInv ds′ (Kone ⊕f G) alg) (j : ℕ) → ∀ {fs}
@@ -351,6 +347,11 @@ module Lands {Γ} (ds : Defs Γ) (f : LTm Γ One One) (k : ℕ) (ro : RegOps) (�
     fn-run {ds′ = ds′} {G} {E} {pa} {alg} e fG I p = fn-by e fG I p (recForm true (idx p) (wsz E) (upTo (wsz E) ++ wsz E ∷ []) ds′ (Kone ⊕f G) (Bt int) alg) refl
 
     -- an owned fold's: R3's run, the machine's call (R4a) at an `Int` answer, else owed
+    -- ★ (A5) a tree a configuration holds is worded: the invariant's words (`Image.Worded`, `InvI.i-wd`)
+    worded-of : ∀ {Es S U′ A} {es : Slots Es} {v : MV A} {os : Stk S} {r : Ret U′ VR.T₀} {n h}
+              → InvI (es ∥ v ∷ˢ os) r n h → Worded v
+    worded-of inv = proj₁ (proj₂ (proj₁ (InvI.i-wd inv)))
+
     rec-own : ∀ {Γ′} {ds′ : Defs Γ′} {F E Es S U′ A} {pa : SrcPath} {alg : Tm Γ′ E (LF∙ F A) A}
                 {kc : Codeᴵ (E ∷ Es ∣ A ∷ S) U′} {r : Ret U′ VR.T₀}
                 {es : Slots (E ∷ Es)} {v : MV (μt F)} {os : Stk S} {n σ h k₀}
@@ -360,7 +361,7 @@ module Lands {Γ} (ds : Defs Γ) (f : LTm Γ One One) (k : ℕ) (ro : RegOps) (�
             → BR.L.Land (Once.LinCore.VCode.Apex.Instance.I.Pv Mach bw ds f k ro entry-frame entry-regs image) (StepI.i-call {κ = kfold {at = pa} ds′ F alg} {k = kc} {r = r} {es = es} {a = v} {os = os} {n = n}) σ k₀
     rec-own {ds′ = ds′} {pa = pa} {alg = alg} {es = es} {v = v} {n = n} e I@(rinv (layered fG kids) (w-bt {int}) nilS nodeS) inv C b =
       land-rec StepI.i-call inv C b (rec-words {ds′ = ds′} {pa = pa} {alg = alg} e) (rec-run ds′ pa alg I (see es) v n)
-               (λ V iv ij → RC.rec-call fG I (fn-run e fG I) V iv ij (worded-owed inv))
+               (λ V iv ij → RC.rec-call fG I (fn-run e fG I) V iv ij (worded-of inv))
     {-# CATCHALL #-}
     rec-own {ds′ = ds′} {F = F} {pa = pa} {alg = alg} {es = es} {v = v} {n = n} e I inv C b =
       land-rec StepI.i-call inv C b (rec-words {ds′ = ds′} {F = F} {pa = pa} {alg = alg} e) (rec-run ds′ pa alg I (see es) v n)

@@ -112,7 +112,8 @@ module _ (D : Sig → Set) where
 
   vokAt : PwAt
   vokAt = record { atμ = λ F i P → P ; atfn = λ i c P → LamOk c × P ; atν = λ F S i P → P
-                 ; unμ = λ p → p ; unfn = λ (_ , p) → p ; unν = λ p → p }
+                 ; unμ = λ p → p ; unfn = λ (_ , p) → p ; unν = λ p → p 
+                 ; atb = λ _ → ⊤ ; atlit = λ _ → tt }
 
   VOk : ∀ {A} → MV A → Set
   VOk = Pw vokAt

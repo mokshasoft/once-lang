@@ -89,7 +89,7 @@ module _ (N : PwAt) where
   pw-shuffle (sh-eoutq eq) (E , os) = (PwAt.unμ N (pw-seen eq E) , E) , os
   pw-shuffle (sh-eapp eq) (E , os) = (pw-seen eq E , E) , os
   pw-shuffle sh-epop ((_ , E) , os) = E , os
-  pw-shuffle (sh-eword eq) (E , _ , os) = E , tt , os
+  pw-shuffle (sh-eword eq) (E , _ , os) = E , pw-seen eq E , os
   pw-shuffle (sh-openω eq) (E , os) = (PwAt.unfn N (pw-seen eq E) , E) , os
   pw-shuffle (sh-copen eq) (E , os) = (PwAt.unfn N (pw-seen eq E) , E) , os
   pw-shuffle (sh-copenν eq) (E , os) = (PwAt.unν N (pw-seen eq E) , E) , os

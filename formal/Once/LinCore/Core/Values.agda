@@ -44,7 +44,7 @@ module Once.LinCore.Core.Values
   where
 
 open import Once.LinCore.Core.Syntax fmt
-open import Once.LinCore.Core.FlatTypes using (funit; fvoid; fw; _f*_; _f+_; Base; ⟦_⟧b)
+open import Once.LinCore.Core.FlatTypes using (funit; fvoid; fw; _f*_; _f+_; Base; ⟦_⟧b; Lit)
 open import Once.IR.Semantics.Trace using (CallOp; HaltOp)
 
 ------------------------------------------------------------------------
@@ -224,8 +224,8 @@ tag (G ⊕f H) (minr x)     = minr (tag H x)
 tag (G ⊗f H) (mpair x x′) = mpair (tag G x) (tag H x′)
 
 -- ★ D508: A POINTWISE PREDICATE on values — what holds at each cell (`PwAt`: a
--- μ node's, a closure's, a ν's condition, given the contents'), nothing at a
--- word or a unit, both parts at a pair, the part at an injection or a tag. Each
+-- μ node's, a closure's, a ν's condition, given the contents'), at each word (`atb`, plan 0.159 A5:
+-- a literal's word has it, `atlit`), nothing at a unit, both parts at a pair, the part at an injection or a tag. Each
 -- such predicate (sized ids, closures' terms, keys, copies) is one `Pw`, so a
 -- fact that only moves or tags values (`pw-tag`, `Events.Semantics.pw-mv`) is proved once.
 -- (The condition is a transformer of the contents', so `Pw` reduces exactly as
@@ -239,13 +239,16 @@ record PwAt : Set₁ where
     unμ  : ∀ {F i P} → atμ F i P → P
     unfn : ∀ {k g X A B i} {c : Lam k g X A B} {P} → atfn i c P → P
     unν  : ∀ {F S i P} → atν F S i P → P
+    -- (plan 0.159 A5) a word's condition, which a literal's word meets
+    atb   : ∀ {b} → ⟦ b ⟧b → Set
+    atlit : ∀ {b} (v : Lit b) → atb (lit v)
 
 Pw : PwAt → ∀ {A} → MV A → Set
 Pw N mone              = ⊤
 Pw N (mpair a b)       = Pw N a × Pw N b
 Pw N (minl a)          = Pw N a
 Pw N (minr b)          = Pw N b
-Pw N (mbase _)         = ⊤
+Pw N (mbase x)         = PwAt.atb N x
 Pw N (mmu {F} i v)     = PwAt.atμ N F i (Pw N v)
 Pw N (mct x)           = Pw N x
 Pw N (mfn i c x)       = PwAt.atfn N i c (Pw N x)

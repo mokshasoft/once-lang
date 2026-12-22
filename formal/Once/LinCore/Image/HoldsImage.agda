@@ -50,6 +50,7 @@ open import Once.LinCore.Events.Semantics fmt ans bw
 open import Once.LinCore.Events.FrameRule fmt ans bw using (exchange)
 open import Once.LinCore.Core.Values fmt bw
 open import Once.LinCore.Image.Sized fmt ans bw using (WSC; WSR; ws-stepI; ws-start)
+open import Once.LinCore.Image.Worded fmt ans bw using (WdC; WdR; wd-stepI; wd-start)
 open import Once.LinCore.Events.Temporaries fmt ans bw using (op-NoT)
 open import Once.LinCore.Image.Configurations fmt bw using (_∣_; Stk; []ˢ; _∷ˢ_; Slots; []ᵉ; vw; ln; see; tailˢ; seeAt; Cfg; _∥_; fsz; start)
 open import Data.List.Membership.Propositional using (_∈_)
@@ -418,18 +419,20 @@ start-invH = record { i-le1 = λ _ → z≤n ; i-above = λ _ _ → refl ; i-ser
 ------------------------------------------------------------------------
 
 record InvI {sh U T} (m : Cfg sh) (r : Ret U T) (n : ℕ) (h : Heap) : Set where
-  constructor _&ws_
+  constructor mkInvI
   field
     i-h  : InvH m r n h
     i-ws : WSC m × WSR r
+    -- (plan 0.159 A5) every word it holds is one (`Image.Worded`)
+    i-wd : WdC m × WdR r
 open InvI
 
 inv-stepI : ∀ {T sh U sh′ U′} {c : Codeᴵ sh U} {r : Ret U T} {c′ : Codeᴵ sh′ U′} {r′ : Ret U′ T} {m m′ n n′ t h}
           → StepI c r m n t c′ r′ m′ n′ → InvI m r n h → OK t h × InvI m′ r′ n′ (play t h)
-inv-stepI st (inv &ws w) = fst (inv-stepH st inv) , (snd (inv-stepH st inv) &ws ws-stepI st (fst w) (snd w))
+inv-stepI st (mkInvI inv w d) = fst (inv-stepH st inv) , mkInvI (snd (inv-stepH st inv)) (ws-stepI st (fst w) (snd w)) (wd-stepI st (fst d) (snd d))
 
 start-invI : ∀ {T n} → InvI start ([]ʳ {T = T}) n (λ _ → 0)
-start-invI = start-invH &ws (ws-start , tt)
+start-invI = mkInvI start-invH (ws-start , tt) (wd-start , tt)
 
 -- ★ D429 amended, on the image: at every configuration a closed program's
 -- image reaches, whatever its code, every event so far was legal and the

@@ -33215,3 +33215,47 @@ another functor, a lent fold) counts as no, since it is owed.
 The report applies it at stand-ins for the sizing, the program and the world's contract (`frD`, `PvD`, and the
 report-only postulate `oVD`). The gates read the code alone, so the value is the root's. `Passes.Decided.decisions`
 prints it as `nodes yes|no`. No proof module imports either module.
+
+### D891 — A5: every word a configuration holds is one (`Image.Worded`); `worded-owed` proved
+
+`Once.Spec.Word`: "the carrier is ℕ, a value in [0, 2^bits)". The node proof (D878) needs it of the tree a fold
+is given (`Worded`). It is now an invariant of the image, like `Sized` (D471).
+
+**The predicate.** `Core.Values.PwAt`, the pointwise predicate on values, gains a word condition `atb` and its
+literal case `atlit` (`lit` is `fromℤ`, a word). `Pw N (mbase x) = atb N x`. The other instances (`sizedAt`,
+`vinAt`, `vokAt`) take `⊤`. `pw-mv`'s `mv-const` uses `atlit`; `pw-shuffle`'s `sh-eword` reads the word it pushes.
+`Image.Worded.wordAt` has no cell condition and `atb {int} u = InW u` (`norm u ≡ u`). `Arm.Recursion.Worded.Worded`
+is now `Wd = Pw wordAt`, which reduces as the old recursion did.
+
+**An op's answer is words** (`wd-op`), at an argument of words. Its contract's `Ans` (every return of the `T`
+computation, `ans-path`, `ans-fmap`) is shown for each kind of semantics:
+- a block (`wd-block`, by the `MArithIR`: `norm`ed ops, `fromℤ` literals, the input's words by the path);
+- a primitive (`wd-prim`);
+- a world's answer, read at the target (`wv-at`);
+- emits/halts.
+
+Division's `intMin` branch is taken only when the operand is `intMin`, a word as the operand is. A comparison's 1
+is a word because `0 < int-bits` (`TargetNum.int-bits-pos`).
+
+**A run keeps words** (`worded`, `worded-map`, `worded-mapB`, `wd-leaf`, `wd-copy`, as `sized`). **A step keeps
+them** (`wd-stepI`, `wd-start`, over `PwC`/`PwR wordAt`, as `ws-stepI`).
+
+**`Image.HoldsImage.InvI`** gains `i-wd : WdC m × WdR r`, kept by `inv-stepI` (constructor `mkInvI`). In
+`Shape.OwedArmLands`, `worded-of inv` reads the tree's words off the invariant, and the postulate `worded-owed` is
+gone.
+
+Checks:
+
+| Module | Time |
+|---|---|
+| Pointwise | 64 s |
+| RunOps | 110 s |
+| Worded | 25 s |
+| HoldsImage | 94 s |
+| Arm.Recursion.Worded | 10 s |
+| OwedArmLands, with its whole cone rechecked (`Core.Values` changed: 219 modules) | 3,400 s |
+
+(`decided-check.sh` also learns to copy the stdlib modules a new import needs, and to list every MAlonzo module
+`once.cabal` lacks, tracked or not: D890's report pulls `Events.Semantics` into the extracted cone.)
+
+No codegen change; no Spec change.
