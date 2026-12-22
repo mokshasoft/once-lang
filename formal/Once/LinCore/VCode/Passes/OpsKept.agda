@@ -5,7 +5,8 @@
 -- Once.LinCore.VCode.Passes.OpsKept — plan 0.159 (the narrowing of `Passes.Owed.ops-kept`): ★ WHERE NO PASS ACTS AND
 -- EVERY ARM KEY IS A REC KEY, THE EMITTED PROGRAM'S OPS ARE THE UNIVERSE'S: it is the lowering's
 -- (`Passes.Compiled.compiled-vp-eq`, `-main-eq`), whose ops are (`Image.ProgramOps.P.ops-at`); a rec key's functions
--- hold only the universe's ops (`Arm.Recursion.Ops.RO.Src.rec-arm`: tree-general's, plan 0.159 arm 2 B).
+-- hold only the universe's ops (`Arm.Recursion.Ops.RO.Src.rec-arm`: tree-general's, plan 0.159 arm 2 B), and so do a
+-- covered key's entries (`Arm.Walk.Ops.WO.acc-ops`: foldl's, plan 0.159 arm 3 B).
 ------------------------------------------------------------------------
 
 {-# OPTIONS --guardedness #-}
@@ -14,7 +15,7 @@ open import Data.Nat.Base using (ℕ)
 open import Relation.Binary.PropositionalEquality.Core using (refl)
 open import Once.CCC.FrameSemantics using (FrameSemantics; fs-numerics; fs-ffi)
 open import Once.CCC.Machine.SMCore using (RegOps)
-open import Once.LinCore.Compile.Loader using (bw)
+open import Once.LinCore.Compile.Loader using (bw; ldConst)
 
 module Once.LinCore.VCode.Passes.OpsKept (FS : FrameSemantics) where
 
@@ -27,7 +28,8 @@ import Once.LinCore.VCode.Passes.Compiled
 import Once.LinCore.VCode.Shape.NoArm
 import Once.LinCore.VCode.Arm.Recursion.Ops
 import Once.LinCore.Image.Machine
-import Once.LinCore.VCode.Shape.OwedAccLands
+import Once.LinCore.VCode.Arm.Walk.CoverFacts
+import Once.LinCore.VCode.Arm.Walk.Ops
 import Once.LinCore.VCode.Compile.Lower
 import Data.Maybe.Base
 open import Relation.Binary.PropositionalEquality.Core using (_≡_)
@@ -60,25 +62,27 @@ module _ {Γ} (ds : Once.LinCore.Core.Syntax.Defs (fs-numerics FS) Γ)
   arm-ops : Once.LinCore.VCode.Shape.NoArm.RecArms (fs-numerics FS) (fs-ffi FS) bw V → All PO.ArmOps (Once.LinCore.Image.Universe.allK (fs-numerics FS) bw V)
   arm-ops ra = go ra W.algs-all
 
-  -- (plan 0.159 arm 3) a universe with no accumulator entry: every key's entries are none
-  acc-ops : Once.LinCore.VCode.Shape.OwedAccLands.NoAcc.NoAcc FS bw V W.ncty → All PO.AccOps (Once.LinCore.Image.Universe.allK (fs-numerics FS) bw V)
-  acc-ops na = Data.List.Relation.Unary.All.map (λ {a} e j → none a e j) na
-    where
-      none : ∀ a → Once.LinCore.VCode.Shape.OwedAccLands.NoAcc.NoEntry FS bw V W.ncty a → PO.AccOps a
-      none (σ , κ) e j = go′ (Once.LinCore.VCode.Compile.Lower.Lowering.accFn₀ (fs-numerics FS) bw V W.ncty κ) e
-        where
-          go′ : ∀ m → Data.Maybe.Base.is-just m ≡ false
-              → All (Once.LinCore.VCode.Image.EveryInstruction.AllF (fs-numerics FS) {FS} (Once.LinCore.VCode.Image.Ops.OpIn (fs-numerics FS) bw {FS} V))
-                    (Data.Maybe.Base.maybe′ (λ g → Once.LinCore.VCode.Compile.Lower.Lowering.accNamed (fs-numerics FS) bw V W.ncty j g ∷ []) [] m)
-          go′ Data.Maybe.Base.nothing q = []
+  -- ★ (plan 0.159 arm 3 B) every key covered (no entry, or a covered list walk, `Arm.Walk.CoverFacts`): each key's entry
+  -- writes only the universe's ops (`Arm.Walk.Ops.WO.acc-ops`)
+  AccC : Set
+  AccC = All (Once.LinCore.VCode.Arm.Walk.CoverFacts.CF.Cov (fs-numerics FS) (fs-ffi FS) bw {FS} V W.ncty ldConst) (Once.LinCore.Image.Universe.allK (fs-numerics FS) bw V)
+
+  accC? : Data.Maybe.Base.Maybe AccC
+  accC? = Once.LinCore.VCode.Arm.Walk.CoverFacts.CF.allM (fs-numerics FS) (fs-ffi FS) bw {FS} V W.ncty ldConst
+            (Once.LinCore.VCode.Arm.Walk.CoverFacts.CF.cov? (fs-numerics FS) (fs-ffi FS) bw {FS} V W.ncty ldConst)
+            (Once.LinCore.Image.Universe.allK (fs-numerics FS) bw V)
+
+  acc-ops : AccC → All PO.AccOps (Once.LinCore.Image.Universe.allK (fs-numerics FS) bw V)
+  acc-ops cv = Data.List.Relation.Unary.All.tabulate (λ {a} p →
+    Once.LinCore.VCode.Arm.Walk.Ops.WO.acc-ops (fs-numerics FS) (fs-ffi FS) bw {FS} V W.ncty W.blocks-in ldConst a p
+      (Data.List.Relation.Unary.All.lookup cv p))
 
 -- ★★ where no pass acts and every arm key is a rec key, the program is the lowering's, whose ops are the universe's
 ops-narrow : ∀ {Γ} (ds : Once.LinCore.Core.Syntax.Defs (fs-numerics FS) Γ)
                (f : Once.LinCore.Core.Syntax.LTm (fs-numerics FS) Γ Once.LinCore.Core.Syntax.One Once.LinCore.Core.Syntax.One) (k : ℕ) (ro : RegOps)
            → Once.LinCore.VCode.Passes.Compiled.NoPass FS ds f k ro
            → Once.LinCore.VCode.Shape.NoArm.RecArms (fs-numerics FS) (fs-ffi FS) bw (Once.LinCore.Image.Universe.univ (fs-numerics FS) bw ds f)
-           → Once.LinCore.VCode.Shape.OwedAccLands.NoAcc.NoAcc FS bw (Once.LinCore.Image.Universe.univ (fs-numerics FS) bw ds f)
-               (Once.LinCore.Image.Universe.ProgramW.ncty (fs-numerics FS) bw ds f (Once.LinCore.Image.Universe.univ (fs-numerics FS) bw ds f) refl)
+           → AccC ds f
            → Once.LinCore.VCode.Image.Ops.OpsIn (fs-numerics FS) bw {FS} (Once.LinCore.Image.Universe.univ (fs-numerics FS) bw ds f)
                (Once.LinCore.VCode.Passes.Compiled.Compiled.mainF (Once.LinCore.VCode.Passes.Compiled.compiled FS ds f k ro))
                (Once.LinCore.VCode.Passes.Compiled.Compiled.VP (Once.LinCore.VCode.Passes.Compiled.compiled FS ds f k ro))

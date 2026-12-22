@@ -3,8 +3,8 @@
 
 ------------------------------------------------------------------------
 -- Once.LinCore.VCode.Shape.OwedAccLands — plan 0.159 arm 3 (foldl): ★ WHAT THE ACCUMULATOR SITE OWES THE LOWERING'S
--- SIMULATION, as one postulate — for the programs that have a key with an accumulator entry (`noAcc?`), decided per
--- program as `Shape.NoArm.noArm?` is. The landing itself is proved (`Sim.Base.AccSite.land-acc`); what is owed is each
+-- SIMULATION, as one postulate — for the programs that have a key with an accumulator entry other than a covered list
+-- walk (`Arm.Walk.CoverFacts.cov?`, every key), decided per program as `Shape.NoArm.noArm?` is. The landing itself is proved (`Sim.Base.AccSite.land-acc`); what is owed is each
 -- key's part (`SiteOwed`: the core's run of the site, the machine's call of the entry, an answer of no cell).
 --
 -- At an `unpair` whose site is on (`Lowering.siteOn?`: `unpair ⨾ call κ ⨾ pair ⨾ oncify ⨾ icall`, κ's fold with an
@@ -61,6 +61,7 @@ import Once.LinCore.VCode.Sim.Base.Assembly
 import Once.LinCore.VCode.Apex.Instance
 import Once.LinCore.VCode.Sim.Base.AccSite
 import Once.LinCore.VCode.Arm.Walk.Cover
+import Once.LinCore.VCode.Arm.Walk.CoverFacts
 import Once.LinCore.VCode.Arm.Recursion.Expr
 import Once.LinCore.VCode.Sim.Owed.Function
 open import Once.LinCore.Image.Machine (fs-numerics Mach) bw using (kfold; kbfold; bsig)
@@ -71,49 +72,6 @@ open import Once.LinCore.Events.Semantics (fs-numerics Mach) (fs-ffi Mach) bw us
 open import Once.SourcePath using (SrcPath)
 open import Once.CCC.Label using (e-fn)
 open import Data.Maybe.Base using (Maybe; just; nothing)
-
--- ★ (the narrowing) no key of a universe has an accumulator entry, at its index; decided by a walk beside the indices
-module NoAcc (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S) ∈ Univ.cts U) where
-  open Lowering U ncty using (accFn₀; CaV; ca-k; ca-o; caV; SgV; sg-j; sg-o; sgV; PoV; po-k; po-o; poV; siteOnA; siteOnB; siteOnC; siteOn?)
-  open In U using (CIn)
-
-  NoEntry : AKey → Set
-  NoEntry (σ , κ) = is-just (accFn₀ κ) ≡ false
-
-  NoAcc : Set
-  NoAcc = All NoEntry (allK U)
-
-  noEntry? : ∀ a → Dec (NoEntry a)
-  noEntry? (σ , κ) = Data.Bool.Properties._≟_ (is-just (accFn₀ κ)) false
-
-  noAcc? : Dec NoAcc
-  noAcc? = Data.List.Relation.Unary.All.all? noEntry? (allK U)
-
-  -- a site on names a key with an entry
-  AccKey : Set
-  AccKey = Σ AKey λ a → a ∈ allK U × is-just (accFn₀ (proj₂ a)) ≡ true
-
-  private
-    t≢f : true ≡ false → Data.Empty.⊥
-    t≢f ()
-
-  siteOnC-key : ∀ {σ sh T} j (κ : Key σ) (c : Codeᴵ sh T) (v : PoV c) → siteOnC j κ c v ≡ true → is-just (accFn₀ κ) ≡ true
-  siteOnC-key j κ _ (po-k c) e = e
-  siteOnC-key j κ c po-o     ()
-
-  siteOnB-key : ∀ {Es B S T σ} (κ : Key σ) (κ∈ : (σ , κ) ∈ allK U) (c : Codeᴵ (BSig.top σ ⊳ Es ∣ BSig.cod σ ∷ B ∷ S) T) (v : SgV σ)
-              → siteOnB κ κ∈ c v ≡ true → AccKey
-  siteOnB-key κ κ∈ c (sg-j E X C) e = _ , κ∈ , siteOnC-key (idx κ∈) κ c (poV c) e
-  siteOnB-key κ κ∈ c sg-o         ()
-
-  siteOnA-key : ∀ {Es A B S T} (c : Codeᴵ (Es ∣ A ∷ B ∷ S) T) (ec : CIn c) (v : CaV c) → siteOnA c ec v ≡ true → AccKey
-  siteOnA-key _ ec (ca-k {σ = s} κ c) e = siteOnB-key κ (proj₁ ec) c (sgV s) e
-  siteOnA-key c ec ca-o               ()
-
-  -- ★ with no entry, no site is on
-  no-site : NoAcc → ∀ {Es A B S T} (c : Codeᴵ (Es ∣ A ∷ B ∷ S) T) (ec : CIn c) → siteOn? c ec ≡ true → Data.Empty.⊥
-  no-site na c ec e = let k = siteOnA-key c ec (caV c) e in
-    t≢f (trans (sym (proj₂ (proj₂ k))) (Data.List.Relation.Unary.All.lookup na (proj₁ (proj₂ k))))
 
 module Lands {Γ} (ds : Defs Γ) (f : LTm Γ One One) (k : ℕ) (ro : RegOps) (ι : Interp)
              (o-op : ∀ {s : Sig} {x : MV ⌜ sdom s ⌝} {y₀ tp L L′}
@@ -129,7 +87,6 @@ module Lands {Γ} (ds : Defs Γ) (f : LTm Γ One One) (k : ℕ) (ro : RegOps) (�
              (entry-frame : FrameSemantics.Frame Mach) (entry-regs : Registers Mach) (image : AbstractTrace) where
   private
     module PW = ProgramW ds f (univ ds f) refl
-    module NA = NoAcc (univ ds f) PW.ncty
     module VR = Once.LinCore.VCode.Sim.Relation.R (fs-numerics Mach) (fs-ffi Mach) bw {Mach} ds f ldConst (Once.LinCore.VCode.Apex.Instance.I.fr Mach bw ds f k ro entry-frame entry-regs image) wordOf
     module BR = Once.LinCore.VCode.Sim.Base.Relation.BR (fs-numerics Mach) (fs-ffi Mach) bw {Mach} ds f ldConst (Once.LinCore.VCode.Apex.Instance.I.fr Mach bw ds f k ro entry-frame entry-regs image) wordOf
 
@@ -148,16 +105,11 @@ module Lands {Γ} (ds : Defs Γ) (f : LTm Γ One One) (k : ℕ) (ro : RegOps) (�
     t≢f : true ≡ false → Data.Empty.⊥
     t≢f ()
 
-  -- (the narrowing) with no entry, nothing is owed
-  owes-none : NA.NoAcc → SA.Owes
-  owes-none na = record
-    { owes-f = λ p e → ⊥-elim (t≢f (trans (sym e) (Data.List.Relation.Unary.All.lookup na p)))
-    ; owes-b = λ p e → ⊥-elim (t≢f (trans (sym e) (Data.List.Relation.Unary.All.lookup na p))) }
-
   private
     frI = Once.LinCore.VCode.Apex.Instance.I.fr Mach bw ds f k ro entry-frame entry-regs image
     PvI = Once.LinCore.VCode.Apex.Instance.I.Pv Mach bw ds f k ro entry-frame entry-regs image
     module CVm = Once.LinCore.VCode.Arm.Walk.Cover.CV (fs-numerics Mach) (fs-ffi Mach) bw {Mach} ds f ldConst frI wordOf PvI
+    module CFm = Once.LinCore.VCode.Arm.Walk.CoverFacts.CF (fs-numerics Mach) (fs-ffi Mach) bw {Mach} PW.U PW.ncty ldConst
     module EXM = Once.LinCore.VCode.Arm.Recursion.Expr.EX (fs-numerics Mach) (fs-ffi Mach) bw {Mach} PW.U PW.ncty wordOf ldConst frI PvI
     module LWm = Lowering PW.U PW.ncty
 
@@ -176,30 +128,30 @@ module Lands {Γ} (ds : Defs Γ) (f : LTm Γ One One) (k : ℕ) (ro : RegOps) (�
 
   -- ★★ (the narrowing) where every key is covered — no entry, or a covered list walk (`Arm.Walk.Cover`) — what is
   -- owed is proved
-  owes-cov : All CVm.Cov (allK PW.U) → SA.Owes
+  owes-cov : All CFm.Cov (allK PW.U) → SA.Owes
   owes-cov cv = record
     { owes-f = λ p e → by-f p e (Data.List.Relation.Unary.All.lookup cv p)
     ; owes-b = λ p e → by-b p e (Data.List.Relation.Unary.All.lookup cv p) }
     where
       by-f : ∀ {Γ′} {ds′ : Defs Γ′} {F E g B R} {pa : SrcPath} {alg : Tm Γ′ E (LF∙ F (Fn many g B R)) (Fn many g B R)}
            → (p : (bsig (just E) (μt F) (Fn many g B R) , kfold {at = pa} ds′ F alg) ∈ allK PW.U)
-           → (e : is-just (LWm.accFn₀ (kfold {at = pa} ds′ F alg)) ≡ true) → CVm.Cov (_ , kfold {at = pa} ds′ F alg)
+           → (e : is-just (LWm.accFn₀ (kfold {at = pa} ds′ F alg)) ≡ true) → CFm.Cov (_ , kfold {at = pa} ds′ F alg)
            → SA.SiteOwed ds′ pa owns alg
       by-f p e (inj₁ ne) = ⊥-elim (t≢f (trans (sym e) ne))
       by-f p e (inj₂ c)  = OW.siteOwed p e c
       by-b : ∀ {Γ′} {ds′ : Defs Γ′} {F E g B R} {pa : SrcPath} {p : lentOn ≡ true}
                {alg : Tm Γ′ (LF∙ F (μt F) ⊗t E) (LF∙ (shapeF F) (Fn many g B R)) (Fn many g B R)}
            → (q : (bsig (just (μt F ⊗t E)) One (Fn many g B R) , kbfold {at = pa} ds′ F p alg) ∈ allK PW.U)
-           → (e : is-just (LWm.accFn₀ (kbfold {at = pa} ds′ F p alg)) ≡ true) → CVm.Cov (_ , kbfold {at = pa} ds′ F p alg)
+           → (e : is-just (LWm.accFn₀ (kbfold {at = pa} ds′ F p alg)) ≡ true) → CFm.Cov (_ , kbfold {at = pa} ds′ F p alg)
            → SA.SiteOwed ds′ pa (borrows p) alg
       by-b q e (inj₁ ne) = ⊥-elim (t≢f (trans (sym e) ne))
       by-b q e (inj₂ c)  = OW.siteOwedB q e c
 
   -- ★ decided per program: every key covered, else owed
   owes : SA.Owes
-  owes = by (CVm.allM CVm.cov? (allK PW.U))
+  owes = by (CFm.allM CFm.cov? (allK PW.U))
     where
-      by : Maybe (All CVm.Cov (allK PW.U)) → SA.Owes
+      by : Maybe (All CFm.Cov (allK PW.U)) → SA.Owes
       by (just cv) = owes-cov cv
       by nothing   = owes-owed
 

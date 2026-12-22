@@ -65,6 +65,7 @@ import Once.LinCore.VCode.Machine.LoadCell
 import Once.LinCore.VCode.Sim.Names
 import Once.LinCore.VCode.Sim.Words
 import Once.LinCore.VCode.Sim.Step.WalkSite
+import Once.LinCore.VCode.Arm.Walk.CoverFacts
 
 module FN {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
           (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → ℕ)
@@ -82,10 +83,7 @@ module FN {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   open Once.LinCore.VCode.Arm.Walk.Loop.WL fmt ans bw {FS} U ncty wordOf ldConst fr Pv using (WalkW; ww-nil; ww-cons)
   open Once.LinCore.VCode.Sim.Words.VRelW fmt ans bw {FS} U wordOf using (VV; vv-len; vbase; vpair)
   open Once.LinCore.VCode.Sim.Step.WalkSite.WS fmt ans bw {FS} ds f ldConst fr wordOf Pv using (WalkFnRun; WalkFnRunB)
-
-  -- a list's cell width, as the code reads it
-  wCL : Base → ℕ
-  wCL b₁ = cellW (muLay (LIST b₁)) (wsz (LF∙ (LIST b₁) (μt (LIST b₁))))
+  open Once.LinCore.VCode.Arm.Walk.CoverFacts.CF fmt ans bw {FS} U ncty ldConst using (wCL; module Code; dist; less; x0; CovO; module CovO; accO; accB)
 
   -- ★ the owned walk's core run: the site's (`Induction.siteRun`)
   orunF : ∀ {Γ′} {ds′ : Defs Γ′} {b₁ b E g} {pa : SrcPath}
@@ -109,57 +107,9 @@ module FN {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
     ∷-inj : ∀ {A : Set} {a b : A} → a ∷ [] ≡ b ∷ [] → a ≡ b
     ∷-inj refl = refl
 
-    -- the names' arithmetic: each `x + k`
-    lift : ∀ a x b → a + (x + b) ≡ x + (a + b)
-    lift a x b = trans (sym (Data.Nat.Properties.+-assoc a x b))
-                       (trans (cong (_+ b) (Data.Nat.Properties.+-comm a x)) (Data.Nat.Properties.+-assoc x a b))
-
-    dist : ∀ x {a b i j} → a ≡ x + i → b ≡ x + j → ¬ i ≡ j → ¬ a ≡ b
-    dist x pa pb ne q = ne (Data.Nat.Properties.+-cancelˡ-≡ x _ _ (trans (sym pa) (trans q pb)))
-
-    less : ∀ x {a b i j} → a ≡ x + i → b ≡ x + j → i < j → a < b
-    less x pa pb lt = subst (_< _) (sym pa) (subst (_ <_) (sym pb) (Data.Nat.Properties.+-monoʳ-< x lt))
-
-    x0 : ∀ x → x ≡ x + 0
-    x0 x = sym (Data.Nat.Properties.+-identityʳ x)
-
     t≢f : ∀ {A : Set} → true ≡ false → A
     t≢f ()
 
-    j≢n : ∀ {A : Set} {a : A} → nothing ≡ just a → ∀ {B : Set} → B
-    j≢n ()
-
-  -- ★ THE KEY'S CODE FACTS (owned list walk): the cell two words, the step compiled, plain, the head's field at most read
-  module Code {b₁ b : Base} (own : Bool) (xN : ℕ) (bx : SV) where
-    module AW = AccWalkCode own xN (wCL b₁) 2 (Bt b) (accum nothing 1 (word bx))
-    c : ℕ
-    c = 3 + AW.acc
-    ls : List ℕ
-    ls = filterᵇ (λ i → not (AW.has (2 ∷ []) i)) (readsF bx [])
-    psA : List ℕ
-    psA = upTo xN ++ xN ∷ []
-
-    -- (the names, as `xN + k`)
-    pfb : AW.flds + 0 ≡ xN + 3
-    pfb = lift 3 xN 0
-    pac : AW.acc ≡ xN + 5
-    pac = lift 3 xN 2
-    pf : suc AW.acc ≡ xN + 6
-    pf = lift 4 xN 2
-    pl′ : 2 + AW.acc ≡ xN + 7
-    pl′ = lift 5 xN 2
-    pc : c ≡ xN + 8
-    pc = lift 6 xN 2
-
-    en0 : AW.envW 0 ≡ just (AW.flds + 0)
-    en0 = refl
-    en2 : AW.envW 2 ≡ just AW.acc
-    en2 = refl
-    bel : BelowE AW.envW c
-    bel {0} refl = less xN (lift 3 xN 0) pc (s≤s (s≤s (s≤s (s≤s z≤n))))
-    bel {1} refl = less xN (lift 3 xN 1) pc (s≤s (s≤s (s≤s (s≤s (s≤s z≤n)))))
-    bel {2} refl = less xN (lift 3 xN 2) pc (s≤s (s≤s (s≤s (s≤s (s≤s (s≤s z≤n))))))
-    bel {suc (suc (suc k))} q = j≢n q
 
   -- ★★ THE OWNED WALK'S RUN at its name
   module Owned (lok : LitOK) (oV : OpC)
@@ -169,16 +119,14 @@ module FN {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
     walkFnRun : ∀ {Γ′} {ds′ : Defs Γ′} {b₁ b E g} {pa : SrcPath}
                   {alg : Tm Γ′ E (LF∙ (LIST b₁) (Fn many g (Bt b) (Bt b))) (Fn many g (Bt b) (Bt b))}
                   (p : (bsig (just E) (μt (LIST b₁)) (Fn many g (Bt b) (Bt b)) , kfold {at = pa} ds′ (LIST b₁) alg) ∈ allK U)
-                  (R : ListRead ds′ alg) → let open Code {b₁} {b} true (wsz E) (ListRead.bx R) in
-                  (w2 : wCL b₁ ≡ 2) {is : List (VIns ℕ)} {v c′ : ℕ}
-                  (eqC : svCE (ListRead.bx R) AW.envW c ≡ just (is , v ∷ [] , c′)) (pl : plainE (ListRead.bx R) ≡ true)
-                  (ls0 : ∀ {j} → j ∈ ls → j ≡ 0) (in0 : 0 ∈ readsF (ListRead.bx R) [] → 0 ∈ ls)
-              → WalkFnRun ds′ pa alg (orunF R) (nameA (idx p))
-    walkFnRun {ds′ = ds′} {b₁ = b₁} {b = b} {E = E} {g = g} {pa = pa} {alg = alg} p R w2 {is} {v} {c′} eqC pl ls0 in0
+                  (C : CovO ds′ {b₁} true alg (wsz E))
+              → WalkFnRun ds′ pa alg (orunF (CovO.R C)) (nameA (idx p))
+    walkFnRun {ds′ = ds′} {b₁ = b₁} {b = b} {E = E} {g = g} {pa = pa} {alg = alg} p C
               frm₀ bl₀ cK st₀ e₀ m₀ as r wsE xw .(wordOf h) θ e vl (mbase h) n eg vE vX vbase CL hm =
       CR.callRun frm₀ bl₀ cK st₀ e₀ m₀ as r (wsE ++ xw ∷ wordOf h ∷ []) (elems vl) (map (Once.LinCore.VCode.Sim.Words.VRelW.place fmt ans bw {FS} U wordOf θ) (ids vl))
         eg EX EA (ww-of (Induction.SiteOut.wr SO)) SG CL hm tt
       where
+        open CovO C using (R; w2; is; v; c′; eqC; pl; ls0; in0)
         open ListRead R
         xN = wsz E
         open Code {b₁} {b} true xN bx
@@ -190,15 +138,8 @@ module FN {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
                      (less xN (x0 xN) pc (s≤s z≤n)) (less xN pf pc (s≤s (s≤s (s≤s (s≤s (s≤s (s≤s (s≤s z≤n))))))))
                      (dist xN (x0 xN) pl′ (λ ())) (dist xN pac (x0 xN) (λ ())) (dist xN pac pl′ (λ ()))
                      (dist xN pf (x0 xN) (λ ())) (dist xN pf pl′ (λ ())) (dist xN pf pac (λ ())) (λ _ → ⊤) (λ _ _ → tt)
-        q = stepCode , c′
-        F₀ = AW.listOwn (nameA 0) psA q
-        F = accNamed (idx p) F₀
-        STEP : AW.step (word bx) c ≡ just q
-        STEP = bind-eq eqC
-        ACC : accFn₀ (kfold {at = pa} ds′ (LIST b₁) alg) ≡ just F₀
-        ACC = trans (cong (Lowering.accOf U ncty (nameA 0) true xN psA (LIST b₁) (Fn many g (Bt b) (Bt b))) (accum-read {b₁ = b₁} R))
-                (trans (cong (λ t → if t then AW.fn (nameA 0) psA else nothing) (cong (2 ≡ᵇ_) w2))
-                       (cong (λ m → m >>= λ q′ → just (AW.listOwn (nameA 0) psA q′)) STEP))
+        F = accNamed (idx p) (CovO.walkO C)
+        ACC = accO {pa = pa} C
         module WCm = Once.LinCore.VCode.Arm.Walk.Call.WC fmt ans bw {FS} U ncty wordOf ldConst fr Pv
         module CR = WCm.Call
                       F (nameA (idx p)) xN AW.acc (suc AW.acc) (2 + AW.acc) stepCode
@@ -248,15 +189,13 @@ module FN {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
     walkFnRunB : ∀ {Γ′} {ds′ : Defs Γ′} {b₁ b E g} {pa : SrcPath} {p : lentOn ≡ true}
                    {alg : Tm Γ′ (LF∙ (LIST b₁) (μt (LIST b₁)) ⊗t E) (LF∙ (shapeF (LIST b₁)) (Fn many g (Bt b) (Bt b))) (Fn many g (Bt b) (Bt b))}
                    (q : (bsig (just (μt (LIST b₁) ⊗t E)) One (Fn many g (Bt b) (Bt b)) , kbfold {at = pa} ds′ (LIST b₁) p alg) ∈ allK U)
-                   (R : ListRead ds′ alg) → let open Code {b₁} {b} false (wsz E) (ListRead.bx R) in
-                   (w2 : wCL b₁ ≡ 2) {is : List (VIns ℕ)} {v c′ : ℕ}
-                   (eqC : svCE (ListRead.bx R) AW.envW c ≡ just (is , v ∷ [] , c′)) (pl : plainE (ListRead.bx R) ≡ true)
-                   (ls0 : ∀ {j} → j ∈ ls → j ≡ 0) (in0 : 0 ∈ readsF (ListRead.bx R) [] → 0 ∈ ls)
-               → WalkFnRunB ds′ pa p alg (orunB R) (nameA (idx q))
-    walkFnRunB {ds′ = ds′} {b₁ = b₁} {b = b} {E = E} {g = g} {pa = pa} {p = p} {alg = alg} q R w2 {is} {v} {c′} eqC pl ls0 in0
+                   (C : CovO ds′ {b₁} false alg (wsz E))
+               → WalkFnRunB ds′ pa p alg (orunB (CovO.R C)) (nameA (idx q))
+    walkFnRunB {ds′ = ds′} {b₁ = b₁} {b = b} {E = E} {g = g} {pa = pa} {p = p} {alg = alg} q C
                frm₀ bl₀ cK st₀ e₀ m₀ as r .(wl ++ we) .(wordOf h) θ (mpair vl e) (mbase h) n eg (vpair {wa = wl} {we} vL vE) vbase hm =
       CR.callRunB frm₀ bl₀ cK st₀ e₀ m₀ as r ((wl ++ we) ++ wordOf h ∷ []) (elems vl) isL eg EX EA (ww-of (InductionB.SiteOutB.wr SO)) SG hm tt
       where
+        open CovO C using (R; w2; is; v; c′; eqC; pl; ls0; in0)
         open ListRead R
         xN = wsz E
         open Code {b₁} {b} false xN bx
@@ -272,15 +211,8 @@ module FN {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
                      (less xN (x0 xN) pc (s≤s z≤n)) (less xN pt pc (s≤s (s≤s z≤n)))
                      (dist xN (x0 xN) pm (λ ())) (dist xN pac (x0 xN) (λ ())) (dist xN pac pm (λ ()))
                      (dist xN pt (x0 xN) (λ ())) (dist xN pt pm (λ ())) (dist xN pt pac (λ ())) (λ _ → ⊤) (λ _ _ → tt)
-        qq = stepCode , c′
-        F₀ = AW.listLent (nameA 0) (xN ∷ upTo xN) qq
-        F = accNamed (idx q) F₀
-        STEP : AW.step (word bx) c ≡ just qq
-        STEP = bind-eq eqC
-        ACC : accFn₀ (kbfold {at = pa} ds′ (LIST b₁) p alg) ≡ just F₀
-        ACC = trans (cong (Lowering.accOf U ncty (nameA 0) false xN (xN ∷ upTo xN) (LIST b₁) (Fn many g (Bt b) (Bt b))) (accum-read {b₁ = b₁} R))
-                (trans (cong (λ t → if t then AW.fn (nameA 0) (xN ∷ upTo xN) else nothing) (cong (2 ≡ᵇ_) w2))
-                       (cong (λ m → m >>= λ q′ → just (AW.listLent (nameA 0) (xN ∷ upTo xN) q′)) STEP))
+        F = accNamed (idx q) (CovO.walkB C)
+        ACC = accB {pa = pa} {p = p} C
         module WCm = Once.LinCore.VCode.Arm.Walk.Call.WC fmt ans bw {FS} U ncty wordOf ldConst fr Pv
         module CR = WCm.CallB
                       F (nameA (idx q)) xN AW.acc (suc xN) (2 + xN) stepCode

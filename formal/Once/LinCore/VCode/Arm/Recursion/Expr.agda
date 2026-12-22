@@ -118,22 +118,9 @@ isW (a f+ b) = false
 -- 3. The run
 ------------------------------------------------------------------------
 
-module EX {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S) ∈ Univ.cts U)
-          (wordOf : ∀ {b} → ⟦ b ⟧b → StoredValue FS) (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → ℕ)
-          (Pv : List (VFun ℕ)) where
-  open Rel {FS} U wordOf using (W; VW; vone; vpair; vbase; vw-len)
-  open Lowering U ncty using (seqI; svCE; svCL; svC2; svCat; svOp; svOpC; svVar; opCode)
-  open Step {FS} {ℕ} Data.Nat._≟_ ldConst using (Env; Mem; mem; module Mem; set; sets; gets; vopRun; wordRun; opRun; pureW; wAns; faultM)
-  open Machine {FS} {ℕ} Data.Nat._≟_ ldConst fr using (VState; vstate; module VState; stepS; stepsS; Susp)
-  open FlatMachine {FS} using (module FlatState)
-  open Agree {FS} U wordOf using (OpVal; OpValN)
-  open Once.LinCore.VCode.Machine.LoadCell.L fmt ans bw {FS} U ncty wordOf ldConst fr Pv using (LitOK; lit-step; outM; step-run)
-  open Once.LinCore.VCode.Machine.OpRun.O fmt ans bw {FS} U wordOf ldConst using (op-runW; OpOut; module OpOut)
-  open Once.LinCore.VCode.Trace.OpResidue.OR fmt ans bw {FS} U wordOf ldConst fr Pv using (op-resW)
-  open Once.LinCore.VCode.Trace.Residue.VR fmt {FS} ldConst fr Pv using (Tr; tr-0; tr-1; tr-+; steps-+; res-at)
-  open Once.LinCore.VCode.Arm.Monoid.Loop.L fmt ans bw {FS} U ncty wordOf ldConst fr Pv using (Kept; kept-refl; kept-trans)
-  open Once.LinCore.VCode.Sim.Names.N fmt ans bw {FS} ldConst using (set-hit; set-miss; sets-miss; gets-cong; gets-len;
-    freshV-ge; freshV-end; freshV-below; freshV-len; gets-sets-fresh)
+-- ★ the word ops (plan 0.159 arm 3: outside `EX`, so a decision over them is one type at every machine's `fr`, `Pv`)
+module PL {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInstr) where
+  open Step {FS} {ℕ} Data.Nat._≟_ ldConst using (pureW)
 
   -- ★ a word op: not a comparison, its answer one word in a register
   plainS : Sig → Bool
@@ -156,6 +143,30 @@ module EX {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
   plainE (sv-in _)     = false
   plainE (sv-cond _ _ _) = false
   plainE (sv-app _ _)  = false
+
+module EX {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S) ∈ Univ.cts U)
+          (wordOf : ∀ {b} → ⟦ b ⟧b → StoredValue FS) (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → ℕ)
+          (Pv : List (VFun ℕ)) where
+  open Rel {FS} U wordOf using (W; VW; vone; vpair; vbase; vw-len)
+  open Lowering U ncty using (seqI; svCE; svCL; svC2; svCat; svOp; svOpC; svVar; opCode)
+  open Step {FS} {ℕ} Data.Nat._≟_ ldConst using (Env; Mem; mem; module Mem; set; sets; gets; vopRun; wordRun; opRun; pureW; wAns; faultM)
+  open Machine {FS} {ℕ} Data.Nat._≟_ ldConst fr using (VState; vstate; module VState; stepS; stepsS; Susp)
+  open FlatMachine {FS} using (module FlatState)
+  open Agree {FS} U wordOf using (OpVal; OpValN)
+  open Once.LinCore.VCode.Machine.LoadCell.L fmt ans bw {FS} U ncty wordOf ldConst fr Pv using (LitOK; lit-step; outM; step-run)
+  open Once.LinCore.VCode.Machine.OpRun.O fmt ans bw {FS} U wordOf ldConst using (op-runW; OpOut; module OpOut)
+  open Once.LinCore.VCode.Trace.OpResidue.OR fmt ans bw {FS} U wordOf ldConst fr Pv using (op-resW)
+  open Once.LinCore.VCode.Trace.Residue.VR fmt {FS} ldConst fr Pv using (Tr; tr-0; tr-1; tr-+; steps-+; res-at)
+  open Once.LinCore.VCode.Arm.Monoid.Loop.L fmt ans bw {FS} U ncty wordOf ldConst fr Pv using (Kept; kept-refl; kept-trans)
+  open Once.LinCore.VCode.Sim.Names.N fmt ans bw {FS} ldConst using (set-hit; set-miss; sets-miss; gets-cong; gets-len;
+    freshV-ge; freshV-end; freshV-below; freshV-len; gets-sets-fresh)
+
+  -- (the word ops, `PL`'s: decided facts over them are stated once, whatever the machine's parameters)
+  plainS : Sig → Bool
+  plainS = PL.plainS {FS} ldConst
+
+  plainE : SV → Bool
+  plainE = PL.plainE {FS} ldConst
 
   -- the environment holds each symbol's word; its names are below `c`
   EnvS : Syms → (ℕ → Maybe ℕ) → Env → Set
