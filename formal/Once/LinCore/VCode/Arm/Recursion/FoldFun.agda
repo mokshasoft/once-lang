@@ -71,14 +71,14 @@ module FF {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
   open Once.LinCore.VCode.Trace.Residue.VR fmt {FS} ldConst fr Pv using (Tr; tr-1; steps-+; ResC)
   open Once.LinCore.VCode.Arm.Monoid.Trace.T fmt ans bw {FS} U ncty wordOf ldConst fr Pv using (tr-at; tr-then)
 
-  private
-    if-same : ∀ o {X : Set} (x : X) → (if o then x else x) ≡ x
-    if-same true  x = refl
-    if-same false x = refl
+  -- (the two modes' facts: a list or a premise that is the same, or there only owned)
+  if-same : ∀ o {X : Set} (x : X) → (if o then x else x) ≡ x
+  if-same true  x = refl
+  if-same false x = refl
 
-    if-map : ∀ o {A B : Set} → (A → B) → (if o then A else ⊤) → (if o then B else ⊤)
-    if-map true  f a = f a
-    if-map false f a = tt
+  if-map : ∀ o {A B : Set} → (A → B) → (if o then A else ⊤) → (if o then B else ⊤)
+  if-map true  f a = f a
+  if-map false f a = tt
 
   -- ★ a function's frame entered and left: the cells' facts as `callRun`'s
   module Frame (Fw : VFun ℕ) where

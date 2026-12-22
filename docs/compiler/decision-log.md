@@ -33437,3 +33437,28 @@ Owed on tgb's path after D897: `g-runB-owed`, the lent node function's run.
 
 Checks: `make agda` on `Arm.Recursion.NilRun`, and on `Shape.OwedArmLands` with its cone (669 s): exit 0. No codegen
 change; no Spec change.
+
+### D898 — L1, R4c lent: the node function's structural induction, generic in the mode; owed: the lent node step
+
+`Arm.Recursion.NodeRun.NR.Gen fG ansW own g` is the node function's induction and call, generic as `FoldFun.FF.Gen`
+(D896):
+- `GAt`, `GAtS` and `KidsIH` over `frees`/`CellsO`;
+- `Ind` (structural induction on the tree: the step at a node, from its children that are nodes, gives `GRun g`);
+- `Call` (the frame entered and left around a body, `if-map own cells-enter`).
+
+The owned names are `Gen … true` aliases (`GAt`, `GAtS`, `KidsIH`, `module Ind`, `module Call`), so their users are
+unchanged. `FoldFun`'s `if-same`/`if-map` are now exported.
+
+`Shape.OwedArmLands.g-runB` is `NDM.Gen.Ind.g-run … false (nameR j)`, the lent node function's run by structural
+induction. The postulate narrows from the whole run (`g-runB-owed`) to the step at one node, its children that are
+nodes having it (`node-stepB-owed`). That is the owned `node-at`'s statement at `own = false`.
+
+Left for tgb's lent fold: that step, from the lent node function's code. Its body is the owned `Body2*` at
+`own = false`; the code differs only at the last child (`lastT`/`lastL`). The body reads R3's run through
+`NodeVal.NV`: `nodeSyms`, `kidsN`, `node-mt`, `LS`/`ls-in`, `kids-len`, `kid-slot`, and `Induction.fold`'s answer.
+Next: make `NodeVal` generic over the fold's answer and counter. The children's map is defined from them by recursion
+on `Flat`, with `node-mt` as the interface's one fact. The lent instance carries `shapeF G` to `G` structurally
+(`toL`). Then `Body2*` become generic in `own` and that interface.
+
+Checks: `make agda` on `Arm.Recursion.NodeRun`, `Arm.Recursion.FoldFun`, and `Shape.OwedArmLands` with its cone
+(658 s): all exit 0. No codegen change; no Spec change.

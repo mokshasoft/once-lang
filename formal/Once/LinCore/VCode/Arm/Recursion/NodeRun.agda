@@ -127,21 +127,20 @@ module NR {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
   res-call false = tt
   res-call true  = tt
 
-  module _ {Γ′} (ds′ : Defs Γ′) {G E} (fG : Flat G) (pa : SrcPath) (alg : Tm Γ′ E (LF∙ (Kone ⊕f G) (Bt int)) (Bt int))
-           (I : RecInv ds′ (Kone ⊕f G) alg) (g : CanonicalName) where
-    open TC {FS} U ncty wordOf ldConst fr Pv fG using (tids; wC)
-    open Once.LinCore.VCode.Arm.Recursion.FoldFun.FF fmt ans bw {FS} U ncty wordOf ldConst fr Pv using (GRun; ansW)
+  -- ★★ (L1) GENERIC in the mode (`own`) and the answer (`ansW`), as `FoldFun.FF.Gen`
+  module Gen {G E} (fG : Flat G) (ansW : MV E → MV (μt (Kone ⊕f G)) → ℕ → W) (own : Bool) (g : CanonicalName) where
+    open FFM.Gen fG ansW own using (GRun; frees; CellsO)
 
     -- ★ `GRun g` at one node `mmu i (minr p)`
     GAt : Id → MV (LF∙ G (μt (Kone ⊕f G))) → Set
     GAt i p = ∀ frm₀ bl₀ cK st₀ (e₀ : Env) m₀ a c xw (θ : Id → ℕ) (e : MV E) n
             → e₀ a ≡ just xw
             → VV (θ , LocState.heapMem (Mem.loc m₀) , Mem.alloc m₀) (mmu {F = Kone ⊕f G} i (minr p)) (xw ∷ [])
-            → Cells wC (Mem.alloc m₀) (map (place θ) (tids (mmu i (minr p))))
+            → CellsO m₀ θ (mmu i (minr p))
             → LocState.halted (Mem.loc m₀) ≡ false
             → Σ ℕ λ N → Σ Mem λ m′ → stepsS Pv N (vstate frm₀ bl₀ (vcall g (a ∷ []) (c ∷ []) ⨾ cK) e₀ m₀ st₀)
-                 ≡ vstate frm₀ bl₀ cK (set e₀ c (ansW ds′ fG pa alg I e (mmu i (minr p)) n)) m′ st₀
-                 × Freed m₀ m′ (map (place θ) (tids (mmu i (minr p))))
+                 ≡ vstate frm₀ bl₀ cK (set e₀ c (ansW e (mmu i (minr p)) n)) m′ st₀
+                 × Freed m₀ m′ (frees θ (mmu i (minr p)))
                  × Tr N (vstate frm₀ bl₀ (vcall g (a ∷ []) (c ∷ []) ⨾ cK) e₀ m₀ st₀)
 
     -- ★ the same, by either call, the caller's frames kept (what a call made while words are pushed needs)
@@ -149,11 +148,11 @@ module NR {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
     GAtS t i p = ∀ frm₀ bl₀ cK st₀ (e₀ : Env) m₀ a c xw (θ : Id → ℕ) (e : MV E) n
             → e₀ a ≡ just xw
             → VV (θ , LocState.heapMem (Mem.loc m₀) , Mem.alloc m₀) (mmu {F = Kone ⊕f G} i (minr p)) (xw ∷ [])
-            → Cells wC (Mem.alloc m₀) (map (place θ) (tids (mmu i (minr p))))
+            → CellsO m₀ θ (mmu i (minr p))
             → LocState.halted (Mem.loc m₀) ≡ false
             → Σ ℕ λ N → Σ Mem λ m′ → stepsS Pv N (vstate frm₀ bl₀ (callI t g (a ∷ []) (c ∷ []) ⨾ cK) e₀ m₀ st₀)
-                 ≡ vstate frm₀ bl₀ cK (set e₀ c (ansW ds′ fG pa alg I e (mmu i (minr p)) n)) m′ st₀
-                 × Freed m₀ m′ (map (place θ) (tids (mmu i (minr p))))
+                 ≡ vstate frm₀ bl₀ cK (set e₀ c (ansW e (mmu i (minr p)) n)) m′ st₀
+                 × Freed m₀ m′ (frees θ (mmu i (minr p)))
                  × Tr N (vstate frm₀ bl₀ (callI t g (a ∷ []) (c ∷ []) ⨾ cK) e₀ m₀ st₀)
                  × SK (cur m₀) m₀ m′
 
@@ -178,7 +177,7 @@ module NR {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
         kids f-b x w = tt
         kids (f-pair fa fb) (mpair x y) (wx , wy) = kids fa x wx , kids fb y wy
 
-      g-run : GRun ds′ fG pa alg I g
+      g-run : GRun g
       g-run frm₀ bl₀ cK st₀ e₀ m₀ a c xw θ e i p n w ea vv C hm =
         case at i p w false frm₀ bl₀ cK st₀ e₀ m₀ a c xw θ e n ea vv C hm of λ where
           (N , m′ , RUN , FD , T , _) → N , m′ , RUN , FD , T
@@ -193,24 +192,24 @@ module NR {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
       BodyAt i p = ∀ (eF : Env) mE stF xw (θ : Id → ℕ) (e : MV E) n
                  → eF x ≡ just xw
                  → VV (θ , LocState.heapMem (Mem.loc mE) , Mem.alloc mE) (mmu {F = Kone ⊕f G} i (minr p)) (xw ∷ [])
-                 → Cells wC (Mem.alloc mE) (map (place θ) (tids (mmu i (minr p))))
+                 → CellsO mE θ (mmu i (minr p))
                  → LocState.halted (Mem.loc mE) ≡ false
                  → Σ ℕ λ N → Σ Env λ e′ → Σ Mem λ m′
                      → stepsS Pv N (vstate (fr Fn) (VFun.blocks Fn) (VFun.entry Fn) eF mE stF) ≡ vstate (fr Fn) (VFun.blocks Fn) (ret (rn ∷ [])) e′ m′ stF
-                     × e′ rn ≡ just (ansW ds′ fG pa alg I e (mmu i (minr p)) n)
-                     × Freed mE m′ (map (place θ) (tids (mmu i (minr p))))
+                     × e′ rn ≡ just (ansW e (mmu i (minr p)) n)
+                     × Freed mE m′ (frees θ (mmu i (minr p)))
                      × Tr N (vstate (fr Fn) (VFun.blocks Fn) (VFun.entry Fn) eF mE stF)
                      × SK (cur mE) mE m′
 
       step : (∀ i p → Worded p → KidsIH fG p → BodyAt i p) → ∀ i p → Worded p → KidsIH fG p → ∀ t → GAtS t i p
       step body i p w ih t frm₀ bl₀ cK st₀ e₀ m₀ a c xw θ e n ea vv C hm =
-        case body i p w ih eF mE stF xw θ e n ex (vv-enter {θ} {m₀} vv) (cells-enter C) hm of λ where
+        case body i p w ih eF mE stF xw θ e n ex (vv-enter {θ} {m₀} vv) (FFM.if-map own (cells-enter {n = fr Fn}) C) hm of λ where
           (N₂ , e′ , m′ , RUN , er′ , FD , T , S) →
             let RS = ret-step (fr Fn) (VFun.blocks Fn) rn e′ m′ frm₀ bl₀ e₀ cK (c ∷ []) st₀ er′ (Freed.f-hlt FD)
             in suc (N₂ + 1) , mem (Mem.loc m′) (FlatMachine.leave-frame {FS} (Mem.alloc m′))
                , step+ (N₂ + 1) σ₀ σ₁ CS
                    (trans (steps-+ N₂ 1 σ₁) (trans (cong (stepsS Pv 1) RUN)
-                     (trans RS (cong (λ q → vstate frm₀ bl₀ cK (set e₀ c (ansW ds′ fG pa alg I e (mmu i (minr p)) n)) q st₀) (leave-eq FD)))))
+                     (trans RS (cong (λ q → vstate frm₀ bl₀ cK (set e₀ c (ansW e (mmu i (minr p)) n)) q st₀) (leave-eq FD)))))
                , leave-freed FD
                , tr-at σ₀ σ₁ CS (λ _ → res-call t {g} {a ∷ []} {c ∷ []}) (tr-then N₂ σ₁ _ RUN T (tr-1 (λ _ → tt)))
                , sk-trans {cur m₀} {m₀} {mE} {m′} (sk-enter (fr Fn) m₀) (sk-up {cur mE} {cur m₀} {mE} {m′} (cur-enter (fr Fn) m₀) S)
@@ -224,3 +223,20 @@ module NR {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
           CS = callI-step t frm₀ bl₀ cK st₀ g (a ∷ []) (c ∷ []) e₀ m₀ fF (gets-1 e₀ a ea) hm
           ex : eF x ≡ just xw
           ex = subst (λ ps → sets ∅ ps (xw ∷ []) x ≡ just xw) (sym eP) (set-hit ∅ x xw)
+
+  -- the owned fold's
+  module _ {Γ′} (ds′ : Defs Γ′) {G E} (fG : Flat G) (pa : SrcPath) (alg : Tm Γ′ E (LF∙ (Kone ⊕f G) (Bt int)) (Bt int))
+           (I : RecInv ds′ (Kone ⊕f G) alg) (g : CanonicalName) where
+    module GN = Gen fG (FFM.ansW ds′ fG pa alg I) true g
+
+    GAt : Id → MV (LF∙ G (μt (Kone ⊕f G))) → Set
+    GAt = GN.GAt
+
+    GAtS : Bool → Id → MV (LF∙ G (μt (Kone ⊕f G))) → Set
+    GAtS = GN.GAtS
+
+    KidsIH : ∀ {H} → Flat H → MV (LF∙ H (μt (Kone ⊕f G))) → Set
+    KidsIH = GN.KidsIH
+
+    module Ind = GN.Ind
+    module Call = GN.Call

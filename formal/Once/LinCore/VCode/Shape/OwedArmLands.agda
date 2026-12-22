@@ -191,12 +191,14 @@ module Lands {Γ} (ds : Defs Γ) (f : LTm Γ One One) (k : ℕ) (ro : RegOps) (�
                 → (p : (bsig (just E) (μt (Kone ⊕f G)) (Bt int) , kfold {at = pa} ds′ (Kone ⊕f G) alg) ∈ allK U)
                 → recForm true (idx p) (wsz E) (upTo (wsz E) ++ wsz E ∷ []) ds′ (Kone ⊕f G) (Bt int) alg ≡ nothing
                 → RC.FnRun ds′ fG pa alg I (nameOf (idx p))
-    -- (L1, R4c lent) the lent node function's run, where the lent recursion gives code
-    g-runB-owed : ∀ {Γ′} {ds′ : Defs Γ′} {G E} {pa : SrcPath} {p : lentOn ≡ true}
-                    {alg : Tm Γ′ (LF∙ (Kone ⊕f G) (μt (Kone ⊕f G)) ⊗t E) (LF∙ (shapeF (Kone ⊕f G)) (Bt int)) (Bt int)}
-                → recOn (kbfold {at = pa} ds′ (Kone ⊕f G) p alg) ≡ true → (fG : Flat G) (I : RecInv ds′ (Kone ⊕f G) alg)
-                → (j : ℕ) → ∀ {fs} → recForm false j (wsz E) (wsz E ∷ upTo (wsz E)) ds′ (Kone ⊕f G) (Bt int) alg ≡ just fs
-                → FF0.Gen.GRun fG (ansB ds′ pa {p} alg I) false (nameR j)
+    -- (L1, R4c lent) the lent node function's step at one node, its children that are nodes having it (the induction
+    -- is `NodeRun.NR.Gen.Ind`), where the lent recursion gives code
+    node-stepB-owed : ∀ {Γ′} {ds′ : Defs Γ′} {G E} {pa : SrcPath} {p : lentOn ≡ true}
+                        {alg : Tm Γ′ (LF∙ (Kone ⊕f G) (μt (Kone ⊕f G)) ⊗t E) (LF∙ (shapeF (Kone ⊕f G)) (Bt int)) (Bt int)}
+                    → recOn (kbfold {at = pa} ds′ (Kone ⊕f G) p alg) ≡ true → (fG : Flat G) (I : RecInv ds′ (Kone ⊕f G) alg)
+                    → (j : ℕ) → ∀ {fs} → recForm false j (wsz E) (wsz E ∷ upTo (wsz E)) ds′ (Kone ⊕f G) (Bt int) alg ≡ just fs
+                    → ∀ i p′ → Worded p′ → NDM.Gen.KidsIH fG (ansB ds′ pa {p} alg I) false (nameR j) fG p′
+                    → ∀ t → NDM.Gen.GAtS fG (ansB ds′ pa {p} alg I) false (nameR j) t i p′
     -- (L1, R4d lent) nil's code, lent, where an op of it is no word op
     z-runB-owed : ∀ {Γ′} {ds′ : Defs Γ′} {G E} {pa : SrcPath} {p : lentOn ≡ true}
                     {alg : Tm Γ′ (LF∙ (Kone ⊕f G) (μt (Kone ⊕f G)) ⊗t E) (LF∙ (shapeF (Kone ⊕f G)) (Bt int)) (Bt int)}
@@ -420,6 +422,15 @@ module Lands {Γ} (ds : Defs Γ) (f : LTm Γ One One) (k : ℕ) (ro : RegOps) (�
            → FMU.ShapeG own wE ps ds′ F alg j fs → VFun ℕ
     FwG-of q S = Lowering.recWrap (univ ds f) NCTY (idx q) (just (FMU.Shape.o S ∷ FMU.Shape.g′ S ∷ [])) (FMU.Shape.o S)
 
+    -- ★ (L1, R4c lent) THE LENT NODE FUNCTION'S RUN, by structural induction on the tree (`NodeRun.NR.Gen.Ind`)
+    g-runB : ∀ {Γ′} {ds′ : Defs Γ′} {G E} {pa : SrcPath} {p : lentOn ≡ true}
+               {alg : Tm Γ′ (LF∙ (Kone ⊕f G) (μt (Kone ⊕f G)) ⊗t E) (LF∙ (shapeF (Kone ⊕f G)) (Bt int)) (Bt int)}
+           → recOn (kbfold {at = pa} ds′ (Kone ⊕f G) p alg) ≡ true → (fG : Flat G) (I : RecInv ds′ (Kone ⊕f G) alg)
+           → (j : ℕ) → ∀ {fs} → recForm false j (wsz E) (wsz E ∷ upTo (wsz E)) ds′ (Kone ⊕f G) (Bt int) alg ≡ just fs
+           → FF0.Gen.GRun fG (ansB ds′ pa {p} alg I) false (nameR j)
+    g-runB {ds′ = ds′} {pa = pa} {p = p} {alg = alg} e fG I j r =
+      NDM.Gen.Ind.g-run fG (ansB ds′ pa {p} alg I) false (nameR j) (node-stepB-owed e fG I j r)
+
     -- ★ (L1, R4d lent) nil's code's run, lent: `NilRun.nil-runG` at R3's lent nil value (`CoreRun.nil-mtB`)
     z-runB : ∀ {Γ′} {ds′ : Defs Γ′} {G E} {pa : SrcPath} {p : lentOn ≡ true}
                {alg : Tm Γ′ (LF∙ (Kone ⊕f G) (μt (Kone ⊕f G)) ⊗t E) (LF∙ (shapeF (Kone ⊕f G)) (Bt int)) (Bt int)}
@@ -450,7 +461,7 @@ module Lands {Γ} (ds : Defs Γ) (f : LTm Γ One One) (k : ℕ) (ro : RegOps) (�
       FF0.Gen.Run.fnRun fG (ansB ds′ pa {p} alg I) false (nameOf (idx q)) (nameR (idx q)) (FwG-of q S) fF (wsz E)
         (FMU.Shape.aN S) (FMU.Shape.zr S) (FMU.Shape.zc S) FF0.argL (FF0.exL (FwG-of q S) (wsz E) (FMU.Shape.eP S)) (FMU.Shape.eE S)
         (cong (λ bs → MM.blockAt bs 0) (FMU.Shape.eB S)) (cong (λ bs → MM.blockAt bs 1) (FMU.Shape.eB S))
-        (g-runB-owed e fG I (idx q) r) (z-runB fG I (idx q) S)
+        (g-runB e fG I (idx q) r) (z-runB fG I (idx q) S)
         frm₀ bl₀ cK st₀ e₀ m₀ as c wsE xw θ ev v n wv eg (VW.vv-len vvE) vvV tt hm
       where
         fF : MM.findFn (Once.LinCore.VCode.Apex.Instance.I.Pv Mach bw ds f k ro entry-frame entry-regs image) (e-fn (nameOf (idx q))) ≡ just (FwG-of q S)
