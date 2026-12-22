@@ -6,10 +6,11 @@
 -- only for the programs a pass (or an arm key) touches.
 --
 -- Between the lowering's program (simulated from the source, `VCode.Apex.MachineWorld`) and the one emitted
--- (`VCode.Passes.Compiled`) stand the accumulating loops (`Compile.Accumulate`) and the loops taken (`Emit.pickLoops`);
--- no VCode pass since D806 (plan 0.159 THE CLEANUP: the shapes are decided where the lowering makes them).
---   * `ops-kept`: they add no op — PROVED where no pass acts and every arm key is a rec key (`Passes.OpsKept.ops-narrow`,
---     over `Image.ProgramOps`: the lowering writes only the universe's ops; a rec key's functions, `Arm.Recursion.Ops`),
+-- (`VCode.Passes.Compiled`) stand the loops taken (`Emit.pickLoops`; the accumulator entries are the lowering's own,
+-- plan 0.159 arm 3); no VCode pass since D806 (plan 0.159 THE CLEANUP: the shapes are decided where the lowering makes them).
+--   * `ops-kept`: they add no op — PROVED where no pass acts, every arm key is a rec key and every key is covered
+--     (`Passes.OpsKept.ops-narrow`, over `Image.ProgramOps`: the lowering writes only the universe's ops; a rec key's
+--     functions, `Arm.Recursion.Ops`; a covered key's entry, `Arm.Walk.Ops`),
 --     `ops-kept-owed` for the others;
 --   * `pass-sim`: the lowering's program, run (`VCode.Apex.MachineWorld`, from the source), is the emitted program,
 --     run: the same observables, the control steps within a factor, the residue's trace (`VCode.Passes.Follow.PassSim`).

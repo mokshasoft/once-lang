@@ -344,8 +344,8 @@ loopC {F = F} {g} {A} {B} l _ (cs-case n k) =
   loopR l (armCall n) (m1 (castP l (Fn many g A B) (μt F)) (armStep (consP l (Fn many g A B)) k))
 loopC l alg cs-other = nothing
 
--- ★ (plan 0.159 C7) a TREE's fold: the call of its answer put beside it, over the lent environment. `VCode.Compile.Accumulate`
--- makes the two one call of the fold with its accumulator. Its arms closures built of their inputs, so that the
+-- ★ (plan 0.159 C7) a TREE's fold: the call of its answer put beside it, over the lent environment. The lowering
+-- (`VCode.Compile.Lower.lowS`, its site stages) makes the two one call of the key's entry with its accumulator. Its arms closures built of their inputs, so that the
 -- fold has no event
 builtArms : ∀ {Γ X T g A B} (alg : Tm Γ X T (Fn many g A B)) → CsV alg → Bool
 builtArms _ (cs-case n k) = is-just (armCall n) ∧ is-just (armCall k)
