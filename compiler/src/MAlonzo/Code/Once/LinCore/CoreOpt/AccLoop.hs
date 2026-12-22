@@ -2357,22 +2357,24 @@ d_loopF_2676 v0 v1 v2 v3 v4 v5 v6 v7 v8 v9
                              -> coe
                                   MAlonzo.Code.Data.Bool.Base.du_if_then_else__44
                                   (coe
-                                     MAlonzo.Code.Data.Bool.Base.d__'8743'__24
+                                     d_builtArms_2636 (coe v0) (coe v1) (coe v2)
                                      (coe
-                                        MAlonzo.Code.Data.Maybe.Base.du_is'45'just_20
+                                        MAlonzo.Code.Once.LinCore.Core.Syntax.du_LF'8729'_200
                                         (coe
-                                           MAlonzo.Code.Once.LinCore.CoreOpt.Recognise.Tree.d_layerOf_914
-                                           (coe v0)
+                                           MAlonzo.Code.Once.LinCore.Core.Syntax.C__'8853'f__148
+                                           (coe MAlonzo.Code.Once.LinCore.Core.Syntax.C_Kone_140)
                                            (coe
-                                              MAlonzo.Code.Once.LinCore.Core.Syntax.C__'8853'f__148
-                                              (coe MAlonzo.Code.Once.LinCore.Core.Syntax.C_Kone_140)
+                                              MAlonzo.Code.Once.LinCore.Core.Syntax.C__'8855'f__150
+                                              (coe v14)
                                               (coe
-                                                 MAlonzo.Code.Once.LinCore.Core.Syntax.C__'8855'f__150
-                                                 (coe v14)
-                                                 (coe
-                                                    MAlonzo.Code.Once.LinCore.Core.Syntax.C_Idf_138)))))
+                                                 MAlonzo.Code.Once.LinCore.Core.Syntax.C_Idf_138)))
+                                        (coe
+                                           MAlonzo.Code.Once.LinCore.Core.Syntax.C_Fn_192
+                                           (coe MAlonzo.Code.Once.LinCore.Core.Syntax.C_many_156)
+                                           (coe v4) (coe v5) (coe v6)))
+                                     (coe v4) (coe v5) (coe v6) (coe v9)
                                      (coe
-                                        d_builtArms_2636 (coe v0) (coe v1) (coe v2)
+                                        du_csV_2578
                                         (coe
                                            MAlonzo.Code.Once.LinCore.Core.Syntax.du_LF'8729'_200
                                            (coe
@@ -2387,26 +2389,7 @@ d_loopF_2676 v0 v1 v2 v3 v4 v5 v6 v7 v8 v9
                                               MAlonzo.Code.Once.LinCore.Core.Syntax.C_Fn_192
                                               (coe MAlonzo.Code.Once.LinCore.Core.Syntax.C_many_156)
                                               (coe v4) (coe v5) (coe v6)))
-                                        (coe v4) (coe v5) (coe v6) (coe v9)
-                                        (coe
-                                           du_csV_2578
-                                           (coe
-                                              MAlonzo.Code.Once.LinCore.Core.Syntax.du_LF'8729'_200
-                                              (coe
-                                                 MAlonzo.Code.Once.LinCore.Core.Syntax.C__'8853'f__148
-                                                 (coe
-                                                    MAlonzo.Code.Once.LinCore.Core.Syntax.C_Kone_140)
-                                                 (coe
-                                                    MAlonzo.Code.Once.LinCore.Core.Syntax.C__'8855'f__150
-                                                    (coe v14)
-                                                    (coe
-                                                       MAlonzo.Code.Once.LinCore.Core.Syntax.C_Idf_138)))
-                                              (coe
-                                                 MAlonzo.Code.Once.LinCore.Core.Syntax.C_Fn_192
-                                                 (coe
-                                                    MAlonzo.Code.Once.LinCore.Core.Syntax.C_many_156)
-                                                 (coe v4) (coe v5) (coe v6)))
-                                           (coe v9))))
+                                        (coe v9)))
                                   (coe
                                      MAlonzo.Code.Agda.Builtin.Maybe.C_just_16
                                      (coe
