@@ -29,6 +29,8 @@ open import Once.LinCore.Core.FlatTypes using (Base; ⟦_⟧b; Lit)
 open import Once.CCC.FrameSemantics using (FrameSemantics)
 open import Once.CCC.Machine.SMCore using (StoredValue; AbstractInstr; module MemOps)
 open import Once.Memory.HeapAddress using (HeapLocation; module HeapLocation)
+open import Once.CCC.Codegen.AllocExpandRen using (ref-of)
+open import Data.List.Relation.Unary.Any using (here; there)
 
 module Once.LinCore.VCode.Arm.Walk.ChainVV
   (fmt : TargetNum) (ans : FFIAnswers)
@@ -96,3 +98,35 @@ module CV {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
       apart (j ∷ js) (q ∷ qs) (dj ∷ djs) = ((λ e → q (sym e)) ∷ dj) ∷ apart js qs djs
   relink-seg H []       (_ ∷ _)  y () _ _ _
   relink-seg H (_ ∷ _)  []       y () _ _ _
+
+  -- a segment over a heap read the same
+  lseg-ext : ∀ {H H′ : HeapLocation → Maybe W} → (∀ l → H′ l ≡ H l) → ∀ {x} hs is → LSeg H x hs is → LSeg H′ x hs is
+  lseg-ext e []       []       s = s
+  lseg-ext e (h ∷ hs) (i ∷ is) (px , hh , n , hn , s) = px , trans (e _) hh , n , trans (e _) hn , lseg-ext e hs is s
+  lseg-ext e []       (_ ∷ _)  ()
+  lseg-ext e (_ ∷ _)  []       ()
+
+  -- ★ the relinking writes the walked cells' links alone
+  relink-miss : ∀ (H : HeapLocation → Maybe W) is y hl → All (λ b → ¬ ref-of {FS} hl ≡ b) (serials is) → relinkH H is y hl ≡ H hl
+  relink-miss H []       y hl []       = refl
+  relink-miss H (i ∷ is) y hl (d ∷ ds) =
+    trans (relink-miss (writeHeapMem H (cellLoc i cellLink) y) is (cellPtr i) hl ds)
+          (wh-miss H (cellLoc i cellLink) y hl (λ e → d (sym (cong (ref-of {FS}) e))))
+
+  -- a placed list's blocks
+  ser-in : ∀ (θ : Id → ℕ) l {b} → b ∈ serials (map (place θ) l) → Σ Id λ k → k ∈ l × b ≡ θ k
+  ser-in θ (k ∷ l) (here e)  = k , here refl , e
+  ser-in θ (k ∷ l) (there m) = let (k′ , m′ , e) = ser-in θ l m in k′ , there m′ , e
+
+  all-at : ∀ (θ : Id → ℕ) {P : ℕ → Set} l → All (λ i → P (θ i)) l → All P (serials (map (place θ) l))
+  all-at θ []      []       = []
+  all-at θ (k ∷ l) (p ∷ ps) = p ∷ all-at θ l ps
+
+  -- the placed list, from its blocks
+  place-ser : ∀ (θ : Id → ℕ) l → map (λ b → (0 , b)) (serials (map (place θ) l)) ≡ map (place θ) l
+  place-ser θ []      = refl
+  place-ser θ (k ∷ l) = cong (place θ k ∷_) (place-ser θ l)
+
+  place-map : ∀ (θ : Id → ℕ) l → map (place θ) l ≡ map (λ b → (0 , b)) (map θ l)
+  place-map θ []      = refl
+  place-map θ (k ∷ l) = cong (place θ k ∷_) (place-map θ l)

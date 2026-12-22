@@ -13,10 +13,19 @@
 
 open import Data.Nat.Base using (ℕ)
 open import Data.Empty using (⊥; ⊥-elim)
-open import Data.Sum.Base using (inj₁; inj₂)
+open import Data.Sum.Base using (_⊎_; inj₁; inj₂)
 open import Data.Product.Base using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.List.Base using (List; []; _∷_; map)
 open import Data.List.Relation.Unary.Any using (here; there)
+open import Data.List.Relation.Unary.All using (All; []; _∷_)
+open import Data.List.Relation.Unary.Unique.Propositional using (Unique)
+open import Data.List.Relation.Unary.AllPairs using ([]; _∷_)
+open import Data.List.Membership.Propositional using (_∈_)
+
+open import Relation.Nullary.Negation.Core using (¬_)
+open import Data.Nat.Base using (_+_)
+import Data.Nat.Properties
+import Data.List
 open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; trans; cong; cong₂; subst)
 open import Once.Spec.Numerics using (TargetNum)
 open import Once.IR.Semantics.Trace using (FFIAnswers)
@@ -58,6 +67,33 @@ revOnto (x ∷ xs) ys = revOnto xs (x ∷ ys)
 revOnto-map : ∀ {A B : Set} (f : A → B) xs ys → map f (revOnto xs ys) ≡ revOnto (map f xs) (map f ys)
 revOnto-map f []       ys = refl
 revOnto-map f (x ∷ xs) ys = revOnto-map f xs (x ∷ ys)
+
+revOnto-length : ∀ {A : Set} (xs ys : List A) → Data.List.length (revOnto xs ys) ≡ Data.List.length xs + Data.List.length ys
+revOnto-length []       ys = refl
+revOnto-length (x ∷ xs) ys = trans (revOnto-length xs (x ∷ ys)) (Data.Nat.Properties.+-suc (Data.List.length xs) (Data.List.length ys))
+
+-- an element of the reversed-onto list: of the one or the other
+∈-revOnto : ∀ {A : Set} {z : A} xs ys → z ∈ revOnto xs ys → z ∈ xs ⊎ z ∈ ys
+∈-revOnto []       ys m = inj₂ m
+∈-revOnto (x ∷ xs) ys m = by (∈-revOnto xs (x ∷ ys) m)
+  where
+    by : _ ⊎ _ → _ ⊎ _
+    by (inj₁ m′)         = inj₁ (there m′)
+    by (inj₂ (here e))   = inj₁ (here e)
+    by (inj₂ (there m′)) = inj₂ m′
+
+all-revOnto : ∀ {A : Set} {P : A → Set} {xs ys} → All P xs → All P ys → All P (revOnto xs ys)
+all-revOnto []       qs = qs
+all-revOnto (p ∷ ps) qs = all-revOnto ps (p ∷ qs)
+
+-- ★ two distinct lists apart, reversed one onto the other: distinct
+uniq-revOnto : ∀ {A : Set} {xs ys : List A} → Unique xs → Unique ys → All (λ x → All (λ y → ¬ x ≡ y) ys) xs → Unique (revOnto xs ys)
+uniq-revOnto {xs = []}     []       uy []       = uy
+uniq-revOnto {xs = x ∷ xs} (nx ∷ ux) uy (d ∷ ds) = uniq-revOnto ux (d ∷ uy) (zipA nx ds)
+  where
+    zipA : ∀ {zs} → All (λ z → ¬ x ≡ z) zs → All (λ z → All (λ y → ¬ z ≡ y) _) zs → All (λ z → All (λ y → ¬ z ≡ y) (x ∷ _)) zs
+    zipA []       []       = []
+    zipA (n ∷ ns) (e ∷ es) = ((λ q → n (sym q)) ∷ e) ∷ zipA ns es
 
 -- ★ the push step stands for the cell of the node's head and the accumulator
 push-mt : ∀ {b} {x : ⟦ b ⟧b} {a₀ : Mu (LIST b)} {v′ : MV (μt (LIST b))}

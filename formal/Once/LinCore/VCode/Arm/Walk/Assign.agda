@@ -33,6 +33,7 @@ open import Data.List.Membership.Propositional using (_∈_)
 open import Once.LinCore.Core.Values fmt bw using (Id; _≟ᵢ_; δd; MV; mone; mpair; minl; minr; mbase; mmu)
 open import Once.LinCore.Events.Semantics fmt ans bw using (cnt; δ; δ-same)
 open import Once.LinCore.VCode.Arm.Monoid.Segment fmt ans bw using (IL; ids)
+open import Once.LinCore.VCode.Arm.Monoid.ImageRun fmt ans bw using (elems)
 
 -- an id's occurrences in a list (`Arm.Monoid.Segment.S.occ`'s, over the ids alone)
 occ : Id → List Id → ℕ
@@ -166,3 +167,13 @@ held-nil w i h o = by (nilId w ≟ᵢ i) (subst (1 ≤_) (trans (cnt-list w i) (
 off-held : ∀ {b} (w : MV (IL b)) i → cnt w i ≡ 0 → occ i (ids w) ≡ 0 × δ (nilId w) i ≡ 0
 off-held w i z = Data.Nat.Properties.m+n≡0⇒m≡0 _ (trans (sym (cnt-list w i)) z)
                , Data.Nat.Properties.m+n≡0⇒n≡0 (occ i (ids w)) (trans (sym (cnt-list w i)) z)
+
+-- a cell's id is held
+ids-held : ∀ {b} (u : MV (IL b)) {k} → k ∈ ids u → 1 ≤ cnt u k
+ids-held u {k} m = Data.Nat.Properties.≤-trans (occ-in (ids u) m)
+                     (subst (occ k (ids u) ≤_) (sym (cnt-list u k)) (Data.Nat.Properties.m≤m+n _ _))
+
+-- as many cells as heads
+ids-length : ∀ {b} (u : MV (IL b)) → length (ids u) ≡ length (elems u)
+ids-length (mmu i (minl mone))                = refl
+ids-length (mmu i (minr (mpair (mbase h) t))) = cong suc (ids-length t)
