@@ -33,7 +33,7 @@ module Once.LinCore.LabelsI
   (bw : Base → ℕ)
   where
 
-open import Once.LinCore.Lower fmt bw using (nameOf; jl; Fam; fam-b; fam-r; famC; nameF)
+open import Once.LinCore.Lower fmt bw using (nameOf; jl; Fam; fam-b; fam-r; fam-a; famC; nameF)
 
 ------------------------------------------------------------------------
 -- 1. NAMES ARE INJECTIVE.
@@ -48,8 +48,13 @@ private
   famC-inj : ∀ {φ ψ} → famC φ ≡ famC ψ → φ ≡ ψ
   famC-inj {fam-b} {fam-b} _ = refl
   famC-inj {fam-r} {fam-r} _ = refl
+  famC-inj {fam-a} {fam-a} _ = refl
   famC-inj {fam-b} {fam-r} ()
   famC-inj {fam-r} {fam-b} ()
+  famC-inj {fam-b} {fam-a} ()
+  famC-inj {fam-a} {fam-b} ()
+  famC-inj {fam-r} {fam-a} ()
+  famC-inj {fam-a} {fam-r} ()
 
   head′ : List Char → Char
   head′ []      = 'x'

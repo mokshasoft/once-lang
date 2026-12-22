@@ -53,7 +53,7 @@ open import Once.LinCore.Image.Configurations fmt bw using (Sh; _∣_)
 open import Once.LinCore.Image.Machine fmt bw
 open import Once.LinCore.Core.Values fmt bw using (wsz; hdr)
 open import Once.LinCore.Image.Universe fmt bw
-open import Once.LinCore.Lower fmt bw using (nameOf; nameR; tl; idx; lentW; cmpOf; opSig; inMem)
+open import Once.LinCore.Lower fmt bw using (nameOf; nameR; nameA; tl; idx; lentW; cmpOf; opSig; inMem)
 import Once.Arith.SigOp.Compare
 open import Once.LinCore.VCode.Syntax fmt
 import Once.LinCore.VCode.Compile.InPlace
@@ -69,6 +69,7 @@ open import Once.LinCore.CoreOpt.Recognise.Tree fmt using (TreeFold; tsum; thgt;
 open import Once.LinCore.CoreOpt.Rewrite fmt using (isAdd; isMul)
 open import Once.LinCore.CoreOpt.Recognise.Recursion fmt using (Recursion; recursion; recursion?)
 open import Once.LinCore.CoreOpt.Recognise.ListWrite fmt using (ListWrite; lwrite; lwork; Work; write; branch; listWrite?; headOf; headT)
+open import Once.LinCore.CoreOpt.Recognise.Accumulate fmt using (Step; word; build; Accum; accum?)
 open import Once.LinCore.CoreOpt.Recognise.Verdict fmt using (Verdict; forward-monoid; general; store-map; foldVerdict; monoidVerdict)
 open import Once.SourcePath using (SrcPath)
 import Data.Bool
@@ -2178,6 +2179,148 @@ module Lowering (U : Univ)
   treeRecursion : Bool → ℕ → ℕ → Nm → LF → Maybe Recursion → Maybe (List (VFun ℕ))
   treeRecursion own j x ps F (just (recursion w zs cs)) = treeAt own j x ps F w zs cs (cellW (muLay F) (wsz (LF∙ F (μt F)))) (treeOf F)
   treeRecursion own j x ps F nothing = nothing
+
+  -- ★ (plan 0.159 arm 3, foldl; C7) A FOLD INTO A FUNCTION, CALLED WITH ITS ACCUMULATOR: the walk. Its function is the
+  -- fold's accumulator entry `a<j>` (`nameA j`: the fold's parameters, then the accumulator); a call of the fold followed
+  -- by a call of its answer is one call of it (`lowC`'s site, `accSite`). `x` the node, `n` its fields; the step a word
+  -- or a built cell, from the fields' words `flds` and the accumulator after them (the recogniser's `v n`)
+  module AccWalkCode (own : Bool) (x wC n : ℕ) (A : LTy) (ac : Accum) where
+    t m flds acc : ℕ
+    t = suc x ; m = 2 + x ; flds = 3 + x ; acc = flds + n
+
+    startL nodeL popL takeL endL : ℕ
+    startL = 0 ; nodeL = 1 ; popL = 2 ; takeL = 3 ; endL = 4
+
+    -- the accumulator's cell
+    wA : ℕ
+    wA = at A
+      where
+        at : LTy → ℕ
+        at (μt F) = cellW (muLay F) (wsz (LF∙ F (μt F)))
+        {-# CATCHALL #-}
+        at B      = 0
+
+    -- the node's words an expression reads, loaded (`have`: those already)
+    has : List ℕ → ℕ → Bool
+    has []       i = false
+    has (h ∷ hs) i = if h ≡ᵇ i then true else has hs i
+
+    loads : List ℕ → List ℕ → List (VIns ℕ)
+    loads have []       = []
+    loads have (i ∷ is) = if has (n ∷ have) i then loads have is else vld (flds + i) x (cellOff wC i) ∷ loads have is
+
+    -- a field's load placed just before the first instruction that reads it, so a load whose one use is a register
+    -- SigOp is next to it and becomes its operand in memory (D635); an instruction not listed reads it
+    readsN : ℕ → VIns ℕ → Bool
+    readsN d (vmov _ s)    = s ≡ᵇ d
+    readsN d (vld _ p _)   = p ≡ᵇ d
+    readsN d (vst p _ s)   = (p ≡ᵇ d) Data.Bool.∨ (s ≡ᵇ d)
+    readsN d (vop _ as _)  = has as d
+    {-# CATCHALL #-}
+    readsN d i             = true
+
+    placeLd : VIns ℕ → List (VIns ℕ) → List (VIns ℕ)
+    placeLd l@(vld d p k) []       = l ∷ []
+    placeLd l@(vld d p k) (i ∷ is) = if readsN d i then l ∷ i ∷ is else i ∷ placeLd l is
+    {-# CATCHALL #-}
+    placeLd l is                   = l ∷ is
+
+    placeAll : List (VIns ℕ) → List (VIns ℕ) → List (VIns ℕ)
+    placeAll []       is = is
+    placeAll (l ∷ ls) is = placeLd l (placeAll ls is)
+
+    Step′ : Set
+    Step′ = Maybe (List (VIns ℕ) × ℕ)
+
+    -- each field of the built cell, as it is come to
+    fields : List ℕ → ℕ → List SV → ℕ → Step′
+    fields have i []       fr = just (vmov acc m ∷ [] , fr)
+    fields have i (e ∷ es) fr = svCE e (envF flds) fr Data.Maybe.>>= put
+      where
+        put : List (VIns ℕ) × List ℕ × ℕ → Step′
+        put (is , (v ∷ []) , fr′) =
+          fields (have ++ readsF e []) (suc i) es fr′ Data.Maybe.>>= λ q →
+          just (loads have (readsF e []) ++ is ++ vst m (cellOff wA i) v ∷ proj₁ q , proj₂ q)
+        {-# CATCHALL #-}
+        put r = nothing
+
+    step : Step → ℕ → Step′
+    step (word e)   fr = svCE e (envF flds) fr Data.Maybe.>>= take
+      where
+        take : List (VIns ℕ) × List ℕ × ℕ → Step′
+        take (is , (v ∷ []) , fr′) = just (placeAll (loads [] (readsF e [])) is ++ vmov acc v ∷ [] , fr′)
+        {-# CATCHALL #-}
+        take r = nothing
+    step (build es) fr = fields [] 0 es fr Data.Maybe.>>= λ q → just (valloc m wA ∷ proj₁ q , proj₂ q)
+
+    stepM : Maybe Step → ℕ → Step′
+    stepM nothing  fr = just ([] , fr)
+    stepM (just s) fr = step s fr
+
+    freeN : VCode ℕ → VCode ℕ
+    freeN k = if own then vfree x wC ⨾ k else k
+
+    -- a list, owned: the first cell `f` and the last so far `l` kept, the list spliced onto the free list whole at the
+    -- end (`vfreec`, the hand's `SPLICE2`, as `forward-monoid`'s loop); lent: the walk alone
+    listOwn listLent : CanonicalName → List ℕ → List (VIns ℕ) × ℕ → VFun ℕ
+    listOwn a ps q =
+      let f = proj₂ q ; l = suc f
+      in mkFun (e-fn a) (ps ++ acc ∷ [])
+           (brt x 3 [] 0 []
+           , st (suc l) (Data.List.map (vblock [])
+               ( (vmov f x ⨾ jmp 1 [])
+               ∷ seqI (proj₁ q) (vmov l x ⨾ vld x x (cellOff wC (Accum.second ac)) ⨾ brt x 2 [] 1 [])
+               ∷ (vfreec f l wC ⨾ jmp 3 [])
+               ∷ ret (acc ∷ []) ∷ [])))
+    listLent a ps q =
+      mkFun (e-fn a) (ps ++ acc ∷ [])
+        (brt x 1 [] 0 []
+        , st (proj₂ q) (Data.List.map (vblock [])
+            ( seqI (proj₁ q) (vld t x (cellOff wC (Accum.second ac)) ⨾ freeN (vmov x t ⨾ brt x 1 [] 0 []))
+            ∷ ret (acc ∷ []) ∷ [])))
+
+    fn : CanonicalName → List ℕ → Maybe (VFun ℕ)
+    fn a ps = by (Accum.first ac)
+     where
+     -- a list: nothing waits (bench/cata/hand/list-foldl.s, list-rev.s)
+     by : Maybe (ℕ × Maybe Step) → Maybe (VFun ℕ)
+     by nothing = step (Accum.between ac) (suc acc) Data.Maybe.>>= λ q → just (if own then listOwn a ps q else listLent a ps q)
+     -- a tree: the nodes still to visit pushed (bench/cata/hand/tree-flatten.s at CHAIN)
+     by (just (first , before)) =
+      stepM before (suc acc) Data.Maybe.>>= λ b →
+      step (Accum.between ac) (proj₂ b) Data.Maybe.>>= λ q →
+      just (mkFun (e-fn a) (ps ++ acc ∷ [])
+        (brt x endL [] startL []
+        , st (proj₂ q) (Data.List.map (vblock [])
+            ( (vtag t 0 ⨾ vpush t ⨾ jmp nodeL [])
+            ∷ seqI (proj₁ b) (vpush x ⨾ vld x x (cellOff wC first) ⨾ brt x popL [] nodeL [])
+            ∷ (vpop x ⨾ brt x endL [] takeL [])
+            ∷ seqI (proj₁ q) (vld t x (cellOff wC (Accum.second ac)) ⨾ freeN (vmov x t ⨾ brt x popL [] nodeL []))
+            ∷ ret (acc ∷ []) ∷ []))))
+
+  -- (every field one word: the recogniser's field `i` is then the cell's payload word `i`)
+  fieldsN : LF → ℕ
+  fieldsN (Kone ⊕f G) = proj₂ (layIn G 0)
+  {-# CATCHALL #-}
+  fieldsN F           = 0
+
+  accArg : LTy → LTy
+  accArg (Fn k g A B) = A
+  {-# CATCHALL #-}
+  accArg A            = A
+
+  accOf : CanonicalName → (own : Bool) → (x : ℕ) → List ℕ → LF → LTy → Maybe Accum → Maybe (VFun ℕ)
+  accOf a own x ps F C (just ac) =
+    let wC = cellW (muLay F) (wsz (LF∙ F (μt F))) ; n = fieldsN F
+    in if n ≡ᵇ wC then AccWalkCode.fn own x wC n (accArg C) ac a ps else nothing
+  accOf a own x ps F C nothing   = nothing
+
+  -- ★ key `j`'s accumulator entry, where its fold has one: the walk, named `a<j>`
+  accFn : ∀ {σ} → ℕ → Key σ → Maybe (VFun ℕ)
+  accFn j (kfold ds F {E} {A} alg)    = accOf (nameA j) true (wsz E) (Data.List.upTo (wsz E) ++ wsz E ∷ []) F A (accum? ds F alg)
+  accFn j (kbfold ds F {E} {A} p alg) = accOf (nameA j) false (wsz E) (wsz E ∷ Data.List.upTo (wsz E)) F A (accum? ds F alg)
+  {-# CATCHALL #-}
+  accFn j κ                           = nothing
 
   one? : Maybe (VFun ℕ) → Maybe (List (VFun ℕ))
   one? = Data.Maybe.map (_∷ [])
