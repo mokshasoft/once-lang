@@ -75,6 +75,7 @@ import Data.Unit
 open import Once.CCC.Machine.Flat using (module FlatMachine)
 
 import Once.LinCore.VCode.Arm.Recursion.Body2
+open import Once.LinCore.VCode.Arm.Recursion.NodeVal fmt ans bw using (FoldI; module FoldI)
 import Once.LinCore.VCode.Arm.Recursion.Body2J0
 
 module B2C0 {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S) ∈ Univ.cts U)
@@ -95,19 +96,17 @@ module B2C0 {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ U
   open Once.LinCore.VCode.Arm.Recursion.BodyBase.BB fmt ans bw {FS} U ncty wordOf ldConst fr Pv using (room-step; freed-trans)
 
 
-  module _ {G : LF} (fG : Flat G) {Γ′} (ds′ : Defs Γ′) {E : LTy} (pa : SrcPath) (alg : Tm Γ′ E (LF∙ (Kone ⊕f G) (Bt int)) (Bt int))
-           (I : RecInv ds′ (Kone ⊕f G) alg) (g : CanonicalName) (x i l : ℕ) (nils nodes : List SV) (lok : LitOK) (oV : OpC) where
-    module C = Once.LinCore.VCode.Arm.Recursion.Body2.B2.Code fmt ans bw {FS} U ncty wordOf ldConst fr Pv {G} fG ds′ pa alg I g x i l nils nodes lok (λ {s} {x} {y₀} → oV {s} {x} {y₀})
+  module _ {G : LF} (fG : Flat G) {E : LTy} (FI : FoldI fG E) (own : Bool) (g : CanonicalName) (x i l : ℕ) (nils nodes : List SV) (lok : LitOK) (oV : OpC) where
+    module C = Once.LinCore.VCode.Arm.Recursion.Body2.B2.Code fmt ans bw {FS} U ncty wordOf ldConst fr Pv {G} fG FI own g x i l nils nodes lok (λ {s} {x} {y₀} → oV {s} {x} {y₀})
     open C using (module N2; module TR; module CCm; bel-env; env-mid; ltb-irr; ltb-2; x<sym)
     open TC {FS} U ncty wordOf ldConst fr Pv fG using (tids; wC)
     open Lowering U ncty using (seqI; cellOff)
-    open Once.LinCore.VCode.Arm.Recursion.FoldFun.FF fmt ans bw {FS} U ncty wordOf ldConst fr Pv using (ansW)
 
     module _ (j₀ j₁ : N2.J) where
       open C.At j₀ j₁
 
       module _ (e₀ : N2.J₀ ≡ just j₀) where
-        module J = Once.LinCore.VCode.Arm.Recursion.Body2J0.B2J0.J0 fmt ans bw {FS} U ncty wordOf ldConst fr Pv fG ds′ pa alg I g x i l nils nodes lok
+        module J = Once.LinCore.VCode.Arm.Recursion.Body2J0.B2J0.J0 fmt ans bw {FS} U ncty wordOf ldConst fr Pv fG FI own g x i l nils nodes lok
                      (λ {s} {x} {y₀} → oV {s} {x} {y₀}) j₀ j₁ e₀
         open J using (V; t0; toJoin0)
         open JNM.JoinV V
@@ -130,7 +129,7 @@ module B2C0 {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ U
 
           -- the call block's code, as `ChildCall.callRun` runs it
           call0 : VCode ℕ → VCode ℕ
-          call0 = CCm.callC ds′ fG pa alg I g (x ∷ []) true (TR.sym + i) x (cellOff wC i) c0 (f0 ∷ [])
+          call0 = CCm.callC fG C.ansW own g (x ∷ []) true (TR.sym + i) x (cellOff wC i) c0 (f0 ∷ [])
 
           -- (the one place the block is compared with it)
           code0 : bodyAt 0 ≡ call0 rest0
@@ -147,31 +146,31 @@ module B2C0 {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ U
           callRun0 : ∀ stF xw cw θ (eE : MV E) j q n avs (e : Env) m
             → e x ≡ just xw → xw ≡ cellPtr ci
             → LocState.heapMem (Mem.loc m) (cellLoc ci (cellOff wC i)) ≡ just cw
-            → GAtS ds′ fG pa alg I g true j q
+            → C.NRG.GAtS true j q
             → VV (θ , LocState.heapMem (Mem.loc m) , Mem.alloc m) (mmu {F = Kone ⊕f G} j (minr q)) (cw ∷ [])
-            → Cells wC (Mem.alloc m) (map (place θ) (tids (mmu {F = Kone ⊕f G} j (minr q))))
+            → C.FG.CellsO m θ (mmu {F = Kone ⊕f G} j (minr q))
             → LocState.halted (Mem.loc m) ≡ false
-            → All (λ b → ¬ serial ci ≡ b) (serials (map (place θ) (tids (mmu {F = Kone ⊕f G} j (minr q)))))
+            → All (λ b → ¬ serial ci ≡ b) (serials (C.FG.frees θ (mmu {F = Kone ⊕f G} j (minr q))))
             → (∀ {j′} → j′ ∈ FA → LocState.heapMem (Mem.loc m) (cellLoc ci (cellOff wC j′)) ≡ just (fw j′))
             → (∀ {j′} → j′ ∈ FA → j′ < wC)
             → (∀ {k b h} → (k , (b , h)) ∈ ss → Rd k → (k Data.Nat.<ᵇ TR.a₀) ≡ true → (fw k ≡ wordOf h) × (k ∈ FA))
             → (∀ {k} → Rd k → (k Data.Nat.<ᵇ TR.a₀) ≡ false → k ≡ TR.a₀)
-            → (∀ {b h} → (TR.a₀ , (b , h)) ∈ ss → wordOf h ≡ ansW ds′ fG pa alg I eE (mmu j (minr q)) n)
+            → (∀ {b h} → (TR.a₀ , (b , h)) ∈ ss → wordOf h ≡ C.ansW eE (mmu j (minr q)) n)
             → ¬ (TR.sym + TR.a₀ ≡ f0)
             → Mts ss (map TR.fieldsLast (proj₂ cut0)) avs → All (λ e → plainE e ≡ true) (map TR.fieldsLast (proj₂ cut0))
             → All (λ e → ∀ {k} → k ∈ Lowering.readsF U ncty e [] → Rd k) (map TR.fieldsLast (proj₂ cut0))
             → movOK t0 cN ≡ true → length t0 ≡ length cN → ¬ (x ∈ t0)
-            → AtJ (vstate frF blF (call0 rest0) e m stF) (bodyAt 2) stF xw m (map (place θ) (tids (mmu {F = Kone ⊕f G} j (minr q)))) t0 avs
+            → AtJ (vstate frF blF (call0 rest0) e m stF) (bodyAt 2) stF xw m (C.FG.frees θ (mmu {F = Kone ⊕f G} j (minr q))) t0 avs
           callRun0 stF xw cw θ eE j q n avs e m ex xp hp ih vv C h nk cwm faL symF rd0 kidA nf0 ds pes res ok lt xt = record
             { N = CCm.CallOut.N CO + suc NK ; e′ = A.AfterOut.e′ AO ; m′ = A.AfterOut.m′ AO ; run = RUN ; tr = TRR ; ptr = A.AfterOut.ptr AO
             ; ws = A.AfterOut.ws AO ; get = A.AfterOut.get AO ; vals = A.AfterOut.vals AO ; fd = FD ; sk = SKK }
             where
               open Once.LinCore.VCode.Sim.Names.N fmt ans bw {FS} ldConst using (set-hit; set-miss)
-              is₀ = map (place θ) (tids (mmu {F = Kone ⊕f G} j (minr q)))
-              aw = ansW ds′ fG pa alg I eE (mmu j (minr q)) n
+              is₀ = C.FG.frees θ (mmu {F = Kone ⊕f G} j (minr q))
+              aw = C.ansW eE (mmu j (minr q)) n
               σ0 = vstate frF blF (call0 rest0) e m stF
-              CO : CCm.CallOut ds′ fG pa alg I g frF blF rest0 stF e m (x ∷ []) (xw ∷ []) (f0 ∷ []) true (TR.sym + i) x (cellOff wC i) c0 cw θ eE j q n
-              CO = CCm.callRun ds′ fG pa alg I g frF blF rest0 stF e m (x ∷ []) (xw ∷ []) (f0 ∷ []) true (TR.sym + i) x (cellOff wC i) c0 cw θ eE j q n
+              CO : CCm.CallOut fG C.ansW own g frF blF rest0 stF e m (x ∷ []) (xw ∷ []) (f0 ∷ []) true (TR.sym + i) x (cellOff wC i) c0 cw θ eE j q n
+              CO = CCm.callRun fG C.ansW own g frF blF rest0 stF e m (x ∷ []) (xw ∷ []) (f0 ∷ []) true (TR.sym + i) x (cellOff wC i) c0 cw θ eE j q n
                      (cong (λ w → Data.Maybe.Base.maybe′ (λ w′ → just (w′ ∷ [])) nothing w) ex) refl (CCm.by-ld ci (trans ex (cong just xp)) hp) ih vv C h
               e₂ = set (set (set e (TR.sym + i) cw) c0 aw) f0 xw
               m₂ = CCm.CallOut.m′ CO

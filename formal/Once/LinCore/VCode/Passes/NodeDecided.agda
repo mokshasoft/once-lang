@@ -42,6 +42,7 @@ open import Once.LinCore.CoreOpt.Recognise.Tree (fs-numerics FS) using (kidsOf)
 open import Once.LinCore.Core.Values (fs-numerics FS) bw using (wsz)
 open import Once.LinCore.Lower (fs-numerics FS) bw using (nameR)
 import Once.LinCore.VCode.Arm.Recursion.NodeStep
+import Once.LinCore.VCode.Arm.Recursion.NodeVal
 import Once.LinCore.VCode.Arm.Recursion.Form
 import Once.LinCore.VCode.Arm.Recursion.Expr
 import Once.LinCore.VCode.Apex.OwedMachine
@@ -95,9 +96,9 @@ module _ {Γ} (ds : Defs Γ) (f : LTm Γ One One) where
                         byE : Relation.Nullary.Dec (tp ∷ reverse tqs ≡ i ∷ l ∷ []) → Bool
                         byE (yes eK) =
                           Once.LinCore.VCode.Arm.Recursion.NodeStep.NSt.facts? (fs-numerics FS) (fs-ffi FS) bw {FS} (univ ds f) NCTY wordOf ldConst frD PvD
-                            fG ds′ pa alg (rinv (layered fG kids) w-bt nilS nodeS) (nameR j) (wsz E) i l (zS ∷ []) (cS ∷ []) lokD (λ {s} {x} {y₀} → oVD {s} {x} {y₀}) kids nilS nodeS refl k2
+                            fG (Once.LinCore.VCode.Arm.Recursion.NodeVal.foldI-own (fs-numerics FS) (fs-ffi FS) bw ds′ pa alg fG kids nilS nodeS) true (nameR j) (wsz E) i l (zS ∷ []) (cS ∷ []) lokD (λ {s} {x} {y₀} → oVD {s} {x} {y₀}) k2
                             (Once.LinCore.VCode.Arm.Recursion.NodeStep.NSt.eg2-from (fs-numerics FS) (fs-ffi FS) bw {FS} (univ ds f) NCTY wordOf ldConst frD PvD
-                               fG ds′ pa alg (rinv (layered fG kids) w-bt nilS nodeS) (nameR j) (wsz E) i l (zS ∷ []) (cS ∷ []) lokD (λ {s} {x} {y₀} → oVD {s} {x} {y₀}) kids nilS nodeS refl k2
+                               fG (Once.LinCore.VCode.Arm.Recursion.NodeVal.foldI-own (fs-numerics FS) (fs-ffi FS) bw ds′ pa alg fG kids nilS nodeS) true (nameR j) (wsz E) i l (zS ∷ []) (cS ∷ []) lokD (λ {s} {x} {y₀} → oVD {s} {x} {y₀}) k2
                                eK (Once.LinCore.VCode.Arm.Recursion.Form.FM.Shape.eg S))
                         byE (no _) = false
                     {-# CATCHALL #-}

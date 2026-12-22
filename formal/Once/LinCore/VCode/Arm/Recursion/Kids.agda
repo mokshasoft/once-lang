@@ -11,7 +11,7 @@
 {-# OPTIONS --guardedness #-}
 
 open import Data.Nat.Base using (ℕ; suc; _<ᵇ_)
-open import Data.Bool.Base using (Bool; true)
+open import Data.Bool.Base using (Bool; true; false; if_then_else_)
 open import Data.List.Base using (List; []; _∷_; _++_; length; map; concatMap)
 import Data.List.Properties
 open import Data.List.Membership.Propositional using (_∈_)
@@ -41,6 +41,8 @@ open import Once.LinCore.VCode.Sim.Words fmt ans bw using (module VRelW)
 open import Once.LinCore.VCode.Arm.Recursion.CoreRun fmt ans bw using (Flat; f-id; f-one; f-b; f-pair; RecInv; nodeIn; w-bt; module Induction)
 open import Once.LinCore.VCode.Arm.Recursion.Cells fmt ans bw using (module TC)
 import Once.LinCore.VCode.Arm.Recursion.NodeVal
+import Once.LinCore.VCode.Arm.Recursion.FoldFun
+open import Once.LinCore.VCode.Arm.Recursion.NodeVal fmt ans bw using (FoldI; module FoldI)
 import Once.LinCore.VCode.Arm.Recursion.NodeRun
 import Once.LinCore.VCode.Arm.Recursion.BodyBase
 import Once.LinCore.VCode.Arm.Monoid.Loop
@@ -69,14 +71,11 @@ module KD {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
   two : ∀ {a} {X : Set a} (xs : List X) → length xs ≡ 2 → Σ X λ u → Σ X λ v → xs ≡ u ∷ v ∷ []
   two (u ∷ v ∷ []) refl = u , v , refl
 
-  module _ {Γ′} (ds′ : Defs Γ′) {E G} (pa : SrcPath) (alg : Tm Γ′ E (LF∙ (Kone ⊕f G) (Bt int)) (Bt int))
-           (fG : Flat G) (kids : (1 <ᵇ length (kidsOf G 0)) ≡ true) {z c : SV}
-           (nilS : normal ds′ alg (envOf E) (sv-inl sv-unit) ≡ just z)
-           (nodeS : normal ds′ alg (envOf E) (sv-inr (nodeIn (Bt int) G)) ≡ just c)
-           (eE : MV E) (I : RecInv ds′ (Kone ⊕f G) alg) (g : CanonicalName) where
-    module NVm = Once.LinCore.VCode.Arm.Recursion.NodeVal.NV fmt ans bw ds′ pa alg fG kids nilS nodeS eE
+  -- (L1) over a fold (`FoldI`) and the mode (`own`)
+  module _ {E G} (fG : Flat G) (FI : FoldI fG E) (eE : MV E) (own : Bool) (g : CanonicalName) where
+    module NVm = Once.LinCore.VCode.Arm.Recursion.NodeVal.NVG fmt ans bw fG (FoldI.ansF FI) (FoldI.cntF FI) eE
     open NVm using (kidsN; kids-len)
-    module IndM = Induction ds′ pa alg fG kids w-bt nilS nodeS eE
+    module NRG = NRm.Gen fG (Once.LinCore.VCode.Arm.Recursion.FoldFun.FF.ansWI fmt ans bw {FS} U ncty wordOf ldConst fr Pv FI) own g
     open TC {FS} U ncty wordOf ldConst fr Pv fG using (tids; tidsL)
 
     T : Set
@@ -112,8 +111,8 @@ module KD {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
             (sym (Data.List.Properties.concatMap-++ (λ vn → tids (proj₁ vn)) (kidsN fa x n) _))
 
     -- ★ a child that is a node has the step's hypothesis
-    kids-ih : ∀ {H} (fH : Flat H) (x : MV (LF∙ H (μt (Kone ⊕f G)))) n → NRm.KidsIH ds′ fG pa alg I g fH x
-            → ∀ {v nc} → (v , nc) ∈ kidsN fH x n → ∀ {j q} → v ≡ mmu j (minr q) → NRm.GAtS ds′ fG pa alg I g true j q
+    kids-ih : ∀ {H} (fH : Flat H) (x : MV (LF∙ H (μt (Kone ⊕f G)))) n → NRG.KidsIH fH x
+            → ∀ {v nc} → (v , nc) ∈ kidsN fH x n → ∀ {j q} → v ≡ mmu j (minr q) → NRG.GAtS true j q
     kids-ih f-id (mmu i (minl _)) n ih (here refl) ()
     kids-ih f-id (mmu i (minr p)) n ih (here refl) refl = ih
     kids-ih f-one x n ih () eq
@@ -178,3 +177,11 @@ module KD {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
                                         (cong (λ r → map (place θ) (tids (proj₁ vn₀)) ++ (place θ ι ∷ r))
                                               (Data.List.Properties.map-++ (place θ) (tids (proj₁ vn₁)) []))))
                  F)
+
+      -- ★ (L1) in the mode: owned, the node's; lent, nothing freed
+      freed-nodeO : ∀ o (θ : Id → ℕ) ι {m₀ m₁ : Mem}
+        → Freed m₀ m₁ ([] ++ ((if o then map (place θ) (tids (proj₁ vn₀)) else [])
+                             ++ (((if o then place θ ι ∷ [] else []) ++ (if o then map (place θ) (tids (proj₁ vn₁)) else [])) ++ [])))
+        → Freed m₀ m₁ (if o then map (place θ) (tids (mmu ι (minr p))) else [])
+      freed-nodeO true  θ ι F = freed-node θ ι F
+      freed-nodeO false θ ι F = F

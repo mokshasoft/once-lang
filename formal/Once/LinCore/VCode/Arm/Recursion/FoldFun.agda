@@ -48,6 +48,7 @@ open import Once.LinCore.VCode.Arm.Recursion.Step fmt ans bw using (RecOut; modu
 open import Once.LinCore.VCode.Arm.Recursion.CoreRun fmt ans bw using (Flat; RecInv; rec-run)
 open import Once.LinCore.VCode.Arm.Recursion.Cells fmt ans bw using (module TC)
 open import Once.LinCore.VCode.Arm.Recursion.Worded fmt ans bw using (Worded)
+open import Once.LinCore.VCode.Arm.Recursion.NodeVal fmt ans bw using (FoldI; module FoldI)
 import Once.LinCore.VCode.Arm.Monoid.Loop
 import Once.LinCore.VCode.Arm.Monoid.Function
 import Once.LinCore.VCode.Sim.Words
@@ -222,6 +223,10 @@ module FF {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
                    , tr-at σ₀ σ₁ CS (λ _ → tt)
                        (tr-at σ₁ σ₂ (subst (λ cd → stepS Pv (vstate (fr Fw) (VFun.blocks Fw) cd eF mE stF) ≡ σ₂) (sym eE) BS) (λ _ → subst (λ cd → ResC cd eF mE) (sym eE) tt)
                          (tr-then N₂ σ₂ _ RUN T (tr-1 (λ _ → tt))))
+
+  -- (L1) a fold's answer word (`NodeVal.FoldI`: owned or lent)
+  ansWI : ∀ {G E} {fG : Flat G} → FoldI fG E → MV E → MV (μt (Kone ⊕f G)) → ℕ → W
+  ansWI FI e v n = wordOf {int} (er (FoldI.ansF FI e v n))
 
   module _ {Γ′} (ds′ : Defs Γ′) {G E} (fG : Flat G) (pa : SrcPath) (alg : Tm Γ′ E (LF∙ (Kone ⊕f G) (Bt int)) (Bt int))
            (I : RecInv ds′ (Kone ⊕f G) alg) where

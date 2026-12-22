@@ -74,6 +74,7 @@ import Data.Unit
 open import Once.CCC.Machine.Flat using (module FlatMachine)
 
 import Once.LinCore.VCode.Arm.Recursion.Body2
+open import Once.LinCore.VCode.Arm.Recursion.NodeVal fmt ans bw using (FoldI; module FoldI)
 
 module B2J0 {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S) ∈ Univ.cts U)
           (wordOf : ∀ {b} → ⟦ b ⟧b → StoredValue FS) (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → ℕ)
@@ -93,13 +94,11 @@ module B2J0 {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ U
   open Once.LinCore.VCode.Arm.Recursion.BodyBase.BB fmt ans bw {FS} U ncty wordOf ldConst fr Pv using (room-step; freed-trans)
 
 
-  module _ {G : LF} (fG : Flat G) {Γ′} (ds′ : Defs Γ′) {E : LTy} (pa : SrcPath) (alg : Tm Γ′ E (LF∙ (Kone ⊕f G) (Bt int)) (Bt int))
-           (I : RecInv ds′ (Kone ⊕f G) alg) (g : CanonicalName) (x i l : ℕ) (nils nodes : List SV) (lok : LitOK) (oV : OpC) where
-    module C = Once.LinCore.VCode.Arm.Recursion.Body2.B2.Code fmt ans bw {FS} U ncty wordOf ldConst fr Pv {G} fG ds′ pa alg I g x i l nils nodes lok (λ {s} {x} {y₀} → oV {s} {x} {y₀})
+  module _ {G : LF} (fG : Flat G) {E : LTy} (FI : FoldI fG E) (own : Bool) (g : CanonicalName) (x i l : ℕ) (nils nodes : List SV) (lok : LitOK) (oV : OpC) where
+    module C = Once.LinCore.VCode.Arm.Recursion.Body2.B2.Code fmt ans bw {FS} U ncty wordOf ldConst fr Pv {G} fG FI own g x i l nils nodes lok (λ {s} {x} {y₀} → oV {s} {x} {y₀})
     open C using (module N2; module TR; module CCm; bel-env; env-mid; ltb-irr; ltb-2; x<sym)
     open TC {FS} U ncty wordOf ldConst fr Pv fG using (tids; wC)
     open Lowering U ncty using (seqI; cellOff)
-    open Once.LinCore.VCode.Arm.Recursion.FoldFun.FF fmt ans bw {FS} U ncty wordOf ldConst fr Pv using (ansW)
 
     module _ (j₀ j₁ : N2.J) where
       open C.At j₀ j₁
@@ -112,9 +111,9 @@ module B2J0 {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ U
       cut0 = TR.cutsK false 0 (TR.b₀ + 0) (proj₂ TR.split) []
 
       module J0 (e₀ : N2.J₀ ≡ just j₀) where
-        V : JNM.JoinV true x wC 1 (i ∷ l ∷ []) g nils nodes 0 [] [] (proj₁ cut0) (proj₂ cut0) (TR.sym + TR.b₀)
+        V : JNM.JoinV own x wC 1 (i ∷ l ∷ []) g nils nodes 0 [] [] (proj₁ cut0) (proj₂ cut0) (TR.sym + TR.b₀)
               (proj₁ j₀) (proj₁ (proj₂ j₀)) (proj₁ (proj₂ (proj₂ j₀))) (proj₁ (proj₂ (proj₂ (proj₂ j₀)))) (proj₂ (proj₂ (proj₂ (proj₂ j₀))))
-        V = JNM.joinV true x wC 1 (i ∷ l ∷ []) g nils nodes 0 [] [] (proj₁ cut0) (proj₂ cut0) (TR.sym + TR.b₀) e₀
+        V = JNM.joinV own x wC 1 (i ∷ l ∷ []) g nils nodes 0 [] [] (proj₁ cut0) (proj₂ cut0) (TR.sym + TR.b₀) e₀
         open JNM.JoinV V
 
         -- the join's names
@@ -122,8 +121,8 @@ module B2J0 {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ U
         t0 = TR.joinN [] cN nN
 
         module NilP (ci : Id) (fw : ℕ → W) (FA : List ℕ) (ss : Syms) (Rd : ℕ → Set) where
-          module P = JNM.Path true x wC 1 (i ∷ l ∷ []) g nils nodes frc ci fw FA lok (λ {s} {x} {y₀} → oV {s} {x} {y₀}) ss [] Rd
-          module Wd = SLM.Ld.Words true x wC 1 (i ∷ l ∷ []) g nils nodes frc ci fw FA lok (λ {s} {x} {y₀} → oV {s} {x} {y₀}) ss [] Rd
+          module P = JNM.Path own x wC 1 (i ∷ l ∷ []) g nils nodes frc ci fw FA lok (λ {s} {x} {y₀} → oV {s} {x} {y₀}) ss [] Rd
+          module Wd = SLM.Ld.Words own x wC 1 (i ∷ l ∷ []) g nils nodes frc ci fw FA lok (λ {s} {x} {y₀} → oV {s} {x} {y₀}) ss [] Rd
 
           nilRun : ∀ stF xw avs (e : Env) m → Wd.WPre e m (frc + wC) [] → e x ≡ just xw
                  → Mts ss (map (TR.nilOf 0) (proj₂ cut0)) avs → All (λ e → plainE e ≡ true) (map (TR.nilOf 0) (proj₂ cut0))
@@ -181,7 +180,7 @@ module B2J0 {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ U
         -- jump into the join. Over any environment and memory the call leaves (`Body2C0` gives them).
         ----------------------------------------------------------------
         module AfterP (ci : Id) (fw : ℕ → W) (FA : List ℕ) (ss : Syms) (Rd : ℕ → Set) where
-          module P = JNM.Path true x wC 1 (i ∷ l ∷ []) g nils nodes TR.sym ci fw FA lok (λ {s} {x} {y₀} → oV {s} {x} {y₀}) ss [] Rd
+          module P = JNM.Path own x wC 1 (i ∷ l ∷ []) g nils nodes TR.sym ci fw FA lok (λ {s} {x} {y₀} → oV {s} {x} {y₀}) ss [] Rd
 
           -- (the pointer's pushed word popped into `f0`)
           f0 : ℕ

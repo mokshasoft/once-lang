@@ -33502,3 +33502,40 @@ Next: the family (`ChildCall`, `Body2*`, `Kids`, `NodeCells`, `NodeKeys`, `NodeR
 `foldI-lent`/`false` (`node-stepB-owed`).
 
 Checks: `make agda` on `Arm.Recursion.NodeVal` (exit 0). No codegen change; no Spec change.
+
+### D901 — L1: the two-child node step generic in the fold and the mode (owned or lent)
+
+The node-step family (`Arm.Recursion.ChildCall`, `Body2`, `Body2Fld`, `Body2J0`/`J1`, `Body2C0`/`C1`, `Body2M`,
+`Body2Mid`, `Body2S0C`/`S0N`/`S1C`/`S1N`, `Body2Ret`, `Body2Node`/`NodeMid`/`NodeRet`, `Body2Val`, `Kids`,
+`NodeCells`, `NodeKeys`, `NodeRange`, `NodeStep`) now takes a fold (`NodeVal.FoldI`, D900) and the mode `own`. It
+no longer takes `(ds′ pa alg I)` and `kids nilS nodeS eI`.
+- The answer word is `FoldFun.FF.ansWI FI`, so `ansW-fold` is `refl`.
+- The code is `NodeCode.NC own`. The children's hypothesis is `NodeRun.NR.Gen … own`.
+- The frees and marks are `FoldFun.FF.Gen`'s `frees`/`CellsO`.
+
+The lent node function's code differs from the owned in two places, both now proved in either mode:
+- **Child 1's test** (`Body2M`, `TR.lastT`): owned loads the word into `sym + l`, frees the node's cell and
+  branches; lent loads it into `fr₂` (`j₁`'s fresh counter) for the branch alone. `TailOut`/`tailRun o` holds the two
+  runs (`tailO` 3 steps, `tailL` 2). `MidOut.kid` is the call block's `ChildCall.LdPre … (not own)`: owned, the word
+  in its name; lent, the pointer and the cell. `MidOut.fd` frees `freeN own ci`. Two gates are added to
+  `Body2Mid.GatesM`, decided like the others: `tMo ∉ rn₀` (it was `sym + l ∉ rn₀`) and `x < tMo`.
+- **Child 1's call** (`Body2C1`, `TR.lastL`): `callC … (not own)`; `code3` is `ldE own` (owned `c`, lent `ldK l c`);
+  the names past the load are `envL (not own)`.
+
+The cell facts are wrapped per mode (`NodeCells`: `cells3O`, `dι₀O`, `cιO`, `c₀O`, `keep1O`, `vv1O`, `freeι`;
+`Kids.Two.freed-nodeO`). Owned they are the three-way split; lent there is nothing freed and nothing to keep, with
+`vv-frame` over empty frees. A nil child's frees are `if own then [] else []`, met by `FoldFun.FF.if-same`.
+
+Check time: `Body2M` first took 174 s. Its tail compared two spellings of a state under a literal step count, so Agda
+ran the machine (D870). `TailOut.run`/`tr` now take the start state through an equation, as the original code did:
+34 s.
+
+`OwedArmLands` and `Passes.NodeDecided` use the family at `NodeVal.foldI-own` and `true`. Nothing changes on the
+owned path.
+
+Next: the lent node step at two children, from this family at `foldI-lent` and `false`, discharging
+`node-stepB-owed` there. The decisions (`okd`, `node-sound`, `nodeOK`, `facts-of`) become generic in the fold and the
+mode, as the family is.
+
+Checks: `make agda` on each edited module, `Passes.NodeDecided`, and `Shape.OwedArmLands` with its cone: all exit 0.
+No codegen change; no Spec change.

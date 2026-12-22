@@ -60,6 +60,7 @@ import Once.LinCore.VCode.Arm.Recursion.Join
 import Once.LinCore.VCode.Arm.Recursion.Expr
 import Once.LinCore.VCode.Arm.Recursion.ChildCall
 import Once.LinCore.VCode.Arm.Recursion.FoldFun
+import Once.LinCore.VCode.Arm.Recursion.NodeVal
 import Data.Bool.Base
 import Data.List.Properties
 import Data.List.Relation.Unary.All
@@ -125,15 +126,19 @@ module B2 {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
     -- 2. ★ The code: the node function at two children, owned, one answer word
     ------------------------------------------------------------------
 
-    module Code (fG : Flat G) {Γ′} (ds′ : Defs Γ′) {E : LTy} (pa : SrcPath) (alg : Tm Γ′ E (LF∙ (Kone ⊕f G) (Bt int)) (Bt int))
-                (I : RecInv ds′ (Kone ⊕f G) alg) (g : CanonicalName) (x i l : ℕ) (nils nodes : List SV) (lok : LitOK) (oV : OpC) where
+    -- (L1) over a fold (`NodeVal.FoldI`: its answer word `ansW`) and the mode (`own`: the code's, `NodeCode.NC own`)
+    module Code (fG : Flat G) {E : LTy} (FI : Once.LinCore.VCode.Arm.Recursion.NodeVal.FoldI fmt ans bw fG E) (own : Bool)
+                (g : CanonicalName) (x i l : ℕ) (nils nodes : List SV) (lok : LitOK) (oV : OpC) where
       open TC {FS} U ncty wordOf ldConst fr Pv fG using (tids; wC)
-      module N2 = NC U ncty true x wC 1 i l g nils nodes
+      module N2 = NC U ncty own x wC 1 i l g nils nodes
       module TR = N2.TR
       open Lowering U ncty using (seqI; cellOff)
       open FlatMachine {FS} using (tag-test)
       module CCm = Once.LinCore.VCode.Arm.Recursion.ChildCall.CC fmt ans bw {FS} U ncty wordOf ldConst fr Pv
-      open Once.LinCore.VCode.Arm.Recursion.FoldFun.FF fmt ans bw {FS} U ncty wordOf ldConst fr Pv using (ansW)
+      ansW : MV E → MV (μt (Kone ⊕f G)) → ℕ → W
+      ansW = Once.LinCore.VCode.Arm.Recursion.FoldFun.FF.ansWI fmt ans bw {FS} U ncty wordOf ldConst fr Pv FI
+      module NRG = Once.LinCore.VCode.Arm.Recursion.NodeRun.NR.Gen fmt ans bw {FS} U ncty wordOf ldConst fr Pv fG ansW own g
+      module FG = Once.LinCore.VCode.Arm.Recursion.FoldFun.FF.Gen fmt ans bw {FS} U ncty wordOf ldConst fr Pv fG ansW own
 
       private
         tb : ∀ {b} → b ≡ true → Data.Bool.Base.T b
@@ -244,7 +249,7 @@ module B2 {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
 
       -- ★ child 0's call path's words: their preconditions, from the pointer at `x` and child 0's answer at `sym + a₀`
       module PreC (ci : Id) (fw : ℕ → W) (FA : List ℕ) (ss : Syms) (Rd : ℕ → Set) where
-        module Wd = SLM.Ld.Words true x wC 1 (i ∷ l ∷ []) g nils nodes TR.sym ci fw FA lok (λ {s} {x} {y₀} → oV {s} {x} {y₀}) ss [] Rd
+        module Wd = SLM.Ld.Words own x wC 1 (i ∷ l ∷ []) g nils nodes TR.sym ci fw FA lok (λ {s} {x} {y₀} → oV {s} {x} {y₀}) ss [] Rd
 
         private
           just-inj : ∀ {X : Set} {a b : X} → just a ≡ just b → a ≡ b

@@ -122,11 +122,9 @@ keyed (f-pair {G} {H} fg fh) i a (mpair x y) le =
         go (inj₂ (_ , u)) (inj₂ (l , _)) = apart u l refl
 
 -- ★ at a node: the layer's fields end at `a₀`
-module _ {Γ} (ds : Defs Γ) {E G} (pa : SrcPath) (alg : Tm Γ E (LF∙ (Kone ⊕f G) (Bt int)) (Bt int))
-         (fG : Flat G) (kids : (1 <ᵇ length (kidsOf G 0)) ≡ true) {z c : SV}
-         (nilS : normal ds alg (envOf E) (sv-inl sv-unit) ≡ just z)
-         (nodeS : normal ds alg (envOf E) (sv-inr (nodeIn (Bt int) G)) ≡ just c) (e : MV E) where
-  open Once.LinCore.VCode.Arm.Recursion.NodeVal.NV fmt ans bw ds pa alg fG kids nilS nodeS e using (nodeSyms; layer-i; layIn-n)
+module _ {E G} (fG : Flat G) (FI : Once.LinCore.VCode.Arm.Recursion.NodeVal.FoldI fmt ans bw fG E) (e : MV E) where
+  open Once.LinCore.VCode.Arm.Recursion.NodeVal.NVG fmt ans bw fG (Once.LinCore.VCode.Arm.Recursion.NodeVal.FoldI.ansF FI)
+    (Once.LinCore.VCode.Arm.Recursion.NodeVal.FoldI.cntF FI) e using (nodeSyms; layer-i; layIn-n)
 
   keyed-node : ∀ p n → Keyed (nodeSyms p n)
   keyed-node p n = keyed fG 0 (proj₂ (layIn G 0)) _

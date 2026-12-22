@@ -17,6 +17,9 @@ import Data.List.Properties
 open import Data.List.Membership.Propositional using (_∈_)
 open import Data.List.Relation.Unary.All using (All)
 import Data.List.Relation.Unary.All.Properties
+import Data.List.Relation.Unary.All
+import Data.Bool.Base
+import Data.Unit
 open import Data.Maybe.Base using (just)
 open import Data.Product.Base using (Σ; _×_; _,_; proj₁; proj₂)
 open import Relation.Nullary using (¬_)
@@ -43,6 +46,7 @@ open import Once.LinCore.VCode.Arm.Recursion.Cells fmt ans bw using (module TC)
 import Once.LinCore.VCode.Arm.Monoid.Loop
 import Once.LinCore.VCode.Arm.Recursion.Kids
 import Once.LinCore.VCode.Arm.Recursion.KidCells
+import Once.LinCore.VCode.Arm.Recursion.NodeVal
 import Once.LinCore.VCode.Arm.Monoid.Segment
 import Once.LinCore.VCode.Sim.FreeKeepsWords
 open import Once.LinCore.VCode.Syntax fmt using (module Step)
@@ -60,17 +64,14 @@ module NCs {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Un
   open Once.LinCore.VCode.Arm.Recursion.KidCells.KC fmt ans bw {FS} U ncty wordOf ldConst fr Pv using (cells-∷; cells-++; ser-++; cells-keep; cnt-tids)
   open Once.LinCore.VCode.Arm.Monoid.Segment.S fmt ans bw {FS} U ncty wordOf ldConst fr Pv using (freed-frm)
 
-  module _ {Γ′} (ds′ : Defs Γ′) {E G} (pa : SrcPath) (alg : Tm Γ′ E (LF∙ (Kone ⊕f G) (Bt int)) (Bt int))
-           (fG : Flat G) (kids : (1 <ᵇ length (kidsOf G 0)) ≡ true) {z c : SV}
-           (nilS : normal ds′ alg (envOf E) (sv-inl sv-unit) ≡ just z)
-           (nodeS : normal ds′ alg (envOf E) (sv-inr (nodeIn (Bt int) G)) ≡ just c)
-           (eE : MV E) (I : RecInv ds′ (Kone ⊕f G) alg) (g : CanonicalName)
+  -- (L1) over a fold (`FoldI`); the owned body's (its cells)
+  module _ {E G} (fG : Flat G) (FI : Once.LinCore.VCode.Arm.Recursion.NodeVal.FoldI fmt ans bw fG E) (eE : MV E) (own : Data.Bool.Base.Bool) (g : CanonicalName)
            (i l : ℕ) (k2 : kidsOf G 0 ≡ i ∷ l ∷ []) (p : MV (LF∙ G (μt (Kone ⊕f G)))) (n : ℕ) where
     open TC {FS} U ncty wordOf ldConst fr Pv fG using (tids)
 
     X₀ X₁ : List Id
-    X₀ = tids (proj₁ (Two.vn₀ ds′ pa alg fG kids nilS nodeS eE I g i l k2 p n))
-    X₁ = tids (proj₁ (Two.vn₁ ds′ pa alg fG kids nilS nodeS eE I g i l k2 p n))
+    X₀ = tids (proj₁ (Two.vn₀ fG FI eE own g i l k2 p n))
+    X₁ = tids (proj₁ (Two.vn₁ fG FI eE own g i l k2 p n))
 
     -- ★ the node's cell, child 0's, child 1's: each live and distinct, the three apart
     record Cells3 (k : ℕ) (al : AllocState {FS}) (θ : Id → ℕ) (ι : Id) : Set where
@@ -84,7 +85,7 @@ module NCs {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Un
 
     cells3 : ∀ {k al} θ ι → Cells k al (map (place θ) (tids (mmu ι (minr p)))) → Cells3 k al θ ι
     cells3 {k} {al} θ ι C =
-      let Cn = subst (λ L → Cells k al (map (place θ) L)) (Two.tids-two ds′ pa alg fG kids nilS nodeS eE I g i l k2 p n ι) C
+      let Cn = subst (λ L → Cells k al (map (place θ) L)) (Two.tids-two fG FI eE own g i l k2 p n ι) C
           (Cι , Cr , dι) = cells-∷ (place θ ι) (map (place θ) (X₀ ++ (X₁ ++ []))) Cn
           e++ = Data.List.Properties.map-++ (place θ) X₀ (X₁ ++ [])
           e1 = cong (map (place θ)) (Data.List.Properties.++-identityʳ X₁)
@@ -117,16 +118,68 @@ module NCs {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Un
 
     -- ★ child 1's value, kept across them (its counted ids its tids, apart from child 0's and the node's)
     vv1 : ∀ {k θ ι m₀ m₁ m ws} → Cells3 k (Mem.alloc m₀) θ ι
-        → VV (θ , LocState.heapMem (Mem.loc m₀) , Mem.alloc m₀) (proj₁ (Two.vn₁ ds′ pa alg fG kids nilS nodeS eE I g i l k2 p n)) ws
+        → VV (θ , LocState.heapMem (Mem.loc m₀) , Mem.alloc m₀) (proj₁ (Two.vn₁ fG FI eE own g i l k2 p n)) ws
         → Freed m₀ m₁ (map (place θ) X₀) → Freed m₁ m (place θ ι ∷ [])
-        → VV (θ , LocState.heapMem (Mem.loc m) , Mem.alloc m) (proj₁ (Two.vn₁ ds′ pa alg fG kids nilS nodeS eE I g i l k2 p n)) ws
+        → VV (θ , LocState.heapMem (Mem.loc m) , Mem.alloc m) (proj₁ (Two.vn₁ fG FI eE own g i l k2 p n)) ws
     vv1 {k} {θ} {ι} C3 vv f0 f1 =
       Once.LinCore.VCode.Sim.FreeKeepsWords.F.vv-frame fmt ans bw {FS} U wordOf (freed-frm f1) offι
         (Once.LinCore.VCode.Sim.FreeKeepsWords.F.vv-frame fmt ans bw {FS} U wordOf (freed-frm f0) off0 vv)
       where
-        off0 : ∀ i′ → 1 ≤ cnt (proj₁ (Two.vn₁ ds′ pa alg fG kids nilS nodeS eE I g i l k2 p n)) i′ → 1 ≤ θ i′ → All (λ b → ¬ θ i′ ≡ b) (serials (map (place θ) X₀))
+        off0 : ∀ i′ → 1 ≤ cnt (proj₁ (Two.vn₁ fG FI eE own g i l k2 p n)) i′ → 1 ≤ θ i′ → All (λ b → ¬ θ i′ ≡ b) (serials (map (place θ) X₀))
         off0 i′ c t = Data.List.Relation.Unary.All.tabulate
                         (λ mb q → Data.List.Relation.Unary.All.lookup (Data.List.Relation.Unary.All.lookup (Cells3.d₀₁ C3) mb) (ser-in θ (cnt-tids fG vv i′ c t)) (sym q))
-        offι : ∀ i′ → 1 ≤ cnt (proj₁ (Two.vn₁ ds′ pa alg fG kids nilS nodeS eE I g i l k2 p n)) i′ → 1 ≤ θ i′ → All (λ b → ¬ θ i′ ≡ b) (serials (place θ ι ∷ []))
+        offι : ∀ i′ → 1 ≤ cnt (proj₁ (Two.vn₁ fG FI eE own g i l k2 p n)) i′ → 1 ≤ θ i′ → All (λ b → ¬ θ i′ ≡ b) (serials (place θ ι ∷ []))
         offι i′ c t = (λ q → Data.List.Relation.Unary.All.lookup (Cells3.dι₁ C3) (ser-in θ (cnt-tids fG vv i′ c t)) (sym q))
                       Data.List.Relation.Unary.All.∷ Data.List.Relation.Unary.All.[]
+
+    ------------------------------------------------------------------
+    -- ★ (L1) in the mode: owned, the three cells apart; lent, nothing freed and nothing needed
+    ------------------------------------------------------------------
+
+    -- child 0's frees
+    frees0 : Data.Bool.Base.Bool → (Id → ℕ) → List Id
+    frees0 o θ = Data.Bool.Base.if o then map (place θ) X₀ else []
+
+    Cells3O : Data.Bool.Base.Bool → ℕ → AllocState {FS} → (Id → ℕ) → Id → Set
+    Cells3O o k al θ ι = Data.Bool.Base.if o then Cells3 k al θ ι else Data.Unit.⊤
+
+    cells3O : ∀ o {k al} θ ι → (Data.Bool.Base.if o then Cells k al (map (place θ) (tids (mmu ι (minr p)))) else Data.Unit.⊤)
+            → Cells3O o k al θ ι
+    cells3O Data.Bool.Base.true  θ ι C = cells3 θ ι C
+    cells3O Data.Bool.Base.false θ ι _ = Data.Unit.tt
+
+    -- the node's cell apart from child 0's frees
+    dι₀O : ∀ o {k al θ ι} → Cells3O o k al θ ι → All (λ b → ¬ θ ι ≡ b) (serials (frees0 o θ))
+    dι₀O Data.Bool.Base.true  C3 = Cells3.dι₀ C3
+    dι₀O Data.Bool.Base.false _  = Data.List.Relation.Unary.All.[]
+
+    -- the node's cell kept across child 0's frees (owned: the mid block frees it)
+    cιO : ∀ o {k θ ι m₀ m} → Cells3O o k (Mem.alloc m₀) θ ι → Freed m₀ m (frees0 o θ)
+        → Data.Bool.Base.if o then Cells k (Mem.alloc m) (place θ ι ∷ []) else Data.Unit.⊤
+    cιO Data.Bool.Base.true  C3 f = cells-keep f (Cells3.dι₀ C3 Data.List.Relation.Unary.All.∷ Data.List.Relation.Unary.All.[]) (Cells3.cι C3)
+    cιO Data.Bool.Base.false _  _ = Data.Unit.tt
+
+    -- child 0's cells
+    c₀O : ∀ o {k al θ ι} → Cells3O o k al θ ι → Data.Bool.Base.if o then Cells k al (map (place θ) X₀) else Data.Unit.⊤
+    c₀O Data.Bool.Base.true  C3 = Cells3.c₀ C3
+    c₀O Data.Bool.Base.false _  = Data.Unit.tt
+
+    -- the node's cell's free (owned: the mid block's)
+    freeι : Data.Bool.Base.Bool → (Id → ℕ) → Id → List Id
+    freeι o θ ι = Data.Bool.Base.if o then place θ ι ∷ [] else []
+
+    -- ★ child 1's cells, kept across child 0's frees and the node's cell's
+    keep1O : ∀ o {k θ ι m₀ m₁ m} → Cells3O o k (Mem.alloc m₀) θ ι → Freed m₀ m₁ (frees0 o θ) → Freed m₁ m (freeι o θ ι)
+           → Data.Bool.Base.if o then Cells k (Mem.alloc m) (map (place θ) X₁) else Data.Unit.⊤
+    keep1O Data.Bool.Base.true  C3 f0 f1 = keep1 C3 f0 f1
+    keep1O Data.Bool.Base.false _  _  _  = Data.Unit.tt
+
+    -- ★ child 1's value, kept across them
+    vv1O : ∀ o {k θ ι m₀ m₁ m ws} → Cells3O o k (Mem.alloc m₀) θ ι
+         → VV (θ , LocState.heapMem (Mem.loc m₀) , Mem.alloc m₀) (proj₁ (Two.vn₁ fG FI eE own g i l k2 p n)) ws
+         → Freed m₀ m₁ (frees0 o θ) → Freed m₁ m (freeι o θ ι)
+         → VV (θ , LocState.heapMem (Mem.loc m) , Mem.alloc m) (proj₁ (Two.vn₁ fG FI eE own g i l k2 p n)) ws
+    vv1O Data.Bool.Base.true  C3 vv f0 f1 = vv1 C3 vv f0 f1
+    vv1O Data.Bool.Base.false _  vv f0 f1 =
+      Once.LinCore.VCode.Sim.FreeKeepsWords.F.vv-frame fmt ans bw {FS} U wordOf (freed-frm f1) (λ _ _ _ → Data.List.Relation.Unary.All.[])
+        (Once.LinCore.VCode.Sim.FreeKeepsWords.F.vv-frame fmt ans bw {FS} U wordOf (freed-frm f0) (λ _ _ _ → Data.List.Relation.Unary.All.[]) vv)

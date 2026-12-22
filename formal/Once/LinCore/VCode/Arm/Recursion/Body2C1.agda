@@ -14,7 +14,7 @@
 open import Data.Nat.Base using (ℕ; zero; suc; _+_; _*_; _<_; _≤_; _⊔_)
 import Data.Nat
 import Data.Nat.Properties
-open import Data.Bool.Base using (Bool; true; false; if_then_else_)
+open import Data.Bool.Base using (Bool; true; false; if_then_else_; not)
 open import Data.List.Base using (List; []; _∷_; _++_; length; map)
 open import Data.List.Membership.Propositional using (_∈_)
 open import Data.Maybe.Base using (Maybe; just; nothing)
@@ -70,6 +70,7 @@ import Data.Unit
 open import Once.CCC.Machine.Flat using (module FlatMachine)
 
 import Once.LinCore.VCode.Arm.Recursion.Body2
+open import Once.LinCore.VCode.Arm.Recursion.NodeVal fmt ans bw using (FoldI; module FoldI)
 import Once.LinCore.VCode.Arm.Recursion.Body2J1
 import Data.List.Relation.Unary.All.Properties
 import Data.List.Relation.Unary.Any.Properties
@@ -93,13 +94,11 @@ module B2C1 {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ U
   open Once.LinCore.VCode.Arm.Recursion.BodyBase.BB fmt ans bw {FS} U ncty wordOf ldConst fr Pv using (freed-trans; gets-sets-rev; freshL-u)
 
 
-  module _ {G : LF} (fG : Flat G) {Γ′} (ds′ : Defs Γ′) {E : LTy} (pa : SrcPath) (alg : Tm Γ′ E (LF∙ (Kone ⊕f G) (Bt int)) (Bt int))
-           (I : RecInv ds′ (Kone ⊕f G) alg) (g : CanonicalName) (x i l : ℕ) (nils nodes : List SV) (lok : LitOK) (oV : OpC) where
-    module C = Once.LinCore.VCode.Arm.Recursion.Body2.B2.Code fmt ans bw {FS} U ncty wordOf ldConst fr Pv {G} fG ds′ pa alg I g x i l nils nodes lok (λ {s} {x} {y₀} → oV {s} {x} {y₀})
+  module _ {G : LF} (fG : Flat G) {E : LTy} (FI : FoldI fG E) (own : Bool) (g : CanonicalName) (x i l : ℕ) (nils nodes : List SV) (lok : LitOK) (oV : OpC) where
+    module C = Once.LinCore.VCode.Arm.Recursion.Body2.B2.Code fmt ans bw {FS} U ncty wordOf ldConst fr Pv {G} fG FI own g x i l nils nodes lok (λ {s} {x} {y₀} → oV {s} {x} {y₀})
     open C using (module N2; module TR; module CCm; bel-env; env-mid; env-held; gets-par; ltb-1; x<sym)
     open TC {FS} U ncty wordOf ldConst fr Pv fG using (tids; wC)
     open Lowering U ncty using (seqI; cellOff)
-    open Once.LinCore.VCode.Arm.Recursion.FoldFun.FF fmt ans bw {FS} U ncty wordOf ldConst fr Pv using (ansW)
 
     module _ (j₀ j₁ : N2.J) where
       open C.At j₀ j₁
@@ -114,7 +113,7 @@ module B2C1 {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ U
       cut1 = TR.cutsK true 1 (TR.b₀ + length rn₀) (proj₁ TR.split) []
 
       module _ (e₁ : N2.J₁ j₀ ≡ just j₁) where
-        module J = Once.LinCore.VCode.Arm.Recursion.Body2J1.B2J1.J1 fmt ans bw {FS} U ncty wordOf ldConst fr Pv fG ds′ pa alg I g x i l nils nodes lok
+        module J = Once.LinCore.VCode.Arm.Recursion.Body2J1.B2J1.J1 fmt ans bw {FS} U ncty wordOf ldConst fr Pv fG FI own g x i l nils nodes lok
                      (λ {s} {x} {y₀} → oV {s} {x} {y₀}) j₀ j₁ e₁
         open J using (V; t1)
         open JNM.JoinV V
@@ -129,11 +128,24 @@ module B2C1 {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ U
 
           -- the call block's code, as `ChildCall.callRun` runs it
           call1 : VCode ℕ → VCode ℕ
-          call1 = CCm.callC ds′ fG pa alg I g rn₀ false (TR.sym + l) x (cellOff wC l) c1 fs₁
+          call1 = CCm.callC fG C.ansW own g rn₀ (not own) (TR.sym + l) x (cellOff wC l) c1 fs₁
+
+          -- (L1) the child's word: owned, loaded already (before the node's free, `lastT`); lent, loaded here (`ldK`)
+          ldE : ∀ o (k : VCode ℕ) → (if o then k else TR.ldK l k) ≡ CCm.ldIf fG C.ansW own g (not o) (TR.sym + l) x (cellOff wC l) k
+          ldE true  k = refl
+          ldE false k = refl
 
           -- (the one place the block is compared with it)
           code3 : bodyAt 3 ≡ call1 rest1
-          code3 = refl
+          code3 = cong (TR.keeps rn₀) (ldE own _)
+
+          -- (the names past the load: the child's word's own aside)
+          eL : Env → W → Env
+          eL e cw = CCm.envL fG C.ansW own g (not own) e (TR.sym + l) cw
+
+          eL-miss : ∀ o (e : Env) cw k → ¬ (TR.sym + l ≡ k) → CCm.envL fG C.ansW own g o e (TR.sym + l) cw k ≡ e k
+          eL-miss true  e cw k ne = Once.LinCore.VCode.Sim.Names.N.set-miss fmt ans bw {FS} ldConst e (TR.sym + l) cw k (λ q → ne (sym q))
+          eL-miss false e cw k ne = refl
 
           c1-eq : c1 ≡ TR.sym + (TR.a₀ + 1)
           c1-eq = cong (TR.sym +_) (Data.Nat.Properties.+-identityʳ (TR.a₀ + 1))
@@ -144,36 +156,36 @@ module B2C1 {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ U
 
           -- ★ child 1 a node: the held names kept, its call, the held words popped, the cuts' words, to the join
           callRun1 : ∀ stF xw cw θ (eE : MV E) j q n avs hws (e : Env) m
-            → e x ≡ just xw → xw ≡ cellPtr ci → e (TR.sym + l) ≡ just cw → gets e rn₀ ≡ just hws
-            → GAtS ds′ fG pa alg I g true j q
+            → e x ≡ just xw → xw ≡ cellPtr ci → CCm.LdPre fG C.ansW own g e m (TR.sym + l) x (cellOff wC l) cw (not own) → gets e rn₀ ≡ just hws
+            → C.NRG.GAtS true j q
             → VV (θ , LocState.heapMem (Mem.loc m) , Mem.alloc m) (mmu {F = Kone ⊕f G} j (minr q)) (cw ∷ [])
-            → Cells wC (Mem.alloc m) (map (place θ) (tids (mmu {F = Kone ⊕f G} j (minr q))))
+            → C.FG.CellsO m θ (mmu {F = Kone ⊕f G} j (minr q))
             → LocState.halted (Mem.loc m) ≡ false
             → (∀ {j′} → j′ ∈ FA → ⊥)
             → (∀ {k b h} → (k , (b , h)) ∈ ss → Rd k → (k Data.Nat.<ᵇ TR.a₀) ≡ true → ⊥)
             → (∀ {k} → Rd k → (k Data.Nat.<ᵇ TR.a₀) ≡ false → (k Data.Nat.<ᵇ TR.b₀) ≡ true → k ≡ TR.a₀ + 1)
-            → (∀ {b h} → (TR.a₀ + 1 , (b , h)) ∈ ss → wordOf h ≡ ansW ds′ fG pa alg I eE (mmu j (minr q)) n)
+            → (∀ {b h} → (TR.a₀ + 1 , (b , h)) ∈ ss → wordOf h ≡ C.ansW eE (mmu j (minr q)) n)
             → (∀ {k b h n₀} → (k , (b , h)) ∈ ss → Rd k → (k Data.Nat.<ᵇ TR.a₀) ≡ false → (k Data.Nat.<ᵇ TR.b₀) ≡ false
                 → TR.heldAt rn₀ (k Data.Nat.∸ TR.b₀) ≡ just n₀ → e n₀ ≡ just (wordOf h))
             → TR.sym + TR.b₀ ≤ fr₁
             → Mts ss (map TR.fieldsLast (proj₂ cut1)) avs → All (λ e → plainE e ≡ true) (map TR.fieldsLast (proj₂ cut1))
             → All (λ e → ∀ {k} → k ∈ Lowering.readsF U ncty e [] → Rd k) (map TR.fieldsLast (proj₂ cut1))
             → movOK t1 cN ≡ true → length t1 ≡ length cN → ¬ (x ∈ t1)
-            → AtJ (vstate frF blF (call1 rest1) e m stF) (bodyAt 5) stF xw m (map (place θ) (tids (mmu {F = Kone ⊕f G} j (minr q)))) t1 avs
+            → AtJ (vstate frF blF (call1 rest1) e m stF) (bodyAt 5) stF xw m (C.FG.frees θ (mmu {F = Kone ⊕f G} j (minr q))) t1 avs
           callRun1 stF xw cw θ eE j q n avs hws e m ex xp ek eg ih vv C h noFA noF rd1 kidA heldW sb ds pes res ok lt xt = record
             { N = CCm.CallOut.N CO + NK ; e′ = AfterOut1.e′ AO ; m′ = AfterOut1.m′ AO ; run = RUN ; tr = TRR ; ptr = AfterOut1.ptr AO
             ; ws = AfterOut1.ws AO ; get = AfterOut1.get AO ; vals = AfterOut1.vals AO ; fd = FD ; sk = SKK }
             where
               open Once.LinCore.VCode.Sim.Names.N fmt ans bw {FS} ldConst using (set-hit; set-miss; sets-miss; gets-len)
-              is₀ = map (place θ) (tids (mmu {F = Kone ⊕f G} j (minr q)))
-              aw = ansW ds′ fG pa alg I eE (mmu j (minr q)) n
+              is₀ = C.FG.frees θ (mmu {F = Kone ⊕f G} j (minr q))
+              aw = C.ansW eE (mmu j (minr q)) n
               σ0 = vstate frF blF (call1 rest1) e m stF
               lf : length fs₁ ≡ length rn₀
               lf = trans (Data.List.Properties.length-map (λ j′ → fr₁ + j′) (Data.List.Base.upTo (length rn₀))) (Data.List.Properties.length-upTo (length rn₀))
-              CO : CCm.CallOut ds′ fG pa alg I g frF blF rest1 stF e m rn₀ hws fs₁ false (TR.sym + l) x (cellOff wC l) c1 cw θ eE j q n
-              CO = CCm.callRun ds′ fG pa alg I g frF blF rest1 stF e m rn₀ hws fs₁ false (TR.sym + l) x (cellOff wC l) c1 cw θ eE j q n
-                     eg lf (CCm.by-env ek) ih vv C h
-              e₁′ = set e c1 aw
+              CO : CCm.CallOut fG C.ansW own g frF blF rest1 stF e m rn₀ hws fs₁ (not own) (TR.sym + l) x (cellOff wC l) c1 cw θ eE j q n
+              CO = CCm.callRun fG C.ansW own g frF blF rest1 stF e m rn₀ hws fs₁ (not own) (TR.sym + l) x (cellOff wC l) c1 cw θ eE j q n
+                     eg lf ek ih vv C h
+              e₁′ = set (eL e cw) c1 aw
               e₂ = Step.sets {FS} {ℕ} Data.Nat._≟_ ldConst e₁′ (Data.List.Base.reverse fs₁) (Data.List.Base.reverse hws)
               m₂ = CCm.CallOut.m′ CO
               h₂ : LocState.halted (Mem.loc m₂) ≡ false
@@ -196,9 +208,10 @@ module B2C1 {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ U
               c1<fr = subst (_< fr₁) (sym c1-eq)
                         (Data.Nat.Properties.<-≤-trans (Data.Nat.Properties.+-monoʳ-< TR.sym (Data.Nat.Properties.+-monoʳ-< TR.a₀ (Data.Nat.Base.s≤s (Data.Nat.Base.s≤s Data.Nat.Base.z≤n)))) sb)
               ptr₂ : e₂ x ≡ just xw
-              ptr₂ = trans (low x x<fr) (trans (set-miss e c1 aw x (λ q′ → Data.Nat.Properties.<-irrefl q′ (subst (x <_) (sym c1-eq) (x<sym (TR.a₀ + 1))))) ex)
+              ptr₂ = trans (low x x<fr) (trans (set-miss (eL e cw) c1 aw x (λ q′ → Data.Nat.Properties.<-irrefl q′ (subst (x <_) (sym c1-eq) (x<sym (TR.a₀ + 1)))))
+                       (trans (eL-miss (not own) e cw x (λ q′ → Data.Nat.Properties.<-irrefl (sym q′) (x<sym l))) ex))
               kid₂ : e₂ c1 ≡ just aw
-              kid₂ = trans (low c1 c1<fr) (set-hit e c1 aw)
+              kid₂ = trans (low c1 c1<fr) (set-hit (eL e cw) c1 aw)
               fsG : gets e₂ fs₁ ≡ just hws
               fsG = gets-sets-rev e₁′ fs₁ hws (freshL-u fr₁ (length rn₀)) (trans lf (sym (gets-len e rn₀ eg)))
               symN : ∀ {k b h′ n′} → (k , (b , h′)) ∈ ss → Rd k → (k Data.Nat.<ᵇ TR.a₀) ≡ false → TR.env TR.sym fs₁ k ≡ just n′

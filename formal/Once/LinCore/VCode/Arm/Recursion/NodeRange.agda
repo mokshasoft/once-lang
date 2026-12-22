@@ -50,6 +50,7 @@ open import Data.Sum.Base using (inj₁; inj₂)
 import Data.Sum.Base
 import Data.Nat.Base
 import Once.LinCore.VCode.Arm.Recursion.NodeVal
+open import Once.LinCore.VCode.Arm.Recursion.NodeVal fmt ans bw using (FoldI; module FoldI)
 open import Once.LinCore.VCode.Arm.Recursion.Worded fmt ans bw using (Worded)
 
 -- a base word's
@@ -79,15 +80,10 @@ nth-∈ : ∀ {X : Set} (xs : List X) {j a} → nth xs j ≡ just a → a ∈ xs
 nth-∈ (x ∷ xs) {Data.Nat.Base.zero}  refl = here refl
 nth-∈ (x ∷ xs) {Data.Nat.Base.suc j} q    = there (nth-∈ xs q)
 
-module NRg {Γ} (ds : Defs Γ) {E G} (pa : SrcPath) (alg : Tm Γ E (LF∙ (Kone ⊕f G) (Bt int)) (Bt int))
-           (fG : Flat G) (kids : (1 <ᵇ length (kidsOf G 0)) ≡ true) {z c : SV}
-           (nilS : normal ds alg (envOf E) (sv-inl sv-unit) ≡ just z)
-           (nodeS : normal ds alg (envOf E) (sv-inr (nodeIn (Bt int) G)) ≡ just c)
-           (e : MV E) (rz : rngE z ≡ true) (rc : rngE c ≡ true) where
-  module NVm = Once.LinCore.VCode.Arm.Recursion.NodeVal.NV fmt ans bw ds pa alg fG kids nilS nodeS e
+module NRg {E G} (fG : Flat G) (FI : FoldI fG E) (e : MV E) (rz : rngE (FoldI.z FI) ≡ true) (rc : rngE (FoldI.c FI) ≡ true) where
+  open FoldI FI using (ansF; cntF; nil-mtI; node-mtI)
+  module NVm = Once.LinCore.VCode.Arm.Recursion.NodeVal.NVG fmt ans bw fG ansF cntF e
   open NVm using (kidsN; nodeSyms; ls-in; LS; ls-field; ls-kid)
-  open Once.LinCore.VCode.Arm.Recursion.NodeVal.NVO fmt ans bw ds pa alg fG kids nilS nodeS e using (node-mt)
-  open Induction ds pa alg fG kids w-bt nilS nodeS e using (fold)
   open SlotsOf {G} using (T; Slot; sb; sk; slots)
 
   -- a worded payload's fields
@@ -101,17 +97,17 @@ module NRg {Γ} (ds : Defs Γ) {E G} (pa : SrcPath) (alg : Tm Γ E (LF∙ (Kone 
 
   -- ★ a worded tree's answers are words
   mutual
-    ans-rv : ∀ (v : MV T) n → Worded v → InR (er (RecOut.w (fold v n)))
+    ans-rv : ∀ (v : MV T) n → Worded v → InR (er (ansF e v n))
     ans-rv (mmu i (minl mone)) n w =
-      rv-er _ (proj₁ (F0.rng-of (σS []) (nil-mt ds pa alg (rinv (layered fG kids) w-bt nilS nodeS) e i n) (rs-of [] (λ ())) rz))
+      rv-er _ (proj₁ (F0.rng-of (σS []) (nil-mtI e i n) (rs-of [] (λ ())) rz))
     ans-rv (mmu i (minr p)) n w =
-      rv-er _ (proj₁ (F0.rng-of (σS (nodeSyms p n)) (node-mt i p n) (rs-of (nodeSyms p n) (λ m → sym-w p n w (ls-in fG 0 _ p n m))) rc))
+      rv-er _ (proj₁ (F0.rng-of (σS (nodeSyms p n)) (node-mtI e i p n) (rs-of (nodeSyms p n) (λ m → sym-w p n w (ls-in fG 0 _ p n m))) rc))
 
     sym-w : ∀ p n → Worded p → ∀ {k bh} → LS fG 0 (proj₂ (layIn G 0)) p n k bh → Worded (mbase (proj₂ bh))
     sym-w p n w (ls-field j h _ nj) = slot-w fG p w (nth-∈ (slots fG p) nj)
     sym-w p n w (ls-kid cn v nc _ nk) = kids-rv fG p n w (nth-∈ (kidsN fG p n) nk)
 
-    kids-rv : ∀ {H} (fH : Flat H) (x : MV (LF∙ H T)) n → Worded x → ∀ {v nc} → (v , nc) ∈ kidsN fH x n → InR (er (RecOut.w (fold v nc)))
+    kids-rv : ∀ {H} (fH : Flat H) (x : MV (LF∙ H T)) n → Worded x → ∀ {v nc} → (v , nc) ∈ kidsN fH x n → InR (er (ansF e v nc))
     kids-rv f-id x n w (here refl) = ans-rv x n w
     kids-rv f-one x n w ()
     kids-rv f-b x n w ()

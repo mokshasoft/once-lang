@@ -66,7 +66,9 @@ module CC {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
   open Once.LinCore.VCode.Sim.Words.VRelW fmt ans bw {FS} U wordOf using (VV; place)
   open Once.LinCore.VCode.Trace.Residue.VR fmt {FS} ldConst fr Pv using (Tr; tr-0; tr-step; tr-+; steps-+)
   open Once.LinCore.VCode.Arm.Recursion.Push.PP fmt ans bw {FS} U ncty wordOf ldConst fr Pv
-  open Once.LinCore.VCode.Arm.Recursion.NodeRun.NR fmt ans bw {FS} U ncty wordOf ldConst fr Pv using (SK; cur; GAtS)
+  open Once.LinCore.VCode.Arm.Recursion.NodeRun.NR fmt ans bw {FS} U ncty wordOf ldConst fr Pv using (SK; cur)
+  module NRm = Once.LinCore.VCode.Arm.Recursion.NodeRun.NR fmt ans bw {FS} U ncty wordOf ldConst fr Pv
+  module FFm = Once.LinCore.VCode.Arm.Recursion.FoldFun.FF fmt ans bw {FS} U ncty wordOf ldConst fr Pv
   open FrameSemantics FS using (Frame; _≺_; ≺-trans; ≺-irrefl; shift-frame; shift-≺)
   open FlatMachine {FS} using (enter-frame)
 
@@ -115,10 +117,11 @@ module CC {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
   up-not c zero    f nf lt = nf lt
   up-not c (suc n) f nf lt = nf (≺-trans lt (up-≺ c 0 (suc n) (s≤s z≤n)))
 
-  module _ {Γ′} (ds′ : Defs Γ′) {G E} (fG : Flat G) (pa : SrcPath) (alg : Tm Γ′ E (LF∙ (Kone ⊕f G) (Bt int)) (Bt int))
-           (I : RecInv ds′ (Kone ⊕f G) alg) (g : CanonicalName) where
+  -- (L1) generic in the fold's answer word (`ansW`) and the mode (`own`: the child's cells freed, else nothing)
+  module _ {G E} (fG : Flat G) (ansW : MV E → MV (μt (Kone ⊕f G)) → ℕ → W) (own : Bool) (g : CanonicalName) where
     open TC {FS} U ncty wordOf ldConst fr Pv fG using (tids; wC)
-    open Once.LinCore.VCode.Arm.Recursion.FoldFun.FF fmt ans bw {FS} U ncty wordOf ldConst fr Pv using (ansW)
+    open FFm.Gen fG ansW own using (frees; CellsO)
+    module NRG = NRm.Gen fG ansW own g
 
     -- the child's word loaded first (child 0), or loaded already (the last child, owned: before the node's free)
     ldIf : Bool → ℕ → ℕ → ℕ → VCode ℕ → VCode ℕ
@@ -143,8 +146,8 @@ module CC {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
         N   : ℕ
         m′  : Mem
         run : stepsS Pv N (vstate frm bl (callC hs pl a xp o c₁ fs rest) e m st)
-              ≡ vstate frm bl rest (sets (set (envL pl e a cw) c₁ (ansW ds′ fG pa alg I eE (mmu j (minr q)) n)) (reverse fs) (reverse hws)) m′ st
-        fd  : Freed m m′ (map (place θ) (tids (mmu j (minr q))))
+              ≡ vstate frm bl rest (sets (set (envL pl e a cw) c₁ (ansW eE (mmu j (minr q)) n)) (reverse fs) (reverse hws)) m′ st
+        fd  : Freed m m′ (frees θ (mmu j (minr q)))
         sk  : SK (cur m) m m′
         tr  : Tr N (vstate frm bl (callC hs pl a xp o c₁ fs rest) e m st)
 
@@ -181,14 +184,14 @@ module CC {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
 
     callRun : ∀ frm bl rest st (e : Env) m hs hws fs pl a xp o c₁ cw θ (eE : MV E) j q n
             → gets e hs ≡ just hws → length fs ≡ length hs → LdPre e m a xp o cw pl
-            → GAtS ds′ fG pa alg I g true j q
+            → NRG.GAtS true j q
             → VV (θ , LocState.heapMem (Mem.loc m) , Mem.alloc m) (mmu {F = Kone ⊕f G} j (minr q)) (cw ∷ [])
-            → Cells wC (Mem.alloc m) (map (place θ) (tids (mmu j (minr q))))
+            → CellsO m θ (mmu j (minr q))
             → LocState.halted (Mem.loc m) ≡ false
             → CallOut frm bl rest st e m hs hws fs pl a xp o c₁ cw θ eE j q n
     callRun frm bl rest st e m hs hws fs pl a xp o c₁ cw θ eE j q n eg lf lp ih vv C h =
       case ih frm bl C3 st eL m₂ a c₁ cw θ eE n (envL-a pl e m a xp o cw lp)
-              (vv-same (λ l → Same.s-heap smp l) (sa-stk S₂) vv) (cells-same (sa-stk S₂) C) (Stk.hlt S₂) of λ where
+              (vv-same (λ l → Same.s-heap smp l) (sa-stk S₂) vv) (FFm.if-map own (cells-same (sa-stk S₂)) C) (Stk.hlt S₂) of λ where
         (N₃ , m₃ , RUN₃ , FD , T₃ , SK₃) →
           let S₃ = stk-mid (Freed.f-M FD) S₂ (Freed.f-al FD) SK₃ (Freed.f-hlt FD)
               PO = pops-run frm bl rest st (set eL c₁ aw) (reverse fs) (reverse hws) [] m₃ lr
@@ -220,7 +223,7 @@ module CC {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
         a₀ = Mem.alloc m
         c  = AllocState.current-frame a₀
         Lf = length (reverse fs)
-        aw = ansW ds′ fG pa alg I eE (mmu j (minr q)) n
+        aw = ansW eE (mmu j (minr q)) n
         eL = envL pl e a cw
         C3 = popsC (reverse fs) rest
         C2 = vcallt g (a ∷ []) (c₁ ∷ []) ⨾ C3
