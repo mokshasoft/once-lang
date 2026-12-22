@@ -38,6 +38,9 @@ open import Once.SourcePath using (SrcPath)
 open import Once.LinCore.Image.Machine fmt bw using (Key; kfold; kbfold; bsig)
 open import Once.LinCore.Image.Universe fmt bw using (AKey; allK; univ; module ProgramW)
 open import Once.LinCore.Core.Values fmt bw using (MV; mbase; wsz)
+open import Once.LinCore.Events.Semantics fmt ans bw using (cnt)
+open import Once.LinCore.Image.Configurations fmt bw using (see)
+open import Once.LinCore.VCode.Arm.Walk.Step fmt ans bw using (WalkOut; module WalkOut)
 open import Once.LinCore.VCode.Syntax fmt using (VFun; VIns; module Machine)
 open import Once.LinCore.Lower fmt bw using (nameA; idx)
 open import Once.LinCore.VCode.Compile.Lower fmt bw using (module Lowering)
@@ -63,7 +66,7 @@ module CV {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   open Once.LinCore.VCode.Arm.Walk.CoverFacts.CF fmt ans bw {FS} U ncty ldConst using (CovO; module CovO; CovK; cov-f; cov-b)
   open Once.LinCore.VCode.Sim.Step.WalkSite.WS fmt ans bw {FS} ds f ldConst fr wordOf Pv using (walk-call; walk-callB)
   open Once.LinCore.VCode.Sim.Step.CallPoint.SC fmt ans bw {FS} ds f ldConst fr wordOf using (ow-int)
-  open Once.LinCore.VCode.Sim.Base.AccSite.SA fmt ans bw {FS} ds f ldConst fr wordOf Pv using (SiteOwed)
+  open Once.LinCore.VCode.Sim.Base.AccSite.SA fmt ans bw {FS} ds f ldConst fr wordOf Pv using (SiteOwed; call-kept)
 
   ------------------------------------------------------------------------
   -- ★★ what a covered key owes, proved
@@ -75,14 +78,18 @@ module CV {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
     open Owned lok (λ {s} {x} {y₀} → oV {s} {x} {y₀}) fPa using (walkFnRun)
     open Lent lok (λ {s} {x} {y₀} → oV {s} {x} {y₀}) fPa using (walkFnRunB)
 
+    -- an `Int` holds no cell
+    c0i : ∀ (w : MV (Bt int)) i → cnt w i ≡ 0
+    c0i (mbase x) i = refl
+
     siteOwed : ∀ {Γ′} {ds′ : Defs Γ′} {F E g B R} {pa : SrcPath} {alg : Tm Γ′ E (LF∙ F (Fn many g B R)) (Fn many g B R)}
              → (bsig (just E) (μt F) (Fn many g B R) , kfold {at = pa} ds′ F alg) ∈ allK U
              → is-just (accFn₀ (kfold {at = pa} ds′ F alg)) ≡ true
              → CovK (kfold {at = pa} ds′ F alg) → SiteOwed ds′ pa owns alg
     siteOwed {alg = alg} p ej (cov-f C) = record
-      { o-c0   = λ { (mbase x) i → refl }
-      ; o-run  = orunF (CovO.R C)
-      ; o-call = λ V inv inj _ → walk-call ow-int (orunF (CovO.R C)) (λ p′ → walkFnRun p′ C) ej V inv inj }
+      { o-run  = orunF (CovO.R C)
+      ; o-call = λ {es = es} {v = v} {a = a} {n = n} V inv inj _ → call-kept V inv inj (c0i (WalkOut.w (orunF (CovO.R C) (see es) v a n)))
+                   (walk-call ow-int (orunF (CovO.R C)) (λ p′ → walkFnRun p′ C) ej V inv inj) }
 
     siteOwedB : ∀ {Γ′} {ds′ : Defs Γ′} {F E g B R} {pa : SrcPath} {p : lentOn ≡ true}
                   {alg : Tm Γ′ (LF∙ F (μt F) ⊗t E) (LF∙ (shapeF F) (Fn many g B R)) (Fn many g B R)}
@@ -90,6 +97,6 @@ module CV {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
               → is-just (accFn₀ (kbfold {at = pa} ds′ F p alg)) ≡ true
               → CovK (kbfold {at = pa} ds′ F p alg) → SiteOwed ds′ pa (borrows p) alg
     siteOwedB {alg = alg} q ej (cov-b C) = record
-      { o-c0   = λ { (mbase x) i → refl }
-      ; o-run  = orunB (CovO.R C)
-      ; o-call = λ V inv inj _ → walk-callB ow-int (orunB (CovO.R C)) (λ q′ → walkFnRunB q′ C) ej V inv inj }
+      { o-run  = orunB (CovO.R C)
+      ; o-call = λ {es = es} {v = v} {a = a} {n = n} V inv inj _ → call-kept V inv inj (c0i (WalkOut.w (orunB (CovO.R C) (see es) v a n)))
+                   (walk-callB ow-int (orunB (CovO.R C)) (λ q′ → walkFnRunB q′ C) ej V inv inj) }

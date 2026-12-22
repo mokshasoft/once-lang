@@ -89,28 +89,27 @@ module WS {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   open Step {FS} {ℕ} Data.Nat._≟_ ldConst using (Mem; module Mem)
   open Machine {FS} {ℕ} Data.Nat._≟_ ldConst fr using (VState; module VState; stepsS)
   open Once.LinCore.VCode.Trace.Residue.VR fmt {FS} ldConst fr Pv using (Tr)
-  open Once.LinCore.VCode.Arm.Recursion.Step.RS fmt ans bw {FS} ds f ldConst fr wordOf Pv using (RecStep; rec-stepK)
+  open Once.LinCore.VCode.Arm.Recursion.Step.RS fmt ans bw {FS} ds f ldConst fr wordOf Pv using (RecStep; rec-stepG)
 
-  -- ★★ THE SITE, A STEP: the image's path the core's run's (`simI`), the machine's call to the site's end at its value
+  -- ★★ THE SITE, A STEP: the image's path the core's run's (`simI`), the machine's call to the site's end at its value,
+  -- at a placement of its own (plan 0.159 arm 4: a list built or relinked)
   walk-step : ∀ {Γ′} {ds′ : Defs Γ′} {F E E′ I g B R Es S U′} {pa : SrcPath} {h : Hold F E E′ I}
                 {alg : Tm Γ′ (algE h) (LF∙ (algF h) (Fn many g B R)) (Fn many g B R)}
                 {c : Codeᴵ (E′ ∷ Es ∣ R ∷ S) U′} {r : Ret U′ T₀}
-                {es : Slots (E′ ∷ Es)} {v : MV I} {a : MV B} {os : Stk S} {n σ hh}
+                {es : Slots (E′ ∷ Es)} {v : MV I} {a : MV B} {os : Stk S} {n σ}
                 {sh′ U″} {c′ : Codeᴵ sh′ U″} {r′ : Ret U″ T₀} {m′ n′ t}
-            → (V : VRelated (compᴵ ds′ (site pa h alg) c) r (es ∥ mpair v a ∷ˢ os) n σ)
-            → InvH (es ∥ (mpair v a ∷ˢ os)) r n hh → Inj (VRelated.v-θ V) hh
             → CIn (compᴵ ds′ (site pa h alg) c) → (c ≡ halted → ⊥)
             → StepI (compᴵ ds′ (site pa h alg) c) r (es ∥ mpair v a ∷ˢ os) n t c′ r′ m′ n′
-            → (∀ (x : MV R) i → cnt x i ≡ 0)
             → (wo : WalkOut ds′ pa h alg (see es) v a n)
             → (∀ n″ → Σ ℕ λ N → Σ VState λ σ′ → stepsS Pv N σ ≡ σ′
-                    × Σ (VRelated c r (es ∥ WalkOut.w wo ∷ˢ os) n″ σ′) (λ W → VRelated.v-θ W ≡ VRelated.v-θ V)
+                    × Σ (VRelated c r (es ∥ WalkOut.w wo ∷ˢ os) n″ σ′)
+                        (λ W → ∀ {h″} → InvH (es ∥ (WalkOut.w wo ∷ˢ os)) r n″ h″ → Inj (VRelated.v-θ W) h″)
                     × LocState.ev-log (Mem.loc (VState.vmem σ′)) ≡ LocState.ev-log (Mem.loc (VState.vmem σ))
                     × FrameKeep σ σ′
                     × Tr N σ)
             → RecStep c r es os c′ r′ m′ n′ t σ
-  walk-step {ds′ = ds′} {pa = pa} {h = h} {alg = alg} {c = c} {r = r} {es = es} {os = os} V inv inj C nh st c0 wo lc =
-    rec-stepK V inv inj C nh (site-clen ds′ pa h alg c) st (WalkOut.w wo) (WalkOut.n′ wo) (c0 (WalkOut.w wo)) (OutI.steps P)
+  walk-step {ds′ = ds′} {pa = pa} {h = h} {alg = alg} {c = c} {r = r} {es = es} {os = os} C nh st wo lc =
+    rec-stepG C nh (site-clen ds′ pa h alg c) st (WalkOut.w wo) (WalkOut.n′ wo) (OutI.steps P)
       (trans (ios-weave (OutI.woven P)) (trans (ios-erase (WalkOut.t wo)) (WalkOut.nio wo))) (trans (OutI.lp P) (WalkOut.r0 wo))
       (lc (WalkOut.n′ wo))
     where P = simI (WalkOut.run wo) (WalkOut.pl wo) (ctx es refl os c r)
