@@ -30,30 +30,40 @@ open import Once.LinCore.CoreOpt.Rewrite fmt using (kωᶜ)
 open import Once.LinCore.CoreOpt.Laws fmt ans using (lg-coh; KT)
 open import Once.LinCore.CoreOpt.KnownTag fmt using (kt)
 open import Once.LinCore.CoreOpt.KnownTagLaws fmt ans using (kt-sound)
-open import Once.LinCore.CoreOpt.KnownClosure fmt using (Kc; kc-c; kc-l; kc-loop; Pos; here; Fd; fd-k; fd-f; fd-g; fd-l; fd-r; fd-b; fdX; fdRest; fdBody; fdOne; enTm)
+open import Once.LinCore.CoreOpt.KnownClosure fmt using (Kc; kc-c; kc-l; kc-loop; kc-loopE; kcOne?; bodyTm; Pos; here; Fd; fd-k; fd-f; fd-g; fd-l; fd-r; fd-b; fdX; fdRest; fdBody; fdOne?; enTm)
+open import Once.LinCore.CoreOpt.MaybeLaws fmt using (OkM; ok-map)
 open import Once.LinCore.CoreOpt.KnownClosureLaws fmt ans using (fnD; putF; fd-sound; fd-call; module Found)
 open import Once.LinCore.CoreOpt.ExpMap fmt
 
 module _ {Γ : Cx} (ρ : Env Γ) where
 
   -- the found closure's call, as a term at its level, is the same call as a body at none
-  one-call : ∀ {E S T g A B} {q : Tm Γ E S T} {π : Pos T (Fn many g A B)} (d : Fd q π) e z a
-           → Lᶜ ρ (fdBody d) e (z , a) ≈ Lᶜ ρ (fdOne d) tt (z , a)
-  one-call (fd-k (kc-c b₀ γ)) e z a = ≈-refl
-  one-call (fd-k (kc-l t γ)) e z a  = >>=-cong (>>=-cong ≈-refl (λ { (u , v) → ≈-refl })) (λ { (u , v) → ≈-refl })
-  one-call (fd-k (kc-loop c b)) e z a = ≈-refl
-  one-call (fd-f d g) e z a         = one-call d e z a
-  one-call (fd-g p d) e z a         = one-call d e z a
-  one-call (fd-l d g) e z a         = one-call d e z a
-  one-call (fd-r f d) e z a         = one-call d e z a
-  one-call (fd-b d) e z a           = one-call d tt z a
+  -- (when it has one: a lent fold's call reads its environment, `kc-loopE`)
+  OneCall : ∀ {E X g A B} → Tm Γ E (X ⊗t A) B → LTm Γ (X ⊗t A) B → Set
+  OneCall {E} {X} {A = A} c b = ∀ (e : ⟦ E ⟧) (z : ⟦ X ⟧) (a : ⟦ A ⟧) → Lᶜ ρ c e (z , a) ≈ Lᶜ ρ b tt (z , a)
+
+  one-callK : ∀ {E X g A B} {c : Tm Γ E X (Fn many g A B)} (k : Kc c) → OkM (OneCall {g = g} (bodyTm k)) (kcOne? k)
+  one-callK (kc-c b₀ γ)    = λ e z a → ≈-refl
+  one-callK (kc-l t γ)     = λ e z a → >>=-cong (>>=-cong ≈-refl (λ { (u , v) → ≈-refl })) (λ { (u , v) → ≈-refl })
+  one-callK (kc-loop c b)  = λ e z a → ≈-refl
+  one-callK (kc-loopE c b) = tt
+
+  one-call : ∀ {E S T g A B} {q : Tm Γ E S T} {π : Pos T (Fn many g A B)} (d : Fd q π) → OkM (OneCall {g = g} (fdBody d)) (fdOne? d)
+  one-call (fd-k k)   = one-callK k
+  one-call (fd-f d g) = one-call d
+  one-call (fd-g p d) = one-call d
+  one-call (fd-l d g) = one-call d
+  one-call (fd-r f d) = one-call d
+  one-call (fd-b d)   = ok-map (fdOne? d) (one-call d) (λ b h e z a → h tt z a)
 
   -- ★ the operand computes the found closure, whose calls are that body on what is left of the operand
-  fd-K : ∀ {E S g A B} {q : Tm Γ E S (Fn many g A B)} (d : Fd q here) → Found.FOk ρ d → ∀ e x
-       → Lᶜ ρ q e x ≈[ KT ρ (kωᶜ {g = g} (fdOne d)) ] Lᶜ ρ (enTm (fdRest d)) e x
-  fd-K {g = g} {A} {B} d o e x =
+  FdK : ∀ {E S g A B} {q : Tm Γ E S (Fn many g A B)} (d : Fd q here) → LTm Γ (fdX d ⊗t A) B → Set
+  FdK {g = g} {q = q} d b = ∀ e x → Lᶜ ρ q e x ≈[ KT ρ (kωᶜ {g = g} b) ] Lᶜ ρ (enTm (fdRest d)) e x
+
+  fd-K : ∀ {E S g A B} {q : Tm Γ E S (Fn many g A B)} (d : Fd q here) → Found.FOk ρ d → OkM (FdK d) (fdOne? d)
+  fd-K {g = g} {A} {B} d o = ok-map (fdOne? d) (one-call d) λ b oc e x →
     ≈-≈R (fd-sound ρ d o e x)
-      (fmap-R (putF ρ {Fn many g A B} {Fn many g A B} (fdX d) here (fnD ρ d o e)) (Lᶜ ρ (enTm (fdRest d)) e x) (λ z a → ≈-trans (fd-call ρ d o e z a) (one-call d e z a)))
+      (fmap-R (putF ρ {Fn many g A B} {Fn many g A B} (fdX d) here (fnD ρ d o e)) (Lᶜ ρ (enTm (fdRest d)) e x) (λ z a → ≈-trans (fd-call ρ d o e z a) (oc e z a)))
 
   private
     -- a pair whose left half is a value, then a continuation
