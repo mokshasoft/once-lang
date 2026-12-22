@@ -33156,3 +33156,50 @@ stated without the block.
 
 Checks: make agda on NodeStep (29 s) and OwedArmLands (cone: OF, Instance, NodeStep; 54 s), rc=0. No codegen change;
 no Spec change.
+
+### D889 — A1: the node body's code facts DECIDED per program; `node-facts-owed` only where the decision says no
+
+**Deciders.** Each stage's gates now have a Bool and its soundness, next to the record:
+- `Body2S0C.gates0?`/`gates0-ok`, `Body2S0N.gatesN?`/`gatesN-ok`, `Body2Mid.gatesM?`/`gatesM-ok`;
+- `Body2S1C.gates1?`/`gates1-ok`, `Body2S1N.gatesN1?`/`gatesN1-ok`, `Body2Ret.gatesR?`/`gatesR-ok`;
+- `Body2Node.gates2?`/`gates2-ok` for the six together, plus `aEq` and the three `rngL`s;
+- `NodeStep.NSt.facts?`/`facts-ok` for the gates and the answer at one name (`one?`).
+
+They are built from the shared helpers in the new module `Arm/Recursion/Decide`:
+- `neq?`, `≤ᵇ`, `allB`, `notIn?`, `one?`;
+- `rdAll` with `rd-ok`: every symbol a list's expressions read passes a test, which decides the `Rd*` premises.
+
+**Not decided, proved.** The nil's and node's normal forms (`eZ`, `eN`) are the recursion's own:
+- `OwedArmLands.eZ-of`: `Shape.zN` and `nilS` are the same `normal` call;
+- `eN-of`: `Shape.cN` at `G′ = G` (`NodeStep.lay-of`, from `layerOf`) is `nodeS`'s call.
+
+**OwedArmLands.**
+- `nodeOK` decides the children's equation (`≡-dec`) and then `facts?`;
+- `node-sound` is its soundness;
+- `facts-of` takes the facts decided, else from `node-facts-owed`, which now requires `nodeOK … ≡ false`.
+
+So on a program whose code passes, the node step has no postulate on its path. The check that tgb's does is the
+`decided-check` extension, still to do.
+
+**Two perf traps hit.**
+1. An implicit `{pa}` that no explicit argument fixes. Agda solved its meta by reducing the gates' whole computation:
+   heap exhausted at 3.9 GB. Fixed by passing `{pa = pa}` explicitly.
+2. Weak-head reduction of `okd … (yes eK)` runs on through `facts?`'s `_∧_` into every gate (`node-sound` took 86 s).
+   Fixed by making `facts?` `opaque`, with `facts-ok` unfolding it (`node-sound` 1 s).
+
+Checks, rc=0, under a load of 3–4 from another session:
+
+| Module | Time |
+|---|---|
+| Decide | small |
+| Body2S0C | 86 s (`kidA` 14 s and imports, both older) |
+| Body2S0N | 69 s |
+| Body2Mid | 95 s |
+| Body2S1C | 77 s |
+| Body2S1N | 50 s |
+| Body2Ret | 38 s |
+| Body2Node | about 50 s |
+| NodeStep | about 50 s |
+| OwedArmLands | 74 s, 59 s of it loading the Body2 cone's interfaces |
+
+The over-cap modules are a perf item, to re-measure on a quiet machine. No codegen change; no Spec change.

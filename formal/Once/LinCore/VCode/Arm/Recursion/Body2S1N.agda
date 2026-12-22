@@ -79,6 +79,8 @@ import Once.LinCore.VCode.Arm.Recursion.Body2Fld
 import Once.LinCore.VCode.Arm.Recursion.Kids
 import Once.LinCore.VCode.Arm.Recursion.KidCells
 import Once.LinCore.VCode.Arm.Recursion.Sunk
+open import Once.LinCore.VCode.Arm.Recursion.Decide using (∧-l; ∧-r; not-t; eq-ok; le-ok; lt-ok; allB; all-ok; all-true; notIn?; notIn-ok; rdAll; rd-ok)
+import Data.Empty
 import Once.LinCore.VCode.Arm.Recursion.Fold0
 import Once.LinCore.VCode.Arm.Recursion.NodeRange
 import Once.LinCore.VCode.Arm.Recursion.Worded
@@ -186,6 +188,63 @@ module B2S1N {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ 
           eZ   : nils ≡ z ∷ []
           rz   : Once.LinCore.VCode.Arm.Recursion.Fold0.rngE fmt ans bw z ≡ true
           rc   : Once.LinCore.VCode.Arm.Recursion.Fold0.rngE fmt ans bw c ≡ true
+
+      -- ★ (A1) decided (`eZ` given)
+      rdn1? : ℕ → Bool
+      rdn1? k = Data.Bool.Base.not (k <ᵇ TR.a₀) Data.Bool.Base.∧ Data.Bool.Base.not (k <ᵇ TR.b₀)
+
+      h1a h1b h1c h1d h1e h1f h1g h1h h1i h1j : Bool
+      h1a = rdAll (λ e → readsF e []) rdn1? Ln1
+      h1b = TR.sym + TR.b₀ Data.Nat.≤ᵇ frc + wC
+      h1c = allB (λ n′ → suc n′ Data.Nat.≤ᵇ frc + wC) rn₀
+      h1d = suc x Data.Nat.≤ᵇ frc + wC
+      h1e = allB plainE Ln1
+      h1f = allB (λ e → Once.LinCore.VCode.Arm.Recursion.Fold0.rngE fmt ans bw (TR.subK 1 e)) (proj₂ cut1)
+      h1g = movOK t1 (JNM.JoinV.nN V)
+      h1h = length t1 Data.Nat.≡ᵇ length (JNM.JoinV.nN V)
+      h1i = notIn? x t1
+      h1j = Once.LinCore.VCode.Arm.Recursion.Fold0.rngE fmt ans bw z Data.Bool.Base.∧ Once.LinCore.VCode.Arm.Recursion.Fold0.rngE fmt ans bw c
+
+      gatesN1? : Bool
+      gatesN1? = h1a Data.Bool.Base.∧ (h1b Data.Bool.Base.∧ (h1c Data.Bool.Base.∧ (h1d Data.Bool.Base.∧ (h1e Data.Bool.Base.∧ (h1f Data.Bool.Base.∧
+                 (h1g Data.Bool.Base.∧ (h1h Data.Bool.Base.∧ (h1i Data.Bool.Base.∧ h1j))))))))
+
+      gatesN1-ok : nils ≡ z ∷ [] → gatesN1? ≡ true → GatesN1
+      gatesN1-ok eZ q = record
+        { rdF  = λ {k} r t → tf1 (trans (sym t) (not-t (∧-l (Data.Bool.Base.not (k <ᵇ TR.a₀)) (rd k r))))
+        ; rdH  = λ {k} r f → not-t (∧-r (Data.Bool.Base.not (k <ᵇ TR.a₀)) (rd k r))
+        ; symb = le-ok (TR.sym + TR.b₀) (frc + wC) (∧-l h1b q₁)
+        ; rnB  = all-ok (λ n′ → suc n′ Data.Nat.≤ᵇ frc + wC) (λ n′ → lt-ok n′ (frc + wC)) rn₀ (∧-l h1c q₂)
+        ; xl   = lt-ok x (frc + wC) (∧-l h1d q₃)
+        ; pesN = all-true plainE Ln1 (∧-l h1e q₄)
+        ; rgN  = all-true (λ e → Once.LinCore.VCode.Arm.Recursion.Fold0.rngE fmt ans bw (TR.subK 1 e)) (proj₂ cut1) (∧-l h1f q₅)
+        ; okN  = ∧-l h1g q₆
+        ; lenN = eq-ok (length t1) (length (JNM.JoinV.nN V)) (∧-l h1h q₇)
+        ; xt   = notIn-ok x t1 (∧-l h1i q₈)
+        ; eZ   = eZ
+        ; rz   = ∧-l (Once.LinCore.VCode.Arm.Recursion.Fold0.rngE fmt ans bw z) (∧-r h1i q₈)
+        ; rc   = ∧-r (Once.LinCore.VCode.Arm.Recursion.Fold0.rngE fmt ans bw z) (∧-r h1i q₈) }
+        where
+          tf1 : true ≡ false → Data.Empty.⊥
+          tf1 ()
+          rd : ∀ k → Rd1 k → rdn1? k ≡ true
+          rd k r = rd-ok (λ e → readsF e []) rdn1? Ln1 (∧-l h1a q) r
+          q₁ : _ ≡ true
+          q₁ = ∧-r h1a q
+          q₂ : _ ≡ true
+          q₂ = ∧-r h1b q₁
+          q₃ : _ ≡ true
+          q₃ = ∧-r h1c q₂
+          q₄ : _ ≡ true
+          q₄ = ∧-r h1d q₃
+          q₅ : _ ≡ true
+          q₅ = ∧-r h1e q₄
+          q₆ : _ ≡ true
+          q₆ = ∧-r h1f q₅
+          q₇ : _ ≡ true
+          q₇ = ∧-r h1g q₆
+          q₈ : _ ≡ true
+          q₈ = ∧-r h1h q₇
 
       module S1N (Gt : GatesN1) (aEq : proj₂ (layIn G 0) ≡ TR.a₀) (eE : MV E) where
         open GatesN1 Gt

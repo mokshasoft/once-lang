@@ -76,6 +76,7 @@ import Once.LinCore.VCode.Arm.Recursion.Body2Val
 import Once.LinCore.VCode.Arm.Recursion.Body2Fld
 import Once.LinCore.VCode.Arm.Recursion.Kids
 import Once.LinCore.VCode.Arm.Recursion.KidCells
+open import Once.LinCore.VCode.Arm.Recursion.Decide using (∧-l; ∧-r; ∨-r; neq?; neq-ok; eq-ok; allB; all-true; notIn?; notIn-ok; rdAll; rd-ok)
 
 module B2S0C {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S) ∈ Univ.cts U)
           (wordOf : ∀ {b} → ⟦ b ⟧b → StoredValue FS) (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → ℕ)
@@ -157,6 +158,40 @@ module B2S0C {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ 
           ok   : movOK t0 cN0 ≡ true
           len  : length t0 ≡ length cN0
           xt   : ¬ (x ∈ t0)
+
+      -- ★ (A1) decided
+      g0a g0b g0c g0d g0e g0f g0g : Bool
+      g0a = neq? x tv
+      g0b = neq? (TR.sym + TR.a₀) (suc (suc (proj₂ (proj₂ (proj₂ (proj₂ j₁))))) + 0)
+      g0c = rdAll (λ e → readsF e []) (λ k → (k <ᵇ TR.a₀) Data.Bool.Base.∨ (k Data.Nat.≡ᵇ TR.a₀)) Lc0
+      g0d = allB plainE Lc0
+      g0e = movOK t0 cN0
+      g0f = length t0 Data.Nat.≡ᵇ length cN0
+      g0g = notIn? x t0
+
+      gates0? : Bool
+      gates0? = g0a Data.Bool.Base.∧ (g0b Data.Bool.Base.∧ (g0c Data.Bool.Base.∧ (g0d Data.Bool.Base.∧ (g0e Data.Bool.Base.∧ (g0f Data.Bool.Base.∧ g0g)))))
+
+      gates0-ok : gates0? ≡ true → Gates0
+      gates0-ok q = record
+        { xtv = neq-ok x tv (∧-l g0a q)
+        ; nf0 = neq-ok (TR.sym + TR.a₀) (suc (suc (proj₂ (proj₂ (proj₂ (proj₂ j₁))))) + 0) (∧-l g0b q₁)
+        ; rdA = λ {k} r f → eq-ok k TR.a₀ (∨-r (rd-ok (λ e → readsF e []) (λ k → (k <ᵇ TR.a₀) Data.Bool.Base.∨ (k Data.Nat.≡ᵇ TR.a₀)) Lc0 (∧-l g0c q₂) r) f)
+        ; pes = all-true plainE Lc0 (∧-l g0d q₃)
+        ; ok  = ∧-l g0e q₄
+        ; len = eq-ok (length t0) (length cN0) (∧-l g0f q₅)
+        ; xt  = notIn-ok x t0 (∧-r g0f q₅) }
+        where
+          q₁ : _ ≡ true
+          q₁ = ∧-r g0a q
+          q₂ : _ ≡ true
+          q₂ = ∧-r g0b q₁
+          q₃ : _ ≡ true
+          q₃ = ∧-r g0c q₂
+          q₄ : _ ≡ true
+          q₄ = ∧-r g0d q₃
+          q₅ : _ ≡ true
+          q₅ = ∧-r g0e q₄
 
       module S0 (Gt : Gates0) (aEq : proj₂ (layIn G 0) ≡ TR.a₀) (eE : MV E) where
         open Gates0 Gt

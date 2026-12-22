@@ -79,6 +79,7 @@ import Once.LinCore.VCode.Arm.Recursion.Body2Fld
 import Once.LinCore.VCode.Arm.Recursion.Kids
 import Once.LinCore.VCode.Arm.Recursion.KidCells
 import Once.LinCore.VCode.Arm.Recursion.Sunk
+open import Once.LinCore.VCode.Arm.Recursion.Decide using (∧-l; ∧-r; le-ok; lt-ok; allB; all-ok; all-true; rdAll; rd-ok)
 import Once.LinCore.VCode.Arm.Recursion.Fold0
 import Once.LinCore.VCode.Arm.Recursion.NodeRange
 import Once.LinCore.VCode.Arm.Recursion.Body2S1C
@@ -200,6 +201,32 @@ module B2Ret {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ 
           frnA : TR.sym + TR.b₀ ≤ frn
           nB   : All (_< frn) (rn₀ ++ t1)
           pesR : All (λ e → plainE e ≡ true) (proj₁ cut1)
+
+      -- ★ (A1) decided
+      gra grb grc grd gre : Bool
+      gra = rdAll (λ e → readsF e []) (λ k → TR.b₀ + length rn₀ Data.Nat.≤ᵇ k) (proj₁ cut1)
+      grb = length (proj₂ TR.split) Data.Nat.≤ᵇ length rn₀
+      grc = TR.sym + TR.b₀ Data.Nat.≤ᵇ frn
+      grd = allB (λ n′ → suc n′ Data.Nat.≤ᵇ frn) (rn₀ ++ t1)
+      gre = allB plainE (proj₁ cut1)
+
+      gatesR? : Bool
+      gatesR? = gra Data.Bool.Base.∧ (grb Data.Bool.Base.∧ (grc Data.Bool.Base.∧ (grd Data.Bool.Base.∧ gre)))
+
+      gatesR-ok : gatesR? ≡ true → GatesR
+      gatesR-ok q = record
+        { rdC  = λ {k} r → le-ok (TR.b₀ + length rn₀) k (rd-ok (λ e → readsF e []) (λ k → TR.b₀ + length rn₀ Data.Nat.≤ᵇ k) (proj₁ cut1) (∧-l gra q) r)
+        ; lenH = le-ok (length (proj₂ TR.split)) (length rn₀) (∧-l grb q₁)
+        ; frnA = le-ok (TR.sym + TR.b₀) frn (∧-l grc q₂)
+        ; nB   = all-ok (λ n′ → suc n′ Data.Nat.≤ᵇ frn) (λ n′ → lt-ok n′ frn) (rn₀ ++ t1) (∧-l grd q₃)
+        ; pesR = all-true plainE (proj₁ cut1) (∧-r grd q₃) }
+        where
+          q₁ : _ ≡ true
+          q₁ = ∧-r gra q
+          q₂ : _ ≡ true
+          q₂ = ∧-r grb q₁
+          q₃ : _ ≡ true
+          q₃ = ∧-r grc q₂
 
       module SR (Gt : GatesR) (aEq : proj₂ (layIn G 0) ≡ TR.a₀) (eE : MV E) where
         open GatesR Gt

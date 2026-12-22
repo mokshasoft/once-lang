@@ -77,6 +77,7 @@ import Once.LinCore.VCode.Arm.Recursion.Body2
 import Once.LinCore.VCode.Arm.Recursion.Body2J0
 import Once.LinCore.VCode.Arm.Recursion.Body2C0
 import Once.LinCore.VCode.Arm.Recursion.Body2Val
+open import Once.LinCore.VCode.Arm.Recursion.Decide using (∧-l; ∧-r; ∨-r; not-t; le-ok; lt-ok; allB; all-ok; all-true; notIn?; notIn-ok; rdAll; rd-ok)
 import Once.LinCore.VCode.Arm.Recursion.Body2Fld
 import Once.LinCore.VCode.Arm.Recursion.Kids
 import Once.LinCore.VCode.Arm.Recursion.KidCells
@@ -196,6 +197,36 @@ module B2Mid {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ 
           frnA : TR.sym + TR.b₀ ≤ frn
           pesM : All (λ e → plainE e ≡ true) (proj₁ cut0)
           nl   : ¬ (TR.sym + l ∈ rn₀)
+
+      -- ★ (A1) decided
+      gma gmb gmc gmd gme gmf : Bool
+      gma = rdAll (λ e → readsF e []) (λ k → (k <ᵇ TR.a₀) Data.Bool.Base.∨ Data.Bool.Base.not (k <ᵇ TR.b₀)) (proj₁ cut0)
+      gmb = allB (λ n′ → TR.sym + TR.b₀ Data.Nat.≤ᵇ n′) t0
+      gmc = allB (λ n′ → suc n′ Data.Nat.≤ᵇ frn) t0
+      gmd = TR.sym + TR.b₀ Data.Nat.≤ᵇ frn
+      gme = allB plainE (proj₁ cut0)
+      gmf = notIn? (TR.sym + l) rn₀
+
+      gatesM? : Bool
+      gatesM? = gma Data.Bool.Base.∧ (gmb Data.Bool.Base.∧ (gmc Data.Bool.Base.∧ (gmd Data.Bool.Base.∧ (gme Data.Bool.Base.∧ gmf))))
+
+      gatesM-ok : gatesM? ≡ true → GatesM
+      gatesM-ok q = record
+        { rdM  = λ {k} r f → not-t (∨-r (rd-ok (λ e → readsF e []) (λ k → (k <ᵇ TR.a₀) Data.Bool.Base.∨ Data.Bool.Base.not (k <ᵇ TR.b₀)) (proj₁ cut0) (∧-l gma q) r) f)
+        ; t0b  = all-ok (λ n′ → TR.sym + TR.b₀ Data.Nat.≤ᵇ n′) (λ n′ → le-ok (TR.sym + TR.b₀) n′) t0 (∧-l gmb q₁)
+        ; t0f  = all-ok (λ n′ → suc n′ Data.Nat.≤ᵇ frn) (λ n′ → lt-ok n′ frn) t0 (∧-l gmc q₂)
+        ; frnA = le-ok (TR.sym + TR.b₀) frn (∧-l gmd q₃)
+        ; pesM = all-true plainE (proj₁ cut0) (∧-l gme q₄)
+        ; nl   = notIn-ok (TR.sym + l) rn₀ (∧-r gme q₄) }
+        where
+          q₁ : _ ≡ true
+          q₁ = ∧-r gma q
+          q₂ : _ ≡ true
+          q₂ = ∧-r gmb q₁
+          q₃ : _ ≡ true
+          q₃ = ∧-r gmc q₂
+          q₄ : _ ≡ true
+          q₄ = ∧-r gmd q₃
 
       module SM (Gt : GatesM) (aEq : proj₂ (layIn G 0) ≡ TR.a₀) (eE : MV E) where
         open GatesM Gt

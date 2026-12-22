@@ -82,6 +82,7 @@ import Once.LinCore.VCode.Arm.Recursion.KidCells
 import Once.LinCore.VCode.Arm.Recursion.NodeCells
 import Once.LinCore.VCode.Arm.Recursion.Sunk
 import Once.LinCore.VCode.Arm.Recursion.Body2C1
+open import Once.LinCore.VCode.Arm.Recursion.Decide using (∧-l; ∧-r; ∨-r; not-t; eq-ok; le-ok; allB; all-true; notIn?; notIn-ok; rdAll; rd-ok)
 import Once.LinCore.VCode.Arm.Monoid.Segment
 import Once.LinCore.VCode.Sim.FreeKeepsWords
 open import Once.LinCore.VCode.Arm.Recursion.Cut fmt ans bw using (cutSyms; BH)
@@ -194,6 +195,42 @@ module B2S1C {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ 
           ok   : movOK t1 (JNM.JoinV.cN V) ≡ true
           len  : length t1 ≡ length (JNM.JoinV.cN V)
           xt   : ¬ (x ∈ t1)
+
+      -- ★ (A1) decided
+      rd1? : ℕ → Bool
+      rd1? k = Data.Bool.Base.not (k <ᵇ TR.a₀) Data.Bool.Base.∧ (Data.Bool.Base.not (k <ᵇ TR.b₀) Data.Bool.Base.∨ (k Data.Nat.≡ᵇ TR.a₀ + 1))
+
+      g1a g1b g1c g1d g1e g1f : Bool
+      g1a = rdAll (λ e → readsF e []) rd1? Lc1
+      g1b = TR.sym + TR.b₀ Data.Nat.≤ᵇ fr₁
+      g1c = allB plainE Lc1
+      g1d = movOK t1 (JNM.JoinV.cN V)
+      g1e = length t1 Data.Nat.≡ᵇ length (JNM.JoinV.cN V)
+      g1f = notIn? x t1
+
+      gates1? : Bool
+      gates1? = g1a Data.Bool.Base.∧ (g1b Data.Bool.Base.∧ (g1c Data.Bool.Base.∧ (g1d Data.Bool.Base.∧ (g1e Data.Bool.Base.∧ g1f))))
+
+      gates1-ok : gates1? ≡ true → Gates1
+      gates1-ok q = record
+        { rdF  = λ {k} r t → tf (trans (sym t) (not-t (∧-l (Data.Bool.Base.not (k <ᵇ TR.a₀)) (rd k r))))
+        ; rdK  = λ {k} r f t → eq-ok k (TR.a₀ + 1) (∨-r (∧-r (Data.Bool.Base.not (k <ᵇ TR.a₀)) (rd k r)) (cong Data.Bool.Base.not t))
+        ; symF = le-ok (TR.sym + TR.b₀) fr₁ (∧-l g1b q₁)
+        ; pes  = all-true plainE Lc1 (∧-l g1c q₂)
+        ; ok   = ∧-l g1d q₃
+        ; len  = eq-ok (length t1) (length (JNM.JoinV.cN V)) (∧-l g1e q₄)
+        ; xt   = notIn-ok x t1 (∧-r g1e q₄) }
+        where
+          rd : ∀ k → Rd1 k → rd1? k ≡ true
+          rd k r = rd-ok (λ e → readsF e []) rd1? Lc1 (∧-l g1a q) r
+          q₁ : _ ≡ true
+          q₁ = ∧-r g1a q
+          q₂ : _ ≡ true
+          q₂ = ∧-r g1b q₁
+          q₃ : _ ≡ true
+          q₃ = ∧-r g1c q₂
+          q₄ : _ ≡ true
+          q₄ = ∧-r g1d q₃
 
       -- ★ the held symbols: the held words (the layer's lie below `b₀`)
       held-by : ∀ (eE : MV E) ι p n (eN : nodes ≡ c ∷ []) (ky : Keyed (Once.LinCore.VCode.Arm.Recursion.NodeVal.NV.nodeSyms fmt ans bw ds′ pa alg fG kids nilS nodeS eE p n)) (rN : rngL nodes ≡ true)

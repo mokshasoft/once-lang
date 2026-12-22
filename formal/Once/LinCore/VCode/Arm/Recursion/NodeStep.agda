@@ -36,7 +36,7 @@ open import Once.SourcePath using (SrcPath)
 open import Once.LinCore.Image.Universe fmt bw using (Univ; cty)
 open import Once.LinCore.Core.Values fmt bw using (MV; Id; mmu; minr)
 open import Once.LinCore.CoreOpt.Normalise fmt using (SV; sv-inl; sv-inr; sv-unit; envOf; normal)
-open import Once.LinCore.CoreOpt.Recognise.Tree fmt using (kidsOf)
+open import Once.LinCore.CoreOpt.Recognise.Tree fmt using (kidsOf; layerOf)
 open import Once.LinCore.VCode.Compile.Lower fmt bw using (module Lowering; cellW; lay-null)
 open import Once.LinCore.Core.Values fmt bw using (wsz)
 open import Once.LinCore.VCode.Syntax fmt using (VFun; module VFun; vfun; ret; module Machine; module Step)
@@ -49,6 +49,8 @@ import Once.LinCore.VCode.Arm.Recursion.NodeRun
 import Once.LinCore.VCode.Arm.Recursion.Body2
 import Once.LinCore.VCode.Arm.Recursion.Body2Node
 import Once.LinCore.VCode.Arm.Recursion.Body2NodeRet
+import Once.LinCore.VCode.Arm.Recursion.Decide
+import Data.Bool.Base
 
 -- a flat layer's evidence is unique (each functor one constructor)
 flat-u : ∀ {G} (a b : Flat G) → a ≡ b
@@ -56,6 +58,14 @@ flat-u f-id f-id = refl
 flat-u f-one f-one = refl
 flat-u f-b f-b = refl
 flat-u (f-pair a b) (f-pair c d) = Relation.Binary.PropositionalEquality.Core.cong₂ f-pair (flat-u a c) (flat-u b d)
+
+-- the recursion's layer is the functor's own (`layerOf`)
+lay-of : ∀ {G G′} → layerOf (Kone ⊕f G) ≡ just G′ → G ≡ G′
+lay-of {G} e = lay _ e
+  where
+    lay : ∀ {G′} b → (Data.Bool.Base.if b then just G else nothing) ≡ just G′ → G ≡ G′
+    lay true  refl = refl
+    lay false ()
 
 module NSt {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S) ∈ Univ.cts U)
            (wordOf : ∀ {b} → ⟦ b ⟧b → StoredValue FS) (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → ℕ)
@@ -124,6 +134,22 @@ module NSt {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Un
           rn  : ℕ
           er₁ : Once.LinCore.VCode.Arm.Recursion.Body2NodeRet.B2NR.rn₁ fmt ans bw {FS} U ncty wordOf ldConst fr Pv fG ds′ pa alg I g x i l nils nodes lok (λ {s} {x} {y₀} → oV {s} {x} {y₀}) kids nilS nodeS eI k2
                   (N2.Two.j₀ T2) (N2.Two.j₁ T2) (N2.Two.e₀ T2) (N2.Two.e₁ T2) ≡ rn ∷ []
+
+      -- ★ (A1) decided (the nil's and the node's normal forms given)
+      -- (opaque: a user compares it, never runs the gates' computation over the code)
+      opaque
+        facts? : Bool
+        facts? = Once.LinCore.VCode.Arm.Recursion.Body2Node.B2N.gates2? fmt ans bw {FS} U ncty wordOf ldConst fr Pv fG ds′ pa alg I g x i l nils nodes lok (λ {s} {x} {y₀} → oV {s} {x} {y₀}) kids nilS nodeS eI k2 (N2.Two.j₀ T2) (N2.Two.j₁ T2) (N2.Two.e₀ T2) (N2.Two.e₁ T2)
+                 Data.Bool.Base.∧ Once.LinCore.VCode.Arm.Recursion.Decide.one? (Once.LinCore.VCode.Arm.Recursion.Body2NodeRet.B2NR.rn₁ fmt ans bw {FS} U ncty wordOf ldConst fr Pv fG ds′ pa alg I g x i l nils nodes lok (λ {s} {x} {y₀} → oV {s} {x} {y₀}) kids nilS nodeS eI k2 (N2.Two.j₀ T2) (N2.Two.j₁ T2) (N2.Two.e₀ T2) (N2.Two.e₁ T2))
+
+      opaque
+        unfolding facts?
+        facts-ok : nils ≡ z ∷ [] → nodes ≡ c ∷ [] → facts? ≡ true → Facts
+        facts-ok eZ eN q =
+          let (r , er) = Once.LinCore.VCode.Arm.Recursion.Decide.one-ok (Once.LinCore.VCode.Arm.Recursion.Body2NodeRet.B2NR.rn₁ fmt ans bw {FS} U ncty wordOf ldConst fr Pv fG ds′ pa alg I g x i l nils nodes lok (λ {s} {x} {y₀} → oV {s} {x} {y₀}) kids nilS nodeS eI k2 (N2.Two.j₀ T2) (N2.Two.j₁ T2) (N2.Two.e₀ T2) (N2.Two.e₁ T2))
+                           (Once.LinCore.VCode.Arm.Recursion.Decide.∧-r (Once.LinCore.VCode.Arm.Recursion.Body2Node.B2N.gates2? fmt ans bw {FS} U ncty wordOf ldConst fr Pv fG ds′ pa alg I g x i l nils nodes lok (λ {s} {x} {y₀} → oV {s} {x} {y₀}) kids nilS nodeS eI k2 (N2.Two.j₀ T2) (N2.Two.j₁ T2) (N2.Two.e₀ T2) (N2.Two.e₁ T2)) q)
+          in record { Gt = Once.LinCore.VCode.Arm.Recursion.Body2Node.B2N.gates2-ok fmt ans bw {FS} U ncty wordOf ldConst fr Pv fG ds′ pa alg I g x i l nils nodes lok (λ {s} {x} {y₀} → oV {s} {x} {y₀}) kids nilS nodeS eI k2 (N2.Two.j₀ T2) (N2.Two.j₁ T2) (N2.Two.e₀ T2) (N2.Two.e₁ T2) eZ eN (Once.LinCore.VCode.Arm.Recursion.Decide.∧-l (Once.LinCore.VCode.Arm.Recursion.Body2Node.B2N.gates2? fmt ans bw {FS} U ncty wordOf ldConst fr Pv fG ds′ pa alg I g x i l nils nodes lok (λ {s} {x} {y₀} → oV {s} {x} {y₀}) kids nilS nodeS eI k2 (N2.Two.j₀ T2) (N2.Two.j₁ T2) (N2.Two.e₀ T2) (N2.Two.e₁ T2)) q)
+                    ; rn = r ; er₁ = er }
 
       -- ★★ the node step at `g′`, its name finding it as the recursion renames it (`Lowering.recNamed`)
       node-step-at : Facts
