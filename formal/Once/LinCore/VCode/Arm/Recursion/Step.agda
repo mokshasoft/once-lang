@@ -20,6 +20,7 @@ open import Data.List.Base using (List; []; _∷_; _++_)
 open import Data.List.Membership.Propositional using (_∈_)
 open import Data.Product.Base using (Σ; _×_; _,_)
 open import Data.Empty using (⊥)
+open import Data.Maybe.Base using (just)
 open import Function.Base using (case_of_)
 open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; trans; cong; subst)
 open import Once.Spec.Numerics using (TargetNum)
@@ -33,7 +34,7 @@ module Once.LinCore.VCode.Arm.Recursion.Step
   (bw : Base → ℕ)
   where
 
-open import Once.LinCore.Core.Syntax fmt using (One; Defs; LTm; Tm; LF∙; μt; LTy; lcata; owns)
+open import Once.LinCore.Core.Syntax fmt using (One; Defs; LTm; Tm; LF∙; μt; LTy; lcata; owns; borrows; Hold; algE; algF)
 open import Once.LinCore.Image.Machine fmt bw
 open import Once.SourcePath using (SrcPath)
 open import Once.LinCore.Image.Run fmt ans bw using (Ret; StepI)
@@ -65,17 +66,24 @@ held-drop es v w os r {h = h} {h″ = h″} c0 inv inv″ i =
       (subst ((own es i + held os i) + OwnR r i ≤_) (sym (InvH.i-exact inv i))
         (+-monoˡ-≤ (OwnR r i) (+-monoʳ-≤ (own es i) (Data.Nat.Properties.m≤n+m (held os i) (cnt v i))))))
 
--- ★ the core's run of an owned fold: nothing shown, plain, no round (R3's)
-record RecOut {Γ} (ds : Defs Γ) {E F A} (at : SrcPath) (alg : Tm Γ E (LF∙ F A) A) (e : MV E) (v : MV (μt F)) (n : ℕ) : Set where
+-- ★ the core's run of a fold, owned or lent (`w`): nothing shown, plain, no round (R3's)
+record RecOutW {Γ} (ds : Defs Γ) {F E E′ I A} (at : SrcPath) (h : Hold F E E′ I) (alg : Tm Γ (algE h) (LF∙ (algF h) A) A)
+               (e : MV E′) (v : MV I) (n : ℕ) : Set where
   constructor rout
   field
     {w}  : MV A
     {n′} : ℕ
     {t}  : Trace
-    run  : Run ds (lcata F {at = at} owns alg) e v n (gives w n′) t
+    run  : Run ds (lcata F {at = at} h alg) e v n (gives w n′) t
     nio  : ios t ≡ []
     pl   : Plain run
     r0   : rounds run ≡ 0
+
+-- …an owned fold's
+RecOut : ∀ {Γ} (ds : Defs Γ) {E F A} (at : SrcPath) (alg : Tm Γ E (LF∙ F A) A) (e : MV E) (v : MV (μt F)) (n : ℕ) → Set
+RecOut ds pa alg e v n = RecOutW ds pa owns alg e v n
+
+module RecOut = RecOutW
 
 module RS {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
           (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → ℕ)
@@ -112,47 +120,65 @@ module RS {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
             → VRelated.v-θ (subst (VRelated c r m n) e W) ≡ VRelated.v-θ W
     θ-subst refl W = refl
 
-  -- ★★ THE CALL, A STEP: from the core's run of the fold and the machine's call at its value
-  rec-step : ∀ {Γ′} {ds′ : Defs Γ′} {F E Es S U′ A} {pa : SrcPath} {alg : Tm Γ′ E (LF∙ F A) A}
-               {k : Codeᴵ (E ∷ Es ∣ A ∷ S) U′} {r : Ret U′ T₀}
-               {es : Slots (E ∷ Es)} {v : MV (μt F)} {os : Stk S} {n σ h}
+  -- ★★ THE CALL, A STEP, at any fold key `κ`: from the image's path over the call (the core's run's, simulated) and the
+  -- machine's call at its value
+  rec-stepK : ∀ {E′ I Es S U′ A} {κ : Key (bsig (just E′) I A)}
+                {k : Codeᴵ (E′ ∷ Es ∣ A ∷ S) U′} {r : Ret U′ T₀}
+                {es : Slots (E′ ∷ Es)} {v : MV I} {os : Stk S} {n σ h}
+                {sh′ U″} {c′ : Codeᴵ sh′ U″} {r′ : Ret U″ T₀} {m′ n′ t}
+            → (V : VRelated (call κ ⨾ k) r (es ∥ v ∷ˢ os) n σ)
+            → InvH (es ∥ (v ∷ˢ os)) r n h → Inj (VRelated.v-θ V) h
+            → CIn (call κ ⨾ k) → (k ≡ halted → ⊥)
+            → StepI (call κ ⨾ k) r (es ∥ v ∷ˢ os) n t c′ r′ m′ n′
+            → ∀ (x : MV A) n₁ → (∀ i → cnt x i ≡ 0)
+            → ∀ {mt} → (ps : StepsI (call κ ⨾ k) r (es ∥ v ∷ˢ os) n mt k r (es ∥ x ∷ˢ os) n₁) → ios mt ≡ [] → loops ps ≡ 0
+            → (Σ ℕ λ N → Σ VState λ σ′ → stepsS Pv N σ ≡ σ′
+                   × Σ (VRelated k r (es ∥ x ∷ˢ os) n₁ σ′) (λ W → VRelated.v-θ W ≡ VRelated.v-θ V)
+                   × LocState.ev-log (Mem.loc (VState.vmem σ′)) ≡ LocState.ev-log (Mem.loc (VState.vmem σ))
+                   × FrameKeep σ σ′
+                   × Tr N σ)
+            → RecStep k r es os c′ r′ m′ n′ t σ
+  rec-stepK {k = k} {r = r} {es = es} {v = v} {os = os} {σ = σ} V inv inj C nh st x n₁ c0 ps nio lz L =
+    case uncons ps (Data.Nat.Properties.n<1+n (clen k)) of λ where
+      (uc st₀ rest refl lps) →
+        case ahead-step U C st₀ rest nio nh st of λ where
+          (rest′ , el , e₂ , et) →
+            case L of λ where
+              (N , σ′ , STEPS , (REL , TH) , LOG , KP , T) → record
+                { N = N ; x = x ; n″ = n₁
+                ; rest = rest′ ; nio = e₂ ; iot = et
+                ; zl = trans el (trans (sym lps) lz)
+                ; base = subst (VRelated k r (es ∥ x ∷ˢ os) n₁) (sym STEPS) REL
+                ; keep = keep-by {σ = σ} STEPS KP
+                ; tr = T
+                ; log = subst (λ σ₁ → LocState.ev-log (Mem.loc (VState.vmem σ₁)) ≡ LocState.ev-log (Mem.loc (VState.vmem σ))) (sym STEPS) LOG
+                ; inj′ = λ {h″} inv″ → subst (λ θ → Inj θ h″) (sym (trans (θ-subst (sym STEPS) REL) TH))
+                                         (inj-less inj (held-drop es v x os r c0 inv inv″)) }
+
+  -- ★★ …a fold's call, owned or lent: the image's path the core's run's (`simI`)
+  rec-step : ∀ {Γ′} {ds′ : Defs Γ′} {F E E′ I Es S U′ A} {pa : SrcPath} {w : Hold F E E′ I} {alg : Tm Γ′ (algE w) (LF∙ (algF w) A) A}
+               {k : Codeᴵ (E′ ∷ Es ∣ A ∷ S) U′} {r : Ret U′ T₀}
+               {es : Slots (E′ ∷ Es)} {v : MV I} {os : Stk S} {n σ h}
                {sh′ U″} {c′ : Codeᴵ sh′ U″} {r′ : Ret U″ T₀} {m′ n′ t}
-           → (V : VRelated (call (kfold {at = pa} ds′ F alg) ⨾ k) r (es ∥ v ∷ˢ os) n σ)
+           → (V : VRelated (compᴵ ds′ (lcata F {at = pa} w alg) k) r (es ∥ v ∷ˢ os) n σ)
            → InvH (es ∥ (v ∷ˢ os)) r n h → Inj (VRelated.v-θ V) h
-           → CIn (call (kfold {at = pa} ds′ F alg) ⨾ k) → (k ≡ halted → ⊥)
-           → StepI (call (kfold {at = pa} ds′ F alg) ⨾ k) r (es ∥ v ∷ˢ os) n t c′ r′ m′ n′
-           → (∀ (w : MV A) i → cnt w i ≡ 0)
-           → (ro : RecOut ds′ pa alg (see es) v n)
+           → CIn (compᴵ ds′ (lcata F {at = pa} w alg) k) → (k ≡ halted → ⊥)
+           → StepI (compᴵ ds′ (lcata F {at = pa} w alg) k) r (es ∥ v ∷ˢ os) n t c′ r′ m′ n′
+           → (∀ (x : MV A) i → cnt x i ≡ 0)
+           → (ro : RecOutW ds′ pa w alg (see es) v n)
            → (∀ n″ → Σ ℕ λ N → Σ VState λ σ′ → stepsS Pv N σ ≡ σ′
-                   × Σ (VRelated k r (es ∥ RecOut.w ro ∷ˢ os) n″ σ′) (λ W → VRelated.v-θ W ≡ VRelated.v-θ V)
+                   × Σ (VRelated k r (es ∥ RecOutW.w ro ∷ˢ os) n″ σ′) (λ W → VRelated.v-θ W ≡ VRelated.v-θ V)
                    × LocState.ev-log (Mem.loc (VState.vmem σ′)) ≡ LocState.ev-log (Mem.loc (VState.vmem σ))
                    × FrameKeep σ σ′
                    × Tr N σ)
            → RecStep k r es os c′ r′ m′ n′ t σ
-  rec-step {ds′ = ds′} {F = F} {pa = pa} {alg = alg} {k = k} {r = r} {es = es} {v = v} {os = os} {n = n} {σ = σ}
-           {c′ = c′} {r′ = r′} {m′ = m′} {n′ = n′} {t = t}
-           V inv inj C nh st c0 ro lc =
-    split (OutI.steps P) (trans (ios-weave (OutI.woven P)) (trans (ios-erase (RecOut.t ro)) (RecOut.nio ro)))
-          (trans (OutI.lp P) (RecOut.r0 ro))
-    where
-      κ = kfold {at = pa} ds′ F alg
-      P = simI (RecOut.run ro) (RecOut.pl ro) (ctx es refl os k r)
-
-      split : ∀ {mt} → (ps : StepsI (call κ ⨾ k) r (es ∥ v ∷ˢ os) n mt k r (es ∥ RecOut.w ro ∷ˢ os) (RecOut.n′ ro)) → ios mt ≡ []
-            → loops ps ≡ 0 → RecStep k r es os c′ r′ m′ n′ t σ
-      split ps nio lz =
-        case uncons ps (Data.Nat.Properties.n<1+n (clen k)) of λ where
-          (uc st₀ rest refl lps) →
-            case ahead-step U C st₀ rest nio nh st of λ where
-              (rest′ , el , e₂ , et) →
-                case lc (RecOut.n′ ro) of λ where
-                  (N , σ′ , STEPS , (REL , TH) , LOG , KP , T) → record
-                    { N = N ; x = RecOut.w ro ; n″ = RecOut.n′ ro
-                    ; rest = rest′ ; nio = e₂ ; iot = et
-                    ; zl = trans el (trans (sym lps) lz)
-                    ; base = subst (VRelated k r (es ∥ RecOut.w ro ∷ˢ os) (RecOut.n′ ro)) (sym STEPS) REL
-                    ; keep = keep-by {σ = σ} STEPS KP
-                    ; tr = T
-                    ; log = subst (λ σ₁ → LocState.ev-log (Mem.loc (VState.vmem σ₁)) ≡ LocState.ev-log (Mem.loc (VState.vmem σ))) (sym STEPS) LOG
-                    ; inj′ = λ {h″} inv″ → subst (λ θ → Inj θ h″) (sym (trans (θ-subst (sym STEPS) REL) TH))
-                                             (inj-less inj (held-drop es v (RecOut.w ro) os r (c0 (RecOut.w ro)) inv inv″)) }
+  rec-step {w = owns} {k = k} {r = r} {es = es} {os = os} V inv inj C nh st c0 ro lc =
+    rec-stepK V inv inj C nh st (RecOutW.w ro) (RecOutW.n′ ro) (c0 (RecOutW.w ro)) (OutI.steps P)
+      (trans (ios-weave (OutI.woven P)) (trans (ios-erase (RecOutW.t ro)) (RecOutW.nio ro))) (trans (OutI.lp P) (RecOutW.r0 ro))
+      (lc (RecOutW.n′ ro))
+    where P = simI (RecOutW.run ro) (RecOutW.pl ro) (ctx es refl os k r)
+  rec-step {w = borrows p} {k = k} {r = r} {es = es} {os = os} V inv inj C nh st c0 ro lc =
+    rec-stepK V inv inj C nh st (RecOutW.w ro) (RecOutW.n′ ro) (c0 (RecOutW.w ro)) (OutI.steps P)
+      (trans (ios-weave (OutI.woven P)) (trans (ios-erase (RecOutW.t ro)) (RecOutW.nio ro))) (trans (OutI.lp P) (RecOutW.r0 ro))
+      (lc (RecOutW.n′ ro))
+    where P = simI (RecOutW.run ro) (RecOutW.pl ro) (ctx es refl os k r)

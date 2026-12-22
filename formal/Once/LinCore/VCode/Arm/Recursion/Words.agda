@@ -18,10 +18,10 @@ open import Once.LinCore.Core.FlatTypes using (Base)
 
 module Once.LinCore.VCode.Arm.Recursion.Words (fmt : TargetNum) (ans : FFIAnswers) (bw : Base → ℕ) where
 
-open import Once.LinCore.Core.Syntax fmt using (LTy; Bt; _⊗t_; One; Zero; _⊕t_; Ct; Fn; Nu; μt; Defs; Tm; LF; LF∙)
+open import Once.LinCore.Core.Syntax fmt using (LTy; Bt; _⊗t_; One; Zero; _⊕t_; Ct; Fn; Nu; μt; Defs; Tm; LF; LF∙; lentOn; shapeF)
 open import Once.LinCore.Core.Values fmt bw using (MV; mbase; mpair)
 open import Once.LinCore.Events.Semantics fmt ans bw using (cnt)
-open import Once.LinCore.Image.Machine fmt bw using (kfold)
+open import Once.LinCore.Image.Machine fmt bw using (kfold; kbfold)
 open import Once.SourcePath using (SrcPath)
 open import Once.LinCore.CoreOpt.Recognise.Recursion fmt using (Recursion; widthOf; recursion?)
 open import Once.LinCore.CoreOpt.Recognise.Tree fmt using (layerOf)
@@ -82,5 +82,22 @@ rec-words : ∀ {Γ′} {ds′ : Defs Γ′} {F E A} {pa : SrcPath} {alg : Tm Γ
           → recOn (kfold {at = pa} ds′ F alg) ≡ true → ∀ (w : MV A) i → cnt w i ≡ 0
 rec-words {ds′ = ds′} {F = F} {A = A} {pa = pa} {alg = alg} e =
   let (r , er) = rec-of {ds′ = ds′} {F = F} {pa = pa} {alg = alg} e
+      (w , ew) = recursion-width ds′ F alg er
+  in width-cnt A ew
+
+-- (L1) a lent fold the recursion takes: the recogniser read it
+rec-ofB : ∀ {Γ′} {ds′ : Defs Γ′} {F E A} {pa : SrcPath} {p : lentOn ≡ true} {alg : Tm Γ′ (LF∙ F (μt F) ⊗t E) (LF∙ (shapeF F) A) A}
+        → recOn (kbfold {at = pa} ds′ F p alg) ≡ true → Σ Recursion λ r → recursion? ds′ F alg ≡ just r
+rec-ofB {ds′ = ds′} {F = F} {pa = pa} {p = p} {alg = alg} e =
+  just-of (recursion? ds′ F alg)
+    (∧₂ (Data.Maybe.is-nothing (Once.LinCore.CoreOpt.Recognise.ListWrite.listWrite? fmt ds′ F alg))
+      (∧₂ (Data.Maybe.is-nothing (Once.LinCore.CoreOpt.Recognise.Tree.treeFold? fmt ds′ F alg))
+        (∧₂ (genOf (verdictOf (kbfold {at = pa} ds′ F p alg))) e)))
+
+-- ★★ (R2, lent) its answer holds no cell
+rec-wordsB : ∀ {Γ′} {ds′ : Defs Γ′} {F E A} {pa : SrcPath} {p : lentOn ≡ true} {alg : Tm Γ′ (LF∙ F (μt F) ⊗t E) (LF∙ (shapeF F) A) A}
+           → recOn (kbfold {at = pa} ds′ F p alg) ≡ true → ∀ (w : MV A) i → cnt w i ≡ 0
+rec-wordsB {ds′ = ds′} {F = F} {A = A} {pa = pa} {p = p} {alg = alg} e =
+  let (r , er) = rec-ofB {ds′ = ds′} {F = F} {pa = pa} {p = p} {alg = alg} e
       (w , ew) = recursion-width ds′ F alg er
   in width-cnt A ew

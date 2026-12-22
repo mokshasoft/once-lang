@@ -29,8 +29,8 @@ module Once.LinCore.VCode.Sim.Base.Recursion
   (bw : Base → ℕ)
   where
 
-open import Once.LinCore.Core.Syntax fmt using (One; Defs; LTm; Tm; LF∙; μt; lcata; owns)
-open import Once.LinCore.Image.Machine fmt bw using (Codeᴵ; _⨾_; call; kfold; Key; BSig)
+open import Once.LinCore.Core.Syntax fmt using (One; Defs; LTm; Tm; LF∙; μt; lcata; owns; borrows; Hold; algE; algF)
+open import Once.LinCore.Image.Machine fmt bw using (Codeᴵ; _⨾_; call; kfold; Key; BSig; compᴵ)
 open import Once.SourcePath using (SrcPath)
 open import Once.LinCore.Image.Run fmt ans bw using (Ret; StepI)
 open import Once.LinCore.Image.Simulation fmt ans bw using (loops)
@@ -45,7 +45,7 @@ open import Once.LinCore.Machine.OpStep fmt ans bw using (ioEvent)
 open import Once.LinCore.VCode.Layers fmt ans bw using (locOf)
 open import Once.LinCore.VCode.Syntax fmt using (VFun; module Machine; module Step)
 open import Once.LinCore.VCode.Sim.Base.Relation fmt ans bw using (hf-nh)
-open import Once.LinCore.VCode.Arm.Recursion.Step fmt ans bw using (RecOut; module RecOut; module RS)
+open import Once.LinCore.VCode.Arm.Recursion.Step fmt ans bw using (RecOut; module RecOut; RecOutW; module RecOutW; module RS)
 import Once.LinCore.VCode.Sim.Relation
 import Once.LinCore.VCode.Sim.Base.Relation
 import Once.LinCore.VCode.Trace.Residue
@@ -66,24 +66,31 @@ module SR {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
 
   -- ★★ THE RECURSION'S CALL LANDS (an owned fold): from the core's run (R3) and the machine's run at any run's
   -- value (R4); its answer holds no cell
-  land-rec : ∀ {Γ′} {ds′ : Defs Γ′} {F E Es S U′ A} {pa : SrcPath} {alg : Tm Γ′ E (LF∙ F A) A}
-               {k : Codeᴵ (E ∷ Es ∣ A ∷ S) U′} {r : Ret U′ T₀}
-               {es : Slots (E ∷ Es)} {v : MV (μt F)} {os : Stk S} {n σ h k₀}
+  land-rec : ∀ {Γ′} {ds′ : Defs Γ′} {F E E′ I Es S U′ A} {pa : SrcPath} {w : Hold F E E′ I} {alg : Tm Γ′ (algE w) (LF∙ (algF w) A) A}
+               {k : Codeᴵ (E′ ∷ Es ∣ A ∷ S) U′} {r : Ret U′ T₀}
+               {es : Slots (E′ ∷ Es)} {v : MV I} {os : Stk S} {n σ h k₀}
                {sh′ U″} {c′ : Codeᴵ sh′ U″} {r′ : Ret U″ T₀} {m′ n′ t}
-           → (st : StepI (call (kfold {at = pa} ds′ F alg) ⨾ k) r (es ∥ v ∷ˢ os) n t c′ r′ m′ n′)
-           → InvI (es ∥ v ∷ˢ os) r n h → CIn (call (kfold {at = pa} ds′ F alg) ⨾ k)
-           → BaseR (call (kfold {at = pa} ds′ F alg) ⨾ k) r (es ∥ v ∷ˢ os) n σ k₀
-           → (∀ (w : MV A) i → cnt w i ≡ 0)
-           → (ro : RecOut ds′ pa alg (see es) v n)
-           → (∀ (V : VRelated (call (kfold {at = pa} ds′ F alg) ⨾ k) r (es ∥ v ∷ˢ os) n σ)
+           → (st : StepI (compᴵ ds′ (lcata F {at = pa} w alg) k) r (es ∥ v ∷ˢ os) n t c′ r′ m′ n′)
+           → InvI (es ∥ v ∷ˢ os) r n h → CIn (compᴵ ds′ (lcata F {at = pa} w alg) k)
+           → BaseR (compᴵ ds′ (lcata F {at = pa} w alg) k) r (es ∥ v ∷ˢ os) n σ k₀
+           → (∀ (x : MV A) i → cnt x i ≡ 0)
+           → (ro : RecOutW ds′ pa w alg (see es) v n)
+           → (∀ (V : VRelated (compᴵ ds′ (lcata F {at = pa} w alg) k) r (es ∥ v ∷ˢ os) n σ)
                 → InvH (es ∥ (v ∷ˢ os)) r n h → Inj (VRelated.v-θ V) h
                 → ∀ n″ → Σ ℕ λ N → Σ VState λ σ′ → stepsS Pv N σ ≡ σ′
-                   × Σ (VRelated k r (es ∥ RecOut.w ro ∷ˢ os) n″ σ′) (λ W → VRelated.v-θ W ≡ VRelated.v-θ V)
+                   × Σ (VRelated k r (es ∥ RecOutW.w ro ∷ˢ os) n″ σ′) (λ W → VRelated.v-θ W ≡ VRelated.v-θ V)
                    × LocState.ev-log (Mem.loc (VState.vmem σ′)) ≡ LocState.ev-log (Mem.loc (VState.vmem σ))
                    × FrameKeep σ σ′
                    × Tr N σ)
            → Land st σ k₀
-  land-rec {σ = σ} {k₀ = k₀} {t = t} st inv C (base V (_ , hfk) inj hfr fok) c0 ro lc =
+  land-rec {w = owns} {σ = σ} {k₀ = k₀} {t = t} st inv C (base V (_ , hfk) inj hfr fok) c0 ro lc =
+    case rec-step V (InvI.i-h inv) (inj (InvI.i-h inv)) C (hf-nh hfk) st c0 ro (lc V (InvI.i-h inv) (inj (InvI.i-h inv))) of λ where
+      S → land (RecStep.N S) (loops (RecStep.rest S) + 0) (RecStep.rest S) (RecStep.nio S)
+               (base (RecStep.base S) hfk (RecStep.inj′ S) hfr (frame-keep {σ = σ} {τ = stepsS Pv (RecStep.N S) σ} (RecStep.keep S) fok)) refl
+               (trans (RecStep.log S) (sym (trans (cong (λ z → LocState.ev-log (locOf {FS} ldConst fr σ) ++ map ioEvent z) (RecStep.iot S)) (++-identityʳ _))))
+               (subst (λ z → z + 0 ≤ _) (sym (RecStep.zl S)) z≤n)
+               (RecStep.tr S)
+  land-rec {w = borrows p} {σ = σ} {k₀ = k₀} {t = t} st inv C (base V (_ , hfk) inj hfr fok) c0 ro lc =
     case rec-step V (InvI.i-h inv) (inj (InvI.i-h inv)) C (hf-nh hfk) st c0 ro (lc V (InvI.i-h inv) (inj (InvI.i-h inv))) of λ where
       S → land (RecStep.N S) (loops (RecStep.rest S) + 0) (RecStep.rest S) (RecStep.nio S)
                (base (RecStep.base S) hfk (RecStep.inj′ S) hfr (frame-keep {σ = σ} {τ = stepsS Pv (RecStep.N S) σ} (RecStep.keep S) fok)) refl

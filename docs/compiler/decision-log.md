@@ -33328,3 +33328,37 @@ The one postulate left on its path is `rec-lent-owed`, the lent fold (L1: `lentR
 
 Checks: `make agda` on `Sim.Base.WhichCall` and `Shape.OwedArmLands` (with the cone over `WhichCall`): exit 0.
 No codegen change; no Spec change.
+
+### D894 — L1, the lent fold's call: R2/R3 proved (`RecOutW`, `rec-runB`); `rec-lent-owed` narrowed to the machine's call
+
+Top-down for the lent fold (`kbfold`, tgb's `genT t` before the owned fold), as the owned arm (D86x):
+- the call lands (`land-rec`): from R3's run, simulated in the image (`simI`), and the machine's call (R4);
+- the answer holds no cell (R2).
+
+**One call layer for both modes.** `compᴵ ds (lcata F w alg) k` is `call κ ⨾ k` for `owns` and for `borrows`. So:
+- `Arm.Recursion.Step.RecOutW` is R3's record over the mode `w : Hold F E E′ I`; `RecOut` is its `owns` case
+  (`module RecOut = RecOutW`, so its users are unchanged).
+- `rec-step` is `rec-stepK` (any fold key `κ`: the split, the ahead step, the record) after one clause per mode
+  (`simI` reduces only at a constructor).
+- `Sim.Base.Recursion.land-rec` is over `w`, one clause per mode with one body (`HFree` of the call reduces only at a
+  constructor).
+
+**R3, lent** (`Arm.Recursion.CoreRun`):
+- `RecInv` is over any algebra type `X` (its fields never named it);
+- `InductionB.foldB`/`mapLB` build the lent run (`r-bcata`, `b-*`), plain, showing nothing, no round, as
+  `Induction`'s. Its node step is `normal-sound` at the layer of symbols over `shapeF` (`layerSymsS`, `mt-layerS`: a
+  flat layer's shape is structural) and the environment `mpair v e`;
+- `rec-runB` wraps it.
+
+**R2, lent** (`Arm.Recursion.Words`): `rec-ofB`, `rec-wordsB`.
+
+**The narrowing** (`Shape.OwedArmLands`): `rec-lent` proves the lent call's landing from `land-rec {w = borrows p}`,
+`rec-wordsB` and `rec-runB` (at the slot's value, `runB-at`). The postulate is now `rec-lent-call-owed`: the machine's
+run of the lent fold's function from the call point, R3's lent run's value bound. That is R4 for the lent fold:
+- `FnRun` lent: the arguments are the slot's words, tree first, as the lent function's parameters
+  `wsz E ∷ upTo (wsz E)`; nothing freed (`Freed m₀ m′ []`);
+- `FoldFun`, `NodeRun`, the node step and the `Body2*` blocks at `own = false`. The code differs from the owned only
+  at the last child (`lastT`/`lastL`: tested in memory, loaded in the call block, as the first child).
+
+Checks: `make agda` on `Arm.Recursion.Step`, `Sim.Base.Recursion`, `Arm.Recursion.CoreRun`, `Arm.Recursion.Words`,
+and `Shape.OwedArmLands` with its cone (973 s): all exit 0. No codegen change; no Spec change.

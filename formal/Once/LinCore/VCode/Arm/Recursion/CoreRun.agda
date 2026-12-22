@@ -39,13 +39,13 @@ open import Once.LinCore.CoreOpt.Normalise fmt using (SV; sv-unit; sv-inl; sv-in
 open import Once.LinCore.CoreOpt.NormaliseSound fmt ans bw using (Asg; NoFn; Mt; m-unit; m-pair; m-inl; m-inr; m-var; Out; module Out; normal-sound; nio-++)
 open import Once.LinCore.Core.Values fmt bw using (MV; mone; mpair; minl; minr; mbase; mmu; Trace)
 open import Once.LinCore.Events.Semantics fmt ans bw using (Run; RunMap; gives; go-on; fm-gives; er; ios; ios-++; now; r-cata;
-  m-id; m-one; m-b; m-inl; m-inr; m-pair)
-open import Once.LinCore.Image.PlainRuns fmt ans bw using (Plain; PlainM)
-open import Once.LinCore.Events.Spends fmt ans bw using (rounds; roundsM)
+  m-id; m-one; m-b; m-inl; m-inr; m-pair; RunMapB; r-bcata; b-id; b-one; b-b; b-inl; b-inr; b-pair)
+open import Once.LinCore.Image.PlainRuns fmt ans bw using (Plain; PlainM; PlainMB)
+open import Once.LinCore.Events.Spends fmt ans bw using (rounds; roundsM; roundsMB)
 open import Once.LinCore.CoreOpt.Recognise.Recursion fmt using (Recursion; recursion; widthOf; answer; module Layer; recursion?)
 open import Once.LinCore.CoreOpt.Recognise.Tree fmt using (layerOf; layIn; kidsOf; flatL)
 open import Once.LinCore.VCode.Arm.Monoid.ImageRun fmt ans bw using (env-mt)
-open import Once.LinCore.VCode.Arm.Recursion.Step fmt ans bw using (RecOut; rout; module RecOut)
+open import Once.LinCore.VCode.Arm.Recursion.Step fmt ans bw using (RecOut; rout; module RecOut; RecOutW; module RecOutW)
 
 ------------------------------------------------------------------------
 -- 1. The answer is words; the layer a product of words and recursive fields
@@ -211,7 +211,7 @@ mt-layer {A} wA (f-pair {G} {H} fg fh) i a (mpair x y) ss s =
 nodeIn : (A : LTy) (G : LF) → SV
 nodeIn A G = proj₁ (Layer.layer A G 0 (proj₂ (layIn G 0)))
 
-record RecInv {Γ} (ds : Defs Γ) {E} (F : LF) {A} (alg : Tm Γ E (LF∙ F A) A) : Set where
+record RecInv {Γ} (ds : Defs Γ) {E} (F : LF) {X A} (alg : Tm Γ E X A) : Set where
   constructor rinv
   field
     {G}   : LF
@@ -221,8 +221,8 @@ record RecInv {Γ} (ds : Defs Γ) {E} (F : LF) {A} (alg : Tm Γ E (LF∙ F A) A)
     nilS  : normal ds alg (envOf E) (sv-inl sv-unit) ≡ just z
     nodeS : normal ds alg (envOf E) (sv-inr (nodeIn A G)) ≡ just c
 
-rec-inv : ∀ {Γ} (ds : Defs Γ) {E} F {A} (alg : Tm Γ E (LF∙ F A) A) {r : Recursion} → recursion? ds F alg ≡ just r → RecInv ds F alg
-rec-inv ds {E} F {A} alg q =
+rec-inv : ∀ {Γ} (ds : Defs Γ) {E} F {X A} (alg : Tm Γ E X A) {r : Recursion} → recursion? ds F alg ≡ just r → RecInv ds F alg
+rec-inv ds {E} F {A = A} alg q =
   let (G , eG) = bind-inv (layerOf F) q
       q₁ = bind-k (layerOf F) eG q
       (w , ew) = bind-inv (widthOf A) q₁
@@ -293,3 +293,79 @@ rec-run ds pa alg (rinv (layered fG kids) wA nilS nodeS) e = Induction.fold ds p
 nil-mt : ∀ {Γ} (ds : Defs Γ) {E G A} (pa : SrcPath) (alg : Tm Γ E (LF∙ (Kone ⊕f G) A) A) (I : RecInv ds (Kone ⊕f G) alg) e i n
        → Mt (σS []) (RecInv.z I) A (RecOut.w (rec-run ds pa alg I e (mmu {F = Kone ⊕f G} i (minl mone)) n))
 nil-mt ds pa alg (rinv (layered fG kids) wA nilS nodeS) e i n = Out.mt (normal-sound {σS []} (noS []) alg n nilS (env-mt e) (m-inl m-unit))
+
+------------------------------------------------------------------------
+-- ★ (plan 0.159 arm 2 B, L1) THE LENT FOLD's run, on any tree: as `Induction`'s, the node read where it lies beside the
+-- environment (`r-bcata`), its children folded lent, nothing freed. The algebra reads the layer of results at `shapeF`,
+-- which a flat layer's symbols match structurally (`layerSymsS`, `mt-layerS`).
+------------------------------------------------------------------------
+
+layerSymsS : ∀ {A} → Words A → ∀ {G} → Flat G → ℕ → ℕ → MV (LF∙ (shapeF G) A) → Syms
+layerSymsS wA f-id i a y = ansSyms wA a y
+layerSymsS wA f-one i a y = []
+layerSymsS wA (f-b {b}) i a (mbase h) = (i , (b , h)) ∷ []
+layerSymsS {A} wA (f-pair {G} {H} fg fh) i a (mpair x y) =
+  layerSymsS wA fg i a x ++ layerSymsS wA fh (proj₁ (proj₂ (Layer.layer A G i a))) (proj₂ (proj₂ (Layer.layer A G i a))) y
+
+mt-layerS : ∀ {A} (wA : Words A) {G} (fG : Flat G) i a (y : MV (LF∙ (shapeF G) A)) (ss : Syms) → (∀ {e} → e ∈ layerSymsS wA fG i a y → e ∈ ss)
+          → Mt (σS ss) (proj₁ (Layer.layer A G i a)) (LF∙ (shapeF G) A) y
+mt-layerS wA f-id i a y ss s = mt-answer wA a y ss s
+mt-layerS wA f-one i a mone ss s = m-unit
+mt-layerS wA (f-b {b}) i a (mbase h) ss s = m-var (0 , (b , h) , s (here refl) , refl)
+mt-layerS {A} wA (f-pair {G} {H} fg fh) i a (mpair x y) ss s =
+  m-pair (mt-layerS wA fg i a x ss (⊆ˡ s))
+         (mt-layerS wA fh (proj₁ (proj₂ (Layer.layer A G i a))) (proj₂ (proj₂ (Layer.layer A G i a))) y ss (⊆ʳ {layerSymsS wA fg i a x} s))
+
+module InductionB {Γ} (ds : Defs Γ) {E G A} (pa : SrcPath) {p : lentOn ≡ true}
+                  (alg : Tm Γ (LF∙ (Kone ⊕f G) (μt (Kone ⊕f G)) ⊗t E) (LF∙ (shapeF (Kone ⊕f G)) A) A)
+                  (fG : Flat G) (wA : Words A) {z c : SV}
+                  (nilS : normal ds alg (envOf (LF∙ (Kone ⊕f G) (μt (Kone ⊕f G)) ⊗t E)) (sv-inl sv-unit) ≡ just z)
+                  (nodeS : normal ds alg (envOf (LF∙ (Kone ⊕f G) (μt (Kone ⊕f G)) ⊗t E)) (sv-inr (nodeIn A G)) ≡ just c)
+                  (e : MV E) where
+  F : LF
+  F = Kone ⊕f G
+
+  -- a layer's children folded lent: its map's run, showing nothing, plain, no round
+  record MapOutB (H : LF) (x : MV (LF∙ H (μt F))) (n : ℕ) : Set where
+    constructor moutB
+    field
+      {y}  : MV (LF∙ (shapeF H) A)
+      {n′} : ℕ
+      {t}  : Trace
+      rm   : RunMapB ds F p alg e H x n (gives y n′) t
+      nio  : ios t ≡ []
+      pl   : PlainMB rm
+      r0   : roundsMB rm ≡ 0
+
+  a₀ : ℕ
+  a₀ = proj₂ (layIn G 0)
+
+  mutual
+    foldB : ∀ (v : MV (μt F)) n → RecOutW ds pa (borrows p) alg (mpair v e) mone n
+    foldB (mmu i (minl mone)) n =
+      let o = normal-sound {σS []} (noS []) alg n nilS (env-mt (mpair (minl mone) e)) (m-inl m-unit)
+      in rout (r-bcata (b-inl (fm-gives b-one)) (go-on (Out.run o))) (Out.nio o) (tt , Out.pl o) (Out.r0 o)
+    foldB (mmu i (minr x)) n =
+      let mo = mapLB fG x n
+          ss = layerSymsS wA fG 0 a₀ (MapOutB.y mo)
+          o  = normal-sound {σS ss} (noS ss) alg (MapOutB.n′ mo) nodeS (env-mt (mpair (minr x) e))
+                 (m-inr (mt-layerS wA fG 0 a₀ (MapOutB.y mo) ss (λ m → m)))
+      in rout (r-bcata (b-inr (fm-gives (MapOutB.rm mo))) (go-on (Out.run o)))
+              (nio-++ (MapOutB.t mo) (Out.t o) (MapOutB.nio mo) (Out.nio o)) (MapOutB.pl mo , Out.pl o)
+              (cong₂ _+_ (MapOutB.r0 mo) (Out.r0 o))
+
+    mapLB : ∀ {H} → Flat H → (x : MV (LF∙ H (μt F))) (n : ℕ) → MapOutB H x n
+    mapLB f-id x n = let r = foldB x n in moutB (b-id (RecOutW.run r)) (RecOutW.nio r) (RecOutW.pl r) (RecOutW.r0 r)
+    mapLB f-one x n = moutB b-one refl tt refl
+    mapLB f-b x n = moutB b-b refl tt refl
+    mapLB (f-pair fg fh) (mpair x x′) n =
+      let m₁ = mapLB fg x n
+          m₂ = mapLB fh x′ (MapOutB.n′ m₁)
+      in moutB (b-pair (MapOutB.rm m₁) (go-on (fm-gives (MapOutB.rm m₂))))
+               (nio-++ (MapOutB.t m₁) (MapOutB.t m₂) (MapOutB.nio m₁) (MapOutB.nio m₂)) (MapOutB.pl m₁ , MapOutB.pl m₂)
+               (cong₂ _+_ (MapOutB.r0 m₁) (MapOutB.r0 m₂))
+
+-- ★★ (R3, lent) the lent fold's run, where the recursion read its algebra
+rec-runB : ∀ {Γ} (ds : Defs Γ) {E F A} (pa : SrcPath) {p : lentOn ≡ true} (alg : Tm Γ (LF∙ F (μt F) ⊗t E) (LF∙ (shapeF F) A) A)
+         → RecInv ds F alg → ∀ e v n → RecOutW ds pa (borrows p) alg (mpair v e) mone n
+rec-runB ds pa {p} alg (rinv (layered fG kids) wA nilS nodeS) e = InductionB.foldB ds pa {p} alg fG wA nilS nodeS e
