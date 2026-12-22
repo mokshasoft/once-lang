@@ -36,14 +36,14 @@ open import Once.CCC.Machine.SavedFrames using (savedOf)
 
 module Once.LinCore.VCode.Sim.Step.WalkSite (fmt : TargetNum) (ans : FFIAnswers) (bw : Base → ℕ) where
 
-open import Once.LinCore.Core.Syntax fmt using (One; Defs; LTm; Tm; LF∙; μt; Bt; Fn; many; owns)
+open import Once.LinCore.Core.Syntax fmt using (One; Defs; LTm; Tm; LF∙; μt; Bt; Fn; many; owns; borrows; lentOn; shapeF; _⊗t_)
 open import Once.LinCore.CoreOpt.Recognise.MonoidInversion fmt using (LIST)
 open import Once.LinCore.Image.Machine fmt bw
 open import Once.SourcePath using (SrcPath)
 open import Once.LinCore.Image.Run fmt ans bw using (Ret)
 open import Once.LinCore.Image.Configurations fmt bw using (_∣_; _∥_; Slots; Stk; _∷ˢ_; see)
 open import Once.LinCore.Image.Universe fmt bw
-open import Once.LinCore.Core.Values fmt bw using (MV; mbase; mpair; Id; wsz)
+open import Once.LinCore.Core.Values fmt bw using (MV; mbase; mpair; mone; Id; wsz)
 open import Once.LinCore.Events.Semantics fmt ans bw using (cnt; er)
 open import Once.LinCore.Image.HoldsImage fmt ans bw using (InvH; module InvH)
 open import Once.LinCore.Words fmt ans bw using (module Rel)
@@ -192,3 +192,66 @@ module WS {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
       REL-θ : ∀ m′ (FD : Freed (VState.vmem σ) m′ is) → VRelated.v-θ (REL m′ FD) ≡ θ
       REL-θ m′ FD = after-θ w (wordOf {b} (er w)) (vb w) m′ n″ (freed-frm FD) (subst OffE′ (sym SP) (proj₁ OFF)) (subst OffS′ (sym SP) (proj₁ (proj₂ OFF)))
                       (subst OffR′ (sym SP) (proj₂ (proj₂ OFF))) (Freed.f-hlt FD)
+
+  -- ★ THE LENT WALK'S RUN at the name `g`: called with the list's word, the view's words and the accumulator's, it returns
+  -- the core's run's value's word, nothing freed
+  WalkFnRunB : ∀ {Γ′} (ds′ : Defs Γ′) {b₁ b E g} (pa : SrcPath) (p : lentOn ≡ true)
+                 (alg : Tm Γ′ (LF∙ (LIST b₁) (μt (LIST b₁)) ⊗t E) (LF∙ (shapeF (LIST b₁)) (Fn many g (Bt b) (Bt b))) (Fn many g (Bt b) (Bt b)))
+             → (∀ e v a n → WalkOut ds′ pa (borrows p) alg e v a n) → CanonicalName → Set
+  WalkFnRunB ds′ {b₁} {b} {E} pa p alg orun g =
+    ∀ frm₀ bl₀ cK st₀ (e₀ : Env) m₀ as c wsv wa (θ : Id → ℕ) (ev : MV (μt (LIST b₁) ⊗t E)) (a : MV (Bt b)) n
+    → gets e₀ as ≡ just (wsv ++ wa ∷ [])
+    → VV (θ , LocState.heapMem (Mem.loc m₀) , Mem.alloc m₀) ev wsv
+    → VV (θ , LocState.heapMem (Mem.loc m₀) , Mem.alloc m₀) a (wa ∷ [])
+    → LocState.halted (Mem.loc m₀) ≡ false
+    → Σ ℕ λ N → Σ Mem λ m′ → stepsS Pv N (vstate frm₀ bl₀ (vcall g as (c ∷ []) ⨾ cK) e₀ m₀ st₀)
+         ≡ vstate frm₀ bl₀ cK (set e₀ c (wordOf {b} (er (WalkOut.w (orun ev mone a n))))) m′ st₀
+         × Freed m₀ m′ []
+         × Tr N (vstate frm₀ bl₀ (vcall g as (c ∷ []) ⨾ cK) e₀ m₀ st₀)
+
+  -- ★★ THE LENT SITE'S CALL
+  walk-callB : ∀ {Γ′} {ds′ : Defs Γ′} {b₁ b E Es S U′ g} {pa : SrcPath} {p : lentOn ≡ true}
+                 {alg : Tm Γ′ (LF∙ (LIST b₁) (μt (LIST b₁)) ⊗t E) (LF∙ (shapeF (LIST b₁)) (Fn many g (Bt b) (Bt b))) (Fn many g (Bt b) (Bt b))}
+                 {c : Codeᴵ ((μt (LIST b₁) ⊗t E) ∷ Es ∣ Bt b ∷ S) U′} {r : Ret U′ T₀}
+                 {es : Slots ((μt (LIST b₁) ⊗t E) ∷ Es)} {v : MV One} {a : MV (Bt b)} {os : Stk S} {n σ hh}
+             → OneW (Bt b) → (orun : ∀ e v a n → WalkOut ds′ pa (borrows p) alg e v a n)
+             → (∀ (q : (bsig (just (μt (LIST b₁) ⊗t E)) One (Fn many g (Bt b) (Bt b)) , kbfold {at = pa} ds′ (LIST b₁) p alg) ∈ allK U)
+                → WalkFnRunB ds′ pa p alg orun (nameA (idx q)))
+             → is-just (accFn₀ (kbfold {at = pa} ds′ (LIST b₁) p alg)) ≡ true
+             → (V : VRelated (compᴵ ds′ (site pa (borrows p) alg) c) r (es ∥ mpair v a ∷ˢ os) n σ)
+             → InvH (es ∥ (mpair v a ∷ˢ os)) r n hh → Inj (VRelated.v-θ V) hh
+             → WalkCall V c r es os (WalkOut.w (orun (see es) v a n))
+  walk-callB {b = b} {c = k} {r = r} {es = es} {v = mone} {a = a} {os = os} {n = n} {σ = σ} {hh = hh}
+             ow orun fn ej V inv inj n″ =
+    case CR of λ where
+      (N , m′ , RUN , FD , T) → N , σ′ m′
+                          , trans (cong (λ cd → stepsS Pv N (vstate (VState.frame σ) (VState.blocks σ) cd (VState.env σ) (VState.vmem σ) (VState.stack σ))) at-code) RUN
+                          , (REL m′ FD , REL-θ m′ FD) , Freed.f-log FD
+                          , fk (cong AllocState.frame-slots (Freed.f-al FD)) (cong savedOf (Freed.f-al FD)) refl refl (cong AllocState.next-heap-ref (Freed.f-al FD))
+                               (λ x _ → trans (cong (λ al → AllocState.freed al x) (Freed.f-al FD)) (Freed.f-M-miss FD x Data.List.Relation.Unary.All.[]))
+                          , subst (λ cd → Tr N (vstate (VState.frame σ) (VState.blocks σ) cd (VState.env σ) (VState.vmem σ) (VState.stack σ))) (sym at-code) T
+    where
+      θ = VRelated.v-θ V
+      AS = at-site ow ej V
+      open AtSite AS renaming (c to cc)
+      w = WalkOut.w (orun (see es) mone a n)
+      -- the arguments: the entry's words (the list's, then the view's), the accumulator's (the operand, after no word)
+      SPV = vv-split (proj₂ (proj₂ argV))
+      AW = one-word (vv-len (proj₂ (proj₂ (proj₂ (proj₂ SPV)))))
+      wa = proj₁ AW
+      vvA = subst (VV _ a) (proj₂ AW) (proj₂ (proj₂ (proj₂ (proj₂ SPV))))
+      none : ∀ {R ws} → VV R mone ws → ws ≡ []
+      none Once.LinCore.VCode.Sim.Words.VRelW.vone = refl
+      gA : gets (VState.env σ) (aE ++ aV) ≡ just (proj₁ argE ++ wa ∷ [])
+      gA = gets-++⁺ (VState.env σ) aE aV (proj₁ (proj₂ argE))
+             (trans (proj₁ (proj₂ argV)) (cong just (trans (proj₁ (proj₂ (proj₂ SPV)))
+                (cong₂ _++_ (none (proj₁ (proj₂ (proj₂ (proj₂ SPV))))) (proj₂ AW)))))
+      CR = fn κ∈ (VState.frame σ) (VState.blocks σ) cK (VState.stack σ) (VState.env σ) (VState.vmem σ) (aE ++ aV) cc
+             (proj₁ argE) wa θ (see es) a n gA (proj₂ (proj₂ argE)) vvA (VRelated.v-run V)
+      OFF = off-top θ es (mpair mone a) os r inv inj [] Data.List.Relation.Unary.All.[]
+      σ′ : Mem → VState
+      σ′ m′ = vstate (VState.frame σ) (VState.blocks σ) cK (set (VState.env σ) cc (wordOf {b} (er w))) m′ (VState.stack σ)
+      REL : ∀ m′ → Freed (VState.vmem σ) m′ [] → VRelated k r (es ∥ w ∷ˢ os) n″ (σ′ m′)
+      REL m′ FD = after w (wordOf {b} (er w)) (vb w) m′ n″ (freed-frm FD) (proj₁ OFF) (proj₁ (proj₂ OFF)) (proj₂ (proj₂ OFF)) (Freed.f-hlt FD)
+      REL-θ : ∀ m′ (FD : Freed (VState.vmem σ) m′ []) → VRelated.v-θ (REL m′ FD) ≡ θ
+      REL-θ m′ FD = after-θ w (wordOf {b} (er w)) (vb w) m′ n″ (freed-frm FD) (proj₁ OFF) (proj₁ (proj₂ OFF)) (proj₂ (proj₂ OFF)) (Freed.f-hlt FD)
