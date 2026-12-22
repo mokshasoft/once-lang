@@ -17,8 +17,9 @@ open import Data.Nat using (ℕ; suc; _+_; _≤_; s≤s; z≤n)
 import Data.Nat
 import Data.Nat.Properties
 open import Data.List.Base using (List; []; _∷_; _++_)
-open import Data.Product.Base using (Σ; _×_; _,_)
+open import Data.Product.Base using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.Empty using (⊥)
+open import Function.Base using (case_of_)
 open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; trans; cong; subst)
 open import Once.Spec.Numerics using (TargetNum)
 open import Once.IR.Semantics.Trace using (FFIAnswers)
@@ -36,16 +37,16 @@ open import Once.LinCore.Core.Syntax fmt using (One; Defs; LTm; Tm; LF; LF∙; �
 open import Once.LinCore.Image.Machine fmt bw using (Codeᴵ; compᴵ; halted)
 open import Once.SourcePath using (SrcPath)
 open import Once.LinCore.Image.Run fmt ans bw using (Ret; StepI)
-open import Once.LinCore.Image.Simulation fmt ans bw using (StepsI; loops; OutI; module OutI)
+open import Once.LinCore.Image.Simulation fmt ans bw using (StepsI; done; _⟫_; loops; OutI; module OutI)
 open import Once.LinCore.Image.SimulationLoop fmt ans bw using (ctx)
 open import Once.LinCore.Image.SimulationRun fmt ans bw using (simI; ios-erase)
 open import Once.LinCore.Image.Configurations fmt bw using (_∣_; _∥_; Slots; Stk; _∷ˢ_; see; Cfg)
 open import Once.LinCore.Image.Universe fmt bw using (module ProgramW; univ; module In)
 open import Once.LinCore.Core.Values fmt bw using (MV; Trace; mpair)
-open import Once.LinCore.Events.Semantics fmt ans bw using (Run; gives; cnt; ios; ios-weave)
+open import Once.LinCore.Events.Semantics fmt ans bw using (Run; gives; cnt; ios; ios-weave; Heap)
 open import Once.LinCore.Events.Spends fmt ans bw using (rounds)
 open import Once.LinCore.Image.PlainRuns fmt ans bw using (Plain)
-open import Once.LinCore.Image.HoldsImage fmt ans bw using (InvH)
+open import Once.LinCore.Image.HoldsImage fmt ans bw using (InvH; module InvH; InvI; module InvI; inv-stepI)
 open import Once.LinCore.VCode.Syntax fmt using (VFun; module Machine; module Step)
 open import Once.LinCore.VCode.Sim.TopOperandOwned fmt ans bw using (Inj)
 open import Once.LinCore.VCode.Arm.Monoid.Step fmt ans bw using (clen)
@@ -91,6 +92,19 @@ module WS {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   open Once.LinCore.VCode.Trace.Residue.VR fmt {FS} ldConst fr Pv using (Tr)
   open Once.LinCore.VCode.Arm.Recursion.Step.RS fmt ans bw {FS} ds f ldConst fr wordOf Pv using (RecStep; rec-stepG)
 
+  -- the image's steps keep its invariant (`inv-stepI`, step by step)
+  inv-stepsI : ∀ {T sh U sh′ U′} {c : Codeᴵ sh U} {r : Ret U T} {c′ : Codeᴵ sh′ U′} {r′ : Ret U′ T} {m m′ n n′ t h}
+             → StepsI c r m n t c′ r′ m′ n′ → InvI m r n h → Σ Heap λ h′ → InvI m′ r′ n′ h′
+  inv-stepsI {h = h} done inv = h , inv
+  inv-stepsI (s ⟫ ss) inv = inv-stepsI ss (proj₂ (inv-stepI s inv))
+
+  -- one-to-one at one configuration's holds, at another's of the same configuration (both its counts)
+  inj-same : ∀ {sh U T} {m : Cfg sh} {r : Ret U T} {n n′ h h′} {θ}
+           → InvH m r n h → InvH m r n′ h′ → Inj θ h → Inj θ h′
+  inj-same inv inv′ inj i j p q =
+    inj i j (subst (1 ≤_) (trans (InvH.i-exact inv′ i) (sym (InvH.i-exact inv i))) p)
+            (subst (1 ≤_) (trans (InvH.i-exact inv′ j) (sym (InvH.i-exact inv j))) q)
+
   -- ★★ THE SITE, A STEP: the image's path the core's run's (`simI`), the machine's call to the site's end at its value,
   -- at a placement of its own (plan 0.159 arm 4: a list built or relinked)
   walk-step : ∀ {Γ′} {ds′ : Defs Γ′} {F E E′ I g B R Es S U′} {pa : SrcPath} {h : Hold F E E′ I}
@@ -100,16 +114,20 @@ module WS {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
                 {sh′ U″} {c′ : Codeᴵ sh′ U″} {r′ : Ret U″ T₀} {m′ n′ t}
             → CIn (compᴵ ds′ (site pa h alg) c) → (c ≡ halted → ⊥)
             → StepI (compᴵ ds′ (site pa h alg) c) r (es ∥ mpair v a ∷ˢ os) n t c′ r′ m′ n′
+            → ∀ {hh} → InvI (es ∥ mpair v a ∷ˢ os) r n hh
             → (wo : WalkOut ds′ pa h alg (see es) v a n)
-            → (∀ n″ → Σ ℕ λ N → Σ VState λ σ′ → stepsS Pv N σ ≡ σ′
-                    × Σ (VRelated c r (es ∥ WalkOut.w wo ∷ˢ os) n″ σ′)
-                        (λ W → ∀ {h″} → InvH (es ∥ (WalkOut.w wo ∷ˢ os)) r n″ h″ → Inj (VRelated.v-θ W) h″)
+            → (∀ n″ {h₀} → InvH (es ∥ (WalkOut.w wo ∷ˢ os)) r n″ h₀ → Σ ℕ λ N → Σ VState λ σ′ → stepsS Pv N σ ≡ σ′
+                    × Σ (VRelated c r (es ∥ WalkOut.w wo ∷ˢ os) n″ σ′) (λ W → Inj (VRelated.v-θ W) h₀)
                     × LocState.ev-log (Mem.loc (VState.vmem σ′)) ≡ LocState.ev-log (Mem.loc (VState.vmem σ))
                     × FrameKeep σ σ′
                     × Tr N σ)
             → RecStep c r es os c′ r′ m′ n′ t σ
-  walk-step {ds′ = ds′} {pa = pa} {h = h} {alg = alg} {c = c} {r = r} {es = es} {os = os} C nh st wo lc =
+  walk-step {ds′ = ds′} {pa = pa} {h = h} {alg = alg} {c = c} {r = r} {es = es} {os = os} C nh st inv wo lc =
     rec-stepG C nh (site-clen ds′ pa h alg c) st (WalkOut.w wo) (WalkOut.n′ wo) (OutI.steps P)
       (trans (ios-weave (OutI.woven P)) (trans (ios-erase (WalkOut.t wo)) (WalkOut.nio wo))) (trans (OutI.lp P) (WalkOut.r0 wo))
-      (lc (WalkOut.n′ wo))
-    where P = simI (WalkOut.run wo) (WalkOut.pl wo) (ctx es refl os c r)
+      (case lc (WalkOut.n′ wo) END of λ where
+        (N , σ′ , STEPS , (W , IJ) , LOG , KP , T) → N , σ′ , STEPS , (W , λ {h″} inv″ → inj-same END inv″ IJ) , LOG , KP , T)
+    where
+      P = simI (WalkOut.run wo) (WalkOut.pl wo) (ctx es refl os c r)
+      -- the end's holds: the image's steps keep the invariant
+      END = InvI.i-h (proj₂ (inv-stepsI (OutI.steps P) inv))

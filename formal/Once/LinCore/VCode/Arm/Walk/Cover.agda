@@ -88,7 +88,7 @@ module CV {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
              → CovK (kfold {at = pa} ds′ F alg) → SiteOwed ds′ pa owns alg
     siteOwed {alg = alg} p ej (cov-f C) = record
       { o-run  = orunF (CovO.R C)
-      ; o-call = λ {es = es} {v = v} {a = a} {n = n} V inv inj _ → call-kept V inv inj (c0i (WalkOut.w (orunF (CovO.R C) (see es) v a n)))
+      ; o-call = λ {es = es} {v = v} {a = a} {n = n} V inv inj _ _ → call-kept V inv inj (c0i (WalkOut.w (orunF (CovO.R C) (see es) v a n)))
                    (walk-call ow-int (orunF (CovO.R C)) (λ p′ → walkFnRun p′ C) ej V inv inj) }
 
     siteOwedB : ∀ {Γ′} {ds′ : Defs Γ′} {F E g B R} {pa : SrcPath} {p : lentOn ≡ true}
@@ -98,5 +98,5 @@ module CV {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
               → CovK (kbfold {at = pa} ds′ F p alg) → SiteOwed ds′ pa (borrows p) alg
     siteOwedB {alg = alg} q ej (cov-b C) = record
       { o-run  = orunB (CovO.R C)
-      ; o-call = λ {es = es} {v = v} {a = a} {n = n} V inv inj _ → call-kept V inv inj (c0i (WalkOut.w (orunB (CovO.R C) (see es) v a n)))
+      ; o-call = λ {es = es} {v = v} {a = a} {n = n} V inv inj _ _ → call-kept V inv inj (c0i (WalkOut.w (orunB (CovO.R C) (see es) v a n)))
                    (walk-callB ow-int (orunB (CovO.R C)) (λ q′ → walkFnRunB q′ C) ej V inv inj) }

@@ -6,8 +6,8 @@
 -- `Sim.Step.WalkSite`'s form, the answer a list's one word (`Sim.Step.SitePoint.SiteW.sw-mu`), its cells at a placement
 -- of the walk's own (`ListEnd`): the owned walk relinks the walked cells (`Lower.AccWalkCode.listReuse`), the lent one
 -- allocates fresh ones (`listLent` at a `build` step). The walk's run (`WalkFnRunL`, `WalkFnRunBL`) ends with:
---   * the answer's words at θ′, which keeps every id below the image's counter where θ put it, is one-to-one on the
---     answer's ids, and puts each at a block of the old top's or one past the allocator's old counter;
+--   * the answer's words at θ′, which moves only the answer's ids (each of them held once: the image's end, whose holds
+--     the site is given), is one-to-one on them, and puts each at a block of the old top's or past the old counter;
 --   * the allocator grown, the heap written at blocks of the old top's or past the old counter only (`Frm`).
 -- The site's next point is then related at θ′ (`AtSite.afterL`), one-to-one at the end's holds (`Sim.InjAfter`).
 ------------------------------------------------------------------------
@@ -116,7 +116,7 @@ module WSL {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
       al₁   : AllocState {FS}
       L     : List ℕ
       vv    : VV (θ′ , LocState.heapMem (Mem.loc m′) , Mem.alloc m′) w (wR ∷ [])
-      keepθ : ∀ i → serial i < n → θ′ i ≡ θ i
+      keepθ : ∀ i → cnt w i ≡ 0 → θ′ i ≡ θ i
       injW  : ∀ i j → 1 ≤ cnt w i → 1 ≤ cnt w j → 1 ≤ θ′ i → θ′ i ≡ θ′ j → i ≡ j
       plc   : ∀ i → 1 ≤ cnt w i → 1 ≤ θ′ i → OldOrNew θ top (nxt m₀) (θ′ i)
       gr    : Grow (Mem.alloc m₀) al₁
@@ -145,6 +145,7 @@ module WSL {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
     → VV (θ , LocState.heapMem (Mem.loc m₀) , Mem.alloc m₀) a (wa ∷ [])
     → Cells (wL b₁) (Mem.alloc m₀) (map (place θ) (ids v))
     → Off θ a (map θ (ids v)) → InjV θ a
+    → (∀ i → cnt (WalkOut.w (orun e v a n)) i ≤ 1)
     → LocState.halted (Mem.loc m₀) ≡ false
     → Σ ℕ λ N → Σ Mem λ m′ → Σ W λ wR → stepsS Pv N (vstate frm₀ bl₀ (vcall g as (c ∷ []) ⨾ cK) e₀ m₀ st₀)
          ≡ vstate frm₀ bl₀ cK (set e₀ c wR) m′ st₀
@@ -163,6 +164,7 @@ module WSL {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
     → VV (θ , LocState.heapMem (Mem.loc m₀) , Mem.alloc m₀) ev wsv
     → VV (θ , LocState.heapMem (Mem.loc m₀) , Mem.alloc m₀) a (wa ∷ [])
     → InjV θ a → Ctr (Mem.alloc m₀)
+    → (∀ i → cnt (WalkOut.w (orun ev mone a n)) i ≤ 1)
     → LocState.halted (Mem.loc m₀) ≡ false
     → Σ ℕ λ N → Σ Mem λ m′ → Σ W λ wR → stepsS Pv N (vstate frm₀ bl₀ (vcall g as (c ∷ []) ⨾ cK) e₀ m₀ st₀)
          ≡ vstate frm₀ bl₀ cK (set e₀ c wR) m′ st₀
@@ -172,6 +174,13 @@ module WSL {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   private
     rearr : ∀ o c d R → (o + (c + d)) + R ≡ c + ((o + d) + R)
     rearr = solve-∀
+
+    sep′ : ∀ {c x} → c + x ≤ 1 → 1 ≤ x → c ≡ 0
+    sep′ {zero}  _ _ = refl
+    sep′ {suc c} (s≤s le) p = ⊥-elim (lt0 (Data.Nat.Properties.≤-trans p (Data.Nat.Properties.≤-trans (Data.Nat.Properties.m≤n+m _ c) le)))
+      where
+        lt0 : 1 ≤ 0 → ⊥
+        lt0 ()
 
     one-word : ∀ {ws : List W} → Data.List.length ws ≡ 1 → Σ W λ xw → ws ≡ xw ∷ []
     one-word {xw ∷ []} e = xw , refl
@@ -192,21 +201,20 @@ module WSL {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
                 {k : Codeᴵ (E ∷ Es ∣ R ∷ S) U′} {r : Ret U′ T₀} {es : Slots (E ∷ Es)} {v : MV X} {a : MV B} {os : Stk S}
                 {n σ hh} (V : VRelated c₀ r (es ∥ mpair v a ∷ˢ os) n σ) (AS : AtSite κ k r es v a os σ (VRelated.v-θ V))
             → InvH (es ∥ (mpair v a ∷ˢ os)) r n hh → Inj (VRelated.v-θ V) hh
-            → ∀ (w : MV R) n″ N m′ wR
+            → ∀ (w : MV R) n″ {h₀} → InvH (es ∥ (w ∷ˢ os)) r n″ h₀ → ∀ N m′ wR
             → stepsS Pv N (vstate (VState.frame σ) (VState.blocks σ) (vcall (nameA (idx (AtSite.κ∈ AS))) (AtSite.aE AS ++ AtSite.aV AS) (AtSite.c AS ∷ []) ⨾ AtSite.cK AS) (VState.env σ) (VState.vmem σ) (VState.stack σ))
                 ≡ vstate (VState.frame σ) (VState.blocks σ) (AtSite.cK AS) (set (VState.env σ) (AtSite.c AS) wR) m′ (VState.stack σ)
             → ListEnd (VState.vmem σ) m′ (VRelated.v-θ V) (mpair v a) n w wR
             → Tr N (vstate (VState.frame σ) (VState.blocks σ) (vcall (nameA (idx (AtSite.κ∈ AS))) (AtSite.aE AS ++ AtSite.aV AS) (AtSite.c AS ∷ []) ⨾ AtSite.cK AS) (VState.env σ) (VState.vmem σ) (VState.stack σ))
             → Σ ℕ λ N′ → Σ VState λ σ′ → stepsS Pv N′ σ ≡ σ′
-                × Σ (VRelated k r (es ∥ w ∷ˢ os) n″ σ′) (λ W′ → ∀ {h″} → InvH (es ∥ (w ∷ˢ os)) r n″ h″ → Inj (VRelated.v-θ W′) h″)
+                × Σ (VRelated k r (es ∥ w ∷ˢ os) n″ σ′) (λ W′ → Inj (VRelated.v-θ W′) h₀)
                 × LocState.ev-log (Mem.loc (VState.vmem σ′)) ≡ LocState.ev-log (Mem.loc (VState.vmem σ))
                 × FrameKeep σ σ′
                 × Tr N′ σ
-  list-call {k = k} {r = r} {es = es} {v = v} {a = a} {os = os} {n = n} {σ = σ} {hh = hh} V AS inv inj w n″ N m′ wR RUN LE T =
+  list-call {k = k} {r = r} {es = es} {v = v} {a = a} {os = os} {n = n} {σ = σ} {hh = hh} V AS inv inj w n″ {h₀} inv″ N m′ wR RUN LE T =
       N , σ′
     , trans (cong (λ cd → stepsS Pv N (vstate (VState.frame σ) (VState.blocks σ) cd (VState.env σ) (VState.vmem σ) (VState.stack σ))) at-code) RUN
-    , (REL , λ {h″} inv″ → subst (λ θx → Inj θx h″) (sym REL-θ)
-                              (inj-after es (mpair v a) w os r inv inj FH inv″ ag injW plc))
+    , (REL , subst (λ θx → Inj θx h₀) (sym REL-θ) (inj-after es (mpair v a) w os r inv inj FH inv″ keepθ injW plc))
     , log
     , fkG slots saved refl refl
           (Data.Nat.Properties.≤-trans (Grow.g-next gr) (Data.Nat.Properties.≤-reflexive (sym (Frm.a-next fm)))) kfree′
@@ -219,17 +227,6 @@ module WSL {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
       nx = nxt (VState.vmem σ)
       FH : Fresh θ nx hh
       FH = fresh-rel V inv
-      -- a held id is below the image's counter
-      bel : ∀ i → 1 ≤ hh i → serial i < n
-      bel i p = Data.Nat.Properties.≰⇒> (λ le → zpos (InvH.i-above inv i le) p)
-        where
-          zpos : ∀ {x} → x ≡ 0 → 1 ≤ x → ⊥
-          zpos refl ()
-      ag : ∀ i → 1 ≤ hh i → θ′ i ≡ θ i
-      ag i p = keepθ i (bel i p)
-      HD = all-held es (top ∷ˢ os) r inv
-      AGw : ∀ {A} (u : MV A) → Wi.WithinV hh u → Agree θ θ′ u
-      AGw u wi i p = ag i (wi i p)
       -- the rest's holds: every value but the top within them
       Oth : Heap
       Oth i = (own es i + held os i) + OwnR r i
@@ -239,6 +236,13 @@ module WSL {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
       othH i p = subst (1 ≤_) (sym (hx i)) (Data.Nat.Properties.≤-trans p (Data.Nat.Properties.m≤n+m (Oth i) (cnt top i)))
       topH : ∀ i → 1 ≤ cnt top i → 1 ≤ hh i
       topH i p = subst (1 ≤_) (sym (hx i)) (Data.Nat.Properties.≤-trans p (Data.Nat.Properties.m≤m+n (cnt top i) (Oth i)))
+      -- a rest's id is none of the answer's (each held once at the end), so kept
+      hw : ∀ i → h₀ i ≡ cnt w i + Oth i
+      hw i = trans (InvH.i-exact inv″ i) (rearr (own es i) (cnt w i) (held os i) (OwnR r i))
+      ag : ∀ i → 1 ≤ Oth i → θ′ i ≡ θ i
+      ag i p = keepθ i (sep′ (subst (_≤ 1) (hw i) (InvH.i-le1 inv″ i)) p)
+      AGw : ∀ {A} (u : MV A) → Within (cnt u) Oth → Agree θ θ′ u
+      AGw u wi i p = ag i (wi i p)
       twice : ∀ i → 1 ≤ cnt top i → 1 ≤ Oth i → ⊥
       twice i p q = Data.Nat.Properties.<-irrefl refl
                       (Data.Nat.Properties.≤-trans (subst (2 ≤_) (sym (hx i)) (Data.Nat.Properties.+-mono-≤ p q)) (InvH.i-le1 inv i))
@@ -248,29 +252,30 @@ module WSL {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
         where
           oi = wi i p
           θi : θ′ i ≡ θ i
-          θi = ag i (othH i oi)
+          θi = ag i oi
           no : ∀ {b} → OldOrNew θ top nx b → θ′ i ≡ b → ⊥
           no (inj₁ (k′ , tk , bk)) e =
             twice k′ tk (subst (λ z → 1 ≤ Oth z) (inj i k′ (othH i oi) (topH k′ tk) (subst (1 ≤_) θi pos) (trans (sym θi) (trans e bk))) oi)
           no (inj₂ le) e =
             Data.Nat.Properties.<-irrefl refl
               (Data.Nat.Properties.<-≤-trans (FH i (othH i oi) (subst (1 ≤_) θi pos)) (subst (nx ≤_) (sym (trans (sym θi) e)) le))
+      WE = Wi.withinE Oth es (InvH.i-sees inv)
+             (λ i → Data.Nat.Properties.+-mono-≤ (Data.Nat.Properties.m≤m+n (own es i) (held os i)) (envR≤ r i))
+      WS = Wi.withinS Oth os (λ i → Data.Nat.Properties.≤-trans (Data.Nat.Properties.m≤n+m (held os i) (own es i))
+                                      (Data.Nat.Properties.m≤m+n (own es i + held os i) (OwnR r i)))
+      WR = Wi.withinR Oth r (InvH.i-seesR inv) (λ i → Data.Nat.Properties.m≤n+m (OwnR r i) (own es i + held os i))
       OE : OffE θ′ L es
-      OE = allE-map offW es (Wi.withinE Oth es (InvH.i-sees inv)
-             (λ i → Data.Nat.Properties.+-mono-≤ (Data.Nat.Properties.m≤m+n (own es i) (held os i)) (envR≤ r i)))
+      OE = allE-map offW es WE
       OS : OffS θ′ L os
-      OS = allS-map offW os (Wi.withinS Oth os (λ i → Data.Nat.Properties.≤-trans (Data.Nat.Properties.m≤n+m (held os i) (own es i))
-                                                       (Data.Nat.Properties.m≤m+n (own es i + held os i) (OwnR r i))))
+      OS = allS-map offW os WS
       OR : OffR θ′ L r
-      OR = allR-map offW r (Wi.withinR Oth r (InvH.i-seesR inv) (λ i → Data.Nat.Properties.m≤n+m (OwnR r i) (own es i + held os i)))
+      OR = allR-map offW r WR
       σ′ : VState
       σ′ = vstate (VState.frame σ) (VState.blocks σ) cK (set (VState.env σ) cc wR) m′ (VState.stack σ)
       REL : VRelated k r (es ∥ w ∷ˢ os) n″ σ′
-      REL = afterL θ′ gr (allE-map AGw es (proj₁ HD)) (allS-map AGw os (proj₂ (proj₁ (proj₂ HD)))) (allR-map AGw r (proj₂ (proj₂ HD)))
-                   w wR m′ n″ vv fm OE OS OR hlt
+      REL = afterL θ′ gr (allE-map AGw es WE) (allS-map AGw os WS) (allR-map AGw r WR) w wR m′ n″ vv fm OE OS OR hlt
       REL-θ : VRelated.v-θ REL ≡ θ′
-      REL-θ = afterL-θ θ′ gr (allE-map AGw es (proj₁ HD)) (allS-map AGw os (proj₂ (proj₁ (proj₂ HD)))) (allR-map AGw r (proj₂ (proj₂ HD)))
-                       w wR m′ n″ vv fm OE OS OR hlt
+      REL-θ = afterL-θ θ′ gr (allE-map AGw es WE) (allS-map AGw os WS) (allR-map AGw r WR) w wR m′ n″ vv fm OE OS OR hlt
 
   private
     -- the top's two parts apart: an id of each, at one block, would be held twice
@@ -287,6 +292,11 @@ module WSL {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
         ik = inj i k (Data.Nat.Properties.≤-trans (Data.Nat.Properties.≤-trans ai (Data.Nat.Properties.m≤n+m (cnt a i) (cnt v i))) (top-le es (mpair v a) os r inv i))
                      (Data.Nat.Properties.≤-trans (Data.Nat.Properties.≤-trans vk (Data.Nat.Properties.m≤m+n (cnt v k) (cnt a k))) (top-le es (mpair v a) os r inv k))
                      pos e
+
+    -- the top's ids each held once
+    once : ∀ {Es S U′} {es : Slots Es} {A} {w : MV A} {os : Stk S} {r : Ret U′ T₀} {n h}
+         → InvH (es ∥ (w ∷ˢ os)) r n h → ∀ i → cnt w i ≤ 1
+    once {es = es} {w = w} {os = os} {r = r} inv i = Data.Nat.Properties.≤-trans (top-le es w os r inv i) (InvH.i-le1 inv i)
 
     -- the accumulator's ids one-to-one
     injA : ∀ {Es S U′} (es : Slots Es) {A B} (v : MV A) (a : MV B) (os : Stk S) (r : Ret U′ T₀) {n hh} {θ : Id → ℕ}
@@ -307,9 +317,9 @@ module WSL {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
              → (V : VRelated (compᴵ ds′ (site pa owns alg) c) r (es ∥ mpair v a ∷ˢ os) n σ)
              → InvH (es ∥ (mpair v a ∷ˢ os)) r n hh → Inj (VRelated.v-θ V) hh
              → WalkCall V c r es os (WalkOut.w (orun (see es) v a n))
-  walk-callL {c = k} {r = r} {es = es} {v = v} {a = a} {os = os} {n = n} {σ = σ} {hh = hh} orun fn ej V inv inj n″ =
+  walk-callL {c = k} {r = r} {es = es} {v = v} {a = a} {os = os} {n = n} {σ = σ} {hh = hh} orun fn ej V inv inj n″ inv″ =
     case CR of λ where
-      (N , m′ , wR , RUN , LE , T) → list-call V AS inv inj (WalkOut.w (orun (see es) v a n)) n″ N m′ wR RUN LE T
+      (N , m′ , wR , RUN , LE , T) → list-call V AS inv inj (WalkOut.w (orun (see es) v a n)) n″ inv″ N m′ wR RUN LE T
     where
       θ = VRelated.v-θ V
       AS = at-site sw-mu ej V
@@ -333,7 +343,7 @@ module WSL {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
       OFA i p pos = Data.List.Relation.Unary.All.Properties.map⁺
                       (Data.List.Relation.Unary.All.tabulate (λ {k′} m e → apart es v a os r inv inj i k′ p (ids-cnt v m) pos e))
       CR = fn κ∈ (VState.frame σ) (VState.blocks σ) cK (VState.stack σ) (VState.env σ) (VState.vmem σ) (aE ++ aV) cc
-             wsE xw wa θ (see es) v a n gA (proj₂ (proj₂ argE)) vvV vvA CL OFA (injA es v a os r inv inj) (VRelated.v-run V)
+             wsE xw wa θ (see es) v a n gA (proj₂ (proj₂ argE)) vvV vvA CL OFA (injA es v a os r inv inj) (once inv″) (VRelated.v-run V)
 
   -- ★★ THE LENT LIST SITE'S CALL (the frame's counter in order: what an allocation takes)
   walk-callBL : ∀ {Γ′} {ds′ : Defs Γ′} {b₁ b₂ E Es S U′ g} {pa : SrcPath} {p : lentOn ≡ true}
@@ -348,9 +358,9 @@ module WSL {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
               → (V : VRelated (compᴵ ds′ (site pa (borrows p) alg) c) r (es ∥ mpair v a ∷ˢ os) n σ)
               → InvH (es ∥ (mpair v a ∷ˢ os)) r n hh → Inj (VRelated.v-θ V) hh → FrameOK σ
               → WalkCall V c r es os (WalkOut.w (orun (see es) v a n))
-  walk-callBL {c = k} {r = r} {es = es} {v = mone} {a = a} {os = os} {n = n} {σ = σ} {hh = hh} orun fn ej V inv inj fok n″ =
+  walk-callBL {c = k} {r = r} {es = es} {v = mone} {a = a} {os = os} {n = n} {σ = σ} {hh = hh} orun fn ej V inv inj fok n″ inv″ =
     case CR of λ where
-      (N , m′ , wR , RUN , LE , T) → list-call V AS inv inj (WalkOut.w (orun (see es) mone a n)) n″ N m′ wR RUN LE T
+      (N , m′ , wR , RUN , LE , T) → list-call V AS inv inj (WalkOut.w (orun (see es) mone a n)) n″ inv″ N m′ wR RUN LE T
     where
       θ = VRelated.v-θ V
       AS = at-site sw-mu ej V
@@ -366,4 +376,4 @@ module WSL {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
              (trans (proj₁ (proj₂ argV)) (cong just (trans (proj₁ (proj₂ (proj₂ SPV)))
                 (cong₂ _++_ (none (proj₁ (proj₂ (proj₂ (proj₂ SPV))))) (proj₂ AW)))))
       CR = fn κ∈ (VState.frame σ) (VState.blocks σ) cK (VState.stack σ) (VState.env σ) (VState.vmem σ) (aE ++ aV) cc
-             (proj₁ argE) wa θ (see es) a n gA (proj₂ (proj₂ argE)) vvA (injA es mone a os r inv inj) (proj₁ fok) (VRelated.v-run V)
+             (proj₁ argE) wa θ (see es) a n gA (proj₂ (proj₂ argE)) vvA (injA es mone a os r inv inj) (proj₁ fok) (once inv″) (VRelated.v-run V)

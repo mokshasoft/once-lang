@@ -69,7 +69,7 @@ module SA {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   open In U using (CIn)
   open Lowering U ncty using (accFn₀; AccV; av-f; av-b; av-o; accV; accFnV)
   open Once.LinCore.VCode.Lowering.SiteView.SV fmt bw U ncty using (SiteK; sk; site-inv)
-  open Once.LinCore.VCode.Sim.Relation.R fmt ans bw {FS} ds f ldConst fr wordOf using (VRelated; module VRelated; T₀; frame-keep; FrameKeep; vp-low)
+  open Once.LinCore.VCode.Sim.Relation.R fmt ans bw {FS} ds f ldConst fr wordOf using (VRelated; module VRelated; T₀; frame-keep; FrameKeep; vp-low; FrameOK)
   open Once.LinCore.VCode.Sim.Base.Relation.BR fmt ans bw {FS} ds f ldConst fr wordOf using (BaseR; base; module BaseR; module L)
   open L Pv using (Land; land)
   open Step {FS} {ℕ} Data.Nat._≟_ ldConst using (Mem; module Mem)
@@ -84,8 +84,8 @@ module SA {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   WalkCall : ∀ {sh₀ U₀ E′ Es S R} {c₀ : Codeᴵ sh₀ U₀} {r₀ : Ret U₀ T₀} {m₀ n₀ σ} (V : VRelated c₀ r₀ m₀ n₀ σ)
                {U′} (c : Codeᴵ (E′ ∷ Es ∣ R ∷ S) U′) (r : Ret U′ T₀) (es : Slots (E′ ∷ Es)) (os : Stk S) (w : MV R) → Set
   WalkCall {σ = σ} V c r es os w =
-    ∀ n″ → Σ ℕ λ N → Σ VState λ σ′ → stepsS Pv N σ ≡ σ′
-         × Σ (VRelated c r (es ∥ w ∷ˢ os) n″ σ′) (λ W → ∀ {h″} → InvH (es ∥ (w ∷ˢ os)) r n″ h″ → Inj (VRelated.v-θ W) h″)
+    ∀ n″ {h₀} → InvH (es ∥ (w ∷ˢ os)) r n″ h₀ → Σ ℕ λ N → Σ VState λ σ′ → stepsS Pv N σ ≡ σ′
+         × Σ (VRelated c r (es ∥ w ∷ˢ os) n″ σ′) (λ W → Inj (VRelated.v-θ W) h₀)
          × LocState.ev-log (Mem.loc (VState.vmem σ′)) ≡ LocState.ev-log (Mem.loc (VState.vmem σ))
          × FrameKeep σ σ′
          × Tr N σ
@@ -105,10 +105,10 @@ module SA {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
                 {n σ h} (V : VRelated c₀ r (es ∥ v ∷ˢ os) n σ) {c : Codeᴵ (E′ ∷ Es ∣ R ∷ S) U′} {w : MV R}
             → InvH (es ∥ (v ∷ˢ os)) r n h → Inj (VRelated.v-θ V) h → (∀ i → cnt w i ≡ 0)
             → WalkCallK V c r es os w → WalkCall V c r es os w
-  call-kept {r = r} {es = es} {v = v} {os = os} V {w = w} inv inj c0 K n″ = case K n″ of λ where
+  call-kept {r = r} {es = es} {v = v} {os = os} V {w = w} inv inj c0 K n″ {h₀} inv″ = case K n″ of λ where
     (N , σ′ , STEPS , (W , TH) , LOG , KP , T) →
       N , σ′ , STEPS
-      , (W , λ {h″} inv″ → subst (λ θ → Inj θ h″) (sym TH) (inj-less inj (held-drop es v w os r c0 inv inv″)))
+      , (W , subst (λ θ → Inj θ h₀) (sym TH) (inj-less inj (held-drop es v w os r c0 inv inv″)))
       , LOG , KP , T
 
   -- ★ what a site owes, at its fold (owned or lent) with an entry: the machine's call ends at the core's run's value
@@ -119,7 +119,7 @@ module SA {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
       o-call : ∀ {Es S U′} {c : Codeᴵ (E′ ∷ Es ∣ R ∷ S) U′} {r : Ret U′ T₀} {es : Slots (E′ ∷ Es)} {v : MV I} {a : MV B}
                  {os : Stk S} {n σ hh}
              → (V : VRelated (compᴵ ds′ (site pa h alg) c) r (es ∥ mpair v a ∷ˢ os) n σ)
-             → InvH (es ∥ (mpair v a ∷ˢ os)) r n hh → Inj (VRelated.v-θ V) hh → CIn (compᴵ ds′ (site pa h alg) c)
+             → InvH (es ∥ (mpair v a ∷ˢ os)) r n hh → Inj (VRelated.v-θ V) hh → FrameOK σ → CIn (compᴵ ds′ (site pa h alg) c)
              → WalkCall V c r es os (WalkOut.w (o-run (see es) v a n))
 
   -- ★ every key with an entry owes it (`Shape.OwedAccLands`: proved per program, or owed)
@@ -145,16 +145,16 @@ module SA {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
             → BaseR (compᴵ ds′ (site pa h alg) c) r (es ∥ mpair v a ∷ˢ os) n σ k₀
             → Land st σ k₀
   land-walk {h = owns} {σ = σ} {k₀ = k₀} {t = t} O st inv C (base V (_ , _ , _ , _ , _ , hfc) inj hfr fok) =
-    case walk-step C (hf-nh hfc) st (SiteOwed.o-run O _ _ _ _)
-                   (SiteOwed.o-call O V (InvI.i-h inv) (inj (InvI.i-h inv)) C) of λ where
+    case walk-step C (hf-nh hfc) st inv (SiteOwed.o-run O _ _ _ _)
+                   (SiteOwed.o-call O V (InvI.i-h inv) (inj (InvI.i-h inv)) fok C) of λ where
       S → land (RecStep.N S) (loops (RecStep.rest S) + 0) (RecStep.rest S) (RecStep.nio S)
                (base (RecStep.base S) hfc (RecStep.inj′ S) hfr (frame-keep {σ = σ} {τ = stepsS Pv (RecStep.N S) σ} (RecStep.keep S) fok)) refl
                (trans (RecStep.log S) (sym (trans (cong (λ z → LocState.ev-log (locOf {FS} ldConst fr σ) ++ map ioEvent z) (RecStep.iot S)) (++-identityʳ _))))
                (subst (λ z → z + 0 ≤ _) (sym (RecStep.zl S)) z≤n)
                (RecStep.tr S)
   land-walk {h = borrows p} {σ = σ} {k₀ = k₀} {t = t} O st inv C (base V (_ , _ , _ , _ , _ , hfc) inj hfr fok) =
-    case walk-step C (hf-nh hfc) st (SiteOwed.o-run O _ _ _ _)
-                   (SiteOwed.o-call O V (InvI.i-h inv) (inj (InvI.i-h inv)) C) of λ where
+    case walk-step C (hf-nh hfc) st inv (SiteOwed.o-run O _ _ _ _)
+                   (SiteOwed.o-call O V (InvI.i-h inv) (inj (InvI.i-h inv)) fok C) of λ where
       S → land (RecStep.N S) (loops (RecStep.rest S) + 0) (RecStep.rest S) (RecStep.nio S)
                (base (RecStep.base S) hfc (RecStep.inj′ S) hfr (frame-keep {σ = σ} {τ = stepsS Pv (RecStep.N S) σ} (RecStep.keep S) fok)) refl
                (trans (RecStep.log S) (sym (trans (cong (λ z → LocState.ev-log (locOf {FS} ldConst fr σ) ++ map ioEvent z) (RecStep.iot S)) (++-identityʳ _))))
