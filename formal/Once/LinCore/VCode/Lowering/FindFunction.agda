@@ -287,3 +287,71 @@ module FB {Γ} (ds : Defs Γ) (f : LTm Γ One One) {FS : FrameSemantics}
             → findFn Prog (e-fn (nameOf (idx p))) ≡ just (monoidFoldFun (idx p) (wsz E) (cellW (muLay F) (wsz (LF∙ F (μt F)))) r)
   find-fold ds′ F alg p q = trans (find-prog p) (cong just (block-sum (idx p) ds′ F alg (lookupA blocks-all p) q))
 
+  -- (arm 3 B) another key's accumulator entry is passed over by an accumulator's name…
+  skipAA : ∀ {σ} j (κ : Key σ) ys n → ¬ j ≡ n → findFn (accMore j κ ++ ys) (e-fn (nameA n)) ≡ findFn ys (e-fn (nameA n))
+  skipAA j κ ys n ne = go (accFn₀ κ)
+    where
+      go : ∀ m → findFn (Data.Maybe.maybe′ (λ g → accNamed j g ∷ []) [] m ++ ys) (e-fn (nameA n)) ≡ findFn ys (e-fn (nameA n))
+      go (just g) = skip1 (accNamed j g) ys (e-fn (nameA n))
+                      (dec-false (e-fn (nameA j) ≟ᴱ e-fn (nameA n)) (λ q → ne (proj₂ (nameF-inj {fam-a} {fam-a} {j} {n} (e-fn-inj {nameA j} {nameA n} q)))))
+      go nothing  = refl
+
+  -- …and so are a recursion's functions
+  skipRA : ∀ j m ys n → findFn (recMore j m ++ ys) (e-fn (nameA n)) ≡ findFn ys (e-fn (nameA n))
+  skipRA j (just (_ ∷ gs)) ys n = go gs
+    where
+      fam : fam-r ≡ fam-a → Data.Empty.⊥
+      fam ()
+      go : ∀ gs → findFn (Data.List.map (recNamed j) gs ++ ys) (e-fn (nameA n)) ≡ findFn ys (e-fn (nameA n))
+      go []       = refl
+      go (g ∷ gs) =
+        trans (skip1 (recNamed j g) (Data.List.map (recNamed j) gs ++ ys) (e-fn (nameA n))
+                (dec-false (e-fn (nameR j) ≟ᴱ e-fn (nameA n)) (λ q → fam (proj₁ (nameF-inj {fam-r} {fam-a} {j} {n} (e-fn-inj {nameR j} {nameA n} q))))))
+              (go gs)
+  skipRA j (just [])       ys n = refl
+  skipRA j nothing         ys n = refl
+
+  -- ★★ (arm 3 B) the accumulator entry's name at block `j + idx p` finds its function
+  find-acc : ∀ ks (es : All BIn ks) j {σ} {κ : Key σ} (p : (σ , κ) ∈ ks) {g}
+           → accFn₀ κ ≡ just g
+           → findFn (funsOf ks es j) (e-fn (nameA (j + idx p))) ≡ just (accNamed (j + idx p) g)
+  find-acc ((σ , κ) ∷ ks) (e ∷ es) j (here refl) {g} q =
+    trans (skip1 (blockFun j κ e) (accMore j κ ++ recMore j (recFns j κ) ++ tramp j κ ++ funsOf ks es (suc j)) (e-fn (nameA (j + 0)))
+            (dec-false (VFun.name (blockFun j κ e) ≟ᴱ e-fn (nameA (j + 0)))
+              (λ q′ → fam (proj₁ (nameF-inj {fam-b} {fam-a} {j} {j + 0} (e-fn-inj {nameOf j} {nameA (j + 0)} (trans (sym (name-block j κ e)) q′)))))))
+      (subst (λ i → findFn (accMore j κ ++ recMore j (recFns j κ) ++ tramp j κ ++ funsOf ks es (suc j)) (e-fn (nameA i)) ≡ just (accNamed i g))
+             (sym (+-identityʳ j))
+        (trans (cong (λ m → findFn (Data.Maybe.maybe′ (λ g′ → accNamed j g′ ∷ []) [] m ++ recMore j (recFns j κ) ++ tramp j κ ++ funsOf ks es (suc j))
+                                   (e-fn (nameA j))) q)
+               (hit1 (accNamed j g) (recMore j (recFns j κ) ++ tramp j κ ++ funsOf ks es (suc j)) (e-fn (nameA j))
+                     (dec-true (e-fn (nameA j) ≟ᴱ e-fn (nameA j)) refl))))
+    where
+      fam : fam-b ≡ fam-a → Data.Empty.⊥
+      fam ()
+  find-acc ((σ′ , κ′) ∷ ks) (e ∷ es) j {κ = κ} (there p) {g} q =
+    trans (skip1 (blockFun j κ′ e) (accMore j κ′ ++ recMore j (recFns j κ′) ++ tramp j κ′ ++ funsOf ks es (suc j)) (e-fn (nameA (j + suc (idx p))))
+            (dec-false (VFun.name (blockFun j κ′ e) ≟ᴱ e-fn (nameA (j + suc (idx p))))
+              (λ q′ → fam (proj₁ (nameF-inj {fam-b} {fam-a} {j} {j + suc (idx p)} (e-fn-inj {nameOf j} {nameA (j + suc (idx p))} (trans (sym (name-block j κ′ e)) q′)))))))
+      (trans (skipAA j κ′ (recMore j (recFns j κ′) ++ tramp j κ′ ++ funsOf ks es (suc j)) (j + suc (idx p)) ne)
+      (trans (skipRA j (recFns j κ′) (tramp j κ′ ++ funsOf ks es (suc j)) (j + suc (idx p)))
+      (trans (skip (tramp j κ′) (funsOf ks es (suc j)) _ (tramp-thunk j κ′))
+        (subst (λ i → findFn (funsOf ks es (suc j)) (e-fn (nameA i)) ≡ just (accNamed i g))
+               (sym (+-suc j (idx p))) (find-acc ks es (suc j) p q)))))
+    where
+      fam : fam-b ≡ fam-a → Data.Empty.⊥
+      fam ()
+      ne : ¬ j ≡ j + suc (idx p)
+      ne q′ = <-irrefl q′ (m<m+n j (Data.Nat.s≤s Data.Nat.z≤n))
+
+  -- …in the whole program
+  find-prog-acc : ∀ {σ} {κ : Key σ} (p : (σ , κ) ∈ allK U) {g} → accFn₀ κ ≡ just g
+                → findFn Prog (e-fn (nameA (idx p))) ≡ just (accNamed (idx p) g)
+  find-prog-acc p q =
+    trans (skip1 mainV (funsOf (allK U) blocks-all 0) (e-fn (nameA (idx p)))
+            (dec-false (VFun.name mainV ≟ᴱ e-fn (nameA (idx p)))
+              (λ q′ → fam (proj₁ (nameF-inj {fam-b} {fam-a} {length (allK U)} {idx p} (e-fn-inj {nameOf (length (allK U))} {nameA (idx p)} q′))))))
+          (find-acc (allK U) blocks-all 0 p q)
+    where
+      fam : fam-b ≡ fam-a → Data.Empty.⊥
+      fam ()
+

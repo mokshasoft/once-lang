@@ -246,3 +246,61 @@ module WL {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
           σ4 = vstate frm bl (jmp 3 []) e′ (proj₁ FR) st
           J3 : stepS P σ4 ≡ vstate frm bl retC e′ (proj₁ FR) st
           J3 = jmp-step frm bl st 3 [] e′ (proj₁ FR) b3 refl (Freed.f-hlt (proj₂ (proj₂ FR)))
+
+    -- ★★ THE LENT WALK'S FUNCTION BODY (`listLent`): its entry is the loop's branch; a cell's round the step, the link
+    -- loaded into `f` (the walk's `t`), moved to the node, the branch again; nil: the `ret` of the accumulator. Nothing
+    -- freed: only registers change.
+    module Lent (stepH : StepH) (daf : ¬ acc ≡ f)
+                (b0 : blockAt bl 0 ≡ just (vblock [] (seqI stepC (vld f xN cellLink ⨾ vmov xN f ⨾ brt xN 1 [] 0 []))))
+                (b1 : blockAt bl 1 ≡ just (vblock [] (ret (acc ∷ [])))) where
+      entB contB cbodyB retB : VCode ℕ
+      entB   = brt xN 1 [] 0 []
+      contB  = vld f xN cellLink ⨾ vmov xN f ⨾ entB
+      cbodyB = seqI stepC contB
+      retB   = ret (acc ∷ [])
+
+      fnRunB : ∀ xs is {h w} (e : Env) m {xw} → WalkW StepR xs h w → e xN ≡ just xw → e acc ≡ just (aw h)
+             → LSeg (LocState.heapMem (Mem.loc m)) xw (map hw xs) is → LocState.halted (Mem.loc m) ≡ false → Inv m
+             → Σ ℕ λ N → Σ Env λ e′ → Σ Mem λ m′ → stepsS P N (vstate frm bl entB e m st) ≡ vstate frm bl retB e′ m′ st
+                 × e′ acc ≡ just (aw w) × Kept m m′ × Tr N (vstate frm bl entB e m st)
+      fnRunB [] [] e m ww-nil ex ea refl hm iv =
+        1 , e , m , step+ 0 σE _ B refl , ea , kept-refl m hm , tr-then B (λ _ → tt) (λ _ ())
+        where
+          σE = vstate frm bl entB e m st
+          B : stepS P σE ≡ vstate frm bl retB e m st
+          B = trans (brt-step frm bl st xN 1 [] 0 [] e m ex refl hm) (jump-eq σE 1 [] b1 refl)
+      fnRunB (x ∷ xs) (i ∷ is) {h} {w} e m (ww-cons {h′ = h′} sr rest) ex ea (refl , hh , n , hn , seg′) hm iv =
+        suc (StepOut.N S + 2 + proj₁ R) , proj₁ (proj₂ R) , proj₁ (proj₂ (proj₂ R))
+        , step+ (StepOut.N S + 2 + proj₁ R) σE σ0 B
+            (steps-then (StepOut.N S + 2) (proj₁ R) σ0 σ3 _ R3 (proj₁ (proj₂ (proj₂ (proj₂ R)))))
+        , proj₁ (proj₂ (proj₂ (proj₂ (proj₂ R))))
+        , kept-trans K₂ (proj₁ (proj₂ (proj₂ (proj₂ (proj₂ (proj₂ R))))))
+        , tr-then B (λ _ → tt) (tr-+ (tr-+ (StepOut.tr S) (subst (Tr 2) (sym (StepOut.run S)) (tr-then L (λ _ → tt) (tr-then M (λ _ → tt) (λ _ ())))))
+            (subst (Tr (proj₁ R)) (sym R3) (proj₂ (proj₂ (proj₂ (proj₂ (proj₂ (proj₂ R))))))))
+        where
+          σE = vstate frm bl entB e m st
+          σ0 = vstate frm bl cbodyB e m st
+          B : stepS P σE ≡ σ0
+          B = trans (brt-step frm bl st xN 1 [] 0 [] e m ex refl hm) (jump-eq σE 0 [] b0 refl)
+          S  = stepH sr e m i n contB ex ea hh hn hm iv
+          e₁ = StepOut.e′ S
+          m₁ = StepOut.m′ S
+          K₁ = StepOut.kpt S
+          x₁ : e₁ xN ≡ just (cellPtr i)
+          x₁ = trans (StepOut.x-e S) ex
+          e₂ = set e₁ f n
+          m₂ = ldM m₁ (cellPtr i) n
+          K₂ = kept-trans K₁ (kept-ld m₁ (cellPtr i) n (Kept.k-hlt K₁))
+          e₃ = set e₂ xN n
+          σ1 = vstate frm bl contB e₁ m₁ st
+          σ2 = vstate frm bl (vmov xN f ⨾ entB) e₂ m₂ st
+          σ3 = vstate frm bl entB e₃ m₂ st
+          L : stepS P σ1 ≡ σ2
+          L = ld-step frm bl (vmov xN f ⨾ entB) st f xN cellLink i e₁ m₁ x₁ (trans (Kept.k-heap K₁ _) hn) (Kept.k-hlt K₁)
+          M : stepS P σ2 ≡ σ3
+          M = mov-step frm bl entB st xN f e₂ m₂ (set-hit e₁ f n) (Kept.k-hlt K₂)
+          R3 : stepsS P (StepOut.N S + 2) σ0 ≡ σ3
+          R3 = steps-then (StepOut.N S) 2 σ0 σ1 σ3 (StepOut.run S) (step+ 1 σ1 σ2 L (step+ 0 σ2 σ3 M refl))
+          R = fnRunB xs is {h′} {w} e₃ m₂ rest (set-hit e₂ xN n)
+                (trans (set-miss e₂ xN _ acc dax) (trans (set-miss e₁ f _ acc daf) (StepOut.acc-e S)))
+                (lseg-stable (Kept.k-heap K₂) (map hw xs) is seg′) (Kept.k-hlt K₂) (inv-kept K₂ iv)

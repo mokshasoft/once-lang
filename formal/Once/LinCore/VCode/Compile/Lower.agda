@@ -2322,6 +2322,10 @@ module Lowering (U : Univ)
     startL nodeL popL takeL endL : ℕ
     startL = 0 ; nodeL = 1 ; popL = 2 ; takeL = 3 ; endL = 4
 
+    -- the expressions' symbols: the node's fields, then the accumulator (`n`), each in its name; no other
+    envW : ℕ → Maybe ℕ
+    envW i = if i <ᵇ suc n then just (flds + i) else nothing
+
     -- the accumulator's cell
     wA : ℕ
     wA = at A
@@ -2349,7 +2353,7 @@ module Lowering (U : Univ)
     -- each field of the built cell, as it is come to
     fields : List ℕ → ℕ → List SV → ℕ → Step′
     fields have i []       fr = just (vmov acc m ∷ [] , fr)
-    fields have i (e ∷ es) fr = svCE e (envF flds) fr Data.Maybe.>>= put
+    fields have i (e ∷ es) fr = svCE e envW fr Data.Maybe.>>= put
       where
         put : List (VIns ℕ) × List ℕ × ℕ → Step′
         put (is , (v ∷ []) , fr′) =
@@ -2359,7 +2363,7 @@ module Lowering (U : Univ)
         put r = nothing
 
     step : Step → ℕ → Step′
-    step (word e)   fr = svCE e (envF flds) fr Data.Maybe.>>= take
+    step (word e)   fr = svCE e envW fr Data.Maybe.>>= take
       where
         take : List (VIns ℕ) × List ℕ × ℕ → Step′
         take (is , (v ∷ []) , fr′) = just (sinkS (loads [] (readsF e [])) is ++ vmov acc v ∷ [] , fr′)
