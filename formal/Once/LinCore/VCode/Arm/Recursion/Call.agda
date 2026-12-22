@@ -55,6 +55,7 @@ open import Once.LinCore.VCode.Sim.TopOperandOwned fmt ans bw using (Inj)
 open import Once.LinCore.VCode.Arm.Recursion.Step fmt ans bw using (RecOut; module RecOut)
 open import Once.LinCore.VCode.Arm.Recursion.CoreRun fmt ans bw using (Flat; RecInv; rec-run)
 open import Once.LinCore.VCode.Arm.Recursion.Cells fmt ans bw using (module TC)
+open import Once.LinCore.VCode.Arm.Recursion.Worded fmt ans bw using (Worded)
 import Once.LinCore.VCode.Arm.Monoid.Loop
 import Once.LinCore.VCode.Arm.Monoid.Segment
 import Once.LinCore.VCode.Sim.Relation
@@ -89,6 +90,7 @@ module RC {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
         → RecInv ds′ (Kone ⊕f G) alg → CanonicalName → Set
   FnRun ds′ {G} {E} fG pa alg I g =
     ∀ frm₀ bl₀ cK st₀ (e₀ : Env) m₀ as c wsE xw (θ : Id → ℕ) (e : MV E) (v : MV (μt (Kone ⊕f G))) n
+    → Worded v
     → gets e₀ as ≡ just (wsE ++ xw ∷ [])
     → VV (θ , LocState.heapMem (Mem.loc m₀) , Mem.alloc m₀) e wsE
     → VV (θ , LocState.heapMem (Mem.loc m₀) , Mem.alloc m₀) v (xw ∷ [])
@@ -118,14 +120,14 @@ module RC {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
            → (fG : Flat G) (I : RecInv ds′ (Kone ⊕f G) alg)
            → (∀ (p : (bsig (just E) (μt (Kone ⊕f G)) (Bt int) , kfold {at = pa} ds′ (Kone ⊕f G) alg) ∈ allK U) → FnRun ds′ fG pa alg I (nameOf (idx p)))
            → (V : VRelated (call (kfold {at = pa} ds′ (Kone ⊕f G) alg) ⨾ k) r (es ∥ v ∷ˢ os) n σ)
-           → InvH (es ∥ (v ∷ˢ os)) r n h → Inj (VRelated.v-θ V) h
+           → InvH (es ∥ (v ∷ˢ os)) r n h → Inj (VRelated.v-θ V) h → Worded v
            → ∀ n″ → Σ ℕ λ N → Σ VState λ σ′ → stepsS Pv N σ ≡ σ′
                × Σ (VRelated k r (es ∥ RecOut.w (rec-run ds′ pa alg I (see es) v n) ∷ˢ os) n″ σ′) (λ W′ → VRelated.v-θ W′ ≡ VRelated.v-θ V)
                × LocState.ev-log (Mem.loc (VState.vmem σ′)) ≡ LocState.ev-log (Mem.loc (VState.vmem σ))
                × FrameKeep σ σ′
                × Tr N σ
   rec-call {ds′ = ds′} {G = G} {pa = pa} {alg = alg} {k = k} {r = r} {es = es} {v = v} {os = os} {n = n} {σ = σ} {h = h}
-           fG I fn V inv inj n″ =
+           fG I fn V inv inj wv n″ =
     case CR of λ where
       (N , m′ , RUN , FD , T) → N , σ′ m′
                           , trans (cong (λ cd → stepsS Pv N (vstate (VState.frame σ) (VState.blocks σ) cd (VState.env σ) (VState.vmem σ) (VState.stack σ))) at-code) RUN
@@ -156,7 +158,7 @@ module RC {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
       CL = tcells-of h inj (top-le es v os r inv) (InvH.i-le1 inv) vvV
       CR = subst (λ q → FnRun ds′ fG pa alg I q) (sym g-at) (fn κ∈)
              (VState.frame σ) (VState.blocks σ) cK (VState.stack σ) (VState.env σ) (VState.vmem σ) (aE ++ aV) cc
-             wsE xw θ (see es) v n gA (proj₂ (proj₂ argE)) vvV CL (VRelated.v-run V)
+             wsE xw θ (see es) v n wv gA (proj₂ (proj₂ argE)) vvV CL (VRelated.v-run V)
       -- (D729) the frees mark only the cells, all below the counter
       KFREE : ∀ m′ (FD : Freed (VState.vmem σ) m′ is) → ∀ x → AllocState.next-heap-ref (Mem.alloc (VState.vmem σ)) Data.Nat.≤ x
             → AllocState.freed (Mem.alloc m′) x ≡ AllocState.freed (Mem.alloc (VState.vmem σ)) x

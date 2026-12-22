@@ -81,6 +81,7 @@ import Once.LinCore.VCode.Arm.Recursion.KidCells
 import Once.LinCore.VCode.Arm.Recursion.Sunk
 import Once.LinCore.VCode.Arm.Recursion.Fold0
 import Once.LinCore.VCode.Arm.Recursion.NodeRange
+import Once.LinCore.VCode.Arm.Recursion.Worded
 import Once.LinCore.VCode.Arm.Recursion.Body2S1C
 import Once.LinCore.VCode.Arm.Recursion.Body2J1
 open import Once.LinCore.VCode.Arm.Recursion.Cut fmt ans bw using (cutSyms; BH)
@@ -107,7 +108,7 @@ module B2S1N {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ 
   module JNM = Once.LinCore.VCode.Arm.Recursion.Join.JN fmt ans bw {FS} U ncty wordOf ldConst fr Pv using (JoinV; module JoinV)
   open Once.LinCore.VCode.Arm.Recursion.Kids.KD fmt ans bw {FS} U ncty wordOf ldConst fr Pv using (module Two)
   open Once.LinCore.VCode.Arm.Recursion.Body2Fld.B2F fmt ans bw {FS} U ncty wordOf ldConst fr Pv using (module NF)
-  open Once.LinCore.VCode.Arm.Recursion.NodeRange fmt ans bw using (Worded)
+  open Once.LinCore.VCode.Arm.Recursion.Worded fmt ans bw using (Worded)
 
   module _ {G : LF} (fG : Flat G) {Γ′} (ds′ : Defs Γ′) {E : LTy} (pa : SrcPath) (alg : Tm Γ′ E (LF∙ (Kone ⊕f G) (Bt int)) (Bt int))
            (I : RecInv ds′ (Kone ⊕f G) alg) (g : CanonicalName) (x i l : ℕ) (nils nodes : List SV) (lok : LitOK) (oV : OpC)

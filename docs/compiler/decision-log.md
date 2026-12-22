@@ -33099,3 +33099,29 @@ Checks (rc=0, under a load of 4–8.6 from another session): Body2Node 56 s, Bod
 At a node, `a₀ = proj₂ (layIn G 0)` is exactly where the fields end (`NodeVal.layer-i`, `layIn-n`). So
 `keyed-node p n : Keyed (nodeSyms p n)` holds for every node. This is a structural induction over `Flat G`, with no
 assumption on the program. `Body2Node`'s `ky` argument is now closed by it. Check: NodeKeys rc=0, 16 s.
+
+### D887 — `Worded` threaded to the tree recursion's call (A4 step 1); OwedArmLands 226 s → 57 s cone (fF-of, D700)
+
+**Worded on the induction, not in the hypothesis.** `Worded` moves to its own small module `Arm/Recursion/Worded` (it was
+in `NodeRange`; FoldFun and Call now need it). The premise is added at the induction, not inside `GAtS`:
+- `NodeRun.NR.Ind`'s `step`, `at` and `Call.step` take `Worded p`, and `kids` takes `Worded x`;
+- `KidsIH` and `GAtS` are unchanged, so the child-call modules (ChildCall, Kids, Body2C0/C1/J0/J1/M) are untouched;
+- a child's `Worded` is a projection of its parent's (`Worded (mmu i v) = Worded v`);
+- `FoldFun.GRun`, `FoldFun.FF.Run.fnRun` and `Call.FnRun` take `Worded p` / `Worded v`;
+- `Call.rec-call` takes `Worded v` for the tree it is called on.
+
+**`worded-owed`.** `OwedArmLands.rec-own` gets that `Worded v` from one new, narrow postulate, `worded-owed : InvI (es ∥ v ∷ˢ os) r n h → Worded v`: a tree a configuration holds has every integer a word. It is to be discharged by a configuration invariant like `Image.Sized` (plan A5). `node-step-owed` gains the `Worded p` premise, which is what `Body2Node`'s node theorem needs.
+
+**OwedArmLands' check time.** A profile showed the module at 226 s, 182 s of it in `fF-of` (from D852, before this change).
+- **Cause:** it compared `blockFun` of the recursion's block at two spellings of the universe. Lands writes
+  `univ ds f`/`PW.ncty`; `Sim.Owed.Function.F` uses its own `open ProgramW …` copies. Agda reduced the lowering of the
+  block to compare them (the D700 pattern).
+- **Fix:** a new lemma `Sim.Owed.Function.F.find-rec` composes `find-prog` with `Form.FM.block-rec`, all at OF's own
+  spelling. It concludes `findFn Prog … ≡ just (recWrap … (just (o ∷ g′ ∷ [])) o)`, so the block is not in its
+  statement. `recWrap j (just (w ∷ _)) d` does not read `d`.
+- `OwedArmLands.Fw-of` now names `o` in place of the block, and `fF-of` is `find-rec` under `Pv-def`.
+- **Result:** the OwedArmLands cone checks in 57 s total, including the recheck of OF, Instance and Passes.Compiled.
+  OwedArmLands' own definitions now take about 1 s each.
+
+Checks: make agda on OwedArmLands (cone: Worded, Call, FoldFun, NodeRun, OF, Instance), rc=0; Body2NodeRet (cone:
+NodeRange, Body2S0N/S1N, Body2Node, Body2NodeMid), rc=0. No codegen change; no Spec change.

@@ -44,6 +44,7 @@ open import Once.LinCore.VCode.Compile.Lower fmt bw using (module Lowering)
 open import Once.LinCore.VCode.Arm.Recursion.Step fmt ans bw using (RecOut; module RecOut)
 open import Once.LinCore.VCode.Arm.Recursion.CoreRun fmt ans bw using (Flat; RecInv; rec-run)
 open import Once.LinCore.VCode.Arm.Recursion.Cells fmt ans bw using (module TC)
+open import Once.LinCore.VCode.Arm.Recursion.Worded fmt ans bw using (Worded)
 import Once.LinCore.VCode.Arm.Monoid.Loop
 import Once.LinCore.VCode.Arm.Monoid.Function
 import Once.LinCore.VCode.Sim.Words
@@ -79,6 +80,7 @@ module FF {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
     -- cells freed
     GRun : CanonicalName → Set
     GRun g = ∀ frm₀ bl₀ cK st₀ (e₀ : Env) m₀ a c xw (θ : Id → ℕ) (e : MV E) i p n
+           → Worded p
            → e₀ a ≡ just xw
            → VV (θ , LocState.heapMem (Mem.loc m₀) , Mem.alloc m₀) (mmu {F = Kone ⊕f G} i (minr p)) (xw ∷ [])
            → Cells wC (Mem.alloc m₀) (map (place θ) (tids (mmu i (minr p))))
@@ -122,6 +124,7 @@ module FF {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
       open Frame Fw
 
       fnRun : ∀ frm₀ bl₀ cK st₀ (e₀ : Env) m₀ as c wsE xw (θ : Id → ℕ) (e : MV E) (v : MV (μt (Kone ⊕f G))) n
+            → Worded v
             → gets e₀ as ≡ just (wsE ++ xw ∷ [])
             → Data.List.length wsE ≡ wE
             → VV (θ , LocState.heapMem (Mem.loc m₀) , Mem.alloc m₀) v (xw ∷ [])
@@ -131,7 +134,7 @@ module FF {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
                  ≡ vstate frm₀ bl₀ cK (set e₀ c (ansW e v n)) m′ st₀
                  × Freed m₀ m′ (map (place θ) (tids v))
                  × Tr N (vstate frm₀ bl₀ (vcall g as (c ∷ []) ⨾ cK) e₀ m₀ st₀)
-      fnRun frm₀ bl₀ cK st₀ e₀ m₀ as c wsE xw θ e v n eg lw vv C hm = by v vv C
+      fnRun frm₀ bl₀ cK st₀ e₀ m₀ as c wsE xw θ e v n wv eg lw vv C hm = by v wv vv C
         where
           σ₀ = vstate frm₀ bl₀ (vcall g as (c ∷ []) ⨾ cK) e₀ m₀ st₀
           stF = susp frm₀ bl₀ e₀ cK (c ∷ []) ∷ st₀
@@ -148,12 +151,12 @@ module FF {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
           hE : LocState.halted (Mem.loc mE) ≡ false
           hE = hm
 
-          by : (v : MV (μt (Kone ⊕f G))) → VV (θ , LocState.heapMem (Mem.loc m₀) , Mem.alloc m₀) v (xw ∷ [])
+          by : (v : MV (μt (Kone ⊕f G))) → Worded v → VV (θ , LocState.heapMem (Mem.loc m₀) , Mem.alloc m₀) v (xw ∷ [])
              → Cells wC (Mem.alloc m₀) (map (place θ) (tids v))
              → Σ ℕ λ N → Σ Mem λ m′ → stepsS Pv N σ₀ ≡ vstate frm₀ bl₀ cK (set e₀ c (ansW e v n)) m′ st₀
                  × Freed m₀ m′ (map (place θ) (tids v)) × Tr N σ₀
-          by (mmu i (minl mone)) (vmuC () _ _ _) C′
-          by (mmu i (minl mone)) (vnil _) C′ =
+          by (mmu i (minl mone)) _ (vmuC () _ _ _) C′
+          by (mmu i (minl mone)) _ (vnil _) C′ =
             case zrun (fr Fw) (VFun.blocks Fw) (ret (zr ∷ [])) stF eF mE e i n hE of λ where
               (N₂ , e′ , m′ , RUN , ez , FD , T) →
                 let σ₂ = vstate (fr Fw) (VFun.blocks Fw) (seqI zc (ret (zr ∷ []))) eF mE stF
@@ -170,9 +173,9 @@ module FF {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
                    , tr-at σ₀ σ₁ CS (λ _ → tt)
                        (tr-at σ₁ σ₂ (subst (λ cd → stepS Pv (vstate (fr Fw) (VFun.blocks Fw) cd eF mE stF) ≡ σ₂) (sym eE) BS) (λ _ → subst (λ cd → ResC cd eF mE) (sym eE) tt)
                          (tr-then N₂ σ₂ _ RUN T (tr-1 (λ _ → tt))))
-          by (mmu i (minr p)) (vmuC () _ _ _) C′
-          by (mmu i (minr p)) vv@(vcons _ _ _) C′ =
-            case gr (fr Fw) (VFun.blocks Fw) (ret (aN ∷ [])) stF eF mE wE aN xw θ e i p n ex (vv-enter {θ} {m₀} vv) (cells-enter C′) hE of λ where
+          by (mmu i (minr p)) _ (vmuC () _ _ _) C′
+          by (mmu i (minr p)) wp vv@(vcons _ _ _) C′ =
+            case gr (fr Fw) (VFun.blocks Fw) (ret (aN ∷ [])) stF eF mE wE aN xw θ e i p n wp ex (vv-enter {θ} {m₀} vv) (cells-enter C′) hE of λ where
               (N₂ , m′ , RUN , FD , T) →
                 let σ₂ = vstate (fr Fw) (VFun.blocks Fw) (vcall gR (wE ∷ []) (aN ∷ []) ⨾ ret (aN ∷ [])) eF mE stF
                     BS : stepS Pv σB ≡ σ₂

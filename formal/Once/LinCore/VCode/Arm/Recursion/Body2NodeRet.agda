@@ -77,6 +77,7 @@ import Once.LinCore.VCode.Arm.Recursion.KidCells
 import Once.LinCore.VCode.Arm.Recursion.NodeCells
 import Once.LinCore.VCode.Arm.Recursion.Body2S1C
 import Once.LinCore.VCode.Arm.Recursion.NodeRange
+import Once.LinCore.VCode.Arm.Recursion.Worded
 open import Once.CCC.Machine.Flat using (module FlatMachine)
 import Once.LinCore.VCode.Arm.Recursion.BHWord
 import Once.LinCore.VCode.Arm.Recursion.Seg
@@ -113,7 +114,7 @@ module B2NR {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ U
   open Once.LinCore.VCode.Arm.Recursion.Sunk.SL fmt ans bw {FS} U ncty wordOf ldConst fr Pv using (VWs; RO; ro-ld)
   open Once.LinCore.VCode.Arm.Recursion.Kids.KD fmt ans bw {FS} U ncty wordOf ldConst fr Pv using (module Two)
   open Once.LinCore.VCode.Arm.Recursion.Seg.SG fmt ans bw {FS} U ncty wordOf ldConst fr Pv using (Seg; seg-trans)
-  open Once.LinCore.VCode.Arm.Recursion.NodeRange fmt ans bw using (Worded)
+  open Once.LinCore.VCode.Arm.Recursion.Worded fmt ans bw using (Worded)
   open FlatMachine {FS} using (tag-test)
 
   module _ {G : LF} (fG : Flat G) {Γ′} (ds′ : Defs Γ′) {E : LTy} (pa : SrcPath) (alg : Tm Γ′ E (LF∙ (Kone ⊕f G) (Bt int)) (Bt int))

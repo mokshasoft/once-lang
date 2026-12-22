@@ -53,6 +53,7 @@ open import Once.LinCore.VCode.Arm.Recursion.Step (fs-numerics Mach) (fs-ffi Mac
 open import Once.LinCore.VCode.Arm.Recursion.Words (fs-numerics Mach) (fs-ffi Mach) bw using (rec-words; rec-of)
 open import Once.LinCore.VCode.Arm.Recursion.CoreRun (fs-numerics Mach) (fs-ffi Mach) bw using (rec-run; rec-inv; RecInv; rinv; layered; w-bt; Flat)
 import Once.LinCore.VCode.Arm.Recursion.Call
+open import Once.LinCore.VCode.Arm.Recursion.Worded (fs-numerics Mach) (fs-ffi Mach) bw using (Worded)
 import Once.LinCore.VCode.Arm.Recursion.Form
 import Once.LinCore.VCode.Arm.Recursion.Expr
 import Once.LinCore.VCode.Arm.Recursion.NilRun
@@ -144,7 +145,11 @@ module Lands {Γ} (ds : Defs Γ) (f : LTm Γ One One) (k : ℕ) (ro : RegOps) (�
     node-step-owed : ∀ {Γ′} {ds′ : Defs Γ′} {G E} {pa : SrcPath} {alg : Tm Γ′ E (LF∙ (Kone ⊕f G) (Bt int)) (Bt int)}
                  → recOn (kfold {at = pa} ds′ (Kone ⊕f G) alg) ≡ true → (fG : Flat G) (I : RecInv ds′ (Kone ⊕f G) alg) (j : ℕ) → ∀ {fs}
                  → recForm true j (wsz E) (upTo (wsz E) ++ wsz E ∷ []) ds′ (Kone ⊕f G) (Bt int) alg ≡ just fs
-                 → ∀ i p → NDM.KidsIH ds′ fG pa alg I (nameR j) fG p → ∀ t → NDM.GAtS ds′ fG pa alg I (nameR j) t i p
+                 → ∀ i p → Worded p → NDM.KidsIH ds′ fG pa alg I (nameR j) fG p → ∀ t → NDM.GAtS ds′ fG pa alg I (nameR j) t i p
+    -- (A5, D878) a tree a configuration holds is worded: every integer in it a word (to come from a configuration
+    -- invariant, as `Image.Sized`'s, step by step)
+    worded-owed : ∀ {Es S U′ A} {es : Slots Es} {v : MV A} {os : Stk S} {r : Ret U′ VR.T₀} {n h}
+                → InvI (es ∥ v ∷ˢ os) r n h → Worded v
     -- (R4d) nil's code, where an op of it is no word op
     z-run-owed : ∀ {Γ′} {ds′ : Defs Γ′} {G E} {pa : SrcPath} {alg : Tm Γ′ E (LF∙ (Kone ⊕f G) (Bt int)) (Bt int)}
                  → (fG : Flat G) (I : RecInv ds′ (Kone ⊕f G) alg) (j : ℕ) → ∀ {fs}
@@ -185,7 +190,7 @@ module Lands {Γ} (ds : Defs Γ) (f : LTm Γ One One) (k : ℕ) (ro : RegOps) (�
         by false q = z-run-owed fG I j S q
 
     Fw-of : ∀ {σ′} {κ : Key σ′} (p : (σ′ , κ) ∈ allK U) {Γ′} {ds′ : Defs Γ′} {F E X} {alg : Tm Γ′ E X (Bt int)} {j fs} → FMU.Shape ds′ F alg j fs → VFun ℕ
-    Fw-of {κ = κ} p S = Lowering.recWrap (univ ds f) NCTY (idx p) (just (FMU.Shape.o S ∷ FMU.Shape.g′ S ∷ [])) (Lowering.lowBlock (univ ds f) NCTY (idx p) κ (lookupA PW.blocks-all p))
+    Fw-of p S = Lowering.recWrap (univ ds f) NCTY (idx p) (just (FMU.Shape.o S ∷ FMU.Shape.g′ S ∷ [])) (FMU.Shape.o S)
 
     fF-of : ∀ {Γ′} {ds′ : Defs Γ′} {G E} {pa : SrcPath} {alg : Tm Γ′ E (LF∙ (Kone ⊕f G) (Bt int)) (Bt int)}
           → recOn (kfold {at = pa} ds′ (Kone ⊕f G) alg) ≡ true
@@ -195,10 +200,7 @@ module Lands {Γ} (ds : Defs Γ) (f : LTm Γ One One) (k : ℕ) (ro : RegOps) (�
           → MM.findFn (Once.LinCore.VCode.Apex.Instance.I.Pv Mach bw ds f k ro entry-frame entry-regs image) (e-fn (nameOf (idx p))) ≡ just (Fw-of p S)
     fF-of {ds′ = ds′} {G} {E} {pa} {alg} e p {fs} q S =
       subst (λ P → MM.findFn P (e-fn (nameOf (idx p))) ≡ just (Fw-of p S)) (sym (Once.LinCore.VCode.Apex.Instance.I.Pv-def Mach bw ds f k ro entry-frame entry-regs image))
-        (trans (OF.find-prog p)
-          (cong just (trans (FMU.block-rec (idx p) ds′ (Kone ⊕f G) alg (lookupA PW.blocks-all p) e)
-                            (cong (λ m → Lowering.recWrap (univ ds f) NCTY (idx p) m (Lowering.lowBlock (univ ds f) NCTY (idx p) (kfold {at = pa} ds′ (Kone ⊕f G) alg) (lookupA PW.blocks-all p)))
-                                  (trans q (cong just (FMU.Shape.efs S)))))))
+        (OF.find-rec ds′ (Kone ⊕f G) alg p e (trans q (cong just (FMU.Shape.efs S))))
 
     fn-at : ∀ {Γ′} {ds′ : Defs Γ′} {G E} {pa : SrcPath} {alg : Tm Γ′ E (LF∙ (Kone ⊕f G) (Bt int)) (Bt int)}
           → recOn (kfold {at = pa} ds′ (Kone ⊕f G) alg) ≡ true → (fG : Flat G) (I : RecInv ds′ (Kone ⊕f G) alg)
@@ -206,11 +208,11 @@ module Lands {Γ} (ds : Defs Γ) (f : LTm Γ One One) (k : ℕ) (ro : RegOps) (�
           → (q : recForm true (idx p) (wsz E) (upTo (wsz E) ++ wsz E ∷ []) ds′ (Kone ⊕f G) (Bt int) alg ≡ just fs)
           → FMU.Shape ds′ (Kone ⊕f G) alg (idx p) fs
           → RC.FnRun ds′ fG pa alg I (nameOf (idx p))
-    fn-at {ds′ = ds′} {G} {E} {pa} {alg} e fG I p q S frm₀ bl₀ cK st₀ e₀ m₀ as c wsE xw θ ev v n eg vvE vvV C hm =
+    fn-at {ds′ = ds′} {G} {E} {pa} {alg} e fG I p q S frm₀ bl₀ cK st₀ e₀ m₀ as c wsE xw θ ev v n wv eg vvE vvV C hm =
       FF0.Run.fnRun ds′ fG pa alg I (nameOf (idx p)) (nameR (idx p)) (Fw-of p S) (fF-of e p q S) (wsz E) (FMU.Shape.aN S) (FMU.Shape.zr S) (FMU.Shape.zc S)
         (FMU.Shape.eP S) (FMU.Shape.eE S) (cong (λ bs → MM.blockAt bs 0) (FMU.Shape.eB S)) (cong (λ bs → MM.blockAt bs 1) (FMU.Shape.eB S))
         (NDM.Ind.g-run ds′ fG pa alg I (nameR (idx p)) (node-step-owed e fG I (idx p) q)) (z-run fG I (idx p) S)
-        frm₀ bl₀ cK st₀ e₀ m₀ as c wsE xw θ ev v n eg (VW.vv-len vvE) vvV C hm
+        frm₀ bl₀ cK st₀ e₀ m₀ as c wsE xw θ ev v n wv eg (VW.vv-len vvE) vvV C hm
 
     fn-by : ∀ {Γ′} {ds′ : Defs Γ′} {G E} {pa : SrcPath} {alg : Tm Γ′ E (LF∙ (Kone ⊕f G) (Bt int)) (Bt int)}
           → recOn (kfold {at = pa} ds′ (Kone ⊕f G) alg) ≡ true → (fG : Flat G) (I : RecInv ds′ (Kone ⊕f G) alg)
@@ -237,7 +239,7 @@ module Lands {Γ} (ds : Defs Γ) (f : LTm Γ One One) (k : ℕ) (ro : RegOps) (�
             → BR.L.Land (Once.LinCore.VCode.Apex.Instance.I.Pv Mach bw ds f k ro entry-frame entry-regs image) (StepI.i-call {κ = kfold {at = pa} ds′ F alg} {k = kc} {r = r} {es = es} {a = v} {os = os} {n = n}) σ k₀
     rec-own {ds′ = ds′} {pa = pa} {alg = alg} {es = es} {v = v} {n = n} e I@(rinv (layered fG kids) (w-bt {int}) nilS nodeS) inv C b =
       land-rec StepI.i-call inv C b (rec-words {ds′ = ds′} {pa = pa} {alg = alg} e) (rec-run ds′ pa alg I (see es) v n)
-               (λ V iv ij → RC.rec-call fG I (fn-run e fG I) V iv ij)
+               (λ V iv ij → RC.rec-call fG I (fn-run e fG I) V iv ij (worded-owed inv))
     {-# CATCHALL #-}
     rec-own {ds′ = ds′} {F = F} {pa = pa} {alg = alg} {es = es} {v = v} {n = n} e I inv C b =
       land-rec StepI.i-call inv C b (rec-words {ds′ = ds′} {F = F} {pa = pa} {alg = alg} e) (rec-run ds′ pa alg I (see es) v n)

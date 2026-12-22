@@ -50,19 +50,7 @@ open import Data.Sum.Base using (inj₁; inj₂)
 import Data.Sum.Base
 import Data.Nat.Base
 import Once.LinCore.VCode.Arm.Recursion.NodeVal
-
--- ★ every integer a value holds is a word
-Worded : ∀ {A} → MV A → Set
-Worded mone              = ⊤
-Worded (mpair a b)       = Worded a × Worded b
-Worded (minl a)          = Worded a
-Worded (minr b)          = Worded b
-Worded (mbase {int} u)   = InR u
-Worded (mbase {float} x) = ⊤
-Worded (mmu i v)         = Worded v
-Worded (mct x)           = Worded x
-Worded (mfn i c x)       = Worded x
-Worded (mnu i p)         = Worded p
+open import Once.LinCore.VCode.Arm.Recursion.Worded fmt ans bw using (Worded)
 
 -- a base word's
 rvb : ∀ {b} {h : ⟦ b ⟧b} → Worded (mbase h) → RV (Bt b) (mbase h)

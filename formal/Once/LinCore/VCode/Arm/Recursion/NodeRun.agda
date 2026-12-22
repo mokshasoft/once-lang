@@ -48,6 +48,7 @@ open import Once.LinCore.Words fmt ans bw using (module Rel)
 open import Once.LinCore.VCode.Syntax fmt using (VFun; module VFun; VIns; VCode; _⨾_; vcall; vcallt; ret; module Machine; module Step)
 open import Once.LinCore.VCode.Arm.Recursion.CoreRun fmt ans bw using (Flat; f-id; f-one; f-b; f-pair; RecInv)
 open import Once.LinCore.VCode.Arm.Recursion.Cells fmt ans bw using (module TC)
+open import Once.LinCore.VCode.Arm.Recursion.Worded fmt ans bw using (Worded)
 import Once.LinCore.VCode.Arm.Recursion.FoldFun
 import Once.LinCore.VCode.Arm.Monoid.Loop
 import Once.LinCore.VCode.Sim.Words
@@ -165,21 +166,21 @@ module NR {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
     KidsIH (f-pair fa fb) (mpair x y) = KidsIH fa x × KidsIH fb y
 
     -- ★★ THE INDUCTION: the step at one node, from its children's, gives `GRun g`
-    module Ind (step : ∀ i p → KidsIH fG p → ∀ t → GAtS t i p) where
+    module Ind (step : ∀ i p → Worded p → KidsIH fG p → ∀ t → GAtS t i p) where
       mutual
-        at : ∀ i p t → GAtS t i p
-        at i p t = step i p (kids fG p) t
+        at : ∀ i p → Worded p → ∀ t → GAtS t i p
+        at i p w t = step i p w (kids fG p w) t
 
-        kids : ∀ {H} (fH : Flat H) (x : MV (LF∙ H (μt (Kone ⊕f G)))) → KidsIH fH x
-        kids f-id (mmu i (minl _)) = tt
-        kids f-id (mmu i (minr p)) = at i p true
-        kids f-one x = tt
-        kids f-b x = tt
-        kids (f-pair fa fb) (mpair x y) = kids fa x , kids fb y
+        kids : ∀ {H} (fH : Flat H) (x : MV (LF∙ H (μt (Kone ⊕f G)))) → Worded x → KidsIH fH x
+        kids f-id (mmu i (minl _)) w = tt
+        kids f-id (mmu i (minr p)) w = at i p w true
+        kids f-one x w = tt
+        kids f-b x w = tt
+        kids (f-pair fa fb) (mpair x y) (wx , wy) = kids fa x wx , kids fb y wy
 
       g-run : GRun ds′ fG pa alg I g
-      g-run frm₀ bl₀ cK st₀ e₀ m₀ a c xw θ e i p n ea vv C hm =
-        case at i p false frm₀ bl₀ cK st₀ e₀ m₀ a c xw θ e n ea vv C hm of λ where
+      g-run frm₀ bl₀ cK st₀ e₀ m₀ a c xw θ e i p n w ea vv C hm =
+        case at i p w false frm₀ bl₀ cK st₀ e₀ m₀ a c xw θ e n ea vv C hm of λ where
           (N , m′ , RUN , FD , T , _) → N , m′ , RUN , FD , T
 
     -- ★ THE CALL: `g`'s function `Fn` (one parameter, the node's word at `x`) entered, its body run to its `ret` (`BodyAt`),
@@ -201,9 +202,9 @@ module NR {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
                      × Tr N (vstate (fr Fn) (VFun.blocks Fn) (VFun.entry Fn) eF mE stF)
                      × SK (cur mE) mE m′
 
-      step : (∀ i p → KidsIH fG p → BodyAt i p) → ∀ i p → KidsIH fG p → ∀ t → GAtS t i p
-      step body i p ih t frm₀ bl₀ cK st₀ e₀ m₀ a c xw θ e n ea vv C hm =
-        case body i p ih eF mE stF xw θ e n ex (vv-enter {θ} {m₀} vv) (cells-enter C) hm of λ where
+      step : (∀ i p → Worded p → KidsIH fG p → BodyAt i p) → ∀ i p → Worded p → KidsIH fG p → ∀ t → GAtS t i p
+      step body i p w ih t frm₀ bl₀ cK st₀ e₀ m₀ a c xw θ e n ea vv C hm =
+        case body i p w ih eF mE stF xw θ e n ex (vv-enter {θ} {m₀} vv) (cells-enter C) hm of λ where
           (N₂ , e′ , m′ , RUN , er′ , FD , T , S) →
             let RS = ret-step (fr Fn) (VFun.blocks Fn) rn e′ m′ frm₀ bl₀ e₀ cK (c ∷ []) st₀ er′ (Freed.f-hlt FD)
             in suc (N₂ + 1) , mem (Mem.loc m′) (FlatMachine.leave-frame {FS} (Mem.alloc m′))
