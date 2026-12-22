@@ -552,7 +552,7 @@ module _ {Γ : Cx} (ρ : Env Γ) where
     ∧-r false ()
 
     loopF-s : ∀ {X F g A B} E pa (ml : Maybe (LoopL F)) (alg : Tm Γ X (LF∙ F (Fn many g A B)) (Fn many g A B)) → OkM (Loop E pa alg) (loopF ml pa alg)
-    loopF-s E pa (just l-list) alg = loopL-s E pa alg (csV alg)
+    loopF-s {F = F} E pa (just l-list) alg = treeT-s E pa alg (is-just (layerOf F) ∧ builtArms alg (csV alg)) (λ e → built-s alg (csV alg) (∧-r (is-just (layerOf F)) e))
     loopF-s E pa (just l-nat) alg  = loopN-s E pa alg (csV alg)
     loopF-s {F = F} E pa nothing alg = treeT-s E pa alg (is-just (layerOf F) ∧ builtArms alg (csV alg)) (λ e → built-s alg (csV alg) (∧-r (is-just (layerOf F)) e))
 

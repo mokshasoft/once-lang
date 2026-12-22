@@ -821,7 +821,7 @@ module _ {Γ} (ds : Defs Γ) {Z : List Sig} where
 
     loopF-ok : ∀ {X F g A B} (ml : Maybe (LoopL F)) pa (alg : Tm Γ X (LF∙ F (Fn many g A B)) (Fn many g A B)) → P ds alg ⊆ Z
              → OkM (λ t → P ds t ⊆ Z) (loopF ml pa alg)
-    loopF-ok (just l-list) pa alg h = loopC-ok l-list alg (csV alg) h
+    loopF-ok {F = F} (just l-list) pa alg h = ifOk (is-just (layerOf F) ∧ builtArms alg (csV alg)) {t = callT pa alg} (⊆++ {xs = P ds alg ++ []} (⊆++ {xs = P ds alg} h ⊆[]) ⊆[])
     loopF-ok (just l-nat)  pa alg h = loopC-ok l-nat alg (csV alg) h
     loopF-ok {F = F} nothing pa alg h = ifOk (is-just (layerOf F) ∧ builtArms alg (csV alg)) (⊆++ {xs = P ds alg ++ []} (⊆++ {xs = P ds alg} h ⊆[]) ⊆[])
 
