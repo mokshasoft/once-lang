@@ -65,6 +65,7 @@ module B2V (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , 
   open Lowering U ncty using (module TreeRecCode)
   module TR = TreeRecCode true x wC 1 (i ∷ l ∷ []) g nils nodes
   module NVm = Once.LinCore.VCode.Arm.Recursion.NodeVal.NV fmt ans bw ds′ pa alg fG kids nilS nodeS eE
+  module NVO = Once.LinCore.VCode.Arm.Recursion.NodeVal.NVO fmt ans bw ds′ pa alg fG kids nilS nodeS eE
   open Induction ds′ pa alg fG kids w-bt nilS nodeS eE using (fold)
 
   -- ★ the node's values, at one node `(i₀ , p)` with R3's counter `n`
@@ -79,7 +80,7 @@ module B2V (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , 
     avN = (Bt int , RecOut.w (fold (mmu i₀ (minr p)) n)) ∷ []
 
     mtsN : Mts ss nodes avN
-    mtsN = subst (λ ns → Mts ss ns avN) (sym eN) (NVm.node-mt i₀ p n Mts.∷ Mts.[])
+    mtsN = subst (λ ns → Mts ss ns avN) (sym eN) (NVO.node-mt i₀ p n Mts.∷ Mts.[])
 
     module SPm = SP U ncty true x wC 1 (i ∷ l ∷ []) g nils nodes ss ky
     module XH = XS ss TR.b₀

@@ -85,8 +85,9 @@ module NRg {Γ} (ds : Defs Γ) {E G} (pa : SrcPath) (alg : Tm Γ E (LF∙ (Kone 
            (nodeS : normal ds alg (envOf E) (sv-inr (nodeIn (Bt int) G)) ≡ just c)
            (e : MV E) (rz : rngE z ≡ true) (rc : rngE c ≡ true) where
   module NVm = Once.LinCore.VCode.Arm.Recursion.NodeVal.NV fmt ans bw ds pa alg fG kids nilS nodeS e
-  open NVm using (kidsN; nodeSyms; ls-in; LS; ls-field; ls-kid; node-mt)
-  open Induction ds pa alg fG kids w-bt nilS nodeS e using (fold; mapL; module MapOut)
+  open NVm using (kidsN; nodeSyms; ls-in; LS; ls-field; ls-kid)
+  open Once.LinCore.VCode.Arm.Recursion.NodeVal.NVO fmt ans bw ds pa alg fG kids nilS nodeS e using (node-mt)
+  open Induction ds pa alg fG kids w-bt nilS nodeS e using (fold)
   open SlotsOf {G} using (T; Slot; sb; sk; slots)
 
   -- a worded payload's fields
@@ -115,7 +116,7 @@ module NRg {Γ} (ds : Defs Γ) {E G} (pa : SrcPath) (alg : Tm Γ E (LF∙ (Kone 
     kids-rv f-one x n w ()
     kids-rv f-b x n w ()
     kids-rv (f-pair fa fb) (mpair x y) n (wx , wy) m =
-      [ kids-rv fa x n wx , kids-rv fb y (MapOut.n′ (mapL fa x n)) wy ]
+      [ kids-rv fa x n wx , kids-rv fb y (NVm.mapN fa x n) wy ]
         (∈-++⁻ (kidsN fa x n) m)
 
   -- ★ the layer's symbols are words, at a worded node

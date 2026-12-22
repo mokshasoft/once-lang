@@ -33462,3 +33462,23 @@ on `Flat`, with `node-mt` as the interface's one fact. The lent instance carries
 
 Checks: `make agda` on `Arm.Recursion.NodeRun`, `Arm.Recursion.FoldFun`, and `Shape.OwedArmLands` with its cone
 (658 s): all exit 0. No codegen change; no Spec change.
+
+### D899 — L1: the node's value generic in the fold (`NodeVal.NVG`); its lent instance (`NVB`, `node-mtB`)
+
+`Arm.Recursion.NodeVal.NVG fG ansF cntF e` gives a node's value at its symbols, generic in the fold. Its inputs are
+the answer at a tree and a counter (`ansF`) and the counter it leaves (`cntF`). The children's map is defined from
+them by recursion on `Flat`: `mapY` gives the layer of answers, `mapN` the counter. So are `kidsN`, `nodeSyms`, `LS`,
+`ls-in`, `layer-i`/`layer-a`, `kids-len` and `kid-slot`, unchanged otherwise.
+- The owned `NV` is the module application `NVG` at `Induction.fold`'s `RecOut.w`/`RecOut.n′`, so its constructors
+  (`ls-field`, `ls-kid`) stay in patterns. Its `node-mt` moves to `NVO`, carried by `map-eq`: the map's run's layer
+  and counter are the recursion's (`refl`/`cong₂` per constructor).
+- The lent `NVB` is `NVG` at `InductionB.foldB`. `NVBO.node-mtB` is the lent run's node value. `map-eqB` shows the
+  lent layer's symbols are the generic ones: `layerSymsS` at `shapeF H` equals `layerSyms` at `H`, clause for clause.
+- Users changed: `Body2Val` (`NVO.node-mt`), `NodeRange` (`NVO`), `Kids`/`NodeRange` (`NVm.mapN` for the counters).
+
+Next: `Body2*`/`NodeStep` generic in `own` and in the fold. Replace `(ds′ pa alg I)` by `ansF`/`cntF`, the node's
+normal form `c` and its `node-mt`. Their code instances `NC … true`/`TreeRecCode true` take `own`. The node cell's
+free (`freeOne`, block 2) and the child-1 call block's load (`lastT`/`lastL`) are the only code that differs.
+
+Checks: `make agda` on `Arm.Recursion.NodeVal`, `Kids`, `NodeRange`, `Body2Val`, and `Shape.OwedArmLands` with its
+cone (517 s): all exit 0. No codegen change; no Spec change.

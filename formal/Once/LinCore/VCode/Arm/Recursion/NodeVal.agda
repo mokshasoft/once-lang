@@ -30,7 +30,7 @@ open import Once.LinCore.Core.FlatTypes using (Base; ⟦_⟧b; int)
 
 module Once.LinCore.VCode.Arm.Recursion.NodeVal (fmt : TargetNum) (ans : FFIAnswers) (bw : Base → ℕ) where
 
-open import Once.LinCore.Core.Syntax fmt using (Defs; Tm; LF; LTy; LF∙; μt; Bt; Kone; _⊕f_)
+open import Once.LinCore.Core.Syntax fmt using (Defs; Tm; LF; LTy; LF∙; μt; Bt; Kone; _⊕f_; _⊗t_; shapeF; lentOn)
 open import Once.SourcePath using (SrcPath)
 open import Once.LinCore.CoreOpt.Normalise fmt using (SV; sv-inl; sv-inr; sv-unit; envOf; normal)
 open import Once.LinCore.CoreOpt.NormaliseSound fmt ans bw using (Mt; m-inr; Out; module Out; normal-sound)
@@ -39,9 +39,9 @@ open import Once.LinCore.Events.Semantics fmt ans bw using (er)
 open import Once.LinCore.CoreOpt.Recognise.Recursion fmt using (module Layer)
 open import Once.LinCore.CoreOpt.Recognise.Tree fmt using (layIn; kidsOf)
 open import Once.LinCore.VCode.Arm.Monoid.ImageRun fmt ans bw using (env-mt)
-open import Once.LinCore.VCode.Arm.Recursion.Step fmt ans bw using (RecOut; module RecOut)
+open import Once.LinCore.VCode.Arm.Recursion.Step fmt ans bw using (RecOut; module RecOut; RecOutW; module RecOutW)
 open import Once.LinCore.VCode.Arm.Recursion.CoreRun fmt ans bw
-  using (Flat; f-id; f-one; f-b; f-pair; Words; w-bt; Syms; σS; noS; layerSyms; mt-layer; nodeIn; module Induction)
+  using (Flat; f-id; f-one; f-b; f-pair; Words; w-bt; Syms; σS; noS; layerSyms; mt-layer; nodeIn; module Induction; module InductionB; layerSymsS; mt-layerS)
 open import Once.LinCore.VCode.Arm.Recursion.Slots fmt ans bw using (nth; module SlotsOf)
 
 -- ★ a layer's flatness is one
@@ -51,31 +51,40 @@ flat-uniq f-one f-one = refl
 flat-uniq f-b f-b = refl
 flat-uniq (f-pair a b) (f-pair a′ b′) = cong₂ f-pair (flat-uniq a a′) (flat-uniq b b′)
 
-module NV {Γ} (ds : Defs Γ) {E G} (pa : SrcPath) (alg : Tm Γ E (LF∙ (Kone ⊕f G) (Bt int)) (Bt int))
-          (fG : Flat G) (kids : (1 Data.Nat.Base.<ᵇ length (kidsOf G 0)) ≡ true) {z c : SV}
-          (nilS : normal ds alg (envOf E) (sv-inl sv-unit) ≡ just z)
-          (nodeS : normal ds alg (envOf E) (sv-inr (nodeIn (Bt int) G)) ≡ just c)
-          (e : MV E) where
-  open Induction ds pa alg fG kids w-bt nilS nodeS e
-
+-- ★ (L1) GENERIC IN THE FOLD: its answer at a tree and a counter (`ansF`) and the counter it leaves (`cntF`), owned
+-- (`Induction.fold`) or lent (`InductionB.foldB`). The children's answers are the map's, run left to right
+-- (`mapY`, `mapN`).
+module NVG {G E} (fG : Flat G) (ansF : MV E → MV (μt (Kone ⊕f G)) → ℕ → MV (Bt int)) (cntF : MV E → MV (μt (Kone ⊕f G)) → ℕ → ℕ)
+           (e : MV E) where
   open SlotsOf {G} using (T; Slot; sb; sk; slots)
 
-  -- the children, each with the counter R3's map runs it at
+  a₀ : ℕ
+  a₀ = proj₂ (layIn G 0)
+
+  -- the counter a layer's children leave, each run at the one the child before it left
+  mapN : ∀ {H} → Flat H → MV (LF∙ H T) → ℕ → ℕ
+  mapN f-id v n                    = cntF e v n
+  mapN f-one x n                   = n
+  mapN f-b x n                     = n
+  mapN (f-pair fa fb) (mpair x y) n = mapN fb y (mapN fa x n)
+
+  -- the layer of the children's answers
+  mapY : ∀ {H} → Flat H → MV (LF∙ H T) → ℕ → MV (LF∙ H (Bt int))
+  mapY f-id v n                    = ansF e v n
+  mapY f-one x n                   = x
+  mapY f-b x n                     = x
+  mapY (f-pair fa fb) (mpair x y) n = mpair (mapY fa x n) (mapY fb y (mapN fa x n))
+
+  -- the children, each with the counter the map runs it at
   kidsN : ∀ {H} → Flat H → MV (LF∙ H T) → ℕ → List (MV T × ℕ)
   kidsN f-id v n                    = (v , n) ∷ []
   kidsN f-one v n                   = []
   kidsN f-b v n                     = []
-  kidsN (f-pair fa fb) (mpair x y) n = kidsN fa x n ++ kidsN fb y (MapOut.n′ (mapL fa x n))
+  kidsN (f-pair fa fb) (mpair x y) n = kidsN fa x n ++ kidsN fb y (mapN fa x n)
 
-  -- ★ the node's normal form stands for its run's value, at the layer's symbols
+  -- ★ the node's symbols: the layer's, at the children's answers
   nodeSyms : MV (LF∙ G T) → ℕ → Syms
-  nodeSyms p n = layerSyms w-bt fG 0 a₀ (MapOut.y (mapL fG p n))
-
-  node-mt : ∀ i p n → Mt (σS (nodeSyms p n)) c (Bt int) (RecOut.w (fold (mmu i (minr p)) n))
-  node-mt i p n =
-    let mo = mapL fG p n
-        ss = nodeSyms p n
-    in Out.mt (normal-sound {σS ss} (noS ss) alg (MapOut.n′ mo) nodeS (env-mt e) (m-inr (mt-layer w-bt fG 0 a₀ (MapOut.y mo) ss (λ m → m))))
+  nodeSyms p n = layerSyms w-bt fG 0 a₀ (mapY fG p n)
 
   ----------------------------------------------------------------------
   -- ★ the layer's symbols: a field's word or a child's answer
@@ -83,7 +92,7 @@ module NV {Γ} (ds : Defs Γ) {E G} (pa : SrcPath) (alg : Tm Γ E (LF∙ (Kone �
 
   data LS {H} (fH : Flat H) (i a : ℕ) (x : MV (LF∙ H T)) (n : ℕ) (k : ℕ) : Σ Base ⟦_⟧b → Set where
     ls-field : ∀ j {b} (h : ⟦ b ⟧b) → k ≡ i + j → nth (slots fH x) j ≡ just (sb h) → LS fH i a x n k (b , h)
-    ls-kid   : ∀ cn v nc → k ≡ a + cn → nth (kidsN fH x n) cn ≡ just (v , nc) → LS fH i a x n k (int , er (RecOut.w (fold v nc)))
+    ls-kid   : ∀ cn v nc → k ≡ a + cn → nth (kidsN fH x n) cn ≡ just (v , nc) → LS fH i a x n k (int , er (ansF e v nc))
 
   private
     mb-view : ∀ {b} (y : MV (Bt b)) → Σ ⟦ b ⟧b λ h → y ≡ mbase h
@@ -113,15 +122,15 @@ module NV {Γ} (ds : Defs Γ) {E G} (pa : SrcPath) (alg : Tm Γ E (LF∙ (Kone �
   layer-a f-one i a x n = sym (Data.Nat.Properties.+-identityʳ a)
   layer-a f-b i a (mbase h) n = sym (Data.Nat.Properties.+-identityʳ a)
   layer-a (f-pair {G₁} fa fb) i a (mpair x y) n =
-    trans (layer-a fb (proj₁ (proj₂ (Layer.layer (Bt int) G₁ i a))) (proj₂ (proj₂ (Layer.layer (Bt int) G₁ i a))) y (MapOut.n′ (mapL fa x n)))
-          (trans (cong (_+ length (kidsN fb y (MapOut.n′ (mapL fa x n)))) (layer-a fa i a x n))
+    trans (layer-a fb (proj₁ (proj₂ (Layer.layer (Bt int) G₁ i a))) (proj₂ (proj₂ (Layer.layer (Bt int) G₁ i a))) y (mapN fa x n))
+          (trans (cong (_+ length (kidsN fb y (mapN fa x n))) (layer-a fa i a x n))
                  (trans (Data.Nat.Properties.+-assoc a (length (kidsN fa x n)) _)
                         (cong (a +_) (sym (Data.List.Properties.length-++ (kidsN fa x n))))))
 
-  ls-in : ∀ {H} (fH : Flat H) i a (x : MV (LF∙ H T)) n {k bh} → (k , bh) ∈ layerSyms w-bt fH i a (MapOut.y (mapL fH x n)) → LS fH i a x n k bh
-  ls-in f-id i a x n {k} {bh} m = by (mb-view (RecOut.w (fold x n))) m
+  ls-in : ∀ {H} (fH : Flat H) i a (x : MV (LF∙ H T)) n {k bh} → (k , bh) ∈ layerSyms w-bt fH i a (mapY fH x n) → LS fH i a x n k bh
+  ls-in f-id i a x n {k} {bh} m = by (mb-view (ansF e x n)) m
     where
-      by : (Σ ⟦ int ⟧b λ h → RecOut.w (fold x n) ≡ mbase h) → (k , bh) ∈ layerSyms w-bt f-id i a (RecOut.w (fold x n)) → LS f-id i a x n k bh
+      by : (Σ ⟦ int ⟧b λ h → ansF e x n ≡ mbase h) → (k , bh) ∈ layerSyms w-bt f-id i a (ansF e x n) → LS f-id i a x n k bh
       by (h , eq) m′ = byE (subst (λ y → (k , bh) ∈ layerSyms w-bt f-id i a y) eq m′)
         where
           byE : (k , bh) ∈ (a , (int , h)) ∷ [] → LS f-id i a x n k bh
@@ -129,12 +138,12 @@ module NV {Γ} (ds : Defs Γ) {E G} (pa : SrcPath) (alg : Tm Γ E (LF∙ (Kone �
                               (ls-kid 0 x n (sym (Data.Nat.Properties.+-identityʳ a)) refl)
   ls-in f-one i a x n ()
   ls-in f-b i a (mbase h) n (here refl) = ls-field 0 h (sym (Data.Nat.Properties.+-identityʳ i)) refl
-  ls-in (f-pair {G₁} fa fb) i a (mpair x y) n {k} {bh} m = by (∈-++⁻ (layerSyms w-bt fa i a (MapOut.y (mapL fa x n))) m)
+  ls-in (f-pair {G₁} fa fb) i a (mpair x y) n {k} {bh} m = by (∈-++⁻ (layerSyms w-bt fa i a (mapY fa x n)) m)
     where
       i′ = proj₁ (proj₂ (Layer.layer (Bt int) G₁ i a))
       a′ = proj₂ (proj₂ (Layer.layer (Bt int) G₁ i a))
-      n′ = MapOut.n′ (mapL fa x n)
-      by : ((k , bh) ∈ layerSyms w-bt fa i a (MapOut.y (mapL fa x n))) ⊎ ((k , bh) ∈ layerSyms w-bt fb i′ a′ (MapOut.y (mapL fb y n′)))
+      n′ = mapN fa x n
+      by : ((k , bh) ∈ layerSyms w-bt fa i a (mapY fa x n)) ⊎ ((k , bh) ∈ layerSyms w-bt fb i′ a′ (mapY fb y n′))
          → LS (f-pair fa fb) i a (mpair x y) n k bh
       by (inj₁ m₁) = byL (ls-in fa i a x n m₁)
         where
@@ -190,7 +199,7 @@ module NV {Γ} (ds : Defs Γ) {E G} (pa : SrcPath) (alg : Tm Γ E (LF∙ (Kone �
   kids-len f-b i x n = refl
   kids-len (f-pair {G₁} fa fb) i (mpair x y) n =
     trans (Data.List.Properties.length-++ (kidsOf G₁ i))
-          (trans (cong₂ _+_ (kids-len fa i x n) (kids-len fb (proj₂ (layIn G₁ i)) y (MapOut.n′ (mapL fa x n))))
+          (trans (cong₂ _+_ (kids-len fa i x n) (kids-len fb (proj₂ (layIn G₁ i)) y (mapN fa x n)))
                  (sym (Data.List.Properties.length-++ (kidsN fa x n))))
 
   kid-slot : ∀ {H} (fH : Flat H) i (x : MV (LF∙ H T)) n {cn f v nc} → nth (kidsOf H i) cn ≡ just f → nth (kidsN fH x n) cn ≡ just (v , nc)
@@ -202,7 +211,7 @@ module NV {Γ} (ds : Defs Γ) {E G} (pa : SrcPath) (alg : Tm Γ E (LF∙ (Kone �
   kid-slot (f-pair {G₁} {H₁} fa fb) i (mpair x y) n {cn} {f} {v} {nc} qk qn = by (nth-split (kidsOf G₁ i) (kidsOf H₁ i′) cn qk)
     where
       i′ = proj₂ (layIn G₁ i)
-      n′ = MapOut.n′ (mapL fa x n)
+      n′ = mapN fa x n
       by : _ ⊎ _ → Σ ℕ λ j → (f ≡ i + j) × (nth (slots fa x ++ slots fb y) j ≡ just (sk v))
       by (inj₁ (lt , qk′)) =
         let (j , ej , sj) = kid-slot fa i x n qk′ (trans (sym (nth-lt (kidsN fa x n) (kidsN fb y n′) cn (subst (Data.Nat.Base._<_ cn) (kids-len fa i x n) lt))) qn)
@@ -214,3 +223,81 @@ module NV {Γ} (ds : Defs Γ) {E G} (pa : SrcPath) (alg : Tm Γ E (LF∙ (Kone �
         in length (slots fa x) + j
            , trans ej (trans (cong (_+ j) (layIn-n fa i x)) (Data.Nat.Properties.+-assoc i _ j))
            , trans (nth-ge (slots fa x) (slots fb y) j) sj
+
+-- ★ the owned fold's (`Induction.fold`)
+module NV {Γ} (ds : Defs Γ) {E G} (pa : SrcPath) (alg : Tm Γ E (LF∙ (Kone ⊕f G) (Bt int)) (Bt int))
+          (fG : Flat G) (kids : (1 Data.Nat.Base.<ᵇ length (kidsOf G 0)) ≡ true) {z c : SV}
+          (nilS : normal ds alg (envOf E) (sv-inl sv-unit) ≡ just z)
+          (nodeS : normal ds alg (envOf E) (sv-inr (nodeIn (Bt int) G)) ≡ just c)
+  = NVG fG (λ e′ v n → RecOut.w (Induction.fold ds pa alg fG kids w-bt nilS nodeS e′ v n))
+           (λ e′ v n → RecOut.n′ (Induction.fold ds pa alg fG kids w-bt nilS nodeS e′ v n))
+
+module NVO {Γ} (ds : Defs Γ) {E G} (pa : SrcPath) (alg : Tm Γ E (LF∙ (Kone ⊕f G) (Bt int)) (Bt int))
+           (fG : Flat G) (kids : (1 Data.Nat.Base.<ᵇ length (kidsOf G 0)) ≡ true) {z c : SV}
+           (nilS : normal ds alg (envOf E) (sv-inl sv-unit) ≡ just z)
+           (nodeS : normal ds alg (envOf E) (sv-inr (nodeIn (Bt int) G)) ≡ just c)
+           (e : MV E) where
+  open Induction ds pa alg fG kids w-bt nilS nodeS e
+  open NV ds pa alg fG kids nilS nodeS e using (mapY; mapN; nodeSyms)
+  open SlotsOf {G} using (T)
+
+  -- the map's run's layer and counter: the recursion's
+  map-eq : ∀ {H} (fH : Flat H) (x : MV (LF∙ H T)) n → (mapY fH x n ≡ MapOut.y (mapL fH x n)) × (mapN fH x n ≡ MapOut.n′ (mapL fH x n))
+  map-eq f-id x n = refl , refl
+  map-eq f-one x n = refl , refl
+  map-eq f-b x n = refl , refl
+  map-eq (f-pair fa fb) (mpair x y) n =
+    let ea = map-eq fa x n
+        eb = map-eq fb y (mapN fa x n)
+    in cong₂ mpair (proj₁ ea) (trans (proj₁ eb) (cong (λ m → MapOut.y (mapL fb y m)) (proj₂ ea)))
+       , trans (proj₂ eb) (cong (λ m → MapOut.n′ (mapL fb y m)) (proj₂ ea))
+
+  -- ★ the node's normal form stands for its run's value, at the layer's symbols
+  node-mt : ∀ i p n → Mt (σS (nodeSyms p n)) c (Bt int) (RecOut.w (fold (mmu i (minr p)) n))
+  node-mt i p n =
+    let mo = mapL fG p n
+        ss = layerSyms w-bt fG 0 a₀ (MapOut.y mo)
+    in subst (λ y → Mt (σS (layerSyms w-bt fG 0 a₀ y)) c (Bt int) (RecOut.w (fold (mmu i (minr p)) n))) (sym (proj₁ (map-eq fG p n)))
+         (Out.mt (normal-sound {σS ss} (noS ss) alg (MapOut.n′ mo) nodeS (env-mt e) (m-inr (mt-layer w-bt fG 0 a₀ (MapOut.y mo) ss (λ m → m)))))
+
+-- ★ (L1) the lent fold's (`InductionB.foldB`)
+module NVB {Γ} (ds : Defs Γ) {E G} (pa : SrcPath) {p : lentOn ≡ true}
+           (alg : Tm Γ (LF∙ (Kone ⊕f G) (μt (Kone ⊕f G)) ⊗t E) (LF∙ (shapeF (Kone ⊕f G)) (Bt int)) (Bt int))
+           (fG : Flat G) {z c : SV}
+           (nilS : normal ds alg (envOf (LF∙ (Kone ⊕f G) (μt (Kone ⊕f G)) ⊗t E)) (sv-inl sv-unit) ≡ just z)
+           (nodeS : normal ds alg (envOf (LF∙ (Kone ⊕f G) (μt (Kone ⊕f G)) ⊗t E)) (sv-inr (nodeIn (Bt int) G)) ≡ just c)
+  = NVG fG (λ e′ v n → RecOutW.w (InductionB.foldB ds pa {p} alg fG w-bt nilS nodeS e′ v n))
+           (λ e′ v n → RecOutW.n′ (InductionB.foldB ds pa {p} alg fG w-bt nilS nodeS e′ v n))
+
+module NVBO {Γ} (ds : Defs Γ) {E G} (pa : SrcPath) {p : lentOn ≡ true}
+            (alg : Tm Γ (LF∙ (Kone ⊕f G) (μt (Kone ⊕f G)) ⊗t E) (LF∙ (shapeF (Kone ⊕f G)) (Bt int)) (Bt int))
+            (fG : Flat G) {z c : SV}
+            (nilS : normal ds alg (envOf (LF∙ (Kone ⊕f G) (μt (Kone ⊕f G)) ⊗t E)) (sv-inl sv-unit) ≡ just z)
+            (nodeS : normal ds alg (envOf (LF∙ (Kone ⊕f G) (μt (Kone ⊕f G)) ⊗t E)) (sv-inr (nodeIn (Bt int) G)) ≡ just c)
+            (e : MV E) where
+  open InductionB ds pa {p} alg fG w-bt nilS nodeS e
+  open NVB ds pa {p} alg fG nilS nodeS e using (mapY; mapN; nodeSyms)
+  open SlotsOf {G} using (T)
+
+  -- the lent map's run's symbols and counter: the recursion's (a flat layer's shape is its own, `shapeF`)
+  map-eqB : ∀ {H} (fH : Flat H) i a (x : MV (LF∙ H T)) n
+          → (layerSymsS w-bt fH i a (MapOutB.y (mapLB fH x n)) ≡ layerSyms w-bt fH i a (mapY fH x n)) × (MapOutB.n′ (mapLB fH x n) ≡ mapN fH x n)
+  map-eqB f-id i a x n = refl , refl
+  map-eqB f-one i a x n = refl , refl
+  map-eqB f-b i a (mbase h) n = refl , refl
+  map-eqB (f-pair {G₁} fa fb) i a (mpair x y) n =
+    let ea = map-eqB fa i a x n
+        i′ = proj₁ (proj₂ (Layer.layer (Bt int) G₁ i a))
+        a′ = proj₂ (proj₂ (Layer.layer (Bt int) G₁ i a))
+        eb = map-eqB fb i′ a′ y (MapOutB.n′ (mapLB fa x n))
+    in cong₂ _++_ (proj₁ ea) (trans (proj₁ eb) (cong (λ m → layerSyms w-bt fb i′ a′ (mapY fb y m)) (proj₂ ea)))
+       , trans (proj₂ eb) (cong (mapN fb y) (proj₂ ea))
+
+  -- ★ the node's normal form stands for its lent run's value, at the layer's symbols
+  node-mtB : ∀ i q n → Mt (σS (nodeSyms q n)) c (Bt int) (RecOutW.w (foldB (mmu i (minr q)) n))
+  node-mtB i q n =
+    let mo = mapLB fG q n
+        ss = layerSymsS w-bt fG 0 a₀ (MapOutB.y mo)
+    in subst (λ s′ → Mt (σS s′) c (Bt int) (RecOutW.w (foldB (mmu i (minr q)) n))) (proj₁ (map-eqB fG 0 a₀ q n))
+         (Out.mt (normal-sound {σS ss} (noS ss) alg (MapOutB.n′ mo) nodeS (env-mt (mpair (minr q) e))
+                    (m-inr (mt-layerS w-bt fG 0 a₀ (MapOutB.y mo) ss (λ m → m)))))

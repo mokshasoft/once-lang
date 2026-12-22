@@ -90,7 +90,7 @@ module KD {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
     kids-tids⁻ f-b x n ()
     kids-tids⁻ (f-pair fa fb) (mpair x y) n {k} m =
       [ (λ m₁ → let (vn , a , b) = kids-tids⁻ fa x n m₁ in vn , ∈-++⁺ˡ a , b)
-      , (λ m₂ → let (vn , a , b) = kids-tids⁻ fb y (IndM.MapOut.n′ (IndM.mapL fa x n)) m₂ in vn , ∈-++⁺ʳ (kidsN fa x n) a , b)
+      , (λ m₂ → let (vn , a , b) = kids-tids⁻ fb y (NVm.mapN fa x n) m₂ in vn , ∈-++⁺ʳ (kidsN fa x n) a , b)
       ] (∈-++⁻ (tidsL fa x) m)
 
     kids-tids⁺ : ∀ {H} (fH : Flat H) (x : MV (LF∙ H (μt (Kone ⊕f G)))) n {vn k} → vn ∈ kidsN fH x n → k ∈ tids (proj₁ vn) → k ∈ tidsL fH x
@@ -99,7 +99,7 @@ module KD {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
     kids-tids⁺ f-b x n () m
     kids-tids⁺ (f-pair fa fb) (mpair x y) n {vn} mv m =
       [ (λ m₁ → ∈-++⁺ˡ (kids-tids⁺ fa x n m₁ m))
-      , (λ m₂ → ∈-++⁺ʳ (tidsL fa x) (kids-tids⁺ fb y (IndM.MapOut.n′ (IndM.mapL fa x n)) m₂ m))
+      , (λ m₂ → ∈-++⁺ʳ (tidsL fa x) (kids-tids⁺ fb y (NVm.mapN fa x n) m₂ m))
       ] (∈-++⁻ (kidsN fa x n) mv)
 
     -- ★ a node's cells below: its children's, in order
@@ -108,7 +108,7 @@ module KD {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
     tidsL-kids f-one x n = refl
     tidsL-kids f-b x n = refl
     tidsL-kids (f-pair fa fb) (mpair x y) n =
-      trans (Relation.Binary.PropositionalEquality.Core.cong₂ _++_ (tidsL-kids fa x n) (tidsL-kids fb y (IndM.MapOut.n′ (IndM.mapL fa x n))))
+      trans (Relation.Binary.PropositionalEquality.Core.cong₂ _++_ (tidsL-kids fa x n) (tidsL-kids fb y (NVm.mapN fa x n)))
             (sym (Data.List.Properties.concatMap-++ (λ vn → tids (proj₁ vn)) (kidsN fa x n) _))
 
     -- ★ a child that is a node has the step's hypothesis
@@ -120,7 +120,7 @@ module KD {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
     kids-ih f-b x n ih () eq
     kids-ih (f-pair fa fb) (mpair x y) n (ih₁ , ih₂) mv eq =
       [ (λ m₁ → kids-ih fa x n ih₁ m₁ eq)
-      , (λ m₂ → kids-ih fb y (IndM.MapOut.n′ (IndM.mapL fa x n)) ih₂ m₂ eq)
+      , (λ m₂ → kids-ih fb y (NVm.mapN fa x n) ih₂ m₂ eq)
       ] (∈-++⁻ (kidsN fa x n) mv)
 
     ------------------------------------------------------------------
