@@ -45,6 +45,7 @@ open import Once.LinCore.VCode.Compile.Lower fmt bw using (cellLink; lay-null; c
 open import Once.LinCore.CoreOpt.Recognise.MonoidInversion fmt using (LIST)
 open import Once.LinCore.VCode.Arm.Monoid.Segment fmt ans bw using (IL; ids; module S)
 open import Once.LinCore.VCode.Arm.Walk.CorePush fmt ans bw using (revOnto)
+open import Once.LinCore.VCode.Arm.Walk.Assign fmt ans bw using (nilId)
 import Once.LinCore.VCode.Sim.Words
 import Once.LinCore.VCode.Machine.LoadCell
 import Once.LinCore.VCode.Arm.Monoid.Loop
@@ -60,11 +61,6 @@ module CV {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
   open Once.LinCore.VCode.Arm.Monoid.Loop.L fmt ans bw {FS} U ncty wordOf ldConst fr P using (LSeg; serials)
   open S {FS} U ncty wordOf ldConst fr P using (heads)
   open Once.LinCore.VCode.Arm.Walk.LoopReuse.WR fmt ans bw {FS} U ncty wordOf ldConst fr P using (relinkH; lastP; lseg-wr; all-ser)
-
-  -- a list's nil node
-  nilId : ∀ {b} → MV (IL b) → Id
-  nilId (mmu i (minl mone))                = i
-  nilId (mmu i (minr (mpair (mbase h) t))) = nilId t
 
   -- the cons cell's width
   wCell : Base → ℕ
