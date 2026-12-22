@@ -60,7 +60,7 @@ open import Once.LinCore.Lower fmt bw using (cmpOf; inMem)
 open import Once.LinCore.Words fmt ans bw using (module Rel)
 open import Once.LinCore.VCode.Syntax fmt using (VFun; VBlock; VCode; VIns; _⨾_; vop; vlit; module Machine; module Step)
 open import Once.LinCore.VCode.Compile.Lower fmt bw using (module Lowering; freshV)
-open import Once.LinCore.VCode.Arm.Recursion.CoreRun fmt ans bw using (Syms; σS; atW)
+open import Once.LinCore.VCode.Arm.Recursion.CoreRun fmt ans bw using (Syms; σS; σS₀; atW)
 open import Once.LinCore.Machine.OpStep fmt ans bw using (module Agree)
 import Once.LinCore.VCode.Machine.LoadCell
 import Once.LinCore.VCode.Machine.OpRun
@@ -471,7 +471,7 @@ module EX {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
             → XOut frm bl k st e₀ m c (mpair va vb) is rs c′
 
       -- (a symbol: its name)
-      varC : ∀ {k A} {v : MV A} → σS ss k A (er v) → ∀ en c {is rs c′} → ∀ mx → en k ≡ mx → svVar mx c ≡ just (is , rs , c′)
+      varC : ∀ {k A} {v : MV A} → σS₀ ss k A (er v) → ∀ en c {is rs c′} → ∀ mx → en k ≡ mx → svVar mx c ≡ just (is , rs , c′)
            → ∀ {e₀} → EnvS ss en e₀ → BelowE en c → ∀ frm bl kc st m → LocState.halted (Mem.loc m) ≡ false
            → XOut frm bl kc st e₀ m c v is rs c′
 

@@ -36,7 +36,7 @@ module Once.LinCore.VCode.Arm.Recursion.CoreRun
 open import Once.LinCore.Core.Syntax fmt
 open import Once.SourcePath using (SrcPath)
 open import Once.LinCore.CoreOpt.Normalise fmt using (SV; sv-unit; sv-inl; sv-inr; envOf; normal)
-open import Once.LinCore.CoreOpt.NormaliseSound fmt ans bw using (Asg; NoFn; Mt; m-unit; m-pair; m-inl; m-inr; m-var; Out; module Out; normal-sound; nio-++)
+open import Once.LinCore.CoreOpt.NormaliseSound fmt ans bw using (Asg₀; erAsg; Asg; NoFn; Mt; m-unit; m-pair; m-inl; m-inr; m-var; Out; module Out; normal-sound; nio-++)
 open import Once.LinCore.Core.Values fmt bw using (MV; mone; mpair; minl; minr; mbase; mmu; Trace)
 open import Once.LinCore.Events.Semantics fmt ans bw using (Run; RunMap; gives; go-on; fm-gives; er; ios; ios-++; now; r-cata;
   m-id; m-one; m-b; m-inl; m-inr; m-pair; RunMapB; r-bcata; b-id; b-one; b-b; b-inl; b-inr; b-pair)
@@ -160,8 +160,11 @@ atW {b} h (Bt b′) d = _≡_ {A = Σ Base ⟦_⟧b} (b′ , d) (b , h)
 {-# CATCHALL #-}
 atW h _ _ = ⊥
 
+σS₀ : Syms → Asg₀
+σS₀ ss k A d = Σ ℕ λ _ → Σ (Σ Base ⟦_⟧b) λ bh → (k , bh) ∈ ss × atW (proj₂ bh) A d
+
 σS : Syms → Asg
-σS ss k A d = Σ ℕ λ _ → Σ (Σ Base ⟦_⟧b) λ bh → (k , bh) ∈ ss × atW (proj₂ bh) A d
+σS ss = erAsg (σS₀ ss)
 
 noS : ∀ ss → NoFn (σS ss)
 noS ss k (_ , _ , _ , ())

@@ -36,7 +36,7 @@ open import Once.SourcePath using (SrcPath)
 open import Once.LinCore.CoreOpt.Normalise fmt using (sv-lit; sv-op; envOf)
 open import Once.LinCore.CoreOpt.Recognise.Entry using (Gen; g-lit)
 open import Once.LinCore.CoreOpt.Recognise.MonoidInversion fmt using (LIST; NAT; GenAt; at-head; at-lit; opArg; MonoidAlg; module MonoidAlg; NatAlg; module NatAlg)
-open import Once.LinCore.CoreOpt.NormaliseSound fmt ans bw using (Asg; NoFn; Mt; m-hidden; m-unit; m-pair; m-inl; m-inr; m-var; m-lit; Out; normal-sound; nio-++)
+open import Once.LinCore.CoreOpt.NormaliseSound fmt ans bw using (Asg₀; erAsg; Asg; NoFn; Mt; m-hidden; m-unit; m-pair; m-inl; m-inr; m-var; m-lit; Out; normal-sound; nio-++)
 open import Once.LinCore.Core.Values fmt bw using (MV; mone; mpair; minl; minr; mbase; mmu; Trace)
 open import Once.LinCore.Events.Semantics fmt ans bw using (Run; gives; go-on; fm-gives; er; ios; ios-late; late;
   r-cata; m-id; m-b; m-one; m-inl; m-inr; m-pair)
@@ -69,10 +69,13 @@ at {b} h (Bt b′) d = _≡_ {A = Σ Base ⟦_⟧b} (b′ , d) (b , h)
 {-# CATCHALL #-}
 at h _ _ = ⊥
 
+σL₀ : ∀ {b} → ⟦ b ⟧b → ⟦ int ⟧b → Asg₀
+σL₀ h a zero             = at h
+σL₀ h a (suc zero)       = at {int} a
+σL₀ h a (suc (suc k))    = λ _ _ → ⊥
+
 σL : ∀ {b} → ⟦ b ⟧b → ⟦ int ⟧b → Asg
-σL h a zero             = at h
-σL h a (suc zero)       = at {int} a
-σL h a (suc (suc k))    = λ _ _ → ⊥
+σL h a = erAsg (σL₀ h a)
 
 noL : ∀ {b} (h : ⟦ b ⟧b) a → NoFn (σL h a)
 noL h a zero          f = f
@@ -80,7 +83,7 @@ noL h a (suc zero)    f = f
 noL h a (suc (suc k)) f = f
 
 σT : Asg
-σT _ _ _ = ⊥
+σT = erAsg (λ _ _ _ → ⊥)
 
 noT : NoFn σT
 noT _ f = f

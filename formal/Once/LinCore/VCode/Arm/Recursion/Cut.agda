@@ -45,7 +45,7 @@ open import Once.LinCore.CoreOpt.NormaliseSound fmt ans bw using (Mt; m-unit; m-
   m-lam1; m-lamω; m-lamωᶜ; m-ct; m-in; m-condˡ; m-condʳ)
 open import Once.LinCore.Image.Universe fmt bw using (Univ; cty)
 open import Once.LinCore.VCode.Compile.Lower fmt bw using (module Lowering)
-open import Once.LinCore.VCode.Arm.Recursion.CoreRun fmt ans bw using (Syms; σS; atW)
+open import Once.LinCore.VCode.Arm.Recursion.CoreRun fmt ans bw using (Syms; σS; σS₀; atW)
 open import Once.LinCore.VCode.Arm.Recursion.Range fmt ans using (IsBin; bin-01; bin-10; binView; binS)
 open import Once.LinCore.VCode.Arm.Recursion.Fold0 fmt ans bw using (rngE; ∧₁; ∧₂)
 
@@ -123,7 +123,7 @@ private
   bin-bh n e (b-* b-Int b-Int) {b-Int} (bin-01 o) (mbase u) refl = (int , u) , refl
   bin-bh n e (b-* b-Int b-Int) {b-Int} (bin-10 o) (mbase u) refl = (int , u) , refl
 
-  var-bh : ∀ {ss k A} (v : MV A) → σS ss k A (er v) → Σ BH λ bh → toBH A v ≡ just bh
+  var-bh : ∀ {ss k A} (v : MV A) → σS₀ ss k A (er v) → Σ BH λ bh → toBH A v ≡ just bh
   var-bh {A = Bt b} (mbase h) _ = (b , h) , refl
   var-bh {A = LTy.One} v (_ , _ , _ , ())
   var-bh {A = LTy.Zero} v (_ , _ , _ , ())
@@ -291,7 +291,7 @@ module CK (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S
 Keyed : Syms → Set
 Keyed ss = Data.List.Relation.Unary.Unique.Propositional.Unique (Data.List.Base.map proj₁ ss)
 
-var-entry : ∀ {ss i A} {v : MV A} → σS ss i A (er v) → Σ BH λ bh → (i , bh) ∈ ss × toBH A v ≡ just bh
+var-entry : ∀ {ss i A} {v : MV A} → σS₀ ss i A (er v) → Σ BH λ bh → (i , bh) ∈ ss × toBH A v ≡ just bh
 var-entry {A = Bt b} {mbase h} (n , bh , m , at) = bh , m , cong just at
 var-entry {A = LTy.One} (_ , _ , _ , ())
 var-entry {A = LTy.Zero} (_ , _ , _ , ())

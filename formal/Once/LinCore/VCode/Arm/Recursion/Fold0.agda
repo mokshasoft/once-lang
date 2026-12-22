@@ -79,7 +79,7 @@ module F0 (σ : Asg) where
 
   -- the symbols' integers words
   RS : Set
-  RS = ∀ {j A} {v : MV A} → σ j A (er v) → RV A v
+  RS = ∀ {j A} {v : MV A} → Asg.at σ j A v → RV A v
 
   -- at each op of the derivation, its operands' integers words
   RngD : ∀ {e A v} → Mt σ e A v → Set
@@ -265,7 +265,7 @@ module F0 (σ : Asg) where
 
     -- ★ child `k`'s answer replaced by nil's words: the value kept where those stand for the answer
     subK-mt : ∀ k {e A v} → Mt σ e A v
-            → (∀ {j B} {u : MV B} → TR.ofK k j ≡ true → σ j B (er u) → Mt σ (TR.nilW (j ∸ (TR.a₀ + k * w))) B u)
+            → (∀ {j B} {u : MV B} → TR.ofK k j ≡ true → Asg.at σ j B u → Mt σ (TR.nilW (j ∸ (TR.a₀ + k * w))) B u)
             → Mt σ (TR.subK k e) A v
     subK-mt k {A = A} {v} (m-var {k = j} sv) h = by (TR.ofK k j) refl
       where
@@ -290,6 +290,6 @@ module F0 (σ : Asg) where
 
     -- ★★ D822's nil path: an expression with child `k` null, its value kept (its integers words)
     nilOf-mt : ∀ k {e A v} → Mt σ e A v
-             → (∀ {j B} {u : MV B} → TR.ofK k j ≡ true → σ j B (er u) → Mt σ (TR.nilW (j ∸ (TR.a₀ + k * w))) B u)
+             → (∀ {j B} {u : MV B} → TR.ofK k j ≡ true → Asg.at σ j B u → Mt σ (TR.nilW (j ∸ (TR.a₀ + k * w))) B u)
              → RS → rngE (TR.subK k e) ≡ true → Mt σ (TR.nilOf k e) A v
     nilOf-mt k d h rs re = fold-mt (subK-mt k d h) (proj₂ (rng-of (subK-mt k d h) rs re))

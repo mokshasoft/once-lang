@@ -56,7 +56,7 @@ open import Once.LinCore.Words fmt ans bw using (module Rel)
 open import Once.LinCore.VCode.Syntax fmt using (VFun; module Machine; module Step)
 open import Once.LinCore.VCode.Sim.Words fmt ans bw using (module VRelW)
 open import Once.LinCore.VCode.Compile.Lower fmt bw using (module Lowering)
-open import Once.LinCore.VCode.Arm.Recursion.CoreRun fmt ans bw using (Flat; RecInv; rinv; layered; nodeIn; w-bt; rec-run; module Induction; Syms; σS; atW; nil-mt)
+open import Once.LinCore.VCode.Arm.Recursion.CoreRun fmt ans bw using (Flat; RecInv; rinv; layered; nodeIn; w-bt; rec-run; module Induction; Syms; σS; σS₀; atW; nil-mt)
 open import Once.LinCore.VCode.Arm.Recursion.Cells fmt ans bw using (module TC)
 open import Once.LinCore.VCode.Arm.Recursion.Cut fmt ans bw using (Mts; Keyed; rngL)
 open import Once.LinCore.VCode.Arm.Recursion.Step fmt ans bw using (RecOut; module RecOut)
@@ -303,7 +303,7 @@ module B2S0N {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ 
             kid-nil {Nu _} u (ls-kid cn v nc ek nk) ()
             kid-nil {μt _} u (ls-kid cn v nc ek nk) ()
 
-            hN : ∀ {j′ B} {u : MV B} → TR.ofK 0 j′ ≡ true → σS ss j′ B (er u) → Mt (σS ss) (TR.nilW (j′ Data.Nat.∸ (TR.a₀ + 0 * 1))) B u
+            hN : ∀ {j′ B} {u : MV B} → TR.ofK 0 j′ ≡ true → σS₀ ss j′ B (er u) → Mt (σS ss) (TR.nilW (j′ Data.Nat.∸ (TR.a₀ + 0 * 1))) B u
             hN {j′} {B} {u} ok (_ , (b , h′) , mm , q) =
               let ea = ofk TR.a₀ j′ ok
               in subst (λ j″ → Mt (σS ss) (TR.nilW (j″ Data.Nat.∸ (TR.a₀ + 0 * 1))) B u) (sym ea)

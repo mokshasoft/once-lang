@@ -28,10 +28,11 @@ open import Data.Bool using (Bool; true; false; if_then_else_)
 open import Data.Unit.Base using (tt)
 open import Data.Maybe.Base using (Maybe; just; nothing; _>>=_; map)
 open import Data.Product.Base using (Σ; _×_; _,_; proj₁; proj₂)
-open import Data.Sum.Base using (inj₁)
+open import Agda.Builtin.Sigma using (fst; snd)
+open import Data.Sum.Base using (inj₁; inj₂)
 open import Data.Empty using (⊥; ⊥-elim)
 open import Data.List.Base using ([]; _∷_; _++_)
-open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; trans; cong₂; subst)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; trans; cong; cong₂; subst)
 open import Once.Spec.Numerics using (TargetNum)
 open import Once.IR.Semantics.Trace using (FFIAnswers; ret)
 open import Once.LinCore.Core.FlatTypes using (Base; Lit)
@@ -48,24 +49,59 @@ open import Once.LinCore.CoreOpt.Normalise fmt using (SV; sv-unit; sv-pair; sv-i
   sv-lam1; sv-lamω; sv-lamωᶜ; sv-ct; sv-app; internalSem; pureSig; Found; found; findBody; Fuelled; bindF; give; unread; nf; step; stepC; label1; labelω; cap; normal)
 open import Once.LinCore.Core.Meaning fmt ans using (opF)
 open import Once.LinCore.Core.Values fmt bw using (MV; mone; mpair; minl; minr; mbase; mct; mfn; mmu; c1; cω; cωᶜ; mvF; copy; Trace)
-open import Once.LinCore.Events.Semantics fmt ans bw using (Run; OpPath; RB; returns; p-ret; gives; go-on; fm-gives; er; ios; ios-++;
+open import Once.LinCore.Events.Semantics fmt ans bw using (Run; OpPath; RB; returns; cmean; p-ret; gives; go-on; fm-gives; er; ios; ios-++;
   ios-copy; ios-freeAll; copy-er; r-move; r-leaf; r-view; r-call; r-∘; r-⊗; r-lend; r-op;
   mv-id; mv-ρ; mv-ρ⁻; mv-λ; mv-λ⁻; mv-α; mv-α⁻; mv-swap; mv-inl; mv-inr; mv-dist₁; mv-dist₂; mv-const; mv-clo;
   lf-dup; lf-drop; lf-In; lf-copy; lf-lam; lf-lamω; lf-lamωᶜ; cl-ev; cl-evω; cl-evωᶜ; cl-bev; cl-bevᶜ; cl-app; cl-bapp; vw-case₁; vw-case₂; vw-lift; vw-fst; vw-snd; vw-caseE₁; vw-caseE₂)
 open import Once.LinCore.Image.PlainRuns fmt ans bw using (Plain)
 open import Once.LinCore.Events.Spends fmt ans bw using (rounds)
+open import Once.LinCore.Events.Total fmt ans bw using (_~_; ~one; ~pair; ~inl; ~inr; ~base; ~mu; ~ct; ~fn; ~nu; copy-~)
 
 ------------------------------------------------------------------------
 -- 1. What a symbolic value stands for
 ------------------------------------------------------------------------
 
--- what each variable stands for, on erased values
-Asg : Set₁
-Asg = ℕ → (A : LTy) → ⟦ A ⟧ → Set
+-- ★ the same value up to its cells' names stands for the same: its erasure (`Events.Total._~_`)
+er-~ : ∀ {A} {v v′ : MV A} → v ~ v′ → er v ≡ er v′
+er-~ ~one                         = refl
+er-~ (~pair p q)                  = cong₂ _,_ (er-~ p) (er-~ q)
+er-~ (~inl p)                     = cong inj₁ (er-~ p)
+er-~ (~inr p)                     = cong inj₂ (er-~ p)
+er-~ ~base                        = refl
+er-~ (~mu {F} p)                  = cong (λ z → inμ (coh F (μt F) z)) (er-~ p)
+er-~ (~ct p)                      = er-~ p
+er-~ (~fn {c = c} p)              = cong (cmean c) (er-~ p)
+er-~ (~nu {F} {S} p)              = cong (λ z → anaN F (cohc F S (fst z)) (snd z)) (er-~ p)
+
+~-sym : ∀ {A} {v v′ : MV A} → v ~ v′ → v′ ~ v
+~-sym ~one        = ~one
+~-sym (~pair p q) = ~pair (~-sym p) (~-sym q)
+~-sym (~inl p)    = ~inl (~-sym p)
+~-sym (~inr p)    = ~inr (~-sym p)
+~-sym ~base       = ~base
+~-sym (~mu p)     = ~mu (~-sym p)
+~-sym (~ct p)     = ~ct (~-sym p)
+~-sym (~fn p)     = ~fn (~-sym p)
+~-sym (~nu p)     = ~nu (~-sym p)
+
+-- ★ what each variable stands for: values, the same up to their cells' names (plan 0.159 arm 3: a function's symbol
+-- stands for a closure and its copies, whose calls it can then run; a word's, for its erasure, `erAsg`)
+record Asg : Set₁ where
+  constructor asg
+  field
+    at : ℕ → (A : LTy) → MV A → Set
+    cl : ∀ {k A} {v v′ : MV A} → v′ ~ v → at k A v → at k A v′
+
+-- …on erased values
+Asg₀ : Set₁
+Asg₀ = ℕ → (A : LTy) → ⟦ A ⟧ → Set
+
+erAsg : Asg₀ → Asg
+erAsg σ₀ = asg (λ k A v → σ₀ k A (er v)) (λ {k} {A} p q → subst (σ₀ k A) (sym (er-~ p)) q)
 
 -- the symbols hold no function
 NoFn : Asg → Set
-NoFn σ = ∀ k {g A B f} → σ k (Fn many g A B) f → ⊥
+NoFn σ = ∀ k {g A B f} → Asg.at σ k (Fn many g A B) f → ⊥
 
 -- (plan 0.159 arm 3) a computation that returns `y` at once, showing nothing: what a called symbol's call gives
 RetN : ∀ g {X : Set} → Mg g X → X → Set
@@ -76,7 +112,7 @@ data Mt (σ : Asg) : SV → (A : LTy) → MV A → Set where
   m-pair : ∀ {a b A B x y} → Mt σ a A x → Mt σ b B y → Mt σ (sv-pair a b) (A ⊗t B) (mpair x y)
   m-inl  : ∀ {a A B x} → Mt σ a A x → Mt σ (sv-inl a) (A ⊕t B) (minl x)
   m-inr  : ∀ {b A B y} → Mt σ b B y → Mt σ (sv-inr b) (A ⊕t B) (minr y)
-  m-var  : ∀ {k A v} → σ k A (er v) → Mt σ (sv-var k) A v
+  m-var  : ∀ {k A v} → Asg.at σ k A v → Mt σ (sv-var k) A v
   m-hidden : ∀ {A v} → Mt σ sv-hidden A v
   m-lit  : ∀ {b} {z : Lit b} → Mt σ (sv-lit z) (Bt b) (mbase (lit z))
   -- the op's codomain as an equation: a split at a known type then leaves this case to `nf`
@@ -96,8 +132,8 @@ data Mt (σ : Asg) : SV → (A : LTy) → MV A → Set where
   m-condˡ : ∀ {c a b C D A u} {v : MV A} → Mt σ c (C ⊕t D) (minl u) → Mt σ a A v → Mt σ (sv-cond c a b) A v
   m-condʳ : ∀ {c a b C D A u} {v : MV A} → Mt σ c (C ⊕t D) (minr u) → Mt σ b A v → Mt σ (sv-cond c a b) A v
   -- ★ (plan 0.159 arm 3) a symbol that is a function, called: what its meaning returns on what the argument stands for
-  m-app   : ∀ {k g A B sa} {a : MV A} {w : MV B} {φ : ⟦ Fn many g A B ⟧} → σ k (Fn many g A B) φ → Mt σ sa A a
-          → RetN g (φ (er a)) (er w) → Mt σ (sv-app k sa) B w
+  m-app   : ∀ {k g A B sa} {a : MV A} {w : MV B} {fv : MV (Fn many g A B)} → Asg.at σ k (Fn many g A B) fv → Mt σ sa A a
+          → RetN g (er fv (er a)) (er w) → Mt σ (sv-app k sa) B w
 
 -- ★ a copy stands for what its original stands for
 Mt-copy : ∀ {σ s A} {v : MV A} → Mt σ s A v → ∀ n → Mt σ s A (proj₁ (copy v n))
@@ -105,7 +141,7 @@ Mt-copy m-unit n             = m-unit
 Mt-copy (m-pair ma mb) n     = m-pair (Mt-copy ma n) (Mt-copy mb _)
 Mt-copy (m-inl ma) n         = m-inl (Mt-copy ma n)
 Mt-copy (m-inr mb) n         = m-inr (Mt-copy mb n)
-Mt-copy {σ} {sv-var k} {A} {v} (m-var q) n = m-var (subst (σ k A) (sym (copy-er v n)) q)
+Mt-copy {σ} {sv-var k} {A} {v} (m-var q) n = m-var (Asg.cl σ (copy-~ v n) q)
 Mt-copy m-hidden n           = m-hidden
 Mt-copy m-lit n              = m-lit
 Mt-copy (m-in mx) n          = m-in (Mt-copy mx n)
@@ -116,7 +152,7 @@ Mt-copy (m-lamω mx) n        = m-lamω (Mt-copy mx n)
 Mt-copy (m-lamωᶜ mx) n       = m-lamωᶜ (Mt-copy mx n)
 Mt-copy (m-ct mx) n          = m-ct (Mt-copy mx n)
 Mt-copy {v = w} (m-op eB mx ey q) n = m-op eB mx ey (trans (copy-er w n) q)
-Mt-copy {v = w} (m-app {g = g} {a = a} {φ = φ} f ma r) n = m-app f ma (subst (RetN g (φ (er a))) (sym (copy-er w n)) r)
+Mt-copy {v = w} (m-app {g = g} {a = a} {fv = fv} f ma r) n = m-app f ma (subst (RetN g (er fv (er a))) (sym (copy-er w n)) r)
 
 ------------------------------------------------------------------------
 -- 2. Inverting the symbolic run's combinators
@@ -228,9 +264,9 @@ distO {sx = sx} {sv} {w = minr u} n q mx mv = out (r-move mv-dist₂) (distV-mt 
 -- stands for (where the symbols hold no function, nothing: `no-apps`)
 record Apps (σ : Asg) : Set₁ where
   field
-    app-evω : ∀ {k g A B} {fv : MV (Fn many g A B)} → σ k (Fn many g A B) (er fv) → ∀ {sa} {a : MV A} → Mt σ sa A a
+    app-evω : ∀ {k g A B} {fv : MV (Fn many g A B)} → Asg.at σ k (Fn many g A B) fv → ∀ {sa} {a : MV A} → Mt σ sa A a
             → ∀ {Γ} {ds : Defs Γ} {E} (e : MV E) n → Out σ ds (levω {g = g} {E = E}) e (mpair fv a) n (sv-app k sa)
-    app-bev : ∀ {k g A B} {fv : MV (Fn many g A B)} → σ k (Fn many g A B) (er fv) → ∀ {sa} {a : MV A} → Mt σ sa A a
+    app-bev : ∀ {k g A B} {fv : MV (Fn many g A B)} → Asg.at σ k (Fn many g A B) fv → ∀ {sa} {a : MV A} → Mt σ sa A a
             → ∀ {Γ} {ds : Defs Γ} n → Out σ ds (bev {g = g}) fv a n (sv-app k sa)
 
 no-apps : ∀ {σ} → NoFn σ → Apps σ
