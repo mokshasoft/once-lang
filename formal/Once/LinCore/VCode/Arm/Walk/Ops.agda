@@ -53,6 +53,7 @@ import Once.LinCore.VCode.Image.EveryInstruction
 import Once.LinCore.VCode.Arm.Monoid.AddInUniverse
 import Once.LinCore.VCode.Arm.Recursion.Ops
 import Once.LinCore.VCode.Arm.Walk.CoverFacts
+import Once.LinCore.VCode.Arm.Walk.CoverRev
 
 module WO {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S) ∈ Univ.cts U)
           (kin : ∀ {κ} → κ ∈ allK U → In.BIn U κ) (ldConst : ∀ {b} → Lit b → AbstractInstr) where
@@ -64,7 +65,8 @@ module WO {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
     using (OkV; RunOK; nf-ops; envOf-ok; ok-unit; ok-pair; ok-inl; ok-inr; ok-var; ok-hidden; ok-app; ok-lit; ok-op; ok-lam1; ok-lamω;
            ok-lamωᶜ; ok-ct; ok-in; ok-cond)
   open Once.LinCore.VCode.Arm.Recursion.Ops.RO fmt bw {FS} U ncty using (OpsV; OkM; svCE-ok)
-  open Once.LinCore.VCode.Arm.Walk.CoverFacts.CF fmt ans bw {FS} U ncty ldConst using (CovO; module CovO; module Code; accO; accB; CovK; cov-f; cov-b; Cov)
+  open Once.LinCore.VCode.Arm.Walk.CoverFacts.CF fmt ans bw {FS} U ncty ldConst using (CovO; module CovO; module Code; accO; accB; CovK; cov-f; cov-b; cov-r; Cov)
+  open Once.LinCore.VCode.Arm.Walk.CoverRev.CR fmt bw U ncty using (module CodeR; accR)
 
   OI : VIns ℕ → Set
   OI = OpIn U
@@ -162,6 +164,10 @@ module WO {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
            → (C : CovO ds′ {b₁} false alg xN) → OpsV (ListRead.bx (CovO.R C)) → ∀ j → AllF OI (accNamed j (CovO.walkB C))
   walkB-ok C ob j = tt , seqI-ok (CovO.stepCode C) _ (step-ok C ob) (tt , tt , tt) ∷ tt ∷ []
 
+  -- ★ (plan 0.159 arm 4, rev) the reusing walk writes no op: loads, a store, moves, tests, the return
+  walkR-ok : ∀ b xN j → AllF OI (accNamed j (CodeR.walkR b true xN))
+  walkR-ok b xN j = tt , (tt , tt , tt , tt , tt) ∷ tt ∷ []
+
   ------------------------------------------------------------------------
   -- 3. ★★ A covered key's entries write only the universe's ops (`Image.ProgramOps.AccOps`)
   ------------------------------------------------------------------------
@@ -189,3 +195,5 @@ module WO {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
     where
       algC : CIn (blockᴵ (kbfold {at = pa} ds′ _ p′ alg)) → _
       algC (_ , _ , (_ , _ , _ , _ , c) , _) = c
+  acc-ops (σ , kfold {at = pa} ds′ _ alg) p (inj₂ (cov-r {b = b} {E = E} C)) j =
+    more-just (kfold {at = pa} ds′ _ alg) (accR {pa = pa} C) j (walkR-ok b (wsz E) j)
