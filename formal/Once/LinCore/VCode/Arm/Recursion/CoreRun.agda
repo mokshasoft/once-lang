@@ -374,3 +374,10 @@ rec-runB ds pa {p} alg (rinv (layered fG kids) wA nilS nodeS) e = InductionB.fol
 runB-at : ∀ {Γ} (ds : Defs Γ) {E F A} (pa : SrcPath) {p : lentOn ≡ true} (alg : Tm Γ (LF∙ F (μt F) ⊗t E) (LF∙ (shapeF F) A) A)
         → RecInv ds F alg → ∀ (u : MV (μt F ⊗t E)) (a : MV One) n → RecOutW ds pa (borrows p) alg u a n
 runB-at ds pa {p} alg I (mpair v e) mone n = rec-runB ds pa {p} alg I e v n
+
+-- ★ (L1) the lent fold's nil answer: nil's normal form's value at no symbol (as `nil-mt`)
+nil-mtB : ∀ {Γ} (ds : Defs Γ) {E G A} (pa : SrcPath) {p : lentOn ≡ true}
+          (alg : Tm Γ (LF∙ (Kone ⊕f G) (μt (Kone ⊕f G)) ⊗t E) (LF∙ (shapeF (Kone ⊕f G)) A) A) (I : RecInv ds (Kone ⊕f G) alg) e i n
+        → Mt (σS []) (RecInv.z I) A (RecOutW.w (rec-runB ds pa {p} alg I e (mmu {F = Kone ⊕f G} i (minl mone)) n))
+nil-mtB ds pa alg (rinv (layered fG kids) wA nilS nodeS) e i n =
+  Out.mt (normal-sound {σS []} (noS []) alg n nilS (env-mt (mpair (minl mone) e)) (m-inl m-unit))

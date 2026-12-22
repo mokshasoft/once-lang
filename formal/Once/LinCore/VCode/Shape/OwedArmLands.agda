@@ -53,7 +53,7 @@ open import Once.LinCore.VCode.Compile.Lower (fs-numerics Mach) bw using (recOn;
 open import Once.LinCore.VCode.Sim.Base.WhichCall (fs-numerics Mach) (fs-ffi Mach) bw using (ArmKey; store-key; tree-key; rec-key; NonRec; nonrec-rec)
 open import Once.LinCore.VCode.Arm.Recursion.Step (fs-numerics Mach) (fs-ffi Mach) bw using (RecOut; module RecOut; RecOutW; module RecOutW)
 open import Once.LinCore.VCode.Arm.Recursion.Words (fs-numerics Mach) (fs-ffi Mach) bw using (rec-words; rec-of; rec-wordsB; rec-ofB)
-open import Once.LinCore.VCode.Arm.Recursion.CoreRun (fs-numerics Mach) (fs-ffi Mach) bw using (rec-run; runB-at; rec-runB; rec-inv; RecInv; rinv; layered; w-bt; Flat)
+open import Once.LinCore.VCode.Arm.Recursion.CoreRun (fs-numerics Mach) (fs-ffi Mach) bw using (rec-run; runB-at; rec-runB; nil-mtB; σS; rec-inv; RecInv; module RecInv; rinv; layered; w-bt; Flat)
 import Once.LinCore.VCode.Arm.Recursion.Call
 import Once.LinCore.VCode.Arm.Recursion.CallB
 open import Once.LinCore.Image.Pointwise (fs-numerics Mach) (fs-ffi Mach) bw using (pw-see)
@@ -84,7 +84,8 @@ import Once.LinCore.VCode.Sim.Base.Recursion
 import Once.LinCore.VCode.Trace.Residue
 open import Once.LinCore.Core.Meaning (fs-numerics Mach) (fs-ffi Mach) using (opF)
 open import Once.LinCore.Image.Universe (fs-numerics Mach) bw using (module Univ; module Program; module In; allK; univ; module ProgramW)
-open import Once.LinCore.Core.Values (fs-numerics Mach) bw using (MV; mvF; mpair; mone)
+open import Once.LinCore.Core.Values (fs-numerics Mach) bw using (MV; mvF; mpair; mone; mmu; minl)
+open import Once.LinCore.CoreOpt.NormaliseSound (fs-numerics Mach) (fs-ffi Mach) bw using (Mt)
 open import Once.LinCore.Events.Semantics (fs-numerics Mach) (fs-ffi Mach) bw using (er; OpPath; p-ret; halted; Run; gives; cnt; ios)
 open import Once.LinCore.Events.Total (fs-numerics Mach) (fs-ffi Mach) bw using (WTr)
 open import Once.LinCore.Machine.OpStep (fs-numerics Mach) (fs-ffi Mach) bw using (module Agree; evsOf)
@@ -196,11 +197,11 @@ module Lands {Γ} (ds : Defs Γ) (f : LTm Γ One One) (k : ℕ) (ro : RegOps) (�
                 → recOn (kbfold {at = pa} ds′ (Kone ⊕f G) p alg) ≡ true → (fG : Flat G) (I : RecInv ds′ (Kone ⊕f G) alg)
                 → (j : ℕ) → ∀ {fs} → recForm false j (wsz E) (wsz E ∷ upTo (wsz E)) ds′ (Kone ⊕f G) (Bt int) alg ≡ just fs
                 → FF0.Gen.GRun fG (ansB ds′ pa {p} alg I) false (nameR j)
-    -- (L1, R4d lent) nil's code, lent
+    -- (L1, R4d lent) nil's code, lent, where an op of it is no word op
     z-runB-owed : ∀ {Γ′} {ds′ : Defs Γ′} {G E} {pa : SrcPath} {p : lentOn ≡ true}
                     {alg : Tm Γ′ (LF∙ (Kone ⊕f G) (μt (Kone ⊕f G)) ⊗t E) (LF∙ (shapeF (Kone ⊕f G)) (Bt int)) (Bt int)}
                 → (fG : Flat G) (I : RecInv ds′ (Kone ⊕f G) alg) (j : ℕ) → ∀ {fs}
-                → (S : FMU.ShapeG false (wsz E) (wsz E ∷ upTo (wsz E)) ds′ (Kone ⊕f G) alg j fs)
+                → (S : FMU.ShapeG false (wsz E) (wsz E ∷ upTo (wsz E)) ds′ (Kone ⊕f G) alg j fs) → EXM.plainE (FMU.Shape.zS S) ≡ false
                 → FF0.Gen.ZRun fG (ansB ds′ pa {p} alg I) false (FMU.Shape.zc S) (FMU.Shape.zr S)
     -- where the lent recursion gives no code (its block the lowering's own)
     fn-lowB-owed : ∀ {Γ′} {ds′ : Defs Γ′} {G E} {pa : SrcPath} {p : lentOn ≡ true}
@@ -419,6 +420,25 @@ module Lands {Γ} (ds : Defs Γ) (f : LTm Γ One One) (k : ℕ) (ro : RegOps) (�
            → FMU.ShapeG own wE ps ds′ F alg j fs → VFun ℕ
     FwG-of q S = Lowering.recWrap (univ ds f) NCTY (idx q) (just (FMU.Shape.o S ∷ FMU.Shape.g′ S ∷ [])) (FMU.Shape.o S)
 
+    -- ★ (L1, R4d lent) nil's code's run, lent: `NilRun.nil-runG` at R3's lent nil value (`CoreRun.nil-mtB`)
+    z-runB : ∀ {Γ′} {ds′ : Defs Γ′} {G E} {pa : SrcPath} {p : lentOn ≡ true}
+               {alg : Tm Γ′ (LF∙ (Kone ⊕f G) (μt (Kone ⊕f G)) ⊗t E) (LF∙ (shapeF (Kone ⊕f G)) (Bt int)) (Bt int)}
+           → (fG : Flat G) (I : RecInv ds′ (Kone ⊕f G) alg) (j : ℕ) → ∀ {fs}
+           → (S : FMU.ShapeG false (wsz E) (wsz E ∷ upTo (wsz E)) ds′ (Kone ⊕f G) alg j fs)
+           → FF0.Gen.ZRun fG (ansB ds′ pa {p} alg I) false (FMU.Shape.zc S) (FMU.Shape.zr S)
+    z-runB {ds′ = ds′} {G} {E} {pa} {p} {alg} fG I j S = by (EXM.plainE (FMU.Shape.zS S)) refl
+      where
+        just-inj : ∀ {X : Set} {x y : X} → just x ≡ just y → x ≡ y
+        just-inj refl = refl
+        wN : MV E → _ → ℕ → MV (Bt int)
+        wN e i n = RecOutW.w (rec-runB ds′ pa {p} alg I e (mmu {F = Kone ⊕f G} i (minl mone)) n)
+        by : ∀ b → EXM.plainE (FMU.Shape.zS S) ≡ b → FF0.Gen.ZRun fG (ansB ds′ pa {p} alg I) false (FMU.Shape.zc S) (FMU.Shape.zr S)
+        by true  q = NRM.nil-runG OM.lit-ok (λ {s} {x} {y₀} → oV {s} {x} {y₀}) fG (ansB ds′ pa {p} alg I) false S q wN
+                       (λ e i n → subst (λ z → Mt (σS []) z (Bt int) (wN e i n)) (just-inj (trans (sym (RecInv.nilS I)) (FMU.Shape.zN S)))
+                                        (nil-mtB ds′ pa {p} alg I e i n))
+                       (λ e i n → refl)
+        by false q = z-runB-owed fG I j S q
+
     fn-atB : ∀ {Γ′} {ds′ : Defs Γ′} {G E} {pa : SrcPath} {p : lentOn ≡ true}
                {alg : Tm Γ′ (LF∙ (Kone ⊕f G) (μt (Kone ⊕f G)) ⊗t E) (LF∙ (shapeF (Kone ⊕f G)) (Bt int)) (Bt int)}
            → recOn (kbfold {at = pa} ds′ (Kone ⊕f G) p alg) ≡ true → (fG : Flat G) (I : RecInv ds′ (Kone ⊕f G) alg)
@@ -430,7 +450,7 @@ module Lands {Γ} (ds : Defs Γ) (f : LTm Γ One One) (k : ℕ) (ro : RegOps) (�
       FF0.Gen.Run.fnRun fG (ansB ds′ pa {p} alg I) false (nameOf (idx q)) (nameR (idx q)) (FwG-of q S) fF (wsz E)
         (FMU.Shape.aN S) (FMU.Shape.zr S) (FMU.Shape.zc S) FF0.argL (FF0.exL (FwG-of q S) (wsz E) (FMU.Shape.eP S)) (FMU.Shape.eE S)
         (cong (λ bs → MM.blockAt bs 0) (FMU.Shape.eB S)) (cong (λ bs → MM.blockAt bs 1) (FMU.Shape.eB S))
-        (g-runB-owed e fG I (idx q) r) (z-runB-owed fG I (idx q) S)
+        (g-runB-owed e fG I (idx q) r) (z-runB fG I (idx q) S)
         frm₀ bl₀ cK st₀ e₀ m₀ as c wsE xw θ ev v n wv eg (VW.vv-len vvE) vvV tt hm
       where
         fF : MM.findFn (Once.LinCore.VCode.Apex.Instance.I.Pv Mach bw ds f k ro entry-frame entry-regs image) (e-fn (nameOf (idx q))) ≡ just (FwG-of q S)

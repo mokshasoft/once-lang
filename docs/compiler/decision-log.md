@@ -33422,3 +33422,18 @@ Next:
 
 Checks: `make agda` on `Arm.Recursion.FoldFun`, `Arm.Recursion.Form`, `Sim.Owed.Function`, and `Shape.OwedArmLands`
 with its cone (535 s): all exit 0. No codegen change; no Spec change.
+
+### D897 — L1, R4d lent: nil's code's run, generic in the answer; `z-runB-owed` narrowed to non-plain nil code
+
+- `Arm.Recursion.NilRun.nil-runG` is nil's code's run at any shape mode (`ShapeG own wE ps`) and any answer. Its
+  inputs: R3's nil value `w e i n`; nil's normal form standing for it (`mtw`); the word `ansW` gives at a nil being
+  that value's (`aw`). `nil-run` is its owned instance (`aw` = `refl`).
+- New `CoreRun.nil-mtB`: the lent run's nil value is nil's normal form's value at no symbol. It is `normal-sound` at
+  the environment `mpair (minl mone) e`, as `foldB`'s nil case.
+- `Shape.OwedArmLands.z-runB`: where nil's code is plain (`EXM.plainE`), it is `nil-runG … false` at `nil-mtB`.
+  `z-runB-owed` is now only for non-plain nil code. tgb's nil is the literal `0`.
+
+Owed on tgb's path after D897: `g-runB-owed`, the lent node function's run.
+
+Checks: `make agda` on `Arm.Recursion.NilRun`, and on `Shape.OwedArmLands` with its cone (669 s): exit 0. No codegen
+change; no Spec change.
