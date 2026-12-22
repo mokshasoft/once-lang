@@ -37,6 +37,8 @@ import Once.LinCore.CoreOpt.Pipeline
 import Once.LinCore.Image.Universe
 import Once.LinCore.VCode.Passes.Compiled
 import Once.LinCore.VCode.Shape.NoArm
+import Once.LinCore.VCode.Passes.NodeDecided
+open import Data.Bool.Base using (if_then_else_)
 import Once.CCC.Codegen.PushCheck
 import Once.LinCore.VCode.Check.Program
 import Once.LinCore.VCode.Check.Soundness
@@ -78,6 +80,8 @@ decisions ds f k ro =
   ++ " noArm " ++ yn (Once.LinCore.VCode.Shape.NoArm.noArm? (fs-numerics FS) (fs-ffi FS) bw
                         (Once.LinCore.Image.Universe.univ (fs-numerics FS) bw ds f))
   ++ " covered " ++ yn (Once.LinCore.VCode.Passes.Compiled.covered? FS (Once.LinCore.VCode.Passes.Compiled.compiled FS ds f k ro))
+  -- (plan 0.159 arm 2 A1: the tree recursion's node facts, `Passes.NodeDecided`)
+  ++ " nodes " ++ (if Once.LinCore.VCode.Passes.NodeDecided.nodesOK? FS ds f then "yes" else "no")
   ++ " pushCovered " ++ yn (Once.LinCore.VCode.Passes.Compiled.pushCovered? FS (Once.LinCore.VCode.Passes.Compiled.compiled FS ds f k ro))
   ++ pushWhyB (Once.LinCore.VCode.Passes.Compiled.pushCovered? FS (Once.LinCore.VCode.Passes.Compiled.compiled FS ds f k ro)) ds f k ro
 

@@ -33203,3 +33203,15 @@ Checks, rc=0, under a load of 3–4 from another session:
 | OwedArmLands | 74 s, 59 s of it loading the Body2 cone's interfaces |
 
 The over-cap modules are a perf item, to re-measure on a quiet machine. No codegen change; no Spec change.
+
+### D890 — A1 at a program: `Passes.NodeDecided.nodesOK?` in `--report` (decided-check)
+
+`nodesOK?` runs over the universe's keys with their indices, as `idx p`. For every key the lowering takes (`recOn`), it
+asks for an `Int` answer's fold over `Kone ⊕f G`, its `RecInv` in its one form, `recForm ≡ just fs` (its `Shape`), two
+children `i ∷ l ∷ []`, a plain nil (`z-run`'s `plainE`), the children's equation and `NodeStep.NSt.facts?`. This is the
+same decision `OwedArmLands.nodeOK` makes on the root's path. Any other recursion the lowering takes (another answer,
+another functor, a lent fold) counts as no, since it is owed.
+
+The report applies it at stand-ins for the sizing, the program and the world's contract (`frD`, `PvD`, and the
+report-only postulate `oVD`). The gates read the code alone, so the value is the root's. `Passes.Decided.decisions`
+prints it as `nodes yes|no`. No proof module imports either module.
