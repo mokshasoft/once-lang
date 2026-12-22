@@ -43,7 +43,9 @@ open import Once.SourcePath using (SrcPath)
 open import Once.LinCore.CoreOpt.Recognise.Entry using (Gen)
 open import Once.LinCore.CoreOpt.Recognise.MonoidInversion fmt using (LIST; BLIST; BOOL; NAT; monoidFold-inv; monoid-inv; monoid-case; monoid-nat)
 open import Once.LinCore.CoreOpt.Recognise.Verdict fmt using (lentRead; store-map; forward-monoid; general)
-open import Once.LinCore.VCode.Compile.Lower fmt bw using (verdictOf; treeOf; recOn)
+open import Once.LinCore.VCode.Compile.Lower fmt bw using (verdictOf; treeOf; recOn; genOf)
+open import Relation.Binary.PropositionalEquality.Core using (cong)
+import Data.Bool.Base
 open import Once.LinCore.CoreOpt.Recognise.LentInversion fmt using (lentRead-inv; lent-case; lent-op; lent-nat)
 
 -- ★ a recognised list sum fold's key
@@ -188,3 +190,31 @@ arm? (ktrω _ _ _  ) = inj₂ λ where (store-key ()); (rec-key ())
 arm? (ktro _ _ _  ) = inj₂ λ where (store-key ()); (rec-key ())
 arm? (ktrc _ _    ) = inj₂ λ where (store-key ()); (rec-key ())
 arm? (ktrf _ _    ) = inj₂ λ where (store-key ()); (rec-key ())
+
+-- ★ (arm 2 B) a store map's key or a tree's free is no recursion's (`NonRec`): the recursion takes neither
+private
+  ∧-l : ∀ {a b} → a Data.Bool.Base.∧ b ≡ true → a ≡ true
+  ∧-l {true}  e = refl
+  ∧-l {false} ()
+
+  gen-store : ∀ {v m} → v ≡ just (store-map m) → genOf v ≡ true → ⊥
+  gen-store refl ()
+
+  store-rec : ∀ {σ : BSig} {κ : Key σ} {m} → verdictOf κ ≡ just (store-map m) → recOn κ ≡ true → ⊥
+  store-rec {κ = kfold _ _ _}    q r = gen-store q (∧-l r)
+  store-rec {κ = kbfold _ _ _ _} q r = gen-store q (∧-l r)
+  store-rec {κ = kbody1 _ _ _} () r
+  store-rec {κ = kbodyω _ _ _} () r
+  store-rec {κ = kobs _ _ _} () r
+  store-rec {κ = kcopy _} () r
+  store-rec {κ = kfree _} () r
+  store-rec {κ = ktr1 _ _ _} () r
+  store-rec {κ = ktrω _ _ _} () r
+  store-rec {κ = ktro _ _ _} () r
+  store-rec {κ = ktrc _ _} () r
+  store-rec {κ = ktrf _ _} () r
+
+nonrec-rec : ∀ {σ : BSig} {κ : Key σ} (ak : ArmKey κ) → NonRec ak → recOn κ ≡ true → ⊥
+nonrec-rec (store-key q) _ r  = store-rec q r
+nonrec-rec (tree-key q)  _ ()
+nonrec-rec (rec-key _)   () r

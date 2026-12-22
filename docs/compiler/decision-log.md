@@ -33305,3 +33305,26 @@ Checks: `make agda` on `Arm.Recursion.Ops` (41 s), `Image.ProgramOps`, `Shape.No
 MAlonzo module list is read from `MAlonzo/Code` alone; `MAlonzo/RTE` made a duplicate module.)
 
 No codegen change; no Spec change.
+
+### D893 — `arm-lands-owed` narrowed off the rec keys' universes; tgb's decisions over D892's report
+
+`Shape.OwedArmLands.by-key` sent a store map's key and a tree's free to `arm-lands-owed`, whatever the program. A
+universe whose arm keys are all rec keys (`Shape.NoArm.RecArms`, decided by `recArms?`) has neither. So `byArm`'s
+`no` branch now decides `recArms?`:
+- `yes`: `by-keyR` refutes the two (`refute`: a `NotArm`, or `Sim.Base.WhichCall.nonrec-rec`, which says a store map's
+  verdict or a tree's free is never `recOn`);
+- `no`: `by-key`, as before.
+
+tgb's decisions over D892's report (`decided-check`, x86-64, all four sizings, with and without `--inline`):
+`noPass yes noArm no recArms yes covered no nodes yes lentRec yes pushCovered yes`, push yes. So for tgb:
+- `ops-kept` is proved (`recArms`, D892);
+- the owned node facts are decided (`nodes`: `node-facts-owed` not taken);
+- `arm-lands-owed` is not taken (this entry);
+- `pass-sim` is proved (`noPass`);
+- the push tables are decided (`push`: `low-push-owed` not taken);
+- `Top.Uncovered` is not taken (`pushCovered`).
+
+The one postulate left on its path is `rec-lent-owed`, the lent fold (L1: `lentRec yes`).
+
+Checks: `make agda` on `Sim.Base.WhichCall` and `Shape.OwedArmLands` (with the cone over `WhichCall`): exit 0.
+No codegen change; no Spec change.
