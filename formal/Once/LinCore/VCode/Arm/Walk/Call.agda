@@ -50,7 +50,7 @@ module WC {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
   open Step {FS} {ℕ} Data.Nat._≟_ ldConst using (Env; Mem; mem; module Mem; set; sets; gets)
   open Machine {FS} {ℕ} Data.Nat._≟_ ldConst fr using (VState; vstate; stepS; stepsS; blockAt; findFn; Susp; susp; ∅; enterM; leaveM)
   open Once.LinCore.VCode.Machine.Leave fmt {FS} ldConst fr using (leaveM-ok)
-  open Once.LinCore.VCode.Arm.Monoid.Loop.L fmt ans bw {FS} U ncty wordOf ldConst fr P using (LSeg; Cells; Freed; module Freed; Kept; step+)
+  open Once.LinCore.VCode.Arm.Monoid.Loop.L fmt ans bw {FS} U ncty wordOf ldConst fr P using (LSeg; Cells; Freed; module Freed; freed-nil; Kept; step+)
   open Once.LinCore.VCode.Arm.Monoid.Function.C fmt ans bw {FS} U ncty wordOf ldConst fr P using (ret-step; call-step; cells-enter)
   open Once.LinCore.VCode.Trace.Residue.VR fmt {FS} ldConst fr P using (Tr; tr-+)
   open Once.LinCore.VCode.Arm.Walk.Loop.WL fmt ans bw {FS} U ncty wordOf ldConst fr P using (WalkW; module Walk; tr-then; steps-then)
@@ -99,6 +99,62 @@ module WC {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
         m′ = proj₁ (proj₂ (proj₂ FR))
         FD : Freed mE m′ is
         FD = proj₁ (proj₂ (proj₂ (proj₂ (proj₂ (proj₂ FR)))))
+        TR = proj₂ (proj₂ (proj₂ (proj₂ (proj₂ (proj₂ FR)))))
+        σR = vstate (fr F) (VFun.blocks F) (ret (acc ∷ [])) e′ m′ stF
+        S1 : stepS P σ₀ ≡ σ₁
+        S1 = call-step frm₀ bl₀ cK st₀ g as (r ∷ []) e₀ m₀ fF eg hm
+        R1 : stepsS P N₁ σ₁ ≡ σR
+        R1 = trans (cong (λ cd → stepsS P N₁ (vstate (fr F) (VFun.blocks F) cd eP mE stF)) eF) (proj₁ (proj₂ (proj₂ (proj₂ FR))))
+        fsm : AllocState.frame-slots (Mem.alloc m′) ≡ fr F
+        fsm = cong AllocState.frame-slots (Freed.f-al FD)
+        mkm : FlatMachine.by-call {FS} (AllocState.marks (Mem.alloc m′)) ≡ true
+        mkm = cong (λ a → FlatMachine.by-call {FS} (AllocState.marks a)) (Freed.f-al FD)
+        mF = mem (Mem.loc m′) (FlatMachine.leave-frame {FS} (Mem.alloc m′))
+        RT : stepS P σR ≡ vstate frm₀ bl₀ cK (set e₀ r (aw w)) mF st₀
+        RT = trans (ret-step (fr F) (VFun.blocks F) acc e′ m′ frm₀ bl₀ e₀ cK (r ∷ []) st₀ (proj₁ (proj₂ (proj₂ (proj₂ (proj₂ FR))))) (Freed.f-hlt FD))
+                   (cong (λ q → vstate frm₀ bl₀ cK (set e₀ r (aw w)) q st₀) (leaveM-ok (fr F) m′ mkm fsm))
+
+  -- ★★ THE LENT WALK'S CALL: as the owned one's, nothing freed
+  module CallB (F : VFun ℕ) (g : CanonicalName) (xN acc f l : ℕ) (stepC : List (VIns ℕ))
+               (dxl : ¬ xN ≡ l) (dax : ¬ acc ≡ xN) (dal : ¬ acc ≡ l) (dfx : ¬ f ≡ xN) (dfl : ¬ f ≡ l) (daf : ¬ acc ≡ f)
+               {Sem Acc : Set} (hw : Sem → W) (aw : Acc → W) (StepR : Sem → Acc → Acc → Set)
+               (Inv : Mem → Set) (inv-kept : ∀ {m m′} → Kept m m′ → Inv m → Inv m′)
+               (stepH : ∀ st → Walk.StepH (fr F) (VFun.blocks F) st xN acc f l stepC dxl dax dal dfx dfl hw aw StepR Inv inv-kept)
+               (fF : findFn P (e-fn g) ≡ just F)
+               (eF : VFun.entry F ≡ brt xN 1 [] 0 [])
+               (b0 : blockAt (VFun.blocks F) 0 ≡ just (vblock [] (seqI stepC (vld f xN cellLink ⨾ vmov xN f ⨾ brt xN 1 [] 0 []))))
+               (b1 : blockAt (VFun.blocks F) 1 ≡ just (vblock [] (ret (acc ∷ [])))) where
+
+    callRunB : ∀ frm₀ bl₀ cK st₀ (e₀ : Env) m₀ as r ws xs is {h w xw}
+             → gets e₀ as ≡ just ws → sets ∅ (VFun.params F) ws xN ≡ just xw → sets ∅ (VFun.params F) ws acc ≡ just (aw h)
+             → WalkW StepR xs h w → LSeg (LocState.heapMem (Mem.loc m₀)) xw (map hw xs) is
+             → LocState.halted (Mem.loc m₀) ≡ false → Inv (enterM (fr F) m₀)
+             → Σ ℕ λ N → Σ Mem λ m′ → stepsS P N (vstate frm₀ bl₀ (vcall g as (r ∷ []) ⨾ cK) e₀ m₀ st₀)
+                 ≡ vstate frm₀ bl₀ cK (set e₀ r (aw w)) m′ st₀
+                 × Freed m₀ m′ []
+                 × Tr N (vstate frm₀ bl₀ (vcall g as (r ∷ []) ⨾ cK) e₀ m₀ st₀)
+    callRunB frm₀ bl₀ cK st₀ e₀ m₀ as r ws xs is {h} {w} {xw} eg ex ea ww sg hm iv =
+      suc (N₁ + 1) , mF
+      , step+ (N₁ + 1) σ₀ σ₁ S1 (steps-then N₁ 1 σ₁ σR _ R1 (step+ 0 σR _ RT refl))
+      , record { f-miss = Freed.f-miss FD ; f-hit = Freed.f-hit FD ; f-M = Freed.f-M FD
+               ; f-al = cong (FlatMachine.leave-frame {FS}) (Freed.f-al FD) ; f-M-miss = Freed.f-M-miss FD
+               ; f-hlt = Freed.f-hlt FD ; f-log = Freed.f-log FD }
+      , tr-then S1 (λ _ → tt) (tr-+ (subst (λ cd → Tr N₁ (vstate (fr F) (VFun.blocks F) cd eP mE stF)) (sym eF) TR)
+          (subst (Tr 1) (sym R1) (tr-then RT (λ _ → tt) (λ _ ()))))
+      where
+        stF = susp frm₀ bl₀ e₀ cK (r ∷ []) ∷ st₀
+        eP = sets ∅ (VFun.params F) ws
+        mE = enterM (fr F) m₀
+        σ₀ = vstate frm₀ bl₀ (vcall g as (r ∷ []) ⨾ cK) e₀ m₀ st₀
+        σ₁ = vstate (fr F) (VFun.blocks F) (VFun.entry F) eP mE stF
+        open Walk (fr F) (VFun.blocks F) stF xN acc f l stepC dxl dax dal dfx dfl hw aw StepR Inv inv-kept using (module Lent)
+        open Lent (stepH stF) daf b0 b1 using (fnRunB)
+        FR = fnRunB xs is eP mE {xw} ww ex ea sg hm iv
+        N₁ = proj₁ FR
+        e′ = proj₁ (proj₂ FR)
+        m′ = proj₁ (proj₂ (proj₂ FR))
+        FD : Freed mE m′ []
+        FD = freed-nil (proj₁ (proj₂ (proj₂ (proj₂ (proj₂ (proj₂ FR))))))
         TR = proj₂ (proj₂ (proj₂ (proj₂ (proj₂ (proj₂ FR)))))
         σR = vstate (fr F) (VFun.blocks F) (ret (acc ∷ [])) e′ m′ stF
         S1 : stepS P σ₀ ≡ σ₁
