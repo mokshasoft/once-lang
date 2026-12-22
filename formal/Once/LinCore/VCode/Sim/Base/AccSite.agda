@@ -87,7 +87,7 @@ module SA {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
          × FrameKeep σ σ′
          × Tr N σ
 
-  -- ★ what a site owes, at its fold (owned or lent) with an entry
+  -- ★ what a site owes, at its fold (owned or lent) with an entry: the machine's call ends at the core's run's value
   record SiteOwed {Γ′} (ds′ : Defs Γ′) {F E E′ I g B R} (pa : SrcPath) (h : Hold F E E′ I)
                   (alg : Tm Γ′ (algE h) (LF∙ (algF h) (Fn many g B R)) (Fn many g B R)) : Set where
     field
@@ -97,7 +97,7 @@ module SA {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
                  {os : Stk S} {n σ hh}
              → (V : VRelated (compᴵ ds′ (site pa h alg) c) r (es ∥ mpair v a ∷ˢ os) n σ)
              → InvH (es ∥ (mpair v a ∷ˢ os)) r n hh → Inj (VRelated.v-θ V) hh → CIn (compᴵ ds′ (site pa h alg) c)
-             → (wo : WalkOut ds′ pa h alg (see es) v a n) → WalkCall V c r es os (WalkOut.w wo)
+             → WalkCall V c r es os (WalkOut.w (o-run (see es) v a n))
 
   -- ★ every key with an entry owes it (`Shape.OwedAccLands`: proved per program, or owed)
   record Owes : Set₁ where
@@ -123,7 +123,7 @@ module SA {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
             → Land st σ k₀
   land-walk {h = owns} {σ = σ} {k₀ = k₀} {t = t} O st inv C (base V (_ , _ , _ , _ , _ , hfc) inj hfr fok) =
     case walk-step V (InvI.i-h inv) (inj (InvI.i-h inv)) C (hf-nh hfc) st (SiteOwed.o-c0 O) (SiteOwed.o-run O _ _ _ _)
-                   (SiteOwed.o-call O V (InvI.i-h inv) (inj (InvI.i-h inv)) C (SiteOwed.o-run O _ _ _ _)) of λ where
+                   (SiteOwed.o-call O V (InvI.i-h inv) (inj (InvI.i-h inv)) C) of λ where
       S → land (RecStep.N S) (loops (RecStep.rest S) + 0) (RecStep.rest S) (RecStep.nio S)
                (base (RecStep.base S) hfc (RecStep.inj′ S) hfr (frame-keep {σ = σ} {τ = stepsS Pv (RecStep.N S) σ} (RecStep.keep S) fok)) refl
                (trans (RecStep.log S) (sym (trans (cong (λ z → LocState.ev-log (locOf {FS} ldConst fr σ) ++ map ioEvent z) (RecStep.iot S)) (++-identityʳ _))))
@@ -131,7 +131,7 @@ module SA {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
                (RecStep.tr S)
   land-walk {h = borrows p} {σ = σ} {k₀ = k₀} {t = t} O st inv C (base V (_ , _ , _ , _ , _ , hfc) inj hfr fok) =
     case walk-step V (InvI.i-h inv) (inj (InvI.i-h inv)) C (hf-nh hfc) st (SiteOwed.o-c0 O) (SiteOwed.o-run O _ _ _ _)
-                   (SiteOwed.o-call O V (InvI.i-h inv) (inj (InvI.i-h inv)) C (SiteOwed.o-run O _ _ _ _)) of λ where
+                   (SiteOwed.o-call O V (InvI.i-h inv) (inj (InvI.i-h inv)) C) of λ where
       S → land (RecStep.N S) (loops (RecStep.rest S) + 0) (RecStep.rest S) (RecStep.nio S)
                (base (RecStep.base S) hfc (RecStep.inj′ S) hfr (frame-keep {σ = σ} {τ = stepsS Pv (RecStep.N S) σ} (RecStep.keep S) fok)) refl
                (trans (RecStep.log S) (sym (trans (cong (λ z → LocState.ev-log (locOf {FS} ldConst fr σ) ++ map ioEvent z) (RecStep.iot S)) (++-identityʳ _))))

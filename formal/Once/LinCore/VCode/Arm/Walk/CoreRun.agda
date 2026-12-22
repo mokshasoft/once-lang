@@ -46,7 +46,7 @@ open import Once.LinCore.CoreOpt.NormaliseSound fmt ans bw using (Asg; asg; modu
   module Out; Apps; no-apps; normal-soundA; normal-sound; nio-++)
 open import Once.LinCore.Core.Values fmt bw using (MV; mone; mpair; minl; minr; mbase; mmu; mfn; cω; cωᶜ; Trace)
 open import Once.LinCore.Events.Semantics fmt ans bw using (Run; RB; b-ret; b-next; b-call; returns; gives; go-on; fm-gives;
-  er; ios; ios-late; late; sound; r-cata; m-id; m-b; m-one; m-inl; m-inr; m-pair; r-evω; r-evωᶜ; r-bev; r-bevᶜ; r-∘; r-⊗; r-id)
+  er; ios; ios-late; late; sound; r-cata; m-id; m-b; m-one; m-inl; m-inr; m-pair; r-bcata; b-id; b-b; b-one; b-inl; b-inr; b-pair; r-evω; r-evωᶜ; r-bev; r-bevᶜ; r-∘; r-⊗; r-id)
 open import Once.LinCore.Events.Total fmt ans bw using (_~_; ~one; ~pair; ~inl; ~inr; ~base; ~mu; ~ct; ~fn; ~-refl; ~-trans)
 open import Once.LinCore.Image.PlainRuns fmt ans bw using (Plain)
 open import Once.LinCore.Events.Spends fmt ans bw using (rounds)
@@ -244,36 +244,19 @@ appsW {b = b} {g = g} {ft = ft} ss calls = record { app-evω = ev ; app-bev = bv
       in out (COut.run c) (m-app (inj₂ (refl , kid p)) ma (ret-bev (COut.run c) (COut.nio c))) (COut.nio c) (COut.pl c) (COut.r0 c)
 
 ------------------------------------------------------------------------
--- 5. ★★ The walk's fold, by structural induction on the list
+-- 5. The closures' calls
 ------------------------------------------------------------------------
 
-module Induction {Γ} (ds : Defs Γ) {E b₁ b g} (pa : SrcPath)
-                 (alg : Tm Γ E (LF∙ (LIST b₁) (Fn many g (Bt b) (Bt b))) (Fn many g (Bt b) (Bt b)))
-                 {fz zl fc cl bx : SV}
-                 (nilA  : normal ds alg (envOf E) (sv-inl sv-unit) ≡ just fz)
-                 (nilL  : callL fz (sv-var 2) ≡ just zl)
-                 (nilO  : callSV fz (sv-var 2) ≡ just (sv-var 2))
-                 (consA : normal ds alg (envOf E) (sv-inr (sv-pair (sv-var 0) (sv-var 1))) ≡ just fc)
-                 (consL : callL fc (sv-var 2) ≡ just cl)
-                 (consO : callSV fc (sv-var 2) ≡ just (sv-app 1 bx))
-                 (wy : wordy (1 ∷ []) bx ≡ true)
-                 (e : MV E) where
+-- the closures' calls, as the reader read them (`applied`'s): nil's the identity, a node's the step then its tail's
+module Closures {Γ} (ds : Defs Γ) {b₁ b : Base} {g : Gr} {fz zl fc cl bx : SV}
+                (nilL  : callL fz (sv-var 2) ≡ just zl)
+                (nilO  : callSV fz (sv-var 2) ≡ just (sv-var 2))
+                (consL : callL fc (sv-var 2) ≡ just cl)
+                (consO : callSV fc (sv-var 2) ≡ just (sv-app 1 bx))
+                (wy : wordy (1 ∷ []) bx ≡ true) where
 
   Clo : Set
   Clo = MV (Fn many g (Bt b) (Bt b))
-
-  -- the list's fold: each layer's closure, its calls the walk's over the list's words
-  record FOut (v : MV (μt (LIST b₁))) (n : ℕ) : Set where
-    constructor fout
-    field
-      {w}   : Clo
-      {n′}  : ℕ
-      {t}   : Trace
-      run   : Run ds (lcata (LIST b₁) {at = pa} owns alg) e v n (gives w n′) t
-      nio   : ios t ≡ []
-      pl    : Plain run
-      r0    : rounds run ≡ 0
-      calls : Calls bx {b₁} {b} g (elems v) w
 
   -- nil's call returns the accumulator
   nilW : ∀ {h} {w : MV (Bt b)} → Mt (σS ((2 , (b , h)) ∷ [])) (sv-var 2) (Bt b) w → WalkR bx {b₁} [] h (er w)
@@ -325,6 +308,37 @@ module Induction {Γ} (ds : Defs Γ) {E b₁ b g} (pa : SrcPath)
                 l = consEv calls m p h {ds′ = ds} mone 0
             in cout (Out.run o) (Out.nio o) (Out.pl o) (Out.r0 o) (lentW (COut.run l) (COut.nio l) (COut.q l) (Out.run o) (Out.nio o))
 
+------------------------------------------------------------------------
+-- 6. ★★ The walk's fold, owned, by structural induction on the list
+------------------------------------------------------------------------
+
+module Induction {Γ} (ds : Defs Γ) {E b₁ b g} (pa : SrcPath)
+                 (alg : Tm Γ E (LF∙ (LIST b₁) (Fn many g (Bt b) (Bt b))) (Fn many g (Bt b) (Bt b)))
+                 {fz zl fc cl bx : SV}
+                 (nilA  : normal ds alg (envOf E) (sv-inl sv-unit) ≡ just fz)
+                 (nilL  : callL fz (sv-var 2) ≡ just zl)
+                 (nilO  : callSV fz (sv-var 2) ≡ just (sv-var 2))
+                 (consA : normal ds alg (envOf E) (sv-inr (sv-pair (sv-var 0) (sv-var 1))) ≡ just fc)
+                 (consL : callL fc (sv-var 2) ≡ just cl)
+                 (consO : callSV fc (sv-var 2) ≡ just (sv-app 1 bx))
+                 (wy : wordy (1 ∷ []) bx ≡ true)
+                 (e : MV E) where
+
+  open Closures ds {b₁} {b} {g} {fz} {zl} {fc} {cl} {bx} nilL nilO consL consO wy
+
+  -- the list's fold: each layer's closure, its calls the walk's over the list's words
+  record FOut (v : MV (μt (LIST b₁))) (n : ℕ) : Set where
+    constructor fout
+    field
+      {w}   : Clo
+      {n′}  : ℕ
+      {t}   : Trace
+      run   : Run ds (lcata (LIST b₁) {at = pa} owns alg) e v n (gives w n′) t
+      nio   : ios t ≡ []
+      pl    : Plain run
+      r0    : rounds run ≡ 0
+      calls : Calls bx {b₁} {b} g (elems v) w
+
   -- ★★ the fold runs on any list, each layer's closure the walk's
   foldW : ∀ (v : MV (μt (LIST b₁))) n → FOut v n
   foldW (mmu i (minl mone)) n =
@@ -356,3 +370,63 @@ module Induction {Γ} (ds : Defs Γ) {E b₁ b g} (pa : SrcPath)
                   (nio-++ (FOut.t r ++ []) (COut.t c) (nio-++ (FOut.t r) [] (FOut.nio r) refl) (COut.nio c))
                   ((FOut.pl r , tt) , COut.pl c) (cong₂ _+_ (cong₂ _+_ (FOut.r0 r) refl) (COut.r0 c)))
             (COut.q c)
+
+------------------------------------------------------------------------
+-- 7. ★★ The walk's fold, lent: as `Induction`'s, the node read where it lies beside the environment (`r-bcata`), the
+-- tail folded lent, nothing freed
+------------------------------------------------------------------------
+
+module InductionB {Γ} (ds : Defs Γ) {E b₁ b g} (pa : SrcPath) {p : lentOn ≡ true}
+                  (alg : Tm Γ (LF∙ (LIST b₁) (μt (LIST b₁)) ⊗t E) (LF∙ (shapeF (LIST b₁)) (Fn many g (Bt b) (Bt b))) (Fn many g (Bt b) (Bt b)))
+                  {fz zl fc cl bx : SV}
+                  (nilA  : normal ds alg (envOf (LF∙ (LIST b₁) (μt (LIST b₁)) ⊗t E)) (sv-inl sv-unit) ≡ just fz)
+                  (nilL  : callL fz (sv-var 2) ≡ just zl)
+                  (nilO  : callSV fz (sv-var 2) ≡ just (sv-var 2))
+                  (consA : normal ds alg (envOf (LF∙ (LIST b₁) (μt (LIST b₁)) ⊗t E)) (sv-inr (sv-pair (sv-var 0) (sv-var 1))) ≡ just fc)
+                  (consL : callL fc (sv-var 2) ≡ just cl)
+                  (consO : callSV fc (sv-var 2) ≡ just (sv-app 1 bx))
+                  (wy : wordy (1 ∷ []) bx ≡ true)
+                  (e : MV E) where
+
+  open Closures ds {b₁} {b} {g} {fz} {zl} {fc} {cl} {bx} nilL nilO consL consO wy
+
+  record FOutB (v : MV (μt (LIST b₁))) (n : ℕ) : Set where
+    constructor foutB
+    field
+      {w}   : Clo
+      {n′}  : ℕ
+      {t}   : Trace
+      run   : Run ds (lcata (LIST b₁) {at = pa} (borrows p) alg) (mpair v e) mone n (gives w n′) t
+      nio   : ios t ≡ []
+      pl    : Plain run
+      r0    : rounds run ≡ 0
+      calls : Calls bx {b₁} {b} g (elems v) w
+
+  -- ★★ the lent fold runs on any list, each layer's closure the walk's
+  foldB : ∀ (v : MV (μt (LIST b₁))) n → FOutB v n
+  foldB (mmu i (minl mone)) n =
+    let o = normal-sound {σS []} (noS []) alg n nilA (env-mt (mpair (minl mone) e)) (m-inl m-unit)
+    in foutB (r-bcata (b-inl (fm-gives b-one)) (go-on (Out.run o))) (Out.nio o) (tt , Out.pl o) (Out.r0 o) (nilCalls (Out.mt o))
+  foldB (mmu i (minr (mpair (mbase x) tl))) n =
+    let r = foldB tl n
+        o = normal-soundA (appsW ((0 , (b₁ , x)) ∷ []) (FOutB.calls r)) alg (FOutB.n′ r) consA (env-mt (mpair (minr (mpair (mbase x) tl)) e))
+              (m-inr (m-pair (m-var (inj₁ (0 , (b₁ , x) , here refl , refl))) (m-var (inj₂ (refl , kid (~-refl (FOutB.w r)))))))
+    in foutB (r-bcata (b-inr (fm-gives (b-pair b-b (go-on (fm-gives (b-id (FOutB.run r))))))) (go-on (Out.run o)))
+             (nio-++ (FOutB.t r) (Out.t o) (FOutB.nio r) (Out.nio o)) ((tt , FOutB.pl r) , Out.pl o) (cong₂ _+_ (FOutB.r0 r) (Out.r0 o))
+             (consCalls (FOutB.calls r) (Out.mt o))
+
+  -- ★★ the lent site's run: the lent fold, then the list's closure called owned on the accumulator
+  record SiteOutB (v : MV (μt (LIST b₁))) (h : ⟦ b ⟧b) (n : ℕ) : Set where
+    constructor soutB
+    field
+      wo : WalkOut ds pa (borrows p) alg (mpair v e) mone (mbase h) n
+      wr : WalkR bx {b₁} (elems v) h (er (WalkOut.w wo))
+
+  siteRunB : ∀ v h n → SiteOutB v h n
+  siteRunB v h n =
+    let r = foldB v n
+        c = proj₁ (FOutB.calls r (~-refl (FOutB.w r)) h) (mpair v e) (FOutB.n′ r)
+    in soutB (wout (r-∘ (r-⊗ (FOutB.run r) (go-on (fm-gives r-id))) (go-on (COut.run c)))
+                   (nio-++ (FOutB.t r ++ []) (COut.t c) (nio-++ (FOutB.t r) [] (FOutB.nio r) refl) (COut.nio c))
+                   ((FOutB.pl r , tt) , COut.pl c) (cong₂ _+_ (cong₂ _+_ (FOutB.r0 r) refl) (COut.r0 c)))
+             (COut.q c)
