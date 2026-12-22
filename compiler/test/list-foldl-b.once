@@ -1,0 +1,36 @@
+-- SPDX-License-Identifier: AGPL-3.0-or-later
+-- Copyright (C) 2025-2026 Jonas Claesson
+
+-- Plan 0.159 arm 3 (foldl), B's program: the arm's fold and no other loop (as tree-general-b). The list is grown in
+-- the unfold's state, one cell a round (no fold builds it); folded lent, then consumed by the same fold. The fold is
+-- a LEFT fold written as a cata into a function type, acc ↦ (acc * acc + a) % 1009 front to back.
+-- Expected: exit 80
+
+import I.Linux.Syscalls as S
+
+flNil : Unit -> Int -> Int
+flNil _ acc = acc
+
+flCons : Int * (Int -> Int) -> Int -> Int
+flCons p acc = snd p ((acc * acc + fst p) % 1009)
+
+foldlL : Mu (K Unit + K Int * Id) -> Int -> Int
+foldlL = cata (case flNil flCons)
+
+both : Mu (K Unit + K Int * Id) -> Int
+both xs = foldlL xs 0 + 7 * foldlL xs 0
+
+stop : Int * Mu (K Unit + K Int * Id) -> Unit -> Int + Void
+stop p _ = inl (both (snd p) % 256)
+
+next : Int * Mu (K Unit + K Int * Id) -> Unit -> Void + Int * Mu (K Unit + K Int * Id)
+next p _ = inr (fst p + 1, In (inr (fst p, snd p)))
+
+step : Int * Mu (K Unit + K Int * Id) -> Int + Int * Mu (K Unit + K Int * Id)
+step p = case (next p) (stop p) (fst p == 13)
+
+build : Eff (Int * Mu (K Unit + K Int * Id)) Int
+build = ana step
+
+main : Eff Unit Void
+main = exit@S . (build . (\_ -> (1, In (inl unit))))
