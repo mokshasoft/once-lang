@@ -2377,11 +2377,12 @@ module Lowering (U : Univ)
     -- a list, owned: the first cell `f` and the last so far `l` kept, the list spliced onto the free list whole at the
     -- end (`vfreec`, the hand's `SPLICE2`, as `forward-monoid`'s loop); lent: the walk alone
     listOwn listLent : CanonicalName → List ℕ → List (VIns ℕ) × ℕ → VFun ℕ
+    -- (the first and the last cell named before the step's names: the step keeps every name below its own)
     listOwn a ps q =
-      let f = proj₂ q ; l = suc f
+      let f = suc acc ; l = 2 + acc
       in mkFun (e-fn a) (ps ++ acc ∷ [])
            (brt x 3 [] 0 []
-           , st (suc l) (Data.List.map (vblock [])
+           , st (proj₂ q) (Data.List.map (vblock [])
                ( (vmov f x ⨾ jmp 1 [])
                ∷ seqI (proj₁ q) (vmov l x ⨾ vld x x (cellOff wC (Accum.second ac)) ⨾ brt x 2 [] 1 [])
                ∷ (vfreec f l wC ⨾ jmp 3 [])
@@ -2398,7 +2399,7 @@ module Lowering (U : Univ)
      where
      -- a list: nothing waits (bench/cata/hand/list-foldl.s, list-rev.s)
      by : Maybe (ℕ × Maybe Step) → Maybe (VFun ℕ)
-     by nothing = step (Accum.between ac) (suc acc) Data.Maybe.>>= λ q → just (if own then listOwn a ps q else listLent a ps q)
+     by nothing = step (Accum.between ac) (3 + acc) Data.Maybe.>>= λ q → just (if own then listOwn a ps q else listLent a ps q)
      -- a tree: the nodes still to visit pushed (bench/cata/hand/tree-flatten.s at CHAIN)
      by (just (first , before)) =
       stepM before (suc acc) Data.Maybe.>>= λ b →
