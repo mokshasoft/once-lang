@@ -33385,3 +33385,40 @@ the entry the names agree: the environment at `0…wE-1`, the tree at `wE`.
 
 Checks: `make agda` on `Arm.Recursion.CallB` and on `Shape.OwedArmLands` with its cone (728 s): exit 0. No codegen
 change; no Spec change.
+
+### D896 — L1, R4b lent: the fold function's run, generic in the mode; `fn-runB-owed` proved
+
+**`Arm.Recursion.FoldFun.FF.Gen fG ansW own`** is the fold function's run (`GRun`, `ZRun`, `Run.fnRun`), generic in:
+- the mode `own`. The run frees `frees θ v` = the tree's cells owned, `[]` lent. Their marks (`CellsO`) are a premise
+  only owned. `if-same`/`if-map` carry the two cases;
+- the answer word `ansW`: R3's run's value, owned `rec-run`, lent `rec-runB`;
+- the arguments' order `argOf`, with the fact that the tree's word lands at `wE` (`exOf`). Owned: `argO`/`exO`
+  (`upTo wE ++ wE ∷ []`). Lent: `argL`/`exL` (`wE ∷ upTo wE`, from `sets-miss` over `all-upTo`).
+
+The owned names (`ansW`, `GRun`, `ZRun`, `Run`) are `Gen … true` at `argO`, so their users are unchanged. `Frame` (enter
+and leave) moves to `FF`'s top level; it never read the algebra (`NodeRun` opens `FFM.Frame Fn`).
+
+**`Arm.Recursion.Form.FM.ShapeG own wE ps`** is the wrapper's shape, generic in the mode, the environment's width
+and the parameters. `shapeG` reads it from `recForm own j wE ps`. `Shape`/`shape` are its owned instance
+(`module Shape = ShapeG`, so `Shape.zr` etc. stay). New `block-recB`: a lent fold block's function is the lent
+recursion's wrapper (`lentArmOr` at `general`).
+**`Sim.Owed.Function`**: `find-recB`, `find-moreB`, the lent `find-rec`/`find-more`.
+
+**`Shape.OwedArmLands`**: `fn-runB` proves `RCB.FnRunB` from `FF0.Gen.Run.fnRun … false`, the shape
+`FMU.shapeG false (wsz E) (wsz E ∷ upTo (wsz E))` (`gate-ofB`) and `find-recB`. The postulate `fn-runB-owed` is gone.
+Owed instead, all narrower:
+- `g-runB-owed`: the lent node function's run (`FF0.Gen.GRun … false (nameR j)`);
+- `z-runB-owed`: nil's code lent (`FF0.Gen.ZRun … false`);
+- `fn-lowB-owed`: where the lent recursion gives no code (off tgb's path: its `recForm false` gives code).
+
+The lent answer is `ansB` (R3's lent run's word).
+
+Next:
+- `z-runB` from `NilRun` made generic in the answer (with `CoreRun.nil-mtB` from `foldB`'s nil case);
+- `NodeRun` generic as `FoldFun`;
+- the body (`Body2*`) over one interface for the fold's node equations (`NodeVal`: `node-mt`, `kidsN`, `ls-in`).
+  `Induction.fold` and `InductionB.foldB` both meet it: `shapeF G ≡ G` at a flat layer (`flat-shape`), so the lent
+  layer's symbols are the owned ones.
+
+Checks: `make agda` on `Arm.Recursion.FoldFun`, `Arm.Recursion.Form`, `Sim.Owed.Function`, and `Shape.OwedArmLands`
+with its cone (535 s): all exit 0. No codegen change; no Spec change.

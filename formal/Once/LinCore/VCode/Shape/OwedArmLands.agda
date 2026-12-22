@@ -29,7 +29,7 @@ open import Relation.Binary.PropositionalEquality.Core using (_≡_)
 open import Once.IR.Semantics.Trace using (Interp)
 open import Once.LinCore.Core.FlatTypes using (Base; int)
 open import Once.CCC.FrameSemantics using (FrameSemantics; fs-numerics; fs-ffi)
-open import Once.CCC.Machine.SMCore using (LocState; Registers; AbstractTrace; RegOps)
+open import Once.CCC.Machine.SMCore using (LocState; Registers; AbstractTrace; RegOps; StoredValue)
 open import Once.CCC.Machine.Flat using (module FlatMachine)
 
 module Once.LinCore.VCode.Shape.OwedArmLands (Mach : FrameSemantics) (bw : Base → ℕ) where
@@ -53,7 +53,7 @@ open import Once.LinCore.VCode.Compile.Lower (fs-numerics Mach) bw using (recOn;
 open import Once.LinCore.VCode.Sim.Base.WhichCall (fs-numerics Mach) (fs-ffi Mach) bw using (ArmKey; store-key; tree-key; rec-key; NonRec; nonrec-rec)
 open import Once.LinCore.VCode.Arm.Recursion.Step (fs-numerics Mach) (fs-ffi Mach) bw using (RecOut; module RecOut; RecOutW; module RecOutW)
 open import Once.LinCore.VCode.Arm.Recursion.Words (fs-numerics Mach) (fs-ffi Mach) bw using (rec-words; rec-of; rec-wordsB; rec-ofB)
-open import Once.LinCore.VCode.Arm.Recursion.CoreRun (fs-numerics Mach) (fs-ffi Mach) bw using (rec-run; runB-at; rec-inv; RecInv; rinv; layered; w-bt; Flat)
+open import Once.LinCore.VCode.Arm.Recursion.CoreRun (fs-numerics Mach) (fs-ffi Mach) bw using (rec-run; runB-at; rec-runB; rec-inv; RecInv; rinv; layered; w-bt; Flat)
 import Once.LinCore.VCode.Arm.Recursion.Call
 import Once.LinCore.VCode.Arm.Recursion.CallB
 open import Once.LinCore.Image.Pointwise (fs-numerics Mach) (fs-ffi Mach) bw using (pw-see)
@@ -134,6 +134,20 @@ module Lands {Γ} (ds : Defs Γ) (f : LTm Γ One One) (k : ℕ) (ro : RegOps) (�
     module RC = Once.LinCore.VCode.Arm.Recursion.Call.RC (fs-numerics Mach) (fs-ffi Mach) bw {Mach} ds f ldConst (Once.LinCore.VCode.Apex.Instance.I.fr Mach bw ds f k ro entry-frame entry-regs image) wordOf (Once.LinCore.VCode.Apex.Instance.I.Pv Mach bw ds f k ro entry-frame entry-regs image)
     module RCB = Once.LinCore.VCode.Arm.Recursion.CallB.RCB (fs-numerics Mach) (fs-ffi Mach) bw {Mach} ds f ldConst (Once.LinCore.VCode.Apex.Instance.I.fr Mach bw ds f k ro entry-frame entry-regs image) wordOf (Once.LinCore.VCode.Apex.Instance.I.Pv Mach bw ds f k ro entry-frame entry-regs image)
 
+  private
+    gate-ofB : ∀ {Γ′} {ds′ : Defs Γ′} {F E A} {pa : SrcPath} {p : lentOn ≡ true} {alg : Tm Γ′ (LF∙ F (μt F) ⊗t E) (LF∙ (shapeF F) A) A}
+             → recOn (kbfold {at = pa} ds′ F p alg) ≡ true → recGate ds′ F alg ≡ true
+    gate-ofB {ds′ = ds′} {F} {pa = pa} {p} {alg} e = ∧₂ (genOf (verdictOf (kbfold {at = pa} ds′ F p alg))) e
+      where ∧₂ : ∀ a {b} → a Data.Bool.Base.∧ b ≡ true → b ≡ true
+            ∧₂ true  q = q
+            ∧₂ false ()
+
+    -- (L1) the lent fold's answer word: R3's lent run's (`CoreRun.rec-runB`)
+    ansB : ∀ {Γ′} (ds′ : Defs Γ′) {G E} (pa : SrcPath) {p : lentOn ≡ true}
+             (alg : Tm Γ′ (LF∙ (Kone ⊕f G) (μt (Kone ⊕f G)) ⊗t E) (LF∙ (shapeF (Kone ⊕f G)) (Bt int)) (Bt int))
+         → RecInv ds′ (Kone ⊕f G) alg → MV E → MV (μt (Kone ⊕f G)) → ℕ → StoredValue Mach
+    ansB ds′ pa {p} alg I e v n = wordOf {int} (er (RecOutW.w (rec-runB ds′ pa {p} alg I e v n)))
+
   -- ★★ what the loops not yet proved owe: a call of an arm key other than the recursion's lands
   postulate
     arm-lands-owed : ∀ {σ′ : BSig} {Es S U′} {κ : Key σ′} {kc : Codeᴵ (top σ′ ⊳ Es ∣ cod σ′ ∷ S) U′} {r : Ret U′ VR.T₀}
@@ -176,11 +190,24 @@ module Lands {Γ} (ds : Defs Γ) (f : LTm Γ One One) (k : ℕ) (ro : RegOps) (�
                 → (p : (bsig (just E) (μt (Kone ⊕f G)) (Bt int) , kfold {at = pa} ds′ (Kone ⊕f G) alg) ∈ allK U)
                 → recForm true (idx p) (wsz E) (upTo (wsz E) ++ wsz E ∷ []) ds′ (Kone ⊕f G) (Bt int) alg ≡ nothing
                 → RC.FnRun ds′ fG pa alg I (nameOf (idx p))
-    -- (L1, R4b lent) the lent fold function's run, where the answer is an `Int` and the layer flat
-    fn-runB-owed : ∀ {Γ′} {ds′ : Defs Γ′} {G E} {pa : SrcPath} {p : lentOn ≡ true}
+    -- (L1, R4c lent) the lent node function's run, where the lent recursion gives code
+    g-runB-owed : ∀ {Γ′} {ds′ : Defs Γ′} {G E} {pa : SrcPath} {p : lentOn ≡ true}
+                    {alg : Tm Γ′ (LF∙ (Kone ⊕f G) (μt (Kone ⊕f G)) ⊗t E) (LF∙ (shapeF (Kone ⊕f G)) (Bt int)) (Bt int)}
+                → recOn (kbfold {at = pa} ds′ (Kone ⊕f G) p alg) ≡ true → (fG : Flat G) (I : RecInv ds′ (Kone ⊕f G) alg)
+                → (j : ℕ) → ∀ {fs} → recForm false j (wsz E) (wsz E ∷ upTo (wsz E)) ds′ (Kone ⊕f G) (Bt int) alg ≡ just fs
+                → FF0.Gen.GRun fG (ansB ds′ pa {p} alg I) false (nameR j)
+    -- (L1, R4d lent) nil's code, lent
+    z-runB-owed : ∀ {Γ′} {ds′ : Defs Γ′} {G E} {pa : SrcPath} {p : lentOn ≡ true}
+                    {alg : Tm Γ′ (LF∙ (Kone ⊕f G) (μt (Kone ⊕f G)) ⊗t E) (LF∙ (shapeF (Kone ⊕f G)) (Bt int)) (Bt int)}
+                → (fG : Flat G) (I : RecInv ds′ (Kone ⊕f G) alg) (j : ℕ) → ∀ {fs}
+                → (S : FMU.ShapeG false (wsz E) (wsz E ∷ upTo (wsz E)) ds′ (Kone ⊕f G) alg j fs)
+                → FF0.Gen.ZRun fG (ansB ds′ pa {p} alg I) false (FMU.Shape.zc S) (FMU.Shape.zr S)
+    -- where the lent recursion gives no code (its block the lowering's own)
+    fn-lowB-owed : ∀ {Γ′} {ds′ : Defs Γ′} {G E} {pa : SrcPath} {p : lentOn ≡ true}
                      {alg : Tm Γ′ (LF∙ (Kone ⊕f G) (μt (Kone ⊕f G)) ⊗t E) (LF∙ (shapeF (Kone ⊕f G)) (Bt int)) (Bt int)}
                  → recOn (kbfold {at = pa} ds′ (Kone ⊕f G) p alg) ≡ true → (fG : Flat G) (I : RecInv ds′ (Kone ⊕f G) alg)
                  → (q : (bsig (just (μt (Kone ⊕f G) ⊗t E)) One (Bt int) , kbfold {at = pa} ds′ (Kone ⊕f G) p alg) ∈ allK U)
+                 → recForm false (idx q) (wsz E) (wsz E ∷ upTo (wsz E)) ds′ (Kone ⊕f G) (Bt int) alg ≡ nothing
                  → RCB.FnRunB ds′ fG pa {p} alg I (nameOf (idx q))
     -- (L1) the lent fold's call on the machine at any other answer or layer: its function's run, at R3's run
     -- (`CoreRun.rec-runB`)
@@ -386,6 +413,49 @@ module Lands {Γ} (ds : Defs Γ) (f : LTm Γ One One) (k : ℕ) (ro : RegOps) (�
       land-rec StepI.i-call inv C b (rec-words {ds′ = ds′} {F = F} {pa = pa} {alg = alg} e) (rec-run ds′ pa alg I (see es) v n)
                (λ V iv ij → rec-call-owed {ds′ = ds′} {F = F} {pa = pa} {alg = alg} e V iv ij (rec-run ds′ pa alg I (see es) v n))
 
+    -- ★ (L1, R4b lent) THE LENT FOLD FUNCTION'S RUN: `FoldFun.FF.Gen.Run` at `own = false`, the tree's word the first
+    -- argument (`argL`, `exL`), over the lent code's shape (`Form.FM.shapeG false`)
+    FwG-of : ∀ {σ′} {κ : Key σ′} (q : (σ′ , κ) ∈ allK U) {Γ′} {ds′ : Defs Γ′} {F E X} {alg : Tm Γ′ E X (Bt int)} {own wE ps j fs}
+           → FMU.ShapeG own wE ps ds′ F alg j fs → VFun ℕ
+    FwG-of q S = Lowering.recWrap (univ ds f) NCTY (idx q) (just (FMU.Shape.o S ∷ FMU.Shape.g′ S ∷ [])) (FMU.Shape.o S)
+
+    fn-atB : ∀ {Γ′} {ds′ : Defs Γ′} {G E} {pa : SrcPath} {p : lentOn ≡ true}
+               {alg : Tm Γ′ (LF∙ (Kone ⊕f G) (μt (Kone ⊕f G)) ⊗t E) (LF∙ (shapeF (Kone ⊕f G)) (Bt int)) (Bt int)}
+           → recOn (kbfold {at = pa} ds′ (Kone ⊕f G) p alg) ≡ true → (fG : Flat G) (I : RecInv ds′ (Kone ⊕f G) alg)
+           → (q : (bsig (just (μt (Kone ⊕f G) ⊗t E)) One (Bt int) , kbfold {at = pa} ds′ (Kone ⊕f G) p alg) ∈ allK U) → ∀ {fs}
+           → recForm false (idx q) (wsz E) (wsz E ∷ upTo (wsz E)) ds′ (Kone ⊕f G) (Bt int) alg ≡ just fs
+           → FMU.ShapeG false (wsz E) (wsz E ∷ upTo (wsz E)) ds′ (Kone ⊕f G) alg (idx q) fs
+           → RCB.FnRunB ds′ fG pa {p} alg I (nameOf (idx q))
+    fn-atB {ds′ = ds′} {G} {E} {pa} {p} {alg} e fG I q {fs} r S frm₀ bl₀ cK st₀ e₀ m₀ as c xw wsE θ ev v n wv eg vvV vvE hm =
+      FF0.Gen.Run.fnRun fG (ansB ds′ pa {p} alg I) false (nameOf (idx q)) (nameR (idx q)) (FwG-of q S) fF (wsz E)
+        (FMU.Shape.aN S) (FMU.Shape.zr S) (FMU.Shape.zc S) FF0.argL (FF0.exL (FwG-of q S) (wsz E) (FMU.Shape.eP S)) (FMU.Shape.eE S)
+        (cong (λ bs → MM.blockAt bs 0) (FMU.Shape.eB S)) (cong (λ bs → MM.blockAt bs 1) (FMU.Shape.eB S))
+        (g-runB-owed e fG I (idx q) r) (z-runB-owed fG I (idx q) S)
+        frm₀ bl₀ cK st₀ e₀ m₀ as c wsE xw θ ev v n wv eg (VW.vv-len vvE) vvV tt hm
+      where
+        fF : MM.findFn (Once.LinCore.VCode.Apex.Instance.I.Pv Mach bw ds f k ro entry-frame entry-regs image) (e-fn (nameOf (idx q))) ≡ just (FwG-of q S)
+        fF = subst (λ P → MM.findFn P (e-fn (nameOf (idx q))) ≡ just (FwG-of q S)) (sym (Once.LinCore.VCode.Apex.Instance.I.Pv-def Mach bw ds f k ro entry-frame entry-regs image))
+               (OF.find-recB ds′ (Kone ⊕f G) p alg q e (trans r (cong just (FMU.Shape.efs S))))
+
+    fn-byB : ∀ {Γ′} {ds′ : Defs Γ′} {G E} {pa : SrcPath} {p : lentOn ≡ true}
+               {alg : Tm Γ′ (LF∙ (Kone ⊕f G) (μt (Kone ⊕f G)) ⊗t E) (LF∙ (shapeF (Kone ⊕f G)) (Bt int)) (Bt int)}
+           → recOn (kbfold {at = pa} ds′ (Kone ⊕f G) p alg) ≡ true → (fG : Flat G) (I : RecInv ds′ (Kone ⊕f G) alg)
+           → (q : (bsig (just (μt (Kone ⊕f G) ⊗t E)) One (Bt int) , kbfold {at = pa} ds′ (Kone ⊕f G) p alg) ∈ allK U)
+           → ∀ m → recForm false (idx q) (wsz E) (wsz E ∷ upTo (wsz E)) ds′ (Kone ⊕f G) (Bt int) alg ≡ m
+           → RCB.FnRunB ds′ fG pa {p} alg I (nameOf (idx q))
+    fn-byB e fG I q nothing   r = fn-lowB-owed e fG I q r
+    fn-byB {ds′ = ds′} {G} {E} {pa} {p} {alg} e fG I q (just fs) r =
+      fn-atB e fG I q r (FMU.shapeG false (wsz E) (wsz E ∷ upTo (wsz E)) (idx q) ds′ (Kone ⊕f G) alg
+                           (gate-ofB {ds′ = ds′} {F = Kone ⊕f G} {pa = pa} {p = p} {alg = alg} e) r)
+
+    fn-runB : ∀ {Γ′} {ds′ : Defs Γ′} {G E} {pa : SrcPath} {p : lentOn ≡ true}
+                {alg : Tm Γ′ (LF∙ (Kone ⊕f G) (μt (Kone ⊕f G)) ⊗t E) (LF∙ (shapeF (Kone ⊕f G)) (Bt int)) (Bt int)}
+            → recOn (kbfold {at = pa} ds′ (Kone ⊕f G) p alg) ≡ true → (fG : Flat G) (I : RecInv ds′ (Kone ⊕f G) alg)
+            → (q : (bsig (just (μt (Kone ⊕f G) ⊗t E)) One (Bt int) , kbfold {at = pa} ds′ (Kone ⊕f G) p alg) ∈ allK U)
+            → RCB.FnRunB ds′ fG pa {p} alg I (nameOf (idx q))
+    fn-runB {ds′ = ds′} {G} {E} {pa} {p} {alg} e fG I q =
+      fn-byB e fG I q (recForm false (idx q) (wsz E) (wsz E ∷ upTo (wsz E)) ds′ (Kone ⊕f G) (Bt int) alg) refl
+
     -- ★ (L1) a lent fold's: R3's lent run (`CoreRun.runB-at`), the machine's call (R4a lent, `CallB.rec-callB`) at an
     -- `Int` answer, else owed
     rec-lentI : ∀ {Γ′} {ds′ : Defs Γ′} {F E Es S U′ A} {pa : SrcPath} {p : lentOn ≡ true}
@@ -398,7 +468,7 @@ module Lands {Γ} (ds : Defs Γ) (f : LTm Γ One One) (k : ℕ) (ro : RegOps) (�
               → BR.L.Land (Once.LinCore.VCode.Apex.Instance.I.Pv Mach bw ds f k ro entry-frame entry-regs image) (StepI.i-call {κ = kbfold {at = pa} ds′ F p alg} {k = kc} {r = r} {es = es} {a = a} {os = os} {n = n}) σ k₀
     rec-lentI {ds′ = ds′} {pa = pa} {p = p} {alg = alg} {es = es} {a = a} {n = n} e I@(rinv (layered fG kids) (w-bt {int}) nilS nodeS) inv C b =
       land-rec {w = borrows p} StepI.i-call inv C b (rec-wordsB {ds′ = ds′} {pa = pa} {p = p} {alg = alg} e) (runB-at ds′ pa {p} alg I (see es) a n)
-               (λ V iv ij → RCB.rec-callB fG I (fn-runB-owed e fG I) V (pw-see wordAt es (proj₁ (proj₁ (InvI.i-wd inv)))))
+               (λ V iv ij → RCB.rec-callB fG I (fn-runB e fG I) V (pw-see wordAt es (proj₁ (proj₁ (InvI.i-wd inv)))))
     {-# CATCHALL #-}
     rec-lentI {ds′ = ds′} {F = F} {pa = pa} {p = p} {alg = alg} {es = es} {a = a} {n = n} e I inv C b =
       land-rec {w = borrows p} StepI.i-call inv C b (rec-wordsB {ds′ = ds′} {F = F} {pa = pa} {p = p} {alg = alg} e) (runB-at ds′ pa {p} alg I (see es) a n)

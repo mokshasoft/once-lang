@@ -26,10 +26,10 @@ open import Data.List.Membership.Propositional using (_∈_)
 
 module Once.LinCore.VCode.Arm.Recursion.Form (fmt : TargetNum) (bw : Base → ℕ) where
 
-open import Once.LinCore.Core.Syntax fmt using (Defs; Tm; LF; LF∙; μt; Bt; LTy)
+open import Once.LinCore.Core.Syntax fmt using (Defs; Tm; LF; LF∙; μt; Bt; LTy; _⊗t_; shapeF; lentOn)
 open import Once.SourcePath using (SrcPath)
 open import Once.LinCore.Image.Universe fmt bw using (Univ; cty)
-open import Once.LinCore.Image.Machine fmt bw using (kfold)
+open import Once.LinCore.Image.Machine fmt bw using (kfold; kbfold)
 open import Once.LinCore.Core.Values fmt bw using (wsz)
 open import Once.LinCore.Lower fmt bw using (nameOf; nameR)
 open import Once.LinCore.VCode.Syntax fmt using (VFun; module VFun; VBlock; vblock; VIns; _⨾_; vcall; ret; brt; vld)
@@ -80,7 +80,7 @@ private
   ∧₂ false ()
 
 module FM (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S) ∈ Univ.cts U) where
-  open Lowering U ncty using (blockFun; armOr; recWrap; recForm; treeRecursion; treeAt; treeFields; lowBlock; module TreeRecCode; seqI; Code; svCE; mkFun; readsF; cellOff)
+  open Lowering U ncty using (blockFun; armOr; lentArmOr; recWrap; recForm; treeRecursion; treeAt; treeFields; lowBlock; module TreeRecCode; seqI; Code; svCE; mkFun; readsF; cellOff)
   open import Once.LinCore.Image.Universe fmt bw using (module In)
   open In U using (CIn)
   open import Once.LinCore.Image.Machine fmt bw using (blockᴵ)
@@ -118,17 +118,35 @@ module FM (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S
       go (just (store-map r))      q ()
       go nothing                   q ()
 
+  -- ★ (L1) …and a lent fold's: the wrapper of the lent recursion (`recForm false`, the tree's word the first parameter)
+  block-recB : ∀ j {Γ′} (ds′ : Defs Γ′) F {E A} {pa : SrcPath} (p : lentOn ≡ true) (alg : Tm Γ′ (LF∙ F (μt F) ⊗t E) (LF∙ (shapeF F) A) A)
+               (ev : CIn (blockᴵ (kbfold {at = pa} ds′ F p alg)))
+             → recOn (kbfold {at = pa} ds′ F p alg) ≡ true
+             → blockFun j (kbfold {at = pa} ds′ F p alg) ev
+               ≡ recWrap j (recForm false j (wsz E) (wsz E ∷ upTo (wsz E)) ds′ F A alg) (lowBlock j (kbfold {at = pa} ds′ F p alg) ev)
+  block-recB j ds′ F {E} {A} {pa} p alg ev e = go (verdictOf (kbfold {at = pa} ds′ F p alg)) refl (∧₁ (genOf (verdictOf (kbfold {at = pa} ds′ F p alg))) e)
+    where
+      go : ∀ m → verdictOf (kbfold {at = pa} ds′ F p alg) ≡ m → genOf m ≡ true
+         → lentArmOr ds′ j F p alg ev (verdictOf (kbfold {at = pa} ds′ F p alg))
+           ≡ recWrap j (recForm false j (wsz E) (wsz E ∷ upTo (wsz E)) ds′ F A alg) (lowBlock j (kbfold {at = pa} ds′ F p alg) ev)
+      go (just (general r))        q _ = cong (lentArmOr ds′ j F p alg ev) q
+      go (just (forward-monoid r)) q ()
+      go (just (store-map r))      q ()
+      go nothing                   q ()
+
   -- ★ the wrapper's code, what `FoldFun.FF.Run` takes; nil's code its normal form's (`zS`, read by the recogniser:
   -- straight, at no symbol) at names below `zFr` (`zB`)
-  record Shape {Γ′} (ds′ : Defs Γ′) (F : LF) {E X} (alg : Tm Γ′ E X (Bt int)) (j : ℕ) (fs : List (VFun ℕ)) : Set where
+  -- (L1) generic in the mode (`own`), the environment's width (`wE`: owned the algebra's, lent the lent pair's
+  -- second part's) and the parameters (`ps`: owned the environment's names then the tree's, lent the tree's first)
+  record ShapeG {Γ′} (own : Bool) (wE : ℕ) (ps : List ℕ) (ds′ : Defs Γ′) (F : LF) {E X} (alg : Tm Γ′ E X (Bt int)) (j : ℕ) (fs : List (VFun ℕ)) : Set where
     field
       o g′  : VFun ℕ
       efs   : fs ≡ o ∷ g′ ∷ []
       aN zr : ℕ
       zc    : List (VIns ℕ)
-      eP    : VFun.params o ≡ upTo (wsz E) ++ wsz E ∷ []
-      eE    : VFun.entry o ≡ brt (wsz E) 1 [] 0 []
-      eB    : VFun.blocks o ≡ vblock [] (vcall (nameR j) (wsz E ∷ []) (aN ∷ []) ⨾ ret (aN ∷ [])) ∷ vblock [] (seqI zc (ret (zr ∷ []))) ∷ []
+      eP    : VFun.params o ≡ ps
+      eE    : VFun.entry o ≡ brt wE 1 [] 0 []
+      eB    : VFun.blocks o ≡ vblock [] (vcall (nameR j) (wE ∷ []) (aN ∷ []) ⨾ ret (aN ∷ [])) ∷ vblock [] (seqI zc (ret (zr ∷ []))) ∷ []
       zS    : SV
       zN    : normal ds′ alg (envOf E) (sv-inl sv-unit) ≡ just zS
       zEn   : ℕ → Maybe ℕ
@@ -143,19 +161,16 @@ module FM (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S
       tp    : ℕ
       tqs   : List ℕ
       eT    : treeOf F ≡ just (tp , tqs)
-      eg    : TreeRecCode.nodeFun true (wsz E) (cellW (muLay F) (wsz (LF∙ F (μt F)))) 1 (tp ∷ Data.List.Base.reverse tqs) (nameR j) (zS ∷ []) (cS ∷ []) ≡ just g′
+      eg    : TreeRecCode.nodeFun own wE (cellW (muLay F) (wsz (LF∙ F (μt F)))) 1 (tp ∷ Data.List.Base.reverse tqs) (nameR j) (zS ∷ []) (cS ∷ []) ≡ just g′
 
   -- ★★ an `Int` answer's recursion, where it gives code: the code's shape
-  shape : ∀ j {Γ′} (ds′ : Defs Γ′) F {E X} (alg : Tm Γ′ E X (Bt int)) {fs}
-        → recGate ds′ F alg ≡ true → recForm true j (wsz E) (upTo (wsz E) ++ wsz E ∷ []) ds′ F (Bt int) alg ≡ just fs
-        → Shape ds′ F alg j fs
-  shape j ds′ F {E} alg {fs} gt q =
+  shapeG : ∀ own wE ps j {Γ′} (ds′ : Defs Γ′) F {E X} (alg : Tm Γ′ E X (Bt int)) {fs}
+         → recGate ds′ F alg ≡ true → recForm own j wE ps ds′ F (Bt int) alg ≡ just fs
+         → ShapeG own wE ps ds′ F alg j fs
+  shapeG own wE ps j ds′ F {E} alg {fs} gt q =
     let qR = gate-m gt q
     in byRec (recursion? ds′ F alg) refl qR
     where
-      wE = wsz E
-      ps = upTo wE ++ wE ∷ []
-
       -- what the recogniser read, at an `Int` answer: the width 1, one nil word
       Read : ℕ → List SV → List SV → Set
       Read w zs cs = Σ SV λ z → (w ≡ 1) × (zs ≡ z ∷ []) × (straight 0 z ≡ true) × (normal ds′ alg (envOf E) (sv-inl sv-unit) ≡ just z)
@@ -175,18 +190,18 @@ module FM (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S
           rec-eq : ∀ {z c} → recursion 1 (z ∷ []) (c ∷ []) ≡ recursion w zs cs → (w ≡ 1) × (zs ≡ z ∷ []) × (cs ≡ c ∷ [])
           rec-eq refl = refl , refl , refl
 
-      byRec : ∀ m → recursion? ds′ F alg ≡ m → treeRecursion true j wE ps F m ≡ just fs → Shape ds′ F alg j fs
+      byRec : ∀ m → recursion? ds′ F alg ≡ m → treeRecursion own j wE ps F m ≡ just fs → ShapeG own wE ps ds′ F alg j fs
       byRec (just (recursion w zs cs)) er qt = byW (readR er) qt
         where
-          byW : Read w zs cs → treeRecursion true j wE ps F (just (recursion w zs cs)) ≡ just fs → Shape ds′ F alg j fs
+          byW : Read w zs cs → treeRecursion own j wE ps F (just (recursion w zs cs)) ≡ just fs → ShapeG own wE ps ds′ F alg j fs
           byW (z , refl , refl , st , nz , G , eG , c , refl , nc) qt′ = byTree (treeOf F) refl qt′
             where
               wC = cellW (muLay F) (wsz (LF∙ F (μt F)))
 
-              byTree : ∀ t → treeOf F ≡ t → treeAt true j wE ps F 1 (z ∷ []) (c ∷ []) wC (treeOf F) ≡ just fs → Shape ds′ F alg j fs
-              byTree (just (p , qs)) et qa = byFns (if-m (treeFields F ≡ᵇ wC) (subst (λ t′ → treeAt true j wE ps F 1 (z ∷ []) (c ∷ []) wC t′ ≡ just fs) et qa))
+              byTree : ∀ t → treeOf F ≡ t → treeAt own j wE ps F 1 (z ∷ []) (c ∷ []) wC (treeOf F) ≡ just fs → ShapeG own wE ps ds′ F alg j fs
+              byTree (just (p , qs)) et qa = byFns (if-m (treeFields F ≡ᵇ wC) (subst (λ t′ → treeAt own j wE ps F 1 (z ∷ []) (c ∷ []) wC t′ ≡ just fs) et qa))
                 where
-                  module TR = TreeRecCode true wE wC 1 (p ∷ Data.List.Base.reverse qs) (nameR j) (z ∷ []) (c ∷ [])
+                  module TR = TreeRecCode own wE wC 1 (p ∷ Data.List.Base.reverse qs) (nameR j) (z ∷ []) (c ∷ [])
 
                   -- (nil's expression reads no field: its words' code is its own)
                   sinkL-nil : ∀ is → TR.sinkL [] is ≡ is
@@ -215,9 +230,9 @@ module FM (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S
                   ld i = vld (TR.sym + i) wE (cellOff wC i)
 
                   byZ : ∀ mc → svCE z (TR.env TR.sym []) (TR.sym + TR.b₀) ≡ mc → ∀ zz → TR.words TR.sym [] [] (z ∷ []) (TR.sym + TR.b₀) ≡ just zz
-                      → ∀ o g′ → TR.nodeFun ≡ just g′ → fs ≡ o ∷ g′ ∷ [] → upTo wE ++ wE ∷ [] ≡ VFun.params o → brt wE 1 [] 0 [] ≡ VFun.entry o
+                      → ∀ o g′ → TR.nodeFun ≡ just g′ → fs ≡ o ∷ g′ ∷ [] → ps ≡ VFun.params o → brt wE 1 [] 0 [] ≡ VFun.entry o
                       → vblock [] (vcall (nameR j) (wE ∷ []) (TR.ans 0) ⨾ ret (TR.ans 0)) ∷ vblock [] (seqI (proj₁ zz) (ret (proj₁ (proj₂ zz)))) ∷ [] ≡ VFun.blocks o
-                      → Shape ds′ F alg j fs
+                      → ShapeG own wE ps ds′ F alg j fs
                   byZ (just (is , (v ∷ []) , fr′)) ec zz ez o g′ eg efs eP eE eB = record
                     { o = o ; g′ = g′ ; efs = efs ; aN = TR.sym + (wC + 0 * 1 + 0) ; zr = v ; zc = is
                     ; eP = sym eP ; eE = sym eE
@@ -233,23 +248,35 @@ module FM (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S
                       zrE : proj₁ (proj₂ zz) ≡ v ∷ []
                       zrE = cong (λ y → proj₁ (proj₂ y)) ezz
                   byZ nothing ec zz ez o g′ eg efs eP eE eB = absurd (trans (sym ez) (cong (TR.oneW TR.sym [] [] z []) ec))
-                    where absurd : just zz ≡ nothing → Shape ds′ F alg j fs
+                    where absurd : just zz ≡ nothing → ShapeG own wE ps ds′ F alg j fs
                           absurd ()
                   byZ (just (is , [] , fr′)) ec zz ez o g′ eg efs eP eE eB = absurd (trans (sym ez) (cong (TR.oneW TR.sym [] [] z []) ec))
-                    where absurd : just zz ≡ nothing → Shape ds′ F alg j fs
+                    where absurd : just zz ≡ nothing → ShapeG own wE ps ds′ F alg j fs
                           absurd ()
                   byZ (just (is , (v ∷ u ∷ us) , fr′)) ec zz ez o g′ eg efs eP eE eB = absurd (trans (sym ez) (cong (TR.oneW TR.sym [] [] z []) ec))
-                    where absurd : just zz ≡ nothing → Shape ds′ F alg j fs
+                    where absurd : just zz ≡ nothing → ShapeG own wE ps ds′ F alg j fs
                           absurd ()
 
-                  byFns : TR.fns j ps ≡ just fs → Shape ds′ F alg j fs
+                  byFns : TR.fns j ps ≡ just fs → ShapeG own wE ps ds′ F alg j fs
                   byFns qf =
                     let (o , eo) = bind-inv (TR.foldFun j ps) qf
                         (g′ , eg , efs) = map-inv TR.nodeFun (bind-k (TR.foldFun j ps) eo qf)
                         (zz , ez , ezo) = map-inv (TR.words TR.sym [] [] (z ∷ []) (TR.sym + TR.b₀)) eo
                     in byZ (svCE z (TR.env TR.sym []) (TR.sym + TR.b₀)) refl zz ez o g′ eg (sym efs)
                            (cong VFun.params ezo) (cong VFun.entry ezo) (cong VFun.blocks ezo)
-              byTree nothing et qa = absurd (subst (λ t′ → treeAt true j wE ps F 1 (z ∷ []) (c ∷ []) wC t′ ≡ just fs) et qa)
-                where absurd : nothing ≡ just fs → Shape ds′ F alg j fs
+              byTree nothing et qa = absurd (subst (λ t′ → treeAt own j wE ps F 1 (z ∷ []) (c ∷ []) wC t′ ≡ just fs) et qa)
+                where absurd : nothing ≡ just fs → ShapeG own wE ps ds′ F alg j fs
                       absurd ()
       byRec nothing er ()
+
+  -- the owned fold's: the environment's names, then the tree's
+  Shape : ∀ {Γ′} (ds′ : Defs Γ′) (F : LF) {E X} (alg : Tm Γ′ E X (Bt int)) (j : ℕ) (fs : List (VFun ℕ)) → Set
+  Shape ds′ F {E} alg j fs = ShapeG true (wsz E) (upTo (wsz E) ++ wsz E ∷ []) ds′ F alg j fs
+
+  module Shape = ShapeG
+
+  -- ★★ an `Int` answer's recursion, where it gives code: the code's shape
+  shape : ∀ j {Γ′} (ds′ : Defs Γ′) F {E X} (alg : Tm Γ′ E X (Bt int)) {fs}
+        → recGate ds′ F alg ≡ true → recForm true j (wsz E) (upTo (wsz E) ++ wsz E ∷ []) ds′ F (Bt int) alg ≡ just fs
+        → Shape ds′ F alg j fs
+  shape j ds′ F {E} alg gt q = shapeG true (wsz E) (upTo (wsz E) ++ wsz E ∷ []) j ds′ F alg gt q

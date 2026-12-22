@@ -186,7 +186,7 @@ module NR {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
     -- ★ THE CALL: `g`'s function `Fn` (one parameter, the node's word at `x`) entered, its body run to its `ret` (`BodyAt`),
     -- the frame left
     module Call (Fn : VFun ℕ) (fF : findFn Pv (e-fn g) ≡ just Fn) (x rn : ℕ) (eP : VFun.params Fn ≡ x ∷ []) where
-      open FFM.Frame ds′ fG pa alg I Fn
+      open FFM.Frame Fn
 
       -- the body at one node: from `g`'s entry, in its frame, to its `ret` of the answer's word, the node's cells freed
       BodyAt : Id → MV (LF∙ G (μt (Kone ⊕f G))) → Set
