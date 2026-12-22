@@ -50,7 +50,7 @@ open import Once.LinCore.Core.Values fmt bw using (wsz; hdr)
 open import Once.LinCore.Core.BoolSwap fmt using (SwapV; sw; nsw; swapV; isSwap)
 open import Once.LinCore.Image.Machine fmt bw
 open import Once.LinCore.Image.Universe fmt bw using (Univ; cty; allK; univ; module In; module Program; module ProgramW)
-open import Once.LinCore.Lower fmt bw using (nameOf; idx; opSig; lentW; cmpOf)
+open import Once.LinCore.Lower fmt bw using (nameOf; nameA; idx; opSig; lentW; cmpOf)
 open import Once.LinCore.VCode.Syntax fmt using (VFun; VBlock; vblock; module VBlock; VIns; VCode; _⨾_; leave; vtag; jmp; brt; valloc; vlit; vop; vz; vnz; vst; vfree; vcall; vcallc; module VFun; ret)
 open import Once.LinCore.VCode.Compile.Alloc fmt using (memN; useI; defI; blockAt)
 open import Once.LinCore.VCode.Check.Soundness fmt using (codeT; tgtOK; callI; callsC; callOK; allI; retC; uniqB; retF)
@@ -217,6 +217,19 @@ freshV-++ (suc m) n c = cong (c ∷_) (freshV-++ m n (suc c))
 -- 3. ★ THE INVARIANT, inside the program's universe
 ------------------------------------------------------------------------
 
+-- ★ the direct calls' check (`L.CallH`): a call of block `idx p`, and (plan 0.159 arm 3, foldl) a call of a key's
+-- accumulator entry at the site (`Lowering.siteK`: the view's and the fold's operand words, then the accumulator's; the
+-- closure's answer back) — of no return width (`L`'s `mr`), so one for every instance
+module CH (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S) ∈ Univ.cts U) (VP : List (VFun ℕ)) where
+  open Lowering U ncty
+
+  record CallHR : Set where
+    field
+      blk : ∀ {σ} {κ : Key σ} (p : (σ , κ) ∈ allK U) as rs → length as ≡ argWs σ → length rs ≡ wsz (BSig.cod σ)
+          → callOK VP (nameOf (idx p)) as rs ≡ true
+      acc : ∀ {E X g B R} {κ : Key (bsig (just E) X (Fn many g B R))} (p : (_ , κ) ∈ allK U) {h} → accFn (idx p) κ ≡ just h
+          → ∀ as rs → length as ≡ wsz E + wsz (X ⊗t B) → length rs ≡ wsz R → callOK VP (nameA (idx p)) as rs ≡ true
+
 module L (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S) ∈ Univ.cts U)
          (ldConst : ∀ {b} → Lit b → AbstractInstr) (VP : List (VFun ℕ)) (mr : Maybe ℕ) where
   open Lowering U ncty
@@ -225,9 +238,9 @@ module L (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S)
   -- ★ a direct call of block `idx p`, of its key's widths, passes the check (`VShProg.callOK-at`
   -- with `VCode.Shape.BlockFunction.callee-all`, from `LowRet`): the call facts are owed under it, so `LowRet` itself
   -- is proved without it (no circularity)
+  -- (plan 0.159 arm 3, foldl) and a call of a key's accumulator entry at the site: `CH.CallHR`
   CallH : Set
-  CallH = ∀ {σ} {κ : Key σ} (p : (σ , κ) ∈ allK U) as rs → length as ≡ argWs σ → length rs ≡ wsz (BSig.cod σ)
-        → callOK VP (nameOf (idx p)) as rs ≡ true
+  CallH = CH.CallHR U ncty VP
 
   -- … at block `j`, a call of signature `σ`'s widths
   CallAt : ℕ → BSig → Set
@@ -1887,8 +1900,8 @@ module Cl (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S
   call-ok : ∀ {Ω Dk D σ Es S} (κ : Key σ) (ev : IIn (call {σ} {Es} {S} κ)) (nm : Nms (BSig.top σ ⊳ Es ∣ BSig.dom σ ∷ S))
             (k : Kont (BSig.top σ ⊳ Es ∣ BSig.cod σ ∷ S)) σ₀ → OkN D nm → Dk ⊆ D → KH Ω Dk k
           → Run Ω (St.blks σ₀) D (lowI nm (call κ) ev k σ₀)
-  call-ok {σ = bsig nothing A B}  κ ev nm k σ₀ ok dk kh = callN-ok κ (idx ev) nm k σ₀ (flatK? κ) (λ ch → ch ev) ok dk kh
-  call-ok {σ = bsig (just E) A B} κ ev nm k σ₀ ok dk kh = callJ-ok κ (idx ev) nm k σ₀ (flatK? κ) (λ ch → ch ev) ok dk kh
+  call-ok {σ = bsig nothing A B}  κ ev nm k σ₀ ok dk kh = callN-ok κ (idx ev) nm k σ₀ (flatK? κ) (λ ch → CH.CallHR.blk ch ev) ok dk kh
+  call-ok {σ = bsig (just E) A B} κ ev nm k σ₀ ok dk kh = callJ-ok κ (idx ev) nm k σ₀ (flatK? κ) (λ ch → CH.CallHR.blk ch ev) ok dk kh
 
   icall-ok : ∀ {Ω Dk D Es g A B S} ev (nm : Nms (Es ∣ (Fn once g A B ⊗t A) ∷ S)) (k : Kont (Es ∣ B ∷ S)) σ₀
            → OkN D nm → Dk ⊆ D → KH Ω Dk k → Run Ω (St.blks σ₀) D (lowI nm icall ev k σ₀)
@@ -1970,7 +1983,7 @@ module Lw (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S
   open Pr U ncty ldConst VP mr using (muOut-ok; xchgL-ok; prim-ok)
   open Lp U ncty ldConst VP mr using (loop-ok)
   open Cs U ncty ldConst VP mr using (case-ok; ecase-ok)
-  open Cl U ncty ldConst VP mr using (kn-top; call-ok; icall-ok; icallω-ok; iobs-ok; ccopy-ok; ncopy-ok; cfree-ok; nfree-ok; lcopy-ok)
+  open Cl U ncty ldConst VP mr using (kn-top; callK-ok; call-ok; icall-ok; icallω-ok; iobs-ok; ccopy-ok; ncopy-ok; cfree-ok; nfree-ok; lcopy-ok)
 
   -- an entry's names, found
   okA-lookup : ∀ {D xs T} {ns : All (λ _ → Nm) xs} → OkA D ns → (q : T ∈ xs) → OkW D T (Data.List.Relation.Unary.All.lookup ns q)
@@ -1988,6 +2001,24 @@ module Lw (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S
           → NoCellI i → OkN D nm → Dk ⊆ D → KH Ω Dk k → Run Ω (St.blks σ) D (lowI nm i ev k σ)
   lowC-ok : ∀ {Ω Dk D sh T} (c : Codeᴵ sh T) (nm : Nms sh) (ev : CIn c) (k : Kont T) σ
           → NoCellC c → OkN D nm → Dk ⊆ D → KH Ω Dk k → Run Ω (St.blks σ) D (lowC nm c ev k σ)
+  -- (plan 0.159 arm 3, foldl) the accumulator site, by the lowering's views: the default, else one call of the entry
+  lowSV-ok : ∀ {Ω Dk D sh sh′ T} (i : Insᴵ sh sh′) (c : Codeᴵ sh′ T) (nm : Nms sh) (ei : IIn i) (ec : CIn c) (k : Kont T) σ
+           → NoCellI i → NoCellC c → OkN D nm → Dk ⊆ D → KH Ω Dk k → (v : UpV i) → Run Ω (St.blks σ) D (lowSV nm i c ei ec k σ v)
+  siteAV-ok : ∀ {Ω Dk D Es A B S T} (c : Codeᴵ (Es ∣ A ∷ B ∷ S) T) (nm : Nms (Es ∣ (A ⊗t B) ∷ S)) (ec : CIn c) (k : Kont T) σ
+            → NoCellC c → OkN D nm → Dk ⊆ D → KH Ω Dk k → ∀ {d} → Run Ω (St.blks σ) D d → (v : CaV c)
+            → Run Ω (St.blks σ) D (siteAV nm c ec k σ d v)
+  siteBV-ok : ∀ {Ω Dk D Es B S T σ′} (κ : Key σ′) (κ∈ : (σ′ , κ) ∈ allK U) (c : Codeᴵ (BSig.top σ′ ⊳ Es ∣ BSig.cod σ′ ∷ B ∷ S) T)
+              (nm : Nms (BSig.top σ′ ⊳ Es ∣ (BSig.dom σ′ ⊗t B) ∷ S)) (ec : CIn c) (k : Kont T) σ
+            → NoCellC c → OkN D nm → Dk ⊆ D → KH Ω Dk k → ∀ {d} → Run Ω (St.blks σ) D d → (v : SgV σ′)
+            → Run Ω (St.blks σ) D (siteBV nm κ κ∈ c ec k σ d v)
+  siteCV-ok : ∀ {Ω Dk D E Es X C B S T} (κ : Key (bsig (just E) X C)) (κ∈ : (_ , κ) ∈ allK U) (c : Codeᴵ (E ∷ Es ∣ C ∷ B ∷ S) T)
+              (nm : Nms (E ∷ Es ∣ (X ⊗t B) ∷ S)) (ec : CIn c) (k : Kont T) σ
+            → NoCellC c → OkN D nm → Dk ⊆ D → KH Ω Dk k → ∀ {d} → Run Ω (St.blks σ) D d → (v : PoV c)
+            → Run Ω (St.blks σ) D (siteCV nm (topE nm) κ (idx κ∈) c ec k σ d v)
+  siteK-ok : ∀ {Ω Dk D E Es X g B R S T} (κ : Key (bsig (just E) X (Fn many g B R))) (κ∈ : (_ , κ) ∈ allK U) (c : Codeᴵ (E ∷ Es ∣ R ∷ S) T)
+             (nm : Nms (E ∷ Es ∣ (X ⊗t B) ∷ S)) (ec : CIn c) (k : Kont T) σ
+           → NoCellC c → OkN D nm → Dk ⊆ D → KH Ω Dk k → ∀ m → accFn (idx κ∈) κ ≡ m → ∀ {d} → Run Ω (St.blks σ) D d
+           → Run Ω (St.blks σ) D (siteK nm (topE nm) (idx κ∈) c ec k σ m d)
 
   -- plumbing
   lowI-ok {D = D} (unpair {A = A} {B}) (v ∥ₙ (ab ∷ o)) ev k σ nc (ov , ((sab , lab) , oo)) dk kh =
@@ -2054,14 +2085,37 @@ module Lw (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S
 
   lowC-ok {D = D} end nm ev k σ nc ok dk kh = kh nm σ D ok dk
   lowC-ok halted nm ev k σ () ok dk kh
-  lowC-ok (i ⨾ c) nm (ei , ec) k σ (ni , nc) ok dk kh =
-    lowI-ok i nm ei (λ nm′ σ′ → lowC nm′ c ec k σ′) σ ni ok dk (λ nT σ′ D′ ok′ dk′ → lowC-ok c nT ec k σ′ nc ok′ dk′ kh)
+  lowC-ok (i ⨾ c) nm (ei , ec) k σ (ni , nc) ok dk kh = lowSV-ok i c nm ei ec k σ ni nc ok dk kh (upV i)
   lowC-ok (case c₁ c₂) nm (e₁ , e₂) k σ (n₁ , n₂) ok dk kh =
     case-ok nm c₁ c₂ e₁ e₂ k σ (λ nm′ σ′ D′ ok′ dk′ → lowC-ok c₁ nm′ e₁ k σ′ n₁ ok′ dk′ kh)
                                (λ nm′ σ′ D′ ok′ dk′ → lowC-ok c₂ nm′ e₂ k σ′ n₂ ok′ dk′ kh) ok dk
   lowC-ok (ecase c₁ c₂) nm (e₁ , e₂) k σ (n₁ , n₂) ok dk kh =
     ecase-ok nm c₁ c₂ e₁ e₂ k σ (λ nm′ σ′ D′ ok′ dk′ → lowC-ok c₁ nm′ e₁ k σ′ n₁ ok′ dk′ kh)
                                 (λ nm′ σ′ D′ ok′ dk′ → lowC-ok c₂ nm′ e₂ k σ′ n₂ ok′ dk′ kh) ok dk
+
+  lowSV-ok _ c nm e₀ ec k σ ni nc ok dk kh up-u =
+    siteAV-ok c nm ec k σ nc ok dk kh
+      (lowI-ok unpair nm e₀ (λ nm′ σ′ → lowC nm′ c ec k σ′) σ ni ok dk (λ nT σ′ D′ ok′ dk′ → lowC-ok c nT ec k σ′ nc ok′ dk′ kh)) (caV c)
+  lowSV-ok i c nm ei ec k σ ni nc ok dk kh up-o =
+    lowI-ok i nm ei (λ nm′ σ′ → lowC nm′ c ec k σ′) σ ni ok dk (λ nT σ′ D′ ok′ dk′ → lowC-ok c nT ec k σ′ nc ok′ dk′ kh)
+
+  siteAV-ok _ nm ec k σ nc ok dk kh rd (ca-k {σ = s} κ c) = siteBV-ok κ (proj₁ ec) c nm (proj₂ ec) k σ (proj₂ nc) ok dk kh rd (sgV s)
+  siteAV-ok c nm ec k σ nc ok dk kh rd ca-o               = rd
+
+  siteBV-ok κ κ∈ c nm ec k σ nc ok dk kh rd (sg-j E X C) = siteCV-ok κ κ∈ c nm ec k σ nc ok dk kh rd (poV c)
+  siteBV-ok κ κ∈ c nm ec k σ nc ok dk kh rd sg-o         = rd
+
+  siteCV-ok κ κ∈ _ nm ec k σ nc ok dk kh rd (po-k c) =
+    siteK-ok κ κ∈ c nm (proj₂ (proj₂ (proj₂ ec))) k σ (proj₂ (proj₂ (proj₂ nc))) ok dk kh (accFn (idx κ∈) κ) refl rd
+  siteCV-ok κ κ∈ c nm ec k σ nc ok dk kh rd po-o   = rd
+
+  siteK-ok {Ω} {Dk} {D} {E} {Es} {X} {g} {B} {R} κ κ∈ c nm@((e ∷ v) ∥ₙ (a ∷ o)) ec k σ nc ok@(((se , le) , ov) , ((sa , la) , oo)) dk kh
+           (just h) q rd =
+    callK-ok (vcall (nameA (idx κ∈)) (e ++ a)) (wsz R) _ σ
+      (λ rs lr → ⊆-app se sa , (λ ch → CH.CallHR.acc ch κ∈ q (e ++ a) rs (trans (Data.List.Properties.length-++ e) (cong₂ _+_ le la)) lr) , refl)
+      (λ _ → refl) ⊆-refl
+      (kn-top nm (λ nm′ σ′ → lowC nm′ c ec k σ′) (λ nT σ′ D′ ok′ dk′ → lowC-ok c nT ec k σ′ nc ok′ dk′ kh) ok dk)
+  siteK-ok κ κ∈ c ((e ∷ v) ∥ₙ (a ∷ o)) ec k σ nc ok dk kh nothing q rd = rd
 
 ------------------------------------------------------------------------
 -- § Obligations

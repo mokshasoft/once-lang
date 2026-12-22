@@ -75,21 +75,24 @@ flatB = flat
 -- D466: `once-lincore.b<j>`: `once-lincore` is no source name
 -- (an identifier holds no `-`, an operator no letter)
 -- (plan 0.159 arm 2 B) the names' families: a block's (`b<j>`), and a loop form's second function (`r<j>`, a name no
--- block has: the tree recursion's own function, D822); one family of names, so the symbols' facts are said once
+-- block has: the tree recursion's own function, D822), and a fold's accumulator entry (`a<j>`: its parameters, then
+-- the accumulator; plan 0.159 arm 3, foldl); one family of names, so the symbols' facts are said once
 data Fam : Set where
-  fam-b fam-r : Fam
+  fam-b fam-r fam-a : Fam
 
 famC : Fam → Data.Char.Char
 famC fam-b = 'b'
 famC fam-r = 'r'
+famC fam-a = 'a'
 
 opaque
   nameF : Fam → ℕ → CanonicalName
   nameF φ j = canonical ("once-lincore" ∷ Data.String.fromList (famC φ ∷ charsInBase 10 j) ∷ [])
 
-nameOf nameR : ℕ → CanonicalName
+nameOf nameR nameA : ℕ → CanonicalName
 nameOf = nameF fam-b
 nameR  = nameF fam-r
+nameA  = nameF fam-a
 
 jl : ℕ → ℕ → LabelId
 jl j m = mkLabelId (nameOf j) [] (suc m)

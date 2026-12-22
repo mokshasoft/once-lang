@@ -32,7 +32,7 @@ open import Once.LinCore.Core.Values fmt bw using (MV; mbase; mvF)
 open import Once.LinCore.Events.Semantics fmt ans bw using (er)
 open import Once.LinCore.CoreOpt.Normalise fmt using (SV; sv-unit; sv-pair; sv-inl; sv-inr; sv-var; sv-hidden; sv-lit; sv-op;
   sv-lam1; sv-lamω; sv-lamωᶜ; sv-ct; sv-in; sv-cond; sv-app)
-open import Once.LinCore.CoreOpt.NormaliseSound fmt ans bw using (Mt; Asg; m-unit; m-pair; m-inl; m-inr; m-var; m-hidden; m-lit; m-op;
+open import Once.LinCore.CoreOpt.NormaliseSound fmt ans bw using (Mt; Asg; m-unit; m-pair; m-inl; m-inr; m-var; m-hidden; m-app; m-lit; m-op;
   m-lam1; m-lamω; m-lamωᶜ; m-ct; m-in; m-condˡ; m-condʳ)
 open import Once.LinCore.CoreOpt.IsAdd fmt using (IsAdd; add-01; add-10; isAdd-inv)
 open import Once.LinCore.CoreOpt.IsMul fmt using (IsMul; mul-01; mul-10; isMul-inv)
@@ -98,6 +98,7 @@ module FL (σ : Asg) (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U →
     fl-mt d@(m-in _) = d
     fl-mt d@(m-condˡ _ _) = d
     fl-mt d@(m-condʳ _ _) = d
+    fl-mt d@(m-app _ _ _) = d
 
     -- (a pair's operands, each swapped within)
     flP : ∀ {a b D x} → Mt σ (sv-pair a b) D x → Mt σ (sv-pair (TR.fieldsLast a) (TR.fieldsLast b)) D x

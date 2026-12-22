@@ -31,7 +31,7 @@ open import Data.Nat using (ℕ; _≡ᵇ_; _<ᵇ_)
 open import Data.Product using (_×_; _,_; proj₁; proj₂)
 open import Once.LinCore.Core.Syntax fmt
 open import Once.LinCore.CoreOpt.Normalise fmt
-  using (normal; envOf; pureSig; SV; sv-unit; sv-pair; sv-inl; sv-inr; sv-var; sv-lit; sv-op; sv-in; sv-app)
+  using (normal; envOf; pureSig; SV; sv-unit; sv-pair; sv-inl; sv-inr; sv-var; sv-lit; sv-op; sv-in; sv-app; sv-lamω; sv-lamωᶜ)
 open import Once.LinCore.CoreOpt.Recognise.Tree fmt using (layIn; kidsOf; layerOf; flatL; fieldsOf; has; isVar)
 
 -- ★ a step of the accumulator: an expression over the node's fields and the accumulator, or a node built of such
@@ -134,9 +134,26 @@ readNode ks A n (sv-app k a) = calls n a >>= at
 {-# CATCHALL #-}
 readNode ks A n v = nothing
 
--- an algebra into a function, applied to the symbol `v n`
+-- a closure's owned call (`levω`'s), on its argument: its body on its environment and the argument
+callSV : SV → SV → Maybe SV
+callSV (sv-lamω ds b c)  a = normal ds (ownω b) sv-unit (sv-pair c a)
+callSV (sv-lamωᶜ ds b c) a = normal ds b sv-unit (sv-pair c a)
+{-# CATCHALL #-}
+callSV v a                 = nothing
+
+-- …its lent call (`bev`'s): its body with its environment lent (D480: a kept owned body on a copy)
+callL : SV → SV → Maybe SV
+callL (sv-lamω ds b c)  a = normal ds b c a
+callL (sv-lamωᶜ ds b c) a = normal ds (cin b) c a
+{-# CATCHALL #-}
+callL v a                 = nothing
+
+-- an algebra into a function, applied to the symbol `v n`: the algebra's closure, then its call (plan 0.159 arm 3 B: in
+-- two reads, as the image runs them — the fold builds every layer's closure, the walk calls them after). The closure's
+-- lent call is read too, though only its owned one is the value: a node's closure calls its tail's either way
+-- (`ownω` may leave the call lent), so the proof (`Arm.Walk.CoreRun`) runs both
 applied : ∀ {Γ E X g A B} → Defs Γ → Tm Γ E X (Fn many g A B) → SV → ℕ → Maybe SV
-applied {E = E} ds alg x n = normal ds (levω ∘l (alg ⊗l lid)) (envOf E) (sv-pair x (sv-var n))
+applied {E = E} ds alg x n = normal ds alg (envOf E) x >>= λ f → callL f (sv-var n) >>= λ _ → callSV f (sv-var n)
 
 -- a null-ended layer of one recursive field beside words, a list's
 listOf : LF → Maybe LF
@@ -144,9 +161,10 @@ listOf (Kone ⊕f G) = if flatL G ∧ (length (kidsOf G 0) ≡ᵇ 1) then just G
 {-# CATCHALL #-}
 listOf F           = nothing
 
--- (`lent`: a lent list too; an owned one is a loop already, `CoreOpt.AccLoop`)
-accum? : ∀ {Γ E X C} → (lent : Bool) → Defs Γ → LF → Tm Γ E X C → Maybe Accum
-accum? {C = Fn many g A B} lent ds F alg = (layerOf F <∣> (if lent then listOf F else nothing)) >>= λ G → read G (layIn G 0)
+-- (a list, owned or lent: `CoreOpt.AccLoop` leaves a list's fold and its call side by side, as a tree's; plan 0.159
+-- arm 3, foldl)
+accum? : ∀ {Γ E X C} → Defs Γ → LF → Tm Γ E X C → Maybe Accum
+accum? {C = Fn many g A B} ds F alg = (layerOf F <∣> listOf F) >>= λ G → read G (layIn G 0)
   where
     read : LF → SV × ℕ → Maybe Accum
     read G (x , n) =
@@ -155,4 +173,4 @@ accum? {C = Fn many g A B} lent ds F alg = (layerOf F <∣> (if lent then listOf
             if isVar n z then readNode (kidsOf G 0) A n c else nothing)
       else nothing
 {-# CATCHALL #-}
-accum? lent ds F alg = nothing
+accum? ds F alg = nothing

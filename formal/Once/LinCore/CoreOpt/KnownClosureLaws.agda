@@ -49,6 +49,7 @@ module _ {Γ : Cx} (ρ : Env Γ) where
   KcS (kc-c b₀ γ)   = ⊤
   KcS (kc-l t γ)    = ⊤
   KcS (kc-loop c b) = Calls c (blift b)
+  KcS (kc-loopE c b) = Calls c b
 
 -- … and the search finds such closures only
 module Found {Γ : Cx} (ρ : Env Γ) = Once.LinCore.CoreOpt.LeafInvariant.Leaves fmt {Γ} (KcS ρ) (λ _ _ → tt) (λ _ _ → tt)
@@ -61,12 +62,14 @@ module _ {Γ : Cx} (ρ : Env Γ) where
   fn (kc-c {g = g} b₀ γ) s e z = λ a → Lg ρ g b₀ γ tt (z , a)
   fn (kc-l {g = g} t γ) s e z  = λ a → Lg ρ g t γ z a
   fn (kc-loop c b) s e z       = Calls.val s e z
+  fn (kc-loopE c b) s e z      = Calls.val s e z
 
   -- building it is returning that function
   kc-ret : ∀ {E X Y} {c : Tm Γ E X Y} (k : Kc c) (s : KcS ρ k) e z → Lᶜ ρ c e z ≈ return∞ (fn k s e z)
   kc-ret (kc-c b₀ γ) s e z   = ≈-refl
   kc-ret (kc-l t γ) s e z    = ≈-refl
   kc-ret (kc-loop c b) s e z = Calls.at-ret s e z
+  kc-ret (kc-loopE c b) s e z = Calls.at-ret s e z
 
   -- a value lent to a run, then dropped, leaves the run
   dropL : ∀ {E X B} e (z : ⟦ X ⟧) (M : T∞ ⟦ B ⟧)
@@ -83,6 +86,7 @@ module _ {Γ : Cx} (ρ : Env Γ) where
   kc-call {g = g} (kc-c b₀ γ) s e z a = lg-coh ρ g b₀ γ tt (z , a)
   kc-call {E} {X} {g} {A} {B} (kc-l t γ) s e z a = ≈-trans (lg-coh ρ g t γ z a) (≈-sym (dropL {E} {X} {B} e z (Lᶜ ρ t z a)))
   kc-call (kc-loop c b) s e z a = Calls.at-up s e z a
+  kc-call (kc-loopE c b) s e z a = Calls.at-up s e z a
 
   -- a value with its leaf's value mapped
   putF : ∀ {T Y} (X : LTy) (π : Pos T Y) → (⟦ X ⟧ → ⟦ Y ⟧) → ⟦ put π X ⟧ → ⟦ T ⟧

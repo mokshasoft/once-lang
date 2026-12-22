@@ -65,12 +65,12 @@ import Data.Bool.Properties
 open import Once.LinCore.Events.Semantics fmt ans bw using (er)
 open import Once.LinCore.CoreOpt.Normalise fmt using (sv-unit; sv-pair; sv-inl; sv-inr; sv-var; sv-hidden; sv-lit; sv-op;
   sv-lam1; sv-lamω; sv-lamωᶜ; sv-ct; sv-in; sv-cond; sv-app)
-open import Once.LinCore.CoreOpt.NormaliseSound fmt ans bw using (Mt; m-unit; m-pair; m-inl; m-inr; m-var; m-hidden; m-lit; m-op;
+open import Once.LinCore.CoreOpt.NormaliseSound fmt ans bw using (Mt; m-unit; m-pair; m-inl; m-inr; m-var; m-hidden; m-app; m-lit; m-op;
   m-lam1; m-lamω; m-lamωᶜ; m-ct; m-in; m-condˡ; m-condʳ)
 open import Once.LinCore.CoreOpt.Rewrite fmt using (isAdd; isMul)
 open import Once.LinCore.Lower fmt bw using (cmpOf)
 open import Once.LinCore.VCode.Compile.Lower fmt bw using (freshV)
-open import Once.LinCore.VCode.Arm.Recursion.CoreRun fmt ans bw using (Syms; σS)
+open import Once.LinCore.VCode.Arm.Recursion.CoreRun fmt ans bw using (Syms; σS; σS₀)
 open import Once.LinCore.VCode.Arm.Recursion.Cut fmt ans bw using (Mts; BH)
 open import Once.LinCore.Core.Syntax fmt using (LTy)
 open import Data.List.Membership.Propositional.Properties using (∈-++⁺ˡ; ∈-++⁺ʳ; ∈-++⁻)
@@ -601,6 +601,7 @@ module SL {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
           xrunP (m-inl _)   c () _ _ P frm bl k st
           xrunP (m-inr _)   c () _ _ P frm bl k st
           xrunP m-hidden    c () _ _ P frm bl k st
+          xrunP (m-app _ _ _)    c () _ _ P frm bl k st
           xrunP (m-lam1 _)  c () _ _ P frm bl k st
           xrunP (m-lamω _)  c () _ _ P frm bl k st
           xrunP (m-lamωᶜ _) c () _ _ P frm bl k st
@@ -657,7 +658,7 @@ module SL {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
             where
               Oa = xrunP ma c eqa pa ra P frm bl (seqI (skI (rsI ls isa) isb) k) st
 
-          varCP : ∀ {kv A} {v : MV A} → σS ss kv A (er v) → R kv → ∀ c {is rs c′} → ∀ mx → en kv ≡ mx → svVar mx c ≡ just (is , rs , c′)
+          varCP : ∀ {kv A} {v : MV A} → σS₀ ss kv A (er v) → R kv → ∀ c {is rs c′} → ∀ mx → en kv ≡ mx → svVar mx c ≡ just (is , rs , c′)
                 → ∀ {e₀ m ls} → Pre e₀ m c ls → ∀ frm bl k st → XP frm bl k st e₀ m c v is rs c′ ls
           varCP sv rk c nothing _ () P frm bl k st
           varCP (_ , (b , hv) , mb′ , at) rk c (just n) ek refl {e₀} {m} P frm bl k st = record

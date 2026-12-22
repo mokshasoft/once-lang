@@ -41,11 +41,11 @@ open import Once.LinCore.Core.Values fmt bw using (MV; mbase)
 open import Once.LinCore.Events.Semantics fmt ans bw using (er)
 open import Once.LinCore.CoreOpt.Normalise fmt using (SV; sv-unit; sv-pair; sv-inl; sv-inr; sv-var; sv-hidden; sv-lit; sv-op;
   sv-lam1; sv-lamω; sv-lamωᶜ; sv-ct; sv-in; sv-cond; sv-app)
-open import Once.LinCore.CoreOpt.NormaliseSound fmt ans bw using (Mt; m-unit; m-pair; m-inl; m-inr; m-var; m-hidden; m-lit; m-op;
+open import Once.LinCore.CoreOpt.NormaliseSound fmt ans bw using (Mt; m-unit; m-pair; m-inl; m-inr; m-var; m-hidden; m-app; m-lit; m-op;
   m-lam1; m-lamω; m-lamωᶜ; m-ct; m-in; m-condˡ; m-condʳ)
 open import Once.LinCore.Image.Universe fmt bw using (Univ; cty)
 open import Once.LinCore.VCode.Compile.Lower fmt bw using (module Lowering)
-open import Once.LinCore.VCode.Arm.Recursion.CoreRun fmt ans bw using (Syms; σS; atW)
+open import Once.LinCore.VCode.Arm.Recursion.CoreRun fmt ans bw using (Syms; σS; σS₀; atW)
 open import Once.LinCore.VCode.Arm.Recursion.Range fmt ans using (IsBin; bin-01; bin-10; binView; binS)
 open import Once.LinCore.VCode.Arm.Recursion.Fold0 fmt ans bw using (rngE; ∧₁; ∧₂)
 
@@ -123,7 +123,7 @@ private
   bin-bh n e (b-* b-Int b-Int) {b-Int} (bin-01 o) (mbase u) refl = (int , u) , refl
   bin-bh n e (b-* b-Int b-Int) {b-Int} (bin-10 o) (mbase u) refl = (int , u) , refl
 
-  var-bh : ∀ {ss k A} (v : MV A) → σS ss k A (er v) → Σ BH λ bh → toBH A v ≡ just bh
+  var-bh : ∀ {ss k A} (v : MV A) → σS₀ ss k A (er v) → Σ BH λ bh → toBH A v ≡ just bh
   var-bh {A = Bt b} (mbase h) _ = (b , h) , refl
   var-bh {A = LTy.One} v (_ , _ , _ , ())
   var-bh {A = LTy.Zero} v (_ , _ , _ , ())
@@ -150,6 +150,7 @@ bh-of (m-pair _ _) _ np _ = ⊥-elim (np refl)
 bh-of (m-inl _) () _ _
 bh-of (m-inr _) () _ _
 bh-of m-hidden () _ _
+bh-of (m-app _ _ _) () _ _
 bh-of (m-lam1 _) () _ _
 bh-of (m-lamω _) () _ _
 bh-of (m-lamωᶜ _) () _ _
@@ -264,6 +265,7 @@ module CK (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S
     cutIn-mt (m-inl _) () qc cs us cv
     cutIn-mt (m-inr _) () qc cs us cv
     cutIn-mt m-hidden () qc cs us cv
+    cutIn-mt (m-app _ _ _) () qc cs us cv
     cutIn-mt (m-lam1 _) () qc cs us cv
     cutIn-mt (m-lamω _) () qc cs us cv
     cutIn-mt (m-lamωᶜ _) () qc cs us cv
@@ -289,7 +291,7 @@ module CK (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S
 Keyed : Syms → Set
 Keyed ss = Data.List.Relation.Unary.Unique.Propositional.Unique (Data.List.Base.map proj₁ ss)
 
-var-entry : ∀ {ss i A} {v : MV A} → σS ss i A (er v) → Σ BH λ bh → (i , bh) ∈ ss × toBH A v ≡ just bh
+var-entry : ∀ {ss i A} {v : MV A} → σS₀ ss i A (er v) → Σ BH λ bh → (i , bh) ∈ ss × toBH A v ≡ just bh
 var-entry {A = Bt b} {mbase h} (n , bh , m , at) = bh , m , cong just at
 var-entry {A = LTy.One} (_ , _ , _ , ())
 var-entry {A = LTy.Zero} (_ , _ , _ , ())
@@ -408,6 +410,7 @@ module SP (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S
           byV (m-inl _) q′ = ⊥-elim (nj (trans (sym q′) (held-no _ (λ ()) 0 hs)))
           byV (m-inr _) q′ = ⊥-elim (nj (trans (sym q′) (held-no _ (λ ()) 0 hs)))
           byV m-hidden q′ = ⊥-elim (nj (trans (sym q′) (held-no _ (λ ()) 0 hs)))
+          byV (m-app _ _ _) q′ = ⊥-elim (nj (trans (sym q′) (held-no _ (λ ()) 0 hs)))
           byV m-lit q′ = ⊥-elim (nj (trans (sym q′) (held-no _ (λ ()) 0 hs)))
           byV (m-lam1 _) q′ = ⊥-elim (nj (trans (sym q′) (held-no _ (λ ()) 0 hs)))
           byV (m-lamω _) q′ = ⊥-elim (nj (trans (sym q′) (held-no _ (λ ()) 0 hs)))
@@ -447,6 +450,7 @@ module SP (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S
   cutH-mt ops (m-inl _) () hs us cv
   cutH-mt ops (m-inr _) () hs us cv
   cutH-mt ops m-hidden () hs us cv
+  cutH-mt ops (m-app _ _ _) () hs us cv
   cutH-mt ops (m-lam1 _) () hs us cv
   cutH-mt ops (m-lamω _) () hs us cv
   cutH-mt ops (m-lamωᶜ _) () hs us cv

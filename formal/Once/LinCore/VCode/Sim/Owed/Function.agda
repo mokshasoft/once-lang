@@ -40,7 +40,7 @@ open import Once.LinCore.CoreOpt.Recognise.Monoid fmt using (MonoidFold; mfold; 
 open import Once.LinCore.Image.Machine fmt bw using (Key; BSig; bsig; blockᴵ; kbody1; kbodyω; kfold; kbfold; kobs; kcopy; kfree; ktr1; ktrω; ktro; ktrc; ktrf)
 open import Once.SourcePath using (SrcPath)
 open import Once.LinCore.Image.Universe fmt bw using (Univ; allK; univ; module In; module ProgramW)
-open import Once.LinCore.Lower fmt bw using (nameOf; idx)
+open import Once.LinCore.Lower fmt bw using (nameOf; idx; nameA)
 open import Once.LinCore.VCode.Syntax fmt using (VFun; module Machine)
 open import Once.LinCore.VCode.Compile.Lower fmt bw using (module Lowering; module ProgramV; cellW; muLay; treeOf)
 open import Once.LinCore.Core.Values fmt bw using (wsz)
@@ -74,10 +74,10 @@ module F {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
          (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → ℕ)
          (wordOf : ∀ {b} → ⟦ b ⟧b → StoredValue FS) where
   open ProgramW ds f (univ ds f) refl using (U; ncty; blocks-all; blocks-in)
-  open Lowering U ncty using (blockFun; lowBlock)
+  open Lowering U ncty using (blockFun; lowBlock; accFn₀; accNamed)
   open In U using (CIn; lookupA)
   open ProgramV ds f (univ ds f) refl using (funsOf; mainV; vprog)
-  open Once.LinCore.VCode.Lowering.FindFunction.FB fmt ans bw ds f {FS} ldConst fr using (skip1; find-block0)
+  open Once.LinCore.VCode.Lowering.FindFunction.FB fmt ans bw ds f {FS} ldConst fr using (skip1; find-block0; find-acc)
   open Once.LinCore.VCode.Lowering.BlockChoice.Choice fmt ans bw U ncty using (block-sum; block-lent; block-low)
   open Once.LinCore.VCode.Sim.Relation.R fmt ans bw {FS} ds f ldConst fr wordOf using (rootFun; r-blk)
 
@@ -136,6 +136,12 @@ module F {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
               ≡ just (Lowering.monoidFoldFun (univ ds f) (ProgramW.ncty ds f (univ ds f) refl) (idx p) (wsz E)
                         (cellW (muLay F) (wsz (LF∙ F (μt F)))) r)
   find-fold ds′ F alg p q = trans (find-prog p) (cong just (block-sum (idx p) ds′ F alg (lookupA blocks-all p) q))
+
+  -- ★ (plan 0.159 arm 3 B) a key's accumulator entry, where it has one: its name finds the walk
+  -- (`Lowering.FindFunction.FB.find-acc` at this module's copies)
+  find-accP : ∀ {σ} {κ : Key σ} (p : (σ , κ) ∈ allK U) {g} → accFn₀ κ ≡ just g
+            → Machine.findFn {FS} {ℕ} Data.Nat._≟_ ldConst fr Prog (e-fn (nameA (idx p))) ≡ just (accNamed (idx p) g)
+  find-accP p q = find-acc (allK U) blocks-all 0 p q
 
   -- ★ (T3b S6b) a lent fold read as an arm: its name finds the lent arm (`FindFunction.FB.block-lent`)
   find-lent : ∀ {Γ′} (ds′ : Defs Γ′) F {E A} {pa : SrcPath} (p : lentOn ≡ Data.Bool.Base.true) (alg : Tm Γ′ (LF∙ F (μt F) ⊗t E) (LF∙ (shapeF F) A) A)

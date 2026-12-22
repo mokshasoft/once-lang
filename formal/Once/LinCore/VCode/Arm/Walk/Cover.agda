@@ -1,0 +1,95 @@
+-- SPDX-License-Identifier: AGPL-3.0-or-later
+-- Copyright (C) 2025-2026 Jonas Claesson
+------------------------------------------------------------------------
+-- Once.LinCore.VCode.Arm.Walk.Cover — plan 0.159 arm 3 (foldl) B: ★★ WHAT AN ACCUMULATOR SITE OWES, PROVED WHERE THE
+-- KEY IS A COVERED LIST WALK (`Sim.Base.AccSite.SiteOwed`, at the cover `Arm.Walk.CoverFacts.CovK`): the core's run
+-- (`Arm.Walk.FnRun.orunF`), the machine's call (`Sim.Step.WalkSite.walk-call`, over `walkFnRun`), no cell answered.
+------------------------------------------------------------------------
+
+{-# OPTIONS --guardedness #-}
+
+open import Data.Nat using (ℕ)
+import Data.Nat
+open import Data.List using (List; []; _∷_)
+open import Data.List.Membership.Propositional using (_∈_)
+import Data.List.Membership.DecPropositional
+open import Data.List.Relation.Unary.All using (All)
+import Data.List.Relation.Unary.All
+open import Data.Maybe.Base using (Maybe; just; nothing; _>>=_; is-just)
+open import Data.Product.Base using (Σ; _×_; _,_; proj₁; proj₂)
+open import Data.Bool.Base using (Bool; true; false)
+import Data.Bool.Properties
+open import Data.Sum.Base using (_⊎_; inj₁; inj₂)
+open import Data.Empty using (⊥-elim)
+open import Relation.Nullary using (Dec; yes; no)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; trans)
+open import Once.Spec.Numerics using (TargetNum)
+open import Once.IR.Semantics.Trace using (FFIAnswers)
+open import Once.LinCore.Core.FlatTypes using (Base; ⟦_⟧b; Lit; int)
+open import Once.CCC.FrameSemantics using (FrameSemantics)
+open import Once.CCC.Machine.SMCore using (StoredValue; AbstractInstr)
+open import Once.CCC.Label using (e-fn)
+
+module Once.LinCore.VCode.Arm.Walk.Cover (fmt : TargetNum) (ans : FFIAnswers) (bw : Base → ℕ) where
+
+open import Once.LinCore.Core.Syntax fmt using (One; Defs; LTm; Tm; LF∙; μt; Bt; Fn; many; owns; borrows; lentOn; shapeF; _⊗t_; Kone; _⊕f_; Kb; _⊗f_; Idf)
+open import Once.LinCore.CoreOpt.Recognise.MonoidInversion fmt using (LIST)
+open import Once.SourcePath using (SrcPath)
+open import Once.LinCore.Image.Machine fmt bw using (Key; kfold; kbfold; bsig)
+open import Once.LinCore.Image.Universe fmt bw using (AKey; allK; univ; module ProgramW)
+open import Once.LinCore.Core.Values fmt bw using (MV; mbase; wsz)
+open import Once.LinCore.VCode.Syntax fmt using (VFun; VIns; module Machine)
+open import Once.LinCore.Lower fmt bw using (nameA; idx)
+open import Once.LinCore.VCode.Compile.Lower fmt bw using (module Lowering)
+open import Once.LinCore.VCode.Arm.Walk.Read fmt using (ListRead; module ListRead; listRead?)
+import Once.LinCore.VCode.Arm.Walk.FnRun
+import Once.LinCore.VCode.Arm.Walk.CoverFacts
+import Once.LinCore.VCode.Arm.Recursion.Expr
+import Once.LinCore.VCode.Machine.LoadCell
+import Once.LinCore.VCode.Sim.Step.WalkSite
+import Once.LinCore.VCode.Sim.Step.CallPoint
+import Once.LinCore.VCode.Sim.Base.AccSite
+
+module CV {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
+          (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → ℕ)
+          (wordOf : ∀ {b} → ⟦ b ⟧b → StoredValue FS)
+          (Pv : List (VFun ℕ)) where
+  open ProgramW ds f (univ ds f) refl using (U; ncty)
+  open Lowering U ncty using (accFn₀; accNamed; svCE; readsF)
+  open Machine {FS} {ℕ} Data.Nat._≟_ ldConst fr using (findFn)
+  open Once.LinCore.VCode.Machine.LoadCell.L fmt ans bw {FS} U ncty wordOf ldConst fr Pv using (LitOK)
+  open Once.LinCore.VCode.Arm.Recursion.Expr.EX fmt ans bw {FS} U ncty wordOf ldConst fr Pv using (plainE; OpC)
+  open Once.LinCore.VCode.Arm.Walk.FnRun.FN fmt ans bw {FS} ds f ldConst fr wordOf Pv using (orunF; orunB; module Owned; module Lent)
+  open Once.LinCore.VCode.Arm.Walk.CoverFacts.CF fmt ans bw {FS} U ncty ldConst using (CovO; module CovO; CovK; cov-f; cov-b)
+  open Once.LinCore.VCode.Sim.Step.WalkSite.WS fmt ans bw {FS} ds f ldConst fr wordOf Pv using (walk-call; walk-callB)
+  open Once.LinCore.VCode.Sim.Step.CallPoint.SC fmt ans bw {FS} ds f ldConst fr wordOf using (ow-int)
+  open Once.LinCore.VCode.Sim.Base.AccSite.SA fmt ans bw {FS} ds f ldConst fr wordOf Pv using (SiteOwed)
+
+  ------------------------------------------------------------------------
+  -- ★★ what a covered key owes, proved
+  ------------------------------------------------------------------------
+
+  module Owe (lok : LitOK) (oV : OpC)
+             (fPa : ∀ {σ} {κ : Key σ} (p : (σ , κ) ∈ allK U) {g} → accFn₀ κ ≡ just g
+                  → findFn Pv (e-fn (nameA (idx p))) ≡ just (accNamed (idx p) g)) where
+    open Owned lok (λ {s} {x} {y₀} → oV {s} {x} {y₀}) fPa using (walkFnRun)
+    open Lent lok (λ {s} {x} {y₀} → oV {s} {x} {y₀}) fPa using (walkFnRunB)
+
+    siteOwed : ∀ {Γ′} {ds′ : Defs Γ′} {F E g B R} {pa : SrcPath} {alg : Tm Γ′ E (LF∙ F (Fn many g B R)) (Fn many g B R)}
+             → (bsig (just E) (μt F) (Fn many g B R) , kfold {at = pa} ds′ F alg) ∈ allK U
+             → is-just (accFn₀ (kfold {at = pa} ds′ F alg)) ≡ true
+             → CovK (kfold {at = pa} ds′ F alg) → SiteOwed ds′ pa owns alg
+    siteOwed {alg = alg} p ej (cov-f C) = record
+      { o-c0   = λ { (mbase x) i → refl }
+      ; o-run  = orunF (CovO.R C)
+      ; o-call = λ V inv inj _ → walk-call ow-int (orunF (CovO.R C)) (λ p′ → walkFnRun p′ C) ej V inv inj }
+
+    siteOwedB : ∀ {Γ′} {ds′ : Defs Γ′} {F E g B R} {pa : SrcPath} {p : lentOn ≡ true}
+                  {alg : Tm Γ′ (LF∙ F (μt F) ⊗t E) (LF∙ (shapeF F) (Fn many g B R)) (Fn many g B R)}
+              → (bsig (just (μt F ⊗t E)) One (Fn many g B R) , kbfold {at = pa} ds′ F p alg) ∈ allK U
+              → is-just (accFn₀ (kbfold {at = pa} ds′ F p alg)) ≡ true
+              → CovK (kbfold {at = pa} ds′ F p alg) → SiteOwed ds′ pa (borrows p) alg
+    siteOwedB {alg = alg} q ej (cov-b C) = record
+      { o-c0   = λ { (mbase x) i → refl }
+      ; o-run  = orunB (CovO.R C)
+      ; o-call = λ V inv inj _ → walk-callB ow-int (orunB (CovO.R C)) (λ q′ → walkFnRunB q′ C) ej V inv inj }

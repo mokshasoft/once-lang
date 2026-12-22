@@ -34,16 +34,17 @@ open import Once.Spec.Numerics using (TargetNum)
 
 module Once.LinCore.CoreOpt.AccLoop (fmt : TargetNum) where
 
-open import Data.Bool using (Bool; false; _∧_; if_then_else_)
+open import Data.Bool using (Bool; true; false; _∧_; if_then_else_)
 open import Data.Maybe using (Maybe; just; nothing; is-just)
 open import Data.Product.Base using (Σ; _,_)
+open import Relation.Binary.PropositionalEquality using (_≡_)
 open import Once.SourcePath using (SrcPath)
 open import Once.LinCore.Core.Syntax fmt
 open import Once.LinCore.CoreOpt.Rewrite fmt using (m1; m2; KEnv; kid; k⊗; kno; sub; reroundL; reroundN)
 open import Once.LinCore.CoreOpt.Structural fmt using (Still; still?)
 open import Once.LinCore.CoreOpt.Recognise.Tree fmt using (layerOf)
 open import Once.LinCore.CoreOpt.KnownClosure fmt
-  using (Kc; kc-c; kc-l; kc-loop; kcAt; At; at-acc; Leaf; Pos; here; pl; pr; put; Pl; pl-id; pl-∘; pl-⊗l; pl-⊗r;
+  using (Kc; kc-c; kc-l; kc-loop; kc-loopE; kcAt; At; at-acc; Leaf; Pos; here; pl; pr; put; Pl; pl-id; pl-∘; pl-⊗l; pl-⊗r;
          pl-a₁; pl-a₂; pl-a₃; pl-a⁻₁; pl-a⁻₂; pl-a⁻₃; pl-sl; pl-sr; pl-ρ; pl-ρ⁻; pl-λ; pl-λ⁻; pl-b; plTm; pl?;
          Fd; fd-k; fd-f; fd-g; fd-l; fd-r; fd-b; fdX; fdRest; fdBody; enTm; fd?; Lv; Ev; evW; orM; PlAt)
 
@@ -217,6 +218,7 @@ kcTail : ∀ {Γ E X g A R} {c : Tm Γ E X (Fn many g A R)} → Kc c → ∀ {g�
 kcTail (kc-c b₀ γ) πk  = m1 blift (tailO b₀ (pl πk) here)
 kcTail (kc-l t γ) πk   = m1 (λ t′ → lul ∘l ((drop ⊗l lid) ∘l lend (bsnd t′))) (tailE t πk here)
 kcTail (kc-loop c b) πk = nothing
+kcTail (kc-loopE c b) πk = nothing
 
 fdTail : ∀ {Γ E S T g A R} {q : Tm Γ E S T} {π : Pos T (Fn many g A R)} (d : Fd q π) → ∀ {g′} (πk : Pos (fdX d) (Fn many g′ A R))
        → Maybe (Tm Γ E (put πk One ⊗t A) A)
@@ -342,8 +344,8 @@ loopC {F = F} {g} {A} {B} l _ (cs-case n k) =
   loopR l (armCall n) (m1 (castP l (Fn many g A B) (μt F)) (armStep (consP l (Fn many g A B)) k))
 loopC l alg cs-other = nothing
 
--- ★ (plan 0.159 C7) a TREE's fold: the call of its answer put beside it, over the lent environment. `VCode.Compile.Accumulate`
--- makes the two one call of the fold with its accumulator. Its arms closures built of their inputs, so that the
+-- ★ (plan 0.159 C7) a TREE's fold: the call of its answer put beside it, over the lent environment. The lowering
+-- (`VCode.Compile.Lower.lowS`, its site stages) makes the two one call of the key's entry with its accumulator. Its arms closures built of their inputs, so that the
 -- fold has no event
 builtArms : ∀ {Γ X T g A B} (alg : Tm Γ X T (Fn many g A B)) → CsV alg → Bool
 builtArms _ (cs-case n k) = is-just (armCall n) ∧ is-just (armCall k)
@@ -354,8 +356,44 @@ callT {F = F} pa alg = lul ∘l ((drop ⊗l lid) ∘l (lend (bsnd (levω ∘l (l
 
 loopF : ∀ {Γ X F g A B} → Maybe (LoopL F) → SrcPath → Tm Γ X (LF∙ F (Fn many g A B)) (Fn many g A B)
       → Maybe (LTm Γ ((X ⊗t μt F) ⊗t A) B)
-loopF (just l)         pa alg = loopC l (layer l alg) (csV (layer l alg))
+-- (plan 0.159 arm 3, foldl) a list's fold, as a tree's, stays a fold and its call side by side, in one form (`callT`:
+-- its image the fixed site `unpair ⨾ call κ ⨾ pair ⨾ oncify ⨾ icall` the lowering takes as one call of the fold's
+-- accumulator entry, `Lowering.AccWalkCode`); a counter's has no entry, and keeps the loop
+loopF (just l-nat)     pa alg = loopC l-nat (layer l-nat alg) (csV (layer l-nat alg))
+loopF {F = F} (just l-list) pa alg = if builtArms alg (csV alg) then just (callT pa alg) else nothing
 loopF {F = F} nothing  pa alg = if is-just (layerOf F) ∧ builtArms alg (csV alg) then just (callT pa alg) else nothing
+
+-- (a lent fold's algebra reads its lent environment's own half, `bsnd`, around the case)
+-- (a view at general indices)
+data BsV {Γ : Cx} : ∀ {X T C} → Tm Γ X T C → Set where
+  bs   : ∀ {E₁ E₂ T C} (a : Tm Γ E₂ T C) → BsV (bsnd {E₁ = E₁} a)
+  bs-o : ∀ {X T C} {t : Tm Γ X T C} → BsV t
+
+bsV : ∀ {Γ X T C} (t : Tm Γ X T C) → BsV t
+bsV (bsnd a) = bs a
+{-# CATCHALL #-}
+bsV t        = bs-o
+
+builtBy : ∀ {Γ X T g A B} (alg : Tm Γ X T (Fn many g A B)) → BsV alg → Bool
+builtBy _ (bs a)     = builtArms a (csV a)
+builtBy alg bs-o     = builtArms alg (csV alg)
+
+builtR : ∀ {Γ X T g A B} → Tm Γ X T (Fn many g A B) → Bool
+builtR alg = builtBy alg (bsV alg)
+
+-- ★ (plan 0.159 arm 3, foldl) a LENT list's fold and its call side by side: the list in the environment, the
+-- algebra's lent environment made by `r` from the leaf's input, at once (`Still`) (its image the same fixed site, at `kbfold`)
+callTB : ∀ {Γ Xa S F g A B} → SrcPath → (p : lentOn ≡ true)
+       → Tm Γ (LF∙ F (μt F) ⊗t Xa) (LF∙ (shapeF F) (Fn many g A B)) (Fn many g A B) → Tm Γ (μt F) S (Xa ⊗t One)
+       → Tm Γ (μt F) (S ⊗t A) B
+callTB {F = F} pa p alg r = lul ∘l ((drop ⊗l lid) ∘l (lend (levω ∘l (lcata F {at = pa} (borrows p) alg ⊗l lid)) ∘l (lassoc ∘l (r ⊗l lid))))
+
+loopLent : ∀ {Γ Xa S F g A B} → Maybe (LoopL F) → SrcPath → (p : lentOn ≡ true)
+      → Tm Γ (LF∙ F (μt F) ⊗t Xa) (LF∙ (shapeF F) (Fn many g A B)) (Fn many g A B) → Tm Γ (μt F) S (Xa ⊗t One)
+      → Maybe (Tm Γ (μt F) (S ⊗t A) B)
+loopLent (just l-list) pa p alg r = if builtR alg then m1 (λ _ → callTB pa p alg r) (still? r) else nothing
+{-# CATCHALL #-}
+loopLent ml pa p alg r            = nothing
 
 -- (the shape: a fold, its algebra's environment lent and dropped after; a view)
 data AcV {Γ : Cx} {E : LTy} : ∀ {X Y} → Tm Γ E X Y → Set where
@@ -422,6 +460,36 @@ acFn : ∀ {Γ E Xa F C} {at : SrcPath} (alg : Tm Γ Xa (LF∙ F C) C) → FnV C
 acFn {F = F} {at = pa} alg (fv g A B) = m1 (kc-loop _) (loopF (loopL? F) pa alg)
 acFn alg fv-other           = nothing
 
+-- (the lent shape: the fold's environment the list beside the algebra's, made by `r`; a view at the environment
+-- as an index, read one generator at a time)
+data LbV {Γ : Cx} : ∀ {E X Y} → Tm Γ E X Y → Set where
+  lb   : ∀ {Xa F C S} {at : SrcPath} (p : lentOn ≡ true) (alg : Tm Γ (LF∙ F (μt F) ⊗t Xa) (LF∙ (shapeF F) C) C)
+         (r : Tm Γ (μt F) S (Xa ⊗t One)) → LbV (lend (lcata F {at = at} (borrows p) alg) ∘l r)
+  lb-o : ∀ {E X Y} {t : Tm Γ E X Y} → LbV t
+
+lbV : ∀ {Γ E X Y} (t : Tm Γ E X Y) → LbV t
+lbV (lend (lcata F (borrows p) alg) ∘l r) = lb p alg r
+{-# CATCHALL #-}
+lbV t                                     = lb-o
+
+abFn : ∀ {Γ Xa S F C} {at : SrcPath} (p : lentOn ≡ true) (alg : Tm Γ (LF∙ F (μt F) ⊗t Xa) (LF∙ (shapeF F) C) C)
+       (r : Tm Γ (μt F) S (Xa ⊗t One)) → FnV C
+     → Maybe (Kc (lul ∘l ((drop ⊗l lid) ∘l (lend (lcata F {at = at} (borrows p) alg) ∘l r))))
+abFn {F = F} {at = pa} p alg r (fv g A B) = m1 (kc-loopE _) (loopLent (loopL? F) pa p alg r)
+abFn p alg r fv-other                     = nothing
+
+abE : ∀ {Γ E X Z Y} (h : Tm Γ E X (Z ⊗t Y)) → LbV h → Maybe (Kc (lul ∘l ((drop ⊗l lid) ∘l h)))
+abE _ (lb {C = C} p alg r) = abFn p alg r (fnV C)
+abE h lb-o                 = nothing
+
+abD : ∀ {Γ E X Y} (g : Tm Γ E X (One ⊗t Y)) → DrV g → Maybe (Kc (lul ∘l g))
+abD _ (dr h) = abE h (lbV h)
+abD g dr-o   = nothing
+
+abL : ∀ {Γ E X Y} (c : Tm Γ E X Y) → LuV c → Maybe (Kc c)
+abL _ (lu g) = abD g (drV g)
+abL c lu-o   = nothing
+
 acBy : ∀ {Γ E X Y} (c : Tm Γ E X Y) → AcV c → Maybe (Kc c)
 acBy _ (av {C = C} alg) = acFn alg (fnV C)
 acBy c av-other         = nothing
@@ -429,6 +497,14 @@ acBy c av-other         = nothing
 -- ★ the fold into an exponential, its algebra's environment lent and dropped after: its call a loop
 ac? : ∀ {Γ E X Y} (c : Tm Γ E X Y) → Maybe (Kc c)
 ac? c = acBy c (acV c)
+
+-- ★ (plan 0.159 arm 3, foldl) the lent fold's leaf: found by `CoreOpt.LentPass`, after it has made the fold's
+-- algebra (`LentArm`: the producer's closures in it), so the call rule over it runs there
+lentLeaf : ∀ {Γ} → Leaf Γ
+lentLeaf c = abL c (luV c)
+
+accLentAt : ∀ {Γ E E′ S B C} (lv : Lv E′ E) (f : Tm Γ E′ B C) (q : Tm Γ E S B) → Maybe (Ev lv f q)
+accLentAt lv f q = evW lentLeaf lv f q
 
 -- the leaves the call rule takes: a closure built just now (`kcAt tl`), else a fold into an exponential
 accLeaf : ∀ {Γ} → At → Leaf Γ

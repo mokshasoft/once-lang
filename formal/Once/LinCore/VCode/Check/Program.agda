@@ -41,7 +41,7 @@ open import Once.CCC.Label using (EntryId; e-fn; e-thunk; _≟ᴱ_)
 open import Once.CCC.Machine.SMCore using (AbstractInstr; RegOps)
 open import Once.CCC.Machine.TagBound using (TagW)
 open import Once.Spec.Name using (CanonicalName)
-open import Once.LinCore.Lower fmt bw using (nameOf; tl; Fam; fam-b; fam-r; nameF)
+open import Once.LinCore.Lower fmt bw using (nameOf; tl; Fam; fam-b; fam-r; fam-a; nameF)
 open import Once.LinCore.VCode.Syntax fmt
 open import Once.LinCore.VCode.Check.Soundness fmt using (lookupF; callsF; targetsF; retF; allIF; module Valid; allIF-mono; ∧-r)
 open import Once.LinCore.VCode.Image.EveryInstruction fmt {FS} using (AllC; AllF)
@@ -207,8 +207,9 @@ module P (ldConst : ∀ {b} → Lit b → AbstractInstr) (k : ℕ) (ro : RegOps)
                   (is-true? (validF g) ×-dec is-true? (cv g) ×-dec is-true? (callsF VP g) ×-dec is-true? (targetsF g) ×-dec allF? made? g)
 
     fam? : ∀ e i → Dec (Σ Fam λ φ → e ≡ e-fn (nameF φ i))
-    fam? e i = map′ (λ { (inj₁ q) → fam-b , q ; (inj₂ q) → fam-r , q }) (λ { (fam-b , q) → inj₁ q ; (fam-r , q) → inj₂ q })
-                    ((e ≟ᴱ e-fn (nameF fam-b i)) ⊎-dec (e ≟ᴱ e-fn (nameF fam-r i)))
+    fam? e i = map′ (λ { (inj₁ q) → fam-b , q ; (inj₂ (inj₁ q)) → fam-r , q ; (inj₂ (inj₂ q)) → fam-a , q })
+                    (λ { (fam-b , q) → inj₁ q ; (fam-r , q) → inj₂ (inj₁ q) ; (fam-a , q) → inj₂ (inj₂ q) })
+                    ((e ≟ᴱ e-fn (nameF fam-b i)) ⊎-dec ((e ≟ᴱ e-fn (nameF fam-r i)) ⊎-dec (e ≟ᴱ e-fn (nameF fam-a i))))
 
     named? : ∀ g → Dec (Named g)
     named? g = Data.Nat.Properties.anyUpTo? (λ i → fam? (VFun.name g) i ⊎-dec (VFun.name g ≟ᴱ e-thunk (tl i))) N

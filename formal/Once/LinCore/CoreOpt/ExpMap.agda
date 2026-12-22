@@ -16,7 +16,7 @@
 --
 --   llamω t γ ∘l q  ↦  llamωᶜ (kt (mpSub m b₀)) γ′ ∘l p
 --
--- where `b₀` is the found closure's call as a body (`fdOne`), `p` what is left of `q` (`fdRest`), and
+-- where `b₀` is the found closure's call as a body (`fdOne?`, none for a lent fold), `p` what is left of `q` (`fdRest`), and
 -- `mpSub` the chain with `b₀` in place of the call (`levω`), as `ownT` spells it. The new body's known
 -- tags are taken (`kt`: the conversion's `case` after `b₀`'s injection), and its grade decided again;
 -- undecided, the old closure is kept.
@@ -41,7 +41,7 @@ open import Data.Maybe using (Maybe; just; nothing)
 open import Once.LinCore.Core.Syntax fmt
 open import Once.LinCore.CoreOpt.Rewrite fmt using (gd?)
 open import Once.LinCore.CoreOpt.KnownTag fmt using (kt)
-open import Once.LinCore.CoreOpt.KnownClosure fmt using (Pos; here; Fd; fdRest; fdOne; enTm)
+open import Once.LinCore.CoreOpt.KnownClosure fmt using (Pos; here; Fd; fdRest; fdOne?; enTm)
 
 -- ★ an owned form that is a chain of conversions around the call of the closure it reads
 data Mp {Γ : Cx} (g : Gr) (A₀ B₀ : LTy) : ∀ {A B} {t : Tm Γ (Fn many g A₀ B₀) A B} → Own t → Set where
@@ -90,9 +90,15 @@ expB : ∀ {Γ E S g Y Z A B} (t : Tm Γ Y A B) (γ : Gd g t) (q : Tm Γ E S Y) 
      → Tm Γ E S (Fn many g A B)
 expB {g = g} t γ q p b = expG t γ q p (kt b) (gd? g (kt b))
 
+-- (the found closure's call as a body at none, if it has one: a lent fold's reads its environment, `kc-loopE`)
+expO : ∀ {Γ E S g g₀ A₀ B₀ A B Z} (t : Tm Γ (Fn many g₀ A₀ B₀) A B) (γ : Gd g t) {o : Own t} (m : Mp g₀ A₀ B₀ o)
+       (q : Tm Γ E S (Fn many g₀ A₀ B₀)) (p : Tm Γ E S Z) → Maybe (LTm Γ (Z ⊗t A₀) B₀) → Tm Γ E S (Fn many g A B)
+expO t γ m q p (just b₀) = expB t γ q p (mpSub m b₀)
+expO t γ m q p nothing   = llamω t γ ∘l q
+
 -- ★ a converting closure over a closure built just now, fused
 expMap : ∀ {Γ E S g Y A B} (t : Tm Γ Y A B) (γ : Gd g t) (q : Tm Γ E S Y) {o : Own t} → Maybe (MpV o)
        → Maybe (Fd q here) → Tm Γ E S (Fn many g A B)
-expMap t γ q (just (mpv m)) (just d) = expB t γ q (enTm (fdRest d)) (mpSub m (fdOne d))
+expMap t γ q (just (mpv m)) (just d) = expO t γ m q (enTm (fdRest d)) (fdOne? d)
 expMap t γ q (just (mpv m)) nothing  = llamω t γ ∘l q
 expMap t γ q nothing        _        = llamω t γ ∘l q

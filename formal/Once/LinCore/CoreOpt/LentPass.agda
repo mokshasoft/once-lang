@@ -23,6 +23,9 @@ open import Once.LinCore.Core.Syntax fmt
 open import Once.LinCore.CoreOpt.Rewrite fmt using (gd?; WalkV; wv-L; wv-N; wv-no; walkV; reroundL; reroundN; keepL; keepN)
 open import Once.LinCore.CoreOpt.Lifted fmt using (lam′; lamω′; lamωᶜ′; iter′; body1P; bodyωP)
 open import Once.LinCore.CoreOpt.LentArm fmt using (LAlg; lentAt)
+open import Data.Maybe using (Maybe; just; nothing)
+open import Once.LinCore.CoreOpt.KnownClosure fmt using (Ev; lv-id; betaE)
+open import Once.LinCore.CoreOpt.AccLoop fmt using (accLentAt)
 
 -- ★ a composite, viewed: the lent fold's composite (`LentArm.lentC`), or any other
 data LentV {Γ : Cx} : ∀ {E A B C} → Tm Γ E B C → Tm Γ E A B → Set where
@@ -148,10 +151,16 @@ lentVOf f g dv-other v              = lv-other
 lentV : ∀ {Γ E A B C} (f : Tm Γ E B C) (g : Tm Γ E A B) → LentV f g
 lentV f g = lentVOf f g (dv f) (gv g)
 
+-- ★ (plan 0.159 arm 3, foldl) any other composite: a lent list's fold applied at once, where its algebra is
+-- now made (`AccLoop.lentLeaf`), becomes the fold and its call side by side (`AccLoop.callTB`)
+accL : ∀ {Γ E A B C} (f : Tm Γ E B C) (g : Tm Γ E A B) → Maybe (Ev lv-id f g) → Tm Γ E A C
+accL f g (just e) = betaE e
+accL f g nothing  = f ∘l g
+
 -- the composite at its view
 lentComp : ∀ {Γ E A B C} (ds : Defs Γ) (f : Tm Γ E B C) (g : Tm Γ E A B) → LentV f g → Tm Γ E A C
 lentComp ds _ _ (lv-at a p alg q) = lentAt ds a p alg q
-lentComp ds f g lv-other          = f ∘l g
+lentComp ds f g lv-other          = accL f g (accLentAt lv-id f g)
 
 -- ★ THE PASS over a term, at the definitions before it
 lentTm : ∀ {Γ E A B} → Defs Γ → Tm Γ E A B → Tm Γ E A B

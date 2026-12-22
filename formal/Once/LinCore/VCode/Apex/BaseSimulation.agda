@@ -48,6 +48,7 @@ import Once.LinCore.VCode.Layers
 import Once.LinCore.VCode.Sim.Base.Assembly
 import Once.LinCore.VCode.Apex.Instance
 import Once.LinCore.VCode.Shape.OwedArmLands
+import Once.LinCore.VCode.Shape.OwedAccLands
 import Once.LinCore.VCode.Trace.LoweredWithTrace
 
 module Apex {Γ} (ds : Defs Γ) (f : LTm Γ One One)
@@ -96,7 +97,8 @@ module Apex {Γ} (ds : Defs Γ) (f : LTm Γ One One)
     ; o-fit       = Once.LinCore.VCode.Apex.Instance.I.o-fit Mach bw ds f k ro entry-frame entry-regs image
     ; o-fn        = Once.LinCore.VCode.Apex.Instance.I.o-fn Mach bw ds f k ro entry-frame entry-regs image
     ; o-tfn       = Once.LinCore.VCode.Apex.Instance.I.o-tfn Mach bw ds f k ro entry-frame entry-regs image
-    ; o-arm       = Once.LinCore.VCode.Shape.OwedArmLands.Lands.arm-lands Mach bw ds f k ro ι (λ {s} {x} {y₀} {tp} {L} {L′} → o-op {s} {x} {y₀} {tp} {L} {L′}) (λ {s} {x} {tp} {L} {L′} → o-opend {s} {x} {tp} {L} {L′}) entry-frame entry-regs image }
+    ; o-arm       = Once.LinCore.VCode.Shape.OwedArmLands.Lands.arm-lands Mach bw ds f k ro ι (λ {s} {x} {y₀} {tp} {L} {L′} → o-op {s} {x} {y₀} {tp} {L} {L′}) (λ {s} {x} {tp} {L} {L′} → o-opend {s} {x} {tp} {L} {L′}) entry-frame entry-regs image
+    ; o-acc       = Once.LinCore.VCode.Shape.OwedAccLands.Lands.acc-lands Mach bw ds f k ro ι (λ {s} {x} {y₀} {tp} {L} {L′} → o-op {s} {x} {y₀} {tp} {L} {L′}) (λ {s} {x} {tp} {L} {L′} → o-opend {s} {x} {tp} {L} {L′}) entry-frame entry-regs image }
 
   -- ★★ the lowering's run as LayerSim takes it, at this instance (`VCode.Sim.Base.Assembly.BB.Sim.vlowered`)
   vlowered : Once.LinCore.VCode.Layers.VLowered (fs-numerics Mach) (fs-ffi Mach) bw {Mach} ldConst (Once.LinCore.VCode.Apex.Instance.I.fr Mach bw ds f k ro entry-frame entry-regs image) ds f

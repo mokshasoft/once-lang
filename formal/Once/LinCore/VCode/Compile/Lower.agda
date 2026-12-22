@@ -53,7 +53,7 @@ open import Once.LinCore.Image.Configurations fmt bw using (Sh; _∣_)
 open import Once.LinCore.Image.Machine fmt bw
 open import Once.LinCore.Core.Values fmt bw using (wsz; hdr)
 open import Once.LinCore.Image.Universe fmt bw
-open import Once.LinCore.Lower fmt bw using (nameOf; nameR; tl; idx; lentW; cmpOf; opSig; inMem)
+open import Once.LinCore.Lower fmt bw using (nameOf; nameR; nameA; tl; idx; lentW; cmpOf; opSig; inMem)
 import Once.Arith.SigOp.Compare
 open import Once.LinCore.VCode.Syntax fmt
 import Once.LinCore.VCode.Compile.InPlace
@@ -69,6 +69,7 @@ open import Once.LinCore.CoreOpt.Recognise.Tree fmt using (TreeFold; tsum; thgt;
 open import Once.LinCore.CoreOpt.Rewrite fmt using (isAdd; isMul)
 open import Once.LinCore.CoreOpt.Recognise.Recursion fmt using (Recursion; recursion; recursion?)
 open import Once.LinCore.CoreOpt.Recognise.ListWrite fmt using (ListWrite; lwrite; lwork; Work; write; branch; listWrite?; headOf; headT)
+open import Once.LinCore.CoreOpt.Recognise.Accumulate fmt using (Step; word; build; Accum; accum?)
 open import Once.LinCore.CoreOpt.Recognise.Verdict fmt using (Verdict; forward-monoid; general; store-map; foldVerdict; monoidVerdict)
 open import Once.SourcePath using (SrcPath)
 import Data.Bool
@@ -709,11 +710,87 @@ module Lowering (U : Univ)
     brt (hd (topO nT)) x (flatN (withTop {B = B} nT (payload B (topO nT)))) h (flatN (withTop {B = A} nT (payload A (topO nT)))) , σ′
 
   ----------------------------------------------------------------------
+  -- (plan 0.159 arm 3, foldl) the accumulator site's views, each at general indices: the lowering reads the site by
+  -- them, and so a proof follows it stage by stage (a catch-all clause leaves its instruction neutral)
+  ----------------------------------------------------------------------
+
+  data UpV : ∀ {sh sh′} → Insᴵ sh sh′ → Set where
+    up-u : ∀ {Es A B S} → UpV (unpair {Es = Es} {A = A} {B = B} {S = S})
+    up-o : ∀ {sh sh′} {i : Insᴵ sh sh′} → UpV i
+
+  upV : ∀ {sh sh′} (i : Insᴵ sh sh′) → UpV i
+  upV unpair = up-u
+  {-# CATCHALL #-}
+  upV i      = up-o
+
+  data CaV : ∀ {sh T} → Codeᴵ sh T → Set where
+    ca-k : ∀ {σ Es S T} (κ : Key σ) (c : Codeᴵ (BSig.top σ ⊳ Es ∣ BSig.cod σ ∷ S) T) → CaV (call κ ⨾ c)
+    ca-o : ∀ {sh T} {c : Codeᴵ sh T} → CaV c
+
+  caV : ∀ {sh T} (c : Codeᴵ sh T) → CaV c
+  caV (call κ ⨾ c) = ca-k κ c
+  {-# CATCHALL #-}
+  caV c            = ca-o
+
+  data SgV : BSig → Set where
+    sg-j : ∀ E X C → SgV (bsig (just E) X C)
+    sg-o : ∀ {s} → SgV s
+
+  sgV : (s : BSig) → SgV s
+  sgV (bsig (just E) X C) = sg-j E X C
+  {-# CATCHALL #-}
+  sgV s                   = sg-o
+
+  data PoV : ∀ {sh T} → Codeᴵ sh T → Set where
+    po-k : ∀ {Es g A R S T} (c : Codeᴵ (Es ∣ R ∷ S) T) → PoV (pair ⨾ oncify {Es = Es} {g = g} {A = A} {B = R} {S = S} ⨾ icall ⨾ c)
+    po-o : ∀ {sh T} {c : Codeᴵ sh T} → PoV c
+
+  poV : ∀ {sh T} (c : Codeᴵ sh T) → PoV c
+  poV (pair ⨾ oncify ⨾ icall ⨾ c) = po-k c
+  {-# CATCHALL #-}
+  poV c                           = po-o
+
+  -- a key as its entry reads it: a fold, owned or lent, or another
+  data AccV : ∀ {σ} → Key σ → Set where
+    av-f : ∀ {Γ} {at : SrcPath} (ds : Defs Γ) F {E A} (alg : Tm Γ E (LF∙ F A) A) → AccV (kfold {at = at} ds F alg)
+    av-b : ∀ {Γ} {at : SrcPath} (ds : Defs Γ) F {E A} (p : lentOn ≡ true) (alg : Tm Γ (LF∙ F (μt F) ⊗t E) (LF∙ (shapeF F) A) A)
+         → AccV (kbfold {at = at} ds F p alg)
+    av-o : ∀ {σ} {κ : Key σ} → AccV κ
+
+  accV : ∀ {σ} (κ : Key σ) → AccV κ
+  accV (kfold ds F alg)    = av-f ds F alg
+  accV (kbfold ds F p alg) = av-b ds F p alg
+  {-# CATCHALL #-}
+  accV κ                   = av-o
+
+  ----------------------------------------------------------------------
   -- ★ AN INSTRUCTION AND A CODE, at their shapes' names; `k` what follows
   ----------------------------------------------------------------------
 
+  -- (key `j`'s accumulator entry, `Lowering.AccWalkCode`: defined with the shapes' code, below)
+  accFn : ∀ {σ} → ℕ → Key σ → Maybe (VFun ℕ)
+  -- (the same of no name: whether a key has an entry is its own, not its index's)
+  accFn₀ : ∀ {σ} → Key σ → Maybe (VFun ℕ)
+  accFnV : ∀ {σ} (κ : Key σ) → AccV κ → Maybe (VFun ℕ)
+
   lowI : ∀ {sh sh′} → Nms sh → (i : Insᴵ sh sh′) → IIn i → Kont sh′ → St → VCode ℕ × St
   lowC : ∀ {sh T} → Nms sh → (c : Codeᴵ sh T) → CIn c → Kont T → St → VCode ℕ × St
+  lowS : ∀ {sh sh′ T} → Nms sh → (i : Insᴵ sh sh′) → (c : Codeᴵ sh′ T) → IIn i → CIn c → Kont T → St → VCode ℕ × St
+  siteA : ∀ {Es A B S T} → Nms (Es ∣ (A ⊗t B) ∷ S) → (c : Codeᴵ (Es ∣ A ∷ B ∷ S) T) → CIn c → Kont T → St → VCode ℕ × St
+        → VCode ℕ × St
+  siteB : ∀ {Es B S T σ} → Nms (BSig.top σ ⊳ Es ∣ _ ∷ S) → (κ : Key σ) → (σ , κ) ∈ allK U
+        → (c : Codeᴵ (BSig.top σ ⊳ Es ∣ BSig.cod σ ∷ B ∷ S) T) → CIn c → Kont T → St → VCode ℕ × St → VCode ℕ × St
+  siteC : ∀ {Es X C B S T σ} → Nms (Es ∣ (X ⊗t B) ∷ S) → Nm → Key σ → ℕ
+        → (c : Codeᴵ (Es ∣ C ∷ B ∷ S) T) → CIn c → Kont T → St → VCode ℕ × St → VCode ℕ × St
+  lowSV : ∀ {sh sh′ T} → Nms sh → (i : Insᴵ sh sh′) → (c : Codeᴵ sh′ T) → IIn i → CIn c → Kont T → St → UpV i → VCode ℕ × St
+  siteAV : ∀ {Es A B S T} → Nms (Es ∣ (A ⊗t B) ∷ S) → (c : Codeᴵ (Es ∣ A ∷ B ∷ S) T) → CIn c → Kont T → St → VCode ℕ × St
+         → CaV c → VCode ℕ × St
+  siteBV : ∀ {Es B S T σ} → Nms (BSig.top σ ⊳ Es ∣ _ ∷ S) → (κ : Key σ) → (σ , κ) ∈ allK U
+         → (c : Codeᴵ (BSig.top σ ⊳ Es ∣ BSig.cod σ ∷ B ∷ S) T) → CIn c → Kont T → St → VCode ℕ × St → SgV σ → VCode ℕ × St
+  siteCV : ∀ {Es X C B S T σ} → Nms (Es ∣ (X ⊗t B) ∷ S) → Nm → Key σ → ℕ
+         → (c : Codeᴵ (Es ∣ C ∷ B ∷ S) T) → CIn c → Kont T → St → VCode ℕ × St → PoV c → VCode ℕ × St
+  siteK : ∀ {Es X B S R T} → Nms (Es ∣ (X ⊗t B) ∷ S) → Nm → ℕ
+        → (c : Codeᴵ (Es ∣ R ∷ S) T) → CIn c → Kont T → St → Maybe (VFun ℕ) → VCode ℕ × St → VCode ℕ × St
 
   -- plumbing: names only
   lowI nm (unpair {A = A}) ev k σ =
@@ -786,7 +863,7 @@ module Lowering (U : Univ)
 
   lowC nm end ev k σ = k nm σ
   lowC nm halted ev k σ = leave , σ
-  lowC nm (i ⨾ c) (ei , ec) k σ = lowI nm i ei (λ nm′ σ′ → lowC nm′ c ec k σ′) σ
+  lowC nm (i ⨾ c) (ei , ec) k σ = lowS nm i c ei ec k σ
   -- ★ a case: each arm a block of its own, the payload's names past the tag
   lowC nm (case {A = A} {B} c₁ c₂) (e₁ , e₂) k σ =
     let ab = topO nm ; r₁ = reserve σ ; l₁ = proj₁ r₁ ; r₂ = reserve (proj₂ r₁) ; l₂ = proj₁ r₂
@@ -800,6 +877,53 @@ module Lowering (U : Univ)
         σ₁ = fill l₁ (vblock [] (proj₁ a₁)) (proj₂ a₁)
         a₂ = lowC ((payload E₂ e ∷ Nms.envN nm) ∥ₙ Nms.opdN nm) c₂ e₂ k σ₁
     in brt (hd e) l₁ [] l₂ [] , fill l₂ (vblock [] (proj₁ a₂)) (proj₂ a₂)
+
+  -- ★ (plan 0.159 arm 3, foldl) THE ACCUMULATOR SITE: a fold called and its answer called with the accumulator
+  -- (`CoreOpt.AccLoop`'s `callT`: `unpair ⨾ call κ ⨾ pair ⨾ oncify ⨾ icall`), where the fold has an accumulator entry,
+  -- is one call of the entry `a<j>` (the fold's top view and argument, then the accumulator); else an instruction, then
+  -- the rest (`dflt`). Read in stages, each at shapes whose indices are names (`siteA`: the call, `siteB`: its key's
+  -- signature, `siteC`: the answer's call)
+  lowS nm i c ei ec k σ = lowSV nm i c ei ec k σ (upV i)
+
+  lowSV nm _ c e₀ ec k σ up-u = siteA nm c ec k σ (lowI nm unpair e₀ (λ nm′ σ′ → lowC nm′ c ec k σ′) σ)
+  lowSV nm i c ei ec k σ up-o = lowI nm i ei (λ nm′ σ′ → lowC nm′ c ec k σ′) σ
+
+  siteA nm c ec k σ dflt = siteAV nm c ec k σ dflt (caV c)
+
+  siteAV nm _ ec k σ dflt (ca-k κ c) = siteB nm κ (proj₁ ec) c (proj₂ ec) k σ dflt
+  siteAV nm c ec k σ dflt ca-o     = dflt
+
+  siteB {σ = s} nm κ κ∈ c ec k σ dflt = siteBV nm κ κ∈ c ec k σ dflt (sgV s)
+
+  siteBV nm κ κ∈ c ec k σ dflt (sg-j E X C) = siteC nm (topE nm) κ (idx κ∈) c ec k σ dflt
+  siteBV nm κ κ∈ c ec k σ dflt sg-o       = dflt
+
+  siteC nm ew κ j c ec k σ dflt = siteCV nm ew κ j c ec k σ dflt (poV c)
+
+  siteCV nm ew κ j _ ec k σ dflt (po-k c) = siteK nm ew j c (proj₂ (proj₂ (proj₂ ec))) k σ (accFn j κ) dflt
+  siteCV nm ew κ j c ec k σ dflt po-o   = dflt
+
+  -- (the key's entry, when it has one: one call of it, the answer's continuation then)
+  siteK {R = R} nm ew j c ec k σ (just _) dflt = callK (vcall (nameA j) (ew ++ topO nm)) (wsz R) (λ rs → lowC (withTop nm rs) c ec k) σ
+  siteK nm ew j c ec k σ nothing dflt         = dflt
+
+  -- ★ (plan 0.159 arm 3, foldl) whether the site after an `unpair` is lowered as the entry's call (the views' path,
+  -- then the key's entry): the simulation's split at an `unpair` (`VCode.Sim.Base.Assembly`)
+  siteOnA : ∀ {Es A B S T} (c : Codeᴵ (Es ∣ A ∷ B ∷ S) T) → CIn c → CaV c → Bool
+  siteOnB : ∀ {Es B S T σ} (κ : Key σ) → (σ , κ) ∈ allK U → (c : Codeᴵ (BSig.top σ ⊳ Es ∣ BSig.cod σ ∷ B ∷ S) T) → SgV σ → Bool
+  siteOnC : ∀ {σ sh T} → ℕ → Key σ → (c : Codeᴵ sh T) → PoV c → Bool
+
+  siteOnA _ ec (ca-k {σ = s} κ c) = siteOnB κ (proj₁ ec) c (sgV s)
+  siteOnA c ec ca-o               = false
+
+  siteOnB κ κ∈ c (sg-j E X C) = siteOnC (idx κ∈) κ c (poV c)
+  siteOnB κ κ∈ c sg-o         = false
+
+  siteOnC j κ _ (po-k c) = Data.Maybe.is-just (accFn₀ κ)
+  siteOnC j κ c po-o     = false
+
+  siteOn? : ∀ {Es A B S T} (c : Codeᴵ (Es ∣ A ∷ B ∷ S) T) → CIn c → Bool
+  siteOn? c ec = siteOnA c ec (caV c)
 
   ----------------------------------------------------------------------
   -- 4. ★ FUNCTIONS: a key's block, a cell's trampoline
@@ -1788,6 +1912,28 @@ module Lowering (U : Univ)
   {-# CATCHALL #-}
   listLoop own j x ps F A m = nothing
 
+  -- (D822) a cell word's load sunk to just before the first instruction that reads it, so that a word read once is
+  -- loaded where the op that reads it can take it from memory (`Emit`'s load-and-op fusion); the code between is an
+  -- expression's (`svCE`: literals and pure ops), which writes no memory. Every loop's (the tree recursion's node, the
+  -- walk's step: plan 0.159 arm 3)
+  readsS : VIns ℕ → List ℕ
+  readsS (vop s as rs) = as
+  readsS (vmov d s)    = s ∷ []
+  {-# CATCHALL #-}
+  readsS i             = []
+
+  ldToS : VIns ℕ → ℕ
+  ldToS (vld d p k) = d
+  {-# CATCHALL #-}
+  ldToS i           = 0
+
+  wantS? : VIns ℕ → VIns ℕ → Bool
+  wantS? i l = any (ldToS l ≡ᵇ_) (readsS i)
+
+  sinkS : List (VIns ℕ) → List (VIns ℕ) → List (VIns ℕ)
+  sinkS ls []       = ls
+  sinkS ls (i ∷ is) = Data.List.filterᵇ (wantS? i) ls ++ i ∷ sinkS (Data.List.filterᵇ (λ l → Data.Bool.not (wantS? i l)) ls) is
+
   -- ★ plan 0.159 C9 (bench/cata/hand/tree-general.s at CHAIN): A TREE'S FOLD TO WORDS BY A STRAIGHT EXPRESSION
   -- (`CoreOpt.Recognise.Recursion`), by recursion. The function `g` is of a node, never null: the room for its words is
   -- asked once, where it is entered, and it has no frame. Around a child's fold only what is still wanted is pushed: the
@@ -1819,26 +1965,12 @@ module Lowering (U : Univ)
     Words : Set
     Words = Maybe (List (VIns ℕ) × List ℕ × ℕ)
 
-    -- (D822) a node word's load sunk to just before the first instruction that reads it, so that a word read once is
-    -- loaded where the op that reads it can take it from memory (`Emit`'s load-and-op fusion); the code between is an
-    -- expression's (`svCE`: literals and pure ops), which writes no memory
-    readsI : VIns ℕ → List ℕ
-    readsI (vop s as rs) = as
-    readsI (vmov d s)    = s ∷ []
-    {-# CATCHALL #-}
-    readsI i             = []
-
-    ldTo : VIns ℕ → ℕ
-    ldTo (vld d p k) = d
-    {-# CATCHALL #-}
-    ldTo i           = 0
-
+    -- (D822) a node word's load sunk (`sinkS`)
     wanted? : VIns ℕ → VIns ℕ → Bool
-    wanted? i l = any (ldTo l ≡ᵇ_) (readsI i)
+    wanted? = wantS?
 
     sinkL : List (VIns ℕ) → List (VIns ℕ) → List (VIns ℕ)
-    sinkL ls []       = ls
-    sinkL ls (i ∷ is) = Data.List.filterᵇ (wanted? i) ls ++ i ∷ sinkL (Data.List.filterᵇ (λ l → Data.Bool.not (wanted? i l)) ls) is
+    sinkL = sinkS
 
     -- each expression's word in a name, the node's words loaded as they are come to (`have`: those loaded)
     -- (the node's words an expression reads first: not yet loaded)
@@ -2179,6 +2311,147 @@ module Lowering (U : Univ)
   treeRecursion own j x ps F (just (recursion w zs cs)) = treeAt own j x ps F w zs cs (cellW (muLay F) (wsz (LF∙ F (μt F)))) (treeOf F)
   treeRecursion own j x ps F nothing = nothing
 
+  -- ★ (plan 0.159 arm 3, foldl; C7) A FOLD INTO A FUNCTION, CALLED WITH ITS ACCUMULATOR: the walk. Its function is the
+  -- fold's accumulator entry `a<j>` (`nameA j`: the fold's parameters, then the accumulator); a call of the fold followed
+  -- by a call of its answer is one call of it (`lowC`'s site, `accSite`). `x` the node, `n` its fields; the step a word
+  -- or a built cell, from the fields' words `flds` and the accumulator after them (the recogniser's `v n`)
+  module AccWalkCode (own : Bool) (x wC n : ℕ) (A : LTy) (ac : Accum) where
+    t m flds acc : ℕ
+    t = suc x ; m = 2 + x ; flds = 3 + x ; acc = flds + n
+
+    startL nodeL popL takeL endL : ℕ
+    startL = 0 ; nodeL = 1 ; popL = 2 ; takeL = 3 ; endL = 4
+
+    -- the expressions' symbols: the node's fields, then the accumulator (`n`), each in its name; no other
+    envW : ℕ → Maybe ℕ
+    envW i = if i <ᵇ suc n then just (flds + i) else nothing
+
+    -- the accumulator's cell
+    wA : ℕ
+    wA = at A
+      where
+        at : LTy → ℕ
+        at (μt F) = cellW (muLay F) (wsz (LF∙ F (μt F)))
+        {-# CATCHALL #-}
+        at B      = 0
+
+    -- the node's words an expression reads, loaded (`have`: those already)
+    has : List ℕ → ℕ → Bool
+    has []       i = false
+    has (h ∷ hs) i = if h ≡ᵇ i then true else has hs i
+
+    -- (a field `i`'s load, into `flds + i`)
+    ldA : ℕ → VIns ℕ
+    ldA i = vld (flds + i) x (cellOff wC i)
+
+    loads : List ℕ → List ℕ → List (VIns ℕ)
+    loads have is = Data.List.map ldA (Data.List.filterᵇ (λ i → Data.Bool.not (has (n ∷ have) i)) is)
+
+    Step′ : Set
+    Step′ = Maybe (List (VIns ℕ) × ℕ)
+
+    -- each field of the built cell, as it is come to
+    fields : List ℕ → ℕ → List SV → ℕ → Step′
+    fields have i []       fr = just (vmov acc m ∷ [] , fr)
+    fields have i (e ∷ es) fr = svCE e envW fr Data.Maybe.>>= put
+      where
+        put : List (VIns ℕ) × List ℕ × ℕ → Step′
+        put (is , (v ∷ []) , fr′) =
+          fields (have ++ readsF e []) (suc i) es fr′ Data.Maybe.>>= λ q →
+          just (loads have (readsF e []) ++ is ++ vst m (cellOff wA i) v ∷ proj₁ q , proj₂ q)
+        {-# CATCHALL #-}
+        put r = nothing
+
+    step : Step → ℕ → Step′
+    step (word e)   fr = svCE e envW fr Data.Maybe.>>= take
+      where
+        take : List (VIns ℕ) × List ℕ × ℕ → Step′
+        take (is , (v ∷ []) , fr′) = just (sinkS (loads [] (readsF e [])) is ++ vmov acc v ∷ [] , fr′)
+        {-# CATCHALL #-}
+        take r = nothing
+    step (build es) fr = fields [] 0 es fr Data.Maybe.>>= λ q → just (valloc m wA ∷ proj₁ q , proj₂ q)
+
+    stepM : Maybe Step → ℕ → Step′
+    stepM nothing  fr = just ([] , fr)
+    stepM (just s) fr = step s fr
+
+    freeN : VCode ℕ → VCode ℕ
+    freeN k = if own then vfree x wC ⨾ k else k
+
+    -- a list, owned: the first cell `f` and the last so far `l` kept, the list spliced onto the free list whole at the
+    -- end (`vfreec`, the hand's `SPLICE2`, as `forward-monoid`'s loop); lent: the walk alone
+    listOwn listLent : CanonicalName → List ℕ → List (VIns ℕ) × ℕ → VFun ℕ
+    -- (the first and the last cell named before the step's names: the step keeps every name below its own)
+    listOwn a ps q =
+      let f = suc acc ; l = 2 + acc
+      in mkFun (e-fn a) (ps ++ acc ∷ [])
+           (brt x 3 [] 0 []
+           , st (proj₂ q) (Data.List.map (vblock [])
+               ( (vmov f x ⨾ jmp 1 [])
+               ∷ seqI (proj₁ q) (vmov l x ⨾ vld x x (cellOff wC (Accum.second ac)) ⨾ brt x 2 [] 1 [])
+               ∷ (vfreec f l wC ⨾ jmp 3 [])
+               ∷ ret (acc ∷ []) ∷ [])))
+    listLent a ps q =
+      mkFun (e-fn a) (ps ++ acc ∷ [])
+        (brt x 1 [] 0 []
+        , st (proj₂ q) (Data.List.map (vblock [])
+            ( seqI (proj₁ q) (vld t x (cellOff wC (Accum.second ac)) ⨾ freeN (vmov x t ⨾ brt x 1 [] 0 []))
+            ∷ ret (acc ∷ []) ∷ [])))
+
+    fn : CanonicalName → List ℕ → Maybe (VFun ℕ)
+    fn a ps = by (Accum.first ac)
+     where
+     -- a list: nothing waits (bench/cata/hand/list-foldl.s, list-rev.s)
+     by : Maybe (ℕ × Maybe Step) → Maybe (VFun ℕ)
+     by nothing = step (Accum.between ac) (3 + acc) Data.Maybe.>>= λ q → just (if own then listOwn a ps q else listLent a ps q)
+     -- a tree: the nodes still to visit pushed (bench/cata/hand/tree-flatten.s at CHAIN)
+     by (just (first , before)) =
+      stepM before (suc acc) Data.Maybe.>>= λ b →
+      step (Accum.between ac) (proj₂ b) Data.Maybe.>>= λ q →
+      just (mkFun (e-fn a) (ps ++ acc ∷ [])
+        (brt x endL [] startL []
+        , st (proj₂ q) (Data.List.map (vblock [])
+            ( (vtag t 0 ⨾ vpush t ⨾ jmp nodeL [])
+            ∷ seqI (proj₁ b) (vpush x ⨾ vld x x (cellOff wC first) ⨾ brt x popL [] nodeL [])
+            ∷ (vpop x ⨾ brt x endL [] takeL [])
+            ∷ seqI (proj₁ q) (vld t x (cellOff wC (Accum.second ac)) ⨾ freeN (vmov x t ⨾ brt x popL [] nodeL []))
+            ∷ ret (acc ∷ []) ∷ []))))
+
+  -- (every field one word: the recogniser's field `i` is then the cell's payload word `i`)
+  fieldsN : LF → ℕ
+  fieldsN (Kone ⊕f G) = proj₂ (layIn G 0)
+  {-# CATCHALL #-}
+  fieldsN F           = 0
+
+  accArg : LTy → LTy
+  accArg (Fn k g A B) = A
+  {-# CATCHALL #-}
+  accArg A            = A
+
+  accOf : CanonicalName → (own : Bool) → (x : ℕ) → List ℕ → LF → LTy → Maybe Accum → Maybe (VFun ℕ)
+  accOf a own x ps F C (just ac) =
+    let wC = cellW (muLay F) (wsz (LF∙ F (μt F))) ; n = fieldsN F
+    in if n ≡ᵇ wC then AccWalkCode.fn own x wC n (accArg C) ac a ps else nothing
+  accOf a own x ps F C nothing   = nothing
+
+  -- ★ key `j`'s accumulator entry, where its fold has one: the walk, named `a<j>` (declared before `lowI`)
+  -- (read through the view `AccV`, so a proof at a key not yet split reduces it by the view)
+  accFnV _ (av-f ds F {E} {A} alg)   = accOf (nameA 0) true (wsz E) (Data.List.upTo (wsz E) ++ wsz E ∷ []) F A (accum? ds F alg)
+  accFnV _ (av-b ds F {E} {A} p alg) = accOf (nameA 0) false (wsz E) (wsz E ∷ Data.List.upTo (wsz E)) F A (accum? ds F alg)
+  accFnV κ av-o                      = nothing
+
+  accFn₀ κ = accFnV κ (accV κ)
+
+  -- (named `a<j>` by construction, as `recNamed`: the lookups pass over it by its name alone)
+  accNamed : ℕ → VFun ℕ → VFun ℕ
+  accNamed j g = vfun (e-fn (nameA j)) (VFun.frame g) (VFun.params g) (VFun.entry g) (VFun.blocks g) (VFun.retw g)
+
+  accFn j κ = Data.Maybe.map (accNamed j) (accFn₀ κ)
+
+  -- (the entry's function, after the block's in the program: `ProgramV.funsOf`)
+  accMore : ∀ {σ} → ℕ → Key σ → List (VFun ℕ)
+  accMore j κ = Data.Maybe.maybe′ (λ g → accNamed j g ∷ []) [] (accFn₀ κ)
+
   one? : Maybe (VFun ℕ) → Maybe (List (VFun ℕ))
   one? = Data.Maybe.map (_∷ [])
 
@@ -2385,9 +2658,9 @@ module Lowering (U : Univ)
       by nothing                   = Data.Bool.false
 
   -- block `j`'s loop form, where its shape has one: the function in its place, and those it calls
-  loopFun : ∀ {σ} (j : ℕ) (κ : Key σ) → AIn (σ , κ) → List (VFun ℕ)
-  loopFun j (kcopy (μt F)) ev = formOf (one? (treeCopy? j F (treeOf F)))
-  loopFun j κ@(kfold ds F {E} {A} alg) ev = taken (recFns j κ)
+  loopFun₀ : ∀ {σ} (j : ℕ) (κ : Key σ) → AIn (σ , κ) → List (VFun ℕ)
+  loopFun₀ j (kcopy (μt F)) ev = formOf (one? (treeCopy? j F (treeOf F)))
+  loopFun₀ j κ@(kfold ds F {E} {A} alg) ev = taken (recFns j κ)
     where
       or : List (VFun ℕ) → List (VFun ℕ)
       taken : Maybe (List (VFun ℕ)) → List (VFun ℕ)
@@ -2396,7 +2669,7 @@ module Lowering (U : Univ)
       or []       = formOf (one? (anyMap ds j F alg ev <∣> (if armed κ then nothing else anyList ds j F alg ev)))
       or (g ∷ []) = shorter g (anyMap ds j F alg ev)
       or (g ∷ h ∷ gs) = g ∷ h ∷ gs
-  loopFun j κ@(kbfold ds F {E} {A} p alg) ev = taken (recFns j κ)
+  loopFun₀ j κ@(kbfold ds F {E} {A} p alg) ev = taken (recFns j κ)
     where
       or : List (VFun ℕ) → List (VFun ℕ)
       taken : Maybe (List (VFun ℕ)) → List (VFun ℕ)
@@ -2405,7 +2678,15 @@ module Lowering (U : Univ)
       or []       = formOf (one? (if armed κ then nothing else anyLent ds j F alg ev))
       or (g ∷ gs) = g ∷ gs
   {-# CATCHALL #-}
-  loopFun j κ ev           = []
+  loopFun₀ j κ ev           = []
+
+  -- (plan 0.159 arm 3, foldl) none where the key has an accumulator entry: its sites call the entry (`lowS`)
+  loopFun : ∀ {σ} (j : ℕ) (κ : Key σ) → AIn (σ , κ) → List (VFun ℕ)
+  loopFun j κ ev = noAcc (accFn j κ) (loopFun₀ j κ ev)
+    where
+      noAcc : Maybe (VFun ℕ) → List (VFun ℕ) → List (VFun ℕ)
+      noAcc (just _) fs = []
+      noAcc nothing  fs = fs
 
   treeFreeOr : ℕ → LF → Maybe (ℕ × List ℕ) → VFun ℕ → VFun ℕ
   treeFreeOr j F (just (p , qs)) dflt =
@@ -2516,13 +2797,13 @@ module ProgramV {Γ} (ds : Defs Γ) (f : LTm Γ One One) (V : Univ) (eV : univ d
   -- lookup per block, which MAlonzo recomputes from the module's parameters each time)
   funsOf : (ks : List AKey) → All BIn ks → ℕ → List (VFun ℕ)
   funsOf []             []       j = []
-  funsOf ((σ , κ) ∷ ks) (e ∷ es) j = blockFun j κ e ∷ recMore j (recFns j κ) ++ tramp j κ ++ funsOf ks es (suc j)
+  funsOf ((σ , κ) ∷ ks) (e ∷ es) j = blockFun j κ e ∷ accMore j κ ++ recMore j (recFns j κ) ++ tramp j κ ++ funsOf ks es (suc j)
 
   -- ★ plan 0.159 C4: the functions' loop forms, in `vprog`'s order
   loopsOf : (ks : List AKey) → All BAIn ks → ℕ → List (List (VFun ℕ))
   loopsOf []             []       j = []
   loopsOf ((σ , κ) ∷ ks) (e ∷ es) j =
-    loopFun j κ (proj₂ e) ∷ Data.List.map (λ _ → []) (recMore j (recFns j κ)) ++ Data.List.map (λ _ → []) (tramp j κ) ++ loopsOf ks es (suc j)
+    loopFun j κ (proj₂ e) ∷ Data.List.map (λ _ → []) (accMore j κ) ++ Data.List.map (λ _ → []) (recMore j (recFns j κ)) ++ Data.List.map (λ _ → []) (tramp j κ) ++ loopsOf ks es (suc j)
 
   -- which keys have a loop form (`Compile.Report`)
   loopedOf : (ks : List AKey) → All BAIn ks → ℕ → List Bool

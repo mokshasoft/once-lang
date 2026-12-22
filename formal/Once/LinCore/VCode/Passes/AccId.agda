@@ -25,7 +25,6 @@ module Once.LinCore.VCode.Passes.AccId (FS : FrameSemantics) where
 
 open import Once.LinCore.VCode.Syntax (fs-numerics FS) using (VFun)
 import Once.LinCore.VCode.Compile.Emit
-import Once.LinCore.VCode.Compile.Accumulate
 
 -- ★ pickLoops is the identity where no block has a loop form
 module _ (k : ℕ) (ro : RegOps) where
@@ -45,20 +44,3 @@ module _ (k : ℕ) (ro : RegOps) where
   pick-id []       gs         n          = refl
   pick-id (f ∷ fs) []         n          = refl
   pick-id (f ∷ fs) (.[] ∷ gs) (refl ∷ n) = cong (f ∷_) (pick-id fs gs n)
-
--- the accumulation and the loops taken, over ANY program, forms and entries (D700: the concrete program is never
--- compared by evaluation; `N` instantiates these at it)
-module Gen (k : ℕ) (ro : RegOps) {E : Set} (nm : E → CanonicalName × CanonicalName) (fn : E → VFun ℕ) (lp : E → List (VFun ℕ)) where
-  open Once.LinCore.VCode.Compile.Emit.EmitAt (fs-numerics FS) ldConst k ro (λ _ → k) using (pickLoops)
-  open Once.LinCore.VCode.Compile.Accumulate (fs-numerics FS) bw using (siteF)
-
-  acc-id : ∀ (vp : List (VFun ℕ)) (vl : List (List (VFun ℕ))) (es : List E) → es ≡ [] → NoForms k ro vl
-         → pickLoops (map (siteF (map nm es)) vp ++ map fn es) (vl ++ map lp es) ≡ vp
-  acc-id vp vl .[] refl nf =
-    trans (cong₂ pickLoops (trans (Data.List.Properties.++-identityʳ (map (λ g → g) vp)) (Data.List.Properties.map-id vp))
-                           (Data.List.Properties.++-identityʳ vl))
-          (pick-id k ro vp vl nf)
-
-  main-id : ∀ (m : VFun ℕ) (es : List E) → es ≡ [] → siteF (map nm es) m ≡ m
-  main-id m .[] refl = refl
-

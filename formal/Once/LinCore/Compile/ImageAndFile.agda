@@ -38,7 +38,6 @@ open import Once.LinCore.Compile.Loader using (bw; ldConst)
 import Once.LinCore.Bridge.Program.Build
 import Once.LinCore.VCode.Compile.Lower
 import Once.LinCore.VCode.Compile.FreeFunctions
-import Once.LinCore.VCode.Compile.Accumulate
 import Once.LinCore.VCode.Compile.Emit
 import Once.LinCore.VCode.Compile.High
 import Once.LinCore.VCode.Show
@@ -122,9 +121,9 @@ imageU io k ds f U e =
   passB
     (Once.LinCore.VCode.Compile.Emit.EmitAt.pickLoops fmt ldConst k io (λ _ → k))
     (λ m fs → Once.LinCore.VCode.Compile.High.Search.progH fmt ldConst k io (Once.LinCore.VCode.Compile.FreeFunctions.freeSet fmt m fs) m fs)
-    (Once.LinCore.VCode.Compile.Accumulate.ProgramA.aloops fmt bw ds f U e)
-    (Once.LinCore.VCode.Compile.Accumulate.ProgramA.mainA fmt bw ds f U e)
-    (Once.LinCore.VCode.Compile.Accumulate.ProgramA.aprog fmt bw ds f U e)
+    (Once.LinCore.VCode.Compile.Lower.ProgramV.vloops fmt bw ds f U e)
+    (Once.LinCore.VCode.Compile.Lower.ProgramV.mainV fmt bw ds f U e)
+    (Once.LinCore.VCode.Compile.Lower.ProgramV.vprog fmt bw ds f U e)
 
 imageV : InlineOp → ℕ → ∀ {Γ} → Once.LinCore.Core.Syntax.Defs fmt Γ → Once.LinCore.Core.Syntax.LTm fmt Γ Once.LinCore.Core.Syntax.One Once.LinCore.Core.Syntax.One → AbstractTrace
 imageV io k ds f = imageU io k ds f (Once.LinCore.Image.Universe.univ fmt bw ds f) refl
@@ -152,9 +151,9 @@ univT et pm =
 -- PROTOTYPE (plan 0.159, debug): the simplified VCode of each function, after the report
 vcodeV : ∀ {Γ} → Once.LinCore.Core.Syntax.Defs fmt Γ → Once.LinCore.Core.Syntax.LTm fmt Γ Once.LinCore.Core.Syntax.One Once.LinCore.Core.Syntax.One → String
 vcodeV ds f = passB (λ fs gs → Data.List.concat (Data.List.zipWith (λ { f [] → f ∷ [] ; f (g ∷ hs) → g ∷ hs }) fs gs)) (λ m fs → "\n-- VCode\n" Data.String.++ sh m Data.String.++ Data.String.concat (Data.List.map sh fs))
-                (Once.LinCore.VCode.Compile.Accumulate.ProgramA.aloops fmt bw ds f (Once.LinCore.Image.Universe.univ fmt bw ds f) refl)
-                (Once.LinCore.VCode.Compile.Accumulate.ProgramA.mainA fmt bw ds f (Once.LinCore.Image.Universe.univ fmt bw ds f) refl)
-                (Once.LinCore.VCode.Compile.Accumulate.ProgramA.aprog fmt bw ds f (Once.LinCore.Image.Universe.univ fmt bw ds f) refl)
+                (Once.LinCore.VCode.Compile.Lower.ProgramV.vloops fmt bw ds f (Once.LinCore.Image.Universe.univ fmt bw ds f) refl)
+                (Once.LinCore.VCode.Compile.Lower.ProgramV.mainV fmt bw ds f (Once.LinCore.Image.Universe.univ fmt bw ds f) refl)
+                (Once.LinCore.VCode.Compile.Lower.ProgramV.vprog fmt bw ds f (Once.LinCore.Image.Universe.univ fmt bw ds f) refl)
   where
     sh = Once.LinCore.VCode.Show.showF fmt
 

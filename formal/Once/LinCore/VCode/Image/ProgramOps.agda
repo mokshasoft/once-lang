@@ -7,7 +7,7 @@
 --
 -- Every instruction the lowering writes refers into the universe (`Image.Refers.R.RI`; a sigop is an op of it,
 -- lowered: `OpK`, which is `OpIn`'s); so does every function of `ProgramV.vprog` (the walk of `funsOf` beside the
--- keys' indices, as `Shape.Program.all-shape′`) and main (`Refers.R.main-ok`). A key's function that is another
+-- keys' indices, as the program's `Shape` walk) and main (`Refers.R.main-ok`). A key's function that is another
 -- arm's (`ArmKey`) is owed to that arm (`ArmOps`: the rec key's is proved, `Arm.Recursion.Ops`); a universe with none
 -- (`Shape.NoArm`, list-sum's) owes nothing (`noArm-ops`). Over a VARIABLE
 -- universe equation (D700): the user instantiates `V`/`eV` with its own spelling.
@@ -53,7 +53,7 @@ import Relation.Binary.PropositionalEquality.Core
 module P {Γ} (ds : Defs Γ) (f : LTm Γ One One) (V : Univ) (eV : univ ds f ≡ V) where
   open ProgramW ds f V eV using (U; ncty; blocks-in; blocks-all; start-in)
   open ProgramV ds f V eV using (funsOf)
-  open Lowering U ncty using (blockFun; tramp; recMore; recFns; recFns-off)
+  open Lowering U ncty using (blockFun; tramp; recMore; recFns; recFns-off; accMore)
   open In U using (BIn)
   open Once.LinCore.VCode.Image.Refers.R fmt ans bw {FS} U ncty blocks-in using (RI; blockFun-ok; tramp-ok; main-ok; lowBlock-ok)
 
@@ -106,6 +106,10 @@ module P {Γ} (ds : Defs Γ) (f : LTm Γ One One) (V : Univ) (eV : univ ds f ≡
   ArmOps (σ , κ) = Once.LinCore.VCode.Sim.Base.WhichCall.ArmKey fmt ans bw κ
                  → ∀ j ev → AllF (OpIn U) (blockFun j κ ev) × All (AllF (OpIn U)) (recMore j (recFns j κ))
 
+  -- (plan 0.159 arm 3, foldl) what a key owes for its accumulator entry: the entry holds only the universe's ops
+  AccOps : AKey → Set
+  AccOps (σ , κ) = ∀ j → All (AllF (OpIn U)) (accMore j κ)
+
   -- a universe with no arm key owes none
   noArm-ops : Once.LinCore.VCode.Shape.NoArm.NoArm fmt ans bw U → All ArmOps (allK U)
   noArm-ops na = Data.List.Relation.Unary.All.map (λ n a → ⊥-elim (n a)) na
@@ -129,14 +133,15 @@ module P {Γ} (ds : Defs Γ) (f : LTm Γ One One) (V : Univ) (eV : univ ds f ≡
               (Relation.Binary.PropositionalEquality.Core.sym (recFns-off j κ (Once.LinCore.VCode.Sim.Base.WhichCall.rec-off fmt ans bw na))) []
 
   -- ★ every function of the program, each arm key's owed by `ArmOps`
-  funs-ops : All ArmOps (allK U) → All (AllF (OpIn U)) (funsOf (allK U) blocks-all 0)
-  funs-ops ao = go (allK U) blocks-all 0 (λ q → q , refl)
+  funs-ops : All ArmOps (allK U) → All AccOps (allK U) → All (AllF (OpIn U)) (funsOf (allK U) blocks-all 0)
+  funs-ops ao aa = go (allK U) blocks-all 0 (λ q → q , refl)
     where
       go : ∀ (ks : List AKey) (es : All BIn ks) j → (∀ {a} (q : a ∈ ks) → Σ (a ∈ allK U) λ p → idx p ≡ j + idx q)
          → All (AllF (OpIn U)) (funsOf ks es j)
       go []             []       j at = []
       go ((σ , κ) ∷ ks) (e ∷ es) j at =
-        proj₁ h ∷ ++⁺ (proj₂ h) (++⁺ (allF-ops (subst (λ i → All (AllF RI) (tramp i κ)) ep (tramp-ok p))) (go ks es (suc j) at′))
+        proj₁ h ∷ ++⁺ (Data.List.Relation.Unary.All.lookup aa p j)
+                    (++⁺ (proj₂ h) (++⁺ (allF-ops (subst (λ i → All (AllF RI) (tramp i κ)) ep (tramp-ok p))) (go ks es (suc j) at′)))
         where
           p = proj₁ (at (here refl))
           h = hd-ops κ e j (Data.List.Relation.Unary.All.lookup ao p) (Once.LinCore.VCode.Sim.Base.WhichCall.arm? fmt ans bw κ)
@@ -147,18 +152,18 @@ module P {Γ} (ds : Defs Γ) (f : LTm Γ One One) (V : Univ) (eV : univ ds f ≡
 
   -- ★★ the program's ops are the universe's: main's and every function's (`ProgramV.mainV`, `ProgramV.vprog`, the
   -- originals: a user at another spelling of the universe instantiates `V`, `eV`)
-  ops-prog : All ArmOps (allK U)
+  ops-prog : All ArmOps (allK U) → All AccOps (allK U)
            → OpsIn U (Once.LinCore.VCode.Compile.Lower.ProgramV.mainV fmt bw ds f V eV) (Once.LinCore.VCode.Compile.Lower.ProgramV.vprog fmt bw ds f V eV)
-  ops-prog ao =
+  ops-prog ao aa =
     allF-op (Once.LinCore.VCode.Compile.Lower.ProgramV.mainV fmt bw ds f V eV)
             (main-ok (e-fn (nameOf (length (allK U)))) (compᴵ ds f {[]} {[]} end) (start-in {[]} {[]} tt))
-    , funs-ops ao
+    , funs-ops ao aa
 
   -- ★ the same of any main and program equal to the lowering's (a user transports nothing: no comparison of the
   -- program's ops at two spellings, D700)
-  ops-at : All ArmOps (allK U) → ∀ mF VP
+  ops-at : All ArmOps (allK U) → All AccOps (allK U) → ∀ mF VP
          → mF ≡ Once.LinCore.VCode.Compile.Lower.ProgramV.mainV fmt bw ds f V eV
          → VP ≡ Once.LinCore.VCode.Compile.Lower.ProgramV.vprog fmt bw ds f V eV
          → OpsIn U mF VP
-  ops-at ao .(Once.LinCore.VCode.Compile.Lower.ProgramV.mainV fmt bw ds f V eV) .(Once.LinCore.VCode.Compile.Lower.ProgramV.vprog fmt bw ds f V eV) refl refl =
-    ops-prog ao
+  ops-at ao aa .(Once.LinCore.VCode.Compile.Lower.ProgramV.mainV fmt bw ds f V eV) .(Once.LinCore.VCode.Compile.Lower.ProgramV.vprog fmt bw ds f V eV) refl refl =
+    ops-prog ao aa

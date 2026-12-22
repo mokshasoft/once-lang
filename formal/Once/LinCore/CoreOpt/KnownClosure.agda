@@ -51,6 +51,9 @@ data Kc {Γ : Cx} {E : LTy} : ∀ {X Y} → Tm Γ E X Y → Set where
   -- (plan 0.159 M-Acc prototype, `CoreOpt.AccLoop`: a term whose value is a closure, with its call as an
   -- owned body: a fold into an exponential, its call a loop)
   kc-loop : ∀ {X g A B} (c : Tm Γ E X (Fn many g A B)) (b : LTm Γ (X ⊗t A) B) → Kc c
+  -- (plan 0.159 arm 3, foldl) the same, its call's body at the term's environment: a LENT fold's (the list in the
+  -- environment), so it has no body at none (`kcOne?`)
+  kc-loopE : ∀ {X g A B} (c : Tm Γ E X (Fn many g A B)) (b : Tm Γ E (X ⊗t A) B) → Kc c
 
 -- ★ a flat type: no cell, closure or arrow, so a copy of its value and its drop cost nothing
 flatL : LTy → Bool
@@ -141,6 +144,7 @@ bodyTm : ∀ {Γ E X g A B} {c : Tm Γ E X (Fn many g A B)} → Kc c → Tm Γ E
 bodyTm (kc-c b₀ γ) = blift b₀
 bodyTm (kc-l t γ)  = lul ∘l ((drop ⊗l lid) ∘l lend (bsnd t))
 bodyTm (kc-loop c b) = blift b
+bodyTm (kc-loopE c b) = b
 
 -- the environment's term, so far: the input itself, or a term
 data En {Γ : Cx} {E : LTy} : LTy → LTy → Set where
@@ -309,18 +313,20 @@ fdBody (fd-b d)   = blift (fdBody d)
 
 -- ★ the same call as a closure's own body, at no environment (`CoreOpt.ExpMap` fuses it into another
 -- closure): the owning kind's body itself; the borrowing kind's environment lent to its body, then dropped
-kcOne : ∀ {Γ E X g A B} {c : Tm Γ E X (Fn many g A B)} → Kc c → LTm Γ (X ⊗t A) B
-kcOne (kc-c b₀ γ) = b₀
-kcOne (kc-l t γ)  = lul ∘l ((drop ⊗l lid) ∘l lend (bsnd t))
-kcOne (kc-loop c b) = b
+-- (none for a call whose body reads the environment, `kc-loopE`)
+kcOne? : ∀ {Γ E X g A B} {c : Tm Γ E X (Fn many g A B)} → Kc c → Maybe (LTm Γ (X ⊗t A) B)
+kcOne? (kc-c b₀ γ) = just b₀
+kcOne? (kc-l t γ)  = just (lul ∘l ((drop ⊗l lid) ∘l lend (bsnd t)))
+kcOne? (kc-loop c b) = just b
+kcOne? (kc-loopE c b) = nothing
 
-fdOne : ∀ {Γ E S T g A B} {q : Tm Γ E S T} {π : Pos T (Fn many g A B)} (d : Fd q π) → LTm Γ (fdX d ⊗t A) B
-fdOne (fd-k k)   = kcOne k
-fdOne (fd-f d g) = fdOne d
-fdOne (fd-g p d) = fdOne d
-fdOne (fd-l d g) = fdOne d
-fdOne (fd-r f d) = fdOne d
-fdOne (fd-b d)   = fdOne d
+fdOne? : ∀ {Γ E S T g A B} {q : Tm Γ E S T} {π : Pos T (Fn many g A B)} (d : Fd q π) → Maybe (LTm Γ (fdX d ⊗t A) B)
+fdOne? (fd-k k)   = kcOne? k
+fdOne? (fd-f d g) = fdOne? d
+fdOne? (fd-g p d) = fdOne? d
+fdOne? (fd-l d g) = fdOne? d
+fdOne? (fd-r f d) = fdOne? d
+fdOne? (fd-b d)   = fdOne? d
 
 fdK : ∀ {Γ E X Y} {c : Tm Γ E X Y} → Maybe (Kc c) → Maybe (Fd c here)
 fdK (just k) = just (fd-k k)

@@ -40,7 +40,7 @@ open import Once.SourcePath using (SrcPath)
 open import Once.LinCore.CoreOpt.Normalise fmt using (sv-unit; sv-inl; sv-inr; sv-var; sv-pair)
 open import Once.LinCore.CoreOpt.Recognise.Monoid fmt using (tagSV)
 open import Once.LinCore.CoreOpt.Recognise.MonoidInversion fmt using (BLIST; BOOL; CaseAlg; module CaseAlg)
-open import Once.LinCore.CoreOpt.NormaliseSound fmt ans bw using (Asg; NoFn; Mt; m-unit; m-pair; m-inl; m-inr; m-var; Out; normal-sound; nio-++)
+open import Once.LinCore.CoreOpt.NormaliseSound fmt ans bw using (Asg₀; erAsg; Asg; NoFn; Mt; m-unit; m-pair; m-inl; m-inr; m-var; Out; normal-sound; nio-++)
 open import Once.LinCore.Core.Values fmt bw using (MV; mone; mpair; minl; minr; mmu; Trace)
 open import Once.LinCore.Events.Semantics fmt ans bw using (Run; RunMap; gives; go-on; fm-gives; er; ios; ios-weave; now;
   r-cata; m-id; m-one; m-inl; m-inr; m-pair)
@@ -96,10 +96,13 @@ mt-tag false (m-inl m-unit) = refl
 mt-tag true  (m-inr m-unit) = refl
 
 -- the cons layer's variables: the folded tail (`v1`); the head is a tag, not a variable
-σC : MV BOOL → Asg
-σC a (suc zero) A d = _≡_ {A = Σ LTy ⟦_⟧} (A , d) (BOOL , er a)
+σC₀ : MV BOOL → Asg₀
+σC₀ a (suc zero) A d = _≡_ {A = Σ LTy ⟦_⟧} (A , d) (BOOL , er a)
 {-# CATCHALL #-}
-σC a k A d = ⊥
+σC₀ a k A d = ⊥
+
+σC : MV BOOL → Asg
+σC a = erAsg (σC₀ a)
 
 noC : ∀ a → NoFn (σC a)
 noC a zero          f = f
@@ -107,7 +110,7 @@ noC a (suc zero)    ()
 noC a (suc (suc k)) f = f
 
 σT : Asg
-σT _ _ _ = ⊥
+σT = erAsg (λ _ _ _ → ⊥)
 
 noT : NoFn σT
 noT _ f = f

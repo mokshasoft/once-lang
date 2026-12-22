@@ -20,6 +20,10 @@ OkM : ∀ {X : Set} → (X → Set) → Maybe X → Set
 OkM Q (just x) = Q x
 OkM Q nothing  = ⊤
 
+ok-map : ∀ {X : Set} {Q R : X → Set} (m : Maybe X) → OkM Q m → (∀ a → Q a → R a) → OkM R m
+ok-map (just x) q k = k x q
+ok-map nothing  q k = tt
+
 okTriv : ∀ {X : Set} (m : Maybe X) → OkM (λ _ → ⊤) m
 okTriv (just x) = tt
 okTriv nothing  = tt

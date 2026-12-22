@@ -35,7 +35,7 @@ open import Data.Nat.Properties using (m≤m⊔n)
 open import Data.Bool using (Bool; true; false; if_then_else_; _∨_)
 open import Data.Bool.ListAction using (any)
 open import Data.Unit.Base using (⊤; tt)
-open import Data.Maybe.Base using (just; nothing)
+open import Data.Maybe.Base using (Maybe; just; nothing)
 open import Data.Product.Base using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.List using (List; []; _∷_; _++_; length; replicate)
 import Data.List
@@ -58,7 +58,7 @@ open import Once.LinCore.Image.Machine fmt bw
 open import Once.SourcePath using (SrcPath)
 open import Once.LinCore.Core.Values fmt bw using (wsz; hdr)
 open import Once.LinCore.Image.Universe fmt bw using (Univ; module Univ; AKey; allK; cty; module In)
-open import Once.LinCore.Lower fmt bw using (nameOf; tl; idx; lentW; cmpOf; opSig)
+open import Once.LinCore.Lower fmt bw using (nameOf; nameA; tl; idx; lentW; cmpOf; opSig)
 open import Once.LinCore.VCode.Syntax fmt using (VFun; module VFun; VBlock; vblock; module VBlock; VCode; VIns; _⨾_; jmp; brt; ret; leave;
   vmov; vld; vst; vaddr; valloc; vfree; vfreec; vlit; vtag; vcode; vop; vnz; vz; vcall; vcallc; vpush; vpop; vpushz; vkeep; vtake; vgive; vbump; vbumpt; vfits; vroom; vcallt)
 open import Once.LinCore.VCode.Compile.Lower fmt bw
@@ -118,9 +118,9 @@ module R (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S)
   OpK : Sig → Set
   OpK s = Σ Sig λ s′ → s′ ∈ Univ.ops U × s ≡ opSig s′ (cmpOf s′)
 
-  -- a direct call: a key's block
+  -- a direct call: a key's block, or (plan 0.159 arm 3, foldl) a key's accumulator entry (`Lowering.AccWalkCode`)
   CallK : CanonicalName → Set
-  CallK f = Σ AKey λ a → Σ (a ∈ allK U) λ p → f ≡ nameOf (idx p)
+  CallK f = Σ AKey λ a → Σ (a ∈ allK U) λ p → (f ≡ nameOf (idx p)) ⊎ (f ≡ nameA (idx p))
 
   RI : VIns ℕ → Set
   RI (valloc d j)    = 1 ≤ j
@@ -516,18 +516,18 @@ module R (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S)
   callN-ok nm κ p k σ (just (ffree w)) ks gd = ks _ σ gd
   callN-ok {B = B} nm κ p k σ nothing ks gd =
     if-ok (nullK κ)
-      (nullC-ok (hd (topO nm)) [] (vcall (nameOf (idx p)) (topO nm)) (wsz B) (λ rs → k (withTop nm rs)) σ (λ rs → _ , p , refl)
+      (nullC-ok (hd (topO nm)) [] (vcall (nameOf (idx p)) (topO nm)) (wsz B) (λ rs → k (withTop nm rs)) σ (λ rs → _ , p , inj₁ refl)
                 (λ rs σ′ g′ → ks _ σ′ g′) gd)
-      (callK-ok (vcall (nameOf (idx p)) (topO nm)) (wsz B) (λ rs → k (withTop nm rs)) σ (λ rs → _ , p , refl) (λ rs σ′ g′ → ks _ σ′ g′) gd)
+      (callK-ok (vcall (nameOf (idx p)) (topO nm)) (wsz B) (λ rs → k (withTop nm rs)) σ (λ rs → _ , p , inj₁ refl) (λ rs σ′ g′ → ks _ σ′ g′) gd)
 
   callJ-ok : ∀ {E Es A B S} (nm : Nms (E ∷ Es ∣ A ∷ S)) (κ : Key (bsig (just E) A B)) (p : (_ , κ) ∈ allK U) (k : Kont (E ∷ Es ∣ B ∷ S)) σ m
            → KS k → Gs σ → Ok (callJ nm κ (idx p) k σ m)
   callJ-ok nm κ p k σ (just (fcopy w)) ks gd = ks _ σ gd
   callJ-ok {B = B} nm κ p k σ nothing ks gd =
     if-ok (nullK κ)
-      (nullC-ok (hd (topE nm)) (topE nm) (vcall (nameOf (idx p)) (topE nm ++ topO nm)) (wsz B) (λ rs → k (withTop nm rs)) σ (λ rs → _ , p , refl)
+      (nullC-ok (hd (topE nm)) (topE nm) (vcall (nameOf (idx p)) (topE nm ++ topO nm)) (wsz B) (λ rs → k (withTop nm rs)) σ (λ rs → _ , p , inj₁ refl)
                 (λ rs σ′ g′ → ks _ σ′ g′) gd)
-      (callK-ok (vcall (nameOf (idx p)) (topE nm ++ topO nm)) (wsz B) (λ rs → k (withTop nm rs)) σ (λ rs → _ , p , refl)
+      (callK-ok (vcall (nameOf (idx p)) (topE nm ++ topO nm)) (wsz B) (λ rs → k (withTop nm rs)) σ (λ rs → _ , p , inj₁ refl)
                 (λ rs σ′ g′ → ks _ σ′ g′) gd)
 
   ----------------------------------------------------------------------
@@ -586,6 +586,20 @@ module R (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S)
 
   lowI-ok : ∀ {sh sh′} (nm : Nms sh) (i : Insᴵ sh sh′) (ev : IIn i) (k : Kont sh′) σ → KS k → Gs σ → Ok (lowI nm i ev k σ)
   lowC-ok : ∀ {sh T} (nm : Nms sh) (c : Codeᴵ sh T) (ev : CIn c) (k : Kont T) σ → KS k → Gs σ → Ok (lowC nm c ev k σ)
+  -- (plan 0.159 arm 3, foldl) the accumulator site, by the lowering's views: the default, else one call of a key's entry
+  lowSV-ok : ∀ {sh sh′ T} (nm : Nms sh) (i : Insᴵ sh sh′) (c : Codeᴵ sh′ T) (ei : IIn i) (ec : CIn c) (k : Kont T) σ → KS k → Gs σ
+           → (v : UpV i) → Ok (lowSV nm i c ei ec k σ v)
+  siteAV-ok : ∀ {Es A B S T} (nm : Nms (Es ∣ (A ⊗t B) ∷ S)) (c : Codeᴵ (Es ∣ A ∷ B ∷ S) T) (ec : CIn c) (k : Kont T) σ → KS k → Gs σ
+            → ∀ {d} → Ok d → (v : CaV c) → Ok (siteAV nm c ec k σ d v)
+  siteBV-ok : ∀ {Es B S T σ′} (nm : Nms (BSig.top σ′ ⊳ Es ∣ _ ∷ S)) (κ : Key σ′) (κ∈ : (σ′ , κ) ∈ allK U)
+              (c : Codeᴵ (BSig.top σ′ ⊳ Es ∣ BSig.cod σ′ ∷ B ∷ S) T) (ec : CIn c) (k : Kont T) σ → KS k → Gs σ
+            → ∀ {d} → Ok d → (v : SgV σ′) → Ok (siteBV nm κ κ∈ c ec k σ d v)
+  siteCV-ok : ∀ {Es X C B S T σ′} (nm : Nms (Es ∣ (X ⊗t B) ∷ S)) (ew : Nm) (κ : Key σ′) (j : ℕ) → CallK (nameA j)
+              → (c : Codeᴵ (Es ∣ C ∷ B ∷ S) T) (ec : CIn c) (k : Kont T) → ∀ σ → KS k → Gs σ
+            → ∀ {d} → Ok d → (v : PoV c) → Ok (siteCV nm ew κ j c ec k σ d v)
+  siteK-ok : ∀ {Es X B S R T} (nm : Nms (Es ∣ (X ⊗t B) ∷ S)) (ew : Nm) (j : ℕ) → CallK (nameA j)
+             → (c : Codeᴵ (Es ∣ R ∷ S) T) (ec : CIn c) (k : Kont T) → ∀ σ → KS k → Gs σ
+           → ∀ (m : Maybe (VFun ℕ)) {d} → Ok d → Ok (siteK nm ew j c ec k σ m d)
 
   lowI-ok nm unpair ev k σ ks gd = ks _ σ gd
   lowI-ok nm pair ev k σ ks gd = ks _ σ gd
@@ -661,8 +675,7 @@ module R (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S)
 
   lowC-ok nm end ev k σ ks gd = ks nm σ gd
   lowC-ok nm halted ev k σ ks gd = tt , gd
-  lowC-ok nm (i ⨾ c) (ei , ec) k σ ks gd =
-    lowI-ok nm i ei (λ nm′ σ′ → lowC nm′ c ec k σ′) σ (λ nm′ σ′ g′ → lowC-ok nm′ c ec k σ′ ks g′) gd
+  lowC-ok nm (i ⨾ c) (ei , ec) k σ ks gd = lowSV-ok nm i c ei ec k σ ks gd (upV i)
   lowC-ok nm (case {A = A} {B} c₁ c₂) (e₁ , e₂) k σ ks gd =
     let ab = topO nm ; r₁ = reserve σ ; l₁ = proj₁ r₁ ; r₂ = reserve (proj₂ r₁) ; l₂ = proj₁ r₂
         a₁ = lowC (withTop nm (payload A ab)) c₁ e₁ k (proj₂ r₂)
@@ -681,6 +694,26 @@ module R (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S)
         a₂ = lowC ((payload E₂ e ∷ Nms.envN nm) ∥ₙ Nms.opdN nm) c₂ e₂ k σ₁
         o₂ = lowC-ok ((payload E₂ e ∷ Nms.envN nm) ∥ₙ Nms.opdN nm) c₂ e₂ k σ₁ ks g₁
     in tt , fill-ok l₂ (vblock [] (proj₁ a₂)) (proj₂ a₂) (proj₂ o₂) (proj₁ o₂)
+
+  lowSV-ok nm _ c e₀ ec k σ ks gd up-u =
+    siteAV-ok nm c ec k σ ks gd (lowI-ok nm unpair e₀ (λ nm′ σ′ → lowC nm′ c ec k σ′) σ (λ nm′ σ′ g′ → lowC-ok nm′ c ec k σ′ ks g′) gd) (caV c)
+  lowSV-ok nm i c ei ec k σ ks gd up-o =
+    lowI-ok nm i ei (λ nm′ σ′ → lowC nm′ c ec k σ′) σ (λ nm′ σ′ g′ → lowC-ok nm′ c ec k σ′ ks g′) gd
+
+  siteAV-ok nm _ ec k σ ks gd od (ca-k {σ = s} κ c) = siteBV-ok nm κ (proj₁ ec) c (proj₂ ec) k σ ks gd od (sgV s)
+  siteAV-ok nm c ec k σ ks gd od ca-o               = od
+
+  siteBV-ok nm κ κ∈ c ec k σ ks gd od (sg-j E X C) =
+    siteCV-ok nm (topE nm) κ (idx κ∈) (_ , κ∈ , inj₂ refl) c ec k σ ks gd od (poV c)
+  siteBV-ok nm κ κ∈ c ec k σ ks gd od sg-o       = od
+
+  siteCV-ok nm ew κ j cj _ ec k σ ks gd od (po-k c) = siteK-ok nm ew j cj c (proj₂ (proj₂ (proj₂ ec))) k σ ks gd (accFn j κ) od
+  siteCV-ok nm ew κ j cj c ec k σ ks gd od po-o   = od
+
+  siteK-ok {R = R} nm ew j cj c ec k σ ks gd (just _) od =
+    callK-ok (vcall (nameA j) (ew ++ topO nm)) (wsz R) (λ rs → lowC (withTop nm rs) c ec k) σ (λ rs → cj)
+             (λ rs σ′ g′ → lowC-ok (withTop nm rs) c ec k σ′ ks g′) gd
+  siteK-ok nm ew j cj c ec k σ ks gd nothing od = od
 
   ----------------------------------------------------------------------
   -- ★★ the functions
@@ -836,7 +869,7 @@ module R (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S)
       (wsz X + wsz B)
       (λ c as ns → seqI-ok (ldN c hdr (Data.List.take (wsz X) ns) ++ vfree c (hdr + wsz X) ∷ [])
                            (vcall (nameOf (idx p)) (Data.List.take (wsz X) ns ++ as) (Data.List.drop (wsz X) ns) ⨾ ret (Data.List.drop (wsz X) ns))
-                           (++⁺ (ldN-ok c hdr _) (one≤hdr (wsz X) ∷ [])) ((_ , p , refl) , tt))
+                           (++⁺ (ldN-ok c hdr _) (one≤hdr (wsz X) ∷ [])) ((_ , p , inj₁ refl) , tt))
     ∷ []
   tramp-ok {κ = kbodyω {X = X} {A = A} {B = B} ds b γ} p =
     tfun-ok (idx p) (wsz A)
@@ -845,7 +878,7 @@ module R (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S)
       (wsz X + wsz B)
       (λ c as ns → seqI-ok (ldN c hdr (Data.List.take (wsz X) ns))
                            (vcall (nameOf (idx p)) (Data.List.take (wsz X) ns ++ as) (Data.List.drop (wsz X) ns) ⨾ ret (Data.List.drop (wsz X) ns))
-                           (ldN-ok c hdr _) ((_ , p , refl) , tt))
+                           (ldN-ok c hdr _) ((_ , p , inj₁ refl) , tt))
     ∷ []
   tramp-ok {κ = kobs ds F S} p =
     tfun-ok (idx p) 0
@@ -854,7 +887,7 @@ module R (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S)
       (wsz (cty (F , S)) + wsz (LF∙ F (Nu F)))
       (λ c as ns → seqI-ok (ldN c hdr (Data.List.take (wsz (cty (F , S))) ns) ++ vfree c (hdr + wsz (cty (F , S))) ∷ [])
                            (vcall (nameOf (idx p)) (Data.List.take (wsz (cty (F , S))) ns) (Data.List.drop (wsz (cty (F , S))) ns) ⨾ ret (Data.List.drop (wsz (cty (F , S))) ns))
-                           (++⁺ (ldN-ok c hdr _) (one≤hdr (wsz (cty (F , S))) ∷ [])) ((_ , p , refl) , tt))
+                           (++⁺ (ldN-ok c hdr _) (one≤hdr (wsz (cty (F , S))) ∷ [])) ((_ , p , inj₁ refl) , tt))
     ∷ []
   tramp-ok {κ = kcopy T₀} p = allIf (liveT (idx p)) (trampC-ok p (flatK? (kcopy T₀)) ∷ [])
   tramp-ok {κ = kfree T₀} p = allIf (liveT (idx p)) (trampF-ok p (flatK? (kfree T₀)) ∷ [])

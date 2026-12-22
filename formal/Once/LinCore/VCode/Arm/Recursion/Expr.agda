@@ -50,7 +50,7 @@ open import Once.LinCore.Core.Values fmt bw using (MV; mone; mpair; mbase; mvF; 
 open import Once.LinCore.Events.Semantics fmt ans bw using (er)
 open import Once.LinCore.CoreOpt.Normalise fmt using (SV; sv-unit; sv-pair; sv-inl; sv-inr; sv-var; sv-hidden; sv-lit; sv-op;
   sv-lam1; sv-lamω; sv-lamωᶜ; sv-ct; sv-in; sv-cond; sv-app)
-open import Once.LinCore.CoreOpt.NormaliseSound fmt ans bw using (Mt; m-unit; m-pair; m-inl; m-inr; m-var; m-hidden; m-lit; m-op;
+open import Once.LinCore.CoreOpt.NormaliseSound fmt ans bw using (Mt; m-unit; m-pair; m-inl; m-inr; m-var; m-hidden; m-app; m-lit; m-op;
   m-lam1; m-lamω; m-lamωᶜ; m-ct; m-in; m-condˡ; m-condʳ)
 open import Once.LinCore.CoreOpt.Rewrite fmt using (isAdd; isMul; isAddSem; isMulSem)
 open import Once.LinCore.CoreOpt.IsAdd fmt using (IsAdd; add-01; add-10; isAdd-inv)
@@ -60,7 +60,7 @@ open import Once.LinCore.Lower fmt bw using (cmpOf; inMem)
 open import Once.LinCore.Words fmt ans bw using (module Rel)
 open import Once.LinCore.VCode.Syntax fmt using (VFun; VBlock; VCode; VIns; _⨾_; vop; vlit; module Machine; module Step)
 open import Once.LinCore.VCode.Compile.Lower fmt bw using (module Lowering; freshV)
-open import Once.LinCore.VCode.Arm.Recursion.CoreRun fmt ans bw using (Syms; σS; atW)
+open import Once.LinCore.VCode.Arm.Recursion.CoreRun fmt ans bw using (Syms; σS; σS₀; atW)
 open import Once.LinCore.Machine.OpStep fmt ans bw using (module Agree)
 import Once.LinCore.VCode.Machine.LoadCell
 import Once.LinCore.VCode.Machine.OpRun
@@ -118,22 +118,9 @@ isW (a f+ b) = false
 -- 3. The run
 ------------------------------------------------------------------------
 
-module EX {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S) ∈ Univ.cts U)
-          (wordOf : ∀ {b} → ⟦ b ⟧b → StoredValue FS) (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → ℕ)
-          (Pv : List (VFun ℕ)) where
-  open Rel {FS} U wordOf using (W; VW; vone; vpair; vbase; vw-len)
-  open Lowering U ncty using (seqI; svCE; svCL; svC2; svCat; svOp; svOpC; svVar; opCode)
-  open Step {FS} {ℕ} Data.Nat._≟_ ldConst using (Env; Mem; mem; module Mem; set; sets; gets; vopRun; wordRun; opRun; pureW; wAns; faultM)
-  open Machine {FS} {ℕ} Data.Nat._≟_ ldConst fr using (VState; vstate; module VState; stepS; stepsS; Susp)
-  open FlatMachine {FS} using (module FlatState)
-  open Agree {FS} U wordOf using (OpVal; OpValN)
-  open Once.LinCore.VCode.Machine.LoadCell.L fmt ans bw {FS} U ncty wordOf ldConst fr Pv using (LitOK; lit-step; outM; step-run)
-  open Once.LinCore.VCode.Machine.OpRun.O fmt ans bw {FS} U wordOf ldConst using (op-runW; OpOut; module OpOut)
-  open Once.LinCore.VCode.Trace.OpResidue.OR fmt ans bw {FS} U wordOf ldConst fr Pv using (op-resW)
-  open Once.LinCore.VCode.Trace.Residue.VR fmt {FS} ldConst fr Pv using (Tr; tr-0; tr-1; tr-+; steps-+; res-at)
-  open Once.LinCore.VCode.Arm.Monoid.Loop.L fmt ans bw {FS} U ncty wordOf ldConst fr Pv using (Kept; kept-refl; kept-trans)
-  open Once.LinCore.VCode.Sim.Names.N fmt ans bw {FS} ldConst using (set-hit; set-miss; sets-miss; gets-cong; gets-len;
-    freshV-ge; freshV-end; freshV-below; freshV-len; gets-sets-fresh)
+-- ★ the word ops (plan 0.159 arm 3: outside `EX`, so a decision over them is one type at every machine's `fr`, `Pv`)
+module PL {FS : FrameSemantics} (ldConst : ∀ {b} → Lit b → AbstractInstr) where
+  open Step {FS} {ℕ} Data.Nat._≟_ ldConst using (pureW)
 
   -- ★ a word op: not a comparison, its answer one word in a register
   plainS : Sig → Bool
@@ -156,6 +143,30 @@ module EX {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
   plainE (sv-in _)     = false
   plainE (sv-cond _ _ _) = false
   plainE (sv-app _ _)  = false
+
+module EX {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S) ∈ Univ.cts U)
+          (wordOf : ∀ {b} → ⟦ b ⟧b → StoredValue FS) (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → ℕ)
+          (Pv : List (VFun ℕ)) where
+  open Rel {FS} U wordOf using (W; VW; vone; vpair; vbase; vw-len)
+  open Lowering U ncty using (seqI; svCE; svCL; svC2; svCat; svOp; svOpC; svVar; opCode)
+  open Step {FS} {ℕ} Data.Nat._≟_ ldConst using (Env; Mem; mem; module Mem; set; sets; gets; vopRun; wordRun; opRun; pureW; wAns; faultM)
+  open Machine {FS} {ℕ} Data.Nat._≟_ ldConst fr using (VState; vstate; module VState; stepS; stepsS; Susp)
+  open FlatMachine {FS} using (module FlatState)
+  open Agree {FS} U wordOf using (OpVal; OpValN)
+  open Once.LinCore.VCode.Machine.LoadCell.L fmt ans bw {FS} U ncty wordOf ldConst fr Pv using (LitOK; lit-step; outM; step-run)
+  open Once.LinCore.VCode.Machine.OpRun.O fmt ans bw {FS} U wordOf ldConst using (op-runW; OpOut; module OpOut)
+  open Once.LinCore.VCode.Trace.OpResidue.OR fmt ans bw {FS} U wordOf ldConst fr Pv using (op-resW)
+  open Once.LinCore.VCode.Trace.Residue.VR fmt {FS} ldConst fr Pv using (Tr; tr-0; tr-1; tr-+; steps-+; res-at)
+  open Once.LinCore.VCode.Arm.Monoid.Loop.L fmt ans bw {FS} U ncty wordOf ldConst fr Pv using (Kept; kept-refl; kept-trans)
+  open Once.LinCore.VCode.Sim.Names.N fmt ans bw {FS} ldConst using (set-hit; set-miss; sets-miss; gets-cong; gets-len;
+    freshV-ge; freshV-end; freshV-below; freshV-len; gets-sets-fresh)
+
+  -- (the word ops, `PL`'s: decided facts over them are stated once, whatever the machine's parameters)
+  plainS : Sig → Bool
+  plainS = PL.plainS {FS} ldConst
+
+  plainE : SV → Bool
+  plainE = PL.plainE {FS} ldConst
 
   -- the environment holds each symbol's word; its names are below `c`
   EnvS : Syms → (ℕ → Maybe ℕ) → Env → Set
@@ -471,7 +482,7 @@ module EX {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
             → XOut frm bl k st e₀ m c (mpair va vb) is rs c′
 
       -- (a symbol: its name)
-      varC : ∀ {k A} {v : MV A} → σS ss k A (er v) → ∀ en c {is rs c′} → ∀ mx → en k ≡ mx → svVar mx c ≡ just (is , rs , c′)
+      varC : ∀ {k A} {v : MV A} → σS₀ ss k A (er v) → ∀ en c {is rs c′} → ∀ mx → en k ≡ mx → svVar mx c ≡ just (is , rs , c′)
            → ∀ {e₀} → EnvS ss en e₀ → BelowE en c → ∀ frm bl kc st m → LocState.halted (Mem.loc m) ≡ false
            → XOut frm bl kc st e₀ m c v is rs c′
 
@@ -494,6 +505,7 @@ module EX {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
       xrun (m-inl _)   en c () _ es be frm bl k st m h
       xrun (m-inr _)   en c () _ es be frm bl k st m h
       xrun m-hidden    en c () _ es be frm bl k st m h
+      xrun (m-app _ _ _)    en c () _ es be frm bl k st m h
       xrun (m-lam1 _)  en c () _ es be frm bl k st m h
       xrun (m-lamω _)  en c () _ es be frm bl k st m h
       xrun (m-lamωᶜ _) en c () _ es be frm bl k st m h

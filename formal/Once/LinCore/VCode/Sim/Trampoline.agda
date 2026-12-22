@@ -75,6 +75,7 @@ open import Once.LinCore.VCode.Lowering.BlocksGrow fmt bw using (grows-refl; fin
 open import Once.LinCore.VCode.Lowering.PointLowering fmt bw
 open import Once.LinCore.VCode.Check.Soundness fmt using (retF)
 import Once.LinCore.VCode.Shape.CellTrampolines
+import Once.LinCore.VCode.Shape.Lowering
 import Once.LinCore.VCode.Sim.Relation
 import Once.LinCore.VCode.Sim.Names
 
@@ -339,7 +340,7 @@ module OneShot {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
 
   -- its returns: no word (`Shape.CellTrampolines`, which reads the program in the call's check alone)
   retTF : ∀ X (p : (_ , kfree X) ∈ allK U) m → retF (just 0) (gF X (idx p) m) ≡ true
-  retTF X p m = Once.LinCore.VCode.Shape.CellTrampolines.CT.free-ret fmt ans bw {FS} U ncty ldConst [] (idx p) X m (λ ch → ch p)
+  retTF X p m = Once.LinCore.VCode.Shape.CellTrampolines.CT.free-ret fmt ans bw {FS} U ncty ldConst [] (idx p) X m (λ ch → Once.LinCore.VCode.Shape.Lowering.CH.CallHR.blk ch p)
 
   -- ★ the free trampoline at a cell type's live index (what `o-tfn` takes)
   trampF-eq : ∀ {X} (m : X ∈ Univ.cts U) → tramp (idx (inFc m)) (kfree X) ≡ gF X (idx (inFc m)) (flatK? (kfree X)) ∷ []
@@ -510,7 +511,7 @@ module Copy {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
 
   -- its returns: the fresh cell's pointer
   retTC : ∀ X (p : (_ , kcopy X) ∈ allK U) m → retF (just 1) (gC X (idx p) m) ≡ true
-  retTC X p m = Once.LinCore.VCode.Shape.CellTrampolines.CT.copy-ret fmt ans bw {FS} U ncty ldConst [] (idx p) X m (λ ch → ch p)
+  retTC X p m = Once.LinCore.VCode.Shape.CellTrampolines.CT.copy-ret fmt ans bw {FS} U ncty ldConst [] (idx p) X m (λ ch → Once.LinCore.VCode.Shape.Lowering.CH.CallHR.blk ch p)
 
   -- the names below the point's counter
   belowC : ∀ X C → BelowN (c₂C (wsz X)) (nmC X C)
