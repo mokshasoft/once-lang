@@ -45,10 +45,10 @@ module Once.LinCore.CoreOpt.NormaliseSound
 
 open import Once.LinCore.Core.Syntax fmt
 open import Once.LinCore.CoreOpt.Normalise fmt using (SV; sv-unit; sv-pair; sv-inl; sv-inr; sv-var; sv-hidden; sv-lit; sv-op; sv-in; sv-cond; distV; distM; maybeF;
-  sv-lam1; sv-lamω; sv-lamωᶜ; sv-ct; internalSem; pureSig; Found; found; findBody; Fuelled; bindF; give; unread; nf; step; stepC; label1; labelω; cap; normal)
+  sv-lam1; sv-lamω; sv-lamωᶜ; sv-ct; sv-app; internalSem; pureSig; Found; found; findBody; Fuelled; bindF; give; unread; nf; step; stepC; label1; labelω; cap; normal)
 open import Once.LinCore.Core.Meaning fmt ans using (opF)
 open import Once.LinCore.Core.Values fmt bw using (MV; mone; mpair; minl; minr; mbase; mct; mfn; mmu; c1; cω; cωᶜ; mvF; copy; Trace)
-open import Once.LinCore.Events.Semantics fmt ans bw using (Run; OpPath; p-ret; gives; go-on; fm-gives; er; ios; ios-++;
+open import Once.LinCore.Events.Semantics fmt ans bw using (Run; OpPath; RB; returns; p-ret; gives; go-on; fm-gives; er; ios; ios-++;
   ios-copy; ios-freeAll; copy-er; r-move; r-leaf; r-view; r-call; r-∘; r-⊗; r-lend; r-op;
   mv-id; mv-ρ; mv-ρ⁻; mv-λ; mv-λ⁻; mv-α; mv-α⁻; mv-swap; mv-inl; mv-inr; mv-dist₁; mv-dist₂; mv-const; mv-clo;
   lf-dup; lf-drop; lf-In; lf-copy; lf-lam; lf-lamω; lf-lamωᶜ; cl-ev; cl-evω; cl-evωᶜ; cl-bev; cl-bevᶜ; cl-app; cl-bapp; vw-case₁; vw-case₂; vw-lift; vw-fst; vw-snd; vw-caseE₁; vw-caseE₂)
@@ -66,6 +66,10 @@ Asg = ℕ → (A : LTy) → ⟦ A ⟧ → Set
 -- the symbols hold no function
 NoFn : Asg → Set
 NoFn σ = ∀ k {g A B f} → σ k (Fn many g A B) f → ⊥
+
+-- (plan 0.159 arm 3) a computation that returns `y` at once, showing nothing: what a called symbol's call gives
+RetN : ∀ g {X : Set} → Mg g X → X → Set
+RetN g m y = RB (block (up g m)) [] (returns y)
 
 data Mt (σ : Asg) : SV → (A : LTy) → MV A → Set where
   m-unit : Mt σ sv-unit One mone
@@ -91,6 +95,9 @@ data Mt (σ : Asg) : SV → (A : LTy) → MV A → Set where
   -- ★ a conditional: its test's value takes one side, and the value is that side's
   m-condˡ : ∀ {c a b C D A u} {v : MV A} → Mt σ c (C ⊕t D) (minl u) → Mt σ a A v → Mt σ (sv-cond c a b) A v
   m-condʳ : ∀ {c a b C D A u} {v : MV A} → Mt σ c (C ⊕t D) (minr u) → Mt σ b A v → Mt σ (sv-cond c a b) A v
+  -- ★ (plan 0.159 arm 3) a symbol that is a function, called: what its meaning returns on what the argument stands for
+  m-app   : ∀ {k g A B sa} {a : MV A} {w : MV B} {φ : ⟦ Fn many g A B ⟧} → σ k (Fn many g A B) φ → Mt σ sa A a
+          → RetN g (φ (er a)) (er w) → Mt σ (sv-app k sa) B w
 
 -- ★ a copy stands for what its original stands for
 Mt-copy : ∀ {σ s A} {v : MV A} → Mt σ s A v → ∀ n → Mt σ s A (proj₁ (copy v n))
@@ -109,6 +116,7 @@ Mt-copy (m-lamω mx) n        = m-lamω (Mt-copy mx n)
 Mt-copy (m-lamωᶜ mx) n       = m-lamωᶜ (Mt-copy mx n)
 Mt-copy (m-ct mx) n          = m-ct (Mt-copy mx n)
 Mt-copy {v = w} (m-op eB mx ey q) n = m-op eB mx ey (trans (copy-er w n) q)
+Mt-copy {v = w} (m-app {g = g} {a = a} {φ = φ} f ma r) n = m-app f ma (subst (RetN g (φ (er a))) (sym (copy-er w n)) r)
 
 ------------------------------------------------------------------------
 -- 2. Inverting the symbolic run's combinators
@@ -208,6 +216,7 @@ distV-mt {sx = sx} (sv-cond c a b) q mx (m-condʳ mc mb) =
   let (a′ , b′ , qa , qb , ey) = distM-inv (distV sx a) (distV sx b) q in Mt-≡ ey (m-condʳ mc (distV-mt b qb mx mb))
 distV-mt _ () mx (m-var _)
 distV-mt _ () mx m-hidden
+distV-mt _ () mx (m-app _ _ _)
 distV-mt _ () mx (m-op _ _ _ _)
 
 distO : ∀ {σ Γ} {ds : Defs Γ} {E X A B sx sv sy} {e : MV E} {x : MV X} {w : MV (A ⊕t B)} {j j′} n
@@ -215,7 +224,19 @@ distO : ∀ {σ Γ} {ds : Defs Γ} {E X A B sx sv sy} {e : MV E} {x : MV X} {w :
 distO {sx = sx} {sv} {w = minl u} n q mx mv = out (r-move mv-dist₁) (distV-mt sv (maybeF-inv (distV sx sv) q) mx mv) refl tt refl
 distO {sx = sx} {sv} {w = minr u} n q mx mv = out (r-move mv-dist₂) (distV-mt sv (maybeF-inv (distV sx sv) q) mx mv) refl tt refl
 
-module Sound {σ : Asg} (nofn : NoFn σ) where
+-- ★ (plan 0.159 arm 3) what a called symbol's call runs to: owned (`levω`) or lent (`bev`), on any argument its symbol
+-- stands for (where the symbols hold no function, nothing: `no-apps`)
+record Apps (σ : Asg) : Set₁ where
+  field
+    app-evω : ∀ {k g A B} {fv : MV (Fn many g A B)} → σ k (Fn many g A B) (er fv) → ∀ {sa} {a : MV A} → Mt σ sa A a
+            → ∀ {Γ} {ds : Defs Γ} {E} (e : MV E) n → Out σ ds (levω {g = g} {E = E}) e (mpair fv a) n (sv-app k sa)
+    app-bev : ∀ {k g A B} {fv : MV (Fn many g A B)} → σ k (Fn many g A B) (er fv) → ∀ {sa} {a : MV A} → Mt σ sa A a
+            → ∀ {Γ} {ds : Defs Γ} n → Out σ ds (bev {g = g}) fv a n (sv-app k sa)
+
+no-apps : ∀ {σ} → NoFn σ → Apps σ
+no-apps nofn = record { app-evω = λ f ma e n → ⊥-elim (nofn _ f) ; app-bev = λ f ma n → ⊥-elim (nofn _ f) }
+
+module Sound {σ : Asg} (apps : Apps σ) where
   mutual
     -- ★ a term the normaliser follows runs, as it says
     sound : ∀ d {Γ} {ds : Defs Γ} {E A B} (f : Tm Γ E A B) {se sx sy} {e : MV E} {v : MV A} {j j′} n
@@ -246,6 +267,7 @@ module Sound {σ : Asg} (nofn : NoFn σ) where
     sound-stepC d f n q me mx@(m-lamωᶜ _) = sound-step d f n q me mx
     sound-stepC d f n q me mx@(m-ct _) = sound-step d f n q me mx
     sound-stepC d f n q me mx@(m-in _) = sound-step d f n q me mx
+    sound-stepC d f n q me mx@(m-app _ _ _) = sound-step d f n q me mx
 
     -- by the term's generator
     sound-step : ∀ d {Γ} {ds : Defs Γ} {E A B} (f : Tm Γ E A B) {se sx sy} {e : MV E} {v : MV A} {j j′} n
@@ -256,12 +278,14 @@ module Sound {σ : Asg} (nofn : NoFn σ) where
     sound-step d (f ⊗l g) n () me (m-var _)
     sound-step d (f ⊗l g) n () me (m-op _ _ _ _)
     sound-step d (f ⊗l g) n () me m-hidden
+    sound-step d (f ⊗l g) n () me (m-app _ _ _)
     sound-step d (f ⊗l g) n () me (m-condˡ _ _)
     sound-step d (f ⊗l g) n () me (m-condʳ _ _)
     sound-step d ρl n refl me (m-pair {y = mone} ma mb) = out (r-move mv-ρ) ma refl tt refl
     sound-step d ρl n () me (m-var _)
     sound-step d ρl n () me (m-op _ _ _ _)
     sound-step d ρl n () me m-hidden
+    sound-step d ρl n () me (m-app _ _ _)
     sound-step d ρl n () me (m-condˡ _ _)
     sound-step d ρl n () me (m-condʳ _ _)
     sound-step d ρl⁻ n refl me mx = out (r-move mv-ρ⁻) (m-pair mx m-unit) refl tt refl
@@ -269,6 +293,7 @@ module Sound {σ : Asg} (nofn : NoFn σ) where
     sound-step d lul n () me (m-var _)
     sound-step d lul n () me (m-op _ _ _ _)
     sound-step d lul n () me m-hidden
+    sound-step d lul n () me (m-app _ _ _)
     sound-step d lul n () me (m-condˡ _ _)
     sound-step d lul n () me (m-condʳ _ _)
     sound-step d lul⁻ n refl me mx = out (r-move mv-λ⁻) (m-pair m-unit mx) refl tt refl
@@ -276,28 +301,33 @@ module Sound {σ : Asg} (nofn : NoFn σ) where
     sound-step d lassoc n () me (m-pair (m-var _) mc)
     sound-step d lassoc n () me (m-pair (m-op _ _ _ _) mc)
     sound-step d lassoc n () me (m-pair m-hidden mc)
+    sound-step d lassoc n () me (m-pair (m-app _ _ _) mc)
     sound-step d lassoc n () me (m-pair (m-condˡ _ _) mc)
     sound-step d lassoc n () me (m-pair (m-condʳ _ _) mc)
     sound-step d lassoc n () me (m-var _)
     sound-step d lassoc n () me (m-op _ _ _ _)
     sound-step d lassoc n () me m-hidden
+    sound-step d lassoc n () me (m-app _ _ _)
     sound-step d lassoc n () me (m-condˡ _ _)
     sound-step d lassoc n () me (m-condʳ _ _)
     sound-step d lassoc⁻ n refl me (m-pair ma (m-pair mb mc)) = out (r-move mv-α⁻) (m-pair (m-pair ma mb) mc) refl tt refl
     sound-step d lassoc⁻ n () me (m-pair ma (m-var _))
     sound-step d lassoc⁻ n () me (m-pair ma (m-op _ _ _ _))
     sound-step d lassoc⁻ n () me (m-pair ma m-hidden)
+    sound-step d lassoc⁻ n () me (m-pair ma (m-app _ _ _))
     sound-step d lassoc⁻ n () me (m-pair ma (m-condˡ _ _))
     sound-step d lassoc⁻ n () me (m-pair ma (m-condʳ _ _))
     sound-step d lassoc⁻ n () me (m-var _)
     sound-step d lassoc⁻ n () me (m-op _ _ _ _)
     sound-step d lassoc⁻ n () me m-hidden
+    sound-step d lassoc⁻ n () me (m-app _ _ _)
     sound-step d lassoc⁻ n () me (m-condˡ _ _)
     sound-step d lassoc⁻ n () me (m-condʳ _ _)
     sound-step d lswap n refl me (m-pair ma mb) = out (r-move mv-swap) (m-pair mb ma) refl tt refl
     sound-step d lswap n () me (m-var _)
     sound-step d lswap n () me (m-op _ _ _ _)
     sound-step d lswap n () me m-hidden
+    sound-step d lswap n () me (m-app _ _ _)
     sound-step d lswap n () me (m-condˡ _ _)
     sound-step d lswap n () me (m-condʳ _ _)
     sound-step d dup {v = v} n refl me mx = out (r-leaf lf-dup) (m-pair mx (Mt-copy mx n)) (ios-copy v n) tt refl
@@ -311,6 +341,7 @@ module Sound {σ : Asg} (nofn : NoFn σ) where
     sound-step d (lcase f g) n () me (m-var _)
     sound-step d (lcase f g) n q me mop@(m-op _ _ _ _) = testO d f g n q me mop
     sound-step d (lcase f g) n () me m-hidden
+    sound-step d (lcase f g) n () me (m-app _ _ _)
     sound-step d (lcase f g) n () me (m-condˡ _ _)
     sound-step d (lcase f g) n () me (m-condʳ _ _)
     sound-step d ldist n refl me (m-pair mx (m-inl ma)) = out (r-move mv-dist₁) (m-inl (m-pair mx ma)) refl tt refl
@@ -321,17 +352,20 @@ module Sound {σ : Asg} (nofn : NoFn σ) where
     sound-step d ldist {v = mpair x (minr u)} n refl me (m-pair mx mop@(m-op _ _ _ _)) =
       out (r-move mv-dist₂) (m-condʳ mop (m-inr (m-pair mx m-hidden))) refl tt refl
     sound-step d ldist n () me (m-pair mx m-hidden)
+    sound-step d ldist n () me (m-pair mx (m-app _ _ _))
     sound-step d ldist n q me (m-pair mx mc@(m-condˡ _ _)) = distO n q mx mc
     sound-step d ldist n q me (m-pair mx mc@(m-condʳ _ _)) = distO n q mx mc
     sound-step d ldist n () me (m-var _)
     sound-step d ldist n () me (m-op _ _ _ _)
     sound-step d ldist n () me m-hidden
+    sound-step d ldist n () me (m-app _ _ _)
     sound-step d ldist n () me (m-condˡ _ _)
     sound-step d ldist n () me (m-condʳ _ _)
     sound-step d (lend b) n q me (m-pair mx ma) = lendO d b n me mx ma q
     sound-step d (lend b) n () me (m-var _)
     sound-step d (lend b) n () me (m-op _ _ _ _)
     sound-step d (lend b) n () me m-hidden
+    sound-step d (lend b) n () me (m-app _ _ _)
     sound-step d (lend b) n () me (m-condˡ _ _)
     sound-step d (lend b) n () me (m-condʳ _ _)
     sound-step d (blift f) n q me mx = let o = sound d f n q m-unit mx in
@@ -341,6 +375,7 @@ module Sound {σ : Asg} (nofn : NoFn σ) where
     sound-step d (bfst f) n () (m-var _) mx
     sound-step d (bfst f) n () (m-op _ _ _ _) mx
     sound-step d (bfst f) n () m-hidden mx
+    sound-step d (bfst f) n () (m-app _ _ _) mx
     sound-step d (bfst f) n () (m-condˡ _ _) mx
     sound-step d (bfst f) n () (m-condʳ _ _) mx
     sound-step d (bsnd f) n q (m-pair me₁ me₂) mx = let o = sound d f n q me₂ mx in
@@ -348,6 +383,7 @@ module Sound {σ : Asg} (nofn : NoFn σ) where
     sound-step d (bsnd f) n () (m-var _) mx
     sound-step d (bsnd f) n () (m-op _ _ _ _) mx
     sound-step d (bsnd f) n () m-hidden mx
+    sound-step d (bsnd f) n () (m-app _ _ _) mx
     sound-step d (bsnd f) n () (m-condˡ _ _) mx
     sound-step d (bsnd f) n () (m-condʳ _ _) mx
     sound-step d (bcaseE f g) n q (m-inl me₁) mx = let o = sound d f n q me₁ mx in
@@ -357,6 +393,7 @@ module Sound {σ : Asg} (nofn : NoFn σ) where
     sound-step d (bcaseE f g) n () (m-var _) mx
     sound-step d (bcaseE f g) n () (m-op _ _ _ _) mx
     sound-step d (bcaseE f g) n () m-hidden mx
+    sound-step d (bcaseE f g) n () (m-app _ _ _) mx
     sound-step d (bcaseE f g) n () (m-condˡ _ _) mx
     sound-step d (bcaseE f g) n () (m-condʳ _ _) mx
     sound-step d bcopy {e = e} {v = mone} n refl me mx = out (r-leaf lf-copy) (Mt-copy me n) (ios-copy e n) tt refl
@@ -379,51 +416,59 @@ module Sound {σ : Asg} (nofn : NoFn σ) where
     sound-step d lev n () me (m-pair (m-var _) ma)
     sound-step d lev n () me (m-pair (m-op _ _ _ _) ma)
     sound-step d lev n () me (m-pair m-hidden ma)
+    sound-step d lev n () me (m-pair (m-app _ _ _) ma)
     sound-step d lev n () me (m-pair (m-condˡ _ _) ma)
     sound-step d lev n () me (m-pair (m-condʳ _ _) ma)
     sound-step d lev n () me (m-var _)
     sound-step d lev n () me (m-op _ _ _ _)
     sound-step d lev n () me m-hidden
+    sound-step d lev n () me (m-app _ _ _)
     sound-step d lev n () me (m-condˡ _ _)
     sound-step d lev n () me (m-condʳ _ _)
     sound-step d levω n q me (m-pair (m-lamω {b = b} mc) ma) = let o = sound d (ownω b) n q m-unit (m-pair mc ma) in
       out (r-call cl-evω (Out.run o)) (Out.mt o) (Out.nio o) (Out.pl o) (Out.r0 o)
     sound-step d levω n q me (m-pair (m-lamωᶜ {b = b} mc) ma) = let o = sound d b n q m-unit (m-pair mc ma) in
       out (r-call cl-evωᶜ (Out.run o)) (Out.mt o) (Out.nio o) (Out.pl o) (Out.r0 o)
-    sound-step d levω n q me (m-pair (m-var f) ma) = ⊥-elim (nofn _ f)
+    sound-step d levω {e = e} n refl me (m-pair (m-var f) ma) = Apps.app-evω apps f ma e n
     sound-step d levω n () me (m-pair (m-op _ _ _ _) ma)
     sound-step d levω n () me (m-pair m-hidden ma)
+    sound-step d levω n () me (m-pair (m-app _ _ _) ma)
     sound-step d levω n () me (m-pair (m-condˡ _ _) ma)
     sound-step d levω n () me (m-pair (m-condʳ _ _) ma)
     sound-step d levω n () me (m-var _)
     sound-step d levω n () me (m-op _ _ _ _)
     sound-step d levω n () me m-hidden
+    sound-step d levω n () me (m-app _ _ _)
     sound-step d levω n () me (m-condˡ _ _)
     sound-step d levω n () me (m-condʳ _ _)
     sound-step d bev n q (m-lamω {b = b} mc) mx = let o = sound d b n q mc mx in
       out (r-call cl-bev (Out.run o)) (Out.mt o) (Out.nio o) (Out.pl o) (Out.r0 o)
     sound-step d bev n q (m-lamωᶜ {b = b} mc) mx = let o = sound d (cin b) n q mc mx in
       out (r-call cl-bevᶜ (Out.run o)) (Out.mt o) (Out.nio o) (Out.pl o) (Out.r0 o)
-    sound-step d bev n q (m-var f) mx = ⊥-elim (nofn _ f)
+    sound-step d bev n refl (m-var f) mx = Apps.app-bev apps f mx n
     sound-step d bev n () (m-op _ _ _ _) mx
     sound-step d bev n () m-hidden mx
+    sound-step d bev n () (m-app _ _ _) mx
     sound-step d bev n () (m-condˡ _ _) mx
     sound-step d bev n () (m-condʳ _ _) mx
     sound-step d {ds = ds} (lapp p) n q me (m-pair (m-ct mc) ma) = label1O d p (findBody ds p) n q mc ma
     sound-step d (lapp p) n () me (m-pair (m-var _) ma)
     sound-step d (lapp p) n () me (m-pair (m-op _ _ _ _) ma)
     sound-step d (lapp p) n () me (m-pair m-hidden ma)
+    sound-step d (lapp p) n () me (m-pair (m-app _ _ _) ma)
     sound-step d (lapp p) n () me (m-pair (m-condˡ _ _) ma)
     sound-step d (lapp p) n () me (m-pair (m-condʳ _ _) ma)
     sound-step d (lapp p) n () me (m-var _)
     sound-step d (lapp p) n () me (m-op _ _ _ _)
     sound-step d (lapp p) n () me m-hidden
+    sound-step d (lapp p) n () me (m-app _ _ _)
     sound-step d (lapp p) n () me (m-condˡ _ _)
     sound-step d (lapp p) n () me (m-condʳ _ _)
     sound-step d {ds = ds} (bapp p) n q (m-ct mc) mx = labelωO d p (findBody ds p) n q mc mx
     sound-step d (bapp p) n () (m-var _) mx
     sound-step d (bapp p) n () (m-op _ _ _ _) mx
     sound-step d (bapp p) n () m-hidden mx
+    sound-step d (bapp p) n () (m-app _ _ _) mx
     sound-step d (bapp p) n () (m-condˡ _ _) mx
     sound-step d (bapp p) n () (m-condʳ _ _) mx
     -- not followed
@@ -495,10 +540,16 @@ module Sound {σ : Asg} (nofn : NoFn σ) where
       in out (r-op (subst (λ tr → OpPath tr [] (inj₁ y)) (sym ey) p-ret)) (m-op refl mx ey refl) refl tt refl
 
 -- ★★ the normaliser is sound, at its cap
-normal-sound : ∀ {σ Γ} {ds : Defs Γ} → NoFn σ → ∀ {E A B} (f : Tm Γ E A B) {se sx sy} {e : MV E} {v : MV A} n
-             → normal ds f se sx ≡ just sy → Mt σ se E e → Mt σ sx A v → Out σ ds f e v n sy
-normal-sound {σ} {ds = ds} nofn f {se} {sx} {sy} {e} {v} n q me mx = go (nf cap ds f se sx cap) refl q
+-- (plan 0.159 arm 3) …its symbols' calls each run as `Apps` says
+normal-soundA : ∀ {σ Γ} {ds : Defs Γ} → Apps σ → ∀ {E A B} (f : Tm Γ E A B) {se sx sy} {e : MV E} {v : MV A} n
+              → normal ds f se sx ≡ just sy → Mt σ se E e → Mt σ sx A v → Out σ ds f e v n sy
+normal-soundA {σ} {ds = ds} apps f {se} {sx} {sy} {e} {v} n q me mx = go (nf cap ds f se sx cap) refl q
   where
     go : ∀ m → nf cap ds f se sx cap ≡ m → map proj₂ m ≡ just sy → Out σ ds f e v n sy
-    go (just (j′ , y)) qm refl = Sound.sound nofn cap f n qm me mx
+    go (just (j′ , y)) qm refl = Sound.sound apps cap f n qm me mx
     go nothing qm ()
+
+-- …its symbols holding no function
+normal-sound : ∀ {σ Γ} {ds : Defs Γ} → NoFn σ → ∀ {E A B} (f : Tm Γ E A B) {se sx sy} {e : MV E} {v : MV A} n
+             → normal ds f se sx ≡ just sy → Mt σ se E e → Mt σ sx A v → Out σ ds f e v n sy
+normal-sound nofn = normal-soundA (no-apps nofn)

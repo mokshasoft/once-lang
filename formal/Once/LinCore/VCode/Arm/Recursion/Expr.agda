@@ -50,7 +50,7 @@ open import Once.LinCore.Core.Values fmt bw using (MV; mone; mpair; mbase; mvF; 
 open import Once.LinCore.Events.Semantics fmt ans bw using (er)
 open import Once.LinCore.CoreOpt.Normalise fmt using (SV; sv-unit; sv-pair; sv-inl; sv-inr; sv-var; sv-hidden; sv-lit; sv-op;
   sv-lam1; sv-lamω; sv-lamωᶜ; sv-ct; sv-in; sv-cond; sv-app)
-open import Once.LinCore.CoreOpt.NormaliseSound fmt ans bw using (Mt; m-unit; m-pair; m-inl; m-inr; m-var; m-hidden; m-lit; m-op;
+open import Once.LinCore.CoreOpt.NormaliseSound fmt ans bw using (Mt; m-unit; m-pair; m-inl; m-inr; m-var; m-hidden; m-app; m-lit; m-op;
   m-lam1; m-lamω; m-lamωᶜ; m-ct; m-in; m-condˡ; m-condʳ)
 open import Once.LinCore.CoreOpt.Rewrite fmt using (isAdd; isMul; isAddSem; isMulSem)
 open import Once.LinCore.CoreOpt.IsAdd fmt using (IsAdd; add-01; add-10; isAdd-inv)
@@ -494,6 +494,7 @@ module EX {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
       xrun (m-inl _)   en c () _ es be frm bl k st m h
       xrun (m-inr _)   en c () _ es be frm bl k st m h
       xrun m-hidden    en c () _ es be frm bl k st m h
+      xrun (m-app _ _ _)    en c () _ es be frm bl k st m h
       xrun (m-lam1 _)  en c () _ es be frm bl k st m h
       xrun (m-lamω _)  en c () _ es be frm bl k st m h
       xrun (m-lamωᶜ _) en c () _ es be frm bl k st m h

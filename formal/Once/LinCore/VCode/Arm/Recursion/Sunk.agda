@@ -65,7 +65,7 @@ import Data.Bool.Properties
 open import Once.LinCore.Events.Semantics fmt ans bw using (er)
 open import Once.LinCore.CoreOpt.Normalise fmt using (sv-unit; sv-pair; sv-inl; sv-inr; sv-var; sv-hidden; sv-lit; sv-op;
   sv-lam1; sv-lamω; sv-lamωᶜ; sv-ct; sv-in; sv-cond; sv-app)
-open import Once.LinCore.CoreOpt.NormaliseSound fmt ans bw using (Mt; m-unit; m-pair; m-inl; m-inr; m-var; m-hidden; m-lit; m-op;
+open import Once.LinCore.CoreOpt.NormaliseSound fmt ans bw using (Mt; m-unit; m-pair; m-inl; m-inr; m-var; m-hidden; m-app; m-lit; m-op;
   m-lam1; m-lamω; m-lamωᶜ; m-ct; m-in; m-condˡ; m-condʳ)
 open import Once.LinCore.CoreOpt.Rewrite fmt using (isAdd; isMul)
 open import Once.LinCore.Lower fmt bw using (cmpOf)
@@ -601,6 +601,7 @@ module SL {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
           xrunP (m-inl _)   c () _ _ P frm bl k st
           xrunP (m-inr _)   c () _ _ P frm bl k st
           xrunP m-hidden    c () _ _ P frm bl k st
+          xrunP (m-app _ _ _)    c () _ _ P frm bl k st
           xrunP (m-lam1 _)  c () _ _ P frm bl k st
           xrunP (m-lamω _)  c () _ _ P frm bl k st
           xrunP (m-lamωᶜ _) c () _ _ P frm bl k st

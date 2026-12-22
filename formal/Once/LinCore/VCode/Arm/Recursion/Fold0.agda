@@ -36,7 +36,7 @@ open import Once.LinCore.Core.Values fmt bw using (MV; mpair; mbase; mvF)
 open import Once.LinCore.Events.Semantics fmt ans bw using (er)
 open import Once.LinCore.CoreOpt.Normalise fmt using (SV; sv-unit; sv-pair; sv-inl; sv-inr; sv-var; sv-hidden; sv-lit; sv-op;
   sv-lam1; sv-lamω; sv-lamωᶜ; sv-ct; sv-in; sv-cond; sv-app)
-open import Once.LinCore.CoreOpt.NormaliseSound fmt ans bw using (Mt; Asg; m-unit; m-pair; m-inl; m-inr; m-var; m-hidden; m-lit; m-op;
+open import Once.LinCore.CoreOpt.NormaliseSound fmt ans bw using (Mt; Asg; m-unit; m-pair; m-inl; m-inr; m-var; m-hidden; m-app; m-lit; m-op;
   m-lam1; m-lamω; m-lamωᶜ; m-ct; m-in; m-condˡ; m-condʳ)
 open import Once.LinCore.CoreOpt.IsAdd fmt using (IsAdd; add-01; add-10; isAdd-inv)
 open import Once.LinCore.CoreOpt.IsMul fmt using (IsMul; mul-01; mul-10; isMul-inv)
@@ -168,6 +168,7 @@ module F0 (σ : Asg) where
   rng-of (m-inl _) rs ()
   rng-of (m-inr _) rs ()
   rng-of m-hidden rs ()
+  rng-of (m-app _ _ _) rs ()
   rng-of (m-lam1 _) rs ()
   rng-of (m-lamω _) rs ()
   rng-of (m-lamωᶜ _) rs ()
@@ -260,6 +261,7 @@ module F0 (σ : Asg) where
     fold-mt d@(m-in _) _ = d
     fold-mt d@(m-condˡ _ _) _ = d
     fold-mt d@(m-condʳ _ _) _ = d
+    fold-mt d@(m-app _ _ _) _ = d
 
     -- ★ child `k`'s answer replaced by nil's words: the value kept where those stand for the answer
     subK-mt : ∀ k {e A v} → Mt σ e A v
@@ -284,6 +286,7 @@ module F0 (σ : Asg) where
     subK-mt k d@(m-in _) h = d
     subK-mt k d@(m-condˡ _ _) h = d
     subK-mt k d@(m-condʳ _ _) h = d
+    subK-mt k d@(m-app _ _ _) h = d
 
     -- ★★ D822's nil path: an expression with child `k` null, its value kept (its integers words)
     nilOf-mt : ∀ k {e A v} → Mt σ e A v
