@@ -143,7 +143,7 @@ module WSL {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
     → VV (θ , LocState.heapMem (Mem.loc m₀) , Mem.alloc m₀) e wsE
     → VV (θ , LocState.heapMem (Mem.loc m₀) , Mem.alloc m₀) v (xw ∷ [])
     → VV (θ , LocState.heapMem (Mem.loc m₀) , Mem.alloc m₀) a (wa ∷ [])
-    → Cells (wL b₁) (Mem.alloc m₀) (map (place θ) (ids v))
+    → Cells (wL b₁) (Mem.alloc m₀) (map (place θ) (ids v)) → Cells (wL b₂) (Mem.alloc m₀) (map (place θ) (ids a))
     → Off θ a (map θ (ids v)) → InjV θ a
     → (∀ i → cnt (WalkOut.w (orun e v a n)) i ≤ 1)
     → LocState.halted (Mem.loc m₀) ≡ false
@@ -339,11 +339,13 @@ module WSL {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
              (trans (proj₁ (proj₂ argV)) (cong just (trans (proj₁ (proj₂ (proj₂ SPL))) (cong₂ _++_ (proj₂ XW) (proj₂ AW)))))
       CL = cells-of hh inj (λ i → Data.Nat.Properties.≤-trans (Data.Nat.Properties.m≤m+n (cnt v i) (cnt a i)) (top-le es (mpair v a) os r inv i))
              (InvH.i-le1 inv) vvV
+      CLA = cells-of hh inj (λ i → Data.Nat.Properties.≤-trans (Data.Nat.Properties.m≤n+m (cnt a i) (cnt v i)) (top-le es (mpair v a) os r inv i))
+              (InvH.i-le1 inv) vvA
       OFA : Off θ a (map θ (ids v))
       OFA i p pos = Data.List.Relation.Unary.All.Properties.map⁺
                       (Data.List.Relation.Unary.All.tabulate (λ {k′} m e → apart es v a os r inv inj i k′ p (ids-cnt v m) pos e))
       CR = fn κ∈ (VState.frame σ) (VState.blocks σ) cK (VState.stack σ) (VState.env σ) (VState.vmem σ) (aE ++ aV) cc
-             wsE xw wa θ (see es) v a n gA (proj₂ (proj₂ argE)) vvV vvA CL OFA (injA es v a os r inv inj) (once inv″) (VRelated.v-run V)
+             wsE xw wa θ (see es) v a n gA (proj₂ (proj₂ argE)) vvV vvA CL CLA OFA (injA es v a os r inv inj) (once inv″) (VRelated.v-run V)
 
   -- ★★ THE LENT LIST SITE'S CALL (the frame's counter in order: what an allocation takes)
   walk-callBL : ∀ {Γ′} {ds′ : Defs Γ′} {b₁ b₂ E Es S U′ g} {pa : SrcPath} {p : lentOn ≡ true}
