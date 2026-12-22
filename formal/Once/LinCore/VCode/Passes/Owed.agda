@@ -54,6 +54,7 @@ import Once.LinCore.Machine.Literals
 import Data.Nat
 import Once.LinCore.Image.Universe
 import Once.LinCore.VCode.Passes.OpsKept
+import Once.LinCore.VCode.Shape.OwedAccLands
 import Once.LinCore.VCode.Shape.NoArm
 
 module G {Γ} (ds : Defs Γ) (f : LTm Γ One One) (k : ℕ) (ro : RegOps) where
@@ -64,21 +65,23 @@ module G {Γ} (ds : Defs Γ) (f : LTm Γ One One) (k : ℕ) (ro : RegOps) where
   -- ★★ the passes add no op, where they act or an arm key other than a rec key is there (`Passes.Compiled.NoPass`,
   -- `Shape.NoArm.RecArms`)
   postulate
-    ops-kept-owed : ¬ (Once.LinCore.VCode.Passes.Compiled.NoPass FS ds f k ro × Once.LinCore.VCode.Shape.NoArm.RecArms (fs-numerics FS) (fs-ffi FS) bw (Once.LinCore.Image.Universe.univ (fs-numerics FS) bw ds f)) → Once.LinCore.VCode.Image.Ops.OpsIn (fs-numerics FS) bw {FS} (univ ds f) mainF VP
+    ops-kept-owed : ¬ (Once.LinCore.VCode.Passes.Compiled.NoPass FS ds f k ro × Once.LinCore.VCode.Shape.NoArm.RecArms (fs-numerics FS) (fs-ffi FS) bw (Once.LinCore.Image.Universe.univ (fs-numerics FS) bw ds f) × Once.LinCore.VCode.Shape.OwedAccLands.NoAcc.NoAcc FS bw (Once.LinCore.Image.Universe.univ (fs-numerics FS) bw ds f) (Once.LinCore.Image.Universe.ProgramW.ncty (fs-numerics FS) bw ds f (Once.LinCore.Image.Universe.univ (fs-numerics FS) bw ds f) refl)) → Once.LinCore.VCode.Image.Ops.OpsIn (fs-numerics FS) bw {FS} (univ ds f) mainF VP
 
   private
     -- where no pass acts and every arm key is a rec key, the program is the lowering's, whose ops are the universe's
     -- (`Passes.OpsKept.ops-narrow`)
-    byOps : Dec (Once.LinCore.VCode.Passes.Compiled.NoPass FS ds f k ro) → Dec (Once.LinCore.VCode.Shape.NoArm.RecArms (fs-numerics FS) (fs-ffi FS) bw (Once.LinCore.Image.Universe.univ (fs-numerics FS) bw ds f)) → Once.LinCore.VCode.Image.Ops.OpsIn (fs-numerics FS) bw {FS} (univ ds f) mainF VP
-    byOps (yes np) (yes na) = Once.LinCore.VCode.Passes.OpsKept.ops-narrow FS ds f k ro np na
-    byOps (no ¬np) _        = ops-kept-owed (λ x → ¬np (proj₁ x))
-    byOps (yes _)  (no ¬na) = ops-kept-owed (λ x → ¬na (proj₂ x))
+    byOps : Dec (Once.LinCore.VCode.Passes.Compiled.NoPass FS ds f k ro) → Dec (Once.LinCore.VCode.Shape.NoArm.RecArms (fs-numerics FS) (fs-ffi FS) bw (Once.LinCore.Image.Universe.univ (fs-numerics FS) bw ds f)) → Dec (Once.LinCore.VCode.Shape.OwedAccLands.NoAcc.NoAcc FS bw (Once.LinCore.Image.Universe.univ (fs-numerics FS) bw ds f) (Once.LinCore.Image.Universe.ProgramW.ncty (fs-numerics FS) bw ds f (Once.LinCore.Image.Universe.univ (fs-numerics FS) bw ds f) refl)) → Once.LinCore.VCode.Image.Ops.OpsIn (fs-numerics FS) bw {FS} (univ ds f) mainF VP
+    byOps (yes np) (yes na) (yes nc) = Once.LinCore.VCode.Passes.OpsKept.ops-narrow FS ds f k ro np na nc
+    byOps (no ¬np) _        _        = ops-kept-owed (λ x → ¬np (proj₁ x))
+    byOps (yes _)  (no ¬na) _        = ops-kept-owed (λ x → ¬na (proj₁ (proj₂ x)))
+    byOps (yes _)  (yes _)  (no ¬nc) = ops-kept-owed (λ x → ¬nc (proj₂ (proj₂ x)))
 
   -- ★ the passes add no op: proved for a program no pass touches whose arm keys are rec keys (list-sum, tree-general),
   -- owed for the others
   ops-kept : Once.LinCore.VCode.Image.Ops.OpsIn (fs-numerics FS) bw {FS} (univ ds f) mainF VP
   ops-kept = byOps (Once.LinCore.VCode.Passes.Compiled.noPass? FS ds f k ro)
                    (Once.LinCore.VCode.Shape.NoArm.recArms? (fs-numerics FS) (fs-ffi FS) bw (Once.LinCore.Image.Universe.univ (fs-numerics FS) bw ds f))
+                   (Once.LinCore.VCode.Shape.OwedAccLands.NoAcc.noAcc? FS bw (Once.LinCore.Image.Universe.univ (fs-numerics FS) bw ds f) (Once.LinCore.Image.Universe.ProgramW.ncty (fs-numerics FS) bw ds f (Once.LinCore.Image.Universe.univ (fs-numerics FS) bw ds f) refl))
 
   module _ (ok : Once.LinCore.VCode.Passes.Compiled.PushCovered FS c) (entry-frame : FrameSemantics.Frame FS) (entry-regs : Registers FS)
            (I : Once.LinCore.VCode.Emit.RegisterResidue.Inst (fs-numerics FS) {FS} ro) (kg : k ≤ FrameSemantics.fs-gp FS) where

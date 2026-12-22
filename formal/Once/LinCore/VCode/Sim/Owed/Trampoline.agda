@@ -42,7 +42,7 @@ module Once.LinCore.VCode.Sim.Owed.Trampoline
 open import Once.LinCore.Core.Syntax fmt using (One; Defs; LTm)
 open import Once.LinCore.Image.Machine fmt bw using (Key; BSig; kbody1; kbodyω; kfold; kbfold; kobs; kcopy; kfree; ktr1; ktrω; ktro; ktrc; ktrf)
 open import Once.LinCore.Image.Universe fmt bw using (allK; univ; module In; module ProgramW)
-open import Once.LinCore.Lower fmt bw using (idx; tl; nameR)
+open import Once.LinCore.Lower fmt bw using (idx; tl; nameR; nameA)
 open import Once.LinCore.VCode.Syntax fmt using (VFun; module VFun; module Machine)
 open import Once.LinCore.VCode.Compile.Lower fmt bw using (module Lowering; module ProgramV)
 open import Once.LinCore.LabelsI fmt ans bw using (nameOf-inj)
@@ -67,10 +67,10 @@ module T {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
          (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → ℕ)
          (wordOf : ∀ {b} → ⟦ b ⟧b → StoredValue FS) where
   open ProgramW ds f (univ ds f) refl using (U; ncty)
-  open Lowering U ncty using (blockFun; tramp; recMore; recFns)
+  open Lowering U ncty using (blockFun; tramp; recMore; recFns; accMore)
   open In U using (BIn)
   open ProgramV ds f (univ ds f) refl using (funsOf; mainV)
-  open Once.LinCore.VCode.Lowering.FindFunction.FB fmt ans bw ds f {FS} ldConst fr using (skip1; hit1; name-block; recMore-named)
+  open Once.LinCore.VCode.Lowering.FindFunction.FB fmt ans bw ds f {FS} ldConst fr using (skip1; hit1; name-block; recMore-named; accMore-named)
   open Once.LinCore.VCode.Sim.Owed.Function.F fmt ans bw {FS} ds f ldConst fr wordOf using (Prog)
   open Machine {FS} {ℕ} Data.Nat._≟_ ldConst fr using (findFn)
 
@@ -131,14 +131,23 @@ module T {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
       go []       []       = []
       go (g ∷ xs) (n ∷ ns) = dec-false (VFun.name g ≟ᴱ e-thunk l) (λ q → fn≢thunk (trans (sym n) q)) ∷ go xs ns
 
+  -- (arm 3 B) a key's accumulator entry misses every thunk name
+  miss-acc : ∀ {σ} j (κ : Key σ) l → All (Miss (e-thunk l)) (accMore j κ)
+  miss-acc j κ l = go (accMore j κ) (accMore-named j κ)
+    where
+      go : ∀ xs → All (λ g → VFun.name g ≡ e-fn (nameA j)) xs → All (Miss (e-thunk l)) xs
+      go []       []       = []
+      go (g ∷ xs) (n ∷ ns) = dec-false (VFun.name g ≟ᴱ e-thunk l) (λ q → fn≢thunk (trans (sym n) q)) ∷ go xs ns
+
   -- at the block itself: its function passed, its trampoline found
   find-here : ∀ {σ} (κ : Key σ) ks (e : BIn (σ , κ)) (es : All BIn ks) j {g}
             → tramp j κ ≡ g ∷ [] → findFn (funsOf ((σ , κ) ∷ ks) (e ∷ es) j) (e-thunk (tl j)) ≡ just g
   find-here κ ks e es j {g} q =
-    trans (skip1 (blockFun j κ e) (recMore j (recFns j κ) ++ tramp j κ ++ funsOf ks es (suc j)) (e-thunk (tl j)) (miss-block j κ e (tl j)))
+    trans (skip1 (blockFun j κ e) (accMore j κ ++ recMore j (recFns j κ) ++ tramp j κ ++ funsOf ks es (suc j)) (e-thunk (tl j)) (miss-block j κ e (tl j)))
+      (trans (skipL (accMore j κ) (recMore j (recFns j κ) ++ tramp j κ ++ funsOf ks es (suc j)) (e-thunk (tl j)) (miss-acc j κ (tl j)))
       (trans (skipL (recMore j (recFns j κ)) (tramp j κ ++ funsOf ks es (suc j)) (e-thunk (tl j)) (miss-rec j (recFns j κ) (tl j)))
       (trans (cong (λ l → findFn (l ++ funsOf ks es (suc j)) (e-thunk (tl j))) q)
-        (hit1 g (funsOf ks es (suc j)) (e-thunk (tl j)) (dec-true (VFun.name g ≟ᴱ e-thunk (tl j)) (name-tr j κ q)))))
+        (hit1 g (funsOf ks es (suc j)) (e-thunk (tl j)) (dec-true (VFun.name g ≟ᴱ e-thunk (tl j)) (name-tr j κ q))))))
 
   private
     ne-suc : ∀ j i → ¬ j ≡ j + suc i
@@ -151,14 +160,16 @@ module T {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
     subst (λ i → tramp i κ ≡ g ∷ [] → findFn (funsOf ((σ , κ) ∷ ks) (e ∷ es) j) (e-thunk (tl i)) ≡ just g)
           (sym (+-identityʳ j)) (find-here κ ks e es j)
   find-tr ((σ′ , κ′) ∷ ks) (e ∷ es) j {κ = κ} (there p) {g} q =
-    trans (skip1 (blockFun j κ′ e) (recMore j (recFns j κ′) ++ tramp j κ′ ++ funsOf ks es (suc j)) (e-thunk (tl (j + suc (idx p))))
+    trans (skip1 (blockFun j κ′ e) (accMore j κ′ ++ recMore j (recFns j κ′) ++ tramp j κ′ ++ funsOf ks es (suc j)) (e-thunk (tl (j + suc (idx p))))
             (miss-block j κ′ e (tl (j + suc (idx p)))))
+      (trans (skipL (accMore j κ′) (recMore j (recFns j κ′) ++ tramp j κ′ ++ funsOf ks es (suc j)) (e-thunk (tl (j + suc (idx p))))
+               (miss-acc j κ′ (tl (j + suc (idx p)))))
       (trans (skipL (recMore j (recFns j κ′)) (tramp j κ′ ++ funsOf ks es (suc j)) (e-thunk (tl (j + suc (idx p))))
                (miss-rec j (recFns j κ′) (tl (j + suc (idx p)))))
       (trans (skipL (tramp j κ′) (funsOf ks es (suc j)) (e-thunk (tl (j + suc (idx p))))
                (miss-all (ne-suc j (idx p)) (tramp j κ′) (tramp-named j κ′)))
         (subst (λ i → tramp i κ ≡ g ∷ [] → findFn (funsOf ks es (suc j)) (e-thunk (tl i)) ≡ just g)
-               (sym (+-suc j (idx p))) (find-tr ks es (suc j) p) q)))
+               (sym (+-suc j (idx p))) (find-tr ks es (suc j) p) q))))
 
   -- (D743) any program that is the blocks' functions
   o-tfn-via : ∀ (P : List (VFun ℕ)) (es : All BIn (allK U)) → P ≡ funsOf (allK U) es 0

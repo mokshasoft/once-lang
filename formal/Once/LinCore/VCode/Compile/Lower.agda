@@ -756,6 +756,8 @@ module Lowering (U : Univ)
 
   -- (key `j`'s accumulator entry, `Lowering.AccWalkCode`: defined with the shapes' code, below)
   accFn : ∀ {σ} → ℕ → Key σ → Maybe (VFun ℕ)
+  -- (the same of no name: whether a key has an entry is its own, not its index's)
+  accFn₀ : ∀ {σ} → Key σ → Maybe (VFun ℕ)
 
   lowI : ∀ {sh sh′} → Nms sh → (i : Insᴵ sh sh′) → IIn i → Kont sh′ → St → VCode ℕ × St
   lowC : ∀ {sh T} → Nms sh → (c : Codeᴵ sh T) → CIn c → Kont T → St → VCode ℕ × St
@@ -903,7 +905,7 @@ module Lowering (U : Univ)
   siteOnB κ κ∈ c (sg-j E X C) = siteOnC (idx κ∈) κ c (poV c)
   siteOnB κ κ∈ c sg-o         = false
 
-  siteOnC j κ _ (po-k c) = Data.Maybe.is-just (accFn j κ)
+  siteOnC j κ _ (po-k c) = Data.Maybe.is-just (accFn₀ κ)
   siteOnC j κ c po-o     = false
 
   siteOn? : ∀ {Es A B S T} (c : Codeᴵ (Es ∣ A ∷ B ∷ S) T) → CIn c → Bool
@@ -2423,14 +2425,20 @@ module Lowering (U : Univ)
   accOf a own x ps F C nothing   = nothing
 
   -- ★ key `j`'s accumulator entry, where its fold has one: the walk, named `a<j>` (declared before `lowI`)
-  accFn j (kfold ds F {E} {A} alg)    = accOf (nameA j) true (wsz E) (Data.List.upTo (wsz E) ++ wsz E ∷ []) F A (accum? ds F alg)
-  accFn j (kbfold ds F {E} {A} p alg) = accOf (nameA j) false (wsz E) (wsz E ∷ Data.List.upTo (wsz E)) F A (accum? ds F alg)
+  accFn₀ (kfold ds F {E} {A} alg)    = accOf (nameA 0) true (wsz E) (Data.List.upTo (wsz E) ++ wsz E ∷ []) F A (accum? ds F alg)
+  accFn₀ (kbfold ds F {E} {A} p alg) = accOf (nameA 0) false (wsz E) (wsz E ∷ Data.List.upTo (wsz E)) F A (accum? ds F alg)
   {-# CATCHALL #-}
-  accFn j κ                           = nothing
+  accFn₀ κ                           = nothing
+
+  -- (named `a<j>` by construction, as `recNamed`: the lookups pass over it by its name alone)
+  accNamed : ℕ → VFun ℕ → VFun ℕ
+  accNamed j g = vfun (e-fn (nameA j)) (VFun.frame g) (VFun.params g) (VFun.entry g) (VFun.blocks g) (VFun.retw g)
+
+  accFn j κ = Data.Maybe.map (accNamed j) (accFn₀ κ)
 
   -- (the entry's function, after the block's in the program: `ProgramV.funsOf`)
   accMore : ∀ {σ} → ℕ → Key σ → List (VFun ℕ)
-  accMore j κ = Data.Maybe.maybe′ (_∷ []) [] (accFn j κ)
+  accMore j κ = Data.Maybe.maybe′ (λ g → accNamed j g ∷ []) [] (accFn₀ κ)
 
   one? : Maybe (VFun ℕ) → Maybe (List (VFun ℕ))
   one? = Data.Maybe.map (_∷ [])

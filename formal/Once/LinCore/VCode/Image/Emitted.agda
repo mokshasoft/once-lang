@@ -6,7 +6,7 @@
 -- shape facts): ★ `RunContext.Emitted (progC mainF VP)` for ANY main and
 -- program (no program evaluated, D700), from the VCode's facts:
 --   * each function's targets and calls checked (`targetsF`, `callsF`: the
---     lowering's `Shape`, `VCode.Check.FromShape.P.Shape`, so `VCode.Shape.Program.G` gives them);
+--     lowering's `Shape`, `VCode.Check.FromShape.P.Shape`, so the root's `Shape` evidence gives them);
 --   * each cell's size one word at least (`AllF SzI`) and each code word's
 --     label a trampoline of the program (`AllF (CodeP VP)`): the VCode's
 --     own, decided (`VCode.Check.Program`).

@@ -362,9 +362,13 @@ module At (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S
             → Data.Maybe.Base.is-just m ≡ false → siteK nm ew j c ec k σ m d ≡ d
   siteK-off nm ew j c ec k σ nothing d e = refl
 
+  isj-map : ∀ {A B : Set} (h : A → B) m → Data.Maybe.Base.is-just (Data.Maybe.Base.map h m) ≡ Data.Maybe.Base.is-just m
+  isj-map h (just x) = refl
+  isj-map h nothing  = refl
+
   siteCV-off : ∀ {Es X C B S T σ′} (nm : Nms (Es ∣ (X ⊗t B) ∷ S)) ew (κ : Key σ′) j (c : Codeᴵ (Es ∣ C ∷ B ∷ S) T) (ec : CIn c) k σ d
                (v : PoV c) → siteOnC j κ c v ≡ false → siteCV nm ew κ j c ec k σ d v ≡ d
-  siteCV-off nm ew κ j _ ec k σ d (po-k c) e = siteK-off nm ew j c (proj₂ (proj₂ (proj₂ ec))) k σ (accFn j κ) d e
+  siteCV-off nm ew κ j _ ec k σ d (po-k c) e = siteK-off nm ew j c (proj₂ (proj₂ (proj₂ ec))) k σ (accFn j κ) d (trans (isj-map (accNamed j) (accFn₀ κ)) e)
   siteCV-off nm ew κ j c ec k σ d po-o     e = refl
 
   siteBV-off : ∀ {Es B S T σ′} (nm : Nms (BSig.top σ′ ⊳ Es ∣ _ ∷ S)) (κ : Key σ′) (κ∈ : (σ′ , κ) ∈ allK U)
