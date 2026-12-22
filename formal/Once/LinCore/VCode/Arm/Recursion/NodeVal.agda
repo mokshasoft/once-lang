@@ -41,7 +41,8 @@ open import Once.LinCore.CoreOpt.Recognise.Tree fmt using (layIn; kidsOf)
 open import Once.LinCore.VCode.Arm.Monoid.ImageRun fmt ans bw using (env-mt)
 open import Once.LinCore.VCode.Arm.Recursion.Step fmt ans bw using (RecOut; module RecOut; RecOutW; module RecOutW)
 open import Once.LinCore.VCode.Arm.Recursion.CoreRun fmt ans bw
-  using (Flat; f-id; f-one; f-b; f-pair; Words; w-bt; Syms; σS; noS; layerSyms; mt-layer; nodeIn; module Induction; module InductionB; layerSymsS; mt-layerS)
+  using (Flat; f-id; f-one; f-b; f-pair; Words; w-bt; Syms; σS; noS; layerSyms; mt-layer; nodeIn; module Induction; module InductionB; layerSymsS; mt-layerS;
+         RecInv; rinv; layered; nil-mt; nil-mtB)
 open import Once.LinCore.VCode.Arm.Recursion.Slots fmt ans bw using (nth; module SlotsOf)
 
 -- ★ a layer's flatness is one
@@ -301,3 +302,42 @@ module NVBO {Γ} (ds : Defs Γ) {E G} (pa : SrcPath) {p : lentOn ≡ true}
     in subst (λ s′ → Mt (σS s′) c (Bt int) (RecOutW.w (foldB (mmu i (minr q)) n))) (proj₁ (map-eqB fG 0 a₀ q n))
          (Out.mt (normal-sound {σS ss} (noS ss) alg (MapOutB.n′ mo) nodeS (env-mt (mpair (minr q) e))
                     (m-inr (mt-layerS w-bt fG 0 a₀ (MapOutB.y mo) ss (λ m → m)))))
+
+------------------------------------------------------------------------
+-- ★★ (L1) WHAT THE NODE STEP READS OF A FOLD: its answer and counter at a tree, nil's and a node's normal forms, and
+-- that they stand for the answer (at no symbol, at the node's). The owned fold's (`Induction.fold`) and the lent one's
+-- (`InductionB.foldB`) are its instances; the body (`Body2*`) and the node step (`NodeStep`) are over it.
+------------------------------------------------------------------------
+
+record FoldI {G} (fG : Flat G) (E : LTy) : Set where
+  field
+    ansF : MV E → MV (μt (Kone ⊕f G)) → ℕ → MV (Bt int)
+    cntF : MV E → MV (μt (Kone ⊕f G)) → ℕ → ℕ
+    z c  : SV
+    nil-mtI  : ∀ e j n → Mt (σS []) z (Bt int) (ansF e (mmu j (minl mone)) n)
+    node-mtI : ∀ e i p n → Mt (σS (NVG.nodeSyms fG ansF cntF e p n)) c (Bt int) (ansF e (mmu i (minr p)) n)
+
+foldI-own : ∀ {Γ} (ds : Defs Γ) {E G} (pa : SrcPath) (alg : Tm Γ E (LF∙ (Kone ⊕f G) (Bt int)) (Bt int))
+            (fG : Flat G) (kids : (1 Data.Nat.Base.<ᵇ length (kidsOf G 0)) ≡ true) {z c : SV}
+            (nilS : normal ds alg (envOf E) (sv-inl sv-unit) ≡ just z)
+            (nodeS : normal ds alg (envOf E) (sv-inr (nodeIn (Bt int) G)) ≡ just c)
+          → FoldI fG E
+foldI-own ds pa alg fG kids {z} {c} nilS nodeS = record
+  { ansF = λ e v n → RecOut.w (Induction.fold ds pa alg fG kids w-bt nilS nodeS e v n)
+  ; cntF = λ e v n → RecOut.n′ (Induction.fold ds pa alg fG kids w-bt nilS nodeS e v n)
+  ; z = z ; c = c
+  ; nil-mtI = λ e j n → nil-mt ds pa alg (rinv (layered fG kids) w-bt nilS nodeS) e j n
+  ; node-mtI = λ e i p n → NVO.node-mt ds pa alg fG kids nilS nodeS e i p n }
+
+foldI-lent : ∀ {Γ} (ds : Defs Γ) {E G} (pa : SrcPath) {p : lentOn ≡ true}
+             (alg : Tm Γ (LF∙ (Kone ⊕f G) (μt (Kone ⊕f G)) ⊗t E) (LF∙ (shapeF (Kone ⊕f G)) (Bt int)) (Bt int))
+             (fG : Flat G) (kids : (1 Data.Nat.Base.<ᵇ length (kidsOf G 0)) ≡ true) {z c : SV}
+             (nilS : normal ds alg (envOf (LF∙ (Kone ⊕f G) (μt (Kone ⊕f G)) ⊗t E)) (sv-inl sv-unit) ≡ just z)
+             (nodeS : normal ds alg (envOf (LF∙ (Kone ⊕f G) (μt (Kone ⊕f G)) ⊗t E)) (sv-inr (nodeIn (Bt int) G)) ≡ just c)
+           → FoldI fG E
+foldI-lent ds pa {p} alg fG kids {z} {c} nilS nodeS = record
+  { ansF = λ e v n → RecOutW.w (InductionB.foldB ds pa {p} alg fG w-bt nilS nodeS e v n)
+  ; cntF = λ e v n → RecOutW.n′ (InductionB.foldB ds pa {p} alg fG w-bt nilS nodeS e v n)
+  ; z = z ; c = c
+  ; nil-mtI = λ e j n → nil-mtB ds pa {p} alg (rinv (layered fG kids) w-bt nilS nodeS) e j n
+  ; node-mtI = λ e i q n → NVBO.node-mtB ds pa {p} alg fG nilS nodeS e i q n }

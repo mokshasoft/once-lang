@@ -33482,3 +33482,23 @@ free (`freeOne`, block 2) and the child-1 call block's load (`lastT`/`lastL`) ar
 
 Checks: `make agda` on `Arm.Recursion.NodeVal`, `Kids`, `NodeRange`, `Body2Val`, and `Shape.OwedArmLands` with its
 cone (517 s): all exit 0. No codegen change; no Spec change.
+
+### D900 — L1: what the node step reads of a fold (`NodeVal.FoldI`), its owned and lent instances
+
+`Arm.Recursion.NodeVal.FoldI fG E` holds everything the two-child body (`Body2*`) and the node step (`NodeStep`) read of
+R3's run:
+- the answer and the counter at a tree (`ansF`, `cntF`);
+- nil's and a node's normal forms (`z`, `c`);
+- that they stand for the answer: `nil-mtI` at no symbol, `node-mtI` at the node's symbols (`NVG.nodeSyms`).
+
+The family took `(ds′ pa alg I)` and threaded `kids nilS nodeS eI` only to reach these. The instances:
+- `foldI-own`: `Induction.fold`, `CoreRun.nil-mt`, `NVO.node-mt`;
+- `foldI-lent`: `InductionB.foldB`, `CoreRun.nil-mtB`, `NVBO.node-mtB`.
+
+The code's normal forms are the interface's (`nils = z ∷ []`, `nodes = c ∷ []`), so they agree by construction.
+
+Next: the family (`ChildCall`, `Body2*`, `Kids`, `NodeCells`, `NodeKeys`, `NodeRange`, `NodeStep`) over `own` and a
+`FoldI`, bottom-up in check order. Owned at `foldI-own`/`true` (the owned path's `node-at`), lent at
+`foldI-lent`/`false` (`node-stepB-owed`).
+
+Checks: `make agda` on `Arm.Recursion.NodeVal` (exit 0). No codegen change; no Spec change.
