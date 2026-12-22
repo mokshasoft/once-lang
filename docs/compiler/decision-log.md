@@ -33594,3 +33594,43 @@ A (D822) and B (D902) hold. This is the arm's one gate:
   both since D818. The milestone is x86-64 (prove x86-64 first); those roots are a later item.
 
 Plan 0.159 arm 2 (tree-general) is DONE. Next: foldl, on a new branch. No codegen change; no Spec change.
+
+### D904 — Plan 0.159, arm 3 (foldl) A: the owned and lent loops are the hand's, through the accumulator entry (PROTOTYPE) (2026-12-22)
+
+Read against `bench/cata/hand/list-foldl.s` (x86-64, the bench row owned and borrowed), the lent loop was the hand's but
+for one instruction (the head loaded into a register, `mov 8(%rsi),%r9; add %r9,%r8`, where the hand adds from memory),
+and the owned loop was not: about 31 instructions an element and a call of the allocator's free per cell. The owned fold
+never reached the lowering: `CoreOpt.AccLoop` made it an `iter` over a list walk, lowered by the image's general loop
+(a cell freed per round, the round's tag joined and branched on: `v36 := tag 1; brt v36`). The lent fold reached the
+accumulator entry (`VCode.Compile.Accumulate`, C7), whose walk `AccWalk` is the hand's.
+
+So both now take the accumulator entry:
+1. `CoreOpt.AccLoop.loopF`: a list's fold, as a tree's already, stays the fold and its call side by side (`callT`);
+   a counter's keeps the loop (it has no entry). Narrowing the rule keeps `AccLoopLaws` sound (the `callT` case is
+   `treeT-s`); its proof clause for `l-list` is owed with the step's proofs.
+2. `CoreOpt.Recognise.Accumulate.accum?`: a list owned or lent (the `lent` flag gone: the reason, "an owned one is a
+   loop already", no longer holds).
+3. `AccWalk`, an owned list: the first cell and the last so far kept, the list spliced whole at the end (`vfreec`, the
+   hand's `SPLICE2`, as `forward-monoid`'s loop); lent unchanged.
+4. `AccWalk.step`: a field's load is placed just before the first instruction reading it (`placeAll`; an instruction
+   not listed counts as reading it), so the head's one use is the register SigOp next to it and becomes its operand
+   in memory (D635).
+5. `Accumulate.siteK`: a literal between the fold's call and the closure's (the accumulator's start, made after the
+   call) moves before them, so the two calls join.
+
+Emitted (x86-64, vcode.pool): owned `imul; add 8(%rsi),%r8; MOD1009; mov %rsi,%r9; mov (%rsi),%rsi; test; jne`, 15 an
+element, the hand's loop instruction for instruction; lent the same without the move, 14, the hand's. Exits 236 / 44 as
+before; the owned row 102,076 -> 72,069 instructions. ONE DIFFERENCE LEFT, at the exit, once a list: the owned splice is
+3 instructions with the pool's head in memory, the hand's 2 with it in `%r14`. Only the first pool's head is in `%r14`
+(D813), and here the first pool is the 5-word closures of the fold's general block, which nothing calls now that the
+site goes through the entry but which is still emitted.
+
+B's route (plan): the entry is a pass after the lowering (`noPass` is false, `pass-sim` covers the program). It becomes
+an arm: the image gets a key for a fold into a function applied at once (the `callT` shape), its general block the
+fold then the call, its arm `AccWalk`; the universe collects the arm's needs (THE CLEANUP step 2c), so the closure
+block and its pools are not emitted and the head is in `%r14`.
+
+Checks: `make agda` on `CoreOpt/AccLoop`, `VCode/Compile/Accumulate` (and `Recognise/Accumulate` through it); MAlonzo
+regenerated, cabal build; exit tests x86-64 262/262 (builds at a 30 s cap: under the machine's load the base compiler
+also passes the 5 s cap on `list-write-lent`), seL4 x86-64. Emitted code changes (every list fold into a function), for
+approval at the master merge. No Spec change.

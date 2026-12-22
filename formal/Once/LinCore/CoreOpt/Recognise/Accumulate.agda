@@ -144,9 +144,10 @@ listOf (Kone ⊕f G) = if flatL G ∧ (length (kidsOf G 0) ≡ᵇ 1) then just G
 {-# CATCHALL #-}
 listOf F           = nothing
 
--- (`lent`: a lent list too; an owned one is a loop already, `CoreOpt.AccLoop`)
-accum? : ∀ {Γ E X C} → (lent : Bool) → Defs Γ → LF → Tm Γ E X C → Maybe Accum
-accum? {C = Fn many g A B} lent ds F alg = (layerOf F <∣> (if lent then listOf F else nothing)) >>= λ G → read G (layIn G 0)
+-- (a list, owned or lent: `CoreOpt.AccLoop` leaves a list's fold and its call side by side, as a tree's; plan 0.159
+-- arm 3, foldl)
+accum? : ∀ {Γ E X C} → Defs Γ → LF → Tm Γ E X C → Maybe Accum
+accum? {C = Fn many g A B} ds F alg = (layerOf F <∣> listOf F) >>= λ G → read G (layIn G 0)
   where
     read : LF → SV × ℕ → Maybe Accum
     read G (x , n) =
@@ -155,4 +156,4 @@ accum? {C = Fn many g A B} lent ds F alg = (layerOf F <∣> (if lent then listOf
             if isVar n z then readNode (kidsOf G 0) A n c else nothing)
       else nothing
 {-# CATCHALL #-}
-accum? lent ds F alg = nothing
+accum? ds F alg = nothing

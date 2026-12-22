@@ -63,6 +63,15 @@ joinC f as (r ∷ []) c (b ∷ bs) rs k (just a) =
 {-# CATCHALL #-}
 joinC f as xs c bs rs k m = vcall f as xs ⨾ vcallc c 4 bs rs ⨾ k
 siteK es (vcall f as xs ⨾ vcallc c 4 bs rs ⨾ k) = joinC f as xs c bs rs (siteK es k) (entryAt es f)
+-- (plan 0.159 arm 3, foldl) a literal between the two calls (the accumulator's start, made after the fold's call)
+-- moved before them: it reads nothing, and its name is neither the call's argument nor its answer
+siteK es (vcall f as xs ⨾ vlit d l ⨾ vcallc c w bs rs ⨾ k) =
+  if (w ≡ᵇ 4) ∧ Data.Bool.not (inN d (as ++ xs)) then vlit d l ⨾ joinC f as xs c bs rs (siteK es k) (entryAt es f)
+  else vcall f as xs ⨾ vlit d l ⨾ vcallc c w bs rs ⨾ siteK es k
+  where
+    inN : ℕ → List ℕ → Bool
+    inN d []       = false
+    inN d (y ∷ ys) = if d ≡ᵇ y then true else inN d ys
 {-# CATCHALL #-}
 siteK es (i ⨾ k)             = i ⨾ siteK es k
 siteK es (jmp l as)          = jmp l as
@@ -116,6 +125,27 @@ module Entry (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F 
     loads have []       = []
     loads have (i ∷ is) = if has (n ∷ have) i then loads have is else vld (flds + i) x (cellOff wC i) ∷ loads have is
 
+    -- (plan 0.159 arm 3, foldl) a field's load placed just before the first instruction that reads it, so a load
+    -- whose one use is a register SigOp is next to it and becomes its operand in memory (D635); an instruction not
+    -- listed reads it, so the load stays before it
+    readsN : ℕ → VIns ℕ → Bool
+    readsN d (vmov _ s)    = s ≡ᵇ d
+    readsN d (vld _ p _)   = p ≡ᵇ d
+    readsN d (vst p _ s)   = (p ≡ᵇ d) Data.Bool.∨ (s ≡ᵇ d)
+    readsN d (vop _ as _)  = has as d
+    {-# CATCHALL #-}
+    readsN d i             = true
+
+    placeLd : VIns ℕ → List (VIns ℕ) → List (VIns ℕ)
+    placeLd l@(vld d p k) []       = l ∷ []
+    placeLd l@(vld d p k) (i ∷ is) = if readsN d i then l ∷ i ∷ is else i ∷ placeLd l is
+    {-# CATCHALL #-}
+    placeLd l is                   = l ∷ is
+
+    placeAll : List (VIns ℕ) → List (VIns ℕ) → List (VIns ℕ)
+    placeAll []       is = is
+    placeAll (l ∷ ls) is = placeLd l (placeAll ls is)
+
     Code : Set
     Code = Maybe (List (VIns ℕ) × ℕ)
 
@@ -135,7 +165,7 @@ module Entry (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F 
     step (word e)   fr = svCE e (envF flds) fr >>= take
       where
         take : List (VIns ℕ) × List ℕ × ℕ → Code
-        take (is , (v ∷ []) , fr′) = just (loads [] (readsF e []) ++ is ++ vmov acc v ∷ [] , fr′)
+        take (is , (v ∷ []) , fr′) = just (placeAll (loads [] (readsF e [])) is ++ vmov acc v ∷ [] , fr′)
         {-# CATCHALL #-}
         take r = nothing
     step (build es) fr = fields [] 0 es fr >>= λ q → just (valloc m wA ∷ proj₁ q , proj₂ q)
@@ -152,13 +182,26 @@ module Entry (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F 
      where
      -- a list: nothing waits (bench/cata/hand/list-foldl.s, list-rev.s)
      by : Maybe (ℕ × Maybe Step) → Maybe (VFun ℕ)
-     by nothing =
-      step (Accum.between ac) (suc acc) >>= λ q →
-      just (mkFun (e-fn a) (ps ++ acc ∷ [])
-        (brt x 1 [] 0 []
-        , st (proj₂ q) (map (vblock [])
-            ( seqI (proj₁ q) (vld t x (cellOff wC (Accum.second ac)) ⨾ freeN (vmov x t ⨾ brt x 1 [] 0 []))
-            ∷ ret (acc ∷ []) ∷ []))))
+     by nothing = step (Accum.between ac) (suc acc) >>= λ q → just (if own then listOwn q else listLent q)
+       where
+       -- (plan 0.159 arm 3, foldl) owned: the first cell `f` and the last so far `l` kept, the list spliced onto the
+       -- free list whole at the end (`vfreec`, the hand's `SPLICE2`), as `forward-monoid`'s loop
+       listOwn listLent : List (VIns ℕ) × ℕ → VFun ℕ
+       listOwn q =
+         let f = proj₂ q ; l = suc f
+         in mkFun (e-fn a) (ps ++ acc ∷ [])
+              (brt x 3 [] 0 []
+              , st (suc l) (map (vblock [])
+                  ( (vmov f x ⨾ jmp 1 [])
+                  ∷ seqI (proj₁ q) (vmov l x ⨾ vld x x (cellOff wC (Accum.second ac)) ⨾ brt x 2 [] 1 [])
+                  ∷ (vfreec f l wC ⨾ jmp 3 [])
+                  ∷ ret (acc ∷ []) ∷ [])))
+       listLent q =
+         mkFun (e-fn a) (ps ++ acc ∷ [])
+           (brt x 1 [] 0 []
+           , st (proj₂ q) (map (vblock [])
+               ( seqI (proj₁ q) (vld t x (cellOff wC (Accum.second ac)) ⨾ freeN (vmov x t ⨾ brt x 1 [] 0 []))
+               ∷ ret (acc ∷ []) ∷ [])))
      by (just (first , before)) =
       stepM before (suc acc) >>= λ b →
       step (Accum.between ac) (proj₂ b) >>= λ q →
@@ -195,9 +238,9 @@ module Entry (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F 
   -- key `j`'s, its second name's number `k`
   entryK : ∀ {σ} → ℕ → ℕ → Key σ → Maybe One′
   entryK j k (kfold ds F {E} {A} alg)    =
-    entryOf k (nameOf j) (nameOf k) true (wsz E) (upTo (wsz E) ++ wsz E ∷ []) F A (accum? false ds F alg)
+    entryOf k (nameOf j) (nameOf k) true (wsz E) (upTo (wsz E) ++ wsz E ∷ []) F A (accum? ds F alg)
   entryK j k (kbfold ds F {E} {A} p alg) =
-    entryOf k (nameOf j) (nameOf k) false (wsz E) (wsz E ∷ upTo (wsz E)) F A (accum? true ds F alg)
+    entryOf k (nameOf j) (nameOf k) false (wsz E) (wsz E ∷ upTo (wsz E)) F A (accum? ds F alg)
   {-# CATCHALL #-}
   entryK j k κ                           = nothing
 

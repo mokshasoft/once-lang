@@ -354,7 +354,10 @@ callT {F = F} pa alg = lul ∘l ((drop ⊗l lid) ∘l (lend (bsnd (levω ∘l (l
 
 loopF : ∀ {Γ X F g A B} → Maybe (LoopL F) → SrcPath → Tm Γ X (LF∙ F (Fn many g A B)) (Fn many g A B)
       → Maybe (LTm Γ ((X ⊗t μt F) ⊗t A) B)
-loopF (just l)         pa alg = loopC l (layer l alg) (csV (layer l alg))
+-- (plan 0.159 arm 3, foldl) a list's fold, as a tree's, stays a fold and its call side by side: the lowering's
+-- accumulator entry is its loop (`VCode.Compile.Accumulate`, owned and lent alike); a counter's has no such entry
+loopF (just l-nat)     pa alg = loopC l-nat (layer l-nat alg) (csV (layer l-nat alg))
+loopF {F = F} (just l-list) pa alg = if is-just (layerOf F) ∧ builtArms alg (csV alg) then just (callT pa alg) else nothing
 loopF {F = F} nothing  pa alg = if is-just (layerOf F) ∧ builtArms alg (csV alg) then just (callT pa alg) else nothing
 
 -- (the shape: a fold, its algebra's environment lent and dropped after; a view)
