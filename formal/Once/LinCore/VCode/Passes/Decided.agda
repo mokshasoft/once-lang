@@ -2,7 +2,7 @@
 -- Copyright (C) 2025-2026 Jonas Claesson
 
 ------------------------------------------------------------------------
--- Once.LinCore.VCode.Passes.Decided — plan 0.159 arm 1 (list-sum) B: the three decisions that take a program's root
+-- Once.LinCore.VCode.Passes.Decided — plan 0.159 arm 1 (list-sum) B (arm 3: and the accumulator cover): the decisions that take a program's root
 -- off every postulate (D819), at the program the compiler is given, as text (`--report`, D821).
 --
 -- `noPass?` (`Passes.Owed.pass-sim`, `ops-kept`), `noArm?` (`ops-kept`, `Shape.OwedArmLands.arm-lands`) and `covered?`
@@ -38,6 +38,8 @@ import Once.LinCore.Image.Universe
 import Once.LinCore.VCode.Passes.Compiled
 import Once.LinCore.VCode.Shape.NoArm
 import Once.LinCore.VCode.Passes.NodeDecided
+import Once.LinCore.VCode.Passes.OpsKept
+import Data.Maybe.Base
 open import Data.Bool.Base using (if_then_else_)
 import Once.CCC.Codegen.PushCheck
 import Once.LinCore.VCode.Check.Program
@@ -86,6 +88,9 @@ decisions ds f k ro =
   -- (plan 0.159 arm 2 A1: the tree recursion's node facts, `Passes.NodeDecided`)
   ++ " nodes " ++ (if Once.LinCore.VCode.Passes.NodeDecided.nodesOK? FS ds f then "yes" else "no")
   ++ " lentRec " ++ (if Once.LinCore.VCode.Passes.NodeDecided.lentRec? FS ds f then "yes" else "no")
+  -- (plan 0.159 arm 3 B: every key covered, `Passes.OpsKept.accC?`, the decision `ops-kept` and
+  -- `Shape.OwedAccLands.owes` narrow by)
+  ++ " accCov " ++ (if Data.Maybe.Base.is-just (Once.LinCore.VCode.Passes.OpsKept.accC? FS ds f) then "yes" else "no")
   ++ " pushCovered " ++ yn (Once.LinCore.VCode.Passes.Compiled.pushCovered? FS (Once.LinCore.VCode.Passes.Compiled.compiled FS ds f k ro))
   ++ pushWhyB (Once.LinCore.VCode.Passes.Compiled.pushCovered? FS (Once.LinCore.VCode.Passes.Compiled.compiled FS ds f k ro)) ds f k ro
 
