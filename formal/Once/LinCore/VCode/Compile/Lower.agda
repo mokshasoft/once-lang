@@ -891,6 +891,24 @@ module Lowering (U : Univ)
   siteK {R = R} nm ew j c ec k σ (just _) dflt = callK (vcall (nameA j) (ew ++ topO nm)) (wsz R) (λ rs → lowC (withTop nm rs) c ec k) σ
   siteK nm ew j c ec k σ nothing dflt         = dflt
 
+  -- ★ (plan 0.159 arm 3, foldl) whether the site after an `unpair` is lowered as the entry's call (the views' path,
+  -- then the key's entry): the simulation's split at an `unpair` (`VCode.Sim.Base.Assembly`)
+  siteOnA : ∀ {Es A B S T} (c : Codeᴵ (Es ∣ A ∷ B ∷ S) T) → CIn c → CaV c → Bool
+  siteOnB : ∀ {Es B S T σ} (κ : Key σ) → (σ , κ) ∈ allK U → (c : Codeᴵ (BSig.top σ ⊳ Es ∣ BSig.cod σ ∷ B ∷ S) T) → SgV σ → Bool
+  siteOnC : ∀ {σ sh T} → ℕ → Key σ → (c : Codeᴵ sh T) → PoV c → Bool
+
+  siteOnA _ ec (ca-k {σ = s} κ c) = siteOnB κ (proj₁ ec) c (sgV s)
+  siteOnA c ec ca-o               = false
+
+  siteOnB κ κ∈ c (sg-j E X C) = siteOnC (idx κ∈) κ c (poV c)
+  siteOnB κ κ∈ c sg-o         = false
+
+  siteOnC j κ _ (po-k c) = Data.Maybe.is-just (accFn j κ)
+  siteOnC j κ c po-o     = false
+
+  siteOn? : ∀ {Es A B S T} (c : Codeᴵ (Es ∣ A ∷ B ∷ S) T) → CIn c → Bool
+  siteOn? c ec = siteOnA c ec (caV c)
+
   ----------------------------------------------------------------------
   -- 4. ★ FUNCTIONS: a key's block, a cell's trampoline
   ----------------------------------------------------------------------

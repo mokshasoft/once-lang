@@ -150,22 +150,22 @@ module SB {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
           (wordOf : ∀ {b} → ⟦ b ⟧b → StoredValue FS) where
   open Once.LinCore.VCode.Sim.Relation.R fmt ans bw {FS} ds f ldConst fr wordOf using (VRelated; module VRelated; T₀; vp-low)
   open Once.LinCore.VCode.Sim.Base.Relation.BR fmt ans bw {FS} ds f ldConst fr wordOf using (BaseR; base; module BaseR; module L)
-  open Once.LinCore.VCode.Sim.Step.Shuffle.SS fmt ans bw {FS} ds f ldConst fr wordOf using (step-shuffle)
+  open Once.LinCore.VCode.Sim.Step.Shuffle.SS fmt ans bw {FS} ds f ldConst fr wordOf using (step-shuffle; StraightV)
   open Machine {FS} {ℕ} Data.Nat._≟_ ldConst fr using (VState)
 
   -- the shuffle keeps the placement
   shuffle-θ : ∀ {sh sh′ U′} {i : Insᴵ sh sh′} {k : Codeᴵ sh′ U′} {r : Ret U′ T₀} {m m′ n t σ}
-            → (s : Shuffle i m m′ t) → (pl : Plumb i) (V : VRelated (i ⨾ k) r m n σ)
-            → VRelated.v-θ (step-shuffle s pl V) ≡ VRelated.v-θ V
-  shuffle-θ s pl record { v-pt = vp-low ρ L } = refl
+            → (s : Shuffle i m m′ t) → (pl : Plumb i) (V : VRelated (i ⨾ k) r m n σ) (sg : StraightV V)
+            → VRelated.v-θ (step-shuffle s pl V sg) ≡ VRelated.v-θ V
+  shuffle-θ s pl record { v-pt = vp-low ρ L } sg = refl
 
   -- ★ the base relation past a plumbing shuffle
   base-shuffle : ∀ {sh sh′ U′} {i : Insᴵ sh sh′} {k : Codeᴵ sh′ U′} {r : Ret U′ T₀} {m m′ n t σ h k₀}
                → (s : Shuffle i m m′ t) → Plumb i → InvH m r n h
-               → BaseR (i ⨾ k) r m n σ k₀ → BaseR k r m′ n σ k₀
-  base-shuffle {k = k} {r = r} {n = n} s pl inv (base V (_ , hfk) inj hfr fok) =
-    base (step-shuffle s pl V) hfk
-         (λ {h′} inv′ → subst (λ θ → Inj θ h′) (sym (shuffle-θ s pl V))
+               → (b : BaseR (i ⨾ k) r m n σ k₀) → StraightV (BaseR.rel b) → BaseR k r m′ n σ k₀
+  base-shuffle {k = k} {r = r} {n = n} s pl inv (base V (_ , hfk) inj hfr fok) sg =
+    base (step-shuffle s pl V sg) hfk
+         (λ {h′} inv′ → subst (λ θ → Inj θ h′) (sym (shuffle-θ s pl V sg))
                           (inj-keep (StepI.i-shuffle {k = k} {r = r} {n = n} s) inv (ShFacts.na (sh-facts s)) (inj inv) inv′)) hfr fok
 
   -- ★ step₀'s case at a plumbing shuffle: the machine stays
@@ -173,8 +173,8 @@ module SB {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
     open L Pv using (Land; stayL)
 
     land-shuffle : ∀ {sh sh′ U′} {i : Insᴵ sh sh′} {k : Codeᴵ sh′ U′} {r : Ret U′ T₀} {m m′ n t σ h k₀}
-                 → (s : Shuffle i m m′ t) → Plumb i → InvI m r n h → BaseR (i ⨾ k) r m n σ k₀
+                 → (s : Shuffle i m m′ t) → Plumb i → InvI m r n h → (b : BaseR (i ⨾ k) r m n σ k₀) → StraightV (BaseR.rel b)
                  → Land (StepI.i-shuffle {k = k} {r = r} {n = n} s) σ k₀
-    land-shuffle {k = k} {r = r} {n = n} s pl inv b =
-      stayL (StepI.i-shuffle {k = k} {r = r} {n = n} s) (base-shuffle s pl (InvI.i-h inv) b)
+    land-shuffle {k = k} {r = r} {n = n} s pl inv b sg =
+      stayL (StepI.i-shuffle {k = k} {r = r} {n = n} s) (base-shuffle s pl (InvI.i-h inv) b sg)
             (ShFacts.nio (sh-facts s)) (ShFacts.nl (sh-facts s))

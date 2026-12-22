@@ -356,10 +356,40 @@ module At (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S
     record { L′ = vlow (withTop nm (proj₁ r)) ec k kg (proj₂ r) (fin-from refl (subst (λ q → Fin σ (proj₂ q) F) (if-false (nullK κ) nk) fi))
            ; ins = vcall (nameOf j) (topE nm ++ topO nm) (proj₁ r) ∷ [] ; at = cong proj₁ (if-false (nullK κ) nk) ; kk = refl }
 
-  nextAt : ∀ {sh sh′ T} {i : Insᴵ sh sh′} {c : Codeᴵ sh′ T} (L : VLow (i ⨾ c)) → Straight i
+  -- ★ (plan 0.159 arm 3, foldl) the accumulator site off: its lowering is the default (the `unpair`'s renaming, then the
+  -- rest), stage by stage over the views
+  siteK-off : ∀ {Es X B S R T} (nm : Nms (Es ∣ (X ⊗t B) ∷ S)) ew j (c : Codeᴵ (Es ∣ R ∷ S) T) (ec : CIn c) k σ m d
+            → Data.Maybe.Base.is-just m ≡ false → siteK nm ew j c ec k σ m d ≡ d
+  siteK-off nm ew j c ec k σ nothing d e = refl
+
+  siteCV-off : ∀ {Es X C B S T σ′} (nm : Nms (Es ∣ (X ⊗t B) ∷ S)) ew (κ : Key σ′) j (c : Codeᴵ (Es ∣ C ∷ B ∷ S) T) (ec : CIn c) k σ d
+               (v : PoV c) → siteOnC j κ c v ≡ false → siteCV nm ew κ j c ec k σ d v ≡ d
+  siteCV-off nm ew κ j _ ec k σ d (po-k c) e = siteK-off nm ew j c (proj₂ (proj₂ (proj₂ ec))) k σ (accFn j κ) d e
+  siteCV-off nm ew κ j c ec k σ d po-o     e = refl
+
+  siteBV-off : ∀ {Es B S T σ′} (nm : Nms (BSig.top σ′ ⊳ Es ∣ _ ∷ S)) (κ : Key σ′) (κ∈ : (σ′ , κ) ∈ allK U)
+               (c : Codeᴵ (BSig.top σ′ ⊳ Es ∣ BSig.cod σ′ ∷ B ∷ S) T) (ec : CIn c) k σ d (v : SgV σ′)
+             → siteOnB κ κ∈ c v ≡ false → siteBV nm κ κ∈ c ec k σ d v ≡ d
+  siteBV-off nm κ κ∈ c ec k σ d (sg-j E X C) e = siteCV-off nm (topE nm) κ (idx κ∈) c ec k σ d (poV c) e
+  siteBV-off nm κ κ∈ c ec k σ d sg-o         e = refl
+
+  siteAV-off : ∀ {Es A B S T} (nm : Nms (Es ∣ (A ⊗t B) ∷ S)) (c : Codeᴵ (Es ∣ A ∷ B ∷ S) T) (ec : CIn c) k σ d (v : CaV c)
+             → siteOnA c ec v ≡ false → siteAV nm c ec k σ d v ≡ d
+  siteAV-off nm _ ec k σ d (ca-k {σ = s} κ c) e = siteBV-off nm κ (proj₁ ec) c (proj₂ ec) k σ d (sgV s) e
+  siteAV-off nm c ec k σ d ca-o               e = refl
+
+  -- an instruction lowered straight at a point: `Straight`, and at an `unpair` the accumulator site off
+  StraightL : ∀ {sh sh′ T} {i : Insᴵ sh sh′} {c : Codeᴵ sh′ T} → VLow (i ⨾ c) → Set
+  StraightL {i = unpair} {c = c} L = siteOn? c (proj₂ (VLow.ev L)) ≡ false
+  {-# CATCHALL #-}
+  StraightL {i = i} L = Straight i
+
+  nextAt : ∀ {sh sh′ T} {i : Insᴵ sh sh′} {c : Codeᴵ sh′ T} (L : VLow (i ⨾ c)) → StraightL L
          → Next (lowC (VLow.nm L) (i ⨾ c) (VLow.ev L) (VLow.k L) (VLow.σ L)) c (VLow.k L)
   -- plumbing: the names only
-  nextAt {i = unpair} (vlow nm (ei , ec) k kg σ fi) _ = record { L′ = vlow _ ec k kg σ fi ; ins = [] ; at = refl ; kk = refl }
+  nextAt {i = unpair} {c = c} (vlow nm (ei , ec) k kg σ fi) off =
+    let q = siteAV-off nm c ec k σ _ (caV c) off in
+    record { L′ = vlow _ ec k kg σ (subst (λ x → Fin σ (proj₂ x) F) q fi) ; ins = [] ; at = cong proj₁ q ; kk = refl }
   nextAt {i = pair} (vlow nm (ei , ec) k kg σ fi) _ = record { L′ = vlow _ ec k kg σ fi ; ins = [] ; at = refl ; kk = refl }
   nextAt {i = swap} (vlow nm (ei , ec) k kg σ fi) _ = record { L′ = vlow _ ec k kg σ fi ; ins = [] ; at = refl ; kk = refl }
   nextAt {i = unit} (vlow nm (ei , ec) k kg σ fi) _ = record { L′ = vlow _ ec k kg σ fi ; ins = [] ; at = refl ; kk = refl }

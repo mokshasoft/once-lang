@@ -39,7 +39,7 @@ open import Once.LinCore.Core.Syntax fmt using (One; Defs; LTm; Tm; LF∙; μt; 
 open import Once.LinCore.CoreOpt.Recognise.Monoid fmt using (monoidFold?)
 open import Once.LinCore.CoreOpt.Recognise.Verdict fmt using (lentRead)
 open import Once.LinCore.Core.Meaning fmt ans using (opF)
-open import Once.LinCore.Image.Machine fmt bw using (Codeᴵ; Insᴵ; _⨾_; case; halted; kfold; kbfold; bsig; Key; BSig; prim; _⊳_; call)
+open import Once.LinCore.Image.Machine fmt bw using (Codeᴵ; Insᴵ; _⨾_; case; halted; kfold; kbfold; bsig; Key; BSig; prim; _⊳_; call; unpair)
 open import Once.SourcePath using (SrcPath)
 open BSig using (top; dom; cod)
 open import Once.LinCore.Image.Run fmt ans bw using (Ret; StepI; Shuffle; Xchg)
@@ -48,6 +48,7 @@ open import Once.LinCore.VCode.Sim.Step.Eliminator fmt ans bw using (StepCases; 
 open import Once.LinCore.VCode.Sim.Base.WhichCall fmt ans bw using (NotSum; ArmKey; NotArm)
 open import Once.LinCore.VCode.Sim.Base.Shuffle fmt ans bw using (plumb?; NpCases; np-elim)
 import Once.LinCore.VCode.Sim.Base.Shuffle
+import Once.LinCore.VCode.Sim.Step.Shuffle
 import Once.LinCore.VCode.Sim.Base.FoldCall
 import Once.LinCore.VCode.Sim.Base.Prim
 import Once.LinCore.VCode.Sim.Base.LayerOut
@@ -155,6 +156,7 @@ module BB {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   open Once.LinCore.VCode.Sim.Base.Relation.BR fmt ans bw {FS} ds f ldConst fr wordOf using (no-halted₀)
   open Once.LinCore.VCode.Sim.Base.Shuffle.SB fmt ans bw {FS} ds f ldConst fr wordOf using (module LS)
   open LS Pv using (land-shuffle)
+  open Once.LinCore.VCode.Sim.Step.Shuffle.SS fmt ans bw {FS} ds f ldConst fr wordOf using (SiteOnV; SiteAt; site-up; shuffle-straight; StraightV)
   open Once.LinCore.VCode.Sim.Base.Prim.PB fmt ans bw {FS} ds f ldConst fr wordOf using (PrimCode; module LP)
   open LP Pv using (land-prim)
   open Once.LinCore.VCode.Sim.Base.LayerOut.OB fmt ans bw {FS} ds f ldConst fr wordOf Pv using (land-eout-any; land-eoutq-any)
@@ -215,6 +217,14 @@ module BB {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
            → ArmKey κ → InvI (es ∥ a ∷ˢ os) r n h → CIn (call κ ⨾ k) → BaseR (call κ ⨾ k) r (es ∥ a ∷ˢ os) n σ k₀
            → Land (StepI.i-call {κ = κ} {k = k} {r = r} {es = es} {a = a} {os = os} {n = n}) σ k₀
 
+  -- (plan 0.159 arm 3, foldl) an `unpair` whose accumulator site is on (`Lowering.siteOn?`): the machine's one call of
+  -- the key's entry runs the walk whole, the image's path the fold's block, the pair and the closure's call
+  AccLands : Set
+  AccLands = ∀ {Es A B S U′} {k : Codeᴵ (Es ∣ A ∷ B ∷ S) U′} {r : Ret U′ T₀} {m m′ t n σ h k₀}
+               (s : Shuffle (unpair {Es = Es} {A = A} {B = B} {S = S}) m m′ t)
+           → InvI m r n h → (b : BaseR (unpair ⨾ k) r m n σ k₀) → SiteOnV (BaseR.rel b)
+           → Land (StepI.i-shuffle {k = k} {r = r} {n = n} s) σ k₀
+
   -- ★ the cases owed
   record Owed : Set₁ where
     field
@@ -228,6 +238,7 @@ module BB {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
       -- (route 1) the sizing covers every function's code (the emitted one: `VCode.Machine.FrameOf.fit-frOf`)
       o-fit       : ∀ g → FitF g
       o-arm : ArmLands
+      o-acc : AccLands
       -- (D724) a key no recognised sum fold's, nor another arm's: the functions hold its block's own lowering under its index's name
       o-fn : ∀ {σ′ : BSig} {κ : Key σ′} (p : (σ′ , κ) ∈ allK (univ ds f)) → NotSum κ → NotArm κ
            → Machine.findFn {FS} {ℕ} Data.Nat._≟_ ldConst fr Pv (e-fn (nameOf (idx p))) ≡ just (rootFun (r-blk p))
@@ -252,11 +263,18 @@ module BB {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
       ; n-copen  = λ eq inv kin b ag → ⊥-elim (proj₁ (BaseR.hf b))
       ; n-copenν = λ eq inv kin b ag → ⊥-elim (proj₁ (BaseR.hf b)) }
 
+    -- a plumbing shuffle straight, or the accumulator site's `unpair`
+    st-dec : ∀ {sh sh′ U′} {i : Insᴵ sh sh′} {k : Codeᴵ sh′ U′} {r : Ret U′ T₀} {m m′ n t σ h k₀}
+               (s : Shuffle i m m′ t) (pl : Plumb i) → InvI m r n h → (b : BaseR (i ⨾ k) r m n σ k₀)
+           → StraightV (BaseR.rel b) ⊎ SiteAt s (BaseR.rel b) → Land (StepI.i-shuffle {k = k} {r = r} {n = n} s) σ k₀
+    st-dec s pl inv b (inj₁ sg)          = land-shuffle s pl inv b sg
+    st-dec s pl inv b (inj₂ (site-up e)) = o-acc s inv b e
+
     sh-case : ∀ {sh sh′} {i : Insᴵ sh sh′} {m m′ t} (s : Shuffle i m m′ t) → ShQ s
     sh-case s = sh-dec s (plumb? s)
       where
         sh-dec : ∀ {sh sh′} {i : Insᴵ sh sh′} {m m′ t} (s : Shuffle i m m′ t) → Plumb i ⊎ (Plumb i → ⊥) → ShQ s
-        sh-dec s (inj₁ pl) inv kin b ag = land-shuffle s pl inv b
+        sh-dec s (inj₁ pl) inv kin b ag = st-dec s pl inv b (shuffle-straight s pl (BaseR.rel b))
         sh-dec s (inj₂ np) = np-elim reads s np
 
     -- a prim's code: proved (VPrimDone: a node in a tagged cell D730, a sum D731), else owed

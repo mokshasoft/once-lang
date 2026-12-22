@@ -74,7 +74,7 @@ module S (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S)
 
   -- ★ the next point's names hold the shuffled configuration
   shuffle-names : ∀ {sh sh′ T} {i : Insᴵ sh sh′} {c : Codeᴵ sh′ T} {m m′ t} {rd : Rd} {e : Env}
-                → Shuffle i m m′ t → (L : VLow (i ⨾ c)) (sg : Straight i) → Plumb i
+                → Shuffle i m m′ t → (L : VLow (i ⨾ c)) (sg : StraightL L) → Plumb i
                 → CfgN rd e (VLow.nm L) m → CfgN rd e (VLow.nm (Next.L′ (nextAt L sg))) m′
   shuffle-names sh-unpair (vlow (v ∥ₙ (a ∷ o)) (_ , _) k kg σ fi) sg pl (pe , pa , po) =
     pe , valN-fst a pa , valN-snd a pa , po
@@ -124,7 +124,7 @@ module S (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S)
 
   -- ★ the next point's names stay below the counter (a plumbing shuffle takes none)
   shuffle-below : ∀ {sh sh′ T} {i : Insᴵ sh sh′} {c : Codeᴵ sh′ T} {m m′ t}
-                → Shuffle i m m′ t → (L : VLow (i ⨾ c)) (sg : Straight i) → Plumb i
+                → Shuffle i m m′ t → (L : VLow (i ⨾ c)) (sg : StraightL L) → Plumb i
                 → BelowN (St.fresh (VLow.σ L)) (VLow.nm L)
                 → BelowN (St.fresh (VLow.σ (Next.L′ (nextAt L sg)))) (VLow.nm (Next.L′ (nextAt L sg)))
   shuffle-below (sh-unpair {A = A}) (vlow (v ∥ₙ (a ∷ o)) (_ , _) k kg σ fi) sg pl (be , ba , bo) =
@@ -157,7 +157,7 @@ module S (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S)
 
   -- ★ a plumbing shuffle emits nothing
   shuffle-ins : ∀ {sh sh′ T} {i : Insᴵ sh sh′} {c : Codeᴵ sh′ T} {m m′ t}
-              → Shuffle i m m′ t → (L : VLow (i ⨾ c)) (sg : Straight i) → Plumb i → Next.ins (nextAt L sg) ≡ []
+              → Shuffle i m m′ t → (L : VLow (i ⨾ c)) (sg : StraightL L) → Plumb i → Next.ins (nextAt L sg) ≡ []
   shuffle-ins sh-unpair      (vlow (v ∥ₙ (a ∷ o)) (_ , _) k kg σ fi) sg pl = refl
   shuffle-ins sh-pair        (vlow (v ∥ₙ (a ∷ b ∷ o)) (_ , _) k kg σ fi) sg pl = refl
   shuffle-ins sh-swap        (vlow (v ∥ₙ (a ∷ b ∷ o)) (_ , _) k kg σ fi) sg pl = refl
