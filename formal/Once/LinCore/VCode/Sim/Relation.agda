@@ -44,6 +44,7 @@ open import Once.CCC.Machine.SMCore
 open import Once.CCC.Machine.SavedFrames using (savedOf)
 open import Once.Memory.HeapAddress using (HeapLocation)
 import Data.Nat
+import Data.Nat.Properties
 import Data.Empty
 import Data.Bool
 
@@ -260,17 +261,29 @@ module R {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
             × AllocState.frame-slots (Mem.alloc (VState.vmem σ)) ≡ VState.frame σ
             × SavedOK (savedOf (Mem.alloc (VState.vmem σ))) (VState.stack σ)
 
-  -- what a step that enters and leaves no frame keeps
+  -- what a step that enters and leaves no frame keeps (plan 0.159 arm 4: it may allocate — the counter grown, every
+  -- block past the new counter as it was)
   record FrameKeep (σ τ : VState) : Set where
-    constructor fk
+    constructor fkG
     field
       k-slots : AllocState.frame-slots (Mem.alloc (VState.vmem τ)) ≡ AllocState.frame-slots (Mem.alloc (VState.vmem σ))
       k-saved : savedOf (Mem.alloc (VState.vmem τ)) ≡ savedOf (Mem.alloc (VState.vmem σ))
       k-frame : VState.frame τ ≡ VState.frame σ
       k-stack : VState.stack τ ≡ VState.stack σ
-      k-next  : AllocState.next-heap-ref (Mem.alloc (VState.vmem τ)) ≡ AllocState.next-heap-ref (Mem.alloc (VState.vmem σ))
-      k-free  : ∀ x → AllocState.next-heap-ref (Mem.alloc (VState.vmem σ)) ≤ x
+      k-next  : AllocState.next-heap-ref (Mem.alloc (VState.vmem σ)) ≤ AllocState.next-heap-ref (Mem.alloc (VState.vmem τ))
+      k-free  : ∀ x → AllocState.next-heap-ref (Mem.alloc (VState.vmem τ)) ≤ x
               → AllocState.freed (Mem.alloc (VState.vmem τ)) x ≡ AllocState.freed (Mem.alloc (VState.vmem σ)) x
+
+  -- …a step that allocates nothing: the counter kept
+  fk : ∀ {σ τ}
+     → AllocState.frame-slots (Mem.alloc (VState.vmem τ)) ≡ AllocState.frame-slots (Mem.alloc (VState.vmem σ))
+     → savedOf (Mem.alloc (VState.vmem τ)) ≡ savedOf (Mem.alloc (VState.vmem σ))
+     → VState.frame τ ≡ VState.frame σ → VState.stack τ ≡ VState.stack σ
+     → AllocState.next-heap-ref (Mem.alloc (VState.vmem τ)) ≡ AllocState.next-heap-ref (Mem.alloc (VState.vmem σ))
+     → (∀ x → AllocState.next-heap-ref (Mem.alloc (VState.vmem σ)) ≤ x
+          → AllocState.freed (Mem.alloc (VState.vmem τ)) x ≡ AllocState.freed (Mem.alloc (VState.vmem σ)) x)
+     → FrameKeep σ τ
+  fk a b c d e g = fkG a b c d (Data.Nat.Properties.≤-reflexive (sym e)) (λ x le → g x (subst (_≤ x) e le))
 
   keep-refl : ∀ {σ} → FrameKeep σ σ
   keep-refl = fk refl refl refl refl refl (λ _ _ → refl)
@@ -279,12 +292,13 @@ module R {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   keep-by refl k = k
 
   keep-trans : ∀ {σ τ υ} → FrameKeep σ τ → FrameKeep τ υ → FrameKeep σ υ
-  keep-trans (fk a b c d e g) (fk a′ b′ c′ d′ e′ g′) =
-    fk (trans a′ a) (trans b′ b) (trans c′ c) (trans d′ d) (trans e′ e) (λ x le → trans (g′ x (subst (_≤ x) (sym e) le)) (g x le))
+  keep-trans (fkG a b c d e g) (fkG a′ b′ c′ d′ e′ g′) =
+    fkG (trans a′ a) (trans b′ b) (trans c′ c) (trans d′ d) (Data.Nat.Properties.≤-trans e e′)
+        (λ x le → trans (g′ x le) (g x (Data.Nat.Properties.≤-trans e′ le)))
 
   frame-keep : ∀ {σ τ} → FrameKeep σ τ → FrameOK σ → FrameOK τ
-  frame-keep (fk a b c d e g) ((o , z) , p , q) =
-      (subst (1 ≤_) (sym e) o , λ x le → trans (g x (subst (_≤ x) e le)) (z x (subst (_≤ x) e le)))
+  frame-keep (fkG a b c d e g) ((o , z) , p , q) =
+      (Data.Nat.Properties.≤-trans o e , λ x le → trans (g x le) (z x (Data.Nat.Properties.≤-trans e le)))
     , trans a (trans p (sym c)) , subst₂ SavedOK (sym b) (sym d) q
 
   record VRelated {sh U′} (c : Codeᴵ sh U′) (r : Ret U′ T₀) (m : Cfg sh) (n : ℕ) (σ : VState) : Set where
