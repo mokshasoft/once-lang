@@ -45,7 +45,7 @@ open import Once.LinCore.Core.Values fmt bw using (wsz)
 open import Once.LinCore.VCode.Syntax fmt using (vblock; VCode; VIns; brt; jmp; _⨾_; valloc; vtag; vcall)
 open import Once.LinCore.VCode.Compile.Lower fmt bw
 open import Once.LinCore.VCode.Lowering.BlocksGrow fmt bw
-open import Once.LinCore.Lower fmt bw using (idx; nameOf)
+open import Once.LinCore.Lower fmt bw using (idx; nameOf; nameA)
 
 -- a reservation's index is past every earlier block
 res-< : ∀ a → length (St.blks a) < length (St.blks (proj₂ (reserve a)))
@@ -355,6 +355,16 @@ module At (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S
     let r = freshN (wsz B) σ in
     record { L′ = vlow (withTop nm (proj₁ r)) ec k kg (proj₂ r) (fin-from refl (subst (λ q → Fin σ (proj₂ q) F) (if-false (nullK κ) nk) fi))
            ; ins = vcall (nameOf j) (topE nm ++ topO nm) (proj₁ r) ∷ [] ; at = cong proj₁ (if-false (nullK κ) nk) ; kk = refl }
+
+  -- ★ (plan 0.159 arm 3, foldl) the accumulator site on: the entry's call (the views' words, then the pair's: the
+  -- structure's and the accumulator's), then the answer's continuation at the result's fresh names
+  siteNext : ∀ {Es X B S R T} (nm : Nms (Es ∣ (X ⊗t B) ∷ S)) ew j {c : Codeᴵ (Es ∣ R ∷ S) T} (ec : CIn c) {k : Kont T} (kg : KG k) σ m d
+           → Data.Maybe.Base.is-just m ≡ true → Fin σ (proj₂ (siteK nm ew j c ec k σ m d)) F
+           → Next (siteK nm ew j c ec k σ m d) c k
+  siteNext {R = R} nm ew j ec {k} kg σ (just g) d e fi =
+    let r = freshN (wsz R) σ in
+    record { L′ = vlow (withTop nm (proj₁ r)) ec k kg (proj₂ r) (fin-from refl fi)
+           ; ins = vcall (nameA j) (ew ++ topO nm) (proj₁ r) ∷ [] ; at = refl ; kk = refl }
 
   -- ★ (plan 0.159 arm 3, foldl) the accumulator site off: its lowering is the default (the `unpair`'s renaming, then the
   -- rest), stage by stage over the views

@@ -1912,6 +1912,28 @@ module Lowering (U : Univ)
   {-# CATCHALL #-}
   listLoop own j x ps F A m = nothing
 
+  -- (D822) a cell word's load sunk to just before the first instruction that reads it, so that a word read once is
+  -- loaded where the op that reads it can take it from memory (`Emit`'s load-and-op fusion); the code between is an
+  -- expression's (`svCE`: literals and pure ops), which writes no memory. Every loop's (the tree recursion's node, the
+  -- walk's step: plan 0.159 arm 3)
+  readsS : VIns ℕ → List ℕ
+  readsS (vop s as rs) = as
+  readsS (vmov d s)    = s ∷ []
+  {-# CATCHALL #-}
+  readsS i             = []
+
+  ldToS : VIns ℕ → ℕ
+  ldToS (vld d p k) = d
+  {-# CATCHALL #-}
+  ldToS i           = 0
+
+  wantS? : VIns ℕ → VIns ℕ → Bool
+  wantS? i l = any (ldToS l ≡ᵇ_) (readsS i)
+
+  sinkS : List (VIns ℕ) → List (VIns ℕ) → List (VIns ℕ)
+  sinkS ls []       = ls
+  sinkS ls (i ∷ is) = Data.List.filterᵇ (wantS? i) ls ++ i ∷ sinkS (Data.List.filterᵇ (λ l → Data.Bool.not (wantS? i l)) ls) is
+
   -- ★ plan 0.159 C9 (bench/cata/hand/tree-general.s at CHAIN): A TREE'S FOLD TO WORDS BY A STRAIGHT EXPRESSION
   -- (`CoreOpt.Recognise.Recursion`), by recursion. The function `g` is of a node, never null: the room for its words is
   -- asked once, where it is entered, and it has no frame. Around a child's fold only what is still wanted is pushed: the
@@ -1943,26 +1965,12 @@ module Lowering (U : Univ)
     Words : Set
     Words = Maybe (List (VIns ℕ) × List ℕ × ℕ)
 
-    -- (D822) a node word's load sunk to just before the first instruction that reads it, so that a word read once is
-    -- loaded where the op that reads it can take it from memory (`Emit`'s load-and-op fusion); the code between is an
-    -- expression's (`svCE`: literals and pure ops), which writes no memory
-    readsI : VIns ℕ → List ℕ
-    readsI (vop s as rs) = as
-    readsI (vmov d s)    = s ∷ []
-    {-# CATCHALL #-}
-    readsI i             = []
-
-    ldTo : VIns ℕ → ℕ
-    ldTo (vld d p k) = d
-    {-# CATCHALL #-}
-    ldTo i           = 0
-
+    -- (D822) a node word's load sunk (`sinkS`)
     wanted? : VIns ℕ → VIns ℕ → Bool
-    wanted? i l = any (ldTo l ≡ᵇ_) (readsI i)
+    wanted? = wantS?
 
     sinkL : List (VIns ℕ) → List (VIns ℕ) → List (VIns ℕ)
-    sinkL ls []       = ls
-    sinkL ls (i ∷ is) = Data.List.filterᵇ (wanted? i) ls ++ i ∷ sinkL (Data.List.filterᵇ (λ l → Data.Bool.not (wanted? i l)) ls) is
+    sinkL = sinkS
 
     -- each expression's word in a name, the node's words loaded as they are come to (`have`: those loaded)
     -- (the node's words an expression reads first: not yet loaded)
@@ -2328,29 +2336,12 @@ module Lowering (U : Univ)
     has []       i = false
     has (h ∷ hs) i = if h ≡ᵇ i then true else has hs i
 
+    -- (a field `i`'s load, into `flds + i`)
+    ldA : ℕ → VIns ℕ
+    ldA i = vld (flds + i) x (cellOff wC i)
+
     loads : List ℕ → List ℕ → List (VIns ℕ)
-    loads have []       = []
-    loads have (i ∷ is) = if has (n ∷ have) i then loads have is else vld (flds + i) x (cellOff wC i) ∷ loads have is
-
-    -- a field's load placed just before the first instruction that reads it, so a load whose one use is a register
-    -- SigOp is next to it and becomes its operand in memory (D635); an instruction not listed reads it
-    readsN : ℕ → VIns ℕ → Bool
-    readsN d (vmov _ s)    = s ≡ᵇ d
-    readsN d (vld _ p _)   = p ≡ᵇ d
-    readsN d (vst p _ s)   = (p ≡ᵇ d) Data.Bool.∨ (s ≡ᵇ d)
-    readsN d (vop _ as _)  = has as d
-    {-# CATCHALL #-}
-    readsN d i             = true
-
-    placeLd : VIns ℕ → List (VIns ℕ) → List (VIns ℕ)
-    placeLd l@(vld d p k) []       = l ∷ []
-    placeLd l@(vld d p k) (i ∷ is) = if readsN d i then l ∷ i ∷ is else i ∷ placeLd l is
-    {-# CATCHALL #-}
-    placeLd l is                   = l ∷ is
-
-    placeAll : List (VIns ℕ) → List (VIns ℕ) → List (VIns ℕ)
-    placeAll []       is = is
-    placeAll (l ∷ ls) is = placeLd l (placeAll ls is)
+    loads have is = Data.List.map ldA (Data.List.filterᵇ (λ i → Data.Bool.not (has (n ∷ have) i)) is)
 
     Step′ : Set
     Step′ = Maybe (List (VIns ℕ) × ℕ)
@@ -2371,7 +2362,7 @@ module Lowering (U : Univ)
     step (word e)   fr = svCE e (envF flds) fr Data.Maybe.>>= take
       where
         take : List (VIns ℕ) × List ℕ × ℕ → Step′
-        take (is , (v ∷ []) , fr′) = just (placeAll (loads [] (readsF e [])) is ++ vmov acc v ∷ [] , fr′)
+        take (is , (v ∷ []) , fr′) = just (sinkS (loads [] (readsF e [])) is ++ vmov acc v ∷ [] , fr′)
         {-# CATCHALL #-}
         take r = nothing
     step (build es) fr = fields [] 0 es fr Data.Maybe.>>= λ q → just (valloc m wA ∷ proj₁ q , proj₂ q)
