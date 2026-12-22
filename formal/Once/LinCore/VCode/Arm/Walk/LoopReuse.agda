@@ -77,22 +77,23 @@ module WR {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
     tr-then : ∀ {N σ σ₁} → stepS P σ ≡ σ₁ → VResR σ → Tr N σ₁ → Tr (suc N) σ
     tr-then {N} e r t = tr-step r (subst (Tr N) (sym e) t)
 
-    -- a write at another cell's link leaves a segment
-    lseg-wr : ∀ (H : HeapLocation → Maybe W) i y {x} hs is → All (λ j → ¬ serial i ≡ serial j) is → LSeg H x hs is
-            → LSeg (writeHeapMem H (cellLoc i cellLink) y) x hs is
-    lseg-wr H i y []       []       []       s = s
-    lseg-wr H i y (h ∷ hs) (j ∷ is) (d ∷ ds) (px , hh , n , hn , s) =
-        px , trans (wh-miss H (cellLoc i cellLink) y (cellLoc j _) (λ e → d (cong (ref-of {FS}) e))) hh
-      , n , trans (wh-miss H (cellLoc i cellLink) y (cellLoc j cellLink) (λ e → d (cong (ref-of {FS}) e))) hn
-      , lseg-wr H i y hs is ds s
-    lseg-wr H i y []       (_ ∷ _)  _        ()
-    lseg-wr H i y (_ ∷ _)  []       _        ()
+  -- a write at another cell's link leaves a segment
+  lseg-wr : ∀ (H : HeapLocation → Maybe W) i y {x} hs is → All (λ j → ¬ serial i ≡ serial j) is → LSeg H x hs is
+          → LSeg (writeHeapMem H (cellLoc i cellLink) y) x hs is
+  lseg-wr H i y []       []       []       s = s
+  lseg-wr H i y (h ∷ hs) (j ∷ is) (d ∷ ds) (px , hh , n , hn , s) =
+      px , trans (wh-miss H (cellLoc i cellLink) y (cellLoc j _) (λ e → d (cong (ref-of {FS}) e))) hh
+    , n , trans (wh-miss H (cellLoc i cellLink) y (cellLoc j cellLink) (λ e → d (cong (ref-of {FS}) e))) hn
+    , lseg-wr H i y hs is ds s
+  lseg-wr H i y []       (_ ∷ _)  _        ()
+  lseg-wr H i y (_ ∷ _)  []       _        ()
 
-    -- an id's serial apart from every other's, over the ids
-    all-ser : ∀ {i} is → All (λ b → ¬ serial i ≡ b) (serials is) → All (λ j → ¬ serial i ≡ serial j) is
-    all-ser []       []       = []
-    all-ser {i} (j ∷ is) (d ∷ ds) = d ∷ all-ser {i} is ds
+  -- an id's serial apart from every other's, over the ids
+  all-ser : ∀ {i} is → All (λ b → ¬ serial i ≡ b) (serials is) → All (λ j → ¬ serial i ≡ serial j) is
+  all-ser []       []       = []
+  all-ser {i} (j ∷ is) (d ∷ ds) = d ∷ all-ser {i} is ds
 
+  private
     -- the cells after the first
     cells-tl : ∀ {k al i is} → Cells k al (i ∷ is) → Cells k al is
     cells-tl C = record
