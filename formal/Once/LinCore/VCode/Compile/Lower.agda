@@ -1283,6 +1283,7 @@ module Lowering (U : Univ)
 
   listArm? : ∀ {Γ} (ds : Defs Γ) (j : ℕ) F {E A} (alg : Tm Γ E (LF∙ F A) A) → Maybe (VFun ℕ)
   listOr : ℕ → Maybe (VFun ℕ) → VFun ℕ → VFun ℕ
+  lentListArm? : ∀ {Γ} (ds : Defs Γ) (j : ℕ) F {E A} (alg : Tm Γ (LF∙ F (μt F) ⊗t E) (LF∙ (shapeF F) A) A) → Maybe (VFun ℕ)
 
   -- ★ plan 0.159 T3b S2 (D768): a fold block's function, by its key's verdict (`verdictOf`): the arm
   -- where it is `forward-monoid`, else the image's code (D695: top level, so a proof names it)
@@ -1302,7 +1303,8 @@ module Lowering (U : Univ)
             → Maybe Verdict → VFun ℕ
   lentArmOr ds j F {E} p alg ev (just (forward-monoid r)) = lentFoldFun j (wsz E) r
   lentArmOr ds j F {E} {A} {pa = pa} p alg ev (just (general _))  =
-    recWrap j (recForm Data.Bool.false j (wsz E) (wsz E ∷ Data.List.upTo (wsz E)) ds F A alg) (lowBlock j (kbfold {at = pa} ds F p alg) ev)
+    recWrap j (recForm Data.Bool.false j (wsz E) (wsz E ∷ Data.List.upTo (wsz E)) ds F A alg)
+      (listOr j (lentListArm? ds j F alg) (lowBlock j (kbfold {at = pa} ds F p alg) ev))
   lentArmOr ds j F {E} {pa = pa} p alg ev (just (store-map m)) = lentBackOr j (wsz E) m (lowBlock j (kbfold {at = pa} ds F p alg) ev)
   lentArmOr ds j F {pa = pa} p alg ev nothing             = lowBlock j (kbfold {at = pa} ds F p alg) ev
 
@@ -2738,6 +2740,13 @@ module Lowering (U : Univ)
     if listGate ds F alg then Data.Maybe.map (named j) (listLoop Data.Bool.true j (wsz E) (Data.List.upTo (wsz E) ++ wsz E ∷ []) F A (listWrite? ds F alg))
     else nothing
 
+  -- ★ (plan 0.159 arm 6 B0) THE LENT LIST WRITE, AN ARM OF THE LOWERING: as `listArm?`, at a lent fold's key
+  -- (`lentArmOr`'s `general` case): the written list's loop over the lent list (`ListWriteCode own = false`, its
+  -- `freshF`), the parameters `foldForm`'s at a lent fold (the list, then the environment's words)
+  lentListArm? ds j F {E} {A} alg =
+    if listGate ds F alg then Data.Maybe.map (named j) (listLoop Data.Bool.false j (wsz E) (wsz E ∷ Data.List.upTo (wsz E)) F A (listWrite? ds F alg))
+    else nothing
+
   listOr j (just w) d = w
   listOr j nothing  d = d
 
@@ -2783,8 +2792,12 @@ module Lowering (U : Univ)
     where
       or : List (VFun ℕ) → List (VFun ℕ)
       taken : Maybe (List (VFun ℕ)) → List (VFun ℕ)
+      lentListed : Maybe (VFun ℕ) → List (VFun ℕ)
       taken (just _) = []
-      taken nothing  = or (foldForm Data.Bool.false j (wsz E) (wsz E ∷ Data.List.upTo (wsz E)) ds F A alg)
+      taken nothing  = lentListed (if genOf (verdictOf κ) then lentListArm? ds j F alg else nothing)
+      -- (plan 0.159 arm 6 B0: where the lent list write is the block's arm, `lentArmOr`, none)
+      lentListed (just g) = []
+      lentListed nothing  = or (foldForm Data.Bool.false j (wsz E) (wsz E ∷ Data.List.upTo (wsz E)) ds F A alg)
       or []       = formOf (one? (if armed κ then nothing else anyLent ds j F alg ev))
       or (g ∷ gs) = g ∷ gs
   {-# CATCHALL #-}
