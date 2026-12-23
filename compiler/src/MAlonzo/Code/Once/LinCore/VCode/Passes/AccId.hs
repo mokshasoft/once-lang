@@ -67,7 +67,7 @@ d_retw_30 v0
 d_pickLoops_44 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
   Integer ->
-  MAlonzo.Code.Once.CCC.Machine.SMCore.T_RegOps_876 ->
+  MAlonzo.Code.Once.CCC.Machine.SMCore.T_RegOps_928 ->
   [MAlonzo.Code.Once.LinCore.VCode.Syntax.T_VFun_228] ->
   [[MAlonzo.Code.Once.LinCore.VCode.Syntax.T_VFun_228]] ->
   [MAlonzo.Code.Once.LinCore.VCode.Syntax.T_VFun_228]
@@ -83,14 +83,14 @@ du_pickLoops_44
 d_NoForms_46 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
   Integer ->
-  MAlonzo.Code.Once.CCC.Machine.SMCore.T_RegOps_876 ->
+  MAlonzo.Code.Once.CCC.Machine.SMCore.T_RegOps_928 ->
   [[MAlonzo.Code.Once.LinCore.VCode.Syntax.T_VFun_228]] -> ()
 d_NoForms_46 = erased
 -- Once.LinCore.VCode.Passes.AccId._.noForms?
 d_noForms'63'_52 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
   Integer ->
-  MAlonzo.Code.Once.CCC.Machine.SMCore.T_RegOps_876 ->
+  MAlonzo.Code.Once.CCC.Machine.SMCore.T_RegOps_928 ->
   [[MAlonzo.Code.Once.LinCore.VCode.Syntax.T_VFun_228]] ->
   MAlonzo.Code.Relation.Nullary.Decidable.Core.T_Dec_20
 d_noForms'63'_52 ~v0 ~v1 ~v2 = du_noForms'63'_52
@@ -105,7 +105,7 @@ du_noForms'63'_52
 d_nil'63'_60 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
   Integer ->
-  MAlonzo.Code.Once.CCC.Machine.SMCore.T_RegOps_876 ->
+  MAlonzo.Code.Once.CCC.Machine.SMCore.T_RegOps_928 ->
   [MAlonzo.Code.Once.LinCore.VCode.Syntax.T_VFun_228] ->
   MAlonzo.Code.Relation.Nullary.Decidable.Core.T_Dec_20
 d_nil'63'_60 ~v0 ~v1 ~v2 v3 = du_nil'63'_60 v3
@@ -129,7 +129,7 @@ du_nil'63'_60 v0
 d_pick'45'id_66 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
   Integer ->
-  MAlonzo.Code.Once.CCC.Machine.SMCore.T_RegOps_876 ->
+  MAlonzo.Code.Once.CCC.Machine.SMCore.T_RegOps_928 ->
   [MAlonzo.Code.Once.LinCore.VCode.Syntax.T_VFun_228] ->
   [[MAlonzo.Code.Once.LinCore.VCode.Syntax.T_VFun_228]] ->
   MAlonzo.Code.Data.List.Relation.Unary.All.T_All_44 ->

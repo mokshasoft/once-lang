@@ -22,5 +22,5 @@ import qualified MAlonzo.Code.Once.CCC.Machine.SMCore
 -- Once.CCC.Machine.AllocTo.AllocTo
 d_AllocTo_8 ::
   Bool ->
-  MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3700 -> ()
+  MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3758 -> ()
 d_AllocTo_8 = erased

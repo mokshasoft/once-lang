@@ -33909,3 +33909,85 @@ says the closure register holds the flat state's closure at EVERY step; every ar
   arch's simulation re-proved at the steps between. The more precise model; a change to the generic layer.
 - PROPOSED: (a) now (x86-32 is no embedded target of GOAL.md's; the measure: its rows' instructions before and after),
   (b) with the register-pressure work of a later plan. For the user, with D914.
+
+### D918 — Plan 0.159, the lent list-map A: a map of a list read again writes a fresh list as it walks, the hand's borrowed loop (2026-12-24)
+
+The program `compiler/test/list-map-lent-b.once` (`both xs = foldlL (mapL xs) (foldlL xs 0)`, exit 199). Before, the
+elaborator split `xs` by a `dup` (the D513 copy loop) wherever an application's function was not a path, and the map ran
+owned, in place, on the copy: ~9 + an allocator call + 6 an element, two passes. Now:
+
+- **The read first** (65652276c, `Translate.appF`): an application whose function is a read (a closed fold of a lent
+  fold's answer, `foldsA`) reads the function in place first, then the argument owned (the pair's `pr-fst` at the
+  application's shares; its meaning `appF-U` over `rel-pairLU`; its ops in `ExternalOps`/`OpsDeclared`;
+  `Linear.appSite` no split). The map of a list read again is a lent fold: no copy.
+- **Not where it builds** (4c214a70f, `Translate.buildsRd`): a pair's first-component read whose answer owns cells is
+  taken only where the second's is none. Without this, the bench row's borrowed `chkL (mapL xs) + 1000 * sumL xs` went
+  44 → 58 (rows.sh; with it 44 of 44 bench/cata rows equal to the D917 compiler).
+- **The lent list write's own function** (c4376d7d3, `Lower.ListWriteCode.plain`'s `freshF`, `own = false`): the link
+  block falls into the round, whose test is one branch back. This is `hand/list-map.s`'s borrowed loop, line by line:
+  16 an element at `--inline-alloc` (the bump 8, the round 8), the hand's 16; 9 + the allocator's call by default.
+- **An arm of the lowering** (e57a2fda9, `Lowering.lentListArm?` at `lentArmOr`'s general case, as `listArm?` at
+  `armOr`'s), so no pass picks its loop.
+
+Allocation order: the loop allocates the first element's cell first, the lent cata's semantics the last first. Heap
+events are not the observable trace (Spec: non-pure SigOp calls only), so no Spec change; the arm's simulation relates
+the heaps by the fresh cells' serials (D919).
+
+`codegen-freeze --build` against D917's build (f82bc0435): 408 of 10,608 rows differ, in 10 programs (a copy now a lent
+read), 48 new (list-map-lent-b); every bench/cata row's run equal. stepcount x86-64 default: list-write-lent
+18,885 → 15,157, tree-write 131,761 → 123,855, tree-walk 37,758 → 37,295, copy-tree-ternary 292,115 → 291,504,
+free-tree-{binary,ternary,word-last} −1.5k each, tree-fold equal. Emitted code changes, for approval at the master merge.
+
+### D919 — Plan 0.159, the lent list-map B: list-map-lent-b's root closed — the destination-passing loop at a lent fold (2026-12-24)
+
+Top-down, the owned list-map's route (D912) at the lent pair:
+
+- **B0, the arm** (74cafa872, 3c5ab6472): `Lower.listOn` at `kbfold` (the gate as the owned fold's); `WhichCall.arm?`/
+  `list-rec` decide it; `BlockChoice.lent-rest` and `Arm.Recursion.Ops.rec-arm` shut its gate (`lentListArm-off`);
+  `ArmCases.lentListArm-p` names its loop. Emitted code unchanged.
+- **The landing** (d62d04c74, 10a684d28): `Sim.Base.ListArm.ListOwedW` over the fold's hold (owned or lent; `ListOwed`
+  the owned case); `o-call` takes the frames in force (`FrameOK`), since the lent map allocates and its fresh cells
+  live past the counter.
+- **The core** (4f212166b): `Arm.ListMap.CoreRunB.InductionB.foldMB`, the lent fold's run on any list (`r-bcata`, the
+  node beside the environment).
+- **The machine** (8e3ec1604, da4f73d58, c88fab416): `Arm.ListMap.LoopFresh` (the `freshF` loop for any step that
+  writes the fresh cell's head), `Arm.ListMap.StepRunB.MSB.WordB.stepF` (the walked head loaded, `h`'s code, its word
+  stored in the fresh cell), `Arm.ListMap.CallFresh.MCF.Call.callRun` (the entry's branch, nil's return of the word,
+  otherwise the first fresh cell then the loop, the answer the first fresh cell, the allocator grown one cell an
+  element).
+- **The caller's side** (eb3dbb900): `Sim.Step.ListCall.ListFnRunB`, `list-callB` (the lent pair's words in, the
+  counter in force, the answer's word out).
+- **The run at the name** (73a2110c4): `Arm.ListMap.FnRunMapB.FMB.Lent.fnRunMapB` (the answer's cells at the fresh
+  serials, `assign (ids w) (serials (freshs …))`).
+- **The cover** (aaba16149, 2c7770501, 96f151c2e): `Arm.ListMap.CoverB.CMB` (`CovMB`: the owned map's reader at the
+  lent pair, `h`'s code at the inner environment's fields; `block-mapB`: the key's block is the destination-passing
+  loop); `Arm.ListMap.CoverDec.CD.listCovB` (`keyCov` at `kbfold`); `Sim.Owed.Function.F.find-mapB`;
+  `Shape.ListMapLands.LL.list-covB`; `Shape.OwedArmLands.list-owedB` narrowed to keys `listCovB` does not read;
+  `Arm.ListMap.Ops.LO.map-armB` with `Passes.OpsKept.covkB` (`ops-kept-owed` narrowed off a covered lent map).
+
+Agda cost, found on the way (memory `agda-perf-conversion-and-splits`): a concrete state spelled two ways (a where-alias
+and its inline form) meeting under `stepsS` makes conversion run the machine — pass the state as a variable with
+`σs ≡ inline` (`CallFresh.finish`); a lambda as a module argument is evaluated at each use — a named where-function
+(`FnRunMapB.stepW`). `CallFresh` 28 s, `FnRunMapB` 37 s. The owned `Arm.ListMap.Call` (412 s, over the cap) has the
+first pattern: open.
+
+`decided-check` on list-map-lent-b, x86-64, slab/pool, with and without `.ia`, plain and `--inline`: `noPass yes
+listArms yes mapArms yes listCov yes covered yes nodes yes accCov yes pushCovered yes`, push `yes` (`noArm no`,
+`recArms no`: the map's key an arm key, which `listArms` decides; `lentRec no` a presence report, D902). No codegen
+change since D918; no Spec change.
+
+### D920 — Plan 0.159, the lent list-map DONE: the gate (2026-12-24)
+
+A (D918) and B (D919) hold. The arm's one gate:
+
+- **MAlonzo** regenerated over B (`Arm.ListMap.CoverB` new, decided-check only); `cabal build exe:once` exit 0.
+- **Freeze** `--build`: 10,656 rows, equal to D918's build (f82bc0435) row by row (0 differ). Not approved; the freeze
+  files untouched.
+- **Exit tests** 270/270 on x86-64, x86-32 and riscv64; **seL4** on all three.
+- **`VCodeCorrect/X86-64`** exit 0 (5500M); `decided-check` on list-map-lent-b all decisions on the root's path `yes`
+  (D919).
+- INHERITED (D823): the x86-32 and riscv64 roots at their `RegFacts`. Open for the master merge: D907's static size;
+  the emitted-code changes of D797, D904–D907, D908, D911, D918. Open: `Arm.ListMap.Call` over the module cap.
+
+Plan 0.159's lent list-map is DONE. Next: the other tree walks (`hand/tree-*.s`), then ana finished (the user,
+2026-12-24). No Spec change.

@@ -31,7 +31,7 @@ d_FlatState_12 a0 = ()
 -- Once.LinCore.Moves._.flat-step-straight
 d_flat'45'step'45'straight_180 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
-  MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3700 ->
+  MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3758 ->
   MAlonzo.Code.Once.CCC.Machine.Flat.T_FlatState_120 ->
   MAlonzo.Code.Once.CCC.Machine.Flat.T_FlatState_120
 d_flat'45'step'45'straight_180 v0
@@ -41,7 +41,7 @@ d_flat'45'step'45'straight_180 v0
 -- Once.LinCore.Moves._.straight-go
 d_straight'45'go_402 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
-  MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3700 ->
+  MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3758 ->
   MAlonzo.Code.Once.CCC.Machine.Flat.T_FlatState_120 ->
   MAlonzo.Code.Once.CCC.Machine.Flat.T_FlatState_120
 d_straight'45'go_402 v0
@@ -50,7 +50,7 @@ d_straight'45'go_402 v0
 -- Once.LinCore.Moves._.FlatState.falloc
 d_falloc_442 ::
   MAlonzo.Code.Once.CCC.Machine.Flat.T_FlatState_120 ->
-  MAlonzo.Code.Once.CCC.Machine.SMCore.T_AllocState_1432
+  MAlonzo.Code.Once.CCC.Machine.SMCore.T_AllocState_1484
 d_falloc_442 v0
   = coe MAlonzo.Code.Once.CCC.Machine.Flat.d_falloc_136 (coe v0)
 -- Once.LinCore.Moves._.FlatState.fclosure
@@ -67,7 +67,7 @@ d_flink_446 v0
 -- Once.LinCore.Moves._.FlatState.floc
 d_floc_448 ::
   MAlonzo.Code.Once.CCC.Machine.Flat.T_FlatState_120 ->
-  MAlonzo.Code.Once.CCC.Machine.SMCore.T_LocState_1046
+  MAlonzo.Code.Once.CCC.Machine.SMCore.T_LocState_1098
 d_floc_448 v0
   = coe MAlonzo.Code.Once.CCC.Machine.Flat.d_floc_134 (coe v0)
 -- Once.LinCore.Moves._.FlatState.fpc
@@ -83,12 +83,12 @@ d_fret_452 v0
 -- Once.LinCore.Moves._.writeLoc
 d_writeLoc_512 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
-  MAlonzo.Code.Once.CCC.Machine.SMCore.T_LocState_1046 ->
+  MAlonzo.Code.Once.CCC.Machine.SMCore.T_LocState_1098 ->
   MAlonzo.Code.Once.CCC.Machine.Locations.T_ValueLocation_12 ->
   MAlonzo.Code.Once.CCC.Machine.SMCore.T_StoredValue_64 ->
-  MAlonzo.Code.Once.CCC.Machine.SMCore.T_LocState_1046
+  MAlonzo.Code.Once.CCC.Machine.SMCore.T_LocState_1098
 d_writeLoc_512 v0
-  = coe MAlonzo.Code.Once.CCC.Machine.SMCore.d_writeLoc_1854 (coe v0)
+  = coe MAlonzo.Code.Once.CCC.Machine.SMCore.d_writeLoc_1912 (coe v0)
 -- Once.LinCore.Moves._.writeStackMem
 d_writeStackMem_532 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
@@ -103,7 +103,7 @@ d_writeStackMem_532 ::
   Maybe MAlonzo.Code.Once.CCC.Machine.SMCore.T_StoredValue_64
 d_writeStackMem_532 v0
   = coe
-      MAlonzo.Code.Once.CCC.Machine.SMCore.d_writeStackMem_1684 (coe v0)
+      MAlonzo.Code.Once.CCC.Machine.SMCore.d_writeStackMem_1742 (coe v0)
 -- Once.LinCore.Moves._.writeStackMem-aux
 d_writeStackMem'45'aux_534 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
@@ -129,14 +129,14 @@ du_writeStackMem'45'aux_534 ::
   Maybe MAlonzo.Code.Once.CCC.Machine.SMCore.T_StoredValue_64
 du_writeStackMem'45'aux_534 v0 v1 v2 v3 v4 v5 v6 v7
   = coe
-      MAlonzo.Code.Once.CCC.Machine.SMCore.du_writeStackMem'45'aux_1676
+      MAlonzo.Code.Once.CCC.Machine.SMCore.du_writeStackMem'45'aux_1734
       v4 v5 v6 v7
 -- Once.LinCore.Moves.Seg
 d_Seg_536 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
-  [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3700] ->
+  [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3758] ->
   Integer ->
-  [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3700] -> ()
+  [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3758] -> ()
 d_Seg_536 = erased
 -- Once.LinCore.Moves.slot
 d_slot_550 ::
@@ -145,15 +145,15 @@ d_slot_550 ::
   Maybe MAlonzo.Code.Once.CCC.Machine.SMCore.T_StoredValue_64
 d_slot_550 v0 v1
   = coe
-      MAlonzo.Code.Once.CCC.Machine.SMCore.d_stackMem_1068
+      MAlonzo.Code.Once.CCC.Machine.SMCore.d_stackMem_1120
       (MAlonzo.Code.Once.CCC.Machine.Flat.d_floc_134 (coe v0))
-      (MAlonzo.Code.Once.CCC.Machine.SMCore.d_current'45'frame_1564
+      (MAlonzo.Code.Once.CCC.Machine.SMCore.d_current'45'frame_1620
          (coe MAlonzo.Code.Once.CCC.Machine.Flat.d_falloc_136 (coe v0)))
       v1
 -- Once.LinCore.Moves.gate
 d_gate_562 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
-  MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3700 ->
+  MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3758 ->
   MAlonzo.Code.Once.CCC.Machine.Flat.T_FlatState_120 ->
   Integer ->
   MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12 ->
@@ -267,7 +267,7 @@ d_go_716 = erased
 -- Once.LinCore.Moves.store-same
 d_store'45'same_728 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
-  MAlonzo.Code.Once.CCC.Machine.SMCore.T_LocState_1046 ->
+  MAlonzo.Code.Once.CCC.Machine.SMCore.T_LocState_1098 ->
   AgdaAny ->
   Integer ->
   MAlonzo.Code.Once.CCC.Machine.SMCore.T_StoredValue_64 ->
@@ -276,7 +276,7 @@ d_store'45'same_728 = erased
 -- Once.LinCore.Moves.store-other
 d_store'45'other_748 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
-  MAlonzo.Code.Once.CCC.Machine.SMCore.T_LocState_1046 ->
+  MAlonzo.Code.Once.CCC.Machine.SMCore.T_LocState_1098 ->
   AgdaAny ->
   Integer ->
   MAlonzo.Code.Once.CCC.Machine.SMCore.T_StoredValue_64 ->
@@ -288,7 +288,7 @@ d_store'45'other_748 = erased
 -- Once.LinCore.Moves.store-frame
 d_store'45'frame_774 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
-  MAlonzo.Code.Once.CCC.Machine.SMCore.T_LocState_1046 ->
+  MAlonzo.Code.Once.CCC.Machine.SMCore.T_LocState_1098 ->
   AgdaAny ->
   Integer ->
   MAlonzo.Code.Once.CCC.Machine.SMCore.T_StoredValue_64 ->

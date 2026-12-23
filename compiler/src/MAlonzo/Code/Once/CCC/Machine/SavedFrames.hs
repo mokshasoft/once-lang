@@ -36,12 +36,12 @@ du_by'45'call_16
 -- Once.CCC.Machine.SavedFrames._.leave-frame
 d_leave'45'frame_18 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
-  MAlonzo.Code.Once.CCC.Machine.SMCore.T_AllocState_1432 ->
-  MAlonzo.Code.Once.CCC.Machine.SMCore.T_AllocState_1432
+  MAlonzo.Code.Once.CCC.Machine.SMCore.T_AllocState_1484 ->
+  MAlonzo.Code.Once.CCC.Machine.SMCore.T_AllocState_1484
 d_leave'45'frame_18 ~v0 = du_leave'45'frame_18
 du_leave'45'frame_18 ::
-  MAlonzo.Code.Once.CCC.Machine.SMCore.T_AllocState_1432 ->
-  MAlonzo.Code.Once.CCC.Machine.SMCore.T_AllocState_1432
+  MAlonzo.Code.Once.CCC.Machine.SMCore.T_AllocState_1484 ->
+  MAlonzo.Code.Once.CCC.Machine.SMCore.T_AllocState_1484
 du_leave'45'frame_18
   = coe MAlonzo.Code.Once.CCC.Machine.Flat.du_leave'45'frame_1382
 -- Once.CCC.Machine.SavedFrames.Saved
@@ -50,15 +50,15 @@ d_Saved_20 ::
 d_Saved_20 = erased
 -- Once.CCC.Machine.SavedFrames.savedOf
 d_savedOf_22 ::
-  MAlonzo.Code.Once.CCC.Machine.SMCore.T_AllocState_1432 ->
+  MAlonzo.Code.Once.CCC.Machine.SMCore.T_AllocState_1484 ->
   MAlonzo.Code.Agda.Builtin.Sigma.T_Σ_14
 d_savedOf_22 v0
   = coe
       MAlonzo.Code.Agda.Builtin.Sigma.C__'44'__32
       (coe
-         MAlonzo.Code.Once.CCC.Machine.SMCore.d_saved'45'frames_1566
+         MAlonzo.Code.Once.CCC.Machine.SMCore.d_saved'45'frames_1622
          (coe v0))
-      (coe MAlonzo.Code.Once.CCC.Machine.SMCore.d_marks_1578 (coe v0))
+      (coe MAlonzo.Code.Once.CCC.Machine.SMCore.d_marks_1634 (coe v0))
 -- Once.CCC.Machine.SavedFrames.callOver
 d_callOver_26 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
@@ -114,7 +114,7 @@ du_pushOver_36 v0 v1 v2
 -- Once.CCC.Machine.SavedFrames.leave-called
 d_leave'45'called_54 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
-  MAlonzo.Code.Once.CCC.Machine.SMCore.T_AllocState_1432 ->
+  MAlonzo.Code.Once.CCC.Machine.SMCore.T_AllocState_1484 ->
   AgdaAny ->
   Integer ->
   MAlonzo.Code.Agda.Builtin.Sigma.T_Σ_14 ->
@@ -124,47 +124,47 @@ d_leave'45'called_54 = erased
 -- Once.CCC.Machine.SavedFrames._.at
 d_at_72 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
-  MAlonzo.Code.Once.CCC.Machine.SMCore.T_AllocState_1432 ->
+  MAlonzo.Code.Once.CCC.Machine.SMCore.T_AllocState_1484 ->
   AgdaAny ->
   Integer ->
   [MAlonzo.Code.Agda.Builtin.Sigma.T_Σ_14] ->
   [Bool] ->
   MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12 ->
   MAlonzo.Code.Agda.Builtin.Sigma.T_Σ_14 ->
-  MAlonzo.Code.Once.CCC.Machine.SMCore.T_AllocState_1432
+  MAlonzo.Code.Once.CCC.Machine.SMCore.T_AllocState_1484
 d_at_72 ~v0 v1 ~v2 ~v3 ~v4 ~v5 ~v6 v7 = du_at_72 v1 v7
 du_at_72 ::
-  MAlonzo.Code.Once.CCC.Machine.SMCore.T_AllocState_1432 ->
+  MAlonzo.Code.Once.CCC.Machine.SMCore.T_AllocState_1484 ->
   MAlonzo.Code.Agda.Builtin.Sigma.T_Σ_14 ->
-  MAlonzo.Code.Once.CCC.Machine.SMCore.T_AllocState_1432
+  MAlonzo.Code.Once.CCC.Machine.SMCore.T_AllocState_1484
 du_at_72 v0 v1
   = case coe v1 of
       MAlonzo.Code.Agda.Builtin.Sigma.C__'44'__32 v2 v3
         -> coe
              MAlonzo.Code.Once.CCC.Machine.Flat.du_leave'45'frame'45'aux_1370 v2
              (coe
-                MAlonzo.Code.Once.CCC.Machine.SMCore.C_mkAllocState_1580
+                MAlonzo.Code.Once.CCC.Machine.SMCore.C_mkAllocState_1636
                 (coe
-                   MAlonzo.Code.Once.CCC.Machine.SMCore.d_current'45'frame_1564
+                   MAlonzo.Code.Once.CCC.Machine.SMCore.d_current'45'frame_1620
                    (coe v0))
                 (coe v2)
                 (coe
-                   MAlonzo.Code.Once.CCC.Machine.SMCore.d_frame'45'slots_1568
+                   MAlonzo.Code.Once.CCC.Machine.SMCore.d_frame'45'slots_1624
                    (coe v0))
                 (coe
-                   MAlonzo.Code.Once.CCC.Machine.SMCore.d_next'45'slot_1570 (coe v0))
+                   MAlonzo.Code.Once.CCC.Machine.SMCore.d_next'45'slot_1626 (coe v0))
                 (coe
-                   MAlonzo.Code.Once.CCC.Machine.SMCore.d_next'45'heap'45'ref_1572
+                   MAlonzo.Code.Once.CCC.Machine.SMCore.d_next'45'heap'45'ref_1628
                    (coe v0))
                 (coe
-                   MAlonzo.Code.Once.CCC.Machine.SMCore.d_block'45'size_1574 (coe v0))
-                (coe MAlonzo.Code.Once.CCC.Machine.SMCore.d_freed_1576 (coe v0))
+                   MAlonzo.Code.Once.CCC.Machine.SMCore.d_block'45'size_1630 (coe v0))
+                (coe MAlonzo.Code.Once.CCC.Machine.SMCore.d_freed_1632 (coe v0))
                 (coe v3))
       _ -> MAlonzo.RTE.mazUnreachableError
 -- Once.CCC.Machine.SavedFrames.called
 d_called_88 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
-  MAlonzo.Code.Once.CCC.Machine.SMCore.T_AllocState_1432 ->
+  MAlonzo.Code.Once.CCC.Machine.SMCore.T_AllocState_1484 ->
   AgdaAny ->
   Integer ->
   MAlonzo.Code.Agda.Builtin.Sigma.T_Σ_14 ->

@@ -21,9 +21,9 @@ import qualified MAlonzo.Code.Once.CCC.Machine.SMCore
 
 -- Once.CCC.Machine.AllocMin.AllocMinI
 d_AllocMinI_8 ::
-  MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3700 -> ()
+  MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3758 -> ()
 d_AllocMinI_8 = erased
 -- Once.CCC.Machine.AllocMin.AllocMinTrace
 d_AllocMinTrace_26 ::
-  [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3700] -> ()
+  [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3758] -> ()
 d_AllocMinTrace_26 = erased

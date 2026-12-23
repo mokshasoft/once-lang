@@ -83,7 +83,7 @@ d_pushWhyB_24 ::
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_Defs_2570 ->
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_Tm_818 ->
   Integer ->
-  MAlonzo.Code.Once.CCC.Machine.SMCore.T_RegOps_876 ->
+  MAlonzo.Code.Once.CCC.Machine.SMCore.T_RegOps_928 ->
   MAlonzo.Code.Agda.Builtin.String.T_String_6
 d_pushWhyB_24 v0 ~v1 v2 v3 v4 v5 v6 v7
   = du_pushWhyB_24 v0 v2 v3 v4 v5 v6 v7
@@ -94,7 +94,7 @@ du_pushWhyB_24 ::
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_Defs_2570 ->
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_Tm_818 ->
   Integer ->
-  MAlonzo.Code.Once.CCC.Machine.SMCore.T_RegOps_876 ->
+  MAlonzo.Code.Once.CCC.Machine.SMCore.T_RegOps_928 ->
   MAlonzo.Code.Agda.Builtin.String.T_String_6
 du_pushWhyB_24 v0 v1 v2 v3 v4 v5 v6
   = case coe v1 of
@@ -119,7 +119,7 @@ d_decisions_36 ::
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_Defs_2570 ->
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_Tm_818 ->
   Integer ->
-  MAlonzo.Code.Once.CCC.Machine.SMCore.T_RegOps_876 ->
+  MAlonzo.Code.Once.CCC.Machine.SMCore.T_RegOps_928 ->
   MAlonzo.Code.Agda.Builtin.String.T_String_6
 d_decisions_36 v0 v1 v2 v3 v4 v5
   = coe
@@ -142,11 +142,11 @@ d_decisions_36 v0 v1 v2 v3 v4 v5
                   (coe
                      MAlonzo.Code.Once.LinCore.VCode.Shape.NoArm.du_noArm'63'_130
                      (coe
-                        MAlonzo.Code.Once.CCC.FrameSemantics.d_fs'45'numerics_230 (coe v0))
+                        MAlonzo.Code.Once.CCC.FrameSemantics.d_fs'45'numerics_234 (coe v0))
                      (coe
                         MAlonzo.Code.Once.LinCore.Image.Universe.d_univ_3444
                         (coe
-                           MAlonzo.Code.Once.CCC.FrameSemantics.d_fs'45'numerics_230 (coe v0))
+                           MAlonzo.Code.Once.CCC.FrameSemantics.d_fs'45'numerics_234 (coe v0))
                         (coe MAlonzo.Code.Once.LinCore.Compile.Loader.d_bw_8) (coe v1)
                         (coe v2) (coe MAlonzo.Code.Once.LinCore.Core.Syntax.C_One_182)
                         (coe MAlonzo.Code.Once.LinCore.Core.Syntax.C_One_182)
@@ -161,11 +161,11 @@ d_decisions_36 v0 v1 v2 v3 v4 v5
                         (coe
                            MAlonzo.Code.Once.LinCore.VCode.Shape.NoArm.du_recArms'63'_196
                            (coe
-                              MAlonzo.Code.Once.CCC.FrameSemantics.d_fs'45'numerics_230 (coe v0))
+                              MAlonzo.Code.Once.CCC.FrameSemantics.d_fs'45'numerics_234 (coe v0))
                            (coe
                               MAlonzo.Code.Once.LinCore.Image.Universe.d_univ_3444
                               (coe
-                                 MAlonzo.Code.Once.CCC.FrameSemantics.d_fs'45'numerics_230 (coe v0))
+                                 MAlonzo.Code.Once.CCC.FrameSemantics.d_fs'45'numerics_234 (coe v0))
                               (coe MAlonzo.Code.Once.LinCore.Compile.Loader.d_bw_8) (coe v1)
                               (coe v2) (coe MAlonzo.Code.Once.LinCore.Core.Syntax.C_One_182)
                               (coe MAlonzo.Code.Once.LinCore.Core.Syntax.C_One_182)
@@ -180,12 +180,12 @@ d_decisions_36 v0 v1 v2 v3 v4 v5
                               (coe
                                  MAlonzo.Code.Once.LinCore.VCode.Shape.NoArm.du_listArms'63'_240
                                  (coe
-                                    MAlonzo.Code.Once.CCC.FrameSemantics.d_fs'45'numerics_230
+                                    MAlonzo.Code.Once.CCC.FrameSemantics.d_fs'45'numerics_234
                                     (coe v0))
                                  (coe
                                     MAlonzo.Code.Once.LinCore.Image.Universe.d_univ_3444
                                     (coe
-                                       MAlonzo.Code.Once.CCC.FrameSemantics.d_fs'45'numerics_230
+                                       MAlonzo.Code.Once.CCC.FrameSemantics.d_fs'45'numerics_234
                                        (coe v0))
                                     (coe MAlonzo.Code.Once.LinCore.Compile.Loader.d_bw_8) (coe v1)
                                     (coe v2) (coe MAlonzo.Code.Once.LinCore.Core.Syntax.C_One_182)
@@ -202,7 +202,7 @@ d_decisions_36 v0 v1 v2 v3 v4 v5
                                     (coe
                                        MAlonzo.Code.Data.Maybe.Base.du_is'45'just_20
                                        (coe
-                                          MAlonzo.Code.Once.LinCore.VCode.Passes.OpsKept.d_mapArms'63'_462
+                                          MAlonzo.Code.Once.LinCore.VCode.Passes.OpsKept.d_mapArms'63'_490
                                           (coe v0) (coe v1) (coe v2) (coe v3)))
                                     (coe ("yes" :: Data.Text.Text)) (coe ("no" :: Data.Text.Text)))
                                  (coe
@@ -213,15 +213,15 @@ d_decisions_36 v0 v1 v2 v3 v4 v5
                                        (coe
                                           MAlonzo.Code.Data.Bool.Base.du_if_then_else__44
                                           (coe
-                                             MAlonzo.Code.Once.LinCore.VCode.Arm.ListMap.CoverDec.du_allCov_400
+                                             MAlonzo.Code.Once.LinCore.VCode.Arm.ListMap.CoverDec.du_allCov_502
                                              (coe
-                                                MAlonzo.Code.Once.CCC.FrameSemantics.d_fs'45'numerics_230
+                                                MAlonzo.Code.Once.CCC.FrameSemantics.d_fs'45'numerics_234
                                                 (coe v0))
                                              (coe MAlonzo.Code.Once.LinCore.Compile.Loader.d_bw_8)
                                              (coe
                                                 MAlonzo.Code.Once.LinCore.Image.Universe.d_univ_3444
                                                 (coe
-                                                   MAlonzo.Code.Once.CCC.FrameSemantics.d_fs'45'numerics_230
+                                                   MAlonzo.Code.Once.CCC.FrameSemantics.d_fs'45'numerics_234
                                                    (coe v0))
                                                 (coe
                                                    MAlonzo.Code.Once.LinCore.Compile.Loader.d_bw_8)
@@ -236,7 +236,7 @@ d_decisions_36 v0 v1 v2 v3 v4 v5
                                              (coe
                                                 MAlonzo.Code.Once.LinCore.Image.Universe.du_ncty_6956
                                                 (coe
-                                                   MAlonzo.Code.Once.CCC.FrameSemantics.d_fs'45'numerics_230
+                                                   MAlonzo.Code.Once.CCC.FrameSemantics.d_fs'45'numerics_234
                                                    (coe v0))
                                                 (coe
                                                    MAlonzo.Code.Once.LinCore.Compile.Loader.d_bw_8)
@@ -244,7 +244,7 @@ d_decisions_36 v0 v1 v2 v3 v4 v5
                                                 (coe
                                                    MAlonzo.Code.Once.LinCore.Image.Universe.d_univ_3444
                                                    (coe
-                                                      MAlonzo.Code.Once.CCC.FrameSemantics.d_fs'45'numerics_230
+                                                      MAlonzo.Code.Once.CCC.FrameSemantics.d_fs'45'numerics_234
                                                       (coe v0))
                                                    (coe
                                                       MAlonzo.Code.Once.LinCore.Compile.Loader.d_bw_8)
@@ -261,7 +261,7 @@ d_decisions_36 v0 v1 v2 v3 v4 v5
                                                 (coe
                                                    MAlonzo.Code.Once.LinCore.Image.Universe.d_univ_3444
                                                    (coe
-                                                      MAlonzo.Code.Once.CCC.FrameSemantics.d_fs'45'numerics_230
+                                                      MAlonzo.Code.Once.CCC.FrameSemantics.d_fs'45'numerics_234
                                                       (coe v0))
                                                    (coe
                                                       MAlonzo.Code.Once.LinCore.Compile.Loader.d_bw_8)
@@ -297,7 +297,7 @@ d_decisions_36 v0 v1 v2 v3 v4 v5
                                                    (coe
                                                       MAlonzo.Code.Data.Bool.Base.du_if_then_else__44
                                                       (coe
-                                                         MAlonzo.Code.Once.LinCore.VCode.Passes.NodeDecided.d_nodesOK'63'_1694
+                                                         MAlonzo.Code.Once.LinCore.VCode.Passes.NodeDecided.d_nodesOK'63'_1698
                                                          (coe v0) (coe v1) (coe v2) (coe v3))
                                                       (coe ("yes" :: Data.Text.Text))
                                                       (coe ("no" :: Data.Text.Text)))
@@ -309,7 +309,7 @@ d_decisions_36 v0 v1 v2 v3 v4 v5
                                                          (coe
                                                             MAlonzo.Code.Data.Bool.Base.du_if_then_else__44
                                                             (coe
-                                                               MAlonzo.Code.Once.LinCore.VCode.Passes.NodeDecided.d_lentRec'63'_1696
+                                                               MAlonzo.Code.Once.LinCore.VCode.Passes.NodeDecided.d_lentRec'63'_1700
                                                                (coe v0) (coe v1) (coe v2) (coe v3))
                                                             (coe ("yes" :: Data.Text.Text))
                                                             (coe ("no" :: Data.Text.Text)))
@@ -323,7 +323,7 @@ d_decisions_36 v0 v1 v2 v3 v4 v5
                                                                   (coe
                                                                      MAlonzo.Code.Data.Maybe.Base.du_is'45'just_20
                                                                      (coe
-                                                                        MAlonzo.Code.Once.LinCore.VCode.Passes.OpsKept.d_accC'63'_534
+                                                                        MAlonzo.Code.Once.LinCore.VCode.Passes.OpsKept.d_accC'63'_592
                                                                         (coe v0) (coe v1) (coe v2)
                                                                         (coe v3)))
                                                                   (coe ("yes" :: Data.Text.Text))
@@ -368,7 +368,7 @@ d_atET_48 ::
   MAlonzo.Code.Once.Spec.Type.T_Ty_8 ->
   MAlonzo.Code.Once.Spec.Sub.T__'60''58'__8 ->
   Integer ->
-  MAlonzo.Code.Once.CCC.Machine.SMCore.T_RegOps_876 ->
+  MAlonzo.Code.Once.CCC.Machine.SMCore.T_RegOps_928 ->
   MAlonzo.Code.Agda.Builtin.String.T_String_6
 d_atET_48 v0 v1 v2 v3 v4 v5
   = coe
@@ -378,7 +378,7 @@ d_atET_48 v0 v1 v2 v3 v4 v5
       (coe
          MAlonzo.Code.Once.LinCore.CoreOpt.Pipeline.d_coreDefs_46
          (coe
-            MAlonzo.Code.Once.CCC.FrameSemantics.d_fs'45'numerics_230 (coe v0))
+            MAlonzo.Code.Once.CCC.FrameSemantics.d_fs'45'numerics_234 (coe v0))
          (coe
             MAlonzo.Code.Once.LinCore.Bridge.Program.Build.d_L_1354 (coe v1))
          (coe
@@ -387,7 +387,7 @@ d_atET_48 v0 v1 v2 v3 v4 v5
       (coe
          MAlonzo.Code.Once.LinCore.CoreOpt.Pipeline.d_coreTm_52
          (coe
-            MAlonzo.Code.Once.CCC.FrameSemantics.d_fs'45'numerics_230 (coe v0))
+            MAlonzo.Code.Once.CCC.FrameSemantics.d_fs'45'numerics_234 (coe v0))
          (coe
             MAlonzo.Code.Once.LinCore.Bridge.Program.Build.d_L_1354 (coe v1))
          (coe
@@ -396,7 +396,7 @@ d_atET_48 v0 v1 v2 v3 v4 v5
          (coe
             MAlonzo.Code.Once.LinCore.Bridge.Program.Build.du_mainCore_1724
             (coe
-               MAlonzo.Code.Once.CCC.FrameSemantics.d_fs'45'numerics_230 (coe v0))
+               MAlonzo.Code.Once.CCC.FrameSemantics.d_fs'45'numerics_234 (coe v0))
             (coe
                MAlonzo.Code.Once.LinCore.Bridge.Program.Build.d_rs_1358 (coe v1))
             (coe v2) (coe v3)))
@@ -408,7 +408,7 @@ d_line_60 ::
   MAlonzo.Code.Once.Spec.Type.T_Ty_8 ->
   MAlonzo.Code.Once.Spec.Sub.T__'60''58'__8 ->
   Integer ->
-  MAlonzo.Code.Once.CCC.Machine.SMCore.T_RegOps_876 ->
+  MAlonzo.Code.Once.CCC.Machine.SMCore.T_RegOps_928 ->
   Bool ->
   MAlonzo.Code.Once.CCC.Codegen.AllocExpandClasses.T_Alloc_416 ->
   MAlonzo.Code.Agda.Builtin.String.T_String_6 ->
@@ -437,7 +437,7 @@ d_linesET_78 ::
   MAlonzo.Code.Once.Spec.Type.T_Ty_8 ->
   MAlonzo.Code.Once.Spec.Sub.T__'60''58'__8 ->
   Integer ->
-  MAlonzo.Code.Once.CCC.Machine.SMCore.T_RegOps_876 ->
+  MAlonzo.Code.Once.CCC.Machine.SMCore.T_RegOps_928 ->
   MAlonzo.Code.Agda.Builtin.String.T_String_6
 d_linesET_78 v0 v1 v2 v3 v4 v5
   = coe
@@ -477,7 +477,7 @@ d_decidedText_90 ::
   MAlonzo.Code.Once.Spec.Type.T_Ty_8 ->
   MAlonzo.Code.Once.Spec.Sub.T__'60''58'__8 ->
   Integer ->
-  MAlonzo.Code.Once.CCC.Machine.SMCore.T_RegOps_876 ->
+  MAlonzo.Code.Once.CCC.Machine.SMCore.T_RegOps_928 ->
   MAlonzo.Code.Agda.Builtin.String.T_String_6
 d_decidedText_90 v0 v1 v2 v3 v4 v5
   = coe
@@ -485,7 +485,7 @@ d_decidedText_90 v0 v1 v2 v3 v4 v5
       (coe
          MAlonzo.Code.Once.LinCore.Bridge.Program.Build.d_exprTable_1362
          (coe
-            MAlonzo.Code.Once.CCC.FrameSemantics.d_fs'45'numerics_230 (coe v0))
+            MAlonzo.Code.Once.CCC.FrameSemantics.d_fs'45'numerics_234 (coe v0))
          (coe v1))
       (coe v2) (coe v3) (coe v4) (coe v5)
 -- Once.LinCore.VCode.Passes.Decided.pushIm
@@ -498,7 +498,7 @@ d_pushIm_102 ::
   MAlonzo.Code.Once.Spec.Type.T_Ty_8 ->
   MAlonzo.Code.Once.Spec.Sub.T__'60''58'__8 ->
   MAlonzo.Code.Once.CCC.Codegen.AllocExpandClasses.T_Alloc_416 ->
-  Bool -> [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3700]
+  Bool -> [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3758]
 d_pushIm_102 v0 v1 v2 v3 v4 v5 v6 v7 v8
   = coe
       MAlonzo.Code.Once.CCC.Codegen.RoomChecks.d_room'45'checks_232
@@ -512,7 +512,7 @@ d_pushIm_102 v0 v1 v2 v3 v4 v5 v6 v7 v8
             (coe
                MAlonzo.Code.Once.LinCore.Compile.ImageAndFile.d_imageAtV_200
                (coe
-                  MAlonzo.Code.Once.CCC.FrameSemantics.d_fs'45'numerics_230 (coe v0))
+                  MAlonzo.Code.Once.CCC.FrameSemantics.d_fs'45'numerics_234 (coe v0))
                (coe
                   MAlonzo.Code.Once.LinCore.Compile.ImageAndFile.du_opsAt_52 (coe v8)
                   (coe v7)
@@ -637,15 +637,15 @@ du_flag_156 v0 v1
 d_whyOf_166 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
   Integer ->
-  MAlonzo.Code.Once.CCC.Machine.SMCore.T_RegOps_876 ->
-  [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3700] ->
+  MAlonzo.Code.Once.CCC.Machine.SMCore.T_RegOps_928 ->
+  [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3758] ->
   MAlonzo.Code.Once.LinCore.VCode.Passes.Compiled.T_Compiled_38 ->
   MAlonzo.Code.Agda.Builtin.String.T_String_6
 d_whyOf_166 v0 v1 v2 ~v3 v4 = du_whyOf_166 v0 v1 v2 v4
 du_whyOf_166 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
   Integer ->
-  MAlonzo.Code.Once.CCC.Machine.SMCore.T_RegOps_876 ->
+  MAlonzo.Code.Once.CCC.Machine.SMCore.T_RegOps_928 ->
   MAlonzo.Code.Once.LinCore.VCode.Passes.Compiled.T_Compiled_38 ->
   MAlonzo.Code.Agda.Builtin.String.T_String_6
 du_whyOf_166 v0 v1 v2 v3
@@ -711,8 +711,8 @@ du_whyOf_166 v0 v1 v2 v3
 d_nil_192 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
   Integer ->
-  MAlonzo.Code.Once.CCC.Machine.SMCore.T_RegOps_876 ->
-  [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3700] ->
+  MAlonzo.Code.Once.CCC.Machine.SMCore.T_RegOps_928 ->
+  [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3758] ->
   MAlonzo.Code.Once.LinCore.VCode.Passes.Compiled.T_Compiled_38 ->
   [Integer] -> Bool
 d_nil_192 ~v0 ~v1 ~v2 ~v3 ~v4 v5 = du_nil_192 v5
@@ -726,8 +726,8 @@ du_nil_192 v0
 d_anyN_194 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
   Integer ->
-  MAlonzo.Code.Once.CCC.Machine.SMCore.T_RegOps_876 ->
-  [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3700] ->
+  MAlonzo.Code.Once.CCC.Machine.SMCore.T_RegOps_928 ->
+  [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3758] ->
   MAlonzo.Code.Once.LinCore.VCode.Passes.Compiled.T_Compiled_38 ->
   (Integer -> Bool) -> Integer -> Bool
 d_anyN_194 ~v0 ~v1 ~v2 ~v3 ~v4 v5 v6 = du_anyN_194 v5 v6
@@ -744,8 +744,8 @@ du_anyN_194 v0 v1
 d_namedB_202 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
   Integer ->
-  MAlonzo.Code.Once.CCC.Machine.SMCore.T_RegOps_876 ->
-  [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3700] ->
+  MAlonzo.Code.Once.CCC.Machine.SMCore.T_RegOps_928 ->
+  [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3758] ->
   MAlonzo.Code.Once.LinCore.VCode.Passes.Compiled.T_Compiled_38 ->
   MAlonzo.Code.Once.CCC.Label.T_EntryId_22 -> Bool
 d_namedB_202 ~v0 ~v1 ~v2 ~v3 v4 v5 = du_namedB_202 v4 v5
@@ -769,8 +769,8 @@ du_namedB_202 v0 v1
 d_namedT_204 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
   Integer ->
-  MAlonzo.Code.Once.CCC.Machine.SMCore.T_RegOps_876 ->
-  [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3700] ->
+  MAlonzo.Code.Once.CCC.Machine.SMCore.T_RegOps_928 ->
+  [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3758] ->
   MAlonzo.Code.Once.LinCore.VCode.Passes.Compiled.T_Compiled_38 ->
   MAlonzo.Code.Once.CCC.Label.T_EntryId_22 -> Bool
 d_namedT_204 ~v0 ~v1 ~v2 ~v3 v4 v5 = du_namedT_204 v4 v5
@@ -794,8 +794,8 @@ du_namedT_204 v0 v1
 d_allB_214 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
   Integer ->
-  MAlonzo.Code.Once.CCC.Machine.SMCore.T_RegOps_876 ->
-  [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3700] ->
+  MAlonzo.Code.Once.CCC.Machine.SMCore.T_RegOps_928 ->
+  [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3758] ->
   MAlonzo.Code.Once.LinCore.VCode.Passes.Compiled.T_Compiled_38 ->
   (MAlonzo.Code.Once.LinCore.VCode.Syntax.T_VFun_228 -> Bool) ->
   [MAlonzo.Code.Once.LinCore.VCode.Syntax.T_VFun_228] -> Bool
@@ -815,8 +815,8 @@ du_allB_214 v0 v1
 d_apartB_224 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
   Integer ->
-  MAlonzo.Code.Once.CCC.Machine.SMCore.T_RegOps_876 ->
-  [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3700] ->
+  MAlonzo.Code.Once.CCC.Machine.SMCore.T_RegOps_928 ->
+  [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3758] ->
   MAlonzo.Code.Once.LinCore.VCode.Passes.Compiled.T_Compiled_38 ->
   [MAlonzo.Code.Once.LinCore.VCode.Syntax.T_VFun_228] -> Bool
 d_apartB_224 ~v0 ~v1 ~v2 ~v3 ~v4 v5 = du_apartB_224 v5
@@ -847,8 +847,8 @@ du_apartB_224 v0
 d_vopP_232 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
   Integer ->
-  MAlonzo.Code.Once.CCC.Machine.SMCore.T_RegOps_876 ->
-  [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3700] ->
+  MAlonzo.Code.Once.CCC.Machine.SMCore.T_RegOps_928 ->
+  [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3758] ->
   MAlonzo.Code.Once.LinCore.VCode.Passes.Compiled.T_Compiled_38 ->
   MAlonzo.Code.Once.LinCore.VCode.Syntax.T_VIns_26 -> Bool
 d_vopP_232 ~v0 ~v1 ~v2 ~v3 ~v4 = du_vopP_232
@@ -860,8 +860,8 @@ du_vopP_232
 d_pOK_234 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
   Integer ->
-  MAlonzo.Code.Once.CCC.Machine.SMCore.T_RegOps_876 ->
-  [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3700] ->
+  MAlonzo.Code.Once.CCC.Machine.SMCore.T_RegOps_928 ->
+  [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3758] ->
   MAlonzo.Code.Once.LinCore.VCode.Passes.Compiled.T_Compiled_38 ->
   MAlonzo.Code.Once.CCC.Label.T_EntryId_22 ->
   MAlonzo.Code.Once.LinCore.VCode.Syntax.T_VIns_26 -> Bool
@@ -875,8 +875,8 @@ du_pOK_234
 d_fw_236 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
   Integer ->
-  MAlonzo.Code.Once.CCC.Machine.SMCore.T_RegOps_876 ->
-  [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3700] ->
+  MAlonzo.Code.Once.CCC.Machine.SMCore.T_RegOps_928 ->
+  [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3758] ->
   MAlonzo.Code.Once.LinCore.VCode.Passes.Compiled.T_Compiled_38 ->
   MAlonzo.Code.Once.LinCore.VCode.Syntax.T_VFun_228 ->
   MAlonzo.Code.Agda.Builtin.String.T_String_6
@@ -884,7 +884,7 @@ d_fw_236 v0 v1 v2 ~v3 v4 v5 = du_fw_236 v0 v1 v2 v4 v5
 du_fw_236 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
   Integer ->
-  MAlonzo.Code.Once.CCC.Machine.SMCore.T_RegOps_876 ->
+  MAlonzo.Code.Once.CCC.Machine.SMCore.T_RegOps_928 ->
   MAlonzo.Code.Once.LinCore.VCode.Passes.Compiled.T_Compiled_38 ->
   MAlonzo.Code.Once.LinCore.VCode.Syntax.T_VFun_228 ->
   MAlonzo.Code.Agda.Builtin.String.T_String_6
@@ -896,7 +896,7 @@ du_fw_236 v0 v1 v2 v3 v4
          (coe
             MAlonzo.Code.Once.LinCore.VCode.Check.Soundness.du_validF_2168
             (coe
-               MAlonzo.Code.Once.CCC.FrameSemantics.d_fs'45'numerics_230 (coe v0))
+               MAlonzo.Code.Once.CCC.FrameSemantics.d_fs'45'numerics_234 (coe v0))
             (coe v1) (coe v2)
             (coe
                MAlonzo.Code.Once.LinCore.VCode.Passes.Compiled.d_H_66 (coe v3))
@@ -925,7 +925,7 @@ du_fw_236 v0 v1 v2 v3 v4
                (coe
                   MAlonzo.Code.Once.LinCore.VCode.Check.Program.du_cvP_492
                   (coe
-                     MAlonzo.Code.Once.CCC.FrameSemantics.d_fs'45'numerics_230 (coe v0))
+                     MAlonzo.Code.Once.CCC.FrameSemantics.d_fs'45'numerics_234 (coe v0))
                   (coe MAlonzo.Code.Once.LinCore.Compile.Loader.d_ldConst_12)
                   (coe v1) (coe v2)
                   (coe
@@ -962,7 +962,7 @@ du_fw_236 v0 v1 v2 v3 v4
                                  (coe
                                     MAlonzo.Code.Once.LinCore.VCode.Compile.Emit.d_bareAt_3070
                                     (coe
-                                       MAlonzo.Code.Once.CCC.FrameSemantics.d_fs'45'numerics_230
+                                       MAlonzo.Code.Once.CCC.FrameSemantics.d_fs'45'numerics_234
                                        (coe v0))
                                     (coe MAlonzo.Code.Once.LinCore.Compile.Loader.d_ldConst_12)
                                     (coe v1) (coe v2)
@@ -996,8 +996,8 @@ du_fw_236 v0 v1 v2 v3 v4
 d_funs_240 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
   Integer ->
-  MAlonzo.Code.Once.CCC.Machine.SMCore.T_RegOps_876 ->
-  [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3700] ->
+  MAlonzo.Code.Once.CCC.Machine.SMCore.T_RegOps_928 ->
+  [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3758] ->
   MAlonzo.Code.Once.LinCore.VCode.Passes.Compiled.T_Compiled_38 ->
   Integer ->
   [MAlonzo.Code.Once.LinCore.VCode.Syntax.T_VFun_228] ->
@@ -1006,7 +1006,7 @@ d_funs_240 v0 v1 v2 ~v3 v4 v5 v6 = du_funs_240 v0 v1 v2 v4 v5 v6
 du_funs_240 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
   Integer ->
-  MAlonzo.Code.Once.CCC.Machine.SMCore.T_RegOps_876 ->
+  MAlonzo.Code.Once.CCC.Machine.SMCore.T_RegOps_928 ->
   MAlonzo.Code.Once.LinCore.VCode.Passes.Compiled.T_Compiled_38 ->
   Integer ->
   [MAlonzo.Code.Once.LinCore.VCode.Syntax.T_VFun_228] ->
@@ -1063,15 +1063,15 @@ du_funs_240 v0 v1 v2 v3 v4 v5
 d_prog_250 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
   Integer ->
-  MAlonzo.Code.Once.CCC.Machine.SMCore.T_RegOps_876 ->
-  [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3700] ->
+  MAlonzo.Code.Once.CCC.Machine.SMCore.T_RegOps_928 ->
+  [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3758] ->
   MAlonzo.Code.Once.LinCore.VCode.Passes.Compiled.T_Compiled_38 ->
   MAlonzo.Code.Agda.Builtin.String.T_String_6
 d_prog_250 v0 v1 v2 ~v3 v4 = du_prog_250 v0 v1 v2 v4
 du_prog_250 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
   Integer ->
-  MAlonzo.Code.Once.CCC.Machine.SMCore.T_RegOps_876 ->
+  MAlonzo.Code.Once.CCC.Machine.SMCore.T_RegOps_928 ->
   MAlonzo.Code.Once.LinCore.VCode.Passes.Compiled.T_Compiled_38 ->
   MAlonzo.Code.Agda.Builtin.String.T_String_6
 du_prog_250 v0 v1 v2 v3
@@ -1134,7 +1134,7 @@ du_prog_250 v0 v1 v2 v3
                         (coe
                            MAlonzo.Code.Once.LinCore.VCode.Compile.Emit.d_progC_3158
                            (coe
-                              MAlonzo.Code.Once.CCC.FrameSemantics.d_fs'45'numerics_230 (coe v0))
+                              MAlonzo.Code.Once.CCC.FrameSemantics.d_fs'45'numerics_234 (coe v0))
                            (coe MAlonzo.Code.Once.LinCore.Compile.Loader.d_ldConst_12)
                            (coe v1) (coe v2)
                            (coe
@@ -1155,7 +1155,7 @@ d_pushWhyText_262 ::
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_Defs_2570 ->
   MAlonzo.Code.Once.LinCore.Core.Syntax.T_Tm_818 ->
   Integer ->
-  MAlonzo.Code.Once.CCC.Machine.SMCore.T_RegOps_876 ->
+  MAlonzo.Code.Once.CCC.Machine.SMCore.T_RegOps_928 ->
   MAlonzo.Code.Agda.Builtin.String.T_String_6
 d_pushWhyText_262 v0 v1 v2 v3 v4 v5
   = coe

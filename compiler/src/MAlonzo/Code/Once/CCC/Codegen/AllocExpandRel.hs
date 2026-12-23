@@ -37,7 +37,7 @@ d_FlatState_12 a0 = ()
 -- Once.CCC.Codegen.AllocExpandRel._.FlatState.falloc
 d_falloc_18 ::
   MAlonzo.Code.Once.CCC.Machine.Flat.T_FlatState_120 ->
-  MAlonzo.Code.Once.CCC.Machine.SMCore.T_AllocState_1432
+  MAlonzo.Code.Once.CCC.Machine.SMCore.T_AllocState_1484
 d_falloc_18 v0
   = coe MAlonzo.Code.Once.CCC.Machine.Flat.d_falloc_136 (coe v0)
 -- Once.CCC.Codegen.AllocExpandRel._.FlatState.fclosure
@@ -54,7 +54,7 @@ d_flink_22 v0
 -- Once.CCC.Codegen.AllocExpandRel._.FlatState.floc
 d_floc_24 ::
   MAlonzo.Code.Once.CCC.Machine.Flat.T_FlatState_120 ->
-  MAlonzo.Code.Once.CCC.Machine.SMCore.T_LocState_1046
+  MAlonzo.Code.Once.CCC.Machine.SMCore.T_LocState_1098
 d_floc_24 v0
   = coe MAlonzo.Code.Once.CCC.Machine.Flat.d_floc_134 (coe v0)
 -- Once.CCC.Codegen.AllocExpandRel._.FlatState.fpc
@@ -72,13 +72,13 @@ d_off_32 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6 ->
   MAlonzo.Code.Once.CCC.Codegen.AllocExpand.T_Classes_8 ->
   Integer ->
-  [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3700] ->
+  [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3758] ->
   Integer -> Integer
 d_off_32 ~v0 = du_off_32
 du_off_32 ::
   MAlonzo.Code.Once.CCC.Codegen.AllocExpand.T_Classes_8 ->
   Integer ->
-  [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3700] ->
+  [MAlonzo.Code.Once.CCC.Machine.SMCore.T_AbstractInstr_3758] ->
   Integer -> Integer
 du_off_32
   = coe MAlonzo.Code.Once.CCC.Codegen.AllocExpandPc.du_off_44
@@ -166,7 +166,7 @@ d_l'45'stack_132 ::
 d_l'45'stack_132 = erased
 -- Once.CCC.Codegen.AllocExpandRel.Live
 d_Live_142 ::
-  MAlonzo.Code.Once.CCC.Machine.SMCore.T_AllocState_1432 ->
+  MAlonzo.Code.Once.CCC.Machine.SMCore.T_AllocState_1484 ->
   Integer -> ()
 d_Live_142 = erased
 -- Once.CCC.Codegen.AllocExpandRel.Chain

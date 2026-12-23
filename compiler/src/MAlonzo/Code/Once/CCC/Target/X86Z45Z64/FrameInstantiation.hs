@@ -878,7 +878,7 @@ d_x86'45'64'45'frame'45'semantics_396 ::
   MAlonzo.Code.Once.CCC.FrameSemantics.T_FrameSemantics_6
 d_x86'45'64'45'frame'45'semantics_396 v0 v1
   = coe
-      MAlonzo.Code.Once.CCC.FrameSemantics.C_constructor_224
+      MAlonzo.Code.Once.CCC.FrameSemantics.C_constructor_228
       d__x86'45''8799'F__16 d_x86'45'frame'45'base_74
       d_x86'45'slot'45'addr_78 d_x86'45'shift'45'frame_354
       MAlonzo.Code.Once.CCC.Target.X86Z45Z64.StackGrowth.d_word'45'size_10
@@ -907,6 +907,7 @@ d_x86'45'64'45'frame'45'semantics_396 v0 v1
            MAlonzo.Code.Once.Arith.Machine.TwoAddr.du_killsL_590
            (coe MAlonzo.Code.Once.CCC.Target.X86Z45Z64.RegSigop.d_arch_106) v4
            v5)
+      (coe MAlonzo.Code.Agda.Builtin.Bool.C_true_10)
       (coe MAlonzo.Code.Agda.Builtin.Bool.C_true_10)
       MAlonzo.Code.Once.Spec.Float.Dyadic.d_binary64_52 v0 v1
       (\ v2 v3 v4 v5 v6 -> coe du_x86'45''8826''45'trans_142 v3 v4 v5 v6)
