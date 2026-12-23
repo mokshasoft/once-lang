@@ -1818,20 +1818,26 @@ module Lowering (U : Univ)
       where
         lk : ℕ
         lk = if inpl then bodyL else linkL
-        -- (in place, the end stands right after the body, which falls into it: the round's test one branch back,
-        -- bench/cata/hand/list-map.s)
-        out : ℕ
-        out = if inpl then test2L else endL
         mk : List (VIns ℕ) × ℕ → VFun ℕ
-        mk (is , fr) = fun j ps fr
+        mk (is , fr) = if inpl then inPlaceF is fr else fun j ps fr
           ( when chain (vmov x₀ x ∷ []) (jmp firstL [])
           ∷ ret [] ∷ ret []
           ∷ firstC (jmp bodyL [])
-          ∷ when chain (vmov z x ∷ []) (seqI is (brt x out [] lk []))
-          ∷ (if inpl then ret (r ∷ []) else ret [])
+          ∷ when chain (vmov z x ∷ []) (seqI is (brt x endL [] lk []))
+          ∷ ret []
           ∷ linkC (jmp bodyL [])
           ∷ ret []
           ∷ ends (Data.Bool.not inpl))
+          where
+            -- ★ in place (bench/cata/hand/list-map.s): 0 the first cell kept, falling into 1 the round, whose test is one
+            -- branch back, falling into 2 the end; 3 nil. Every way out returns the one word.
+            inPlaceF : List (VIns ℕ) → ℕ → VFun ℕ
+            inPlaceF is fr = mkFun (e-fn (nameOf j)) ps
+              (brt x 3 [] 0 [] , st fr (Data.List.map (vblock [])
+                 ( (vmov r x ⨾ jmp 1 [])
+                 ∷ seqI is (brt x 2 [] 1 [])
+                 ∷ ret (r ∷ [])
+                 ∷ ret (x ∷ []) ∷ [])))
 
     -- ★ C12 (bench/cata/hand/list-mapb.s): an element's work that asks tests. Each side ends in the step itself, so a
     -- round takes one jump back and no join; the sides' blocks stand after the others, from `lab` on. In place, a side
