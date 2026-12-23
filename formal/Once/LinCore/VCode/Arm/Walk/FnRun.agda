@@ -52,7 +52,7 @@ open import Once.LinCore.VCode.Compile.Lower fmt bw using (module Lowering; cell
 open import Once.LinCore.VCode.Arm.Walk.Step fmt ans bw using (WalkOut)
 open import Once.LinCore.VCode.Arm.Walk.Read fmt using (ListRead; module ListRead; accum-read; bind-eq)
 open import Once.LinCore.VCode.Arm.Recursion.CoreRun fmt ans bw using (σS)
-open import Once.LinCore.VCode.Arm.Walk.CoreRun fmt ans bw using (stepSyms; WalkR; wr-nil; wr-cons; module Induction; module InductionB)
+open import Once.LinCore.VCode.Arm.Walk.CoreRun fmt ans bw using (stepSyms; WalkR; wr-nil; wr-cons; module Induction; module InductionB; Mt-mono; σA-word; wordy-avoid)
 open import Once.LinCore.VCode.Arm.Monoid.ImageRun fmt ans bw using (elems)
 open import Once.LinCore.VCode.Arm.Monoid.Segment fmt ans bw using (IL; ids)
 import Once.LinCore.VCode.Arm.Monoid.Segment
@@ -90,14 +90,14 @@ module FN {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
             {alg : Tm Γ′ E (LF∙ (LIST b₁) (Fn many g (Bt b) (Bt b))) (Fn many g (Bt b) (Bt b))}
         → ListRead ds′ alg → ∀ e v a n → WalkOut ds′ pa owns alg e v a n
   orunF {ds′ = ds′} {pa = pa} {alg = alg} R e v (mbase h) n =
-    Induction.SiteOut.wo (Induction.siteRun ds′ pa alg nilA nilL nilO consA consL consO wy e v h n)
+    Induction.SiteOut.wo (Induction.siteRun ds′ pa alg nilA nilL nilO consA consL consO (wordy-avoid bx wy) tt e v (mbase h) n)
     where open ListRead R
 
   -- the core's walk, the machine's
-  ww-of : ∀ {bx b₁ b} {xs : List ⟦ b₁ ⟧b} {h w : ⟦ b ⟧b} → WalkR bx {b₁} {b} xs h w
+  ww-of : ∀ {bx b₁ b} {xs : List ⟦ b₁ ⟧b} {h w : ⟦ b ⟧b} → WalkR bx {b₁} {Bt b} xs h w
         → WalkW (λ x h h′ → Mt (σS (stepSyms x h)) bx (Bt b) (mbase h′)) xs h w
   ww-of wr-nil        = ww-nil
-  ww-of (wr-cons s r) = ww-cons s (ww-of r)
+  ww-of (wr-cons {x = x} {a = h} {v′ = mbase z} s r) = ww-cons (Mt-mono (λ {k} {A} {v} → σA-word x h {k} {A} {v}) s) (ww-of r)
 
   heads-elems : ∀ {b} (v : MV (IL b)) → heads v ≡ map wordOf (elems v)
   heads-elems (mmu i (minl mone))                = refl
@@ -130,7 +130,7 @@ module FN {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
         open ListRead R
         xN = wsz E
         open Code {b₁} {b} true xN bx
-        SO = Induction.siteRun ds′ pa alg nilA nilL nilO consA consL consO wy e vl h n
+        SO = Induction.siteRun ds′ pa alg nilA nilL nilO consA consL consO (wordy-avoid bx wy) tt e vl (mbase h) n
         module SW = Once.LinCore.VCode.Arm.Walk.StepRun.SR fmt ans bw {FS} U ncty wordOf ldConst fr Pv
         stepCode = SW.Word.stepC lok (λ {s} {x} {y₀} → oV {s} {x} {y₀}) (nameA (idx p)) (wCL b₁) (cong (λ w → cellOff w 0) w2) 0 [] [] xN AW.flds AW.acc (suc AW.acc) (2 + AW.acc) c
                      {b₁} {b} bx AW.envW is v c′ ls eqC pl en0 en2 bel ls0 in0
@@ -178,7 +178,7 @@ module FN {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
             {alg : Tm Γ′ (LF∙ (LIST b₁) (μt (LIST b₁)) ⊗t E) (LF∙ (shapeF (LIST b₁)) (Fn many g (Bt b) (Bt b))) (Fn many g (Bt b) (Bt b))}
         → ListRead ds′ alg → ∀ ev v a n → WalkOut ds′ pa (borrows p) alg ev v a n
   orunB {ds′ = ds′} {pa = pa} {p = p} {alg = alg} R (mpair vl e) mone (mbase h) n =
-    InductionB.SiteOutB.wo (InductionB.siteRunB ds′ pa {p} alg nilA nilL nilO consA consL consO wy e vl h n)
+    InductionB.SiteOutB.wo (InductionB.siteRunB ds′ pa {p} alg nilA nilL nilO consA consL consO (wordy-avoid bx wy) tt e vl (mbase h) n)
     where open ListRead R
 
   -- ★★ THE LENT WALK'S RUN at its name
@@ -199,7 +199,7 @@ module FN {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
         open ListRead R
         xN = wsz E
         open Code {b₁} {b} false xN bx
-        SO = InductionB.siteRunB ds′ pa {p} alg nilA nilL nilO consA consL consO wy e vl h n
+        SO = InductionB.siteRunB ds′ pa {p} alg nilA nilL nilO consA consL consO (wordy-avoid bx wy) tt e vl (mbase h) n
         pt : suc xN ≡ xN + 1
         pt = sym (Data.Nat.Properties.+-comm xN 1)
         pm : 2 + xN ≡ xN + 2

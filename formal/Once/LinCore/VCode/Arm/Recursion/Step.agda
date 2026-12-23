@@ -121,8 +121,39 @@ module RS {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
     θ-subst refl W = refl
 
   -- ★★ A STRETCH OF CODE AS ONE STEP, from any code `c₀` to a code `k` after it (`clen k < clen c₀`) whose path the
-  -- image takes (the core's run's, simulated) and the machine's run to its value: a fold's call (`rec-step`), an
-  -- accumulator site (`Arm.Walk.Step`)
+  -- image takes (the core's run's, simulated) and the machine's run to its value, at a placement of its own (an
+  -- allocation extends it, plan 0.159 arm 4): injective at the end's holds (`IJ`)
+  rec-stepG : ∀ {E′ I Es S U′ A} {c₀ : Codeᴵ (E′ ∷ Es ∣ I ∷ S) U′}
+                {k : Codeᴵ (E′ ∷ Es ∣ A ∷ S) U′} {r : Ret U′ T₀}
+                {es : Slots (E′ ∷ Es)} {v : MV I} {os : Stk S} {n σ}
+                {sh′ U″} {c′ : Codeᴵ sh′ U″} {r′ : Ret U″ T₀} {m′ n′ t}
+            → CIn c₀ → (k ≡ halted → ⊥) → clen k Data.Nat.< clen c₀
+            → StepI c₀ r (es ∥ v ∷ˢ os) n t c′ r′ m′ n′
+            → ∀ (x : MV A) n₁
+            → ∀ {mt} → (ps : StepsI c₀ r (es ∥ v ∷ˢ os) n mt k r (es ∥ x ∷ˢ os) n₁) → ios mt ≡ [] → loops ps ≡ 0
+            → (Σ ℕ λ N → Σ VState λ σ′ → stepsS Pv N σ ≡ σ′
+                   × Σ (VRelated k r (es ∥ x ∷ˢ os) n₁ σ′) (λ W → ∀ {h″} → InvH (es ∥ (x ∷ˢ os)) r n₁ h″ → Inj (VRelated.v-θ W) h″)
+                   × LocState.ev-log (Mem.loc (VState.vmem σ′)) ≡ LocState.ev-log (Mem.loc (VState.vmem σ))
+                   × FrameKeep σ σ′
+                   × Tr N σ)
+            → RecStep k r es os c′ r′ m′ n′ t σ
+  rec-stepG {k = k} {r = r} {es = es} {v = v} {os = os} {σ = σ} C nh lt st x n₁ ps nio lz L =
+    case uncons ps lt of λ where
+      (uc st₀ rest refl lps) →
+        case ahead-step U C st₀ rest nio nh st of λ where
+          (rest′ , el , e₂ , et) →
+            case L of λ where
+              (N , σ′ , STEPS , (REL , IJ) , LOG , KP , T) → record
+                { N = N ; x = x ; n″ = n₁
+                ; rest = rest′ ; nio = e₂ ; iot = et
+                ; zl = trans el (Data.Nat.Properties.m+n≡0⇒n≡0 _ (trans (sym lps) lz))
+                ; base = subst (VRelated k r (es ∥ x ∷ˢ os) n₁) (sym STEPS) REL
+                ; keep = keep-by {σ = σ} STEPS KP
+                ; tr = T
+                ; log = subst (λ σ₁ → LocState.ev-log (Mem.loc (VState.vmem σ₁)) ≡ LocState.ev-log (Mem.loc (VState.vmem σ))) (sym STEPS) LOG
+                ; inj′ = λ {h″} inv″ → subst (λ θ → Inj θ h″) (sym (θ-subst (sym STEPS) REL)) (IJ inv″) }
+
+  -- …at the placement kept, to a value holding no cell: the end's holds fewer (`held-drop`)
   rec-stepK : ∀ {E′ I Es S U′ A} {c₀ : Codeᴵ (E′ ∷ Es ∣ I ∷ S) U′}
                 {k : Codeᴵ (E′ ∷ Es ∣ A ∷ S) U′} {r : Ret U′ T₀}
                 {es : Slots (E′ ∷ Es)} {v : MV I} {os : Stk S} {n σ h}
@@ -139,22 +170,13 @@ module RS {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
                    × FrameKeep σ σ′
                    × Tr N σ)
             → RecStep k r es os c′ r′ m′ n′ t σ
-  rec-stepK {k = k} {r = r} {es = es} {v = v} {os = os} {σ = σ} V inv inj C nh lt st x n₁ c0 ps nio lz L =
-    case uncons ps lt of λ where
-      (uc st₀ rest refl lps) →
-        case ahead-step U C st₀ rest nio nh st of λ where
-          (rest′ , el , e₂ , et) →
-            case L of λ where
-              (N , σ′ , STEPS , (REL , TH) , LOG , KP , T) → record
-                { N = N ; x = x ; n″ = n₁
-                ; rest = rest′ ; nio = e₂ ; iot = et
-                ; zl = trans el (Data.Nat.Properties.m+n≡0⇒n≡0 _ (trans (sym lps) lz))
-                ; base = subst (VRelated k r (es ∥ x ∷ˢ os) n₁) (sym STEPS) REL
-                ; keep = keep-by {σ = σ} STEPS KP
-                ; tr = T
-                ; log = subst (λ σ₁ → LocState.ev-log (Mem.loc (VState.vmem σ₁)) ≡ LocState.ev-log (Mem.loc (VState.vmem σ))) (sym STEPS) LOG
-                ; inj′ = λ {h″} inv″ → subst (λ θ → Inj θ h″) (sym (trans (θ-subst (sym STEPS) REL) TH))
-                                         (inj-less inj (held-drop es v x os r c0 inv inv″)) }
+  rec-stepK {r = r} {es = es} {v = v} {os = os} V inv inj C nh lt st x n₁ c0 ps nio lz L =
+    case L of λ where
+      (N , σ′ , STEPS , (REL , TH) , LOG , KP , T) →
+        rec-stepG C nh lt st x n₁ ps nio lz
+          (N , σ′ , STEPS
+          , (REL , λ {h″} inv″ → subst (λ θ → Inj θ h″) (sym TH) (inj-less inj (held-drop es v x os r c0 inv inv″)))
+          , LOG , KP , T)
 
   -- ★★ …a fold's call, owned or lent: the image's path the core's run's (`simI`)
   rec-step : ∀ {Γ′} {ds′ : Defs Γ′} {F E E′ I Es S U′ A} {pa : SrcPath} {w : Hold F E E′ I} {alg : Tm Γ′ (algE w) (LF∙ (algF w) A) A}

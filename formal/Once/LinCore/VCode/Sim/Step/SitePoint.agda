@@ -35,7 +35,7 @@ module Once.LinCore.VCode.Sim.Step.SitePoint
   (bw : Base → ℕ)
   where
 
-open import Once.LinCore.Core.Syntax fmt using (One; Defs; LTm; Bt; LTy; _⊕t_; Fn; many)
+open import Once.LinCore.Core.Syntax fmt using (One; Defs; LTm; Bt; LTy; _⊕t_; Fn; many; μt)
 open import Once.LinCore.Image.Machine fmt bw
 open import Once.LinCore.Image.Run fmt ans bw using (Ret)
 open import Once.LinCore.Image.Configurations fmt bw using (_∣_; _∥_; Slots; Stk; _∷ˢ_; see)
@@ -53,6 +53,7 @@ import Once.LinCore.VCode.Sim.Relation
 import Once.LinCore.VCode.Sim.Names
 import Once.LinCore.VCode.Sim.FreeKeepsWords
 import Once.LinCore.VCode.Sim.FreeKeepsReturnStack
+import Once.LinCore.VCode.Sim.AllocKeepsWords
 import Once.LinCore.VCode.Sim.Step.CallPoint
 
 module SS {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
@@ -70,9 +71,17 @@ module SS {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   open Once.LinCore.VCode.Sim.Names.V fmt ans bw {FS} U wordOf ldConst using (ValN; CfgN; BelowA; envN-sets; stkN-sets; envN-see; belowA-up)
   open Once.LinCore.VCode.Sim.FreeKeepsWords.F fmt ans bw {FS} U wordOf using (Frm)
   open Once.LinCore.VCode.Sim.FreeKeepsWords.N fmt ans bw {FS} U wordOf ldConst using (OffE; OffS; envN-frame; stkN-frame)
-  open Once.LinCore.VCode.Sim.FreeKeepsReturnStack.K fmt ans bw {FS} ds f ldConst fr wordOf using (OffR; kr-frame)
+  open Once.LinCore.VCode.Sim.FreeKeepsReturnStack.K fmt ans bw {FS} ds f ldConst fr wordOf using (OffR; kr-frame; AllR)
+  open Once.LinCore.VCode.Sim.FreeKeepsWords.N fmt ans bw {FS} U wordOf ldConst using (AllE; AllS)
+  open Once.LinCore.VCode.Sim.AllocKeepsWords.F fmt ans bw {FS} U wordOf using (Grow; Agree)
+  open Once.LinCore.VCode.Sim.AllocKeepsWords.K fmt ans bw {FS} ds f ldConst fr wordOf using (envN-grow; stkN-grow; kr-grow)
 
   open Once.LinCore.VCode.Sim.Step.CallPoint.SC fmt ans bw {FS} ds f ldConst fr wordOf using (OneW; ow-int; ow-bool)
+
+  -- a site's result of one word: `OneW`'s, or a node's (plan 0.159 arm 4: a list accumulator, its cell's pointer)
+  data SiteW : LTy → Set where
+    sw-one : ∀ {R} → OneW R → SiteW R
+    sw-mu  : ∀ {F} → SiteW (μt F)
 
   -- ★ a related site point, the caller's side
   record AtSite {E Es S U′ X g B R} (κ : Key (bsig (just E) X (Fn many g B R))) (k : Codeᴵ (E ∷ Es ∣ R ∷ S) U′) (r : Ret U′ T₀)
@@ -91,10 +100,21 @@ module SS {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
             → VRelated k r (es ∥ x ∷ˢ os) n′
                 (vstate (VState.frame σ) (VState.blocks σ) cK (set (VState.env σ) c w) m′ (VState.stack σ))
       after-θ : ∀ (x : MV R) w (vv : ∀ {R} → VV R x (w ∷ [])) (m′ : Mem) {L} n′ fm oe os′ or hm′ → VRelated.v-θ (after x w vv m′ {L} n′ fm oe os′ or hm′) ≡ θ
+      -- ★ (plan 0.159 arm 4) a value of cells: its words at a new placement θ′, which puts every held id where θ did,
+      -- the allocator grown (`Grow`), then the heap written off the held values (`Frm`)
+      afterL : ∀ (θ′ : Id → ℕ) {al₁} → Grow (Mem.alloc (VState.vmem σ)) al₁
+             → AllE (Agree θ θ′) es → AllS (Agree θ θ′) os → AllR (Agree θ θ′) r
+             → ∀ (x : MV R) (w : W) (m′ : Mem) {L} n′
+             → VV (θ′ , LocState.heapMem (Mem.loc m′) , Mem.alloc m′) x (w ∷ [])
+             → Frm (heapOf σ) (LocState.heapMem (Mem.loc m′)) al₁ (Mem.alloc m′) L
+             → OffE θ′ L es → OffS θ′ L os → OffR θ′ L r → LocState.halted (Mem.loc m′) ≡ false
+             → VRelated k r (es ∥ x ∷ˢ os) n′
+                 (vstate (VState.frame σ) (VState.blocks σ) cK (set (VState.env σ) c w) m′ (VState.stack σ))
+      afterL-θ : ∀ θ′ {al₁} gr ae as ar x w m′ {L} n′ vv fm oe os′ or hm′ → VRelated.v-θ (afterL θ′ {al₁} gr ae as ar x w m′ {L} n′ vv fm oe os′ or hm′) ≡ θ′
 
   at-site : ∀ {E Es S U′ X g B R} {κ : Key (bsig (just E) X (Fn many g B R))} {k : Codeᴵ (E ∷ Es ∣ R ∷ S) U′} {r : Ret U′ T₀}
               {es : Slots (E ∷ Es)} {v : MV X} {a : MV B} {os : Stk S} {n σ}
-          → OneW R → Data.Maybe.Base.is-just (accFn₀ κ) ≡ true
+          → SiteW R → Data.Maybe.Base.is-just (accFn₀ κ) ≡ true
           → (V : VRelated (unpair ⨾ call κ ⨾ pair ⨾ oncify ⨾ icall ⨾ k) r (es ∥ mpair v a ∷ˢ os) n σ) → AtSite κ k r es v a os σ (VRelated.v-θ V)
   at-site {E = E} {Es = Es} {X = X} {B = B} {R = R} {κ = κ} {k = k} {es = es} {os = os} {σ = σ} ow ej
     V@record { v-θ = θ ; v-pt = vp-low {F} ρ L@(vlow ((nE ∷ nEs) ∥ₙ (nV ∷ nOs)) (e₀ , (ei , ec)) kk kg σL fi)
@@ -108,8 +128,8 @@ module SS {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
       up : c₀ ≤ suc c₀
       up = Data.Nat.Properties.n≤1+n c₀
       -- the key's entry, as a value: the site's code its call
-      atJ : OneW R → ∀ m → accFn (idx ei) κ ≡ m → Data.Maybe.Base.is-just m ≡ true → AtSite κ k _ es _ _ os σ θ
-      atJ ow-int (just g₀) eq _ =
+      atJ : SiteW R → ∀ m → accFn (idx ei) κ ≡ m → Data.Maybe.Base.is-just m ≡ true → AtSite κ k _ es _ _ os σ θ
+      atJ (sw-one ow-int) (just g₀) eq _ =
         record
           { κ∈ = ei ; aE = nE ; aV = nV ; c = c₀ ; cK = codeOf F (Next.L′ Nx)
           ; at-code = trans hc′ (Next.at Nx)
@@ -127,12 +147,25 @@ module SS {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
                          , (freshV-below 1 c₀ , belowA-up {c = c₀} nOs bOs up) )
               ; v-kr   = subst (λ κ′ → KR _ _ κ′ _ _) (sym (Next.kk Nx)) (kr-frame fm or kr)
               ; v-run  = hm′ }
-          ; after-θ = λ x w vv m′ {L} n′ fm oe os′ or hm′ → refl }
+          ; after-θ = λ x w vv m′ {L} n′ fm oe os′ or hm′ → refl
+          ; afterL = λ θ′ gr ae as ar x w m′ {L} n′ vv fm oe os′ or hm′ → record
+              { v-θ    = θ′
+              ; v-pt   = vp-low ρ (Next.L′ Nx)
+              ; v-here = refl , hb , hf
+                       , ( envN-sets c₀ (c₀ ∷ []) (w ∷ []) (nE ∷ nEs) es ((bE , bEs)) (freshV-ge 1 c₀)
+                             (envN-frame fm (nE ∷ nEs) es oe (envN-grow gr (nE ∷ nEs) es ae pe))
+                         , ( (w ∷ [] , gets-sets-fresh (VState.env σ) 1 c₀ (w ∷ []) refl , vv)
+                           , stkN-sets c₀ (c₀ ∷ []) (w ∷ []) nOs os bOs (freshV-ge 1 c₀) (stkN-frame fm nOs os os′ (stkN-grow gr nOs os as pOs)) ) )
+                       , ( belowA-up {c = c₀} {Ts = E ∷ Es} (nE ∷ nEs) (bE , bEs) up
+                         , (freshV-below 1 c₀ , belowA-up {c = c₀} nOs bOs up) )
+              ; v-kr   = subst (λ κ′ → KR _ _ κ′ _ _) (sym (Next.kk Nx)) (kr-frame fm or (kr-grow gr ar kr))
+              ; v-run  = hm′ }
+          ; afterL-θ = λ θ′ gr ae as ar x w m′ {L} n′ vv fm oe os′ or hm′ → refl }
         where
           hc′ : VState.code σ ≡ proj₁ (siteK nm nE (idx ei) k ecc kk σL (just g₀) dflt)
           hc′ = trans hc (cong (λ q → proj₁ (siteK nm nE (idx ei) k ecc kk σL q dflt)) eq)
           Nx = siteNext F nm nE (idx ei) ecc kg σL (just g₀) dflt refl (subst (λ q → Fin σL (proj₂ (siteK nm nE (idx ei) k ecc kk σL q dflt)) F) eq fi)
-      atJ ow-bool (just g₀) eq _ =
+      atJ (sw-one ow-bool) (just g₀) eq _ =
         record
           { κ∈ = ei ; aE = nE ; aV = nV ; c = c₀ ; cK = codeOf F (Next.L′ Nx)
           ; at-code = trans hc′ (Next.at Nx)
@@ -150,7 +183,56 @@ module SS {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
                          , (freshV-below 1 c₀ , belowA-up {c = c₀} nOs bOs up) )
               ; v-kr   = subst (λ κ′ → KR _ _ κ′ _ _) (sym (Next.kk Nx)) (kr-frame fm or kr)
               ; v-run  = hm′ }
-          ; after-θ = λ x w vv m′ {L} n′ fm oe os′ or hm′ → refl }
+          ; after-θ = λ x w vv m′ {L} n′ fm oe os′ or hm′ → refl
+          ; afterL = λ θ′ gr ae as ar x w m′ {L} n′ vv fm oe os′ or hm′ → record
+              { v-θ    = θ′
+              ; v-pt   = vp-low ρ (Next.L′ Nx)
+              ; v-here = refl , hb , hf
+                       , ( envN-sets c₀ (c₀ ∷ []) (w ∷ []) (nE ∷ nEs) es ((bE , bEs)) (freshV-ge 1 c₀)
+                             (envN-frame fm (nE ∷ nEs) es oe (envN-grow gr (nE ∷ nEs) es ae pe))
+                         , ( (w ∷ [] , gets-sets-fresh (VState.env σ) 1 c₀ (w ∷ []) refl , vv)
+                           , stkN-sets c₀ (c₀ ∷ []) (w ∷ []) nOs os bOs (freshV-ge 1 c₀) (stkN-frame fm nOs os os′ (stkN-grow gr nOs os as pOs)) ) )
+                       , ( belowA-up {c = c₀} {Ts = E ∷ Es} (nE ∷ nEs) (bE , bEs) up
+                         , (freshV-below 1 c₀ , belowA-up {c = c₀} nOs bOs up) )
+              ; v-kr   = subst (λ κ′ → KR _ _ κ′ _ _) (sym (Next.kk Nx)) (kr-frame fm or (kr-grow gr ar kr))
+              ; v-run  = hm′ }
+          ; afterL-θ = λ θ′ gr ae as ar x w m′ {L} n′ vv fm oe os′ or hm′ → refl }
+        where
+          hc′ : VState.code σ ≡ proj₁ (siteK nm nE (idx ei) k ecc kk σL (just g₀) dflt)
+          hc′ = trans hc (cong (λ q → proj₁ (siteK nm nE (idx ei) k ecc kk σL q dflt)) eq)
+          Nx = siteNext F nm nE (idx ei) ecc kg σL (just g₀) dflt refl (subst (λ q → Fin σL (proj₂ (siteK nm nE (idx ei) k ecc kk σL q dflt)) F) eq fi)
+      atJ sw-mu (just g₀) eq _ =
+        record
+          { κ∈ = ei ; aE = nE ; aV = nV ; c = c₀ ; cK = codeOf F (Next.L′ Nx)
+          ; at-code = trans hc′ (Next.at Nx)
+          ; argE = envN-see nE nEs es pe
+          ; argV = pV
+          ; after = λ x w vv m′ {L} n′ fm oe os′ or hm′ → record
+              { v-θ    = θ
+              ; v-pt   = vp-low ρ (Next.L′ Nx)
+              ; v-here = refl , hb , hf
+                       , ( envN-sets c₀ (c₀ ∷ []) (w ∷ []) (nE ∷ nEs) es ((bE , bEs)) (freshV-ge 1 c₀)
+                             (envN-frame fm (nE ∷ nEs) es oe pe)
+                         , ( (w ∷ [] , gets-sets-fresh (VState.env σ) 1 c₀ (w ∷ []) refl , vv)
+                           , stkN-sets c₀ (c₀ ∷ []) (w ∷ []) nOs os bOs (freshV-ge 1 c₀) (stkN-frame fm nOs os os′ pOs) ) )
+                       , ( belowA-up {c = c₀} {Ts = E ∷ Es} (nE ∷ nEs) (bE , bEs) up
+                         , (freshV-below 1 c₀ , belowA-up {c = c₀} nOs bOs up) )
+              ; v-kr   = subst (λ κ′ → KR _ _ κ′ _ _) (sym (Next.kk Nx)) (kr-frame fm or kr)
+              ; v-run  = hm′ }
+          ; after-θ = λ x w vv m′ {L} n′ fm oe os′ or hm′ → refl
+          ; afterL = λ θ′ gr ae as ar x w m′ {L} n′ vv fm oe os′ or hm′ → record
+              { v-θ    = θ′
+              ; v-pt   = vp-low ρ (Next.L′ Nx)
+              ; v-here = refl , hb , hf
+                       , ( envN-sets c₀ (c₀ ∷ []) (w ∷ []) (nE ∷ nEs) es ((bE , bEs)) (freshV-ge 1 c₀)
+                             (envN-frame fm (nE ∷ nEs) es oe (envN-grow gr (nE ∷ nEs) es ae pe))
+                         , ( (w ∷ [] , gets-sets-fresh (VState.env σ) 1 c₀ (w ∷ []) refl , vv)
+                           , stkN-sets c₀ (c₀ ∷ []) (w ∷ []) nOs os bOs (freshV-ge 1 c₀) (stkN-frame fm nOs os os′ (stkN-grow gr nOs os as pOs)) ) )
+                       , ( belowA-up {c = c₀} {Ts = E ∷ Es} (nE ∷ nEs) (bE , bEs) up
+                         , (freshV-below 1 c₀ , belowA-up {c = c₀} nOs bOs up) )
+              ; v-kr   = subst (λ κ′ → KR _ _ κ′ _ _) (sym (Next.kk Nx)) (kr-frame fm or (kr-grow gr ar kr))
+              ; v-run  = hm′ }
+          ; afterL-θ = λ θ′ gr ae as ar x w m′ {L} n′ vv fm oe os′ or hm′ → refl }
         where
           hc′ : VState.code σ ≡ proj₁ (siteK nm nE (idx ei) k ecc kk σL (just g₀) dflt)
           hc′ = trans hc (cong (λ q → proj₁ (siteK nm nE (idx ei) k ecc kk σL q dflt)) eq)

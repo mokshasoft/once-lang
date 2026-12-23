@@ -1,0 +1,45 @@
+-- SPDX-License-Identifier: AGPL-3.0-or-later
+-- Copyright (C) 2025-2026 Jonas Claesson
+
+-- Plan 0.159 arm 4 (rev), B's program: the arm's fold and, besides it, only arm 3's (foldl, closed). The list is grown
+-- in the unfold's state, one cell a round (no fold builds it), 12 down to 1; reversed lent (a fresh cell per element),
+-- then reversed owned (its cells relinked in place); each reversal consumed by foldl, acc ↦ (acc * acc + a) % 1009.
+-- Reversal is a cata into a function type, the accumulator a list. Expected: exit 40
+
+import I.Linux.Syscalls as S
+
+revNil : Unit -> Mu (K Unit + K Int * Id) -> Mu (K Unit + K Int * Id)
+revNil _ acc = acc
+
+revCons : Int * (Mu (K Unit + K Int * Id) -> Mu (K Unit + K Int * Id)) -> Mu (K Unit + K Int * Id) -> Mu (K Unit + K Int * Id)
+revCons p acc = snd p (In (inr (fst p, acc)))
+
+revL : Mu (K Unit + K Int * Id) -> Mu (K Unit + K Int * Id) -> Mu (K Unit + K Int * Id)
+revL = cata (case revNil revCons)
+
+flNil : Unit -> Int -> Int
+flNil _ acc = acc
+
+flCons : Int * (Int -> Int) -> Int -> Int
+flCons p acc = snd p ((acc * acc + fst p) % 1009)
+
+foldlL : Mu (K Unit + K Int * Id) -> Int -> Int
+foldlL = cata (case flNil flCons)
+
+both : Mu (K Unit + K Int * Id) -> Int
+both xs = foldlL (revL xs (In (inl unit))) 0 + 7 * foldlL (revL xs (In (inl unit))) 0
+
+stop : Int * Mu (K Unit + K Int * Id) -> Unit -> Int + Void
+stop p _ = inl (both (snd p) % 256)
+
+next : Int * Mu (K Unit + K Int * Id) -> Unit -> Void + Int * Mu (K Unit + K Int * Id)
+next p _ = inr (fst p + 1, In (inr (fst p, snd p)))
+
+step : Int * Mu (K Unit + K Int * Id) -> Int + Int * Mu (K Unit + K Int * Id)
+step p = case (next p) (stop p) (fst p == 13)
+
+build : Eff (Int * Mu (K Unit + K Int * Id)) Int
+build = ana step
+
+main : Eff Unit Void
+main = exit@S . (build . (\_ -> (1, In (inl unit))))

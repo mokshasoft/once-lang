@@ -79,11 +79,11 @@ module WS {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   open Once.LinCore.VCode.Arm.Monoid.Loop.L fmt ans bw {FS} U ncty wordOf ldConst fr Pv using (Freed; module Freed; Cells; module Cells; serials)
   open Once.LinCore.VCode.Arm.Monoid.Segment.S fmt ans bw {FS} U ncty wordOf ldConst fr Pv using (freed-frm; cells-of; ids-cnt)
   open Once.LinCore.VCode.Sim.Names.N fmt ans bw {FS} ldConst using (gets-++⁺)
-  open Once.LinCore.VCode.Sim.Step.SitePoint.SS fmt ans bw {FS} ds f ldConst fr wordOf using (AtSite; module AtSite; at-site)
+  open Once.LinCore.VCode.Sim.Step.SitePoint.SS fmt ans bw {FS} ds f ldConst fr wordOf using (AtSite; module AtSite; at-site; sw-one)
   open Once.LinCore.VCode.Sim.Step.CallPoint.SC fmt ans bw {FS} ds f ldConst fr wordOf using (OneW)
   open Once.LinCore.VCode.Sim.TopOperandOwned.O fmt ans bw {FS} ds f ldConst fr wordOf using (off-top; top-le)
   open Once.LinCore.VCode.Sim.Words.VRelW fmt ans bw {FS} U wordOf using (VV; vv-len; place; vbase; vpair)
-  open Once.LinCore.VCode.Sim.Base.AccSite.SA fmt ans bw {FS} ds f ldConst fr wordOf Pv using (WalkCall)
+  open Once.LinCore.VCode.Sim.Base.AccSite.SA fmt ans bw {FS} ds f ldConst fr wordOf Pv using (WalkCallK)
   open Once.LinCore.VCode.Trace.Residue.VR fmt {FS} ldConst fr Pv using (Tr)
 
   -- the list's cell width
@@ -136,7 +136,7 @@ module WS {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
             → is-just (accFn₀ (kfold {at = pa} ds′ (LIST b₁) alg)) ≡ true
             → (V : VRelated (compᴵ ds′ (site pa owns alg) c) r (es ∥ mpair v a ∷ˢ os) n σ)
             → InvH (es ∥ (mpair v a ∷ˢ os)) r n hh → Inj (VRelated.v-θ V) hh
-            → WalkCall V c r es os (WalkOut.w (orun (see es) v a n))
+            → WalkCallK V c r es os (WalkOut.w (orun (see es) v a n))
   walk-call {ds′ = ds′} {b₁ = b₁} {b = b} {pa = pa} {alg = alg} {c = k} {r = r} {es = es} {v = v} {a = a} {os = os} {n = n} {σ = σ} {hh = hh}
             ow orun fn ej V inv inj n″ =
     case CR of λ where
@@ -147,7 +147,7 @@ module WS {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
                           , subst (λ cd → Tr N (vstate (VState.frame σ) (VState.blocks σ) cd (VState.env σ) (VState.vmem σ) (VState.stack σ))) (sym at-code) T
     where
       θ = VRelated.v-θ V
-      AS = at-site ow ej V
+      AS = at-site (sw-one ow) ej V
       open AtSite AS renaming (c to cc)
       open Once.LinCore.VCode.Sim.FreeKeepsWords.N fmt ans bw {FS} U wordOf ldConst using (OffE; OffS)
       open Once.LinCore.VCode.Sim.FreeKeepsReturnStack.K fmt ans bw {FS} ds f ldConst fr wordOf using (OffR)
@@ -220,7 +220,7 @@ module WS {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
              → is-just (accFn₀ (kbfold {at = pa} ds′ (LIST b₁) p alg)) ≡ true
              → (V : VRelated (compᴵ ds′ (site pa (borrows p) alg) c) r (es ∥ mpair v a ∷ˢ os) n σ)
              → InvH (es ∥ (mpair v a ∷ˢ os)) r n hh → Inj (VRelated.v-θ V) hh
-             → WalkCall V c r es os (WalkOut.w (orun (see es) v a n))
+             → WalkCallK V c r es os (WalkOut.w (orun (see es) v a n))
   walk-callB {b = b} {c = k} {r = r} {es = es} {v = mone} {a = a} {os = os} {n = n} {σ = σ} {hh = hh}
              ow orun fn ej V inv inj n″ =
     case CR of λ where
@@ -232,7 +232,7 @@ module WS {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
                           , subst (λ cd → Tr N (vstate (VState.frame σ) (VState.blocks σ) cd (VState.env σ) (VState.vmem σ) (VState.stack σ))) (sym at-code) T
     where
       θ = VRelated.v-θ V
-      AS = at-site ow ej V
+      AS = at-site (sw-one ow) ej V
       open AtSite AS renaming (c to cc)
       w = WalkOut.w (orun (see es) mone a n)
       -- the arguments: the entry's words (the list's, then the view's), the accumulator's (the operand, after no word)

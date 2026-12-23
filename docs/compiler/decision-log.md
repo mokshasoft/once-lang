@@ -33721,3 +33721,59 @@ A (D905) and B (D906) hold. The arm's one gate:
 - INHERITED (D823): the x86-32 and riscv64 roots at their `RegFacts`.
 
 Plan 0.159 arm 3 (foldl) is DONE. Next: rev, on a new branch. No Spec change.
+
+### D908 — Plan 0.159, arm 4 (rev) A: the owned reversing walk reuses the walked cell; both loops the hand's (2026-12-23)
+
+An owned list walk whose step builds a cell of the list's own size (rev: `cons (h, acc)`) reuses the cell it walks:
+`Lowering.AccWalkCode.listReuse` (3cc2f4937). The step loads the next link first, stores the accumulator into the
+walked cell's link (a field that is its own, the head, not stored), moves the cell into the accumulator and walks on —
+no allocation, no free, no splice (the walked cells are the answer's; D803's reuse at the walk). The loop is
+`hand/list-rev.s`'s instruction for instruction, 6 an element. The lent walk (`listLent`, foldl's D904 entry at a
+`build` step) allocates a cell a node: the hand's at `--inline-alloc` (8 + 7 an element); at the default the
+allocation is a call (the user's switch, D623). The bench row `list-rev` owned's code shrinks at every setting (x86-64
+`vcode.pool` 636 -> 630 `.s` instructions, 2433 -> 2411 `.text` bytes); borrowed unchanged since D907. Emitted code
+changes, for approval at the master merge. No Spec change.
+
+### D909 — Plan 0.159, arm 4 (rev) B: list-rev-b's root closed — the reversing walks at a list accumulator (2026-12-24)
+
+The program `compiler/test/list-rev-b.once` (exit 40): a list grown in an unfold's state, reversed lent then owned,
+each consumed by arm 3's foldl — both reversing walks on its path. Top-down:
+
+- **B0, the landing** (ea2250a95): the site's step gives a placement of its own `θ′` and `Inj θ′` at the end's holds
+  (an answer may hold cells); the word arms derive it as before (`TH`, `held-drop`).
+- **B1, the core** (d721fdb1c, f298fd0cf): `Arm.Walk.CoreRun` over erased accumulators of any one-word type (`σA`,
+  `Acc`; the word walk its instance `B = Bt b`); `Arm.Walk.CorePush.walk-push`: a walk of the push step leaves the
+  heads reversed onto the accumulator's.
+- **B2, the machine:** the contracts `Sim.Step.WalkSiteL.WalkFnRunL`/`WalkFnRunBL` (the returned word the answer's at
+  `θ′`; owned, the walked cells the answer's; lent, its cells fresh blocks; both take the accumulator's cells, from
+  the top's holds by `cells-of`) and the site's calls `walk-callL`/`walk-callBL` (`Inj θ′` per fresh id by
+  `ext-inj`, the counter above every live cell). The loops `Arm.Walk.LoopReuse` (the walked prefix relinked,
+  `relinkH`) and `Arm.Walk.LoopLent` (a fresh cell a node, `pushH`; the allocator bumped a cell, `alK`), their calls
+  `Arm.Walk.CallReuse` (`Wrap`, `Call`, `CallL`). The answer placed by `Arm.Walk.Assign.assign` (at the walked
+  blocks / the fresh blocks reversed, then the accumulator's; its nil at 0), its words `Arm.Walk.ChainVV`
+  (`lseg-vv`, `relink-seg`) / `LoopLent.push-seg`. The runs at the name: `Arm.Walk.FnRunRev.walkFnRunR`,
+  `Arm.Walk.FnRunRevB.walkFnRunRB` (split from one module: heap over 2.7 GB; FnRunRevB checks in 51 s at 2.9 GB
+  RSS, close to the cap: a tightening item).
+- **B3, the cover** (the narrowed milestone): `Arm.Walk.CoverRev.PushRead` reads the step as exactly the push
+  `[v 0, v 2]` of an `Int` list; `CoverFacts.CovK` `cov-r`/`cov-rb` (`accR`/`accRB`: the entries `listReuse` /
+  `listLent`), `Cover.siteOwed`/`siteOwedB`, `Ops.acc-ops` (`walkR-ok`/`walkRB-ok`). Other builds stay owed.
+
+`decided-check` on list-rev-b, x86-64, slab/pool, with and without `.ia`, plain and `--inline`: `noPass yes noArm yes
+recArms yes covered yes nodes yes accCov yes pushCovered yes`, push `yes` (`lentRec no`: a presence report, D902).
+`Shape.OwedAccLands` and `VCodeCorrect/X86-64` (5500M) exit 0. No codegen change since D908; no Spec change.
+
+### D910 — Plan 0.159, arm 4 (rev) DONE: the gate (2026-12-24)
+
+A (D908) and B (D909) hold. The arm's one gate:
+
+- **Freeze**, `--build` compared row by row with D907's record (10,512 rows; now 10,560): 48 new rows, all
+  `compiler_test_list-rev-b`; 48 differ, all `bench_cata_list-rev.owned`, every one smaller (D908). No exit status
+  changed; list-sum's, tree-general's and foldl's rows unchanged (their loops frozen). Not approved; the freeze files
+  untouched.
+- **MAlonzo** current: regenerated with `Lower` at 3cc2f4937, unchanged since; cabal build up to date.
+- **Exit tests** 266/266 on x86-64, x86-32 and riscv64; **seL4** on all three. (A first x86-64 run beside the
+  8-job freeze build failed 27 compiles at the 5 s cap, programs whose rows are unchanged; alone, 266/266.)
+- **`VCodeCorrect/X86-64`** exit 0 (5500M); `decided-check` on list-rev-b all decisions `yes` (D909).
+- INHERITED (D823): the x86-32 and riscv64 roots at their `RegFacts`. Open for the master merge: D907's static size.
+
+Plan 0.159 arm 4 (rev) is DONE. Next: list-map, on a new branch. No Spec change.
