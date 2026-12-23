@@ -33,6 +33,7 @@ import Once.LinCore.VCode.Arm.Walk.CoverFacts
 import Once.LinCore.VCode.Arm.Walk.Ops
 import Once.LinCore.VCode.Arm.ListMap.Ops
 import Once.LinCore.VCode.Arm.ListMap.Cover
+import Once.LinCore.VCode.Arm.ListMap.CoverB
 import Once.LinCore.VCode.Sim.Base.WhichCall
 import Once.LinCore.CoreOpt.Recognise.MonoidInversion
 import Data.Bool.Properties
@@ -77,11 +78,22 @@ module _ {Γ} (ds : Once.LinCore.Core.Syntax.Defs (fs-numerics FS) Γ)
                       (Once.LinCore.Core.Syntax.μt (Once.LinCore.CoreOpt.Recognise.MonoidInversion.LIST (fs-numerics FS) b₂))}
          → Once.LinCore.VCode.Arm.ListMap.Cover.CM.CovM (fs-numerics FS) bw V W.ncty ds′ alg
          → CovK (Once.LinCore.Image.Machine.kfold {at = pa} ds′ (Once.LinCore.CoreOpt.Recognise.MonoidInversion.LIST (fs-numerics FS) b₁) alg)
+    -- (plan 0.159 arm 6) …and a key the lent map's cover reads (`Arm.ListMap.CoverB.CMB.covMB?`)
+    covkB : ∀ {Γ′} {ds′ : Once.LinCore.Core.Syntax.Defs (fs-numerics FS) Γ′} {E b₁ b₂} {pa} {p}
+              {alg : Once.LinCore.Core.Syntax.Tm (fs-numerics FS) Γ′
+                       (Once.LinCore.Core.Syntax._⊗t_ (Once.LinCore.Core.Syntax.LF∙ (fs-numerics FS) (Once.LinCore.CoreOpt.Recognise.MonoidInversion.LIST (fs-numerics FS) b₁) (Once.LinCore.Core.Syntax.μt (Once.LinCore.CoreOpt.Recognise.MonoidInversion.LIST (fs-numerics FS) b₁))) E)
+                       (Once.LinCore.Core.Syntax.LF∙ (fs-numerics FS) (Once.LinCore.CoreOpt.Recognise.MonoidInversion.LIST (fs-numerics FS) b₁) (Once.LinCore.Core.Syntax.μt (Once.LinCore.CoreOpt.Recognise.MonoidInversion.LIST (fs-numerics FS) b₂)))
+                       (Once.LinCore.Core.Syntax.μt (Once.LinCore.CoreOpt.Recognise.MonoidInversion.LIST (fs-numerics FS) b₂))}
+          → Once.LinCore.VCode.Arm.ListMap.CoverB.CMB.CovMB (fs-numerics FS) bw V W.ncty ds′ alg
+          → CovK (Once.LinCore.Image.Machine.kbfold {at = pa} ds′ (Once.LinCore.CoreOpt.Recognise.MonoidInversion.LIST (fs-numerics FS) b₁) p alg)
 
   covK? : ∀ {σ} (κ : Once.LinCore.Image.Machine.Key (fs-numerics FS) bw σ) → Data.Maybe.Base.Maybe (CovK κ)
   covK? (Once.LinCore.Image.Machine.kfold ds′ (Once.LinCore.Core.Syntax._⊕f_ Once.LinCore.Core.Syntax.Kone (Once.LinCore.Core.Syntax._⊗f_ (Once.LinCore.Core.Syntax.Kb b₁) Once.LinCore.Core.Syntax.Idf))
                 {A = Once.LinCore.Core.Syntax.μt (Once.LinCore.Core.Syntax._⊕f_ Once.LinCore.Core.Syntax.Kone (Once.LinCore.Core.Syntax._⊗f_ (Once.LinCore.Core.Syntax.Kb b₂) Once.LinCore.Core.Syntax.Idf))} alg) =
     Data.Maybe.Base.map covk (Once.LinCore.VCode.Arm.ListMap.Cover.CM.covM? (fs-numerics FS) bw V W.ncty ds′ alg)
+  covK? (Once.LinCore.Image.Machine.kbfold ds′ (Once.LinCore.Core.Syntax._⊕f_ Once.LinCore.Core.Syntax.Kone (Once.LinCore.Core.Syntax._⊗f_ (Once.LinCore.Core.Syntax.Kb b₁) Once.LinCore.Core.Syntax.Idf))
+                {A = Once.LinCore.Core.Syntax.μt (Once.LinCore.Core.Syntax._⊕f_ Once.LinCore.Core.Syntax.Kone (Once.LinCore.Core.Syntax._⊗f_ (Once.LinCore.Core.Syntax.Kb b₂) Once.LinCore.Core.Syntax.Idf))} p alg) =
+    Data.Maybe.Base.map covkB (Once.LinCore.VCode.Arm.ListMap.CoverB.CMB.covMB? (fs-numerics FS) bw V W.ncty ds′ alg)
   {-# CATCHALL #-}
   covK? κ = Data.Maybe.Base.nothing
 
@@ -122,6 +134,7 @@ module _ {Γ} (ds : Once.LinCore.Core.Syntax.Defs (fs-numerics FS) Γ)
     oneM : ∀ {σ} (κ : Once.LinCore.Image.Machine.Key (fs-numerics FS) bw σ) → MapArm κ → I.BAIn (σ , κ) → PO.ArmOps (σ , κ)
     oneM κ (inj₁ r)              ba = one κ r ba
     oneM κ (inj₂ (l , covk {ds′ = ds′} {E} {b₁} {b₂} {pa} {alg} C)) ba a j ev = LO.map-arm {ds′ = ds′} {E} {b₁} {b₂} {pa} {alg} l C (proj₂ ba) j ev
+    oneM κ (inj₂ (l , covkB {ds′ = ds′} {E} {b₁} {b₂} {pa} {p} {alg} C)) ba a j ev = LO.map-armB {ds′ = ds′} {E} {b₁} {b₂} {pa} {p} {alg} l C (proj₂ ba) j ev
 
     goM : ∀ {xs} → All (λ x → MapArm (proj₂ x)) xs → All I.BAIn xs → All PO.ArmOps xs
     goM {[]}            []       []       = []

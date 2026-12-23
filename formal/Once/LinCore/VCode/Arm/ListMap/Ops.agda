@@ -28,13 +28,13 @@ open import Once.LinCore.Core.FlatTypes using (Base)
 
 module Once.LinCore.VCode.Arm.ListMap.Ops (fmt : TargetNum) (bw : Base → ℕ) {FS : FrameSemantics} where
 
-open import Once.LinCore.Core.Syntax fmt using (Defs; Tm; LF∙; μt)
+open import Once.LinCore.Core.Syntax fmt using (Defs; Tm; LF∙; μt; _⊗t_; lentOn; One)
 open import Once.LinCore.CoreOpt.Recognise.MonoidInversion fmt using (LIST)
 open import Once.LinCore.CoreOpt.Recognise.Recursion fmt using (recursion?)
 open import Once.LinCore.CoreOpt.Normalise fmt using (SV; normal; envOf; cap; sv-in; sv-inr; sv-pair; sv-var)
 open import Once.SourcePath using (SrcPath)
 open import Once.LinCore.Image.Universe fmt bw using (Univ; module Univ; cty; allK; module In)
-open import Once.LinCore.Image.Machine fmt bw using (kfold; bsig)
+open import Once.LinCore.Image.Machine fmt bw using (kfold; kbfold; bsig)
 open import Once.LinCore.Core.Values fmt bw using (wsz)
 open import Once.LinCore.VCode.Compile.Lower fmt bw using (module Lowering; listOn; genOf; verdictOf; recOn; recGate)
 open import Once.LinCore.VCode.Image.Ops fmt bw {FS} using (OpIn)
@@ -42,6 +42,7 @@ open import Once.LinCore.VCode.Image.EveryInstruction fmt {FS} using (AllC; AllF
 open import Once.LinCore.VCode.Syntax fmt using (VIns; VCode; _⨾_)
 open import Once.LinCore.VCode.Arm.ListMap.Cover fmt bw using (MapRead; module MapRead; lw-map)
 import Once.LinCore.VCode.Arm.ListMap.Cover
+import Once.LinCore.VCode.Arm.ListMap.CoverB
 import Once.LinCore.VCode.Arm.Recursion.Ops
 import Once.LinCore.VCode.Arm.Monoid.AddInUniverse
 
@@ -52,6 +53,7 @@ module LO (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S
   open Once.LinCore.VCode.Arm.Recursion.Ops.RO.Src fmt bw {FS} U ncty kin using (ok-ops)
   open Once.LinCore.VCode.Arm.Monoid.AddInUniverse.S fmt bw U kin using (OkV; RunOK; nf-ops; envOf-ok; ok-in; ok-inr; ok-pair; ok-var)
   open Once.LinCore.VCode.Arm.ListMap.Cover.CM fmt bw U ncty using (CovM; module CovM; inPlace; stepM; block-map)
+  open Once.LinCore.VCode.Arm.ListMap.CoverB.CMB fmt bw U ncty using (CovMB; module CovMB; freshFun; stepB; block-mapB)
   open In U using (CIn; AIn)
 
   private
@@ -97,3 +99,33 @@ module LO (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S
       shut = cong₂ (λ t w → is-nothing t ∧ (is-nothing w ∧ is-just (recursion? ds′ (LIST b₁) alg))) (MapRead.noTree R) (lw-map R)
       off : recOn (kfold {at = pa} ds′ (LIST b₁) alg) ≡ false
       off = cong₂ _∧_ (∧-l (genOf (verdictOf (kfold {at = pa} ds′ (LIST b₁) alg))) l) shut
+
+  -- ★★ (plan 0.159 arm 6) …and a covered lent map's: the destination-passing loop (`CoverB.CMB.block-mapB`), its one
+  -- op-writing piece `h`'s code, `h` a word of the cons layer's normal form at the lent pair
+  map-armB : ∀ {Γ′} {ds′ : Defs Γ′} {E b₁ b₂} {pa : SrcPath} {p : lentOn ≡ true}
+               {alg : Tm Γ′ (LF∙ (LIST b₁) (μt (LIST b₁)) ⊗t E) (LF∙ (LIST b₁) (μt (LIST b₂))) (μt (LIST b₂))}
+           → listOn (kbfold {at = pa} ds′ (LIST b₁) p alg) ≡ true → CovMB ds′ alg
+           → AIn (bsig (just (μt (LIST b₁) ⊗t E)) One (μt (LIST b₂)) , kbfold {at = pa} ds′ (LIST b₁) p alg)
+           → ∀ j ev → AllF (OpIn U) (blockFun j (kbfold {at = pa} ds′ (LIST b₁) p alg) ev)
+                      × All (AllF (OpIn U)) (recMore j (recFns j (kbfold {at = pa} ds′ (LIST b₁) p alg)))
+  map-armB {ds′ = ds′} {E} {b₁} {b₂} {pa} {p} {alg} l C a j ev =
+      subst (AllF (OpIn U)) (sym (block-mapB j {ds′ = ds′} {E} {b₁} {b₂} {pa} {p} {alg} ev C l))
+        (tt , ((tt , tt , tt) Data.List.Relation.Unary.All.∷ (tt , tt , tt , tt) Data.List.Relation.Unary.All.∷ allC-seqI (stepB x is v) _ codeOK tt
+               Data.List.Relation.Unary.All.∷ (tt , tt , tt) Data.List.Relation.Unary.All.∷ tt Data.List.Relation.Unary.All.∷ Data.List.Relation.Unary.All.[]))
+    , subst (λ m → All (AllF (OpIn U)) (recMore j m)) (sym (recFns-off j (kbfold {at = pa} ds′ (LIST b₁) p alg) off)) Data.List.Relation.Unary.All.[]
+    where
+      R = CovMB.R C
+      h = MapRead.h R
+      is = CovMB.is C
+      v = CovMB.v C
+      x = wsz E
+      OH : OpsV h
+      OH = cons-ops (okv-of _ (nf-ops cap ds′ alg a cap (envOf-ok (LF∙ (LIST b₁) (μt (LIST b₁)) ⊗t E)) (ok-inr (ok-pair ok-var ok-var))) (MapRead.consA R))
+      isOK : All (OpIn U) is
+      isOK = subst OkM (CovMB.hC C) (svCE-ok h OH (envF (6 + x)) (6 + x + 2))
+      codeOK : All (OpIn U) (stepB x is v)
+      codeOK = ++⁺ (tt Data.List.Relation.Unary.All.∷ ++⁺ isOK (tt Data.List.Relation.Unary.All.∷ Data.List.Relation.Unary.All.[])) (tt Data.List.Relation.Unary.All.∷ Data.List.Relation.Unary.All.[])
+      shut : recGate ds′ (LIST b₁) alg ≡ false
+      shut = cong₂ (λ t w → is-nothing t ∧ (is-nothing w ∧ is-just (recursion? ds′ (LIST b₁) alg))) (MapRead.noTree R) (lw-map R)
+      off : recOn (kbfold {at = pa} ds′ (LIST b₁) p alg) ≡ false
+      off = cong₂ _∧_ (∧-l (genOf (verdictOf (kbfold {at = pa} ds′ (LIST b₁) p alg))) l) shut
