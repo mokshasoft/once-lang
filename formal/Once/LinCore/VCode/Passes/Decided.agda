@@ -39,6 +39,8 @@ import Once.LinCore.VCode.Passes.Compiled
 import Once.LinCore.VCode.Shape.NoArm
 import Once.LinCore.VCode.Passes.NodeDecided
 import Once.LinCore.VCode.Passes.OpsKept
+import Once.LinCore.VCode.Arm.ListMap.CoverDec
+open import Relation.Binary.PropositionalEquality.Core using (refl)
 import Data.Maybe.Base
 open import Data.Bool.Base using (if_then_else_)
 import Once.CCC.Codegen.PushCheck
@@ -87,6 +89,14 @@ decisions ds f k ro =
   -- (plan 0.159 arm 5 B2: every arm key a rec key or a list write's, `Shape.OwedArmLands.byList`'s narrowing)
   ++ " listArms " ++ yn (Once.LinCore.VCode.Shape.NoArm.listArms? (fs-numerics FS) (fs-ffi FS) bw
                            (Once.LinCore.Image.Universe.univ (fs-numerics FS) bw ds f))
+  -- (plan 0.159 arm 5 B2: every arm key a rec key or a covered map's, `Passes.Owed.ops-kept`'s narrowing; every list
+  -- write's key read by the map's cover, `Shape.OwedArmLands.list-owed`'s)
+  ++ " mapArms " ++ (if Data.Maybe.Base.is-just (Once.LinCore.VCode.Passes.OpsKept.mapArms? FS ds f) then "yes" else "no")
+  ++ " listCov " ++ (if Once.LinCore.VCode.Arm.ListMap.CoverDec.CD.allCov (fs-numerics FS) (fs-ffi FS) bw {FS} ldConst
+                          (Once.LinCore.Image.Universe.univ (fs-numerics FS) bw ds f)
+                          (Once.LinCore.Image.Universe.ProgramW.ncty (fs-numerics FS) bw ds f (Once.LinCore.Image.Universe.univ (fs-numerics FS) bw ds f) refl)
+                          (Once.LinCore.Image.Universe.allK (fs-numerics FS) bw (Once.LinCore.Image.Universe.univ (fs-numerics FS) bw ds f))
+                     then "yes" else "no")
   ++ " covered " ++ yn (Once.LinCore.VCode.Passes.Compiled.covered? FS (Once.LinCore.VCode.Passes.Compiled.compiled FS ds f k ro))
   -- (plan 0.159 arm 2 A1: the tree recursion's node facts, `Passes.NodeDecided`)
   ++ " nodes " ++ (if Once.LinCore.VCode.Passes.NodeDecided.nodesOK? FS ds f then "yes" else "no")
