@@ -1740,17 +1740,17 @@ module Lowering (U : Univ)
     Put = Maybe (List (VIns ℕ) × List ℕ × ℕ)
 
     -- cell `c`'s words from field `i` on, each as it is come to (`have`: the element's words loaded; `kp`: those that
-    -- are the element's own where they stand are left)
+    -- are the element's own where they stand are left); one word's code stored, then the rest (`putW`: named, so that
+    -- a proof states its step, plan 0.159 arm 5 B2)
     putF : Bool → ℕ → List ℕ → ℕ → List SV → ℕ → Put
+    putW : Bool → ℕ → List ℕ → ℕ → SV → List SV → Maybe Code → Put
     putF kp c have i []       fr = just ([] , have , fr)
-    putF kp c have i (e ∷ es) fr = if (if kp then isField i e else false) then putF kp c have (suc i) es fr else oneW (svCE e (envF flds) fr)
-      where
-        oneW : Maybe Code → Put
-        oneW (just (is , (v ∷ []) , fr′)) =
-          Data.Maybe.map (λ q → loads have (readsF e []) ++ is ++ vst c (suc i) v ∷ proj₁ q , proj₂ q)
-                         (putF kp c (have ++ readsF e []) (suc i) es fr′)
-        {-# CATCHALL #-}
-        oneW k = nothing
+    putF kp c have i (e ∷ es) fr = if (if kp then isField i e else false) then putF kp c have (suc i) es fr else putW kp c have i e es (svCE e (envF flds) fr)
+    putW kp c have i e es (just (is , (v ∷ []) , fr′)) =
+      Data.Maybe.map (λ q → loads have (readsF e []) ++ is ++ vst c (suc i) v ∷ proj₁ q , proj₂ q)
+                     (putF kp c (have ++ readsF e []) (suc i) es fr′)
+    {-# CATCHALL #-}
+    putW kp c have i e es k = nothing
 
     -- the element's other cells, each linked from the one before (`prev`), then `k` of the last
     more : List ℕ → ℕ → List (List SV) → ℕ → (ℕ → List (VIns ℕ)) → Maybe (List (VIns ℕ) × ℕ)
