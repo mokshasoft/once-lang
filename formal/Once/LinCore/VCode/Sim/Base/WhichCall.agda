@@ -190,10 +190,15 @@ arm? κ@(kfold ds′ F alg)    = listed (listOn κ) refl
       (store-key q′) → n (trans (sym q) q′)
       (rec-key r′)   → case trans (sym r′) r of λ ()
       (list-key l′)  → case trans (sym l′) l of λ ()
-arm? κ@(kbfold ds′ F p alg) = verdict? κ (verdictOf κ) refl (recOn κ) refl λ q r n → λ where
-  (store-key q′) → n (trans (sym q) q′)
-  (rec-key r′)   → case trans (sym r′) r of λ ()
-  (list-key ())
+arm? κ@(kbfold ds′ F p alg) = listed (listOn κ) refl
+  where
+    -- (plan 0.159 arm 6 B0) the lent list write's, else as before
+    listed : ∀ b → listOn κ ≡ b → ArmKey κ ⊎ NotArm κ
+    listed true  l = inj₁ (list-key l)
+    listed false l = verdict? κ (verdictOf κ) refl (recOn κ) refl λ q r n → λ where
+      (store-key q′) → n (trans (sym q) q′)
+      (rec-key r′)   → case trans (sym r′) r of λ ()
+      (list-key l′)  → case trans (sym l′) l of λ ()
 arm? (kfree T)              = free? T
 arm? (kbody1 _ _ _) = inj₂ λ where (store-key ()); (rec-key ()); (list-key ())
 arm? (kbodyω _ _ _) = inj₂ λ where (store-key ()); (rec-key ()); (list-key ())
@@ -243,7 +248,11 @@ private
        (∧-r {a = Data.Maybe.is-nothing (treeFold? ds F alg)} (∧-r {a = genOf (verdictOf κ)} l))
        (∧-l {a = Data.Maybe.is-nothing (listWrite? ds F alg)}
             (∧-r {a = Data.Maybe.is-nothing (treeFold? ds F alg)} (∧-r {a = genOf (verdictOf κ)} r)))
-  list-rec {κ = kbfold _ _ _ _} () r
+  list-rec {κ = κ@(kbfold ds F p alg)} l r =
+    jn (listWrite? ds F alg)
+       (∧-r {a = Data.Maybe.is-nothing (treeFold? ds F alg)} (∧-r {a = genOf (verdictOf κ)} l))
+       (∧-l {a = Data.Maybe.is-nothing (listWrite? ds F alg)}
+            (∧-r {a = Data.Maybe.is-nothing (treeFold? ds F alg)} (∧-r {a = genOf (verdictOf κ)} r)))
   list-rec {κ = kbody1 _ _ _} () r
   list-rec {κ = kbodyω _ _ _} () r
   list-rec {κ = kobs _ _ _} () r

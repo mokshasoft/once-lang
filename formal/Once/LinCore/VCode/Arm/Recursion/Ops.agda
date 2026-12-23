@@ -834,7 +834,12 @@ module RO (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S
           (form-ops true j (wsz E) (Data.List.Base.upTo (wsz E) ++ wsz E ∷ []) ds F alg (lay-in F) a)
     rec-arm κ@(kbfold ds F {E} {A} p alg) r a low j ev =
       gen-arm (λ v → AllF OI′ (Lowering.lentArmOr U ncty ds j F p alg ev v)) (Once.LinCore.VCode.Compile.Lower.verdictOf fmt bw κ) (∧-l r)
-        (λ g → wrap-ops j _ _ (form-ops false j (wsz E) (wsz E ∷ Data.List.Base.upTo (wsz E)) ds F alg (lay-inS F) a) (low j ev))
+        (λ g → wrap-ops j _ _ (form-ops false j (wsz E) (wsz E ∷ Data.List.Base.upTo (wsz E)) ds F alg (lay-inS F) a)
+                 (Relation.Binary.PropositionalEquality.Core.subst (λ l → AllF OI′ (Lowering.listOr U ncty j l (Lowering.lowBlock U ncty j κ ev)))
+                    (sym (Lowering.lentListArm-off U ncty ds j F alg
+                       (gate-shut _ (listWrite? ds F alg) _
+                          (∧-r (Once.LinCore.VCode.Compile.Lower.genOf fmt bw (Once.LinCore.VCode.Compile.Lower.verdictOf fmt bw κ)) r))))
+                    (low j ev)))
       , rec-more j (Once.LinCore.VCode.Compile.Lower.genOf fmt bw (Once.LinCore.VCode.Compile.Lower.verdictOf fmt bw κ)) (∧-l r) _
           (form-ops false j (wsz E) (wsz E ∷ Data.List.Base.upTo (wsz E)) ds F alg (lay-inS F) a)
     rec-arm (kbody1 _ _ _) () a low j ev

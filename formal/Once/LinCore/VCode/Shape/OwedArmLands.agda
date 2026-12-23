@@ -693,7 +693,8 @@ module Lands {Γ} (ds : Defs Γ) (f : LTm Γ One One) (k : ℕ) (ro : RegOps) (�
                → listOn κ ≡ true → InvI (es ∥ a ∷ˢ os) r n h → In.CIn U (call κ ⨾ kc) → BR.BaseR (call κ ⨾ kc) r (es ∥ a ∷ˢ os) n σ k₀
                → BR.L.Land (Once.LinCore.VCode.Apex.Instance.I.Pv Mach bw ds f k ro entry-frame entry-regs image) (StepI.i-call {κ = κ} {k = kc} {r = r} {es = es} {a = a} {os = os} {n = n}) σ k₀
     list-lands {κ = kfold {at = pa} ds′ F alg} l inv C b = LAM.land-list (list-owed-at (proj₁ C) l) StepI.i-call inv C b
-    list-lands {κ = kbfold _ _ _ _} () inv C b
+    -- (plan 0.159 arm 6 B0) a lent list write's: owed, until its landing (the lent list map's B)
+    list-lands {κ = κ@(kbfold _ _ _ _)} l inv C b = arm-lands-owed (list-key {κ = κ} l) tt inv C b
     list-lands {κ = kbody1 _ _ _} () inv C b
     list-lands {κ = kbodyω _ _ _} () inv C b
     list-lands {κ = kobs _ _ _}   () inv C b
@@ -734,7 +735,13 @@ module Lands {Γ} (ds : Defs Γ) (f : LTm Γ One One) (k : ℕ) (ro : RegOps) (�
         ∧-ll false ()
         gs : ∀ {v m} → v ≡ just (store-map m) → genOf v ≡ true → ⊥
         gs refl ()
-    store-list {κ = kbfold _ _ _ _} q ()
+    store-list {κ = κ@(kbfold _ _ _ _)} q l = gs q (∧-ll (genOf (verdictOf κ)) l)
+      where
+        ∧-ll : ∀ a {b} → a Data.Bool.Base.∧ b ≡ true → a ≡ true
+        ∧-ll true  e = refl
+        ∧-ll false ()
+        gs : ∀ {v m} → v ≡ just (store-map m) → genOf v ≡ true → ⊥
+        gs refl ()
     store-list {κ = kbody1 _ _ _} () l
     store-list {κ = kbodyω _ _ _} () l
     store-list {κ = kobs _ _ _}   () l

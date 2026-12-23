@@ -29,7 +29,7 @@ module Once.LinCore.VCode.Lowering.ArmCases
   (bw : Base → ℕ)
   where
 
-open import Once.LinCore.Core.Syntax fmt using (Defs; Tm; LF∙; One; Zero; _⊗t_; _⊕t_; Ct; Fn; Nu; μt; Bt)
+open import Once.LinCore.Core.Syntax fmt using (Defs; Tm; LF∙; One; Zero; _⊗t_; _⊕t_; Ct; Fn; Nu; μt; Bt; shapeF)
 open import Once.LinCore.Core.Values fmt bw using (wsz)
 open import Once.LinCore.Image.Machine fmt bw using (Key; blockᴵ; kbody1; kbodyω; kfold; kbfold; kobs; kcopy; kfree; ktr1; ktrω; ktro; ktrc; ktrf)
 open import Once.LinCore.Image.Universe fmt bw using (Univ; cty; module Univ; module In)
@@ -44,7 +44,7 @@ open import Once.SourcePath using (SrcPath)
 
 module Arms (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S) ∈ Univ.cts U) where
   open In U using (CIn)
-  open Lowering U ncty using (lowBlock; armOr; recWrap; listOr; listArm?; named; listLoop; svCE; module WalkBack; backStep; oneWord; backCode; restored; ownedAfter; lentArmOr; lentBackOr; treeFreeOr; blockFun)
+  open Lowering U ncty using (lowBlock; armOr; recWrap; listOr; listArm?; lentListArm?; named; listLoop; svCE; module WalkBack; backStep; oneWord; backCode; restored; ownedAfter; lentArmOr; lentBackOr; treeFreeOr; blockFun)
 
   -- a property of every function block `j`'s schemas make (`mkFun (e-fn (nameOf j))`, unfolded)
   Named : ℕ → (VFun ℕ → Set) → Set
@@ -82,6 +82,12 @@ module Arms (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F ,
   listArm-p {P} j ds′ F {E} {A} alg {d} n h =
     listOr-p {P} j (listGate ds′ F alg) (listLoop true j (wsz E) (upTo (wsz E) ++ wsz E ∷ []) F A (listWrite? ds′ F alg)) d n h
 
+  -- (plan 0.159 arm 6 B0) …and the lent list write's
+  lentListArm-p : ∀ {P} j {Γ′} (ds′ : Defs Γ′) F {E A} (alg : Tm Γ′ (LF∙ F (μt F) ⊗t E) (LF∙ (shapeF F) A) A) {d} → Named j P → P d
+                → P (listOr j (lentListArm? ds′ j F alg) d)
+  lentListArm-p {P} j ds′ F {E} {A} alg {d} n h =
+    listOr-p {P} j (listGate ds′ F alg) (listLoop false j (wsz E) (wsz E ∷ upTo (wsz E)) F A (listWrite? ds′ F alg)) d n h
+
   -- ★ an owned fold's block function, whatever its verdict: a property of block `j`'s schemas and of the image's
   -- code holds of it
   armOr-p : ∀ {P} j {Γ′} (ds′ : Defs Γ′) F {E A} {pa : SrcPath} (alg : Tm Γ′ E (LF∙ F A) A) e v
@@ -102,7 +108,7 @@ module Arms (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F ,
               → Named j P → P (lowBlock j (kbfold {at = pa} ds′ F {E} {A} p alg) e) → P (lentArmOr ds′ j F {E} {A} {pa = pa} p alg e v)
   lentArmOr-p j ds′ F p alg e (just (forward-monoid (mfold c g s hf))) n h = n _ _ _
   lentArmOr-p j ds′ F p alg e (just (forward-monoid (mcase c z)))      n h = n _ _ _
-  lentArmOr-p {P} j ds′ F p alg e (just (general _))                   n h = recWrap-p {P} j _ _ n h
+  lentArmOr-p {P} j ds′ F p alg e (just (general _))                   n h = recWrap-p {P} j _ _ n (lentListArm-p {P} j ds′ F alg n h)
   lentArmOr-p {P} j ds′ F {E} {pa = pa} p alg e (just (store-map m))   n h =
     lentBackOr-p {P} j (wsz E) m (lowBlock j (kbfold {at = pa} ds′ F p alg) e) n h
   lentArmOr-p j ds′ F p alg e nothing                                  n h = h

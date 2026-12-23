@@ -332,6 +332,8 @@ listGate ds F alg = Data.Maybe.is-nothing (treeFold? ds F alg) Data.Bool.∧ Dat
 -- …on a key: an owned fold of the `general` verdict whose algebra writes a list
 listOn : ∀ {σ} → Key σ → Bool
 listOn κ@(kfold ds F alg) = genOf (verdictOf κ) Data.Bool.∧ listGate ds F alg
+-- (plan 0.159 arm 6 B0) …and a lent fold's (`Lowering.lentListArm?`)
+listOn κ@(kbfold ds F p alg) = genOf (verdictOf κ) Data.Bool.∧ listGate ds F alg
 {-# CATCHALL #-}
 listOn κ = Data.Bool.false
 
