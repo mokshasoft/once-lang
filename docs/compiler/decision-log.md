@@ -33777,3 +33777,50 @@ A (D908) and B (D909) hold. The arm's one gate:
 - INHERITED (D823): the x86-32 and riscv64 roots at their `RegFacts`. Open for the master merge: D907's static size.
 
 Plan 0.159 arm 4 (rev) is DONE. Next: list-map, on a new branch. No Spec change.
+
+### D911 — Plan 0.159, the owned list-map A: the in-place map is the hand's function, 6 an element (2026-12-24)
+
+An owned list map whose step writes one head word (`In (inr (g v0, v1))`, the list's own cell) runs in place:
+`Lowering.ListWriteCode.plain` (3722e73ad, e0146407e). The function has a layout of its own — 0 the first cell kept,
+falling into 1 the round (its test one branch back), falling into 2 the end, 3 nil — so it is `hand/list-map.s`'s
+whole: test, je nil, the 6-instruction round (load the head, `g`, store it, the next link, test, `jnz`), ret; no dead
+block, no jump into the body, every way out one word (the earlier shared layout's padding blocks returned none).
+The bench row `list-map`: owned 82,079 -> 80,079 instructions, borrowed 90,092 -> 88,092, exit codes unchanged. The
+borrowed row runs the same loop: the core reads the list lent first (`sumL`) and consumes it with the map last
+(D402's static ownership); no program reaches a lent list map — a map over a list used again is copied, then mapped
+in place (the lent list-map, a follow-up plan). Emitted code changes (every in-place list write), for approval at the
+master merge. No Spec change.
+
+### D912 — Plan 0.159, the owned list-map B: list-map-b's root closed — the in-place map at a list answer (2026-12-24)
+
+The program `compiler/test/list-map-b.once` (exit 203): a list grown in an unfold's state, mapped owned in place
+(`x * 3 + 1`), consumed by foldl's walk. Top-down:
+
+- **B0, the arm** (be6551eda): the list write an arm of the lowering (`Lower.listArm?` in `armOr`'s general case,
+  rebuilt under the block's name as `recWrap` does; `ArmKey.list-key` by `listOn`), so no pass picks its loop
+  (`noPass yes`). Emitted code unchanged (cmp).
+- **B1** (e0146407e): the function's own layout (D911), so a call of it is `Check.Soundness.callOK` (`f7 calls`
+  gone at the source).
+- **B2(a), the landing:** `Sim.Base.ListArm` — `ListOwed` in `AccSite.WalkCall`'s form (the core's run; the call one
+  to one at the end's holds), `list-step` through the tree recursion's `rec-stepG`, `land-list`.
+- **B2(b), the core:** `Arm.ListMap.CoreRun` (`foldM`, `MapR`), `Arm.ListMap.Pairs.mapR-pairs` (each element with
+  its image, `h` reading the element's symbol alone, `mt-own0`).
+- **B2(c), the machine:** `Arm.ListMap.Loop`/`StepRun`/`Call` (the heads rewritten, the links kept), the caller's
+  side `Sim.Step.CallPointL.at-callL` and `Sim.Step.ListCall` (`ListFnRun`, `list-callO`), the run at the name
+  `Arm.ListMap.FnRunMap.fnRunMap` (the answer the list's own word at the walked blocks, nil at 0).
+- **B2(d), the cover** (the narrowed milestone): `Arm.ListMap.Cover` (`MapRead`/`CovM` decided; `block-map`: the
+  key's block is the loop; `Lower.ListWriteCode.putW` named for it, no emitted change), `Arm.ListMap.CoverDec.CD.
+  listCov` (`Shape.OwedArmLands.list-owed` narrowed to keys it does not read), `Shape.ListMapLands.LL.list-cov`
+  (the name finding the loop by `Sim.Owed.Function.F.find-map`), `Arm.ListMap.Ops.map-arm` with
+  `Passes.OpsKept.MapArms` (`Passes.Owed.ops-kept-owed` narrowed to `mapArms? ≡ nothing`). Other list writes stay
+  owed.
+
+Found on the way (Agda cost, recorded for the next arm): a restated block found at the simulation's program,
+compared with `find-prog`'s across two module copies of the universe, made Agda normalise the program (255 s);
+`find-map` stated inside `Function.F` at the canonical spelling (`find-rec`'s form, D700) takes 0.4 s, and its
+user's type written in full (no hole solved against the program) keeps `ListMapLands` at 38 s.
+
+`decided-check` on list-map-b, x86-64, slab/pool, with and without `.ia`, plain and `--inline`: `noPass yes
+listArms yes mapArms yes listCov yes covered yes nodes yes accCov yes pushCovered yes`, push `yes` (`noArm no`,
+`recArms no`: the map's key an arm key, which `listArms` decides; `lentRec no` a presence report, D902). No codegen
+change since D911; no Spec change.
