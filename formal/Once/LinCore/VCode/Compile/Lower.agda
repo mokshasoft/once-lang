@@ -1799,13 +1799,17 @@ module Lowering (U : Univ)
       where
         lk : ℕ
         lk = if inpl then bodyL else linkL
+        -- (in place, the end stands right after the body, which falls into it: the round's test one branch back,
+        -- bench/cata/hand/list-map.s)
+        out : ℕ
+        out = if inpl then test2L else endL
         mk : List (VIns ℕ) × ℕ → VFun ℕ
         mk (is , fr) = fun j ps fr
           ( when chain (vmov x₀ x ∷ []) (jmp firstL [])
           ∷ ret [] ∷ ret []
           ∷ firstC (jmp bodyL [])
-          ∷ when chain (vmov z x ∷ []) (seqI is (brt x endL [] lk []))
-          ∷ ret []
+          ∷ when chain (vmov z x ∷ []) (seqI is (brt x out [] lk []))
+          ∷ (if inpl then ret (r ∷ []) else ret [])
           ∷ linkC (jmp bodyL [])
           ∷ ret []
           ∷ ends (Data.Bool.not inpl))
