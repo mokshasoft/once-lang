@@ -1232,8 +1232,30 @@ prSnd : ∀ {m n} {Γ : Ctx m n} {Ψ₁ Ψ₂ : Usage n} {A B : Ty m} {a : Expr 
 prSnd (just d) = Data.Maybe.map (pr-snd d) (prd? d)
 prSnd nothing  = nothing
 
+-- ★ (plan 0.159 arm 6) a read that BUILDS: a lent fold whose answer owns cells, somewhere in it (each such read allocates
+-- the answer afresh, where the other order would consume the structure in place)
+buildsRd : ∀ {m n} {Γ : Ctx m n} {Ψ : Usage n} {A : Ty m} {e : Expr Γ Ψ A} → Rd e → Bool
+buildsRd (rd-path d)           = false
+buildsRd (rd-int z)            = false
+buildsRd (rd-float d)          = false
+buildsRd (rd-num h o d)        = buildsRd d
+buildsRd (rd-pair da db)       = buildsRd da ∨ buildsRd db
+buildsRd (rd-coe c d)          = buildsRd d
+buildsRd (rd-app p d)          = buildsRd d
+buildsRd (rd-call c d)         = buildsRd d
+buildsRd {A = B} (rd-fold c p) = not (flat? B)
+buildsRd (rd-foldA c d)        = buildsRd d
+buildsRd (rd-foldN c d)        = false
+buildsRd (rd-closed c d)       = buildsRd d
+
 prFst : ∀ {m n} {Γ : Ctx m n} {Ψ₁ Ψ₂ : Usage n} {A B : Ty m} {a : Expr Γ Ψ₁ A} (b : Expr Γ Ψ₂ B) → Maybe (Rd a) → Maybe (PairRd a b)
-prFst b (just d) = just (pr-fst d)
+-- (a first component's read that builds is taken only where the second's is none: `chkL (mapL xs) + sumL xs` reads
+-- the sum first, the map then in place)
+prFst {a = a} b (just d) = if buildsRd d then orFst (prSnd (rdw? b)) else just (pr-fst d)
+  where
+    orFst : Maybe (PairRd a b) → Maybe (PairRd a b)
+    orFst (just q) = just q
+    orFst nothing  = just (pr-fst d)
 prFst b nothing  = prSnd (rdw? b)
 
 pairRd? : ∀ {m n} {Γ : Ctx m n} {Ψ₁ Ψ₂ : Usage n} {A B : Ty m} (a : Expr Γ Ψ₁ A) (b : Expr Γ Ψ₂ B) → Maybe (PairRd a b)
