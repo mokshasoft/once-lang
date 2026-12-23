@@ -72,6 +72,7 @@ module Once.Implementation where
 
 open import Data.Bool using (true; false)
 open import Data.Empty using (⊥)
+open import Data.Unit using (⊤)
 open import Data.List using (List)
 open import Data.Maybe using (just)
 open import Data.Nat using (ℕ; _<_; _≤_)
@@ -89,7 +90,9 @@ open import Once.CCC.Machine.Locations using (AtDynamic)
 open import Once.CCC.Machine.Flat
 open import Once.Memory.HeapAddress using (HeapLocation; HeapRef; module HeapRef; hl-ref; heap-loc; mkHeapRef)
 open HeapRef using (ref-id)
-open import Data.List using ([])
+open import Data.List using ([]; _∷_)
+import Data.List
+open import Data.Bool using (Bool)
 open import Data.Product using (_,_)
 open import Data.Sum using (inj₂)
 open import Once.IR using (Heap)
@@ -109,7 +112,6 @@ import Once.LinCore.Lower
 import Once.LinCore.Compile.Loader
 open import Once.CCC.Label using (e-fn; e-thunk)
 open import Data.List.Membership.Propositional using (_∈_)
-open import Data.List.Relation.Binary.Pointwise using (Pointwise)
 open import Data.Product using (proj₂)
 import Once.Adequacy.ArchCorrectness.FlatCore.RunContext as RunContext
 
@@ -133,9 +135,32 @@ module Run (FS : FrameSemantics) (prog : AbstractTrace) where
   data PointsTo : StoredValue FS → ℕ → Set where
     points : ∀ (hl : HeapLocation) → PointsTo (SV-Ptr (AtDynamic hl)) (ref-id (hl-ref hl))
 
-  -- Step k allocates block r: the counter at k names it (`alloc-impl`).
+  -- the instructions that allocate a block (by `alloc-impl` at the counter): `instr-alloc-heap` into the
+  -- register it names (plan 0.159's build loop), and a loop's bump on its own free list (`instr-list`'s
+  -- `l-bump`/`l-bumpt`, plan 0.159 C3/C4). One clause per instruction, as `FreedBy`.
+  AllocInstr : AbstractInstr → Set
+  AllocInstr (instr-load _ _)          = ⊥
+  AllocInstr (instr-store _ _)         = ⊥
+  AllocInstr instr-call-closure        = ⊥
+  AllocInstr (instr-sigop _)           = ⊥
+  AllocInstr instr-save-closure-reg    = ⊥
+  AllocInstr (instr-alloc-heap _ _)    = ⊤
+  AllocInstr (instr-reg-op _)          = ⊥
+  AllocInstr (instr-ctrl _)            = ⊥
+  AllocInstr (instr-free-heap _)       = ⊥
+  AllocInstr (instr-room _)            = ⊥
+  AllocInstr (instr-free-chain _ _ _)  = ⊥
+  AllocInstr (instr-list (l-take _ _))  = ⊥
+  AllocInstr (instr-list (l-give _ _))  = ⊥
+  AllocInstr (instr-list (l-bump _ _))  = ⊤
+  AllocInstr (instr-list (l-bumpt _ _)) = ⊤
+  AllocInstr (instr-list l-fits)        = ⊥
+  AllocInstr (instr-list (l-room _))    = ⊥
+  AllocInstr (instr-list (l-link _ _))  = ⊥
+
+  -- Step k allocates block r: it executes an allocating instruction, and the counter at k names it
   Allocates : FlatState → ℕ → ℕ → Set
-  Allocates fs₀ k r = Σ ℕ (λ n → Executes fs₀ k (instr-alloc-heap ar n))
+  Allocates fs₀ k r = Σ AbstractInstr (λ i → AllocInstr i × Executes fs₀ k i)
                     × next-heap-ref (falloc (at fs₀ k)) ≡ r
 
   -- D761: block r is on the chain `instr-free-chain` frees in state s: from `v`'s block (`Output`'s)
@@ -162,6 +187,9 @@ module Run (FS : FrameSemantics) (prog : AbstractTrace) where
   FreedBy (instr-free-heap _)    fs r = PointsTo (readReg (regs (floc fs)) Input1) r
   FreedBy (instr-room _)         fs r = ⊥
   FreedBy (instr-free-chain _ f l) fs r = InChain (floc fs) (readReg (regs (floc fs)) l) (readReg (regs (floc fs)) f) r
+  -- a loop's hold on its free list frees nothing: `l-link` stores the head into a block's link (the chain free's
+  -- splice, whose free is `instr-free-chain`'s at the image's level, expanded below the claim)
+  FreedBy (instr-list _)         fs r = ⊥
 
   -- Step k frees block r: the instruction it executes frees r.
   Frees : FlatState → ℕ → ℕ → Set
@@ -202,13 +230,24 @@ module Run (FS : FrameSemantics) (prog : AbstractTrace) where
       -- one the state still holds — nothing allocated is garbage
       reachable  : ∀ k r → Live fs₀ k r → Reach (at fs₀ k) r
 
-  -- D502: the stack the state holds is its active calls' frames, each the size a
-  -- static `F` gives the point it is at: the current frame `F` of the pc, every
-  -- saved frame `F` of its pending return (the caller's frame, restored there)
-  record FramesAt (F : ℕ → ℕ) (fs : FlatState) : Set where
-    field
-      current : frame-slots (falloc fs) ≡ F (fpc fs)
-      saved   : Pointwise (λ fr r → proj₂ fr ≡ F r) (saved-frames (falloc fs)) (FlatState.fret fs)
+  -- D502, restated (D915; the user, 2026-12-17: what BoundedStack is for is that everything put on the stack is
+  -- taken off, `NoLeak`'s property for the stack, not a constant bound): the stack the state holds, its frames top
+  -- first with what entered each (`AllocState.marks`: a call, or a push), is its active calls' frames, each the size
+  -- a static `F` gives the point it is at (the current call's `F` of the pc, every caller's `F` of its pending
+  -- return), each with the words that call has pushed above it, a frame of one slot each. A return leaves only a
+  -- call's frame (the machine's gate, `Flat.do-ret`), so nothing a call pushes outlives it; with no push, the stack is
+  -- the calls' frames alone (D502's first statement).
+  data CallStack (F : ℕ → ℕ) : ℕ → List ℕ → List ℕ → List Bool → Set where
+    -- the outermost call's frame (nothing saved: the marks are not read)
+    st-outer  : ∀ {p n ms} → n ≡ F p → CallStack F p [] (n ∷ []) ms
+    -- a word the call at `p` pushed, above what it had
+    st-pushed : ∀ {p rs n ns ms} → n ≡ 1 → CallStack F p rs ns ms → CallStack F p rs (n ∷ ns) (false ∷ ms)
+    -- a call's frame at `p`, its caller's below, at the return `r` it is owed
+    st-called : ∀ {p r rs n ns ms} → n ≡ F p → CallStack F r rs ns ms → CallStack F p (r ∷ rs) (n ∷ ns) (true ∷ ms)
+
+  FramesAt : (ℕ → ℕ) → FlatState → Set
+  FramesAt F fs = CallStack F (fpc fs) (FlatState.fret fs)
+                        (frame-slots (falloc fs) ∷ Data.List.map proj₂ (saved-frames (falloc fs))) (AllocState.marks (falloc fs))
 
   -- D501: the run enters none of the blocks `js` (by their index in the image's
   -- universe: a block's entry `e-fn (nameOf j)`, its trampoline's `e-thunk (tl j)`).

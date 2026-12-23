@@ -34,7 +34,7 @@ import Once.Target.RiscV64.PhysReg as PR
 import Once.Target.GpOrder
 import Once.CCC.Target.RiscV64.Semantics as R
 open import Once.Adequacy.ArchCorrectness.FlatCore.RegRoles
-  using (Role; role-sp; role-clos; role-heap; role-out; role-in1; role-gp; RegRoles)
+  using (Role; role-sp; role-clos; role-heap; role-out; role-in1; role-gp; role-hd; RegRoles)
 open import Once.Adequacy.ArchCorrectness.RiscV64.RegRoles using (riscv64-roles)
 import Once.Adequacy.ArchCorrectness.FlatCore.RegFacts
 module RF = Once.Adequacy.ArchCorrectness.FlatCore.RegFacts Reg R.RegFile R.Word R.readReg R.writeReg
@@ -243,6 +243,8 @@ role-cover role-heap   = role-heap , tt , refl
 role-cover role-out    = role-out , tt , refl
 role-cover role-in1    = role-in1 , tt , refl
 role-cover (role-gp i) = gp-cover′ i (gp-cover i)
+-- D818: unrealised here, its register the stack pointer's
+role-cover role-hd     = role-sp , tt , refl
 
 apart′ : ∀ s → RF.Roles.NoRole riscv64-roles regIx s → ∀ ρ → Cover ρ → ¬ (reg-of ρ ≡ s)
 apart′ s nr ρ (ρ′ , re , e′) e = apart-real s nr ρ′ re (trans (sym e′) e)

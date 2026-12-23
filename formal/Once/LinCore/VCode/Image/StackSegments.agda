@@ -58,7 +58,8 @@ open import Once.LinCore.Core.FlatTypes using (Lit)
 open import Once.LinCore.VCode.Syntax fmt using (VFun; module VFun)
 open import Once.LinCore.VCode.Check.Soundness fmt using (targetsF)
 open import Once.LinCore.VCode.Compile.Emit fmt using (labOf)
-open import Once.LinCore.VCode.Image.EmittedFields fmt {FS} using (LdC; VS; module E)
+open import Once.LinCore.VCode.Image.EmittedFields fmt {FS} using (VS; module E)
+open import Once.LinCore.VCode.Image.EveryInstruction fmt {FS} using (LdC)
 open import Once.LinCore.LabelsC fmt ans bw using (module LabsC)
 open import Once.LinCore.Jumps fmt ans bw using (jump-of; Jmps; jmp)
 open import Once.LinCore.Resources.StackBound {FS} using (Seg; opens; opens-at; Inv; module Steps)
@@ -97,6 +98,11 @@ private
   op-none .(instr-ctrl (c-ret _)) (fv-ctrl (c-ret _)) _ _ = refl
   op-none .(instr-ctrl (c-call-fn _)) (fv-ctrl (c-call-fn _)) _ _ = refl
   op-none .(instr-ctrl c-leave) (fv-ctrl c-leave) _ _ = refl
+  op-none .(instr-ctrl (c-push _)) (fv-ctrl (c-push _)) _ _ = refl
+  op-none .(instr-ctrl (c-pop _)) (fv-ctrl (c-pop _)) _ _ = refl
+  op-none .(instr-ctrl (c-push-at _ _)) (fv-ctrl (c-push-at _ _)) _ _ = refl
+  op-none .(instr-ctrl (c-keep _)) (fv-ctrl (c-keep _)) _ _ = refl
+  op-none .(instr-ctrl (c-call-top _)) (fv-ctrl (c-call-top _)) _ _ = refl
   op-none .(instr-room _) (fv-room _) _ _ = refl
   op-none .(instr-alloc-heap _ _) (fv-alloc _ _) _ _ = refl
   op-none .(instr-free-heap _) (fv-free _) _ _ = refl
@@ -139,7 +145,7 @@ module F (ldConst : ∀ {b} → Lit b → AbstractInstr) (ld : LdC ldConst) (k :
   open Once.LinCore.VCode.Compile.Emit.Emit fmt ldConst k ro using (module InFun; bufOf; usesF)
   open Once.LinCore.VCode.Compile.Emit.EmitAt fmt ldConst k ro H using (colOf)
   open Once.LinCore.VCode.Compile.Emit.EmitAt.Prog fmt ldConst k ro H free using (funC; funsC; progC; frOf)
-  open Once.LinCore.VCode.Image.SymbolsAny.F fmt ans bw {FS} ldConst ld k ro H free using (module IF; funOwn; funCl)
+  open Once.LinCore.VCode.Image.SymbolsAny.F fmt ans bw {FS} ldConst ld k ro H free using (module IF; funOwn; funCl; bodyOwn)
   private
     module EE = E ldConst ld k ro H free
     module GD = Once.LinCore.VCode.Image.Guarded.G fmt {FS} ldConst ld k ro H free
@@ -199,9 +205,9 @@ module F (ldConst : ∀ {b} → Lit b → AbstractInstr) (ld : LdC ldConst) (k :
     mainTag vs =
       tag-seg 0 (instr-ctrl (c-start (frOf mainF) start-stack-words)) (frOf mainF) (bodyM mainF) 0 refl refl
         (opens-ne (bodyM mainF)
-           (Once.LinCore.VCode.Emit.ImageFacts.Body.bodyNE fmt {FS} ldConst k ro EE.ldNE (VFun.name mainF) (bufOf mainF) (frOf mainF) (colOf mainF) (usesF mainF) mainF)
+           (EE.EN.bodyNE mainF)
            vs)
-        (λ q l e n → mainF , refl , seg-lab (bodyM mainF) (IF.bodyOwn mainF mainF) (IF.bodyCl mainF mainF tm) q l e n)
+        (λ q l e n → mainF , refl , seg-lab (bodyM mainF) (bodyOwn mainF) (IF.bodyCl mainF mainF tm) q l e n)
         refl
 
     -- ★ the image's tags

@@ -18,15 +18,14 @@
 -- has run (`Implementation.BoundedStack`, assembled in `Certified`).
 ------------------------------------------------------------------------
 
-open import Data.Nat.Base using (ℕ; zero; suc)
-open import Data.List.Base using (List; []; _∷_)
+open import Data.Nat.Base using (ℕ; zero; suc; _≡ᵇ_)
+open import Data.List.Base using (List; []; _∷_; map)
 open import Data.Maybe.Base using (Maybe; just; nothing)
 open import Data.Product.Base using (Σ; _,_; proj₂)
 open import Data.Sum.Base using (_⊎_; inj₁; inj₂)
-open import Data.Bool.Base using (Bool; true; false)
+open import Data.Bool.Base using (Bool; true; false; _∧_)
 open import Data.Empty using (⊥; ⊥-elim)
-open import Data.List.Relation.Binary.Pointwise using (Pointwise; []; _∷_)
-open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; trans; cong; subst)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; trans; cong; cong₂; subst; subst₂)
 open import Once.CCC.Label using (EntryId; e-fn; e-thunk)
 open import Once.CCC.FrameSemantics using (FrameSemantics; module FrameSemantics)
 open import Once.Type using (fits-int; fits-float)
@@ -42,7 +41,7 @@ open import Once.CCC.Codegen.RoomChecksFacts (FrameSemantics.fs-rooms FS) using 
 
 open FlatMachine {FS}
 open FlatState using (floc; falloc; fpc; fret)
-open AllocState using (frame-slots; saved-frames)
+open AllocState using (frame-slots; saved-frames; marks)
 open LocState using (halted)
 open AbstractExec {FS} using (exec-abstract; exec-load-from-slot-with-value; exec-restore-input-with-value)
 open InstrPrimitives {FS} using (exec-abstract-preserves-saved)
@@ -78,6 +77,22 @@ slots-ea (instr-free-chain n f l) s a =
   cong frame-slots (proj₂ (AbstractExec.chain-alloc {FS} _ (AllocState.next-heap-ref a) (readReg (LocState.regs s) f) (readReg (LocState.regs s) l) s a))
 slots-ea (instr-room k) s a = refl
 slots-ea (instr-list k) s a = Once.CCC.Machine.ListOpKeeps.list-keepsᵃ frame-slots (λ _ _ _ → refl) k s a
+
+-- (D915) …and what entered each frame
+marks-ea : ∀ (i : AbstractInstr) s (a : AllocState {FS}) → marks (proj₂ (exec-abstract i s a)) ≡ marks a
+marks-ea (instr-load _ _) s a = refl
+marks-ea (instr-store _ _) s a = refl
+marks-ea instr-call-closure s a = refl
+marks-ea (instr-sigop si) s a = refl
+marks-ea instr-save-closure-reg s a = refl
+marks-ea (instr-alloc-heap ar n) s a = refl
+marks-ea (instr-reg-op r) s a = refl
+marks-ea (instr-ctrl c) s a = refl
+marks-ea (instr-free-heap n) s a = refl
+marks-ea (instr-free-chain n f l) s a =
+  cong marks (proj₂ (AbstractExec.chain-alloc {FS} _ (AllocState.next-heap-ref a) (readReg (LocState.regs s) f) (readReg (LocState.regs s) l) s a))
+marks-ea (instr-room k) s a = refl
+marks-ea (instr-list k) s a = Once.CCC.Machine.ListOpKeeps.list-keepsᵃ marks (λ _ _ _ → refl) k s a
 
 ------------------------------------------------------------------------
 -- 2. The segments: the frame a point holds
@@ -170,16 +185,52 @@ record Seg (prog : AbstractTrace) : Set where
 -- 4. The invariant, and every instruction keeps it
 ------------------------------------------------------------------------
 
-record Inv (prog : AbstractTrace) (fs : FlatState) : Set where
-  constructor mkInv
-  field
-    cur : frame-slots (falloc fs) ≡ F prog (fpc fs)
-    svd : Pointwise (λ fr r → proj₂ fr ≡ F prog r) (saved-frames (falloc fs)) (fret fs)
-open Inv
+-- a point no segment opens at
+NotOpen : AbstractTrace → ℕ → Set
+NotOpen prog p = opm (fetch prog p) ≡ nothing
+
+-- D915: the frames, top first, with what entered each: the active calls' frames, each `F` of its point (the current
+-- call's the pc, a caller's its pending return), each with the words that call pushed above it (a frame of one slot,
+-- never at an opener: an entry's frame is a call's)
+data Frames (prog : AbstractTrace) : ℕ → List ℕ → List ℕ → List Bool → Set where
+  fr-outer  : ∀ {p n ms} → n ≡ F prog p → Frames prog p [] (n ∷ []) ms
+  fr-pushed : ∀ {p rs n ns ms} → NotOpen prog p → n ≡ 1 → Frames prog p rs ns ms → Frames prog p rs (n ∷ ns) (false ∷ ms)
+  fr-called : ∀ {p r rs n ns ms} → n ≡ F prog p → Frames prog r rs ns ms → Frames prog p (r ∷ rs) (n ∷ ns) (true ∷ ms)
+
+-- the frames' sizes, the current first
+slotsOf : AllocState {FS} → List ℕ
+slotsOf a = frame-slots a ∷ map proj₂ (saved-frames a)
+
+Inv : AbstractTrace → FlatState → Set
+Inv prog fs = Frames prog (fpc fs) (fret fs) (slotsOf (falloc fs)) (marks (falloc fs))
 
 -- a state is good when halted, or the invariant holds
 Good : AbstractTrace → FlatState → Set
 Good prog fs = halted (floc fs) ≡ true ⊎ Inv prog fs
+
+-- the frames at another point of the same budget, not an opener
+move : ∀ {prog p q rs ns ms} → NotOpen prog q → F prog q ≡ F prog p → Frames prog p rs ns ms → Frames prog q rs ns ms
+move nq e (fr-outer x)      = fr-outer (trans x (sym e))
+move nq e (fr-pushed _ o f) = fr-pushed nq o (move nq e f)
+move nq e (fr-called x f)   = fr-called (trans x (sym e)) f
+
+-- the frames of an allocator that keeps the sizes, the saved frames and the marks
+keepA : ∀ {prog q rs} (a a′ : AllocState {FS}) → frame-slots a′ ≡ frame-slots a → saved-frames a′ ≡ saved-frames a
+      → marks a′ ≡ marks a → Frames prog q rs (slotsOf a) (marks a) → Frames prog q rs (slotsOf a′) (marks a′)
+keepA {prog} {q} {rs} a a′ es ev em f =
+  subst₂ (Frames prog q rs) (sym (cong₂ _∷_ es (cong (map proj₂) ev))) (sym em) f
+
+private
+  no-frames : ∀ {prog p rs ms} → Frames prog p rs [] ms → ⊥
+  no-frames ()
+
+  and3 : ∀ (x y z : Bool) → (x ∧ y ∧ z) ≡ true → z ≡ true
+  and3 true  true  z e  = e
+  and3 true  false z ()
+  and3 false y     z ()
+
+  nothing≢just : ∀ {A : Set} {a : A} → nothing ≡ just a → ⊥
+  nothing≢just ()
 
 module Steps (prog : AbstractTrace) (S : Seg prog) where
   open Seg S
@@ -202,12 +253,17 @@ module Steps (prog : AbstractTrace) (S : Seg prog) where
       viewC (c-ret _)             e = refl
       viewC (c-call-fn _)         e = refl
       viewC c-leave               e = refl
+      viewC (c-push _)            e = refl
+      viewC (c-pop _)             e = refl
+      viewC (c-push-at _ _)       e = refl
+      viewC (c-keep _)            e = refl
+      viewC (c-call-top _)        e = refl
 
       view : ∀ j → FpView j → fetch prog (suc p) ≡ just j → opens j ≡ nothing
       view _ (fv-ctrl c)        e = viewC c e
       view _ (fv-alloc _ _)     e = refl
       view _ (fv-free _)        e = refl
-      view _ (fv-chain _)       e = refl
+      view _ (fv-chain _ _ _)   e = refl
       view _ (fv-room _)        e = refl
       view _ (fv-other ct _ _)  e = cong opens-at ct
 
@@ -236,43 +292,54 @@ module Steps (prog : AbstractTrace) (S : Seg prog) where
   at-plain : ∀ p i → fetch prog p ≡ just i → opens i ≡ nothing → F prog p ≡ G prog p
   at-plain p i fe on = zap-n (G prog p) (trans (cong opm fe) on)
 
+  -- past a fall-through, not an opener
+  nc : ∀ p i → fetch prog p ≡ just i → stops i ≡ false → NotOpen prog (suc p)
+  nc = next-closed
+
+  -- the pc moves on to the next instruction, the frames as they are
+  on : ∀ fs i → Inv prog fs → fetch prog (fpc fs) ≡ just i → opens i ≡ nothing → stops i ≡ false
+     → Frames prog (suc (fpc fs)) (fret fs) (slotsOf (falloc fs)) (marks (falloc fs))
+  on fs i I fe op ns = move (nc (fpc fs) i fe ns) (fall (fpc fs) i fe op ns) I
+
   -- a straight instruction, its step or its fault
   straight : ∀ i fs → Inv prog fs → fetch prog (fpc fs) ≡ just i → opens i ≡ nothing → stops i ≡ false
            → Good prog (flat-step-straight i fs)
-  straight i fs I fe on ns = straight-keeps (Good prog) i fs (inj₂ (mkInv c s)) (inj₁ refl)
-    where
-      c = trans (slots-ea i (floc fs) (falloc fs)) (trans (cur I) (sym (fall (fpc fs) i fe on ns)))
-      s = subst (λ l → Pointwise (λ fr r → proj₂ fr ≡ F prog r) l (fret fs))
-                (sym (exec-abstract-preserves-saved i (floc fs) (falloc fs))) (svd I)
+  straight i fs I fe op ns =
+    straight-keeps (Good prog) i fs
+      (inj₂ (keepA (falloc fs) (proj₂ (exec-abstract i (floc fs) (falloc fs)))
+                   (slots-ea i (floc fs) (falloc fs)) (exec-abstract-preserves-saved i (floc fs) (falloc fs))
+                   (marks-ea i (floc fs) (falloc fs)) (on fs i I fe op ns)))
+      (inj₁ refl)
 
   -- the pc moves on, nothing else
   next : ∀ i fs → Inv prog fs → fetch prog (fpc fs) ≡ just i → opens i ≡ nothing → stops i ≡ false
        → Inv prog (record fs { fpc = suc (fpc fs) })
-  next i fs I fe on ns = mkInv (trans (cur I) (sym (fall (fpc fs) i fe on ns))) (svd I)
+  next i fs I fe op ns = on fs i I fe op ns
 
   -- a jump to `mt`, the label `n`'s
   jump : ∀ fs i n (mt : Maybe ℕ) → Inv prog fs → fetch prog (fpc fs) ≡ just i → opens i ≡ nothing
        → find-label prog n ≡ mt → (∀ t → find-label prog n ≡ just t → G prog t ≡ G prog (fpc fs))
        → Good prog (do-jump mt fs)
-  jump fs i n nothing  I fe on e hj = inj₁ refl
-  jump fs i n (just t) I fe on e hj =
-    inj₂ (mkInv (trans (cur I) (trans (at-plain (fpc fs) i fe on) (trans (sym (hj t e)) (sym (at-label t n (find-label-sound prog n t e))))))
-                (svd I))
+  jump fs i n nothing  I fe op e hj = inj₁ refl
+  jump fs i n (just t) I fe op e hj =
+    let fl = find-label-sound prog n t e
+    in inj₂ (move (cong opm fl)
+                  (trans (at-label t n fl) (trans (hj t e) (sym (at-plain (fpc fs) i fe op)))) I)
 
-  -- a call lands on an entry `j`: an empty frame, the caller's saved
+  -- a call lands on an entry `j`: an empty frame entered by a call, the caller's below, owed the next point
   enter : ∀ i fs j → Inv prog fs → fetch prog (fpc fs) ≡ just i → opens i ≡ nothing → stops i ≡ false
         → (Σ EntryId λ ℓ → Σ ℕ λ b → fetch prog j ≡ just (instr-ctrl (c-entry ℓ b)))
         → Good prog (do-call-at (just j) fs)
-  enter i fs j I fe on ns (ℓ , b , fj) =
-    inj₂ (mkInv (sym (cong (λ m → zap (opm m) (G prog j)) fj))
-                (trans (cur I) (sym (fall (fpc fs) i fe on ns)) ∷ svd I))
+  enter i fs j I fe op ns (ℓ , b , fj) =
+    inj₂ (fr-called (sym (cong (λ m → zap (opm m) (G prog j)) fj)) (on fs i I fe op ns))
 
-  -- a direct call
-  call-fn : ∀ fs f (mj : Maybe ℕ) → Inv prog fs → fetch prog (fpc fs) ≡ just (instr-ctrl (c-call-fn f))
+  -- a direct call (also with words pushed: `c-call-top`)
+  call-fn : ∀ fs f c (mj : Maybe ℕ) → Inv prog fs → fetch prog (fpc fs) ≡ just (instr-ctrl c)
+          → opensC c ≡ nothing → stops (instr-ctrl c) ≡ false
           → find-fn prog f ≡ mj → Good prog (do-call-at mj fs)
-  call-fn fs f nothing  I fe e = inj₁ refl
-  call-fn fs f (just j) I fe e =
-    enter (instr-ctrl (c-call-fn f)) fs j I fe refl refl
+  call-fn fs f c nothing  I fe op ns e = inj₁ refl
+  call-fn fs f c (just j) I fe op ns e =
+    enter (instr-ctrl c) fs j I fe op ns
       (let (b , fj) = find-entry-sound prog (e-fn f) j e in e-fn f , b , fj)
 
   -- a closure call
@@ -286,28 +353,75 @@ module Steps (prog : AbstractTrace) (S : Seg prog) where
           (enter instr-call-closure fs j I fe refl refl
              (let (b , fj) = find-thunk-sound prog ℓ j fq in e-thunk ℓ , b , fj))
 
-  -- a return: the saved frame back, at its pending return
+  -- the frames under a call's, by the gate's mark
+  under-call : ∀ {q r rs n ns ms} → Frames prog q (r ∷ rs) (n ∷ ns) ms → by-call ms ≡ true
+             → Frames prog r rs ns (under ms)
+  under-call (fr-pushed _ _ _) ()
+  under-call (fr-called _ f) e = f
+
+  -- the frames under a pushed word's, by the gate's mark
+  under-push : ∀ {q rs n s ns ms} → Frames prog q rs (n ∷ s ∷ ns) (false ∷ ms) → Frames prog q rs (s ∷ ns) ms
+  under-push (fr-pushed _ _ f) = f
+
+  -- the allocator a frame left: the saved ones' sizes, the marks under
+  left : ∀ {q rs} (a : AllocState {FS}) (sv : List _) → saved-frames a ≡ sv
+       → Frames prog q rs (map proj₂ sv) (under (marks a)) → Frames prog q rs (slotsOf (leave-frame a)) (marks (leave-frame a))
+  left a []              esv f = ⊥-elim (no-frames f)
+  left {q} {rs} a ((f₀ , s₀) ∷ frs) esv f =
+    subst₂ (Frames prog q rs)
+      (sym (cong₂ _∷_ (leave-frame-slots-∷ a f₀ s₀ frs esv) (cong (map proj₂) (leave-frame-saved-∷ a f₀ s₀ frs esv))))
+      (sym (cong (λ l → marks (leave-frame-aux l a)) esv)) f
+
+  -- a return: the caller's frames back, at its pending return
   ret : ∀ fs b → Inv prog fs → Good prog (do-ret b (fret fs) fs)
   ret fs b I = go (retView b fs)
     where
-      land : ∀ p ps (sv : List _) → saved-frames (falloc fs) ≡ sv
-           → Pointwise (λ fr r → proj₂ fr ≡ F prog r) sv (p ∷ ps)
-           → Inv prog (record fs { falloc = leave-frame (falloc fs) ; fpc = p ; fret = ps })
-      land p ps ((f , s) ∷ frs) esv (r ∷ rs) =
-        mkInv (trans (leave-frame-slots-∷ (falloc fs) f s frs esv) r)
-              (subst (λ l → Pointwise (λ fr r → proj₂ fr ≡ F prog r) l ps) (sym (leave-frame-saved-∷ (falloc fs) f s frs esv)) rs)
-
       go : RetPost b fs → Good prog (do-ret b (fret fs) fs)
       go (rp-fault e) = subst (Good prog) (sym e) (inj₁ refl)
-      go (rp-ret p ps e be eq) =
+      go (rp-ret p ps e be _ eq) =
         subst (Good prog) (sym eq)
-          (inj₂ (land p ps (saved-frames (falloc fs)) refl
-                   (subst (Pointwise (λ fr r → proj₂ fr ≡ F prog r) (saved-frames (falloc fs))) e (svd I))))
+          (inj₂ (left (falloc fs) (saved-frames (falloc fs)) refl
+                   (under-call (subst (λ r → Frames prog (fpc fs) r (slotsOf (falloc fs)) (marks (falloc fs))) e I) be)))
 
-  -- an opener reserves its budget
+  -- an opener reserves its budget: the frame in force is a call's (a pushed word is never at an opener)
+  reopen : ∀ {p q rs n ns ms} b → (NotOpen prog p → ⊥) → b ≡ F prog q → Frames prog p rs (n ∷ ns) ms → Frames prog q rs (b ∷ ns) ms
+  reopen b no e (fr-outer _)        = fr-outer e
+  reopen b no e (fr-pushed nop _ _) = ⊥-elim (no nop)
+  reopen b no e (fr-called _ f)     = fr-called e f
+
   open-at : ∀ fs i b → Inv prog fs → fetch prog (fpc fs) ≡ just i → opens i ≡ just b → stops i ≡ false
           → Good prog (do-thunk b fs)
-  open-at fs i b I fe ob ns = inj₂ (mkInv (sym (opened (fpc fs) i b fe ob ns)) (svd I))
+  open-at fs i b I fe ob ns =
+    inj₂ (reopen b (λ nop → nothing≢just (trans (sym nop) (trans (cong opm fe) ob))) (sym (opened (fpc fs) i b fe ob ns)) I)
+
+  -- a word pushed (or not, at a null), or a fault
+  push : ∀ fs i (t : Maybe Bool) (w : Maybe (StoredValue FS)) → Inv prog fs → fetch prog (fpc fs) ≡ just i
+       → opens i ≡ nothing → stops i ≡ false → Good prog (push-if t w fs)
+  push fs i (just true)  w        I fe op ns = inj₂ (on fs i I fe op ns)
+  push fs i (just false) (just v) I fe op ns = inj₂ (fr-pushed (nc (fpc fs) i fe ns) refl (on fs i I fe op ns))
+  push fs i (just false) nothing  I fe op ns = inj₁ refl
+  push fs i nothing      w        I fe op ns = inj₁ refl
+
+  -- a pop: of a pushed word's frame (the gate), the frames under it
+  pop-land : ∀ fs i r (sv : List _) (ms : List Bool) → saved-frames (falloc fs) ≡ sv → marks (falloc fs) ≡ ms
+           → by-push sv ms ≡ true → Inv prog fs → fetch prog (fpc fs) ≡ just i → stops i ≡ false → opens i ≡ nothing
+           → Good prog (pop-at true r fs)
+  pop-land fs i r [] ms esv em () I fe ns op
+  pop-land fs i r (_ ∷ _) [] esv em () I fe ns op
+  pop-land fs i r (_ ∷ _) (true ∷ _) esv em () I fe ns op
+  pop-land fs i r ((f₀ , s₀) ∷ frs) (false ∷ ms) esv em bp I fe ns op =
+    inj₂ (left (falloc fs) ((f₀ , s₀) ∷ frs) esv
+            (subst (λ m → Frames prog (suc (fpc fs)) (fret fs) (s₀ ∷ map proj₂ frs) m) (sym (cong under em))
+               (under-push (subst₂ (Frames prog (suc (fpc fs)) (fret fs))
+                                    (cong (λ l → frame-slots (falloc fs) ∷ map proj₂ l) esv) em (on fs i I fe op ns)))))
+
+  pop : ∀ fs i r (g : Bool) → pop-ok r (falloc fs) ≡ g → Inv prog fs → fetch prog (fpc fs) ≡ just i
+      → stops i ≡ false → opens i ≡ nothing → Good prog (pop-at g r fs)
+  pop fs i r false eg I fe ns op = inj₁ refl
+  pop fs i r true  eg I fe ns op =
+    pop-land fs i r (saved-frames (falloc fs)) (marks (falloc fs)) refl refl
+      (and3 (regIn FS r) (frame-slots (falloc fs) ≡ᵇ 1) (by-push (saved-frames (falloc fs)) (marks (falloc fs))) eg)
+      I fe ns op
 
   -- the word as a tag: the straight step, or a fault
   nz : ∀ fs (v : StoredValue FS) → Inv prog fs → fetch prog (fpc fs) ≡ just (instr-reg-op out-nz) → Good prog (do-nz v fs)
@@ -339,27 +453,36 @@ module Steps (prog : AbstractTrace) (S : Seg prog) where
   step instr-call-closure       fs I fe = call-clo fs I fe
   step (instr-sigop si)         fs I fe = straight (instr-sigop si) fs I fe refl refl
   step instr-save-closure-reg   fs I fe =
-    save-keeps (Good prog) (regRd (floc fs) Input1) fs
-      (inj₂ (mkInv (trans (cur I) (sym (fall (fpc fs) instr-save-closure-reg fe refl refl))) (svd I))) (inj₁ refl)
+    save-keeps (Good prog) (regRd (floc fs) Input1) fs (inj₂ (on fs instr-save-closure-reg I fe refl refl)) (inj₁ refl)
   step (instr-alloc-heap ar n)     fs I fe = straight (instr-alloc-heap ar n) fs I fe refl refl
   step (instr-reg-op out-nz)    fs I fe = nz fs (readReg (LocState.regs (floc fs)) Output) I fe
   step (instr-reg-op out-z)     fs I fe = straight (instr-reg-op out-z) fs I fe refl refl
   step (instr-reg-op (r-dead d)) fs I fe = straight (instr-reg-op (r-dead d)) fs I fe refl refl
+  step (instr-reg-op (r-bit d)) fs I fe = straight (instr-reg-op (r-bit d)) fs I fe refl refl
   step (instr-free-heap n)      fs I fe = straight (instr-free-heap n) fs I fe refl refl
   step (instr-free-chain n f l) fs I fe = straight (instr-free-chain n f l) fs I fe refl refl
   step (instr-reg-op (r-sigop si as d)) fs I fe = straight (instr-reg-op (r-sigop si as d)) fs I fe refl refl
   step (instr-ctrl (c-branch-reg r z n)) fs I fe =
     br-reg fs r z n (polar z (reg-test (falloc fs) (floc fs) r)) I fe
   step (instr-room k)           fs I fe = straight (instr-room k) fs I fe refl refl
+  step (instr-list k)           fs I fe = straight (instr-list k) fs I fe refl refl
   step (instr-ctrl (c-label n)) fs I fe = inj₂ (next (instr-ctrl (c-label n)) fs I fe refl refl)
   step (instr-ctrl (c-jmp n))   fs I fe =
     jump fs (instr-ctrl (c-jmp n)) n (find-label prog n) I fe refl refl (λ t e → jumps (fpc fs) n t fe e)
   step (instr-ctrl (c-branch-tag-zero n)) fs I fe = br-tag fs n (tag-test (flat-read-tag (falloc fs) (floc fs))) I fe
   step (instr-ctrl (c-entry ℓ b)) fs I fe = open-at fs (instr-ctrl (c-entry ℓ b)) b I fe refl refl
   step (instr-ctrl (c-ret b))   fs I fe = ret fs b I
-  step (instr-ctrl (c-call-fn f)) fs I fe = call-fn fs f (find-fn prog f) I fe refl
+  step (instr-ctrl (c-call-fn f)) fs I fe = call-fn fs f (c-call-fn f) (find-fn prog f) I fe refl refl refl
+  step (instr-ctrl (c-call-top f)) fs I fe = call-fn fs f (c-call-top f) (find-fn prog f) I fe refl refl refl
   step (instr-ctrl (c-start b r)) fs I fe = open-at fs (instr-ctrl (c-start b r)) b I fe refl refl
   step (instr-ctrl c-leave)     fs I fe = inj₁ refl
+  step (instr-ctrl (c-push r))  fs I fe =
+    push fs (instr-ctrl (c-push r)) (just false) (opndWord (floc fs) (ro-reg r)) I fe refl refl
+  step (instr-ctrl (c-keep r))  fs I fe =
+    push fs (instr-ctrl (c-keep r)) (just false) (opndWord (floc fs) (ro-reg r)) I fe refl refl
+  step (instr-ctrl (c-push-at r k)) fs I fe =
+    push fs (instr-ctrl (c-push-at r k)) (tag-test (opndWord (floc fs) (ro-at r k))) (opndWord (floc fs) (ro-at r k)) I fe refl refl
+  step (instr-ctrl (c-pop r))   fs I fe = pop fs (instr-ctrl (c-pop r)) r (pop-ok r (falloc fs)) refl I fe refl refl
 
   -- ★ THE RUN: from a good state, every state is good
   run : ∀ k fs → Good prog fs → Good prog (exec-flat k prog fs)
@@ -375,17 +498,15 @@ module Steps (prog : AbstractTrace) (S : Seg prog) where
       go true  h = subst (Good prog) (sym (exec-flat-halted (suc k) prog fs h)) (inj₁ h)
       go false h = go-f h (fetch prog (fpc fs)) refl
 
-  -- ★★ BOUNDED STACK: from a start state (pc 0, no frame, nothing saved, no
-  -- return owed), at every step the run has not halted at, the current frame
-  -- is `F` of the pc and every saved frame `F` of its pending return
+  -- ★★ BOUNDED STACK (D915): from a start state (pc 0, no frame, nothing saved, no return owed), at every step the run
+  -- has not halted at, the frames are the active calls' frames, each `F` of its point, each with the words it pushed
   bounded : ∀ fs₀ → fpc fs₀ ≡ 0 → frame-slots (falloc fs₀) ≡ 0 → saved-frames (falloc fs₀) ≡ [] → fret fs₀ ≡ []
           → ∀ k → halted (floc (exec-flat k prog fs₀)) ≡ false → Inv prog (exec-flat k prog fs₀)
   bounded fs₀ p0 z sv rt k h = out (run k fs₀ (inj₂ start))
     where
       start : Inv prog fs₀
-      start = mkInv (trans z (sym (trans (cong (F prog) p0) (zap0 (opm (fetch prog 0))))))
-                    (subst (λ r → Pointwise (λ fr r → proj₂ fr ≡ F prog r) (saved-frames (falloc fs₀)) r) (sym rt)
-                       (subst (λ l → Pointwise (λ fr r → proj₂ fr ≡ F prog r) l []) (sym sv) []))
+      start = subst₂ (λ r l → Frames prog (fpc fs₀) r (frame-slots (falloc fs₀) ∷ map proj₂ l) (marks (falloc fs₀)))
+                (sym rt) (sym sv) (fr-outer (trans z (sym (trans (cong (F prog) p0) (zap0 (opm (fetch prog 0)))))))
 
       out : Good prog (exec-flat k prog fs₀) → Inv prog (exec-flat k prog fs₀)
       out (inj₁ t) = ⊥-elim (t≢f (trans (sym t) h))

@@ -33845,3 +33845,51 @@ A (D911) and B (D912) hold. The arm's one gate:
 
 Plan 0.159's owned list-map is DONE, its last arm (the user, 2026-12-24). Next, before the master merge (plan 0.159
 "BEFORE THE MASTER MERGE"): NoCopy's and NoLeak's flat forms (`Certified.Owed`), then MERGE.md's gates. No Spec change.
+
+### D914 — Plan 0.159, before the master merge: the flat NoCopy at `--vcode` needs the per-step facility; its size, for the user (proposed, 2026-12-24)
+
+The pre-merge list (plan 0.159) has NoCopy's flat form first, "image level done". The image-level proofs (D501's
+`CopyCode`, `CopyRun`, `NoCopyImage`, the bridge `LinearCF`/`NoCopyCore`) were the slot path's, deleted in T4b
+(D782): at `--vcode` nothing of NoCopy is proved.
+- A shortcut tried and refuted: "no warning ⇒ the image has no cell copy block" (then `Run.CopyFree` holds with
+  nothing to avoid). False: the universe gives every type it holds a copy and a free key (`Universe.allK`), so every
+  list program's image has `kcopy (μt …)`. The claim is D501's: the blocks are there, no run enters one.
+- What decides which entry a run enters: a closure is called through its cell's code word (`VCode.Syntax.vcallc c
+  w`), and the cell holds its copy trampoline's word too (`Lower.trampCm`, "a fresh cell with the same code words").
+  A load in the program's code reads a cell's header word only if the cell's type says so: typing, which only the
+  simulation's memory relation has. So no static route (D514's, which gave `BoundedStack`) and no relation-free
+  per-instruction invariant reach it (D515/D516's finding, unchanged at `--vcode`).
+- The layers carry observables only: `Layers.VLowered` (the core run's events, whole or cut runs) and `EmitSim`
+  (`match`: N VCode steps are SOME flat chain with the same observables, the chain opaque). The flat claim needs the
+  entries entered, so: (1) `EmitSim.match` gains "along the chain, a flat `c-entry e` is the first step of a VCode
+  call of `e`" (every emission proof: one fact per call instruction's chunk); (2) `VLowered` gains "a VCode call of a
+  cell copy function is a core copy of cells" (every simulation, the arms' included); (3) a `CF` core run (no warning,
+  through the core passes and `--inline`) performs no copy of cells. NoLeak's `reachable` threads more (every live
+  block reachable at every flat step).
+- SIZE: weeks (D516 counted 61 simulation modules then; the arms added more), NoLeak after it. The branch's other
+  pre-merge items (the x86-32 and riscv64 roots, inherited since D818 (D823); MERGE.md's gates) are days.
+- PROPOSED, for the user (the merge waits on it): the master merge with both flat forms owed as today
+  (`Certified.Owed`, named, not premises), the per-step facility a plan of its own; or both on this branch first.
+
+### D915 — BoundedStack restated: the active calls' frames with the words each pushed; everything pushed is popped (2026-12-24)
+
+The user (2026-12-17): BoundedStack is not a constant bound but "everything put on the stack is at some point taken
+off", `NoLeak`'s property for the stack. D502's statement (the stack is exactly the active calls' frames, each a static
+size) is false where a loop pushes words (a tree's walk, plan 0.159 arm 2), and `Resources.StackBound` did not cover
+the push instructions (`c-push`, `c-pop`, `c-push-at`, `c-keep`, `c-call-top`) since they were added.
+- `Implementation.FramesAt F fs` is now `CallStack F pc fret slots marks` over the frames top first with what entered
+  each (`AllocState.marks`): an outermost frame `F p`; a pushed word's frame of one slot, at its call's point; a call's
+  frame `F p`, its caller below at the return it is owed. A return leaves only a call's frame (the machine's gate,
+  `Flat.do-ret`), so nothing a call pushes outlives it; with no push it is D502's first statement. An implementation
+  claim; no Spec change.
+- `Resources.StackBound`: the invariant `Frames` is `CallStack` with "a pushed word is never at an opener" (so an
+  entry's frame is a call's, `reopen`); every instruction keeps it or halts: push/keep/push-at (`push`, its null
+  skip), pop (`pop`: the gate's `by-push` gives the pushed frame and a saved one under it), call with words pushed
+  (`call-fn` at `c-call-top`), return (`under-call`, `left`). `marks-ea`: a straight instruction keeps the marks.
+- Found on the way: `Implementation` had not checked since D821 (`Allocates` over `instr-alloc-heap ar`, `FreedBy`
+  without `instr-list`), so neither had `Certified`; `StackSegments` read names `EmittedFields`/`ImageFacts.Body` no
+  longer export. Both fixed. Open: `Image.StackCompiled` over the deleted `Image.Equation` (the `--vcode` case, to
+  `Passes.Compiled`/`Image.OfProgram` at `PushCovered`), the x86-32 and riscv64 arch layers (plan 0.159 "BEFORE THE
+  MASTER MERGE" 3b).
+- Checks: `make agda` on `Implementation`, `Resources.StackBound`, `StackTag`, `VCode.Image.StackSegments`,
+  `ArchCorrectness/RiscV64/RegFacts` exit 0.
