@@ -155,7 +155,11 @@ module ML {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
 
   -- `xN` the node, `r` the first cell (distinct)
   module Map (frm : ℕ) (bl : List (VBlock ℕ)) (st : List Susp) (xN r : ℕ) (stepC : List (VIns ℕ)) (drx : ¬ r ≡ xN)
-             {S : Set} (hw gw : S → W) where
+             {S : Set} (hw gw : S → W) (Ok : S → Set) where
+
+    -- a cell whose head may be written
+    Live : AllocState {FS} → ℕ → Set
+    Live al s = consHead Data.Nat.< AllocState.block-size al s × AllocState.freed al s ≡ false
 
     -- ★ the step's run: the cell's head the step's word, the node and the first cell where they were
     record StepOut (e : Env) (m : Mem) (k : VCode ℕ) (i : Id) (x : S) : Set where
@@ -170,7 +174,7 @@ module ML {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
         tr  : Tr N (vstate frm bl (seqI stepC k) e m st)
 
     StepM : Set
-    StepM = ∀ x (e : Env) m i nx k → e xN ≡ just (cellPtr i)
+    StepM = ∀ x → Ok x → ∀ (e : Env) m i nx k → e xN ≡ just (cellPtr i) → Live (Mem.alloc m) (serial i)
           → LocState.heapMem (Mem.loc m) (cellLoc i consHead) ≡ just (hw x)
           → LocState.heapMem (Mem.loc m) (cellLoc i cellLink) ≡ just nx
           → LocState.halted (Mem.loc m) ≡ false → StepOut e m k i x
@@ -197,11 +201,12 @@ module ML {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
       loop : ∀ xs is {x i} (e : Env) m → e xN ≡ just (cellPtr i)
            → LSeg (LocState.heapMem (Mem.loc m)) (cellPtr i) (map hw (x ∷ xs)) (i ∷ is)
            → Data.List.Relation.Unary.Unique.Propositional.Unique (serials (i ∷ is))
+           → All Ok (x ∷ xs) → All (Live (Mem.alloc m)) (serials (i ∷ is))
            → LocState.halted (Mem.loc m) ≡ false → Out e m (i ∷ is) (x ∷ xs)
-      loop xs is {x} {i} e m ex (_ , hh , n , hn , seg) u hm = by xs is seg u
+      loop xs is {x} {i} e m ex (_ , hh , n , hn , seg) u (ok ∷ oks) (lv ∷ lvs) hm = by xs is seg u oks lvs
         where
           H₀ = LocState.heapMem (Mem.loc m)
-          St = stepM x e m i n cont ex hh hn hm
+          St = stepM x ok e m i n cont ex lv hh hn hm
           e₁ = StepOut.e′ St
           m₁ = StepOut.m′ St
           A₁ = StepOut.asb St
@@ -228,8 +233,8 @@ module ML {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
           tr2 = tr-+ (StepOut.tr St) (subst (Tr 1) (sym (StepOut.run St)) (tr-step (λ _ → tt) (subst (Tr 0) (sym L) (λ _ ()))))
 
           by : ∀ xs is → LSeg H₀ n (map hw xs) is → Data.List.Relation.Unary.Unique.Propositional.Unique (serials (i ∷ is))
-             → Out e m (i ∷ is) (x ∷ xs)
-          by [] [] refl u′ = record
+             → All Ok xs → All (Live (Mem.alloc m)) (serials is) → Out e m (i ∷ is) (x ∷ xs)
+          by [] [] refl u′ _ _ = record
             { N = (StepOut.N St + 1 + 1) ; e′ = e₂ ; m′ = m₂
             ; run = trans (steps-+ (StepOut.N St + 1) 1 σ₀) (trans (cong (stepsS P 1) R2) (step+ 0 σ₂ _ B refl))
             ; r-e = r₂ ; asb = A₂
@@ -238,7 +243,7 @@ module ML {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
             where
               B : stepS P σ₂ ≡ vstate frm bl eb e₂ m₂ st
               B = trans (brt-step frm bl st xN 2 [] 1 [] e₂ m₂ (set-hit e₁ xN n) refl (AsBut.a-hlt A₁)) (jump-eq σ₂ 2 [] be refl)
-          by (x′ ∷ xs′) (i′ ∷ is′) (px′ , rest′) (d ∷ u′) = record
+          by (x′ ∷ xs′) (i′ ∷ is′) (px′ , rest′) (d ∷ u′) oks′ lvs′ = record
             { N = (StepOut.N St + 1 + 1) + Out.N Q ; e′ = Out.e′ Q ; m′ = Out.m′ Q
             ; run = trans (steps-+ ((StepOut.N St + 1 + 1)) (Out.N Q) σ₀) (trans (cong (stepsS P (Out.N Q)) R3) (Out.run Q))
             ; r-e = trans (Out.r-e Q) r₂
@@ -263,6 +268,6 @@ module ML {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
               Q = loop xs′ is′ {x′} {i′} e₂ m₂ ex₂
                     (lseg-stable (λ l → AsBut.a-heap A₂ l) (map hw (x′ ∷ xs′)) (i′ ∷ is′)
                       (lseg-wrh H₀ i (gw x) (map hw (x′ ∷ xs′)) (i′ ∷ is′) (all-ser {i} (i′ ∷ is′) d) (refl , rest′)))
-                    u′ (AsBut.a-hlt A₁)
-          by []       (_ ∷ _) () _
-          by (_ ∷ _)  []      () _
+                    u′ oks′ (subst (λ al → All (Live al) (serials (i′ ∷ is′))) (sym (AsBut.a-al A₂)) lvs′) (AsBut.a-hlt A₁)
+          by []       (_ ∷ _) () _ _ _
+          by (_ ∷ _)  []      () _ _ _
