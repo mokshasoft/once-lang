@@ -24,7 +24,8 @@ open import Data.Maybe.Base using (just)
 open import Data.Product.Base using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.Sum.Base using (_⊎_; inj₁; inj₂)
 open import Data.Empty using (⊥; ⊥-elim)
-open import Data.Bool.Base using (false)
+open import Data.Bool.Base using (false; true)
+import Data.List.Properties
 open import Function.Base using (case_of_)
 open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; trans; cong; cong₂; subst)
 open import Once.Spec.Numerics using (TargetNum)
@@ -36,14 +37,14 @@ open import Once.Spec.Name using (CanonicalName)
 
 module Once.LinCore.VCode.Sim.Step.ListCall (fmt : TargetNum) (ans : FFIAnswers) (bw : Base → ℕ) where
 
-open import Once.LinCore.Core.Syntax fmt using (One; Defs; LTm; Tm; LF∙; μt; owns; lcata)
+open import Once.LinCore.Core.Syntax fmt using (One; Defs; LTm; Tm; LF∙; μt; owns; lcata; borrows; lentOn; _⊗t_)
 open import Once.LinCore.CoreOpt.Recognise.MonoidInversion fmt using (LIST)
 open import Once.LinCore.Image.Machine fmt bw
 open import Once.SourcePath using (SrcPath)
 open import Once.LinCore.Image.Run fmt ans bw using (Ret)
 open import Once.LinCore.Image.Configurations fmt bw using (_∣_; _∥_; Slots; Stk; _∷ˢ_; see)
 open import Once.LinCore.Image.Universe fmt bw
-open import Once.LinCore.Core.Values fmt bw using (MV; Id)
+open import Once.LinCore.Core.Values fmt bw using (MV; Id; mone)
 open import Once.LinCore.Events.Semantics fmt ans bw using (cnt; Heap)
 open import Once.LinCore.Image.Holds fmt ans bw using (own; held; Within)
 open import Once.LinCore.Image.HoldsImage fmt ans bw using (OwnR; InvH; module InvH; envR≤)
@@ -75,7 +76,7 @@ module LC {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
           (Pv : List (VFun ℕ)) where
   open ProgramW ds f (univ ds f) refl using (U; ncty)
   open Once.LinCore.VCode.Sim.Relation.R fmt ans bw {FS} ds f ldConst fr wordOf
-    using (VRelated; module VRelated; T₀; FrameKeep; fkG)
+    using (VRelated; module VRelated; T₀; FrameKeep; fkG; FrameOK; Ctr)
   open Rel {FS} U wordOf using (W)
   open Step {FS} {ℕ} Data.Nat._≟_ ldConst using (Env; Mem; module Mem; set; gets)
   open Machine {FS} {ℕ} Data.Nat._≟_ ldConst fr using (VState; vstate; module VState; stepsS)
@@ -234,3 +235,51 @@ module LC {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
       CL = cells-of hh inj (λ i → top-le es v os r inv i) (InvH.i-le1 inv) vvV
       CR = fn κ∈ (VState.frame σ) (VState.blocks σ) cK (VState.stack σ) (VState.env σ) (VState.vmem σ) (aE ++ aV) c
              wsE xw θ (see es) v n gA (proj₂ (proj₂ argE)) vvV CL (once inv″) (VRelated.v-run V)
+
+  -- ★ (plan 0.159 arm 6) A LENT LIST WRITE'S RUN at the name `g`: called with the lent pair's words (the list's word, then
+  -- the environment's), the allocator's counter in force, it returns the answer's word, the list only read
+  ListFnRunB : ∀ {Γ′} (ds′ : Defs Γ′) {b₁ E A} (pa : SrcPath) (p : lentOn ≡ true)
+                 (alg : Tm Γ′ (LF∙ (LIST b₁) (μt (LIST b₁)) ⊗t E) (LF∙ (LIST b₁) A) A)
+             → (∀ e v n → RecOutW ds′ pa (borrows p) alg e v n) → CanonicalName → Set
+  ListFnRunB ds′ {b₁} {E} pa p alg orun g =
+    ∀ frm₀ bl₀ cK st₀ (e₀ : Env) m₀ as c wsv (θ : Id → ℕ) (ev : MV (μt (LIST b₁) ⊗t E)) n
+    → gets e₀ as ≡ just wsv
+    → VV (θ , LocState.heapMem (Mem.loc m₀) , Mem.alloc m₀) ev wsv
+    → Ctr (Mem.alloc m₀)
+    → (∀ i → cnt (RecOutW.w (orun ev mone n)) i ≤ 1)
+    → LocState.halted (Mem.loc m₀) ≡ false
+    → Σ ℕ λ N → Σ Mem λ m′ → Σ W λ wR → stepsS Pv N (vstate frm₀ bl₀ (vcall g as (c ∷ []) ⨾ cK) e₀ m₀ st₀)
+         ≡ vstate frm₀ bl₀ cK (set e₀ c wR) m′ st₀
+         × ListEnd m₀ m′ θ mone n (RecOutW.w (orun ev mone n)) wR
+         × Tr N (vstate frm₀ bl₀ (vcall g as (c ∷ []) ⨾ cK) e₀ m₀ st₀)
+
+  -- ★★ THE LENT LIST WRITE'S CALL: what `ListOwedW.o-call` asks at a lent key, from the function's run at its name
+  list-callB : ∀ {Γ′} {ds′ : Defs Γ′} {b₁ E A Es S U′} {pa : SrcPath} {p : lentOn ≡ true}
+                 {alg : Tm Γ′ (LF∙ (LIST b₁) (μt (LIST b₁)) ⊗t E) (LF∙ (LIST b₁) (μt A)) (μt A)}
+                 {k : Codeᴵ ((μt (LIST b₁) ⊗t E) ∷ Es ∣ μt A ∷ S) U′} {r : Ret U′ T₀}
+                 {es : Slots ((μt (LIST b₁) ⊗t E) ∷ Es)} {v : MV One} {os : Stk S} {n σ hh}
+             → (orun : ∀ e v n → RecOutW ds′ pa (borrows p) alg e v n)
+             → (∀ (q : (bsig (just (μt (LIST b₁) ⊗t E)) One (μt A) , kbfold {at = pa} ds′ (LIST b₁) p alg) ∈ allK U)
+                → ListFnRunB ds′ pa p alg orun (nameOf (idx q)))
+             → (V : VRelated (call (kbfold {at = pa} ds′ (LIST b₁) p alg) ⨾ k) r (es ∥ v ∷ˢ os) n σ)
+             → InvH (es ∥ (v ∷ˢ os)) r n hh → Inj (VRelated.v-θ V) hh → FrameOK σ
+             → ∀ n″ {h₀} → InvH (es ∥ (RecOutW.w (orun (see es) v n) ∷ˢ os)) r n″ h₀
+             → Σ ℕ λ N → Σ VState λ σ′ → stepsS Pv N σ ≡ σ′
+                × Σ (VRelated k r (es ∥ RecOutW.w (orun (see es) v n) ∷ˢ os) n″ σ′) (λ W′ → Inj (VRelated.v-θ W′) h₀)
+                × LocState.ev-log (Mem.loc (VState.vmem σ′)) ≡ LocState.ev-log (Mem.loc (VState.vmem σ))
+                × FrameKeep σ σ′
+                × Tr N σ
+  list-callB {k = k} {r = r} {es = es} {v = mone} {os = os} {n = n} {σ = σ} {hh = hh} orun fn V inv inj fok n″ inv″ =
+    case CR of λ where
+      (N , m′ , wR , RUN , LE , T) → map-call V AC inv inj (RecOutW.w (orun (see es) mone n)) n″ inv″ N m′ wR RUN LE T
+    where
+      θ = VRelated.v-θ V
+      AC = at-callL refl refl V
+      open AtCallL AC
+      none : ∀ {R ws} → VV R mone ws → ws ≡ []
+      none Once.LinCore.VCode.Sim.Words.VRelW.vone = refl
+      gA : gets (VState.env σ) (aE ++ aV) ≡ just (proj₁ argE)
+      gA = trans (gets-++⁺ (VState.env σ) aE aV (proj₁ (proj₂ argE)) (trans (proj₁ (proj₂ argV)) (cong just (none (proj₂ (proj₂ argV))))))
+                 (cong just (Data.List.Properties.++-identityʳ (proj₁ argE)))
+      CR = fn κ∈ (VState.frame σ) (VState.blocks σ) cK (VState.stack σ) (VState.env σ) (VState.vmem σ) (aE ++ aV) c
+             (proj₁ argE) θ (see es) n gA (proj₂ (proj₂ argE)) (proj₁ fok) (once inv″) (VRelated.v-run V)
