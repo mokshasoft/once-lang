@@ -6,11 +6,11 @@
 -- ★ THE STACK OF THE `--vcode` IMAGE THE COMPILER EMITS NEVER SLOWLY GROWS, as plain facts;
 -- `Once.Certified` packs them into `Implementation.BoundedStackAt` (as `StackApex` for the slot path).
 --
---   * `G`: at a variable program `ds`/`f` (D700), the image at the compiler's block evidence
---     (`VCode.Image.Equation`'s copy: `IP.mainV`, `IP.VP`) has segments
---     (`VCode.Image.StackSegments.F.At.seg`), from the functions' names apart
---     (`VCode.Image.Symbols.P.nu`) and their targets checked (O1–O3, `VCode.Top.Obligations.G`); moved
---     to the compiler's `Compile.ImageAndFile.imageV` along `Equation.G.image≡`.
+--   * `G`: at a variable program `ds`/`f` (D700), the image `Compile.ImageAndFile.imageV` is the emission of the program
+--     `Passes.Compiled.compiled` gives (D806: no VCode pass); where that program is push-covered (`PushCovered`,
+--     decided) its image is `progC` of its functions (`imageP≡`) and has segments (`VCode.Image.StackSegments.F.At.seg`)
+--     from its functions' names apart and their targets checked (`Check.Program.P.ProgOK`); elsewhere they are owed
+--     (`uncovered-seg`, D915).
 --   * `At`: at a `--vcode` setting, the image `Driver.settingImage` names (the optimised core of the
 --     inlined sources, `imageAtV`), spelled as `Implementation.EmittedImage` spells it, so the claim
 --     meets it with no unfolding of the image.
@@ -46,15 +46,23 @@ import Once.LinCore.Bridge.Program.Build
 import Once.LinCore.CoreOpt.Pipeline
 import Once.LinCore.Inline.Defs
 import Once.LinCore.Compile.ImageAndFile
-import Once.LinCore.VCode.Image.EmittedFields
-import Once.LinCore.VCode.Image.Equation
-import Once.LinCore.VCode.Image.Symbols
-import Once.LinCore.VCode.Top.Obligations
+import Once.LinCore.VCode.Image.EveryInstruction
+open import Once.LinCore.VCode.Passes.Compiled FS using (Compiled; module Compiled; compiled; PushCovered; pushCovered?; imageP≡)
+import Once.LinCore.VCode.Check.Program
+open import Relation.Nullary using (Dec; yes; no; ¬_)
 import Once.LinCore.VCode.Image.StackSegments
 
 open FlatMachine {FS} using (FlatState; exec-flat)
 open FlatState using (floc; falloc; fpc; fret)
 open AllocState using (frame-slots; saved-frames)
+
+------------------------------------------------------------------------
+-- ★ OWED (D915): the segments of a program the proofs do not cover yet (`Passes.Compiled.PushCovered` decided no: a
+-- function reaching its frame through a frame register, `progR`), as `Top.Uncovered` owes its flat theorem
+------------------------------------------------------------------------
+
+postulate
+  uncovered-seg : ∀ {k ro im} (c : Compiled k ro im) → ¬ PushCovered c → Seg (Rooms.room-checks (FrameSemantics.fs-rooms FS) im)
 
 ------------------------------------------------------------------------
 -- ★ at a variable program: the compiler's image has segments
@@ -64,23 +72,29 @@ module G {Γ} (ds : Once.LinCore.Core.Syntax.Defs (fs-numerics FS) Γ)
          (f : Once.LinCore.Core.Syntax.LTm (fs-numerics FS) Γ Once.LinCore.Core.Syntax.One Once.LinCore.Core.Syntax.One)
          (k : ℕ) (ro : RegOps) where
 
-  -- (the image module's copies: `Equation`'s, whose image is the compiler's, and `Symbols`', whose
-  -- names are apart; O1–O3 in `Equation`'s, as `VCode.Image.SymbolsSpelling` passes them)
-  module EQ = Once.LinCore.VCode.Image.Equation.G (canonical []) FS (FrameSemantics.frame-word FS) refl ds f k ro
-  module SP = Once.LinCore.VCode.Image.Symbols.P (canonical []) FS (FrameSemantics.frame-word FS) refl bw ds f
-                ldConst (Once.LinCore.VCode.Image.EmittedFields.ld-loader (fs-numerics FS) {FS}) k ro
-                (Once.LinCore.Image.Universe.ProgramW.blocks-all (fs-numerics FS) bw ds f (Once.LinCore.Image.Universe.univ (fs-numerics FS) bw ds f) refl)
-  module OB = Once.LinCore.VCode.Top.Obligations.G (canonical []) FS (FrameSemantics.frame-word FS) refl ds f k ro
-  module SS = Once.LinCore.VCode.Image.StackSegments.F (fs-numerics FS) (fs-ffi FS) bw {FS}
-                ldConst (Once.LinCore.VCode.Image.EmittedFields.ld-loader (fs-numerics FS) {FS}) k ro EQ.IP.free
+  -- (D915: the program the compiler's image is emitted from, `Passes.Compiled.compiled`, and its decided cover)
+  C : Compiled k ro (Once.LinCore.Compile.ImageAndFile.imageV (fs-numerics FS) ro k ds f)
+  C = compiled ds f k ro
 
-  -- ★ the room-checked image of `imageV` has segments
+  module SS = Once.LinCore.VCode.Image.StackSegments.F (fs-numerics FS) (fs-ffi FS) bw {FS}
+                ldConst (Once.LinCore.VCode.Image.EveryInstruction.ld-loader (fs-numerics FS) {FS}) k ro (Compiled.H C) (Compiled.free C)
+
+  -- ★ a push-covered program's image (`imageP≡`: `progC` of its functions) has segments: its functions' names apart and
+  -- their targets checked, `ProgOK`'s
+  segOK : PushCovered C → Seg (Rooms.room-checks (FrameSemantics.fs-rooms FS) (Once.LinCore.Compile.ImageAndFile.imageV (fs-numerics FS) ro k ds f))
+  segOK ok =
+    subst (λ im → Seg (Rooms.room-checks (FrameSemantics.fs-rooms FS) im)) (imageP≡ C ok)
+      (SS.At.seg (Compiled.mainF C) (Compiled.VP C) (Once.LinCore.VCode.Check.Program.P.ProgOK.apart ok) (Once.LinCore.VCode.Check.Program.P.FunIs.targets (Once.LinCore.VCode.Check.Program.P.ProgOK.main-is ok))
+         (Data.List.Relation.Unary.All.map Once.LinCore.VCode.Check.Program.P.FunIs.targets (Once.LinCore.VCode.Check.Program.P.ProgOK.funs-are ok)))
+
+  -- ★ the room-checked image of `imageV` has segments: proved where the program is push-covered, owed elsewhere
+  -- (`uncovered-seg`, as the flat theorem's `Top.Uncovered`)
   seg : Seg (Rooms.room-checks (FrameSemantics.fs-rooms FS) (Once.LinCore.Compile.ImageAndFile.imageV (fs-numerics FS) ro k ds f))
-  seg = subst (λ im → Seg (Rooms.room-checks (FrameSemantics.fs-rooms FS) im)) EQ.image≡ segE
+  seg = pick (pushCovered? C)
     where
-      segE : Seg (Rooms.room-checks (FrameSemantics.fs-rooms FS) EQ.IP.image)
-      segE = SS.At.seg EQ.IP.mainV EQ.IP.VP SP.nu (proj₁ (proj₂ (proj₂ OB.sm)))
-               (Data.List.Relation.Unary.All.map (λ sh → proj₁ (proj₂ (proj₂ sh))) (SP.SG.all-shape-of OB.ls OB.lr))
+      pick : Dec (PushCovered C) → Seg (Rooms.room-checks (FrameSemantics.fs-rooms FS) (Once.LinCore.Compile.ImageAndFile.imageV (fs-numerics FS) ro k ds f))
+      pick (yes ok) = segOK ok
+      pick (no nok) = uncovered-seg C nok
 
 ------------------------------------------------------------------------
 -- ★★ at a `--vcode` setting: the image the claim is about
@@ -97,7 +111,7 @@ module At (io : RegOps) (all : Bool) (a : Alloc) (inl : Bool) (srcs : List Compi
   seg : Seg P
   seg = G.seg (Once.LinCore.CoreOpt.Pipeline.coreDefs (fs-numerics FS) (Once.LinCore.Bridge.Program.Build.ETProg.defs (Once.LinCore.Bridge.Program.Build.exprTable (fs-numerics FS) (Once.LinCore.Bridge.Program.Build.srcOrder (fs-numerics FS) (Once.LinCore.Inline.Defs.inlineDefs all srcs) []))))
               (Once.LinCore.CoreOpt.Pipeline.coreTm (fs-numerics FS) (Once.LinCore.Bridge.Program.Build.ETProg.defs (Once.LinCore.Bridge.Program.Build.exprTable (fs-numerics FS) (Once.LinCore.Bridge.Program.Build.srcOrder (fs-numerics FS) (Once.LinCore.Inline.Defs.inlineDefs all srcs) []))) (Once.LinCore.Bridge.Program.Build.mainCore (fs-numerics FS) (Once.LinCore.Bridge.Program.Build.ETProg.rs (Once.LinCore.Bridge.Program.Build.exprTable (fs-numerics FS) (Once.LinCore.Bridge.Program.Build.srcOrder (fs-numerics FS) (Once.LinCore.Inline.Defs.inlineDefs all srcs) []))) pm))
-              (FrameSemantics.fs-gp FS) io
+              (FrameSemantics.fs-gp FS) (Once.LinCore.Compile.ImageAndFile.opsAt (fs-numerics FS) inl a io)
 
   -- ★ at every step a run from a start state has not halted at, the frames in use are `F` of where it is
   bounded : ∀ fs₀ → fpc fs₀ ≡ 0 → frame-slots (falloc fs₀) ≡ 0 → saved-frames (falloc fs₀) ≡ [] → fret fs₀ ≡ []

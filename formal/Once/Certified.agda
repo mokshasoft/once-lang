@@ -88,6 +88,7 @@ open import Once.Adequacy.SpecCheck using (VerifiedChecker; verifiedChecker)
 open import Once.Implementation
   using (NoLeak; NoCopy; BoundedStack; NoLeakAt; BoundedStackAt; NoCopyAt; Cases; module Cases)
 open import Once.LinCore.Compile.Driver using (Setting; setting; vcode)
+open import Once.CCC.FrameSemantics using (FrameSemantics)
 open import Once.LinCore.Compile.SettingImage using (FileAtSetting; file-at)
 import Once.LinCore.Resources.StackBound
 import Once.LinCore.VCode.Image.StackCompiled
@@ -184,12 +185,18 @@ record CertifiedBuild : Set₁ where
 -- image the compiler emits (`LinCore.VCode.Image.StackCompiled`: the image equation, O1–O3 and the
 -- names apart of the `--vcode` proof). The image depends on neither allocator flag (they act below
 -- the claim's events), so one proof per inlining choice covers each of its settings.
+-- (D915) the proof's frames are the claim's: drop the proof's "a pushed word is never at an opener"
+frames-claim : ∀ {FS : FrameSemantics} {prog p rs ns ms} → Once.LinCore.Resources.StackBound.Frames {FS} prog p rs ns ms
+             → Once.Implementation.Run.CallStack FS prog (Once.LinCore.Resources.StackBound.F {FS} prog) p rs ns ms
+frames-claim (Once.LinCore.Resources.StackBound.fr-outer e)      = Once.Implementation.Run.st-outer e
+frames-claim (Once.LinCore.Resources.StackBound.fr-pushed _ o f) = Once.Implementation.Run.st-pushed o (frames-claim f)
+frames-claim (Once.LinCore.Resources.StackBound.fr-called e f)   = Once.Implementation.Run.st-called e (frames-claim f)
+
 once-bounded-stack-vcode : ∀ all a inl → BoundedStackAt (setting (vcode all) a inl)
 once-bounded-stack-vcode all a inl FS io m srcs _ pm _ =
   Once.LinCore.Resources.StackBound.F {FS} SV.P ,
   λ fs₀ el z k h →
-    let I = SV.bounded fs₀ (proj₁ el) z (proj₁ (proj₂ (proj₂ (proj₂ el)))) (proj₁ (proj₂ (proj₂ (proj₂ (proj₂ el))))) k h
-    in record { current = Once.LinCore.Resources.StackBound.Inv.cur I ; saved = Once.LinCore.Resources.StackBound.Inv.svd I }
+    frames-claim (SV.bounded fs₀ (proj₁ el) z (proj₁ (proj₂ (proj₂ (proj₂ el)))) (proj₁ (proj₂ (proj₂ (proj₂ (proj₂ el))))) k h)
   where module SV = Once.LinCore.VCode.Image.StackCompiled.At FS io all a inl srcs pm
 
 -- ★ BOUNDED STACK AT EVERY SETTING: its cases, one per path of the driver
