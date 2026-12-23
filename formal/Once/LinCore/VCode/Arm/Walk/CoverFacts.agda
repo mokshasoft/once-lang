@@ -6,6 +6,7 @@
 -- `Arm.Walk.Cover`, the ops `Arm.Walk.Ops`, the report `Passes.Decided`).
 --
 -- A key is covered (`CovK`) where its fold is a list's into an `Int` function, owned or lent, and the walk's facts hold
+-- (or, plan 0.159 arm 4, into an `Int`-list function, its step the push: `Arm.Walk.CoverRev.CovR`, `cov-r`/`cov-rb`)
 -- (`CovO`): the reader's (`Arm.Walk.Read.ListRead`), the cell two words, the step compiled (`svCE`) at the walk's
 -- names (`Code`), plain (`Expr.PL.plainE`), reading the head's field at most. Then the key's entry is the walk at
 -- that step (`accO`, `accB`). `covK?` decides it per key (sound: each fact computed with its equation), `cov?`/`allM`
@@ -174,6 +175,9 @@ module CF {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
     cov-r : ∀ {Γ′} {ds′ : Defs Γ′} {b E g} {pa : SrcPath}
               {alg : Tm Γ′ E (LF∙ (LIST b) (Fn many g (μt (LIST b)) (μt (LIST b)))) (Fn many g (μt (LIST b)) (μt (LIST b)))}
           → CovR ds′ alg → CovK (kfold {at = pa} ds′ (LIST b) alg)
+    cov-rb : ∀ {Γ′} {ds′ : Defs Γ′} {b E g} {pa : SrcPath} {p : lentOn ≡ true}
+               {alg : Tm Γ′ (LF∙ (LIST b) (μt (LIST b)) ⊗t E) (LF∙ (shapeF (LIST b)) (Fn many g (μt (LIST b)) (μt (LIST b)))) (Fn many g (μt (LIST b)) (μt (LIST b)))}
+           → CovR ds′ alg → CovK (kbfold {at = pa} ds′ (LIST b) p alg)
 
   -- ★ a key is covered: it has no entry, or it is a covered walk
   Cov : AKey → Set
@@ -220,6 +224,8 @@ module CF {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
     covO? ds′ false alg (wsz E) >>= λ c → just (cov-b c)
   covK? (kfold ds′ (Kone ⊕f (Kb int ⊗f Idf)) {E} {Fn many g (μt (Kone ⊕f (Kb int ⊗f Idf))) (μt (Kone ⊕f (Kb int ⊗f Idf)))} alg) =
     pushRead? ds′ alg >>= λ R → just (cov-r (record { R = R }))
+  covK? (kbfold ds′ (Kone ⊕f (Kb int ⊗f Idf)) {E} {Fn many g (μt (Kone ⊕f (Kb int ⊗f Idf))) (μt (Kone ⊕f (Kb int ⊗f Idf)))} p alg) =
+    pushRead? ds′ alg >>= λ R → just (cov-rb (record { R = R }))
   {-# CATCHALL #-}
   covK? κ = nothing
 

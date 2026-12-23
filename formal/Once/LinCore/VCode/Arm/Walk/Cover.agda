@@ -47,6 +47,7 @@ open import Once.LinCore.VCode.Compile.Lower fmt bw using (module Lowering)
 open import Once.LinCore.VCode.Arm.Walk.Read fmt using (ListRead; module ListRead; listRead?)
 import Once.LinCore.VCode.Arm.Walk.FnRun
 import Once.LinCore.VCode.Arm.Walk.FnRunRev
+import Once.LinCore.VCode.Arm.Walk.FnRunRevB
 import Once.LinCore.VCode.Arm.Walk.CoverRev
 import Once.LinCore.VCode.Sim.Step.WalkSiteL
 import Once.LinCore.VCode.Arm.Walk.CoverFacts
@@ -66,9 +67,10 @@ module CV {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   open Once.LinCore.VCode.Machine.LoadCell.L fmt ans bw {FS} U ncty wordOf ldConst fr Pv using (LitOK)
   open Once.LinCore.VCode.Arm.Recursion.Expr.EX fmt ans bw {FS} U ncty wordOf ldConst fr Pv using (plainE; OpC)
   open Once.LinCore.VCode.Arm.Walk.FnRun.FN fmt ans bw {FS} ds f ldConst fr wordOf Pv using (orunF; orunB; module Owned; module Lent)
-  open Once.LinCore.VCode.Arm.Walk.CoverFacts.CF fmt ans bw {FS} U ncty ldConst using (CovO; module CovO; CovK; cov-f; cov-b; cov-r)
+  open Once.LinCore.VCode.Arm.Walk.CoverFacts.CF fmt ans bw {FS} U ncty ldConst using (CovO; module CovO; CovK; cov-f; cov-b; cov-r; cov-rb)
   open Once.LinCore.VCode.Sim.Step.WalkSite.WS fmt ans bw {FS} ds f ldConst fr wordOf Pv using (walk-call; walk-callB)
-  open Once.LinCore.VCode.Sim.Step.WalkSiteL.WSL fmt ans bw {FS} ds f ldConst fr wordOf Pv using (walk-callL)
+  open Once.LinCore.VCode.Sim.Step.WalkSiteL.WSL fmt ans bw {FS} ds f ldConst fr wordOf Pv using (walk-callL; walk-callBL)
+  open Once.LinCore.VCode.Arm.Walk.FnRunRevB.FB fmt ans bw {FS} ds f ldConst fr wordOf Pv using (orunRB)
   open Once.LinCore.VCode.Arm.Walk.FnRunRev.FR fmt ans bw {FS} ds f ldConst fr wordOf Pv using (orunR)
   open Once.LinCore.VCode.Arm.Walk.CoverRev.CR fmt bw U ncty using (CovR; module CovR)
   open Once.LinCore.VCode.Sim.Step.CallPoint.SC fmt ans bw {FS} ds f ldConst fr wordOf using (ow-int)
@@ -84,6 +86,7 @@ module CV {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
     open Owned lok (λ {s} {x} {y₀} → oV {s} {x} {y₀}) fPa using (walkFnRun)
     open Lent lok (λ {s} {x} {y₀} → oV {s} {x} {y₀}) fPa using (walkFnRunB)
     open Once.LinCore.VCode.Arm.Walk.FnRunRev.FR.Owned fmt ans bw {FS} ds f ldConst fr wordOf Pv fPa using (walkFnRunR)
+    open Once.LinCore.VCode.Arm.Walk.FnRunRevB.FB.Lent fmt ans bw {FS} ds f ldConst fr wordOf Pv fPa using (walkFnRunRB)
 
     -- an `Int` holds no cell
     c0i : ∀ (w : MV (Bt int)) i → cnt w i ≡ 0
@@ -110,3 +113,6 @@ module CV {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
       { o-run  = orunB (CovO.R C)
       ; o-call = λ {es = es} {v = v} {a = a} {n = n} V inv inj _ _ → call-kept V inv inj (c0i (WalkOut.w (orunB (CovO.R C) (see es) v a n)))
                    (walk-callB ow-int (orunB (CovO.R C)) (λ q′ → walkFnRunB q′ C) ej V inv inj) }
+    siteOwedB {alg = alg} q ej (cov-rb C) = record
+      { o-run  = orunRB (CovR.R C)
+      ; o-call = λ V inv inj fok _ → walk-callBL (orunRB (CovR.R C)) (λ q′ → walkFnRunRB q′ C) ej V inv inj fok }
