@@ -31,7 +31,7 @@ module Once.LinCore.VCode.Sim.Base.ListArm
   (bw : Base → ℕ)
   where
 
-open import Once.LinCore.Core.Syntax fmt using (One; Defs; LTm; Tm; LF∙; μt; lcata; owns)
+open import Once.LinCore.Core.Syntax fmt using (One; Defs; LTm; Tm; LF∙; μt; lcata; owns; borrows; Hold; algE; algF)
 open import Once.LinCore.Image.Machine fmt bw using (Codeᴵ; kfold; Key; BSig; bsig; compᴵ)
 open import Once.SourcePath using (SrcPath)
 open import Once.LinCore.Image.Run fmt ans bw using (Ret; StepI)
@@ -81,13 +81,14 @@ module LA {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   open Machine {FS} {ℕ} Data.Nat._≟_ ldConst fr using (VState; module VState; stepsS)
   open Once.LinCore.VCode.Trace.Residue.VR fmt {FS} ldConst fr Pv using (Tr)
 
-  -- ★ what a list write's key owes: the core's run of the fold, and the machine's run of the call at it
-  record ListOwed {Γ′} (ds′ : Defs Γ′) {F E A} (pa : SrcPath) (alg : Tm Γ′ E (LF∙ F A) A) : Set where
+  -- ★ what a list write's key owes: the core's run of the fold, and the machine's run of the call at it; owned or
+  -- (plan 0.159 arm 6) lent (`w`: the fold's hold, the key's slot `E′` and top `I`)
+  record ListOwedW {Γ′} (ds′ : Defs Γ′) {F E E′ I A} (pa : SrcPath) (w : Hold F E E′ I) (alg : Tm Γ′ (algE w) (LF∙ (algF w) A) A) : Set where
     field
-      o-run  : ∀ e v n → RecOutW ds′ pa owns alg e v n
-      o-call : ∀ {Es S U′} {k : Codeᴵ (E ∷ Es ∣ A ∷ S) U′} {r : Ret U′ T₀} {es : Slots (E ∷ Es)} {v : MV (μt F)}
+      o-run  : ∀ e v n → RecOutW ds′ pa w alg e v n
+      o-call : ∀ {Es S U′} {k : Codeᴵ (E′ ∷ Es ∣ A ∷ S) U′} {r : Ret U′ T₀} {es : Slots (E′ ∷ Es)} {v : MV I}
                  {os : Stk S} {n σ h}
-             → (V : VRelated (compᴵ ds′ (lcata F {at = pa} owns alg) k) r (es ∥ v ∷ˢ os) n σ)
+             → (V : VRelated (compᴵ ds′ (lcata F {at = pa} w alg) k) r (es ∥ v ∷ˢ os) n σ)
              → InvH (es ∥ (v ∷ˢ os)) r n h → Inj (VRelated.v-θ V) h
              → ∀ n″ {h₀} → InvH (es ∥ (RecOutW.w (o-run (see es) v n) ∷ˢ os)) r n″ h₀
              → Σ ℕ λ N → Σ VState λ σ′ → stepsS Pv N σ ≡ σ′
@@ -95,6 +96,12 @@ module LA {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
                 × LocState.ev-log (Mem.loc (VState.vmem σ′)) ≡ LocState.ev-log (Mem.loc (VState.vmem σ))
                 × FrameKeep σ σ′
                 × Tr N σ
+
+  -- an owned fold's
+  ListOwed : ∀ {Γ′} (ds′ : Defs Γ′) {F E A} (pa : SrcPath) (alg : Tm Γ′ E (LF∙ F A) A) → Set
+  ListOwed ds′ pa alg = ListOwedW ds′ pa owns alg
+
+  module ListOwed = ListOwedW
 
   -- ★ every list write's key of the universe owes it
   record ListOwes : Set₁ where
@@ -105,22 +112,28 @@ module LA {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
 
   -- ★ the call, a step: the image's path the core's run's (`simI`), the machine's call at the run's value, one-to-one at
   -- the end's holds, which the image's steps give
-  list-step : ∀ {Γ′} {ds′ : Defs Γ′} {F E A Es S U′} {pa : SrcPath} {alg : Tm Γ′ E (LF∙ F A) A}
-                {k : Codeᴵ (E ∷ Es ∣ A ∷ S) U′} {r : Ret U′ T₀}
-                {es : Slots (E ∷ Es)} {v : MV (μt F)} {os : Stk S} {n σ}
+  -- the fold's call is one instruction before the code after it, owned or lent
+  call-lt : ∀ {Γ′} {ds′ : Defs Γ′} {F E E′ I A Es S U′} {pa : SrcPath} (w : Hold F E E′ I) {alg : Tm Γ′ (algE w) (LF∙ (algF w) A) A}
+              (k : Codeᴵ (E′ ∷ Es ∣ A ∷ S) U′) → clen k Data.Nat.< clen (compᴵ ds′ (lcata F {at = pa} w alg) k)
+  call-lt owns        k = Data.Nat.Properties.n<1+n (clen k)
+  call-lt (borrows p) k = Data.Nat.Properties.n<1+n (clen k)
+
+  list-step : ∀ {Γ′} {ds′ : Defs Γ′} {F E E′ I A Es S U′} {pa : SrcPath} {w : Hold F E E′ I} {alg : Tm Γ′ (algE w) (LF∙ (algF w) A) A}
+                {k : Codeᴵ (E′ ∷ Es ∣ A ∷ S) U′} {r : Ret U′ T₀}
+                {es : Slots (E′ ∷ Es)} {v : MV I} {os : Stk S} {n σ}
                 {sh′ U″} {c′ : Codeᴵ sh′ U″} {r′ : Ret U″ T₀} {m′ n′ t}
-            → CIn (compᴵ ds′ (lcata F {at = pa} owns alg) k) → (k ≡ halted → ⊥)
-            → StepI (compᴵ ds′ (lcata F {at = pa} owns alg) k) r (es ∥ v ∷ˢ os) n t c′ r′ m′ n′
+            → CIn (compᴵ ds′ (lcata F {at = pa} w alg) k) → (k ≡ halted → ⊥)
+            → StepI (compᴵ ds′ (lcata F {at = pa} w alg) k) r (es ∥ v ∷ˢ os) n t c′ r′ m′ n′
             → ∀ {hh} → InvI (es ∥ v ∷ˢ os) r n hh
-            → (ro : RecOutW ds′ pa owns alg (see es) v n)
+            → (ro : RecOutW ds′ pa w alg (see es) v n)
             → (∀ n″ {h₀} → InvH (es ∥ (RecOutW.w ro ∷ˢ os)) r n″ h₀ → Σ ℕ λ N → Σ VState λ σ′ → stepsS Pv N σ ≡ σ′
                  × Σ (VRelated k r (es ∥ RecOutW.w ro ∷ˢ os) n″ σ′) (λ W → Inj (VRelated.v-θ W) h₀)
                  × LocState.ev-log (Mem.loc (VState.vmem σ′)) ≡ LocState.ev-log (Mem.loc (VState.vmem σ))
                  × FrameKeep σ σ′
                  × Tr N σ)
             → RecStep k r es os c′ r′ m′ n′ t σ
-  list-step {k = k} {r = r} {es = es} {os = os} C nh st inv ro lc =
-    rec-stepG C nh (Data.Nat.Properties.n<1+n (clen k)) st (RecOutW.w ro) (RecOutW.n′ ro) (OutI.steps P)
+  list-step {pa = pa} {w = w} {k = k} {r = r} {es = es} {os = os} C nh st inv ro lc =
+    rec-stepG C nh (call-lt {pa = pa} w k) st (RecOutW.w ro) (RecOutW.n′ ro) (OutI.steps P)
       (trans (ios-weave (OutI.woven P)) (trans (ios-erase (RecOutW.t ro)) (RecOutW.nio ro))) (trans (OutI.lp P) (RecOutW.r0 ro))
       (case lc (RecOutW.n′ ro) END of λ where
         (N , σ′ , STEPS , (W , IJ) , LOG , KP , T) → N , σ′ , STEPS , (W , λ {h″} inv″ → inj-same END inv″ IJ) , LOG , KP , T)
@@ -129,17 +142,24 @@ module LA {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
       END = InvI.i-h (Data.Product.Base.proj₂ (inv-stepsI (OutI.steps P) inv))
 
   -- ★★ the call lands, at a fold with what it owes
-  land-list : ∀ {Γ′} {ds′ : Defs Γ′} {F E A Es S U′} {pa : SrcPath} {alg : Tm Γ′ E (LF∙ F A) A}
-                {k : Codeᴵ (E ∷ Es ∣ A ∷ S) U′} {r : Ret U′ T₀}
-                {es : Slots (E ∷ Es)} {v : MV (μt F)} {os : Stk S} {n σ h k₀}
+  land-list : ∀ {Γ′} {ds′ : Defs Γ′} {F E E′ I A Es S U′} {pa : SrcPath} {w : Hold F E E′ I} {alg : Tm Γ′ (algE w) (LF∙ (algF w) A) A}
+                {k : Codeᴵ (E′ ∷ Es ∣ A ∷ S) U′} {r : Ret U′ T₀}
+                {es : Slots (E′ ∷ Es)} {v : MV I} {os : Stk S} {n σ h k₀}
                 {sh′ U″} {c′ : Codeᴵ sh′ U″} {r′ : Ret U″ T₀} {m′ n′ t}
-            → ListOwed ds′ pa alg
-            → (st : StepI (compᴵ ds′ (lcata F {at = pa} owns alg) k) r (es ∥ v ∷ˢ os) n t c′ r′ m′ n′)
-            → InvI (es ∥ v ∷ˢ os) r n h → CIn (compᴵ ds′ (lcata F {at = pa} owns alg) k)
-            → BaseR (compᴵ ds′ (lcata F {at = pa} owns alg) k) r (es ∥ v ∷ˢ os) n σ k₀
+            → ListOwedW ds′ pa w alg
+            → (st : StepI (compᴵ ds′ (lcata F {at = pa} w alg) k) r (es ∥ v ∷ˢ os) n t c′ r′ m′ n′)
+            → InvI (es ∥ v ∷ˢ os) r n h → CIn (compᴵ ds′ (lcata F {at = pa} w alg) k)
+            → BaseR (compᴵ ds′ (lcata F {at = pa} w alg) k) r (es ∥ v ∷ˢ os) n σ k₀
             → Land st σ k₀
-  land-list {σ = σ} {k₀ = k₀} {t = t} O st inv C (base V (_ , hfk) inj hfr fok) =
-    case list-step C (hf-nh hfk) st inv (ListOwed.o-run O _ _ _) (ListOwed.o-call O V (InvI.i-h inv) (inj (InvI.i-h inv))) of λ where
+  land-list {w = owns} {σ = σ} {k₀ = k₀} {t = t} O st inv C (base V (_ , hfk) inj hfr fok) =
+    case list-step C (hf-nh hfk) st inv (ListOwedW.o-run O _ _ _) (ListOwedW.o-call O V (InvI.i-h inv) (inj (InvI.i-h inv))) of λ where
+      S → land (RecStep.N S) (loops (RecStep.rest S) + 0) (RecStep.rest S) (RecStep.nio S)
+               (base (RecStep.base S) hfk (RecStep.inj′ S) hfr (frame-keep {σ = σ} {τ = stepsS Pv (RecStep.N S) σ} (RecStep.keep S) fok)) refl
+               (trans (RecStep.log S) (sym (trans (cong (λ z → LocState.ev-log (locOf {FS} ldConst fr σ) ++ map ioEvent z) (RecStep.iot S)) (++-identityʳ _))))
+               (subst (λ z → z + 0 ≤ _) (sym (RecStep.zl S)) z≤n)
+               (RecStep.tr S)
+  land-list {w = borrows p} {σ = σ} {k₀ = k₀} {t = t} O st inv C (base V (_ , hfk) inj hfr fok) =
+    case list-step C (hf-nh hfk) st inv (ListOwedW.o-run O _ _ _) (ListOwedW.o-call O V (InvI.i-h inv) (inj (InvI.i-h inv))) of λ where
       S → land (RecStep.N S) (loops (RecStep.rest S) + 0) (RecStep.rest S) (RecStep.nio S)
                (base (RecStep.base S) hfk (RecStep.inj′ S) hfr (frame-keep {σ = σ} {τ = stepsS Pv (RecStep.N S) σ} (RecStep.keep S) fok)) refl
                (trans (RecStep.log S) (sym (trans (cong (λ z → LocState.ev-log (locOf {FS} ldConst fr σ) ++ map ioEvent z) (RecStep.iot S)) (++-identityʳ _))))

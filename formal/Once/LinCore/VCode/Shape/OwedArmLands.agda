@@ -178,6 +178,11 @@ module Lands {Γ} (ds : Defs Γ) (f : LTm Γ One One) (k : ℕ) (ro : RegOps) (�
     list-owed : ∀ {Γ′} {ds′ : Defs Γ′} {F E A} {pa : SrcPath} {alg : Tm Γ′ E (LF∙ F A) A}
               → (bsig (just E) (μt F) A , kfold {at = pa} ds′ F alg) ∈ allK U → listOn (kfold {at = pa} ds′ F alg) ≡ true
               → listCov ds′ F A alg ≡ false → LAM.ListOwed ds′ pa alg
+    -- (plan 0.159 arm 6) …and a lent list write's key: the lent list map's B (the core's lent run, the fresh list's
+    -- loop at the call)
+    list-owedB : ∀ {Γ′} {ds′ : Defs Γ′} {F E A} {pa : SrcPath} {p : lentOn ≡ true} {alg : Tm Γ′ (LF∙ F (μt F) ⊗t E) (LF∙ (shapeF F) A) A}
+               → (bsig (just (μt F ⊗t E)) One A , kbfold {at = pa} ds′ F p alg) ∈ allK U → listOn (kbfold {at = pa} ds′ F p alg) ≡ true
+               → LAM.ListOwedW ds′ pa (borrows p) alg
 
   -- ★★ (arm 2 B, R4) what the tree recursion's call owes, at a fold the recursion takes (`recOn`): the machine's call
   -- computes the core's run's value (R4); a lent fold's landing whole. (R2, its answer holds no cell:
@@ -693,8 +698,8 @@ module Lands {Γ} (ds : Defs Γ) (f : LTm Γ One One) (k : ℕ) (ro : RegOps) (�
                → listOn κ ≡ true → InvI (es ∥ a ∷ˢ os) r n h → In.CIn U (call κ ⨾ kc) → BR.BaseR (call κ ⨾ kc) r (es ∥ a ∷ˢ os) n σ k₀
                → BR.L.Land (Once.LinCore.VCode.Apex.Instance.I.Pv Mach bw ds f k ro entry-frame entry-regs image) (StepI.i-call {κ = κ} {k = kc} {r = r} {es = es} {a = a} {os = os} {n = n}) σ k₀
     list-lands {κ = kfold {at = pa} ds′ F alg} l inv C b = LAM.land-list (list-owed-at (proj₁ C) l) StepI.i-call inv C b
-    -- (plan 0.159 arm 6 B0) a lent list write's: owed, until its landing (the lent list map's B)
-    list-lands {κ = κ@(kbfold _ _ _ _)} l inv C b = arm-lands-owed (list-key {κ = κ} l) tt inv C b
+    -- (plan 0.159 arm 6) a lent list write's: what its key owes (`list-owedB`)
+    list-lands {κ = kbfold {at = pa} ds′ F p alg} l inv C b = LAM.land-list (list-owedB (proj₁ C) l) StepI.i-call inv C b
     list-lands {κ = kbody1 _ _ _} () inv C b
     list-lands {κ = kbodyω _ _ _} () inv C b
     list-lands {κ = kobs _ _ _}   () inv C b
