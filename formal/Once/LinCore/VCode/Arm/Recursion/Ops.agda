@@ -45,6 +45,8 @@ open import Once.Spec.Name using (CanonicalName)
 
 module Once.LinCore.VCode.Arm.Recursion.Ops (fmt : TargetNum) (bw : Base → ℕ) {FS : FrameSemantics} where
 
+open import Once.LinCore.CoreOpt.Recognise.ListWrite fmt using (listWrite?)
+
 open import Once.LinCore.Core.Syntax fmt using (Sig)
 open import Once.LinCore.Image.Universe fmt bw using (Univ; module Univ; cty)
 open import Once.LinCore.Lower fmt bw using (cmpOf; opSig)
@@ -801,6 +803,13 @@ module RO (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S
     form-ops own j x ps ds F alg li c =
       if-ok {P = FunsOK} (Once.LinCore.VCode.Compile.Lower.recGate fmt bw ds F alg) (tree-ops own j x ps F (recursion? ds F alg) (rec-ops ds F alg li c)) tt
 
+    -- (plan 0.159 arm 5 B0) the recursion takes no written list: the list write's gate is shut where its is open
+    gate-shut : ∀ {X : Set} t (m : Maybe X) r → t ∧ (Data.Maybe.Base.is-nothing m ∧ r) ≡ true
+              → t ∧ Data.Maybe.Base.is-just m ≡ false
+    gate-shut false m        r ()
+    gate-shut true  (just x) r ()
+    gate-shut true  nothing  r e = refl
+
     -- a verdict a recursion's gate passed is `general`
     gen-arm : ∀ (P : Maybe Verdict → Set) v → Once.LinCore.VCode.Compile.Lower.genOf fmt bw v ≡ true → (∀ g → P (just (general g))) → P v
     gen-arm P (just (general g))        e h = h g
@@ -815,7 +824,12 @@ module RO (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S
             → ∀ j ev → AllF OI′ (Lowering.blockFun U ncty j κ ev) × All (AllF OI′) (Lowering.recMore U ncty j (Lowering.recFns U ncty j κ))
     rec-arm κ@(kfold ds F {E} {A} alg) r a low j ev =
       gen-arm (λ v → AllF OI′ (Lowering.armOr U ncty ds j F alg ev v)) (Once.LinCore.VCode.Compile.Lower.verdictOf fmt bw κ) (∧-l r)
-        (λ g → wrap-ops j _ _ (form-ops true j (wsz E) (Data.List.Base.upTo (wsz E) ++ wsz E ∷ []) ds F alg (lay-in F) a) (low j ev))
+        (λ g → wrap-ops j _ _ (form-ops true j (wsz E) (Data.List.Base.upTo (wsz E) ++ wsz E ∷ []) ds F alg (lay-in F) a)
+                 (Relation.Binary.PropositionalEquality.Core.subst (λ l → AllF OI′ (Lowering.listOr U ncty j l (Lowering.lowBlock U ncty j κ ev)))
+                    (sym (Lowering.listArm-off U ncty ds j F alg
+                       (gate-shut _ (listWrite? ds F alg) _
+                          (∧-r (Once.LinCore.VCode.Compile.Lower.genOf fmt bw (Once.LinCore.VCode.Compile.Lower.verdictOf fmt bw κ)) r))))
+                    (low j ev)))
       , rec-more j (Once.LinCore.VCode.Compile.Lower.genOf fmt bw (Once.LinCore.VCode.Compile.Lower.verdictOf fmt bw κ)) (∧-l r) _
           (form-ops true j (wsz E) (Data.List.Base.upTo (wsz E) ++ wsz E ∷ []) ds F alg (lay-in F) a)
     rec-arm κ@(kbfold ds F {E} {A} p alg) r a low j ev =

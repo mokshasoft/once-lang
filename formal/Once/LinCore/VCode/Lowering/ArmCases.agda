@@ -14,10 +14,11 @@
 {-# OPTIONS --guardedness #-}
 
 open import Data.Nat using (ℕ; _+_; _⊔_)
-open import Data.Bool using (true; false)
+open import Data.Bool using (true; false; if_then_else_)
 open import Data.List using ([]; _∷_; _++_; upTo)
 open import Data.List.Membership.Propositional using (_∈_)
 open import Data.Maybe.Base using (just; nothing)
+import Data.Maybe.Base
 open import Data.Product.Base using (_,_)
 open import Once.Spec.Numerics using (TargetNum)
 open import Once.LinCore.Core.FlatTypes using (Base)
@@ -34,7 +35,8 @@ open import Once.LinCore.Image.Machine fmt bw using (Key; blockᴵ; kbody1; kbod
 open import Once.LinCore.Image.Universe fmt bw using (Univ; cty; module Univ; module In)
 open import Once.LinCore.Lower fmt bw using (nameOf)
 open import Once.LinCore.VCode.Syntax fmt using (VFun; vfun)
-open import Once.LinCore.VCode.Compile.Lower fmt bw using (module Lowering; needC; needB; cellW; muLay; verdictOf; treeOf)
+open import Once.LinCore.VCode.Compile.Lower fmt bw using (module Lowering; needC; needB; cellW; muLay; verdictOf; treeOf; listGate)
+open import Once.LinCore.CoreOpt.Recognise.ListWrite fmt using (listWrite?)
 open import Once.LinCore.CoreOpt.Recognise.Monoid fmt using (mfold; mcase)
 open import Once.LinCore.CoreOpt.Recognise.Verdict fmt using (forward-monoid; general; store-map)
 open import Once.LinCore.CoreOpt.Recognise.Store fmt using (walk-back)
@@ -42,7 +44,7 @@ open import Once.SourcePath using (SrcPath)
 
 module Arms (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S) ∈ Univ.cts U) where
   open In U using (CIn)
-  open Lowering U ncty using (lowBlock; armOr; recWrap; svCE; module WalkBack; backStep; oneWord; backCode; restored; ownedAfter; lentArmOr; lentBackOr; treeFreeOr; blockFun)
+  open Lowering U ncty using (lowBlock; armOr; recWrap; listOr; listArm?; named; listLoop; svCE; module WalkBack; backStep; oneWord; backCode; restored; ownedAfter; lentArmOr; lentBackOr; treeFreeOr; blockFun)
 
   -- a property of every function block `j`'s schemas make (`mkFun (e-fn (nameOf j))`, unfolded)
   Named : ℕ → (VFun ℕ → Set) → Set
@@ -70,13 +72,23 @@ module Arms (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F ,
   recWrap-p j (just [])       d n h = h
   recWrap-p j nothing         d n h = h
 
+  -- (plan 0.159 arm 5 B0) the list write's arm: the loop rebuilt under the block's name
+  listOr-p : ∀ {P} j b m d → Named j P → P d → P (listOr j (if b then Data.Maybe.Base.map (named j) m else nothing) d)
+  listOr-p j true  (just w) d n h = n _ _ _
+  listOr-p j true  nothing  d n h = h
+  listOr-p j false m        d n h = h
+
+  listArm-p : ∀ {P} j {Γ′} (ds′ : Defs Γ′) F {E A} (alg : Tm Γ′ E (LF∙ F A) A) {d} → Named j P → P d → P (listOr j (listArm? ds′ j F alg) d)
+  listArm-p {P} j ds′ F {E} {A} alg {d} n h =
+    listOr-p {P} j (listGate ds′ F alg) (listLoop true j (wsz E) (upTo (wsz E) ++ wsz E ∷ []) F A (listWrite? ds′ F alg)) d n h
+
   -- ★ an owned fold's block function, whatever its verdict: a property of block `j`'s schemas and of the image's
   -- code holds of it
   armOr-p : ∀ {P} j {Γ′} (ds′ : Defs Γ′) F {E A} {pa : SrcPath} (alg : Tm Γ′ E (LF∙ F A) A) e v
           → Named j P → P (lowBlock j (kfold {at = pa} ds′ F alg) e) → P (armOr ds′ j F {pa = pa} alg e v)
   armOr-p {P} j ds′ F alg e (just (forward-monoid (mfold c g s hf))) n h = n _ _ _
   armOr-p {P} j ds′ F alg e (just (forward-monoid (mcase c z)))      n h = n _ _ _
-  armOr-p {P} j ds′ F alg e (just (general _))                       n h = recWrap-p {P} j _ _ n h
+  armOr-p {P} j ds′ F alg e (just (general _))                       n h = recWrap-p {P} j _ _ n (listArm-p {P} j ds′ F alg n h)
   armOr-p {P} j ds′ F {E} {pa = pa} alg e (just (store-map m)) n h =
     backCode-p {P} j (wsz E) (upTo (wsz E) ++ wsz E ∷ []) (ownedAfter (cellW (muLay F) (wsz (LF∙ F (μt F)))) m) m (lowBlock j (kfold {at = pa} ds′ F alg) e) n h
   armOr-p {P} j ds′ F alg e nothing n h = h
