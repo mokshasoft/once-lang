@@ -163,6 +163,7 @@ module WSL {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
     → gets e₀ as ≡ just (wsv ++ wa ∷ [])
     → VV (θ , LocState.heapMem (Mem.loc m₀) , Mem.alloc m₀) ev wsv
     → VV (θ , LocState.heapMem (Mem.loc m₀) , Mem.alloc m₀) a (wa ∷ [])
+    → Cells (wL b₂) (Mem.alloc m₀) (map (place θ) (ids a))
     → InjV θ a → Ctr (Mem.alloc m₀)
     → (∀ i → cnt (WalkOut.w (orun ev mone a n)) i ≤ 1)
     → LocState.halted (Mem.loc m₀) ≡ false
@@ -377,5 +378,6 @@ module WSL {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
       gA = gets-++⁺ (VState.env σ) aE aV (proj₁ (proj₂ argE))
              (trans (proj₁ (proj₂ argV)) (cong just (trans (proj₁ (proj₂ (proj₂ SPV)))
                 (cong₂ _++_ (none (proj₁ (proj₂ (proj₂ (proj₂ SPV))))) (proj₂ AW)))))
+      CLA = cells-of hh inj (λ i → top-le es (mpair mone a) os r inv i) (InvH.i-le1 inv) vvA
       CR = fn κ∈ (VState.frame σ) (VState.blocks σ) cK (VState.stack σ) (VState.env σ) (VState.vmem σ) (aE ++ aV) cc
-             (proj₁ argE) wa θ (see es) a n gA (proj₂ (proj₂ argE)) vvA (injA es mone a os r inv inj) (proj₁ fok) (once inv″) (VRelated.v-run V)
+             (proj₁ argE) wa θ (see es) a n gA (proj₂ (proj₂ argE)) vvA CLA (injA es mone a os r inv inj) (proj₁ fok) (once inv″) (VRelated.v-run V)

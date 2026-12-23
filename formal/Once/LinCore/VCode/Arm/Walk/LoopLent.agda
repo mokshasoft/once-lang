@@ -15,12 +15,16 @@
 open import Data.Nat using (ℕ; zero; suc; _+_; _<_; _≤_; z≤n; s≤s)
 import Data.Nat
 import Data.Nat.Properties
-open import Data.List using (List; []; _∷_)
+open import Data.List using (List; []; _∷_; map; length)
+open import Data.List.Relation.Unary.Unique.Propositional using (Unique)
+open import Data.List.Relation.Unary.AllPairs using ([]; _∷_)
+open import Once.CCC.Machine.SavedFrames using (savedOf)
 open import Data.List.Relation.Unary.All using (All; []; _∷_)
 import Data.List.Relation.Unary.All
 open import Data.Maybe.Base using (Maybe; just)
 open import Data.Product.Base using (Σ; _×_; _,_; proj₁; proj₂)
 open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; trans; cong; subst)
+import Relation.Binary.PropositionalEquality.Core
 open import Relation.Nullary.Negation.Core using (¬_)
 open import Data.Unit.Base using (tt)
 open import Data.Bool.Base using (false)
@@ -29,7 +33,7 @@ open import Once.IR.Semantics.Trace using (FFIAnswers)
 open import Once.LinCore.Core.FlatTypes using (Base; ⟦_⟧b; Lit)
 open import Once.CCC.FrameSemantics using (FrameSemantics)
 open import Once.CCC.Machine.SMCore using (StoredValue; AbstractInstr; LocState; module LocState; AllocState; module AllocState; module MemOps; size-with)
-open import Once.CCC.Machine.FlatPtrBounds using (size-with-new)
+open import Once.CCC.Machine.FlatPtrBounds using (size-with-new; size-with-old)
 open import Once.Memory.HeapAddress using (HeapLocation; module HeapLocation)
 
 module Once.LinCore.VCode.Arm.Walk.LoopLent
@@ -61,7 +65,7 @@ module LL {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
   open Once.LinCore.VCode.Machine.LoadCell.L fmt ans bw {FS} U ncty wordOf ldConst fr P
     using (ldM; ld-step; st-step; stM; inb; wh-hit; wh-miss; allocM; alloc-step)
   open Once.LinCore.VCode.Arm.Monoid.Loop.L fmt ans bw {FS} U ncty wordOf ldConst fr P
-    using (LSeg; nilW; mov-step; jump-eq; brt-step; step+)
+    using (LSeg; nilW; mov-step; jump-eq; brt-step; step+; serials)
   open Once.LinCore.VCode.Trace.Residue.VR fmt {FS} ldConst fr P using (Tr; VResR; tr-step; tr-+; steps-+)
 
   -- (the head's word in a cell: past the link)
@@ -141,6 +145,74 @@ module LL {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
                      (Data.Nat.Properties.m<n⇒m<1+n lt))
       (trans (wh-miss (writeHeapMem H (cellLoc (fresh nx) hd) h) (cellLoc (fresh nx) cellLink) y hl (λ e → Data.Nat.Properties.<⇒≢ lt (sym (cong (ref-of {FS}) e))))
              (wh-miss H (cellLoc (fresh nx) hd) h hl (λ e → Data.Nat.Properties.<⇒≢ lt (sym (cong (ref-of {FS}) e)))))
+
+  ------------------------------------------------------------------------
+  -- the fresh cells' blocks and the allocator after the bumps
+  ------------------------------------------------------------------------
+
+  fresh-length : ∀ nx hs → length (serials (freshs nx hs)) ≡ length hs
+  fresh-length nx []       = refl
+  fresh-length nx (h ∷ hs) = cong suc (fresh-length (suc nx) hs)
+
+  fresh-place : ∀ nx hs → map (λ b → (0 , b)) (serials (freshs nx hs)) ≡ freshs nx hs
+  fresh-place nx []       = refl
+  fresh-place nx (h ∷ hs) = cong (fresh nx ∷_) (fresh-place (suc nx) hs)
+
+  fresh-above : ∀ nx hs → All (nx ≤_) (serials (freshs nx hs))
+  fresh-above nx []       = []
+  fresh-above nx (h ∷ hs) = Data.Nat.Properties.≤-refl ∷ Data.List.Relation.Unary.All.map Data.Nat.Properties.<⇒≤ (fresh-above (suc nx) hs)
+
+  fresh-below : ∀ nx hs → All (_< length hs + nx) (serials (freshs nx hs))
+  fresh-below nx []       = []
+  fresh-below nx (h ∷ hs) =
+    Data.Nat.Properties.m<n+m nx (s≤s z≤n)
+    ∷ Data.List.Relation.Unary.All.map (λ {b} lt → subst (b <_) (Data.Nat.Properties.+-suc (length hs) nx) lt) (fresh-below (suc nx) hs)
+
+  fresh-uniq : ∀ nx hs → Unique (serials (freshs nx hs))
+  fresh-uniq nx []       = []
+  fresh-uniq nx (h ∷ hs) =
+    Data.List.Relation.Unary.All.map (λ {b} le e → Data.Nat.Properties.<-irrefl e le) (fresh-above (suc nx) hs) ∷ fresh-uniq (suc nx) hs
+
+  -- the fresh cells' writes are at their blocks alone
+  push-off : ∀ (H : HeapLocation → Maybe W) nx y hs hl → All (λ b → ¬ ref-of {FS} hl ≡ b) (serials (freshs nx hs)) → pushH H nx y hs hl ≡ H hl
+  push-off H nx y []       hl []       = refl
+  push-off H nx y (h ∷ hs) hl (d ∷ ds) =
+    trans (push-off (writeHeapMem (writeHeapMem H (cellLoc (fresh nx) hd) h) (cellLoc (fresh nx) cellLink) y) (suc nx) (cellPtr (fresh nx)) hs hl ds)
+      (trans (wh-miss (writeHeapMem H (cellLoc (fresh nx) hd) h) (cellLoc (fresh nx) cellLink) y hl (λ e → d (sym (cong (ref-of {FS}) e))))
+             (wh-miss H (cellLoc (fresh nx) hd) h hl (λ e → d (sym (cong (ref-of {FS}) e)))))
+
+  alK-next : ∀ hs a → AllocState.next-heap-ref (alK hs a) ≡ length hs + AllocState.next-heap-ref a
+  alK-next []       a = refl
+  alK-next (h ∷ hs) a = trans (alK-next hs _) (Data.Nat.Properties.+-suc (length hs) (AllocState.next-heap-ref a))
+
+  alK-freed : ∀ hs a x → AllocState.freed (alK hs a) x ≡ AllocState.freed a x
+  alK-freed []       a x = refl
+  alK-freed (h ∷ hs) a x = alK-freed hs _ x
+
+  alK-size : ∀ hs a x → x < AllocState.next-heap-ref a → AllocState.block-size (alK hs a) x ≡ AllocState.block-size a x
+  alK-size []       a x lt = refl
+  alK-size (h ∷ hs) a x lt =
+    trans (alK-size hs _ x (Data.Nat.Properties.m<n⇒m<1+n lt))
+          (size-with-old FS 2 (AllocState.next-heap-ref a) (AllocState.block-size a) x (Data.Nat.Properties.<⇒≢ lt))
+
+  -- a fresh cell is two words
+  alK-fresh : ∀ hs a → All (λ b → AllocState.block-size (alK hs a) b ≡ 2) (serials (freshs (AllocState.next-heap-ref a) hs))
+  alK-fresh []       a = []
+  alK-fresh (h ∷ hs) a =
+    trans (alK-size hs _ (AllocState.next-heap-ref a) (Data.Nat.Properties.n<1+n _)) (size-with-new FS 2 (AllocState.next-heap-ref a) (AllocState.block-size a))
+    ∷ alK-fresh hs _
+
+  alK-slots : ∀ hs a → AllocState.frame-slots (alK hs a) ≡ AllocState.frame-slots a
+  alK-slots []       a = refl
+  alK-slots (h ∷ hs) a = alK-slots hs _
+  alK-marks : ∀ hs a → AllocState.marks (alK hs a) ≡ AllocState.marks a
+  alK-marks []       a = refl
+  alK-marks (h ∷ hs) a = alK-marks hs _
+  alK-saved : ∀ hs a → AllocState.saved-frames (alK hs a) ≡ AllocState.saved-frames a
+  alK-saved []       a = refl
+  alK-saved (h ∷ hs) a = alK-saved hs _
+  alK-savedOf : ∀ hs a → savedOf (alK hs a) ≡ savedOf a
+  alK-savedOf hs a = Relation.Binary.PropositionalEquality.Core.cong₂ _,_ (alK-saved hs a) (alK-marks hs a)
 
   -- `x` the node, `t` its link, `m` the fresh cell, `h` the head, `acc` the accumulator (apart where one is written)
   module Loop (frm : ℕ) (bl : List (VBlock ℕ)) (st : List Susp) (x t m h acc : ℕ)

@@ -35,7 +35,7 @@ open import Once.SourcePath using (SrcPath)
 open import Once.LinCore.Image.Machine fmt bw using (kfold; kbfold)
 open import Once.LinCore.Image.Universe fmt bw using (Univ; module Univ; cty)
 open import Once.LinCore.Core.Values fmt bw using (wsz)
-open import Once.LinCore.VCode.Syntax fmt using (VFun; VIns; vst)
+open import Once.LinCore.VCode.Syntax fmt using (VFun; VIns; vst; valloc; vmov)
 open import Once.LinCore.Lower fmt bw using (nameA)
 open import Once.LinCore.VCode.Compile.Lower fmt bw using (module Lowering; cellW; muLay)
 open import Once.LinCore.VCode.Arm.Walk.Read fmt using (bind-eq)
@@ -121,6 +121,13 @@ module CR (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S
     walkR : VFun ℕ
     walkR = AW.listReuse (nameA 0) psA (stepR , c)
 
+    -- the step, lent: a fresh cell, the head and the accumulator stored in it, the accumulator the cell
+    stepL : List (VIns ℕ)
+    stepL = valloc AW.m AW.wA ∷ AW.ldA 0 ∷ vst AW.m (cellOff AW.wA 0) (AW.flds + 0) ∷ vst AW.m (cellOff AW.wA 1) AW.acc ∷ vmov AW.acc AW.m ∷ []
+
+    walkRB : VFun ℕ
+    walkRB = AW.listLent (nameA 0) (xN ∷ upTo xN) (stepL , c)
+
   -- ★ the code's facts of a reversing walk (a list's cell is two words by computation: no width fact)
   record CovR {Γ′} (ds′ : Defs Γ′) {b E X g} (alg : Tm Γ′ E X (Fn many g (μt (LIST b)) (μt (LIST b)))) : Set where
     field
@@ -133,3 +140,11 @@ module CR (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S
        → accFn₀ (kfold {at = pa} ds′ (LIST b) alg) ≡ just (CodeR.walkR b true (wsz E))
   accR {b = b} {E} {g} C =
     cong (accOf (nameA 0) true (wsz E) (CodeR.psA b true (wsz E)) (LIST b) (Fn many g (μt (LIST b)) (μt (LIST b)))) (accum-push (CovR.R C))
+
+  -- ★ …and lent, the lent walk at the build
+  accRB : ∀ {Γ′} {ds′ : Defs Γ′} {b E g} {pa : SrcPath} {p : lentOn ≡ true}
+            {alg : Tm Γ′ (LF∙ (LIST b) (μt (LIST b)) ⊗t E) (LF∙ (shapeF (LIST b)) (Fn many g (μt (LIST b)) (μt (LIST b)))) (Fn many g (μt (LIST b)) (μt (LIST b)))}
+            (C : CovR ds′ alg)
+        → accFn₀ (kbfold {at = pa} ds′ (LIST b) p alg) ≡ just (CodeR.walkRB b false (wsz E))
+  accRB {b = b} {E} {g} C =
+    cong (accOf (nameA 0) false (wsz E) (wsz E ∷ upTo (wsz E)) (LIST b) (Fn many g (μt (LIST b)) (μt (LIST b)))) (accum-push (CovR.R C))

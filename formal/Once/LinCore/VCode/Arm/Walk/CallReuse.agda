@@ -61,7 +61,7 @@ module CR {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
   open Once.LinCore.VCode.Trace.Residue.VR fmt {FS} ldConst fr P using (Tr; tr-+)
   open Once.LinCore.VCode.Arm.Walk.Loop.WL fmt ans bw {FS} U ncty wordOf ldConst fr P using (tr-then; steps-then)
   open Once.LinCore.VCode.Arm.Walk.LoopReuse.WR fmt ans bw {FS} U ncty wordOf ldConst fr P using (relinkH; lastP)
-  open Once.LinCore.VCode.Arm.Walk.LoopLent.LL fmt ans bw {FS} U ncty wordOf ldConst fr P using (pushH; lastF; alK)
+  open Once.LinCore.VCode.Arm.Walk.LoopLent.LL fmt ans bw {FS} U ncty wordOf ldConst fr P using (pushH; lastF; alK; alK-slots; alK-marks; alK-saved)
   module LR = Once.LinCore.VCode.Arm.Walk.LoopReuse.WR fmt ans bw {FS} U ncty wordOf ldConst fr P
   module LLm = Once.LinCore.VCode.Arm.Walk.LoopLent.LL fmt ans bw {FS} U ncty wordOf ldConst fr P
 
@@ -134,17 +134,6 @@ module CR {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
                (trans (cong (λ cd → stepsS P N₁ (vstate (fr F) (VFun.blocks F) cd eP mE stF)) eF) RN) EA HL
                (cong AllocState.frame-slots AL) (cong (λ a → FlatMachine.by-call {FS} (AllocState.marks a)) AL)
                (subst (λ cd → Tr N₁ (vstate (fr F) (VFun.blocks F) cd eP mE stF)) (sym eF) TR)
-
-  -- the bumps keep the frame's fields
-  alK-slots : ∀ hs a → AllocState.frame-slots (alK hs a) ≡ AllocState.frame-slots a
-  alK-slots []       a = refl
-  alK-slots (h ∷ hs) a = alK-slots hs _
-  alK-marks : ∀ hs a → AllocState.marks (alK hs a) ≡ AllocState.marks a
-  alK-marks []       a = refl
-  alK-marks (h ∷ hs) a = alK-marks hs _
-  alK-saved : ∀ hs a → AllocState.saved-frames (alK hs a) ≡ AllocState.saved-frames a
-  alK-saved []       a = refl
-  alK-saved (h ∷ hs) a = alK-saved hs _
 
   -- …and the frame left after them is the bumps after the frame left
   alK-leave : ∀ hs a {f b fs} → AllocState.saved-frames a ≡ (f , b) ∷ fs
