@@ -33824,3 +33824,24 @@ user's type written in full (no hole solved against the program) keeps `ListMapL
 listArms yes mapArms yes listCov yes covered yes nodes yes accCov yes pushCovered yes`, push `yes` (`noArm no`,
 `recArms no`: the map's key an arm key, which `listArms` decides; `lentRec no` a presence report, D902). No codegen
 change since D911; no Spec change.
+
+### D913 — Plan 0.159, the owned list-map DONE: the gate (2026-12-24)
+
+A (D911) and B (D912) hold. The arm's one gate:
+
+- **Freeze**, `--build` compared row by row with D910's record (10,560 rows; now 10,608): 48 new rows, all
+  `compiler_test_list-map-b`; 360 differ, every one smaller (−14,848 `.s` instructions in all), all list writes
+  that now run the in-place function (D911): `bench_cata_list-map`, `list-mapc`, `list-expand` (owned and
+  borrowed), `compiler_test_list-write`, `list-write-lent`, `list-map-any`. No exit status changed; list-sum's,
+  tree-general's, foldl's and rev's rows unchanged (their loops frozen). Not approved; the freeze files untouched.
+- **`Lower.ListWriteCode.putW`** (named for B2(d)'s `block-map`) emits nothing new: the 816 rows of those programs,
+  built with the compiler from the MAlonzo before it (e0146407e) and after it, have equal hashes.
+- **MAlonzo** regenerated (e7646db7e: renumbering only); cabal build exit 0.
+- **Exit tests** 268/268 on x86-64, x86-32 and riscv64; **seL4** on all three.
+- **`VCodeCorrect/X86-64`** exit 0 (5500M); `decided-check` on list-map-b all decisions on the root's path `yes`
+  (D912).
+- INHERITED (D823): the x86-32 and riscv64 roots at their `RegFacts`. Open for the master merge: D907's static size;
+  the emitted-code changes of D797, D904–D907, D908, D911.
+
+Plan 0.159's owned list-map is DONE, its last arm (the user, 2026-12-24). Next, before the master merge (plan 0.159
+"BEFORE THE MASTER MERGE"): NoCopy's and NoLeak's flat forms (`Certified.Owed`), then MERGE.md's gates. No Spec change.
