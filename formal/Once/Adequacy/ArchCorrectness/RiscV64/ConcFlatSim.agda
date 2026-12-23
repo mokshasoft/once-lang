@@ -161,7 +161,7 @@ open import Data.Product.Base using (proj₁; proj₂)
 open import Relation.Binary.PropositionalEquality.Core using (refl; sym; trans; cong)
 
 open import Once.CCC.Target.RiscV64.Syntax using
-  (Instr; label; ld; sd; add; sub; mul; divr; remr; slt; seqz; xori1; blt; bge; sltu; addi; li; auipc; lla; lla-sym; mv; beq; bne; jal; jalr; j; ret; call; call-sym; nop; unimp; bgeu-fwd; local-1; bgeu-fwd2; local-2)
+  (Instr; label; ld; sd; add; sub; mul; divr; remr; slt; seqz; xori1; blt; bge; sltu; addi; li; auipc; lla; lla-sym; mv; beq; bne; jal; jalr; j; ret; call; call-sym; nop; unimp; bgeu-fwd; local-1; bgeu-fwd2; local-2; slli; bltu-fwd2; beqz-fwd3; local-3)
 import Once.CCC.Target.RiscV64.Semantics as R
 open import Once.CCC.Target.RiscV64.AbstractToRiscV using (compile-abstract; compile-trace; ext-move; sigop-code-int; sigop-code-ext)
 open import Once.CCC.Codegen.SigOpCall using (block-answer)
@@ -304,6 +304,10 @@ r-nonhalt-noncall prog s local-1      eq hnh = refl
 r-nonhalt-noncall prog s (bgeu-fwd2 _ _) eq hnh = refl
 r-nonhalt-noncall prog s local-2      eq hnh = refl
 r-nonhalt-noncall prog s (label _)    eq hnh = refl
+r-nonhalt-noncall prog s (slli _ _ _)  eq hnh = refl
+r-nonhalt-noncall prog s (bltu-fwd2 _ _) eq hnh = refl
+r-nonhalt-noncall prog s (beqz-fwd3 _) eq hnh = refl
+r-nonhalt-noncall prog s local-3      eq hnh = refl
 
 ------------------------------------------------------------------------
 -- THE THREE INTERFACE RECORDS.
@@ -317,43 +321,24 @@ open import Once.Arith.CmpOp using (c-eq; c-ne; c-lt; c-ge; c-gt; c-le)
 import Once.CCC.Target.RiscV64.AbstractToRiscV
 import Once.CCC.Label
 -- (plan 0.165 C1) the compare-and-branch: one `b<cc>`, or the trap
-cmp-len : ∀ o z a x ℓ → 1 ≤ length (Once.CCC.Target.RiscV64.AbstractToRiscV.cmpBr o z a (Once.CCC.Target.RiscV64.AbstractToRiscV.regs-of (x Data.List.∷ Data.List.[])) ℓ)
-cmp-len c-eq Data.Bool.true a (ro-reg _) ℓ = s≤s z≤n
-cmp-len c-eq Data.Bool.true a (ro-at _ _) ℓ = s≤s z≤n
-cmp-len c-eq Data.Bool.true a (ro-lit _) ℓ = s≤s z≤n
-cmp-len c-eq Data.Bool.false a (ro-reg _) ℓ = s≤s z≤n
-cmp-len c-eq Data.Bool.false a (ro-at _ _) ℓ = s≤s z≤n
-cmp-len c-eq Data.Bool.false a (ro-lit _) ℓ = s≤s z≤n
-cmp-len c-ne Data.Bool.true a (ro-reg _) ℓ = s≤s z≤n
-cmp-len c-ne Data.Bool.true a (ro-at _ _) ℓ = s≤s z≤n
-cmp-len c-ne Data.Bool.true a (ro-lit _) ℓ = s≤s z≤n
-cmp-len c-ne Data.Bool.false a (ro-reg _) ℓ = s≤s z≤n
-cmp-len c-ne Data.Bool.false a (ro-at _ _) ℓ = s≤s z≤n
-cmp-len c-ne Data.Bool.false a (ro-lit _) ℓ = s≤s z≤n
-cmp-len c-lt Data.Bool.true a (ro-reg _) ℓ = s≤s z≤n
-cmp-len c-lt Data.Bool.true a (ro-at _ _) ℓ = s≤s z≤n
-cmp-len c-lt Data.Bool.true a (ro-lit _) ℓ = s≤s z≤n
-cmp-len c-lt Data.Bool.false a (ro-reg _) ℓ = s≤s z≤n
-cmp-len c-lt Data.Bool.false a (ro-at _ _) ℓ = s≤s z≤n
-cmp-len c-lt Data.Bool.false a (ro-lit _) ℓ = s≤s z≤n
-cmp-len c-ge Data.Bool.true a (ro-reg _) ℓ = s≤s z≤n
-cmp-len c-ge Data.Bool.true a (ro-at _ _) ℓ = s≤s z≤n
-cmp-len c-ge Data.Bool.true a (ro-lit _) ℓ = s≤s z≤n
-cmp-len c-ge Data.Bool.false a (ro-reg _) ℓ = s≤s z≤n
-cmp-len c-ge Data.Bool.false a (ro-at _ _) ℓ = s≤s z≤n
-cmp-len c-ge Data.Bool.false a (ro-lit _) ℓ = s≤s z≤n
-cmp-len c-gt Data.Bool.true a (ro-reg _) ℓ = s≤s z≤n
-cmp-len c-gt Data.Bool.true a (ro-at _ _) ℓ = s≤s z≤n
-cmp-len c-gt Data.Bool.true a (ro-lit _) ℓ = s≤s z≤n
-cmp-len c-gt Data.Bool.false a (ro-reg _) ℓ = s≤s z≤n
-cmp-len c-gt Data.Bool.false a (ro-at _ _) ℓ = s≤s z≤n
-cmp-len c-gt Data.Bool.false a (ro-lit _) ℓ = s≤s z≤n
-cmp-len c-le Data.Bool.true a (ro-reg _) ℓ = s≤s z≤n
-cmp-len c-le Data.Bool.true a (ro-at _ _) ℓ = s≤s z≤n
-cmp-len c-le Data.Bool.true a (ro-lit _) ℓ = s≤s z≤n
-cmp-len c-le Data.Bool.false a (ro-reg _) ℓ = s≤s z≤n
-cmp-len c-le Data.Bool.false a (ro-at _ _) ℓ = s≤s z≤n
-cmp-len c-le Data.Bool.false a (ro-lit _) ℓ = s≤s z≤n
+cmpBr-len : ∀ o z a b ℓ → length (Once.CCC.Target.RiscV64.AbstractToRiscV.cmpBr o z a b ℓ) ≡ 1
+cmpBr-len c-eq Data.Bool.true a b ℓ = refl
+cmpBr-len c-eq Data.Bool.false a b ℓ = refl
+cmpBr-len c-ne Data.Bool.true a b ℓ = refl
+cmpBr-len c-ne Data.Bool.false a b ℓ = refl
+cmpBr-len c-lt Data.Bool.true a b ℓ = refl
+cmpBr-len c-lt Data.Bool.false a b ℓ = refl
+cmpBr-len c-ge Data.Bool.true a b ℓ = refl
+cmpBr-len c-ge Data.Bool.false a b ℓ = refl
+cmpBr-len c-gt Data.Bool.true a b ℓ = refl
+cmpBr-len c-gt Data.Bool.false a b ℓ = refl
+cmpBr-len c-le Data.Bool.true a b ℓ = refl
+cmpBr-len c-le Data.Bool.false a b ℓ = refl
+cmp-len : ∀ o z a x ℓ → 1 ≤ length (Once.CCC.Target.RiscV64.AbstractToRiscV.cmpBrO o z a x ℓ)
+cmp-len o z a (ro-reg b)       ℓ = Data.Nat.Properties.≤-reflexive (sym (cmpBr-len o z a (Once.CCC.Target.RiscV64.AbstractToRiscV.reg-for b) ℓ))
+cmp-len o z a (ro-lit 0)       ℓ = Data.Nat.Properties.≤-reflexive (sym (cmpBr-len o z a Once.Target.RiscV64.PhysReg.zero ℓ))
+cmp-len o z a (ro-lit (suc n)) ℓ = s≤s z≤n
+cmp-len o z a (ro-at _ _)      ℓ = s≤s z≤n
 
 ctrl-len-arch : ∀ (c : FlatCtrl) → 1 ≤ length (compile-abstract (instr-ctrl c))
 ctrl-len-arch (c-label _) = s≤s z≤n
@@ -378,6 +363,13 @@ ctrl-len-arch (c-start b rsv) = st-len (AC.room-fits? (rsv Data.Nat.+ b))
     st-len true  = s≤s z≤n
     st-len false = s≤s z≤n
 ctrl-len-arch c-leave = s≤s z≤n
+ctrl-len-arch (c-branch-reg (Once.CCC.Machine.SMCore.cd-mem _ _) Data.Bool.true _) = s≤s z≤n
+ctrl-len-arch (c-branch-reg (Once.CCC.Machine.SMCore.cd-mem _ _) Data.Bool.false _) = s≤s z≤n
+ctrl-len-arch (Once.CCC.Machine.SMCore.c-push _) = s≤s z≤n
+ctrl-len-arch (Once.CCC.Machine.SMCore.c-pop _) = s≤s z≤n
+ctrl-len-arch (Once.CCC.Machine.SMCore.c-push-at _ _) = s≤s z≤n
+ctrl-len-arch (Once.CCC.Machine.SMCore.c-keep _) = s≤s z≤n
+ctrl-len-arch (Once.CCC.Machine.SMCore.c-call-top _) = s≤s z≤n
 
 riscv64-emitter : EI.Emitter FS Reg
 riscv64-emitter = record
@@ -514,7 +506,7 @@ open import Once.Adequacy.ArchCorrectness.FlatCore.FlatComposition FS Instr
 ------------------------------------------------------------------------
 import Once.Adequacy.ArchCorrectness.RiscV64.FlatSimulation
 module FlatSimulation = Once.Adequacy.ArchCorrectness.RiscV64.FlatSimulation o FS word-eq fmt-eq using
-  (block-step-lea-slot; room-step-riscv64; start-step-riscv64; w-zf
+  (block-step-lea-slot; block-step-link; block-step-r-bit; block-step-call-top; block-step-keep; block-step-pop; room-step-riscv64; zroom-step-riscv64; lroom-step-riscv64; start-step-riscv64; w-zf
   ; block-step-load-reg
   ; block-step-c-label; block-step-free-heap; block-step-free-chain; block-step-c-branch-reg; block-step-r-dead; block-step-out-z; br-step; w-cmp; ff
   ; block-step-save-closure-reg; block-step-load-tag
@@ -533,7 +525,7 @@ module FlatSimulation = Once.Adequacy.ArchCorrectness.RiscV64.FlatSimulation o F
   -- real source is the `FlatCorrespondence` import just below.
   ; module CompiledCorrespondence)
 open FlatSimulation
-open FlatSimulation.CompiledCorrespondence using (CompiledCorr; BlockStep; BlockSteps; condM; CondW; NoFlags; rsigop-zf-none; store-zf-none)
+open FlatSimulation.CompiledCorrespondence using (CompiledCorr; BlockStep; BlockSteps; condM; CondW; NoFlags; rsigop-zf-none; move-zf-none; store-zf-none)
 import Once.Adequacy.ArchCorrectness.RiscV64.RSigopStep
 module RSigopStep = Once.Adequacy.ArchCorrectness.RiscV64.RSigopStep o FS word-eq fmt-eq rsig-eq memop-eq using (block-step-r-sigop)
 open FlatSimulation.CompiledCorrespondence.CompiledCorr using (dataCorr; pc-off)
@@ -658,7 +650,7 @@ private
 private
   cmp-stuck : ∀ {hv : HeapView} ev env prog fs s o r r′ z m i rest → CompiledCorr hv prog fs s → halted (floc fs) ≡ false
     → R.fetch (compile-trace prog) (R.State.pc s)
-      ≡ R.fetch (Once.CCC.Target.RiscV64.AbstractToRiscV.cmpBr o z (Once.CCC.Target.RiscV64.AbstractToRiscV.reg-for r) (just (Once.CCC.Target.RiscV64.AbstractToRiscV.reg-for r′ Data.List.∷ Data.List.[])) (once m) Data.List.++ rest) 0
+      ≡ R.fetch (Once.CCC.Target.RiscV64.AbstractToRiscV.cmpBr o z (Once.CCC.Target.RiscV64.AbstractToRiscV.reg-for r) (Once.CCC.Target.RiscV64.AbstractToRiscV.reg-for r′) (once m) Data.List.++ rest) 0
     → R.fetch (compile-trace prog) (R.State.pc s) ≡ just i → RTr.matchCall i ≡ nothing
     → FlatMachine.polar {FS} z (condM s (cd-cmp o r (ro-reg r′))) ≡ just true
     → find-label prog m ≡ nothing
@@ -709,6 +701,14 @@ private
   stuck-cmp ev env prog fs s r (ro-lit n) o z m cc h ftq w0 cw fl-eq =
     ⊥-elim (FlatSimulation.ff (subst (λ b → FlatMachine.opnds-fit {FS} b (ro-lit n Data.List.∷ Data.List.[]) ≡ true) memop-eq (proj₂ (proj₂ cw))))
 
+-- (plan 0.159 C13) the cell-word test's answer has its word
+private
+  mem-of : ∀ z (mo : Data.Maybe.Base.Maybe ℕ) → FlatMachine.polar {FS} z (Data.Maybe.Base.map (λ w → w Data.Nat.≡ᵇ 0) mo) ≡ just true
+         → Σ ℕ (λ v → (mo ≡ just v) × (FlatMachine.polar {FS} z (just (v Data.Nat.≡ᵇ 0)) ≡ just true))
+  mem-of z (just v) e = v , refl , e
+  mem-of Data.Bool.true  nothing ()
+  mem-of Data.Bool.false nothing ()
+
 stuck-c-branch-reg : ∀ {hv : HeapView} ev env prog fs s c z m → CompiledCorr hv prog fs s
   → halted (floc fs) ≡ false
   → fetch prog (fpc fs) ≡ just (instr-ctrl (c-branch-reg c z m))
@@ -742,6 +742,33 @@ stuck-c-branch-reg ev env prog fs s (cd-zf r) true m cc h ftq w0 _ fl-eq =
            (trans (jump-to-exec {compile-trace prog} {s} {once m}) (cong (land s) (find-label-none-corr prog m fl-eq))))
     (stops ev env (compile-trace prog) (record s { halted = true }) refl)
 stuck-c-branch-reg ev env prog fs s (cd-cmp o r x) z m cc h ftq w0 cw fl-eq = stuck-cmp ev env prog fs s r x o z m cc h ftq w0 cw fl-eq
+-- (plan 0.159 C13) the branch on a cell's word taken to a missing label: `ld t3`, then the jump halts
+stuck-c-branch-reg ev env prog fs s (Once.CCC.Machine.SMCore.cd-mem r k) Data.Bool.true m cc h ftq w0 _ fl-eq =
+  let mt   = mem-of Data.Bool.true _ w0
+      v    = proj₁ mt
+      post = record s { regs = R.writeReg (R.State.regs s) Once.Target.RiscV64.PhysReg.t3 v ; pc = R.State.pc s + 1 } in
+  steps-to ev env (compile-trace prog) s (ld Once.Target.RiscV64.PhysReg.t3 (Once.CCC.Target.RiscV64.AbstractToRiscV.reg-for r) (Once.CCC.Target.RiscV64.AbstractToRiscV.slot-to-disp k)) post (running cc h)
+    (trans (cong (R.fetch (compile-trace prog)) (pc-off cc)) (EE.FlatComposition.fetch-block-head prog (fpc fs) (instr-ctrl (c-branch-reg (Once.CCC.Machine.SMCore.cd-mem r k) Data.Bool.true m)) ftq)) refl
+    (execInstr-ld (compile-trace prog) s Once.Target.RiscV64.PhysReg.t3 (Once.CCC.Target.RiscV64.AbstractToRiscV.reg-for r) (Once.CCC.Target.RiscV64.AbstractToRiscV.slot-to-disp k) v
+       (trans (cong (λ q → R.readMem (R.State.memory s) (R.readReg (R.State.regs s) q + Once.CCC.Target.RiscV64.AbstractToRiscV.slot-to-disp k)) (FCr.reg-for-areg FS word-eq r)) (proj₁ (proj₂ mt))))
+    (steps-to ev env (compile-trace prog) post (beq Once.Target.RiscV64.PhysReg.t3 rzero (once m)) (record post { halted = true }) (running cc h)
+      (trans (cong (λ p → R.fetch (compile-trace prog) (p + 1)) (pc-off cc)) (EE.FlatComposition.fetch-block-2nd prog (fpc fs) (instr-ctrl (c-branch-reg (Once.CCC.Machine.SMCore.cd-mem r k) Data.Bool.true m)) ftq)) refl
+      (trans (cong (λ b → Data.Bool.if b then R.jump-to (compile-trace prog) post (once m) else just (record post { pc = R.State.pc post + 1 })) (just-injective (proj₂ (proj₂ mt))))
+             (trans (jump-to-exec {compile-trace prog} {post} {once m}) (cong (land post) (find-label-none-corr prog m fl-eq))))
+      (stops ev env (compile-trace prog) (record post { halted = true }) refl))
+stuck-c-branch-reg ev env prog fs s (Once.CCC.Machine.SMCore.cd-mem r k) Data.Bool.false m cc h ftq w0 _ fl-eq =
+  let mt   = mem-of Data.Bool.false _ w0
+      v    = proj₁ mt
+      post = record s { regs = R.writeReg (R.State.regs s) Once.Target.RiscV64.PhysReg.t3 v ; pc = R.State.pc s + 1 } in
+  steps-to ev env (compile-trace prog) s (ld Once.Target.RiscV64.PhysReg.t3 (Once.CCC.Target.RiscV64.AbstractToRiscV.reg-for r) (Once.CCC.Target.RiscV64.AbstractToRiscV.slot-to-disp k)) post (running cc h)
+    (trans (cong (R.fetch (compile-trace prog)) (pc-off cc)) (EE.FlatComposition.fetch-block-head prog (fpc fs) (instr-ctrl (c-branch-reg (Once.CCC.Machine.SMCore.cd-mem r k) Data.Bool.false m)) ftq)) refl
+    (execInstr-ld (compile-trace prog) s Once.Target.RiscV64.PhysReg.t3 (Once.CCC.Target.RiscV64.AbstractToRiscV.reg-for r) (Once.CCC.Target.RiscV64.AbstractToRiscV.slot-to-disp k) v
+       (trans (cong (λ q → R.readMem (R.State.memory s) (R.readReg (R.State.regs s) q + Once.CCC.Target.RiscV64.AbstractToRiscV.slot-to-disp k)) (FCr.reg-for-areg FS word-eq r)) (proj₁ (proj₂ mt))))
+    (steps-to ev env (compile-trace prog) post (bne Once.Target.RiscV64.PhysReg.t3 rzero (once m)) (record post { halted = true }) (running cc h)
+      (trans (cong (λ p → R.fetch (compile-trace prog) (p + 1)) (pc-off cc)) (EE.FlatComposition.fetch-block-2nd prog (fpc fs) (instr-ctrl (c-branch-reg (Once.CCC.Machine.SMCore.cd-mem r k) Data.Bool.false m)) ftq)) refl
+      (trans (cong (λ b → Data.Bool.if b then just (record post { pc = R.State.pc post + 1 }) else R.jump-to (compile-trace prog) post (once m)) (not-t _ (proj₂ (proj₂ mt))))
+             (trans (jump-to-exec {compile-trace prog} {post} {once m}) (cong (land post) (find-label-none-corr prog m fl-eq))))
+      (stops ev env (compile-trace prog) (record post { halted = true }) refl))
 
 riscv64-stuck-steps : StuckSteps
 riscv64-stuck-steps = record
@@ -788,6 +815,16 @@ riscv64-block-steps = record
   ; bs-out-nz                   = block-step-out-nz
   ; bs-out-z                    = block-step-out-z
   ; bs-r-dead                   = block-step-r-dead
+  ; bs-r-bit                    = block-step-r-bit
+  ; bs-load-reg-zf              = move-zf-none
+  ; bs-link                     = block-step-link
+  ; bs-call-top                 = block-step-call-top
+  -- (plan 0.159 C3) riscv64's push and pop are `addi`s: the keep owes the stack pointer's range, the pop the frame
+  -- base it returns to (a frame base, a word: `frame-range`)
+  ; bs-keep                     = λ prog fs s r cc h ft rr er lo' lo'≤lo front-lo' lo'≤sp fits nl →
+                                    block-step-keep prog fs s r cc h ft rr er lo' lo'≤lo front-lo' lo'≤sp fits nl (InS.sp-range (dataCorr cc))
+  ; bs-pop                      = λ prog fs s r v cc h ft rr ok st rs →
+                                    block-step-pop prog fs s r v cc h ft rr ok st rs (subst (_< RS.W.modulus) (sym rs) (frame-range _))
   ; bs-c-thunk                  = block-step-c-thunk
   ; bs-c-ret                    = block-step-c-ret
   ; bs-load-const               = block-step-load-const
@@ -1017,8 +1054,10 @@ arith-sigop-contract {hv} env prog fs s si r t int cc ftq rm h =
 riscv64-supply : EE.Supply
 riscv64-supply = record
   { bss = riscv64-block-steps ; sts = riscv64-stuck-steps
-  ; room-step = λ prog fs s k run cc st h ft → room-step-riscv64 prog fs s k cc st h ft
+  ; room-step = λ prog fs s k run cc st ls h ft → room-step-riscv64 prog fs s k cc st ls h ft
       (InS.sp-range (dataCorr cc))
+  ; zroom-step = zroom-step-riscv64
+  ; lroom-step = λ prog fs s n cc h ft → lroom-step-riscv64 prog fs s n cc h ft (InS.sp-range (dataCorr cc))
   ; start-step = λ prog fs s b rsv run cc h ft _ nf nst loq → start-step-riscv64 prog fs s b rsv cc h ft
       (InS.sp-range (dataCorr cc)) nf nst loq
   ; frame-range = frame-range ; mod-eq = cong (λ n → 2 Data.Nat.Base.^ Once.Spec.Numerics.TargetNum.int-bits n) num-eq
