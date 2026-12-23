@@ -71,7 +71,7 @@ module LA {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
           (Pv : List (VFun ℕ)) where
   open ProgramW ds f (univ ds f) refl using (U)
   open In U using (CIn)
-  open Once.LinCore.VCode.Sim.Relation.R fmt ans bw {FS} ds f ldConst fr wordOf using (VRelated; module VRelated; T₀; FrameKeep)
+  open Once.LinCore.VCode.Sim.Relation.R fmt ans bw {FS} ds f ldConst fr wordOf using (VRelated; module VRelated; T₀; FrameKeep; FrameOK)
   open Once.LinCore.VCode.Sim.Base.Relation.BR fmt ans bw {FS} ds f ldConst fr wordOf using (BaseR; base; module L)
   open L Pv using (Land; land)
   open Once.LinCore.VCode.Sim.Relation.R fmt ans bw {FS} ds f ldConst fr wordOf using (frame-keep)
@@ -89,7 +89,7 @@ module LA {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
       o-call : ∀ {Es S U′} {k : Codeᴵ (E′ ∷ Es ∣ A ∷ S) U′} {r : Ret U′ T₀} {es : Slots (E′ ∷ Es)} {v : MV I}
                  {os : Stk S} {n σ h}
              → (V : VRelated (compᴵ ds′ (lcata F {at = pa} w alg) k) r (es ∥ v ∷ˢ os) n σ)
-             → InvH (es ∥ (v ∷ˢ os)) r n h → Inj (VRelated.v-θ V) h
+             → InvH (es ∥ (v ∷ˢ os)) r n h → Inj (VRelated.v-θ V) h → FrameOK σ
              → ∀ n″ {h₀} → InvH (es ∥ (RecOutW.w (o-run (see es) v n) ∷ˢ os)) r n″ h₀
              → Σ ℕ λ N → Σ VState λ σ′ → stepsS Pv N σ ≡ σ′
                 × Σ (VRelated k r (es ∥ RecOutW.w (o-run (see es) v n) ∷ˢ os) n″ σ′) (λ W → Inj (VRelated.v-θ W) h₀)
@@ -152,14 +152,14 @@ module LA {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
             → BaseR (compᴵ ds′ (lcata F {at = pa} w alg) k) r (es ∥ v ∷ˢ os) n σ k₀
             → Land st σ k₀
   land-list {w = owns} {σ = σ} {k₀ = k₀} {t = t} O st inv C (base V (_ , hfk) inj hfr fok) =
-    case list-step C (hf-nh hfk) st inv (ListOwedW.o-run O _ _ _) (ListOwedW.o-call O V (InvI.i-h inv) (inj (InvI.i-h inv))) of λ where
+    case list-step C (hf-nh hfk) st inv (ListOwedW.o-run O _ _ _) (ListOwedW.o-call O V (InvI.i-h inv) (inj (InvI.i-h inv)) fok) of λ where
       S → land (RecStep.N S) (loops (RecStep.rest S) + 0) (RecStep.rest S) (RecStep.nio S)
                (base (RecStep.base S) hfk (RecStep.inj′ S) hfr (frame-keep {σ = σ} {τ = stepsS Pv (RecStep.N S) σ} (RecStep.keep S) fok)) refl
                (trans (RecStep.log S) (sym (trans (cong (λ z → LocState.ev-log (locOf {FS} ldConst fr σ) ++ map ioEvent z) (RecStep.iot S)) (++-identityʳ _))))
                (subst (λ z → z + 0 ≤ _) (sym (RecStep.zl S)) z≤n)
                (RecStep.tr S)
   land-list {w = borrows p} {σ = σ} {k₀ = k₀} {t = t} O st inv C (base V (_ , hfk) inj hfr fok) =
-    case list-step C (hf-nh hfk) st inv (ListOwedW.o-run O _ _ _) (ListOwedW.o-call O V (InvI.i-h inv) (inj (InvI.i-h inv))) of λ where
+    case list-step C (hf-nh hfk) st inv (ListOwedW.o-run O _ _ _) (ListOwedW.o-call O V (InvI.i-h inv) (inj (InvI.i-h inv)) fok) of λ where
       S → land (RecStep.N S) (loops (RecStep.rest S) + 0) (RecStep.rest S) (RecStep.nio S)
                (base (RecStep.base S) hfk (RecStep.inj′ S) hfr (frame-keep {σ = σ} {τ = stepsS Pv (RecStep.N S) σ} (RecStep.keep S) fok)) refl
                (trans (RecStep.log S) (sym (trans (cong (λ z → LocState.ev-log (locOf {FS} ldConst fr σ) ++ map ioEvent z) (RecStep.iot S)) (++-identityʳ _))))

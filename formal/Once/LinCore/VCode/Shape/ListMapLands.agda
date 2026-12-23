@@ -88,7 +88,7 @@ module LL {Γ} (ds : Defs Γ) (f : LTm Γ One One) (k : ℕ) (ro : RegOps)
            → LAM.ListOwed ds′ pa alg
   list-cov {ds′ = ds′} {E} {b₁} {b₂} {pa} {alg} l C pl = record
     { o-run  = FMp.orunM (CMm.CovM.R C)
-    ; o-call = λ V iv ij n″ inv″ → LCm.list-callO (FMp.orunM (CMm.CovM.R C)) fn V iv ij n″ inv″ }
+    ; o-call = λ V iv ij _ n″ inv″ → LCm.list-callO (FMp.orunM (CMm.CovM.R C)) fn V iv ij n″ inv″ }
     where
       fn : ∀ (p : (bsig (just E) (μt (Kone ⊕f (Kb b₁ ⊗f Idf))) (μt (Kone ⊕f (Kb b₂ ⊗f Idf))) , kfold {at = pa} ds′ (Kone ⊕f (Kb b₁ ⊗f Idf)) alg) ∈ allK U)
          → LCm.ListFnRun ds′ pa alg (FMp.orunM (CMm.CovM.R C)) (nameOf (idx p))
