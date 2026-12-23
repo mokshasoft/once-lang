@@ -107,9 +107,10 @@ src-refs (s-code n)      = thunkSym n ∷ []
 -- plan 0.159 C3: a list instruction that checks room calls the Host's `once_exhausted` when there is
 -- none (the fit at a loop's end reads the limit in the record); the others are expanded before
 list-refs : ListOp → List String
-list-refs (l-bumpt _ _) = host-exhausted-symbol ∷ []
+-- (a room no word count fits, riscv64's `out-code`, loads the record first: listed, as a room check's part is, `part-refs`)
+list-refs (l-bumpt _ _) = alloc-record-symbol ∷ host-exhausted-symbol ∷ []
 list-refs l-fits        = alloc-record-symbol ∷ host-exhausted-symbol ∷ []
-list-refs (l-room _)    = host-exhausted-symbol ∷ []
+list-refs (l-room _)    = alloc-record-symbol ∷ host-exhausted-symbol ∷ []
 list-refs (l-take _ _)  = []
 list-refs (l-give _ _)  = []
 list-refs (l-bump _ _)  = []

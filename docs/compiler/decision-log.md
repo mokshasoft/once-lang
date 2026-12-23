@@ -33893,3 +33893,19 @@ the push instructions (`c-push`, `c-pop`, `c-push-at`, `c-keep`, `c-call-top`) s
   MASTER MERGE" 3b).
 - Checks: `make agda` on `Implementation`, `Resources.StackBound`, `StackTag`, `VCode.Image.StackSegments`,
   `ArchCorrectness/RiscV64/RegFacts` exit 0.
+
+### D916 — x86-32's closure pointer in `edx` (plan 0.159 C11) against the flat correspondence's closure register (proposed, 2026-12-24)
+
+Found by `Certified`'s sweep: C11 (to give x86-32 loops a third register, as the hand's) moved the closure call to
+`edx` and gave `ebx` to the allocator (`PhysReg.gp-order`), while the proofs' role table keeps `role-clos = ebx`
+(`ArchCorrectness/X86-32/RegFacts.distinct` fails: `ebx` is both). `edx` is also the scratch an external SigOp's answer
+and the start's limit go through (`no-role-edx`). The generic correspondence (`FlatCore.FlatCorrespondence.clos-eq`)
+says the closure register holds the flat state's closure at EVERY step; every arch's simulation reads it (x86-32's
+`FlatSimulation`, a copy of x86-64's, at each step).
+- (a) Revert C11 on x86-32: the closure in `ebx` again, `gp-order` two registers. A codegen change (x86-32 rows only),
+  the proofs as they were; x86-32 loops with three names spill one.
+- (b) Keep C11 and say what is true: the closure register holds the closure from `instr-save-closure-reg` to the
+  call only (`clos-eq` under a flat flag set by the save, cleared by the call, or per arch as D818's `hd-on`); every
+  arch's simulation re-proved at the steps between. The more precise model; a change to the generic layer.
+- PROPOSED: (a) now (x86-32 is no embedded target of GOAL.md's; the measure: its rows' instructions before and after),
+  (b) with the register-pressure work of a later plan. For the user, with D914.
