@@ -58,6 +58,7 @@ open FlatMachine {FS}
 open FlatState using (floc; falloc; fpc; flink; fret)
 open import Once.Arith.Machine.Chain using (Chain; chainSem)
 open import Once.Arith.Machine.ChainSem using (chainW; ChainOK; chainOK-map)
+import Once.Arith.Machine.ChainLits
 open import Once.CCC.Machine.RSigopChain using (LitAt; rsig-leaves; rsig-chain-lit; opAt; words-at; wordAt)
 open import Once.Adequacy.ArchCorrectness.FlatCore.RegRoles
 open import Once.Adequacy.ArchCorrectness.RiscV64.RegRoles using (riscv64-roles)
@@ -99,27 +100,35 @@ private
   decodeM-just b (just ws) e = ws , refl , e
   decodeM-just b nothing   ()
 
-  -- the operands' registers (on operands that are registers, D646)
-  rlist : List ROpnd → List Reg
+  -- the operands' registers (on operands that are registers, D646), as the lowering's operands (plan 0.159 C11)
+  rlist : List ROpnd → List (ThreeAddr.Opnd arch)
   rlist []               = []
-  rlist (ro-reg r ∷ os)  = reg-for r ∷ rlist os
+  rlist (ro-reg r ∷ os)  = ThreeAddr.rg (reg-for r) ∷ rlist os
   rlist (ro-at r k ∷ os) = rlist os
   rlist (ro-lit n ∷ os)  = rlist os
 
   regs-fit : ∀ as → opnds-fit false as ≡ true → regs-of as ≡ just (rlist as)
   regs-fit []               _ = refl
-  regs-fit (ro-reg r ∷ os)  e = cong (Data.Maybe.map (reg-for r ∷_)) (regs-fit os e)
+  regs-fit (ro-reg r ∷ os)  e = cong (Data.Maybe.map (ThreeAddr.rg (reg-for r) ∷_)) (regs-fit os e)
   regs-fit (ro-at r k ∷ os) ()
   regs-fit (ro-lit n ∷ os)  ()
 
   -- operand `i` of the lowering is the operand's register
   nth-rlist : ∀ as i {q} → opnds-fit false as ≡ true → opAt as i ≡ just q
-            → Σ AbstractReg (λ r → (q ≡ ro-reg r) × (ThreeAddr.nth arch (rlist as) i ≡ reg-for r))
+            → Σ AbstractReg (λ r → (q ≡ ro-reg r) × (ThreeAddr.nth arch (rlist as) i ≡ ThreeAddr.rg (reg-for r)))
   nth-rlist []               i       f ()
   nth-rlist (ro-reg r ∷ os)  zero    f refl = r , refl , refl
   nth-rlist (ro-reg r ∷ os)  (suc i) f e    = nth-rlist os i f e
   nth-rlist (ro-at r k ∷ os) i       () e
   nth-rlist (ro-lit n ∷ os)  i       () e
+
+  -- register operands give the lowering no literal: it forms the gate's chain
+  lits-none : ∀ as i → ThreeAddr.litsOf arch (rlist as) i ≡ nothing
+  lits-none []               i       = refl
+  lits-none (ro-reg r ∷ os)  zero    = refl
+  lits-none (ro-reg r ∷ os)  (suc i) = lits-none os i
+  lits-none (ro-at r k ∷ os) i       = lits-none os i
+  lits-none (ro-lit n ∷ os)  i       = lits-none os i
 
   -- no register of the flat machine's, and no role's, is `t2` (the spare), `zero` or `ra`
   -- (plan 0.166 step 5: `RegFacts`'s computed facts, not one clause per `Gp`)
@@ -213,13 +222,16 @@ block-step-r-sigop {hv} prog fs s {A} {B} si as d cc h ft rl rr gk = go
     reD = rr d dT
     -- the code: the chain's, over the operands' registers
     cd-eq : compile-abstract i ≡ ThreeAddr.chainCode arch rs d′ c
-    cd-eq = trans (cong (rsigop-or si d′) (regs-fit as fT)) (cong (ThreeAddr.codeOr arch rs d′) ec)
+    cd-eq = trans (cong (rsigop-or si d′) (regs-fit as fT))
+              (cong (ThreeAddr.codeOr arch rs d′)
+                (trans (Once.Arith.Machine.ChainLits.chainSemL-ext imm12-bound (ThreeAddr.litsOf arch rs) (λ _ → nothing) (lits-none as) (SigOpInfo.sem si)) ec))
     code-at : ∀ n → R.fetch cp (pc s + n) ≡ R.fetch (drop n (compile-abstract i ++ compile-trace (drop (suc (fpc fs)) prog))) zero
     code-at n = trans (cong (R.fetch cp) (cong (_+ n) po)) (fetch-block-nth prog (fpc fs) n i ft)
     atpc : AtPC cp (pc s) (ThreeAddr.chainCode arch rs d′ c)
     atpc = subst (AtPC cp (pc s)) cd-eq (at-code cp (pc s) (compile-abstract i) _ code-at)
     -- the operands: word `j`'s literal, in its register
     module K = RR.riscv64-chain cp
+    ro = C.FlatCorrespondence.regs-off dc (Once.Adequacy.ArchCorrectness.FlatCore.RunLow.run-ptr-bounds o FS slot-size word-eq prog fs rl)
     lv : ℕ → ℕ
     lv j = Once.CCC.Machine.RSigopChain.litOf (wordAt ws j)
     leaves : ChainOK (LitAt ws) c
@@ -232,19 +244,19 @@ block-step-r-sigop {hv} prog fs s {A} {B} si as d cc h ft rl rr gk = go
            (subst (svm-below (AllocState.next-heap-ref (falloc fs))) (proj₂ (proj₂ w))
                   (opnd-below (floc fs) (proj₁ w) (Once.Adequacy.ArchCorrectness.FlatCore.RunLow.run-flat-wf o FS slot-size word-eq prog fs rl)))
     lvOK : ∀ j → LitAt ws j → K.LV s rs lv j
-    lvOK j L = (trans (cong (R.readReg (rregs s)) (proj₂ (proj₂ n)))
-                     (lv-reg s q (lv j) (RC.opnd-at dc rr as j q _ gT (proj₁ (proj₂ w)) (proj₂ (proj₂ w))) (proj₁ n) (proj₁ (proj₂ n)))) , lvB j L
+    lvOK j L = (trans (cong (K.valO s) (proj₂ (proj₂ n)))
+                     (lv-reg s q (lv j) (RC.opnd-at dc rr ro as j q _ gT (proj₁ (proj₂ w)) (proj₂ (proj₂ w))) (proj₁ n) (proj₁ (proj₂ n)))) , lvB j L
       where
         w = words-at (floc fs) as j ew L
         q = proj₁ w
         n = nth-rlist as j fT (proj₁ (proj₂ w))
     nsOK : ∀ j → LitAt ws j → K.NoSpare rs j
-    nsOK j L = trans (cong (λ x → eqR x t2) (proj₂ (proj₂ n))) (no-t2 (proj₁ n))
+    nsOK j L = trans (cong (λ x → ThreeAddr.readsO arch x t2) (proj₂ (proj₂ n))) (no-t2 (proj₁ n))
       where
         w = words-at (floc fs) as j ew L
         n = nth-rlist as j fT (proj₁ (proj₂ w))
     nlOK : ∀ j → LitAt ws j → K.NoSpL rs j
-    nlOK j L = trans (cong (λ x → eqR x t3) (proj₂ (proj₂ n))) (no-t3 (proj₁ n))
+    nlOK j L = trans (cong (λ x → ThreeAddr.readsO arch x t3) (proj₂ (proj₂ n))) (no-t3 (proj₁ n))
       where
         w = words-at (floc fs) as j ew L
         n = nth-rlist as j fT (proj₁ (proj₂ w))
