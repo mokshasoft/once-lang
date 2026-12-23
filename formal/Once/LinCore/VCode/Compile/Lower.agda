@@ -2757,6 +2757,13 @@ module Lowering (U : Univ)
     Relation.Binary.PropositionalEquality.cong
       (λ b → if b then Data.Maybe.map (named j) (listLoop Data.Bool.true j (wsz E) (Data.List.upTo (wsz E) ++ wsz E ∷ []) F A (listWrite? ds F alg)) else nothing) e
 
+  -- …and at a lent fold's key
+  lentListArm-off : ∀ {Γ} (ds : Defs Γ) (j : ℕ) F {E A} (alg : Tm Γ (LF∙ F (μt F) ⊗t E) (LF∙ (shapeF F) A) A) → listGate ds F alg ≡ Data.Bool.false
+                  → lentListArm? ds j F alg ≡ nothing
+  lentListArm-off ds j F {E} {A} alg e =
+    Relation.Binary.PropositionalEquality.cong
+      (λ b → if b then Data.Maybe.map (named j) (listLoop Data.Bool.false j (wsz E) (wsz E ∷ Data.List.upTo (wsz E)) F A (listWrite? ds F alg)) else nothing) e
+
   -- a fold that an arm of `blockFun` has already (a forward loop, a store-map's walk back)
   armed : ∀ {σ} → Key σ → Bool
   armed κ = by (verdictOf κ)
