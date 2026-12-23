@@ -205,30 +205,3 @@ module RS {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
       (trans (ios-weave (OutI.woven P)) (trans (ios-erase (RecOutW.t ro)) (RecOutW.nio ro))) (trans (OutI.lp P) (RecOutW.r0 ro))
       (lc (RecOutW.n′ ro))
     where P = simI (RecOutW.run ro) (RecOutW.pl ro) (ctx es refl os k r)
-
-  -- ★★ (plan 0.159 arm 5 B2) …a fold's call whose answer may hold cells: the machine's run at a placement of its own,
-  -- injective at the end's holds (`rec-stepG`; an in-place list write's answer is its walked cells)
-  rec-stepL : ∀ {Γ′} {ds′ : Defs Γ′} {F E E′ I Es S U′ A} {pa : SrcPath} {w : Hold F E E′ I} {alg : Tm Γ′ (algE w) (LF∙ (algF w) A) A}
-                {k : Codeᴵ (E′ ∷ Es ∣ A ∷ S) U′} {r : Ret U′ T₀}
-                {es : Slots (E′ ∷ Es)} {v : MV I} {os : Stk S} {n σ}
-                {sh′ U″} {c′ : Codeᴵ sh′ U″} {r′ : Ret U″ T₀} {m′ n′ t}
-            → CIn (compᴵ ds′ (lcata F {at = pa} w alg) k) → (k ≡ halted → ⊥)
-            → StepI (compᴵ ds′ (lcata F {at = pa} w alg) k) r (es ∥ v ∷ˢ os) n t c′ r′ m′ n′
-            → (ro : RecOutW ds′ pa w alg (see es) v n)
-            → (∀ n″ → Σ ℕ λ N → Σ VState λ σ′ → stepsS Pv N σ ≡ σ′
-                    × Σ (VRelated k r (es ∥ RecOutW.w ro ∷ˢ os) n″ σ′) (λ W → ∀ {h″} → InvH (es ∥ (RecOutW.w ro ∷ˢ os)) r n″ h″ → Inj (VRelated.v-θ W) h″)
-                    × LocState.ev-log (Mem.loc (VState.vmem σ′)) ≡ LocState.ev-log (Mem.loc (VState.vmem σ))
-                    × FrameKeep σ σ′
-                    × Tr N σ)
-            → RecStep k r es os c′ r′ m′ n′ t σ
-  rec-stepL {w = owns} {k = k} {r = r} {es = es} {os = os} C nh st ro lc =
-    rec-stepG C nh (Data.Nat.Properties.n<1+n (clen k)) st (RecOutW.w ro) (RecOutW.n′ ro) (OutI.steps P)
-      (trans (ios-weave (OutI.woven P)) (trans (ios-erase (RecOutW.t ro)) (RecOutW.nio ro))) (trans (OutI.lp P) (RecOutW.r0 ro))
-      (lc (RecOutW.n′ ro))
-    where P = simI (RecOutW.run ro) (RecOutW.pl ro) (ctx es refl os k r)
-  rec-stepL {w = borrows p} {k = k} {r = r} {es = es} {os = os} C nh st ro lc =
-    rec-stepG C nh (Data.Nat.Properties.n<1+n (clen k)) st (RecOutW.w ro) (RecOutW.n′ ro) (OutI.steps P)
-      (trans (ios-weave (OutI.woven P)) (trans (ios-erase (RecOutW.t ro)) (RecOutW.nio ro))) (trans (OutI.lp P) (RecOutW.r0 ro))
-      (lc (RecOutW.n′ ro))
-    where P = simI (RecOutW.run ro) (RecOutW.pl ro) (ctx es refl os k r)
-
