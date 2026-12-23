@@ -84,6 +84,9 @@ decisions ds f k ro =
   -- (plan 0.159 arm 2 L2: every arm key a rec key, `Passes.Owed.ops-kept`'s narrowing)
   ++ " recArms " ++ yn (Once.LinCore.VCode.Shape.NoArm.recArms? (fs-numerics FS) (fs-ffi FS) bw
                           (Once.LinCore.Image.Universe.univ (fs-numerics FS) bw ds f))
+  -- (plan 0.159 arm 5 B2: every arm key a rec key or a list write's, `Shape.OwedArmLands.byList`'s narrowing)
+  ++ " listArms " ++ yn (Once.LinCore.VCode.Shape.NoArm.listArms? (fs-numerics FS) (fs-ffi FS) bw
+                           (Once.LinCore.Image.Universe.univ (fs-numerics FS) bw ds f))
   ++ " covered " ++ yn (Once.LinCore.VCode.Passes.Compiled.covered? FS (Once.LinCore.VCode.Passes.Compiled.compiled FS ds f k ro))
   -- (plan 0.159 arm 2 A1: the tree recursion's node facts, `Passes.NodeDecided`)
   ++ " nodes " ++ (if Once.LinCore.VCode.Passes.NodeDecided.nodesOK? FS ds f then "yes" else "no")
