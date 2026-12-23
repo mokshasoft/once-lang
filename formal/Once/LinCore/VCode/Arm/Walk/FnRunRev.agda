@@ -27,7 +27,7 @@ open import Data.Product.Base using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.Sum.Base using (_⊎_; inj₁; inj₂)
 open import Data.Empty using (⊥; ⊥-elim)
 open import Data.Unit.Base using (tt)
-open import Data.Bool.Base using (true)
+open import Data.Bool.Base using (true; false)
 open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; trans; cong; cong₂; subst)
 open import Relation.Nullary.Negation.Core using (¬_)
 open import Once.Spec.Numerics using (TargetNum)
@@ -40,18 +40,18 @@ open import Once.CCC.Label using (e-fn)
 
 module Once.LinCore.VCode.Arm.Walk.FnRunRev (fmt : TargetNum) (ans : FFIAnswers) (bw : Base → ℕ) where
 
-open import Once.LinCore.Core.Syntax fmt using (One; Defs; LTm; Tm; LF∙; μt; Fn; many; owns)
+open import Once.LinCore.Core.Syntax fmt using (One; Defs; LTm; Tm; LF∙; μt; Fn; many; owns; borrows; lentOn; shapeF; _⊗t_)
 open import Once.LinCore.CoreOpt.Recognise.MonoidInversion fmt using (LIST)
 open import Once.SourcePath using (SrcPath)
 open import Once.LinCore.Image.Machine fmt bw
 open import Once.LinCore.Image.Universe fmt bw using (allK; univ; module ProgramW)
-open import Once.LinCore.Core.Values fmt bw using (MV; mpair; Id; wsz; serial; _≟ᵢ_)
+open import Once.LinCore.Core.Values fmt bw using (MV; mpair; mone; Id; wsz; serial; _≟ᵢ_)
 open import Once.LinCore.Events.Semantics fmt ans bw using (er; cnt)
 open import Once.LinCore.VCode.Syntax fmt using (VFun; module Step; module Machine)
 open import Once.LinCore.Lower fmt bw using (nameA; idx)
 open import Once.LinCore.VCode.Compile.Lower fmt bw using (module Lowering)
 open import Once.LinCore.VCode.Arm.Walk.Step fmt ans bw using (WalkOut)
-open import Once.LinCore.VCode.Arm.Walk.CoreRun fmt ans bw using (module Induction)
+open import Once.LinCore.VCode.Arm.Walk.CoreRun fmt ans bw using (module Induction; module InductionB)
 open import Once.LinCore.VCode.Arm.Monoid.ImageRun fmt ans bw using (elems)
 open import Once.LinCore.VCode.Arm.Walk.CorePush fmt ans bw using (walk-push; elems-er; elemsE; revOnto; revOnto-map; revOnto-length; ∈-revOnto; all-revOnto; uniq-revOnto)
 open import Once.LinCore.VCode.Arm.Walk.Assign fmt ans bw using (assign; sel; sel-yes; sel-δ; occ; assign-map; assign-off; assign-in; assign-inj;
@@ -65,6 +65,7 @@ import Once.LinCore.VCode.Arm.Walk.CoverFacts
 import Once.LinCore.VCode.Arm.Walk.FnRun
 import Once.LinCore.VCode.Arm.Walk.CallReuse
 import Once.LinCore.VCode.Arm.Walk.LoopReuse
+import Once.LinCore.VCode.Arm.Walk.LoopLent
 import Once.LinCore.VCode.Arm.Walk.ChainVV
 import Once.LinCore.VCode.Sim.Names
 import Once.LinCore.VCode.Sim.Words
@@ -80,17 +81,20 @@ module FR {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
   open Lowering U ncty using (accFn₀; accNamed)
   open Step {FS} {ℕ} Data.Nat._≟_ ldConst using (Env; Mem; module Mem; set; sets)
   open Machine {FS} {ℕ} Data.Nat._≟_ ldConst fr using (findFn; ∅)
-  open Once.LinCore.VCode.Sim.Names.N fmt ans bw {FS} ldConst using (set-hit; set-miss; sets-++)
+  open Once.LinCore.VCode.Sim.Names.N fmt ans bw {FS} ldConst using (set-hit; set-miss; sets-++; sets-miss; sets-last; sets-snoc)
   open Once.LinCore.VCode.Arm.Monoid.Loop.L fmt ans bw {FS} U ncty wordOf ldConst fr Pv using (LSeg; Cells; module Cells; serials)
   open Once.LinCore.VCode.Arm.Monoid.Segment.S fmt ans bw {FS} U ncty wordOf ldConst fr Pv using (heads; vv-lseg; vv-live)
-  open Once.LinCore.VCode.Sim.Words.VRelW fmt ans bw {FS} U wordOf using (VV; vv-len; place; LiveB)
-  open Once.LinCore.VCode.Sim.Step.WalkSiteL.WSL fmt ans bw {FS} ds f ldConst fr wordOf Pv using (WalkFnRunL; ListEnd; OldOrNew; nxt)
+  open Once.LinCore.VCode.Sim.Words.VRelW fmt ans bw {FS} U wordOf using (VV; vv-len; place; LiveB; vpair)
+  open Once.LinCore.VCode.Sim.Step.WalkSiteL.WSL fmt ans bw {FS} ds f ldConst fr wordOf Pv using (WalkFnRunL; WalkFnRunBL; ListEnd; OldOrNew; nxt)
+  open Once.LinCore.VCode.Arm.Walk.LoopLent.LL fmt ans bw {FS} U ncty wordOf ldConst fr Pv
+    using (pushH; lastF; freshs; alK; push-seg; push-off; fresh-length; fresh-place; fresh-above; fresh-below; fresh-uniq;
+           alK-next; alK-freed; alK-size; alK-fresh; alK-slots; alK-savedOf)
   open Once.LinCore.VCode.Sim.FreeKeepsWords.F fmt ans bw {FS} U wordOf using (Frm)
   open Once.LinCore.VCode.Sim.AllocKeepsWords.F fmt ans bw {FS} U wordOf using (Grow)
   open Once.LinCore.VCode.Arm.Walk.ChainVV.CV fmt ans bw {FS} U ncty wordOf ldConst fr Pv
     using (wCell; lseg-vv; relink-seg; lseg-ext; relink-miss; ser-in; all-at; place-ser; place-map)
   open Once.LinCore.VCode.Arm.Walk.LoopReuse.WR fmt ans bw {FS} U ncty wordOf ldConst fr Pv using (relinkH; lastP)
-  open Once.LinCore.VCode.Arm.Walk.CoverRev.CR fmt bw U ncty using (CovR; module CovR; module CodeR; accR)
+  open Once.LinCore.VCode.Arm.Walk.CoverRev.CR fmt bw U ncty using (CovR; module CovR; module CodeR; accR; accRB)
   open Once.LinCore.VCode.Arm.Walk.FnRun.FN fmt ans bw {FS} ds f ldConst fr wordOf Pv using (heads-elems)
   open Once.LinCore.VCode.Arm.Walk.CoverFacts.CF fmt ans bw {FS} U ncty ldConst using (dist; lift; x0)
 
