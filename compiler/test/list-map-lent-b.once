@@ -1,0 +1,45 @@
+-- SPDX-License-Identifier: AGPL-3.0-or-later
+-- Copyright (C) 2025-2026 Jonas Claesson
+
+-- Plan 0.159, the lent list-map, B's program: the arm's fold over a list read again afterwards (so lent: the map
+-- writes a fresh list as it walks), and, besides it, only foldl's (closed). The list is grown in the unfold's state,
+-- 12 down to 1; mapped lent, x ↦ x * 3 + 1; the map's answer folded by foldl from the input's own foldl,
+-- acc ↦ (acc * acc + a) % 1009. Expected: exit 199
+
+import I.Linux.Syscalls as S
+
+nilL : Unit -> Mu (K Unit + K Int * Id)
+nilL _ = In (inl unit)
+
+mapCons : Int * Mu (K Unit + K Int * Id) -> Mu (K Unit + K Int * Id)
+mapCons p = In (inr (fst p * 3 + 1, snd p))
+
+mapL : Mu (K Unit + K Int * Id) -> Mu (K Unit + K Int * Id)
+mapL = cata (case nilL mapCons)
+
+flNil : Unit -> Int -> Int
+flNil _ acc = acc
+
+flCons : Int * (Int -> Int) -> Int -> Int
+flCons p acc = snd p ((acc * acc + fst p) % 1009)
+
+foldlL : Mu (K Unit + K Int * Id) -> Int -> Int
+foldlL = cata (case flNil flCons)
+
+both : Mu (K Unit + K Int * Id) -> Int
+both xs = foldlL (mapL xs) (foldlL xs 0)
+
+stop : Int * Mu (K Unit + K Int * Id) -> Unit -> Int + Void
+stop p _ = inl (both (snd p) % 256)
+
+next : Int * Mu (K Unit + K Int * Id) -> Unit -> Void + Int * Mu (K Unit + K Int * Id)
+next p _ = inr (fst p + 1, In (inr (fst p, snd p)))
+
+step : Int * Mu (K Unit + K Int * Id) -> Int + Int * Mu (K Unit + K Int * Id)
+step p = case (next p) (stop p) (fst p == 13)
+
+build : Eff (Int * Mu (K Unit + K Int * Id)) Int
+build = ana step
+
+main : Eff Unit Void
+main = exit@S . (build . (\_ -> (1, In (inl unit))))
