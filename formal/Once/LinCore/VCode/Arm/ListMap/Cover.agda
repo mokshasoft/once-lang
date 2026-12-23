@@ -31,11 +31,15 @@ open import Once.LinCore.CoreOpt.Recognise.MonoidInversion fmt using (LIST)
 open import Once.LinCore.CoreOpt.Recognise.Tree fmt using (own; isNil; TreeFold; treeFold?)
 open import Once.LinCore.CoreOpt.Recognise.ListWrite fmt using (ListWrite; lwrite; lwork; listWrite?; module Read)
 open import Once.LinCore.CoreOpt.Normalise fmt using (SV; normal; envOf; sv-unit; sv-pair; sv-inl; sv-inr; sv-var; sv-in)
-open import Once.LinCore.Image.Universe fmt bw using (Univ; module Univ; cty)
+open import Once.LinCore.Image.Universe fmt bw using (Univ; module Univ; cty; module In)
+open import Once.LinCore.Image.Machine fmt bw using (kfold; blockᴵ)
 open import Once.LinCore.Core.Values fmt bw using (wsz)
 open import Once.LinCore.VCode.Syntax fmt using (VFun; VIns; VCode; vld; vst; vmov; jmp; brt; ret; vblock; _⨾_)
 open import Once.LinCore.Lower fmt bw using (nameOf)
-open import Once.LinCore.VCode.Compile.Lower fmt bw using (module Lowering; listGate; cellLink; st)
+open import Once.LinCore.VCode.Compile.Lower fmt bw using (module Lowering; listGate; listOn; genOf; verdictOf; recGate; cellLink; st)
+open import Once.LinCore.CoreOpt.Recognise.Verdict fmt using (general; forward-monoid; store-map)
+open import Once.LinCore.CoreOpt.Recognise.Recursion fmt using (recursion?)
+open import Once.SourcePath using (SrcPath)
 open import Once.CCC.Label using (e-fn)
 open import Data.List.Membership.Propositional using (_∈_)
 
@@ -99,7 +103,8 @@ gate-map {b₁ = b₁} {ds = ds} {alg = alg} R =
   cong₂ (λ t w → is-nothing t ∧ is-just w) (MapRead.noTree R) (lw-map R)
 
 module CM (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S) ∈ Univ.cts U) where
-  open Lowering U ncty using (module ListWriteCode; listArm?; named; mkFun; svCE; envF; readsF; isField; seqI)
+  open Lowering U ncty using (module ListWriteCode; listArm?; named; mkFun; svCE; envF; readsF; isField; seqI; blockFun; armOr; recWrap; recForm; recForm-off; listOr; lowBlock)
+  open In U using (CIn)
 
   -- ★ the in-place map's function at block `j` (`ListWriteCode.plain`'s `inPlaceF`): 0 the first cell kept, 1 the
   -- round, 2 the end, 3 nil
@@ -180,3 +185,32 @@ module CM (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S
       BODY = trans (cong (map (λ q → L.loads [] RA ++ proj₁ q ++ vld x x cellLink ∷ [] , proj₂ (proj₂ q))) PF)
               (trans (cong (λ rs → just (L.loads [] rs ++ (L.loads rs (readsF h []) ++ is ++ vst x 1 v ∷ []) ++ vld x x cellLink ∷ [] , fr′)) RAe)
                      (cong (λ rs → just (vld (6 + x + 0) x 1 ∷ (L.loads (0 ∷ []) rs ++ is ++ vst x 1 v ∷ []) ++ vld x x cellLink ∷ [] , fr′)) hR))
+
+  private
+    ∧-l : ∀ a {b} → a ∧ b ≡ true → a ≡ true
+    ∧-l true  e = refl
+    ∧-l false ()
+
+  -- ★★ the key's block, where the cover reads it and its list write is on: the in-place loop
+  block-map : ∀ j {Γ′} {ds′ : Defs Γ′} {E b₁ b₂} {pa : SrcPath} {alg : Tm Γ′ E (LF∙ (LIST b₁) (μt (LIST b₂))) (μt (LIST b₂))}
+                (ev : CIn (blockᴵ (kfold {at = pa} ds′ (LIST b₁) alg))) (C : CovM ds′ alg)
+            → listOn (kfold {at = pa} ds′ (LIST b₁) alg) ≡ true
+            → blockFun j (kfold {at = pa} ds′ (LIST b₁) alg) ev
+              ≡ named j (inPlace j (wsz E) (upTo (wsz E) ++ wsz E ∷ []) (stepM (wsz E) (CovM.is C) (CovM.v C)) (CovM.fr′ C))
+  block-map j {ds′ = ds′} {E} {b₁} {b₂} {pa} {alg} ev C l =
+    go (verdictOf (kfold {at = pa} ds′ (LIST b₁) alg)) refl (∧-l (genOf (verdictOf (kfold {at = pa} ds′ (LIST b₁) alg))) l)
+    where
+      R = CovM.R C
+      shut : recGate ds′ (LIST b₁) alg ≡ false
+      shut = cong₂ (λ t w → is-nothing t ∧ (is-nothing w ∧ is-just (recursion? ds′ (LIST b₁) alg))) (MapRead.noTree R) (lw-map R)
+      go : ∀ m → verdictOf (kfold {at = pa} ds′ (LIST b₁) alg) ≡ m → genOf m ≡ true
+         → armOr ds′ j (LIST b₁) {pa = pa} alg ev (verdictOf (kfold {at = pa} ds′ (LIST b₁) alg))
+           ≡ named j (inPlace j (wsz E) (upTo (wsz E) ++ wsz E ∷ []) (stepM (wsz E) (CovM.is C) (CovM.v C)) (CovM.fr′ C))
+      go (just (general r)) q _ =
+        trans (cong (armOr ds′ j (LIST b₁) {pa = pa} alg ev) q)
+              (cong₂ (λ m g → recWrap j m (listOr j g (lowBlock j (kfold {at = pa} ds′ (LIST b₁) alg) ev)))
+                     (recForm-off true j (wsz E) (upTo (wsz E) ++ wsz E ∷ []) ds′ (LIST b₁) (μt (LIST b₂)) alg shut)
+                     (arm-map C j))
+      go (just (forward-monoid r)) q ()
+      go (just (store-map r))      q ()
+      go nothing                   q ()
