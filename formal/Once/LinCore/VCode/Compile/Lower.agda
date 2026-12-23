@@ -324,6 +324,17 @@ recOn κ@(kbfold ds F p alg) = genOf (verdictOf κ) Data.Bool.∧ recGate ds F a
 {-# CATCHALL #-}
 recOn κ = Data.Bool.false
 
+-- ★ (plan 0.159 arm 5 B0) a fold's algebra the list write takes (`Lowering.listArm?`), on the recognisers' answers alone:
+-- no tree fold's, a written list's (the recursion's gate is then shut: `recGate`)
+listGate : ∀ {Γ E X A₀} → Defs Γ → LF → Tm Γ E X A₀ → Bool
+listGate ds F alg = Data.Maybe.is-nothing (treeFold? ds F alg) Data.Bool.∧ Data.Maybe.is-just (listWrite? ds F alg)
+
+-- …on a key: an owned fold of the `general` verdict whose algebra writes a list
+listOn : ∀ {σ} → Key σ → Bool
+listOn κ@(kfold ds F alg) = genOf (verdictOf κ) Data.Bool.∧ listGate ds F alg
+{-# CATCHALL #-}
+listOn κ = Data.Bool.false
+
 -- ★ plan 0.159 SHAPE 1: a tree's recursive fields (`Lowering.treeFreeOr`)
 -- the recursive fields' payload words, from word `o` on (`nothing`: a field of neither words nor the type itself)
 recWords : LTy → LF → ℕ → Maybe (List ℕ)
@@ -1265,6 +1276,13 @@ module Lowering (U : Univ)
   -- (the tree recursion's arm, below: `recForm`, `recWrap`)
   recForm : Bool → ℕ → ℕ → Nm → ∀ {Γ E X A₀} → Defs Γ → LF → LTy → Tm Γ E X A₀ → Maybe (List (VFun ℕ))
   recWrap : ℕ → Maybe (List (VFun ℕ)) → VFun ℕ → VFun ℕ
+  -- (plan 0.159 arm 5 B0: the list write's arm, below: `listArm?`, `listOr`; its function rebuilt under block `j`'s name,
+  -- as `recWrap` rebuilds, `named`)
+  named : ℕ → VFun ℕ → VFun ℕ
+  named j w = vfun (e-fn (nameOf j)) (1 ⊔ (needC (VFun.entry w) ⊔ needB (VFun.blocks w))) (VFun.params w) (VFun.entry w) (VFun.blocks w) 1
+
+  listArm? : ∀ {Γ} (ds : Defs Γ) (j : ℕ) F {E A} (alg : Tm Γ E (LF∙ F A) A) → Maybe (VFun ℕ)
+  listOr : ℕ → Maybe (VFun ℕ) → VFun ℕ → VFun ℕ
 
   -- ★ plan 0.159 T3b S2 (D768): a fold block's function, by its key's verdict (`verdictOf`): the arm
   -- where it is `forward-monoid`, else the image's code (D695: top level, so a proof names it)
@@ -1272,7 +1290,8 @@ module Lowering (U : Univ)
         → Maybe Verdict → VFun ℕ
   armOr ds j F {E} alg ev (just (forward-monoid r)) = monoidFoldFun j (wsz E) (cellW (muLay F) (wsz (LF∙ F (μt F)))) r
   armOr ds j F {E} {A} {pa = pa} alg ev (just (general _))  =
-    recWrap j (recForm Data.Bool.true j (wsz E) (Data.List.upTo (wsz E) ++ wsz E ∷ []) ds F A alg) (lowBlock j (kfold {at = pa} ds F alg) ev)
+    recWrap j (recForm Data.Bool.true j (wsz E) (Data.List.upTo (wsz E) ++ wsz E ∷ []) ds F A alg)
+      (listOr j (listArm? ds j F alg) (lowBlock j (kfold {at = pa} ds F alg) ev))
   armOr ds j F {E} {pa = pa} alg ev (just (store-map m)) =
     backCode j (wsz E) (Data.List.upTo (wsz E) ++ wsz E ∷ []) (ownedAfter (cellW (muLay F) (wsz (LF∙ F (μt F)))) m) m (lowBlock j (kfold {at = pa} ds F alg) ev)
   armOr ds j F {pa = pa} alg ev nothing             = lowBlock j (kfold {at = pa} ds F alg) ev
@@ -1721,17 +1740,17 @@ module Lowering (U : Univ)
     Put = Maybe (List (VIns ℕ) × List ℕ × ℕ)
 
     -- cell `c`'s words from field `i` on, each as it is come to (`have`: the element's words loaded; `kp`: those that
-    -- are the element's own where they stand are left)
+    -- are the element's own where they stand are left); one word's code stored, then the rest (`putW`: named, so that
+    -- a proof states its step, plan 0.159 arm 5 B2)
     putF : Bool → ℕ → List ℕ → ℕ → List SV → ℕ → Put
+    putW : Bool → ℕ → List ℕ → ℕ → SV → List SV → Maybe Code → Put
     putF kp c have i []       fr = just ([] , have , fr)
-    putF kp c have i (e ∷ es) fr = if (if kp then isField i e else false) then putF kp c have (suc i) es fr else oneW (svCE e (envF flds) fr)
-      where
-        oneW : Maybe Code → Put
-        oneW (just (is , (v ∷ []) , fr′)) =
-          Data.Maybe.map (λ q → loads have (readsF e []) ++ is ++ vst c (suc i) v ∷ proj₁ q , proj₂ q)
-                         (putF kp c (have ++ readsF e []) (suc i) es fr′)
-        {-# CATCHALL #-}
-        oneW k = nothing
+    putF kp c have i (e ∷ es) fr = if (if kp then isField i e else false) then putF kp c have (suc i) es fr else putW kp c have i e es (svCE e (envF flds) fr)
+    putW kp c have i e es (just (is , (v ∷ []) , fr′)) =
+      Data.Maybe.map (λ q → loads have (readsF e []) ++ is ++ vst c (suc i) v ∷ proj₁ q , proj₂ q)
+                     (putF kp c (have ++ readsF e []) (suc i) es fr′)
+    {-# CATCHALL #-}
+    putW kp c have i e es k = nothing
 
     -- the element's other cells, each linked from the one before (`prev`), then `k` of the last
     more : List ℕ → ℕ → List (List SV) → ℕ → (ℕ → List (VIns ℕ)) → Maybe (List (VIns ℕ) × ℕ)
@@ -1800,7 +1819,7 @@ module Lowering (U : Univ)
         lk : ℕ
         lk = if inpl then bodyL else linkL
         mk : List (VIns ℕ) × ℕ → VFun ℕ
-        mk (is , fr) = fun j ps fr
+        mk (is , fr) = if inpl then inPlaceF is fr else fun j ps fr
           ( when chain (vmov x₀ x ∷ []) (jmp firstL [])
           ∷ ret [] ∷ ret []
           ∷ firstC (jmp bodyL [])
@@ -1809,6 +1828,16 @@ module Lowering (U : Univ)
           ∷ linkC (jmp bodyL [])
           ∷ ret []
           ∷ ends (Data.Bool.not inpl))
+          where
+            -- ★ in place (bench/cata/hand/list-map.s): 0 the first cell kept, falling into 1 the round, whose test is one
+            -- branch back, falling into 2 the end; 3 nil. Every way out returns the one word.
+            inPlaceF : List (VIns ℕ) → ℕ → VFun ℕ
+            inPlaceF is fr = mkFun (e-fn (nameOf j)) ps
+              (brt x 3 [] 0 [] , st fr (Data.List.map (vblock [])
+                 ( (vmov r x ⨾ jmp 1 [])
+                 ∷ seqI is (brt x 2 [] 1 [])
+                 ∷ ret (r ∷ [])
+                 ∷ ret (x ∷ []) ∷ [])))
 
     -- ★ C12 (bench/cata/hand/list-mapb.s): an element's work that asks tests. Each side ends in the step itself, so a
     -- round takes one jump back and no join; the sides' blocks stand after the others, from `lab` on. In place, a side
@@ -2688,6 +2717,25 @@ module Lowering (U : Univ)
   shorter g (just m) =
     if Data.Bool.ListAction.all directK (bodiesF m) Data.Bool.∧ Data.Bool.ListAction.any callsK (bodiesF m) then m ∷ [] else g ∷ []
 
+  -- ★ (plan 0.159 arm 5 B0) THE LIST WRITE, AN ARM OF THE LOWERING: where a fold's verdict is `general` and its loop form
+  -- would be the written list's (`foldForm`: the gate `listGate`, the loop `listLoop`), block `j`'s function (`armOr`'s
+  -- `general` case) is that loop, rebuilt under the block's name as `recWrap` rebuilds; `loopFun` offers nothing there,
+  -- but the program's lowering of the algebra where `shorter` takes that (D809). The program emitted is the one the
+  -- loop form gave (`pickLoop` put it in the block's place).
+  listArm? ds j F {E} {A} alg =
+    if listGate ds F alg then Data.Maybe.map (named j) (listLoop Data.Bool.true j (wsz E) (Data.List.upTo (wsz E) ++ wsz E ∷ []) F A (listWrite? ds F alg))
+    else nothing
+
+  listOr j (just w) d = w
+  listOr j nothing  d = d
+
+  -- where the gate is shut, no list write's arm
+  listArm-off : ∀ {Γ} (ds : Defs Γ) (j : ℕ) F {E A} (alg : Tm Γ E (LF∙ F A) A) → listGate ds F alg ≡ Data.Bool.false
+              → listArm? ds j F alg ≡ nothing
+  listArm-off ds j F {E} {A} alg e =
+    Relation.Binary.PropositionalEquality.cong
+      (λ b → if b then Data.Maybe.map (named j) (listLoop Data.Bool.true j (wsz E) (Data.List.upTo (wsz E) ++ wsz E ∷ []) F A (listWrite? ds F alg)) else nothing) e
+
   -- a fold that an arm of `blockFun` has already (a forward loop, a store-map's walk back)
   armed : ∀ {σ} → Key σ → Bool
   armed κ = by (verdictOf κ)
@@ -2705,8 +2753,17 @@ module Lowering (U : Univ)
     where
       or : List (VFun ℕ) → List (VFun ℕ)
       taken : Maybe (List (VFun ℕ)) → List (VFun ℕ)
+      listed : Maybe (VFun ℕ) → List (VFun ℕ)
       taken (just _) = []
-      taken nothing  = or (foldForm Data.Bool.true j (wsz E) (Data.List.upTo (wsz E) ++ wsz E ∷ []) ds F A alg)
+      taken nothing  = listed (if genOf (verdictOf κ) then listArm? ds j F alg else nothing)
+      -- (plan 0.159 arm 5 B0: where the list write is the block's arm, `armOr`, none, but the program's lowering of the
+      -- algebra where `shorter` takes it)
+      listed (just g) = kept (anyMap ds j F alg ev)
+        where
+          kept : Maybe (VFun ℕ) → List (VFun ℕ)
+          kept nothing  = []
+          kept (just m) = if Data.Bool.ListAction.all directK (bodiesF m) Data.Bool.∧ Data.Bool.ListAction.any callsK (bodiesF m) then m ∷ [] else []
+      listed nothing  = or (foldForm Data.Bool.true j (wsz E) (Data.List.upTo (wsz E) ++ wsz E ∷ []) ds F A alg)
       or []       = formOf (one? (anyMap ds j F alg ev <∣> (if armed κ then nothing else anyList ds j F alg ev)))
       or (g ∷ []) = shorter g (anyMap ds j F alg ev)
       or (g ∷ h ∷ gs) = g ∷ h ∷ gs

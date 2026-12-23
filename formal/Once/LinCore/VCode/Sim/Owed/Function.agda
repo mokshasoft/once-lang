@@ -55,9 +55,11 @@ import Once.LinCore.VCode.Compile.Lower
 import Once.LinCore.VCode.Lowering.BlockChoice
 import Once.LinCore.VCode.Sim.Relation
 import Once.LinCore.VCode.Arm.Recursion.Form
+import Once.LinCore.VCode.Arm.ListMap.Cover
+open import Once.LinCore.CoreOpt.Recognise.MonoidInversion fmt using (LIST)
 import Data.Bool.Base
 import Data.List.Base
-open import Once.LinCore.VCode.Compile.Lower fmt bw using (recOn; genOf; verdictOf)
+open import Once.LinCore.VCode.Compile.Lower fmt bw using (recOn; genOf; verdictOf; listOn)
 open import Once.LinCore.Lower fmt bw using (nameR)
 
 -- ★ D749: the program over the evidence is `vprog`, at a VARIABLE universe equation `eV` (the evidence
@@ -202,6 +204,25 @@ module F {FS : FrameSemantics} {Γ} (ds : Defs Γ) (f : LTm Γ One One)
       ∧-l : ∀ a {b} → a Data.Bool.Base.∧ b ≡ Data.Bool.Base.true → a ≡ Data.Bool.Base.true
       ∧-l Data.Bool.Base.true  _ = refl
       ∧-l Data.Bool.Base.false ()
+
+  -- ★ (plan 0.159, the owned list-map B2) a covered map's key (`Arm.ListMap.Cover.CM.CovM`, its list write on): its name
+  -- finds the in-place loop (`Arm.ListMap.Cover.CM.block-map`), stated at the canonical spelling (`find-rec`'s form: the
+  -- block is not in the statement, D700)
+  find-map : ∀ {Γ′} {ds′ : Defs Γ′} {E b₁ b₂} {pa : SrcPath}
+               {alg : Tm Γ′ E (LF∙ (LIST b₁) (μt (LIST b₂))) (μt (LIST b₂))}
+               (p : (bsig (just E) (μt (LIST b₁)) (μt (LIST b₂)) , kfold {at = pa} ds′ (LIST b₁) alg) ∈ allK (univ ds f))
+           → listOn (kfold {at = pa} ds′ (LIST b₁) alg) ≡ Data.Bool.Base.true
+           → (C : Once.LinCore.VCode.Arm.ListMap.Cover.CM.CovM fmt bw (univ ds f) (ProgramW.ncty ds f (univ ds f) refl) ds′ alg)
+           → Machine.findFn {FS} {ℕ} Data.Nat._≟_ ldConst fr Prog (e-fn (nameOf (idx p)))
+             ≡ just (Lowering.named (univ ds f) (ProgramW.ncty ds f (univ ds f) refl) (idx p)
+                       (Once.LinCore.VCode.Arm.ListMap.Cover.CM.inPlace fmt bw (univ ds f) (ProgramW.ncty ds f (univ ds f) refl) (idx p) (wsz E)
+                          (Data.List.Base.upTo (wsz E) Data.List.Base.++ wsz E Data.List.Base.∷ Data.List.Base.[])
+                          (Once.LinCore.VCode.Arm.ListMap.Cover.CM.stepM fmt bw (univ ds f) (ProgramW.ncty ds f (univ ds f) refl) (wsz E)
+                             (Once.LinCore.VCode.Arm.ListMap.Cover.CM.CovM.is C)
+                             (Once.LinCore.VCode.Arm.ListMap.Cover.CM.CovM.v C))
+                          (Once.LinCore.VCode.Arm.ListMap.Cover.CM.CovM.fr′ C)))
+  find-map {ds′ = ds′} {E} {b₁} {b₂} {pa} {alg} p l C =
+    trans (find-prog p) (cong just (Once.LinCore.VCode.Arm.ListMap.Cover.CM.block-map fmt bw U ncty (idx p) {ds′ = ds′} {E} {b₁} {b₂} {pa} {alg} (lookupA blocks-all p) C l))
 
   -- ★ (plan 0.159 arm 2 B) …and the recursion's own name finds its second function `g′` (`FindFunction.FB.find-rec`)
   find-more : ∀ {Γ′} (ds′ : Defs Γ′) F {E A} {pa : SrcPath} (alg : Tm Γ′ E (LF∙ F A) A)

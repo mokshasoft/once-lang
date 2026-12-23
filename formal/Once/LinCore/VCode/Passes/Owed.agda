@@ -8,7 +8,8 @@
 -- Between the lowering's program (simulated from the source, `VCode.Apex.MachineWorld`) and the one emitted
 -- (`VCode.Passes.Compiled`) stand the loops taken (`Emit.pickLoops`; the accumulator entries are the lowering's own,
 -- plan 0.159 arm 3); no VCode pass since D806 (plan 0.159 THE CLEANUP: the shapes are decided where the lowering makes them).
---   * `ops-kept`: they add no op — PROVED where no pass acts, every arm key is a rec key and every key is covered
+--   * `ops-kept`: they add no op — PROVED where no pass acts, every arm key is a rec key or a covered map's
+--     (`Passes.OpsKept.mapArms?`, `Arm.ListMap.Ops`) and every key is covered
 --     (`Passes.OpsKept.ops-narrow`, over `Image.ProgramOps`: the lowering writes only the universe's ops; a rec key's
 --     functions, `Arm.Recursion.Ops`; a covered key's entry, `Arm.Walk.Ops`),
 --     `ops-kept-owed` for the others;
@@ -57,32 +58,35 @@ import Once.LinCore.Machine.Literals
 import Data.Nat
 import Once.LinCore.Image.Universe
 import Once.LinCore.VCode.Passes.OpsKept
-import Once.LinCore.VCode.Shape.NoArm
 
 module G {Γ} (ds : Defs Γ) (f : LTm Γ One One) (k : ℕ) (ro : RegOps) where
   private
     c = Once.LinCore.VCode.Passes.Compiled.compiled FS ds f k ro
   open Once.LinCore.VCode.Passes.Compiled.Compiled c using (mainF; VP; H; free; N)
 
-  -- ★★ the passes add no op, where they act, an arm key other than a rec key is there, or a key with an entry is not a
-  -- covered walk (`Passes.Compiled.NoPass`, `Shape.NoArm.RecArms`, `Passes.OpsKept.accC?`)
+  -- ★★ the passes add no op, where they act, an arm key other than a rec key or a covered map's is there, or a key with
+  -- an entry is not a covered walk (`Passes.Compiled.NoPass`, `Passes.OpsKept.mapArms?`, `Passes.OpsKept.accC?`)
   postulate
-    ops-kept-owed : (¬ (Once.LinCore.VCode.Passes.Compiled.NoPass FS ds f k ro × Once.LinCore.VCode.Shape.NoArm.RecArms (fs-numerics FS) (fs-ffi FS) bw (Once.LinCore.Image.Universe.univ (fs-numerics FS) bw ds f))) ⊎ (Once.LinCore.VCode.Passes.OpsKept.accC? FS ds f ≡ nothing) → Once.LinCore.VCode.Image.Ops.OpsIn (fs-numerics FS) bw {FS} (univ ds f) mainF VP
+    ops-kept-owed : (¬ Once.LinCore.VCode.Passes.Compiled.NoPass FS ds f k ro) ⊎ (Once.LinCore.VCode.Passes.OpsKept.mapArms? FS ds f ≡ nothing)
+                  ⊎ (Once.LinCore.VCode.Passes.OpsKept.accC? FS ds f ≡ nothing) → Once.LinCore.VCode.Image.Ops.OpsIn (fs-numerics FS) bw {FS} (univ ds f) mainF VP
 
   private
-    -- where no pass acts, every arm key is a rec key and every key is covered, the program is the lowering's, whose ops
-    -- are the universe's (`Passes.OpsKept.ops-narrow`)
-    byOps : Dec (Once.LinCore.VCode.Passes.Compiled.NoPass FS ds f k ro) → Dec (Once.LinCore.VCode.Shape.NoArm.RecArms (fs-numerics FS) (fs-ffi FS) bw (Once.LinCore.Image.Universe.univ (fs-numerics FS) bw ds f)) → (m : Maybe (Once.LinCore.VCode.Passes.OpsKept.AccC FS ds f)) → m ≡ Once.LinCore.VCode.Passes.OpsKept.accC? FS ds f → Once.LinCore.VCode.Image.Ops.OpsIn (fs-numerics FS) bw {FS} (univ ds f) mainF VP
-    byOps (yes np) (yes na) (just nc) _ = Once.LinCore.VCode.Passes.OpsKept.ops-narrow FS ds f k ro np na nc
-    byOps (no ¬np) _        _         _ = ops-kept-owed (inj₁ (λ x → ¬np (proj₁ x)))
-    byOps (yes _)  (no ¬na) _         _ = ops-kept-owed (inj₁ (λ x → ¬na (proj₂ x)))
-    byOps (yes _)  (yes _)  nothing   e = ops-kept-owed (inj₂ (sym e))
+    -- where no pass acts, every arm key is a rec key or a covered map's and every key is covered, the program is the
+    -- lowering's, whose ops are the universe's (`Passes.OpsKept.ops-narrow`)
+    byOps : Dec (Once.LinCore.VCode.Passes.Compiled.NoPass FS ds f k ro)
+          → (a : Maybe (Once.LinCore.VCode.Passes.OpsKept.MapArms FS ds f)) → a ≡ Once.LinCore.VCode.Passes.OpsKept.mapArms? FS ds f
+          → (m : Maybe (Once.LinCore.VCode.Passes.OpsKept.AccC FS ds f)) → m ≡ Once.LinCore.VCode.Passes.OpsKept.accC? FS ds f
+          → Once.LinCore.VCode.Image.Ops.OpsIn (fs-numerics FS) bw {FS} (univ ds f) mainF VP
+    byOps (yes np) (just na) _ (just nc) _ = Once.LinCore.VCode.Passes.OpsKept.ops-narrow FS ds f k ro np na nc
+    byOps (no ¬np) _         _ _         _ = ops-kept-owed (inj₁ ¬np)
+    byOps (yes _)  nothing   e _         _ = ops-kept-owed (inj₂ (inj₁ (sym e)))
+    byOps (yes _)  (just _)  _ nothing   e = ops-kept-owed (inj₂ (inj₂ (sym e)))
 
-  -- ★ the passes add no op: proved for a program no pass touches whose arm keys are rec keys and whose keys are covered
-  -- (list-sum, tree-general, foldl), owed for the others
+  -- ★ the passes add no op: proved for a program no pass touches whose arm keys are rec keys or covered maps' and whose
+  -- keys are covered (list-sum, tree-general, foldl, list-map), owed for the others
   ops-kept : Once.LinCore.VCode.Image.Ops.OpsIn (fs-numerics FS) bw {FS} (univ ds f) mainF VP
   ops-kept = byOps (Once.LinCore.VCode.Passes.Compiled.noPass? FS ds f k ro)
-                   (Once.LinCore.VCode.Shape.NoArm.recArms? (fs-numerics FS) (fs-ffi FS) bw (Once.LinCore.Image.Universe.univ (fs-numerics FS) bw ds f))
+                   (Once.LinCore.VCode.Passes.OpsKept.mapArms? FS ds f) refl
                    (Once.LinCore.VCode.Passes.OpsKept.accC? FS ds f) refl
 
   module _ (ok : Once.LinCore.VCode.Passes.Compiled.PushCovered FS c) (entry-frame : FrameSemantics.Frame FS) (entry-regs : Registers FS)

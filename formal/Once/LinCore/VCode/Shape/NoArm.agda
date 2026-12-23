@@ -27,7 +27,7 @@ module Once.LinCore.VCode.Shape.NoArm (fmt : TargetNum) (ans : FFIAnswers) (bw :
 open import Once.LinCore.Image.Machine fmt bw using (Key; BSig)
 open import Once.LinCore.Image.Universe fmt bw using (Univ; allK)
 open import Once.LinCore.VCode.Sim.Base.WhichCall fmt ans bw using (ArmKey; NotArm; arm?)
-open import Once.LinCore.VCode.Compile.Lower fmt bw using (recOn)
+open import Once.LinCore.VCode.Compile.Lower fmt bw using (recOn; listOn)
 open import Data.Bool.Base using (true)
 import Data.Bool.Properties
 open import Relation.Binary.PropositionalEquality.Core using (_≡_)
@@ -66,3 +66,21 @@ private
 
 recArms? : ∀ U → Dec (RecArms U)
 recArms? U = all? (λ x → recArm? (proj₂ x) (arm? (proj₂ x))) (allK U)
+
+-- ★ (plan 0.159 arm 5 B2) every arm key a rec key or a list write's (`listOn`, whose call lands by what its key owes:
+-- `Sim.Base.ListArm`); DECIDED, as `recArms?` (which it extends)
+ListArm : ∀ {σ : BSig} → Key σ → Set
+ListArm κ = RecArm κ ⊎ listOn κ ≡ true
+
+ListArms : Univ → Set
+ListArms U = All (λ x → ListArm (proj₂ x)) (allK U)
+
+private
+  listArm-by : ∀ {σ : BSig} {κ : Key σ} → Dec (RecArm κ) → Dec (listOn κ ≡ true) → Dec (ListArm κ)
+  listArm-by (yes r) l       = yes (inj₁ r)
+  listArm-by (no ¬r) (yes l) = yes (inj₂ l)
+  listArm-by (no ¬r) (no ¬l) = no λ { (inj₁ r) → ¬r r ; (inj₂ l) → ¬l l }
+
+listArms? : ∀ U → Dec (ListArms U)
+listArms? U = all? (λ x → listArm-by (recArm? (proj₂ x) (arm? (proj₂ x))) (listOn (proj₂ x) Data.Bool.Properties.≟ true)) (allK U)
+

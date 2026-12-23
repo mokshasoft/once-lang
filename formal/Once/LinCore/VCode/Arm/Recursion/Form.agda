@@ -18,6 +18,7 @@ open import Data.Unit.Base using (tt)
 open import Data.Bool.Base using (Bool; true; false; _∧_; if_then_else_; not; T)
 open import Data.List.Base using (List; []; _∷_; _++_; upTo)
 open import Data.Maybe.Base using (Maybe; just; nothing; _>>=_; map)
+import Data.Maybe.Base
 open import Data.Product.Base using (Σ; _×_; _,_; proj₁; proj₂)
 open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; trans; cong; cong₂; subst)
 open import Once.Spec.Numerics using (TargetNum)
@@ -25,6 +26,8 @@ open import Once.LinCore.Core.FlatTypes using (Base; int)
 open import Data.List.Membership.Propositional using (_∈_)
 
 module Once.LinCore.VCode.Arm.Recursion.Form (fmt : TargetNum) (bw : Base → ℕ) where
+
+open import Once.LinCore.CoreOpt.Recognise.ListWrite fmt using (listWrite?)
 
 open import Once.LinCore.Core.Syntax fmt using (Defs; Tm; LF; LF∙; μt; Bt; LTy; _⊗t_; shapeF; lentOn)
 open import Once.SourcePath using (SrcPath)
@@ -75,12 +78,18 @@ private
   ∧₁ true  e = refl
   ∧₁ false ()
 
+  -- (plan 0.159 arm 5 B0) the recursion takes no written list: the list write's gate is shut where its is open
+  gate-off : ∀ {X : Set} t (m : Maybe X) r → t ∧ (Data.Maybe.Base.is-nothing m ∧ r) ≡ true → t ∧ Data.Maybe.Base.is-just m ≡ false
+  gate-off false m        r ()
+  gate-off true  (just x) r ()
+  gate-off true  nothing  r e = refl
+
   ∧₂ : ∀ a {b} → a ∧ b ≡ true → b ≡ true
   ∧₂ true  e = e
   ∧₂ false ()
 
 module FM (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S) ∈ Univ.cts U) where
-  open Lowering U ncty using (blockFun; armOr; lentArmOr; recWrap; recForm; treeRecursion; treeAt; treeFields; lowBlock; module TreeRecCode; seqI; Code; svCE; mkFun; readsF; cellOff)
+  open Lowering U ncty using (blockFun; armOr; lentArmOr; recWrap; recForm; listOr; listArm?; listArm-off; treeRecursion; treeAt; treeFields; lowBlock; module TreeRecCode; seqI; Code; svCE; mkFun; readsF; cellOff)
   open import Once.LinCore.Image.Universe fmt bw using (module In)
   open In U using (CIn)
   open import Once.LinCore.Image.Machine fmt bw using (blockᴵ)
@@ -113,7 +122,10 @@ module FM (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S
       go : ∀ m → verdictOf (kfold {at = pa} ds′ F alg) ≡ m → genOf m ≡ true
          → armOr ds′ j F alg ev (verdictOf (kfold {at = pa} ds′ F alg))
            ≡ recWrap j (recForm true j (wsz E) (upTo (wsz E) ++ wsz E ∷ []) ds′ F A alg) (lowBlock j (kfold {at = pa} ds′ F alg) ev)
-      go (just (general r))        q _ = cong (armOr ds′ j F alg ev) q
+      go (just (general r))        q _ =
+        trans (cong (armOr ds′ j F alg ev) q)
+              (cong (λ l → recWrap j (recForm true j (wsz E) (upTo (wsz E) ++ wsz E ∷ []) ds′ F A alg) (listOr j l (lowBlock j (kfold {at = pa} ds′ F alg) ev)))
+                    (listArm-off ds′ j F alg (gate-off _ (listWrite? ds′ F alg) _ (∧₂ (genOf (verdictOf (kfold {at = pa} ds′ F alg))) e))))
       go (just (forward-monoid r)) q ()
       go (just (store-map r))      q ()
       go nothing                   q ()
