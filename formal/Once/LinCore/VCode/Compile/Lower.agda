@@ -1819,7 +1819,7 @@ module Lowering (U : Univ)
         lk : ℕ
         lk = if inpl then bodyL else linkL
         mk : List (VIns ℕ) × ℕ → VFun ℕ
-        mk (is , fr) = if inpl then inPlaceF is fr else fun j ps fr
+        mk (is , fr) = if inpl then inPlaceF is fr else if own then fun j ps fr
           ( when chain (vmov x₀ x ∷ []) (jmp firstL [])
           ∷ ret [] ∷ ret []
           ∷ firstC (jmp bodyL [])
@@ -1828,6 +1828,7 @@ module Lowering (U : Univ)
           ∷ linkC (jmp bodyL [])
           ∷ ret []
           ∷ ends (Data.Bool.not inpl))
+          else freshF is fr
           where
             -- ★ in place (bench/cata/hand/list-map.s): 0 the first cell kept, falling into 1 the round, whose test is one
             -- branch back, falling into 2 the end; 3 nil. Every way out returns the one word.
@@ -1837,6 +1838,17 @@ module Lowering (U : Univ)
                  ( (vmov r x ⨾ jmp 1 [])
                  ∷ seqI is (brt x 2 [] 1 [])
                  ∷ ret (r ∷ [])
+                 ∷ ret (x ∷ []) ∷ [])))
+            -- ★ (plan 0.159 arm 6) lent, destination passing (bench/cata/hand/list-map.s's borrowed loop): 0 the first
+            -- cell, the answer, on to 2; 1 a later cell, linked from the one before, falling into 2 the round, whose test
+            -- is one branch back to 1, falling into 3 the end: the last cell's link nil; 4 nil.
+            freshF : List (VIns ℕ) → ℕ → VFun ℕ
+            freshF is fr = mkFun (e-fn (nameOf j)) ps
+              (brt x 4 [] 0 [] , st fr (Data.List.map (vblock [])
+                 ( (valloc m wO ⨾ vmov r m ⨾ jmp 2 [])
+                 ∷ (valloc t wO ⨾ vst m cellLink t ⨾ vmov m t ⨾ jmp 2 [])
+                 ∷ seqI is (brt x 3 [] 1 [])
+                 ∷ (vtag t nullTag ⨾ vst m cellLink t ⨾ ret (r ∷ []))
                  ∷ ret (x ∷ []) ∷ [])))
 
     -- ★ C12 (bench/cata/hand/list-mapb.s): an element's work that asks tests. Each side ends in the step itself, so a
