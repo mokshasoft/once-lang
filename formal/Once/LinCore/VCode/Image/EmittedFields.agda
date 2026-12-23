@@ -158,13 +158,13 @@ knownF VP f m c = allF-map (λ i (m , c) → known m c) f (allF-zip f m (callsAl
 
 -- ★ of an image's instruction: from its form alone (`any`: the target's allocator writes any register; `ro`'s
 -- memory and immediate operands `m`'s)
-record Shape (any m : Bool) (i : AbstractInstr) : Set where
+record Shape (any m mi : Bool) (i : AbstractInstr) : Set where
   constructor shp
   field
     vs  : VS i
     zf  : NotZfI i
     to  : AllocTo any i
-    fit : CmpFit m i
+    fit : CmpFit m mi i
 
 -- …and from what is known of the instruction it is emitted for
 record Meant (img : AbstractTrace) (i : AbstractInstr) : Set where
@@ -176,10 +176,10 @@ record Meant (img : AbstractTrace) (i : AbstractInstr) : Set where
     code : CodeR img i
 
 private
-  triv : ∀ {any m i} → EmittableI i → NoRecI i → NotZfI i → AllocTo any i → CmpFit m i → Shape any m i
+  triv : ∀ {any m mi i} → EmittableI i → NoRecI i → NotZfI i → AllocTo any i → CmpFit m mi i → Shape any m mi i
   triv a b c d e = shp (a , b) c d e
 
-plain-shape : ∀ {any m i} → Plain i → Shape any m i
+plain-shape : ∀ {any m mi i} → Plain i → Shape any m mi i
 plain-shape (p-lreg _ _)    = triv tt tt tt tt tt
 plain-shape (p-lslot _ _)   = triv tt tt tt tt tt
 plain-shape (p-lat _ _ _)   = triv tt tt tt tt tt
@@ -203,30 +203,34 @@ plain-meant (p-sat _ _ _)   = mnt tt tt (λ _ ()) tt
 plain-meant (p-op _)        = mnt tt tt (λ _ ()) tt
 plain-meant p-sv            = mnt tt tt (λ _ ()) tt
 
--- (decision c) a compare's operand is one a machine at memop flag `m` reads, where the emission leaves a
+-- (decision c) a compare's operand is one a machine at memop flag `m` and immediate flag `mi` (D917) reads, where the emission leaves a
 -- memory or immediate operand only on a target that has them
-Opnds : RegOps → Bool → Set
-Opnds ro m = (RegOps.mem-opnd ro ≡ true → m ≡ true) × (RegOps.imm-opnd ro ≡ true → m ≡ true)
+Opnds : RegOps → Bool → Bool → Set
+Opnds ro m mi = (RegOps.mem-opnd ro ≡ true → m ≡ true) × (RegOps.imm-opnd ro ≡ true → mi ≡ true)
 
 private
-  fit-true : ∀ {m} x → m ≡ true → ropnds-fit m (x ∷ []) ≡ true
-  fit-true x refl = refl
+  fit-true : ∀ {m} mi x → m ≡ true → ropnds-fit m mi (x ∷ []) ≡ true
+  fit-true mi x refl = refl
 
-  fit-reg : ∀ b r → ropnds-fit b (ro-reg r ∷ []) ≡ true
-  fit-reg true  r = refl
-  fit-reg false r = refl
+  fit-reg : ∀ b mi r → ropnds-fit b mi (ro-reg r ∷ []) ≡ true
+  fit-reg true  mi r = refl
+  fit-reg false mi r = refl
 
-  fit-of : ∀ {ro m} → Opnds ro m → ∀ x → OpndOk ro x → ropnds-fit m (x ∷ []) ≡ true
-  fit-of {m = m} o (ro-reg r)  k = fit-reg m r
-  fit-of         o (ro-at r j) k = fit-true (ro-at r j) (proj₁ o k)
-  fit-of         o (ro-lit n)  k = fit-true (ro-lit n) (proj₂ o k)
+  fit-lit : ∀ b {mi} n → mi ≡ true → ropnds-fit b mi (ro-lit n ∷ []) ≡ true
+  fit-lit true  n refl = refl
+  fit-lit false n refl = refl
 
-br-shape : ∀ {ro any m cd} → Opnds ro m → EmitCond ro cd → ∀ z ℓ → Shape any m (instr-ctrl (c-branch-reg cd z ℓ))
+  fit-of : ∀ {ro m mi} → Opnds ro m mi → ∀ x → OpndOk ro x → ropnds-fit m mi (x ∷ []) ≡ true
+  fit-of {m = m} {mi} o (ro-reg r)  k = fit-reg m mi r
+  fit-of {m = m} {mi} o (ro-at r j) k = fit-true mi (ro-at r j) (proj₁ o k)
+  fit-of {m = m} {mi} o (ro-lit n)  k = fit-lit m n (proj₂ o k)
+
+br-shape : ∀ {ro any m mi cd} → Opnds ro m mi → EmitCond ro cd → ∀ z ℓ → Shape any m mi (instr-ctrl (c-branch-reg cd z ℓ))
 br-shape o (ec-tag _)       z ℓ = triv tt tt tt tt tt
 br-shape o (ec-cmp _ _ x k) z ℓ = triv tt tt tt tt (fit-of o x k)
 br-shape o (ec-mem _ _ _)   z ℓ = triv tt tt tt tt tt
 
-straight-shape : ∀ {ro m P i} → SForm ro P i → Shape (RegOps.alloc-any ro) m i
+straight-shape : ∀ {ro m mi P i} → SForm ro P i → Shape (RegOps.alloc-any ro) m mi i
 straight-shape (x-plain p)                  = plain-shape p
 straight-shape (x-tag _ _)                  = triv tt tt tt tt tt
 straight-shape (x-code _ _)                 = triv tt tt tt tt tt
@@ -243,7 +247,7 @@ straight-shape (x-stack _ (so-keep _ _))    = triv tt tt tt tt tt
 straight-shape (x-stack _ (so-pop _ _))     = triv tt tt tt tt tt
 straight-shape (x-list _ _)                 = triv tt tt tt tt tt
 
-shape : ∀ {ro m P i} → Opnds ro m → PForm ro P i → Shape (RegOps.alloc-any ro) m i
+shape : ∀ {ro m mi P i} → Opnds ro m mi → PForm ro P i → Shape (RegOps.alloc-any ro) m mi i
 shape o (x-b (x-s s))      = straight-shape s
 shape o (x-b (x-jmp _))    = triv tt tt tt tt tt
 shape o (x-b (x-br c z ℓ)) = br-shape o c z ℓ
@@ -260,11 +264,11 @@ module E (ldConst : ∀ {b} → Lit b → AbstractInstr) (ld : LdC ldConst) (k :
   -- held by every emitted program
   ----------------------------------------------------------------------
 
-  shapes : ∀ {m} → Opnds ro m → ∀ mainF fs → All (Shape (RegOps.alloc-any ro) m) (tailOf mainF fs)
+  shapes : ∀ {m mi} → Opnds ro m mi → ∀ mainF fs → All (Shape (RegOps.alloc-any ro) m mi) (tailOf mainF fs)
   shapes o mainF fs = Data.List.Relation.Unary.All.map (shape o) (progF mainF fs (anyF mainF) (anyFs fs))
 
   private
-    shapes′ : ∀ mainF fs → All (Shape (RegOps.alloc-any ro) true) (tailOf mainF fs)
+    shapes′ : ∀ mainF fs → All (Shape (RegOps.alloc-any ro) true true) (tailOf mainF fs)
     shapes′ = shapes ((λ _ → refl) , (λ _ → refl))
 
   tailS : ∀ mainF fs → All VS (tailOf mainF fs)
@@ -326,7 +330,7 @@ module E (ldConst : ∀ {b} → Lit b → AbstractInstr) (ld : LdC ldConst) (k :
   em-to : ∀ mainF fs → All (AllocTo (RegOps.alloc-any ro)) (progC mainF fs)
   em-to mainF fs = tt ∷ Data.List.Relation.Unary.All.map Shape.to (shapes′ mainF fs)
 
-  em-fit : ∀ {m} → Opnds ro m → ∀ mainF fs → All (CmpFit m) (progC mainF fs)
+  em-fit : ∀ {m mi} → Opnds ro m mi → ∀ mainF fs → All (CmpFit m mi) (progC mainF fs)
   em-fit o mainF fs = tt ∷ Data.List.Relation.Unary.All.map Shape.fit (shapes o mainF fs)
 
   ----------------------------------------------------------------------

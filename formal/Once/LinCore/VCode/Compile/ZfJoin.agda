@@ -58,7 +58,7 @@ zfIf false g p ℓ j = j
 
 zfFire : Bool → ℕ → ∀ {j} → CmpZero j → AbstractInstr
 zfFire m g (cz o g′ z ℓ) =
-  zfIf ((g ≡ᵇ g′) ∧ ropnds-fit m (ro-lit zero ∷ [])) g′ (zfPol o z) ℓ
+  zfIf ((g ≡ᵇ g′) ∧ ropnds-fit m m (ro-lit zero ∷ [])) g′ (zfPol o z) ℓ
        (instr-ctrl (c-branch-reg (cd-cmp o (Gp g′) (ro-lit zero)) z ℓ))
 
 -- the instruction `j` where `k` is known, over the view

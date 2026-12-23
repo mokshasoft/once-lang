@@ -103,7 +103,7 @@ module _ {o : CanonicalName} {B : Backend} (A : ArchSim o B) (tbl : List IRFun) 
       sym-inv  : Once.LinCore.ImageSyms.Inv.SymInv (fs-numerics FS) (fs-ffi FS) bw {FS} bsV budget tail
       -- ★ (plan 0.159) by call every allocation writes Output; each compare's operand is one the target reads
       alloc-to : Data.List.Relation.Unary.All.All (AllocTo inl) (shaped budget tail)
-      core-fit : Data.List.Relation.Unary.All.All (CmpFit (FrameSemantics.fs-memop FS)) (shaped budget tail)
+      core-fit : Data.List.Relation.Unary.All.All (CmpFit (FrameSemantics.fs-memop FS) (FrameSemantics.fs-immop FS)) (shaped budget tail)
 
   -- ★★ the apex's image record for `--vcode`
   record ApexImageV (inl : Bool) (cim : AbstractTrace) : Set where

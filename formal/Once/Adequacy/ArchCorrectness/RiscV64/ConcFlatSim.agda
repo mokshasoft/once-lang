@@ -85,10 +85,10 @@ module Once.Adequacy.ArchCorrectness.RiscV64.ConcFlatSim
   (gp-eq : FrameSemantics.fs-gp FS ≡ Once.Target.GpOrder.size Once.Target.RiscV64.PhysReg.gp-order)
   -- …and its caller-saved block (plan 0.166 step 5, D791): a buffer SigOp may write the order's block
   (sclob-eq : FrameSemantics.fs-sclob FS ≡ Once.Target.GpOrder.sclob Once.Target.RiscV64.PhysReg.gp-order)
-  -- D643/D646: the frame semantics computes inline the SigOps this arch does, and reads no
-  -- operand from memory (`refl` at riscv64's)
+  -- D643/D646: the frame semantics computes inline the SigOps this arch does (at the operands' literals, D917),
+  -- and reads no operand from memory (`refl` at riscv64's)
   (rsig-eq : ∀ {A B} (si : Once.SigOp.Info.SigOpInfo A B)
-           → ∀ ls → FrameSemantics.fs-rsig FS si ls ≡ Data.Bool._∨_ (Once.Arith.Machine.ThreeAddr.ThreeAddr.inline? Once.CCC.Target.RiscV64.RegSigop.arch si) (Once.Arith.Machine.ThreeAddr.ThreeAddr.inline? Once.CCC.Target.RiscV64.RegSigop.arch si))
+           → ∀ ls → FrameSemantics.fs-rsig FS si ls ≡ Data.Bool._∨_ (Once.Arith.Machine.ThreeAddr.ThreeAddr.inline? Once.CCC.Target.RiscV64.RegSigop.arch si) (Once.Arith.Machine.ThreeAddr.ThreeAddr.inlineL Once.CCC.Target.RiscV64.RegSigop.arch si ls))
   (memop-eq : FrameSemantics.fs-memop FS ≡ Data.Bool.false)
   -- (THE SLOT ADDRESS DOES NOT WRAP — `slot-addr-no-wrap`, riscv64's `addi`
   -- computing a slot's address, a real add — STOOD HERE as a parameter, D087
@@ -506,7 +506,7 @@ open import Once.Adequacy.ArchCorrectness.FlatCore.FlatComposition FS Instr
 ------------------------------------------------------------------------
 import Once.Adequacy.ArchCorrectness.RiscV64.FlatSimulation
 module FlatSimulation = Once.Adequacy.ArchCorrectness.RiscV64.FlatSimulation o FS word-eq fmt-eq using
-  (block-step-lea-slot; block-step-link; block-step-r-bit; block-step-call-top; block-step-keep; block-step-pop; room-step-riscv64; zroom-step-riscv64; lroom-step-riscv64; start-step-riscv64; w-zf
+  (block-step-lea-slot; w-lit; cmp-lit-step; block-step-link; block-step-r-bit; block-step-call-top; block-step-keep; block-step-pop; room-step-riscv64; zroom-step-riscv64; lroom-step-riscv64; start-step-riscv64; w-zf
   ; block-step-load-reg
   ; block-step-c-label; block-step-free-heap; block-step-free-chain; block-step-c-branch-reg; block-step-r-dead; block-step-out-z; br-step; w-cmp; ff
   ; block-step-save-closure-reg; block-step-load-tag
@@ -663,6 +663,21 @@ private
       (stops ev env (compile-trace prog) (record s { halted = true }) refl)
 
 private
+  -- (D917) a compare's code is one branch, no call
+  cmpBr-one : ∀ o z a b ℓ → Σ Instr (λ i → (Once.CCC.Target.RiscV64.AbstractToRiscV.cmpBr o z a b ℓ ≡ i Data.List.∷ Data.List.[]) × (RTr.matchCall i ≡ nothing))
+  cmpBr-one c-eq false a b ℓ = beq a b ℓ , refl , refl
+  cmpBr-one c-ne false a b ℓ = bne a b ℓ , refl , refl
+  cmpBr-one c-lt false a b ℓ = blt a b ℓ , refl , refl
+  cmpBr-one c-ge false a b ℓ = bge a b ℓ , refl , refl
+  cmpBr-one c-gt false a b ℓ = blt b a ℓ , refl , refl
+  cmpBr-one c-le false a b ℓ = bge b a ℓ , refl , refl
+  cmpBr-one c-eq true  a b ℓ = bne a b ℓ , refl , refl
+  cmpBr-one c-ne true  a b ℓ = beq a b ℓ , refl , refl
+  cmpBr-one c-lt true  a b ℓ = bge a b ℓ , refl , refl
+  cmpBr-one c-ge true  a b ℓ = blt a b ℓ , refl , refl
+  cmpBr-one c-gt true  a b ℓ = bge b a ℓ , refl , refl
+  cmpBr-one c-le true  a b ℓ = blt b a ℓ , refl , refl
+
   -- (the operand split first, so the clauses are a case tree)
   stuck-cmp : ∀ {hv : HeapView} ev env prog fs s r x o z m → CompiledCorr hv prog fs s
     → halted (floc fs) ≡ false
@@ -695,11 +710,34 @@ private
     cmp-stuck ev env prog fs s c-le r r′ true m (blt (Once.CCC.Target.RiscV64.AbstractToRiscV.reg-for r′) (Once.CCC.Target.RiscV64.AbstractToRiscV.reg-for r) (once m)) (compile-trace (Data.List.drop (suc (fpc fs)) prog)) cc h (trans (cong (R.fetch (compile-trace prog)) (pc-off cc)) (EE.FlatComposition.fetch-block-head prog (fpc fs) (instr-ctrl (c-branch-reg (cd-cmp c-le r (ro-reg r′)) true m)) ftq)) (trans (cong (R.fetch (compile-trace prog)) (pc-off cc)) (EE.FlatComposition.fetch-block-head prog (fpc fs) (instr-ctrl (c-branch-reg (cd-cmp c-le r (ro-reg r′)) true m)) ftq)) refl w0 fl-eq
   stuck-cmp ev env prog fs s r (ro-reg r′) c-le false m cc h ftq w0 _ fl-eq =
     cmp-stuck ev env prog fs s c-le r r′ false m (bge (Once.CCC.Target.RiscV64.AbstractToRiscV.reg-for r′) (Once.CCC.Target.RiscV64.AbstractToRiscV.reg-for r) (once m)) (compile-trace (Data.List.drop (suc (fpc fs)) prog)) cc h (trans (cong (R.fetch (compile-trace prog)) (pc-off cc)) (EE.FlatComposition.fetch-block-head prog (fpc fs) (instr-ctrl (c-branch-reg (cd-cmp c-le r (ro-reg r′)) false m)) ftq)) (trans (cong (R.fetch (compile-trace prog)) (pc-off cc)) (EE.FlatComposition.fetch-block-head prog (fpc fs) (instr-ctrl (c-branch-reg (cd-cmp c-le r (ro-reg r′)) false m)) ftq)) refl w0 fl-eq
-  -- (D646) riscv64 reads no operand from memory and takes no immediate: the run's fit check
+  -- (D917) a literal: 0 against the zero register, its one branch halting at the missing label
+  stuck-cmp ev env prog fs s r (ro-lit 0) o z m cc h ftq w0 cw fl-eq =
+    let ci = cmpBr-one o z (Once.CCC.Target.RiscV64.AbstractToRiscV.reg-for r) rzero (once m)
+        fb = trans (cong (R.fetch (compile-trace prog)) (pc-off cc)) (EE.FlatComposition.fetch-block-head prog (fpc fs) (instr-ctrl (c-branch-reg (cd-cmp o r (ro-lit 0)) z m)) ftq)
+        fi = trans fb (cong (λ l → R.fetch (l Data.List.++ compile-trace (Data.List.drop (suc (fpc fs)) prog)) 0) (proj₁ (proj₂ ci)))
+    in steps-to ev env (compile-trace prog) s (proj₁ ci) (record s { halted = true }) (running cc h) fi (proj₂ (proj₂ ci))
+         (trans (sym (fetch-exec {compile-trace prog} {s} fi))
+           (trans (br-step (compile-trace prog) s o z (Once.CCC.Target.RiscV64.AbstractToRiscV.reg-for r) rzero (once m) _ true fb (FlatSimulation.w-lit s o r 0 z true w0))
+                  (trans (jump-to-exec {compile-trace prog} {s} {once m}) (cong (land s) (find-label-none-corr prog m fl-eq)))))
+         (stops ev env (compile-trace prog) (record s { halted = true }) refl)
+  -- …another: `li t3`, then the branch halts at the missing label
+  stuck-cmp ev env prog fs s r (ro-lit (suc k)) o z m cc h ftq w0 cw fl-eq =
+    let post = record s { regs = R.writeReg (R.State.regs s) Once.Target.RiscV64.PhysReg.t3 (R.W.fromℤ (Data.Integer.Base.+ suc k)) ; pc = R.State.pc s + 1 }
+        ci = cmpBr-one o z (Once.CCC.Target.RiscV64.AbstractToRiscV.reg-for r) Once.Target.RiscV64.PhysReg.t3 (once m)
+        fb = trans (cong (λ p → R.fetch (compile-trace prog) (p + 1)) (pc-off cc))
+                   (EE.FlatComposition.fetch-block-2nd prog (fpc fs) (instr-ctrl (c-branch-reg (cd-cmp o r (ro-lit (suc k))) z m)) ftq)
+        fi = trans fb (cong (λ l → R.fetch (l Data.List.++ compile-trace (Data.List.drop (suc (fpc fs)) prog)) 0) (proj₁ (proj₂ ci)))
+    in steps-to ev env (compile-trace prog) s (li Once.Target.RiscV64.PhysReg.t3 (Data.Integer.Base.+ suc k)) post (running cc h)
+         (trans (cong (R.fetch (compile-trace prog)) (pc-off cc)) (EE.FlatComposition.fetch-block-head prog (fpc fs) (instr-ctrl (c-branch-reg (cd-cmp o r (ro-lit (suc k))) z m)) ftq))
+         refl refl
+         (steps-to ev env (compile-trace prog) post (proj₁ ci) (record post { halted = true }) (running cc h) fi (proj₂ (proj₂ ci))
+            (trans (sym (fetch-exec {compile-trace prog} {post} fi))
+              (trans (FlatSimulation.cmp-lit-step prog fs s o r k z m true cc ftq w0)
+                     (trans (jump-to-exec {compile-trace prog} {post} {once m}) (cong (land post) (find-label-none-corr prog m fl-eq)))))
+            (stops ev env (compile-trace prog) (record post { halted = true }) refl))
+  -- (D646) riscv64 reads no operand from memory: the run's fit check
   stuck-cmp ev env prog fs s r (ro-at r′ k) o z m cc h ftq w0 cw fl-eq =
-    ⊥-elim (FlatSimulation.ff (subst (λ b → FlatMachine.opnds-fit {FS} b (ro-at r′ k Data.List.∷ Data.List.[]) ≡ true) memop-eq (proj₂ (proj₂ cw))))
-  stuck-cmp ev env prog fs s r (ro-lit n) o z m cc h ftq w0 cw fl-eq =
-    ⊥-elim (FlatSimulation.ff (subst (λ b → FlatMachine.opnds-fit {FS} b (ro-lit n Data.List.∷ Data.List.[]) ≡ true) memop-eq (proj₂ (proj₂ cw))))
+    ⊥-elim (FlatSimulation.ff (subst (λ b → FlatMachine.opnds-fit {FS} b (FrameSemantics.fs-immop FS) (ro-at r′ k Data.List.∷ Data.List.[]) ≡ true) memop-eq (proj₂ (proj₂ cw))))
 
 -- (plan 0.159 C13) the cell-word test's answer has its word
 private

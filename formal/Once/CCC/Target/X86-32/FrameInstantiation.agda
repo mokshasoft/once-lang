@@ -278,6 +278,7 @@ x86-32-frame-semantics ι rooms = record
   ; fs-rkill = Once.CCC.Machine.SMCore.RegOps.rkill Once.CCC.Target.X86-32.RegSigop.reg-ops
   ; frame-align = Once.CCC.Machine.SMCore.RegOps.align-1 Once.CCC.Target.X86-32.RegSigop.reg-ops
   ; fs-memop = Once.CCC.Machine.SMCore.RegOps.mem-opnd Once.CCC.Target.X86-32.RegSigop.reg-ops
+  ; fs-immop = Once.CCC.Machine.SMCore.RegOps.imm-opnd Once.CCC.Target.X86-32.RegSigop.reg-ops
   -- plan 0.74 J6: the word is at least one byte, so the target's Int width
   -- is at least one bit — which is what the literal exactness theorem needs.
   ; frame-word-pos = s≤s z≤n

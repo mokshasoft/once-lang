@@ -640,7 +640,7 @@ module FlatMachine {FS : FrameSemantics} where
   opnds-gated al loc (ro-lit n ∷ os)   = opnds-gated al loc os
 
   -- D646: a register SigOp's operands are ones the target reads (`SMCore.ropnds-fit`)
-  opnds-fit : Bool → List ROpnd → Bool
+  opnds-fit : Bool → Bool → List ROpnd → Bool
   opnds-fit = ropnds-fit
 
   -- D641: the register branch's test: a register that passes the check, its word as a tag
@@ -649,7 +649,7 @@ module FlatMachine {FS : FrameSemantics} where
   reg-test : AllocState {FS} → LocState FS → Cond → Maybe Bool
   reg-test al s (cd-tag r)     = ifRd (regRd s r) (tag-test (just (readReg (regs s) r)))
   reg-test al s (cd-cmp o r x) =
-    ifRd (opnds-gated al s (x ∷ []) ∧ opnds-fit (FrameSemantics.fs-memop FS) (x ∷ []))
+    ifRd (opnds-gated al s (x ∷ []) ∧ opnds-fit (FrameSemantics.fs-memop FS) (FrameSemantics.fs-immop FS) (x ∷ []))
          (cmpTest o (ifRd (regRd s r) (just (readReg (regs s) r))) (opndWord s x))
   reg-test al s (cd-zf r)      = zfTest s r
   reg-test al s (cd-mem r k)   = ifRd (opnds-gated al s (ro-at r k ∷ [])) (tag-test (opndWord s (ro-at r k)))
@@ -685,7 +685,7 @@ module FlatMachine {FS : FrameSemantics} where
   -- emit its trap; D646: and it reads the operands where they are)
   free-ok (instr-reg-op (r-sigop si as d)) loc al =
     opnds-gated al loc as ∧ present (decodeM (Once.SigOp.Info.SigOpInfo.baseA si) (opndWords loc as)) ∧ regIn FS d
-    ∧ (FrameSemantics.fs-rsig FS si (litsOf as) ∧ (opnds-fit (FrameSemantics.fs-memop FS) as ∧ rk-ok (FrameSemantics.fs-rkill FS si (litsOf as)) as d))
+    ∧ (FrameSemantics.fs-rsig FS si (litsOf as) ∧ (opnds-fit (FrameSemantics.fs-memop FS) (FrameSemantics.fs-immop FS) as ∧ rk-ok (FrameSemantics.fs-rkill FS si (litsOf as)) as d))
   -- D769 (plan 0.111 S3a): `out-nz` reads `Output`, which must be written (D641), and a word (D773)
   free-ok (instr-reg-op out-nz) loc al = nz-gate (regs loc)
   -- (decided 2026-12-15) `out-z` flips a TAG: it steps on a tag or an `Int` word (whose machine word is the

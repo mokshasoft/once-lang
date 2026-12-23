@@ -20,7 +20,7 @@ open import Data.Maybe using (Maybe; just; nothing)
 open import Data.Bool using (Bool; true; false; if_then_else_; _∧_)
 open import Data.Bool.Properties using (∧-assoc; ∧-identityʳ)
 open import Data.List using (_∷_; []; _++_)
-open import Data.Product using (_×_; _,_; proj₁; proj₂)
+open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.Unit using (⊤; tt)
 open import Data.Empty using (⊥)
 open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; cong; cong₂; sym; trans)
@@ -167,3 +167,21 @@ safeDiv-mono lim ls ffiV                         ()
 safeDiv-mono lim ls callsV                       ()
 safeDiv-mono lim ls (emitsV b)                   ()
 safeDiv-mono lim ls (haltsV b)                   ()
+
+-- ★ (D917) a chain at no literals is one at any: an arch whose gate reads `inline ∨ inlineL` and needs no safe divisor
+-- (riscv64: `div`/`rem` are total) so has the chain its lowering emits at the operands' literals
+private
+  ch-mono : ∀ mc mc′ → ChR mc mc′ → ∀ {c} → mc ≡ just c → Σ Chain (λ c′ → mc′ ≡ just c′)
+  ch-mono (just (chain f os)) (just c′) r  refl = c′ , refl
+  ch-mono (just (chain f os)) nothing   () refl
+  ch-mono nothing             mc′       r  ()
+
+chain-mono : ∀ {A B} lim (ls : ℕ → Maybe ℕ) (s : SigOpSem A B) {c} → chainSemL lim (λ _ → nothing) s ≡ just c
+           → Σ Chain (λ c′ → chainSemL lim ls s ≡ just c′)
+chain-mono lim ls (blockV {n = NInt} e a b)   h = ch-mono (chainOf lim (λ _ → nothing) e) (chainOf lim ls e) (chainOf-mono lim ls e) h
+chain-mono lim ls (blockV {n = NFloat} e a b) ()
+chain-mono lim ls (primV x)                    ()
+chain-mono lim ls ffiV                         ()
+chain-mono lim ls callsV                       ()
+chain-mono lim ls (emitsV b)                   ()
+chain-mono lim ls (haltsV b)                   ()

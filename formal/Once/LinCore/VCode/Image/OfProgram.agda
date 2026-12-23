@@ -251,7 +251,7 @@ module P (ldConst : ∀ {b} → Lit b → AbstractInstr) (ld : LdC ldConst) (k :
   alloc-to : All (AllocTo (RegOps.alloc-any ro)) image
   alloc-to = EE.em-to mainF VP
 
-  core-fit : ∀ {m} → (RegOps.mem-opnd ro ≡ true → m ≡ true) → (RegOps.imm-opnd ro ≡ true → m ≡ true) → All (CmpFit m) image
+  core-fit : ∀ {m mi} → (RegOps.mem-opnd ro ≡ true → m ≡ true) → (RegOps.imm-opnd ro ≡ true → mi ≡ true) → All (CmpFit m mi) image
   core-fit mo im = EE.em-fit (mo , im) mainF VP
 
   -- ★ no loop of it holds a free list: its one list op is a push's room ask (`RoomL`)

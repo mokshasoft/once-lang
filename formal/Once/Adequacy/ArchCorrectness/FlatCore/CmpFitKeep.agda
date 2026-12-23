@@ -45,12 +45,12 @@ cmp-no-start e b r refl = nothing≢just e
 
 -- ★ a list whose compares are members of `t` keeps `t`'s fit
 private
-  fit-one : ∀ {m} {t u : AbstractTrace} i (q : Maybe ROpnd) → cmp-opnd i ≡ q → i ∈ u
-          → (∀ {j y} → j ∈ u → cmp-opnd j ≡ just y → j ∈ t) → All (CmpFit m) t → FitAt m (cmp-opnd i)
-  fit-one {m} i nothing  e mem back ft = subst (FitAt m) (sym e) tt
+  fit-one : ∀ {m mi} {t u : AbstractTrace} i (q : Maybe ROpnd) → cmp-opnd i ≡ q → i ∈ u
+          → (∀ {j y} → j ∈ u → cmp-opnd j ≡ just y → j ∈ t) → All (CmpFit m mi) t → FitAt m mi (cmp-opnd i)
+  fit-one {m} {mi} i nothing  e mem back ft = subst (FitAt m mi) (sym e) tt
   fit-one     i (just y) e mem back ft = lookup ft (back mem e)
 
-fit-back : ∀ {m} (t u : AbstractTrace) → (∀ {j y} → j ∈ u → cmp-opnd j ≡ just y → j ∈ t) → All (CmpFit m) t → All (CmpFit m) u
+fit-back : ∀ {m mi} (t u : AbstractTrace) → (∀ {j y} → j ∈ u → cmp-opnd j ≡ just y → j ∈ t) → All (CmpFit m mi) t → All (CmpFit m mi) u
 fit-back t u back ft = tabulate (λ {i} mem → fit-one i (cmp-opnd i) refl mem back ft)
 
 ------------------------------------------------------------------------
@@ -73,13 +73,13 @@ room-cmp rooms t m c =
     (∈-reserve-back (Rooms.rsv-of rooms t) (checks (Rooms.pick rooms t) o-start t) (cmp-no-start c)
        (subst (_ ∈_) (Rooms.room-checks-def rooms t) m)) c
 
-room-fit : ∀ {m} (rooms : CanonicalName → ℕ) t → All (CmpFit m) t → All (CmpFit m) (Rooms.room-checks rooms t)
+room-fit : ∀ {m mi} (rooms : CanonicalName → ℕ) t → All (CmpFit m mi) t → All (CmpFit m mi) (Rooms.room-checks rooms t)
 room-fit rooms t ft = fit-back t (Rooms.room-checks rooms t) (room-cmp rooms t) ft
 
 ------------------------------------------------------------------------
 -- the allocator's expansion: its own code has no compare (`AllocExpandEmitted.Code.exp-all` at it)
 ------------------------------------------------------------------------
-gen-fit : ∀ {m j} → Gen ⊤ j → CmpFit m j
+gen-fit : ∀ {m mi j} → Gen ⊤ j → CmpFit m mi j
 gen-fit g-out                  = tt
 gen-fit g-in                   = tt
 gen-fit (g-srec w _)           = tt
@@ -102,20 +102,20 @@ gen-fit (g-ctrl _ (gc-lbl l))  = tt
 ------------------------------------------------------------------------
 -- the outlining: the routines have no compare, a site's call is none
 ------------------------------------------------------------------------
-site-fit : ∀ {m} (h : Maybe HeapOp) i → CmpFit m i → CmpFit m (site-at h i)
+site-fit : ∀ {m mi} (h : Maybe HeapOp) i → CmpFit m mi i → CmpFit m mi (site-at h i)
 site-fit (just (h-alloc k)) i f = tt
 site-fit (just (h-free k))  i f = tt
 site-fit (just (h-chain k)) i f = f
 site-fit nothing            i f = f
 
-routines-fit : ∀ {m} ks → All (CmpFit m) (prim-routines ks)
+routines-fit : ∀ {m mi} ks → All (CmpFit m mi) (prim-routines ks)
 routines-fit []       = []
 routines-fit (k ∷ ks) = tt ∷ tt ∷ tt ∷ tt ∷ tt ∷ tt ∷ routines-fit ks
 
-map-fit : ∀ {m} (T : AbstractTrace) → All (CmpFit m) T → All (CmpFit m) (map site-call T)
+map-fit : ∀ {m mi} (T : AbstractTrace) → All (CmpFit m mi) T → All (CmpFit m mi) (map site-call T)
 map-fit []      []       = []
 map-fit (x ∷ T) (f ∷ fs) = site-fit (heap-of x) x f ∷ map-fit T fs
 
-outline-fit : ∀ {m} ks (P : AbstractTrace) → All (CmpFit m) P → All (CmpFit m) (outline ks P)
+outline-fit : ∀ {m mi} ks (P : AbstractTrace) → All (CmpFit m mi) P → All (CmpFit m mi) (outline ks P)
 outline-fit ks []      []       = []
 outline-fit ks (i ∷ T) (f ∷ fs) = f ∷ ++⁺ (tt ∷ ++⁺ (routines-fit ks) (tt ∷ [])) (map-fit T fs)
