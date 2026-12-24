@@ -28,7 +28,7 @@ import Data.List.Relation.Binary.Permutation.Setoid.Properties
 open import Data.Maybe.Base using (Maybe; just)
 open import Data.Product.Base using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.Unit.Base using (⊤; tt)
-open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; trans; cong; cong₂)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; trans; cong; cong₂; subst)
 import Relation.Binary.PropositionalEquality.Properties
 open import Relation.Nullary using (¬_)
 open import Once.Spec.Numerics using (TargetNum)
@@ -142,3 +142,14 @@ module VS {FS : FrameSemantics} (U : Univ) (wordOf : ∀ {b} → ⟦ b ⟧b → 
   hpV-cons : ∀ θ hp₀ (h h′ : HeapLocation → Maybe W) i V → HpV θ hp₀ V h
            → (∀ hl → ¬ heap-loc (mkHeapRef (θ i)) 0 ≡ hl → h′ hl ≡ h hl) → HpV θ hp₀ (i ∷ V) h′
   hpV-cons θ hp₀ h h′ i V hv o hl (n Data.List.Relation.Unary.All.∷ ns) = trans (o hl (λ q → n (sym q))) (hv hl ns)
+
+  -- the first met, last: the chain's end
+  lastV-end : ∀ w ws i → lastV w (ws ++ i ∷ []) ≡ i
+  lastV-end w []       i = refl
+  lastV-end w (v ∷ ws) i = lastV-end v ws i
+
+  -- ★ the chain the walk leaves, from the last met (the link register's) to the first (`i`)
+  ends : ∀ θ {h : HeapLocation → Maybe W} {mw} ws i → LW θ (ws ++ i ∷ []) mw → Chain θ h (ws ++ i ∷ [])
+       → Σ Id λ b → Σ (List Id) λ is → (b ∷ is ≡ ws ++ i ∷ []) × (mw ≡ just (cellPtr (0 , θ b))) × Lnk h (θ b) (map θ is) (θ i)
+  ends θ []       i lw ch = i , [] , refl , lw , refl
+  ends θ {h} (w ∷ ws) i lw ch = w , ws ++ i ∷ [] , refl , lw , subst (Lnk h (θ w) (map θ (ws ++ i ∷ []))) (cong θ (lastV-end w ws i)) ch
