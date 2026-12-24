@@ -113,9 +113,9 @@ module LL {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
     open Once.LinCore.VCode.Arm.TreeWalk.LoopSum.LS fmt ans bw {FS} U ncty wordOf ldConst fr P ds pa alg fG kids nilS nodeT e (SumInv.zero0 SI)
       using (sz; szL; szs; szL-kids; szs-pushK; Nd; pushK-all; pushK-nd; S; nil-val; pushK-sum; node-val)
     open Once.LinCore.VCode.Arm.TreeWalk.NodeFacts.NF fmt ans bw {FS} U ncty wordOf ldConst fr P fG ansF cntF e using (TV; ka-eq)
-    module NFA = Once.LinCore.VCode.Arm.TreeWalk.NodeFacts.NF.At fmt ans bw {FS} U ncty wordOf ldConst fr P fG ansF cntF e θ hp₀ al₀ wC nE
-    module NLN = Once.LinCore.VCode.Arm.TreeWalk.NodeLent.NL.Node fmt ans bw {FS} U ncty wordOf ldConst fr P {G} lok (λ {s′} {x′} {y₀} → oV {s′} {x′} {y₀})
-                   frm bl st x wC p qs s addA (proj₂ (layIn G 0)) (kidsOf G 0)
+    open Once.LinCore.VCode.Arm.TreeWalk.NodeFacts.NF.At fmt ans bw {FS} U ncty wordOf ldConst fr P fG ansF cntF e θ hp₀ al₀ wC nE using (module Node)
+    open Once.LinCore.VCode.Arm.TreeWalk.NodeLent.NL.Node fmt ans bw {FS} U ncty wordOf ldConst fr P {G} lok (λ {s′} {x′} {y₀} → oV {s′} {x′} {y₀})
+           frm bl st x wC p qs s addA (proj₂ (layIn G 0)) (kidsOf G 0) using (NOut; module NOut; node-lent)
 
     popC : VCode ℕ
     popC = vpop x ⨾ brt x 3 [] 1 []
@@ -174,9 +174,9 @@ module LL {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
               → ∀ kp kq → kidsN fG pv nv ≡ kp ∷ kq → RT f → (∀ L → RL f L) → Out nodeC e₀ m A (ansW (mmu i (minr pv) , nv)) rs
     node-body f i pv nv {wp} vvp at le e₀ m A rs ex ea nA hp St kp kq kN rt rl = record
       { N = NN ; e′ = Out.e′ IH2 ; m′ = Out.m′ IH2 ; A′ = Out.A′ IH2 ; run = RUN ; accE = Out.accE IH2 ; val = VAL ; nrm = Out.nrm IH2
-      ; hpE = Out.hpE IH2 ; stk = Out.stk IH2 ; same = same-trans (NLN.NOut.same O) (same-trans (Out.same IH1) (Out.same IH2)) ; tr = TR }
+      ; hpE = Out.hpE IH2 ; stk = Out.stk IH2 ; same = same-trans (NOut.same O) (same-trans (Out.same IH1) (Out.same IH2)) ; tr = TR }
       where
-        module ND = NFA.Node vvp at (trans (vv-len vvp) wlen) nv
+        module ND = Node vvp at (trans (vv-len vvp) wlen) nv
         NS = node-sum SI kidV i pv nv
         ws : List Word
         ws = proj₁ NS
@@ -187,20 +187,20 @@ module LL {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
         AL = subst (All (TV θ hp₀ al₀)) kN (proj₂ KAll)
         hm : ∀ l → LocState.heapMem (Mem.loc m) l ≡ hp₀ l
         hm = hp
-        O : NLN.NOut nodeC e₀ m popC nodeC (proj₁ kp) θ ws A a₀ M₀ (stkW θ (pushK kq []) ++ rs)
-        O = NLN.node-lent ND.ci ND.H (layInSyms fG 0 (mapY fG pv nv)) ND.sym-ok
+        O : NOut nodeC e₀ m popC nodeC (proj₁ kp) θ ws A a₀ M₀ (stkW θ (pushK kq []) ++ rs)
+        O = node-lent ND.ci ND.H (layInSyms fG 0 (mapY fG pv nv)) ND.sym-ok
               es (proj₁ (proj₂ NS)) (SumInv.owns SI) plE (flds + wC) tcE
               (subst (λ k → flds + k Data.Nat.≤ flds + wC) (sym nE) Data.Nat.Properties.≤-refl)
               popC nodeC b1 b2 e₀ m θ [] rs kq (proj₁ kp) ex ea (λ ow → trans (hm _) (ND.hO ow))
               (ka-eq hm (ka-tl KA)) (trans (hm _) (ka-hd KA)) St
         LE : sz (proj₁ kp) + szs kq ≤ f
         LE = subst (_≤ f) (trans (szL-kids fG pv nv) (cong szs kN)) le
-        hp1 : HpE (NLN.NOut.m′ O)
-        hp1 l = trans (Same.s-heap (NLN.NOut.same O) l) (hm l)
-        IH1 : Out (if isNil (proj₁ kp) then popC else nodeC) (NLN.NOut.e′ O) (NLN.NOut.m′ O) (accT ws A) (ansW kp) (stkW θ (pushK kq []) ++ rs)
+        hp1 : HpE (NOut.m′ O)
+        hp1 l = trans (Same.s-heap (NOut.same O) l) (hm l)
+        IH1 : Out (if isNil (proj₁ kp) then popC else nodeC) (NOut.e′ O) (NOut.m′ O) (accT ws A) (ansW kp) (stkW θ (pushK kq []) ++ rs)
         IH1 = rt kp (Data.Nat.Properties.≤-trans (Data.Nat.Properties.m≤m+n (sz (proj₁ kp)) (szs kq)) LE)
-                (Data.List.Relation.Unary.All.head AL) (NLN.NOut.e′ O) (NLN.NOut.m′ O) (accT ws A) (stkW θ (pushK kq []) ++ rs)
-                (NLN.NOut.xE O) (NLN.NOut.accE O) (accT-normed ws A nA) hp1 (NLN.NOut.stk O)
+                (Data.List.Relation.Unary.All.head AL) (NOut.e′ O) (NOut.m′ O) (accT ws A) (stkW θ (pushK kq []) ++ rs)
+                (NOut.xE O) (NOut.accE O) (accT-normed ws A nA) hp1 (NOut.stk O)
         L : List (MV T × ℕ)
         L = pushK kq []
         IH2 : Out popC (Out.e′ IH1) (Out.m′ IH1) (Out.A′ IH1) (S L) rs
@@ -211,16 +211,16 @@ module LL {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
                 (Out.e′ IH1) (Out.m′ IH1) (Out.A′ IH1) (Out.accE IH1) (Out.nrm IH1) (Out.hpE IH1) (Out.stk IH1)
         σ₀ σ₁ σ₂ σ₃ : VState
         σ₀ = vstate frm bl nodeC e₀ m st
-        σ₁ = vstate frm bl (if isNil (proj₁ kp) then popC else nodeC) (NLN.NOut.e′ O) (NLN.NOut.m′ O) st
+        σ₁ = vstate frm bl (if isNil (proj₁ kp) then popC else nodeC) (NOut.e′ O) (NOut.m′ O) st
         σ₂ = vstate frm bl popC (Out.e′ IH1) (Out.m′ IH1) st
         σ₃ = vstate frm bl popC (Out.e′ IH2) (Out.m′ IH2) st
         NN : ℕ
-        NN = NLN.NOut.N O + (Out.N IH1 + Out.N IH2)
+        NN = NOut.N O + (Out.N IH1 + Out.N IH2)
         RUN : stepsS P NN σ₀ ≡ σ₃
-        RUN = steps-∘ (NLN.NOut.N O) (Out.N IH1 + Out.N IH2) σ₀ σ₁ σ₃ (NLN.NOut.run O)
+        RUN = steps-∘ (NOut.N O) (Out.N IH1 + Out.N IH2) σ₀ σ₁ σ₃ (NOut.run O)
                 (steps-∘ (Out.N IH1) (Out.N IH2) σ₁ σ₂ σ₃ (Out.run IH1) (Out.run IH2))
         TR : Tr NN σ₀
-        TR = tr-∘ (NLN.NOut.N O) (Out.N IH1 + Out.N IH2) σ₀ σ₁ (NLN.NOut.run O) (NLN.NOut.tr O)
+        TR = tr-∘ (NOut.N O) (Out.N IH1 + Out.N IH2) σ₀ σ₁ (NOut.run O) (NOut.tr O)
                (tr-∘ (Out.N IH1) (Out.N IH2) σ₁ σ₂ (Out.run IH1) (Out.tr IH1) (Out.tr IH2))
         hL : norm (S L) ≡ norm (S kq)
         hL = M.trans (pushK-sum kq []) (M.identityʳ (S kq))
