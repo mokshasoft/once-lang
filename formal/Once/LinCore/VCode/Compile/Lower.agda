@@ -1584,18 +1584,23 @@ module Lowering (U : Univ)
     put c i m k = nothing
 
     -- in place: every word read before any is written
+    -- (the in-place write's parts, named for the map's proofs: the own words changed, the children moved, the fields
+    -- read, each changed word's code and store then the moves)
+    changed : List (ℕ × SV)
+    changed = Data.List.filterᵇ (λ w → Data.Bool.not (isField (proj₁ w) (proj₂ w))) words
+
+    moved : List ℕ
+    moved = Data.List.map src (Data.List.filterᵇ (λ i → Data.Bool.not (src i ≡ᵇ i)) (p ∷ qs))
+
+    reads : List (ℕ × SV) → List ℕ
+    reads = Data.List.foldl (λ rs w → readsF (proj₂ w) rs) []
+
+    goW : List (ℕ × SV) → ℕ → Gen′
+    goW []             fr = just (Data.List.map (λ i → vst x (off i) (flds + src i)) (Data.List.filterᵇ (λ i → Data.Bool.not (src i ≡ᵇ i)) (p ∷ qs)) , fr)
+    goW ((i , e) ∷ ws) fr = put x i (svCE e (envF flds) fr) (goW ws)
+
     inPlace : List ℕ → ℕ → Gen′
-    inPlace have fr = Data.Maybe.map (λ q → loads (missing have (reads changed)) ++ loads moved ++ proj₁ q , proj₂ q) (go changed fr)
-      where
-        changed : List (ℕ × SV)
-        changed = Data.List.filterᵇ (λ w → Data.Bool.not (isField (proj₁ w) (proj₂ w))) words
-        moved : List ℕ
-        moved = Data.List.map src (Data.List.filterᵇ (λ i → Data.Bool.not (src i ≡ᵇ i)) (p ∷ qs))
-        reads : List (ℕ × SV) → List ℕ
-        reads = Data.List.foldl (λ rs w → readsF (proj₂ w) rs) []
-        go : List (ℕ × SV) → ℕ → Gen′
-        go []             fr = just (Data.List.map (λ i → vst x (off i) (flds + src i)) (Data.List.filterᵇ (λ i → Data.Bool.not (src i ≡ᵇ i)) (p ∷ qs)) , fr)
-        go ((i , e) ∷ ws) fr = put x i (svCE e (envF flds) fr) (go ws)
+    inPlace have fr = Data.Maybe.map (λ q → loads (missing have (reads changed)) ++ loads moved ++ proj₁ q , proj₂ q) (goW changed fr)
 
     -- into the copy `m`: each word as it is come to
     intoCopy : List ℕ → List (ℕ × SV) → ℕ → Gen′
