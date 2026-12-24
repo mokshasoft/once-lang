@@ -105,8 +105,8 @@ module LL {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
     open Once.LinCore.VCode.Arm.TreeWalk.NodeLent.NL fmt ans bw {FS} U ncty wordOf ldConst fr P {G} using (tag-tree; steps-∘; pop-run)
     open Once.LinCore.VCode.Arm.TreeWalk.LoopSum.LS fmt ans bw {FS} U ncty wordOf ldConst fr P fG SS
       using (szs-pushK; Nd; pushK-all; pushK-nd; S; nil-val; pushK-sum; node-val)
-    open Once.LinCore.VCode.Arm.TreeWalk.NodeFacts.NF fmt ans bw {FS} U ncty wordOf ldConst fr P fG SS using (TV; ka-eq)
-    open Once.LinCore.VCode.Arm.TreeWalk.NodeFacts.NF.At fmt ans bw {FS} U ncty wordOf ldConst fr P fG SS θ hp₀ al₀ wC nE using (module Node)
+    open Once.LinCore.VCode.Arm.TreeWalk.NodeFacts.NF fmt ans bw {FS} U ncty wordOf ldConst fr P fG (SM.layerOf fG SS) using (TV; ka-eq)
+    open Once.LinCore.VCode.Arm.TreeWalk.NodeFacts.NF.At fmt ans bw {FS} U ncty wordOf ldConst fr P fG (SM.layerOf fG SS) θ hp₀ al₀ wC nE using (module Node)
     open Once.LinCore.VCode.Arm.TreeWalk.NodeLent.NL.Node fmt ans bw {FS} U ncty wordOf ldConst fr P {G} lok (λ {s′} {x′} {y₀} → oV {s′} {x′} {y₀})
            frm bl st x wC p qs s addA (proj₂ (layIn G 0)) (kidsOf G 0) using (NOut; module NOut; node-lent)
 

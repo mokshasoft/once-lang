@@ -68,3 +68,20 @@ module SM {G : LF} (fG : Flat G) where
                    → Σ ℕ λ j → (q ≡ 0 + j) × (nth (slots fG pv) j ≡ just (sk v))
       kids-len   : ∀ pv nv → length (kidsOf G 0) ≡ length (kidsN pv nv)
       sz-kids    : ∀ pv nv → szL fG pv ≡ szs (kidsN pv nv)
+
+  -- ★ (the other tree walks, map B) what a node's block reads of any walk's meaning, the sum's or a written tree's
+  -- (`NodeFacts`): the children with their counters, the layer's symbols, the fields they name
+  record LayerSem : Set where
+    field
+      kidsN      : MV (LF∙ G T) → ℕ → List (MV T × ℕ)
+      syms       : MV (LF∙ G T) → ℕ → Syms
+      sym-field  : ∀ pv nv {k b h} → (k , (b , h)) ∈ syms pv nv → has (kidsOf G 0) k ≡ Data.Bool.Base.false
+                   → Σ ℕ λ j → (k ≡ 0 + j) × (nth (slots fG pv) j ≡ just (sb {b} h))
+      kid-slot   : ∀ pv nv {c q v nc} → nth (kidsOf G 0) c ≡ just q → nth (kidsN pv nv) c ≡ just (v , nc)
+                   → Σ ℕ λ j → (q ≡ 0 + j) × (nth (slots fG pv) j ≡ just (sk v))
+      kids-len   : ∀ pv nv → length (kidsOf G 0) ≡ length (kidsN pv nv)
+      sz-kids    : ∀ pv nv → szL fG pv ≡ szs (kidsN pv nv)
+
+  layerOf : ∀ {es} → SumSem es → LayerSem
+  layerOf SS = record { kidsN = SumSem.kidsN SS ; syms = SumSem.syms SS ; sym-field = SumSem.sym-field SS
+                      ; kid-slot = SumSem.kid-slot SS ; kids-len = SumSem.kids-len SS ; sz-kids = SumSem.sz-kids SS }

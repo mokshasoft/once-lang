@@ -72,13 +72,13 @@ private
 
 module NF {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S) ∈ Univ.cts U)
           (wordOf : ∀ {b} → ⟦ b ⟧b → StoredValue FS) (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → ℕ)
-          (P : List (VFun ℕ)) {G : LF} (fG : Flat G) {es : List SV} (SS : SM.SumSem fG es) where
+          (P : List (VFun ℕ)) {G : LF} (fG : Flat G) (LS : SM.LayerSem fG) where
   open Rel {FS} U wordOf using (W; At; cellLoc)
   open VRelW {FS} U wordOf using (VV; place)
   open CellAt {FS} U ncty wordOf using (at-ord)
   open View {FS} U wordOf {G} fG using (SWs; vv-slots; sws-nth)
   open SM fG using (T; slots)
-  open SM.SumSem SS using (kidsN; syms; sym-field; kid-slot)
+  open SM.LayerSem LS using (kidsN; syms; sym-field; kid-slot)
   open Once.LinCore.VCode.Arm.TreeWalk.Pushes.PZ fmt ans bw {FS} U ncty wordOf ldConst fr P {G} using (treeW; kid-word; KidsAt; ka[]; ka∷)
   open Once.LinCore.VCode.Arm.TreeWalk.TermRun.TM fmt ans bw {FS} U ncty wordOf ldConst fr P using (OwnF)
   open Lowering U ncty using (cellOff)
