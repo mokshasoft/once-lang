@@ -867,7 +867,8 @@ module _ {Γ} (ds : Defs Γ) {Z : List Sig} where
     loopLent-ok (just l-list) pa p alg r hc =
       ifM-ok (builtR alg) (m1-ok (still? r) (okTriv (still? r)) (λ _ _ {x} → callTB-ok pa p alg r hc {x}))
     loopLent-ok (just l-nat)  pa p alg r hc = tt
-    loopLent-ok nothing       pa p alg r hc = tt
+    loopLent-ok {F = F} nothing pa p alg r hc =
+      ifM-ok (is-just (layerOf F) ∧ builtR alg) (m1-ok (still? r) (okTriv (still? r)) (λ _ _ {x} → callTB-ok pa p alg r hc {x}))
 
     loopKE-ok : ∀ {E X g A B} (c : Tm Γ E X (Fn many g A B)) (mb : Maybe (Tm Γ E (X ⊗t A) B)) → (P ds c ⊆ Z → OkM (λ b → P ds b ⊆ Z) mb)
               → OkM KOk (m1 (kc-loopE c) mb)

@@ -46,8 +46,8 @@ open import Once.LinCore.CoreOpt.Normalise fmt
 
 -- ★ what a fold is read as
 data TreeFold : Set where
-  -- the sum of two accumulators `v0`, `v1`; the node's terms, over its fields' numbers
-  tsum : (add : SV) → (terms : List SV) → TreeFold
+  -- the sum by the op `add` (of the term `v1` and the sum so far `v0`); the node's terms, over its fields' numbers
+  tsum : (add : Sig) → (terms : List SV) → TreeFold
   -- nil's constant; the depth `v0` a level down; whether the depth `v1` is greater than the greatest so far `v0`
   thgt : (nilC : ℤ) → (down : SV) → (greater : SV) → TreeFold
   -- the test under which the node is kept, if any (and whether at its inr); the fields written, in order
@@ -144,7 +144,7 @@ sumOf ks n z c = addOf c >>= λ s → at s (addends c)
       where
         terms : List SV → Maybe TreeFold
         terms es = if isZero z ∧ all (single vs) ks ∧ all (own ks n) es
-                   then just (tsum (sv-op s (sv-pair (sv-var 1) (sv-var 0))) es) else nothing
+                   then just (tsum s es) else nothing
 
 ------------------------------------------------------------------------
 -- A height
