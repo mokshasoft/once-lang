@@ -45,9 +45,9 @@ open import Once.LinCore.VCode.Arm.Recursion.Step fmt ans bw using (RecOut; modu
 open import Once.LinCore.VCode.Arm.Recursion.CoreRun fmt ans bw using (Flat; f-id; f-one; f-b; f-pair; Syms; σS; noS; module InductionG)
 open import Once.LinCore.VCode.Arm.Recursion.NodeVal fmt ans bw using (module NVG)
 open import Once.LinCore.VCode.Arm.TreeWalk.CoreRun fmt ans bw using (layInSyms; mt-layIn; walk-run; walk-node-mt)
-open import Once.LinCore.VCode.Arm.TreeWalk.Value fmt ans bw using (sumW; Vals; v[]; v∷; add-val; pick; vals-pick; sum-pick)
+open import Once.LinCore.VCode.Arm.TreeWalk.Value fmt ans bw using (sumW; Vals; v[]; v∷; add-val; pick; vals-pick; sum-pick; top-normed)
 open import Once.LinCore.VCode.Arm.TreeWalk.CoverSum fmt ans bw using (kidIdx; kidAdds)
-open import Once.LinCore.VCode.Arm.Monoid.WordOp (TargetNum.int-bits fmt) using (wordMonoid)
+open import Once.LinCore.VCode.Arm.Monoid.WordOp (TargetNum.int-bits fmt) using (wordMonoid; norm-norm)
 open import Once.LinCore.CoreOpt.Recognise.Entry using (plus)
 open import Once.Spec.Word using (module Width)
 open Width (TargetNum.int-bits fmt) using (Word; _⊕_; norm)
@@ -242,3 +242,9 @@ module WS {Γ} (ds : Defs Γ) {E G} (pa : SrcPath) (alg : Tm Γ E (LF∙ (Kone �
     where
       lit0 : ∀ z′ → isZero z′ ≡ true → ∀ {w : MV (Bt int)} → Mt (σS []) z′ (Bt int) w → er w ≡ norm 0
       lit0 (sv-lit {int} (+ zero)) refl m-lit = refl
+
+  -- ★ a tree's answer is a word in range: nil's the literal 0, a node's an add's (`top-normed`)
+  ans-normed : ∀ {s es} → SumInv (kidsOf G 0) (proj₂ (layIn G 0)) z c s es → ∀ v n → norm (er (ansF e v n)) ≡ er (ansF e v n)
+  ans-normed SI (mmu j (minl mone)) n =
+    trans (cong norm (nil-zero (SumInv.zero0 SI) j n)) (trans (norm-norm 0) (sym (nil-zero (SumInv.zero0 SI) j n)))
+  ans-normed SI (mmu i (minr p)) n = top-normed c (SumInv.addE SI) (walk-node-mt ds pa alg fG kids nilS nodeT e i p n)
