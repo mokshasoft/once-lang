@@ -134,6 +134,17 @@ module MS (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S
             (i′ , lt , ie) = Data.List.Membership.Propositional.Properties.∈-applyUpTo⁻ (λ k → k) mu
         in nb (tT nk) , refl , subst (_< length fs) (sym ie) lt
 
+  -- ★ a changed word is not its own field's
+  ch-var : ∀ {j e} → (j , e) ∈ changed → e ≡ sv-var j → Data.Empty.⊥
+  ch-var {j} m refl =
+    nt (j ≡ᵇ j) (rf j) (tT (proj₂ (Data.List.Membership.Propositional.Properties.∈-filter⁻ (λ w → Relation.Nullary.Decidable.Core.T? (not (isField (proj₁ w) (proj₂ w)))) {xs = words} m)))
+    where
+      rf : ∀ z → (z ≡ᵇ z) ≡ true
+      rf zero    = refl
+      rf (suc z) = rf z
+      nt : ∀ b → b ≡ true → not b ≡ true → Data.Empty.⊥
+      nt true _ ()
+
   -- (the core's reads and the lowering's agree)
   rT≡rF : ∀ e r → readsT e r ≡ readsF e r
   rT≡rF (sv-var i) r = refl
