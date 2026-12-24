@@ -11,8 +11,13 @@
 
 {-# OPTIONS --guardedness #-}
 
-open import Data.Nat using (ℕ; _<ᵇ_)
-open import Data.List using (List; []; _∷_; _++_; map)
+open import Data.Nat using (ℕ; _<ᵇ_; _+_; zero; suc)
+open import Data.List using (List; []; _∷_; _++_; map; length)
+import Data.List.Membership.Propositional.Properties
+open import Data.List.Membership.Propositional using (_∈_)
+open import Data.List.Relation.Unary.Any using (here)
+open import Data.Sum.Base using (inj₁; inj₂)
+open import Once.LinCore.Core.FlatTypes using (⟦_⟧b)
 import Data.List.Properties
 import Data.List
 import Data.Bool.Base
@@ -38,6 +43,8 @@ open import Once.LinCore.VCode.Arm.Walk.CoreRun fmt ans bw using (NotFn)
 open import Once.LinCore.VCode.Arm.TreeWrite.CoreRun fmt ans bw using (module MapRun)
 open import Once.LinCore.VCode.Arm.TreeWrite.MapSem fmt ans bw using (noAns)
 open import Once.LinCore.VCode.Arm.TreeWrite.MapFields fmt ans bw using (module MF)
+open import Once.LinCore.VCode.Arm.Recursion.Slots fmt ans bw using (nth; module SlotsOf)
+open import Once.LinCore.VCode.Arm.TreeWalk.Fields fmt ans bw using (nth-++ˡ; nth-++ʳ; nth-++⁻)
 
 module MRF {Γ} (ds : Defs Γ) {E G} (pa : SrcPath) (alg : Tm Γ E (LF∙ (Kone ⊕f G) (μt (Kone ⊕f G))) (μt (Kone ⊕f G)))
            (nA : NotFn (μt (Kone ⊕f G))) (fG : Flat G) (kids : (1 <ᵇ Data.List.length (kidsOf G 0)) ≡ Data.Bool.Base.true) {z c : SV}
@@ -85,3 +92,50 @@ module MRF {Γ} (ds : Defs Γ) {E G} (pa : SrcPath) (alg : Tm Γ E (LF∙ (Kone 
                 (trans (kids-y fb y (I.MapOut.n′ (I.mapL fa x n)) (mapN fa (yOf fa x n) n″))
                        (cong (λ k → map (λ vn → RecOutW.w (map-run (proj₁ vn) (proj₂ vn))) (kidsN fb y k)) (n′-mapN fa x n))))
              (sym (Data.List.Properties.map-++ (λ vn → RecOutW.w (map-run (proj₁ vn) (proj₂ vn))) (kidsN fa x n) _)))
+
+  open SlotsOf {G} using (sb; sk; slots)
+
+  -- the core's layer: as many slots as the machine's
+  len-y : ∀ {H} (fH : Flat H) x n → length (slots fH (yOf fH x n)) ≡ length (slots fH x)
+  len-y f-id x n = refl
+  len-y f-one x n = refl
+  len-y f-b (mbase h) n = refl
+  len-y (f-pair fa fb) (mpair x y) n =
+    trans (Data.List.Properties.length-++ (slots fa (yOf fa x n)))
+      (trans (cong₂ _+_ (len-y fa x n) (len-y fb y (I.MapOut.n′ (I.mapL fa x n)))) (sym (Data.List.Properties.length-++ (slots fa x))))
+
+  -- ★ a word's slot: the same word in the core's layer
+  word-y : ∀ {H} (fH : Flat H) x n {j b} {h : ⟦ b ⟧b} → nth (slots fH x) j ≡ just (sb {b} h) → nth (slots fH (yOf fH x n)) j ≡ just (sb {b} h)
+  word-y f-id x n {zero} ()
+  word-y f-id x n {suc j} ()
+  word-y f-one x n ()
+  word-y f-b (mbase h) n {zero} refl = refl
+  word-y f-b (mbase h) n {suc j} ()
+  word-y (f-pair fa fb) (mpair x y) n {j} q = by (nth-++⁻ (slots fa x) (slots fb y) j q)
+    where
+      by : _ → _
+      by (inj₁ a) = nth-++ˡ (slots fa (yOf fa x n)) _ (word-y fa x n a)
+      by (inj₂ (j′ , refl , b)) =
+        trans (cong (λ l → nth (slots fa (yOf fa x n) ++ slots fb (yOf fb y (I.MapOut.n′ (I.mapL fa x n)))) (l + j′)) (sym (len-y fa x n)))
+          (trans (nth-++ʳ (slots fa (yOf fa x n)) _ j′) (word-y fb y (I.MapOut.n′ (I.mapL fa x n)) b))
+
+  -- ★ a child's slot: in the core's layer the run's answer at that child, a child the walk meets
+  slot-y : ∀ {H} (fH : Flat H) x n {j v} → nth (slots fH x) j ≡ just (sk v)
+         → Σ ℕ λ n′ → (nth (slots fH (yOf fH x n)) j ≡ just (sk (RecOutW.w (map-run v n′)))) × ((v , n′) ∈ kidsN fH x n)
+  slot-y f-id x n {zero} refl = n , refl , here refl
+  slot-y f-id x n {suc j} ()
+  slot-y f-one x n ()
+  slot-y f-b (mbase h) n {zero} ()
+  slot-y f-b (mbase h) n {suc j} ()
+  slot-y (f-pair fa fb) (mpair x y) n {j} q = by (nth-++⁻ (slots fa x) (slots fb y) j q)
+    where
+      by : _ → _
+      by (inj₁ a) =
+        let (n′ , e , m) = slot-y fa x n a
+        in n′ , nth-++ˡ (slots fa (yOf fa x n)) _ e , Data.List.Membership.Propositional.Properties.∈-++⁺ˡ m
+      by (inj₂ (j′ , refl , b)) =
+        let (n′ , e , m) = slot-y fb y (I.MapOut.n′ (I.mapL fa x n)) b
+        in n′
+         , trans (cong (λ l → nth (slots fa (yOf fa x n) ++ slots fb (yOf fb y (I.MapOut.n′ (I.mapL fa x n)))) (l + j′)) (sym (len-y fa x n)))
+             (trans (nth-++ʳ (slots fa (yOf fa x n)) _ j′) e)
+         , Data.List.Membership.Propositional.Properties.∈-++⁺ʳ (kidsN fa x n) (subst (λ k → (_ , n′) ∈ kidsN fb y k) (n′-mapN fa x n) m)
