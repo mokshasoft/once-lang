@@ -1628,14 +1628,17 @@ module Lowering (U : Univ)
     childK y q k = if src q ≡ᵇ q then vld y x (off q) ⨾ k else vmov y (flds + src q) ⨾ k
 
     -- ★ OWNED, every node kept (bench/cata/hand/tree-map.s, tree-mirror.s, at CHAIN): the waiting children pushed
+    -- (the owned map's walk and its function at the fields' code, named, so that a proof inverts it: the other tree
+    -- walks, map B)
+    module MapD = TreeDown x 0 0 (apart t (childK t) (λ q k → vpush t ⨾ k)) (childK x p) asIs x nothing qs noLeaf
+
+    mapFun : ℕ → Nm → List (VIns ℕ) × ℕ → VFun ℕ
+    mapFun j ps (is , fr) = fun j ps (brt x MapD.afterL [] 0 []) fr
+      (MapD.blocks (λ n → vmov m x ⨾ vtag t nullTag ⨾ vpush t ⨾ jmp n []) [] (seqI is MapD.nextC) (ret (m ∷ []))
+       ++ bs (ret (x ∷ []) ∷ []))
+
     mapOwned : ℕ → Nm → Maybe (VFun ℕ)
-    mapOwned j ps = Data.Maybe.map mk (inPlace [] (flds + wC))
-      where
-        module D = TreeDown x 0 0 (apart t (childK t) (λ q k → vpush t ⨾ k)) (childK x p) asIs x nothing qs noLeaf
-        mk : List (VIns ℕ) × ℕ → VFun ℕ
-        mk (is , fr) = fun j ps (brt x D.afterL [] 0 []) fr
-          (D.blocks (λ n → vmov m x ⨾ vtag t nullTag ⨾ vpush t ⨾ jmp n []) [] (seqI is D.nextC) (ret (m ∷ []))
-           ++ bs (ret (x ∷ []) ∷ []))
+    mapOwned j ps = Data.Maybe.map (mapFun j ps) (inPlace [] (flds + wC))
 
     -- ★ OWNED, under a test (tree-prune.s at CHAIN): a waiting child is pushed as its link's address, so that a cut one
     -- is nulled there. A cut tree is freed by the walk again (`F`), in line, over a null of its own. The root has no link:
