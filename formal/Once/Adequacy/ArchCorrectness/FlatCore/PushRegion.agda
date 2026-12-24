@@ -19,7 +19,7 @@
 ------------------------------------------------------------------------
 
 open import Data.Nat using (ℕ; suc; _+_; _*_; _∸_; _≤_; NonZero; s≤s; z≤n)
-open import Data.Nat.Properties using (≤-trans; +-assoc; +-comm; *-monoˡ-≤; +-monoʳ-≤; +-monoˡ-≤; m≤m+n; m+n≤o⇒m≤o∸n; m∸n+n≡m; ≤-refl; ≤-reflexive; m≤n+m)
+open import Data.Nat.Properties using (≤-trans; +-identityʳ; +-assoc; +-comm; *-monoˡ-≤; +-monoʳ-≤; +-monoˡ-≤; m≤m+n; m+n≤o⇒m≤o∸n; m∸n+n≡m; ≤-refl; ≤-reflexive; m≤n+m)
 open import Data.Bool using (Bool; true; false; if_then_else_)
 open import Data.Maybe.Base using (Maybe; just; nothing)
 open import Data.List.Base using (List; []; _∷_)
@@ -53,7 +53,7 @@ open import Once.CCC.Machine.Flat using (module FlatMachine)
 open FlatMachine {FS} using (FlatState; module FlatState; by-call; by-push; leave-frame; leave-frame-aux; under; fetch; find-label; find-fn; flat-step-straight; straight-keeps; straight-go)
 open FlatState using (falloc; floc; fpc; fret)
 open FrameSemantics FS using (Frame; frame-base)
-open import Once.CCC.Codegen.PushZones {FS} using (PushCert; module PushCert; z-out; z-pro; z-in; inZ; ProI; pro-entry; pro-room; pro-lroom; proShape?; notPro; CredKeep; CredTo; InI)
+open import Once.CCC.Codegen.PushZones {FS} using (PushCert; module PushCert; z-out; z-pro; z-in; inZ; ProI; pro-entry; pro-room; pro-lroom; pro-open; proShape?; notPro; CredKeep; CredTo; InI)
 open import Once.CCC.Codegen.StackDepth using (Cert; kind; falls-k; jumps-k)
 import Once.CCC.Machine.ListOpKeeps
 open import Once.CCC.Machine.SMCore using (module AbstractExec; instr-load; instr-store; instr-call-closure; instr-sigop;
@@ -69,7 +69,7 @@ private
 open CFC using (HeapView; slots)
 open CFC.HeapView using (hfront; hlim; hstarted)
 open import Once.Adequacy.ArchCorrectness.FlatCore.Budget o FS slot-size word-eq Reg roles State rreg memory xhalted heap-base
-  using (fbase; SavedOK; saved-lower; Budget; module Budget; oz-out; oz-pro; spend-at; go-frame; bg-str; bg-plain; bg-label)
+  using (fbase; SavedOK; saved-lower; Budget; module Budget; front-lim′; lim-fbase; oz-out; oz-pro; spend-at; go-frame; bg-str; bg-plain; bg-label)
 open import Once.Adequacy.ArchCorrectness.FlatCore.RunLow o FS slot-size word-eq using (RunLow)
 open import Once.CCC.Codegen.RoomChecks using (room?; r0)
 open import Once.CCC.Label using (LabelId)
@@ -209,6 +209,49 @@ pb-enter {hv} {hv′} {prog} {fs} {fs′} {n} bg f hf hl hs chk pc′ fb′ mq r
         (ch-base bc (saved-lower {hv} {hv′} (fret fs) (saved-frames (falloc fs)) (≤-reflexive hl) (Budget.saved-le bg)))
         (Budget.bg-cert bg) (Budget.bg-ff bg) pc′ fb′ mq rq sq
       where a = arm (PushCert.z-pro-i C (fpc fs) _ f e)
+
+-- ★ (the other tree walks W1) …or A WALK'S, opened at its prologue's last zero check (`PushZones.pro-open`): no credit,
+-- the frontier below the frame (the main budget's), the chain's base its rows
+pb-open : ∀ {hv : HeapView} {prog : AbstractTrace} {fs fs′ : FlatState}
+        → (bg : Budget hv prog fs) → fetch prog (fpc fs) ≡ just (instr-room r0)
+        → PushCert.zone (Budget.bg-pc bg) (suc (fpc fs)) ≡ z-in
+        → fpc fs′ ≡ suc (fpc fs) → fbase fs′ ≡ fbase fs → marks (falloc fs′) ≡ marks (falloc fs)
+        → fret fs′ ≡ fret fs → saved-frames (falloc fs′) ≡ saved-frames (falloc fs)
+        → PBudget hv prog fs′
+pb-open {hv} {prog} {fs} {fs′} bg f zi pc′ fb′ mq rq sq = go (Budget.bg-out bg)
+  where
+    C = Budget.bg-pc bg
+    opened : ProI prog (PushCert.zone C) (PushCert.cred C) (fpc fs) (instr-room r0) → PushCert.cred C (suc (fpc fs)) ≡ 0
+    opened (pro-room z)   = ⊥-elim (out≢ (trans (sym z) zi))
+      where out≢ : z-pro ≡ z-in → ⊥
+            out≢ ()
+    opened (pro-open _ c) = c
+    go : _ → PBudget hv prog fs′
+    go (oz-out e)    = ⊥-elim (out≢ (trans (sym (trans (PushCert.z-fall C _ _ f refl (inj₁ e)) e)) zi))
+      where out≢ : z-out ≡ z-in → ⊥
+            out≢ ()
+    go (oz-pro e bc) =
+      pb-move (Budget.bg-started bg) C (ir-in zi)
+        (subst (λ c → hfront hv + slots c ≤ fbase fs) (sym (trans (cr-in C zi) (opened (PushCert.z-pro-i C (fpc fs) _ f e))))
+           (subst (_≤ fbase fs) (sym (+-identityʳ (hfront hv))) (≤-trans (front-lim′ bg) (lim-fbase bg))))
+        (ch-base bc (Budget.saved-le bg))
+        (Budget.bg-cert bg) (Budget.bg-ff bg) pc′ fb′ mq rq sq
+
+-- (W1) a check outside whose next pc is in a region opens it: a zero check
+open-r0 : ∀ {hv : HeapView} {prog : AbstractTrace} {fs : FlatState} {k : Once.CCC.Machine.SMCore.Room}
+        → (bg : Budget hv prog fs) → fetch prog (fpc fs) ≡ just (instr-room k)
+        → PushCert.zone (Budget.bg-pc bg) (suc (fpc fs)) ≡ z-in → k ≡ r0
+open-r0 {prog = prog} {fs} {k} bg f zi = go (Budget.bg-out bg)
+  where
+    C = Budget.bg-pc bg
+    pro : ProI prog (PushCert.zone C) (PushCert.cred C) (fpc fs) (instr-room k) → k ≡ r0
+    pro (pro-room _)   = refl
+    pro (pro-open _ _) = refl
+    go : _ → k ≡ r0
+    go (oz-out e)   = ⊥-elim (out≢ (trans (sym (trans (PushCert.z-fall C _ _ f refl (inj₁ e)) e)) zi))
+      where out≢ : z-out ≡ z-in → ⊥
+            out≢ ()
+    go (oz-pro e _) = pro (PushCert.z-pro-i C (fpc fs) _ f e)
 
 -- PAST A PROLOGUE, FALLING THROUGH what spends no credit: frames kept
 pb-on : ∀ {hv hv′ : HeapView} {prog : AbstractTrace} {fs fs′ : FlatState} {i : AbstractInstr}
@@ -475,6 +518,7 @@ private
           pro (pro-entry _ _)   ()
           pro (pro-room _)      ()
           pro (pro-lroom _ _ _) ()
+          pro (pro-open _ _)    ()
           go : InR (pb-pc pb) _ → _
           go (ir-in z)  = z
           go (ir-pro z) = ⊥-elim (pro (PushCert.z-pro-i (pb-pc pb) _ i f z) jk)
@@ -519,6 +563,7 @@ pb-room0 {prog = prog} {fs} {k} pb f = go (pb-in pb)
   where C = pb-pc pb
         pro : ProI prog (PushCert.zone C) (PushCert.cred C) (fpc fs) (instr-room k) → k ≡ r0
         pro (pro-room _) = refl
+        pro (pro-open _ _) = refl
         go : InR C (fpc fs) → k ≡ r0
         go (ir-in z)  = proj₁ (PushCert.z-in-i C (fpc fs) _ f z)
         go (ir-pro z) = pro (PushCert.z-pro-i C (fpc fs) _ f z)
@@ -533,6 +578,11 @@ pb-zroom {hv} {prog} {fs} {fs′} {k} pb f pc′ fb′ mq rq sq = go (pb-in pb)
         pro : PushCert.zone C (fpc fs) ≡ z-pro → ProI prog (PushCert.zone C) (PushCert.cred C) (fpc fs) (instr-room k)
             → PBudget hv prog fs′
         pro zp (pro-room z′) = pb-pro {hv} {hv} {prog} {fs} {fs′} pb zp z′ refl refl refl pc′ fb′ mq rq sq
+        -- (W1) a walk's prologue entered by a top call: its region opened at no credit, the frontier below the frame
+        pro zp (pro-open z′ c) =
+          pb-move (pb-started pb) C (ir-in z′)
+            (subst (λ c′ → hfront hv + slots c′ ≤ fbase fs) (sym (trans (cr-in C z′) c)) (pb-front-pro pb zp))
+            (pb-chain pb) (pb-cert pb) (pb-ff pb) pc′ fb′ mq rq sq
         go : InR C (fpc fs) → PBudget hv prog fs′
         go (ir-in z)  = pb-on {hv} {hv} {prog} {fs} {fs′} {instr-room k} pb f refl z (proj₂ (PushCert.z-in-i C (fpc fs) _ f z))
                           refl refl refl pc′ fb′ mq rq sq

@@ -83,7 +83,7 @@ open CheckK {FS} using (till-step; till-room; own-before; before-suc)
 open NeedFacts {FS} using (boundary-next; entry-le)
 open PickCert {FS} using (at-fetch)
 open NoFall {FS} using (FF; leaves?)
-open import Once.CCC.Codegen.PushZones {FS} using (PushCert; module PushCert; Zone; z-out; z-pro; inZ; proShape?; notPro; ProI; pro-entry; pro-room; pro-lroom; module Rules)
+open import Once.CCC.Codegen.PushZones {FS} using (PushCert; module PushCert; Zone; z-out; z-pro; z-in; inZ; proShape?; notPro; ProI; pro-entry; pro-room; pro-lroom; pro-open; module Rules)
 open FlatMachine {FS} using (by-call)
 open import Once.CCC.Codegen.StackDepth
   using (Depths; module Depths; Owner; o-start; o-entry; own; own-k; kind; Kind; k-call; k-clo; k-sig; k-entry
@@ -178,14 +178,29 @@ out-plain {prog} C {p} {i} o f fl ps =
 -- …a prologue's entry or check, the frame in force kept: still outside
 out-step : ∀ {prog : AbstractTrace} (C : PushCert prog) {p : ℕ} {i : AbstractInstr} {ms ms′ : List Bool}
          → OutZ C p ms → fetch prog p ≡ just i → falls-k (kind i) ≡ true → (∀ n → i ≡ instr-list (l-room n) → ⊥)
-         → ms′ ≡ ms → OutZ C (suc p) ms′
-out-step C (oz-out e) f fl nl me = oz-out (trans (PushCert.z-fall C _ _ f fl (inj₁ e)) e)
-out-step {prog} C {p} {i} {ms} {ms′} (oz-pro e bc) f fl nl me = go (PushCert.z-pro-i C p i f e) nl
+         → (PushCert.zone C (suc p) ≡ z-in → ⊥) → ms′ ≡ ms → OutZ C (suc p) ms′
+out-step C (oz-out e) f fl nl op me = oz-out (trans (PushCert.z-fall C _ _ f fl (inj₁ e)) e)
+out-step {prog} C {p} {i} {ms} {ms′} (oz-pro e bc) f fl nl op me = go (PushCert.z-pro-i C p i f e) nl
   where
     go : ∀ {i′} → ProI prog (PushCert.zone C) (PushCert.cred C) p i′ → (∀ n → i′ ≡ instr-list (l-room n) → ⊥) → OutZ C (suc p) ms′
     go (pro-entry _ z)   _   = oz-pro z (trans (cong by-call me) bc)
     go (pro-room z)      _   = oz-pro z (trans (cong by-call me) bc)
     go (pro-lroom n _ _) nl′ = ⊥-elim (nl′ n refl)
+    -- (the other tree walks W1: a walk's opening is the region's, `PushRegion.pb-open`)
+    go (pro-open z _)    _   = ⊥-elim (op z)
+
+-- (W1) an entry opens no region: past it, outside or a prologue
+entry-shut : ∀ {prog : AbstractTrace} (C : PushCert prog) {p : ℕ} {m : EntryId} {b : ℕ} {ms : List Bool}
+           → OutZ C p ms → fetch prog p ≡ just (instr-ctrl (c-entry m b)) → PushCert.zone C (suc p) ≡ z-in → ⊥
+entry-shut C (oz-out e) f zi = out≢ (trans (sym (trans (PushCert.z-fall C _ _ f refl (inj₁ e)) e)) zi)
+  where out≢ : z-out ≡ z-in → ⊥
+        out≢ ()
+entry-shut {prog} C {p} {m} {b} (oz-pro e _) f zi = go (PushCert.z-pro-i C p _ f e)
+  where
+    go : ProI prog (PushCert.zone C) (PushCert.cred C) p (instr-ctrl (c-entry m b)) → ⊥
+    go (pro-entry _ z) = pro≢ (trans (sym z) zi)
+      where pro≢ : z-pro ≡ z-in → ⊥
+            pro≢ ()
 
 -- A RECORD, not the bare inequalities: its type former is injective, so a use
 -- site's `Budget hv prog fs` fixes the view, program and state.
@@ -610,18 +625,19 @@ saved-lower {hv} {hv′} {prog} {z} (r ∷ rs) ((f , _) ∷ frs) le (o , a , ok)
 -- a check: its compares said the room for what follows it is there, per part
 -- (D491: at a view whose limit the check may have LOWERED, all else the same)
 bg-room : ∀ {hv hv′ : HeapView} {prog : AbstractTrace} {fs fs′ : FlatState} {s : State} {k : Room}
-        → Budget hv prog fs → RunLow prog fs → FlatCorr hv fs s → fetch prog (fpc fs) ≡ just (instr-room k)
+        → (bg : Budget hv prog fs) → RunLow prog fs → FlatCorr hv fs s → fetch prog (fpc fs) ≡ just (instr-room k)
         → hfront hv′ ≡ hfront hv → hstarted hv′ ≡ hstarted hv → hlim hv′ ≤ hlim hv
         → hfront hv′ + H k ≤ hlim hv′ → hlim hv′ + S k ≤ rreg s sp-reg
         → fpc fs′ ≡ suc (fpc fs) → fbase fs′ ≡ fbase fs
         → fret fs′ ≡ fret fs → saved-frames (falloc fs′) ≡ saved-frames (falloc fs)
-        → AllocState.marks (falloc fs′) ≡ AllocState.marks (falloc fs) → Budget hv′ prog fs′
-bg-room {hv} {hv′} {prog} {fs} {fs′} {s} {k} bg r corr f hf hs ll rh rs pc′ fb′ rq sq mq =
+        → AllocState.marks (falloc fs′) ≡ AllocState.marks (falloc fs)
+        → (PushCert.zone (bg-pc bg) (suc (fpc fs)) ≡ z-in → ⊥) → Budget hv′ prog fs′
+bg-room {hv} {hv′} {prog} {fs} {fs′} {s} {k} bg r corr f hf hs ll rh rs pc′ fb′ rq sq mq op =
   bg-move {hv′} {prog} {fs′} (trans hs (bg-started bg)) pc′ fb′
     (subst (λ x → hfront hv′ + H x ≤ hlim hv′) (check-need prog fs r k f) rh)
     (subst₂ (λ x y → hlim hv′ + S x ≤ y) (check-need prog fs r k f) (sp-eq corr) rs)
     (≤-trans (+-monoˡ-≤ (slots (deep prog (suc (fpc fs)))) ll) (deep-on bg f refl))
-    (bg-pc bg) (out-step (bg-pc bg) (bg-out bg) f refl (λ _ ()) mq)
+    (bg-pc bg) (out-step (bg-pc bg) (bg-out bg) f refl (λ _ ()) op mq)
     (saved-lower {hv} {hv′} {prog} {_} (fret fs′) (saved-frames (falloc fs′)) ll
        (saved-same {hv} {hv} {prog} {_} {fs} {fs′} refl rq sq (saved-le bg)))
     (bg-cert bg) (bg-ff bg)
@@ -641,7 +657,7 @@ bg-entry {hv} {hv′} {prog} {fs} {fs′} {m} {b} bg r f hf hl hs pc′ fb′ rq
        (subst (λ x → hlim hv + S x ≤ fbase fs ∸ slots b) (sym nz)
           (subst (_≤ fbase fs ∸ slots b) (sym (z0 (hlim hv))) (first≤ (hlim hv) _ dp))))
     (subst (λ l → l + slots (deep prog (suc (fpc fs))) ≤ fbase fs ∸ slots b) (sym hl) dp)
-    (bg-pc bg) (out-step (bg-pc bg) (bg-out bg) f refl (λ _ ()) mq)
+    (bg-pc bg) (out-step (bg-pc bg) (bg-out bg) f refl (λ _ ()) (entry-shut (bg-pc bg) (bg-out bg) f) mq)
     (saved-same {hv} {hv′} {prog} {_} {fs} {fs′} hl rq sq (saved-le bg)) (bg-cert bg) (bg-ff bg)
   where
     nx = low-next r (fpc fs) f refl

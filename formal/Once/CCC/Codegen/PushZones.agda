@@ -27,7 +27,7 @@ module Once.CCC.Codegen.PushZones {FS : FrameSemantics} where
 open import Once.CCC.Machine.SMCore
   using (AbstractInstr; AbstractTrace; instr-ctrl; instr-load; instr-store; instr-reg-op; instr-room; instr-list
         ; s-reg; s-word; s-addr-at; s-tag; s-const; p-at; p-rec; l-link; l-room
-        ; c-entry; c-start; c-label; c-jmp; c-branch-tag-zero; c-branch-reg; c-ret; c-pop; c-keep; c-call-top)
+        ; c-entry; c-start; c-label; c-jmp; c-branch-tag-zero; c-branch-reg; c-ret; c-pop; c-keep; c-call-top; c-push; c-push-at)
 open import Once.CCC.Machine.Flat using (module FlatMachine)
 open import Data.Bool using (Bool; true; false)
 open import Data.Empty using (⊥; ⊥-elim)
@@ -88,11 +88,18 @@ module _ (prog : AbstractTrace) (zone : ℕ → Zone) (cred : ℕ → ℕ) where
     pro-entry : ∀ e → zone (suc pc) ≡ z-pro → ProI pc (instr-ctrl (c-entry e 0))
     pro-room  : zone (suc pc) ≡ z-pro → ProI pc (instr-room r0)
     pro-lroom : ∀ n → zone (suc pc) ≡ z-in → cred (suc pc) ≤ n → ProI pc (instr-list (l-room n))
+    -- (the other tree walks W1) …or, a walk's (a function whose words are pushed each checked), its last zero check:
+    -- the region opened with no credit
+    pro-open  : zone (suc pc) ≡ z-in → cred (suc pc) ≡ 0 → ProI pc (instr-room r0)
 
   -- past it, each instruction against the credit
   InI : ℕ → AbstractInstr → Set
   InI pc (instr-ctrl (c-keep _))     = suc (cred (suc pc)) ≤ cred pc
   InI pc (instr-ctrl (c-pop _))      = cred (suc pc) ≤ suc (cred pc)
+  -- (the other tree walks W1) a checked push (`push-room`: the frontier below the stack pointer) arms its own word and
+  -- spends it: no credit past it, whether it pushed (`c-push-at`: a null word is not pushed)
+  InI pc (instr-ctrl (c-push _))     = cred (suc pc) ≡ 0
+  InI pc (instr-ctrl (c-push-at _ _)) = cred (suc pc) ≡ 0
   InI pc (instr-ctrl (c-call-top f)) = 1 ≤ cred pc × cred (suc pc) ≤ cred pc × (∀ j → find-fn prog f ≡ just j → zone j ≡ z-pro)
   InI pc (instr-ctrl (c-jmp ℓ))      = ∀ t → find-label prog ℓ ≡ just t → cred t ≤ cred pc
   InI pc (instr-ctrl (c-branch-tag-zero ℓ)) = (∀ t → find-label prog ℓ ≡ just t → cred t ≤ cred pc) × cred (suc pc) ≤ cred pc
@@ -114,6 +121,7 @@ module _ (prog : AbstractTrace) (zone : ℕ → Zone) (cred : ℕ → ℕ) where
   notPro () (pro-entry _ _)
   notPro () (pro-room _)
   notPro () (pro-lroom _ _ _)
+  notPro () (pro-open _ _)
 
   -- control keeps its zone: falling through (outside and past the prologue), jumping, and a call's return
   record ZoneRules : Set where

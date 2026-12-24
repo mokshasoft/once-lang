@@ -108,6 +108,7 @@ import Once.CCC.Machine.FnCall
 module SMC = Once.CCC.Machine.SMCore
 import Once.CCC.Codegen.PushZones
 module PZR = Once.CCC.Codegen.PushZones.Rules {FS}
+module PZ = Once.CCC.Codegen.PushZones {FS}
 open import Once.Arith.CmpOp using (cmp-word; c-eq)
 open import Once.Spec.Numerics using (TargetNum)
 import Data.Bool.Base
@@ -138,7 +139,7 @@ open CFC using (HeapView; slots)
 -- plan 0.123 A.4 step 5: THE BUDGET the room checks re-arm, carried beside the
 -- correspondence; it is where every spending instruction's room comes from.
 open import Once.Adequacy.ArchCorrectness.FlatCore.PushRegion o FS slot-size word-eq Reg roles State rreg memory xhalted heap-base
-  using (PBudget; InvOps; module InvOps; budget-ops; region-ops; pb-in-i; pb-room0; pb-zroom; pb-entry-pro; pb-front-pro; pb-pro; pb-ret; module PBudget; pb-in-z; pb-word; pb-top; pb-enter; pb-arm; pb-lroom-pro; pb-keep; pb-pop; pb-restores; pb-push-mark)
+  using (PBudget; InvOps; module InvOps; budget-ops; region-ops; pb-in-i; pb-room0; pb-zroom; pb-open; open-r0; pb-entry-pro; pb-front-pro; pb-pro; pb-ret; module PBudget; pb-in-z; pb-word; pb-top; pb-enter; pb-arm; pb-lroom-pro; pb-keep; pb-pop; pb-restores; pb-push-mark)
 open import Once.Adequacy.ArchCorrectness.FlatCore.Budget o FS slot-size word-eq Reg roles State rreg memory xhalted heap-base
   using (Budget; fbase-shift; straight-frame; straight-saved; bg-view; bg-plain; bg-str; bg-spent-str; bg-alloc; bg-ret-from
         ; bg-call; bg-room; bg-entry; bg-label; bg-ret; bg-start; floor-by; lim-sp; room-h; fresh-of; entry-room; entry-front; outZ-in
@@ -1445,17 +1446,18 @@ module Dispatch (sup : Supply) where
   -- `once_exhausted`, the concrete run ends `exhausted` there, and that is a
   -- run that RAN OUT of the flat one (`AgreeAt`'s second case): no event yet.
   room-check-step : ∀ {hv : HeapView} n → EventsIH n → ∀ (ev : RT.EvExtractor) (env : RT.ArithEnv) prog fs s k
-                  → CompiledCorr hv prog fs s → Budget hv prog fs → FlatInv ev env prog fs
+                  → CompiledCorr hv prog fs s → (bg : Budget hv prog fs) → FlatInv ev env prog fs
                   → halted (floc fs) ≡ false → fetch prog (fpc fs) ≡ just (instr-room k)
+                  → (PZ.PushCert.zone (Budget.bg-pc bg) (suc (fpc fs)) ≡ PZ.z-in → ⊥)
                   → Σ ℕ (λ M → AgreeAt (RT.run-events ev env (LocState.ev-log (floc fs)) M (compile-trace prog) s)
                         (event-of (instr-room k) fs ▹ flat-events n prog (flat-exec-instr (instr-room k) prog fs))
                         (ctrl-of (instr-room k) + flat-ctrls n prog (flat-exec-instr (instr-room k) prog fs)) M)
-  room-check-step n IH ev env prog fs s k cc bg wf h ftq with room-step prog fs s k (inv-run wf) cc (Budget.bg-started bg) (lim-sp bg (dataCorr cc)) h ftq
+  room-check-step n IH ev env prog fs s k cc bg wf h ftq op with room-step prog fs s k (inv-run wf) cc (Budget.bg-started bg) (lim-sp bg (dataCorr cc)) h ftq
   -- the compares found the room for what follows the check: the budget re-arms
   ... | inj₁ (hv′ , hf , hs , ll , c , s′ , ex , cc′ , lh , ls) =
     ccc-step-c n IH ev env prog fs s (instr-room k) c z≤n (s′ , ex , cc′)
       (λ _ → bg-room bg (inv-run wf) (dataCorr cc) ftq hf hs ll lh ls refl (straight-frame (instr-room k) fs)
-                (fret-straight (instr-room k) fs) (straight-saved (instr-room k) fs) refl)
+                (fret-straight (instr-room k) fs) (straight-saved (instr-room k) fs) refl op)
       wf ftq h refl tt tt h
   ... | inj₂ (c , s' , ex , hs' , ft') =
     c + 1 , subst (λ o → AgreeAt o (flat-events n prog (flat-exec-instr (instr-room k) prog fs))
@@ -1590,6 +1592,16 @@ module Dispatch (sup : Supply) where
   shared-step O {hv} n IH ev env prog fs s _ (sh-jmp m) cc bg wf h ftq fl = cjmp-step O n IH ev env prog fs s m cc bg wf h ftq
   shared-step O {hv} n IH ev env prog fs s _ (sh-btag m) cc bg wf h ftq fl = tag-branch-step O n IH ev env prog fs s m cc bg wf h ftq
   shared-step O {hv} n IH ev env prog fs s _ (sh-breg r z m) cc bg wf h ftq fl = reg-branch-step O n IH ev env prog fs s r z m cc bg wf h ftq fl
+
+  -- ★ OWED (the other tree walks W1; W2–W4 discharge it): a walk's checked push (`c-push`, `c-push-at`: `push-room`
+  -- then the push) in its region, at the region's invariant
+  module CheckedPushOwed where
+    postulate
+      cpush : ∀ {hv : HeapView} n → InvIH PBudget n → ∀ (ev : RT.EvExtractor) (env : RT.ArithEnv) prog fs s i
+            → CompiledCorr hv prog fs s → PBudget hv prog fs → FlatInv ev env prog fs → halted (floc fs) ≡ false
+            → fetch prog (fpc fs) ≡ just i
+            → Σ ℕ (λ M → AgreeAt (RT.run-events ev env (LocState.ev-log (floc fs)) M (compile-trace prog) s)
+                  (event-of i fs ▹ flat-events n prog (flat-exec-instr i prog fs)) (ctrl-of i + flat-ctrls n prog (flat-exec-instr i prog fs)) M)
 
   mutual
     events-agree : ∀ {hv : HeapView} N (ev : RT.EvExtractor) (env : RT.ArithEnv)
@@ -1857,8 +1869,10 @@ module Dispatch (sup : Supply) where
     region-fetch n ev env prog fs s (instr-ctrl (c-call-fn g)) cc pb wf h ftq fl = ⊥-elim (not-plain (pb-in-i pb ftq refl))
     region-fetch n ev env prog fs s (instr-ctrl (c-start b r)) cc pb wf h ftq fl = ⊥-elim (not-plain (pb-in-i pb ftq refl))
     region-fetch n ev env prog fs s (instr-ctrl c-leave) cc pb wf h ftq fl = ⊥-elim (not-plain (pb-in-i pb ftq refl))
-    region-fetch n ev env prog fs s (instr-ctrl (c-push r)) cc pb wf h ftq fl = ⊥-elim (not-plain (pb-in-i pb ftq refl))
-    region-fetch n ev env prog fs s (instr-ctrl (c-push-at r k)) cc pb wf h ftq fl = ⊥-elim (not-plain (pb-in-i pb ftq refl))
+    -- ★ OWED (the other tree walks W1, discharged by W2–W4): a walk's checked push in its region (`push-room` then the
+    -- push; `PushRegion`'s step from the check, the arch's block step of `push-room ++ push`)
+    region-fetch n ev env prog fs s (instr-ctrl (c-push r)) cc pb wf h ftq fl = CheckedPushOwed.cpush n (region-agree n) ev env prog fs s _ cc pb wf h ftq
+    region-fetch n ev env prog fs s (instr-ctrl (c-push-at r k)) cc pb wf h ftq fl = CheckedPushOwed.cpush n (region-agree n) ev env prog fs s _ cc pb wf h ftq
 
     -- Per-instruction dispatch (with-free constructor matching on `i`). c-label is a
     -- CCC step (event-of []; flat-exec-instr leaves `floc` unchanged so halted-post =
@@ -2001,8 +2015,27 @@ module Dispatch (sup : Supply) where
     events-running-fetch {hv} n ev env prog fs s (instr-load (s-word (p-at r′ k)) r) cc bg wf h ftq fl = shared-step budget-ops n (events-agree n) ev env prog fs s _ (sh-at r′ k r) cc bg wf h ftq fl
     events-running-fetch {hv} n ev env prog fs s (instr-store r (p-at r′ k)) cc bg wf h ftq fl = shared-step budget-ops n (events-agree n) ev env prog fs s _ (sh-st r r′ k) cc bg wf h ftq fl
     events-running-fetch {hv} n ev env prog fs s (instr-load (s-addr-at r′ k) r) cc bg wf h ftq fl = shared-step budget-ops n (events-agree n) ev env prog fs s _ (sh-addr r′ k r) cc bg wf h ftq fl
+    -- (the other tree walks W1) a walk's last zero check opens its region (`PushRegion.pb-open`): no code (the arch's
+    -- `zroom-step`), the region's engine on; every other check the main budget's
     events-running-fetch {hv} n ev env prog fs s (instr-room k) cc bg wf h ftq fl =
-      room-check-step n (events-agree n) ev env prog fs s k cc bg wf h ftq
+      opening (PZ.PushCert.zone (Budget.bg-pc bg) (suc (fpc fs))) refl
+      where
+        Ev : Set
+        Ev = Σ ℕ (λ M → AgreeAt (RT.run-events ev env (LocState.ev-log (floc fs)) M (compile-trace prog) s)
+               (event-of (instr-room k) fs ▹ flat-events n prog (flat-exec-instr (instr-room k) prog fs))
+               (ctrl-of (instr-room k) + flat-ctrls n prog (flat-exec-instr (instr-room k) prog fs)) M)
+        opened : k ≡ r0 → PZ.PushCert.zone (Budget.bg-pc bg) (suc (fpc fs)) ≡ PZ.z-in → fetch prog (fpc fs) ≡ just (instr-room k) → Ev
+        opened refl zi f = ccc-step-c n (region-agree n) ev env prog fs s (instr-room r0) (proj₁ z) z≤n (proj₂ z)
+                             (λ _ → pb-open bg f zi refl (straight-frame (instr-room r0) fs) refl
+                                      (fret-straight (instr-room r0) fs) (straight-saved (instr-room r0) fs))
+                             wf f h refl tt tt h
+          where z = zroom-step prog fs s cc f
+        shut : ∀ {z} → PZ.PushCert.zone (Budget.bg-pc bg) (suc (fpc fs)) ≡ z → (z ≡ PZ.z-in → ⊥) → PZ.PushCert.zone (Budget.bg-pc bg) (suc (fpc fs)) ≡ PZ.z-in → ⊥
+        shut e ne zi = ne (trans (sym e) zi)
+        opening : ∀ z → PZ.PushCert.zone (Budget.bg-pc bg) (suc (fpc fs)) ≡ z → Ev
+        opening PZ.z-in  e = opened (open-r0 bg ftq e) e ftq
+        opening PZ.z-out e = room-check-step n (events-agree n) ev env prog fs s k cc bg wf h ftq (shut e λ ())
+        opening PZ.z-pro e = room-check-step n (events-agree n) ev env prog fs s k cc bg wf h ftq (shut e λ ())
     events-running-fetch {hv} n ev env prog fs s (instr-load (s-const fits-int v) r) cc bg wf h ftq fl = shared-step budget-ops n (events-agree n) ev env prog fs s _ (sh-int v r) cc bg wf h ftq fl
     events-running-fetch {hv} n ev env prog fs s (instr-load (s-const fits-float v) r) cc bg wf h ftq fl = shared-step budget-ops n (events-agree n) ev env prog fs s _ (sh-flt v r) cc bg wf h ftq fl
     -- plan 0.61: a stack POINTER now has an address, so lea-slot routes.

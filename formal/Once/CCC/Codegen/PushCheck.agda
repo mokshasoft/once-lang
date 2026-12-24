@@ -31,7 +31,7 @@ open import Once.CCC.Machine.SMCore
         ; c-push; c-pop; c-push-at; c-keep; c-call-top)
 open import Once.CCC.Machine.Flat using (module FlatMachine)
 open import Once.CCC.Label using (LabelId; _≡ᵇᴵ_)
-open import Data.Bool using (Bool; true; false; _∧_; not; if_then_else_; T)
+open import Data.Bool using (Bool; true; false; _∧_; _∨_; not; if_then_else_; T)
 open import Data.Unit using (tt)
 open import Data.Empty using (⊥)
 open import Data.Product using (_×_; _,_)
@@ -39,13 +39,13 @@ open import Data.Sum using (_⊎_; inj₁; inj₂)
 open import Data.Maybe using (Maybe; just; nothing)
 open import Data.List using (List; []; _∷_)
 open import Data.Nat using (ℕ; zero; suc; _≤_; _≤ᵇ_; _⊔_; _∸_; _+_)
-open import Data.Nat.Properties using (≤ᵇ⇒≤; +-identityʳ; +-suc)
+open import Data.Nat.Properties using (≤ᵇ⇒≤; +-identityʳ; +-suc; n≤0⇒n≡0)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong; subst)
 open import Once.CCC.Codegen.StackDepth
   using (Kind; kind; falls-k; jumps-k; k-call; k-clo; k-sig; k-entry; k-label; k-jump; k-branch; k-ret; k-start
         ; k-none; k-top)
 open import Once.CCC.Codegen.PushZones {FS}
-  using (Zone; z-out; z-pro; z-in; inPlain; pushOnly; ProI; pro-entry; pro-room; pro-lroom; InI; OutI; ZoneRules
+  using (Zone; z-out; z-pro; z-in; inPlain; pushOnly; ProI; pro-entry; pro-room; pro-lroom; pro-open; InI; OutI; ZoneRules
         ; PushCert)
 open FlatMachine {FS} using (fetch; find-label; find-fn)
 import Data.Nat.Show
@@ -133,25 +133,47 @@ proAhead (instr-list (l-room _) ∷ _)        = true
 {-# CATCHALL #-}
 proAhead _                                  = false
 
+-- (the other tree walks W1) …or a walk's: a zero check, and a checked push before the next entry
+pushesOn : List AbstractInstr → Bool
+pushesOn []                                = false
+pushesOn (instr-ctrl (c-entry _ _) ∷ _)    = false
+pushesOn (instr-ctrl (c-push _) ∷ _)       = true
+pushesOn (instr-ctrl (c-push-at _ _) ∷ _)  = true
+{-# CATCHALL #-}
+pushesOn (_ ∷ is)                          = pushesOn is
+
+walkAhead : List AbstractInstr → Bool
+walkAhead (instr-room (room zero zero) ∷ is) = pushesOn is
+{-# CATCHALL #-}
+walkAhead _                                  = false
+
+-- …a walk's region opens past its last zero check (no `l-room` follows)
+opens : List AbstractInstr → Bool
+opens (instr-room (room zero zero) ∷ _) = false
+opens (instr-list (l-room _) ∷ _)       = false
+{-# CATCHALL #-}
+opens _                                 = true
+
 -- the zone of an instruction, given the zone falling into it (an entry starts its own)
 zoneHere : Zone → AbstractInstr → List AbstractInstr → Zone
-zoneHere _ (instr-ctrl (c-entry _ zero))    is = if proAhead is then z-pro else z-out
+zoneHere _ (instr-ctrl (c-entry _ zero))    is = if proAhead is ∨ walkAhead is then z-pro else z-out
 zoneHere _ (instr-ctrl (c-entry _ (suc _))) _  = z-out
 {-# CATCHALL #-}
 zoneHere z _                                _  = z
 
--- …and the zone it hands on (a prologue's `l-room` opens the region)
-zoneNext : Zone → AbstractInstr → Zone
-zoneNext z-pro (instr-list (l-room _)) = z-in
+-- …and the zone it hands on (a prologue's `l-room` opens the region; a walk's last zero check, W1)
+zoneNext : Zone → AbstractInstr → List AbstractInstr → Zone
+zoneNext z-pro (instr-list (l-room _))       _  = z-in
+zoneNext z-pro (instr-room (room zero zero)) is = if opens is then z-in else z-pro
 {-# CATCHALL #-}
-zoneNext z     _                       = z
+zoneNext z     _                             _  = z
 
 zones : Zone → List AbstractInstr → List Zone
 zones _ []       = []
 zones z (i ∷ is) = zs (zoneHere z i is) i is
   where
     zs : Zone → AbstractInstr → List AbstractInstr → List Zone
-    zs h i′ is′ = h ∷ zones (zoneNext h i′) is′
+    zs h i′ is′ = h ∷ zones (zoneNext h i′ is′) is′
 
 -- the credit, backward: the labels seen (later in the image) with their credit
 Lbls : Set
@@ -164,6 +186,8 @@ look ((m , c) ∷ L) ℓ = if m ≡ᵇᴵ ℓ then c else look L ℓ
 credStep : Lbls → ℕ → AbstractInstr → ℕ
 credStep L n (instr-ctrl (c-keep _))                = suc n
 credStep L n (instr-ctrl (c-pop _))                 = n ∸ 1
+credStep L n (instr-ctrl (c-push _))                = 0
+credStep L n (instr-ctrl (c-push-at _ _))           = 0
 credStep L n (instr-ctrl (c-call-top _))            = 1 ⊔ n
 credStep L n (instr-ctrl (c-jmp ℓ))                 = look L ℓ
 credStep L n (instr-ctrl (c-branch-tag-zero ℓ))     = look L ℓ ⊔ n
@@ -248,7 +272,7 @@ module At (prog : AbstractTrace) where
   -- a prologue's instructions
   proI : ℕ → AbstractInstr → Bool
   proI pc (instr-ctrl (c-entry _ zero))    = Z (suc pc) ==Z z-pro
-  proI pc (instr-room (room zero zero))    = Z (suc pc) ==Z z-pro
+  proI pc (instr-room (room zero zero))    = (Z (suc pc) ==Z z-pro) ∨ ((Z (suc pc) ==Z z-in) ∧ (C (suc pc) ≤ᵇ 0))
   proI pc (instr-list (l-room n))          = (Z (suc pc) ==Z z-in) ∧ (C (suc pc) ≤ᵇ n)
   {-# CATCHALL #-}
   proI pc _                                = false
@@ -263,6 +287,8 @@ module At (prog : AbstractTrace) where
   inI : ℕ → AbstractInstr → Bool
   inI pc (instr-ctrl (c-keep _))             = suc (C (suc pc)) ≤ᵇ C pc
   inI pc (instr-ctrl (c-pop _))              = C (suc pc) ≤ᵇ suc (C pc)
+  inI pc (instr-ctrl (c-push _))             = C (suc pc) ≤ᵇ 0
+  inI pc (instr-ctrl (c-push-at _ _))        = C (suc pc) ≤ᵇ 0
   inI pc (instr-ctrl (c-call-top f))         = (1 ≤ᵇ C pc) ∧ (keepsC pc ∧ jt (find-fn prog f) z-pro)
   inI pc (instr-ctrl (c-jmp ℓ))              = cl (find-label prog ℓ) (C pc)
   inI pc (instr-ctrl (c-branch-tag-zero ℓ))  = cl (find-label prog ℓ) (C pc) ∧ keepsC pc
@@ -296,7 +322,12 @@ module At (prog : AbstractTrace) where
 
   proS : ∀ pc i → proI pc i ≡ true → ProI prog Z C pc i
   proS pc (instr-ctrl (c-entry e zero)) h = pro-entry e (==Z-ok _ _ h)
-  proS pc (instr-room (room zero zero)) h = pro-room (==Z-ok _ _ h)
+  proS pc (instr-room (room zero zero)) h = or (Z (suc pc) ==Z z-pro) refl
+    where
+      or : ∀ b → (Z (suc pc) ==Z z-pro) ≡ b → ProI prog Z C pc (instr-room (room zero zero))
+      or true  e = pro-room (==Z-ok _ _ e)
+      or false e = pro-open (==Z-ok _ _ (∧₁ h′)) (n≤0⇒n≡0 (leb (∧₂ {Z (suc pc) ==Z z-in} h′)))
+        where h′ = trans (sym (cong (_∨ ((Z (suc pc) ==Z z-in) ∧ (C (suc pc) ≤ᵇ 0))) e)) h
   proS pc (instr-list (l-room n))       h = pro-lroom n (==Z-ok _ _ (∧₁ h)) (leb (∧₂ {Z (suc pc) ==Z z-in} h))
   proS pc (instr-ctrl (c-entry _ (suc _)))     ()
   proS pc (instr-room (room (suc _) _))        ()
@@ -357,8 +388,8 @@ module At (prog : AbstractTrace) where
   inS pc (instr-ctrl (c-call-fn g))      h = plain pc (instr-ctrl (c-call-fn g)) h
   inS pc (instr-ctrl (c-start b r))      h = plain pc (instr-ctrl (c-start b r)) h
   inS pc (instr-ctrl c-leave)            h = plain pc (instr-ctrl c-leave) h
-  inS pc (instr-ctrl (c-push r))         h = plain pc (instr-ctrl (c-push r)) h
-  inS pc (instr-ctrl (c-push-at r n))    h = plain pc (instr-ctrl (c-push-at r n)) h
+  inS pc (instr-ctrl (c-push r))         h = n≤0⇒n≡0 (leb h)
+  inS pc (instr-ctrl (c-push-at r n))    h = n≤0⇒n≡0 (leb h)
   inS pc (instr-list l)                  h = plain pc (instr-list l) h
   inS pc (instr-load s r)                h = plain pc (instr-load s r) h
   inS pc (instr-store r p)               h = plain pc (instr-store r p) h
