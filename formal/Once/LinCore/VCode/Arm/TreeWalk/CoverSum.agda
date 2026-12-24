@@ -13,9 +13,9 @@
 
 open import Data.Nat using (ℕ; zero; suc; _+_; _≡ᵇ_; _<ᵇ_)
 import Data.Nat
-open import Data.List using (List; []; _∷_; _++_; length; filterᵇ)
+open import Data.List using (List; []; _∷_; _++_; length; filterᵇ; upTo)
 import Data.List.Properties
-open import Data.Maybe.Base using (Maybe; just; nothing; _>>=_; map)
+open import Data.Maybe.Base using (Maybe; just; nothing; _>>=_; map; is-just; is-nothing)
 open import Data.Maybe using (_<∣>_)
 open import Data.Product.Base using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.Bool.Base using (Bool; true; false; if_then_else_; _∧_)
@@ -29,15 +29,20 @@ open import Once.LinCore.Core.FlatTypes using (Base; int)
 
 module Once.LinCore.VCode.Arm.TreeWalk.CoverSum (fmt : TargetNum) (ans : FFIAnswers) (bw : Base → ℕ) where
 
-open import Once.LinCore.Core.Syntax fmt using (Defs; Tm; LF; LF∙; μt; Bt; Kone; Idf; Kb; _⊕f_; _⊗f_; Sig)
+open import Once.LinCore.Core.Syntax fmt using (Defs; Tm; LF; LF∙; μt; Bt; Kone; Idf; Kb; _⊕f_; _⊗f_; Sig; _⊗t_; shapeF; lentOn)
 open import Once.LinCore.CoreOpt.Recognise.Tree fmt using (TreeFold; tsum; treeFold?; sumOf; layIn; kidsOf; flatL; layerOf; addends; isKid)
 import Once.LinCore.CoreOpt.Recognise.Tree
 open import Once.LinCore.CoreOpt.Normalise fmt using (SV; normal; envOf; sv-unit; sv-inl; sv-inr; sv-var)
-open import Once.LinCore.Image.Universe fmt bw using (Univ; module Univ; cty)
+open import Once.LinCore.Image.Universe fmt bw using (Univ; module Univ; cty; module In)
 open import Once.LinCore.Core.Values fmt bw using (wsz)
 open import Once.LinCore.VCode.Syntax fmt using (VFun; VIns; VCode; vlit; _⨾_)
 open import Once.LinCore.Lower fmt bw using (nameOf)
-open import Once.LinCore.VCode.Compile.Lower fmt bw using (module Lowering; treeOf; cellW; muLay; st)
+open import Once.LinCore.VCode.Compile.Lower fmt bw using (module Lowering; treeOf; cellW; muLay; st; walkOn; genOf; verdictOf; recGate)
+open import Once.LinCore.CoreOpt.Recognise.Verdict fmt using (general; forward-monoid; store-map)
+open import Once.LinCore.CoreOpt.Recognise.Recursion fmt using (recursion?)
+open import Once.LinCore.CoreOpt.Recognise.ListWrite fmt using (listWrite?)
+open import Once.LinCore.Image.Machine fmt bw using (kbfold; blockᴵ)
+open import Once.SourcePath using (SrcPath)
 open import Once.LinCore.VCode.Arm.Recursion.CoreRun fmt ans bw using (Flat; f-id; f-one; f-b; f-pair)
 open import Once.CCC.Label using (e-fn)
 open import Data.List.Membership.Propositional using (_∈_)
@@ -50,12 +55,12 @@ flat-flatL f-b            = refl
 flat-flatL (f-pair fa fb) = cong₂ _∧_ (flat-flatL fa) (flat-flatL fb)
 
 -- ★ where the reader's sum reads the normal forms, the walk reader reads it
-tf-sum : ∀ {Γ E G} {ds : Defs Γ} {alg : Tm Γ E (LF∙ (Kone ⊕f G) (Bt int)) (Bt int)} (fG : Flat G) (kids : (1 <ᵇ length (kidsOf G 0)) ≡ true)
+tf-sum : ∀ {Γ E X G} {ds : Defs Γ} {alg : Tm Γ E X (Bt int)} (fG : Flat G) (kids : (1 <ᵇ length (kidsOf G 0)) ≡ true)
            {z c : SV} {t : TreeFold}
        → normal ds alg (envOf E) (sv-inl sv-unit) ≡ just z → normal ds alg (envOf E) (sv-inr (proj₁ (layIn G 0))) ≡ just c
        → sumOf (kidsOf G 0) (proj₂ (layIn G 0)) z c ≡ just t
        → treeFold? ds (Kone ⊕f G) alg ≡ just t
-tf-sum {E = E} {G} {ds} {alg} fG kids {z} {c} {t} nilS nodeT se =
+tf-sum {E = E} {G = G} {ds} {alg} fG kids {z} {c} {t} nilS nodeT se =
   trans (cong (λ b → (if b then just G else nothing) >>= λ G′ → READ G′) (cong₂ _∧_ (flat-flatL fG) kids))
    (trans (cong (λ m → m >>= λ z′ → normal ds alg (envOf E) (sv-inr (proj₁ (layIn G 0))) >>= λ c′ → WALK z′ c′) nilS)
     (trans (cong (λ m → m >>= λ c′ → WALK z c′) nodeT)
@@ -83,7 +88,9 @@ wCT : LF → ℕ
 wCT G = cellW (muLay (Kone ⊕f G)) (wsz (LF∙ (Kone ⊕f G) (μt (Kone ⊕f G))))
 
 module CS (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S) ∈ Univ.cts U) where
-  open Lowering U ncty using (module TreeSumCode; module TreeNames; mkFun; treeFoldLoop; asIs)
+  open Lowering U ncty using (module TreeSumCode; module TreeNames; mkFun; treeFoldLoop; asIs; named; blockFun; lentArmOr; recWrap; recForm-off;
+                              listOr; lowBlock; lentWalkArm?; lentListArm?)
+  open In U using (CIn)
 
   -- ★ the walk function of a tree sum at block `j`: the terms' code `tc`, its first free name `fr′`
   sumF : Bool → ℕ → ℕ → ℕ → List ℕ → Sig → ℕ → List ℕ → VCode ℕ → ℕ → VFun ℕ
@@ -91,8 +98,9 @@ module CS (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S
     mkFun (e-fn (nameOf j)) ps (vlit {b = int} (TreeNames.acc x) (+ zero) ⨾ TreeSumCode.D.entryC own x wC p qs s ,
                                 st fr′ (TreeSumCode.D.blocks own x wC p qs s asIs tc))
 
-  -- ★ THE CODE'S FACTS OF A TREE SUM: owned (`own`) or lent, its node's words from `x` on
-  record CovT {Γ′} (ds′ : Defs Γ′) {E G} (alg : Tm Γ′ E (LF∙ (Kone ⊕f G) (Bt int)) (Bt int)) (own : Bool) : Set where
+  -- ★ THE CODE'S FACTS OF A TREE SUM: owned (`own`) or lent, at an algebra over any input (the owned fold's layer, the
+  -- lent one's shape beside the tree), its names from `x` on
+  record CovT {Γ′} (ds′ : Defs Γ′) {E X} (G : LF) (alg : Tm Γ′ E X (Bt int)) (x : ℕ) (own : Bool) : Set where
     field
       fG     : Flat G
       kids   : (1 <ᵇ length (kidsOf G 0)) ≡ true
@@ -110,21 +118,56 @@ module CS (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S
       tc     : VCode ℕ
       fr′    : ℕ
       kidV   : kidIdx (kidAdds (kidsOf G 0) c) ≡ just (kidsOf G 0)
-      tcE    : TreeSumCode.terms own (wsz E) (wCT G) p qs s es (TreeNames.flds (wsz E) + wCT G) (λ _ → TreeSumCode.D.nextC own (wsz E) (wCT G) p qs s)
+      tcE    : TreeSumCode.terms own x (wCT G) p qs s es (TreeNames.flds x + wCT G) (λ _ → TreeSumCode.D.nextC own x (wCT G) p qs s)
                ≡ just (tc , fr′)
 
   -- ★★ the key's walk is the tree sum's function, at the block's index
-  loop-sum : ∀ {Γ′} {ds′ : Defs Γ′} {E G} {alg : Tm Γ′ E (LF∙ (Kone ⊕f G) (Bt int)) (Bt int)} {own} (C : CovT ds′ alg own) j ps
-           → treeFoldLoop own j (wsz E) ps (Kone ⊕f G) (treeFold? ds′ (Kone ⊕f G) alg)
-             ≡ just (sumF own (wsz E) (wCT G) (CovT.p C) (CovT.qs C) (CovT.s C) j ps (CovT.tc C) (CovT.fr′ C))
-  loop-sum {ds′ = ds′} {E} {G} {alg} {own} C j ps =
-    trans (cong (λ m → Lowering.treeWalk U ncty own j (wsz E) ps (wCT G) (treeOf (Kone ⊕f G)) (Lowering.wordsEach U ncty (Kone ⊕f G) m))
-                (tf-sum {E = E} {G} {ds′} {alg} fG kids nilS nodeT sumE))
-     (trans (cong (λ b → Lowering.treeWalk U ncty own j (wsz E) ps (wCT G) (treeOf (Kone ⊕f G)) (if b then just (tsum s es) else nothing)) wE)
-      (trans (cong (λ t → Lowering.treeWalk U ncty own j (wsz E) ps (wCT G) t (just (tsum s es))) tO)
-             (cong (map (λ q → mkFun (e-fn (nameOf j)) ps (vlit {b = int} (TreeNames.acc (wsz E)) (+ zero) ⨾ TreeSumCode.D.entryC own (wsz E) (wCT G) p qs s ,
-                                                            st (proj₂ q) (TreeSumCode.D.blocks own (wsz E) (wCT G) p qs s asIs (proj₁ q))))) tcE)))
+  loop-sum : ∀ {Γ′} {ds′ : Defs Γ′} {E X G} {alg : Tm Γ′ E X (Bt int)} {x own} (C : CovT ds′ G alg x own) j ps
+           → treeFoldLoop own j x ps (Kone ⊕f G) (treeFold? ds′ (Kone ⊕f G) alg)
+             ≡ just (sumF own x (wCT G) (CovT.p C) (CovT.qs C) (CovT.s C) j ps (CovT.tc C) (CovT.fr′ C))
+  loop-sum {ds′ = ds′} {E} {X} {G} {alg} {x} {own} C j ps =
+    trans (cong (λ m → Lowering.treeWalk U ncty own j x ps (wCT G) (treeOf (Kone ⊕f G)) (Lowering.wordsEach U ncty (Kone ⊕f G) m))
+                (tf-sum {E = E} {X} {G} {ds′} {alg} fG kids nilS nodeT sumE))
+     (trans (cong (λ b → Lowering.treeWalk U ncty own j x ps (wCT G) (treeOf (Kone ⊕f G)) (if b then just (tsum s es) else nothing)) wE)
+      (trans (cong (λ t → Lowering.treeWalk U ncty own j x ps (wCT G) t (just (tsum s es))) tO)
+             (cong (map (λ q → mkFun (e-fn (nameOf j)) ps (vlit {b = int} (TreeNames.acc x) (+ zero) ⨾ TreeSumCode.D.entryC own x (wCT G) p qs s ,
+                                                            st (proj₂ q) (TreeSumCode.D.blocks own x (wCT G) p qs s asIs (proj₁ q))))) tcE)))
     where open CovT C
+
+  private
+    ∧-l : ∀ a {b} → a ∧ b ≡ true → a ≡ true
+    ∧-l true  _ = refl
+    ∧-l false ()
+
+  -- ★★ (the other tree walks W6) a covered lent walk's block: the tree sum's function, lent (`Lowering.lentArmOr`'s
+  -- `general` case: no recursion's form, the lent walk's arm, `lentWalkArm?`, rebuilt under the block's name, the same)
+  block-walkB : ∀ j {Γ′} {ds′ : Defs Γ′} {E G} {pa : SrcPath} {p : lentOn ≡ true}
+                  {alg : Tm Γ′ (LF∙ (Kone ⊕f G) (μt (Kone ⊕f G)) ⊗t E) (LF∙ (shapeF (Kone ⊕f G)) (Bt int)) (Bt int)}
+                  (ev : CIn (blockᴵ (kbfold {at = pa} ds′ (Kone ⊕f G) p alg))) (C : CovT ds′ G alg (wsz E) false)
+              → walkOn (kbfold {at = pa} ds′ (Kone ⊕f G) p alg) ≡ true
+              → blockFun j (kbfold {at = pa} ds′ (Kone ⊕f G) p alg) ev
+                ≡ sumF false (wsz E) (wCT G) (CovT.p C) (CovT.qs C) (CovT.s C) j (wsz E ∷ upTo (wsz E)) (CovT.tc C) (CovT.fr′ C)
+  block-walkB j {ds′ = ds′} {E} {G} {pa} {p} {alg} ev C w = go (verdictOf κ) refl (∧-l (genOf (verdictOf κ)) w)
+    where
+      κ = kbfold {at = pa} ds′ (Kone ⊕f G) p alg
+      ps = wsz E ∷ upTo (wsz E)
+      F′ = sumF false (wsz E) (wCT G) (CovT.p C) (CovT.qs C) (CovT.s C) j ps (CovT.tc C) (CovT.fr′ C)
+      TF : treeFold? ds′ (Kone ⊕f G) alg ≡ just (tsum (CovT.s C) (CovT.es C))
+      TF = tf-sum {E = LF∙ (Kone ⊕f G) (μt (Kone ⊕f G)) ⊗t E} {G = G} {ds = ds′} {alg = alg} (CovT.fG C) (CovT.kids C) (CovT.nilS C) (CovT.nodeT C) (CovT.sumE C)
+      shut : recGate ds′ (Kone ⊕f G) alg ≡ false
+      shut = cong (λ t → is-nothing t ∧ (is-nothing (listWrite? ds′ (Kone ⊕f G) alg) ∧ is-just (recursion? ds′ (Kone ⊕f G) alg))) TF
+      WA : lentWalkArm? ds′ j (Kone ⊕f G) alg ≡ just F′
+      WA = trans (cong (λ b → if b then map (named j) (treeFoldLoop false j (wsz E) ps (Kone ⊕f G) (treeFold? ds′ (Kone ⊕f G) alg)) else nothing)
+                       (cong is-just TF))
+                 (cong (map (named j)) (loop-sum C j ps))
+      go : ∀ m → verdictOf κ ≡ m → genOf m ≡ true → lentArmOr ds′ j (Kone ⊕f G) {pa = pa} p alg ev (verdictOf κ) ≡ F′
+      go (just (general r)) q _ =
+        trans (cong (lentArmOr ds′ j (Kone ⊕f G) {pa = pa} p alg ev) q)
+              (cong₂ (λ m g → recWrap j m (listOr j g (listOr j (lentListArm? ds′ j (Kone ⊕f G) alg) (lowBlock j κ ev))))
+                     (recForm-off false j (wsz E) ps ds′ (Kone ⊕f G) (Bt int) alg shut) WA)
+      go (just (forward-monoid r)) q ()
+      go (just (store-map r))      q ()
+      go nothing                   q ()
 
   private
     got : ∀ {A : Set} (m : Maybe A) → Maybe (Σ A λ x → m ≡ just x)
@@ -148,9 +191,9 @@ module CS (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S
         dec (no _)  = nothing
 
   -- ★ the facts, decided (the layer's flatness and kids the recursion reader's)
-  covT? : ∀ {Γ′} (ds′ : Defs Γ′) {E G} (alg : Tm Γ′ E (LF∙ (Kone ⊕f G) (Bt int)) (Bt int)) (own : Bool)
-        → Flat G → (1 <ᵇ length (kidsOf G 0)) ≡ true → Maybe (CovT ds′ alg own)
-  covT? ds′ {E} {G} alg own fG kids =
+  covT? : ∀ {Γ′} (ds′ : Defs Γ′) {E X} (G : LF) (alg : Tm Γ′ E X (Bt int)) (x : ℕ) (own : Bool)
+        → Flat G → (1 <ᵇ length (kidsOf G 0)) ≡ true → Maybe (CovT ds′ G alg x own)
+  covT? ds′ {E} G alg x own fG kids =
     got (normal ds′ alg (envOf E) (sv-inl sv-unit)) >>= λ Z →
     got (normal ds′ alg (envOf E) (sv-inr (proj₁ (layIn G 0)))) >>= λ Cn →
     sumV (sumOf (kidsOf G 0) (proj₂ (layIn G 0)) (proj₁ Z) (proj₁ Cn)) >>= λ S →
@@ -159,8 +202,8 @@ module CS (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S
     got (treeOf (Kone ⊕f G)) >>= λ T →
     eqL (proj₁ (proj₁ T) ∷ proj₂ (proj₁ T)) (kidsOf G 0) >>= λ K →
     isT (proj₂ (layIn G 0) ≡ᵇ wCT G) >>= λ Wd →
-    got (TreeSumCode.terms own (wsz E) (wCT G) (proj₁ (proj₁ T)) (proj₂ (proj₁ T)) (proj₁ S) (proj₁ (proj₂ S))
-           (TreeNames.flds (wsz E) + wCT G) (λ _ → TreeSumCode.D.nextC own (wsz E) (wCT G) (proj₁ (proj₁ T)) (proj₂ (proj₁ T)) (proj₁ S))) >>= λ TC →
+    got (TreeSumCode.terms own x (wCT G) (proj₁ (proj₁ T)) (proj₂ (proj₁ T)) (proj₁ S) (proj₁ (proj₂ S))
+           (TreeNames.flds x + wCT G) (λ _ → TreeSumCode.D.nextC own x (wCT G) (proj₁ (proj₁ T)) (proj₂ (proj₁ T)) (proj₁ S))) >>= λ TC →
     just (record { fG = fG ; kids = kids ; z = proj₁ Z ; c = proj₁ Cn ; nilS = proj₂ Z ; nodeT = proj₂ Cn
                  ; s = proj₁ S ; es = proj₁ (proj₂ S) ; sumE = proj₂ (proj₂ S)
                  ; p = proj₁ (proj₁ T) ; qs = proj₂ (proj₁ T) ; tO = proj₂ T ; kE = K ; wE = Wd
