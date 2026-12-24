@@ -22,10 +22,11 @@ open import Data.List.Relation.Unary.Any using (here; there)
 import Data.List.Membership.Propositional.Properties
 import Data.Nat.Properties
 import Data.List.Properties
+import Once.LinCore.VCode.Arm.TreeWalk.Fields
 import Data.Nat
 import Data.Empty
 import Data.Product.Base
-open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; cong; sym; trans)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; cong; sym; trans; subst)
 open import Once.Spec.Numerics using (TargetNum)
 open import Once.IR.Semantics.Trace using (FFIAnswers)
 open import Once.LinCore.Core.FlatTypes using (Base)
@@ -76,6 +77,21 @@ private
   ≡ᵇ-refl : ∀ k → Data.Nat._≡ᵇ_ k k ≡ true
   ≡ᵇ-refl zero    = refl
   ≡ᵇ-refl (suc k) = ≡ᵇ-refl k
+
+  has-++ˡ′ : ∀ (xs ys : List ℕ) k → has xs k ≡ true → has (xs ++ ys) k ≡ true
+  has-++ˡ′ (x ∷ xs) ys k h = by (Data.Nat._≡ᵇ_ k x) h
+    where
+      by : ∀ b → b ∨ has xs k ≡ true → b ∨ has (xs ++ ys) k ≡ true
+      by true  _ = refl
+      by false h′ = has-++ˡ′ xs ys k h′
+
+  has-++ʳ′ : ∀ (xs ys : List ℕ) k → has ys k ≡ true → has (xs ++ ys) k ≡ true
+  has-++ʳ′ []       ys k h = h
+  has-++ʳ′ (x ∷ xs) ys k h = by (Data.Nat._≡ᵇ_ k x)
+    where
+      by : ∀ b → b ∨ has (xs ++ ys) k ≡ true
+      by true  = refl
+      by false = has-++ʳ′ xs ys k h
 
 -- ★ a layer's fields: as many as its numbering's
 fields-len : ∀ {H} (fH : Flat H) i (y : SV) {fs : List SV} → fieldsOf H y ≡ just fs → proj₂ (layIn H i) ≡ i + length fs
@@ -189,3 +205,25 @@ module MF {G : LF} where
         in L + j
          , trans e (trans (cong (_+ j) (FL.layIn-len fa i x)) (Data.Nat.Properties.+-assoc i L j))
          , v , trans (nth-++ʳ (slots fa x) (slots fb z) j) nv , dv
+
+  fmts-len : ∀ {σ es ss} → FMts σ es ss → length es ≡ length ss
+  fmts-len []       = refl
+  fmts-len (_ ∷ ms) = cong suc (fmts-len ms)
+
+  -- ★ a tree's slot is at a child's number
+  sk-kid : ∀ {H} (fH : Flat H) i (x : MV (LF∙ H T)) {j v} → nth (slots fH x) j ≡ just (sk v) → has (kidsOf H i) (i + j) ≡ true
+  sk-kid f-id i x {zero} refl = subst (λ z → (z Data.Nat.≡ᵇ i) ∨ false ≡ true) (sym (Data.Nat.Properties.+-identityʳ i)) (cong (_∨ false) (≡ᵇ-refl i))
+  sk-kid f-id i x {suc j} ()
+  sk-kid f-one i x ()
+  sk-kid f-b i (mbase h) {zero} ()
+  sk-kid f-b i (mbase h) {suc j} ()
+  sk-kid (f-pair {G₁} {H₁} fa fb) i (mpair x z) {j} q =
+    by (Once.LinCore.VCode.Arm.TreeWalk.Fields.nth-++⁻ fmt ans bw (slots fa x) (slots fb z) j q)
+    where
+      by : _ → has (kidsOf G₁ i ++ kidsOf H₁ (proj₂ (layIn G₁ i))) (i + j) ≡ true
+      by (inj₁ a) = has-++ˡ′ (kidsOf G₁ i) _ (i + j) (sk-kid fa i x a)
+      by (inj₂ (j′ , e , b)) =
+        has-++ʳ′ (kidsOf G₁ i) _ (i + j)
+          (subst (λ w → has (kidsOf H₁ (proj₂ (layIn G₁ i))) w ≡ true)
+                 (trans (cong (_+ j′) (FL.layIn-len fa i x)) (trans (Data.Nat.Properties.+-assoc i _ j′) (cong (i +_) (sym e))))
+                 (sk-kid fb (proj₂ (layIn G₁ i)) z b))
