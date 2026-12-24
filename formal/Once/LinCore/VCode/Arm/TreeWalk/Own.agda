@@ -15,6 +15,7 @@ open import Data.List.Base using (List; []; _∷_; _++_)
 open import Data.List.Membership.Propositional using (_∈_)
 open import Data.List.Relation.Unary.Any using (here; there)
 open import Data.Product.Base using (Σ; _×_; _,_; proj₁; proj₂)
+open import Data.Sum.Base using (_⊎_; inj₁; inj₂)
 open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; trans; cong; subst)
 open import Once.Spec.Numerics using (TargetNum)
 open import Once.IR.Semantics.Trace using (FFIAnswers)
@@ -127,3 +128,49 @@ mt-keep {ks} {n} (sv-pair a b) r hR o (m-pair ma mb) =
          (mt-keep b (readsT a r) hR (∧-r (own ks n a) o) mb)
 mt-keep {ks} {n} (sv-op s a) r hR o (m-op eB mx ey q) =
   m-op eB (mt-keep a r hR (∧-r (pureSig s) o) mx) ey q
+
+-- a field read is in the list
+has-∈ : ∀ R k → has R k ≡ true → k ∈ R
+has-∈ (x ∷ xs) k h = by (k ≡ᵇ x) refl h
+  where
+    by : ∀ b → (k ≡ᵇ x) ≡ b → b ∨ any (k ≡ᵇ_) xs ≡ true → k ∈ x ∷ xs
+    by true  q _  = here (Data.Nat.Properties.≡ᵇ⇒≡ k x (subst Data.Bool.Base.T (sym q) _))
+      where import Data.Nat.Properties
+    by false q h′ = there (has-∈ xs k h′)
+
+private
+  has-++ : ∀ xs ys k → has (xs ++ ys) k ≡ true → (has xs k ≡ true) ⊎ (has ys k ≡ true)
+  has-++ []       ys k h = inj₂ h
+  has-++ (x ∷ xs) ys k h = by (k ≡ᵇ x) h
+    where
+      by : ∀ b → b ∨ any (k ≡ᵇ_) (xs ++ ys) ≡ true → (b ∨ any (k ≡ᵇ_) xs ≡ true) ⊎ (has ys k ≡ true)
+      by true  _  = inj₁ refl
+      by false h′ = has-++ xs ys k h′
+
+  has-1 : ∀ i k → has (i ∷ []) k ≡ true → k ≡ i
+  has-1 i k h = by (k ≡ᵇ i) refl h
+    where
+      by : ∀ b → (k ≡ᵇ i) ≡ b → b ∨ false ≡ true → k ≡ i
+      by true  q _ = Data.Nat.Properties.≡ᵇ⇒≡ k i (subst Data.Bool.Base.T (sym q) _)
+        where import Data.Nat.Properties
+      by false q ()
+
+-- ★ what an own term reads is a field of the node's own: below `n`, not a child
+reads-own : ∀ {ks n} e r k → own ks n e ≡ true → has (readsT e r) k ≡ true → (has r k ≡ true) ⊎ ((k <ᵇ n) ∧ not (has ks k) ≡ true)
+reads-own {ks} {n} (sv-var i) r k o h = by (any (i ≡ᵇ_) r) h
+  where
+    by : ∀ b → has (if b then r else r ++ i ∷ []) k ≡ true → (has r k ≡ true) ⊎ ((k <ᵇ n) ∧ not (has ks k) ≡ true)
+    by true  h′ = inj₁ h′
+    by false h′ = sp (has-++ r (i ∷ []) k h′)
+      where
+        sp : (has r k ≡ true) ⊎ (has (i ∷ []) k ≡ true) → (has r k ≡ true) ⊎ ((k <ᵇ n) ∧ not (has ks k) ≡ true)
+        sp (inj₁ q) = inj₁ q
+        sp (inj₂ q) = inj₂ (subst (λ z → (z <ᵇ n) ∧ not (has ks z) ≡ true) (sym (has-1 i k q)) o)
+reads-own {ks} {n} (sv-pair a b) r k o h = sp (reads-own b (readsT a r) k (∧-r (own ks n a) o) h)
+  where
+    sp : (has (readsT a r) k ≡ true) ⊎ ((k <ᵇ n) ∧ not (has ks k) ≡ true) → (has r k ≡ true) ⊎ ((k <ᵇ n) ∧ not (has ks k) ≡ true)
+    sp (inj₁ q) = reads-own a r k (∧-l (own ks n a) o) q
+    sp (inj₂ q) = inj₂ q
+reads-own (sv-op s a) r k o h = reads-own a r k (∧-r (pureSig s) o) h
+reads-own (sv-lit _) r k o h = inj₁ h
+reads-own sv-unit r k o h = inj₁ h
