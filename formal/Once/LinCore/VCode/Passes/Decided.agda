@@ -38,6 +38,7 @@ import Once.LinCore.Image.Universe
 import Once.LinCore.VCode.Passes.Compiled
 import Once.LinCore.VCode.Shape.NoArm
 import Once.LinCore.VCode.Passes.NodeDecided
+import Once.LinCore.VCode.Passes.WalkDecided
 import Once.LinCore.VCode.Passes.OpsKept
 import Once.LinCore.VCode.Arm.ListMap.CoverDec
 open import Relation.Binary.PropositionalEquality.Core using (refl)
@@ -104,6 +105,8 @@ decisions ds f k ro =
   -- (plan 0.159 arm 3 B: every key covered, `Passes.OpsKept.accC?`, the decision `ops-kept` and
   -- `Shape.OwedAccLands.owes` narrow by)
   ++ " accCov " ++ (if Data.Maybe.Base.is-just (Once.LinCore.VCode.Passes.OpsKept.accC? FS ds f) then "yes" else "no")
+  -- (the other tree walks W7: every walk key on the proved landing, `Passes.WalkDecided`, `Shape.WalkLands`)
+  ++ " walkCov " ++ (if Once.LinCore.VCode.Passes.WalkDecided.walkCov? FS ds f then "yes" else "no")
   ++ " pushCovered " ++ yn (Once.LinCore.VCode.Passes.Compiled.pushCovered? FS (Once.LinCore.VCode.Passes.Compiled.compiled FS ds f k ro))
   ++ pushWhyB (Once.LinCore.VCode.Passes.Compiled.pushCovered? FS (Once.LinCore.VCode.Passes.Compiled.compiled FS ds f k ro)) ds f k ro
 
