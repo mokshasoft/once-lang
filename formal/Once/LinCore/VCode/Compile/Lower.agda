@@ -1498,15 +1498,15 @@ module Lowering (U : Univ)
 
     -- a node's terms taken in, then `k`: each term added into the sum in place (`acc := add (v , acc)`, the hand's
     -- `addq V(%rdi), %rax`: the emitter takes a word loaded once as the add's operand)
+    -- (`termAt`: one term's code, `e`'s, then the rest's; named, so that a proof inverts it)
     terms : List SV → ℕ → (ℕ → VCode ℕ) → Maybe (VCode ℕ × ℕ)
+    termAt : SV → List SV → (ℕ → VCode ℕ) → Maybe Code → Maybe (VCode ℕ × ℕ)
     terms []       fr k = just (k fr , fr)
-    terms (e ∷ es) fr k = term (svCE e (envF flds) fr)
-      where
-        term : Maybe Code → Maybe (VCode ℕ × ℕ)
-        term (just (is , (v ∷ []) , fr)) =
-          Data.Maybe.map (λ q → loads (readsF e []) (seqI is (vop add (v ∷ acc ∷ []) (acc ∷ []) ⨾ proj₁ q)) , proj₂ q) (terms es fr k)
-        {-# CATCHALL #-}
-        term m = nothing
+    terms (e ∷ es) fr k = termAt e es k (svCE e (envF flds) fr)
+    termAt e es k (just (is , (v ∷ []) , fr)) =
+      Data.Maybe.map (λ q → loads (readsF e []) (seqI is (vop add (v ∷ acc ∷ []) (acc ∷ []) ⨾ proj₁ q)) , proj₂ q) (terms es fr k)
+    {-# CATCHALL #-}
+    termAt e es k m = nothing
 
     -- the function, its parameters given
     fn : ℕ → Nm → ℕ → List SV → Maybe (VFun ℕ)

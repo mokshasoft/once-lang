@@ -123,6 +123,7 @@ module TM {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
         keepE : ∀ y → y < fl → ¬ y ≡ acc → e′ y ≡ e₀ y
         kept : Kept m₀ m′
         tr   : Tr N (vstate frm bl (ldsC xN fl wC R (seqI is (vop add (v ∷ acc ∷ []) (acc ∷ []) ⨾ K))) e₀ m₀ st)
+        up   : c ≤ c′
 
     -- ★★ THE TERM'S RUN
     term-run : ∀ (ss : Syms) (sym-ok : ∀ {k b h} → (k , (b , h)) ∈ ss → OwnF ks n k → H k ≡ wordOf {b} h)
@@ -141,6 +142,7 @@ module TM {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
       ; kept = kept-trans (LOut.kept O) (XOut.kept X)
       ; tr = tr-+ (LOut.tr O) (subst (Tr (XOut.N X + 1)) (sym (LOut.run O))
                   (tr-+ (XOut.tr X) (subst (Tr 1) (sym (XOut.run X)) (proj₂ (proj₂ (proj₂ OP))))))
+      ; up = XOut.up X
       }
       where
         R = readsF e []
