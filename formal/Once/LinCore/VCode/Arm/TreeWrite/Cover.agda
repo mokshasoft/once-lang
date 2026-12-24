@@ -85,6 +85,9 @@ module CN (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S
       sl     : sameL G G ≡ true
       fs     : List SV
       nodeE  : Node.nodeOf G (proj₂ (layIn G 0)) z c ≡ just (tnode nothing fs)
+      -- (the reader's checks, kept: the nil a nil, each field placed and each child once)
+      nz     : isNil z ≡ true
+      ok     : (Node.placed G (proj₂ (layIn G 0)) 0 fs ∧ all (λ k → length (filterᵇ (isVar k) fs) ≡ᵇ 1) (kidsOf G 0)) ≡ true
       y      : SV
       cE     : c ≡ sv-in (sv-inr y)
       fsE    : fieldsOf G y ≡ just fs
@@ -95,6 +98,8 @@ module CN (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S
       wE     : (proj₂ (layIn G 0) ≡ᵇ wCT G) ≡ true
       -- (a map, not a mirror: each child at its own field)
       inPl   : all (λ i → TreeWrite.src x (wCT G) p qs fs i ≡ᵇ i) (p ∷ qs) ≡ true
+      -- (each child's field its own child's variable)
+      kidV   : all (λ i → isVar i (Lowering.fieldAt U ncty fs i)) (p ∷ qs) ≡ true
       is     : List (VIns ℕ)
       fr     : ℕ
       isE    : TreeWrite.inPlace x (wCT G) p qs fs [] (TreeNames.flds x + wCT G) ≡ just (is , fr)
@@ -148,7 +153,8 @@ module CN (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S
     eqL (proj₁ (proj₁ T) ∷ proj₂ (proj₁ T)) (kidsOf G 0) >>= λ K →
     isT (proj₂ (layIn G 0) ≡ᵇ wCT G) >>= λ Wd →
     isT (all (λ i → TreeWrite.src x (wCT G) (proj₁ (proj₁ T)) (proj₂ (proj₁ T)) (proj₁ N) i ≡ᵇ i) (proj₁ (proj₁ T) ∷ proj₂ (proj₁ T))) >>= λ IPl →
+    isT (all (λ i → isVar i (Lowering.fieldAt U ncty (proj₁ N) i)) (proj₁ (proj₁ T) ∷ proj₂ (proj₁ T))) >>= λ KV →
     got (TreeWrite.inPlace x (wCT G) (proj₁ (proj₁ T)) (proj₂ (proj₁ T)) (proj₁ N) [] (TreeNames.flds x + wCT G)) >>= λ IP →
     just (record { fG = fG ; kids = kids ; z = proj₁ Z ; c = proj₁ Cn ; nilS = proj₂ Z ; nodeT = proj₂ Cn ; sl = SL
-                 ; fs = proj₁ N ; nodeE = node-at G (proj₂ (layIn G 0)) NZ (proj₂ Y) (proj₂ N) OK ; y = proj₁ Y ; cE = proj₂ Y ; fsE = proj₂ N ; p = proj₁ (proj₁ T) ; qs = proj₂ (proj₁ T) ; tO = proj₂ T ; kE = K ; wE = Wd ; inPl = IPl
+                 ; fs = proj₁ N ; nodeE = node-at G (proj₂ (layIn G 0)) NZ (proj₂ Y) (proj₂ N) OK ; nz = NZ ; ok = OK ; y = proj₁ Y ; cE = proj₂ Y ; fsE = proj₂ N ; p = proj₁ (proj₁ T) ; qs = proj₂ (proj₁ T) ; tO = proj₂ T ; kE = K ; wE = Wd ; inPl = IPl ; kidV = KV
                  ; is = proj₁ (proj₁ IP) ; fr = proj₂ (proj₁ IP) ; isE = proj₂ IP })
