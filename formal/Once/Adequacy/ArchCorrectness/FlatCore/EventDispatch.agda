@@ -2065,10 +2065,13 @@ module Dispatch (sup : Supply) where
     events-running-fetch {hv} n ev env prog fs s (instr-list (l-room k)) cc bg wf h ftq fl =
       lroom-run n (region-agree n) ev env prog fs s k cc wf h ftq
         (λ chk → pb-enter bg ftq refl refl refl chk refl refl refl refl refl)
-    events-running-fetch {hv} n ev env prog fs s (instr-ctrl (c-push r)) cc bg wf h ftq fl = ⊥-elim (covered-at prog fs (instr-ctrl (c-push r)) (inv-run wf) ftq)
+    -- (the other tree walks W5) a checked push: in a region only (its steps `cpush-run`'s)
+    events-running-fetch {hv} n ev env prog fs s (instr-ctrl (c-push r)) cc bg wf h ftq fl =
+      ⊥-elim (PZR.out-push (Budget.bg-pc bg) (fpc fs) _ ftq refl (outZ-in (Budget.bg-out bg)))
     events-running-fetch {hv} n ev env prog fs s (instr-ctrl (c-pop r)) cc bg wf h ftq fl =
       ⊥-elim (PZR.out-push (Budget.bg-pc bg) (fpc fs) _ ftq refl (outZ-in (Budget.bg-out bg)))
-    events-running-fetch {hv} n ev env prog fs s (instr-ctrl (c-push-at r k)) cc bg wf h ftq fl = ⊥-elim (covered-at prog fs (instr-ctrl (c-push-at r k)) (inv-run wf) ftq)
+    events-running-fetch {hv} n ev env prog fs s (instr-ctrl (c-push-at r k)) cc bg wf h ftq fl =
+      ⊥-elim (PZR.out-push (Budget.bg-pc bg) (fpc fs) _ ftq refl (outZ-in (Budget.bg-out bg)))
     events-running-fetch {hv} n ev env prog fs s (instr-ctrl (c-keep r)) cc bg wf h ftq fl =
       ⊥-elim (PZR.out-push (Budget.bg-pc bg) (fpc fs) _ ftq refl (outZ-in (Budget.bg-out bg)))
     events-running-fetch {hv} n ev env prog fs s (instr-ctrl (c-call-top f)) cc bg wf h ftq fl =

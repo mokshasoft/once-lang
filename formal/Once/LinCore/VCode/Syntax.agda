@@ -41,7 +41,7 @@ open import Once.CCC.Machine.SMCore
   using ( StoredValue; LocState; AllocState; AbstractInstr; Input1; Output; readReg; writeReg
         ; load-at; store-at; addr-at; instr-alloc-heap; instr-free-heap; instr-free-chain; instr-list; l-take; l-give; l-bump; l-bumpt; l-fits; l-room; instr-load-tag-lit; instr-load-code-addr
         ; store-at-slot; load-from-slot; lea-slot; mov-to-input; instr-sigop; instr-reg-op; out-nz; out-z; SV-Lit; SV-Code
-        ; atWord; module AllocState; module AbstractExec; module MemOps; decodeWs; rSigopVal )
+        ; atWord; ifRd; sv-as-loc; module ExecFinal; module AllocState; module AbstractExec; module MemOps; decodeWs; rSigopVal )
 open import Once.LinCore.Core.FlatTypes using (Lit)
 
 module Once.LinCore.VCode.Syntax (fmt : TargetNum) where
@@ -308,8 +308,11 @@ module Step {FS : FrameSemantics} {N : Set} (_≟_ : DecidableEquality N)
   pushIf (just false) nothing  m = faultM m
   pushIf nothing      w        m = faultM m
 
+  -- (the other tree walks W5) the cell's word read as the flat `do-push-at`'s, a memory branch's: through a stack
+  -- pointer only inside the live frames (`frame-gate`)
   pushzM : ℕ → W → Mem → Mem
-  pushzM k x m = let w = atWord (Mem.loc m) k x in pushIf (tag-test w) w m
+  pushzM k x m = let w = atWord (Mem.loc m) k x
+                 in pushIf (ifRd (present (ExecFinal.frame-gate {FS} (Mem.alloc m) k (sv-as-loc x))) (tag-test w)) w m
 
   popM : Mem → Mem
   popM (mem s al) =

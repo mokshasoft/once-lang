@@ -78,6 +78,9 @@ pushOnly : AbstractInstr → Bool
 pushOnly (instr-ctrl (c-keep _))     = true
 pushOnly (instr-ctrl (c-pop _))      = true
 pushOnly (instr-ctrl (c-call-top _)) = true
+-- (the other tree walks W5) a walk's checked pushes: in its region only
+pushOnly (instr-ctrl (c-push _))     = true
+pushOnly (instr-ctrl (c-push-at _ _)) = true
 {-# CATCHALL #-}
 pushOnly _                           = false
 
