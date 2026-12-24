@@ -47,8 +47,9 @@ open import Once.LinCore.CoreOpt.Recognise.Entry using (plus)
 open import Once.LinCore.VCode.Syntax fmt using (VFun; module VFun; VBlock; vblock; VCode; vlit; vtag; vpush; vpop; jmp; brt; ret; _⨾_; module Step; module Machine)
 open import Once.LinCore.VCode.Compile.Lower fmt bw using (module Lowering; nullTag)
 open import Once.LinCore.VCode.Arm.Recursion.CoreRun fmt ans bw using (Flat)
-open import Once.LinCore.VCode.Arm.TreeWalk.CoverSum fmt ans bw using (kidIdx; kidAdds; module CS)
-open import Once.LinCore.VCode.Arm.TreeWalk.NodeSum fmt ans bw using (SumInv; module SumInv; module WS)
+open import Once.LinCore.VCode.Arm.TreeWalk.CoverSum fmt ans bw using (module CS)
+open import Once.LinCore.VCode.Arm.TreeWalk.SumSem fmt ans bw using (module SM)
+open import Once.LinCore.CoreOpt.Recognise.Tree fmt using (own)
 open import Once.LinCore.VCode.Arm.Monoid.WordOp (TargetNum.int-bits fmt) using (wordMonoid; norm-norm)
 open import Once.Spec.Word using (module Width)
 open Width (TargetNum.int-bits fmt) using (Word; _⊕_; norm)
@@ -90,12 +91,8 @@ module FL {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
   open Lowering U ncty using (module TreeSumCode; module TreeNames)
   open CS U ncty using (sumF)
 
-  module Fn (lok : LitOK) (oV : OpC) {Γ} (ds : Defs Γ) {E : LTy} {G : LF} (pa : SrcPath)
-            (alg : Tm Γ E (LF∙ (Kone ⊕f G) (Bt int)) (Bt int)) (fG : Flat G) (kids : (1 <ᵇ length (kidsOf G 0)) ≡ true)
-            {z c : SV} (nilS : normal ds alg (envOf E) (sv-inl sv-unit) ≡ just z)
-            (nodeT : normal ds alg (envOf E) (sv-inr (proj₁ (layIn G 0))) ≡ just c) (e : MV E)
-            {s : Sig} {es : List SV} (SI : SumInv (kidsOf G 0) (proj₂ (layIn G 0)) z c s es)
-            (kidV : kidIdx (kidAdds (kidsOf G 0) c) ≡ just (kidsOf G 0)) (addA : isAdd s ≡ true) (plE : all plainE es ≡ true)
+  module Fn (lok : LitOK) (oV : OpC) {G : LF} (fG : Flat G) {s : Sig} {es : List SV} (SS : SM.SumSem fG es)
+            (owns : all (own (kidsOf G 0) (proj₂ (layIn G 0))) es ≡ true) (addA : isAdd s ≡ true) (plE : all plainE es ≡ true)
             (x wC p : ℕ) (qs : List ℕ) (kE : p ∷ qs ≡ kidsOf G 0) (nE : proj₂ (layIn G 0) ≡ wC)
             (wlen : wsz (LF∙ G (μt (Kone ⊕f G))) ≡ wC) (nodeC : VCode ℕ) {c″ : ℕ}
             (tcE : TreeSumCode.terms false x wC p qs s es (TreeNames.flds x + wC) (λ _ → TreeSumCode.D.nextC false x wC p qs s)
@@ -103,10 +100,11 @@ module FL {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
             (j : ℕ) (ps : List ℕ) (θ : Id → ℕ) (hp₀ : HeapLocation → Maybe W) (al₀ : AllocState {FS})
             (st : List Susp) (a₀ : AllocState {FS}) (M₀ : ℕ → Bool) where
     open TreeNames x using (acc; t)
-    open WS ds pa alg fG kids nilS nodeT e using (T; ansF; ansW; ans-normed; nil-zero)
+    open SM fG using (T; sz)
+    open SM.SumSem SS using (ansW; ans-normed; nil-zero)
     open Once.LinCore.VCode.Arm.TreeWalk.Pushes.PZ fmt ans bw {FS} U ncty wordOf ldConst fr P {G} using (treeW; isNil)
     open Once.LinCore.VCode.Arm.TreeWalk.NodeLent.NL fmt ans bw {FS} U ncty wordOf ldConst fr P {G} using (tag-tree; steps-∘; pop-run)
-    open Once.LinCore.VCode.Arm.TreeWalk.NodeFacts.NF fmt ans bw {FS} U ncty wordOf ldConst fr P fG ansF (WS.cntF ds pa alg fG kids nilS nodeT e) e using (TV)
+    open Once.LinCore.VCode.Arm.TreeWalk.NodeFacts.NF fmt ans bw {FS} U ncty wordOf ldConst fr P fG SS using (TV)
 
     F : VFun ℕ
     F = sumF false x wC p qs s j ps nodeC c″
@@ -132,7 +130,7 @@ module FL {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
     b4 = refl
 
     open Once.LinCore.VCode.Arm.TreeWalk.LoopLent.LL.Loop fmt ans bw {FS} U ncty wordOf ldConst fr P lok (λ {s′} {x′} {y₀} → oV {s′} {x′} {y₀})
-           ds pa alg fG kids nilS nodeT e SI kidV addA plE x wC p qs kE nE wlen frm bl st nodeC endC tcE b1 b2 b3 θ hp₀ al₀ a₀ M₀
+           fG SS owns addA plE x wC p qs kE nE wlen frm bl st nodeC endC tcE b1 b2 b3 θ hp₀ al₀ a₀ M₀
            using (run-tree; Out; module Out; HpE; popC)
 
     -- (x is not the sum)
@@ -160,9 +158,9 @@ module FL {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
     -- ★★ THE BODY'S RUN
     lent-body : ∀ (vn : MV T × ℕ) → TV θ hp₀ al₀ vn → ∀ (eP : Env) mE → eP x ≡ just (treeW θ (proj₁ vn))
               → HpE mE → Stk a₀ M₀ [] mE → Mem.alloc mE ≡ record a₀ { freed = M₀ }
-              → BodyRun F acc st eP mE (wordOf {int} (er (ansF e (proj₁ vn) (proj₂ vn)))) []
+              → BodyRun F acc st eP mE (wordOf {int} (ansW vn)) []
     lent-body (mmu i (minl mone) , n) tv eP mE ex hp S alE =
-      2 , e₁ , m₁ , run-at {2} (vstate (fr F) (VFun.blocks F) (VFun.entry F) eP mE st) σ₀ (vstate frm bl endC e₁ m₁ st) refl R , trans (set-hit eP acc (wordOf {int} A₀)) (cong (λ a → just (wordOf {int} a)) (sym (nil-zero (SumInv.zero0 SI) i n)))
+      2 , e₁ , m₁ , run-at {2} (vstate (fr F) (VFun.blocks F) (VFun.entry F) eP mE st) σ₀ (vstate frm bl endC e₁ m₁ st) refl R , trans (set-hit eP acc (wordOf {int} A₀)) (cong (λ a → just (wordOf {int} a)) (sym (nil-zero i n)))
       , record { f-miss = λ _ _ → refl ; f-hit = λ _ () ; f-M = M₀ ; f-al = trans alE (cong (λ a → record a { freed = M₀ }) (sym alE))
                ; f-M-miss = λ y _ → cong (λ a → AllocState.freed a y) (sym alE) ; f-hlt = Stk.hlt S ; f-log = refl }
       , tr-at {2} (vstate (fr F) (VFun.blocks F) (VFun.entry F) eP mE st) σ₀ refl (tr-step (λ _ → tt) (subst (Tr 1) (sym L1) (tr-step (λ _ → tt) tr-0)))
@@ -210,7 +208,7 @@ module FL {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
         ea₃ : e₃ acc ≡ just (wordOf {int} A₀)
         ea₃ = trans (set-miss e₁ t _ acc (λ q → t≢acc (sym q))) (set-hit eP acc (wordOf {int} A₀))
         O : Out nodeC e₃ m₄ A₀ (ansW (v , n)) (SV-Tag nullTag ∷ [])
-        O = run-tree (Once.LinCore.VCode.Arm.TreeWalk.LoopSum.LS.sz fmt ans bw {FS} U ncty wordOf ldConst fr P ds pa alg fG kids nilS nodeT e (SumInv.zero0 SI) v) (v , n) Data.Nat.Properties.≤-refl tv e₃ m₄ A₀ (SV-Tag nullTag ∷ []) ex₃ ea₃ (norm-norm 0) hp S₄
+        O = run-tree (sz v) (v , n) Data.Nat.Properties.≤-refl tv e₃ m₄ A₀ (SV-Tag nullTag ∷ []) ex₃ ea₃ (norm-norm 0) hp S₄
         PR = pop-run frm bl st x endC nodeC b3 b1 (Out.e′ O) (Out.m′ O) {a₀} {M₀} {SV-Tag nullTag} {[]} {true} (Out.stk O) refl
         e₉ : Env
         e₉ = set (Out.e′ O) x (SV-Tag nullTag)
@@ -252,7 +250,7 @@ module FL {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
         TR = tr-+ {5} {Out.N O + 2} {σ₀} T5 (subst (Tr (Out.N O + 2)) (sym R5)
                (tr-+ {Out.N O} {2} {σ₅} (Out.tr O) (subst (Tr 2) (sym (Out.run O)) (proj₂ (proj₂ (proj₂ PR))))))
         -- ★ the sum is the answer, exactly
-        VAL : Out.A′ O ≡ er (ansF e v n)
-        VAL = exact (Out.nrm O) (ans-normed SI v n) (M.trans (Out.val O) (id0 (ansW (v , n))))
-        ACC : e₉ acc ≡ just (wordOf {int} (er (ansF e v n)))
+        VAL : Out.A′ O ≡ ansW (v , n)
+        VAL = exact (Out.nrm O) (ans-normed (v , n)) (M.trans (Out.val O) (id0 (ansW (v , n))))
+        ACC : e₉ acc ≡ just (wordOf {int} (ansW (v , n)))
         ACC = trans (set-miss (Out.e′ O) x _ acc acc≢x) (trans (Out.accE O) (cong (λ a → just (wordOf {int} a)) VAL))

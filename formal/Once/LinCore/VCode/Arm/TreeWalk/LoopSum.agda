@@ -3,9 +3,10 @@
 
 ------------------------------------------------------------------------
 -- Once.LinCore.VCode.Arm.TreeWalk.LoopSum — plan 0.159, the other tree walks W6: the tree sum loop's measure and sums.
--- A tree's nodes (`sz`; a node's below are its children's, `szL-kids`; the pushed children's, `szs-pushK`), what the
+-- A node's nodes below are its children's (`KS.szL-kids`; the pushed children's, `szs-pushK`), what the
 -- pushes keep (`pushK-all`, `pushK-nd`), and the answers' sums over the word monoid: the sum's terms taken in one by
--- one (`accT-sum`, `accT-normed`), the pushed children's (`pushK-sum`), a node's (`node-val`), nil's (`nil-val`).
+-- one (`accT-sum`, `accT-normed`), the pushed children's (`pushK-sum`), a node's (`node-val`), nil's (`nil-val`); over
+-- the walk's meaning as the loop reads it (`SumSem`).
 ------------------------------------------------------------------------
 
 {-# OPTIONS --guardedness #-}
@@ -40,7 +41,7 @@ open import Once.LinCore.VCode.Syntax fmt using (VFun)
 open import Once.LinCore.VCode.Arm.Recursion.CoreRun fmt ans bw using (Flat; f-id; f-one; f-b; f-pair)
 open import Once.LinCore.VCode.Arm.TreeWalk.Value fmt ans bw using (sumW)
 open import Once.LinCore.VCode.Arm.TreeWalk.TermsRun fmt ans bw using (accT)
-open import Once.LinCore.VCode.Arm.TreeWalk.NodeSum fmt ans bw using (module WS)
+open import Once.LinCore.VCode.Arm.TreeWalk.SumSem fmt ans bw using (module SM)
 open import Once.LinCore.VCode.Arm.Monoid.WordOp (TargetNum.int-bits fmt) using (wordMonoid; op-normed)
 open import Once.Spec.Word using (module Width)
 open Width (TargetNum.int-bits fmt) using (Word; _⊕_; norm)
@@ -63,43 +64,29 @@ accT-normed : ∀ ts a → norm a ≡ a → norm (accT ts a) ≡ accT ts a
 accT-normed []       a q = q
 accT-normed (t ∷ ts) a q = accT-normed ts (t ⊕ a) (op-normed plus t a)
 
-module LS {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S) ∈ Univ.cts U)
-          (wordOf : ∀ {b} → ⟦ b ⟧b → StoredValue FS) (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → ℕ)
-          (P : List (VFun ℕ)) {Γ} (ds : Defs Γ) {E : LTy} {G : LF} (pa : SrcPath)
-          (alg : Tm Γ E (LF∙ (Kone ⊕f G) (Bt int)) (Bt int)) (fG : Flat G) (kids : (1 <ᵇ length (kidsOf G 0)) ≡ true)
-          {z c : SV} (nilS : normal ds alg (envOf E) (sv-inl sv-unit) ≡ just z)
-          (nodeT : normal ds alg (envOf E) (sv-inr (proj₁ (layIn G 0))) ≡ just c) (e : MV E) (iz : isZero z ≡ true) where
-  open WS ds pa alg fG kids nilS nodeT e using (T; ansF; cntF; ansW; nil-zero)
+-- ★ a node's nodes below: its children's (`NodeVal.NVG.kidsN`, at any answers and counters)
+module KS {G : LF} {E : LTy} (fG : Flat G) (ansF : MV E → MV (μt (Kone ⊕f G)) → ℕ → MV (Bt int))
+          (cntF : MV E → MV (μt (Kone ⊕f G)) → ℕ → ℕ) (e : MV E) where
+  open SM fG using (T; sz; szL; szs)
   open Once.LinCore.VCode.Arm.Recursion.NodeVal.NVG fmt ans bw fG ansF cntF e using (mapN; kidsN)
-  open Once.LinCore.VCode.Arm.TreeWalk.Pushes.PZ fmt ans bw {FS} U ncty wordOf ldConst fr P {G} using (isNil; pushK)
-
-  ------------------------------------------------------------------------
-  -- 1. The measure: a tree's nodes
-  ------------------------------------------------------------------------
-
-  sz : MV T → ℕ
-  szL : ∀ {H} → Flat H → MV (LF∙ H T) → ℕ
-  sz (mmu i (minl _)) = 0
-  sz (mmu i (minr pv)) = suc (szL fG pv)
-  szL f-id v = sz v
-  szL f-one _ = 0
-  szL f-b _ = 0
-  szL (f-pair fa fb) (mpair u w) = szL fa u + szL fb w
-
-  szs : List (MV T × ℕ) → ℕ
-  szs = foldr (λ vn k → sz (proj₁ vn) + k) 0
 
   szs-++ : ∀ as bs → szs (as ++ bs) ≡ szs as + szs bs
   szs-++ []       bs = refl
   szs-++ (a ∷ as) bs = trans (cong (sz (proj₁ a) +_) (szs-++ as bs)) (sym (Data.Nat.Properties.+-assoc (sz (proj₁ a)) (szs as) (szs bs)))
 
-  -- a node's nodes below: its children's
   szL-kids : ∀ {H} (fH : Flat H) (u : MV (LF∙ H T)) k → szL fH u ≡ szs (kidsN fH u k)
   szL-kids f-id v k = sym (Data.Nat.Properties.+-identityʳ (sz v))
   szL-kids f-one u k = refl
   szL-kids f-b u k = refl
   szL-kids (f-pair fa fb) (mpair u w) k =
     trans (cong₂ _+_ (szL-kids fa u k) (szL-kids fb w (mapN fa u k))) (sym (szs-++ (kidsN fa u k) (kidsN fb w (mapN fa u k))))
+
+module LS {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S) ∈ Univ.cts U)
+          (wordOf : ∀ {b} → ⟦ b ⟧b → StoredValue FS) (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → ℕ)
+          (P : List (VFun ℕ)) {G : LF} (fG : Flat G) {es : List SV} (SS : SM.SumSem fG es) where
+  open SM fG using (T; sz; szL; szs)
+  open SM.SumSem SS using (ansW; nil-zero)
+  open Once.LinCore.VCode.Arm.TreeWalk.Pushes.PZ fmt ans bw {FS} U ncty wordOf ldConst fr P {G} using (isNil; pushK)
 
   -- the pushed children: the nodes among them
   szs-pushK : ∀ ks pend → szs (pushK ks pend) ≡ szs ks + szs pend
@@ -131,12 +118,12 @@ module LS {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
   S l = sumW (map ansW l)
 
   nil-val : ∀ j k A → norm A ≡ norm (ansW (mmu j (minl mone) , k) ⊕ A)
-  nil-val j k A = sym (trans (cong (λ a → norm (a ⊕ A)) (nil-zero iz j k)) (M.identityˡ A))
+  nil-val j k A = sym (trans (cong (λ a → norm (a ⊕ A)) (nil-zero j k)) (M.identityˡ A))
 
   pushK-sum : ∀ ks pend → norm (S (pushK ks pend)) ≡ norm (S ks ⊕ S pend)
   pushK-sum []                              pend = M.sym (M.identityˡ (S pend))
   pushK-sum ((mmu j (minl mone) , k) ∷ ks)  pend =
-    M.trans (pushK-sum ks pend) (M.∙-congʳ (M.sym (M.trans (M.∙-congʳ (cong norm (nil-zero iz j k))) (M.identityˡ (S ks)))))
+    M.trans (pushK-sum ks pend) (M.∙-congʳ (M.sym (M.trans (M.∙-congʳ (cong norm (nil-zero j k))) (M.identityˡ (S ks)))))
   pushK-sum ((mmu j (minr pv) , k) ∷ ks)    pend =
     M.trans (pushK-sum ks ((mmu j (minr pv) , k) ∷ pend)) (swap3 (S ks) (ansW (mmu j (minr pv) , k)) (S pend))
 

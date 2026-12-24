@@ -6,7 +6,8 @@
 -- BLOCK'S RUN. A cons node related at a reader (`VRelW.vcons`: its cell holds its payload's words, the last first)
 -- gives the node block (`NodeLent.node-lent`) what it reads: a word field's word at its offset (`hO`), the layer
 -- symbol's value it stands for (`sym-ok`), each child field's word that child's (`kids-at`: the pushed children's
--- `KidsAt`, and each child related at the same reader, for the walk below it).
+-- `KidsAt`, and each child related at the same reader, for the walk below it). Over the walk's meaning as the loop
+-- reads it (`SumSem`), owned or lent.
 ------------------------------------------------------------------------
 
 {-# OPTIONS --guardedness #-}
@@ -43,11 +44,10 @@ open import Once.LinCore.VCode.Compile.Lower fmt bw using (module Lowering)
 open import Once.LinCore.CoreOpt.Recognise.Tree fmt using (layIn; kidsOf; has)
 open import Once.LinCore.VCode.Arm.Recursion.CoreRun fmt ans bw using (Flat)
 open import Once.LinCore.VCode.Arm.Recursion.Slots fmt ans bw using (nth; module SlotsOf; module View; module CellAt)
-open import Once.LinCore.VCode.Arm.TreeWalk.CoreRun fmt ans bw using (layInSyms)
-open import Once.LinCore.VCode.Arm.TreeWalk.Fields fmt ans bw using (module FL; module FK)
-import Once.LinCore.VCode.Arm.Recursion.NodeVal
+open import Once.LinCore.VCode.Arm.TreeWalk.SumSem fmt ans bw using (module SM)
 import Once.LinCore.VCode.Arm.TreeWalk.Pushes
 import Once.LinCore.VCode.Arm.TreeWalk.TermRun
+open import Once.LinCore.CoreOpt.Normalise fmt using (SV)
 
 private
   ∧-l : ∀ a {b} → a ∧ b ≡ true → a ≡ true
@@ -72,16 +72,13 @@ private
 
 module NF {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S) ∈ Univ.cts U)
           (wordOf : ∀ {b} → ⟦ b ⟧b → StoredValue FS) (ldConst : ∀ {b} → Lit b → AbstractInstr) (fr : VFun ℕ → ℕ)
-          (P : List (VFun ℕ)) {G : LF} {E : LTy} (fG : Flat G) (ansF : MV E → MV (μt (Kone ⊕f G)) → ℕ → MV (Bt int))
-          (cntF : MV E → MV (μt (Kone ⊕f G)) → ℕ → ℕ) (e : MV E) where
+          (P : List (VFun ℕ)) {G : LF} (fG : Flat G) {es : List SV} (SS : SM.SumSem fG es) where
   open Rel {FS} U wordOf using (W; At; cellLoc)
   open VRelW {FS} U wordOf using (VV; place)
   open CellAt {FS} U ncty wordOf using (at-ord)
   open View {FS} U wordOf {G} fG using (SWs; vv-slots; sws-nth)
-  open SlotsOf {G} using (T; slots)
-  open FL {G} using (sym-own)
-  open FK fG ansF cntF e using (mapped; kid-slot)
-  open Once.LinCore.VCode.Arm.Recursion.NodeVal.NVG fmt ans bw fG ansF cntF e using (mapY; kidsN)
+  open SM fG using (T; slots)
+  open SM.SumSem SS using (kidsN; syms; sym-field; kid-slot)
   open Once.LinCore.VCode.Arm.TreeWalk.Pushes.PZ fmt ans bw {FS} U ncty wordOf ldConst fr P {G} using (treeW; kid-word; KidsAt; ka[]; ka∷)
   open Once.LinCore.VCode.Arm.TreeWalk.TermRun.TM fmt ans bw {FS} U ncty wordOf ldConst fr P using (OwnF)
   open Lowering U ncty using (cellOff)
@@ -131,17 +128,17 @@ module NF {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
       hO {j} ow = let (w , q) = nth-some wp j (own-lt ow) in trans (at-wp q) (cong just (sym (H-at q)))
 
       -- ★ a word field's symbol stands for the word there
-      sym-ok : ∀ {k b h} → (k , (b , h)) ∈ layInSyms fG 0 (mapY fG pv nv) → OwnF ks n k → H k ≡ wordOf {b} h
+      sym-ok : ∀ {k b h} → (k , (b , h)) ∈ syms pv nv → OwnF ks n k → H k ≡ wordOf {b} h
       sym-ok {k} m ow =
-        let (j , ke , nq) = sym-own fG 0 (mapped fG pv nv) m (not-t (has ks k) (∧-r (k <ᵇ n) ow))
+        let (j , ke , nq) = sym-field pv nv m (not-t (has ks k) (∧-r (k <ᵇ n) ow))
             (w , nw , sw) = sws-nth SWp nq
         in trans (cong H ke) (trans (H-at nw) sw)
 
       -- ★ the `c`th child field: the `c`th child's word, the child related
-      kid-at : ∀ {c q vn} → nth ks c ≡ just q → nth (kidsN fG pv nv) c ≡ just vn
+      kid-at : ∀ {c q vn} → nth ks c ≡ just q → nth (kidsN pv nv) c ≡ just vn
              → (hp₀ (cellLoc ci (cellOff wC q)) ≡ just (treeW θ (proj₁ vn))) × TV θ hp₀ al₀ vn
       kid-at {c} {q} {vn} a b =
-        let (j , qe , ns) = kid-slot fG 0 pv nv a b
+        let (j , qe , ns) = kid-slot pv nv a b
             (w , nw , vv) = sws-nth SWp ns
             weq = ∷-inj (kid-word vv)
         in subst (λ q′ → hp₀ (cellLoc ci (cellOff wC q′)) ≡ just (treeW θ (proj₁ vn))) (sym qe) (trans (at-wp nw) (cong just weq))
@@ -160,7 +157,7 @@ module NF {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
       build (_ ∷ _)   []        () _
 
       -- ★ all the children: the first (`p`) and the pushed ones (`qs`)
-      kids-at : ∀ p qs → p ∷ qs ≡ ks → length ks ≡ length (kidsN fG pv nv)
-              → KidsAt hp₀ ci θ wC (p ∷ qs) (kidsN fG pv nv) × All (TV θ hp₀ al₀) (kidsN fG pv nv)
+      kids-at : ∀ p qs → p ∷ qs ≡ ks → length ks ≡ length (kidsN pv nv)
+              → KidsAt hp₀ ci θ wC (p ∷ qs) (kidsN pv nv) × All (TV θ hp₀ al₀) (kidsN pv nv)
       kids-at p qs kE kl =
-        build (p ∷ qs) (kidsN fG pv nv) (trans (cong length kE) kl) (λ a b → kid-at (subst (λ l → nth l _ ≡ just _) kE a) b)
+        build (p ∷ qs) (kidsN pv nv) (trans (cong length kE) kl) (λ a b → kid-at (subst (λ l → nth l _ ≡ just _) kE a) b)
