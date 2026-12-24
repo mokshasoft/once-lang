@@ -21,6 +21,8 @@ open import Data.List using (List; []; _∷_; _++_; map; filterᵇ)
 open import Data.Maybe.Base using (Maybe; just; nothing)
 import Data.Maybe.Base
 import Data.List.Properties
+import Data.Empty
+open import Relation.Nullary using (¬_)
 import Relation.Nullary.Decidable.Core
 open import Data.Product.Base using (Σ; _×_; _,_; proj₁; proj₂)
 open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; trans; cong; subst)
@@ -65,7 +67,7 @@ module WR {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
   open Once.LinCore.VCode.Trace.Residue.VR fmt {FS} ldConst fr P using (Tr; tr-step; tr-+; steps-+)
   open Once.LinCore.VCode.Arm.Recursion.Expr.EX fmt ans bw {FS} U ncty wordOf ldConst fr P
     using (plainE; BelowE; EnvS; XOut; module XOut; seqI-++; gets-inv; OpC; module Run)
-  open Once.LinCore.VCode.Machine.LoadCell.L fmt ans bw {FS} U ncty wordOf ldConst fr P using (LitOK; st-step; inb; stM)
+  open Once.LinCore.VCode.Machine.LoadCell.L fmt ans bw {FS} U ncty wordOf ldConst fr P using (LitOK; st-step; inb; stM; wh-miss)
   open Once.LinCore.VCode.Arm.TreeWalk.TermRun.TM fmt ans bw {FS} U ncty wordOf ldConst fr P using (OwnF; hd-eq; vw-base)
   open Lowering U ncty using (svCE; envF; seqI; module TreeWrite; module TreeNames)
   open EC U ncty using (svCE-own)
@@ -86,7 +88,7 @@ module WR {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
                (sym-ok : ∀ {k b h} → (k , (b , h)) ∈ ss → OwnF ks n k → H k ≡ wordOf {b} h)
                (rown : ∀ {k} → k ∈ R → OwnF ks n k) where
     open TreeNames x using (flds)
-    open TreeWrite x wC p qs fs using (put; goW; off; src)
+    open TreeWrite x wC p qs fs using (put; goW; off; src; kid)
 
     -- the loaded fields at their names
     FA : Env → Set
@@ -96,12 +98,12 @@ module WR {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
     data WOk : List (ℕ × SV) → Set where
       w[] : WOk []
       w∷  : ∀ {j e ws} (b : Base) (y : ⟦ b ⟧b) → Mt (σS ss) e (Bt b) (mbase y) → own ks n e ≡ true → plainE e ≡ true
-          → (∀ k → has (readsT e []) k ≡ true → has R k ≡ true) → WOk ws → WOk ((j , e) ∷ ws)
+          → (∀ k → has (readsT e []) k ≡ true → has R k ≡ true) → kid j ≡ false → WOk ws → WOk ((j , e) ∷ ws)
 
     -- the writes: each changed field's offset and its new word
     wrs : ∀ {ws} → WOk ws → List (ℕ × W)
     wrs w[] = []
-    wrs (w∷ {j} b y _ _ _ _ ok) = (j , wordOf y) ∷ wrs ok
+    wrs (w∷ {j} b y _ _ _ _ _ ok) = (j , wordOf y) ∷ wrs ok
 
     wrH : Heap → List (ℕ × W) → Heap
     wrH hp []             = hp
@@ -113,6 +115,39 @@ module WR {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
     wrH-cong : ∀ {hp hp′ : Heap} → (∀ l → hp l ≡ hp′ l) → ∀ ws l → wrH hp ws l ≡ wrH hp′ ws l
     wrH-cong e []             l = e l
     wrH-cong e ((j , w) ∷ ws) l = wrH-cong (wh-cong e (cellLoc i (off j)) w) ws l
+
+    -- the writes miss every word at another field's offset; a child's field is not written
+    wrH-miss : ∀ (hp : Heap) ws l → (∀ {j w} → (j , w) ∈ ws → ¬ cellLoc i (off j) ≡ l) → wrH hp ws l ≡ hp l
+    wrH-miss hp []             l d = refl
+    wrH-miss hp ((j , w) ∷ ws) l d =
+      trans (wrH-miss (writeHeapMem hp (cellLoc i (off j)) w) ws l (λ m → d (there m))) (wh-miss hp (cellLoc i (off j)) w l (d (here refl)))
+
+    off-inj : ∀ a b → off a ≡ off b → a ≡ b
+    off-inj a b q = by (suc a ≡ᵇ wC) (suc b ≡ᵇ wC) refl refl q
+      where
+        by : ∀ u v → (suc a ≡ᵇ wC) ≡ u → (suc b ≡ᵇ wC) ≡ v → (if u then 0 else suc a) ≡ (if v then 0 else suc b) → a ≡ b
+        by true  true  ea eb _ = Data.Nat.Properties.suc-injective
+                                   (trans (Data.Nat.Properties.≡ᵇ⇒≡ (suc a) wC (subst Data.Bool.Base.T (sym ea) _))
+                                          (sym (Data.Nat.Properties.≡ᵇ⇒≡ (suc b) wC (subst Data.Bool.Base.T (sym eb) _))))
+        by true  false ea eb ()
+        by false true  ea eb ()
+        by false false ea eb e = Data.Nat.Properties.suc-injective e
+
+    loc-inj : ∀ {a b} → cellLoc i a ≡ cellLoc i b → a ≡ b
+    loc-inj refl = refl
+
+    -- (a written field, not a child, is not the child `q`'s)
+    kid-off : ∀ {j q} → kid j ≡ false → kid q ≡ true → ¬ cellLoc i (off j) ≡ cellLoc i (off q)
+    kid-off {j} {q} kj kq e = t≢f (trans (sym kq) (trans (cong kid (sym (off-inj j q (loc-inj e)))) kj))
+      where
+        t≢f : true ≡ false → Data.Empty.⊥
+        t≢f ()
+
+    -- the writes' fields, none a child's
+    wrs-kid : ∀ {ws} (ok : WOk ws) {j w} → (j , w) ∈ wrs ok → kid j ≡ false
+    wrs-kid w[] ()
+    wrs-kid (w∷ b y _ _ _ _ kj ok) (here refl) = kj
+    wrs-kid (w∷ b y _ _ _ _ kj ok) (there m) = wrs-kid ok m
 
     -- ★ what the writes' run gives
     record WOut (code : List (VIns ℕ)) (K : VCode ℕ) (e₀ : Env) (m₀ : Mem) (c : ℕ) {ws} (ok : WOk ws) : Set where
@@ -177,8 +212,8 @@ module WR {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
           where
             just-inj : ∀ {A : Set} {a b : A} → just a ≡ just b → a ≡ b
             just-inj refl = refl
-    writes-run ipl ((j , e) ∷ ws) (w∷ b y mt ow pl rd ok) c {code} {c″} q flc K e₀ m ex fa live bnd hm =
-      subst (λ cd → WOut cd K e₀ m c (w∷ b y mt ow pl rd ok)) (sym CE)
+    writes-run ipl ((j , e) ∷ ws) (w∷ b y mt ow pl rd kj ok) c {code} {c″} q flc K e₀ m ex fa live bnd hm =
+      subst (λ cd → WOut cd K e₀ m c (w∷ b y mt ow pl rd kj ok)) (sym CE)
         (record
           { N = XOut.N X + suc (WOut.N IH) ; e′ = WOut.e′ IH ; m′ = WOut.m′ IH
           ; run = trans (steps-+ (XOut.N X) (suc (WOut.N IH)) σ₀)
