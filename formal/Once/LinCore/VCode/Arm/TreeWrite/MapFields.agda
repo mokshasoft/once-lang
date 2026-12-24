@@ -21,6 +21,7 @@ open import Data.List.Membership.Propositional using (_∈_)
 open import Data.List.Relation.Unary.Any using (here; there)
 import Data.List.Membership.Propositional.Properties
 import Data.Nat.Properties
+import Data.List.Properties
 import Data.Nat
 import Data.Empty
 import Data.Product.Base
@@ -33,7 +34,7 @@ module Once.LinCore.VCode.Arm.TreeWrite.MapFields (fmt : TargetNum) (ans : FFIAn
 
 open import Once.LinCore.Core.Syntax fmt using (LF; LF∙; LTy; Bt; μt; Kone; _⊕f_; ⟦_⟧)
 open import Once.LinCore.Core.FlatTypes using (int)
-open import Once.LinCore.CoreOpt.Normalise fmt using (SV; sv-pair)
+open import Once.LinCore.CoreOpt.Normalise fmt using (SV; sv-pair; sv-var; sv-unit; sv-inl; sv-inr; sv-hidden; sv-lit; sv-op; sv-lam1; sv-lamω; sv-lamωᶜ; sv-ct; sv-in; sv-cond; sv-app)
 open import Once.LinCore.CoreOpt.Recognise.Tree fmt using (fieldsOf; kidsOf; has; layIn)
 open import Once.LinCore.CoreOpt.NormaliseSound fmt ans bw using (Asg; Mt; m-pair; m-var; m-hidden; m-op; m-condˡ; m-condʳ; m-app)
 open import Once.LinCore.Core.Values fmt bw using (MV; mpair; mbase)
@@ -75,6 +76,34 @@ private
   ≡ᵇ-refl : ∀ k → Data.Nat._≡ᵇ_ k k ≡ true
   ≡ᵇ-refl zero    = refl
   ≡ᵇ-refl (suc k) = ≡ᵇ-refl k
+
+-- ★ a layer's fields: as many as its numbering's
+fields-len : ∀ {H} (fH : Flat H) i (y : SV) {fs : List SV} → fieldsOf H y ≡ just fs → proj₂ (layIn H i) ≡ i + length fs
+fields-len f-id i y refl = sym (Data.Nat.Properties.+-comm i 1)
+fields-len f-one i y refl = sym (Data.Nat.Properties.+-identityʳ i)
+fields-len f-b i y refl = sym (Data.Nat.Properties.+-comm i 1)
+fields-len (f-pair {G₁} {H₁} fa fb) i (sv-pair a c) {fs} eq = by (bind2 (fieldsOf G₁ a) (fieldsOf H₁ c) eq)
+  where
+    by : (Σ (List SV) λ as → Σ (List SV) λ bs → (fieldsOf G₁ a ≡ just as) × (fieldsOf H₁ c ≡ just bs) × (fs ≡ as ++ bs))
+       → proj₂ (layIn H₁ (proj₂ (layIn G₁ i))) ≡ i + length fs
+    by (as , bs , ea , eb , refl) =
+      trans (fields-len fb (proj₂ (layIn G₁ i)) c eb)
+        (trans (cong (_+ length bs) (fields-len fa i a ea))
+          (trans (Data.Nat.Properties.+-assoc i (length as) (length bs)) (cong (i +_) (sym (Data.List.Properties.length-++ as)))))
+fields-len (f-pair fa fb) i sv-unit ()
+fields-len (f-pair fa fb) i (sv-inl _) ()
+fields-len (f-pair fa fb) i (sv-inr _) ()
+fields-len (f-pair fa fb) i (sv-var _) ()
+fields-len (f-pair fa fb) i sv-hidden ()
+fields-len (f-pair fa fb) i (sv-lit _) ()
+fields-len (f-pair fa fb) i (sv-op _ _) ()
+fields-len (f-pair fa fb) i (sv-lam1 _ _ _) ()
+fields-len (f-pair fa fb) i (sv-lamω _ _ _) ()
+fields-len (f-pair fa fb) i (sv-lamωᶜ _ _ _) ()
+fields-len (f-pair fa fb) i (sv-ct _) ()
+fields-len (f-pair fa fb) i (sv-in _) ()
+fields-len (f-pair fa fb) i (sv-cond _ _ _) ()
+fields-len (f-pair fa fb) i (sv-app _ _) ()
 
 module MF {G : LF} where
   open SlotsOf {G} using (T; Slot; sb; sk; slots)
