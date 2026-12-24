@@ -11,20 +11,22 @@
 
 {-# OPTIONS --guardedness #-}
 
-open import Data.Nat using (ℕ; _+_)
+open import Data.Nat using (ℕ; zero; suc; _+_)
 open import Data.List using (List; []; _∷_; _++_)
-open import Data.Product.Base using (_,_)
+open import Data.Product.Base using (Σ; _×_; _,_)
+open import Data.Maybe.Base using (just)
 open import Data.Sum.Base using (inj₁; inj₂)
 open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; cong; cong₂)
 open import Once.Spec.Numerics using (TargetNum)
 open import Once.IR.Semantics.Trace using (FFIAnswers)
-open import Once.LinCore.Core.FlatTypes using (Base)
+open import Once.LinCore.Core.FlatTypes using (Base; ⟦_⟧b)
 
 module Once.LinCore.VCode.Arm.TreeWrite.Relab (fmt : TargetNum) (ans : FFIAnswers) (bw : Base → ℕ) where
 
-open import Once.LinCore.Core.Syntax fmt using (LF; LF∙; LTy; μt; Kone; _⊕f_; Mu; inμ; FS)
+open import Once.LinCore.Core.Syntax fmt using (LF; LF∙; LTy; μt; Kone; _⊕f_; Mu; inμ; FS; coh)
 open import Once.LinCore.Core.Values fmt bw using (Id; MV; mmu; minl; minr; mpair; mbase; mone)
-open import Once.LinCore.Events.Semantics fmt ans bw using (cnt; δ)
+open import Once.LinCore.Events.Semantics fmt ans bw using (cnt; δ; er)
+open import Once.LinCore.VCode.Arm.Recursion.Slots fmt ans bw using (nth; module SlotsOf)
 open import Once.LinCore.VCode.Arm.Recursion.CoreRun fmt ans bw using (Flat; f-id; f-one; f-b; f-pair)
 open import Once.LinCore.VCode.Arm.TreeWalk.Visited fmt ans bw using (module TCs)
 
@@ -64,3 +66,38 @@ module RL {G : LF} (fG : Flat G) where
   cntL-relab f-one v d j                      = refl
   cntL-relab f-b (mbase h) d j                = refl
   cntL-relab (f-pair fa fb) (mpair x y) (a , b) j = cong₂ _+_ (cntL-relab fa x a j) (cntL-relab fb y b j)
+
+  open SlotsOf {G} using (Slot; sb; sk; slots)
+
+  -- ★ the slots of a layer at the walked layer's names: each child the child's answer at its names, each word the answer's
+  data RS : List Slot → List Slot → List Slot → Set where
+    []  : RS [] [] []
+    kid : ∀ {a b c v q} → RS a b c → RS (sk v ∷ a) (sk q ∷ b) (sk (relab v (er q)) ∷ c)
+    wrd : ∀ {a b c bs} {h d : ⟦ bs ⟧b} → RS a b c → RS (sb {bs} h ∷ a) (sb {bs} d ∷ b) (sb {bs} d ∷ c)
+
+  rs-++ : ∀ {a b c a′ b′ c′} → RS a b c → RS a′ b′ c′ → RS (a ++ a′) (b ++ b′) (c ++ c′)
+  rs-++ []      q = q
+  rs-++ (kid p) q = kid (rs-++ p q)
+  rs-++ (wrd p) q = wrd (rs-++ p q)
+
+  -- ★ a layer at the walked layer's names: its slots so
+  relab-slots : ∀ {H} (fH : Flat H) (x p : MV (LF∙ H T)) → RS (slots fH x) (slots fH p) (slots fH (relabL fH x (coh H T (er p))))
+  relab-slots f-id x p = kid []
+  relab-slots f-one x p = []
+  relab-slots f-b (mbase h) (mbase d) = wrd []
+  relab-slots (f-pair fa fb) (mpair x y) (mpair p q) = rs-++ (relab-slots fa x p) (relab-slots fb y q)
+
+  -- field `j` of the answer at the names: a child's or a word's
+  rs-kid : ∀ {a b c j r} → RS a b c → nth c j ≡ just (sk r)
+         → Σ (MV T) λ v → Σ (MV T) λ q → (nth a j ≡ just (sk v)) × (nth b j ≡ just (sk q)) × (r ≡ relab v (er q))
+  rs-kid {j = zero}  (kid p) refl = _ , _ , refl , refl , refl
+  rs-kid {j = zero}  (wrd p) ()
+  rs-kid {j = suc j} (kid p) e    = rs-kid p e
+  rs-kid {j = suc j} (wrd p) e    = rs-kid p e
+
+  rs-wrd : ∀ {a b c j bs} {d : ⟦ bs ⟧b} → RS a b c → nth c j ≡ just (sb {bs} d)
+         → Σ ⟦ bs ⟧b λ h → (nth a j ≡ just (sb {bs} h)) × (nth b j ≡ just (sb {bs} d))
+  rs-wrd {j = zero}  (wrd p) refl = _ , refl , refl
+  rs-wrd {j = zero}  (kid p) ()
+  rs-wrd {j = suc j} (kid p) e    = rs-wrd p e
+  rs-wrd {j = suc j} (wrd p) e    = rs-wrd p e
