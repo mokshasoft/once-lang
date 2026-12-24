@@ -13,21 +13,36 @@
 open import Data.Nat using (ℕ; zero; suc)
 open import Data.List using (List; []; _∷_; _++_; length)
 open import Data.Maybe.Base using (Maybe; just; nothing; _>>=_)
-open import Data.Product.Base using (Σ; _×_; _,_)
-open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; cong)
+open import Data.Product.Base using (Σ; _×_; _,_; proj₂)
+open import Data.Unit.Base using (⊤; tt)
+open import Data.Sum.Base using (inj₁; inj₂)
+open import Data.Bool.Base using (Bool; true; false; _∨_)
+open import Data.List.Membership.Propositional using (_∈_)
+open import Data.List.Relation.Unary.Any using (here; there)
+import Data.List.Membership.Propositional.Properties
+import Data.Nat.Properties
+import Data.Nat
+import Data.Empty
+import Data.Product.Base
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; cong; sym; trans)
 open import Once.Spec.Numerics using (TargetNum)
 open import Once.IR.Semantics.Trace using (FFIAnswers)
 open import Once.LinCore.Core.FlatTypes using (Base)
 
 module Once.LinCore.VCode.Arm.TreeWrite.MapFields (fmt : TargetNum) (ans : FFIAnswers) (bw : Base → ℕ) where
 
-open import Once.LinCore.Core.Syntax fmt using (LF; LF∙; LTy; Bt; μt; Kone; _⊕f_)
+open import Once.LinCore.Core.Syntax fmt using (LF; LF∙; LTy; Bt; μt; Kone; _⊕f_; ⟦_⟧)
+open import Once.LinCore.Core.FlatTypes using (int)
 open import Once.LinCore.CoreOpt.Normalise fmt using (SV; sv-pair)
-open import Once.LinCore.CoreOpt.Recognise.Tree fmt using (fieldsOf)
+open import Once.LinCore.CoreOpt.Recognise.Tree fmt using (fieldsOf; kidsOf; has; layIn)
 open import Once.LinCore.CoreOpt.NormaliseSound fmt ans bw using (Asg; Mt; m-pair; m-var; m-hidden; m-op; m-condˡ; m-condʳ; m-app)
 open import Once.LinCore.Core.Values fmt bw using (MV; mpair; mbase)
+open import Once.LinCore.Events.Semantics fmt ans bw using (er)
 open import Once.LinCore.VCode.Arm.Recursion.CoreRun fmt ans bw using (Flat; f-id; f-one; f-b; f-pair)
 open import Once.LinCore.VCode.Arm.Recursion.Slots fmt ans bw using (nth; module SlotsOf)
+open import Once.LinCore.VCode.Arm.Recursion.CoreRun fmt ans bw using (σS₀; σS; atW)
+open import Once.LinCore.VCode.Arm.TreeWalk.CoreRun fmt ans bw using (layInSyms)
+open import Once.LinCore.VCode.Arm.TreeWrite.CoreRun fmt ans bw using (layInT; σT₀; σT)
 
 private
   -- (two independent reads, then their join)
@@ -37,6 +52,28 @@ private
   bind2 (just as) (just bs) refl = as , bs , refl , refl , refl
   bind2 (just as) nothing ()
   bind2 nothing mb ()
+
+  ∨-l : ∀ {a b} → a ∨ b ≡ false → a ≡ false
+  ∨-l {false} _ = refl
+
+  ∨-r : ∀ {a b} → a ∨ b ≡ false → b ≡ false
+  ∨-r {false} e = e
+
+  -- (a list's `has` over a join)
+  has-++ : ∀ (xs ys : List ℕ) k → has (xs ++ ys) k ≡ false → (has xs k ≡ false) × (has ys k ≡ false)
+  has-++ []       ys k e = refl , e
+  has-++ (x ∷ xs) ys k e = by (Data.Nat._≡ᵇ_ k x) refl
+    where
+      by : ∀ b → Data.Nat._≡ᵇ_ k x ≡ b → (has (x ∷ xs) k ≡ false) × (has ys k ≡ false)
+      by false q = let r = has-++ xs ys k (∨-r {Data.Nat._≡ᵇ_ k x} e) in trans (cong (_∨ has xs k) q) (Data.Product.Base.proj₁ r) , proj₂ r
+      by true  q = Data.Empty.⊥-elim (t≢f (trans (sym q) (∨-l {Data.Nat._≡ᵇ_ k x} e)))
+        where
+          t≢f : true ≡ false → Data.Empty.⊥
+          t≢f ()
+
+  ≡ᵇ-refl : ∀ k → Data.Nat._≡ᵇ_ k k ≡ true
+  ≡ᵇ-refl zero    = refl
+  ≡ᵇ-refl (suc k) = ≡ᵇ-refl k
 
 module MF {G : LF} where
   open SlotsOf {G} using (T; Slot; sb; sk; slots)
@@ -76,3 +113,30 @@ module MF {G : LF} where
   fmts-nth : ∀ {σ es ss j e s} → FMts σ es ss → nth es j ≡ just e → nth ss j ≡ just s → FMt σ e s
   fmts-nth {j = zero}  (m ∷ _)  refl refl = m
   fmts-nth {j = suc j} (_ ∷ ms) p    q    = fmts-nth ms p q
+
+  -- two layers' words the same (their children any)
+  SameB : ∀ {H} → Flat H → MV (LF∙ H T) → MV (LF∙ H (Bt int)) → Set
+  SameB f-id _ _                           = ⊤
+  SameB f-one _ _                          = ⊤
+  SameB f-b (mbase h) (mbase h′)           = h ≡ h′
+  SameB (f-pair fa fb) (mpair x y) (mpair x′ y′) = SameB fa x x′ × SameB fb y y′
+
+  -- ★ a word field's symbol, as the core numbers a layer, is the machine's for a layer of the same words
+  own-tr : ∀ {H} (fH : Flat H) i (yT : MV (LF∙ H T)) (yS : MV (LF∙ H (Bt int))) → SameB fH yT yS
+         → ∀ {k A d} → (k , (A , d)) ∈ layInT fH i yT → has (kidsOf H i) k ≡ false → σS₀ (layInSyms fH i yS) k A d
+  own-tr f-id i yT yS _ (here refl) hk = Data.Empty.⊥-elim (t≢f (trans (sym (cong (_∨ false) (≡ᵇ-refl i))) hk))
+    where
+      t≢f : true ≡ false → Data.Empty.⊥
+      t≢f ()
+  own-tr f-id i yT yS _ (there ()) hk
+  own-tr f-one i yT yS _ () hk
+  own-tr (f-b {b}) i (mbase h) (mbase h′) refl (here refl) hk = 0 , (b , h) , here refl , refl
+  own-tr (f-b {b}) i (mbase h) (mbase h′) refl (there ()) hk
+  own-tr (f-pair {G₁} {H₁} fa fb) i (mpair x y) (mpair x′ y′) (sx , sy) {k} m hk =
+    by (Data.List.Membership.Propositional.Properties.∈-++⁻ (layInT fa i x) m) (has-++ (kidsOf G₁ i) (kidsOf H₁ (proj₂ (layIn G₁ i))) k hk)
+    where
+      by : _ → _ → σS₀ (layInSyms fa i x′ ++ layInSyms fb (proj₂ (layIn G₁ i)) y′) k _ _
+      by (inj₁ mx) (hx , hy) = let (z , bh , mm , aw) = own-tr fa i x x′ sx mx hx
+                                             in z , bh , Data.List.Membership.Propositional.Properties.∈-++⁺ˡ mm , aw
+      by (inj₂ my) (hx , hy) = let (z , bh , mm , aw) = own-tr fb (proj₂ (layIn G₁ i)) y y′ sy my hy
+                                             in z , bh , Data.List.Membership.Propositional.Properties.∈-++⁺ʳ (layInSyms fa i x′) mm , aw
