@@ -151,6 +151,7 @@ open import Data.Product.Base using (proj₁; proj₂)
 open import Data.Bool using (true; false)
 import Data.Bool
 import Data.Unit
+import Data.Sum
 import Data.Nat
 import Data.Nat.Base
 import Once.Spec.Numerics
@@ -170,7 +171,7 @@ open import Once.Adequacy.ArchCorrectness.X86-64.StepLemmas using (fetch-exec; e
 -- the correspondence it re-exports) into this interface.
 import Once.Adequacy.ArchCorrectness.X86-64.FlatSimulation
 module FlatSimulation = Once.Adequacy.ArchCorrectness.X86-64.FlatSimulation o FS word-eq fmt-eq
-  using (ZeroFlag; b-cmp-reg-imm; room-step-x86; zroom-step-x86; lroom-step-x86; brc-taken; mem-taken; zf-taken; start-step-x86; x86-64-block-steps; x86-64-link-claim; xrreg; module C; module CompiledCorrespondence)
+  using (ZeroFlag; b-cmp-reg-imm; room-step-x86; zroom-step-x86; lroom-step-x86; cpush-step-x86; cpush-at-null-x86; cpush-at-word-x86; brc-taken; mem-taken; zf-taken; start-step-x86; x86-64-block-steps; x86-64-link-claim; xrreg; module C; module CompiledCorrespondence)
 open FlatSimulation
 open FlatSimulation.CompiledCorrespondence using (CompiledCorr; module CompiledCorr)
 import Once.Adequacy.ArchCorrectness.X86-64.RSigopStep
@@ -518,7 +519,7 @@ module EE = Engine o FS slot-size word-eq Reg x86-64-roles X.W.modulus
                    x86-64-emitter x86-64-machine x86-64-traceloop
   using ( FlatInv; room-same; mkFlatInv; flat-inv-step; block-run-exec
         ; events-running-end; sigop-concrete-fetch; sigop-run-arith
-        ; sigop-run-external; event-of-pure; StuckAt; StuckSteps; Supply
+        ; sigop-run-external; event-of-pure; StuckAt; StuckSteps; Supply; PushAt; pa-null; pa-word
         ; stuck-result )
 
 
@@ -1017,6 +1018,10 @@ x86-64-supply = record
   ; room-step = λ prog fs s k run cc st ls h ft → room-step-x86 prog fs s k cc st ls h ft (InS.sp-range (dataCorr cc))
   ; zroom-step = zroom-step-x86
   ; lroom-step = lroom-step-x86
+  ; cpush-step = cpush-step-x86
+  ; cpush-at-step = λ { prog fs s r k (EE.pa-null om e) cc h ft sl ln →
+                          Data.Sum.inj₁ (_ , refl , refl , refl , Data.Unit.tt , cpush-at-null-x86 prog fs s r k cc h ft om e)
+                      ; prog fs s r k (EE.pa-word v om nz e) cc h ft sl ln → cpush-at-word-x86 prog fs s r k v cc h ft om nz e sl ln }
   ; start-step = λ prog fs s b rsv run cc h ft → start-step-x86 prog fs s b rsv cc h ft (InS.sp-range (dataCorr cc))
   ; frame-range = frame-range ; mod-eq = cong (λ n → 2 Data.Nat.Base.^ Once.Spec.Numerics.TargetNum.int-bits n) num-eq
   ; tag-fits = tag-fits ; lit-fits = lit-fits ; float-fits = float-fits

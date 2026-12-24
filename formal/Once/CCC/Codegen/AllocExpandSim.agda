@@ -1163,18 +1163,6 @@ module _ (C : Classes) (P : AbstractTrace) (Sz : ℕ → Set) where
       go (just v) e _ = subst₂ (λ a b → Rel C P Sz (push-if (just false) a fs) (push-if (just false) b gs)) (sym e) (sym (word-rel R (ro-reg r) e))
                           (push-if-rel R pc (just false) (just v))
 
-  step-push-at : ∀ {fs gs} (R : Rel C P Sz fs gs) r k → off C 0 P (suc (fpc fs)) ≡ suc (fpc gs)
-               → LocState.faulted (floc (do-push-at r k fs)) ≡ false → Rel C P Sz (do-push-at r k fs) (do-push-at r k gs)
-  step-push-at {fs} {gs} R r k pc nf = go (opndWord (floc fs) (ro-at r k)) refl nf
-    where
-      go : ∀ w → opndWord (floc fs) (ro-at r k) ≡ w → LocState.faulted (floc (push-if (tag-test w) w fs)) ≡ false
-         → Rel C P Sz (do-push-at r k fs) (do-push-at r k gs)
-      go nothing  e ()
-      go (just v) e _ =
-        subst₂ (λ a b → Rel C P Sz (push-if (tag-test a) a fs) (push-if (tag-test b) b gs)) (sym e) (sym (word-rel R (ro-at r k) e))
-          (subst (λ t → Rel C P Sz (push-if (tag-test (just v)) (just v) fs) (push-if t (just (rv (ρ R) v)) gs)) (sym (tag-rv (ρ R) (just v)))
-                 (push-if-rel R pc (tag-test (just v)) (just v)))
-
   step-pop : ∀ {fs gs} (R : Rel C P Sz fs gs) r → off C 0 P (suc (fpc fs)) ≡ suc (fpc gs) → Rel C P Sz (do-pop r fs) (do-pop r gs)
   step-pop {fs} {gs} R r pc =
     subst (λ b → Rel C P Sz (do-pop r fs) (pop-at b r gs)) (sym gate-eq) (go (FlatMachine.pop-ok {FS} r (falloc fs)))
@@ -1353,6 +1341,28 @@ module _ (C : Classes) (P : AbstractTrace) (Sz : ℕ → Set) where
                   → LocState.faulted (floc (flat-exec-instr (instr-ctrl (c-branch-reg c z l)) P fs)) ≡ false
                   → Rel C P Sz (flat-exec-instr (instr-ctrl (c-branch-reg c z l)) P fs) (flat-exec-instr (instr-ctrl (c-branch-reg c z l)) E gs)
   step-branch-reg {fs} {gs} R c z l pe f nf = test-step R c z l pe f (reg-test (falloc fs) (floc fs) c) refl nf
+
+  -- (the other tree walks W4) a word in memory pushed unless a null: its test a memory branch's (`test-rel`), the same
+  -- on both sides, its word the renamed one
+  step-push-at : ∀ {fs gs} (R : Rel C P Sz fs gs) r k → off C 0 P (suc (fpc fs)) ≡ suc (fpc gs)
+               → LocState.faulted (floc (do-push-at r k fs)) ≡ false → Rel C P Sz (do-push-at r k fs) (do-push-at r k gs)
+  step-push-at {fs} {gs} R r k pc nf =
+    go (reg-test (falloc fs) (floc fs) (cd-mem r k)) refl (opndWord (floc fs) (ro-at r k)) refl nf
+    where
+      no-word : ∀ g {b} → ifRd g (tag-test nothing) ≡ just b → Data.Empty.⊥
+      no-word true  ()
+      no-word false ()
+      go : ∀ t → reg-test (falloc fs) (floc fs) (cd-mem r k) ≡ t → ∀ w → opndWord (floc fs) (ro-at r k) ≡ w
+         → LocState.faulted (floc (push-if t w fs)) ≡ false → Rel C P Sz (do-push-at r k fs) (do-push-at r k gs)
+      go nothing  et w        ew ()
+      go (just b) et nothing  ew _ =
+        Data.Empty.⊥-elim (no-word (opnds-gated (falloc fs) (floc fs) (ro-at r k ∷ []))
+                             (subst (λ w → ifRd (opnds-gated (falloc fs) (floc fs) (ro-at r k ∷ [])) (tag-test w) ≡ just b) ew et))
+      go (just b) et (just v) ew _ =
+        subst₂ (λ a c → Rel C P Sz (push-if a (opndWord (floc fs) (ro-at r k)) fs) (push-if c (opndWord (floc gs) (ro-at r k)) gs))
+               (sym et) (sym (test-rel R (cd-mem r k) et))
+          (subst₂ (λ a c → Rel C P Sz (push-if (just b) a fs) (push-if (just b) c gs)) (sym ew) (sym (word-rel R (ro-at r k) ew))
+             (push-if-rel R pc (just b) (just v)))
 
   step-rsigop : ∀ {fs gs} (R : Rel C P Sz fs gs) {A B} (si : SigOpInfo A B) as d → fetch P (fpc fs) ≡ just (instr-reg-op (r-sigop si as d))
               → LocState.faulted (floc (flat-exec-instr (instr-reg-op (r-sigop si as d)) P fs)) ≡ false

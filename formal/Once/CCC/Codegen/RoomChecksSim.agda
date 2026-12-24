@@ -275,7 +275,7 @@ module RoomSim {FS : FrameSemantics} (t : AbstractTrace) where
   step-lift fs i@(Once.CCC.Machine.SMCore.instr-list _) = gated′ fs i (λ _ _ → refl)
   step-lift fs (instr-ctrl (Once.CCC.Machine.SMCore.c-push r)) = push-lift fs (just false) (Once.CCC.Machine.SMCore.opndWord (floc fs) (Once.CCC.Machine.SMCore.ro-reg r))
   step-lift fs (instr-ctrl (Once.CCC.Machine.SMCore.c-keep r)) = push-lift fs (just false) (Once.CCC.Machine.SMCore.opndWord (floc fs) (Once.CCC.Machine.SMCore.ro-reg r))
-  step-lift fs (instr-ctrl (Once.CCC.Machine.SMCore.c-push-at r k)) = push-lift fs (tag-test (Once.CCC.Machine.SMCore.opndWord (floc fs) (Once.CCC.Machine.SMCore.ro-at r k))) (Once.CCC.Machine.SMCore.opndWord (floc fs) (Once.CCC.Machine.SMCore.ro-at r k))
+  step-lift fs (instr-ctrl (Once.CCC.Machine.SMCore.c-push-at r k)) = push-lift fs (reg-test (falloc fs) (floc fs) (Once.CCC.Machine.SMCore.cd-mem r k)) (Once.CCC.Machine.SMCore.opndWord (floc fs) (Once.CCC.Machine.SMCore.ro-at r k))
   step-lift fs (instr-ctrl (Once.CCC.Machine.SMCore.c-pop r)) = pop-lift fs (FlatMachine.pop-ok {FS} r (falloc fs)) r
   step-lift fs (instr-ctrl (Once.CCC.Machine.SMCore.c-call-top f)) = call-lift fs f
   step-lift fs i@(instr-free-heap _) = gated′ fs i (λ _ _ → refl)

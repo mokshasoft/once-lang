@@ -108,7 +108,10 @@ import Once.CCC.Machine.FnCall
 module SMC = Once.CCC.Machine.SMCore
 import Once.CCC.Codegen.PushZones
 module PZR = Once.CCC.Codegen.PushZones.Rules {FS}
+import Data.List.Relation.Unary.All
 module PZ = Once.CCC.Codegen.PushZones {FS}
+import Once.Adequacy.ArchCorrectness.FlatCore.FrameBounds
+module FB = Once.Adequacy.ArchCorrectness.FlatCore.FrameBounds o FS slot-size word-eq
 open import Once.Arith.CmpOp using (cmp-word; c-eq)
 open import Once.Spec.Numerics using (TargetNum)
 import Data.Bool.Base
@@ -139,15 +142,17 @@ open CFC using (HeapView; slots)
 -- plan 0.123 A.4 step 5: THE BUDGET the room checks re-arm, carried beside the
 -- correspondence; it is where every spending instruction's room comes from.
 open import Once.Adequacy.ArchCorrectness.FlatCore.PushRegion o FS slot-size word-eq Reg roles State rreg memory xhalted heap-base
-  using (PBudget; InvOps; module InvOps; budget-ops; region-ops; pb-in-i; pb-room0; pb-zroom; pb-open; open-r0; pb-entry-pro; pb-front-pro; pb-pro; pb-ret; module PBudget; pb-in-z; pb-word; pb-top; pb-enter; pb-arm; pb-lroom-pro; pb-keep; pb-pop; pb-restores; pb-push-mark)
+  using (PBudget; InvOps; module InvOps; budget-ops; region-ops; pb-in-i; pb-room0; pb-zroom; pb-open; open-r0; pb-cpush; pb-cskip; pb-entry-pro; pb-front-pro; pb-pro; pb-ret; module PBudget; pb-in-z; pb-word; pb-top; pb-enter; pb-arm; pb-lroom-pro; pb-keep; pb-pop; pb-restores; pb-push-mark)
 open import Once.Adequacy.ArchCorrectness.FlatCore.Budget o FS slot-size word-eq Reg roles State rreg memory xhalted heap-base
-  using (Budget; fbase-shift; straight-frame; straight-saved; bg-view; bg-plain; bg-str; bg-spent-str; bg-alloc; bg-ret-from
+  using (Budget; fbase; fbase-shift; straight-frame; straight-saved; bg-view; bg-plain; bg-str; bg-spent-str; bg-alloc; bg-ret-from
         ; bg-call; bg-room; bg-entry; bg-label; bg-ret; bg-start; floor-by; lim-sp; room-h; fresh-of; entry-room; entry-front; outZ-in
         ; call-fn-room; call-clo-room; call-slot; call-front; sigop-room; module Budget)
 -- D490: the depth table the checks were placed by, and its certificate
 open import Once.CCC.Codegen.RoomChecks using (module Rooms; r0)
 open Rooms (FrameSemantics.fs-rooms FS) using (tbl)
 open import Once.CCC.Codegen.StackDepth using (module Depths; module Cert)
+import Once.CCC.Codegen.StackDepth
+module SD = Once.CCC.Codegen.StackDepth
 open import Once.CCC.Codegen.RoomChecksFacts (FrameSemantics.fs-rooms FS) using (module PickCert)
 open PickCert {FS} using (at-fetch)
 
@@ -1041,6 +1046,53 @@ module Dispatch (sup : Supply) where
       w-eq : FlatMachine.polar {FS} z (just (rreg s (RegRoles.areg roles r) ≡ᵇ 0)) ≡ just (polB z b)
       w-eq = trans (cong (λ x → FlatMachine.polar {FS} z (just (x ≡ᵇ 0))) w-enc) (trans (cong (λ q → FlatMachine.polar {FS} z (just q)) (proj₂ (proj₂ A))) (polar-just z b))
 
+  -- ★ (the other tree walks W4) A `c-push-at`'s CELL, on both machines: read past the frame gate (`reg-test`'s
+  -- `cd-mem`, as a memory branch's), its word a null (0 on the machine, not pushed) or one pushed (not 0)
+  push-at-view : ∀ {hv : HeapView} prog fs s r k → CompiledCorr hv prog fs s → RunAt prog fs → halted (floc fs) ≡ false
+               → fetch prog (fpc fs) ≡ just (instr-ctrl (c-push-at r k))
+               → PushAt hv prog fs s r k
+  push-at-view {hv} prog fs s r k cc run h ftq =
+    go (FlatMachine.reg-test {FS} (falloc fs) (floc fs) (cd-mem r k)) refl (opndWord (floc fs) (ro-at r k)) refl
+       (step-ok prog fs (instr-ctrl (c-push-at r k)) run h ftq)
+    where
+      g = FlatMachine.opnds-gated {FS} (falloc fs) (floc fs) (ro-at r k ∷ [])
+      split : ∀ g′ (m : Maybe Bool) {b} → SMC.ifRd g′ m ≡ just b → (g′ ≡ true) × (m ≡ just b)
+      split true  m e = refl , e
+      split false m ()
+      no-word : ∀ g′ {b} → SMC.ifRd g′ (FlatMachine.tag-test {FS} nothing) ≡ just b → ⊥
+      no-word true  ()
+      no-word false ()
+      tc-of : ∀ u {b} → FlatMachine.tag-test {FS} (just u) ≡ just b → TagCell u
+      tc-of (SV-Tag n)               _ = tc-tag n
+      tc-of (SV-Ptr (AtDynamic hl))  _ = tc-ptr hl
+      tc-of (SV-Ptr (AtStack _ _))   ()
+      tc-of (SV-Lit _ _)             ()
+      tc-of (SV-Code _)              ()
+      fin : ∀ u b → opndWord (floc fs) (ro-at r k) ≡ just u → opndM s (ro-at r k) ≡ just (CFC.enc-sv hv u)
+          → (CFC.enc-sv hv u ≡ᵇ 0) ≡ b → FlatMachine.reg-test {FS} (falloc fs) (floc fs) (cd-mem r k) ≡ just b
+          → PushAt hv prog fs s r k
+      fin u true  ew om z et =
+        pa-null (trans om (cong just (Data.Nat.Properties.≡ᵇ⇒≡ (CFC.enc-sv hv u) 0 (subst Data.Bool.Base.T (sym z) tt))))
+                (cong (λ t → FlatMachine.push-if {FS} t (opndWord (floc fs) (ro-at r k)) fs) et)
+      fin u false ew om z et =
+        pa-word u om z (trans (cong (λ t → FlatMachine.push-if {FS} t (opndWord (floc fs) (ro-at r k)) fs) et)
+                              (cong (λ w → FlatMachine.push-if {FS} (just false) w fs) ew))
+      go : ∀ t → FlatMachine.reg-test {FS} (falloc fs) (floc fs) (cd-mem r k) ≡ t → ∀ w → opndWord (floc fs) (ro-at r k) ≡ w
+         → LocState.faulted (floc (FlatMachine.push-if {FS} t w fs)) ≡ false → PushAt hv prog fs s r k
+      go nothing  et w        ew ()
+      go (just b) et nothing  ew _ = ⊥-elim (no-word g (subst (λ w → SMC.ifRd g (FlatMachine.tag-test {FS} w) ≡ just b) ew et))
+      go (just b) et (just u) ew _ = fin u b ew om (trans (proj₂ (proj₂ A)) b′≡b) et
+        where
+          S = split g (FlatMachine.tag-test {FS} (just u)) (subst (λ w → SMC.ifRd g (FlatMachine.tag-test {FS} w) ≡ just b) ew et)
+          tc = tc-of u (proj₂ S)
+          pb = subst (PtrB? (block-size (falloc fs))) ew (pb-word-at (block-size (falloc fs)) (floc fs) r k (run-ptr-bounds prog fs run))
+          oat = RSC.opnd-at (dataCorr cc) regs-real (CFC.regs-off (dataCorr cc) (run-ptr-bounds prog fs run)) (ro-at r k ∷ []) 0 (ro-at r k) u
+                  (proj₁ S) refl ew
+          om = opndM-at {hv} s (ro-at r k) u oat
+          A = tag-ans cc u tc pb
+          b′≡b : proj₁ A ≡ b
+          b′≡b = Data.Maybe.Properties.just-injective (trans (sym (proj₁ (proj₂ A))) (proj₂ S))
+
   -- (decision 3) a comparison's machine words are words of the target: the store invariant's (D397)
   -- a register SigOp past its gate writes one of the target's registers
   gate-dst : ∀ fs {A B} (si : SigOpInfo A B) as d g → ZfWriter (instr-reg-op (r-sigop si as d)) (Gp g)
@@ -1593,15 +1645,104 @@ module Dispatch (sup : Supply) where
   shared-step O {hv} n IH ev env prog fs s _ (sh-btag m) cc bg wf h ftq fl = tag-branch-step O n IH ev env prog fs s m cc bg wf h ftq
   shared-step O {hv} n IH ev env prog fs s _ (sh-breg r z m) cc bg wf h ftq fl = reg-branch-step O n IH ev env prog fs s r z m cc bg wf h ftq fl
 
-  -- ★ OWED (the other tree walks W1; W2–W4 discharge it): a walk's checked push (`c-push`, `c-push-at`: `push-room`
-  -- then the push) in its region, at the region's invariant
-  module CheckedPushOwed where
-    postulate
-      cpush : ∀ {hv : HeapView} n → InvIH PBudget n → ∀ (ev : RT.EvExtractor) (env : RT.ArithEnv) prog fs s i
+  -- ★ (the other tree walks W2) A WALK'S CHECKED PUSH in its region (`c-push`, `c-push-at`): the arch's run of its
+  -- check (the stack pointer at a whole word, `FrameBounds.run-frames`), then the push — its word's room found
+  -- (`PushRegion.pb-cpush`) — or a null skipped (`pb-cskip`); or, as a room check's, the run out of room
+  cpush-run : ∀ {hv : HeapView} n → InvIH PBudget n → ∀ (ev : RT.EvExtractor) (env : RT.ArithEnv) prog fs s i → CheckedPush i
+            → (pv : PushView i prog fs)
+            → (Σ ℕ (λ k → rreg s sp-reg ≡ k * slot-size) → FlatState.flink fs ≡ nothing → CPushStep hv prog fs s i (RoomAt pv hv s))
             → CompiledCorr hv prog fs s → PBudget hv prog fs → FlatInv ev env prog fs → halted (floc fs) ≡ false
             → fetch prog (fpc fs) ≡ just i
             → Σ ℕ (λ M → AgreeAt (RT.run-events ev env (LocState.ev-log (floc fs)) M (compile-trace prog) s)
                   (event-of i fs ▹ flat-events n prog (flat-exec-instr i prog fs)) (ctrl-of i + flat-ctrls n prog (flat-exec-instr i prog fs)) M)
+  cpush-run {hv} n IH ev env prog fs s i ci pv step cc pb wf h ftq = go pv (step sl ln)
+    where
+      sl : Σ ℕ (λ k → rreg s sp-reg ≡ k * slot-size)
+      sl = subst (λ x → Σ ℕ (λ k → x ≡ k * slot-size)) (sym (CFC.FlatCorr.sp-eq (dataCorr cc)))
+             (proj₁ (Data.List.Relation.Unary.All.head (proj₂ (FB.run-frames (inv-run wf)))))
+      nroom : ∀ k → i ≡ instr-room k → ⊥
+      nroom k e = cp-room ci e
+        where cp-room : ∀ {i′} → CheckedPush i′ → i′ ≡ instr-room k → ⊥
+              cp-room cp-push ()
+              cp-room cp-at   ()
+      nent : ∀ (ℓ : EntryId) (bb : ℕ) → fetch prog (fpc fs) ≡ just (instr-ctrl (c-entry ℓ bb)) → ⊥
+      nent ℓ bb e = cp-ent ci (trans (sym ftq) e)
+        where cp-ent : ∀ {i′} → CheckedPush i′ → just i′ ≡ just (instr-ctrl (c-entry ℓ bb)) → ⊥
+              cp-ent cp-push ()
+              cp-ent cp-at   ()
+      ln = run-link-nothing prog fs (inv-run wf) ftq nroom nent
+      np : PZ.proShape? i ≡ false
+      np = cp-np ci
+        where cp-np : ∀ {i′} → CheckedPush i′ → PZ.proShape? i′ ≡ false
+              cp-np cp-push = refl
+              cp-np cp-at   = refl
+      zi = pb-in-z pb ftq np
+      z0 : PZ.PushCert.cred (PBudget.pb-pc pb) (suc (fpc fs)) ≡ 0
+      z0 = cp-cred ci (pb-in-i pb ftq np)
+        where cp-cred : ∀ {i′} → CheckedPush i′ → PZ.InI prog (PZ.PushCert.zone (PBudget.pb-pc pb)) (PZ.PushCert.cred (PBudget.pb-pc pb)) (fpc fs) i′
+                      → PZ.PushCert.cred (PBudget.pb-pc pb) (suc (fpc fs)) ≡ 0
+              cp-cred cp-push e = e
+              cp-cred cp-at   e = e
+      cp-falls : ∀ {i′} → CheckedPush i′ → SD.falls-k (SD.kind i′) ≡ true
+      cp-falls cp-push = refl
+      cp-falls cp-at   = refl
+      cp-ctrl : ∀ {i′} c → CheckedPush i′ → ctrl-of i′ ≤ suc c
+      cp-ctrl c cp-push = s≤s z≤n
+      cp-ctrl c cp-at   = s≤s z≤n
+      -- (run out of room at its check: no event yet)
+      cp-out : ∀ {i′} → CheckedPush i′ → ∀ c s' → exec c (compile-trace prog) s ≡ just s' → xhalted s' ≡ false
+             → mfetch (compile-trace prog) (xpc s') ≡ just (sigop-call host-exhausted-symbol)
+             → Σ ℕ (λ M → AgreeAt (RT.run-events ev env (LocState.ev-log (floc fs)) M (compile-trace prog) s)
+                   (event-of i′ fs ▹ flat-events n prog (flat-exec-instr i′ prog fs)) (ctrl-of i′ + flat-ctrls n prog (flat-exec-instr i′ prog fs)) M)
+      cp-out {i′} cp-push c s' ex hs' ft' =
+        c + 1 , subst (λ o → AgreeAt o (flat-events n prog (flat-exec-instr i′ prog fs))
+                                       (ctrl-of i′ + flat-ctrls n prog (flat-exec-instr i′ prog fs)) (c + 1))
+                      (sym (trans (block-run-exec ev env (LocState.ev-log (floc fs)) c 1 (compile-trace prog) s ex hs')
+                                  (RT.run-events-exhausted ev env (LocState.ev-log (floc fs)) 0 (compile-trace prog) s'
+                                     (sigop-call host-exhausted-symbol) hs' ft' (sigop-matchCall host-exhausted-symbol))))
+                      (inj₂ (refl , proj₁ (flat-events n prog (flat-exec-instr i′ prog fs)) , refl))
+      cp-out {i′} cp-at c s' ex hs' ft' =
+        c + 1 , subst (λ o → AgreeAt o (flat-events n prog (flat-exec-instr i′ prog fs))
+                                       (ctrl-of i′ + flat-ctrls n prog (flat-exec-instr i′ prog fs)) (c + 1))
+                      (sym (trans (block-run-exec ev env (LocState.ev-log (floc fs)) c 1 (compile-trace prog) s ex hs')
+                                  (RT.run-events-exhausted ev env (LocState.ev-log (floc fs)) 0 (compile-trace prog) s'
+                                     (sigop-call host-exhausted-symbol) hs' ft' (sigop-matchCall host-exhausted-symbol))))
+                      (inj₂ (refl , proj₁ (flat-events n prog (flat-exec-instr i′ prog fs)) , refl))
+      post : ∀ {hv′} (p : PushView i prog fs) → RoomAt p hv s
+           → CFC.HeapView.hfront hv′ ≡ CFC.HeapView.hfront hv → CFC.HeapView.hlim hv′ ≡ CFC.HeapView.hlim hv
+           → CFC.HeapView.hstarted hv′ ≡ CFC.HeapView.hstarted hv
+           → PBudget hv′ prog (flat-exec-instr i prog fs)
+      post (pv-pushed v e) rm hf hl hs =
+        pb-cpush pb ftq (cp-falls ci) zi z0 (subst (CFC.HeapView.hfront hv + slots 1 ≤_) (CFC.FlatCorr.sp-eq (dataCorr cc)) rm) hf hl hs
+          (at FlatState.fpc) (fbase-shift (flat-exec-instr i prog fs) fs 1 (at (λ z → current-frame (falloc z))))
+          (at (λ z → AllocState.marks (falloc z))) (at fret) (at (λ z → saved-frames (falloc z)))
+        where at : ∀ {A : Set} (g : FlatMachine.FlatState {FS} → A) → g (flat-exec-instr i prog fs) ≡ g (push-word v fs)
+              at g = cong g e
+      post (pv-skipped e) _ hf hl hs =
+        pb-cskip pb ftq (cp-falls ci) zi z0 hf hl hs (cong FlatState.fpc e) (cong fbase e)
+          (cong (λ z → AllocState.marks (falloc z)) e) (cong fret e) (cong (λ z → saved-frames (falloc z)) e)
+      hpost : (p : PushView i prog fs) → halted (floc (flat-exec-instr i prog fs)) ≡ false
+      hpost (pv-pushed v e) = subst (λ z → halted (floc z) ≡ false) (sym e) h
+      hpost (pv-skipped e)  = subst (λ z → halted (floc z) ≡ false) (sym e) h
+      cp-zp : ∀ {i′} s′ → CheckedPush i′ → ZfPost prog fs i′ s′
+      cp-zp s′ cp-push = tt
+      cp-zp s′ cp-at   = tt
+      cp-ev : ∀ {i′} → CheckedPush i′ → event-of i′ fs ≡ []
+      cp-ev cp-push = refl
+      cp-ev cp-at   = refl
+      cp-log : ∀ {i′} → CheckedPush i′ → LogFree i′
+      cp-log cp-push = tt
+      cp-log cp-at   = tt
+      cp-left : ∀ {i′} → CheckedPush i′ → LeftFree i′
+      cp-left cp-push = tt
+      cp-left cp-at   = tt
+      go : (p : PushView i prog fs) → CPushStep hv prog fs s i (RoomAt p hv s)
+         → Σ ℕ (λ M → AgreeAt (RT.run-events ev env (LocState.ev-log (floc fs)) M (compile-trace prog) s)
+               (event-of i fs ▹ flat-events n prog (flat-exec-instr i prog fs)) (ctrl-of i + flat-ctrls n prog (flat-exec-instr i prog fs)) M)
+      go p (inj₁ (hv′ , hf , hl , hs , rm , c , s′ , ex , cc′)) =
+        ccc-step-c n IH ev env prog fs s i (suc c) (cp-ctrl c ci) (s′ , ex , cc′) {cp-zp s′ ci} (λ _ → post p rm hf hl hs) wf ftq h
+          (cp-ev ci) (cp-log ci) (cp-left ci) (hpost p)
+      go p (inj₂ (c , s' , ex , hs' , ft')) = cp-out ci c s' ex hs' ft'
 
   mutual
     events-agree : ∀ {hv : HeapView} N (ev : RT.EvExtractor) (env : RT.ArithEnv)
@@ -1871,8 +2012,27 @@ module Dispatch (sup : Supply) where
     region-fetch n ev env prog fs s (instr-ctrl c-leave) cc pb wf h ftq fl = ⊥-elim (not-plain (pb-in-i pb ftq refl))
     -- ★ OWED (the other tree walks W1, discharged by W2–W4): a walk's checked push in its region (`push-room` then the
     -- push; `PushRegion`'s step from the check, the arch's block step of `push-room ++ push`)
-    region-fetch n ev env prog fs s (instr-ctrl (c-push r)) cc pb wf h ftq fl = CheckedPushOwed.cpush n (region-agree n) ev env prog fs s _ cc pb wf h ftq
-    region-fetch n ev env prog fs s (instr-ctrl (c-push-at r k)) cc pb wf h ftq fl = CheckedPushOwed.cpush n (region-agree n) ev env prog fs s _ cc pb wf h ftq
+    -- (the other tree walks W2) a walk's checked push
+    region-fetch n ev env prog fs s (instr-ctrl (c-push r)) cc pb wf h ftq fl =
+      cpush-run n (region-agree n) ev env prog fs s I cp-push (pv-pushed v step-eq)
+        (λ sl ln → cpush-step prog fs s r cc h ftq regs-real rd sl ln) cc pb wf h ftq
+      where
+        I = instr-ctrl (c-push r)
+        v = readReg (regs (floc fs)) r
+        rd-of : ∀ b → LocState.faulted (floc (push-if (just false) (ifRd b (just v)) fs)) ≡ false → b ≡ true
+        rd-of true  _ = refl
+        rd-of false ()
+        rd : regRd (floc fs) r ≡ true
+        rd = rd-of (regRd (floc fs) r) (step-ok prog fs I (inv-run wf) h ftq)
+        step-eq : flat-exec-instr I prog fs ≡ push-word v fs
+        step-eq = cong (λ b → push-if (just false) (ifRd b (just v)) fs) rd
+    region-fetch n ev env prog fs s (instr-ctrl (c-push-at r k)) cc pb wf h ftq fl =
+      cpush-run n (region-agree n) ev env prog fs s I cp-at pv
+        (λ sl ln → cpush-at-step prog fs s r k pa cc h ftq sl ln) cc pb wf h ftq
+      where
+        I = instr-ctrl (c-push-at r k)
+        pa = push-at-view prog fs s r k cc (inv-run wf) h ftq
+        pv = pa-view pa
 
     -- Per-instruction dispatch (with-free constructor matching on `i`). c-label is a
     -- CCC step (event-of []; flat-exec-instr leaves `floc` unchanged so halted-post =

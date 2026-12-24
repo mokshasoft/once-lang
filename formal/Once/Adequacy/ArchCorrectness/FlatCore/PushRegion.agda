@@ -317,6 +317,41 @@ pb-keep {hv} {hv′} {prog} {fs} {fs′} {i} pb f fl zi le hf hl hs pc′ fb′ 
     one≤ : slots 1 ≤ fbase fs
     one≤ = ≤-trans (m≤n+m (slots 1) (hfront hv + slots c′)) spent
 
+-- ★ (the other tree walks W2) A CHECKED PUSH (`c-push`, `c-push-at` with a word that is no null): its check found the
+-- word's room (the frontier at a whole word below the stack pointer, `room-word`), no credit past it (`PushZones.InI`)
+pb-cpush : ∀ {hv hv′ : HeapView} {prog : AbstractTrace} {fs fs′ : FlatState} {i : AbstractInstr}
+         → (pb : PBudget hv prog fs) → fetch prog (fpc fs) ≡ just i → falls-k (kind i) ≡ true
+         → PushCert.zone (pb-pc pb) (fpc fs) ≡ z-in → PushCert.cred (pb-pc pb) (suc (fpc fs)) ≡ 0
+         → hfront hv + slots 1 ≤ fbase fs
+         → hfront hv′ ≡ hfront hv → hlim hv′ ≡ hlim hv → hstarted hv′ ≡ hstarted hv
+         → fpc fs′ ≡ suc (fpc fs) → fbase fs′ ≡ fbase fs ∸ slots 1 → marks (falloc fs′) ≡ false ∷ marks (falloc fs)
+         → fret fs′ ≡ fret fs → saved-frames (falloc fs′) ≡ (current-frame (falloc fs) , frame-slots (falloc fs)) ∷ saved-frames (falloc fs)
+         → PBudget hv′ prog fs′
+pb-cpush {hv} {hv′} {prog} {fs} {fs′} {i} pb f fl zi z0 rm hf hl hs pc′ fb′ mq rq sq =
+  pb-move (trans hs (pb-started pb)) C (ir-in zn)
+    (subst (λ c → hfront hv′ + slots c ≤ fbase fs ∸ slots 1) (sym (trans (cr-in C zn) z0))
+       (subst (λ h → h + slots 0 ≤ fbase fs ∸ slots 1) (sym hf) (m+n≤o⇒m≤o∸n (hfront hv + slots 0) spent)))
+    (ch-push refl (sym (m∸n+n≡m one≤)) (chain-view hf hl (pb-chain pb)))
+    (pb-cert pb) (pb-ff pb) pc′ fb′ mq rq sq
+  where
+    C = pb-pc pb
+    zn : PushCert.zone C (suc (fpc fs)) ≡ z-in
+    zn = trans (PushCert.z-fall C (fpc fs) i f fl (inj₂ zi)) zi
+    spent : hfront hv + slots 0 + slots 1 ≤ fbase fs
+    spent = subst (λ h → h + slots 1 ≤ fbase fs) (sym (+-identityʳ (hfront hv))) rm
+    one≤ : slots 1 ≤ fbase fs
+    one≤ = ≤-trans (m≤n+m (slots 1) (hfront hv)) rm
+
+-- …A NULL WORD NOT PUSHED (`c-push-at`): frames kept, no credit past it
+pb-cskip : ∀ {hv hv′ : HeapView} {prog : AbstractTrace} {fs fs′ : FlatState} {i : AbstractInstr}
+         → (pb : PBudget hv prog fs) → fetch prog (fpc fs) ≡ just i → falls-k (kind i) ≡ true
+         → PushCert.zone (pb-pc pb) (fpc fs) ≡ z-in → PushCert.cred (pb-pc pb) (suc (fpc fs)) ≡ 0
+         → hfront hv′ ≡ hfront hv → hlim hv′ ≡ hlim hv → hstarted hv′ ≡ hstarted hv
+         → fpc fs′ ≡ suc (fpc fs) → fbase fs′ ≡ fbase fs → marks (falloc fs′) ≡ marks (falloc fs)
+         → fret fs′ ≡ fret fs → saved-frames (falloc fs′) ≡ saved-frames (falloc fs)
+         → PBudget hv′ prog fs′
+pb-cskip pb f fl zi z0 = pb-on pb f fl zi (≤-trans (≤-reflexive z0) z≤n)
+
 -- A WORD POPPED: the frame it saved back in force, one slot of credit back
 pb-pop : ∀ {hv hv′ : HeapView} {prog : AbstractTrace} {fs fs′ : FlatState} {i : AbstractInstr}
        → (pb : PBudget hv prog fs) → fetch prog (fpc fs) ≡ just i → falls-k (kind i) ≡ true

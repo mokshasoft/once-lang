@@ -41,7 +41,7 @@ push-keeps P r fs = go (opndWord (floc fs) (ro-reg r))
 
 push-at-keeps : ∀ (P : FlatState → Set) r k fs → (∀ v → opndWord (floc fs) (ro-at r k) ≡ just v → P (push-word v fs))
               → P (record fs { fpc = suc (fpc fs) }) → P (flat-fault fs) → P (do-push-at r k fs)
-push-at-keeps P r k fs = push-if-keeps P (tag-test (opndWord (floc fs) (ro-at r k))) (opndWord (floc fs) (ro-at r k)) fs
+push-at-keeps P r k fs = push-if-keeps P (reg-test (falloc fs) (floc fs) (cd-mem r k)) (opndWord (floc fs) (ro-at r k)) fs
 
 -- the state after a pop that read its frame's word
 popped : AbstractReg → FlatState → FlatState
