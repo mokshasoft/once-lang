@@ -174,17 +174,19 @@ module LM {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
       module ND = Node vvp at (trans (vv-len vvp) wlen) nv
       module WS = Words lok (λ {s} {x′} {y₀} → oV {s} {x′} {y₀}) frm bl st x wC p qs fs n ks ND.ci ND.H R (syms pv nv) ND.sym-ok rown
 
-    -- ★ what a node's writes mean (`MapMeaning` proves it): the node's words, its answer, the answer's cells
-    record Meaning {B : LTy} (θ′ : Id → ℕ) (ansOf : MV T × ℕ → MV B) : Set where
+    -- ★ what a node's writes mean (`MapMeaning` proves it), at subtrees `Good` (the answer's placement the tree's): the
+    -- node's words, its answer, its children good, the answer's cells
+    record Meaning {B : LTy} (θ′ : Id → ℕ) (ansOf : MV T × ℕ → MV B) (Good : MV T × ℕ → Set) : Set where
       field
         m-ok    : ∀ {i pv wp} (vvp : VV (θ , hp₀ , al₀) pv wp) (at : At hp₀ (place θ i) 0 (ordW wp)) nv → NodeAt.WS.WOk vvp at nv ws
         m-bnd   : ∀ {j e} → (j , e) ∈ ws → cellOff wC j < cellW lay-null (wsz (LF∙ (Kone ⊕f G) (μt (Kone ⊕f G))))
-        m-nil   : ∀ j nv h → VV (θ′ , h , al₀) (ansOf (mmu j (minl mone) , nv)) (treeW θ (mmu j (minl mone)) ∷ [])
-        m-node  : ∀ {i pv wp} (vvp : VV (θ , hp₀ , al₀) pv wp) (at : At hp₀ (place θ i) 0 (ordW wp)) nv (h : Heap)
+        m-nil   : ∀ j nv h → Good (mmu j (minl mone) , nv) → VV (θ′ , h , al₀) (ansOf (mmu j (minl mone) , nv)) (treeW θ (mmu j (minl mone)) ∷ [])
+        m-node  : ∀ {i pv wp} (vvp : VV (θ , hp₀ , al₀) pv wp) (at : At hp₀ (place θ i) 0 (ordW wp)) nv (h : Heap) → Good (mmu i (minr pv) , nv)
                 → (∀ k → h (cellLoc (place θ i) k) ≡ NodeAt.WS.wrH vvp at nv hp₀ (NodeAt.WS.wrs vvp at nv (m-ok vvp at nv)) (cellLoc (place θ i) k))
                 → All (λ kv → VV (θ′ , h , al₀) (ansOf kv) (treeW θ (proj₁ kv) ∷ [])) (kidsN pv nv)
                 → VV (θ′ , h , al₀) (ansOf (mmu i (minr pv) , nv)) (treeW θ (mmu i (minr pv)) ∷ [])
-        m-cells : ∀ vn j → 1 ≤ cnt (ansOf vn) j → 1 ≤ θ′ j → θ′ j ∈ map θ (cs (proj₁ vn))
+        m-kids  : ∀ i pv nv → Good (mmu i (minr pv) , nv) → All Good (kidsN pv nv)
+        m-cells : ∀ vn → Good vn → ∀ j → 1 ≤ cnt (ansOf vn) j → 1 ≤ θ′ j → θ′ j ∈ map θ (cs (proj₁ vn))
 
     -- (the heap, the trees met)
     hpOf : Mem → Heap
@@ -229,9 +231,10 @@ module LM {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
     pushK-nd ((mmu j (minr pv) , k) ∷ ks′) pend qp = pushK-nd ks′ _ (refl ∷ qp)
 
     -- (back: the answers of the pushed, nil's of the rest)
-    pushK-back : ∀ {Q : MV T × ℕ → Set} → (∀ j nv → Q (mmu j (minl mone) , nv)) → ∀ ks′ pend → All Q (pushK ks′ pend) → All Q ks′ × All Q pend
-    pushK-back qn []                                pend a = [] , a
-    pushK-back qn ((mmu j (minl mone) , k) ∷ ks′)   pend a = let (b , c) = pushK-back qn ks′ pend a in (qn j k ∷ b) , c
-    pushK-back qn ((mmu j (minr pv) , k) ∷ ks′)     pend a =
-      let (b , c) = pushK-back qn ks′ ((mmu j (minr pv) , k) ∷ pend) a
+    pushK-back : ∀ {Q R : MV T × ℕ → Set} → (∀ j nv → R (mmu j (minl mone) , nv) → Q (mmu j (minl mone) , nv)) → ∀ ks′ pend
+               → All R ks′ → All Q (pushK ks′ pend) → All Q ks′ × All Q pend
+    pushK-back qn []                                pend []       a = [] , a
+    pushK-back qn ((mmu j (minl mone) , k) ∷ ks′)   pend (r ∷ rs) a = let (b , c) = pushK-back qn ks′ pend rs a in (qn j k r ∷ b) , c
+    pushK-back qn ((mmu j (minr pv) , k) ∷ ks′)     pend (r ∷ rs) a =
+      let (b , c) = pushK-back qn ks′ ((mmu j (minr pv) , k) ∷ pend) rs a
       in (Data.List.Relation.Unary.All.head c ∷ b) , Data.List.Relation.Unary.All.tail c

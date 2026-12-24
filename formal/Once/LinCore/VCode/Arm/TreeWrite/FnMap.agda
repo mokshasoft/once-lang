@@ -148,7 +148,7 @@ module FM {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
             → gets e₀ as ≡ just ws → sets ∅ (VFun.params F) ws x ≡ just (treeW θ (proj₁ vn))
             → let hp₀ = LocState.heapMem (Mem.loc m₀) ; al₀ = Mem.alloc m₀ ; stF = susp frm₀ bl₀ e₀ cK (r₀ ∷ []) ∷ st₀ in
               TV θ hp₀ al₀ vn → Unique (map θ (cs (proj₁ vn))) → LocState.halted (Mem.loc m₀) ≡ false
-            → ∀ {B : LTy} (θ′ : Id → ℕ) (ansOf : MV T × ℕ → MV B) (Mn : Loop.Meaning (SC stF) θ hp₀ al₀ θ′ ansOf)
+            → ∀ {B : LTy} (θ′ : Id → ℕ) (ansOf : MV T × ℕ → MV B) (Good : MV T × ℕ → Set) (Mn : Loop.Meaning (SC stF) θ hp₀ al₀ θ′ ansOf Good) → Good vn
             → (bp : blockAt (VFun.blocks F) popL ≡ just (vblock [] (vpop x ⨾ brt x endL [] 1 [])))
             → (bh : blockAt (VFun.blocks F) 1 ≡ just (vblock [] nodeC))
             → (be : blockAt (VFun.blocks F) endL ≡ just (vblock [] (ret (acc ∷ []))))
@@ -158,9 +158,9 @@ module FM {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
             → (csK : ∀ pv nv → TCs.csL fG fG pv ≡ TCs.css fG (SM.LayerSem.kidsN LS pv nv))
             → Res frm₀ bl₀ cK st₀ e₀ m₀ g as r₀ (treeW θ (proj₁ vn)) (map θ (cs (proj₁ vn)))
                   (λ h → VV (θ′ , h , al₀) (ansOf vn) (treeW θ (proj₁ vn) ∷ []))
-    callRun frm₀ bl₀ cK st₀ e₀ m₀ as r₀ ws θ (mmu j (minl mone) , nv) eg ex tv U0 hm θ′ ansOf Mn bp bh be wb kidP kidQ csK = record
+    callRun frm₀ bl₀ cK st₀ e₀ m₀ as r₀ ws θ (mmu j (minl mone) , nv) eg ex tv U0 hm θ′ ansOf Good Mn gd bp bh be wb kidP kidQ csK = record
       { N = suc (1 + 1) ; m′ = mem (Mem.loc mE) (Once.CCC.Machine.Flat.FlatMachine.leave-frame {FS} (Mem.alloc mE)) ; run = proj₁ WRp
-      ; off = λ _ _ → refl ; got = Loop.Meaning.m-nil Mn j nv _ ; al = refl ; hlt = hm ; log = refl ; tr = proj₂ WRp }
+      ; off = λ _ _ → refl ; got = Loop.Meaning.m-nil Mn j nv _ gd ; al = refl ; hlt = hm ; log = refl ; tr = proj₂ WRp }
       where
         stF = susp frm₀ bl₀ e₀ cK (r₀ ∷ []) ∷ st₀
         eP = sets ∅ (VFun.params F) ws
@@ -175,7 +175,7 @@ module FM {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
         B = trans (cong (λ cd → stepS P (vstate (fr F) (VFun.blocks F) cd eP mE stF)) {x = VFun.entry F} {y = brt x afterL [] 0 []} eF) Bb
         WRp = WR.wrap frm₀ bl₀ cK st₀ e₀ m₀ as r₀ ws eg hm 1 eP mE (step+ 0 σE σR B refl) ex hm refl refl
                (subst (λ cd → Tr 1 (vstate (fr F) (VFun.blocks F) cd eP mE stF)) (sym eF) (tr-step (λ _ → tt) (subst (Tr 0) (sym Bb) (λ _ ()))))
-    callRun frm₀ bl₀ cK st₀ e₀ m₀ as r₀ ws θ (mmu i (minr pv) , nv) eg ex tv U0 hm θ′ ansOf Mn bp bh be wb kidP kidQ csK = fin NN RUN TRb
+    callRun frm₀ bl₀ cK st₀ e₀ m₀ as r₀ ws θ (mmu i (minr pv) , nv) eg ex tv U0 hm θ′ ansOf Good Mn gd bp bh be wb kidP kidQ csK = fin NN RUN TRb
       where
         v : MV T
         v = mmu i (minr pv)
@@ -189,7 +189,7 @@ module FM {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
         mE = enterM (fr F) m₀
         a₀ = Mem.alloc mE
         M₀ = AllocState.freed a₀
-        module RA = LRm.Run.At S θ hp₀ al₀ θ′ ansOf Mn endL (ret (acc ∷ [])) bp bh be wb kidP kidQ a₀ M₀ (λ _ q → q) (λ _ → refl) csK
+        module RA = LRm.Run.At S θ hp₀ al₀ θ′ ansOf Good Mn endL (ret (acc ∷ [])) bp bh be wb kidP kidQ a₀ M₀ (λ _ q → q) (λ _ → refl) csK
         e₁ e₂ : Env
         e₁ = set eP acc xw
         e₂ = set e₁ t (SV-Tag nullTag)
@@ -204,7 +204,7 @@ module FM {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
         S₃ = stk-push (SV-Tag nullTag) S₂
         ex₂ : e₂ x ≡ just xw
         ex₂ = trans (set-miss e₁ t _ x (λ q → t≢x (sym q))) (trans (set-miss eP acc xw x (λ q → acc≢x (sym q))) ex)
-        O = RA.run-tree (sz v) (v , nv) Data.Nat.Properties.≤-refl tv e₂ m₃ (SV-Tag nullTag ∷ []) U0 ex₂ (λ _ _ → refl) S₃
+        O = RA.run-tree (sz v) (v , nv) Data.Nat.Properties.≤-refl tv gd e₂ m₃ (SV-Tag nullTag ∷ []) U0 ex₂ (λ _ _ → refl) S₃
         PR = pop-runL (fr F) (VFun.blocks F) stF x endL (ret (acc ∷ [])) nodeC be bh (RA.Out.e′ O) (RA.Out.m′ O)
                {a₀} {M₀} {SV-Tag nullTag} {[]} {true} (RA.Out.stk O) refl
         e₉ : Env
