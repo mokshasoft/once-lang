@@ -62,8 +62,6 @@ open import Once.LinCore.CoreOpt.Recognise.Tree fmt using (own)
 open import Once.LinCore.VCode.Arm.Monoid.WordOp (TargetNum.int-bits fmt) using (wordMonoid; op-normed)
 open import Once.Spec.Word using (module Width)
 open Width (TargetNum.int-bits fmt) using (Word; _⊕_; norm)
-import Once.LinCore.VCode.Arm.Recursion.NodeVal
-import Once.LinCore.VCode.Arm.Monoid.Loop
 import Once.LinCore.VCode.Arm.Recursion.Expr
 import Once.LinCore.VCode.Arm.Recursion.Push
 import Once.LinCore.VCode.Arm.TreeWalk.Pushes
@@ -118,6 +116,13 @@ private
 
   perm6 : ∀ (A B W W₂ : List Id) → W₂ ↭ B → W ↭ A → W₂ ++ W ↭ A ++ B
   perm6 A B W W₂ p2 pw = ↭-trans (PP′.++⁺ʳ W p2) (↭-trans (PP′.++⁺ˡ B pw) (PP′.++-comm B A))
+
+  -- (the first met, at the end: over variables)
+  fst-node : ∀ (A B : List Id) i {cs′ L : List Id} {c : Id} → i ∷ L ≡ c ∷ cs′ → A ++ (B ++ i ∷ []) ≡ (A ++ B) ++ c ∷ []
+  fst-node A B i q = trans (sym (Data.List.Properties.++-assoc A B (i ∷ []))) (cong (λ c′ → (A ++ B) ++ c′ ∷ []) (Data.List.Properties.∷-injectiveˡ q))
+
+  fst-list : ∀ (A B ws : List Id) j {cs′ L : List Id} {c : Id} → B ≡ ws ++ j ∷ [] → j ∷ L ≡ c ∷ cs′ → A ++ B ≡ (A ++ ws) ++ c ∷ []
+  fst-list A B ws j b q = trans (cong (A ++_) b) (fst-node A ws j q)
 
   -- the blocks apart, through a reordering, and of a part
   uniq-perm : ∀ (θ : Id → ℕ) {X Y : List Id} → Unique (map θ X) → X ↭ Y → Unique (map θ Y)
@@ -213,6 +218,8 @@ module LO {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
         val   : norm A′ ≡ norm (a ⊕ A)
         nrm   : norm A′ ≡ A′
         wv    : Wv ↭ Cs
+        -- the first met: the first cell (a tree's root)
+        first : ∀ {c cs′} → Cs ≡ c ∷ cs′ → Σ (List Id) λ ws → Wv ≡ ws ++ (c ∷ [])
         lE    : LW θ (Wv ++ V) (e′ l)
         hpV   : HpV θ hp₀ (Wv ++ V) (LocState.heapMem (Mem.loc m′))
         chain : Chain θ (LocState.heapMem (Mem.loc m′)) (Wv ++ V)
@@ -262,7 +269,7 @@ module LO {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
               → Out nodeC e₀ m A (ansW (mmu i (minr pv) , nv)) rs V (cs (mmu i (minr pv)))
     node-body f i pv nv {wp} vvp at lb le e₀ m A rs V U0 ex ea nA lw hv ch St kp kq kN rt rl = record
       { N = NN ; e′ = Out.e′ IH2 ; m′ = Out.m′ IH2 ; A′ = Out.A′ IH2 ; Wv = Wv ; run = RUN ; accE = Out.accE IH2 ; val = VAL
-      ; nrm = Out.nrm IH2 ; wv = WV ; lE = subst (λ V′ → LW θ V′ (Out.e′ IH2 l)) EQ (Out.lE IH2)
+      ; nrm = Out.nrm IH2 ; wv = WV ; first = FST ; lE = subst (λ V′ → LW θ V′ (Out.e′ IH2 l)) EQ (Out.lE IH2)
       ; hpV = subst (λ V′ → HpV θ hp₀ V′ (LocState.heapMem (Mem.loc (Out.m′ IH2)))) EQ (Out.hpV IH2)
       ; chain = subst (Chain θ (LocState.heapMem (Mem.loc (Out.m′ IH2)))) EQ (Out.chain IH2)
       ; stk = Out.stk IH2 ; log = trans (Out.log IH2) (trans (Out.log IH1) (NOut.log O)) ; tr = TR }
@@ -333,6 +340,8 @@ module LO {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
         EQ : Out.Wv IH2 ++ V₂ ≡ Wv ++ V
         EQ = sym (trans (Data.List.Properties.++-assoc (Out.Wv IH2) (Out.Wv IH1 ++ (i ∷ [])) V)
                         (cong (Out.Wv IH2 ++_) (Data.List.Properties.++-assoc (Out.Wv IH1) (i ∷ []) V)))
+        FST : ∀ {c cs′} → i ∷ csL fG pv ≡ c ∷ cs′ → Σ (List Id) λ ws → Wv ≡ ws ++ (c ∷ [])
+        FST q = Out.Wv IH2 ++ Out.Wv IH1 , fst-node (Out.Wv IH2) (Out.Wv IH1) i q
         WV : Wv ↭ cs (mmu i (minr pv))
         WV = ↭-trans (perm3 i (cs (proj₁ kp)) (css kq) (css L) (Out.Wv IH1) (Out.Wv IH2) (Out.wv IH2) PK (Out.wv IH1))
                      (↭-reflexive (cong (i ∷_) (sym CK)))
@@ -366,7 +375,7 @@ module LO {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
               → RT f → RL f L → Out popC e₀ m A (S ((mmu j (minr pv) , nv) ∷ L)) rs V (css ((mmu j (minr pv) , nv) ∷ L))
     list-body f j pv nv L rs le tv tvs nds e₀ m A V U0 ea nA lw hv ch St rt rl = record
       { N = 2 + (Out.N IH1 + Out.N IH2) ; e′ = Out.e′ IH2 ; m′ = Out.m′ IH2 ; A′ = Out.A′ IH2 ; Wv = Wv ; run = RUN ; accE = Out.accE IH2
-      ; val = VAL ; nrm = Out.nrm IH2 ; wv = perm6 (cs v) (css L) (Out.Wv IH1) (Out.Wv IH2) (Out.wv IH2) (Out.wv IH1)
+      ; val = VAL ; nrm = Out.nrm IH2 ; wv = perm6 (cs v) (css L) (Out.Wv IH1) (Out.Wv IH2) (Out.wv IH2) (Out.wv IH1) ; first = FST
       ; lE = subst (λ V′ → LW θ V′ (Out.e′ IH2 l)) EQ (Out.lE IH2)
       ; hpV = subst (λ V′ → HpV θ hp₀ V′ (LocState.heapMem (Mem.loc (Out.m′ IH2)))) EQ (Out.hpV IH2)
       ; chain = subst (Chain θ (LocState.heapMem (Mem.loc (Out.m′ IH2)))) EQ (Out.chain IH2)
@@ -401,6 +410,9 @@ module LO {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
         Wv = Out.Wv IH2 ++ Out.Wv IH1
         EQ : Out.Wv IH2 ++ V₁ ≡ Wv ++ V
         EQ = sym (Data.List.Properties.++-assoc (Out.Wv IH2) (Out.Wv IH1) V)
+        W1 = Out.first IH1 refl
+        FST : ∀ {c cs′} → j ∷ (csL fG pv ++ css L) ≡ c ∷ cs′ → Σ (List Id) λ ws → Wv ≡ ws ++ (c ∷ [])
+        FST q = Out.Wv IH2 ++ proj₁ W1 , fst-list (Out.Wv IH2) (Out.Wv IH1) (proj₁ W1) j (proj₂ W1) q
         σ₀ σ₁ σ₂ σ₃ : VState
         σ₀ = vstate frm bl popC e₀ m st
         σ₁ = vstate frm bl nodeC e₁ m₁ st
@@ -425,7 +437,7 @@ module LO {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
     run-list : ∀ f L → RL f L
 
     run-tree f (mmu j (minl mone) , nv) le tv e₀ m A rs V U ex ea nA lw hv ch St = record
-      { N = 0 ; e′ = e₀ ; m′ = m ; A′ = A ; Wv = [] ; run = refl ; accE = ea ; val = nil-val j nv A ; nrm = nA ; wv = ↭-refl
+      { N = 0 ; e′ = e₀ ; m′ = m ; A′ = A ; Wv = [] ; run = refl ; accE = ea ; val = nil-val j nv A ; nrm = nA ; wv = ↭-refl ; first = λ ()
       ; lE = lw ; hpV = hv ; chain = ch ; stk = St ; log = refl ; tr = tr-0 }
     run-tree zero    (mmu i (minr pv) , nv) () tv
     run-tree (suc f) (mmu i (minr pv) , nv) (s≤s le) (vcons vvp at lb) e₀ m A rs V U ex ea nA lw hv ch St =
@@ -441,7 +453,7 @@ module LO {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
       node-body f i pv nv vvp at lb le e₀ m A rs V U ex ea nA lw hv ch St kp kq kN (run-tree f) (run-list f)
 
     run-list f [] rs le tvs nds e₀ m A V U ea nA lw hv ch St = record
-      { N = 0 ; e′ = e₀ ; m′ = m ; A′ = A ; Wv = [] ; run = refl ; accE = ea ; val = M.sym (M.identityˡ A) ; nrm = nA ; wv = ↭-refl
+      { N = 0 ; e′ = e₀ ; m′ = m ; A′ = A ; Wv = [] ; run = refl ; accE = ea ; val = M.sym (M.identityˡ A) ; nrm = nA ; wv = ↭-refl ; first = λ ()
       ; lE = lw ; hpV = hv ; chain = ch ; stk = St ; log = refl ; tr = tr-0 }
     run-list f ((mmu j (minl mone) , nv) ∷ L) rs le tvs (() ∷ nds)
     run-list f ((mmu j (minr pv) , nv) ∷ L) rs le (tv ∷ tvs) (nd ∷ nds) e₀ m A V U ea nA lw hv ch St =
