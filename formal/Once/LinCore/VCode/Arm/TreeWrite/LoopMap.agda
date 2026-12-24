@@ -74,7 +74,7 @@ module LR {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
   open VRelW {FS} U wordOf using (VV; place; vmuC; vcons)
   open Step {FS} {ℕ} Data.Nat._≟_ ldConst using (Env; Mem; module Mem; set; popM)
   open Machine {FS} {ℕ} Data.Nat._≟_ ldConst fr using (VState; vstate; stepsS; Susp; blockAt)
-  open Once.LinCore.VCode.Sim.Names.N fmt ans bw {FS} ldConst using (set-hit)
+  open Once.LinCore.VCode.Sim.Names.N fmt ans bw {FS} ldConst using (set-hit; set-miss)
   open Once.LinCore.VCode.Arm.Recursion.Push.PP fmt ans bw {FS} U ncty wordOf ldConst fr P using (Stk; module Stk; Same; module Same)
   open Once.LinCore.VCode.Trace.Residue.VR fmt {FS} ldConst fr P using (Tr; tr-0; tr-+)
   open Once.LinCore.VCode.Arm.TreeWalk.NodeOwn.NO fmt ans bw {FS} U ncty wordOf ldConst fr P using (size-enterN)
@@ -145,6 +145,7 @@ module LR {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
           e′  : Env
           m′  : Mem
           run : stepsS P N (vstate frm bl cd e₀ m st) ≡ vstate frm bl popC e′ m′ st
+          keepE : ∀ y → y < TreeNames.flds x → ¬ y ≡ TreeNames.t x → ¬ y ≡ x → e′ y ≡ e₀ y
           off : ∀ hl → ¬ ref-of {FS} hl ∈ map θ Cs → hpOf m′ hl ≡ hpOf m hl
           got : Q (hpOf m′)
           stk : Stk a₀ M₀ rs m′
@@ -168,7 +169,8 @@ module LR {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
                 → ∀ kp kq → kidsN pv nv ≡ kp ∷ kq → RT f → (∀ L → RL f L)
                 → Out nodeC e₀ m rs (cs (mmu i (minr pv))) (λ h → AnsV h (mmu i (minr pv) , nv))
       node-body f i pv nv {wp} vvp at lb le e₀ m rs U0 ex ag St kp kq kN rt rl = record
-        { N = NN ; e′ = Out.e′ IH2 ; m′ = Out.m′ IH2 ; run = RUN ; off = OFF ; got = ANS ; stk = Out.stk IH2
+        { N = NN ; e′ = Out.e′ IH2 ; m′ = Out.m′ IH2 ; run = RUN
+        ; keepE = λ y lt nt nx → trans (Out.keepE IH2 y lt nt nx) (trans (Out.keepE IH1 y lt nt nx) (NOut.keepE O y lt nt nx)) ; off = OFF ; got = ANS ; stk = Out.stk IH2
         ; log = trans (Out.log IH2) (trans (Out.log IH1) (NOut.log O)) ; tr = TR }
         where
           module NA = NodeAt vvp at nv
@@ -281,6 +283,7 @@ module LR {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
                 → RT f → RL f L → Out popC e₀ m rs (css ((mmu j (minr pv) , nv) ∷ L)) (λ h → All (AnsV h) ((mmu j (minr pv) , nv) ∷ L))
       list-body f j pv nv L rs le tv tvs nds e₀ m U0 ag St rt rl = record
         { N = 2 + (Out.N IH1 + Out.N IH2) ; e′ = Out.e′ IH2 ; m′ = Out.m′ IH2 ; run = RUN
+        ; keepE = λ y lt nt nx → trans (Out.keepE IH2 y lt nt nx) (trans (Out.keepE IH1 y lt nt nx) (set-miss e₀ x w y nx))
         ; off = λ hl nm → trans (Out.off IH2 hl (λ bm → nm (inR θ A Bl bm))) (trans (Out.off IH1 hl (λ bm → nm (inL θ A Bl bm))) (hp1 hl))
         ; got = vv-frame {θ′} (frm-of (map θ Bl) (Out.off IH2)) (off-ans (v , nv) (map θ Bl) (λ ba bb → dAB ba bb refl)) (Out.got IH1) ∷ Out.got IH2
         ; stk = Out.stk IH2 ; log = trans (Out.log IH2) (trans (Out.log IH1) (Same.s-log SM₁)) ; tr = TR }
@@ -331,7 +334,7 @@ module LR {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
       run-list : ∀ f L → RL f L
 
       run-tree f (mmu j (minl mone) , nv) le tv e₀ m rs U ex ag St = record
-        { N = 0 ; e′ = e₀ ; m′ = m ; run = refl ; off = λ _ _ → refl ; got = m-nil j nv (hpOf m) ; stk = St ; log = refl ; tr = tr-0 }
+        { N = 0 ; e′ = e₀ ; m′ = m ; run = refl ; keepE = λ _ _ _ _ → refl ; off = λ _ _ → refl ; got = m-nil j nv (hpOf m) ; stk = St ; log = refl ; tr = tr-0 }
       run-tree zero    (mmu i (minr pv) , nv) () tv
       run-tree (suc f) (mmu i (minr pv) , nv) (s≤s le) (vcons vvp at lb) e₀ m rs U ex ag St =
         node-case f i pv nv vvp at lb le e₀ m rs U ex ag St (kidsN pv nv) refl
@@ -346,7 +349,7 @@ module LR {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
         node-body f i pv nv vvp at lb le e₀ m rs U ex ag St kp kq kN (run-tree f) (run-list f)
 
       run-list f [] rs le tvs nds e₀ m U ag St = record
-        { N = 0 ; e′ = e₀ ; m′ = m ; run = refl ; off = λ _ _ → refl ; got = [] ; stk = St ; log = refl ; tr = tr-0 }
+        { N = 0 ; e′ = e₀ ; m′ = m ; run = refl ; keepE = λ _ _ _ _ → refl ; off = λ _ _ → refl ; got = [] ; stk = St ; log = refl ; tr = tr-0 }
       run-list f ((mmu j (minl mone) , nv) ∷ L) rs le tvs (() ∷ nds)
       run-list f ((mmu j (minr pv) , nv) ∷ L) rs le (tv ∷ tvs) (nd ∷ nds) e₀ m U ag St =
         list-body f j pv nv L rs le tv tvs nds e₀ m U ag St (run-tree f) (run-list f L)
