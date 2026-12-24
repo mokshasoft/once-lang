@@ -397,7 +397,7 @@ du_blockFun_480 ::
   AgdaAny -> MAlonzo.Code.Once.LinCore.VCode.Syntax.T_VFun_228
 du_blockFun_480 v0 v1
   = coe
-      MAlonzo.Code.Once.LinCore.VCode.Compile.Lower.d_blockFun_11182
+      MAlonzo.Code.Once.LinCore.VCode.Compile.Lower.d_blockFun_11224
       (coe v0) (coe v1)
 -- Once.LinCore.VCode.Lowering.BlockChoice._.Lowering.lentArmOr
 d_lentArmOr_566 ::
@@ -583,7 +583,7 @@ du_treeFreeOr_756 ::
   MAlonzo.Code.Once.LinCore.VCode.Syntax.T_VFun_228
 du_treeFreeOr_756 v0 v1 v2 v3 v4 v5
   = coe
-      MAlonzo.Code.Once.LinCore.VCode.Compile.Lower.du_treeFreeOr_11094
+      MAlonzo.Code.Once.LinCore.VCode.Compile.Lower.du_treeFreeOr_11136
       v2 v3 v4 v5
 -- Once.LinCore.VCode.Lowering.BlockChoice._.monoidFold?
 d_monoidFold'63'_1668 ::
@@ -1024,7 +1024,7 @@ du_blockFun_1900 ::
   AgdaAny -> MAlonzo.Code.Once.LinCore.VCode.Syntax.T_VFun_228
 du_blockFun_1900 v0 v1 v2 v3
   = coe
-      MAlonzo.Code.Once.LinCore.VCode.Compile.Lower.d_blockFun_11182
+      MAlonzo.Code.Once.LinCore.VCode.Compile.Lower.d_blockFun_11224
       (coe v0) (coe v1) (coe v2) (coe v3)
 -- Once.LinCore.VCode.Lowering.BlockChoice.Choice._.lentArmOr
 d_lentArmOr_1902 ::
@@ -1194,7 +1194,7 @@ du_treeFreeOr_1924 ::
   MAlonzo.Code.Once.LinCore.VCode.Syntax.T_VFun_228
 du_treeFreeOr_1924
   = coe
-      MAlonzo.Code.Once.LinCore.VCode.Compile.Lower.du_treeFreeOr_11094
+      MAlonzo.Code.Once.LinCore.VCode.Compile.Lower.du_treeFreeOr_11136
 -- Once.LinCore.VCode.Lowering.BlockChoice.Choice._.CIn
 d_CIn_1928 ::
   MAlonzo.Code.Once.Spec.Numerics.T_TargetNum_6 ->
@@ -1632,8 +1632,8 @@ d_go_2372 ::
   MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12
 d_go_2372 = erased
 -- Once.LinCore.VCode.Lowering.BlockChoice._.Reason
-d_Reason_13611 a0 a1 a2 = ()
+d_Reason_13635 a0 a1 a2 = ()
 -- Once.LinCore.VCode.Lowering.BlockChoice._.Verdict
-d_Verdict_13777 a0 a1 a2 = ()
+d_Verdict_13801 a0 a1 a2 = ()
 -- Once.LinCore.VCode.Lowering.BlockChoice._.ArmKey
-d_ArmKey_13961 a0 a1 a2 a3 a4 = ()
+d_ArmKey_13985 a0 a1 a2 a3 a4 = ()

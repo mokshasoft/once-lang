@@ -3514,7 +3514,7 @@ du_rootFun_4808 v0 v1 v2 v3 v4 v5
   = case coe v5 of
       C_r'45'main_4790
         -> coe
-             MAlonzo.Code.Once.LinCore.VCode.Compile.Lower.du_mainV_12808
+             MAlonzo.Code.Once.LinCore.VCode.Compile.Lower.du_mainV_12850
              (coe v0) (coe v1) (coe v2) (coe v3) (coe v4)
              (coe
                 MAlonzo.Code.Once.LinCore.Image.Universe.d_univ_3444 (coe v0)

@@ -583,7 +583,7 @@ du_accNamed_606 ::
   MAlonzo.Code.Once.LinCore.VCode.Syntax.T_VFun_228
 du_accNamed_606 v0 v1 v2 v3
   = coe
-      MAlonzo.Code.Once.LinCore.VCode.Compile.Lower.du_accNamed_10146 v2
+      MAlonzo.Code.Once.LinCore.VCode.Compile.Lower.du_accNamed_10188 v2
       v3
 -- Once.LinCore.VCode.Sim.Owed.Function._.Lowering.blockFun
 d_blockFun_650 ::
@@ -617,7 +617,7 @@ du_blockFun_650 ::
   AgdaAny -> MAlonzo.Code.Once.LinCore.VCode.Syntax.T_VFun_228
 du_blockFun_650 v0 v1
   = coe
-      MAlonzo.Code.Once.LinCore.VCode.Compile.Lower.d_blockFun_11182
+      MAlonzo.Code.Once.LinCore.VCode.Compile.Lower.d_blockFun_11224
       (coe v0) (coe v1)
 -- Once.LinCore.VCode.Sim.Owed.Function._.Lowering.lentFoldFun
 d_lentFoldFun_740 ::
@@ -829,7 +829,7 @@ du_recNamed_840 ::
   MAlonzo.Code.Once.LinCore.VCode.Syntax.T_VFun_228
 du_recNamed_840 v0 v1 v2 v3
   = coe
-      MAlonzo.Code.Once.LinCore.VCode.Compile.Lower.du_recNamed_10420 v2
+      MAlonzo.Code.Once.LinCore.VCode.Compile.Lower.du_recNamed_10462 v2
       v3
 -- Once.LinCore.VCode.Sim.Owed.Function._.Lowering.recWrap
 d_recWrap_842 ::
@@ -893,7 +893,7 @@ du_funsOf_1830 ::
   Integer -> [MAlonzo.Code.Once.LinCore.VCode.Syntax.T_VFun_228]
 du_funsOf_1830 v0 v1 v2 v3 v4 v5 v6 v7 v8 v9
   = coe
-      MAlonzo.Code.Once.LinCore.VCode.Compile.Lower.du_funsOf_12746
+      MAlonzo.Code.Once.LinCore.VCode.Compile.Lower.du_funsOf_12788
       (coe v0) (coe v1) v2 v3 v4 v5 v7 v8 v9
 -- Once.LinCore.VCode.Sim.Owed.Function._.ProgramV.vprog
 d_vprog_1842 ::
@@ -921,7 +921,7 @@ du_vprog_1842 ::
   [MAlonzo.Code.Once.LinCore.VCode.Syntax.T_VFun_228]
 du_vprog_1842 v0 v1 v2 v3 v4 v5 v6
   = coe
-      MAlonzo.Code.Once.LinCore.VCode.Compile.Lower.du_vprog_12814
+      MAlonzo.Code.Once.LinCore.VCode.Compile.Lower.du_vprog_12856
       (coe v0) (coe v1) v2 v3 v4 v5
 -- Once.LinCore.VCode.Sim.Owed.Function._.wsz
 d_wsz_1846 ::
@@ -1127,7 +1127,7 @@ du_funsOf_1992 ::
   Integer -> [MAlonzo.Code.Once.LinCore.VCode.Syntax.T_VFun_228]
 du_funsOf_1992 v0 v1 v2 v3 v4 v5
   = coe
-      MAlonzo.Code.Once.LinCore.VCode.Compile.Lower.du_funsOf_12746
+      MAlonzo.Code.Once.LinCore.VCode.Compile.Lower.du_funsOf_12788
       (coe v0) (coe v1) (coe v2) (coe v3) (coe v4) (coe v5)
 -- Once.LinCore.VCode.Sim.Owed.Function.GV._.vprog
 d_vprog_1994 ::
@@ -1155,7 +1155,7 @@ du_vprog_1994 ::
   [MAlonzo.Code.Once.LinCore.VCode.Syntax.T_VFun_228]
 du_vprog_1994 v0 v1 v2 v3 v4 v5
   = coe
-      MAlonzo.Code.Once.LinCore.VCode.Compile.Lower.du_vprog_12814
+      MAlonzo.Code.Once.LinCore.VCode.Compile.Lower.du_vprog_12856
       (coe v0) (coe v1) (coe v2) (coe v3) (coe v4) (coe v5)
 -- Once.LinCore.VCode.Sim.Owed.Function.GV.prog≡
 d_prog'8801'_1996 ::
@@ -1408,7 +1408,7 @@ du_accNamed_2032 ::
   MAlonzo.Code.Once.LinCore.VCode.Syntax.T_VFun_228
 du_accNamed_2032
   = coe
-      MAlonzo.Code.Once.LinCore.VCode.Compile.Lower.du_accNamed_10146
+      MAlonzo.Code.Once.LinCore.VCode.Compile.Lower.du_accNamed_10188
 -- Once.LinCore.VCode.Sim.Owed.Function.F._.blockFun
 d_blockFun_2034 ::
   MAlonzo.Code.Once.Spec.Numerics.T_TargetNum_6 ->
@@ -1446,7 +1446,7 @@ du_blockFun_2034 ::
   AgdaAny -> MAlonzo.Code.Once.LinCore.VCode.Syntax.T_VFun_228
 du_blockFun_2034 v0 v1 v2 v3 v4
   = coe
-      MAlonzo.Code.Once.LinCore.VCode.Compile.Lower.d_blockFun_11182
+      MAlonzo.Code.Once.LinCore.VCode.Compile.Lower.d_blockFun_11224
       (coe v0) (coe v1)
       (coe
          MAlonzo.Code.Once.LinCore.Image.Universe.d_univ_3444 (coe v0)
@@ -1585,7 +1585,7 @@ du_funsOf_2046 ::
   Integer -> [MAlonzo.Code.Once.LinCore.VCode.Syntax.T_VFun_228]
 du_funsOf_2046 v0 v1 v2 v3 v4
   = coe
-      MAlonzo.Code.Once.LinCore.VCode.Compile.Lower.du_funsOf_12746
+      MAlonzo.Code.Once.LinCore.VCode.Compile.Lower.du_funsOf_12788
       (coe v0) (coe v1) (coe v2) (coe v3) (coe v4)
       (coe
          MAlonzo.Code.Once.LinCore.Image.Universe.d_univ_3444 (coe v0)
@@ -1624,7 +1624,7 @@ du_vprog_2050 ::
   [MAlonzo.Code.Once.LinCore.VCode.Syntax.T_VFun_228]
 du_vprog_2050 v0 v1 v2 v3 v4
   = coe
-      MAlonzo.Code.Once.LinCore.VCode.Compile.Lower.du_vprog_12814
+      MAlonzo.Code.Once.LinCore.VCode.Compile.Lower.du_vprog_12856
       (coe v0) (coe v1) (coe v2) (coe v3) (coe v4)
       (coe
          MAlonzo.Code.Once.LinCore.Image.Universe.d_univ_3444 (coe v0)
@@ -1748,7 +1748,7 @@ du_Prog_2094 ::
   [MAlonzo.Code.Once.LinCore.VCode.Syntax.T_VFun_228]
 du_Prog_2094 v0 v1 v2 v3 v4
   = coe
-      MAlonzo.Code.Once.LinCore.VCode.Compile.Lower.du_funsOf_12746
+      MAlonzo.Code.Once.LinCore.VCode.Compile.Lower.du_funsOf_12788
       (coe v0) (coe v1) (coe v2) (coe v3) (coe v4)
       (coe
          MAlonzo.Code.Once.LinCore.Image.Universe.d_univ_3444 (coe v0)
@@ -2230,4 +2230,4 @@ d_'8743''45'l_2498 ::
   MAlonzo.Code.Agda.Builtin.Equality.T__'8801'__12
 d_'8743''45'l_2498 = erased
 -- Once.LinCore.VCode.Sim.Owed.Function.F._.Root
-d_Root_18279 a0 a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 = ()
+d_Root_18303 a0 a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 = ()
