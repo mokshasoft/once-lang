@@ -110,6 +110,7 @@ module TS {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
         accE : e′ acc ≡ just (wordOf {int} (accT ts A))
         keepE : ∀ y → y < flds → ¬ y ≡ acc → e′ y ≡ e₀ y
         kept : Kept m₀ m′
+        stk  : ∀ f j → LocState.stackMem (Mem.loc m′) f j ≡ LocState.stackMem (Mem.loc m₀) f j
         tr   : Tr N (vstate frm bl cd e₀ m₀ st)
 
     -- ★★ THE TERMS' RUN
@@ -120,7 +121,7 @@ module TS {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
               → LocState.halted (Mem.loc m) ≡ false
               → TsOut cd (k c″) e₀ m ts A
     terms-run ss sym-ok [] v[] ow pl c k refl flc e₀ m ex ea hO hm = record
-      { N = 0 ; e′ = e₀ ; m′ = m ; run = refl ; accE = ea ; keepE = λ _ _ _ → refl ; kept = kept-refl m hm ; tr = λ _ () }
+      { N = 0 ; e′ = e₀ ; m′ = m ; run = refl ; accE = ea ; keepE = λ _ _ _ → refl ; kept = kept-refl m hm ; stk = λ _ _ → refl ; tr = λ _ () }
     terms-run ss sym-ok (e ∷ es) {t ∷ ts} (v∷ {x = mbase .t} mt V) ow pl c k {cd} {c″} h flc e₀ m {A} ex ea hO hm =
       go (svCE e (envF flds) c) refl h
       where
@@ -139,6 +140,7 @@ module TS {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
               ; accE = TsOut.accE O₂
               ; keepE = λ y lt ne → trans (TsOut.keepE O₂ y lt ne) (TOut.keepE O y lt ne)
               ; kept = kept-trans (TOut.kept O) (TsOut.kept O₂)
+              ; stk = λ f j → trans (TsOut.stk O₂ f j) (TOut.stk O f j)
               ; tr = subst (λ cd₀ → Tr (TOut.N O + TsOut.N O₂) (vstate frm bl cd₀ e₀ m st)) (sym LE)
                        (tr-+ (TOut.tr O) (subst (Tr (TsOut.N O₂)) (sym (TOut.run O)) (TsOut.tr O₂)))
               }

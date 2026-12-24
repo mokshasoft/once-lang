@@ -122,6 +122,7 @@ module TM {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
         accE : e′ acc ≡ just (wordOf {int} (t ⊕ A))
         keepE : ∀ y → y < fl → ¬ y ≡ acc → e′ y ≡ e₀ y
         kept : Kept m₀ m′
+        stk  : ∀ f j → LocState.stackMem (Mem.loc m′) f j ≡ LocState.stackMem (Mem.loc m₀) f j
         tr   : Tr N (vstate frm bl (ldsC xN fl wC R (seqI is (vop add (v ∷ acc ∷ []) (acc ∷ []) ⨾ K))) e₀ m₀ st)
         up   : c ≤ c′
 
@@ -140,6 +141,7 @@ module TM {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
       ; keepE = λ y lt ne → trans (cong (λ ws → sets e₂ (acc ∷ []) ws y) WY)
                   (trans (set-miss e₂ acc _ y ne) (trans (XOut.keep X y (lt-c lt)) (keep O y lt)))
       ; kept = kept-trans (LOut.kept O) (XOut.kept X)
+      ; stk = λ f j → trans (XOut.stk X f j) (LOut.stk O f j)
       ; tr = tr-+ (LOut.tr O) (subst (Tr (XOut.N X + 1)) (sym (LOut.run O))
                   (tr-+ (XOut.tr X) (subst (Tr 1) (sym (XOut.run X)) (proj₂ (proj₂ (proj₂ OP))))))
       ; up = XOut.up X

@@ -73,6 +73,7 @@ module LD {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
         m′   : Mem
         run  : stepsS P N (vstate frm bl (ldsC xN fl wC js k) e m st) ≡ vstate frm bl k e′ m′ st
         kept : Kept m m′
+        stk  : ∀ f j → LocState.stackMem (Mem.loc m′) f j ≡ LocState.stackMem (Mem.loc m) f j
         tr   : Tr N (vstate frm bl (ldsC xN fl wC js k) e m st)
         got  : ∀ {j} → j ∈ js → e′ (fl + j) ≡ just (H j)
         oth  : ∀ y → (e′ y ≡ e y) ⊎ (Σ ℕ λ j → (j ∈ js) × (y ≡ fl + j) × (e′ y ≡ just (H j)))
@@ -93,11 +94,12 @@ module LD {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Uni
     -- ★★ THE LOADS' RUN
     loads-run : ∀ js k (e : Env) m → e xN ≡ just (cellPtr i) → HeapH js m → LocState.halted (Mem.loc m) ≡ false → LOut js k e m
     loads-run [] k e m ex hh hm = record
-      { N = 0 ; e′ = e ; m′ = m ; run = refl ; kept = kept-refl m hm ; tr = λ _ () ; got = λ () ; oth = λ y → inj₁ refl }
+      { N = 0 ; e′ = e ; m′ = m ; run = refl ; kept = kept-refl m hm ; stk = λ _ _ → refl ; tr = λ _ () ; got = λ () ; oth = λ y → inj₁ refl }
     loads-run (j ∷ js) k e m ex hh hm = record
       { N = suc (LOut.N R) ; e′ = LOut.e′ R ; m′ = LOut.m′ R
       ; run = step+ (LOut.N R) σ₀ σ₁ L (LOut.run R)
       ; kept = kept-trans K₁ (LOut.kept R)
+      ; stk = LOut.stk R
       ; tr = tr-step (λ _ → res-at σ₀ refl (resL (ldsC xN fl wC js k) (load-ok e m xN i (cellOff wC j) ex (hh (here refl)))))
                      (subst (Tr (LOut.N R)) (sym L) (LOut.tr R))
       ; got = gt
