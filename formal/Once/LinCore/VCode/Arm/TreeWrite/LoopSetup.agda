@@ -79,31 +79,31 @@ import Once.LinCore.VCode.Trace.Residue
 private
   module PP′ = Data.List.Relation.Binary.Permutation.Propositional.Properties
 
-  -- (the blocks apart: generic)
-  sep : ∀ (xs : List ℕ) {ys : List ℕ} {a b} → Unique (xs ++ ys) → a ∈ xs → b ∈ ys → ¬ a ≡ b
-  sep (y ∷ xs) (px Data.List.Relation.Unary.AllPairs.∷ u) (here refl) bm =
-    Data.List.Relation.Unary.All.lookup px (Data.List.Membership.Propositional.Properties.∈-++⁺ʳ xs bm)
-  sep (y ∷ xs) (px Data.List.Relation.Unary.AllPairs.∷ u) (there am) bm = sep xs u am bm
+-- (the blocks apart: generic)
+sep : ∀ (xs : List ℕ) {ys : List ℕ} {a b} → Unique (xs ++ ys) → a ∈ xs → b ∈ ys → ¬ a ≡ b
+sep (y ∷ xs) (px Data.List.Relation.Unary.AllPairs.∷ u) (here refl) bm =
+  Data.List.Relation.Unary.All.lookup px (Data.List.Membership.Propositional.Properties.∈-++⁺ʳ xs bm)
+sep (y ∷ xs) (px Data.List.Relation.Unary.AllPairs.∷ u) (there am) bm = sep xs u am bm
 
-  uniqR : ∀ (xs : List ℕ) {ys} → Unique (xs ++ ys) → Unique ys
-  uniqR []        u = u
-  uniqR (y ∷ xs) (_ Data.List.Relation.Unary.AllPairs.∷ u) = uniqR xs u
+uniqR : ∀ (xs : List ℕ) {ys} → Unique (xs ++ ys) → Unique ys
+uniqR []        u = u
+uniqR (y ∷ xs) (_ Data.List.Relation.Unary.AllPairs.∷ u) = uniqR xs u
 
-  mp : ∀ (θ : Id → ℕ) (X Y : List Id) → Unique (map θ (X ++ Y)) → Unique (map θ X ++ map θ Y)
-  mp θ X Y = subst Unique (Data.List.Properties.map-++ θ X Y)
+mp : ∀ (θ : Id → ℕ) (X Y : List Id) → Unique (map θ (X ++ Y)) → Unique (map θ X ++ map θ Y)
+mp θ X Y = subst Unique (Data.List.Properties.map-++ θ X Y)
 
-  inL : ∀ (θ : Id → ℕ) (X Y : List Id) {b} → b ∈ map θ X → b ∈ map θ (X ++ Y)
-  inL θ X Y bm = subst (_ ∈_) (sym (Data.List.Properties.map-++ θ X Y)) (Data.List.Membership.Propositional.Properties.∈-++⁺ˡ bm)
+inL : ∀ (θ : Id → ℕ) (X Y : List Id) {b} → b ∈ map θ X → b ∈ map θ (X ++ Y)
+inL θ X Y bm = subst (_ ∈_) (sym (Data.List.Properties.map-++ θ X Y)) (Data.List.Membership.Propositional.Properties.∈-++⁺ˡ bm)
 
-  inR : ∀ (θ : Id → ℕ) (X Y : List Id) {b} → b ∈ map θ Y → b ∈ map θ (X ++ Y)
-  inR θ X Y bm = subst (_ ∈_) (sym (Data.List.Properties.map-++ θ X Y)) (Data.List.Membership.Propositional.Properties.∈-++⁺ʳ (map θ X) bm)
+inR : ∀ (θ : Id → ℕ) (X Y : List Id) {b} → b ∈ map θ Y → b ∈ map θ (X ++ Y)
+inR θ X Y bm = subst (_ ∈_) (sym (Data.List.Properties.map-++ θ X Y)) (Data.List.Membership.Propositional.Properties.∈-++⁺ʳ (map θ X) bm)
 
-  inLR : ∀ (θ : Id → ℕ) (X Y : List Id) {b} → b ∈ map θ (X ++ Y) → (b ∈ map θ X) Data.Sum.⊎ (b ∈ map θ Y)
-  inLR θ X Y bm = Data.List.Membership.Propositional.Properties.∈-++⁻ (map θ X) (subst (_ ∈_) (Data.List.Properties.map-++ θ X Y) bm)
+inLR : ∀ (θ : Id → ℕ) (X Y : List Id) {b} → b ∈ map θ (X ++ Y) → (b ∈ map θ X) Data.Sum.⊎ (b ∈ map θ Y)
+inLR θ X Y bm = Data.List.Membership.Propositional.Properties.∈-++⁻ (map θ X) (subst (_ ∈_) (Data.List.Properties.map-++ θ X Y) bm)
 
-  sw : ∀ (xs ys zs : List Id) → xs ++ (ys ++ zs) ↭ ys ++ (xs ++ zs)
-  sw xs ys zs = ↭-trans (↭-reflexive (sym (Data.List.Properties.++-assoc xs ys zs)))
-                 (↭-trans (PP′.++⁺ʳ zs (PP′.++-comm xs ys)) (↭-reflexive (Data.List.Properties.++-assoc ys xs zs)))
+sw : ∀ (xs ys zs : List Id) → xs ++ (ys ++ zs) ↭ ys ++ (xs ++ zs)
+sw xs ys zs = ↭-trans (↭-reflexive (sym (Data.List.Properties.++-assoc xs ys zs)))
+               (↭-trans (PP′.++⁺ʳ zs (PP′.++-comm xs ys)) (↭-reflexive (Data.List.Properties.++-assoc ys xs zs)))
 
 
 module LM {FS : FrameSemantics} (U : Univ) (ncty : ∀ {F S} → (F , S) ∈ Univ.nus U → cty (F , S) ∈ Univ.cts U)
